@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -9,6 +10,7 @@
 #include "net/client_version.h"
 
 #if defined(__x86_64__) || defined(__i386__)
+#include <cpuid.h>
 #include <immintrin.h>
 #define LONEMS_HAS_AES_NI 1
 #endif
@@ -26,10 +28,10 @@ constexpr size_t kSegment = 0x5B4;
 constexpr uint8_t GfMul(uint8_t a, uint8_t b) {
   uint8_t product = 0;
   while (b != 0) {
-    if (b & 1) {
+    if ((b & 1) != 0) {
       product ^= a;
     }
-    a = static_cast<uint8_t>((a << 1) ^ ((a & 0x80) ? 0x1B : 0x00));
+    a = static_cast<uint8_t>((a << 1) ^ ((a & 0x80) != 0 ? 0x1B : 0x00));
     b >>= 1;
   }
   return product;
@@ -43,21 +45,27 @@ constexpr uint32_t Rotr32(uint32_t value, int shift) {
   return (value >> shift) | (value << (32 - shift));
 }
 
+// Log/antilog inversion keeps this inside clang's constexpr step limit.
 constexpr std::array<uint8_t, 256> MakeSbox() {
+  std::array<uint8_t, 256> antilog{};
+  std::array<uint8_t, 256> log{};
+  uint8_t value = 1;
+  for (int i = 0; i < 255; ++i) {
+    antilog[i] = value;
+    log[value] = static_cast<uint8_t>(i);
+    value = GfMul(value, 3);
+  }
   std::array<uint8_t, 256> sbox{};
   for (int x = 0; x < 256; ++x) {
-    uint8_t inverse = 0;
-    if (x != 0) {
-      inverse = 1;
-      for (int i = 0; i < 254; ++i) {
-        inverse = GfMul(inverse, static_cast<uint8_t>(x));
-      }
-    }
+    const uint8_t inverse = x == 0 ? uint8_t{0} : antilog[(255 - log[x]) % 255];
     sbox[x] = inverse ^ Rotl8(inverse, 1) ^ Rotl8(inverse, 2) ^
               Rotl8(inverse, 3) ^ Rotl8(inverse, 4) ^ 0x63;
   }
   return sbox;
 }
+
+static_assert(MakeSbox()[0x00] == 0x63 && MakeSbox()[0x01] == 0x7C &&
+              MakeSbox()[0x53] == 0xED && MakeSbox()[0xFF] == 0x16);
 
 constexpr std::array<uint8_t, 256> kSbox = MakeSbox();
 
@@ -138,17 +146,17 @@ inline uint32_t FinalWord(uint32_t a, uint32_t b, uint32_t c, uint32_t d,
                           uint32_t round_key) {
   return ((uint32_t{kSbox[a >> 24]} << 24) |
           (uint32_t{kSbox[(b >> 16) & 0xFF]} << 16) |
-          (uint32_t{kSbox[(c >> 8) & 0xFF]} << 8) |
-          uint32_t{kSbox[d & 0xFF]}) ^
+          (uint32_t{kSbox[(c >> 8) & 0xFF]} << 8) | uint32_t{kSbox[d & 0xFF]}) ^
          round_key;
 }
 
 void EncryptBlockPortable(std::array<uint8_t, kBlockSize>& block) {
   const uint32_t* rk = kRoundKeys.data();
-  uint32_t s0 = LoadBigEndian(&block[0]) ^ rk[0];
-  uint32_t s1 = LoadBigEndian(&block[4]) ^ rk[1];
-  uint32_t s2 = LoadBigEndian(&block[8]) ^ rk[2];
-  uint32_t s3 = LoadBigEndian(&block[12]) ^ rk[3];
+  uint8_t* bytes = block.data();
+  uint32_t s0 = LoadBigEndian(bytes) ^ rk[0];
+  uint32_t s1 = LoadBigEndian(bytes + 4) ^ rk[1];
+  uint32_t s2 = LoadBigEndian(bytes + 8) ^ rk[2];
+  uint32_t s3 = LoadBigEndian(bytes + 12) ^ rk[3];
   for (int round = 1; round < 14; ++round) {
     rk += 4;
     const uint32_t t0 = kTe0[s0 >> 24] ^ kTe1[(s1 >> 16) & 0xFF] ^
@@ -165,25 +173,26 @@ void EncryptBlockPortable(std::array<uint8_t, kBlockSize>& block) {
     s3 = t3;
   }
   rk += 4;
-  StoreBigEndian(&block[0], FinalWord(s0, s1, s2, s3, rk[0]));
-  StoreBigEndian(&block[4], FinalWord(s1, s2, s3, s0, rk[1]));
-  StoreBigEndian(&block[8], FinalWord(s2, s3, s0, s1, rk[2]));
-  StoreBigEndian(&block[12], FinalWord(s3, s0, s1, s2, rk[3]));
+  StoreBigEndian(bytes, FinalWord(s0, s1, s2, s3, rk[0]));
+  StoreBigEndian(bytes + 4, FinalWord(s1, s2, s3, s0, rk[1]));
+  StoreBigEndian(bytes + 8, FinalWord(s2, s3, s0, s1, rk[2]));
+  StoreBigEndian(bytes + 12, FinalWord(s3, s0, s1, s2, rk[3]));
 }
 
 std::array<uint8_t, kBlockSize> ExpandIv(const Iv& iv) {
-  std::array<uint8_t, kBlockSize> block;
+  std::array<uint8_t, kBlockSize> block{};
   for (size_t i = 0; i < kBlockSize; i += iv.size()) {
-    std::copy(iv.begin(), iv.end(), block.begin() + i);
+    std::ranges::copy(iv, block.begin() + static_cast<std::ptrdiff_t>(i));
   }
   return block;
 }
 
-// Wizet splits the stream into a 0x5B0 (0x5AC for huge packets) segment then 0x5B4 segments, each restarting OFB from the IV.
+// Wizet restarts OFB from the IV every 0x5B0 (then 0x5B4) bytes.
 template <typename SegmentCrypt>
 void CryptSegments(std::span<uint8_t> data, const Iv& iv,
                    SegmentCrypt segment_crypt) {
-  size_t segment = data.size() > kLargePacket ? kFirstSegmentLarge : kFirstSegment;
+  size_t segment =
+      data.size() > kLargePacket ? kFirstSegmentLarge : kFirstSegment;
   size_t offset = 0;
   while (offset < data.size()) {
     segment = std::min(segment, data.size() - offset);
@@ -213,7 +222,8 @@ __attribute__((target("aes,sse2"))) void CryptSegmentAesNi(
     std::span<uint8_t> segment, const Iv& iv) {
   const auto* keys = reinterpret_cast<const __m128i*>(kRoundKeyBytes.data());
   const std::array<uint8_t, kBlockSize> expanded = ExpandIv(iv);
-  __m128i state = _mm_loadu_si128(reinterpret_cast<const __m128i*>(expanded.data()));
+  __m128i state =
+      _mm_loadu_si128(reinterpret_cast<const __m128i*>(expanded.data()));
   size_t i = 0;
   while (i < segment.size()) {
     state = _mm_xor_si128(state, _mm_load_si128(&keys[0]));
@@ -224,8 +234,10 @@ __attribute__((target("aes,sse2"))) void CryptSegmentAesNi(
     const size_t chunk = std::min(kBlockSize, segment.size() - i);
     uint8_t* target = segment.data() + i;
     if (chunk == kBlockSize) {
-      const __m128i plain = _mm_loadu_si128(reinterpret_cast<const __m128i*>(target));
-      _mm_storeu_si128(reinterpret_cast<__m128i*>(target), _mm_xor_si128(plain, state));
+      const __m128i plain =
+          _mm_loadu_si128(reinterpret_cast<const __m128i*>(target));
+      _mm_storeu_si128(reinterpret_cast<__m128i*>(target),
+                       _mm_xor_si128(plain, state));
     } else {
       alignas(16) std::array<uint8_t, kBlockSize> keystream;
       _mm_store_si128(reinterpret_cast<__m128i*>(keystream.data()), state);
@@ -241,16 +253,21 @@ void CryptAesNi(std::span<uint8_t> data, const Iv& iv) {
   CryptSegments(data, iv, CryptSegmentAesNi);
 }
 
-bool DetectAesNi() {
-  __builtin_cpu_init();
-  return __builtin_cpu_supports("aes");
+bool DetectAesNi() noexcept {
+  unsigned int eax = 0;
+  unsigned int ebx = 0;
+  unsigned int ecx = 0;
+  unsigned int edx = 0;
+  return __get_cpuid(1, &eax, &ebx, &ecx, &edx) != 0 && (ecx & bit_AES) != 0;
 }
 
 #else
 
-void CryptAesNi(std::span<uint8_t> data, const Iv& iv) { CryptPortable(data, iv); }
+void CryptAesNi(std::span<uint8_t> data, const Iv& iv) {
+  CryptPortable(data, iv);
+}
 
-bool DetectAesNi() { return false; }
+bool DetectAesNi() noexcept { return false; }
 
 #endif
 
@@ -302,7 +319,7 @@ void IgCipher::InnoHash(Iv& iv) {
     key[3] = static_cast<uint8_t>(key[3] - (key[0] - kShuffle[input]));
     const uint32_t packed = uint32_t{key[0]} | (uint32_t{key[1]} << 8) |
                             (uint32_t{key[2]} << 16) | (uint32_t{key[3]} << 24);
-    const uint32_t rotated = (packed << 3) | (packed >> 29);
+    const uint32_t rotated = std::rotl(packed, 3);
     key[0] = static_cast<uint8_t>(rotated);
     key[1] = static_cast<uint8_t>(rotated >> 8);
     key[2] = static_cast<uint8_t>(rotated >> 16);

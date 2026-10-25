@@ -18,17 +18,20 @@ std::string HexDump(std::span<const uint8_t> bytes);
 
 template <typename... Args>
 void LogInfo(std::format_string<Args...> format, Args&&... args) {
-  WriteLogLine(LogLevel::kInfo, std::format(format, std::forward<Args>(args)...));
+  WriteLogLine(LogLevel::kInfo,
+               std::format(format, std::forward<Args>(args)...));
 }
 
 template <typename... Args>
 void LogWarn(std::format_string<Args...> format, Args&&... args) {
-  WriteLogLine(LogLevel::kWarn, std::format(format, std::forward<Args>(args)...));
+  WriteLogLine(LogLevel::kWarn,
+               std::format(format, std::forward<Args>(args)...));
 }
 
 template <typename... Args>
 void LogError(std::format_string<Args...> format, Args&&... args) {
-  WriteLogLine(LogLevel::kError, std::format(format, std::forward<Args>(args)...));
+  WriteLogLine(LogLevel::kError,
+               std::format(format, std::forward<Args>(args)...));
 }
 
 }  // namespace lonems::util

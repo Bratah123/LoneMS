@@ -26,14 +26,19 @@ namespace {
 
 class AsyncLogger {
  public:
-  AsyncLogger() : writer_([this](std::stop_token stop) { Run(stop); }) {}
+  AsyncLogger() : writer_([this](const std::stop_token& stop) { Run(stop); }) {}
 
   ~AsyncLogger() {
     writer_.request_stop();
     ready_.notify_one();
   }
 
-  void Push(std::string line) {
+  AsyncLogger(const AsyncLogger&) = delete;
+  AsyncLogger& operator=(const AsyncLogger&) = delete;
+  AsyncLogger(AsyncLogger&&) = delete;
+  AsyncLogger& operator=(AsyncLogger&&) = delete;
+
+  void Push(const std::string& line) {
     {
       const std::scoped_lock lock(mutex_);
       pending_ += line;
@@ -42,7 +47,7 @@ class AsyncLogger {
   }
 
  private:
-  void Run(std::stop_token stop) {
+  void Run(const std::stop_token& stop) {
     std::string batch;
     while (true) {
       {
@@ -72,15 +77,16 @@ class AsyncLogger {
 
 bool EnableTerminalColors() {
 #ifdef _WIN32
-  if (!_isatty(_fileno(stdout))) {
+  if (_isatty(_fileno(stdout)) == 0) {
     return false;
   }
-  const HANDLE console = GetStdHandle(STD_OUTPUT_HANDLE);
+  void* const console = GetStdHandle(STD_OUTPUT_HANDLE);
   DWORD mode = 0;
-  return GetConsoleMode(console, &mode) &&
-         SetConsoleMode(console, mode | ENABLE_VIRTUAL_TERMINAL_PROCESSING);
+  return GetConsoleMode(console, &mode) != 0 &&
+         SetConsoleMode(console, mode | ENABLE_VIRTUAL_TERMINAL_PROCESSING) !=
+             0;
 #else
-  return isatty(fileno(stdout));
+  return isatty(fileno(stdout)) != 0;
 #endif
 }
 
@@ -107,7 +113,8 @@ void WriteLogLine(LogLevel level, std::string_view message) {
   static const bool colored = EnableTerminalColors();
   const auto now = std::chrono::floor<std::chrono::milliseconds>(
       std::chrono::system_clock::now());
-  Logger().Push(std::format("{:%T} {} {}\n", now, LevelTag(level, colored), message));
+  Logger().Push(
+      std::format("{:%T} {} {}\n", now, LevelTag(level, colored), message));
 }
 
 std::string HexDump(std::span<const uint8_t> bytes) {

@@ -5,6 +5,7 @@ set(CMAKE_CXX_STANDARD 26)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
 
 include(FetchContent)
 FetchContent_Declare(
@@ -23,7 +24,7 @@ if (WIN32)
     target_link_libraries(asio INTERFACE ws2_32 mswsock)
 endif ()
 
-add_library(lonems_core STATIC
+add_library(lonems_core OBJECT
     src/net/client_socket.cc
     src/net/crypto.cc
     src/net/io_context_pool.cc

@@ -2,6 +2,8 @@
 #include <csignal>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
+#include <exception>
 #include <memory>
 #include <thread>
 #include <vector>
@@ -15,21 +17,29 @@
 #include "server/shop_server.h"
 #include "util/log.h"
 
-int main() {
-  using namespace lonems;
+namespace {
 
+namespace net = lonems::net;
+namespace server = lonems::server;
+namespace util = lonems::util;
+
+int Run() {
   const size_t hardware_threads = std::thread::hardware_concurrency();
-  net::IoContextPool network_pool("Network", server::NetworkThreadCount(hardware_threads));
-  net::IoContextPool game_pool("Game", server::GameThreadCount(hardware_threads));
-  util::LogInfo("LoneMS v{}.{} starting: {} network threads, {} game threads, AES-NI {}.",
-                net::kVersion, net::kMinorVersion, network_pool.size(),
-                game_pool.size(), net::AesCipher::UsesAesNi() ? "on" : "off");
+  net::IoContextPool network_pool("Network",
+                                  server::NetworkThreadCount(hardware_threads));
+  net::IoContextPool game_pool("Game",
+                               server::GameThreadCount(hardware_threads));
+  util::LogInfo(
+      "LoneMS v{}.{} starting: {} network threads, {} game threads, AES-NI {}.",
+      net::kVersion, net::kMinorVersion, network_pool.size(), game_pool.size(),
+      net::AesCipher::UsesAesNi() ? "on" : "off");
 
   server::LoginServer login_server(network_pool, game_pool);
   login_server.Start();
 
   std::vector<std::unique_ptr<server::ChannelServer>> channel_servers;
-
+  channel_servers.reserve(size_t{server::kWorldCount} *
+                          server::kChannelsPerWorld);
   for (uint8_t world_id = 0; world_id < server::kWorldCount; ++world_id) {
     for (uint8_t channel_id = 0; channel_id < server::kChannelsPerWorld;
          ++channel_id) {
@@ -43,7 +53,6 @@ int main() {
   shop_server.Start();
 
   asio::signal_set signals(network_pool.Main(), SIGINT, SIGTERM);
-
   signals.async_wait([&](const asio::error_code&, int) {
     util::LogInfo("Shutting down.");
     network_pool.Stop();
@@ -54,5 +63,16 @@ int main() {
   network_pool.Start();
   network_pool.Join();
   game_pool.Join();
-  return 0;
+  return EXIT_SUCCESS;
+}
+
+}  // namespace
+
+int main() {
+  try {
+    return Run();
+  } catch (const std::exception& exception) {
+    util::LogError("LoneMS failed to start: {}", exception.what());
+    return EXIT_FAILURE;
+  }
 }

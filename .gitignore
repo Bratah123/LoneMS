@@ -79,3 +79,4 @@ sql/migrations/
 src/wz/binary
 e2e/
 docs/
+tools/

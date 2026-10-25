@@ -4,12 +4,18 @@
 #include <asio/awaitable.hpp>
 #include <asio/io_context.hpp>
 #include <asio/ip/tcp.hpp>
+#include <asio/steady_timer.hpp>
+#include <atomic>
+#include <chrono>
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "net/crypto.h"
 #include "net/io_context_pool.h"
@@ -28,38 +34,59 @@ class PacketHandler {
   virtual void OnClose(ClientSocket& socket) = 0;
 };
 
+struct SocketOptions {
+  std::chrono::milliseconds idle_timeout = std::chrono::minutes(10);
+  size_t max_pending_bytes = 2 * 1024 * 1024;
+};
+
 class ClientSocket : public std::enable_shared_from_this<ClientSocket> {
  public:
   ClientSocket(asio::ip::tcp::socket socket, asio::io_context& handler_context,
-               PacketHandler& handler);
+               PacketHandler& handler, const SocketOptions& options);
+  ~ClientSocket();
 
   ClientSocket(const ClientSocket&) = delete;
   ClientSocket& operator=(const ClientSocket&) = delete;
 
   void Start();
   void SendPacket(std::span<const uint8_t> packet);
-  void SendPacket(const OutPacket& packet) { SendPacket(packet.data()); }
+  void SendPacket(const OutPacket& packet);
   void Close();
 
-  const std::string& address() const { return address_; }
+  [[nodiscard]] const std::string& address() const { return address_; }
+
+  [[nodiscard]] static size_t LiveCount() {
+    return live_count_.load(std::memory_order_relaxed);
+  }
 
  private:
   static constexpr size_t kHeaderSize = 4;
   static constexpr size_t kLengthPrefixSize = 2;
+  static constexpr size_t kReadChunkSize = 8192;
+  static constexpr size_t kRetainedBufferSize = 64 * 1024;
 
   static asio::awaitable<void> ReadLoop(std::shared_ptr<ClientSocket> self);
+  static asio::awaitable<void> IdleLoop(std::shared_ptr<ClientSocket> self);
 
+  std::optional<size_t> DecodeReceived(std::span<const uint8_t> received);
+  void DispatchBatch(util::Buffer batch);
   void SendHandshake();
   void Flush();
   void EncodePending();
   void CloseNow();
 
+  static inline std::atomic<size_t> live_count_ = 0;
+
   asio::ip::tcp::socket socket_;
   asio::io_context& handler_context_;
   PacketHandler& handler_;
+  SocketOptions options_;
   std::string address_;
   Iv send_iv_;
   Iv recv_iv_;
+  std::vector<uint8_t> read_buffer_;
+  asio::steady_timer idle_timer_;
+  std::chrono::steady_clock::time_point last_receive_;
 
   std::mutex send_mutex_;
   util::Buffer pending_;
@@ -75,15 +102,15 @@ class TcpServer {
  public:
   TcpServer(std::string name, IoContextPool& network_pool,
             asio::io_context& handler_context, uint16_t port,
-            PacketHandler& handler);
+            PacketHandler& handler, SocketOptions options = {});
 
   TcpServer(const TcpServer&) = delete;
   TcpServer& operator=(const TcpServer&) = delete;
 
   void Start();
 
-  const std::string& name() const { return name_; }
-  uint16_t port() const { return port_; }
+  [[nodiscard]] const std::string& name() const { return name_; }
+  [[nodiscard]] uint16_t port() const { return port_; }
 
  private:
   asio::awaitable<void> AcceptLoop();
@@ -93,11 +120,13 @@ class TcpServer {
   asio::io_context& handler_context_;
   uint16_t port_;
   PacketHandler& handler_;
+  SocketOptions options_;
   asio::ip::tcp::acceptor acceptor_;
 };
 
-void LogUnhandledPacket(std::string_view server_name, const ClientSocket& socket,
-                        uint16_t opcode, const InPacket& packet);
+void LogUnhandledPacket(std::string_view server_name,
+                        const ClientSocket& socket, uint16_t opcode,
+                        const InPacket& packet);
 
 }  // namespace lonems::net
 

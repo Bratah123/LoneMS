@@ -39,11 +39,13 @@ class InPacket {
     return bytes;
   }
 
-  std::span<const uint8_t> data() const { return data_; }
-  std::span<const uint8_t> unread() const { return data_.subspan(offset_); }
-  size_t offset() const { return offset_; }
-  size_t remaining() const { return data_.size() - offset_; }
-  bool failed() const { return failed_; }
+  [[nodiscard]] std::span<const uint8_t> data() const { return data_; }
+  [[nodiscard]] std::span<const uint8_t> unread() const {
+    return data_.subspan(offset_);
+  }
+  [[nodiscard]] size_t offset() const { return offset_; }
+  [[nodiscard]] size_t remaining() const { return data_.size() - offset_; }
+  [[nodiscard]] bool failed() const { return failed_; }
 
  private:
   template <typename T>
@@ -72,6 +74,7 @@ class OutPacket {
  public:
   OutPacket() : buffer_(util::BufferPool::Acquire()) {}
   explicit OutPacket(ServerOpcode opcode) : OutPacket() {
+    known_opcode_ = IsKnown(opcode);
     Encode2(static_cast<uint16_t>(opcode));
   }
   ~OutPacket() { util::BufferPool::Release(std::move(buffer_)); }
@@ -97,6 +100,7 @@ class OutPacket {
 
   std::span<const uint8_t> data() const { return buffer_; }
   size_t size() const { return buffer_.size(); }
+  bool known_opcode() const { return known_opcode_; }
 
  private:
   template <typename T>
@@ -107,6 +111,7 @@ class OutPacket {
   }
 
   util::Buffer buffer_;
+  bool known_opcode_ = true;
 };
 
 }  // namespace lonems::net

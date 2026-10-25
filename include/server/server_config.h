@@ -29,7 +29,8 @@ constexpr size_t NetworkThreadCount(size_t hardware_threads) {
 
 constexpr size_t GameThreadCount(size_t hardware_threads) {
   const size_t network_threads = NetworkThreadCount(hardware_threads);
-  return hardware_threads > network_threads ? hardware_threads - network_threads : 1;
+  return hardware_threads > network_threads ? hardware_threads - network_threads
+                                            : 1;
 }
 
 }  // namespace lonems::server

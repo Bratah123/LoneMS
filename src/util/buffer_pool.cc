@@ -9,17 +9,19 @@ namespace lonems::util {
 namespace {
 
 constexpr size_t kInitialCapacity = 256;
-constexpr size_t kMaxPooledCapacity = 0x10000 + 64;
-constexpr size_t kLocalLimit = 64;
+constexpr size_t kMaxPooledCapacity = 16 * 1024 + 64;
+constexpr size_t kLocalLimit = 32;
 constexpr size_t kTransferBatch = kLocalLimit / 2;
-constexpr size_t kSharedLimit = 8192;
+constexpr size_t kSharedByteLimit = size_t{32} * 1024 * 1024;
 
 class SharedPool {
  public:
   void Give(std::vector<Buffer>& from, size_t count) {
     const std::scoped_lock lock(mutex_);
     while (count-- > 0 && !from.empty()) {
-      if (buffers_.size() < kSharedLimit) {
+      const size_t capacity = from.back().capacity();
+      if (pooled_bytes_ + capacity <= kSharedByteLimit) {
+        pooled_bytes_ += capacity;
         buffers_.push_back(std::move(from.back()));
       }
       from.pop_back();
@@ -29,6 +31,7 @@ class SharedPool {
   void Take(std::vector<Buffer>& into, size_t count) {
     const std::scoped_lock lock(mutex_);
     while (count-- > 0 && !buffers_.empty()) {
+      pooled_bytes_ -= buffers_.back().capacity();
       into.push_back(std::move(buffers_.back()));
       buffers_.pop_back();
     }
@@ -37,6 +40,7 @@ class SharedPool {
  private:
   std::mutex mutex_;
   std::vector<Buffer> buffers_;
+  size_t pooled_bytes_ = 0;
 };
 
 SharedPool& Shared() {
@@ -44,11 +48,16 @@ SharedPool& Shared() {
   return pool;
 }
 
-// Per-thread cache that trades half its buffers with the shared pool, so buffers freed on another thread still get reused.
+// Trades batches with the shared pool so cross-thread frees get reused.
 class LocalCache {
  public:
   LocalCache() : shared_(Shared()) { buffers_.reserve(kLocalLimit); }
   ~LocalCache() { shared_.Give(buffers_, buffers_.size()); }
+
+  LocalCache(const LocalCache&) = delete;
+  LocalCache& operator=(const LocalCache&) = delete;
+  LocalCache(LocalCache&&) = delete;
+  LocalCache& operator=(LocalCache&&) = delete;
 
   Buffer Acquire() {
     if (buffers_.empty()) {
