@@ -134,6 +134,11 @@ MobInfo MobInfo::Load(const WzPackage& mob_wz) {
     info.mobs_.push_back(mob);
   }
 
+  info.mobs_.shrink_to_fit();
+  info.skills_.shrink_to_fit();
+  info.attacks_.shrink_to_fit();
+  info.ids_.shrink_to_fit();
+  info.ban_maps_.shrink_to_fit();
   for (size_t i = 0; i < info.mobs_.size(); ++i) {
     MobTemplate& mob = info.mobs_[i];
     const MobRanges& range = ranges[i];

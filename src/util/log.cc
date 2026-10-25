@@ -2,6 +2,7 @@
 
 #include <chrono>
 #include <condition_variable>
+#include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <format>
@@ -12,6 +13,7 @@
 #include <string>
 #include <string_view>
 #include <thread>
+#include <utility>
 
 #ifdef _WIN32
 #include <io.h>
@@ -22,6 +24,9 @@
 
 namespace lonems::util {
 namespace {
+
+constexpr size_t kMaxPendingBytes = size_t{8} * 1024 * 1024;
+constexpr size_t kMaxIdleBatchCapacity = size_t{256} * 1024;
 
 class AsyncLogger {
  public:
@@ -40,6 +45,10 @@ class AsyncLogger {
   void Push(const std::string& line) {
     {
       const std::scoped_lock lock(mutex_);
+      if (pending_.size() + line.size() > kMaxPendingBytes) {
+        ++dropped_lines_;
+        return;
+      }
       pending_ += line;
     }
     ready_.notify_one();
@@ -48,16 +57,25 @@ class AsyncLogger {
  private:
   void Run(const std::stop_token& stop) {
     std::string batch;
+    uint64_t dropped = 0;
     while (true) {
       {
         std::unique_lock lock(mutex_);
         ready_.wait(lock, stop, [this] { return !pending_.empty(); });
         batch.swap(pending_);
+        dropped = std::exchange(dropped_lines_, 0);
+      }
+      if (dropped != 0) {
+        batch += std::format(
+            "[WARN] log output fell behind, {} lines dropped\n", dropped);
       }
       if (!batch.empty()) {
         std::fwrite(batch.data(), 1, batch.size(), stdout);
         std::fflush(stdout);
         batch.clear();
+        if (batch.capacity() > kMaxIdleBatchCapacity) {
+          batch.shrink_to_fit();
+        }
       }
       if (stop.stop_requested()) {
         const std::scoped_lock lock(mutex_);
@@ -71,6 +89,7 @@ class AsyncLogger {
   std::mutex mutex_;
   std::condition_variable_any ready_;
   std::string pending_;
+  uint64_t dropped_lines_ = 0;
   std::jthread writer_;
 };
 

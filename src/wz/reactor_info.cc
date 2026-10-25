@@ -128,6 +128,10 @@ ReactorInfo ReactorInfo::Load(const WzPackage& reactor_wz) {
     info.reactors_.push_back(reactor);
   }
 
+  info.reactors_.shrink_to_fit();
+  info.states_.shrink_to_fit();
+  info.events_.shrink_to_fit();
+  info.ints_.shrink_to_fit();
   for (size_t i = 0; i < info.events_.size(); ++i) {
     info.events_[i].args = Slice(info.ints_, event_args[i]);
     info.events_[i].active_skill_ids = Slice(info.ints_, event_skills[i]);

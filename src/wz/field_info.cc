@@ -418,6 +418,13 @@ FieldInfo FieldInfo::Load(const WzPackage& map_wz) {
     }
   }
 
+  info.footholds_.shrink_to_fit();
+  info.ladder_ropes_.shrink_to_fit();
+  info.portals_.shrink_to_fit();
+  info.lives_.shrink_to_fit();
+  info.reactors_.shrink_to_fit();
+  info.areas_.shrink_to_fit();
+  info.seats_.shrink_to_fit();
   for (size_t i = 0; i < info.fields_.size(); ++i) {
     FieldTemplate& field = info.fields_[i];
     SectionRanges ranges = sorted_ranges[i];

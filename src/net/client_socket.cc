@@ -58,6 +58,7 @@ ClientSocket::ClientSocket(asio::ip::tcp::socket socket,
       recv_iv_(RandomIv()),
       idle_timer_(socket_.get_executor()),
       last_receive_(std::chrono::steady_clock::now()),
+      resume_timer_(socket_.get_executor()),
       pending_(util::BufferPool::Acquire()),
       flushing_(util::BufferPool::Acquire()),
       write_buffer_(util::BufferPool::Acquire()) {
@@ -194,9 +195,37 @@ asio::awaitable<void> ClientSocket::ReadLoop(
       buffer.resize(kReadChunkSize);
       buffer.shrink_to_fit();
     }
+    co_await WaitForHandler(self);
   }
   self->CloseNow();
   asio::post(self->handler_context_, [self] { self->handler_.OnClose(*self); });
+}
+
+// Stops reading while the game thread is behind, so TCP pushes back on the
+// client instead of queued batches growing without bound.
+asio::awaitable<void> ClientSocket::WaitForHandler(
+    std::shared_ptr<ClientSocket> self) {
+  constexpr auto kNoThrow = asio::as_tuple(asio::use_awaitable);
+  constexpr auto kRecheckInterval = std::chrono::seconds(1);
+  const size_t limit = self->options_.max_queued_receive_bytes;
+  while (!self->closed_ && self->queued_receive_bytes_.load() > limit) {
+    self->read_paused_.store(true);
+    if (self->queued_receive_bytes_.load() <= limit) {
+      self->read_paused_.store(false);
+      break;
+    }
+    self->resume_timer_.expires_after(kRecheckInterval);
+    co_await self->resume_timer_.async_wait(kNoThrow);
+  }
+}
+
+void ClientSocket::OnBatchHandled(size_t bytes) {
+  const size_t remaining = queued_receive_bytes_.fetch_sub(bytes) - bytes;
+  if (remaining <= options_.max_queued_receive_bytes &&
+      read_paused_.exchange(false)) {
+    asio::post(socket_.get_executor(),
+               [self = shared_from_this()] { self->resume_timer_.cancel(); });
+  }
 }
 
 std::optional<size_t> ClientSocket::DecodeReceived(
@@ -249,6 +278,7 @@ std::optional<size_t> ClientSocket::DecodeReceived(
 }
 
 void ClientSocket::DispatchBatch(util::Buffer batch) {
+  queued_receive_bytes_.fetch_add(batch.size());
   asio::post(handler_context_,
              [self = shared_from_this(), batch = std::move(batch)] mutable {
                size_t offset = 0;
@@ -260,6 +290,7 @@ void ClientSocket::DispatchBatch(util::Buffer batch) {
                  self->handler_.OnPacket(*self, packet);
                  offset += length;
                }
+               self->OnBatchHandled(batch.size());
                util::BufferPool::Release(std::move(batch));
              });
 }
@@ -353,6 +384,7 @@ void ClientSocket::CloseNow() {
     pending_.clear();
   }
   idle_timer_.cancel();
+  resume_timer_.cancel();
   asio::error_code error;
   socket_.shutdown(asio::ip::tcp::socket::shutdown_both, error);
   socket_.close(error);

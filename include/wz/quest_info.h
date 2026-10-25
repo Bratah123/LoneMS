@@ -196,6 +196,76 @@ namespace lonems::wz {
 
 #define LONEMS_QUEST_DECLARE_INT(accessor, key) int32_t accessor = 0;
 #define LONEMS_QUEST_DECLARE_STRING(accessor, key) std::string_view accessor;
+#define LONEMS_QUEST_KEY(accessor, key) key,
+
+inline constexpr auto kQuestInfoIntKeys =
+    std::to_array<std::string_view>({LONEMS_QUEST_INFO_INTS(LONEMS_QUEST_KEY)});
+inline constexpr auto kQuestInfoStringKeys = std::to_array<std::string_view>(
+    {LONEMS_QUEST_INFO_STRINGS(LONEMS_QUEST_KEY)});
+inline constexpr auto kQuestDemandIntKeys = std::to_array<std::string_view>(
+    {LONEMS_QUEST_DEMAND_INTS(LONEMS_QUEST_KEY)});
+inline constexpr auto kQuestDemandStringKeys = std::to_array<std::string_view>(
+    {LONEMS_QUEST_DEMAND_STRINGS(LONEMS_QUEST_KEY)});
+inline constexpr auto kQuestActIntKeys =
+    std::to_array<std::string_view>({LONEMS_QUEST_ACT_INTS(LONEMS_QUEST_KEY)});
+inline constexpr auto kQuestActStringKeys = std::to_array<std::string_view>(
+    {LONEMS_QUEST_ACT_STRINGS(LONEMS_QUEST_KEY)});
+
+#undef LONEMS_QUEST_KEY
+
+template <size_t N>
+consteval uint8_t QuestFieldIndex(const std::array<std::string_view, N>& keys,
+                                  std::string_view key) {
+  static_assert(N < 256);
+  for (size_t i = 0; i < N; ++i) {
+    if (keys[i] == key) {
+      return static_cast<uint8_t>(i);
+    }
+  }
+  return static_cast<uint8_t>(N);
+}
+
+struct QuestIntField {
+  uint8_t field = 0;
+  int32_t value = 0;
+};
+
+struct QuestStringField {
+  uint8_t field = 0;
+  std::string_view value;
+};
+
+// Only the scalar fields an entry sets; every other field reads as 0 or "".
+struct QuestFields {
+  std::span<const QuestIntField> ints;
+  std::span<const QuestStringField> strings;
+
+  [[nodiscard]] int32_t Int(uint8_t field) const {
+    for (const QuestIntField& entry : ints) {
+      if (entry.field == field) {
+        return entry.value;
+      }
+    }
+    return 0;
+  }
+  [[nodiscard]] std::string_view String(uint8_t field) const {
+    for (const QuestStringField& entry : strings) {
+      if (entry.field == field) {
+        return entry.value;
+      }
+    }
+    return {};
+  }
+};
+
+#define LONEMS_QUEST_INT_GETTER(fields, keys, accessor, key) \
+  [[nodiscard]] int32_t accessor() const {                   \
+    return fields.Int(QuestFieldIndex(keys, key));           \
+  }
+#define LONEMS_QUEST_STRING_GETTER(fields, keys, accessor, key) \
+  [[nodiscard]] std::string_view accessor() const {             \
+    return fields.String(QuestFieldIndex(keys, key));           \
+  }
 
 // A quest/<n> entry of Check.img or Act.img: another quest and its state.
 struct QuestRecord {
@@ -236,8 +306,16 @@ struct QuestInfoExDemand {
 
 // Check.img/<quest>/<0 start | 1 end>.
 struct QuestDemand {
-  LONEMS_QUEST_DEMAND_INTS(LONEMS_QUEST_DECLARE_INT)
-  LONEMS_QUEST_DEMAND_STRINGS(LONEMS_QUEST_DECLARE_STRING)
+#define LONEMS_QUEST_GETTER(accessor, key) \
+  LONEMS_QUEST_INT_GETTER(fields, kQuestDemandIntKeys, accessor, key)
+  LONEMS_QUEST_DEMAND_INTS(LONEMS_QUEST_GETTER)
+#undef LONEMS_QUEST_GETTER
+#define LONEMS_QUEST_GETTER(accessor, key) \
+  LONEMS_QUEST_STRING_GETTER(fields, kQuestDemandStringKeys, accessor, key)
+  LONEMS_QUEST_DEMAND_STRINGS(LONEMS_QUEST_GETTER)
+#undef LONEMS_QUEST_GETTER
+
+  QuestFields fields;
   std::span<const int32_t> jobs;
   std::span<const int32_t> field_enter;
   std::span<const int32_t> equip_all_need;
@@ -278,8 +356,16 @@ struct QuestActSp {
 
 // Act.img/<quest>/<0 start | 1 end>.
 struct QuestAct {
-  LONEMS_QUEST_ACT_INTS(LONEMS_QUEST_DECLARE_INT)
-  LONEMS_QUEST_ACT_STRINGS(LONEMS_QUEST_DECLARE_STRING)
+#define LONEMS_QUEST_GETTER(accessor, key) \
+  LONEMS_QUEST_INT_GETTER(fields, kQuestActIntKeys, accessor, key)
+  LONEMS_QUEST_ACT_INTS(LONEMS_QUEST_GETTER)
+#undef LONEMS_QUEST_GETTER
+#define LONEMS_QUEST_GETTER(accessor, key) \
+  LONEMS_QUEST_STRING_GETTER(fields, kQuestActStringKeys, accessor, key)
+  LONEMS_QUEST_ACT_STRINGS(LONEMS_QUEST_GETTER)
+#undef LONEMS_QUEST_GETTER
+
+  QuestFields fields;
   std::span<const int32_t> jobs;
   std::span<const QuestActItem> items;
   std::span<const QuestActSkill> skills;
@@ -297,11 +383,11 @@ class QuestTemplate {
   [[nodiscard]] int32_t quest_id() const { return quest_id_; }
 
 #define LONEMS_QUEST_GETTER(accessor, key) \
-  [[nodiscard]] int32_t accessor() const { return accessor##_; }
+  LONEMS_QUEST_INT_GETTER(fields_, kQuestInfoIntKeys, accessor, key)
   LONEMS_QUEST_INFO_INTS(LONEMS_QUEST_GETTER)
 #undef LONEMS_QUEST_GETTER
 #define LONEMS_QUEST_GETTER(accessor, key) \
-  [[nodiscard]] std::string_view accessor() const { return accessor##_; }
+  LONEMS_QUEST_STRING_GETTER(fields_, kQuestInfoStringKeys, accessor, key)
   LONEMS_QUEST_INFO_STRINGS(LONEMS_QUEST_GETTER)
 #undef LONEMS_QUEST_GETTER
 
@@ -327,12 +413,7 @@ class QuestTemplate {
   friend class QuestInfo;
 
   int32_t quest_id_ = 0;
-#define LONEMS_QUEST_MEMBER(accessor, key) int32_t accessor##_ = 0;
-  LONEMS_QUEST_INFO_INTS(LONEMS_QUEST_MEMBER)
-#undef LONEMS_QUEST_MEMBER
-#define LONEMS_QUEST_MEMBER(accessor, key) std::string_view accessor##_;
-  LONEMS_QUEST_INFO_STRINGS(LONEMS_QUEST_MEMBER)
-#undef LONEMS_QUEST_MEMBER
+  QuestFields fields_;
   std::span<const int32_t> valid_fields_;
   std::span<const int32_t> delete_items_;
   std::span<const int32_t> resigned_together_quests_;
@@ -366,6 +447,8 @@ class QuestInfo {
 
   std::vector<QuestTemplate> quests_;
   std::vector<int32_t> ints_;
+  std::vector<QuestIntField> int_fields_;
+  std::vector<QuestStringField> string_fields_;
   std::vector<QuestRecord> records_;
   std::vector<QuestItemDemand> item_demands_;
   std::vector<QuestMobDemand> mob_demands_;
@@ -376,6 +459,9 @@ class QuestInfo {
   std::vector<QuestActSetEx> act_set_ex_;
   std::vector<QuestActSp> act_sp_;
 };
+
+#undef LONEMS_QUEST_INT_GETTER
+#undef LONEMS_QUEST_STRING_GETTER
 
 }  // namespace lonems::wz
 

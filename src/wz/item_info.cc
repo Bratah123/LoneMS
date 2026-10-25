@@ -301,6 +301,12 @@ class ItemInfo::Builder {
   }
 
   void Finalize() {
+    info_.items_.shrink_to_fit();
+    info_.info_ints_.shrink_to_fit();
+    info_.info_doubles_.shrink_to_fit();
+    info_.info_strings_.shrink_to_fit();
+    info_.spec_ints_.shrink_to_fit();
+    info_.spec_strings_.shrink_to_fit();
     for (size_t i = 0; i < info_.items_.size(); ++i) {
       ItemTemplate& item = info_.items_[i];
       const ItemRanges& range = ranges_[i];

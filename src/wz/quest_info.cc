@@ -47,7 +47,13 @@ Range Collect(std::vector<T>& values, WzProperty dir, Make make) {
   return {.offset = first, .count = values.size() - first};
 }
 
+struct FieldRanges {
+  Range ints;
+  Range strings;
+};
+
 struct DemandRanges {
+  FieldRanges fields;
   Range jobs;
   Range field_enter;
   Range equip_all_need;
@@ -61,6 +67,7 @@ struct DemandRanges {
 };
 
 struct ActRanges {
+  FieldRanges fields;
   Range jobs;
   Range items;
   Range skills;
@@ -70,6 +77,7 @@ struct ActRanges {
 };
 
 struct QuestRanges {
+  FieldRanges fields;
   Range valid_fields;
   Range delete_items;
   Range resigned_together_quests;
@@ -155,15 +163,9 @@ class QuestInfo::Builder {
   }
 
   void LoadInfo(size_t index, WzProperty quest) {
-    QuestTemplate& q = info_.quests_[index];
-    q.info_ = quest;
-#define LONEMS_QUEST_LOAD(accessor, key) q.accessor##_ = quest.GetInt(key, 0);
-    LONEMS_QUEST_INFO_INTS(LONEMS_QUEST_LOAD)
-#undef LONEMS_QUEST_LOAD
-#define LONEMS_QUEST_LOAD(accessor, key) q.accessor##_ = quest[key].GetString();
-    LONEMS_QUEST_INFO_STRINGS(LONEMS_QUEST_LOAD)
-#undef LONEMS_QUEST_LOAD
+    info_.quests_[index].info_ = quest;
     QuestRanges& r = ranges_[index];
+    r.fields = CollectFields(quest, kQuestInfoIntKeys, kQuestInfoStringKeys);
     r.valid_fields = Collect(info_.ints_, quest["validField"], IntOf);
     r.delete_items = Collect(info_.ints_, quest["deleteItem"], IntOf);
     r.resigned_together_quests =
@@ -171,15 +173,9 @@ class QuestInfo::Builder {
   }
 
   void LoadDemand(size_t index, size_t phase, WzProperty dir) {
-    QuestDemand& d = info_.quests_[index].demand_[phase];
-    d.property = dir;
-#define LONEMS_QUEST_LOAD(accessor, key) d.accessor = dir.GetInt(key, 0);
-    LONEMS_QUEST_DEMAND_INTS(LONEMS_QUEST_LOAD)
-#undef LONEMS_QUEST_LOAD
-#define LONEMS_QUEST_LOAD(accessor, key) d.accessor = dir[key].GetString();
-    LONEMS_QUEST_DEMAND_STRINGS(LONEMS_QUEST_LOAD)
-#undef LONEMS_QUEST_LOAD
+    info_.quests_[index].demand_[phase].property = dir;
     DemandRanges& r = ranges_[index].demand[phase];
+    r.fields = CollectFields(dir, kQuestDemandIntKeys, kQuestDemandStringKeys);
     r.jobs = Collect(info_.ints_, dir["job"], IntOf);
     r.field_enter = Collect(info_.ints_, dir["fieldEnter"], IntOf);
     r.equip_all_need = Collect(info_.ints_, dir["equipAllNeed"], IntOf);
@@ -218,15 +214,9 @@ class QuestInfo::Builder {
   }
 
   void LoadAct(size_t index, size_t phase, WzProperty dir) {
-    QuestAct& a = info_.quests_[index].act_[phase];
-    a.property = dir;
-#define LONEMS_QUEST_LOAD(accessor, key) a.accessor = dir.GetInt(key, 0);
-    LONEMS_QUEST_ACT_INTS(LONEMS_QUEST_LOAD)
-#undef LONEMS_QUEST_LOAD
-#define LONEMS_QUEST_LOAD(accessor, key) a.accessor = dir[key].GetString();
-    LONEMS_QUEST_ACT_STRINGS(LONEMS_QUEST_LOAD)
-#undef LONEMS_QUEST_LOAD
+    info_.quests_[index].act_[phase].property = dir;
     ActRanges& r = ranges_[index].act[phase];
+    r.fields = CollectFields(dir, kQuestActIntKeys, kQuestActStringKeys);
     r.jobs = Collect(info_.ints_, dir["job"], IntOf);
     r.items = Collect(info_.act_items_, dir["item"], [](WzProperty e) {
       QuestActItem item;
@@ -259,7 +249,48 @@ class QuestInfo::Builder {
     });
   }
 
+  FieldRanges CollectFields(WzProperty dir,
+                            std::span<const std::string_view> int_keys,
+                            std::span<const std::string_view> string_keys) {
+    FieldRanges ranges;
+    ranges.ints.offset = info_.int_fields_.size();
+    for (size_t i = 0; i < int_keys.size(); ++i) {
+      if (const int32_t value = dir.GetInt(int_keys[i], 0); value != 0) {
+        info_.int_fields_.push_back(
+            {.field = static_cast<uint8_t>(i), .value = value});
+      }
+    }
+    ranges.ints.count = info_.int_fields_.size() - ranges.ints.offset;
+    ranges.strings.offset = info_.string_fields_.size();
+    for (size_t i = 0; i < string_keys.size(); ++i) {
+      if (const std::string_view value = dir[string_keys[i]].GetString();
+          !value.empty()) {
+        info_.string_fields_.push_back(
+            {.field = static_cast<uint8_t>(i), .value = value});
+      }
+    }
+    ranges.strings.count = info_.string_fields_.size() - ranges.strings.offset;
+    return ranges;
+  }
+
+  [[nodiscard]] QuestFields Fields(const FieldRanges& ranges) const {
+    return {.ints = Slice(info_.int_fields_, ranges.ints),
+            .strings = Slice(info_.string_fields_, ranges.strings)};
+  }
+
   void Finalize() {
+    info_.ints_.shrink_to_fit();
+    info_.int_fields_.shrink_to_fit();
+    info_.string_fields_.shrink_to_fit();
+    info_.records_.shrink_to_fit();
+    info_.item_demands_.shrink_to_fit();
+    info_.mob_demands_.shrink_to_fit();
+    info_.skill_demands_.shrink_to_fit();
+    info_.info_ex_.shrink_to_fit();
+    info_.act_items_.shrink_to_fit();
+    info_.act_skills_.shrink_to_fit();
+    info_.act_set_ex_.shrink_to_fit();
+    info_.act_sp_.shrink_to_fit();
     for (size_t i = 0; i < info_.act_skills_.size(); ++i) {
       info_.act_skills_[i].jobs = Slice(info_.ints_, skill_jobs_[i]);
     }
@@ -269,6 +300,7 @@ class QuestInfo::Builder {
     for (size_t i = 0; i < info_.quests_.size(); ++i) {
       QuestTemplate& q = info_.quests_[i];
       const QuestRanges& r = ranges_[i];
+      q.fields_ = Fields(r.fields);
       q.valid_fields_ = Slice(info_.ints_, r.valid_fields);
       q.delete_items_ = Slice(info_.ints_, r.delete_items);
       q.resigned_together_quests_ =
@@ -276,6 +308,7 @@ class QuestInfo::Builder {
       for (size_t phase = 0; phase < 2; ++phase) {
         QuestDemand& d = q.demand_[phase];
         const DemandRanges& dr = r.demand[phase];
+        d.fields = Fields(dr.fields);
         d.jobs = Slice(info_.ints_, dr.jobs);
         d.field_enter = Slice(info_.ints_, dr.field_enter);
         d.equip_all_need = Slice(info_.ints_, dr.equip_all_need);
@@ -288,6 +321,7 @@ class QuestInfo::Builder {
         d.info_ex = Slice(info_.info_ex_, dr.info_ex);
         QuestAct& a = q.act_[phase];
         const ActRanges& ar = r.act[phase];
+        a.fields = Fields(ar.fields);
         a.jobs = Slice(info_.ints_, ar.jobs);
         a.items = Slice(info_.act_items_, ar.items);
         a.skills = Slice(info_.act_skills_, ar.skills);

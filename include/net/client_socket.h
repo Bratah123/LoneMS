@@ -44,6 +44,7 @@ class PacketHandler {
 struct SocketOptions {
   std::chrono::milliseconds idle_timeout = std::chrono::minutes(10);
   size_t max_pending_bytes = size_t{2} * 1024 * 1024;
+  size_t max_queued_receive_bytes = size_t{1} * 1024 * 1024;
 };
 
 class ClientSocket : public std::enable_shared_from_this<ClientSocket> {
@@ -67,6 +68,9 @@ class ClientSocket : public std::enable_shared_from_this<ClientSocket> {
   [[nodiscard]] static size_t LiveCount() {
     return live_count_.load(std::memory_order_relaxed);
   }
+  [[nodiscard]] size_t queued_receive_bytes() const {
+    return queued_receive_bytes_.load(std::memory_order_relaxed);
+  }
 
  private:
   static constexpr size_t kHeaderSize = 4;
@@ -76,9 +80,12 @@ class ClientSocket : public std::enable_shared_from_this<ClientSocket> {
 
   static asio::awaitable<void> ReadLoop(std::shared_ptr<ClientSocket> self);
   static asio::awaitable<void> IdleLoop(std::shared_ptr<ClientSocket> self);
+  static asio::awaitable<void> WaitForHandler(
+      std::shared_ptr<ClientSocket> self);
 
   std::optional<size_t> DecodeReceived(std::span<const uint8_t> received);
   void DispatchBatch(util::Buffer batch);
+  void OnBatchHandled(size_t bytes);
   void SendHandshake();
   void Flush();
   void EncodePending();
@@ -96,6 +103,9 @@ class ClientSocket : public std::enable_shared_from_this<ClientSocket> {
   std::vector<uint8_t> read_buffer_;
   asio::steady_timer idle_timer_;
   std::chrono::steady_clock::time_point last_receive_;
+  asio::steady_timer resume_timer_;
+  std::atomic<size_t> queued_receive_bytes_ = 0;
+  std::atomic<bool> read_paused_ = false;
 
   std::mutex send_mutex_;
   util::Buffer pending_;
