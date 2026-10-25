@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<imgdir name="9480220.img">
+	<imgdir name="info">
+		<int name="bodyAttack" value="1"/>
+		<float name="fs" value="10.0"/>
+		<int name="summonType" value="1"/>
+		<string name="mobType" value="1N"/>
+		<int name="speed" value="50"/>
+		<string name="link" value="9480200"/>
+		<int name="level" value="160"/>
+		<int name="maxMP" value="14000"/>
+		<int name="PADamage" value="5328"/>
+		<int name="MADamage" value="5256"/>
+		<int name="acc" value="563"/>
+		<int name="eva" value="135"/>
+		<int name="pushed" value="4500"/>
+		<int name="exp" value="5116"/>
+		<int name="MDRate" value="10"/>
+		<int name="PDRate" value="10"/>
+		<int name="maxHP" value="330000"/>
+	</imgdir>
+</imgdir>

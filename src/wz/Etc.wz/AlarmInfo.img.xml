@@ -1,0 +1,175 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<imgdir name="AlarmInfo.img">
+	<imgdir name="maplefriend">
+		<string name="resourcePath" value="SmartPhone"/>
+	</imgdir>
+	<imgdir name="quest">
+		<string name="resourcePath" value="Quest"/>
+	</imgdir>
+	<imgdir name="event">
+		<string name="resourcePath" value="Event"/>
+		<imgdir name="0">
+			<imgdir name="questIDs">
+				<string name="0" value="58458"/>
+				<string name="1" value="58459"/>
+				<string name="2" value="58460"/>
+				<string name="3" value="58464"/>
+				<string name="4" value="58436 - 58451"/>
+				<string name="5" value="58456"/>
+				<string name="6" value="58457"/>
+			</imgdir>
+			<string name="toolTip" value="[Attack on Titan] Attack on Titan Crossover Event is in progress!"/>
+			<string name="resourcePath" value="AoT"/>
+		</imgdir>
+		<imgdir name="1">
+			<imgdir name="questIDs">
+				<string name="0" value="14263"/>
+			</imgdir>
+			<string name="toolTip" value="The Attendance Check is in progress! "/>
+			<string name="resourcePath" value="attendance"/>
+			<int name="openUI_idx" value="114"/>
+		</imgdir>
+		<imgdir name="2">
+			<imgdir name="questIDs">
+				<string name="0" value="58460"/>
+			</imgdir>
+			<string name="toolTip" value="Attack On Attendance Event"/>
+			<string name="resourcePath" value="attendance"/>
+			<int name="openUI_idx" value="114"/>
+		</imgdir>
+		<imgdir name="3">
+			<imgdir name="questIDs">
+				<string name="0" value="14522"/>
+			</imgdir>
+			<string name="toolTip" value="The Attendance Check is in progress! "/>
+			<string name="resourcePath" value="attendance"/>
+			<int name="openUI_idx" value="114"/>
+		</imgdir>
+		<imgdir name="4">
+			<imgdir name="questIDs">
+				<string name="0" value="5940"/>
+			</imgdir>
+			<string name="toolTip" value="The Attendance Check is in progress! "/>
+			<string name="resourcePath" value="attendance"/>
+			<int name="openUI_idx" value="114"/>
+		</imgdir>
+		<imgdir name="5">
+			<imgdir name="questIDs">
+				<string name="0" value="61024"/>
+			</imgdir>
+			<string name="toolTip" value="The Attendance Check is in progress! "/>
+			<string name="resourcePath" value="attendance"/>
+			<int name="openUI_idx" value="114"/>
+		</imgdir>
+		<imgdir name="6">
+			<imgdir name="questIDs">
+				<string name="0" value="14586"/>
+			</imgdir>
+			<string name="toolTip" value="The Attendance Check is in progress! "/>
+			<string name="resourcePath" value="attendance"/>
+			<int name="openUI_idx" value="114"/>
+		</imgdir>
+	</imgdir>
+	<imgdir name="content">
+		<string name="resourcePath" value="Content"/>
+		<imgdir name="0">
+			<imgdir name="questIDs">
+				<string name="0" value="25966"/>
+				<string name="1" value="25971"/>
+				<string name="2" value="25967"/>
+			</imgdir>
+			<int name="openUI_idx" value="201"/>
+			<string name="resourcePath" value="EquipEnchant"/>
+			<string name="toolTip" value="A piece of equipment can be enhanced!"/>
+		</imgdir>
+		<imgdir name="1">
+			<imgdir name="questIDs">
+				<string name="0" value="25959"/>
+				<string name="1" value="25964"/>
+			</imgdir>
+			<string name="toolTip" value="Boss Arena"/>
+			<string name="resourcePath" value="bossArena"/>
+		</imgdir>
+		<imgdir name="2">
+			<imgdir name="questIDs">
+				<string name="0" value="25940"/>
+			</imgdir>
+			<string name="toolTip" value="Maple Chat"/>
+			<int name="openUI_idx" value="34"/>
+			<string name="resourcePath" value="Chat"/>
+		</imgdir>
+		<imgdir name="3">
+			<imgdir name="questIDs">
+				<string name="0" value="25990"/>
+				<string name="1" value="25991"/>
+			</imgdir>
+			<string name="toolTip" value="Boss Matchmaking List"/>
+			<int name="openUI_idx" value="7"/>
+			<string name="resourcePath" value="Boss"/>
+		</imgdir>
+	</imgdir>
+	<imgdir name="promotion">
+		<string name="resourcePath" value="Promotion"/>
+		<imgdir name="0">
+			<imgdir name="questIDs">
+				<string name="0" value="10661 - 10666"/>
+				<string name="1" value="11440"/>
+				<string name="2" value="11442"/>
+				<string name="3" value="11572 - 11573"/>
+				<string name="4" value="12371 - 12374"/>
+				<string name="5" value="12763 - 12764"/>
+				<string name="6" value="13250"/>
+				<string name="7" value="13264 - 13278"/>
+				<string name="8" value="26910"/>
+			</imgdir>
+			<string name="toolTip" value="Benefits only for Premium PC Cafe users!"/>
+			<string name="resourcePath" value="PC"/>
+		</imgdir>
+		<imgdir name="1">
+			<imgdir name="questIDs">
+				<string name="0" value="26430 - 26442"/>
+				<string name="1" value="26427 - 26429"/>
+				<string name="2" value="26443 - 26451"/>
+				<string name="3" value="26466"/>
+				<string name="4" value="26509-26523"/>
+				<string name="5" value="26524"/>
+				<string name="6" value="26525-26532"/>
+				<string name="7" value="5867 - 5893"/>
+				<string name="8" value="5980 - 5994"/>
+			</imgdir>
+			<string name="toolTip" value="Enjoy your Maple Reward benefits at the Cash Shop!"/>
+			<string name="resourcePath" value="Mile"/>
+		</imgdir>
+	</imgdir>
+	<imgdir name="SPQuest">
+		<string name="resourcePath" value="Quest"/>
+		<int name="onlyStarPlanet" value="1"/>
+	</imgdir>
+	<imgdir name="starPlanet">
+		<string name="resourcePath" value="starPlanet"/>
+		<int name="onlyStarPlanet" value="1"/>
+	</imgdir>
+	<imgdir name="starPlanetATT">
+		<int name="onlyStarPlanet" value="1"/>
+		<imgdir name="0">
+			<imgdir name="questIDs">
+				<string name="0" value="43785"/>
+			</imgdir>
+			<string name="toolTip" value="The Attendance Check is in progress! "/>
+			<string name="resourcePath" value="attendance"/>
+			<int name="openUI_idx" value="114"/>
+		</imgdir>
+		<string name="resourcePath" value="starPlanetAttendance"/>
+	</imgdir>
+	<imgdir name="starPlanetGuide">
+		<string name="resourcePath" value="starPlanetGuide"/>
+		<int name="onlyStarPlanet" value="1"/>
+	</imgdir>
+	<imgdir name="blockBuster">
+		<string name="resourcePath" value="BlockBuster"/>
+		<imgdir name="questIDs">
+			<string name="0" value="33127"/>
+			<string name="1" value="33129"/>
+		</imgdir>
+	</imgdir>
+</imgdir>

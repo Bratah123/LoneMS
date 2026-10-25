@@ -1,0 +1,1660 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<imgdir name="UnifiedAchievements.img">
+	<imgdir name="UnifiedAchievements">
+		<canvas name="backgrnd" width="707" height="377">
+			<vector name="origin" x="2" y="1"/>
+			<int name="z" value="-5"/>
+		</canvas>
+		<imgdir name="gadget">
+			<imgdir name="gadgetInfo">
+				<int name="OffsetX" value="338"/>
+				<int name="OffsetY" value="99"/>
+				<int name="NumberPosX" value="163"/>
+				<int name="NumberPosY" value="141"/>
+				<int name="NumberInterval" value="9"/>
+				<int name="DateTextPosX" value="87"/>
+				<int name="DateTextPosY" value="54"/>
+				<string name="ActiveTab" value="0"/>
+			</imgdir>
+			<imgdir name="number">
+				<canvas name="0" width="7" height="11">
+					<vector name="origin" x="0" y="0"/>
+					<int name="z" value="0"/>
+				</canvas>
+				<canvas name="1" width="7" height="11">
+					<vector name="origin" x="0" y="0"/>
+					<int name="z" value="0"/>
+				</canvas>
+				<canvas name="2" width="7" height="11">
+					<vector name="origin" x="0" y="0"/>
+					<int name="z" value="0"/>
+				</canvas>
+				<canvas name="3" width="7" height="11">
+					<vector name="origin" x="0" y="0"/>
+					<int name="z" value="0"/>
+				</canvas>
+				<canvas name="4" width="7" height="11">
+					<vector name="origin" x="0" y="0"/>
+					<int name="z" value="0"/>
+				</canvas>
+				<canvas name="5" width="7" height="11">
+					<vector name="origin" x="0" y="0"/>
+					<int name="z" value="0"/>
+				</canvas>
+				<canvas name="6" width="7" height="11">
+					<vector name="origin" x="0" y="0"/>
+					<int name="z" value="0"/>
+				</canvas>
+				<canvas name="7" width="7" height="11">
+					<vector name="origin" x="0" y="0"/>
+					<int name="z" value="0"/>
+				</canvas>
+				<canvas name="8" width="7" height="11">
+					<vector name="origin" x="0" y="0"/>
+					<int name="z" value="0"/>
+				</canvas>
+				<canvas name="9" width="7" height="11">
+					<vector name="origin" x="0" y="0"/>
+					<int name="z" value="0"/>
+				</canvas>
+			</imgdir>
+			<imgdir name="numberStartDate">
+				<canvas name="0" width="6" height="7">
+					<vector name="origin" x="0" y="0"/>
+					<int name="z" value="0"/>
+				</canvas>
+				<canvas name="1" width="4" height="7">
+					<vector name="origin" x="0" y="0"/>
+					<int name="z" value="0"/>
+				</canvas>
+				<canvas name="2" width="6" height="7">
+					<vector name="origin" x="0" y="0"/>
+					<int name="z" value="0"/>
+				</canvas>
+				<canvas name="3" width="6" height="7">
+					<vector name="origin" x="0" y="0"/>
+					<int name="z" value="0"/>
+				</canvas>
+				<canvas name="4" width="6" height="7">
+					<vector name="origin" x="0" y="0"/>
+					<int name="z" value="0"/>
+				</canvas>
+				<canvas name="5" width="6" height="7">
+					<vector name="origin" x="0" y="0"/>
+					<int name="z" value="0"/>
+				</canvas>
+				<canvas name="6" width="6" height="7">
+					<vector name="origin" x="0" y="0"/>
+					<int name="z" value="0"/>
+				</canvas>
+				<canvas name="7" width="6" height="7">
+					<vector name="origin" x="0" y="0"/>
+					<int name="z" value="0"/>
+				</canvas>
+				<canvas name="8" width="6" height="7">
+					<vector name="origin" x="0" y="0"/>
+					<int name="z" value="0"/>
+				</canvas>
+				<canvas name="9" width="6" height="7">
+					<vector name="origin" x="0" y="0"/>
+					<int name="z" value="0"/>
+				</canvas>
+				<canvas name="." width="2" height="2">
+					<vector name="origin" x="0" y="-5"/>
+					<int name="z" value="0"/>
+				</canvas>
+			</imgdir>
+			<imgdir name="numberEndDate">
+				<canvas name="0" width="6" height="7">
+					<vector name="origin" x="0" y="0"/>
+					<int name="z" value="0"/>
+				</canvas>
+				<canvas name="1" width="4" height="7">
+					<vector name="origin" x="0" y="0"/>
+					<int name="z" value="0"/>
+				</canvas>
+				<canvas name="2" width="6" height="7">
+					<vector name="origin" x="0" y="0"/>
+					<int name="z" value="0"/>
+				</canvas>
+				<canvas name="3" width="6" height="7">
+					<vector name="origin" x="0" y="0"/>
+					<int name="z" value="0"/>
+				</canvas>
+				<canvas name="4" width="6" height="7">
+					<vector name="origin" x="0" y="0"/>
+					<int name="z" value="0"/>
+				</canvas>
+				<canvas name="5" width="6" height="7">
+					<vector name="origin" x="0" y="0"/>
+					<int name="z" value="0"/>
+				</canvas>
+				<canvas name="6" width="6" height="7">
+					<vector name="origin" x="0" y="0"/>
+					<int name="z" value="0"/>
+				</canvas>
+				<canvas name="7" width="6" height="7">
+					<vector name="origin" x="0" y="0"/>
+					<int name="z" value="0"/>
+				</canvas>
+				<canvas name="8" width="6" height="7">
+					<vector name="origin" x="0" y="0"/>
+					<int name="z" value="0"/>
+				</canvas>
+				<canvas name="9" width="6" height="7">
+					<vector name="origin" x="0" y="0"/>
+					<int name="z" value="0"/>
+				</canvas>
+				<canvas name="." width="2" height="2">
+					<vector name="origin" x="0" y="-5"/>
+					<int name="z" value="0"/>
+				</canvas>
+			</imgdir>
+			<imgdir name="CheckBox">
+				<canvas name="0" width="11" height="11">
+					<vector name="origin" x="0" y="0"/>
+				</canvas>
+				<canvas name="1" width="11" height="11">
+					<vector name="origin" x="0" y="0"/>
+				</canvas>
+				<canvas name="2" width="11" height="11">
+					<vector name="origin" x="0" y="0"/>
+				</canvas>
+				<canvas name="3" width="11" height="11">
+					<vector name="origin" x="0" y="0"/>
+				</canvas>
+			</imgdir>
+			<imgdir name="scrollBar">
+				<imgdir name="enabled">
+					<canvas name="prev0" width="11" height="12">
+						<vector name="origin" x="0" y="0"/>
+						<int name="z" value="0"/>
+					</canvas>
+					<canvas name="prev1" width="11" height="12">
+						<vector name="origin" x="0" y="0"/>
+						<int name="z" value="0"/>
+					</canvas>
+					<canvas name="prev2" width="11" height="12">
+						<vector name="origin" x="0" y="0"/>
+						<int name="z" value="0"/>
+					</canvas>
+					<canvas name="next0" width="11" height="12">
+						<vector name="origin" x="0" y="0"/>
+						<int name="z" value="0"/>
+					</canvas>
+					<canvas name="next1" width="11" height="12">
+						<vector name="origin" x="0" y="0"/>
+						<int name="z" value="0"/>
+					</canvas>
+					<canvas name="next2" width="11" height="12">
+						<vector name="origin" x="0" y="0"/>
+						<int name="z" value="0"/>
+					</canvas>
+					<canvas name="base" width="11" height="12">
+						<vector name="origin" x="0" y="0"/>
+						<int name="z" value="0"/>
+					</canvas>
+					<canvas name="thumb0" width="11" height="26">
+						<vector name="origin" x="0" y="0"/>
+						<int name="z" value="0"/>
+					</canvas>
+					<canvas name="thumb1" width="11" height="26">
+						<vector name="origin" x="0" y="0"/>
+						<int name="z" value="0"/>
+					</canvas>
+					<canvas name="thumb2" width="11" height="26">
+						<vector name="origin" x="0" y="0"/>
+						<int name="z" value="0"/>
+					</canvas>
+				</imgdir>
+				<imgdir name="disabled">
+					<canvas name="prev" width="11" height="12">
+						<vector name="origin" x="0" y="0"/>
+						<int name="z" value="0"/>
+					</canvas>
+					<canvas name="next" width="11" height="12">
+						<vector name="origin" x="0" y="0"/>
+						<int name="z" value="0"/>
+					</canvas>
+					<canvas name="base" width="11" height="12">
+						<vector name="origin" x="0" y="0"/>
+						<int name="z" value="0"/>
+						<string name="source" value="Etc/UnifiedAchievements.img/UnifiedAchievements/gadget/scrollBar/enabled/base"/>
+					</canvas>
+				</imgdir>
+			</imgdir>
+			<canvas name="bar" width="7" height="11">
+				<vector name="origin" x="0" y="0"/>
+				<int name="z" value="0"/>
+			</canvas>
+			<canvas name="lockPanel" width="333" height="94">
+				<vector name="origin" x="-11" y="-72"/>
+				<int name="z" value="-3"/>
+			</canvas>
+		</imgdir>
+		<imgdir name="EventTitle">
+			<imgdir name="red">
+				<imgdir name="slotInfo">
+					<int name="attendQuestID" value="0"/>
+					<int name="recordQuestID" value="14491"/>
+					<string name="recordQuestSubStr" value="red"/>
+					<string name="completeCondition" value="8"/>
+					<int name="rewardQuestID" value="14492"/>
+					<string name="tip" value="Obtain 8 red crowns."/>
+				</imgdir>
+				<canvas name="normal" width="333" height="94">
+					<vector name="origin" x="-11" y="-72"/>
+					<int name="z" value="0"/>
+				</canvas>
+				<canvas name="clear" width="333" height="94">
+					<vector name="origin" x="-11" y="-72"/>
+					<int name="z" value="0"/>
+				</canvas>
+				<imgdir name="bt">
+					<imgdir name="normal">
+						<canvas name="0" width="48" height="48">
+							<vector name="origin" x="-288" y="-80"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="pressed">
+						<canvas name="0" width="48" height="48">
+							<vector name="origin" x="-288" y="-80"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="disabled">
+						<canvas name="0" width="48" height="48">
+							<vector name="origin" x="-288" y="-80"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="mouseOver">
+						<canvas name="0" width="48" height="48">
+							<vector name="origin" x="-288" y="-80"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="ani">
+						<canvas name="0" width="48" height="48">
+							<vector name="origin" x="-288" y="-80"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="clear">
+						<canvas name="0" width="81" height="38">
+							<vector name="origin" x="-261" y="-68"/>
+							<int name="z" value="2"/>
+						</canvas>
+					</imgdir>
+				</imgdir>
+				<imgdir name="btQuest">
+					<imgdir name="normal">
+						<canvas name="0" width="40" height="16">
+							<vector name="origin" x="-245" y="-111"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="pressed">
+						<canvas name="0" width="40" height="16">
+							<vector name="origin" x="-245" y="-111"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="disabled">
+						<canvas name="0" width="40" height="16">
+							<vector name="origin" x="-245" y="-111"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="mouseOver">
+						<canvas name="0" width="40" height="16">
+							<vector name="origin" x="-245" y="-111"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="notAvailable">
+						<canvas name="0" width="40" height="16">
+							<vector name="origin" x="-245" y="-112"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+				</imgdir>
+			</imgdir>
+			<imgdir name="blue">
+				<imgdir name="slotInfo">
+					<int name="attendQuestID" value="0"/>
+					<int name="recordQuestID" value="14491"/>
+					<string name="recordQuestSubStr" value="blue"/>
+					<string name="completeCondition" value="8"/>
+					<int name="rewardQuestID" value="14493"/>
+					<string name="tip" value="Obtain 8 blue crowns."/>
+				</imgdir>
+				<canvas name="normal" width="333" height="94">
+					<vector name="origin" x="-11" y="-72"/>
+					<int name="z" value="0"/>
+				</canvas>
+				<canvas name="clear" width="333" height="94">
+					<vector name="origin" x="-11" y="-72"/>
+					<int name="z" value="0"/>
+				</canvas>
+				<imgdir name="bt">
+					<imgdir name="normal">
+						<canvas name="0" width="48" height="48">
+							<vector name="origin" x="-288" y="-80"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="pressed">
+						<canvas name="0" width="48" height="48">
+							<vector name="origin" x="-288" y="-80"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="disabled">
+						<canvas name="0" width="48" height="48">
+							<vector name="origin" x="-288" y="-80"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="mouseOver">
+						<canvas name="0" width="48" height="48">
+							<vector name="origin" x="-288" y="-80"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="ani">
+						<canvas name="0" width="48" height="48">
+							<vector name="origin" x="-288" y="-80"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="clear">
+						<canvas name="0" width="81" height="38">
+							<vector name="origin" x="-261" y="-68"/>
+							<int name="z" value="2"/>
+						</canvas>
+					</imgdir>
+				</imgdir>
+				<imgdir name="btQuest">
+					<imgdir name="normal">
+						<canvas name="0" width="40" height="16">
+							<vector name="origin" x="-245" y="-111"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="pressed">
+						<canvas name="0" width="40" height="16">
+							<vector name="origin" x="-245" y="-111"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="disabled">
+						<canvas name="0" width="40" height="16">
+							<vector name="origin" x="-245" y="-111"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="mouseOver">
+						<canvas name="0" width="40" height="16">
+							<vector name="origin" x="-245" y="-111"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="notAvailable">
+						<canvas name="0" width="40" height="16">
+							<vector name="origin" x="-245" y="-112"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+				</imgdir>
+			</imgdir>
+			<imgdir name="yellow">
+				<imgdir name="slotInfo">
+					<int name="attendQuestID" value="0"/>
+					<int name="recordQuestID" value="14491"/>
+					<string name="recordQuestSubStr" value="yellow"/>
+					<string name="completeCondition" value="8"/>
+					<int name="rewardQuestID" value="14494"/>
+					<string name="tip" value="Obtain 8 yellow crowns."/>
+				</imgdir>
+				<canvas name="normal" width="333" height="94">
+					<vector name="origin" x="-11" y="-72"/>
+					<int name="z" value="0"/>
+				</canvas>
+				<canvas name="clear" width="333" height="94">
+					<vector name="origin" x="-11" y="-72"/>
+					<int name="z" value="0"/>
+				</canvas>
+				<imgdir name="btQuest">
+					<imgdir name="normal">
+						<canvas name="0" width="40" height="16">
+							<vector name="origin" x="-245" y="-111"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="pressed">
+						<canvas name="0" width="40" height="16">
+							<vector name="origin" x="-245" y="-111"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="disabled">
+						<canvas name="0" width="40" height="16">
+							<vector name="origin" x="-245" y="-111"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="mouseOver">
+						<canvas name="0" width="40" height="16">
+							<vector name="origin" x="-245" y="-111"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="notAvailable">
+						<canvas name="0" width="40" height="16">
+							<vector name="origin" x="-245" y="-112"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+				</imgdir>
+				<imgdir name="bt">
+					<imgdir name="normal">
+						<canvas name="0" width="48" height="48">
+							<vector name="origin" x="-288" y="-80"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="pressed">
+						<canvas name="0" width="48" height="48">
+							<vector name="origin" x="-288" y="-80"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="disabled">
+						<canvas name="0" width="48" height="48">
+							<vector name="origin" x="-288" y="-80"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="mouseOver">
+						<canvas name="0" width="48" height="48">
+							<vector name="origin" x="-288" y="-80"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="ani">
+						<canvas name="0" width="48" height="48">
+							<vector name="origin" x="-288" y="-80"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="clear">
+						<canvas name="0" width="81" height="38">
+							<vector name="origin" x="-261" y="-68"/>
+							<int name="z" value="2"/>
+						</canvas>
+					</imgdir>
+				</imgdir>
+			</imgdir>
+			<imgdir name="green">
+				<imgdir name="slotInfo">
+					<int name="attendQuestID" value="0"/>
+					<int name="recordQuestID" value="14491"/>
+					<string name="recordQuestSubStr" value="green"/>
+					<string name="completeCondition" value="8"/>
+					<int name="rewardQuestID" value="14495"/>
+					<string name="tip" value="Obtain 8 green crowns."/>
+				</imgdir>
+				<canvas name="normal" width="333" height="94">
+					<vector name="origin" x="-11" y="-72"/>
+					<int name="z" value="0"/>
+				</canvas>
+				<canvas name="clear" width="333" height="94">
+					<vector name="origin" x="-11" y="-72"/>
+					<int name="z" value="0"/>
+				</canvas>
+				<imgdir name="btQuest">
+					<imgdir name="normal">
+						<canvas name="0" width="40" height="16">
+							<vector name="origin" x="-245" y="-111"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="pressed">
+						<canvas name="0" width="40" height="16">
+							<vector name="origin" x="-245" y="-111"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="disabled">
+						<canvas name="0" width="40" height="16">
+							<vector name="origin" x="-245" y="-111"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="mouseOver">
+						<canvas name="0" width="40" height="16">
+							<vector name="origin" x="-245" y="-111"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="notAvailable">
+						<canvas name="0" width="40" height="16">
+							<vector name="origin" x="-245" y="-112"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+				</imgdir>
+				<imgdir name="bt">
+					<imgdir name="normal">
+						<canvas name="0" width="48" height="48">
+							<vector name="origin" x="-288" y="-80"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="pressed">
+						<canvas name="0" width="48" height="48">
+							<vector name="origin" x="-288" y="-80"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="disabled">
+						<canvas name="0" width="48" height="48">
+							<vector name="origin" x="-288" y="-80"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="mouseOver">
+						<canvas name="0" width="48" height="48">
+							<vector name="origin" x="-288" y="-80"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="ani">
+						<canvas name="0" width="48" height="48">
+							<vector name="origin" x="-288" y="-80"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="clear">
+						<canvas name="0" width="81" height="38">
+							<vector name="origin" x="-261" y="-68"/>
+							<int name="z" value="2"/>
+						</canvas>
+					</imgdir>
+				</imgdir>
+			</imgdir>
+			<imgdir name="purple">
+				<imgdir name="slotInfo">
+					<int name="attendQuestID" value="0"/>
+					<int name="recordQuestID" value="14491"/>
+					<string name="recordQuestSubStr" value="purple"/>
+					<string name="completeCondition" value="8"/>
+					<int name="rewardQuestID" value="14496"/>
+					<string name="tip" value="Obtain 8 purple crowns."/>
+				</imgdir>
+				<canvas name="normal" width="333" height="94">
+					<vector name="origin" x="-11" y="-72"/>
+					<int name="z" value="0"/>
+				</canvas>
+				<canvas name="clear" width="333" height="94">
+					<vector name="origin" x="-11" y="-72"/>
+					<int name="z" value="0"/>
+				</canvas>
+				<imgdir name="btQuest">
+					<imgdir name="normal">
+						<canvas name="0" width="40" height="16">
+							<vector name="origin" x="-245" y="-111"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="pressed">
+						<canvas name="0" width="40" height="16">
+							<vector name="origin" x="-245" y="-111"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="disabled">
+						<canvas name="0" width="40" height="16">
+							<vector name="origin" x="-245" y="-111"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="mouseOver">
+						<canvas name="0" width="40" height="16">
+							<vector name="origin" x="-245" y="-111"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="notAvailable">
+						<canvas name="0" width="40" height="16">
+							<vector name="origin" x="-245" y="-112"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+				</imgdir>
+				<imgdir name="bt">
+					<imgdir name="normal">
+						<canvas name="0" width="48" height="48">
+							<vector name="origin" x="-289" y="-79"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="pressed">
+						<canvas name="0" width="48" height="48">
+							<vector name="origin" x="-289" y="-79"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="disabled">
+						<canvas name="0" width="48" height="48">
+							<vector name="origin" x="-289" y="-79"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="mouseOver">
+						<canvas name="0" width="48" height="48">
+							<vector name="origin" x="-289" y="-79"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="ani">
+						<canvas name="0" width="48" height="48">
+							<vector name="origin" x="-289" y="-79"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="clear">
+						<canvas name="0" width="81" height="38">
+							<vector name="origin" x="-261" y="-68"/>
+							<int name="z" value="2"/>
+						</canvas>
+					</imgdir>
+				</imgdir>
+			</imgdir>
+			<imgdir name="title">
+				<imgdir name="slotInfo">
+					<int name="attendQuestID" value="0"/>
+					<int name="recordQuestID" value="14491"/>
+					<string name="recordQuestSubStr" value="title"/>
+					<string name="completeCondition" value="5"/>
+					<int name="rewardQuestID" value="14497"/>
+					<string name="tip" value="Complete all 5 to get the final achievement!"/>
+				</imgdir>
+				<canvas name="normal" width="333" height="94">
+					<vector name="origin" x="-11" y="-72"/>
+					<int name="z" value="0"/>
+				</canvas>
+				<canvas name="clear" width="333" height="94">
+					<vector name="origin" x="-11" y="-72"/>
+					<int name="z" value="0"/>
+				</canvas>
+				<imgdir name="bt">
+					<imgdir name="normal">
+						<canvas name="0" width="48" height="48">
+							<vector name="origin" x="-288" y="-80"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="pressed">
+						<canvas name="0" width="48" height="48">
+							<vector name="origin" x="-288" y="-80"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="disabled">
+						<canvas name="0" width="48" height="48">
+							<vector name="origin" x="-288" y="-80"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="mouseOver">
+						<canvas name="0" width="48" height="48">
+							<vector name="origin" x="-288" y="-80"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="ani">
+						<canvas name="0" width="48" height="48">
+							<vector name="origin" x="-288" y="-80"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="clear">
+						<canvas name="0" width="81" height="38">
+							<vector name="origin" x="-261" y="-68"/>
+							<int name="z" value="2"/>
+						</canvas>
+					</imgdir>
+				</imgdir>
+				<imgdir name="btQuest">
+					<imgdir name="normal">
+						<canvas name="0" width="40" height="16">
+							<vector name="origin" x="-245" y="-111"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="pressed">
+						<canvas name="0" width="40" height="16">
+							<vector name="origin" x="-245" y="-111"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="disabled">
+						<canvas name="0" width="40" height="16">
+							<vector name="origin" x="-245" y="-111"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="mouseOver">
+						<canvas name="0" width="40" height="16">
+							<vector name="origin" x="-245" y="-111"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="notAvailable">
+						<canvas name="0" width="40" height="16">
+							<vector name="origin" x="-245" y="-112"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+				</imgdir>
+			</imgdir>
+			<imgdir name="10">
+				<imgdir name="slotInfo">
+					<int name="attendQuestID" value="0"/>
+					<int name="recordQuestID" value="18172"/>
+					<string name="recordQuestSubStr" value="d10"/>
+					<string name="completeCondition" value="1"/>
+					<int name="rewardQuestID" value="13960"/>
+					<string name="tip" value="Collect 50 Warrior Blade Fragments."/>
+				</imgdir>
+				<canvas name="normal" width="333" height="94">
+					<vector name="origin" x="-11" y="-72"/>
+					<int name="z" value="0"/>
+				</canvas>
+				<canvas name="clear" width="333" height="94">
+					<vector name="origin" x="-11" y="-72"/>
+					<int name="z" value="0"/>
+				</canvas>
+				<imgdir name="bt">
+					<imgdir name="normal">
+						<canvas name="0" width="48" height="48">
+							<vector name="origin" x="-288" y="-80"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="pressed">
+						<canvas name="0" width="48" height="48">
+							<vector name="origin" x="-288" y="-80"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="disabled">
+						<canvas name="0" width="48" height="48">
+							<vector name="origin" x="-288" y="-80"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="mouseOver">
+						<canvas name="0" width="48" height="48">
+							<vector name="origin" x="-288" y="-80"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="ani">
+						<canvas name="0" width="48" height="48">
+							<vector name="origin" x="-288" y="-80"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="clear">
+						<canvas name="0" width="81" height="38">
+							<vector name="origin" x="-261" y="-68"/>
+							<int name="z" value="2"/>
+						</canvas>
+					</imgdir>
+				</imgdir>
+				<imgdir name="btQuest">
+					<imgdir name="normal">
+						<canvas name="0" width="40" height="16">
+							<vector name="origin" x="-245" y="-111"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="pressed">
+						<canvas name="0" width="40" height="16">
+							<vector name="origin" x="-245" y="-111"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="disabled">
+						<canvas name="0" width="40" height="16">
+							<vector name="origin" x="-245" y="-111"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="mouseOver">
+						<canvas name="0" width="40" height="16">
+							<vector name="origin" x="-245" y="-111"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="notAvailable">
+						<canvas name="0" width="40" height="16">
+							<vector name="origin" x="-245" y="-112"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+				</imgdir>
+			</imgdir>
+			<imgdir name="9">
+				<imgdir name="slotInfo">
+					<int name="attendQuestID" value="0"/>
+					<int name="recordQuestID" value="18172"/>
+					<string name="recordQuestSubStr" value="d9"/>
+					<string name="completeCondition" value="1"/>
+					<int name="rewardQuestID" value="13961"/>
+					<string name="tip" value="Collect 50 Bowman Gold Arrowheads."/>
+				</imgdir>
+				<canvas name="normal" width="333" height="94">
+					<vector name="origin" x="-11" y="-72"/>
+					<int name="z" value="0"/>
+				</canvas>
+				<canvas name="clear" width="333" height="94">
+					<vector name="origin" x="-11" y="-72"/>
+					<int name="z" value="0"/>
+				</canvas>
+				<imgdir name="bt">
+					<imgdir name="normal">
+						<canvas name="0" width="48" height="48">
+							<vector name="origin" x="-288" y="-80"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="pressed">
+						<canvas name="0" width="48" height="48">
+							<vector name="origin" x="-288" y="-80"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="disabled">
+						<canvas name="0" width="48" height="48">
+							<vector name="origin" x="-288" y="-80"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="mouseOver">
+						<canvas name="0" width="48" height="48">
+							<vector name="origin" x="-288" y="-80"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="ani">
+						<canvas name="0" width="48" height="48">
+							<vector name="origin" x="-288" y="-80"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="clear">
+						<canvas name="0" width="81" height="38">
+							<vector name="origin" x="-261" y="-68"/>
+							<int name="z" value="2"/>
+						</canvas>
+					</imgdir>
+				</imgdir>
+				<imgdir name="btQuest">
+					<imgdir name="normal">
+						<canvas name="0" width="40" height="16">
+							<vector name="origin" x="-245" y="-111"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="pressed">
+						<canvas name="0" width="40" height="16">
+							<vector name="origin" x="-245" y="-111"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="disabled">
+						<canvas name="0" width="40" height="16">
+							<vector name="origin" x="-245" y="-111"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="mouseOver">
+						<canvas name="0" width="40" height="16">
+							<vector name="origin" x="-245" y="-111"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="notAvailable">
+						<canvas name="0" width="40" height="16">
+							<vector name="origin" x="-245" y="-112"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+				</imgdir>
+			</imgdir>
+			<imgdir name="8">
+				<imgdir name="slotInfo">
+					<int name="attendQuestID" value="0"/>
+					<int name="recordQuestID" value="18172"/>
+					<string name="recordQuestSubStr" value="d8"/>
+					<string name="completeCondition" value="1"/>
+					<int name="rewardQuestID" value="13962"/>
+					<string name="tip" value="Collect 50 Magician Magic Marbles."/>
+				</imgdir>
+				<canvas name="normal" width="333" height="94">
+					<vector name="origin" x="-11" y="-72"/>
+					<int name="z" value="0"/>
+				</canvas>
+				<canvas name="clear" width="333" height="99">
+					<vector name="origin" x="-11" y="-72"/>
+					<int name="z" value="0"/>
+				</canvas>
+				<imgdir name="btQuest">
+					<imgdir name="normal">
+						<canvas name="0" width="40" height="16">
+							<vector name="origin" x="-245" y="-111"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="pressed">
+						<canvas name="0" width="40" height="16">
+							<vector name="origin" x="-245" y="-111"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="disabled">
+						<canvas name="0" width="40" height="16">
+							<vector name="origin" x="-245" y="-111"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="mouseOver">
+						<canvas name="0" width="40" height="16">
+							<vector name="origin" x="-245" y="-111"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="notAvailable">
+						<canvas name="0" width="40" height="16">
+							<vector name="origin" x="-245" y="-112"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+				</imgdir>
+				<imgdir name="bt">
+					<imgdir name="normal">
+						<canvas name="0" width="48" height="48">
+							<vector name="origin" x="-288" y="-80"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="pressed">
+						<canvas name="0" width="48" height="48">
+							<vector name="origin" x="-288" y="-80"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="disabled">
+						<canvas name="0" width="48" height="48">
+							<vector name="origin" x="-288" y="-80"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="mouseOver">
+						<canvas name="0" width="48" height="48">
+							<vector name="origin" x="-288" y="-80"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="ani">
+						<canvas name="0" width="48" height="48">
+							<vector name="origin" x="-288" y="-80"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="clear">
+						<canvas name="0" width="81" height="38">
+							<vector name="origin" x="-261" y="-68"/>
+							<int name="z" value="2"/>
+						</canvas>
+					</imgdir>
+				</imgdir>
+			</imgdir>
+			<imgdir name="7">
+				<imgdir name="slotInfo">
+					<int name="attendQuestID" value="0"/>
+					<int name="recordQuestID" value="18172"/>
+					<string name="recordQuestSubStr" value="d7"/>
+					<string name="completeCondition" value="1"/>
+					<int name="rewardQuestID" value="13963"/>
+					<string name="tip" value="Collect 50 Thief Shadow Dolls."/>
+				</imgdir>
+				<canvas name="normal" width="333" height="94">
+					<vector name="origin" x="-11" y="-72"/>
+					<int name="z" value="0"/>
+				</canvas>
+				<canvas name="clear" width="333" height="94">
+					<vector name="origin" x="-11" y="-72"/>
+					<int name="z" value="0"/>
+				</canvas>
+				<imgdir name="btQuest">
+					<imgdir name="normal">
+						<canvas name="0" width="40" height="16">
+							<vector name="origin" x="-245" y="-111"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="pressed">
+						<canvas name="0" width="40" height="16">
+							<vector name="origin" x="-245" y="-111"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="disabled">
+						<canvas name="0" width="40" height="16">
+							<vector name="origin" x="-245" y="-111"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="mouseOver">
+						<canvas name="0" width="40" height="16">
+							<vector name="origin" x="-245" y="-111"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="notAvailable">
+						<canvas name="0" width="40" height="16">
+							<vector name="origin" x="-245" y="-112"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+				</imgdir>
+				<imgdir name="bt">
+					<imgdir name="normal">
+						<canvas name="0" width="48" height="48">
+							<vector name="origin" x="-288" y="-80"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="pressed">
+						<canvas name="0" width="48" height="48">
+							<vector name="origin" x="-288" y="-80"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="disabled">
+						<canvas name="0" width="48" height="48">
+							<vector name="origin" x="-288" y="-80"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="mouseOver">
+						<canvas name="0" width="48" height="48">
+							<vector name="origin" x="-288" y="-80"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="ani">
+						<canvas name="0" width="48" height="48">
+							<vector name="origin" x="-288" y="-80"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="clear">
+						<canvas name="0" width="81" height="38">
+							<vector name="origin" x="-261" y="-68"/>
+							<int name="z" value="2"/>
+						</canvas>
+					</imgdir>
+				</imgdir>
+			</imgdir>
+			<imgdir name="6">
+				<imgdir name="slotInfo">
+					<int name="attendQuestID" value="0"/>
+					<int name="recordQuestID" value="18172"/>
+					<string name="recordQuestSubStr" value="d6"/>
+					<string name="completeCondition" value="1"/>
+					<int name="rewardQuestID" value="13964"/>
+					<string name="tip" value="Collect 50 Pirate Whale Cookies."/>
+				</imgdir>
+				<canvas name="normal" width="333" height="95">
+					<vector name="origin" x="-11" y="-72"/>
+					<int name="z" value="0"/>
+				</canvas>
+				<canvas name="clear" width="333" height="94">
+					<vector name="origin" x="-11" y="-72"/>
+					<int name="z" value="0"/>
+				</canvas>
+				<imgdir name="btQuest">
+					<imgdir name="normal">
+						<canvas name="0" width="40" height="16">
+							<vector name="origin" x="-245" y="-111"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="pressed">
+						<canvas name="0" width="40" height="16">
+							<vector name="origin" x="-245" y="-111"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="disabled">
+						<canvas name="0" width="40" height="16">
+							<vector name="origin" x="-245" y="-111"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="mouseOver">
+						<canvas name="0" width="40" height="16">
+							<vector name="origin" x="-245" y="-111"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="notAvailable">
+						<canvas name="0" width="40" height="16">
+							<vector name="origin" x="-245" y="-112"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+				</imgdir>
+				<imgdir name="bt">
+					<imgdir name="normal">
+						<canvas name="0" width="48" height="48">
+							<vector name="origin" x="-288" y="-80"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="pressed">
+						<canvas name="0" width="48" height="48">
+							<vector name="origin" x="-288" y="-80"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="disabled">
+						<canvas name="0" width="48" height="48">
+							<vector name="origin" x="-288" y="-80"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="mouseOver">
+						<canvas name="0" width="48" height="48">
+							<vector name="origin" x="-288" y="-80"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="ani">
+						<canvas name="0" width="48" height="48">
+							<vector name="origin" x="-288" y="-80"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="clear">
+						<canvas name="0" width="81" height="38">
+							<vector name="origin" x="-261" y="-68"/>
+							<int name="z" value="2"/>
+						</canvas>
+					</imgdir>
+				</imgdir>
+			</imgdir>
+			<imgdir name="5">
+				<imgdir name="slotInfo">
+					<int name="attendQuestID" value="0"/>
+					<int name="recordQuestID" value="18172"/>
+					<string name="recordQuestSubStr" value="d5"/>
+					<string name="completeCondition" value="1"/>
+					<int name="rewardQuestID" value="13965"/>
+					<string name="tip" value="Collect 100 Warrior Blade Fragments."/>
+				</imgdir>
+				<canvas name="normal" width="333" height="94">
+					<vector name="origin" x="-11" y="-72"/>
+					<int name="z" value="0"/>
+				</canvas>
+				<canvas name="clear" width="333" height="94">
+					<vector name="origin" x="-11" y="-72"/>
+					<int name="z" value="0"/>
+				</canvas>
+				<imgdir name="bt">
+					<imgdir name="normal">
+						<canvas name="0" width="48" height="48">
+							<vector name="origin" x="-288" y="-80"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="pressed">
+						<canvas name="0" width="48" height="48">
+							<vector name="origin" x="-288" y="-80"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="disabled">
+						<canvas name="0" width="48" height="48">
+							<vector name="origin" x="-288" y="-80"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="mouseOver">
+						<canvas name="0" width="48" height="48">
+							<vector name="origin" x="-288" y="-80"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="ani">
+						<canvas name="0" width="48" height="48">
+							<vector name="origin" x="-288" y="-80"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="clear">
+						<canvas name="0" width="81" height="38">
+							<vector name="origin" x="-261" y="-68"/>
+							<int name="z" value="2"/>
+						</canvas>
+					</imgdir>
+				</imgdir>
+				<imgdir name="btQuest">
+					<imgdir name="normal">
+						<canvas name="0" width="40" height="16">
+							<vector name="origin" x="-245" y="-111"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="pressed">
+						<canvas name="0" width="40" height="16">
+							<vector name="origin" x="-245" y="-111"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="disabled">
+						<canvas name="0" width="40" height="16">
+							<vector name="origin" x="-245" y="-111"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="mouseOver">
+						<canvas name="0" width="40" height="16">
+							<vector name="origin" x="-245" y="-111"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="notAvailable">
+						<canvas name="0" width="40" height="16">
+							<vector name="origin" x="-245" y="-112"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+				</imgdir>
+			</imgdir>
+			<imgdir name="4">
+				<imgdir name="slotInfo">
+					<int name="attendQuestID" value="0"/>
+					<int name="recordQuestID" value="18172"/>
+					<string name="recordQuestSubStr" value="d4"/>
+					<string name="completeCondition" value="1"/>
+					<int name="rewardQuestID" value="13966"/>
+					<string name="tip" value="Collect 100 Bowman Gold Arrowheads."/>
+				</imgdir>
+				<canvas name="normal" width="333" height="94">
+					<vector name="origin" x="-11" y="-72"/>
+					<int name="z" value="0"/>
+				</canvas>
+				<canvas name="clear" width="333" height="94">
+					<vector name="origin" x="-11" y="-72"/>
+					<int name="z" value="0"/>
+				</canvas>
+				<imgdir name="bt">
+					<imgdir name="normal">
+						<canvas name="0" width="48" height="48">
+							<vector name="origin" x="-288" y="-80"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="pressed">
+						<canvas name="0" width="48" height="48">
+							<vector name="origin" x="-288" y="-80"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="disabled">
+						<canvas name="0" width="48" height="48">
+							<vector name="origin" x="-288" y="-80"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="mouseOver">
+						<canvas name="0" width="48" height="48">
+							<vector name="origin" x="-288" y="-80"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="ani">
+						<canvas name="0" width="48" height="48">
+							<vector name="origin" x="-288" y="-80"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="clear">
+						<canvas name="0" width="81" height="38">
+							<vector name="origin" x="-261" y="-68"/>
+							<int name="z" value="2"/>
+						</canvas>
+					</imgdir>
+				</imgdir>
+				<imgdir name="btQuest">
+					<imgdir name="normal">
+						<canvas name="0" width="40" height="16">
+							<vector name="origin" x="-245" y="-111"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="pressed">
+						<canvas name="0" width="40" height="16">
+							<vector name="origin" x="-245" y="-111"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="disabled">
+						<canvas name="0" width="40" height="16">
+							<vector name="origin" x="-245" y="-111"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="mouseOver">
+						<canvas name="0" width="40" height="16">
+							<vector name="origin" x="-245" y="-111"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="notAvailable">
+						<canvas name="0" width="40" height="16">
+							<vector name="origin" x="-245" y="-112"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+				</imgdir>
+			</imgdir>
+			<imgdir name="3">
+				<imgdir name="slotInfo">
+					<int name="attendQuestID" value="0"/>
+					<int name="recordQuestID" value="18172"/>
+					<string name="recordQuestSubStr" value="d3"/>
+					<string name="completeCondition" value="1"/>
+					<int name="rewardQuestID" value="13967"/>
+					<string name="tip" value="Collect 100 Magician Magic Marbles."/>
+				</imgdir>
+				<canvas name="normal" width="333" height="94">
+					<vector name="origin" x="-11" y="-72"/>
+					<int name="z" value="0"/>
+				</canvas>
+				<canvas name="clear" width="333" height="94">
+					<vector name="origin" x="-11" y="-72"/>
+					<int name="z" value="0"/>
+				</canvas>
+				<imgdir name="bt">
+					<imgdir name="normal">
+						<canvas name="0" width="48" height="48">
+							<vector name="origin" x="-288" y="-80"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="pressed">
+						<canvas name="0" width="48" height="48">
+							<vector name="origin" x="-288" y="-80"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="disabled">
+						<canvas name="0" width="48" height="48">
+							<vector name="origin" x="-288" y="-80"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="mouseOver">
+						<canvas name="0" width="48" height="48">
+							<vector name="origin" x="-288" y="-80"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="ani">
+						<canvas name="0" width="48" height="48">
+							<vector name="origin" x="-288" y="-80"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="clear">
+						<canvas name="0" width="81" height="38">
+							<vector name="origin" x="-261" y="-68"/>
+							<int name="z" value="2"/>
+						</canvas>
+					</imgdir>
+				</imgdir>
+				<imgdir name="btQuest">
+					<imgdir name="normal">
+						<canvas name="0" width="40" height="16">
+							<vector name="origin" x="-245" y="-111"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="pressed">
+						<canvas name="0" width="40" height="16">
+							<vector name="origin" x="-245" y="-111"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="disabled">
+						<canvas name="0" width="40" height="16">
+							<vector name="origin" x="-245" y="-111"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="mouseOver">
+						<canvas name="0" width="40" height="16">
+							<vector name="origin" x="-245" y="-111"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="notAvailable">
+						<canvas name="0" width="40" height="16">
+							<vector name="origin" x="-245" y="-112"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+				</imgdir>
+			</imgdir>
+			<imgdir name="2">
+				<imgdir name="slotInfo">
+					<int name="attendQuestID" value="0"/>
+					<int name="recordQuestID" value="18172"/>
+					<string name="recordQuestSubStr" value="d2"/>
+					<string name="completeCondition" value="1"/>
+					<int name="rewardQuestID" value="13968"/>
+					<string name="tip" value="Collect 100 Thief Shadow Dolls."/>
+				</imgdir>
+				<canvas name="normal" width="333" height="94">
+					<vector name="origin" x="-11" y="-72"/>
+					<int name="z" value="0"/>
+				</canvas>
+				<canvas name="clear" width="333" height="94">
+					<vector name="origin" x="-11" y="-72"/>
+					<int name="z" value="0"/>
+				</canvas>
+				<imgdir name="bt">
+					<imgdir name="normal">
+						<canvas name="0" width="48" height="48">
+							<vector name="origin" x="-288" y="-80"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="pressed">
+						<canvas name="0" width="48" height="48">
+							<vector name="origin" x="-288" y="-80"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="disabled">
+						<canvas name="0" width="48" height="48">
+							<vector name="origin" x="-288" y="-80"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="mouseOver">
+						<canvas name="0" width="48" height="48">
+							<vector name="origin" x="-288" y="-80"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="ani">
+						<canvas name="0" width="48" height="48">
+							<vector name="origin" x="-288" y="-80"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="clear">
+						<canvas name="0" width="81" height="38">
+							<vector name="origin" x="-261" y="-68"/>
+							<int name="z" value="2"/>
+						</canvas>
+					</imgdir>
+				</imgdir>
+				<imgdir name="btQuest">
+					<imgdir name="normal">
+						<canvas name="0" width="40" height="16">
+							<vector name="origin" x="-245" y="-111"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="pressed">
+						<canvas name="0" width="40" height="16">
+							<vector name="origin" x="-245" y="-111"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="disabled">
+						<canvas name="0" width="40" height="16">
+							<vector name="origin" x="-245" y="-111"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="mouseOver">
+						<canvas name="0" width="40" height="16">
+							<vector name="origin" x="-245" y="-111"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="notAvailable">
+						<canvas name="0" width="40" height="16">
+							<vector name="origin" x="-245" y="-112"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+				</imgdir>
+			</imgdir>
+			<imgdir name="1">
+				<imgdir name="slotInfo">
+					<int name="attendQuestID" value="0"/>
+					<int name="recordQuestID" value="18172"/>
+					<string name="recordQuestSubStr" value="d1"/>
+					<string name="completeCondition" value="1"/>
+					<int name="rewardQuestID" value="13969"/>
+					<string name="tip" value="Collect 100 Pirate Whale Cookies."/>
+				</imgdir>
+				<canvas name="normal" width="333" height="94">
+					<vector name="origin" x="-11" y="-72"/>
+					<int name="z" value="0"/>
+				</canvas>
+				<canvas name="clear" width="333" height="94">
+					<vector name="origin" x="-11" y="-72"/>
+					<int name="z" value="0"/>
+				</canvas>
+				<imgdir name="bt">
+					<imgdir name="normal">
+						<canvas name="0" width="48" height="48">
+							<vector name="origin" x="-288" y="-80"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="pressed">
+						<canvas name="0" width="48" height="48">
+							<vector name="origin" x="-288" y="-80"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="disabled">
+						<canvas name="0" width="48" height="48">
+							<vector name="origin" x="-288" y="-80"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="mouseOver">
+						<canvas name="0" width="48" height="48">
+							<vector name="origin" x="-288" y="-80"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="ani">
+						<canvas name="0" width="48" height="48">
+							<vector name="origin" x="-288" y="-80"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="clear">
+						<canvas name="0" width="81" height="38">
+							<vector name="origin" x="-261" y="-68"/>
+							<int name="z" value="2"/>
+						</canvas>
+					</imgdir>
+				</imgdir>
+				<imgdir name="btQuest">
+					<imgdir name="normal">
+						<canvas name="0" width="40" height="16">
+							<vector name="origin" x="-245" y="-111"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="pressed">
+						<canvas name="0" width="40" height="16">
+							<vector name="origin" x="-245" y="-111"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="disabled">
+						<canvas name="0" width="40" height="16">
+							<vector name="origin" x="-245" y="-111"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="mouseOver">
+						<canvas name="0" width="40" height="16">
+							<vector name="origin" x="-245" y="-111"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+					<imgdir name="notAvailable">
+						<canvas name="0" width="40" height="16">
+							<vector name="origin" x="-245" y="-112"/>
+							<int name="z" value="1"/>
+						</canvas>
+					</imgdir>
+				</imgdir>
+			</imgdir>
+			<imgdir name="tabInfo">
+				<string name="start" value="20141105"/>
+				<string name="end" value="20141202"/>
+				<string name="start_t" value="20140603"/>
+				<string name="end_t" value="20140630"/>
+			</imgdir>
+			<imgdir name="tab">
+				<canvas name="enabled" width="69" height="19">
+					<vector name="origin" x="-12" y="-23"/>
+				</canvas>
+				<canvas name="disabled" width="69" height="17">
+					<vector name="origin" x="-12" y="-24"/>
+				</canvas>
+			</imgdir>
+		</imgdir>
+	</imgdir>
+</imgdir>

@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<imgdir name="9101067.img">
+	<imgdir name="info">
+		<int name="0" value="9480200"/>
+		<int name="1" value="9480201"/>
+		<int name="2" value="9480202"/>
+		<int name="3" value="9480203"/>
+		<int name="4" value="9480204"/>
+		<int name="5" value="9480205"/>
+		<int name="6" value="9480206"/>
+		<int name="7" value="9480207"/>
+		<int name="8" value="9480208"/>
+		<int name="9" value="9480209"/>
+		<int name="10" value="9480210"/>
+		<int name="11" value="9480211"/>
+		<int name="12" value="9480212"/>
+		<int name="13" value="9480213"/>
+		<int name="14" value="9480214"/>
+		<int name="15" value="9480215"/>
+		<int name="16" value="9480216"/>
+		<int name="17" value="9480217"/>
+		<int name="18" value="9480218"/>
+		<int name="19" value="9480219"/>
+		<int name="20" value="9480220"/>
+		<int name="21" value="9480221"/>
+		<int name="22" value="9480222"/>
+		<int name="23" value="9480223"/>
+		<int name="24" value="9480224"/>
+		<int name="25" value="9480225"/>
+		<int name="26" value="9480226"/>
+		<int name="27" value="9480227"/>
+		<int name="28" value="9480228"/>
+		<int name="29" value="9480229"/>
+		<int name="30" value="9480230"/>
+		<int name="31" value="9480231"/>
+		<int name="32" value="9480232"/>
+		<int name="33" value="9480233"/>
+	</imgdir>
+</imgdir>

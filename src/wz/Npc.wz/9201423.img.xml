@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<imgdir name="9201423.img">
+	<imgdir name="info">
+	</imgdir>
+	<imgdir name="stand">
+		<canvas name="0" width="106" height="77">
+			<vector name="origin" x="59" y="76"/>
+			<vector name="lt" x="-28" y="-60"/>
+			<vector name="rb" x="47" y="0"/>
+			<int name="delay" value="150"/>
+		</canvas>
+	</imgdir>
+</imgdir>

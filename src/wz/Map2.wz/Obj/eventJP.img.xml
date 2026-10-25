@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<imgdir name="eventJP.img">
+	<imgdir name="NewYear">
+		<imgdir name="obj">
+			<imgdir name="0">
+				<canvas name="0" width="381" height="416">
+					<vector name="origin" x="205" y="78"/>
+					<int name="z" value="0"/>
+					<extended name="foothold">
+						<vector name="foothold" x="-172" y="55"/>
+						<vector name="foothold" x="-103" y="10"/>
+						<vector name="foothold" x="-35" y="-25"/>
+						<vector name="foothold" x="0" y="-24"/>
+						<vector name="foothold" x="69" y="19"/>
+						<vector name="foothold" x="152" y="63"/>
+					</extended>
+					<string name="_hash" value="b0c09526f13413f06b6a4e27816fc6dade60b4466be2d0a426c505fda16cfdd1"/>
+				</canvas>
+			</imgdir>
+			<imgdir name="1">
+				<canvas name="0" width="99" height="171">
+					<vector name="origin" x="49" y="85"/>
+					<int name="z" value="0"/>
+					<string name="_hash" value="2f817731430a13c144a4184ec23d27307ba32638417f9cb0130506667c09ea86"/>
+				</canvas>
+			</imgdir>
+			<imgdir name="2">
+				<canvas name="0" width="381" height="417">
+					<vector name="origin" x="205" y="78"/>
+					<int name="z" value="0"/>
+					<extended name="foothold">
+						<vector name="foothold" x="-172" y="55"/>
+						<vector name="foothold" x="-103" y="10"/>
+						<vector name="foothold" x="-35" y="-25"/>
+						<vector name="foothold" x="0" y="-24"/>
+						<vector name="foothold" x="69" y="19"/>
+						<vector name="foothold" x="152" y="63"/>
+					</extended>
+					<string name="_hash" value="2d747a404565a37b0c19b409585baeb2de848f0d6e5e90085febb6f20ceaea37"/>
+				</canvas>
+			</imgdir>
+		</imgdir>
+	</imgdir>
+</imgdir>
