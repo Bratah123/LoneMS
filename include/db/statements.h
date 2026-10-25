@@ -7,13 +7,15 @@
 
 namespace lonems::db {
 
-inline constexpr uint32_t kSchemaVersion = 1;
+inline constexpr uint32_t kSchemaVersion = 3;
 
 enum class StatementId : uint16_t {
   kSelectSchemaVersion,
   kSelectAccountByName,
   kInsertAccount,
   kUpdateAccountLastLogin,
+  kUpdateAccountGender,
+  kUpdateAccountPinHash,
   kCount,
 };
 

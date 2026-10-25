@@ -45,12 +45,14 @@ struct SocketOptions {
   std::chrono::milliseconds idle_timeout = std::chrono::minutes(10);
   size_t max_pending_bytes = size_t{2} * 1024 * 1024;
   size_t max_queued_receive_bytes = size_t{1} * 1024 * 1024;
+  bool log_packets = false;
 };
 
 class ClientSocket : public std::enable_shared_from_this<ClientSocket> {
  public:
   ClientSocket(asio::ip::tcp::socket socket, asio::io_context& handler_context,
-               PacketHandler& handler, const SocketOptions& options);
+               PacketHandler& handler, const SocketOptions& options,
+               std::string server_name = {});
   ~ClientSocket();
 
   ClientSocket(const ClientSocket&) = delete;
@@ -64,6 +66,15 @@ class ClientSocket : public std::enable_shared_from_this<ClientSocket> {
   void Close();
 
   [[nodiscard]] const std::string& address() const { return address_; }
+
+  template <typename Context>
+  void set_context(Context* context) {
+    context_ = context;
+  }
+  template <typename Context>
+  [[nodiscard]] Context* context() const {
+    return static_cast<Context*>(context_);
+  }
 
   [[nodiscard]] static size_t LiveCount() {
     return live_count_.load(std::memory_order_relaxed);
@@ -97,7 +108,9 @@ class ClientSocket : public std::enable_shared_from_this<ClientSocket> {
   asio::io_context& handler_context_;
   PacketHandler& handler_;
   SocketOptions options_;
+  std::string server_name_;
   std::string address_;
+  void* context_ = nullptr;
   Iv send_iv_;
   Iv recv_iv_;
   std::vector<uint8_t> read_buffer_;

@@ -18,30 +18,42 @@ namespace lonems::net {
 template <typename Server>
 class PacketHandlerRegistry {
  public:
-  using Handler = void (*)(Server&, ClientSocket&, InPacket&);
+  using Client = Server::Client;
+  using SocketHandler = void (*)(Server&, ClientSocket&, InPacket&);
+  using ClientHandler = void (*)(Server&, Client&, InPacket&);
+
+  struct Entry {
+    SocketHandler socket_handler = nullptr;
+    ClientHandler client_handler = nullptr;
+  };
 
   static PacketHandlerRegistry& Instance() {
     static PacketHandlerRegistry registry;
     return registry;
   }
 
-  bool Register(opcode::Client opcode, std::string_view name, Handler handler) {
-    if (!IsKnown(opcode)) {
-      ++pending_count_;
+  bool Register(opcode::Client opcode, std::string_view name,
+                SocketHandler handler) {
+    Entry* entry = Claim(opcode, name);
+    if (entry == nullptr) {
       return false;
     }
-    const auto slot = static_cast<uint16_t>(opcode);
-    if (handlers_[slot] != nullptr) {
-      duplicates_.push_back(name);
-      return false;
-    }
-    handlers_[slot] = handler;
-    ++registered_count_;
+    entry->socket_handler = handler;
     return true;
   }
 
-  [[nodiscard]] Handler Find(uint16_t opcode) const {
-    return handlers_[opcode];
+  bool Register(opcode::Client opcode, std::string_view name,
+                ClientHandler handler) {
+    Entry* entry = Claim(opcode, name);
+    if (entry == nullptr) {
+      return false;
+    }
+    entry->client_handler = handler;
+    return true;
+  }
+
+  [[nodiscard]] const Entry& Find(uint16_t opcode) const {
+    return entries_[opcode];
   }
 
   void LogRegistrations(std::string_view server_name) const {
@@ -57,6 +69,20 @@ class PacketHandlerRegistry {
  private:
   static constexpr size_t kOpcodeSpace = 0x10000;
 
+  Entry* Claim(opcode::Client opcode, std::string_view name) {
+    if (!IsKnown(opcode)) {
+      ++pending_count_;
+      return nullptr;
+    }
+    Entry& entry = entries_[static_cast<uint16_t>(opcode)];
+    if (entry.socket_handler != nullptr || entry.client_handler != nullptr) {
+      duplicates_.push_back(name);
+      return nullptr;
+    }
+    ++registered_count_;
+    return &entry;
+  }
+
   static std::string Join(const std::vector<std::string_view>& names) {
     std::string joined;
     for (const std::string_view name : names) {
@@ -68,7 +94,7 @@ class PacketHandlerRegistry {
     return joined;
   }
 
-  std::array<Handler, kOpcodeSpace> handlers_{};
+  std::array<Entry, kOpcodeSpace> entries_{};
   std::vector<std::string_view> duplicates_;
   size_t registered_count_ = 0;
   size_t pending_count_ = 0;
@@ -77,13 +103,24 @@ class PacketHandlerRegistry {
 template <typename Server>
 void DispatchPacket(Server& server, std::string_view server_name,
                     ClientSocket& socket, InPacket& packet) {
+  using Registry = PacketHandlerRegistry<Server>;
   const uint16_t opcode = packet.Decode2();
-  const auto handler = PacketHandlerRegistry<Server>::Instance().Find(opcode);
-  if (handler == nullptr) {
+  const typename Registry::Entry& entry = Registry::Instance().Find(opcode);
+  if (entry.socket_handler != nullptr) {
+    entry.socket_handler(server, socket, packet);
+    return;
+  }
+  if (entry.client_handler == nullptr) {
     LogUnhandledPacket(server_name, socket, opcode, packet);
     return;
   }
-  handler(server, socket, packet);
+  auto* client = socket.context<typename Server::Client>();
+  if (client == nullptr) {
+    util::LogWarn("[{}] {} sent opcode {} before its client was attached.",
+                  server_name, socket.address(), opcode);
+    return;
+  }
+  entry.client_handler(server, *client, packet);
 }
 
 }  // namespace lonems::net
@@ -91,20 +128,29 @@ void DispatchPacket(Server& server, std::string_view server_name,
 #define LONEMS_PACKET_HANDLER_CONCAT_(a, b) a##b
 #define LONEMS_PACKET_HANDLER_CONCAT(a, b) LONEMS_PACKET_HANDLER_CONCAT_(a, b)
 
-#define LONEMS_PACKET_HANDLER_IMPL(Server, Opcode, Function, Registered)     \
-  static void Function(Server& server, ::lonems::net::ClientSocket& socket,  \
-                       ::lonems::net::InPacket& packet);                     \
-  [[maybe_unused]] static const bool Registered =                            \
-      ::lonems::net::PacketHandlerRegistry<Server>::Instance().Register(     \
-          ::lonems::net::Opcode, #Opcode, &Function);                        \
-  static void Function([[maybe_unused]] Server& server,                      \
-                       [[maybe_unused]] ::lonems::net::ClientSocket& socket, \
+#define LONEMS_PACKET_HANDLER_IMPL(Server, Opcode, Function, Registered, \
+                                   Target, target)                       \
+  static void Function(Server& server, Target& target,                   \
+                       ::lonems::net::InPacket& packet);                 \
+  [[maybe_unused]] static const bool Registered =                        \
+      ::lonems::net::PacketHandlerRegistry<Server>::Instance().Register( \
+          ::lonems::net::Opcode, #Opcode, &Function);                    \
+  static void Function([[maybe_unused]] Server& server,                  \
+                       [[maybe_unused]] Target& target,                  \
                        [[maybe_unused]] ::lonems::net::InPacket& packet)
 
 // Decorator-style: LONEMS_PACKET_HANDLER(LoginServer, opcode::Client::kOp) {}
-#define LONEMS_PACKET_HANDLER(Server, Opcode)                               \
+#define LONEMS_PACKET_HANDLER(Server, Opcode)                                  \
+  LONEMS_PACKET_HANDLER_IMPL(                                                  \
+      Server, Opcode, LONEMS_PACKET_HANDLER_CONCAT(OnPacket_, __COUNTER__),    \
+      LONEMS_PACKET_HANDLER_CONCAT(kRegistered_, __COUNTER__), Server::Client, \
+      client)
+
+// Same, for packets handled before a client is attached: `socket` in scope.
+#define LONEMS_SOCKET_PACKET_HANDLER(Server, Opcode)                        \
   LONEMS_PACKET_HANDLER_IMPL(                                               \
       Server, Opcode, LONEMS_PACKET_HANDLER_CONCAT(OnPacket_, __COUNTER__), \
-      LONEMS_PACKET_HANDLER_CONCAT(kRegistered_, __COUNTER__))
+      LONEMS_PACKET_HANDLER_CONCAT(kRegistered_, __COUNTER__),              \
+      ::lonems::net::ClientSocket, socket)
 
 #endif  // LONEMS_NET_PACKET_HANDLER_H_

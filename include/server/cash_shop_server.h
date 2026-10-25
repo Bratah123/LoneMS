@@ -6,11 +6,15 @@
 #include "net/client_socket.h"
 #include "net/io_context_pool.h"
 #include "net/packet.h"
+#include "server/client_table.h"
+#include "user/user.h"
 
 namespace lonems::server {
 
 class CashShopServer : public net::PacketHandler {
  public:
+  using Client = user::User;
+
   CashShopServer(net::IoContextPool& network_pool,
                  net::IoContextPool& game_pool);
 
@@ -22,6 +26,7 @@ class CashShopServer : public net::PacketHandler {
 
  private:
   asio::io_context& game_context_;
+  ClientTable<user::User> users_;
   net::TcpServer tcp_server_;
 };
 

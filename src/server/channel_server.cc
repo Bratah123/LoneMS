@@ -18,7 +18,8 @@ ChannelServer::ChannelServer(net::IoContextPool& network_pool,
     : channel_(channel),
       game_context_(game_pool.Next()),
       tcp_server_(std::format("ChannelServer {}", channel.name()), network_pool,
-                  game_context_, channel.port(), *this) {}
+                  game_context_, channel.port(), *this,
+                  net::SocketOptions{.log_packets = kLogPackets}) {}
 
 void ChannelServer::Start() {
   if (channel_.world_id() == kWorlds.front() && channel_.channel_id() == 0) {
@@ -37,6 +38,7 @@ void ChannelServer::OnPacket(net::ClientSocket& socket, net::InPacket& packet) {
 }
 
 void ChannelServer::OnClose(net::ClientSocket& socket) {
+  users_.Detach(socket);
   util::LogInfo("[{}] {} disconnected.", tcp_server_.name(), socket.address());
 }
 

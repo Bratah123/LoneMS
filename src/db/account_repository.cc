@@ -46,4 +46,16 @@ Status UpdateAccountLastLogin(Connection& connection, uint32_t account_id,
       .Execute(ip, login_at, account_id);
 }
 
+Status UpdateAccountGender(Connection& connection, uint32_t account_id,
+                           uint8_t gender) {
+  return connection.statement(StatementId::kUpdateAccountGender)
+      .Execute(gender, account_id);
+}
+
+Status UpdateAccountPinHash(Connection& connection, uint32_t account_id,
+                            std::string_view pin_hash) {
+  return connection.statement(StatementId::kUpdateAccountPinHash)
+      .Execute(pin_hash, account_id);
+}
+
 }  // namespace lonems::db

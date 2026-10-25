@@ -13,7 +13,7 @@ CashShopServer::CashShopServer(net::IoContextPool& network_pool,
                                net::IoContextPool& game_pool)
     : game_context_(game_pool.Next()),
       tcp_server_("CashShopServer", network_pool, game_context_, kCashShopPort,
-                  *this) {}
+                  *this, net::SocketOptions{.log_packets = kLogPackets}) {}
 
 void CashShopServer::Start() {
   net::PacketHandlerRegistry<CashShopServer>::Instance().LogRegistrations(
@@ -31,6 +31,7 @@ void CashShopServer::OnPacket(net::ClientSocket& socket,
 }
 
 void CashShopServer::OnClose(net::ClientSocket& socket) {
+  users_.Detach(socket);
   util::LogInfo("[{}] {} disconnected.", tcp_server_.name(), socket.address());
 }
 

@@ -1,0 +1,86 @@
+#ifndef LONEMS_ACCOUNT_ACCOUNT_H_
+#define LONEMS_ACCOUNT_ACCOUNT_H_
+
+#include <cstdint>
+#include <string>
+#include <utility>
+
+#include "db/account_repository.h"
+
+namespace lonems::account {
+
+inline constexpr uint8_t kGenderMale = 0;
+inline constexpr uint8_t kGenderFemale = 1;
+inline constexpr uint8_t kGenderUnset = 10;
+
+class Account {
+ public:
+  explicit Account(const db::Account& row);
+
+  [[nodiscard]] uint32_t id() const { return id_; }
+  [[nodiscard]] const std::string& name() const { return name_; }
+  [[nodiscard]] const std::string& password_hash() const {
+    return password_hash_;
+  }
+  [[nodiscard]] const std::string& pic_hash() const { return pic_hash_; }
+  [[nodiscard]] const std::string& pin_hash() const { return pin_hash_; }
+  [[nodiscard]] uint8_t gender() const { return gender_; }
+  [[nodiscard]] uint8_t grade_code() const { return grade_code_; }
+  [[nodiscard]] uint32_t sub_grade_code() const { return sub_grade_code_; }
+  [[nodiscard]] int32_t vip_grade() const { return vip_grade_; }
+  [[nodiscard]] uint8_t country_id() const { return country_id_; }
+  [[nodiscard]] uint8_t purchase_exp() const { return purchase_exp_; }
+  [[nodiscard]] uint8_t reg_stat_id() const { return reg_stat_id_; }
+  [[nodiscard]] int32_t use_day() const { return use_day_; }
+  [[nodiscard]] uint8_t login_flag_1340() const { return login_flag_1340_; }
+  [[nodiscard]] uint8_t character_slots() const { return character_slots_; }
+  [[nodiscard]] int32_t nx_credit() const { return nx_credit_; }
+  [[nodiscard]] int32_t nx_prepaid() const { return nx_prepaid_; }
+  [[nodiscard]] int32_t maple_point() const { return maple_point_; }
+  [[nodiscard]] uint8_t block_reason() const { return block_reason_; }
+  [[nodiscard]] int64_t block_expire() const { return block_expire_; }
+  [[nodiscard]] uint8_t chat_block_reason() const { return chat_block_reason_; }
+  [[nodiscard]] int64_t chat_unblock_at() const { return chat_unblock_at_; }
+  [[nodiscard]] int64_t last_login_at() const { return last_login_at_; }
+  [[nodiscard]] int64_t created_at() const { return created_at_; }
+
+  [[nodiscard]] bool has_gender() const { return gender_ != kGenderUnset; }
+  [[nodiscard]] bool has_pin() const { return !pin_hash_.empty(); }
+  [[nodiscard]] bool has_pic() const { return !pic_hash_.empty(); }
+  [[nodiscard]] bool IsBlocked(int64_t now_unix_millis) const {
+    return block_reason_ != 0 && block_expire_ > now_unix_millis;
+  }
+
+  void set_gender(uint8_t gender) { gender_ = gender; }
+  void set_pin_hash(std::string pin_hash) { pin_hash_ = std::move(pin_hash); }
+
+ private:
+  uint32_t id_;
+  std::string name_;
+  std::string password_hash_;
+  std::string pic_hash_;
+  std::string pin_hash_;
+  uint8_t gender_;
+  uint8_t grade_code_;
+  uint32_t sub_grade_code_;
+  int32_t vip_grade_;
+  uint8_t country_id_;
+  uint8_t purchase_exp_;
+  uint8_t reg_stat_id_;
+  int32_t use_day_;
+  uint8_t login_flag_1340_;
+  uint8_t character_slots_;
+  int32_t nx_credit_;
+  int32_t nx_prepaid_;
+  int32_t maple_point_;
+  uint8_t block_reason_;
+  int64_t block_expire_;
+  uint8_t chat_block_reason_;
+  int64_t chat_unblock_at_;
+  int64_t last_login_at_;
+  int64_t created_at_;
+};
+
+}  // namespace lonems::account
+
+#endif  // LONEMS_ACCOUNT_ACCOUNT_H_

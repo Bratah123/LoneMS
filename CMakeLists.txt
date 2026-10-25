@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.25)
-project(LoneMS LANGUAGES CXX)
+project(LoneMS LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 26)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -24,6 +24,25 @@ if (WIN32)
     target_link_libraries(asio INTERFACE ws2_32 mswsock)
 endif ()
 
+FetchContent_Declare(
+    argon2
+    GIT_REPOSITORY https://github.com/P-H-C/phc-winner-argon2.git
+    GIT_TAG 20190702
+    GIT_SHALLOW TRUE
+)
+FetchContent_MakeAvailable(argon2)
+
+add_library(argon2 STATIC
+    ${argon2_SOURCE_DIR}/src/argon2.c
+    ${argon2_SOURCE_DIR}/src/core.c
+    ${argon2_SOURCE_DIR}/src/encoding.c
+    ${argon2_SOURCE_DIR}/src/ref.c
+    ${argon2_SOURCE_DIR}/src/thread.c
+    ${argon2_SOURCE_DIR}/src/blake2/blake2b.c
+)
+target_include_directories(argon2 SYSTEM PUBLIC ${argon2_SOURCE_DIR}/include)
+target_compile_definitions(argon2 PRIVATE ARGON2_NO_THREADS)
+
 file(GLOB MARIADB_WINDOWS_ROOTS "$ENV{ProgramFiles}/MariaDB*" "$ENV{ProgramFiles}/MariaDB/MariaDB Connector C*")
 find_path(MARIADB_INCLUDE_DIR mysql.h
     HINTS ${MARIADB_ROOT} ${MARIADB_WINDOWS_ROOTS}
@@ -41,6 +60,7 @@ target_include_directories(mariadb SYSTEM INTERFACE ${MARIADB_INCLUDE_DIR})
 target_link_libraries(mariadb INTERFACE ${MARIADB_LIBRARY})
 
 add_library(lonems_core OBJECT
+    src/account/account.cc
     src/db/account_repository.cc
     src/db/connection.cc
     src/db/database.cc
@@ -54,10 +74,12 @@ add_library(lonems_core OBJECT
     src/net/packets/login_packet.cc
     src/server/cash_shop_server.cc
     src/server/channel_server.cc
+    src/server/login_client.cc
     src/server/login_server.cc
     src/util/buffer_pool.cc
     src/util/log.cc
     src/util/mapped_file.cc
+    src/util/password_hash.cc
     src/world/channel.cc
     src/world/world.cc
     src/world/world_information.cc
@@ -74,7 +96,7 @@ add_library(lonems_core OBJECT
     src/wz/wz_package.cc
 )
 target_include_directories(lonems_core PUBLIC include)
-target_link_libraries(lonems_core PUBLIC asio mariadb)
+target_link_libraries(lonems_core PUBLIC asio mariadb argon2)
 target_compile_definitions(lonems_core PRIVATE
     LONEMS_WZ_DIR="${CMAKE_SOURCE_DIR}/wz/xml"
     LONEMS_WZ_CACHE_DIR="${CMAKE_SOURCE_DIR}/bin"
@@ -89,6 +111,9 @@ target_link_libraries(LoneMS PRIVATE lonems_core)
 
 add_executable(LoneMSHandshakeE2E e2e/handshake_e2e.cc)
 target_link_libraries(LoneMSHandshakeE2E PRIVATE lonems_core)
+
+add_executable(LoneMSLoginE2E e2e/login_e2e.cc)
+target_link_libraries(LoneMSLoginE2E PRIVATE lonems_core)
 
 add_executable(LoneMSSocketE2E e2e/socket_e2e.cc)
 target_link_libraries(LoneMSSocketE2E PRIVATE lonems_core)

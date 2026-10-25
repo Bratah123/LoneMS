@@ -15,21 +15,31 @@ CREATE TABLE schema_version (
   CONSTRAINT schema_version_single_row CHECK (id = 1)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
-INSERT INTO schema_version (id, version) VALUES (1, 1);
+INSERT INTO schema_version (id, version) VALUES (1, 3);
 
 CREATE TABLE accounts (
   id INT UNSIGNED NOT NULL AUTO_INCREMENT,
   name VARCHAR(32) CHARACTER SET ascii COLLATE ascii_general_ci NOT NULL,
   password_hash VARCHAR(128) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   pic_hash VARCHAR(128) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT '',
+  pin_hash VARCHAR(128) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT '',
   gender TINYINT UNSIGNED NOT NULL DEFAULT 10,
   grade_code TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  sub_grade_code INT UNSIGNED NOT NULL DEFAULT 0,
+  vip_grade INT NOT NULL DEFAULT 0,
+  country_id TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  purchase_exp TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  reg_stat_id TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  use_day INT NOT NULL DEFAULT 0,
+  login_flag_1340 TINYINT UNSIGNED NOT NULL DEFAULT 0,
   character_slots TINYINT UNSIGNED NOT NULL DEFAULT 6,
   nx_credit INT NOT NULL DEFAULT 0,
   nx_prepaid INT NOT NULL DEFAULT 0,
   maple_point INT NOT NULL DEFAULT 0,
   block_reason TINYINT UNSIGNED NOT NULL DEFAULT 0,
   block_expire BIGINT NOT NULL DEFAULT 0,
+  chat_block_reason TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  chat_unblock_at BIGINT NOT NULL DEFAULT 0,
   last_login_ip VARCHAR(45) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT '',
   last_login_at BIGINT NOT NULL DEFAULT 0,
   created_at BIGINT NOT NULL,

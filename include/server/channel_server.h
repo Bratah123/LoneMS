@@ -7,12 +7,16 @@
 #include "net/client_socket.h"
 #include "net/io_context_pool.h"
 #include "net/packet.h"
+#include "server/client_table.h"
+#include "user/user.h"
 #include "world/channel.h"
 
 namespace lonems::server {
 
 class ChannelServer : public net::PacketHandler {
  public:
+  using Client = user::User;
+
   ChannelServer(net::IoContextPool& network_pool, net::IoContextPool& game_pool,
                 const world::Channel& channel);
 
@@ -27,6 +31,7 @@ class ChannelServer : public net::PacketHandler {
  private:
   const world::Channel& channel_;
   asio::io_context& game_context_;
+  ClientTable<user::User> users_;
   net::TcpServer tcp_server_;
 };
 

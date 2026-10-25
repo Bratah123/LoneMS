@@ -5,6 +5,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 
 #include "world/world_id.h"
 
@@ -21,6 +22,29 @@ inline constexpr uint8_t kChannelsPerWorld = 3;
 inline constexpr int32_t kExpRate = 1;
 inline constexpr int32_t kMesoRate = 1;
 inline constexpr int32_t kDropRate = 1;
+
+inline constexpr bool kLogPackets = true;
+inline constexpr bool kAutoRegister = true;
+inline constexpr bool kEnablePin = true;
+inline constexpr bool kEnablePic = false;
+
+// CLogin::OnCheckPasswordResult -> CLogin+1344; nonzero makes the button shine.
+inline constexpr uint32_t kViewWorldButtonShining = 0;
+
+// CLogin::OnCheckPasswordResult loop -> sub_9CD3D0 (CWvsContext+31340).
+inline constexpr size_t kRaceSelectCount = 21;
+
+struct RaceSelectEntry {
+  bool enabled = false;
+  uint16_t order = 0;
+};
+
+struct RaceSelectOrder {
+  uint8_t value_1384 = 0;
+  std::array<RaceSelectEntry, kRaceSelectCount> races{};
+};
+
+inline constexpr std::optional<RaceSelectOrder> kRaceSelectOrder = std::nullopt;
 
 inline constexpr size_t kDatabaseConnectionCount = 4;
 inline constexpr size_t kMaxNetworkThreads = 4;

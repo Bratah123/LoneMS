@@ -1,6 +1,7 @@
 #include "net/client_socket.h"
 
 #include <algorithm>
+#include <array>
 #include <asio/as_tuple.hpp>
 #include <asio/buffer.hpp>
 #include <asio/co_spawn.hpp>
@@ -25,6 +26,7 @@
 
 #include "net/client_version.h"
 #include "net/crypto.h"
+#include "net/opcodes.h"
 #include "net/packet.h"
 #include "util/buffer_pool.h"
 #include "util/log.h"
@@ -46,15 +48,49 @@ Iv RandomIv() {
           static_cast<uint8_t>(value >> 16), static_cast<uint8_t>(value >> 24)};
 }
 
+constexpr std::array kRedactedClientOpcodes = {
+    opcode::Client::kCheckPassword, opcode::Client::kCheckPinCode,
+    opcode::Client::kUpdatePinCode, opcode::Client::kDeleteCharacter};
+
+bool IsRedactedClientOpcode(uint16_t value) {
+  return std::ranges::any_of(kRedactedClientOpcodes,
+                             [value](opcode::Client redacted) {
+                               return static_cast<int32_t>(redacted) == value;
+                             });
+}
+
+void LogPacket(std::string_view server_name, std::string_view direction,
+               std::string_view address, std::span<const uint8_t> packet,
+               bool redact) {
+  if (packet.size() < sizeof(uint16_t)) {
+    return;
+  }
+  uint16_t opcode = 0;
+  std::memcpy(&opcode, packet.data(), sizeof(opcode));
+  const std::span<const uint8_t> payload = packet.subspan(sizeof(opcode));
+  if (redact) {
+    util::LogInfo("[{}] {} {} ({} bytes) {}: <redacted>", server_name,
+                  direction, opcode, payload.size(), address);
+    return;
+  }
+  const std::span<const uint8_t> dumped =
+      payload.first(std::min(payload.size(), kMaxDumpedBytes));
+  util::LogInfo("[{}] {} {} ({} bytes) {}: {}{}", server_name, direction,
+                opcode, payload.size(), address, util::HexDump(dumped),
+                dumped.size() < payload.size() ? " ..." : "");
+}
+
 }  // namespace
 
 ClientSocket::ClientSocket(asio::ip::tcp::socket socket,
                            asio::io_context& handler_context,
-                           PacketHandler& handler, const SocketOptions& options)
+                           PacketHandler& handler, const SocketOptions& options,
+                           std::string server_name)
     : socket_(std::move(socket)),
       handler_context_(handler_context),
       handler_(handler),
       options_(options),
+      server_name_(std::move(server_name)),
       send_iv_(RandomIv()),
       recv_iv_(RandomIv()),
       idle_timer_(socket_.get_executor()),
@@ -127,6 +163,9 @@ void ClientSocket::SendPacket(std::span<const uint8_t> packet) {
         "limit.",
         packet.size(), address_);
     return;
+  }
+  if (options_.log_packets) {
+    LogPacket(server_name_, "Out", "to " + address_, packet, false);
   }
   bool schedule_flush = false;
   {
@@ -280,20 +319,29 @@ std::optional<size_t> ClientSocket::DecodeReceived(
 
 void ClientSocket::DispatchBatch(util::Buffer batch) {
   queued_receive_bytes_.fetch_add(batch.size());
-  asio::post(handler_context_,
-             [self = shared_from_this(), batch = std::move(batch)] mutable {
-               size_t offset = 0;
-               while (offset < batch.size()) {
-                 uint16_t length = 0;
-                 std::memcpy(&length, batch.data() + offset, kLengthPrefixSize);
-                 offset += kLengthPrefixSize;
-                 InPacket packet({batch.data() + offset, length});
-                 self->handler_.OnPacket(*self, packet);
-                 offset += length;
-               }
-               self->OnBatchHandled(batch.size());
-               util::BufferPool::Release(std::move(batch));
-             });
+  asio::post(handler_context_, [self = shared_from_this(),
+                                batch = std::move(batch)] mutable {
+    size_t offset = 0;
+    while (offset < batch.size()) {
+      uint16_t length = 0;
+      std::memcpy(&length, batch.data() + offset, kLengthPrefixSize);
+      offset += kLengthPrefixSize;
+      const std::span<const uint8_t> body(batch.data() + offset, length);
+      if (self->options_.log_packets) {
+        uint16_t opcode = 0;
+        if (length >= sizeof(opcode)) {
+          std::memcpy(&opcode, body.data(), sizeof(opcode));
+        }
+        LogPacket(self->server_name_, "In", "from " + self->address_, body,
+                  IsRedactedClientOpcode(opcode));
+      }
+      InPacket packet(body);
+      self->handler_.OnPacket(*self, packet);
+      offset += length;
+    }
+    self->OnBatchHandled(batch.size());
+    util::BufferPool::Release(std::move(batch));
+  });
 }
 
 void ClientSocket::SendHandshake() {
@@ -426,7 +474,7 @@ asio::awaitable<void> TcpServer::AcceptLoop() {
       continue;
     }
     std::make_shared<ClientSocket>(std::move(socket), handler_context_,
-                                   handler_, options_)
+                                   handler_, options_, name_)
         ->Start();
   }
 }

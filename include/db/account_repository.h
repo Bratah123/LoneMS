@@ -18,21 +18,34 @@ struct Account {
   FixedString<kAccountNameLength> name;
   FixedString<kPasswordHashLength> password_hash;
   FixedString<kPasswordHashLength> pic_hash;
+  FixedString<kPasswordHashLength> pin_hash;
   uint8_t gender = 0;
   uint8_t grade_code = 0;
+  uint32_t sub_grade_code = 0;
+  int32_t vip_grade = 0;
+  uint8_t country_id = 0;
+  uint8_t purchase_exp = 0;
+  uint8_t reg_stat_id = 0;
+  int32_t use_day = 0;
+  uint8_t login_flag_1340 = 0;
   uint8_t character_slots = 0;
   int32_t nx_credit = 0;
   int32_t nx_prepaid = 0;
   int32_t maple_point = 0;
   uint8_t block_reason = 0;
   int64_t block_expire = 0;
+  uint8_t chat_block_reason = 0;
+  int64_t chat_unblock_at = 0;
   int64_t last_login_at = 0;
   int64_t created_at = 0;
 
   auto Columns() {
-    return std::tie(id, name, password_hash, pic_hash, gender, grade_code,
+    return std::tie(id, name, password_hash, pic_hash, pin_hash, gender,
+                    grade_code, sub_grade_code, vip_grade, country_id,
+                    purchase_exp, reg_stat_id, use_day, login_flag_1340,
                     character_slots, nx_credit, nx_prepaid, maple_point,
-                    block_reason, block_expire, last_login_at, created_at);
+                    block_reason, block_expire, chat_block_reason,
+                    chat_unblock_at, last_login_at, created_at);
   }
 };
 
@@ -48,6 +61,13 @@ struct Account {
                                             uint32_t account_id,
                                             std::string_view ip,
                                             int64_t login_at);
+
+[[nodiscard]] Status UpdateAccountGender(Connection& connection,
+                                         uint32_t account_id, uint8_t gender);
+
+[[nodiscard]] Status UpdateAccountPinHash(Connection& connection,
+                                          uint32_t account_id,
+                                          std::string_view pin_hash);
 
 }  // namespace lonems::db
 

@@ -1,22 +1,427 @@
+#include <algorithm>
+#include <cctype>
+#include <cstddef>
+#include <cstdint>
+#include <expected>
+#include <functional>
+#include <memory>
+#include <optional>
+#include <random>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <variant>
+
+#include "account/account.h"
+#include "db/account_repository.h"
+#include "db/connection.h"
 #include "net/client_socket.h"
 #include "net/packet.h"
 #include "net/packet_handler.h"
 #include "net/packets/login_packet.h"
+#include "server/login_client.h"
 #include "server/login_server.h"
+#include "server/server_config.h"
+#include "util/log.h"
+#include "util/password_hash.h"
+#include "util/time.h"
 #include "world/world.h"
 
 namespace lonems::server {
 
+namespace {
+
+namespace login = net::packets::login;
+
+constexpr size_t kMinPasswordLength = 4;
+constexpr size_t kMaxPasswordLength = 64;
+constexpr size_t kMinPinLength = 4;
+constexpr size_t kMaxPinLength = 8;
+constexpr size_t kMachineIdLength = 16;
+constexpr uint8_t kCheckPinCodeCancel = 0;
+constexpr uint8_t kCheckPinCodeChange = 2;
+constexpr uint8_t kCheckPinCodeStatusRequest = 1;
+
+struct PasswordCheck {
+  login::CheckPasswordResultCode code =
+      login::CheckPasswordResultCode::kSystemError;
+  std::optional<db::Account> account = std::nullopt;
+};
+
+bool IsValidAccountName(std::string_view name) {
+  return !name.empty() && name.size() <= db::kAccountNameLength &&
+         std::ranges::all_of(name, [](char c) {
+           return std::isalnum(static_cast<unsigned char>(c)) != 0 || c == '_';
+         });
+}
+
+bool IsValidPassword(std::string_view password) {
+  return password.size() >= kMinPasswordLength &&
+         password.size() <= kMaxPasswordLength;
+}
+
+bool IsValidPin(std::string_view pin) {
+  return pin.size() >= kMinPinLength && pin.size() <= kMaxPinLength &&
+         std::ranges::all_of(pin, [](char c) {
+           return std::isdigit(static_cast<unsigned char>(c)) != 0;
+         });
+}
+
+login::ClientKey MakeClientKey() {
+  std::random_device device;
+  login::ClientKey key{};
+  for (uint8_t& byte : key) {
+    byte = static_cast<uint8_t>(device());
+  }
+  return key;
+}
+
+login::LoginOpt LoginOptFor(const account::Account& account) {
+  if (!kEnablePic) {
+    return login::LoginOpt::kNoPic;
+  }
+  return account.has_pic() ? login::LoginOpt::kEnterPic
+                           : login::LoginOpt::kRegisterPic;
+}
+
+db::Result<std::optional<db::Account>> FindOrRegisterAccount(
+    db::Connection& connection, std::string_view name,
+    std::string_view password) {
+  auto found = db::FindAccountByName(connection, name);
+  if (!found || found->has_value() || !kAutoRegister) {
+    return found;
+  }
+  const std::string password_hash = util::HashPassword(password);
+  if (password_hash.empty()) {
+    return std::unexpected(db::DbError{.message = "password hashing failed"});
+  }
+  auto created =
+      db::CreateAccount(connection, name, password_hash, util::NowUnixMillis());
+  if (!created && !created.error().IsDuplicateKey()) {
+    return std::unexpected(std::move(created.error()));
+  }
+  return db::FindAccountByName(connection, name);
+}
+
+db::Result<PasswordCheck> CheckPassword(db::Connection& connection,
+                                        const std::string& name,
+                                        const std::string& password,
+                                        const std::string& ip) {
+  auto found = FindOrRegisterAccount(connection, name, password);
+  if (!found) {
+    return std::unexpected(std::move(found.error()));
+  }
+  if (!found->has_value()) {
+    return PasswordCheck{.code =
+                             login::CheckPasswordResultCode::kNotRegistered};
+  }
+  db::Account& row = found->value();
+  if (!util::VerifyPassword(row.password_hash.view(), password)) {
+    return PasswordCheck{
+        .code = login::CheckPasswordResultCode::kIncorrectPassword};
+  }
+  const int64_t now = util::NowUnixMillis();
+  if (row.block_reason != 0 && row.block_expire > now) {
+    return PasswordCheck{.code = login::CheckPasswordResultCode::kBlocked,
+                         .account = row};
+  }
+  if (auto status = db::UpdateAccountLastLogin(connection, row.id, ip, now);
+      !status) {
+    return std::unexpected(std::move(status.error()));
+  }
+  row.last_login_at = now;
+  return PasswordCheck{.code = login::CheckPasswordResultCode::kSuccess,
+                       .account = row};
+}
+
+void ResetLogin(LoginServer& server, LoginClient& client) {
+  if (const account::Account* account = client.account()) {
+    server.ReleaseAccount(account->id());
+  }
+  client.state() = LoginConnected{};
+}
+
+void OnPasswordChecked(LoginServer& server, LoginClient& client,
+                       db::Result<PasswordCheck> result) {
+  net::ClientSocket& socket = client.socket();
+  client.set_request_pending(false);
+  if (!result) {
+    util::LogError("[LoginServer] Login check for {} failed: {} ({})",
+                   socket.address(), result.error().message,
+                   result.error().code);
+    socket.SendPacket(login::CheckPasswordResult(
+        login::CheckPasswordResultCode::kSystemError));
+    return;
+  }
+  if (!result->account) {
+    socket.SendPacket(login::CheckPasswordResult(result->code));
+    return;
+  }
+  account::Account account(*result->account);
+  if (result->code == login::CheckPasswordResultCode::kBlocked) {
+    socket.SendPacket(login::CheckPasswordResultBlocked(account));
+    return;
+  }
+  if (!server.TryClaimAccount(account.id())) {
+    socket.SendPacket(login::CheckPasswordResult(
+        login::CheckPasswordResultCode::kAlreadyConnected));
+    return;
+  }
+  util::LogInfo("[LoginServer] {} logged in as {} ({}).", socket.address(),
+                account.name(), account.id());
+  client.set_client_key(MakeClientKey());
+  socket.SendPacket(login::CheckPasswordResultSuccess(
+      account,
+      kEnablePin ? login::PinStep::kRequired : login::PinStep::kSkipped,
+      LoginOptFor(account), client.client_key()));
+  if (kEnablePin) {
+    client.state() = LoginAuthenticated{.account = std::move(account)};
+  } else {
+    client.state() = LoginPinAccepted{.account = std::move(account)};
+  }
+}
+
+void SendPinRequest(net::ClientSocket& socket,
+                    const account::Account& account) {
+  socket.SendPacket(login::CheckPinCodeResult(
+      account.has_pin() ? login::PinCodeResultCode::kEnter
+                        : login::PinCodeResultCode::kRegister));
+}
+
+void OnPinVerified(LoginClient& client, bool change,
+                   const db::Result<bool>& verified) {
+  client.set_request_pending(false);
+  auto* authenticated = std::get_if<LoginAuthenticated>(&client.state());
+  if (authenticated == nullptr) {
+    return;
+  }
+  net::ClientSocket& socket = client.socket();
+  if (!verified || !*verified) {
+    socket.SendPacket(
+        login::CheckPinCodeResult(login::PinCodeResultCode::kInvalid));
+    return;
+  }
+  if (change) {
+    authenticated->pin_change_allowed = true;
+    socket.SendPacket(
+        login::CheckPinCodeResult(login::PinCodeResultCode::kRegister));
+    return;
+  }
+  LoginPinAccepted accepted{.account = std::move(authenticated->account)};
+  client.state() = std::move(accepted);
+  socket.SendPacket(
+      login::CheckPinCodeResult(login::PinCodeResultCode::kAccepted));
+}
+
+void OnPinSaved(LoginClient& client, db::Result<std::string> pin_hash) {
+  client.set_request_pending(false);
+  auto* authenticated = std::get_if<LoginAuthenticated>(&client.state());
+  if (!pin_hash) {
+    util::LogError("[LoginServer] Saving PIN failed: {} ({})",
+                   pin_hash.error().message, pin_hash.error().code);
+  }
+  if (!pin_hash || authenticated == nullptr) {
+    client.socket().SendPacket(
+        login::UpdatePinCodeResult(login::UpdatePinCodeResultCode::kFailed));
+    return;
+  }
+  authenticated->account.set_pin_hash(std::move(*pin_hash));
+  authenticated->pin_change_allowed = false;
+  client.socket().SendPacket(
+      login::UpdatePinCodeResult(login::UpdatePinCodeResultCode::kSucceeded));
+}
+
+}  // namespace
+
 LONEMS_PACKET_HANDLER(LoginServer, opcode::Client::kUseAuthServer) {
-  socket.SendPacket(net::packets::login::AuthServer(false));
+  client.socket().SendPacket(login::AuthServer(false));
+}
+
+LONEMS_PACKET_HANDLER(LoginServer, opcode::Client::kLoginInitRequest) {}
+
+LONEMS_PACKET_HANDLER(LoginServer, opcode::Client::kNmcoLoginAuthFailed) {
+  const uint8_t start_mode = packet.Decode1();
+  const uint32_t nmco_code = packet.Decode4();
+  util::LogWarn(
+      "[LoginServer] {} failed NMCO LoginAuth locally (code {}, start mode "
+      "{}); no CheckPassword will follow.",
+      client.socket().address(), nmco_code, start_mode);
+}
+
+LONEMS_PACKET_HANDLER(LoginServer, opcode::Client::kCheckPassword) {
+  const std::string_view password = packet.DecodeStr();
+  const std::string_view name = packet.DecodeStr();
+  packet.DecodeBuffer(kMachineIdLength);
+  packet.Decode4();
+  packet.Decode1();
+  packet.Decode1();
+  packet.Decode1();
+  packet.Decode4();
+  if (packet.failed() || client.request_pending()) {
+    return;
+  }
+  if (!IsValidAccountName(name) || !IsValidPassword(password)) {
+    client.socket().SendPacket(login::CheckPasswordResult(
+        login::CheckPasswordResultCode::kNotRegistered));
+    return;
+  }
+  ResetLogin(server, client);
+  client.set_request_pending(true);
+  std::string account_name(name);
+  const uint64_t shard_key = std::hash<std::string>{}(account_name);
+  server.database().Run(
+      shard_key, server.game_context().get_executor(),
+      [account_name = std::move(account_name), password = std::string(password),
+       ip = client.socket().address()](db::Connection& connection) {
+        return CheckPassword(connection, account_name, password, ip);
+      },
+      [&server,
+       weak = client.weak_from_this()](db::Result<PasswordCheck> result) {
+        if (const auto locked = weak.lock()) {
+          OnPasswordChecked(server, *locked, std::move(result));
+        }
+      });
+}
+
+LONEMS_PACKET_HANDLER(LoginServer, opcode::Client::kSetGender) {
+  if (packet.Decode1() == 0) {
+    return;
+  }
+  const uint8_t gender = packet.Decode1();
+  const account::Account* account = client.account();
+  if (packet.failed() || account == nullptr || client.request_pending() ||
+      account->has_gender() ||
+      (gender != account::kGenderMale && gender != account::kGenderFemale)) {
+    return;
+  }
+  client.set_request_pending(true);
+  const uint32_t account_id = account->id();
+  server.database().Run(
+      account_id, server.game_context().get_executor(),
+      [account_id, gender](db::Connection& connection) {
+        return db::UpdateAccountGender(connection, account_id, gender);
+      },
+      [weak = client.weak_from_this(), gender](db::Status status) {
+        const auto locked = weak.lock();
+        if (!locked) {
+          return;
+        }
+        locked->set_request_pending(false);
+        if (!status) {
+          util::LogError("[LoginServer] Saving gender failed: {} ({})",
+                         status.error().message, status.error().code);
+        } else if (account::Account* saved = locked->account()) {
+          saved->set_gender(gender);
+        }
+        locked->socket().SendPacket(login::SetAccountResult(
+            gender, status ? login::SetAccountResultCode::kSucceeded
+                           : login::SetAccountResultCode::kFailed));
+      });
+}
+
+LONEMS_PACKET_HANDLER(LoginServer, opcode::Client::kCheckPinCode) {
+  const uint8_t request = packet.Decode1();
+  if (packet.failed() || request == kCheckPinCodeCancel) {
+    return;
+  }
+  const uint8_t status_request = packet.Decode1();
+  const account::Account* account = client.account();
+  if (packet.failed() || account == nullptr || client.request_pending() ||
+      !account->has_gender()) {
+    return;
+  }
+  net::ClientSocket& socket = client.socket();
+  if (!kEnablePin) {
+    LoginPinAccepted accepted{.account = *account};
+    client.state() = std::move(accepted);
+    socket.SendPacket(
+        login::CheckPinCodeResult(login::PinCodeResultCode::kAccepted));
+    return;
+  }
+  if (!std::holds_alternative<LoginAuthenticated>(client.state())) {
+    return;
+  }
+  if (request == kCheckPinCodeStatusRequest &&
+      status_request == kCheckPinCodeStatusRequest) {
+    SendPinRequest(socket, *account);
+    return;
+  }
+  const std::string_view pin = packet.DecodeStr();
+  if (packet.failed()) {
+    return;
+  }
+  if (!account->has_pin()) {
+    SendPinRequest(socket, *account);
+    return;
+  }
+  if (!IsValidPin(pin)) {
+    socket.SendPacket(
+        login::CheckPinCodeResult(login::PinCodeResultCode::kInvalid));
+    return;
+  }
+  client.set_request_pending(true);
+  server.database().Run(
+      account->id(), server.game_context().get_executor(),
+      [pin_hash = account->pin_hash(), pin = std::string(pin)](db::Connection&)
+          -> db::Result<bool> { return util::VerifyPassword(pin_hash, pin); },
+      [weak = client.weak_from_this(),
+       change = request == kCheckPinCodeChange](db::Result<bool> verified) {
+        if (const auto locked = weak.lock()) {
+          OnPinVerified(*locked, change, verified);
+        }
+      });
+}
+
+LONEMS_PACKET_HANDLER(LoginServer, opcode::Client::kUpdatePinCode) {
+  if (packet.Decode1() == 0) {
+    return;
+  }
+  const std::string_view pin = packet.DecodeStr();
+  const auto* authenticated = std::get_if<LoginAuthenticated>(&client.state());
+  if (packet.failed() || authenticated == nullptr || client.request_pending() ||
+      (authenticated->account.has_pin() &&
+       !authenticated->pin_change_allowed)) {
+    return;
+  }
+  if (!IsValidPin(pin)) {
+    client.socket().SendPacket(
+        login::UpdatePinCodeResult(login::UpdatePinCodeResultCode::kFailed));
+    return;
+  }
+  client.set_request_pending(true);
+  const uint32_t account_id = authenticated->account.id();
+  server.database().Run(
+      account_id, server.game_context().get_executor(),
+      [account_id, pin = std::string(pin)](
+          db::Connection& connection) -> db::Result<std::string> {
+        std::string pin_hash = util::HashPassword(pin);
+        if (pin_hash.empty()) {
+          return std::unexpected(db::DbError{.message = "PIN hashing failed"});
+        }
+        if (auto status =
+                db::UpdateAccountPinHash(connection, account_id, pin_hash);
+            !status) {
+          return std::unexpected(std::move(status.error()));
+        }
+        return pin_hash;
+      },
+      [weak = client.weak_from_this()](db::Result<std::string> pin_hash) {
+        if (const auto locked = weak.lock()) {
+          OnPinSaved(*locked, std::move(pin_hash));
+        }
+      });
 }
 
 LONEMS_PACKET_HANDLER(LoginServer, opcode::Client::kWorldRequest) {
-  for (const world::World& world : server.worlds()) {
-    socket.SendPacket(
-        net::packets::login::WorldInformation(world.MakeWorldInformation()));
+  if (!std::holds_alternative<LoginPinAccepted>(client.state())) {
+    return;
   }
-  socket.SendPacket(net::packets::login::WorldInformationEnd());
+  for (const world::World& world : server.worlds()) {
+    client.socket().SendPacket(
+        login::WorldInformation(world.MakeWorldInformation()));
+  }
+  client.socket().SendPacket(
+      login::WorldInformationEnd(login::WorldListResult::kSucceeded));
 }
 
 }  // namespace lonems::server

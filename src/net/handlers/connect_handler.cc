@@ -29,22 +29,27 @@ void OnPermissionRequest(std::string_view server_name,
 
 }  // namespace
 
-LONEMS_PACKET_HANDLER(LoginServer, opcode::Client::kPermissionRequest) {
+LONEMS_SOCKET_PACKET_HANDLER(LoginServer, opcode::Client::kPermissionRequest) {
   OnPermissionRequest("LoginServer", socket, packet);
 }
 
-LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kPermissionRequest) {
+LONEMS_SOCKET_PACKET_HANDLER(ChannelServer,
+                             opcode::Client::kPermissionRequest) {
   OnPermissionRequest("ChannelServer", socket, packet);
 }
 
-LONEMS_PACKET_HANDLER(CashShopServer, opcode::Client::kPermissionRequest) {
+LONEMS_SOCKET_PACKET_HANDLER(CashShopServer,
+                             opcode::Client::kPermissionRequest) {
   OnPermissionRequest("CashShopServer", socket, packet);
 }
 
-LONEMS_PACKET_HANDLER(LoginServer, opcode::Client::kSecurityClientLocale) {}
+LONEMS_SOCKET_PACKET_HANDLER(LoginServer,
+                             opcode::Client::kSecurityClientLocale) {}
 
-LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kSecurityClientLocale) {}
+LONEMS_SOCKET_PACKET_HANDLER(ChannelServer,
+                             opcode::Client::kSecurityClientLocale) {}
 
-LONEMS_PACKET_HANDLER(CashShopServer, opcode::Client::kSecurityClientLocale) {}
+LONEMS_SOCKET_PACKET_HANDLER(CashShopServer,
+                             opcode::Client::kSecurityClientLocale) {}
 
 }  // namespace lonems::server

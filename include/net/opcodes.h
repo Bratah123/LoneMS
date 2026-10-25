@@ -14,8 +14,18 @@ enum class Client : int32_t {
   kUseAuthServer = kUnknownOpcode,
   // CLogin_SendCheckPasswordPacket 0x9DC1B0, COutPacket at 0x9DC58F.
   kCheckPassword = 67,
-  // CLogin::Init 0x9D8E90, empty COutPacket at its end (KMST Init sends 0x72).
-  kWorldRequest = 58,
+  // CLogin_Init 0x9D8E90, empty, at its end; meaning unknown, needs no reply.
+  kLoginInitRequest = 58,
+  // CLogin_SendCheckPasswordPacket 0x9DC1B0 @0x9DC385, NMCO LoginAuth failed.
+  kNmcoLoginAuthFailed = 79,
+  // CLogin_SendSetGenderPacket 0x9D1D10.
+  kSetGender = 32,
+  // CLogin::OnCheckPasswordResult 0x9DD2B0, CLogin_OnCheckPinCodeResult.
+  kCheckPinCode = 33,
+  // CLogin_OnCheckPinCodeResult 0x9DB3B0, case 1 (register a PIN).
+  kUpdatePinCode = 34,
+  // CLogin_OnCheckPinCodeResult 0x9DB3B0, case 0 (PIN accepted).
+  kWorldRequest = 35,
   // CLogin_SendCheckUserLimitPacket 0x9D15B0, COutPacket at 0x9D15FB.
   kCheckUserLimit = 30,
   // Not found in the v162.4 IDB yet.
@@ -45,6 +55,12 @@ enum class Server : int32_t {
   kAuthServer = kUnknownOpcode,
   // CLogin::OnPacket 0x9E18F0 -> CLogin::OnCheckPasswordResult 0x9DD2B0.
   kCheckPasswordResult = 0,
+  // CLogin::OnPacket 0x9E18F0 -> CLogin_OnSetAccountResult 0x9D4B80.
+  kSetAccountResult = 5,
+  // CLogin::OnPacket 0x9E18F0 -> CLogin_OnCheckPinCodeResult 0x9DB3B0.
+  kCheckPinCodeResult = 7,
+  // CLogin::OnPacket 0x9E18F0 -> CLogin_OnUpdatePinCodeResult 0x9CF4F0.
+  kUpdatePinCodeResult = 8,
   // CLogin::OnPacket 0x9E18F0 -> CLogin::OnWorldInformation 0x9D8650.
   kWorldInformation = 9,
   // CLogin::OnPacket 0x9E18F0 -> CLogin::OnLatestConnectedWorld 0x9CEF90.
