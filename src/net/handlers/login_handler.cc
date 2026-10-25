@@ -7,6 +7,7 @@
 #include <memory>
 #include <optional>
 #include <random>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -37,7 +38,6 @@ constexpr size_t kMinPasswordLength = 4;
 constexpr size_t kMaxPasswordLength = 64;
 constexpr size_t kMinPinLength = 4;
 constexpr size_t kMaxPinLength = 8;
-constexpr size_t kMachineIdLength = 16;
 constexpr uint8_t kCheckPinCodeCancel = 0;
 constexpr uint8_t kCheckPinCodeChange = 2;
 constexpr uint8_t kCheckPinCodeStatusRequest = 1;
@@ -251,15 +251,20 @@ LONEMS_PACKET_HANDLER(LoginServer, opcode::Client::kNmcoLoginAuthFailed) {
 LONEMS_PACKET_HANDLER(LoginServer, opcode::Client::kCheckPassword) {
   const std::string_view password = packet.DecodeStr();
   const std::string_view name = packet.DecodeStr();
-  packet.DecodeBuffer(kMachineIdLength);
-  packet.Decode4();
-  packet.Decode1();
-  packet.Decode1();
-  packet.Decode1();
-  packet.Decode4();
+  const std::span<const uint8_t> machine_id =
+      packet.DecodeBuffer(kMachineIdLength);
+  CheckPasswordInfo info;
+  info.game_room_client = packet.Decode4();
+  info.start_mode = packet.Decode1();
+  // CLogin_SendCheckPasswordPacket 0x9DC649: two literal 0 bytes, no source.
+  [[maybe_unused]] const uint8_t constant_zero_1 = packet.Decode1();
+  [[maybe_unused]] const uint8_t constant_zero_2 = packet.Decode1();
+  info.ui_wnd_z0 = static_cast<int32_t>(packet.Decode4());
   if (packet.failed() || client.request_pending()) {
     return;
   }
+  std::ranges::copy(machine_id, info.machine_id.begin());
+  client.set_check_password_info(info);
   if (!IsValidAccountName(name) || !IsValidPassword(password)) {
     client.socket().SendPacket(login::CheckPasswordResult(
         login::CheckPasswordResultCode::kNotRegistered));

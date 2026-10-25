@@ -1,6 +1,9 @@
 #ifndef LONEMS_SERVER_LOGIN_CLIENT_H_
 #define LONEMS_SERVER_LOGIN_CLIENT_H_
 
+#include <array>
+#include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <utility>
 #include <variant>
@@ -25,6 +28,16 @@ struct LoginPinAccepted {
 using LoginState =
     std::variant<LoginConnected, LoginAuthenticated, LoginPinAccepted>;
 
+inline constexpr size_t kMachineIdLength = 16;
+using MachineId = std::array<uint8_t, kMachineIdLength>;
+
+struct CheckPasswordInfo {
+  MachineId machine_id{};
+  uint32_t game_room_client = 0;
+  uint8_t start_mode = 0;
+  int32_t ui_wnd_z0 = 0;
+};
+
 class LoginClient : public std::enable_shared_from_this<LoginClient> {
  public:
   explicit LoginClient(std::shared_ptr<net::ClientSocket> socket)
@@ -47,11 +60,19 @@ class LoginClient : public std::enable_shared_from_this<LoginClient> {
     client_key_ = key;
   }
 
+  [[nodiscard]] const CheckPasswordInfo& check_password_info() const {
+    return check_password_info_;
+  }
+  void set_check_password_info(const CheckPasswordInfo& info) {
+    check_password_info_ = info;
+  }
+
  private:
   std::shared_ptr<net::ClientSocket> socket_;
   LoginState state_;
   bool request_pending_ = false;
   net::packets::login::ClientKey client_key_{};
+  CheckPasswordInfo check_password_info_;
 };
 
 }  // namespace lonems::server
