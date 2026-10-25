@@ -16,8 +16,8 @@ struct ClientOpcodeName {
 constexpr std::array<ClientOpcodeName, 704> kClientOpcodeNames = {{
     ClientOpcodeName{.opcode = opcode::Client::kUnknown3, .name = "kUnknown3"},
     ClientOpcodeName{.opcode = opcode::Client::kUnknown7, .name = "kUnknown7"},
-    ClientOpcodeName{.opcode = opcode::Client::kUnknownLogin26,
-                     .name = "kUnknownLogin26"},
+    ClientOpcodeName{.opcode = opcode::Client::kWorldSelectInfoRequest,
+                     .name = "kWorldSelectInfoRequest"},
     ClientOpcodeName{.opcode = opcode::Client::kCheckUserLimit,
                      .name = "kCheckUserLimit"},
     ClientOpcodeName{
@@ -31,8 +31,8 @@ constexpr std::array<ClientOpcodeName, 704> kClientOpcodeNames = {{
                      .name = "kUpdatePinCode"},
     ClientOpcodeName{.opcode = opcode::Client::kWorldRequest,
                      .name = "kWorldRequest"},
-    ClientOpcodeName{.opcode = opcode::Client::kUnknownUILoginStart36,
-                     .name = "kUnknownUILoginStart36"},
+    ClientOpcodeName{.opcode = opcode::Client::kLogoutWorld,
+                     .name = "kLogoutWorld"},
     ClientOpcodeName{.opcode = opcode::Client::kUnknown37,
                      .name = "kUnknown37"},
     ClientOpcodeName{.opcode = opcode::Client::kUnknown39,

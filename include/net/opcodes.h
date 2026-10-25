@@ -19,8 +19,8 @@ enum class Client : int32_t {
   kUnknown3 = 3,
   // sub_13127E0; meaning unknown.
   kUnknown7 = 7,
-  // CLogin_Init 0x9D8E90; meaning unknown.
-  kUnknownLogin26 = 26,
+  // CLogin_OnStepChanged 0x9D7D00 after a new CUIWorldSelect; wants worlds.
+  kWorldSelectInfoRequest = 26,
   // CLogin_SendCheckUserLimitPacket 0x9D15B0, COutPacket at 0x9D15FB.
   kCheckUserLimit = 30,
   // CLogin_SendConfirmEULAPacket 0x9D1C00; named after its sender.
@@ -33,8 +33,8 @@ enum class Client : int32_t {
   kUpdatePinCode = 34,
   // CLogin_OnCheckPinCodeResult 0x9DB3B0, case 0 (PIN accepted).
   kWorldRequest = 35,
-  // sub_9DB2D0; meaning unknown.
-  kUnknownUILoginStart36 = 36,
+  // CLogin_GotoWorldSelect 0x9DB2D0, leaving char select; KMST CP_LogoutWorld.
+  kLogoutWorld = 36,
   // sub_5C8360; meaning unknown.
   kUnknown37 = 37,
   // sub_5C8530; meaning unknown.

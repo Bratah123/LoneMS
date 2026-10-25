@@ -231,6 +231,18 @@ void OnPinSaved(LoginClient& client, db::Result<std::string> pin_hash) {
       login::UpdatePinCodeResult(login::UpdatePinCodeResultCode::kSucceeded));
 }
 
+void SendWorldInformation(const LoginServer& server, LoginClient& client) {
+  if (!std::holds_alternative<LoginPinAccepted>(client.state())) {
+    return;
+  }
+  for (const world::World& world : server.worlds()) {
+    client.socket().SendPacket(
+        login::WorldInformation(world.MakeWorldInformation()));
+  }
+  client.socket().SendPacket(
+      login::WorldInformationEnd(login::WorldListResult::kSucceeded));
+}
+
 }  // namespace
 
 LONEMS_PACKET_HANDLER(LoginServer, opcode::Client::kUseAuthServer) {
@@ -418,15 +430,17 @@ LONEMS_PACKET_HANDLER(LoginServer, opcode::Client::kUpdatePinCode) {
 }
 
 LONEMS_PACKET_HANDLER(LoginServer, opcode::Client::kWorldRequest) {
-  if (!std::holds_alternative<LoginPinAccepted>(client.state())) {
-    return;
+  SendWorldInformation(server, client);
+}
+
+LONEMS_PACKET_HANDLER(LoginServer, opcode::Client::kWorldSelectInfoRequest) {
+  SendWorldInformation(server, client);
+}
+
+LONEMS_PACKET_HANDLER(LoginServer, opcode::Client::kLogoutWorld) {
+  if (auto* accepted = std::get_if<LoginPinAccepted>(&client.state())) {
+    accepted->select_world.reset();
   }
-  for (const world::World& world : server.worlds()) {
-    client.socket().SendPacket(
-        login::WorldInformation(world.MakeWorldInformation()));
-  }
-  client.socket().SendPacket(
-      login::WorldInformationEnd(login::WorldListResult::kSucceeded));
 }
 
 LONEMS_PACKET_HANDLER(LoginServer, opcode::Client::kCheckUserLimit) {
