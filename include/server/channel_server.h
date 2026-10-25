@@ -7,13 +7,14 @@
 #include "net/client_socket.h"
 #include "net/io_context_pool.h"
 #include "net/packet.h"
+#include "world/channel.h"
 
 namespace lonems::server {
 
 class ChannelServer : public net::PacketHandler {
  public:
   ChannelServer(net::IoContextPool& network_pool, net::IoContextPool& game_pool,
-                uint8_t world_id, uint8_t channel_id);
+                const world::Channel& channel);
 
   void Start();
 
@@ -21,12 +22,10 @@ class ChannelServer : public net::PacketHandler {
   void OnPacket(net::ClientSocket& socket, net::InPacket& packet) override;
   void OnClose(net::ClientSocket& socket) override;
 
-  [[nodiscard]] uint8_t world_id() const { return world_id_; }
-  [[nodiscard]] uint8_t channel_id() const { return channel_id_; }
+  [[nodiscard]] const world::Channel& channel() const { return channel_; }
 
  private:
-  uint8_t world_id_;
-  uint8_t channel_id_;
+  const world::Channel& channel_;
   asio::io_context& game_context_;
   net::TcpServer tcp_server_;
 };

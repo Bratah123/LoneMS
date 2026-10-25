@@ -3,7 +3,7 @@
 #include "net/packet_handler.h"
 #include "net/packets/login_packet.h"
 #include "server/login_server.h"
-#include "world/world_information.h"
+#include "world/world.h"
 
 namespace lonems::server {
 
@@ -12,8 +12,9 @@ LONEMS_PACKET_HANDLER(LoginServer, opcode::Client::kUseAuthServer) {
 }
 
 LONEMS_PACKET_HANDLER(LoginServer, opcode::Client::kWorldRequest) {
-  for (const world::WorldInformation& world : server.worlds()) {
-    socket.SendPacket(net::packets::login::WorldInformation(world));
+  for (const world::World& world : server.worlds()) {
+    socket.SendPacket(
+        net::packets::login::WorldInformation(world.MakeWorldInformation()));
   }
   socket.SendPacket(net::packets::login::WorldInformationEnd());
 }

@@ -58,6 +58,8 @@ add_library(lonems_core OBJECT
     src/util/buffer_pool.cc
     src/util/log.cc
     src/util/mapped_file.cc
+    src/world/channel.cc
+    src/world/world.cc
     src/world/world_information.cc
     src/wz/field_info.cc
     src/wz/game_data.cc

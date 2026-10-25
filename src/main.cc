@@ -1,7 +1,6 @@
 #include <asio/signal_set.hpp>
 #include <csignal>
 #include <cstddef>
-#include <cstdint>
 #include <cstdlib>
 #include <exception>
 #include <memory>
@@ -18,6 +17,8 @@
 #include "server/login_server.h"
 #include "server/server_config.h"
 #include "util/log.h"
+#include "world/channel.h"
+#include "world/world.h"
 #include "wz/game_data.h"
 
 namespace {
@@ -26,6 +27,7 @@ namespace db = lonems::db;
 namespace net = lonems::net;
 namespace server = lonems::server;
 namespace util = lonems::util;
+namespace world = lonems::world;
 namespace wz = lonems::wz;
 
 int Run() {
@@ -44,17 +46,18 @@ int Run() {
   db::Database database(db::DbConfig::FromEnvironment(),
                         server::kDatabaseConnectionCount);
 
-  server::LoginServer login_server(network_pool, game_pool, database);
+  const std::vector<world::World> worlds = world::MakeWorlds();
+
+  server::LoginServer login_server(network_pool, game_pool, database, worlds);
   login_server.Start();
 
   std::vector<std::unique_ptr<server::ChannelServer>> channel_servers;
   channel_servers.reserve(size_t{server::kWorldCount} *
                           server::kChannelsPerWorld);
-  for (uint8_t world_id = 0; world_id < server::kWorldCount; ++world_id) {
-    for (uint8_t channel_id = 0; channel_id < server::kChannelsPerWorld;
-         ++channel_id) {
+  for (const world::World& world : worlds) {
+    for (const world::Channel& channel : world.channels()) {
       channel_servers.push_back(std::make_unique<server::ChannelServer>(
-          network_pool, game_pool, world_id, channel_id));
+          network_pool, game_pool, channel));
       channel_servers.back()->Start();
     }
   }

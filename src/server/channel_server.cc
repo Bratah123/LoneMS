@@ -1,6 +1,5 @@
 #include "server/channel_server.h"
 
-#include <cstdint>
 #include <format>
 
 #include "net/client_socket.h"
@@ -9,21 +8,20 @@
 #include "net/packet_handler.h"
 #include "server/server_config.h"
 #include "util/log.h"
+#include "world/channel.h"
 
 namespace lonems::server {
 
 ChannelServer::ChannelServer(net::IoContextPool& network_pool,
-                             net::IoContextPool& game_pool, uint8_t world_id,
-                             uint8_t channel_id)
-    : world_id_(world_id),
-      channel_id_(channel_id),
+                             net::IoContextPool& game_pool,
+                             const world::Channel& channel)
+    : channel_(channel),
       game_context_(game_pool.Next()),
-      tcp_server_(std::format("ChannelServer {}-{}", world_id, channel_id + 1),
-                  network_pool, game_context_,
-                  ChannelPort(world_id, channel_id), *this) {}
+      tcp_server_(std::format("ChannelServer {}", channel.name()), network_pool,
+                  game_context_, channel.port(), *this) {}
 
 void ChannelServer::Start() {
-  if (world_id_ == 0 && channel_id_ == 0) {
+  if (channel_.world_id() == kWorlds.front() && channel_.channel_id() == 0) {
     net::PacketHandlerRegistry<ChannelServer>::Instance().LogRegistrations(
         "ChannelServer");
   }

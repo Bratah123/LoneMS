@@ -1,9 +1,6 @@
 #include "server/login_server.h"
 
-#include <cstdint>
-#include <format>
-#include <string>
-#include <vector>
+#include <span>
 
 #include "db/database.h"
 #include "net/client_socket.h"
@@ -12,37 +9,16 @@
 #include "net/packet_handler.h"
 #include "server/server_config.h"
 #include "util/log.h"
-#include "world/world_information.h"
+#include "world/world.h"
 
 namespace lonems::server {
 
-namespace {
-
-std::vector<world::WorldInformation> MakeWorldInformation() {
-  std::vector<world::WorldInformation> worlds;
-  worlds.reserve(kWorldCount);
-  for (uint8_t world_id = 0; world_id < kWorldCount; ++world_id) {
-    world::WorldInformation& world = worlds.emplace_back();
-    world.world_id = world_id;
-    world.name = std::string(kWorldNames[world_id]);
-    world.channels.reserve(kChannelsPerWorld);
-    for (uint8_t channel_id = 0; channel_id < kChannelsPerWorld; ++channel_id) {
-      world::ChannelItem& channel = world.channels.emplace_back();
-      channel.name = std::format("{}-{}", world.name, channel_id + 1);
-      channel.world_id = world_id;
-      channel.channel_id = channel_id;
-    }
-  }
-  return worlds;
-}
-
-}  // namespace
-
 LoginServer::LoginServer(net::IoContextPool& network_pool,
-                         net::IoContextPool& game_pool, db::Database& database)
+                         net::IoContextPool& game_pool, db::Database& database,
+                         std::span<const world::World> worlds)
     : game_context_(game_pool.Next()),
       database_(database),
-      worlds_(MakeWorldInformation()),
+      worlds_(worlds),
       tcp_server_("LoginServer", network_pool, game_context_, kLoginPort,
                   *this) {}
 
