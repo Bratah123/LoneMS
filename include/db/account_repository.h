@@ -1,0 +1,54 @@
+#ifndef LONEMS_DB_ACCOUNT_REPOSITORY_H_
+#define LONEMS_DB_ACCOUNT_REPOSITORY_H_
+
+#include <cstdint>
+#include <optional>
+#include <string_view>
+#include <tuple>
+
+#include "db/connection.h"
+
+namespace lonems::db {
+
+inline constexpr size_t kAccountNameLength = 32;
+inline constexpr size_t kPasswordHashLength = 128;
+
+struct Account {
+  uint32_t id = 0;
+  FixedString<kAccountNameLength> name;
+  FixedString<kPasswordHashLength> password_hash;
+  FixedString<kPasswordHashLength> pic_hash;
+  uint8_t gender = 0;
+  uint8_t grade_code = 0;
+  uint8_t character_slots = 0;
+  int32_t nx_credit = 0;
+  int32_t nx_prepaid = 0;
+  int32_t maple_point = 0;
+  uint8_t block_reason = 0;
+  int64_t block_expire = 0;
+  int64_t last_login_at = 0;
+  int64_t created_at = 0;
+
+  auto Columns() {
+    return std::tie(id, name, password_hash, pic_hash, gender, grade_code,
+                    character_slots, nx_credit, nx_prepaid, maple_point,
+                    block_reason, block_expire, last_login_at, created_at);
+  }
+};
+
+[[nodiscard]] Result<std::optional<Account>> FindAccountByName(
+    Connection& connection, std::string_view name);
+
+[[nodiscard]] Result<uint32_t> CreateAccount(Connection& connection,
+                                             std::string_view name,
+                                             std::string_view password_hash,
+                                             int64_t created_at);
+
+[[nodiscard]] Status UpdateAccountLastLogin(Connection& connection,
+                                            uint32_t account_id,
+                                            std::string_view ip,
+                                            int64_t login_at);
+
+}  // namespace lonems::db
+
+#endif  // LONEMS_DB_ACCOUNT_REPOSITORY_H_

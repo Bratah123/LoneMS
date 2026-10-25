@@ -8,6 +8,8 @@
 #include <thread>
 #include <vector>
 
+#include "db/connection.h"
+#include "db/database.h"
 #include "net/client_version.h"
 #include "net/crypto.h"
 #include "net/io_context_pool.h"
@@ -19,6 +21,7 @@
 
 namespace {
 
+namespace db = lonems::db;
 namespace net = lonems::net;
 namespace server = lonems::server;
 namespace util = lonems::util;
@@ -34,7 +37,10 @@ int Run() {
       net::kVersion, net::kMinorVersion, network_pool.size(), game_pool.size(),
       net::AesCipher::UsesAesNi() ? "on" : "off");
 
-  server::LoginServer login_server(network_pool, game_pool);
+  db::Database database(db::DbConfig::FromEnvironment(),
+                        server::kDatabaseConnectionCount);
+
+  server::LoginServer login_server(network_pool, game_pool, database);
   login_server.Start();
 
   std::vector<std::unique_ptr<server::ChannelServer>> channel_servers;
@@ -59,10 +65,12 @@ int Run() {
     game_pool.Stop();
   });
 
+  database.Start();
   game_pool.Start();
   network_pool.Start();
   network_pool.Join();
   game_pool.Join();
+  database.Shutdown();
   return EXIT_SUCCESS;
 }
 

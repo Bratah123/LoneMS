@@ -14,6 +14,7 @@ inline constexpr uint16_t kShopPort = 8786;
 inline constexpr uint8_t kWorldCount = 1;
 inline constexpr uint8_t kChannelsPerWorld = 3;
 
+inline constexpr size_t kDatabaseConnectionCount = 4;
 inline constexpr size_t kMaxNetworkThreads = 4;
 inline constexpr size_t kCoresPerNetworkThread = 8;
 

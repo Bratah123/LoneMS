@@ -24,12 +24,14 @@ class IoContextPool {
 
   asio::io_context& Next();
   asio::io_context& Main() { return *contexts_.front(); }
+  asio::io_context& At(size_t index) { return *contexts_[index]; }
   [[nodiscard]] const std::string& name() const { return name_; }
   [[nodiscard]] size_t size() const { return contexts_.size(); }
 
   void Start();
   void Stop();
   void Join();
+  void Drain();
 
  private:
   using WorkGuard = asio::executor_work_guard<asio::io_context::executor_type>;

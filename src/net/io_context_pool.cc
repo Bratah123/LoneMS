@@ -48,4 +48,9 @@ void IoContextPool::Stop() {
 
 void IoContextPool::Join() { threads_.clear(); }
 
+void IoContextPool::Drain() {
+  work_guards_.clear();
+  Join();
+}
+
 }  // namespace lonems::net

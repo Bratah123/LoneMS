@@ -1,0 +1,312 @@
+#ifndef LONEMS_DB_CONNECTION_H_
+#define LONEMS_DB_CONNECTION_H_
+
+#include <mysql.h>
+
+#include <algorithm>
+#include <array>
+#include <concepts>
+#include <cstddef>
+#include <cstdint>
+#include <expected>
+#include <memory>
+#include <span>
+#include <string>
+#include <string_view>
+#include <tuple>
+#include <type_traits>
+#include <utility>
+
+#include "db/statements.h"
+
+namespace lonems::db {
+
+struct DbConfig {
+  std::string host = "127.0.0.1";
+  uint16_t port = 3306;
+  std::string user = "lonems";
+  std::string password;
+  std::string schema = "lonems";
+
+  [[nodiscard]] static DbConfig FromEnvironment();
+};
+
+inline constexpr uint32_t kErrorBindMismatch = 1;
+inline constexpr uint32_t kErrorTruncated = 2;
+inline constexpr uint32_t kErrorNotConnected = 3;
+
+struct DbError {
+  uint32_t code = 0;
+  std::string message;
+
+  [[nodiscard]] bool IsConnectionLost() const;
+  [[nodiscard]] bool IsRetryable() const;
+  [[nodiscard]] bool IsDuplicateKey() const;
+};
+
+using Status = std::expected<void, DbError>;
+template <typename T>
+using Result = std::expected<T, DbError>;
+
+using BindLength = std::remove_pointer_t<decltype(MYSQL_BIND::length)>;
+
+template <size_t N>
+struct FixedString {
+  std::array<char, N> buffer{};
+  BindLength size = 0;
+
+  [[nodiscard]] std::string_view view() const {
+    return {buffer.data(), std::min<size_t>(size, N)};
+  }
+};
+
+template <size_t N>
+struct FixedBytes {
+  std::array<uint8_t, N> buffer{};
+  BindLength size = 0;
+
+  [[nodiscard]] std::span<const uint8_t> view() const {
+    return {buffer.data(), std::min<size_t>(size, N)};
+  }
+};
+
+namespace internal {
+
+template <typename T>
+concept BindableInteger = std::integral<T> && !std::same_as<T, bool>;
+
+template <BindableInteger T>
+constexpr enum_field_types IntegerType() {
+  if constexpr (sizeof(T) == 1) {
+    return MYSQL_TYPE_TINY;
+  } else if constexpr (sizeof(T) == 2) {
+    return MYSQL_TYPE_SHORT;
+  } else if constexpr (sizeof(T) == 4) {
+    return MYSQL_TYPE_LONG;
+  } else {
+    static_assert(sizeof(T) == 8);
+    return MYSQL_TYPE_LONGLONG;
+  }
+}
+
+template <BindableInteger T>
+void BindInput(MYSQL_BIND& bind, const T& value) {
+  bind.buffer_type = IntegerType<T>();
+  bind.buffer = const_cast<T*>(&value);
+  bind.is_unsigned = std::is_unsigned_v<T>;
+}
+
+inline void BindInput(MYSQL_BIND& bind, std::string_view value) {
+  bind.buffer_type = MYSQL_TYPE_STRING;
+  bind.buffer = const_cast<char*>(value.data());
+  bind.buffer_length = static_cast<BindLength>(value.size());
+}
+
+inline void BindInput(MYSQL_BIND& bind, std::span<const uint8_t> value) {
+  bind.buffer_type = MYSQL_TYPE_BLOB;
+  bind.buffer = const_cast<uint8_t*>(value.data());
+  bind.buffer_length = static_cast<BindLength>(value.size());
+}
+
+template <size_t N>
+void BindInput(MYSQL_BIND& bind, const FixedString<N>& value) {
+  BindInput(bind, value.view());
+}
+
+template <size_t N>
+void BindInput(MYSQL_BIND& bind, const FixedBytes<N>& value) {
+  BindInput(bind, value.view());
+}
+
+template <BindableInteger T>
+void BindOutput(MYSQL_BIND& bind, T& value) {
+  bind.buffer_type = IntegerType<T>();
+  bind.buffer = &value;
+  bind.is_unsigned = std::is_unsigned_v<T>;
+}
+
+template <size_t N>
+void BindOutput(MYSQL_BIND& bind, FixedString<N>& value) {
+  bind.buffer_type = MYSQL_TYPE_STRING;
+  bind.buffer = value.buffer.data();
+  bind.buffer_length = N;
+  bind.length = &value.size;
+}
+
+template <size_t N>
+void BindOutput(MYSQL_BIND& bind, FixedBytes<N>& value) {
+  bind.buffer_type = MYSQL_TYPE_BLOB;
+  bind.buffer = value.buffer.data();
+  bind.buffer_length = N;
+  bind.length = &value.size;
+}
+
+struct StatementCloser {
+  void operator()(MYSQL_STMT* statement) const { mysql_stmt_close(statement); }
+};
+
+struct MysqlCloser {
+  void operator()(MYSQL* mysql) const { mysql_close(mysql); }
+};
+
+[[nodiscard]] DbError StatementError(MYSQL_STMT* statement);
+[[nodiscard]] DbError BindMismatch(size_t expected, size_t actual);
+
+}  // namespace internal
+
+template <typename Row>
+concept HasColumns = requires(Row& row) { row.Columns(); };
+
+class Rows {
+ public:
+  explicit Rows(MYSQL_STMT* statement) : statement_(statement) {}
+  ~Rows() {
+    if (statement_ != nullptr) {
+      mysql_stmt_free_result(statement_);
+    }
+  }
+
+  Rows(const Rows&) = delete;
+  Rows& operator=(const Rows&) = delete;
+  Rows(Rows&& other) noexcept
+      : statement_(std::exchange(other.statement_, nullptr)) {}
+  Rows& operator=(Rows&&) = delete;
+
+  template <typename... Columns>
+  [[nodiscard]] Result<bool> Next(Columns&... columns) {
+    const size_t field_count = mysql_stmt_field_count(statement_);
+    if (field_count != sizeof...(Columns)) {
+      return std::unexpected(
+          internal::BindMismatch(field_count, sizeof...(Columns)));
+    }
+    std::array<MYSQL_BIND, sizeof...(Columns)> binds{};
+    size_t index = 0;
+    (internal::BindOutput(binds[index++], columns), ...);
+    if (mysql_stmt_bind_result(statement_, binds.data()) != 0) {
+      return std::unexpected(internal::StatementError(statement_));
+    }
+    switch (mysql_stmt_fetch(statement_)) {
+      case 0:
+        return true;
+      case MYSQL_NO_DATA:
+        return false;
+      case MYSQL_DATA_TRUNCATED:
+        return std::unexpected(
+            DbError{.code = kErrorTruncated,
+                    .message = "a column did not fit its buffer"});
+      default:
+        return std::unexpected(internal::StatementError(statement_));
+    }
+  }
+
+  template <HasColumns Row>
+  [[nodiscard]] Result<bool> NextRow(Row& row) {
+    return std::apply([this](auto&... columns) { return Next(columns...); },
+                      row.Columns());
+  }
+
+ private:
+  MYSQL_STMT* statement_;
+};
+
+class Statement {
+ public:
+  [[nodiscard]] Status Prepare(MYSQL* mysql, std::string_view sql);
+
+  template <typename... Params>
+  [[nodiscard]] Status Execute(const Params&... params) {
+    if (statement_ == nullptr) {
+      return std::unexpected(DbError{.code = kErrorNotConnected,
+                                     .message = "statement is not prepared"});
+    }
+    if (param_count_ != sizeof...(Params)) {
+      return std::unexpected(
+          internal::BindMismatch(param_count_, sizeof...(Params)));
+    }
+    if constexpr (sizeof...(Params) > 0) {
+      std::array<MYSQL_BIND, sizeof...(Params)> binds{};
+      size_t index = 0;
+      (internal::BindInput(binds[index++], params), ...);
+      if (mysql_stmt_bind_param(statement_.get(), binds.data()) != 0) {
+        return std::unexpected(internal::StatementError(statement_.get()));
+      }
+    }
+    if (mysql_stmt_execute(statement_.get()) != 0) {
+      return std::unexpected(internal::StatementError(statement_.get()));
+    }
+    return {};
+  }
+
+  template <typename... Params>
+  [[nodiscard]] Result<Rows> Query(const Params&... params) {
+    if (auto status = Execute(params...); !status) {
+      return std::unexpected(std::move(status.error()));
+    }
+    return Rows(statement_.get());
+  }
+
+  [[nodiscard]] uint64_t affected_rows() const {
+    return mysql_stmt_affected_rows(statement_.get());
+  }
+  [[nodiscard]] uint64_t insert_id() const {
+    return mysql_stmt_insert_id(statement_.get());
+  }
+
+ private:
+  std::unique_ptr<MYSQL_STMT, internal::StatementCloser> statement_;
+  size_t param_count_ = 0;
+};
+
+class Connection {
+ public:
+  Connection(DbConfig config, bool prepare_statements);
+
+  Connection(const Connection&) = delete;
+  Connection& operator=(const Connection&) = delete;
+  Connection(Connection&&) = delete;
+  Connection& operator=(Connection&&) = delete;
+  ~Connection() = default;
+
+  [[nodiscard]] Status Connect();
+  void Disconnect();
+  [[nodiscard]] bool connected() const { return mysql_ != nullptr; }
+  [[nodiscard]] uint64_t thread_id() const;
+
+  [[nodiscard]] Statement& statement(StatementId id) {
+    return statements_[static_cast<size_t>(id)];
+  }
+
+  [[nodiscard]] Result<Statement> Prepare(std::string_view sql);
+  [[nodiscard]] Status ExecuteText(std::string_view sql);
+  [[nodiscard]] Status ExecuteScript(std::string_view sql);
+
+  // Rolls back when the work fails; the server also rolls back on disconnect.
+  template <typename Work>
+  [[nodiscard]] std::invoke_result_t<Work> Transaction(Work&& work) {
+    if (auto status = ExecuteText("START TRANSACTION"); !status) {
+      return std::unexpected(std::move(status.error()));
+    }
+    auto result = std::forward<Work>(work)();
+    if (!result) {
+      std::ignore = ExecuteText("ROLLBACK");
+      return result;
+    }
+    if (auto status = ExecuteText("COMMIT"); !status) {
+      return std::unexpected(std::move(status.error()));
+    }
+    return result;
+  }
+
+ private:
+  [[nodiscard]] DbError Error() const;
+  [[nodiscard]] Status DrainResults();
+
+  DbConfig config_;
+  bool prepare_statements_;
+  std::unique_ptr<MYSQL, internal::MysqlCloser> mysql_;
+  std::array<Statement, kStatementCount> statements_;
+};
+
+}  // namespace lonems::db
+
+#endif  // LONEMS_DB_CONNECTION_H_

@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 4.3)
+cmake_minimum_required(VERSION 3.25)
 project(LoneMS LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 26)
@@ -24,7 +24,27 @@ if (WIN32)
     target_link_libraries(asio INTERFACE ws2_32 mswsock)
 endif ()
 
+file(GLOB MARIADB_WINDOWS_ROOTS "$ENV{ProgramFiles}/MariaDB*" "$ENV{ProgramFiles}/MariaDB/MariaDB Connector C*")
+find_path(MARIADB_INCLUDE_DIR mysql.h
+    HINTS ${MARIADB_ROOT} ${MARIADB_WINDOWS_ROOTS}
+    PATH_SUFFIXES include/mysql include/mariadb mariadb mysql include
+)
+find_library(MARIADB_LIBRARY NAMES mariadb libmariadb
+    HINTS ${MARIADB_ROOT} ${MARIADB_WINDOWS_ROOTS}
+    PATH_SUFFIXES lib lib/mariadb lib64
+)
+if (NOT MARIADB_INCLUDE_DIR OR NOT MARIADB_LIBRARY)
+    message(FATAL_ERROR "MariaDB Connector/C not found. Linux: install libmariadb-dev. Windows: install MariaDB or Connector/C, or pass -DMARIADB_ROOT=<dir>.")
+endif ()
+add_library(mariadb INTERFACE)
+target_include_directories(mariadb SYSTEM INTERFACE ${MARIADB_INCLUDE_DIR})
+target_link_libraries(mariadb INTERFACE ${MARIADB_LIBRARY})
+
 add_library(lonems_core OBJECT
+    src/db/account_repository.cc
+    src/db/connection.cc
+    src/db/database.cc
+    src/db/statements.cc
     src/net/handlers/alive_handler.cc
     src/net/handlers/login_handler.cc
     src/net/client_socket.cc
@@ -38,7 +58,7 @@ add_library(lonems_core OBJECT
     src/util/log.cc
 )
 target_include_directories(lonems_core PUBLIC include)
-target_link_libraries(lonems_core PUBLIC asio)
+target_link_libraries(lonems_core PUBLIC asio mariadb)
 target_compile_options(lonems_core PUBLIC
     $<$<CXX_COMPILER_ID:GNU,Clang>:-Wall -Wextra -Wpedantic>
     $<$<CXX_COMPILER_ID:MSVC>:/W4>
@@ -53,6 +73,10 @@ target_link_libraries(LoneMSHandshakeE2E PRIVATE lonems_core)
 add_executable(LoneMSSocketE2E e2e/socket_e2e.cc)
 target_link_libraries(LoneMSSocketE2E PRIVATE lonems_core)
 
+add_executable(LoneMSDatabaseE2E e2e/database_e2e.cc)
+target_link_libraries(LoneMSDatabaseE2E PRIVATE lonems_core)
+target_compile_definitions(LoneMSDatabaseE2E PRIVATE LONEMS_SCHEMA_FILE="${CMAKE_SOURCE_DIR}/sql/lonems.sql")
+
 if (MINGW)
     get_filename_component(MINGW_BIN_DIR ${CMAKE_CXX_COMPILER} DIRECTORY)
     file(GLOB MINGW_RUNTIME_DLLS
@@ -63,4 +87,14 @@ if (MINGW)
     add_custom_command(TARGET LoneMS POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E copy_if_different ${MINGW_RUNTIME_DLLS} $<TARGET_FILE_DIR:LoneMS>
     )
+endif ()
+
+if (WIN32)
+    get_filename_component(MARIADB_LIBRARY_DIR ${MARIADB_LIBRARY} DIRECTORY)
+    find_file(MARIADB_DLL libmariadb.dll HINTS ${MARIADB_LIBRARY_DIR} ${MARIADB_LIBRARY_DIR}/../bin NO_DEFAULT_PATH)
+    if (MARIADB_DLL)
+        add_custom_command(TARGET LoneMS POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different ${MARIADB_DLL} $<TARGET_FILE_DIR:LoneMS>
+        )
+    endif ()
 endif ()

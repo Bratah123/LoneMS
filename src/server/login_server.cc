@@ -1,5 +1,6 @@
 #include "server/login_server.h"
 
+#include "db/database.h"
 #include "net/client_socket.h"
 #include "net/io_context_pool.h"
 #include "net/packet.h"
@@ -10,8 +11,9 @@
 namespace lonems::server {
 
 LoginServer::LoginServer(net::IoContextPool& network_pool,
-                         net::IoContextPool& game_pool)
+                         net::IoContextPool& game_pool, db::Database& database)
     : game_context_(game_pool.Next()),
+      database_(database),
       tcp_server_("LoginServer", network_pool, game_context_, kLoginPort,
                   *this) {}
 
