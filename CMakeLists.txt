@@ -56,9 +56,17 @@ add_library(lonems_core OBJECT
     src/server/login_server.cc
     src/util/buffer_pool.cc
     src/util/log.cc
+    src/wz/game_data.cc
+    src/wz/skill_formula.cc
+    src/wz/skill_info.cc
+    src/wz/wz_package.cc
 )
 target_include_directories(lonems_core PUBLIC include)
 target_link_libraries(lonems_core PUBLIC asio mariadb)
+target_compile_definitions(lonems_core PRIVATE
+    LONEMS_WZ_DIR="${CMAKE_SOURCE_DIR}/src/wz"
+    LONEMS_WZ_CACHE_DIR="${CMAKE_SOURCE_DIR}/bin"
+)
 target_compile_options(lonems_core PUBLIC
     $<$<CXX_COMPILER_ID:GNU,Clang>:-Wall -Wextra -Wpedantic>
     $<$<CXX_COMPILER_ID:MSVC>:/W4>
@@ -72,6 +80,10 @@ target_link_libraries(LoneMSHandshakeE2E PRIVATE lonems_core)
 
 add_executable(LoneMSSocketE2E e2e/socket_e2e.cc)
 target_link_libraries(LoneMSSocketE2E PRIVATE lonems_core)
+
+add_executable(LoneMSWzE2E e2e/wz_e2e.cc)
+target_link_libraries(LoneMSWzE2E PRIVATE lonems_core)
+target_compile_definitions(LoneMSWzE2E PRIVATE LONEMS_WZ_DIR="${CMAKE_SOURCE_DIR}/src/wz")
 
 add_executable(LoneMSDatabaseE2E e2e/database_e2e.cc)
 target_link_libraries(LoneMSDatabaseE2E PRIVATE lonems_core)

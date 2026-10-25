@@ -73,6 +73,9 @@ Testing/
 # Docs
 AGENTS.md
 
+# WZ cache (baked from src/wz on first start)
+bin/
+
 # reference material
 reference_source/
 sql/migrations/

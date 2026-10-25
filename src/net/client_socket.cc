@@ -1,7 +1,6 @@
 #include "net/client_socket.h"
 
 #include <algorithm>
-#include <array>
 #include <asio/as_tuple.hpp>
 #include <asio/buffer.hpp>
 #include <asio/co_spawn.hpp>

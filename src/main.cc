@@ -18,6 +18,7 @@
 #include "server/login_server.h"
 #include "server/server_config.h"
 #include "util/log.h"
+#include "wz/game_data.h"
 
 namespace {
 
@@ -25,6 +26,7 @@ namespace db = lonems::db;
 namespace net = lonems::net;
 namespace server = lonems::server;
 namespace util = lonems::util;
+namespace wz = lonems::wz;
 
 int Run() {
   const size_t hardware_threads = std::thread::hardware_concurrency();
@@ -36,6 +38,8 @@ int Run() {
       "LoneMS v{}.{} starting: {} network threads, {} game threads, AES-NI {}.",
       net::kVersion, net::kMinorVersion, network_pool.size(), game_pool.size(),
       net::AesCipher::UsesAesNi() ? "on" : "off");
+
+  const wz::GameData game_data(wz::WzConfig::FromEnvironment());
 
   db::Database database(db::DbConfig::FromEnvironment(),
                         server::kDatabaseConnectionCount);
