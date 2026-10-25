@@ -14,6 +14,7 @@
 #include <chrono>
 #include <cstdint>
 #include <cstring>
+#include <format>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -59,7 +60,18 @@ bool IsRedactedClientOpcode(uint16_t value) {
                              });
 }
 
-void LogPacket(std::string_view server_name, std::string_view direction,
+enum class PacketDirection : uint8_t { kIn, kOut };
+
+std::string DescribeOpcode(PacketDirection direction, uint16_t value) {
+  const std::string_view name =
+      direction == PacketDirection::kIn
+          ? OpcodeName(static_cast<opcode::Client>(value))
+          : OpcodeName(static_cast<opcode::Server>(value));
+  return name.empty() ? std::to_string(value)
+                      : std::format("{} ({})", name, value);
+}
+
+void LogPacket(std::string_view server_name, PacketDirection direction,
                std::string_view address, std::span<const uint8_t> packet,
                bool redact) {
   if (packet.size() < sizeof(uint16_t)) {
@@ -68,15 +80,20 @@ void LogPacket(std::string_view server_name, std::string_view direction,
   uint16_t opcode = 0;
   std::memcpy(&opcode, packet.data(), sizeof(opcode));
   const std::span<const uint8_t> payload = packet.subspan(sizeof(opcode));
+  const bool inbound = direction == PacketDirection::kIn;
+  const std::string_view tag = inbound ? "[InPacket]" : "[OutPacket]";
+  const std::string_view preposition = inbound ? "from" : "to";
+  const std::string described = DescribeOpcode(direction, opcode);
   if (redact) {
-    util::LogInfo("[{}] {} {} ({} bytes) {}: <redacted>", server_name,
-                  direction, opcode, payload.size(), address);
+    util::LogInfo("[{}] {} {} ({} bytes) {} {}: <redacted>", server_name, tag,
+                  described, payload.size(), preposition, address);
     return;
   }
   const std::span<const uint8_t> dumped =
       payload.first(std::min(payload.size(), kMaxDumpedBytes));
-  util::LogInfo("[{}] {} {} ({} bytes) {}: {}{}", server_name, direction,
-                opcode, payload.size(), address, util::HexDump(dumped),
+  util::LogInfo("[{}] {} {} ({} bytes) {} {}: {}{}", server_name, tag,
+                described, payload.size(), preposition, address,
+                util::HexDump(dumped),
                 dumped.size() < payload.size() ? " ..." : "");
 }
 
@@ -165,7 +182,7 @@ void ClientSocket::SendPacket(std::span<const uint8_t> packet) {
     return;
   }
   if (options_.log_packets) {
-    LogPacket(server_name_, "Out", "to " + address_, packet, false);
+    LogPacket(server_name_, PacketDirection::kOut, address_, packet, false);
   }
   bool schedule_flush = false;
   {
@@ -332,8 +349,8 @@ void ClientSocket::DispatchBatch(util::Buffer batch) {
         if (length >= sizeof(opcode)) {
           std::memcpy(&opcode, body.data(), sizeof(opcode));
         }
-        LogPacket(self->server_name_, "In", "from " + self->address_, body,
-                  IsRedactedClientOpcode(opcode));
+        LogPacket(self->server_name_, PacketDirection::kIn, self->address_,
+                  body, IsRedactedClientOpcode(opcode));
       }
       InPacket packet(body);
       self->handler_.OnPacket(*self, packet);
@@ -485,9 +502,9 @@ void LogUnhandledPacket(std::string_view server_name,
   const std::span<const uint8_t> payload = packet.unread();
   const std::span<const uint8_t> dumped =
       payload.first(std::min(payload.size(), kMaxDumpedBytes));
-  util::LogInfo("[{}] Unhandled opcode {} ({} bytes) from {}: {}{}",
-                server_name, opcode, payload.size(), socket.address(),
-                util::HexDump(dumped),
+  util::LogInfo("[{}] [InPacket] Unhandled {} ({} bytes) from {}: {}{}",
+                server_name, DescribeOpcode(PacketDirection::kIn, opcode),
+                payload.size(), socket.address(), util::HexDump(dumped),
                 dumped.size() < payload.size() ? " ..." : "");
 }
 

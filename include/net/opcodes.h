@@ -2,6 +2,7 @@
 #define LONEMS_NET_OPCODES_H_
 
 #include <cstdint>
+#include <string_view>
 
 namespace lonems::net {
 
@@ -94,6 +95,9 @@ constexpr bool IsKnown(opcode::Server opcode) {
   return static_cast<int32_t>(opcode) >= 0 &&
          static_cast<int32_t>(opcode) <= 0xFFFF;
 }
+
+[[nodiscard]] std::string_view OpcodeName(opcode::Client opcode);
+[[nodiscard]] std::string_view OpcodeName(opcode::Server opcode);
 
 }  // namespace lonems::net
 
