@@ -429,4 +429,21 @@ LONEMS_PACKET_HANDLER(LoginServer, opcode::Client::kWorldRequest) {
       login::WorldInformationEnd(login::WorldListResult::kSucceeded));
 }
 
+LONEMS_PACKET_HANDLER(LoginServer, opcode::Client::kCheckUserLimit) {
+  const uint16_t world_id = packet.Decode2();
+  if (packet.failed() ||
+      !std::holds_alternative<LoginPinAccepted>(client.state())) {
+    return;
+  }
+  const auto world = std::ranges::find_if(
+      server.worlds(), [world_id](const world::World& candidate) {
+        return static_cast<uint16_t>(candidate.world_id()) == world_id;
+      });
+  if (world == server.worlds().end()) {
+    return;
+  }
+  client.socket().SendPacket(login::CheckUserLimitResult(
+      world->user_limit_warning(), world->populate_level()));
+}
+
 }  // namespace lonems::server

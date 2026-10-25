@@ -1,5 +1,6 @@
 #include "world/world.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <format>
 #include <string>
@@ -24,6 +25,40 @@ World::World(WorldId world_id, uint8_t channel_count)
 
 const Channel* World::GetChannel(uint8_t channel_id) const {
   return channel_id < channels_.size() ? &channels_[channel_id] : nullptr;
+}
+
+int32_t World::user_count() const {
+  int32_t total = 0;
+  for (const Channel& channel : channels_) {
+    total += channel.user_count();
+  }
+  return total;
+}
+
+int32_t World::user_capacity() const {
+  return static_cast<int32_t>(channels_.size()) * server::kChannelUserCapacity;
+}
+
+int32_t World::load_percent() const {
+  const int32_t capacity = user_capacity();
+  return capacity == 0 ? 0 : user_count() * 100 / capacity;
+}
+
+UserLimitWarning World::user_limit_warning() const {
+  if (user_count() >= user_capacity()) {
+    return UserLimitWarning::kFull;
+  }
+  return load_percent() >= server::kHighPopulationPercent
+             ? UserLimitWarning::kHighPopulation
+             : UserLimitWarning::kNormal;
+}
+
+// sub_A2E3D0 -> CUIChannelSelect+188; nonzero shows WorldNotice/Populated/%d.
+uint8_t World::populate_level() const {
+  const int32_t load = load_percent();
+  return static_cast<uint8_t>(std::ranges::count_if(
+      server::kPopulateLevelPercents,
+      [load](int32_t threshold) { return load >= threshold; }));
 }
 
 WorldInformation World::MakeWorldInformation() const {

@@ -1,12 +1,16 @@
 #include "server/channel_server.h"
 
+#include <cstddef>
 #include <format>
+#include <memory>
+#include <utility>
 
 #include "net/client_socket.h"
 #include "net/io_context_pool.h"
 #include "net/packet.h"
 #include "net/packet_handler.h"
 #include "server/server_config.h"
+#include "user/user.h"
 #include "util/log.h"
 #include "world/channel.h"
 
@@ -37,8 +41,20 @@ void ChannelServer::OnPacket(net::ClientSocket& socket, net::InPacket& packet) {
   net::DispatchPacket(*this, tcp_server_.name(), socket, packet);
 }
 
+user::User& ChannelServer::AttachUser(net::ClientSocket& socket,
+                                      std::shared_ptr<user::User> user) {
+  const size_t attached_before = users_.size();
+  user::User& attached = users_.Attach(socket, std::move(user));
+  if (users_.size() > attached_before) {
+    channel_.AddUser();
+  }
+  return attached;
+}
+
 void ChannelServer::OnClose(net::ClientSocket& socket) {
-  users_.Detach(socket);
+  if (users_.Detach(socket) != nullptr) {
+    channel_.RemoveUser();
+  }
   util::LogInfo("[{}] {} disconnected.", tcp_server_.name(), socket.address());
 }
 

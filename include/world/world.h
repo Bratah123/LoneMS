@@ -12,6 +12,13 @@
 
 namespace lonems::world {
 
+// sub_A2E3D0: kHighPopulation warns (StringPool 1785) then opens channels.
+enum class UserLimitWarning : uint8_t {
+  kNormal = 0,
+  kHighPopulation = 1,
+  kFull = 2,
+};
+
 class World {
  public:
   World(WorldId world_id, uint8_t channel_count);
@@ -20,6 +27,10 @@ class World {
   [[nodiscard]] const std::string& name() const { return name_; }
   [[nodiscard]] std::span<const Channel> channels() const { return channels_; }
   [[nodiscard]] const Channel* GetChannel(uint8_t channel_id) const;
+  [[nodiscard]] int32_t user_count() const;
+  [[nodiscard]] int32_t user_capacity() const;
+  [[nodiscard]] UserLimitWarning user_limit_warning() const;
+  [[nodiscard]] uint8_t populate_level() const;
 
   [[nodiscard]] WorldInformation MakeWorldInformation() const;
 
@@ -27,6 +38,8 @@ class World {
   WorldId world_id_;
   std::string name_;
   std::vector<Channel> channels_;
+
+  [[nodiscard]] int32_t load_percent() const;
 };
 
 [[nodiscard]] std::vector<World> MakeWorlds();

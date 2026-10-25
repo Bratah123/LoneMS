@@ -1436,6 +1436,8 @@ std::string_view OpcodeName(opcode::Server opcode) {
       return "kWorldInformation";
     case kLatestConnectedWorld:
       return "kLatestConnectedWorld";
+    case kCheckUserLimitResult:
+      return "kCheckUserLimitResult";
     case kSelectWorldResult:
       return "kSelectWorldResult";
     case kSelectCharacterResult:

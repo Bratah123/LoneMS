@@ -19,6 +19,13 @@ inline constexpr std::array kWorlds = {world::WorldId::kScania};
 inline constexpr uint8_t kWorldCount = kWorlds.size();
 inline constexpr uint8_t kChannelsPerWorld = 3;
 
+// Users one channel holds; CheckUserLimitResult reports a full world past it.
+inline constexpr int32_t kChannelUserCapacity = 1000;
+// World load percent at which CheckUserLimitResult shows StringPool 1785.
+inline constexpr int32_t kHighPopulationPercent = 80;
+// World load percents for UI.wz Login.img/WorldNotice/Populated/1, /2, /3.
+inline constexpr std::array<int32_t, 3> kPopulateLevelPercents = {50, 70, 90};
+
 inline constexpr int32_t kExpRate = 1;
 inline constexpr int32_t kMesoRate = 1;
 inline constexpr int32_t kDropRate = 1;

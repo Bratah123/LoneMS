@@ -1,7 +1,9 @@
 #ifndef LONEMS_WORLD_CHANNEL_H_
 #define LONEMS_WORLD_CHANNEL_H_
 
+#include <atomic>
 #include <cstdint>
+#include <memory>
 #include <string>
 
 #include "world/world_id.h"
@@ -18,6 +20,12 @@ class Channel {
   [[nodiscard]] uint8_t channel_id() const { return channel_id_; }
   [[nodiscard]] const std::string& name() const { return name_; }
   [[nodiscard]] uint16_t port() const { return port_; }
+  [[nodiscard]] int32_t user_count() const {
+    return user_count_->load(std::memory_order_relaxed);
+  }
+
+  void AddUser() const;
+  void RemoveUser() const;
 
   [[nodiscard]] ChannelItem MakeChannelItem() const;
 
@@ -26,6 +34,8 @@ class Channel {
   uint8_t channel_id_;
   std::string name_;
   uint16_t port_;
+  std::unique_ptr<std::atomic<int32_t>> user_count_ =
+      std::make_unique<std::atomic<int32_t>>(0);
 };
 
 }  // namespace lonems::world

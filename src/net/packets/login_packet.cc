@@ -131,4 +131,12 @@ net::OutPacket WorldInformationEnd(WorldListResult result) {
   return packet;
 }
 
+net::OutPacket CheckUserLimitResult(world::UserLimitWarning warning,
+                                    uint8_t populate_level) {
+  net::OutPacket packet(net::opcode::Server::kCheckUserLimitResult);
+  packet.Encode1(static_cast<uint8_t>(warning));
+  packet.Encode1(populate_level);
+  return packet;
+}
+
 }  // namespace lonems::net::packets::login

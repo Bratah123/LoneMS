@@ -6,6 +6,7 @@
 
 #include "account/account.h"
 #include "net/packet.h"
+#include "world/world.h"
 #include "world/world_information.h"
 
 namespace lonems::net::packets::login {
@@ -82,6 +83,9 @@ using ClientKey = std::array<uint8_t, 8>;
     const world::WorldInformation& world);
 
 [[nodiscard]] net::OutPacket WorldInformationEnd(WorldListResult result);
+
+[[nodiscard]] net::OutPacket CheckUserLimitResult(
+    world::UserLimitWarning warning, uint8_t populate_level);
 
 }  // namespace lonems::net::packets::login
 

@@ -1440,8 +1440,8 @@ enum class Server : int32_t {
   kWorldInformation = 9,
   // CLogin::OnPacket 0x9E18F0 -> CLogin::OnLatestConnectedWorld 0x9CEF90.
   kLatestConnectedWorld = 28,
-  // Not named yet; CLogin::OnPacket cases 1, 4-8 are unnamed handlers.
-  kCheckUserLimitResult = kUnknownOpcode,
+  // CLogin::OnPacket 0x9E18F0 case 4 -> sub_9CEFE0 (clears CLogin+908).
+  kCheckUserLimitResult = 4,
   // CLogin::OnPacket 0x9E18F0 -> CLogin::OnSelectWorldResult 0x9DF240.
   kSelectWorldResult = 10,
   // CLogin::OnPacket 0x9E18F0 -> CLogin::OnSelectCharacterResult 0x9E0480.

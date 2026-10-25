@@ -3,6 +3,7 @@
 
 #include <asio/io_context.hpp>
 #include <cstdint>
+#include <memory>
 
 #include "net/client_socket.h"
 #include "net/io_context_pool.h"
@@ -27,6 +28,9 @@ class ChannelServer : public net::PacketHandler {
   void OnClose(net::ClientSocket& socket) override;
 
   [[nodiscard]] const world::Channel& channel() const { return channel_; }
+
+  user::User& AttachUser(net::ClientSocket& socket,
+                         std::shared_ptr<user::User> user);
 
  private:
   const world::Channel& channel_;
