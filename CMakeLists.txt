@@ -98,7 +98,7 @@ add_library(lonems_core OBJECT
 target_include_directories(lonems_core PUBLIC include)
 target_link_libraries(lonems_core PUBLIC asio mariadb argon2)
 target_compile_definitions(lonems_core PRIVATE
-    LONEMS_WZ_DIR="${CMAKE_SOURCE_DIR}/wz/xml"
+    LONEMS_WZ_DIR="${CMAKE_SOURCE_DIR}/src/wz/xml"
     LONEMS_WZ_CACHE_DIR="${CMAKE_SOURCE_DIR}/bin"
 )
 target_compile_options(lonems_core PUBLIC
@@ -121,7 +121,7 @@ target_link_libraries(LoneMSSocketE2E PRIVATE lonems_core)
 add_executable(LoneMSWzE2E e2e/wz_e2e.cc)
 target_link_libraries(LoneMSWzE2E PRIVATE lonems_core)
 target_compile_definitions(LoneMSWzE2E PRIVATE
-    LONEMS_WZ_DIR="${CMAKE_SOURCE_DIR}/wz/xml"
+    LONEMS_WZ_DIR="${CMAKE_SOURCE_DIR}/src/wz/xml"
     LONEMS_WZ_CACHE_DIR="${CMAKE_SOURCE_DIR}/bin"
 )
 

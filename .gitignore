@@ -73,7 +73,7 @@ Testing/
 # Docs
 AGENTS.md
 
-# WZ cache (baked from wz/xml on first start)
+# WZ cache (baked from src/wz/xml on first start)
 bin/
 
 # reference material
