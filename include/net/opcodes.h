@@ -12,21 +12,21 @@ namespace opcode {
 enum class Client : int32_t {
   // Not found in the v162.4 IDB yet.
   kUseAuthServer = kUnknownOpcode,
-  // sub_9DC1B0, COutPacket at 0x9DC58F (SendCheckPasswordPacket layout).
+  // CLogin_SendCheckPasswordPacket 0x9DC1B0, COutPacket at 0x9DC58F.
   kCheckPassword = 67,
   // Not found yet; 26 (sub_9D8E90, empty, on step change) is a guess.
   kWorldRequest = kUnknownOpcode,
-  // sub_9D15B0 at 0x9D15FB, from CUIWorldSelect_OnButtonClicked.
+  // CLogin_SendCheckUserLimitPacket 0x9D15B0, COutPacket at 0x9D15FB.
   kCheckUserLimit = 30,
   // Not found in the v162.4 IDB yet.
   kSelectWorld = kUnknownOpcode,
-  // sub_9DA9B0 at 0x9DADFB (no secondary password branch).
+  // CLogin_SendSelectCharPacket 0x9DA9B0, COutPacket at 0x9DADFB.
   kSelectCharacter = 72,
-  // sub_9D4000 at 0x9D409D, after the name check (CLoginUtilDlg::Error).
+  // CLogin_SendCheckDuplicatedIDPacket 0x9D4000, COutPacket at 0x9D409D.
   kCheckDuplicatedID = 41,
-  // sub_9D51A0 at 0x9D5279.
+  // CLogin_SendNewCharPacket 0x9D51A0, COutPacket at 0x9D5279.
   kCreateNewCharacter = 81,
-  // sub_9D3970 at 0x9D3B7B (SendDeleteCharPacket layout).
+  // CLogin_SendDeleteCharPacket 0x9D3970, COutPacket at 0x9D3B7B.
   kDeleteCharacter = 45,
   // CClientSocket_OnConnect 0x6106C0, migrate branch at 0x611107.
   kMigrateIn = 40,
