@@ -10,33 +10,57 @@ inline constexpr int32_t kUnknownOpcode = -999;
 namespace opcode {
 
 enum class Client : int32_t {
+  // Not found in the v162.4 IDB yet.
   kUseAuthServer = kUnknownOpcode,
-  kCheckPassword = kUnknownOpcode,
+  // sub_9DC1B0, COutPacket at 0x9DC58F (SendCheckPasswordPacket layout).
+  kCheckPassword = 67,
+  // Not found yet; 26 (sub_9D8E90, empty, on step change) is a guess.
   kWorldRequest = kUnknownOpcode,
-  kCheckUserLimit = kUnknownOpcode,
+  // sub_9D15B0 at 0x9D15FB, from CUIWorldSelect_OnButtonClicked.
+  kCheckUserLimit = 30,
+  // Not found in the v162.4 IDB yet.
   kSelectWorld = kUnknownOpcode,
-  kSelectCharacter = kUnknownOpcode,
-  kCheckDuplicatedID = kUnknownOpcode,
-  kCreateNewCharacter = kUnknownOpcode,
-  kDeleteCharacter = kUnknownOpcode,
-  kMigrateIn = kUnknownOpcode,
+  // sub_9DA9B0 at 0x9DADFB (no secondary password branch).
+  kSelectCharacter = 72,
+  // sub_9D4000 at 0x9D409D, after the name check (CLoginUtilDlg::Error).
+  kCheckDuplicatedID = 41,
+  // sub_9D51A0 at 0x9D5279.
+  kCreateNewCharacter = 81,
+  // sub_9D3970 at 0x9D3B7B (SendDeleteCharPacket layout).
+  kDeleteCharacter = 45,
+  // CClientSocket_OnConnect 0x6106C0, migrate branch at 0x611107.
+  kMigrateIn = 40,
+  // Not found yet; CClientSocket::ProcessPacket is VM protected.
   kAliveAck = kUnknownOpcode,
+  // Not found in the v162.4 IDB yet.
   kExceptionLog = kUnknownOpcode,
 };
 
 enum class Server : int32_t {
+  // Not found in CLogin::OnPacket 0x9E18F0.
   kAuthServer = kUnknownOpcode,
-  kCheckPasswordResult = kUnknownOpcode,
-  kWorldInformation = kUnknownOpcode,
-  kLatestConnectedWorld = kUnknownOpcode,
+  // CLogin::OnPacket 0x9E18F0 -> CLogin::OnCheckPasswordResult 0x9DD2B0.
+  kCheckPasswordResult = 0,
+  // CLogin::OnPacket 0x9E18F0 -> CLogin::OnWorldInformation 0x9D8650.
+  kWorldInformation = 9,
+  // CLogin::OnPacket 0x9E18F0 -> CLogin::OnLatestConnectedWorld 0x9CEF90.
+  kLatestConnectedWorld = 28,
+  // Not named yet; CLogin::OnPacket cases 1, 4-8 are unnamed handlers.
   kCheckUserLimitResult = kUnknownOpcode,
-  kSelectWorldResult = kUnknownOpcode,
-  kSelectCharacterResult = kUnknownOpcode,
-  kCheckDuplicatedIDResult = kUnknownOpcode,
-  kCreateNewCharacterResult = kUnknownOpcode,
-  kDeleteCharacterResult = kUnknownOpcode,
+  // CLogin::OnPacket 0x9E18F0 -> CLogin::OnSelectWorldResult 0x9DF240.
+  kSelectWorldResult = 10,
+  // CLogin::OnPacket 0x9E18F0 -> CLogin::OnSelectCharacterResult 0x9E0480.
+  kSelectCharacterResult = 11,
+  // CLogin::OnPacket 0x9E18F0 -> CLogin::OnCheckDuplicatedIDResult 0x9D41F0.
+  kCheckDuplicatedIDResult = 12,
+  // CLogin::OnPacket 0x9E18F0 -> CLogin::OnCreateNewCharacterResult 0x9D8AD0.
+  kCreateNewCharacterResult = 13,
+  // CLogin::OnPacket 0x9E18F0 -> CLogin::OnDeleteCharacterResult 0x9DFEF0.
+  kDeleteCharacterResult = 14,
+  // Not found yet; CClientSocket::ProcessPacket is VM protected.
   kAliveReq = kUnknownOpcode,
-  kSetField = kUnknownOpcode,
+  // CStage::OnPacket 0xCF8720 -> CStage::OnSetField 0xCF6240.
+  kSetField = 362,
 };
 
 }  // namespace opcode
