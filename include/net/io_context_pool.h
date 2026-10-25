@@ -1,0 +1,44 @@
+#ifndef LONEMS_NET_IO_CONTEXT_POOL_H_
+#define LONEMS_NET_IO_CONTEXT_POOL_H_
+
+#include <asio/executor_work_guard.hpp>
+#include <asio/io_context.hpp>
+#include <atomic>
+#include <cstddef>
+#include <memory>
+#include <string>
+#include <thread>
+#include <vector>
+
+namespace lonems::net {
+
+class IoContextPool {
+ public:
+  IoContextPool(std::string name, size_t size);
+  ~IoContextPool();
+
+  IoContextPool(const IoContextPool&) = delete;
+  IoContextPool& operator=(const IoContextPool&) = delete;
+
+  asio::io_context& Next();
+  asio::io_context& Main() { return *contexts_.front(); }
+  const std::string& name() const { return name_; }
+  size_t size() const { return contexts_.size(); }
+
+  void Start();
+  void Stop();
+  void Join();
+
+ private:
+  using WorkGuard = asio::executor_work_guard<asio::io_context::executor_type>;
+
+  std::string name_;
+  std::vector<std::unique_ptr<asio::io_context>> contexts_;
+  std::vector<WorkGuard> work_guards_;
+  std::vector<std::jthread> threads_;
+  std::atomic<size_t> next_ = 0;
+};
+
+}  // namespace lonems::net
+
+#endif  // LONEMS_NET_IO_CONTEXT_POOL_H_

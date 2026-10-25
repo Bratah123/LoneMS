@@ -1,0 +1,58 @@
+#include <asio/signal_set.hpp>
+#include <csignal>
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <thread>
+#include <vector>
+
+#include "net/client_version.h"
+#include "net/crypto.h"
+#include "net/io_context_pool.h"
+#include "server/channel_server.h"
+#include "server/login_server.h"
+#include "server/server_config.h"
+#include "server/shop_server.h"
+#include "util/log.h"
+
+int main() {
+  using namespace lonems;
+
+  const size_t hardware_threads = std::thread::hardware_concurrency();
+  net::IoContextPool network_pool("Network", server::NetworkThreadCount(hardware_threads));
+  net::IoContextPool game_pool("Game", server::GameThreadCount(hardware_threads));
+  util::LogInfo("LoneMS v{}.{} starting: {} network threads, {} game threads, AES-NI {}.",
+                net::kVersion, net::kMinorVersion, network_pool.size(),
+                game_pool.size(), net::AesCipher::UsesAesNi() ? "on" : "off");
+
+  server::LoginServer login_server(network_pool, game_pool);
+  login_server.Start();
+
+  std::vector<std::unique_ptr<server::ChannelServer>> channel_servers;
+
+  for (uint8_t world_id = 0; world_id < server::kWorldCount; ++world_id) {
+    for (uint8_t channel_id = 0; channel_id < server::kChannelsPerWorld;
+         ++channel_id) {
+      channel_servers.push_back(std::make_unique<server::ChannelServer>(
+          network_pool, game_pool, world_id, channel_id));
+      channel_servers.back()->Start();
+    }
+  }
+
+  server::ShopServer shop_server(network_pool, game_pool);
+  shop_server.Start();
+
+  asio::signal_set signals(network_pool.Main(), SIGINT, SIGTERM);
+
+  signals.async_wait([&](const asio::error_code&, int) {
+    util::LogInfo("Shutting down.");
+    network_pool.Stop();
+    game_pool.Stop();
+  });
+
+  game_pool.Start();
+  network_pool.Start();
+  network_pool.Join();
+  game_pool.Join();
+  return 0;
+}
