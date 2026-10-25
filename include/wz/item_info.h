@@ -1,0 +1,815 @@
+#ifndef LONEMS_WZ_ITEM_INFO_H_
+#define LONEMS_WZ_ITEM_INFO_H_
+
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <span>
+#include <string_view>
+#include <vector>
+
+#include "wz/wz_package.h"
+
+namespace lonems::wz {
+
+#define LONEMS_ITEM_INFO_INTS(F)                                               \
+  F(kAcc, acc, "acc")                                                          \
+  F(kAccountSharable, account_sharable, "accountSharable")                     \
+  F(kAccountShareable, account_shareable, "accountShareable")                  \
+  F(kAccountShareTag, account_share_tag, "accountShareTag")                    \
+  F(kActivateCardSetId, activate_card_set_id, "activateCardSetID")             \
+  F(kAdd, add, "add")                                                          \
+  F(kAddDay, add_day, "addDay")                                                \
+  F(kAdditionalSuccess, additional_success, "additionalSuccess")               \
+  F(kAddTime, add_time, "addTime")                                             \
+  F(kAllowOverlappedSet, allow_overlapped_set, "allowOverlappedSet")           \
+  F(kAndroid, android, "android")                                              \
+  F(kAndroidKey, android_key, "androidKey")                                    \
+  F(kAttack, attack, "attack")                                                 \
+  F(kAttackSpeed, attack_speed, "attackSpeed")                                 \
+  F(kAutoBuff, auto_buff, "autoBuff")                                          \
+  F(kAutoPrice, auto_price, "autoPrice")                                       \
+  F(kAutoReact, auto_react, "autoReact")                                       \
+  F(kAutoSpeaking, auto_speaking, "autoSpeaking")                              \
+  F(kBagType, bag_type, "bagType")                                             \
+  F(kBdR, bd_r, "bdR")                                                         \
+  F(kBigSize, big_size, "bigSize")                                             \
+  F(kBitsSlot, bits_slot, "bitsSlot")                                          \
+  F(kBloodAllianceExpRate, blood_alliance_exp_rate, "bloodAllianceExpRate")    \
+  F(kBloodAlliancePartyExpRate, blood_alliance_party_exp_rate,                 \
+    "bloodAlliancePartyExpRate")                                               \
+  F(kBonusExpRate, bonus_exp_rate, "bonusEXPRate")                             \
+  F(kBonusStageItem, bonus_stage_item, "bonusStageItem")                       \
+  F(kBossReward, boss_reward, "bossReward")                                    \
+  F(kBottom, bottom, "bottom")                                                 \
+  F(kBridleMsgType, bridle_msg_type, "bridleMsgType")                          \
+  F(kBridleProp, bridle_prop, "bridleProp")                                    \
+  F(kBuffItemId, buff_item_id, "buffItemID")                                   \
+  F(kCantRepair, cant_repair, "cantRepair")                                    \
+  F(kCash, cash, "cash")                                                       \
+  F(kCashForceCharmExp, cash_force_charm_exp, "cashForceCharmExp")             \
+  F(kCashTradeBlock, cash_trade_block, "cashTradeBlock")                       \
+  F(kCharismaExp, charisma_exp, "charismaEXP")                                 \
+  F(kCharmExp, charm_exp, "charmEXP")                                          \
+  F(kChatBalloon, chat_balloon, "chatBalloon")                                 \
+  F(kConsumeCure, consume_cure, "consumeCure")                                 \
+  F(kConsumeHp, consume_hp, "consumeHP")                                       \
+  F(kConsumeMp, consume_mp, "consumeMP")                                       \
+  F(kCraftExp, craft_exp, "craftEXP")                                          \
+  F(kCreate, create, "create")                                                 \
+  F(kCreatePeriod, create_period, "createPeriod")                              \
+  F(kCreateType, create_type, "createType")                                    \
+  F(kCubeExBaseOptionLevel, cube_ex_base_option_level,                         \
+    "cubeExBaseOptionLevel")                                                   \
+  F(kCursed, cursed, "cursed")                                                 \
+  F(kCuttable, cuttable, "cuttable")                                           \
+  F(kCuttableCount, cuttable_count, "CuttableCount")                           \
+  F(kDamR, dam_r, "damR")                                                      \
+  F(kDirection, direction, "direction")                                        \
+  F(kDistanceX, distance_x, "distanceX")                                       \
+  F(kDistanceY, distance_y, "distanceY")                                       \
+  F(kDropBlock, drop_block, "dropBlock")                                       \
+  F(kDropExpireTime, drop_expire_time, "dropExpireTime")                       \
+  F(kDropSweep, drop_sweep, "dropSweep")                                       \
+  F(kDurability, durability, "durability")                                     \
+  F(kEffectByItemId, effect_by_item_id, "effectByItemID")                      \
+  F(kElemDefault, elem_default, "elemDefault")                                 \
+  F(kEmotion, emotion, "emotion")                                              \
+  F(kEnchantCategory, enchant_category, "enchantCategory")                     \
+  F(kEndLotteryDate, end_lottery_date, "endLotteryDate")                       \
+  F(kEpicItem, epic_item, "epicItem")                                          \
+  F(kEquipTradeBlock, equip_trade_block, "equipTradeBlock")                    \
+  F(kEvol, evol, "evol")                                                       \
+  F(kEvol1, evol1, "evol1")                                                    \
+  F(kEvol2, evol2, "evol2")                                                    \
+  F(kEvol3, evol3, "evol3")                                                    \
+  F(kEvol4, evol4, "evol4")                                                    \
+  F(kEvol5, evol5, "evol5")                                                    \
+  F(kEvolNo, evol_no, "evolNo")                                                \
+  F(kEvolProb1, evol_prob1, "evolProb1")                                       \
+  F(kEvolProb2, evol_prob2, "evolProb2")                                       \
+  F(kEvolProb3, evol_prob3, "evolProb3")                                       \
+  F(kEvolProb4, evol_prob4, "evolProb4")                                       \
+  F(kEvolProb5, evol_prob5, "evolProb5")                                       \
+  F(kEvolReqItemId, evol_req_item_id, "evolReqItemID")                         \
+  F(kEvolReqPetLvl, evol_req_pet_lvl, "evolReqPetLvl")                         \
+  F(kEvolutionId, evolution_id, "evolutionID")                                 \
+  F(kExGrade, ex_grade, "exGrade")                                             \
+  F(kExItem, ex_item, "exItem")                                                \
+  F(kExNew, ex_new, "exNew")                                                   \
+  F(kExp, exp, "exp")                                                          \
+  F(kExpBuff, exp_buff, "expBuff")                                             \
+  F(kExpireOnLogout, expire_on_logout, "expireOnLogout")                       \
+  F(kExtendFrame, extend_frame, "extendFrame")                                 \
+  F(kExtendLimit, extend_limit, "extendLimit")                                 \
+  F(kFixedGrade, fixed_grade, "fixedGrade")                                    \
+  F(kFixedPotential, fixed_potential, "fixedPotential")                        \
+  F(kFixFrameIdx, fix_frame_idx, "fixFrameIdx")                                \
+  F(kFlatRate, flat_rate, "flatRate")                                          \
+  F(kFloatType, float_type, "floatType")                                       \
+  F(kForceUpgrade, force_upgrade, "forceUpgrade")                              \
+  F(kFs, fs, "fs")                                                             \
+  F(kGender, gender, "gender")                                                 \
+  F(kGiantPet, giant_pet, "giantPet")                                          \
+  F(kGrade, grade, "grade")                                                    \
+  F(kGroupEffectId, group_effect_id, "groupEffectID")                          \
+  F(kGuild, guild, "guild")                                                    \
+  F(kHide, hide, "hide")                                                       \
+  F(kHpRecovery, hp_recovery, "hpRecovery")                                    \
+  F(kHungry, hungry, "hungry")                                                 \
+  F(kHybrid, hybrid, "hybrid")                                                 \
+  F(kIcnStr, icn_str, "icnSTR")                                                \
+  F(kIgnorePickup, ignore_pickup, "ignorePickup")                              \
+  F(kIgnoreTendencyStatLimit, ignore_tendency_stat_limit,                      \
+    "ignoreTendencyStatLimit")                                                 \
+  F(kImdR, imd_r, "imdR")                                                      \
+  F(kIncAcc, inc_acc, "incACC")                                                \
+  F(kIncCr, inc_cr, "incCr")                                                   \
+  F(kIncCraft, inc_craft, "incCraft")                                          \
+  F(kIncCriticalMaxDamage, inc_critical_max_damage, "incCriticalMAXDamage")    \
+  F(kIncDaMr, inc_da_mr, "incDAMr")                                            \
+  F(kIncDex, inc_dex, "incDEX")                                                \
+  F(kIncEva, inc_eva, "incEVA")                                                \
+  F(kIncFatigue, inc_fatigue, "incFatigue")                                    \
+  F(kIncHp, inc_hp, "incHP")                                                   \
+  F(kIncInt, inc_int, "incINT")                                                \
+  F(kIncIuc, inc_iuc, "incIUC")                                                \
+  F(kIncJump, inc_jump, "incJump")                                             \
+  F(kIncLev, inc_lev, "incLEV")                                                \
+  F(kIncLuk, inc_luk, "incLUK")                                                \
+  F(kIncLUk, inc_l_uk, "incLUk")                                               \
+  F(kIncMad, inc_mad, "incMAD")                                                \
+  F(kIncMax, inc_max, "incMax")                                                \
+  F(kIncMaxHp, inc_max_hp, "incMaxHP")                                         \
+  F(kIncMaxMp, inc_max_mp, "incMaxMP")                                         \
+  F(kIncMdd, inc_mdd, "incMDD")                                                \
+  F(kIncMdDr, inc_md_dr, "incMDDr")                                            \
+  F(kIncMhp, inc_mhp, "incMHP")                                                \
+  F(kIncMhPr, inc_mh_pr, "incMHPr")                                            \
+  F(kIncMmp, inc_mmp, "incMMP")                                                \
+  F(kIncMmPr, inc_mm_pr, "incMMPr")                                            \
+  F(kIncPad, inc_pad, "incPAD")                                                \
+  F(kIncPdd, inc_pdd, "incPDD")                                                \
+  F(kIncPdDr, inc_pd_dr, "incPDDr")                                            \
+  F(kIncPeriod, inc_period, "incPERIOD")                                       \
+  F(kIncPvpDamage, inc_pvp_damage, "incPVPDamage")                             \
+  F(kIncRandVol, inc_rand_vol, "incRandVol")                                   \
+  F(kIncReqLevel, inc_req_level, "incReqLevel")                                \
+  F(kIncRmaf, inc_rmaf, "incRMAF")                                             \
+  F(kIncRmai, inc_rmai, "incRMAI")                                             \
+  F(kIncRmal, inc_rmal, "incRMAL")                                             \
+  F(kIncRmas, inc_rmas, "incRMAS")                                             \
+  F(kIncSpeed, inc_speed, "incSpeed")                                          \
+  F(kIncStr, inc_str, "incSTR")                                                \
+  F(kIncSwim, inc_swim, "incSwim")                                             \
+  F(kInPad, in_pad, "inPAD")                                                   \
+  F(kInsightExp, insight_exp, "insightEXP")                                    \
+  F(kInteractByUserAction, interact_by_user_action, "interactByUserAction")    \
+  F(kInvisibleFace, invisible_face, "invisibleFace")                           \
+  F(kInvisibleWeapon, invisible_weapon, "invisibleWeapon")                     \
+  F(kIsAbleToTradeOnce, is_able_to_trade_once, "isAbleToTradeOnce")            \
+  F(kIsBgmOrEffect, is_bgm_or_effect, "isBgmOrEffect")                         \
+  F(kItemMsg, item_msg, "itemMsg")                                             \
+  F(kItemPoint, item_point, "itemPoint")                                       \
+  F(kIucMax, iuc_max, "IUCMax")                                                \
+  F(kJewelCraft, jewel_craft, "jewelCraft")                                    \
+  F(kJokerToSetItem, joker_to_set_item, "jokerToSetItem")                      \
+  F(kJumplevel, jumplevel, "jumplevel")                                        \
+  F(kKaiserOffsetX, kaiser_offset_x, "kaiserOffsetX")                          \
+  F(kKaiserOffsetY, kaiser_offset_y, "kaiserOffsetY")                          \
+  F(kKarma, karma, "karma")                                                    \
+  F(kKnockback, knockback, "knockback")                                        \
+  F(kLeft, left, "left")                                                       \
+  F(kLevel, level, "level")                                                    \
+  F(kLevelVariation, level_variation, "levelVariation")                        \
+  F(kLife, life, "life")                                                       \
+  F(kLimitedLife, limited_life, "limitedLife")                                 \
+  F(kLimitedLv, limited_lv, "limitedLv")                                       \
+  F(kLimitMin, limit_min, "limitMin")                                          \
+  F(kLinkedPairItem, linked_pair_item, "linkedPairItem")                       \
+  F(kLongRange, long_range, "longRange")                                       \
+  F(kLookChangeType, look_change_type, "lookChangeType")                       \
+  F(kLv, lv, "lv")                                                             \
+  F(kLvMax, lv_max, "lvMax")                                                   \
+  F(kLvMin, lv_min, "lvMin")                                                   \
+  F(kLvOptimum, lv_optimum, "lvOptimum")                                       \
+  F(kLvRange, lv_range, "lvRange")                                             \
+  F(kMaplepoint, maplepoint, "maplepoint")                                     \
+  F(kMasterLevel, master_level, "masterLevel")                                 \
+  F(kMasterSpecial, master_special, "masterSpecial")                           \
+  F(kMax, max_, "max")                                                         \
+  F(kMaxDays, max_days, "maxDays")                                             \
+  F(kMaxDiff, max_diff, "maxDiff")                                             \
+  F(kMaxHp, max_hp, "MaxHP")                                                   \
+  F(kMaxLevel, max_level, "maxLevel")                                          \
+  F(kMaxSuperiorEqp, max_superior_eqp, "maxSuperiorEqp")                       \
+  F(kMcType, mc_type, "mcType")                                                \
+  F(kMedalTag, medal_tag, "medalTag")                                          \
+  F(kMeso, meso, "meso")                                                       \
+  F(kMinusLevel, minus_level, "minusLevel")                                    \
+  F(kMob, mob, "mob")                                                          \
+  F(kMobHp, mob_hp, "mobHP")                                                   \
+  F(kMobId, mob_id, "mobId")                                                   \
+  F(kMobPotion, mob_potion, "mobPotion")                                       \
+  F(kMonsterBook, monster_book, "monsterBook")                                 \
+  F(kMpRecovery, mp_recovery, "mpRecovery")                                    \
+  F(kMultiPet, multi_pet, "multiPet")                                          \
+  F(kNameTag, name_tag, "nameTag")                                             \
+  F(kNickSkill, nick_skill, "nickSkill")                                       \
+  F(kNickTag, nick_tag, "nickTag")                                             \
+  F(kNight, night, "night")                                                    \
+  F(kNoCancel, no_cancel, "NoCancel")                                          \
+  F(kNoCancelMouse, no_cancel_mouse, "noCancelMouse")                          \
+  F(kNoCursed, no_cursed, "noCursed")                                          \
+  F(kNoDrop, no_drop, "noDrop")                                                \
+  F(kNoExpend, no_expend, "noExpend")                                          \
+  F(kNoExtend, no_extend, "noExtend")                                          \
+  F(kNoHungry, no_hungry, "noHungry")                                          \
+  F(kNoMoveToLocker, no_move_to_locker, "noMoveToLocker")                      \
+  F(kNoNegative, no_negative, "noNegative")                                    \
+  F(kNoPotential, no_potential, "noPotential")                                 \
+  F(kNoPotentialFieldtype, no_potential_fieldtype, "noPotentialFieldtype")     \
+  F(kNoRevive, no_revive, "noRevive")                                          \
+  F(kNoRotateIcon, no_rotate_icon, "noRotateIcon")                             \
+  F(kNoSale, no_sale, "noSale")                                                \
+  F(kNoScroll, no_scroll, "noScroll")                                          \
+  F(kNoShadow, no_shadow, "noShadow")                                          \
+  F(kNoSound, no_sound, "noSound")                                             \
+  F(kNotConsume, not_consume, "notConsume")                                    \
+  F(kNotExtend, not_extend, "notExtend")                                       \
+  F(kNotPickUpByPet, not_pick_up_by_pet, "notPickUpByPet")                     \
+  F(kNotSale, not_sale, "notSale")                                             \
+  F(kNpc, npc, "npc")                                                          \
+  F(kOnly, only_, "only")                                                      \
+  F(kOnlyCash, only_cash, "onlyCash")                                          \
+  F(kOnlyEquip, only_equip, "onlyEquip")                                       \
+  F(kOverlap, overlap, "overlap")                                              \
+  F(kPachinko, pachinko, "pachinko")                                           \
+  F(kPad, pad, "pad")                                                          \
+  F(kPartsCount, parts_count, "partsCount")                                    \
+  F(kPartsQuestId, parts_quest_id, "partsQuestID")                             \
+  F(kPassengerNum, passenger_num, "passengerNum")                              \
+  F(kPerfectReset, perfect_reset, "perfectReset")                              \
+  F(kPermanent, permanent, "permanent")                                        \
+  F(kPickupAll, pickup_all, "pickupAll")                                       \
+  F(kPickUpBlock, pick_up_block, "pickUpBlock")                                \
+  F(kPickupItem, pickup_item, "pickupItem")                                    \
+  F(kPicture, picture, "picture")                                              \
+  F(kPointCost, point_cost, "pointCost")                                       \
+  F(kPos, pos, "pos")                                                          \
+  F(kPquest, pquest, "pquest")                                                 \
+  F(kPreventslip, preventslip, "preventslip")                                  \
+  F(kPrice, price, "price")                                                    \
+  F(kProtectTime, protect_time, "protectTime")                                 \
+  F(kPurchaseShop, purchase_shop, "purchaseShop")                              \
+  F(kQuest, quest, "quest")                                                    \
+  F(kQuestId, quest_id, "questId")                                             \
+  F(kRandom, random, "random")                                                 \
+  F(kRandomChair, random_chair, "randomChair")                                 \
+  F(kRandOption, rand_option, "randOption")                                    \
+  F(kRandstat, randstat, "randstat")                                           \
+  F(kRandStat, rand_stat, "randStat")                                          \
+  F(kRandVariation, rand_variation, "randVariation")                           \
+  F(kRange, range, "range")                                                    \
+  F(kRecall, recall, "recall")                                                 \
+  F(kRecover, recover, "recover")                                              \
+  F(kRecoveryHp, recovery_hp, "recoveryHP")                                    \
+  F(kRecoveryMp, recovery_mp, "recoveryMP")                                    \
+  F(kRecoveryRate, recovery_rate, "recoveryRate")                              \
+  F(kReduceReq, reduce_req, "reduceReq")                                       \
+  F(kRemoveCharacterInfo, remove_character_info, "removeCharacterInfo")        \
+  F(kRemoveEffect, remove_effect, "removeEffect")                              \
+  F(kRepeat, repeat, "repeat")                                                 \
+  F(kReqCuc, req_cuc, "reqCUC")                                                \
+  F(kReqDex, req_dex, "reqDEX")                                                \
+  F(kReqEquipLevelMax, req_equip_level_max, "reqEquipLevelMax")                \
+  F(kReqEquipLevelMin, req_equip_level_min, "reqEquipLevelMin")                \
+  F(kReqGuildLevel, req_guild_level, "reqGuildLevel")                          \
+  F(kReqInt, req_int, "reqINT")                                                \
+  F(kReqJob, req_job, "reqJob")                                                \
+  F(kReqJob2, req_job2, "reqJob2")                                             \
+  F(kReqLevel, req_level, "reqLevel")                                          \
+  F(kReqLuk, req_luk, "reqLUK")                                                \
+  F(kReqPop, req_pop, "reqPOP")                                                \
+  F(kReqQuestOnProgress, req_quest_on_progress, "reqQuestOnProgress")          \
+  F(kReqRace, req_race, "reqRace")                                             \
+  F(kReqRuc, req_ruc, "reqRUC")                                                \
+  F(kReqSkillLevel, req_skill_level, "reqSkillLevel")                          \
+  F(kReqSpecJob, req_spec_job, "reqSpecJob")                                   \
+  F(kReqStr, req_str, "reqSTR")                                                \
+  F(kReset, reset, "reset")                                                    \
+  F(kResetRuc, reset_ruc, "resetRUC")                                          \
+  F(kRewardItemId, reward_item_id, "rewardItemID")                             \
+  F(kRight, right, "right")                                                    \
+  F(kRingOptionSkill, ring_option_skill, "ringOptionSkill")                    \
+  F(kRingOptionSkillLv, ring_option_skill_lv, "ringOptionSkillLv")             \
+  F(kRotateSpeed, rotate_speed, "rotateSpeed")                                 \
+  F(kRoyalSpecial, royal_special, "royalSpecial")                              \
+  F(kScanTradeBlock, scan_trade_block, "scanTradeBlock")                       \
+  F(kScope, scope, "scope")                                                    \
+  F(kSenseExp, sense_exp, "senseEXP")                                          \
+  F(kSetItemCategory, set_item_category, "setItemCategory")                    \
+  F(kSetItemId, set_item_id, "setItemID")                                      \
+  F(kSharableOnce, sharable_once, "sharableOnce")                              \
+  F(kSharedStatCostGrade, shared_stat_cost_grade, "sharedStatCostGrade")       \
+  F(kShop, shop, "shop")                                                       \
+  F(kShowMessage, show_message, "showMessage")                                 \
+  F(kSitEmotion, sit_emotion, "sitEmotion")                                    \
+  F(kSitLeft, sit_left, "sitLeft")                                             \
+  F(kSkill, skill, "skill")                                                    \
+  F(kSkillCast, skill_cast, "skillCast")                                       \
+  F(kSkillEffectId, skill_effect_id, "skillEffectID")                          \
+  F(kSlotIndex, slot_index, "slotIndex")                                       \
+  F(kSlotMat, slot_mat, "slotMat")                                             \
+  F(kSlotMax, slot_max, "slotMax")                                             \
+  F(kSmartPet, smart_pet, "smartPet")                                          \
+  F(kSoldInform, sold_inform, "soldInform")                                    \
+  F(kSoulItemType, soul_item_type, "soulItemType")                             \
+  F(kSpecialGrade, special_grade, "specialGrade")                              \
+  F(kSpecialId, special_id, "specialID")                                       \
+  F(kSpecialItem, special_item, "specialItem")                                 \
+  F(kSpeed, speed, "speed")                                                    \
+  F(kStand, stand, "stand")                                                    \
+  F(kStarPlanet, star_planet, "StarPlanet")                                    \
+  F(kStarPlanetPet, star_planet_pet, "starPlanetPet")                          \
+  F(kStateChangeItem, state_change_item, "stateChangeItem")                    \
+  F(kSuccess, success, "success")                                              \
+  F(kSummonSoulMobId, summon_soul_mob_id, "summonSoulMobID")                   \
+  F(kSuperiorEqp, superior_eqp, "superiorEqp")                                 \
+  F(kSweepForDrop, sweep_for_drop, "sweepForDrop")                             \
+  F(kTamingMob, taming_mob, "tamingMob")                                       \
+  F(kText, text, "text")                                                       \
+  F(kTextAreaX, text_area_x, "textAreaX")                                      \
+  F(kTextAreaY, text_area_y, "textAreaY")                                      \
+  F(kTextColor, text_color, "textColor")                                       \
+  F(kTextFontSize, text_font_size, "textFontSize")                             \
+  F(kTextOffsetX, text_offset_x, "textOffsetX")                                \
+  F(kTextOffsetY, text_offset_y, "textOffsetY")                                \
+  F(kTime, time, "time")                                                       \
+  F(kTimeLimited, time_limited, "timeLimited")                                 \
+  F(kTop, top, "top")                                                          \
+  F(kTradBlock, trad_block, "tradBlock")                                       \
+  F(kTradeAvailable, trade_available, "tradeAvailable")                        \
+  F(kTradeBlock, trade_block, "tradeBlock")                                    \
+  F(kTradeReward, trade_reward, "tradeReward")                                 \
+  F(kTragetBlock, traget_block, "tragetBlock")                                 \
+  F(kTuc, tuc, "tuc")                                                          \
+  F(kType, type_, "type")                                                      \
+  F(kUi, ui, "UI")                                                             \
+  F(kUnchangeable, unchangeable, "unchangeable")                               \
+  F(kUndecomposable, undecomposable, "undecomposable")                         \
+  F(kUseDelay, use_delay, "useDelay")                                          \
+  F(kUseTradeBlock, use_trade_block, "useTradeBlock")                          \
+  F(kVehicleDoubleJumpLevel, vehicle_double_jump_level,                        \
+    "vehicleDoubleJumpLevel")                                                  \
+  F(kVehicleGlideLevel, vehicle_glide_level, "vehicleGlideLevel")              \
+  F(kVehicleNaviFlyingLevel, vehicle_navi_flying_level,                        \
+    "vehicleNaviFlyingLevel")                                                  \
+  F(kVehicleNewFlyingLevel, vehicle_new_flying_level, "vehicleNewFlyingLevel") \
+  F(kVehicleSkillIsTown, vehicle_skill_is_town, "vehicleSkillIsTown")          \
+  F(kWalk, walk, "walk")                                                       \
+  F(kWarmsupport, warmsupport, "warmsupport")                                  \
+  F(kWeekly, weekly, "weekly")                                                 \
+  F(kWillExp, will_exp, "willEXP")
+
+#define LONEMS_ITEM_INFO_DOUBLES(F)                   \
+  F(kBridlePropChg, bridle_prop_chg, "bridlePropChg") \
+  F(kRate, rate, "rate")                              \
+  F(kRatef, ratef, "ratef")                           \
+  F(kRecovery, recovery, "recovery")                  \
+  F(kUnitPrice, unit_price, "unitPrice")
+
+#define LONEMS_ITEM_INFO_STRINGS(F)                      \
+  F(kAfterImage, after_image, "afterImage")              \
+  F(kBgmPath, bgm_path, "bgmPath")                       \
+  F(kConsumableFrom, consumable_from, "consumableFrom")  \
+  F(kDelayMsg, delay_msg, "delayMsg")                    \
+  F(kDressUpgrade, dress_upgrade, "dressUpgrade")        \
+  F(kEffect, effect, "effect")                           \
+  F(kEffectItemId, effect_item_id, "effectItemID")       \
+  F(kEndUseDate, end_use_date, "endUseDate")             \
+  F(kIncAttackCount, inc_attack_count, "incAttackCount") \
+  F(kIslot, islot, "islot")                              \
+  F(kMaxDx, max_dx, "maxDX")                             \
+  F(kName, name, "name")                                 \
+  F(kNoFlip, no_flip, "noFlip")                          \
+  F(kNomobMsg, nomob_msg, "nomobMsg")                    \
+  F(kPath, path, "path")                                 \
+  F(kPickupMeso, pickup_meso, "pickupMeso")              \
+  F(kPickupOthers, pickup_others, "pickupOthers")        \
+  F(kRunScript, run_script, "runScript")                 \
+  F(kSfx, sfx, "sfx")                                    \
+  F(kSitAction, sit_action, "sitAction")                 \
+  F(kUiData, ui_data, "uiData")                          \
+  F(kVslot, vslot, "vslot")
+
+#define LONEMS_ITEM_SPEC_INTS(F)                                             \
+  F(kAcc, acc, "acc")                                                        \
+  F(kAccountSharable, account_sharable, "accountSharable")                   \
+  F(kAccRate, acc_rate, "accRate")                                           \
+  F(kAsrR, asr_r, "asrR")                                                    \
+  F(kAttackIndex, attack_index, "attackIndex")                               \
+  F(kAttackMobId, attack_mob_id, "attackMobID")                              \
+  F(kAwake, awake, "awake")                                                  \
+  F(kBarrier, barrier, "barrier")                                            \
+  F(kBdR, bd_r, "bdR")                                                       \
+  F(kBerserk, berserk, "berserk")                                            \
+  F(kBfSkill, bf_skill, "BFSkill")                                           \
+  F(kBooster, booster, "booster")                                            \
+  F(kBs, bs, "bs")                                                           \
+  F(kBsUp, bs_up, "bsUp")                                                    \
+  F(kCaptureBuff, capture_buff, "captureBuff")                               \
+  F(kCharismaExp, charisma_exp, "charismaEXP")                               \
+  F(kCharmExp, charm_exp, "charmEXP")                                        \
+  F(kConsumeDummy, consume_dummy, "consumeDummy")                            \
+  F(kConsumeOnPickup, consume_on_pickup, "consumeOnPickup")                  \
+  F(kCosmetic, cosmetic, "cosmetic")                                         \
+  F(kCp, cp, "cp")                                                           \
+  F(kCraftExp, craft_exp, "craftEXP")                                        \
+  F(kCriticalProb, critical_prob, "criticalProb")                            \
+  F(kCurse, curse, "curse")                                                  \
+  F(kDarkness, darkness, "darkness")                                         \
+  F(kDeathmark, deathmark, "deathmark")                                      \
+  F(kDebuffTolerance, debuff_tolerance, "debuffTolerance")                   \
+  F(kDex, dex, "dex")                                                        \
+  F(kDojangLuckyBonus, dojang_lucky_bonus, "dojangLuckyBonus")               \
+  F(kDojangshield, dojangshield, "dojangshield")                             \
+  F(kDropRate, drop_rate, "dropRate")                                        \
+  F(kDropRIncrease, drop_r_increase, "dropRIncrease")                        \
+  F(kEffectedOnAlly, effected_on_ally, "effectedOnAlly")                     \
+  F(kEva, eva, "eva")                                                        \
+  F(kEvadeProb, evade_prob, "evadeProb")                                     \
+  F(kEvaRate, eva_rate, "evaRate")                                           \
+  F(kEventPoint, event_point, "eventPoint")                                  \
+  F(kEventRate, event_rate, "eventRate")                                     \
+  F(kExp, exp, "exp")                                                        \
+  F(kExpBuff, exp_buff, "expBuff")                                           \
+  F(kExpinc, expinc, "expinc")                                               \
+  F(kFamiliarPassiveSkillTarget, familiar_passive_skill_target,              \
+    "familiarPassiveSkillTarget")                                            \
+  F(kGatherDropR, gather_drop_r, "gatherDropR")                              \
+  F(kGatherDropRCount, gather_drop_r_count, "gatherDropRCount")              \
+  F(kGhost, ghost, "ghost")                                                  \
+  F(kGrade, grade, "grade")                                                  \
+  F(kHp, hp, "hp")                                                           \
+  F(kHpR, hp_r, "hpR")                                                       \
+  F(kIgnoreContinent, ignore_continent, "ignoreContinent")                   \
+  F(kIgnoreMobpdpR, ignore_mobpdp_r, "ignoreMobpdpR")                        \
+  F(kImhp, imhp, "imhp")                                                     \
+  F(kImmortal, immortal, "immortal")                                         \
+  F(kImmp, immp, "immp")                                                     \
+  F(kIncEffectHpPotion, inc_effect_hp_potion, "incEffectHPPotion")           \
+  F(kIncEffectMpPotion, inc_effect_mp_potion, "incEffectMPPotion")           \
+  F(kIncFatigue, inc_fatigue, "incFatigue")                                  \
+  F(kIncFixedDamageR, inc_fixed_damage_r, "incFixedDamageR")                 \
+  F(kIncPvpDamage, inc_pvp_damage, "incPVPDamage")                           \
+  F(kIncRepleteness, inc_repleteness, "incRepleteness")                      \
+  F(kIncSoulMp, inc_soul_mp, "incSoulMP")                                    \
+  F(kIncTameness, inc_tameness, "incTameness")                               \
+  F(kIndieAcc, indie_acc, "indieAcc")                                        \
+  F(kIndieAllSkill, indie_all_skill, "indieAllSkill")                        \
+  F(kIndieAllStat, indie_all_stat, "indieAllStat")                           \
+  F(kIndieBdr, indie_bdr, "indieBDR")                                        \
+  F(kIndieBooster, indie_booster, "indieBooster")                            \
+  F(kIndieDamR, indie_dam_r, "indieDamR")                                    \
+  F(kIndieDex, indie_dex, "indieDEX")                                        \
+  F(kIndieEva, indie_eva, "indieEva")                                        \
+  F(kIndieExp, indie_exp, "indieExp")                                        \
+  F(kIndieIgnoreMobpdpR, indie_ignore_mobpdp_r, "indieIgnoreMobpdpR")        \
+  F(kIndieInt, indie_int, "indieINT")                                        \
+  F(kIndieJump, indie_jump, "indieJump")                                     \
+  F(kIndieLuk, indie_luk, "indieLUK")                                        \
+  F(kIndieMad, indie_mad, "indieMad")                                        \
+  F(kIndieMdd, indie_mdd, "indieMdd")                                        \
+  F(kIndieMhp, indie_mhp, "indieMhp")                                        \
+  F(kIndieMhpR, indie_mhp_r, "indieMhpR")                                    \
+  F(kIndieMmp, indie_mmp, "indieMmp")                                        \
+  F(kIndieMmpR, indie_mmp_r, "indieMmpR")                                    \
+  F(kIndiePad, indie_pad, "indiePad")                                        \
+  F(kIndiePdd, indie_pdd, "indiePdd")                                        \
+  F(kIndieScriptBuff, indie_script_buff, "indieScriptBuff")                  \
+  F(kIndieSpeed, indie_speed, "indieSpeed")                                  \
+  F(kIndieStatR, indie_stat_r, "indieStatR")                                 \
+  F(kIndieStr, indie_str, "indieSTR")                                        \
+  F(kInflation, inflation, "inflation")                                      \
+  F(kInsightExp, insight_exp, "insightEXP")                                  \
+  F(kInt, int_, "int")                                                       \
+  F(kInterval, interval, "interval")                                         \
+  F(kItemCode, item_code, "itemCode")                                        \
+  F(kItemInvincible, item_invincible, "itemInvincible")                      \
+  F(kItemRange, item_range, "itemRange")                                     \
+  F(kItemupbyitem, itemupbyitem, "itemupbyitem")                             \
+  F(kJump, jump, "jump")                                                     \
+  F(kLifeId, life_id, "lifeId")                                              \
+  F(kLuk, luk, "luk")                                                        \
+  F(kMad, mad, "mad")                                                        \
+  F(kMadRate, mad_rate, "madRate")                                           \
+  F(kMdd, mdd, "mdd")                                                        \
+  F(kMddRate, mdd_rate, "mddRate")                                           \
+  F(kMesoupbyitem, mesoupbyitem, "mesoupbyitem")                             \
+  F(kMhpR, mhp_r, "mhpR")                                                    \
+  F(kMhpRRate, mhp_r_rate, "mhpRRate")                                       \
+  F(kMmpR, mmp_r, "mmpR")                                                    \
+  F(kMmpRRate, mmp_r_rate, "mmpRRate")                                       \
+  F(kMobHp, mob_hp, "mobHp")                                                 \
+  F(kMobId, mob_id, "mobID")                                                 \
+  F(kMorph, morph, "morph")                                                  \
+  F(kMoveTo, move_to, "moveTo")                                              \
+  F(kMp, mp, "mp")                                                           \
+  F(kMpR, mp_r, "mpR")                                                       \
+  F(kNoTimeLimit, no_time_limit, "noTimeLimit")                              \
+  F(kNotPickupByPet, not_pickup_by_pet, "notPickupByPet")                    \
+  F(kNotSale, not_sale, "notSale")                                           \
+  F(kNpc, npc, "npc")                                                        \
+  F(kNuffSkill, nuff_skill, "nuffSkill")                                     \
+  F(kOnlyPickup, only_pickup, "onlyPickup")                                  \
+  F(kOtherParty, other_party, "otherParty")                                  \
+  F(kPad, pad, "pad")                                                        \
+  F(kPadRate, pad_rate, "padRate")                                           \
+  F(kPainmark, painmark, "painmark")                                         \
+  F(kParty, party, "party")                                                  \
+  F(kPdd, pdd, "pdd")                                                        \
+  F(kPddRate, pdd_rate, "pddRate")                                           \
+  F(kPlusExpRate, plus_exp_rate, "plusExpRate")                              \
+  F(kPlusFameExpRate, plus_fame_exp_rate, "plusFameExpRate")                 \
+  F(kPlusPurifyStone, plus_purify_stone, "plusPurifyStone")                  \
+  F(kPoison, poison, "poison")                                               \
+  F(kPreventslip, preventslip, "preventslip")                                \
+  F(kProb, prob, "prob")                                                     \
+  F(kRandomMoveInFieldSet, random_move_in_field_set, "randomMoveInFieldSet") \
+  F(kRandomPickupConsume, random_pickup_consume, "randomPickupConsume")      \
+  F(kRechargeDrop, recharge_drop, "rechargeDrop")                            \
+  F(kRechargeDropTime, recharge_drop_time, "rechargeDropTime")               \
+  F(kRecipe, recipe, "recipe")                                               \
+  F(kRecipeUseCount, recipe_use_count, "recipeUseCount")                     \
+  F(kRecipeValidDay, recipe_valid_day, "recipeValidDay")                     \
+  F(kRepeatEffect, repeat_effect, "repeatEffect")                            \
+  F(kReqSkill, req_skill, "reqSkill")                                        \
+  F(kReqSkillLevel, req_skill_level, "reqSkillLevel")                        \
+  F(kReqSkillProficiency, req_skill_proficiency, "reqSkillProficiency")      \
+  F(kRespectFs, respect_fs, "respectFS")                                     \
+  F(kRespectMimmune, respect_mimmune, "respectMimmune")                      \
+  F(kRespectPimmune, respect_pimmune, "respectPimmune")                      \
+  F(kReturnMapQr, return_map_qr, "returnMapQR")                              \
+  F(kRunOnPickup, run_on_pickup, "runOnPickup")                              \
+  F(kSeal, seal, "seal")                                                     \
+  F(kSenseExp, sense_exp, "senseEXP")                                        \
+  F(kSkillId, skill_id, "skillID")                                           \
+  F(kSlotCount, slot_count, "slotCount")                                     \
+  F(kSlotPerLine, slot_per_line, "slotPerLine")                              \
+  F(kSpeed, speed, "speed")                                                  \
+  F(kSpeedRate, speed_rate, "speedRate")                                     \
+  F(kStartTime, start_time, "startTime")                                     \
+  F(kStr, str, "str")                                                        \
+  F(kThaw, thaw, "thaw")                                                     \
+  F(kTime, time, "time")                                                     \
+  F(kTimeLimited, time_limited, "timeLimited")                               \
+  F(kTradeBlock, trade_block, "tradeBlock")                                  \
+  F(kType, type_, "type")                                                    \
+  F(kUiNumber, ui_number, "uiNumber")                                        \
+  F(kUseLevel, use_level, "useLevel")                                        \
+  F(kWeakness, weakness, "weakness")                                         \
+  F(kWillExp, will_exp, "willEXP")
+
+#define LONEMS_ITEM_SPEC_DOUBLES(F)
+
+#define LONEMS_ITEM_SPEC_STRINGS(F)               \
+  F(kCharColor, char_color, "charColor")          \
+  F(kDefenseAtt, defense_att, "defenseAtt")       \
+  F(kDefenseState, defense_state, "defenseState") \
+  F(kHue, hue, "hue")                             \
+  F(kIndieStance, indie_stance, "indieStance")    \
+  F(kScreenMsg, screen_msg, "screenMsg")          \
+  F(kScript, script, "script")
+
+#define LONEMS_ITEM_ENUM(name, accessor, key) name,
+enum class ItemInfoInt : uint16_t { LONEMS_ITEM_INFO_INTS(LONEMS_ITEM_ENUM) };
+enum class ItemInfoDouble : uint16_t {
+  LONEMS_ITEM_INFO_DOUBLES(LONEMS_ITEM_ENUM)
+};
+enum class ItemInfoString : uint16_t {
+  LONEMS_ITEM_INFO_STRINGS(LONEMS_ITEM_ENUM)
+};
+enum class ItemSpecInt : uint16_t { LONEMS_ITEM_SPEC_INTS(LONEMS_ITEM_ENUM) };
+enum class ItemSpecString : uint16_t {
+  LONEMS_ITEM_SPEC_STRINGS(LONEMS_ITEM_ENUM)
+};
+#undef LONEMS_ITEM_ENUM
+
+template <typename Field, typename Value>
+struct ItemValue {
+  Field field;
+  Value value;
+};
+
+// Sorted by field; a field is present when the WZ node exists.
+template <typename Field, typename Value>
+class ItemValues {
+ public:
+  ItemValues() = default;
+  explicit ItemValues(std::span<const ItemValue<Field, Value>> values)
+      : values_(values) {}
+
+  [[nodiscard]] const ItemValue<Field, Value>* Find(Field field) const {
+    const auto found = std::ranges::lower_bound(
+        values_, field, {}, &ItemValue<Field, Value>::field);
+    return found != values_.end() && found->field == field ? &*found : nullptr;
+  }
+  [[nodiscard]] bool Has(Field field) const { return Find(field) != nullptr; }
+  [[nodiscard]] Value Get(Field field) const {
+    const ItemValue<Field, Value>* found = Find(field);
+    return found != nullptr ? found->value : Value{};
+  }
+  [[nodiscard]] std::span<const ItemValue<Field, Value>> all() const {
+    return values_;
+  }
+
+ private:
+  std::span<const ItemValue<Field, Value>> values_;
+};
+
+using ItemInfoInts = ItemValues<ItemInfoInt, int32_t>;
+using ItemInfoDoubles = ItemValues<ItemInfoDouble, double>;
+using ItemInfoStrings = ItemValues<ItemInfoString, std::string_view>;
+using ItemSpecInts = ItemValues<ItemSpecInt, int32_t>;
+using ItemSpecStrings = ItemValues<ItemSpecString, std::string_view>;
+
+class ItemTemplate {
+ public:
+  [[nodiscard]] int32_t item_id() const { return item_id_; }
+  // The Item.wz or Character.wz folder it came from ("Consume", "Weapon").
+  [[nodiscard]] std::string_view category() const { return category_; }
+
+  [[nodiscard]] const ItemInfoInts& info_ints() const { return info_ints_; }
+  [[nodiscard]] const ItemInfoDoubles& info_doubles() const {
+    return info_doubles_;
+  }
+  [[nodiscard]] const ItemInfoStrings& info_strings() const {
+    return info_strings_;
+  }
+  [[nodiscard]] const ItemSpecInts& spec_ints() const { return spec_ints_; }
+  [[nodiscard]] const ItemSpecStrings& spec_strings() const {
+    return spec_strings_;
+  }
+
+#define LONEMS_ITEM_GETTER(name, accessor, key) \
+  [[nodiscard]] int32_t accessor() const {      \
+    return info_ints_.Get(ItemInfoInt::name);   \
+  }
+  LONEMS_ITEM_INFO_INTS(LONEMS_ITEM_GETTER)
+#undef LONEMS_ITEM_GETTER
+#define LONEMS_ITEM_GETTER(name, accessor, key)     \
+  [[nodiscard]] double accessor() const {           \
+    return info_doubles_.Get(ItemInfoDouble::name); \
+  }
+  LONEMS_ITEM_INFO_DOUBLES(LONEMS_ITEM_GETTER)
+#undef LONEMS_ITEM_GETTER
+#define LONEMS_ITEM_GETTER(name, accessor, key)     \
+  [[nodiscard]] std::string_view accessor() const { \
+    return info_strings_.Get(ItemInfoString::name); \
+  }
+  LONEMS_ITEM_INFO_STRINGS(LONEMS_ITEM_GETTER)
+#undef LONEMS_ITEM_GETTER
+#define LONEMS_ITEM_GETTER(name, accessor, key)   \
+  [[nodiscard]] int32_t spec_##accessor() const { \
+    return spec_ints_.Get(ItemSpecInt::name);     \
+  }
+  LONEMS_ITEM_SPEC_INTS(LONEMS_ITEM_GETTER)
+#undef LONEMS_ITEM_GETTER
+#define LONEMS_ITEM_GETTER(name, accessor, key)            \
+  [[nodiscard]] std::string_view spec_##accessor() const { \
+    return spec_strings_.Get(ItemSpecString::name);        \
+  }
+  LONEMS_ITEM_SPEC_STRINGS(LONEMS_ITEM_GETTER)
+#undef LONEMS_ITEM_GETTER
+
+  // The item's own node, for keys not typed above (icons, skill lists, ...).
+  [[nodiscard]] WzProperty property() const { return property_; }
+  [[nodiscard]] WzProperty info() const { return property_["info"]; }
+  [[nodiscard]] WzProperty spec() const { return property_["spec"]; }
+
+ private:
+  friend class ItemInfo;
+
+  int32_t item_id_ = 0;
+  std::string_view category_;
+  WzProperty property_;
+  ItemInfoInts info_ints_;
+  ItemInfoDoubles info_doubles_;
+  ItemInfoStrings info_strings_;
+  ItemSpecInts spec_ints_;
+  ItemSpecStrings spec_strings_;
+};
+
+#define LONEMS_SET_ITEM_EFFECT_INTS(F) \
+  F(inc_str, "incSTR")                 \
+  F(inc_dex, "incDEX")                 \
+  F(inc_int, "incINT")                 \
+  F(inc_luk, "incLUK")                 \
+  F(inc_all_stat, "incAllStat")        \
+  F(inc_mhp, "incMHP")                 \
+  F(inc_mmp, "incMMP")                 \
+  F(inc_mhp_r, "incMHPr")              \
+  F(inc_mmp_r, "incMMPr")              \
+  F(inc_pad, "incPAD")                 \
+  F(inc_mad, "incMAD")                 \
+  F(inc_pdd, "incPDD")                 \
+  F(inc_mdd, "incMDD")                 \
+  F(inc_acc, "incACC")                 \
+  F(inc_eva, "incEVA")                 \
+  F(inc_speed, "incSpeed")             \
+  F(inc_jump, "incJump")               \
+  F(inc_pq_exp_r, "incPQEXPr")         \
+  F(inc_pvp_damage, "incPVPDamage")    \
+  F(set_key, "setKey")
+
+// One ItemID/<part> of a set: any of `item_ids` fills the part.
+struct SetItemPart {
+  int32_t part = 0;
+  std::span<const int32_t> item_ids;
+  std::string_view type_name;
+  std::string_view represent_name;
+};
+
+// Effect/<n>/Option/<k>: an item option (potential) id and level.
+struct SetItemOption {
+  int32_t option = 0;
+  int32_t level = 0;
+};
+
+struct SetItemActiveSkill {
+  int32_t id = 0;
+  int32_t level = 0;
+};
+
+// Effect/<count>: bonuses once `count` parts are worn. OptionToMob is read
+// from `property`.
+struct SetItemEffect {
+  int32_t count = 0;
+#define LONEMS_SET_ITEM_DECLARE(accessor, key) int32_t accessor = 0;
+  LONEMS_SET_ITEM_EFFECT_INTS(LONEMS_SET_ITEM_DECLARE)
+#undef LONEMS_SET_ITEM_DECLARE
+  std::span<const SetItemOption> options;
+  std::span<const SetItemActiveSkill> active_skills;
+  WzProperty property;
+};
+
+// Etc.wz/SetItemInfo.img/<id>.
+struct SetItemInfo {
+  int32_t set_item_id = 0;
+  std::string_view set_item_name;
+  int32_t complete_count = 0;
+  int32_t parts = 0;
+  int32_t expand_tool_tip = 0;
+  std::string_view effect_link;
+  std::span<const SetItemPart> items;
+  std::span<const SetItemEffect> effects;
+  WzProperty property;
+};
+
+// Every item and equip: Item.wz/<folder>/<bundle>.img/<id>, Item.wz/Pet/<id>
+// .img and Character.wz/<folder>/<id>.img. Strings view the mapped caches.
+class ItemInfo {
+ public:
+  [[nodiscard]] static ItemInfo Load(const WzPackage& item_wz,
+                                     const WzPackage& character_wz,
+                                     const WzPackage& etc_wz);
+  [[nodiscard]] static const ItemInfo& Get();
+
+  ItemInfo(const ItemInfo&) = delete;
+  ItemInfo& operator=(const ItemInfo&) = delete;
+  ItemInfo(ItemInfo&&) noexcept = default;
+  ItemInfo& operator=(ItemInfo&&) noexcept = default;
+  ~ItemInfo() = default;
+
+  [[nodiscard]] const ItemTemplate* GetItem(int32_t item_id) const;
+  [[nodiscard]] std::span<const ItemTemplate> items() const { return items_; }
+  [[nodiscard]] const SetItemInfo* GetSetItemInfo(int32_t set_item_id) const;
+  [[nodiscard]] std::span<const SetItemInfo> set_items() const {
+    return set_items_;
+  }
+
+ private:
+  ItemInfo() = default;
+
+  void LoadSetItemInfo(WzProperty set_item_info_img);
+
+  class Builder;
+
+  std::vector<ItemTemplate> items_;
+  std::vector<ItemValue<ItemInfoInt, int32_t>> info_ints_;
+  std::vector<ItemValue<ItemInfoDouble, double>> info_doubles_;
+  std::vector<ItemValue<ItemInfoString, std::string_view>> info_strings_;
+  std::vector<ItemValue<ItemSpecInt, int32_t>> spec_ints_;
+  std::vector<ItemValue<ItemSpecString, std::string_view>> spec_strings_;
+  std::vector<SetItemInfo> set_items_;
+  std::vector<SetItemPart> set_item_parts_;
+  std::vector<SetItemEffect> set_item_effects_;
+  std::vector<SetItemOption> set_item_options_;
+  std::vector<SetItemActiveSkill> set_item_active_skills_;
+  std::vector<int32_t> set_item_ids_;
+};
+
+}  // namespace lonems::wz
+
+#endif  // LONEMS_WZ_ITEM_INFO_H_

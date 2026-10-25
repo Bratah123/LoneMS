@@ -9,6 +9,7 @@
 #include <optional>
 #include <set>
 #include <span>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <system_error>
@@ -30,7 +31,6 @@ constexpr std::array kSkillFieldKeys{
 #undef LONEMS_SKILL_FIELD_KEY
 
 static_assert(kSkillFieldKeys.size() == kSkillFieldCount);
-static_assert(kSkillFieldCount < kNoSkillFieldSlot);
 
 constexpr std::array<std::string_view, 2> kVectorComponents{".x", ".y"};
 
@@ -173,40 +173,55 @@ SkillInfo SkillInfo::Load(const WzPackage& skill_wz) {
           requirement_start, info.requirements_.size() - requirement_start);
 
       EntryBuilder builder(*skill_id, ignored, info.stats_);
-      std::vector<WzProperty> level_values;
-      if (const WzProperty common = skill["common"]) {
-        entry.max_level_ = std::max(common.GetInt("maxLevel", 0), 0);
-        builder.Collect(common);
-        level_values.assign(static_cast<size_t>(entry.max_level_), common);
-      } else if (const WzProperty levels = skill["level"]) {
-        for (const WzProperty level : levels) {
-          const std::optional<int32_t> number = ParseId(level.name());
-          if (!number || *number < 1) {
-            continue;
-          }
-          if (static_cast<size_t>(*number) > level_values.size()) {
-            level_values.resize(static_cast<size_t>(*number));
-          }
-          level_values[static_cast<size_t>(*number) - 1] = level;
-          builder.Collect(level);
+      const WzProperty common = skill["common"];
+      std::vector<WzProperty> explicit_levels;
+      for (const WzProperty level : skill["level"]) {
+        const std::optional<int32_t> number = ParseId(level.name());
+        if (!number || *number < 1) {
+          continue;
         }
-        entry.max_level_ = static_cast<int32_t>(level_values.size());
+        if (static_cast<size_t>(*number) > explicit_levels.size()) {
+          explicit_levels.resize(static_cast<size_t>(*number));
+        }
+        explicit_levels[static_cast<size_t>(*number) - 1] = level;
+        builder.Collect(level);
       }
+      builder.Collect(common);
+      entry.combat_orders_ = skill.GetInt("combatOrders", 0) != 0;
+      entry.max_level_ = std::max(common.GetInt("maxLevel", 0),
+                                  static_cast<int32_t>(explicit_levels.size()));
+      // Like the client, combatOrders formula skills keep 4 levels past max.
+      entry.level_count_ =
+          entry.max_level_ + (entry.combat_orders_ && common ? 4 : 0);
 
       const std::vector<FieldSource>& fields = builder.fields();
+      if (fields.size() >= kNoSkillFieldSlot) {
+        throw std::runtime_error(
+            std::format("skill {} uses {} fields; slots hold at most {}",
+                        *skill_id, fields.size(), kNoSkillFieldSlot - 1));
+      }
       entry.stride_ = static_cast<uint8_t>(fields.size());
       for (size_t slot = 0; slot < fields.size(); ++slot) {
         entry.slots_[static_cast<size_t>(fields[slot].field)] =
             static_cast<uint8_t>(slot);
       }
       value_offsets.push_back(info.values_.size());
-      for (int32_t level = 1; level <= entry.max_level_; ++level) {
-        const WzProperty values = level_values[static_cast<size_t>(level) - 1];
+      for (int32_t level = 1; level <= entry.level_count_; ++level) {
+        const WzProperty explicit_level =
+            static_cast<size_t>(level) <= explicit_levels.size()
+                ? explicit_levels[static_cast<size_t>(level) - 1]
+                : WzProperty();
         for (const FieldSource& source : fields) {
-          info.values_.push_back(builder.Value(values, source, level));
+          // An explicit level value wins unless it is 0; then the common
+          // formula applies (client rule, see Section 6).
+          int32_t value = builder.Value(explicit_level, source, level);
+          if (value == 0 && common) {
+            value = builder.Value(common, source, level);
+          }
+          info.values_.push_back(value);
         }
       }
-      info.stats_.levels += static_cast<size_t>(entry.max_level_);
+      info.stats_.levels += static_cast<size_t>(entry.level_count_);
       info.entries_.push_back(entry);
     }
   }
@@ -222,7 +237,87 @@ SkillInfo SkillInfo::Load(const WzPackage& skill_wz) {
   info.stats_.skills = info.entries_.size();
   info.stats_.values = info.values_.size();
   info.stats_.ignored_keys = ignored.size();
+  info.LoadMobSkill(skill_wz.root()["MobSkill.img"]);
   return info;
+}
+
+void SkillInfo::LoadMobSkill(WzProperty mob_skill_img) {
+  std::vector<std::pair<size_t, size_t>> level_ranges;
+  std::vector<std::pair<size_t, size_t>> summon_ranges;
+  for (const WzProperty skill : mob_skill_img) {
+    const std::optional<int32_t> skill_id = ParseId(skill.name());
+    if (!skill_id) {
+      continue;
+    }
+    std::vector<WzProperty> levels;
+    for (const WzProperty level : skill["level"]) {
+      const std::optional<int32_t> number = ParseId(level.name());
+      if (!number || *number < 1) {
+        continue;
+      }
+      if (static_cast<size_t>(*number) > levels.size()) {
+        levels.resize(static_cast<size_t>(*number));
+      }
+      levels[static_cast<size_t>(*number) - 1] = level;
+    }
+    level_ranges.emplace_back(mob_skill_levels_.size(), levels.size());
+    for (const WzProperty level : levels) {
+      MobSkillLevelData data;
+#define LONEMS_MOB_SKILL_LOAD(accessor, key) \
+  data.accessor = level.GetInt(key, 0);
+      LONEMS_MOB_SKILL_LEVEL_INTS(LONEMS_MOB_SKILL_LOAD)
+#undef LONEMS_MOB_SKILL_LOAD
+#define LONEMS_MOB_SKILL_LOAD(accessor, key) \
+  data.accessor = level[key].GetString();
+      LONEMS_MOB_SKILL_LEVEL_STRINGS(LONEMS_MOB_SKILL_LOAD)
+#undef LONEMS_MOB_SKILL_LOAD
+      data.lt = level["lt"].GetVector();
+      data.rb = level["rb"].GetVector();
+      data.property = level;
+      const size_t summon_start = mob_skill_summons_.size();
+      for (const WzProperty summon : level) {
+        if (summon.type() == WzNodeType::kInt && ParseId(summon.name())) {
+          mob_skill_summons_.push_back(summon.GetInt(0));
+        }
+      }
+      summon_ranges.emplace_back(summon_start,
+                                 mob_skill_summons_.size() - summon_start);
+      mob_skill_levels_.push_back(data);
+    }
+    MobSkillEntry entry;
+    entry.skill_id_ = *skill_id;
+    mob_skills_.push_back(entry);
+  }
+  for (size_t i = 0; i < mob_skill_levels_.size(); ++i) {
+    mob_skill_levels_[i].summons =
+        std::span(mob_skill_summons_)
+            .subspan(summon_ranges[i].first, summon_ranges[i].second);
+  }
+  for (size_t i = 0; i < mob_skills_.size(); ++i) {
+    mob_skills_[i].levels_ =
+        std::span(mob_skill_levels_)
+            .subspan(level_ranges[i].first, level_ranges[i].second);
+  }
+  std::ranges::sort(mob_skills_, {}, &MobSkillEntry::skill_id_);
+}
+
+const MobSkillLevelData* MobSkillEntry::GetLevelData(int32_t level) const {
+  return level >= 1 && static_cast<size_t>(level) <= levels_.size()
+             ? &levels_[static_cast<size_t>(level) - 1]
+             : nullptr;
+}
+
+const MobSkillEntry* SkillInfo::GetMobSkill(int32_t skill_id) const {
+  const auto found = std::ranges::lower_bound(mob_skills_, skill_id, {},
+                                              &MobSkillEntry::skill_id_);
+  return found != mob_skills_.end() && found->skill_id_ == skill_id ? &*found
+                                                                    : nullptr;
+}
+
+const MobSkillLevelData* SkillInfo::GetMobSkillLevelData(int32_t skill_id,
+                                                         int32_t level) const {
+  const MobSkillEntry* entry = GetMobSkill(skill_id);
+  return entry != nullptr ? entry->GetLevelData(level) : nullptr;
 }
 
 const SkillEntry* SkillInfo::GetSkill(int32_t skill_id) const {

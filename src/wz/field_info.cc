@@ -1,0 +1,471 @@
+#include "wz/field_info.h"
+
+#include <algorithm>
+#include <array>
+#include <charconv>
+#include <cstddef>
+#include <cstdint>
+#include <format>
+#include <limits>
+#include <optional>
+#include <span>
+#include <stdexcept>
+#include <string_view>
+#include <system_error>
+#include <utility>
+#include <vector>
+
+#include "wz/game_data.h"
+#include "wz/wz_package.h"
+
+namespace lonems::wz {
+
+namespace {
+
+constexpr uint8_t kFoothold = 0;
+constexpr uint8_t kLadderRope = 1;
+constexpr uint8_t kPortal = 2;
+constexpr uint8_t kLife = 3;
+constexpr uint8_t kReactor = 4;
+constexpr uint8_t kArea = 5;
+constexpr uint8_t kSeat = 6;
+constexpr uint8_t kSectionCount = 7;
+
+constexpr std::array<std::string_view, kSectionCount> kSectionNames{
+    "foothold", "ladderRope", "portal", "life", "reactor", "area", "seat"};
+
+struct Range {
+  size_t offset = 0;
+  size_t count = 0;
+  bool present = false;
+};
+
+using SectionRanges = std::array<Range, kSectionCount>;
+
+std::optional<int32_t> ParseId(std::string_view text) {
+  int32_t value = 0;
+  const auto [end, error] =
+      std::from_chars(text.data(), text.data() + text.size(), value);
+  if (error != std::errc{} || end != text.data() + text.size()) {
+    return std::nullopt;
+  }
+  return value;
+}
+
+class SectionParser {
+ public:
+  SectionParser(int32_t field_id, std::vector<StaticFoothold>& footholds,
+                std::vector<LadderOrRope>& ladder_ropes,
+                std::vector<Portal>& portals, std::vector<FieldLife>& lives,
+                std::vector<FieldReactor>& reactors,
+                std::vector<AreaInfo>& areas, std::vector<FieldSeat>& seats)
+      : field_id_(field_id),
+        footholds_(footholds),
+        ladder_ropes_(ladder_ropes),
+        portals_(portals),
+        lives_(lives),
+        reactors_(reactors),
+        areas_(areas),
+        seats_(seats) {}
+
+  SectionRanges Parse(WzProperty image) {
+    SectionRanges ranges;
+    for (uint8_t section = 0; section < kSectionCount; ++section) {
+      const WzProperty dir = image[kSectionNames[section]];
+      if (!dir) {
+        continue;
+      }
+      const size_t before = Size(section);
+      ParseSection(section, dir);
+      ranges[section] = {
+          .offset = before, .count = Size(section) - before, .present = true};
+    }
+    const Range& footholds = ranges[kFoothold];
+    std::ranges::sort(
+        std::span(footholds_).subspan(footholds.offset, footholds.count), {},
+        &StaticFoothold::sn);
+    return ranges;
+  }
+
+ private:
+  [[nodiscard]] size_t Size(uint8_t section) const {
+    switch (section) {
+      case kFoothold:
+        return footholds_.size();
+      case kLadderRope:
+        return ladder_ropes_.size();
+      case kPortal:
+        return portals_.size();
+      case kLife:
+        return lives_.size();
+      case kReactor:
+        return reactors_.size();
+      case kArea:
+        return areas_.size();
+      default:
+        return seats_.size();
+    }
+  }
+
+  void ParseSection(uint8_t section, WzProperty dir) {
+    switch (section) {
+      case kFoothold:
+        ParseFootholds(dir);
+        break;
+      case kLadderRope:
+        ParseLadderRopes(dir);
+        break;
+      case kPortal:
+        ParsePortals(dir);
+        break;
+      case kLife:
+        ParseLives(dir);
+        break;
+      case kReactor:
+        ParseReactors(dir);
+        break;
+      case kArea:
+        ParseAreas(dir);
+        break;
+      default:
+        ParseSeats(dir);
+        break;
+    }
+  }
+
+  [[noreturn]] void Fail(std::string_view what, WzProperty node) const {
+    throw std::runtime_error(
+        std::format("Map.wz field {}: {} at {}", field_id_, what, node.name()));
+  }
+
+  [[nodiscard]] int32_t RequireId(WzProperty node) const {
+    const std::optional<int32_t> id = ParseId(node.name());
+    if (!id) {
+      Fail("non-numeric name", node);
+    }
+    return *id;
+  }
+
+  [[nodiscard]] int16_t Short(WzProperty parent, std::string_view key) const {
+    const int32_t value = parent.GetInt(key, 0);
+    if (value < std::numeric_limits<int16_t>::min() ||
+        value > std::numeric_limits<int16_t>::max()) {
+      Fail(std::format("{}={} does not fit int16", key, value), parent);
+    }
+    return static_cast<int16_t>(value);
+  }
+
+  [[nodiscard]] int16_t ShortId(WzProperty node) const {
+    const int32_t id = RequireId(node);
+    if (id < 0 || id > std::numeric_limits<int16_t>::max()) {
+      Fail("id does not fit int16", node);
+    }
+    return static_cast<int16_t>(id);
+  }
+
+  void ParseFootholds(WzProperty dir) {
+    for (const WzProperty page : dir) {
+      for (const WzProperty zmass : page) {
+        for (const WzProperty foothold : zmass) {
+          footholds_.push_back({
+              .sn = ShortId(foothold),
+              .page = ShortId(page),
+              .zmass = ShortId(zmass),
+              .prev = Short(foothold, "prev"),
+              .next = Short(foothold, "next"),
+              .x1 = Short(foothold, "x1"),
+              .y1 = Short(foothold, "y1"),
+              .x2 = Short(foothold, "x2"),
+              .y2 = Short(foothold, "y2"),
+              .piece = Short(foothold, "piece"),
+              .force = Short(foothold, "force"),
+              .drag = Short(foothold, "drag"),
+              .cant_through = foothold.GetInt("cantThrough", 0) != 0,
+              .forbid_fall_down = foothold.GetInt("forbidFallDown", 0) != 0,
+          });
+        }
+      }
+    }
+  }
+
+  void ParseLadderRopes(WzProperty dir) {
+    for (const WzProperty entry : dir) {
+      ladder_ropes_.push_back({
+          .sn = RequireId(entry),
+          .x = entry.GetInt("x", 0),
+          .y1 = entry.GetInt("y1", 0),
+          .y2 = entry.GetInt("y2", 0),
+          .page = entry.GetInt("page", 0),
+          .piece = entry.GetInt("piece", 0),
+          .ladder = entry.GetInt("l", 0) != 0,
+          .upper_foothold = entry.GetInt("uf", 0) != 0,
+          .hide_eu = entry.GetInt("hideEU", 0) != 0,
+          .mouse_only_eu = entry.GetInt("mouseOnlyEU", 0) != 0,
+      });
+    }
+  }
+
+  void ParsePortals(WzProperty dir) {
+    for (const WzProperty entry : dir) {
+      portals_.push_back({
+          .sn = RequireId(entry),
+          .name = entry["pn"].GetString(),
+          .type = entry.GetInt("pt", 0),
+          .x = entry.GetInt("x", 0),
+          .y = entry.GetInt("y", 0),
+          .target_field = entry.GetInt("tm", 0),
+          .target_name = entry["tn"].GetString(),
+          .script = entry["script"].GetString(),
+          .image = entry["image"].GetString(),
+          .reactor_name = entry["reactorName"].GetString(),
+          .session_value = entry["sessionValue"].GetString(),
+          .session_value_key = entry["sessionValueKey"].GetString(),
+          .team_start_point = entry["teamStartPoint"].GetString(),
+          .delay = entry.GetInt("delay", 0),
+          .horizontal_impact = entry.GetInt("horizontalImpact", 0),
+          .vertical_impact = entry.GetInt("verticalImpact", 0),
+          .h_range = entry.GetInt("hRange", 0),
+          .v_range = entry.GetInt("vRange", 0),
+          .hide_tooltip = entry.GetInt("hideTooltip", 0) != 0,
+          .only_once = entry.GetInt("onlyOnce", 0) != 0,
+          .enchant_portal = entry.GetInt("enchantPortal", 0) != 0,
+          .shown_at_minimap = entry.GetInt("shownAtMinimap", 0) != 0,
+          .teleport = entry.GetInt("teleport", 0) != 0,
+      });
+    }
+  }
+
+  void AddLife(WzProperty entry) {
+    const std::string_view type = entry["type"].GetString();
+    if (type != "m" && type != "n") {
+      Fail(std::format("life type \"{}\"", type), entry);
+    }
+    lives_.push_back({
+        .type = type == "m" ? LifeType::kMob : LifeType::kNpc,
+        .id = entry.GetInt("id", 0),
+        .x = entry.GetInt("x", 0),
+        .y = entry.GetInt("y", 0),
+        .cy = entry.GetInt("cy", 0),
+        .fh = entry.GetInt("fh", 0),
+        .rx0 = entry.GetInt("rx0", 0),
+        .rx1 = entry.GetInt("rx1", 0),
+        .mob_time = entry.GetInt("mobTime", 0),
+        .mob_alive_req = entry.GetInt("mobAliveReq", 0),
+        .regen_start = entry.GetInt("regenStart", 0),
+        .limited_name = entry["limitedname"].GetString(),
+        .flip = entry.GetInt("f", 0) != 0,
+        .hide = entry.GetInt("hide", 0) != 0,
+        .mob_time_on_die = entry.GetInt("mobTimeOnDie", 0) != 0,
+        .use_day = entry.GetInt("useDay", 0) != 0,
+        .use_night = entry.GetInt("useNight", 0) != 0,
+        .dummy = entry.GetInt("dummy", 0) != 0,
+    });
+  }
+
+  // life/isCategory=1 maps group their spawns one level deeper.
+  void ParseLives(WzProperty dir) {
+    for (const WzProperty entry : dir) {
+      if (entry.type() != WzNodeType::kDirectory) {
+        continue;
+      }
+      if (entry["type"]) {
+        AddLife(entry);
+        continue;
+      }
+      for (const WzProperty nested : entry) {
+        if (nested.type() == WzNodeType::kDirectory) {
+          AddLife(nested);
+        }
+      }
+    }
+  }
+
+  void ParseReactors(WzProperty dir) {
+    for (const WzProperty entry : dir) {
+      reactors_.push_back({
+          .id = entry.GetInt("id", 0),
+          .x = entry.GetInt("x", 0),
+          .y = entry.GetInt("y", 0),
+          .reactor_time = entry.GetInt("reactorTime", 0),
+          .name = entry["name"].GetString(),
+          .flip = entry.GetInt("f", 0) != 0,
+          .phantom_forest = entry.GetInt("phantomForest", 0) != 0,
+      });
+    }
+  }
+
+  void ParseAreas(WzProperty dir) {
+    for (const WzProperty entry : dir) {
+      areas_.push_back({
+          .name = entry.name(),
+          .x1 = entry.GetInt("x1", 0),
+          .y1 = entry.GetInt("y1", 0),
+          .x2 = entry.GetInt("x2", 0),
+          .y2 = entry.GetInt("y2", 0),
+          .team = entry["team"].GetString(),
+      });
+    }
+  }
+
+  void ParseSeats(WzProperty dir) {
+    for (const WzProperty entry : dir) {
+      const std::optional<int32_t> sn = ParseId(entry.name());
+      if (sn && entry.type() == WzNodeType::kVector) {
+        seats_.push_back({.sn = *sn, .position = entry.GetVector()});
+      }
+    }
+  }
+
+  int32_t field_id_;
+  std::vector<StaticFoothold>& footholds_;
+  std::vector<LadderOrRope>& ladder_ropes_;
+  std::vector<Portal>& portals_;
+  std::vector<FieldLife>& lives_;
+  std::vector<FieldReactor>& reactors_;
+  std::vector<AreaInfo>& areas_;
+  std::vector<FieldSeat>& seats_;
+};
+
+template <typename T>
+std::span<const T> Slice(const std::vector<T>& values, const Range& range) {
+  return std::span(values).subspan(range.offset, range.count);
+}
+
+}  // namespace
+
+void FieldInfo::LoadInfo(FieldTemplate& field, WzProperty info) {
+#define LONEMS_FIELD_INFO_LOAD(accessor, key) \
+  field.accessor##_ = info.GetInt(key, 0);
+  LONEMS_FIELD_INFO_INTS(LONEMS_FIELD_INFO_LOAD)
+#undef LONEMS_FIELD_INFO_LOAD
+#define LONEMS_FIELD_INFO_LOAD(accessor, key) \
+  field.accessor##_ = info[key].GetDouble(0);
+  LONEMS_FIELD_INFO_DOUBLES(LONEMS_FIELD_INFO_LOAD)
+#undef LONEMS_FIELD_INFO_LOAD
+#define LONEMS_FIELD_INFO_LOAD(accessor, key) \
+  field.accessor##_ = info[key].GetString();
+  LONEMS_FIELD_INFO_STRINGS(LONEMS_FIELD_INFO_LOAD)
+#undef LONEMS_FIELD_INFO_LOAD
+}
+
+const StaticFoothold* FieldTemplate::GetFoothold(int32_t sn) const {
+  const auto found =
+      std::ranges::lower_bound(footholds_, sn, {}, &StaticFoothold::sn);
+  return found != footholds_.end() && found->sn == sn ? &*found : nullptr;
+}
+
+const Portal* FieldTemplate::GetPortalByName(std::string_view name) const {
+  const auto found = std::ranges::find(portals_, name, &Portal::name);
+  return found != portals_.end() ? &*found : nullptr;
+}
+
+WzProperty FieldTemplate::section_property(std::string_view section) const {
+  if (property_[section] || !link_property_) {
+    return property_;
+  }
+  return link_property_;
+}
+
+FieldInfo FieldInfo::Load(const WzPackage& map_wz) {
+  FieldInfo info;
+  std::vector<SectionRanges> own_ranges;
+  for (const WzProperty group : map_wz.root()["Map"]) {
+    if (!group.name().starts_with("Map")) {
+      continue;
+    }
+    for (const WzProperty image : group) {
+      std::string_view name = image.name();
+      if (!name.ends_with(".img")) {
+        continue;
+      }
+      name.remove_suffix(4);
+      const std::optional<int32_t> field_id = ParseId(name);
+      if (!field_id) {
+        continue;
+      }
+      FieldTemplate field;
+      field.field_id_ = *field_id;
+      field.property_ = image;
+      LoadInfo(field, image["info"]);
+      SectionParser parser(*field_id, info.footholds_, info.ladder_ropes_,
+                           info.portals_, info.lives_, info.reactors_,
+                           info.areas_, info.seats_);
+      own_ranges.push_back(parser.Parse(image));
+      info.fields_.push_back(field);
+    }
+  }
+
+  std::vector<size_t> order(info.fields_.size());
+  for (size_t i = 0; i < order.size(); ++i) {
+    order[i] = i;
+  }
+  std::ranges::sort(order, {},
+                    [&](size_t i) { return info.fields_[i].field_id_; });
+  std::vector<FieldTemplate> sorted;
+  std::vector<SectionRanges> sorted_ranges;
+  sorted.reserve(order.size());
+  sorted_ranges.reserve(order.size());
+  for (const size_t i : order) {
+    sorted.push_back(info.fields_[i]);
+    sorted_ranges.push_back(own_ranges[i]);
+  }
+  info.fields_ = std::move(sorted);
+
+  for (size_t i = 0; i + 1 < info.fields_.size(); ++i) {
+    if (info.fields_[i].field_id_ == info.fields_[i + 1].field_id_) {
+      throw std::runtime_error(std::format("Map.wz field {} appears twice",
+                                           info.fields_[i].field_id_));
+    }
+  }
+
+  for (size_t i = 0; i < info.fields_.size(); ++i) {
+    FieldTemplate& field = info.fields_[i];
+    SectionRanges ranges = sorted_ranges[i];
+    if (field.link_ != 0) {
+      const auto target = std::ranges::lower_bound(
+          info.fields_, field.link_, {}, &FieldTemplate::field_id_);
+      if (target == info.fields_.end() || target->field_id_ != field.link_) {
+        throw std::runtime_error(
+            std::format("Map.wz field {} links to missing field {}",
+                        field.field_id_, field.link_));
+      }
+      const auto target_index =
+          static_cast<size_t>(target - info.fields_.begin());
+      field.link_property_ = target->property_;
+      for (uint8_t section = 0; section < kSectionCount; ++section) {
+        if (!ranges[section].present) {
+          ranges[section] = sorted_ranges[target_index][section];
+        }
+      }
+      ++info.stats_.linked_fields;
+    }
+    field.footholds_ = Slice(info.footholds_, ranges[kFoothold]);
+    field.ladder_ropes_ = Slice(info.ladder_ropes_, ranges[kLadderRope]);
+    field.portals_ = Slice(info.portals_, ranges[kPortal]);
+    field.lives_ = Slice(info.lives_, ranges[kLife]);
+    field.reactors_ = Slice(info.reactors_, ranges[kReactor]);
+    field.areas_ = Slice(info.areas_, ranges[kArea]);
+    field.seats_ = Slice(info.seats_, ranges[kSeat]);
+  }
+
+  info.stats_.fields = info.fields_.size();
+  info.stats_.footholds = info.footholds_.size();
+  info.stats_.ladder_ropes = info.ladder_ropes_.size();
+  info.stats_.portals = info.portals_.size();
+  info.stats_.lives = info.lives_.size();
+  info.stats_.reactors = info.reactors_.size();
+  info.stats_.areas = info.areas_.size();
+  info.stats_.seats = info.seats_.size();
+  return info;
+}
+
+const FieldTemplate* FieldInfo::GetField(int32_t field_id) const {
+  const auto found = std::ranges::lower_bound(fields_, field_id, {},
+                                              &FieldTemplate::field_id_);
+  return found != fields_.end() && found->field_id_ == field_id ? &*found
+                                                                : nullptr;
+}
+
+const FieldInfo& FieldInfo::Get() { return GameData::Get().field_info(); }
+
+}  // namespace lonems::wz

@@ -56,9 +56,17 @@ add_library(lonems_core OBJECT
     src/server/login_server.cc
     src/util/buffer_pool.cc
     src/util/log.cc
+    src/util/mapped_file.cc
+    src/wz/field_info.cc
     src/wz/game_data.cc
+    src/wz/item_info.cc
+    src/wz/mob_info.cc
+    src/wz/npc_info.cc
+    src/wz/quest_info.cc
+    src/wz/reactor_info.cc
     src/wz/skill_formula.cc
     src/wz/skill_info.cc
+    src/wz/string_info.cc
     src/wz/wz_package.cc
 )
 target_include_directories(lonems_core PUBLIC include)
@@ -83,7 +91,10 @@ target_link_libraries(LoneMSSocketE2E PRIVATE lonems_core)
 
 add_executable(LoneMSWzE2E e2e/wz_e2e.cc)
 target_link_libraries(LoneMSWzE2E PRIVATE lonems_core)
-target_compile_definitions(LoneMSWzE2E PRIVATE LONEMS_WZ_DIR="${CMAKE_SOURCE_DIR}/src/wz")
+target_compile_definitions(LoneMSWzE2E PRIVATE
+    LONEMS_WZ_DIR="${CMAKE_SOURCE_DIR}/src/wz"
+    LONEMS_WZ_CACHE_DIR="${CMAKE_SOURCE_DIR}/bin"
+)
 
 add_executable(LoneMSDatabaseE2E e2e/database_e2e.cc)
 target_link_libraries(LoneMSDatabaseE2E PRIVATE lonems_core)

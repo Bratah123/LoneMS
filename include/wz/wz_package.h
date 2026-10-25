@@ -4,9 +4,12 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
+
+#include "util/mapped_file.h"
 
 namespace lonems::wz {
 
@@ -128,7 +131,7 @@ class WzPackage {
   WzPackage() = default;
 
   std::string name_;
-  std::vector<uint64_t> storage_;
+  std::optional<util::MappedFile> mapping_;
   size_t byte_size_ = 0;
   const WzRawNode* nodes_ = nullptr;
   uint32_t node_count_ = 0;

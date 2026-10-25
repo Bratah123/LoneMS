@@ -105,7 +105,7 @@ class FormulaParser {
       const std::optional<double> value = Expression();
       return value && Consume(')') ? value : std::nullopt;
     }
-    if (c == 'x') {
+    if (c == 'x' || c == 'X' || c == 'y') {
       ++position_;
       return static_cast<double>(x_);
     }

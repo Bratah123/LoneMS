@@ -2,8 +2,20 @@
 #define LONEMS_WZ_GAME_DATA_H_
 
 #include <filesystem>
+#include <memory>
+#include <span>
+#include <string_view>
+#include <vector>
 
+#include "wz/field_info.h"
+#include "wz/item_info.h"
+#include "wz/mob_info.h"
+#include "wz/npc_info.h"
+#include "wz/quest_info.h"
+#include "wz/reactor_info.h"
 #include "wz/skill_info.h"
+#include "wz/string_info.h"
+#include "wz/wz_package.h"
 
 namespace lonems::wz {
 
@@ -28,10 +40,33 @@ class GameData {
 
   [[nodiscard]] static const GameData& Get();
 
+  // Every package in the dump stays loaded; nullptr if there is no such one.
+  [[nodiscard]] const WzPackage* package(std::string_view name) const;
+  [[nodiscard]] std::span<const std::unique_ptr<WzPackage>> packages() const {
+    return packages_;
+  }
+
   [[nodiscard]] const SkillInfo& skill_info() const { return skill_info_; }
+  [[nodiscard]] const FieldInfo& field_info() const { return field_info_; }
+  [[nodiscard]] const MobInfo& mob_info() const { return mob_info_; }
+  [[nodiscard]] const ItemInfo& item_info() const { return item_info_; }
+  [[nodiscard]] const StringInfo& string_info() const { return string_info_; }
+  [[nodiscard]] const NpcInfo& npc_info() const { return npc_info_; }
+  [[nodiscard]] const ReactorInfo& reactor_info() const {
+    return reactor_info_;
+  }
+  [[nodiscard]] const QuestInfo& quest_info() const { return quest_info_; }
 
  private:
+  std::vector<std::unique_ptr<WzPackage>> packages_;
   SkillInfo skill_info_;
+  FieldInfo field_info_;
+  MobInfo mob_info_;
+  ItemInfo item_info_;
+  StringInfo string_info_;
+  NpcInfo npc_info_;
+  ReactorInfo reactor_info_;
+  QuestInfo quest_info_;
 };
 
 }  // namespace lonems::wz

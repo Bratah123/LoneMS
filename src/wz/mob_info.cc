@@ -1,0 +1,173 @@
+#include "wz/mob_info.h"
+
+#include <algorithm>
+#include <charconv>
+#include <cstddef>
+#include <cstdint>
+#include <format>
+#include <optional>
+#include <span>
+#include <stdexcept>
+#include <string_view>
+#include <system_error>
+#include <vector>
+
+#include "wz/game_data.h"
+#include "wz/wz_package.h"
+
+namespace lonems::wz {
+
+namespace {
+
+std::optional<int32_t> ParseId(std::string_view text) {
+  int32_t value = 0;
+  const auto [end, error] =
+      std::from_chars(text.data(), text.data() + text.size(), value);
+  if (error != std::errc{} || end != text.data() + text.size()) {
+    return std::nullopt;
+  }
+  return value;
+}
+
+struct Range {
+  size_t offset = 0;
+  size_t count = 0;
+};
+
+struct MobRanges {
+  Range skills;
+  Range attacks;
+  Range revives;
+  Range selected_mobs;
+  Range selected_skills;
+  Range ban_maps;
+};
+
+template <typename T>
+std::span<const T> Slice(const std::vector<T>& values, const Range& range) {
+  return std::span(values).subspan(range.offset, range.count);
+}
+
+template <typename T, typename Add>
+Range Collect(std::vector<T>& values, WzProperty dir, Add add) {
+  const size_t before = values.size();
+  for (const WzProperty entry : dir) {
+    add(entry);
+  }
+  return {.offset = before, .count = values.size() - before};
+}
+
+}  // namespace
+
+void MobInfo::LoadInfo(MobTemplate& mob, WzProperty info) {
+#define LONEMS_MOB_LOAD(accessor, key) mob.accessor##_ = info.GetInt(key, 0);
+  LONEMS_MOB_INFO_INTS(LONEMS_MOB_LOAD)
+#undef LONEMS_MOB_LOAD
+#define LONEMS_MOB_LOAD(accessor, key) mob.accessor##_ = info[key].GetLong(0);
+  LONEMS_MOB_INFO_LONGS(LONEMS_MOB_LOAD)
+#undef LONEMS_MOB_LOAD
+#define LONEMS_MOB_LOAD(accessor, key) mob.accessor##_ = info[key].GetDouble(0);
+  LONEMS_MOB_INFO_DOUBLES(LONEMS_MOB_LOAD)
+#undef LONEMS_MOB_LOAD
+#define LONEMS_MOB_LOAD(accessor, key) mob.accessor##_ = info[key].GetString();
+  LONEMS_MOB_INFO_STRINGS(LONEMS_MOB_LOAD)
+#undef LONEMS_MOB_LOAD
+  const WzProperty ban = info["ban"];
+  mob.ban_type_ = ban.GetInt("banType", 0);
+  mob.ban_msg_type_ = ban.GetInt("banMsgType", 0);
+  mob.ban_msg_ = ban["banMsg"].GetString();
+  const WzProperty destruction = info["selfDestruction"];
+  mob.has_self_destruction_ = destruction.valid();
+  mob.self_destruction_action_ = destruction.GetInt("action", 0);
+  mob.self_destruction_hp_ = destruction.GetInt("hp", 0);
+  mob.self_destruction_remove_after_ = destruction.GetInt("removeAfter", 0);
+}
+
+MobInfo MobInfo::Load(const WzPackage& mob_wz) {
+  MobInfo info;
+  std::vector<MobRanges> ranges;
+  for (const WzProperty image : mob_wz.root()) {
+    std::string_view name = image.name();
+    if (!name.ends_with(".img")) {
+      continue;
+    }
+    name.remove_suffix(4);
+    const std::optional<int32_t> template_id = ParseId(name);
+    if (!template_id) {
+      continue;
+    }
+    MobTemplate mob;
+    mob.template_id_ = *template_id;
+    mob.property_ = image;
+    const WzProperty mob_info = image["info"];
+    LoadInfo(mob, mob_info);
+
+    MobRanges range;
+    range.skills = Collect(info.skills_, mob_info["skill"], [&](WzProperty e) {
+      MobSkillInfo skill;
+#define LONEMS_MOB_LOAD(accessor, key) skill.accessor = e.GetInt(key, 0);
+      LONEMS_MOB_SKILL_INTS(LONEMS_MOB_LOAD)
+#undef LONEMS_MOB_LOAD
+      info.skills_.push_back(skill);
+    });
+    range.attacks =
+        Collect(info.attacks_, mob_info["attack"], [&](WzProperty e) {
+          MobAttackInfo attack;
+#define LONEMS_MOB_LOAD(accessor, key) attack.accessor = e.GetInt(key, 0);
+          LONEMS_MOB_ATTACK_INTS(LONEMS_MOB_LOAD)
+#undef LONEMS_MOB_LOAD
+          attack.elem_attr = e["elemAttr"].GetString();
+          info.attacks_.push_back(attack);
+        });
+    auto add_id = [&](WzProperty e) { info.ids_.push_back(e.GetInt(0)); };
+    range.revives = Collect(info.ids_, mob_info["revive"], add_id);
+    range.selected_mobs =
+        Collect(info.ids_, mob_info["damagedBySelectedMob"], add_id);
+    range.selected_skills =
+        Collect(info.ids_, mob_info["damagedBySelectedSkill"], add_id);
+    range.ban_maps =
+        Collect(info.ban_maps_, mob_info["ban"]["banMap"], [&](WzProperty e) {
+          info.ban_maps_.push_back({.field = e.GetInt("field", 0),
+                                    .portal = e["portal"].GetString()});
+        });
+    ranges.push_back(range);
+    info.mobs_.push_back(mob);
+  }
+
+  for (size_t i = 0; i < info.mobs_.size(); ++i) {
+    MobTemplate& mob = info.mobs_[i];
+    const MobRanges& range = ranges[i];
+    mob.skills_ = Slice(info.skills_, range.skills);
+    mob.attacks_ = Slice(info.attacks_, range.attacks);
+    mob.revives_ = Slice(info.ids_, range.revives);
+    mob.damaged_by_selected_mobs_ = Slice(info.ids_, range.selected_mobs);
+    mob.damaged_by_selected_skills_ = Slice(info.ids_, range.selected_skills);
+    mob.ban_maps_ = Slice(info.ban_maps_, range.ban_maps);
+  }
+  std::ranges::sort(info.mobs_, {}, &MobTemplate::template_id_);
+  for (size_t i = 0; i + 1 < info.mobs_.size(); ++i) {
+    if (info.mobs_[i].template_id_ == info.mobs_[i + 1].template_id_) {
+      throw std::runtime_error(std::format("Mob.wz mob {} appears twice",
+                                           info.mobs_[i].template_id_));
+    }
+  }
+  info.stats_.mobs = info.mobs_.size();
+  info.stats_.skills = info.skills_.size();
+  info.stats_.attacks = info.attacks_.size();
+  info.stats_.revives = 0;
+  for (const MobTemplate& mob : info.mobs_) {
+    info.stats_.revives += mob.revives_.size();
+  }
+  return info;
+}
+
+const MobTemplate* MobInfo::GetMobTemplate(int32_t template_id) const {
+  const auto found = std::ranges::lower_bound(mobs_, template_id, {},
+                                              &MobTemplate::template_id_);
+  return found != mobs_.end() && found->template_id_ == template_id ? &*found
+                                                                    : nullptr;
+}
+
+const MobInfo& MobInfo::Get() { return GameData::Get().mob_info(); }
+
+}  // namespace lonems::wz

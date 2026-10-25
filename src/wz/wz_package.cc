@@ -10,6 +10,8 @@
 #include <filesystem>
 #include <format>
 #include <fstream>
+#include <optional>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -17,6 +19,8 @@
 #include <unordered_map>
 #include <utility>
 #include <vector>
+
+#include "util/mapped_file.h"
 
 #ifdef _WIN32
 #include <windows.h>
@@ -33,7 +37,7 @@ static_assert(std::endian::native == std::endian::little,
 static_assert(sizeof(WzRawNode) == 24);
 
 constexpr uint64_t kMagic = 0x5A57534D454E4F4CULL;
-constexpr uint32_t kFormatVersion = 1;
+constexpr uint32_t kFormatVersion = 3;
 constexpr uint32_t kNoNode = 0xFFFFFFFF;
 constexpr uint32_t kChildCountMask = 0x00FFFFFF;
 constexpr uint32_t kTypeShift = 24;
@@ -81,48 +85,77 @@ class Fnv1a {
 struct SourceFile {
   fs::path path;
   std::string relative;
+  uint64_t size = 0;
+  uint64_t write_time = 0;
 };
+
+std::string Utf8(const fs::path& path) {
+  const std::u8string text = path.generic_u8string();
+  return {reinterpret_cast<const char*>(text.data()), text.size()};
+}
+
+#ifdef _WIN32
+// One FindFirstFileExW pass returns every file's size and 100 ns write time;
+// per-file stat calls made the change check take seconds on Character.wz.
+void Walk(const fs::path& directory, const std::string& prefix,
+          std::vector<SourceFile>& files) {
+  WIN32_FIND_DATAW data{};
+  HANDLE find = FindFirstFileExW((directory / L"*").c_str(), FindExInfoBasic,
+                                 &data, FindExSearchNameMatch, nullptr,
+                                 FIND_FIRST_EX_LARGE_FETCH);
+  if (find == INVALID_HANDLE_VALUE) {
+    throw std::runtime_error(std::format("cannot list {}", Utf8(directory)));
+  }
+  do {
+    const std::wstring_view name(static_cast<const wchar_t*>(data.cFileName));
+    if (name == L"." || name == L"..") {
+      continue;
+    }
+    const fs::path path = directory / name;
+    const std::string relative = prefix + Utf8(fs::path(name));
+    if ((data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0) {
+      Walk(path, relative + "/", files);
+    } else if (name.ends_with(L".xml")) {
+      files.push_back(
+          {.path = path,
+           .relative = relative,
+           .size = (uint64_t{data.nFileSizeHigh} << 32) | data.nFileSizeLow,
+           .write_time = (uint64_t{data.ftLastWriteTime.dwHighDateTime} << 32) |
+                         data.ftLastWriteTime.dwLowDateTime});
+    }
+  } while (FindNextFileW(find, &data) != 0);
+  FindClose(find);
+}
+#endif
 
 std::vector<SourceFile> ListSourceFiles(const fs::path& source_dir) {
   std::vector<SourceFile> files;
+#ifdef _WIN32
+  Walk(source_dir, "", files);
+#else
   for (const fs::directory_entry& entry :
        fs::recursive_directory_iterator(source_dir)) {
     if (entry.is_regular_file() && entry.path().extension() == ".xml") {
       files.push_back(
           {.path = entry.path(),
-           .relative =
-               fs::relative(entry.path(), source_dir).generic_string()});
+           .relative = Utf8(fs::relative(entry.path(), source_dir)),
+           .size = static_cast<uint64_t>(entry.file_size()),
+           .write_time = static_cast<uint64_t>(
+               entry.last_write_time().time_since_epoch().count())});
     }
   }
+#endif
   std::ranges::sort(files, {}, &SourceFile::relative);
   return files;
-}
-
-// MinGW's fs::last_write_time has 1 s resolution; Win32 gives 100 ns.
-std::pair<uint64_t, uint64_t> SizeAndWriteTime(const fs::path& path) {
-#ifdef _WIN32
-  WIN32_FILE_ATTRIBUTE_DATA data{};
-  if (GetFileAttributesExW(path.c_str(), GetFileExInfoStandard, &data) == 0) {
-    throw std::runtime_error(std::format("cannot stat {}", path.string()));
-  }
-  return {(uint64_t{data.nFileSizeHigh} << 32) | data.nFileSizeLow,
-          (uint64_t{data.ftLastWriteTime.dwHighDateTime} << 32) |
-              data.ftLastWriteTime.dwLowDateTime};
-#else
-  return {static_cast<uint64_t>(fs::file_size(path)),
-          static_cast<uint64_t>(
-              fs::last_write_time(path).time_since_epoch().count())};
-#endif
 }
 
 uint64_t Fingerprint(const std::vector<SourceFile>& files) {
   Fnv1a hash;
   hash.Add(uint64_t{kFormatVersion});
   for (const SourceFile& file : files) {
-    const auto [size, write_time] = SizeAndWriteTime(file.path);
     hash.Add(file.relative);
-    hash.Add(size);
-    hash.Add(write_time);
+    hash.Add(file.size);
+    hash.Add(file.write_time);
   }
   return hash.value();
 }
@@ -155,6 +188,8 @@ void AppendUtf8(std::string& out, uint32_t code_point) {
   }
 }
 
+// The dump writes one raw '&' (Map.wz/Obj/Tdungeon3.img "B&G"), so an '&'
+// that does not start a known entity is kept as a literal character.
 bool DecodeEntities(std::string_view raw, std::string& out) {
   out.clear();
   for (size_t i = 0; i < raw.size(); ++i) {
@@ -163,10 +198,9 @@ bool DecodeEntities(std::string_view raw, std::string& out) {
       continue;
     }
     const size_t end = raw.find(';', i);
-    if (end == std::string_view::npos) {
-      return false;
-    }
-    const std::string_view entity = raw.substr(i + 1, end - i - 1);
+    const std::string_view entity = end == std::string_view::npos
+                                        ? std::string_view()
+                                        : raw.substr(i + 1, end - i - 1);
     if (entity == "amp") {
       out += '&';
     } else if (entity == "lt") {
@@ -177,20 +211,21 @@ bool DecodeEntities(std::string_view raw, std::string& out) {
       out += '"';
     } else if (entity == "apos") {
       out += '\'';
-    } else if (entity.starts_with('#')) {
-      const bool hex =
-          entity.size() > 1 && (entity[1] == 'x' || entity[1] == 'X');
+    } else if (entity.size() > 1 && entity.starts_with('#')) {
+      const bool hex = entity[1] == 'x' || entity[1] == 'X';
       const std::string_view digits = entity.substr(hex ? 2 : 1);
       uint32_t code_point = 0;
       const auto [ptr, error] =
           std::from_chars(digits.data(), digits.data() + digits.size(),
                           code_point, hex ? 16 : 10);
-      if (error != std::errc{} || ptr != digits.data() + digits.size()) {
+      if (error != std::errc{} || ptr != digits.data() + digits.size() ||
+          code_point > 0x10FFFF) {
         return false;
       }
       AppendUtf8(out, code_point);
     } else {
-      return false;
+      out += '&';
+      continue;
     }
     i = end;
   }
@@ -339,13 +374,12 @@ class Baker {
     return index;
   }
 
-  // Streams one dumped .img.xml: canvas and sound children (sprite and audio
-  // metadata the server never reads) are skipped so the cache stays small.
+  // Streams one dumped .img.xml into the tree; every element and attribute the
+  // dump uses is kept, so the cache is a lossless copy of the XML.
   void Parse(std::string_view xml, uint32_t directory, const fs::path& path) {
     const char* cursor = xml.data();
     const char* const end = xml.data() + xml.size();
     std::vector<uint32_t> open;
-    int skipped_depth = 0;
     bool saw_root = false;
     Attributes attributes;
     auto fail = [&](std::string_view why) {
@@ -382,9 +416,7 @@ class Baker {
       }
       if (rest.starts_with("</")) {
         skip_past(">");
-        if (skipped_depth > 0) {
-          --skipped_depth;
-        } else if (open.empty()) {
+        if (open.empty()) {
           fail("unbalanced closing tag");
         } else {
           open.pop_back();
@@ -429,7 +461,11 @@ class Baker {
         }
         cursor += 2;
         const char* value_start = cursor;
-        while (cursor < end && *cursor != '"') {
+        // The dump writes raw quotes inside values (Quest.wz/Say.img has
+        // name=""0"), so only a quote followed by ' ', '/' or '>' closes one.
+        while (cursor < end &&
+               (*cursor != '"' || (cursor + 1 != end && cursor[1] != ' ' &&
+                                   cursor[1] != '/' && cursor[1] != '>'))) {
           ++cursor;
         }
         if (cursor == end) {
@@ -456,10 +492,6 @@ class Baker {
           attributes.height = value;
         }
       }
-      if (skipped_depth > 0) {
-        skipped_depth += self_closing ? 0 : 1;
-        continue;
-      }
       uint32_t parent = directory;
       if (!open.empty()) {
         parent = open.back();
@@ -468,13 +500,10 @@ class Baker {
       }
       WzNodeType type = WzNodeType::kNull;
       int64_t value = 0;
-      bool keep_children = false;
       if (tag == "imgdir") {
         type = WzNodeType::kDirectory;
-        keep_children = true;
       } else if (tag == "extended") {
         type = WzNodeType::kExtended;
-        keep_children = true;
       } else if (tag == "int" || tag == "short" || tag == "long") {
         type = WzNodeType::kInt;
         if (!ParseNumber(attributes.value, value)) {
@@ -520,14 +549,10 @@ class Baker {
         saw_root = true;
       }
       if (!self_closing) {
-        if (keep_children) {
-          open.push_back(node);
-        } else {
-          skipped_depth = 1;
-        }
+        open.push_back(node);
       }
     }
-    if (!open.empty() || skipped_depth != 0) {
+    if (!open.empty()) {
       fail("unclosed element");
     }
     if (!saw_root) {
@@ -545,19 +570,20 @@ class Baker {
 
 class WzPackageLoader {
  public:
-  static bool Adopt(WzPackage& package, std::vector<uint64_t> storage,
-                    size_t bytes, uint64_t* fingerprint) {
-    if (bytes < sizeof(CacheHeader)) {
+  static bool Adopt(WzPackage& package, util::MappedFile mapping,
+                    uint64_t* fingerprint) {
+    const std::span<const std::byte> bytes = mapping.bytes();
+    if (bytes.size() < sizeof(CacheHeader)) {
       return false;
     }
-    const char* base = reinterpret_cast<const char*>(storage.data());
+    const auto* base = reinterpret_cast<const char*>(bytes.data());
     CacheHeader header{};
     std::memcpy(&header, base, sizeof(header));
     if (header.magic != kMagic || header.format_version != kFormatVersion ||
         header.node_count == 0 ||
-        bytes != sizeof(header) +
-                     size_t{header.node_count} * sizeof(WzRawNode) +
-                     header.string_bytes) {
+        bytes.size() != sizeof(header) +
+                            size_t{header.node_count} * sizeof(WzRawNode) +
+                            header.string_bytes) {
       return false;
     }
     const auto* nodes =
@@ -590,32 +616,23 @@ class WzPackageLoader {
         return false;
       }
     }
-    package.storage_ = std::move(storage);
-    package.byte_size_ = bytes;
+    package.byte_size_ = bytes.size();
     package.nodes_ = nodes;
     package.node_count_ = header.node_count;
     package.strings_ = strings;
     package.string_bytes_ = header.string_bytes;
+    package.mapping_ = std::move(mapping);
     *fingerprint = header.fingerprint;
     return true;
   }
 
   static bool LoadCache(WzPackage& package, const fs::path& path,
                         uint64_t* fingerprint) {
-    std::error_code error;
-    const auto bytes = static_cast<size_t>(fs::file_size(path, error));
-    if (error) {
-      return false;
-    }
-    std::ifstream file(path, std::ios::binary);
-    std::vector<uint64_t> storage((bytes + 7) / 8);
-    if (!file.read(reinterpret_cast<char*>(storage.data()),
-                   static_cast<std::streamsize>(bytes))) {
-      return false;
-    }
-    return Adopt(package, std::move(storage), bytes, fingerprint);
+    std::optional<util::MappedFile> mapping = util::MappedFile::Open(path);
+    return mapping && Adopt(package, std::move(*mapping), fingerprint);
   }
 
+  // Written to .tmp and renamed, so a crash never leaves a partial cache.
   static void WriteCache(const fs::path& path,
                          const std::vector<uint64_t>& storage, size_t bytes) {
     fs::create_directories(path.parent_path());
@@ -630,7 +647,13 @@ class WzPackageLoader {
             std::format("cannot write {}", temporary.string()));
       }
     }
-    fs::rename(temporary, path);
+    std::error_code error;
+    fs::rename(temporary, path, error);
+    if (error) {
+      fs::remove(temporary, error);
+      throw std::runtime_error(std::format(
+          "cannot replace {} (is another LoneMS using it?)", path.string()));
+    }
   }
 
   static WzPackage Open(const fs::path& source_dir, const fs::path& cache_dir,
@@ -653,19 +676,21 @@ class WzPackageLoader {
       package.cache_result_ = WzCacheResult::kLoaded;
       return package;
     }
+    package.mapping_.reset();
     if (!has_source) {
       throw std::runtime_error(
           std::format("{} has no usable cache at {} and no XML at {}", name,
                       cache.string(), source.string()));
     }
-    Baker baker(name);
-    for (const SourceFile& file : files) {
-      baker.AddFile(file);
+    {
+      Baker baker(name);
+      for (const SourceFile& file : files) {
+        baker.AddFile(file);
+      }
+      const std::vector<uint64_t> storage = baker.Serialize(expected);
+      WriteCache(cache, storage, Baker::SerializedSize(storage));
     }
-    std::vector<uint64_t> storage = baker.Serialize(expected);
-    const size_t bytes = Baker::SerializedSize(storage);
-    WriteCache(cache, storage, bytes);
-    if (!Adopt(package, std::move(storage), bytes, &cached)) {
+    if (!LoadCache(package, cache, &cached) || cached != expected) {
       throw std::runtime_error(std::format("baked {} failed validation", name));
     }
     package.cache_result_ = WzCacheResult::kBaked;

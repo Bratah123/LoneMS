@@ -1,0 +1,370 @@
+#ifndef LONEMS_WZ_MOB_INFO_H_
+#define LONEMS_WZ_MOB_INFO_H_
+
+#include <cstddef>
+#include <cstdint>
+#include <span>
+#include <string_view>
+#include <vector>
+
+#include "wz/wz_package.h"
+
+namespace lonems::wz {
+
+#define LONEMS_MOB_INFO_INTS(F)                               \
+  F(level, "level")                                           \
+  F(max_mp, "maxMP")                                          \
+  F(speed, "speed")                                           \
+  F(fly_speed, "flySpeed")                                    \
+  F(chase_speed, "chaseSpeed")                                \
+  F(pa_damage, "PADamage")                                    \
+  F(pd_damage, "PDDamage")                                    \
+  F(pd_rate, "PDRate")                                        \
+  F(ma_damage, "MADamage")                                    \
+  F(md_damage, "MDDamage")                                    \
+  F(md_rate, "MDRate")                                        \
+  F(acc, "acc")                                               \
+  F(eva, "eva")                                               \
+  F(exp, "exp")                                               \
+  F(pushed, "pushed")                                         \
+  F(summon_type, "summonType")                                \
+  F(category, "category")                                     \
+  F(boss, "boss")                                             \
+  F(undead, "undead")                                         \
+  F(body_attack, "bodyAttack")                                \
+  F(first_attack, "firstAttack")                              \
+  F(no_flip, "noFlip")                                        \
+  F(hp_recovery, "hpRecovery")                                \
+  F(mp_recovery, "mpRecovery")                                \
+  F(hp_tag_color, "hpTagColor")                               \
+  F(hp_tag_bgcolor, "hpTagBgcolor")                           \
+  F(hp_gauge_hide, "HPgaugeHide")                             \
+  F(hide_name, "hideName")                                    \
+  F(hide_hp, "hideHP")                                        \
+  F(invincible, "invincible")                                 \
+  F(invincible_attack, "invincibleAttack")                    \
+  F(remove_after, "removeAfter")                              \
+  F(fixed_damage, "fixedDamage")                              \
+  F(explosive_reward, "explosiveReward")                      \
+  F(public_reward, "publicReward")                            \
+  F(party_bonus_mob, "partyBonusMob")                         \
+  F(party_bonus_r, "partyBonusR")                             \
+  F(changeable_mob, "changeableMob")                          \
+  F(ignore_field_out, "ignoreFieldOut")                       \
+  F(noregen, "noregen")                                       \
+  F(mbook_id, "mbookID")                                      \
+  F(charisma_exp, "charismaEXP")                              \
+  F(will_exp, "willEXP")                                      \
+  F(wp, "wp")                                                 \
+  F(rare_item_drop_level, "rareItemDropLevel")                \
+  F(minion, "minion")                                         \
+  F(damaged_by_mob, "damagedByMob")                           \
+  F(escort, "escort")                                         \
+  F(remove_quest, "removeQuest")                              \
+  F(drop_item_period, "dropItemPeriod")                       \
+  F(get_cp, "getCP")                                          \
+  F(point, "point")                                           \
+  F(life_point, "lifePoint")                                  \
+  F(defense_mob, "defenseMob")                                \
+  F(cool_damage, "coolDamage")                                \
+  F(cool_damage_prob, "coolDamageProb")                       \
+  F(only_normal_attack, "onlyNormalAttack")                   \
+  F(only_hitted_by_common_attack, "onlyHittedByCommonAttack") \
+  F(not_attack, "notAttack")                                  \
+  F(not_chase, "notChase")                                    \
+  F(mob_job_category, "mobJobCategory")                       \
+  F(upper_most_layer, "upperMostLayer")                       \
+  F(ignore_move_impact, "ignoreMoveImpact")                   \
+  F(ignore_movable, "ignoreMovable")                          \
+  F(is_remote_range, "isRemoteRange")                         \
+  F(fixed_body_attack_damage_r, "fixedBodyAttackDamageR")     \
+  F(show_not_remote_dam, "showNotRemoteDam")                  \
+  F(forward, "forward")                                       \
+  F(summon_effect, "summonEffect")                            \
+  F(tower, "tower")                                           \
+  F(use_reaction, "useReaction")                              \
+  F(over_speed, "overSpeed")                                  \
+  F(fixed_move_dir, "fixedMoveDir")                           \
+  F(straight_move_dir, "straightMoveDir")                     \
+  F(minimap, "minimap")                                       \
+  F(remove_on_miss, "removeOnMiss")                           \
+  F(no_doom, "noDoom")                                        \
+  F(consider_user_count, "considerUserCount")                 \
+  F(ally_mob, "allyMob")                                      \
+  F(always_in_affected_rect, "alwaysInAffectedRect")          \
+  F(on_field_set_summon, "onFieldSetSummon")                  \
+  F(sealed_cooltime, "sealedCooltime")                        \
+  F(body_knock_back, "bodyKnockBack")                         \
+  F(user_controll, "userControll")                            \
+  F(body_disease, "bodyDisease")                              \
+  F(body_disease_level, "bodyDiseaseLevel")                   \
+  F(passive_disease, "PassiveDisease")                        \
+  F(cannot_evade, "cannotEvade")                              \
+  F(do_not_remove, "doNotRemove")                             \
+  F(use_create_script, "useCreateScript")                     \
+  F(block_user_move, "blockUserMove")                         \
+  F(hide_move, "hideMove")                                    \
+  F(random_flying_boss, "randomFlyingBoss")                   \
+  F(random_flying_mob, "randomFlyingMob")                     \
+  F(die_height, "dieHeight")                                  \
+  F(die_height_time, "dieHeightTime")                         \
+  F(first_show_hp_tag, "firstShowHPTag")                      \
+  F(no_return_by_dead, "noReturnByDead")                      \
+  F(peddler_mob, "peddlerMob")                                \
+  F(peddler_dam_r, "peddlerDamR")                             \
+  F(peddler_count, "peddlerCount")                            \
+  F(stalking, "stalking")                                     \
+  F(anger_gauge, "AngerGauge")                                \
+  F(charge_count, "ChargeCount")                              \
+  F(p_immune, "PImmune")                                      \
+  F(chase_effect, "chaseEffect")                              \
+  F(disable, "disable")                                       \
+  F(dual_gauge, "dualGauge")                                  \
+  F(smart_phase, "smartPhase")                                \
+  F(cant_pass_by_teleport, "cantPassByTeleport")              \
+  F(forced_flip, "forcedFlip")                                \
+  F(knockback, "knockback")                                   \
+  F(phase, "phase")                                           \
+  F(reward_sprinkle, "rewardSprinkle")                        \
+  F(reward_sprinkle_count, "rewardSprinkleCount")             \
+  F(reward_sprinkle_speed, "rewardSprinkleSpeed")             \
+  F(weapon, "weapon")                                         \
+  F(link, "link")
+
+#define LONEMS_MOB_INFO_LONGS(F) \
+  F(max_hp, "maxHP")             \
+  F(final_max_hp, "finalmaxHP")
+
+#define LONEMS_MOB_INFO_DOUBLES(F) F(fs, "fs")
+
+#define LONEMS_MOB_INFO_STRINGS(F)             \
+  F(mob_type, "mobType")                       \
+  F(elem_attr, "elemAttr")                     \
+  F(changeable_mob_type, "changeableMob_Type") \
+  F(default_hp, "defaultHP")                   \
+  F(default_mp, "defaultMP")
+
+#define LONEMS_MOB_SKILL_INTS(F)            \
+  F(skill, "skill")                         \
+  F(level, "level")                         \
+  F(action, "action")                       \
+  F(effect_after, "effectAfter")            \
+  F(skill_after, "skillAfter")              \
+  F(skill_forbid, "skillForbid")            \
+  F(pre_skill_index, "preSkillIndex")       \
+  F(pre_skill_count, "preSkillCount")       \
+  F(priority, "priority")                   \
+  F(only_fsm, "onlyFsm")                    \
+  F(only_other_skill, "onlyOtherSkill")     \
+  F(after_attack, "afterAttack")            \
+  F(after_attack_count, "afterAttackCount") \
+  F(after_dead, "afterDead")                \
+  F(after_delay, "afterDelay")              \
+  F(cast_time, "castTime")                  \
+  F(cooltime, "cooltime")                   \
+  F(delay, "delay")                         \
+  F(do_first, "doFirst")                    \
+  F(use_limit, "useLimit")
+
+#define LONEMS_MOB_ATTACK_INTS(F)             \
+  F(type, "type")                             \
+  F(action, "action")                         \
+  F(con_mp, "conMP")                          \
+  F(attack_ratio, "attackRatio")              \
+  F(disease, "disease")                       \
+  F(level, "level")                           \
+  F(magic, "magic")                           \
+  F(knockback, "knockback")                   \
+  F(deadly_attack, "deadlyAttack")            \
+  F(mp_burn, "mpBurn")                        \
+  F(jump_attack, "jumpAttack")                \
+  F(cooltime, "cooltime")                     \
+  F(fix_dam_r, "fixDamR")                     \
+  F(fix_dam_r_type, "fixDamRType")            \
+  F(fix_damage, "fixDamage")                  \
+  F(fix_attack, "fixAttack")                  \
+  F(attack_after, "attackAfter")              \
+  F(effect_after, "effectAfter")              \
+  F(attack_count, "attackCount")              \
+  F(after_attack, "afterAttack")              \
+  F(after_attack_count, "afterAttackCount")   \
+  F(after_dead, "afterDead")                  \
+  F(after_delay, "afterDelay")                \
+  F(bullet_speed, "bulletSpeed")              \
+  F(bullet_number, "bulletNumber")            \
+  F(bullet_pattern, "bulletPattern")          \
+  F(ball_angle, "ballAngle")                  \
+  F(do_first, "doFirst")                      \
+  F(first_attack, "firstAttack")              \
+  F(fake_attack, "fakeAttack")                \
+  F(ignore_evasion, "ignoreEvasion")          \
+  F(ignore_range, "ignoreRange")              \
+  F(ignore_stance, "ignoreStance")            \
+  F(leap_attack, "leapAttack")                \
+  F(moving_attack, "movingAttack")            \
+  F(not_miss_attack, "notMissAttack")         \
+  F(not_toward, "notToward")                  \
+  F(one_way, "oneWay")                        \
+  F(only_after_attack, "onlyAfterAttack")     \
+  F(only_fsm, "onlyFsm")                      \
+  F(rush, "rush")                             \
+  F(side_attack, "sideAttack")                \
+  F(tremble, "tremble")                       \
+  F(tremble_force, "trembleForce")            \
+  F(add_damage, "addDamage")                  \
+  F(damage_sharing_time, "damageSharingTime") \
+  F(damage_type, "damageType")                \
+  F(x, "x")                                   \
+  F(y, "y")
+
+#define LONEMS_MOB_DECLARE_INT(accessor, key) int32_t accessor = 0;
+
+// One Mob.wz info/skill/<n> entry: the MobSkill.img id and level it uses.
+struct MobSkillInfo {
+  LONEMS_MOB_SKILL_INTS(LONEMS_MOB_DECLARE_INT)
+};
+
+// One Mob.wz info/attack/<n> entry.
+struct MobAttackInfo {
+  LONEMS_MOB_ATTACK_INTS(LONEMS_MOB_DECLARE_INT)
+  std::string_view elem_attr;
+};
+
+struct MobBanMap {
+  int32_t field = 0;
+  std::string_view portal;
+};
+
+#undef LONEMS_MOB_DECLARE_INT
+
+class MobTemplate {
+ public:
+  [[nodiscard]] int32_t template_id() const { return template_id_; }
+
+#define LONEMS_MOB_GETTER(accessor, key) \
+  [[nodiscard]] int32_t accessor() const { return accessor##_; }
+  LONEMS_MOB_INFO_INTS(LONEMS_MOB_GETTER)
+#undef LONEMS_MOB_GETTER
+#define LONEMS_MOB_GETTER(accessor, key) \
+  [[nodiscard]] int64_t accessor() const { return accessor##_; }
+  LONEMS_MOB_INFO_LONGS(LONEMS_MOB_GETTER)
+#undef LONEMS_MOB_GETTER
+#define LONEMS_MOB_GETTER(accessor, key) \
+  [[nodiscard]] double accessor() const { return accessor##_; }
+  LONEMS_MOB_INFO_DOUBLES(LONEMS_MOB_GETTER)
+#undef LONEMS_MOB_GETTER
+#define LONEMS_MOB_GETTER(accessor, key) \
+  [[nodiscard]] std::string_view accessor() const { return accessor##_; }
+  LONEMS_MOB_INFO_STRINGS(LONEMS_MOB_GETTER)
+#undef LONEMS_MOB_GETTER
+
+  [[nodiscard]] std::span<const MobSkillInfo> skills() const { return skills_; }
+  [[nodiscard]] std::span<const MobAttackInfo> attacks() const {
+    return attacks_;
+  }
+  [[nodiscard]] std::span<const int32_t> revives() const { return revives_; }
+  [[nodiscard]] std::span<const int32_t> damaged_by_selected_mobs() const {
+    return damaged_by_selected_mobs_;
+  }
+  [[nodiscard]] std::span<const int32_t> damaged_by_selected_skills() const {
+    return damaged_by_selected_skills_;
+  }
+
+  [[nodiscard]] int32_t ban_type() const { return ban_type_; }
+  [[nodiscard]] int32_t ban_msg_type() const { return ban_msg_type_; }
+  [[nodiscard]] std::string_view ban_msg() const { return ban_msg_; }
+  [[nodiscard]] std::span<const MobBanMap> ban_maps() const {
+    return ban_maps_;
+  }
+
+  [[nodiscard]] bool has_self_destruction() const {
+    return has_self_destruction_;
+  }
+  [[nodiscard]] int32_t self_destruction_action() const {
+    return self_destruction_action_;
+  }
+  [[nodiscard]] int32_t self_destruction_hp() const {
+    return self_destruction_hp_;
+  }
+  [[nodiscard]] int32_t self_destruction_remove_after() const {
+    return self_destruction_remove_after_;
+  }
+
+  // The mob's own image, for keys not typed above (animations, buff, ...).
+  [[nodiscard]] WzProperty property() const { return property_; }
+  [[nodiscard]] WzProperty info() const { return property_["info"]; }
+
+ private:
+  friend class MobInfo;
+
+  int32_t template_id_ = 0;
+#define LONEMS_MOB_MEMBER(accessor, key) int32_t accessor##_ = 0;
+  LONEMS_MOB_INFO_INTS(LONEMS_MOB_MEMBER)
+#undef LONEMS_MOB_MEMBER
+#define LONEMS_MOB_MEMBER(accessor, key) int64_t accessor##_ = 0;
+  LONEMS_MOB_INFO_LONGS(LONEMS_MOB_MEMBER)
+#undef LONEMS_MOB_MEMBER
+#define LONEMS_MOB_MEMBER(accessor, key) double accessor##_ = 0;
+  LONEMS_MOB_INFO_DOUBLES(LONEMS_MOB_MEMBER)
+#undef LONEMS_MOB_MEMBER
+#define LONEMS_MOB_MEMBER(accessor, key) std::string_view accessor##_;
+  LONEMS_MOB_INFO_STRINGS(LONEMS_MOB_MEMBER)
+#undef LONEMS_MOB_MEMBER
+
+  int32_t ban_type_ = 0;
+  int32_t ban_msg_type_ = 0;
+  std::string_view ban_msg_;
+  bool has_self_destruction_ = false;
+  int32_t self_destruction_action_ = 0;
+  int32_t self_destruction_hp_ = 0;
+  int32_t self_destruction_remove_after_ = 0;
+
+  WzProperty property_;
+  std::span<const MobSkillInfo> skills_;
+  std::span<const MobAttackInfo> attacks_;
+  std::span<const int32_t> revives_;
+  std::span<const int32_t> damaged_by_selected_mobs_;
+  std::span<const int32_t> damaged_by_selected_skills_;
+  std::span<const MobBanMap> ban_maps_;
+};
+
+struct MobInfoStats {
+  size_t mobs = 0;
+  size_t skills = 0;
+  size_t attacks = 0;
+  size_t revives = 0;
+};
+
+// Every Mob.wz/<id>.img. The v162.4 client mounts Mob.wz only (never
+// Mob2.wz, see AGENTS.md Section 6). Strings view the package's mapped cache.
+class MobInfo {
+ public:
+  [[nodiscard]] static MobInfo Load(const WzPackage& mob_wz);
+  [[nodiscard]] static const MobInfo& Get();
+
+  MobInfo(const MobInfo&) = delete;
+  MobInfo& operator=(const MobInfo&) = delete;
+  MobInfo(MobInfo&&) noexcept = default;
+  MobInfo& operator=(MobInfo&&) noexcept = default;
+  ~MobInfo() = default;
+
+  [[nodiscard]] const MobTemplate* GetMobTemplate(int32_t template_id) const;
+  [[nodiscard]] std::span<const MobTemplate> mobs() const { return mobs_; }
+  [[nodiscard]] const MobInfoStats& stats() const { return stats_; }
+
+ private:
+  MobInfo() = default;
+
+  static void LoadInfo(MobTemplate& mob, WzProperty info);
+
+  std::vector<MobTemplate> mobs_;
+  std::vector<MobSkillInfo> skills_;
+  std::vector<MobAttackInfo> attacks_;
+  std::vector<int32_t> ids_;
+  std::vector<MobBanMap> ban_maps_;
+  MobInfoStats stats_;
+};
+
+}  // namespace lonems::wz
+
+#endif  // LONEMS_WZ_MOB_INFO_H_

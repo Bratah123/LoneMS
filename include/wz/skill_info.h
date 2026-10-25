@@ -6,146 +6,277 @@
 #include <cstdint>
 #include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "wz/wz_package.h"
 
 namespace lonems::wz {
 
-#define LONEMS_SKILL_FIELDS(F)                                        \
-  F(kX, x, "x")                                                       \
-  F(kY, y, "y")                                                       \
-  F(kZ, z, "z")                                                       \
-  F(kU, u, "u")                                                       \
-  F(kV, v, "v")                                                       \
-  F(kV2, v2, "v2")                                                    \
-  F(kW, w, "w")                                                       \
-  F(kS, s, "s")                                                       \
-  F(kQ, q, "q")                                                       \
-  F(kQ2, q2, "q2")                                                    \
-  F(kMpCon, mp_con, "mpCon")                                          \
-  F(kHpCon, hp_con, "hpCon")                                          \
-  F(kHpRCon, hp_r_con, "hpRCon")                                      \
-  F(kSoulMpCon, soul_mp_con, "soulmpCon")                             \
-  F(kEpCon, ep_con, "epCon")                                          \
-  F(kForceCon, force_con, "forceCon")                                 \
-  F(kIceGageCon, ice_gage_con, "iceGageCon")                          \
-  F(kAranComboCon, aran_combo_con, "aranComboCon")                    \
-  F(kItemCon, item_con, "itemCon")                                    \
-  F(kItemConNo, item_con_no, "itemConNo")                             \
-  F(kMpConReduce, mp_con_reduce, "mpConReduce")                       \
-  F(kBulletCount, bullet_count, "bulletCount")                        \
-  F(kBulletConsume, bullet_consume, "bulletConsume")                  \
-  F(kDamage, damage, "damage")                                        \
-  F(kFixDamage, fix_damage, "fixdamage")                              \
-  F(kAttackCount, attack_count, "attackCount")                        \
-  F(kMobCount, mob_count, "mobCount")                                 \
-  F(kTargetPlus, target_plus, "targetPlus")                           \
-  F(kTime, time, "time")                                              \
-  F(kSubTime, sub_time, "subTime")                                    \
-  F(kCooltime, cooltime, "cooltime")                                  \
-  F(kCoolTimeR, cool_time_r, "coolTimeR")                             \
-  F(kProp, prop, "prop")                                              \
-  F(kSubProp, sub_prop, "subProp")                                    \
-  F(kRange, range, "range")                                           \
-  F(kMastery, mastery, "mastery")                                     \
-  F(kDot, dot, "dot")                                                 \
-  F(kDotTime, dot_time, "dotTime")                                    \
-  F(kDotInterval, dot_interval, "dotInterval")                        \
-  F(kPad, pad, "pad")                                                 \
-  F(kMad, mad, "mad")                                                 \
-  F(kPdd, pdd, "pdd")                                                 \
-  F(kMdd, mdd, "mdd")                                                 \
-  F(kAcc, acc, "acc")                                                 \
-  F(kEva, eva, "eva")                                                 \
-  F(kHp, hp, "hp")                                                    \
-  F(kSpeed, speed, "speed")                                           \
-  F(kSpeedMax, speed_max, "speedMax")                                 \
-  F(kJump, jump, "jump")                                              \
-  F(kPadX, pad_x, "padX")                                             \
-  F(kMadX, mad_x, "madX")                                             \
-  F(kPddX, pdd_x, "pddX")                                             \
-  F(kMddX, mdd_x, "mddX")                                             \
-  F(kAccX, acc_x, "accX")                                             \
-  F(kEvaX, eva_x, "evaX")                                             \
-  F(kStrX, str_x, "strX")                                             \
-  F(kDexX, dex_x, "dexX")                                             \
-  F(kIntX, int_x, "intX")                                             \
-  F(kLukX, luk_x, "lukX")                                             \
-  F(kStrFx, str_fx, "strFX")                                          \
-  F(kDexFx, dex_fx, "dexFX")                                          \
-  F(kIntFx, int_fx, "intFX")                                          \
-  F(kLukFx, luk_fx, "lukFX")                                          \
-  F(kMhpX, mhp_x, "mhpX")                                             \
-  F(kMmpX, mmp_x, "mmpX")                                             \
-  F(kMhpR, mhp_r, "mhpR")                                             \
-  F(kMmpR, mmp_r, "mmpR")                                             \
-  F(kPddR, pdd_r, "pddR")                                             \
-  F(kMddR, mdd_r, "mddR")                                             \
-  F(kDamR, dam_r, "damR")                                             \
-  F(kBdR, bd_r, "bdR")                                                \
-  F(kCr, cr, "cr")                                                    \
-  F(kCriticalDamageMin, critical_damage_min, "criticaldamageMin")     \
-  F(kCriticalDamageMax, critical_damage_max, "criticaldamageMax")     \
-  F(kIgnoreMobpdpR, ignore_mobpdp_r, "ignoreMobpdpR")                 \
-  F(kIgnoreMobDamR, ignore_mob_dam_r, "ignoreMobDamR")                \
-  F(kAsrR, asr_r, "asrR")                                             \
-  F(kTerR, ter_r, "terR")                                             \
-  F(kEr, er, "er")                                                    \
-  F(kAr, ar, "ar")                                                    \
-  F(kExpR, exp_r, "expR")                                             \
-  F(kStanceProp, stance_prop, "stanceProp")                           \
-  F(kSuddenDeathR, sudden_death_r, "suddenDeathR")                    \
-  F(kIndiePad, indie_pad, "indiePad")                                 \
-  F(kIndieMad, indie_mad, "indieMad")                                 \
-  F(kIndiePdd, indie_pdd, "indiePdd")                                 \
-  F(kIndieMdd, indie_mdd, "indieMdd")                                 \
-  F(kIndieDamR, indie_dam_r, "indieDamR")                             \
-  F(kIndieBdr, indie_bdr, "indieBDR")                                 \
-  F(kIndieCr, indie_cr, "indieCr")                                    \
-  F(kIndieMhp, indie_mhp, "indieMhp")                                 \
-  F(kIndieMmp, indie_mmp, "indieMmp")                                 \
-  F(kIndieMhpR, indie_mhp_r, "indieMhpR")                             \
-  F(kIndieSpeed, indie_speed, "indieSpeed")                           \
-  F(kIndieJump, indie_jump, "indieJump")                              \
-  F(kIndieBooster, indie_booster, "indieBooster")                     \
-  F(kIndieStance, indie_stance, "indieStance")                        \
-  F(kIndieMaxDamageOver, indie_max_damage_over, "indieMaxDamageOver") \
-  F(kMDamageOver, m_damage_over, "MDamageOver")                       \
-  F(kMdf, mdf, "MDF")                                                 \
-  F(kMorph, morph, "morph")                                           \
-  F(kGauge, gauge, "gauge")                                           \
-  F(kActionSpeed, action_speed, "actionSpeed")                        \
-  F(kAttackDelay, attack_delay, "attackDelay")                        \
-  F(kBallDelay, ball_delay, "ballDelay")                              \
-  F(kBallDelay1, ball_delay1, "ballDelay1")                           \
-  F(kBallDelay2, ball_delay2, "ballDelay2")                           \
-  F(kHcProp, hc_prop, "hcProp")                                       \
-  F(kHcTime, hc_time, "hcTime")                                       \
-  F(kHcCooltime, hc_cooltime, "hcCooltime")                           \
-  F(kHcHp, hc_hp, "hcHp")                                             \
-  F(kHcSubTime, hc_sub_time, "hcSubTime")                             \
-  F(kEpad, epad, "epad")                                              \
-  F(kEpdd, epdd, "epdd")                                              \
-  F(kEmdd, emdd, "emdd")                                              \
-  F(kSelfDestruction, self_destruction, "selfDestruction")            \
-  F(kOnActive, on_active, "onActive")                                 \
-  F(kBuffTimeR, buff_time_r, "bufftimeR")                             \
-  F(kSummonTimeR, summon_time_r, "summonTimeR")                       \
-  F(kPsdSpeed, psd_speed, "psdSpeed")                                 \
-  F(kPsdJump, psd_jump, "psdJump")                                    \
-  F(kTMilli, t_milli, "t")                                            \
-  F(kLtX, lt_x, "lt.x")                                               \
-  F(kLtY, lt_y, "lt.y")                                               \
-  F(kRbX, rb_x, "rb.x")                                               \
-  F(kRbY, rb_y, "rb.y")                                               \
-  F(kLt2X, lt2_x, "lt2.x")                                            \
-  F(kLt2Y, lt2_y, "lt2.y")                                            \
-  F(kRb2X, rb2_x, "rb2.x")                                            \
-  F(kRb2Y, rb2_y, "rb2.y")
+#define LONEMS_SKILL_FIELDS(F)                                             \
+  F(kX, x, "x")                                                            \
+  F(kY, y, "y")                                                            \
+  F(kZ, z, "z")                                                            \
+  F(kU, u, "u")                                                            \
+  F(kV, v, "v")                                                            \
+  F(kV2, v2, "v2")                                                         \
+  F(kW, w, "w")                                                            \
+  F(kS, s, "s")                                                            \
+  F(kQ, q, "q")                                                            \
+  F(kQ2, q2, "q2")                                                         \
+  F(kMpCon, mp_con, "mpCon")                                               \
+  F(kHpCon, hp_con, "hpCon")                                               \
+  F(kHpRCon, hp_r_con, "hpRCon")                                           \
+  F(kSoulMpCon, soul_mp_con, "soulmpCon")                                  \
+  F(kEpCon, ep_con, "epCon")                                               \
+  F(kForceCon, force_con, "forceCon")                                      \
+  F(kIceGageCon, ice_gage_con, "iceGageCon")                               \
+  F(kAranComboCon, aran_combo_con, "aranComboCon")                         \
+  F(kItemCon, item_con, "itemCon")                                         \
+  F(kItemConNo, item_con_no, "itemConNo")                                  \
+  F(kMpConReduce, mp_con_reduce, "mpConReduce")                            \
+  F(kBulletCount, bullet_count, "bulletCount")                             \
+  F(kBulletConsume, bullet_consume, "bulletConsume")                       \
+  F(kDamage, damage, "damage")                                             \
+  F(kFixDamage, fix_damage, "fixdamage")                                   \
+  F(kAttackCount, attack_count, "attackCount")                             \
+  F(kMobCount, mob_count, "mobCount")                                      \
+  F(kTargetPlus, target_plus, "targetPlus")                                \
+  F(kTime, time, "time")                                                   \
+  F(kSubTime, sub_time, "subTime")                                         \
+  F(kCooltime, cooltime, "cooltime")                                       \
+  F(kCoolTimeR, cool_time_r, "coolTimeR")                                  \
+  F(kProp, prop, "prop")                                                   \
+  F(kSubProp, sub_prop, "subProp")                                         \
+  F(kRange, range, "range")                                                \
+  F(kMastery, mastery, "mastery")                                          \
+  F(kDot, dot, "dot")                                                      \
+  F(kDotTime, dot_time, "dotTime")                                         \
+  F(kDotInterval, dot_interval, "dotInterval")                             \
+  F(kPad, pad, "pad")                                                      \
+  F(kMad, mad, "mad")                                                      \
+  F(kPdd, pdd, "pdd")                                                      \
+  F(kMdd, mdd, "mdd")                                                      \
+  F(kAcc, acc, "acc")                                                      \
+  F(kEva, eva, "eva")                                                      \
+  F(kHp, hp, "hp")                                                         \
+  F(kSpeed, speed, "speed")                                                \
+  F(kSpeedMax, speed_max, "speedMax")                                      \
+  F(kJump, jump, "jump")                                                   \
+  F(kPadX, pad_x, "padX")                                                  \
+  F(kMadX, mad_x, "madX")                                                  \
+  F(kPddX, pdd_x, "pddX")                                                  \
+  F(kMddX, mdd_x, "mddX")                                                  \
+  F(kAccX, acc_x, "accX")                                                  \
+  F(kEvaX, eva_x, "evaX")                                                  \
+  F(kStrX, str_x, "strX")                                                  \
+  F(kDexX, dex_x, "dexX")                                                  \
+  F(kIntX, int_x, "intX")                                                  \
+  F(kLukX, luk_x, "lukX")                                                  \
+  F(kStrFx, str_fx, "strFX")                                               \
+  F(kDexFx, dex_fx, "dexFX")                                               \
+  F(kIntFx, int_fx, "intFX")                                               \
+  F(kLukFx, luk_fx, "lukFX")                                               \
+  F(kMhpX, mhp_x, "mhpX")                                                  \
+  F(kMmpX, mmp_x, "mmpX")                                                  \
+  F(kMhpR, mhp_r, "mhpR")                                                  \
+  F(kMmpR, mmp_r, "mmpR")                                                  \
+  F(kPddR, pdd_r, "pddR")                                                  \
+  F(kMddR, mdd_r, "mddR")                                                  \
+  F(kDamR, dam_r, "damR")                                                  \
+  F(kBdR, bd_r, "bdR")                                                     \
+  F(kCr, cr, "cr")                                                         \
+  F(kCriticalDamageMin, critical_damage_min, "criticaldamageMin")          \
+  F(kCriticalDamageMax, critical_damage_max, "criticaldamageMax")          \
+  F(kIgnoreMobpdpR, ignore_mobpdp_r, "ignoreMobpdpR")                      \
+  F(kIgnoreMobDamR, ignore_mob_dam_r, "ignoreMobDamR")                     \
+  F(kAsrR, asr_r, "asrR")                                                  \
+  F(kTerR, ter_r, "terR")                                                  \
+  F(kEr, er, "er")                                                         \
+  F(kAr, ar, "ar")                                                         \
+  F(kExpR, exp_r, "expR")                                                  \
+  F(kStanceProp, stance_prop, "stanceProp")                                \
+  F(kSuddenDeathR, sudden_death_r, "suddenDeathR")                         \
+  F(kIndiePad, indie_pad, "indiePad")                                      \
+  F(kIndieMad, indie_mad, "indieMad")                                      \
+  F(kIndiePdd, indie_pdd, "indiePdd")                                      \
+  F(kIndieMdd, indie_mdd, "indieMdd")                                      \
+  F(kIndieDamR, indie_dam_r, "indieDamR")                                  \
+  F(kIndieBdr, indie_bdr, "indieBDR")                                      \
+  F(kIndieCr, indie_cr, "indieCr")                                         \
+  F(kIndieMhp, indie_mhp, "indieMhp")                                      \
+  F(kIndieMmp, indie_mmp, "indieMmp")                                      \
+  F(kIndieMhpR, indie_mhp_r, "indieMhpR")                                  \
+  F(kIndieSpeed, indie_speed, "indieSpeed")                                \
+  F(kIndieJump, indie_jump, "indieJump")                                   \
+  F(kIndieBooster, indie_booster, "indieBooster")                          \
+  F(kIndieStance, indie_stance, "indieStance")                             \
+  F(kIndieMaxDamageOver, indie_max_damage_over, "indieMaxDamageOver")      \
+  F(kMDamageOver, m_damage_over, "MDamageOver")                            \
+  F(kMdf, mdf, "MDF")                                                      \
+  F(kMorph, morph, "morph")                                                \
+  F(kGauge, gauge, "gauge")                                                \
+  F(kActionSpeed, action_speed, "actionSpeed")                             \
+  F(kAttackDelay, attack_delay, "attackDelay")                             \
+  F(kBallDelay, ball_delay, "ballDelay")                                   \
+  F(kBallDelay1, ball_delay1, "ballDelay1")                                \
+  F(kBallDelay2, ball_delay2, "ballDelay2")                                \
+  F(kHcProp, hc_prop, "hcProp")                                            \
+  F(kHcTime, hc_time, "hcTime")                                            \
+  F(kHcCooltime, hc_cooltime, "hcCooltime")                                \
+  F(kHcHp, hc_hp, "hcHp")                                                  \
+  F(kHcSubTime, hc_sub_time, "hcSubTime")                                  \
+  F(kEpad, epad, "epad")                                                   \
+  F(kEpdd, epdd, "epdd")                                                   \
+  F(kEmdd, emdd, "emdd")                                                   \
+  F(kSelfDestruction, self_destruction, "selfDestruction")                 \
+  F(kOnActive, on_active, "onActive")                                      \
+  F(kBuffTimeR, buff_time_r, "bufftimeR")                                  \
+  F(kSummonTimeR, summon_time_r, "summonTimeR")                            \
+  F(kPsdSpeed, psd_speed, "psdSpeed")                                      \
+  F(kPsdJump, psd_jump, "psdJump")                                         \
+  F(kTMilli, t_milli, "t")                                                 \
+  F(kLtX, lt_x, "lt.x")                                                    \
+  F(kLtY, lt_y, "lt.y")                                                    \
+  F(kRbX, rb_x, "rb.x")                                                    \
+  F(kRbY, rb_y, "rb.y")                                                    \
+  F(kLt2X, lt2_x, "lt2.x")                                                 \
+  F(kLt2Y, lt2_y, "lt2.y")                                                 \
+  F(kRb2X, rb2_x, "rb2.x")                                                 \
+  F(kRb2Y, rb2_y, "rb2.y")                                                 \
+  F(kOnActiveCapital, on_active_capital, "OnActive")                       \
+  F(kPvpDamage, pvp_damage, "PVPdamage")                                   \
+  F(kPvpDamageX, pvp_damage_x, "PVPdamageX")                               \
+  F(kA, a, "a")                                                            \
+  F(kAbnormalDamR, abnormal_dam_r, "abnormalDamR")                         \
+  F(kAcc2dam, acc2dam, "acc2dam")                                          \
+  F(kAcc2mp, acc2mp, "acc2mp")                                             \
+  F(kAccR, acc_r, "accR")                                                  \
+  F(kBallCount, ball_count, "ballCount")                                   \
+  F(kBallDelay0, ball_delay0, "ballDelay0")                                \
+  F(kBallDelay3, ball_delay3, "ballDelay3")                                \
+  F(kBallDelay4, ball_delay4, "ballDelay4")                                \
+  F(kBallDelay5, ball_delay5, "ballDelay5")                                \
+  F(kBallDelay6, ball_delay6, "ballDelay6")                                \
+  F(kBallDelay7, ball_delay7, "ballDelay7")                                \
+  F(kBpdR, bpd_r, "bpdR")                                                  \
+  F(kBulletSpeed, bullet_speed, "bulletSpeed")                             \
+  F(kCostmpR, costmp_r, "costmpR")                                         \
+  F(kDamAbsorbShieldR, dam_absorb_shield_r, "damAbsorbShieldR")            \
+  F(kDamageTw2, damage_tw2, "damageTW2")                                   \
+  F(kDamageTw3, damage_tw3, "damageTW3")                                   \
+  F(kDamageTw4, damage_tw4, "damageTW4")                                   \
+  F(kDamageToBoss, damage_to_boss, "damageToBoss")                         \
+  F(kDamagepc, damagepc, "damagepc")                                       \
+  F(kDateExpire, date_expire, "dateExpire")                                \
+  F(kDelay, delay, "delay")                                                \
+  F(kDex, dex, "dex")                                                      \
+  F(kDex2str, dex2str, "dex2str")                                          \
+  F(kDexR, dex_r, "dexR")                                                  \
+  F(kDisCountR, dis_count_r, "disCountR")                                  \
+  F(kDotHealHpPerSecondR, dot_heal_hp_per_second_r, "dotHealHPPerSecondR") \
+  F(kDotSuperpos, dot_superpos, "dotSuperpos")                             \
+  F(kDropR, drop_r, "dropR")                                               \
+  F(kEmad, emad, "emad")                                                   \
+  F(kEmhp, emhp, "emhp")                                                   \
+  F(kEmmp, emmp, "emmp")                                                   \
+  F(kEva2hp, eva2hp, "eva2hp")                                             \
+  F(kEvaR, eva_r, "evaR")                                                  \
+  F(kExpLossReduceR, exp_loss_reduce_r, "expLossReduceR")                  \
+  F(kExtendPrice, extend_price, "extendPrice")                             \
+  F(kFinalAttackDamR, final_attack_dam_r, "finalAttackDamR")               \
+  F(kGpCon, gp_con, "gpCon")                                               \
+  F(kGuardProp, guard_prop, "guardProp")                                   \
+  F(kHcReflect, hc_reflect, "hcReflect")                                   \
+  F(kHcSubProp, hc_sub_prop, "hcSubProp")                                  \
+  F(kHcSummonHp, hc_summon_hp, "hcSummonHp")                               \
+  F(kIgpCon, igp_con, "igpCon")                                            \
+  F(kIndieAcc, indie_acc, "indieAcc")                                      \
+  F(kIndieAllStat, indie_all_stat, "indieAllStat")                         \
+  F(kIndieAsrR, indie_asr_r, "indieAsrR")                                  \
+  F(kIndieEva, indie_eva, "indieEva")                                      \
+  F(kIndieExp, indie_exp, "indieExp")                                      \
+  F(kIndieIgnoreMobpdpR, indie_ignore_mobpdp_r, "indieIgnoreMobpdpR")      \
+  F(kIndieMdf, indie_mdf, "indieMDF")                                      \
+  F(kIndieMadR, indie_mad_r, "indieMadR")                                  \
+  F(kIndieMddR, indie_mdd_r, "indieMddR")                                  \
+  F(kIndieMmpR, indie_mmp_r, "indieMmpR")                                  \
+  F(kIndiePadR, indie_pad_r, "indiePadR")                                  \
+  F(kIndiePddR, indie_pdd_r, "indiePddR")                                  \
+  F(kIndieTerR, indie_ter_r, "indieTerR")                                  \
+  F(kInt2luk, int2luk, "int2luk")                                          \
+  F(kIntR, int_r, "intR")                                                  \
+  F(kItemConsume, item_consume, "itemConsume")                             \
+  F(kItemCursedProtectR, item_cursed_protect_r, "itemCursedProtectR")      \
+  F(kItemTucProtectR, item_tuc_protect_r, "itemTUCProtectR")               \
+  F(kItemUpgradeBonusR, item_upgrade_bonus_r, "itemUpgradeBonusR")         \
+  F(kKillRecoveryR, kill_recovery_r, "killRecoveryR")                      \
+  F(kKp, kp, "kp")                                                         \
+  F(kLuk2dex, luk2dex, "luk2dex")                                          \
+  F(kLukR, luk_r, "lukR")                                                  \
+  F(kLv2damX, lv2dam_x, "lv2damX")                                         \
+  F(kLv2dex, lv2dex, "lv2dex")                                             \
+  F(kLv2int, lv2int, "lv2int")                                             \
+  F(kLv2luk, lv2luk, "lv2luk")                                             \
+  F(kLv2mad, lv2mad, "lv2mad")                                             \
+  F(kLv2mdX, lv2md_x, "lv2mdX")                                            \
+  F(kLv2mhp, lv2mhp, "lv2mhp")                                             \
+  F(kLv2mmp, lv2mmp, "lv2mmp")                                             \
+  F(kLv2pad, lv2pad, "lv2pad")                                             \
+  F(kLv2pdX, lv2pd_x, "lv2pdX")                                            \
+  F(kLv2str, lv2str, "lv2str")                                             \
+  F(kMadR, mad_r, "madR")                                                  \
+  F(kMdR, md_r, "mdR")                                                     \
+  F(kMdd2dam, mdd2dam, "mdd2dam")                                          \
+  F(kMdd2pdd, mdd2pdd, "mdd2pdd")                                          \
+  F(kMdd2pdx, mdd2pdx, "mdd2pdx")                                          \
+  F(kMesoG, meso_g, "mesoG")                                               \
+  F(kMesoR, meso_r, "mesoR")                                               \
+  F(kMhp2damX, mhp2dam_x, "mhp2damX")                                      \
+  F(kMileage, mileage, "mileage")                                          \
+  F(kMinionDeathProp, minion_death_prop, "minionDeathProp")                \
+  F(kMmp2damX, mmp2dam_x, "mmp2damX")                                      \
+  F(kMobCountDamR, mob_count_dam_r, "mobCountDamR")                        \
+  F(kMp, mp, "mp")                                                         \
+  F(kMpConEff, mp_con_eff, "mpConEff")                                     \
+  F(kNbdR, nbd_r, "nbdR")                                                  \
+  F(kNocoolProp, nocool_prop, "nocoolProp")                                \
+  F(kOnHitHpRecoveryR, on_hit_hp_recovery_r, "onHitHpRecoveryR")           \
+  F(kOnHitMpRecoveryR, on_hit_mp_recovery_r, "onHitMpRecoveryR")           \
+  F(kOrbCount, orb_count, "orbCount")                                      \
+  F(kPadR, pad_r, "padR")                                                  \
+  F(kPassivePlus, passive_plus, "passivePlus")                             \
+  F(kPdR, pd_r, "pdR")                                                     \
+  F(kPdd2dam, pdd2dam, "pdd2dam")                                          \
+  F(kPdd2mdd, pdd2mdd, "pdd2mdd")                                          \
+  F(kPdd2mdx, pdd2mdx, "pdd2mdx")                                          \
+  F(kPdrLower, pdr_lower, "pdr")                                           \
+  F(kPeriod, period, "period")                                             \
+  F(kPowerCon, power_con, "powerCon")                                      \
+  F(kPqPointR, pq_point_r, "pqPointR")                                     \
+  F(kPrice, price, "price")                                                \
+  F(kPriceUnit, price_unit, "priceUnit")                                   \
+  F(kProb, prob, "prob")                                                   \
+  F(kPsdIncMaxDam, psd_inc_max_dam, "psdIncMaxDam")                        \
+  F(kReduceForceR, reduce_force_r, "reduceForceR")                         \
+  F(kReqGuildLevel, req_guild_level, "reqGuildLevel")                      \
+  F(kS2, s2, "s2")                                                         \
+  F(kStr2dex, str2dex, "str2dex")                                          \
+  F(kStrR, str_r, "strR")                                                  \
+  F(kSummonCount, summon_count, "summonCount")                             \
+  F(kTdR, td_r, "tdR")                                                     \
+  F(kTimeRemainEffect, time_remain_effect, "timeRemainEffect")             \
+  F(kLt3X, lt3_x, "lt3.x")                                                 \
+  F(kLt3Y, lt3_y, "lt3.y")                                                 \
+  F(kRb3X, rb3_x, "rb3.x")                                                 \
+  F(kRb3Y, rb3_y, "rb3.y")                                                 \
+  F(kLt4X, lt4_x, "lt4.x")                                                 \
+  F(kLt4Y, lt4_y, "lt4.y")                                                 \
+  F(kRb4X, rb4_x, "rb4.x")                                                 \
+  F(kRb4Y, rb4_y, "rb4.y")
 
 #define LONEMS_SKILL_FIELD_ENUM(name, accessor, key) name,
-enum class SkillField : uint8_t {
+enum class SkillField : uint16_t {
   LONEMS_SKILL_FIELDS(LONEMS_SKILL_FIELD_ENUM) kCount
 };
 #undef LONEMS_SKILL_FIELD_ENUM
@@ -186,6 +317,9 @@ class SkillEntry {
  public:
   [[nodiscard]] int32_t skill_id() const { return skill_id_; }
   [[nodiscard]] int32_t max_level() const { return max_level_; }
+  // Levels with data: max_level, plus 4 for combatOrders formula skills.
+  [[nodiscard]] int32_t level_count() const { return level_count_; }
+  [[nodiscard]] bool combat_orders() const { return combat_orders_; }
   [[nodiscard]] int32_t master_level() const { return master_level_; }
   [[nodiscard]] bool invisible() const { return invisible_; }
   [[nodiscard]] bool passive() const { return passive_; }
@@ -198,9 +332,9 @@ class SkillEntry {
     return slots_[static_cast<size_t>(field)] != kNoSkillFieldSlot;
   }
 
-  // Invalid (all fields 0) outside 1..max_level.
+  // Invalid (all fields 0) outside 1..level_count.
   [[nodiscard]] SkillLevelData GetLevelData(int32_t level) const {
-    if (level < 1 || level > max_level_) {
+    if (level < 1 || level > level_count_) {
       return {};
     }
     return {this, values_ + (static_cast<size_t>(level - 1) * stride_)};
@@ -212,11 +346,13 @@ class SkillEntry {
 
   int32_t skill_id_ = 0;
   int32_t max_level_ = 0;
+  int32_t level_count_ = 0;
   int32_t master_level_ = 0;
   int32_t hyper_ = 0;
   int32_t skill_type_ = 0;
   bool invisible_ = false;
   bool passive_ = false;
+  bool combat_orders_ = false;
   uint8_t stride_ = 0;
   std::array<uint8_t, kSkillFieldCount> slots_{};
   const int32_t* values_ = nullptr;
@@ -240,6 +376,76 @@ struct SkillInfoStats {
   std::vector<std::string> formula_error_samples;
 };
 
+#define LONEMS_MOB_SKILL_LEVEL_INTS(F)  \
+  F(hp, "hp")                           \
+  F(mp_con, "mpCon")                    \
+  F(time, "time")                       \
+  F(interval, "interval")               \
+  F(prop, "prop")                       \
+  F(x, "x")                             \
+  F(y, "y")                             \
+  F(z, "z")                             \
+  F(w, "w")                             \
+  F(count, "count")                     \
+  F(target_mob_type, "targetMobType")   \
+  F(direction, "direction")             \
+  F(exchange_attack, "exchangeAttack")  \
+  F(summon_once, "summonOnce")          \
+  F(revive_summon_lv, "reviveSummonLv") \
+  F(rank, "rank")                       \
+  F(skill_after, "skillAfter")          \
+  F(casting_time, "castingTime")        \
+  F(sub_time, "subTime")                \
+  F(reduce_casting, "reduceCasting")    \
+  F(casting_bar_hide, "castingBarHide") \
+  F(summon_effect, "summonEffect")      \
+  F(limit, "limit")                     \
+  F(summon_count, "summonCount")        \
+  F(fix_dam_r, "fixDamR")               \
+  F(ignore_resist, "ignoreResist")      \
+  F(boss_heal, "bossHeal")              \
+  F(link_hp, "linkHP")                  \
+  F(after_effect, "afterEffect")        \
+  F(force, "force")                     \
+  F(target_type, "targetType")          \
+  F(random_target, "randomTarget")      \
+  F(call_skill, "callSkill")
+
+#define LONEMS_MOB_SKILL_LEVEL_STRINGS(F) \
+  F(elem_attr, "elemAttr")                \
+  F(info, "info")
+
+// Skill.wz/MobSkill.img/<id>/level/<n>. `summons` are the numbered int
+// children (mob ids). Rarer boss keys are read from `property`.
+struct MobSkillLevelData {
+#define LONEMS_MOB_SKILL_DECLARE(accessor, key) int32_t accessor = 0;
+  LONEMS_MOB_SKILL_LEVEL_INTS(LONEMS_MOB_SKILL_DECLARE)
+#undef LONEMS_MOB_SKILL_DECLARE
+#define LONEMS_MOB_SKILL_DECLARE(accessor, key) std::string_view accessor;
+  LONEMS_MOB_SKILL_LEVEL_STRINGS(LONEMS_MOB_SKILL_DECLARE)
+#undef LONEMS_MOB_SKILL_DECLARE
+  WzVector lt;
+  WzVector rb;
+  std::span<const int32_t> summons;
+  WzProperty property;
+};
+
+class MobSkillEntry {
+ public:
+  [[nodiscard]] int32_t skill_id() const { return skill_id_; }
+  // Levels start at 1; nullptr past the last one.
+  [[nodiscard]] const MobSkillLevelData* GetLevelData(int32_t level) const;
+  [[nodiscard]] std::span<const MobSkillLevelData> levels() const {
+    return levels_;
+  }
+
+ private:
+  friend class SkillInfo;
+
+  int32_t skill_id_ = 0;
+  std::span<const MobSkillLevelData> levels_;
+};
+
 class SkillInfo {
  public:
   [[nodiscard]] static SkillInfo Load(const WzPackage& skill_wz);
@@ -255,13 +461,25 @@ class SkillInfo {
   [[nodiscard]] std::span<const SkillEntry> skills() const { return entries_; }
   [[nodiscard]] const SkillInfoStats& stats() const { return stats_; }
 
+  [[nodiscard]] const MobSkillEntry* GetMobSkill(int32_t skill_id) const;
+  [[nodiscard]] const MobSkillLevelData* GetMobSkillLevelData(
+      int32_t skill_id, int32_t level) const;
+  [[nodiscard]] std::span<const MobSkillEntry> mob_skills() const {
+    return mob_skills_;
+  }
+
  private:
   SkillInfo() = default;
+
+  void LoadMobSkill(WzProperty mob_skill_img);
 
   std::vector<SkillEntry> entries_;
   std::vector<int32_t> values_;
   std::vector<SkillRequirement> requirements_;
   SkillInfoStats stats_;
+  std::vector<MobSkillEntry> mob_skills_;
+  std::vector<MobSkillLevelData> mob_skill_levels_;
+  std::vector<int32_t> mob_skill_summons_;
 };
 
 }  // namespace lonems::wz
