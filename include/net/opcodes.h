@@ -30,8 +30,10 @@ enum class Client : int32_t {
   kDeleteCharacter = 45,
   // CClientSocket_OnConnect 0x6106C0, migrate branch at 0x611107.
   kMigrateIn = 40,
-  // Not found yet; CClientSocket::ProcessPacket is VM protected.
-  kAliveAck = kUnknownOpcode,
+  // CClientSocket_OnCheckAliveAck 0x612C70 @0x612C9C, reply to Server 34.
+  kAliveAck = 76,
+  // CClientSocket_SendPermissionRequest 0x60E3C0, sent from OnConnect.
+  kPermissionRequest = 66,
   // Not found in the v162.4 IDB yet.
   kExceptionLog = kUnknownOpcode,
 };
@@ -57,8 +59,8 @@ enum class Server : int32_t {
   kCreateNewCharacterResult = 13,
   // CLogin::OnPacket 0x9E18F0 -> CLogin::OnDeleteCharacterResult 0x9DFEF0.
   kDeleteCharacterResult = 14,
-  // Not found yet; CClientSocket::ProcessPacket is VM protected.
-  kAliveReq = kUnknownOpcode,
+  // ProcessPacket 0x612E90 trace -> CClientSocket_OnCheckAliveAck 0x612C70.
+  kAliveReq = 34,
   // CStage::OnPacket 0xCF8720 -> CStage::OnSetField 0xCF6240.
   kSetField = 362,
 };

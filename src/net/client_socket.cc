@@ -33,8 +33,9 @@ namespace lonems::net {
 namespace {
 
 constexpr uint16_t kSendVersion = static_cast<uint16_t>(~kVersion);
+constexpr uint8_t kLoginHandshakeTrailingByte = 0;
 constexpr uint16_t kHandshakeLength =
-    static_cast<uint16_t>(2 + 2 + kMinorVersion.size() + 4 + 4 + 1);
+    static_cast<uint16_t>(2 + 2 + kMinorVersion.size() + 4 + 4 + 1 + 1);
 constexpr size_t kMaxPacketSize = 0xFFFF;
 constexpr size_t kMaxDumpedBytes = 256;
 
@@ -303,6 +304,7 @@ void ClientSocket::SendHandshake() {
   handshake.EncodeBuffer(recv_iv_);
   handshake.EncodeBuffer(send_iv_);
   handshake.Encode1(kLocale);
+  handshake.Encode1(kLoginHandshakeTrailingByte);
   {
     const std::scoped_lock lock(send_mutex_);
     flush_scheduled_ = true;
@@ -435,7 +437,7 @@ void LogUnhandledPacket(std::string_view server_name,
   const std::span<const uint8_t> payload = packet.unread();
   const std::span<const uint8_t> dumped =
       payload.first(std::min(payload.size(), kMaxDumpedBytes));
-  util::LogInfo("[{}] Unhandled opcode 0x{:04X} ({} bytes) from {}: {}{}",
+  util::LogInfo("[{}] Unhandled opcode {} ({} bytes) from {}: {}{}",
                 server_name, opcode, payload.size(), socket.address(),
                 util::HexDump(dumped),
                 dumped.size() < payload.size() ? " ..." : "");

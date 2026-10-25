@@ -9,6 +9,7 @@ namespace lonems::net {
 
 inline constexpr uint16_t kVersion = 162;
 inline constexpr std::string_view kMinorVersion = "4";
+inline constexpr uint16_t kMinorVersionNumber = 4;
 inline constexpr uint8_t kLocale = 8;
 
 inline constexpr std::array<uint8_t, 32> kAesUserKey = {

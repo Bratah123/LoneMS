@@ -47,6 +47,7 @@ add_library(lonems_core OBJECT
     src/db/statements.cc
     src/net/handlers/alive_handler.cc
     src/net/handlers/login_handler.cc
+    src/net/handlers/permission_handler.cc
     src/net/client_socket.cc
     src/net/crypto.cc
     src/net/io_context_pool.cc
