@@ -77,3 +77,4 @@ AGENTS.md
 reference_source/
 sql/migrations/
 src/wz/binary
+e2e/
