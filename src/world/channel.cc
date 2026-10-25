@@ -14,9 +14,10 @@ namespace lonems::world {
 
 namespace {
 
-// UI.wz Login.img/WorldSelect/channel/chgauge width; ResetInfo draws user_no
-// px.
+// UI.wz WorldSelect/channel/chgauge width; ResetInfo draws user_no pixels.
 constexpr int32_t kChannelGaugeWidth = 56;
+// ResetInfo canvas copy treats width 0 as the whole gauge, so 1 is empty.
+constexpr int32_t kEmptyChannelGauge = 1;
 
 }  // namespace
 
@@ -38,9 +39,9 @@ void Channel::RemoveUser() const {
 ChannelItem Channel::MakeChannelItem() const {
   ChannelItem item;
   item.name = name_;
-  item.user_no =
-      std::min(kChannelGaugeWidth, user_count() * kChannelGaugeWidth /
-                                       server::kChannelUserCapacity);
+  item.user_no = std::clamp(
+      user_count() * kChannelGaugeWidth / server::kChannelUserCapacity,
+      kEmptyChannelGauge, kChannelGaugeWidth);
   item.world_id = static_cast<uint8_t>(world_id_);
   item.channel_id = channel_id_;
   return item;
