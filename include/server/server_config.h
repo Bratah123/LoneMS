@@ -2,8 +2,10 @@
 #define LONEMS_SERVER_SERVER_CONFIG_H_
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
+#include <string_view>
 
 namespace lonems::server {
 
@@ -13,6 +15,12 @@ inline constexpr uint16_t kChannelPortWorldStride = 100;
 inline constexpr uint16_t kCashShopPort = 8786;
 inline constexpr uint8_t kWorldCount = 1;
 inline constexpr uint8_t kChannelsPerWorld = 3;
+inline constexpr std::array<std::string_view, kWorldCount> kWorldNames = {
+    "Scania"};
+
+inline constexpr int32_t kExpRate = 1;
+inline constexpr int32_t kMesoRate = 1;
+inline constexpr int32_t kDropRate = 1;
 
 inline constexpr size_t kDatabaseConnectionCount = 4;
 inline constexpr size_t kMaxNetworkThreads = 4;

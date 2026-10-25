@@ -41,4 +41,10 @@ LONEMS_PACKET_HANDLER(CashShopServer, opcode::Client::kPermissionRequest) {
   OnPermissionRequest("CashShopServer", socket, packet);
 }
 
+LONEMS_PACKET_HANDLER(LoginServer, opcode::Client::kSecurityClientLocale) {}
+
+LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kSecurityClientLocale) {}
+
+LONEMS_PACKET_HANDLER(CashShopServer, opcode::Client::kSecurityClientLocale) {}
+
 }  // namespace lonems::server

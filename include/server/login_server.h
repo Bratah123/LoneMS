@@ -2,11 +2,14 @@
 #define LONEMS_SERVER_LOGIN_SERVER_H_
 
 #include <asio/io_context.hpp>
+#include <span>
+#include <vector>
 
 #include "db/database.h"
 #include "net/client_socket.h"
 #include "net/io_context_pool.h"
 #include "net/packet.h"
+#include "world/world_information.h"
 
 namespace lonems::server {
 
@@ -19,6 +22,9 @@ class LoginServer : public net::PacketHandler {
 
   [[nodiscard]] db::Database& database() { return database_; }
   [[nodiscard]] asio::io_context& game_context() { return game_context_; }
+  [[nodiscard]] std::span<const world::WorldInformation> worlds() const {
+    return worlds_;
+  }
 
   void OnConnect(net::ClientSocket& socket) override;
   void OnPacket(net::ClientSocket& socket, net::InPacket& packet) override;
@@ -27,6 +33,7 @@ class LoginServer : public net::PacketHandler {
  private:
   asio::io_context& game_context_;
   db::Database& database_;
+  std::vector<world::WorldInformation> worlds_;
   net::TcpServer tcp_server_;
 };
 

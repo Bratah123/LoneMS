@@ -47,7 +47,7 @@ add_library(lonems_core OBJECT
     src/db/statements.cc
     src/net/handlers/alive_handler.cc
     src/net/handlers/login_handler.cc
-    src/net/handlers/permission_handler.cc
+    src/net/handlers/connect_handler.cc
     src/net/client_socket.cc
     src/net/crypto.cc
     src/net/io_context_pool.cc
@@ -58,6 +58,7 @@ add_library(lonems_core OBJECT
     src/util/buffer_pool.cc
     src/util/log.cc
     src/util/mapped_file.cc
+    src/world/world_information.cc
     src/wz/field_info.cc
     src/wz/game_data.cc
     src/wz/item_info.cc

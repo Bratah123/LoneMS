@@ -14,8 +14,8 @@ enum class Client : int32_t {
   kUseAuthServer = kUnknownOpcode,
   // CLogin_SendCheckPasswordPacket 0x9DC1B0, COutPacket at 0x9DC58F.
   kCheckPassword = 67,
-  // Not found yet; 26 (sub_9D8E90, empty, on step change) is a guess.
-  kWorldRequest = kUnknownOpcode,
+  // CLogin::Init 0x9D8E90, empty COutPacket at its end (KMST Init sends 0x72).
+  kWorldRequest = 58,
   // CLogin_SendCheckUserLimitPacket 0x9D15B0, COutPacket at 0x9D15FB.
   kCheckUserLimit = 30,
   // Not found in the v162.4 IDB yet.
@@ -34,6 +34,8 @@ enum class Client : int32_t {
   kAliveAck = 76,
   // CClientSocket_SendPermissionRequest 0x60E3C0, sent from OnConnect.
   kPermissionRequest = 66,
+  // CSecurityClient method 0x1738190 (descriptive name), called by OnConnect.
+  kSecurityClientLocale = 50,
   // Not found in the v162.4 IDB yet.
   kExceptionLog = kUnknownOpcode,
 };
