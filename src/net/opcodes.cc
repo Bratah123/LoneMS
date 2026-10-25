@@ -1,1461 +1,3663 @@
 #include "net/opcodes.h"
 
+#include <algorithm>
+#include <array>
 #include <string_view>
 
 namespace lonems::net {
 
+namespace {
+
+struct ClientOpcodeName {
+  opcode::Client opcode;
+  std::string_view name;
+};
+
+constexpr std::array<ClientOpcodeName, 704> kClientOpcodeNames = {{
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown3, .name = "kUnknown3"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown7, .name = "kUnknown7"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknownLogin26,
+                     .name = "kUnknownLogin26"},
+    ClientOpcodeName{.opcode = opcode::Client::kCheckUserLimit,
+                     .name = "kCheckUserLimit"},
+    ClientOpcodeName{
+        .opcode = opcode::Client::kLoginSendConfirmEULACancelPacket,
+        .name = "kLoginSendConfirmEULACancelPacket"},
+    ClientOpcodeName{.opcode = opcode::Client::kSetGender,
+                     .name = "kSetGender"},
+    ClientOpcodeName{.opcode = opcode::Client::kCheckPinCode,
+                     .name = "kCheckPinCode"},
+    ClientOpcodeName{.opcode = opcode::Client::kUpdatePinCode,
+                     .name = "kUpdatePinCode"},
+    ClientOpcodeName{.opcode = opcode::Client::kWorldRequest,
+                     .name = "kWorldRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknownUILoginStart36,
+                     .name = "kUnknownUILoginStart36"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown37,
+                     .name = "kUnknown37"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown39,
+                     .name = "kUnknown39"},
+    ClientOpcodeName{.opcode = opcode::Client::kMigrateIn,
+                     .name = "kMigrateIn"},
+    ClientOpcodeName{.opcode = opcode::Client::kCheckDuplicatedID,
+                     .name = "kCheckDuplicatedID"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown44,
+                     .name = "kUnknown44"},
+    ClientOpcodeName{.opcode = opcode::Client::kDeleteCharacter,
+                     .name = "kDeleteCharacter"},
+    ClientOpcodeName{.opcode = opcode::Client::kReservedDeleteCharacterConfirm,
+                     .name = "kReservedDeleteCharacterConfirm"},
+    ClientOpcodeName{.opcode = opcode::Client::kReservedDeleteCharacterCancel,
+                     .name = "kReservedDeleteCharacterCancel"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknownWvsApp49,
+                     .name = "kUnknownWvsApp49"},
+    ClientOpcodeName{.opcode = opcode::Client::kSecurityClientLocale,
+                     .name = "kSecurityClientLocale"},
+    ClientOpcodeName{.opcode = opcode::Client::kPrivateServerPacket,
+                     .name = "kPrivateServerPacket"},
+    ClientOpcodeName{.opcode = opcode::Client::kSelectCharacterWithRegisterSPW,
+                     .name = "kSelectCharacterWithRegisterSPW"},
+    ClientOpcodeName{.opcode = opcode::Client::kLoginInitRequest,
+                     .name = "kLoginInitRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kAlbaRequest,
+                     .name = "kAlbaRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknownUICharacterCard61,
+                     .name = "kUnknownUICharacterCard61"},
+    ClientOpcodeName{.opcode = opcode::Client::kPermissionRequest,
+                     .name = "kPermissionRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kCheckPassword,
+                     .name = "kCheckPassword"},
+    ClientOpcodeName{.opcode = opcode::Client::kSelectWorld,
+                     .name = "kSelectWorld"},
+    ClientOpcodeName{.opcode = opcode::Client::kSelectCharacter,
+                     .name = "kSelectCharacter"},
+    ClientOpcodeName{.opcode = opcode::Client::kSelectCharacterWithSPW,
+                     .name = "kSelectCharacterWithSPW"},
+    ClientOpcodeName{.opcode = opcode::Client::kAliveAck, .name = "kAliveAck"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown77,
+                     .name = "kUnknown77"},
+    ClientOpcodeName{.opcode = opcode::Client::kNmcoLoginAuthFailed,
+                     .name = "kNmcoLoginAuthFailed"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown80,
+                     .name = "kUnknown80"},
+    ClientOpcodeName{.opcode = opcode::Client::kCreateNewCharacter,
+                     .name = "kCreateNewCharacter"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknownLogin82,
+                     .name = "kUnknownLogin82"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserTransferFieldRequest,
+                     .name = "kUserTransferFieldRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserTransferChannelRequest,
+                     .name = "kUserTransferChannelRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserTransferToHubRequest,
+                     .name = "kUserTransferToHubRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kWorldTransferRequest,
+                     .name = "kWorldTransferRequest"},
+    ClientOpcodeName{
+        .opcode = opcode::Client::kWorldTransferShinningStarRequest,
+        .name = "kWorldTransferShinningStarRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserMigrateToCashShopRequest,
+                     .name = "kUserMigrateToCashShopRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserMigrateToPvpRequest,
+                     .name = "kUserMigrateToPvpRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kPartyMigrateToPvpRequest,
+                     .name = "kPartyMigrateToPvpRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserMigrateToMonsterFarm,
+                     .name = "kUserMigrateToMonsterFarm"},
+    ClientOpcodeName{
+        .opcode = opcode::Client::kUserMigrateToMonsterFarmByInviteItem,
+        .name = "kUserMigrateToMonsterFarmByInviteItem"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserTransferAswanRequest,
+                     .name = "kUserTransferAswanRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserTransferAswanReadyRequest,
+                     .name = "kUserTransferAswanReadyRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kAswanRetireRequest,
+                     .name = "kAswanRetireRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserRequestPvPStatus,
+                     .name = "kUserRequestPvPStatus"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserMigrateToPveRequest,
+                     .name = "kUserMigrateToPveRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserSitRequest,
+                     .name = "kUserSitRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserPortableChairSitRequest,
+                     .name = "kUserPortableChairSitRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown104,
+                     .name = "kUnknown104"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserShootAttack,
+                     .name = "kUserShootAttack"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknownUserLocal106,
+                     .name = "kUnknownUserLocal106"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknownUserLocal107,
+                     .name = "kUnknownUserLocal107"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown109,
+                     .name = "kUnknown109"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknownUserLocal110,
+                     .name = "kUnknownUserLocal110"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserMagicAttack,
+                     .name = "kUserMagicAttack"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserBodyAttack,
+                     .name = "kUserBodyAttack"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserAreaDotAttack,
+                     .name = "kUserAreaDotAttack"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserMovingShootAttackPrepare,
+                     .name = "kUserMovingShootAttackPrepare"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserHit, .name = "kUserHit"},
+    ClientOpcodeName{
+        .opcode = opcode::Client::kWvsContextSendAndroidEmotionChange,
+        .name = "kWvsContextSendAndroidEmotionChange"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown117,
+                     .name = "kUnknown117"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserMonkeyEffectItem,
+                     .name = "kUserMonkeyEffectItem"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserActivateNickItem,
+                     .name = "kUserActivateNickItem"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserActivateDamageSkin,
+                     .name = "kUserActivateDamageSkin"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserDefaultWingItem,
+                     .name = "kUserDefaultWingItem"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserKaiserTransformWing,
+                     .name = "kUserKaiserTransformWing"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserKaiserTransformTail,
+                     .name = "kUserKaiserTransformTail"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserUpgradeTombEffect,
+                     .name = "kUserUpgradeTombEffect"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown127,
+                     .name = "kUnknown127"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown129,
+                     .name = "kUnknown129"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknownWvsContext130,
+                     .name = "kUnknownWvsContext130"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknownWvsContext131,
+                     .name = "kUnknownWvsContext131"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown132,
+                     .name = "kUnknown132"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown133,
+                     .name = "kUnknown133"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserSelectNpc,
+                     .name = "kUserSelectNpc"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserRemoteShopOpenRequest,
+                     .name = "kUserRemoteShopOpenRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserScriptMessageAnswer,
+                     .name = "kUserScriptMessageAnswer"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserShopRequest,
+                     .name = "kUserShopRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown138,
+                     .name = "kUnknown138"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserTrunkRequest,
+                     .name = "kUserTrunkRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserEntrustedShopRequest,
+                     .name = "kUserEntrustedShopRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserStoreBankRequest,
+                     .name = "kUserStoreBankRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserParcelRequest,
+                     .name = "kUserParcelRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserEffectLocal,
+                     .name = "kUserEffectLocal"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserSpecialEffectLocal,
+                     .name = "kUserSpecialEffectLocal"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserFinalAttackRequest,
+                     .name = "kUserFinalAttackRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserCreateAreaDotRequest,
+                     .name = "kUserCreateAreaDotRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserCreateHolidomRequest,
+                     .name = "kUserCreateHolidomRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kReqMakingSkillEff,
+                     .name = "kReqMakingSkillEff"},
+    ClientOpcodeName{.opcode = opcode::Client::kShopScannerRequest,
+                     .name = "kShopScannerRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kShopLinkRequest,
+                     .name = "kShopLinkRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kAuctionRequest,
+                     .name = "kAuctionRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kAdminShopRequest,
+                     .name = "kAdminShopRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserGatherItemRequest,
+                     .name = "kUserGatherItemRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserSortItemRequest,
+                     .name = "kUserSortItemRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserChangeSlotPositionRequest,
+                     .name = "kUserChangeSlotPositionRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserTextEquipInfo,
+                     .name = "kUserTextEquipInfo"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserPopOrPushBagItemToInven,
+                     .name = "kUserPopOrPushBagItemToInven"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserBagToBagItem,
+                     .name = "kUserBagToBagItem"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserPourInBagToBag,
+                     .name = "kUserPourInBagToBag"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserStatChangeItemUseRequest,
+                     .name = "kUserStatChangeItemUseRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserStatChangeItemCancelRequest,
+                     .name = "kUserStatChangeItemCancelRequest"},
+    ClientOpcodeName{
+        .opcode = opcode::Client::kUserStatChangeByPortableChairRequest,
+        .name = "kUserStatChangeByPortableChairRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserMobSummonItemUseRequest,
+                     .name = "kUserMobSummonItemUseRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserPetFoodItemUseRequest,
+                     .name = "kUserPetFoodItemUseRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserTamingMobFoodItemUseRequest,
+                     .name = "kUserTamingMobFoodItemUseRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserScriptItemUseRequest,
+                     .name = "kUserScriptItemUseRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserRecipeOpenItemUseRequest,
+                     .name = "kUserRecipeOpenItemUseRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown168,
+                     .name = "kUnknown168"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown169,
+                     .name = "kUnknown169"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown170,
+                     .name = "kUnknown170"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown171,
+                     .name = "kUnknown171"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserConsumeCashItemUseRequest,
+                     .name = "kUserConsumeCashItemUseRequest"},
+    ClientOpcodeName{
+        .opcode = opcode::Client::kUserAdditionalSlotExtendItemUseRequest,
+        .name = "kUserAdditionalSlotExtendItemUseRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserCashPetPickUpOnOffRequest,
+                     .name = "kUserCashPetPickUpOnOffRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserCashPetSkillSettingRequest,
+                     .name = "kUserCashPetSkillSettingRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserOptionChangeRequest,
+                     .name = "kUserOptionChangeRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserDestroyPetItemRequest,
+                     .name = "kUserDestroyPetItemRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserBridleItemUseRequest,
+                     .name = "kUserBridleItemUseRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserSkillLearnItemUseRequest,
+                     .name = "kUserSkillLearnItemUseRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserSkillResetItemUseRequest,
+                     .name = "kUserSkillResetItemUseRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserAbilityResetItemUseRequest,
+                     .name = "kUserAbilityResetItemUseRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserAbilityChangeItemUseRequest,
+                     .name = "kUserAbilityChangeItemUseRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserExpConsumeItemUseRequest,
+                     .name = "kUserExpConsumeItemUseRequest"},
+    ClientOpcodeName{
+        .opcode = opcode::Client::kUserMonsterLifeInviteItemUseRequest,
+        .name = "kUserMonsterLifeInviteItemUseRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown185,
+                     .name = "kUnknown185"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown186,
+                     .name = "kUnknown186"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown187,
+                     .name = "kUnknown187"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown188,
+                     .name = "kUnknown188"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown189,
+                     .name = "kUnknown189"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown190,
+                     .name = "kUnknown190"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown192,
+                     .name = "kUnknown192"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserExpItemGetRequest,
+                     .name = "kUserExpItemGetRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserCharSlotIncItemUseRequest,
+                     .name = "kUserCharSlotIncItemUseRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserCharRenameItemUseRequest,
+                     .name = "kUserCharRenameItemUseRequest"},
+    ClientOpcodeName{
+        .opcode = opcode::Client::kUserKaiserColorChangeItemUseRequest,
+        .name = "kUserKaiserColorChangeItemUseRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserShopScannerItemUseRequest,
+                     .name = "kUserShopScannerItemUseRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserMapTransferItemUseRequest,
+                     .name = "kUserMapTransferItemUseRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserPortalScrollUseRequest,
+                     .name = "kUserPortalScrollUseRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserFieldTransferRequest,
+                     .name = "kUserFieldTransferRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserUpgradeItemUseRequest,
+                     .name = "kUserUpgradeItemUseRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserUpgradeAssistItemUseRequest,
+                     .name = "kUserUpgradeAssistItemUseRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserHyperUpgradeItemUseRequest,
+                     .name = "kUserHyperUpgradeItemUseRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserExItemUpgradeItemUseRequest,
+                     .name = "kUserExItemUpgradeItemUseRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserKarmaConsumeItemUseRequest,
+                     .name = "kUserKarmaConsumeItemUseRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserEventUpgradeItemUseRequest,
+                     .name = "kUserEventUpgradeItemUseRequest"},
+    ClientOpcodeName{
+        .opcode = opcode::Client::kUserItemOptionUpgradeItemUseRequest,
+        .name = "kUserItemOptionUpgradeItemUseRequest"},
+    ClientOpcodeName{
+        .opcode = opcode::Client::kUserAdditionalOptUpgradeItemUseRequest,
+        .name = "kUserAdditionalOptUpgradeItemUseRequest"},
+    ClientOpcodeName{
+        .opcode = opcode::Client::kUserItemSlotExtendItemUseRequest,
+        .name = "kUserItemSlotExtendItemUseRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserWeaponTempItemOptionRequest,
+                     .name = "kUserWeaponTempItemOptionRequest"},
+    ClientOpcodeName{
+        .opcode = opcode::Client::kUserItemSkillSocketUpgradeItemUseRequest,
+        .name = "kUserItemSkillSocketUpgradeItemUseRequest"},
+    ClientOpcodeName{
+        .opcode = opcode::Client::kUserItemSkillOptionUpgradeItemUseRequest,
+        .name = "kUserItemSkillOptionUpgradeItemUseRequest"},
+    ClientOpcodeName{
+        .opcode = opcode::Client::kUserFreeMiracleCubeItemUseRequest,
+        .name = "kUserFreeMiracleCubeItemUseRequest"},
+    ClientOpcodeName{
+        .opcode = opcode::Client::kUserEquipmentEnchantWithSingleUIRequest,
+        .name = "kUserEquipmentEnchantWithSingleUIRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserUIOpenItemUseRequest,
+                     .name = "kUserUIOpenItemUseRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserBagItemUseRequest,
+                     .name = "kUserBagItemUseRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserItemReleaseRequest,
+                     .name = "kUserItemReleaseRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserMemorialCubeOptionRequest,
+                     .name = "kUserMemorialCubeOptionRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserUseNaviFlyingSkillRequest,
+                     .name = "kUserUseNaviFlyingSkillRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserChangeSoulCollectionRequest,
+                     .name = "kUserChangeSoulCollectionRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserSelectSoulSkillUpRequest,
+                     .name = "kUserSelectSoulSkillUpRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserAbilityUpRequest,
+                     .name = "kUserAbilityUpRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserAbilityMassUpRequest,
+                     .name = "kUserAbilityMassUpRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserDotHeal,
+                     .name = "kUserDotHeal"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserChangeStatRequest,
+                     .name = "kUserChangeStatRequest"},
+    ClientOpcodeName{
+        .opcode = opcode::Client::kUserChangeStatRequestByItemOption,
+        .name = "kUserChangeStatRequestByItemOption"},
+    ClientOpcodeName{.opcode = opcode::Client::kSetSonOfLinkedSkillRequest,
+                     .name = "kSetSonOfLinkedSkillRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserSkillUpRequest,
+                     .name = "kUserSkillUpRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserSkillUseRequest,
+                     .name = "kUserSkillUseRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserSkillCancelRequest,
+                     .name = "kUserSkillCancelRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserSkillPrepareRequest,
+                     .name = "kUserSkillPrepareRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserDropMoneyRequest,
+                     .name = "kUserDropMoneyRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknownUIUserInfo233,
+                     .name = "kUnknownUIUserInfo233"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserCharacterInfoRequest,
+                     .name = "kUserCharacterInfoRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknownCtrlPetSlot236,
+                     .name = "kUnknownCtrlPetSlot236"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown237,
+                     .name = "kUnknown237"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown238,
+                     .name = "kUnknown238"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown239,
+                     .name = "kUnknown239"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown240,
+                     .name = "kUnknown240"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown241,
+                     .name = "kUnknown241"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserRegisterPetAutoBuffRequest,
+                     .name = "kUserRegisterPetAutoBuffRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserTemporaryStatUpdateRequest,
+                     .name = "kUserTemporaryStatUpdateRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserPortalScriptRequest,
+                     .name = "kUserPortalScriptRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserPortalTeleportRequest,
+                     .name = "kUserPortalTeleportRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserCallingTeleportRequest,
+                     .name = "kUserCallingTeleportRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserMapTransferRequest,
+                     .name = "kUserMapTransferRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknownUIAntiMacro251,
+                     .name = "kUnknownUIAntiMacro251"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserClaimRequest,
+                     .name = "kUserClaimRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserQuestRequest,
+                     .name = "kUserQuestRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserMedalReissueRequest,
+                     .name = "kUserMedalReissueRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserCalcDamageStatSetRequest,
+                     .name = "kUserCalcDamageStatSetRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserB2BodyRequest,
+                     .name = "kUserB2BodyRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserThrowGrenade,
+                     .name = "kUserThrowGrenade"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserDestroyGrenade,
+                     .name = "kUserDestroyGrenade"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserCreateAuraByGrenade,
+                     .name = "kUserCreateAuraByGrenade"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserSetMoveGrenade,
+                     .name = "kUserSetMoveGrenade"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserMacroSysDataModified,
+                     .name = "kUserMacroSysDataModified"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserSelectNpcItemUseRequest,
+                     .name = "kUserSelectNpcItemUseRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserLotteryItemUseRequest,
+                     .name = "kUserLotteryItemUseRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserRouletteStartRequest,
+                     .name = "kUserRouletteStartRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserRouletteResultRequest,
+                     .name = "kUserRouletteResultRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserItemMakeRequest,
+                     .name = "kUserItemMakeRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown267,
+                     .name = "kUnknown267"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown268,
+                     .name = "kUnknown268"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown269,
+                     .name = "kUnknown269"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknownRepairDurabilityDlg270,
+                     .name = "kUnknownRepairDurabilityDlg270"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknownRepairDurabilityDlg271,
+                     .name = "kUnknownRepairDurabilityDlg271"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserClientTimerEndRequest,
+                     .name = "kUserClientTimerEndRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserClientResolutionResult,
+                     .name = "kUserClientResolutionResult"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserFollowCharacterRequest,
+                     .name = "kUserFollowCharacterRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserFollowCharacterWithdraw,
+                     .name = "kUserFollowCharacterWithdraw"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserSelectPQReward,
+                     .name = "kUserSelectPQReward"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserRequestPQReward,
+                     .name = "kUserRequestPQReward"},
+    ClientOpcodeName{.opcode = opcode::Client::kSetPassenserResult,
+                     .name = "kSetPassenserResult"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown281,
+                     .name = "kUnknown281"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknownUserLocal282,
+                     .name = "kUnknownUserLocal282"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown283,
+                     .name = "kUnknown283"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown285,
+                     .name = "kUnknown285"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserRequestCreateItemPot,
+                     .name = "kUserRequestCreateItemPot"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserRequestRemoveItemPot,
+                     .name = "kUserRequestRemoveItemPot"},
+    ClientOpcodeName{
+        .opcode = opcode::Client::kUserRequestIncItemPotLifeSatiety,
+        .name = "kUserRequestIncItemPotLifeSatiety"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserRequestCureItemPotLifeSick,
+                     .name = "kUserRequestCureItemPotLifeSick"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserRequestComplateToItemPot,
+                     .name = "kUserRequestComplateToItemPot"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserRequestRespawn,
+                     .name = "kUserRequestRespawn"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserConsumeHairItemUseRequest,
+                     .name = "kUserConsumeHairItemUseRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserForceAtomCollision,
+                     .name = "kUserForceAtomCollision"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserDebuffObjCollision,
+                     .name = "kUserDebuffObjCollision"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserUpdateLapidification,
+                     .name = "kUserUpdateLapidification"},
+    ClientOpcodeName{
+        .opcode = opcode::Client::kUserRequestCharacterPotentialSkillRandSet,
+        .name = "kUserRequestCharacterPotentialSkillRandSet"},
+    ClientOpcodeName{
+        .opcode = opcode::Client::kUserRequestCharacterPotentialSkillRandSetUI,
+        .name = "kUserRequestCharacterPotentialSkillRandSetUI"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserProtectBuffOnDieItemRequest,
+                     .name = "kUserProtectBuffOnDieItemRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserKeyDownAreaMoving,
+                     .name = "kUserKeyDownAreaMoving"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserCheckWeddingExRequest,
+                     .name = "kUserCheckWeddingExRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserCatchDebuffCollision,
+                     .name = "kUserCatchDebuffCollision"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserAffectedAreaCreated,
+                     .name = "kUserAffectedAreaCreated"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserAffectedAreaRemoved,
+                     .name = "kUserAffectedAreaRemoved"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown306,
+                     .name = "kUnknown306"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown309,
+                     .name = "kUnknown309"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown310,
+                     .name = "kUnknown310"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknownUserZeroSub311,
+                     .name = "kUnknownUserZeroSub311"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknownField_FPSMode312,
+                     .name = "kUnknownField_FPSMode312"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserLuckyItemUseRequest,
+                     .name = "kUserLuckyItemUseRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknownField314,
+                     .name = "kUnknownField314"},
+    ClientOpcodeName{.opcode = opcode::Client::kBroadcastMsg,
+                     .name = "kBroadcastMsg"},
+    ClientOpcodeName{.opcode = opcode::Client::kGroupMessage,
+                     .name = "kGroupMessage"},
+    ClientOpcodeName{.opcode = opcode::Client::kFieldUniverseMessage,
+                     .name = "kFieldUniverseMessage"},
+    ClientOpcodeName{.opcode = opcode::Client::kWhisper, .name = "kWhisper"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknownUIStatusBar319,
+                     .name = "kUnknownUIStatusBar319"},
+    ClientOpcodeName{.opcode = opcode::Client::kMessenger,
+                     .name = "kMessenger"},
+    ClientOpcodeName{.opcode = opcode::Client::kMiniRoom, .name = "kMiniRoom"},
+    ClientOpcodeName{.opcode = opcode::Client::kPartyRequest,
+                     .name = "kPartyRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kPartyResult,
+                     .name = "kPartyResult"},
+    ClientOpcodeName{.opcode = opcode::Client::kPartyInvitableSet,
+                     .name = "kPartyInvitableSet"},
+    ClientOpcodeName{.opcode = opcode::Client::kExpeditionRequest,
+                     .name = "kExpeditionRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kPartyAdverRequest,
+                     .name = "kPartyAdverRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kGuildRequest,
+                     .name = "kGuildRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kGuildResult,
+                     .name = "kGuildResult"},
+    ClientOpcodeName{.opcode = opcode::Client::kGuildJoinRequest,
+                     .name = "kGuildJoinRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kGuildJoinCancelRequest,
+                     .name = "kGuildJoinCancelRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kGuildJoinAccept,
+                     .name = "kGuildJoinAccept"},
+    ClientOpcodeName{.opcode = opcode::Client::kGuildJoinReject,
+                     .name = "kGuildJoinReject"},
+    ClientOpcodeName{.opcode = opcode::Client::kGuildContentRankRequest,
+                     .name = "kGuildContentRankRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kTowerRankRequest,
+                     .name = "kTowerRankRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kAdmin, .name = "kAdmin"},
+    ClientOpcodeName{.opcode = opcode::Client::kLog, .name = "kLog"},
+    ClientOpcodeName{.opcode = opcode::Client::kFriendRequest,
+                     .name = "kFriendRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kStarFriendRequest,
+                     .name = "kStarFriendRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown340,
+                     .name = "kUnknown340"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknownMemoListDlg341,
+                     .name = "kUnknownMemoListDlg341"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown343,
+                     .name = "kUnknown343"},
+    ClientOpcodeName{.opcode = opcode::Client::kEnterOpenGateRequest,
+                     .name = "kEnterOpenGateRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kSlideRequest,
+                     .name = "kSlideRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kFuncKeyMappedModified,
+                     .name = "kFuncKeyMappedModified"},
+    ClientOpcodeName{.opcode = opcode::Client::kRPSGame, .name = "kRPSGame"},
+    ClientOpcodeName{.opcode = opcode::Client::kGSRPSGame,
+                     .name = "kGSRPSGame"},
+    ClientOpcodeName{.opcode = opcode::Client::kStarPlanetGSRPSGame,
+                     .name = "kStarPlanetGSRPSGame"},
+    ClientOpcodeName{.opcode = opcode::Client::kGSRPSForceSelect,
+                     .name = "kGSRPSForceSelect"},
+    ClientOpcodeName{.opcode = opcode::Client::kMarriageRequest,
+                     .name = "kMarriageRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kWeddingWishListRequest,
+                     .name = "kWeddingWishListRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown354,
+                     .name = "kUnknown354"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknownUIMiniMap355,
+                     .name = "kUnknownUIMiniMap355"},
+    ClientOpcodeName{.opcode = opcode::Client::kAllianceRequest,
+                     .name = "kAllianceRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kAllianceResult,
+                     .name = "kAllianceResult"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknownWvsContext358,
+                     .name = "kUnknownWvsContext358"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown360,
+                     .name = "kUnknown360"},
+    ClientOpcodeName{.opcode = opcode::Client::kFamilyJoinResult,
+                     .name = "kFamilyJoinResult"},
+    ClientOpcodeName{.opcode = opcode::Client::kFamilySummonResult,
+                     .name = "kFamilySummonResult"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown368,
+                     .name = "kUnknown368"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown369,
+                     .name = "kUnknown369"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown370,
+                     .name = "kUnknown370"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown371,
+                     .name = "kUnknown371"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknownWvsContext372,
+                     .name = "kUnknownWvsContext372"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknownWvsContext373,
+                     .name = "kUnknownWvsContext373"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown375,
+                     .name = "kUnknown375"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown376,
+                     .name = "kUnknown376"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown377,
+                     .name = "kUnknown377"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown378,
+                     .name = "kUnknown378"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown379,
+                     .name = "kUnknown379"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown380,
+                     .name = "kUnknown380"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown381,
+                     .name = "kUnknown381"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknownUserLocal382,
+                     .name = "kUnknownUserLocal382"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown383,
+                     .name = "kUnknown383"},
+    ClientOpcodeName{.opcode = opcode::Client::kRequestSetBlessOfDarkness,
+                     .name = "kRequestSetBlessOfDarkness"},
+    ClientOpcodeName{.opcode = opcode::Client::kRequestSetHpBaseDamage,
+                     .name = "kRequestSetHpBaseDamage"},
+    ClientOpcodeName{.opcode = opcode::Client::kMobCrcKeyChangedReply,
+                     .name = "kMobCrcKeyChangedReply"},
+    ClientOpcodeName{.opcode = opcode::Client::kMakingSkillRequest,
+                     .name = "kMakingSkillRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kBroadcastEffectToSplit,
+                     .name = "kBroadcastEffectToSplit"},
+    ClientOpcodeName{.opcode = opcode::Client::kBroadcastOneTimeActionToSplit,
+                     .name = "kBroadcastOneTimeActionToSplit"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown390,
+                     .name = "kUnknown390"},
+    ClientOpcodeName{.opcode = opcode::Client::kMicroBuffEndTime,
+                     .name = "kMicroBuffEndTime"},
+    ClientOpcodeName{.opcode = opcode::Client::kRequestSessionValue,
+                     .name = "kRequestSessionValue"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserTransferFreeMarketRequest,
+                     .name = "kUserTransferFreeMarketRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserRequestSetStealSkillSlot,
+                     .name = "kUserRequestSetStealSkillSlot"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserRequestStealSkillMemory,
+                     .name = "kUserRequestStealSkillMemory"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserRequestStealSkillList,
+                     .name = "kUserRequestStealSkillList"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown399,
+                     .name = "kUnknown399"},
+    ClientOpcodeName{.opcode = opcode::Client::kResetCrossHunterAlert,
+                     .name = "kResetCrossHunterAlert"},
+    ClientOpcodeName{.opcode = opcode::Client::kCrossHunterCompleteRequest,
+                     .name = "kCrossHunterCompleteRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kCrossHunterShopRequest,
+                     .name = "kCrossHunterShopRequest"},
+    ClientOpcodeName{
+        .opcode = opcode::Client::kUserEquipSlotLevelMinusItemUseRequest,
+        .name = "kUserEquipSlotLevelMinusItemUseRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kBoardGameRequest,
+                     .name = "kBoardGameRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserRequestFlyingSwordStart,
+                     .name = "kUserRequestFlyingSwordStart"},
+    ClientOpcodeName{.opcode = opcode::Client::kBingoRequest,
+                     .name = "kBingoRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kBingoCassandraRequest,
+                     .name = "kBingoCassandraRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kActionBarRequest,
+                     .name = "kActionBarRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserRequestSetOffTrinity,
+                     .name = "kUserRequestSetOffTrinity"},
+    ClientOpcodeName{.opcode = opcode::Client::kMesoRangerRequest,
+                     .name = "kMesoRangerRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserRequestSetSmashCount,
+                     .name = "kUserRequestSetSmashCount"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserHyperSkillUpRequest,
+                     .name = "kUserHyperSkillUpRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserHyperSkillResetRequset,
+                     .name = "kUserHyperSkillResetRequset"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknownWvsContext415,
+                     .name = "kUnknownWvsContext415"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknownUIEntry416,
+                     .name = "kUnknownUIEntry416"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown417,
+                     .name = "kUnknown417"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserReturnEffectResponse,
+                     .name = "kUserReturnEffectResponse"},
+    ClientOpcodeName{.opcode = opcode::Client::kGetServerTime,
+                     .name = "kGetServerTime"},
+    ClientOpcodeName{.opcode = opcode::Client::kGetCharacterPosition,
+                     .name = "kGetCharacterPosition"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserRequestChangeMobZoneState,
+                     .name = "kUserRequestChangeMobZoneState"},
+    ClientOpcodeName{.opcode = opcode::Client::kEvolvingRequest,
+                     .name = "kEvolvingRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserMixerRequest,
+                     .name = "kUserMixerRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kSummonEventReward,
+                     .name = "kSummonEventReward"},
+    ClientOpcodeName{.opcode = opcode::Client::kMysticFieldMove,
+                     .name = "kMysticFieldMove"},
+    ClientOpcodeName{.opcode = opcode::Client::kYutGameRequest,
+                     .name = "kYutGameRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserJewelCraftRequest,
+                     .name = "kUserJewelCraftRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown428,
+                     .name = "kUnknown428"},
+    ClientOpcodeName{.opcode = opcode::Client::kValuePackRequest,
+                     .name = "kValuePackRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kWaitQueueRequest,
+                     .name = "kWaitQueueRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown432,
+                     .name = "kUnknown432"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown433,
+                     .name = "kUnknown433"},
+    ClientOpcodeName{.opcode = opcode::Client::kGetRewardRequest,
+                     .name = "kGetRewardRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kMapleStyleBonusRequest,
+                     .name = "kMapleStyleBonusRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kMapleStyleAdviceRequest,
+                     .name = "kMapleStyleAdviceRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kMapleStyleSetScoreRequest,
+                     .name = "kMapleStyleSetScoreRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kMentoring,
+                     .name = "kMentoring"},
+    ClientOpcodeName{.opcode = opcode::Client::kGetLotteryResult,
+                     .name = "kGetLotteryResult"},
+    ClientOpcodeName{.opcode = opcode::Client::kRootabyssEnterRequest,
+                     .name = "kRootabyssEnterRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserSetItemAction,
+                     .name = "kUserSetItemAction"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserSetBitsCase,
+                     .name = "kUserSetBitsCase"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknownUIAntiMacroLoginSvr444,
+                     .name = "kUnknownUIAntiMacroLoginSvr444"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown445,
+                     .name = "kUnknown445"},
+    ClientOpcodeName{.opcode = opcode::Client::kTimeGateRequest,
+                     .name = "kTimeGateRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserSelectAndroid,
+                     .name = "kUserSelectAndroid"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserCompleteNpcSpeech,
+                     .name = "kUserCompleteNpcSpeech"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserCompleteAnotherUserCheck,
+                     .name = "kUserCompleteAnotherUserCheck"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown451,
+                     .name = "kUnknown451"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown452,
+                     .name = "kUnknown452"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserDamageOnFallingCheck,
+                     .name = "kUserDamageOnFallingCheck"},
+    ClientOpcodeName{
+        .opcode = opcode::Client::kUserCompletePersonalShopBuyCheck,
+        .name = "kUserCompletePersonalShopBuyCheck"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown455,
+                     .name = "kUnknown455"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown456,
+                     .name = "kUnknown456"},
+    ClientOpcodeName{.opcode = opcode::Client::kAddAttackReset,
+                     .name = "kAddAttackReset"},
+    ClientOpcodeName{.opcode = opcode::Client::kSetEventNameTag,
+                     .name = "kSetEventNameTag"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserAffectedAreaRemoveByTime,
+                     .name = "kUserAffectedAreaRemoveByTime"},
+    ClientOpcodeName{.opcode = opcode::Client::kRequestFreeChangeJob,
+                     .name = "kRequestFreeChangeJob"},
+    ClientOpcodeName{.opcode = opcode::Client::kLibraryStartScript,
+                     .name = "kLibraryStartScript"},
+    ClientOpcodeName{.opcode = opcode::Client::kChannelUserCountRequest,
+                     .name = "kChannelUserCountRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown464,
+                     .name = "kUnknown464"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown465,
+                     .name = "kUnknown465"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown466,
+                     .name = "kUnknown466"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown467,
+                     .name = "kUnknown467"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown468,
+                     .name = "kUnknown468"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown469,
+                     .name = "kUnknown469"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown470,
+                     .name = "kUnknown470"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknownUserLocal471,
+                     .name = "kUnknownUserLocal471"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown472,
+                     .name = "kUnknown472"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown473,
+                     .name = "kUnknown473"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknownUserLocal474,
+                     .name = "kUnknownUserLocal474"},
+    ClientOpcodeName{.opcode = opcode::Client::kSoulDungeonSys,
+                     .name = "kSoulDungeonSys"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserCoordinationContestRequest,
+                     .name = "kUserCoordinationContestRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserSoulEffectRequest,
+                     .name = "kUserSoulEffectRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserSpinOffNewModifyRequest,
+                     .name = "kUserSpinOffNewModifyRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknownUISpinOffChapter479,
+                     .name = "kUnknownUISpinOffChapter479"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknownTabBlackList480,
+                     .name = "kUnknownTabBlackList480"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown481,
+                     .name = "kUnknown481"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknownUIBlockbuster482,
+                     .name = "kUnknownUIBlockbuster482"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown483,
+                     .name = "kUnknown483"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown485,
+                     .name = "kUnknown485"},
+    ClientOpcodeName{.opcode = opcode::Client::kPetAction,
+                     .name = "kPetAction"},
+    ClientOpcodeName{.opcode = opcode::Client::kPetInteractionRequest,
+                     .name = "kPetInteractionRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kPetDropPickUpRequest,
+                     .name = "kPetDropPickUpRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kPetStatChangeItemUseRequest,
+                     .name = "kPetStatChangeItemUseRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kPetUpdateExceptionListRequest,
+                     .name = "kPetUpdateExceptionListRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kPetFoodItemUseRequest,
+                     .name = "kPetFoodItemUseRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kPetOpenShop,
+                     .name = "kPetOpenShop"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown495,
+                     .name = "kUnknown495"},
+    ClientOpcodeName{.opcode = opcode::Client::kSkillPetAction,
+                     .name = "kSkillPetAction"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown497,
+                     .name = "kUnknown497"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown502,
+                     .name = "kUnknown502"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown503,
+                     .name = "kUnknown503"},
+    ClientOpcodeName{.opcode = opcode::Client::kSummonedHit,
+                     .name = "kSummonedHit"},
+    ClientOpcodeName{.opcode = opcode::Client::kSummonedSkill,
+                     .name = "kSummonedSkill"},
+    ClientOpcodeName{.opcode = opcode::Client::kRemove, .name = "kRemove"},
+    ClientOpcodeName{.opcode = opcode::Client::kSummonedAttackPvP,
+                     .name = "kSummonedAttackPvP"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown508,
+                     .name = "kUnknown508"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown509,
+                     .name = "kUnknown509"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown512,
+                     .name = "kUnknown512"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknownUserLocal513,
+                     .name = "kUnknownUserLocal513"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown516,
+                     .name = "kUnknown516"},
+    ClientOpcodeName{.opcode = opcode::Client::kAndroidActionSet,
+                     .name = "kAndroidActionSet"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown520,
+                     .name = "kUnknown520"},
+    ClientOpcodeName{.opcode = opcode::Client::kFoxManActionSetUseRequest,
+                     .name = "kFoxManActionSetUseRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown524,
+                     .name = "kUnknown524"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown525,
+                     .name = "kUnknown525"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown526,
+                     .name = "kUnknown526"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown527,
+                     .name = "kUnknown527"},
+    ClientOpcodeName{.opcode = opcode::Client::kQuickslotKeyMappedModified,
+                     .name = "kQuickslotKeyMappedModified"},
+    ClientOpcodeName{.opcode = opcode::Client::kPassiveskillInfoUpdate,
+                     .name = "kPassiveskillInfoUpdate"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown531,
+                     .name = "kUnknown531"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown532,
+                     .name = "kUnknown532"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknownUserLocal533,
+                     .name = "kUnknownUserLocal533"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknownUserLocal534,
+                     .name = "kUnknownUserLocal534"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknownUIEgoEquip536,
+                     .name = "kUnknownUIEgoEquip536"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown537,
+                     .name = "kUnknown537"},
+    ClientOpcodeName{
+        .opcode = opcode::Client::kEgoEquipCreateUpgradeItemCostRequest,
+        .name = "kEgoEquipCreateUpgradeItemCostRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kEgoEquipTalkRequest,
+                     .name = "kEgoEquipTalkRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kEgoEquipCheckUpdateItemRequest,
+                     .name = "kEgoEquipCheckUpdateItemRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kInheritanceInfoRequest,
+                     .name = "kInheritanceInfoRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kInheritanceUpgradeRequest,
+                     .name = "kInheritanceUpgradeRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kMirrorReadingSelectBookRequest,
+                     .name = "kMirrorReadingSelectBookRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kLikePoint,
+                     .name = "kLikePoint"},
+    ClientOpcodeName{.opcode = opcode::Client::kUser10thStreamingURLRequest,
+                     .name = "kUser10thStreamingURLRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserUpdateMapleTVShowTime,
+                     .name = "kUserUpdateMapleTVShowTime"},
+    ClientOpcodeName{.opcode = opcode::Client::kMirrorStudyComplete,
+                     .name = "kMirrorStudyComplete"},
+    ClientOpcodeName{.opcode = opcode::Client::kRequestArrowPlaterObj,
+                     .name = "kRequestArrowPlaterObj"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown550,
+                     .name = "kUnknown550"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknownUIEventLotteryDlg551,
+                     .name = "kUnknownUIEventLotteryDlg551"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknownUIEventLotteryDlg552,
+                     .name = "kUnknownUIEventLotteryDlg552"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown554,
+                     .name = "kUnknown554"},
+    ClientOpcodeName{
+        .opcode = opcode::Client::kUserFieldAttackObjRequestBoarding,
+        .name = "kUserFieldAttackObjRequestBoarding"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserFieldAttackObjRequestGetOff,
+                     .name = "kUserFieldAttackObjRequestGetOff"},
+    ClientOpcodeName{.opcode = opcode::Client::kMonsterBattle,
+                     .name = "kMonsterBattle"},
+    ClientOpcodeName{.opcode = opcode::Client::kBossArenaMatchRequest,
+                     .name = "kBossArenaMatchRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kMobUserControlSkillQPush,
+                     .name = "kMobUserControlSkillQPush"},
+    ClientOpcodeName{.opcode = opcode::Client::kMobUserControlSkillQPop,
+                     .name = "kMobUserControlSkillQPop"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknownField562,
+                     .name = "kUnknownField562"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknownWvsContext564,
+                     .name = "kUnknownWvsContext564"},
+    ClientOpcodeName{.opcode = opcode::Client::kAttendanceEventRewardReq,
+                     .name = "kAttendanceEventRewardReq"},
+    ClientOpcodeName{.opcode = opcode::Client::kUIAttendanceGhostChangeReq,
+                     .name = "kUIAttendanceGhostChangeReq"},
+    ClientOpcodeName{.opcode = opcode::Client::kEventUIReq,
+                     .name = "kEventUIReq"},
+    ClientOpcodeName{.opcode = opcode::Client::kAttendanceEventSelectReward,
+                     .name = "kAttendanceEventSelectReward"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserSetCustomizeEffect,
+                     .name = "kUserSetCustomizeEffect"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserCustomizeEffectItemModify,
+                     .name = "kUserCustomizeEffectItemModify"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserGrowthHelperRequest,
+                     .name = "kUserGrowthHelperRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown572,
+                     .name = "kUnknown572"},
+    ClientOpcodeName{.opcode = opcode::Client::kUIMannequinSendMannequinRequest,
+                     .name = "kUIMannequinSendMannequinRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserBufferFlyReq,
+                     .name = "kUserBufferFlyReq"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserNonTargetForceAtomAttack,
+                     .name = "kUserNonTargetForceAtomAttack"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserRunScript,
+                     .name = "kUserRunScript"},
+    ClientOpcodeName{.opcode = opcode::Client::kCheckBossPartyByScript,
+                     .name = "kCheckBossPartyByScript"},
+    ClientOpcodeName{.opcode = opcode::Client::kSetGoToShineCityWaitField,
+                     .name = "kSetGoToShineCityWaitField"},
+    ClientOpcodeName{
+        .opcode = opcode::Client::kSetStarplanetMiniGameCustomizingOption,
+        .name = "kSetStarplanetMiniGameCustomizingOption"},
+    ClientOpcodeName{.opcode = opcode::Client::kStarPlanetTrendShopSetAvatar,
+                     .name = "kStarPlanetTrendShopSetAvatar"},
+    ClientOpcodeName{
+        .opcode = opcode::Client::kStarPlanetTrendShopRestoreAvatar,
+        .name = "kStarPlanetTrendShopRestoreAvatar"},
+    ClientOpcodeName{.opcode = opcode::Client::kStarPlanetRequest,
+                     .name = "kStarPlanetRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown583,
+                     .name = "kUnknown583"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown584,
+                     .name = "kUnknown584"},
+    ClientOpcodeName{.opcode = opcode::Client::kStarPlanetMatchingRegisterReq,
+                     .name = "kStarPlanetMatchingRegisterReq"},
+    ClientOpcodeName{.opcode = opcode::Client::kStarPlanetMatchingUnRegisterReq,
+                     .name = "kStarPlanetMatchingUnRegisterReq"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknownUIStarPlanetMatching604,
+                     .name = "kUnknownUIStarPlanetMatching604"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknownUIStarPlanetMatching605,
+                     .name = "kUnknownUIStarPlanetMatching605"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknownUIStarPlanetMatching606,
+                     .name = "kUnknownUIStarPlanetMatching606"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown610,
+                     .name = "kUnknown610"},
+    ClientOpcodeName{
+        .opcode = opcode::Client::kUnknownUIStarPlanetInvitation613,
+        .name = "kUnknownUIStarPlanetInvitation613"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown614,
+                     .name = "kUnknown614"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserFlameOrbRequest,
+                     .name = "kUserFlameOrbRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserSADResultUIClose,
+                     .name = "kUserSADResultUIClose"},
+    ClientOpcodeName{.opcode = opcode::Client::kFreeLookChangeRequest,
+                     .name = "kFreeLookChangeRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kFreeLookChangeUIOpenFailed,
+                     .name = "kFreeLookChangeUIOpenFailed"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserSmartPhoneCallRequest,
+                     .name = "kUserSmartPhoneCallRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserJaguarChangeRequest,
+                     .name = "kUserJaguarChangeRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kFPSLog, .name = "kFPSLog"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknownUserLocal625,
+                     .name = "kUnknownUserLocal625"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknownPatrolMobMan626,
+                     .name = "kUnknownPatrolMobMan626"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknownWorldMapDlg627,
+                     .name = "kUnknownWorldMapDlg627"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknownUserLocal628,
+                     .name = "kUnknownUserLocal628"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown629,
+                     .name = "kUnknown629"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown630,
+                     .name = "kUnknown630"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown631,
+                     .name = "kUnknown631"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown632,
+                     .name = "kUnknown632"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown634,
+                     .name = "kUnknown634"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown635,
+                     .name = "kUnknown635"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown636,
+                     .name = "kUnknown636"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknownMob641,
+                     .name = "kUnknownMob641"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown642,
+                     .name = "kUnknown642"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown643,
+                     .name = "kUnknown643"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown644,
+                     .name = "kUnknown644"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown645,
+                     .name = "kUnknown645"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown646,
+                     .name = "kUnknown646"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown647,
+                     .name = "kUnknown647"},
+    ClientOpcodeName{.opcode = opcode::Client::kMobAttackMob,
+                     .name = "kMobAttackMob"},
+    ClientOpcodeName{.opcode = opcode::Client::kMobSkillDelayEnd,
+                     .name = "kMobSkillDelayEnd"},
+    ClientOpcodeName{.opcode = opcode::Client::kMobTimeBombEnd,
+                     .name = "kMobTimeBombEnd"},
+    ClientOpcodeName{.opcode = opcode::Client::kMobEscortCollision,
+                     .name = "kMobEscortCollision"},
+    ClientOpcodeName{.opcode = opcode::Client::kMobRequestEscortInfo,
+                     .name = "kMobRequestEscortInfo"},
+    ClientOpcodeName{.opcode = opcode::Client::kMobEscortStopEndRequest,
+                     .name = "kMobEscortStopEndRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kMobAreaAttackDisease,
+                     .name = "kMobAreaAttackDisease"},
+    ClientOpcodeName{.opcode = opcode::Client::kMobExplosionStart,
+                     .name = "kMobExplosionStart"},
+    ClientOpcodeName{.opcode = opcode::Client::kMobLiftingEnd,
+                     .name = "kMobLiftingEnd"},
+    ClientOpcodeName{.opcode = opcode::Client::kMobUpdateFixedMoveDir,
+                     .name = "kMobUpdateFixedMoveDir"},
+    ClientOpcodeName{.opcode = opcode::Client::kMobCreateFireWalk,
+                     .name = "kMobCreateFireWalk"},
+    ClientOpcodeName{.opcode = opcode::Client::kMobAfterDeadRequest,
+                     .name = "kMobAfterDeadRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kMobDamageShareInfo,
+                     .name = "kMobDamageShareInfo"},
+    ClientOpcodeName{.opcode = opcode::Client::kMobCreateAffectedArea,
+                     .name = "kMobCreateAffectedArea"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown664,
+                     .name = "kUnknown664"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown665,
+                     .name = "kUnknown665"},
+    ClientOpcodeName{.opcode = opcode::Client::kReactorHit,
+                     .name = "kReactorHit"},
+    ClientOpcodeName{.opcode = opcode::Client::kReactorClick,
+                     .name = "kReactorClick"},
+    ClientOpcodeName{.opcode = opcode::Client::kReactorRectInMob,
+                     .name = "kReactorRectInMob"},
+    ClientOpcodeName{.opcode = opcode::Client::kReactorOnKey,
+                     .name = "kReactorOnKey"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown677,
+                     .name = "kUnknown677"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown680,
+                     .name = "kUnknown680"},
+    ClientOpcodeName{.opcode = opcode::Client::kEventStart,
+                     .name = "kEventStart"},
+    ClientOpcodeName{.opcode = opcode::Client::kSnowBallHit,
+                     .name = "kSnowBallHit"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown685,
+                     .name = "kUnknown685"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown686,
+                     .name = "kUnknown686"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown687,
+                     .name = "kUnknown687"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown688,
+                     .name = "kUnknown688"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknownUIMonsterCarnival691,
+                     .name = "kUnknownUIMonsterCarnival691"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknownUIFieldItemInventory694,
+                     .name = "kUnknownUIFieldItemInventory694"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown696,
+                     .name = "kUnknown696"},
+    ClientOpcodeName{.opcode = opcode::Client::kInvitePartyMatch,
+                     .name = "kInvitePartyMatch"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown699,
+                     .name = "kUnknown699"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown700,
+                     .name = "kUnknown700"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknownTabPartySearch701,
+                     .name = "kUnknownTabPartySearch701"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown702,
+                     .name = "kUnknown702"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown703,
+                     .name = "kUnknown703"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknownStage705,
+                     .name = "kUnknownStage705"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknownField706,
+                     .name = "kUnknownField706"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknownUserLocal707,
+                     .name = "kUnknownUserLocal707"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknownUserLocal708,
+                     .name = "kUnknownUserLocal708"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown710,
+                     .name = "kUnknown710"},
+    ClientOpcodeName{.opcode = opcode::Client::kRuneStoneUseReq,
+                     .name = "kRuneStoneUseReq"},
+    ClientOpcodeName{.opcode = opcode::Client::kRuneStoneSkillReq,
+                     .name = "kRuneStoneSkillReq"},
+    ClientOpcodeName{.opcode = opcode::Client::kObtacleAtomCollision,
+                     .name = "kObtacleAtomCollision"},
+    ClientOpcodeName{.opcode = opcode::Client::kTimerGaugeTimeout,
+                     .name = "kTimerGaugeTimeout"},
+    ClientOpcodeName{.opcode = opcode::Client::kFallingCatcherHackCheck,
+                     .name = "kFallingCatcherHackCheck"},
+    ClientOpcodeName{.opcode = opcode::Client::kCookGameRequest,
+                     .name = "kCookGameRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kFPSModeExitRequest,
+                     .name = "kFPSModeExitRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown718,
+                     .name = "kUnknown718"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown719,
+                     .name = "kUnknown719"},
+    ClientOpcodeName{.opcode = opcode::Client::kRhythmGameHitNote,
+                     .name = "kRhythmGameHitNote"},
+    ClientOpcodeName{.opcode = opcode::Client::kRhythmGameStartRegion,
+                     .name = "kRhythmGameStartRegion"},
+    ClientOpcodeName{.opcode = opcode::Client::kRhythmGameEndRegion,
+                     .name = "kRhythmGameEndRegion"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown724,
+                     .name = "kUnknown724"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown725,
+                     .name = "kUnknown725"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown726,
+                     .name = "kUnknown726"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown727,
+                     .name = "kUnknown727"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown728,
+                     .name = "kUnknown728"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown731,
+                     .name = "kUnknown731"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown732,
+                     .name = "kUnknown732"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown735,
+                     .name = "kUnknown735"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown737,
+                     .name = "kUnknown737"},
+    ClientOpcodeName{.opcode = opcode::Client::kPiranhaPrepare,
+                     .name = "kPiranhaPrepare"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown741,
+                     .name = "kUnknown741"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown742,
+                     .name = "kUnknown742"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown743,
+                     .name = "kUnknown743"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknownField_FallingStone746,
+                     .name = "kUnknownField_FallingStone746"},
+    ClientOpcodeName{.opcode = opcode::Client::kFallingStoneHpInfo,
+                     .name = "kFallingStoneHpInfo"},
+    ClientOpcodeName{.opcode = opcode::Client::kFallingStonePrepare,
+                     .name = "kFallingStonePrepare"},
+    ClientOpcodeName{.opcode = opcode::Client::kBattleFieldDamage,
+                     .name = "kBattleFieldDamage"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknownUIBossArenaSelect754,
+                     .name = "kUnknownUIBossArenaSelect754"},
+    ClientOpcodeName{.opcode = opcode::Client::kBossArenaSelectDifficulty,
+                     .name = "kBossArenaSelectDifficulty"},
+    ClientOpcodeName{.opcode = opcode::Client::kBossArenaSelectConfirm,
+                     .name = "kBossArenaSelectConfirm"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown760,
+                     .name = "kUnknown760"},
+    ClientOpcodeName{.opcode = opcode::Client::kFieldAttackObjPushAct,
+                     .name = "kFieldAttackObjPushAct"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown763,
+                     .name = "kUnknown763"},
+    ClientOpcodeName{.opcode = opcode::Client::kSoulItemUse,
+                     .name = "kSoulItemUse"},
+    ClientOpcodeName{.opcode = opcode::Client::kSoulItemUseVote,
+                     .name = "kSoulItemUseVote"},
+    ClientOpcodeName{.opcode = opcode::Client::kSoulDungeonSummonSoulBoss,
+                     .name = "kSoulDungeonSummonSoulBoss"},
+    ClientOpcodeName{.opcode = opcode::Client::kSpaceMoonRabbitDamage,
+                     .name = "kSpaceMoonRabbitDamage"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown774,
+                     .name = "kUnknown774"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown775,
+                     .name = "kUnknown775"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown778,
+                     .name = "kUnknown778"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown779,
+                     .name = "kUnknown779"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown781,
+                     .name = "kUnknown781"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown782,
+                     .name = "kUnknown782"},
+    ClientOpcodeName{.opcode = opcode::Client::kHOxQuizSelected,
+                     .name = "kHOxQuizSelected"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknownUIMissionRps788,
+                     .name = "kUnknownUIMissionRps788"},
+    ClientOpcodeName{.opcode = opcode::Client::kSPRpsGameAnswer,
+                     .name = "kSPRpsGameAnswer"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknownUIMissionRps790,
+                     .name = "kUnknownUIMissionRps790"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown793,
+                     .name = "kUnknown793"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknownField794,
+                     .name = "kUnknownField794"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknownField795,
+                     .name = "kUnknownField795"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown798,
+                     .name = "kUnknown798"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown799,
+                     .name = "kUnknown799"},
+    ClientOpcodeName{
+        .opcode = opcode::Client::kUnknownUIStarPlanetHundredRps800,
+        .name = "kUnknownUIStarPlanetHundredRps800"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown801,
+                     .name = "kUnknown801"},
+    ClientOpcodeName{
+        .opcode = opcode::Client::kUnknownUIStarPlanetGroupDance802,
+        .name = "kUnknownUIStarPlanetGroupDance802"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown804,
+                     .name = "kUnknown804"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown805,
+                     .name = "kUnknown805"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown807,
+                     .name = "kUnknown807"},
+    ClientOpcodeName{.opcode = opcode::Client::kCommerciOutRequest,
+                     .name = "kCommerciOutRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown809,
+                     .name = "kUnknown809"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown812,
+                     .name = "kUnknown812"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown813,
+                     .name = "kUnknown813"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown815,
+                     .name = "kUnknown815"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknownWvsApp820,
+                     .name = "kUnknownWvsApp820"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown821,
+                     .name = "kUnknown821"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown822,
+                     .name = "kUnknown822"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown824,
+                     .name = "kUnknown824"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown825,
+                     .name = "kUnknown825"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown826,
+                     .name = "kUnknown826"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown827,
+                     .name = "kUnknown827"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown828,
+                     .name = "kUnknown828"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown829,
+                     .name = "kUnknown829"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown830,
+                     .name = "kUnknown830"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown835,
+                     .name = "kUnknown835"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown836,
+                     .name = "kUnknown836"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown837,
+                     .name = "kUnknown837"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown838,
+                     .name = "kUnknown838"},
+    ClientOpcodeName{.opcode = opcode::Client::kRequestClassCompetitionAuthKey,
+                     .name = "kRequestClassCompetitionAuthKey"},
+    ClientOpcodeName{.opcode = opcode::Client::kRequestWebBoardAuthKey,
+                     .name = "kRequestWebBoardAuthKey"},
+    ClientOpcodeName{.opcode = opcode::Client::kIronBoxEvent,
+                     .name = "kIronBoxEvent"},
+    ClientOpcodeName{.opcode = opcode::Client::kGoldHammerRequest,
+                     .name = "kGoldHammerRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknownUIGoldHammer848,
+                     .name = "kUnknownUIGoldHammer848"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown849,
+                     .name = "kUnknown849"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknownUIBattleRecord852,
+                     .name = "kUnknownUIBattleRecord852"},
+    ClientOpcodeName{.opcode = opcode::Client::kInsertFarmObject,
+                     .name = "kInsertFarmObject"},
+    ClientOpcodeName{.opcode = opcode::Client::kDeleteFarmObject,
+                     .name = "kDeleteFarmObject"},
+    ClientOpcodeName{.opcode = opcode::Client::kInsertFarmTile,
+                     .name = "kInsertFarmTile"},
+    ClientOpcodeName{.opcode = opcode::Client::kDeleteFarmTile,
+                     .name = "kDeleteFarmTile"},
+    ClientOpcodeName{.opcode = opcode::Client::kTransferFarmField,
+                     .name = "kTransferFarmField"},
+    ClientOpcodeName{.opcode = opcode::Client::kBuyFarmObject,
+                     .name = "kBuyFarmObject"},
+    ClientOpcodeName{.opcode = opcode::Client::kSelFarmObject,
+                     .name = "kSelFarmObject"},
+    ClientOpcodeName{.opcode = opcode::Client::kMyHouseUpgrade,
+                     .name = "kMyHouseUpgrade"},
+    ClientOpcodeName{.opcode = opcode::Client::kFarmAdminCommand,
+                     .name = "kFarmAdminCommand"},
+    ClientOpcodeName{.opcode = opcode::Client::kRequestQuestComplete,
+                     .name = "kRequestQuestComplete"},
+    ClientOpcodeName{.opcode = opcode::Client::kCheckFarmName,
+                     .name = "kCheckFarmName"},
+    ClientOpcodeName{.opcode = opcode::Client::kRequestInteractObject,
+                     .name = "kRequestInteractObject"},
+    ClientOpcodeName{.opcode = opcode::Client::kRequestConsumeObject,
+                     .name = "kRequestConsumeObject"},
+    ClientOpcodeName{.opcode = opcode::Client::kRequestClickNpc,
+                     .name = "kRequestClickNpc"},
+    ClientOpcodeName{.opcode = opcode::Client::kRequestRandomFarm,
+                     .name = "kRequestRandomFarm"},
+    ClientOpcodeName{.opcode = opcode::Client::kRequestFarmVisit,
+                     .name = "kRequestFarmVisit"},
+    ClientOpcodeName{.opcode = opcode::Client::kRequestAddFarmFriend,
+                     .name = "kRequestAddFarmFriend"},
+    ClientOpcodeName{.opcode = opcode::Client::kFarmInGameFriendRequest,
+                     .name = "kFarmInGameFriendRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kRequestDeleteFarmFriend,
+                     .name = "kRequestDeleteFarmFriend"},
+    ClientOpcodeName{.opcode = opcode::Client::kRequestAddBlackList,
+                     .name = "kRequestAddBlackList"},
+    ClientOpcodeName{.opcode = opcode::Client::kRequestDeleteBlackList,
+                     .name = "kRequestDeleteBlackList"},
+    ClientOpcodeName{.opcode = opcode::Client::kRequestFarmInfoUI,
+                     .name = "kRequestFarmInfoUI"},
+    ClientOpcodeName{.opcode = opcode::Client::kCheckFarmNameByConsume,
+                     .name = "kCheckFarmNameByConsume"},
+    ClientOpcodeName{.opcode = opcode::Client::kRequestAutoHarvest,
+                     .name = "kRequestAutoHarvest"},
+    ClientOpcodeName{.opcode = opcode::Client::kRequestSoulRecharge,
+                     .name = "kRequestSoulRecharge"},
+    ClientOpcodeName{.opcode = opcode::Client::kRequestTranferFarmByName,
+                     .name = "kRequestTranferFarmByName"},
+    ClientOpcodeName{.opcode = opcode::Client::kMyFarmMonsterRequest,
+                     .name = "kMyFarmMonsterRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kFarmMonsterCombine,
+                     .name = "kFarmMonsterCombine"},
+    ClientOpcodeName{.opcode = opcode::Client::kFarmMonsterSetNameRequest,
+                     .name = "kFarmMonsterSetNameRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kFarmMonsterCare,
+                     .name = "kFarmMonsterCare"},
+    ClientOpcodeName{.opcode = opcode::Client::kFarmMonsterPlay,
+                     .name = "kFarmMonsterPlay"},
+    ClientOpcodeName{.opcode = opcode::Client::kFarmMonsterRelease,
+                     .name = "kFarmMonsterRelease"},
+    ClientOpcodeName{.opcode = opcode::Client::kFarmMonsterSearchRequest,
+                     .name = "kFarmMonsterSearchRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kFarmMonsterPosRecode,
+                     .name = "kFarmMonsterPosRecode"},
+    ClientOpcodeName{.opcode = opcode::Client::kFarmMonsterLockerRequest,
+                     .name = "kFarmMonsterLockerRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kFarmMonsterLifeExtend,
+                     .name = "kFarmMonsterLifeExtend"},
+    ClientOpcodeName{.opcode = opcode::Client::kPhotoUpdate,
+                     .name = "kPhotoUpdate"},
+    ClientOpcodeName{.opcode = opcode::Client::kPhotoGetRequest,
+                     .name = "kPhotoGetRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kMyHomeSendNoticeRequest,
+                     .name = "kMyHomeSendNoticeRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kMyHomeLoadMainLogRequest,
+                     .name = "kMyHomeLoadMainLogRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kMyHomeDeleteLogRequest,
+                     .name = "kMyHomeDeleteLogRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kFarmWhisper,
+                     .name = "kFarmWhisper"},
+    ClientOpcodeName{.opcode = opcode::Client::kFarmGroupMessage,
+                     .name = "kFarmGroupMessage"},
+    ClientOpcodeName{.opcode = opcode::Client::kRequestFarmFriendRecommend,
+                     .name = "kRequestFarmFriendRecommend"},
+    ClientOpcodeName{.opcode = opcode::Client::kFarmRequestInGameInfoSet,
+                     .name = "kFarmRequestInGameInfoSet"},
+    ClientOpcodeName{.opcode = opcode::Client::kFarmRequestInGameInfoMod,
+                     .name = "kFarmRequestInGameInfoMod"},
+    ClientOpcodeName{.opcode = opcode::Client::kRequestFarmFriendInfo,
+                     .name = "kRequestFarmFriendInfo"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown903,
+                     .name = "kUnknown903"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown910,
+                     .name = "kUnknown910"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown911,
+                     .name = "kUnknown911"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown912,
+                     .name = "kUnknown912"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown917,
+                     .name = "kUnknown917"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown918,
+                     .name = "kUnknown918"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown919,
+                     .name = "kUnknown919"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown920,
+                     .name = "kUnknown920"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown922,
+                     .name = "kUnknown922"},
+    ClientOpcodeName{.opcode = opcode::Client::kCommerciWarp,
+                     .name = "kCommerciWarp"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown924,
+                     .name = "kUnknown924"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown925,
+                     .name = "kUnknown925"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown926,
+                     .name = "kUnknown926"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown927,
+                     .name = "kUnknown927"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown928,
+                     .name = "kUnknown928"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknownWvsContext2147483647,
+                     .name = "kUnknownWvsContext2147483647"},
+}};
+
+static_assert(std::ranges::is_sorted(kClientOpcodeNames, {},
+                                     &ClientOpcodeName::opcode));
+
+}  // namespace
+
 std::string_view OpcodeName(opcode::Client opcode) {
-  using enum opcode::Client;
-  switch (opcode) {
-    case static_cast<opcode::Client>(kUnknownOpcode):
-      return {};
-    case kUnknown3:
-      return "kUnknown3";
-    case kUnknown7:
-      return "kUnknown7";
-    case kUnknownLogin26:
-      return "kUnknownLogin26";
-    case kCheckUserLimit:
-      return "kCheckUserLimit";
-    case kLoginSendConfirmEULACancelPacket:
-      return "kLoginSendConfirmEULACancelPacket";
-    case kSetGender:
-      return "kSetGender";
-    case kCheckPinCode:
-      return "kCheckPinCode";
-    case kUpdatePinCode:
-      return "kUpdatePinCode";
-    case kWorldRequest:
-      return "kWorldRequest";
-    case kUnknownUILoginStart36:
-      return "kUnknownUILoginStart36";
-    case kUnknown37:
-      return "kUnknown37";
-    case kUnknown39:
-      return "kUnknown39";
-    case kMigrateIn:
-      return "kMigrateIn";
-    case kCheckDuplicatedID:
-      return "kCheckDuplicatedID";
-    case kUnknown44:
-      return "kUnknown44";
-    case kDeleteCharacter:
-      return "kDeleteCharacter";
-    case kReservedDeleteCharacterConfirm:
-      return "kReservedDeleteCharacterConfirm";
-    case kReservedDeleteCharacterCancel:
-      return "kReservedDeleteCharacterCancel";
-    case kUnknownWvsApp49:
-      return "kUnknownWvsApp49";
-    case kSecurityClientLocale:
-      return "kSecurityClientLocale";
-    case kPrivateServerPacket:
-      return "kPrivateServerPacket";
-    case kLoginSendSelectCharPacket:
-      return "kLoginSendSelectCharPacket";
-    case kLoginInitRequest:
-      return "kLoginInitRequest";
-    case kAlbaRequest:
-      return "kAlbaRequest";
-    case kUnknownUICharacterCard61:
-      return "kUnknownUICharacterCard61";
-    case kPermissionRequest:
-      return "kPermissionRequest";
-    case kCheckPassword:
-      return "kCheckPassword";
-    case kSelectCharacter:
-      return "kSelectCharacter";
-    case kLoginSendSelectCharWithSPWPacket:
-      return "kLoginSendSelectCharWithSPWPacket";
-    case kAliveAck:
-      return "kAliveAck";
-    case kUnknown77:
-      return "kUnknown77";
-    case kNmcoLoginAuthFailed:
-      return "kNmcoLoginAuthFailed";
-    case kUnknown80:
-      return "kUnknown80";
-    case kCreateNewCharacter:
-      return "kCreateNewCharacter";
-    case kUnknownLogin82:
-      return "kUnknownLogin82";
-    case kUserTransferFieldRequest:
-      return "kUserTransferFieldRequest";
-    case kUserTransferChannelRequest:
-      return "kUserTransferChannelRequest";
-    case kUserTransferToHubRequest:
-      return "kUserTransferToHubRequest";
-    case kWorldTransferRequest:
-      return "kWorldTransferRequest";
-    case kWorldTransferShinningStarRequest:
-      return "kWorldTransferShinningStarRequest";
-    case kUserMigrateToCashShopRequest:
-      return "kUserMigrateToCashShopRequest";
-    case kUserMigrateToPvpRequest:
-      return "kUserMigrateToPvpRequest";
-    case kPartyMigrateToPvpRequest:
-      return "kPartyMigrateToPvpRequest";
-    case kUserMigrateToMonsterFarm:
-      return "kUserMigrateToMonsterFarm";
-    case kUserMigrateToMonsterFarmByInviteItem:
-      return "kUserMigrateToMonsterFarmByInviteItem";
-    case kUserTransferAswanRequest:
-      return "kUserTransferAswanRequest";
-    case kUserTransferAswanReadyRequest:
-      return "kUserTransferAswanReadyRequest";
-    case kAswanRetireRequest:
-      return "kAswanRetireRequest";
-    case kUserRequestPvPStatus:
-      return "kUserRequestPvPStatus";
-    case kUserMigrateToPveRequest:
-      return "kUserMigrateToPveRequest";
-    case kUserSitRequest:
-      return "kUserSitRequest";
-    case kUserPortableChairSitRequest:
-      return "kUserPortableChairSitRequest";
-    case kUnknown104:
-      return "kUnknown104";
-    case kUserShootAttack:
-      return "kUserShootAttack";
-    case kUnknownUserLocal106:
-      return "kUnknownUserLocal106";
-    case kUnknownUserLocal107:
-      return "kUnknownUserLocal107";
-    case kUnknown109:
-      return "kUnknown109";
-    case kUnknownUserLocal110:
-      return "kUnknownUserLocal110";
-    case kUserMagicAttack:
-      return "kUserMagicAttack";
-    case kUserBodyAttack:
-      return "kUserBodyAttack";
-    case kUserAreaDotAttack:
-      return "kUserAreaDotAttack";
-    case kUserMovingShootAttackPrepare:
-      return "kUserMovingShootAttackPrepare";
-    case kUserHit:
-      return "kUserHit";
-    case kWvsContextSendAndroidEmotionChange:
-      return "kWvsContextSendAndroidEmotionChange";
-    case kUnknown117:
-      return "kUnknown117";
-    case kUserMonkeyEffectItem:
-      return "kUserMonkeyEffectItem";
-    case kUserActivateNickItem:
-      return "kUserActivateNickItem";
-    case kUserActivateDamageSkin:
-      return "kUserActivateDamageSkin";
-    case kUserDefaultWingItem:
-      return "kUserDefaultWingItem";
-    case kUserKaiserTransformWing:
-      return "kUserKaiserTransformWing";
-    case kUserKaiserTransformTail:
-      return "kUserKaiserTransformTail";
-    case kUserUpgradeTombEffect:
-      return "kUserUpgradeTombEffect";
-    case kUnknown127:
-      return "kUnknown127";
-    case kUnknown129:
-      return "kUnknown129";
-    case kUnknownWvsContext130:
-      return "kUnknownWvsContext130";
-    case kUnknownWvsContext131:
-      return "kUnknownWvsContext131";
-    case kUnknown132:
-      return "kUnknown132";
-    case kUnknown133:
-      return "kUnknown133";
-    case kUserSelectNpc:
-      return "kUserSelectNpc";
-    case kUserRemoteShopOpenRequest:
-      return "kUserRemoteShopOpenRequest";
-    case kUserScriptMessageAnswer:
-      return "kUserScriptMessageAnswer";
-    case kUserShopRequest:
-      return "kUserShopRequest";
-    case kUnknown138:
-      return "kUnknown138";
-    case kUserTrunkRequest:
-      return "kUserTrunkRequest";
-    case kUserEntrustedShopRequest:
-      return "kUserEntrustedShopRequest";
-    case kUserStoreBankRequest:
-      return "kUserStoreBankRequest";
-    case kUserParcelRequest:
-      return "kUserParcelRequest";
-    case kUserEffectLocal:
-      return "kUserEffectLocal";
-    case kUserSpecialEffectLocal:
-      return "kUserSpecialEffectLocal";
-    case kUserFinalAttackRequest:
-      return "kUserFinalAttackRequest";
-    case kUserCreateAreaDotRequest:
-      return "kUserCreateAreaDotRequest";
-    case kUserCreateHolidomRequest:
-      return "kUserCreateHolidomRequest";
-    case kReqMakingSkillEff:
-      return "kReqMakingSkillEff";
-    case kShopScannerRequest:
-      return "kShopScannerRequest";
-    case kShopLinkRequest:
-      return "kShopLinkRequest";
-    case kAuctionRequest:
-      return "kAuctionRequest";
-    case kAdminShopRequest:
-      return "kAdminShopRequest";
-    case kUserGatherItemRequest:
-      return "kUserGatherItemRequest";
-    case kUserSortItemRequest:
-      return "kUserSortItemRequest";
-    case kUserChangeSlotPositionRequest:
-      return "kUserChangeSlotPositionRequest";
-    case kUserTextEquipInfo:
-      return "kUserTextEquipInfo";
-    case kUserPopOrPushBagItemToInven:
-      return "kUserPopOrPushBagItemToInven";
-    case kUserBagToBagItem:
-      return "kUserBagToBagItem";
-    case kUserPourInBagToBag:
-      return "kUserPourInBagToBag";
-    case kUserStatChangeItemUseRequest:
-      return "kUserStatChangeItemUseRequest";
-    case kUserStatChangeItemCancelRequest:
-      return "kUserStatChangeItemCancelRequest";
-    case kUserStatChangeByPortableChairRequest:
-      return "kUserStatChangeByPortableChairRequest";
-    case kUserMobSummonItemUseRequest:
-      return "kUserMobSummonItemUseRequest";
-    case kUserPetFoodItemUseRequest:
-      return "kUserPetFoodItemUseRequest";
-    case kUserTamingMobFoodItemUseRequest:
-      return "kUserTamingMobFoodItemUseRequest";
-    case kUserScriptItemUseRequest:
-      return "kUserScriptItemUseRequest";
-    case kUserRecipeOpenItemUseRequest:
-      return "kUserRecipeOpenItemUseRequest";
-    case kUnknown168:
-      return "kUnknown168";
-    case kUnknown169:
-      return "kUnknown169";
-    case kUnknown170:
-      return "kUnknown170";
-    case kUnknown171:
-      return "kUnknown171";
-    case kUserConsumeCashItemUseRequest:
-      return "kUserConsumeCashItemUseRequest";
-    case kUserAdditionalSlotExtendItemUseRequest:
-      return "kUserAdditionalSlotExtendItemUseRequest";
-    case kUserCashPetPickUpOnOffRequest:
-      return "kUserCashPetPickUpOnOffRequest";
-    case kUserCashPetSkillSettingRequest:
-      return "kUserCashPetSkillSettingRequest";
-    case kUserOptionChangeRequest:
-      return "kUserOptionChangeRequest";
-    case kUserDestroyPetItemRequest:
-      return "kUserDestroyPetItemRequest";
-    case kUserBridleItemUseRequest:
-      return "kUserBridleItemUseRequest";
-    case kUserSkillLearnItemUseRequest:
-      return "kUserSkillLearnItemUseRequest";
-    case kUserSkillResetItemUseRequest:
-      return "kUserSkillResetItemUseRequest";
-    case kUserAbilityResetItemUseRequest:
-      return "kUserAbilityResetItemUseRequest";
-    case kUserAbilityChangeItemUseRequest:
-      return "kUserAbilityChangeItemUseRequest";
-    case kUserExpConsumeItemUseRequest:
-      return "kUserExpConsumeItemUseRequest";
-    case kUserMonsterLifeInviteItemUseRequest:
-      return "kUserMonsterLifeInviteItemUseRequest";
-    case kUnknown185:
-      return "kUnknown185";
-    case kUnknown186:
-      return "kUnknown186";
-    case kUnknown187:
-      return "kUnknown187";
-    case kUnknown188:
-      return "kUnknown188";
-    case kUnknown189:
-      return "kUnknown189";
-    case kUnknown190:
-      return "kUnknown190";
-    case kUnknown192:
-      return "kUnknown192";
-    case kUserExpItemGetRequest:
-      return "kUserExpItemGetRequest";
-    case kUserCharSlotIncItemUseRequest:
-      return "kUserCharSlotIncItemUseRequest";
-    case kUserCharRenameItemUseRequest:
-      return "kUserCharRenameItemUseRequest";
-    case kUserKaiserColorChangeItemUseRequest:
-      return "kUserKaiserColorChangeItemUseRequest";
-    case kUserShopScannerItemUseRequest:
-      return "kUserShopScannerItemUseRequest";
-    case kUserMapTransferItemUseRequest:
-      return "kUserMapTransferItemUseRequest";
-    case kUserPortalScrollUseRequest:
-      return "kUserPortalScrollUseRequest";
-    case kUserFieldTransferRequest:
-      return "kUserFieldTransferRequest";
-    case kUserUpgradeItemUseRequest:
-      return "kUserUpgradeItemUseRequest";
-    case kUserUpgradeAssistItemUseRequest:
-      return "kUserUpgradeAssistItemUseRequest";
-    case kUserHyperUpgradeItemUseRequest:
-      return "kUserHyperUpgradeItemUseRequest";
-    case kUserExItemUpgradeItemUseRequest:
-      return "kUserExItemUpgradeItemUseRequest";
-    case kUserKarmaConsumeItemUseRequest:
-      return "kUserKarmaConsumeItemUseRequest";
-    case kUserEventUpgradeItemUseRequest:
-      return "kUserEventUpgradeItemUseRequest";
-    case kUserItemOptionUpgradeItemUseRequest:
-      return "kUserItemOptionUpgradeItemUseRequest";
-    case kUserAdditionalOptUpgradeItemUseRequest:
-      return "kUserAdditionalOptUpgradeItemUseRequest";
-    case kUserItemSlotExtendItemUseRequest:
-      return "kUserItemSlotExtendItemUseRequest";
-    case kUserWeaponTempItemOptionRequest:
-      return "kUserWeaponTempItemOptionRequest";
-    case kUserItemSkillSocketUpgradeItemUseRequest:
-      return "kUserItemSkillSocketUpgradeItemUseRequest";
-    case kUserItemSkillOptionUpgradeItemUseRequest:
-      return "kUserItemSkillOptionUpgradeItemUseRequest";
-    case kUserFreeMiracleCubeItemUseRequest:
-      return "kUserFreeMiracleCubeItemUseRequest";
-    case kUserEquipmentEnchantWithSingleUIRequest:
-      return "kUserEquipmentEnchantWithSingleUIRequest";
-    case kUserUIOpenItemUseRequest:
-      return "kUserUIOpenItemUseRequest";
-    case kUserBagItemUseRequest:
-      return "kUserBagItemUseRequest";
-    case kUserItemReleaseRequest:
-      return "kUserItemReleaseRequest";
-    case kUserMemorialCubeOptionRequest:
-      return "kUserMemorialCubeOptionRequest";
-    case kUserUseNaviFlyingSkillRequest:
-      return "kUserUseNaviFlyingSkillRequest";
-    case kUserChangeSoulCollectionRequest:
-      return "kUserChangeSoulCollectionRequest";
-    case kUserSelectSoulSkillUpRequest:
-      return "kUserSelectSoulSkillUpRequest";
-    case kUserAbilityUpRequest:
-      return "kUserAbilityUpRequest";
-    case kUserAbilityMassUpRequest:
-      return "kUserAbilityMassUpRequest";
-    case kUserDotHeal:
-      return "kUserDotHeal";
-    case kUserChangeStatRequest:
-      return "kUserChangeStatRequest";
-    case kUserChangeStatRequestByItemOption:
-      return "kUserChangeStatRequestByItemOption";
-    case kSetSonOfLinkedSkillRequest:
-      return "kSetSonOfLinkedSkillRequest";
-    case kUserSkillUpRequest:
-      return "kUserSkillUpRequest";
-    case kUserSkillUseRequest:
-      return "kUserSkillUseRequest";
-    case kUserSkillCancelRequest:
-      return "kUserSkillCancelRequest";
-    case kUserSkillPrepareRequest:
-      return "kUserSkillPrepareRequest";
-    case kUserDropMoneyRequest:
-      return "kUserDropMoneyRequest";
-    case kUnknownUIUserInfo233:
-      return "kUnknownUIUserInfo233";
-    case kUserCharacterInfoRequest:
-      return "kUserCharacterInfoRequest";
-    case kUnknownCtrlPetSlot236:
-      return "kUnknownCtrlPetSlot236";
-    case kUnknown237:
-      return "kUnknown237";
-    case kUnknown238:
-      return "kUnknown238";
-    case kUnknown239:
-      return "kUnknown239";
-    case kUnknown240:
-      return "kUnknown240";
-    case kUnknown241:
-      return "kUnknown241";
-    case kUserRegisterPetAutoBuffRequest:
-      return "kUserRegisterPetAutoBuffRequest";
-    case kUserTemporaryStatUpdateRequest:
-      return "kUserTemporaryStatUpdateRequest";
-    case kUserPortalScriptRequest:
-      return "kUserPortalScriptRequest";
-    case kUserPortalTeleportRequest:
-      return "kUserPortalTeleportRequest";
-    case kUserCallingTeleportRequest:
-      return "kUserCallingTeleportRequest";
-    case kUserMapTransferRequest:
-      return "kUserMapTransferRequest";
-    case kUnknownUIAntiMacro251:
-      return "kUnknownUIAntiMacro251";
-    case kUserClaimRequest:
-      return "kUserClaimRequest";
-    case kUserQuestRequest:
-      return "kUserQuestRequest";
-    case kUserMedalReissueRequest:
-      return "kUserMedalReissueRequest";
-    case kUserCalcDamageStatSetRequest:
-      return "kUserCalcDamageStatSetRequest";
-    case kUserB2BodyRequest:
-      return "kUserB2BodyRequest";
-    case kUserThrowGrenade:
-      return "kUserThrowGrenade";
-    case kUserDestroyGrenade:
-      return "kUserDestroyGrenade";
-    case kUserCreateAuraByGrenade:
-      return "kUserCreateAuraByGrenade";
-    case kUserSetMoveGrenade:
-      return "kUserSetMoveGrenade";
-    case kUserMacroSysDataModified:
-      return "kUserMacroSysDataModified";
-    case kUserSelectNpcItemUseRequest:
-      return "kUserSelectNpcItemUseRequest";
-    case kUserLotteryItemUseRequest:
-      return "kUserLotteryItemUseRequest";
-    case kUserRouletteStartRequest:
-      return "kUserRouletteStartRequest";
-    case kUserRouletteResultRequest:
-      return "kUserRouletteResultRequest";
-    case kUserItemMakeRequest:
-      return "kUserItemMakeRequest";
-    case kUnknown267:
-      return "kUnknown267";
-    case kUnknown268:
-      return "kUnknown268";
-    case kUnknown269:
-      return "kUnknown269";
-    case kUnknownRepairDurabilityDlg270:
-      return "kUnknownRepairDurabilityDlg270";
-    case kUnknownRepairDurabilityDlg271:
-      return "kUnknownRepairDurabilityDlg271";
-    case kUserClientTimerEndRequest:
-      return "kUserClientTimerEndRequest";
-    case kUserClientResolutionResult:
-      return "kUserClientResolutionResult";
-    case kUserFollowCharacterRequest:
-      return "kUserFollowCharacterRequest";
-    case kUserFollowCharacterWithdraw:
-      return "kUserFollowCharacterWithdraw";
-    case kUserSelectPQReward:
-      return "kUserSelectPQReward";
-    case kUserRequestPQReward:
-      return "kUserRequestPQReward";
-    case kSetPassenserResult:
-      return "kSetPassenserResult";
-    case kUnknown281:
-      return "kUnknown281";
-    case kUnknownUserLocal282:
-      return "kUnknownUserLocal282";
-    case kUnknown283:
-      return "kUnknown283";
-    case kUnknown285:
-      return "kUnknown285";
-    case kUserRequestCreateItemPot:
-      return "kUserRequestCreateItemPot";
-    case kUserRequestRemoveItemPot:
-      return "kUserRequestRemoveItemPot";
-    case kUserRequestIncItemPotLifeSatiety:
-      return "kUserRequestIncItemPotLifeSatiety";
-    case kUserRequestCureItemPotLifeSick:
-      return "kUserRequestCureItemPotLifeSick";
-    case kUserRequestComplateToItemPot:
-      return "kUserRequestComplateToItemPot";
-    case kUserRequestRespawn:
-      return "kUserRequestRespawn";
-    case kUserConsumeHairItemUseRequest:
-      return "kUserConsumeHairItemUseRequest";
-    case kUserForceAtomCollision:
-      return "kUserForceAtomCollision";
-    case kUserDebuffObjCollision:
-      return "kUserDebuffObjCollision";
-    case kUserUpdateLapidification:
-      return "kUserUpdateLapidification";
-    case kUserRequestCharacterPotentialSkillRandSet:
-      return "kUserRequestCharacterPotentialSkillRandSet";
-    case kUserRequestCharacterPotentialSkillRandSetUI:
-      return "kUserRequestCharacterPotentialSkillRandSetUI";
-    case kUserProtectBuffOnDieItemRequest:
-      return "kUserProtectBuffOnDieItemRequest";
-    case kUserKeyDownAreaMoving:
-      return "kUserKeyDownAreaMoving";
-    case kUserCheckWeddingExRequest:
-      return "kUserCheckWeddingExRequest";
-    case kUserCatchDebuffCollision:
-      return "kUserCatchDebuffCollision";
-    case kUserAffectedAreaCreated:
-      return "kUserAffectedAreaCreated";
-    case kUserAffectedAreaRemoved:
-      return "kUserAffectedAreaRemoved";
-    case kUnknown306:
-      return "kUnknown306";
-    case kUnknown309:
-      return "kUnknown309";
-    case kUnknown310:
-      return "kUnknown310";
-    case kUnknownUserZeroSub311:
-      return "kUnknownUserZeroSub311";
-    case kUnknownField_FPSMode312:
-      return "kUnknownField_FPSMode312";
-    case kUserLuckyItemUseRequest:
-      return "kUserLuckyItemUseRequest";
-    case kUnknownField314:
-      return "kUnknownField314";
-    case kBroadcastMsg:
-      return "kBroadcastMsg";
-    case kGroupMessage:
-      return "kGroupMessage";
-    case kFieldUniverseMessage:
-      return "kFieldUniverseMessage";
-    case kWhisper:
-      return "kWhisper";
-    case kUnknownUIStatusBar319:
-      return "kUnknownUIStatusBar319";
-    case kMessenger:
-      return "kMessenger";
-    case kMiniRoom:
-      return "kMiniRoom";
-    case kPartyRequest:
-      return "kPartyRequest";
-    case kPartyResult:
-      return "kPartyResult";
-    case kPartyInvitableSet:
-      return "kPartyInvitableSet";
-    case kExpeditionRequest:
-      return "kExpeditionRequest";
-    case kPartyAdverRequest:
-      return "kPartyAdverRequest";
-    case kGuildRequest:
-      return "kGuildRequest";
-    case kGuildResult:
-      return "kGuildResult";
-    case kGuildJoinRequest:
-      return "kGuildJoinRequest";
-    case kGuildJoinCancelRequest:
-      return "kGuildJoinCancelRequest";
-    case kGuildJoinAccept:
-      return "kGuildJoinAccept";
-    case kGuildJoinReject:
-      return "kGuildJoinReject";
-    case kGuildContentRankRequest:
-      return "kGuildContentRankRequest";
-    case kTowerRankRequest:
-      return "kTowerRankRequest";
-    case kAdmin:
-      return "kAdmin";
-    case kLog:
-      return "kLog";
-    case kFriendRequest:
-      return "kFriendRequest";
-    case kStarFriendRequest:
-      return "kStarFriendRequest";
-    case kUnknown340:
-      return "kUnknown340";
-    case kUnknownMemoListDlg341:
-      return "kUnknownMemoListDlg341";
-    case kUnknown343:
-      return "kUnknown343";
-    case kEnterOpenGateRequest:
-      return "kEnterOpenGateRequest";
-    case kSlideRequest:
-      return "kSlideRequest";
-    case kFuncKeyMappedModified:
-      return "kFuncKeyMappedModified";
-    case kRPSGame:
-      return "kRPSGame";
-    case kGSRPSGame:
-      return "kGSRPSGame";
-    case kStarPlanetGSRPSGame:
-      return "kStarPlanetGSRPSGame";
-    case kGSRPSForceSelect:
-      return "kGSRPSForceSelect";
-    case kMarriageRequest:
-      return "kMarriageRequest";
-    case kWeddingWishListRequest:
-      return "kWeddingWishListRequest";
-    case kUnknown354:
-      return "kUnknown354";
-    case kUnknownUIMiniMap355:
-      return "kUnknownUIMiniMap355";
-    case kAllianceRequest:
-      return "kAllianceRequest";
-    case kAllianceResult:
-      return "kAllianceResult";
-    case kUnknownWvsContext358:
-      return "kUnknownWvsContext358";
-    case kUnknown360:
-      return "kUnknown360";
-    case kFamilyJoinResult:
-      return "kFamilyJoinResult";
-    case kFamilySummonResult:
-      return "kFamilySummonResult";
-    case kUnknown368:
-      return "kUnknown368";
-    case kUnknown369:
-      return "kUnknown369";
-    case kUnknown370:
-      return "kUnknown370";
-    case kUnknown371:
-      return "kUnknown371";
-    case kUnknownWvsContext372:
-      return "kUnknownWvsContext372";
-    case kUnknownWvsContext373:
-      return "kUnknownWvsContext373";
-    case kUnknown375:
-      return "kUnknown375";
-    case kUnknown376:
-      return "kUnknown376";
-    case kUnknown377:
-      return "kUnknown377";
-    case kUnknown378:
-      return "kUnknown378";
-    case kUnknown379:
-      return "kUnknown379";
-    case kUnknown380:
-      return "kUnknown380";
-    case kUnknown381:
-      return "kUnknown381";
-    case kUnknownUserLocal382:
-      return "kUnknownUserLocal382";
-    case kUnknown383:
-      return "kUnknown383";
-    case kRequestSetBlessOfDarkness:
-      return "kRequestSetBlessOfDarkness";
-    case kRequestSetHpBaseDamage:
-      return "kRequestSetHpBaseDamage";
-    case kMobCrcKeyChangedReply:
-      return "kMobCrcKeyChangedReply";
-    case kMakingSkillRequest:
-      return "kMakingSkillRequest";
-    case kBroadcastEffectToSplit:
-      return "kBroadcastEffectToSplit";
-    case kBroadcastOneTimeActionToSplit:
-      return "kBroadcastOneTimeActionToSplit";
-    case kUnknown390:
-      return "kUnknown390";
-    case kMicroBuffEndTime:
-      return "kMicroBuffEndTime";
-    case kRequestSessionValue:
-      return "kRequestSessionValue";
-    case kUserTransferFreeMarketRequest:
-      return "kUserTransferFreeMarketRequest";
-    case kUserRequestSetStealSkillSlot:
-      return "kUserRequestSetStealSkillSlot";
-    case kUserRequestStealSkillMemory:
-      return "kUserRequestStealSkillMemory";
-    case kUserRequestStealSkillList:
-      return "kUserRequestStealSkillList";
-    case kUnknown399:
-      return "kUnknown399";
-    case kResetCrossHunterAlert:
-      return "kResetCrossHunterAlert";
-    case kCrossHunterCompleteRequest:
-      return "kCrossHunterCompleteRequest";
-    case kCrossHunterShopRequest:
-      return "kCrossHunterShopRequest";
-    case kUserEquipSlotLevelMinusItemUseRequest:
-      return "kUserEquipSlotLevelMinusItemUseRequest";
-    case kBoardGameRequest:
-      return "kBoardGameRequest";
-    case kUserRequestFlyingSwordStart:
-      return "kUserRequestFlyingSwordStart";
-    case kBingoRequest:
-      return "kBingoRequest";
-    case kBingoCassandraRequest:
-      return "kBingoCassandraRequest";
-    case kActionBarRequest:
-      return "kActionBarRequest";
-    case kUserRequestSetOffTrinity:
-      return "kUserRequestSetOffTrinity";
-    case kMesoRangerRequest:
-      return "kMesoRangerRequest";
-    case kUserRequestSetSmashCount:
-      return "kUserRequestSetSmashCount";
-    case kUserHyperSkillUpRequest:
-      return "kUserHyperSkillUpRequest";
-    case kUserHyperSkillResetRequset:
-      return "kUserHyperSkillResetRequset";
-    case kUnknownWvsContext415:
-      return "kUnknownWvsContext415";
-    case kUnknownUIEntry416:
-      return "kUnknownUIEntry416";
-    case kUnknown417:
-      return "kUnknown417";
-    case kUserReturnEffectResponse:
-      return "kUserReturnEffectResponse";
-    case kGetServerTime:
-      return "kGetServerTime";
-    case kGetCharacterPosition:
-      return "kGetCharacterPosition";
-    case kUserRequestChangeMobZoneState:
-      return "kUserRequestChangeMobZoneState";
-    case kEvolvingRequest:
-      return "kEvolvingRequest";
-    case kUserMixerRequest:
-      return "kUserMixerRequest";
-    case kSummonEventReward:
-      return "kSummonEventReward";
-    case kMysticFieldMove:
-      return "kMysticFieldMove";
-    case kYutGameRequest:
-      return "kYutGameRequest";
-    case kUserJewelCraftRequest:
-      return "kUserJewelCraftRequest";
-    case kUnknown428:
-      return "kUnknown428";
-    case kValuePackRequest:
-      return "kValuePackRequest";
-    case kWaitQueueRequest:
-      return "kWaitQueueRequest";
-    case kUnknown432:
-      return "kUnknown432";
-    case kUnknown433:
-      return "kUnknown433";
-    case kGetRewardRequest:
-      return "kGetRewardRequest";
-    case kMapleStyleBonusRequest:
-      return "kMapleStyleBonusRequest";
-    case kMapleStyleAdviceRequest:
-      return "kMapleStyleAdviceRequest";
-    case kMapleStyleSetScoreRequest:
-      return "kMapleStyleSetScoreRequest";
-    case kMentoring:
-      return "kMentoring";
-    case kGetLotteryResult:
-      return "kGetLotteryResult";
-    case kRootabyssEnterRequest:
-      return "kRootabyssEnterRequest";
-    case kUserSetItemAction:
-      return "kUserSetItemAction";
-    case kUserSetBitsCase:
-      return "kUserSetBitsCase";
-    case kUnknownUIAntiMacroLoginSvr444:
-      return "kUnknownUIAntiMacroLoginSvr444";
-    case kUnknown445:
-      return "kUnknown445";
-    case kTimeGateRequest:
-      return "kTimeGateRequest";
-    case kUserSelectAndroid:
-      return "kUserSelectAndroid";
-    case kUserCompleteNpcSpeech:
-      return "kUserCompleteNpcSpeech";
-    case kUserCompleteAnotherUserCheck:
-      return "kUserCompleteAnotherUserCheck";
-    case kUnknown451:
-      return "kUnknown451";
-    case kUnknown452:
-      return "kUnknown452";
-    case kUserDamageOnFallingCheck:
-      return "kUserDamageOnFallingCheck";
-    case kUserCompletePersonalShopBuyCheck:
-      return "kUserCompletePersonalShopBuyCheck";
-    case kUnknown455:
-      return "kUnknown455";
-    case kUnknown456:
-      return "kUnknown456";
-    case kAddAttackReset:
-      return "kAddAttackReset";
-    case kSetEventNameTag:
-      return "kSetEventNameTag";
-    case kUserAffectedAreaRemoveByTime:
-      return "kUserAffectedAreaRemoveByTime";
-    case kRequestFreeChangeJob:
-      return "kRequestFreeChangeJob";
-    case kLibraryStartScript:
-      return "kLibraryStartScript";
-    case kChannelUserCountRequest:
-      return "kChannelUserCountRequest";
-    case kUnknown464:
-      return "kUnknown464";
-    case kUnknown465:
-      return "kUnknown465";
-    case kUnknown466:
-      return "kUnknown466";
-    case kUnknown467:
-      return "kUnknown467";
-    case kUnknown468:
-      return "kUnknown468";
-    case kUnknown469:
-      return "kUnknown469";
-    case kUnknown470:
-      return "kUnknown470";
-    case kUnknownUserLocal471:
-      return "kUnknownUserLocal471";
-    case kUnknown472:
-      return "kUnknown472";
-    case kUnknown473:
-      return "kUnknown473";
-    case kUnknownUserLocal474:
-      return "kUnknownUserLocal474";
-    case kSoulDungeonSys:
-      return "kSoulDungeonSys";
-    case kUserCoordinationContestRequest:
-      return "kUserCoordinationContestRequest";
-    case kUserSoulEffectRequest:
-      return "kUserSoulEffectRequest";
-    case kUserSpinOffNewModifyRequest:
-      return "kUserSpinOffNewModifyRequest";
-    case kUnknownUISpinOffChapter479:
-      return "kUnknownUISpinOffChapter479";
-    case kUnknownTabBlackList480:
-      return "kUnknownTabBlackList480";
-    case kUnknown481:
-      return "kUnknown481";
-    case kUnknownUIBlockbuster482:
-      return "kUnknownUIBlockbuster482";
-    case kUnknown483:
-      return "kUnknown483";
-    case kUnknown485:
-      return "kUnknown485";
-    case kPetAction:
-      return "kPetAction";
-    case kPetInteractionRequest:
-      return "kPetInteractionRequest";
-    case kPetDropPickUpRequest:
-      return "kPetDropPickUpRequest";
-    case kPetStatChangeItemUseRequest:
-      return "kPetStatChangeItemUseRequest";
-    case kPetUpdateExceptionListRequest:
-      return "kPetUpdateExceptionListRequest";
-    case kPetFoodItemUseRequest:
-      return "kPetFoodItemUseRequest";
-    case kPetOpenShop:
-      return "kPetOpenShop";
-    case kUnknown495:
-      return "kUnknown495";
-    case kSkillPetAction:
-      return "kSkillPetAction";
-    case kUnknown497:
-      return "kUnknown497";
-    case kUnknown502:
-      return "kUnknown502";
-    case kUnknown503:
-      return "kUnknown503";
-    case kSummonedHit:
-      return "kSummonedHit";
-    case kSummonedSkill:
-      return "kSummonedSkill";
-    case kRemove:
-      return "kRemove";
-    case kSummonedAttackPvP:
-      return "kSummonedAttackPvP";
-    case kUnknown508:
-      return "kUnknown508";
-    case kUnknown509:
-      return "kUnknown509";
-    case kUnknown512:
-      return "kUnknown512";
-    case kUnknownUserLocal513:
-      return "kUnknownUserLocal513";
-    case kUnknown516:
-      return "kUnknown516";
-    case kAndroidActionSet:
-      return "kAndroidActionSet";
-    case kUnknown520:
-      return "kUnknown520";
-    case kFoxManActionSetUseRequest:
-      return "kFoxManActionSetUseRequest";
-    case kUnknown524:
-      return "kUnknown524";
-    case kUnknown525:
-      return "kUnknown525";
-    case kUnknown526:
-      return "kUnknown526";
-    case kUnknown527:
-      return "kUnknown527";
-    case kQuickslotKeyMappedModified:
-      return "kQuickslotKeyMappedModified";
-    case kPassiveskillInfoUpdate:
-      return "kPassiveskillInfoUpdate";
-    case kUnknown531:
-      return "kUnknown531";
-    case kUnknown532:
-      return "kUnknown532";
-    case kUnknownUserLocal533:
-      return "kUnknownUserLocal533";
-    case kUnknownUserLocal534:
-      return "kUnknownUserLocal534";
-    case kUnknownUIEgoEquip536:
-      return "kUnknownUIEgoEquip536";
-    case kUnknown537:
-      return "kUnknown537";
-    case kEgoEquipCreateUpgradeItemCostRequest:
-      return "kEgoEquipCreateUpgradeItemCostRequest";
-    case kEgoEquipTalkRequest:
-      return "kEgoEquipTalkRequest";
-    case kEgoEquipCheckUpdateItemRequest:
-      return "kEgoEquipCheckUpdateItemRequest";
-    case kInheritanceInfoRequest:
-      return "kInheritanceInfoRequest";
-    case kInheritanceUpgradeRequest:
-      return "kInheritanceUpgradeRequest";
-    case kMirrorReadingSelectBookRequest:
-      return "kMirrorReadingSelectBookRequest";
-    case kLikePoint:
-      return "kLikePoint";
-    case kUser10thStreamingURLRequest:
-      return "kUser10thStreamingURLRequest";
-    case kUserUpdateMapleTVShowTime:
-      return "kUserUpdateMapleTVShowTime";
-    case kMirrorStudyComplete:
-      return "kMirrorStudyComplete";
-    case kRequestArrowPlaterObj:
-      return "kRequestArrowPlaterObj";
-    case kUnknown550:
-      return "kUnknown550";
-    case kUnknownUIEventLotteryDlg551:
-      return "kUnknownUIEventLotteryDlg551";
-    case kUnknownUIEventLotteryDlg552:
-      return "kUnknownUIEventLotteryDlg552";
-    case kUnknown554:
-      return "kUnknown554";
-    case kUserFieldAttackObjRequestBoarding:
-      return "kUserFieldAttackObjRequestBoarding";
-    case kUserFieldAttackObjRequestGetOff:
-      return "kUserFieldAttackObjRequestGetOff";
-    case kMonsterBattle:
-      return "kMonsterBattle";
-    case kBossArenaMatchRequest:
-      return "kBossArenaMatchRequest";
-    case kMobUserControlSkillQPush:
-      return "kMobUserControlSkillQPush";
-    case kMobUserControlSkillQPop:
-      return "kMobUserControlSkillQPop";
-    case kUnknownField562:
-      return "kUnknownField562";
-    case kUnknownWvsContext564:
-      return "kUnknownWvsContext564";
-    case kAttendanceEventRewardReq:
-      return "kAttendanceEventRewardReq";
-    case kUIAttendanceGhostChangeReq:
-      return "kUIAttendanceGhostChangeReq";
-    case kEventUIReq:
-      return "kEventUIReq";
-    case kAttendanceEventSelectReward:
-      return "kAttendanceEventSelectReward";
-    case kUserSetCustomizeEffect:
-      return "kUserSetCustomizeEffect";
-    case kUserCustomizeEffectItemModify:
-      return "kUserCustomizeEffectItemModify";
-    case kUserGrowthHelperRequest:
-      return "kUserGrowthHelperRequest";
-    case kUnknown572:
-      return "kUnknown572";
-    case kUIMannequinSendMannequinRequest:
-      return "kUIMannequinSendMannequinRequest";
-    case kUserBufferFlyReq:
-      return "kUserBufferFlyReq";
-    case kUserNonTargetForceAtomAttack:
-      return "kUserNonTargetForceAtomAttack";
-    case kUserRunScript:
-      return "kUserRunScript";
-    case kCheckBossPartyByScript:
-      return "kCheckBossPartyByScript";
-    case kSetGoToShineCityWaitField:
-      return "kSetGoToShineCityWaitField";
-    case kSetStarplanetMiniGameCustomizingOption:
-      return "kSetStarplanetMiniGameCustomizingOption";
-    case kStarPlanetTrendShopSetAvatar:
-      return "kStarPlanetTrendShopSetAvatar";
-    case kStarPlanetTrendShopRestoreAvatar:
-      return "kStarPlanetTrendShopRestoreAvatar";
-    case kStarPlanetRequest:
-      return "kStarPlanetRequest";
-    case kUnknown583:
-      return "kUnknown583";
-    case kUnknown584:
-      return "kUnknown584";
-    case kStarPlanetMatchingRegisterReq:
-      return "kStarPlanetMatchingRegisterReq";
-    case kStarPlanetMatchingUnRegisterReq:
-      return "kStarPlanetMatchingUnRegisterReq";
-    case kUnknownUIStarPlanetMatching604:
-      return "kUnknownUIStarPlanetMatching604";
-    case kUnknownUIStarPlanetMatching605:
-      return "kUnknownUIStarPlanetMatching605";
-    case kUnknownUIStarPlanetMatching606:
-      return "kUnknownUIStarPlanetMatching606";
-    case kUnknown610:
-      return "kUnknown610";
-    case kUnknownUIStarPlanetInvitation613:
-      return "kUnknownUIStarPlanetInvitation613";
-    case kUnknown614:
-      return "kUnknown614";
-    case kUserFlameOrbRequest:
-      return "kUserFlameOrbRequest";
-    case kUserSADResultUIClose:
-      return "kUserSADResultUIClose";
-    case kFreeLookChangeRequest:
-      return "kFreeLookChangeRequest";
-    case kFreeLookChangeUIOpenFailed:
-      return "kFreeLookChangeUIOpenFailed";
-    case kUserSmartPhoneCallRequest:
-      return "kUserSmartPhoneCallRequest";
-    case kUserJaguarChangeRequest:
-      return "kUserJaguarChangeRequest";
-    case kFPSLog:
-      return "kFPSLog";
-    case kUnknownUserLocal625:
-      return "kUnknownUserLocal625";
-    case kUnknownPatrolMobMan626:
-      return "kUnknownPatrolMobMan626";
-    case kUnknownWorldMapDlg627:
-      return "kUnknownWorldMapDlg627";
-    case kUnknownUserLocal628:
-      return "kUnknownUserLocal628";
-    case kUnknown629:
-      return "kUnknown629";
-    case kUnknown630:
-      return "kUnknown630";
-    case kUnknown631:
-      return "kUnknown631";
-    case kUnknown632:
-      return "kUnknown632";
-    case kUnknown634:
-      return "kUnknown634";
-    case kUnknown635:
-      return "kUnknown635";
-    case kUnknown636:
-      return "kUnknown636";
-    case kUnknownMob641:
-      return "kUnknownMob641";
-    case kUnknown642:
-      return "kUnknown642";
-    case kUnknown643:
-      return "kUnknown643";
-    case kUnknown644:
-      return "kUnknown644";
-    case kUnknown645:
-      return "kUnknown645";
-    case kUnknown646:
-      return "kUnknown646";
-    case kUnknown647:
-      return "kUnknown647";
-    case kMobAttackMob:
-      return "kMobAttackMob";
-    case kMobSkillDelayEnd:
-      return "kMobSkillDelayEnd";
-    case kMobTimeBombEnd:
-      return "kMobTimeBombEnd";
-    case kMobEscortCollision:
-      return "kMobEscortCollision";
-    case kMobRequestEscortInfo:
-      return "kMobRequestEscortInfo";
-    case kMobEscortStopEndRequest:
-      return "kMobEscortStopEndRequest";
-    case kMobAreaAttackDisease:
-      return "kMobAreaAttackDisease";
-    case kMobExplosionStart:
-      return "kMobExplosionStart";
-    case kMobLiftingEnd:
-      return "kMobLiftingEnd";
-    case kMobUpdateFixedMoveDir:
-      return "kMobUpdateFixedMoveDir";
-    case kMobCreateFireWalk:
-      return "kMobCreateFireWalk";
-    case kMobAfterDeadRequest:
-      return "kMobAfterDeadRequest";
-    case kMobDamageShareInfo:
-      return "kMobDamageShareInfo";
-    case kMobCreateAffectedArea:
-      return "kMobCreateAffectedArea";
-    case kUnknown664:
-      return "kUnknown664";
-    case kUnknown665:
-      return "kUnknown665";
-    case kReactorHit:
-      return "kReactorHit";
-    case kReactorClick:
-      return "kReactorClick";
-    case kReactorRectInMob:
-      return "kReactorRectInMob";
-    case kReactorOnKey:
-      return "kReactorOnKey";
-    case kUnknown677:
-      return "kUnknown677";
-    case kUnknown680:
-      return "kUnknown680";
-    case kEventStart:
-      return "kEventStart";
-    case kSnowBallHit:
-      return "kSnowBallHit";
-    case kUnknown685:
-      return "kUnknown685";
-    case kUnknown686:
-      return "kUnknown686";
-    case kUnknown687:
-      return "kUnknown687";
-    case kUnknown688:
-      return "kUnknown688";
-    case kUnknownUIMonsterCarnival691:
-      return "kUnknownUIMonsterCarnival691";
-    case kUnknownUIFieldItemInventory694:
-      return "kUnknownUIFieldItemInventory694";
-    case kUnknown696:
-      return "kUnknown696";
-    case kInvitePartyMatch:
-      return "kInvitePartyMatch";
-    case kUnknown699:
-      return "kUnknown699";
-    case kUnknown700:
-      return "kUnknown700";
-    case kUnknownTabPartySearch701:
-      return "kUnknownTabPartySearch701";
-    case kUnknown702:
-      return "kUnknown702";
-    case kUnknown703:
-      return "kUnknown703";
-    case kUnknownStage705:
-      return "kUnknownStage705";
-    case kUnknownField706:
-      return "kUnknownField706";
-    case kUnknownUserLocal707:
-      return "kUnknownUserLocal707";
-    case kUnknownUserLocal708:
-      return "kUnknownUserLocal708";
-    case kUnknown710:
-      return "kUnknown710";
-    case kRuneStoneUseReq:
-      return "kRuneStoneUseReq";
-    case kRuneStoneSkillReq:
-      return "kRuneStoneSkillReq";
-    case kObtacleAtomCollision:
-      return "kObtacleAtomCollision";
-    case kTimerGaugeTimeout:
-      return "kTimerGaugeTimeout";
-    case kFallingCatcherHackCheck:
-      return "kFallingCatcherHackCheck";
-    case kCookGameRequest:
-      return "kCookGameRequest";
-    case kFPSModeExitRequest:
-      return "kFPSModeExitRequest";
-    case kUnknown718:
-      return "kUnknown718";
-    case kUnknown719:
-      return "kUnknown719";
-    case kRhythmGameHitNote:
-      return "kRhythmGameHitNote";
-    case kRhythmGameStartRegion:
-      return "kRhythmGameStartRegion";
-    case kRhythmGameEndRegion:
-      return "kRhythmGameEndRegion";
-    case kUnknown724:
-      return "kUnknown724";
-    case kUnknown725:
-      return "kUnknown725";
-    case kUnknown726:
-      return "kUnknown726";
-    case kUnknown727:
-      return "kUnknown727";
-    case kUnknown728:
-      return "kUnknown728";
-    case kUnknown731:
-      return "kUnknown731";
-    case kUnknown732:
-      return "kUnknown732";
-    case kUnknown735:
-      return "kUnknown735";
-    case kUnknown737:
-      return "kUnknown737";
-    case kPiranhaPrepare:
-      return "kPiranhaPrepare";
-    case kUnknown741:
-      return "kUnknown741";
-    case kUnknown742:
-      return "kUnknown742";
-    case kUnknown743:
-      return "kUnknown743";
-    case kUnknownField_FallingStone746:
-      return "kUnknownField_FallingStone746";
-    case kFallingStoneHpInfo:
-      return "kFallingStoneHpInfo";
-    case kFallingStonePrepare:
-      return "kFallingStonePrepare";
-    case kBattleFieldDamage:
-      return "kBattleFieldDamage";
-    case kUnknownUIBossArenaSelect754:
-      return "kUnknownUIBossArenaSelect754";
-    case kBossArenaSelectDifficulty:
-      return "kBossArenaSelectDifficulty";
-    case kBossArenaSelectConfirm:
-      return "kBossArenaSelectConfirm";
-    case kUnknown760:
-      return "kUnknown760";
-    case kFieldAttackObjPushAct:
-      return "kFieldAttackObjPushAct";
-    case kUnknown763:
-      return "kUnknown763";
-    case kSoulItemUse:
-      return "kSoulItemUse";
-    case kSoulItemUseVote:
-      return "kSoulItemUseVote";
-    case kSoulDungeonSummonSoulBoss:
-      return "kSoulDungeonSummonSoulBoss";
-    case kSpaceMoonRabbitDamage:
-      return "kSpaceMoonRabbitDamage";
-    case kUnknown774:
-      return "kUnknown774";
-    case kUnknown775:
-      return "kUnknown775";
-    case kUnknown778:
-      return "kUnknown778";
-    case kUnknown779:
-      return "kUnknown779";
-    case kUnknown781:
-      return "kUnknown781";
-    case kUnknown782:
-      return "kUnknown782";
-    case kHOxQuizSelected:
-      return "kHOxQuizSelected";
-    case kUnknownUIMissionRps788:
-      return "kUnknownUIMissionRps788";
-    case kSPRpsGameAnswer:
-      return "kSPRpsGameAnswer";
-    case kUnknownUIMissionRps790:
-      return "kUnknownUIMissionRps790";
-    case kUnknown793:
-      return "kUnknown793";
-    case kUnknownField794:
-      return "kUnknownField794";
-    case kUnknownField795:
-      return "kUnknownField795";
-    case kUnknown798:
-      return "kUnknown798";
-    case kUnknown799:
-      return "kUnknown799";
-    case kUnknownUIStarPlanetHundredRps800:
-      return "kUnknownUIStarPlanetHundredRps800";
-    case kUnknown801:
-      return "kUnknown801";
-    case kUnknownUIStarPlanetGroupDance802:
-      return "kUnknownUIStarPlanetGroupDance802";
-    case kUnknown804:
-      return "kUnknown804";
-    case kUnknown805:
-      return "kUnknown805";
-    case kUnknown807:
-      return "kUnknown807";
-    case kCommerciOutRequest:
-      return "kCommerciOutRequest";
-    case kUnknown809:
-      return "kUnknown809";
-    case kUnknown812:
-      return "kUnknown812";
-    case kUnknown813:
-      return "kUnknown813";
-    case kUnknown815:
-      return "kUnknown815";
-    case kUnknownWvsApp820:
-      return "kUnknownWvsApp820";
-    case kUnknown821:
-      return "kUnknown821";
-    case kUnknown822:
-      return "kUnknown822";
-    case kUnknown824:
-      return "kUnknown824";
-    case kUnknown825:
-      return "kUnknown825";
-    case kUnknown826:
-      return "kUnknown826";
-    case kUnknown827:
-      return "kUnknown827";
-    case kUnknown828:
-      return "kUnknown828";
-    case kUnknown829:
-      return "kUnknown829";
-    case kUnknown830:
-      return "kUnknown830";
-    case kUnknown835:
-      return "kUnknown835";
-    case kUnknown836:
-      return "kUnknown836";
-    case kUnknown837:
-      return "kUnknown837";
-    case kUnknown838:
-      return "kUnknown838";
-    case kRequestClassCompetitionAuthKey:
-      return "kRequestClassCompetitionAuthKey";
-    case kRequestWebBoardAuthKey:
-      return "kRequestWebBoardAuthKey";
-    case kIronBoxEvent:
-      return "kIronBoxEvent";
-    case kGoldHammerRequest:
-      return "kGoldHammerRequest";
-    case kUnknownUIGoldHammer848:
-      return "kUnknownUIGoldHammer848";
-    case kUnknown849:
-      return "kUnknown849";
-    case kUnknownUIBattleRecord852:
-      return "kUnknownUIBattleRecord852";
-    case kInsertFarmObject:
-      return "kInsertFarmObject";
-    case kDeleteFarmObject:
-      return "kDeleteFarmObject";
-    case kInsertFarmTile:
-      return "kInsertFarmTile";
-    case kDeleteFarmTile:
-      return "kDeleteFarmTile";
-    case kTransferFarmField:
-      return "kTransferFarmField";
-    case kBuyFarmObject:
-      return "kBuyFarmObject";
-    case kSelFarmObject:
-      return "kSelFarmObject";
-    case kMyHouseUpgrade:
-      return "kMyHouseUpgrade";
-    case kFarmAdminCommand:
-      return "kFarmAdminCommand";
-    case kRequestQuestComplete:
-      return "kRequestQuestComplete";
-    case kCheckFarmName:
-      return "kCheckFarmName";
-    case kRequestInteractObject:
-      return "kRequestInteractObject";
-    case kRequestConsumeObject:
-      return "kRequestConsumeObject";
-    case kRequestClickNpc:
-      return "kRequestClickNpc";
-    case kRequestRandomFarm:
-      return "kRequestRandomFarm";
-    case kRequestFarmVisit:
-      return "kRequestFarmVisit";
-    case kRequestAddFarmFriend:
-      return "kRequestAddFarmFriend";
-    case kFarmInGameFriendRequest:
-      return "kFarmInGameFriendRequest";
-    case kRequestDeleteFarmFriend:
-      return "kRequestDeleteFarmFriend";
-    case kRequestAddBlackList:
-      return "kRequestAddBlackList";
-    case kRequestDeleteBlackList:
-      return "kRequestDeleteBlackList";
-    case kRequestFarmInfoUI:
-      return "kRequestFarmInfoUI";
-    case kCheckFarmNameByConsume:
-      return "kCheckFarmNameByConsume";
-    case kRequestAutoHarvest:
-      return "kRequestAutoHarvest";
-    case kRequestSoulRecharge:
-      return "kRequestSoulRecharge";
-    case kRequestTranferFarmByName:
-      return "kRequestTranferFarmByName";
-    case kMyFarmMonsterRequest:
-      return "kMyFarmMonsterRequest";
-    case kFarmMonsterCombine:
-      return "kFarmMonsterCombine";
-    case kFarmMonsterSetNameRequest:
-      return "kFarmMonsterSetNameRequest";
-    case kFarmMonsterCare:
-      return "kFarmMonsterCare";
-    case kFarmMonsterPlay:
-      return "kFarmMonsterPlay";
-    case kFarmMonsterRelease:
-      return "kFarmMonsterRelease";
-    case kFarmMonsterSearchRequest:
-      return "kFarmMonsterSearchRequest";
-    case kFarmMonsterPosRecode:
-      return "kFarmMonsterPosRecode";
-    case kFarmMonsterLockerRequest:
-      return "kFarmMonsterLockerRequest";
-    case kFarmMonsterLifeExtend:
-      return "kFarmMonsterLifeExtend";
-    case kPhotoUpdate:
-      return "kPhotoUpdate";
-    case kPhotoGetRequest:
-      return "kPhotoGetRequest";
-    case kMyHomeSendNoticeRequest:
-      return "kMyHomeSendNoticeRequest";
-    case kMyHomeLoadMainLogRequest:
-      return "kMyHomeLoadMainLogRequest";
-    case kMyHomeDeleteLogRequest:
-      return "kMyHomeDeleteLogRequest";
-    case kFarmWhisper:
-      return "kFarmWhisper";
-    case kFarmGroupMessage:
-      return "kFarmGroupMessage";
-    case kRequestFarmFriendRecommend:
-      return "kRequestFarmFriendRecommend";
-    case kFarmRequestInGameInfoSet:
-      return "kFarmRequestInGameInfoSet";
-    case kFarmRequestInGameInfoMod:
-      return "kFarmRequestInGameInfoMod";
-    case kRequestFarmFriendInfo:
-      return "kRequestFarmFriendInfo";
-    case kUnknown903:
-      return "kUnknown903";
-    case kUnknown910:
-      return "kUnknown910";
-    case kUnknown911:
-      return "kUnknown911";
-    case kUnknown912:
-      return "kUnknown912";
-    case kUnknown917:
-      return "kUnknown917";
-    case kUnknown918:
-      return "kUnknown918";
-    case kUnknown919:
-      return "kUnknown919";
-    case kUnknown920:
-      return "kUnknown920";
-    case kUnknown922:
-      return "kUnknown922";
-    case kCommerciWarp:
-      return "kCommerciWarp";
-    case kUnknown924:
-      return "kUnknown924";
-    case kUnknown925:
-      return "kUnknown925";
-    case kUnknown926:
-      return "kUnknown926";
-    case kUnknown927:
-      return "kUnknown927";
-    case kUnknown928:
-      return "kUnknown928";
-    case kUnknownWvsContext2147483647:
-      return "kUnknownWvsContext2147483647";
-  }
-  return {};
+  const auto* found = std::ranges::lower_bound(kClientOpcodeNames, opcode, {},
+                                               &ClientOpcodeName::opcode);
+  return found != kClientOpcodeNames.end() && found->opcode == opcode
+             ? found->name
+             : std::string_view{};
 }
 
+namespace {
+
+struct ServerOpcodeName {
+  opcode::Server opcode;
+  std::string_view name;
+};
+
+constexpr std::array<ServerOpcodeName, 1101> kServerOpcodeNames = {{
+    ServerOpcodeName{.opcode = opcode::Server::kCheckPasswordResult,
+                     .name = "kCheckPasswordResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownLogin1,
+                     .name = "kUnknownLogin1"},
+    ServerOpcodeName{.opcode = opcode::Server::kAccountInfoResult,
+                     .name = "kAccountInfoResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kCreateMapleAccountResult,
+                     .name = "kCreateMapleAccountResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kCheckUserLimitResult,
+                     .name = "kCheckUserLimitResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kSetAccountResult,
+                     .name = "kSetAccountResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kConfirmEULAResult,
+                     .name = "kConfirmEULAResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kCheckPinCodeResult,
+                     .name = "kCheckPinCodeResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kUpdatePinCodeResult,
+                     .name = "kUpdatePinCodeResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kWorldInformation,
+                     .name = "kWorldInformation"},
+    ServerOpcodeName{.opcode = opcode::Server::kSelectWorldResult,
+                     .name = "kSelectWorldResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kSelectCharacterResult,
+                     .name = "kSelectCharacterResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kCheckDuplicatedIDResult,
+                     .name = "kCheckDuplicatedIDResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kCreateNewCharacterResult,
+                     .name = "kCreateNewCharacterResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kDeleteCharacterResult,
+                     .name = "kDeleteCharacterResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kReservedDeleteCharacterResult,
+                     .name = "kReservedDeleteCharacterResult"},
+    ServerOpcodeName{
+        .opcode = opcode::Server::kReservedDeleteCharacterCancelResult,
+        .name = "kReservedDeleteCharacterCancelResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kSetCharacterID,
+                     .name = "kSetCharacterID"},
+    ServerOpcodeName{.opcode = opcode::Server::kMigrateCommand,
+                     .name = "kMigrateCommand"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownSocket19,
+                     .name = "kUnknownSocket19"},
+    ServerOpcodeName{.opcode = opcode::Server::kAuthenCodeChanged,
+                     .name = "kAuthenCodeChanged"},
+    ServerOpcodeName{.opcode = opcode::Server::kAuthenMessage,
+                     .name = "kAuthenMessage"},
+    ServerOpcodeName{.opcode = opcode::Server::kSecurityPacket,
+                     .name = "kSecurityPacket"},
+    ServerOpcodeName{.opcode = opcode::Server::kPrivateServerAuth,
+                     .name = "kPrivateServerAuth"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownLogin24,
+                     .name = "kUnknownLogin24"},
+    ServerOpcodeName{.opcode = opcode::Server::kChangeSPWResult,
+                     .name = "kChangeSPWResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kCheckCrcResult,
+                     .name = "kCheckCrcResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kLatestConnectedWorld,
+                     .name = "kLatestConnectedWorld"},
+    ServerOpcodeName{.opcode = opcode::Server::kRecommendWorldMessage,
+                     .name = "kRecommendWorldMessage"},
+    ServerOpcodeName{.opcode = opcode::Server::kAlbaResult,
+                     .name = "kAlbaResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kNotifyCenterAndGameAreConnected,
+                     .name = "kNotifyCenterAndGameAreConnected"},
+    ServerOpcodeName{.opcode = opcode::Server::kSetPhysicalWorldID,
+                     .name = "kSetPhysicalWorldID"},
+    ServerOpcodeName{.opcode = opcode::Server::kSetClientKey,
+                     .name = "kSetClientKey"},
+    ServerOpcodeName{.opcode = opcode::Server::kAliveReq, .name = "kAliveReq"},
+    ServerOpcodeName{.opcode = opcode::Server::kSetAutoSelectedWorld,
+                     .name = "kSetAutoSelectedWorld"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownLogin36,
+                     .name = "kUnknownLogin36"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownLogin39,
+                     .name = "kUnknownLogin39"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownLogin40,
+                     .name = "kUnknownLogin40"},
+    ServerOpcodeName{.opcode = opcode::Server::kCheckSPWResult,
+                     .name = "kCheckSPWResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kInventoryOperation,
+                     .name = "kInventoryOperation"},
+    ServerOpcodeName{.opcode = opcode::Server::kInventoryGrow,
+                     .name = "kInventoryGrow"},
+    ServerOpcodeName{.opcode = opcode::Server::kStatChanged,
+                     .name = "kStatChanged"},
+    ServerOpcodeName{.opcode = opcode::Server::kTemporaryStatSet,
+                     .name = "kTemporaryStatSet"},
+    ServerOpcodeName{.opcode = opcode::Server::kTemporaryStatReset,
+                     .name = "kTemporaryStatReset"},
+    ServerOpcodeName{.opcode = opcode::Server::kForcedStatSet,
+                     .name = "kForcedStatSet"},
+    ServerOpcodeName{.opcode = opcode::Server::kForcedStatReset,
+                     .name = "kForcedStatReset"},
+    ServerOpcodeName{.opcode = opcode::Server::kChangeSkillRecordResult,
+                     .name = "kChangeSkillRecordResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kChangeStealMemoryResult,
+                     .name = "kChangeStealMemoryResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserDamageOnFallingCheck,
+                     .name = "kUserDamageOnFallingCheck"},
+    ServerOpcodeName{.opcode = opcode::Server::kPersonalShopBuyCheck,
+                     .name = "kPersonalShopBuyCheck"},
+    ServerOpcodeName{.opcode = opcode::Server::kResultStealSkillList,
+                     .name = "kResultStealSkillList"},
+    ServerOpcodeName{.opcode = opcode::Server::kSkillUseResult,
+                     .name = "kSkillUseResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kExclRequest,
+                     .name = "kExclRequest"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownWvs56,
+                     .name = "kUnknownWvs56"},
+    ServerOpcodeName{.opcode = opcode::Server::kGivePopularityResult,
+                     .name = "kGivePopularityResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kMessage, .name = "kMessage"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownWvs59,
+                     .name = "kUnknownWvs59"},
+    ServerOpcodeName{.opcode = opcode::Server::kMemoResult,
+                     .name = "kMemoResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kMapTransferResult,
+                     .name = "kMapTransferResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kAntiMacroResult,
+                     .name = "kAntiMacroResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kAntiMacroBombResult,
+                     .name = "kAntiMacroBombResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kClaimResult,
+                     .name = "kClaimResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kSetClaimSvrAvailableTime,
+                     .name = "kSetClaimSvrAvailableTime"},
+    ServerOpcodeName{.opcode = opcode::Server::kClaimSvrStatusChanged,
+                     .name = "kClaimSvrStatusChanged"},
+    ServerOpcodeName{.opcode = opcode::Server::kStarPlanetUserCount,
+                     .name = "kStarPlanetUserCount"},
+    ServerOpcodeName{.opcode = opcode::Server::kSetTamingMobInfo,
+                     .name = "kSetTamingMobInfo"},
+    ServerOpcodeName{.opcode = opcode::Server::kQuestClear,
+                     .name = "kQuestClear"},
+    ServerOpcodeName{.opcode = opcode::Server::kEntrustedShopCheckResult,
+                     .name = "kEntrustedShopCheckResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kSkillLearnItemResult,
+                     .name = "kSkillLearnItemResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kSkillResetItemResult,
+                     .name = "kSkillResetItemResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kAbilityResetItemResult,
+                     .name = "kAbilityResetItemResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kExpConsumeItemResult,
+                     .name = "kExpConsumeItemResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kPotionPotResult,
+                     .name = "kPotionPotResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownWvs78,
+                     .name = "kUnknownWvs78"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownWvs79,
+                     .name = "kUnknownWvs79"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownWvs80,
+                     .name = "kUnknownWvs80"},
+    ServerOpcodeName{.opcode = opcode::Server::kCharSlotIncResult,
+                     .name = "kCharSlotIncResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kGatherItemResult,
+                     .name = "kGatherItemResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kSortItemResult,
+                     .name = "kSortItemResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kReportUserResult,
+                     .name = "kReportUserResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownWvs87,
+                     .name = "kUnknownWvs87"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownWvs88,
+                     .name = "kUnknownWvs88"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownWvs89,
+                     .name = "kUnknownWvs89"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownWvs90,
+                     .name = "kUnknownWvs90"},
+    ServerOpcodeName{.opcode = opcode::Server::kCharacterInfo,
+                     .name = "kCharacterInfo"},
+    ServerOpcodeName{.opcode = opcode::Server::kPartyResult,
+                     .name = "kPartyResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kPartyMemberCandidateResult,
+                     .name = "kPartyMemberCandidateResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kPartyCandidateResult,
+                     .name = "kPartyCandidateResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kIntrusionFriendCandidateResult,
+                     .name = "kIntrusionFriendCandidateResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kIntrusionLobbyCandidateResult,
+                     .name = "kIntrusionLobbyCandidateResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kExpeditionRequest,
+                     .name = "kExpeditionRequest"},
+    ServerOpcodeName{.opcode = opcode::Server::kExpedtionResult,
+                     .name = "kExpedtionResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kFriendResult,
+                     .name = "kFriendResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kStarFriendResult,
+                     .name = "kStarFriendResult"},
+    ServerOpcodeName{
+        .opcode = opcode::Server::kLoadAccountIDOfCharacterFriendResult,
+        .name = "kLoadAccountIDOfCharacterFriendResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kGuildRequest,
+                     .name = "kGuildRequest"},
+    ServerOpcodeName{.opcode = opcode::Server::kGuildResult,
+                     .name = "kGuildResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kAllianceResult,
+                     .name = "kAllianceResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kTownPortal,
+                     .name = "kTownPortal"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownWvs108,
+                     .name = "kUnknownWvs108"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownWvs109,
+                     .name = "kUnknownWvs109"},
+    ServerOpcodeName{.opcode = opcode::Server::kBroadcastMsg,
+                     .name = "kBroadcastMsg"},
+    ServerOpcodeName{.opcode = opcode::Server::kIncubatorResult,
+                     .name = "kIncubatorResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kIncubatorHotItemResult,
+                     .name = "kIncubatorHotItemResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kShopScannerResult,
+                     .name = "kShopScannerResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kShopLinkResult,
+                     .name = "kShopLinkResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kAuctionResult,
+                     .name = "kAuctionResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kAuctionMessage,
+                     .name = "kAuctionMessage"},
+    ServerOpcodeName{.opcode = opcode::Server::kMarriageRequest,
+                     .name = "kMarriageRequest"},
+    ServerOpcodeName{.opcode = opcode::Server::kMarriageResult,
+                     .name = "kMarriageResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kWeddingGiftResult,
+                     .name = "kWeddingGiftResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kNotifyMarriedPartnerMapTransfer,
+                     .name = "kNotifyMarriedPartnerMapTransfer"},
+    ServerOpcodeName{.opcode = opcode::Server::kCashPetFoodResult,
+                     .name = "kCashPetFoodResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kCashPetPickUpOnOffResult,
+                     .name = "kCashPetPickUpOnOffResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kCashPetSkillSettingResult,
+                     .name = "kCashPetSkillSettingResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kCashLookChangeResult,
+                     .name = "kCashLookChangeResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kCashPetDyeingResult,
+                     .name = "kCashPetDyeingResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kSetWeekEventMessage,
+                     .name = "kSetWeekEventMessage"},
+    ServerOpcodeName{.opcode = opcode::Server::kSetPotionDiscountRate,
+                     .name = "kSetPotionDiscountRate"},
+    ServerOpcodeName{.opcode = opcode::Server::kBridleMobCatchFail,
+                     .name = "kBridleMobCatchFail"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownWvs130,
+                     .name = "kUnknownWvs130"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownWvs131,
+                     .name = "kUnknownWvs131"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownWvs133,
+                     .name = "kUnknownWvs133"},
+    ServerOpcodeName{.opcode = opcode::Server::kMonsterBookSetCard,
+                     .name = "kMonsterBookSetCard"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownWvs135,
+                     .name = "kUnknownWvs135"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownWvs136,
+                     .name = "kUnknownWvs136"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownWvs137,
+                     .name = "kUnknownWvs137"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownWvs138,
+                     .name = "kUnknownWvs138"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownWvs139,
+                     .name = "kUnknownWvs139"},
+    ServerOpcodeName{.opcode = opcode::Server::kMonsterBookSetActivationResult,
+                     .name = "kMonsterBookSetActivationResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownWvs141,
+                     .name = "kUnknownWvs141"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownWvs142,
+                     .name = "kUnknownWvs142"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownWvs143,
+                     .name = "kUnknownWvs143"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownWvs144,
+                     .name = "kUnknownWvs144"},
+    ServerOpcodeName{.opcode = opcode::Server::kWebBoardAuthkeyUpdate,
+                     .name = "kWebBoardAuthkeyUpdate"},
+    ServerOpcodeName{.opcode = opcode::Server::kSessionValue,
+                     .name = "kSessionValue"},
+    ServerOpcodeName{.opcode = opcode::Server::kPartyValue,
+                     .name = "kPartyValue"},
+    ServerOpcodeName{.opcode = opcode::Server::kFieldSetVariable,
+                     .name = "kFieldSetVariable"},
+    ServerOpcodeName{.opcode = opcode::Server::kFieldValue,
+                     .name = "kFieldValue"},
+    ServerOpcodeName{.opcode = opcode::Server::kBonusExpRateChanged,
+                     .name = "kBonusExpRateChanged"},
+    ServerOpcodeName{.opcode = opcode::Server::kPotionDiscountItemNotice,
+                     .name = "kPotionDiscountItemNotice"},
+    ServerOpcodeName{.opcode = opcode::Server::kFamilyChartResult,
+                     .name = "kFamilyChartResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kFamilyInfoResult,
+                     .name = "kFamilyInfoResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kFamilyResult,
+                     .name = "kFamilyResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kFamilyJoinRequest,
+                     .name = "kFamilyJoinRequest"},
+    ServerOpcodeName{.opcode = opcode::Server::kFamilyJoinRequestResult,
+                     .name = "kFamilyJoinRequestResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kFamilyJoinAccepted,
+                     .name = "kFamilyJoinAccepted"},
+    ServerOpcodeName{.opcode = opcode::Server::kFamilyPrivilegeList,
+                     .name = "kFamilyPrivilegeList"},
+    ServerOpcodeName{.opcode = opcode::Server::kFamilyFamousPointIncResult,
+                     .name = "kFamilyFamousPointIncResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kFamilyNotifyLoginOrLogout,
+                     .name = "kFamilyNotifyLoginOrLogout"},
+    ServerOpcodeName{.opcode = opcode::Server::kFamilySetPrivilege,
+                     .name = "kFamilySetPrivilege"},
+    ServerOpcodeName{.opcode = opcode::Server::kFamilySummonRequest,
+                     .name = "kFamilySummonRequest"},
+    ServerOpcodeName{.opcode = opcode::Server::kNotifyLevelUp,
+                     .name = "kNotifyLevelUp"},
+    ServerOpcodeName{.opcode = opcode::Server::kNotifyWedding,
+                     .name = "kNotifyWedding"},
+    ServerOpcodeName{.opcode = opcode::Server::kNotifyJobChange,
+                     .name = "kNotifyJobChange"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownWvs167,
+                     .name = "kUnknownWvs167"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownWvs168,
+                     .name = "kUnknownWvs168"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownWvs169,
+                     .name = "kUnknownWvs169"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownWvs170,
+                     .name = "kUnknownWvs170"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownWvs171,
+                     .name = "kUnknownWvs171"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownWvs172,
+                     .name = "kUnknownWvs172"},
+    ServerOpcodeName{.opcode = opcode::Server::kNewYearCardResult,
+                     .name = "kNewYearCardResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kBlessingOfGreatnessResult,
+                     .name = "kBlessingOfGreatnessResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownWvs176,
+                     .name = "kUnknownWvs176"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownWvs177,
+                     .name = "kUnknownWvs177"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownWvs178,
+                     .name = "kUnknownWvs178"},
+    ServerOpcodeName{.opcode = opcode::Server::kSetBuyEquipExt,
+                     .name = "kSetBuyEquipExt"},
+    ServerOpcodeName{.opcode = opcode::Server::kSetPassenserRequest,
+                     .name = "kSetPassenserRequest"},
+    ServerOpcodeName{.opcode = opcode::Server::kScriptProgressMessageBySoul,
+                     .name = "kScriptProgressMessageBySoul"},
+    ServerOpcodeName{.opcode = opcode::Server::kScriptProgressMessage,
+                     .name = "kScriptProgressMessage"},
+    ServerOpcodeName{.opcode = opcode::Server::kScriptProgressItemMessage,
+                     .name = "kScriptProgressItemMessage"},
+    ServerOpcodeName{.opcode = opcode::Server::kStaticScreenMessage,
+                     .name = "kStaticScreenMessage"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownWvs185,
+                     .name = "kUnknownWvs185"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownWvs186,
+                     .name = "kUnknownWvs186"},
+    ServerOpcodeName{.opcode = opcode::Server::kProgressMessageFont,
+                     .name = "kProgressMessageFont"},
+    ServerOpcodeName{.opcode = opcode::Server::kDataCRCCheckFailed,
+                     .name = "kDataCRCCheckFailed"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownWvs189,
+                     .name = "kUnknownWvs189"},
+    ServerOpcodeName{.opcode = opcode::Server::kShowSlotMessage,
+                     .name = "kShowSlotMessage"},
+    ServerOpcodeName{.opcode = opcode::Server::kWildHunterInfo,
+                     .name = "kWildHunterInfo"},
+    ServerOpcodeName{.opcode = opcode::Server::kZeroInfo, .name = "kZeroInfo"},
+    ServerOpcodeName{.opcode = opcode::Server::kZeroWP, .name = "kZeroWP"},
+    ServerOpcodeName{.opcode = opcode::Server::kZeroInfoSubHP,
+                     .name = "kZeroInfoSubHP"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownWvs195,
+                     .name = "kUnknownWvs195"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownWvs196,
+                     .name = "kUnknownWvs196"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownWvs197,
+                     .name = "kUnknownWvs197"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownWvs198,
+                     .name = "kUnknownWvs198"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownWvs199,
+                     .name = "kUnknownWvs199"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownWvs200,
+                     .name = "kUnknownWvs200"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownWvs201,
+                     .name = "kUnknownWvs201"},
+    ServerOpcodeName{.opcode = opcode::Server::kResultInstanceTable,
+                     .name = "kResultInstanceTable"},
+    ServerOpcodeName{.opcode = opcode::Server::kCoolTimeSet,
+                     .name = "kCoolTimeSet"},
+    ServerOpcodeName{.opcode = opcode::Server::kItemPotChange,
+                     .name = "kItemPotChange"},
+    ServerOpcodeName{.opcode = opcode::Server::kSetItemCoolTime,
+                     .name = "kSetItemCoolTime"},
+    ServerOpcodeName{.opcode = opcode::Server::kSetAdDisplayInfo,
+                     .name = "kSetAdDisplayInfo"},
+    ServerOpcodeName{.opcode = opcode::Server::kSetAdDisplayStatus,
+                     .name = "kSetAdDisplayStatus"},
+    ServerOpcodeName{.opcode = opcode::Server::kSetSonOfLinkedSkillResult,
+                     .name = "kSetSonOfLinkedSkillResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kSetMapleStyleInfo,
+                     .name = "kSetMapleStyleInfo"},
+    ServerOpcodeName{.opcode = opcode::Server::kSetBuyLimitCount,
+                     .name = "kSetBuyLimitCount"},
+    ServerOpcodeName{.opcode = opcode::Server::kResetBuyLimitCount,
+                     .name = "kResetBuyLimitCount"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownWvs212,
+                     .name = "kUnknownWvs212"},
+    ServerOpcodeName{.opcode = opcode::Server::kUpdateUIEventListInfo,
+                     .name = "kUpdateUIEventListInfo"},
+    ServerOpcodeName{.opcode = opcode::Server::kDojangRankingResult,
+                     .name = "kDojangRankingResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kUPacket, .name = "kUPacket"},
+    ServerOpcodeName{.opcode = opcode::Server::kUPacket216,
+                     .name = "kUPacket216"},
+    ServerOpcodeName{.opcode = opcode::Server::kShutdownMessage,
+                     .name = "kShutdownMessage"},
+    ServerOpcodeName{.opcode = opcode::Server::kResultSetStealSkill,
+                     .name = "kResultSetStealSkill"},
+    ServerOpcodeName{.opcode = opcode::Server::kSlashCommand,
+                     .name = "kSlashCommand"},
+    ServerOpcodeName{.opcode = opcode::Server::kStartNavigation,
+                     .name = "kStartNavigation"},
+    ServerOpcodeName{.opcode = opcode::Server::kFunckeySetByScript,
+                     .name = "kFunckeySetByScript"},
+    ServerOpcodeName{.opcode = opcode::Server::kCharacterPotentialSet,
+                     .name = "kCharacterPotentialSet"},
+    ServerOpcodeName{.opcode = opcode::Server::kCharacterPotentialReset,
+                     .name = "kCharacterPotentialReset"},
+    ServerOpcodeName{.opcode = opcode::Server::kCharacterHonorExp,
+                     .name = "kCharacterHonorExp"},
+    ServerOpcodeName{.opcode = opcode::Server::kUPacket225,
+                     .name = "kUPacket225"},
+    ServerOpcodeName{.opcode = opcode::Server::kAswanResult,
+                     .name = "kAswanResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kReadyForRespawn,
+                     .name = "kReadyForRespawn"},
+    ServerOpcodeName{.opcode = opcode::Server::kReadyForRespawnByPoint,
+                     .name = "kReadyForRespawnByPoint"},
+    ServerOpcodeName{.opcode = opcode::Server::kOpenReadyForRespawnUI,
+                     .name = "kOpenReadyForRespawnUI"},
+    ServerOpcodeName{.opcode = opcode::Server::kCharacterHonorGift,
+                     .name = "kCharacterHonorGift"},
+    ServerOpcodeName{.opcode = opcode::Server::kCrossHunterCompleteResult,
+                     .name = "kCrossHunterCompleteResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kCrossHunterShopResult,
+                     .name = "kCrossHunterShopResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kSetCashItemNotice,
+                     .name = "kSetCashItemNotice"},
+    ServerOpcodeName{.opcode = opcode::Server::kSetSpecialCashItem,
+                     .name = "kSetSpecialCashItem"},
+    ServerOpcodeName{.opcode = opcode::Server::kShowEventNotice,
+                     .name = "kShowEventNotice"},
+    ServerOpcodeName{.opcode = opcode::Server::kBoardGameResult,
+                     .name = "kBoardGameResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kYutGameResult,
+                     .name = "kYutGameResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kValuePackResult,
+                     .name = "kValuePackResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kNaviFlyingResult,
+                     .name = "kNaviFlyingResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kSetExclRequestSent,
+                     .name = "kSetExclRequestSent"},
+    ServerOpcodeName{.opcode = opcode::Server::kCheckWeddingExResult,
+                     .name = "kCheckWeddingExResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kBingoResult,
+                     .name = "kBingoResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kBingoCassandraResult,
+                     .name = "kBingoCassandraResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kUpdateVIPGrade,
+                     .name = "kUpdateVIPGrade"},
+    ServerOpcodeName{.opcode = opcode::Server::kMesoRangerResult,
+                     .name = "kMesoRangerResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kSetMaplePoint,
+                     .name = "kSetMaplePoint"},
+    ServerOpcodeName{.opcode = opcode::Server::kADecode, .name = "kADecode"},
+    ServerOpcodeName{.opcode = opcode::Server::kSetMiracleTimeInfo,
+                     .name = "kSetMiracleTimeInfo"},
+    ServerOpcodeName{.opcode = opcode::Server::kHyperSkillResetResult,
+                     .name = "kHyperSkillResetResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kGetServerTime,
+                     .name = "kGetServerTime"},
+    ServerOpcodeName{.opcode = opcode::Server::kGetCharacterPosition,
+                     .name = "kGetCharacterPosition"},
+    ServerOpcodeName{.opcode = opcode::Server::kReturnEffectConfirm,
+                     .name = "kReturnEffectConfirm"},
+    ServerOpcodeName{.opcode = opcode::Server::kReturnEffectModified,
+                     .name = "kReturnEffectModified"},
+    ServerOpcodeName{.opcode = opcode::Server::kWhiteAddtionalCubeResult,
+                     .name = "kWhiteAddtionalCubeResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kMemorialCubeResult,
+                     .name = "kMemorialCubeResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kMemorialCubeModified,
+                     .name = "kMemorialCubeModified"},
+    ServerOpcodeName{.opcode = opcode::Server::kDressUpInfoModified,
+                     .name = "kDressUpInfoModified"},
+    ServerOpcodeName{.opcode = opcode::Server::kResetOnStateForOnOffSkill,
+                     .name = "kResetOnStateForOnOffSkill"},
+    ServerOpcodeName{.opcode = opcode::Server::kSetOffStateForOnOffSkill,
+                     .name = "kSetOffStateForOnOffSkill"},
+    ServerOpcodeName{.opcode = opcode::Server::kIssueReloginCookie,
+                     .name = "kIssueReloginCookie"},
+    ServerOpcodeName{.opcode = opcode::Server::kAvatarPackTest,
+                     .name = "kAvatarPackTest"},
+    ServerOpcodeName{.opcode = opcode::Server::kEvolvingResult,
+                     .name = "kEvolvingResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kActionBarResult,
+                     .name = "kActionBarResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kGuildContentResult,
+                     .name = "kGuildContentResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kGuildSearchResult,
+                     .name = "kGuildSearchResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kUPacket267,
+                     .name = "kUPacket267"},
+    ServerOpcodeName{.opcode = opcode::Server::kHalloweenCandyRankingResult,
+                     .name = "kHalloweenCandyRankingResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kGetRewardResult,
+                     .name = "kGetRewardResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kMentoring,
+                     .name = "kMentoring"},
+    ServerOpcodeName{.opcode = opcode::Server::kGetLotteryResult,
+                     .name = "kGetLotteryResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kCheckProcessResult,
+                     .name = "kCheckProcessResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kCompleteNpcSpeechSuccess,
+                     .name = "kCompleteNpcSpeechSuccess"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownWvs274,
+                     .name = "kUnknownWvs274"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownWvs275,
+                     .name = "kUnknownWvs275"},
+    ServerOpcodeName{.opcode = opcode::Server::kAvatarMegaphoneRes,
+                     .name = "kAvatarMegaphoneRes"},
+    ServerOpcodeName{.opcode = opcode::Server::kSetAvatarMegaphone,
+                     .name = "kSetAvatarMegaphone"},
+    ServerOpcodeName{.opcode = opcode::Server::kClearAvatarMegaphone,
+                     .name = "kClearAvatarMegaphone"},
+    ServerOpcodeName{.opcode = opcode::Server::kRequestEventList,
+                     .name = "kRequestEventList"},
+    ServerOpcodeName{.opcode = opcode::Server::kLikePoint,
+                     .name = "kLikePoint"},
+    ServerOpcodeName{.opcode = opcode::Server::kSignErrorAck,
+                     .name = "kSignErrorAck"},
+    ServerOpcodeName{.opcode = opcode::Server::kAskAfterErrorAck,
+                     .name = "kAskAfterErrorAck"},
+    ServerOpcodeName{.opcode = opcode::Server::kEventNameTag,
+                     .name = "kEventNameTag"},
+    ServerOpcodeName{.opcode = opcode::Server::kAcquireEventNameTag,
+                     .name = "kAcquireEventNameTag"},
+    ServerOpcodeName{.opcode = opcode::Server::kJobFreeChangeResult,
+                     .name = "kJobFreeChangeResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kEventLotteryOpen,
+                     .name = "kEventLotteryOpen"},
+    ServerOpcodeName{.opcode = opcode::Server::kEventLotteryResult,
+                     .name = "kEventLotteryResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kInvasionSupportState,
+                     .name = "kInvasionSupportState"},
+    ServerOpcodeName{.opcode = opcode::Server::kInvasionSupportAttackResult,
+                     .name = "kInvasionSupportAttackResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kInvasionBossKillResult,
+                     .name = "kInvasionBossKillResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kInvasionSupportSettingRefresh,
+                     .name = "kInvasionSupportSettingRefresh"},
+    ServerOpcodeName{.opcode = opcode::Server::kInvasionElapsedTime,
+                     .name = "kInvasionElapsedTime"},
+    ServerOpcodeName{.opcode = opcode::Server::kInvasionSystemMsg,
+                     .name = "kInvasionSystemMsg"},
+    ServerOpcodeName{.opcode = opcode::Server::kScreenMsg,
+                     .name = "kScreenMsg"},
+    ServerOpcodeName{.opcode = opcode::Server::kLimitGoodsNoticeResult,
+                     .name = "kLimitGoodsNoticeResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kMonsterBattleSystemResult,
+                     .name = "kMonsterBattleSystemResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kMonsterBattleCombatResult,
+                     .name = "kMonsterBattleCombatResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kUniverseBossImpossible,
+                     .name = "kUniverseBossImpossible"},
+    ServerOpcodeName{.opcode = opcode::Server::kCashShopPreviewInfo,
+                     .name = "kCashShopPreviewInfo"},
+    ServerOpcodeName{.opcode = opcode::Server::kChangeSoulCollectionResult,
+                     .name = "kChangeSoulCollectionResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kSelectSoulCollectionResult,
+                     .name = "kSelectSoulCollectionResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kMasterPieceReward,
+                     .name = "kMasterPieceReward"},
+    ServerOpcodeName{.opcode = opcode::Server::kPendantSlotIncResult,
+                     .name = "kPendantSlotIncResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kBossArenaMatchSuccess,
+                     .name = "kBossArenaMatchSuccess"},
+    ServerOpcodeName{.opcode = opcode::Server::kBossArenaMatchFail,
+                     .name = "kBossArenaMatchFail"},
+    ServerOpcodeName{.opcode = opcode::Server::kBossArenaMatchRequestDone,
+                     .name = "kBossArenaMatchRequestDone"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserSoulMatching,
+                     .name = "kUserSoulMatching"},
+    ServerOpcodeName{.opcode = opcode::Server::kCatapult_UpgradeSkill,
+                     .name = "kCatapult_UpgradeSkill"},
+    ServerOpcodeName{.opcode = opcode::Server::kCatapult_ResetSkill,
+                     .name = "kCatapult_ResetSkill"},
+    ServerOpcodeName{.opcode = opcode::Server::kPartyQuestRankingResult,
+                     .name = "kPartyQuestRankingResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kSetCoordinationContestInfo,
+                     .name = "kSetCoordinationContestInfo"},
+    ServerOpcodeName{.opcode = opcode::Server::kWorldTransferResult,
+                     .name = "kWorldTransferResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kTrunkSlotIncResult,
+                     .name = "kTrunkSlotIncResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kEliteMobWMI,
+                     .name = "kEliteMobWMI"},
+    ServerOpcodeName{.opcode = opcode::Server::kNotifyWorldTransferHelper,
+                     .name = "kNotifyWorldTransferHelper"},
+    ServerOpcodeName{.opcode = opcode::Server::kEquipmentEnchant,
+                     .name = "kEquipmentEnchant"},
+    ServerOpcodeName{.opcode = opcode::Server::kTopTowerRankResult,
+                     .name = "kTopTowerRankResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kFriendTowerRankResult,
+                     .name = "kFriendTowerRankResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kTowerResultUIOpen,
+                     .name = "kTowerResultUIOpen"},
+    ServerOpcodeName{.opcode = opcode::Server::kMannequinResult,
+                     .name = "kMannequinResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kIronBoxPacket,
+                     .name = "kIronBoxPacket"},
+    ServerOpcodeName{.opcode = opcode::Server::kCreateKoreanJumpingGame,
+                     .name = "kCreateKoreanJumpingGame"},
+    ServerOpcodeName{.opcode = opcode::Server::kCreateSwingGame,
+                     .name = "kCreateSwingGame"},
+    ServerOpcodeName{.opcode = opcode::Server::kUpdateMapleTvShowTime,
+                     .name = "kUpdateMapleTvShowTime"},
+    ServerOpcodeName{.opcode = opcode::Server::kReturnToTitle,
+                     .name = "kReturnToTitle"},
+    ServerOpcodeName{.opcode = opcode::Server::kFlameWizardFlameWalkEffect,
+                     .name = "kFlameWizardFlameWalkEffect"},
+    ServerOpcodeName{.opcode = opcode::Server::kFlameWizardFlareBlink,
+                     .name = "kFlameWizardFlareBlink"},
+    ServerOpcodeName{.opcode = opcode::Server::kSummonedAvatarSync,
+                     .name = "kSummonedAvatarSync"},
+    ServerOpcodeName{.opcode = opcode::Server::kCashShopEventInfo,
+                     .name = "kCashShopEventInfo"},
+    ServerOpcodeName{.opcode = opcode::Server::kBlackList,
+                     .name = "kBlackList"},
+    ServerOpcodeName{.opcode = opcode::Server::kOpenUiTest,
+                     .name = "kOpenUiTest"},
+    ServerOpcodeName{.opcode = opcode::Server::kSwitchBlackListView,
+                     .name = "kSwitchBlackListView"},
+    ServerOpcodeName{.opcode = opcode::Server::kScrollUpgradeFeverTime,
+                     .name = "kScrollUpgradeFeverTime"},
+    ServerOpcodeName{.opcode = opcode::Server::kTextEquipInfo,
+                     .name = "kTextEquipInfo"},
+    ServerOpcodeName{.opcode = opcode::Server::kTextEquipUIOpen,
+                     .name = "kTextEquipUIOpen"},
+    ServerOpcodeName{.opcode = opcode::Server::kUIStarPlanetMiniGameResult,
+                     .name = "kUIStarPlanetMiniGameResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kUIStarPlanetTrendShop,
+                     .name = "kUIStarPlanetTrendShop"},
+    ServerOpcodeName{.opcode = opcode::Server::kUiStarPlanetMiniGameQueue,
+                     .name = "kUiStarPlanetMiniGameQueue"},
+    ServerOpcodeName{.opcode = opcode::Server::kStarPlanetRoundInfo,
+                     .name = "kStarPlanetRoundInfo"},
+    ServerOpcodeName{.opcode = opcode::Server::kStarPlanetResult,
+                     .name = "kStarPlanetResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kBackSpeedCtrl,
+                     .name = "kBackSpeedCtrl"},
+    ServerOpcodeName{.opcode = opcode::Server::kSetMazeArea,
+                     .name = "kSetMazeArea"},
+    ServerOpcodeName{.opcode = opcode::Server::kCommerciResult,
+                     .name = "kCommerciResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownWvs348,
+                     .name = "kUnknownWvs348"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownWvs349,
+                     .name = "kUnknownWvs349"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownWvs350,
+                     .name = "kUnknownWvs350"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownWvs351,
+                     .name = "kUnknownWvs351"},
+    ServerOpcodeName{.opcode = opcode::Server::kMagicWheelResult,
+                     .name = "kMagicWheelResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kRewardResult,
+                     .name = "kRewardResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownWvs354,
+                     .name = "kUnknownWvs354"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownWvs355,
+                     .name = "kUnknownWvs355"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownWvs356,
+                     .name = "kUnknownWvs356"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownWvs357,
+                     .name = "kUnknownWvs357"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownWvs358,
+                     .name = "kUnknownWvs358"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownWvs359,
+                     .name = "kUnknownWvs359"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownWvs360,
+                     .name = "kUnknownWvs360"},
+    ServerOpcodeName{.opcode = opcode::Server::kMacroSysDataInit,
+                     .name = "kMacroSysDataInit"},
+    ServerOpcodeName{.opcode = opcode::Server::kSetField, .name = "kSetField"},
+    ServerOpcodeName{.opcode = opcode::Server::kSetFarmField,
+                     .name = "kSetFarmField"},
+    ServerOpcodeName{.opcode = opcode::Server::kSetAuctionHouseField,
+                     .name = "kSetAuctionHouseField"},
+    ServerOpcodeName{.opcode = opcode::Server::kSetCashShop,
+                     .name = "kSetCashShop"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownMap366,
+                     .name = "kUnknownMap366"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownMap367,
+                     .name = "kUnknownMap367"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownMap368,
+                     .name = "kUnknownMap368"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownMap369,
+                     .name = "kUnknownMap369"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownMap370,
+                     .name = "kUnknownMap370"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownField371,
+                     .name = "kUnknownField371"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownField372,
+                     .name = "kUnknownField372"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownField373,
+                     .name = "kUnknownField373"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownField374,
+                     .name = "kUnknownField374"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownField375,
+                     .name = "kUnknownField375"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownField376,
+                     .name = "kUnknownField376"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownField377,
+                     .name = "kUnknownField377"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownField378,
+                     .name = "kUnknownField378"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownField379,
+                     .name = "kUnknownField379"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownField380,
+                     .name = "kUnknownField380"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownField381,
+                     .name = "kUnknownField381"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownField382,
+                     .name = "kUnknownField382"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownField383,
+                     .name = "kUnknownField383"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownField384,
+                     .name = "kUnknownField384"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownField385,
+                     .name = "kUnknownField385"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownField386,
+                     .name = "kUnknownField386"},
+    ServerOpcodeName{.opcode = opcode::Server::kQuiz, .name = "kQuiz"},
+    ServerOpcodeName{.opcode = opcode::Server::kDesc, .name = "kDesc"},
+    ServerOpcodeName{.opcode = opcode::Server::kClock, .name = "kClock"},
+    ServerOpcodeName{.opcode = opcode::Server::kSetQuestClear,
+                     .name = "kSetQuestClear"},
+    ServerOpcodeName{.opcode = opcode::Server::kSetQuestTime,
+                     .name = "kSetQuestTime"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownField394,
+                     .name = "kUnknownField394"},
+    ServerOpcodeName{.opcode = opcode::Server::kSetObjectState,
+                     .name = "kSetObjectState"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownField396,
+                     .name = "kUnknownField396"},
+    ServerOpcodeName{.opcode = opcode::Server::kStalkResult,
+                     .name = "kStalkResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown399,
+                     .name = "kUnknown399"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown400,
+                     .name = "kUnknown400"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownField401,
+                     .name = "kUnknownField401"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownField402,
+                     .name = "kUnknownField402"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownField403,
+                     .name = "kUnknownField403"},
+    ServerOpcodeName{.opcode = opcode::Server::kSmartMobNotice,
+                     .name = "kSmartMobNotice"},
+    ServerOpcodeName{.opcode = opcode::Server::kChangePhase,
+                     .name = "kChangePhase"},
+    ServerOpcodeName{.opcode = opcode::Server::kChangeMobZone,
+                     .name = "kChangeMobZone"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown408,
+                     .name = "kUnknown408"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownField409,
+                     .name = "kUnknownField409"},
+    ServerOpcodeName{.opcode = opcode::Server::kInCurNodeEventEnd,
+                     .name = "kInCurNodeEventEnd"},
+    ServerOpcodeName{.opcode = opcode::Server::kCreateForceAtom,
+                     .name = "kCreateForceAtom"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownField412,
+                     .name = "kUnknownField412"},
+    ServerOpcodeName{.opcode = opcode::Server::kSetQuickMoveInfo,
+                     .name = "kSetQuickMoveInfo"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownField414,
+                     .name = "kUnknownField414"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownField415,
+                     .name = "kUnknownField415"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownField416,
+                     .name = "kUnknownField416"},
+    ServerOpcodeName{.opcode = opcode::Server::kB2FootHoldCreate,
+                     .name = "kB2FootHoldCreate"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownField418,
+                     .name = "kUnknownField418"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownField419,
+                     .name = "kUnknownField419"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownField420,
+                     .name = "kUnknownField420"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownField421,
+                     .name = "kUnknownField421"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownField422,
+                     .name = "kUnknownField422"},
+    ServerOpcodeName{.opcode = opcode::Server::kSetMirrorDungeonInfo,
+                     .name = "kSetMirrorDungeonInfo"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownField426,
+                     .name = "kUnknownField426"},
+    ServerOpcodeName{.opcode = opcode::Server::kCannotDrop,
+                     .name = "kCannotDrop"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownField428,
+                     .name = "kUnknownField428"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownField429,
+                     .name = "kUnknownField429"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownField430,
+                     .name = "kUnknownField430"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownField431,
+                     .name = "kUnknownField431"},
+    ServerOpcodeName{.opcode = opcode::Server::kUPacket432,
+                     .name = "kUPacket432"},
+    ServerOpcodeName{.opcode = opcode::Server::kEliteState,
+                     .name = "kEliteState"},
+    ServerOpcodeName{.opcode = opcode::Server::kPlaySound,
+                     .name = "kPlaySound"},
+    ServerOpcodeName{.opcode = opcode::Server::kStackEventGauge,
+                     .name = "kStackEventGauge"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownField436,
+                     .name = "kUnknownField436"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownField437,
+                     .name = "kUnknownField437"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserEnterField,
+                     .name = "kUserEnterField"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserLeaveField,
+                     .name = "kUserLeaveField"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownUser440,
+                     .name = "kUnknownUser440"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownUser441,
+                     .name = "kUnknownUser441"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserADBoard,
+                     .name = "kUserADBoard"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserMiniRoomBalloon,
+                     .name = "kUserMiniRoomBalloon"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserSetConsumeItemEffect,
+                     .name = "kUserSetConsumeItemEffect"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserShowItemUpgradeEffect,
+                     .name = "kUserShowItemUpgradeEffect"},
+    ServerOpcodeName{
+        .opcode = opcode::Server::kUserShowItemSkillSocketUpgradeEffect,
+        .name = "kUserShowItemSkillSocketUpgradeEffect"},
+    ServerOpcodeName{
+        .opcode = opcode::Server::kUserShowItemSkillOptionUpgradeEffect,
+        .name = "kUserShowItemSkillOptionUpgradeEffect"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserShowItemReleaseEffect,
+                     .name = "kUserShowItemReleaseEffect"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserShowItemUnreleaseEffect,
+                     .name = "kUserShowItemUnreleaseEffect"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserShowItemLuckyItemEffect,
+                     .name = "kUserShowItemLuckyItemEffect"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownUser452,
+                     .name = "kUnknownUser452"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownUser453,
+                     .name = "kUnknownUser453"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownUser454,
+                     .name = "kUnknownUser454"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserShowItemFireWorksEffect,
+                     .name = "kUserShowItemFireWorksEffect"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownUser456,
+                     .name = "kUnknownUser456"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserRedCubeResult,
+                     .name = "kUserRedCubeResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownUser458,
+                     .name = "kUnknownUser458"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownUser459,
+                     .name = "kUnknownUser459"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownUser460,
+                     .name = "kUnknownUser460"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownUser461,
+                     .name = "kUnknownUser461"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserDotByUser,
+                     .name = "kUserDotByUser"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserResetAllDot,
+                     .name = "kUserResetAllDot"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserDamageByUser,
+                     .name = "kUserDamageByUser"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserTeslaTriangle,
+                     .name = "kUserTeslaTriangle"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownUser466,
+                     .name = "kUnknownUser466"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownUser467,
+                     .name = "kUnknownUser467"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownUser468,
+                     .name = "kUnknownUser468"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownUser469,
+                     .name = "kUnknownUser469"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownUser470,
+                     .name = "kUnknownUser470"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownUser471,
+                     .name = "kUnknownUser471"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownUser472,
+                     .name = "kUnknownUser472"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserExplode,
+                     .name = "kUserExplode"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserHitByCounter,
+                     .name = "kUserHitByCounter"},
+    ServerOpcodeName{.opcode = opcode::Server::kPyramidLethalAttack,
+                     .name = "kPyramidLethalAttack"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserMixerResult,
+                     .name = "kUserMixerResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownUser477,
+                     .name = "kUnknownUser477"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownUser478,
+                     .name = "kUnknownUser478"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownUser479,
+                     .name = "kUnknownUser479"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownUser480,
+                     .name = "kUnknownUser480"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownUser481,
+                     .name = "kUnknownUser481"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserStarPlanetPointInfo,
+                     .name = "kUserStarPlanetPointInfo"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserStarPlanetAvatarLookSet,
+                     .name = "kUserStarPlanetAvatarLookSet"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserTossedByMobSkill,
+                     .name = "kUserTossedByMobSkill"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownUser485,
+                     .name = "kUnknownUser485"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownField486,
+                     .name = "kUnknownField486"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownUser487,
+                     .name = "kUnknownUser487"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown491,
+                     .name = "kUnknown491"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown492,
+                     .name = "kUnknown492"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown493,
+                     .name = "kUnknown493"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown494,
+                     .name = "kUnknown494"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown495,
+                     .name = "kUnknown495"},
+    ServerOpcodeName{.opcode = opcode::Server::kPetHueChanged,
+                     .name = "kPetHueChanged"},
+    ServerOpcodeName{.opcode = opcode::Server::kPetModified,
+                     .name = "kPetModified"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown498,
+                     .name = "kUnknown498"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownUser503,
+                     .name = "kUnknownUser503"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownUser504,
+                     .name = "kUnknownUser504"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownUser505,
+                     .name = "kUnknownUser505"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownUser508,
+                     .name = "kUnknownUser508"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownUser509,
+                     .name = "kUnknownUser509"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownUser510,
+                     .name = "kUnknownUser510"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownUser511,
+                     .name = "kUnknownUser511"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown514,
+                     .name = "kUnknown514"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown515,
+                     .name = "kUnknown515"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown516,
+                     .name = "kUnknown516"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown517,
+                     .name = "kUnknown517"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownUser521,
+                     .name = "kUnknownUser521"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownUser522,
+                     .name = "kUnknownUser522"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownUser523,
+                     .name = "kUnknownUser523"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownUser529,
+                     .name = "kUnknownUser529"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownUser530,
+                     .name = "kUnknownUser530"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown531,
+                     .name = "kUnknown531"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserShootAttack,
+                     .name = "kUserShootAttack"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserMagicAttack,
+                     .name = "kUserMagicAttack"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserBodyAttack,
+                     .name = "kUserBodyAttack"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserSkillPrepare,
+                     .name = "kUserSkillPrepare"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserMovingShootAttackPrepare,
+                     .name = "kUserMovingShootAttackPrepare"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserSkillCancel,
+                     .name = "kUserSkillCancel"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserHit, .name = "kUserHit"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserEmotion,
+                     .name = "kUserEmotion"},
+    ServerOpcodeName{.opcode = opcode::Server::kAndroidEmotion,
+                     .name = "kAndroidEmotion"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserSetActiveEffectItem,
+                     .name = "kUserSetActiveEffectItem"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserSetMonkeyEffectItem,
+                     .name = "kUserSetMonkeyEffectItem"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserSetActiveNickItem,
+                     .name = "kUserSetActiveNickItem"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserSetDefaultWingItem,
+                     .name = "kUserSetDefaultWingItem"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserSetKaiserTransformItem,
+                     .name = "kUserSetKaiserTransformItem"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserSetCustomRiding,
+                     .name = "kUserSetCustomRiding"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserShowUpgradeTombEffect,
+                     .name = "kUserShowUpgradeTombEffect"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserSetActivePortableChair,
+                     .name = "kUserSetActivePortableChair"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserAvatarModified,
+                     .name = "kUserAvatarModified"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserEffect,
+                     .name = "kUserEffect"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserTemporaryStatSet,
+                     .name = "kUserTemporaryStatSet"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserTemporaryStatReset,
+                     .name = "kUserTemporaryStatReset"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserReceiveHP,
+                     .name = "kUserReceiveHP"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserGuildNameChanged,
+                     .name = "kUserGuildNameChanged"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserGuildMarkChanged,
+                     .name = "kUserGuildMarkChanged"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserPvPTeamChanged,
+                     .name = "kUserPvPTeamChanged"},
+    ServerOpcodeName{.opcode = opcode::Server::kGatherActionSet,
+                     .name = "kGatherActionSet"},
+    ServerOpcodeName{.opcode = opcode::Server::kUpdatePvPHPTag,
+                     .name = "kUpdatePvPHPTag"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserDragonGlide,
+                     .name = "kUserDragonGlide"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserKeyDownAreaMove,
+                     .name = "kUserKeyDownAreaMove"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserLaserInfoForRemote,
+                     .name = "kUserLaserInfoForRemote"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserKaiserColorOrMorphChange,
+                     .name = "kUserKaiserColorOrMorphChange"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserDestroyGrenade,
+                     .name = "kUserDestroyGrenade"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserSetItemAction,
+                     .name = "kUserSetItemAction"},
+    ServerOpcodeName{.opcode = opcode::Server::kZeroTag, .name = "kZeroTag"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserIntrusionEffect,
+                     .name = "kUserIntrusionEffect"},
+    ServerOpcodeName{.opcode = opcode::Server::kZeroLastAssistState,
+                     .name = "kZeroLastAssistState"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserSetMoveGrenade,
+                     .name = "kUserSetMoveGrenade"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownUser569,
+                     .name = "kUnknownUser569"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownUser570,
+                     .name = "kUnknownUser570"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownUser571,
+                     .name = "kUnknownUser571"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownUser572,
+                     .name = "kUnknownUser572"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownUser574,
+                     .name = "kUnknownUser574"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserThrowGrenade,
+                     .name = "kUserThrowGrenade"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserEmotion576,
+                     .name = "kUserEmotion576"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserAndroidEmotion,
+                     .name = "kUserAndroidEmotion"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserEffect578,
+                     .name = "kUserEffect578"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserTeleport,
+                     .name = "kUserTeleport"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownUser581,
+                     .name = "kUnknownUser581"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownUser582,
+                     .name = "kUnknownUser582"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownUser583,
+                     .name = "kUnknownUser583"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownUser584,
+                     .name = "kUnknownUser584"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownUser585,
+                     .name = "kUnknownUser585"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownUser586,
+                     .name = "kUnknownUser586"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownUser587,
+                     .name = "kUnknownUser587"},
+    ServerOpcodeName{.opcode = opcode::Server::kNotifyHPDecByField,
+                     .name = "kNotifyHPDecByField"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserPetSkillChanged,
+                     .name = "kUserPetSkillChanged"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserBalloonMsg,
+                     .name = "kUserBalloonMsg"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownUser591,
+                     .name = "kUnknownUser591"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownUser592,
+                     .name = "kUnknownUser592"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownUser593,
+                     .name = "kUnknownUser593"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownUser595,
+                     .name = "kUnknownUser595"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownUser596,
+                     .name = "kUnknownUser596"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownUser597,
+                     .name = "kUnknownUser597"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownUser598,
+                     .name = "kUnknownUser598"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownUser599,
+                     .name = "kUnknownUser599"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownUser600,
+                     .name = "kUnknownUser600"},
+    ServerOpcodeName{.opcode = opcode::Server::kSetStandAloneMode,
+                     .name = "kSetStandAloneMode"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserHireTutor,
+                     .name = "kUserHireTutor"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserTutorMsg,
+                     .name = "kUserTutorMsg"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserHireTutorById,
+                     .name = "kUserHireTutorById"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserSetPartner,
+                     .name = "kUserSetPartner"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserSetPartnerAction,
+                     .name = "kUserSetPartnerAction"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserSetPartnerForceFlip,
+                     .name = "kUserSetPartnerForceFlip"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserSwitchRP,
+                     .name = "kUserSwitchRP"},
+    ServerOpcodeName{.opcode = opcode::Server::kModCombo, .name = "kModCombo"},
+    ServerOpcodeName{.opcode = opcode::Server::kIncComboByComboRecharge,
+                     .name = "kIncComboByComboRecharge"},
+    ServerOpcodeName{.opcode = opcode::Server::kSetRadioSchedule,
+                     .name = "kSetRadioSchedule"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserOpenSkillGuide,
+                     .name = "kUserOpenSkillGuide"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserNoticeMsg,
+                     .name = "kUserNoticeMsg"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserChatMsg,
+                     .name = "kUserChatMsg"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserSetUtilDlg,
+                     .name = "kUserSetUtilDlg"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserBuffzoneEffect,
+                     .name = "kUserBuffzoneEffect"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownUser617,
+                     .name = "kUnknownUser617"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownUser618,
+                     .name = "kUnknownUser618"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownUser619,
+                     .name = "kUnknownUser619"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownUser620,
+                     .name = "kUnknownUser620"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownUser621,
+                     .name = "kUnknownUser621"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownUser622,
+                     .name = "kUnknownUser622"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownUser623,
+                     .name = "kUnknownUser623"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownUser624,
+                     .name = "kUnknownUser624"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownUser625,
+                     .name = "kUnknownUser625"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownUser626,
+                     .name = "kUnknownUser626"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownUser627,
+                     .name = "kUnknownUser627"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownUser628,
+                     .name = "kUnknownUser628"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownUser629,
+                     .name = "kUnknownUser629"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownUser630,
+                     .name = "kUnknownUser630"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownUser631,
+                     .name = "kUnknownUser631"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownUser632,
+                     .name = "kUnknownUser632"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownUser633,
+                     .name = "kUnknownUser633"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownUser634,
+                     .name = "kUnknownUser634"},
+    ServerOpcodeName{.opcode = opcode::Server::kGatherRequestResult,
+                     .name = "kGatherRequestResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kRuneStoneUseAck,
+                     .name = "kRuneStoneUseAck"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserBagItemUseResult,
+                     .name = "kUserBagItemUseResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kRandomTeleportKey,
+                     .name = "kRandomTeleportKey"},
+    ServerOpcodeName{.opcode = opcode::Server::kSetGagePoint,
+                     .name = "kSetGagePoint"},
+    ServerOpcodeName{.opcode = opcode::Server::kInGameDirectionEvent,
+                     .name = "kInGameDirectionEvent"},
+    ServerOpcodeName{.opcode = opcode::Server::kMedalReissueResult,
+                     .name = "kMedalReissueResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kDodgeSkillReady,
+                     .name = "kDodgeSkillReady"},
+    ServerOpcodeName{.opcode = opcode::Server::kRemoveMicroBuffSkill,
+                     .name = "kRemoveMicroBuffSkill"},
+    ServerOpcodeName{.opcode = opcode::Server::kVideoByScript,
+                     .name = "kVideoByScript"},
+    ServerOpcodeName{.opcode = opcode::Server::kRewardMobListResult,
+                     .name = "kRewardMobListResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kIncJudgementStackResponse,
+                     .name = "kIncJudgementStackResponse"},
+    ServerOpcodeName{.opcode = opcode::Server::kIncCharmByCashPRMsg,
+                     .name = "kIncCharmByCashPRMsg"},
+    ServerOpcodeName{.opcode = opcode::Server::kSetBuffProtector,
+                     .name = "kSetBuffProtector"},
+    ServerOpcodeName{.opcode = opcode::Server::kChangeLarknessStack,
+                     .name = "kChangeLarknessStack"},
+    ServerOpcodeName{.opcode = opcode::Server::kDetonateBomb,
+                     .name = "kDetonateBomb"},
+    ServerOpcodeName{.opcode = opcode::Server::kAggroRankInfoName,
+                     .name = "kAggroRankInfoName"},
+    ServerOpcodeName{.opcode = opcode::Server::kDeathCountInfo,
+                     .name = "kDeathCountInfo"},
+    ServerOpcodeName{.opcode = opcode::Server::kIndividualDeathCountInfo,
+                     .name = "kIndividualDeathCountInfo"},
+    ServerOpcodeName{.opcode = opcode::Server::kSetDressChanged,
+                     .name = "kSetDressChanged"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserSeverAckMobZoneStateChange,
+                     .name = "kUserSeverAckMobZoneStateChange"},
+    ServerOpcodeName{.opcode = opcode::Server::kSummonEventRank,
+                     .name = "kSummonEventRank"},
+    ServerOpcodeName{.opcode = opcode::Server::kFieldSummoneventEventReward,
+                     .name = "kFieldSummoneventEventReward"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserRandomEmotion,
+                     .name = "kUserRandomEmotion"},
+    ServerOpcodeName{.opcode = opcode::Server::kSetFlipTheCoinEnabled,
+                     .name = "kSetFlipTheCoinEnabled"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserTrickOrTreatResult,
+                     .name = "kUserTrickOrTreatResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserGiantPetBuff,
+                     .name = "kUserGiantPetBuff"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserB2BodyResult,
+                     .name = "kUserB2BodyResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kSetDead, .name = "kSetDead"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserExpiredNotice,
+                     .name = "kUserExpiredNotice"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserDoLotteryUI,
+                     .name = "kUserDoLotteryUI"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserRouletteStart,
+                     .name = "kUserRouletteStart"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserSitOnTimeCapsule,
+                     .name = "kUserSitOnTimeCapsule"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserSitOnDummyPortableChair,
+                     .name = "kUserSitOnDummyPortableChair"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserGoMonsterFarm,
+                     .name = "kUserGoMonsterFarm"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserMonsterLifeInviteItemResult,
+                     .name = "kUserMonsterLifeInviteItemResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kPhotoGetResult,
+                     .name = "kPhotoGetResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserFinalAttackRequest,
+                     .name = "kUserFinalAttackRequest"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserSetGun,
+                     .name = "kUserSetGun"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserSetAmmo,
+                     .name = "kUserSetAmmo"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserCreateGun,
+                     .name = "kUserCreateGun"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserClearGun,
+                     .name = "kUserClearGun"},
+    ServerOpcodeName{.opcode = opcode::Server::kResultShootAttackInFpsMode,
+                     .name = "kResultShootAttackInFpsMode"},
+    ServerOpcodeName{.opcode = opcode::Server::kMirrorDungeonEnterFail,
+                     .name = "kMirrorDungeonEnterFail"},
+    ServerOpcodeName{.opcode = opcode::Server::kMirrorDungeonUnitCleared,
+                     .name = "kMirrorDungeonUnitCleared"},
+    ServerOpcodeName{.opcode = opcode::Server::kMirrorDungeonDetail,
+                     .name = "kMirrorDungeonDetail"},
+    ServerOpcodeName{.opcode = opcode::Server::kMirrorDungeonRecord,
+                     .name = "kMirrorDungeonRecord"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserOpenURL,
+                     .name = "kUserOpenURL"},
+    ServerOpcodeName{.opcode = opcode::Server::kZeroCombatRecovery,
+                     .name = "kZeroCombatRecovery"},
+    ServerOpcodeName{.opcode = opcode::Server::kMirrorStudyUIOpen,
+                     .name = "kMirrorStudyUIOpen"},
+    ServerOpcodeName{.opcode = opcode::Server::kSkillCooltimeReduce,
+                     .name = "kSkillCooltimeReduce"},
+    ServerOpcodeName{.opcode = opcode::Server::kMirrorReadingUIOpen,
+                     .name = "kMirrorReadingUIOpen"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserCtrlMobSkillQPush,
+                     .name = "kUserCtrlMobSkillQPush"},
+    ServerOpcodeName{.opcode = opcode::Server::kZeroLevelUpAlram,
+                     .name = "kZeroLevelUpAlram"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserCtrlMobSkillQPop,
+                     .name = "kUserCtrlMobSkillQPop"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserCtrlMobSkillFail,
+                     .name = "kUserCtrlMobSkillFail"},
+    ServerOpcodeName{.opcode = opcode::Server::kForceSummonedRemove,
+                     .name = "kForceSummonedRemove"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserRespawn,
+                     .name = "kUserRespawn"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserCtrlMobSkillForcedPop,
+                     .name = "kUserCtrlMobSkillForcedPop"},
+    ServerOpcodeName{.opcode = opcode::Server::kMonsterBattleCapture,
+                     .name = "kMonsterBattleCapture"},
+    ServerOpcodeName{.opcode = opcode::Server::kIsUniverse,
+                     .name = "kIsUniverse"},
+    ServerOpcodeName{.opcode = opcode::Server::kPortalGroup,
+                     .name = "kPortalGroup"},
+    ServerOpcodeName{.opcode = opcode::Server::kSetMovable,
+                     .name = "kSetMovable"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserCtrlMobSkillPushCoolTime,
+                     .name = "kUserCtrlMobSkillPushCoolTime"},
+    ServerOpcodeName{.opcode = opcode::Server::kMoveParticleEff,
+                     .name = "kMoveParticleEff"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserDoActiveEventSkillByScript,
+                     .name = "kUserDoActiveEventSkillByScript"},
+    ServerOpcodeName{.opcode = opcode::Server::kSetStatusbarJobNameBlur,
+                     .name = "kSetStatusbarJobNameBlur"},
+    ServerOpcodeName{.opcode = opcode::Server::kRuneStoneSkillAck,
+                     .name = "kRuneStoneSkillAck"},
+    ServerOpcodeName{.opcode = opcode::Server::kResetRuneStoneAction,
+                     .name = "kResetRuneStoneAction"},
+    ServerOpcodeName{.opcode = opcode::Server::kMoveToContentsCannotMigrate,
+                     .name = "kMoveToContentsCannotMigrate"},
+    ServerOpcodeName{.opcode = opcode::Server::kPlayAmbientSound,
+                     .name = "kPlayAmbientSound"},
+    ServerOpcodeName{.opcode = opcode::Server::kStopAmbientSound,
+                     .name = "kStopAmbientSound"},
+    ServerOpcodeName{.opcode = opcode::Server::kFlameWizardElementFlameSummon,
+                     .name = "kFlameWizardElementFlameSummon"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserCameraMode,
+                     .name = "kUserCameraMode"},
+    ServerOpcodeName{.opcode = opcode::Server::kSpotlightToCharacter,
+                     .name = "kSpotlightToCharacter"},
+    ServerOpcodeName{.opcode = opcode::Server::kBossPartyCheckDone,
+                     .name = "kBossPartyCheckDone"},
+    ServerOpcodeName{.opcode = opcode::Server::kFreeLookChangeUIOpen,
+                     .name = "kFreeLookChangeUIOpen"},
+    ServerOpcodeName{.opcode = opcode::Server::kFreeLookChangeSuccess,
+                     .name = "kFreeLookChangeSuccess"},
+    ServerOpcodeName{.opcode = opcode::Server::kSetGrayBackGround,
+                     .name = "kSetGrayBackGround"},
+    ServerOpcodeName{.opcode = opcode::Server::kGetNpcCurrentAction,
+                     .name = "kGetNpcCurrentAction"},
+    ServerOpcodeName{.opcode = opcode::Server::kCameraRotation,
+                     .name = "kCameraRotation"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownUser716,
+                     .name = "kUnknownUser716"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserSetFieldFloating,
+                     .name = "kUserSetFieldFloating"},
+    ServerOpcodeName{.opcode = opcode::Server::kAddPopupSay,
+                     .name = "kAddPopupSay"},
+    ServerOpcodeName{.opcode = opcode::Server::kRemovePopupSay,
+                     .name = "kRemovePopupSay"},
+    ServerOpcodeName{.opcode = opcode::Server::kJaguarSkill,
+                     .name = "kJaguarSkill"},
+    ServerOpcodeName{.opcode = opcode::Server::kActionLayerRelmove,
+                     .name = "kActionLayerRelmove"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserClientResolutionRequest,
+                     .name = "kUserClientResolutionRequest"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserBonusAttackRequest,
+                     .name = "kUserBonusAttackRequest"},
+    ServerOpcodeName{.opcode = opcode::Server::kJaguarActive,
+                     .name = "kJaguarActive"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownUser725,
+                     .name = "kUnknownUser725"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownUser726,
+                     .name = "kUnknownUser726"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownUser727,
+                     .name = "kUnknownUser727"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownUser728,
+                     .name = "kUnknownUser728"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownUser729,
+                     .name = "kUnknownUser729"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownUser730,
+                     .name = "kUnknownUser730"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownUser731,
+                     .name = "kUnknownUser731"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownUser732,
+                     .name = "kUnknownUser732"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownUser733,
+                     .name = "kUnknownUser733"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownUser734,
+                     .name = "kUnknownUser734"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownUser735,
+                     .name = "kUnknownUser735"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownUser736,
+                     .name = "kUnknownUser736"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownUser737,
+                     .name = "kUnknownUser737"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownUser738,
+                     .name = "kUnknownUser738"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownUser739,
+                     .name = "kUnknownUser739"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownUser740,
+                     .name = "kUnknownUser740"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownUser741,
+                     .name = "kUnknownUser741"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownUser742,
+                     .name = "kUnknownUser742"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownUser743,
+                     .name = "kUnknownUser743"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownUser744,
+                     .name = "kUnknownUser744"},
+    ServerOpcodeName{.opcode = opcode::Server::kSkillCooltimeSetM,
+                     .name = "kSkillCooltimeSetM"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownSummoned747,
+                     .name = "kUnknownSummoned747"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownSummoned748,
+                     .name = "kUnknownSummoned748"},
+    ServerOpcodeName{.opcode = opcode::Server::kSummonedMove,
+                     .name = "kSummonedMove"},
+    ServerOpcodeName{.opcode = opcode::Server::kSummonedAttack,
+                     .name = "kSummonedAttack"},
+    ServerOpcodeName{.opcode = opcode::Server::kSummonedAttackPvP,
+                     .name = "kSummonedAttackPvP"},
+    ServerOpcodeName{.opcode = opcode::Server::kSummonedSetReference,
+                     .name = "kSummonedSetReference"},
+    ServerOpcodeName{.opcode = opcode::Server::kSummonedSkill,
+                     .name = "kSummonedSkill"},
+    ServerOpcodeName{.opcode = opcode::Server::kSummonedSkillPvP,
+                     .name = "kSummonedSkillPvP"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownSummoned755,
+                     .name = "kUnknownSummoned755"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownSummoned756,
+                     .name = "kUnknownSummoned756"},
+    ServerOpcodeName{.opcode = opcode::Server::kSummonedSetResist,
+                     .name = "kSummonedSetResist"},
+    ServerOpcodeName{.opcode = opcode::Server::kSummonedActionChange,
+                     .name = "kSummonedActionChange"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownSummoned759,
+                     .name = "kUnknownSummoned759"},
+    ServerOpcodeName{.opcode = opcode::Server::kSummonedHit,
+                     .name = "kSummonedHit"},
+    ServerOpcodeName{.opcode = opcode::Server::kMobEnterField,
+                     .name = "kMobEnterField"},
+    ServerOpcodeName{.opcode = opcode::Server::kMobLeaveField,
+                     .name = "kMobLeaveField"},
+    ServerOpcodeName{.opcode = opcode::Server::kMobChangeController,
+                     .name = "kMobChangeController"},
+    ServerOpcodeName{.opcode = opcode::Server::kMobSetAfterAttack,
+                     .name = "kMobSetAfterAttack"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownMob765,
+                     .name = "kUnknownMob765"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownMob766,
+                     .name = "kUnknownMob766"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownMob768,
+                     .name = "kUnknownMob768"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownMob769,
+                     .name = "kUnknownMob769"},
+    ServerOpcodeName{.opcode = opcode::Server::kMobSuspendReset,
+                     .name = "kMobSuspendReset"},
+    ServerOpcodeName{.opcode = opcode::Server::kMobAffected,
+                     .name = "kMobAffected"},
+    ServerOpcodeName{.opcode = opcode::Server::kMobDamaged,
+                     .name = "kMobDamaged"},
+    ServerOpcodeName{.opcode = opcode::Server::kMobSpecialEffectBySkill,
+                     .name = "kMobSpecialEffectBySkill"},
+    ServerOpcodeName{.opcode = opcode::Server::kMobCrcKeyChanged,
+                     .name = "kMobCrcKeyChanged"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownMob776,
+                     .name = "kUnknownMob776"},
+    ServerOpcodeName{.opcode = opcode::Server::kMobCatchEffect,
+                     .name = "kMobCatchEffect"},
+    ServerOpcodeName{.opcode = opcode::Server::kMobStealEffect,
+                     .name = "kMobStealEffect"},
+    ServerOpcodeName{.opcode = opcode::Server::kMobEffectByItem,
+                     .name = "kMobEffectByItem"},
+    ServerOpcodeName{.opcode = opcode::Server::kMobSpeaking,
+                     .name = "kMobSpeaking"},
+    ServerOpcodeName{.opcode = opcode::Server::kMobMessaging,
+                     .name = "kMobMessaging"},
+    ServerOpcodeName{.opcode = opcode::Server::kMobSkillDelay,
+                     .name = "kMobSkillDelay"},
+    ServerOpcodeName{.opcode = opcode::Server::kMobRequestResultEscortInfo,
+                     .name = "kMobRequestResultEscortInfo"},
+    ServerOpcodeName{.opcode = opcode::Server::kMobEscortStopEndPermmision,
+                     .name = "kMobEscortStopEndPermmision"},
+    ServerOpcodeName{.opcode = opcode::Server::kMobEscortStopByScript,
+                     .name = "kMobEscortStopByScript"},
+    ServerOpcodeName{.opcode = opcode::Server::kMobEscortStopSay,
+                     .name = "kMobEscortStopSay"},
+    ServerOpcodeName{.opcode = opcode::Server::kMobEscortReturnBefore,
+                     .name = "kMobEscortReturnBefore"},
+    ServerOpcodeName{.opcode = opcode::Server::kMobNextAttack,
+                     .name = "kMobNextAttack"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownMob789,
+                     .name = "kUnknownMob789"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownMob790,
+                     .name = "kUnknownMob790"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownMob791,
+                     .name = "kUnknownMob791"},
+    ServerOpcodeName{.opcode = opcode::Server::kMobOnekillDamage,
+                     .name = "kMobOnekillDamage"},
+    ServerOpcodeName{.opcode = opcode::Server::kMobAttackBlock,
+                     .name = "kMobAttackBlock"},
+    ServerOpcodeName{.opcode = opcode::Server::kMobDamageShareInfoToLocal,
+                     .name = "kMobDamageShareInfoToLocal"},
+    ServerOpcodeName{.opcode = opcode::Server::kMobDamageShareInfoToRemote,
+                     .name = "kMobDamageShareInfoToRemote"},
+    ServerOpcodeName{.opcode = opcode::Server::kBreakDownTimeZoneTimeOut,
+                     .name = "kBreakDownTimeZoneTimeOut"},
+    ServerOpcodeName{.opcode = opcode::Server::kMoveAreaSet,
+                     .name = "kMoveAreaSet"},
+    ServerOpcodeName{.opcode = opcode::Server::kMobDoSkillByHit,
+                     .name = "kMobDoSkillByHit"},
+    ServerOpcodeName{.opcode = opcode::Server::kCastingBarSkill,
+                     .name = "kCastingBarSkill"},
+    ServerOpcodeName{.opcode = opcode::Server::kMobFlyTarget,
+                     .name = "kMobFlyTarget"},
+    ServerOpcodeName{.opcode = opcode::Server::kBounceAttackSkill,
+                     .name = "kBounceAttackSkill"},
+    ServerOpcodeName{.opcode = opcode::Server::kMobAreaInstallByHit,
+                     .name = "kMobAreaInstallByHit"},
+    ServerOpcodeName{.opcode = opcode::Server::kMobLtrbDamageSkill,
+                     .name = "kMobLtrbDamageSkill"},
+    ServerOpcodeName{.opcode = opcode::Server::kMobSummsubBody,
+                     .name = "kMobSummsubBody"},
+    ServerOpcodeName{.opcode = opcode::Server::kMobLaserControl,
+                     .name = "kMobLaserControl"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownMob806,
+                     .name = "kUnknownMob806"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownMob807,
+                     .name = "kUnknownMob807"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownMob808,
+                     .name = "kUnknownMob808"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownMob809,
+                     .name = "kUnknownMob809"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownMob810,
+                     .name = "kUnknownMob810"},
+    ServerOpcodeName{.opcode = opcode::Server::kMinionMobEnterField,
+                     .name = "kMinionMobEnterField"},
+    ServerOpcodeName{.opcode = opcode::Server::kMinionMobLeaveField,
+                     .name = "kMinionMobLeaveField"},
+    ServerOpcodeName{.opcode = opcode::Server::kMinionMobChangeController,
+                     .name = "kMinionMobChangeController"},
+    ServerOpcodeName{.opcode = opcode::Server::kMinionMobGenBeyondSplit,
+                     .name = "kMinionMobGenBeyondSplit"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown816,
+                     .name = "kUnknown816"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown817,
+                     .name = "kUnknown817"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown818,
+                     .name = "kUnknown818"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown819,
+                     .name = "kUnknown819"},
+    ServerOpcodeName{.opcode = opcode::Server::kNpcMove, .name = "kNpcMove"},
+    ServerOpcodeName{.opcode = opcode::Server::kNpcUpdateLimitedInfo,
+                     .name = "kNpcUpdateLimitedInfo"},
+    ServerOpcodeName{.opcode = opcode::Server::kNpcShowQuizScore,
+                     .name = "kNpcShowQuizScore"},
+    ServerOpcodeName{.opcode = opcode::Server::kNpcShowQuizScoreAni,
+                     .name = "kNpcShowQuizScoreAni"},
+    ServerOpcodeName{.opcode = opcode::Server::kNpcSetForceMove,
+                     .name = "kNpcSetForceMove"},
+    ServerOpcodeName{.opcode = opcode::Server::kForceFlipByScript,
+                     .name = "kForceFlipByScript"},
+    ServerOpcodeName{.opcode = opcode::Server::kNpcEmotion,
+                     .name = "kNpcEmotion"},
+    ServerOpcodeName{.opcode = opcode::Server::kNpcSetCharacterBaseAction,
+                     .name = "kNpcSetCharacterBaseAction"},
+    ServerOpcodeName{.opcode = opcode::Server::kNpcViewOrHide,
+                     .name = "kNpcViewOrHide"},
+    ServerOpcodeName{.opcode = opcode::Server::kNpcPresentItemSet,
+                     .name = "kNpcPresentItemSet"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownNpc830,
+                     .name = "kUnknownNpc830"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownNpc831,
+                     .name = "kUnknownNpc831"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownNpc832,
+                     .name = "kUnknownNpc832"},
+    ServerOpcodeName{.opcode = opcode::Server::kNpcLocalNpcRepeatEffect,
+                     .name = "kNpcLocalNpcRepeatEffect"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownNpc834,
+                     .name = "kUnknownNpc834"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown835,
+                     .name = "kUnknown835"},
+    ServerOpcodeName{.opcode = opcode::Server::kEmployeeEnterField,
+                     .name = "kEmployeeEnterField"},
+    ServerOpcodeName{.opcode = opcode::Server::kEmployeeLeaveField,
+                     .name = "kEmployeeLeaveField"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownEmployee839,
+                     .name = "kUnknownEmployee839"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown840,
+                     .name = "kUnknown840"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownMessage843,
+                     .name = "kUnknownMessage843"},
+    ServerOpcodeName{.opcode = opcode::Server::kMessageBoxEnterField,
+                     .name = "kMessageBoxEnterField"},
+    ServerOpcodeName{.opcode = opcode::Server::kMessageBoxLeaveField,
+                     .name = "kMessageBoxLeaveField"},
+    ServerOpcodeName{.opcode = opcode::Server::kAffectedAreaCreated,
+                     .name = "kAffectedAreaCreated"},
+    ServerOpcodeName{.opcode = opcode::Server::kAffectedInstalledAreaFire,
+                     .name = "kAffectedInstalledAreaFire"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownAffected848,
+                     .name = "kUnknownAffected848"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown849,
+                     .name = "kUnknown849"},
+    ServerOpcodeName{.opcode = opcode::Server::kOpenGateCreated,
+                     .name = "kOpenGateCreated"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownOpen852,
+                     .name = "kUnknownOpen852"},
+    ServerOpcodeName{.opcode = opcode::Server::kReactorChangeState,
+                     .name = "kReactorChangeState"},
+    ServerOpcodeName{.opcode = opcode::Server::kReactorMove,
+                     .name = "kReactorMove"},
+    ServerOpcodeName{.opcode = opcode::Server::kReactorEnterField,
+                     .name = "kReactorEnterField"},
+    ServerOpcodeName{.opcode = opcode::Server::kReactorResetState,
+                     .name = "kReactorResetState"},
+    ServerOpcodeName{.opcode = opcode::Server::kReactorLeaveField,
+                     .name = "kReactorLeaveField"},
+    ServerOpcodeName{.opcode = opcode::Server::kPersonalDecomposerCreated,
+                     .name = "kPersonalDecomposerCreated"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownPersonal859,
+                     .name = "kUnknownPersonal859"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown860,
+                     .name = "kUnknown860"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown861,
+                     .name = "kUnknown861"},
+    ServerOpcodeName{.opcode = opcode::Server::kSnowBallMsg,
+                     .name = "kSnowBallMsg"},
+    ServerOpcodeName{.opcode = opcode::Server::kSnowBallTouch,
+                     .name = "kSnowBallTouch"},
+    ServerOpcodeName{.opcode = opcode::Server::kCoconutHit,
+                     .name = "kCoconutHit"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown865,
+                     .name = "kUnknown865"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown866,
+                     .name = "kUnknown866"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown867,
+                     .name = "kUnknown867"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown868,
+                     .name = "kUnknown868"},
+    ServerOpcodeName{.opcode = opcode::Server::kPersonalCP,
+                     .name = "kPersonalCP"},
+    ServerOpcodeName{.opcode = opcode::Server::kTeamCScore,
+                     .name = "kTeamCScore"},
+    ServerOpcodeName{.opcode = opcode::Server::kSpellCooltime,
+                     .name = "kSpellCooltime"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown872,
+                     .name = "kUnknown872"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown873,
+                     .name = "kUnknown873"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown874,
+                     .name = "kUnknown874"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown875,
+                     .name = "kUnknown875"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown876,
+                     .name = "kUnknown876"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown877,
+                     .name = "kUnknown877"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown882,
+                     .name = "kUnknown882"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownField884,
+                     .name = "kUnknownField884"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownField885,
+                     .name = "kUnknownField885"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown899,
+                     .name = "kUnknown899"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown900,
+                     .name = "kUnknown900"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown901,
+                     .name = "kUnknown901"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown902,
+                     .name = "kUnknown902"},
+    ServerOpcodeName{.opcode = opcode::Server::kResult, .name = "kResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown904,
+                     .name = "kUnknown904"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown905,
+                     .name = "kUnknown905"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown906,
+                     .name = "kUnknown906"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown907,
+                     .name = "kUnknown907"},
+    ServerOpcodeName{.opcode = opcode::Server::kPointEffect,
+                     .name = "kPointEffect"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown909,
+                     .name = "kUnknown909"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown910,
+                     .name = "kUnknown910"},
+    ServerOpcodeName{.opcode = opcode::Server::kKill, .name = "kKill"},
+    ServerOpcodeName{.opcode = opcode::Server::kHardCoreGauge,
+                     .name = "kHardCoreGauge"},
+    ServerOpcodeName{.opcode = opcode::Server::kHardCoreLevelExp,
+                     .name = "kHardCoreLevelExp"},
+    ServerOpcodeName{.opcode = opcode::Server::kEnter, .name = "kEnter"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown915,
+                     .name = "kUnknown915"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown916,
+                     .name = "kUnknown916"},
+    ServerOpcodeName{.opcode = opcode::Server::kChampionEffect,
+                     .name = "kChampionEffect"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown920,
+                     .name = "kUnknown920"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown921,
+                     .name = "kUnknown921"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserInfo, .name = "kUserInfo"},
+    ServerOpcodeName{.opcode = opcode::Server::kGameResult,
+                     .name = "kGameResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kRegionResult,
+                     .name = "kRegionResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kSpecialAttackResult,
+                     .name = "kSpecialAttackResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kMobAttackEffect,
+                     .name = "kMobAttackEffect"},
+    ServerOpcodeName{.opcode = opcode::Server::kSpecialMissionEffect,
+                     .name = "kSpecialMissionEffect"},
+    ServerOpcodeName{.opcode = opcode::Server::kSpecialAttackEffect,
+                     .name = "kSpecialAttackEffect"},
+    ServerOpcodeName{.opcode = opcode::Server::kShowFeverEffect,
+                     .name = "kShowFeverEffect"},
+    ServerOpcodeName{.opcode = opcode::Server::kShowLongNoteEffect,
+                     .name = "kShowLongNoteEffect"},
+    ServerOpcodeName{.opcode = opcode::Server::kSpecialMissionSpotEffect,
+                     .name = "kSpecialMissionSpotEffect"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown932,
+                     .name = "kUnknown932"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserName, .name = "kUserName"},
+    ServerOpcodeName{.opcode = opcode::Server::kFieldRankCreate,
+                     .name = "kFieldRankCreate"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownField938,
+                     .name = "kUnknownField938"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownField939,
+                     .name = "kUnknownField939"},
+    ServerOpcodeName{.opcode = opcode::Server::kFieldStateChange,
+                     .name = "kFieldStateChange"},
+    ServerOpcodeName{.opcode = opcode::Server::kCurrentTeamInfo,
+                     .name = "kCurrentTeamInfo"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown954,
+                     .name = "kUnknown954"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown955,
+                     .name = "kUnknown955"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown956,
+                     .name = "kUnknown956"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown957,
+                     .name = "kUnknown957"},
+    ServerOpcodeName{.opcode = opcode::Server::kHekatonReadySkill,
+                     .name = "kHekatonReadySkill"},
+    ServerOpcodeName{.opcode = opcode::Server::kHekatonRankingInfo,
+                     .name = "kHekatonRankingInfo"},
+    ServerOpcodeName{.opcode = opcode::Server::kHekatonResult,
+                     .name = "kHekatonResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kScore, .name = "kScore"},
+    ServerOpcodeName{.opcode = opcode::Server::kBossArenaResultInfo,
+                     .name = "kBossArenaResultInfo"},
+    ServerOpcodeName{.opcode = opcode::Server::kUniverseBossHPInfo,
+                     .name = "kUniverseBossHPInfo"},
+    ServerOpcodeName{.opcode = opcode::Server::kFadeInOut,
+                     .name = "kFadeInOut"},
+    ServerOpcodeName{.opcode = opcode::Server::kSummonHeadGear,
+                     .name = "kSummonHeadGear"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown966,
+                     .name = "kUnknown966"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserHPChanged,
+                     .name = "kUserHPChanged"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownField975,
+                     .name = "kUnknownField975"},
+    ServerOpcodeName{.opcode = opcode::Server::kRuneStoneClearAndAllRegister,
+                     .name = "kRuneStoneClearAndAllRegister"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownField977,
+                     .name = "kUnknownField977"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownField978,
+                     .name = "kUnknownField978"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown979,
+                     .name = "kUnknown979"},
+    ServerOpcodeName{.opcode = opcode::Server::kStarPlanetScreenWorldEvent,
+                     .name = "kStarPlanetScreenWorldEvent"},
+    ServerOpcodeName{.opcode = opcode::Server::kFieldStateCreate,
+                     .name = "kFieldStateCreate"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownField982,
+                     .name = "kUnknownField982"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown983,
+                     .name = "kUnknown983"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown984,
+                     .name = "kUnknown984"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown985,
+                     .name = "kUnknown985"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown986,
+                     .name = "kUnknown986"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown987,
+                     .name = "kUnknown987"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown988,
+                     .name = "kUnknown988"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown989,
+                     .name = "kUnknown989"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown998,
+                     .name = "kUnknown998"},
+    ServerOpcodeName{.opcode = opcode::Server::kEnter999, .name = "kEnter999"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown1000,
+                     .name = "kUnknown1000"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown1001,
+                     .name = "kUnknown1001"},
+    ServerOpcodeName{.opcode = opcode::Server::kResetWordMob,
+                     .name = "kResetWordMob"},
+    ServerOpcodeName{.opcode = opcode::Server::kScoreInfo,
+                     .name = "kScoreInfo"},
+    ServerOpcodeName{.opcode = opcode::Server::kResultInfo,
+                     .name = "kResultInfo"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown1005,
+                     .name = "kUnknown1005"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown1006,
+                     .name = "kUnknown1006"},
+    ServerOpcodeName{.opcode = opcode::Server::kPointEffect1007,
+                     .name = "kPointEffect1007"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown1008,
+                     .name = "kUnknown1008"},
+    ServerOpcodeName{.opcode = opcode::Server::kSummonWord,
+                     .name = "kSummonWord"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown1010,
+                     .name = "kUnknown1010"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown1011,
+                     .name = "kUnknown1011"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown1012,
+                     .name = "kUnknown1012"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown1013,
+                     .name = "kUnknown1013"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown1014,
+                     .name = "kUnknown1014"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown1015,
+                     .name = "kUnknown1015"},
+    ServerOpcodeName{.opcode = opcode::Server::kAnswerResult,
+                     .name = "kAnswerResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kVoyagePacket,
+                     .name = "kVoyagePacket"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownField1018,
+                     .name = "kUnknownField1018"},
+    ServerOpcodeName{.opcode = opcode::Server::kGameInit, .name = "kGameInit"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown1023,
+                     .name = "kUnknown1023"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown1024,
+                     .name = "kUnknown1024"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown1025,
+                     .name = "kUnknown1025"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown1026,
+                     .name = "kUnknown1026"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown1027,
+                     .name = "kUnknown1027"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown1028,
+                     .name = "kUnknown1028"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown1037,
+                     .name = "kUnknown1037"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown1038,
+                     .name = "kUnknown1038"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown1039,
+                     .name = "kUnknown1039"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown1040,
+                     .name = "kUnknown1040"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown1041,
+                     .name = "kUnknown1041"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown1042,
+                     .name = "kUnknown1042"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown1043,
+                     .name = "kUnknown1043"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown1044,
+                     .name = "kUnknown1044"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown1045,
+                     .name = "kUnknown1045"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown1046,
+                     .name = "kUnknown1046"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown1047,
+                     .name = "kUnknown1047"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown1048,
+                     .name = "kUnknown1048"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown1049,
+                     .name = "kUnknown1049"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown1050,
+                     .name = "kUnknown1050"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown1051,
+                     .name = "kUnknown1051"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown1052,
+                     .name = "kUnknown1052"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown1053,
+                     .name = "kUnknown1053"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown1054,
+                     .name = "kUnknown1054"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown1055,
+                     .name = "kUnknown1055"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown1056,
+                     .name = "kUnknown1056"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown1057,
+                     .name = "kUnknown1057"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown1058,
+                     .name = "kUnknown1058"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownField1059,
+                     .name = "kUnknownField1059"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown1072,
+                     .name = "kUnknown1072"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownField1087,
+                     .name = "kUnknownField1087"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownField1090,
+                     .name = "kUnknownField1090"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownField1091,
+                     .name = "kUnknownField1091"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownField1092,
+                     .name = "kUnknownField1092"},
+    ServerOpcodeName{.opcode = opcode::Server::kUPacket1093,
+                     .name = "kUPacket1093"},
+    ServerOpcodeName{.opcode = opcode::Server::kMiniPacketBase,
+                     .name = "kMiniPacketBase"},
+    ServerOpcodeName{.opcode = opcode::Server::kSetCashShopInitialItem,
+                     .name = "kSetCashShopInitialItem"},
+    ServerOpcodeName{.opcode = opcode::Server::kTryMigrateCashShop,
+                     .name = "kTryMigrateCashShop"},
+    ServerOpcodeName{.opcode = opcode::Server::kTournament,
+                     .name = "kTournament"},
+    ServerOpcodeName{.opcode = opcode::Server::kTournamentMatchTable,
+                     .name = "kTournamentMatchTable"},
+    ServerOpcodeName{.opcode = opcode::Server::kTournamentSetPrize,
+                     .name = "kTournamentSetPrize"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown1100,
+                     .name = "kUnknown1100"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown1101,
+                     .name = "kUnknown1101"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown1102,
+                     .name = "kUnknown1102"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown1103,
+                     .name = "kUnknown1103"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownField1104,
+                     .name = "kUnknownField1104"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownCash1105,
+                     .name = "kUnknownCash1105"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownCash1106,
+                     .name = "kUnknownCash1106"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownCash1107,
+                     .name = "kUnknownCash1107"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownCash1108,
+                     .name = "kUnknownCash1108"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownCash1110,
+                     .name = "kUnknownCash1110"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownCash1112,
+                     .name = "kUnknownCash1112"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownCash1114,
+                     .name = "kUnknownCash1114"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownCash1115,
+                     .name = "kUnknownCash1115"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownCash1117,
+                     .name = "kUnknownCash1117"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownCash1118,
+                     .name = "kUnknownCash1118"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownCash1120,
+                     .name = "kUnknownCash1120"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownCash1121,
+                     .name = "kUnknownCash1121"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownCash1122,
+                     .name = "kUnknownCash1122"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownCash1123,
+                     .name = "kUnknownCash1123"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownCash1124,
+                     .name = "kUnknownCash1124"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownCash1125,
+                     .name = "kUnknownCash1125"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownCash1128,
+                     .name = "kUnknownCash1128"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownCash1129,
+                     .name = "kUnknownCash1129"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownCash1133,
+                     .name = "kUnknownCash1133"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownCash1135,
+                     .name = "kUnknownCash1135"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownCash1136,
+                     .name = "kUnknownCash1136"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownCash1137,
+                     .name = "kUnknownCash1137"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown1154,
+                     .name = "kUnknown1154"},
+    ServerOpcodeName{.opcode = opcode::Server::kEventInvitation,
+                     .name = "kEventInvitation"},
+    ServerOpcodeName{.opcode = opcode::Server::kEventInvitationFail,
+                     .name = "kEventInvitationFail"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown1157,
+                     .name = "kUnknown1157"},
+    ServerOpcodeName{.opcode = opcode::Server::kEventGroupInfo,
+                     .name = "kEventGroupInfo"},
+    ServerOpcodeName{.opcode = opcode::Server::kStarOpenUI,
+                     .name = "kStarOpenUI"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown1165,
+                     .name = "kUnknown1165"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown1166,
+                     .name = "kUnknown1166"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown1167,
+                     .name = "kUnknown1167"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown1168,
+                     .name = "kUnknown1168"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown1169,
+                     .name = "kUnknown1169"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown1172,
+                     .name = "kUnknown1172"},
+    ServerOpcodeName{.opcode = opcode::Server::kStarRegisterInvitationAck,
+                     .name = "kStarRegisterInvitationAck"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownField1176,
+                     .name = "kUnknownField1176"},
+    ServerOpcodeName{.opcode = opcode::Server::kPetConsumeItemInit,
+                     .name = "kPetConsumeItemInit"},
+    ServerOpcodeName{.opcode = opcode::Server::kPetConsumeMPItemInit,
+                     .name = "kPetConsumeMPItemInit"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownField1179,
+                     .name = "kUnknownField1179"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown1183,
+                     .name = "kUnknown1183"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown1184,
+                     .name = "kUnknown1184"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown1195,
+                     .name = "kUnknown1195"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown1196,
+                     .name = "kUnknown1196"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown1197,
+                     .name = "kUnknown1197"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown1198,
+                     .name = "kUnknown1198"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown1199,
+                     .name = "kUnknown1199"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown1200,
+                     .name = "kUnknown1200"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown1201,
+                     .name = "kUnknown1201"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown1202,
+                     .name = "kUnknown1202"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown1203,
+                     .name = "kUnknown1203"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownField1205,
+                     .name = "kUnknownField1205"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown1208,
+                     .name = "kUnknown1208"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown1209,
+                     .name = "kUnknown1209"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown1210,
+                     .name = "kUnknown1210"},
+    ServerOpcodeName{.opcode = opcode::Server::kObjCreatePacket,
+                     .name = "kObjCreatePacket"},
+    ServerOpcodeName{.opcode = opcode::Server::kObjRemovePacketByKey,
+                     .name = "kObjRemovePacketByKey"},
+    ServerOpcodeName{.opcode = opcode::Server::kObjRemoveListPacket,
+                     .name = "kObjRemoveListPacket"},
+    ServerOpcodeName{.opcode = opcode::Server::kObjRemoveAllPacket,
+                     .name = "kObjRemoveAllPacket"},
+    ServerOpcodeName{.opcode = opcode::Server::kSetAttack,
+                     .name = "kSetAttack"},
+    ServerOpcodeName{.opcode = opcode::Server::kResultBoard,
+                     .name = "kResultBoard"},
+    ServerOpcodeName{.opcode = opcode::Server::kResultGetOff,
+                     .name = "kResultGetOff"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownField1219,
+                     .name = "kUnknownField1219"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownField1221,
+                     .name = "kUnknownField1221"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown1222,
+                     .name = "kUnknown1222"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown1223,
+                     .name = "kUnknown1223"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown1224,
+                     .name = "kUnknown1224"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownField1226,
+                     .name = "kUnknownField1226"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownField1227,
+                     .name = "kUnknownField1227"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownField1228,
+                     .name = "kUnknownField1228"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownField1229,
+                     .name = "kUnknownField1229"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownField1230,
+                     .name = "kUnknownField1230"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownMonster1246,
+                     .name = "kUnknownMonster1246"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownMonster1247,
+                     .name = "kUnknownMonster1247"},
+    ServerOpcodeName{.opcode = opcode::Server::kMonsterObjectInteract,
+                     .name = "kMonsterObjectInteract"},
+    ServerOpcodeName{.opcode = opcode::Server::kMonsterConsumeObject,
+                     .name = "kMonsterConsumeObject"},
+    ServerOpcodeName{.opcode = opcode::Server::kResultDictionary,
+                     .name = "kResultDictionary"},
+    ServerOpcodeName{.opcode = opcode::Server::kMonsterUpdateBuyObject,
+                     .name = "kMonsterUpdateBuyObject"},
+    ServerOpcodeName{.opcode = opcode::Server::kMonsterUpdateSelObject,
+                     .name = "kMonsterUpdateSelObject"},
+    ServerOpcodeName{.opcode = opcode::Server::kFarmMonsterCombineResult,
+                     .name = "kFarmMonsterCombineResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kFarmMonsterSearchResult,
+                     .name = "kFarmMonsterSearchResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kRequestFarmVisitResult,
+                     .name = "kRequestFarmVisitResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kUpdateNewsfeed,
+                     .name = "kUpdateNewsfeed"},
+    ServerOpcodeName{.opcode = opcode::Server::kUpdateDictionary,
+                     .name = "kUpdateDictionary"},
+    ServerOpcodeName{.opcode = opcode::Server::kFarmAutoHarvestResult,
+                     .name = "kFarmAutoHarvestResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kFarmSoulRechargeResult,
+                     .name = "kFarmSoulRechargeResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kSetFarmUser,
+                     .name = "kSetFarmUser"},
+    ServerOpcodeName{.opcode = opcode::Server::kSetFarmInventory,
+                     .name = "kSetFarmInventory"},
+    ServerOpcodeName{.opcode = opcode::Server::kSetFarmQuestAll,
+                     .name = "kSetFarmQuestAll"},
+    ServerOpcodeName{.opcode = opcode::Server::kFarmQuestMessage,
+                     .name = "kFarmQuestMessage"},
+    ServerOpcodeName{.opcode = opcode::Server::kNoticeMessage,
+                     .name = "kNoticeMessage"},
+    ServerOpcodeName{.opcode = opcode::Server::kUpdateMonsterList,
+                     .name = "kUpdateMonsterList"},
+    ServerOpcodeName{.opcode = opcode::Server::kUpdateFarmDeco,
+                     .name = "kUpdateFarmDeco"},
+    ServerOpcodeName{.opcode = opcode::Server::kUpdateFarmPoint,
+                     .name = "kUpdateFarmPoint"},
+    ServerOpcodeName{.opcode = opcode::Server::kUpdateFarmCash,
+                     .name = "kUpdateFarmCash"},
+    ServerOpcodeName{.opcode = opcode::Server::kUpdateFarmTheme,
+                     .name = "kUpdateFarmTheme"},
+    ServerOpcodeName{.opcode = opcode::Server::kUpdateFarmMonsterSlot,
+                     .name = "kUpdateFarmMonsterSlot"},
+    ServerOpcodeName{.opcode = opcode::Server::kUpdateFarmMonsterLockerSlot,
+                     .name = "kUpdateFarmMonsterLockerSlot"},
+    ServerOpcodeName{.opcode = opcode::Server::kUpdateFarmExp,
+                     .name = "kUpdateFarmExp"},
+    ServerOpcodeName{.opcode = opcode::Server::kResultCheckFarmName,
+                     .name = "kResultCheckFarmName"},
+    ServerOpcodeName{.opcode = opcode::Server::kResultCheckFarmNameByConsume,
+                     .name = "kResultCheckFarmNameByConsume"},
+    ServerOpcodeName{.opcode = opcode::Server::kResultCompleteQuest,
+                     .name = "kResultCompleteQuest"},
+    ServerOpcodeName{.opcode = opcode::Server::kFarmResultGetUserPhoto,
+                     .name = "kFarmResultGetUserPhoto"},
+    ServerOpcodeName{.opcode = opcode::Server::kFarmResultUpdatePhoto,
+                     .name = "kFarmResultUpdatePhoto"},
+    ServerOpcodeName{.opcode = opcode::Server::kResultRefillDailyQuest,
+                     .name = "kResultRefillDailyQuest"},
+    ServerOpcodeName{.opcode = opcode::Server::kSendFarmGift,
+                     .name = "kSendFarmGift"},
+    ServerOpcodeName{.opcode = opcode::Server::kSendFriendList,
+                     .name = "kSendFriendList"},
+    ServerOpcodeName{.opcode = opcode::Server::kFarmOnlineRefresh,
+                     .name = "kFarmOnlineRefresh"},
+    ServerOpcodeName{.opcode = opcode::Server::kResultAddFriend,
+                     .name = "kResultAddFriend"},
+    ServerOpcodeName{.opcode = opcode::Server::kResultSendNotice,
+                     .name = "kResultSendNotice"},
+    ServerOpcodeName{.opcode = opcode::Server::kResultLoadMainLog,
+                     .name = "kResultLoadMainLog"},
+    ServerOpcodeName{.opcode = opcode::Server::kResultAddBlackList,
+                     .name = "kResultAddBlackList"},
+    ServerOpcodeName{.opcode = opcode::Server::kResultFarmUserInfoUI,
+                     .name = "kResultFarmUserInfoUI"},
+    ServerOpcodeName{.opcode = opcode::Server::kFarmSetGuestOwnerInfo,
+                     .name = "kFarmSetGuestOwnerInfo"},
+    ServerOpcodeName{.opcode = opcode::Server::kFarmWhisper,
+                     .name = "kFarmWhisper"},
+    ServerOpcodeName{.opcode = opcode::Server::kFarmGroupMessage,
+                     .name = "kFarmGroupMessage"},
+    ServerOpcodeName{.opcode = opcode::Server::kFarmBroadcastMsg,
+                     .name = "kFarmBroadcastMsg"},
+    ServerOpcodeName{.opcode = opcode::Server::kFarmNewListResult,
+                     .name = "kFarmNewListResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kFarmSetInGameInfo,
+                     .name = "kFarmSetInGameInfo"},
+    ServerOpcodeName{.opcode = opcode::Server::kFarmForcedShopOpen,
+                     .name = "kFarmForcedShopOpen"},
+    ServerOpcodeName{.opcode = opcode::Server::kFarmRequestSetInGameInfo,
+                     .name = "kFarmRequestSetInGameInfo"},
+    ServerOpcodeName{.opcode = opcode::Server::kInGameFriendRequestResult,
+                     .name = "kInGameFriendRequestResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kInGameFriendEventNotice,
+                     .name = "kInGameFriendEventNotice"},
+    ServerOpcodeName{.opcode = opcode::Server::kFarmWorldWhisperResult,
+                     .name = "kFarmWorldWhisperResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kFarmTotalInfo,
+                     .name = "kFarmTotalInfo"},
+    ServerOpcodeName{.opcode = opcode::Server::kFarmMonsterInsert,
+                     .name = "kFarmMonsterInsert"},
+    ServerOpcodeName{.opcode = opcode::Server::kFarmMonsterUpdate,
+                     .name = "kFarmMonsterUpdate"},
+    ServerOpcodeName{.opcode = opcode::Server::kFarmMonsterUpdateMy,
+                     .name = "kFarmMonsterUpdateMy"},
+    ServerOpcodeName{.opcode = opcode::Server::kFarmMonsterSetNameResult,
+                     .name = "kFarmMonsterSetNameResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kFarmMonsterCareResult,
+                     .name = "kFarmMonsterCareResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kFarmMonsterPlayResult,
+                     .name = "kFarmMonsterPlayResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kFarmMonsterReleaseResult,
+                     .name = "kFarmMonsterReleaseResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kFarmMonsterLockerResult,
+                     .name = "kFarmMonsterLockerResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kFarmLifeExtendResult,
+                     .name = "kFarmLifeExtendResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownField1315,
+                     .name = "kUnknownField1315"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownField1316,
+                     .name = "kUnknownField1316"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown1317,
+                     .name = "kUnknown1317"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown1318,
+                     .name = "kUnknown1318"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknown1319,
+                     .name = "kUnknown1319"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownField1320,
+                     .name = "kUnknownField1320"},
+    ServerOpcodeName{.opcode = opcode::Server::kUnknownField1321,
+                     .name = "kUnknownField1321"},
+}};
+
+static_assert(std::ranges::is_sorted(kServerOpcodeNames, {},
+                                     &ServerOpcodeName::opcode));
+
+}  // namespace
+
 std::string_view OpcodeName(opcode::Server opcode) {
-  using enum opcode::Server;
-  switch (opcode) {
-    case static_cast<opcode::Server>(kUnknownOpcode):
-      return {};
-    case kCheckPasswordResult:
-      return "kCheckPasswordResult";
-    case kSetAccountResult:
-      return "kSetAccountResult";
-    case kCheckPinCodeResult:
-      return "kCheckPinCodeResult";
-    case kUpdatePinCodeResult:
-      return "kUpdatePinCodeResult";
-    case kWorldInformation:
-      return "kWorldInformation";
-    case kLatestConnectedWorld:
-      return "kLatestConnectedWorld";
-    case kCheckUserLimitResult:
-      return "kCheckUserLimitResult";
-    case kSelectWorldResult:
-      return "kSelectWorldResult";
-    case kSelectCharacterResult:
-      return "kSelectCharacterResult";
-    case kCheckDuplicatedIDResult:
-      return "kCheckDuplicatedIDResult";
-    case kCreateNewCharacterResult:
-      return "kCreateNewCharacterResult";
-    case kDeleteCharacterResult:
-      return "kDeleteCharacterResult";
-    case kAliveReq:
-      return "kAliveReq";
-    case kPrivateServerAuth:
-      return "kPrivateServerAuth";
-    case kSetField:
-      return "kSetField";
-  }
-  return {};
+  const auto* found = std::ranges::lower_bound(kServerOpcodeNames, opcode, {},
+                                               &ServerOpcodeName::opcode);
+  return found != kServerOpcodeNames.end() && found->opcode == opcode
+             ? found->name
+             : std::string_view{};
 }
 
 }  // namespace lonems::net

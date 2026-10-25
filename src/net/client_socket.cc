@@ -50,8 +50,12 @@ Iv RandomIv() {
 }
 
 constexpr std::array kRedactedClientOpcodes = {
-    opcode::Client::kCheckPassword, opcode::Client::kCheckPinCode,
-    opcode::Client::kUpdatePinCode, opcode::Client::kDeleteCharacter};
+    opcode::Client::kCheckPassword,
+    opcode::Client::kCheckPinCode,
+    opcode::Client::kUpdatePinCode,
+    opcode::Client::kDeleteCharacter,
+    opcode::Client::kSelectCharacterWithRegisterSPW,
+    opcode::Client::kSelectCharacterWithSPW};
 
 bool IsRedactedClientOpcode(uint16_t value) {
   return std::ranges::any_of(kRedactedClientOpcodes,

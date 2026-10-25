@@ -34,6 +34,8 @@ class Account {
   [[nodiscard]] int32_t use_day() const { return use_day_; }
   [[nodiscard]] uint8_t login_flag_1340() const { return login_flag_1340_; }
   [[nodiscard]] uint8_t character_slots() const { return character_slots_; }
+  [[nodiscard]] int32_t buy_char_count() const { return buy_char_count_; }
+  [[nodiscard]] uint8_t rename_count() const { return rename_count_; }
   [[nodiscard]] int32_t nx_credit() const { return nx_credit_; }
   [[nodiscard]] int32_t nx_prepaid() const { return nx_prepaid_; }
   [[nodiscard]] int32_t maple_point() const { return maple_point_; }
@@ -70,6 +72,8 @@ class Account {
   int32_t use_day_;
   uint8_t login_flag_1340_;
   uint8_t character_slots_;
+  int32_t buy_char_count_;
+  uint8_t rename_count_;
   int32_t nx_credit_;
   int32_t nx_prepaid_;
   int32_t maple_point_;

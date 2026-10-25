@@ -446,4 +446,33 @@ LONEMS_PACKET_HANDLER(LoginServer, opcode::Client::kCheckUserLimit) {
       world->user_limit_warning(), world->populate_level()));
 }
 
+LONEMS_PACKET_HANDLER(LoginServer, opcode::Client::kSelectWorld) {
+  SelectWorldInfo info;
+  info.select_type = packet.Decode1();
+  const uint8_t world_id = packet.Decode1();
+  info.channel_id = packet.Decode1();
+  const std::span<const uint8_t> local_address =
+      packet.DecodeBuffer(kSelectWorldAddressLength);
+  auto* accepted = std::get_if<LoginPinAccepted>(&client.state());
+  if (packet.failed() || accepted == nullptr || client.request_pending()) {
+    return;
+  }
+  const auto world = std::ranges::find_if(
+      server.worlds(), [world_id](const world::World& candidate) {
+        return static_cast<uint8_t>(candidate.world_id()) == world_id;
+      });
+  if (world == server.worlds().end() ||
+      world->GetChannel(info.channel_id) == nullptr) {
+    client.socket().SendPacket(
+        login::SelectWorldResult(login::SelectWorldResultCode::kSystemError));
+    return;
+  }
+  info.world_id = world->world_id();
+  std::ranges::copy(local_address, info.local_address.begin());
+  accepted->select_world = info;
+  client.socket().SendPacket(login::SelectWorldResultSuccess(
+      accepted->account, LoginOptFor(accepted->account), {},
+      util::NowUnixMillis()));
+}
+
 }  // namespace lonems::server

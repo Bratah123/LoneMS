@@ -17,14 +17,14 @@ constexpr std::array<StatementDefinition, kStatementCount> kStatements{{
     {.id = StatementId::kSelectSchemaVersion,
      .sql = "SELECT version FROM schema_version WHERE id = 1"},
     {.id = StatementId::kSelectAccountByName,
-     .sql =
-         "SELECT id, name, password_hash, pic_hash, pin_hash, gender, "
-         "grade_code, sub_grade_code, vip_grade, country_id, purchase_exp, "
-         "reg_stat_id, use_day, login_flag_1340, "
-         "character_slots, nx_credit, nx_prepaid, maple_point, block_reason, "
-         "block_expire, chat_block_reason, chat_unblock_at, last_login_at, "
-         "created_at FROM accounts WHERE name = "
-         "?"},
+     .sql = "SELECT id, name, password_hash, pic_hash, pin_hash, gender, "
+            "grade_code, sub_grade_code, vip_grade, country_id, purchase_exp, "
+            "reg_stat_id, use_day, login_flag_1340, "
+            "character_slots, buy_char_count, rename_count, nx_credit, "
+            "nx_prepaid, maple_point, block_reason, "
+            "block_expire, chat_block_reason, chat_unblock_at, last_login_at, "
+            "created_at FROM accounts WHERE name = "
+            "?"},
     {.id = StatementId::kInsertAccount,
      .sql = "INSERT INTO accounts (name, password_hash, created_at) VALUES (?, "
             "?, ?)"},

@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstdint>
+#include <span>
 
 #include "account/account.h"
 #include "net/opcodes.h"
@@ -20,6 +21,8 @@ constexpr uint8_t kWorldInformationEndId = 0xFF;
 constexpr uint8_t kNoAccountRegStatId = 0;
 // OnCheckPasswordResult: nUseDay when no account was found.
 constexpr int32_t kNoAccountUseDay = 0;
+// AvatarData::Decode 0x9D2270 runs m_nCharCount times; no encoder exists yet.
+constexpr uint8_t kAvatarDataCount = 0;
 
 void EncodeResultHeader(net::OutPacket& packet, CheckPasswordResultCode code,
                         uint8_t reg_stat_id, int32_t use_day) {
@@ -92,7 +95,7 @@ net::OutPacket CheckPasswordResultSuccess(const account::Account& account,
   }
   EncodeRaceSelectOrder(packet);
   packet.Encode1(account.login_flag_1340());
-  packet.Encode4(server::kViewWorldButtonShining);
+  packet.Encode4(static_cast<uint32_t>(server::kShiningStarCount));
   packet.Encode1(static_cast<uint8_t>(pin_step));
   packet.Encode1(static_cast<uint8_t>(login_opt));
   packet.EncodeBuffer(client_key);
@@ -136,6 +139,39 @@ net::OutPacket CheckUserLimitResult(world::UserLimitWarning warning,
   net::OutPacket packet(net::opcode::Server::kCheckUserLimitResult);
   packet.Encode1(static_cast<uint8_t>(warning));
   packet.Encode1(populate_level);
+  return packet;
+}
+
+net::OutPacket SelectWorldResult(SelectWorldResultCode code) {
+  net::OutPacket packet(net::opcode::Server::kSelectWorldResult);
+  packet.Encode1(static_cast<uint8_t>(code));
+  return packet;
+}
+
+// Reserved deletes count down from the first FILETIME; the tail is CLogin's.
+net::OutPacket SelectWorldResultSuccess(
+    const account::Account& account, LoginOpt login_opt,
+    std::span<const ReservedDeleteCharacter> reserved_deletes,
+    int64_t now_unix_millis) {
+  net::OutPacket packet(net::opcode::Server::kSelectWorldResult);
+  const auto server_time =
+      static_cast<uint64_t>(util::UnixMillisToFileTime(now_unix_millis));
+  packet.Encode1(static_cast<uint8_t>(SelectWorldResultCode::kSuccess));
+  packet.Encode4(static_cast<uint32_t>(reserved_deletes.size()));
+  packet.Encode8(server_time);
+  for (const ReservedDeleteCharacter& reserved : reserved_deletes) {
+    packet.Encode4(reserved.character_id);
+    packet.Encode8(static_cast<uint64_t>(ToFileTime(reserved.reserved_at)));
+  }
+  packet.Encode1(kAvatarDataCount);
+  packet.Encode1(static_cast<uint8_t>(login_opt));
+  packet.Encode1(server::kQuerySsnOnCreateNewCharacter ? 1 : 0);
+  packet.Encode4(account.character_slots());
+  packet.Encode4(static_cast<uint32_t>(account.buy_char_count()));
+  packet.Encode4(static_cast<uint32_t>(server::kEventNewCharJob));
+  packet.Encode4(static_cast<uint32_t>(server_time >> 32U));
+  packet.Encode4(static_cast<uint32_t>(server_time));
+  packet.Encode1(account.rename_count());
   return packet;
 }
 

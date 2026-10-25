@@ -22,6 +22,8 @@ Account::Account(const db::Account& row)
       use_day_(row.use_day),
       login_flag_1340_(row.login_flag_1340),
       character_slots_(row.character_slots),
+      buy_char_count_(row.buy_char_count),
+      rename_count_(row.rename_count),
       nx_credit_(row.nx_credit),
       nx_prepaid_(row.nx_prepaid),
       maple_point_(row.maple_point),

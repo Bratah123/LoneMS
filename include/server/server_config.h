@@ -32,11 +32,14 @@ inline constexpr int32_t kDropRate = 1;
 
 inline constexpr bool kLogPackets = true;
 inline constexpr bool kAutoRegister = true;
-inline constexpr bool kEnablePin = true;
-inline constexpr bool kEnablePic = false;
+inline constexpr bool kEnablePin = false;
+inline constexpr bool kEnablePic = true;
 
-// CLogin::OnCheckPasswordResult -> CLogin+1344; nonzero makes the button shine.
-inline constexpr uint32_t kViewWorldButtonShining = 0;
+// SetViewWorldButtonMakeShining 0x9ED740: a negative count hides both buttons.
+inline constexpr int32_t kStarPlanetDisabled = -1;
+
+// CLogin+0x540 m_nShiningStarCount: 0 BtMakeShiningStar, >0 BtEnterStarPlanet.
+inline constexpr int32_t kShiningStarCount = kStarPlanetDisabled;
 
 // CLogin::OnCheckPasswordResult loop -> sub_9CD3D0 (CWvsContext+31340).
 inline constexpr size_t kRaceSelectCount = 21;
@@ -52,6 +55,15 @@ struct RaceSelectOrder {
 };
 
 inline constexpr std::optional<RaceSelectOrder> kRaceSelectOrder = std::nullopt;
+
+// OnSelectWorldResult 0x9DF240 -> CLogin m_bQuerySSNOnCreateNewCharacter.
+inline constexpr bool kQuerySsnOnCreateNewCharacter = false;
+
+// OnSelectWorldResult: m_nEventNewCharJob keeps only 3xxx jobs, else -1.
+inline constexpr int32_t kNoEventNewCharJob = -1;
+
+// CLogin m_nEventNewCharJob: the job a creation event offers, if any.
+inline constexpr int32_t kEventNewCharJob = kNoEventNewCharJob;
 
 inline constexpr size_t kDatabaseConnectionCount = 4;
 inline constexpr size_t kMaxNetworkThreads = 4;

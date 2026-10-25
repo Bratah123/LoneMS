@@ -15,7 +15,7 @@ CREATE TABLE schema_version (
   CONSTRAINT schema_version_single_row CHECK (id = 1)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
-INSERT INTO schema_version (id, version) VALUES (1, 3);
+INSERT INTO schema_version (id, version) VALUES (1, 4);
 
 CREATE TABLE accounts (
   id INT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -33,6 +33,8 @@ CREATE TABLE accounts (
   use_day INT NOT NULL DEFAULT 0,
   login_flag_1340 TINYINT UNSIGNED NOT NULL DEFAULT 0,
   character_slots TINYINT UNSIGNED NOT NULL DEFAULT 6,
+  buy_char_count INT NOT NULL DEFAULT 0,
+  rename_count TINYINT UNSIGNED NOT NULL DEFAULT 0,
   nx_credit INT NOT NULL DEFAULT 0,
   nx_prepaid INT NOT NULL DEFAULT 0,
   maple_point INT NOT NULL DEFAULT 0,

@@ -5,12 +5,14 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <utility>
 #include <variant>
 
 #include "account/account.h"
 #include "net/client_socket.h"
 #include "net/packets/login_packet.h"
+#include "world/world_id.h"
 
 namespace lonems::server {
 
@@ -21,8 +23,18 @@ struct LoginAuthenticated {
   bool pin_change_allowed = false;
 };
 
+inline constexpr size_t kSelectWorldAddressLength = 4;
+
+struct SelectWorldInfo {
+  uint8_t select_type = 0;
+  world::WorldId world_id{};
+  uint8_t channel_id = 0;
+  std::array<uint8_t, kSelectWorldAddressLength> local_address{};
+};
+
 struct LoginPinAccepted {
   account::Account account;
+  std::optional<SelectWorldInfo> select_world = std::nullopt;
 };
 
 using LoginState =
