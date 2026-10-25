@@ -2,7 +2,7 @@
 A v162.4 MapleStory Sever Emulator written in C++ aimed to be performant, stable, and expandable.
 
 # Server Setup Guide
-To be written...
+Instructions on how to get this server up and running on a Windows 11 Machine.
 
 ## Database Setup
 
@@ -12,7 +12,12 @@ To be written...
 4. Run LoneMS. You should see `[Database] Connected` in the server console.
 
 ## Dependencies
-To be written...
+The server requires all of these dependencies to be downloaded.
+- [CMake](https://cmake.org/download/) 3.25+
+- [Ninja](https://github.com/ninja-build/ninja/releases)
+- MinGW-w64 GCC 15+ (e.g. [WinLibs](https://winlibs.com/))
+
+**Easiest option:** install [CLion](https://www.jetbrains.com/clion/). It ships with MinGW GCC 15, CMake and Ninja. Open the `LoneMS/` folder in CLion, pick the `LoneMS` target, and press the green ▶ Run button.
 
 ## IDE Setup
 To be written...
@@ -43,7 +48,7 @@ LoneMS/
 To be written...
 
 ## C++ Version
-This project uses C++26 and compiled with [clang](https://clang.llvm.org/get_started.html)
+This project uses C++26 and compiled with ___
 
 # Gallery
 ![WorldSelect.png](gallery/WorldSelect.png)
