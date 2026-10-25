@@ -68,10 +68,12 @@ add_library(lonems_core OBJECT
     src/net/handlers/alive_handler.cc
     src/net/handlers/login_handler.cc
     src/net/handlers/connect_handler.cc
+    src/net/handlers/private_server_handler.cc
     src/net/client_socket.cc
     src/net/crypto.cc
     src/net/io_context_pool.cc
     src/net/opcodes.cc
+    src/net/packets/client_socket_packet.cc
     src/net/packets/login_packet.cc
     src/server/cash_shop_server.cc
     src/server/channel_server.cc
