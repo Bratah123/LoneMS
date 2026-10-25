@@ -7,7 +7,10 @@ namespace lonems::net {
 
 inline constexpr int32_t kUnknownOpcode = -999;
 
-enum class ClientOpcode : int32_t {
+namespace opcode {
+
+enum class Client : int32_t {
+  kUseAuthServer = kUnknownOpcode,
   kCheckPassword = kUnknownOpcode,
   kWorldRequest = kUnknownOpcode,
   kCheckUserLimit = kUnknownOpcode,
@@ -21,7 +24,8 @@ enum class ClientOpcode : int32_t {
   kExceptionLog = kUnknownOpcode,
 };
 
-enum class ServerOpcode : int32_t {
+enum class Server : int32_t {
+  kAuthServer = kUnknownOpcode,
   kCheckPasswordResult = kUnknownOpcode,
   kWorldInformation = kUnknownOpcode,
   kLatestConnectedWorld = kUnknownOpcode,
@@ -35,12 +39,14 @@ enum class ServerOpcode : int32_t {
   kSetField = kUnknownOpcode,
 };
 
-constexpr bool IsKnown(ClientOpcode opcode) {
+}  // namespace opcode
+
+constexpr bool IsKnown(opcode::Client opcode) {
   return static_cast<int32_t>(opcode) >= 0 &&
          static_cast<int32_t>(opcode) <= 0xFFFF;
 }
 
-constexpr bool IsKnown(ServerOpcode opcode) {
+constexpr bool IsKnown(opcode::Server opcode) {
   return static_cast<int32_t>(opcode) >= 0 &&
          static_cast<int32_t>(opcode) <= 0xFFFF;
 }

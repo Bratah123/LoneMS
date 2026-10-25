@@ -9,8 +9,6 @@
 
 namespace lonems::server {
 
-LONEMS_PACKET_HANDLER(ShopServer, kAliveAck) {}
-
 ShopServer::ShopServer(net::IoContextPool& network_pool,
                        net::IoContextPool& game_pool)
     : game_context_(game_pool.Next()),

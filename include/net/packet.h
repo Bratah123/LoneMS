@@ -73,7 +73,7 @@ class InPacket {
 class OutPacket {
  public:
   OutPacket() : buffer_(util::BufferPool::Acquire()) {}
-  explicit OutPacket(ServerOpcode opcode) : OutPacket() {
+  explicit OutPacket(opcode::Server opcode) : OutPacket() {
     known_opcode_ = IsKnown(opcode);
     Encode2(static_cast<uint16_t>(opcode));
   }
@@ -98,9 +98,9 @@ class OutPacket {
     buffer_.insert(buffer_.end(), value.begin(), value.end());
   }
 
-  std::span<const uint8_t> data() const { return buffer_; }
-  size_t size() const { return buffer_.size(); }
-  bool known_opcode() const { return known_opcode_; }
+  [[nodiscard]] std::span<const uint8_t> data() const { return buffer_; }
+  [[nodiscard]] size_t size() const { return buffer_.size(); }
+  [[nodiscard]] bool known_opcode() const { return known_opcode_; }
 
  private:
   template <typename T>

@@ -19,11 +19,13 @@ class IoContextPool {
 
   IoContextPool(const IoContextPool&) = delete;
   IoContextPool& operator=(const IoContextPool&) = delete;
+  IoContextPool(IoContextPool&&) = delete;
+  IoContextPool& operator=(IoContextPool&&) = delete;
 
   asio::io_context& Next();
   asio::io_context& Main() { return *contexts_.front(); }
-  const std::string& name() const { return name_; }
-  size_t size() const { return contexts_.size(); }
+  [[nodiscard]] const std::string& name() const { return name_; }
+  [[nodiscard]] size_t size() const { return contexts_.size(); }
 
   void Start();
   void Stop();

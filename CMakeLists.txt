@@ -25,9 +25,12 @@ if (WIN32)
 endif ()
 
 add_library(lonems_core OBJECT
+    src/net/handlers/alive_handler.cc
+    src/net/handlers/login_handler.cc
     src/net/client_socket.cc
     src/net/crypto.cc
     src/net/io_context_pool.cc
+    src/net/packets/login_packet.cc
     src/server/channel_server.cc
     src/server/login_server.cc
     src/server/shop_server.cc

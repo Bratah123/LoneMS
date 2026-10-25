@@ -28,7 +28,14 @@ class ClientSocket;
 
 class PacketHandler {
  public:
+  PacketHandler() = default;
   virtual ~PacketHandler() = default;
+
+  PacketHandler(const PacketHandler&) = delete;
+  PacketHandler& operator=(const PacketHandler&) = delete;
+  PacketHandler(PacketHandler&&) = delete;
+  PacketHandler& operator=(PacketHandler&&) = delete;
+
   virtual void OnConnect(ClientSocket& socket) = 0;
   virtual void OnPacket(ClientSocket& socket, InPacket& packet) = 0;
   virtual void OnClose(ClientSocket& socket) = 0;
@@ -36,7 +43,7 @@ class PacketHandler {
 
 struct SocketOptions {
   std::chrono::milliseconds idle_timeout = std::chrono::minutes(10);
-  size_t max_pending_bytes = 2 * 1024 * 1024;
+  size_t max_pending_bytes = size_t{2} * 1024 * 1024;
 };
 
 class ClientSocket : public std::enable_shared_from_this<ClientSocket> {
@@ -47,6 +54,8 @@ class ClientSocket : public std::enable_shared_from_this<ClientSocket> {
 
   ClientSocket(const ClientSocket&) = delete;
   ClientSocket& operator=(const ClientSocket&) = delete;
+  ClientSocket(ClientSocket&&) = delete;
+  ClientSocket& operator=(ClientSocket&&) = delete;
 
   void Start();
   void SendPacket(std::span<const uint8_t> packet);
@@ -63,7 +72,7 @@ class ClientSocket : public std::enable_shared_from_this<ClientSocket> {
   static constexpr size_t kHeaderSize = 4;
   static constexpr size_t kLengthPrefixSize = 2;
   static constexpr size_t kReadChunkSize = 8192;
-  static constexpr size_t kRetainedBufferSize = 64 * 1024;
+  static constexpr size_t kRetainedBufferSize = size_t{64} * 1024;
 
   static asio::awaitable<void> ReadLoop(std::shared_ptr<ClientSocket> self);
   static asio::awaitable<void> IdleLoop(std::shared_ptr<ClientSocket> self);
@@ -104,8 +113,12 @@ class TcpServer {
             asio::io_context& handler_context, uint16_t port,
             PacketHandler& handler, SocketOptions options = {});
 
+  ~TcpServer() = default;
+
   TcpServer(const TcpServer&) = delete;
   TcpServer& operator=(const TcpServer&) = delete;
+  TcpServer(TcpServer&&) = delete;
+  TcpServer& operator=(TcpServer&&) = delete;
 
   void Start();
 

@@ -21,8 +21,8 @@ class ChannelServer : public net::PacketHandler {
   void OnPacket(net::ClientSocket& socket, net::InPacket& packet) override;
   void OnClose(net::ClientSocket& socket) override;
 
-  uint8_t world_id() const { return world_id_; }
-  uint8_t channel_id() const { return channel_id_; }
+  [[nodiscard]] uint8_t world_id() const { return world_id_; }
+  [[nodiscard]] uint8_t channel_id() const { return channel_id_; }
 
  private:
   uint8_t world_id_;

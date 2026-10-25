@@ -12,8 +12,6 @@
 
 namespace lonems::server {
 
-LONEMS_PACKET_HANDLER(ChannelServer, kAliveAck) {}
-
 ChannelServer::ChannelServer(net::IoContextPool& network_pool,
                              net::IoContextPool& game_pool, uint8_t world_id,
                              uint8_t channel_id)

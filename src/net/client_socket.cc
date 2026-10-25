@@ -111,7 +111,7 @@ asio::awaitable<void> ClientSocket::IdleLoop(
 void ClientSocket::SendPacket(const OutPacket& packet) {
   if (!packet.known_opcode()) {
     util::LogError(
-        "[ClientSocket] Dropped a packet to {}: its ServerOpcode is still a "
+        "[ClientSocket] Dropped a packet to {}: its opcode::Server is still a "
         "placeholder.",
         address_);
     return;
