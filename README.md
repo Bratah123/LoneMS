@@ -1,5 +1,5 @@
 # LoneMS
-A v162.4 MapleStory Sever Emulator written in C++ aimed to be performant
+A v162.4 MapleStory Sever Emulator written in C++ aimed to be performant and vanilla.
 
 # Server Setup Guide
 To be written...
