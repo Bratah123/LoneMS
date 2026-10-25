@@ -51,9 +51,9 @@ add_library(lonems_core OBJECT
     src/net/crypto.cc
     src/net/io_context_pool.cc
     src/net/packets/login_packet.cc
+    src/server/cash_shop_server.cc
     src/server/channel_server.cc
     src/server/login_server.cc
-    src/server/shop_server.cc
     src/util/buffer_pool.cc
     src/util/log.cc
 )

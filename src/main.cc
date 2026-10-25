@@ -13,10 +13,10 @@
 #include "net/client_version.h"
 #include "net/crypto.h"
 #include "net/io_context_pool.h"
+#include "server/cash_shop_server.h"
 #include "server/channel_server.h"
 #include "server/login_server.h"
 #include "server/server_config.h"
-#include "server/shop_server.h"
 #include "util/log.h"
 
 namespace {
@@ -55,8 +55,8 @@ int Run() {
     }
   }
 
-  server::ShopServer shop_server(network_pool, game_pool);
-  shop_server.Start();
+  server::CashShopServer cash_shop_server(network_pool, game_pool);
+  cash_shop_server.Start();
 
   asio::signal_set signals(network_pool.Main(), SIGINT, SIGTERM);
   signals.async_wait([&](const asio::error_code&, int) {

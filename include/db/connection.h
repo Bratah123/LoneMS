@@ -25,7 +25,8 @@ struct DbConfig {
   std::string host = "127.0.0.1";
   uint16_t port = 3306;
   std::string user = "lonems";
-  std::string password;
+  // Dev default; production must set LONEMS_DB_PASSWORD to a real password.
+  std::string password = "lonems";
   std::string schema = "lonems";
 
   [[nodiscard]] static DbConfig FromEnvironment();

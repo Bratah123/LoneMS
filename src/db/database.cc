@@ -4,6 +4,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <format>
 #include <memory>
 #include <stdexcept>
@@ -53,9 +54,9 @@ Database::Database(const DbConfig& config, size_t connection_count)
       throw std::runtime_error(std::format(
           "cannot connect to MariaDB {}@{}:{}/{}: {}{}", config.user,
           config.host, config.port, config.schema, status.error().message,
-          config.password.empty()
+          std::getenv("LONEMS_DB_PASSWORD") == nullptr
               ? " (LONEMS_DB_PASSWORD is not set in this process's "
-                "environment)"
+                "environment, so the default password was used)"
               : ""));
     }
   }

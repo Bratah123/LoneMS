@@ -10,7 +10,7 @@ namespace lonems::server {
 inline constexpr uint16_t kLoginPort = 8484;
 inline constexpr uint16_t kChannelPortBase = 8585;
 inline constexpr uint16_t kChannelPortWorldStride = 100;
-inline constexpr uint16_t kShopPort = 8786;
+inline constexpr uint16_t kCashShopPort = 8786;
 inline constexpr uint8_t kWorldCount = 1;
 inline constexpr uint8_t kChannelsPerWorld = 3;
 

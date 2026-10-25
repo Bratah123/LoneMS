@@ -1,5 +1,5 @@
-#ifndef LONEMS_SERVER_SHOP_SERVER_H_
-#define LONEMS_SERVER_SHOP_SERVER_H_
+#ifndef LONEMS_SERVER_CASH_SHOP_SERVER_H_
+#define LONEMS_SERVER_CASH_SHOP_SERVER_H_
 
 #include <asio/io_context.hpp>
 
@@ -9,9 +9,10 @@
 
 namespace lonems::server {
 
-class ShopServer : public net::PacketHandler {
+class CashShopServer : public net::PacketHandler {
  public:
-  ShopServer(net::IoContextPool& network_pool, net::IoContextPool& game_pool);
+  CashShopServer(net::IoContextPool& network_pool,
+                 net::IoContextPool& game_pool);
 
   void Start();
 
@@ -26,4 +27,4 @@ class ShopServer : public net::PacketHandler {
 
 }  // namespace lonems::server
 
-#endif  // LONEMS_SERVER_SHOP_SERVER_H_
+#endif  // LONEMS_SERVER_CASH_SHOP_SERVER_H_

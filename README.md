@@ -5,7 +5,11 @@ A v162.4 MapleStory Sever Emulator written in C++ aimed to be performant
 To be written...
 
 ## Database Setup
-To be written...
+
+1. Download and install [MariaDB](https://mariadb.org/download/). During setup, choose a **root password** and keep **HeidiSQL** checked.
+2. Open **HeidiSQL** → click **New** → enter user `root` and your root password, then click **Open**.
+3. Go to **File → Run SQL file...** and pick `sql/lonems.sql` from this repo.
+4. Run LoneMS. You should see `[Database] Connected`.
 
 ## Dependencies
 To be written...

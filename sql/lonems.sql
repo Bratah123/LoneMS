@@ -1,6 +1,12 @@
--- LoneMS schema for MariaDB. Run once on an empty database; changes to an existing database go in sql/migrations/.
+-- LoneMS schema for MariaDB. Run once as root; changes to an existing database go in sql/migrations/.
 
 SET NAMES utf8mb4;
+
+CREATE DATABASE lonems CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;
+-- Dev password. In production, change it here and set LONEMS_DB_PASSWORD on the server to match.
+CREATE USER IF NOT EXISTS 'lonems'@'localhost' IDENTIFIED BY 'lonems';
+GRANT ALL ON lonems.* TO 'lonems'@'localhost';
+USE lonems;
 
 CREATE TABLE schema_version (
   id TINYINT UNSIGNED NOT NULL DEFAULT 1,
