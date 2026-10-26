@@ -120,6 +120,27 @@ void BindInput(MYSQL_BIND& bind, const FixedBytes<N>& value) {
 }
 
 template <BindableInteger T>
+void BindRowInput(MYSQL_BIND& bind, const T& value) {
+  BindInput(bind, value);
+}
+
+template <size_t N>
+void BindRowInput(MYSQL_BIND& bind, const FixedString<N>& value) {
+  bind.buffer_type = MYSQL_TYPE_STRING;
+  bind.buffer = const_cast<char*>(value.buffer.data());
+  bind.buffer_length = N;
+  bind.length = const_cast<BindLength*>(&value.size);
+}
+
+template <size_t N>
+void BindRowInput(MYSQL_BIND& bind, const FixedBytes<N>& value) {
+  bind.buffer_type = MYSQL_TYPE_BLOB;
+  bind.buffer = const_cast<uint8_t*>(value.buffer.data());
+  bind.buffer_length = N;
+  bind.length = const_cast<BindLength*>(&value.size);
+}
+
+template <BindableInteger T>
 void BindOutput(MYSQL_BIND& bind, T& value) {
   bind.buffer_type = IntegerType<T>();
   bind.buffer = &value;
@@ -157,6 +178,8 @@ struct MysqlCloser {
 
 template <typename Row>
 concept HasColumns = requires(Row& row) { row.Columns(); };
+
+inline constexpr size_t kMaxBulkRows = 512;
 
 class Rows {
  public:
@@ -252,6 +275,31 @@ class Statement {
         [this](const auto&... values) { return Execute(values...); }, params);
   }
 
+  // Array binding: row n is read at each bound address + n * sizeof(Row).
+  template <HasColumns Row>
+  [[nodiscard]] Status ExecuteRows(std::span<const Row> rows) {
+    if (!bulk_supported_) {
+      for (const Row& row : rows) {
+        if (auto status = ExecuteTuple(row.Columns()); !status) {
+          return status;
+        }
+      }
+      return {};
+    }
+    for (size_t first = 0; first < rows.size(); first += kMaxBulkRows) {
+      const size_t count = std::min(kMaxBulkRows, rows.size() - first);
+      auto status = std::apply(
+          [&](const auto&... columns) {
+            return ExecuteArray(sizeof(Row), count, columns...);
+          },
+          rows[first].Columns());
+      if (!status) {
+        return status;
+      }
+    }
+    return {};
+  }
+
   [[nodiscard]] uint64_t affected_rows() const {
     return mysql_stmt_affected_rows(statement_.get());
   }
@@ -260,8 +308,39 @@ class Statement {
   }
 
  private:
+  template <typename... Columns>
+  [[nodiscard]] Status ExecuteArray(size_t row_size, size_t count,
+                                    const Columns&... columns) {
+    if (statement_ == nullptr) {
+      return std::unexpected(DbError{.code = kErrorNotConnected,
+                                     .message = "statement is not prepared"});
+    }
+    if (param_count_ != sizeof...(Columns)) {
+      return std::unexpected(
+          internal::BindMismatch(param_count_, sizeof...(Columns)));
+    }
+    std::array<MYSQL_BIND, sizeof...(Columns)> binds{};
+    size_t index = 0;
+    (internal::BindRowInput(binds[index++], columns), ...);
+    if (auto status = SetArrayBinding(row_size, count); !status) {
+      return status;
+    }
+    Status status;
+    if (mysql_stmt_bind_param(statement_.get(), binds.data()) != 0 ||
+        mysql_stmt_execute(statement_.get()) != 0) {
+      status = std::unexpected(internal::StatementError(statement_.get()));
+    }
+    if (auto reset = SetArrayBinding(0, 0); !reset && status) {
+      return reset;
+    }
+    return status;
+  }
+
+  [[nodiscard]] Status SetArrayBinding(size_t row_size, size_t count);
+
   std::unique_ptr<MYSQL_STMT, internal::StatementCloser> statement_;
   size_t param_count_ = 0;
+  bool bulk_supported_ = false;
 };
 
 class Connection {

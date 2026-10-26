@@ -533,6 +533,17 @@ CharacterData CharacterData::FromRows(
       .set_slot_count(character.etc_slot_count);
   data.mutable_inventory(InventoryType::kCash)
       .set_slot_count(character.cash_slot_count);
+  std::array<size_t, kInventoryTypeCount> item_counts{};
+  for (const db::Item& row : items) {
+    if (row.inventory_type < kInventoryTypeCount) {
+      ++item_counts[row.inventory_type];
+    }
+  }
+  for (size_t type = 1; type < kInventoryTypeCount; ++type) {
+    data.inventories_[type].Reserve(item_counts[type]);
+  }
+  data.skill_records_.reserve(skill_records.size());
+  data.quest_records_ex_.reserve(quest_records_ex.size());
   for (const db::Item& row : items) {
     if (row.inventory_type == 0 || row.inventory_type >= kInventoryTypeCount) {
       continue;
@@ -613,11 +624,19 @@ db::CharacterRows CharacterData::ToRows(uint64_t save_seq) const {
   row.reserved_delete_at = reserved_delete_at_;
   row.created_at = created_at_;
   row.save_seq = save_seq;
+  size_t item_count = 0;
+  for (const Inventory& inventory : inventories_) {
+    item_count += inventory.size();
+  }
+  rows.items.reserve(item_count);
+  rows.skill_records.reserve(skill_records_.size());
+  rows.quest_records.reserve(quest_records_.size() + quest_complete_.size());
+  rows.quest_records_ex.reserve(quest_records_ex_.size());
   for (size_t type = 1; type < kInventoryTypeCount; ++type) {
-    for (const InventoryItem& entry : inventories_[type].items()) {
+    inventories_[type].ForEachItem([&](const InventoryItem& entry) {
       rows.items.push_back(
           ItemToRow(id(), static_cast<InventoryType>(type), entry));
-    }
+    });
   }
   for (const SkillRecord& skill : skill_records_) {
     rows.skill_records.push_back({.character_id = id(),
@@ -779,13 +798,13 @@ void CharacterData::ApplyBeastTamerLook(AvatarLook& look) const {
 
 // FindActivePetItemSlotPosition 0x5B5300: pet n has nActiveState n + 1.
 void CharacterData::ApplyActivePets(AvatarLook& look) const {
-  for (const InventoryItem& entry : inventory(InventoryType::kCash).items()) {
+  inventory(InventoryType::kCash).ForEachItem([&](const InventoryItem& entry) {
     const auto* pet = std::get_if<item::ItemSlotPet>(&entry.item);
     if (pet != nullptr && pet->active_state >= 1 &&
         pet->active_state <= kAvatarPetCount) {
       look.pet_ids[pet->active_state - 1] = pet->base.item_id;
     }
-  }
+  });
 }
 
 AvatarLook CharacterData::LoadAlphaLook() const {

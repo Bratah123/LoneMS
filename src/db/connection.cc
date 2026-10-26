@@ -23,6 +23,15 @@ namespace {
 constexpr unsigned int kConnectTimeoutSeconds = 5;
 constexpr unsigned int kReadWriteTimeoutSeconds = 30;
 
+// MariaDB 10.2+ servers accept array binding (COM_STMT_BULK_EXECUTE).
+constexpr uint64_t kMinBulkServerVersion = 100200;
+
+bool BulkSupported(MYSQL* mysql) {
+  const uint64_t version = mysql_get_server_version(mysql);
+  const std::string_view info = mysql_get_server_info(mysql);
+  return version >= kMinBulkServerVersion && info.contains("MariaDB");
+}
+
 std::string EnvironmentOr(const char* name, std::string fallback) {
   const char* value = std::getenv(name);
   return value != nullptr ? std::string(value) : std::move(fallback);
@@ -84,6 +93,19 @@ Status Statement::Prepare(MYSQL* mysql, std::string_view sql) {
     return std::unexpected(std::move(error));
   }
   param_count_ = mysql_stmt_param_count(statement_.get());
+  bulk_supported_ = BulkSupported(mysql);
+  return {};
+}
+
+Status Statement::SetArrayBinding(size_t row_size, size_t count) {
+  const auto array_size = static_cast<unsigned int>(count);
+  const size_t bytes_per_row = row_size;
+  if (mysql_stmt_attr_set(statement_.get(), STMT_ATTR_ARRAY_SIZE,
+                          &array_size) != 0 ||
+      mysql_stmt_attr_set(statement_.get(), STMT_ATTR_ROW_SIZE,
+                          &bytes_per_row) != 0) {
+    return std::unexpected(internal::StatementError(statement_.get()));
+  }
   return {};
 }
 

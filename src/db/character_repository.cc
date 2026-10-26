@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <expected>
 #include <optional>
+#include <span>
 #include <utility>
 #include <vector>
 
@@ -37,13 +38,7 @@ Result<std::vector<Row>> QueryRows(Connection& connection, StatementId id,
 template <typename Row>
 Status InsertRows(Connection& connection, StatementId id,
                   const std::vector<Row>& rows) {
-  Statement& statement = connection.statement(id);
-  for (const Row& row : rows) {
-    if (auto status = statement.ExecuteTuple(row.Columns()); !status) {
-      return status;
-    }
-  }
-  return {};
+  return connection.statement(id).ExecuteRows(std::span<const Row>(rows));
 }
 
 Status ReplaceChildRows(Connection& connection, const CharacterRows& rows) {

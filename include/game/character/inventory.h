@@ -3,7 +3,8 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <span>
+#include <optional>
+#include <utility>
 #include <vector>
 
 #include "game/item/item_slot.h"
@@ -39,15 +40,49 @@ struct InventoryItem {
 class Inventory {
  public:
   [[nodiscard]] uint8_t slot_count() const { return slot_count_; }
-  [[nodiscard]] std::span<const InventoryItem> items() const { return items_; }
+  [[nodiscard]] size_t size() const { return items_.size(); }
   [[nodiscard]] const InventoryItem* Find(int16_t position) const;
 
-  void set_slot_count(uint8_t slot_count) { slot_count_ = slot_count; }
+  void set_slot_count(uint8_t slot_count);
+  void Reserve(size_t count) { items_.reserve(count); }
   void Put(InventoryItem item);
+  bool Remove(int16_t position);
+
+  template <typename Visit>
+  void ForEachItem(const Visit& visit) const {
+    auto sparse = sparse_.begin();
+    for (; sparse != sparse_.end() && sparse->position < 1; ++sparse) {
+      visit(items_[sparse->index]);
+    }
+    for (size_t position = 1; position < bag_.size(); ++position) {
+      if (bag_[position] != kEmptySlot) {
+        visit(items_[bag_[position] - 1]);
+      }
+    }
+    for (; sparse != sparse_.end(); ++sparse) {
+      visit(items_[sparse->index]);
+    }
+  }
 
  private:
+  struct SparseSlot {
+    int16_t position = 0;
+    uint16_t index = 0;
+  };
+
+  static constexpr uint16_t kEmptySlot = 0;
+
+  [[nodiscard]] bool InBag(int16_t position) const {
+    return position >= 1 && std::cmp_less_equal(position, slot_count_);
+  }
+  [[nodiscard]] std::optional<size_t> IndexOf(int16_t position) const;
+  void Link(int16_t position, size_t index);
+  void Unlink(int16_t position);
+
   uint8_t slot_count_ = 0;
   std::vector<InventoryItem> items_;
+  std::vector<uint16_t> bag_ = std::vector<uint16_t>(1, kEmptySlot);
+  std::vector<SparseSlot> sparse_;
 };
 
 }  // namespace lonems::game::character
