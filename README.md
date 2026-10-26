@@ -3,13 +3,13 @@ A v162.4 MapleStory Sever Emulator written in C++ aimed to be performant, stable
 
 # Server Setup Guide
 Instructions on how to get this server up and running on a Windows 11 Machine.
+Please follow each section in-order.
 
 ## Database Setup
 
 1. Download and install [MariaDB](https://mariadb.org/download/). During setup, choose a **root password** and keep **HeidiSQL** checked.
 2. Open **HeidiSQL** → click **New** → enter user `root` and your root password, then click **Open**.
-3. Go to **File → Run SQL file...** and pick `sql/lonems.sql` from this repo.
-4. Run LoneMS. You should see `[Database] Connected` in the server console.
+3. Go to **File → Run SQL file** and pick `sql/lonems.sql` from this repo.
 
 ## Dependencies
 The server requires all of these dependencies to be downloaded.
@@ -18,7 +18,6 @@ The server requires all of these dependencies to be downloaded.
 - MinGW-w64 GCC 15+ (e.g. [WinLibs](https://winlibs.com/))
 
 **Easiest option:** install [CLion](https://www.jetbrains.com/clion/). It comes with MinGW GCC 15, CMake and Ninja already packaged.
-Open the `LoneMS/` folder in CLion, pick the `LoneMS` target, and press the green Run button.
 
 ## Running the Server
 - If you are on [CLion](https://www.jetbrains.com/clion/), run it by clicking on the run button:
@@ -63,6 +62,10 @@ See `[TBD]/` for example scripts.
 
 ## C++ Version
 This project uses C++26 and compiled with ___
+
+
+# Features
+Hopefully everything :)
 
 # Gallery
 ![WorldSelect.png](gallery/WorldSelect.png)
