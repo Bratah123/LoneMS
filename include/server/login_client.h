@@ -10,6 +10,7 @@
 #include <variant>
 
 #include "account/account.h"
+#include "client/client_environment.h"
 #include "net/client_socket.h"
 #include "net/packets/login_packet.h"
 #include "world/world_id.h"
@@ -79,12 +80,20 @@ class LoginClient : public std::enable_shared_from_this<LoginClient> {
     check_password_info_ = info;
   }
 
+  [[nodiscard]] const client::ClientEnvironment& client_environment() const {
+    return client_environment_;
+  }
+  void set_client_environment(client::ClientEnvironment environment) {
+    client_environment_ = std::move(environment);
+  }
+
  private:
   std::shared_ptr<net::ClientSocket> socket_;
   LoginState state_;
   bool request_pending_ = false;
   net::packets::login::ClientKey client_key_{};
   CheckPasswordInfo check_password_info_;
+  client::ClientEnvironment client_environment_;
 };
 
 }  // namespace lonems::server

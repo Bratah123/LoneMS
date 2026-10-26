@@ -66,6 +66,7 @@ add_library(lonems_core OBJECT
     src/db/connection.cc
     src/db/database.cc
     src/db/statements.cc
+    src/client/client_environment.cc
     src/game/character/avatar_data.cc
     src/game/character/avatar_look.cc
     src/game/character/character_data.cc
@@ -77,6 +78,7 @@ add_library(lonems_core OBJECT
     src/net/handlers/login_handler.cc
     src/net/handlers/connect_handler.cc
     src/net/handlers/private_server_handler.cc
+    src/net/handlers/wvs_app_handler.cc
     src/net/client_socket.cc
     src/net/crypto.cc
     src/net/io_context_pool.cc

@@ -877,8 +877,8 @@ enum class Client : int32_t {
   kQuickslotKeyMappedModified = 529,
   // sub_152C360; KMST CP_PassiveskillInfoUpdate (same caller).
   kPassiveskillInfoUpdate = 530,
-  // sub_1656EC0; meaning unknown.
-  kUnknown531 = 531,
+  // CWvsApp::SendCE sub_1656EC0; KMST CP_UpdateClientEnvironment; live log.
+  kUpdateClientEnvironment = 531,
   // sub_8F9340; meaning unknown.
   kUnknown532 = 532,
   // sub_1498330; meaning unknown.
