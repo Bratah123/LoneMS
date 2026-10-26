@@ -77,8 +77,8 @@ enum class Client : int32_t {
   kSelectCharacterWithSPW = 75,
   // CClientSocket_OnCheckAliveAck 0x612C70 @0x612C9C, reply to Server 34.
   kAliveAck = 76,
-  // sub_16543B0; meaning unknown.
-  kUnknown77 = 77,
+  // CWvsApp_SendBackupPacket 0x16543B0, KMST CP_ClientDumpLog.
+  kClientDumpLog = 77,
   // CLogin_SendCheckPasswordPacket 0x9DC1B0 @0x9DC385, NMCO LoginAuth failed.
   kNmcoLoginAuthFailed = 79,
   // sub_9D0CA0; meaning unknown.
@@ -1264,9 +1264,9 @@ enum class Client : int32_t {
   // sub_5BE0D0; meaning unknown.
   kUnknown824 = 824,
   // sub_5DEA50; meaning unknown.
-  kUnknown825 = 825,
+  kUnknownCashShop825 = 825,
   // sub_5DEA50; meaning unknown.
-  kUnknown826 = 826,
+  kUnknownCashShop826 = 826,
   // sub_5BD580; meaning unknown.
   kUnknown827 = 827,
   // sub_5C71E0; meaning unknown.

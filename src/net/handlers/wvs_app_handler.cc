@@ -1,8 +1,15 @@
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <span>
 #include <string_view>
 #include <utility>
 
+#include "client/client_dump_log.h"
 #include "client/client_environment.h"
 #include "net/client_socket.h"
+#include "net/opcodes.h"
 #include "net/packet.h"
 #include "net/packet_handler.h"
 #include "server/cash_shop_server.h"
@@ -27,7 +34,51 @@ void OnUpdateClientEnvironment(std::string_view server_name, Client& client,
   client.set_client_environment(std::move(environment));
 }
 
+constexpr size_t kMaxLoggedDumpBytes = 256;
+
+std::string_view ReportedOpcodeName(const client::ClientDumpLog& dump) {
+  const std::optional<uint16_t> opcode = dump.last_opcode();
+  if (!opcode) {
+    return "no packet";
+  }
+  const std::string_view name =
+      net::OpcodeName(static_cast<net::opcode::Server>(*opcode));
+  return name.empty() ? "unnamed" : name;
+}
+
+void OnClientDumpLog(std::string_view server_name, net::ClientSocket& socket,
+                     net::InPacket& packet) {
+  client::ClientDumpLog dump;
+  dump.Decode(packet);
+  if (packet.failed()) {
+    util::LogWarn("[{}] {} sent a malformed client dump log.", server_name,
+                  socket.address());
+    return;
+  }
+  const std::span<const uint8_t> payload = dump.last_payload();
+  util::LogError(
+      "[{}] Client crash report from {}: {} (error code {}) while handling "
+      "{} ({}), {} payload bytes: {}",
+      server_name, socket.address(), client::ClientDumpLogTypeName(dump.type),
+      dump.error_code, ReportedOpcodeName(dump), dump.last_opcode().value_or(0),
+      payload.size(),
+      util::HexDump(
+          payload.first(std::min(payload.size(), kMaxLoggedDumpBytes))));
+}
+
 }  // namespace
+
+LONEMS_SOCKET_PACKET_HANDLER(LoginServer, opcode::Client::kClientDumpLog) {
+  OnClientDumpLog("LoginServer", socket, packet);
+}
+
+LONEMS_SOCKET_PACKET_HANDLER(ChannelServer, opcode::Client::kClientDumpLog) {
+  OnClientDumpLog("ChannelServer", socket, packet);
+}
+
+LONEMS_SOCKET_PACKET_HANDLER(CashShopServer, opcode::Client::kClientDumpLog) {
+  OnClientDumpLog("CashShopServer", socket, packet);
+}
 
 LONEMS_PACKET_HANDLER(LoginServer, opcode::Client::kUpdateClientEnvironment) {
   OnUpdateClientEnvironment("LoginServer", client, packet);

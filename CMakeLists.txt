@@ -66,6 +66,7 @@ add_library(lonems_core OBJECT
     src/db/connection.cc
     src/db/database.cc
     src/db/statements.cc
+    src/client/client_dump_log.cc
     src/client/client_environment.cc
     src/game/character/avatar_data.cc
     src/game/character/avatar_look.cc
