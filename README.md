@@ -21,7 +21,7 @@ The server requires all of these dependencies to be downloaded.
 Open the `LoneMS/` folder in CLion, pick the `LoneMS` target, and press the green Run button.
 
 ## Running the Server
-- If you are on [CLion]([CLion](https://www.jetbrains.com/clion/)), run it by clicking on the run button:
+- If you are on [CLion](https://www.jetbrains.com/clion/), run it by clicking on the run button:
 
     ![img.png](gallery/run_button_clion.png)
 - Otherwise, from a terminal, with CMake, Ninja and MinGW GCC on your `PATH`, run these from the `LoneMS/` folder:
@@ -57,7 +57,9 @@ LoneMS/
 ```
 
 # NPC Scripting Guide
-To be written...
+This server supports [Luau](https://luau.org/) scripting for game-driven events (NPC, Quests, Reactors, etc...)
+
+See `[TBD]/` for example scripts.
 
 ## C++ Version
 This project uses C++26 and compiled with ___
