@@ -17,10 +17,22 @@ The server requires all of these dependencies to be downloaded.
 - [Ninja](https://github.com/ninja-build/ninja/releases)
 - MinGW-w64 GCC 15+ (e.g. [WinLibs](https://winlibs.com/))
 
-**Easiest option:** install [CLion](https://www.jetbrains.com/clion/). It ships with MinGW GCC 15, CMake and Ninja. Open the `LoneMS/` folder in CLion, pick the `LoneMS` target, and press the green ▶ Run button.
+**Easiest option:** install [CLion](https://www.jetbrains.com/clion/). It comes with MinGW GCC 15, CMake and Ninja already packaged.
+Open the `LoneMS/` folder in CLion, pick the `LoneMS` target, and press the green Run button.
 
-## IDE Setup
-To be written...
+## Running the Server
+- If you are on [CLion]([CLion](https://www.jetbrains.com/clion/)), run it by clicking on the run button:
+
+    ![img.png](gallery/run_button_clion.png)
+- Otherwise, from a terminal, with CMake, Ninja and MinGW GCC on your `PATH`, run these from the `LoneMS/` folder:
+
+    ```sh
+    cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+    cmake --build build
+    build/LoneMS
+    ```
+
+    Use `-DCMAKE_BUILD_TYPE=Debug` instead for a debug build. After the first configure, `cmake --build build` is enough to rebuild.
 
 # Client Setup Guide
 See instructions in [Releases](https://github.com/Bratah123/LoneMS/releases/tag/Client)

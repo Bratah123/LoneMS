@@ -120,6 +120,9 @@ target_compile_options(lonems_core PUBLIC
     $<$<CXX_COMPILER_ID:GNU,Clang>:-Wall -Wextra -Wpedantic>
     $<$<CXX_COMPILER_ID:MSVC>:/W4>
 )
+if (MINGW)
+    target_compile_options(lonems_core PUBLIC -Wa,-mbig-obj)
+endif()
 
 add_executable(LoneMS src/main.cc)
 target_link_libraries(LoneMS PRIVATE lonems_core)
