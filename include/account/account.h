@@ -44,6 +44,7 @@ class Account {
   [[nodiscard]] uint8_t chat_block_reason() const { return chat_block_reason_; }
   [[nodiscard]] int64_t chat_unblock_at() const { return chat_unblock_at_; }
   [[nodiscard]] int64_t last_login_at() const { return last_login_at_; }
+  [[nodiscard]] int64_t last_logout_at() const { return last_logout_at_; }
   [[nodiscard]] int64_t created_at() const { return created_at_; }
 
   [[nodiscard]] bool has_gender() const { return gender_ != kGenderUnset; }
@@ -82,6 +83,7 @@ class Account {
   uint8_t chat_block_reason_;
   int64_t chat_unblock_at_;
   int64_t last_login_at_;
+  int64_t last_logout_at_;
   int64_t created_at_;
 };
 

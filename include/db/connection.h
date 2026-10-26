@@ -246,6 +246,12 @@ class Statement {
     return Rows(statement_.get());
   }
 
+  template <typename Tuple>
+  [[nodiscard]] Status ExecuteTuple(const Tuple& params) {
+    return std::apply(
+        [this](const auto&... values) { return Execute(values...); }, params);
+  }
+
   [[nodiscard]] uint64_t affected_rows() const {
     return mysql_stmt_affected_rows(statement_.get());
   }

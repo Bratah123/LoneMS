@@ -1,6 +1,7 @@
 #ifndef LONEMS_NET_PACKET_H_
 #define LONEMS_NET_PACKET_H_
 
+#include <algorithm>
 #include <bit>
 #include <cstdint>
 #include <cstring>
@@ -27,6 +28,13 @@ class InPacket {
   std::string_view DecodeStr() {
     const std::span<const uint8_t> bytes = DecodeBuffer(Decode2());
     return {reinterpret_cast<const char*>(bytes.data()), bytes.size()};
+  }
+
+  std::string_view DecodeFixedStr(size_t size) {
+    const std::span<const uint8_t> bytes = DecodeBuffer(size);
+    const std::string_view text(reinterpret_cast<const char*>(bytes.data()),
+                                bytes.size());
+    return text.substr(0, text.find('\0'));
   }
 
   std::span<const uint8_t> DecodeBuffer(size_t size) {
@@ -92,6 +100,12 @@ class OutPacket {
   void EncodeStr(std::string_view value) {
     Encode2(static_cast<uint16_t>(value.size()));
     buffer_.insert(buffer_.end(), value.begin(), value.end());
+  }
+
+  void EncodeFixedStr(std::string_view value, size_t size) {
+    const size_t length = std::min(value.size(), size);
+    buffer_.insert(buffer_.end(), value.begin(), value.begin() + length);
+    buffer_.insert(buffer_.end(), size - length, 0);
   }
 
   void EncodeBuffer(std::span<const uint8_t> value) {

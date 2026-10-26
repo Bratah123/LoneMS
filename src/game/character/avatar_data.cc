@@ -1,0 +1,27 @@
+#include "game/character/avatar_data.h"
+
+#include "game/character/avatar_look.h"
+#include "game/character/job.h"
+#include "net/packet.h"
+
+namespace lonems::game::character {
+
+// AvatarData::Decode 0x9D2270: Zero jobs carry a second AvatarLook.
+void AvatarData::Encode(net::OutPacket& packet) const {
+  character_stat.Encode(packet);
+  avatar_look.Encode(packet);
+  if (IsZeroJob(character_stat.job)) {
+    zero_sub_avatar_look.value_or(AvatarLook{}).Encode(packet);
+  }
+}
+
+void AvatarData::Decode(net::InPacket& packet) {
+  character_stat.Decode(packet);
+  avatar_look.Decode(packet);
+  zero_sub_avatar_look.reset();
+  if (IsZeroJob(character_stat.job)) {
+    zero_sub_avatar_look.emplace().Decode(packet);
+  }
+}
+
+}  // namespace lonems::game::character

@@ -1,10 +1,13 @@
 #include "net/packets/login_packet.h"
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
+#include <ranges>
 #include <span>
 
 #include "account/account.h"
+#include "game/character/character_data.h"
 #include "net/opcodes.h"
 #include "net/packet.h"
 #include "server/server_config.h"
@@ -21,8 +24,6 @@ constexpr uint8_t kWorldInformationEndId = 0xFF;
 constexpr uint8_t kNoAccountRegStatId = 0;
 // OnCheckPasswordResult: nUseDay when no account was found.
 constexpr int32_t kNoAccountUseDay = 0;
-// AvatarData::Decode 0x9D2270 runs m_nCharCount times; no encoder exists yet.
-constexpr uint8_t kAvatarDataCount = 0;
 
 void EncodeResultHeader(net::OutPacket& packet, CheckPasswordResultCode code,
                         uint8_t reg_stat_id, int32_t use_day) {
@@ -44,10 +45,6 @@ void EncodeRaceSelectOrder(net::OutPacket& packet) {
   }
 }
 
-int64_t ToFileTime(int64_t unix_millis) {
-  return unix_millis == 0 ? 0 : util::UnixMillisToFileTime(unix_millis);
-}
-
 }  // namespace
 
 net::OutPacket AuthServer(const bool use_auth_server) {
@@ -67,7 +64,8 @@ net::OutPacket CheckPasswordResultBlocked(const account::Account& account) {
   EncodeResultHeader(packet, CheckPasswordResultCode::kBlocked,
                      account.reg_stat_id(), account.use_day());
   packet.Encode1(account.block_reason());
-  packet.Encode8(static_cast<uint64_t>(ToFileTime(account.block_expire())));
+  packet.Encode8(
+      static_cast<uint64_t>(util::ToFileTime(account.block_expire())));
   return packet;
 }
 
@@ -87,8 +85,9 @@ net::OutPacket CheckPasswordResultSuccess(const account::Account& account,
   packet.EncodeStr(account.name());
   packet.Encode1(account.purchase_exp());
   packet.Encode1(account.chat_block_reason());
-  packet.Encode8(static_cast<uint64_t>(ToFileTime(account.chat_unblock_at())));
-  packet.Encode8(static_cast<uint64_t>(ToFileTime(account.created_at())));
+  packet.Encode8(
+      static_cast<uint64_t>(util::ToFileTime(account.chat_unblock_at())));
+  packet.Encode8(static_cast<uint64_t>(util::ToFileTime(account.created_at())));
   packet.Encode4(account.character_slots());
   if (!account.has_gender()) {
     return packet;
@@ -151,19 +150,33 @@ net::OutPacket SelectWorldResult(SelectWorldResultCode code) {
 // Reserved deletes count down from the first FILETIME; the tail is CLogin's.
 net::OutPacket SelectWorldResultSuccess(
     const account::Account& account, LoginOpt login_opt,
-    std::span<const ReservedDeleteCharacter> reserved_deletes,
+    std::span<const game::character::CharacterData> characters,
     int64_t now_unix_millis) {
   net::OutPacket packet(net::opcode::Server::kSelectWorldResult);
   const auto server_time =
       static_cast<uint64_t>(util::UnixMillisToFileTime(now_unix_millis));
+  const auto reserved = [](const game::character::CharacterData& character) {
+    return character.reserved_delete_at() != 0;
+  };
   packet.Encode1(static_cast<uint8_t>(SelectWorldResultCode::kSuccess));
-  packet.Encode4(static_cast<uint32_t>(reserved_deletes.size()));
+  packet.Encode4(
+      static_cast<uint32_t>(std::ranges::count_if(characters, reserved)));
   packet.Encode8(server_time);
-  for (const ReservedDeleteCharacter& reserved : reserved_deletes) {
-    packet.Encode4(reserved.character_id);
-    packet.Encode8(static_cast<uint64_t>(ToFileTime(reserved.reserved_at)));
+  for (const game::character::CharacterData& character :
+       characters | std::views::filter(reserved)) {
+    packet.Encode4(character.id());
+    packet.Encode8(static_cast<uint64_t>(
+        util::ToFileTime(character.reserved_delete_at())));
   }
-  packet.Encode1(kAvatarDataCount);
+  packet.Encode1(static_cast<uint8_t>(characters.size()));
+  for (const game::character::CharacterData& character : characters) {
+    character.MakeAvatarData().Encode(packet);
+    packet.Encode1(character.on_family() ? 1 : 0);
+    packet.Encode1(character.rank().ranked() ? 1 : 0);
+    if (character.rank().ranked()) {
+      character.rank().Encode(packet);
+    }
+  }
   packet.Encode1(static_cast<uint8_t>(login_opt));
   packet.Encode1(server::kQuerySsnOnCreateNewCharacter ? 1 : 0);
   packet.Encode4(account.character_slots());

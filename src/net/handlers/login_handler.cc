@@ -12,10 +12,13 @@
 #include <string_view>
 #include <utility>
 #include <variant>
+#include <vector>
 
 #include "account/account.h"
 #include "db/account_repository.h"
+#include "db/character_repository.h"
 #include "db/connection.h"
+#include "game/character/character_data.h"
 #include "net/client_socket.h"
 #include "net/packet.h"
 #include "net/packet_handler.h"
@@ -74,6 +77,23 @@ login::ClientKey MakeClientKey() {
     byte = static_cast<uint8_t>(device());
   }
   return key;
+}
+
+// Each character gets only its own equipped items, pets and QuestEx rows.
+std::vector<game::character::CharacterData> MakeCharacterList(
+    const db::CharacterLookRows& looks, int64_t account_last_logout) {
+  std::vector<game::character::CharacterData> characters;
+  characters.reserve(looks.characters.size());
+  for (const db::Character& character : looks.characters) {
+    const auto items = std::ranges::equal_range(looks.items, character.id, {},
+                                                &db::Item::character_id);
+    const auto quests =
+        std::ranges::equal_range(looks.quest_records_ex, character.id, {},
+                                 &db::QuestRecordEx::character_id);
+    characters.push_back(game::character::CharacterData::FromRows(
+        character, items, {}, {}, quests, account_last_logout));
+  }
+  return characters;
 }
 
 login::LoginOpt LoginOptFor(const account::Account& account) {
@@ -484,9 +504,41 @@ LONEMS_PACKET_HANDLER(LoginServer, opcode::Client::kSelectWorld) {
   info.world_id = world->world_id();
   std::ranges::copy(local_address, info.local_address.begin());
   accepted->select_world = info;
-  client.socket().SendPacket(login::SelectWorldResultSuccess(
-      accepted->account, LoginOptFor(accepted->account), {},
-      util::NowUnixMillis()));
+  client.set_request_pending(true);
+  const uint32_t account_id = accepted->account.id();
+  const int64_t last_logout = accepted->account.last_logout_at();
+  server.database().Run(
+      account_id, server.game_context().get_executor(),
+      [account_id, world_id, last_logout](db::Connection& connection)
+          -> db::Result<std::vector<game::character::CharacterData>> {
+        auto looks = db::LoadCharacterLooks(connection, account_id, world_id);
+        if (!looks) {
+          return std::unexpected(std::move(looks.error()));
+        }
+        return MakeCharacterList(*looks, last_logout);
+      },
+      [weak = client.weak_from_this()](
+          db::Result<std::vector<game::character::CharacterData>> characters) {
+        const auto locked = weak.lock();
+        if (!locked) {
+          return;
+        }
+        locked->set_request_pending(false);
+        auto* pin_accepted = std::get_if<LoginPinAccepted>(&locked->state());
+        if (pin_accepted == nullptr) {
+          return;
+        }
+        if (!characters) {
+          util::LogError("[LoginServer] Loading characters failed: {} ({})",
+                         characters.error().message, characters.error().code);
+          locked->socket().SendPacket(login::SelectWorldResult(
+              login::SelectWorldResultCode::kSystemError));
+          return;
+        }
+        locked->socket().SendPacket(login::SelectWorldResultSuccess(
+            pin_accepted->account, LoginOptFor(pin_accepted->account),
+            *characters, util::NowUnixMillis()));
+      });
 }
 
 }  // namespace lonems::server

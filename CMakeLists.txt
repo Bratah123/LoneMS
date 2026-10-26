@@ -62,9 +62,17 @@ target_link_libraries(mariadb INTERFACE ${MARIADB_LIBRARY})
 add_library(lonems_core OBJECT
     src/account/account.cc
     src/db/account_repository.cc
+    src/db/character_repository.cc
     src/db/connection.cc
     src/db/database.cc
     src/db/statements.cc
+    src/game/character/avatar_data.cc
+    src/game/character/avatar_look.cc
+    src/game/character/character_data.cc
+    src/game/character/character_stat.cc
+    src/game/character/inventory.cc
+    src/game/character/job.cc
+    src/game/item/item_slot.cc
     src/net/handlers/alive_handler.cc
     src/net/handlers/login_handler.cc
     src/net/handlers/connect_handler.cc

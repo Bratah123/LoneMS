@@ -1,0 +1,208 @@
+#include "db/character_repository.h"
+
+#include <cstdint>
+#include <expected>
+#include <optional>
+#include <utility>
+#include <vector>
+
+#include "db/connection.h"
+#include "db/statements.h"
+
+namespace lonems::db {
+
+namespace {
+
+template <typename Row, typename... Params>
+Result<std::vector<Row>> QueryRows(Connection& connection, StatementId id,
+                                   const Params&... params) {
+  auto rows = connection.statement(id).Query(params...);
+  if (!rows) {
+    return std::unexpected(std::move(rows.error()));
+  }
+  std::vector<Row> result;
+  while (true) {
+    Row row;
+    auto found = rows->NextRow(row);
+    if (!found) {
+      return std::unexpected(std::move(found.error()));
+    }
+    if (!*found) {
+      return result;
+    }
+    result.push_back(std::move(row));
+  }
+}
+
+template <typename Row>
+Status InsertRows(Connection& connection, StatementId id,
+                  const std::vector<Row>& rows) {
+  Statement& statement = connection.statement(id);
+  for (const Row& row : rows) {
+    if (auto status = statement.ExecuteTuple(row.Columns()); !status) {
+      return status;
+    }
+  }
+  return {};
+}
+
+Status ReplaceChildRows(Connection& connection, const CharacterRows& rows) {
+  const uint32_t id = rows.character.id;
+  for (const StatementId remove :
+       {StatementId::kDeleteItemsByCharacter,
+        StatementId::kDeleteSkillRecordsByCharacter,
+        StatementId::kDeleteQuestRecordsByCharacter,
+        StatementId::kDeleteQuestRecordsExByCharacter}) {
+    if (auto status = connection.statement(remove).Execute(id); !status) {
+      return status;
+    }
+  }
+  if (auto status =
+          InsertRows(connection, StatementId::kInsertItem, rows.items);
+      !status) {
+    return status;
+  }
+  if (auto status = InsertRows(connection, StatementId::kInsertSkillRecord,
+                               rows.skill_records);
+      !status) {
+    return status;
+  }
+  if (auto status = InsertRows(connection, StatementId::kInsertQuestRecord,
+                               rows.quest_records);
+      !status) {
+    return status;
+  }
+  return InsertRows(connection, StatementId::kInsertQuestRecordEx,
+                    rows.quest_records_ex);
+}
+
+void SetOwner(CharacterRows& rows, uint32_t character_id) {
+  rows.character.id = character_id;
+  for (Item& item : rows.items) {
+    item.character_id = character_id;
+  }
+  for (SkillRecord& skill : rows.skill_records) {
+    skill.character_id = character_id;
+  }
+  for (QuestRecord& quest : rows.quest_records) {
+    quest.character_id = character_id;
+  }
+  for (QuestRecordEx& quest : rows.quest_records_ex) {
+    quest.character_id = character_id;
+  }
+}
+
+}  // namespace
+
+Result<CharacterLookRows> LoadCharacterLooks(Connection& connection,
+                                             uint32_t account_id,
+                                             uint8_t world_id) {
+  CharacterLookRows looks;
+  auto characters = QueryRows<Character>(
+      connection, StatementId::kSelectCharactersByAccountWorld, account_id,
+      world_id);
+  if (!characters) {
+    return std::unexpected(std::move(characters.error()));
+  }
+  looks.characters = std::move(*characters);
+  auto items =
+      QueryRows<Item>(connection, StatementId::kSelectLookItemsByAccountWorld,
+                      account_id, world_id);
+  if (!items) {
+    return std::unexpected(std::move(items.error()));
+  }
+  looks.items = std::move(*items);
+  auto quests = QueryRows<QuestRecordEx>(
+      connection, StatementId::kSelectQuestRecordsExByAccountWorld, account_id,
+      world_id);
+  if (!quests) {
+    return std::unexpected(std::move(quests.error()));
+  }
+  looks.quest_records_ex = std::move(*quests);
+  return looks;
+}
+
+Result<std::optional<CharacterRows>> LoadCharacter(Connection& connection,
+                                                   uint32_t character_id) {
+  auto characters = QueryRows<Character>(
+      connection, StatementId::kSelectCharacterById, character_id);
+  if (!characters) {
+    return std::unexpected(std::move(characters.error()));
+  }
+  if (characters->empty()) {
+    return std::nullopt;
+  }
+  CharacterRows rows;
+  rows.character = characters->front();
+  auto items = QueryRows<Item>(connection, StatementId::kSelectItemsByCharacter,
+                               character_id);
+  if (!items) {
+    return std::unexpected(std::move(items.error()));
+  }
+  rows.items = std::move(*items);
+  auto skills = QueryRows<SkillRecord>(
+      connection, StatementId::kSelectSkillRecordsByCharacter, character_id);
+  if (!skills) {
+    return std::unexpected(std::move(skills.error()));
+  }
+  rows.skill_records = std::move(*skills);
+  auto quests = QueryRows<QuestRecord>(
+      connection, StatementId::kSelectQuestRecordsByCharacter, character_id);
+  if (!quests) {
+    return std::unexpected(std::move(quests.error()));
+  }
+  rows.quest_records = std::move(*quests);
+  auto quests_ex = QueryRows<QuestRecordEx>(
+      connection, StatementId::kSelectQuestRecordsExByCharacter, character_id);
+  if (!quests_ex) {
+    return std::unexpected(std::move(quests_ex.error()));
+  }
+  rows.quest_records_ex = std::move(*quests_ex);
+  return rows;
+}
+
+// Run inside Connection::Transaction with any other rows of the same change.
+Result<uint32_t> CreateCharacter(Connection& connection, CharacterRows rows) {
+  Statement& insert = connection.statement(StatementId::kInsertCharacter);
+  if (auto status = insert.ExecuteTuple(rows.character.InsertParams());
+      !status) {
+    return std::unexpected(std::move(status.error()));
+  }
+  const auto character_id = static_cast<uint32_t>(insert.insert_id());
+  SetOwner(rows, character_id);
+  if (auto status = ReplaceChildRows(connection, rows); !status) {
+    return std::unexpected(std::move(status.error()));
+  }
+  return character_id;
+}
+
+// A save older than the stored save_seq matches no row and writes nothing.
+Result<bool> SaveCharacter(Connection& connection, const CharacterRows& rows) {
+  Statement& update = connection.statement(StatementId::kUpdateCharacter);
+  if (auto status = update.ExecuteTuple(rows.character.UpdateParams());
+      !status) {
+    return std::unexpected(std::move(status.error()));
+  }
+  if (update.affected_rows() == 0) {
+    return false;
+  }
+  if (auto status = ReplaceChildRows(connection, rows); !status) {
+    return std::unexpected(std::move(status.error()));
+  }
+  return true;
+}
+
+Result<int64_t> AllocateItemSnBlock(Connection& connection) {
+  auto rows = connection.statement(StatementId::kSelectNextItemSnBlock).Query();
+  if (!rows) {
+    return std::unexpected(std::move(rows.error()));
+  }
+  int64_t first = 0;
+  auto found = rows->Next(first);
+  if (!found) {
+    return std::unexpected(std::move(found.error()));
+  }
+  return first;
+}
+
+}  // namespace lonems::db

@@ -6,6 +6,7 @@
 #include <span>
 
 #include "account/account.h"
+#include "game/character/character_data.h"
 #include "net/packet.h"
 #include "world/world.h"
 #include "world/world_information.h"
@@ -66,12 +67,6 @@ enum class SelectWorldResultCode : uint8_t {
   kSystemError = 6,
 };
 
-// OnSelectWorldResult -> sub_9D0730, CLogin m_mReservedDeleteCharacter.
-struct ReservedDeleteCharacter {
-  uint32_t character_id = 0;
-  int64_t reserved_at = 0;
-};
-
 using ClientKey = std::array<uint8_t, 8>;
 
 [[nodiscard]] net::OutPacket AuthServer(bool use_auth_server);
@@ -104,7 +99,7 @@ using ClientKey = std::array<uint8_t, 8>;
 
 [[nodiscard]] net::OutPacket SelectWorldResultSuccess(
     const account::Account& account, LoginOpt login_opt,
-    std::span<const ReservedDeleteCharacter> reserved_deletes,
+    std::span<const game::character::CharacterData> characters,
     int64_t now_unix_millis);
 
 }  // namespace lonems::net::packets::login
