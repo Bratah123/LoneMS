@@ -15,7 +15,7 @@ CREATE TABLE schema_version (
   CONSTRAINT schema_version_single_row CHECK (id = 1)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
-INSERT INTO schema_version (id, version) VALUES (1, 6);
+INSERT INTO schema_version (id, version) VALUES (1, 7);
 
 CREATE TABLE accounts (
   id INT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -274,4 +274,509 @@ CREATE TABLE quest_records_ex (
   value VARCHAR(255) NOT NULL DEFAULT '',
   PRIMARY KEY (character_id, quest_id),
   CONSTRAINT quest_records_ex_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE character_data_ex (
+  character_id INT UNSIGNED NOT NULL,
+  friend_max TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  linked_character VARCHAR(13) NOT NULL DEFAULT '',
+  top_cygnus_character VARCHAR(13) NOT NULL DEFAULT '',
+  parent_character VARCHAR(13) NOT NULL DEFAULT '',
+  combat_orders TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  value_2142 TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  pet_active_skill_cool_time1 INT NOT NULL DEFAULT 0,
+  pet_active_skill_cool_time2 INT NOT NULL DEFAULT 0,
+  pet_active_skill_cool_time3 INT NOT NULL DEFAULT 0,
+  equip_ext_expire BIGINT NOT NULL DEFAULT 0,
+  monster_book_cover_id INT NOT NULL DEFAULT 0,
+  value_3003 INT NOT NULL DEFAULT 0,
+  honor_level INT NOT NULL DEFAULT 0,
+  honor_exp INT NOT NULL DEFAULT 0,
+  return_effect_used_item_id INT NOT NULL DEFAULT 0,
+  memorial_cube_item_id INT NOT NULL DEFAULT 0,
+  memorial_cube_equip_position INT NOT NULL DEFAULT 0,
+  farm_online TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  monster_life_invite_reward_grade TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  value_3832 TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  monster_battle_ladder_user TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  wild_hunter_riding_type TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  wild_hunter_captured_mob_index TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  wild_hunter_captured_mob1 INT UNSIGNED NOT NULL DEFAULT 0,
+  wild_hunter_captured_mob2 INT UNSIGNED NOT NULL DEFAULT 0,
+  wild_hunter_captured_mob3 INT UNSIGNED NOT NULL DEFAULT 0,
+  wild_hunter_captured_mob4 INT UNSIGNED NOT NULL DEFAULT 0,
+  wild_hunter_captured_mob5 INT UNSIGNED NOT NULL DEFAULT 0,
+  mb_skill_slot_character_id INT UNSIGNED NOT NULL DEFAULT 0,
+  mb_attack_skill_slot1 INT NOT NULL DEFAULT 0,
+  mb_defence_skill_slot1 INT NOT NULL DEFAULT 0,
+  mb_attack_skill_slot2 INT NOT NULL DEFAULT 0,
+  mb_defence_skill_slot2 INT NOT NULL DEFAULT 0,
+  mb_attack_skill_slot3 INT NOT NULL DEFAULT 0,
+  mb_defence_skill_slot3 INT NOT NULL DEFAULT 0,
+  mb_ladder_world_id INT NOT NULL DEFAULT 0,
+  mb_ladder_account_id INT UNSIGNED NOT NULL DEFAULT 0,
+  mb_ladder_character_id INT UNSIGNED NOT NULL DEFAULT 0,
+  mb_ladder_point INT NOT NULL DEFAULT 0,
+  mb_ladder_win INT NOT NULL DEFAULT 0,
+  mb_ladder_defeat INT NOT NULL DEFAULT 0,
+  mb_ladder_draw INT NOT NULL DEFAULT 0,
+  mb_ladder_count_battle INT NOT NULL DEFAULT 0,
+  mb_ladder_count_pvp INT NOT NULL DEFAULT 0,
+  mb_ladder_bp_update_at BIGINT NOT NULL DEFAULT 0,
+  mb_ladder_pvp_update_at BIGINT NOT NULL DEFAULT 0,
+  mb_ladder_register_at BIGINT NOT NULL DEFAULT 0,
+  dress_up_face INT NOT NULL DEFAULT 0,
+  dress_up_hair INT NOT NULL DEFAULT 0,
+  dress_up_clothe INT NOT NULL DEFAULT 0,
+  dress_up_skin TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  dress_up_mix_base_hair_color INT NOT NULL DEFAULT 0,
+  dress_up_mix_add_hair_color INT NOT NULL DEFAULT 0,
+  dress_up_mix_hair_base_prob INT NOT NULL DEFAULT 0,
+  record_3672_value0 INT NOT NULL DEFAULT 0,
+  record_3672_value1 INT NOT NULL DEFAULT 0,
+  record_3672_time BIGINT NOT NULL DEFAULT 0,
+  record_3672_text VARCHAR(255) NOT NULL DEFAULT '',
+  record_3672_value4 INT NOT NULL DEFAULT 0,
+  farm_name VARCHAR(13) NOT NULL DEFAULT '',
+  farm_point INT NOT NULL DEFAULT 0,
+  farm_level INT NOT NULL DEFAULT 0,
+  farm_exp INT NOT NULL DEFAULT 0,
+  farm_deco_point INT NOT NULL DEFAULT 0,
+  farm_cash INT NOT NULL DEFAULT 0,
+  farm_gender TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  farm_theme INT NOT NULL DEFAULT 0,
+  farm_slot_extend INT NOT NULL DEFAULT 0,
+  farm_locker_slot_count INT NOT NULL DEFAULT 0,
+  farm_last_world_id INT NOT NULL DEFAULT 0,
+  farm_status INT NOT NULL DEFAULT 0,
+  like_point INT NOT NULL DEFAULT 0,
+  like_point_inc_at BIGINT NOT NULL DEFAULT 0,
+  like_point_season INT NOT NULL DEFAULT 0,
+  voyage_has_vessel TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  voyage_vessel_value0 TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  voyage_vessel_value1 INT UNSIGNED NOT NULL DEFAULT 0,
+  voyage_vessel_value2 INT UNSIGNED NOT NULL DEFAULT 0,
+  voyage_vessel_value3 INT UNSIGNED NOT NULL DEFAULT 0,
+  voyage_vessel_time BIGINT NOT NULL DEFAULT 0,
+  info_555_value0 INT NOT NULL DEFAULT 0,
+  info_555_value1 INT NOT NULL DEFAULT 0,
+  info_555_value2 INT NOT NULL DEFAULT 0,
+  info_555_value3 INT NOT NULL DEFAULT 0,
+  info_555_value4 INT NOT NULL DEFAULT 0,
+  info_555_value5 INT NOT NULL DEFAULT 0,
+  info_555_value6 INT NOT NULL DEFAULT 0,
+  info_555_value7 INT NOT NULL DEFAULT 0,
+  info_555_value8 INT NOT NULL DEFAULT 0,
+  info_555_value9 INT NOT NULL DEFAULT 0,
+  info_555_value10 INT NOT NULL DEFAULT 0,
+  info_555_value11 INT NOT NULL DEFAULT 0,
+  info_555_value12 INT NOT NULL DEFAULT 0,
+  info_555_value13 INT NOT NULL DEFAULT 0,
+  info_555_value14 INT NOT NULL DEFAULT 0,
+  info_555_time BIGINT NOT NULL DEFAULT 0,
+  info_555_flag TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  info_555_trailing_value TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  runner_character_id INT UNSIGNED NOT NULL DEFAULT 0,
+  runner_last_score INT NOT NULL DEFAULT 0,
+  runner_highscore INT NOT NULL DEFAULT 0,
+  runner_point INT NOT NULL DEFAULT 0,
+  runner_tail VARBINARY(32) NOT NULL DEFAULT '',
+  PRIMARY KEY (character_id),
+  CONSTRAINT character_data_ex_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE character_tours (
+  character_id INT UNSIGNED NOT NULL,
+  seq SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+  value INT NOT NULL DEFAULT 0,
+  PRIMARY KEY (character_id, seq),
+  CONSTRAINT character_tours_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE cool_time_overs (
+  character_id INT UNSIGNED NOT NULL,
+  cool_time_key INT NOT NULL DEFAULT 0,
+  ends_at BIGINT NOT NULL DEFAULT 0,
+  PRIMARY KEY (character_id, cool_time_key),
+  CONSTRAINT cool_time_overs_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE exp_consume_items (
+  character_id INT UNSIGNED NOT NULL,
+  item_id INT NOT NULL DEFAULT 0,
+  min_level INT NOT NULL DEFAULT 0,
+  max_level INT NOT NULL DEFAULT 0,
+  remain_exp BIGINT NOT NULL DEFAULT 0,
+  PRIMARY KEY (character_id, item_id),
+  CONSTRAINT exp_consume_items_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE exp_consume_records (
+  character_id INT UNSIGNED NOT NULL,
+  value0 INT NOT NULL DEFAULT 0,
+  record_key INT NOT NULL DEFAULT 0,
+  value2 INT NOT NULL DEFAULT 0,
+  value3 INT NOT NULL DEFAULT 0,
+  value4 INT NOT NULL DEFAULT 0,
+  time0 BIGINT NOT NULL DEFAULT 0,
+  time1 BIGINT NOT NULL DEFAULT 0,
+  PRIMARY KEY (character_id, record_key),
+  CONSTRAINT exp_consume_records_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE monster_battle_mobs (
+  character_id INT UNSIGNED NOT NULL,
+  seq SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+  mob_id INT UNSIGNED NOT NULL DEFAULT 0,
+  level INT UNSIGNED NOT NULL DEFAULT 0,
+  exp INT UNSIGNED NOT NULL DEFAULT 0,
+  monster_ability1 INT NOT NULL DEFAULT 0,
+  monster_ability2 INT NOT NULL DEFAULT 0,
+  monster_ability3 INT NOT NULL DEFAULT 0,
+  mob_type TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  main_character_id INT UNSIGNED NOT NULL DEFAULT 0,
+  slot_index INT NOT NULL DEFAULT 0,
+  PRIMARY KEY (character_id, seq),
+  CONSTRAINT monster_battle_mobs_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE monster_battle_skills (
+  character_id INT UNSIGNED NOT NULL,
+  seq SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+  skill_id INT NOT NULL DEFAULT 0,
+  PRIMARY KEY (character_id, seq),
+  CONSTRAINT monster_battle_skills_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE item_bags (
+  character_id INT UNSIGNED NOT NULL,
+  inventory_type TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  bag_index TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  bag_item_id INT NOT NULL DEFAULT 0,
+  PRIMARY KEY (character_id, inventory_type, bag_index),
+  CONSTRAINT item_bags_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE consume_item_limits (
+  character_id INT UNSIGNED NOT NULL,
+  item_id INT NOT NULL DEFAULT 0,
+  limit_at BIGINT NOT NULL DEFAULT 0,
+  PRIMARY KEY (character_id, item_id),
+  CONSTRAINT consume_item_limits_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE cash_item_cool_times (
+  character_id INT UNSIGNED NOT NULL,
+  cool_time_key BIGINT NOT NULL DEFAULT 0,
+  ends_at BIGINT NOT NULL DEFAULT 0,
+  PRIMARY KEY (character_id, cool_time_key),
+  CONSTRAINT cash_item_cool_times_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE item_pot_slots (
+  character_id INT UNSIGNED NOT NULL,
+  slot TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  life_id INT UNSIGNED NOT NULL DEFAULT 0,
+  level TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  last_state TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  satiety INT NOT NULL DEFAULT 0,
+  friendly INT NOT NULL DEFAULT 0,
+  remain_able_friendly INT NOT NULL DEFAULT 0,
+  remain_friendly_time INT NOT NULL DEFAULT 0,
+  maximum_inc_level TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  maximum_inc_satiety INT NOT NULL DEFAULT 0,
+  last_eat_at BIGINT NOT NULL DEFAULT 0,
+  last_sleep_start_at BIGINT NOT NULL DEFAULT 0,
+  last_dec_satiety_at BIGINT NOT NULL DEFAULT 0,
+  consumed_last_at BIGINT NOT NULL DEFAULT 0,
+  PRIMARY KEY (character_id, slot),
+  CONSTRAINT item_pot_slots_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE skill_cooltimes (
+  character_id INT UNSIGNED NOT NULL,
+  skill_id INT NOT NULL DEFAULT 0,
+  remain INT NOT NULL DEFAULT 0,
+  PRIMARY KEY (character_id, skill_id),
+  CONSTRAINT skill_cooltimes_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE linked_skill_level_ups (
+  character_id INT UNSIGNED NOT NULL,
+  skill_id INT NOT NULL DEFAULT 0,
+  level SMALLINT NOT NULL DEFAULT 0,
+  PRIMARY KEY (character_id, skill_id),
+  CONSTRAINT linked_skill_level_ups_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE quest_record_strings (
+  character_id INT UNSIGNED NOT NULL,
+  record_key VARCHAR(255) NOT NULL DEFAULT '',
+  value VARCHAR(255) NOT NULL DEFAULT '',
+  PRIMARY KEY (character_id, record_key),
+  CONSTRAINT quest_record_strings_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE mini_game_records (
+  character_id INT UNSIGNED NOT NULL,
+  game_id INT NOT NULL DEFAULT 0,
+  win INT NOT NULL DEFAULT 0,
+  draw INT NOT NULL DEFAULT 0,
+  lose INT NOT NULL DEFAULT 0,
+  score INT NOT NULL DEFAULT 0,
+  PRIMARY KEY (character_id, game_id),
+  CONSTRAINT mini_game_records_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE couple_records (
+  character_id INT UNSIGNED NOT NULL,
+  pair_character_id INT UNSIGNED NOT NULL DEFAULT 0,
+  pair_character_name VARCHAR(13) NOT NULL DEFAULT '',
+  sn BIGINT NOT NULL DEFAULT 0,
+  pair_sn BIGINT NOT NULL DEFAULT 0,
+  PRIMARY KEY (character_id, sn),
+  CONSTRAINT couple_records_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE friend_records (
+  character_id INT UNSIGNED NOT NULL,
+  pair_character_id INT UNSIGNED NOT NULL DEFAULT 0,
+  pair_character_name VARCHAR(13) NOT NULL DEFAULT '',
+  sn BIGINT NOT NULL DEFAULT 0,
+  pair_sn BIGINT NOT NULL DEFAULT 0,
+  friend_item_id INT NOT NULL DEFAULT 0,
+  PRIMARY KEY (character_id, sn),
+  CONSTRAINT friend_records_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE marriage_records (
+  character_id INT UNSIGNED NOT NULL,
+  marriage_no INT UNSIGNED NOT NULL DEFAULT 0,
+  groom_id INT UNSIGNED NOT NULL DEFAULT 0,
+  bride_id INT UNSIGNED NOT NULL DEFAULT 0,
+  status SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+  groom_item_id INT NOT NULL DEFAULT 0,
+  bride_item_id INT NOT NULL DEFAULT 0,
+  groom_name VARCHAR(13) NOT NULL DEFAULT '',
+  bride_name VARCHAR(13) NOT NULL DEFAULT '',
+  PRIMARY KEY (character_id, marriage_no),
+  CONSTRAINT marriage_records_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE map_transfers (
+  character_id INT UNSIGNED NOT NULL,
+  list TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  slot TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  field_id INT UNSIGNED NOT NULL DEFAULT 0,
+  PRIMARY KEY (character_id, list, slot),
+  CONSTRAINT map_transfers_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE monster_book_cards (
+  character_id INT UNSIGNED NOT NULL,
+  card_id SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+  count TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  PRIMARY KEY (character_id, card_id),
+  CONSTRAINT monster_book_cards_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE monster_book_card_ids (
+  character_id INT UNSIGNED NOT NULL,
+  card_id SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+  PRIMARY KEY (character_id, card_id),
+  CONSTRAINT monster_book_card_ids_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE monster_book_records (
+  character_id INT UNSIGNED NOT NULL,
+  value0 INT UNSIGNED NOT NULL DEFAULT 0,
+  record_key INT UNSIGNED NOT NULL DEFAULT 0,
+  name VARCHAR(13) NOT NULL DEFAULT '',
+  value3 TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  value4 SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+  value5 INT UNSIGNED NOT NULL DEFAULT 0,
+  time0 BIGINT NOT NULL DEFAULT 0,
+  time1 BIGINT NOT NULL DEFAULT 0,
+  time2 BIGINT NOT NULL DEFAULT 0,
+  value9 SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+  PRIMARY KEY (character_id, record_key),
+  CONSTRAINT monster_book_records_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE delivery_records (
+  character_id INT UNSIGNED NOT NULL,
+  seq SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+  delivery_id INT UNSIGNED NOT NULL DEFAULT 0,
+  value1 INT UNSIGNED NOT NULL DEFAULT 0,
+  sender_name VARCHAR(13) NOT NULL DEFAULT '',
+  sender_flag TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  sent_at BIGINT NOT NULL DEFAULT 0,
+  value5 INT UNSIGNED NOT NULL DEFAULT 0,
+  receiver_name VARCHAR(13) NOT NULL DEFAULT '',
+  receiver_flag TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  delivered TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  delivered_at BIGINT NOT NULL DEFAULT 0,
+  message VARCHAR(121) NOT NULL DEFAULT '',
+  PRIMARY KEY (character_id, seq),
+  CONSTRAINT delivery_records_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE journal_avatars (
+  character_id INT UNSIGNED NOT NULL,
+  journal_key INT NOT NULL DEFAULT 0,
+  look VARBINARY(1024) NOT NULL DEFAULT '',
+  PRIMARY KEY (character_id, journal_key),
+  CONSTRAINT journal_avatars_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE sign_account_records (
+  character_id INT UNSIGNED NOT NULL,
+  record_key INT UNSIGNED NOT NULL DEFAULT 0,
+  value INT NOT NULL DEFAULT 0,
+  PRIMARY KEY (character_id, record_key),
+  CONSTRAINT sign_account_records_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE quest_complete_records (
+  character_id INT UNSIGNED NOT NULL,
+  quest_id SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+  completed_at BIGINT NOT NULL DEFAULT 0,
+  PRIMARY KEY (character_id, quest_id),
+  CONSTRAINT quest_complete_records_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE npc_shop_buy_limits (
+  character_id INT UNSIGNED NOT NULL,
+  npc_id INT UNSIGNED NOT NULL DEFAULT 0,
+  item_index SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+  item_id INT NOT NULL DEFAULT 0,
+  count SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+  bought_at BIGINT NOT NULL DEFAULT 0,
+  PRIMARY KEY (character_id, npc_id, item_index),
+  CONSTRAINT npc_shop_buy_limits_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE steal_memories (
+  character_id INT UNSIGNED NOT NULL,
+  job_level TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  slot TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  skill_id INT NOT NULL DEFAULT 0,
+  PRIMARY KEY (character_id, job_level, slot),
+  CONSTRAINT steal_memories_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE steal_skills (
+  character_id INT UNSIGNED NOT NULL,
+  skill_id INT NOT NULL DEFAULT 0,
+  stolen_skill_id INT NOT NULL DEFAULT 0,
+  PRIMARY KEY (character_id, skill_id),
+  CONSTRAINT steal_skills_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE character_potential_skills (
+  character_id INT UNSIGNED NOT NULL,
+  pos TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  skill_id INT NOT NULL DEFAULT 0,
+  skill_level TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  grade TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  PRIMARY KEY (character_id, pos),
+  CONSTRAINT character_potential_skills_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE soul_collections (
+  character_id INT UNSIGNED NOT NULL,
+  page SMALLINT NOT NULL DEFAULT 0,
+  set_soul INT NOT NULL DEFAULT 0,
+  PRIMARY KEY (character_id, page),
+  CONSTRAINT soul_collections_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE monster_life_invites (
+  character_id INT UNSIGNED NOT NULL,
+  invite_key VARCHAR(64) NOT NULL DEFAULT '',
+  owner_account_id INT UNSIGNED NOT NULL DEFAULT 0,
+  owner_name VARCHAR(13) NOT NULL DEFAULT '',
+  reward_grades VARBINARY(64) NOT NULL DEFAULT '',
+  PRIMARY KEY (character_id, invite_key),
+  CONSTRAINT monster_life_invites_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE entry_records (
+  character_id INT UNSIGNED NOT NULL,
+  record_key SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+  entry INT NOT NULL DEFAULT 0,
+  value INT NOT NULL DEFAULT 0,
+  PRIMARY KEY (character_id, record_key, entry),
+  CONSTRAINT entry_records_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE cores (
+  character_id INT UNSIGNED NOT NULL,
+  slot_type TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  slot SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+  core_id INT NOT NULL DEFAULT 0,
+  left_count INT NOT NULL DEFAULT 0,
+  PRIMARY KEY (character_id, slot_type, slot),
+  CONSTRAINT cores_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE farm_monsters (
+  character_id INT UNSIGNED NOT NULL,
+  seq SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+  monster_id INT UNSIGNED NOT NULL DEFAULT 0,
+  potential_expire BIGINT NOT NULL DEFAULT 0,
+  PRIMARY KEY (character_id, seq),
+  CONSTRAINT farm_monsters_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE text_equip_infos (
+  character_id INT UNSIGNED NOT NULL,
+  info_key INT NOT NULL DEFAULT 0,
+  text VARCHAR(255) NOT NULL DEFAULT '',
+  PRIMARY KEY (character_id, info_key),
+  CONSTRAINT text_equip_infos_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE voyage_licenses (
+  character_id INT UNSIGNED NOT NULL,
+  seq SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+  destination TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  value1 INT UNSIGNED NOT NULL DEFAULT 0,
+  value2 INT UNSIGNED NOT NULL DEFAULT 0,
+  PRIMARY KEY (character_id, seq),
+  CONSTRAINT voyage_licenses_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE voyage_records (
+  character_id INT UNSIGNED NOT NULL,
+  seq SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+  value0 INT UNSIGNED NOT NULL DEFAULT 0,
+  count INT UNSIGNED NOT NULL DEFAULT 0,
+  recorded_at BIGINT NOT NULL DEFAULT 0,
+  PRIMARY KEY (character_id, seq),
+  CONSTRAINT voyage_records_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE short_records_3836 (
+  character_id INT UNSIGNED NOT NULL,
+  record_key SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+  value SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+  PRIMARY KEY (character_id, record_key),
+  CONSTRAINT short_records_3836_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE int_records_3836 (
+  character_id INT UNSIGNED NOT NULL,
+  record_key SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+  value INT UNSIGNED NOT NULL DEFAULT 0,
+  PRIMARY KEY (character_id, record_key),
+  CONSTRAINT int_records_3836_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE short_records_3551 (
+  character_id INT UNSIGNED NOT NULL,
+  record_key SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+  value SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+  PRIMARY KEY (character_id, record_key),
+  CONSTRAINT short_records_3551_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;

@@ -18,6 +18,7 @@
 #include <utility>
 
 #include "db/statements.h"
+#include "util/fixed_string.h"
 
 namespace lonems::db {
 
@@ -51,25 +52,10 @@ using Result = std::expected<T, DbError>;
 
 using BindLength = std::remove_pointer_t<decltype(MYSQL_BIND::length)>;
 
-template <size_t N>
-struct FixedString {
-  std::array<char, N> buffer{};
-  BindLength size = 0;
+static_assert(std::is_same_v<BindLength, util::FixedLength>);
 
-  [[nodiscard]] std::string_view view() const {
-    return {buffer.data(), std::min<size_t>(size, N)};
-  }
-};
-
-template <size_t N>
-struct FixedBytes {
-  std::array<uint8_t, N> buffer{};
-  BindLength size = 0;
-
-  [[nodiscard]] std::span<const uint8_t> view() const {
-    return {buffer.data(), std::min<size_t>(size, N)};
-  }
-};
+using util::FixedBytes;
+using util::FixedString;
 
 namespace internal {
 

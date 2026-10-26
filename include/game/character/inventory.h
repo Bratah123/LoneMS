@@ -1,6 +1,7 @@
 #ifndef LONEMS_GAME_CHARACTER_INVENTORY_H_
 #define LONEMS_GAME_CHARACTER_INVENTORY_H_
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -13,6 +14,7 @@ namespace lonems::game::character {
 
 // CharacterData::GetItem(nTI, nPOS) 0x4AC0D0: aaItemSlot is indexed by nTI.
 enum class InventoryType : uint8_t {
+  kHeld = 0,
   kEquip = 1,
   kConsume = 2,
   kInstall = 3,
@@ -30,6 +32,33 @@ inline constexpr int16_t kZeroPartFirst = 1500;
 inline constexpr int16_t kZeroPartCount = 14;
 // NonBPEquip::Decode ranges: totems 5000-5002.
 inline constexpr int16_t kTotemFirst = 5000;
+// NonBPEquip::Decode table 0x1AD9EB8 / 0x1AD9EDC: [first, end) per array.
+inline constexpr std::array<int16_t, 9> kNonBpEquipFirst = {
+    1000, 1100, 1200, 1300, 1400, 1500, 5100, 5000, 5200};
+inline constexpr std::array<int16_t, 9> kNonBpEquipEnd = {
+    1004, 1105, 1207, 1305, 1425, 1514, 5106, 5003, 5201};
+// VirtualEquipInventory::Decode 0x6C2EB0: positions 20000-20023 (kEquip).
+inline constexpr int16_t kVirtualEquipFirst = 20000;
+inline constexpr int16_t kVirtualEquipEnd = 20024;
+// sub_6C3020 table 0x1AD9F08: two kInstall arrays, 20001-20048, 20049-20051.
+inline constexpr std::array<int16_t, 2> kExtraInstallFirst = {20001, 20049};
+inline constexpr std::array<int16_t, 2> kExtraInstallLast = {20048, 20051};
+// Server layout of bag contents: position 10000 + bag * 100 + slot.
+inline constexpr int16_t kBagPositionBase = 10000;
+inline constexpr int16_t kBagPositionStride = 100;
+// BagData::Decode 0x6C2D50 keeps slots 0-11.
+inline constexpr int16_t kBagSlotCount = 12;
+// Bag arrays per tab: aINSBagItemSlot[2] (kInstall), aETCBagItemSlot[6].
+inline constexpr uint8_t kInstallBagCount = 2;
+inline constexpr uint8_t kEtcBagCount = 6;
+// Server layout of kHeld: ReturnEffectInfo and MemorialCubeInfo items.
+inline constexpr int16_t kReturnEffectItemPosition = 1;
+inline constexpr int16_t kMemorialCubeItemPosition = 2;
+
+[[nodiscard]] constexpr int16_t BagItemPosition(uint8_t bag, int16_t slot) {
+  return static_cast<int16_t>(kBagPositionBase + (bag * kBagPositionStride) +
+                              slot);
+}
 
 struct InventoryItem {
   int16_t position = 0;

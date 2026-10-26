@@ -4,6 +4,8 @@
 #include <cstddef>
 #include <string_view>
 
+#include "db/character_record_tables.h"
+
 namespace lonems::db {
 
 namespace {
@@ -13,211 +15,338 @@ struct StatementDefinition {
   std::string_view sql;
 };
 
-constexpr std::array<StatementDefinition, kStatementCount> kStatements{{
-    {.id = StatementId::kSelectSchemaVersion,
-     .sql = "SELECT version FROM schema_version WHERE id = 1"},
-    {.id = StatementId::kSelectAccountByName,
-     .sql = "SELECT id, name, password_hash, pic_hash, pin_hash, gender, "
-            "grade_code, sub_grade_code, vip_grade, country_id, purchase_exp, "
-            "reg_stat_id, use_day, login_flag_1340, "
-            "character_slots, buy_char_count, rename_count, nx_credit, "
-            "nx_prepaid, maple_point, block_reason, "
-            "block_expire, chat_block_reason, chat_unblock_at, last_login_at, "
-            "last_logout_at, created_at FROM accounts WHERE name = "
-            "?"},
-    {.id = StatementId::kInsertAccount,
-     .sql = "INSERT INTO accounts (name, password_hash, created_at) VALUES (?, "
-            "?, ?)"},
-    {.id = StatementId::kUpdateAccountLastLogin,
-     .sql = "UPDATE accounts SET last_login_ip = ?, last_login_at = ? WHERE id "
-            "= ?"},
-    {.id = StatementId::kUpdateAccountGender,
-     .sql = "UPDATE accounts SET gender = ? WHERE id = ?"},
-    {.id = StatementId::kUpdateAccountPinHash,
-     .sql = "UPDATE accounts SET pin_hash = ? WHERE id = ?"},
-    {.id = StatementId::kSelectCharactersByAccountWorld,
-     .sql =
-         "SELECT id, account_id, world_id, name, gender, skin, face, hair, "
-         "mix_base_hair_color, mix_add_hair_color, mix_hair_base_prob, level, "
-         "job, str, dex, int_, luk, hp, max_hp, mp, max_mp, ap, sp, extend_sp, "
-         "exp, pop, money, wp, value_204, field_id, portal, value_258, "
-         "sub_job, def_face_acc, fatigue, last_fatigue_update_time, "
-         "charisma_exp, insight_exp, will_exp, craft_exp, sense_exp, "
-         "charm_exp, day_limit_charisma, day_limit_insight, day_limit_will, "
-         "day_limit_craft, day_limit_sense, day_limit_charm, "
-         "day_limit_charm_by_cash_pr, day_limit_charm_by_cash_pr_at, pvp_exp, "
-         "pvp_grade, pvp_point, pvp_mode_level, pvp_mode_type, event_point, "
-         "alba_activity_id, alba_start_time, alba_duration, "
-         "alba_special_reward, character_card, equip_slot_count, "
-         "consume_slot_count, install_slot_count, etc_slot_count, "
-         "cash_slot_count, zero_is_beta, zero_link_cash_part, zero_sub_hp, "
-         "zero_sub_mp, zero_sub_skin, zero_sub_hair, zero_sub_face, "
-         "zero_sub_max_hp, zero_sub_max_mp, zero_mix_base_hair_color, "
-         "zero_mix_add_hair_color, zero_mix_hair_base_prob, on_family, "
-         "tot_rank, tot_rank_gap, world_rank, world_rank_gap, "
-         "reserved_delete_at, created_at, save_seq FROM characters WHERE "
-         "account_id = ? AND world_id = ? ORDER BY id"},
-    {.id = StatementId::kSelectLookItemsByAccountWorld,
-     .sql =
-         "SELECT sn, character_id, inventory_type, position, item_slot_type, "
-         "item_id, cash_item_sn, date_expire, bag_index, title, number, "
-         "attribute, equipped_at, prev_bonus_exp_rate, ruc, cuc, str, dex, "
-         "int_, luk, max_hp, max_mp, pad, mad, pdd, mdd, acc, eva, craft, "
-         "speed, jump, level_up_type, level, exp, durability, iuc, pvp_damage, "
-         "reduce_req, special_attribute, durability_max, inc_req, "
-         "growth_enchant, ps_enchant, bdr, imdr, dam_r, stat_r, cuttable, "
-         "ex_grade_option, item_state, grade, chuc, option1, option2, option3, "
-         "option4, option5, option6, option7, socket_state, socket1, socket2, "
-         "socket3, soul_option_id, soul_socket_id, soul_option, "
-         "cash_option_sn, cash_option_expire, cash_option_grade, cash_option1, "
-         "cash_option2, cash_option3, pet_name, pet_level, tameness, "
-         "repleteness, date_dead, pet_attribute, pet_skill, remain_life, "
-         "active_state, auto_buff_skill, pet_hue, giant_rate FROM items WHERE "
-         "character_id IN (SELECT id FROM characters WHERE account_id = ? AND "
-         "world_id = ?) AND (position < 0 OR (inventory_type = 5 AND "
-         "active_state > 0)) ORDER BY character_id, inventory_type, position"},
-    {.id = StatementId::kSelectQuestRecordsExByAccountWorld,
-     .sql = "SELECT character_id, quest_id, value FROM quest_records_ex WHERE "
-            "character_id IN (SELECT id FROM characters WHERE account_id = ? "
-            "AND world_id = ?) ORDER BY character_id, quest_id"},
-    {.id = StatementId::kSelectCharacterById,
-     .sql =
-         "SELECT id, account_id, world_id, name, gender, skin, face, hair, "
-         "mix_base_hair_color, mix_add_hair_color, mix_hair_base_prob, level, "
-         "job, str, dex, int_, luk, hp, max_hp, mp, max_mp, ap, sp, extend_sp, "
-         "exp, pop, money, wp, value_204, field_id, portal, value_258, "
-         "sub_job, def_face_acc, fatigue, last_fatigue_update_time, "
-         "charisma_exp, insight_exp, will_exp, craft_exp, sense_exp, "
-         "charm_exp, day_limit_charisma, day_limit_insight, day_limit_will, "
-         "day_limit_craft, day_limit_sense, day_limit_charm, "
-         "day_limit_charm_by_cash_pr, day_limit_charm_by_cash_pr_at, pvp_exp, "
-         "pvp_grade, pvp_point, pvp_mode_level, pvp_mode_type, event_point, "
-         "alba_activity_id, alba_start_time, alba_duration, "
-         "alba_special_reward, character_card, equip_slot_count, "
-         "consume_slot_count, install_slot_count, etc_slot_count, "
-         "cash_slot_count, zero_is_beta, zero_link_cash_part, zero_sub_hp, "
-         "zero_sub_mp, zero_sub_skin, zero_sub_hair, zero_sub_face, "
-         "zero_sub_max_hp, zero_sub_max_mp, zero_mix_base_hair_color, "
-         "zero_mix_add_hair_color, zero_mix_hair_base_prob, on_family, "
-         "tot_rank, tot_rank_gap, world_rank, world_rank_gap, "
-         "reserved_delete_at, created_at, save_seq FROM characters WHERE id = "
-         "?"},
-    {.id = StatementId::kSelectItemsByCharacter,
-     .sql =
-         "SELECT sn, character_id, inventory_type, position, item_slot_type, "
-         "item_id, cash_item_sn, date_expire, bag_index, title, number, "
-         "attribute, equipped_at, prev_bonus_exp_rate, ruc, cuc, str, dex, "
-         "int_, luk, max_hp, max_mp, pad, mad, pdd, mdd, acc, eva, craft, "
-         "speed, jump, level_up_type, level, exp, durability, iuc, pvp_damage, "
-         "reduce_req, special_attribute, durability_max, inc_req, "
-         "growth_enchant, ps_enchant, bdr, imdr, dam_r, stat_r, cuttable, "
-         "ex_grade_option, item_state, grade, chuc, option1, option2, option3, "
-         "option4, option5, option6, option7, socket_state, socket1, socket2, "
-         "socket3, soul_option_id, soul_socket_id, soul_option, "
-         "cash_option_sn, cash_option_expire, cash_option_grade, cash_option1, "
-         "cash_option2, cash_option3, pet_name, pet_level, tameness, "
-         "repleteness, date_dead, pet_attribute, pet_skill, remain_life, "
-         "active_state, auto_buff_skill, pet_hue, giant_rate FROM items WHERE "
-         "character_id = ? ORDER BY inventory_type, position"},
-    {.id = StatementId::kSelectSkillRecordsByCharacter,
-     .sql = "SELECT character_id, skill_id, level, master_level, date_expire "
-            "FROM skill_records WHERE character_id = ? ORDER BY skill_id"},
-    {.id = StatementId::kSelectQuestRecordsByCharacter,
-     .sql = "SELECT character_id, quest_id, state, value, date_complete FROM "
-            "quest_records WHERE character_id = ? ORDER BY quest_id"},
-    {.id = StatementId::kSelectQuestRecordsExByCharacter,
-     .sql = "SELECT character_id, quest_id, value FROM quest_records_ex WHERE "
-            "character_id = ? ORDER BY quest_id"},
-    {.id = StatementId::kInsertCharacter,
-     .sql =
-         "INSERT INTO characters (account_id, world_id, name, gender, skin, "
-         "face, hair, mix_base_hair_color, mix_add_hair_color, "
-         "mix_hair_base_prob, level, job, str, dex, int_, luk, hp, max_hp, mp, "
-         "max_mp, ap, sp, extend_sp, exp, pop, money, wp, value_204, field_id, "
-         "portal, value_258, sub_job, def_face_acc, fatigue, "
-         "last_fatigue_update_time, charisma_exp, insight_exp, will_exp, "
-         "craft_exp, sense_exp, charm_exp, day_limit_charisma, "
-         "day_limit_insight, day_limit_will, day_limit_craft, day_limit_sense, "
-         "day_limit_charm, day_limit_charm_by_cash_pr, "
-         "day_limit_charm_by_cash_pr_at, pvp_exp, pvp_grade, pvp_point, "
-         "pvp_mode_level, pvp_mode_type, event_point, alba_activity_id, "
-         "alba_start_time, alba_duration, alba_special_reward, character_card, "
-         "equip_slot_count, consume_slot_count, install_slot_count, "
-         "etc_slot_count, cash_slot_count, zero_is_beta, zero_link_cash_part, "
-         "zero_sub_hp, zero_sub_mp, zero_sub_skin, zero_sub_hair, "
-         "zero_sub_face, zero_sub_max_hp, zero_sub_max_mp, "
-         "zero_mix_base_hair_color, zero_mix_add_hair_color, "
-         "zero_mix_hair_base_prob, on_family, tot_rank, tot_rank_gap, "
-         "world_rank, world_rank_gap, reserved_delete_at, created_at, "
-         "save_seq) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "
-         "?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "
-         "?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "
-         "?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"},
-    {.id = StatementId::kUpdateCharacter,
-     .sql =
-         "UPDATE characters SET name = ?, gender = ?, skin = ?, face = ?, hair "
-         "= ?, mix_base_hair_color = ?, mix_add_hair_color = ?, "
-         "mix_hair_base_prob = ?, level = ?, job = ?, str = ?, dex = ?, int_ = "
-         "?, luk = ?, hp = ?, max_hp = ?, mp = ?, max_mp = ?, ap = ?, sp = ?, "
-         "extend_sp = ?, exp = ?, pop = ?, money = ?, wp = ?, value_204 = ?, "
-         "field_id = ?, portal = ?, value_258 = ?, sub_job = ?, def_face_acc = "
-         "?, fatigue = ?, last_fatigue_update_time = ?, charisma_exp = ?, "
-         "insight_exp = ?, will_exp = ?, craft_exp = ?, sense_exp = ?, "
-         "charm_exp = ?, day_limit_charisma = ?, day_limit_insight = ?, "
-         "day_limit_will = ?, day_limit_craft = ?, day_limit_sense = ?, "
-         "day_limit_charm = ?, day_limit_charm_by_cash_pr = ?, "
-         "day_limit_charm_by_cash_pr_at = ?, pvp_exp = ?, pvp_grade = ?, "
-         "pvp_point = ?, pvp_mode_level = ?, pvp_mode_type = ?, event_point = "
-         "?, alba_activity_id = ?, alba_start_time = ?, alba_duration = ?, "
-         "alba_special_reward = ?, character_card = ?, equip_slot_count = ?, "
-         "consume_slot_count = ?, install_slot_count = ?, etc_slot_count = ?, "
-         "cash_slot_count = ?, zero_is_beta = ?, zero_link_cash_part = ?, "
-         "zero_sub_hp = ?, zero_sub_mp = ?, zero_sub_skin = ?, zero_sub_hair = "
-         "?, zero_sub_face = ?, zero_sub_max_hp = ?, zero_sub_max_mp = ?, "
-         "zero_mix_base_hair_color = ?, zero_mix_add_hair_color = ?, "
-         "zero_mix_hair_base_prob = ?, on_family = ?, tot_rank = ?, "
-         "tot_rank_gap = ?, world_rank = ?, world_rank_gap = ?, "
-         "reserved_delete_at = ?, save_seq = ? WHERE id = ? AND save_seq < ?"},
-    {.id = StatementId::kDeleteItemsByCharacter,
-     .sql = "DELETE FROM items WHERE character_id = ?"},
-    {.id = StatementId::kInsertItem,
-     .sql =
-         "INSERT INTO items (sn, character_id, inventory_type, position, "
-         "item_slot_type, item_id, cash_item_sn, date_expire, bag_index, "
-         "title, number, attribute, equipped_at, prev_bonus_exp_rate, ruc, "
-         "cuc, str, dex, int_, luk, max_hp, max_mp, pad, mad, pdd, mdd, acc, "
-         "eva, craft, speed, jump, level_up_type, level, exp, durability, iuc, "
-         "pvp_damage, reduce_req, special_attribute, durability_max, inc_req, "
-         "growth_enchant, ps_enchant, bdr, imdr, dam_r, stat_r, cuttable, "
-         "ex_grade_option, item_state, grade, chuc, option1, option2, option3, "
-         "option4, option5, option6, option7, socket_state, socket1, socket2, "
-         "socket3, soul_option_id, soul_socket_id, soul_option, "
-         "cash_option_sn, cash_option_expire, cash_option_grade, cash_option1, "
-         "cash_option2, cash_option3, pet_name, pet_level, tameness, "
-         "repleteness, date_dead, pet_attribute, pet_skill, remain_life, "
-         "active_state, auto_buff_skill, pet_hue, giant_rate) VALUES (?, ?, ?, "
-         "?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "
-         "?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "
-         "?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "
-         "?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"},
-    {.id = StatementId::kDeleteSkillRecordsByCharacter,
-     .sql = "DELETE FROM skill_records WHERE character_id = ?"},
-    {.id = StatementId::kInsertSkillRecord,
-     .sql = "INSERT INTO skill_records (character_id, skill_id, level, "
-            "master_level, date_expire) VALUES (?, ?, ?, ?, ?)"},
-    {.id = StatementId::kDeleteQuestRecordsByCharacter,
-     .sql = "DELETE FROM quest_records WHERE character_id = ?"},
-    {.id = StatementId::kInsertQuestRecord,
-     .sql = "INSERT INTO quest_records (character_id, quest_id, state, value, "
-            "date_complete) VALUES (?, ?, ?, ?, ?)"},
-    {.id = StatementId::kDeleteQuestRecordsExByCharacter,
-     .sql = "DELETE FROM quest_records_ex WHERE character_id = ?"},
-    {.id = StatementId::kInsertQuestRecordEx,
-     .sql = "INSERT INTO quest_records_ex (character_id, quest_id, value) "
-            "VALUES (?, ?, ?)"},
-    {.id = StatementId::kSelectNextItemSnBlock,
-     .sql = "SELECT NEXT VALUE FOR item_sn_sequence"},
-}};
+constexpr std::array<StatementDefinition, kStatementCount> kStatements{
+    {{.id = StatementId::kSelectSchemaVersion,
+      .sql = "SELECT version FROM schema_version WHERE id = 1"},
+     {.id = StatementId::kSelectAccountByName,
+      .sql = "SELECT id, name, password_hash, pic_hash, pin_hash, gender, "
+             "grade_code, sub_grade_code, vip_grade, country_id, purchase_exp, "
+             "reg_stat_id, use_day, login_flag_1340, "
+             "character_slots, buy_char_count, rename_count, nx_credit, "
+             "nx_prepaid, maple_point, block_reason, "
+             "block_expire, chat_block_reason, chat_unblock_at, last_login_at, "
+             "last_logout_at, created_at FROM accounts WHERE name = "
+             "?"},
+     {.id = StatementId::kInsertAccount,
+      .sql =
+          "INSERT INTO accounts (name, password_hash, created_at) VALUES (?, "
+          "?, ?)"},
+     {.id = StatementId::kUpdateAccountLastLogin,
+      .sql =
+          "UPDATE accounts SET last_login_ip = ?, last_login_at = ? WHERE id "
+          "= ?"},
+     {.id = StatementId::kUpdateAccountGender,
+      .sql = "UPDATE accounts SET gender = ? WHERE id = ?"},
+     {.id = StatementId::kUpdateAccountPinHash,
+      .sql = "UPDATE accounts SET pin_hash = ? WHERE id = ?"},
+     {.id = StatementId::kSelectCharactersByAccountWorld,
+      .sql =
+          "SELECT id, account_id, world_id, name, gender, skin, face, hair, "
+          "mix_base_hair_color, mix_add_hair_color, mix_hair_base_prob, level, "
+          "job, str, dex, int_, luk, hp, max_hp, mp, max_mp, ap, sp, "
+          "extend_sp, "
+          "exp, pop, money, wp, value_204, field_id, portal, value_258, "
+          "sub_job, def_face_acc, fatigue, last_fatigue_update_time, "
+          "charisma_exp, insight_exp, will_exp, craft_exp, sense_exp, "
+          "charm_exp, day_limit_charisma, day_limit_insight, day_limit_will, "
+          "day_limit_craft, day_limit_sense, day_limit_charm, "
+          "day_limit_charm_by_cash_pr, day_limit_charm_by_cash_pr_at, pvp_exp, "
+          "pvp_grade, pvp_point, pvp_mode_level, pvp_mode_type, event_point, "
+          "alba_activity_id, alba_start_time, alba_duration, "
+          "alba_special_reward, character_card, equip_slot_count, "
+          "consume_slot_count, install_slot_count, etc_slot_count, "
+          "cash_slot_count, zero_is_beta, zero_link_cash_part, zero_sub_hp, "
+          "zero_sub_mp, zero_sub_skin, zero_sub_hair, zero_sub_face, "
+          "zero_sub_max_hp, zero_sub_max_mp, zero_mix_base_hair_color, "
+          "zero_mix_add_hair_color, zero_mix_hair_base_prob, on_family, "
+          "tot_rank, tot_rank_gap, world_rank, world_rank_gap, "
+          "reserved_delete_at, created_at, save_seq FROM characters WHERE "
+          "account_id = ? AND world_id = ? ORDER BY id"},
+     {.id = StatementId::kSelectLookItemsByAccountWorld,
+      .sql =
+          "SELECT sn, character_id, inventory_type, position, item_slot_type, "
+          "item_id, cash_item_sn, date_expire, bag_index, title, number, "
+          "attribute, equipped_at, prev_bonus_exp_rate, ruc, cuc, str, dex, "
+          "int_, luk, max_hp, max_mp, pad, mad, pdd, mdd, acc, eva, craft, "
+          "speed, jump, level_up_type, level, exp, durability, iuc, "
+          "pvp_damage, "
+          "reduce_req, special_attribute, durability_max, inc_req, "
+          "growth_enchant, ps_enchant, bdr, imdr, dam_r, stat_r, cuttable, "
+          "ex_grade_option, item_state, grade, chuc, option1, option2, "
+          "option3, "
+          "option4, option5, option6, option7, socket_state, socket1, socket2, "
+          "socket3, soul_option_id, soul_socket_id, soul_option, "
+          "cash_option_sn, cash_option_expire, cash_option_grade, "
+          "cash_option1, "
+          "cash_option2, cash_option3, pet_name, pet_level, tameness, "
+          "repleteness, date_dead, pet_attribute, pet_skill, remain_life, "
+          "active_state, auto_buff_skill, pet_hue, giant_rate FROM items WHERE "
+          "character_id IN (SELECT id FROM characters WHERE account_id = ? AND "
+          "world_id = ?) AND (position < 0 OR (inventory_type = 5 AND "
+          "active_state > 0)) ORDER BY character_id, inventory_type, position"},
+     {.id = StatementId::kSelectQuestRecordsExByAccountWorld,
+      .sql = "SELECT character_id, quest_id, value FROM quest_records_ex WHERE "
+             "character_id IN (SELECT id FROM characters WHERE account_id = ? "
+             "AND world_id = ?) ORDER BY character_id, quest_id"},
+     {.id = StatementId::kSelectCharacterById,
+      .sql =
+          "SELECT id, account_id, world_id, name, gender, skin, face, hair, "
+          "mix_base_hair_color, mix_add_hair_color, mix_hair_base_prob, level, "
+          "job, str, dex, int_, luk, hp, max_hp, mp, max_mp, ap, sp, "
+          "extend_sp, "
+          "exp, pop, money, wp, value_204, field_id, portal, value_258, "
+          "sub_job, def_face_acc, fatigue, last_fatigue_update_time, "
+          "charisma_exp, insight_exp, will_exp, craft_exp, sense_exp, "
+          "charm_exp, day_limit_charisma, day_limit_insight, day_limit_will, "
+          "day_limit_craft, day_limit_sense, day_limit_charm, "
+          "day_limit_charm_by_cash_pr, day_limit_charm_by_cash_pr_at, pvp_exp, "
+          "pvp_grade, pvp_point, pvp_mode_level, pvp_mode_type, event_point, "
+          "alba_activity_id, alba_start_time, alba_duration, "
+          "alba_special_reward, character_card, equip_slot_count, "
+          "consume_slot_count, install_slot_count, etc_slot_count, "
+          "cash_slot_count, zero_is_beta, zero_link_cash_part, zero_sub_hp, "
+          "zero_sub_mp, zero_sub_skin, zero_sub_hair, zero_sub_face, "
+          "zero_sub_max_hp, zero_sub_max_mp, zero_mix_base_hair_color, "
+          "zero_mix_add_hair_color, zero_mix_hair_base_prob, on_family, "
+          "tot_rank, tot_rank_gap, world_rank, world_rank_gap, "
+          "reserved_delete_at, created_at, save_seq FROM characters WHERE id = "
+          "?"},
+     {.id = StatementId::kSelectItemsByCharacter,
+      .sql =
+          "SELECT sn, character_id, inventory_type, position, item_slot_type, "
+          "item_id, cash_item_sn, date_expire, bag_index, title, number, "
+          "attribute, equipped_at, prev_bonus_exp_rate, ruc, cuc, str, dex, "
+          "int_, luk, max_hp, max_mp, pad, mad, pdd, mdd, acc, eva, craft, "
+          "speed, jump, level_up_type, level, exp, durability, iuc, "
+          "pvp_damage, "
+          "reduce_req, special_attribute, durability_max, inc_req, "
+          "growth_enchant, ps_enchant, bdr, imdr, dam_r, stat_r, cuttable, "
+          "ex_grade_option, item_state, grade, chuc, option1, option2, "
+          "option3, "
+          "option4, option5, option6, option7, socket_state, socket1, socket2, "
+          "socket3, soul_option_id, soul_socket_id, soul_option, "
+          "cash_option_sn, cash_option_expire, cash_option_grade, "
+          "cash_option1, "
+          "cash_option2, cash_option3, pet_name, pet_level, tameness, "
+          "repleteness, date_dead, pet_attribute, pet_skill, remain_life, "
+          "active_state, auto_buff_skill, pet_hue, giant_rate FROM items WHERE "
+          "character_id = ? ORDER BY inventory_type, position"},
+     {.id = StatementId::kSelectSkillRecordsByCharacter,
+      .sql = "SELECT character_id, skill_id, level, master_level, date_expire "
+             "FROM skill_records WHERE character_id = ? ORDER BY skill_id"},
+     {.id = StatementId::kSelectQuestRecordsByCharacter,
+      .sql = "SELECT character_id, quest_id, state, value, date_complete FROM "
+             "quest_records WHERE character_id = ? ORDER BY quest_id"},
+     {.id = StatementId::kSelectQuestRecordsExByCharacter,
+      .sql = "SELECT character_id, quest_id, value FROM quest_records_ex WHERE "
+             "character_id = ? ORDER BY quest_id"},
+     {.id = StatementId::kInsertCharacter,
+      .sql =
+          "INSERT INTO characters (account_id, world_id, name, gender, skin, "
+          "face, hair, mix_base_hair_color, mix_add_hair_color, "
+          "mix_hair_base_prob, level, job, str, dex, int_, luk, hp, max_hp, "
+          "mp, "
+          "max_mp, ap, sp, extend_sp, exp, pop, money, wp, value_204, "
+          "field_id, "
+          "portal, value_258, sub_job, def_face_acc, fatigue, "
+          "last_fatigue_update_time, charisma_exp, insight_exp, will_exp, "
+          "craft_exp, sense_exp, charm_exp, day_limit_charisma, "
+          "day_limit_insight, day_limit_will, day_limit_craft, "
+          "day_limit_sense, "
+          "day_limit_charm, day_limit_charm_by_cash_pr, "
+          "day_limit_charm_by_cash_pr_at, pvp_exp, pvp_grade, pvp_point, "
+          "pvp_mode_level, pvp_mode_type, event_point, alba_activity_id, "
+          "alba_start_time, alba_duration, alba_special_reward, "
+          "character_card, "
+          "equip_slot_count, consume_slot_count, install_slot_count, "
+          "etc_slot_count, cash_slot_count, zero_is_beta, zero_link_cash_part, "
+          "zero_sub_hp, zero_sub_mp, zero_sub_skin, zero_sub_hair, "
+          "zero_sub_face, zero_sub_max_hp, zero_sub_max_mp, "
+          "zero_mix_base_hair_color, zero_mix_add_hair_color, "
+          "zero_mix_hair_base_prob, on_family, tot_rank, tot_rank_gap, "
+          "world_rank, world_rank_gap, reserved_delete_at, created_at, "
+          "save_seq) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "
+          "?, "
+          "?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "
+          "?, "
+          "?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "
+          "?, "
+          "?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"},
+     {.id = StatementId::kUpdateCharacter,
+      .sql =
+          "UPDATE characters SET name = ?, gender = ?, skin = ?, face = ?, "
+          "hair "
+          "= ?, mix_base_hair_color = ?, mix_add_hair_color = ?, "
+          "mix_hair_base_prob = ?, level = ?, job = ?, str = ?, dex = ?, int_ "
+          "= "
+          "?, luk = ?, hp = ?, max_hp = ?, mp = ?, max_mp = ?, ap = ?, sp = ?, "
+          "extend_sp = ?, exp = ?, pop = ?, money = ?, wp = ?, value_204 = ?, "
+          "field_id = ?, portal = ?, value_258 = ?, sub_job = ?, def_face_acc "
+          "= "
+          "?, fatigue = ?, last_fatigue_update_time = ?, charisma_exp = ?, "
+          "insight_exp = ?, will_exp = ?, craft_exp = ?, sense_exp = ?, "
+          "charm_exp = ?, day_limit_charisma = ?, day_limit_insight = ?, "
+          "day_limit_will = ?, day_limit_craft = ?, day_limit_sense = ?, "
+          "day_limit_charm = ?, day_limit_charm_by_cash_pr = ?, "
+          "day_limit_charm_by_cash_pr_at = ?, pvp_exp = ?, pvp_grade = ?, "
+          "pvp_point = ?, pvp_mode_level = ?, pvp_mode_type = ?, event_point = "
+          "?, alba_activity_id = ?, alba_start_time = ?, alba_duration = ?, "
+          "alba_special_reward = ?, character_card = ?, equip_slot_count = ?, "
+          "consume_slot_count = ?, install_slot_count = ?, etc_slot_count = ?, "
+          "cash_slot_count = ?, zero_is_beta = ?, zero_link_cash_part = ?, "
+          "zero_sub_hp = ?, zero_sub_mp = ?, zero_sub_skin = ?, zero_sub_hair "
+          "= "
+          "?, zero_sub_face = ?, zero_sub_max_hp = ?, zero_sub_max_mp = ?, "
+          "zero_mix_base_hair_color = ?, zero_mix_add_hair_color = ?, "
+          "zero_mix_hair_base_prob = ?, on_family = ?, tot_rank = ?, "
+          "tot_rank_gap = ?, world_rank = ?, world_rank_gap = ?, "
+          "reserved_delete_at = ?, save_seq = ? WHERE id = ? AND save_seq < ?"},
+     {.id = StatementId::kDeleteItemsByCharacter,
+      .sql = "DELETE FROM items WHERE character_id = ?"},
+     {.id = StatementId::kInsertItem,
+      .sql =
+          "INSERT INTO items (sn, character_id, inventory_type, position, "
+          "item_slot_type, item_id, cash_item_sn, date_expire, bag_index, "
+          "title, number, attribute, equipped_at, prev_bonus_exp_rate, ruc, "
+          "cuc, str, dex, int_, luk, max_hp, max_mp, pad, mad, pdd, mdd, acc, "
+          "eva, craft, speed, jump, level_up_type, level, exp, durability, "
+          "iuc, "
+          "pvp_damage, reduce_req, special_attribute, durability_max, inc_req, "
+          "growth_enchant, ps_enchant, bdr, imdr, dam_r, stat_r, cuttable, "
+          "ex_grade_option, item_state, grade, chuc, option1, option2, "
+          "option3, "
+          "option4, option5, option6, option7, socket_state, socket1, socket2, "
+          "socket3, soul_option_id, soul_socket_id, soul_option, "
+          "cash_option_sn, cash_option_expire, cash_option_grade, "
+          "cash_option1, "
+          "cash_option2, cash_option3, pet_name, pet_level, tameness, "
+          "repleteness, date_dead, pet_attribute, pet_skill, remain_life, "
+          "active_state, auto_buff_skill, pet_hue, giant_rate) VALUES (?, ?, "
+          "?, "
+          "?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "
+          "?, "
+          "?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "
+          "?, "
+          "?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "
+          "?, "
+          "?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"},
+     {.id = StatementId::kDeleteSkillRecordsByCharacter,
+      .sql = "DELETE FROM skill_records WHERE character_id = ?"},
+     {.id = StatementId::kInsertSkillRecord,
+      .sql = "INSERT INTO skill_records (character_id, skill_id, level, "
+             "master_level, date_expire) VALUES (?, ?, ?, ?, ?)"},
+     {.id = StatementId::kDeleteQuestRecordsByCharacter,
+      .sql = "DELETE FROM quest_records WHERE character_id = ?"},
+     {.id = StatementId::kInsertQuestRecord,
+      .sql = "INSERT INTO quest_records (character_id, quest_id, state, value, "
+             "date_complete) VALUES (?, ?, ?, ?, ?)"},
+     {.id = StatementId::kDeleteQuestRecordsExByCharacter,
+      .sql = "DELETE FROM quest_records_ex WHERE character_id = ?"},
+     {.id = StatementId::kInsertQuestRecordEx,
+      .sql = "INSERT INTO quest_records_ex (character_id, quest_id, value) "
+             "VALUES (?, ?, ?)"},
+     {.id = StatementId::kSelectNextItemSnBlock,
+      .sql = "SELECT NEXT VALUE FOR item_sn_sequence"},
+     {.id = StatementId::kSelectCharacterDataEx,
+      .sql =
+          "SELECT friend_max, linked_character, top_cygnus_character, "
+          "parent_character, combat_orders, value_2142, "
+          "pet_active_skill_cool_time1, pet_active_skill_cool_time2, "
+          "pet_active_skill_cool_time3, equip_ext_expire, "
+          "monster_book_cover_id, value_3003, honor_level, honor_exp, "
+          "return_effect_used_item_id, memorial_cube_item_id, "
+          "memorial_cube_equip_position, farm_online, "
+          "monster_life_invite_reward_grade, value_3832, "
+          "monster_battle_ladder_user, wild_hunter_riding_type, "
+          "wild_hunter_captured_mob_index, wild_hunter_captured_mob1, "
+          "wild_hunter_captured_mob2, wild_hunter_captured_mob3, "
+          "wild_hunter_captured_mob4, wild_hunter_captured_mob5, "
+          "mb_skill_slot_character_id, mb_attack_skill_slot1, "
+          "mb_defence_skill_slot1, mb_attack_skill_slot2, "
+          "mb_defence_skill_slot2, mb_attack_skill_slot3, "
+          "mb_defence_skill_slot3, mb_ladder_world_id, mb_ladder_account_id, "
+          "mb_ladder_character_id, mb_ladder_point, mb_ladder_win, "
+          "mb_ladder_defeat, mb_ladder_draw, mb_ladder_count_battle, "
+          "mb_ladder_count_pvp, mb_ladder_bp_update_at, "
+          "mb_ladder_pvp_update_at, mb_ladder_register_at, dress_up_face, "
+          "dress_up_hair, dress_up_clothe, dress_up_skin, "
+          "dress_up_mix_base_hair_color, dress_up_mix_add_hair_color, "
+          "dress_up_mix_hair_base_prob, record_3672_value0, "
+          "record_3672_value1, record_3672_time, record_3672_text, "
+          "record_3672_value4, farm_name, farm_point, farm_level, farm_exp, "
+          "farm_deco_point, farm_cash, farm_gender, farm_theme, "
+          "farm_slot_extend, farm_locker_slot_count, farm_last_world_id, "
+          "farm_status, like_point, like_point_inc_at, like_point_season, "
+          "voyage_has_vessel, voyage_vessel_value0, voyage_vessel_value1, "
+          "voyage_vessel_value2, voyage_vessel_value3, voyage_vessel_time, "
+          "info_555_value0, info_555_value1, info_555_value2, "
+          "info_555_value3, info_555_value4, info_555_value5, "
+          "info_555_value6, info_555_value7, info_555_value8, "
+          "info_555_value9, info_555_value10, info_555_value11, "
+          "info_555_value12, info_555_value13, info_555_value14, "
+          "info_555_time, info_555_flag, info_555_trailing_value, "
+          "runner_character_id, runner_last_score, runner_highscore, "
+          "runner_point, runner_tail FROM character_data_ex WHERE "
+          "character_id = ?"},
+     {.id = StatementId::kDeleteCharacterDataEx,
+      .sql = "DELETE FROM character_data_ex WHERE character_id = ?"},
+     {.id = StatementId::kInsertCharacterDataEx,
+      .sql =
+          "INSERT INTO character_data_ex (character_id, friend_max, "
+          "linked_character, top_cygnus_character, parent_character, "
+          "combat_orders, value_2142, pet_active_skill_cool_time1, "
+          "pet_active_skill_cool_time2, pet_active_skill_cool_time3, "
+          "equip_ext_expire, monster_book_cover_id, value_3003, honor_level, "
+          "honor_exp, return_effect_used_item_id, memorial_cube_item_id, "
+          "memorial_cube_equip_position, farm_online, "
+          "monster_life_invite_reward_grade, value_3832, "
+          "monster_battle_ladder_user, wild_hunter_riding_type, "
+          "wild_hunter_captured_mob_index, wild_hunter_captured_mob1, "
+          "wild_hunter_captured_mob2, wild_hunter_captured_mob3, "
+          "wild_hunter_captured_mob4, wild_hunter_captured_mob5, "
+          "mb_skill_slot_character_id, mb_attack_skill_slot1, "
+          "mb_defence_skill_slot1, mb_attack_skill_slot2, "
+          "mb_defence_skill_slot2, mb_attack_skill_slot3, "
+          "mb_defence_skill_slot3, mb_ladder_world_id, mb_ladder_account_id, "
+          "mb_ladder_character_id, mb_ladder_point, mb_ladder_win, "
+          "mb_ladder_defeat, mb_ladder_draw, mb_ladder_count_battle, "
+          "mb_ladder_count_pvp, mb_ladder_bp_update_at, "
+          "mb_ladder_pvp_update_at, mb_ladder_register_at, dress_up_face, "
+          "dress_up_hair, dress_up_clothe, dress_up_skin, "
+          "dress_up_mix_base_hair_color, dress_up_mix_add_hair_color, "
+          "dress_up_mix_hair_base_prob, record_3672_value0, "
+          "record_3672_value1, record_3672_time, record_3672_text, "
+          "record_3672_value4, farm_name, farm_point, farm_level, farm_exp, "
+          "farm_deco_point, farm_cash, farm_gender, farm_theme, "
+          "farm_slot_extend, farm_locker_slot_count, farm_last_world_id, "
+          "farm_status, like_point, like_point_inc_at, like_point_season, "
+          "voyage_has_vessel, voyage_vessel_value0, voyage_vessel_value1, "
+          "voyage_vessel_value2, voyage_vessel_value3, voyage_vessel_time, "
+          "info_555_value0, info_555_value1, info_555_value2, "
+          "info_555_value3, info_555_value4, info_555_value5, "
+          "info_555_value6, info_555_value7, info_555_value8, "
+          "info_555_value9, info_555_value10, info_555_value11, "
+          "info_555_value12, info_555_value13, info_555_value14, "
+          "info_555_time, info_555_flag, info_555_trailing_value, "
+          "runner_character_id, runner_last_score, runner_highscore, "
+          "runner_point, runner_tail) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "
+          "?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "
+          "?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "
+          "?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "
+          "?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "
+          "?, ?, ?, ?, ?, ?)"},
+#define LONEMS_RECORD_STATEMENTS(Type, member, table, columns, placeholders)   \
+  {.id = StatementId::kSelect##Type##Records,                                  \
+   .sql =                                                                      \
+       "SELECT " columns " FROM " table " WHERE character_id = ? ORDER BY 1"}, \
+      {.id = StatementId::kDelete##Type##Records,                              \
+       .sql = "DELETE FROM " table " WHERE character_id = ?"},                 \
+      {.id = StatementId::kInsert##Type##Records,                              \
+       .sql = "INSERT INTO " table " (character_id, " columns                  \
+              ") VALUES (?, " placeholders ")"},
+     LONEMS_CHARACTER_RECORD_TABLES(LONEMS_RECORD_STATEMENTS)
+#undef LONEMS_RECORD_STATEMENTS
+    }};
 
 constexpr bool StatementsInOrder() {
   for (size_t i = 0; i < kStatements.size(); ++i) {

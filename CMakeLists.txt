@@ -70,6 +70,8 @@ add_library(lonems_core OBJECT
     src/game/character/avatar_data.cc
     src/game/character/avatar_look.cc
     src/game/character/character_data.cc
+    src/game/character/character_data_codec.cc
+    src/game/character/character_records.cc
     src/game/character/character_stat.cc
     src/game/character/inventory.cc
     src/game/character/job.cc

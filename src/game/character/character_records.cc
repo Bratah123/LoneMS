@@ -1,0 +1,794 @@
+#include "game/character/character_records.h"
+
+#include <chrono>
+#include <cstddef>
+#include <cstdint>
+#include <span>
+#include <string_view>
+#include <vector>
+
+#include "game/character/avatar_look.h"
+#include "net/packet.h"
+#include "util/fixed_string.h"
+#include "util/time.h"
+
+namespace lonems::game::character {
+
+namespace {
+
+constexpr int32_t kQuestDateBaseYear = 2000;
+constexpr uint32_t kQuestDateYearScale = 100000000;
+constexpr uint32_t kQuestDateMonthScale = 1000000;
+constexpr uint32_t kQuestDateDayScale = 10000;
+constexpr uint32_t kQuestDateHourScale = 100;
+
+void EncodeTime(net::OutPacket& packet, int64_t unix_millis) {
+  packet.Encode8(static_cast<uint64_t>(util::ToFileTime(unix_millis)));
+}
+
+int64_t DecodeTime(net::InPacket& packet) {
+  return util::FromFileTime(static_cast<int64_t>(packet.Decode8()));
+}
+
+template <size_t N>
+void EncodeName(net::OutPacket& packet, const util::FixedString<N>& name) {
+  packet.EncodeFixedStr(name.view(), N);
+}
+
+template <size_t N>
+void DecodeName(net::InPacket& packet, util::FixedString<N>& name) {
+  name.assign(packet.DecodeFixedStr(N));
+}
+
+template <size_t N>
+void DecodeText(net::InPacket& packet, util::FixedString<N>& text) {
+  text.assign(packet.DecodeStr());
+}
+
+}  // namespace
+
+namespace {
+
+template <typename Record>
+void Renumber(std::vector<Record>& records) {
+  for (size_t i = 0; i < records.size(); ++i) {
+    records[i].seq = static_cast<uint16_t>(i);
+  }
+}
+
+}  // namespace
+
+void RenumberRecords(CharacterRecords& records) {
+  Renumber(records.tours);
+  Renumber(records.monster_battle_mobs);
+  Renumber(records.monster_battle_skills);
+  Renumber(records.delivery_records);
+  Renumber(records.farm_monsters);
+  Renumber(records.voyage_licenses);
+  Renumber(records.voyage_records);
+}
+
+uint32_t EncodeQuestDate(int64_t unix_millis) {
+  if (unix_millis == 0) {
+    return 0;
+  }
+  const std::chrono::sys_time<std::chrono::milliseconds> time{
+      std::chrono::milliseconds(unix_millis)};
+  const auto day = std::chrono::floor<std::chrono::days>(time);
+  const std::chrono::year_month_day date(day);
+  const std::chrono::hh_mm_ss clock(
+      std::chrono::floor<std::chrono::minutes>(time - day));
+  const auto year = static_cast<uint32_t>(static_cast<int32_t>(date.year()) -
+                                          kQuestDateBaseYear);
+  return (year * kQuestDateYearScale) +
+         (static_cast<uint32_t>(date.month()) * kQuestDateMonthScale) +
+         (static_cast<uint32_t>(date.day()) * kQuestDateDayScale) +
+         (static_cast<uint32_t>(clock.hours().count()) * kQuestDateHourScale) +
+         static_cast<uint32_t>(clock.minutes().count());
+}
+
+int64_t DecodeQuestDate(uint32_t date) {
+  if (date == 0) {
+    return 0;
+  }
+  const auto year =
+      static_cast<int32_t>(date / kQuestDateYearScale) + kQuestDateBaseYear;
+  const uint32_t month = (date / kQuestDateMonthScale) % kQuestDateHourScale;
+  const uint32_t day = (date / kQuestDateDayScale) % kQuestDateHourScale;
+  const uint32_t hour = (date / kQuestDateHourScale) % kQuestDateHourScale;
+  const uint32_t minute = date % kQuestDateHourScale;
+  const std::chrono::sys_days days = std::chrono::year(year) /
+                                     std::chrono::month(month) /
+                                     std::chrono::day(day);
+  const auto time =
+      days + std::chrono::hours(hour) + std::chrono::minutes(minute);
+  return std::chrono::duration_cast<std::chrono::milliseconds>(
+             time.time_since_epoch())
+      .count();
+}
+
+void Tour::Encode(net::OutPacket& packet) const {
+  packet.Encode4(static_cast<uint32_t>(value));
+}
+
+void Tour::Decode(net::InPacket& packet) {
+  value = static_cast<int32_t>(packet.Decode4());
+}
+
+void CoolTimeOver::Encode(net::OutPacket& packet) const {
+  packet.Encode4(static_cast<uint32_t>(key));
+  EncodeTime(packet, ends_at);
+}
+
+void CoolTimeOver::Decode(net::InPacket& packet) {
+  key = static_cast<int32_t>(packet.Decode4());
+  ends_at = DecodeTime(packet);
+}
+
+void ExpConsumeItem::Encode(net::OutPacket& packet) const {
+  packet.Encode4(static_cast<uint32_t>(item_id));
+  packet.Encode4(static_cast<uint32_t>(min_level));
+  packet.Encode4(static_cast<uint32_t>(max_level));
+  packet.Encode8(static_cast<uint64_t>(remain_exp));
+}
+
+void ExpConsumeItem::Decode(net::InPacket& packet) {
+  item_id = static_cast<int32_t>(packet.Decode4());
+  min_level = static_cast<int32_t>(packet.Decode4());
+  max_level = static_cast<int32_t>(packet.Decode4());
+  remain_exp = static_cast<int64_t>(packet.Decode8());
+}
+
+void ExpConsumeRecord::Encode(net::OutPacket& packet) const {
+  packet.Encode4(static_cast<uint32_t>(value0));
+  packet.Encode4(static_cast<uint32_t>(key));
+  packet.Encode4(static_cast<uint32_t>(value2));
+  packet.Encode4(static_cast<uint32_t>(value3));
+  packet.Encode4(static_cast<uint32_t>(value4));
+  EncodeTime(packet, time0);
+  EncodeTime(packet, time1);
+}
+
+void ExpConsumeRecord::Decode(net::InPacket& packet) {
+  value0 = static_cast<int32_t>(packet.Decode4());
+  key = static_cast<int32_t>(packet.Decode4());
+  value2 = static_cast<int32_t>(packet.Decode4());
+  value3 = static_cast<int32_t>(packet.Decode4());
+  value4 = static_cast<int32_t>(packet.Decode4());
+  time0 = DecodeTime(packet);
+  time1 = DecodeTime(packet);
+}
+
+void MonsterBattleMobInfo::Encode(net::OutPacket& packet) const {
+  packet.Encode4(mob_id);
+  packet.Encode4(level);
+  packet.Encode4(exp);
+  packet.Encode4(static_cast<uint32_t>(monster_ability1));
+  packet.Encode4(static_cast<uint32_t>(monster_ability2));
+  packet.Encode4(static_cast<uint32_t>(monster_ability3));
+  packet.Encode1(mob_type);
+  packet.Encode4(main_character_id);
+  packet.Encode4(static_cast<uint32_t>(slot_index));
+}
+
+void MonsterBattleMobInfo::Decode(net::InPacket& packet) {
+  mob_id = packet.Decode4();
+  level = packet.Decode4();
+  exp = packet.Decode4();
+  monster_ability1 = static_cast<int32_t>(packet.Decode4());
+  monster_ability2 = static_cast<int32_t>(packet.Decode4());
+  monster_ability3 = static_cast<int32_t>(packet.Decode4());
+  mob_type = packet.Decode1();
+  main_character_id = packet.Decode4();
+  slot_index = static_cast<int32_t>(packet.Decode4());
+}
+
+void ConsumeItemLimit::Encode(net::OutPacket& packet) const {
+  packet.Encode4(static_cast<uint32_t>(item_id));
+  EncodeTime(packet, limit_at);
+}
+
+void ConsumeItemLimit::Decode(net::InPacket& packet) {
+  item_id = static_cast<int32_t>(packet.Decode4());
+  limit_at = DecodeTime(packet);
+}
+
+void CashItemCoolTime::Encode(net::OutPacket& packet) const {
+  packet.Encode8(static_cast<uint64_t>(key));
+  EncodeTime(packet, ends_at);
+}
+
+void CashItemCoolTime::Decode(net::InPacket& packet) {
+  key = static_cast<int64_t>(packet.Decode8());
+  ends_at = DecodeTime(packet);
+}
+
+void ItemPotSlot::Encode(net::OutPacket& packet) const {
+  packet.Encode4(life_id);
+  packet.Encode1(level);
+  packet.Encode1(last_state);
+  packet.Encode4(static_cast<uint32_t>(satiety));
+  packet.Encode4(static_cast<uint32_t>(friendly));
+  packet.Encode4(static_cast<uint32_t>(remain_able_friendly));
+  packet.Encode4(static_cast<uint32_t>(remain_friendly_time));
+  packet.Encode1(maximum_inc_level);
+  packet.Encode4(static_cast<uint32_t>(maximum_inc_satiety));
+  EncodeTime(packet, last_eat_at);
+  EncodeTime(packet, last_sleep_start_at);
+  EncodeTime(packet, last_dec_satiety_at);
+  EncodeTime(packet, consumed_last_at);
+}
+
+void ItemPotSlot::Decode(net::InPacket& packet) {
+  life_id = packet.Decode4();
+  level = packet.Decode1();
+  last_state = packet.Decode1();
+  satiety = static_cast<int32_t>(packet.Decode4());
+  friendly = static_cast<int32_t>(packet.Decode4());
+  remain_able_friendly = static_cast<int32_t>(packet.Decode4());
+  remain_friendly_time = static_cast<int32_t>(packet.Decode4());
+  maximum_inc_level = packet.Decode1();
+  maximum_inc_satiety = static_cast<int32_t>(packet.Decode4());
+  last_eat_at = DecodeTime(packet);
+  last_sleep_start_at = DecodeTime(packet);
+  last_dec_satiety_at = DecodeTime(packet);
+  consumed_last_at = DecodeTime(packet);
+}
+
+void SkillCooltime::Encode(net::OutPacket& packet) const {
+  packet.Encode4(static_cast<uint32_t>(skill_id));
+  packet.Encode4(static_cast<uint32_t>(remain));
+}
+
+void SkillCooltime::Decode(net::InPacket& packet) {
+  skill_id = static_cast<int32_t>(packet.Decode4());
+  remain = static_cast<int32_t>(packet.Decode4());
+}
+
+void LinkedSkillLevelUp::Encode(net::OutPacket& packet) const {
+  packet.Encode4(static_cast<uint32_t>(skill_id));
+  packet.Encode2(static_cast<uint16_t>(level));
+}
+
+void LinkedSkillLevelUp::Decode(net::InPacket& packet) {
+  skill_id = static_cast<int32_t>(packet.Decode4());
+  level = static_cast<int16_t>(packet.Decode2());
+}
+
+void QuestRecordString::Encode(net::OutPacket& packet) const {
+  packet.EncodeStr(key.view());
+  packet.EncodeStr(value.view());
+}
+
+void QuestRecordString::Decode(net::InPacket& packet) {
+  DecodeText(packet, key);
+  DecodeText(packet, value);
+}
+
+void MiniGameRecord::Encode(net::OutPacket& packet) const {
+  packet.Encode4(static_cast<uint32_t>(game_id));
+  packet.Encode4(static_cast<uint32_t>(win));
+  packet.Encode4(static_cast<uint32_t>(draw));
+  packet.Encode4(static_cast<uint32_t>(lose));
+  packet.Encode4(static_cast<uint32_t>(score));
+}
+
+void MiniGameRecord::Decode(net::InPacket& packet) {
+  game_id = static_cast<int32_t>(packet.Decode4());
+  win = static_cast<int32_t>(packet.Decode4());
+  draw = static_cast<int32_t>(packet.Decode4());
+  lose = static_cast<int32_t>(packet.Decode4());
+  score = static_cast<int32_t>(packet.Decode4());
+}
+
+void CoupleRecord::Encode(net::OutPacket& packet) const {
+  packet.Encode4(pair_character_id);
+  EncodeName(packet, pair_character_name);
+  packet.Encode8(static_cast<uint64_t>(sn));
+  packet.Encode8(static_cast<uint64_t>(pair_sn));
+}
+
+void CoupleRecord::Decode(net::InPacket& packet) {
+  pair_character_id = packet.Decode4();
+  DecodeName(packet, pair_character_name);
+  sn = static_cast<int64_t>(packet.Decode8());
+  pair_sn = static_cast<int64_t>(packet.Decode8());
+}
+
+void FriendRecord::Encode(net::OutPacket& packet) const {
+  packet.Encode4(pair_character_id);
+  EncodeName(packet, pair_character_name);
+  packet.Encode8(static_cast<uint64_t>(sn));
+  packet.Encode8(static_cast<uint64_t>(pair_sn));
+  packet.Encode4(static_cast<uint32_t>(friend_item_id));
+}
+
+void FriendRecord::Decode(net::InPacket& packet) {
+  pair_character_id = packet.Decode4();
+  DecodeName(packet, pair_character_name);
+  sn = static_cast<int64_t>(packet.Decode8());
+  pair_sn = static_cast<int64_t>(packet.Decode8());
+  friend_item_id = static_cast<int32_t>(packet.Decode4());
+}
+
+void MarriageRecord::Encode(net::OutPacket& packet) const {
+  packet.Encode4(marriage_no);
+  packet.Encode4(groom_id);
+  packet.Encode4(bride_id);
+  packet.Encode2(status);
+  packet.Encode4(static_cast<uint32_t>(groom_item_id));
+  packet.Encode4(static_cast<uint32_t>(bride_item_id));
+  EncodeName(packet, groom_name);
+  EncodeName(packet, bride_name);
+}
+
+void MarriageRecord::Decode(net::InPacket& packet) {
+  marriage_no = packet.Decode4();
+  groom_id = packet.Decode4();
+  bride_id = packet.Decode4();
+  status = packet.Decode2();
+  groom_item_id = static_cast<int32_t>(packet.Decode4());
+  bride_item_id = static_cast<int32_t>(packet.Decode4());
+  DecodeName(packet, groom_name);
+  DecodeName(packet, bride_name);
+}
+
+void MonsterBookCard::Encode(net::OutPacket& packet) const {
+  packet.Encode2(card_id);
+  packet.Encode1(count);
+}
+
+void MonsterBookCard::Decode(net::InPacket& packet) {
+  card_id = packet.Decode2();
+  count = packet.Decode1();
+}
+
+void MonsterBookCardId::Encode(net::OutPacket& packet) const {
+  packet.Encode2(card_id);
+}
+
+void MonsterBookCardId::Decode(net::InPacket& packet) {
+  card_id = packet.Decode2();
+}
+
+void MonsterBookRecord::Encode(net::OutPacket& packet) const {
+  packet.Encode4(value0);
+  packet.Encode4(key);
+  EncodeName(packet, name);
+  packet.Encode1(value3);
+  packet.Encode2(value4);
+  packet.Encode4(value5);
+  EncodeTime(packet, time0);
+  EncodeTime(packet, time1);
+  EncodeTime(packet, time2);
+  packet.Encode2(value9);
+}
+
+void MonsterBookRecord::Decode(net::InPacket& packet) {
+  value0 = packet.Decode4();
+  key = packet.Decode4();
+  DecodeName(packet, name);
+  value3 = packet.Decode1();
+  value4 = packet.Decode2();
+  value5 = packet.Decode4();
+  time0 = DecodeTime(packet);
+  time1 = DecodeTime(packet);
+  time2 = DecodeTime(packet);
+  value9 = packet.Decode2();
+}
+
+void DeliveryRecord::Encode(net::OutPacket& packet) const {
+  packet.Encode4(delivery_id);
+  packet.Encode4(value1);
+  packet.EncodeStr(sender_name.view());
+  packet.Encode1(sender_flag);
+  EncodeTime(packet, sent_at);
+  packet.Encode4(value5);
+  packet.EncodeStr(receiver_name.view());
+  packet.Encode1(receiver_flag);
+  packet.Encode1(delivered);
+  EncodeTime(packet, delivered_at);
+  packet.EncodeStr(message.view());
+}
+
+void DeliveryRecord::Decode(net::InPacket& packet) {
+  delivery_id = packet.Decode4();
+  value1 = packet.Decode4();
+  DecodeText(packet, sender_name);
+  sender_flag = packet.Decode1();
+  sent_at = DecodeTime(packet);
+  value5 = packet.Decode4();
+  DecodeText(packet, receiver_name);
+  receiver_flag = packet.Decode1();
+  delivered = packet.Decode1();
+  delivered_at = DecodeTime(packet);
+  DecodeText(packet, message);
+}
+
+void JournalAvatar::Encode(net::OutPacket& packet) const {
+  packet.Encode4(static_cast<uint32_t>(key));
+  packet.EncodeBuffer(look.view());
+}
+
+void JournalAvatar::Decode(net::InPacket& packet) {
+  key = static_cast<int32_t>(packet.Decode4());
+  const size_t start = packet.offset();
+  AvatarLook avatar_look;
+  avatar_look.Decode(packet);
+  look.assign(packet.data().subspan(start, packet.offset() - start));
+}
+
+void SignAccountRecord::Encode(net::OutPacket& packet) const {
+  packet.Encode4(key);
+  packet.Encode4(static_cast<uint32_t>(value));
+}
+
+void SignAccountRecord::Decode(net::InPacket& packet) {
+  key = packet.Decode4();
+  value = static_cast<int32_t>(packet.Decode4());
+}
+
+void QuestCompleteRecord::Encode(net::OutPacket& packet) const {
+  packet.Encode2(quest_id);
+  packet.Encode4(EncodeQuestDate(completed_at));
+}
+
+void QuestCompleteRecord::Decode(net::InPacket& packet) {
+  quest_id = packet.Decode2();
+  completed_at = DecodeQuestDate(packet.Decode4());
+}
+
+void BuyLimitData::Encode(net::OutPacket& packet) const {
+  packet.Encode4(npc_id);
+  packet.Encode2(item_index);
+  packet.Encode4(static_cast<uint32_t>(item_id));
+  packet.Encode2(count);
+  EncodeTime(packet, bought_at);
+}
+
+void BuyLimitData::Decode(net::InPacket& packet) {
+  npc_id = packet.Decode4();
+  item_index = packet.Decode2();
+  item_id = static_cast<int32_t>(packet.Decode4());
+  count = packet.Decode2();
+  bought_at = DecodeTime(packet);
+}
+
+void CharacterPotentialSkill::Encode(net::OutPacket& packet) const {
+  packet.Encode1(pos);
+  packet.Encode4(static_cast<uint32_t>(skill_id));
+  packet.Encode1(skill_level);
+  packet.Encode1(grade);
+}
+
+void CharacterPotentialSkill::Decode(net::InPacket& packet) {
+  pos = packet.Decode1();
+  skill_id = static_cast<int32_t>(packet.Decode4());
+  skill_level = packet.Decode1();
+  grade = packet.Decode1();
+}
+
+void SoulCollection::Encode(net::OutPacket& packet) const {
+  packet.Encode4(static_cast<uint32_t>(page));
+  packet.Encode4(static_cast<uint32_t>(set_soul));
+}
+
+void SoulCollection::Decode(net::InPacket& packet) {
+  page = static_cast<int16_t>(packet.Decode4());
+  set_soul = static_cast<int32_t>(packet.Decode4());
+}
+
+void MonsterLifeInviteInfo::Encode(net::OutPacket& packet) const {
+  packet.EncodeStr(key.view());
+  packet.Encode4(owner_account_id);
+  packet.EncodeStr(owner_name.view());
+  const std::span<const uint8_t> grades = reward_grades.view();
+  packet.Encode4(static_cast<uint32_t>(grades.size()));
+  packet.EncodeBuffer(grades);
+}
+
+void MonsterLifeInviteInfo::Decode(net::InPacket& packet) {
+  DecodeText(packet, key);
+  owner_account_id = packet.Decode4();
+  DecodeText(packet, owner_name);
+  const auto count = static_cast<int32_t>(packet.Decode4());
+  reward_grades.assign(packet.DecodeBuffer(count > 0 ? count : 0));
+}
+
+void FarmMonster::Encode(net::OutPacket& packet) const {
+  packet.Encode4(monster_id);
+  EncodeTime(packet, potential_expire);
+}
+
+void FarmMonster::Decode(net::InPacket& packet) {
+  monster_id = packet.Decode4();
+  potential_expire = DecodeTime(packet);
+}
+
+void TextEquipInfo::Encode(net::OutPacket& packet) const {
+  packet.Encode4(static_cast<uint32_t>(key));
+  packet.EncodeStr(text.view());
+}
+
+void TextEquipInfo::Decode(net::InPacket& packet) {
+  key = static_cast<int32_t>(packet.Decode4());
+  DecodeText(packet, text);
+}
+
+void VoyageLicense::Encode(net::OutPacket& packet) const {
+  packet.Encode1(destination);
+  packet.Encode4(value1);
+  packet.Encode4(value2);
+}
+
+void VoyageLicense::Decode(net::InPacket& packet) {
+  destination = packet.Decode1();
+  value1 = packet.Decode4();
+  value2 = packet.Decode4();
+}
+
+void VoyageRecord::Encode(net::OutPacket& packet) const {
+  packet.Encode4(value0);
+  packet.Encode4(count);
+  EncodeTime(packet, recorded_at);
+}
+
+void VoyageRecord::Decode(net::InPacket& packet) {
+  value0 = packet.Decode4();
+  count = packet.Decode4();
+  recorded_at = DecodeTime(packet);
+}
+
+void ShortRecord3836::Encode(net::OutPacket& packet) const {
+  packet.Encode2(key);
+  packet.Encode2(value);
+}
+
+void ShortRecord3836::Decode(net::InPacket& packet) {
+  key = packet.Decode2();
+  value = packet.Decode2();
+}
+
+void IntRecord3836::Encode(net::OutPacket& packet) const {
+  packet.Encode2(key);
+  packet.Encode4(value);
+}
+
+void IntRecord3836::Decode(net::InPacket& packet) {
+  key = packet.Decode2();
+  value = packet.Decode4();
+}
+
+void ShortRecord3551::Encode(net::OutPacket& packet) const {
+  packet.Encode2(key);
+  packet.Encode2(value);
+}
+
+void ShortRecord3551::Decode(net::InPacket& packet) {
+  key = packet.Decode2();
+  value = packet.Decode2();
+}
+
+// GW_WildHunterInfo::Decode 0x6B4CC0: one byte holds riding type * 10 + idx.
+void WildHunterInfo::Encode(net::OutPacket& packet) const {
+  constexpr uint8_t kRidingTypeScale = 10;
+  packet.Encode1(static_cast<uint8_t>((riding_type * kRidingTypeScale) +
+                                      captured_mob_index));
+  packet.Encode4(captured_mob1);
+  packet.Encode4(captured_mob2);
+  packet.Encode4(captured_mob3);
+  packet.Encode4(captured_mob4);
+  packet.Encode4(captured_mob5);
+}
+
+void WildHunterInfo::Decode(net::InPacket& packet) {
+  constexpr uint8_t kRidingTypeScale = 10;
+  const uint8_t packed = packet.Decode1();
+  riding_type = packed / kRidingTypeScale;
+  captured_mob_index = packed % kRidingTypeScale;
+  captured_mob1 = packet.Decode4();
+  captured_mob2 = packet.Decode4();
+  captured_mob3 = packet.Decode4();
+  captured_mob4 = packet.Decode4();
+  captured_mob5 = packet.Decode4();
+}
+
+void MonsterBattleMobSkillSlot::Encode(net::OutPacket& packet) const {
+  packet.Encode4(character_id);
+  packet.Encode4(static_cast<uint32_t>(attack_skill_slot1));
+  packet.Encode4(static_cast<uint32_t>(defence_skill_slot1));
+  packet.Encode4(static_cast<uint32_t>(attack_skill_slot2));
+  packet.Encode4(static_cast<uint32_t>(defence_skill_slot2));
+  packet.Encode4(static_cast<uint32_t>(attack_skill_slot3));
+  packet.Encode4(static_cast<uint32_t>(defence_skill_slot3));
+}
+
+void MonsterBattleMobSkillSlot::Decode(net::InPacket& packet) {
+  character_id = packet.Decode4();
+  attack_skill_slot1 = static_cast<int32_t>(packet.Decode4());
+  defence_skill_slot1 = static_cast<int32_t>(packet.Decode4());
+  attack_skill_slot2 = static_cast<int32_t>(packet.Decode4());
+  defence_skill_slot2 = static_cast<int32_t>(packet.Decode4());
+  attack_skill_slot3 = static_cast<int32_t>(packet.Decode4());
+  defence_skill_slot3 = static_cast<int32_t>(packet.Decode4());
+}
+
+void MonsterBattleLadderUserInfo::Encode(net::OutPacket& packet) const {
+  packet.Encode4(static_cast<uint32_t>(world_id));
+  packet.Encode4(account_id);
+  packet.Encode4(character_id);
+  packet.Encode4(static_cast<uint32_t>(point));
+  packet.Encode4(static_cast<uint32_t>(win));
+  packet.Encode4(static_cast<uint32_t>(defeat));
+  packet.Encode4(static_cast<uint32_t>(draw));
+  packet.Encode4(static_cast<uint32_t>(count_battle));
+  packet.Encode4(static_cast<uint32_t>(count_pvp));
+  EncodeTime(packet, bp_update_at);
+  EncodeTime(packet, pvp_update_at);
+  EncodeTime(packet, register_at);
+}
+
+void MonsterBattleLadderUserInfo::Decode(net::InPacket& packet) {
+  world_id = static_cast<int32_t>(packet.Decode4());
+  account_id = packet.Decode4();
+  character_id = packet.Decode4();
+  point = static_cast<int32_t>(packet.Decode4());
+  win = static_cast<int32_t>(packet.Decode4());
+  defeat = static_cast<int32_t>(packet.Decode4());
+  draw = static_cast<int32_t>(packet.Decode4());
+  count_battle = static_cast<int32_t>(packet.Decode4());
+  count_pvp = static_cast<int32_t>(packet.Decode4());
+  bp_update_at = DecodeTime(packet);
+  pvp_update_at = DecodeTime(packet);
+  register_at = DecodeTime(packet);
+}
+
+void DressUpInfo::Encode(net::OutPacket& packet) const {
+  packet.Encode4(static_cast<uint32_t>(face));
+  packet.Encode4(static_cast<uint32_t>(hair));
+  packet.Encode4(static_cast<uint32_t>(clothe));
+  packet.Encode1(skin);
+  packet.Encode4(static_cast<uint32_t>(mix_base_hair_color));
+  packet.Encode4(static_cast<uint32_t>(mix_add_hair_color));
+  packet.Encode4(static_cast<uint32_t>(mix_hair_base_prob));
+}
+
+void DressUpInfo::Decode(net::InPacket& packet) {
+  face = static_cast<int32_t>(packet.Decode4());
+  hair = static_cast<int32_t>(packet.Decode4());
+  clothe = static_cast<int32_t>(packet.Decode4());
+  skin = packet.Decode1();
+  mix_base_hair_color = static_cast<int32_t>(packet.Decode4());
+  mix_add_hair_color = static_cast<int32_t>(packet.Decode4());
+  mix_hair_base_prob = static_cast<int32_t>(packet.Decode4());
+}
+
+void Record3672::Encode(net::OutPacket& packet) const {
+  packet.Encode4(static_cast<uint32_t>(value0));
+  packet.Encode4(static_cast<uint32_t>(value1));
+  EncodeTime(packet, time);
+  packet.EncodeStr(text.view());
+  packet.Encode4(static_cast<uint32_t>(value4));
+}
+
+void Record3672::Decode(net::InPacket& packet) {
+  value0 = static_cast<int32_t>(packet.Decode4());
+  value1 = static_cast<int32_t>(packet.Decode4());
+  time = DecodeTime(packet);
+  DecodeText(packet, text);
+  value4 = static_cast<int32_t>(packet.Decode4());
+}
+
+void FarmUserInfo::Encode(net::OutPacket& packet) const {
+  packet.EncodeStr(farm_name.view());
+  packet.Encode4(static_cast<uint32_t>(farm_point));
+  packet.Encode4(static_cast<uint32_t>(farm_level));
+  packet.Encode4(static_cast<uint32_t>(farm_exp));
+  packet.Encode4(static_cast<uint32_t>(deco_point));
+  packet.Encode4(static_cast<uint32_t>(farm_cash));
+  packet.Encode1(farm_gender);
+  packet.Encode4(static_cast<uint32_t>(farm_theme));
+  packet.Encode4(static_cast<uint32_t>(slot_extend));
+  packet.Encode4(static_cast<uint32_t>(locker_slot_count));
+}
+
+void FarmUserInfo::Decode(net::InPacket& packet) {
+  DecodeText(packet, farm_name);
+  farm_point = static_cast<int32_t>(packet.Decode4());
+  farm_level = static_cast<int32_t>(packet.Decode4());
+  farm_exp = static_cast<int32_t>(packet.Decode4());
+  deco_point = static_cast<int32_t>(packet.Decode4());
+  farm_cash = static_cast<int32_t>(packet.Decode4());
+  farm_gender = packet.Decode1();
+  farm_theme = static_cast<int32_t>(packet.Decode4());
+  slot_extend = static_cast<int32_t>(packet.Decode4());
+  locker_slot_count = static_cast<int32_t>(packet.Decode4());
+}
+
+void FarmSubInfo::Encode(net::OutPacket& packet) const {
+  packet.Encode4(static_cast<uint32_t>(last_world_id));
+  packet.Encode4(static_cast<uint32_t>(status));
+}
+
+void FarmSubInfo::Decode(net::InPacket& packet) {
+  last_world_id = static_cast<int32_t>(packet.Decode4());
+  status = static_cast<int32_t>(packet.Decode4());
+}
+
+void LikePoint::Encode(net::OutPacket& packet) const {
+  packet.Encode4(static_cast<uint32_t>(point));
+  EncodeTime(packet, inc_at);
+  packet.Encode4(static_cast<uint32_t>(season));
+}
+
+void LikePoint::Decode(net::InPacket& packet) {
+  point = static_cast<int32_t>(packet.Decode4());
+  inc_at = DecodeTime(packet);
+  season = static_cast<int32_t>(packet.Decode4());
+}
+
+void VoyageVessel::Encode(net::OutPacket& packet) const {
+  packet.Encode1(has_vessel);
+  if (has_vessel == 0) {
+    return;
+  }
+  packet.Encode1(value0);
+  packet.Encode4(value1);
+  packet.Encode4(value2);
+  packet.Encode4(value3);
+  EncodeTime(packet, time);
+}
+
+void VoyageVessel::Decode(net::InPacket& packet) {
+  has_vessel = packet.Decode1();
+  if (has_vessel == 0) {
+    return;
+  }
+  value0 = packet.Decode1();
+  value1 = packet.Decode4();
+  value2 = packet.Decode4();
+  value3 = packet.Decode4();
+  time = DecodeTime(packet);
+}
+
+void Info555::Encode(net::OutPacket& packet) const {
+  for (const int32_t value :
+       {value0, value1, value2, value3, value4, value5, value6, value7, value8,
+        value9, value10, value11, value12, value13, value14}) {
+    packet.Encode4(static_cast<uint32_t>(value));
+  }
+  EncodeTime(packet, time);
+  packet.Encode1(flag);
+  packet.Encode1(trailing_value);
+}
+
+void Info555::Decode(net::InPacket& packet) {
+  for (int32_t* value :
+       {&value0, &value1, &value2, &value3, &value4, &value5, &value6, &value7,
+        &value8, &value9, &value10, &value11, &value12, &value13, &value14}) {
+    *value = static_cast<int32_t>(packet.Decode4());
+  }
+  time = DecodeTime(packet);
+  flag = packet.Decode1();
+  trailing_value = packet.Decode1();
+}
+
+void RunnerGameRecord::Encode(net::OutPacket& packet) const {
+  packet.Encode4(character_id);
+  packet.Encode4(static_cast<uint32_t>(last_score));
+  packet.Encode4(static_cast<uint32_t>(highscore));
+  packet.Encode4(static_cast<uint32_t>(runner_point));
+  util::FixedBytes<kRunnerRecordTailLength> padded;
+  padded.assign(tail.view());
+  packet.EncodeBuffer(padded.buffer);
+}
+
+void RunnerGameRecord::Decode(net::InPacket& packet) {
+  character_id = packet.Decode4();
+  last_score = static_cast<int32_t>(packet.Decode4());
+  highscore = static_cast<int32_t>(packet.Decode4());
+  runner_point = static_cast<int32_t>(packet.Decode4());
+  tail.assign(packet.DecodeBuffer(kRunnerRecordTailLength));
+}
+
+}  // namespace lonems::game::character

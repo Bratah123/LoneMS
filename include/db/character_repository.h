@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "db/connection.h"
+#include "game/character/character_records.h"
 
 namespace lonems::db {
 
@@ -354,6 +355,8 @@ struct QuestRecordEx {
 
 struct CharacterRows {
   Character character;
+  game::character::CharacterDataEx ex;
+  game::character::CharacterRecords records;
   std::vector<Item> items;
   std::vector<SkillRecord> skill_records;
   std::vector<QuestRecord> quest_records;

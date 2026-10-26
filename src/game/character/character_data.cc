@@ -539,13 +539,13 @@ CharacterData CharacterData::FromRows(
       ++item_counts[row.inventory_type];
     }
   }
-  for (size_t type = 1; type < kInventoryTypeCount; ++type) {
+  for (size_t type = 0; type < kInventoryTypeCount; ++type) {
     data.inventories_[type].Reserve(item_counts[type]);
   }
   data.skill_records_.reserve(skill_records.size());
   data.quest_records_ex_.reserve(quest_records_ex.size());
   for (const db::Item& row : items) {
-    if (row.inventory_type == 0 || row.inventory_type >= kInventoryTypeCount) {
+    if (row.inventory_type >= kInventoryTypeCount) {
       continue;
     }
     data.inventories_[row.inventory_type].Put(
@@ -632,7 +632,7 @@ db::CharacterRows CharacterData::ToRows(uint64_t save_seq) const {
   rows.skill_records.reserve(skill_records_.size());
   rows.quest_records.reserve(quest_records_.size() + quest_complete_.size());
   rows.quest_records_ex.reserve(quest_records_ex_.size());
-  for (size_t type = 1; type < kInventoryTypeCount; ++type) {
+  for (size_t type = 0; type < kInventoryTypeCount; ++type) {
     inventories_[type].ForEachItem([&](const InventoryItem& entry) {
       rows.items.push_back(
           ItemToRow(id(), static_cast<InventoryType>(type), entry));
@@ -667,6 +667,9 @@ db::CharacterRows CharacterData::ToRows(uint64_t save_seq) const {
          .quest_id = quest.quest_id,
          .value = ToFixed<db::kQuestValueLength>(quest.value)});
   }
+  rows.ex = ex_;
+  rows.records = records_;
+  RenumberRecords(rows.records);
   return rows;
 }
 

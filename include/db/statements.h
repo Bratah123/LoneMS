@@ -5,9 +5,11 @@
 #include <cstdint>
 #include <string_view>
 
+#include "db/character_record_tables.h"
+
 namespace lonems::db {
 
-inline constexpr uint32_t kSchemaVersion = 6;
+inline constexpr uint32_t kSchemaVersion = 7;
 
 enum class StatementId : uint16_t {
   kSelectSchemaVersion,
@@ -35,7 +37,14 @@ enum class StatementId : uint16_t {
   kDeleteQuestRecordsExByCharacter,
   kInsertQuestRecordEx,
   kSelectNextItemSnBlock,
-  kCount,
+  kSelectCharacterDataEx,
+  kDeleteCharacterDataEx,
+  kInsertCharacterDataEx,
+#define LONEMS_RECORD_STATEMENT_IDS(Type, ...) \
+  kSelect##Type##Records, kDelete##Type##Records, kInsert##Type##Records,
+  LONEMS_CHARACTER_RECORD_TABLES(LONEMS_RECORD_STATEMENT_IDS)
+#undef LONEMS_RECORD_STATEMENT_IDS
+      kCount,
 };
 
 inline constexpr size_t kStatementCount =

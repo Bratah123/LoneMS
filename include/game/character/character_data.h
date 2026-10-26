@@ -11,6 +11,7 @@
 #include "db/character_repository.h"
 #include "game/character/avatar_data.h"
 #include "game/character/avatar_look.h"
+#include "game/character/character_records.h"
 #include "game/character/character_stat.h"
 #include "game/character/inventory.h"
 #include "game/item/item_slot.h"
@@ -44,6 +45,66 @@ struct QuestRecordEx {
 inline constexpr int32_t kZeroBetaDefaultFace = 21290;
 inline constexpr int32_t kZeroBetaDefaultHair = 37623;
 
+// CharacterData::Decode 0x6D0CF0 mask: the block each bit gates.
+namespace dbchar {
+inline constexpr uint64_t kCharacter = 0x1;
+inline constexpr uint64_t kMoney = 0x2;
+inline constexpr uint64_t kItemSlotEquip = 0x4;
+inline constexpr uint64_t kItemSlotConsume = 0x8;
+inline constexpr uint64_t kItemSlotInstall = 0x10;
+inline constexpr uint64_t kItemSlotEtc = 0x20;
+inline constexpr uint64_t kItemSlotCash = 0x40;
+inline constexpr uint64_t kInventorySize = 0x80;
+inline constexpr uint64_t kSkillRecord = 0x100;
+inline constexpr uint64_t kQuestRecord = 0x200;
+inline constexpr uint64_t kMiniGameRecord = 0x400;
+inline constexpr uint64_t kCoupleRecord = 0x800;
+inline constexpr uint64_t kMapTransfer = 0x1000;
+inline constexpr uint64_t kQuestComplete = 0x4000;
+inline constexpr uint64_t kSkillCooltime = 0x8000;
+inline constexpr uint64_t kMonsterBookCard = 0x10000;
+inline constexpr uint64_t kMonsterBookCover = 0x20000;
+inline constexpr uint64_t kQuestRecordEx = 0x40000;
+inline constexpr uint64_t kEquipExt = 0x100000;
+inline constexpr uint64_t kWildHunterInfo = 0x200000;
+inline constexpr uint64_t kQuestCompleteRecord = 0x400000;
+inline constexpr uint64_t kItemPot = 0x800000;
+inline constexpr uint64_t kConsumeItemLimit = 0x1000000;
+inline constexpr uint64_t kExpConsumeItem = 0x2000000;
+inline constexpr uint64_t kShopBuyLimit = 0x4000000;
+inline constexpr uint64_t kStealSkill = 0x10000000;
+inline constexpr uint64_t kStealMemory = 0x20000000;
+inline constexpr uint64_t kCashItemCoolTime = 0x40000000;
+inline constexpr uint64_t kCharacterPotentialSkill = 0x80000000;
+inline constexpr uint64_t kHonor = 0x1ULL << 32U;
+inline constexpr uint64_t kEntryRecord = 0x2ULL << 32U;
+inline constexpr uint64_t kReturnEffectInfo = 0x4ULL << 32U;
+inline constexpr uint64_t kDressUpInfo = 0x8ULL << 32U;
+inline constexpr uint64_t kCoreInfo = 0x10ULL << 32U;
+inline constexpr uint64_t kFarmPotential = 0x20ULL << 32U;
+inline constexpr uint64_t kFarmUserInfo = 0x40ULL << 32U;
+inline constexpr uint64_t kMemorialCubeInfo = 0x80ULL << 32U;
+inline constexpr uint64_t kLikePoint = 0x400ULL << 32U;
+inline constexpr uint64_t kZeroInfo = 0x800ULL << 32U;
+inline constexpr uint64_t kSignAccountRecord = 0x1000ULL << 32U;
+inline constexpr uint64_t kJournalAvatar = 0x2000ULL << 32U;
+inline constexpr uint64_t kMonsterBattle = 0x8000ULL << 32U;
+inline constexpr uint64_t kSoulCollection = 0x10000ULL << 32U;
+inline constexpr uint64_t kRecord3672 = 0x20000ULL << 32U;
+inline constexpr uint64_t kDeliveryRecord = 0x40000ULL << 32U;
+inline constexpr uint64_t kShortRecord3551 = 0x80000ULL << 32U;
+inline constexpr uint64_t kValue3003 = 0x100000ULL << 32U;
+inline constexpr uint64_t kMonsterBookCardId = 0x200000ULL << 32U;
+inline constexpr uint64_t kMonsterBookRecord = 0x400000ULL << 32U;
+inline constexpr uint64_t kInfo555 = 0x800000ULL << 32U;
+inline constexpr uint64_t kRunnerGameRecord = 0x1000000ULL << 32U;
+inline constexpr uint64_t kExpConsumeRecord = 0x2000000ULL << 32U;
+inline constexpr uint64_t kVoyage = 0x4000000ULL << 32U;
+inline constexpr uint64_t kValue3832 = 0x8000000ULL << 32U;
+inline constexpr uint64_t kRecord3836 = 0x10000000ULL << 32U;
+inline constexpr uint64_t kAll = ~0ULL;
+}  // namespace dbchar
+
 struct ZeroInfo {
   bool is_beta = false;
   uint32_t zero_link_cash_part = 0;
@@ -57,6 +118,9 @@ struct ZeroInfo {
   int32_t mix_base_hair_color = 0;
   int32_t mix_add_hair_color = 0;
   int32_t mix_hair_base_prob = 0;
+
+  void Encode(net::OutPacket& packet) const;
+  void Decode(net::InPacket& packet);
 };
 
 struct Rank {
@@ -79,7 +143,13 @@ class CharacterData {
       std::span<const db::QuestRecordEx> quest_records_ex,
       int64_t account_last_logout);
 
+  [[nodiscard]] static CharacterData FromRows(const db::CharacterRows& rows,
+                                              int64_t account_last_logout);
+
   [[nodiscard]] db::CharacterRows ToRows(uint64_t save_seq) const;
+
+  void Encode(net::OutPacket& packet, uint64_t flags) const;
+  void Decode(net::InPacket& packet);
 
   [[nodiscard]] uint32_t id() const { return character_stat_.character_id; }
   [[nodiscard]] uint32_t account_id() const { return account_id_; }
@@ -109,6 +179,10 @@ class CharacterData {
     return quest_records_ex_;
   }
   [[nodiscard]] const ZeroInfo& zero_info() const { return zero_info_; }
+  [[nodiscard]] const CharacterDataEx& ex() const { return ex_; }
+  [[nodiscard]] CharacterDataEx& mutable_ex() { return ex_; }
+  [[nodiscard]] const CharacterRecords& records() const { return records_; }
+  [[nodiscard]] CharacterRecords& mutable_records() { return records_; }
   [[nodiscard]] const Rank& rank() const { return rank_; }
   [[nodiscard]] bool on_family() const { return on_family_; }
   [[nodiscard]] int64_t reserved_delete_at() const {
@@ -140,6 +214,16 @@ class CharacterData {
   [[nodiscard]] AvatarLook LoadZeroBetaLook() const;
   void ApplyBeastTamerLook(AvatarLook& look) const;
   void ApplyActivePets(AvatarLook& look) const;
+  void EncodeEquipBlock(net::OutPacket& packet) const;
+  void DecodeEquipBlock(net::InPacket& packet);
+  void EncodeSkillRecords(net::OutPacket& packet) const;
+  void DecodeSkillRecords(net::InPacket& packet);
+  void EncodeQuestRecords(net::OutPacket& packet) const;
+  void DecodeQuestRecords(net::InPacket& packet);
+  void EncodeBags(net::OutPacket& packet, InventoryType type) const;
+  void DecodeBags(net::InPacket& packet, InventoryType type);
+  void EncodeHeldItem(net::OutPacket& packet, int16_t position) const;
+  [[nodiscard]] bool DecodeHeldItem(net::InPacket& packet, int16_t position);
 
   CharacterStat character_stat_;
   uint32_t account_id_ = 0;
@@ -150,6 +234,8 @@ class CharacterData {
   std::vector<QuestComplete> quest_complete_;
   std::vector<QuestRecordEx> quest_records_ex_;
   ZeroInfo zero_info_;
+  CharacterDataEx ex_;
+  CharacterRecords records_;
   Rank rank_;
   bool on_family_ = false;
   int64_t reserved_delete_at_ = 0;

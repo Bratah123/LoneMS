@@ -4,11 +4,13 @@
 #include <expected>
 #include <optional>
 #include <span>
+#include <tuple>
 #include <utility>
 #include <vector>
 
 #include "db/connection.h"
 #include "db/statements.h"
+#include "game/character/character_records.h"
 
 namespace lonems::db {
 
@@ -41,6 +43,86 @@ Status InsertRows(Connection& connection, StatementId id,
   return connection.statement(id).ExecuteRows(std::span<const Row>(rows));
 }
 
+// A record with its owner in front, so ExecuteRows can bind it as one row.
+template <typename Record>
+struct OwnedRecord {
+  uint32_t character_id = 0;
+  Record record;
+
+  [[nodiscard]] auto Columns() const {
+    return std::tuple_cat(std::tie(character_id), record.Columns());
+  }
+};
+
+template <typename Record>
+Status InsertRecords(Connection& connection, StatementId id,
+                     uint32_t character_id,
+                     const std::vector<Record>& records) {
+  std::vector<OwnedRecord<Record>> owned;
+  owned.reserve(records.size());
+  for (const Record& record : records) {
+    owned.push_back({.character_id = character_id, .record = record});
+  }
+  return InsertRows(connection, id, owned);
+}
+
+Status ReplaceCharacterRecords(Connection& connection,
+                               const CharacterRows& rows) {
+  const uint32_t id = rows.character.id;
+  if (auto status =
+          connection.statement(StatementId::kDeleteCharacterDataEx).Execute(id);
+      !status) {
+    return status;
+  }
+  if (auto status =
+          connection.statement(StatementId::kInsertCharacterDataEx)
+              .ExecuteTuple(std::tuple_cat(std::tie(id), rows.ex.Columns()));
+      !status) {
+    return status;
+  }
+#define LONEMS_REPLACE_RECORDS(Type, member, ...)                             \
+  if (auto status = connection.statement(StatementId::kDelete##Type##Records) \
+                        .Execute(id);                                         \
+      !status) {                                                              \
+    return status;                                                            \
+  }                                                                           \
+  if (auto status =                                                           \
+          InsertRecords(connection, StatementId::kInsert##Type##Records, id,  \
+                        rows.records.member);                                 \
+      !status) {                                                              \
+    return status;                                                            \
+  }
+  LONEMS_CHARACTER_RECORD_TABLES(LONEMS_REPLACE_RECORDS)
+#undef LONEMS_REPLACE_RECORDS
+  return {};
+}
+
+Status LoadCharacterRecords(Connection& connection, uint32_t character_id,
+                            CharacterRows& rows) {
+  {
+    auto ex = connection.statement(StatementId::kSelectCharacterDataEx)
+                  .Query(character_id);
+    if (!ex) {
+      return std::unexpected(std::move(ex.error()));
+    }
+    if (auto found = ex->NextRow(rows.ex); !found) {
+      return std::unexpected(std::move(found.error()));
+    }
+  }
+#define LONEMS_LOAD_RECORDS(Type, member, ...)                          \
+  {                                                                     \
+    auto loaded = QueryRows<game::character::Type>(                     \
+        connection, StatementId::kSelect##Type##Records, character_id); \
+    if (!loaded) {                                                      \
+      return std::unexpected(std::move(loaded.error()));                \
+    }                                                                   \
+    rows.records.member = std::move(*loaded);                           \
+  }
+  LONEMS_CHARACTER_RECORD_TABLES(LONEMS_LOAD_RECORDS)
+#undef LONEMS_LOAD_RECORDS
+  return {};
+}
+
 Status ReplaceChildRows(Connection& connection, const CharacterRows& rows) {
   const uint32_t id = rows.character.id;
   for (const StatementId remove :
@@ -67,8 +149,12 @@ Status ReplaceChildRows(Connection& connection, const CharacterRows& rows) {
       !status) {
     return status;
   }
-  return InsertRows(connection, StatementId::kInsertQuestRecordEx,
-                    rows.quest_records_ex);
+  if (auto status = InsertRows(connection, StatementId::kInsertQuestRecordEx,
+                               rows.quest_records_ex);
+      !status) {
+    return status;
+  }
+  return ReplaceCharacterRecords(connection, rows);
 }
 
 void SetOwner(CharacterRows& rows, uint32_t character_id) {
@@ -153,6 +239,10 @@ Result<std::optional<CharacterRows>> LoadCharacter(Connection& connection,
     return std::unexpected(std::move(quests_ex.error()));
   }
   rows.quest_records_ex = std::move(*quests_ex);
+  if (auto status = LoadCharacterRecords(connection, character_id, rows);
+      !status) {
+    return std::unexpected(std::move(status.error()));
+  }
   return rows;
 }
 
