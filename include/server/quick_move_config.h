@@ -8,6 +8,7 @@
 namespace lonems::server {
 
 // The Quick Move entries LP 413 lists. qmi ids must be unique
+inline constexpr std::array kQuickMoveInfos = {
     game::field::QuickMoveInfo{
         .qmi_id = 1,
         .template_id = 9010022,
