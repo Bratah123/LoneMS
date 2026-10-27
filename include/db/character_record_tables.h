@@ -59,15 +59,16 @@
     "date_expire, vitality",                                                   \
     "?, ?, ?, ?, ?, ?, ?, ?, ?, ?")                                            \
   T(NewYearCardRecord, new_year_card_records, "new_year_card_records",         \
-    "seq, sn, sender_id, sender_name, sender_discard, date_sent, target_id, "  \
-    "target_name, target_discard, target_received, date_received, content",    \
+    "seq, sn, owner_character_id, sender_name, sender_discard, date_sent, "    \
+    "target_id, target_name, target_discard, target_received, date_received, " \
+    "content",                                                                 \
     "?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?")                                      \
   T(JournalAvatar, journal_avatars, "journal_avatars", "journal_key, look",    \
     "?, ?")                                                                    \
   T(SignAccountRecord, sign_account_records, "sign_account_records",           \
     "record_key, value", "?, ?")                                               \
-  T(QuestCompleteRecord, quest_complete_records, "quest_complete_records",     \
-    "quest_id, completed_at", "?, ?")                                          \
+  T(SupplementalQuestComplete, supplemental_quest_completes,                   \
+    "supplemental_quest_completes", "quest_id, completed_at", "?, ?")          \
   T(BuyLimitData, npc_shop_buy_limits, "npc_shop_buy_limits",                  \
     "npc_id, item_index, item_id, count, bought_at", "?, ?, ?, ?, ?")          \
   T(StealMemory, steal_memories, "steal_memories",                             \

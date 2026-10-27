@@ -10,6 +10,7 @@
 
 #include "db/connection.h"
 #include "game/character/character_records.h"
+#include "user/key_mapped_data.h"
 
 namespace lonems::db {
 
@@ -358,6 +359,7 @@ struct CharacterRows {
   Character character;
   game::character::CharacterDataEx ex;
   game::character::CharacterRecords records;
+  user::KeyMappedRecords key_mapped;
   std::vector<Item> items;
   std::vector<SkillRecord> skill_records;
   std::vector<QuestRecord> quest_records;
@@ -408,6 +410,10 @@ struct CharacterOwner {
 [[nodiscard]] Result<bool> CancelReservedDeleteCharacter(Connection& connection,
                                                          uint32_t character_id,
                                                          CharacterOwner owner);
+
+[[nodiscard]] Result<bool> IsCharacterOwnedBy(Connection& connection,
+                                              uint32_t character_id,
+                                              CharacterOwner owner);
 
 }  // namespace lonems::db
 

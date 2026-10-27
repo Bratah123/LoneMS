@@ -60,4 +60,10 @@ Status UpdateAccountPinHash(Connection& connection, const uint32_t account_id,
       .Execute(pin_hash, account_id);
 }
 
+Status UpdateAccountPicHash(Connection& connection, const uint32_t account_id,
+                            const std::string_view pic_hash) {
+  return connection.statement(StatementId::kUpdateAccountPicHash)
+      .Execute(pic_hash, account_id);
+}
+
 }  // namespace lonems::db

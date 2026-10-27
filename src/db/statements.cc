@@ -5,6 +5,7 @@
 #include <string_view>
 
 #include "db/character_record_tables.h"
+#include "db/key_mapped_tables.h"
 
 namespace lonems::db {
 
@@ -39,6 +40,8 @@ constexpr std::array<StatementDefinition, kStatementCount> kStatements{
       .sql = "UPDATE accounts SET gender = ? WHERE id = ?"},
      {.id = StatementId::kUpdateAccountPinHash,
       .sql = "UPDATE accounts SET pin_hash = ? WHERE id = ?"},
+     {.id = StatementId::kUpdateAccountPicHash,
+      .sql = "UPDATE accounts SET pic_hash = ? WHERE id = ?"},
      {.id = StatementId::kSelectCharactersByAccountWorld,
       .sql =
           "SELECT id, account_id, world_id, name, gender, skin, face, hair, "
@@ -263,6 +266,9 @@ constexpr std::array<StatementDefinition, kStatementCount> kStatements{
      {.id = StatementId::kCancelReservedDeleteCharacter,
       .sql = "UPDATE characters SET reserved_delete_at = 0 WHERE id = ? AND "
              "account_id = ? AND world_id = ? AND reserved_delete_at <> 0"},
+     {.id = StatementId::kSelectOwnedCharacterId,
+      .sql = "SELECT id FROM characters WHERE id = ? AND account_id = ? AND "
+             "world_id = ?"},
      {.id = StatementId::kSelectCharacterDataEx,
       .sql =
           "SELECT friend_max, linked_character, top_cygnus_character, "
@@ -289,7 +295,7 @@ constexpr std::array<StatementDefinition, kStatementCount> kStatements{
           "dress_up_hair, dress_up_clothe, dress_up_skin, "
           "dress_up_mix_base_hair_color, dress_up_mix_add_hair_color, "
           "dress_up_mix_hair_base_prob, basic_eff_on, "
-          "basic_eff_serial, basic_eff_time, basic_eff_name, "
+          "basic_eff_serial, basic_eff_unknown_time, basic_eff_name, "
           "damage_skin_id, farm_name, farm_point, farm_level, farm_exp, "
           "farm_deco_point, farm_cash, farm_gender, farm_theme, "
           "farm_slot_extend, farm_locker_slot_count, farm_last_world_id, "
@@ -338,7 +344,7 @@ constexpr std::array<StatementDefinition, kStatementCount> kStatements{
           "dress_up_hair, dress_up_clothe, dress_up_skin, "
           "dress_up_mix_base_hair_color, dress_up_mix_add_hair_color, "
           "dress_up_mix_hair_base_prob, basic_eff_on, "
-          "basic_eff_serial, basic_eff_time, basic_eff_name, "
+          "basic_eff_serial, basic_eff_unknown_time, basic_eff_name, "
           "damage_skin_id, farm_name, farm_point, farm_level, farm_exp, "
           "farm_deco_point, farm_cash, farm_gender, farm_theme, "
           "farm_slot_extend, farm_locker_slot_count, farm_last_world_id, "
@@ -374,6 +380,7 @@ constexpr std::array<StatementDefinition, kStatementCount> kStatements{
        .sql = "INSERT INTO " table " (character_id, " columns                  \
               ") VALUES (?, " placeholders ")"},
      LONEMS_CHARACTER_RECORD_TABLES(LONEMS_RECORD_STATEMENTS)
+         LONEMS_KEY_MAPPED_TABLES(LONEMS_RECORD_STATEMENTS)
 #undef LONEMS_RECORD_STATEMENTS
     }};
 

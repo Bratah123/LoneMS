@@ -107,6 +107,17 @@ enum class DeleteCharacterResultCode : uint8_t {
   kAntiMacroCreateFailed = 70,
 };
 
+// CLogin::OnSelectCharacterResult 0x9E0480: 67 shows login error 15.
+enum class SelectCharacterResultCode : uint8_t {
+  kSuccess = 0,
+  kSystemError = 67,
+};
+
+// CLogin::OnCheckSPWResult 0x9D4550: any value shows login error 93.
+enum class CheckSpwResultCode : uint8_t {
+  kIncorrectSpw = 20,
+};
+
 // CLogin::OnReservedDeleteCharacterCancelResult 0x9CF020: others disconnect.
 enum class ReservedDeleteCharacterCancelResultCode : uint8_t {
   kSuccess = 0,
@@ -156,6 +167,14 @@ using ClientKey = std::array<uint8_t, 8>;
 
 [[nodiscard]] OutPacket CreateNewCharacterResultSuccess(
     const game::character::CharacterData& character);
+
+[[nodiscard]] OutPacket SelectCharacterResult(SelectCharacterResultCode code);
+
+[[nodiscard]] OutPacket SelectCharacterResultSuccess(
+    const std::array<uint8_t, 4>& address, uint16_t port,
+    uint32_t character_id);
+
+[[nodiscard]] OutPacket CheckSpwResult(CheckSpwResultCode code);
 
 [[nodiscard]] net::OutPacket DeleteCharacterResult(
     uint32_t character_id, DeleteCharacterResultCode code);

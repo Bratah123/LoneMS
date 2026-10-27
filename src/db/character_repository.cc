@@ -12,6 +12,7 @@
 #include "db/connection.h"
 #include "db/statements.h"
 #include "game/character/character_records.h"
+#include "user/key_mapped_data.h"
 
 namespace lonems::db {
 
@@ -95,6 +96,20 @@ Status ReplaceCharacterRecords(Connection& connection,
   }
   LONEMS_CHARACTER_RECORD_TABLES(LONEMS_REPLACE_RECORDS)
 #undef LONEMS_REPLACE_RECORDS
+#define LONEMS_REPLACE_KEY_MAPPED(Type, member, ...)                          \
+  if (auto status = connection.statement(StatementId::kDelete##Type##Records) \
+                        .Execute(id);                                         \
+      !status) {                                                              \
+    return status;                                                            \
+  }                                                                           \
+  if (auto status =                                                           \
+          InsertRecords(connection, StatementId::kInsert##Type##Records, id,  \
+                        rows.key_mapped.member);                              \
+      !status) {                                                              \
+    return status;                                                            \
+  }
+  LONEMS_KEY_MAPPED_TABLES(LONEMS_REPLACE_KEY_MAPPED)
+#undef LONEMS_REPLACE_KEY_MAPPED
   return {};
 }
 
@@ -121,6 +136,17 @@ Status LoadCharacterRecords(Connection& connection, const uint32_t character_id,
   }
   LONEMS_CHARACTER_RECORD_TABLES(LONEMS_LOAD_RECORDS)
 #undef LONEMS_LOAD_RECORDS
+#define LONEMS_LOAD_KEY_MAPPED(Type, member, ...)                       \
+  {                                                                     \
+    auto loaded = QueryRows<user::Type>(                                \
+        connection, StatementId::kSelect##Type##Records, character_id); \
+    if (!loaded) {                                                      \
+      return std::unexpected(std::move(loaded.error()));                \
+    }                                                                   \
+    rows.key_mapped.member = std::move(*loaded);                        \
+  }
+  LONEMS_KEY_MAPPED_TABLES(LONEMS_LOAD_KEY_MAPPED)
+#undef LONEMS_LOAD_KEY_MAPPED
   return {};
 }
 
@@ -361,6 +387,18 @@ Result<bool> CancelReservedDeleteCharacter(Connection& connection,
     return std::unexpected(std::move(status.error()));
   }
   return cancel.affected_rows() != 0;
+}
+
+Result<bool> IsCharacterOwnedBy(Connection& connection,
+                                const uint32_t character_id,
+                                const CharacterOwner owner) {
+  auto rows = connection.statement(StatementId::kSelectOwnedCharacterId)
+                  .Query(character_id, owner.account_id, owner.world_id);
+  if (!rows) {
+    return std::unexpected(std::move(rows.error()));
+  }
+  uint32_t id = 0;
+  return rows->Next(id);
 }
 
 }  // namespace lonems::db

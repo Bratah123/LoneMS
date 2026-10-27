@@ -6,10 +6,11 @@
 #include <string_view>
 
 #include "db/character_record_tables.h"
+#include "db/key_mapped_tables.h"
 
 namespace lonems::db {
 
-inline constexpr uint32_t kSchemaVersion = 9;
+inline constexpr uint32_t kSchemaVersion = 11;
 
 enum class StatementId : uint16_t {
   kSelectSchemaVersion,
@@ -18,6 +19,7 @@ enum class StatementId : uint16_t {
   kUpdateAccountLastLogin,
   kUpdateAccountGender,
   kUpdateAccountPinHash,
+  kUpdateAccountPicHash,
   kSelectCharactersByAccountWorld,
   kSelectLookItemsByAccountWorld,
   kSelectQuestRecordsExByAccountWorld,
@@ -42,14 +44,16 @@ enum class StatementId : uint16_t {
   kDeleteCharacter,
   kDeleteReservedCharacter,
   kCancelReservedDeleteCharacter,
+  kSelectOwnedCharacterId,
   kSelectCharacterDataEx,
   kDeleteCharacterDataEx,
   kInsertCharacterDataEx,
 #define LONEMS_RECORD_STATEMENT_IDS(Type, ...) \
   kSelect##Type##Records, kDelete##Type##Records, kInsert##Type##Records,
   LONEMS_CHARACTER_RECORD_TABLES(LONEMS_RECORD_STATEMENT_IDS)
+      LONEMS_KEY_MAPPED_TABLES(LONEMS_RECORD_STATEMENT_IDS)
 #undef LONEMS_RECORD_STATEMENT_IDS
-      kCount,
+          kCount,
 };
 
 inline constexpr size_t kStatementCount =

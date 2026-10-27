@@ -25,6 +25,17 @@ constexpr uint8_t kWorldInformationEndId = 0xFF;
 constexpr uint8_t kNoAccountRegStatId = 0;
 // OnCheckPasswordResult: nUseDay when no account was found.
 constexpr int32_t kNoAccountUseDay = 0;
+// OnSelectCharacterResult 0x9E04DC: the error detail, read only for 12.
+constexpr uint8_t kSelectCharacterNoDetail = 0;
+// OnSelectCharacterResult 0x9E0B98: CChatSocket::SetAddr only if both are set.
+constexpr std::array<uint8_t, 4> kNoChatServerAddress{};
+constexpr uint16_t kNoChatServerPort = 0;
+// OnSelectCharacterResult 0x9E0A4D: bit 1 of this byte is m_bPremium.
+constexpr uint8_t kPremiumFlag = 0x02;
+// OnSelectCharacterResult 0x9E09A6: a byte the client reads and drops.
+constexpr uint8_t kUnusedSelectCharacterByte = 0;
+// OnSelectCharacterResult 0x9E09B4: 8 bytes read into a dropped local.
+constexpr std::array<uint8_t, 8> kUnusedSelectCharacterBuffer{};
 
 void EncodeResultHeader(OutPacket& packet, const CheckPasswordResultCode code,
                         const uint8_t reg_stat_id, const int32_t use_day) {
@@ -40,9 +51,9 @@ void EncodeRaceSelectOrder(OutPacket& packet) {
   }
   const auto& [race_select_order, races] = *server::kRaceSelectOrder;
   packet.Encode1(race_select_order);
-  for (const auto& [enabled, locked_notice] : races) {
+  for (const auto& [enabled, disabled_race_reason] : races) {
     packet.Encode1(enabled ? 1 : 0);
-    packet.Encode2(locked_notice);
+    packet.Encode2(disabled_race_reason);
   }
 }
 
@@ -209,6 +220,38 @@ OutPacket CreateNewCharacterResultSuccess(
   OutPacket packet(opcode::Server::kCreateNewCharacterResult);
   packet.Encode1(static_cast<uint8_t>(CreateNewCharacterResultCode::kSuccess));
   character.MakeAvatarData().Encode(packet);
+  return packet;
+}
+
+OutPacket SelectCharacterResult(const SelectCharacterResultCode code) {
+  OutPacket packet(opcode::Server::kSelectCharacterResult);
+  packet.Encode1(static_cast<uint8_t>(code));
+  packet.Encode1(kSelectCharacterNoDetail);
+  return packet;
+}
+
+// The client ignores it unless character_id is in its character list.
+OutPacket SelectCharacterResultSuccess(const std::array<uint8_t, 4>& address,
+                                       const uint16_t port,
+                                       const uint32_t character_id) {
+  OutPacket packet(opcode::Server::kSelectCharacterResult);
+  packet.Encode1(static_cast<uint8_t>(SelectCharacterResultCode::kSuccess));
+  packet.Encode1(kSelectCharacterNoDetail);
+  packet.EncodeBuffer(address);
+  packet.Encode2(port);
+  packet.EncodeBuffer(kNoChatServerAddress);
+  packet.Encode2(kNoChatServerPort);
+  packet.Encode4(character_id);
+  packet.Encode1(server::kPremium ? kPremiumFlag : 0);
+  packet.Encode4(server::kPremiumArgument);
+  packet.Encode1(kUnusedSelectCharacterByte);
+  packet.EncodeBuffer(kUnusedSelectCharacterBuffer);
+  return packet;
+}
+
+OutPacket CheckSpwResult(const CheckSpwResultCode code) {
+  OutPacket packet(opcode::Server::kCheckSPWResult);
+  packet.Encode1(static_cast<uint8_t>(code));
   return packet;
 }
 

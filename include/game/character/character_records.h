@@ -237,7 +237,7 @@ struct MarriageRecord {
   void Decode(net::InPacket& packet);
 };
 
-// adwMapTransfer (list 0), Ex (1), Premium (2) and the GMS fourth list (3).
+// adwMapTransfer (0), Ex (1), Premium (2), GMS Hyper Teleport Rock (3).
 struct MapTransfer {
   uint8_t list = 0;
   uint8_t slot = 0;
@@ -289,7 +289,7 @@ struct Familiar {
 struct NewYearCardRecord {
   uint16_t seq = 0;
   uint32_t sn = 0;
-  uint32_t sender_id = 0;
+  uint32_t owner_character_id = 0;
   RecordName sender_name;
   uint8_t sender_discard = 0;
   int64_t date_sent = 0;
@@ -300,9 +300,9 @@ struct NewYearCardRecord {
   int64_t date_received = 0;
   util::FixedString<kNewYearCardMessageLength> content;
 
-  LONEMS_COLUMNS(seq, sn, sender_id, sender_name, sender_discard, date_sent,
-                 target_id, target_name, target_discard, target_received,
-                 date_received, content)
+  LONEMS_COLUMNS(seq, sn, owner_character_id, sender_name, sender_discard,
+                 date_sent, target_id, target_name, target_discard,
+                 target_received, date_received, content)
   void Encode(net::OutPacket& packet) const;
   void Decode(net::InPacket& packet);
 };
@@ -327,8 +327,8 @@ struct SignAccountRecord {
   void Decode(net::InPacket& packet);
 };
 
-// CharacterData +3247 (GMS only): same format as mQuestComplete.
-struct QuestCompleteRecord {
+// CharacterData +3247 (GMS only): mQuestComplete format, read after it.
+struct SupplementalQuestComplete {
   uint16_t quest_id = 0;
   int64_t completed_at = 0;
 
@@ -575,11 +575,11 @@ struct DressUpInfo {
 struct BasicEffDamageSkin {
   int32_t effect_on = 0;
   int32_t effect_serial = 0;
-  int64_t effect_time = 0;
+  int64_t unknown_effect_time = 0;
   RecordText effect_name;
   int32_t damage_skin_id = 0;
 
-  LONEMS_COLUMNS(effect_on, effect_serial, effect_time, effect_name,
+  LONEMS_COLUMNS(effect_on, effect_serial, unknown_effect_time, effect_name,
                  damage_skin_id)
   void Encode(net::OutPacket& packet) const;
   void Decode(net::InPacket& packet);

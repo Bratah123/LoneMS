@@ -15,7 +15,7 @@ CREATE TABLE schema_version (
   CONSTRAINT schema_version_single_row CHECK (id = 1)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
-INSERT INTO schema_version (id, version) VALUES (1, 9);
+INSERT INTO schema_version (id, version) VALUES (1, 11);
 
 CREATE TABLE accounts (
   id INT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -334,7 +334,7 @@ CREATE TABLE character_data_ex (
   dress_up_mix_hair_base_prob INT NOT NULL DEFAULT 0,
   basic_eff_on INT NOT NULL DEFAULT 0,
   basic_eff_serial INT NOT NULL DEFAULT 0,
-  basic_eff_time BIGINT NOT NULL DEFAULT 0,
+  basic_eff_unknown_time BIGINT NOT NULL DEFAULT 0,
   basic_eff_name VARCHAR(255) NOT NULL DEFAULT '',
   damage_skin_id INT NOT NULL DEFAULT 0,
   farm_name VARCHAR(13) NOT NULL DEFAULT '',
@@ -607,7 +607,7 @@ CREATE TABLE new_year_card_records (
   character_id INT UNSIGNED NOT NULL,
   seq SMALLINT UNSIGNED NOT NULL DEFAULT 0,
   sn INT UNSIGNED NOT NULL DEFAULT 0,
-  sender_id INT UNSIGNED NOT NULL DEFAULT 0,
+  owner_character_id INT UNSIGNED NOT NULL DEFAULT 0,
   sender_name VARCHAR(13) NOT NULL DEFAULT '',
   sender_discard TINYINT UNSIGNED NOT NULL DEFAULT 0,
   date_sent BIGINT NOT NULL DEFAULT 0,
@@ -637,12 +637,12 @@ CREATE TABLE sign_account_records (
   CONSTRAINT sign_account_records_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
-CREATE TABLE quest_complete_records (
+CREATE TABLE supplemental_quest_completes (
   character_id INT UNSIGNED NOT NULL,
   quest_id SMALLINT UNSIGNED NOT NULL DEFAULT 0,
   completed_at BIGINT NOT NULL DEFAULT 0,
   PRIMARY KEY (character_id, quest_id),
-  CONSTRAINT quest_complete_records_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE
+  CONSTRAINT supplemental_quest_completes_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 CREATE TABLE npc_shop_buy_limits (
@@ -779,4 +779,42 @@ CREATE TABLE unknown_short_map_3551 (
   value SMALLINT UNSIGNED NOT NULL DEFAULT 0,
   PRIMARY KEY (character_id, record_key),
   CONSTRAINT unknown_short_map_3551_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE func_key_mapped (
+  character_id INT UNSIGNED NOT NULL,
+  layout TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  key_index TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  type TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  id INT NOT NULL DEFAULT 0,
+  PRIMARY KEY (character_id, layout, key_index),
+  CONSTRAINT func_key_mapped_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE quickslot_key_mapped (
+  character_id INT UNSIGNED NOT NULL,
+  slot TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  key_code INT NOT NULL DEFAULT 0,
+  PRIMARY KEY (character_id, slot),
+  CONSTRAINT quickslot_key_mapped_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE macro_sys_data (
+  character_id INT UNSIGNED NOT NULL,
+  seq TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  name VARCHAR(12) NOT NULL DEFAULT '',
+  mute TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  skill1 INT NOT NULL DEFAULT 0,
+  skill2 INT NOT NULL DEFAULT 0,
+  skill3 INT NOT NULL DEFAULT 0,
+  PRIMARY KEY (character_id, seq),
+  CONSTRAINT macro_sys_data_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE pet_consume_items (
+  character_id INT UNSIGNED NOT NULL,
+  consume_type TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  item_id INT NOT NULL DEFAULT 0,
+  PRIMARY KEY (character_id, consume_type),
+  CONSTRAINT pet_consume_items_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;

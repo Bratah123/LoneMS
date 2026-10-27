@@ -20,6 +20,7 @@
 #include "db/character_repository.h"
 #include "db/connection.h"
 #include "game/character/character_data.h"
+#include "game/character/job.h"
 #include "game/character/new_character.h"
 #include "net/client_socket.h"
 #include "net/packet.h"
@@ -28,6 +29,8 @@
 #include "server/login_client.h"
 #include "server/login_server.h"
 #include "server/server_config.h"
+#include "user/func_key_mapped_man.h"
+#include "user/key_mapped_data.h"
 #include "util/log.h"
 #include "util/password_hash.h"
 #include "util/time.h"
@@ -171,6 +174,132 @@ void RunCharacterDeleteRequest(LoginServer& server, LoginClient& client,
       });
 }
 
+login::LoginOpt LoginOptFor(const account::Account& account) {
+  if (!kEnablePic) {
+    return login::LoginOpt::kNoPic;
+  }
+  return account.has_pic() ? login::LoginOpt::kEnterPic
+                           : login::LoginOpt::kRegisterPic;
+}
+
+enum class SelectOutcome : uint8_t {
+  kSelected,
+  kIncorrectPic,
+  kNotOwned,
+};
+
+struct SelectedCharacter {
+  SelectOutcome outcome = SelectOutcome::kNotOwned;
+  std::optional<std::string> new_pic_hash = std::nullopt;
+};
+
+struct PicCheck {
+  std::optional<std::string> entered_pic = std::nullopt;
+  std::optional<std::string> new_pic = std::nullopt;
+};
+
+db::Result<SelectedCharacter> SelectCharacter(db::Connection& connection,
+                                              const uint32_t character_id,
+                                              const db::CharacterOwner owner,
+                                              const std::string& pic_hash,
+                                              const PicCheck& pic) {
+  if (pic.entered_pic && !util::VerifyPassword(pic_hash, *pic.entered_pic)) {
+    return SelectedCharacter{.outcome = SelectOutcome::kIncorrectPic};
+  }
+  auto owned = db::IsCharacterOwnedBy(connection, character_id, owner);
+  if (!owned) {
+    return std::unexpected(std::move(owned.error()));
+  }
+  if (!*owned) {
+    return SelectedCharacter{.outcome = SelectOutcome::kNotOwned};
+  }
+  SelectedCharacter selected{.outcome = SelectOutcome::kSelected};
+  if (!pic.new_pic) {
+    return selected;
+  }
+  selected.new_pic_hash = util::HashPassword(*pic.new_pic);
+  if (selected.new_pic_hash->empty()) {
+    return std::unexpected(db::DbError{.message = "PIC hashing failed"});
+  }
+  if (auto status = db::UpdateAccountPicHash(connection, owner.account_id,
+                                             *selected.new_pic_hash);
+      !status) {
+    return std::unexpected(std::move(status.error()));
+  }
+  return selected;
+}
+
+void OnCharacterSelected(const LoginServer& server, LoginClient& client,
+                         const uint32_t character_id,
+                         db::Result<SelectedCharacter> selected) {
+  client.set_request_pending(false);
+  auto* accepted = std::get_if<LoginPinAccepted>(&client.state());
+  if (accepted == nullptr || !accepted->select_world) {
+    return;
+  }
+  net::ClientSocket& socket = client.socket();
+  if (!selected) {
+    util::LogError("[LoginServer] Selecting character {} failed: {} ({})",
+                   character_id, selected.error().message,
+                   selected.error().code);
+    socket.SendPacket(login::SelectCharacterResult(
+        login::SelectCharacterResultCode::kSystemError));
+    return;
+  }
+  if (selected->outcome == SelectOutcome::kIncorrectPic) {
+    socket.SendPacket(
+        login::CheckSpwResult(login::CheckSpwResultCode::kIncorrectSpw));
+    return;
+  }
+  const SelectWorldInfo& world_info = *accepted->select_world;
+  const auto world = std::ranges::find(server.worlds(), world_info.world_id,
+                                       &world::World::world_id);
+  const world::Channel* channel =
+      world == server.worlds().end() ? nullptr
+                                     : world->GetChannel(world_info.channel_id);
+  if (selected->outcome == SelectOutcome::kNotOwned || channel == nullptr) {
+    util::LogWarn("[LoginServer] {} selected character {} it cannot play.",
+                  socket.address(), character_id);
+    socket.SendPacket(login::SelectCharacterResult(
+        login::SelectCharacterResultCode::kSystemError));
+    return;
+  }
+  if (selected->new_pic_hash) {
+    accepted->account.set_pic_hash(std::move(*selected->new_pic_hash));
+  }
+  util::LogInfo("[LoginServer] {} selected character {}, migrating to {}.",
+                socket.address(), character_id, channel->name());
+  socket.SendPacket(login::SelectCharacterResultSuccess(
+      kPublicAddress, channel->port(), character_id));
+}
+
+void RunSelectCharacter(LoginServer& server, LoginClient& client,
+                        const login::LoginOpt required_login_opt,
+                        SelectCharacterInfo info, PicCheck pic) {
+  const std::optional<WorldSelection> selection = WorldSelected(client);
+  if (!selection || client.request_pending() ||
+      LoginOptFor(selection->account) != required_login_opt) {
+    return;
+  }
+  const uint32_t character_id = info.character_id;
+  client.set_select_character_info(std::move(info));
+  client.set_request_pending(true);
+  server.database().Run(
+      selection->account.id(), server.game_context().get_executor(),
+      [character_id, owner = selection->owner(),
+       pic_hash = selection->account.pic_hash(),
+       pic = std::move(pic)](db::Connection& connection) {
+        return SelectCharacter(connection, character_id, owner, pic_hash, pic);
+      },
+      [&server, weak = client.weak_from_this(),
+       character_id](db::Result<SelectedCharacter> selected) {
+        net::RunForClient(kServerName, weak, [&](LoginClient& locked) {
+          OnCharacterSelected(server, locked, character_id,
+                              std::move(selected));
+        });
+      });
+}
+
 login::ClientKey MakeClientKey() {
   std::random_device device;
   login::ClientKey key{};
@@ -195,14 +324,6 @@ std::vector<game::character::CharacterData> MakeCharacterList(
         character, items, {}, {}, quests, account_last_logout));
   }
   return characters;
-}
-
-login::LoginOpt LoginOptFor(const account::Account& account) {
-  if (!kEnablePic) {
-    return login::LoginOpt::kNoPic;
-  }
-  return account.has_pic() ? login::LoginOpt::kEnterPic
-                           : login::LoginOpt::kRegisterPic;
 }
 
 db::Result<std::optional<db::Account>> FindOrRegisterAccount(
@@ -406,7 +527,11 @@ db::Result<CreatedCharacter> CreateNewCharacter(
   }
   game::character::CharacterData character = game::character::MakeNewCharacter(
       plan, account_id, world_id, *first_sn, util::NowUnixMillis());
-  auto character_id = db::CreateCharacter(connection, character.ToRows(1));
+  db::CharacterRows rows = character.ToRows(1);
+  rows.key_mapped = user::KeyMappedData::Default(
+                        user::ToKeySettingType(plan.key_setting_type))
+                        .ToRecords(game::character::IsBeastTamerJob(plan.job));
+  auto character_id = db::CreateCharacter(connection, std::move(rows));
   if (!character_id) {
     if (character_id.error().IsDuplicateKey()) {
       return CreatedCharacter{
@@ -808,6 +933,60 @@ LONEMS_PACKET_HANDLER(LoginServer, opcode::Client::kCreateNewCharacter) {
               login::CreateNewCharacterResultSuccess(character));
         });
       });
+}
+
+LONEMS_PACKET_HANDLER(LoginServer, opcode::Client::kSelectCharacter) {
+  SelectCharacterInfo info;
+  info.character_id = packet.Decode4();
+  info.mac_addresses = packet.DecodeStr();
+  info.hardware_id = packet.DecodeStr();
+  if (packet.failed()) {
+    return;
+  }
+  RunSelectCharacter(server, client, login::LoginOpt::kNoPic, std::move(info),
+                     {});
+}
+
+LONEMS_PACKET_HANDLER(LoginServer,
+                      opcode::Client::kSelectCharacterWithRegisterSPW) {
+  // CLogin::SendSelectCharPacket 0x9DAB7E: two literal 1 bytes, no source.
+  [[maybe_unused]] const uint8_t constant_one_1 = packet.Decode1();
+  [[maybe_unused]] const uint8_t constant_one_2 = packet.Decode1();
+  SelectCharacterInfo info;
+  info.character_id = packet.Decode4();
+  info.mac_addresses = packet.DecodeStr();
+  info.hardware_id = packet.DecodeStr();
+  const std::string_view new_pic = packet.DecodeStr();
+  if (packet.failed()) {
+    return;
+  }
+  if (!IsValidPic(new_pic)) {
+    client.socket().SendPacket(login::SelectCharacterResult(
+        login::SelectCharacterResultCode::kSystemError));
+    return;
+  }
+  RunSelectCharacter(server, client, login::LoginOpt::kRegisterPic,
+                     std::move(info), {.new_pic = std::string(new_pic)});
+}
+
+LONEMS_PACKET_HANDLER(LoginServer, opcode::Client::kSelectCharacterWithSPW) {
+  const std::string_view pic = packet.DecodeStr();
+  SelectCharacterInfo info;
+  info.character_id = packet.Decode4();
+  // CLogin::Update 0x9E1DC5: CLogin+824, cleared when the PIC is entered.
+  [[maybe_unused]] const uint8_t login_flag_824 = packet.Decode1();
+  info.mac_addresses = packet.DecodeStr();
+  info.hardware_id = packet.DecodeStr();
+  if (packet.failed()) {
+    return;
+  }
+  if (!IsValidPic(pic)) {
+    client.socket().SendPacket(
+        login::CheckSpwResult(login::CheckSpwResultCode::kIncorrectSpw));
+    return;
+  }
+  RunSelectCharacter(server, client, login::LoginOpt::kEnterPic,
+                     std::move(info), {.entered_pic = std::string(pic)});
 }
 
 LONEMS_PACKET_HANDLER(LoginServer, opcode::Client::kDeleteCharacter) {

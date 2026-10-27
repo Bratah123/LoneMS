@@ -584,6 +584,7 @@ std::expected<NewCharacterPlan, NewCharacterError> ValidateNewCharacter(
   }
   NewCharacterPlan& plan = applied->plan;
   plan.name = request.name;
+  plan.key_setting_type = request.key_setting_type;
   plan.job = static_cast<int16_t>(JobId(*job));
   plan.sub_job = request.sub_job;
   plan.gender = request.gender;

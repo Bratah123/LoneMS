@@ -16,6 +16,12 @@ inline constexpr uint16_t kLoginPort = 8484;
 inline constexpr uint16_t kChannelPortBase = 8585;
 inline constexpr uint16_t kChannelPortWorldStride = 100;
 inline constexpr uint16_t kCashShopPort = 8786;
+// OnSelectCharacterResult 0x9E0960: the IPv4 the client connects to, in order.
+inline constexpr std::array<uint8_t, 4> kPublicAddress = {127, 0, 0, 1};
+// OnSelectCharacterResult 0x9E0A4D: CWvsContext m_bPremium (PC room bonus).
+inline constexpr bool kPremium = false;
+// OnSelectCharacterResult 0x9E0A53: CWvsContext m_ulPremiumArgument.
+inline constexpr uint32_t kPremiumArgument = 0;
 inline constexpr std::array kWorlds = {world::WorldId::kScania};
 inline constexpr uint8_t kWorldCount = kWorlds.size();
 inline constexpr uint8_t kChannelsPerWorld = 3;
@@ -49,12 +55,12 @@ inline constexpr int32_t kShiningStarCount = kStarPlanetDisabled;
 inline constexpr size_t kRaceSelectCount = 21;
 
 // sub_9F8E30 locked-race dialog: 2 StringPool 10132, 3 10133, else 10131.
-inline constexpr uint16_t kRaceLockedNoticeDefault = 0;
+inline constexpr uint16_t kDisabledRaceReasonDefault = 0;
 
 // This is the "Job/Classes" selection
 struct RaceSelectEntry {
   bool enabled = false;
-  uint16_t locked_notice = kRaceLockedNoticeDefault;
+  uint16_t disabled_race_reason = kDisabledRaceReasonDefault;
 };
 
 struct RaceSelectOrder {

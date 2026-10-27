@@ -379,7 +379,7 @@ void Familiar::Decode(net::InPacket& packet) {
 
 void NewYearCardRecord::Encode(net::OutPacket& packet) const {
   packet.Encode4(sn);
-  packet.Encode4(sender_id);
+  packet.Encode4(owner_character_id);
   packet.EncodeStr(sender_name.view());
   packet.Encode1(sender_discard);
   EncodeTime(packet, date_sent);
@@ -393,7 +393,7 @@ void NewYearCardRecord::Encode(net::OutPacket& packet) const {
 
 void NewYearCardRecord::Decode(net::InPacket& packet) {
   sn = packet.Decode4();
-  sender_id = packet.Decode4();
+  owner_character_id = packet.Decode4();
   DecodeText(packet, sender_name);
   sender_discard = packet.Decode1();
   date_sent = DecodeTime(packet);
@@ -428,12 +428,12 @@ void SignAccountRecord::Decode(net::InPacket& packet) {
   value = static_cast<int32_t>(packet.Decode4());
 }
 
-void QuestCompleteRecord::Encode(net::OutPacket& packet) const {
+void SupplementalQuestComplete::Encode(net::OutPacket& packet) const {
   packet.Encode2(quest_id);
   packet.Encode4(EncodeQuestDate(completed_at));
 }
 
-void QuestCompleteRecord::Decode(net::InPacket& packet) {
+void SupplementalQuestComplete::Decode(net::InPacket& packet) {
   quest_id = packet.Decode2();
   completed_at = DecodeQuestDate(packet.Decode4());
 }
@@ -666,7 +666,7 @@ void DressUpInfo::Decode(net::InPacket& packet) {
 void BasicEffDamageSkin::Encode(net::OutPacket& packet) const {
   packet.Encode4(static_cast<uint32_t>(effect_on));
   packet.Encode4(static_cast<uint32_t>(effect_serial));
-  EncodeTime(packet, effect_time);
+  EncodeTime(packet, unknown_effect_time);
   packet.EncodeStr(effect_name.view());
   packet.Encode4(static_cast<uint32_t>(damage_skin_id));
 }
@@ -674,7 +674,7 @@ void BasicEffDamageSkin::Encode(net::OutPacket& packet) const {
 void BasicEffDamageSkin::Decode(net::InPacket& packet) {
   effect_on = static_cast<int32_t>(packet.Decode4());
   effect_serial = static_cast<int32_t>(packet.Decode4());
-  effect_time = DecodeTime(packet);
+  unknown_effect_time = DecodeTime(packet);
   DecodeText(packet, effect_name);
   damage_skin_id = static_cast<int32_t>(packet.Decode4());
 }

@@ -69,7 +69,7 @@ enum class Client : int32_t {
   kSelectWorld = 70,
   // CLogin_SendSelectCharPacket 0x9DA9B0
   kSelectCharacter = 72,
-  // Live client on character creation; KMST CP_CreateNewCharacter layout
+  // The live client's creation packet, KMST CP_CreateNewCharacter layout
   kCreateNewCharacter = 73,
   // CLogin_Update 0x9E1BC0
   kSelectCharacterWithSPW = 75,
@@ -81,7 +81,7 @@ enum class Client : int32_t {
   kNmcoLoginAuthFailed = 79,
   // sub_9D0CA0 0x9D0CA0
   kUnknown80 = 80,
-  // CLogin_SendNewCharPacket 0x9D51A0; the live client sends 73 instead
+  // CLogin_SendNewCharPacket 0x9D51A0. The live client sends 73 instead
   kUnknown81 = 81,
   // CLogin::SendChangeSPWRequest 0x9D5390
   kChangeSPWRequest = 82,
@@ -1406,8 +1406,8 @@ enum class Client : int32_t {
   kUnknown918 = 918,
   // sub_11B60C0 0x11B60C0
   kUnknown919 = 919,
-  // sub_F82A00 0xF82A00
-  kUnknown920 = 920,
+  // CUIFriendlyPoint sender 0xF82A00: character id and 4 (mob, delta) pairs
+  kRedLeafFriendshipPointRequest = 920,
   // sub_13FE290 0x13FE290
   kUnknown922 = 922,
   // CUICommerce_SendShipmentRequest 0x11C6AE0
@@ -2191,8 +2191,8 @@ enum class Server : int32_t {
   kUnknown399 = 399,
   // sub_811D70 0x811D70
   kUnknown400 = 400,
-  // sub_C13FB0 0xC13FB0
-  kUnknownField401 = 401,
+  // CQuickslotKeyMappedMan::OnInit 0xC13FB0 from CField::OnPacket
+  kQuickslotMappedInit = 401,
   // sub_79F760 0x79F760
   kUnknownField402 = 402,
   // sub_790480 0x790480
@@ -2313,10 +2313,10 @@ enum class Server : int32_t {
   kUserDamageByUser = 464,
   // CUser::OnTeslaTriangle 0x143DA00
   kUserTeslaTriangle = 465,
-  // sub_14188F0 0x14188F0
-  kUnknownUser466 = 466,
-  // sub_1416410 0x1416410
-  kUnknownUser467 = 467,
+  // sub_14188F0 0x14188F0: Kishin Shoukan summon bounds (descriptive)
+  kUserKishinShoukanBounds = 466,
+  // CUser::OnFollowCharacter 0x1416410 (KMST 0x181C1E0)
+  kUserFollowCharacter = 467,
   // sub_141C6D0 0x141C6D0
   kUnknownUser468 = 468,
   // sub_1412E10 0x1412E10
@@ -2820,10 +2820,10 @@ enum class Server : int32_t {
   kUnknownUser736 = 736,
   // sub_14AA1A0 0x14AA1A0
   kUnknownUser737 = 737,
-  // sub_140F9D0 0x140F9D0
-  kUnknownUser738 = 738,
-  // sub_1411170 0x1411170
-  kUnknownUser739 = 739,
+  // sub_140F9D0 0x140F9D0: replaces RedLeafFriendshipInfo
+  kUserRedLeafFriendshipInfo = 738,
+  // sub_1411170 0x1411170: character id and RedLeafFriendshipInfo
+  kUserRedLeafFriendshipPointResult = 739,
   // sub_1412E60 0x1412E60
   kUnknownUser740 = 740,
   // sub_141F830 0x141F830

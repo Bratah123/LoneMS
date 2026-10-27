@@ -56,6 +56,7 @@ class Account {
 
   void set_gender(uint8_t gender) { gender_ = gender; }
   void set_pin_hash(std::string pin_hash) { pin_hash_ = std::move(pin_hash); }
+  void set_pic_hash(std::string pic_hash) { pic_hash_ = std::move(pic_hash); }
 
  private:
   uint32_t id_;

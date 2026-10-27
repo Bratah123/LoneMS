@@ -73,6 +73,10 @@ struct Account {
                                           uint32_t account_id,
                                           std::string_view pin_hash);
 
+[[nodiscard]] Status UpdateAccountPicHash(Connection& connection,
+                                          uint32_t account_id,
+                                          std::string_view pic_hash);
+
 }  // namespace lonems::db
 
 #endif  // LONEMS_DB_ACCOUNT_REPOSITORY_H_

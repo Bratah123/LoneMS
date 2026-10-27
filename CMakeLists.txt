@@ -88,11 +88,16 @@ add_library(lonems_core OBJECT
     src/net/io_context_pool.cc
     src/net/opcodes.cc
     src/net/packets/client_socket_packet.cc
+    src/net/packets/key_mapped_packet.cc
     src/net/packets/login_packet.cc
     src/server/cash_shop_server.cc
     src/server/channel_server.cc
     src/server/login_client.cc
     src/server/login_server.cc
+    src/user/func_key_mapped_man.cc
+    src/user/key_mapped_data.cc
+    src/user/macro_sys_man.cc
+    src/user/quickslot_key_mapped_man.cc
     src/util/buffer_pool.cc
     src/util/log.cc
     src/util/mapped_file.cc

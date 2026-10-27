@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <string>
 #include <utility>
 #include <variant>
 
@@ -51,6 +52,13 @@ struct CheckPasswordInfo {
   int32_t ui_wnd_z0 = 0;
 };
 
+// CLogin::SendSelectCharPacket 0x9DA9B0: sub_9D2820 and sub_9D2A00 strings.
+struct SelectCharacterInfo {
+  uint32_t character_id = 0;
+  std::string mac_addresses;
+  std::string hardware_id;
+};
+
 class LoginClient : public std::enable_shared_from_this<LoginClient> {
  public:
   explicit LoginClient(std::shared_ptr<net::ClientSocket> socket)
@@ -80,6 +88,13 @@ class LoginClient : public std::enable_shared_from_this<LoginClient> {
     check_password_info_ = info;
   }
 
+  [[nodiscard]] const SelectCharacterInfo& select_character_info() const {
+    return select_character_info_;
+  }
+  void set_select_character_info(SelectCharacterInfo info) {
+    select_character_info_ = std::move(info);
+  }
+
   [[nodiscard]] const client::ClientEnvironment& client_environment() const {
     return client_environment_;
   }
@@ -93,6 +108,7 @@ class LoginClient : public std::enable_shared_from_this<LoginClient> {
   bool request_pending_ = false;
   net::packets::login::ClientKey client_key_{};
   CheckPasswordInfo check_password_info_;
+  SelectCharacterInfo select_character_info_;
   client::ClientEnvironment client_environment_;
 };
 

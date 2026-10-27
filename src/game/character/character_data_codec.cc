@@ -37,7 +37,7 @@ constexpr uint32_t kBagSlotEnd = 0xFFFFFFFF;
 constexpr int64_t kPermanentFileTime = 150842304000000000;
 // CUIMapTransfer::UpdateFieldList 0x1087C7A: 999999999 is an empty slot.
 constexpr uint32_t kEmptyMapTransfer = 999999999;
-// adwMapTransfer[5], Ex[10], Premium[13] and the fourth GMS list [13].
+// adwMapTransfer[5], Ex[10], Premium[13] and Hyper Teleport Rock [13].
 constexpr std::array<uint8_t, 4> kMapTransferSizes = {5, 10, 13, 13};
 constexpr auto kMapTransferListCount =
     static_cast<uint8_t>(kMapTransferSizes.size());
@@ -472,9 +472,9 @@ void CharacterData::Encode(net::OutPacket& packet, const uint64_t flags) const {
     EncodeEquipBlock(packet);
   }
   if (has(dbchar::kItemSlotInstall)) {
-    for (size_t i = 0; i < kExtraInstallFirst.size(); ++i) {
+    for (size_t i = 0; i < kCommerceItemSlotFirst.size(); ++i) {
       EncodeItemList16(packet, inventory(InventoryType::kInstall),
-                       kExtraInstallFirst[i], kExtraInstallLast[i],
+                       kCommerceItemSlotFirst[i], kCommerceItemSlotLast[i],
                        kSamePosition);
     }
   }
@@ -593,8 +593,8 @@ void CharacterData::Encode(net::OutPacket& packet, const uint64_t flags) const {
   if (has(dbchar::kZeroInfo) && IsZeroJob(character_stat_.job)) {
     zero_info_.Encode(packet);
   }
-  if (has(dbchar::kQuestCompleteRecord)) {
-    EncodeRecords<uint16_t>(packet, r.quest_complete_records);
+  if (has(dbchar::kSupplementalQuestComplete)) {
+    EncodeRecords<uint16_t>(packet, r.supplemental_quest_completes);
   }
   if (has(dbchar::kShopBuyLimit)) {
     std::vector<uint32_t> npcs;
@@ -811,9 +811,9 @@ void CharacterData::Decode(net::InPacket& packet) {
     DecodeEquipBlock(packet);
   }
   if (has(dbchar::kItemSlotInstall)) {
-    for (size_t i = 0; i < kExtraInstallFirst.size(); ++i) {
+    for (size_t i = 0; i < kCommerceItemSlotFirst.size(); ++i) {
       DecodeItemList16(packet, mutable_inventory(InventoryType::kInstall),
-                       kExtraInstallFirst[i], kExtraInstallLast[i],
+                       kCommerceItemSlotFirst[i], kCommerceItemSlotLast[i],
                        kSamePosition);
     }
   }
@@ -942,8 +942,8 @@ void CharacterData::Decode(net::InPacket& packet) {
   if (has(dbchar::kZeroInfo) && IsZeroJob(character_stat_.job)) {
     zero_info_.Decode(packet);
   }
-  if (has(dbchar::kQuestCompleteRecord)) {
-    DecodeRecords<uint16_t>(packet, r.quest_complete_records);
+  if (has(dbchar::kSupplementalQuestComplete)) {
+    DecodeRecords<uint16_t>(packet, r.supplemental_quest_completes);
   }
   if (has(dbchar::kShopBuyLimit)) {
     r.npc_shop_buy_limits.clear();

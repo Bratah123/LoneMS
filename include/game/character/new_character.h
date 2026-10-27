@@ -60,6 +60,7 @@ struct NewCharacterEquip {
 // What a validated request becomes: the look and the starting equips.
 struct NewCharacterPlan {
   std::string name;
+  int32_t key_setting_type = 0;
   int16_t job = 0;
   int16_t sub_job = 0;
   uint8_t gender = 0;
