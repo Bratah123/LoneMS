@@ -10,12 +10,12 @@
 
 namespace lonems::game::field {
 
-// CMovePath::Decode 0xB38990 reads a u8 element count.
+// CMovePath::Decode 0xB38990 reads a u8 element count
 inline constexpr size_t kMaxMovePathElems = 255;
-// CMovePath::Decode 0xB38990 reads a u8 keypad state count.
+// CMovePath::Decode 0xB38990 reads a u8 keypad state count
 inline constexpr size_t kMaxKeyPadStates = 255;
 
-// KMST MovePathAttribute. v162 lacks STARTDRAGDOWN, so 16-26 are KMST - 1.
+// KMST MovePathAttribute. v162 lacks STARTDRAGDOWN, so 16-26 are KMST - 1
 enum class MovePathAttribute : uint8_t {
   kNormal = 0,
   kJump = 1,
@@ -44,11 +44,11 @@ enum class MovePathAttribute : uint8_t {
   kBMageAdjust = 24,
   kBlinkLight = 25,
   kTeleportZero1 = 26,
-  // 27-49 drop one more KMST entry somewhere, so their names are unresolved.
+  // 27-49 drop one more KMST entry somewhere, so their names are unresolved
   kUnknown27 = 27,
   kUnknown28 = 28,
   kUnknown49 = 49,
-  // From 50 on v162 is KMST - 2.
+  // From 50 on v162 is KMST - 2
   kZeroTag = 50,
   kRetreatShot = 51,
   kDbBladeAscension = 52,
@@ -71,7 +71,7 @@ enum class MovePathAttribute : uint8_t {
   kUnknown69 = 69,
 };
 
-// CMovePath ELEM (KMST names). Which fields are on the wire depends on attr.
+// CMovePath ELEM (KMST names). Which fields are on the wire depends on attr
 struct MovePathElem {
   MovePathAttribute attr = MovePathAttribute::kNormal;
   int16_t x = 0;
@@ -95,12 +95,12 @@ struct MovePathRect {
   int16_t bottom = 0;
 };
 
-// Client CMovePath. Encode and Decode follow CMovePathCommon::Encode 0xB37EB0.
+// Client CMovePath. Encode and Decode follow CMovePathCommon::Encode 0xB37EB0
 class MovePath {
  public:
-  // CMovePath::Decode 0xB38990. The trailer is read only on a passive path.
+  // CMovePath::Decode 0xB38990. The trailer is read only on a passive path
   void Decode(net::InPacket& packet, bool with_trailer);
-  // CMovePathCommon::Encode 0xB37EB0, which always writes the trailer.
+  // CMovePathCommon::Encode 0xB37EB0, which always writes the trailer
   void Encode(net::OutPacket& packet, bool with_trailer) const;
 
   [[nodiscard]] std::span<const MovePathElem> elems() const {
@@ -108,7 +108,7 @@ class MovePath {
   }
   [[nodiscard]] int16_t start_x() const { return start_x_; }
   [[nodiscard]] int16_t start_y() const { return start_y_; }
-  // The last element that carries a position, or the start.
+  // The last element that carries a position, or the start
   [[nodiscard]] const MovePathElem* LastPositioned() const;
 
  private:

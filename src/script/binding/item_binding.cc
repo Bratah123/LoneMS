@@ -6,7 +6,7 @@
 #include <variant>
 
 #include "game/character/character_data.h"
-#include "game/character/inventory.h"
+#include "game/inventory/inventory.h"
 #include "game/item/item_slot.h"
 #include "script/binding/binding.h"
 #include "script/binding/item.h"
@@ -18,8 +18,8 @@ namespace lonems::script {
 
 namespace {
 
-using game::character::InventoryItem;
-using game::character::InventoryType;
+using game::inventory::InventoryItem;
+using game::inventory::InventoryType;
 
 constexpr int32_t kItemTypeDivisor = 1000000;
 

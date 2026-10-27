@@ -17,7 +17,7 @@ FuncKeyMap* LayoutFor(FuncKeyMappedMan& man, const uint8_t layout) {
     return &man.func_key_mapped;
   }
   const size_t beast_tamer_layout = layout - 1U;
-  if (beast_tamer_layout >= man.beast_tamer_func_key_mapped.size()) {
+  if (beast_tamer_layout >= kBeastTamerFuncKeyLayoutCount) {
     return nullptr;
   }
   return &man.beast_tamer_func_key_mapped[beast_tamer_layout];
@@ -116,12 +116,12 @@ KeyMappedRecords KeyMappedData::ToRecords(const bool beast_tamer) const {
   KeyMappedRecords records;
   AppendLayout(records.func_key_mapped, kFuncKeyMappedMainLayout,
                func_key_mapped_man.func_key_mapped);
+  const BeastTamerFuncKeyLayouts& layouts =
+      func_key_mapped_man.beast_tamer_func_key_mapped;
   if (beast_tamer) {
-    for (size_t layout = 0;
-         layout < func_key_mapped_man.beast_tamer_func_key_mapped.size();
-         ++layout) {
+    for (size_t layout = 0; layout < kBeastTamerFuncKeyLayoutCount; ++layout) {
       AppendLayout(records.func_key_mapped, static_cast<uint8_t>(layout + 1),
-                   func_key_mapped_man.beast_tamer_func_key_mapped[layout]);
+                   layouts[layout]);
     }
   }
   const QuickslotKeyMap& quickslot =

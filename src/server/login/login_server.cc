@@ -5,6 +5,7 @@
 #include <memory>
 #include <optional>
 #include <span>
+#include <variant>
 
 #include "account/account.h"
 #include "db/database.h"
@@ -25,17 +26,21 @@ LoginServer::LoginServer(net::IoContextPool& network_pool,
                          net::IoContextPool& game_pool, db::Database& database,
                          std::span<const world::World> worlds,
                          AccountSessions& sessions,
-                         MigrationRegistry& migrations)
+                         MigrationRegistry& migrations,
+                         world::party::PartyServices& parties)
     : game_context_(game_pool.Next()),
       database_(database),
       worlds_(worlds),
       sessions_(sessions),
       migrations_(migrations),
+      parties_(parties),
       sweep_timer_(game_context_),
-      tcp_server_("LoginServer", network_pool, game_context_, kLoginPort, *this,
-                  net::SocketOptions{.idle_timeout = kIdleTimeout,
-                                     .alive_interval = kAliveInterval,
-                                     .log_packets = kLogPackets}) {}
+      tcp_server_(
+          "LoginServer", network_pool, game_context_, kLoginPort, *this,
+          net::SocketOptions{.idle_timeout = kIdleTimeout,
+                             .alive_interval = kAliveInterval,
+                             .log_packets = kLogPackets,
+                             .log_quiet_packets = kLogMovementPackets}) {}
 
 void LoginServer::Start() {
   net::PacketHandlerRegistry<LoginServer>::Instance().LogRegistrations(
@@ -43,6 +48,8 @@ void LoginServer::Start() {
   tcp_server_.Start();
   ScheduleSweep();
 }
+
+void LoginServer::StopNetwork() { tcp_server_.Stop(); }
 
 void LoginServer::ScheduleSweep() {
   sweep_timer_.expires_after(kMigrationSweepInterval);
@@ -57,7 +64,10 @@ void LoginServer::ScheduleSweep() {
 
 bool LoginServer::TryClaimAccount(LoginClient& client,
                                   const uint32_t account_id) {
-  const std::optional<SessionId> session = sessions_.TryClaim(account_id);
+  std::optional<SessionId> session = sessions_.TryClaim(account_id);
+  if (!session && migrations_.AbandonUntaken(account_id)) {
+    session = sessions_.TryClaim(account_id);
+  }
   client.set_session(session);
   return session.has_value();
 }
@@ -83,6 +93,9 @@ void LoginServer::OnPacket(net::ClientSocket& socket, net::InPacket& packet) {
 
 void LoginServer::OnClose(net::ClientSocket& socket) {
   if (const auto client = clients_.Detach(socket)) {
+    if (const auto* migrating = std::get_if<LoginMigrating>(&client->state())) {
+      migrations_.OnIssuerClosed(migrating->character_id, migrating->session);
+    }
     ReleaseAccount(*client);
   }
   util::LogInfo("[{}] {} disconnected.", tcp_server_.name(), socket.address());

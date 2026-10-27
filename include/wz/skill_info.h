@@ -317,7 +317,7 @@ class SkillEntry {
  public:
   [[nodiscard]] int32_t skill_id() const { return skill_id_; }
   [[nodiscard]] int32_t max_level() const { return max_level_; }
-  // Levels with data: max_level, plus 4 for combatOrders formula skills.
+  // Levels with data: max_level, plus 4 for combatOrders formula skills
   [[nodiscard]] int32_t level_count() const { return level_count_; }
   [[nodiscard]] bool combat_orders() const { return combat_orders_; }
   [[nodiscard]] int32_t master_level() const { return master_level_; }
@@ -332,7 +332,7 @@ class SkillEntry {
     return slots_[static_cast<size_t>(field)] != kNoSkillFieldSlot;
   }
 
-  // Invalid (all fields 0) outside 1..level_count.
+  // Invalid (all fields 0) outside 1..level_count
   [[nodiscard]] SkillLevelData GetLevelData(int32_t level) const {
     if (level < 1 || level > level_count_) {
       return {};
@@ -416,7 +416,7 @@ struct SkillInfoStats {
   F(info, "info")
 
 // Skill.wz/MobSkill.img/<id>/level/<n>. `summons` are the numbered int
-// children (mob ids). Rarer boss keys are read from `property`.
+// children (mob ids). Rarer boss keys are read from `property`
 struct MobSkillLevelData {
 #define LONEMS_MOB_SKILL_DECLARE(accessor, key) int32_t accessor = 0;
   LONEMS_MOB_SKILL_LEVEL_INTS(LONEMS_MOB_SKILL_DECLARE)
@@ -433,7 +433,7 @@ struct MobSkillLevelData {
 class MobSkillEntry {
  public:
   [[nodiscard]] int32_t skill_id() const { return skill_id_; }
-  // Levels start at 1. Returns nullptr past the last one.
+  // Levels start at 1. Returns nullptr past the last one
   [[nodiscard]] const MobSkillLevelData* GetLevelData(int32_t level) const;
   [[nodiscard]] std::span<const MobSkillLevelData> levels() const {
     return levels_;

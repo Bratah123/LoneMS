@@ -6,7 +6,7 @@
 
 namespace lonems::game::character {
 
-// AvatarData::Decode 0x9D2270: Zero jobs carry a second AvatarLook.
+// AvatarData::Decode 0x9D2270: Zero jobs carry a second AvatarLook
 void AvatarData::Encode(net::OutPacket& packet) const {
   character_stat.Encode(packet);
   avatar_look.Encode(packet);

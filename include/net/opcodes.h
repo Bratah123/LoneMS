@@ -115,7 +115,7 @@ enum class Client : int32_t {
   kUserRequestPvPStatus = 98,
   // sub_7CE050 0x7CE050
   kUserMigrateToPveRequest = 99,
-  // CVecCtrlUser::EndUpdateActive 0x16108E0, value from a live client log.
+  // CVecCtrlUser::EndUpdateActive 0x16108E0, value from a live client log
   kUserMove = 100,
   // CUserLocal::HandleXKeyDown 0x14CF480
   kUserSitRequest = 102,
@@ -1110,10 +1110,10 @@ enum class Client : int32_t {
   kInvitePartyMatch = 698,
   // CWvsContext::SendCancelPartyWanted 0x1723630
   kCancelInvitePartyMatch = 699,
-  // sub_17236A0 0x17236A0
-  kUnknown700 = 700,
-  // sub_1723710 0x1723710
-  kUnknownTabPartySearch701 = 701,
+  // CUIPartyInvitation sub_1143AA0 -> sender 0x17236A0
+  kPartyMemberCandidateRequest = 700,
+  // TabPartySearch::ResetInfo 0x114C250 -> sender 0x1723710
+  kPartyCandidateRequest = 701,
   // sub_1723780 0x1723780
   kUnknown702 = 702,
   // sub_17237F0 0x17237F0
@@ -1127,7 +1127,7 @@ enum class Client : int32_t {
   // sub_149BDE0 0x149BDE0
   kUnknownUserLocal708 = 708,
   // CUIQuickMove::SelectQuickMove 0x11AC690
-  kUnknown710 = 710,
+  kMakeEnterFieldPacketForQuickMove = 710,
   // CRuneStoneMgrForClient::FindRuneStone 0xC3B140
   kRuneStoneUseReq = 711,
   // CRuneStoneMgrForClient::KeyInput 0xC3A700
@@ -2139,10 +2139,10 @@ enum class Server : int32_t {
   kUnknownMap369 = 369,
   // CMapLoadable::OnClearBackEffect 0xA5B890
   kClearBackEffect = 370,
-  // sub_7AD890 0x7AD890
-  kUnknownField371 = 371,
-  // sub_7ADC80 0x7ADC80
-  kUnknownField372 = 372,
+  // CField::OnTransferFieldReqIgnored 0x7AD890
+  kTransferFieldReqIgnored = 371,
+  // CField::OnTransferChannelReqIgnored 0x7ADC80
+  kTransferChannelReqIgnored = 372,
   // sub_7AE040 0x7AE040
   kUnknownField373 = 373,
   // sub_782560 0x782560
@@ -2265,9 +2265,9 @@ enum class Server : int32_t {
   kUserEnterField = 438,
   // CUserPool::OnUserLeaveField 0x155DDD0
   kUserLeaveField = 439,
-  // sub_145FB80 0x145FB80
-  kUnknownUser440 = 440,
-  // sub_145FB80 0x145FB80
+  // CUser::OnChat 0x145FB80 (KMST LP_UserChat 440)
+  kUserChat = 440,
+  // CUser::OnChat 0x145FB80 with a name, sent for a user not in the pool
   kUnknownUser441 = 441,
   // CUser::OnADBoard 0x1433F50
   kUserADBoard = 442,
@@ -2451,8 +2451,8 @@ enum class Server : int32_t {
   kUserSetActivePortableChair = 548,
   // sub_15689A0 0x15689A0
   kUserAvatarModified = 549,
-  // CUser::OnEffect 0x14659E0
-  kUserEffect = 550,
+  // CUser::OnEffect 0x14659E0 (KMST LP_UserEffectRemote)
+  kUserEffectRemote = 550,
   // sub_1568E20 0x1568E20
   kUserTemporaryStatSet = 551,
   // sub_1568320 0x1568320
@@ -2505,8 +2505,8 @@ enum class Server : int32_t {
   kUserEmotion576 = 576,
   // CUser::OnAndroidEmotion 0x14199A0
   kUserAndroidEmotion = 577,
-  // CUser::OnEffect 0x14659E0
-  kUserEffect578 = 578,
+  // CUser::OnEffect 0x14659E0 (KMST LP_UserEffectLocal)
+  kUserEffectLocal = 578,
   // CUserLocal::OnTeleport 0x14D60F0
   kUserTeleport = 579,
   // sub_14ABCB0 0x14ABCB0
@@ -2573,7 +2573,7 @@ enum class Server : int32_t {
   kUserOpenSkillGuide = 612,
   // sub_14AE6E0 0x14AE6E0
   kUserNoticeMsg = 613,
-  // sub_14CCC70 0x14CCC70
+  // CUserLocal::OnChatMsg 0x14CCC70 (KMST LP_UserChatMsg)
   kUserChatMsg = 614,
   // CUserLocal::OnSetUtilDlg 0x14AE820
   kUserSetUtilDlg = 615,

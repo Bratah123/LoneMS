@@ -42,6 +42,20 @@ std::optional<int32_t> ToInt32(const double value) {
   return static_cast<int32_t>(value);
 }
 
+// Bounds the C++ copy of a list, which the VM memory cap does not cover
+constexpr int kMaxStringListLength = 1024;
+
+// A Luau number holds every integer up to 2^53 exactly
+constexpr double kMaxExactInteger = 9'007'199'254'740'992.0;
+
+std::optional<int64_t> ToInt64(const double value) {
+  if (!std::isfinite(value) || std::trunc(value) != value ||
+      value < -kMaxExactInteger || value > kMaxExactInteger) {
+    return std::nullopt;
+  }
+  return static_cast<int64_t>(value);
+}
+
 }  // namespace
 
 std::vector<ScriptClass*>& ScriptClasses() {
@@ -122,6 +136,24 @@ int32_t ScriptArgs::OptInt(const int index, const int32_t fallback) const {
   return CheckInt(index);
 }
 
+int64_t ScriptArgs::CheckInt64(const int index) const {
+  const std::optional<int64_t> value =
+      ToInt64(luaL_checknumber(state_, StackIndex(index)));
+  if (!value) {
+    luaL_argerror(state_, StackIndex(index), "integer expected");
+  }
+  return *value;
+}
+
+bool ScriptArgs::OptBool(const int index, const bool fallback) const {
+  const int stack_index = StackIndex(index);
+  if (lua_isnoneornil(state_, stack_index)) {
+    return fallback;
+  }
+  luaL_checktype(state_, stack_index, LUA_TBOOLEAN);
+  return lua_toboolean(state_, stack_index) != 0;
+}
+
 std::string_view ScriptArgs::CheckString(const int index) const {
   size_t length = 0;
   const char* text = luaL_checklstring(state_, StackIndex(index), &length);
@@ -140,6 +172,9 @@ std::vector<std::string_view> ScriptArgs::CheckStringList(
   const int stack_index = StackIndex(index);
   luaL_checktype(state_, stack_index, LUA_TTABLE);
   const int count = lua_objlen(state_, stack_index);
+  if (count > kMaxStringListLength) {
+    luaL_argerror(state_, stack_index, "list is too long");
+  }
   std::vector<std::string_view> values;
   values.reserve(static_cast<size_t>(count));
   for (int i = 1; i <= count; ++i) {

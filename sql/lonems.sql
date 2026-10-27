@@ -15,7 +15,7 @@ CREATE TABLE schema_version (
   CONSTRAINT schema_version_single_row CHECK (id = 1)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
-INSERT INTO schema_version (id, version) VALUES (1, 13);
+INSERT INTO schema_version (id, version) VALUES (1, 15);
 
 CREATE TABLE accounts (
   id INT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -793,6 +793,14 @@ CREATE TABLE event_name_tags (
   CONSTRAINT event_name_tags_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
+CREATE TABLE wish_items (
+  character_id INT UNSIGNED NOT NULL,
+  slot TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  commodity_sn INT NOT NULL DEFAULT 0,
+  PRIMARY KEY (character_id, slot),
+  CONSTRAINT wish_items_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
 CREATE TABLE func_key_mapped (
   character_id INT UNSIGNED NOT NULL,
   layout TINYINT UNSIGNED NOT NULL DEFAULT 0,
@@ -829,4 +837,24 @@ CREATE TABLE pet_consume_items (
   item_id INT NOT NULL DEFAULT 0,
   PRIMARY KEY (character_id, consume_type),
   CONSTRAINT pet_consume_items_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE parties (
+  world_id TINYINT UNSIGNED NOT NULL,
+  id INT UNSIGNED NOT NULL,
+  leader_id INT UNSIGNED NOT NULL DEFAULT 0,
+  appliable TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  name VARBINARY(64) NOT NULL DEFAULT '',
+  PRIMARY KEY (world_id, id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE party_members (
+  character_id INT UNSIGNED NOT NULL,
+  world_id TINYINT UNSIGNED NOT NULL,
+  party_id INT UNSIGNED NOT NULL,
+  slot TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  PRIMARY KEY (character_id),
+  UNIQUE KEY party_members_slot (world_id, party_id, slot),
+  CONSTRAINT party_members_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE,
+  CONSTRAINT party_members_party FOREIGN KEY (world_id, party_id) REFERENCES parties (world_id, id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;

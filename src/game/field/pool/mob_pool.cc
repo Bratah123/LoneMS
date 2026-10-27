@@ -6,7 +6,7 @@
 #include "game/field/object_slots.h"
 #include "game/field/pool/user_pool.h"
 #include "game/mob/mob.h"
-#include "net/packets/mob_pool_packet.h"
+#include "net/packets/field/mob_pool_packet.h"
 #include "user/user.h"
 #include "wz/field_info.h"
 #include "wz/mob_info.h"
@@ -15,7 +15,7 @@ namespace lonems::game::field {
 
 namespace {
 
-// Map.wz mobTime 0 respawns quickly. The interval is inferred, not traced.
+// Map.wz mobTime 0 respawns quickly. The interval is inferred, not traced
 constexpr std::chrono::milliseconds kQuickRegenDelay{5000};
 
 std::chrono::milliseconds RegenDelay(const int32_t mob_time) {

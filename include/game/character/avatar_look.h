@@ -9,15 +9,15 @@
 
 namespace lonems::game::character {
 
-// AvatarLook_Decode 0x6B5010: 66 body parts per equip array, 0 is the hair.
+// AvatarLook_Decode 0x6B5010: 66 body parts per equip array, 0 is the hair
 inline constexpr size_t kBodyPartCount = 66;
-// AvatarLook +561: DecodeBuffer of 12 bytes, three pet item ids.
+// AvatarLook +561: DecodeBuffer of 12 bytes, three pet item ids
 inline constexpr size_t kAvatarPetCount = 3;
-// AvatarLook +573: third (u8, u32) list, item body parts 5000-5002.
+// AvatarLook +573: third (u8, u32) list, item body parts 5000-5002
 inline constexpr size_t kTotemCount = 3;
-// sub_6BEEE0 (AvatarLook from CharacterData): body part 11 is the weapon.
+// sub_6BEEE0 (AvatarLook from CharacterData): body part 11 is the weapon
 inline constexpr size_t kWeaponBodyPart = 11;
-// sub_6BEEE0: body part 10 is the sub weapon (shield).
+// sub_6BEEE0: body part 10 is the sub weapon (shield)
 inline constexpr size_t kSubWeaponBodyPart = 10;
 
 struct AvatarLook {

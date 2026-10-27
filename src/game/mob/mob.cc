@@ -13,11 +13,11 @@ namespace lonems::game::mob {
 
 namespace {
 
-// CMob::Init sub_AE3090 reads one more u8 after the move action for these.
+// CMob::Init sub_AE3090 reads one more u8 after the move action for these
 constexpr std::array<int32_t, 3> kExtraMoveActionTemplates = {8910000, 8910100,
                                                               9990033};
 
-// CMob::Init move action is (action << 1) | facing. Stand is action 2.
+// CMob::Init move action is (action << 1) | facing. Stand is action 2
 constexpr uint8_t kMobStandAction = 2;
 
 uint8_t StandMoveAction(const bool flip) {

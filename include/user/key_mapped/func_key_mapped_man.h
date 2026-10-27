@@ -4,18 +4,19 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 
 #include "net/packet.h"
 
 namespace lonems::user {
 
-// SHORTCUT_NO: the keys of CFuncKeyMappedMan m_aFuncKeyMapped.
+// SHORTCUT_NO: the keys of CFuncKeyMappedMan m_aFuncKeyMapped
 inline constexpr size_t kShortcutNo = 89;
 
-// sub_8BA830 0x8BA830: Beast Tamer layouts at CFuncKeyMappedMan+1140.
+// sub_8BA830 0x8BA830: Beast Tamer layouts at CFuncKeyMappedMan+1140
 inline constexpr size_t kBeastTamerFuncKeyLayoutCount = 5;
 
-// CLogin m_nKeySettingType picks a default layout. Any other value is basic.
+// CLogin m_nKeySettingType picks a default layout. Any other value is basic
 enum class KeySettingType : int32_t {
   kBasic = 0,
   kSecondary = 1,
@@ -23,7 +24,7 @@ enum class KeySettingType : int32_t {
 
 [[nodiscard]] KeySettingType ToKeySettingType(int32_t value);
 
-// FUNCKEY_MAPPED nType. Descriptive names, the KMST PDB has no enum.
+// FUNCKEY_MAPPED nType. Descriptive names, the KMST PDB has no enum
 enum class FuncKeyType : uint8_t {
   kNone = 0,
   kSkill = 1,
@@ -36,7 +37,7 @@ enum class FuncKeyType : uint8_t {
   kMacro = 8,
 };
 
-// FUNCKEY_MAPPED: nType and nID, five packed bytes.
+// FUNCKEY_MAPPED: nType and nID, five packed bytes
 struct FuncKeyMapped {
   FuncKeyType type = FuncKeyType::kNone;
   int32_t id = 0;
@@ -51,16 +52,16 @@ struct FuncKeyMapped {
 
 using FuncKeyMap = std::array<FuncKeyMapped, kShortcutNo>;
 
-// CFuncKeyMappedMan::DefaultFuncKeyMap 0x8BA790, the table at 0x1DFF2E8.
+// CFuncKeyMappedMan::DefaultFuncKeyMap 0x8BA790, the table at 0x1DFF2E8
 [[nodiscard]] const FuncKeyMap& DefaultFuncKeyMap(KeySettingType type);
 
-// CFuncKeyMappedMan::OnInit 0x8BB230 u8. Nonzero loads the client default.
+// CFuncKeyMappedMan::OnInit 0x8BB230 u8. Nonzero loads the client default
 enum class FuncKeyMappedInitType : uint8_t {
   kMapped = 0,
   kDefault = 1,
 };
 
-// CP 346 first u32 (SaveFuncKeyMap, ChangePetConsume*ItemID).
+// CP 346 first u32 (SaveFuncKeyMap, ChangePetConsume*ItemID)
 enum class FuncKeyMappedModifiedType : int32_t {
   kFuncKeyMapped = 0,
   kPetConsumeItem = 1,
@@ -68,25 +69,53 @@ enum class FuncKeyMappedModifiedType : int32_t {
   kPetConsumeAllCureItem = 3,
 };
 
-// CFuncKeyMappedMan: the key map and the pet potion items of one character.
+// The five Beast Tamer layouts, allocated only once one is written
+class BeastTamerFuncKeyLayouts {
+ public:
+  using Layouts = std::array<FuncKeyMap, kBeastTamerFuncKeyLayoutCount>;
+
+  BeastTamerFuncKeyLayouts() = default;
+  BeastTamerFuncKeyLayouts(const BeastTamerFuncKeyLayouts& other);
+  BeastTamerFuncKeyLayouts& operator=(const BeastTamerFuncKeyLayouts& other);
+  BeastTamerFuncKeyLayouts(BeastTamerFuncKeyLayouts&&) noexcept = default;
+  BeastTamerFuncKeyLayouts& operator=(BeastTamerFuncKeyLayouts&&) noexcept =
+      default;
+  ~BeastTamerFuncKeyLayouts() = default;
+
+  [[nodiscard]] bool allocated() const { return layouts_ != nullptr; }
+  // An unallocated layout reads as empty keys
+  [[nodiscard]] const FuncKeyMap& operator[](size_t layout) const;
+  [[nodiscard]] FuncKeyMap& operator[](size_t layout);
+  void Fill(const FuncKeyMap& map);
+  void Release() { layouts_.reset(); }
+
+  friend bool operator==(const BeastTamerFuncKeyLayouts& left,
+                         const BeastTamerFuncKeyLayouts& right);
+
+ private:
+  Layouts& Allocate();
+
+  std::unique_ptr<Layouts> layouts_;
+};
+
+// CFuncKeyMappedMan: the key map and the pet potion items of one character
 struct FuncKeyMappedMan {
   FuncKeyMap func_key_mapped{};
-  std::array<FuncKeyMap, kBeastTamerFuncKeyLayoutCount>
-      beast_tamer_func_key_mapped{};
+  BeastTamerFuncKeyLayouts beast_tamer_func_key_mapped;
   int32_t pet_consume_item_id = 0;
   int32_t pet_consume_mp_item_id = 0;
   int32_t pet_consume_all_cure_item_id = 0;
 
-  // sub_8BA830 0x8BA830 fills every Beast Tamer layout with the default.
+  // sub_8BA830 0x8BA830 fills every Beast Tamer layout with the default
   [[nodiscard]] static FuncKeyMappedMan Default(KeySettingType type);
 
-  // CFuncKeyMappedMan::OnInit 0x8BB230 after the u8. Beast Tamers read 5.
+  // CFuncKeyMappedMan::OnInit 0x8BB230 after the u8. Beast Tamers read 5
   void EncodeFuncKeyMapped(net::OutPacket& packet, bool beast_tamer) const;
 
-  // CFuncKeyMappedMan::SaveFuncKeyMap 0x8BAE50, one changed key.
+  // CFuncKeyMappedMan::SaveFuncKeyMap 0x8BAE50, one changed key
   void SetFuncKeyMapped(size_t key, const FuncKeyMapped& mapped,
                         bool beast_tamer);
-  // CFuncKeyMappedMan::ChangePetConsume*ItemID 0x8BAAA0, 0x8BAB40, 0x8BABE0.
+  // CFuncKeyMappedMan::ChangePetConsume*ItemID 0x8BAAA0, 0x8BAB40, 0x8BABE0
   [[nodiscard]] bool SetPetConsumeItemId(FuncKeyMappedModifiedType type,
                                          int32_t item_id);
 

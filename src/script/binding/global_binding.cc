@@ -1,10 +1,20 @@
+#include <cstddef>
+#include <string_view>
+
 #include "script/binding/binding.h"
 #include "util/log.h"
 
 namespace lonems::script {
 
+namespace {
+
+constexpr size_t kMaxLogLength = 1024;
+
+}  // namespace
+
 LONEMS_SCRIPT_FUNCTION(log, "(message: string) -> ()") {
-  util::LogInfo("[Script] {}", args.CheckString(1));
+  const std::string_view message = args.CheckString(1);
+  util::LogInfo("[Script] {}", message.substr(0, kMaxLogLength));
   return ScriptArgs::Return();
 }
 

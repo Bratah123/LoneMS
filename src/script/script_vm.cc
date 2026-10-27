@@ -147,7 +147,7 @@ void* ScriptVm::Allocate(void* user_data, void* block, const size_t old_size,
   return resized;
 }
 
-// Only safepoints outside the GC may raise. The clock is read every 64th call.
+// Only safepoints outside the GC may raise. The clock is read every 64th call
 void ScriptVm::Interrupt(lua_State* state, const int gc) {
   if (gc >= 0) {
     return;

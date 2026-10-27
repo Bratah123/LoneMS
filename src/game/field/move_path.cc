@@ -25,7 +25,7 @@ enum class ElemFields : uint8_t {
 
 using Mpa = MovePathAttribute;
 
-// CMovePathCommon::Encode 0xB37EB0 attr groups (v162 values).
+// CMovePathCommon::Encode 0xB37EB0 attr groups (v162 values)
 constexpr std::array kNormalAttrs = {Mpa::kNormal,
                                      Mpa::kHangOnBack,
                                      Mpa::kFallDown,
@@ -59,13 +59,13 @@ constexpr std::array kFallStartNormalAttrs = {Mpa::kFallDown, Mpa::kDragDown};
 constexpr std::array kFallStartJumpAttrs = {Mpa::kMobToss,
                                             Mpa::kMobTossSlowDown};
 
-// CMovePath::Decode 0xB38990 action only attrs 28-49 and 55-58.
-bool IsActionOnly(const Mpa attr) {
+// CMovePath::Decode 0xB38990 action only attrs 28-49 and 55-58
+constexpr bool IsActionOnly(const Mpa attr) {
   return (attr >= Mpa::kUnknown28 && attr <= Mpa::kUnknown49) ||
          (attr >= Mpa::kStarPlanetRidingBooster && attr <= Mpa::kMobLadder);
 }
 
-ElemFields FieldsOf(const Mpa attr) {
+constexpr ElemFields ComputeFieldsOf(const Mpa attr) {
   if (std::ranges::contains(kNormalAttrs, attr)) {
     return ElemFields::kNormal;
   }
@@ -89,6 +89,24 @@ ElemFields FieldsOf(const Mpa attr) {
       break;
   }
   return IsActionOnly(attr) ? ElemFields::kActionOnly : ElemFields::kNone;
+}
+
+constexpr size_t kAttrValueCount = 256;
+
+constexpr std::array<ElemFields, kAttrValueCount> MakeElemFieldsTable() {
+  std::array<ElemFields, kAttrValueCount> table{};
+  for (size_t value = 0; value < table.size(); ++value) {
+    table[value] = ComputeFieldsOf(static_cast<Mpa>(value));
+  }
+  return table;
+}
+
+// One load per element on the hottest packet instead of scanning the groups
+constexpr std::array<ElemFields, kAttrValueCount> kElemFields =
+    MakeElemFieldsTable();
+
+ElemFields FieldsOf(const Mpa attr) {
+  return kElemFields[static_cast<uint8_t>(attr)];
 }
 
 bool HasPosition(const ElemFields fields) {

@@ -57,7 +57,7 @@ class WzProperty {
   [[nodiscard]] WzProperty parent() const;
 
   [[nodiscard]] WzProperty operator[](std::string_view child_name) const;
-  // Slash-separated path relative to this node. ".." moves to the parent.
+  // Slash-separated path relative to this node. ".." moves to the parent
   [[nodiscard]] WzProperty Resolve(std::string_view path) const;
 
   [[nodiscard]] int32_t GetInt(int32_t fallback = 0) const;
@@ -105,7 +105,7 @@ enum class WzCacheResult : uint8_t { kLoaded, kBaked };
 class WzPackage {
  public:
   // Loads cache_dir/<name>.bin, re-baking it from source_dir/<name>/*.xml
-  // when it is missing, corrupt, or older than the XML. Throws on failure.
+  // when it is missing, corrupt, or older than the XML. Throws on failure
   static WzPackage Open(const std::filesystem::path& source_dir,
                         const std::filesystem::path& cache_dir,
                         std::string_view name);

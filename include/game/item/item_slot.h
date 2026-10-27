@@ -12,20 +12,20 @@
 
 namespace lonems::game::item {
 
-// GW_ItemSlotBase::CreateItem 0x6BEB90: the type byte before every item.
+// GW_ItemSlotBase::CreateItem 0x6BEB90: the type byte before every item
 enum class ItemSlotType : uint8_t {
   kEquip = 1,
   kBundle = 2,
   kPet = 3,
 };
 
-// GW_ItemSlotEquip / GW_ItemSlotBundle sTitle and GW_ItemSlotPet sPetName.
+// GW_ItemSlotEquip / GW_ItemSlotBundle sTitle and GW_ItemSlotPet sPetName
 inline constexpr size_t kItemTitleLength = 13;
-// GW_ItemSlotEquip RawDecode 0x6C98C0: seven u16 potential option lines.
+// GW_ItemSlotEquip RawDecode 0x6C98C0: seven u16 potential option lines
 inline constexpr size_t kEquipOptionCount = 7;
-// RawDecode 0x6C98C0: three u16 sockets after the socket state.
+// RawDecode 0x6C98C0: three u16 sockets after the socket state
 inline constexpr size_t kEquipSocketCount = 3;
-// GW_CashItemOption::Decode 0x6B4A40: three u32 anOption.
+// GW_CashItemOption::Decode 0x6B4A40: three u32 anOption
 inline constexpr size_t kCashItemOptionCount = 3;
 
 struct ItemSlotBase {
@@ -158,7 +158,7 @@ using ItemSlot = std::variant<ItemSlotEquip, ItemSlotBundle, ItemSlotPet>;
 [[nodiscard]] const ItemSlotBase& Base(const ItemSlot& item);
 [[nodiscard]] ItemSlotType Type(const ItemSlot& item);
 
-// GW_ItemSlotBase::Decode 0x6C1670: type byte, then the type's RawDecode.
+// GW_ItemSlotBase::Decode 0x6C1670: type byte, then the type's RawDecode
 void Encode(net::OutPacket& packet, const ItemSlot& item);
 [[nodiscard]] std::optional<ItemSlot> Decode(net::InPacket& packet);
 

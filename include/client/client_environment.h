@@ -9,7 +9,7 @@
 
 namespace lonems::client {
 
-// CWvsApp::SendCE 0x1656EC0 maps get_screen_width/height to this byte.
+// CWvsApp::SendCE 0x1656EC0 maps get_screen_width/height to this byte
 enum class ResolutionMode : uint8_t {
   k800x600 = 0,
   k1024x768 = 1,

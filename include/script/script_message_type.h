@@ -5,7 +5,7 @@
 
 namespace lonems::script {
 
-// CScriptMan::OnScriptMessage 0xC4B230 switch. v162.4 values, not KMST SM_*.
+// CScriptMan::OnScriptMessage 0xC4B230 switch. v162.4 values, not KMST SM_*
 enum class ScriptMessageType : uint8_t {
   kSay = 0,
   kAskYesNo = 2,
@@ -15,7 +15,7 @@ enum class ScriptMessageType : uint8_t {
   kAskAccept = 16,
 };
 
-// KessokuMS Param bits. v162.4 OnSay 0xC44010 reads 0x4 and 0x20 only.
+// Param bits of v176 servers. v162.4 OnSay 0xC44010 reads 0x4 and 0x20 only
 enum class DialogParam : uint8_t {
   kNone = 0,
   kNoEsc = 0x01,

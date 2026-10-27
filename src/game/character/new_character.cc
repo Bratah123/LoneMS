@@ -15,8 +15,8 @@
 
 #include "db/character_repository.h"
 #include "game/character/character_data.h"
-#include "game/character/inventory.h"
 #include "game/character/job.h"
+#include "game/inventory/inventory.h"
 #include "game/item/body_part.h"
 #include "game/item/item_slot.h"
 #include "net/packet.h"
@@ -29,12 +29,12 @@ namespace lonems::game::character {
 
 namespace {
 
-// sub_A1CB20 (race select): the sub job CLogin+1184 gets for these races.
+// sub_A1CB20 (race select): the sub job CLogin+1184 gets for these races
 constexpr int16_t kSubJobDualBlade = 1;
 constexpr int16_t kSubJobCannoneer = 2;
 constexpr int16_t kSubJobJett = 10;
 constexpr int16_t kSubJobNone = 0;
-// sub_9D6420: race 8 reads MakeCharInfo/000_1, the others %03d of the job.
+// sub_9D6420: race 8 reads MakeCharInfo/000_1, the others %03d of the job
 constexpr std::string_view kDualBladeMakeCharKey = "000_1";
 constexpr std::string_view kMaleSelection = "male";
 constexpr std::string_view kFemaleSelection = "female";
@@ -44,10 +44,10 @@ constexpr std::array<Race, 12> kSkinInSecondListRaces = {
     Race::kResistance, Race::kNormal,   Race::kCygnus, Race::kPhantom,
     Race::kDual,       Race::kLuminous, Race::kKaiser, Race::kAngelicBurster,
     Race::kCannon,     Race::kZero,     Race::kHidden, Race::kBeastTamer};
-// ...and a hair colour (hair = value + 10 * (hair / 10)) for these.
+// ...and a hair colour (hair = value + 10 * (hair / 10)) for these
 constexpr std::array<Race, 4> kHairColourInSecondListRaces = {
     Race::kMichael, Race::kXenon, Race::kHayato, Race::kKanna};
-// sub_9CE030: a small value in list 3 is a skin for these races.
+// sub_9CE030: a small value in list 3 is a skin for these races
 constexpr std::array<Race, 8> kSkinInThirdListRaces = {
     Race::kResistance, Race::kNormal, Race::kAran,   Race::kEvan,
     Race::kMichael,    Race::kXenon,  Race::kHayato, Race::kKanna};
@@ -58,7 +58,7 @@ constexpr int32_t kFaceCategory = 2;
 constexpr int32_t kHairCategory = 3;
 constexpr int32_t kHairColourDivisor = 10;
 
-// get_weapon_type 0x581EA0: table 0x1DFE348, entries 1 to 31.
+// get_weapon_type 0x581EA0: table 0x1DFE348, entries 1 to 31
 constexpr std::array<item::WeaponType, 31> kWeaponTypes = {
     item::WeaponType::kOhSword,
     item::WeaponType::kOhAxe,
@@ -97,7 +97,7 @@ constexpr int32_t kWeaponCategoryDivisor = 100000;
 constexpr int32_t kOneHandedWeaponGroup = 16;
 constexpr int32_t kTwoHandedWeaponGroup = 17;
 // get_gender_from_id 0x581F00: items 254xxxx are gendered like equips, and
-// 119xxxx / 168xxxx never are.
+// 119xxxx / 168xxxx never are
 constexpr int32_t kGenderedNonEquipCategory = 254;
 constexpr int32_t kItemGenderDivisor = 1000;
 constexpr int32_t kItemGenderModulo = 10;
@@ -106,7 +106,7 @@ constexpr int32_t kSkinBodyItemBase = 2000;
 constexpr int32_t kSkinHeadItemBase = 12000;
 constexpr std::string_view kMakeCharInfoInfo = "info";
 constexpr std::string_view kMakeCharInfoHairColours = "color";
-// Henesys until the beginner tutorial fields have scripts.
+// Henesys until the beginner tutorial fields have scripts
 constexpr uint32_t kNewCharacterFieldId = 100000000;
 constexpr uint64_t kNewCharacterSaveSeq = 1;
 
@@ -117,7 +117,7 @@ bool RaceIn(const int32_t race, const std::span<const Race> races) {
 
 bool IsEquipItem(const int32_t item_id) {
   return item_id / kItemTypeDivisor ==
-         static_cast<int32_t>(InventoryType::kEquip);
+         static_cast<int32_t>(inventory::InventoryType::kEquip);
 }
 
 int16_t SubJobForRace(const int32_t race) {
@@ -140,7 +140,7 @@ std::string MakeCharKey(const int32_t race, const Job job) {
   return std::format("{:03}", JobId(job));
 }
 
-// MakeCharInfo/3002 has male0 / male1 presets, the rest just male / female.
+// MakeCharInfo/3002 has male0 / male1 presets, the rest just male / female
 bool IsSelectionForGender(const std::string_view name, const Gender gender) {
   const std::string_view prefix =
       gender == Gender::kMale ? kMaleSelection : kFemaleSelection;
@@ -175,7 +175,7 @@ wz::WzProperty EtcImage(const std::string_view image) {
   return etc_wz != nullptr ? etc_wz->root()[image] : wz::WzProperty();
 }
 
-// Etc/ForbiddenName.img, read by CCurseProcess::LoadForbiddenName.
+// Etc/ForbiddenName.img, read by CCurseProcess::LoadForbiddenName
 bool IsForbiddenName(const std::string_view name) {
   const std::string lower = Lowercase(name);
   const wz::WzProperty words = EtcImage("ForbiddenName.img");
@@ -188,7 +188,7 @@ bool IsForbiddenName(const std::string_view name) {
   return false;
 }
 
-// The lists of one MakeCharInfo/<key>/<gender>, by their numeric names.
+// The lists of one MakeCharInfo/<key>/<gender>, by their numeric names
 size_t CategoryCount(wz::WzProperty selection) {
   size_t count = 0;
   for (const wz::WzProperty category : selection) {
@@ -199,7 +199,7 @@ size_t CategoryCount(wz::WzProperty selection) {
   return count;
 }
 
-// A hair list also allows every colour under its "color" node.
+// A hair list also allows every colour under its "color" node
 bool CategoryAllows(wz::WzProperty selection, const size_t index,
                     const int32_t value) {
   for (const wz::WzProperty entry : selection[std::format("{}", index)]) {
@@ -611,7 +611,8 @@ CharacterData MakeNewCharacter(const NewCharacterPlan& plan,
   row.created_at = now_unix_millis;
   row.save_seq = kNewCharacterSaveSeq;
   CharacterData data = CharacterData::FromRows(row, {}, {}, {}, {}, 0);
-  Inventory& equipped = data.mutable_inventory(InventoryType::kEquip);
+  inventory::Inventory& equipped =
+      data.mutable_inventory(inventory::InventoryType::kEquip);
   int64_t sn = first_sn;
   for (const NewCharacterEquip& equip :
        std::span(plan.equips).first(plan.equip_count)) {

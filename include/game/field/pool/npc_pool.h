@@ -11,7 +11,7 @@
 
 namespace lonems::game::field {
 
-// Client CNpcPool. NPCs come from the template once and never respawn.
+// Client CNpcPool. NPCs come from the template once and never respawn
 class NpcPool {
  public:
   void SpawnFromTemplate(const wz::FieldTemplate& field_template);
@@ -23,11 +23,17 @@ class NpcPool {
     return npcs_.Find(object_id);
   }
 
-  // Sends every NPC to a user who just entered.
+  // A Quick Move NPC at the owner's position. The owner controls it
+  npc::Npc& SpawnForOwner(int32_t template_id,
+                          const user::FieldPosition& position, uint32_t owner);
+  [[nodiscard]] const npc::Npc* FindOwned(int32_t template_id,
+                                          uint32_t owner) const;
+
+  // Sends every NPC the user can see to a user who just entered
   void SendEnterField(const user::User& user) const;
-  // Hands uncontrolled NPCs to the user.
+  // Hands uncontrolled NPCs to the user
   void OnUserEnter(const user::User& user);
-  // Moves the user's NPCs to another user of the pool, or clears them.
+  // Erases the user's own NPCs and moves the shared ones it controlled
   void OnUserLeave(const user::User& user, const UserPool& users);
 
  private:

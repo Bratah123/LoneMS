@@ -11,7 +11,7 @@ namespace lonems::user {
 
 namespace {
 
-// Table 0x1E01AC8: the key codes of the 28 slots for each key setting.
+// Table 0x1E01AC8: the key codes of the 28 slots for each key setting
 constexpr std::array<QuickslotKeyMap, 2> kDefaultQuickslotKeyMaps = {{
     {42, 82, 71, 73, 29, 83, 79, 81, 2,  3,  4,  5,  16, 17,
      18, 19, 6,  7,  8,  9,  20, 30, 31, 32, 10, 11, 33, 34},

@@ -7,7 +7,7 @@
 
 namespace lonems::server {
 
-// CUserLocal::UpdatePassiveSkillData 0x152C360 sends it unless bDontSend.
+// CUserLocal::UpdatePassiveSkillData 0x152C360 sends it unless bDontSend
 LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kPassiveskillInfoUpdate) {
   user::PassiveSkillInfoUpdate update;
   update.update_time = packet.Decode4();

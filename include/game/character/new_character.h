@@ -22,7 +22,7 @@ inline constexpr size_t kMaxNewCharacterSelections = 16;
 inline constexpr size_t kMinCharacterNameLength = 4;
 inline constexpr size_t kMaxCharacterNameLength = 12;
 
-// CLogin::SendNewCharPacket 0x9D51A0 (CP 81), in the client's order.
+// CLogin::SendNewCharPacket 0x9D51A0 (CP 81), in the client's order
 struct NewCharacterRequest {
   std::string name;
   int32_t key_setting_type = 0;
@@ -38,7 +38,7 @@ struct NewCharacterRequest {
     return std::span(selections).first(selection_count);
   }
 
-  // False when the packet is short or has more selections than any list.
+  // False when the packet is short or has more selections than any list
   [[nodiscard]] bool Decode(net::InPacket& packet);
 };
 
@@ -57,7 +57,7 @@ struct NewCharacterEquip {
   int32_t item_id = 0;
 };
 
-// What a validated request becomes: the look and the starting equips.
+// What a validated request becomes: the look and the starting equips
 struct NewCharacterPlan {
   std::string name;
   int32_t key_setting_type = 0;
@@ -72,27 +72,27 @@ struct NewCharacterPlan {
   std::array<NewCharacterEquip, kMaxNewCharacterSelections> equips{};
 };
 
-// sub_D3F460: 4 to 12 ASCII letters and digits, no ForbiddenName.img word.
+// sub_D3F460: 4 to 12 ASCII letters and digits, no ForbiddenName.img word
 [[nodiscard]] bool IsValidCharacterName(std::string_view name);
 
-// get_beginner_job_from_race 0x9CD260, nullopt for an unknown race.
+// get_beginner_job_from_race 0x9CD260, nullopt for an unknown race
 [[nodiscard]] std::optional<Job> GetBeginnerJobFromRace(int32_t race);
-// get_weapon_type 0x581EA0, kNone when the item is not a weapon.
+// get_weapon_type 0x581EA0, kNone when the item is not a weapon
 [[nodiscard]] item::WeaponType GetWeaponType(int32_t item_id);
-// get_gender_from_id 0x581F00.
+// get_gender_from_id 0x581F00
 [[nodiscard]] Gender GetGenderFromId(int32_t item_id);
 // get_bodypart_from_item 0x582570: the first body part, kNone if none or the
-// item is for the other gender.
+// item is for the other gender
 [[nodiscard]] item::BodyPart GetBodyPartFromItem(int32_t item_id,
                                                  Gender gender);
 
 // Checks the request against Etc/MakeCharInfo.img the way the client builds
-// it, then applies the selections like sub_9CE030.
+// it, then applies the selections like sub_9CE030
 [[nodiscard]] std::expected<NewCharacterPlan, NewCharacterError>
 ValidateNewCharacter(const NewCharacterRequest& request,
                      uint8_t account_gender);
 
-// The new character with its starting equips, item SNs from first_sn on.
+// The new character with its starting equips, item SNs from first_sn on
 [[nodiscard]] CharacterData MakeNewCharacter(const NewCharacterPlan& plan,
                                              uint32_t account_id,
                                              uint8_t world_id, int64_t first_sn,

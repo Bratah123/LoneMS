@@ -82,10 +82,15 @@ target_link_libraries(mariadb INTERFACE ${MARIADB_LIBRARY})
 
 add_library(lonems_core OBJECT
     src/account/account.cc
+    src/command/command.cc
+    src/command/admin_commands.cc
+    src/command/player_commands.cc
+    src/command/tester_commands.cc
     src/db/account_repository.cc
     src/db/character_repository.cc
     src/db/connection.cc
     src/db/database.cc
+    src/db/party_repository.cc
     src/db/statements.cc
     src/client/client_dump_log.cc
     src/client/client_environment.cc
@@ -95,28 +100,41 @@ add_library(lonems_core OBJECT
     src/game/character/character_data_codec.cc
     src/game/character/character_records.cc
     src/game/character/character_stat.cc
-    src/game/character/inventory.cc
+    src/game/inventory/inventory.cc
     src/game/character/job.cc
+    src/game/character/level.cc
     src/game/character/new_character.cc
+    src/game/chat/chat.cc
     src/game/field/field.cc
     src/game/field/field_manager.cc
+    src/game/field/field_portal.cc
     src/game/field/pool/mob_pool.cc
     src/game/field/move_path.cc
     src/game/field/pool/npc_pool.cc
     src/game/field/pool/user_pool.cc
+    src/game/field/quick_move.cc
     src/game/item/item_slot.cc
     src/game/mob/mob.cc
     src/game/npc/npc.cc
     src/game/quest/quest_demand.cc
+    src/game/skill/instance_table.cc
     src/game/stat/secondary_stat.cc
     src/net/handlers/client_socket/alive_handler.cc
     src/net/handlers/field/field_handler.cc
+    src/net/handlers/field/chat_handler.cc
     src/net/handlers/user/func_key_mapped_handler.cc
     src/net/handlers/login/login_handler.cc
     src/net/handlers/client_socket/migrate_in_handler.cc
     src/net/handlers/field/mob_handler.cc
+    src/net/handlers/field/npc_handler.cc
+    src/net/handlers/field/quick_move_handler.cc
+    src/net/handlers/field/transfer_channel_handler.cc
+    src/net/handlers/wvs_context/character_info_handler.cc
     src/net/handlers/wvs_context/party_handler.cc
+    src/net/handlers/wvs_context/stat_handler.cc
+    src/net/handlers/wvs_context/wvs_context_handler.cc
     src/net/handlers/user/passive_skill_handler.cc
+    src/net/handlers/user/portal_handler.cc
     src/net/handlers/user/quest_handler.cc
     src/net/handlers/user/user_handler.cc
     src/net/handlers/user/user_look_handler.cc
@@ -128,16 +146,23 @@ add_library(lonems_core OBJECT
     src/net/crypto.cc
     src/net/io_context_pool.cc
     src/net/opcodes.cc
-    src/net/packets/client_socket_packet.cc
-    src/net/packets/key_mapped_packet.cc
-    src/net/packets/login_packet.cc
-    src/net/packets/mob_pool_packet.cc
-    src/net/packets/npc_pool_packet.cc
-    src/net/packets/quest_packet.cc
-    src/net/packets/script_man_packet.cc
-    src/net/packets/stage_packet.cc
-    src/net/packets/user_pool_packet.cc
-    src/net/packets/wvs_context_packet.cc
+    src/net/packets/wvs_context/character_info_packet.cc
+    src/net/packets/client_socket/client_socket_packet.cc
+    src/net/packets/field/field_packet.cc
+    src/net/packets/key_mapped/key_mapped_packet.cc
+    src/net/packets/login/login_packet.cc
+    src/net/packets/wvs_context/message_packet.cc
+    src/net/packets/field/mob_pool_packet.cc
+    src/net/packets/field/npc_pool_packet.cc
+    src/net/packets/wvs_context/party_packet.cc
+    src/net/packets/user/quest_packet.cc
+    src/net/packets/script/script_man_packet.cc
+    src/net/packets/stage/stage_packet.cc
+    src/net/packets/field/user_pool_packet.cc
+    src/net/packets/user/user_packet.cc
+    src/net/packets/wvs_context/wvs_context_packet.cc
+    src/world/party/party.cc
+    src/world/party/party_service.cc
     src/script/binding/binding.cc
     src/script/binding/declarations.cc
     src/script/binding/field_binding.cc
@@ -161,10 +186,8 @@ add_library(lonems_core OBJECT
     src/server/login/login_server.cc
     src/server/migration/account_sessions.cc
     src/server/migration/migration.cc
-    src/user/active_look.cc
     src/user/character_save.cc
     src/user/user.cc
-    src/user/user_quest.cc
     src/user/key_mapped/func_key_mapped_man.cc
     src/user/key_mapped/key_mapped_data.cc
     src/user/key_mapped/macro_sys_man.cc
@@ -232,6 +255,18 @@ if (LONEMS_BUILD_E2E AND EXISTS "${CMAKE_SOURCE_DIR}/e2e/handshake_e2e.cc")
     add_executable(LoneMSDatabaseE2E e2e/database_e2e.cc)
     target_link_libraries(LoneMSDatabaseE2E PRIVATE lonems_core)
     target_compile_definitions(LoneMSDatabaseE2E PRIVATE LONEMS_SCHEMA_FILE="${CMAKE_SOURCE_DIR}/sql/lonems.sql")
+
+    add_executable(LoneMSCharacterInfoE2E e2e/character_info_e2e.cc)
+    target_link_libraries(LoneMSCharacterInfoE2E PRIVATE lonems_core)
+
+    if (EXISTS "${CMAKE_SOURCE_DIR}/e2e/soak_e2e.cc")
+        add_executable(LoneMSSoakE2E e2e/soak_e2e.cc)
+        target_link_libraries(LoneMSSoakE2E PRIVATE lonems_core)
+    endif ()
+    if (WIN32 AND EXISTS "${CMAKE_SOURCE_DIR}/e2e/sampler.cc")
+        add_executable(LoneMSSampler e2e/sampler.cc)
+        target_link_libraries(LoneMSSampler PRIVATE dbghelp)
+    endif ()
 endif ()
 
 if (MINGW)

@@ -44,7 +44,7 @@ class Database {
 
   [[nodiscard]] size_t connection_count() const { return connections_.size(); }
 
-  // Work with the same shard key runs in submission order on one connection.
+  // Work with the same shard key runs in submission order on one connection
   template <DatabaseWork Work, typename Done>
   void Run(uint64_t shard_key, asio::any_io_executor reply_to, Work work,
            Done done) {
@@ -75,7 +75,7 @@ class Database {
   static constexpr int kMaxAttempts = 3;
 
   // Reconnects a lost connection and retries retryable failures, so every
-  // piece of work must be safe to run more than once.
+  // piece of work must be safe to run more than once
   template <DatabaseWork Work>
   std::invoke_result_t<Work&, Connection&> Execute(size_t index, Work& work) {
     Connection& connection = *connections_[index];
@@ -97,7 +97,7 @@ class Database {
     }
   }
 
-  // A throw can leave a transaction open, so the connection is reset.
+  // A throw can leave a transaction open, so the connection is reset
   template <DatabaseWork Work>
   static std::invoke_result_t<Work&, Connection&> Invoke(Connection& connection,
                                                          Work& work) {

@@ -13,8 +13,8 @@
 #include "db/character_repository.h"
 #include "game/character/character_data.h"
 #include "game/character/character_records.h"
-#include "game/character/inventory.h"
 #include "game/character/job.h"
+#include "game/inventory/inventory.h"
 #include "game/item/item_slot.h"
 #include "net/packet.h"
 #include "util/time.h"
@@ -23,40 +23,40 @@ namespace lonems::game::character {
 
 namespace {
 
-// CharacterData::Decode: a nonzero first byte drops the backward-update SNs.
+// CharacterData::Decode: a nonzero first byte drops the backward-update SNs
 constexpr uint8_t kNoBackwardUpdateCashItems = 0;
-// CharacterData::Decode L4: 0 means the equip inventory list follows.
+// CharacterData::Decode L4: 0 means the equip inventory list follows
 constexpr uint8_t kIncludeEquipInventory = 0;
-// L100 / L200 / L4000 / H2 first byte: 1 is the full form (not a diff).
+// L100 / L200 / L4000 / H2 first byte: 1 is the full form (not a diff)
 constexpr uint8_t kFullRecords = 1;
-// L10000 first byte: 0 is the (u16 card id, u8 count) list, 1 a bitmap.
+// L10000 first byte: 0 is the (u16 card id, u8 count) list, 1 a bitmap
 constexpr uint8_t kMonsterBookCardList = 0;
-// BagData::Decode 0x6C2D50: the slot list ends with -1.
+// BagData::Decode 0x6C2D50: the slot list ends with -1
 constexpr uint32_t kBagSlotEnd = 0xFFFFFFFF;
-// GW_ItemSlotBase dateExpire: 2079-01-01, also used for skill expiry.
+// GW_ItemSlotBase dateExpire: 2079-01-01, also used for skill expiry
 constexpr int64_t kPermanentFileTime = 150842304000000000;
-// CUIMapTransfer::UpdateFieldList 0x1087C7A: 999999999 is an empty slot.
+// CUIMapTransfer::UpdateFieldList 0x1087C7A: 999999999 is an empty slot
 constexpr uint32_t kEmptyMapTransfer = 999999999;
-// adwMapTransfer[5], Ex[10], Premium[13] and Hyper Teleport Rock [13].
+// adwMapTransfer[5], Ex[10], Premium[13] and Hyper Teleport Rock [13]
 constexpr std::array<uint8_t, 4> kMapTransferSizes = {5, 10, 13, 13};
 constexpr auto kMapTransferListCount =
     static_cast<uint8_t>(kMapTransferSizes.size());
-// Job / 100 == 33 decodes GW_WildHunterInfo (L200000).
+// Job / 100 == 33 decodes GW_WildHunterInfo (L200000)
 constexpr int32_t kWildHunterJobGroup = 33;
-// sub_6ACAF0: steal memory slots for job levels 1-4.
+// sub_6ACAF0: steal memory slots for job levels 1-4
 constexpr std::array<uint8_t, 4> kStealMemorySlots = {4, 4, 3, 2};
 constexpr auto kStealMemoryJobLevels =
     static_cast<uint8_t>(kStealMemorySlots.size());
-// CharacterData::Decode L10000000: Impeccable Memory I-IV, in wire order.
+// CharacterData::Decode L10000000: Impeccable Memory I-IV, in wire order
 constexpr std::array<int32_t, 4> kStealSkillIds = {24001001, 24101001, 24111001,
                                                    24121001};
 // Monster Battle rankings (u8 counts) are world data the server does not
-// build yet.
+// build yet
 constexpr uint8_t kMonsterBattleRankingCount = 0;
-// m_aCoreCircuit (10 entries) is slot type 0, m_aCoreInven (96) type 1.
+// m_aCoreCircuit (10 entries) is slot type 0, m_aCoreInven (96) type 1
 constexpr uint8_t kCoreCircuit = 0;
 constexpr uint8_t kCoreInventory = 1;
-// ZeroInfo_Decode 0x6B9750: every field present.
+// ZeroInfo_Decode 0x6B9750: every field present
 constexpr uint16_t kZeroInfoAllFields = 0x3FF;
 constexpr int16_t kEquippedLast = 65;
 
@@ -135,7 +135,7 @@ void DecodeOptionalName(net::InPacket& packet, RecordName& name) {
 }
 
 // Server position <-> wire position: wire = sign * position - offset, and
-// the same formula maps a wire position back.
+// the same formula maps a wire position back
 struct PositionMap {
   int16_t sign = 1;
   int16_t offset = 0;
@@ -147,13 +147,14 @@ struct PositionMap {
 
 constexpr PositionMap kSamePosition{};
 constexpr PositionMap kEquippedPosition{.sign = -1, .offset = 0};
-constexpr PositionMap kCashEquippedPosition{.sign = -1,
-                                            .offset = kCashEquipOffset};
+constexpr PositionMap kCashEquippedPosition{
+    .sign = -1, .offset = inventory::kCashEquipOffset};
 
-void EncodeItemList16(net::OutPacket& packet, const Inventory& inventory,
+void EncodeItemList16(net::OutPacket& packet,
+                      const inventory::Inventory& inventory,
                       const int16_t wire_first, const int16_t wire_last,
                       PositionMap map) {
-  inventory.ForEachItem([&](const InventoryItem& entry) {
+  inventory.ForEachItem([&](const inventory::InventoryItem& entry) {
     const int16_t wire = map.Map(entry.position);
     if (wire >= wire_first && wire <= wire_last) {
       packet.Encode2(static_cast<uint16_t>(wire));
@@ -163,7 +164,7 @@ void EncodeItemList16(net::OutPacket& packet, const Inventory& inventory,
   packet.Encode2(0);
 }
 
-void DecodeItemList16(net::InPacket& packet, Inventory& inventory,
+void DecodeItemList16(net::InPacket& packet, inventory::Inventory& inventory,
                       const int16_t wire_first, const int16_t wire_last,
                       PositionMap map) {
   for (uint16_t value = packet.Decode2(); value != 0 && !packet.failed();
@@ -195,7 +196,7 @@ void ZeroInfo::Encode(net::OutPacket& packet) const {
   packet.Encode4(static_cast<uint32_t>(mix_hair_base_prob));
 }
 
-// ZeroInfo_Decode 0x6B9750: one u16 of field flags, fields in bit order.
+// ZeroInfo_Decode 0x6B9750: one u16 of field flags, fields in bit order
 void ZeroInfo::Decode(net::InPacket& packet) {
   constexpr uint16_t kIsBeta = 0x1;
   constexpr uint16_t kSubHp = 0x2;
@@ -254,7 +255,8 @@ CharacterData CharacterData::FromRows(const db::CharacterRows& rows,
 
 void CharacterData::EncodeHeldItem(net::OutPacket& packet,
                                    const int16_t position) const {
-  const item::ItemSlot* item = GetItem(InventoryType::kHeld, position);
+  const item::ItemSlot* item =
+      GetItem(inventory::InventoryType::kHeld, position);
   packet.Encode1(item != nullptr ? 1 : 0);
   if (item != nullptr) {
     item::Encode(packet, *item);
@@ -267,49 +269,53 @@ bool CharacterData::DecodeHeldItem(net::InPacket& packet,
     return false;
   }
   if (std::optional<item::ItemSlot> item = item::Decode(packet)) {
-    mutable_inventory(InventoryType::kHeld)
+    mutable_inventory(inventory::InventoryType::kHeld)
         .Put({.position = position, .sn = 0, .item = std::move(*item)});
   }
   return true;
 }
 
 // CharacterData::Decode L4: normal and cash equipped (body parts 1-65), the
-// equip inventory, NonBPEquip ranges, then VirtualEquipInventory.
+// equip inventory, NonBPEquip ranges, then VirtualEquipInventory
 void CharacterData::EncodeEquipBlock(net::OutPacket& packet) const {
-  const Inventory& equip = inventory(InventoryType::kEquip);
+  const inventory::Inventory& equip =
+      inventory(inventory::InventoryType::kEquip);
   packet.Encode1(kIncludeEquipInventory);
   EncodeItemList16(packet, equip, 1, kEquippedLast, kEquippedPosition);
   EncodeItemList16(packet, equip, 1, kEquippedLast, kCashEquippedPosition);
   EncodeItemList16(packet, equip, 1, equip.slot_count(), kSamePosition);
-  for (size_t range = 0; range < kNonBpEquipFirst.size(); ++range) {
-    EncodeItemList16(packet, equip, kNonBpEquipFirst[range],
-                     static_cast<int16_t>(kNonBpEquipEnd[range] - 1),
+  for (size_t range = 0; range < inventory::kNonBpEquipFirst.size(); ++range) {
+    EncodeItemList16(packet, equip, inventory::kNonBpEquipFirst[range],
+                     static_cast<int16_t>(inventory::kNonBpEquipEnd[range] - 1),
                      kEquippedPosition);
   }
-  EncodeItemList16(packet, equip, kVirtualEquipFirst,
-                   static_cast<int16_t>(kVirtualEquipEnd - 1), kSamePosition);
+  EncodeItemList16(packet, equip, inventory::kVirtualEquipFirst,
+                   static_cast<int16_t>(inventory::kVirtualEquipEnd - 1),
+                   kSamePosition);
 }
 
 void CharacterData::DecodeEquipBlock(net::InPacket& packet) {
-  Inventory& equip = mutable_inventory(InventoryType::kEquip);
+  inventory::Inventory& equip =
+      mutable_inventory(inventory::InventoryType::kEquip);
   const bool skip_inventory = packet.Decode1() != kIncludeEquipInventory;
   DecodeItemList16(packet, equip, 1, kEquippedLast, kEquippedPosition);
   DecodeItemList16(packet, equip, 1, kEquippedLast, kCashEquippedPosition);
   if (!skip_inventory) {
     DecodeItemList16(packet, equip, 1, equip.slot_count(), kSamePosition);
   }
-  for (size_t range = 0; range < kNonBpEquipFirst.size(); ++range) {
-    DecodeItemList16(packet, equip, kNonBpEquipFirst[range],
-                     static_cast<int16_t>(kNonBpEquipEnd[range] - 1),
+  for (size_t range = 0; range < inventory::kNonBpEquipFirst.size(); ++range) {
+    DecodeItemList16(packet, equip, inventory::kNonBpEquipFirst[range],
+                     static_cast<int16_t>(inventory::kNonBpEquipEnd[range] - 1),
                      kEquippedPosition);
   }
-  DecodeItemList16(packet, equip, kVirtualEquipFirst,
-                   static_cast<int16_t>(kVirtualEquipEnd - 1), kSamePosition);
+  DecodeItemList16(packet, equip, inventory::kVirtualEquipFirst,
+                   static_cast<int16_t>(inventory::kVirtualEquipEnd - 1),
+                   kSamePosition);
 }
 
 void CharacterData::EncodeBags(net::OutPacket& packet,
-                               const InventoryType type) const {
-  const Inventory& items = inventory(type);
+                               const inventory::InventoryType type) const {
+  const inventory::Inventory& items = inventory(type);
   auto bags = records_.item_bags | std::views::filter([&](const ItemBag& bag) {
                 return bag.inventory_type == static_cast<uint8_t>(type);
               });
@@ -317,9 +323,9 @@ void CharacterData::EncodeBags(net::OutPacket& packet,
   for (const ItemBag& bag : bags) {
     packet.Encode4(bag.bag_index);
     packet.Encode4(static_cast<uint32_t>(bag.bag_item_id));
-    for (int16_t slot = 0; slot < kBagSlotCount; ++slot) {
-      const InventoryItem* entry =
-          items.Find(BagItemPosition(bag.bag_index, slot));
+    for (int16_t slot = 0; slot < inventory::kBagSlotCount; ++slot) {
+      const inventory::InventoryItem* entry =
+          items.Find(inventory::BagItemPosition(bag.bag_index, slot));
       if (entry != nullptr) {
         packet.Encode4(static_cast<uint32_t>(slot));
         item::Encode(packet, entry->item);
@@ -330,9 +336,10 @@ void CharacterData::EncodeBags(net::OutPacket& packet,
 }
 
 void CharacterData::DecodeBags(net::InPacket& packet,
-                               const InventoryType type) {
-  const uint8_t bag_count =
-      type == InventoryType::kInstall ? kInstallBagCount : kEtcBagCount;
+                               const inventory::InventoryType type) {
+  const uint8_t bag_count = type == inventory::InventoryType::kInstall
+                                ? inventory::kInstallBagCount
+                                : inventory::kEtcBagCount;
   const size_t count = DecodeCount<uint32_t>(packet);
   for (size_t i = 0; i < count && !packet.failed(); ++i) {
     const uint32_t bag_index = packet.Decode4();
@@ -347,10 +354,11 @@ void CharacterData::DecodeBags(net::InPacket& packet,
     for (uint32_t slot = packet.Decode4();
          slot != kBagSlotEnd && !packet.failed(); slot = packet.Decode4()) {
       std::optional<item::ItemSlot> item = item::Decode(packet);
-      if (valid && item && slot < static_cast<uint32_t>(kBagSlotCount)) {
+      if (valid && item &&
+          slot < static_cast<uint32_t>(inventory::kBagSlotCount)) {
         mutable_inventory(type).Put(
-            {.position = BagItemPosition(static_cast<uint8_t>(bag_index),
-                                         static_cast<int16_t>(slot)),
+            {.position = inventory::BagItemPosition(
+                 static_cast<uint8_t>(bag_index), static_cast<int16_t>(slot)),
              .sn = 0,
              .item = std::move(*item)});
       }
@@ -407,12 +415,12 @@ void CharacterData::DecodeQuestRecords(net::InPacket& packet) {
     QuestRecord quest;
     quest.quest_id = packet.Decode2();
     quest.value = std::string(packet.DecodeStr());
-    quest_records_.push_back(std::move(quest));
+    UpsertSorted(quest_records_, std::move(quest));
   }
   DecodeRecords<uint16_t>(packet, records_.quest_record_strings);
 }
 
-// CharacterData::Decode 0x6D0CF0, block for block.
+// CharacterData::Decode 0x6D0CF0, block for block
 void CharacterData::Encode(net::OutPacket& packet, const uint64_t flags) const {
   const auto has = [flags](uint64_t flag) { return (flags & flag) != 0; };
   const CharacterRecords& r = records_;
@@ -456,9 +464,10 @@ void CharacterData::Encode(net::OutPacket& packet, const uint64_t flags) const {
     packet.Encode1(kMonsterBattleRankingCount);
   }
   if (has(dbchar::kInventorySize)) {
-    for (const InventoryType type :
-         {InventoryType::kEquip, InventoryType::kConsume,
-          InventoryType::kInstall, InventoryType::kEtc, InventoryType::kCash}) {
+    for (const inventory::InventoryType type :
+         {inventory::InventoryType::kEquip, inventory::InventoryType::kConsume,
+          inventory::InventoryType::kInstall, inventory::InventoryType::kEtc,
+          inventory::InventoryType::kCash}) {
       packet.Encode1(inventory(type).slot_count());
     }
   }
@@ -472,24 +481,25 @@ void CharacterData::Encode(net::OutPacket& packet, const uint64_t flags) const {
     EncodeEquipBlock(packet);
   }
   if (has(dbchar::kItemSlotInstall)) {
-    for (size_t i = 0; i < kCommerceItemSlotFirst.size(); ++i) {
-      EncodeItemList16(packet, inventory(InventoryType::kInstall),
-                       kCommerceItemSlotFirst[i], kCommerceItemSlotLast[i],
-                       kSamePosition);
+    for (size_t i = 0; i < inventory::kCommerceItemSlotFirst.size(); ++i) {
+      EncodeItemList16(packet, inventory(inventory::InventoryType::kInstall),
+                       inventory::kCommerceItemSlotFirst[i],
+                       inventory::kCommerceItemSlotLast[i], kSamePosition);
     }
   }
-  constexpr std::array<std::pair<InventoryType, uint64_t>, 4> kTabs = {{
-      {InventoryType::kConsume, dbchar::kItemSlotConsume},
-      {InventoryType::kInstall, dbchar::kItemSlotInstall},
-      {InventoryType::kEtc, dbchar::kItemSlotEtc},
-      {InventoryType::kCash, dbchar::kItemSlotCash},
-  }};
+  constexpr std::array<std::pair<inventory::InventoryType, uint64_t>, 4> kTabs =
+      {{
+          {inventory::InventoryType::kConsume, dbchar::kItemSlotConsume},
+          {inventory::InventoryType::kInstall, dbchar::kItemSlotInstall},
+          {inventory::InventoryType::kEtc, dbchar::kItemSlotEtc},
+          {inventory::InventoryType::kCash, dbchar::kItemSlotCash},
+      }};
   for (const auto& [type, flag] : kTabs) {
     if (!has(flag)) {
       continue;
     }
-    const Inventory& tab = inventory(type);
-    tab.ForEachItem([&](const InventoryItem& entry) {
+    const inventory::Inventory& tab = inventory(type);
+    tab.ForEachItem([&](const inventory::InventoryItem& entry) {
       if (entry.position >= 1 &&
           std::cmp_less_equal(entry.position, tab.slot_count())) {
         packet.Encode1(static_cast<uint8_t>(entry.position));
@@ -499,10 +509,10 @@ void CharacterData::Encode(net::OutPacket& packet, const uint64_t flags) const {
     packet.Encode1(0);
   }
   if (has(dbchar::kItemSlotInstall)) {
-    EncodeBags(packet, InventoryType::kInstall);
+    EncodeBags(packet, inventory::InventoryType::kInstall);
   }
   if (has(dbchar::kItemSlotEtc)) {
-    EncodeBags(packet, InventoryType::kEtc);
+    EncodeBags(packet, inventory::InventoryType::kEtc);
   }
   if (has(dbchar::kConsumeItemLimit)) {
     EncodeRecords<uint32_t>(packet, r.consume_item_limits);
@@ -672,8 +682,9 @@ void CharacterData::Encode(net::OutPacket& packet, const uint64_t flags) const {
     }
   }
   if (has(dbchar::kReturnEffectInfo)) {
-    EncodeHeldItem(packet, kReturnEffectItemPosition);
-    if (GetItem(InventoryType::kHeld, kReturnEffectItemPosition) != nullptr) {
+    EncodeHeldItem(packet, inventory::kReturnEffectItemPosition);
+    if (GetItem(inventory::InventoryType::kHeld,
+                inventory::kReturnEffectItemPosition) != nullptr) {
       packet.Encode4(static_cast<uint32_t>(ex_.return_effect_used_item_id));
     }
   }
@@ -704,8 +715,9 @@ void CharacterData::Encode(net::OutPacket& packet, const uint64_t flags) const {
     ex_.farm_sub_info.Encode(packet);
   }
   if (has(dbchar::kMemorialCubeInfo)) {
-    EncodeHeldItem(packet, kMemorialCubeItemPosition);
-    if (GetItem(InventoryType::kHeld, kMemorialCubeItemPosition) != nullptr) {
+    EncodeHeldItem(packet, inventory::kMemorialCubeItemPosition);
+    if (GetItem(inventory::InventoryType::kHeld,
+                inventory::kMemorialCubeItemPosition) != nullptr) {
       packet.Encode4(static_cast<uint32_t>(ex_.memorial_cube_item_id));
       packet.Encode4(static_cast<uint32_t>(ex_.memorial_cube_equip_position));
     }
@@ -738,7 +750,7 @@ void CharacterData::Encode(net::OutPacket& packet, const uint64_t flags) const {
   }
 }
 
-// The inverse of Encode (full forms only), used to verify the encoder.
+// The inverse of Encode (full forms only), used to verify the encoder
 void CharacterData::Decode(net::InPacket& packet) {
   const uint64_t flags = packet.Decode8();
   const auto has = [flags](uint64_t flag) { return (flags & flag) != 0; };
@@ -795,9 +807,10 @@ void CharacterData::Decode(net::InPacket& packet) {
     packet.Decode1();
   }
   if (has(dbchar::kInventorySize)) {
-    for (const InventoryType type :
-         {InventoryType::kEquip, InventoryType::kConsume,
-          InventoryType::kInstall, InventoryType::kEtc, InventoryType::kCash}) {
+    for (const inventory::InventoryType type :
+         {inventory::InventoryType::kEquip, inventory::InventoryType::kConsume,
+          inventory::InventoryType::kInstall, inventory::InventoryType::kEtc,
+          inventory::InventoryType::kCash}) {
       mutable_inventory(type).set_slot_count(packet.Decode1());
     }
   }
@@ -811,23 +824,25 @@ void CharacterData::Decode(net::InPacket& packet) {
     DecodeEquipBlock(packet);
   }
   if (has(dbchar::kItemSlotInstall)) {
-    for (size_t i = 0; i < kCommerceItemSlotFirst.size(); ++i) {
-      DecodeItemList16(packet, mutable_inventory(InventoryType::kInstall),
-                       kCommerceItemSlotFirst[i], kCommerceItemSlotLast[i],
-                       kSamePosition);
+    for (size_t i = 0; i < inventory::kCommerceItemSlotFirst.size(); ++i) {
+      DecodeItemList16(packet,
+                       mutable_inventory(inventory::InventoryType::kInstall),
+                       inventory::kCommerceItemSlotFirst[i],
+                       inventory::kCommerceItemSlotLast[i], kSamePosition);
     }
   }
-  constexpr std::array<std::pair<InventoryType, uint64_t>, 4> kTabs = {{
-      {InventoryType::kConsume, dbchar::kItemSlotConsume},
-      {InventoryType::kInstall, dbchar::kItemSlotInstall},
-      {InventoryType::kEtc, dbchar::kItemSlotEtc},
-      {InventoryType::kCash, dbchar::kItemSlotCash},
-  }};
+  constexpr std::array<std::pair<inventory::InventoryType, uint64_t>, 4> kTabs =
+      {{
+          {inventory::InventoryType::kConsume, dbchar::kItemSlotConsume},
+          {inventory::InventoryType::kInstall, dbchar::kItemSlotInstall},
+          {inventory::InventoryType::kEtc, dbchar::kItemSlotEtc},
+          {inventory::InventoryType::kCash, dbchar::kItemSlotCash},
+      }};
   for (const auto& [type, flag] : kTabs) {
     if (!has(flag)) {
       continue;
     }
-    Inventory& tab = mutable_inventory(type);
+    inventory::Inventory& tab = mutable_inventory(type);
     for (uint8_t position = packet.Decode1(); position != 0 && !packet.failed();
          position = packet.Decode1()) {
       std::optional<item::ItemSlot> item = item::Decode(packet);
@@ -838,10 +853,10 @@ void CharacterData::Decode(net::InPacket& packet) {
   }
   r.item_bags.clear();
   if (has(dbchar::kItemSlotInstall)) {
-    DecodeBags(packet, InventoryType::kInstall);
+    DecodeBags(packet, inventory::InventoryType::kInstall);
   }
   if (has(dbchar::kItemSlotEtc)) {
-    DecodeBags(packet, InventoryType::kEtc);
+    DecodeBags(packet, inventory::InventoryType::kEtc);
   }
   if (has(dbchar::kConsumeItemLimit)) {
     DecodeRecords<uint32_t>(packet, r.consume_item_limits);
@@ -926,7 +941,7 @@ void CharacterData::Decode(net::InPacket& packet) {
       QuestRecordEx quest;
       quest.quest_id = packet.Decode2();
       quest.value = std::string(packet.DecodeStr());
-      quest_records_ex_.push_back(std::move(quest));
+      UpsertSorted(quest_records_ex_, std::move(quest));
     }
   }
   if (has(dbchar::kJournalAvatar)) {
@@ -1012,7 +1027,7 @@ void CharacterData::Decode(net::InPacket& packet) {
     }
   }
   if (has(dbchar::kReturnEffectInfo) &&
-      DecodeHeldItem(packet, kReturnEffectItemPosition)) {
+      DecodeHeldItem(packet, inventory::kReturnEffectItemPosition)) {
     ex_.return_effect_used_item_id = static_cast<int32_t>(packet.Decode4());
   }
   if (has(dbchar::kDressUpInfo)) {
@@ -1044,7 +1059,7 @@ void CharacterData::Decode(net::InPacket& packet) {
     ex_.farm_sub_info.Decode(packet);
   }
   if (has(dbchar::kMemorialCubeInfo) &&
-      DecodeHeldItem(packet, kMemorialCubeItemPosition)) {
+      DecodeHeldItem(packet, inventory::kMemorialCubeItemPosition)) {
     ex_.memorial_cube_item_id = static_cast<int32_t>(packet.Decode4());
     ex_.memorial_cube_equip_position = static_cast<int32_t>(packet.Decode4());
   }

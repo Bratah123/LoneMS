@@ -42,6 +42,7 @@ namespace fs = std::filesystem;
 constexpr size_t kMaxPendingBytes = size_t{8} * 1024 * 1024;
 constexpr size_t kMaxIdleBatchCapacity = size_t{256} * 1024;
 constexpr size_t kCrashLineCapacity = 512;
+constexpr int kCrashLockAttempts = 200;
 constexpr auto kMemoryReportInterval = std::chrono::minutes(5);
 constexpr std::string_view kLogFileName = "LoneMS.log";
 constexpr std::string_view kPreviousLogFileName = "LoneMS.previous.log";
@@ -157,11 +158,11 @@ class AsyncLogger {
     return file_.is_open();
   }
 
-  // Runs inside a crashing thread, so it never waits on the writer's lock.
+  // Runs inside a crashing thread, so it waits a bounded time for each lock
   void FlushForCrash(const std::string_view line) {
     std::string console_text;
     std::string file_text;
-    if (const std::unique_lock lock(mutex_, std::try_to_lock);
+    if (const std::unique_lock lock = TryLockForCrash(mutex_);
         lock.owns_lock()) {
       console_text.swap(console_pending_);
       file_text.swap(file_pending_);
@@ -169,7 +170,7 @@ class AsyncLogger {
     console_text += line;
     file_text += line;
     WriteAndFlush(stdout, console_text);
-    if (const std::unique_lock lock(file_mutex_, std::try_to_lock);
+    if (const std::unique_lock lock = TryLockForCrash(file_mutex_);
         lock.owns_lock()) {
       WriteAndFlush(file_, file_text);
     }
@@ -178,6 +179,16 @@ class AsyncLogger {
   [[nodiscard]] int file_descriptor() const { return file_descriptor_; }
 
  private:
+  static std::unique_lock<std::mutex> TryLockForCrash(std::mutex& mutex) {
+    std::unique_lock lock(mutex, std::try_to_lock);
+    for (int attempt = 0; !lock.owns_lock() && attempt < kCrashLockAttempts;
+         ++attempt) {
+      std::this_thread::sleep_for(std::chrono::milliseconds(1));
+      static_cast<void>(lock.try_lock());
+    }
+    return lock;
+  }
+
   void Run(const std::stop_token& stop) {
     std::string console_batch;
     std::string file_batch;
@@ -297,7 +308,7 @@ LONG WINAPI OnUnhandledException(EXCEPTION_POINTERS* info) {
   return EXCEPTION_CONTINUE_SEARCH;
 }
 #else
-// Only write() is async-signal-safe, so the line skips the logger's buffers.
+// Only write() is async-signal-safe, so the line skips the logger's buffers
 void OnFatalSignal(const int signal_number) {
   std::array<char, kCrashLineCapacity> buffer{};
   const std::string_view line =

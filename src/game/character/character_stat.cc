@@ -78,7 +78,7 @@ void CharacterCard::Decode(net::InPacket& packet) {
   }
 }
 
-// ftAlbaStartTime and stAccount_LastLogout are read high dword first.
+// ftAlbaStartTime and stAccount_LastLogout are read high dword first
 void CharacterStat::Encode(net::OutPacket& packet) const {
   packet.Encode4(character_id);
   packet.EncodeFixedStr(character_name, kCharacterNameLength);
@@ -210,6 +210,124 @@ void CharacterStat::Decode(net::InPacket& packet) {
   const uint64_t logout_low = packet.Decode4();
   account_last_logout = util::FromFileTime(
       static_cast<int64_t>((logout_high << 32U) | logout_low));
+}
+
+void CharacterStat::EncodeChangeStat(net::OutPacket& packet,
+                                     const uint64_t flags) const {
+  packet.Encode8(flags);
+  if ((flags & cs::kSkin) != 0) {
+    packet.Encode1(skin);
+  }
+  if ((flags & cs::kFace) != 0) {
+    packet.Encode4(static_cast<uint32_t>(face));
+  }
+  if ((flags & cs::kHair) != 0) {
+    packet.Encode4(static_cast<uint32_t>(hair));
+  }
+  if ((flags & cs::kLev) != 0) {
+    packet.Encode1(level);
+  }
+  if ((flags & cs::kJob) != 0) {
+    packet.Encode2(static_cast<uint16_t>(job));
+    packet.Encode2(static_cast<uint16_t>(sub_job));
+  }
+  if ((flags & cs::kStr) != 0) {
+    packet.Encode2(static_cast<uint16_t>(str));
+  }
+  if ((flags & cs::kDex) != 0) {
+    packet.Encode2(static_cast<uint16_t>(dex));
+  }
+  if ((flags & cs::kInt) != 0) {
+    packet.Encode2(static_cast<uint16_t>(int_));
+  }
+  if ((flags & cs::kLuk) != 0) {
+    packet.Encode2(static_cast<uint16_t>(luk));
+  }
+  if ((flags & cs::kHp) != 0) {
+    packet.Encode4(static_cast<uint32_t>(hp));
+  }
+  if ((flags & cs::kMhp) != 0) {
+    packet.Encode4(static_cast<uint32_t>(max_hp));
+  }
+  if ((flags & cs::kMp) != 0) {
+    packet.Encode4(static_cast<uint32_t>(mp));
+  }
+  if ((flags & cs::kMmp) != 0) {
+    packet.Encode4(static_cast<uint32_t>(max_mp));
+  }
+  if ((flags & cs::kAp) != 0) {
+    packet.Encode2(static_cast<uint16_t>(ap));
+  }
+  if ((flags & cs::kSp) != 0) {
+    if (IsExtendSpJob(job)) {
+      extend_sp.Encode(packet);
+    } else {
+      packet.Encode2(static_cast<uint16_t>(sp));
+    }
+  }
+  if ((flags & cs::kExp) != 0) {
+    packet.Encode8(static_cast<uint64_t>(exp));
+  }
+  if ((flags & cs::kPop) != 0) {
+    packet.Encode4(static_cast<uint32_t>(pop));
+  }
+  if ((flags & cs::kMoney) != 0) {
+    packet.Encode8(static_cast<uint64_t>(money));
+  }
+  if ((flags & cs::kFatigue) != 0) {
+    packet.Encode1(fatigue);
+  }
+  if ((flags & cs::kCharismaExp) != 0) {
+    packet.Encode4(static_cast<uint32_t>(charisma_exp));
+  }
+  if ((flags & cs::kInsightExp) != 0) {
+    packet.Encode4(static_cast<uint32_t>(insight_exp));
+  }
+  if ((flags & cs::kWillExp) != 0) {
+    packet.Encode4(static_cast<uint32_t>(will_exp));
+  }
+  if ((flags & cs::kCraftExp) != 0) {
+    packet.Encode4(static_cast<uint32_t>(craft_exp));
+  }
+  if ((flags & cs::kSenseExp) != 0) {
+    packet.Encode4(static_cast<uint32_t>(sense_exp));
+  }
+  if ((flags & cs::kCharmExp) != 0) {
+    packet.Encode4(static_cast<uint32_t>(charm_exp));
+  }
+  if ((flags & cs::kNcsLimit) != 0) {
+    day_limit.Encode(packet);
+  }
+  if ((flags & cs::kAlba) != 0) {
+    packet.Encode1(alba_activity_id);
+    const auto alba_start =
+        static_cast<uint64_t>(util::ToFileTime(alba_start_time));
+    packet.Encode4(static_cast<uint32_t>(alba_start >> 32U));
+    packet.Encode4(static_cast<uint32_t>(alba_start));
+    packet.Encode4(static_cast<uint32_t>(alba_duration));
+    packet.Encode1(alba_special_reward ? 1 : 0);
+  }
+  if ((flags & cs::kCharCard) != 0) {
+    character_card.Encode(packet);
+  }
+  if ((flags & cs::kPvp) != 0) {
+    packet.Encode4(static_cast<uint32_t>(pvp_exp));
+    packet.Encode1(pvp_grade);
+    packet.Encode4(static_cast<uint32_t>(pvp_point));
+  }
+  if ((flags & cs::kPvpModeLevel) != 0) {
+    packet.Encode1(pvp_mode_level);
+    packet.Encode1(pvp_mode_type);
+  }
+  if ((flags & cs::kEventPoint) != 0) {
+    packet.Encode4(static_cast<uint32_t>(event_point));
+  }
+}
+
+void CharacterStat::EncodeChangeMixHairStat(net::OutPacket& packet) const {
+  packet.Encode1(mix_base_hair_color);
+  packet.Encode1(mix_add_hair_color);
+  packet.Encode1(mix_hair_base_prob);
 }
 
 }  // namespace lonems::game::character

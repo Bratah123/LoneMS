@@ -14,18 +14,18 @@ namespace lonems::game::character {
 
 inline constexpr size_t kRecordNameLength = 13;
 inline constexpr size_t kRecordTextLength = 255;
-// sub_6CA2D0 copies the New Year card message into a 121-byte buffer.
+// sub_6CA2D0 copies the New Year card message into a 121-byte buffer
 inline constexpr size_t kNewYearCardMessageLength = 121;
 inline constexpr size_t kJournalLookLength = 1024;
 inline constexpr size_t kMonsterLifeKeyLength = 64;
 inline constexpr size_t kRewardGradeCount = 64;
-// RedLeafFriendshipInfo::Decode 0x6B5910: 4 key/point pairs after 4 u32s.
+// RedLeafFriendshipInfo::Decode 0x6B5910: 4 key/point pairs after 4 u32s
 inline constexpr size_t kRedLeafFriendshipEntriesLength = 32;
 
 using RecordName = util::FixedString<kRecordNameLength>;
 using RecordText = util::FixedString<kRecordTextLength>;
 
-// m_lTour: ZList<long>, ordered in the database by seq.
+// m_lTour: ZList<long>, ordered in the database by seq
 struct Tour {
   uint16_t seq = 0;
   int32_t value = 0;
@@ -35,7 +35,7 @@ struct Tour {
   void Decode(net::InPacket& packet);
 };
 
-// mCoolTimeOver: ZMap<long, FILETIME>.
+// mCoolTimeOver: ZMap<long, FILETIME>
 struct CoolTimeOver {
   int32_t key = 0;
   int64_t ends_at = 0;
@@ -56,7 +56,7 @@ struct ExpConsumeItem {
   void Decode(net::InPacket& packet);
 };
 
-// CharacterData +1986 (GMS only): Potion Pot, keyed by character id.
+// CharacterData +1986 (GMS only): Potion Pot, keyed by character id
 struct PotionPot {
   int32_t unknown_value0 = 0;
   int32_t character_id = 0;
@@ -90,7 +90,7 @@ struct MonsterBattleMobInfo {
   void Decode(net::InPacket& packet);
 };
 
-// aMonsterBattleSkillID: ZArray<long>.
+// aMonsterBattleSkillID: ZArray<long>
 struct MonsterBattleSkill {
   uint16_t seq = 0;
   int32_t skill_id = 0;
@@ -98,7 +98,7 @@ struct MonsterBattleSkill {
   LONEMS_COLUMNS(seq, skill_id)
 };
 
-// BagData::nBagItemID. The bag's items live in the tab's inventory.
+// BagData::nBagItemID. The bag's items live in the tab's inventory
 struct ItemBag {
   uint8_t inventory_type = 0;
   uint8_t bag_index = 0;
@@ -107,7 +107,7 @@ struct ItemBag {
   LONEMS_COLUMNS(inventory_type, bag_index, bag_item_id)
 };
 
-// mConsumeItemLimit: ZMap<long, FILETIME>.
+// mConsumeItemLimit: ZMap<long, FILETIME>
 struct ConsumeItemLimit {
   int32_t item_id = 0;
   int64_t limit_at = 0;
@@ -117,7 +117,7 @@ struct ConsumeItemLimit {
   void Decode(net::InPacket& packet);
 };
 
-// mCashItemCoolTime: ZMap<unsigned __int64, FILETIME>.
+// mCashItemCoolTime: ZMap<unsigned __int64, FILETIME>
 struct CashItemCoolTime {
   int64_t key = 0;
   int64_t ends_at = 0;
@@ -127,7 +127,7 @@ struct CashItemCoolTime {
   void Decode(net::InPacket& packet);
 };
 
-// GW_ItemPotSlot, where slot is the aItemPotSlot index (1-3).
+// GW_ItemPotSlot, where slot is the aItemPotSlot index (1-3)
 struct ItemPotSlot {
   uint8_t slot = 0;
   uint32_t life_id = 0;
@@ -152,7 +152,7 @@ struct ItemPotSlot {
   void Decode(net::InPacket& packet);
 };
 
-// mSkillCooltime: ZMap<long, long>. The unit of remain is not traced.
+// mSkillCooltime: ZMap<long, long>. The unit of remain is not traced
 struct SkillCooltime {
   int32_t skill_id = 0;
   int32_t remain = 0;
@@ -162,7 +162,7 @@ struct SkillCooltime {
   void Decode(net::InPacket& packet);
 };
 
-// mLinkedSkillLevelUp: std::map<long, long>, a u16 level on the wire.
+// mLinkedSkillLevelUp: std::map<long, long>, a u16 level on the wire
 struct LinkedSkillLevelUp {
   int32_t skill_id = 0;
   int16_t level = 0;
@@ -172,7 +172,7 @@ struct LinkedSkillLevelUp {
   void Decode(net::InPacket& packet);
 };
 
-// CharacterData +3063 (GMS only): ZMap<ZXString, ZXString>.
+// CharacterData +3063 (GMS only): ZMap<ZXString, ZXString>
 struct QuestRecordString {
   RecordText key;
   RecordText value;
@@ -194,7 +194,7 @@ struct MiniGameRecord {
   void Decode(net::InPacket& packet);
 };
 
-// GW_CoupleRecord: one 33-byte DecodeBuffer.
+// GW_CoupleRecord: one 33-byte DecodeBuffer
 struct CoupleRecord {
   uint32_t pair_character_id = 0;
   RecordName pair_character_name;
@@ -206,7 +206,7 @@ struct CoupleRecord {
   void Decode(net::InPacket& packet);
 };
 
-// GW_FriendRecord: one 37-byte DecodeBuffer.
+// GW_FriendRecord: one 37-byte DecodeBuffer
 struct FriendRecord {
   uint32_t pair_character_id = 0;
   RecordName pair_character_name;
@@ -220,7 +220,7 @@ struct FriendRecord {
   void Decode(net::InPacket& packet);
 };
 
-// GW_MarriageRecord: one 48-byte DecodeBuffer.
+// GW_MarriageRecord: one 48-byte DecodeBuffer
 struct MarriageRecord {
   uint32_t marriage_no = 0;
   uint32_t groom_id = 0;
@@ -237,7 +237,7 @@ struct MarriageRecord {
   void Decode(net::InPacket& packet);
 };
 
-// adwMapTransfer (0), Ex (1), Premium (2), GMS Hyper Teleport Rock (3).
+// adwMapTransfer (0), Ex (1), Premium (2), GMS Hyper Teleport Rock (3)
 struct MapTransfer {
   uint8_t list = 0;
   uint8_t slot = 0;
@@ -246,7 +246,7 @@ struct MapTransfer {
   LONEMS_COLUMNS(list, slot, field_id)
 };
 
-// GW_MonsterBookCard. The client adds 2380000 to card_id.
+// GW_MonsterBookCard. The client adds 2380000 to card_id
 struct MonsterBookCard {
   uint16_t card_id = 0;
   uint8_t count = 0;
@@ -256,7 +256,7 @@ struct MonsterBookCard {
   void Decode(net::InPacket& packet);
 };
 
-// CharacterData +3007 (GMS only): activated Monster Book set ids (0xB18180).
+// CharacterData +3007 (GMS only): activated Monster Book set ids (0xB18180)
 struct MonsterBookSetActivation {
   uint16_t set_id = 0;
 
@@ -265,7 +265,7 @@ struct MonsterBookSetActivation {
   void Decode(net::InPacket& packet);
 };
 
-// CharacterData +3031 (GMS only): 54-byte familiars (0x6B9590), by familiar id.
+// CharacterData +3031 (GMS only): 54-byte familiars (0x6B9590), by familiar id
 struct Familiar {
   uint32_t unknown_value0 = 0;
   uint32_t familiar_id = 0;
@@ -285,7 +285,7 @@ struct Familiar {
   void Decode(net::InPacket& packet);
 };
 
-// CharacterData +2679 (GMS only): GW_NewYearCardRecord (0x6CA2D0, LP173).
+// CharacterData +2679 (GMS only): GW_NewYearCardRecord (0x6CA2D0, LP173)
 struct NewYearCardRecord {
   uint16_t seq = 0;
   uint32_t sn = 0;
@@ -307,7 +307,7 @@ struct NewYearCardRecord {
   void Decode(net::InPacket& packet);
 };
 
-// m_mJournalAvatarData: ZMap<long, AvatarLook>, look holds it encoded.
+// m_mJournalAvatarData: ZMap<long, AvatarLook>, look holds it encoded
 struct JournalAvatar {
   int32_t key = 0;
   util::FixedBytes<kJournalLookLength> look;
@@ -317,7 +317,7 @@ struct JournalAvatar {
   void Decode(net::InPacket& packet);
 };
 
-// mSignAccountRecord: ZMap<unsigned long, int>.
+// mSignAccountRecord: ZMap<unsigned long, int>
 struct SignAccountRecord {
   uint32_t key = 0;
   int32_t value = 0;
@@ -327,7 +327,7 @@ struct SignAccountRecord {
   void Decode(net::InPacket& packet);
 };
 
-// CharacterData +3247 (GMS only): mQuestComplete format, read after it.
+// CharacterData +3247 (GMS only): mQuestComplete format, read after it
 struct SupplementalQuestComplete {
   uint16_t quest_id = 0;
   int64_t completed_at = 0;
@@ -337,7 +337,7 @@ struct SupplementalQuestComplete {
   void Decode(net::InPacket& packet);
 };
 
-// BuyLimitData. GW_NpcShopBuyLimit groups them by npc_id.
+// BuyLimitData. GW_NpcShopBuyLimit groups them by npc_id
 struct BuyLimitData {
   uint32_t npc_id = 0;
   uint16_t item_index = 0;
@@ -350,7 +350,7 @@ struct BuyLimitData {
   void Decode(net::InPacket& packet);
 };
 
-// aStealMemoryInfo[job_level][slot].
+// aStealMemoryInfo[job_level][slot]
 struct StealMemory {
   uint8_t job_level = 0;
   uint8_t slot = 0;
@@ -359,7 +359,7 @@ struct StealMemory {
   LONEMS_COLUMNS(job_level, slot, skill_id)
 };
 
-// mStealSkillInfo: Impeccable Memory skill -> stolen skill.
+// mStealSkillInfo: Impeccable Memory skill -> stolen skill
 struct StealSkill {
   int32_t skill_id = 0;
   int32_t stolen_skill_id = 0;
@@ -367,7 +367,7 @@ struct StealSkill {
   LONEMS_COLUMNS(skill_id, stolen_skill_id)
 };
 
-// GW_CharacterPotentialSkill, keyed by nPos.
+// GW_CharacterPotentialSkill, keyed by nPos
 struct CharacterPotentialSkill {
   uint8_t pos = 0;
   int32_t skill_id = 0;
@@ -388,7 +388,7 @@ struct SoulCollection {
   void Decode(net::InPacket& packet);
 };
 
-// MONSTERLIFE_INVITEINFO under its string key.
+// MONSTERLIFE_INVITEINFO under its string key
 struct MonsterLifeInviteInfo {
   util::FixedString<kMonsterLifeKeyLength> key;
   uint32_t owner_account_id = 0;
@@ -400,7 +400,7 @@ struct MonsterLifeInviteInfo {
   void Decode(net::InPacket& packet);
 };
 
-// m_mEntryRecord[key][entry] = value.
+// m_mEntryRecord[key][entry] = value
 struct EntryRecord {
   uint16_t key = 0;
   int32_t entry = 0;
@@ -409,7 +409,7 @@ struct EntryRecord {
   LONEMS_COLUMNS(key, entry, value)
 };
 
-// GW_Core in m_aCoreCircuit (slot_type 0) or m_aCoreInven (1).
+// GW_Core in m_aCoreCircuit (slot_type 0) or m_aCoreInven (1)
 struct Core {
   uint8_t slot_type = 0;
   uint16_t slot = 0;
@@ -429,7 +429,7 @@ struct FarmMonster {
   void Decode(net::InPacket& packet);
 };
 
-// m_mTextEquipInfo: std::map<long, ZXString>.
+// m_mTextEquipInfo: std::map<long, ZXString>
 struct TextEquipInfo {
   int32_t key = 0;
   RecordText text;
@@ -439,7 +439,7 @@ struct TextEquipInfo {
   void Decode(net::InPacket& packet);
 };
 
-// m_aVoyageLicense entry (sub_6B5860).
+// m_aVoyageLicense entry (sub_6B5860)
 struct VoyageLicense {
   uint16_t seq = 0;
   uint8_t destination = 0;
@@ -451,7 +451,7 @@ struct VoyageLicense {
   void Decode(net::InPacket& packet);
 };
 
-// m_aVoyageRecord entry (sub_6B58E0): trade goods bought today.
+// m_aVoyageRecord entry (sub_6B58E0): trade goods bought today
 struct VoyageRecord {
   uint16_t seq = 0;
   uint32_t item_id = 0;
@@ -463,7 +463,7 @@ struct VoyageRecord {
   void Decode(net::InPacket& packet);
 };
 
-// CharacterData +3836 (GMS only): level-up present step -> coin (LP728).
+// CharacterData +3836 (GMS only): level-up present step -> coin (LP728)
 struct LevelUpPresentCoin {
   uint16_t key = 0;
   uint16_t value = 0;
@@ -473,7 +473,7 @@ struct LevelUpPresentCoin {
   void Decode(net::InPacket& packet);
 };
 
-// CharacterData +3836 (GMS only): level-up present step -> gift id (LP726).
+// CharacterData +3836 (GMS only): level-up present step -> gift id (LP726)
 struct LevelUpPresentGift {
   uint16_t key = 0;
   uint32_t value = 0;
@@ -483,7 +483,7 @@ struct LevelUpPresentGift {
   void Decode(net::InPacket& packet);
 };
 
-// CharacterData +3551 (GMS only): u16 pairs the client never reads.
+// CharacterData +3551 (GMS only): u16 pairs the client never reads
 struct UnknownShortMap3551 {
   uint16_t key = 0;
   uint16_t value = 0;
@@ -493,14 +493,14 @@ struct UnknownShortMap3551 {
   void Decode(net::InPacket& packet);
 };
 
-// CWvsContext::OnEventNameTag 0x168BDA0 reads 5 categories.
+// CWvsContext::OnEventNameTag 0x168BDA0 reads 5 categories
 inline constexpr size_t kEventNameTagCategoryCount = 5;
-// CUIEventNameTag sub_EE7E60 only applies a state string of 10 digits.
+// CUIEventNameTag sub_EE7E60 only applies a state string of 10 digits
 inline constexpr size_t kEventNameTagsPerCategory = 10;
-// CUser::DrawNameTags sub_1426720 draws no tag for a category at -1.
+// CUser::DrawNameTags sub_1426720 draws no tag for a category at -1
 inline constexpr int8_t kNoEventNameTag = -1;
 
-// CWvsContext +0x77EC / +0x77F0 per category, LP 283 (not CharacterData).
+// CWvsContext +0x77EC / +0x77F0 per category, LP 283 (not CharacterData)
 struct EventNameTag {
   uint8_t category = 0;
   util::FixedString<kEventNameTagsPerCategory> tag_states;
@@ -510,9 +510,20 @@ struct EventNameTag {
   void Encode(net::OutPacket& packet) const;
 };
 
+// KMST CCashShop::m_nWishList is long[12]. The v162.4 count is not traced
+inline constexpr size_t kWishListCount = 12;
+
+// CCashShop::m_nWishList: one commodity SN per slot (not CharacterData)
+struct WishItem {
+  uint8_t slot = 0;
+  int32_t commodity_sn = 0;
+
+  LONEMS_COLUMNS(slot, commodity_sn)
+};
+
 #define LONEMS_RECORD_MEMBER(Type, member, ...) std::vector<Type> member;
 
-// Every list-shaped CharacterData record, one vector per database table.
+// Every list-shaped CharacterData record, one vector per database table
 struct CharacterRecords {
   LONEMS_CHARACTER_RECORD_TABLES(LONEMS_RECORD_MEMBER)
 };
@@ -522,7 +533,7 @@ struct CharacterRecords {
 [[nodiscard]] EventNameTag GetEventNameTag(const CharacterRecords& records,
                                            uint8_t category);
 
-// GW_WildHunterInfo: nRidingType, nIdx and adwCapturedMob[5].
+// GW_WildHunterInfo: nRidingType, nIdx and adwCapturedMob[5]
 struct WildHunterInfo {
   uint8_t riding_type = 0;
   uint8_t captured_mob_index = 0;
@@ -538,7 +549,7 @@ struct WildHunterInfo {
   void Decode(net::InPacket& packet);
 };
 
-// MonsterBattle_MobSkillSlot: dwCharacterID and three BMSkillSlot.
+// MonsterBattle_MobSkillSlot: dwCharacterID and three BMSkillSlot
 struct MonsterBattleMobSkillSlot {
   uint32_t character_id = 0;
   int32_t attack_skill_slot1 = 0;
@@ -591,7 +602,7 @@ struct DressUpInfo {
   void Decode(net::InPacket& packet);
 };
 
-// CharacterData +3672 (GMS only): Effect/BasicEff.img effect and damage skin.
+// CharacterData +3672 (GMS only): Effect/BasicEff.img effect and damage skin
 struct BasicEffDamageSkin {
   int32_t effect_on = 0;
   int32_t effect_serial = 0;
@@ -602,12 +613,12 @@ struct BasicEffDamageSkin {
   LONEMS_COLUMNS(effect_on, effect_serial, unknown_effect_time, effect_name,
                  damage_skin_id)
   void Encode(net::OutPacket& packet) const;
-  // CUserRemote::Init 0x1571810 reads it without the FILETIME.
+  // CUserRemote::Init 0x1571810 reads it without the FILETIME
   void EncodeForRemote(net::OutPacket& packet) const;
   void Decode(net::InPacket& packet);
 };
 
-// FarmUserInfo (decoded fields, the rest is client UI state).
+// FarmUserInfo (decoded fields, the rest is client UI state)
 struct FarmUserInfo {
   RecordName farm_name;
   int32_t farm_point = 0;
@@ -646,7 +657,7 @@ struct LikePoint {
   void Decode(net::InPacket& packet);
 };
 
-// m_pVoyageVessel (Commerci, sub_6B5890), has_vessel is the leading u8.
+// m_pVoyageVessel (Commerci, sub_6B5890), has_vessel is the leading u8
 struct VoyageVessel {
   uint8_t has_vessel = 0;
   uint8_t rank = 0;
@@ -660,7 +671,7 @@ struct VoyageVessel {
   void Decode(net::InPacket& packet);
 };
 
-// CharacterData +555 (GMS only): Core Aura (0x6B49A0, CUICoreAura) + a u8.
+// CharacterData +555 (GMS only): Core Aura (0x6B49A0, CUICoreAura) + a u8
 struct CoreAura {
   int32_t unknown_value0 = 0;
   int32_t unknown_value1 = 0;
@@ -689,7 +700,7 @@ struct CoreAura {
   void Decode(net::InPacket& packet);
 };
 
-// CWvsContext::OnSetTamingMobInfo 0x16D54E0 and CUserRemote::Init +0xB56C.
+// CWvsContext::OnSetTamingMobInfo 0x16D54E0 and CUserRemote::Init +0xB56C
 struct TamingMobInfo {
   int32_t level = 0;
   int32_t exp = 0;
@@ -698,7 +709,7 @@ struct TamingMobInfo {
   LONEMS_COLUMNS(level, exp, fatigue)
 };
 
-// CharacterData +3295: Red Leaf friendship, 4 x (u32 mob id, u32 points).
+// CharacterData +3295: Red Leaf friendship, 4 x (u32 mob id, u32 points)
 struct RedLeafFriendshipInfo {
   uint32_t unknown_value0 = 0;
   int32_t unknown_value1 = 0;
@@ -711,7 +722,7 @@ struct RedLeafFriendshipInfo {
   void Decode(net::InPacket& packet);
 };
 
-// Every single-valued CharacterData member not in characters, one row each.
+// Every single-valued CharacterData member not in characters, one row each
 struct CharacterDataEx {
   uint8_t friend_max = 0;
   RecordName linked_character;
@@ -785,10 +796,10 @@ struct CharacterDataEx {
   }
 };
 
-// Sets seq on every list-ordered record to its index before a save.
+// Sets seq on every list-ordered record to its index before a save
 void RenumberRecords(CharacterRecords& records);
 
-// mQuestComplete dates are YYMMDDHHMM numbers ("20%d", %04d%02d%02d%02d%02d).
+// mQuestComplete dates are YYMMDDHHMM numbers ("20%d", %04d%02d%02d%02d%02d)
 [[nodiscard]] uint32_t EncodeQuestDate(int64_t unix_millis);
 [[nodiscard]] int64_t DecodeQuestDate(uint32_t date);
 

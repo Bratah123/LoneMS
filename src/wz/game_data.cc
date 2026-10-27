@@ -80,7 +80,7 @@ WzPackage OpenPackage(const WzConfig& config, const std::string_view name) {
 }
 
 // One thread per package: the big ones (Map, Character) dominate, so this
-// finishes in about the time of the largest package.
+// finishes in about the time of the largest package
 std::vector<std::unique_ptr<WzPackage>> OpenAllPackages(
     const WzConfig& config) {
   const auto start = std::chrono::steady_clock::now();

@@ -570,7 +570,7 @@ void UnknownShortMap3551::Decode(net::InPacket& packet) {
   value = packet.Decode2();
 }
 
-// GW_WildHunterInfo::Decode 0x6B4CC0: one byte holds riding type * 10 + idx.
+// GW_WildHunterInfo::Decode 0x6B4CC0: one byte holds riding type * 10 + idx
 void WildHunterInfo::Encode(net::OutPacket& packet) const {
   constexpr uint8_t kRidingTypeScale = 10;
   packet.Encode1(static_cast<uint8_t>((riding_type * kRidingTypeScale) +

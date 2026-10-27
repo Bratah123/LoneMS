@@ -10,7 +10,7 @@ namespace lonems::client {
 
 namespace {
 
-// SendCE encodes the IWzGr2D size pair as width * 100000 + height.
+// SendCE encodes the IWzGr2D size pair as width * 100000 + height
 constexpr uint32_t kDisplaySizeWidthFactor = 100000;
 
 }  // namespace

@@ -45,7 +45,7 @@ Status InsertRows(Connection& connection, const StatementId id,
   return connection.statement(id).ExecuteRows(std::span<const Row>(rows));
 }
 
-// A record with its owner in front, so ExecuteRows can bind it as one row.
+// A record with its owner in front, so ExecuteRows can bind it as one row
 template <typename Record>
 struct OwnedRecord {
   uint32_t character_id = 0;
@@ -273,7 +273,7 @@ Result<std::optional<CharacterRows>> LoadCharacter(
   return rows;
 }
 
-// Run inside Connection::Transaction with any other rows of the same change.
+// Run inside Connection::Transaction with any other rows of the same change
 Result<uint32_t> CreateCharacter(Connection& connection, CharacterRows rows) {
   Statement& insert = connection.statement(StatementId::kInsertCharacter);
   if (auto status = insert.ExecuteTuple(rows.character.InsertParams());
@@ -288,7 +288,7 @@ Result<uint32_t> CreateCharacter(Connection& connection, CharacterRows rows) {
   return character_id;
 }
 
-// A save older than the stored save_seq matches no row and writes nothing.
+// A save older than the stored save_seq matches no row and writes nothing
 Result<bool> SaveCharacter(Connection& connection, const CharacterRows& rows) {
   Statement& update = connection.statement(StatementId::kUpdateCharacter);
   if (auto status = update.ExecuteTuple(rows.character.UpdateParams());

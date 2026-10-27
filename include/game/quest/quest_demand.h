@@ -8,7 +8,7 @@
 
 namespace lonems::game::quest {
 
-// KMST QUEST_STATE_*: where a quest sits in CharacterData.
+// KMST QUEST_STATE_*: where a quest sits in CharacterData
 enum class QuestState : uint8_t {
   kNone = 0,
   kPerform = 1,
@@ -25,15 +25,15 @@ struct QuestDemandContext {
   int64_t now = 0;
 };
 
-// CQuestMan::CheckStartDemand sub_BFA120. An unchecked key fails it.
+// CQuestMan::CheckStartDemand sub_BFA120. An unchecked key fails it
 [[nodiscard]] bool CheckStartDemand(const wz::QuestTemplate& quest,
                                     const QuestDemandContext& context);
 
-// CQuestMan::CheckCompleteDemand 0xC059B0. An unchecked key fails it.
+// CQuestMan::CheckCompleteDemand 0xC059B0. An unchecked key fails it
 [[nodiscard]] bool CheckCompleteDemand(const wz::QuestTemplate& quest,
                                        const QuestDemandContext& context);
 
-// An act the server cannot apply in full (rewards, other quests) is refused.
+// An act the server cannot apply in full (rewards, other quests) is refused
 [[nodiscard]] bool IsActApplicable(const wz::QuestAct& act);
 
 }  // namespace lonems::game::quest

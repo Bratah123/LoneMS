@@ -12,7 +12,7 @@
 
 namespace lonems::world {
 
-// sub_A2E3D0: kHighPopulation warns (StringPool 1785) then opens channels.
+// sub_A2E3D0: kHighPopulation warns (StringPool 1785) then opens channels
 enum class UserLimitWarning : uint8_t {
   kNormal = 0,
   kHighPopulation = 1,

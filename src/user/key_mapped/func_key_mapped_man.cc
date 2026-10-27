@@ -3,6 +3,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <span>
 
 #include "net/packet.h"
@@ -17,7 +18,7 @@ struct DefaultFuncKey {
   int32_t id = 0;
 };
 
-// Table 0x1DFF2E8, layout 0: the keys the basic key setting maps.
+// Table 0x1DFF2E8, layout 0: the keys the basic key setting maps
 constexpr std::array<DefaultFuncKey, 46> kBasicFuncKeys = {{
     {.key = 2, .type = FuncKeyType::kMenu, .id = 10},
     {.key = 3, .type = FuncKeyType::kMenu, .id = 12},
@@ -67,7 +68,7 @@ constexpr std::array<DefaultFuncKey, 46> kBasicFuncKeys = {{
     {.key = 66, .type = FuncKeyType::kEmotion, .id = 106},
 }};
 
-// Table 0x1DFF2E8 + 445, layout 1: the secondary key setting.
+// Table 0x1DFF2E8 + 445, layout 1: the secondary key setting
 constexpr std::array<DefaultFuncKey, 41> kSecondaryFuncKeys = {{
     {.key = 12, .type = FuncKeyType::kMenu, .id = 36},
     {.key = 20, .type = FuncKeyType::kMenu, .id = 27},
@@ -126,7 +127,7 @@ constexpr std::array<FuncKeyMap, 2> kDefaultFuncKeyMaps = {
 
 }  // namespace
 
-// CFuncKeyMappedMan::DefaultFuncKeyMap 0x8BA790 treats values from 2 as 0.
+// CFuncKeyMappedMan::DefaultFuncKeyMap 0x8BA790 treats values from 2 as 0
 KeySettingType ToKeySettingType(const int32_t value) {
   return value == static_cast<int32_t>(KeySettingType::kSecondary)
              ? KeySettingType::kSecondary
@@ -149,10 +150,61 @@ const FuncKeyMap& DefaultFuncKeyMap(const KeySettingType type) {
   return kDefaultFuncKeyMaps[static_cast<size_t>(type)];
 }
 
+BeastTamerFuncKeyLayouts::BeastTamerFuncKeyLayouts(
+    const BeastTamerFuncKeyLayouts& other)
+    : layouts_(other.layouts_ != nullptr
+                   ? std::make_unique<Layouts>(*other.layouts_)
+                   : nullptr) {}
+
+BeastTamerFuncKeyLayouts& BeastTamerFuncKeyLayouts::operator=(
+    const BeastTamerFuncKeyLayouts& other) {
+  if (this != &other) {
+    layouts_ = other.layouts_ != nullptr
+                   ? std::make_unique<Layouts>(*other.layouts_)
+                   : nullptr;
+  }
+  return *this;
+}
+
+const FuncKeyMap& BeastTamerFuncKeyLayouts::operator[](
+    const size_t layout) const {
+  static constexpr FuncKeyMap kEmptyLayout{};
+  if (layouts_ == nullptr) {
+    return kEmptyLayout;
+  }
+  const Layouts& layouts = *layouts_;
+  return layouts[layout];
+}
+
+FuncKeyMap& BeastTamerFuncKeyLayouts::operator[](const size_t layout) {
+  return Allocate()[layout];
+}
+
+void BeastTamerFuncKeyLayouts::Fill(const FuncKeyMap& map) {
+  Allocate().fill(map);
+}
+
+BeastTamerFuncKeyLayouts::Layouts& BeastTamerFuncKeyLayouts::Allocate() {
+  if (layouts_ == nullptr) {
+    layouts_ = std::make_unique<Layouts>();
+  }
+  return *layouts_;
+}
+
+bool operator==(const BeastTamerFuncKeyLayouts& left,
+                const BeastTamerFuncKeyLayouts& right) {
+  for (size_t layout = 0; layout < kBeastTamerFuncKeyLayoutCount; ++layout) {
+    if (left[layout] != right[layout]) {
+      return false;
+    }
+  }
+  return true;
+}
+
 FuncKeyMappedMan FuncKeyMappedMan::Default(const KeySettingType type) {
   FuncKeyMappedMan man;
   man.func_key_mapped = DefaultFuncKeyMap(type);
-  man.beast_tamer_func_key_mapped.fill(man.func_key_mapped);
+  man.beast_tamer_func_key_mapped.Fill(man.func_key_mapped);
   return man;
 }
 
@@ -168,12 +220,13 @@ void FuncKeyMappedMan::SetFuncKeyMapped(const size_t key,
   if (!beast_tamer) {
     return;
   }
-  // SaveFuncKeyMap 0x8BB033 copies only non-skill, non-macro keys to layouts.
+  // SaveFuncKeyMap 0x8BB033 copies only non-skill, non-macro keys to layouts
   const auto is_shared = [](const FuncKeyType type) {
     return type != FuncKeyType::kNone && type != FuncKeyType::kSkill &&
            type != FuncKeyType::kMacro;
   };
-  for (FuncKeyMap& layout : beast_tamer_func_key_mapped) {
+  for (size_t index = 0; index < kBeastTamerFuncKeyLayoutCount; ++index) {
+    FuncKeyMap& layout = beast_tamer_func_key_mapped[index];
     if (is_shared(mapped.type) ||
         (is_shared(old.type) && mapped.type == FuncKeyType::kNone)) {
       layout[key] = mapped;
@@ -209,8 +262,9 @@ void FuncKeyMappedMan::EncodeFuncKeyMapped(net::OutPacket& packet,
     }
     return;
   }
-  for (const FuncKeyMap& layout : beast_tamer_func_key_mapped) {
-    for (const FuncKeyMapped& key : layout) {
+  const BeastTamerFuncKeyLayouts& layouts = beast_tamer_func_key_mapped;
+  for (size_t layout = 0; layout < kBeastTamerFuncKeyLayoutCount; ++layout) {
+    for (const FuncKeyMapped& key : layouts[layout]) {
       key.Encode(packet);
     }
   }

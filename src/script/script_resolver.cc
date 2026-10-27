@@ -11,7 +11,7 @@ namespace lonems::script {
 
 namespace {
 
-// Npc.wz info/script/<n>/start and end are YYYYMMDD numbers.
+// Npc.wz info/script/<n>/start and end are YYYYMMDD numbers
 constexpr int32_t kYearScale = 10000;
 constexpr int32_t kMonthScale = 100;
 

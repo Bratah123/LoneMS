@@ -9,6 +9,7 @@
 #include <span>
 #include <string_view>
 #include <system_error>
+#include <utility>
 #include <vector>
 
 #include "wz/game_data.h"
@@ -341,6 +342,12 @@ class QuestInfo::Builder {
 QuestInfo QuestInfo::Load(const WzPackage& quest_wz) {
   QuestInfo info;
   Builder(info).Build(quest_wz.root());
+  for (const QuestTemplate& quest : info.quests_) {
+    if (quest.view_medal_item() != 0 && quest.quest_id() >= 0 &&
+        std::cmp_less(quest.quest_id(), kQuestIdCount)) {
+      info.view_medal_quests_.set(static_cast<size_t>(quest.quest_id()));
+    }
+  }
   return info;
 }
 

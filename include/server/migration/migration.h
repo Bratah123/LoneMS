@@ -15,10 +15,10 @@
 #include <vector>
 
 #include "account/account.h"
+#include "client/client_identity.h"
 #include "db/database.h"
 #include "game/character/character_data.h"
 #include "net/packet.h"
-#include "net/packets/login_packet.h"
 #include "server/login/login_client.h"
 #include "server/migration/account_sessions.h"
 #include "user/key_mapped/key_mapped_data.h"
@@ -32,14 +32,13 @@ inline constexpr std::chrono::seconds kMigrationTimeout{30};
 inline constexpr std::chrono::seconds kMigrationSweepInterval{5};
 inline constexpr size_t kMaxMigrationTickets = 4096;
 
-// CClientSocket::OnConnect migrate branch 0x6110FF.
+// CClientSocket::OnConnect migrate branch 0x6110FF
 struct MigrateInRequest {
   int32_t world_id = 0;
   uint32_t character_id = 0;
-  MachineId machine_id{};
   uint8_t unknown_flag_8568 = 0;
   uint8_t unknown_5 = 0;
-  net::packets::login::ClientKey client_key{};
+  client::ClientIdentity identity;
 
   void Decode(net::InPacket& packet);
 };
@@ -66,18 +65,22 @@ using CharacterLoadState =
 struct MigrationTicket;
 using MigrationResume = std::move_only_function<void(MigrationTicket)>;
 
+// kGame tickets come from a channel change or the cash shop, not the login
+enum class MigrationSource : uint8_t { kLogin, kGame };
+
 struct MigrationTicket {
   uint32_t account_id = 0;
   uint32_t character_id = 0;
   SessionId session = 0;
   MigrationTarget target;
-  net::packets::login::ClientKey client_key{};
-  MachineId machine_id{};
+  client::ClientIdentity identity;
   MigrationClock::time_point expire_at;
   CharacterLoadState load;
   bool carries_unsaved = false;
   uint64_t save_seq = 0;
   MigrationResume resume;
+  MigrationSource source = MigrationSource::kLogin;
+  bool issuer_connected = true;
 };
 
 struct MigrationWaiting {};
@@ -91,7 +94,8 @@ class MigrationRegistry {
  public:
   MigrationRegistry(AccountSessions& sessions, db::Database& database);
 
-  [[nodiscard]] bool Issue(MigrationTicket ticket);
+  // Moves from ticket only when it returns true
+  [[nodiscard]] bool Issue(MigrationTicket& ticket);
   void BeginLoad(const account::Account& account, uint32_t character_id,
                  SessionId session, asio::any_io_executor reply_to);
   void OnLoaded(uint32_t character_id, SessionId session,
@@ -103,6 +107,15 @@ class MigrationRegistry {
   void Sweep(MigrationClock::time_point now);
   void ExpireAll();
   void Abandon(MigrationTicket ticket);
+  // The login or channel socket that issued the ticket closed
+  void OnIssuerClosed(uint32_t character_id, SessionId session);
+  // Abandons the account's untaken ticket whose issuing socket is closed
+  [[nodiscard]] bool AbandonUntaken(uint32_t account_id);
+  // Before any thread runs. Called for every abandoned kGame ticket
+  void set_on_game_ticket_abandoned(
+      std::function<void(const MigrationTicket&)> hook) {
+    on_game_ticket_abandoned_ = std::move(hook);
+  }
 
   [[nodiscard]] AccountSessions& sessions() { return sessions_; }
   [[nodiscard]] size_t size() const;
@@ -110,6 +123,7 @@ class MigrationRegistry {
  private:
   AccountSessions& sessions_;
   db::Database& database_;
+  std::function<void(const MigrationTicket&)> on_game_ticket_abandoned_;
   mutable std::mutex mutex_;
   std::vector<MigrationTicket> tickets_;
 };

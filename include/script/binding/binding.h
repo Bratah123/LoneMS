@@ -115,6 +115,8 @@ class ScriptArgs {
 
   [[nodiscard]] int32_t CheckInt(int index) const;
   [[nodiscard]] int32_t OptInt(int index, int32_t fallback) const;
+  [[nodiscard]] int64_t CheckInt64(int index) const;
+  [[nodiscard]] bool OptBool(int index, bool fallback) const;
   [[nodiscard]] std::string_view CheckString(int index) const;
   [[nodiscard]] std::optional<std::string_view> OptString(int index) const;
   [[nodiscard]] std::vector<std::string_view> CheckStringList(int index) const;

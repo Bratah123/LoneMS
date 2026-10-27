@@ -191,7 +191,7 @@ SkillInfo SkillInfo::Load(const WzPackage& skill_wz) {
       entry.combat_orders_ = skill.GetInt("combatOrders", 0) != 0;
       entry.max_level_ = std::max(common.GetInt("maxLevel", 0),
                                   static_cast<int32_t>(explicit_levels.size()));
-      // Like the client, combatOrders formula skills keep 4 levels past max.
+      // Like the client, combatOrders formula skills keep 4 levels past max
       entry.level_count_ =
           entry.max_level_ + (entry.combat_orders_ && common ? 4 : 0);
 
@@ -213,7 +213,7 @@ SkillInfo SkillInfo::Load(const WzPackage& skill_wz) {
                 ? explicit_levels[static_cast<size_t>(level) - 1]
                 : WzProperty();
         for (const FieldSource& source : fields) {
-          // A nonzero explicit level value overrides the common formula.
+          // A nonzero explicit level value overrides the common formula
           int32_t value = builder.Value(explicit_level, source, level);
           if (value == 0 && common) {
             value = builder.Value(common, source, level);

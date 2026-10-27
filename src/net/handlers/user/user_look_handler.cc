@@ -5,7 +5,7 @@
 #include "game/field/field.h"
 #include "net/packet.h"
 #include "net/packet_handler.h"
-#include "net/packets/user_pool_packet.h"
+#include "net/packets/field/user_pool_packet.h"
 #include "server/channel/channel_server.h"
 #include "user/active_look.h"
 #include "user/user.h"
@@ -30,7 +30,7 @@ void LogRejected(const user::User& user, const std::string_view what,
 
 }  // namespace
 
-// CWvsContext::SendActiveNickItemChange 0x16FFFC0: u32 item id, u32 position.
+// CWvsContext::SendActiveNickItemChange 0x16FFFC0: u32 item id, u32 position
 LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserActivateNickItem) {
   const auto item_id = static_cast<int32_t>(packet.Decode4());
   const auto position = static_cast<int32_t>(packet.Decode4());
@@ -47,13 +47,14 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserActivateNickItem) {
   }
 }
 
-// CWvsContext::SendActiveDamageSkinCheck 0x16DAE10: u32 skin id.
+// CWvsContext::SendActiveDamageSkinCheck 0x16DAE10: u32 skin id
 LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserActivateDamageSkin) {
   const auto skin = static_cast<int32_t>(packet.Decode4());
   if (packet.failed()) {
     return;
   }
-  const user::ActiveLookChange change = client.SetActiveDamageSkin(skin);
+  const user::ActiveLookChange change =
+      client.SetActiveDamageSkin(skin, std::chrono::steady_clock::now());
   if (change == user::ActiveLookChange::kRejected) {
     LogRejected(client, "damage skin", skin);
   } else if (change == user::ActiveLookChange::kChanged) {
@@ -62,7 +63,7 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserActivateDamageSkin) {
   }
 }
 
-// CWvsContext::SendActiveCustomizeEffect 0x16E3980: u32 item id, u32 slot.
+// CWvsContext::SendActiveCustomizeEffect 0x16E3980: u32 item id, u32 slot
 LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserSetCustomizeEffect) {
   const auto item_id = static_cast<int32_t>(packet.Decode4());
   const auto position = static_cast<int32_t>(packet.Decode4());

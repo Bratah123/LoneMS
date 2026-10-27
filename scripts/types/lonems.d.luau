@@ -87,13 +87,32 @@ declare class User
     mp: number
     name: string
     skin: number
+    sp: number
     str: number
     subJob: number
     function freeSlots(self, inventoryType: number): number
+    function gainAp(self, amount: number): boolean
+    function gainDex(self, amount: number): boolean
+    function gainExp(self, amount: number, showMessage: boolean?): boolean
+    function gainFame(self, amount: number, showMessage: boolean?): boolean
+    function gainHp(self, amount: number): ()
+    function gainInt(self, amount: number): boolean
+    function gainLuk(self, amount: number): boolean
+    function gainMaxHp(self, amount: number): boolean
+    function gainMaxMp(self, amount: number): boolean
+    function gainMoney(self, amount: number, showMessage: boolean?): boolean
+    function gainMp(self, amount: number): ()
+    function gainSp(self, amount: number, showMessage: boolean?): boolean
+    function gainStr(self, amount: number): boolean
     function hasItem(self, itemId: number, count: number?): boolean
     function itemCount(self, itemId: number): number
     function questEx(self, questId: number, key: string): string
     function questState(self, questId: number): number
+    function setFace(self, face: number): boolean
+    function setHair(self, hair: number): boolean
+    function setJob(self, job: number): boolean
+    function setLevel(self, level: number): boolean
+    function setSkin(self, skin: number): boolean
     function skillLevel(self, skillId: number): number
     function warp(self, fieldId: number, portal: (number | string)?): never
 end

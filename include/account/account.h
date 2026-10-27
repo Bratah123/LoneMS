@@ -12,6 +12,10 @@ namespace lonems::account {
 inline constexpr uint8_t kGenderMale = 0;
 inline constexpr uint8_t kGenderFemale = 1;
 inline constexpr uint8_t kGenderUnset = 10;
+// nGradeCode bit 0x1, KMST CWvsContext::IsAdminAccount 0x6CC930
+inline constexpr uint8_t kGradeCodeAdmin = 0x01;
+// nSubGradeCode bit 0x100, the tester flag CheckPasswordResult 0x9DD2B0 sends
+inline constexpr uint32_t kSubGradeCodeTester = 0x100;
 
 class Account {
  public:
@@ -50,6 +54,15 @@ class Account {
   [[nodiscard]] bool has_gender() const { return gender_ != kGenderUnset; }
   [[nodiscard]] bool has_pin() const { return !pin_hash_.empty(); }
   [[nodiscard]] bool has_pic() const { return !pic_hash_.empty(); }
+  [[nodiscard]] bool IsAdminAccount() const {
+    return (grade_code_ & kGradeCodeAdmin) != 0;
+  }
+  [[nodiscard]] bool IsTesterAccount() const {
+    return (sub_grade_code_ & kSubGradeCodeTester) != 0;
+  }
+  [[nodiscard]] bool IsChatBlocked(int64_t now_unix_millis) const {
+    return chat_block_reason_ != 0 && chat_unblock_at_ > now_unix_millis;
+  }
   [[nodiscard]] bool IsBlocked(int64_t now_unix_millis) const {
     return block_reason_ != 0 && block_expire_ > now_unix_millis;
   }

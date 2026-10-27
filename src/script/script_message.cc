@@ -18,16 +18,16 @@ namespace lonems::script {
 
 namespace {
 
-// OnSay 0xC441F9: DoModal 0x2001 is Next, 0x2000 Prev, anything else End Chat.
+// OnSay 0xC441F9: DoModal 0x2001 is Next, 0x2000 Prev, anything else End Chat
 enum class SayAction : int8_t { kEndChat = -1, kPrev = 0, kNext = 1 };
 
-// OnAskYesNo 0xC449E9: IDYES sends 1, IDNO 0, anything else End Chat.
+// OnAskYesNo 0xC449E9: IDYES sends 1, IDNO 0, anything else End Chat
 enum class YesNoAction : int8_t { kEndChat = -1, kNo = 0, kYes = 1 };
 
-// OnAskText 0xC44C42, OnAskNumber 0xC45506, OnAskMenu 0xC45746.
+// OnAskText 0xC44C42, OnAskNumber 0xC45506, OnAskMenu 0xC45746
 enum class InputAction : uint8_t { kEndChat = 0, kAnswered = 1 };
 
-// OnSay 0xC44098: CUtilDlgEx ctor 0x15D8BA0 keeps it at +5488. Kessoku delay.
+// OnSay 0xC44098: CUtilDlgEx ctor 0x15D8BA0 keeps it at +5488 as a delay
 constexpr uint32_t kSayNoDelay = 0;
 
 constexpr char kFirstPrintable = 0x20;
@@ -224,7 +224,7 @@ std::expected<ScriptAnswer, AnswerReject> ValidateAnswer(
                     message);
 }
 
-// The client turns each #L<n># in the text into a menu line answering n.
+// The client turns each #L<n># in the text into a menu line answering n
 std::vector<int32_t> FindMenuSelections(const std::string_view text) {
   constexpr std::string_view kOpen = "#L";
   std::vector<int32_t> selections;

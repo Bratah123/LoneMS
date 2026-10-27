@@ -10,7 +10,7 @@
 namespace lonems::util {
 
 // Read-only memory map of a whole file: pages load on first touch and the OS
-// may drop them again, so a large mapped file costs no private memory.
+// may drop them again, so a large mapped file costs no private memory
 class MappedFile {
  public:
   [[nodiscard]] static std::optional<MappedFile> Open(

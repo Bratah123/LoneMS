@@ -5,7 +5,7 @@
 #include <optional>
 #include <string_view>
 
-#include "game/character/inventory.h"
+#include "game/inventory/inventory.h"
 #include "script/binding/binding.h"
 
 namespace lonems::script {
@@ -18,7 +18,7 @@ struct Item {
   int16_t position = 0;
 };
 
-[[nodiscard]] std::optional<game::character::InventoryType> ItemInventoryType(
+[[nodiscard]] std::optional<game::inventory::InventoryType> ItemInventoryType(
     int32_t item_id);
 
 }  // namespace lonems::script

@@ -23,7 +23,7 @@ namespace {
 constexpr unsigned int kConnectTimeoutSeconds = 5;
 constexpr unsigned int kReadWriteTimeoutSeconds = 30;
 
-// MariaDB 10.2+ servers accept array binding (COM_STMT_BULK_EXECUTE).
+// MariaDB 10.2+ servers accept array binding (COM_STMT_BULK_EXECUTE)
 constexpr uint64_t kMinBulkServerVersion = 100200;
 
 bool BulkSupported(MYSQL* mysql) {

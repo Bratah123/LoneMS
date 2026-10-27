@@ -12,16 +12,16 @@
 
 namespace lonems::user {
 
-// SINGLEMACRO aSkill: the skills one macro casts.
+// SINGLEMACRO aSkill: the skills one macro casts
 inline constexpr size_t kSingleMacroSkillCount = 3;
 
-// SINGLEMACRO sName[13]: SINGLEMACRO::Decode 0x6CC390 keeps 12 characters.
+// SINGLEMACRO sName[13]: SINGLEMACRO::Decode 0x6CC390 keeps 12 characters
 inline constexpr size_t kSingleMacroNameLength = 12;
 
-// MACROSYSDATA::Decode 0x6CC450 reads at most five macros.
+// MACROSYSDATA::Decode 0x6CC450 reads at most five macros
 inline constexpr size_t kMaxSingleMacroCount = 5;
 
-// SINGLEMACRO: sName, bMute and aSkill.
+// SINGLEMACRO: sName, bMute and aSkill
 struct SingleMacro {
   util::FixedString<kSingleMacroNameLength> name;
   bool mute = false;
@@ -33,7 +33,7 @@ struct SingleMacro {
   void Decode(net::InPacket& packet);
 };
 
-// MACROSYSDATA: aMacroSkill, a u8 count of SINGLEMACRO.
+// MACROSYSDATA: aMacroSkill, a u8 count of SINGLEMACRO
 struct MacroSysData {
   std::array<SingleMacro, kMaxSingleMacroCount> macro_skill{};
   uint8_t count = 0;

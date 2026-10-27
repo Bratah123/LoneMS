@@ -12,7 +12,7 @@
 
 namespace lonems::game::mob {
 
-// CMob::Init sub_AE3090 reads the appear type as an i8.
+// CMob::Init sub_AE3090 reads the appear type as an i8
 enum class MobAppearType : int8_t {
   kNormal = -1,
   kRegen = -2,
@@ -21,7 +21,7 @@ enum class MobAppearType : int8_t {
   kDelay = -5,
 };
 
-// CMobPool::OnMobLeaveField 0xAF66E0 dead types, s_sMobAction 0x19CAE40.
+// CMobPool::OnMobLeaveField 0xAF66E0 dead types, s_sMobAction 0x19CAE40
 enum class MobLeaveType : uint8_t {
   kRemove = 0,
   kDie = 1,
@@ -33,21 +33,21 @@ enum class MobLeaveType : uint8_t {
   kAbsorbed = 7,
 };
 
-// CMobPool::OnMobChangeController 0xAF66E0 controller level (+2552).
+// CMobPool::OnMobChangeController 0xAF66E0 controller level (+2552)
 enum class MobControllerLevel : uint8_t {
   kNone = 0,
   kControl = 1,
   kControlAggro = 2,
 };
 
-// MobStat::DecodeTemporary sub_D29020 reads a 12-byte CFlag<96> first.
+// MobStat::DecodeTemporary sub_D29020 reads a 12-byte CFlag<96> first
 inline constexpr size_t kMobTemporaryFlagWords = 3;
 
-// CMob::Init sub_AE3090 sends the Carnival team. 0xFF outside a carnival.
+// CMob::Init sub_AE3090 sends the Carnival team. 0xFF outside a carnival
 inline constexpr uint8_t kNoCarnivalTeam = 0xFF;
-// CMob::Init sub_AE3090 elite grade -1 skips the elite block.
+// CMob::Init sub_AE3090 elite grade -1 skips the elite block
 inline constexpr int32_t kNotElite = -1;
-// CMob::SetAfterAttack runs only for an after-attack above -1.
+// CMob::SetAfterAttack runs only for an after-attack above -1
 inline constexpr int32_t kNoAfterAttack = -1;
 
 struct MobSpawn {
@@ -76,13 +76,13 @@ class Mob {
   [[nodiscard]] uint16_t ctrl_sn() const { return ctrl_sn_; }
   void SetController(uint32_t character_id);
 
-  // CMobPool::OnMobEnterField 0xAF63D0 from the sealed flag on.
+  // CMobPool::OnMobEnterField 0xAF63D0 from the sealed flag on
   void EncodeEnterData(net::OutPacket& packet) const;
-  // CMobPool::OnMobChangeController 0xAF66E0 from the calc damage index on.
+  // CMobPool::OnMobChangeController 0xAF66E0 from the calc damage index on
   void EncodeStatData(net::OutPacket& packet) const;
-  // MobStat::DecodeTemporary sub_D29020.
+  // MobStat::DecodeTemporary sub_D29020
   void EncodeTemporary(net::OutPacket& packet) const;
-  // CMob::Init sub_AE3090.
+  // CMob::Init sub_AE3090
   void EncodeInitData(net::OutPacket& packet, MobAppearType appear) const;
 
  private:

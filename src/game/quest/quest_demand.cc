@@ -14,7 +14,7 @@
 #include <variant>
 
 #include "game/character/character_data.h"
-#include "game/character/inventory.h"
+#include "game/inventory/inventory.h"
 #include "game/item/item_slot.h"
 #include "wz/quest_info.h"
 #include "wz/wz_package.h"
@@ -26,18 +26,18 @@ namespace {
 using character::CharacterData;
 
 constexpr int64_t kMillisPerMinute = 60'000;
-// sub_BFA120 weeklyRepeat: done on weekday w, it reopens 8 - w days later.
+// sub_BFA120 weeklyRepeat: done on weekday w, it reopens 8 - w days later
 constexpr int64_t kWeeklyRepeatReopenBase = 8;
-// sub_BFA120 weeklyRepeat: done on a Sunday (w = 0), it reopens a day later.
+// sub_BFA120 weeklyRepeat: done on a Sunday (w = 0), it reopens a day later
 constexpr int64_t kWeeklyRepeatSundayDelay = 1;
-// Check.img start / end dates are YYYYMMDDHHMM, some stop at the hour.
+// Check.img start / end dates are YYYYMMDDHHMM, some stop at the hour
 constexpr size_t kDateMinuteDigits = 12;
 constexpr size_t kDateHourDigits = 10;
 constexpr int64_t kDateHourScale = 100;
 constexpr int64_t kDateFieldScale = 100;
-// QuestRecord value: each mob demand's kill count is 3 digits in list order.
+// QuestRecord value: each mob demand's kill count is 3 digits in list order
 constexpr size_t kMobCountDigits = 3;
-// Item id / 1000000 is the inventory tab (1 equip to 5 cash).
+// Item id / 1000000 is the inventory tab (1 equip to 5 cash)
 constexpr int32_t kItemIdTabDivisor = 1'000'000;
 
 constexpr auto kStartDemandKeys = std::to_array<std::string_view>({
@@ -93,7 +93,7 @@ int64_t DayNumber(const int64_t unix_millis) {
   return DayOf(unix_millis).time_since_epoch().count();
 }
 
-// The YYYYMMDDHHMM number Check.img start / end dates are written in (UTC).
+// The YYYYMMDDHHMM number Check.img start / end dates are written in (UTC)
 int64_t DateNumber(const int64_t unix_millis) {
   const std::chrono::sys_days day = DayOf(unix_millis);
   const std::chrono::year_month_day date(day);
@@ -142,13 +142,13 @@ bool InDateWindow(const wz::QuestDemand& demand, const int64_t now) {
 
 int32_t CountItem(const CharacterData& character, const int32_t item_id) {
   const int32_t tab = item_id / kItemIdTabDivisor;
-  if (tab < static_cast<int32_t>(character::InventoryType::kEquip) ||
-      tab > static_cast<int32_t>(character::InventoryType::kCash)) {
+  if (tab < static_cast<int32_t>(inventory::InventoryType::kEquip) ||
+      tab > static_cast<int32_t>(inventory::InventoryType::kCash)) {
     return 0;
   }
   int32_t count = 0;
-  character.inventory(static_cast<character::InventoryType>(tab))
-      .ForEachItem([&](const character::InventoryItem& slot) {
+  character.inventory(static_cast<inventory::InventoryType>(tab))
+      .ForEachItem([&](const inventory::InventoryItem& slot) {
         if (slot.position < 1 || item::Base(slot.item).item_id != item_id) {
           return;
         }

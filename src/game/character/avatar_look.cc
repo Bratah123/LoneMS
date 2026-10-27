@@ -10,9 +10,9 @@ namespace lonems::game::character {
 
 namespace {
 
-// AvatarLook_Decode 0x6B5010: reads and drops a byte before the hair id.
+// AvatarLook_Decode 0x6B5010: reads and drops a byte before the hair id
 constexpr uint8_t kHairBodyPart = 0;
-// AvatarLook_Decode: each (u8 body part, u32 item id) list ends with 0xFF.
+// AvatarLook_Decode: each (u8 body part, u32 item id) list ends with 0xFF
 constexpr uint8_t kBodyPartListEnd = 0xFF;
 
 void EncodeBodyParts(net::OutPacket& packet, const auto& items,

@@ -48,7 +48,7 @@ SharedPool& Shared() {
   return pool;
 }
 
-// Trades batches with the shared pool so cross-thread frees get reused.
+// Trades batches with the shared pool so cross-thread frees get reused
 class LocalCache {
  public:
   LocalCache() : shared_(Shared()) { buffers_.reserve(kLocalLimit); }

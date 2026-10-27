@@ -10,16 +10,54 @@
 
 namespace lonems::game::character {
 
-// GW_CharacterStat sCharacterName: DecodeBuffer of 13 bytes.
+// GW_CharacterStat sCharacterName: DecodeBuffer of 13 bytes
 inline constexpr size_t kCharacterNameLength = 13;
-// ExtendSP lSPSet: one SPSet per job advancement, the server keeps 10.
+// ExtendSP lSPSet: one SPSet per job advancement, the server keeps 10
 inline constexpr size_t kMaxSpSets = 10;
-// CHARACTERCARD::Decode 0x6B53D0: nine CARD entries.
+// CHARACTERCARD::Decode 0x6B53D0: nine CARD entries
 inline constexpr size_t kCharacterCardCount = 9;
-// GW_CharacterStat::Decode 0x6C50D0 sets nMixBaseHairColor to -1 first.
+// GW_CharacterStat::Decode 0x6C50D0 sets nMixBaseHairColor to -1 first
 inline constexpr uint8_t kNoMixHairColor = 0xFF;
 
-// KMST GENDER_*: a character's gender, or kNone for an item either can wear.
+// KMST CS_* bits of the u64 mask GW_CharacterStat::DecodeChangeStat reads
+namespace cs {
+inline constexpr uint64_t kSkin = 0x1;
+inline constexpr uint64_t kFace = 0x2;
+inline constexpr uint64_t kHair = 0x4;
+inline constexpr uint64_t kLev = 0x10;
+inline constexpr uint64_t kJob = 0x20;
+inline constexpr uint64_t kStr = 0x40;
+inline constexpr uint64_t kDex = 0x80;
+inline constexpr uint64_t kInt = 0x100;
+inline constexpr uint64_t kLuk = 0x200;
+inline constexpr uint64_t kHp = 0x400;
+inline constexpr uint64_t kMhp = 0x800;
+inline constexpr uint64_t kMp = 0x1000;
+inline constexpr uint64_t kMmp = 0x2000;
+inline constexpr uint64_t kAp = 0x4000;
+inline constexpr uint64_t kSp = 0x8000;
+inline constexpr uint64_t kExp = 0x10000;
+inline constexpr uint64_t kPop = 0x20000;
+inline constexpr uint64_t kMoney = 0x40000;
+inline constexpr uint64_t kFatigue = 0x80000;
+inline constexpr uint64_t kCharismaExp = 0x100000;
+inline constexpr uint64_t kInsightExp = 0x200000;
+inline constexpr uint64_t kWillExp = 0x400000;
+inline constexpr uint64_t kCraftExp = 0x800000;
+inline constexpr uint64_t kSenseExp = 0x1000000;
+inline constexpr uint64_t kCharmExp = 0x2000000;
+inline constexpr uint64_t kNcsLimit = 0x4000000;
+inline constexpr uint64_t kAlba = 0x8000000;
+inline constexpr uint64_t kCharCard = 0x10000000;
+inline constexpr uint64_t kPvp = 0x20000000;
+inline constexpr uint64_t kPvpModeLevel = 0x40000000;
+inline constexpr uint64_t kEventPoint = 0x80000000;
+}  // namespace cs
+
+// get_next_level_exp 0xD02F90 has no entry above level 250
+inline constexpr uint8_t kMaxLevel = 250;
+
+// KMST GENDER_*: a character's gender, or kNone for an item either can wear
 enum class Gender : uint8_t {
   kMale = 0,
   kFemale = 1,
@@ -125,6 +163,10 @@ struct CharacterStat {
 
   void Encode(net::OutPacket& packet) const;
   void Decode(net::InPacket& packet);
+  // GW_CharacterStat::DecodeChangeStat 0x6C5650, the fields in cs flags
+  void EncodeChangeStat(net::OutPacket& packet, uint64_t flags) const;
+  // GW_CharacterStat::DecodeChangeMixHairStat 0x6B4970
+  void EncodeChangeMixHairStat(net::OutPacket& packet) const;
 };
 
 }  // namespace lonems::game::character

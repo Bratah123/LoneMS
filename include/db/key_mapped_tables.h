@@ -1,7 +1,7 @@
 #ifndef LONEMS_DB_KEY_MAPPED_TABLES_H_
 #define LONEMS_DB_KEY_MAPPED_TABLES_H_
 
-// T(Type, member, table, columns, placeholders), columns as in Columns().
+// T(Type, member, table, columns, placeholders), columns as in Columns()
 #define LONEMS_KEY_MAPPED_TABLES(T)                                         \
   T(FuncKeyMappedRecord, func_key_mapped, "func_key_mapped",                \
     "layout, key_index, type, id", "?, ?, ?, ?")                            \

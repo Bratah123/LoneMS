@@ -15,14 +15,14 @@ namespace lonems::server {
 
 namespace {
 
-// CMob::GenerateMovePath 0xAE6B20 writes both lists with a u8 count.
+// CMob::GenerateMovePath 0xAE6B20 writes both lists with a u8 count
 constexpr size_t kMaxMobMoveList = 255;
-// CMob::GenerateMovePath 0xAE6B20 flag bit 0 requests the next attack.
+// CMob::GenerateMovePath 0xAE6B20 flag bit 0 requests the next attack
 constexpr uint8_t kMobMoveNextAttackRequest = 0x01;
 
 }  // namespace
 
-// CMob::GenerateMovePath 0xAE6B20.
+// CMob::GenerateMovePath 0xAE6B20
 LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kMobMove) {
   game::field::Field* field = client.field();
   if (field == nullptr) {

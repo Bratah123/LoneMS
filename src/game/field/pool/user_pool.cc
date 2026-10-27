@@ -10,7 +10,7 @@ namespace lonems::game::field {
 
 void UserPool::Insert(user::User& user) { users_.push_back(&user); }
 
-void UserPool::Erase(const user::User& user) {
+void UserPool::Erase(const user::User& user) noexcept {
   const auto found = std::ranges::find(users_, &user);
   if (found != users_.end()) {
     *found = users_.back();

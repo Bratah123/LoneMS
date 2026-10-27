@@ -27,7 +27,7 @@ struct WzConfig {
 };
 
 // Everything the server reads from WZ, loaded once before any server thread
-// starts and immutable afterwards, so every thread may read it without locks.
+// starts and immutable afterwards, so every thread may read it without locks
 class GameData {
  public:
   explicit GameData(const WzConfig& config);
@@ -40,7 +40,7 @@ class GameData {
 
   [[nodiscard]] static const GameData& Get();
 
-  // Every dumped package stays loaded. Returns nullptr for an unknown name.
+  // Every dumped package stays loaded. Returns nullptr for an unknown name
   [[nodiscard]] const WzPackage* package(std::string_view name) const;
   [[nodiscard]] std::span<const std::unique_ptr<WzPackage>> packages() const {
     return packages_;

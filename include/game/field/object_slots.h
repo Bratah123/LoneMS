@@ -11,12 +11,15 @@ namespace lonems::game::field {
 
 using ObjectId = uint32_t;
 
-inline constexpr uint32_t kObjectSlotBits = 20;
+// Map.wz life holds at most 200 mobs and 53 NPCs in one field
+inline constexpr uint32_t kObjectSlotBits = 16;
 inline constexpr uint32_t kObjectSlotMask = (1U << kObjectSlotBits) - 1;
+inline constexpr uint32_t kObjectSlotCount = kObjectSlotMask + 1;
 inline constexpr uint32_t kObjectGenerationMask =
     (1U << (32 - kObjectSlotBits)) - 1;
 
-// Dense objects with generational ids, so a stale id misses a reused slot.
+// Dense objects with generational ids, so a stale id misses a reused slot
+// A slot is retired at its last generation, so ids repeat only after 2^32
 template <class T>
 class ObjectSlots {
  public:
@@ -26,6 +29,9 @@ class ObjectSlots {
   }
 
   ObjectId Insert(T object) {
+    if (free_slots_.empty() && slots_.size() == kObjectSlotCount) {
+      ReviveRetiredSlots();
+    }
     uint32_t slot = 0;
     if (!free_slots_.empty()) {
       slot = free_slots_.back();
@@ -68,7 +74,9 @@ class ObjectSlots {
     objects_.pop_back();
     ids_.pop_back();
     entry->dense = kFreeSlot;
-    free_slots_.push_back(id & kObjectSlotMask);
+    if (entry->generation != kObjectGenerationMask) {
+      free_slots_.push_back(id & kObjectSlotMask);
+    }
     return true;
   }
 
@@ -89,6 +97,14 @@ class ObjectSlots {
   static uint32_t NextGeneration(const uint32_t generation) {
     const uint32_t next = (generation + 1) & kObjectGenerationMask;
     return next == 0 ? 1 : next;
+  }
+
+  void ReviveRetiredSlots() {
+    for (uint32_t slot = 0; slot < slots_.size(); ++slot) {
+      if (slots_[slot].dense == kFreeSlot) {
+        free_slots_.push_back(slot);
+      }
+    }
   }
 
   static ObjectId MakeId(const uint32_t slot, const uint32_t generation) {

@@ -6,7 +6,7 @@
 namespace lonems::game::item {
 
 // The equipped slot of an item KMST BP_* / DP_* / MP_* / MBP_* names, with
-// v162.4 values from get_bodypart_from_item 0x582570.
+// v162.4 values from get_bodypart_from_item 0x582570
 enum class BodyPart : int16_t {
   kNone = 0,
   kHair = 0,
@@ -30,6 +30,9 @@ enum class BodyPart : int16_t {
   kTamingMob = 18,
   kSaddle = 19,
   kMobEquip = 20,
+  // g_anPetWearBodyPart 0x1DFE3C8 holds 14, 30, 38 for pets 0, 1, 2
+  kPetWear2 = 30,
+  kPetWear3 = 38,
   kMedal = 49,
   kBelt = 50,
   kShoulder = 51,
@@ -58,7 +61,7 @@ enum class BodyPart : int16_t {
   kMonsterBattleWeapon = 5105,
 };
 
-// Equip item id / 10000 (get_bodypart_from_item), String.wz/Eqp.img names.
+// Equip item id / 10000 (get_bodypart_from_item), String.wz/Eqp.img names
 enum class EquipCategory : int32_t {
   kCap = 100,
   kFaceAccessory = 101,
@@ -108,7 +111,7 @@ enum class EquipCategory : int32_t {
   kDragonShoes = 197,
 };
 
-// KMST WT_* (item id / 10000 % 100). kKatana, kFan, kScepter are GMS-only.
+// KMST WT_* (item id / 10000 % 100). kKatana, kFan, kScepter are GMS-only
 enum class WeaponType : int32_t {
   kNone = 0,
   kRod = 21,

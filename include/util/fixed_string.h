@@ -11,7 +11,7 @@
 
 namespace lonems::util {
 
-// MYSQL_BIND::length is an unsigned long on every platform.
+// MYSQL_BIND::length is an unsigned long on every platform
 using FixedLength = decltype(0UL);
 
 template <size_t N>
@@ -64,7 +64,7 @@ template <size_t N>
 
 }  // namespace lonems::util
 
-// Defines Columns() and Columns() const returning std::tie of the members.
+// Defines Columns() and Columns() const returning std::tie of the members
 #define LONEMS_COLUMNS(...)                        \
   auto Columns() { return std::tie(__VA_ARGS__); } \
   [[nodiscard]] auto Columns() const { return std::tie(__VA_ARGS__); }

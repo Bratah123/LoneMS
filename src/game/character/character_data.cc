@@ -14,8 +14,8 @@
 #include "db/character_repository.h"
 #include "game/character/avatar_data.h"
 #include "game/character/avatar_look.h"
-#include "game/character/inventory.h"
 #include "game/character/job.h"
+#include "game/inventory/inventory.h"
 #include "game/item/item_slot.h"
 #include "net/packet.h"
 
@@ -23,43 +23,43 @@ namespace lonems::game::character {
 
 namespace {
 
-// Server encoding of quest_records.state: mQuestRecord or mQuestComplete.
+// Server encoding of quest_records.state: mQuestRecord or mQuestComplete
 enum class QuestState : uint8_t {
   kStarted = 1,
   kCompleted = 2,
 };
 
-// sub_6CF540: QuestEx 7784 "sw" toggles the elf ear (inverted for Mercedes).
+// sub_6CF540: QuestEx 7784 "sw" toggles the elf ear (inverted for Mercedes)
 constexpr uint16_t kElfEarQuestId = 7784;
 constexpr std::string_view kElfEarKey = "sw";
-// sub_6CF820: QuestEx 59300 holds the beast tamer ear and tail.
+// sub_6CF820: QuestEx 59300 holds the beast tamer ear and tail
 constexpr uint16_t kBeastTamerLookQuestId = 59300;
 constexpr std::string_view kBeastTamerEarKey = "bEar";
 constexpr std::string_view kBeastTamerTailKey = "bTail";
 constexpr std::string_view kBeastTamerEarIdKey = "EarID";
 constexpr std::string_view kBeastTamerTailIdKey = "TailID";
-// sub_6BEEE0: mixed hair applies only when both colours are 0-7.
+// sub_6BEEE0: mixed hair applies only when both colours are 0-7
 constexpr uint32_t kMaxMixHairColor = 7;
-// sub_6BEEE0: a mixed hair keeps the hair id / 10 and swaps the colour digit.
+// sub_6BEEE0: a mixed hair keeps the hair id / 10 and swaps the colour digit
 constexpr int32_t kHairColorDivisor = 10;
-// sub_6BF4B0 sets nGender 1 on the Zero beta look.
+// sub_6BF4B0 sets nGender 1 on the Zero beta look
 constexpr uint8_t kZeroBetaGender = 1;
-// sub_6BF4B0 keeps alpha cash pet equips (id / 100000 == 18, not 184-189).
+// sub_6BF4B0 keeps alpha cash pet equips (id / 100000 == 18, not 184-189)
 constexpr int32_t kPetEquipCategory = 18;
 constexpr int32_t kFirstNonPetEquipGroup = 184;
 constexpr int32_t kLastNonPetEquipGroup = 189;
 constexpr std::array<size_t, 3> kPetEquipBodyParts = {14, 30, 38};
-// get_bodypart_from_zeropart 0x6A03A0: zero part 1500 + index -> body part.
-constexpr std::array<size_t, kZeroPartCount> kZeroPartBodyParts = {
+// get_bodypart_from_zeropart 0x6A03A0: zero part 1500 + index -> body part
+constexpr std::array<size_t, inventory::kZeroPartCount> kZeroPartBodyParts = {
     3, 1, 2, 4, 9, 5, 8, 11, 6, 7, 12, 13, 17, 65};
-// sub_6BEEE0: a beta whose weapon or shield is in these groups swaps them.
+// sub_6BEEE0: a beta whose weapon or shield is in these groups swaps them
 constexpr int32_t kZeroBetaWeaponGroup = 157;
 constexpr int32_t kZeroAlphaWeaponGroup = 156;
 constexpr int32_t kItemGroupDivisor = 10000;
 constexpr int32_t kItemCategoryDivisor = 100000;
-// ExtendSP blob: (u8 job level, i32 sp) per SPSet, little endian.
+// ExtendSP blob: (u8 job level, i32 sp) per SPSet, little endian
 constexpr size_t kSpSetBytes = 5;
-// CHARACTERCARD blob: (u32 character id, u8 level, i32 job) per CARD.
+// CHARACTERCARD blob: (u32 character id, u8 level, i32 job) per CARD
 constexpr size_t kCardBytes = 9;
 
 int32_t ParseInt(const std::string_view text) {
@@ -352,8 +352,9 @@ void PetToRow(const item::ItemSlotPet& pet, db::Item& row) {
   row.giant_rate = pet.giant_rate;
 }
 
-db::Item ItemToRow(const uint32_t character_id, const InventoryType type,
-                   const InventoryItem& entry) {
+db::Item ItemToRow(const uint32_t character_id,
+                   const inventory::InventoryType type,
+                   const inventory::InventoryItem& entry) {
   db::Item row;
   row.sn = entry.sn;
   row.character_id = character_id;
@@ -523,29 +524,29 @@ CharacterData CharacterData::FromRows(
   data.character_stat_.account_last_logout = account_last_logout;
   data.account_id_ = character.account_id;
   data.world_id_ = character.world_id;
-  data.mutable_inventory(InventoryType::kEquip)
+  data.mutable_inventory(inventory::InventoryType::kEquip)
       .set_slot_count(character.equip_slot_count);
-  data.mutable_inventory(InventoryType::kConsume)
+  data.mutable_inventory(inventory::InventoryType::kConsume)
       .set_slot_count(character.consume_slot_count);
-  data.mutable_inventory(InventoryType::kInstall)
+  data.mutable_inventory(inventory::InventoryType::kInstall)
       .set_slot_count(character.install_slot_count);
-  data.mutable_inventory(InventoryType::kEtc)
+  data.mutable_inventory(inventory::InventoryType::kEtc)
       .set_slot_count(character.etc_slot_count);
-  data.mutable_inventory(InventoryType::kCash)
+  data.mutable_inventory(inventory::InventoryType::kCash)
       .set_slot_count(character.cash_slot_count);
-  std::array<size_t, kInventoryTypeCount> item_counts{};
+  std::array<size_t, inventory::kInventoryTypeCount> item_counts{};
   for (const db::Item& row : items) {
-    if (row.inventory_type < kInventoryTypeCount) {
+    if (row.inventory_type < inventory::kInventoryTypeCount) {
       ++item_counts[row.inventory_type];
     }
   }
-  for (size_t type = 0; type < kInventoryTypeCount; ++type) {
+  for (size_t type = 0; type < inventory::kInventoryTypeCount; ++type) {
     data.inventories_[type].Reserve(item_counts[type]);
   }
   data.skill_records_.reserve(skill_records.size());
   data.quest_records_ex_.reserve(quest_records_ex.size());
   for (const db::Item& row : items) {
-    if (row.inventory_type >= kInventoryTypeCount) {
+    if (row.inventory_type >= inventory::kInventoryTypeCount) {
       continue;
     }
     data.inventories_[row.inventory_type].Put(
@@ -562,13 +563,15 @@ CharacterData CharacterData::FromRows(
       data.quest_complete_.push_back(
           {.quest_id = row.quest_id, .completed_at = row.date_complete});
     } else {
-      data.quest_records_.push_back(
-          {.quest_id = row.quest_id, .value = std::string(row.value.view())});
+      UpsertSorted(data.quest_records_,
+                   QuestRecord{.quest_id = row.quest_id,
+                               .value = std::string(row.value.view())});
     }
   }
   for (const db::QuestRecordEx& row : quest_records_ex) {
-    data.quest_records_ex_.push_back(
-        {.quest_id = row.quest_id, .value = std::string(row.value.view())});
+    UpsertSorted(data.quest_records_ex_,
+                 QuestRecordEx{.quest_id = row.quest_id,
+                               .value = std::string(row.value.view())});
   }
   data.zero_info_ = {.is_beta = character.zero_is_beta != 0,
                      .zero_link_cash_part = character.zero_link_cash_part,
@@ -599,11 +602,14 @@ db::CharacterRows CharacterData::ToRows(const uint64_t save_seq) const {
   StatToRow(character_stat_, row);
   row.account_id = account_id_;
   row.world_id = world_id_;
-  row.equip_slot_count = inventory(InventoryType::kEquip).slot_count();
-  row.consume_slot_count = inventory(InventoryType::kConsume).slot_count();
-  row.install_slot_count = inventory(InventoryType::kInstall).slot_count();
-  row.etc_slot_count = inventory(InventoryType::kEtc).slot_count();
-  row.cash_slot_count = inventory(InventoryType::kCash).slot_count();
+  row.equip_slot_count =
+      inventory(inventory::InventoryType::kEquip).slot_count();
+  row.consume_slot_count =
+      inventory(inventory::InventoryType::kConsume).slot_count();
+  row.install_slot_count =
+      inventory(inventory::InventoryType::kInstall).slot_count();
+  row.etc_slot_count = inventory(inventory::InventoryType::kEtc).slot_count();
+  row.cash_slot_count = inventory(inventory::InventoryType::kCash).slot_count();
   row.zero_is_beta = zero_info_.is_beta ? 1 : 0;
   row.zero_link_cash_part = zero_info_.zero_link_cash_part;
   row.zero_sub_hp = zero_info_.sub_hp;
@@ -625,17 +631,17 @@ db::CharacterRows CharacterData::ToRows(const uint64_t save_seq) const {
   row.created_at = created_at_;
   row.save_seq = save_seq;
   size_t item_count = 0;
-  for (const Inventory& inventory : inventories_) {
+  for (const inventory::Inventory& inventory : inventories_) {
     item_count += inventory.size();
   }
   rows.items.reserve(item_count);
   rows.skill_records.reserve(skill_records_.size());
   rows.quest_records.reserve(quest_records_.size() + quest_complete_.size());
   rows.quest_records_ex.reserve(quest_records_ex_.size());
-  for (size_t type = 0; type < kInventoryTypeCount; ++type) {
-    inventories_[type].ForEachItem([&](const InventoryItem& entry) {
+  for (size_t type = 0; type < inventory::kInventoryTypeCount; ++type) {
+    inventories_[type].ForEachItem([&](const inventory::InventoryItem& entry) {
       rows.items.push_back(
-          ItemToRow(id(), static_cast<InventoryType>(type), entry));
+          ItemToRow(id(), static_cast<inventory::InventoryType>(type), entry));
     });
   }
   for (const SkillRecord& skill : skill_records_) {
@@ -673,18 +679,17 @@ db::CharacterRows CharacterData::ToRows(const uint64_t save_seq) const {
   return rows;
 }
 
-const item::ItemSlot* CharacterData::GetItem(const InventoryType type,
-                                             const int16_t position) const {
-  const InventoryItem* entry = inventory(type).Find(position);
+const item::ItemSlot* CharacterData::GetItem(
+    const inventory::InventoryType type, const int16_t position) const {
+  const inventory::InventoryItem* entry = inventory(type).Find(position);
   return entry != nullptr ? &entry->item : nullptr;
 }
 
-// CharacterData::GetQuestEx 0x6CEAF0: "key=value" pairs split by semicolons.
+// CharacterData::GetQuestEx 0x6CEAF0: "key=value" pairs split by semicolons
 std::string_view CharacterData::GetQuestEx(const uint16_t quest_id,
                                            const std::string_view key) const {
-  const auto found =
-      std::ranges::find(quest_records_ex_, quest_id, &QuestRecordEx::quest_id);
-  if (found == quest_records_ex_.end()) {
+  const QuestRecordEx* found = FindSorted(quest_records_ex_, quest_id);
+  if (found == nullptr) {
     return {};
   }
   std::string_view rest = found->value;
@@ -702,22 +707,14 @@ std::string_view CharacterData::GetQuestEx(const uint16_t quest_id,
 }
 
 std::string_view CharacterData::GetQuest(const uint16_t quest_id) const {
-  const auto found =
-      std::ranges::find(quest_records_, quest_id, &QuestRecord::quest_id);
-  return found != quest_records_.end() ? std::string_view(found->value)
-                                       : std::string_view{};
+  const QuestRecord* found = FindSorted(quest_records_, quest_id);
+  return found != nullptr ? std::string_view(found->value) : std::string_view{};
 }
 
 void CharacterData::SetQuest(const uint16_t quest_id,
                              const std::string_view value) {
-  const auto found =
-      std::ranges::find(quest_records_, quest_id, &QuestRecord::quest_id);
-  if (found != quest_records_.end()) {
-    found->value = value;
-    return;
-  }
-  quest_records_.push_back(
-      QuestRecord{.quest_id = quest_id, .value = std::string(value)});
+  UpsertSorted(quest_records_,
+               QuestRecord{.quest_id = quest_id, .value = std::string(value)});
 }
 
 bool CharacterData::RemoveQuest(const uint16_t quest_id) {
@@ -726,7 +723,7 @@ bool CharacterData::RemoveQuest(const uint16_t quest_id) {
          }) != 0;
 }
 
-// sub_6CFC60 keeps one completion time per quest.
+// sub_6CFC60 keeps one completion time per quest
 void CharacterData::SetQuestComplete(const uint16_t quest_id,
                                      const int64_t completed_at) {
   RemoveQuest(quest_id);
@@ -748,7 +745,8 @@ bool CharacterData::RemoveQuestComplete(const uint16_t quest_id) {
 
 CharacterData::EquippedItem CharacterData::Equipped(
     const int16_t position) const {
-  const item::ItemSlot* slot = GetItem(InventoryType::kEquip, position);
+  const item::ItemSlot* slot =
+      GetItem(inventory::InventoryType::kEquip, position);
   if (slot == nullptr) {
     return {};
   }
@@ -767,7 +765,7 @@ CharacterData::BodyPartItems CharacterData::EquippedBodyParts(
   return items;
 }
 
-// sub_6BEEE0: AvatarLook::LoadFromCharacterData for one equip set.
+// sub_6BEEE0: AvatarLook::LoadFromCharacterData for one equip set
 AvatarLook CharacterData::LoadLook(const BodyPartItems& cash,
                                    const bool zero_beta) const {
   const CharacterStat& stat = character_stat_;
@@ -793,7 +791,7 @@ AvatarLook CharacterData::LoadLook(const BodyPartItems& cash,
   }
   for (size_t i = 0; i < kTotemCount; ++i) {
     look.totem_equip[i] =
-        Equipped(static_cast<int16_t>(-(kTotemFirst + i))).item_id;
+        Equipped(static_cast<int16_t>(-(inventory::kTotemFirst + i))).item_id;
   }
   look.weapon_sticker_id = cash[kWeaponBodyPart].item_id;
   look.weapon_id = normal[kWeaponBodyPart].item_id;
@@ -830,7 +828,7 @@ AvatarLook CharacterData::LoadLook(const BodyPartItems& cash,
   return look;
 }
 
-// sub_6CF820: ear and tail come from QuestEx 59300 (normal look only).
+// sub_6CF820: ear and tail come from QuestEx 59300 (normal look only)
 void CharacterData::ApplyBeastTamerLook(AvatarLook& look) const {
   if (!IsBeastTamerJob(look.job)) {
     return;
@@ -845,28 +843,31 @@ void CharacterData::ApplyBeastTamerLook(AvatarLook& look) const {
       ParseInt(GetQuestEx(kBeastTamerLookQuestId, kBeastTamerTailIdKey));
 }
 
-// FindActivePetItemSlotPosition 0x5B5300: pet n has nActiveState n + 1.
+// FindActivePetItemSlotPosition 0x5B5300: pet n has nActiveState n + 1
 void CharacterData::ApplyActivePets(AvatarLook& look) const {
-  inventory(InventoryType::kCash).ForEachItem([&](const InventoryItem& entry) {
-    const auto* pet = std::get_if<item::ItemSlotPet>(&entry.item);
-    if (pet != nullptr && pet->active_state >= 1 &&
-        pet->active_state <= kAvatarPetCount) {
-      look.pet_ids[pet->active_state - 1] = pet->base.item_id;
-    }
-  });
+  inventory(inventory::InventoryType::kCash)
+      .ForEachItem([&](const inventory::InventoryItem& entry) {
+        const auto* pet = std::get_if<item::ItemSlotPet>(&entry.item);
+        if (pet != nullptr && pet->active_state >= 1 &&
+            pet->active_state <= kAvatarPetCount) {
+          look.pet_ids[pet->active_state - 1] = pet->base.item_id;
+        }
+      });
 }
 
 AvatarLook CharacterData::LoadAlphaLook() const {
-  AvatarLook look = LoadLook(EquippedBodyParts(kCashEquipOffset), false);
+  AvatarLook look =
+      LoadLook(EquippedBodyParts(inventory::kCashEquipOffset), false);
   ApplyBeastTamerLook(look);
   ApplyActivePets(look);
   return look;
 }
 
 // sub_6BF4B0: the beta wears its own cash parts (1500-1513) or, with the
-// zero_link_cash_part bit set, the alpha's cash item on that body part.
+// zero_link_cash_part bit set, the alpha's cash item on that body part
 AvatarLook CharacterData::LoadZeroBetaLook() const {
-  const BodyPartItems alpha_cash = EquippedBodyParts(kCashEquipOffset);
+  const BodyPartItems alpha_cash =
+      EquippedBodyParts(inventory::kCashEquipOffset);
   BodyPartItems beta_cash{};
   for (const size_t part : kPetEquipBodyParts) {
     const int32_t item_id = alpha_cash[part].item_id;
@@ -879,7 +880,7 @@ AvatarLook CharacterData::LoadZeroBetaLook() const {
   for (size_t i = 0; i < kZeroPartBodyParts.size(); ++i) {
     const size_t part = kZeroPartBodyParts[i];
     const EquippedItem zero_part =
-        Equipped(static_cast<int16_t>(-(kZeroPartFirst + i)));
+        Equipped(static_cast<int16_t>(-(inventory::kZeroPartFirst + i)));
     const bool linked = (zero_info_.zero_link_cash_part & (1U << i)) != 0;
     beta_cash[part] =
         zero_part.item_id == 0 && linked ? alpha_cash[part] : zero_part;
@@ -896,7 +897,7 @@ AvatarLook CharacterData::LoadZeroBetaLook() const {
   return look;
 }
 
-// AvatarLook::LoadFromCharacterData 0x6D0A60: beta when ZeroInfo::bIsBeta.
+// AvatarLook::LoadFromCharacterData 0x6D0A60: beta when ZeroInfo::bIsBeta
 AvatarLook CharacterData::MakeAvatarLook() const {
   return IsZeroJob(character_stat_.job) && zero_info_.is_beta
              ? LoadZeroBetaLook()

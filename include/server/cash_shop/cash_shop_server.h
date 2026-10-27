@@ -19,6 +19,7 @@ class CashShopServer : public net::PacketHandler {
                  net::IoContextPool& game_pool);
 
   void Start();
+  void StopNetwork();
 
   void OnConnect(net::ClientSocket& socket) override;
   void OnPacket(net::ClientSocket& socket, net::InPacket& packet) override;

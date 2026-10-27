@@ -9,6 +9,7 @@
 #include <utility>
 #include <vector>
 
+#include "net/packet.h"
 #include "script/binding/binding.h"
 #include "script/binding/npc.h"
 #include "script/script_engine.h"
@@ -177,6 +178,9 @@ LONEMS_SCRIPT_METHOD(
     Npc, askMenuText,
     "(self, text: string, options: DialogOptions?) -> number") {
   std::string text(args.CheckString(1));
+  if (text.size() > net::kMaxPacketSize) {
+    luaL_argerror(args.state(), 2, "text is longer than a packet");
+  }
   std::vector<int32_t> selections = FindMenuSelections(text);
   if (selections.empty()) {
     luaL_argerror(args.state(), 2, "text has no #L<n># choices");

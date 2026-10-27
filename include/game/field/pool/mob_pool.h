@@ -15,7 +15,7 @@ namespace lonems::game::field {
 
 using FieldClock = std::chrono::steady_clock;
 
-// One Map.wz life entry of type mob and the mob it keeps alive.
+// One Map.wz life entry of type mob and the mob it keeps alive
 struct MobGen {
   const wz::FieldLife* life = nullptr;
   std::chrono::milliseconds regen_delay{};
@@ -24,7 +24,7 @@ struct MobGen {
   ObjectId alive = 0;
 };
 
-// Client CMobPool.
+// Client CMobPool
 class MobPool {
  public:
   void BuildGens(const wz::FieldTemplate& field_template);
@@ -35,7 +35,7 @@ class MobPool {
   [[nodiscard]] size_t size() const { return mobs_.size(); }
 
   void SpawnInitial(FieldClock::time_point now, const UserPool& users);
-  // Respawns every gen that is due. Only runs while the field has users.
+  // Respawns every gen that is due. Only runs while the field has users
   void Update(FieldClock::time_point now, const UserPool& users);
   void Remove(ObjectId object_id, mob::MobLeaveType leave_type,
               FieldClock::time_point now, const UserPool& users);

@@ -12,7 +12,7 @@
 
 namespace lonems::user {
 
-// Layout 0 is CFuncKeyMappedMan+9, layouts 1 to 5 the Beast Tamer ones.
+// Layout 0 is CFuncKeyMappedMan+9, layouts 1 to 5 the Beast Tamer ones
 inline constexpr uint8_t kFuncKeyMappedMainLayout = 0;
 
 struct FuncKeyMappedRecord {
@@ -42,7 +42,7 @@ struct SingleMacroRecord {
   LONEMS_COLUMNS(seq, name, mute, skill1, skill2, skill3)
 };
 
-// consume_type is the CP 346 FuncKeyMappedModifiedType of the item.
+// consume_type is the CP 346 FuncKeyMappedModifiedType of the item
 struct PetConsumeItemRecord {
   uint8_t consume_type = 0;
   int32_t item_id = 0;
@@ -58,7 +58,7 @@ struct KeyMappedRecords {
 
 #undef LONEMS_KEY_MAPPED_MEMBER
 
-// The keys, quick slots and macros a User owns, kept apart from CharacterData.
+// The keys, quick slots and macros a User owns, kept apart from CharacterData
 struct KeyMappedData {
   FuncKeyMappedMan func_key_mapped_man;
   QuickslotKeyMappedMan quickslot_key_mapped_man;
@@ -67,7 +67,7 @@ struct KeyMappedData {
   [[nodiscard]] static KeyMappedData Default(KeySettingType type);
   [[nodiscard]] static KeyMappedData FromRecords(
       const KeyMappedRecords& records);
-  // Characters made before the key map was stored have no rows at all.
+  // Characters made before the key map was stored have no rows at all
   [[nodiscard]] static KeyMappedData LoadOrDefault(
       const KeyMappedRecords& records);
   [[nodiscard]] KeyMappedRecords ToRecords(bool beast_tamer) const;

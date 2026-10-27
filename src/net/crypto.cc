@@ -45,7 +45,7 @@ constexpr uint32_t Rotr32(const uint32_t value, const int shift) {
   return (value >> shift) | (value << (32 - shift));
 }
 
-// Log/antilog inversion keeps this inside clang's constexpr step limit.
+// Log/antilog inversion keeps this inside clang's constexpr step limit
 constexpr std::array<uint8_t, 256> MakeSbox() {
   std::array<uint8_t, 256> antilog{};
   std::array<uint8_t, 256> log{};
@@ -187,7 +187,7 @@ std::array<uint8_t, kBlockSize> ExpandIv(const Iv& iv) {
   return block;
 }
 
-// Wizet restarts OFB from the IV every 0x5B0 (then 0x5B4) bytes.
+// Wizet restarts OFB from the IV every 0x5B0 (then 0x5B4) bytes
 template <typename SegmentCrypt>
 void CryptSegments(const std::span<uint8_t> data, const Iv& iv,
                    SegmentCrypt segment_crypt) {

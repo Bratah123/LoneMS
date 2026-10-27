@@ -9,7 +9,7 @@ namespace lonems::game::npc {
 
 namespace {
 
-// CNpc::Init +268 low bit is the facing. Polarity from emulators, not traced.
+// CNpc::Init +268 low bit is the facing. Polarity from emulators, not traced
 uint8_t MoveActionFromLife(const wz::FieldLife& life) {
   return life.flip ? 0 : 1;
 }

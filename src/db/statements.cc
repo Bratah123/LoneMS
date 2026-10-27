@@ -372,6 +372,28 @@ constexpr std::array<StatementDefinition, kStatementCount> kStatements{
           "?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "
           "?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "
           "?, ?, ?, ?, ?, ?, ?, ?, ?)"},
+     {.id = StatementId::kSelectPartiesByWorld,
+      .sql = "SELECT id, leader_id, appliable, name FROM parties WHERE "
+             "world_id = ? ORDER BY id"},
+     {.id = StatementId::kSelectPartyMembersByWorld,
+      .sql = "SELECT m.party_id, m.slot, m.character_id, c.name, c.job, "
+             "c.sub_job, c.level FROM party_members m JOIN characters c ON "
+             "c.id = m.character_id WHERE m.world_id = ? ORDER BY m.party_id, "
+             "m.slot"},
+     {.id = StatementId::kUpsertParty,
+      .sql = "INSERT INTO parties (world_id, id, leader_id, appliable, name) "
+             "VALUES (?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE leader_id = "
+             "VALUES(leader_id), appliable = VALUES(appliable), name = "
+             "VALUES(name)"},
+     {.id = StatementId::kDeleteParty,
+      .sql = "DELETE FROM parties WHERE world_id = ? AND id = ?"},
+     {.id = StatementId::kUpsertPartyMember,
+      .sql = "INSERT INTO party_members (character_id, world_id, party_id, "
+             "slot) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE world_id = "
+             "VALUES(world_id), party_id = VALUES(party_id), slot = "
+             "VALUES(slot)"},
+     {.id = StatementId::kDeletePartyMember,
+      .sql = "DELETE FROM party_members WHERE character_id = ?"},
 #define LONEMS_RECORD_STATEMENTS(Type, member, table, columns, placeholders)   \
   {.id = StatementId::kSelect##Type##Records,                                  \
    .sql =                                                                      \

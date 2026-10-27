@@ -17,12 +17,12 @@ bool IsJob(const int32_t job, const Job expected) {
   return job == JobId(expected);
 }
 
-// is_adventurer_warrior 0x63DB20.
+// is_adventurer_warrior 0x63DB20
 constexpr std::array<Job, 10> kAdventurerWarriorJobs = {
     Job::kSwordman,     Job::kFighter,   Job::kCrusader, Job::kHero,
     Job::kPage,         Job::kKnight,    Job::kPaladin,  Job::kSpearman,
     Job::kDragonKnight, Job::kDarkKnight};
-// is_adventurer_mage 0x63DB70.
+// is_adventurer_mage 0x63DB70
 constexpr std::array<Job, 10> kAdventurerMageJobs = {Job::kMagician,
                                                      Job::kWizardFirePoison,
                                                      Job::kMageFirePoison,
@@ -33,15 +33,15 @@ constexpr std::array<Job, 10> kAdventurerMageJobs = {Job::kMagician,
                                                      Job::kCleric,
                                                      Job::kPriest,
                                                      Job::kBishop};
-// is_adventurer_archor 0x4A10F0.
+// is_adventurer_archor 0x4A10F0
 constexpr std::array<Job, 7> kAdventurerArcherJobs = {
     Job::kArcher,      Job::kHunter, Job::kRanger,        Job::kBowMaster,
     Job::kCrossbowman, Job::kSniper, Job::kCrossbowMaster};
-// is_adventurer_rogue 0x5B1550 (plus the dual blade line).
+// is_adventurer_rogue 0x5B1550 (plus the dual blade line)
 constexpr std::array<Job, 7> kAdventurerRogueJobs = {
     Job::kRogue, Job::kAssassin,    Job::kHermit,  Job::kNightLord,
     Job::kThief, Job::kThiefMaster, Job::kShadower};
-// is_adventurer_pirate 0x63DBD0 (plus is_cannonshooter_job 0x63DAF0).
+// is_adventurer_pirate 0x63DBD0 (plus is_cannonshooter_job 0x63DAF0)
 constexpr std::array<Job, 7> kAdventurerPirateJobs = {
     Job::kPirate,     Job::kInfighter, Job::kBuccaneer, Job::kViper,
     Job::kGunslinger, Job::kValkyrie,  Job::kCaptain};
@@ -56,33 +56,33 @@ bool IsAdventurerJob(const int32_t job) {
          IsJob(job, Job::kCannonShooter);
 }
 
-// sub_5B1EA0 (is_ignore_master_level_for_common by role): never mastered.
+// sub_5B1EA0 (is_ignore_master_level_for_common by role): never mastered
 constexpr std::array<int32_t, 26> kIgnoreMasterLevelSkills = {
     1120012,  1320011,  2121009,  2221009,  2321010,  3210015,  4110012,
     4210012,  4340010,  4340012,  5120011,  5120012,  5220012,  5220014,
     5320007,  5321004,  5321006,  21120011, 21120014, 22181004, 23120011,
     23120013, 23121008, 33120010, 35120014, 51120000};
-// sub_5B1FA0: dual blade and Mihile skills that always use a master level.
+// sub_5B1FA0: dual blade and Mihile skills that always use a master level
 constexpr std::array<int32_t, 14> kAlwaysMasterLevelSkills = {
     4311003,   4321006,   4330009,   4331002,   4341004,
     4341007,   101000101, 101100101, 101100201, 101110102,
     101110200, 101110203, 101120104, 101120204};
 // is_skill_need_master_level 0x5B2010: Evan skills read only at job level
-// 9 or 10, plus these three.
+// 9 or 10, plus these three
 constexpr std::array<int32_t, 3> kEvanMasterLevelSkills = {22111001, 22140000,
                                                            22141002};
 constexpr int32_t kEvanNoMasterLevelSkill = 22171004;
 constexpr int32_t kNoMasterLevelSkill = 42120024;
 constexpr int32_t kSkillJobDivisor = 10000;
 constexpr int32_t kSkillCategoryDivisor = 1000000;
-// is_making_skill_recipe 0x5B1E10 / 92xx0000: making skills.
+// is_making_skill_recipe 0x5B1E10 / 92xx0000: making skills
 constexpr int32_t kMakingSkillCategory = 92;
-// sub_4A1160: skill job 8000 / 8001.
+// sub_4A1160: skill job 8000 / 8001
 constexpr int32_t kNoMasterLevelJob1 = 8000;
 constexpr int32_t kNoMasterLevelJob2 = 8001;
-// sub_5B1610: skill job 9500.
+// sub_5B1610: skill job 9500
 constexpr int32_t kNoMasterLevelJob3 = 9500;
-// sub_471740 (is_beginner_job by role), besides every job % 1000 == 0.
+// sub_471740 (is_beginner_job by role), besides every job % 1000 == 0
 constexpr std::array<Job, 13> kBeginnerJobs = {Job::kEvanJr,
                                                Job::kMercedesJr,
                                                Job::kPhantomJr,
@@ -96,10 +96,10 @@ constexpr std::array<Job, 13> kBeginnerJobs = {Job::kEvanJr,
                                                Job::kKaiserJr,
                                                Job::kABursterJr,
                                                Job::kUnknownBeginner8001};
-// is_zero_job 0x4A10C0.
+// is_zero_job 0x4A10C0
 constexpr std::array<Job, 5> kZeroJobs = {
     Job::kZeroJr, Job::kZero1, Job::kZero2, Job::kZero3, Job::kZero4};
-// sub_4718E0: these first-advancement jobs are job level 1.
+// sub_4718E0: these first-advancement jobs are job level 1
 constexpr std::array<Job, 3> kFirstLevelJobs = {Job::kCannonShooter,
                                                 Job::kDAvenger, Job::kJett};
 constexpr int32_t kRaceJobModulo = 1000;
@@ -126,7 +126,7 @@ bool IsMakingSkillRecipe(const int32_t skill_id) {
 
 }  // namespace
 
-// is_extendsp_job 0x63DC20: the predicates it chains, in the same order.
+// is_extendsp_job 0x63DC20: the predicates it chains, in the same order
 bool IsExtendSpJob(const int32_t job) {
   return IsJob(job, Job::kNovice) || IsAdventurerJob(job) ||
          IsJobLine(job, Job::kJett2) || IsJob(job, Job::kJett) ||
@@ -148,7 +148,7 @@ bool IsDemonJob(const int32_t job) {
   return IsJobBranch(job, Job::kDSlayer) || IsJob(job, Job::kDSlayerJr);
 }
 
-// CUserRemote::Init 0x1571810 reads the Kaiser hues for job / 100 == 61.
+// CUserRemote::Init 0x1571810 reads the Kaiser hues for job / 100 == 61
 bool IsKaiserJob(const int32_t job) {
   return IsJobBranch(job, Job::kKaiser1) || IsJob(job, Job::kKaiserJr);
 }
@@ -157,17 +157,17 @@ bool IsXenonJob(const int32_t job) {
   return IsJobBranch(job, Job::kResHybrid) || IsJob(job, Job::kResHybridJr);
 }
 
-// sub_4A84D0, called by AvatarLook_Decode for the ear and tail block.
+// sub_4A84D0, called by AvatarLook_Decode for the ear and tail block
 bool IsBeastTamerJob(const int32_t job) {
   return IsJobBranch(job, Job::kBeastTamer) || IsJob(job, Job::kBeastTamerJr);
 }
 
-// is_mercedes_job 0x5B1490.
+// is_mercedes_job 0x5B1490
 bool IsMercedesJob(const int32_t job) {
   return IsJobBranch(job, Job::kMercedes) || IsJob(job, Job::kMercedesJr);
 }
 
-// GW_CharacterStat::Decode 0x6C50D0 reads nDefFaceAcc only for these.
+// GW_CharacterStat::Decode 0x6C50D0 reads nDefFaceAcc only for these
 bool HasDefFaceAcc(const int32_t job) {
   return IsDemonJob(job) || IsXenonJob(job) || IsBeastTamerJob(job);
 }
@@ -176,14 +176,14 @@ bool IsBeginnerJob(const int32_t job) {
   return job % kRaceJobModulo == 0 || IsJobIn(job, kBeginnerJobs);
 }
 
-// is_evan_job 0x4717E0.
+// is_evan_job 0x4717E0
 bool IsEvanJob(const int32_t job) {
   return IsJobBranch(job, Job::kEvan) || IsJob(job, Job::kEvanJr);
 }
 
 bool IsDualJob(const int32_t job) { return IsJobLine(job, Job::kDual1); }
 
-// sub_4718E0 (get_job_level by role): 1 for beginners, else 2 + grade.
+// sub_4718E0 (get_job_level by role): 1 for beginners, else 2 + grade
 int32_t GetJobLevel(const int32_t job) {
   if (IsBeginnerJob(job) || job % kBranchJobModulo == 0 ||
       IsJobIn(job, kFirstLevelJobs)) {
@@ -200,7 +200,7 @@ int32_t GetJobLevel(const int32_t job) {
   return kNoJobLevel;
 }
 
-// is_skill_need_master_level 0x5B2010. Decode reads a master level if true.
+// is_skill_need_master_level 0x5B2010. Decode reads a master level if true
 bool IsSkillNeedMasterLevel(const int32_t skill_id) {
   const int32_t job = skill_id / kSkillJobDivisor;
   if (std::ranges::contains(kIgnoreMasterLevelSkills, skill_id) ||

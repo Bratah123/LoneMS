@@ -12,8 +12,8 @@
 
 #include "account/account.h"
 #include "client/client_environment.h"
+#include "client/client_identity.h"
 #include "net/client_socket.h"
-#include "net/packets/login_packet.h"
 #include "server/migration/account_sessions.h"
 #include "world/world_id.h"
 
@@ -43,22 +43,19 @@ struct LoginPinAccepted {
 struct LoginMigrating {
   uint32_t account_id = 0;
   uint32_t character_id = 0;
+  SessionId session = 0;
 };
 
 using LoginState = std::variant<LoginConnected, LoginAuthenticated,
                                 LoginPinAccepted, LoginMigrating>;
 
-inline constexpr size_t kMachineIdLength = 16;
-using MachineId = std::array<uint8_t, kMachineIdLength>;
-
 struct CheckPasswordInfo {
-  MachineId machine_id{};
   uint32_t game_room_client = 0;
   uint8_t start_mode = 0;
   int32_t ui_wnd_z0 = 0;
 };
 
-// CLogin::SendSelectCharPacket 0x9DA9B0: sub_9D2820 and sub_9D2A00 strings.
+// CLogin::SendSelectCharPacket 0x9DA9B0: sub_9D2820 and sub_9D2A00 strings
 struct SelectCharacterInfo {
   uint32_t character_id = 0;
   std::string mac_addresses;
@@ -85,11 +82,14 @@ class LoginClient : public std::enable_shared_from_this<LoginClient> {
   [[nodiscard]] bool request_pending() const { return request_pending_; }
   void set_request_pending(bool pending) { request_pending_ = pending; }
 
-  [[nodiscard]] const net::packets::login::ClientKey& client_key() const {
-    return client_key_;
+  [[nodiscard]] const client::ClientIdentity& client_identity() const {
+    return client_identity_;
   }
-  void set_client_key(const net::packets::login::ClientKey& key) {
-    client_key_ = key;
+  void set_client_key(const client::ClientKey& key) {
+    client_identity_.client_key = key;
+  }
+  void set_machine_id(const client::MachineId& machine_id) {
+    client_identity_.machine_id = machine_id;
   }
 
   [[nodiscard]] const CheckPasswordInfo& check_password_info() const {
@@ -118,7 +118,7 @@ class LoginClient : public std::enable_shared_from_this<LoginClient> {
   LoginState state_;
   std::optional<SessionId> session_;
   bool request_pending_ = false;
-  net::packets::login::ClientKey client_key_{};
+  client::ClientIdentity client_identity_;
   CheckPasswordInfo check_password_info_;
   SelectCharacterInfo select_character_info_;
   client::ClientEnvironment client_environment_;

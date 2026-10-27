@@ -3,8 +3,8 @@
 #include <cstdint>
 #include <utility>
 
-#include "game/character/inventory.h"
 #include "game/character/job.h"
+#include "game/inventory/inventory.h"
 #include "net/packet.h"
 #include "net/packet_handler.h"
 #include "server/channel/channel_server.h"
@@ -19,7 +19,7 @@ namespace lonems::server {
 
 namespace {
 
-// get_item_type: an item id / 1000000 is its inventory tab.
+// get_item_type: an item id / 1000000 is its inventory tab
 constexpr int32_t kItemTypeDivisor = 1000000;
 
 struct FuncKeyChange {
@@ -30,7 +30,7 @@ struct FuncKeyChange {
 [[nodiscard]] bool IsValidPetConsumeItem(const int32_t item_id) {
   return item_id == 0 ||
          (item_id / kItemTypeDivisor ==
-              static_cast<int32_t>(game::character::InventoryType::kConsume) &&
+              static_cast<int32_t>(game::inventory::InventoryType::kConsume) &&
           wz::ItemInfo::Get().GetItem(item_id) != nullptr);
 }
 
@@ -70,7 +70,7 @@ void OnFuncKeyMappedChanged(user::User& client, net::InPacket& packet) {
 
 }  // namespace
 
-// CFuncKeyMappedMan::SaveFuncKeyMap 0x8BAE50 and ChangePetConsume*ItemID.
+// CFuncKeyMappedMan::SaveFuncKeyMap 0x8BAE50 and ChangePetConsume*ItemID
 LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kFuncKeyMappedModified) {
   const auto type =
       static_cast<user::FuncKeyMappedModifiedType>(packet.Decode4());

@@ -40,7 +40,7 @@ std::optional<int32_t> ParseImageId(std::string_view name) {
 }
 
 // The client reads bundled items from Item/<folder>/<id / 10000>.img/<id>,
-// picking the folder from the item type (id / 1000000).
+// picking the folder from the item type (id / 1000000)
 std::string_view BundleFolder(const int32_t item_id) {
   switch (item_id / 1000000) {
     case 2:
@@ -58,7 +58,7 @@ std::string_view BundleFolder(const int32_t item_id) {
   }
 }
 
-// The Character.wz folder the client reads an equip from, by id / 10000.
+// The Character.wz folder the client reads an equip from, by id / 10000
 std::string_view EquipFolder(const int32_t item_id) {
   const int32_t prefix = item_id / 10000;
   if (prefix == 2) {
@@ -209,7 +209,7 @@ struct Range {
   size_t count = 0;
 };
 
-// Sorts one item's values by field. Duplicate names read the same node.
+// Sorts one item's values by field. Duplicate names read the same node
 template <typename Field, typename Value>
 Range Finish(std::vector<ItemValue<Field, Value>>& values, const size_t first) {
   auto slice = std::span(values).subspan(first);

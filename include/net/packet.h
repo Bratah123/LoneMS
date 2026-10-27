@@ -81,53 +81,101 @@ class InPacket {
   bool failed_ = false;
 };
 
+// Writes go into the whole pooled capacity, so each is one check and a copy
 class OutPacket {
  public:
-  OutPacket() : buffer_(util::BufferPool::Acquire()) {}
+  OutPacket() : buffer_(util::BufferPool::Acquire()) {
+    buffer_.resize(std::max(buffer_.capacity(), kInitialWindow));
+  }
   explicit OutPacket(opcode::Server opcode) : OutPacket() {
     known_opcode_ = IsKnown(opcode);
     Encode2(static_cast<uint16_t>(opcode));
   }
   ~OutPacket() { util::BufferPool::Release(std::move(buffer_)); }
 
-  OutPacket(OutPacket&&) noexcept = default;
-  OutPacket& operator=(OutPacket&&) noexcept = default;
+  OutPacket(OutPacket&& other) noexcept
+      : buffer_(std::move(other.buffer_)),
+        size_(std::exchange(other.size_, 0)),
+        known_opcode_(other.known_opcode_) {
+    other.buffer_.clear();
+  }
+  OutPacket& operator=(OutPacket&& other) noexcept {
+    if (this != &other) {
+      util::BufferPool::Release(std::move(buffer_));
+      buffer_ = std::move(other.buffer_);
+      other.buffer_.clear();
+      size_ = std::exchange(other.size_, 0);
+      known_opcode_ = other.known_opcode_;
+    }
+    return *this;
+  }
   OutPacket(const OutPacket&) = delete;
   OutPacket& operator=(const OutPacket&) = delete;
 
-  void Encode1(uint8_t value) { buffer_.push_back(value); }
+  void Encode1(uint8_t value) {
+    Reserve(1);
+    buffer_[size_++] = value;
+  }
   void Encode2(uint16_t value) { EncodeRaw(value); }
   void Encode4(uint32_t value) { EncodeRaw(value); }
   void Encode8(uint64_t value) { EncodeRaw(value); }
 
   void EncodeStr(std::string_view value) {
-    Encode2(static_cast<uint16_t>(value.size()));
-    buffer_.insert(buffer_.end(), value.begin(), value.end());
+    Reserve(sizeof(uint16_t) + value.size());
+    const auto length = static_cast<uint16_t>(value.size());
+    std::memcpy(buffer_.data() + size_, &length, sizeof(length));
+    size_ += sizeof(length);
+    Write(value.data(), value.size());
   }
 
   void EncodeFixedStr(std::string_view value, size_t size) {
+    Reserve(size);
     const size_t length = std::min(value.size(), size);
-    buffer_.insert(buffer_.end(), value.begin(), value.begin() + length);
-    buffer_.insert(buffer_.end(), size - length, 0);
+    Write(value.data(), length);
+    std::memset(buffer_.data() + size_, 0, size - length);
+    size_ += size - length;
   }
 
   void EncodeBuffer(std::span<const uint8_t> value) {
-    buffer_.insert(buffer_.end(), value.begin(), value.end());
+    Reserve(value.size());
+    Write(value.data(), value.size());
   }
 
-  [[nodiscard]] std::span<const uint8_t> data() const { return buffer_; }
-  [[nodiscard]] size_t size() const { return buffer_.size(); }
+  [[nodiscard]] std::span<const uint8_t> data() const {
+    return {buffer_.data(), size_};
+  }
+  [[nodiscard]] size_t size() const { return size_; }
   [[nodiscard]] bool known_opcode() const { return known_opcode_; }
 
  private:
+  static constexpr size_t kInitialWindow = 256;
+
+  void Reserve(size_t bytes) {
+    if (buffer_.size() - size_ < bytes) [[unlikely]] {
+      Grow(bytes);
+    }
+  }
+
+  void Grow(size_t bytes) {
+    buffer_.resize(std::max(buffer_.size() * 2, size_ + bytes));
+  }
+
+  void Write(const void* source, size_t bytes) {
+    if (bytes != 0) {
+      std::memcpy(buffer_.data() + size_, source, bytes);
+      size_ += bytes;
+    }
+  }
+
   template <typename T>
   void EncodeRaw(T value) {
-    const size_t offset = buffer_.size();
-    buffer_.resize(offset + sizeof(T));
-    std::memcpy(buffer_.data() + offset, &value, sizeof(T));
+    Reserve(sizeof(T));
+    std::memcpy(buffer_.data() + size_, &value, sizeof(T));
+    size_ += sizeof(T);
   }
 
   util::Buffer buffer_;
+  size_t size_ = 0;
   bool known_opcode_ = true;
 };
 

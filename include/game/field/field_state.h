@@ -10,10 +10,10 @@
 
 namespace lonems::game::field {
 
-// SetField mob stat adjust rate. KessokuMS sends 100, the client drops it.
+// SetField mob stat adjust rate. The client reads it and drops it
 inline constexpr int32_t kDefaultMobStatAdjustRate = 100;
 
-// CFieldCustom::Decode 0x883000. The member names are not traced yet.
+// CFieldCustom::Decode 0x883000. The member names are not traced yet
 struct FieldCustom {
   int32_t unknown_12 = 0;
   std::string unknown_16;
@@ -26,7 +26,7 @@ struct FieldCustom {
   }
 };
 
-// What CStage::OnSetField 0xCF6240 reads about the field itself.
+// What CStage::OnSetField 0xCF6240 reads about the field itself
 struct FieldStageState {
   int32_t mob_stat_adjust_rate = kDefaultMobStatAdjustRate;
   std::optional<FieldCustom> custom;
@@ -40,7 +40,7 @@ struct FieldPoint {
   int32_t y = 0;
 };
 
-// How a user arrives in a field (SetField map change form and its options).
+// How a user arrives in a field (SetField map change form and its options)
 struct TransferTarget {
   int32_t field_id = 0;
   uint8_t portal = 0;

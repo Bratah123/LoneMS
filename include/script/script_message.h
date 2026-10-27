@@ -49,7 +49,7 @@ struct Say {
       net::InPacket& packet) const;
 };
 
-// CScriptMan::OnAskYesNo 0xC44830, also SM 16 with the accept buttons.
+// CScriptMan::OnAskYesNo 0xC44830, also SM 16 with the accept buttons
 struct AskYesNo {
   std::string text;
   bool accept = false;

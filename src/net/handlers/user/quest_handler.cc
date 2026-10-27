@@ -3,8 +3,8 @@
 
 #include "net/packet.h"
 #include "net/packet_handler.h"
-#include "net/packets/quest_packet.h"
-#include "net/packets/wvs_context_packet.h"
+#include "net/packets/user/quest_packet.h"
+#include "net/packets/wvs_context/wvs_context_packet.h"
 #include "server/channel/channel_server.h"
 #include "server/channel/script_conversation.h"
 #include "user/user.h"
@@ -16,7 +16,7 @@ namespace lonems::server {
 
 namespace {
 
-// KMST QuestReq_*: the mode byte CQuest::StartQuest 0xBEE7C0 and others send.
+// KMST QuestReq_*: the mode byte CQuest::StartQuest 0xBEE7C0 and others send
 enum class QuestRequest : uint8_t {
   kLostItem = 0,
   kAcceptQuest = 1,
@@ -27,12 +27,12 @@ enum class QuestRequest : uint8_t {
   kLaterStep = 6,
 };
 
-// CQuest::StartQuest 0xBEE7C0 sends 0 or -1 when no delivery item is used.
+// CQuest::StartQuest 0xBEE7C0 sends 0 or -1 when no delivery item is used
 constexpr int32_t kNoDeliveryItem = 0;
 constexpr int32_t kNoDeliveryItemAutoComplete = -1;
-// CQuest::StartQuest 0xBEE7C0 tail: u16 x, u16 y, then the last u32.
+// CQuest::StartQuest 0xBEE7C0 tail: u16 x, u16 y, then the last u32
 constexpr size_t kTailWithPosition = 8;
-// CQuest::StartQuest 0xBEE7C0 tail for a no-position quest: the last u32.
+// CQuest::StartQuest 0xBEE7C0 tail for a no-position quest: the last u32
 constexpr size_t kTailWithoutPosition = 4;
 
 struct QuestActRequest {
@@ -44,7 +44,7 @@ struct QuestActRequest {
   int32_t last_value = 0;
 };
 
-// CQuest::StartQuest 0xBEE7C0 modes 1 and 2. Some quests leave out x and y.
+// CQuest::StartQuest 0xBEE7C0 modes 1 and 2. Some quests leave out x and y
 bool DecodeQuestActRequest(net::InPacket& packet, QuestActRequest& request) {
   request.quest_id = packet.Decode2();
   request.npc_template_id = static_cast<int32_t>(packet.Decode4());
@@ -63,7 +63,7 @@ const wz::QuestTemplate* FindQuest(const uint16_t quest_id) {
   return quest_id != 0 ? wz::QuestInfo::Get().GetQuest(quest_id) : nullptr;
 }
 
-// A WZ startscript / endscript runs first. Without one the act applies here.
+// A WZ startscript / endscript runs first. Without one the act applies here
 void RunQuestAct(ChannelServer& server, user::User& user,
                  const wz::QuestTemplate& quest, const int32_t npc_template_id,
                  const bool complete) {
@@ -101,7 +101,7 @@ void HandleQuestAct(ChannelServer& server, user::User& user,
               mode == QuestRequest::kCompleteQuest);
 }
 
-// CQuest::StartQuest 0xBEE7C0 modes 4 and 5: u16 quest, u32 npc, u16 x, y.
+// CQuest::StartQuest 0xBEE7C0 modes 4 and 5: u16 quest, u32 npc, u16 x, y
 void HandleQuestScript(ChannelServer& server, user::User& user,
                        const QuestRequest mode, net::InPacket& packet) {
   const uint16_t quest_id = packet.Decode2();
@@ -119,7 +119,7 @@ void HandleQuestScript(ChannelServer& server, user::User& user,
               mode == QuestRequest::kCompleteScript);
 }
 
-// CQuest::OnCompleteQuestFailed 0xBEC230: u16 quest, u32 n, n x u32 item.
+// CQuest::OnCompleteQuestFailed 0xBEC230: u16 quest, u32 n, n x u32 item
 void HandleLostItem(const user::User& user, net::InPacket& packet) {
   const uint16_t quest_id = packet.Decode2();
   const uint32_t count = packet.Decode4();
@@ -161,7 +161,7 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserQuestRequest) {
       HandleQuestScript(server, client, mode, packet);
       return;
     case QuestRequest::kLaterStep:
-      // Sent after Act_Success. No act the server applies has a later step.
+      // Sent after Act_Success. No act the server applies has a later step
       return;
   }
 }

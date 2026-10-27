@@ -164,7 +164,7 @@ enum class Job : int16_t {
   kZero3 = 10111,
   kZero4 = 10112,
   kNorpgShiningStar = 30000,
-  // GMS-only jobs (no KMST JOB_*): names from String.wz bookName.
+  // GMS-only jobs (no KMST JOB_*): names from String.wz bookName
   kJett = 508,
   kJett2 = 570,
   kJett3 = 571,
@@ -184,11 +184,11 @@ enum class Job : int16_t {
   kBeastTamer2 = 11210,
   kBeastTamer3 = 11211,
   kBeastTamer4 = 11212,
-  // sub_471740 counts it as a beginner. Skill.wz/8001.img has no job name.
+  // sub_471740 counts it as a beginner. Skill.wz/8001.img has no job name
   kUnknownBeginner8001 = 8001,
 };
 
-// KMST JOB_RACE_* (job / 1000). kSengoku and kBeastTamer are GMS-only.
+// KMST JOB_RACE_* (job / 1000). kSengoku and kBeastTamer are GMS-only
 enum class JobRace : int16_t {
   kNormal = 0,
   kCygnus = 1,
@@ -203,7 +203,7 @@ enum class JobRace : int16_t {
 };
 
 // KMST RACE_SELECT_* 17 to 20 are GMS-only, named
-// from the job get_beginner_job_from_race 0x9CD260 gives them.
+// from the job get_beginner_job_from_race 0x9CD260 gives them
 enum class Race : int32_t {
   kShiningStar = -1,
   kResistance = 0,
@@ -233,12 +233,12 @@ enum class Race : int32_t {
   return static_cast<int32_t>(job);
 }
 
-// job / 100: every advancement of one branch (Evan 22, Mercedes 23, ...).
+// job / 100: every advancement of one branch (Evan 22, Mercedes 23, ...)
 [[nodiscard]] constexpr bool IsJobBranch(const int32_t job, const Job first) {
   return job / 100 == JobId(first) / 100;
 }
 
-// job / 10: one advancement line (dual blade 43x, cannon shooter 53x, ...).
+// job / 10: one advancement line (dual blade 43x, cannon shooter 53x, ...)
 [[nodiscard]] constexpr bool IsJobLine(const int32_t job, const Job first) {
   return job / 10 == JobId(first) / 10;
 }

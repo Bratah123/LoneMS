@@ -1,7 +1,7 @@
 #ifndef LONEMS_DB_CHARACTER_RECORD_TABLES_H_
 #define LONEMS_DB_CHARACTER_RECORD_TABLES_H_
 
-// T(Type, member, table, columns, placeholders), columns as in Columns().
+// T(Type, member, table, columns, placeholders), columns as in Columns()
 #define LONEMS_CHARACTER_RECORD_TABLES(T)                                      \
   T(Tour, tours, "character_tours", "seq, value", "?, ?")                      \
   T(CoolTimeOver, cool_time_overs, "cool_time_overs",                          \
@@ -101,6 +101,7 @@
   T(UnknownShortMap3551, unknown_short_map_3551, "unknown_short_map_3551",     \
     "record_key, value", "?, ?")                                               \
   T(EventNameTag, event_name_tags, "event_name_tags",                          \
-    "category, tag_states, active_tag", "?, ?, ?")
+    "category, tag_states, active_tag", "?, ?, ?")                             \
+  T(WishItem, wish_items, "wish_items", "slot, commodity_sn", "?, ?")
 
 #endif  // LONEMS_DB_CHARACTER_RECORD_TABLES_H_

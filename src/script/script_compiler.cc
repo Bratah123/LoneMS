@@ -18,7 +18,7 @@ constexpr uint64_t kFnvPrime = 1099511628211ULL;
 
 }  // namespace
 
-// Luau::compile marks a failed compile with a leading zero byte.
+// Luau::compile marks a failed compile with a leading zero byte
 std::expected<std::string, std::string> CompileScript(
     const std::string_view source) {
   Luau::CompileOptions options;

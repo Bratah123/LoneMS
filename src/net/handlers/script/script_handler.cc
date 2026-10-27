@@ -1,3 +1,5 @@
+#include <algorithm>
+#include <array>
 #include <cstdint>
 #include <expected>
 #include <string_view>
@@ -8,7 +10,7 @@
 #include "net/client_socket.h"
 #include "net/packet.h"
 #include "net/packet_handler.h"
-#include "net/packets/wvs_context_packet.h"
+#include "net/packets/wvs_context/wvs_context_packet.h"
 #include "script/binding/portal.h"
 #include "script/conversation.h"
 #include "script/script_engine.h"
@@ -21,7 +23,51 @@
 
 namespace lonems::server {
 
-// CUserLocal::TalkToNpc 0xB66570: npc object id, then the user's x and y.
+namespace {
+
+// CPortalList::RestorePortal 0xBDA4A0: a collision script portal (pt 9)
+constexpr int32_t kCollisionScriptPortalType = 9;
+// CUserLocal::HandleUpKeyDown 0x14DA2A0 sends 244 for these pt values
+constexpr std::array<int32_t, 4> kUpKeyScriptPortalTypes = {7, 8, 11, 14};
+// HandleUpKeyDown 0x14DA2A0 takes the script branch only for this tm
+constexpr int32_t kNoTargetField = 999999999;
+// CPortalList::RestorePortal 0xBDA4A0: hRange and vRange default to this
+constexpr int32_t kDefaultPortalRange = 100;
+// HandleUpKeyDown 0x14DA2A0 passes 20 to CPortalList::FindPortal 0xBD6310
+constexpr int32_t kUpKeyPortalHalfWidth = 20;
+// CPortalList::FindPortal 0xBD6310 reaches 50 above and below the portal
+constexpr int32_t kUpKeyPortalHalfHeight = 50;
+
+// The client's PtInRect: left and top inclusive, right and bottom exclusive
+bool InRect(const int32_t x, const int32_t y, const int32_t left,
+            const int32_t top, const int32_t right, const int32_t bottom) {
+  return x >= left && x < right && y >= top && y < bottom;
+}
+
+int32_t RangeOrDefault(const int32_t range) {
+  return range != 0 ? range : kDefaultPortalRange;
+}
+
+// CPortalList::FindPortal_Collision 0xBD6470 and FindPortal 0xBD6310
+bool CanRequestPortalScript(const wz::Portal& portal, const int32_t x,
+                            const int32_t y) {
+  if (portal.type == kCollisionScriptPortalType) {
+    const int32_t half_width = RangeOrDefault(portal.h_range) / 2;
+    const int32_t half_height = RangeOrDefault(portal.v_range) / 2;
+    return InRect(x, y, portal.x - half_width, portal.y - half_height,
+                  portal.x + half_width, portal.y + half_height);
+  }
+  return std::ranges::contains(kUpKeyScriptPortalTypes, portal.type) &&
+         portal.target_field == kNoTargetField &&
+         InRect(x, y, portal.x - kUpKeyPortalHalfWidth,
+                portal.y - kUpKeyPortalHalfHeight,
+                portal.x + kUpKeyPortalHalfWidth,
+                portal.y + kUpKeyPortalHalfHeight);
+}
+
+}  // namespace
+
+// CUserLocal::TalkToNpc 0xB66570: npc object id, then the user's x and y
 LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserSelectNpc) {
   const game::field::Field* field = client.field();
   if (field == nullptr) {
@@ -35,7 +81,7 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserSelectNpc) {
   }
   client.clear_conversation();
   const game::npc::Npc* npc = field->npc_pool().Find(object_id);
-  if (npc == nullptr) {
+  if (npc == nullptr || !npc->IsVisibleTo(client.character_id())) {
     return;
   }
   StartNpcConversation(server, client, npc->template_id());
@@ -50,8 +96,8 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserScriptMessageAnswer) {
   FinishScriptStep(server, client, handle);
 }
 
-// CUserLocal::CheckPortal_Collision 0x14D9D40 and HandleUpKeyDown 0x14DA2A0.
-// Field key, portal name, then the user's x and y.
+// CUserLocal::CheckPortal_Collision 0x14D9D40 and HandleUpKeyDown 0x14DA2A0
+// Field key, portal name, then the user's x and y
 LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserPortalScriptRequest) {
   const game::field::Field* field = client.field();
   if (field == nullptr) {
@@ -59,8 +105,8 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserPortalScriptRequest) {
   }
   [[maybe_unused]] const uint8_t field_key = packet.Decode1();
   const std::string_view portal_name = packet.DecodeStr();
-  [[maybe_unused]] const uint16_t x = packet.Decode2();
-  [[maybe_unused]] const uint16_t y = packet.Decode2();
+  const auto x = static_cast<int16_t>(packet.Decode2());
+  const auto y = static_cast<int16_t>(packet.Decode2());
   if (packet.failed()) {
     return;
   }
@@ -69,6 +115,15 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserPortalScriptRequest) {
       field->field_template().GetPortalByName(portal_name);
   if (portal == nullptr || portal->script.empty() ||
       HasOpenConversation(server, client)) {
+    return;
+  }
+  if (!CanRequestPortalScript(*portal, x, y)) {
+    util::LogWarn(
+        "[Script] portal '{}' in field {} requested from ({}, {}), out of "
+        "its range ({} {})",
+        portal->name, field->field_id(), x, y,
+        client.character_data().character_stat().character_name,
+        client.character_id());
     return;
   }
   client.clear_conversation();

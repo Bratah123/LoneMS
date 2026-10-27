@@ -64,19 +64,19 @@ db::Result<std::optional<LoadedCharacter>> LoadForMigration(
 void MigrateInRequest::Decode(net::InPacket& packet) {
   world_id = static_cast<int32_t>(packet.Decode4());
   character_id = packet.Decode4();
-  const auto machine = packet.DecodeBuffer(machine_id.size());
-  std::ranges::copy(machine, machine_id.begin());
+  const auto machine = packet.DecodeBuffer(identity.machine_id.size());
+  std::ranges::copy(machine, identity.machine_id.begin());
   unknown_flag_8568 = packet.Decode1();
   unknown_5 = packet.Decode1();
-  const auto key = packet.DecodeBuffer(client_key.size());
-  std::ranges::copy(key, client_key.begin());
+  const auto key = packet.DecodeBuffer(identity.client_key.size());
+  std::ranges::copy(key, identity.client_key.begin());
 }
 
 MigrationRegistry::MigrationRegistry(AccountSessions& sessions,
                                      db::Database& database)
     : sessions_(sessions), database_(database) {}
 
-bool MigrationRegistry::Issue(MigrationTicket ticket) {
+bool MigrationRegistry::Issue(MigrationTicket& ticket) {
   std::optional<MigrationTicket> replaced;
   {
     const std::scoped_lock lock(mutex_);
@@ -166,10 +166,10 @@ MigrationTake MigrationRegistry::Take(const MigrateInRequest& request,
       request.world_id != static_cast<int32_t>(target.world_id)) {
     return MigrationRejected{.reason = "the ticket is for another server"};
   }
-  if (request.client_key != ticket.client_key) {
+  if (request.identity.client_key != ticket.identity.client_key) {
     return MigrationRejected{.reason = "wrong client key"};
   }
-  if (request.machine_id != ticket.machine_id) {
+  if (request.identity.machine_id != ticket.identity.machine_id) {
     return MigrationRejected{.reason = "wrong machine id"};
   }
   if (ticket.resume) {
@@ -205,14 +205,49 @@ void MigrationRegistry::ExpireAll() {
   Sweep(MigrationClock::time_point::max());
 }
 
+void MigrationRegistry::OnIssuerClosed(const uint32_t character_id,
+                                       const SessionId session) {
+  const std::scoped_lock lock(mutex_);
+  const auto found =
+      std::ranges::find_if(tickets_, [&](const MigrationTicket& ticket) {
+        return ticket.character_id == character_id && ticket.session == session;
+      });
+  if (found != tickets_.end()) {
+    found->issuer_connected = false;
+  }
+}
+
+bool MigrationRegistry::AbandonUntaken(const uint32_t account_id) {
+  std::optional<MigrationTicket> untaken;
+  {
+    const std::scoped_lock lock(mutex_);
+    const auto found =
+        std::ranges::find_if(tickets_, [account_id](const MigrationTicket& t) {
+          return t.account_id == account_id && !t.resume && !t.issuer_connected;
+        });
+    if (found == tickets_.end()) {
+      return false;
+    }
+    untaken = TakeAt(tickets_, static_cast<size_t>(found - tickets_.begin()));
+  }
+  util::LogInfo(
+      "[Migration] Account {} logged in again, the ticket of character {} is "
+      "abandoned.",
+      account_id, untaken->character_id);
+  Abandon(std::move(*untaken));
+  return true;
+}
+
 void MigrationRegistry::Abandon(MigrationTicket ticket) {
+  if (ticket.source == MigrationSource::kGame && on_game_ticket_abandoned_) {
+    on_game_ticket_abandoned_(ticket);
+  }
   if (auto* load = std::get_if<CharacterLoad>(&ticket.load);
       load != nullptr && ticket.carries_unsaved) {
-    user::SaveCharacter(
-        database_,
-        user::CharacterSnapshot{.character = std::move(load->character),
-                                .key_mapped = load->key_mapped,
-                                .save_seq = ticket.save_seq});
+    user::SaveCharacter(database_, user::CharacterSnapshot{
+                                       .character = std::move(load->character),
+                                       .key_mapped = load->key_mapped,
+                                       .save_seq = ticket.save_seq});
   }
   sessions_.Release(ticket.account_id, ticket.session);
 }

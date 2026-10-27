@@ -11,7 +11,8 @@
 
 #include "game/character/character_data.h"
 #include "game/character/character_stat.h"
-#include "game/character/inventory.h"
+#include "game/character/level.h"
+#include "game/inventory/inventory.h"
 #include "game/item/item_slot.h"
 #include "script/binding/binding.h"
 #include "script/binding/field.h"
@@ -28,9 +29,9 @@ namespace {
 
 using game::character::CharacterData;
 using game::character::CharacterStat;
-using game::character::Inventory;
-using game::character::InventoryItem;
-using game::character::InventoryType;
+using game::inventory::Inventory;
+using game::inventory::InventoryItem;
+using game::inventory::InventoryType;
 
 const CharacterStat& Stat(const User& self, const ScriptArgs& args) {
   return ResolveUser(self, args.state()).character_data().character_stat();
@@ -174,6 +175,123 @@ LONEMS_SCRIPT_PROPERTY(User, fame, "number") {
 
 LONEMS_SCRIPT_PROPERTY(User, money, "number") {
   return args.Return(Stat(self, args).money);
+}
+
+LONEMS_SCRIPT_PROPERTY(User, sp, "number") {
+  const CharacterStat& stat = Stat(self, args);
+  return args.Return(
+      game::character::GetSp(stat, game::character::GetSpBook(stat.job)));
+}
+
+LONEMS_SCRIPT_METHOD(User, gainMoney,
+                     "(self, amount: number, showMessage: boolean?) -> "
+                     "boolean") {
+  return args.Return(ResolveUser(self, args.state())
+                         .IncMoney(args.CheckInt64(1), args.OptBool(2, true)));
+}
+
+LONEMS_SCRIPT_METHOD(User, gainExp,
+                     "(self, amount: number, showMessage: boolean?) -> "
+                     "boolean") {
+  return args.Return(ResolveUser(self, args.state())
+                         .IncExp(args.CheckInt64(1), args.OptBool(2, true)));
+}
+
+LONEMS_SCRIPT_METHOD(User, gainFame,
+                     "(self, amount: number, showMessage: boolean?) -> "
+                     "boolean") {
+  return args.Return(ResolveUser(self, args.state())
+                         .IncPop(args.CheckInt(1), args.OptBool(2, true)));
+}
+
+LONEMS_SCRIPT_METHOD(User, gainSp,
+                     "(self, amount: number, showMessage: boolean?) -> "
+                     "boolean") {
+  return args.Return(ResolveUser(self, args.state())
+                         .IncSp(args.CheckInt(1), args.OptBool(2, true)));
+}
+
+LONEMS_SCRIPT_METHOD(User, gainHp, "(self, amount: number) -> ()") {
+  ResolveUser(self, args.state()).IncHp(args.CheckInt(1));
+  return ScriptArgs::Return();
+}
+
+LONEMS_SCRIPT_METHOD(User, gainMp, "(self, amount: number) -> ()") {
+  ResolveUser(self, args.state()).IncMp(args.CheckInt(1));
+  return ScriptArgs::Return();
+}
+
+LONEMS_SCRIPT_METHOD(User, gainMaxHp, "(self, amount: number) -> boolean") {
+  return args.Return(
+      ResolveUser(self, args.state()).IncMaxHp(args.CheckInt(1)));
+}
+
+LONEMS_SCRIPT_METHOD(User, gainMaxMp, "(self, amount: number) -> boolean") {
+  return args.Return(
+      ResolveUser(self, args.state()).IncMaxMp(args.CheckInt(1)));
+}
+
+LONEMS_SCRIPT_METHOD(User, gainAp, "(self, amount: number) -> boolean") {
+  return args.Return(ResolveUser(self, args.state()).IncAp(args.CheckInt(1)));
+}
+
+LONEMS_SCRIPT_METHOD(User, gainStr, "(self, amount: number) -> boolean") {
+  return args.Return(
+      ResolveUser(self, args.state())
+          .IncBasicStat(game::character::cs::kStr, args.CheckInt(1)));
+}
+
+LONEMS_SCRIPT_METHOD(User, gainDex, "(self, amount: number) -> boolean") {
+  return args.Return(
+      ResolveUser(self, args.state())
+          .IncBasicStat(game::character::cs::kDex, args.CheckInt(1)));
+}
+
+LONEMS_SCRIPT_METHOD(User, gainInt, "(self, amount: number) -> boolean") {
+  return args.Return(
+      ResolveUser(self, args.state())
+          .IncBasicStat(game::character::cs::kInt, args.CheckInt(1)));
+}
+
+LONEMS_SCRIPT_METHOD(User, gainLuk, "(self, amount: number) -> boolean") {
+  return args.Return(
+      ResolveUser(self, args.state())
+          .IncBasicStat(game::character::cs::kLuk, args.CheckInt(1)));
+}
+
+LONEMS_SCRIPT_METHOD(User, setLevel, "(self, level: number) -> boolean") {
+  const int32_t level = args.CheckInt(1);
+  if (!std::in_range<uint8_t>(level)) {
+    return args.Return(false);
+  }
+  return args.Return(
+      ResolveUser(self, args.state()).SetLevel(static_cast<uint8_t>(level)));
+}
+
+LONEMS_SCRIPT_METHOD(User, setJob, "(self, job: number) -> boolean") {
+  const int32_t job = args.CheckInt(1);
+  if (!std::in_range<int16_t>(job)) {
+    return args.Return(false);
+  }
+  return args.Return(
+      ResolveUser(self, args.state()).SetJob(static_cast<int16_t>(job)));
+}
+
+LONEMS_SCRIPT_METHOD(User, setSkin, "(self, skin: number) -> boolean") {
+  const int32_t skin = args.CheckInt(1);
+  if (!std::in_range<uint8_t>(skin)) {
+    return args.Return(false);
+  }
+  return args.Return(
+      ResolveUser(self, args.state()).SetSkin(static_cast<uint8_t>(skin)));
+}
+
+LONEMS_SCRIPT_METHOD(User, setFace, "(self, face: number) -> boolean") {
+  return args.Return(ResolveUser(self, args.state()).SetFace(args.CheckInt(1)));
+}
+
+LONEMS_SCRIPT_METHOD(User, setHair, "(self, hair: number) -> boolean") {
+  return args.Return(ResolveUser(self, args.state()).SetHair(args.CheckInt(1)));
 }
 
 LONEMS_SCRIPT_PROPERTY(User, fieldId, "number") {

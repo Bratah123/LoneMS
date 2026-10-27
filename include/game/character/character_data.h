@@ -1,11 +1,13 @@
 #ifndef LONEMS_GAME_CHARACTER_CHARACTER_DATA_H_
 #define LONEMS_GAME_CHARACTER_CHARACTER_DATA_H_
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "db/character_repository.h"
@@ -13,7 +15,7 @@
 #include "game/character/avatar_look.h"
 #include "game/character/character_records.h"
 #include "game/character/character_stat.h"
-#include "game/character/inventory.h"
+#include "game/inventory/inventory.h"
 #include "game/item/item_slot.h"
 #include "net/packet.h"
 
@@ -41,11 +43,37 @@ struct QuestRecordEx {
   std::string value;
 };
 
-// sub_6BF4B0 (Zero beta look): nSubFace / nSubHair without a ZeroInfo.
+// Quest records stay sorted by quest id, like the client's ZMap
+template <class Record>
+[[nodiscard]] const Record* FindSorted(const std::vector<Record>& records,
+                                       const uint16_t quest_id) {
+  const auto found =
+      std::ranges::lower_bound(records, quest_id, {}, &Record::quest_id);
+  return found != records.end() && found->quest_id == quest_id ? &*found
+                                                               : nullptr;
+}
+
+// A record that is already there is replaced, as ZMap::Insert does
+template <class Record>
+void UpsertSorted(std::vector<Record>& records, Record record) {
+  if (records.empty() || records.back().quest_id < record.quest_id) {
+    records.push_back(std::move(record));
+    return;
+  }
+  const auto found =
+      std::ranges::lower_bound(records, record.quest_id, {}, &Record::quest_id);
+  if (found != records.end() && found->quest_id == record.quest_id) {
+    *found = std::move(record);
+    return;
+  }
+  records.insert(found, std::move(record));
+}
+
+// sub_6BF4B0 (Zero beta look): nSubFace / nSubHair without a ZeroInfo
 inline constexpr int32_t kZeroBetaDefaultFace = 21290;
 inline constexpr int32_t kZeroBetaDefaultHair = 37623;
 
-// CharacterData::Decode 0x6D0CF0 mask: the block each bit gates.
+// CharacterData::Decode 0x6D0CF0 mask: the block each bit gates
 namespace dbchar {
 inline constexpr uint64_t kCharacter = 0x1;
 inline constexpr uint64_t kMoney = 0x2;
@@ -160,10 +188,12 @@ class CharacterData {
   [[nodiscard]] CharacterStat& mutable_character_stat() {
     return character_stat_;
   }
-  [[nodiscard]] const Inventory& inventory(InventoryType type) const {
+  [[nodiscard]] const inventory::Inventory& inventory(
+      inventory::InventoryType type) const {
     return inventories_[static_cast<size_t>(type)];
   }
-  [[nodiscard]] Inventory& mutable_inventory(InventoryType type) {
+  [[nodiscard]] inventory::Inventory& mutable_inventory(
+      inventory::InventoryType type) {
     return inventories_[static_cast<size_t>(type)];
   }
   [[nodiscard]] std::span<const SkillRecord> skill_records() const {
@@ -192,7 +222,7 @@ class CharacterData {
   [[nodiscard]] uint64_t save_seq() const { return save_seq_; }
   [[nodiscard]] uint64_t TakeSaveSeq() { return ++save_seq_; }
 
-  [[nodiscard]] const item::ItemSlot* GetItem(InventoryType type,
+  [[nodiscard]] const item::ItemSlot* GetItem(inventory::InventoryType type,
                                               int16_t position) const;
   [[nodiscard]] std::string_view GetQuestEx(uint16_t quest_id,
                                             std::string_view key) const;
@@ -226,15 +256,15 @@ class CharacterData {
   void DecodeSkillRecords(net::InPacket& packet);
   void EncodeQuestRecords(net::OutPacket& packet) const;
   void DecodeQuestRecords(net::InPacket& packet);
-  void EncodeBags(net::OutPacket& packet, InventoryType type) const;
-  void DecodeBags(net::InPacket& packet, InventoryType type);
+  void EncodeBags(net::OutPacket& packet, inventory::InventoryType type) const;
+  void DecodeBags(net::InPacket& packet, inventory::InventoryType type);
   void EncodeHeldItem(net::OutPacket& packet, int16_t position) const;
   [[nodiscard]] bool DecodeHeldItem(net::InPacket& packet, int16_t position);
 
   CharacterStat character_stat_;
   uint32_t account_id_ = 0;
   uint8_t world_id_ = 0;
-  std::array<Inventory, kInventoryTypeCount> inventories_;
+  std::array<inventory::Inventory, inventory::kInventoryTypeCount> inventories_;
   std::vector<SkillRecord> skill_records_;
   std::vector<QuestRecord> quest_records_;
   std::vector<QuestComplete> quest_complete_;

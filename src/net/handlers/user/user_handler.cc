@@ -10,7 +10,7 @@
 
 namespace lonems::server {
 
-// CUserLocal::SendMoveRequest, KMST CP 174 layout. Not live verified.
+// CUserLocal::SendMoveRequest, KMST CP 174 layout. Not live verified
 LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserMove) {
   game::field::Field* field = client.field();
   if (field == nullptr) {

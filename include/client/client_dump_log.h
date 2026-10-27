@@ -11,16 +11,16 @@
 
 namespace lonems::client {
 
-// CWvsApp_SendBackupPacket 0x16543B0 nType: which client path reported.
+// CWvsApp_SendBackupPacket 0x16543B0 nType: which client path reported
 enum class ClientDumpLogType : uint16_t {
   kDecodeFailed = 1,
   kUnhandledException = 2,
   kDisconnectException = 3,
 };
 
-// CInPacket throws ZException 0x26 (Error 38) when a Decode runs past the end.
+// CInPacket throws ZException 0x26 (Error 38) when a Decode runs past the end
 inline constexpr uint32_t kDecodeFailedErrorCode = 0x26;
-// The backed-up packet starts with the 4-byte packet header, then the opcode.
+// The backed-up packet starts with the 4-byte packet header, then the opcode
 inline constexpr size_t kBackupPacketHeaderLength = 4;
 
 struct ClientDumpLog {

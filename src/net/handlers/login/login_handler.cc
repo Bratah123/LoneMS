@@ -25,7 +25,7 @@
 #include "net/client_socket.h"
 #include "net/packet.h"
 #include "net/packet_handler.h"
-#include "net/packets/login_packet.h"
+#include "net/packets/login/login_packet.h"
 #include "server/login/login_client.h"
 #include "server/login/login_server.h"
 #include "server/migration/account_sessions.h"
@@ -52,10 +52,10 @@ constexpr size_t kMaxPinLength = 8;
 constexpr uint8_t kCheckPinCodeCancel = 0;
 constexpr uint8_t kCheckPinCodeChange = 2;
 constexpr uint8_t kCheckPinCodeStatusRequest = 1;
-// CLogin::SendDeleteCharPacket 0x9D3AD5: CSoftKeyboardDlg(6, 16) PIC bounds.
+// CLogin::SendDeleteCharPacket 0x9D3AD5: CSoftKeyboardDlg(6, 16) PIC bounds
 constexpr size_t kMinPicLength = 6;
 constexpr size_t kMaxPicLength = 16;
-// OnReservedDeleteCharacterResult 0x9D194B: FTAddDay(reserve time, 1).
+// OnReservedDeleteCharacterResult 0x9D194B: FTAddDay(reserve time, 1)
 constexpr int64_t kReservedDeleteDelayMillis = int64_t{24} * 60 * 60 * 1000;
 
 enum class DeleteOutcome : uint8_t {
@@ -131,7 +131,7 @@ login::DeleteCharacterResultCode DeleteResultCode(
   return login::DeleteCharacterResultCode::kNonownerRequest;
 }
 
-// The client only sends a PIC for LoginOpt kEnterPic. Anything else is wrong.
+// The client only sends a PIC for LoginOpt kEnterPic. Anything else is wrong
 bool RefuseWithoutPic(LoginClient& client, const WorldSelection& selection,
                       uint32_t character_id, std::string_view pic) {
   if (selection.account.has_pic() && IsValidPic(pic)) {
@@ -142,7 +142,7 @@ bool RefuseWithoutPic(LoginClient& client, const WorldSelection& selection,
   return true;
 }
 
-// The PIC is checked first. change() matches only the account's own world.
+// The PIC is checked first. change() matches only the account's own world
 template <typename Change, typename Reply>
 void RunCharacterDeleteRequest(LoginServer& server, LoginClient& client,
                                uint32_t character_id,
@@ -245,14 +245,13 @@ bool BeginMigration(LoginServer& server, LoginClient& client,
       .session = *session,
       .target = MigrationTarget{.world_id = world_info.world_id,
                                 .channel_id = world_info.channel_id},
-      .client_key = client.client_key(),
-      .machine_id = client.check_password_info().machine_id,
+      .identity = client.client_identity(),
       .expire_at = MigrationClock::now() + kMigrationTimeout,
       .load = CharacterLoading{},
       .carries_unsaved = false,
       .save_seq = 0,
       .resume = nullptr};
-  if (!server.migrations().Issue(std::move(ticket))) {
+  if (!server.migrations().Issue(ticket)) {
     return false;
   }
   server.sessions().Move(account.id(), *session, AccountLocation::kMigrating);
@@ -301,6 +300,7 @@ void OnCharacterSelected(LoginServer& server, LoginClient& client,
     accepted->account.set_pic_hash(std::move(*selected->new_pic_hash));
   }
   const account::Account account = accepted->account;
+  const SessionId session = client.session().value_or(0);
   if (!BeginMigration(server, client, account, world_info, character_id)) {
     util::LogWarn("[LoginServer] No migration ticket for {} (too many).",
                   socket.address());
@@ -308,8 +308,9 @@ void OnCharacterSelected(LoginServer& server, LoginClient& client,
         login::SelectCharacterResultCode::kSystemError));
     return;
   }
-  client.state() =
-      LoginMigrating{.account_id = account.id(), .character_id = character_id};
+  client.state() = LoginMigrating{.account_id = account.id(),
+                                  .character_id = character_id,
+                                  .session = session};
   util::LogInfo("[LoginServer] {} selected character {}, migrating to {}.",
                 socket.address(), character_id, channel->name());
   socket.SendPacket(login::SelectCharacterResultSuccess(
@@ -343,16 +344,16 @@ void RunSelectCharacter(LoginServer& server, LoginClient& client,
       });
 }
 
-login::ClientKey MakeClientKey() {
+client::ClientKey MakeClientKey() {
   std::random_device device;
-  login::ClientKey key{};
+  client::ClientKey key{};
   for (uint8_t& byte : key) {
     byte = static_cast<uint8_t>(device());
   }
   return key;
 }
 
-// Each character gets only its own equipped items, pets and QuestEx rows.
+// Each character gets only its own equipped items, pets and QuestEx rows
 std::vector<game::character::CharacterData> MakeCharacterList(
     const db::CharacterLookRows& looks, const int64_t account_last_logout) {
   std::vector<game::character::CharacterData> characters;
@@ -429,7 +430,7 @@ void SendCheckPasswordResultSuccess(LoginClient& client,
   client.socket().SendPacket(login::CheckPasswordResultSuccess(
       account,
       kEnablePin ? login::PinStep::kRequired : login::PinStep::kSkipped,
-      LoginOptFor(account), client.client_key()));
+      LoginOptFor(account), client.client_identity().client_key));
 }
 
 void OnPasswordChecked(LoginServer& server, LoginClient& client,
@@ -611,18 +612,20 @@ LONEMS_PACKET_HANDLER(LoginServer, opcode::Client::kCheckPassword) {
   const std::string_view password = packet.DecodeStr();
   const std::string_view name = packet.DecodeStr();
   const std::span<const uint8_t> machine_id =
-      packet.DecodeBuffer(kMachineIdLength);
+      packet.DecodeBuffer(client::kMachineIdLength);
   CheckPasswordInfo info;
   info.game_room_client = packet.Decode4();
   info.start_mode = packet.Decode1();
-  // CLogin_SendCheckPasswordPacket 0x9DC649: two literal 0 bytes, no source.
+  // CLogin_SendCheckPasswordPacket 0x9DC649: two literal 0 bytes, no source
   [[maybe_unused]] const uint8_t constant_zero_1 = packet.Decode1();
   [[maybe_unused]] const uint8_t constant_zero_2 = packet.Decode1();
   info.ui_wnd_z0 = static_cast<int32_t>(packet.Decode4());
   if (packet.failed() || client.request_pending()) {
     return;
   }
-  std::ranges::copy(machine_id, info.machine_id.begin());
+  client::MachineId machine{};
+  std::ranges::copy(machine_id, machine.begin());
+  client.set_machine_id(machine);
   client.set_check_password_info(info);
   if (!IsValidAccountName(name) || !IsValidPassword(password)) {
     client.socket().SendPacket(login::CheckPasswordResult(
@@ -682,7 +685,7 @@ LONEMS_PACKET_HANDLER(LoginServer, opcode::Client::kSetGender) {
               }
               saved->set_gender(gender);
               // 0x9DD2B0 reads the race table and client key only with a
-              // gender.
+              // gender
               SendCheckPasswordResultSuccess(locked, *saved);
             });
       });
@@ -1000,7 +1003,7 @@ LONEMS_PACKET_HANDLER(LoginServer, opcode::Client::kSelectCharacter) {
 
 LONEMS_PACKET_HANDLER(LoginServer,
                       opcode::Client::kSelectCharacterWithRegisterSPW) {
-  // CLogin::SendSelectCharPacket 0x9DAB7E: two literal 1 bytes, no source.
+  // CLogin::SendSelectCharPacket 0x9DAB7E: two literal 1 bytes, no source
   [[maybe_unused]] const uint8_t constant_one_1 = packet.Decode1();
   [[maybe_unused]] const uint8_t constant_one_2 = packet.Decode1();
   SelectCharacterInfo info;
@@ -1024,7 +1027,7 @@ LONEMS_PACKET_HANDLER(LoginServer, opcode::Client::kSelectCharacterWithSPW) {
   const std::string_view pic = packet.DecodeStr();
   SelectCharacterInfo info;
   info.character_id = packet.Decode4();
-  // CLogin::Update 0x9E1DC5: CLogin+824, cleared when the PIC is entered.
+  // CLogin::Update 0x9E1DC5: CLogin+824, cleared when the PIC is entered
   [[maybe_unused]] const uint8_t login_flag_824 = packet.Decode1();
   info.mac_addresses = packet.DecodeStr();
   info.hardware_id = packet.DecodeStr();
@@ -1051,11 +1054,16 @@ LONEMS_PACKET_HANDLER(LoginServer, opcode::Client::kDeleteCharacter) {
   RunCharacterDeleteRequest(
       server, client, character_id, *selection, std::string(pic),
       &db::DeleteCharacter,
-      [](uint32_t id, const db::Result<DeleteOutcome>& outcome) {
+      [parties = server.parties().Find(
+           static_cast<uint8_t>(selection->world.world_id))](
+          uint32_t id, const db::Result<DeleteOutcome>& outcome) {
         const login::DeleteCharacterResultCode code =
             DeleteResultCode("Deletion", id, outcome);
         if (code == login::DeleteCharacterResultCode::kSuccess) {
           util::LogInfo("[LoginServer] Character {} deleted.", id);
+          if (parties != nullptr) {
+            parties->OnCharacterDeleted(id);
+          }
         }
         return login::DeleteCharacterResult(id, code);
       });
@@ -1077,11 +1085,16 @@ LONEMS_PACKET_HANDLER(LoginServer,
             connection, id, owner,
             util::NowUnixMillis() - kReservedDeleteDelayMillis);
       },
-      [](uint32_t id, const db::Result<DeleteOutcome>& outcome) {
+      [parties = server.parties().Find(
+           static_cast<uint8_t>(selection->world.world_id))](
+          uint32_t id, const db::Result<DeleteOutcome>& outcome) {
         const login::DeleteCharacterResultCode code =
             DeleteResultCode("Reserved deletion", id, outcome);
         if (code == login::DeleteCharacterResultCode::kSuccess) {
           util::LogInfo("[LoginServer] Reserved character {} deleted.", id);
+          if (parties != nullptr) {
+            parties->OnCharacterDeleted(id);
+          }
         }
         return login::DeleteCharacterResult(id, code);
       });

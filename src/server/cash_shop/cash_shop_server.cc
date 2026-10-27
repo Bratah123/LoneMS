@@ -12,17 +12,20 @@ namespace lonems::server {
 CashShopServer::CashShopServer(net::IoContextPool& network_pool,
                                net::IoContextPool& game_pool)
     : game_context_(game_pool.Next()),
-      tcp_server_("CashShopServer", network_pool, game_context_, kCashShopPort,
-                  *this,
-                  net::SocketOptions{.idle_timeout = kIdleTimeout,
-                                     .alive_interval = kAliveInterval,
-                                     .log_packets = kLogPackets}) {}
+      tcp_server_(
+          "CashShopServer", network_pool, game_context_, kCashShopPort, *this,
+          net::SocketOptions{.idle_timeout = kIdleTimeout,
+                             .alive_interval = kAliveInterval,
+                             .log_packets = kLogPackets,
+                             .log_quiet_packets = kLogMovementPackets}) {}
 
 void CashShopServer::Start() {
   net::PacketHandlerRegistry<CashShopServer>::Instance().LogRegistrations(
       tcp_server_.name());
   tcp_server_.Start();
 }
+
+void CashShopServer::StopNetwork() { tcp_server_.Stop(); }
 
 void CashShopServer::OnConnect(net::ClientSocket& socket) {
   util::LogInfo("[{}] {} connected.", tcp_server_.name(), socket.address());

@@ -25,6 +25,7 @@
 #include "server/server_config.h"
 #include "util/log.h"
 #include "world/channel.h"
+#include "world/party/party_service.h"
 #include "world/world.h"
 #include "wz/game_data.h"
 
@@ -32,6 +33,7 @@ namespace {
 
 namespace db = lonems::db;
 namespace net = lonems::net;
+namespace party = lonems::world::party;
 namespace script = lonems::script;
 namespace server = lonems::server;
 namespace util = lonems::util;
@@ -72,8 +74,21 @@ int Run() {
   server::AccountSessions sessions;
   server::MigrationRegistry migrations(sessions, database);
 
+  party::PartyServices parties;
+  for (const world::World& world : worlds) {
+    static_cast<void>(parties.Add(game_pool.Next(), database,
+                                  static_cast<uint8_t>(world.world_id())));
+  }
+  migrations.set_on_game_ticket_abandoned(
+      [&parties](const server::MigrationTicket& ticket) {
+        if (party::PartyService* service =
+                parties.Find(static_cast<uint8_t>(ticket.target.world_id))) {
+          service->OnUserLeave(ticket.character_id);
+        }
+      });
+
   server::LoginServer login_server(network_pool, game_pool, database, worlds,
-                                   sessions, migrations);
+                                   sessions, migrations, parties);
   login_server.Start();
 
   std::vector<std::unique_ptr<server::ChannelServer>> channel_servers;
@@ -82,7 +97,8 @@ int Run() {
   for (const world::World& world : worlds) {
     for (const world::Channel& channel : world.channels()) {
       channel_servers.push_back(std::make_unique<server::ChannelServer>(
-          network_pool, game_pool, channel, sessions, migrations, database,
+          network_pool, game_pool, world, channel, sessions, migrations,
+          database, *parties.Find(static_cast<uint8_t>(world.world_id())),
           scripts.snapshot));
       channel_servers.back()->Start();
     }
@@ -94,14 +110,23 @@ int Run() {
   asio::signal_set signals(network_pool.Main(), SIGINT, SIGTERM);
   signals.async_wait([&](const asio::error_code&, int) {
     util::LogInfo("Shutting down.");
+    login_server.StopNetwork();
+    cash_shop_server.StopNetwork();
+    for (const std::unique_ptr<server::ChannelServer>& channel_server :
+         channel_servers) {
+      channel_server->StopNetwork();
+    }
     for (const std::unique_ptr<server::ChannelServer>& channel_server :
          channel_servers) {
       channel_server->Shutdown();
     }
-    network_pool.Stop();
+    migrations.ExpireAll();
+    parties.Drain();
     game_pool.Stop();
+    network_pool.Stop();
   });
 
+  parties.Start();
   database.Start();
   game_pool.Start();
   network_pool.Start();

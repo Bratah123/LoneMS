@@ -48,13 +48,15 @@ struct SocketOptions {
   size_t max_pending_bytes = size_t{2} * 1024 * 1024;
   size_t max_queued_receive_bytes = size_t{1} * 1024 * 1024;
   bool log_packets = false;
+  bool log_quiet_packets = false;
 };
 
 class ClientSocket : public std::enable_shared_from_this<ClientSocket> {
  public:
   ClientSocket(asio::ip::tcp::socket socket, asio::io_context& handler_context,
                PacketHandler& handler, const SocketOptions& options,
-               std::string server_name = {});
+               std::string server_name = {},
+               std::shared_ptr<const std::atomic<bool>> stopped = nullptr);
   ~ClientSocket();
 
   ClientSocket(const ClientSocket&) = delete;
@@ -77,6 +79,14 @@ class ClientSocket : public std::enable_shared_from_this<ClientSocket> {
   [[nodiscard]] Context* context() const {
     return static_cast<Context*>(context_);
   }
+
+  // True once the TcpServer stopped. Packets are then dropped undispatched
+  [[nodiscard]] bool dispatch_stopped() const {
+    return stopped_ != nullptr && stopped_->load(std::memory_order_acquire);
+  }
+
+  // True once OnClose has run. Read it only on the handler context
+  [[nodiscard]] bool handler_closed() const { return handler_closed_; }
 
   [[nodiscard]] static size_t LiveCount() {
     return live_count_.load(std::memory_order_relaxed);
@@ -113,8 +123,10 @@ class ClientSocket : public std::enable_shared_from_this<ClientSocket> {
   PacketHandler& handler_;
   SocketOptions options_;
   std::string server_name_;
+  std::shared_ptr<const std::atomic<bool>> stopped_;
   std::string address_;
   void* context_ = nullptr;
+  bool handler_closed_ = false;
   Iv send_iv_;
   Iv recv_iv_;
   std::vector<uint8_t> read_buffer_;
@@ -148,6 +160,8 @@ class TcpServer {
   TcpServer& operator=(TcpServer&&) = delete;
 
   void Start();
+  // Closes the acceptor and stops dispatching packets. OnClose still runs
+  void Stop();
 
   [[nodiscard]] const std::string& name() const { return name_; }
   [[nodiscard]] uint16_t port() const { return port_; }
@@ -161,6 +175,8 @@ class TcpServer {
   uint16_t port_;
   PacketHandler& handler_;
   SocketOptions options_;
+  std::shared_ptr<std::atomic<bool>> stopped_ =
+      std::make_shared<std::atomic<bool>>(false);
   asio::ip::tcp::acceptor acceptor_;
 };
 

@@ -3,7 +3,7 @@
 #include "net/client_socket.h"
 #include "net/packet.h"
 #include "net/packet_handler.h"
-#include "net/packets/client_socket_packet.h"
+#include "net/packets/client_socket/client_socket_packet.h"
 #include "server/cash_shop/cash_shop_server.h"
 #include "server/channel/channel_server.h"
 #include "server/login/login_server.h"

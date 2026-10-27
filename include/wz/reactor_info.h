@@ -31,7 +31,7 @@ namespace lonems::wz {
   F(view_name, "viewName")
 
 // One Reactor.wz <state>/event/<n>: hit type, the state it leads to, and its
-// numbered arguments (item id and count for item events).
+// numbered arguments (item id and count for item events)
 struct ReactorEvent {
   int32_t type = 0;
   int32_t state = 0;
@@ -64,7 +64,7 @@ class ReactorTemplate {
 
   [[nodiscard]] std::string_view action() const { return action_; }
   [[nodiscard]] int32_t quest() const { return quest_; }
-  // From the linked reactor when info/link is set (linked images have none).
+  // From the linked reactor when info/link is set (linked images have none)
   [[nodiscard]] std::span<const ReactorState> states() const { return states_; }
 
   [[nodiscard]] WzProperty property() const { return property_; }
@@ -85,7 +85,7 @@ class ReactorTemplate {
   std::span<const ReactorState> states_;
 };
 
-// Every Reactor.wz/<id>.img. Strings view the package's mapped cache.
+// Every Reactor.wz/<id>.img. Strings view the package's mapped cache
 class ReactorInfo {
  public:
   [[nodiscard]] static ReactorInfo Load(const WzPackage& reactor_wz);

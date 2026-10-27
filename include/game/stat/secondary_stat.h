@@ -10,10 +10,10 @@
 
 namespace lonems::game::stat {
 
-// SecondaryStat::DecodeForRemote 0x439350 reads a 16 x u32 flag mask.
+// SecondaryStat::DecodeForRemote 0x439350 reads a 16 x u32 flag mask
 inline constexpr size_t kSecondaryStatRemoteFlagWords = 16;
 
-// SecondaryStat::StopForceAtom::Decode 0xD2E730.
+// SecondaryStat::StopForceAtom::Decode 0xD2E730
 struct StopForceAtom {
   int32_t idx = 0;
   int32_t count = 0;
@@ -25,7 +25,7 @@ struct StopForceAtom {
 
 class SecondaryStat {
  public:
-  // SecondaryStat::DecodeForRemote 0x439350.
+  // SecondaryStat::DecodeForRemote 0x439350
   void EncodeForRemote(net::OutPacket& packet) const;
 
  private:

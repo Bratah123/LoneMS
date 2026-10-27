@@ -2,6 +2,7 @@
 #define LONEMS_WZ_QUEST_INFO_H_
 
 #include <array>
+#include <bitset>
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -235,7 +236,7 @@ struct QuestStringField {
   std::string_view value;
 };
 
-// Only the scalar fields an entry sets. Any other field reads as 0 or "".
+// Only the scalar fields an entry sets. Any other field reads as 0 or ""
 struct QuestFields {
   std::span<const QuestIntField> ints;
   std::span<const QuestStringField> strings;
@@ -267,7 +268,7 @@ struct QuestFields {
     return fields.String(QuestFieldIndex(keys, key));           \
   }
 
-// A quest/<n> entry of Check.img or Act.img: another quest and its state.
+// A quest/<n> entry of Check.img or Act.img: another quest and its state
 struct QuestRecord {
   int32_t id = 0;
   int32_t state = 0;
@@ -282,7 +283,7 @@ struct QuestItemDemand {
   std::string_view potential_grade;
 };
 
-// `order` is the mob's slot in the quest record's kill-count string.
+// `order` is the mob's slot in the quest record's kill-count string
 struct QuestMobDemand {
   int32_t id = 0;
   int32_t count = 0;
@@ -304,7 +305,7 @@ struct QuestInfoExDemand {
   std::string_view condition_content;
 };
 
-// Check.img/<quest>/<0 start | 1 end>.
+// Check.img/<quest>/<0 start | 1 end>
 struct QuestDemand {
 #define LONEMS_QUEST_GETTER(accessor, key) \
   LONEMS_QUEST_INT_GETTER(fields, kQuestDemandIntKeys, accessor, key)
@@ -354,7 +355,7 @@ struct QuestActSp {
   std::span<const int32_t> jobs;
 };
 
-// Act.img/<quest>/<0 start | 1 end>.
+// Act.img/<quest>/<0 start | 1 end>
 struct QuestAct {
 #define LONEMS_QUEST_GETTER(accessor, key) \
   LONEMS_QUEST_INT_GETTER(fields, kQuestActIntKeys, accessor, key)
@@ -423,7 +424,10 @@ class QuestTemplate {
 };
 
 // Quest.wz QuestInfo.img, Check.img and Act.img joined by quest id. Strings
-// view the package's mapped cache.
+// view the package's mapped cache
+// Character quest records key a quest by a u16 id
+inline constexpr size_t kQuestIdCount = 65536;
+
 class QuestInfo {
  public:
   [[nodiscard]] static QuestInfo Load(const WzPackage& quest_wz);
@@ -438,6 +442,10 @@ class QuestInfo {
   [[nodiscard]] const QuestTemplate* GetQuest(int32_t quest_id) const;
   [[nodiscard]] std::span<const QuestTemplate> quests() const {
     return quests_;
+  }
+  // True when the quest has a viewMedalItem (GetQuestDisplayMedal)
+  [[nodiscard]] bool HasViewMedalItem(uint16_t quest_id) const {
+    return view_medal_quests_.test(quest_id);
   }
 
  private:
@@ -458,6 +466,7 @@ class QuestInfo {
   std::vector<QuestActSkill> act_skills_;
   std::vector<QuestActSetEx> act_set_ex_;
   std::vector<QuestActSp> act_sp_;
+  std::bitset<kQuestIdCount> view_medal_quests_;
 };
 
 #undef LONEMS_QUEST_INT_GETTER

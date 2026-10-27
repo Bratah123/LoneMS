@@ -14,6 +14,7 @@
 #include "server/login/login_client.h"
 #include "server/migration/account_sessions.h"
 #include "server/migration/migration.h"
+#include "world/party/party_service.h"
 #include "world/world.h"
 
 namespace lonems::server {
@@ -24,9 +25,11 @@ class LoginServer : public net::PacketHandler {
 
   LoginServer(net::IoContextPool& network_pool, net::IoContextPool& game_pool,
               db::Database& database, std::span<const world::World> worlds,
-              AccountSessions& sessions, MigrationRegistry& migrations);
+              AccountSessions& sessions, MigrationRegistry& migrations,
+              world::party::PartyServices& parties);
 
   void Start();
+  void StopNetwork();
 
   [[nodiscard]] db::Database& database() { return database_; }
   [[nodiscard]] asio::io_context& game_context() { return game_context_; }
@@ -34,6 +37,7 @@ class LoginServer : public net::PacketHandler {
 
   [[nodiscard]] AccountSessions& sessions() { return sessions_; }
   [[nodiscard]] MigrationRegistry& migrations() { return migrations_; }
+  [[nodiscard]] world::party::PartyServices& parties() { return parties_; }
 
   [[nodiscard]] bool TryClaimAccount(LoginClient& client, uint32_t account_id);
   void ReleaseAccount(LoginClient& client);
@@ -48,6 +52,7 @@ class LoginServer : public net::PacketHandler {
   std::span<const world::World> worlds_;
   AccountSessions& sessions_;
   MigrationRegistry& migrations_;
+  world::party::PartyServices& parties_;
   ClientTable<LoginClient> clients_;
   asio::steady_timer sweep_timer_;
   net::TcpServer tcp_server_;

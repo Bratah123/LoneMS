@@ -91,7 +91,7 @@ namespace lonems::wz {
   F(map_desc, "mapDesc")                     \
   F(effect, "effect")
 
-// Map.wz foothold/<page>/<zmass>/<sn>: page is the layer, zmass the group.
+// Map.wz foothold/<page>/<zmass>/<sn>: page is the layer, zmass the group
 struct StaticFoothold {
   int16_t sn = 0;
   int16_t page = 0;
@@ -150,7 +150,7 @@ struct Portal {
 
 enum class LifeType : uint8_t { kMob, kNpc };
 
-// One Map.wz life/<n> spawn point.
+// One Map.wz life/<n> spawn point
 struct FieldLife {
   LifeType type = LifeType::kMob;
   int32_t id = 0;
@@ -172,7 +172,7 @@ struct FieldLife {
   bool dummy = false;
 };
 
-// One Map.wz reactor/<n> placement.
+// One Map.wz reactor/<n> placement
 struct FieldReactor {
   int32_t id = 0;
   int32_t x = 0;
@@ -214,7 +214,7 @@ class FieldTemplate {
   LONEMS_FIELD_INFO_STRINGS(LONEMS_FIELD_INFO_GETTER)
 #undef LONEMS_FIELD_INFO_GETTER
 
-  // Sorted by sn.
+  // Sorted by sn
   [[nodiscard]] std::span<const StaticFoothold> footholds() const {
     return footholds_;
   }
@@ -232,11 +232,11 @@ class FieldTemplate {
   [[nodiscard]] const StaticFoothold* GetFoothold(int32_t sn) const;
   [[nodiscard]] const Portal* GetPortalByName(std::string_view name) const;
 
-  // The map's own image and its info dir, for keys not typed above.
+  // The map's own image and its info dir, for keys not typed above
   [[nodiscard]] WzProperty property() const { return property_; }
   [[nodiscard]] WzProperty info() const { return property_["info"]; }
   // Where the sections above came from: the linked map's image when this
-  // map has info/link and no section of its own, otherwise property().
+  // map has info/link and no section of its own, otherwise property()
   [[nodiscard]] WzProperty section_property(std::string_view section) const;
 
  private:
@@ -277,7 +277,7 @@ struct FieldInfoStats {
 };
 
 // Every Map.wz/Map/Map<n>/<id>.img. Strings view the package's mapped cache,
-// so the package must outlive this.
+// so the package must outlive this
 class FieldInfo {
  public:
   [[nodiscard]] static FieldInfo Load(const WzPackage& map_wz);

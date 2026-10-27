@@ -13,11 +13,11 @@ class User;
 
 namespace lonems::game::field {
 
-// Client CUserPool. Users keep their character id as the object id.
+// Client CUserPool. Users keep their character id as the object id
 class UserPool {
  public:
   void Insert(user::User& user);
-  void Erase(const user::User& user);
+  void Erase(const user::User& user) noexcept;
 
   [[nodiscard]] user::User* Find(uint32_t character_id) const;
   [[nodiscard]] std::span<user::User* const> users() const { return users_; }

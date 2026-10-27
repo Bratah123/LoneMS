@@ -10,7 +10,7 @@
 
 namespace lonems::wz {
 
-// One String.wz entry. Its text and detail keys differ per table.
+// One String.wz entry. Its text and detail keys differ per table
 struct StringEntry {
   int32_t id = 0;
   std::string_view text;
@@ -31,8 +31,8 @@ class StringTable {
 };
 
 // Names from String.wz: Consume/Eqp/Etc/Ins/Cash/Pet.img for items, Mob.img,
-// Npc.img, Map.img and Skill.img. Strings view the package's mapped cache.
-// Like CItemInfo, a duplicated id keeps its last entry in WZ order.
+// Npc.img, Map.img and Skill.img. Strings view the package's mapped cache
+// Like CItemInfo, a duplicated id keeps its last entry in WZ order
 class StringInfo {
  public:
   [[nodiscard]] static StringInfo Load(const WzPackage& string_wz);
@@ -43,7 +43,7 @@ class StringInfo {
   [[nodiscard]] const StringTable& npcs() const { return npcs_; }
   [[nodiscard]] const StringTable& maps() const { return maps_; }
   [[nodiscard]] const StringTable& skills() const { return skills_; }
-  // Skill.img job "books" (bookName), keyed by job id.
+  // Skill.img job "books" (bookName), keyed by job id
   [[nodiscard]] const StringTable& jobs() const { return jobs_; }
 
   [[nodiscard]] std::string_view GetItemName(int32_t item_id) const;

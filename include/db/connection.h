@@ -26,7 +26,7 @@ struct DbConfig {
   std::string host = "127.0.0.1";
   uint16_t port = 3306;
   std::string user = "lonems";
-  // Dev default. Production must set LONEMS_DB_PASSWORD to a real password.
+  // Dev default. Production must set LONEMS_DB_PASSWORD to a real password
   std::string password = "lonems";
   std::string schema = "lonems";
 
@@ -262,7 +262,7 @@ class Statement {
         [this](const auto&... values) { return Execute(values...); }, params);
   }
 
-  // Array binding: row n is read at each bound address + n * sizeof(Row).
+  // Array binding: row n is read at each bound address + n * sizeof(Row)
   template <HasColumns Row>
   [[nodiscard]] Status ExecuteRows(std::span<const Row> rows) {
     if (!bulk_supported_) {
@@ -353,7 +353,7 @@ class Connection {
   [[nodiscard]] Status ExecuteText(std::string_view sql);
   [[nodiscard]] Status ExecuteScript(std::string_view sql);
 
-  // Rolls back when the work fails. The server also rolls back on disconnect.
+  // Rolls back when the work fails. The server also rolls back on disconnect
   template <typename Work>
   [[nodiscard]] std::invoke_result_t<Work> Transaction(Work&& work) {
     if (auto status = ExecuteText("START TRANSACTION"); !status) {

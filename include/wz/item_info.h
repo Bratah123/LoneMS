@@ -602,7 +602,7 @@ struct ItemValue {
   Value value;
 };
 
-// Sorted by field. A field is present when the WZ node exists.
+// Sorted by field. A field is present when the WZ node exists
 template <typename Field, typename Value>
 class ItemValues {
  public:
@@ -637,7 +637,7 @@ using ItemSpecStrings = ItemValues<ItemSpecString, std::string_view>;
 class ItemTemplate {
  public:
   [[nodiscard]] int32_t item_id() const { return item_id_; }
-  // The Item.wz or Character.wz folder it came from ("Consume", "Weapon").
+  // The Item.wz or Character.wz folder it came from ("Consume", "Weapon")
   [[nodiscard]] std::string_view category() const { return category_; }
 
   [[nodiscard]] const ItemInfoInts& info_ints() const { return info_ints_; }
@@ -683,7 +683,7 @@ class ItemTemplate {
   LONEMS_ITEM_SPEC_STRINGS(LONEMS_ITEM_GETTER)
 #undef LONEMS_ITEM_GETTER
 
-  // The item's own node, for keys not typed above (icons, skill lists, ...).
+  // The item's own node, for keys not typed above (icons, skill lists, ...)
   [[nodiscard]] WzProperty property() const { return property_; }
   [[nodiscard]] WzProperty info() const { return property_["info"]; }
   [[nodiscard]] WzProperty spec() const { return property_["spec"]; }
@@ -723,7 +723,7 @@ class ItemTemplate {
   F(inc_pvp_damage, "incPVPDamage")    \
   F(set_key, "setKey")
 
-// One ItemID/<part> of a set: any of `item_ids` fills the part.
+// One ItemID/<part> of a set: any of `item_ids` fills the part
 struct SetItemPart {
   int32_t part = 0;
   std::span<const int32_t> item_ids;
@@ -731,7 +731,7 @@ struct SetItemPart {
   std::string_view represent_name;
 };
 
-// Effect/<n>/Option/<k>: an item option (potential) id and level.
+// Effect/<n>/Option/<k>: an item option (potential) id and level
 struct SetItemOption {
   int32_t option = 0;
   int32_t level = 0;
@@ -743,7 +743,7 @@ struct SetItemActiveSkill {
 };
 
 // Effect/<count>: bonuses once `count` parts are worn. OptionToMob is read
-// from `property`.
+// from `property`
 struct SetItemEffect {
   int32_t count = 0;
 #define LONEMS_SET_ITEM_DECLARE(accessor, key) int32_t accessor = 0;
@@ -754,7 +754,7 @@ struct SetItemEffect {
   WzProperty property;
 };
 
-// Etc.wz/SetItemInfo.img/<id>.
+// Etc.wz/SetItemInfo.img/<id>
 struct SetItemInfo {
   int32_t set_item_id = 0;
   std::string_view set_item_name;
@@ -768,7 +768,7 @@ struct SetItemInfo {
 };
 
 // Every item and equip: Item.wz/<folder>/<bundle>.img/<id>, Item.wz/Pet/<id>
-// .img and Character.wz/<folder>/<id>.img. Strings view the mapped caches.
+// .img and Character.wz/<folder>/<id>.img. Strings view the mapped caches
 class ItemInfo {
  public:
   [[nodiscard]] static ItemInfo Load(const WzPackage& item_wz,

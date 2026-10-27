@@ -8,6 +8,7 @@
 #include <optional>
 #include <span>
 #include <stdexcept>
+#include <string>
 #include <string_view>
 #include <system_error>
 #include <utility>
@@ -34,6 +35,16 @@ std::optional<int32_t> ParseImageId(std::string_view name) {
   return value;
 }
 
+// CNpcTemplate::RegisterNpc 0xB71910 reads actions from Npc/<info/link>.img
+WzProperty ActionImage(const WzPackage& npc_wz, const WzProperty image) {
+  const std::string_view link = image["info"]["link"].GetString();
+  if (link.empty()) {
+    return image;
+  }
+  const WzProperty linked = npc_wz.root()[std::string(link) + ".img"];
+  return linked ? linked : image;
+}
+
 }  // namespace
 
 NpcInfo NpcInfo::Load(const WzPackage& npc_wz) {
@@ -48,6 +59,7 @@ NpcInfo NpcInfo::Load(const WzPackage& npc_wz) {
     npc.template_id_ = *template_id;
     npc.property_ = image;
     const WzProperty npc_info = image["info"];
+    npc.move_ = static_cast<bool>(ActionImage(npc_wz, image)["move"]);
 #define LONEMS_NPC_LOAD(accessor, key) \
   npc.accessor##_ = npc_info.GetInt(key, 0);
     LONEMS_NPC_INFO_INTS(LONEMS_NPC_LOAD)

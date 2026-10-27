@@ -5,6 +5,7 @@
 #include <asio/io_context.hpp>
 #include <chrono>
 #include <cstdint>
+#include <exception>
 #include <memory>
 #include <system_error>
 #include <utility>
@@ -14,13 +15,14 @@
 #include "script/script_engine.h"
 #include "script/script_library.h"
 #include "user/user.h"
+#include "util/log.h"
 #include "wz/field_info.h"
 
 namespace lonems::game::field {
 
 namespace {
 
-// Map.wz info/forcedReturn and returnMap hold this when there is none.
+// Map.wz info/forcedReturn and returnMap hold this when there is none
 constexpr int32_t kNoReturnField = 999999999;
 
 }  // namespace
@@ -48,7 +50,12 @@ void FieldManager::ScheduleTick() {
     if (error == asio::error::operation_aborted || stopped_) {
       return;
     }
-    Update(FieldClock::now());
+    try {
+      Update(FieldClock::now());
+    } catch (const std::exception& exception) {
+      util::LogError("[Field] Channel {} tick threw: {}", channel_.channel_id,
+                     exception.what());
+    }
     ScheduleTick();
   });
 }
@@ -104,6 +111,9 @@ void FieldManager::TransferUser(user::User& user, const TransferTarget& target,
   }
   resolved.field_id = destination->field_id();
   destination->AddUser(user, resolved, now);
+  if (on_user_transferred_) {
+    on_user_transferred_(user);
+  }
 }
 
 void FieldManager::Update(const FieldClock::time_point now) {

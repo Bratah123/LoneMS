@@ -55,7 +55,7 @@ namespace lonems::wz {
   F(name, "name")                  \
   F(repeat_effect_uol, "repeatEffectUOL")
 
-// One Npc.wz info/script/<n>: the script and its optional date window.
+// One Npc.wz info/script/<n>: the script and its optional date window
 struct NpcScript {
   std::string_view script;
   int32_t start = 0;
@@ -76,6 +76,8 @@ class NpcTemplate {
 #undef LONEMS_NPC_GETTER
 
   [[nodiscard]] std::span<const NpcScript> scripts() const { return scripts_; }
+  // CNpcTemplate::RegisterNpc 0xB71910 +0xC. The (linked) image has "move"
+  [[nodiscard]] bool move() const { return move_; }
 
   [[nodiscard]] WzProperty property() const { return property_; }
   [[nodiscard]] WzProperty info() const { return property_["info"]; }
@@ -92,9 +94,10 @@ class NpcTemplate {
 #undef LONEMS_NPC_MEMBER
   WzProperty property_;
   std::span<const NpcScript> scripts_;
+  bool move_ = false;
 };
 
-// Every Npc.wz/<id>.img. Strings view the package's mapped cache.
+// Every Npc.wz/<id>.img. Strings view the package's mapped cache
 class NpcInfo {
  public:
   [[nodiscard]] static NpcInfo Load(const WzPackage& npc_wz);

@@ -263,7 +263,7 @@ class SectionParser {
     });
   }
 
-  // life/isCategory=1 maps group their spawns one level deeper.
+  // life/isCategory=1 maps group their spawns one level deeper
   void ParseLives(WzProperty dir) {
     for (const WzProperty entry : dir) {
       if (entry.type() != WzNodeType::kDirectory) {

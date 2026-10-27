@@ -27,7 +27,7 @@ class FormulaParser {
   }
 
  private:
-  // The dump keeps escaped line breaks ("\r\n" as text) and stray spaces.
+  // The dump keeps escaped line breaks ("\r\n" as text) and stray spaces
   void SkipNoise() {
     while (position_ < text_.size()) {
       const char c = text_[position_];

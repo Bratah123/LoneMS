@@ -96,7 +96,7 @@ std::string Utf8(const fs::path& path) {
 }
 
 #ifdef _WIN32
-// One FindFirstFileExW pass: per-file stat took seconds on Character.wz.
+// One FindFirstFileExW pass: per-file stat took seconds on Character.wz
 void Walk(const fs::path& directory, const std::string& prefix,
           std::vector<SourceFile>& files) {
   WIN32_FIND_DATAW data{};
@@ -189,7 +189,7 @@ void AppendUtf8(std::string& out, const uint32_t code_point) {
 }
 
 // The dump writes one raw '&' (Map.wz/Obj/Tdungeon3.img "B&G"), so an '&'
-// that does not start a known entity is kept as a literal character.
+// that does not start a known entity is kept as a literal character
 bool DecodeEntities(const std::string_view raw, std::string& out) {
   out.clear();
   for (size_t i = 0; i < raw.size(); ++i) {
@@ -375,7 +375,7 @@ class Baker {
     return index;
   }
 
-  // Streams one .img.xml into the tree, keeping every element and attribute.
+  // Streams one .img.xml into the tree, keeping every element and attribute
   void Parse(const std::string_view xml, const uint32_t directory,
              const fs::path& path) {
     const char* cursor = xml.data();
@@ -463,7 +463,7 @@ class Baker {
         cursor += 2;
         const char* value_start = cursor;
         // The dump writes raw quotes inside values (Quest.wz/Say.img has
-        // name=""0"), so only a quote followed by ' ', '/' or '>' closes one.
+        // name=""0"), so only a quote followed by ' ', '/' or '>' closes one
         while (cursor < end &&
                (*cursor != '"' || (cursor + 1 != end && cursor[1] != ' ' &&
                                    cursor[1] != '/' && cursor[1] != '>'))) {
@@ -633,7 +633,7 @@ class WzPackageLoader {
     return mapping && Adopt(package, std::move(*mapping), fingerprint);
   }
 
-  // Written to .tmp and renamed, so a crash never leaves a partial cache.
+  // Written to .tmp and renamed, so a crash never leaves a partial cache
   static void WriteCache(const fs::path& path,
                          const std::vector<uint64_t>& storage,
                          const size_t bytes) {

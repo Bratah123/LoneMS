@@ -11,14 +11,14 @@
 
 namespace lonems::util {
 
-// kDebug lines go to the log file only, never to the console.
+// kDebug lines go to the log file only, never to the console
 enum class LogLevel : uint8_t { kDebug, kInfo, kWarn, kError };
 
 void WriteLogLine(LogLevel level, std::string_view message);
 
 [[nodiscard]] std::filesystem::path LogDirectoryFromEnvironment();
 
-// Starts LoneMS.log fresh and keeps the last run as LoneMS.previous.log.
+// Starts LoneMS.log fresh and keeps the last run as LoneMS.previous.log
 void OpenLogFile(const std::filesystem::path& directory);
 
 void InstallCrashLogging();

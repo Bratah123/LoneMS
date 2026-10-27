@@ -31,7 +31,7 @@
 #include "net/crypto.h"
 #include "net/opcodes.h"
 #include "net/packet.h"
-#include "net/packets/client_socket_packet.h"
+#include "net/packets/client_socket/client_socket_packet.h"
 #include "util/buffer_pool.h"
 #include "util/log.h"
 
@@ -83,14 +83,18 @@ bool IsKeepAliveOpcode(PacketDirection direction, const uint16_t value) {
              : value == static_cast<int32_t>(opcode::Server::kAliveReq);
 }
 
-util::LogLevel PacketLogLevel(PacketDirection direction, const uint16_t value) {
+bool IsQuietOpcode(PacketDirection direction, const uint16_t value) {
   const auto matches = [value](const auto quiet) {
     return static_cast<int32_t>(quiet) == value;
   };
-  const bool quiet = direction == PacketDirection::kIn
-                         ? std::ranges::any_of(kQuietClientOpcodes, matches)
-                         : std::ranges::any_of(kQuietServerOpcodes, matches);
-  return quiet ? util::LogLevel::kDebug : util::LogLevel::kInfo;
+  return direction == PacketDirection::kIn
+             ? std::ranges::any_of(kQuietClientOpcodes, matches)
+             : std::ranges::any_of(kQuietServerOpcodes, matches);
+}
+
+util::LogLevel PacketLogLevel(PacketDirection direction, const uint16_t value) {
+  return IsQuietOpcode(direction, value) ? util::LogLevel::kDebug
+                                         : util::LogLevel::kInfo;
 }
 
 std::string DescribeOpcode(PacketDirection direction, const uint16_t value) {
@@ -104,13 +108,15 @@ std::string DescribeOpcode(PacketDirection direction, const uint16_t value) {
 
 void LogPacket(const std::string_view server_name, PacketDirection direction,
                const std::string_view address,
-               const std::span<const uint8_t> packet, const bool redact) {
+               const std::span<const uint8_t> packet, const bool redact,
+               const bool log_quiet) {
   if (packet.size() < sizeof(uint16_t)) {
     return;
   }
   uint16_t opcode = 0;
   std::memcpy(&opcode, packet.data(), sizeof(opcode));
-  if (IsKeepAliveOpcode(direction, opcode)) {
+  if (IsKeepAliveOpcode(direction, opcode) ||
+      (!log_quiet && IsQuietOpcode(direction, opcode))) {
     return;
   }
   const std::span<const uint8_t> payload = packet.subspan(sizeof(opcode));
@@ -164,12 +170,14 @@ bool InvokeHandler(const std::string_view server_name,
 ClientSocket::ClientSocket(asio::ip::tcp::socket socket,
                            asio::io_context& handler_context,
                            PacketHandler& handler, const SocketOptions& options,
-                           std::string server_name)
+                           std::string server_name,
+                           std::shared_ptr<const std::atomic<bool>> stopped)
     : socket_(std::move(socket)),
       handler_context_(handler_context),
       handler_(handler),
       options_(options),
       server_name_(std::move(server_name)),
+      stopped_(std::move(stopped)),
       send_iv_(RandomIv()),
       recv_iv_(RandomIv()),
       idle_timer_(socket_.get_executor()),
@@ -228,6 +236,7 @@ void ClientSocket::OnReadLoopFailed(const std::exception_ptr& exception) {
 
 void ClientSocket::PostClose() {
   asio::post(handler_context_, [self = shared_from_this()] {
+    self->handler_closed_ = true;
     std::ignore = InvokeHandler(self->server_name_, self->address_, "close",
                                 [&self] { self->handler_.OnClose(*self); });
   });
@@ -278,7 +287,8 @@ void ClientSocket::SendPacket(const std::span<const uint8_t> packet) {
     return;
   }
   if (options_.log_packets) {
-    LogPacket(server_name_, PacketDirection::kOut, address_, packet, false);
+    LogPacket(server_name_, PacketDirection::kOut, address_, packet, false,
+              options_.log_quiet_packets);
   }
   bool schedule_flush = false;
   {
@@ -355,7 +365,7 @@ asio::awaitable<void> ClientSocket::ReadLoop(
 }
 
 // Stops reading while the game thread is behind, so TCP pushes back on the
-// client instead of queued batches growing without bound.
+// client instead of queued batches growing without bound
 asio::awaitable<void> ClientSocket::WaitForHandler(
     std::shared_ptr<ClientSocket> self) {
   constexpr auto kNoThrow = asio::as_tuple(asio::use_awaitable);
@@ -422,7 +432,11 @@ std::optional<size_t> ClientSocket::DecodeReceived(
     offset += kHeaderSize + length;
   }
   if (!batch.empty()) {
-    DispatchBatch(std::move(batch));
+    if (dispatch_stopped()) {
+      util::BufferPool::Release(std::move(batch));
+    } else {
+      DispatchBatch(std::move(batch));
+    }
   }
   if (!valid) {
     return std::nullopt;
@@ -435,7 +449,7 @@ void ClientSocket::DispatchBatch(util::Buffer batch) {
   asio::post(handler_context_, [self = shared_from_this(),
                                 batch = std::move(batch)] mutable {
     size_t offset = 0;
-    while (offset < batch.size()) {
+    while (offset < batch.size() && !self->dispatch_stopped()) {
       uint16_t length = 0;
       std::memcpy(&length, batch.data() + offset, kLengthPrefixSize);
       offset += kLengthPrefixSize;
@@ -448,7 +462,8 @@ void ClientSocket::DispatchBatch(util::Buffer batch) {
       try {
         if (self->options_.log_packets) {
           LogPacket(self->server_name_, PacketDirection::kIn, self->address_,
-                    body, IsRedactedClientOpcode(opcode));
+                    body, IsRedactedClientOpcode(opcode),
+                    self->options_.log_quiet_packets);
         }
         InPacket packet(body);
         self->handler_.OnPacket(*self, packet);
@@ -590,6 +605,14 @@ void TcpServer::Start() {
   asio::co_spawn(acceptor_.get_executor(), AcceptLoop(), asio::detached);
 }
 
+void TcpServer::Stop() {
+  stopped_->store(true, std::memory_order_release);
+  asio::dispatch(acceptor_.get_executor(), [this] {
+    asio::error_code error;
+    acceptor_.close(error);
+  });
+}
+
 asio::awaitable<void> TcpServer::AcceptLoop() {
   while (acceptor_.is_open()) {
     asio::error_code error;
@@ -604,7 +627,7 @@ asio::awaitable<void> TcpServer::AcceptLoop() {
     }
     try {
       std::make_shared<ClientSocket>(std::move(socket), handler_context_,
-                                     handler_, options_, name_)
+                                     handler_, options_, name_, stopped_)
           ->Start();
     } catch (...) {
       util::LogError("[{}] Setting up a connection threw: {}", name_,

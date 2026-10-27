@@ -1,13 +1,19 @@
 #include "server/channel/channel_server.h"
 
 #include <asio/post.hpp>
+#include <chrono>
 #include <cstddef>
+#include <cstdint>
+#include <exception>
 #include <format>
 #include <future>
 #include <memory>
 #include <utility>
 #include <variant>
+#include <vector>
 
+#include "client/client_identity.h"
+#include "command/command.h"
 #include "db/database.h"
 #include "game/character/job.h"
 #include "game/field/field.h"
@@ -17,8 +23,10 @@
 #include "net/io_context_pool.h"
 #include "net/packet.h"
 #include "net/packet_handler.h"
-#include "net/packets/key_mapped_packet.h"
-#include "net/packets/wvs_context_packet.h"
+#include "net/packets/client_socket/client_socket_packet.h"
+#include "net/packets/field/user_pool_packet.h"
+#include "net/packets/key_mapped/key_mapped_packet.h"
+#include "net/packets/wvs_context/wvs_context_packet.h"
 #include "server/migration/account_sessions.h"
 #include "server/migration/migration.h"
 #include "server/server_config.h"
@@ -26,10 +34,16 @@
 #include "user/user.h"
 #include "util/log.h"
 #include "world/channel.h"
+#include "world/party/party.h"
+#include "world/party/party_service.h"
+#include "world/world.h"
 
 namespace lonems::server {
 
 namespace {
+
+// KMST FIELDOPT_MIGRATELIMIT. SendTransferChannelRequest 0x78F6BE CField+860
+constexpr int32_t kFieldOptMigrateLimit = 0x10;
 
 void SendKeyMappedInit(const user::User& user) {
   const user::KeyMappedData& keys = user.key_mapped();
@@ -54,37 +68,65 @@ void SendKeyMappedInit(const user::User& user) {
 
 ChannelServer::ChannelServer(
     net::IoContextPool& network_pool, net::IoContextPool& game_pool,
-    const world::Channel& channel, AccountSessions& sessions,
-    MigrationRegistry& migrations, db::Database& database,
+    const world::World& world, const world::Channel& channel,
+    AccountSessions& sessions, MigrationRegistry& migrations,
+    db::Database& database, world::party::PartyService& party_service,
     std::shared_ptr<const script::ScriptSnapshot> scripts)
-    : channel_(channel),
+    : world_(world),
+      channel_(channel),
       game_context_(game_pool.Next()),
       sessions_(sessions),
       migrations_(migrations),
       database_(database),
+      party_service_(party_service),
       field_manager_(game_context_, channel.channel_id(), std::move(scripts)),
-      tcp_server_(std::format("ChannelServer {}", channel.name()), network_pool,
-                  game_context_, channel.port(), *this,
-                  net::SocketOptions{.idle_timeout = kIdleTimeout,
-                                     .alive_interval = kAliveInterval,
-                                     .log_packets = kLogPackets}) {}
+      tcp_server_(
+          std::format("ChannelServer {}", channel.name()), network_pool,
+          game_context_, channel.port(), *this,
+          net::SocketOptions{.idle_timeout = kIdleTimeout,
+                             .alive_interval = kAliveInterval,
+                             .log_packets = kLogPackets,
+                             .log_quiet_packets = kLogMovementPackets}) {
+  party_service_.RegisterChannel(channel.channel_id(), *this);
+  field_manager_.set_on_user_transferred([this](const user::User& user) {
+    party_service_.OnUserMove(user.character_id(), channel_.channel_id(),
+                              MakePartyCharacter(user).field_id);
+  });
+}
 
 void ChannelServer::Start() {
   if (channel_.world_id() == kWorlds.front() && channel_.channel_id() == 0) {
     net::PacketHandlerRegistry<ChannelServer>::Instance().LogRegistrations(
         "ChannelServer");
+    command::CommandRegistry::Instance().LogRegistrations();
   }
   tcp_server_.Start();
   asio::post(game_context_, [this] { field_manager_.Start(); });
 }
 
+void ChannelServer::StopNetwork() { tcp_server_.Stop(); }
+
 void ChannelServer::Shutdown() {
   std::promise<void> done;
   asio::post(game_context_, [this, &done] {
-    users_.ForEach([this](user::User& user) {
-      LeaveGame(user);
-      user.socket().Close();
+    stopped_ = true;
+    std::vector<std::shared_ptr<net::ClientSocket>> sockets;
+    sockets.reserve(users_.size());
+    users_.ForEach([&sockets](const user::User& user) {
+      sockets.push_back(user.socket().shared_from_this());
     });
+    for (const std::shared_ptr<net::ClientSocket>& socket : sockets) {
+      try {
+        OnClose(*socket);
+      } catch (const std::exception& error) {
+        util::LogError("[{}] Saving {} at shutdown threw: {}", name(),
+                       socket->address(), error.what());
+      } catch (...) {
+        util::LogError("[{}] Saving {} at shutdown threw.", name(),
+                       socket->address());
+      }
+      socket->Close();
+    }
     field_manager_.Stop();
     done.set_value();
   });
@@ -102,6 +144,11 @@ void ChannelServer::OnConnect(net::ClientSocket& socket) {
 }
 
 void ChannelServer::OnPacket(net::ClientSocket& socket, net::InPacket& packet) {
+  if (const user::User* user = socket.context<user::User>();
+      user != nullptr && (user->state() == user::UserState::kMigrated ||
+                          user->state() == user::UserState::kDetached)) {
+    return;
+  }
   net::DispatchPacket(*this, tcp_server_.name(), socket, packet);
 }
 
@@ -109,6 +156,7 @@ user::User& ChannelServer::AttachUser(net::ClientSocket& socket,
                                       std::shared_ptr<user::User> user) {
   const size_t attached_before = users_.size();
   user::User& attached = users_.Attach(socket, std::move(user));
+  users_by_character_.insert_or_assign(attached.character_id(), &attached);
   if (users_.size() > attached_before) {
     channel_.AddUser();
   }
@@ -117,6 +165,11 @@ user::User& ChannelServer::AttachUser(net::ClientSocket& socket,
 
 void ChannelServer::EnterGame(const std::shared_ptr<net::ClientSocket>& socket,
                               MigrationTicket ticket) {
+  if (stopped_ || socket->handler_closed()) {
+    socket->Close();
+    migrations_.Abandon(std::move(ticket));
+    return;
+  }
   auto* load = std::get_if<CharacterLoad>(&ticket.load);
   if (load == nullptr || socket->context<user::User>() != nullptr) {
     util::LogError("[{}] Character {} could not be loaded.", name(),
@@ -129,6 +182,7 @@ void ChannelServer::EnterGame(const std::shared_ptr<net::ClientSocket>& socket,
   auto user = std::make_shared<user::User>(
       socket, ticket.session, std::move(load->account),
       std::move(load->character), load->key_mapped);
+  user->set_client_identity(ticket.identity);
   user::User& entered = AttachUser(*socket, std::move(user));
   if (carries_unsaved) {
     entered.MarkDirty();
@@ -157,10 +211,91 @@ void ChannelServer::EnterGame(const std::shared_ptr<net::ClientSocket>& socket,
                                              .overlap_screen = false},
                  now);
   SendKeyMappedInit(entered);
+  party_service_.OnUserEnter(MakePartyCharacter(entered));
   socket->SendPacket(net::packets::wvs_context::EventNameTag(
       entered.character_data().records()));
   util::LogInfo("[{}] Character {} entered field {}.", name(),
                 entered.character_id(), field->field_id());
+}
+
+bool ChannelServer::MigrateUser(user::User& user, MigrationTicket ticket) {
+  if (stopped_ || user.state() != user::UserState::kInField) {
+    return false;
+  }
+  if (game::field::Field* field = user.field(); field != nullptr) {
+    field->RemoveUser(user, game::field::FieldClock::now());
+  }
+  const bool cash_shop = ticket.target.cash_shop;
+  ticket.account_id = user.account_id();
+  ticket.character_id = user.character_id();
+  ticket.session = user.session();
+  ticket.expire_at = MigrationClock::now() + kMigrationTimeout;
+  ticket.carries_unsaved = user.dirty();
+  ticket.save_seq =
+      user.dirty() ? user.mutable_character_data().TakeSaveSeq() : 0;
+  ticket.source = MigrationSource::kGame;
+  ticket.resume = nullptr;
+  ticket.issuer_connected = true;
+  ticket.load = CharacterLoad{.character = user.ReleaseCharacterData(),
+                              .key_mapped = user.key_mapped(),
+                              .account = user.account()};
+  user.set_state(user::UserState::kMigrated);
+  if (!migrations_.Issue(ticket)) {
+    util::LogError("[{}] No migration ticket left for character {}.", name(),
+                   ticket.character_id);
+    migrations_.Abandon(std::move(ticket));
+    user.set_state(user::UserState::kDetached);
+    user.socket().Close();
+    return false;
+  }
+  sessions_.Move(user.account_id(), user.session(),
+                 AccountLocation::kMigrating);
+  if (const auto found = users_by_character_.find(user.character_id());
+      found != users_by_character_.end() && found->second == &user) {
+    users_by_character_.erase(found);
+  }
+  party_service_.OnUserMigrate(
+      user.character_id(), cash_shop ? world::party::PartyMigration::kCashShop
+                                     : world::party::PartyMigration::kChannel);
+  return true;
+}
+
+TransferChannelResult ChannelServer::TransferChannel(
+    user::User& user, const uint8_t channel_id,
+    const std::chrono::steady_clock::time_point now) {
+  if (!user.TryTransferChannelRequest(now)) {
+    return TransferChannelResult::kThrottled;
+  }
+  const game::field::Field* field = user.field();
+  const world::Channel* target = world_.GetChannel(channel_id);
+  if (stopped_ || field == nullptr ||
+      user.state() != user::UserState::kInField || target == nullptr ||
+      target->channel_id() == channel_.channel_id() ||
+      (field->field_template().field_limit() & kFieldOptMigrateLimit) != 0 ||
+      user.character_data().character_stat().hp <= 0) {
+    return TransferChannelResult::kRefused;
+  }
+  game::character::CharacterStat& stat =
+      user.mutable_character_data().mutable_character_stat();
+  const int32_t portal = field->NearestStartPoint(user.position(), stat.portal);
+  if (std::cmp_not_equal(stat.portal, portal)) {
+    stat.portal = static_cast<uint8_t>(portal);
+    user.MarkDirty();
+  }
+  MigrationTicket ticket;
+  ticket.target = MigrationTarget{.world_id = target->world_id(),
+                                  .channel_id = target->channel_id(),
+                                  .cash_shop = false};
+  ticket.identity = user.client_identity();
+  if (!MigrateUser(user, std::move(ticket))) {
+    return TransferChannelResult::kRefused;
+  }
+  user.socket().SendPacket(net::packets::client_socket::MigrateCommand(
+      kPublicAddress, target->port(),
+      net::packets::client_socket::DestServerType::kGamePvE));
+  util::LogInfo("[{}] Character {} moves to channel {}.", name(),
+                user.character_id(), target->name());
+  return TransferChannelResult::kMigrated;
 }
 
 void ChannelServer::LeaveGame(user::User& user) {
@@ -168,8 +303,13 @@ void ChannelServer::LeaveGame(user::User& user) {
       user.state() == user::UserState::kDetached) {
     return;
   }
-  if (game::field::Field* field = user.field(); field != nullptr) {
-    field->RemoveUser(user, game::field::FieldClock::now());
+  try {
+    if (game::field::Field* field = user.field(); field != nullptr) {
+      field->RemoveUser(user, game::field::FieldClock::now());
+    }
+  } catch (const std::exception& error) {
+    util::LogError("[{}] Removing character {} from its field threw: {}",
+                   name(), user.character_id(), error.what());
   }
   if (user.dirty()) {
     const uint64_t save_seq = user.mutable_character_data().TakeSaveSeq();
@@ -178,16 +318,73 @@ void ChannelServer::LeaveGame(user::User& user) {
                                        .key_mapped = user.key_mapped(),
                                        .save_seq = save_seq});
   }
+  party_service_.OnUserLeave(user.character_id());
   sessions_.Release(user.account_id(), user.session());
   user.set_state(user::UserState::kDetached);
 }
 
 void ChannelServer::OnClose(net::ClientSocket& socket) {
   if (const std::shared_ptr<user::User> user = users_.Detach(socket)) {
+    if (user->state() == user::UserState::kMigrated) {
+      migrations_.OnIssuerClosed(user->character_id(), user->session());
+    }
     LeaveGame(*user);
+    if (const auto found = users_by_character_.find(user->character_id());
+        found != users_by_character_.end() && found->second == user.get()) {
+      users_by_character_.erase(found);
+    }
     channel_.RemoveUser();
   }
   util::LogInfo("[{}] {} disconnected.", tcp_server_.name(), socket.address());
+}
+
+world::party::PartyCharacter ChannelServer::MakePartyCharacter(
+    const user::User& user) const {
+  const game::character::CharacterStat& stat =
+      user.character_data().character_stat();
+  const game::field::Field* field = user.field();
+  return world::party::PartyCharacter{
+      .character_id = user.character_id(),
+      .name = stat.character_name,
+      .job = stat.job,
+      .sub_job = stat.sub_job,
+      .level = stat.level,
+      .channel_id = channel_.channel_id(),
+      .field_id = field != nullptr ? static_cast<uint32_t>(field->field_id())
+                                   : world::party::kNoFieldId};
+}
+
+user::User* ChannelServer::FindUser(const uint32_t character_id) const {
+  const auto found = users_by_character_.find(character_id);
+  return found == users_by_character_.end() ? nullptr : found->second;
+}
+
+void ChannelServer::Post(world::party::PartyDelivery delivery) {
+  asio::post(game_context_,
+             [this, delivery = std::move(delivery)] { Deliver(delivery); });
+}
+
+// Members in one field see each other's HP bar (CUserRemote::OnReceiveHP)
+void ChannelServer::Deliver(const world::party::PartyDelivery& delivery) const {
+  user::User* user = FindUser(delivery.character_id);
+  if (user == nullptr || user->state() == user::UserState::kDetached) {
+    return;
+  }
+  if (delivery.packet) {
+    user->socket().SendPacket(*delivery.packet);
+  }
+  if (delivery.hp_peer_count == 0 || user->field() == nullptr) {
+    return;
+  }
+  const net::OutPacket own_hp = net::packets::user_pool::UserReceiveHP(*user);
+  for (size_t i = 0; i < delivery.hp_peer_count; ++i) {
+    const user::User* peer = FindUser(delivery.hp_peers[i]);
+    if (peer == nullptr || peer->field() != user->field()) {
+      continue;
+    }
+    peer->socket().SendPacket(own_hp);
+    user->socket().SendPacket(net::packets::user_pool::UserReceiveHP(*peer));
+  }
 }
 
 }  // namespace lonems::server

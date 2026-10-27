@@ -219,12 +219,12 @@ namespace lonems::wz {
 
 #define LONEMS_MOB_DECLARE_INT(accessor, key) int32_t accessor = 0;
 
-// One Mob.wz info/skill/<n> entry: the MobSkill.img id and level it uses.
+// One Mob.wz info/skill/<n> entry: the MobSkill.img id and level it uses
 struct MobSkillInfo {
   LONEMS_MOB_SKILL_INTS(LONEMS_MOB_DECLARE_INT)
 };
 
-// One Mob.wz info/attack/<n> entry.
+// One Mob.wz info/attack/<n> entry
 struct MobAttackInfo {
   LONEMS_MOB_ATTACK_INTS(LONEMS_MOB_DECLARE_INT)
   std::string_view elem_attr;
@@ -290,7 +290,7 @@ class MobTemplate {
     return self_destruction_remove_after_;
   }
 
-  // The mob's own image, for keys not typed above (animations, buff, ...).
+  // The mob's own image, for keys not typed above (animations, buff, ...)
   [[nodiscard]] WzProperty property() const { return property_; }
   [[nodiscard]] WzProperty info() const { return property_["info"]; }
 
@@ -335,7 +335,7 @@ struct MobInfoStats {
   size_t revives = 0;
 };
 
-// Every Mob.wz/<id>.img (the v162.4 client never mounts Mob2.wz).
+// Every Mob.wz/<id>.img (the v162.4 client never mounts Mob2.wz)
 class MobInfo {
  public:
   [[nodiscard]] static MobInfo Load(const WzPackage& mob_wz);

@@ -29,7 +29,7 @@ std::optional<int32_t> ParseId(const std::string_view text) {
 enum class NameLength : uint8_t { kAny, kShort, kLong };
 
 // The client formats skill keys as %07d and job book keys as %03d, so in
-// Skill.img names shorter than 7 digits are job books.
+// Skill.img names shorter than 7 digits are job books
 void AddEntries(std::vector<StringEntry>& entries, WzProperty dir,
                 const std::string_view text_key,
                 const std::string_view detail_key,
@@ -52,7 +52,7 @@ void AddEntries(std::vector<StringEntry>& entries, WzProperty dir,
 }
 
 // The client inserts every entry into a ZMap in WZ order, and ZMap::Insert
-// overwrites, so the last duplicate of an id wins.
+// overwrites, so the last duplicate of an id wins
 void Sort(std::vector<StringEntry>& entries) {
   std::ranges::stable_sort(entries, {}, &StringEntry::id);
   std::vector<StringEntry> unique;

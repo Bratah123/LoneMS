@@ -1,0 +1,277 @@
+#include "game/character/level.h"
+
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <limits>
+#include <utility>
+
+#include "game/character/character_stat.h"
+#include "game/character/job.h"
+#include "game/constants/level_constants.h"
+
+namespace lonems::game::character {
+
+namespace {
+
+// NEXTLEVEL::NEXTLEVEL 0xD00A10: the nine levels it writes as constants
+constexpr std::array<int64_t, 9> kFirstLevelExp = {15,  34,  57,  92,  135,
+                                                   372, 560, 840, 1242};
+
+struct NextLevelSegment {
+  int32_t first = 0;
+  int32_t last = 0;
+  double rate = 1.0;
+};
+
+// NEXTLEVEL::NEXTLEVEL 0xD00A10 rates (dbl_1AF9268, dbl_1B0AD80, ...)
+constexpr std::array<NextLevelSegment, 11> kNextLevelSegments = {{
+    {.first = 10, .last = 14, .rate = 1.0},
+    {.first = 15, .last = 29, .rate = 1.2},
+    {.first = 30, .last = 34, .rate = 1.0},
+    {.first = 35, .last = 39, .rate = 1.2},
+    {.first = 40, .last = 59, .rate = 1.08},
+    {.first = 60, .last = 64, .rate = 1.0},
+    {.first = 65, .last = 74, .rate = 1.08},
+    {.first = 75, .last = 99, .rate = 1.07},
+    {.first = 100, .last = 104, .rate = 1.0},
+    {.first = 105, .last = 159, .rate = 1.07},
+    {.first = 160, .last = 199, .rate = 1.06},
+}};
+
+// NEXTLEVEL::NEXTLEVEL 0xD00A10 doubles the step into each decade from 200
+constexpr double kDecadeStepRate = 2.0;
+
+struct DecadeSegment {
+  int32_t first = 0;
+  double rate = 1.0;
+};
+
+// NEXTLEVEL::NEXTLEVEL 0xD00A10 from level 200, ten levels per rate
+constexpr std::array<DecadeSegment, 5> kDecadeSegments = {{
+    {.first = 200, .rate = 1.2},
+    {.first = 210, .rate = 1.06},
+    {.first = 220, .rate = 1.04},
+    {.first = 230, .rate = 1.02},
+    {.first = 240, .rate = 1.01},
+}};
+constexpr int32_t kLevelsPerDecade = 10;
+
+constexpr size_t kNextLevelTableSize = kMaxLevel + 1;
+
+constexpr int64_t Grow(const int64_t previous, const double rate) {
+  return static_cast<int64_t>(static_cast<double>(previous) * rate);
+}
+
+// The client truncates every step to an integer, so the table repeats it
+constexpr std::array<int64_t, kNextLevelTableSize> MakeNextLevelTable() {
+  std::array<int64_t, kNextLevelTableSize> table{};
+  for (size_t level = 1; level <= kFirstLevelExp.size(); ++level) {
+    table[level] = kFirstLevelExp[level - 1];
+  }
+  for (const NextLevelSegment& segment : kNextLevelSegments) {
+    for (int32_t level = segment.first; level <= segment.last; ++level) {
+      table[level] = Grow(table[level - 1], segment.rate);
+    }
+  }
+  for (const DecadeSegment& decade : kDecadeSegments) {
+    const int32_t first = decade.first;
+    if (first == kDecadeSegments.front().first) {
+      table[first] = Grow(table[first - 1], kDecadeStepRate);
+    } else {
+      table[first] =
+          static_cast<int64_t>(static_cast<double>(table[first - 1]) *
+                               decade.rate * kDecadeStepRate);
+    }
+    for (int32_t level = first + 1; level < first + kLevelsPerDecade; ++level) {
+      table[level] = Grow(table[level - 1], decade.rate);
+    }
+  }
+  return table;
+}
+
+constexpr std::array<int64_t, kNextLevelTableSize> kNextLevelExp =
+    MakeNextLevelTable();
+static_assert(kNextLevelExp[10] == 1242);
+static_assert(kNextLevelExp[200] == 2 * kNextLevelExp[199]);
+static_assert(kNextLevelExp[249] == 650'378'595'225);
+static_assert(kNextLevelExp[kMaxLevel] == 0);
+
+// is_no_mana_job 0xD01200 job lines (job / 100)
+constexpr std::array<Job, 3> kNoManaBranches = {Job::kDSlayer, Job::kABurster1,
+                                                Job::kKanna};
+// is_no_mana_job 0xD01200 single jobs
+constexpr std::array<Job, 8> kNoManaJobs = {
+    Job::kDSlayerJr, Job::kABursterJr, Job::kZeroJr, Job::kZero1,
+    Job::kZero2,     Job::kZero3,      Job::kZero4,  Job::kKannaJr};
+
+// CanIncMHPorMMP 0x12C9870: the demon avenger jobs skip the level rule
+constexpr std::array<Job, 4> kAlwaysIncMhpJobs = {
+    Job::kDAvenger, Job::kDAvenger2, Job::kDAvenger3, Job::kDAvenger4};
+// CanIncMHPorMMP 0x12C9870 level
+constexpr int32_t kIncMhpMinLevel = 20;
+
+// The class digit of a job (job % 1000 / 100)
+constexpr int32_t kRaceModulo = 1000;
+constexpr int32_t kBranchDivisor = 100;
+enum class JobCategory : int8_t {
+  kBeginner = 0,
+  kWarrior = 1,
+  kMagician = 2,
+  kArcher = 3,
+  kThief = 4,
+  kPirate = 5,
+};
+
+bool IsBranchOrJob(const int32_t job, const Job branch, const Job junior) {
+  return IsJobBranch(job, branch) || job == JobId(junior);
+}
+
+constants::LevelUpHpMp GetLevelUpHpMp(const int32_t job) {
+  if (IsJobLine(job, Job::kCannonShooter2) ||
+      job == JobId(Job::kCannonShooter) || IsBeastTamerJob(job)) {
+    return constants::kCannonGain;
+  }
+  if (IsJobLine(job, Job::kJett2) || job == JobId(Job::kJett)) {
+    return constants::kJettGain;
+  }
+  if (IsBranchOrJob(job, Job::kLuminous, Job::kLuminousJr)) {
+    return constants::kLuminousGain;
+  }
+  if (IsBranchOrJob(job, Job::kAran, Job::kLegend)) {
+    return constants::kAranGain;
+  }
+  if (IsEvanJob(job)) {
+    return constants::kEvanGain;
+  }
+  if (IsMercedesJob(job) ||
+      IsBranchOrJob(job, Job::kPhantom, Job::kPhantomJr) ||
+      IsJobBranch(job, Job::kWildHunter) || IsXenonJob(job)) {
+    return constants::kArcherThiefGain;
+  }
+  if (IsJobBranch(job, Job::kBMage)) {
+    return constants::kBattleMageGain;
+  }
+  if (IsJobBranch(job, Job::kMechanic)) {
+    return constants::kPirateGain;
+  }
+  if (std::ranges::contains(kAlwaysIncMhpJobs, job, JobId)) {
+    return constants::kDemonAvengerGain;
+  }
+  if (IsDemonJob(job)) {
+    return constants::kDemonSlayerGain;
+  }
+  if (IsBranchOrJob(job, Job::kABurster1, Job::kABursterJr)) {
+    return constants::kAngelicBusterGain;
+  }
+  if (IsZeroJob(job)) {
+    return constants::kZeroGain;
+  }
+  if (IsBranchOrJob(job, Job::kHayato, Job::kHayatoJr)) {
+    return constants::kHayatoGain;
+  }
+  if (IsBranchOrJob(job, Job::kKanna, Job::kKannaJr)) {
+    return constants::kKannaGain;
+  }
+  switch (static_cast<JobCategory>(job % kRaceModulo / kBranchDivisor)) {
+    case JobCategory::kWarrior:
+      return constants::kWarriorGain;
+    case JobCategory::kMagician:
+      return constants::kMagicianGain;
+    case JobCategory::kArcher:
+    case JobCategory::kThief:
+      return constants::kArcherThiefGain;
+    case JobCategory::kPirate:
+      return constants::kPirateGain;
+    case JobCategory::kBeginner:
+      break;
+  }
+  return constants::kBeginnerGain;
+}
+
+constexpr uint8_t kSingleSpBook = 0;
+constexpr int32_t kFirstSpBook = 1;
+
+}  // namespace
+
+int64_t GetNextLevelExp(const int32_t level) {
+  if (std::cmp_greater(level, kMaxLevel)) {
+    return kNoNextLevelExp;
+  }
+  return kNextLevelExp[static_cast<size_t>(std::max(level, 1))];
+}
+
+bool IsNoManaJob(const int32_t job) {
+  return std::ranges::any_of(
+             kNoManaBranches,
+             [job](const Job branch) { return IsJobBranch(job, branch); }) ||
+         std::ranges::contains(kNoManaJobs, job, JobId);
+}
+
+bool CanIncMhpOrMmp(const int32_t job, const int32_t level) {
+  return std::ranges::contains(kAlwaysIncMhpJobs, job, JobId) ||
+         level >= kIncMhpMinLevel;
+}
+
+LevelUpGain GetLevelUpGain(const int32_t job) {
+  const constants::LevelUpHpMp hp_mp = GetLevelUpHpMp(job);
+  return LevelUpGain{
+      .ap = constants::kLevelUpAp,
+      .sp = IsBeginnerJob(job) ? 0 : constants::kLevelUpSp,
+      .max_hp = hp_mp.max_hp,
+      .max_mp = IsNoManaJob(job) ? 0 : hp_mp.max_mp,
+  };
+}
+
+uint8_t GetSpBook(const int32_t job) {
+  if (!IsExtendSpJob(job)) {
+    return kSingleSpBook;
+  }
+  return static_cast<uint8_t>(std::max(GetJobLevel(job), kFirstSpBook));
+}
+
+int32_t GetSp(const CharacterStat& stat, const uint8_t book) {
+  if (book == kSingleSpBook) {
+    return stat.sp;
+  }
+  const ExtendSp& extend = stat.extend_sp;
+  for (size_t i = 0; i < extend.count; ++i) {
+    if (extend.sp_sets[i].job_level == book) {
+      return extend.sp_sets[i].sp;
+    }
+  }
+  return 0;
+}
+
+bool IncSp(CharacterStat& stat, const uint8_t book, const int32_t delta) {
+  if (book == kSingleSpBook) {
+    const int64_t sp = int64_t{stat.sp} + delta;
+    if (sp < 0 || sp > std::numeric_limits<int16_t>::max()) {
+      return false;
+    }
+    stat.sp = static_cast<int16_t>(sp);
+    return true;
+  }
+  ExtendSp& extend = stat.extend_sp;
+  for (size_t i = 0; i < extend.count; ++i) {
+    SpSet& set = extend.sp_sets[i];
+    if (set.job_level != book) {
+      continue;
+    }
+    const int64_t sp = int64_t{set.sp} + delta;
+    if (sp < 0 || sp > std::numeric_limits<int32_t>::max()) {
+      return false;
+    }
+    set.sp = static_cast<int32_t>(sp);
+    return true;
+  }
+  if (delta < 0 || extend.count >= extend.sp_sets.size()) {
+    return delta == 0;
+  }
+  extend.sp_sets[extend.count] = SpSet{.job_level = book, .sp = delta};
+  ++extend.count;
+  return true;
+}
+
+}  // namespace lonems::game::character

@@ -16,15 +16,15 @@ namespace lonems::game::item {
 
 namespace {
 
-// IsTimeLimitedItem 0x5E7FA0: dateExpire below 2079-01-01 is time limited.
+// IsTimeLimitedItem 0x5E7FA0: dateExpire below 2079-01-01 is time limited
 constexpr int64_t kPermanentFileTime = 150842304000000000;
-// GW_ItemSlotEquip ctor 0x6BC8E0: ftEquipped and ftExpireDate 1900-01-01.
+// GW_ItemSlotEquip ctor 0x6BC8E0: ftEquipped and ftExpireDate 1900-01-01
 constexpr int64_t kUnsetEquipFileTime = 94354848000000000;
-// sub_6C0E50 (equip vtable+180): the last option is the fusion anvil look.
+// sub_6C0E50 (equip vtable+180): the last option is the fusion anvil look
 constexpr size_t kAnvilOption = kEquipOptionCount - 1;
-// sub_6C0E50: an anvil keeps the item's id / 10000 group.
+// sub_6C0E50: an anvil keeps the item's id / 10000 group
 constexpr int32_t kItemGroupDivisor = 10000;
-// RawDecode 0x6C9C00: these item id / 10000 groups carry a liSN.
+// RawDecode 0x6C9C00: these item id / 10000 groups carry a liSN
 constexpr std::array<int32_t, 5> kBundleSerialGroups = {207, 233, 287, 288,
                                                         289};
 
@@ -61,7 +61,7 @@ std::string DecodeTitle(net::InPacket& packet) {
   return std::string(title.substr(0, kItemTitleLength - 1));
 }
 
-// GW_ItemSlotEquipBase::Decode 0x6B8D70: bit n of the first mask is field n.
+// GW_ItemSlotEquipBase::Decode 0x6B8D70: bit n of the first mask is field n
 template <typename Self, typename Visitor>
 void VisitFirstMask(Self& self, const Visitor& visit) {
   visit(self.ruc, 0);
@@ -98,7 +98,7 @@ void VisitFirstMask(Self& self, const Visitor& visit) {
   visit(self.imdr, 0);
 }
 
-// GW_ItemSlotEquipBase::Decode 0x6B8D70: the second mask, after the first.
+// GW_ItemSlotEquipBase::Decode 0x6B8D70: the second mask, after the first
 template <typename Self, typename Visitor>
 void VisitSecondMask(Self& self, const Visitor& visit) {
   visit(self.dam_r, 0);

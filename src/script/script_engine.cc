@@ -17,7 +17,7 @@
 #include <variant>
 
 #include "net/packet.h"
-#include "net/packets/script_man_packet.h"
+#include "net/packets/script/script_man_packet.h"
 #include "script/binding/binding.h"
 #include "script/binding/npc.h"
 #include "script/binding/user.h"
@@ -426,7 +426,7 @@ void ScriptEngine::Close(Conversation& conversation) {
   --open_count_;
 }
 
-// Logs before closing because a Luau error message lives on the thread's stack.
+// Logs before closing because a Luau error message lives on the thread's stack
 void ScriptEngine::Recover(const ConversationHandle handle,
                            const std::exception& error, const int main_top) {
   if (Conversation* conversation = Find(handle)) {
