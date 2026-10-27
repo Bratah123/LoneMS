@@ -433,7 +433,7 @@ struct MobSkillLevelData {
 class MobSkillEntry {
  public:
   [[nodiscard]] int32_t skill_id() const { return skill_id_; }
-  // Levels start at 1; nullptr past the last one.
+  // Levels start at 1. Returns nullptr past the last one.
   [[nodiscard]] const MobSkillLevelData* GetLevelData(int32_t level) const;
   [[nodiscard]] std::span<const MobSkillLevelData> levels() const {
     return levels_;

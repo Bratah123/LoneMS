@@ -32,7 +32,7 @@ class Account {
   [[nodiscard]] uint8_t purchase_exp() const { return purchase_exp_; }
   [[nodiscard]] uint8_t reg_stat_id() const { return reg_stat_id_; }
   [[nodiscard]] int32_t use_day() const { return use_day_; }
-  [[nodiscard]] uint8_t login_flag_1340() const { return login_flag_1340_; }
+  [[nodiscard]] uint8_t is_begining_user() const { return is_begining_user_; }
   [[nodiscard]] uint8_t character_slots() const { return character_slots_; }
   [[nodiscard]] int32_t buy_char_count() const { return buy_char_count_; }
   [[nodiscard]] uint8_t rename_count() const { return rename_count_; }
@@ -71,7 +71,7 @@ class Account {
   uint8_t purchase_exp_;
   uint8_t reg_stat_id_;
   int32_t use_day_;
-  uint8_t login_flag_1340_;
+  uint8_t is_begining_user_;
   uint8_t character_slots_;
   int32_t buy_char_count_;
   uint8_t rename_count_;

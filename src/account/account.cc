@@ -20,7 +20,7 @@ Account::Account(const db::Account& row)
       purchase_exp_(row.purchase_exp),
       reg_stat_id_(row.reg_stat_id),
       use_day_(row.use_day),
-      login_flag_1340_(row.login_flag_1340),
+      is_begining_user_(row.is_begining_user),
       character_slots_(row.character_slots),
       buy_char_count_(row.buy_char_count),
       rename_count_(row.rename_count),

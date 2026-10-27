@@ -4,6 +4,7 @@
 #include <expected>
 #include <optional>
 #include <span>
+#include <string_view>
 #include <tuple>
 #include <utility>
 #include <vector>
@@ -17,7 +18,7 @@ namespace lonems::db {
 namespace {
 
 template <typename Row, typename... Params>
-Result<std::vector<Row>> QueryRows(Connection& connection, StatementId id,
+Result<std::vector<Row>> QueryRows(Connection& connection, const StatementId id,
                                    const Params&... params) {
   auto rows = connection.statement(id).Query(params...);
   if (!rows) {
@@ -38,7 +39,7 @@ Result<std::vector<Row>> QueryRows(Connection& connection, StatementId id,
 }
 
 template <typename Row>
-Status InsertRows(Connection& connection, StatementId id,
+Status InsertRows(Connection& connection, const StatementId id,
                   const std::vector<Row>& rows) {
   return connection.statement(id).ExecuteRows(std::span<const Row>(rows));
 }
@@ -55,8 +56,8 @@ struct OwnedRecord {
 };
 
 template <typename Record>
-Status InsertRecords(Connection& connection, StatementId id,
-                     uint32_t character_id,
+Status InsertRecords(Connection& connection, const StatementId id,
+                     const uint32_t character_id,
                      const std::vector<Record>& records) {
   std::vector<OwnedRecord<Record>> owned;
   owned.reserve(records.size());
@@ -97,7 +98,7 @@ Status ReplaceCharacterRecords(Connection& connection,
   return {};
 }
 
-Status LoadCharacterRecords(Connection& connection, uint32_t character_id,
+Status LoadCharacterRecords(Connection& connection, const uint32_t character_id,
                             CharacterRows& rows) {
   {
     auto ex = connection.statement(StatementId::kSelectCharacterDataEx)
@@ -157,7 +158,7 @@ Status ReplaceChildRows(Connection& connection, const CharacterRows& rows) {
   return ReplaceCharacterRecords(connection, rows);
 }
 
-void SetOwner(CharacterRows& rows, uint32_t character_id) {
+void SetOwner(CharacterRows& rows, const uint32_t character_id) {
   rows.character.id = character_id;
   for (Item& item : rows.items) {
     item.character_id = character_id;
@@ -176,8 +177,8 @@ void SetOwner(CharacterRows& rows, uint32_t character_id) {
 }  // namespace
 
 Result<CharacterLookRows> LoadCharacterLooks(Connection& connection,
-                                             uint32_t account_id,
-                                             uint8_t world_id) {
+                                             const uint32_t account_id,
+                                             const uint8_t world_id) {
   CharacterLookRows looks;
   auto characters = QueryRows<Character>(
       connection, StatementId::kSelectCharactersByAccountWorld, account_id,
@@ -203,8 +204,8 @@ Result<CharacterLookRows> LoadCharacterLooks(Connection& connection,
   return looks;
 }
 
-Result<std::optional<CharacterRows>> LoadCharacter(Connection& connection,
-                                                   uint32_t character_id) {
+Result<std::optional<CharacterRows>> LoadCharacter(
+    Connection& connection, const uint32_t character_id) {
   auto characters = QueryRows<Character>(
       connection, StatementId::kSelectCharacterById, character_id);
   if (!characters) {
@@ -288,6 +289,78 @@ Result<int64_t> AllocateItemSnBlock(Connection& connection) {
     return std::unexpected(std::move(found.error()));
   }
   return first;
+}
+
+Result<std::optional<uint32_t>> FindCharacterIdByName(
+    Connection& connection, const std::string_view name) {
+  auto rows =
+      connection.statement(StatementId::kSelectCharacterIdByName).Query(name);
+  if (!rows) {
+    return std::unexpected(std::move(rows.error()));
+  }
+  uint32_t id = 0;
+  auto found = rows->Next(id);
+  if (!found) {
+    return std::unexpected(std::move(found.error()));
+  }
+  if (!*found) {
+    return std::nullopt;
+  }
+  return id;
+}
+
+Result<uint32_t> CountCharacters(Connection& connection,
+                                 const uint32_t account_id,
+                                 const uint8_t world_id) {
+  auto rows = connection.statement(StatementId::kCountCharactersByAccountWorld)
+                  .Query(account_id, world_id);
+  if (!rows) {
+    return std::unexpected(std::move(rows.error()));
+  }
+  int64_t count = 0;
+  auto found = rows->Next(count);
+  if (!found) {
+    return std::unexpected(std::move(found.error()));
+  }
+  return static_cast<uint32_t>(count);
+}
+
+Result<bool> DeleteCharacter(Connection& connection, uint32_t character_id,
+                             CharacterOwner owner) {
+  Statement& remove = connection.statement(StatementId::kDeleteCharacter);
+  if (auto status =
+          remove.Execute(character_id, owner.account_id, owner.world_id);
+      !status) {
+    return std::unexpected(std::move(status.error()));
+  }
+  return remove.affected_rows() != 0;
+}
+
+Result<bool> DeleteReservedCharacter(Connection& connection,
+                                     uint32_t character_id,
+                                     CharacterOwner owner,
+                                     int64_t reserved_before) {
+  Statement& remove =
+      connection.statement(StatementId::kDeleteReservedCharacter);
+  if (auto status = remove.Execute(character_id, owner.account_id,
+                                   owner.world_id, reserved_before);
+      !status) {
+    return std::unexpected(std::move(status.error()));
+  }
+  return remove.affected_rows() != 0;
+}
+
+Result<bool> CancelReservedDeleteCharacter(Connection& connection,
+                                           uint32_t character_id,
+                                           CharacterOwner owner) {
+  Statement& cancel =
+      connection.statement(StatementId::kCancelReservedDeleteCharacter);
+  if (auto status =
+          cancel.Execute(character_id, owner.account_id, owner.world_id);
+      !status) {
+    return std::unexpected(std::move(status.error()));
+  }
+  return cancel.affected_rows() != 0;
 }
 
 }  // namespace lonems::db

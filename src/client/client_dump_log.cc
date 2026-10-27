@@ -38,7 +38,7 @@ std::span<const uint8_t> ClientDumpLog::last_payload() const {
   return last_packet.subspan(kBackupPacketHeaderLength + kOpcodeLength);
 }
 
-std::string_view ClientDumpLogTypeName(ClientDumpLogType type) {
+std::string_view ClientDumpLogTypeName(const ClientDumpLogType type) {
   switch (type) {
     case ClientDumpLogType::kDecodeFailed:
       return "decode failed";

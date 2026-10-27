@@ -83,7 +83,7 @@ NpcInfo NpcInfo::Load(const WzPackage& npc_wz) {
   return info;
 }
 
-const NpcTemplate* NpcInfo::GetNpcTemplate(int32_t template_id) const {
+const NpcTemplate* NpcInfo::GetNpcTemplate(const int32_t template_id) const {
   const auto found = std::ranges::lower_bound(npcs_, template_id, {},
                                               &NpcTemplate::template_id_);
   return found != npcs_.end() && found->template_id_ == template_id ? &*found

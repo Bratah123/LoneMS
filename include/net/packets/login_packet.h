@@ -4,6 +4,7 @@
 #include <array>
 #include <cstdint>
 #include <span>
+#include <string_view>
 
 #include "account/account.h"
 #include "game/character/character_data.h"
@@ -67,40 +68,100 @@ enum class SelectWorldResultCode : uint8_t {
   kSystemError = 6,
 };
 
+// CLogin::OnCheckDuplicatedIDResult 0x9D41F0: 0 keeps the name, 1 shows
+// login error 5, 2 error 10, any other value error 18.
+enum class CheckDuplicatedIdResultCode : uint8_t {
+  kAvailable = 0,
+  kInUse = 1,
+  kInvalid = 2,
+  kSystemError = 3,
+};
+
+// CLogin::OnCreateNewCharacterResult 0x9D8AD0: 0 reads AvatarData 30 shows
+// login error 10, 75 error 9, any value it does not list error 18.
+enum class CreateNewCharacterResultCode : uint8_t {
+  kSuccess = 0,
+  kSystemError = 1,
+  kInvalidName = 30,
+  kNoEmptySlot = 75,
+};
+
+// CLogin::OnDeleteCharacterResult 0x9DFEF0: other values disconnect.
+enum class DeleteCharacterResultCode : uint8_t {
+  kSuccess = 0,
+  kDbFail = 6,
+  kUnknown = 9,
+  kTimeout = 10,
+  kDeleteCharacterFailedOnGuildMaster = 18,
+  kIncorrectSpw = 20,
+  kSamePasswordAndSpw = 22,
+  kWrongOtp = 24,
+  kSystemErr = 26,
+  kDeleteCharacterFailedOnFamily = 29,
+  kOtpReissuing = 35,
+  kOtpInfoNotExist = 36,
+  kDeleteCharacterFailedHasEntrustedShop = 38,
+  kDeleteCharacterFailedProtectedItem = 44,
+  kNonownerRequest = 51,
+  kNotActiveAccount = 56,
+  kAntiMacroCreateFailed = 70,
+};
+
+// CLogin::OnReservedDeleteCharacterCancelResult 0x9CF020: others disconnect.
+enum class ReservedDeleteCharacterCancelResultCode : uint8_t {
+  kSuccess = 0,
+  kDbFail = 6,
+  kTimeout = 10,
+};
+
 using ClientKey = std::array<uint8_t, 8>;
 
-[[nodiscard]] net::OutPacket AuthServer(bool use_auth_server);
+[[nodiscard]] OutPacket AuthServer(bool use_auth_server);
 
-[[nodiscard]] net::OutPacket CheckPasswordResult(CheckPasswordResultCode code);
+[[nodiscard]] OutPacket CheckPasswordResult(CheckPasswordResultCode code);
 
-[[nodiscard]] net::OutPacket CheckPasswordResultBlocked(
+[[nodiscard]] OutPacket CheckPasswordResultBlocked(
     const account::Account& account);
 
-[[nodiscard]] net::OutPacket CheckPasswordResultSuccess(
+[[nodiscard]] OutPacket CheckPasswordResultSuccess(
     const account::Account& account, PinStep pin_step, LoginOpt login_opt,
     const ClientKey& client_key);
 
-[[nodiscard]] net::OutPacket SetAccountResult(uint8_t gender,
-                                              SetAccountResultCode code);
+[[nodiscard]] OutPacket SetAccountResult(uint8_t gender,
+                                         SetAccountResultCode code);
 
-[[nodiscard]] net::OutPacket CheckPinCodeResult(PinCodeResultCode code);
+[[nodiscard]] OutPacket CheckPinCodeResult(PinCodeResultCode code);
 
-[[nodiscard]] net::OutPacket UpdatePinCodeResult(UpdatePinCodeResultCode code);
+[[nodiscard]] OutPacket UpdatePinCodeResult(UpdatePinCodeResultCode code);
 
-[[nodiscard]] net::OutPacket WorldInformation(
-    const world::WorldInformation& world);
+[[nodiscard]] OutPacket WorldInformation(const world::WorldInformation& world);
 
-[[nodiscard]] net::OutPacket WorldInformationEnd(WorldListResult result);
+[[nodiscard]] OutPacket WorldInformationEnd(WorldListResult result);
 
-[[nodiscard]] net::OutPacket CheckUserLimitResult(
-    world::UserLimitWarning warning, uint8_t populate_level);
+[[nodiscard]] OutPacket CheckUserLimitResult(world::UserLimitWarning warning,
+                                             uint8_t populate_level);
 
-[[nodiscard]] net::OutPacket SelectWorldResult(SelectWorldResultCode code);
+[[nodiscard]] OutPacket SelectWorldResult(SelectWorldResultCode code);
 
-[[nodiscard]] net::OutPacket SelectWorldResultSuccess(
+[[nodiscard]] OutPacket SelectWorldResultSuccess(
     const account::Account& account, LoginOpt login_opt,
     std::span<const game::character::CharacterData> characters,
     int64_t now_unix_millis);
+
+[[nodiscard]] OutPacket CheckDuplicatedIdResult(
+    std::string_view name, CheckDuplicatedIdResultCode code);
+
+[[nodiscard]] OutPacket CreateNewCharacterResult(
+    CreateNewCharacterResultCode code);
+
+[[nodiscard]] OutPacket CreateNewCharacterResultSuccess(
+    const game::character::CharacterData& character);
+
+[[nodiscard]] net::OutPacket DeleteCharacterResult(
+    uint32_t character_id, DeleteCharacterResultCode code);
+
+[[nodiscard]] net::OutPacket ReservedDeleteCharacterCancelResult(
+    uint32_t character_id, ReservedDeleteCharacterCancelResultCode code);
 
 }  // namespace lonems::net::packets::login
 

@@ -76,6 +76,7 @@ add_library(lonems_core OBJECT
     src/game/character/character_stat.cc
     src/game/character/inventory.cc
     src/game/character/job.cc
+    src/game/character/new_character.cc
     src/game/item/item_slot.cc
     src/net/handlers/alive_handler.cc
     src/net/handlers/login_handler.cc

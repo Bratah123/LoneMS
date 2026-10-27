@@ -126,7 +126,7 @@ void DispatchPacket(Server& server, std::string_view server_name,
   entry.client_handler(server, *client, packet);
 }
 
-// Runs a deferred reply if the client is still here; a throw disconnects it.
+// Runs a deferred reply if the client is still here. A throw disconnects it.
 template <typename Client, typename Function>
 void RunForClient(std::string_view server_name,
                   const std::weak_ptr<Client>& weak, Function&& function) {

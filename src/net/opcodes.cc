@@ -13,7 +13,7 @@ struct ClientOpcodeName {
   std::string_view name;
 };
 
-constexpr std::array<ClientOpcodeName, 704> kClientOpcodeNames = {{
+constexpr std::array<ClientOpcodeName, 705> kClientOpcodeNames = {{
     ClientOpcodeName{.opcode = opcode::Client::kUnknown3, .name = "kUnknown3"},
     ClientOpcodeName{.opcode = opcode::Client::kUnknown7, .name = "kUnknown7"},
     ClientOpcodeName{.opcode = opcode::Client::kWorldSelectInfoRequest,
@@ -72,6 +72,8 @@ constexpr std::array<ClientOpcodeName, 704> kClientOpcodeNames = {{
                      .name = "kSelectWorld"},
     ClientOpcodeName{.opcode = opcode::Client::kSelectCharacter,
                      .name = "kSelectCharacter"},
+    ClientOpcodeName{.opcode = opcode::Client::kCreateNewCharacter,
+                     .name = "kCreateNewCharacter"},
     ClientOpcodeName{.opcode = opcode::Client::kSelectCharacterWithSPW,
                      .name = "kSelectCharacterWithSPW"},
     ClientOpcodeName{.opcode = opcode::Client::kAliveAck, .name = "kAliveAck"},
@@ -81,8 +83,8 @@ constexpr std::array<ClientOpcodeName, 704> kClientOpcodeNames = {{
                      .name = "kNmcoLoginAuthFailed"},
     ClientOpcodeName{.opcode = opcode::Client::kUnknown80,
                      .name = "kUnknown80"},
-    ClientOpcodeName{.opcode = opcode::Client::kCreateNewCharacter,
-                     .name = "kCreateNewCharacter"},
+    ClientOpcodeName{.opcode = opcode::Client::kUnknown81,
+                     .name = "kUnknown81"},
     ClientOpcodeName{.opcode = opcode::Client::kChangeSPWRequest,
                      .name = "kChangeSPWRequest"},
     ClientOpcodeName{.opcode = opcode::Client::kUserTransferFieldRequest,
@@ -1039,20 +1041,19 @@ constexpr std::array<ClientOpcodeName, 704> kClientOpcodeNames = {{
                      .name = "kUnknown635"},
     ClientOpcodeName{.opcode = opcode::Client::kBeautyAlbumRequest,
                      .name = "kBeautyAlbumRequest"},
-    ClientOpcodeName{.opcode = opcode::Client::kUnknownMob641,
-                     .name = "kUnknownMob641"},
-    ClientOpcodeName{.opcode = opcode::Client::kUnknown642,
-                     .name = "kUnknown642"},
-    ClientOpcodeName{.opcode = opcode::Client::kUnknown643,
-                     .name = "kUnknown643"},
-    ClientOpcodeName{.opcode = opcode::Client::kUnknown644,
-                     .name = "kUnknown644"},
-    ClientOpcodeName{.opcode = opcode::Client::kUnknown645,
-                     .name = "kUnknown645"},
-    ClientOpcodeName{.opcode = opcode::Client::kUnknown646,
-                     .name = "kUnknown646"},
-    ClientOpcodeName{.opcode = opcode::Client::kUnknown647,
-                     .name = "kUnknown647"},
+    ClientOpcodeName{.opcode = opcode::Client::kMobMove, .name = "kMobMove"},
+    ClientOpcodeName{.opcode = opcode::Client::kMobApplyCtrl,
+                     .name = "kMobApplyCtrl"},
+    ClientOpcodeName{.opcode = opcode::Client::kMobDropPickUpRequest,
+                     .name = "kMobDropPickUpRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kMobHitByObstacle,
+                     .name = "kMobHitByObstacle"},
+    ClientOpcodeName{.opcode = opcode::Client::kMobHitByMob,
+                     .name = "kMobHitByMob"},
+    ClientOpcodeName{.opcode = opcode::Client::kMobSelfDestruct,
+                     .name = "kMobSelfDestruct"},
+    ClientOpcodeName{.opcode = opcode::Client::kMobSelfDestructCollisionGroup,
+                     .name = "kMobSelfDestructCollisionGroup"},
     ClientOpcodeName{.opcode = opcode::Client::kMobAttackMob,
                      .name = "kMobAttackMob"},
     ClientOpcodeName{.opcode = opcode::Client::kMobSkillDelayEnd,
@@ -1444,7 +1445,7 @@ static_assert(std::ranges::is_sorted(kClientOpcodeNames, {},
 
 }  // namespace
 
-std::string_view OpcodeName(opcode::Client opcode) {
+std::string_view OpcodeName(const opcode::Client opcode) {
   const auto* found = std::ranges::lower_bound(kClientOpcodeNames, opcode, {},
                                                &ClientOpcodeName::opcode);
   return found != kClientOpcodeNames.end() && found->opcode == opcode
@@ -1977,8 +1978,8 @@ constexpr std::array<ServerOpcodeName, 1108> kServerOpcodeNames = {{
                      .name = "kCheckProcessResult"},
     ServerOpcodeName{.opcode = opcode::Server::kCompleteNpcSpeechSuccess,
                      .name = "kCompleteNpcSpeechSuccess"},
-    ServerOpcodeName{.opcode = opcode::Server::kUnknownWvs274,
-                     .name = "kUnknownWvs274"},
+    ServerOpcodeName{.opcode = opcode::Server::kQuestClearEligiblePrompt,
+                     .name = "kQuestClearEligiblePrompt"},
     ServerOpcodeName{.opcode = opcode::Server::kSetGachaponFeverTime,
                      .name = "kSetGachaponFeverTime"},
     ServerOpcodeName{.opcode = opcode::Server::kAvatarMegaphoneRes,
@@ -2123,8 +2124,8 @@ constexpr std::array<ServerOpcodeName, 1108> kServerOpcodeNames = {{
                      .name = "kUnknownWvs349"},
     ServerOpcodeName{.opcode = opcode::Server::kQuestRecordPairUpdate,
                      .name = "kQuestRecordPairUpdate"},
-    ServerOpcodeName{.opcode = opcode::Server::kUnknownWvs351,
-                     .name = "kUnknownWvs351"},
+    ServerOpcodeName{.opcode = opcode::Server::kBohabManagerCharacterDataResult,
+                     .name = "kBohabManagerCharacterDataResult"},
     ServerOpcodeName{.opcode = opcode::Server::kMagicWheelResult,
                      .name = "kMagicWheelResult"},
     ServerOpcodeName{.opcode = opcode::Server::kRewardResult,
@@ -3667,7 +3668,7 @@ static_assert(std::ranges::is_sorted(kServerOpcodeNames, {},
 
 }  // namespace
 
-std::string_view OpcodeName(opcode::Server opcode) {
+std::string_view OpcodeName(const opcode::Server opcode) {
   const auto* found = std::ranges::lower_bound(kServerOpcodeNames, opcode, {},
                                                &ServerOpcodeName::opcode);
   return found != kServerOpcodeNames.end() && found->opcode == opcode

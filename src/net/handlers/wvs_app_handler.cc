@@ -22,8 +22,8 @@ namespace lonems::server {
 namespace {
 
 template <typename Client>
-void OnUpdateClientEnvironment(std::string_view server_name, Client& client,
-                               net::InPacket& packet) {
+void OnUpdateClientEnvironment(const std::string_view server_name,
+                               Client& client, net::InPacket& packet) {
   client::ClientEnvironment environment;
   environment.Decode(packet);
   if (packet.failed()) {
@@ -46,8 +46,8 @@ std::string_view ReportedOpcodeName(const client::ClientDumpLog& dump) {
   return name.empty() ? "unnamed" : name;
 }
 
-void OnClientDumpLog(std::string_view server_name, net::ClientSocket& socket,
-                     net::InPacket& packet) {
+void OnClientDumpLog(const std::string_view server_name,
+                     const net::ClientSocket& socket, net::InPacket& packet) {
   client::ClientDumpLog dump;
   dump.Decode(packet);
   if (packet.failed()) {

@@ -27,7 +27,7 @@ struct Account {
   uint8_t purchase_exp = 0;
   uint8_t reg_stat_id = 0;
   int32_t use_day = 0;
-  uint8_t login_flag_1340 = 0;
+  uint8_t is_begining_user = 0;
   uint8_t character_slots = 0;
   int32_t buy_char_count = 0;
   uint8_t rename_count = 0;
@@ -45,7 +45,7 @@ struct Account {
   auto Columns() {
     return std::tie(id, name, password_hash, pic_hash, pin_hash, gender,
                     grade_code, sub_grade_code, vip_grade, country_id,
-                    purchase_exp, reg_stat_id, use_day, login_flag_1340,
+                    purchase_exp, reg_stat_id, use_day, is_begining_user,
                     character_slots, buy_char_count, rename_count, nx_credit,
                     nx_prepaid, maple_point, block_reason, block_expire,
                     chat_block_reason, chat_unblock_at, last_login_at,

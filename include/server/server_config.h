@@ -20,7 +20,7 @@ inline constexpr std::array kWorlds = {world::WorldId::kScania};
 inline constexpr uint8_t kWorldCount = kWorlds.size();
 inline constexpr uint8_t kChannelsPerWorld = 3;
 
-// Users one channel holds; CheckUserLimitResult reports a full world past it.
+// Users one channel holds. CheckUserLimitResult reports a full world past it.
 inline constexpr int32_t kChannelUserCapacity = 1000;
 // World load percent at which CheckUserLimitResult shows StringPool 1785.
 inline constexpr int32_t kHighPopulationPercent = 80;
@@ -48,17 +48,30 @@ inline constexpr int32_t kShiningStarCount = kStarPlanetDisabled;
 // CLogin::OnCheckPasswordResult loop -> sub_9CD3D0 (CWvsContext+31340).
 inline constexpr size_t kRaceSelectCount = 21;
 
+// sub_9F8E30 locked-race dialog: 2 StringPool 10132, 3 10133, else 10131.
+inline constexpr uint16_t kRaceLockedNoticeDefault = 0;
+
+// This is the "Job/Classes" selection
 struct RaceSelectEntry {
   bool enabled = false;
-  uint16_t order = 0;
+  uint16_t locked_notice = kRaceLockedNoticeDefault;
 };
 
 struct RaceSelectOrder {
-  uint8_t value_1384 = 0;
+  uint8_t race_select_order = 0;
   std::array<RaceSelectEntry, kRaceSelectCount> races{};
 };
 
-inline constexpr std::optional<RaceSelectOrder> kRaceSelectOrder = std::nullopt;
+constexpr RaceSelectOrder MakeAllRacesEnabled() {
+  RaceSelectOrder order;
+  for (RaceSelectEntry& race : order.races) {
+    race.enabled = true;
+  }
+  return order;
+}
+
+// CLogin+1388 starts all false, so without this table every race is locked.
+inline constexpr std::optional kRaceSelectOrder = MakeAllRacesEnabled();
 
 // OnSelectWorldResult 0x9DF240 -> CLogin m_bQuerySSNOnCreateNewCharacter.
 inline constexpr bool kQuerySsnOnCreateNewCharacter = false;

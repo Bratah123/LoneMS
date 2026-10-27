@@ -14,7 +14,8 @@ namespace {
 
 class FormulaParser {
  public:
-  FormulaParser(std::string_view text, int32_t x) : text_(text), x_(x) {}
+  FormulaParser(const std::string_view text, const int32_t x)
+      : text_(text), x_(x) {}
 
   std::optional<double> Parse() {
     std::optional<double> value = Expression();
@@ -41,7 +42,7 @@ class FormulaParser {
     }
   }
 
-  bool Consume(char expected) {
+  bool Consume(const char expected) {
     SkipNoise();
     if (position_ < text_.size() && text_[position_] == expected) {
       ++position_;
@@ -138,8 +139,8 @@ class FormulaParser {
 
 }  // namespace
 
-std::optional<double> EvaluateSkillFormula(std::string_view formula,
-                                           int32_t x) {
+std::optional<double> EvaluateSkillFormula(const std::string_view formula,
+                                           const int32_t x) {
   return FormulaParser(formula, x).Parse();
 }
 

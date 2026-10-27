@@ -40,7 +40,7 @@ class GameData {
 
   [[nodiscard]] static const GameData& Get();
 
-  // Every package in the dump stays loaded; nullptr if there is no such one.
+  // Every dumped package stays loaded. Returns nullptr for an unknown name.
   [[nodiscard]] const WzPackage* package(std::string_view name) const;
   [[nodiscard]] std::span<const std::unique_ptr<WzPackage>> packages() const {
     return packages_;

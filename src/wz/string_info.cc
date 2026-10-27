@@ -16,7 +16,7 @@ namespace lonems::wz {
 
 namespace {
 
-std::optional<int32_t> ParseId(std::string_view text) {
+std::optional<int32_t> ParseId(const std::string_view text) {
   int32_t value = 0;
   const auto [end, error] =
       std::from_chars(text.data(), text.data() + text.size(), value);
@@ -31,7 +31,8 @@ enum class NameLength : uint8_t { kAny, kShort, kLong };
 // The client formats skill keys as %07d and job book keys as %03d, so in
 // Skill.img names shorter than 7 digits are job books.
 void AddEntries(std::vector<StringEntry>& entries, WzProperty dir,
-                std::string_view text_key, std::string_view detail_key,
+                const std::string_view text_key,
+                const std::string_view detail_key,
                 NameLength length = NameLength::kAny) {
   for (const WzProperty entry : dir) {
     if (entry.type() != WzNodeType::kDirectory) {
@@ -66,14 +67,14 @@ void Sort(std::vector<StringEntry>& entries) {
   entries = std::move(unique);
 }
 
-std::string_view TextOf(const StringTable& table, int32_t id) {
+std::string_view TextOf(const StringTable& table, const int32_t id) {
   const StringEntry* entry = table.Find(id);
   return entry != nullptr ? entry->text : std::string_view();
 }
 
 }  // namespace
 
-const StringEntry* StringTable::Find(int32_t id) const {
+const StringEntry* StringTable::Find(const int32_t id) const {
   const auto found =
       std::ranges::lower_bound(entries_, id, {}, &StringEntry::id);
   return found != entries_.end() && found->id == id ? &*found : nullptr;
@@ -106,23 +107,23 @@ StringInfo StringInfo::Load(const WzPackage& string_wz) {
   return info;
 }
 
-std::string_view StringInfo::GetItemName(int32_t item_id) const {
+std::string_view StringInfo::GetItemName(const int32_t item_id) const {
   return TextOf(items_, item_id);
 }
 
-std::string_view StringInfo::GetMobName(int32_t template_id) const {
+std::string_view StringInfo::GetMobName(const int32_t template_id) const {
   return TextOf(mobs_, template_id);
 }
 
-std::string_view StringInfo::GetNpcName(int32_t template_id) const {
+std::string_view StringInfo::GetNpcName(const int32_t template_id) const {
   return TextOf(npcs_, template_id);
 }
 
-std::string_view StringInfo::GetMapName(int32_t field_id) const {
+std::string_view StringInfo::GetMapName(const int32_t field_id) const {
   return TextOf(maps_, field_id);
 }
 
-std::string_view StringInfo::GetSkillName(int32_t skill_id) const {
+std::string_view StringInfo::GetSkillName(const int32_t skill_id) const {
   return TextOf(skills_, skill_id);
 }
 

@@ -62,26 +62,26 @@ constexpr size_t kSpSetBytes = 5;
 // CHARACTERCARD blob: (u32 character id, u8 level, i32 job) per CARD.
 constexpr size_t kCardBytes = 9;
 
-int32_t ParseInt(std::string_view text) {
+int32_t ParseInt(const std::string_view text) {
   int32_t value = 0;
   std::from_chars(text.data(), text.data() + text.size(), value);
   return value;
 }
 
 template <typename T>
-void Store(std::span<uint8_t> out, size_t offset, T value) {
+void Store(const std::span<uint8_t> out, const size_t offset, T value) {
   std::memcpy(out.data() + offset, &value, sizeof(T));
 }
 
 template <typename T>
-T Load(std::span<const uint8_t> in, size_t offset) {
+T Load(const std::span<const uint8_t> in, const size_t offset) {
   T value{};
   std::memcpy(&value, in.data() + offset, sizeof(T));
   return value;
 }
 
-void ApplyMixHair(AvatarLook& look, uint32_t base, uint32_t add,
-                  uint32_t prob) {
+void ApplyMixHair(AvatarLook& look, const uint32_t base, const uint32_t add,
+                  const uint32_t prob) {
   if (prob == 0 || base > kMaxMixHairColor || add > kMaxMixHairColor) {
     return;
   }
@@ -92,7 +92,7 @@ void ApplyMixHair(AvatarLook& look, uint32_t base, uint32_t add,
   look.mix_hair_percent = static_cast<int32_t>(prob);
 }
 
-ExtendSp UnpackExtendSp(std::span<const uint8_t> blob) {
+ExtendSp UnpackExtendSp(const std::span<const uint8_t> blob) {
   ExtendSp extend_sp;
   for (size_t offset = 0;
        offset + kSpSetBytes <= blob.size() && extend_sp.count < kMaxSpSets;
@@ -114,7 +114,7 @@ db::FixedBytes<db::kExtendSpLength> PackExtendSp(const ExtendSp& extend_sp) {
   return blob;
 }
 
-CharacterCard UnpackCharacterCard(std::span<const uint8_t> blob) {
+CharacterCard UnpackCharacterCard(const std::span<const uint8_t> blob) {
   CharacterCard card;
   for (size_t i = 0;
        i < card.cards.size() && (i + 1) * kCardBytes <= blob.size(); ++i) {
@@ -138,7 +138,7 @@ db::FixedBytes<db::kCharacterCardLength> PackCharacterCard(
 }
 
 template <size_t N>
-db::FixedString<N> ToFixed(std::string_view text) {
+db::FixedString<N> ToFixed(const std::string_view text) {
   db::FixedString<N> fixed;
   const size_t length = std::min(text.size(), N);
   std::ranges::copy(text.substr(0, length), fixed.buffer.begin());
@@ -352,7 +352,7 @@ void PetToRow(const item::ItemSlotPet& pet, db::Item& row) {
   row.giant_rate = pet.giant_rate;
 }
 
-db::Item ItemToRow(uint32_t character_id, InventoryType type,
+db::Item ItemToRow(const uint32_t character_id, const InventoryType type,
                    const InventoryItem& entry) {
   db::Item row;
   row.sn = entry.sn;
@@ -403,10 +403,10 @@ CharacterStat StatFromRow(const db::Character& row) {
   stat.pop = row.pop;
   stat.money = row.money;
   stat.wp = row.wp;
-  stat.value_204 = row.value_204;
+  stat.temp_exp = row.temp_exp;
   stat.pos_map = row.field_id;
   stat.portal = row.portal;
-  stat.value_258 = row.value_258;
+  stat.unknown_258 = row.unknown_258;
   stat.sub_job = row.sub_job;
   stat.def_face_acc = row.def_face_acc;
   stat.fatigue = row.fatigue;
@@ -467,10 +467,10 @@ void StatToRow(const CharacterStat& stat, db::Character& row) {
   row.pop = stat.pop;
   row.money = stat.money;
   row.wp = stat.wp;
-  row.value_204 = stat.value_204;
+  row.temp_exp = stat.temp_exp;
   row.field_id = stat.pos_map;
   row.portal = stat.portal;
-  row.value_258 = stat.value_258;
+  row.unknown_258 = stat.unknown_258;
   row.sub_job = stat.sub_job;
   row.def_face_acc = stat.def_face_acc;
   row.fatigue = stat.fatigue;
@@ -513,11 +513,11 @@ void Rank::Encode(net::OutPacket& packet) const {
 }
 
 CharacterData CharacterData::FromRows(
-    const db::Character& character, std::span<const db::Item> items,
-    std::span<const db::SkillRecord> skill_records,
-    std::span<const db::QuestRecord> quest_records,
-    std::span<const db::QuestRecordEx> quest_records_ex,
-    int64_t account_last_logout) {
+    const db::Character& character, const std::span<const db::Item> items,
+    const std::span<const db::SkillRecord> skill_records,
+    const std::span<const db::QuestRecord> quest_records,
+    const std::span<const db::QuestRecordEx> quest_records_ex,
+    const int64_t account_last_logout) {
   CharacterData data;
   data.character_stat_ = StatFromRow(character);
   data.character_stat_.account_last_logout = account_last_logout;
@@ -593,7 +593,7 @@ CharacterData CharacterData::FromRows(
   return data;
 }
 
-db::CharacterRows CharacterData::ToRows(uint64_t save_seq) const {
+db::CharacterRows CharacterData::ToRows(const uint64_t save_seq) const {
   db::CharacterRows rows;
   db::Character& row = rows.character;
   StatToRow(character_stat_, row);
@@ -673,15 +673,15 @@ db::CharacterRows CharacterData::ToRows(uint64_t save_seq) const {
   return rows;
 }
 
-const item::ItemSlot* CharacterData::GetItem(InventoryType type,
-                                             int16_t position) const {
+const item::ItemSlot* CharacterData::GetItem(const InventoryType type,
+                                             const int16_t position) const {
   const InventoryItem* entry = inventory(type).Find(position);
   return entry != nullptr ? &entry->item : nullptr;
 }
 
-// CharacterData::GetQuestEx 0x6CEAF0: the record is "key=value;key=value".
-std::string_view CharacterData::GetQuestEx(uint16_t quest_id,
-                                           std::string_view key) const {
+// CharacterData::GetQuestEx 0x6CEAF0: "key=value" pairs split by semicolons.
+std::string_view CharacterData::GetQuestEx(const uint16_t quest_id,
+                                           const std::string_view key) const {
   const auto found =
       std::ranges::find(quest_records_ex_, quest_id, &QuestRecordEx::quest_id);
   if (found == quest_records_ex_.end()) {
@@ -701,7 +701,8 @@ std::string_view CharacterData::GetQuestEx(uint16_t quest_id,
   return {};
 }
 
-CharacterData::EquippedItem CharacterData::Equipped(int16_t position) const {
+CharacterData::EquippedItem CharacterData::Equipped(
+    const int16_t position) const {
   const item::ItemSlot* slot = GetItem(InventoryType::kEquip, position);
   if (slot == nullptr) {
     return {};
@@ -713,7 +714,7 @@ CharacterData::EquippedItem CharacterData::Equipped(int16_t position) const {
 }
 
 CharacterData::BodyPartItems CharacterData::EquippedBodyParts(
-    int16_t offset) const {
+    const int16_t offset) const {
   BodyPartItems items{};
   for (size_t part = 1; part < items.size(); ++part) {
     items[part] = Equipped(static_cast<int16_t>(-(offset + part)));
@@ -723,7 +724,7 @@ CharacterData::BodyPartItems CharacterData::EquippedBodyParts(
 
 // sub_6BEEE0: AvatarLook::LoadFromCharacterData for one equip set.
 AvatarLook CharacterData::LoadLook(const BodyPartItems& cash,
-                                   bool zero_beta) const {
+                                   const bool zero_beta) const {
   const CharacterStat& stat = character_stat_;
   const BodyPartItems normal = EquippedBodyParts(0);
   AvatarLook look;

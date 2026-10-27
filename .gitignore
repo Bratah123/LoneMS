@@ -72,6 +72,11 @@ Testing/
 
 # Docs
 AGENTS.md
+GEMINI.md
+CLAUDE.md
+.claude/
+.codex/
+.gemini/
 
 # WZ cache (baked from src/wz/xml on first start)
 bin/

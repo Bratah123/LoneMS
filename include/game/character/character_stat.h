@@ -12,12 +12,19 @@ namespace lonems::game::character {
 
 // GW_CharacterStat sCharacterName: DecodeBuffer of 13 bytes.
 inline constexpr size_t kCharacterNameLength = 13;
-// ExtendSP lSPSet: one SPSet per job advancement; the server keeps 10.
+// ExtendSP lSPSet: one SPSet per job advancement, the server keeps 10.
 inline constexpr size_t kMaxSpSets = 10;
 // CHARACTERCARD::Decode 0x6B53D0: nine CARD entries.
 inline constexpr size_t kCharacterCardCount = 9;
 // GW_CharacterStat::Decode 0x6C50D0 sets nMixBaseHairColor to -1 first.
 inline constexpr uint8_t kNoMixHairColor = 0xFF;
+
+// KMST GENDER_*: a character's gender, or kNone for an item either can wear.
+enum class Gender : uint8_t {
+  kMale = 0,
+  kFemale = 1,
+  kNone = 2,
+};
 
 struct SpSet {
   uint8_t job_level = 0;
@@ -88,10 +95,10 @@ struct CharacterStat {
   int32_t pop = 0;
   int64_t money = 0;
   int32_t wp = 0;
-  int32_t value_204 = 0;
+  int32_t temp_exp = 0;
   uint32_t pos_map = 0;
   uint8_t portal = 0;
-  int32_t value_258 = 0;
+  int32_t unknown_258 = 0;
   int16_t sub_job = 0;
   int32_t def_face_acc = 0;
   uint8_t fatigue = 0;

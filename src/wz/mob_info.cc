@@ -19,7 +19,7 @@ namespace lonems::wz {
 
 namespace {
 
-std::optional<int32_t> ParseId(std::string_view text) {
+std::optional<int32_t> ParseId(const std::string_view text) {
   int32_t value = 0;
   const auto [end, error] =
       std::from_chars(text.data(), text.data() + text.size(), value);
@@ -166,7 +166,7 @@ MobInfo MobInfo::Load(const WzPackage& mob_wz) {
   return info;
 }
 
-const MobTemplate* MobInfo::GetMobTemplate(int32_t template_id) const {
+const MobTemplate* MobInfo::GetMobTemplate(const int32_t template_id) const {
   const auto found = std::ranges::lower_bound(mobs_, template_id, {},
                                               &MobTemplate::template_id_);
   return found != mobs_.end() && found->template_id_ == template_id ? &*found

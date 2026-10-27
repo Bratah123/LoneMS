@@ -49,9 +49,11 @@ ExcludeHeaderFilterRegex: '.*[/\\](_deps|mingw)[/\\].*'
 FormatStyle: file
 CheckOptions:
   - key: misc-const-correctness.AnalyzeReferences
-    value: false
+    value: true
   - key: misc-const-correctness.AnalyzePointers
     value: false
+  - key: misc-const-correctness.AllowedTypes
+    value: '::lonems::net::InPacket;::lonems::net::ClientSocket;::lonems::server::(Login|Channel|CashShop)Server;::lonems::server::LoginClient;::lonems::user::User'
   - key: readability-identifier-naming.ClassCase
     value: CamelCase
   - key: readability-identifier-naming.StructCase

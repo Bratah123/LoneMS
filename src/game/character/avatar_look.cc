@@ -15,7 +15,8 @@ constexpr uint8_t kHairBodyPart = 0;
 // AvatarLook_Decode: each (u8 body part, u32 item id) list ends with 0xFF.
 constexpr uint8_t kBodyPartListEnd = 0xFF;
 
-void EncodeBodyParts(net::OutPacket& packet, const auto& items, size_t first) {
+void EncodeBodyParts(net::OutPacket& packet, const auto& items,
+                     const size_t first) {
   for (size_t part = first; part < items.size(); ++part) {
     if (items[part] != 0) {
       packet.Encode1(static_cast<uint8_t>(part));
@@ -25,7 +26,7 @@ void EncodeBodyParts(net::OutPacket& packet, const auto& items, size_t first) {
   packet.Encode1(kBodyPartListEnd);
 }
 
-void DecodeBodyParts(net::InPacket& packet, auto& items, size_t first) {
+void DecodeBodyParts(net::InPacket& packet, auto& items, const size_t first) {
   for (uint8_t part = packet.Decode1();
        part != kBodyPartListEnd && !packet.failed(); part = packet.Decode1()) {
     const auto item_id = static_cast<int32_t>(packet.Decode4());

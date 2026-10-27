@@ -18,13 +18,13 @@ constexpr uint32_t kDisplaySizeWidthFactor = 100000;
 void ClientEnvironment::Decode(net::InPacket& packet) {
   resolution_mode = static_cast<ResolutionMode>(packet.Decode1());
   windowed_mode = packet.Decode1() != 0;
-  unknown_2 = packet.Decode1();
+  constant_one = packet.Decode1();
   windows8 = packet.Decode1() != 0;
-  gr_flag_149 = packet.Decode1() != 0;
+  gr_hardware_flag = packet.Decode1() != 0;
   display_size = packet.Decode4();
-  video_status = packet.Decode1() != 0;
+  enabled_shader = packet.Decode1() != 0;
   const std::string_view text = packet.DecodeStr();
-  value_128.assign(text.substr(0, kMaxClientEnvironmentTextLength));
+  unused_string_128.assign(text.substr(0, kMaxClientEnvironmentTextLength));
 }
 
 uint32_t ClientEnvironment::display_width() const {

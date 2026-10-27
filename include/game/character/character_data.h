@@ -91,17 +91,17 @@ inline constexpr uint64_t kJournalAvatar = 0x2000ULL << 32U;
 inline constexpr uint64_t kMonsterBattle = 0x8000ULL << 32U;
 inline constexpr uint64_t kSoulCollection = 0x10000ULL << 32U;
 inline constexpr uint64_t kRecord3672 = 0x20000ULL << 32U;
-inline constexpr uint64_t kDeliveryRecord = 0x40000ULL << 32U;
+inline constexpr uint64_t kNewYearCard = 0x40000ULL << 32U;
 inline constexpr uint64_t kShortRecord3551 = 0x80000ULL << 32U;
 inline constexpr uint64_t kValue3003 = 0x100000ULL << 32U;
-inline constexpr uint64_t kMonsterBookCardId = 0x200000ULL << 32U;
-inline constexpr uint64_t kMonsterBookRecord = 0x400000ULL << 32U;
-inline constexpr uint64_t kInfo555 = 0x800000ULL << 32U;
-inline constexpr uint64_t kRunnerGameRecord = 0x1000000ULL << 32U;
-inline constexpr uint64_t kExpConsumeRecord = 0x2000000ULL << 32U;
+inline constexpr uint64_t kMonsterBookSetActivation = 0x200000ULL << 32U;
+inline constexpr uint64_t kFamiliar = 0x400000ULL << 32U;
+inline constexpr uint64_t kCoreAura = 0x800000ULL << 32U;
+inline constexpr uint64_t kRedLeafInfo = 0x1000000ULL << 32U;
+inline constexpr uint64_t kPotionPot = 0x2000000ULL << 32U;
 inline constexpr uint64_t kVoyage = 0x4000000ULL << 32U;
 inline constexpr uint64_t kValue3832 = 0x8000000ULL << 32U;
-inline constexpr uint64_t kRecord3836 = 0x10000000ULL << 32U;
+inline constexpr uint64_t kLevelUpPresent = 0x10000000ULL << 32U;
 inline constexpr uint64_t kAll = ~0ULL;
 }  // namespace dbchar
 

@@ -335,8 +335,7 @@ struct MobInfoStats {
   size_t revives = 0;
 };
 
-// Every Mob.wz/<id>.img. The v162.4 client mounts Mob.wz only (never
-// Mob2.wz, see AGENTS.md Section 6). Strings view the package's mapped cache.
+// Every Mob.wz/<id>.img (the v162.4 client never mounts Mob2.wz).
 class MobInfo {
  public:
   [[nodiscard]] static MobInfo Load(const WzPackage& mob_wz);

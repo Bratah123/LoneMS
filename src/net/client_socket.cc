@@ -60,7 +60,7 @@ constexpr std::array kRedactedClientOpcodes = {
     opcode::Client::kSelectCharacterWithRegisterSPW,
     opcode::Client::kSelectCharacterWithSPW};
 
-bool IsRedactedClientOpcode(uint16_t value) {
+bool IsRedactedClientOpcode(const uint16_t value) {
   return std::ranges::any_of(kRedactedClientOpcodes,
                              [value](opcode::Client redacted) {
                                return static_cast<int32_t>(redacted) == value;
@@ -69,13 +69,13 @@ bool IsRedactedClientOpcode(uint16_t value) {
 
 enum class PacketDirection : uint8_t { kIn, kOut };
 
-bool IsKeepAliveOpcode(PacketDirection direction, uint16_t value) {
+bool IsKeepAliveOpcode(PacketDirection direction, const uint16_t value) {
   return direction == PacketDirection::kIn
              ? value == static_cast<int32_t>(opcode::Client::kAliveAck)
              : value == static_cast<int32_t>(opcode::Server::kAliveReq);
 }
 
-std::string DescribeOpcode(PacketDirection direction, uint16_t value) {
+std::string DescribeOpcode(PacketDirection direction, const uint16_t value) {
   const std::string_view name =
       direction == PacketDirection::kIn
           ? OpcodeName(static_cast<opcode::Client>(value))
@@ -84,9 +84,9 @@ std::string DescribeOpcode(PacketDirection direction, uint16_t value) {
                       : std::format("{} ({})", name, value);
 }
 
-void LogPacket(std::string_view server_name, PacketDirection direction,
-               std::string_view address, std::span<const uint8_t> packet,
-               bool redact) {
+void LogPacket(const std::string_view server_name, PacketDirection direction,
+               const std::string_view address,
+               const std::span<const uint8_t> packet, const bool redact) {
   if (packet.size() < sizeof(uint16_t)) {
     return;
   }
@@ -124,8 +124,9 @@ std::string DescribeException(const std::exception_ptr& exception) {
 }
 
 template <typename Function>
-bool InvokeHandler(std::string_view server_name, std::string_view address,
-                   std::string_view stage, Function&& function) {
+bool InvokeHandler(const std::string_view server_name,
+                   const std::string_view address, const std::string_view stage,
+                   Function&& function) {
   try {
     std::forward<Function>(function)();
     return true;
@@ -246,7 +247,7 @@ void ClientSocket::SendPacket(const OutPacket& packet) {
   SendPacket(packet.data());
 }
 
-void ClientSocket::SendPacket(std::span<const uint8_t> packet) {
+void ClientSocket::SendPacket(const std::span<const uint8_t> packet) {
   if (packet.size() > kMaxPacketSize) {
     util::LogError(
         "[ClientSocket] Dropped a {} byte packet to {}: over the 16-bit length "
@@ -349,7 +350,7 @@ asio::awaitable<void> ClientSocket::WaitForHandler(
   }
 }
 
-void ClientSocket::OnBatchHandled(size_t bytes) {
+void ClientSocket::OnBatchHandled(const size_t bytes) {
   const size_t remaining = queued_receive_bytes_.fetch_sub(bytes) - bytes;
   if (remaining <= options_.max_queued_receive_bytes &&
       read_paused_.exchange(false)) {
@@ -359,7 +360,7 @@ void ClientSocket::OnBatchHandled(size_t bytes) {
 }
 
 std::optional<size_t> ClientSocket::DecodeReceived(
-    std::span<const uint8_t> received) {
+    const std::span<const uint8_t> received) {
   util::Buffer batch;
   size_t offset = 0;
   bool valid = true;
@@ -590,8 +591,8 @@ asio::awaitable<void> TcpServer::AcceptLoop() {
   }
 }
 
-void LogUnhandledPacket(std::string_view server_name,
-                        const ClientSocket& socket, uint16_t opcode,
+void LogUnhandledPacket(const std::string_view server_name,
+                        const ClientSocket& socket, const uint16_t opcode,
                         const InPacket& packet) {
   const std::span<const uint8_t> payload = packet.unread();
   const std::span<const uint8_t> dumped =

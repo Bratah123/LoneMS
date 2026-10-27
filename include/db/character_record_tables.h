@@ -1,15 +1,16 @@
 #ifndef LONEMS_DB_CHARACTER_RECORD_TABLES_H_
 #define LONEMS_DB_CHARACTER_RECORD_TABLES_H_
 
-// T(Type, member, table, columns, placeholders); columns follow Columns().
+// T(Type, member, table, columns, placeholders), columns as in Columns().
 #define LONEMS_CHARACTER_RECORD_TABLES(T)                                      \
   T(Tour, tours, "character_tours", "seq, value", "?, ?")                      \
   T(CoolTimeOver, cool_time_overs, "cool_time_overs",                          \
     "cool_time_key, ends_at", "?, ?")                                          \
   T(ExpConsumeItem, exp_consume_items, "exp_consume_items",                    \
     "item_id, min_level, max_level, remain_exp", "?, ?, ?, ?")                 \
-  T(ExpConsumeRecord, exp_consume_records, "exp_consume_records",              \
-    "value0, record_key, value2, value3, value4, time0, time1",                \
+  T(PotionPot, potion_pots, "potion_pots",                                     \
+    "unknown_value0, record_key, max_value, hp, mp, unknown_date_20, "         \
+    "date_expire",                                                             \
     "?, ?, ?, ?, ?, ?, ?")                                                     \
   T(MonsterBattleMobInfo, monster_battle_mobs, "monster_battle_mobs",          \
     "seq, mob_id, level, exp, monster_ability1, monster_ability2, "            \
@@ -50,15 +51,16 @@
     "?, ?, ?")                                                                 \
   T(MonsterBookCard, monster_book_cards, "monster_book_cards",                 \
     "card_id, count", "?, ?")                                                  \
-  T(MonsterBookCardId, monster_book_card_ids, "monster_book_card_ids",         \
-    "card_id", "?")                                                            \
-  T(MonsterBookRecord, monster_book_records, "monster_book_records",           \
-    "value0, record_key, name, value3, value4, value5, time0, time1, "         \
-    "time2, value9",                                                           \
+  T(MonsterBookSetActivation, monster_book_activated_sets,                     \
+    "monster_book_activated_sets", "set_id", "?")                              \
+  T(Familiar, familiars, "familiars",                                          \
+    "unknown_value0, familiar_id, name, unknown_flag_21, max_vitality, "       \
+    "fatigue, last_inc_date, unknown_date_36, "                                \
+    "date_expire, vitality",                                                   \
     "?, ?, ?, ?, ?, ?, ?, ?, ?, ?")                                            \
-  T(DeliveryRecord, delivery_records, "delivery_records",                      \
-    "seq, delivery_id, value1, sender_name, sender_flag, sent_at, value5, "    \
-    "receiver_name, receiver_flag, delivered, delivered_at, message",          \
+  T(NewYearCardRecord, new_year_card_records, "new_year_card_records",         \
+    "seq, sn, sender_id, sender_name, sender_discard, date_sent, target_id, "  \
+    "target_name, target_discard, target_received, date_received, content",    \
     "?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?")                                      \
   T(JournalAvatar, journal_avatars, "journal_avatars", "journal_key, look",    \
     "?, ?")                                                                    \
@@ -88,14 +90,14 @@
   T(TextEquipInfo, text_equip_infos, "text_equip_infos", "info_key, text",     \
     "?, ?")                                                                    \
   T(VoyageLicense, voyage_licenses, "voyage_licenses",                         \
-    "seq, destination, value1, value2", "?, ?, ?, ?")                          \
+    "seq, destination, voyage_count, unknown_value2", "?, ?, ?, ?")            \
   T(VoyageRecord, voyage_records, "voyage_records",                            \
-    "seq, value0, count, recorded_at", "?, ?, ?, ?")                           \
-  T(ShortRecord3836, short_records_3836, "short_records_3836",                 \
+    "seq, item_id, count, recorded_at", "?, ?, ?, ?")                          \
+  T(LevelUpPresentCoin, level_up_present_coins, "level_up_present_coins",      \
     "record_key, value", "?, ?")                                               \
-  T(IntRecord3836, int_records_3836, "int_records_3836", "record_key, value",  \
-    "?, ?")                                                                    \
-  T(ShortRecord3551, short_records_3551, "short_records_3551",                 \
+  T(LevelUpPresentGift, level_up_present_gifts, "level_up_present_gifts",      \
+    "record_key, value", "?, ?")                                               \
+  T(UnknownShortMap3551, unknown_short_map_3551, "unknown_short_map_3551",     \
     "record_key, value", "?, ?")
 
 #endif  // LONEMS_DB_CHARACTER_RECORD_TABLES_H_

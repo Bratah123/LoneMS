@@ -10,8 +10,7 @@
 
 namespace lonems::wz {
 
-// One String.wz entry; `text` and `detail` depend on the table: name/desc
-// for items and skills, name/func for npcs, mapName/streetName for maps.
+// One String.wz entry. Its text and detail keys differ per table.
 struct StringEntry {
   int32_t id = 0;
   std::string_view text;

@@ -33,11 +33,11 @@ void LoginServer::Start() {
   tcp_server_.Start();
 }
 
-bool LoginServer::TryClaimAccount(uint32_t account_id) {
+bool LoginServer::TryClaimAccount(const uint32_t account_id) {
   return online_accounts_.insert(account_id).second;
 }
 
-void LoginServer::ReleaseAccount(uint32_t account_id) {
+void LoginServer::ReleaseAccount(const uint32_t account_id) {
   online_accounts_.erase(account_id);
 }
 

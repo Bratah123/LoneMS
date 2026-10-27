@@ -61,7 +61,7 @@ constexpr uint16_t kZeroInfoAllFields = 0x3FF;
 constexpr int16_t kEquippedLast = 65;
 
 template <typename Count>
-void EncodeCount(net::OutPacket& packet, size_t count) {
+void EncodeCount(net::OutPacket& packet, const size_t count) {
   if constexpr (sizeof(Count) == 1) {
     packet.Encode1(static_cast<uint8_t>(count));
   } else if constexpr (sizeof(Count) == 2) {
@@ -109,7 +109,7 @@ void Renumber(std::vector<Record>& records) {
   }
 }
 
-void EncodeTime(net::OutPacket& packet, int64_t unix_millis,
+void EncodeTime(net::OutPacket& packet, const int64_t unix_millis,
                 int64_t unset_file_time = 0) {
   packet.Encode8(
       static_cast<uint64_t>(util::ToFileTime(unix_millis, unset_file_time)));
@@ -140,7 +140,7 @@ struct PositionMap {
   int16_t sign = 1;
   int16_t offset = 0;
 
-  [[nodiscard]] int16_t Map(int16_t position) const {
+  [[nodiscard]] int16_t Map(const int16_t position) const {
     return static_cast<int16_t>((sign * position) - offset);
   }
 };
@@ -151,7 +151,8 @@ constexpr PositionMap kCashEquippedPosition{.sign = -1,
                                             .offset = kCashEquipOffset};
 
 void EncodeItemList16(net::OutPacket& packet, const Inventory& inventory,
-                      int16_t wire_first, int16_t wire_last, PositionMap map) {
+                      const int16_t wire_first, const int16_t wire_last,
+                      PositionMap map) {
   inventory.ForEachItem([&](const InventoryItem& entry) {
     const int16_t wire = map.Map(entry.position);
     if (wire >= wire_first && wire <= wire_last) {
@@ -163,7 +164,8 @@ void EncodeItemList16(net::OutPacket& packet, const Inventory& inventory,
 }
 
 void DecodeItemList16(net::InPacket& packet, Inventory& inventory,
-                      int16_t wire_first, int16_t wire_last, PositionMap map) {
+                      const int16_t wire_first, const int16_t wire_last,
+                      PositionMap map) {
   for (uint16_t value = packet.Decode2(); value != 0 && !packet.failed();
        value = packet.Decode2()) {
     std::optional<item::ItemSlot> item = item::Decode(packet);
@@ -241,7 +243,7 @@ void ZeroInfo::Decode(net::InPacket& packet) {
 }
 
 CharacterData CharacterData::FromRows(const db::CharacterRows& rows,
-                                      int64_t account_last_logout) {
+                                      const int64_t account_last_logout) {
   CharacterData data =
       FromRows(rows.character, rows.items, rows.skill_records,
                rows.quest_records, rows.quest_records_ex, account_last_logout);
@@ -251,7 +253,7 @@ CharacterData CharacterData::FromRows(const db::CharacterRows& rows,
 }
 
 void CharacterData::EncodeHeldItem(net::OutPacket& packet,
-                                   int16_t position) const {
+                                   const int16_t position) const {
   const item::ItemSlot* item = GetItem(InventoryType::kHeld, position);
   packet.Encode1(item != nullptr ? 1 : 0);
   if (item != nullptr) {
@@ -259,7 +261,8 @@ void CharacterData::EncodeHeldItem(net::OutPacket& packet,
   }
 }
 
-bool CharacterData::DecodeHeldItem(net::InPacket& packet, int16_t position) {
+bool CharacterData::DecodeHeldItem(net::InPacket& packet,
+                                   const int16_t position) {
   if (packet.Decode1() == 0) {
     return false;
   }
@@ -305,7 +308,7 @@ void CharacterData::DecodeEquipBlock(net::InPacket& packet) {
 }
 
 void CharacterData::EncodeBags(net::OutPacket& packet,
-                               InventoryType type) const {
+                               const InventoryType type) const {
   const Inventory& items = inventory(type);
   auto bags = records_.item_bags | std::views::filter([&](const ItemBag& bag) {
                 return bag.inventory_type == static_cast<uint8_t>(type);
@@ -326,7 +329,8 @@ void CharacterData::EncodeBags(net::OutPacket& packet,
   }
 }
 
-void CharacterData::DecodeBags(net::InPacket& packet, InventoryType type) {
+void CharacterData::DecodeBags(net::InPacket& packet,
+                               const InventoryType type) {
   const uint8_t bag_count =
       type == InventoryType::kInstall ? kInstallBagCount : kEtcBagCount;
   const size_t count = DecodeCount<uint32_t>(packet);
@@ -408,9 +412,8 @@ void CharacterData::DecodeQuestRecords(net::InPacket& packet) {
   DecodeRecords<uint16_t>(packet, records_.quest_record_strings);
 }
 
-// CharacterData::Decode 0x6D0CF0, block for block; see
-// docs/re/characterdata.md "CharacterData::Decode, every block".
-void CharacterData::Encode(net::OutPacket& packet, uint64_t flags) const {
+// CharacterData::Decode 0x6D0CF0, block for block.
+void CharacterData::Encode(net::OutPacket& packet, const uint64_t flags) const {
   const auto has = [flags](uint64_t flag) { return (flags & flag) != 0; };
   const CharacterRecords& r = records_;
   packet.Encode8(flags);
@@ -418,7 +421,7 @@ void CharacterData::Encode(net::OutPacket& packet, uint64_t flags) const {
   packet.Encode4(static_cast<uint32_t>(ex_.pet_active_skill_cool_time1));
   packet.Encode4(static_cast<uint32_t>(ex_.pet_active_skill_cool_time2));
   packet.Encode4(static_cast<uint32_t>(ex_.pet_active_skill_cool_time3));
-  packet.Encode1(ex_.value_2142);
+  packet.Encode1(ex_.skill_level_bonus);
   EncodeRecords<uint8_t>(packet, r.tours);
   EncodeRecords<uint32_t>(packet, r.cool_time_overs);
   packet.Encode1(kNoBackwardUpdateCashItems);
@@ -435,8 +438,8 @@ void CharacterData::Encode(net::OutPacket& packet, uint64_t flags) const {
   if (has(dbchar::kItemSlotConsume) || has(dbchar::kExpConsumeItem)) {
     EncodeRecords<uint32_t>(packet, r.exp_consume_items);
   }
-  if (has(dbchar::kItemSlotConsume) || has(dbchar::kExpConsumeRecord)) {
-    EncodeRecords<uint32_t>(packet, r.exp_consume_records);
+  if (has(dbchar::kItemSlotConsume) || has(dbchar::kPotionPot)) {
+    EncodeRecords<uint32_t>(packet, r.potion_pots);
   }
   if (has(dbchar::kMonsterBattle)) {
     EncodeRecords<uint32_t>(packet, r.monster_battle_mobs);
@@ -559,16 +562,16 @@ void CharacterData::Encode(net::OutPacket& packet, uint64_t flags) const {
     EncodeRecords<uint16_t>(packet, r.monster_book_cards);
   }
   if (has(dbchar::kValue3003)) {
-    packet.Encode4(static_cast<uint32_t>(ex_.value_3003));
+    packet.Encode4(static_cast<uint32_t>(ex_.monster_book_selected_set_id));
   }
-  if (has(dbchar::kMonsterBookCardId)) {
-    EncodeRecords<uint16_t>(packet, r.monster_book_card_ids);
+  if (has(dbchar::kMonsterBookSetActivation)) {
+    EncodeRecords<uint16_t>(packet, r.monster_book_activated_sets);
   }
-  if (has(dbchar::kMonsterBookRecord)) {
-    EncodeRecords<uint32_t>(packet, r.monster_book_records);
+  if (has(dbchar::kFamiliar)) {
+    EncodeRecords<uint32_t>(packet, r.familiars);
   }
-  if (has(dbchar::kDeliveryRecord)) {
-    EncodeRecords<uint16_t>(packet, r.delivery_records);
+  if (has(dbchar::kNewYearCard)) {
+    EncodeRecords<uint16_t>(packet, r.new_year_card_records);
   }
   if (has(dbchar::kQuestRecordEx)) {
     packet.Encode2(static_cast<uint16_t>(quest_records_ex_.size()));
@@ -678,7 +681,7 @@ void CharacterData::Encode(net::OutPacket& packet, uint64_t flags) const {
     ex_.dress_up_info.Encode(packet);
   }
   if (has(dbchar::kRecord3672)) {
-    ex_.record_3672.Encode(packet);
+    ex_.basic_eff_damage_skin.Encode(packet);
   }
   if (has(dbchar::kCoreInfo)) {
     for (const uint8_t slot_type : {kCoreCircuit, kCoreInventory}) {
@@ -718,24 +721,24 @@ void CharacterData::Encode(net::OutPacket& packet, uint64_t flags) const {
     EncodeRecords<uint16_t>(packet, r.voyage_records);
   }
   if (has(dbchar::kValue3832)) {
-    packet.Encode1(ex_.value_3832);
+    packet.Encode1(ex_.unknown_3832);
   }
-  if (has(dbchar::kRecord3836)) {
-    EncodeRecords<uint32_t>(packet, r.short_records_3836);
-    EncodeRecords<uint32_t>(packet, r.int_records_3836);
+  if (has(dbchar::kLevelUpPresent)) {
+    EncodeRecords<uint32_t>(packet, r.level_up_present_coins);
+    EncodeRecords<uint32_t>(packet, r.level_up_present_gifts);
   }
-  if (has(dbchar::kInfo555)) {
-    ex_.info_555.Encode(packet);
+  if (has(dbchar::kCoreAura)) {
+    ex_.core_aura.Encode(packet);
   }
   if (has(dbchar::kShortRecord3551)) {
-    EncodeRecords<uint16_t>(packet, r.short_records_3551);
+    EncodeRecords<uint16_t>(packet, r.unknown_short_map_3551);
   }
-  if (has(dbchar::kRunnerGameRecord)) {
-    ex_.runner_record.Encode(packet);
+  if (has(dbchar::kRedLeafInfo)) {
+    ex_.red_leaf_friendship.Encode(packet);
   }
 }
 
-// The inverse of Encode (full forms only); used to verify the encoder.
+// The inverse of Encode (full forms only), used to verify the encoder.
 void CharacterData::Decode(net::InPacket& packet) {
   const uint64_t flags = packet.Decode8();
   const auto has = [flags](uint64_t flag) { return (flags & flag) != 0; };
@@ -744,7 +747,7 @@ void CharacterData::Decode(net::InPacket& packet) {
   ex_.pet_active_skill_cool_time1 = static_cast<int32_t>(packet.Decode4());
   ex_.pet_active_skill_cool_time2 = static_cast<int32_t>(packet.Decode4());
   ex_.pet_active_skill_cool_time3 = static_cast<int32_t>(packet.Decode4());
-  ex_.value_2142 = packet.Decode1();
+  ex_.skill_level_bonus = packet.Decode1();
   DecodeRecords<uint8_t>(packet, r.tours);
   Renumber(r.tours);
   DecodeRecords<uint32_t>(packet, r.cool_time_overs);
@@ -770,8 +773,8 @@ void CharacterData::Decode(net::InPacket& packet) {
   if (has(dbchar::kItemSlotConsume) || has(dbchar::kExpConsumeItem)) {
     DecodeRecords<uint32_t>(packet, r.exp_consume_items);
   }
-  if (has(dbchar::kItemSlotConsume) || has(dbchar::kExpConsumeRecord)) {
-    DecodeRecords<uint32_t>(packet, r.exp_consume_records);
+  if (has(dbchar::kItemSlotConsume) || has(dbchar::kPotionPot)) {
+    DecodeRecords<uint32_t>(packet, r.potion_pots);
   }
   if (has(dbchar::kMonsterBattle)) {
     DecodeRecords<uint32_t>(packet, r.monster_battle_mobs);
@@ -904,17 +907,17 @@ void CharacterData::Decode(net::InPacket& packet) {
     DecodeRecords<uint16_t>(packet, r.monster_book_cards);
   }
   if (has(dbchar::kValue3003)) {
-    ex_.value_3003 = static_cast<int32_t>(packet.Decode4());
+    ex_.monster_book_selected_set_id = static_cast<int32_t>(packet.Decode4());
   }
-  if (has(dbchar::kMonsterBookCardId)) {
-    DecodeRecords<uint16_t>(packet, r.monster_book_card_ids);
+  if (has(dbchar::kMonsterBookSetActivation)) {
+    DecodeRecords<uint16_t>(packet, r.monster_book_activated_sets);
   }
-  if (has(dbchar::kMonsterBookRecord)) {
-    DecodeRecords<uint32_t>(packet, r.monster_book_records);
+  if (has(dbchar::kFamiliar)) {
+    DecodeRecords<uint32_t>(packet, r.familiars);
   }
-  if (has(dbchar::kDeliveryRecord)) {
-    DecodeRecords<uint16_t>(packet, r.delivery_records);
-    Renumber(r.delivery_records);
+  if (has(dbchar::kNewYearCard)) {
+    DecodeRecords<uint16_t>(packet, r.new_year_card_records);
+    Renumber(r.new_year_card_records);
   }
   if (has(dbchar::kQuestRecordEx)) {
     quest_records_ex_.clear();
@@ -1016,7 +1019,7 @@ void CharacterData::Decode(net::InPacket& packet) {
     ex_.dress_up_info.Decode(packet);
   }
   if (has(dbchar::kRecord3672)) {
-    ex_.record_3672.Decode(packet);
+    ex_.basic_eff_damage_skin.Decode(packet);
   }
   if (has(dbchar::kCoreInfo)) {
     r.cores.clear();
@@ -1058,20 +1061,20 @@ void CharacterData::Decode(net::InPacket& packet) {
     Renumber(r.voyage_records);
   }
   if (has(dbchar::kValue3832)) {
-    ex_.value_3832 = packet.Decode1();
+    ex_.unknown_3832 = packet.Decode1();
   }
-  if (has(dbchar::kRecord3836)) {
-    DecodeRecords<uint32_t>(packet, r.short_records_3836);
-    DecodeRecords<uint32_t>(packet, r.int_records_3836);
+  if (has(dbchar::kLevelUpPresent)) {
+    DecodeRecords<uint32_t>(packet, r.level_up_present_coins);
+    DecodeRecords<uint32_t>(packet, r.level_up_present_gifts);
   }
-  if (has(dbchar::kInfo555)) {
-    ex_.info_555.Decode(packet);
+  if (has(dbchar::kCoreAura)) {
+    ex_.core_aura.Decode(packet);
   }
   if (has(dbchar::kShortRecord3551)) {
-    DecodeRecords<uint16_t>(packet, r.short_records_3551);
+    DecodeRecords<uint16_t>(packet, r.unknown_short_map_3551);
   }
-  if (has(dbchar::kRunnerGameRecord)) {
-    ex_.runner_record.Decode(packet);
+  if (has(dbchar::kRedLeafInfo)) {
+    ex_.red_leaf_friendship.Decode(packet);
   }
 }
 

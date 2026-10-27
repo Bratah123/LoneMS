@@ -14,18 +14,18 @@ namespace lonems::game::character {
 
 inline constexpr size_t kRecordNameLength = 13;
 inline constexpr size_t kRecordTextLength = 255;
-// sub_6CA2D0 copies the delivery message into a 121-byte buffer.
-inline constexpr size_t kDeliveryMessageLength = 121;
+// sub_6CA2D0 copies the New Year card message into a 121-byte buffer.
+inline constexpr size_t kNewYearCardMessageLength = 121;
 inline constexpr size_t kJournalLookLength = 1024;
 inline constexpr size_t kMonsterLifeKeyLength = 64;
 inline constexpr size_t kRewardGradeCount = 64;
-// RunnerGameRecord::Decode 0x6B5910: 32 bytes after the four u32 values.
-inline constexpr size_t kRunnerRecordTailLength = 32;
+// RedLeafFriendshipInfo::Decode 0x6B5910: 4 key/point pairs after 4 u32s.
+inline constexpr size_t kRedLeafFriendshipEntriesLength = 32;
 
 using RecordName = util::FixedString<kRecordNameLength>;
 using RecordText = util::FixedString<kRecordTextLength>;
 
-// m_lTour: ZList<long>; seq keeps the list order in the database.
+// m_lTour: ZList<long>, ordered in the database by seq.
 struct Tour {
   uint16_t seq = 0;
   int32_t value = 0;
@@ -56,17 +56,18 @@ struct ExpConsumeItem {
   void Decode(net::InPacket& packet);
 };
 
-// CharacterData +1986 (GMS only): keyed by the second u32.
-struct ExpConsumeRecord {
-  int32_t value0 = 0;
-  int32_t key = 0;
-  int32_t value2 = 0;
-  int32_t value3 = 0;
-  int32_t value4 = 0;
-  int64_t time0 = 0;
-  int64_t time1 = 0;
+// CharacterData +1986 (GMS only): Potion Pot, keyed by character id.
+struct PotionPot {
+  int32_t unknown_value0 = 0;
+  int32_t character_id = 0;
+  int32_t max_value = 0;
+  int32_t hp = 0;
+  int32_t mp = 0;
+  int64_t unknown_date_20 = 0;
+  int64_t date_expire = 0;
 
-  LONEMS_COLUMNS(value0, key, value2, value3, value4, time0, time1)
+  LONEMS_COLUMNS(unknown_value0, character_id, max_value, hp, mp,
+                 unknown_date_20, date_expire)
   void Encode(net::OutPacket& packet) const;
   void Decode(net::InPacket& packet);
 };
@@ -97,7 +98,7 @@ struct MonsterBattleSkill {
   LONEMS_COLUMNS(seq, skill_id)
 };
 
-// BagData::nBagItemID; the bag's items live in the tab's inventory.
+// BagData::nBagItemID. The bag's items live in the tab's inventory.
 struct ItemBag {
   uint8_t inventory_type = 0;
   uint8_t bag_index = 0;
@@ -126,7 +127,7 @@ struct CashItemCoolTime {
   void Decode(net::InPacket& packet);
 };
 
-// GW_ItemPotSlot; slot is the aItemPotSlot index (1-3).
+// GW_ItemPotSlot, where slot is the aItemPotSlot index (1-3).
 struct ItemPotSlot {
   uint8_t slot = 0;
   uint32_t life_id = 0;
@@ -151,7 +152,7 @@ struct ItemPotSlot {
   void Decode(net::InPacket& packet);
 };
 
-// mSkillCooltime: ZMap<long, long>; the unit of remain is not traced.
+// mSkillCooltime: ZMap<long, long>. The unit of remain is not traced.
 struct SkillCooltime {
   int32_t skill_id = 0;
   int32_t remain = 0;
@@ -245,7 +246,7 @@ struct MapTransfer {
   LONEMS_COLUMNS(list, slot, field_id)
 };
 
-// GW_MonsterBookCard; the client adds 2380000 to card_id.
+// GW_MonsterBookCard. The client adds 2380000 to card_id.
 struct MonsterBookCard {
   uint16_t card_id = 0;
   uint8_t count = 0;
@@ -255,57 +256,58 @@ struct MonsterBookCard {
   void Decode(net::InPacket& packet);
 };
 
-// CharacterData +3007 (GMS only): GW_MonsterBookCard ids.
-struct MonsterBookCardId {
-  uint16_t card_id = 0;
+// CharacterData +3007 (GMS only): activated Monster Book set ids (0xB18180).
+struct MonsterBookSetActivation {
+  uint16_t set_id = 0;
 
-  LONEMS_COLUMNS(card_id)
+  LONEMS_COLUMNS(set_id)
   void Encode(net::OutPacket& packet) const;
   void Decode(net::InPacket& packet);
 };
 
-// CharacterData +3031 (GMS only), 54 bytes (sub_6B9590), keyed by key.
-struct MonsterBookRecord {
-  uint32_t value0 = 0;
-  uint32_t key = 0;
+// CharacterData +3031 (GMS only): 54-byte familiars (0x6B9590), by familiar id.
+struct Familiar {
+  uint32_t unknown_value0 = 0;
+  uint32_t familiar_id = 0;
   RecordName name;
-  uint8_t value3 = 0;
-  uint16_t value4 = 0;
-  uint32_t value5 = 0;
-  int64_t time0 = 0;
-  int64_t time1 = 0;
-  int64_t time2 = 0;
-  uint16_t value9 = 0;
+  uint8_t unknown_flag_21 = 0;
+  uint16_t max_vitality = 0;
+  uint32_t fatigue = 0;
+  int64_t last_inc_date = 0;
+  int64_t unknown_date_36 = 0;
+  int64_t date_expire = 0;
+  uint16_t vitality = 0;
 
-  LONEMS_COLUMNS(value0, key, name, value3, value4, value5, time0, time1, time2,
-                 value9)
+  LONEMS_COLUMNS(unknown_value0, familiar_id, name, unknown_flag_21,
+                 max_vitality, fatigue, last_inc_date, unknown_date_36,
+                 date_expire, vitality)
   void Encode(net::OutPacket& packet) const;
   void Decode(net::InPacket& packet);
 };
 
-// CharacterData +2679 (GMS only, sub_6CA2D0): logged as Delivered/Going.
-struct DeliveryRecord {
+// CharacterData +2679 (GMS only): GW_NewYearCardRecord (0x6CA2D0, LP173).
+struct NewYearCardRecord {
   uint16_t seq = 0;
-  uint32_t delivery_id = 0;
-  uint32_t value1 = 0;
+  uint32_t sn = 0;
+  uint32_t sender_id = 0;
   RecordName sender_name;
-  uint8_t sender_flag = 0;
-  int64_t sent_at = 0;
-  uint32_t value5 = 0;
-  RecordName receiver_name;
-  uint8_t receiver_flag = 0;
-  uint8_t delivered = 0;
-  int64_t delivered_at = 0;
-  util::FixedString<kDeliveryMessageLength> message;
+  uint8_t sender_discard = 0;
+  int64_t date_sent = 0;
+  uint32_t target_id = 0;
+  RecordName target_name;
+  uint8_t target_discard = 0;
+  uint8_t target_received = 0;
+  int64_t date_received = 0;
+  util::FixedString<kNewYearCardMessageLength> content;
 
-  LONEMS_COLUMNS(seq, delivery_id, value1, sender_name, sender_flag, sent_at,
-                 value5, receiver_name, receiver_flag, delivered, delivered_at,
-                 message)
+  LONEMS_COLUMNS(seq, sn, sender_id, sender_name, sender_discard, date_sent,
+                 target_id, target_name, target_discard, target_received,
+                 date_received, content)
   void Encode(net::OutPacket& packet) const;
   void Decode(net::InPacket& packet);
 };
 
-// m_mJournalAvatarData: ZMap<long, AvatarLook>; look is an encoded AvatarLook.
+// m_mJournalAvatarData: ZMap<long, AvatarLook>, look holds it encoded.
 struct JournalAvatar {
   int32_t key = 0;
   util::FixedBytes<kJournalLookLength> look;
@@ -335,7 +337,7 @@ struct QuestCompleteRecord {
   void Decode(net::InPacket& packet);
 };
 
-// BuyLimitData; GW_NpcShopBuyLimit groups them by npc_id.
+// BuyLimitData. GW_NpcShopBuyLimit groups them by npc_id.
 struct BuyLimitData {
   uint32_t npc_id = 0;
   uint16_t item_index = 0;
@@ -441,28 +443,28 @@ struct TextEquipInfo {
 struct VoyageLicense {
   uint16_t seq = 0;
   uint8_t destination = 0;
-  uint32_t value1 = 0;
-  uint32_t value2 = 0;
+  uint32_t voyage_count = 0;
+  uint32_t unknown_value2 = 0;
 
-  LONEMS_COLUMNS(seq, destination, value1, value2)
+  LONEMS_COLUMNS(seq, destination, voyage_count, unknown_value2)
   void Encode(net::OutPacket& packet) const;
   void Decode(net::InPacket& packet);
 };
 
-// m_aVoyageRecord entry (sub_6B58E0).
+// m_aVoyageRecord entry (sub_6B58E0): trade goods bought today.
 struct VoyageRecord {
   uint16_t seq = 0;
-  uint32_t value0 = 0;
+  uint32_t item_id = 0;
   uint32_t count = 0;
   int64_t recorded_at = 0;
 
-  LONEMS_COLUMNS(seq, value0, count, recorded_at)
+  LONEMS_COLUMNS(seq, item_id, count, recorded_at)
   void Encode(net::OutPacket& packet) const;
   void Decode(net::InPacket& packet);
 };
 
-// CharacterData +3836 (GMS only), first map: u16 -> u16.
-struct ShortRecord3836 {
+// CharacterData +3836 (GMS only): level-up present step -> coin (LP728).
+struct LevelUpPresentCoin {
   uint16_t key = 0;
   uint16_t value = 0;
 
@@ -471,8 +473,8 @@ struct ShortRecord3836 {
   void Decode(net::InPacket& packet);
 };
 
-// CharacterData +3836 (GMS only), second map: u16 -> u32.
-struct IntRecord3836 {
+// CharacterData +3836 (GMS only): level-up present step -> gift id (LP726).
+struct LevelUpPresentGift {
   uint16_t key = 0;
   uint32_t value = 0;
 
@@ -481,8 +483,8 @@ struct IntRecord3836 {
   void Decode(net::InPacket& packet);
 };
 
-// CharacterData +3551 (GMS only): ZMap<long, long>, u16 pairs on the wire.
-struct ShortRecord3551 {
+// CharacterData +3551 (GMS only): u16 pairs the client never reads.
+struct UnknownShortMap3551 {
   uint16_t key = 0;
   uint16_t value = 0;
 
@@ -569,20 +571,21 @@ struct DressUpInfo {
   void Decode(net::InPacket& packet);
 };
 
-// CharacterData +3672 (GMS only, sub_6CC5E0).
-struct Record3672 {
-  int32_t value0 = 0;
-  int32_t value1 = 0;
-  int64_t time = 0;
-  RecordText text;
-  int32_t value4 = 0;
+// CharacterData +3672 (GMS only): Effect/BasicEff.img effect and damage skin.
+struct BasicEffDamageSkin {
+  int32_t effect_on = 0;
+  int32_t effect_serial = 0;
+  int64_t effect_time = 0;
+  RecordText effect_name;
+  int32_t damage_skin_id = 0;
 
-  LONEMS_COLUMNS(value0, value1, time, text, value4)
+  LONEMS_COLUMNS(effect_on, effect_serial, effect_time, effect_name,
+                 damage_skin_id)
   void Encode(net::OutPacket& packet) const;
   void Decode(net::InPacket& packet);
 };
 
-// FarmUserInfo (decoded fields; the rest is client UI state).
+// FarmUserInfo (decoded fields, the rest is client UI state).
 struct FarmUserInfo {
   RecordName farm_name;
   int32_t farm_point = 0;
@@ -621,57 +624,58 @@ struct LikePoint {
   void Decode(net::InPacket& packet);
 };
 
-// m_pVoyageVessel (Commerci, sub_6B5890); has_vessel is the leading u8.
+// m_pVoyageVessel (Commerci, sub_6B5890), has_vessel is the leading u8.
 struct VoyageVessel {
   uint8_t has_vessel = 0;
-  uint8_t value0 = 0;
-  uint32_t value1 = 0;
-  uint32_t value2 = 0;
-  uint32_t value3 = 0;
-  int64_t time = 0;
+  uint8_t rank = 0;
+  uint32_t level = 0;
+  uint32_t exp = 0;
+  uint32_t energy = 0;
+  int64_t unknown_time = 0;
 
-  LONEMS_COLUMNS(has_vessel, value0, value1, value2, value3, time)
+  LONEMS_COLUMNS(has_vessel, rank, level, exp, energy, unknown_time)
   void Encode(net::OutPacket& packet) const;
   void Decode(net::InPacket& packet);
 };
 
-// CharacterData +555 (GMS only, 0x6B49A0) plus the u8 after it.
-struct Info555 {
-  int32_t value0 = 0;
-  int32_t value1 = 0;
-  int32_t value2 = 0;
-  int32_t value3 = 0;
-  int32_t value4 = 0;
-  int32_t value5 = 0;
-  int32_t value6 = 0;
-  int32_t value7 = 0;
-  int32_t value8 = 0;
-  int32_t value9 = 0;
-  int32_t value10 = 0;
-  int32_t value11 = 0;
-  int32_t value12 = 0;
-  int32_t value13 = 0;
-  int32_t value14 = 0;
-  int64_t time = 0;
-  uint8_t flag = 0;
-  uint8_t trailing_value = 0;
+// CharacterData +555 (GMS only): Core Aura (0x6B49A0, CUICoreAura) + a u8.
+struct CoreAura {
+  int32_t unknown_value0 = 0;
+  int32_t unknown_value1 = 0;
+  int32_t unknown_value2 = 0;
+  int32_t level = 0;
+  int32_t unknown_value4 = 0;
+  int32_t pad = 0;
+  int32_t dex = 0;
+  int32_t luk = 0;
+  int32_t mad = 0;
+  int32_t int_ = 0;
+  int32_t str = 0;
+  int32_t unknown_value11 = 0;
+  int32_t stat_max = 0;
+  int32_t unknown_value13 = 0;
+  int32_t unknown_value14 = 0;
+  int64_t date_expire = 0;
+  uint8_t expire_extended = 0;
+  uint8_t show_remain_time = 0;
 
-  LONEMS_COLUMNS(value0, value1, value2, value3, value4, value5, value6, value7,
-                 value8, value9, value10, value11, value12, value13, value14,
-                 time, flag, trailing_value)
+  LONEMS_COLUMNS(unknown_value0, unknown_value1, unknown_value2, level,
+                 unknown_value4, pad, dex, luk, mad, int_, str, unknown_value11,
+                 stat_max, unknown_value13, unknown_value14, date_expire,
+                 expire_extended, show_remain_time)
   void Encode(net::OutPacket& packet) const;
   void Decode(net::InPacket& packet);
 };
 
-// RunnerGameRecord: four u32 values and 32 bytes not traced in v162.4.
-struct RunnerGameRecord {
-  uint32_t character_id = 0;
-  int32_t last_score = 0;
-  int32_t highscore = 0;
-  int32_t runner_point = 0;
-  util::FixedBytes<kRunnerRecordTailLength> tail;
+// CharacterData +3295: Red Leaf friendship, 4 x (u32 mob id, u32 points).
+struct RedLeafFriendshipInfo {
+  uint32_t unknown_value0 = 0;
+  int32_t unknown_value1 = 0;
+  int32_t count = 0;
+  int32_t unknown_value3 = 0;
+  util::FixedBytes<kRedLeafFriendshipEntriesLength> entries;
 
-  LONEMS_COLUMNS(character_id, last_score, highscore, runner_point, tail)
+  LONEMS_COLUMNS(unknown_value0, unknown_value1, count, unknown_value3, entries)
   void Encode(net::OutPacket& packet) const;
   void Decode(net::InPacket& packet);
 };
@@ -683,13 +687,13 @@ struct CharacterDataEx {
   RecordName top_cygnus_character;
   RecordName parent_character;
   uint8_t combat_orders = 0;
-  uint8_t value_2142 = 0;
+  uint8_t skill_level_bonus = 0;
   int32_t pet_active_skill_cool_time1 = 0;
   int32_t pet_active_skill_cool_time2 = 0;
   int32_t pet_active_skill_cool_time3 = 0;
   int64_t equip_ext_expire = 0;
   int32_t monster_book_cover_id = 0;
-  int32_t value_3003 = 0;
+  int32_t monster_book_selected_set_id = 0;
   int32_t honor_level = 0;
   int32_t honor_exp = 0;
   int32_t return_effect_used_item_id = 0;
@@ -697,53 +701,53 @@ struct CharacterDataEx {
   int32_t memorial_cube_equip_position = 0;
   uint8_t farm_online = 0;
   uint8_t monster_life_invite_reward_grade = 0;
-  uint8_t value_3832 = 0;
+  uint8_t unknown_3832 = 0;
   uint8_t monster_battle_ladder_user = 0;
   WildHunterInfo wild_hunter_info;
   MonsterBattleMobSkillSlot monster_battle_skill_slot;
   MonsterBattleLadderUserInfo monster_battle_ladder_info;
   DressUpInfo dress_up_info;
-  Record3672 record_3672;
+  BasicEffDamageSkin basic_eff_damage_skin;
   FarmUserInfo farm_user_info;
   FarmSubInfo farm_sub_info;
   LikePoint like_point;
   VoyageVessel voyage_vessel;
-  Info555 info_555;
-  RunnerGameRecord runner_record;
+  CoreAura core_aura;
+  RedLeafFriendshipInfo red_leaf_friendship;
 
   auto Columns() {
     return std::tuple_cat(
         std::tie(friend_max, linked_character, top_cygnus_character,
-                 parent_character, combat_orders, value_2142,
+                 parent_character, combat_orders, skill_level_bonus,
                  pet_active_skill_cool_time1, pet_active_skill_cool_time2,
                  pet_active_skill_cool_time3, equip_ext_expire,
-                 monster_book_cover_id, value_3003, honor_level, honor_exp,
-                 return_effect_used_item_id, memorial_cube_item_id,
-                 memorial_cube_equip_position, farm_online,
-                 monster_life_invite_reward_grade, value_3832,
+                 monster_book_cover_id, monster_book_selected_set_id,
+                 honor_level, honor_exp, return_effect_used_item_id,
+                 memorial_cube_item_id, memorial_cube_equip_position,
+                 farm_online, monster_life_invite_reward_grade, unknown_3832,
                  monster_battle_ladder_user),
         wild_hunter_info.Columns(), monster_battle_skill_slot.Columns(),
         monster_battle_ladder_info.Columns(), dress_up_info.Columns(),
-        record_3672.Columns(), farm_user_info.Columns(),
+        basic_eff_damage_skin.Columns(), farm_user_info.Columns(),
         farm_sub_info.Columns(), like_point.Columns(), voyage_vessel.Columns(),
-        info_555.Columns(), runner_record.Columns());
+        core_aura.Columns(), red_leaf_friendship.Columns());
   }
   [[nodiscard]] auto Columns() const {
     return std::tuple_cat(
         std::tie(friend_max, linked_character, top_cygnus_character,
-                 parent_character, combat_orders, value_2142,
+                 parent_character, combat_orders, skill_level_bonus,
                  pet_active_skill_cool_time1, pet_active_skill_cool_time2,
                  pet_active_skill_cool_time3, equip_ext_expire,
-                 monster_book_cover_id, value_3003, honor_level, honor_exp,
-                 return_effect_used_item_id, memorial_cube_item_id,
-                 memorial_cube_equip_position, farm_online,
-                 monster_life_invite_reward_grade, value_3832,
+                 monster_book_cover_id, monster_book_selected_set_id,
+                 honor_level, honor_exp, return_effect_used_item_id,
+                 memorial_cube_item_id, memorial_cube_equip_position,
+                 farm_online, monster_life_invite_reward_grade, unknown_3832,
                  monster_battle_ladder_user),
         wild_hunter_info.Columns(), monster_battle_skill_slot.Columns(),
         monster_battle_ladder_info.Columns(), dress_up_info.Columns(),
-        record_3672.Columns(), farm_user_info.Columns(),
+        basic_eff_damage_skin.Columns(), farm_user_info.Columns(),
         farm_sub_info.Columns(), like_point.Columns(), voyage_vessel.Columns(),
-        info_555.Columns(), runner_record.Columns());
+        core_aura.Columns(), red_leaf_friendship.Columns());
   }
 };
 

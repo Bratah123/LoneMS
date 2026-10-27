@@ -42,7 +42,7 @@ struct Range {
 
 using SectionRanges = std::array<Range, kSectionCount>;
 
-std::optional<int32_t> ParseId(std::string_view text) {
+std::optional<int32_t> ParseId(const std::string_view text) {
   int32_t value = 0;
   const auto [end, error] =
       std::from_chars(text.data(), text.data() + text.size(), value);
@@ -88,7 +88,7 @@ class SectionParser {
   }
 
  private:
-  [[nodiscard]] size_t Size(uint8_t section) const {
+  [[nodiscard]] size_t Size(const uint8_t section) const {
     switch (section) {
       case kFoothold:
         return footholds_.size();
@@ -107,7 +107,7 @@ class SectionParser {
     }
   }
 
-  void ParseSection(uint8_t section, WzProperty dir) {
+  void ParseSection(const uint8_t section, WzProperty dir) {
     switch (section) {
       case kFoothold:
         ParseFootholds(dir);
@@ -133,7 +133,7 @@ class SectionParser {
     }
   }
 
-  [[noreturn]] void Fail(std::string_view what, WzProperty node) const {
+  [[noreturn]] void Fail(const std::string_view what, WzProperty node) const {
     throw std::runtime_error(
         std::format("Map.wz field {}: {} at {}", field_id_, what, node.name()));
   }
@@ -146,7 +146,8 @@ class SectionParser {
     return *id;
   }
 
-  [[nodiscard]] int16_t Short(WzProperty parent, std::string_view key) const {
+  [[nodiscard]] int16_t Short(WzProperty parent,
+                              const std::string_view key) const {
     const int32_t value = parent.GetInt(key, 0);
     if (value < std::numeric_limits<int16_t>::min() ||
         value > std::numeric_limits<int16_t>::max()) {
@@ -348,18 +349,20 @@ void FieldInfo::LoadInfo(FieldTemplate& field, WzProperty info) {
 #undef LONEMS_FIELD_INFO_LOAD
 }
 
-const StaticFoothold* FieldTemplate::GetFoothold(int32_t sn) const {
+const StaticFoothold* FieldTemplate::GetFoothold(const int32_t sn) const {
   const auto found =
       std::ranges::lower_bound(footholds_, sn, {}, &StaticFoothold::sn);
   return found != footholds_.end() && found->sn == sn ? &*found : nullptr;
 }
 
-const Portal* FieldTemplate::GetPortalByName(std::string_view name) const {
+const Portal* FieldTemplate::GetPortalByName(
+    const std::string_view name) const {
   const auto found = std::ranges::find(portals_, name, &Portal::name);
   return found != portals_.end() ? &*found : nullptr;
 }
 
-WzProperty FieldTemplate::section_property(std::string_view section) const {
+WzProperty FieldTemplate::section_property(
+    const std::string_view section) const {
   if (property_[section] || !link_property_) {
     return property_;
   }
@@ -466,7 +469,7 @@ FieldInfo FieldInfo::Load(const WzPackage& map_wz) {
   return info;
 }
 
-const FieldTemplate* FieldInfo::GetField(int32_t field_id) const {
+const FieldTemplate* FieldInfo::GetField(const int32_t field_id) const {
   const auto found = std::ranges::lower_bound(fields_, field_id, {},
                                               &FieldTemplate::field_id_);
   return found != fields_.end() && found->field_id_ == field_id ? &*found

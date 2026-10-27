@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <string_view>
 #include <tuple>
 #include <vector>
 
@@ -48,10 +49,10 @@ struct Character {
   int32_t pop = 0;
   int64_t money = 0;
   int32_t wp = 0;
-  int32_t value_204 = 0;
+  int32_t temp_exp = 0;
   uint32_t field_id = 0;
   uint8_t portal = 0;
-  int32_t value_258 = 0;
+  int32_t unknown_258 = 0;
   int16_t sub_job = 0;
   int32_t def_face_acc = 0;
   uint8_t fatigue = 0;
@@ -112,7 +113,7 @@ struct Character {
         id, account_id, world_id, name, gender, skin, face, hair,
         mix_base_hair_color, mix_add_hair_color, mix_hair_base_prob, level, job,
         str, dex, int_, luk, hp, max_hp, mp, max_mp, ap, sp, extend_sp, exp,
-        pop, money, wp, value_204, field_id, portal, value_258, sub_job,
+        pop, money, wp, temp_exp, field_id, portal, unknown_258, sub_job,
         def_face_acc, fatigue, last_fatigue_update_time, charisma_exp,
         insight_exp, will_exp, craft_exp, sense_exp, charm_exp,
         day_limit_charisma, day_limit_insight, day_limit_will, day_limit_craft,
@@ -133,7 +134,7 @@ struct Character {
         id, account_id, world_id, name, gender, skin, face, hair,
         mix_base_hair_color, mix_add_hair_color, mix_hair_base_prob, level, job,
         str, dex, int_, luk, hp, max_hp, mp, max_mp, ap, sp, extend_sp, exp,
-        pop, money, wp, value_204, field_id, portal, value_258, sub_job,
+        pop, money, wp, temp_exp, field_id, portal, unknown_258, sub_job,
         def_face_acc, fatigue, last_fatigue_update_time, charisma_exp,
         insight_exp, will_exp, craft_exp, sense_exp, charm_exp,
         day_limit_charisma, day_limit_insight, day_limit_will, day_limit_craft,
@@ -154,7 +155,7 @@ struct Character {
         account_id, world_id, name, gender, skin, face, hair,
         mix_base_hair_color, mix_add_hair_color, mix_hair_base_prob, level, job,
         str, dex, int_, luk, hp, max_hp, mp, max_mp, ap, sp, extend_sp, exp,
-        pop, money, wp, value_204, field_id, portal, value_258, sub_job,
+        pop, money, wp, temp_exp, field_id, portal, unknown_258, sub_job,
         def_face_acc, fatigue, last_fatigue_update_time, charisma_exp,
         insight_exp, will_exp, craft_exp, sense_exp, charm_exp,
         day_limit_charisma, day_limit_insight, day_limit_will, day_limit_craft,
@@ -174,8 +175,8 @@ struct Character {
     return std::tie(
         name, gender, skin, face, hair, mix_base_hair_color, mix_add_hair_color,
         mix_hair_base_prob, level, job, str, dex, int_, luk, hp, max_hp, mp,
-        max_mp, ap, sp, extend_sp, exp, pop, money, wp, value_204, field_id,
-        portal, value_258, sub_job, def_face_acc, fatigue,
+        max_mp, ap, sp, extend_sp, exp, pop, money, wp, temp_exp, field_id,
+        portal, unknown_258, sub_job, def_face_acc, fatigue,
         last_fatigue_update_time, charisma_exp, insight_exp, will_exp,
         craft_exp, sense_exp, charm_exp, day_limit_charisma, day_limit_insight,
         day_limit_will, day_limit_craft, day_limit_sense, day_limit_charm,
@@ -382,6 +383,31 @@ struct CharacterLookRows {
                                          const CharacterRows& rows);
 
 [[nodiscard]] Result<int64_t> AllocateItemSnBlock(Connection& connection);
+
+[[nodiscard]] Result<std::optional<uint32_t>> FindCharacterIdByName(
+    Connection& connection, std::string_view name);
+
+[[nodiscard]] Result<uint32_t> CountCharacters(Connection& connection,
+                                               uint32_t account_id,
+                                               uint8_t world_id);
+
+struct CharacterOwner {
+  uint32_t account_id = 0;
+  uint8_t world_id = 0;
+};
+
+[[nodiscard]] Result<bool> DeleteCharacter(Connection& connection,
+                                           uint32_t character_id,
+                                           CharacterOwner owner);
+
+[[nodiscard]] Result<bool> DeleteReservedCharacter(Connection& connection,
+                                                   uint32_t character_id,
+                                                   CharacterOwner owner,
+                                                   int64_t reserved_before);
+
+[[nodiscard]] Result<bool> CancelReservedDeleteCharacter(Connection& connection,
+                                                         uint32_t character_id,
+                                                         CharacterOwner owner);
 
 }  // namespace lonems::db
 

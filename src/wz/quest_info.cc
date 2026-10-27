@@ -18,7 +18,7 @@ namespace lonems::wz {
 
 namespace {
 
-std::optional<int32_t> ParseId(std::string_view text) {
+std::optional<int32_t> ParseId(const std::string_view text) {
   int32_t value = 0;
   const auto [end, error] =
       std::from_chars(text.data(), text.data() + text.size(), value);
@@ -153,7 +153,7 @@ class QuestInfo::Builder {
 
  private:
   static std::optional<size_t> IndexOf(const std::vector<int32_t>& ids,
-                                       std::string_view name) {
+                                       const std::string_view name) {
     const std::optional<int32_t> id = ParseId(name);
     if (!id) {
       return std::nullopt;
@@ -162,7 +162,7 @@ class QuestInfo::Builder {
                                ids.begin());
   }
 
-  void LoadInfo(size_t index, WzProperty quest) {
+  void LoadInfo(const size_t index, WzProperty quest) {
     info_.quests_[index].info_ = quest;
     QuestRanges& r = ranges_[index];
     r.fields = CollectFields(quest, kQuestInfoIntKeys, kQuestInfoStringKeys);
@@ -172,7 +172,7 @@ class QuestInfo::Builder {
         Collect(info_.ints_, quest["resignedTogetherQuest"], IntOf);
   }
 
-  void LoadDemand(size_t index, size_t phase, WzProperty dir) {
+  void LoadDemand(const size_t index, const size_t phase, WzProperty dir) {
     info_.quests_[index].demand_[phase].property = dir;
     DemandRanges& r = ranges_[index].demand[phase];
     r.fields = CollectFields(dir, kQuestDemandIntKeys, kQuestDemandStringKeys);
@@ -213,7 +213,7 @@ class QuestInfo::Builder {
     });
   }
 
-  void LoadAct(size_t index, size_t phase, WzProperty dir) {
+  void LoadAct(const size_t index, const size_t phase, WzProperty dir) {
     info_.quests_[index].act_[phase].property = dir;
     ActRanges& r = ranges_[index].act[phase];
     r.fields = CollectFields(dir, kQuestActIntKeys, kQuestActStringKeys);
@@ -249,9 +249,9 @@ class QuestInfo::Builder {
     });
   }
 
-  FieldRanges CollectFields(WzProperty dir,
-                            std::span<const std::string_view> int_keys,
-                            std::span<const std::string_view> string_keys) {
+  FieldRanges CollectFields(
+      WzProperty dir, const std::span<const std::string_view> int_keys,
+      const std::span<const std::string_view> string_keys) {
     FieldRanges ranges;
     ranges.ints.offset = info_.int_fields_.size();
     for (size_t i = 0; i < int_keys.size(); ++i) {
@@ -344,7 +344,7 @@ QuestInfo QuestInfo::Load(const WzPackage& quest_wz) {
   return info;
 }
 
-const QuestTemplate* QuestInfo::GetQuest(int32_t quest_id) const {
+const QuestTemplate* QuestInfo::GetQuest(const int32_t quest_id) const {
   const auto found = std::ranges::lower_bound(quests_, quest_id, {},
                                               &QuestTemplate::quest_id_);
   return found != quests_.end() && found->quest_id_ == quest_id ? &*found

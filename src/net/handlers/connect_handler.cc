@@ -13,7 +13,7 @@ namespace lonems::server {
 
 namespace {
 
-void OnPermissionRequest(std::string_view server_name,
+void OnPermissionRequest(const std::string_view server_name,
                          net::ClientSocket& socket, net::InPacket& packet) {
   const uint8_t locale = packet.Decode1();
   const uint16_t version = packet.Decode2();

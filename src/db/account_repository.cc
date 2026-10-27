@@ -12,7 +12,7 @@
 namespace lonems::db {
 
 Result<std::optional<Account>> FindAccountByName(Connection& connection,
-                                                 std::string_view name) {
+                                                 const std::string_view name) {
   auto rows =
       connection.statement(StatementId::kSelectAccountByName).Query(name);
   if (!rows) {
@@ -29,9 +29,10 @@ Result<std::optional<Account>> FindAccountByName(Connection& connection,
   return account;
 }
 
-Result<uint32_t> CreateAccount(Connection& connection, std::string_view name,
-                               std::string_view password_hash,
-                               int64_t created_at) {
+Result<uint32_t> CreateAccount(Connection& connection,
+                               const std::string_view name,
+                               const std::string_view password_hash,
+                               const int64_t created_at) {
   Statement& statement = connection.statement(StatementId::kInsertAccount);
   if (auto status = statement.Execute(name, password_hash, created_at);
       !status) {
@@ -40,20 +41,21 @@ Result<uint32_t> CreateAccount(Connection& connection, std::string_view name,
   return static_cast<uint32_t>(statement.insert_id());
 }
 
-Status UpdateAccountLastLogin(Connection& connection, uint32_t account_id,
-                              std::string_view ip, int64_t login_at) {
+Status UpdateAccountLastLogin(Connection& connection, const uint32_t account_id,
+                              const std::string_view ip,
+                              const int64_t login_at) {
   return connection.statement(StatementId::kUpdateAccountLastLogin)
       .Execute(ip, login_at, account_id);
 }
 
-Status UpdateAccountGender(Connection& connection, uint32_t account_id,
-                           uint8_t gender) {
+Status UpdateAccountGender(Connection& connection, const uint32_t account_id,
+                           const uint8_t gender) {
   return connection.statement(StatementId::kUpdateAccountGender)
       .Execute(gender, account_id);
 }
 
-Status UpdateAccountPinHash(Connection& connection, uint32_t account_id,
-                            std::string_view pin_hash) {
+Status UpdateAccountPinHash(Connection& connection, const uint32_t account_id,
+                            const std::string_view pin_hash) {
   return connection.statement(StatementId::kUpdateAccountPinHash)
       .Execute(pin_hash, account_id);
 }

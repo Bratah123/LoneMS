@@ -34,7 +34,7 @@ static_assert(kSkillFieldKeys.size() == kSkillFieldCount);
 
 constexpr std::array<std::string_view, 2> kVectorComponents{".x", ".y"};
 
-std::optional<SkillField> FindField(std::string_view key) {
+std::optional<SkillField> FindField(const std::string_view key) {
   for (const auto& [field_key, field] : kSkillFieldKeys) {
     if (field_key == key) {
       return field;
@@ -43,7 +43,7 @@ std::optional<SkillField> FindField(std::string_view key) {
   return std::nullopt;
 }
 
-std::optional<int32_t> ParseId(std::string_view text) {
+std::optional<int32_t> ParseId(const std::string_view text) {
   int32_t value = 0;
   const auto [end, error] =
       std::from_chars(text.data(), text.data() + text.size(), value);
@@ -61,7 +61,7 @@ struct FieldSource {
 
 class EntryBuilder {
  public:
-  EntryBuilder(int32_t skill_id, std::set<std::string>& ignored,
+  EntryBuilder(const int32_t skill_id, std::set<std::string>& ignored,
                SkillInfoStats& stats)
       : skill_id_(skill_id), ignored_(ignored), stats_(stats) {}
 
@@ -85,7 +85,7 @@ class EntryBuilder {
   }
 
   [[nodiscard]] int32_t Value(WzProperty values, const FieldSource& source,
-                              int32_t level) const {
+                              const int32_t level) const {
     const WzProperty value = values[source.key];
     if (!value) {
       return 0;
@@ -117,7 +117,8 @@ class EntryBuilder {
   }
 
  private:
-  void Add(const std::string& lookup_key, std::string key, int component) {
+  void Add(const std::string& lookup_key, std::string key,
+           const int component) {
     const std::optional<SkillField> found = FindField(lookup_key);
     if (!found) {
       if (lookup_key != "maxLevel") {
@@ -212,8 +213,7 @@ SkillInfo SkillInfo::Load(const WzPackage& skill_wz) {
                 ? explicit_levels[static_cast<size_t>(level) - 1]
                 : WzProperty();
         for (const FieldSource& source : fields) {
-          // An explicit level value wins unless it is 0; then the common
-          // formula applies (client rule, see Section 6).
+          // A nonzero explicit level value overrides the common formula.
           int32_t value = builder.Value(explicit_level, source, level);
           if (value == 0 && common) {
             value = builder.Value(common, source, level);
@@ -301,26 +301,27 @@ void SkillInfo::LoadMobSkill(WzProperty mob_skill_img) {
   std::ranges::sort(mob_skills_, {}, &MobSkillEntry::skill_id_);
 }
 
-const MobSkillLevelData* MobSkillEntry::GetLevelData(int32_t level) const {
+const MobSkillLevelData* MobSkillEntry::GetLevelData(
+    const int32_t level) const {
   return level >= 1 && static_cast<size_t>(level) <= levels_.size()
              ? &levels_[static_cast<size_t>(level) - 1]
              : nullptr;
 }
 
-const MobSkillEntry* SkillInfo::GetMobSkill(int32_t skill_id) const {
+const MobSkillEntry* SkillInfo::GetMobSkill(const int32_t skill_id) const {
   const auto found = std::ranges::lower_bound(mob_skills_, skill_id, {},
                                               &MobSkillEntry::skill_id_);
   return found != mob_skills_.end() && found->skill_id_ == skill_id ? &*found
                                                                     : nullptr;
 }
 
-const MobSkillLevelData* SkillInfo::GetMobSkillLevelData(int32_t skill_id,
-                                                         int32_t level) const {
+const MobSkillLevelData* SkillInfo::GetMobSkillLevelData(
+    const int32_t skill_id, const int32_t level) const {
   const MobSkillEntry* entry = GetMobSkill(skill_id);
   return entry != nullptr ? entry->GetLevelData(level) : nullptr;
 }
 
-const SkillEntry* SkillInfo::GetSkill(int32_t skill_id) const {
+const SkillEntry* SkillInfo::GetSkill(const int32_t skill_id) const {
   const auto found =
       std::ranges::lower_bound(entries_, skill_id, {}, &SkillEntry::skill_id_);
   return found != entries_.end() && found->skill_id_ == skill_id ? &*found

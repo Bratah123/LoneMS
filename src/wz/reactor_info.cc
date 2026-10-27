@@ -19,7 +19,7 @@ namespace lonems::wz {
 
 namespace {
 
-std::optional<int32_t> ParseNumber(std::string_view text) {
+std::optional<int32_t> ParseNumber(const std::string_view text) {
   int32_t value = 0;
   const auto [end, error] =
       std::from_chars(text.data(), text.data() + text.size(), value);
@@ -39,8 +39,8 @@ std::span<const T> Slice(const std::vector<T>& values, const Range& range) {
   return std::span(values).subspan(range.offset, range.count);
 }
 
-WzProperty FirstOf(WzProperty parent, std::string_view key,
-                   std::string_view fallback_key) {
+WzProperty FirstOf(WzProperty parent, const std::string_view key,
+                   const std::string_view fallback_key) {
   const WzProperty found = parent[key];
   return found ? found : parent[fallback_key];
 }
@@ -172,7 +172,7 @@ ReactorInfo ReactorInfo::Load(const WzPackage& reactor_wz) {
 }
 
 const ReactorTemplate* ReactorInfo::GetReactorTemplate(
-    int32_t template_id) const {
+    const int32_t template_id) const {
   const auto found = std::ranges::lower_bound(reactors_, template_id, {},
                                               &ReactorTemplate::template_id_);
   return found != reactors_.end() && found->template_id_ == template_id

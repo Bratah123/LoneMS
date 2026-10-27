@@ -602,7 +602,7 @@ struct ItemValue {
   Value value;
 };
 
-// Sorted by field; a field is present when the WZ node exists.
+// Sorted by field. A field is present when the WZ node exists.
 template <typename Field, typename Value>
 class ItemValues {
  public:

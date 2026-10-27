@@ -13,7 +13,7 @@
 
 namespace lonems::world {
 
-World::World(WorldId world_id, uint8_t channel_count)
+World::World(const WorldId world_id, const uint8_t channel_count)
     : world_id_(world_id), name_(WorldName(world_id)) {
   channels_.reserve(channel_count);
   for (uint8_t channel_id = 0; channel_id < channel_count; ++channel_id) {
@@ -23,7 +23,7 @@ World::World(WorldId world_id, uint8_t channel_count)
   }
 }
 
-const Channel* World::GetChannel(uint8_t channel_id) const {
+const Channel* World::GetChannel(const uint8_t channel_id) const {
   return channel_id < channels_.size() ? &channels_[channel_id] : nullptr;
 }
 
@@ -53,7 +53,7 @@ UserLimitWarning World::user_limit_warning() const {
              : UserLimitWarning::kNormal;
 }
 
-// sub_A2E3D0 -> CUIChannelSelect+188; nonzero shows WorldNotice/Populated/%d.
+// sub_A2E3D0 -> CUIChannelSelect+188, nonzero shows WorldNotice/Populated.
 uint8_t World::populate_level() const {
   const int32_t load = load_percent();
   return static_cast<uint8_t>(std::ranges::count_if(

@@ -8,12 +8,12 @@
 
 namespace lonems::game::character {
 
-const InventoryItem* Inventory::Find(int16_t position) const {
+const InventoryItem* Inventory::Find(const int16_t position) const {
   const std::optional<size_t> index = IndexOf(position);
   return index ? &items_[*index] : nullptr;
 }
 
-void Inventory::set_slot_count(uint8_t slot_count) {
+void Inventory::set_slot_count(const uint8_t slot_count) {
   slot_count_ = slot_count;
   bag_.assign(size_t{slot_count} + 1, kEmptySlot);
   sparse_.clear();
@@ -32,7 +32,7 @@ void Inventory::Put(InventoryItem item) {
   Link(position, items_.size() - 1);
 }
 
-bool Inventory::Remove(int16_t position) {
+bool Inventory::Remove(const int16_t position) {
   const std::optional<size_t> index = IndexOf(position);
   if (!index) {
     return false;
@@ -47,7 +47,7 @@ bool Inventory::Remove(int16_t position) {
   return true;
 }
 
-std::optional<size_t> Inventory::IndexOf(int16_t position) const {
+std::optional<size_t> Inventory::IndexOf(const int16_t position) const {
   if (InBag(position)) {
     const uint16_t slot = bag_[static_cast<size_t>(position)];
     return slot != kEmptySlot ? std::optional<size_t>(slot - 1) : std::nullopt;
@@ -59,7 +59,7 @@ std::optional<size_t> Inventory::IndexOf(int16_t position) const {
              : std::nullopt;
 }
 
-void Inventory::Link(int16_t position, size_t index) {
+void Inventory::Link(const int16_t position, const size_t index) {
   if (InBag(position)) {
     bag_[static_cast<size_t>(position)] = static_cast<uint16_t>(index + 1);
     return;
@@ -74,7 +74,7 @@ void Inventory::Link(int16_t position, size_t index) {
                  {.position = position, .index = static_cast<uint16_t>(index)});
 }
 
-void Inventory::Unlink(int16_t position) {
+void Inventory::Unlink(const int16_t position) {
   if (InBag(position)) {
     bag_[static_cast<size_t>(position)] = kEmptySlot;
     return;

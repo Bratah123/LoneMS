@@ -108,10 +108,10 @@ void CharacterStat::Encode(net::OutPacket& packet) const {
   packet.Encode8(static_cast<uint64_t>(exp));
   packet.Encode4(static_cast<uint32_t>(pop));
   packet.Encode4(static_cast<uint32_t>(wp));
-  packet.Encode4(static_cast<uint32_t>(value_204));
+  packet.Encode4(static_cast<uint32_t>(temp_exp));
   packet.Encode4(pos_map);
   packet.Encode1(portal);
-  packet.Encode4(static_cast<uint32_t>(value_258));
+  packet.Encode4(static_cast<uint32_t>(unknown_258));
   packet.Encode2(static_cast<uint16_t>(sub_job));
   if (HasDefFaceAcc(job)) {
     packet.Encode4(static_cast<uint32_t>(def_face_acc));
@@ -176,10 +176,10 @@ void CharacterStat::Decode(net::InPacket& packet) {
   exp = static_cast<int64_t>(packet.Decode8());
   pop = static_cast<int32_t>(packet.Decode4());
   wp = static_cast<int32_t>(packet.Decode4());
-  value_204 = static_cast<int32_t>(packet.Decode4());
+  temp_exp = static_cast<int32_t>(packet.Decode4());
   pos_map = packet.Decode4();
   portal = packet.Decode1();
-  value_258 = static_cast<int32_t>(packet.Decode4());
+  unknown_258 = static_cast<int32_t>(packet.Decode4());
   sub_job = static_cast<int16_t>(packet.Decode2());
   def_face_acc =
       HasDefFaceAcc(job) ? static_cast<int32_t>(packet.Decode4()) : 0;

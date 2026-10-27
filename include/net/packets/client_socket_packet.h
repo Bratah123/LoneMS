@@ -9,9 +9,9 @@ namespace lonems::net::packets::client_socket {
 
 [[nodiscard]] uint32_t PrivateServerAuthKey(uint32_t request);
 
-[[nodiscard]] net::OutPacket PrivateServerAuth(uint32_t request);
+[[nodiscard]] OutPacket PrivateServerAuth(uint32_t request);
 
-[[nodiscard]] net::OutPacket AliveReq();
+[[nodiscard]] OutPacket AliveReq();
 
 }  // namespace lonems::net::packets::client_socket
 

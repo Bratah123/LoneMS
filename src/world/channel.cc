@@ -14,15 +14,15 @@ namespace lonems::world {
 
 namespace {
 
-// UI.wz WorldSelect/channel/chgauge width; ResetInfo draws user_no pixels.
+// UI.wz WorldSelect/channel/chgauge width. ResetInfo draws user_no pixels.
 constexpr int32_t kChannelGaugeWidth = 56;
 // ResetInfo canvas copy treats width 0 as the whole gauge, so 1 is empty.
 constexpr int32_t kEmptyChannelGauge = 1;
 
 }  // namespace
 
-Channel::Channel(WorldId world_id, uint8_t channel_id, std::string name,
-                 uint16_t port)
+Channel::Channel(const WorldId world_id, const uint8_t channel_id,
+                 std::string name, const uint16_t port)
     : world_id_(world_id),
       channel_id_(channel_id),
       name_(std::move(name)),

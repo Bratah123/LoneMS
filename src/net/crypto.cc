@@ -37,11 +37,11 @@ constexpr uint8_t GfMul(uint8_t a, uint8_t b) {
   return product;
 }
 
-constexpr uint8_t Rotl8(uint8_t value, int shift) {
+constexpr uint8_t Rotl8(const uint8_t value, const int shift) {
   return static_cast<uint8_t>((value << shift) | (value >> (8 - shift)));
 }
 
-constexpr uint32_t Rotr32(uint32_t value, int shift) {
+constexpr uint32_t Rotr32(const uint32_t value, const int shift) {
   return (value >> shift) | (value << (32 - shift));
 }
 
@@ -69,7 +69,7 @@ static_assert(MakeSbox()[0x00] == 0x63 && MakeSbox()[0x01] == 0x7C &&
 
 constexpr std::array<uint8_t, 256> kSbox = MakeSbox();
 
-constexpr std::array<uint32_t, 256> MakeTe(int rotation) {
+constexpr std::array<uint32_t, 256> MakeTe(const int rotation) {
   std::array<uint32_t, 256> table{};
   for (int x = 0; x < 256; ++x) {
     const uint8_t s = kSbox[x];
@@ -85,7 +85,7 @@ constexpr std::array<uint32_t, 256> kTe1 = MakeTe(8);
 constexpr std::array<uint32_t, 256> kTe2 = MakeTe(16);
 constexpr std::array<uint32_t, 256> kTe3 = MakeTe(24);
 
-constexpr uint32_t SubWord(uint32_t word) {
+constexpr uint32_t SubWord(const uint32_t word) {
   return (uint32_t{kSbox[word >> 24]} << 24) |
          (uint32_t{kSbox[(word >> 16) & 0xFF]} << 16) |
          (uint32_t{kSbox[(word >> 8) & 0xFF]} << 8) |
@@ -135,15 +135,15 @@ inline uint32_t LoadBigEndian(const uint8_t* bytes) {
          (uint32_t{bytes[2]} << 8) | uint32_t{bytes[3]};
 }
 
-inline void StoreBigEndian(uint8_t* bytes, uint32_t word) {
+inline void StoreBigEndian(uint8_t* bytes, const uint32_t word) {
   bytes[0] = static_cast<uint8_t>(word >> 24);
   bytes[1] = static_cast<uint8_t>(word >> 16);
   bytes[2] = static_cast<uint8_t>(word >> 8);
   bytes[3] = static_cast<uint8_t>(word);
 }
 
-inline uint32_t FinalWord(uint32_t a, uint32_t b, uint32_t c, uint32_t d,
-                          uint32_t round_key) {
+inline uint32_t FinalWord(const uint32_t a, const uint32_t b, const uint32_t c,
+                          const uint32_t d, const uint32_t round_key) {
   return ((uint32_t{kSbox[a >> 24]} << 24) |
           (uint32_t{kSbox[(b >> 16) & 0xFF]} << 16) |
           (uint32_t{kSbox[(c >> 8) & 0xFF]} << 8) | uint32_t{kSbox[d & 0xFF]}) ^
@@ -189,7 +189,7 @@ std::array<uint8_t, kBlockSize> ExpandIv(const Iv& iv) {
 
 // Wizet restarts OFB from the IV every 0x5B0 (then 0x5B4) bytes.
 template <typename SegmentCrypt>
-void CryptSegments(std::span<uint8_t> data, const Iv& iv,
+void CryptSegments(const std::span<uint8_t> data, const Iv& iv,
                    SegmentCrypt segment_crypt) {
   size_t segment =
       data.size() > kLargePacket ? kFirstSegmentLarge : kFirstSegment;
@@ -202,7 +202,7 @@ void CryptSegments(std::span<uint8_t> data, const Iv& iv,
   }
 }
 
-void CryptSegmentPortable(std::span<uint8_t> segment, const Iv& iv) {
+void CryptSegmentPortable(const std::span<uint8_t> segment, const Iv& iv) {
   std::array<uint8_t, kBlockSize> block = ExpandIv(iv);
   for (size_t i = 0; i < segment.size(); ++i) {
     if (i % kBlockSize == 0) {
@@ -212,14 +212,14 @@ void CryptSegmentPortable(std::span<uint8_t> segment, const Iv& iv) {
   }
 }
 
-void CryptPortable(std::span<uint8_t> data, const Iv& iv) {
+void CryptPortable(const std::span<uint8_t> data, const Iv& iv) {
   CryptSegments(data, iv, CryptSegmentPortable);
 }
 
 #ifdef LONEMS_HAS_AES_NI
 
 __attribute__((target("aes,sse2"))) void CryptSegmentAesNi(
-    std::span<uint8_t> segment, const Iv& iv) {
+    const std::span<uint8_t> segment, const Iv& iv) {
   const auto* keys = reinterpret_cast<const __m128i*>(kRoundKeyBytes.data());
   const std::array<uint8_t, kBlockSize> expanded = ExpandIv(iv);
   __m128i state =
@@ -249,7 +249,7 @@ __attribute__((target("aes,sse2"))) void CryptSegmentAesNi(
   }
 }
 
-void CryptAesNi(std::span<uint8_t> data, const Iv& iv) {
+void CryptAesNi(const std::span<uint8_t> data, const Iv& iv) {
   CryptSegments(data, iv, CryptSegmentAesNi);
 }
 
@@ -263,7 +263,7 @@ bool DetectAesNi() noexcept {
 
 #else
 
-void CryptAesNi(std::span<uint8_t> data, const Iv& iv) {
+void CryptAesNi(const std::span<uint8_t> data, const Iv& iv) {
   CryptPortable(data, iv);
 }
 
@@ -300,7 +300,7 @@ constexpr std::array<uint8_t, 256> kShuffle = {
 
 }  // namespace
 
-void AesCipher::Crypt(std::span<uint8_t> data, const Iv& iv) {
+void AesCipher::Crypt(const std::span<uint8_t> data, const Iv& iv) {
   if (kUseAesNi) {
     CryptAesNi(data, iv);
   } else {

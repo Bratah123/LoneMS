@@ -30,7 +30,7 @@ std::array<uint8_t, kSaltLength> MakeSalt() {
 
 }  // namespace
 
-std::string HashPassword(std::string_view password) {
+std::string HashPassword(const std::string_view password) {
   const std::array<uint8_t, kSaltLength> salt = MakeSalt();
   std::string encoded(argon2_encodedlen(kTimeCost, kMemoryCostKib, kParallelism,
                                         kSaltLength, kHashLength, Argon2_id),
@@ -45,7 +45,8 @@ std::string HashPassword(std::string_view password) {
   return encoded;
 }
 
-bool VerifyPassword(std::string_view encoded_hash, std::string_view password) {
+bool VerifyPassword(const std::string_view encoded_hash,
+                    const std::string_view password) {
   if (encoded_hash.empty()) {
     return false;
   }

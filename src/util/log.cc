@@ -108,7 +108,7 @@ bool EnableTerminalColors() {
 #endif
 }
 
-std::string_view LevelTag(LogLevel level, bool colored) {
+std::string_view LevelTag(const LogLevel level, const bool colored) {
   switch (level) {
     case LogLevel::kInfo:
       return colored ? "\x1b[32m[INFO]\x1b[0m" : "[INFO]";
@@ -127,7 +127,7 @@ AsyncLogger& Logger() {
 
 }  // namespace
 
-void WriteLogLine(LogLevel level, std::string_view message) {
+void WriteLogLine(const LogLevel level, const std::string_view message) {
   static const bool colored = EnableTerminalColors();
   const auto now = std::chrono::floor<std::chrono::milliseconds>(
       std::chrono::system_clock::now());
@@ -135,7 +135,7 @@ void WriteLogLine(LogLevel level, std::string_view message) {
       std::format("{:%T} {} {}\n", now, LevelTag(level, colored), message));
 }
 
-std::string HexDump(std::span<const uint8_t> bytes) {
+std::string HexDump(const std::span<const uint8_t> bytes) {
   std::string dump;
   dump.reserve(bytes.size() * 3);
   for (const uint8_t byte : bytes) {

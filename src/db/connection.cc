@@ -72,7 +72,7 @@ DbError StatementError(MYSQL_STMT* statement) {
           .message = mysql_stmt_error(statement)};
 }
 
-DbError BindMismatch(size_t expected, size_t actual) {
+DbError BindMismatch(const size_t expected, const size_t actual) {
   return {.code = kErrorBindMismatch,
           .message = std::format("statement takes {} values, {} were bound",
                                  expected, actual)};
@@ -80,7 +80,7 @@ DbError BindMismatch(size_t expected, size_t actual) {
 
 }  // namespace internal
 
-Status Statement::Prepare(MYSQL* mysql, std::string_view sql) {
+Status Statement::Prepare(MYSQL* mysql, const std::string_view sql) {
   statement_.reset(mysql_stmt_init(mysql));
   if (statement_ == nullptr) {
     return std::unexpected(
@@ -97,7 +97,7 @@ Status Statement::Prepare(MYSQL* mysql, std::string_view sql) {
   return {};
 }
 
-Status Statement::SetArrayBinding(size_t row_size, size_t count) {
+Status Statement::SetArrayBinding(const size_t row_size, const size_t count) {
   const auto array_size = static_cast<unsigned int>(count);
   const size_t bytes_per_row = row_size;
   if (mysql_stmt_attr_set(statement_.get(), STMT_ATTR_ARRAY_SIZE,
@@ -109,7 +109,7 @@ Status Statement::SetArrayBinding(size_t row_size, size_t count) {
   return {};
 }
 
-Connection::Connection(DbConfig config, bool prepare_statements)
+Connection::Connection(DbConfig config, const bool prepare_statements)
     : config_(std::move(config)), prepare_statements_(prepare_statements) {}
 
 Status Connection::Connect() {
@@ -170,7 +170,7 @@ DbError Connection::Error() const {
           .message = mysql_error(mysql_.get())};
 }
 
-Result<Statement> Connection::Prepare(std::string_view sql) {
+Result<Statement> Connection::Prepare(const std::string_view sql) {
   if (mysql_ == nullptr) {
     return std::unexpected(
         DbError{.code = kErrorNotConnected, .message = "not connected"});
@@ -182,7 +182,7 @@ Result<Statement> Connection::Prepare(std::string_view sql) {
   return statement;
 }
 
-Status Connection::ExecuteText(std::string_view sql) {
+Status Connection::ExecuteText(const std::string_view sql) {
   if (mysql_ == nullptr) {
     return std::unexpected(
         DbError{.code = kErrorNotConnected, .message = "not connected"});
@@ -193,7 +193,7 @@ Status Connection::ExecuteText(std::string_view sql) {
   return DrainResults();
 }
 
-Status Connection::ExecuteScript(std::string_view sql) {
+Status Connection::ExecuteScript(const std::string_view sql) {
   if (mysql_ == nullptr) {
     return std::unexpected(
         DbError{.code = kErrorNotConnected, .message = "not connected"});

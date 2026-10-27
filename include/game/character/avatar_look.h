@@ -9,8 +9,7 @@
 
 namespace lonems::game::character {
 
-// AvatarLook_Decode 0x6B5010: anHairEquip / anUnseenEquip hold body parts
-// 0-65 (66 x u32); body part 0 is the hair.
+// AvatarLook_Decode 0x6B5010: 66 body parts per equip array, 0 is the hair.
 inline constexpr size_t kBodyPartCount = 66;
 // AvatarLook +561: DecodeBuffer of 12 bytes, three pet item ids.
 inline constexpr size_t kAvatarPetCount = 3;

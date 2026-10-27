@@ -22,12 +22,12 @@ inline constexpr size_t kMaxClientEnvironmentTextLength = 256;
 struct ClientEnvironment {
   ResolutionMode resolution_mode = ResolutionMode::kOther;
   bool windowed_mode = false;
-  uint8_t unknown_2 = 0;
+  uint8_t constant_one = 0;
   bool windows8 = false;
-  bool gr_flag_149 = false;
+  bool gr_hardware_flag = false;
   uint32_t display_size = 0;
-  bool video_status = false;
-  std::string value_128;
+  bool enabled_shader = false;
+  std::string unused_string_128;
 
   void Decode(net::InPacket& packet);
 

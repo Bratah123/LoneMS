@@ -23,7 +23,7 @@ inline constexpr int64_t kFileTimeTicksPerMilli = 10000;
   return (file_time - kFileTimeAtUnixEpoch) / kFileTimeTicksPerMilli;
 }
 
-// Unix millis 0 means unset; the client's unset date differs per field.
+// Unix millis 0 means unset. The client's unset date differs per field.
 [[nodiscard]] constexpr int64_t ToFileTime(int64_t unix_millis,
                                            int64_t unset_file_time = 0) {
   return unix_millis == 0 ? unset_file_time : UnixMillisToFileTime(unix_millis);

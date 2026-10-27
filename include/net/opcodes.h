@@ -69,6 +69,8 @@ enum class Client : int32_t {
   kSelectWorld = 70,
   // CLogin_SendSelectCharPacket 0x9DA9B0
   kSelectCharacter = 72,
+  // Live client on character creation; KMST CP_CreateNewCharacter layout
+  kCreateNewCharacter = 73,
   // CLogin_Update 0x9E1BC0
   kSelectCharacterWithSPW = 75,
   // CClientSocket_OnCheckAliveAck 0x612C70
@@ -79,8 +81,8 @@ enum class Client : int32_t {
   kNmcoLoginAuthFailed = 79,
   // sub_9D0CA0 0x9D0CA0
   kUnknown80 = 80,
-  // CLogin_SendNewCharPacket 0x9D51A0
-  kCreateNewCharacter = 81,
+  // CLogin_SendNewCharPacket 0x9D51A0; the live client sends 73 instead
+  kUnknown81 = 81,
   // CLogin::SendChangeSPWRequest 0x9D5390
   kChangeSPWRequest = 82,
   // sub_5DAAB0 0x5DAAB0
@@ -1026,20 +1028,20 @@ enum class Client : int32_t {
   kUnknown635 = 635,
   // BeautyAlbum_SendRefreshRequest 0xE06310
   kBeautyAlbumRequest = 636,
-  // sub_AE6B20 0xAE6B20
-  kUnknownMob641 = 641,
-  // sub_AB69E0 0xAB69E0
-  kUnknown642 = 642,
-  // sub_AB8FE0 0xAB8FE0
-  kUnknown643 = 643,
+  // CMob::GenerateMovePath 0xAE6B20
+  kMobMove = 641,
+  // CMob::ApplyControl 0xAB69E0
+  kMobApplyCtrl = 642,
+  // CMob::SendDropPickUpRequest 0xAB8FE0
+  kMobDropPickUpRequest = 643,
   // sub_A958C0 0xA958C0
-  kUnknown644 = 644,
+  kMobHitByObstacle = 644,
   // sub_A958C0 0xA958C0
-  kUnknown645 = 645,
-  // sub_AB6B70 0xAB6B70
-  kUnknown646 = 646,
-  // sub_AB6EA0 0xAB6EA0
-  kUnknown647 = 647,
+  kMobHitByMob = 645,
+  // CMob::TryFirstSelfDestruction 0xAB6B70
+  kMobSelfDestruct = 646,
+  // CMob::TrySelfDestructionCollisionGroup 0xAB6EA0
+  kMobSelfDestructCollisionGroup = 647,
   // sub_A94860 0xA94860
   kMobAttackMob = 648,
   // MobDelaySkill::UpdateSequenceMode 0xACC4F0
@@ -1949,8 +1951,8 @@ enum class Server : int32_t {
   kCheckProcessResult = 272,
   // CWvsContext::OnCompleteNpcSpeechSuccess 0x165D450
   kCompleteNpcSpeechSuccess = 273,
-  // sub_167B070 0x167B070
-  kUnknownWvs274 = 274,
+  // CWvsContext::OnQuestClearEligiblePrompt 0x167B070
+  kQuestClearEligiblePrompt = 274,
   // CWvsContext::OnSetGachaponFeverTimeInfo 0x16EC940
   kSetGachaponFeverTime = 275,
   // CWvsContext::OnAvatarMegaphoneRes 0x16E3570
@@ -2095,8 +2097,8 @@ enum class Server : int32_t {
   kUnknownWvs349 = 349,
   // CWvsContext::OnQuestRecordPairUpdate 0x17125D0
   kQuestRecordPairUpdate = 350,
-  // sub_16D8400 0x16D8400
-  kUnknownWvs351 = 351,
+  // CWvsContext::OnBohabManagerCharacterDataResult 0x16D8400
+  kBohabManagerCharacterDataResult = 351,
   // CWvsContext_OnMagicWheelResult 0x1676BC0
   kMagicWheelResult = 352,
   // CWvsContext_OnRewardResult 0x16EE3B0

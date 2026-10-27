@@ -53,12 +53,13 @@ struct CacheHeader {
 
 static_assert(sizeof(CacheHeader) == 32);
 
-constexpr uint32_t PackChildCountAndType(uint32_t count, WzNodeType type) {
+constexpr uint32_t PackChildCountAndType(const uint32_t count,
+                                         const WzNodeType type) {
   return (count & kChildCountMask) |
          (static_cast<uint32_t>(type) << kTypeShift);
 }
 
-constexpr int64_t PackVector(int32_t x, int32_t y) {
+constexpr int64_t PackVector(const int32_t x, const int32_t y) {
   return static_cast<int64_t>(
       (static_cast<uint64_t>(static_cast<uint32_t>(y)) << 32) |
       static_cast<uint32_t>(x));
@@ -66,12 +67,12 @@ constexpr int64_t PackVector(int32_t x, int32_t y) {
 
 class Fnv1a {
  public:
-  void Add(std::string_view bytes) {
+  void Add(const std::string_view bytes) {
     for (const char byte : bytes) {
       hash_ = (hash_ ^ static_cast<uint8_t>(byte)) * 0x100000001B3ULL;
     }
   }
-  void Add(uint64_t value) {
+  void Add(const uint64_t value) {
     std::array<char, sizeof(value)> bytes{};
     std::memcpy(bytes.data(), &value, sizeof(value));
     Add(std::string_view(bytes.data(), bytes.size()));
@@ -95,8 +96,7 @@ std::string Utf8(const fs::path& path) {
 }
 
 #ifdef _WIN32
-// One FindFirstFileExW pass returns every file's size and 100 ns write time;
-// per-file stat calls made the change check take seconds on Character.wz.
+// One FindFirstFileExW pass: per-file stat took seconds on Character.wz.
 void Walk(const fs::path& directory, const std::string& prefix,
           std::vector<SourceFile>& files) {
   WIN32_FIND_DATAW data{};
@@ -170,7 +170,7 @@ std::string ReadFile(const fs::path& path) {
   return contents;
 }
 
-void AppendUtf8(std::string& out, uint32_t code_point) {
+void AppendUtf8(std::string& out, const uint32_t code_point) {
   if (code_point < 0x80) {
     out += static_cast<char>(code_point);
   } else if (code_point < 0x800) {
@@ -190,7 +190,7 @@ void AppendUtf8(std::string& out, uint32_t code_point) {
 
 // The dump writes one raw '&' (Map.wz/Obj/Tdungeon3.img "B&G"), so an '&'
 // that does not start a known entity is kept as a literal character.
-bool DecodeEntities(std::string_view raw, std::string& out) {
+bool DecodeEntities(const std::string_view raw, std::string& out) {
   out.clear();
   for (size_t i = 0; i < raw.size(); ++i) {
     if (raw[i] != '&') {
@@ -243,7 +243,7 @@ struct Attributes {
 };
 
 template <typename T>
-bool ParseNumber(std::string_view text, T& out) {
+bool ParseNumber(const std::string_view text, T& out) {
   const auto [ptr, error] =
       std::from_chars(text.data(), text.data() + text.size(), out);
   return error == std::errc{} && ptr == text.data() + text.size();
@@ -251,7 +251,7 @@ bool ParseNumber(std::string_view text, T& out) {
 
 class Baker {
  public:
-  explicit Baker(std::string_view package_name) {
+  explicit Baker(const std::string_view package_name) {
     strings_.append(4, '\0');
     nodes_.push_back(
         {.name = Intern(package_name), .type = WzNodeType::kDirectory});
@@ -267,7 +267,8 @@ class Baker {
     Parse(contents, directory, file.path);
   }
 
-  [[nodiscard]] std::vector<uint64_t> Serialize(uint64_t fingerprint) const {
+  [[nodiscard]] std::vector<uint64_t> Serialize(
+      const uint64_t fingerprint) const {
     std::vector<uint32_t> order;
     order.reserve(nodes_.size());
     std::vector<WzRawNode> raw(nodes_.size());
@@ -325,7 +326,7 @@ class Baker {
     uint32_t child_count = 0;
   };
 
-  uint32_t Intern(std::string_view text) {
+  uint32_t Intern(const std::string_view text) {
     if (const auto found = interned_.find(std::string(text));
         found != interned_.end()) {
       return found->second;
@@ -338,8 +339,8 @@ class Baker {
     return offset;
   }
 
-  uint32_t AddChild(uint32_t parent, uint32_t name, WzNodeType type,
-                    int64_t value) {
+  uint32_t AddChild(const uint32_t parent, const uint32_t name,
+                    const WzNodeType type, const int64_t value) {
     const auto index = static_cast<uint32_t>(nodes_.size());
     nodes_.push_back({.name = name, .type = type, .value = value});
     TempNode& parent_node = nodes_[parent];
@@ -374,9 +375,9 @@ class Baker {
     return index;
   }
 
-  // Streams one dumped .img.xml into the tree; every element and attribute the
-  // dump uses is kept, so the cache is a lossless copy of the XML.
-  void Parse(std::string_view xml, uint32_t directory, const fs::path& path) {
+  // Streams one .img.xml into the tree, keeping every element and attribute.
+  void Parse(const std::string_view xml, const uint32_t directory,
+             const fs::path& path) {
     const char* cursor = xml.data();
     const char* const end = xml.data() + xml.size();
     std::vector<uint32_t> open;
@@ -634,7 +635,8 @@ class WzPackageLoader {
 
   // Written to .tmp and renamed, so a crash never leaves a partial cache.
   static void WriteCache(const fs::path& path,
-                         const std::vector<uint64_t>& storage, size_t bytes) {
+                         const std::vector<uint64_t>& storage,
+                         const size_t bytes) {
     fs::create_directories(path.parent_path());
     fs::path temporary = path;
     temporary += ".tmp";
@@ -657,7 +659,7 @@ class WzPackageLoader {
   }
 
   static WzPackage Open(const fs::path& source_dir, const fs::path& cache_dir,
-                        std::string_view name) {
+                        const std::string_view name) {
     WzPackage package;
     package.name_ = name;
     const fs::path source = source_dir / name;
@@ -699,11 +701,11 @@ class WzPackageLoader {
 };
 
 WzPackage WzPackage::Open(const fs::path& source_dir, const fs::path& cache_dir,
-                          std::string_view name) {
+                          const std::string_view name) {
   return WzPackageLoader::Open(source_dir, cache_dir, name);
 }
 
-std::string_view WzPackage::string(uint32_t offset) const {
+std::string_view WzPackage::string(const uint32_t offset) const {
   uint32_t length = 0;
   std::memcpy(&length, strings_ + offset, sizeof(length));
   return {strings_ + offset + sizeof(length), length};
@@ -725,7 +727,7 @@ uint32_t WzProperty::child_count() const {
   return valid() ? raw().child_count_and_type & kChildCountMask : 0;
 }
 
-WzProperty WzProperty::child(uint32_t position) const {
+WzProperty WzProperty::child(const uint32_t position) const {
   if (position >= child_count()) {
     return {};
   }
@@ -764,7 +766,7 @@ WzProperty WzProperty::Resolve(std::string_view path) const {
   return current;
 }
 
-int64_t WzProperty::GetLong(int64_t fallback) const {
+int64_t WzProperty::GetLong(const int64_t fallback) const {
   switch (type()) {
     case WzNodeType::kInt:
       return raw().value;
@@ -779,11 +781,11 @@ int64_t WzProperty::GetLong(int64_t fallback) const {
   }
 }
 
-int32_t WzProperty::GetInt(int32_t fallback) const {
+int32_t WzProperty::GetInt(const int32_t fallback) const {
   return static_cast<int32_t>(GetLong(fallback));
 }
 
-double WzProperty::GetDouble(double fallback) const {
+double WzProperty::GetDouble(const double fallback) const {
   switch (type()) {
     case WzNodeType::kInt:
       return static_cast<double>(raw().value);
@@ -798,7 +800,7 @@ double WzProperty::GetDouble(double fallback) const {
   }
 }
 
-std::string_view WzProperty::GetString(std::string_view fallback) const {
+std::string_view WzProperty::GetString(const std::string_view fallback) const {
   const WzNodeType node_type = type();
   if (node_type != WzNodeType::kString && node_type != WzNodeType::kUol) {
     return fallback;

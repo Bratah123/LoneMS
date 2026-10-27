@@ -34,7 +34,7 @@ namespace {
 const GameData* g_game_data = nullptr;
 
 std::filesystem::path EnvironmentPathOr(const char* name,
-                                        std::string_view fallback) {
+                                        const std::string_view fallback) {
   const char* value = std::getenv(name);
   return value != nullptr ? std::filesystem::path(value)
                           : std::filesystem::path(fallback);
@@ -65,7 +65,7 @@ std::vector<std::string> PackageNames(const WzConfig& config) {
   return {names.begin(), names.end()};
 }
 
-WzPackage OpenPackage(const WzConfig& config, std::string_view name) {
+WzPackage OpenPackage(const WzConfig& config, const std::string_view name) {
   const auto start = std::chrono::steady_clock::now();
   WzPackage package =
       WzPackage::Open(config.source_dir, config.cache_dir, name);
@@ -126,7 +126,7 @@ std::vector<std::unique_ptr<WzPackage>> OpenAllPackages(
 
 const WzPackage& RequirePackage(
     const std::vector<std::unique_ptr<WzPackage>>& packages,
-    std::string_view name) {
+    const std::string_view name) {
   const auto found = std::ranges::find_if(
       packages, [&](const auto& package) { return package->name() == name; });
   if (found == packages.end()) {
@@ -243,7 +243,7 @@ GameData::GameData(const WzConfig& config)
   g_game_data = this;
 }
 
-const WzPackage* GameData::package(std::string_view name) const {
+const WzPackage* GameData::package(const std::string_view name) const {
   const auto found = std::ranges::find_if(
       packages_, [&](const auto& package) { return package->name() == name; });
   return found != packages_.end() ? found->get() : nullptr;

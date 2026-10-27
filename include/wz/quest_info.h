@@ -235,7 +235,7 @@ struct QuestStringField {
   std::string_view value;
 };
 
-// Only the scalar fields an entry sets; every other field reads as 0 or "".
+// Only the scalar fields an entry sets. Any other field reads as 0 or "".
 struct QuestFields {
   std::span<const QuestIntField> ints;
   std::span<const QuestStringField> strings;

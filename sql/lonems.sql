@@ -1,4 +1,4 @@
--- LoneMS schema for MariaDB. Run once as root; changes to an existing database go in sql/migrations/.
+-- LoneMS schema for MariaDB. Run once as root.
 
 SET NAMES utf8mb4;
 
@@ -15,7 +15,7 @@ CREATE TABLE schema_version (
   CONSTRAINT schema_version_single_row CHECK (id = 1)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
-INSERT INTO schema_version (id, version) VALUES (1, 7);
+INSERT INTO schema_version (id, version) VALUES (1, 9);
 
 CREATE TABLE accounts (
   id INT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -31,7 +31,7 @@ CREATE TABLE accounts (
   purchase_exp TINYINT UNSIGNED NOT NULL DEFAULT 0,
   reg_stat_id TINYINT UNSIGNED NOT NULL DEFAULT 0,
   use_day INT NOT NULL DEFAULT 0,
-  login_flag_1340 TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  is_begining_user TINYINT UNSIGNED NOT NULL DEFAULT 0,
   character_slots TINYINT UNSIGNED NOT NULL DEFAULT 4,
   buy_char_count INT NOT NULL DEFAULT 0,
   rename_count TINYINT UNSIGNED NOT NULL DEFAULT 0,
@@ -80,10 +80,10 @@ CREATE TABLE characters (
   pop INT NOT NULL DEFAULT 0,
   money BIGINT NOT NULL DEFAULT 0,
   wp INT NOT NULL DEFAULT 0,
-  value_204 INT NOT NULL DEFAULT 0,
+  temp_exp INT NOT NULL DEFAULT 0,
   field_id INT UNSIGNED NOT NULL DEFAULT 0,
   portal TINYINT UNSIGNED NOT NULL DEFAULT 0,
-  value_258 INT NOT NULL DEFAULT 0,
+  unknown_258 INT NOT NULL DEFAULT 0,
   sub_job SMALLINT NOT NULL DEFAULT 0,
   def_face_acc INT NOT NULL DEFAULT 0,
   fatigue TINYINT UNSIGNED NOT NULL DEFAULT 0,
@@ -283,13 +283,13 @@ CREATE TABLE character_data_ex (
   top_cygnus_character VARCHAR(13) NOT NULL DEFAULT '',
   parent_character VARCHAR(13) NOT NULL DEFAULT '',
   combat_orders TINYINT UNSIGNED NOT NULL DEFAULT 0,
-  value_2142 TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  skill_level_bonus TINYINT UNSIGNED NOT NULL DEFAULT 0,
   pet_active_skill_cool_time1 INT NOT NULL DEFAULT 0,
   pet_active_skill_cool_time2 INT NOT NULL DEFAULT 0,
   pet_active_skill_cool_time3 INT NOT NULL DEFAULT 0,
   equip_ext_expire BIGINT NOT NULL DEFAULT 0,
   monster_book_cover_id INT NOT NULL DEFAULT 0,
-  value_3003 INT NOT NULL DEFAULT 0,
+  monster_book_selected_set_id INT NOT NULL DEFAULT 0,
   honor_level INT NOT NULL DEFAULT 0,
   honor_exp INT NOT NULL DEFAULT 0,
   return_effect_used_item_id INT NOT NULL DEFAULT 0,
@@ -297,7 +297,7 @@ CREATE TABLE character_data_ex (
   memorial_cube_equip_position INT NOT NULL DEFAULT 0,
   farm_online TINYINT UNSIGNED NOT NULL DEFAULT 0,
   monster_life_invite_reward_grade TINYINT UNSIGNED NOT NULL DEFAULT 0,
-  value_3832 TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  unknown_3832 TINYINT UNSIGNED NOT NULL DEFAULT 0,
   monster_battle_ladder_user TINYINT UNSIGNED NOT NULL DEFAULT 0,
   wild_hunter_riding_type TINYINT UNSIGNED NOT NULL DEFAULT 0,
   wild_hunter_captured_mob_index TINYINT UNSIGNED NOT NULL DEFAULT 0,
@@ -332,11 +332,11 @@ CREATE TABLE character_data_ex (
   dress_up_mix_base_hair_color INT NOT NULL DEFAULT 0,
   dress_up_mix_add_hair_color INT NOT NULL DEFAULT 0,
   dress_up_mix_hair_base_prob INT NOT NULL DEFAULT 0,
-  record_3672_value0 INT NOT NULL DEFAULT 0,
-  record_3672_value1 INT NOT NULL DEFAULT 0,
-  record_3672_time BIGINT NOT NULL DEFAULT 0,
-  record_3672_text VARCHAR(255) NOT NULL DEFAULT '',
-  record_3672_value4 INT NOT NULL DEFAULT 0,
+  basic_eff_on INT NOT NULL DEFAULT 0,
+  basic_eff_serial INT NOT NULL DEFAULT 0,
+  basic_eff_time BIGINT NOT NULL DEFAULT 0,
+  basic_eff_name VARCHAR(255) NOT NULL DEFAULT '',
+  damage_skin_id INT NOT NULL DEFAULT 0,
   farm_name VARCHAR(13) NOT NULL DEFAULT '',
   farm_point INT NOT NULL DEFAULT 0,
   farm_level INT NOT NULL DEFAULT 0,
@@ -353,34 +353,34 @@ CREATE TABLE character_data_ex (
   like_point_inc_at BIGINT NOT NULL DEFAULT 0,
   like_point_season INT NOT NULL DEFAULT 0,
   voyage_has_vessel TINYINT UNSIGNED NOT NULL DEFAULT 0,
-  voyage_vessel_value0 TINYINT UNSIGNED NOT NULL DEFAULT 0,
-  voyage_vessel_value1 INT UNSIGNED NOT NULL DEFAULT 0,
-  voyage_vessel_value2 INT UNSIGNED NOT NULL DEFAULT 0,
-  voyage_vessel_value3 INT UNSIGNED NOT NULL DEFAULT 0,
-  voyage_vessel_time BIGINT NOT NULL DEFAULT 0,
-  info_555_value0 INT NOT NULL DEFAULT 0,
-  info_555_value1 INT NOT NULL DEFAULT 0,
-  info_555_value2 INT NOT NULL DEFAULT 0,
-  info_555_value3 INT NOT NULL DEFAULT 0,
-  info_555_value4 INT NOT NULL DEFAULT 0,
-  info_555_value5 INT NOT NULL DEFAULT 0,
-  info_555_value6 INT NOT NULL DEFAULT 0,
-  info_555_value7 INT NOT NULL DEFAULT 0,
-  info_555_value8 INT NOT NULL DEFAULT 0,
-  info_555_value9 INT NOT NULL DEFAULT 0,
-  info_555_value10 INT NOT NULL DEFAULT 0,
-  info_555_value11 INT NOT NULL DEFAULT 0,
-  info_555_value12 INT NOT NULL DEFAULT 0,
-  info_555_value13 INT NOT NULL DEFAULT 0,
-  info_555_value14 INT NOT NULL DEFAULT 0,
-  info_555_time BIGINT NOT NULL DEFAULT 0,
-  info_555_flag TINYINT UNSIGNED NOT NULL DEFAULT 0,
-  info_555_trailing_value TINYINT UNSIGNED NOT NULL DEFAULT 0,
-  runner_character_id INT UNSIGNED NOT NULL DEFAULT 0,
-  runner_last_score INT NOT NULL DEFAULT 0,
-  runner_highscore INT NOT NULL DEFAULT 0,
-  runner_point INT NOT NULL DEFAULT 0,
-  runner_tail VARBINARY(32) NOT NULL DEFAULT '',
+  voyage_vessel_rank TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  voyage_vessel_level INT UNSIGNED NOT NULL DEFAULT 0,
+  voyage_vessel_exp INT UNSIGNED NOT NULL DEFAULT 0,
+  voyage_vessel_energy INT UNSIGNED NOT NULL DEFAULT 0,
+  voyage_vessel_unknown_time BIGINT NOT NULL DEFAULT 0,
+  core_aura_unknown_value0 INT NOT NULL DEFAULT 0,
+  core_aura_unknown_value1 INT NOT NULL DEFAULT 0,
+  core_aura_unknown_value2 INT NOT NULL DEFAULT 0,
+  core_aura_level INT NOT NULL DEFAULT 0,
+  core_aura_unknown_value4 INT NOT NULL DEFAULT 0,
+  core_aura_pad INT NOT NULL DEFAULT 0,
+  core_aura_dex INT NOT NULL DEFAULT 0,
+  core_aura_luk INT NOT NULL DEFAULT 0,
+  core_aura_mad INT NOT NULL DEFAULT 0,
+  core_aura_int INT NOT NULL DEFAULT 0,
+  core_aura_str INT NOT NULL DEFAULT 0,
+  core_aura_unknown_value11 INT NOT NULL DEFAULT 0,
+  core_aura_stat_max INT NOT NULL DEFAULT 0,
+  core_aura_unknown_value13 INT NOT NULL DEFAULT 0,
+  core_aura_unknown_value14 INT NOT NULL DEFAULT 0,
+  core_aura_date_expire BIGINT NOT NULL DEFAULT 0,
+  core_aura_expire_extended TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  core_aura_show_remain_time TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  red_leaf_unknown_value0 INT UNSIGNED NOT NULL DEFAULT 0,
+  red_leaf_unknown_value1 INT NOT NULL DEFAULT 0,
+  red_leaf_count INT NOT NULL DEFAULT 0,
+  red_leaf_unknown_value3 INT NOT NULL DEFAULT 0,
+  red_leaf_entries VARBINARY(32) NOT NULL DEFAULT '',
   PRIMARY KEY (character_id),
   CONSTRAINT character_data_ex_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
@@ -411,17 +411,17 @@ CREATE TABLE exp_consume_items (
   CONSTRAINT exp_consume_items_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
-CREATE TABLE exp_consume_records (
+CREATE TABLE potion_pots (
   character_id INT UNSIGNED NOT NULL,
-  value0 INT NOT NULL DEFAULT 0,
+  unknown_value0 INT NOT NULL DEFAULT 0,
   record_key INT NOT NULL DEFAULT 0,
-  value2 INT NOT NULL DEFAULT 0,
-  value3 INT NOT NULL DEFAULT 0,
-  value4 INT NOT NULL DEFAULT 0,
-  time0 BIGINT NOT NULL DEFAULT 0,
-  time1 BIGINT NOT NULL DEFAULT 0,
+  max_value INT NOT NULL DEFAULT 0,
+  hp INT NOT NULL DEFAULT 0,
+  mp INT NOT NULL DEFAULT 0,
+  unknown_date_20 BIGINT NOT NULL DEFAULT 0,
+  date_expire BIGINT NOT NULL DEFAULT 0,
   PRIMARY KEY (character_id, record_key),
-  CONSTRAINT exp_consume_records_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE
+  CONSTRAINT potion_pots_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 CREATE TABLE monster_battle_mobs (
@@ -580,45 +580,45 @@ CREATE TABLE monster_book_cards (
   CONSTRAINT monster_book_cards_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
-CREATE TABLE monster_book_card_ids (
+CREATE TABLE monster_book_activated_sets (
   character_id INT UNSIGNED NOT NULL,
-  card_id SMALLINT UNSIGNED NOT NULL DEFAULT 0,
-  PRIMARY KEY (character_id, card_id),
-  CONSTRAINT monster_book_card_ids_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE
+  set_id SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+  PRIMARY KEY (character_id, set_id),
+  CONSTRAINT monster_book_activated_sets_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
-CREATE TABLE monster_book_records (
+CREATE TABLE familiars (
   character_id INT UNSIGNED NOT NULL,
-  value0 INT UNSIGNED NOT NULL DEFAULT 0,
-  record_key INT UNSIGNED NOT NULL DEFAULT 0,
+  unknown_value0 INT UNSIGNED NOT NULL DEFAULT 0,
+  familiar_id INT UNSIGNED NOT NULL DEFAULT 0,
   name VARCHAR(13) NOT NULL DEFAULT '',
-  value3 TINYINT UNSIGNED NOT NULL DEFAULT 0,
-  value4 SMALLINT UNSIGNED NOT NULL DEFAULT 0,
-  value5 INT UNSIGNED NOT NULL DEFAULT 0,
-  time0 BIGINT NOT NULL DEFAULT 0,
-  time1 BIGINT NOT NULL DEFAULT 0,
-  time2 BIGINT NOT NULL DEFAULT 0,
-  value9 SMALLINT UNSIGNED NOT NULL DEFAULT 0,
-  PRIMARY KEY (character_id, record_key),
-  CONSTRAINT monster_book_records_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE
+  unknown_flag_21 TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  max_vitality SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+  fatigue INT UNSIGNED NOT NULL DEFAULT 0,
+  last_inc_date BIGINT NOT NULL DEFAULT 0,
+  unknown_date_36 BIGINT NOT NULL DEFAULT 0,
+  date_expire BIGINT NOT NULL DEFAULT 0,
+  vitality SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+  PRIMARY KEY (character_id, familiar_id),
+  CONSTRAINT familiars_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
-CREATE TABLE delivery_records (
+CREATE TABLE new_year_card_records (
   character_id INT UNSIGNED NOT NULL,
   seq SMALLINT UNSIGNED NOT NULL DEFAULT 0,
-  delivery_id INT UNSIGNED NOT NULL DEFAULT 0,
-  value1 INT UNSIGNED NOT NULL DEFAULT 0,
+  sn INT UNSIGNED NOT NULL DEFAULT 0,
+  sender_id INT UNSIGNED NOT NULL DEFAULT 0,
   sender_name VARCHAR(13) NOT NULL DEFAULT '',
-  sender_flag TINYINT UNSIGNED NOT NULL DEFAULT 0,
-  sent_at BIGINT NOT NULL DEFAULT 0,
-  value5 INT UNSIGNED NOT NULL DEFAULT 0,
-  receiver_name VARCHAR(13) NOT NULL DEFAULT '',
-  receiver_flag TINYINT UNSIGNED NOT NULL DEFAULT 0,
-  delivered TINYINT UNSIGNED NOT NULL DEFAULT 0,
-  delivered_at BIGINT NOT NULL DEFAULT 0,
-  message VARCHAR(121) NOT NULL DEFAULT '',
+  sender_discard TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  date_sent BIGINT NOT NULL DEFAULT 0,
+  target_id INT UNSIGNED NOT NULL DEFAULT 0,
+  target_name VARCHAR(13) NOT NULL DEFAULT '',
+  target_discard TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  target_received TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  date_received BIGINT NOT NULL DEFAULT 0,
+  content VARCHAR(121) NOT NULL DEFAULT '',
   PRIMARY KEY (character_id, seq),
-  CONSTRAINT delivery_records_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE
+  CONSTRAINT new_year_card_records_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 CREATE TABLE journal_avatars (
@@ -741,8 +741,8 @@ CREATE TABLE voyage_licenses (
   character_id INT UNSIGNED NOT NULL,
   seq SMALLINT UNSIGNED NOT NULL DEFAULT 0,
   destination TINYINT UNSIGNED NOT NULL DEFAULT 0,
-  value1 INT UNSIGNED NOT NULL DEFAULT 0,
-  value2 INT UNSIGNED NOT NULL DEFAULT 0,
+  voyage_count INT UNSIGNED NOT NULL DEFAULT 0,
+  unknown_value2 INT UNSIGNED NOT NULL DEFAULT 0,
   PRIMARY KEY (character_id, seq),
   CONSTRAINT voyage_licenses_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
@@ -750,33 +750,33 @@ CREATE TABLE voyage_licenses (
 CREATE TABLE voyage_records (
   character_id INT UNSIGNED NOT NULL,
   seq SMALLINT UNSIGNED NOT NULL DEFAULT 0,
-  value0 INT UNSIGNED NOT NULL DEFAULT 0,
+  item_id INT UNSIGNED NOT NULL DEFAULT 0,
   count INT UNSIGNED NOT NULL DEFAULT 0,
   recorded_at BIGINT NOT NULL DEFAULT 0,
   PRIMARY KEY (character_id, seq),
   CONSTRAINT voyage_records_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
-CREATE TABLE short_records_3836 (
+CREATE TABLE level_up_present_coins (
   character_id INT UNSIGNED NOT NULL,
   record_key SMALLINT UNSIGNED NOT NULL DEFAULT 0,
   value SMALLINT UNSIGNED NOT NULL DEFAULT 0,
   PRIMARY KEY (character_id, record_key),
-  CONSTRAINT short_records_3836_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE
+  CONSTRAINT level_up_present_coins_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
-CREATE TABLE int_records_3836 (
+CREATE TABLE level_up_present_gifts (
   character_id INT UNSIGNED NOT NULL,
   record_key SMALLINT UNSIGNED NOT NULL DEFAULT 0,
   value INT UNSIGNED NOT NULL DEFAULT 0,
   PRIMARY KEY (character_id, record_key),
-  CONSTRAINT int_records_3836_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE
+  CONSTRAINT level_up_present_gifts_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
-CREATE TABLE short_records_3551 (
+CREATE TABLE unknown_short_map_3551 (
   character_id INT UNSIGNED NOT NULL,
   record_key SMALLINT UNSIGNED NOT NULL DEFAULT 0,
   value SMALLINT UNSIGNED NOT NULL DEFAULT 0,
   PRIMARY KEY (character_id, record_key),
-  CONSTRAINT short_records_3551_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE
+  CONSTRAINT unknown_short_map_3551_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;

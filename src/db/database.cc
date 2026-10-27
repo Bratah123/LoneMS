@@ -44,7 +44,7 @@ Result<uint32_t> SelectSchemaVersion(Connection& connection) {
 
 }  // namespace
 
-Database::Database(const DbConfig& config, size_t connection_count)
+Database::Database(const DbConfig& config, const size_t connection_count)
     : pool_("Database", connection_count) {
   InitClientLibrary();
   connections_.reserve(pool_.size());
