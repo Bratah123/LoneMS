@@ -242,10 +242,9 @@ size_t Field::DropRewards(const wz::MobTemplate& mob, const int16_t x,
       return;
     }
     for (const uint32_t killer : killers) {
-      const user::User* user = user_pool_.Find(killer);
-      if (user != nullptr &&
-          quest::GetQuestState(user->character_data(), quest_id) ==
-              quest::QuestState::kPerform) {
+      if (const user::User* user = user_pool_.Find(killer); user != nullptr &&
+                                                            quest::GetQuestState(user->character_data(), quest_id) ==
+                                                            quest::QuestState::kPerform) {
         quests[quest_count++] = quest_id;
         return;
       }
@@ -386,7 +385,7 @@ void Field::OnDropPickUp(user::User& user, const DropPickUpRequest& request,
 
 void Field::OnUserMove(user::User& user,
                        const std::span<const uint8_t> raw_path,
-                       const MovePath& path) {
+                       const MovePath& path) const {
   if (const MovePathElem* last = path.LastPositioned(); last != nullptr) {
     user.OnMove(user::FieldPosition{.x = last->x,
                                     .y = last->y,
@@ -456,7 +455,7 @@ void Field::OnNpcMove(const user::User& controller,
 }
 
 void Field::OnUserEmotion(const user::User& user, const int32_t emotion,
-                          const int32_t duration, const bool by_item_option) {
+                          const int32_t duration, const bool by_item_option) const {
   user_pool_.Broadcast(
       net::packets::user_pool::UserEmotion(user.character_id(), emotion,
                                            duration, by_item_option),

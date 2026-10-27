@@ -116,14 +116,14 @@ class Field {
   void Update(FieldClock::time_point now);
 
   void OnUserMove(user::User& user, std::span<const uint8_t> raw_path,
-                  const MovePath& path);
+                  const MovePath& path) const;
   void OnMobMove(const user::User& controller, const MobMoveRequest& request,
                  bool next_attack_possible);
   // Relays LP 820 to every user who sees the NPC, the controller included
   void OnNpcMove(const user::User& controller, const NpcMoveRequest& request);
   // LP 539 to every other user of the field
   void OnUserEmotion(const user::User& user, int32_t emotion, int32_t duration,
-                     bool by_item_option);
+                     bool by_item_option) const;
   // CP 245: moves the user to the target portal. False when refused
   [[nodiscard]] bool OnUserPortalTeleport(user::User& user,
                                           const PortalTeleportRequest& request);
