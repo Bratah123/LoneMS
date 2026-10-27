@@ -84,27 +84,27 @@ struct RaceSelectOrder {
 };
 
 // False locks the race on race select and refuses its CP 73
-inline constexpr bool kEnableResistance = true;
+inline constexpr bool kEnableResistance = false;
 inline constexpr bool kEnableExplorer = true;
-inline constexpr bool kEnableCygnus = true;
-inline constexpr bool kEnableAran = true;
-inline constexpr bool kEnableEvan = true;
-inline constexpr bool kEnableMercedes = true;
-inline constexpr bool kEnableDemonSlayer = true;
-inline constexpr bool kEnablePhantom = true;
-inline constexpr bool kEnableDualBlade = true;
-inline constexpr bool kEnableMihile = true;
-inline constexpr bool kEnableLuminous = true;
-inline constexpr bool kEnableKaiser = true;
-inline constexpr bool kEnableAngelicBuster = true;
-inline constexpr bool kEnableCannoneer = true;
-inline constexpr bool kEnableXenon = true;
-inline constexpr bool kEnableZero = true;
-inline constexpr bool kEnableHidden = true;
-inline constexpr bool kEnableJett = true;
-inline constexpr bool kEnableHayato = true;
-inline constexpr bool kEnableKanna = true;
-inline constexpr bool kEnableBeastTamer = true;
+inline constexpr bool kEnableCygnus = false;
+inline constexpr bool kEnableAran = false;
+inline constexpr bool kEnableEvan = false;
+inline constexpr bool kEnableMercedes = false;
+inline constexpr bool kEnableDemonSlayer = false;
+inline constexpr bool kEnablePhantom = false;
+inline constexpr bool kEnableDualBlade = false;
+inline constexpr bool kEnableMihile = false;
+inline constexpr bool kEnableLuminous = false;
+inline constexpr bool kEnableKaiser = false;
+inline constexpr bool kEnableAngelicBuster = false;
+inline constexpr bool kEnableCannoneer = false;
+inline constexpr bool kEnableXenon = false;
+inline constexpr bool kEnableZero = false;
+inline constexpr bool kEnableHidden = false;
+inline constexpr bool kEnableJett = false;
+inline constexpr bool kEnableHayato = false;
+inline constexpr bool kEnableKanna = false;
+inline constexpr bool kEnableBeastTamer = false;
 
 constexpr std::array<bool, kRaceSelectCount> MakeEnabledRaces() {
   using game::character::Race;
