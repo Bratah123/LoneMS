@@ -67,6 +67,15 @@ KeyMappedData KeyMappedData::Default(const KeySettingType type) {
           .macro_sys_data = {}};
 }
 
+KeyMappedData KeyMappedData::LoadOrDefault(const KeyMappedRecords& records) {
+  bool any_rows = false;
+#define LONEMS_KEY_MAPPED_ANY(Type, member, ...) \
+  any_rows = any_rows || !records.member.empty();
+  LONEMS_KEY_MAPPED_TABLES(LONEMS_KEY_MAPPED_ANY)
+#undef LONEMS_KEY_MAPPED_ANY
+  return any_rows ? FromRecords(records) : Default(KeySettingType::kBasic);
+}
+
 KeyMappedData KeyMappedData::FromRecords(const KeyMappedRecords& records) {
   KeyMappedData data;
   for (const FuncKeyMappedRecord& record : records.func_key_mapped) {

@@ -43,6 +43,27 @@ add_library(argon2 STATIC
 target_include_directories(argon2 SYSTEM PUBLIC ${argon2_SOURCE_DIR}/include)
 target_compile_definitions(argon2 PRIVATE ARGON2_NO_THREADS)
 
+set(LUAU_BUILD_CLI OFF CACHE BOOL "" FORCE)
+set(LUAU_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+set(LUAU_BUILD_WEB OFF CACHE BOOL "" FORCE)
+set(LUAU_EXTERN_C OFF CACHE BOOL "" FORCE)
+FetchContent_Declare(
+    luau
+    GIT_REPOSITORY https://github.com/luau-lang/luau.git
+    GIT_TAG 0.744
+    GIT_SHALLOW TRUE
+    SYSTEM
+)
+FetchContent_MakeAvailable(luau)
+get_property(luau_targets DIRECTORY ${luau_SOURCE_DIR} PROPERTY BUILDSYSTEM_TARGETS)
+foreach (luau_target ${luau_targets})
+    set_target_properties(${luau_target} PROPERTIES EXCLUDE_FROM_ALL TRUE)
+    get_target_property(luau_target_type ${luau_target} TYPE)
+    if (MINGW AND NOT luau_target_type STREQUAL "INTERFACE_LIBRARY")
+        target_compile_options(${luau_target} PRIVATE -Wno-attributes -Wno-format -Wno-format-extra-args)
+    endif ()
+endforeach ()
+
 file(GLOB MARIADB_WINDOWS_ROOTS "$ENV{ProgramFiles}/MariaDB*" "$ENV{ProgramFiles}/MariaDB/MariaDB Connector C*")
 find_path(MARIADB_INCLUDE_DIR mysql.h
     HINTS ${MARIADB_ROOT} ${MARIADB_WINDOWS_ROOTS}
@@ -77,11 +98,23 @@ add_library(lonems_core OBJECT
     src/game/character/inventory.cc
     src/game/character/job.cc
     src/game/character/new_character.cc
+    src/game/field/field.cc
+    src/game/field/field_manager.cc
+    src/game/field/pool/mob_pool.cc
+    src/game/field/move_path.cc
+    src/game/field/pool/npc_pool.cc
     src/game/item/item_slot.cc
+    src/game/mob/mob.cc
+    src/game/npc/npc.cc
+    src/game/stat/secondary_stat.cc
     src/net/handlers/alive_handler.cc
     src/net/handlers/login_handler.cc
+    src/net/handlers/migrate_in_handler.cc
+    src/net/handlers/mob_handler.cc
+    src/net/handlers/user_handler.cc
     src/net/handlers/connect_handler.cc
     src/net/handlers/private_server_handler.cc
+    src/net/handlers/script_handler.cc
     src/net/handlers/wvs_app_handler.cc
     src/net/client_socket.cc
     src/net/crypto.cc
@@ -90,10 +123,35 @@ add_library(lonems_core OBJECT
     src/net/packets/client_socket_packet.cc
     src/net/packets/key_mapped_packet.cc
     src/net/packets/login_packet.cc
-    src/server/cash_shop_server.cc
-    src/server/channel_server.cc
-    src/server/login_client.cc
-    src/server/login_server.cc
+    src/net/packets/mob_pool_packet.cc
+    src/net/packets/npc_pool_packet.cc
+    src/net/packets/script_man_packet.cc
+    src/net/packets/stage_packet.cc
+    src/net/packets/user_pool_packet.cc
+    src/script/binding/binding.cc
+    src/script/binding/declarations.cc
+    src/script/binding/field_binding.cc
+    src/script/binding/global_binding.cc
+    src/script/binding/item_binding.cc
+    src/script/binding/npc_binding.cc
+    src/script/binding/portal_binding.cc
+    src/script/binding/quest_binding.cc
+    src/script/binding/reactor_binding.cc
+    src/script/binding/user_binding.cc
+    src/script/script_compiler.cc
+    src/script/script_engine.cc
+    src/script/script_library.cc
+    src/script/script_message.cc
+    src/script/script_resolver.cc
+    src/script/script_vm.cc
+    src/server/cash_shop/cash_shop_server.cc
+    src/server/channel/channel_server.cc
+    src/server/login/login_client.cc
+    src/server/login/login_server.cc
+    src/server/migration/account_sessions.cc
+    src/server/migration/migration.cc
+    src/user/character_save.cc
+    src/user/user.cc
     src/user/func_key_mapped_man.cc
     src/user/key_mapped_data.cc
     src/user/macro_sys_man.cc
@@ -118,10 +176,11 @@ add_library(lonems_core OBJECT
     src/wz/wz_package.cc
 )
 target_include_directories(lonems_core PUBLIC include)
-target_link_libraries(lonems_core PUBLIC asio mariadb argon2)
+target_link_libraries(lonems_core PUBLIC asio mariadb argon2 Luau.VM Luau.Compiler)
 target_compile_definitions(lonems_core PRIVATE
     LONEMS_WZ_DIR="${CMAKE_SOURCE_DIR}/src/wz/xml"
     LONEMS_WZ_CACHE_DIR="${CMAKE_SOURCE_DIR}/bin"
+    LONEMS_SCRIPT_DIR="${CMAKE_SOURCE_DIR}/scripts"
 )
 target_compile_options(lonems_core PUBLIC
     $<$<CXX_COMPILER_ID:GNU,Clang>:-Wall -Wextra -Wpedantic>
@@ -151,6 +210,10 @@ if (LONEMS_BUILD_E2E AND EXISTS "${CMAKE_SOURCE_DIR}/e2e/handshake_e2e.cc")
         LONEMS_WZ_DIR="${CMAKE_SOURCE_DIR}/src/wz/xml"
         LONEMS_WZ_CACHE_DIR="${CMAKE_SOURCE_DIR}/bin"
     )
+
+    add_executable(LoneMSScriptE2E e2e/script_e2e.cc)
+    target_link_libraries(LoneMSScriptE2E PRIVATE lonems_core)
+    target_compile_definitions(LoneMSScriptE2E PRIVATE LONEMS_E2E_SCRIPT_DIR="${CMAKE_SOURCE_DIR}/e2e/scripts")
 
     add_executable(LoneMSDatabaseE2E e2e/database_e2e.cc)
     target_link_libraries(LoneMSDatabaseE2E PRIVATE lonems_core)

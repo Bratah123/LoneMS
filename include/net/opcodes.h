@@ -12,6 +12,8 @@ namespace opcode {
 
 enum class Client : int32_t {
   kUseAuthServer = kUnknownOpcode,
+  // CVecCtrlUser::EndUpdateActive 0x16108E0, 100 or 101 behind the VM.
+  kUserMove = kUnknownOpcode,
   kExceptionLog = kUnknownOpcode,
   // sub_13111A0 0x13111A0
   kUnknown3 = 3,
@@ -1070,8 +1072,8 @@ enum class Client : int32_t {
   kMobDamageShareInfo = 660,
   // sub_AB7D40 0xAB7D40
   kMobCreateAffectedArea = 661,
-  // sub_B584C0 0xB584C0
-  kUnknown664 = 664,
+  // CNpc::GenerateMovePath sub_B584C0 0xB584C0 (structural)
+  kNpcMove = 664,
   // sub_B60120 0xB60120
   kUnknown665 = 665,
   // CReactorPool::HitGatherReactor 0xC1E710
@@ -2407,8 +2409,8 @@ enum class Server : int32_t {
   kUnknownUser522 = 522,
   // CUser::OnSkillPetPacket 0x1418790
   kUnknownUser523 = 523,
-  // sub_1557FD0 0x1557FD0
-  kUnknownUser529 = 529,
+  // CUserRemote::OnMove 0x1557FD0
+  kUserMove = 529,
   // nullsub_37 0x1567590
   kUnknownUser530 = 530,
   // sub_C707A0 0xC707A0
@@ -2968,14 +2970,14 @@ enum class Server : int32_t {
   kMinionMobChangeController = 814,
   // CMinionPool::OnMobGenBeyondSplit 0xA9E7D0
   kMinionMobGenBeyondSplit = 815,
-  // CNpcPool::OnPacket 0xB6CD70
-  kUnknown816 = 816,
-  // CNpcPool::OnPacket 0xB6CD70
-  kUnknown817 = 817,
+  // CNpcPool::OnNpcEnterField via CNpcPool::OnPacket 0xB6CD70
+  kNpcEnterField = 816,
+  // CNpcPool::OnNpcLeaveField via CNpcPool::OnPacket 0xB6CD70
+  kNpcLeaveField = 817,
   // CNpcPool::OnNpcEnterFieldForQuickMove 0xB6CD50
   kNpcEnterFieldForQuickMove = 818,
-  // CNpcPool::OnPacket 0xB6CD70
-  kUnknown819 = 819,
+  // CNpcPool::OnNpcChangeController via 0xB6CD70
+  kNpcChangeController = 819,
   // CNpc::OnMove 0xB65E20
   kNpcMove = 820,
   // CNpc::OnUpdateLimitedInfo 0xB62DA0
@@ -3327,6 +3329,8 @@ enum class Server : int32_t {
   kUnknown1058 = 1058,
   // CField::OnZakumTimer 0x7AE4D0
   kZakumTimer = 1059,
+  // CScriptMan::OnPacket 0xC4B810 -> CScriptMan::OnScriptMessage 0xC4B230
+  kScriptMessage = 1060,
   // CField::OnFieldRangeLoading 0x79D8B0
   kFieldRangeLoadingStart = 1071,
   // CField::OnFieldRangeLoading 0x79D8B0

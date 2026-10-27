@@ -4,6 +4,9 @@
 #include <cstdlib>
 #include <exception>
 #include <memory>
+#include <span>
+#include <stdexcept>
+#include <string_view>
 #include <thread>
 #include <vector>
 
@@ -12,9 +15,13 @@
 #include "net/client_version.h"
 #include "net/crypto.h"
 #include "net/io_context_pool.h"
-#include "server/cash_shop_server.h"
-#include "server/channel_server.h"
-#include "server/login_server.h"
+#include "script/binding/declarations.h"
+#include "script/script_library.h"
+#include "server/cash_shop/cash_shop_server.h"
+#include "server/channel/channel_server.h"
+#include "server/login/login_server.h"
+#include "server/migration/account_sessions.h"
+#include "server/migration/migration.h"
 #include "server/server_config.h"
 #include "util/log.h"
 #include "world/channel.h"
@@ -25,6 +32,7 @@ namespace {
 
 namespace db = lonems::db;
 namespace net = lonems::net;
+namespace script = lonems::script;
 namespace server = lonems::server;
 namespace util = lonems::util;
 namespace world = lonems::world;
@@ -43,12 +51,29 @@ int Run() {
 
   const wz::GameData game_data(wz::WzConfig::FromEnvironment());
 
+  script::ScriptLibrary script_library(
+      script::ScriptLibrary::RootFromEnvironment());
+  const script::ScriptLoadResult scripts = script_library.Load();
+  for (const script::ScriptLoadError& error : scripts.errors) {
+    util::LogError("[Script] {}: {}", error.path, error.message);
+  }
+  if (!scripts.errors.empty()) {
+    throw std::runtime_error("scripts failed to compile");
+  }
+  util::LogInfo("Scripts: {} scripts and {} modules compiled from {}.",
+                scripts.snapshot->scripts.size(),
+                scripts.snapshot->modules.size(),
+                script_library.root().generic_string());
+
   db::Database database(db::DbConfig::FromEnvironment(),
                         server::kDatabaseConnectionCount);
 
   const std::vector<world::World> worlds = world::MakeWorlds();
+  server::AccountSessions sessions;
+  server::MigrationRegistry migrations(sessions, database);
 
-  server::LoginServer login_server(network_pool, game_pool, database, worlds);
+  server::LoginServer login_server(network_pool, game_pool, database, worlds,
+                                   sessions, migrations);
   login_server.Start();
 
   std::vector<std::unique_ptr<server::ChannelServer>> channel_servers;
@@ -57,7 +82,8 @@ int Run() {
   for (const world::World& world : worlds) {
     for (const world::Channel& channel : world.channels()) {
       channel_servers.push_back(std::make_unique<server::ChannelServer>(
-          network_pool, game_pool, channel));
+          network_pool, game_pool, channel, sessions, migrations, database,
+          scripts.snapshot));
       channel_servers.back()->Start();
     }
   }
@@ -68,6 +94,10 @@ int Run() {
   asio::signal_set signals(network_pool.Main(), SIGINT, SIGTERM);
   signals.async_wait([&](const asio::error_code&, int) {
     util::LogInfo("Shutting down.");
+    for (const std::unique_ptr<server::ChannelServer>& channel_server :
+         channel_servers) {
+      channel_server->Shutdown();
+    }
     network_pool.Stop();
     game_pool.Stop();
   });
@@ -77,14 +107,22 @@ int Run() {
   network_pool.Start();
   network_pool.Join();
   game_pool.Join();
+  migrations.ExpireAll();
   database.Shutdown();
   return EXIT_SUCCESS;
 }
 
 }  // namespace
 
-int main() {
+int main(const int argc, char** argv) {
+  const std::span<char*> arguments(argv, static_cast<size_t>(argc));
   try {
+    if (arguments.size() > 1 &&
+        std::string_view(arguments[1]) == "--emit-script-types") {
+      script::WriteDeclarationFiles(
+          script::ScriptLibrary::RootFromEnvironment() / "types");
+      return EXIT_SUCCESS;
+    }
     return Run();
   } catch (const std::exception& exception) {
     util::LogError("LoneMS failed to start: {}", exception.what());

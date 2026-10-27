@@ -1,0 +1,84 @@
+#ifndef LONEMS_SCRIPT_CONVERSATION_H_
+#define LONEMS_SCRIPT_CONVERSATION_H_
+
+#include <lua.h>
+
+#include <chrono>
+#include <cstddef>
+#include <cstdint>
+#include <functional>
+#include <optional>
+#include <string>
+#include <vector>
+
+#include "net/packet.h"
+#include "script/binding/field.h"
+#include "script/binding/item.h"
+#include "script/binding/portal.h"
+#include "script/binding/quest.h"
+#include "script/binding/reactor.h"
+#include "script/script_message.h"
+#include "script/script_type.h"
+
+namespace lonems::user {
+class User;
+}  // namespace lonems::user
+
+namespace lonems::script {
+
+struct ConversationHandle {
+  uint32_t index = 0;
+  uint32_t generation = 0;
+
+  friend bool operator==(const ConversationHandle&,
+                         const ConversationHandle&) = default;
+};
+
+enum class ConversationState : uint8_t {
+  kClosed,
+  kRunning,
+  kAwaitingAnswer,
+};
+
+using ConversationSink = std::move_only_function<void(const net::OutPacket&)>;
+
+struct ConversationStart {
+  ScriptType type = ScriptType::kNpc;
+  std::string name;
+  std::optional<ScriptSpeaker> npc;
+  user::User* user = nullptr;
+  std::optional<Quest> quest;
+  std::optional<Portal> portal;
+  std::optional<Item> item;
+  std::optional<Reactor> reactor;
+  std::optional<Field> field;
+  ConversationSink sink;
+  std::string owner;
+};
+
+struct SayPage {
+  ScriptSpeaker speaker;
+  Say say;
+};
+
+struct Conversation {
+  uint32_t index = 0;
+  uint32_t generation = 0;
+  ConversationState state = ConversationState::kClosed;
+  lua_State* thread = nullptr;
+  int thread_ref = LUA_NOREF;
+  std::string path;
+  std::string owner;
+  user::User* user = nullptr;
+  ConversationSink sink;
+  std::optional<ScriptMessage> pending;
+  std::vector<SayPage> pages;
+  size_t page = 0;
+  std::chrono::steady_clock::time_point deadline;
+};
+
+[[nodiscard]] Conversation* RunningConversation(lua_State* thread);
+
+}  // namespace lonems::script
+
+#endif  // LONEMS_SCRIPT_CONVERSATION_H_

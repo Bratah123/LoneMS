@@ -1,0 +1,384 @@
+#include "script/script_engine.h"
+
+#include <lua.h>
+#include <lualib.h>
+
+#include <chrono>
+#include <cstddef>
+#include <cstdint>
+#include <expected>
+#include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <type_traits>
+#include <utility>
+#include <variant>
+
+#include "net/packet.h"
+#include "net/packets/script_man_packet.h"
+#include "script/binding/binding.h"
+#include "script/binding/npc.h"
+#include "script/binding/user.h"
+#include "script/compiled_script.h"
+#include "script/conversation.h"
+#include "script/script_library.h"
+#include "script/script_message.h"
+#include "server/server_config.h"
+#include "user/user.h"
+#include "util/log.h"
+
+namespace lonems::script {
+
+namespace {
+
+constexpr size_t kMaxSayPages = 32;
+
+void SendMessage(Conversation& conversation, const ScriptSpeaker& speaker,
+                 const ScriptMessage& message) {
+  if (conversation.sink) {
+    conversation.sink(
+        net::packets::script_man::ScriptMessage(speaker, message));
+  }
+}
+
+template <ScriptObject T>
+void SetGlobal(lua_State* thread, const char* name,
+               const std::optional<T>& value) {
+  if (value) {
+    PushObject(thread, *value);
+    lua_setglobal(thread, name);
+  }
+}
+
+}  // namespace
+
+Conversation* RunningConversation(lua_State* thread) {
+  auto* conversation = static_cast<Conversation*>(lua_getthreaddata(thread));
+  if (conversation == nullptr || conversation->thread != thread ||
+      conversation->state != ConversationState::kRunning) {
+    return nullptr;
+  }
+  return conversation;
+}
+
+ScriptEngineConfig ScriptEngineConfig::Default() {
+  return {.memory_limit = server::kScriptVmMemoryLimit,
+          .resume_budget = server::kScriptResumeBudget,
+          .answer_timeout = server::kScriptAnswerTimeout};
+}
+
+ScriptEngine::ScriptEngine(std::shared_ptr<const ScriptSnapshot> snapshot,
+                           const ScriptEngineConfig& config)
+    : vm_(config.memory_limit, config.resume_budget),
+      config_(config),
+      snapshot_(std::move(snapshot)) {
+  vm_.set_host(this);
+  lua_State* state = vm_.state();
+  lua_pushcfunction(
+      state,
+      [](lua_State* caller) {
+        return ScriptEngine::From(caller).Require(caller);
+      },
+      "require");
+  lua_setglobal(state, "require");
+  vm_.Sandbox();
+  ResetModules();
+}
+
+ScriptEngine::~ScriptEngine() = default;
+
+ScriptEngine& ScriptEngine::From(lua_State* state) {
+  return *static_cast<ScriptEngine*>(ScriptVm::From(state).host());
+}
+
+void ScriptEngine::SetSnapshot(std::shared_ptr<const ScriptSnapshot> snapshot) {
+  snapshot_ = std::move(snapshot);
+  ResetModules();
+}
+
+std::expected<ConversationHandle, StartError> ScriptEngine::Start(
+    ConversationStart start) {
+  const CompiledScript* script =
+      snapshot_->Find({.type = start.type, .name = start.name});
+  if (script == nullptr) {
+    return std::unexpected(StartError::kScriptNotFound);
+  }
+  uint32_t index = 0;
+  if (free_slots_.empty()) {
+    index = static_cast<uint32_t>(conversations_.size());
+    conversations_.emplace_back().index = index;
+  } else {
+    index = free_slots_.back();
+    free_slots_.pop_back();
+  }
+  ++open_count_;
+  Conversation& conversation = conversations_[index];
+  lua_State* state = vm_.state();
+  lua_State* thread = lua_newthread(state);
+  conversation.thread = thread;
+  conversation.thread_ref = lua_ref(state, -1);
+  lua_pop(state, 1);
+  luaL_sandboxthread(thread);
+  lua_setthreaddata(thread, &conversation);
+  conversation.state = ConversationState::kRunning;
+  conversation.path = script->path;
+  conversation.owner = std::move(start.owner);
+  conversation.sink = std::move(start.sink);
+  conversation.user = start.user;
+  if (start.npc) {
+    PushObject(thread, Npc{.speaker = *start.npc});
+    lua_setglobal(thread, "npc");
+  }
+  if (start.user != nullptr) {
+    PushObject(thread, User{.character_id = start.user->character_id()});
+    lua_setglobal(thread, "user");
+  }
+  SetGlobal(thread, "quest", start.quest);
+  SetGlobal(thread, "portal", start.portal);
+  SetGlobal(thread, "item", start.item);
+  SetGlobal(thread, "reactor", start.reactor);
+  SetGlobal(thread, "field", start.field);
+  const ConversationHandle handle{.index = index,
+                                  .generation = conversation.generation};
+  if (!PushChunk(thread, *script)) {
+    Close(conversation);
+    return std::unexpected(StartError::kLoadFailed);
+  }
+  Resume(conversation, 0);
+  return handle;
+}
+
+AnswerResult ScriptEngine::Answer(const ConversationHandle handle,
+                                  net::InPacket& packet) {
+  Conversation* conversation = Find(handle);
+  if (conversation == nullptr ||
+      conversation->state != ConversationState::kAwaitingAnswer ||
+      !conversation->pending) {
+    return AnswerResult::kNoConversation;
+  }
+  std::expected<ScriptAnswer, AnswerReject> answer =
+      ValidateAnswer(*conversation->pending, packet);
+  if (!answer) {
+    util::LogWarn("[Script] {}: rejected an answer, {} ({})",
+                  conversation->path, AnswerRejectName(answer.error()),
+                  conversation->owner);
+    Close(*conversation);
+    return AnswerResult::kRejected;
+  }
+  Conversation& open = *conversation;
+  lua_State* thread = open.thread;
+  return std::visit(
+      [&]<typename T>(T& value) -> AnswerResult {
+        if constexpr (std::is_same_v<T, EndChat>) {
+          Close(open);
+          return AnswerResult::kEndChat;
+        } else if constexpr (std::is_same_v<T, SayPrev> ||
+                             std::is_same_v<T, SayNext>) {
+          const bool forward = std::is_same_v<T, SayNext>;
+          if (forward && open.page + 1 >= open.pages.size()) {
+            open.pending.reset();
+            Resume(open, 0);
+            return AnswerResult::kAccepted;
+          }
+          if (forward) {
+            ++open.page;
+          } else if (open.page > 0) {
+            --open.page;
+          }
+          const SayPage& page = open.pages[open.page];
+          open.pending = page.say;
+          open.deadline =
+              std::chrono::steady_clock::now() + config_.answer_timeout;
+          SendMessage(open, page.speaker, *open.pending);
+          return AnswerResult::kAccepted;
+        } else {
+          if constexpr (std::is_same_v<T, bool>) {
+            lua_pushboolean(thread, value ? 1 : 0);
+          } else if constexpr (std::is_same_v<T, int32_t>) {
+            lua_pushinteger(thread, value);
+          } else {
+            lua_pushlstring(thread, value.data(), value.size());
+          }
+          open.pending.reset();
+          Resume(open, 1);
+          return AnswerResult::kAccepted;
+        }
+      },
+      *answer);
+}
+
+void ScriptEngine::Cancel(const ConversationHandle handle) {
+  if (Conversation* conversation = Find(handle)) {
+    Close(*conversation);
+  }
+}
+
+void ScriptEngine::Tick(const std::chrono::steady_clock::time_point now) {
+  for (Conversation& conversation : conversations_) {
+    if (conversation.state == ConversationState::kAwaitingAnswer &&
+        conversation.deadline < now) {
+      util::LogInfo("[Script] {}: no answer in time ({})", conversation.path,
+                    conversation.owner);
+      Close(conversation);
+    }
+  }
+}
+
+bool ScriptEngine::IsOpen(const ConversationHandle handle) const {
+  return handle.index < conversations_.size() &&
+         conversations_[handle.index].generation == handle.generation &&
+         conversations_[handle.index].state != ConversationState::kClosed;
+}
+
+int ScriptEngine::Ask(lua_State* thread, const ScriptSpeaker& speaker,
+                      ScriptMessage message) {
+  const Conversation* current = RunningConversation(thread);
+  if (current == nullptr || current->index >= conversations_.size() ||
+      &conversations_[current->index] != current) {
+    luaL_error(thread, "dialogs can only be shown by the conversation itself");
+  }
+  Conversation* conversation = &conversations_[current->index];
+  if (const Say* say = std::get_if<Say>(&message)) {
+    conversation->pages.push_back({.speaker = speaker, .say = *say});
+    if (conversation->pages.size() > kMaxSayPages) {
+      conversation->pages.erase(conversation->pages.begin());
+    }
+    conversation->page = conversation->pages.size() - 1;
+  } else {
+    conversation->pages.clear();
+    conversation->page = 0;
+  }
+  SendMessage(*conversation, speaker, message);
+  conversation->pending = std::move(message);
+  conversation->state = ConversationState::kAwaitingAnswer;
+  conversation->deadline =
+      std::chrono::steady_clock::now() + config_.answer_timeout;
+  return lua_yield(thread, 0);
+}
+
+int ScriptEngine::Require(lua_State* state) {
+  const char* name = luaL_checkstring(state, 1);
+  const CompiledScript* module = snapshot_->FindModule(name);
+  if (module == nullptr) {
+    luaL_error(state, "module '%s' not found", name);
+  }
+  lua_getref(state, modules_ref_);
+  lua_getfield(state, -1, name);
+  if (lua_islightuserdata(state, -1)) {
+    luaL_error(state, "require cycle through '%s'", name);
+  }
+  if (!lua_isnil(state, -1)) {
+    return 1;
+  }
+  lua_pop(state, 1);
+  lua_pushlightuserdata(state, &modules_ref_);
+  lua_setfield(state, -2, name);
+  lua_State* module_thread = lua_newthread(state);
+  luaL_sandboxthread(module_thread);
+  const int loaded =
+      luau_load(module_thread, module->chunk_name.c_str(),
+                module->bytecode.data(), module->bytecode.size(), 0);
+  if (loaded != 0 || lua_pcall(module_thread, 0, 1, 0) != LUA_OK) {
+    lua_pushnil(state);
+    lua_setfield(state, -3, name);
+    lua_xmove(module_thread, state, 1);
+    lua_error(state);
+  }
+  if (lua_istable(module_thread, -1)) {
+    lua_setreadonly(module_thread, -1, 1);
+  }
+  lua_xmove(module_thread, state, 1);
+  lua_pushvalue(state, -1);
+  lua_setfield(state, -4, name);
+  return 1;
+}
+
+Conversation* ScriptEngine::Find(const ConversationHandle handle) {
+  if (!IsOpen(handle)) {
+    return nullptr;
+  }
+  return &conversations_[handle.index];
+}
+
+bool ScriptEngine::PushChunk(lua_State* thread, const CompiledScript& script) {
+  lua_State* state = vm_.state();
+  LoadedChunk& chunk = chunks_[script.chunk_name];
+  if (chunk.ref == LUA_NOREF || chunk.version != script.version) {
+    if (chunk.ref != LUA_NOREF) {
+      lua_unref(state, chunk.ref);
+      chunk.ref = LUA_NOREF;
+    }
+    if (luau_load(state, script.chunk_name.c_str(), script.bytecode.data(),
+                  script.bytecode.size(), 0) != 0) {
+      util::LogError("[Script] {}: {}", script.path, lua_tostring(state, -1));
+      lua_pop(state, 1);
+      return false;
+    }
+    chunk.ref = lua_ref(state, -1);
+    chunk.version = script.version;
+    lua_pop(state, 1);
+  }
+  lua_getref(thread, chunk.ref);
+  lua_clonefunction(thread, -1);
+  lua_remove(thread, -2);
+  return true;
+}
+
+void ScriptEngine::Resume(Conversation& conversation,
+                          const int argument_count) {
+  lua_State* thread = conversation.thread;
+  conversation.state = ConversationState::kRunning;
+  vm_.BeginResume();
+  const int status = lua_resume(thread, nullptr, argument_count);
+  vm_.EndResume();
+  if (status == LUA_YIELD &&
+      conversation.state == ConversationState::kAwaitingAnswer) {
+    return;
+  }
+  if (status == LUA_YIELD) {
+    util::LogWarn("[Script] {}: yielded outside a dialog ({})",
+                  conversation.path, conversation.owner);
+  } else if (status != LUA_OK) {
+    const char* error = lua_tostring(thread, -1);
+    const std::string_view message = error != nullptr ? error : "unknown error";
+    if (message.starts_with(conversation.path)) {
+      util::LogWarn("[Script] {} ({})", message, conversation.owner);
+    } else {
+      util::LogWarn("[Script] {}: {} ({})", conversation.path, message,
+                    conversation.owner);
+    }
+  }
+  Close(conversation);
+  if (status == LUA_ERRMEM) {
+    lua_gc(vm_.state(), LUA_GCCOLLECT, 0);
+  }
+}
+
+void ScriptEngine::Close(Conversation& conversation) {
+  if (conversation.thread != nullptr) {
+    lua_setthreaddata(conversation.thread, nullptr);
+  }
+  if (conversation.thread_ref != LUA_NOREF) {
+    lua_unref(vm_.state(), conversation.thread_ref);
+  }
+  const uint32_t index = conversation.index;
+  const uint32_t generation = conversation.generation + 1;
+  conversation = Conversation{};
+  conversation.index = index;
+  conversation.generation = generation;
+  free_slots_.push_back(index);
+  --open_count_;
+}
+
+void ScriptEngine::ResetModules() {
+  lua_State* state = vm_.state();
+  if (modules_ref_ != LUA_NOREF) {
+    lua_unref(state, modules_ref_);
+  }
+  lua_newtable(state);
+  modules_ref_ = lua_ref(state, -1);
+  lua_pop(state, 1);
+}
+
+}  // namespace lonems::script

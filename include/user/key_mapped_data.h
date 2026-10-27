@@ -67,6 +67,9 @@ struct KeyMappedData {
   [[nodiscard]] static KeyMappedData Default(KeySettingType type);
   [[nodiscard]] static KeyMappedData FromRecords(
       const KeyMappedRecords& records);
+  // Characters made before the key map was stored have no rows at all.
+  [[nodiscard]] static KeyMappedData LoadOrDefault(
+      const KeyMappedRecords& records);
   [[nodiscard]] KeyMappedRecords ToRecords(bool beast_tamer) const;
 
   friend bool operator==(const KeyMappedData&, const KeyMappedData&) = default;

@@ -17,7 +17,8 @@ inline constexpr uint16_t kChannelPortBase = 8585;
 inline constexpr uint16_t kChannelPortWorldStride = 100;
 inline constexpr uint16_t kCashShopPort = 8786;
 // OnSelectCharacterResult 0x9E0960: the IPv4 the client connects to, in order.
-inline constexpr std::array<uint8_t, 4> kPublicAddress = {127, 0, 0, 1};
+// The protected client self-destructs on a non-Nexon migrate address.
+inline constexpr std::array<uint8_t, 4> kPublicAddress = {8, 31, 99, 141};
 // OnSelectCharacterResult 0x9E0A4D: CWvsContext m_bPremium (PC room bonus).
 inline constexpr bool kPremium = false;
 // OnSelectCharacterResult 0x9E0A53: CWvsContext m_ulPremiumArgument.
@@ -38,6 +39,10 @@ inline constexpr int32_t kMesoRate = 1;
 inline constexpr int32_t kDropRate = 1;
 
 inline constexpr bool kLogPackets = true;
+
+inline constexpr std::chrono::minutes kScriptAnswerTimeout{5};
+inline constexpr std::chrono::milliseconds kScriptResumeBudget{50};
+inline constexpr size_t kScriptVmMemoryLimit = size_t{64} << 20U;
 // CClientSocket_OnCheckAliveAck 0x612C70 answers kAliveReq with kAliveAck.
 inline constexpr std::chrono::seconds kAliveInterval{30};
 inline constexpr std::chrono::seconds kIdleTimeout{90};

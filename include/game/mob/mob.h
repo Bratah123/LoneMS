@@ -1,0 +1,125 @@
+#ifndef LONEMS_GAME_MOB_MOB_H_
+#define LONEMS_GAME_MOB_MOB_H_
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <utility>
+#include <vector>
+
+#include "net/packet.h"
+#include "wz/mob_info.h"
+
+namespace lonems::game::mob {
+
+// CMob::Init sub_AE3090 reads the appear type as an i8.
+enum class MobAppearType : int8_t {
+  kNormal = -1,
+  kRegen = -2,
+  kRevived = -3,
+  kTrembleRegen = -4,
+  kDelay = -5,
+};
+
+// CMobPool::OnMobLeaveField 0xAF66E0 dead types, s_sMobAction 0x19CAE40.
+enum class MobLeaveType : uint8_t {
+  kRemove = 0,
+  kDie = 1,
+  kSelfDestruct = 2,
+  kEscape = 3,
+  kNoAnimation = 4,
+  kDieAlternate = 5,
+  kAfterAction = 6,
+  kAbsorbed = 7,
+};
+
+// CMobPool::OnMobChangeController 0xAF66E0 controller level (+2552).
+enum class MobControllerLevel : uint8_t {
+  kNone = 0,
+  kControl = 1,
+  kControlAggro = 2,
+};
+
+// MobStat::DecodeTemporary sub_D29020 reads a 12-byte CFlag<96> first.
+inline constexpr size_t kMobTemporaryFlagWords = 3;
+
+// CMob::Init sub_AE3090 sends the Carnival team. 0xFF outside a carnival.
+inline constexpr uint8_t kNoCarnivalTeam = 0xFF;
+// CMob::Init sub_AE3090 elite grade -1 skips the elite block.
+inline constexpr int32_t kNotElite = -1;
+// CMob::SetAfterAttack runs only for an after-attack above -1.
+inline constexpr int32_t kNoAfterAttack = -1;
+
+struct MobSpawn {
+  int16_t x = 0;
+  int16_t y = 0;
+  int16_t foothold = 0;
+  bool flip = false;
+};
+
+class Mob {
+ public:
+  Mob(const wz::MobTemplate& mob_template, const MobSpawn& spawn,
+      uint32_t gen_index);
+
+  [[nodiscard]] uint32_t object_id() const { return object_id_; }
+  void set_object_id(uint32_t object_id) { object_id_ = object_id; }
+  [[nodiscard]] int32_t template_id() const;
+  [[nodiscard]] uint32_t gen_index() const { return gen_index_; }
+
+  [[nodiscard]] int16_t x() const { return x_; }
+  [[nodiscard]] int16_t y() const { return y_; }
+  [[nodiscard]] int32_t mp() const { return mp_; }
+  void OnMove(int16_t x, int16_t y, uint8_t move_action, int16_t foothold);
+
+  [[nodiscard]] uint32_t controller() const { return controller_; }
+  [[nodiscard]] uint16_t ctrl_sn() const { return ctrl_sn_; }
+  void SetController(uint32_t character_id);
+
+  // CMobPool::OnMobEnterField 0xAF63D0 from the sealed flag on.
+  void EncodeEnterData(net::OutPacket& packet) const;
+  // CMobPool::OnMobChangeController 0xAF66E0 from the calc damage index on.
+  void EncodeStatData(net::OutPacket& packet) const;
+  // MobStat::DecodeTemporary sub_D29020.
+  void EncodeTemporary(net::OutPacket& packet) const;
+  // CMob::Init sub_AE3090.
+  void EncodeInitData(net::OutPacket& packet, MobAppearType appear) const;
+
+ private:
+  const wz::MobTemplate* template_;
+  uint32_t object_id_ = 0;
+  uint32_t gen_index_;
+  int16_t x_;
+  int16_t y_;
+  uint8_t move_action_;
+  int16_t foothold_;
+  int16_t home_foothold_;
+  int64_t hp_;
+  int32_t mp_;
+  bool sealed_instead_of_dead_ = false;
+  bool has_forced_stat_ = false;
+  uint8_t unknown_extra_move_action_ = 0;
+  int32_t appear_option_ = 0;
+  bool has_life_release_owner_ = false;
+  std::vector<std::pair<int32_t, int32_t>> unknown_timed_values_;
+  bool has_shooting_mob_stat_ = false;
+  uint8_t calc_damage_stat_index_ = 0;
+  std::array<uint32_t, kMobTemporaryFlagWords> temporary_flags_{};
+  uint8_t carnival_team_ = kNoCarnivalTeam;
+  int32_t effect_item_id_ = 0;
+  int32_t phase_ = 0;
+  int32_t current_zone_data_type_ = 0;
+  int32_t ref_image_mob_id_ = 0;
+  int32_t wander_left_ = 0;
+  int32_t after_attack_ = kNoAfterAttack;
+  int32_t after_attack_action_ = 0;
+  uint8_t after_attack_left_ = 0;
+  int32_t elite_grade_ = kNotElite;
+  int32_t unknown_team_1804_ = 0;
+  uint32_t controller_ = 0;
+  uint16_t ctrl_sn_ = 0;
+};
+
+}  // namespace lonems::game::mob
+
+#endif  // LONEMS_GAME_MOB_MOB_H_

@@ -1,0 +1,99 @@
+#ifndef LONEMS_SCRIPT_SCRIPT_ENGINE_H_
+#define LONEMS_SCRIPT_SCRIPT_ENGINE_H_
+
+#include <lua.h>
+
+#include <chrono>
+#include <cstddef>
+#include <cstdint>
+#include <deque>
+#include <expected>
+#include <memory>
+#include <string>
+#include <unordered_map>
+#include <vector>
+
+#include "net/packet.h"
+#include "script/compiled_script.h"
+#include "script/conversation.h"
+#include "script/script_library.h"
+#include "script/script_message.h"
+#include "script/script_vm.h"
+
+namespace lonems::script {
+
+struct ScriptEngineConfig {
+  size_t memory_limit = 0;
+  std::chrono::nanoseconds resume_budget{};
+  std::chrono::nanoseconds answer_timeout{};
+
+  [[nodiscard]] static ScriptEngineConfig Default();
+};
+
+enum class StartError : uint8_t {
+  kScriptNotFound,
+  kLoadFailed,
+};
+
+enum class AnswerResult : uint8_t {
+  kAccepted,
+  kEndChat,
+  kRejected,
+  kNoConversation,
+};
+
+class ScriptEngine {
+ public:
+  ScriptEngine(std::shared_ptr<const ScriptSnapshot> snapshot,
+               const ScriptEngineConfig& config);
+  ~ScriptEngine();
+
+  ScriptEngine(const ScriptEngine&) = delete;
+  ScriptEngine& operator=(const ScriptEngine&) = delete;
+  ScriptEngine(ScriptEngine&&) = delete;
+  ScriptEngine& operator=(ScriptEngine&&) = delete;
+
+  void SetSnapshot(std::shared_ptr<const ScriptSnapshot> snapshot);
+
+  [[nodiscard]] std::expected<ConversationHandle, StartError> Start(
+      ConversationStart start);
+  AnswerResult Answer(ConversationHandle handle, net::InPacket& packet);
+  void Cancel(ConversationHandle handle);
+  void Tick(std::chrono::steady_clock::time_point now);
+
+  [[nodiscard]] bool IsOpen(ConversationHandle handle) const;
+  [[nodiscard]] size_t open_count() const { return open_count_; }
+  [[nodiscard]] size_t memory_used() const { return vm_.memory_used(); }
+  [[nodiscard]] const ScriptSnapshot& snapshot() const { return *snapshot_; }
+
+  [[nodiscard]] static ScriptEngine& From(lua_State* state);
+
+  int Ask(lua_State* thread, const ScriptSpeaker& speaker,
+          ScriptMessage message);
+  int Require(lua_State* state);
+
+ private:
+  struct LoadedChunk {
+    uint32_t version = 0;
+    int ref = LUA_NOREF;
+  };
+
+  Conversation* Find(ConversationHandle handle);
+  [[nodiscard]] bool PushChunk(lua_State* thread, const CompiledScript& script);
+  void Resume(Conversation& conversation, int argument_count);
+  void Close(Conversation& conversation);
+  void ResetModules();
+
+  ScriptVm vm_;
+  ScriptEngineConfig config_;
+  std::shared_ptr<const ScriptSnapshot> snapshot_;
+  std::deque<Conversation> conversations_;
+  std::vector<uint32_t> free_slots_;
+  std::unordered_map<std::string, LoadedChunk> chunks_;
+  int modules_ref_ = LUA_NOREF;
+  size_t open_count_ = 0;
+};
+
+}  // namespace lonems::script
+
+#endif  // LONEMS_SCRIPT_SCRIPT_ENGINE_H_

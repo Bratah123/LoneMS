@@ -671,6 +671,13 @@ void BasicEffDamageSkin::Encode(net::OutPacket& packet) const {
   packet.Encode4(static_cast<uint32_t>(damage_skin_id));
 }
 
+void BasicEffDamageSkin::EncodeForRemote(net::OutPacket& packet) const {
+  packet.Encode4(static_cast<uint32_t>(effect_on));
+  packet.Encode4(static_cast<uint32_t>(effect_serial));
+  packet.EncodeStr(effect_name.view());
+  packet.Encode4(static_cast<uint32_t>(damage_skin_id));
+}
+
 void BasicEffDamageSkin::Decode(net::InPacket& packet) {
   effect_on = static_cast<int32_t>(packet.Decode4());
   effect_serial = static_cast<int32_t>(packet.Decode4());

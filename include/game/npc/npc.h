@@ -1,0 +1,50 @@
+#ifndef LONEMS_GAME_NPC_NPC_H_
+#define LONEMS_GAME_NPC_NPC_H_
+
+#include <cstdint>
+#include <string>
+
+#include "net/packet.h"
+#include "wz/field_info.h"
+
+namespace lonems::game::npc {
+
+class Npc {
+ public:
+  Npc(const wz::FieldLife& life, bool moves);
+
+  [[nodiscard]] uint32_t object_id() const { return object_id_; }
+  void set_object_id(uint32_t object_id) { object_id_ = object_id; }
+  // Npc.wz info/move. CNpc::OnMove 0xB65E20 reads a path only when set.
+  [[nodiscard]] bool moves() const { return moves_; }
+  [[nodiscard]] int32_t template_id() const { return template_id_; }
+  [[nodiscard]] uint32_t controller() const { return controller_; }
+  void set_controller(uint32_t character_id) { controller_ = character_id; }
+
+  // CNpc::Init 0xB64F60, after the object id and template id.
+  void EncodeInitData(net::OutPacket& packet) const;
+
+ private:
+  uint32_t object_id_ = 0;
+  int32_t template_id_;
+  bool moves_;
+  int16_t x_;
+  int16_t y_;
+  uint8_t move_action_;
+  int16_t foothold_;
+  int16_t rx0_;
+  int16_t rx1_;
+  bool enabled_ = true;
+  int32_t present_item_id_ = 0;
+  uint8_t present_time_state_ = 0;
+  int32_t present_time_ = 0;
+  int32_t fade_in_time_ = 0;
+  int32_t unknown_visibility_type_732_ = 0;
+  std::string local_repeat_effect_;
+  bool has_screen_info_ = false;
+  uint32_t controller_ = 0;
+};
+
+}  // namespace lonems::game::npc
+
+#endif  // LONEMS_GAME_NPC_NPC_H_

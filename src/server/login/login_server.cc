@@ -1,15 +1,20 @@
-#include "server/login_server.h"
+#include "server/login/login_server.h"
 
+#include <asio/error_code.hpp>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <span>
 
+#include "account/account.h"
 #include "db/database.h"
 #include "net/client_socket.h"
 #include "net/io_context_pool.h"
 #include "net/packet.h"
 #include "net/packet_handler.h"
-#include "server/login_client.h"
+#include "server/login/login_client.h"
+#include "server/migration/account_sessions.h"
+#include "server/migration/migration.h"
 #include "server/server_config.h"
 #include "util/log.h"
 #include "world/world.h"
@@ -18,10 +23,15 @@ namespace lonems::server {
 
 LoginServer::LoginServer(net::IoContextPool& network_pool,
                          net::IoContextPool& game_pool, db::Database& database,
-                         std::span<const world::World> worlds)
+                         std::span<const world::World> worlds,
+                         AccountSessions& sessions,
+                         MigrationRegistry& migrations)
     : game_context_(game_pool.Next()),
       database_(database),
       worlds_(worlds),
+      sessions_(sessions),
+      migrations_(migrations),
+      sweep_timer_(game_context_),
       tcp_server_("LoginServer", network_pool, game_context_, kLoginPort, *this,
                   net::SocketOptions{.idle_timeout = kIdleTimeout,
                                      .alive_interval = kAliveInterval,
@@ -31,14 +41,34 @@ void LoginServer::Start() {
   net::PacketHandlerRegistry<LoginServer>::Instance().LogRegistrations(
       tcp_server_.name());
   tcp_server_.Start();
+  ScheduleSweep();
 }
 
-bool LoginServer::TryClaimAccount(const uint32_t account_id) {
-  return online_accounts_.insert(account_id).second;
+void LoginServer::ScheduleSweep() {
+  sweep_timer_.expires_after(kMigrationSweepInterval);
+  sweep_timer_.async_wait([this](const asio::error_code& error) {
+    if (error) {
+      return;
+    }
+    migrations_.Sweep(MigrationClock::now());
+    ScheduleSweep();
+  });
 }
 
-void LoginServer::ReleaseAccount(const uint32_t account_id) {
-  online_accounts_.erase(account_id);
+bool LoginServer::TryClaimAccount(LoginClient& client,
+                                  const uint32_t account_id) {
+  const std::optional<SessionId> session = sessions_.TryClaim(account_id);
+  client.set_session(session);
+  return session.has_value();
+}
+
+void LoginServer::ReleaseAccount(LoginClient& client) {
+  const account::Account* account = client.account();
+  if (const std::optional<SessionId> session = client.session();
+      account != nullptr && session) {
+    sessions_.Release(account->id(), *session);
+  }
+  client.set_session(std::nullopt);
 }
 
 void LoginServer::OnConnect(net::ClientSocket& socket) {
@@ -53,9 +83,7 @@ void LoginServer::OnPacket(net::ClientSocket& socket, net::InPacket& packet) {
 
 void LoginServer::OnClose(net::ClientSocket& socket) {
   if (const auto client = clients_.Detach(socket)) {
-    if (const account::Account* account = client->account()) {
-      ReleaseAccount(account->id());
-    }
+    ReleaseAccount(*client);
   }
   util::LogInfo("[{}] {} disconnected.", tcp_server_.name(), socket.address());
 }

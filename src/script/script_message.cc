@@ -1,0 +1,246 @@
+#include "script/script_message.h"
+
+#include <algorithm>
+#include <charconv>
+#include <cstdint>
+#include <expected>
+#include <string>
+#include <string_view>
+#include <system_error>
+#include <utility>
+#include <variant>
+#include <vector>
+
+#include "net/packet.h"
+#include "script/script_message_type.h"
+
+namespace lonems::script {
+
+namespace {
+
+// OnSay 0xC441F9: DoModal 0x2001 is Next, 0x2000 Prev, anything else End Chat.
+enum class SayAction : int8_t { kEndChat = -1, kPrev = 0, kNext = 1 };
+
+// OnAskYesNo 0xC449E9: IDYES sends 1, IDNO 0, anything else End Chat.
+enum class YesNoAction : int8_t { kEndChat = -1, kNo = 0, kYes = 1 };
+
+// OnAskText 0xC44C42, OnAskNumber 0xC45506, OnAskMenu 0xC45746.
+enum class InputAction : uint8_t { kEndChat = 0, kAnswered = 1 };
+
+// OnSay 0xC44098: CUtilDlgEx ctor 0x15D8BA0 keeps it at +5488. Kessoku delay.
+constexpr uint32_t kSayNoDelay = 0;
+
+constexpr char kFirstPrintable = 0x20;
+
+std::expected<ScriptAnswer, AnswerReject> Finish(const net::InPacket& packet,
+                                                 ScriptAnswer answer) {
+  if (packet.failed() || packet.remaining() != 0) {
+    return std::unexpected(AnswerReject::kMalformed);
+  }
+  return answer;
+}
+
+ScriptMessageType TypeOf(const Say&) { return ScriptMessageType::kSay; }
+
+ScriptMessageType TypeOf(const AskYesNo& message) {
+  return message.accept ? ScriptMessageType::kAskAccept
+                        : ScriptMessageType::kAskYesNo;
+}
+
+ScriptMessageType TypeOf(const AskText&) { return ScriptMessageType::kAskText; }
+
+ScriptMessageType TypeOf(const AskNumber&) {
+  return ScriptMessageType::kAskNumber;
+}
+
+ScriptMessageType TypeOf(const AskMenu&) { return ScriptMessageType::kAskMenu; }
+
+std::expected<InputAction, AnswerReject> DecodeInputAction(
+    net::InPacket& packet) {
+  const auto action = static_cast<InputAction>(packet.Decode1());
+  if (action != InputAction::kEndChat && action != InputAction::kAnswered) {
+    return std::unexpected(AnswerReject::kMalformed);
+  }
+  return action;
+}
+
+}  // namespace
+
+std::string_view AnswerRejectName(const AnswerReject reject) {
+  switch (reject) {
+    case AnswerReject::kWrongType:
+      return "wrong message type";
+    case AnswerReject::kMalformed:
+      return "malformed answer";
+    case AnswerReject::kButtonNotShown:
+      return "button not shown";
+    case AnswerReject::kOutOfRange:
+      return "number out of range";
+    case AnswerReject::kTextLength:
+      return "text length out of range";
+    case AnswerReject::kTextEncoding:
+      return "text has control characters";
+    case AnswerReject::kSelectionNotOffered:
+      return "selection not offered";
+  }
+  return "unknown";
+}
+
+void Say::Encode(net::OutPacket& packet) const {
+  packet.EncodeStr(text);
+  packet.Encode1(prev ? 1 : 0);
+  packet.Encode1(next ? 1 : 0);
+  packet.Encode4(kSayNoDelay);
+}
+
+std::expected<ScriptAnswer, AnswerReject> Say::Validate(
+    net::InPacket& packet) const {
+  switch (static_cast<SayAction>(packet.Decode1())) {
+    case SayAction::kEndChat:
+      return Finish(packet, EndChat{});
+    case SayAction::kPrev:
+      if (!prev) {
+        return std::unexpected(AnswerReject::kButtonNotShown);
+      }
+      return Finish(packet, SayPrev{});
+    case SayAction::kNext:
+      return Finish(packet, SayNext{});
+  }
+  return std::unexpected(AnswerReject::kMalformed);
+}
+
+void AskYesNo::Encode(net::OutPacket& packet) const { packet.EncodeStr(text); }
+
+std::expected<ScriptAnswer, AnswerReject> AskYesNo::Validate(
+    net::InPacket& packet) {
+  switch (static_cast<YesNoAction>(packet.Decode1())) {
+    case YesNoAction::kEndChat:
+      return Finish(packet, EndChat{});
+    case YesNoAction::kNo:
+      return Finish(packet, false);
+    case YesNoAction::kYes:
+      return Finish(packet, true);
+  }
+  return std::unexpected(AnswerReject::kMalformed);
+}
+
+void AskText::Encode(net::OutPacket& packet) const {
+  packet.EncodeStr(text);
+  packet.EncodeStr(default_text);
+  packet.Encode2(static_cast<uint16_t>(min_length));
+  packet.Encode2(static_cast<uint16_t>(max_length));
+}
+
+std::expected<ScriptAnswer, AnswerReject> AskText::Validate(
+    net::InPacket& packet) const {
+  const std::expected<InputAction, AnswerReject> action =
+      DecodeInputAction(packet);
+  if (!action) {
+    return std::unexpected(action.error());
+  }
+  if (*action == InputAction::kEndChat) {
+    return Finish(packet, EndChat{});
+  }
+  const std::string_view answer = packet.DecodeStr();
+  if (packet.failed()) {
+    return std::unexpected(AnswerReject::kMalformed);
+  }
+  if (std::cmp_less(answer.size(), min_length) ||
+      std::cmp_greater(answer.size(), max_length)) {
+    return std::unexpected(AnswerReject::kTextLength);
+  }
+  if (std::ranges::any_of(answer, [](const char byte) {
+        return static_cast<unsigned char>(byte) <
+               static_cast<unsigned char>(kFirstPrintable);
+      })) {
+    return std::unexpected(AnswerReject::kTextEncoding);
+  }
+  return Finish(packet, std::string(answer));
+}
+
+void AskNumber::Encode(net::OutPacket& packet) const {
+  packet.EncodeStr(text);
+  packet.Encode4(static_cast<uint32_t>(default_number));
+  packet.Encode4(static_cast<uint32_t>(min));
+  packet.Encode4(static_cast<uint32_t>(max));
+}
+
+std::expected<ScriptAnswer, AnswerReject> AskNumber::Validate(
+    net::InPacket& packet) const {
+  const std::expected<InputAction, AnswerReject> action =
+      DecodeInputAction(packet);
+  if (!action) {
+    return std::unexpected(action.error());
+  }
+  if (*action == InputAction::kEndChat) {
+    return Finish(packet, EndChat{});
+  }
+  const auto number = static_cast<int32_t>(packet.Decode4());
+  if (packet.failed()) {
+    return std::unexpected(AnswerReject::kMalformed);
+  }
+  if (number < min || number > max) {
+    return std::unexpected(AnswerReject::kOutOfRange);
+  }
+  return Finish(packet, number);
+}
+
+void AskMenu::Encode(net::OutPacket& packet) const { packet.EncodeStr(text); }
+
+std::expected<ScriptAnswer, AnswerReject> AskMenu::Validate(
+    net::InPacket& packet) const {
+  const std::expected<InputAction, AnswerReject> action =
+      DecodeInputAction(packet);
+  if (!action) {
+    return std::unexpected(action.error());
+  }
+  if (*action == InputAction::kEndChat) {
+    return Finish(packet, EndChat{});
+  }
+  const auto selection = static_cast<int32_t>(packet.Decode4());
+  if (packet.failed()) {
+    return std::unexpected(AnswerReject::kMalformed);
+  }
+  if (!std::ranges::contains(selections, selection)) {
+    return std::unexpected(AnswerReject::kSelectionNotOffered);
+  }
+  return Finish(packet, selection);
+}
+
+ScriptMessageType MessageType(const ScriptMessage& message) {
+  return std::visit([](const auto& value) { return TypeOf(value); }, message);
+}
+
+std::expected<ScriptAnswer, AnswerReject> ValidateAnswer(
+    const ScriptMessage& message, net::InPacket& packet) {
+  const auto type = static_cast<ScriptMessageType>(packet.Decode1());
+  if (packet.failed()) {
+    return std::unexpected(AnswerReject::kMalformed);
+  }
+  if (type != MessageType(message)) {
+    return std::unexpected(AnswerReject::kWrongType);
+  }
+  return std::visit([&](const auto& value) { return value.Validate(packet); },
+                    message);
+}
+
+// The client turns each #L<n># in the text into a menu line answering n.
+std::vector<int32_t> FindMenuSelections(const std::string_view text) {
+  constexpr std::string_view kOpen = "#L";
+  std::vector<int32_t> selections;
+  size_t position = 0;
+  while ((position = text.find(kOpen, position)) != std::string_view::npos) {
+    position += kOpen.size();
+    const char* first = text.data() + position;
+    const char* last = text.data() + text.size();
+    int32_t selection = 0;
+    const auto [end, error] = std::from_chars(first, last, selection);
+    if (error == std::errc() && end != first && end != last && *end == '#' &&
+        !std::ranges::contains(selections, selection)) {
+      selections.push_back(selection);
+    }
+  }
+  return selections;
+}
+
+}  // namespace lonems::script

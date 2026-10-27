@@ -1,0 +1,190 @@
+#include <lua.h>
+#include <lualib.h>
+
+#include <cstdint>
+#include <limits>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include "script/binding/binding.h"
+#include "script/binding/npc.h"
+#include "script/script_engine.h"
+#include "script/script_message.h"
+#include "script/script_message_type.h"
+
+namespace lonems::script {
+
+namespace {
+
+constexpr int kOptionsAfterText = 2;
+
+ScriptSpeaker SpeakerWithOptions(const Npc& npc, const ScriptArgs& args,
+                                 const int options_index) {
+  ScriptSpeaker speaker = npc.speaker;
+  const auto apply = [&](const char* field, const DialogParam flag) {
+    if (args.OptTableBool(options_index, field).value_or(false)) {
+      speaker.param = speaker.param | flag;
+    }
+  };
+  apply("noEsc", DialogParam::kNoEsc);
+  apply("playerSpeaks", DialogParam::kPlayerAsSpeaker);
+  apply("flip", DialogParam::kFlipSpeaker);
+  apply("boxChat", DialogParam::kBoxChat);
+  if (const std::optional<int32_t> color =
+          args.OptTableInt(options_index, "color")) {
+    if (!std::in_range<uint8_t>(*color)) {
+      luaL_argerror(args.state(), options_index + 1, "color");
+    }
+    speaker.color = static_cast<uint8_t>(*color);
+  }
+  return speaker;
+}
+
+int AskSay(const Npc& npc, const ScriptArgs& args, const bool prev,
+           const bool next) {
+  return ScriptEngine::From(args.state())
+      .Ask(args.state(), SpeakerWithOptions(npc, args, kOptionsAfterText),
+           Say{.text = std::string(args.CheckString(1)),
+               .prev = prev,
+               .next = next});
+}
+
+int AskYesNoOrAccept(const Npc& npc, const ScriptArgs& args,
+                     const bool accept) {
+  return ScriptEngine::From(args.state())
+      .Ask(
+          args.state(), SpeakerWithOptions(npc, args, kOptionsAfterText),
+          AskYesNo{.text = std::string(args.CheckString(1)), .accept = accept});
+}
+
+int16_t CheckLength(const ScriptArgs& args, const int index) {
+  const int32_t length = args.CheckInt(index);
+  if (length < 0 || length > std::numeric_limits<int16_t>::max()) {
+    luaL_argerror(args.state(), index + 1, "length out of range");
+  }
+  return static_cast<int16_t>(length);
+}
+
+std::string MenuText(const std::string_view text,
+                     const std::vector<std::string_view>& choices) {
+  std::string menu(text);
+  for (size_t i = 0; i < choices.size(); ++i) {
+    menu += "\r\n#L";
+    menu += std::to_string(i);
+    menu += '#';
+    menu += choices[i];
+    menu += "#l";
+  }
+  return menu;
+}
+
+}  // namespace
+
+LONEMS_SCRIPT_PROPERTY(Npc, id, "number") {
+  return args.Return(self.speaker.template_id);
+}
+
+LONEMS_SCRIPT_METHOD(Npc, speaker, "(self, templateId: number) -> Npc") {
+  Npc speaker = self;
+  speaker.speaker.template_id = args.CheckInt(1);
+  return args.ReturnObject(speaker);
+}
+
+LONEMS_SCRIPT_METHOD(Npc, sayNext,
+                     "(self, text: string, options: DialogOptions?) -> ()") {
+  return AskSay(self, args, false, true);
+}
+
+LONEMS_SCRIPT_METHOD(Npc, sayNextPrev,
+                     "(self, text: string, options: DialogOptions?) -> ()") {
+  return AskSay(self, args, true, true);
+}
+
+LONEMS_SCRIPT_METHOD(Npc, sayPrev,
+                     "(self, text: string, options: DialogOptions?) -> ()") {
+  return AskSay(self, args, true, false);
+}
+
+LONEMS_SCRIPT_METHOD(Npc, sayOk,
+                     "(self, text: string, options: DialogOptions?) -> ()") {
+  return AskSay(self, args, false, false);
+}
+
+LONEMS_SCRIPT_METHOD(
+    Npc, askYesNo, "(self, text: string, options: DialogOptions?) -> boolean") {
+  return AskYesNoOrAccept(self, args, false);
+}
+
+LONEMS_SCRIPT_METHOD(
+    Npc, askAccept,
+    "(self, text: string, options: DialogOptions?) -> boolean") {
+  return AskYesNoOrAccept(self, args, true);
+}
+
+LONEMS_SCRIPT_METHOD(Npc, askText,
+                     "(self, text: string, defaultText: string, minLength: "
+                     "number, maxLength: number) -> string") {
+  const int16_t min_length = CheckLength(args, 3);
+  const int16_t max_length = CheckLength(args, 4);
+  if (min_length > max_length) {
+    luaL_argerror(args.state(), 5, "maxLength below minLength");
+  }
+  return ScriptEngine::From(args.state())
+      .Ask(args.state(), self.speaker,
+           AskText{.text = std::string(args.CheckString(1)),
+                   .default_text = std::string(args.CheckString(2)),
+                   .min_length = min_length,
+                   .max_length = max_length});
+}
+
+LONEMS_SCRIPT_METHOD(Npc, askNumber,
+                     "(self, text: string, default: number, min: number, max: "
+                     "number) -> number") {
+  const int32_t min = args.CheckInt(3);
+  const int32_t max = args.CheckInt(4);
+  if (min > max) {
+    luaL_argerror(args.state(), 5, "max below min");
+  }
+  return ScriptEngine::From(args.state())
+      .Ask(args.state(), self.speaker,
+           AskNumber{.text = std::string(args.CheckString(1)),
+                     .default_number = args.CheckInt(2),
+                     .min = min,
+                     .max = max});
+}
+
+LONEMS_SCRIPT_METHOD(Npc, askMenu,
+                     "(self, text: string, choices: {string}, options: "
+                     "DialogOptions?) -> number") {
+  const std::vector<std::string_view> choices = args.CheckStringList(2);
+  if (choices.empty()) {
+    luaL_argerror(args.state(), 3, "no choices");
+  }
+  std::vector<int32_t> selections(choices.size());
+  for (size_t i = 0; i < selections.size(); ++i) {
+    selections[i] = static_cast<int32_t>(i);
+  }
+  return ScriptEngine::From(args.state())
+      .Ask(args.state(), SpeakerWithOptions(self, args, 3),
+           AskMenu{.text = MenuText(args.CheckString(1), choices),
+                   .selections = std::move(selections)});
+}
+
+LONEMS_SCRIPT_METHOD(
+    Npc, askMenuText,
+    "(self, text: string, options: DialogOptions?) -> number") {
+  std::string text(args.CheckString(1));
+  std::vector<int32_t> selections = FindMenuSelections(text);
+  if (selections.empty()) {
+    luaL_argerror(args.state(), 2, "text has no #L<n># choices");
+  }
+  return ScriptEngine::From(args.state())
+      .Ask(args.state(), SpeakerWithOptions(self, args, kOptionsAfterText),
+           AskMenu{.text = std::move(text),
+                   .selections = std::move(selections)});
+}
+
+}  // namespace lonems::script

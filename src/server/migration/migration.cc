@@ -1,0 +1,225 @@
+#include "server/migration/migration.h"
+
+#include <algorithm>
+#include <asio/any_io_executor.hpp>
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <mutex>
+#include <optional>
+#include <utility>
+#include <variant>
+#include <vector>
+
+#include "account/account.h"
+#include "db/character_repository.h"
+#include "db/connection.h"
+#include "db/database.h"
+#include "game/character/character_data.h"
+#include "net/packet.h"
+#include "server/migration/account_sessions.h"
+#include "user/character_save.h"
+#include "user/key_mapped_data.h"
+#include "util/log.h"
+
+namespace lonems::server {
+
+namespace {
+
+MigrationTicket TakeAt(std::vector<MigrationTicket>& tickets,
+                       const size_t index) {
+  MigrationTicket taken = std::move(tickets[index]);
+  if (index + 1 != tickets.size()) {
+    tickets[index] = std::move(tickets.back());
+  }
+  tickets.pop_back();
+  return taken;
+}
+
+struct LoadedCharacter {
+  std::unique_ptr<game::character::CharacterData> character;
+  user::KeyMappedData key_mapped;
+};
+
+db::Result<std::optional<LoadedCharacter>> LoadForMigration(
+    db::Connection& connection, const uint32_t character_id,
+    const int64_t account_last_logout) {
+  auto rows = db::LoadCharacter(connection, character_id);
+  if (!rows) {
+    return std::unexpected(std::move(rows.error()));
+  }
+  if (!*rows) {
+    return std::nullopt;
+  }
+  const db::CharacterRows& loaded = **rows;
+  return LoadedCharacter{
+      .character = std::make_unique<game::character::CharacterData>(
+          game::character::CharacterData::FromRows(loaded,
+                                                   account_last_logout)),
+      .key_mapped = user::KeyMappedData::LoadOrDefault(loaded.key_mapped)};
+}
+
+}  // namespace
+
+void MigrateInRequest::Decode(net::InPacket& packet) {
+  world_id = static_cast<int32_t>(packet.Decode4());
+  character_id = packet.Decode4();
+  const auto machine = packet.DecodeBuffer(machine_id.size());
+  std::ranges::copy(machine, machine_id.begin());
+  unknown_flag_8568 = packet.Decode1();
+  unknown_5 = packet.Decode1();
+  const auto key = packet.DecodeBuffer(client_key.size());
+  std::ranges::copy(key, client_key.begin());
+}
+
+MigrationRegistry::MigrationRegistry(AccountSessions& sessions,
+                                     db::Database& database)
+    : sessions_(sessions), database_(database) {}
+
+bool MigrationRegistry::Issue(MigrationTicket ticket) {
+  std::optional<MigrationTicket> replaced;
+  {
+    const std::scoped_lock lock(mutex_);
+    const auto found = std::ranges::find(tickets_, ticket.character_id,
+                                         &MigrationTicket::character_id);
+    if (found != tickets_.end()) {
+      replaced = std::move(*found);
+      *found = std::move(ticket);
+    } else if (tickets_.size() >= kMaxMigrationTickets) {
+      return false;
+    } else {
+      tickets_.push_back(std::move(ticket));
+    }
+  }
+  if (replaced) {
+    Abandon(std::move(*replaced));
+  }
+  return true;
+}
+
+void MigrationRegistry::BeginLoad(const account::Account& account,
+                                  const uint32_t character_id,
+                                  const SessionId session,
+                                  asio::any_io_executor reply_to) {
+  database_.Run(
+      character_id, std::move(reply_to),
+      [character_id,
+       last_logout = account.last_logout_at()](db::Connection& connection) {
+        return LoadForMigration(connection, character_id, last_logout);
+      },
+      [this, account, character_id,
+       session](db::Result<std::optional<LoadedCharacter>> loaded) {
+        if (!loaded || !*loaded) {
+          util::LogError("[Migration] Loading character {} failed: {}",
+                         character_id,
+                         loaded ? "not found" : loaded.error().message);
+          OnLoaded(character_id, session, CharacterLoadFailed{});
+          return;
+        }
+        LoadedCharacter& parts = **loaded;
+        OnLoaded(character_id, session,
+                 CharacterLoad{.character = std::move(parts.character),
+                               .key_mapped = parts.key_mapped,
+                               .account = account});
+      });
+}
+
+void MigrationRegistry::OnLoaded(const uint32_t character_id,
+                                 const SessionId session,
+                                 CharacterLoadState load) {
+  std::optional<MigrationTicket> ready;
+  {
+    const std::scoped_lock lock(mutex_);
+    const auto found =
+        std::ranges::find_if(tickets_, [&](const MigrationTicket& ticket) {
+          return ticket.character_id == character_id &&
+                 ticket.session == session;
+        });
+    if (found == tickets_.end()) {
+      return;
+    }
+    found->load = std::move(load);
+    if (!found->resume) {
+      return;
+    }
+    ready = TakeAt(tickets_, static_cast<size_t>(found - tickets_.begin()));
+  }
+  MigrationResume resume = std::move(ready->resume);
+  resume(std::move(*ready));
+}
+
+MigrationTake MigrationRegistry::Take(const MigrateInRequest& request,
+                                      const MigrationTarget& target,
+                                      MigrationResume resume,
+                                      const MigrationClock::time_point now) {
+  const std::scoped_lock lock(mutex_);
+  const auto found = std::ranges::find(tickets_, request.character_id,
+                                       &MigrationTicket::character_id);
+  if (found == tickets_.end()) {
+    return MigrationRejected{.reason = "no migration ticket"};
+  }
+  MigrationTicket& ticket = *found;
+  if (ticket.expire_at <= now) {
+    return MigrationRejected{.reason = "the ticket expired"};
+  }
+  if (ticket.target != target ||
+      request.world_id != static_cast<int32_t>(target.world_id)) {
+    return MigrationRejected{.reason = "the ticket is for another server"};
+  }
+  if (request.client_key != ticket.client_key) {
+    return MigrationRejected{.reason = "wrong client key"};
+  }
+  if (request.machine_id != ticket.machine_id) {
+    return MigrationRejected{.reason = "wrong machine id"};
+  }
+  if (ticket.resume) {
+    return MigrationRejected{.reason = "another connection is already waiting"};
+  }
+  if (std::holds_alternative<CharacterLoading>(ticket.load)) {
+    ticket.resume = std::move(resume);
+    return MigrationWaiting{};
+  }
+  return TakeAt(tickets_, static_cast<size_t>(found - tickets_.begin()));
+}
+
+void MigrationRegistry::Sweep(const MigrationClock::time_point now) {
+  std::vector<MigrationTicket> expired;
+  {
+    const std::scoped_lock lock(mutex_);
+    for (size_t index = 0; index < tickets_.size();) {
+      if (tickets_[index].expire_at > now) {
+        ++index;
+        continue;
+      }
+      expired.push_back(TakeAt(tickets_, index));
+    }
+  }
+  for (MigrationTicket& ticket : expired) {
+    util::LogWarn("[Migration] Character {} never arrived, ticket expired.",
+                  ticket.character_id);
+    Abandon(std::move(ticket));
+  }
+}
+
+void MigrationRegistry::ExpireAll() {
+  Sweep(MigrationClock::time_point::max());
+}
+
+void MigrationRegistry::Abandon(MigrationTicket ticket) {
+  if (auto* load = std::get_if<CharacterLoad>(&ticket.load);
+      load != nullptr && ticket.carries_unsaved) {
+    user::SaveCharacter(
+        database_,
+        user::CharacterSnapshot{.character = std::move(load->character),
+                                .key_mapped = load->key_mapped,
+                                .save_seq = ticket.save_seq});
+  }
+  sessions_.Release(ticket.account_id, ticket.session);
+}
+
+size_t MigrationRegistry::size() const {
+  const std::scoped_lock lock(mutex_);
+  return tickets_.size();
+}
+
+}  // namespace lonems::server

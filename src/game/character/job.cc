@@ -148,6 +148,11 @@ bool IsDemonJob(const int32_t job) {
   return IsJobBranch(job, Job::kDSlayer) || IsJob(job, Job::kDSlayerJr);
 }
 
+// CUserRemote::Init 0x1571810 reads the Kaiser hues for job / 100 == 61.
+bool IsKaiserJob(const int32_t job) {
+  return IsJobBranch(job, Job::kKaiser1) || IsJob(job, Job::kKaiserJr);
+}
+
 bool IsXenonJob(const int32_t job) {
   return IsJobBranch(job, Job::kResHybrid) || IsJob(job, Job::kResHybridJr);
 }

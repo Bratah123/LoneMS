@@ -12,9 +12,9 @@
 #include "net/opcodes.h"
 #include "net/packet.h"
 #include "net/packet_handler.h"
-#include "server/cash_shop_server.h"
-#include "server/channel_server.h"
-#include "server/login_server.h"
+#include "server/cash_shop/cash_shop_server.h"
+#include "server/channel/channel_server.h"
+#include "server/login/login_server.h"
 #include "util/log.h"
 
 namespace lonems::server {

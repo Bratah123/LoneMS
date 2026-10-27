@@ -313,7 +313,8 @@ constexpr std::array<StatementDefinition, kStatementCount> kStatements{
           "core_aura_date_expire, core_aura_expire_extended, "
           "core_aura_show_remain_time, "
           "red_leaf_unknown_value0, red_leaf_unknown_value1, red_leaf_count, "
-          "red_leaf_unknown_value3, red_leaf_entries FROM character_data_ex "
+          "red_leaf_unknown_value3, red_leaf_entries, taming_mob_level, "
+          "taming_mob_exp, taming_mob_fatigue FROM character_data_ex "
           "WHERE "
           "character_id = ?"},
      {.id = StatementId::kDeleteCharacterDataEx,
@@ -362,14 +363,15 @@ constexpr std::array<StatementDefinition, kStatementCount> kStatements{
           "core_aura_date_expire, core_aura_expire_extended, "
           "core_aura_show_remain_time, "
           "red_leaf_unknown_value0, red_leaf_unknown_value1, red_leaf_count, "
-          "red_leaf_unknown_value3, red_leaf_entries) VALUES (?, ?, ?, ?, ?, "
+          "red_leaf_unknown_value3, red_leaf_entries, taming_mob_level, "
+          "taming_mob_exp, taming_mob_fatigue) VALUES (?, ?, ?, ?, ?, "
           "?, ?, ?, "
           "?, ?, "
           "?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "
           "?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "
           "?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "
           "?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "
-          "?, ?, ?, ?, ?, ?)"},
+          "?, ?, ?, ?, ?, ?, ?, ?, ?)"},
 #define LONEMS_RECORD_STATEMENTS(Type, member, table, columns, placeholders)   \
   {.id = StatementId::kSelect##Type##Records,                                  \
    .sql =                                                                      \

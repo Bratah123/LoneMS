@@ -1,0 +1,107 @@
+#ifndef LONEMS_SCRIPT_SCRIPT_MESSAGE_H_
+#define LONEMS_SCRIPT_SCRIPT_MESSAGE_H_
+
+#include <cstdint>
+#include <expected>
+#include <string>
+#include <string_view>
+#include <variant>
+#include <vector>
+
+#include "net/packet.h"
+#include "script/script_message_type.h"
+
+namespace lonems::script {
+
+struct ScriptSpeaker {
+  int32_t template_id = 0;
+  DialogParam param = DialogParam::kNone;
+  uint8_t color = 0;
+};
+
+struct EndChat {};
+struct SayPrev {};
+struct SayNext {};
+
+using ScriptAnswer =
+    std::variant<EndChat, SayPrev, SayNext, bool, int32_t, std::string>;
+
+enum class AnswerReject : uint8_t {
+  kWrongType,
+  kMalformed,
+  kButtonNotShown,
+  kOutOfRange,
+  kTextLength,
+  kTextEncoding,
+  kSelectionNotOffered,
+};
+
+[[nodiscard]] std::string_view AnswerRejectName(AnswerReject reject);
+
+// CScriptMan::OnSay 0xC44010
+struct Say {
+  std::string text;
+  bool prev = false;
+  bool next = false;
+
+  void Encode(net::OutPacket& packet) const;
+  [[nodiscard]] std::expected<ScriptAnswer, AnswerReject> Validate(
+      net::InPacket& packet) const;
+};
+
+// CScriptMan::OnAskYesNo 0xC44830, also SM 16 with the accept buttons.
+struct AskYesNo {
+  std::string text;
+  bool accept = false;
+
+  void Encode(net::OutPacket& packet) const;
+  [[nodiscard]] static std::expected<ScriptAnswer, AnswerReject> Validate(
+      net::InPacket& packet);
+};
+
+// CScriptMan::OnAskText 0xC44A70
+struct AskText {
+  std::string text;
+  std::string default_text;
+  int16_t min_length = 0;
+  int16_t max_length = 0;
+
+  void Encode(net::OutPacket& packet) const;
+  [[nodiscard]] std::expected<ScriptAnswer, AnswerReject> Validate(
+      net::InPacket& packet) const;
+};
+
+// CScriptMan::OnAskNumber 0xC45340
+struct AskNumber {
+  std::string text;
+  int32_t default_number = 0;
+  int32_t min = 0;
+  int32_t max = 0;
+
+  void Encode(net::OutPacket& packet) const;
+  [[nodiscard]] std::expected<ScriptAnswer, AnswerReject> Validate(
+      net::InPacket& packet) const;
+};
+
+// CScriptMan::OnAskMenu 0xC455A0
+struct AskMenu {
+  std::string text;
+  std::vector<int32_t> selections;
+
+  void Encode(net::OutPacket& packet) const;
+  [[nodiscard]] std::expected<ScriptAnswer, AnswerReject> Validate(
+      net::InPacket& packet) const;
+};
+
+using ScriptMessage = std::variant<Say, AskYesNo, AskText, AskNumber, AskMenu>;
+
+[[nodiscard]] ScriptMessageType MessageType(const ScriptMessage& message);
+
+[[nodiscard]] std::expected<ScriptAnswer, AnswerReject> ValidateAnswer(
+    const ScriptMessage& message, net::InPacket& packet);
+
+[[nodiscard]] std::vector<int32_t> FindMenuSelections(std::string_view text);
+
+}  // namespace lonems::script
+
+#endif  // LONEMS_SCRIPT_SCRIPT_MESSAGE_H_

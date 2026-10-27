@@ -26,8 +26,10 @@
 #include "net/packet.h"
 #include "net/packet_handler.h"
 #include "net/packets/login_packet.h"
-#include "server/login_client.h"
-#include "server/login_server.h"
+#include "server/login/login_client.h"
+#include "server/login/login_server.h"
+#include "server/migration/account_sessions.h"
+#include "server/migration/migration.h"
 #include "server/server_config.h"
 #include "user/func_key_mapped_man.h"
 #include "user/key_mapped_data.h"
@@ -229,7 +231,38 @@ db::Result<SelectedCharacter> SelectCharacter(db::Connection& connection,
   return selected;
 }
 
-void OnCharacterSelected(const LoginServer& server, LoginClient& client,
+bool BeginMigration(LoginServer& server, LoginClient& client,
+                    const account::Account& account,
+                    const SelectWorldInfo& world_info,
+                    const uint32_t character_id) {
+  const std::optional<SessionId> session = client.session();
+  if (!session) {
+    return false;
+  }
+  MigrationTicket ticket{
+      .account_id = account.id(),
+      .character_id = character_id,
+      .session = *session,
+      .target = MigrationTarget{.world_id = world_info.world_id,
+                                .channel_id = world_info.channel_id},
+      .client_key = client.client_key(),
+      .machine_id = client.check_password_info().machine_id,
+      .expire_at = MigrationClock::now() + kMigrationTimeout,
+      .load = CharacterLoading{},
+      .carries_unsaved = false,
+      .save_seq = 0,
+      .resume = nullptr};
+  if (!server.migrations().Issue(std::move(ticket))) {
+    return false;
+  }
+  server.sessions().Move(account.id(), *session, AccountLocation::kMigrating);
+  server.migrations().BeginLoad(account, character_id, *session,
+                                server.game_context().get_executor());
+  client.set_session(std::nullopt);
+  return true;
+}
+
+void OnCharacterSelected(LoginServer& server, LoginClient& client,
                          const uint32_t character_id,
                          db::Result<SelectedCharacter> selected) {
   client.set_request_pending(false);
@@ -267,6 +300,16 @@ void OnCharacterSelected(const LoginServer& server, LoginClient& client,
   if (selected->new_pic_hash) {
     accepted->account.set_pic_hash(std::move(*selected->new_pic_hash));
   }
+  const account::Account account = accepted->account;
+  if (!BeginMigration(server, client, account, world_info, character_id)) {
+    util::LogWarn("[LoginServer] No migration ticket for {} (too many).",
+                  socket.address());
+    socket.SendPacket(login::SelectCharacterResult(
+        login::SelectCharacterResultCode::kSystemError));
+    return;
+  }
+  client.state() =
+      LoginMigrating{.account_id = account.id(), .character_id = character_id};
   util::LogInfo("[LoginServer] {} selected character {}, migrating to {}.",
                 socket.address(), character_id, channel->name());
   socket.SendPacket(login::SelectCharacterResultSuccess(
@@ -377,9 +420,7 @@ db::Result<PasswordCheck> CheckPassword(db::Connection& connection,
 }
 
 void ResetLogin(LoginServer& server, LoginClient& client) {
-  if (const account::Account* account = client.account()) {
-    server.ReleaseAccount(account->id());
-  }
+  server.ReleaseAccount(client);
   client.state() = LoginConnected{};
 }
 
@@ -404,7 +445,7 @@ void OnPasswordChecked(LoginServer& server, LoginClient& client,
     socket.SendPacket(login::CheckPasswordResultBlocked(account));
     return;
   }
-  if (!server.TryClaimAccount(account.id())) {
+  if (!server.TryClaimAccount(client, account.id())) {
     socket.SendPacket(login::CheckPasswordResult(
         login::CheckPasswordResultCode::kAlreadyConnected));
     return;

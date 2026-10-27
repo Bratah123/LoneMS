@@ -190,6 +190,7 @@ class CharacterData {
   }
   [[nodiscard]] int64_t created_at() const { return created_at_; }
   [[nodiscard]] uint64_t save_seq() const { return save_seq_; }
+  [[nodiscard]] uint64_t TakeSaveSeq() { return ++save_seq_; }
 
   [[nodiscard]] const item::ItemSlot* GetItem(InventoryType type,
                                               int16_t position) const;

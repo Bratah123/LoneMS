@@ -28,6 +28,13 @@ class ClientTable {
 
   [[nodiscard]] size_t size() const { return clients_.size(); }
 
+  template <typename Visit>
+  void ForEach(const Visit& visit) const {
+    for (const auto& [socket, client] : clients_) {
+      visit(*client);
+    }
+  }
+
  private:
   std::unordered_map<const net::ClientSocket*, std::shared_ptr<Client>>
       clients_;

@@ -4,9 +4,9 @@
 #include "net/packet.h"
 #include "net/packet_handler.h"
 #include "net/packets/client_socket_packet.h"
-#include "server/cash_shop_server.h"
-#include "server/channel_server.h"
-#include "server/login_server.h"
+#include "server/cash_shop/cash_shop_server.h"
+#include "server/channel/channel_server.h"
+#include "server/login/login_server.h"
 
 namespace lonems::server {
 

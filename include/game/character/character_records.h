@@ -582,6 +582,8 @@ struct BasicEffDamageSkin {
   LONEMS_COLUMNS(effect_on, effect_serial, unknown_effect_time, effect_name,
                  damage_skin_id)
   void Encode(net::OutPacket& packet) const;
+  // CUserRemote::Init 0x1571810 reads it without the FILETIME.
+  void EncodeForRemote(net::OutPacket& packet) const;
   void Decode(net::InPacket& packet);
 };
 
@@ -667,6 +669,15 @@ struct CoreAura {
   void Decode(net::InPacket& packet);
 };
 
+// CWvsContext::OnSetTamingMobInfo 0x16D54E0 and CUserRemote::Init +0xB56C.
+struct TamingMobInfo {
+  int32_t level = 0;
+  int32_t exp = 0;
+  int32_t fatigue = 0;
+
+  LONEMS_COLUMNS(level, exp, fatigue)
+};
+
 // CharacterData +3295: Red Leaf friendship, 4 x (u32 mob id, u32 points).
 struct RedLeafFriendshipInfo {
   uint32_t unknown_value0 = 0;
@@ -714,6 +725,7 @@ struct CharacterDataEx {
   VoyageVessel voyage_vessel;
   CoreAura core_aura;
   RedLeafFriendshipInfo red_leaf_friendship;
+  TamingMobInfo taming_mob_info;
 
   auto Columns() {
     return std::tuple_cat(
@@ -730,7 +742,8 @@ struct CharacterDataEx {
         monster_battle_ladder_info.Columns(), dress_up_info.Columns(),
         basic_eff_damage_skin.Columns(), farm_user_info.Columns(),
         farm_sub_info.Columns(), like_point.Columns(), voyage_vessel.Columns(),
-        core_aura.Columns(), red_leaf_friendship.Columns());
+        core_aura.Columns(), red_leaf_friendship.Columns(),
+        taming_mob_info.Columns());
   }
   [[nodiscard]] auto Columns() const {
     return std::tuple_cat(
@@ -747,7 +760,8 @@ struct CharacterDataEx {
         monster_battle_ladder_info.Columns(), dress_up_info.Columns(),
         basic_eff_damage_skin.Columns(), farm_user_info.Columns(),
         farm_sub_info.Columns(), like_point.Columns(), voyage_vessel.Columns(),
-        core_aura.Columns(), red_leaf_friendship.Columns());
+        core_aura.Columns(), red_leaf_friendship.Columns(),
+        taming_mob_info.Columns());
   }
 };
 
