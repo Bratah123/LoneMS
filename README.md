@@ -34,6 +34,11 @@ The server requires all of these dependencies to be downloaded.
     Use `-DCMAKE_BUILD_TYPE=Debug` instead for a debug build. After the first configure, `cmake --build build` is enough to rebuild.
 
 # Client Setup Guide
+
+## Downloading the Client
+TODO: Add instructions for steams' depot_downloader here.
+
+## Authhook
 See instructions in [Releases](https://github.com/Bratah123/LoneMS/releases/tag/Client)
 
 # Source Code FAQ
@@ -56,9 +61,9 @@ LoneMS/
 ```
 
 # NPC Scripting Guide
-This server supports [Luau](https://luau.org/) scripting for game-driven events (NPC, Quests, Reactors, etc...)
+This server supports [Luau](https://luau.org/) scripting for game-driven events (NPC, Quests, Reactors, etc...).
 
-See `[TBD]/` for example scripts.
+See [scripts/](https://github.com/Bratah123/LoneMS/tree/main/scripts) for examples.
 
 ## C++ Version
 This project uses C++26 and compiled with ___
