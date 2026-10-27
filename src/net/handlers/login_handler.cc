@@ -424,6 +424,14 @@ void ResetLogin(LoginServer& server, LoginClient& client) {
   client.state() = LoginConnected{};
 }
 
+void SendCheckPasswordResultSuccess(LoginClient& client,
+                                    const account::Account& account) {
+  client.socket().SendPacket(login::CheckPasswordResultSuccess(
+      account,
+      kEnablePin ? login::PinStep::kRequired : login::PinStep::kSkipped,
+      LoginOptFor(account), client.client_key()));
+}
+
 void OnPasswordChecked(LoginServer& server, LoginClient& client,
                        db::Result<PasswordCheck> result) {
   net::ClientSocket& socket = client.socket();
@@ -459,10 +467,7 @@ void OnPasswordChecked(LoginServer& server, LoginClient& client,
   util::LogInfo("[LoginServer] {} logged in as {} ({}).", socket.address(),
                 claimed.name(), claimed.id());
   client.set_client_key(MakeClientKey());
-  socket.SendPacket(login::CheckPasswordResultSuccess(
-      claimed,
-      kEnablePin ? login::PinStep::kRequired : login::PinStep::kSkipped,
-      LoginOptFor(claimed), client.client_key()));
+  SendCheckPasswordResultSuccess(client, claimed);
 }
 
 void SendPinRequest(net::ClientSocket& socket,
@@ -665,15 +670,20 @@ LONEMS_PACKET_HANDLER(LoginServer, opcode::Client::kSetGender) {
         net::RunForClient(
             kServerName, weak, [gender, &status](LoginClient& locked) {
               locked.set_request_pending(false);
-              if (!status) {
-                util::LogError("[LoginServer] Saving gender failed: {} ({})",
-                               status.error().message, status.error().code);
-              } else if (account::Account* saved = locked.account()) {
-                saved->set_gender(gender);
+              account::Account* saved = locked.account();
+              if (!status || saved == nullptr) {
+                if (!status) {
+                  util::LogError("[LoginServer] Saving gender failed: {} ({})",
+                                 status.error().message, status.error().code);
+                }
+                locked.socket().SendPacket(login::SetAccountResult(
+                    gender, login::SetAccountResultCode::kFailed));
+                return;
               }
-              locked.socket().SendPacket(login::SetAccountResult(
-                  gender, status ? login::SetAccountResultCode::kSucceeded
-                                 : login::SetAccountResultCode::kFailed));
+              saved->set_gender(gender);
+              // 0x9DD2B0 reads the race table and client key only with a
+              // gender.
+              SendCheckPasswordResultSuccess(locked, *saved);
             });
       });
 }
