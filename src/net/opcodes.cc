@@ -13,7 +13,7 @@ struct ClientOpcodeName {
   std::string_view name;
 };
 
-constexpr std::array<ClientOpcodeName, 705> kClientOpcodeNames = {{
+constexpr std::array<ClientOpcodeName, 706> kClientOpcodeNames = {{
     ClientOpcodeName{.opcode = opcode::Client::kUnknown3, .name = "kUnknown3"},
     ClientOpcodeName{.opcode = opcode::Client::kUnknown7, .name = "kUnknown7"},
     ClientOpcodeName{.opcode = opcode::Client::kWorldSelectInfoRequest,
@@ -119,6 +119,7 @@ constexpr std::array<ClientOpcodeName, 705> kClientOpcodeNames = {{
                      .name = "kUserRequestPvPStatus"},
     ClientOpcodeName{.opcode = opcode::Client::kUserMigrateToPveRequest,
                      .name = "kUserMigrateToPveRequest"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserMove, .name = "kUserMove"},
     ClientOpcodeName{.opcode = opcode::Client::kUserSitRequest,
                      .name = "kUserSitRequest"},
     ClientOpcodeName{.opcode = opcode::Client::kUserPortableChairSitRequest,
@@ -1082,8 +1083,7 @@ constexpr std::array<ClientOpcodeName, 705> kClientOpcodeNames = {{
                      .name = "kMobDamageShareInfo"},
     ClientOpcodeName{.opcode = opcode::Client::kMobCreateAffectedArea,
                      .name = "kMobCreateAffectedArea"},
-    ClientOpcodeName{.opcode = opcode::Client::kNpcMove,
-                     .name = "kNpcMove"},
+    ClientOpcodeName{.opcode = opcode::Client::kNpcMove, .name = "kNpcMove"},
     ClientOpcodeName{.opcode = opcode::Client::kUnknown665,
                      .name = "kUnknown665"},
     ClientOpcodeName{.opcode = opcode::Client::kReactorHit,
@@ -2431,8 +2431,7 @@ constexpr std::array<ServerOpcodeName, 1109> kServerOpcodeNames = {{
                      .name = "kUnknownUser522"},
     ServerOpcodeName{.opcode = opcode::Server::kUnknownUser523,
                      .name = "kUnknownUser523"},
-    ServerOpcodeName{.opcode = opcode::Server::kUserMove,
-                     .name = "kUserMove"},
+    ServerOpcodeName{.opcode = opcode::Server::kUserMove, .name = "kUserMove"},
     ServerOpcodeName{.opcode = opcode::Server::kUnknownUser530,
                      .name = "kUnknownUser530"},
     ServerOpcodeName{.opcode = opcode::Server::kUnknown531,

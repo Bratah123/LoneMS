@@ -12,8 +12,6 @@ namespace opcode {
 
 enum class Client : int32_t {
   kUseAuthServer = kUnknownOpcode,
-  // CVecCtrlUser::EndUpdateActive 0x16108E0, 100 or 101 behind the VM.
-  kUserMove = kUnknownOpcode,
   kExceptionLog = kUnknownOpcode,
   // sub_13111A0 0x13111A0
   kUnknown3 = 3,
@@ -117,6 +115,8 @@ enum class Client : int32_t {
   kUserRequestPvPStatus = 98,
   // sub_7CE050 0x7CE050
   kUserMigrateToPveRequest = 99,
+  // CVecCtrlUser::EndUpdateActive 0x16108E0, value from a live client log.
+  kUserMove = 100,
   // CUserLocal::HandleXKeyDown 0x14CF480
   kUserSitRequest = 102,
   // sub_16A4FE0 0x16A4FE0

@@ -103,6 +103,7 @@ add_library(lonems_core OBJECT
     src/game/field/pool/mob_pool.cc
     src/game/field/move_path.cc
     src/game/field/pool/npc_pool.cc
+    src/game/field/pool/user_pool.cc
     src/game/item/item_slot.cc
     src/game/mob/mob.cc
     src/game/npc/npc.cc
