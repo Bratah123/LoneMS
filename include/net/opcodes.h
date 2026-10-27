@@ -41,8 +41,8 @@ enum class Client : int32_t {
   kMigrateIn = 40,
   // CLogin_SendCheckDuplicatedIDPacket 0x9D4000
   kCheckDuplicatedID = 41,
-  // sub_E45FD0 0xE45FD0
-  kUnknown44 = 44,
+  // CUICreatePremiumAdventurer::SendRequest 0xE45FD0
+  kCreateNewCharacterPremiumAdventurer = 44,
   // CLogin_SendDeleteCharPacket 0x9D3970
   kDeleteCharacter = 45,
   // CLogin::OnReservedDeleteCharacterConfirmStep 0x9D42E0
@@ -60,8 +60,8 @@ enum class Client : int32_t {
   kLoginInitRequest = 58,
   // CUIAlba::SendAlbaRequest 0xDBC940
   kAlbaRequest = 60,
-  // sub_E26810 0xE26810
-  kUnknownUICharacterCard61 = 61,
+  // CUICharacterCard::SaveDeck 0xE26810
+  kUpdateCharacterCard = 61,
   // CClientSocket_SendPermissionRequest 0x60E3C0
   kPermissionRequest = 66,
   // CLogin_SendCheckPasswordPacket 0x9DC1B0
@@ -159,14 +159,14 @@ enum class Client : int32_t {
   kUserUpgradeTombEffect = 124,
   // CUserLocal::SendBanMapByMobRequest 0x149A480
   kUserBanMapByMob = 127,
-  // sub_1110CA0 0x1110CA0
-  kUnknown129 = 129,
+  // MonsterBookUI::SendSelectSetRequest 0x1110CA0
+  kMonsterBookSelectSetRequest = 129,
   // sub_16D85F0 0x16D85F0
   kUnknownWvsContext130 = 130,
   // sub_16D1BC0 0x16D1BC0
   kUnknownWvsContext131 = 131,
-  // sub_1110BC0 0x1110BC0
-  kUnknown132 = 132,
+  // MonsterBookUI::SendMobInfoRequest 0x1110BC0
+  kMonsterBookMobInfoRequest = 132,
   // sub_ED3710 0xED3710
   kUnknown133 = 133,
   // CUserLocal::TalkToNpc 0x1504AF0
@@ -1591,8 +1591,8 @@ enum class Server : int32_t {
   kUnknownWvs87 = 87,
   // sub_16CF400 0x16CF400
   kUnknownWvs88 = 88,
-  // sub_165D6B0 0x165D6B0
-  kUnknownWvs89 = 89,
+  // CWvsContext::OnGuildBBSResult 0x165D6B0
+  kGuildBBSResult = 89,
   // sub_1663E50 0x1663E50
   kUnknownWvs90 = 90,
   // CWvsContext::OnCharacterInfo 0x17071B0
@@ -1675,26 +1675,26 @@ enum class Server : int32_t {
   kLimitedNPCDisableInfo = 133,
   // CWvsContext::OnMonsterBookSetCard 0x16B3EB0
   kMonsterBookSetCard = 134,
-  // sub_1662F00 0x1662F00
-  kUnknownWvs135 = 135,
-  // sub_1663DC0 0x1663DC0
-  kUnknownWvs136 = 136,
-  // sub_16ACA70 0x16ACA70
-  kUnknownWvs137 = 137,
-  // sub_16ACCA0 0x16ACCA0
-  kUnknownWvs138 = 138,
-  // sub_1690280 0x1690280
-  kUnknownWvs139 = 139,
+  // CWvsContext::OnMonsterBookSetCover 0x1662F00
+  kMonsterBookSetCover = 135,
+  // CWvsContext::OnMonsterBookSelectSetResult 0x1663DC0
+  kMonsterBookSelectSetResult = 136,
+  // CWvsContext::OnMonsterBookCodexEquipUpdate 0x16ACA70
+  kMonsterBookCodexEquipUpdate = 137,
+  // CWvsContext::OnMonsterBookMedalInventoryFull 0x16ACCA0
+  kMonsterBookMedalInventoryFull = 138,
+  // CWvsContext::OnMonsterBookMobInfoResult 0x1690280
+  kMonsterBookMobInfoResult = 139,
   // WvsContext_OnMonsterBookSetActivationResult 0x16CE7A0
   kMonsterBookSetActivationResult = 140,
-  // sub_1662F30 0x1662F30
-  kUnknownWvs141 = 141,
-  // sub_1663500 0x1663500
-  kUnknownWvs142 = 142,
+  // CWvsContext::OnHourChanged 0x1662F30
+  kHourChanged = 141,
+  // CWvsContext::OnMiniMapOnOff 0x1663500
+  kMiniMapOnOff = 142,
   // sub_1687170 0x1687170
   kUnknownWvs143 = 143,
-  // sub_1687240 0x1687240
-  kUnknownWvs144 = 144,
+  // CWvsContext::OnClassCompetitionAuthkeyUpdate 0x1687240
+  kClassCompetitionAuthkeyUpdate = 144,
   // CWvsContext::OnWebBoardAuthkeyUpdate 0x1687310
   kWebBoardAuthkeyUpdate = 145,
   // CWvsContext::OnSessionValue 0x16A6E80
@@ -1739,10 +1739,10 @@ enum class Server : int32_t {
   kNotifyJobChange = 165,
   // sub_16E1650 0x16E1650
   kUnknownWvs167 = 167,
-  // sub_16E5540 0x16E5540
-  kUnknownWvs168 = 168,
-  // sub_16E5720 0x16E5720
-  kUnknownWvs169 = 169,
+  // CWvsContext::OnCancelNameChangeResult 0x16E5540
+  kCancelNameChangeResult = 168,
+  // CWvsContext::OnCancelCharacterTransferResult 0x16E5720
+  kCancelCharacterTransferResult = 169,
   // sub_16E5900 0x16E5900
   kUnknownWvs170 = 170,
   // sub_16E5A10 0x16E5A10
@@ -1753,12 +1753,12 @@ enum class Server : int32_t {
   kNewYearCardResult = 173,
   // CWvsContext_OnBlessingOfGreatnessResult 0x16E65B0
   kBlessingOfGreatnessResult = 174,
-  // sub_1715C50 0x1715C50
-  kUnknownWvs176 = 176,
+  // CWvsContext::OnCrewResult 0x1715C50
+  kCrewResult = 176,
   // sub_16FDF40 0x16FDF40
   kUnknownWvs177 = 177,
-  // sub_16D84D0 0x16D84D0
-  kUnknownWvs178 = 178,
+  // CWvsContext::OnNameChangeRequestMissing 0x16D84D0
+  kNameChangeRequestMissing = 178,
   // CWvsContext::OnSetBuyEquipExt 0x1663530
   kSetBuyEquipExt = 179,
   // CWvsContext::OnSetPassenserRequest 0x16E16F0
@@ -1771,10 +1771,10 @@ enum class Server : int32_t {
   kScriptProgressItemMessage = 183,
   // CWvsContext::OnStaticScreenMessage 0x1687B40
   kStaticScreenMessage = 184,
-  // sub_165D120 0x165D120
-  kUnknownWvs185 = 185,
-  // sub_1687C00 0x1687C00
-  kUnknownWvs186 = 186,
+  // CWvsContext::OffStaticScreenMessage 0x165D120
+  kOffStaticScreenMessage = 185,
+  // CWvsContext::OnWeatherEffectNotice 0x1687C00
+  kWeatherEffectNotice = 186,
   // CWvsContext::OnProgressMessageFont 0x168F2A0
   kProgressMessageFont = 187,
   // CWvsContext::OnDataCRCCheckFailed 0x1687D50
@@ -2610,8 +2610,8 @@ enum class Server : int32_t {
   kUnknownUser632 = 632,
   // CUserLocal::OnCreateNewCharacterResult_PremiumAdventurer 0x1488720
   kCreateNewCharacterResultPremiumAdventurer = 633,
-  // sub_1489330 0x1489330
-  kUnknownUser634 = 634,
+  // CUserLocal::OnCreateJumpstartCharacterResult 0x1489330
+  kCreateJumpstartCharacterResult = 634,
   // CUserLocal::OnGatherRequestResult 0x14AF370
   kGatherRequestResult = 635,
   // CUserLocal::OnRuneStoneUseAck 0x14AF3F0

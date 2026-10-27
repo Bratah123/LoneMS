@@ -37,6 +37,7 @@ namespace {
 
 namespace login = net::packets::login;
 
+constexpr std::string_view kServerName = "LoginServer";
 constexpr size_t kMinPasswordLength = 4;
 constexpr size_t kMaxPasswordLength = 64;
 constexpr size_t kMinPinLength = 4;
@@ -187,18 +188,19 @@ void OnPasswordChecked(LoginServer& server, LoginClient& client,
         login::CheckPasswordResultCode::kAlreadyConnected));
     return;
   }
-  util::LogInfo("[LoginServer] {} logged in as {} ({}).", socket.address(),
-                account.name(), account.id());
-  client.set_client_key(MakeClientKey());
-  socket.SendPacket(login::CheckPasswordResultSuccess(
-      account,
-      kEnablePin ? login::PinStep::kRequired : login::PinStep::kSkipped,
-      LoginOptFor(account), client.client_key()));
   if (kEnablePin) {
     client.state() = LoginAuthenticated{.account = std::move(account)};
   } else {
     client.state() = LoginPinAccepted{.account = std::move(account)};
   }
+  const account::Account& claimed = *client.account();
+  util::LogInfo("[LoginServer] {} logged in as {} ({}).", socket.address(),
+                claimed.name(), claimed.id());
+  client.set_client_key(MakeClientKey());
+  socket.SendPacket(login::CheckPasswordResultSuccess(
+      claimed,
+      kEnablePin ? login::PinStep::kRequired : login::PinStep::kSkipped,
+      LoginOptFor(claimed), client.client_key()));
 }
 
 void SendPinRequest(net::ClientSocket& socket,
@@ -314,9 +316,10 @@ LONEMS_PACKET_HANDLER(LoginServer, opcode::Client::kCheckPassword) {
       },
       [&server,
        weak = client.weak_from_this()](db::Result<PasswordCheck> result) {
-        if (const auto locked = weak.lock()) {
-          OnPasswordChecked(server, *locked, std::move(result));
-        }
+        net::RunForClient(
+            kServerName, weak, [&server, &result](LoginClient& locked) {
+              OnPasswordChecked(server, locked, std::move(result));
+            });
       });
 }
 
@@ -338,21 +341,20 @@ LONEMS_PACKET_HANDLER(LoginServer, opcode::Client::kSetGender) {
       [account_id, gender](db::Connection& connection) {
         return db::UpdateAccountGender(connection, account_id, gender);
       },
-      [weak = client.weak_from_this(), gender](db::Status status) {
-        const auto locked = weak.lock();
-        if (!locked) {
-          return;
-        }
-        locked->set_request_pending(false);
-        if (!status) {
-          util::LogError("[LoginServer] Saving gender failed: {} ({})",
-                         status.error().message, status.error().code);
-        } else if (account::Account* saved = locked->account()) {
-          saved->set_gender(gender);
-        }
-        locked->socket().SendPacket(login::SetAccountResult(
-            gender, status ? login::SetAccountResultCode::kSucceeded
-                           : login::SetAccountResultCode::kFailed));
+      [weak = client.weak_from_this(), gender](const db::Status& status) {
+        net::RunForClient(
+            kServerName, weak, [gender, &status](LoginClient& locked) {
+              locked.set_request_pending(false);
+              if (!status) {
+                util::LogError("[LoginServer] Saving gender failed: {} ({})",
+                               status.error().message, status.error().code);
+              } else if (account::Account* saved = locked.account()) {
+                saved->set_gender(gender);
+              }
+              locked.socket().SendPacket(login::SetAccountResult(
+                  gender, status ? login::SetAccountResultCode::kSucceeded
+                                 : login::SetAccountResultCode::kFailed));
+            });
       });
 }
 
@@ -403,9 +405,10 @@ LONEMS_PACKET_HANDLER(LoginServer, opcode::Client::kCheckPinCode) {
           -> db::Result<bool> { return util::VerifyPassword(pin_hash, pin); },
       [weak = client.weak_from_this(),
        change = request == kCheckPinCodeChange](db::Result<bool> verified) {
-        if (const auto locked = weak.lock()) {
-          OnPinVerified(*locked, change, verified);
-        }
+        net::RunForClient(kServerName, weak,
+                          [change, &verified](LoginClient& locked) {
+                            OnPinVerified(locked, change, verified);
+                          });
       });
 }
 
@@ -443,9 +446,9 @@ LONEMS_PACKET_HANDLER(LoginServer, opcode::Client::kUpdatePinCode) {
         return pin_hash;
       },
       [weak = client.weak_from_this()](db::Result<std::string> pin_hash) {
-        if (const auto locked = weak.lock()) {
-          OnPinSaved(*locked, std::move(pin_hash));
-        }
+        net::RunForClient(kServerName, weak, [&pin_hash](LoginClient& locked) {
+          OnPinSaved(locked, std::move(pin_hash));
+        });
       });
 }
 
@@ -519,25 +522,26 @@ LONEMS_PACKET_HANDLER(LoginServer, opcode::Client::kSelectWorld) {
       },
       [weak = client.weak_from_this()](
           db::Result<std::vector<game::character::CharacterData>> characters) {
-        const auto locked = weak.lock();
-        if (!locked) {
-          return;
-        }
-        locked->set_request_pending(false);
-        auto* pin_accepted = std::get_if<LoginPinAccepted>(&locked->state());
-        if (pin_accepted == nullptr) {
-          return;
-        }
-        if (!characters) {
-          util::LogError("[LoginServer] Loading characters failed: {} ({})",
-                         characters.error().message, characters.error().code);
-          locked->socket().SendPacket(login::SelectWorldResult(
-              login::SelectWorldResultCode::kSystemError));
-          return;
-        }
-        locked->socket().SendPacket(login::SelectWorldResultSuccess(
-            pin_accepted->account, LoginOptFor(pin_accepted->account),
-            *characters, util::NowUnixMillis()));
+        net::RunForClient(
+            kServerName, weak, [&characters](LoginClient& locked) {
+              locked.set_request_pending(false);
+              auto* pin_accepted =
+                  std::get_if<LoginPinAccepted>(&locked.state());
+              if (pin_accepted == nullptr) {
+                return;
+              }
+              if (!characters) {
+                util::LogError(
+                    "[LoginServer] Loading characters failed: {} ({})",
+                    characters.error().message, characters.error().code);
+                locked.socket().SendPacket(login::SelectWorldResult(
+                    login::SelectWorldResultCode::kSystemError));
+                return;
+              }
+              locked.socket().SendPacket(login::SelectWorldResultSuccess(
+                  pin_accepted->account, LoginOptFor(pin_accepted->account),
+                  *characters, util::NowUnixMillis()));
+            });
       });
 }
 

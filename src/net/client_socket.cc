@@ -464,7 +464,14 @@ void ClientSocket::Flush() {
     }
     flushing_.swap(pending_);
   }
-  EncodePending();
+  try {
+    EncodePending();
+  } catch (...) {
+    util::LogError("[ClientSocket] Encoding packets for {} threw: {}", address_,
+                   DescribeException(std::current_exception()));
+    CloseNow();
+    return;
+  }
   asio::async_write(
       socket_, asio::buffer(write_buffer_),
       [self = shared_from_this()](asio::error_code error, size_t) {

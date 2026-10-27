@@ -4,8 +4,11 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <exception>
+#include <memory>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "net/client_socket.h"
@@ -121,6 +124,27 @@ void DispatchPacket(Server& server, std::string_view server_name,
     return;
   }
   entry.client_handler(server, *client, packet);
+}
+
+// Runs a deferred reply if the client is still here; a throw disconnects it.
+template <typename Client, typename Function>
+void RunForClient(std::string_view server_name,
+                  const std::weak_ptr<Client>& weak, Function&& function) {
+  const std::shared_ptr<Client> client = weak.lock();
+  if (client == nullptr) {
+    return;
+  }
+  try {
+    std::forward<Function>(function)(*client);
+  } catch (const std::exception& error) {
+    util::LogError("[{}] Reply to {} threw, disconnecting: {}", server_name,
+                   client->socket().address(), error.what());
+    client->socket().Close();
+  } catch (...) {
+    util::LogError("[{}] Reply to {} threw, disconnecting: unknown exception",
+                   server_name, client->socket().address());
+    client->socket().Close();
+  }
 }
 
 }  // namespace lonems::net
