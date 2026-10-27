@@ -99,6 +99,8 @@
   T(LevelUpPresentGift, level_up_present_gifts, "level_up_present_gifts",      \
     "record_key, value", "?, ?")                                               \
   T(UnknownShortMap3551, unknown_short_map_3551, "unknown_short_map_3551",     \
-    "record_key, value", "?, ?")
+    "record_key, value", "?, ?")                                               \
+  T(EventNameTag, event_name_tags, "event_name_tags",                          \
+    "category, tag_states, active_tag", "?, ?, ?")
 
 #endif  // LONEMS_DB_CHARACTER_RECORD_TABLES_H_

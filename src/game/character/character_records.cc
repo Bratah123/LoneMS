@@ -1,5 +1,6 @@
 #include "game/character/character_records.h"
 
+#include <algorithm>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -798,6 +799,23 @@ void RedLeafFriendshipInfo::Decode(net::InPacket& packet) {
   count = static_cast<int32_t>(packet.Decode4());
   unknown_value3 = static_cast<int32_t>(packet.Decode4());
   entries.assign(packet.DecodeBuffer(kRedLeafFriendshipEntriesLength));
+}
+
+void EventNameTag::Encode(net::OutPacket& packet) const {
+  packet.EncodeStr(tag_states.view());
+  packet.Encode1(static_cast<uint8_t>(active_tag));
+}
+
+EventNameTag GetEventNameTag(const CharacterRecords& records,
+                             const uint8_t category) {
+  const auto found = std::ranges::find(records.event_name_tags, category,
+                                       &EventNameTag::category);
+  if (found == records.event_name_tags.end()) {
+    EventNameTag none;
+    none.category = category;
+    return none;
+  }
+  return *found;
 }
 
 }  // namespace lonems::game::character

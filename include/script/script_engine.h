@@ -7,10 +7,13 @@
 #include <cstddef>
 #include <cstdint>
 #include <deque>
+#include <exception>
 #include <expected>
 #include <memory>
+#include <optional>
 #include <string>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 #include "net/packet.h"
@@ -62,6 +65,8 @@ class ScriptEngine {
   void Tick(std::chrono::steady_clock::time_point now);
 
   [[nodiscard]] bool IsOpen(ConversationHandle handle) const;
+  [[nodiscard]] std::optional<EndAction> TakeEndAction(
+      ConversationHandle handle);
   [[nodiscard]] size_t open_count() const { return open_count_; }
   [[nodiscard]] size_t memory_used() const { return vm_.memory_used(); }
   [[nodiscard]] const ScriptSnapshot& snapshot() const { return *snapshot_; }
@@ -71,6 +76,7 @@ class ScriptEngine {
   int Ask(lua_State* thread, const ScriptSpeaker& speaker,
           ScriptMessage message);
   int Require(lua_State* state);
+  int End(lua_State* thread, EndAction action);
 
  private:
   struct LoadedChunk {
@@ -82,6 +88,9 @@ class ScriptEngine {
   [[nodiscard]] bool PushChunk(lua_State* thread, const CompiledScript& script);
   void Resume(Conversation& conversation, int argument_count);
   void Close(Conversation& conversation);
+  void Recover(ConversationHandle handle, const std::exception& error,
+               int main_top);
+  void ResetChunks();
   void ResetModules();
 
   ScriptVm vm_;
@@ -92,6 +101,7 @@ class ScriptEngine {
   std::unordered_map<std::string, LoadedChunk> chunks_;
   int modules_ref_ = LUA_NOREF;
   size_t open_count_ = 0;
+  std::optional<std::pair<ConversationHandle, EndAction>> ended_;
 };
 
 }  // namespace lonems::script

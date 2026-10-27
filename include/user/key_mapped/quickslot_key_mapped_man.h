@@ -1,12 +1,12 @@
-#ifndef LONEMS_USER_QUICKSLOT_KEY_MAPPED_MAN_H_
-#define LONEMS_USER_QUICKSLOT_KEY_MAPPED_MAN_H_
+#ifndef LONEMS_USER_KEY_MAPPED_QUICKSLOT_KEY_MAPPED_MAN_H_
+#define LONEMS_USER_KEY_MAPPED_QUICKSLOT_KEY_MAPPED_MAN_H_
 
 #include <array>
 #include <cstddef>
 #include <cstdint>
 
 #include "net/packet.h"
-#include "user/func_key_mapped_man.h"
+#include "user/key_mapped/func_key_mapped_man.h"
 
 namespace lonems::user {
 
@@ -41,4 +41,4 @@ struct QuickslotKeyMappedMan {
 
 }  // namespace lonems::user
 
-#endif  // LONEMS_USER_QUICKSLOT_KEY_MAPPED_MAN_H_
+#endif  // LONEMS_USER_KEY_MAPPED_QUICKSLOT_KEY_MAPPED_MAN_H_

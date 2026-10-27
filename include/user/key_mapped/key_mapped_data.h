@@ -1,13 +1,13 @@
-#ifndef LONEMS_USER_KEY_MAPPED_DATA_H_
-#define LONEMS_USER_KEY_MAPPED_DATA_H_
+#ifndef LONEMS_USER_KEY_MAPPED_KEY_MAPPED_DATA_H_
+#define LONEMS_USER_KEY_MAPPED_KEY_MAPPED_DATA_H_
 
 #include <cstdint>
 #include <vector>
 
 #include "db/key_mapped_tables.h"
-#include "user/func_key_mapped_man.h"
-#include "user/macro_sys_man.h"
-#include "user/quickslot_key_mapped_man.h"
+#include "user/key_mapped/func_key_mapped_man.h"
+#include "user/key_mapped/macro_sys_man.h"
+#include "user/key_mapped/quickslot_key_mapped_man.h"
 #include "util/fixed_string.h"
 
 namespace lonems::user {
@@ -77,4 +77,4 @@ struct KeyMappedData {
 
 }  // namespace lonems::user
 
-#endif  // LONEMS_USER_KEY_MAPPED_DATA_H_
+#endif  // LONEMS_USER_KEY_MAPPED_KEY_MAPPED_DATA_H_

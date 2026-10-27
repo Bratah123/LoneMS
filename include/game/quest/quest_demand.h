@@ -1,0 +1,41 @@
+#ifndef LONEMS_GAME_QUEST_QUEST_DEMAND_H_
+#define LONEMS_GAME_QUEST_QUEST_DEMAND_H_
+
+#include <cstdint>
+
+#include "game/character/character_data.h"
+#include "wz/quest_info.h"
+
+namespace lonems::game::quest {
+
+// KMST QUEST_STATE_*: where a quest sits in CharacterData.
+enum class QuestState : uint8_t {
+  kNone = 0,
+  kPerform = 1,
+  kComplete = 2,
+};
+
+[[nodiscard]] QuestState GetQuestState(
+    const character::CharacterData& character, uint16_t quest_id);
+
+struct QuestDemandContext {
+  const character::CharacterData& character;
+  int32_t npc_template_id = 0;
+  int32_t field_id = 0;
+  int64_t now = 0;
+};
+
+// CQuestMan::CheckStartDemand sub_BFA120. An unchecked key fails it.
+[[nodiscard]] bool CheckStartDemand(const wz::QuestTemplate& quest,
+                                    const QuestDemandContext& context);
+
+// CQuestMan::CheckCompleteDemand 0xC059B0. An unchecked key fails it.
+[[nodiscard]] bool CheckCompleteDemand(const wz::QuestTemplate& quest,
+                                       const QuestDemandContext& context);
+
+// An act the server cannot apply in full (rewards, other quests) is refused.
+[[nodiscard]] bool IsActApplicable(const wz::QuestAct& act);
+
+}  // namespace lonems::game::quest
+
+#endif  // LONEMS_GAME_QUEST_QUEST_DEMAND_H_

@@ -81,6 +81,9 @@ CLAUDE.md
 # WZ cache (baked from src/wz/xml on first start)
 bin/
 
+# Server logs (fresh LoneMS.log per start, last run kept as LoneMS.previous.log)
+logs/
+
 # reference material
 reference_source/
 sql/migrations/

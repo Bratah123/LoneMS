@@ -9,6 +9,7 @@
 #include <functional>
 #include <optional>
 #include <string>
+#include <variant>
 #include <vector>
 
 #include "net/packet.h"
@@ -38,7 +39,15 @@ enum class ConversationState : uint8_t {
   kClosed,
   kRunning,
   kAwaitingAnswer,
+  kEnding,
 };
+
+struct WarpAction {
+  int32_t field_id = 0;
+  std::variant<std::monostate, int32_t, std::string> portal;
+};
+
+using EndAction = std::variant<WarpAction>;
 
 using ConversationSink = std::move_only_function<void(const net::OutPacket&)>;
 
@@ -75,6 +84,7 @@ struct Conversation {
   std::vector<SayPage> pages;
   size_t page = 0;
   std::chrono::steady_clock::time_point deadline;
+  std::optional<EndAction> end_action;
 };
 
 [[nodiscard]] Conversation* RunningConversation(lua_State* thread);

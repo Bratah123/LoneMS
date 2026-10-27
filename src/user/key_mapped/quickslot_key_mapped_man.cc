@@ -1,11 +1,11 @@
-#include "user/quickslot_key_mapped_man.h"
+#include "user/key_mapped/quickslot_key_mapped_man.h"
 
 #include <array>
 #include <cstddef>
 #include <cstdint>
 
 #include "net/packet.h"
-#include "user/func_key_mapped_man.h"
+#include "user/key_mapped/func_key_mapped_man.h"
 
 namespace lonems::user {
 

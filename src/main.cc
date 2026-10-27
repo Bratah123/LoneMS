@@ -123,6 +123,8 @@ int main(const int argc, char** argv) {
           script::ScriptLibrary::RootFromEnvironment() / "types");
       return EXIT_SUCCESS;
     }
+    util::OpenLogFile(util::LogDirectoryFromEnvironment());
+    util::InstallCrashLogging();
     return Run();
   } catch (const std::exception& exception) {
     util::LogError("LoneMS failed to start: {}", exception.what());

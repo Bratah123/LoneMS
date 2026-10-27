@@ -159,6 +159,14 @@ bool ScriptArgs::IsTable(const int index) const {
   return lua_istable(state_, StackIndex(index));
 }
 
+bool ScriptArgs::IsString(const int index) const {
+  return lua_type(state_, StackIndex(index)) == LUA_TSTRING;
+}
+
+bool ScriptArgs::IsNone(const int index) const {
+  return lua_isnoneornil(state_, StackIndex(index));
+}
+
 std::optional<bool> ScriptArgs::OptTableBool(const int index,
                                              const char* field) const {
   const int stack_index = StackIndex(index);

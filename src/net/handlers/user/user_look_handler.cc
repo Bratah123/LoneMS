@@ -1,0 +1,82 @@
+#include <chrono>
+#include <cstdint>
+#include <string_view>
+
+#include "game/field/field.h"
+#include "net/packet.h"
+#include "net/packet_handler.h"
+#include "net/packets/user_pool_packet.h"
+#include "server/channel/channel_server.h"
+#include "user/active_look.h"
+#include "user/user.h"
+#include "util/log.h"
+
+namespace lonems::server {
+
+namespace {
+
+void BroadcastLookChange(const user::User& user, const net::OutPacket& packet) {
+  const game::field::Field* field = user.field();
+  if (field != nullptr) {
+    field->user_pool().Broadcast(packet, &user);
+  }
+}
+
+void LogRejected(const user::User& user, const std::string_view what,
+                 const int32_t value) {
+  util::LogWarn("[Channel] character {} refused {} {}", user.character_id(),
+                what, value);
+}
+
+}  // namespace
+
+// CWvsContext::SendActiveNickItemChange 0x16FFFC0: u32 item id, u32 position.
+LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserActivateNickItem) {
+  const auto item_id = static_cast<int32_t>(packet.Decode4());
+  const auto position = static_cast<int32_t>(packet.Decode4());
+  if (packet.failed()) {
+    return;
+  }
+  const user::ActiveLookChange change = client.SetActiveNickItem(
+      item_id, position, std::chrono::steady_clock::now());
+  if (change == user::ActiveLookChange::kRejected) {
+    LogRejected(client, "nick item", item_id);
+  } else if (change == user::ActiveLookChange::kChanged) {
+    BroadcastLookChange(client,
+                        net::packets::user_pool::UserSetActiveNickItem(client));
+  }
+}
+
+// CWvsContext::SendActiveDamageSkinCheck 0x16DAE10: u32 skin id.
+LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserActivateDamageSkin) {
+  const auto skin = static_cast<int32_t>(packet.Decode4());
+  if (packet.failed()) {
+    return;
+  }
+  const user::ActiveLookChange change = client.SetActiveDamageSkin(skin);
+  if (change == user::ActiveLookChange::kRejected) {
+    LogRejected(client, "damage skin", skin);
+  } else if (change == user::ActiveLookChange::kChanged) {
+    BroadcastLookChange(client,
+                        net::packets::user_pool::UserSetDamageSkin(client));
+  }
+}
+
+// CWvsContext::SendActiveCustomizeEffect 0x16E3980: u32 item id, u32 slot.
+LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserSetCustomizeEffect) {
+  const auto item_id = static_cast<int32_t>(packet.Decode4());
+  const auto position = static_cast<int32_t>(packet.Decode4());
+  if (packet.failed()) {
+    return;
+  }
+  const user::ActiveLookChange change = client.SetCustomizeEffect(
+      item_id, position, std::chrono::steady_clock::now());
+  if (change == user::ActiveLookChange::kRejected) {
+    LogRejected(client, "customize effect", item_id);
+  } else if (change == user::ActiveLookChange::kChanged) {
+    BroadcastLookChange(
+        client, net::packets::user_pool::UserSetCustomizeEffect(client));
+  }
+}
+
+}  // namespace lonems::server

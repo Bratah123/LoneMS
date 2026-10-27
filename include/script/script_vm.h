@@ -26,6 +26,7 @@ class ScriptVm {
 
   [[nodiscard]] lua_State* state() const { return state_; }
   [[nodiscard]] size_t memory_used() const { return memory_used_; }
+  [[nodiscard]] size_t memory_limit() const { return memory_limit_; }
   [[nodiscard]] void* host() const { return host_; }
   void set_host(void* host) { host_ = host; }
 

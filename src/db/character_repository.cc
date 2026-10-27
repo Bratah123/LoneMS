@@ -12,7 +12,7 @@
 #include "db/connection.h"
 #include "db/statements.h"
 #include "game/character/character_records.h"
-#include "user/key_mapped_data.h"
+#include "user/key_mapped/key_mapped_data.h"
 
 namespace lonems::db {
 

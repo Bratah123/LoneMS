@@ -1,5 +1,5 @@
-#ifndef LONEMS_USER_FUNC_KEY_MAPPED_MAN_H_
-#define LONEMS_USER_FUNC_KEY_MAPPED_MAN_H_
+#ifndef LONEMS_USER_KEY_MAPPED_FUNC_KEY_MAPPED_MAN_H_
+#define LONEMS_USER_KEY_MAPPED_FUNC_KEY_MAPPED_MAN_H_
 
 #include <array>
 #include <cstddef>
@@ -47,6 +47,8 @@ struct FuncKeyMapped {
   void Decode(net::InPacket& packet);
 };
 
+[[nodiscard]] bool IsKnownFuncKeyType(uint8_t type);
+
 using FuncKeyMap = std::array<FuncKeyMapped, kShortcutNo>;
 
 // CFuncKeyMappedMan::DefaultFuncKeyMap 0x8BA790, the table at 0x1DFF2E8.
@@ -81,10 +83,17 @@ struct FuncKeyMappedMan {
   // CFuncKeyMappedMan::OnInit 0x8BB230 after the u8. Beast Tamers read 5.
   void EncodeFuncKeyMapped(net::OutPacket& packet, bool beast_tamer) const;
 
+  // CFuncKeyMappedMan::SaveFuncKeyMap 0x8BAE50, one changed key.
+  void SetFuncKeyMapped(size_t key, const FuncKeyMapped& mapped,
+                        bool beast_tamer);
+  // CFuncKeyMappedMan::ChangePetConsume*ItemID 0x8BAAA0, 0x8BAB40, 0x8BABE0.
+  [[nodiscard]] bool SetPetConsumeItemId(FuncKeyMappedModifiedType type,
+                                         int32_t item_id);
+
   friend bool operator==(const FuncKeyMappedMan&,
                          const FuncKeyMappedMan&) = default;
 };
 
 }  // namespace lonems::user
 
-#endif  // LONEMS_USER_FUNC_KEY_MAPPED_MAN_H_
+#endif  // LONEMS_USER_KEY_MAPPED_FUNC_KEY_MAPPED_MAN_H_

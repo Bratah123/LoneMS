@@ -15,7 +15,7 @@ CREATE TABLE schema_version (
   CONSTRAINT schema_version_single_row CHECK (id = 1)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
-INSERT INTO schema_version (id, version) VALUES (1, 12);
+INSERT INTO schema_version (id, version) VALUES (1, 13);
 
 CREATE TABLE accounts (
   id INT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -782,6 +782,15 @@ CREATE TABLE unknown_short_map_3551 (
   value SMALLINT UNSIGNED NOT NULL DEFAULT 0,
   PRIMARY KEY (character_id, record_key),
   CONSTRAINT unknown_short_map_3551_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE event_name_tags (
+  character_id INT UNSIGNED NOT NULL,
+  category TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  tag_states VARCHAR(10) NOT NULL DEFAULT '',
+  active_tag TINYINT NOT NULL DEFAULT -1,
+  PRIMARY KEY (character_id, category),
+  CONSTRAINT event_name_tags_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 CREATE TABLE func_key_mapped (

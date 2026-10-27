@@ -196,6 +196,11 @@ class CharacterData {
                                               int16_t position) const;
   [[nodiscard]] std::string_view GetQuestEx(uint16_t quest_id,
                                             std::string_view key) const;
+  [[nodiscard]] std::string_view GetQuest(uint16_t quest_id) const;
+  void SetQuest(uint16_t quest_id, std::string_view value);
+  bool RemoveQuest(uint16_t quest_id);
+  void SetQuestComplete(uint16_t quest_id, int64_t completed_at);
+  bool RemoveQuestComplete(uint16_t quest_id);
 
   [[nodiscard]] AvatarLook MakeAvatarLook() const;
   [[nodiscard]] AvatarData MakeAvatarData() const;

@@ -1,12 +1,12 @@
-#include "user/key_mapped_data.h"
+#include "user/key_mapped/key_mapped_data.h"
 
 #include <cstddef>
 #include <cstdint>
 #include <span>
 
-#include "user/func_key_mapped_man.h"
-#include "user/macro_sys_man.h"
-#include "user/quickslot_key_mapped_man.h"
+#include "user/key_mapped/func_key_mapped_man.h"
+#include "user/key_mapped/macro_sys_man.h"
+#include "user/key_mapped/quickslot_key_mapped_man.h"
 
 namespace lonems::user {
 

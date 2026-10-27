@@ -119,6 +119,8 @@ class ScriptArgs {
   [[nodiscard]] std::optional<std::string_view> OptString(int index) const;
   [[nodiscard]] std::vector<std::string_view> CheckStringList(int index) const;
   [[nodiscard]] bool IsTable(int index) const;
+  [[nodiscard]] bool IsString(int index) const;
+  [[nodiscard]] bool IsNone(int index) const;
   [[nodiscard]] std::optional<bool> OptTableBool(int index,
                                                  const char* field) const;
   [[nodiscard]] std::optional<int32_t> OptTableInt(int index,

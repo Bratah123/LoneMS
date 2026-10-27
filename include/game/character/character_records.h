@@ -493,6 +493,23 @@ struct UnknownShortMap3551 {
   void Decode(net::InPacket& packet);
 };
 
+// CWvsContext::OnEventNameTag 0x168BDA0 reads 5 categories.
+inline constexpr size_t kEventNameTagCategoryCount = 5;
+// CUIEventNameTag sub_EE7E60 only applies a state string of 10 digits.
+inline constexpr size_t kEventNameTagsPerCategory = 10;
+// CUser::DrawNameTags sub_1426720 draws no tag for a category at -1.
+inline constexpr int8_t kNoEventNameTag = -1;
+
+// CWvsContext +0x77EC / +0x77F0 per category, LP 283 (not CharacterData).
+struct EventNameTag {
+  uint8_t category = 0;
+  util::FixedString<kEventNameTagsPerCategory> tag_states;
+  int8_t active_tag = kNoEventNameTag;
+
+  LONEMS_COLUMNS(category, tag_states, active_tag)
+  void Encode(net::OutPacket& packet) const;
+};
+
 #define LONEMS_RECORD_MEMBER(Type, member, ...) std::vector<Type> member;
 
 // Every list-shaped CharacterData record, one vector per database table.
@@ -501,6 +518,9 @@ struct CharacterRecords {
 };
 
 #undef LONEMS_RECORD_MEMBER
+
+[[nodiscard]] EventNameTag GetEventNameTag(const CharacterRecords& records,
+                                           uint8_t category);
 
 // GW_WildHunterInfo: nRidingType, nIdx and adwCapturedMob[5].
 struct WildHunterInfo {

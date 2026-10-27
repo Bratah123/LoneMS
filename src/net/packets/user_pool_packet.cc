@@ -1,7 +1,6 @@
 #include "net/packets/user_pool_packet.h"
 
 #include <algorithm>
-#include <charconv>
 #include <cstdint>
 #include <optional>
 #include <span>
@@ -42,29 +41,14 @@ constexpr uint8_t kNoStarPlanetRank = 0;
 // CUserRemote::Init 0x1571810 skill effect id 0 means nothing follows.
 constexpr uint32_t kNoActiveSkillEffect = 0;
 
-// sub_16506B0 atoi(GetQuestRecord(7291)) is the active damage skin.
-constexpr uint16_t kDamageSkinQuestId = 7291;
-
-int32_t ActiveDamageSkin(const game::character::CharacterData& character) {
-  const auto records = character.quest_records();
-  const auto found = std::ranges::find(records, kDamageSkinQuestId,
-                                       &game::character::QuestRecord::quest_id);
-  if (found == records.end()) {
-    return 0;
-  }
-  int32_t skin = 0;
-  const std::string_view value = found->value;
-  std::from_chars(value.data(), value.data() + value.size(), skin);
-  return skin;
-}
-
 void EncodeLookEffects(OutPacket& packet, const user::RemoteUserState& remote,
-                       const game::character::CharacterData& character) {
+                       const user::User& user) {
   packet.Encode4(static_cast<uint32_t>(remote.carry_item_effect));
   packet.Encode4(static_cast<uint32_t>(remote.active_effect_item));
   packet.Encode4(static_cast<uint32_t>(remote.bling_monkey_item));
-  packet.Encode4(static_cast<uint32_t>(remote.active_nick_item));
-  packet.Encode4(static_cast<uint32_t>(ActiveDamageSkin(character)));
+  packet.Encode4(
+      static_cast<uint32_t>(user::GetActiveNickItem(user.character_data())));
+  packet.Encode4(static_cast<uint32_t>(user.active_damage_skin()));
   packet.Encode4(static_cast<uint32_t>(remote.default_wing));
   packet.Encode4(static_cast<uint32_t>(remote.kaiser_wing));
   packet.Encode4(static_cast<uint32_t>(remote.kaiser_tail));
@@ -277,7 +261,7 @@ OutPacket UserEnterField(const user::User& user,
     packet.Encode4(static_cast<uint32_t>(key));
     packet.Encode4(static_cast<uint32_t>(value));
   }
-  EncodeLookEffects(packet, remote, character);
+  EncodeLookEffects(packet, remote, user);
   EncodeChair(packet, remote);
   EncodePosition(packet, user);
   packet.Encode1(remote.gm_effect ? 1 : 0);
@@ -310,12 +294,17 @@ OutPacket UserEnterField(const user::User& user,
   packet.Encode1(remote.meister_effect_on ? 1 : 0);
   packet.Encode4(static_cast<uint32_t>(remote.making_meister_skill_id));
   character.ex().farm_user_info.Encode(packet);
-  for (const uint8_t tag : remote.active_event_name_tags) {
-    packet.Encode1(tag);
+  for (uint8_t category = 0;
+       category < game::character::kEventNameTagCategoryCount; ++category) {
+    packet.Encode1(static_cast<uint8_t>(
+        game::character::GetEventNameTag(character.records(), category)
+            .active_tag));
   }
-  packet.Encode4(static_cast<uint32_t>(remote.customize_effect_id));
-  if (remote.customize_effect_id != 0) {
-    packet.EncodeStr(remote.customize_effect_msg);
+  const user::CustomizeEffect customize_effect =
+      user::GetCustomizeEffect(character);
+  packet.Encode4(static_cast<uint32_t>(customize_effect.item_id));
+  if (customize_effect.item_id != 0) {
+    packet.EncodeStr(customize_effect.effect);
   }
   packet.Encode1(remote.soul_effect ? 1 : 0);
   EncodeFlashfire(packet, remote);
@@ -354,6 +343,31 @@ OutPacket UserMove(const uint32_t character_id,
   OutPacket packet(opcode::Server::kUserMove);
   packet.Encode4(character_id);
   packet.EncodeBuffer(move_path);
+  return packet;
+}
+
+OutPacket UserSetDamageSkin(const user::User& user) {
+  OutPacket packet(opcode::Server::kUserSetDamageSkin);
+  packet.Encode4(user.character_id());
+  packet.Encode4(static_cast<uint32_t>(user.active_damage_skin()));
+  return packet;
+}
+
+OutPacket UserSetActiveNickItem(const user::User& user) {
+  OutPacket packet(opcode::Server::kUserSetActiveNickItem);
+  packet.Encode4(user.character_id());
+  packet.Encode4(
+      static_cast<uint32_t>(user::GetActiveNickItem(user.character_data())));
+  return packet;
+}
+
+OutPacket UserSetCustomizeEffect(const user::User& user) {
+  const user::CustomizeEffect customize_effect =
+      user::GetCustomizeEffect(user.character_data());
+  OutPacket packet(opcode::Server::kUserSetCustomizeEffect);
+  packet.Encode4(user.character_id());
+  packet.Encode4(static_cast<uint32_t>(customize_effect.item_id));
+  packet.EncodeStr(customize_effect.effect);
   return packet;
 }
 

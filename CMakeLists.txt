@@ -107,16 +107,23 @@ add_library(lonems_core OBJECT
     src/game/item/item_slot.cc
     src/game/mob/mob.cc
     src/game/npc/npc.cc
+    src/game/quest/quest_demand.cc
     src/game/stat/secondary_stat.cc
-    src/net/handlers/alive_handler.cc
-    src/net/handlers/login_handler.cc
-    src/net/handlers/migrate_in_handler.cc
-    src/net/handlers/mob_handler.cc
-    src/net/handlers/user_handler.cc
-    src/net/handlers/connect_handler.cc
-    src/net/handlers/private_server_handler.cc
-    src/net/handlers/script_handler.cc
-    src/net/handlers/wvs_app_handler.cc
+    src/net/handlers/client_socket/alive_handler.cc
+    src/net/handlers/field/field_handler.cc
+    src/net/handlers/user/func_key_mapped_handler.cc
+    src/net/handlers/login/login_handler.cc
+    src/net/handlers/client_socket/migrate_in_handler.cc
+    src/net/handlers/field/mob_handler.cc
+    src/net/handlers/wvs_context/party_handler.cc
+    src/net/handlers/user/passive_skill_handler.cc
+    src/net/handlers/user/quest_handler.cc
+    src/net/handlers/user/user_handler.cc
+    src/net/handlers/user/user_look_handler.cc
+    src/net/handlers/client_socket/connect_handler.cc
+    src/net/handlers/client_socket/private_server_handler.cc
+    src/net/handlers/script/script_handler.cc
+    src/net/handlers/wvs_app/wvs_app_handler.cc
     src/net/client_socket.cc
     src/net/crypto.cc
     src/net/io_context_pool.cc
@@ -126,9 +133,11 @@ add_library(lonems_core OBJECT
     src/net/packets/login_packet.cc
     src/net/packets/mob_pool_packet.cc
     src/net/packets/npc_pool_packet.cc
+    src/net/packets/quest_packet.cc
     src/net/packets/script_man_packet.cc
     src/net/packets/stage_packet.cc
     src/net/packets/user_pool_packet.cc
+    src/net/packets/wvs_context_packet.cc
     src/script/binding/binding.cc
     src/script/binding/declarations.cc
     src/script/binding/field_binding.cc
@@ -147,16 +156,19 @@ add_library(lonems_core OBJECT
     src/script/script_vm.cc
     src/server/cash_shop/cash_shop_server.cc
     src/server/channel/channel_server.cc
+    src/server/channel/script_conversation.cc
     src/server/login/login_client.cc
     src/server/login/login_server.cc
     src/server/migration/account_sessions.cc
     src/server/migration/migration.cc
+    src/user/active_look.cc
     src/user/character_save.cc
     src/user/user.cc
-    src/user/func_key_mapped_man.cc
-    src/user/key_mapped_data.cc
-    src/user/macro_sys_man.cc
-    src/user/quickslot_key_mapped_man.cc
+    src/user/user_quest.cc
+    src/user/key_mapped/func_key_mapped_man.cc
+    src/user/key_mapped/key_mapped_data.cc
+    src/user/key_mapped/macro_sys_man.cc
+    src/user/key_mapped/quickslot_key_mapped_man.cc
     src/util/buffer_pool.cc
     src/util/log.cc
     src/util/mapped_file.cc
@@ -182,6 +194,7 @@ target_compile_definitions(lonems_core PRIVATE
     LONEMS_WZ_DIR="${CMAKE_SOURCE_DIR}/src/wz/xml"
     LONEMS_WZ_CACHE_DIR="${CMAKE_SOURCE_DIR}/bin"
     LONEMS_SCRIPT_DIR="${CMAKE_SOURCE_DIR}/scripts"
+    LONEMS_LOG_DIR="${CMAKE_SOURCE_DIR}/logs"
 )
 target_compile_options(lonems_core PUBLIC
     $<$<CXX_COMPILER_ID:GNU,Clang>:-Wall -Wextra -Wpedantic>

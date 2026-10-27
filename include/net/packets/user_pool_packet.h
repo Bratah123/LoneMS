@@ -21,6 +21,15 @@ namespace lonems::net::packets::user_pool {
 [[nodiscard]] OutPacket UserMove(uint32_t character_id,
                                  std::span<const uint8_t> move_path);
 
+// CUserPool::OnUserCommonPacket 0x155CF40 -> CUser::OnSetDamageSkin 0x1559230.
+[[nodiscard]] OutPacket UserSetDamageSkin(const user::User& user);
+
+// CUserRemote::OnSetActiveNickItem 0x1559350: the QR 7290 nick item.
+[[nodiscard]] OutPacket UserSetActiveNickItem(const user::User& user);
+
+// CUserRemote::OnSetCustomizeEffect 0x1572D30: QR 7292 item and effect.
+[[nodiscard]] OutPacket UserSetCustomizeEffect(const user::User& user);
+
 }  // namespace lonems::net::packets::user_pool
 
 #endif  // LONEMS_NET_PACKETS_USER_POOL_PACKET_H_

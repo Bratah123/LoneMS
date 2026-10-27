@@ -2,6 +2,7 @@
 #define LONEMS_USER_USER_H_
 
 #include <array>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -16,11 +17,16 @@
 #include "game/stat/secondary_stat.h"
 #include "net/client_socket.h"
 #include "script/conversation.h"
-#include "user/key_mapped_data.h"
+#include "user/active_look.h"
+#include "user/key_mapped/key_mapped_data.h"
 
 namespace lonems::game::field {
 class Field;
 }  // namespace lonems::game::field
+
+namespace lonems::wz {
+class QuestTemplate;
+}  // namespace lonems::wz
 
 namespace lonems::user {
 
@@ -38,9 +44,6 @@ struct FieldPosition {
   uint16_t foothold = 0;
   uint8_t move_action = 0;
 };
-
-// CUserRemote::Init 0x1571810 reads five active event name tags.
-inline constexpr size_t kActiveEventNameTagCount = 5;
 
 // CFamiliar_InitFromPacket 0x73C830, one summoned familiar of a remote user.
 struct RemoteFamiliar {
@@ -99,6 +102,13 @@ struct ActiveSkillEffect {
 };
 
 // CStage::OnSetField 0xCF6240 sub_1663D00 block at CUser+31472, not named yet.
+// CUserLocal::UpdatePassiveSkillData 0x152C360, the last CP 530 sent.
+struct PassiveSkillInfoUpdate {
+  uint32_t update_time = 0;
+  bool character_potential_psd_lock_free = false;
+  bool temporary_stat_psd_lock_free = false;
+};
+
 struct UnknownUserState31472 {
   int32_t unknown_31472 = 0;
   uint8_t unknown_31476 = 0;
@@ -118,7 +128,6 @@ struct RemoteUserState {
   int32_t carry_item_effect = 0;
   int32_t active_effect_item = 0;
   int32_t bling_monkey_item = 0;
-  int32_t active_nick_item = 0;
   int32_t default_wing = 0;
   int32_t kaiser_wing = 0;
   int32_t kaiser_tail = 0;
@@ -138,9 +147,6 @@ struct RemoteUserState {
   bool kaiser_morph_primium_black = false;
   bool meister_effect_on = false;
   int32_t making_meister_skill_id = 0;
-  std::array<uint8_t, kActiveEventNameTagCount> active_event_name_tags{};
-  int32_t customize_effect_id = 0;
-  std::string customize_effect_msg;
   bool soul_effect = false;
   std::optional<Flashfire> flashfire;
   std::vector<int32_t> trend_shop_look;
@@ -179,6 +185,7 @@ class User : public std::enable_shared_from_this<User> {
     return *character_data_;
   }
   [[nodiscard]] const KeyMappedData& key_mapped() const { return key_mapped_; }
+  [[nodiscard]] KeyMappedData& mutable_key_mapped() { return key_mapped_; }
   [[nodiscard]] const game::stat::SecondaryStat& secondary_stat() const {
     return secondary_stat_;
   }
@@ -233,6 +240,30 @@ class User : public std::enable_shared_from_this<User> {
   [[nodiscard]] bool dirty() const { return dirty_; }
   void MarkDirty() { dirty_ = true; }
 
+  // CUser::SetActiveNickItem 0x1448B40 for CP 119, kept in QR 7290.
+  [[nodiscard]] ActiveLookChange SetActiveNickItem(
+      int32_t item_id, int32_t position,
+      std::chrono::steady_clock::time_point now);
+  // CUser::SetActiveDamageSkin 0x140ED60 for CP 120 (CUser+44496).
+  [[nodiscard]] ActiveLookChange SetActiveDamageSkin(int32_t skin);
+  [[nodiscard]] int32_t active_damage_skin() const;
+  // CUser::SetCustomizeEffect 0x141F560 for CP 569, kept in QR 7292.
+  [[nodiscard]] ActiveLookChange SetCustomizeEffect(
+      int32_t item_id, int32_t position,
+      std::chrono::steady_clock::time_point now);
+
+  [[nodiscard]] bool party_invitable() const { return party_invitable_; }
+  void set_party_invitable(const bool invitable) {
+    party_invitable_ = invitable;
+  }
+  [[nodiscard]] const std::optional<PassiveSkillInfoUpdate>&
+  passive_skill_info_update() const {
+    return passive_skill_info_update_;
+  }
+  void set_passive_skill_info_update(const PassiveSkillInfoUpdate& update) {
+    passive_skill_info_update_ = update;
+  }
+
   [[nodiscard]] const client::ClientEnvironment& client_environment() const {
     return client_environment_;
   }
@@ -246,6 +277,13 @@ class User : public std::enable_shared_from_this<User> {
   void OnLeaveField();
 
   void OnMove(const FieldPosition& position) { position_ = position; }
+
+  // CP 253 start and complete. Both check the demand and answer the client.
+  void StartQuest(const wz::QuestTemplate& quest, int32_t npc_template_id,
+                  int64_t now);
+  void CompleteQuest(const wz::QuestTemplate& quest, int32_t npc_template_id,
+                     int64_t now);
+  void ResignQuest(const wz::QuestTemplate& quest);
 
   // Moves the character out for a save or a migration ticket.
   [[nodiscard]] std::unique_ptr<game::character::CharacterData>
@@ -278,6 +316,12 @@ class User : public std::enable_shared_from_this<User> {
   uint8_t field_key_ = 0;
   std::optional<script::ConversationHandle> conversation_;
   bool dirty_ = false;
+  std::optional<int32_t> active_damage_skin_;
+  std::chrono::steady_clock::time_point last_nick_item_change_;
+  std::chrono::steady_clock::time_point last_customize_effect_change_;
+  // CConfig m_option.bGameOpt_Party, reported by CP 324 after SetField.
+  bool party_invitable_ = false;
+  std::optional<PassiveSkillInfoUpdate> passive_skill_info_update_;
 };
 
 }  // namespace lonems::user

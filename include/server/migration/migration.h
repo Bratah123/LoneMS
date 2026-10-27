@@ -21,7 +21,7 @@
 #include "net/packets/login_packet.h"
 #include "server/login/login_client.h"
 #include "server/migration/account_sessions.h"
-#include "user/key_mapped_data.h"
+#include "user/key_mapped/key_mapped_data.h"
 #include "world/world_id.h"
 
 namespace lonems::server {

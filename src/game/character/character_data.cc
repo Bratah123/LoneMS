@@ -701,6 +701,51 @@ std::string_view CharacterData::GetQuestEx(const uint16_t quest_id,
   return {};
 }
 
+std::string_view CharacterData::GetQuest(const uint16_t quest_id) const {
+  const auto found =
+      std::ranges::find(quest_records_, quest_id, &QuestRecord::quest_id);
+  return found != quest_records_.end() ? std::string_view(found->value)
+                                       : std::string_view{};
+}
+
+void CharacterData::SetQuest(const uint16_t quest_id,
+                             const std::string_view value) {
+  const auto found =
+      std::ranges::find(quest_records_, quest_id, &QuestRecord::quest_id);
+  if (found != quest_records_.end()) {
+    found->value = value;
+    return;
+  }
+  quest_records_.push_back(
+      QuestRecord{.quest_id = quest_id, .value = std::string(value)});
+}
+
+bool CharacterData::RemoveQuest(const uint16_t quest_id) {
+  return std::erase_if(quest_records_, [quest_id](const QuestRecord& quest) {
+           return quest.quest_id == quest_id;
+         }) != 0;
+}
+
+// sub_6CFC60 keeps one completion time per quest.
+void CharacterData::SetQuestComplete(const uint16_t quest_id,
+                                     const int64_t completed_at) {
+  RemoveQuest(quest_id);
+  const auto found =
+      std::ranges::find(quest_complete_, quest_id, &QuestComplete::quest_id);
+  if (found != quest_complete_.end()) {
+    found->completed_at = completed_at;
+    return;
+  }
+  quest_complete_.push_back(
+      QuestComplete{.quest_id = quest_id, .completed_at = completed_at});
+}
+
+bool CharacterData::RemoveQuestComplete(const uint16_t quest_id) {
+  return std::erase_if(quest_complete_, [quest_id](const QuestComplete& quest) {
+           return quest.quest_id == quest_id;
+         }) != 0;
+}
+
 CharacterData::EquippedItem CharacterData::Equipped(
     const int16_t position) const {
   const item::ItemSlot* slot = GetItem(InventoryType::kEquip, position);

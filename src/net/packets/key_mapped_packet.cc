@@ -4,9 +4,9 @@
 
 #include "net/opcodes.h"
 #include "net/packet.h"
-#include "user/func_key_mapped_man.h"
-#include "user/macro_sys_man.h"
-#include "user/quickslot_key_mapped_man.h"
+#include "user/key_mapped/func_key_mapped_man.h"
+#include "user/key_mapped/macro_sys_man.h"
+#include "user/key_mapped/quickslot_key_mapped_man.h"
 
 namespace lonems::net::packets::key_mapped {
 

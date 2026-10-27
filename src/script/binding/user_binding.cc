@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <optional>
+#include <string>
 #include <string_view>
 #include <utility>
 #include <variant>
@@ -18,6 +19,7 @@
 #include "script/binding/quest.h"
 #include "script/binding/user.h"
 #include "script/conversation.h"
+#include "script/script_engine.h"
 #include "user/user.h"
 
 namespace lonems::script {
@@ -231,6 +233,23 @@ LONEMS_SCRIPT_METHOD(User, questEx,
       ResolveUser(self, args.state())
           .character_data()
           .GetQuestEx(CheckQuestId(args, 1), args.CheckString(2)));
+}
+
+LONEMS_SCRIPT_METHOD(User, warp,
+                     "(self, fieldId: number, portal: (number | string)?) -> "
+                     "never") {
+  static_cast<void>(ResolveUser(self, args.state()));
+  WarpAction warp{.field_id = args.CheckInt(1), .portal = {}};
+  if (args.IsString(2)) {
+    warp.portal = std::string(args.CheckString(2));
+  } else if (!args.IsNone(2)) {
+    const int32_t portal = args.CheckInt(2);
+    if (!std::in_range<uint8_t>(portal)) {
+      luaL_argerror(args.state(), 3, "portal id out of range");
+    }
+    warp.portal = portal;
+  }
+  return ScriptEngine::From(args.state()).End(args.state(), std::move(warp));
 }
 
 }  // namespace lonems::script

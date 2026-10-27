@@ -42,7 +42,6 @@ constexpr uint16_t kSendVersion = static_cast<uint16_t>(~kVersion);
 constexpr uint8_t kLoginHandshakeTrailingByte = 0;
 constexpr uint16_t kHandshakeLength =
     static_cast<uint16_t>(2 + 2 + kMinorVersion.size() + 4 + 4 + 1 + 1);
-constexpr size_t kMaxPacketSize = 0xFFFF;
 constexpr size_t kMaxDumpedBytes = 256;
 
 Iv RandomIv() {
@@ -69,10 +68,29 @@ bool IsRedactedClientOpcode(const uint16_t value) {
 
 enum class PacketDirection : uint8_t { kIn, kOut };
 
+constexpr std::array kQuietClientOpcodes = {
+    opcode::Client::kUserMove, opcode::Client::kMobMove,
+    opcode::Client::kNpcMove, opcode::Client::kUserQuestRequest,
+    opcode::Client::kPassiveskillInfoUpdate};
+
+constexpr std::array kQuietServerOpcodes = {
+    opcode::Server::kUserMove, opcode::Server::kMobMove,
+    opcode::Server::kMobCtrlAck, opcode::Server::kNpcMove};
+
 bool IsKeepAliveOpcode(PacketDirection direction, const uint16_t value) {
   return direction == PacketDirection::kIn
              ? value == static_cast<int32_t>(opcode::Client::kAliveAck)
              : value == static_cast<int32_t>(opcode::Server::kAliveReq);
+}
+
+util::LogLevel PacketLogLevel(PacketDirection direction, const uint16_t value) {
+  const auto matches = [value](const auto quiet) {
+    return static_cast<int32_t>(quiet) == value;
+  };
+  const bool quiet = direction == PacketDirection::kIn
+                         ? std::ranges::any_of(kQuietClientOpcodes, matches)
+                         : std::ranges::any_of(kQuietServerOpcodes, matches);
+  return quiet ? util::LogLevel::kDebug : util::LogLevel::kInfo;
 }
 
 std::string DescribeOpcode(PacketDirection direction, const uint16_t value) {
@@ -100,17 +118,21 @@ void LogPacket(const std::string_view server_name, PacketDirection direction,
   const std::string_view tag = inbound ? "[InPacket]" : "[OutPacket]";
   const std::string_view preposition = inbound ? "from" : "to";
   const std::string described = DescribeOpcode(direction, opcode);
+  const util::LogLevel level = PacketLogLevel(direction, opcode);
   if (redact) {
-    util::LogInfo("[{}] {} {} ({} bytes) {} {}: <redacted>", server_name, tag,
-                  described, payload.size(), preposition, address);
+    util::WriteLogLine(
+        level,
+        std::format("[{}] {} {} ({} bytes) {} {}: <redacted>", server_name, tag,
+                    described, payload.size(), preposition, address));
     return;
   }
   const std::span<const uint8_t> dumped =
       payload.first(std::min(payload.size(), kMaxDumpedBytes));
-  util::LogInfo("[{}] {} {} ({} bytes) {} {}: {}{}", server_name, tag,
-                described, payload.size(), preposition, address,
-                util::HexDump(dumped),
-                dumped.size() < payload.size() ? " ..." : "");
+  util::WriteLogLine(
+      level, std::format("[{}] {} {} ({} bytes) {} {}: {}{}", server_name, tag,
+                         described, payload.size(), preposition, address,
+                         util::HexDump(dumped),
+                         dumped.size() < payload.size() ? " ..." : ""));
 }
 
 std::string DescribeException(const std::exception_ptr& exception) {
@@ -597,10 +619,12 @@ void LogUnhandledPacket(const std::string_view server_name,
   const std::span<const uint8_t> payload = packet.unread();
   const std::span<const uint8_t> dumped =
       payload.first(std::min(payload.size(), kMaxDumpedBytes));
-  util::LogInfo("[{}] [InPacket] Unhandled {} ({} bytes) from {}: {}{}",
-                server_name, DescribeOpcode(PacketDirection::kIn, opcode),
-                payload.size(), socket.address(), util::HexDump(dumped),
-                dumped.size() < payload.size() ? " ..." : "");
+  util::WriteLogLine(
+      PacketLogLevel(PacketDirection::kIn, opcode),
+      std::format("[{}] [InPacket] Unhandled {} ({} bytes) from {}: {}{}",
+                  server_name, DescribeOpcode(PacketDirection::kIn, opcode),
+                  payload.size(), socket.address(), util::HexDump(dumped),
+                  dumped.size() < payload.size() ? " ..." : ""));
 }
 
 }  // namespace lonems::net

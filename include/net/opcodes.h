@@ -1084,10 +1084,10 @@ enum class Client : int32_t {
   kReactorRectInMob = 674,
   // CReactorPool::CheckOnkey 0xC1DAD0
   kReactorOnKey = 675,
-  // sub_78DA40 0x78DA40
-  kUnknown677 = 677,
-  // sub_167A310 0x167A310
-  kUnknown680 = 680,
+  // SendFishingInfoRequest 0x78DA40
+  kFishingInfo = 677,
+  // CWvsContext::SendDecomposerRequest 0x167A310
+  kDecomposerRequest = 680,
   // CField::DoSlashCommandAdmin 0x7BFFC0
   kEventStart = 683,
   // sub_856290 0x856290
@@ -1108,8 +1108,8 @@ enum class Client : int32_t {
   kUnknown696 = 696,
   // sub_1723B80 0x1723B80
   kInvitePartyMatch = 698,
-  // sub_1723630 0x1723630
-  kUnknown699 = 699,
+  // CWvsContext::SendCancelPartyWanted 0x1723630
+  kCancelInvitePartyMatch = 699,
   // sub_17236A0 0x17236A0
   kUnknown700 = 700,
   // sub_1723710 0x1723710
@@ -2341,8 +2341,8 @@ enum class Server : int32_t {
   kUnknownUser477 = 477,
   // sub_1444830 0x1444830
   kUnknownUser478 = 478,
-  // sub_1559230 0x1559230
-  kUnknownUser479 = 479,
+  // CUser::OnSetDamageSkin 0x1559230
+  kUserSetDamageSkin = 479,
   // sub_1413220 0x1413220
   kUnknownUser480 = 480,
   // sub_1411120 0x1411120
@@ -2489,8 +2489,8 @@ enum class Server : int32_t {
   kZeroLastAssistState = 567,
   // CUserRemote::OnSetMoveGrenade 0x15685F0
   kUserSetMoveGrenade = 568,
-  // sub_1572D30 0x1572D30
-  kUnknownUser569 = 569,
+  // CUserRemote::OnSetCustomizeEffect 0x1572D30
+  kUserSetCustomizeEffect = 569,
   // sub_1570E70 0x1570E70
   kUnknownUser570 = 570,
   // sub_1567AB0 0x1567AB0
@@ -2521,8 +2521,8 @@ enum class Server : int32_t {
   kUnknownUser585 = 585,
   // sub_148CB10 0x148CB10
   kUnknownUser586 = 586,
-  // sub_14C83C0 0x14C83C0
-  kUnknownUser587 = 587,
+  // CUserLocal::OnQuestResult 0x14C83C0
+  kUserQuestResult = 587,
   // CUserLocal::OnNotifyHPDecByField 0x14D61B0
   kNotifyHPDecByField = 588,
   // sub_14CA890 0x14CA890

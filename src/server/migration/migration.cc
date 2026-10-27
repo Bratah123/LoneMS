@@ -19,7 +19,7 @@
 #include "net/packet.h"
 #include "server/migration/account_sessions.h"
 #include "user/character_save.h"
-#include "user/key_mapped_data.h"
+#include "user/key_mapped/key_mapped_data.h"
 #include "util/log.h"
 
 namespace lonems::server {

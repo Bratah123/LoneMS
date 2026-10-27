@@ -1,4 +1,4 @@
-#include "user/func_key_mapped_man.h"
+#include "user/key_mapped/func_key_mapped_man.h"
 
 #include <array>
 #include <cstddef>
@@ -154,6 +154,51 @@ FuncKeyMappedMan FuncKeyMappedMan::Default(const KeySettingType type) {
   man.func_key_mapped = DefaultFuncKeyMap(type);
   man.beast_tamer_func_key_mapped.fill(man.func_key_mapped);
   return man;
+}
+
+bool IsKnownFuncKeyType(const uint8_t type) {
+  return type <= static_cast<uint8_t>(FuncKeyType::kMacro);
+}
+
+void FuncKeyMappedMan::SetFuncKeyMapped(const size_t key,
+                                        const FuncKeyMapped& mapped,
+                                        const bool beast_tamer) {
+  const FuncKeyMapped old = func_key_mapped[key];
+  func_key_mapped[key] = mapped;
+  if (!beast_tamer) {
+    return;
+  }
+  // SaveFuncKeyMap 0x8BB033 copies only non-skill, non-macro keys to layouts.
+  const auto is_shared = [](const FuncKeyType type) {
+    return type != FuncKeyType::kNone && type != FuncKeyType::kSkill &&
+           type != FuncKeyType::kMacro;
+  };
+  for (FuncKeyMap& layout : beast_tamer_func_key_mapped) {
+    if (is_shared(mapped.type) ||
+        (is_shared(old.type) && mapped.type == FuncKeyType::kNone)) {
+      layout[key] = mapped;
+    } else if (is_shared(old.type)) {
+      layout[key].type = FuncKeyType::kNone;
+    }
+  }
+}
+
+bool FuncKeyMappedMan::SetPetConsumeItemId(const FuncKeyMappedModifiedType type,
+                                           const int32_t item_id) {
+  switch (type) {
+    case FuncKeyMappedModifiedType::kPetConsumeItem:
+      pet_consume_item_id = item_id;
+      return true;
+    case FuncKeyMappedModifiedType::kPetConsumeMpItem:
+      pet_consume_mp_item_id = item_id;
+      return true;
+    case FuncKeyMappedModifiedType::kPetConsumeAllCureItem:
+      pet_consume_all_cure_item_id = item_id;
+      return true;
+    case FuncKeyMappedModifiedType::kFuncKeyMapped:
+      return false;
+  }
+  return false;
 }
 
 void FuncKeyMappedMan::EncodeFuncKeyMapped(net::OutPacket& packet,

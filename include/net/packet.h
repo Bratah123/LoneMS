@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <bit>
+#include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <span>
@@ -15,6 +16,8 @@
 namespace lonems::net {
 
 static_assert(std::endian::native == std::endian::little);
+
+inline constexpr size_t kMaxPacketSize = 0xFFFF;
 
 class InPacket {
  public:

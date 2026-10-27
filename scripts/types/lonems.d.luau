@@ -95,6 +95,7 @@ declare class User
     function questEx(self, questId: number, key: string): string
     function questState(self, questId: number): number
     function skillLevel(self, skillId: number): number
+    function warp(self, fieldId: number, portal: (number | string)?): never
 end
 
 declare function log(message: string): ()

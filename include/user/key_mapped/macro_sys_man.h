@@ -1,5 +1,5 @@
-#ifndef LONEMS_USER_MACRO_SYS_MAN_H_
-#define LONEMS_USER_MACRO_SYS_MAN_H_
+#ifndef LONEMS_USER_KEY_MAPPED_MACRO_SYS_MAN_H_
+#define LONEMS_USER_KEY_MAPPED_MACRO_SYS_MAN_H_
 
 #include <algorithm>
 #include <array>
@@ -52,4 +52,4 @@ struct MacroSysData {
 
 }  // namespace lonems::user
 
-#endif  // LONEMS_USER_MACRO_SYS_MAN_H_
+#endif  // LONEMS_USER_KEY_MAPPED_MACRO_SYS_MAN_H_

@@ -18,6 +18,7 @@
 #include "net/packet.h"
 #include "net/packet_handler.h"
 #include "net/packets/key_mapped_packet.h"
+#include "net/packets/wvs_context_packet.h"
 #include "server/migration/account_sessions.h"
 #include "server/migration/migration.h"
 #include "server/server_config.h"
@@ -156,6 +157,8 @@ void ChannelServer::EnterGame(const std::shared_ptr<net::ClientSocket>& socket,
                                              .overlap_screen = false},
                  now);
   SendKeyMappedInit(entered);
+  socket->SendPacket(net::packets::wvs_context::EventNameTag(
+      entered.character_data().records()));
   util::LogInfo("[{}] Character {} entered field {}.", name(),
                 entered.character_id(), field->field_id());
 }
