@@ -1831,8 +1831,8 @@ constexpr std::array<ServerOpcodeName, 1108> kServerOpcodeNames = {{
     ServerOpcodeName{
         .opcode = opcode::Server::kTransferChannelRequestWithMessage,
         .name = "kTransferChannelRequestWithMessage"},
-    ServerOpcodeName{.opcode = opcode::Server::kUnknownWvs199,
-                     .name = "kUnknownWvs199"},
+    ServerOpcodeName{.opcode = opcode::Server::kQuestMessengerExcludedQuestList,
+                     .name = "kQuestMessengerExcludedQuestList"},
     ServerOpcodeName{.opcode = opcode::Server::kCashItemAlarmOpen,
                      .name = "kCashItemAlarmOpen"},
     ServerOpcodeName{.opcode = opcode::Server::kFieldSetEnterSuccessed,

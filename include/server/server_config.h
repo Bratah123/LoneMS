@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -31,6 +32,9 @@ inline constexpr int32_t kMesoRate = 1;
 inline constexpr int32_t kDropRate = 1;
 
 inline constexpr bool kLogPackets = true;
+// CClientSocket_OnCheckAliveAck 0x612C70 answers kAliveReq with kAliveAck.
+inline constexpr std::chrono::seconds kAliveInterval{30};
+inline constexpr std::chrono::seconds kIdleTimeout{90};
 inline constexpr bool kAutoRegister = true;
 inline constexpr bool kEnablePin = false;
 inline constexpr bool kEnablePic = true;

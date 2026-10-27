@@ -31,6 +31,7 @@
 #include "net/crypto.h"
 #include "net/opcodes.h"
 #include "net/packet.h"
+#include "net/packets/client_socket_packet.h"
 #include "util/buffer_pool.h"
 #include "util/log.h"
 
@@ -68,6 +69,12 @@ bool IsRedactedClientOpcode(uint16_t value) {
 
 enum class PacketDirection : uint8_t { kIn, kOut };
 
+bool IsKeepAliveOpcode(PacketDirection direction, uint16_t value) {
+  return direction == PacketDirection::kIn
+             ? value == static_cast<int32_t>(opcode::Client::kAliveAck)
+             : value == static_cast<int32_t>(opcode::Server::kAliveReq);
+}
+
 std::string DescribeOpcode(PacketDirection direction, uint16_t value) {
   const std::string_view name =
       direction == PacketDirection::kIn
@@ -85,6 +92,9 @@ void LogPacket(std::string_view server_name, PacketDirection direction,
   }
   uint16_t opcode = 0;
   std::memcpy(&opcode, packet.data(), sizeof(opcode));
+  if (IsKeepAliveOpcode(direction, opcode)) {
+    return;
+  }
   const std::span<const uint8_t> payload = packet.subspan(sizeof(opcode));
   const bool inbound = direction == PacketDirection::kIn;
   const std::string_view tag = inbound ? "[InPacket]" : "[OutPacket]";
@@ -203,8 +213,11 @@ void ClientSocket::PostClose() {
 asio::awaitable<void> ClientSocket::IdleLoop(
     std::shared_ptr<ClientSocket> self) {
   constexpr auto kNoThrow = asio::as_tuple(asio::use_awaitable);
-  const auto check_interval =
-      std::max(self->options_.idle_timeout / 4, std::chrono::milliseconds(100));
+  const bool send_alive = self->options_.alive_interval.count() > 0;
+  const auto check_interval = send_alive
+                                  ? self->options_.alive_interval
+                                  : std::max(self->options_.idle_timeout / 4,
+                                             std::chrono::milliseconds(100));
   while (!self->closed_) {
     self->idle_timer_.expires_after(check_interval);
     co_await self->idle_timer_.async_wait(kNoThrow);
@@ -216,6 +229,8 @@ asio::awaitable<void> ClientSocket::IdleLoop(
       util::LogWarn("[ClientSocket] {} timed out after {} ms without a packet.",
                     self->address_, self->options_.idle_timeout.count());
       self->CloseNow();
+    } else if (send_alive) {
+      self->SendPacket(packets::client_socket::AliveReq());
     }
   }
 }

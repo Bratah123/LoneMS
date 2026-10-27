@@ -1801,8 +1801,8 @@ enum class Server : int32_t {
   kPamsSongDialog = 197,
   // CWvsContext::OnTransferChannelRequestWithMessage 0x16FE0A0
   kTransferChannelRequestWithMessage = 198,
-  // sub_16CD330 0x16CD330
-  kUnknownWvs199 = 199,
+  // CWvsContext::OnQuestMessengerExcludedQuestList 0x16CD330
+  kQuestMessengerExcludedQuestList = 199,
   // CWvsContext::OnCashItemAlarmOpen 0x16BB5F0
   kCashItemAlarmOpen = 200,
   // CWvsContext::OnFieldSetEnterSuccessed 0x165C090

@@ -19,4 +19,8 @@ net::OutPacket PrivateServerAuth(uint32_t request) {
   return packet;
 }
 
+net::OutPacket AliveReq() {
+  return net::OutPacket(net::opcode::Server::kAliveReq);
+}
+
 }  // namespace lonems::net::packets::client_socket

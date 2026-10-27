@@ -13,7 +13,10 @@ CashShopServer::CashShopServer(net::IoContextPool& network_pool,
                                net::IoContextPool& game_pool)
     : game_context_(game_pool.Next()),
       tcp_server_("CashShopServer", network_pool, game_context_, kCashShopPort,
-                  *this, net::SocketOptions{.log_packets = kLogPackets}) {}
+                  *this,
+                  net::SocketOptions{.idle_timeout = kIdleTimeout,
+                                     .alive_interval = kAliveInterval,
+                                     .log_packets = kLogPackets}) {}
 
 void CashShopServer::Start() {
   net::PacketHandlerRegistry<CashShopServer>::Instance().LogRegistrations(

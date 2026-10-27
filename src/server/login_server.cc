@@ -23,7 +23,9 @@ LoginServer::LoginServer(net::IoContextPool& network_pool,
       database_(database),
       worlds_(worlds),
       tcp_server_("LoginServer", network_pool, game_context_, kLoginPort, *this,
-                  net::SocketOptions{.log_packets = kLogPackets}) {}
+                  net::SocketOptions{.idle_timeout = kIdleTimeout,
+                                     .alive_interval = kAliveInterval,
+                                     .log_packets = kLogPackets}) {}
 
 void LoginServer::Start() {
   net::PacketHandlerRegistry<LoginServer>::Instance().LogRegistrations(

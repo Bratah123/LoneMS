@@ -44,6 +44,7 @@ class PacketHandler {
 
 struct SocketOptions {
   std::chrono::milliseconds idle_timeout = std::chrono::minutes(10);
+  std::chrono::milliseconds alive_interval{0};
   size_t max_pending_bytes = size_t{2} * 1024 * 1024;
   size_t max_queued_receive_bytes = size_t{1} * 1024 * 1024;
   bool log_packets = false;
