@@ -14,6 +14,7 @@
 #include <chrono>
 #include <cstdint>
 #include <cstring>
+#include <exception>
 #include <format>
 #include <memory>
 #include <mutex>
@@ -22,6 +23,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -101,6 +103,29 @@ void LogPacket(std::string_view server_name, PacketDirection direction,
                 dumped.size() < payload.size() ? " ..." : "");
 }
 
+std::string DescribeException(const std::exception_ptr& exception) {
+  try {
+    std::rethrow_exception(exception);
+  } catch (const std::exception& error) {
+    return error.what();
+  } catch (...) {
+    return "unknown exception";
+  }
+}
+
+template <typename Function>
+bool InvokeHandler(std::string_view server_name, std::string_view address,
+                   std::string_view stage, Function&& function) {
+  try {
+    std::forward<Function>(function)();
+    return true;
+  } catch (...) {
+    util::LogError("[{}] Handler threw during {} for {}: {}", server_name,
+                   stage, address, DescribeException(std::current_exception()));
+    return false;
+  }
+}
+
 }  // namespace
 
 ClientSocket::ClientSocket(asio::ip::tcp::socket socket,
@@ -137,12 +162,41 @@ ClientSocket::~ClientSocket() {
 void ClientSocket::Start() {
   asio::dispatch(socket_.get_executor(), [self = shared_from_this()] {
     self->SendHandshake();
-    asio::post(self->handler_context_,
-               [self] { self->handler_.OnConnect(*self); });
+    asio::post(self->handler_context_, [self] {
+      if (!InvokeHandler(self->server_name_, self->address_, "connect",
+                         [&self] { self->handler_.OnConnect(*self); })) {
+        self->Close();
+      }
+    });
     asio::co_spawn(self->socket_.get_executor(), ReadLoop(self),
-                   asio::detached);
+                   [self](const std::exception_ptr& exception) {
+                     if (exception) {
+                       self->OnReadLoopFailed(exception);
+                     }
+                   });
     asio::co_spawn(self->socket_.get_executor(), IdleLoop(self),
-                   asio::detached);
+                   [self](const std::exception_ptr& exception) {
+                     if (exception) {
+                       util::LogError(
+                           "[ClientSocket] Idle loop for {} threw: {}",
+                           self->address_, DescribeException(exception));
+                       self->CloseNow();
+                     }
+                   });
+  });
+}
+
+void ClientSocket::OnReadLoopFailed(const std::exception_ptr& exception) {
+  util::LogError("[ClientSocket] Read loop for {} threw: {}", address_,
+                 DescribeException(exception));
+  CloseNow();
+  PostClose();
+}
+
+void ClientSocket::PostClose() {
+  asio::post(handler_context_, [self = shared_from_this()] {
+    std::ignore = InvokeHandler(self->server_name_, self->address_, "close",
+                                [&self] { self->handler_.OnClose(*self); });
   });
 }
 
@@ -259,7 +313,7 @@ asio::awaitable<void> ClientSocket::ReadLoop(
     co_await WaitForHandler(self);
   }
   self->CloseNow();
-  asio::post(self->handler_context_, [self] { self->handler_.OnClose(*self); });
+  self->PostClose();
 }
 
 // Stops reading while the game thread is behind, so TCP pushes back on the
@@ -348,17 +402,26 @@ void ClientSocket::DispatchBatch(util::Buffer batch) {
       std::memcpy(&length, batch.data() + offset, kLengthPrefixSize);
       offset += kLengthPrefixSize;
       const std::span<const uint8_t> body(batch.data() + offset, length);
-      if (self->options_.log_packets) {
-        uint16_t opcode = 0;
-        if (length >= sizeof(opcode)) {
-          std::memcpy(&opcode, body.data(), sizeof(opcode));
-        }
-        LogPacket(self->server_name_, PacketDirection::kIn, self->address_,
-                  body, IsRedactedClientOpcode(opcode));
-      }
-      InPacket packet(body);
-      self->handler_.OnPacket(*self, packet);
       offset += length;
+      uint16_t opcode = 0;
+      if (length >= sizeof(opcode)) {
+        std::memcpy(&opcode, body.data(), sizeof(opcode));
+      }
+      try {
+        if (self->options_.log_packets) {
+          LogPacket(self->server_name_, PacketDirection::kIn, self->address_,
+                    body, IsRedactedClientOpcode(opcode));
+        }
+        InPacket packet(body);
+        self->handler_.OnPacket(*self, packet);
+      } catch (...) {
+        util::LogError(
+            "[{}] Handler for {} from {} threw, disconnecting: {}",
+            self->server_name_, DescribeOpcode(PacketDirection::kIn, opcode),
+            self->address_, DescribeException(std::current_exception()));
+        self->Close();
+        break;
+      }
     }
     self->OnBatchHandled(batch.size());
     util::BufferPool::Release(std::move(batch));
@@ -494,9 +557,14 @@ asio::awaitable<void> TcpServer::AcceptLoop() {
       util::LogWarn("[{}] Accept failed: {}.", name_, error.message());
       continue;
     }
-    std::make_shared<ClientSocket>(std::move(socket), handler_context_,
-                                   handler_, options_, name_)
-        ->Start();
+    try {
+      std::make_shared<ClientSocket>(std::move(socket), handler_context_,
+                                     handler_, options_, name_)
+          ->Start();
+    } catch (...) {
+      util::LogError("[{}] Setting up a connection threw: {}", name_,
+                     DescribeException(std::current_exception()));
+    }
   }
 }
 

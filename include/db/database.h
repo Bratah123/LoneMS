@@ -6,8 +6,10 @@
 #include <concepts>
 #include <cstddef>
 #include <cstdint>
+#include <exception>
 #include <expected>
 #include <memory>
+#include <string>
 #include <type_traits>
 #include <utility>
 #include <vector>
@@ -83,7 +85,7 @@ class Database {
           return std::unexpected(std::move(status.error()));
         }
       }
-      auto result = work(connection);
+      auto result = Invoke(connection, work);
       if (result || !result.error().IsRetryable() || attempt == kMaxAttempts) {
         return result;
       }
@@ -93,6 +95,24 @@ class Database {
       util::LogWarn("[Database] Retrying after: {} ({})",
                     result.error().message, result.error().code);
     }
+  }
+
+  // A throw can leave a transaction open, so the connection is reset.
+  template <DatabaseWork Work>
+  static std::invoke_result_t<Work&, Connection&> Invoke(Connection& connection,
+                                                         Work& work) {
+    std::string message;
+    try {
+      return work(connection);
+    } catch (const std::exception& error) {
+      message = error.what();
+    } catch (...) {
+      message = "unknown exception";
+    }
+    connection.Disconnect();
+    util::LogError("[Database] Work threw: {}", message);
+    return std::unexpected(
+        DbError{.code = kErrorException, .message = std::move(message)});
   }
 
   net::IoContextPool pool_;

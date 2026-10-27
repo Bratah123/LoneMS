@@ -36,6 +36,7 @@ struct DbConfig {
 inline constexpr uint32_t kErrorBindMismatch = 1;
 inline constexpr uint32_t kErrorTruncated = 2;
 inline constexpr uint32_t kErrorNotConnected = 3;
+inline constexpr uint32_t kErrorException = 4;
 
 struct DbError {
   uint32_t code = 0;

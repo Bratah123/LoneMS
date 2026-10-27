@@ -3,11 +3,14 @@
 #include <algorithm>
 #include <asio/io_context.hpp>
 #include <cstddef>
+#include <exception>
 #include <memory>
 #include <string>
 #include <thread>
 #include <utility>
 #include <vector>
+
+#include "util/log.h"
 
 namespace lonems::net {
 
@@ -35,7 +38,25 @@ asio::io_context& IoContextPool::Next() {
 void IoContextPool::Start() {
   threads_.reserve(contexts_.size());
   for (const auto& context : contexts_) {
-    threads_.emplace_back([context = context.get()] { context->run(); });
+    threads_.emplace_back(
+        [this, context = context.get()] { RunUntilStopped(*context); });
+  }
+}
+
+void IoContextPool::RunUntilStopped(asio::io_context& context) const {
+  for (;;) {
+    try {
+      context.run();
+      return;
+    } catch (const std::exception& error) {
+      util::LogError("[{}] A handler threw and was skipped: {}", name_,
+                     error.what());
+    } catch (...) {
+      util::LogError(
+          "[{}] A handler threw an unknown exception and was "
+          "skipped.",
+          name_);
+    }
   }
 }
 

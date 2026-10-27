@@ -9,6 +9,7 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <exception>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -97,6 +98,8 @@ class ClientSocket : public std::enable_shared_from_this<ClientSocket> {
   std::optional<size_t> DecodeReceived(std::span<const uint8_t> received);
   void DispatchBatch(util::Buffer batch);
   void OnBatchHandled(size_t bytes);
+  void OnReadLoopFailed(const std::exception_ptr& exception);
+  void PostClose();
   void SendHandshake();
   void Flush();
   void EncodePending();

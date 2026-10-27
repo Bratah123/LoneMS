@@ -128,25 +128,28 @@ endif()
 add_executable(LoneMS src/main.cc)
 target_link_libraries(LoneMS PRIVATE lonems_core)
 
-add_executable(LoneMSHandshakeE2E e2e/handshake_e2e.cc)
-target_link_libraries(LoneMSHandshakeE2E PRIVATE lonems_core)
+option(LONEMS_BUILD_E2E "Build the E2E test executables when e2e/ is present" ON)
+if (LONEMS_BUILD_E2E AND EXISTS "${CMAKE_SOURCE_DIR}/e2e/handshake_e2e.cc")
+    add_executable(LoneMSHandshakeE2E e2e/handshake_e2e.cc)
+    target_link_libraries(LoneMSHandshakeE2E PRIVATE lonems_core)
 
-add_executable(LoneMSLoginE2E e2e/login_e2e.cc)
-target_link_libraries(LoneMSLoginE2E PRIVATE lonems_core)
+    add_executable(LoneMSLoginE2E e2e/login_e2e.cc)
+    target_link_libraries(LoneMSLoginE2E PRIVATE lonems_core)
 
-add_executable(LoneMSSocketE2E e2e/socket_e2e.cc)
-target_link_libraries(LoneMSSocketE2E PRIVATE lonems_core)
+    add_executable(LoneMSSocketE2E e2e/socket_e2e.cc)
+    target_link_libraries(LoneMSSocketE2E PRIVATE lonems_core)
 
-add_executable(LoneMSWzE2E e2e/wz_e2e.cc)
-target_link_libraries(LoneMSWzE2E PRIVATE lonems_core)
-target_compile_definitions(LoneMSWzE2E PRIVATE
-    LONEMS_WZ_DIR="${CMAKE_SOURCE_DIR}/src/wz/xml"
-    LONEMS_WZ_CACHE_DIR="${CMAKE_SOURCE_DIR}/bin"
-)
+    add_executable(LoneMSWzE2E e2e/wz_e2e.cc)
+    target_link_libraries(LoneMSWzE2E PRIVATE lonems_core)
+    target_compile_definitions(LoneMSWzE2E PRIVATE
+        LONEMS_WZ_DIR="${CMAKE_SOURCE_DIR}/src/wz/xml"
+        LONEMS_WZ_CACHE_DIR="${CMAKE_SOURCE_DIR}/bin"
+    )
 
-add_executable(LoneMSDatabaseE2E e2e/database_e2e.cc)
-target_link_libraries(LoneMSDatabaseE2E PRIVATE lonems_core)
-target_compile_definitions(LoneMSDatabaseE2E PRIVATE LONEMS_SCHEMA_FILE="${CMAKE_SOURCE_DIR}/sql/lonems.sql")
+    add_executable(LoneMSDatabaseE2E e2e/database_e2e.cc)
+    target_link_libraries(LoneMSDatabaseE2E PRIVATE lonems_core)
+    target_compile_definitions(LoneMSDatabaseE2E PRIVATE LONEMS_SCHEMA_FILE="${CMAKE_SOURCE_DIR}/sql/lonems.sql")
+endif ()
 
 if (MINGW)
     get_filename_component(MINGW_BIN_DIR ${CMAKE_CXX_COMPILER} DIRECTORY)

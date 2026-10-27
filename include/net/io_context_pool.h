@@ -34,6 +34,8 @@ class IoContextPool {
   void Drain();
 
  private:
+  void RunUntilStopped(asio::io_context& context) const;
+
   using WorkGuard = asio::executor_work_guard<asio::io_context::executor_type>;
 
   std::string name_;
