@@ -1,0 +1,93 @@
+#include <cstdint>
+
+#include "net/client_socket.h"
+#include "net/packet.h"
+#include "net/packet_handler.h"
+#include "net/packets/cash_shop/cash_shop_packet.h"
+#include "server/cash_shop/cash_shop_server.h"
+#include "user/user.h"
+#include "util/log.h"
+
+namespace lonems::server {
+
+namespace {
+
+namespace cs = net::packets::cash_shop;
+
+template <typename Request>
+bool DecodeRequest(net::InPacket& packet, Request& request) {
+  request.Decode(packet);
+  return !packet.failed();
+}
+
+}  // namespace
+
+// CCashShop::SendTransferFieldPacket 0x5DAAB0: an empty CP 85, the leave
+LONEMS_PACKET_HANDLER(CashShopServer,
+                      opcode::Client::kUserTransferFieldRequest) {
+  server.LeaveCashShop(client);
+}
+
+// CCashShop::TrySendQueryCashRequest 0x5BA6D0, empty
+LONEMS_PACKET_HANDLER(CashShopServer,
+                      opcode::Client::kCashShopQueryCashRequest) {
+  server.QueryCash(client);
+}
+
+LONEMS_PACKET_HANDLER(CashShopServer,
+                      opcode::Client::kCashShopCashItemRequest) {
+  const uint8_t type = packet.Decode1();
+  if (packet.failed()) {
+    client.socket().Close();
+    return;
+  }
+  switch (static_cast<cs::CashItemRequestType>(type)) {
+    case cs::CashItemRequestType::kBuy: {
+      cs::BuyRequest request;
+      if (!DecodeRequest(packet, request)) {
+        client.socket().Close();
+        return;
+      }
+      server.Buy(client, request);
+      return;
+    }
+    case cs::CashItemRequestType::kSetWish: {
+      cs::WishList wishes{};
+      for (int32_t& sn : wishes) {
+        sn = static_cast<int32_t>(packet.Decode4());
+      }
+      if (packet.failed()) {
+        client.socket().Close();
+        return;
+      }
+      server.SetWish(client, wishes);
+      return;
+    }
+    case cs::CashItemRequestType::kMoveLtoS: {
+      cs::MoveLtoSRequest request;
+      if (!DecodeRequest(packet, request)) {
+        client.socket().Close();
+        return;
+      }
+      server.MoveLtoS(client, request);
+      return;
+    }
+    case cs::CashItemRequestType::kMoveStoL: {
+      cs::MoveStoLRequest request;
+      if (!DecodeRequest(packet, request)) {
+        client.socket().Close();
+        return;
+      }
+      server.MoveStoL(client, request);
+      return;
+    }
+  }
+  util::LogInfo("[{}] CP 821 type {} of character {} is not handled.",
+                server.name(), type, client.character_id());
+  server.QueryCash(client);
+}
+
+// 0x5C7E40 after a slot count result. It needs no reply
+LONEMS_PACKET_HANDLER(CashShopServer, opcode::Client::kCashShopResultAck) {}
+
+}  // namespace lonems::server

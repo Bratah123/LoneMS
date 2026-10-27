@@ -1,12 +1,11 @@
 #ifndef LONEMS_GAME_MOB_MOB_H_
 #define LONEMS_GAME_MOB_MOB_H_
 
-#include <array>
-#include <cstddef>
 #include <cstdint>
 #include <utility>
 #include <vector>
 
+#include "game/mob/mob_stat_flag.h"
 #include "net/packet.h"
 #include "wz/mob_info.h"
 
@@ -40,9 +39,6 @@ enum class MobControllerLevel : uint8_t {
   kControlAggro = 2,
 };
 
-// MobStat::DecodeTemporary sub_D29020 reads a 12-byte CFlag<96> first
-inline constexpr size_t kMobTemporaryFlagWords = 3;
-
 // CMob::Init sub_AE3090 sends the Carnival team. 0xFF outside a carnival
 inline constexpr uint8_t kNoCarnivalTeam = 0xFF;
 // CMob::Init sub_AE3090 elite grade -1 skips the elite block
@@ -65,6 +61,9 @@ class Mob {
   [[nodiscard]] uint32_t object_id() const { return object_id_; }
   void set_object_id(uint32_t object_id) { object_id_ = object_id; }
   [[nodiscard]] int32_t template_id() const;
+  [[nodiscard]] const wz::MobTemplate& mob_template() const {
+    return *template_;
+  }
   [[nodiscard]] uint32_t gen_index() const { return gen_index_; }
 
   [[nodiscard]] int16_t x() const { return x_; }
@@ -80,7 +79,7 @@ class Mob {
   void EncodeEnterData(net::OutPacket& packet) const;
   // CMobPool::OnMobChangeController 0xAF66E0 from the calc damage index on
   void EncodeStatData(net::OutPacket& packet) const;
-  // MobStat::DecodeTemporary sub_D29020
+  // MobStat::DecodeTemporary 0xD29020
   void EncodeTemporary(net::OutPacket& packet) const;
   // CMob::Init sub_AE3090
   void EncodeInitData(net::OutPacket& packet, MobAppearType appear) const;
@@ -104,7 +103,7 @@ class Mob {
   std::vector<std::pair<int32_t, int32_t>> unknown_timed_values_;
   bool has_shooting_mob_stat_ = false;
   uint8_t calc_damage_stat_index_ = 0;
-  std::array<uint32_t, kMobTemporaryFlagWords> temporary_flags_{};
+  MobStatFlags temporary_flags_;
   uint8_t carnival_team_ = kNoCarnivalTeam;
   int32_t effect_item_id_ = 0;
   int32_t phase_ = 0;

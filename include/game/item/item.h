@@ -1,0 +1,259 @@
+#ifndef LONEMS_GAME_ITEM_ITEM_H_
+#define LONEMS_GAME_ITEM_ITEM_H_
+
+#include <algorithm>
+#include <array>
+#include <cstdint>
+#include <expected>
+#include <optional>
+#include <string_view>
+
+#include "game/inventory/inventory.h"
+#include "game/item/item_slot.h"
+#include "util/rng.h"
+
+namespace lonems::wz {
+class ItemTemplate;
+}  // namespace lonems::wz
+
+namespace lonems::game::item {
+
+// CItemInfo::GetBundleItemInfoData 0x996D5F: slotMax defaults to 100
+inline constexpr int32_t kDefaultBundleSlotMax = 100;
+// GW_ItemSlotBundle nNumber is a u16 on the wire, an i16 in places
+inline constexpr int32_t kMaxBundleNumber = 32'767;
+
+// Item id / 1000000 is the tab (1 equip to 5 cash), nullopt for any other
+[[nodiscard]] std::optional<inventory::InventoryType> GetInventoryType(
+    int32_t item_id);
+
+// is_rechargeable_item: throwing stars (207) and bullets (233)
+[[nodiscard]] bool IsRechargeableItem(int32_t item_id);
+
+// Equips and pets never stack. Bundles hold Item.wz slotMax
+[[nodiscard]] int32_t GetSlotMax(const wz::ItemTemplate& item);
+
+[[nodiscard]] bool IsOnlyItem(const wz::ItemTemplate& item);
+
+// What GW_ItemSlotBase::CreateItem would make for this id
+[[nodiscard]] ItemSlotType GetItemSlotType(int32_t item_id);
+
+// Copies Item.wz tuc and the inc* stats into a new equip
+void ApplyEquipTemplate(const wz::ItemTemplate& source,
+                        ItemSlotEquipBase& equip);
+
+// A new item of the template, with its serial number and expiry
+[[nodiscard]] ItemSlot MakeItem(const wz::ItemTemplate& source, int32_t item_id,
+                                int32_t number, int64_t sn,
+                                int64_t date_expire);
+
+// Two stacks merge only when nothing but the count differs
+[[nodiscard]] bool CanMergeBundle(const ItemSlotBundle& bundle, int32_t item_id,
+                                  int64_t date_expire);
+
+// is_portable_chair_item 0x6DA830: item id / 10000 of an install chair
+inline constexpr int32_t kPortableChairCategory = 301;
+// get_cashslot_item_type 0x55A1D0 case 520: id / 1000 5204 is type 115
+inline constexpr int32_t kCashPortableChairGroup = 5204;
+
+// is_portable_chair_item 0x6DA830
+[[nodiscard]] constexpr bool IsPortableChairItem(const int32_t item_id) {
+  return item_id / 10000 == kPortableChairCategory ||
+         item_id / 1000 == kCashPortableChairGroup;
+}
+
+inline constexpr int32_t kItemTypeDivisor = 1'000'000;
+inline constexpr int32_t kItemSubTypeDivisor = 10'000;
+inline constexpr int32_t kItemGroupDivisor = 1'000;
+
+[[nodiscard]] constexpr int32_t ItemSubType(const int32_t item_id) {
+  return item_id / kItemSubTypeDivisor;
+}
+
+// is_bundle_item 0x1486280: consume, install and etc tabs
+[[nodiscard]] constexpr bool IsBundleItem(const int32_t item_id) {
+  const int32_t type = item_id / kItemTypeDivisor;
+  return type == 2 || type == 3 || type == 4;
+}
+
+// is_pet_item 0x5B1A20
+[[nodiscard]] constexpr bool IsPetItem(const int32_t item_id) {
+  return ItemSubType(item_id) == 500;
+}
+
+// is_javelin_item 0x6D9220: throwing stars
+[[nodiscard]] constexpr bool IsJavelinItem(const int32_t item_id) {
+  return ItemSubType(item_id) == 207;
+}
+
+// is_pellet_item 0x6D9250: bullets
+[[nodiscard]] constexpr bool IsPelletItem(const int32_t item_id) {
+  return ItemSubType(item_id) == 233;
+}
+
+// is_bag_item 0x559F80
+[[nodiscard]] constexpr bool IsBagItem(const int32_t item_id) {
+  return ItemSubType(item_id) == 308 || ItemSubType(item_id) == 433;
+}
+
+// is_state_change_item 0x6A0610: the items OnDoubleClicked sends as CP 160
+inline constexpr std::array<int32_t, 11> kStateChangeItemSubTypes = {
+    200, 201, 202, 205, 221, 236, 238, 245, 290, 280, 291};
+[[nodiscard]] constexpr bool IsStateChangeItem(const int32_t item_id) {
+  return std::ranges::contains(kStateChangeItemSubTypes, ItemSubType(item_id));
+}
+
+// is_hpmp_change_item 0x1486340: potions, food and drinks
+[[nodiscard]] constexpr bool IsHpMpChangeItem(const int32_t item_id) {
+  const int32_t sub_type = ItemSubType(item_id);
+  return sub_type == 200 || sub_type == 201 || sub_type == 202;
+}
+
+// is_inflation_item 0x6D99B0
+inline constexpr std::array<int32_t, 15> kInflationItems = {
+    2003516, 2003517, 2003518, 2003519, 2003520, 2003552, 2003553, 2003561,
+    2003566, 2003568, 2003570, 2003571, 2003572, 2003576, 2003591};
+[[nodiscard]] constexpr bool IsInflationItem(const int32_t item_id) {
+  return std::ranges::contains(kInflationItems, item_id);
+}
+
+// is_recovery_item_without_inflaction 0x6D9DA0 (client spelling)
+[[nodiscard]] constexpr bool IsRecoveryItemWithoutInflation(
+    const int32_t item_id) {
+  return IsHpMpChangeItem(item_id) && !IsInflationItem(item_id);
+}
+
+// is_portal_scroll_item 0x6D92B0
+[[nodiscard]] constexpr bool IsPortalScrollItem(const int32_t item_id) {
+  return ItemSubType(item_id) == 203;
+}
+
+// is_script_run_item 0x6D9720
+inline constexpr int32_t kScriptRunEtcItem = 3994225;
+[[nodiscard]] constexpr bool IsScriptRunItem(const int32_t item_id) {
+  return ItemSubType(item_id) == 243 || item_id == kScriptRunEtcItem;
+}
+
+// is_skill_cast_item 0x6D9280
+[[nodiscard]] constexpr bool IsSkillCastItem(const int32_t item_id) {
+  return ItemSubType(item_id) == 252;
+}
+
+// is_immediate_mobsummon_item 0x6D9FE0
+inline constexpr int32_t kImmediateMobSummonItem = 2100067;
+[[nodiscard]] constexpr bool IsImmediateMobSummonItem(const int32_t item_id) {
+  const int32_t group = item_id / kItemGroupDivisor;
+  return group == 2109 || group == 2103 || item_id == kImmediateMobSummonItem;
+}
+
+// sub_6DA620, the last test of is_shortcut_mappable_consume_item (unnamed)
+inline constexpr std::array<int32_t, 2> kShortcutMappableExtraItems = {2431342,
+                                                                       2431343};
+
+// is_shortcut_mappable_consume_item 0x6DA640
+[[nodiscard]] constexpr bool IsShortcutMappableConsumeItem(
+    const int32_t item_id) {
+  if (item_id / kItemTypeDivisor != 2) {
+    return false;
+  }
+  const int32_t sub_type = ItemSubType(item_id);
+  return IsStateChangeItem(item_id) || sub_type == 212 || sub_type == 226 ||
+         sub_type == 227 || IsImmediateMobSummonItem(item_id) ||
+         IsSkillCastItem(item_id) || IsScriptRunItem(item_id) ||
+         item_id == kShortcutMappableExtraItems[0] ||
+         item_id == kShortcutMappableExtraItems[1];
+}
+
+// is_unable_drop_item 0x6D9D80
+inline constexpr int32_t kUnableDropItemFirst = 4032832;
+inline constexpr int32_t kUnableDropItemLast = 4032834;
+inline constexpr int32_t kUnableDropConsumeItem = 2430559;
+[[nodiscard]] constexpr bool IsUnableDropItem(const int32_t item_id) {
+  return (item_id >= kUnableDropItemFirst && item_id <= kUnableDropItemLast) ||
+         item_id == kUnableDropConsumeItem;
+}
+
+// is_cash_package_item 0x5B1820
+[[nodiscard]] constexpr bool IsCashPackageItem(const int32_t item_id) {
+  return ItemSubType(item_id) == 910;
+}
+
+// Why an item came to exist or changed hands, for the audit log
+enum class ItemSource : uint8_t {
+  kQuest,
+  kScript,
+  kMobDrop,
+  kReactorDrop,
+  kShop,
+  kCommand,
+  kCreation,
+  kCashShop,
+  kPickup,
+  kTrade,
+};
+
+[[nodiscard]] constexpr std::string_view ItemSourceName(
+    const ItemSource source) {
+  switch (source) {
+    case ItemSource::kQuest:
+      return "quest";
+    case ItemSource::kScript:
+      return "script";
+    case ItemSource::kMobDrop:
+      return "mob drop";
+    case ItemSource::kReactorDrop:
+      return "reactor drop";
+    case ItemSource::kShop:
+      return "shop";
+    case ItemSource::kCommand:
+      return "command";
+    case ItemSource::kCreation:
+      return "creation";
+    case ItemSource::kCashShop:
+      return "cash shop";
+    case ItemSource::kPickup:
+      return "pickup";
+    case ItemSource::kTrade:
+      return "trade";
+  }
+  return "unknown";
+}
+
+enum class ItemVariance : uint8_t {
+  kNone,
+  kNormal,
+};
+
+// A request to make one item instance. Bundles: count is the stack size
+struct ItemGrant {
+  int32_t item_id = 0;
+  int32_t count = 1;
+  ItemSource source = ItemSource::kScript;
+  // 0 keeps the item without an expiry
+  int64_t period_millis = 0;
+  ItemVariance variance = ItemVariance::kNone;
+};
+
+enum class ItemCreateError : uint8_t {
+  kUnknownItem,
+  kInvalidCount,
+  kNoPetData,
+};
+
+[[nodiscard]] std::string_view ItemCreateErrorName(ItemCreateError error);
+
+// Pure: the item has sn 0, the caller assigns one when the item really exists
+[[nodiscard]] std::expected<ItemSlot, ItemCreateError> CreateItem(
+    const wz::ItemTemplate& item, const ItemGrant& grant, int64_t now,
+    util::Rng& rng);
+
+// Looks the template up in ItemInfo first
+[[nodiscard]] std::expected<ItemSlot, ItemCreateError> CreateItem(
+    const ItemGrant& grant, int64_t now, util::Rng& rng);
+
+// Template stats with each nonzero stat moved by the drop variance
+void ApplyItemVariance(ItemSlotEquipBase& equip, util::Rng& rng);
+
+}  // namespace lonems::game::item
+
+#endif  // LONEMS_GAME_ITEM_ITEM_H_

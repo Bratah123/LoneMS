@@ -1,0 +1,239 @@
+# Mob drops: other. Generated once from String.wz MonsterBook, edit freely
+# prob is in millionths (1000000 always drops). A chance marked "dump" came from
+# the imported drop table, every other one is a category default:
+# equip 4000, potion 10000, scroll 3000, ore 3000, other use 10000,
+# install 1000, mob etc loot 400000, other etc 10000, cash 1000,
+# quest item 400000. Mobs without a meso entry use the meso rule
+
+[[mob]]
+id = 2220000  # Mano , level 10
+entries = [
+  { item = 4000000, min = 1, max = 1, prob = 400000 },  # Blue Snail Shell
+  { item = 4000016, min = 1, max = 1, prob = 400000 },  # Red Snail Shell
+  { item = 4000019, min = 1, max = 1, prob = 400000 },  # Snail Shell
+  { item = 4010000, min = 1, max = 1, prob = 3000 },  # Bronze Ore
+  { item = 4020000, min = 1, max = 1, prob = 3000 },  # Garnet Ore
+  { item = 2000000, min = 1, max = 1, prob = 10000 },  # Red Potion
+  { item = 2010009, min = 1, max = 1, prob = 10000 },  # Green Apple
+  { item = 2040001, min = 1, max = 1, prob = 3000 },  # Scroll for Helmet for DEF 60%
+  { item = 2040301, min = 1, max = 1, prob = 3000 },  # Scroll for Earring for INT 60%
+  { item = 2040401, min = 1, max = 1, prob = 3000 },  # Scroll for Topwear for DEF 60%
+  { item = 2043201, min = 1, max = 1, prob = 3000 },  # Scroll for One-Handed BW for ATT 60%
+  { item = 2043701, min = 1, max = 1, prob = 3000 },  # Scroll for Wand for Magic Attack 60%
+  { item = 2041016, min = 1, max = 1, prob = 3000 },  # Scroll for Cape for INT 60%
+  { item = 2043801, min = 1, max = 1, prob = 3000 },  # Scroll for Staff for Magic Attack 60%
+  { item = 2044001, min = 1, max = 1, prob = 3000 },  # Scroll for Two-handed Sword for ATT 60%
+  { item = 2040501, min = 1, max = 1, prob = 3000 },  # Scroll for Overall Armor for DEX 60%
+  { item = 2040601, min = 1, max = 1, prob = 3000 },  # Scroll for Bottomwear for DEF 60%
+  { item = 2060000, min = 1, max = 1, prob = 10000 },  # Arrow for Bow
+  { item = 2061000, min = 1, max = 1, prob = 10000 },  # Arrow for Crossbow
+  { item = 2070000, min = 1, max = 1, prob = 10000 },  # Subi Throwing-Stars
+  { item = 1002049, min = 1, max = 1, prob = 4000 },  # Gold Burgernet Helm
+  { item = 1002073, min = 1, max = 1, prob = 4000 },  # Red Wizardry Hat
+  { item = 1002159, min = 1, max = 1, prob = 4000 },  # Black Hunter
+  { item = 1002150, min = 1, max = 1, prob = 4000 },  # Dark Tiberian
+  { item = 1040041, min = 1, max = 1, prob = 4000 },  # Dark Master Sergeant
+  { item = 1041024, min = 1, max = 1, prob = 4000 },  # Red Shark
+  { item = 1050025, min = 1, max = 1, prob = 4000 },  # White Doros Robe
+  { item = 1051005, min = 1, max = 1, prob = 4000 },  # Red Doroness Robe
+  { item = 1040023, min = 1, max = 1, prob = 4000 },  # Black Bennis Chainmail
+  { item = 1041033, min = 1, max = 1, prob = 4000 },  # Red Bennis Chainmail
+  { item = 1040050, min = 1, max = 1, prob = 4000 },  # Black Sneak
+  { item = 1041060, min = 1, max = 1, prob = 4000 },  # Gold Sneak
+  { item = 1082001, min = 1, max = 1, prob = 4000 },  # White Fingerless Gloves
+  { item = 1082028, min = 1, max = 1, prob = 4000 },  # Dark Mesana
+  { item = 1082018, min = 1, max = 1, prob = 4000 },  # Dark Savata
+  { item = 1082039, min = 1, max = 1, prob = 4000 },  # Dark Wolfskin
+  { item = 1072052, min = 1, max = 1, prob = 4000 },  # Dark War Boots
+  { item = 1072074, min = 1, max = 1, prob = 4000 },  # Black Windshoes
+  { item = 1072069, min = 1, max = 1, prob = 4000 },  # Red Jack Boots
+  { item = 1072087, min = 1, max = 1, prob = 4000 },  # Black Lappy Boots
+  { item = 2040002, min = 1, max = 1, prob = 3000 },  # Scroll for Helmet for DEF 10%
+  { item = 2040302, min = 1, max = 1, prob = 3000 },  # Scroll for Earring for INT 10%
+  { item = 2040402, min = 1, max = 1, prob = 3000 },  # Scroll for Topwear for DEF 10%
+  { item = 2043302, min = 1, max = 1, prob = 3000 },  # Scroll for Dagger for ATT 10%
+  { item = 2043702, min = 1, max = 1, prob = 3000 },  # Scroll for Wand for Magic Attack 10%
+  { item = 2022053, min = 1, max = 1, prob = 400000, quest = 9330 },  # Jujube
+  { item = 2022054, min = 1, max = 1, prob = 400000, quest = 9330 },  # Pear
+  { item = 2022055, min = 1, max = 1, prob = 400000, quest = 9330 },  # Persimmon
+  { item = 2043114, min = 1, max = 1, prob = 3000 },  # Scroll for One-Handed Axe for Accuracy 10%
+  { item = 2044414, min = 1, max = 1, prob = 3000 },  # Scroll for Pole-Arm for Accuracy 10%
+  { item = 2040418, min = 1, max = 1, prob = 3000 },  # Scroll for Topwear for STR 60%
+  { item = 2040928, min = 1, max = 1, prob = 3000 },  # Scroll for Shield for HP 10%
+  { item = 1002619, min = 1, max = 1, prob = 4000 },  # Brown Pitz Bandana
+  { item = 1052104, min = 1, max = 1, prob = 4000 },  # Brown Turk Gally
+  { item = 1082186, min = 1, max = 1, prob = 4000 },  # Hard Leather Gloves
+  { item = 1072291, min = 1, max = 1, prob = 4000 },  # Brown Wooden Krag
+  { item = 2330000, min = 1, max = 1, prob = 10000 },  # Bullet
+  { item = 2044801, min = 1, max = 1, prob = 3000 },  # Scroll for Knuckle for Attack 60%
+  { item = 2044902, min = 1, max = 1, prob = 3000 },  # Scroll for Gun for ATT 10%
+  { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
+  { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
+  { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+]
+
+[[mob]]
+id = 8210002  # Blood Reindeer, level 120
+entries = [
+]
+
+[[mob]]
+id = 9300012  # Alishar, level 38
+entries = [
+  { item = 4001023, min = 1, max = 1, prob = 400000 },  # Key of Dimension
+  { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+]
+
+[[mob]]
+id = 9300276  # Hoblin Hector, level 83
+entries = [
+  { item = 2047308, min = 1, max = 1, prob = 3000 },  # Tablet for Accessory for HP
+  { item = 4000579, min = 1, max = 1, prob = 400000 },  # Hoblin Hector Tail
+  { item = 2047305, min = 1, max = 1, prob = 3000 },  # Tablet for Accessory for Jump
+  { item = 2044809, min = 1, max = 1, prob = 3000 },  # Scroll for Knuckle for Accuracy 10%
+  { item = 4130015, min = 1, max = 1, prob = 10000 },  # Claw Production Stimulator
+  { item = 4007007, min = 1, max = 1, prob = 400000 },  # Magic Powder (Black)
+  { item = 2000003, min = 1, max = 1, prob = 10000 },  # Blue Potion
+  { item = 4130002, min = 1, max = 1, prob = 10000 },  # One-Handed Sword Forging Stimulator
+  { item = 4130017, min = 1, max = 1, prob = 10000 },  # Gun Production Stimulator
+  { item = 4020001, min = 1, max = 1, prob = 3000 },  # Amethyst Ore
+  { item = 4007003, min = 1, max = 1, prob = 400000 },  # Magic Powder (Green)
+  { item = 2044110, min = 1, max = 1, prob = 3000 },  # Scroll for Two-Handed Axe for Accuracy 100%
+  { item = 2060000, min = 1, max = 1, prob = 10000 },  # Arrow for Bow
+  { item = 4000021, min = 1, max = 1, prob = 400000 },  # Leather
+  { item = 2000004, min = 1, max = 1, prob = 10000 },  # Elixir
+  { item = 4010001, min = 1, max = 1, prob = 3000 },  # Steel Ore
+  { item = 2061000, min = 1, max = 1, prob = 10000 },  # Arrow for Crossbow
+  { item = 2041019, min = 1, max = 1, prob = 3000 },  # Scroll for Cape for DEX 60%
+  { item = 2385085, min = 1, max = 1, prob = 10000 },  # Hoblin Hector Card
+]
+
+[[mob]]
+id = 9300277  # Elite Hoblin, level 83
+entries = [
+  { item = 4010000, min = 1, max = 1, prob = 3000 },  # Bronze Ore
+  { item = 2041008, min = 1, max = 1, prob = 3000 },  # Scroll for Cape for HP 10%
+  { item = 4007006, min = 1, max = 1, prob = 400000 },  # Magic Powder (Red)
+  { item = 2040512, min = 1, max = 1, prob = 3000 },  # Scroll for Overall Armor for INT 100%
+  { item = 4130017, min = 1, max = 1, prob = 10000 },  # Gun Production Stimulator
+  { item = 4130001, min = 1, max = 1, prob = 10000 },  # Shoes Production Stimulator
+  { item = 2000006, min = 1, max = 1, prob = 10000 },  # Mana Elixir
+  { item = 2000004, min = 1, max = 1, prob = 10000 },  # Elixir
+  { item = 4010001, min = 1, max = 1, prob = 3000 },  # Steel Ore
+  { item = 4006001, min = 1, max = 1, prob = 400000 },  # The Summoning Rock
+  { item = 2044101, min = 1, max = 1, prob = 3000 },  # Scroll for Two-handed Axe for ATT 60%
+  { item = 2047302, min = 1, max = 1, prob = 3000 },  # Tablet for Accessory for DEX
+  { item = 4130005, min = 1, max = 1, prob = 10000 },  # Two-Handed Sword Forging Stimulator
+  { item = 2047303, min = 1, max = 1, prob = 3000 },  # Tablet for Accessory for LUK
+  { item = 4007000, min = 1, max = 1, prob = 400000 },  # Magic Powder (Brown)
+  { item = 4032647, min = 1, max = 1, prob = 400000, quest = 3130 },  # Old Dagger
+  { item = 2044010, min = 1, max = 1, prob = 3000 },  # Scroll for Two-Handed Sword for Accuracy 100%
+  { item = 4004002, min = 1, max = 1, prob = 3000 },  # DEX Crystal Ore
+  { item = 2047306, min = 1, max = 1, prob = 3000 },  # Tablet for Accessory for Accuracy
+  { item = 4000580, min = 1, max = 1, prob = 400000 },  # Elite Hoblin Outfit
+  { item = 2385086, min = 1, max = 1, prob = 10000 },  # Elite Hoblin Card
+]
+
+[[mob]]
+id = 9300278  # Elite Green Hoblin, level 83
+entries = [
+  { item = 4130003, min = 1, max = 1, prob = 10000 },  # One-Handed Axe Forging Stimulator
+  { item = 4130011, min = 1, max = 1, prob = 10000 },  # Staff Production Stimulator
+  { item = 2040927, min = 1, max = 1, prob = 3000 },  # Scroll for Shield for HP 60%
+  { item = 4000581, min = 1, max = 1, prob = 400000 },  # Elite Green Hoblin Charm
+  { item = 2047301, min = 1, max = 1, prob = 3000 },  # Tablet for Accessory for INT
+  { item = 2047302, min = 1, max = 1, prob = 3000 },  # Tablet for Accessory for DEX
+  { item = 2043701, min = 1, max = 1, prob = 3000 },  # Scroll for Wand for Magic Attack 60%
+  { item = 4007005, min = 1, max = 1, prob = 400000 },  # Magic Powder (Purple)
+  { item = 4006000, min = 1, max = 1, prob = 400000 },  # The Magic Rock
+  { item = 4130022, min = 1, max = 1, prob = 10000 },  # Shield Production Stimulator
+  { item = 4007007, min = 1, max = 1, prob = 400000 },  # Magic Powder (Black)
+  { item = 4020001, min = 1, max = 1, prob = 3000 },  # Amethyst Ore
+  { item = 4004003, min = 1, max = 1, prob = 3000 },  # LUK Crystal Ore
+  { item = 2000004, min = 1, max = 1, prob = 10000 },  # Elixir
+  { item = 4130016, min = 1, max = 1, prob = 10000 },  # Knuckler Production Stimulator
+  { item = 2044602, min = 1, max = 1, prob = 3000 },  # Scroll for Crossbow for ATT 10%
+  { item = 4020007, min = 1, max = 1, prob = 3000 },  # Diamond Ore
+  { item = 4032647, min = 1, max = 1, prob = 400000, quest = 3130 },  # Old Dagger
+  { item = 2000006, min = 1, max = 1, prob = 10000 },  # Mana Elixir
+  { item = 2385087, min = 1, max = 1, prob = 10000 },  # Elite Green Hoblin Card
+]
+
+[[mob]]
+id = 9300279  # Combat Hoblin, level 85
+entries = [
+  { item = 4130012, min = 1, max = 1, prob = 10000 },  # Bow Production Stimulator
+  { item = 4010005, min = 1, max = 1, prob = 3000 },  # Orihalcon Ore
+  { item = 4130018, min = 1, max = 1, prob = 10000 },  # Armor Production Stimulator
+  { item = 4006000, min = 1, max = 1, prob = 400000 },  # The Magic Rock
+  { item = 4032647, min = 1, max = 1, prob = 400000, quest = 3130 },  # Old Dagger
+  { item = 2000006, min = 1, max = 1, prob = 10000 },  # Mana Elixir
+  { item = 2047303, min = 1, max = 1, prob = 3000 },  # Tablet for Accessory for LUK
+  { item = 4004000, min = 1, max = 1, prob = 3000 },  # Power Crystal Ore
+  { item = 4007001, min = 1, max = 1, prob = 400000 },  # Magic Powder (White)
+  { item = 4130013, min = 1, max = 1, prob = 10000 },  # Crossbow Production Stimulator
+  { item = 2041005, min = 1, max = 1, prob = 3000 },  # Scroll for Cape for Weapon DEF 10%
+  { item = 2044807, min = 1, max = 1, prob = 3000 },  # Scroll for Knuckle for Accuracy 60%
+  { item = 4000582, min = 1, max = 1, prob = 400000 },  # Combat Hoblin Hat
+  { item = 4007005, min = 1, max = 1, prob = 400000 },  # Magic Powder (Purple)
+  { item = 2044602, min = 1, max = 1, prob = 3000 },  # Scroll for Crossbow for ATT 10%
+  { item = 2047300, min = 1, max = 1, prob = 3000 },  # Tablet for Accessory for STR
+  { item = 4020005, min = 1, max = 1, prob = 3000 },  # Sapphire Ore
+  { item = 2385088, min = 1, max = 1, prob = 10000 },  # Combat Hoblin
+]
+
+[[mob]]
+id = 9300280  # Ferocious Hoblin, level 86
+entries = [
+  { item = 2040927, min = 1, max = 1, prob = 3000 },  # Scroll for Shield for HP 60%
+  { item = 4000583, min = 1, max = 1, prob = 400000 },  # Ferocious Hoblin Horn
+  { item = 4032647, min = 1, max = 1, prob = 400000, quest = 3130 },  # Old Dagger
+  { item = 4032648, min = 1, max = 1, prob = 400000, quest = 3128 },  # Hoblin Mace
+  { item = 4006000, min = 1, max = 1, prob = 400000 },  # The Magic Rock
+  { item = 2000006, min = 1, max = 1, prob = 10000 },  # Mana Elixir
+  { item = 4006001, min = 1, max = 1, prob = 400000 },  # The Summoning Rock
+  { item = 2047300, min = 1, max = 1, prob = 3000 },  # Tablet for Accessory for STR
+  { item = 2040317, min = 1, max = 1, prob = 3000 },  # Scroll for Earring for DEX 60%
+  { item = 2040321, min = 1, max = 1, prob = 3000 },  # Scroll for Earring for LUK 60%
+  { item = 2047301, min = 1, max = 1, prob = 3000 },  # Tablet for Accessory for INT
+  { item = 2040931, min = 1, max = 1, prob = 3000 },  # Scroll for Shield for STR 60%
+  { item = 2385089, min = 1, max = 1, prob = 10000 },  # Ferocious Hoblin
+]
+
+[[mob]]
+id = 9300281  # Rex, level 80
+entries = [
+  { item = 2044502, min = 1, max = 1, prob = 3000 },  # Scroll for Bow for ATT 10%
+  { item = 2290233, min = 1, max = 1, prob = 10000 },  # [Mastery Book]Twister Spin 30
+  { item = 2043401, min = 1, max = 1, prob = 3000 },  # Scroll for Katara for ATT 60%
+  { item = 2044702, min = 1, max = 1, prob = 3000 },  # Scroll for Claw for ATT 10%
+  { item = 2044401, min = 1, max = 1, prob = 3000 },  # Scroll for Pole Arm for ATT 60%
+  { item = 2040627, min = 1, max = 1, prob = 3000 },  # Scroll for Bottomwear for DEX 10%
+  { item = 2044601, min = 1, max = 1, prob = 3000 },  # Scroll for Crossbow for ATT 60%
+  { item = 2040031, min = 1, max = 1, prob = 3000 },  # Scroll for Helmet for DEX 10%
+  { item = 2048002, min = 1, max = 1, prob = 3000 },  # Scroll for Pet Equip. for Speed 10%
+  { item = 2044312, min = 1, max = 1, prob = 3000 },  # Scroll for Spear for Accuracy 60%
+  { item = 2044701, min = 1, max = 1, prob = 3000 },  # Scroll for Claw for ATT 60%
+  { item = 2044001, min = 1, max = 1, prob = 3000 },  # Scroll for Two-handed Sword for ATT 60%
+  { item = 2040702, min = 1, max = 1, prob = 3000 },  # Scroll for Shoes for Avoidability 10%
+  { item = 2044807, min = 1, max = 1, prob = 3000 },  # Scroll for Knuckle for Accuracy 60%
+  { item = 2000006, min = 1, max = 1, prob = 10000 },  # Mana Elixir
+  { item = 2041001, min = 1, max = 1, prob = 3000 },  # Scroll for Cape for Magic DEF 60%
+  { item = 2290155, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Mirror Image 20
+  { item = 4000584, min = 1, max = 1, prob = 400000 },  # Essence of the Hoblin King
+  { item = 2040804, min = 1, max = 1, prob = 3000 },  # Scroll for Gloves for ATT 60%
+  { item = 2043301, min = 1, max = 1, prob = 3000 },  # Scroll for Dagger for ATT 60%
+  { item = 2040501, min = 1, max = 1, prob = 3000 },  # Scroll for Overall Armor for DEX 60%
+  { item = 2040516, min = 1, max = 1, prob = 3000 },  # Scroll for Overall Armor for LUK 60%
+  { item = 2040004, min = 1, max = 1, prob = 3000 },  # Scroll for Helmet for HP 60%
+  { item = 2000004, min = 1, max = 1, prob = 10000 },  # Elixir
+  { item = 2041008, min = 1, max = 1, prob = 3000 },  # Scroll for Cape for HP 10%
+  { item = 2043402, min = 1, max = 1, prob = 3000 },  # Scroll for Katara for ATT 10%
+  { item = 1032077, min = 1, max = 1, prob = 4000 },  # Rex's Green Earrings
+  { item = 1912041, min = 1, max = 1, prob = 4000 },  # Rex's Hyena Saddle
+  { item = 1032078, min = 1, max = 1, prob = 4000 },  # Rex's Red Earrings
+  { item = 1032079, min = 1, max = 1, prob = 4000 },  # Rex's Blue Earrings
+  { item = 2290156, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Flying Assaulter 20
+  { item = 2290154, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Tornado Spin 20
+  { item = 2388084, min = 1, max = 1, prob = 10000 },  # Rex Summoning Sack
+]

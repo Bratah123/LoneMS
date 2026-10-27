@@ -191,4 +191,16 @@ LONEMS_SCRIPT_METHOD(
                    .selections = std::move(selections)});
 }
 
+LONEMS_SCRIPT_METHOD(Npc, openShop, "(self, shopId: number?) -> ()") {
+  OpenShopAction action{.npc_template_id = self.speaker.template_id,
+                        .shop_id = std::nullopt};
+  if (const int32_t shop_id = args.OptInt(1, 0); shop_id != 0) {
+    if (shop_id < 0) {
+      luaL_argerror(args.state(), 2, "shop id must be positive");
+    }
+    action.shop_id = shop_id;
+  }
+  return ScriptEngine::From(args.state()).End(args.state(), action);
+}
+
 }  // namespace lonems::script

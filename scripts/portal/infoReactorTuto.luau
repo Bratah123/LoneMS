@@ -1,0 +1,3 @@
+--!strict
+-- Tutorial hint portal (pt 9, onlyOnce), 4000001 hint00 and 4000014 hintTuto05: how to break reactors
+-- The hint is a UI tutorial image the server cannot show yet, so it does nothing

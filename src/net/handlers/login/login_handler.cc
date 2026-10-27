@@ -142,23 +142,25 @@ bool RefuseWithoutPic(LoginClient& client, const WorldSelection& selection,
   return true;
 }
 
-// The PIC is checked first. change() matches only the account's own world
+void SendDeleteReply(LoginClient& client, const uint32_t character_id,
+                     const auto& reply,
+                     const db::Result<DeleteOutcome>& outcome) {
+  client.set_request_pending(false);
+  if (WorldSelected(client).has_value()) {
+    client.socket().SendPacket(reply(character_id, outcome));
+  }
+}
+
+// change() matches only the account's own world
 template <typename Change, typename Reply>
-void RunCharacterDeleteRequest(LoginServer& server, LoginClient& client,
-                               uint32_t character_id,
-                               const WorldSelection& selection,
-                               std::optional<std::string> pic, Change change,
-                               Reply reply) {
-  client.set_request_pending(true);
+void RunCharacterDeleteChange(LoginServer& server, LoginClient& client,
+                              uint32_t character_id,
+                              const WorldSelection& selection, Change change,
+                              Reply reply) {
   server.database().Run(
       selection.account.id(), server.game_context().get_executor(),
-      [character_id, owner = selection.owner(),
-       pic_hash = selection.account.pic_hash(), pic = std::move(pic),
-       change = std::move(change)](
+      [character_id, owner = selection.owner(), change = std::move(change)](
           db::Connection& connection) -> db::Result<DeleteOutcome> {
-        if (pic && !util::VerifyPassword(pic_hash, *pic)) {
-          return DeleteOutcome::kIncorrectPic;
-        }
         auto changed = change(connection, character_id, owner);
         if (!changed) {
           return std::unexpected(std::move(changed.error()));
@@ -168,9 +170,44 @@ void RunCharacterDeleteRequest(LoginServer& server, LoginClient& client,
       [weak = client.weak_from_this(), character_id,
        reply = std::move(reply)](const db::Result<DeleteOutcome>& outcome) {
         net::RunForClient(kServerName, weak, [&](LoginClient& locked) {
-          locked.set_request_pending(false);
-          if (WorldSelected(locked).has_value()) {
-            locked.socket().SendPacket(reply(character_id, outcome));
+          SendDeleteReply(locked, character_id, reply, outcome);
+        });
+      });
+}
+
+// The PIC is checked first, on the password hash threads
+template <typename Change, typename Reply>
+void RunCharacterDeleteRequest(LoginServer& server, LoginClient& client,
+                               uint32_t character_id,
+                               const WorldSelection& selection,
+                               std::optional<std::string> pic, Change change,
+                               Reply reply) {
+  client.set_request_pending(true);
+  if (!pic) {
+    RunCharacterDeleteChange(server, client, character_id, selection,
+                             std::move(change), std::move(reply));
+    return;
+  }
+  server.password_hasher().Run(
+      server.game_context().get_executor(),
+      [pic_hash = selection.account.pic_hash(), pic = std::move(*pic)] {
+        return util::VerifyPassword(pic_hash, pic);
+      },
+      [&server, weak = client.weak_from_this(), character_id,
+       change = std::move(change),
+       reply = std::move(reply)](const std::optional<bool> verified) mutable {
+        net::RunForClient(kServerName, weak, [&](LoginClient& locked) {
+          const std::optional<WorldSelection> current = WorldSelected(locked);
+          if (!verified) {
+            SendDeleteReply(
+                locked, character_id, reply,
+                std::unexpected(db::DbError{.message = "PIC check failed"}));
+          } else if (!*verified || !current) {
+            SendDeleteReply(locked, character_id, reply,
+                            DeleteOutcome::kIncorrectPic);
+          } else {
+            RunCharacterDeleteChange(server, locked, character_id, *current,
+                                     std::move(change), std::move(reply));
           }
         });
       });
@@ -200,14 +237,26 @@ struct PicCheck {
   std::optional<std::string> new_pic = std::nullopt;
 };
 
-db::Result<SelectedCharacter> SelectCharacter(db::Connection& connection,
-                                              const uint32_t character_id,
-                                              const db::CharacterOwner owner,
-                                              const std::string& pic_hash,
-                                              const PicCheck& pic) {
+struct PicChecked {
+  bool accepted = false;
+  std::optional<std::string> new_pic_hash = std::nullopt;
+};
+
+PicChecked CheckPic(const std::string& pic_hash, const PicCheck& pic) {
   if (pic.entered_pic && !util::VerifyPassword(pic_hash, *pic.entered_pic)) {
-    return SelectedCharacter{.outcome = SelectOutcome::kIncorrectPic};
+    return {};
   }
+  PicChecked checked{.accepted = true};
+  if (pic.new_pic) {
+    checked.new_pic_hash = util::HashPassword(*pic.new_pic);
+  }
+  return checked;
+}
+
+db::Result<SelectedCharacter> SelectCharacter(
+    db::Connection& connection, const uint32_t character_id,
+    const db::CharacterOwner owner,
+    const std::optional<std::string>& new_pic_hash) {
   auto owned = db::IsCharacterOwnedBy(connection, character_id, owner);
   if (!owned) {
     return std::unexpected(std::move(owned.error()));
@@ -216,13 +265,13 @@ db::Result<SelectedCharacter> SelectCharacter(db::Connection& connection,
     return SelectedCharacter{.outcome = SelectOutcome::kNotOwned};
   }
   SelectedCharacter selected{.outcome = SelectOutcome::kSelected};
-  if (!pic.new_pic) {
+  if (!new_pic_hash) {
     return selected;
   }
-  selected.new_pic_hash = util::HashPassword(*pic.new_pic);
-  if (selected.new_pic_hash->empty()) {
+  if (new_pic_hash->empty()) {
     return std::unexpected(db::DbError{.message = "PIC hashing failed"});
   }
+  selected.new_pic_hash = new_pic_hash;
   if (auto status = db::UpdateAccountPicHash(connection, owner.account_id,
                                              *selected.new_pic_hash);
       !status) {
@@ -317,6 +366,25 @@ void OnCharacterSelected(LoginServer& server, LoginClient& client,
       kPublicAddress, channel->port(), character_id));
 }
 
+void RunSelectCharacterOwned(LoginServer& server, LoginClient& client,
+                             const uint32_t character_id,
+                             const WorldSelection& selection,
+                             std::optional<std::string> new_pic_hash) {
+  server.database().Run(
+      selection.account.id(), server.game_context().get_executor(),
+      [character_id, owner = selection.owner(),
+       new_pic_hash = std::move(new_pic_hash)](db::Connection& connection) {
+        return SelectCharacter(connection, character_id, owner, new_pic_hash);
+      },
+      [&server, weak = client.weak_from_this(),
+       character_id](db::Result<SelectedCharacter> selected) {
+        net::RunForClient(kServerName, weak, [&](LoginClient& locked) {
+          OnCharacterSelected(server, locked, character_id,
+                              std::move(selected));
+        });
+      });
+}
+
 void RunSelectCharacter(LoginServer& server, LoginClient& client,
                         const login::LoginOpt required_login_opt,
                         SelectCharacterInfo info, PicCheck pic) {
@@ -328,18 +396,32 @@ void RunSelectCharacter(LoginServer& server, LoginClient& client,
   const uint32_t character_id = info.character_id;
   client.set_select_character_info(std::move(info));
   client.set_request_pending(true);
-  server.database().Run(
-      selection->account.id(), server.game_context().get_executor(),
-      [character_id, owner = selection->owner(),
-       pic_hash = selection->account.pic_hash(),
-       pic = std::move(pic)](db::Connection& connection) {
-        return SelectCharacter(connection, character_id, owner, pic_hash, pic);
+  if (!pic.entered_pic && !pic.new_pic) {
+    RunSelectCharacterOwned(server, client, character_id, *selection,
+                            std::nullopt);
+    return;
+  }
+  server.password_hasher().Run(
+      server.game_context().get_executor(),
+      [pic_hash = selection->account.pic_hash(), pic = std::move(pic)] {
+        return CheckPic(pic_hash, pic);
       },
       [&server, weak = client.weak_from_this(),
-       character_id](db::Result<SelectedCharacter> selected) {
+       character_id](std::optional<PicChecked> checked) {
         net::RunForClient(kServerName, weak, [&](LoginClient& locked) {
-          OnCharacterSelected(server, locked, character_id,
-                              std::move(selected));
+          const std::optional<WorldSelection> current = WorldSelected(locked);
+          if (!checked || !current) {
+            OnCharacterSelected(
+                server, locked, character_id,
+                std::unexpected(db::DbError{.message = "PIC check failed"}));
+          } else if (!checked->accepted) {
+            OnCharacterSelected(
+                server, locked, character_id,
+                SelectedCharacter{.outcome = SelectOutcome::kIncorrectPic});
+          } else {
+            RunSelectCharacterOwned(server, locked, character_id, *current,
+                                    std::move(checked->new_pic_hash));
+          }
         });
       });
 }
@@ -370,17 +452,9 @@ std::vector<game::character::CharacterData> MakeCharacterList(
   return characters;
 }
 
-db::Result<std::optional<db::Account>> FindOrRegisterAccount(
+db::Result<std::optional<db::Account>> RegisterAccount(
     db::Connection& connection, const std::string_view name,
-    const std::string_view password) {
-  auto found = db::FindAccountByName(connection, name);
-  if (!found || found->has_value() || !kAutoRegister) {
-    return found;
-  }
-  const std::string password_hash = util::HashPassword(password);
-  if (password_hash.empty()) {
-    return std::unexpected(db::DbError{.message = "password hashing failed"});
-  }
+    const std::string_view password_hash) {
   auto created =
       db::CreateAccount(connection, name, password_hash, util::NowUnixMillis());
   if (!created && !created.error().IsDuplicateKey()) {
@@ -389,28 +463,10 @@ db::Result<std::optional<db::Account>> FindOrRegisterAccount(
   return db::FindAccountByName(connection, name);
 }
 
-db::Result<PasswordCheck> CheckPassword(db::Connection& connection,
-                                        const std::string& name,
-                                        const std::string& password,
-                                        const std::string& ip) {
-  auto found = FindOrRegisterAccount(connection, name, password);
-  if (!found) {
-    return std::unexpected(std::move(found.error()));
-  }
-  if (!found->has_value()) {
-    return PasswordCheck{.code =
-                             login::CheckPasswordResultCode::kNotRegistered};
-  }
-  db::Account& row = found->value();
-  if (!util::VerifyPassword(row.password_hash.view(), password)) {
-    return PasswordCheck{
-        .code = login::CheckPasswordResultCode::kIncorrectPassword};
-  }
+db::Result<PasswordCheck> UpdateLastLogin(db::Connection& connection,
+                                          db::Account row,
+                                          const std::string& ip) {
   const int64_t now = util::NowUnixMillis();
-  if (row.block_reason != 0 && row.block_expire > now) {
-    return PasswordCheck{.code = login::CheckPasswordResultCode::kBlocked,
-                         .account = row};
-  }
   if (auto status = db::UpdateAccountLastLogin(connection, row.id, ip, now);
       !status) {
     return std::unexpected(std::move(status.error()));
@@ -418,6 +474,140 @@ db::Result<PasswordCheck> CheckPassword(db::Connection& connection,
   row.last_login_at = now;
   return PasswordCheck{.code = login::CheckPasswordResultCode::kSuccess,
                        .account = row};
+}
+
+struct PasswordLogin {
+  uint64_t shard_key = 0;
+  std::string name;
+  std::string password;
+  std::string ip;
+};
+
+void OnPasswordChecked(LoginServer& server, LoginClient& client,
+                       db::Result<PasswordCheck> result);
+
+void FinishPasswordLogin(LoginServer& server, LoginClient& client,
+                         PasswordLogin request, const db::Account& row) {
+  if (row.block_reason != 0 && row.block_expire > util::NowUnixMillis()) {
+    OnPasswordChecked(
+        server, client,
+        PasswordCheck{.code = login::CheckPasswordResultCode::kBlocked,
+                      .account = row});
+    return;
+  }
+  server.database().Run(
+      request.shard_key, server.game_context().get_executor(),
+      [row, ip = std::move(request.ip)](db::Connection& connection) {
+        return UpdateLastLogin(connection, row, ip);
+      },
+      [&server,
+       weak = client.weak_from_this()](db::Result<PasswordCheck> result) {
+        net::RunForClient(kServerName, weak, [&](LoginClient& locked) {
+          OnPasswordChecked(server, locked, std::move(result));
+        });
+      });
+}
+
+void VerifyAccountPassword(LoginServer& server, LoginClient& client,
+                           PasswordLogin request, const db::Account& row) {
+  auto verify = [password_hash = std::string(row.password_hash.view()),
+                 password = request.password] {
+    return util::VerifyPassword(password_hash, password);
+  };
+  server.password_hasher().Run(
+      server.game_context().get_executor(), std::move(verify),
+      [&server, weak = client.weak_from_this(), request = std::move(request),
+       row](const std::optional<bool> verified) mutable {
+        net::RunForClient(kServerName, weak, [&](LoginClient& locked) {
+          if (!verified) {
+            OnPasswordChecked(server, locked,
+                              std::unexpected(db::DbError{
+                                  .message = "password check failed"}));
+          } else if (!*verified) {
+            OnPasswordChecked(
+                server, locked,
+                PasswordCheck{
+                    .code =
+                        login::CheckPasswordResultCode::kIncorrectPassword});
+          } else {
+            FinishPasswordLogin(server, locked, std::move(request), row);
+          }
+        });
+      });
+}
+
+void OnAccountFound(LoginServer& server, LoginClient& client,
+                    PasswordLogin request,
+                    db::Result<std::optional<db::Account>> found) {
+  if (!found) {
+    OnPasswordChecked(server, client,
+                      std::unexpected(std::move(found.error())));
+    return;
+  }
+  if (!found->has_value()) {
+    OnPasswordChecked(
+        server, client,
+        PasswordCheck{.code = login::CheckPasswordResultCode::kNotRegistered});
+    return;
+  }
+  VerifyAccountPassword(server, client, std::move(request), found->value());
+}
+
+void RegisterPasswordLogin(LoginServer& server, LoginClient& client,
+                           PasswordLogin request) {
+  auto hash = [password = request.password] {
+    return util::HashPassword(password);
+  };
+  server.password_hasher().Run(
+      server.game_context().get_executor(), std::move(hash),
+      [&server, weak = client.weak_from_this(), request = std::move(request)](
+          std::optional<std::string> hashed) mutable {
+        net::RunForClient(kServerName, weak, [&](LoginClient& locked) {
+          if (!hashed || hashed->empty()) {
+            OnPasswordChecked(server, locked,
+                              std::unexpected(db::DbError{
+                                  .message = "password hashing failed"}));
+            return;
+          }
+          const uint64_t shard_key = request.shard_key;
+          auto create = [name = request.name,
+                         password_hash =
+                             std::move(*hashed)](db::Connection& connection) {
+            return RegisterAccount(connection, name, password_hash);
+          };
+          server.database().Run(
+              shard_key, server.game_context().get_executor(),
+              std::move(create),
+              [&server, weak = locked.weak_from_this(),
+               request = std::move(request)](
+                  db::Result<std::optional<db::Account>> found) mutable {
+                net::RunForClient(kServerName, weak, [&](LoginClient& again) {
+                  OnAccountFound(server, again, std::move(request),
+                                 std::move(found));
+                });
+              });
+        });
+      });
+}
+
+void RunPasswordLogin(LoginServer& server, LoginClient& client,
+                      PasswordLogin request) {
+  const uint64_t shard_key = request.shard_key;
+  auto find = [name = request.name](db::Connection& connection) {
+    return db::FindAccountByName(connection, name);
+  };
+  server.database().Run(
+      shard_key, server.game_context().get_executor(), std::move(find),
+      [&server, weak = client.weak_from_this(), request = std::move(request)](
+          db::Result<std::optional<db::Account>> found) mutable {
+        net::RunForClient(kServerName, weak, [&](LoginClient& locked) {
+          if (found && !found->has_value() && kAutoRegister) {
+            RegisterPasswordLogin(server, locked, std::move(request));
+            return;
+          }
+          OnAccountFound(server, locked, std::move(request), std::move(found));
+        });
+      });
 }
 
 void ResetLogin(LoginServer& server, LoginClient& client) {
@@ -636,19 +826,11 @@ LONEMS_PACKET_HANDLER(LoginServer, opcode::Client::kCheckPassword) {
   client.set_request_pending(true);
   std::string account_name(name);
   const uint64_t shard_key = std::hash<std::string>{}(account_name);
-  server.database().Run(
-      shard_key, server.game_context().get_executor(),
-      [account_name = std::move(account_name), password = std::string(password),
-       ip = client.socket().address()](db::Connection& connection) {
-        return CheckPassword(connection, account_name, password, ip);
-      },
-      [&server,
-       weak = client.weak_from_this()](db::Result<PasswordCheck> result) {
-        net::RunForClient(
-            kServerName, weak, [&server, &result](LoginClient& locked) {
-              OnPasswordChecked(server, locked, std::move(result));
-            });
-      });
+  RunPasswordLogin(server, client,
+                   PasswordLogin{.shard_key = shard_key,
+                                 .name = std::move(account_name),
+                                 .password = std::string(password),
+                                 .ip = client.socket().address()});
 }
 
 LONEMS_PACKET_HANDLER(LoginServer, opcode::Client::kSetGender) {
@@ -732,16 +914,19 @@ LONEMS_PACKET_HANDLER(LoginServer, opcode::Client::kCheckPinCode) {
     return;
   }
   client.set_request_pending(true);
-  server.database().Run(
-      account->id(), server.game_context().get_executor(),
-      [pin_hash = account->pin_hash(), pin = std::string(pin)](db::Connection&)
-          -> db::Result<bool> { return util::VerifyPassword(pin_hash, pin); },
-      [weak = client.weak_from_this(),
-       change = request == kCheckPinCodeChange](db::Result<bool> verified) {
-        net::RunForClient(kServerName, weak,
-                          [change, &verified](LoginClient& locked) {
-                            OnPinVerified(locked, change, verified);
-                          });
+  server.password_hasher().Run(
+      server.game_context().get_executor(),
+      [pin_hash = account->pin_hash(), pin = std::string(pin)] {
+        return util::VerifyPassword(pin_hash, pin);
+      },
+      [weak = client.weak_from_this(), change = request == kCheckPinCodeChange](
+          const std::optional<bool> verified) {
+        net::RunForClient(kServerName, weak, [&](LoginClient& locked) {
+          OnPinVerified(locked, change,
+                        verified ? db::Result<bool>(*verified)
+                                 : std::unexpected(db::DbError{
+                                       .message = "PIN check failed"}));
+        });
       });
 }
 
@@ -763,24 +948,36 @@ LONEMS_PACKET_HANDLER(LoginServer, opcode::Client::kUpdatePinCode) {
   }
   client.set_request_pending(true);
   const uint32_t account_id = authenticated->account.id();
-  server.database().Run(
-      account_id, server.game_context().get_executor(),
-      [account_id, pin = std::string(pin)](
-          db::Connection& connection) -> db::Result<std::string> {
-        std::string pin_hash = util::HashPassword(pin);
-        if (pin_hash.empty()) {
-          return std::unexpected(db::DbError{.message = "PIN hashing failed"});
-        }
-        if (auto status =
-                db::UpdateAccountPinHash(connection, account_id, pin_hash);
-            !status) {
-          return std::unexpected(std::move(status.error()));
-        }
-        return pin_hash;
-      },
-      [weak = client.weak_from_this()](db::Result<std::string> pin_hash) {
-        net::RunForClient(kServerName, weak, [&pin_hash](LoginClient& locked) {
-          OnPinSaved(locked, std::move(pin_hash));
+  server.password_hasher().Run(
+      server.game_context().get_executor(),
+      [pin = std::string(pin)] { return util::HashPassword(pin); },
+      [&server, weak = client.weak_from_this(),
+       account_id](std::optional<std::string> hashed) {
+        net::RunForClient(kServerName, weak, [&](LoginClient& locked) {
+          if (!hashed || hashed->empty()) {
+            OnPinSaved(
+                locked,
+                std::unexpected(db::DbError{.message = "PIN hashing failed"}));
+            return;
+          }
+          server.database().Run(
+              account_id, server.game_context().get_executor(),
+              [account_id, pin_hash = std::move(*hashed)](
+                  db::Connection& connection) -> db::Result<std::string> {
+                if (auto status = db::UpdateAccountPinHash(
+                        connection, account_id, pin_hash);
+                    !status) {
+                  return std::unexpected(std::move(status.error()));
+                }
+                return pin_hash;
+              },
+              [weak =
+                   locked.weak_from_this()](db::Result<std::string> pin_hash) {
+                net::RunForClient(kServerName, weak,
+                                  [&pin_hash](LoginClient& again) {
+                                    OnPinSaved(again, std::move(pin_hash));
+                                  });
+              });
         });
       });
 }
@@ -932,6 +1129,13 @@ LONEMS_PACKET_HANDLER(LoginServer, opcode::Client::kCreateNewCharacter) {
           request.event_new_char_job)) {
     util::LogWarn("[LoginServer] {} sent new character event job {}.",
                   client.socket().address(), request.event_new_char_job);
+    client.socket().SendPacket(login::CreateNewCharacterResult(
+        login::CreateNewCharacterResultCode::kSystemError));
+    return;
+  }
+  if (!server::IsRaceEnabled(request.race)) {
+    util::LogWarn("[LoginServer] {} tried to create disabled race {}.",
+                  client.socket().address(), request.race);
     client.socket().SendPacket(login::CreateNewCharacterResult(
         login::CreateNewCharacterResultCode::kSystemError));
     return;

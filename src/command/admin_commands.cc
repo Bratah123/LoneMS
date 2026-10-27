@@ -1,17 +1,257 @@
+#include <array>
+#include <cstddef>
 #include <cstdint>
+#include <expected>
+#include <format>
+#include <memory>
 #include <optional>
 #include <span>
+#include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 #include "command/command.h"
+#include "db/account_repository.h"
+#include "db/cash_shop_repository.h"
+#include "db/connection.h"
+#include "game/cash_shop/cash_shop.h"
+#include "game/cash_shop/cash_shop_loader.h"
 #include "game/character/character_stat.h"
+#include "game/field/field.h"
+#include "game/field/field_data.h"
 #include "game/field/field_manager.h"
 #include "game/field/field_state.h"
+#include "game/inventory/inventory_change.h"
+#include "game/reward/reward.h"
+#include "game/reward_box/reward_box.h"
+#include "game/shop/shop.h"
+#include "net/packets/user/user_packet.h"
+#include "server/cash_shop/cash_shop_library.h"
 #include "server/channel/channel_server.h"
+#include "server/channel/reward_box.h"
+#include "server/field_data_library.h"
+#include "server/reward_library.h"
+#include "server/shop_library.h"
 #include "user/user.h"
+#include "util/log.h"
+#include "util/time.h"
 #include "wz/field_info.h"
+#include "wz/item_info.h"
+#include "wz/mob_info.h"
+#include "wz/npc_info.h"
+#include "wz/quest_info.h"
 
 namespace lonems::command {
+
+namespace {
+
+std::string_view InventoryErrorReason(
+    const game::inventory::InventoryError error) {
+  using game::inventory::InventoryError;
+  switch (error) {
+    case InventoryError::kInventoryFull:
+      return "the inventory is full";
+    case InventoryError::kOnlyItem:
+      return "you already have one";
+    case InventoryError::kUnknownItem:
+      return "the item does not exist";
+    case InventoryError::kServerBusy:
+      return "no item serial numbers are ready";
+    default:
+      return "the request is invalid";
+  }
+}
+
+// The most kills one !droptest rolls
+constexpr int32_t kMaxDropTestKills = 100;
+
+void ReloadRewardsCommand(const CommandContext& context) {
+  server::RewardLibrary* library = context.server().reward_library();
+  if (library == nullptr) {
+    context.Reply("This channel has no reward library.");
+    return;
+  }
+  context.Reply("Reloading rewards from {}.", library->root().generic_string());
+  library->Reload(
+      context.server().game_context(),
+      [weak = context.user().weak_from_this()](
+          const game::reward::RewardLoadResult& result) {
+        for (const game::reward::RewardLoadError& error : result.errors) {
+          util::LogError("[Reward] {}", error.ToString());
+        }
+        for (const std::string& warning : result.warnings) {
+          util::LogWarn("[Reward] {}", warning);
+        }
+        const std::shared_ptr<user::User> user = weak.lock();
+        if (user == nullptr || user->state() == user::UserState::kDetached) {
+          return;
+        }
+        const auto reply = [&](const std::string& text) {
+          user->socket().SendPacket(net::packets::user::UserChatMsg(
+              net::packets::user::ChatLogType::kSystem, text));
+        };
+        if (!result.errors.empty()) {
+          reply(std::format("Rewards not reloaded: {} errors.",
+                            result.errors.size()));
+          for (size_t i = 0; i < result.errors.size() && i < 5; ++i) {
+            reply(result.errors[i].ToString());
+          }
+          return;
+        }
+        reply(std::format("Reloaded rewards of {} mobs ({} warnings).",
+                          result.info->mobs().size(), result.warnings.size()));
+      });
+}
+
+// Replies to the user who ran a field data command, when still online
+server::FieldDataLibrary::ReloadDone FieldDataReply(
+    const CommandContext& context, std::string done_text) {
+  return [weak = context.user().weak_from_this(),
+          done_text = std::move(done_text)](
+             const server::FieldDataReloadResult& result) {
+    for (const game::field::FieldDataLoadError& error : result.load.errors) {
+      util::LogError("[Field] {}", error.ToString());
+    }
+    for (const std::string& warning : result.load.warnings) {
+      util::LogWarn("[Field] {}", warning);
+    }
+    const std::shared_ptr<user::User> user = weak.lock();
+    if (user == nullptr || user->state() == user::UserState::kDetached) {
+      return;
+    }
+    const auto reply = [&](const std::string& text) {
+      user->socket().SendPacket(net::packets::user::UserChatMsg(
+          net::packets::user::ChatLogType::kSystem, text));
+    };
+    if (!result.edit_error.empty()) {
+      reply(std::format("Field data not changed: {}.", result.edit_error));
+      return;
+    }
+    if (!result.load.errors.empty()) {
+      reply(std::format("Field data not reloaded: {} errors.",
+                        result.load.errors.size()));
+      for (size_t i = 0; i < result.load.errors.size() && i < 5; ++i) {
+        reply(result.load.errors[i].ToString());
+      }
+      return;
+    }
+    reply(std::format("{} ({} fields, {} custom NPCs, {} warnings).", done_text,
+                      result.load.info->fields().size(),
+                      result.load.info->npc_count(),
+                      result.load.warnings.size()));
+  };
+}
+
+void ReloadFieldsCommand(const CommandContext& context) {
+  server::FieldDataLibrary* library = context.server().field_data_library();
+  if (library == nullptr) {
+    context.Reply("This channel has no field data library.");
+    return;
+  }
+  context.Reply("Reloading field data from {}.",
+                library->root().generic_string());
+  library->Reload(context.server().game_context(),
+                  FieldDataReply(context, "Reloaded field data"));
+}
+
+}  // namespace
+
+LONEMS_COMMAND("npc", kAdmin, "add <npc id> | remove",
+               "Places an NPC at your position in this field's file, or "
+               "removes the nearest one the file placed.") {
+  const std::span<const std::string_view> args = context.args();
+  server::FieldDataLibrary* library = context.server().field_data_library();
+  game::field::Field* field = context.user().field();
+  if (library == nullptr || field == nullptr) {
+    context.Reply("This channel has no field data library.");
+    return;
+  }
+  const user::FieldPosition position = context.user().position();
+  if (args.size() == 2 && args[0] == "add") {
+    const std::optional<int32_t> npc_id = ParseNumber<int32_t>(args[1]);
+    if (!npc_id || wz::NpcInfo::Get().GetNpcTemplate(*npc_id) == nullptr) {
+      context.Reply("Npc {} does not exist.", args[1]);
+      return;
+    }
+    if (!game::field::GetFootholdUnderneath(field->field_template(), position.x,
+                                            position.y)) {
+      context.Reply("There is no foothold under you.");
+      return;
+    }
+    // The low move action bit is set while facing left, an unflipped NPC
+    const game::field::FieldNpcEntry entry{
+        .template_id = *npc_id,
+        .x = position.x,
+        .y = position.y,
+        .flip = (position.move_action & 1) == 0};
+    library->AddNpc(
+        field->field_id(), entry, context.server().game_context(),
+        FieldDataReply(context, std::format("Placed npc {} in field {}",
+                                            *npc_id, field->field_id())));
+    return;
+  }
+  if (args.size() == 1 && args[0] == "remove") {
+    const game::field::FieldData* data = field->field_data();
+    const game::field::FieldNpcPlacement* nearest = nullptr;
+    int64_t nearest_distance = 0;
+    for (const game::field::FieldNpcPlacement& npc :
+         data != nullptr ? std::span(data->npcs)
+                         : std::span<const game::field::FieldNpcPlacement>{}) {
+      const int64_t dx = int64_t{npc.x} - position.x;
+      const int64_t dy = int64_t{npc.cy} - position.y;
+      const int64_t distance = (dx * dx) + (dy * dy);
+      if (nearest == nullptr || distance < nearest_distance) {
+        nearest = &npc;
+        nearest_distance = distance;
+      }
+    }
+    if (nearest == nullptr) {
+      context.Reply("Field {} has no NPC placed by its file.",
+                    field->field_id());
+      return;
+    }
+    library->RemoveNpc(
+        field->field_id(), *nearest, context.server().game_context(),
+        FieldDataReply(context,
+                       std::format("Removed npc {} at ({}, {}) from field {}",
+                                   nearest->template_id, nearest->x, nearest->y,
+                                   field->field_id())));
+    return;
+  }
+  context.Reply("Usage: {}npc add <npc id> | remove", kCommandPrefix);
+}
+
+LONEMS_COMMAND("droptest", kAdmin, "<mob id> [times]",
+               "Rolls a mob's drops at your position, as if you killed it.") {
+  const std::span<const std::string_view> args = context.args();
+  const std::optional<int32_t> mob_id = args.size() == 1 || args.size() == 2
+                                            ? ParseNumber<int32_t>(args[0])
+                                            : std::nullopt;
+  const std::optional<int32_t> times =
+      args.size() == 2 ? ParseNumber<int32_t>(args[1]) : std::optional{1};
+  if (!mob_id || !times || *times < 1 || *times > kMaxDropTestKills) {
+    context.Reply("Usage: {}droptest <mob id> [1-{}]", kCommandPrefix,
+                  kMaxDropTestKills);
+    return;
+  }
+  const wz::MobTemplate* mob = wz::MobInfo::Get().GetMobTemplate(*mob_id);
+  user::User& player = context.user();
+  game::field::Field* field = player.field();
+  if (mob == nullptr || field == nullptr) {
+    context.Reply("Mob {} does not exist.", *mob_id);
+    return;
+  }
+  const std::array<uint32_t, 1> killers = {player.character_id()};
+  size_t dropped = 0;
+  for (int32_t i = 0; i < *times; ++i) {
+    dropped += field->DropRewards(*mob, player.position().x,
+                                  player.position().y, player.character_id(),
+                                  killers, game::field::FieldClock::now());
+  }
+  context.Reply("Mob {} dropped {} items in {} kills.", *mob_id, dropped,
+                *times);
+}
 
 LONEMS_COMMAND("level", kAdmin, "<level>", "Sets your level, EXP to 0.") {
   const std::optional<uint8_t> level =
@@ -52,6 +292,396 @@ LONEMS_COMMAND("map", kAdmin, "<field id> [portal]",
   }
   context.server().field_manager().TransferUser(context.user(), target,
                                                 game::field::FieldClock::now());
+}
+
+LONEMS_COMMAND("quest", kAdmin, "<start|complete|forfeit> <quest id>",
+               "Forces a quest step past demands the server cannot check "
+               "yet (kills, drops), applying its WZ act.") {
+  const std::span<const std::string_view> args = context.args();
+  const std::optional<int32_t> quest_id =
+      args.size() == 2 ? ParseNumber<int32_t>(args[1]) : std::nullopt;
+  const bool start = args.size() == 2 && args[0] == "start";
+  const bool complete = args.size() == 2 && args[0] == "complete";
+  const bool forfeit = args.size() == 2 && args[0] == "forfeit";
+  if (!quest_id || !(start || complete || forfeit)) {
+    context.Reply("Usage: {}quest <start|complete|forfeit> <quest id>",
+                  kCommandPrefix);
+    return;
+  }
+  const int32_t id = *quest_id;
+  const wz::QuestTemplate* quest = wz::QuestInfo::Get().GetQuest(id);
+  if (quest == nullptr) {
+    context.Reply("Quest {} does not exist.", id);
+    return;
+  }
+  user::User& player = context.user();
+  util::LogWarn("[Command] {} {} forces quest {} {}",
+                player.character_data().character_stat().character_name,
+                player.character_id(), args[0], id);
+  if (forfeit) {
+    if (player.ResignQuest(*quest)) {
+      context.Reply("Quest {} forfeited.", id);
+    } else {
+      context.Reply("Quest {} is not in progress.", id);
+    }
+    return;
+  }
+  const user::QuestRequest request{
+      .npc_template_id =
+          start ? quest->start_demand().npc() : quest->complete_demand().npc(),
+      .selection = -1,
+      .force = true};
+  const int64_t now = util::NowUnixMillis();
+  const user::QuestActOutcome outcome =
+      start ? player.StartQuest(*quest, request, now)
+            : player.CompleteQuest(*quest, request, now);
+  if (outcome.result == user::QuestActResult::kDone) {
+    context.Reply("Quest {} {}: done.", id, args[0]);
+  } else {
+    context.Reply(
+        "Quest {} {}: refused (its act failed or the state does "
+        "not allow it).",
+        id, args[0]);
+  }
+}
+
+LONEMS_COMMAND("item", kAdmin, "<item id> [count]",
+               "Gives you an item, 1 if no count is given.") {
+  const std::span<const std::string_view> args = context.args();
+  const std::optional<int32_t> item_id = args.size() == 1 || args.size() == 2
+                                             ? ParseNumber<int32_t>(args[0])
+                                             : std::nullopt;
+  const std::optional<int32_t> count =
+      args.size() == 2 ? ParseNumber<int32_t>(args[1]) : std::optional(1);
+  if (!item_id || !count || *count <= 0) {
+    context.Reply("Usage: {}item <item id> [count]", kCommandPrefix);
+    return;
+  }
+  if (wz::ItemInfo::Get().GetItem(*item_id) == nullptr) {
+    context.Reply("Item {} does not exist.", *item_id);
+    return;
+  }
+  const user::ItemDelta delta{.item_id = *item_id, .count = *count};
+  const std::optional<game::inventory::InventoryError> error =
+      context.user().ExchangeItems(std::span(&delta, 1), 0, false);
+  if (error) {
+    context.Reply("Could not give item {}: {}.", *item_id,
+                  InventoryErrorReason(*error));
+    return;
+  }
+  context.Reply("Gave {} x {}.", *count, *item_id);
+}
+
+// NPC shops
+
+namespace {
+
+// The tab test shop sells Red Potion (2000000) for 1 meso
+constexpr int32_t kTabTestItem = 2000000;
+constexpr int32_t kTabTestPrice = 1;
+// The shop id and header npc of the tab test shop (Luna)
+constexpr int32_t kTabTestShopId = 1011100;
+
+std::shared_ptr<const game::shop::ShopInfo> MakeTabTestShops() {
+  game::shop::NpcShop shop;
+  shop.shop_id = kTabTestShopId;
+  shop.path = "!shop tabs open";
+  for (const game::shop::ShopTabName& tab : game::shop::kShopTabNames) {
+    game::shop::ShopItem item;
+    item.item_id = kTabTestItem;
+    item.price = kTabTestPrice;
+    item.tab = tab.tab;
+    item.index = static_cast<int32_t>(shop.items.size());
+    shop.items.push_back(item);
+  }
+  shop.buy_item_count = shop.items.size();
+  std::vector<game::shop::NpcShop> shops;
+  shops.push_back(std::move(shop));
+  return std::make_shared<const game::shop::ShopInfo>(
+      std::move(shops), std::vector<std::pair<int32_t, int32_t>>{});
+}
+
+void OpenShopCommand(const CommandContext& context,
+                     std::shared_ptr<const game::shop::ShopInfo> shops,
+                     const game::shop::NpcShop& shop) {
+  if (!context.user().OpenShop(std::move(shops), shop, shop.default_npc(),
+                               std::nullopt)) {
+    context.Reply("Close the shop you have open first.");
+    return;
+  }
+  context.Reply("Opened shop {} ({} items).", shop.shop_id, shop.items.size());
+}
+
+}  // namespace
+
+LONEMS_COMMAND("shop", kAdmin, "<shop id> | tabs [open]",
+               "Opens a shop, or lists the tab names.") {
+  const std::span<const std::string_view> args = context.args();
+  if (args.size() == 1 && args[0] == "tabs") {
+    for (const game::shop::ShopTabName& tab : game::shop::kShopTabNames) {
+      context.Reply("{} = {} ({})", tab.name, static_cast<int>(tab.tab),
+                    tab.label);
+    }
+    return;
+  }
+  if (args.size() == 2 && args[0] == "tabs" && args[1] == "open") {
+    static const std::shared_ptr<const game::shop::ShopInfo> test_shops =
+        MakeTabTestShops();
+    OpenShopCommand(context, test_shops, test_shops->shops().front());
+    return;
+  }
+  const std::optional<int32_t> shop_id =
+      args.size() == 1 ? ParseNumber<int32_t>(args[0]) : std::nullopt;
+  if (!shop_id) {
+    context.Reply("Usage: {}shop <shop id> | tabs [open]", kCommandPrefix);
+    return;
+  }
+  const std::shared_ptr<const game::shop::ShopInfo>& shops =
+      context.server().shops();
+  const game::shop::NpcShop* shop = shops->GetShop(*shop_id);
+  if (shop == nullptr) {
+    context.Reply("Shop {} does not exist.", *shop_id);
+    return;
+  }
+  OpenShopCommand(context, shops, *shop);
+}
+
+// Cash shop
+
+namespace {
+
+void ReloadCashShopCommand(const CommandContext& context) {
+  server::CashShopLibrary* library = context.server().cash_shop_library();
+  if (library == nullptr) {
+    context.Reply("This channel has no cash shop library.");
+    return;
+  }
+  context.Reply("Reloading the cash shop from {}.",
+                library->root().generic_string());
+  library->Reload(
+      context.server().game_context(),
+      [weak = context.user().weak_from_this()](
+          const game::cash_shop::CashShopLoadResult& result) {
+        for (const game::cash_shop::CashShopLoadError& error : result.errors) {
+          util::LogError("[CashShop] {}", error.ToString());
+        }
+        const std::shared_ptr<user::User> user = weak.lock();
+        if (user == nullptr || user->state() == user::UserState::kDetached) {
+          return;
+        }
+        const auto reply = [&](const std::string& text) {
+          user->socket().SendPacket(net::packets::user::UserChatMsg(
+              net::packets::user::ChatLogType::kSystem, text));
+        };
+        if (!result.errors.empty()) {
+          reply(std::format("Cash shop not reloaded: {} errors.",
+                            result.errors.size()));
+          for (size_t i = 0; i < result.errors.size() && i < 5; ++i) {
+            reply(result.errors[i].ToString());
+          }
+          return;
+        }
+        reply(std::format(
+            "Reloaded {} commodities, {} on sale, SetCashShop {} bytes.",
+            result.info->commodities().size(), result.info->on_sale_count(),
+            result.set_cash_shop_bytes));
+      });
+}
+
+std::optional<db::CashCurrency> ParseCashCurrency(const std::string_view text) {
+  if (text == "credit") {
+    return db::CashCurrency::kNxCredit;
+  }
+  if (text == "prepaid") {
+    return db::CashCurrency::kNxPrepaid;
+  }
+  if (text == "maple") {
+    return db::CashCurrency::kMaplePoint;
+  }
+  if (text == "reward") {
+    return db::CashCurrency::kRewardPoint;
+  }
+  return std::nullopt;
+}
+
+// cash_charges.source of a charge this command writes
+constexpr std::string_view kCommandChargeSource = "command";
+
+}  // namespace
+
+LONEMS_COMMAND("nx", kAdmin, "<credit|prepaid|maple|reward> <amount> [name]",
+               "Charges cash to your account, or to the account of a "
+               "character. A negative amount takes it away.") {
+  const std::span<const std::string_view> args = context.args();
+  const std::optional<db::CashCurrency> currency =
+      args.size() == 2 || args.size() == 3 ? ParseCashCurrency(args[0])
+                                           : std::nullopt;
+  const std::optional<int32_t> amount =
+      currency ? ParseNumber<int32_t>(args[1]) : std::nullopt;
+  if (!currency || !amount || *amount == 0) {
+    context.Reply("Usage: {}nx <credit|prepaid|maple|reward> <amount> [name]",
+                  kCommandPrefix);
+    return;
+  }
+  const std::optional<int64_t> request_id = context.user().TakeSerialNumber();
+  if (!request_id) {
+    context.Reply("No serial number is ready, try again.");
+    return;
+  }
+  const std::string name = args.size() == 3 ? std::string(args[2]) : "";
+  const uint32_t own_account = context.user().account_id();
+  util::LogWarn("[Command] Character {} charges {} of currency {} to {}.",
+                context.user().character_id(), *amount,
+                static_cast<int>(*currency),
+                name.empty() ? "its own account" : name);
+  context.server().database().Run(
+      own_account, context.server().game_context().get_executor(),
+      [name, own_account, currency = *currency, amount = *amount,
+       request_id = *request_id](
+          db::Connection& connection) -> db::Result<db::CashBalance> {
+        uint32_t account_id = own_account;
+        if (!name.empty()) {
+          auto found = db::FindCharacterAccountByName(connection, name);
+          if (!found) {
+            return std::unexpected(std::move(found.error()));
+          }
+          if (!*found) {
+            return std::unexpected(
+                db::DbError{.code = 0, .message = "no such character"});
+          }
+          const db::CharacterAccount& character = **found;
+          account_id = character.account_id;
+        }
+        return db::ChargeCash(connection,
+                              {.account_id = account_id,
+                               .currency = currency,
+                               .amount = amount,
+                               .source = kCommandChargeSource,
+                               .request_id = request_id},
+                              util::NowUnixMillis());
+      },
+      [weak = context.user().weak_from_this(),
+       name](const db::Result<db::CashBalance>& result) {
+        const std::shared_ptr<user::User> user = weak.lock();
+        if (user == nullptr || user->state() == user::UserState::kDetached) {
+          return;
+        }
+        const std::string text =
+            result ? std::format(
+                         "Cash of {} is now NX Credit {}, Maple Points "
+                         "{}, reward points {}, NX Prepaid {}.",
+                         name.empty() ? "your account" : name,
+                         result->nx_credit, result->maple_point,
+                         result->reward_point, result->nx_prepaid)
+                   : std::format("Charge failed: {}.", result.error().message);
+        user->socket().SendPacket(net::packets::user::UserChatMsg(
+            net::packets::user::ChatLogType::kSystem, text));
+      });
+}
+
+LONEMS_COMMAND("reload", kAdmin, "shops | rewards | fields | cashshop",
+               "Reloads data files without a restart.") {
+  if (context.args().size() == 1 && context.args()[0] == "rewards") {
+    ReloadRewardsCommand(context);
+    return;
+  }
+  if (context.args().size() == 1 && context.args()[0] == "cashshop") {
+    ReloadCashShopCommand(context);
+    return;
+  }
+  if (context.args().size() == 1 && context.args()[0] == "fields") {
+    ReloadFieldsCommand(context);
+    return;
+  }
+  if (context.args().size() != 1 || context.args()[0] != "shops") {
+    context.Reply("Usage: {}reload shops | rewards | fields | cashshop",
+                  kCommandPrefix);
+    return;
+  }
+  server::ShopLibrary* library = context.server().shop_library();
+  if (library == nullptr) {
+    context.Reply("This channel has no shop library.");
+    return;
+  }
+  context.Reply("Reloading shops from {}.", library->root().generic_string());
+  library->Reload(
+      context.server().game_context(),
+      [weak = context.user().weak_from_this()](
+          const game::shop::ShopLoadResult& result) {
+        const std::shared_ptr<user::User> user = weak.lock();
+        for (const game::shop::ShopLoadError& error : result.errors) {
+          util::LogError("[Shop] {}", error.ToString());
+        }
+        if (user == nullptr || user->state() == user::UserState::kDetached) {
+          return;
+        }
+        const auto reply = [&](const std::string& text) {
+          user->socket().SendPacket(net::packets::user::UserChatMsg(
+              net::packets::user::ChatLogType::kSystem, text));
+        };
+        if (!result.errors.empty()) {
+          reply(std::format("Shops not reloaded: {} errors.",
+                            result.errors.size()));
+          for (size_t i = 0; i < result.errors.size() && i < 5; ++i) {
+            reply(result.errors[i].ToString());
+          }
+          return;
+        }
+        reply(std::format("Reloaded {} shops.", result.info->shops().size()));
+      });
+}
+
+// Reward box
+
+LONEMS_COMMAND("rewardbox", kAdmin,
+               "item <item id> [count] | meso <amount> | exp <amount> | "
+               "maple <amount>",
+               "Puts a reward in your reward box, the gift icon on the left.") {
+  const std::span<const std::string_view> args = context.args();
+  const std::optional<int32_t> value = args.size() == 2 || args.size() == 3
+                                           ? ParseNumber<int32_t>(args[1])
+                                           : std::nullopt;
+  const std::optional<int32_t> count =
+      args.size() == 3 ? ParseNumber<int32_t>(args[2]) : std::optional{1};
+  if (!value || !count) {
+    context.Reply(
+        "Usage: {}rewardbox item <item id> [count] | meso <amount> | "
+        "exp <amount> | maple <amount>",
+        kCommandPrefix);
+    return;
+  }
+  game::reward_box::RewardBoxItem item;
+  item.character_id = context.user().character_id();
+  item.date_start = util::NowUnixMillis();
+  item.description = "A reward from a GM.";
+  if (args[0] == "item") {
+    item.type = game::reward_box::RewardBoxType::kGameItem;
+    item.item_id = *value;
+    item.count = *count;
+  } else if (args[0] == "meso" && args.size() == 2) {
+    item.type = game::reward_box::RewardBoxType::kMeso;
+    item.meso = *value;
+  } else if (args[0] == "exp" && args.size() == 2) {
+    item.type = game::reward_box::RewardBoxType::kExp;
+    item.exp = *value;
+  } else if (args[0] == "maple" && args.size() == 2) {
+    item.type = game::reward_box::RewardBoxType::kMaplePoint;
+    item.maple_point = *value;
+  } else {
+    context.Reply(
+        "Usage: {}rewardbox item <item id> [count] | meso <amount> | "
+        "exp <amount> | maple <amount>",
+        kCommandPrefix);
+    return;
+  }
+  if (const std::optional<std::string_view> error =
+          server::CheckRewardBoxItem(item);
+      error) {
+    context.Reply("Not added: {}.", *error);
+    return;
+  }
+  server::GiveRewardBox(context.server(), context.user(), std::move(item));
+  context.Reply("Added to your reward box.");
 }
 
 }  // namespace lonems::command

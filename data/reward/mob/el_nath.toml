@@ -1,0 +1,735 @@
+# Mob drops: el_nath. Generated once from String.wz MonsterBook, edit freely
+# prob is in millionths (1000000 always drops). A chance marked "dump" came from
+# the imported drop table, every other one is a category default:
+# equip 4000, potion 10000, scroll 3000, ore 3000, other use 10000,
+# install 1000, mob etc loot 400000, other etc 10000, cash 1000,
+# quest item 400000. Mobs without a meso entry use the meso rule
+
+[[mob]]
+id = 4230107  # Flyeye, level 122
+entries = [
+  { item = 4000076, min = 1, max = 1, prob = 10000 },  # Fly-Eye Wing, dump
+  { item = 4003004, min = 1, max = 1, prob = 400000 },  # Stiff Feather
+  { item = 4010005, min = 1, max = 1, prob = 3000 },  # Orihalcon Ore
+  { item = 4020004, min = 1, max = 1, prob = 3000 },  # Opal Ore
+  { item = 2043202, min = 1, max = 1, prob = 3000 },  # Scroll for One-Handed BW for ATT 10%
+  { item = 4004002, min = 1, max = 1, prob = 3000 },  # DEX Crystal Ore
+  { item = 4006000, min = 1, max = 1, prob = 400000 },  # The Magic Rock
+  { item = 4020007, min = 1, max = 1, prob = 3000 },  # Diamond Ore
+  { item = 2022054, min = 1, max = 1, prob = 400000, quest = 9330 },  # Pear
+  { item = 2022055, min = 1, max = 1, prob = 400000, quest = 9330 },  # Persimmon
+  { item = 2022057, min = 1, max = 1, prob = 400000, quest = 9332 },  # Tofu
+  { item = 4007004, min = 1, max = 1, prob = 400000 },  # Magic Powder (Yellow)
+  { item = 4007005, min = 1, max = 1, prob = 400000 },  # Magic Powder (Purple)
+  # { item = 4280004 },  # (no name): not in v162.4 Item.wz
+  { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2000019, min = 1, max = 1, prob = 10000 },  # Power Elixir
+  { item = 1051090, min = 1, max = 1, prob = 4000 },  # Green Katte
+  { item = 2048005, min = 1, max = 1, prob = 3000 },  # Scroll for Pet Equip. for Jump 10%
+  { item = 2290087, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Ninja Storm
+  { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
+  { item = 2330002, min = 1, max = 1, prob = 10000 },  # Mighty Bullet
+]
+
+[[mob]]
+id = 4230108  # [*]Jr. Cerebes, level 132
+entries = [
+  { item = 4000078, min = 1, max = 1, prob = 10000 },  # Jr. Cerebes Tooth, dump
+  { item = 4010001, min = 1, max = 1, prob = 3000 },  # Steel Ore
+  { item = 4020006, min = 1, max = 1, prob = 3000 },  # Topaz Ore
+  { item = 4004003, min = 1, max = 1, prob = 3000 },  # LUK Crystal Ore
+  { item = 4000021, min = 1, max = 1, prob = 400000 },  # Leather
+  { item = 4003004, min = 1, max = 1, prob = 400000 },  # Stiff Feather
+  { item = 1452023, min = 1, max = 1, prob = 4000 },  # Cao Cao Bow
+  { item = 2022057, min = 1, max = 1, prob = 400000, quest = 9332 },  # Tofu
+  { item = 4007002, min = 1, max = 1, prob = 400000 },  # Magic Powder (Blue)
+  { item = 4007005, min = 1, max = 1, prob = 400000 },  # Magic Powder (Purple)
+  { item = 4001431, min = 1, max = 1, prob = 400000 },  # Golden Ticket
+  # { item = 4280004 },  # (no name): not in v162.4 Item.wz
+  { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2060000, min = 1, max = 1, prob = 10000 },  # Arrow for Bow
+  { item = 1002379, min = 1, max = 1, prob = 4000 },  # Dark Valhalla Helmet
+  { item = 2048004, min = 1, max = 1, prob = 3000 },  # Scroll for Pet Equip. for Jump 60%
+  { item = 2290002, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Achilles
+  { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
+  { item = 1472033, min = 1, max = 1, prob = 4000 },  # Casters
+]
+
+[[mob]]
+id = 5100000  # Jr. Yeti, level 78
+entries = [
+  { item = 4000048, min = 1, max = 1, prob = 10000 },  # Jr. Yeti Skin, dump
+  { item = 4003005, min = 1, max = 1, prob = 400000 },  # Soft Feather
+  { item = 4000021, min = 1, max = 1, prob = 400000 },  # Leather
+  { item = 4020001, min = 1, max = 1, prob = 3000 },  # Amethyst Ore
+  { item = 4010002, min = 1, max = 1, prob = 3000 },  # Mithril Ore
+  { item = 2044602, min = 1, max = 1, prob = 3000 },  # Scroll for Crossbow for ATT 10%
+  { item = 4004002, min = 1, max = 1, prob = 3000 },  # DEX Crystal Ore
+  { item = 2022057, min = 1, max = 1, prob = 400000, quest = 9332 },  # Tofu
+  { item = 2043019, min = 1, max = 1, prob = 3000 },  # Scroll for One-Handed Sword for Accuracy 10%
+  { item = 4007000, min = 1, max = 1, prob = 400000 },  # Magic Powder (Brown)
+  { item = 4007001, min = 1, max = 1, prob = 400000 },  # Magic Powder (White)
+  # { item = 4280004 },  # (no name): not in v162.4 Item.wz
+  { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2000001, min = 1, max = 1, prob = 10000 },  # Orange Potion
+  { item = 1002170, min = 1, max = 1, prob = 4000 },  # Dark Distinction
+  { item = 2044901, min = 1, max = 1, prob = 3000 },  # Scroll for Gun for Attack 60%
+  { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
+  { item = 2330000, min = 1, max = 1, prob = 10000 },  # Bullet
+]
+
+[[mob]]
+id = 5100002  # Firebomb, level 51
+entries = [
+  { item = 4000081, min = 1, max = 1, prob = 10000 },  # Firebomb Flame, dump
+  { item = 4010001, min = 1, max = 1, prob = 3000 },  # Steel Ore
+  { item = 4020000, min = 1, max = 1, prob = 3000 },  # Garnet Ore
+  { item = 4004000, min = 1, max = 1, prob = 3000 },  # Power Crystal Ore
+  { item = 4006000, min = 1, max = 1, prob = 400000 },  # The Magic Rock
+  { item = 2022057, min = 1, max = 1, prob = 400000, quest = 9332 },  # Tofu
+  { item = 2049000, min = 1, max = 1, prob = 3000 },  # Clean Slate Scroll 1%
+  { item = 4007000, min = 1, max = 1, prob = 400000 },  # Magic Powder (Brown)
+  { item = 4007004, min = 1, max = 1, prob = 400000 },  # Magic Powder (Yellow)
+  # { item = 4280004 },  # (no name): not in v162.4 Item.wz
+  { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2000006, min = 1, max = 1, prob = 10000 },  # Mana Elixir
+  { item = 1051044, min = 1, max = 1, prob = 4000 },  # Blue Anakarune
+  { item = 2040513, min = 1, max = 1, prob = 3000 },  # Scroll for Overall Armor for INT 60%
+  { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
+  { item = 1472021, min = 1, max = 1, prob = 4000 },  # Dark Slain
+]
+
+[[mob]]
+id = 5130104  # Hector, level 80
+entries = [
+  { item = 4000051, min = 1, max = 1, prob = 10000 },  # Hector Tail, dump
+  { item = 4003004, min = 1, max = 1, prob = 400000 },  # Stiff Feather
+  { item = 4000021, min = 1, max = 1, prob = 400000 },  # Leather
+  { item = 4020001, min = 1, max = 1, prob = 3000 },  # Amethyst Ore
+  { item = 4010001, min = 1, max = 1, prob = 3000 },  # Steel Ore
+  { item = 4004003, min = 1, max = 1, prob = 3000 },  # LUK Crystal Ore
+  { item = 1102000, min = 1, max = 1, prob = 4000 },  # Green Adventurer Cape
+  { item = 2022057, min = 1, max = 1, prob = 400000, quest = 9332 },  # Tofu
+  { item = 4007003, min = 1, max = 1, prob = 400000 },  # Magic Powder (Green)
+  { item = 4007007, min = 1, max = 1, prob = 400000 },  # Magic Powder (Black)
+  # { item = 4280004 },  # (no name): not in v162.4 Item.wz
+  { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2000004, min = 1, max = 1, prob = 10000 },  # Elixir
+  { item = 1082081, min = 1, max = 1, prob = 4000 },  # Red Pennance
+  { item = 2041013, min = 1, max = 1, prob = 3000 },  # Scroll for Cape for STR 60%
+  { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
+  { item = 2330002, min = 1, max = 1, prob = 10000 },  # Mighty Bullet
+]
+
+[[mob]]
+id = 5130105  # Dark Jr. Yeti, level 78
+entries = [
+  { item = 4000055, min = 1, max = 1, prob = 10000 },  # Dark Jr. Yeti Skin, dump
+  { item = 4003004, min = 1, max = 1, prob = 400000 },  # Stiff Feather
+  { item = 4004004, min = 1, max = 1, prob = 3000 },  # Dark Crystal Ore
+  { item = 4000021, min = 1, max = 1, prob = 400000 },  # Leather
+  { item = 4020004, min = 1, max = 1, prob = 3000 },  # Opal Ore
+  { item = 4010005, min = 1, max = 1, prob = 3000 },  # Orihalcon Ore
+  { item = 4004002, min = 1, max = 1, prob = 3000 },  # DEX Crystal Ore
+  { item = 1032021, min = 1, max = 1, prob = 4000 },  # Holy Cross Earrings
+  { item = 1102015, min = 1, max = 1, prob = 4000 },  # Blue Magic Cape
+  { item = 2022057, min = 1, max = 1, prob = 400000, quest = 9332 },  # Tofu
+  { item = 2040027, min = 1, max = 1, prob = 3000 },  # Scroll for Helmet for DEX 100%
+  { item = 4007004, min = 1, max = 1, prob = 400000 },  # Magic Powder (Yellow)
+  { item = 4007007, min = 1, max = 1, prob = 400000 },  # Magic Powder (Black)
+  # { item = 4280004 },  # (no name): not in v162.4 Item.wz
+  { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2000006, min = 1, max = 1, prob = 10000 },  # Mana Elixir
+  { item = 1002210, min = 1, max = 1, prob = 4000 },  # Brown Sonata
+  { item = 2043212, min = 1, max = 1, prob = 3000 },  # Scroll for One-Handed BW for Accuracy 60%
+  { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
+  { item = 1422005, min = 1, max = 1, prob = 4000 },  # Golden Mole
+]
+
+[[mob]]
+id = 5130107  # Coolie Zombie, level 124
+entries = [
+  { item = 4000069, min = 1, max = 1, prob = 10000 },  # Zombie's Lost Tooth, dump
+  { item = 4010000, min = 1, max = 1, prob = 3000 },  # Bronze Ore
+  { item = 4020006, min = 1, max = 1, prob = 3000 },  # Topaz Ore
+  { item = 4004000, min = 1, max = 1, prob = 3000 },  # Power Crystal Ore
+  { item = 1032019, min = 1, max = 1, prob = 4000 },  # Crystal Flower Earrings
+  { item = 1102016, min = 1, max = 1, prob = 4000 },  # Red Magic Cape
+  { item = 4001107, min = 1, max = 1, prob = 400000 },  # [Storybook]Black book
+  { item = 2022057, min = 1, max = 1, prob = 400000, quest = 9332 },  # Tofu
+  { item = 2040026, min = 1, max = 1, prob = 3000 },  # Scroll for Helmet for INT 10%
+  { item = 4007004, min = 1, max = 1, prob = 400000 },  # Magic Powder (Yellow)
+  { item = 4007005, min = 1, max = 1, prob = 400000 },  # Magic Powder (Purple)
+  { item = 4001207, min = 1, max = 1, prob = 400000 },  # Black Scale
+  # { item = 4280004 },  # (no name): not in v162.4 Item.wz
+  { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2001002, min = 1, max = 1, prob = 10000 },  # Very Special Sundae
+  { item = 1002383, min = 1, max = 1, prob = 4000 },  # Dark Canal Hood
+  { item = 2048002, min = 1, max = 1, prob = 3000 },  # Scroll for Pet Equip. for Speed 10%
+  { item = 2290158, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Monster Bomb 30
+  { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
+  { item = 2070010, min = 1, max = 1, prob = 10000 },  # Icicle
+]
+
+[[mob]]
+id = 5130108  # [*]Miner Zombie, level 132
+entries = [
+  { item = 4000069, min = 1, max = 1, prob = 10000 },  # Zombie's Lost Tooth, dump
+  { item = 4000082, min = 1, max = 1, prob = 10000 },  # Zombie's Lost Gold Tooth, dump
+  { item = 4010001, min = 1, max = 1, prob = 3000 },  # Steel Ore
+  { item = 4020004, min = 1, max = 1, prob = 3000 },  # Opal Ore
+  { item = 4004002, min = 1, max = 1, prob = 3000 },  # DEX Crystal Ore
+  { item = 2040402, min = 1, max = 1, prob = 3000 },  # Scroll for Topwear for DEF 10%
+  { item = 1032018, min = 1, max = 1, prob = 4000 },  # Pansy Earrings
+  { item = 1102017, min = 1, max = 1, prob = 4000 },  # White Magic Cape
+  { item = 2022057, min = 1, max = 1, prob = 400000, quest = 9332 },  # Tofu
+  { item = 2040029, min = 1, max = 1, prob = 3000 },  # Scroll for Helmet for DEX 60%
+  { item = 2040419, min = 1, max = 1, prob = 3000 },  # Scroll for Topwear for STR 10%
+  { item = 4007000, min = 1, max = 1, prob = 400000 },  # Magic Powder (Brown)
+  { item = 4007002, min = 1, max = 1, prob = 400000 },  # Magic Powder (Blue)
+  { item = 4001207, min = 1, max = 1, prob = 400000 },  # Black Scale
+  # { item = 4280004 },  # (no name): not in v162.4 Item.wz
+  { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2022003, min = 1, max = 1, prob = 10000 },  # Unagi
+  { item = 1051082, min = 1, max = 1, prob = 4000 },  # Red Anes
+  { item = 2044312, min = 1, max = 1, prob = 3000 },  # Scroll for Spear for Accuracy 60%
+  { item = 2290143, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Flame Wheel 30
+  { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
+  { item = 1432011, min = 1, max = 1, prob = 4000 },  # Fairfrozen
+]
+
+[[mob]]
+id = 5140000  # White Fang, level 81
+entries = [
+  { item = 4000052, min = 1, max = 1, prob = 10000 },  # White Fang Tail, dump
+  { item = 4003005, min = 1, max = 1, prob = 400000 },  # Soft Feather
+  { item = 4000021, min = 1, max = 1, prob = 400000 },  # Leather
+  { item = 4020007, min = 1, max = 1, prob = 3000 },  # Diamond Ore
+  { item = 4020000, min = 1, max = 1, prob = 3000 },  # Garnet Ore
+  { item = 4004001, min = 1, max = 1, prob = 3000 },  # Wisdom Crystal Ore
+  { item = 4006001, min = 1, max = 1, prob = 400000 },  # The Summoning Rock
+  { item = 1032014, min = 1, max = 1, prob = 4000 },  # Pink-Flowered Earrings
+  { item = 1102021, min = 1, max = 1, prob = 4000 },  # Blue Gaia Cape
+  { item = 1022060, min = 1, max = 1, prob = 4000 },  # White Raccoon Mask
+  { item = 2022057, min = 1, max = 1, prob = 400000, quest = 9332 },  # Tofu
+  { item = 2040024, min = 1, max = 1, prob = 3000 },  # Scroll for Helmet for INT 100%
+  { item = 2044214, min = 1, max = 1, prob = 3000 },  # Scroll for Two-Handed BW for Accuracy 10%
+  { item = 4007000, min = 1, max = 1, prob = 400000 },  # Magic Powder (Brown)
+  { item = 4007002, min = 1, max = 1, prob = 400000 },  # Magic Powder (Blue)
+  { item = 4007005, min = 1, max = 1, prob = 400000 },  # Magic Powder (Purple)
+  # { item = 4280004 },  # (no name): not in v162.4 Item.wz
+  { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2022000, min = 1, max = 1, prob = 10000 },  # Pure Water
+  { item = 1002086, min = 1, max = 1, prob = 4000 },  # Bronze Crusader Helm
+  { item = 2040627, min = 1, max = 1, prob = 3000 },  # Scroll for Bottomwear for DEX 10%
+  { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
+  { item = 1322017, min = 1, max = 1, prob = 4000 },  # Knuckle Mace
+]
+
+[[mob]]
+id = 6090000  # Riche, level 125
+entries = [
+  { item = 4000336, min = 1, max = 1, prob = 10000 },  # Bible of the Corrupt, dump
+  { item = 2022057, min = 1, max = 1, prob = 400000, quest = 9332 },  # Tofu
+  # { item = 4280004 },  # (no name): not in v162.4 Item.wz
+  # { item = 2290218 },  # (no name): not in v162.4 Item.wz
+  # { item = 2290224 },  # (no name): not in v162.4 Item.wz
+  { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+]
+
+[[mob]]
+id = 6090001  # Snow Witch, level 82
+entries = [
+  { item = 4000415, min = 1, max = 1, prob = 10000 },  # Ice Tear, dump
+  # { item = 4280004 },  # (no name): not in v162.4 Item.wz
+  { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+]
+
+[[mob]]
+id = 6130103  # Pepe, level 79
+entries = [
+  { item = 4000050, min = 1, max = 1, prob = 10000 },  # Pepe Beak, dump
+  { item = 4020008, min = 1, max = 1, prob = 3000 },  # Black Crystal Ore
+  { item = 4010001, min = 1, max = 1, prob = 3000 },  # Steel Ore
+  { item = 4004002, min = 1, max = 1, prob = 3000 },  # DEX Crystal Ore
+  { item = 1102024, min = 1, max = 1, prob = 4000 },  # Black Gaia Cape
+  { item = 2022057, min = 1, max = 1, prob = 400000, quest = 9332 },  # Tofu
+  { item = 4007000, min = 1, max = 1, prob = 400000 },  # Magic Powder (Brown)
+  { item = 4007005, min = 1, max = 1, prob = 400000 },  # Magic Powder (Purple)
+  # { item = 4280004 },  # (no name): not in v162.4 Item.wz
+  { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2000004, min = 1, max = 1, prob = 10000 },  # Elixir
+  { item = 1072128, min = 1, max = 1, prob = 4000 },  # Blue Goni Shoes
+  { item = 2043401, min = 1, max = 1, prob = 3000 },  # Scroll for Katara for ATT 60%
+  { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
+  { item = 2070004, min = 1, max = 1, prob = 10000 },  # Tobi Throwing-Stars
+]
+
+[[mob]]
+id = 6230200  # Dark Pepe, level 79
+entries = [
+  { item = 4000057, min = 1, max = 1, prob = 10000 },  # Dark Pepe Beak, dump
+  { item = 4004004, min = 1, max = 1, prob = 3000 },  # Dark Crystal Ore
+  { item = 4020000, min = 1, max = 1, prob = 3000 },  # Garnet Ore
+  { item = 4010004, min = 1, max = 1, prob = 3000 },  # Silver Ore
+  { item = 4004003, min = 1, max = 1, prob = 3000 },  # LUK Crystal Ore
+  { item = 4006000, min = 1, max = 1, prob = 400000 },  # The Magic Rock
+  { item = 1102018, min = 1, max = 1, prob = 4000 },  # Black Magic Cape
+  { item = 2022057, min = 1, max = 1, prob = 400000, quest = 9332 },  # Tofu
+  { item = 2040419, min = 1, max = 1, prob = 3000 },  # Scroll for Topwear for STR 10%
+  { item = 4007003, min = 1, max = 1, prob = 400000 },  # Magic Powder (Green)
+  { item = 4007004, min = 1, max = 1, prob = 400000 },  # Magic Powder (Yellow)
+  # { item = 4280004 },  # (no name): not in v162.4 Item.wz
+  { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2000002, min = 1, max = 1, prob = 10000 },  # White Potion
+  { item = 1052116, min = 1, max = 1, prob = 4000 },  # Green Plasteer
+  { item = 2040928, min = 1, max = 1, prob = 3000 },  # Scroll for Shield for HP 10%
+  { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
+  { item = 1372007, min = 1, max = 1, prob = 4000 },  # Cromi
+]
+
+[[mob]]
+id = 6300000  # Yeti, level 117
+entries = [
+  { item = 4000049, min = 1, max = 1, prob = 10000 },  # Yeti Horn, dump
+  { item = 4003005, min = 1, max = 1, prob = 400000 },  # Soft Feather
+  { item = 4000021, min = 1, max = 1, prob = 400000 },  # Leather
+  { item = 4020007, min = 1, max = 1, prob = 3000 },  # Diamond Ore
+  { item = 4010000, min = 1, max = 1, prob = 3000 },  # Bronze Ore
+  { item = 4004000, min = 1, max = 1, prob = 3000 },  # Power Crystal Ore
+  { item = 1032019, min = 1, max = 1, prob = 4000 },  # Crystal Flower Earrings
+  { item = 1102022, min = 1, max = 1, prob = 4000 },  # Red Gaia Cape
+  { item = 1032020, min = 1, max = 1, prob = 4000 },  # Gold Drop Earrings
+  { item = 2022057, min = 1, max = 1, prob = 400000, quest = 9332 },  # Tofu
+  { item = 2040025, min = 1, max = 1, prob = 3000 },  # Scroll for Helmet for INT 60%
+  { item = 2040328, min = 1, max = 1, prob = 3000 },  # Scroll for Earring for HP 10%
+  { item = 4007001, min = 1, max = 1, prob = 400000 },  # Magic Powder (White)
+  { item = 4007003, min = 1, max = 1, prob = 400000 },  # Magic Powder (Green)
+  # { item = 4280004 },  # (no name): not in v162.4 Item.wz
+  { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2000019, min = 1, max = 1, prob = 10000 },  # Power Elixir
+  { item = 1050089, min = 1, max = 1, prob = 4000 },  # Blue Ades
+  { item = 2048001, min = 1, max = 1, prob = 3000 },  # Scroll for Pet Equip. for Speed 60%
+  { item = 2290161, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Thorns 30
+  { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
+  { item = 2070005, min = 1, max = 1, prob = 10000 },  # Steely Throwing-Knives
+]
+
+[[mob]]
+id = 6400000  # Dark Yeti, level 119
+entries = [
+  { item = 4000056, min = 1, max = 1, prob = 10000 },  # Dark Yeti Horn, dump
+  { item = 4003004, min = 1, max = 1, prob = 400000 },  # Stiff Feather
+  { item = 4004004, min = 1, max = 1, prob = 3000 },  # Dark Crystal Ore
+  { item = 4000021, min = 1, max = 1, prob = 400000 },  # Leather
+  { item = 4020003, min = 1, max = 1, prob = 3000 },  # Emerald Ore
+  { item = 4010006, min = 1, max = 1, prob = 3000 },  # Gold Ore
+  { item = 4003002, min = 1, max = 1, prob = 400000 },  # Piece of Ice
+  { item = 4004001, min = 1, max = 1, prob = 3000 },  # Wisdom Crystal Ore
+  { item = 1032015, min = 1, max = 1, prob = 4000 },  # Metal Silver Earrings
+  { item = 2022057, min = 1, max = 1, prob = 400000, quest = 9332 },  # Tofu
+  { item = 4007000, min = 1, max = 1, prob = 400000 },  # Magic Powder (Brown)
+  { item = 4007006, min = 1, max = 1, prob = 400000 },  # Magic Powder (Red)
+  # { item = 4280004 },  # (no name): not in v162.4 Item.wz
+  { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2020014, min = 1, max = 1, prob = 10000 },  # Sunrise Dew
+  { item = 1072204, min = 1, max = 1, prob = 4000 },  # Green Ades Shoes
+  { item = 2044901, min = 1, max = 1, prob = 3000 },  # Scroll for Gun for Attack 60%
+  { item = 2290205, min = 1, max = 1, prob = 10000 },  # [Mastery Book]Hex of the Beholden 20
+  { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
+  { item = 1462017, min = 1, max = 1, prob = 4000 },  # Dark Neschere
+]
+
+[[mob]]
+id = 7130001  # [*]Cerebes, level 134
+entries = [
+  { item = 4000079, min = 1, max = 1, prob = 10000 },  # Cerebes Tooth, dump
+  { item = 2050000, min = 1, max = 1, prob = 10000 },  # Antidote
+  { item = 4020007, min = 1, max = 1, prob = 3000 },  # Diamond Ore
+  { item = 4010004, min = 1, max = 1, prob = 3000 },  # Silver Ore
+  { item = 1032014, min = 1, max = 1, prob = 4000 },  # Pink-Flowered Earrings
+  { item = 1032016, min = 1, max = 1, prob = 4000 },  # Metal Heart Earrings
+  { item = 2022057, min = 1, max = 1, prob = 400000, quest = 9332 },  # Tofu
+  { item = 4007004, min = 1, max = 1, prob = 400000 },  # Magic Powder (Yellow)
+  { item = 4007007, min = 1, max = 1, prob = 400000 },  # Magic Powder (Black)
+  { item = 4001431, min = 1, max = 1, prob = 400000 },  # Golden Ticket
+  # { item = 4280004 },  # (no name): not in v162.4 Item.wz
+  { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2001001, min = 1, max = 1, prob = 10000 },  # Ice Cream Pop
+  { item = 1060106, min = 1, max = 1, prob = 4000 },  # Purple Osfa Pants
+  { item = 2043801, min = 1, max = 1, prob = 3000 },  # Scroll for Staff for Magic Attack 60%
+  { item = 2290093, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Assassinate
+  { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
+  { item = 1462018, min = 1, max = 1, prob = 4000 },  # Casa Crow
+]
+
+[[mob]]
+id = 7130102  # Yeti and Pepe, level 120
+entries = [
+  { item = 4000050, min = 1, max = 1, prob = 400000 },  # Pepe Beak
+  { item = 2041020, min = 1, max = 1, prob = 3000 },  # Scroll for Cape for DEX 10%
+  { item = 2000006, min = 1, max = 1, prob = 10000 },  # Mana Elixir
+  { item = 2000004, min = 1, max = 1, prob = 10000 },  # Elixir
+  { item = 4020008, min = 1, max = 1, prob = 3000 },  # Black Crystal Ore
+  { item = 4010001, min = 1, max = 1, prob = 3000 },  # Steel Ore
+  { item = 2043801, min = 1, max = 1, prob = 3000 },  # Scroll for Staff for Magic Attack 60%
+  { item = 2044702, min = 1, max = 1, prob = 3000 },  # Scroll for Claw for ATT 10%
+  { item = 2070010, min = 1, max = 1, prob = 10000 },  # Icicle
+  { item = 4004002, min = 1, max = 1, prob = 3000 },  # DEX Crystal Ore
+  { item = 2041005, min = 1, max = 1, prob = 3000 },  # Scroll for Cape for Weapon DEF 10%
+  { item = 1002185, min = 1, max = 1, prob = 4000 },  # Dark Pilfer
+  { item = 1041081, min = 1, max = 1, prob = 4000 },  # White Piettra
+  { item = 1061080, min = 1, max = 1, prob = 4000 },  # White Piettra Skirt
+  { item = 1050047, min = 1, max = 1, prob = 4000 },  # Orange Calas
+  { item = 1002028, min = 1, max = 1, prob = 4000 },  # Silver Crusader Helm
+  { item = 1072124, min = 1, max = 1, prob = 4000 },  # Blue Steel-Tip Boots
+  { item = 1072128, min = 1, max = 1, prob = 4000 },  # Blue Goni Shoes
+  { item = 1082081, min = 1, max = 1, prob = 4000 },  # Red Pennance
+  { item = 1082010, min = 1, max = 1, prob = 4000 },  # Mithril Brist
+  { item = 1432006, min = 1, max = 1, prob = 4000 },  # Holy Spear
+  { item = 1472022, min = 1, max = 1, prob = 4000 },  # Bronze Gigantic
+  { item = 1082091, min = 1, max = 1, prob = 4000 },  # Dark Garner
+  { item = 1442010, min = 1, max = 1, prob = 4000 },  # Skylar
+  { item = 1102023, min = 1, max = 1, prob = 4000 },  # White Gaia Cape
+  { item = 1072137, min = 1, max = 1, prob = 4000 },  # Green Goldrunners
+  { item = 1050068, min = 1, max = 1, prob = 4000 },  # Red Requiem
+  { item = 1002030, min = 1, max = 1, prob = 4000 },  # Silver Planet
+  { item = 1002282, min = 1, max = 1, prob = 4000 },  # Blue Nightfox
+  { item = 1050063, min = 1, max = 1, prob = 4000 },  # Green Linnex
+  { item = 1492008, min = 1, max = 1, prob = 4000 },  # Burning Hell
+  { item = 2044901, min = 1, max = 1, prob = 3000 },  # Scroll for Gun for Attack 60%
+  { item = 2040625, min = 1, max = 1, prob = 3000 },  # Scroll for Bottomwear for DEX 60%
+  { item = 4130010, min = 1, max = 1, prob = 10000 },  # Wand Production Stimulator
+  { item = 4130017, min = 1, max = 1, prob = 10000 },  # Gun Production Stimulator
+  { item = 4000049, min = 1, max = 1, prob = 400000 },  # Yeti Horn
+  { item = 4130003, min = 1, max = 1, prob = 10000 },  # One-Handed Axe Forging Stimulator
+  { item = 4003005, min = 1, max = 1, prob = 400000 },  # Soft Feather
+  { item = 2041023, min = 1, max = 1, prob = 3000 },  # Scroll for Cape for LUK 10%
+  { item = 4000021, min = 1, max = 1, prob = 400000 },  # Leather
+  { item = 4020005, min = 1, max = 1, prob = 3000 },  # Sapphire Ore
+  { item = 4010005, min = 1, max = 1, prob = 3000 },  # Orihalcon Ore
+  { item = 1050069, min = 1, max = 1, prob = 4000 },  # Brown Requiem
+  { item = 1051054, min = 1, max = 1, prob = 4000 },  # Brown Requierre
+  { item = 2044101, min = 1, max = 1, prob = 3000 },  # Scroll for Two-handed Axe for ATT 60%
+  { item = 1402012, min = 1, max = 1, prob = 4000 },  # Doombringer
+  { item = 1422009, min = 1, max = 1, prob = 4000 },  # The Blessing
+  { item = 2070005, min = 1, max = 1, prob = 10000 },  # Steely Throwing-Knives
+  { item = 1050074, min = 1, max = 1, prob = 4000 },  # Dark Enigmatic
+  { item = 1051058, min = 1, max = 1, prob = 4000 },  # Dark Enigma
+  { item = 1032011, min = 1, max = 1, prob = 4000 },  # Blue Moon
+  { item = 1092006, min = 1, max = 1, prob = 4000 },  # Mithril Buckler
+  { item = 1332015, min = 1, max = 1, prob = 4000 },  # Deadly Fin
+  { item = 1002084, min = 1, max = 1, prob = 4000 },  # Blue Oriental Helmet
+  { item = 4004000, min = 1, max = 1, prob = 3000 },  # Power Crystal Ore
+  { item = 1452011, min = 1, max = 1, prob = 4000 },  # Golden Hinkel
+  { item = 2040025, min = 1, max = 1, prob = 3000 },  # Scroll for Helmet for INT 60%
+  { item = 2043017, min = 1, max = 1, prob = 3000 },  # Scroll for One-Handed Sword for Accuracy 60%
+  { item = 2043210, min = 1, max = 1, prob = 3000 },  # Scroll for One-Handed BW for Accuracy 100%
+  { item = 2044214, min = 1, max = 1, prob = 3000 },  # Scroll for Two-Handed BW for Accuracy 10%
+  { item = 4007003, min = 1, max = 1, prob = 400000 },  # Magic Powder (Green)
+  { item = 4007007, min = 1, max = 1, prob = 400000 },  # Magic Powder (Black)
+  { item = 4130019, min = 1, max = 1, prob = 10000 },  # Topwear Production Stimulator
+]
+
+[[mob]]
+id = 7130200  # Werewolf, level 122
+entries = [
+  { item = 4000053, min = 1, max = 1, prob = 10000 },  # Werewolf Toenail, dump
+  { item = 4020001, min = 1, max = 1, prob = 3000 },  # Amethyst Ore
+  { item = 4010003, min = 1, max = 1, prob = 3000 },  # Adamantium Ore
+  { item = 4004000, min = 1, max = 1, prob = 3000 },  # Power Crystal Ore
+  { item = 4006000, min = 1, max = 1, prob = 10000 },  # The Magic Rock, dump
+  { item = 2040302, min = 1, max = 1, prob = 3000 },  # Scroll for Earring for INT 10%
+  { item = 1372038, min = 1, max = 1, prob = 4000 },  # Elemental Wand 4
+  { item = 2022057, min = 1, max = 1, prob = 400000, quest = 9332 },  # Tofu
+  { item = 2040031, min = 1, max = 1, prob = 3000 },  # Scroll for Helmet for DEX 10%
+  { item = 4007001, min = 1, max = 1, prob = 400000 },  # Magic Powder (White)
+  { item = 4007002, min = 1, max = 1, prob = 400000 },  # Magic Powder (Blue)
+  { item = 4001431, min = 1, max = 1, prob = 400000 },  # Golden Ticket
+  # { item = 4280004 },  # (no name): not in v162.4 Item.wz
+  { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2022003, min = 1, max = 1, prob = 10000 },  # Unagi
+  { item = 1041120, min = 1, max = 1, prob = 4000 },  # Purple Valkyrie
+  { item = 2040801, min = 1, max = 1, prob = 3000 },  # Scroll for Gloves for DEX 60%
+  { item = 2290045, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Elquines
+  { item = 2049401, min = 1, max = 1, prob = 10000 },  # Potential Scroll, dump
+  { item = 2070003, min = 1, max = 1, prob = 10000 },  # Kumbi Throwing-Stars
+]
+
+[[mob]]
+id = 8140000  # Lycanthrope, level 123
+entries = [
+  { item = 4000054, min = 1, max = 1, prob = 10000 },  # Lycanthrope Toenail, dump
+  { item = 4003005, min = 1, max = 1, prob = 10000 },  # Soft Feather, dump
+  { item = 2070006, min = 1, max = 1, prob = 10000 },  # Ilbi Throwing-Stars, dump
+  { item = 4010001, min = 1, max = 1, prob = 3000 },  # Steel Ore
+  { item = 4020008, min = 1, max = 1, prob = 3000 },  # Black Crystal Ore
+  { item = 4010003, min = 1, max = 1, prob = 3000 },  # Adamantium Ore
+  { item = 4004001, min = 1, max = 1, prob = 3000 },  # Wisdom Crystal Ore
+  { item = 4006001, min = 1, max = 1, prob = 10000 },  # The Summoning Rock, dump
+  { item = 4020006, min = 1, max = 1, prob = 3000 },  # Topaz Ore
+  { item = 1102029, min = 1, max = 1, prob = 4000 },  # White Seraph Cape
+  { item = 1032023, min = 1, max = 1, prob = 4000 },  # Strawberry Earrings
+  { item = 1432018, min = 1, max = 1, prob = 4000 },  # Sky Ski
+  { item = 1372037, min = 1, max = 1, prob = 4000 },  # Elemental Wand 3
+  { item = 1092050, min = 1, max = 1, prob = 4000 },  # Khanjar
+  { item = 2022057, min = 1, max = 1, prob = 400000, quest = 9332 },  # Tofu
+  { item = 2040825, min = 1, max = 1, prob = 3000 },  # Scroll for Gloves for HP 10%
+  { item = 2040727, min = 1, max = 1, prob = 3000 },  # Scroll for Spikes on Shoes 10%
+  { item = 4007004, min = 1, max = 1, prob = 400000 },  # Magic Powder (Yellow)
+  { item = 4007005, min = 1, max = 1, prob = 400000 },  # Magic Powder (Purple)
+  # { item = 4280004 },  # (no name): not in v162.4 Item.wz
+  { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2020014, min = 1, max = 1, prob = 10000 },  # Sunrise Dew
+  { item = 1051093, min = 1, max = 1, prob = 4000 },  # Dark Katte
+  { item = 2044012, min = 1, max = 1, prob = 3000 },  # Scroll for Two-Handed Sword for Accuracy 60%
+  { item = 2290068, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Illusion Step 20
+  { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
+  { item = 2070010, min = 1, max = 1, prob = 10000 },  # Icicle
+]
+
+[[mob]]
+id = 8140100  # Dark Yeti and Pepe, level 121
+entries = [
+  { item = 2044802, min = 1, max = 1, prob = 3000 },  # Scroll for Knuckle for ATT 10%
+  { item = 4003004, min = 1, max = 1, prob = 400000 },  # Stiff Feather
+  # { item = 2290220 },  # (no name): not in v162.4 Item.wz
+  { item = 2000004, min = 1, max = 1, prob = 10000 },  # Elixir
+  { item = 4020002, min = 1, max = 1, prob = 3000 },  # AquaMarine Ore
+  { item = 2040924, min = 1, max = 1, prob = 3000 },  # Scroll for Shield for LUK 60%
+  { item = 2290277, min = 1, max = 1, prob = 10000 },  # [Mastery Book]Metal Armor: Missile Tank 20
+  { item = 4004001, min = 1, max = 1, prob = 3000 },  # Wisdom Crystal Ore
+  { item = 2070007, min = 1, max = 1, prob = 10000 },  # Hwabi Throwing-Stars
+  { item = 4007004, min = 1, max = 1, prob = 400000 },  # Magic Powder (Yellow)
+  { item = 4000056, min = 1, max = 1, prob = 400000 },  # Dark Yeti Horn
+  { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
+  { item = 2040619, min = 1, max = 1, prob = 3000 },  # Scroll for Bottomwear for Jump 10%
+  { item = 4004004, min = 1, max = 1, prob = 3000 },  # Dark Crystal Ore
+  { item = 4007007, min = 1, max = 1, prob = 400000 },  # Magic Powder (Black)
+  { item = 2000019, min = 1, max = 1, prob = 10000 },  # Power Elixir
+  { item = 4010001, min = 1, max = 1, prob = 3000 },  # Steel Ore
+  { item = 1072209, min = 1, max = 1, prob = 4000 },  # Dark Neli Shoes
+  { item = 2290060, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Hurricane
+  { item = 2022057, min = 1, max = 1, prob = 400000, quest = 9332 },  # Tofu
+  { item = 2040001, min = 1, max = 1, prob = 3000 },  # Scroll for Helmet for DEF 60%
+  { item = 1102021, min = 1, max = 1, prob = 4000 },  # Blue Gaia Cape
+  { item = 4010003, min = 1, max = 1, prob = 3000 },  # Adamantium Ore
+  { item = 1050036, min = 1, max = 1, prob = 4000 },  # Red Starlight
+  { item = 2040328, min = 1, max = 1, prob = 3000 },  # Scroll for Earring for HP 10%
+  { item = 4006000, min = 1, max = 1, prob = 400000 },  # The Magic Rock
+  { item = 4020007, min = 1, max = 1, prob = 3000 },  # Diamond Ore
+  { item = 4000057, min = 1, max = 1, prob = 400000 },  # Dark Pepe Beak
+  { item = 4007001, min = 1, max = 1, prob = 400000 },  # Magic Powder (White)
+  { item = 1032013, min = 1, max = 1, prob = 4000 },  # Red-Hearted Earrings
+  { item = 2022003, min = 1, max = 1, prob = 10000 },  # Unagi
+  { item = 2070002, min = 1, max = 1, prob = 10000 },  # Mokbi Throwing-Stars
+  { item = 1032020, min = 1, max = 1, prob = 4000 },  # Gold Drop Earrings
+  { item = 4004003, min = 1, max = 1, prob = 3000 },  # LUK Crystal Ore
+]
+
+[[mob]]
+id = 8140500  # [*]Bain, level 136
+entries = [
+  { item = 4000080, min = 1, max = 1, prob = 10000 },  # Bain's Spiky Collar, dump
+  { item = 4003005, min = 1, max = 1, prob = 400000 },  # Soft Feather
+  { item = 4020007, min = 1, max = 1, prob = 3000 },  # Diamond Ore
+  { item = 4020001, min = 1, max = 1, prob = 3000 },  # Amethyst Ore
+  { item = 4004000, min = 1, max = 1, prob = 3000 },  # Power Crystal Ore
+  { item = 1032017, min = 1, max = 1, prob = 4000 },  # Rose Earrings
+  { item = 1372035, min = 1, max = 1, prob = 4000 },  # Elemental Wand 1
+  { item = 2022057, min = 1, max = 1, prob = 400000, quest = 9332 },  # Tofu
+  { item = 4007001, min = 1, max = 1, prob = 400000 },  # Magic Powder (White)
+  { item = 4007007, min = 1, max = 1, prob = 400000 },  # Magic Powder (Black)
+  # { item = 4280004 },  # (no name): not in v162.4 Item.wz
+  { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2020012, min = 1, max = 1, prob = 10000 },  # Melting Cheese
+  { item = 1051103, min = 1, max = 1, prob = 4000 },  # Red Bazura
+  { item = 2040901, min = 1, max = 1, prob = 3000 },  # Scroll for Shield for DEF 60%
+  { item = 2290044, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Elquines
+  { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
+  { item = 1452020, min = 1, max = 1, prob = 4000 },  # Golden Nisrock
+]
+
+[[mob]]
+id = 8210000  # Crocky the Gatekeeper, level 115
+entries = [
+]
+
+[[mob]]
+id = 8210001  # Reindeer, level 118
+entries = [
+]
+
+[[mob]]
+id = 8210003  # Bearwolf, level 122
+entries = [
+]
+
+[[mob]]
+id = 8210004  # Grey Vulture, level 125
+entries = [
+]
+
+[[mob]]
+id = 8210005  # Castle Golem, level 127
+entries = [
+]
+
+[[mob]]
+id = 8220001  # Snowman, level 122
+entries = [
+  { item = 4000048, min = 1, max = 1, prob = 10000 },  # Jr. Yeti Skin, dump
+  { item = 4000049, min = 1, max = 1, prob = 10000 },  # Yeti Horn, dump
+  { item = 4000051, min = 1, max = 1, prob = 10000 },  # Hector Tail, dump
+  { item = 4000257, min = 1, max = 1, prob = 10000 },  # Yeti Key Chain, dump
+  { item = 4000021, min = 1, max = 1, prob = 10000 },  # Leather, dump
+  { item = 4004002, min = 1, max = 1, prob = 3000 },  # DEX Crystal Ore
+  { item = 4010004, min = 1, max = 1, prob = 3000 },  # Silver Ore
+  { item = 4020004, min = 1, max = 1, prob = 3000 },  # Opal Ore
+  { item = 2000006, min = 1, max = 1, prob = 10000 },  # Mana Elixir
+  { item = 2022001, min = 1, max = 1, prob = 10000 },  # Red Bean Porridge
+  { item = 2022186, min = 1, max = 1, prob = 10000 },  # Soft White Bun
+  { item = 2043701, min = 1, max = 1, prob = 3000 },  # Scroll for Wand for Magic Attack 60%
+  { item = 2041016, min = 1, max = 1, prob = 3000 },  # Scroll for Cape for INT 60%
+  { item = 2043801, min = 1, max = 1, prob = 3000 },  # Scroll for Staff for Magic Attack 60%
+  { item = 2040804, min = 1, max = 1, prob = 3000 },  # Scroll for Gloves for ATT 60%
+  { item = 2040501, min = 1, max = 1, prob = 3000 },  # Scroll for Overall Armor for DEX 60%
+  { item = 2040601, min = 1, max = 1, prob = 3000 },  # Scroll for Bottomwear for DEF 60%
+  { item = 2040701, min = 1, max = 1, prob = 3000 },  # Scroll for Shoes for Avoidability 60%
+  { item = 2040801, min = 1, max = 1, prob = 3000 },  # Scroll for Gloves for DEX 60%
+  { item = 2040901, min = 1, max = 1, prob = 3000 },  # Scroll for Shield for DEF 60%
+  { item = 2041001, min = 1, max = 1, prob = 3000 },  # Scroll for Cape for Magic DEF 60%
+  { item = 2041008, min = 1, max = 1, prob = 3000 },  # Scroll for Cape for HP 10%
+  { item = 2043302, min = 1, max = 1, prob = 3000 },  # Scroll for Dagger for ATT 10%
+  { item = 2043702, min = 1, max = 1, prob = 3000 },  # Scroll for Wand for Magic Attack 10%
+  { item = 2041017, min = 1, max = 1, prob = 3000 },  # Scroll for Cape for INT 10%
+  { item = 2043802, min = 1, max = 1, prob = 3000 },  # Scroll for Staff for Magic Attack 10%
+  { item = 2060001, min = 1, max = 1, prob = 10000 },  # Bronze Arrow for Bow
+  { item = 2061001, min = 1, max = 1, prob = 10000 },  # Bronze Arrow for Crossbow
+  { item = 2070008, min = 1, max = 1, prob = 10000 },  # Snowball
+  { item = 1302023, min = 1, max = 1, prob = 4000 },  # Fraute
+  { item = 1312015, min = 1, max = 1, prob = 4000 },  # Vifennis
+  { item = 1322029, min = 1, max = 1, prob = 4000 },  # Ruin Hammer
+  { item = 1332027, min = 1, max = 1, prob = 4000 },  # Varkit
+  { item = 1382035, min = 1, max = 1, prob = 4000 },  # Blue Marine
+  { item = 1402016, min = 1, max = 1, prob = 4000 },  # Devil's Sunrise
+  { item = 1412010, min = 1, max = 1, prob = 4000 },  # Colonian Axe
+  { item = 1422013, min = 1, max = 1, prob = 4000 },  # Leomite
+  { item = 1432011, min = 1, max = 1, prob = 4000 },  # Fairfrozen
+  { item = 1442020, min = 1, max = 1, prob = 4000 },  # Hellslayer
+  { item = 1452017, min = 1, max = 1, prob = 4000 },  # Metus
+  { item = 1462018, min = 1, max = 1, prob = 4000 },  # Casa Crow
+  { item = 1472033, min = 1, max = 1, prob = 4000 },  # Casters
+  { item = 1032017, min = 1, max = 1, prob = 4000 },  # Rose Earrings
+  { item = 1092028, min = 1, max = 1, prob = 4000 },  # Gold Kalkan
+  { item = 2040026, min = 1, max = 1, prob = 3000 },  # Scroll for Helmet for INT 10%
+  { item = 2044314, min = 1, max = 1, prob = 3000 },  # Scroll for Spear for Accuracy 10%
+  { item = 2040323, min = 1, max = 1, prob = 3000 },  # Scroll for Earring for LUK 10%
+  { item = 2040927, min = 1, max = 1, prob = 3000 },  # Scroll for Shield for HP 60%
+  { item = 1482011, min = 1, max = 1, prob = 4000 },  # White Fangz
+  { item = 1492011, min = 1, max = 1, prob = 4000 },  # The Peacemaker
+  { item = 2044802, min = 1, max = 1, prob = 3000 },  # Scroll for Knuckle for ATT 10%
+  # { item = 2290218 },  # (no name): not in v162.4 Item.wz
+  { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
+  { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
+  { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+]
+
+[[mob]]
+id = 8800002  # Zakum, level 110
+meso = { min = 612000, max = 613000, prob = 1000000 }  # dump
+entries = [
+  { item = 1002390, min = 1, max = 1, prob = 4000 },  # Zakum Helmet (2)
+  { item = 2280007, min = 1, max = 1, prob = 10000 },  # [Skill Book] Advanced Combo Attack
+  { item = 2280008, min = 1, max = 1, prob = 10000 },  # [Skill Book] Advanced Charge
+  { item = 2280009, min = 1, max = 1, prob = 10000 },  # [Skill Book] Angel Ray
+  { item = 2280010, min = 1, max = 1, prob = 10000 },  # [Skill Book] Triple Throw
+  { item = 2290007, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Power Stance
+  { item = 2290016, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Enrage
+  { item = 2290020, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Heaven's Hammer
+  { item = 2290022, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Berserk
+  { item = 2290029, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Infinity
+  { item = 2290040, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Meteor Shower
+  { item = 2290046, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Blizzard
+  { item = 2290048, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Genesis
+  { item = 2290057, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Bow Expert
+  { item = 2290064, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Advanced Final Attack 20
+  { item = 2290067, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Marksman Boost
+  { item = 2290074, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Snipe
+  { item = 2290079, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Venomous Star/Venomous Stab
+  { item = 2290084, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Triple Throw
+  { item = 2290094, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Smokescreen
+  { item = 1302056, min = 1, max = 1, prob = 4000 },  # Sparta
+  { item = 1312030, min = 1, max = 1, prob = 4000 },  # Tomahawk
+  { item = 1322045, min = 1, max = 1, prob = 4000 },  # Battle Hammer
+  { item = 1332051, min = 1, max = 1, prob = 4000 },  # Gold Double Knife
+  { item = 1332052, min = 1, max = 1, prob = 4000 },  # Blood Dagger
+  { item = 1372010, min = 1, max = 1, prob = 4000 },  # Dimon Wand
+  { item = 1382035, min = 1, max = 1, prob = 4000 },  # Blue Marine
+  { item = 1402035, min = 1, max = 1, prob = 4000 },  # The Beheader
+  { item = 1412021, min = 1, max = 1, prob = 4000 },  # Tavar
+  { item = 1422027, min = 1, max = 1, prob = 4000 },  # Golden Smith Hammer
+  { item = 1432030, min = 1, max = 1, prob = 4000 },  # Pinaka
+  { item = 1442044, min = 1, max = 1, prob = 4000 },  # Zedbug
+  { item = 1452019, min = 1, max = 1, prob = 4000 },  # White Nisrock
+  { item = 1452020, min = 1, max = 1, prob = 4000 },  # Golden Nisrock
+  { item = 1462015, min = 1, max = 1, prob = 4000 },  # White Neschere
+  { item = 1462016, min = 1, max = 1, prob = 4000 },  # Golden Neschere
+  { item = 1472053, min = 1, max = 1, prob = 4000 },  # Red Craven
+  { item = 4001083, min = 1, max = 1, prob = 10000 },  # Zakum Certificate, dump
+  { item = 2049000, min = 1, max = 1, prob = 3000 },  # Clean Slate Scroll 1%
+  { item = 2040512, min = 1, max = 1, prob = 3000 },  # Scroll for Overall Armor for INT 100%
+  { item = 2040321, min = 1, max = 1, prob = 3000 },  # Scroll for Earring for LUK 60%
+  { item = 2040026, min = 1, max = 1, prob = 3000 },  # Scroll for Helmet for INT 10%
+  { item = 2040031, min = 1, max = 1, prob = 3000 },  # Scroll for Helmet for DEX 10%
+  { item = 2290110, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Time Leap
+  { item = 1482012, min = 1, max = 1, prob = 4000 },  # King Cent
+  { item = 1492012, min = 1, max = 1, prob = 4000 },  # Concerto
+  { item = 2280013, min = 1, max = 1, prob = 10000 },  # [Skill Book] Final Blow
+  { item = 2280014, min = 1, max = 1, prob = 10000 },  # [Skill Book] High Defense
+  { item = 2280015, min = 1, max = 1, prob = 10000 },  # [Skill Book] Combo Tempest
+  { item = 2280016, min = 1, max = 1, prob = 10000 },  # [Skill Book] Combo Barrier
+  { item = 2040328, min = 1, max = 1, prob = 3000 },  # Scroll for Earring for HP 10%
+  { item = 2280030, min = 1, max = 1, prob = 10000 },  # [Skill Book] Final Cut
+  { item = 2280031, min = 1, max = 1, prob = 10000 },  # [Skill Book] Phantom Blow
+  { item = 2280026, min = 1, max = 1, prob = 10000 },  # [Skill Book] Flame Wheel
+  { item = 2280027, min = 1, max = 1, prob = 10000 },  # [Skill Book] Magic Mastery
+  { item = 2280028, min = 1, max = 1, prob = 10000 },  # [Skill Book] Dark Fog
+  { item = 2280029, min = 1, max = 1, prob = 10000 },  # [Skill Book] Soul Stone 
+  { item = 2049300, min = 1, max = 1, prob = 3000 },  # Advanced Equip Enhancement Scroll
+  { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
+  { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
+  { item = 2049400, min = 1, max = 1, prob = 3000 },  # Advanced Potential Scroll
+  { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+]
+
+[[mob]]
+id = 9400727  # Queen Pepe, level 50
+entries = [
+  { item = 2040701, min = 1, max = 1, prob = 3000 },  # Scroll for Shoes for Avoidability 60%
+  { item = 4000057, min = 1, max = 1, prob = 400000 },  # Dark Pepe Beak
+  { item = 2043201, min = 1, max = 1, prob = 3000 },  # Scroll for One-Handed BW for ATT 60%
+  { item = 4010005, min = 1, max = 1, prob = 3000 },  # Orihalcon Ore
+  { item = 4000088, min = 1, max = 1, prob = 400000 },  # Jr. Pepe's Fish
+  { item = 4020001, min = 1, max = 1, prob = 3000 },  # Amethyst Ore
+  { item = 4020002, min = 1, max = 1, prob = 3000 },  # AquaMarine Ore
+  { item = 4000050, min = 1, max = 1, prob = 400000 },  # Pepe Beak
+  { item = 2061000, min = 1, max = 1, prob = 10000 },  # Arrow for Crossbow
+  { item = 2070009, min = 1, max = 1, prob = 10000 },  # Wooden Top
+  { item = 2040602, min = 1, max = 1, prob = 3000 },  # Scroll for Bottomwear for DEF 10%
+  { item = 4020007, min = 1, max = 1, prob = 3000 },  # Diamond Ore
+  { item = 2040901, min = 1, max = 1, prob = 3000 },  # Scroll for Shield for DEF 60%
+  { item = 2040502, min = 1, max = 1, prob = 3000 },  # Scroll for Overall Armor for DEX 10%
+  { item = 2041004, min = 1, max = 1, prob = 3000 },  # Scroll for Cape for Weapon DEF 60%
+  { item = 2040801, min = 1, max = 1, prob = 3000 },  # Scroll for Gloves for DEX 60%
+  { item = 2043001, min = 1, max = 1, prob = 3000 },  # Scroll for One-Handed Sword for ATT 60%
+  { item = 2041010, min = 1, max = 1, prob = 3000 },  # Scroll for Cape for MP 60%
+  { item = 2041001, min = 1, max = 1, prob = 3000 },  # Scroll for Cape for Magic DEF 60%
+  { item = 2040402, min = 1, max = 1, prob = 3000 },  # Scroll for Topwear for DEF 10%
+  { item = 2043101, min = 1, max = 1, prob = 3000 },  # Scroll for One-Handed Axe for ATT 60%
+  { item = 2044002, min = 1, max = 1, prob = 3000 },  # Scroll for Two-handed Sword for ATT 10%
+  { item = 2041017, min = 1, max = 1, prob = 3000 },  # Scroll for Cape for INT 10%
+  { item = 4020005, min = 1, max = 1, prob = 3000 },  # Sapphire Ore
+  { item = 4006000, min = 1, max = 1, prob = 400000 },  # The Magic Rock
+  { item = 2060000, min = 1, max = 1, prob = 10000 },  # Arrow for Bow
+]

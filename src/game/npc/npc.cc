@@ -16,8 +16,19 @@ uint8_t MoveActionFromLife(const wz::FieldLife& life) {
 
 }  // namespace
 
+NpcSpawn NpcSpawn::FromLife(const wz::FieldLife& life) {
+  return NpcSpawn{.template_id = life.id,
+                  .x = life.x,
+                  .cy = life.cy,
+                  .foothold = life.fh,
+                  .rx0 = life.rx0,
+                  .rx1 = life.rx1,
+                  .flip = life.flip};
+}
+
 Npc::Npc(const wz::FieldLife& life, const bool moves)
-    : template_id_(life.id),
+    : spawn_(NpcSpawn::FromLife(life)),
+      template_id_(life.id),
       moves_(moves),
       x_(static_cast<int16_t>(life.x)),
       y_(static_cast<int16_t>(life.cy)),

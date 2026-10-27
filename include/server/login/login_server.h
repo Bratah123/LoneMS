@@ -14,6 +14,7 @@
 #include "server/login/login_client.h"
 #include "server/migration/account_sessions.h"
 #include "server/migration/migration.h"
+#include "server/password_hasher.h"
 #include "world/party/party_service.h"
 #include "world/world.h"
 
@@ -24,14 +25,16 @@ class LoginServer : public net::PacketHandler {
   using Client = LoginClient;
 
   LoginServer(net::IoContextPool& network_pool, net::IoContextPool& game_pool,
-              db::Database& database, std::span<const world::World> worlds,
-              AccountSessions& sessions, MigrationRegistry& migrations,
+              db::Database& database, PasswordHasher& password_hasher,
+              std::span<const world::World> worlds, AccountSessions& sessions,
+              MigrationRegistry& migrations,
               world::party::PartyServices& parties);
 
   void Start();
   void StopNetwork();
 
   [[nodiscard]] db::Database& database() { return database_; }
+  [[nodiscard]] PasswordHasher& password_hasher() { return password_hasher_; }
   [[nodiscard]] asio::io_context& game_context() { return game_context_; }
   [[nodiscard]] std::span<const world::World> worlds() const { return worlds_; }
 
@@ -49,6 +52,7 @@ class LoginServer : public net::PacketHandler {
  private:
   asio::io_context& game_context_;
   db::Database& database_;
+  PasswordHasher& password_hasher_;
   std::span<const world::World> worlds_;
   AccountSessions& sessions_;
   MigrationRegistry& migrations_;

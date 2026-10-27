@@ -71,9 +71,7 @@ void Mob::EncodeStatData(net::OutPacket& packet) const {
 }
 
 void Mob::EncodeTemporary(net::OutPacket& packet) const {
-  for (const uint32_t word : temporary_flags_) {
-    packet.Encode4(word);
-  }
+  temporary_flags_.Encode(packet);
 }
 
 void Mob::EncodeInitData(net::OutPacket& packet,

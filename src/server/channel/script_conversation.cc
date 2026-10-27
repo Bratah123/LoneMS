@@ -8,14 +8,17 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <utility>
 #include <variant>
 #include <vector>
 
+#include "game/field/field.h"
 #include "game/field/field_manager.h"
 #include "game/field/field_state.h"
 #include "net/client_socket.h"
 #include "net/packet.h"
+#include "script/binding/field.h"
 #include "script/binding/quest.h"
 #include "script/conversation.h"
 #include "script/script_engine.h"
@@ -23,6 +26,7 @@
 #include "script/script_resolver.h"
 #include "script/script_type.h"
 #include "server/channel/channel_server.h"
+#include "server/channel/npc_shop.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "wz/field_info.h"
@@ -100,10 +104,17 @@ void FinishScriptStep(ChannelServer& server, user::User& user,
   } else {
     user.clear_conversation();
   }
-  if (std::optional<script::EndAction> action = engine.TakeEndAction(handle)) {
-    std::visit(
-        [&](const script::WarpAction& warp) { Warp(server, user, warp); },
-        *action);
+  const std::optional<script::EndAction> action = engine.TakeEndAction(handle);
+  if (!action) {
+    return;
+  }
+  if (const auto* warp = std::get_if<script::WarpAction>(&*action)) {
+    Warp(server, user, *warp);
+  } else if (const auto* shop = std::get_if<script::OpenShopAction>(&*action)) {
+    std::ignore =
+        OpenNpcShop(server, user, shop->npc_template_id, shop->shop_id);
+  } else if (const auto* talk = std::get_if<script::NpcTalkAction>(&*action)) {
+    StartNpcConversation(server, user, talk->npc_template_id);
   }
 }
 
@@ -134,6 +145,48 @@ void StartNpcConversation(ChannelServer& server, user::User& user,
   if (const auto started = engine.Start(std::move(fallback))) {
     FinishScriptStep(server, user, *started);
   }
+}
+
+namespace {
+
+// False when the user left the field or a dialog is still open
+bool RunFieldEnterScript(ChannelServer& server, user::User& user,
+                         const game::field::Field& field,
+                         const std::string_view name) {
+  if (name.empty()) {
+    return true;
+  }
+  user.clear_conversation();
+  script::ConversationStart start =
+      MakeScriptStart(script::ScriptType::kField, name, user);
+  start.field = script::Field{.field_id = field.field_id()};
+  const auto started =
+      server.field_manager().script_engine().Start(std::move(start));
+  if (!started) {
+    if (started.error() == script::StartError::kScriptNotFound) {
+      util::LogInfo(
+          "[Script] field {} has no script, add scripts/field/{}.luau ({})",
+          field.field_id(), name, ConversationOwner(user));
+    }
+    return true;
+  }
+  FinishScriptStep(server, user, *started);
+  return user.field() == &field && !HasOpenConversation(server, user);
+}
+
+}  // namespace
+
+void RunFieldEnterScripts(ChannelServer& server, user::User& user) {
+  const game::field::Field* field = user.field();
+  if (field == nullptr || HasOpenConversation(server, user)) {
+    return;
+  }
+  const wz::FieldTemplate& data = field->field_template();
+  if (field->user_pool().users().size() == 1 &&
+      !RunFieldEnterScript(server, user, *field, data.on_first_user_enter())) {
+    return;
+  }
+  std::ignore = RunFieldEnterScript(server, user, *field, data.on_user_enter());
 }
 
 bool StartQuestScript(ChannelServer& server, user::User& user,

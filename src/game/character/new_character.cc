@@ -18,6 +18,7 @@
 #include "game/character/job.h"
 #include "game/inventory/inventory.h"
 #include "game/item/body_part.h"
+#include "game/item/item.h"
 #include "game/item/item_slot.h"
 #include "net/packet.h"
 #include "util/fixed_string.h"
@@ -106,9 +107,19 @@ constexpr int32_t kSkinBodyItemBase = 2000;
 constexpr int32_t kSkinHeadItemBase = 12000;
 constexpr std::string_view kMakeCharInfoInfo = "info";
 constexpr std::string_view kMakeCharInfoHairColours = "color";
-// Henesys until the beginner tutorial fields have scripts
+// Henesys for every class whose tutorial has no scripts yet
 constexpr uint32_t kNewCharacterFieldId = 100000000;
+// Map.wz Strange Space: Darkness, onUserEnter Advanture_tuto00 (quest 32200)
+constexpr uint32_t kExplorerStartFieldId = 4000000;
+// Quest.wz 32200-32216 subJobFlags 1: only a plain explorer (sub job 0)
+constexpr int16_t kPlainExplorerSubJob = 0;
 constexpr uint64_t kNewCharacterSaveSeq = 1;
+
+uint32_t GetStartFieldId(const NewCharacterPlan& plan) {
+  return plan.job == JobId(Job::kNovice) && plan.sub_job == kPlainExplorerSubJob
+             ? kExplorerStartFieldId
+             : kNewCharacterFieldId;
+}
 
 bool RaceIn(const int32_t race, const std::span<const Race> races) {
   return std::ranges::contains(races, race,
@@ -297,26 +308,6 @@ std::optional<AppliedSelection> ApplySelection(
     return std::nullopt;
   }
   return applied;
-}
-
-void ApplyEquipTemplate(const wz::ItemTemplate& source,
-                        item::ItemSlotEquipBase& equip) {
-  equip.ruc = static_cast<uint8_t>(source.tuc());
-  equip.str = static_cast<int16_t>(source.inc_str());
-  equip.dex = static_cast<int16_t>(source.inc_dex());
-  equip.int_ = static_cast<int16_t>(source.inc_int());
-  equip.luk = static_cast<int16_t>(source.inc_luk());
-  equip.max_hp = static_cast<int16_t>(source.inc_mhp());
-  equip.max_mp = static_cast<int16_t>(source.inc_mmp());
-  equip.pad = static_cast<int16_t>(source.inc_pad());
-  equip.mad = static_cast<int16_t>(source.inc_mad());
-  equip.pdd = static_cast<int16_t>(source.inc_pdd());
-  equip.mdd = static_cast<int16_t>(source.inc_mdd());
-  equip.acc = static_cast<int16_t>(source.inc_acc());
-  equip.eva = static_cast<int16_t>(source.inc_eva());
-  equip.craft = static_cast<int16_t>(source.inc_craft());
-  equip.speed = static_cast<int16_t>(source.inc_speed());
-  equip.jump = static_cast<int16_t>(source.inc_jump());
 }
 
 }  // namespace
@@ -607,7 +598,7 @@ CharacterData MakeNewCharacter(const NewCharacterPlan& plan,
   row.job = plan.job;
   row.sub_job = plan.sub_job;
   row.def_face_acc = plan.def_face_acc;
-  row.field_id = kNewCharacterFieldId;
+  row.field_id = GetStartFieldId(plan);
   row.created_at = now_unix_millis;
   row.save_seq = kNewCharacterSaveSeq;
   CharacterData data = CharacterData::FromRows(row, {}, {}, {}, {}, 0);
@@ -620,14 +611,10 @@ CharacterData MakeNewCharacter(const NewCharacterPlan& plan,
     if (source == nullptr) {
       continue;
     }
-    item::ItemSlotEquip slot;
-    slot.base.item_id = equip.item_id;
-    slot.sn = sn;
-    ApplyEquipTemplate(*source, slot.item);
     equipped.Put({.position = static_cast<int16_t>(
                       -static_cast<int16_t>(equip.body_part)),
                   .sn = sn,
-                  .item = slot});
+                  .item = item::MakeItem(*source, equip.item_id, 1, sn, 0)});
     ++sn;
   }
   return data;

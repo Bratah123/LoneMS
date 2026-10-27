@@ -1,0 +1,3 @@
+--!strict
+-- Tutorial hint portal (pt 9, onlyOnce), 4000012 hintTuto00: how to read the minimap
+-- The hint is a UI tutorial image the server cannot show yet, so it does nothing

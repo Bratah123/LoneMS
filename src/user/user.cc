@@ -1,6 +1,7 @@
 #include "user/user.h"
 
 #include <algorithm>
+#include <array>
 #include <bit>
 #include <charconv>
 #include <chrono>
@@ -13,28 +14,43 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <utility>
+#include <variant>
+#include <vector>
 
 #include "account/account.h"
 #include "game/character/character_data.h"
 #include "game/character/character_stat.h"
 #include "game/character/job.h"
 #include "game/character/level.h"
+#include "game/character/non_combat_stat.h"
 #include "game/constants/level_constants.h"
 #include "game/field/field.h"
 #include "game/inventory/inventory.h"
+#include "game/inventory/inventory_change.h"
 #include "game/item/body_part.h"
+#include "game/item/item.h"
 #include "game/item/item_slot.h"
+#include "game/item/item_use.h"
+#include "game/quest/quest_act.h"
 #include "game/quest/quest_demand.h"
+#include "game/quest/quest_progress.h"
+#include "game/shop/shop.h"
 #include "net/client_socket.h"
 #include "net/packets/field/user_pool_packet.h"
+#include "net/packets/shop_dlg/shop_dlg_packet.h"
 #include "net/packets/user/quest_packet.h"
 #include "net/packets/user/user_packet.h"
+#include "net/packets/wvs_context/buy_limit_packet.h"
+#include "net/packets/wvs_context/inventory_packet.h"
 #include "net/packets/wvs_context/message_packet.h"
+#include "net/packets/wvs_context/skill_packet.h"
 #include "net/packets/wvs_context/wvs_context_packet.h"
 #include "user/active_look.h"
 #include "user/key_mapped/key_mapped_data.h"
 #include "util/log.h"
+#include "util/time.h"
 #include "wz/field_info.h"
 #include "wz/game_data.h"
 #include "wz/item_info.h"
@@ -50,7 +66,7 @@ DamageSeeds MakeDamageSeeds() {
   thread_local std::mt19937 generator{std::random_device{}()};
   DamageSeeds seeds{};
   for (uint32_t& seed : seeds) {
-    seed = static_cast<uint32_t>(generator());
+    seed = generator();
   }
   return seeds;
 }
@@ -58,9 +74,9 @@ DamageSeeds MakeDamageSeeds() {
 namespace cs = game::character::cs;
 using game::character::CharacterStat;
 
-// Server rule: a GMS AP reset never takes a basic stat below 4
+// A GMS AP reset never takes a basic stat below 4
 constexpr int32_t kMinBasicStat = 4;
-// Server rule: the lowest max HP or MP a character keeps
+// The lowest max HP or MP a character keeps
 constexpr int32_t kMinMaxHpMp = 1;
 // CWvsContext::SendAbilityUpRequest 0x16DA1F0 stats AP can go into
 constexpr uint64_t kAbilityUpFlags =
@@ -141,6 +157,7 @@ void User::OnEnterField(game::field::Field& field, const uint32_t field_id,
 
 void User::OnLeaveField() {
   field_ = nullptr;
+  open_shop_.reset();
   state_ = UserState::kInTransit;
 }
 
@@ -202,6 +219,21 @@ uint64_t User::OnLevelUp() {
 }
 
 bool User::IncExp(const int64_t delta, const bool show_message) {
+  if (!show_message) {
+    return IncExp(delta, std::optional<net::packets::message::IncExpMessage>{});
+  }
+  return IncExp(delta, net::packets::message::IncExpMessage{.is_last_hit = true,
+                                                            .inc_exp = 0});
+}
+
+bool User::IncExp(const int64_t delta,
+                  const net::packets::message::IncExpMessage& message) {
+  return IncExp(delta, std::optional(message));
+}
+
+bool User::IncExp(
+    const int64_t delta,
+    const std::optional<net::packets::message::IncExpMessage>& message) {
   CharacterStat& stat = character_data_->mutable_character_stat();
   if (delta == 0 || (delta > 0 && stat.level >= game::character::kMaxLevel)) {
     return false;
@@ -231,10 +263,10 @@ bool User::IncExp(const int64_t delta, const bool show_message) {
     flags |= cs::kHp | cs::kMp;
   }
   MarkDirty();
-  if (show_message && delta > 0) {
-    socket_->SendPacket(
-        net::packets::message::IncExp(net::packets::message::IncExpMessage{
-            .is_last_hit = true, .inc_exp = ClampToInt32(delta)}));
+  if (message && delta > 0) {
+    net::packets::message::IncExpMessage shown = *message;
+    shown.inc_exp = ClampToInt32(delta);
+    socket_->SendPacket(net::packets::message::IncExp(shown));
   }
   SendStatChanged(flags);
   if (levels > 0) {
@@ -513,7 +545,7 @@ namespace {
 
 // CWvsContext::TryRecovery 0x16848D8: a tick needs 10000 ms of 30 ms updates
 constexpr auto kRecoveryInterval = std::chrono::milliseconds(10000);
-// Server rule: network jitter may bring a tick this much early
+// Network jitter may bring a tick this much early
 constexpr auto kRecoveryJitter = std::chrono::milliseconds(1000);
 // KMST CField::RestoreSwinArea reads info/recovery with 1.0 as the default
 constexpr double kDefaultFieldRecovery = 1.0;
@@ -848,91 +880,888 @@ namespace {
 constexpr bool kNoNavigationAfterComplete = false;
 // CWvsContext::OnQuestRecordMessage 0x16E86B0 state 0 keeps the completion
 constexpr bool kKeepQuestComplete = false;
-// A quest the server can start has no Act.img value, so its record is empty
-constexpr std::string_view kNewQuestRecordValue;
+// OnChangeSkillRecordResult 0x16FF570: a quest skill shows its chat log line
+constexpr bool kShowSkillChatLog = true;
+// CWvsContext::OnIncEXPMessage 0x1705170: quest EXP goes to the chat log
+constexpr bool kQuestExpLastHit = true;
+// Act.img quest/<n> state: 0 none, 1 started, 2 completed
+constexpr int32_t kActQuestStateNone = 0;
+constexpr int32_t kActQuestStatePerform = 1;
 
-uint16_t NextQuestId(const wz::QuestAct& act) {
-  const int32_t next = act.next_quest();
-  return next > 0 &&
-                 std::cmp_less_equal(next, std::numeric_limits<uint16_t>::max())
-             ? static_cast<uint16_t>(next)
-             : 0;
+// The cs:: flag of each QuestActPlan trait_exp entry, in order
+constexpr std::array<uint64_t, game::quest::kTraitCount> kTraitFlags = {
+    cs::kCharismaExp, cs::kInsightExp, cs::kWillExp,
+    cs::kCraftExp,    cs::kSenseExp,   cs::kCharmExp};
+
+int32_t* TraitExp(CharacterStat& stat, const uint64_t flag) {
+  switch (flag) {
+    case cs::kCharismaExp:
+      return &stat.charisma_exp;
+    case cs::kInsightExp:
+      return &stat.insight_exp;
+    case cs::kWillExp:
+      return &stat.will_exp;
+    case cs::kCraftExp:
+      return &stat.craft_exp;
+    case cs::kSenseExp:
+      return &stat.sense_exp;
+    case cs::kCharmExp:
+      return &stat.charm_exp;
+    default:
+      return nullptr;
+  }
+}
+
+std::optional<uint16_t> QuestIdOf(const int32_t id) {
+  if (id <= 0 || std::cmp_greater(id, std::numeric_limits<uint16_t>::max())) {
+    return std::nullopt;
+  }
+  return static_cast<uint16_t>(id);
+}
+
+uint32_t QuestRandom() {
+  thread_local std::mt19937 generator{std::random_device{}()};
+  return static_cast<uint32_t>(generator());
 }
 
 }  // namespace
 
+bool User::IncTraitExp(const uint64_t flag, const int32_t delta) {
+  CharacterStat& stat = character_data_->mutable_character_stat();
+  int32_t* exp = TraitExp(stat, flag);
+  if (exp == nullptr || delta == 0) {
+    return false;
+  }
+  const auto next = static_cast<int32_t>(
+      std::clamp<int64_t>(int64_t{*exp} + delta, 0,
+                          game::character::kNonCombatStatNextLevel
+                              [game::character::kNonCombatStatMaxLevel]));
+  if (next == *exp) {
+    return false;
+  }
+  *exp = next;
+  MarkDirty();
+  SendStatChanged(flag);
+  return true;
+}
+
+size_t User::available_item_sns() const {
+  return item_sn_allocator_ != nullptr ? item_sn_allocator_->available() : 0;
+}
+
+std::optional<int64_t> User::PlaceCashItem(
+    const game::inventory::InventoryType tab, const int16_t position,
+    game::item::ItemSlot item) {
+  game::inventory::Inventory& inventory =
+      character_data_->mutable_inventory(tab);
+  if (position < 1 || std::cmp_greater(position, inventory.slot_count()) ||
+      inventory.Find(position) != nullptr || item_sn_allocator_ == nullptr ||
+      item_sn_allocator_->available() == 0) {
+    return std::nullopt;
+  }
+  const int64_t sn = item_sn_allocator_->Take();
+  if (auto* equip = std::get_if<game::item::ItemSlotEquip>(&item)) {
+    equip->sn = sn;
+  } else if (auto* bundle = std::get_if<game::item::ItemSlotBundle>(&item)) {
+    bundle->sn = sn;
+  }
+  inventory.Put({.position = position, .sn = sn, .item = std::move(item)});
+  MarkDirty();
+  return sn;
+}
+
+std::optional<game::inventory::InventoryItem> User::TakeCashItem(
+    const game::inventory::InventoryType tab, const int64_t cash_item_sn) {
+  game::inventory::Inventory& inventory =
+      character_data_->mutable_inventory(tab);
+  std::optional<game::inventory::InventoryItem> taken;
+  inventory.ForEachItem([&](const game::inventory::InventoryItem& slot) {
+    if (!taken && slot.position > 0 &&
+        game::item::Base(slot.item).cash_item_sn == cash_item_sn) {
+      taken = slot;
+    }
+  });
+  if (taken) {
+    inventory.Remove(taken->position);
+    MarkDirty();
+  }
+  return taken;
+}
+
+void User::RestoreCashItem(const game::inventory::InventoryType tab,
+                           game::inventory::InventoryItem item) {
+  character_data_->mutable_inventory(tab).Put(std::move(item));
+  MarkDirty();
+}
+
+std::optional<int64_t> User::TakeSerialNumber() {
+  if (item_sn_allocator_ == nullptr || item_sn_allocator_->available() == 0) {
+    return std::nullopt;
+  }
+  return item_sn_allocator_->Take();
+}
+
+void User::ApplyInventoryChange(const game::inventory::InventoryChange& change,
+                                const bool excl_request_sent,
+                                const game::item::ItemSlot* placed) {
+  using game::inventory::InventoryOperationType;
+  for (const game::inventory::InventoryOperation& operation :
+       change.operations()) {
+    game::inventory::Inventory& inventory =
+        character_data_->mutable_inventory(operation.tab);
+    switch (operation.type) {
+      case InventoryOperationType::kAdd: {
+        const wz::ItemTemplate* source =
+            wz::ItemInfo::Get().GetItem(operation.item_id);
+        if (source == nullptr || item_sn_allocator_ == nullptr ||
+            item_sn_allocator_->available() == 0) {
+          util::LogError("[Inventory] {} cannot create item {}", character_id_,
+                         operation.item_id);
+          continue;
+        }
+        const int64_t sn = item_sn_allocator_->Take();
+        const auto* placed_equip =
+            placed == nullptr ? nullptr
+                              : std::get_if<game::item::ItemSlotEquip>(placed);
+        if (placed_equip != nullptr &&
+            placed_equip->base.item_id == operation.item_id) {
+          game::item::ItemSlotEquip equip = *placed_equip;
+          equip.sn = sn;
+          inventory.Put({.position = operation.position,
+                         .sn = sn,
+                         .item = std::move(equip)});
+          placed = nullptr;
+          break;
+        }
+        inventory.Put(
+            {.position = operation.position,
+             .sn = sn,
+             .item = game::item::MakeItem(*source, operation.item_id,
+                                          static_cast<int32_t>(operation.value),
+                                          sn, operation.date_expire)});
+        break;
+      }
+      case InventoryOperationType::kUpdateQuantity: {
+        const game::inventory::InventoryItem* slot =
+            inventory.Find(operation.position);
+        if (slot == nullptr) {
+          continue;
+        }
+        game::inventory::InventoryItem updated = *slot;
+        if (auto* bundle =
+                std::get_if<game::item::ItemSlotBundle>(&updated.item)) {
+          bundle->number = static_cast<uint16_t>(operation.value);
+        }
+        inventory.Put(std::move(updated));
+        break;
+      }
+      case InventoryOperationType::kRemove:
+        inventory.Remove(operation.position);
+        break;
+      case InventoryOperationType::kMove: {
+        const auto target = static_cast<int16_t>(operation.value);
+        std::optional<game::inventory::InventoryItem> from;
+        std::optional<game::inventory::InventoryItem> to;
+        if (const auto* slot = inventory.Find(operation.position)) {
+          from = *slot;
+        }
+        if (const auto* slot = inventory.Find(target)) {
+          to = *slot;
+        }
+        inventory.Remove(operation.position);
+        inventory.Remove(target);
+        if (from) {
+          from->position = target;
+          inventory.Put(std::move(*from));
+        }
+        if (to) {
+          to->position = operation.position;
+          inventory.Put(std::move(*to));
+        }
+        break;
+      }
+      default:
+        util::LogError("[Inventory] {} op {} has no apply yet", character_id_,
+                       static_cast<int>(operation.type));
+        break;
+    }
+  }
+  if (!change.empty()) {
+    MarkDirty();
+  }
+  socket_->SendPacket(net::packets::wvs_context::InventoryOperation(
+      change, *character_data_, excl_request_sent));
+}
+
+std::expected<game::inventory::InventoryChange, game::inventory::InventoryError>
+User::PlanPickUp(const game::item::ItemSlot& item) const {
+  const game::item::ItemSlotBase& base = game::item::Base(item);
+  const auto* bundle = std::get_if<game::item::ItemSlotBundle>(&item);
+  game::inventory::PlanBuilder builder(*character_data_);
+  builder.Add(base.item_id, bundle != nullptr ? bundle->number : 1,
+              base.date_expire);
+  return builder.Finish(available_item_sns());
+}
+
+void User::ApplyPickUp(const game::inventory::InventoryChange& change,
+                       const game::item::ItemSlot& item) {
+  ApplyInventoryChange(change, true, &item);
+  const int32_t item_id = game::item::Base(item).item_id;
+  if (const auto* bundle = std::get_if<game::item::ItemSlotBundle>(&item)) {
+    socket_->SendPacket(
+        net::packets::message::DropPickUpBundle(item_id, bundle->number));
+  } else {
+    socket_->SendPacket(net::packets::message::DropPickUpItem(item_id));
+  }
+}
+
+bool User::PickUpMoney(const int32_t amount) {
+  if (!IncMoney(amount, false)) {
+    return false;
+  }
+  socket_->SendPacket(net::packets::message::DropPickUpMoney(amount));
+  ApplyInventoryChange({}, true);
+  return true;
+}
+
+void User::RefusePickUp(
+    const std::optional<net::packets::message::DropPickUpMessageType> message) {
+  if (message) {
+    socket_->SendPacket(net::packets::message::DropPickUpRefused(*message));
+  }
+  ApplyInventoryChange({}, true);
+}
+
+namespace {
+
+// CWvsContext::SendStatChangeItemUseRequest 0x16ADC50: CanSendExclRequest(200)
+constexpr auto kStatChangeItemUseInterval = std::chrono::milliseconds(200);
+// CWvsContext::SendChangeSlotPositionRequest 0x16A3360: CanSendExclRequest(500)
+constexpr auto kChangeSlotPositionInterval = std::chrono::milliseconds(500);
+// KMST FIELDOPT_STATCHANGEITEMCONSUMELIMIT, checked by 0x16ADC50 on CField+860
+constexpr uint32_t kFieldOptStatChangeItemConsumeLimit = 0x400;
+
+}  // namespace
+
+void User::OnStatChangeItemUseRequest(
+    const int16_t position, const int32_t item_id,
+    const std::chrono::steady_clock::time_point now) {
+  const auto refuse = [&](const std::string_view why) {
+    util::LogDebug("[Item] {} CP 160 item {} at {} refused: {}", character_id_,
+                   item_id, position, why);
+    ApplyInventoryChange({}, true);
+  };
+  if (now - last_stat_change_item_use_ < kStatChangeItemUseInterval) {
+    refuse("too fast");
+    return;
+  }
+  last_stat_change_item_use_ = now;
+  const CharacterStat& stat = character_data_->character_stat();
+  if (stat.hp <= 0) {
+    refuse("dead");
+    return;
+  }
+  if (!game::item::IsStateChangeItem(item_id)) {
+    refuse("not a stat change item");
+    return;
+  }
+  if (field_ != nullptr) {
+    const wz::FieldTemplate& field_template = field_->field_template();
+    if ((static_cast<uint32_t>(field_template.field_limit()) &
+         kFieldOptStatChangeItemConsumeLimit) != 0) {
+      refuse("field limit");
+      return;
+    }
+    const int32_t cool_time = field_template.consume_item_cool_time();
+    if (cool_time > 0 &&
+        now - last_consume_item_use_ < std::chrono::seconds(cool_time)) {
+      refuse("field cool time");
+      return;
+    }
+  }
+  const wz::ItemTemplate* item = wz::ItemInfo::Get().GetItem(item_id);
+  if (item == nullptr) {
+    refuse("unknown item");
+    return;
+  }
+  const game::item::StatChangeEffect effect =
+      game::item::GetStatChangeEffect(*item);
+  if (!effect.Applicable()) {
+    refuse("no effect the server applies");
+    return;
+  }
+  const auto change =
+      game::inventory::PlanUse(*character_data_, InventoryType::kConsume,
+                               position, item_id, 1, util::NowUnixMillis());
+  if (!change) {
+    refuse("no such item at the position");
+    return;
+  }
+  last_consume_item_use_ = now;
+  ApplyInventoryChange(*change, true);
+  const game::item::StatChangeHeal heal =
+      game::item::ResolveHeal(effect, stat.max_hp, stat.max_mp);
+  if (heal.hp > 0) {
+    IncHp(heal.hp);
+  }
+  if (heal.mp > 0) {
+    IncMp(heal.mp);
+  }
+  if (effect.Partial()) {
+    util::LogDebug("[Item] {} item {} has effects the server does not apply",
+                   character_id_, item_id);
+  }
+}
+
+void User::OnChangeSlotPositionRequest(
+    const game::inventory::ChangeSlotPositionRequest& request,
+    const std::chrono::steady_clock::time_point now) {
+  if (now - last_change_slot_position_ < kChangeSlotPositionInterval) {
+    ApplyInventoryChange({}, true);
+    return;
+  }
+  last_change_slot_position_ = now;
+  const auto change = game::inventory::PlanMove(*character_data_, request,
+                                                util::NowUnixMillis());
+  if (!change) {
+    util::LogDebug("[Item] {} CP 155 tab {} {} -> {} refused ({})",
+                   character_id_, static_cast<int>(request.tab), request.from,
+                   request.to, static_cast<int>(change.error()));
+    ApplyInventoryChange({}, true);
+    return;
+  }
+  ApplyInventoryChange(*change, true);
+  const bool look_changed = std::ranges::any_of(
+      change->operations(),
+      [](const game::inventory::InventoryOperation& operation) {
+        return operation.tab == InventoryType::kEquip &&
+               (game::inventory::IsVisibleEquipPosition(operation.position) ||
+                (operation.type ==
+                     game::inventory::InventoryOperationType::kMove &&
+                 game::inventory::IsVisibleEquipPosition(
+                     static_cast<int16_t>(operation.value))));
+      });
+  if (look_changed && field_ != nullptr) {
+    field_->user_pool().Broadcast(
+        net::packets::user_pool::UserAvatarModified(*this), this);
+  }
+}
+
+std::optional<game::inventory::InventoryError> User::CanExchangeItems(
+    const std::span<const ItemDelta> items) const {
+  game::inventory::PlanBuilder builder(*character_data_);
+  for (const ItemDelta& item : items) {
+    if (item.count > 0) {
+      builder.Add(item.item_id, item.count, 0);
+    } else if (item.count < 0) {
+      builder.Remove(item.item_id, -item.count);
+    }
+  }
+  const auto change = builder.Finish(available_item_sns());
+  return change ? std::nullopt : std::optional(change.error());
+}
+
+std::optional<game::inventory::InventoryError> User::ExchangeItems(
+    const std::span<const ItemDelta> items, const int64_t money,
+    const bool show_effect) {
+  const CharacterStat& stat = character_data_->character_stat();
+  if ((money < 0 && stat.money < -money) ||
+      (money > 0 && stat.money > game::constants::kMaxMoney - money)) {
+    return game::inventory::InventoryError::kInvalidCount;
+  }
+  game::inventory::PlanBuilder builder(*character_data_);
+  std::array<game::quest::QuestActItemDelta, game::inventory::kMaxPlanRequests>
+      shown{};
+  size_t shown_count = 0;
+  for (const ItemDelta& item : items) {
+    if (item.count > 0) {
+      builder.Add(item.item_id, item.count, 0);
+    } else if (item.count < 0) {
+      builder.Remove(item.item_id, -item.count);
+    }
+    if (item.count != 0 && shown_count < shown.size()) {
+      shown[shown_count++] = {.item_id = item.item_id, .count = item.count};
+    }
+  }
+  const auto change = builder.Finish(available_item_sns());
+  if (!change) {
+    return change.error();
+  }
+  if (!change->empty()) {
+    ApplyInventoryChange(*change, false);
+  }
+  if (money != 0 && !IncMoney(money, show_effect)) {
+    util::LogError("[Inventory] {} money change {} failed after items",
+                   character_id_, money);
+  }
+  if (show_effect && shown_count > 0) {
+    SendItemEffect(std::span(shown).first(shown_count));
+  }
+  return std::nullopt;
+}
+
+void User::SendItemEffect(
+    const std::span<const game::quest::QuestActItemDelta> items) {
+  std::array<net::packets::user::QuestEffectItem,
+             game::inventory::kMaxPlanRequests * 2>
+      lines{};
+  const size_t count = std::min(items.size(), lines.size());
+  for (size_t i = 0; i < count; ++i) {
+    lines[i] = {.item_id = items[i].item_id, .count = items[i].count};
+  }
+  if (count > 0) {
+    socket_->SendPacket(net::packets::user::UserEffectLocalQuest(
+        std::span(lines).first(count)));
+  }
+}
+
+void User::SetQuestEx(const uint16_t quest_id, const std::string_view key,
+                      const std::string_view value) {
+  const std::string_view whole =
+      character_data_->SetQuestEx(quest_id, key, value);
+  MarkDirty();
+  socket_->SendPacket(
+      net::packets::quest::QuestRecordExMessage(quest_id, whole));
+}
+
+void User::RefuseQuestAct(const wz::QuestTemplate& quest,
+                          const game::quest::QuestActError error,
+                          const bool start) {
+  using net::packets::quest::QuestResultType;
+  const auto quest_id = static_cast<uint16_t>(quest.quest_id());
+  switch (error) {
+    case game::quest::QuestActError::kInventoryFull:
+      socket_->SendPacket(
+          net::packets::quest::UserQuestResultActFailedInventory(quest_id,
+                                                                 start));
+      return;
+    case game::quest::QuestActError::kMeso:
+      socket_->SendPacket(net::packets::quest::UserQuestResultActFailed(
+          QuestResultType::kActFailedMeso));
+      return;
+    case game::quest::QuestActError::kOverflowMeso:
+      socket_->SendPacket(net::packets::quest::UserQuestResultActFailed(
+          QuestResultType::kActFailedOverflowMeso));
+      return;
+    case game::quest::QuestActError::kOnlyItem:
+      socket_->SendPacket(net::packets::quest::UserQuestResultActFailed(
+          QuestResultType::kActFailedOnlyItem));
+      return;
+    case game::quest::QuestActError::kUnsupported:
+      util::LogWarn("[Quest] {} act of quest {} has a key the server lacks",
+                    start ? "Start" : "Complete", quest_id);
+      break;
+    case game::quest::QuestActError::kUnknown:
+      break;
+  }
+  socket_->SendPacket(net::packets::quest::UserQuestResultActFailedUnknown());
+}
+
+void User::ApplyQuestAct(const wz::QuestTemplate& quest,
+                         const game::quest::QuestActPlan& plan,
+                         const bool start, const QuestRequest& request,
+                         const int64_t now) {
+  const auto quest_id = static_cast<uint16_t>(quest.quest_id());
+  if (!plan.inventory.empty()) {
+    ApplyInventoryChange(plan.inventory, false);
+  }
+  SendItemEffect(plan.deltas());
+  if (plan.money != 0 && !IncMoney(plan.money, true)) {
+    util::LogError("[Quest] {} money {} of quest {} failed after the plan",
+                   character_id_, plan.money, quest_id);
+  }
+  if (plan.exp > 0) {
+    std::ignore = IncExp(
+        plan.exp,
+        net::packets::message::IncExpMessage{
+            .is_last_hit = kQuestExpLastHit, .inc_exp = 0, .on_quest = true});
+  }
+  if (plan.pop != 0) {
+    std::ignore = IncPop(plan.pop, true);
+  }
+  if (plan.sp != 0) {
+    std::ignore = IncSp(plan.sp, true);
+  }
+  for (size_t i = 0; i < plan.trait_exp.size(); ++i) {
+    if (plan.trait_exp[i] != 0) {
+      std::ignore = IncTraitExp(kTraitFlags[i], plan.trait_exp[i]);
+    }
+  }
+  if (!plan.skill_records().empty()) {
+    for (const game::character::SkillRecord& skill : plan.skill_records()) {
+      character_data_->SetSkillRecord(skill);
+    }
+    MarkDirty();
+    socket_->SendPacket(net::packets::wvs_context::ChangeSkillRecordResult(
+        plan.skill_records(), false, kShowSkillChatLog));
+  }
+  for (const wz::QuestActSetEx& set : plan.set_ex) {
+    if (const std::optional<uint16_t> target = QuestIdOf(set.qr_id)) {
+      SetQuestEx(*target, set.key, set.value);
+    }
+  }
+  for (const wz::QuestRecord& other : plan.quests) {
+    const std::optional<uint16_t> target = QuestIdOf(other.id);
+    if (!target || *target == quest_id) {
+      continue;
+    }
+    if (other.state == kActQuestStateNone) {
+      character_data_->RemoveQuest(*target);
+      socket_->SendPacket(
+          net::packets::quest::QuestRecordMessageNone(*target, false));
+    } else if (other.state == kActQuestStatePerform) {
+      character_data_->SetQuest(*target, character_data_->GetQuest(*target));
+      socket_->SendPacket(net::packets::quest::QuestRecordMessagePerform(
+          *target, character_data_->GetQuest(*target)));
+    } else {
+      character_data_->SetQuestComplete(*target, now);
+      socket_->SendPacket(
+          net::packets::quest::QuestRecordMessageComplete(*target, now));
+    }
+    MarkDirty();
+  }
+  if (start) {
+    const std::string value =
+        plan.has_info && plan.info_quest == quest_id
+            ? std::string(plan.info)
+            : game::quest::InitialMobRecord(quest.complete_demand());
+    character_data_->RemoveQuestComplete(quest_id);
+    character_data_->SetQuest(quest_id, value);
+    socket_->SendPacket(net::packets::quest::QuestRecordMessagePerform(
+        quest_id, character_data_->GetQuest(quest_id)));
+  } else {
+    character_data_->SetQuestComplete(quest_id, now);
+    const auto completes = character_data_->quest_complete();
+    const auto done = std::ranges::find(
+        completes, quest_id, &game::character::QuestComplete::quest_id);
+    socket_->SendPacket(net::packets::quest::QuestRecordMessageComplete(
+        quest_id, done->completed_at));
+  }
+  if (plan.has_info && plan.info_quest != quest_id) {
+    character_data_->SetQuest(plan.info_quest, plan.info);
+    socket_->SendPacket(net::packets::quest::QuestRecordMessagePerform(
+        plan.info_quest, plan.info));
+  }
+  MarkDirty();
+  socket_->SendPacket(net::packets::quest::UserQuestResultActSuccess(
+      quest_id, request.npc_template_id, plan.next_quest,
+      start ? quest.start_navi() != 0 : kNoNavigationAfterComplete));
+}
+
 // CQuest::StartQuest 0xBEE7C0 mode 1. Auto start refusals get no notice
-void User::StartQuest(const wz::QuestTemplate& quest,
-                      const int32_t npc_template_id, const int64_t now) {
+QuestActOutcome User::StartQuest(const wz::QuestTemplate& quest,
+                                 const QuestRequest& request,
+                                 const int64_t now) {
   const game::quest::QuestDemandContext context{
       .character = *character_data_,
-      .npc_template_id = npc_template_id,
+      .npc_template_id = request.npc_template_id,
       .field_id = field_ != nullptr ? field_->field_id() : 0,
       .now = now};
-  if (!game::quest::CheckStartDemand(quest, context) ||
-      !game::quest::IsActApplicable(quest.start_act())) {
-    if (quest.auto_start() == 0) {
+  const auto quest_id = static_cast<uint16_t>(quest.quest_id());
+  const bool silent = quest.auto_start() != 0;
+  if (request.force ? game::quest::GetQuestState(*character_data_, quest_id) ==
+                          game::quest::QuestState::kPerform
+                    : !game::quest::CheckStartDemand(quest, context)) {
+    if (!silent && !request.force) {
       socket_->SendPacket(
           net::packets::quest::UserQuestResultActFailedUnknown());
     }
-    return;
+    return {.result = QuestActResult::kDemandFailed,
+            .transfer_field = 0,
+            .portal_name = {}};
   }
-  const auto quest_id = static_cast<uint16_t>(quest.quest_id());
-  character_data_->RemoveQuestComplete(quest_id);
-  character_data_->SetQuest(quest_id, kNewQuestRecordValue);
-  MarkDirty();
-  socket_->SendPacket(net::packets::quest::QuestRecordMessagePerform(
-      quest_id, character_data_->GetQuest(quest_id)));
-  socket_->SendPacket(net::packets::quest::UserQuestResultActSuccess(
-      quest_id, npc_template_id, NextQuestId(quest.start_act()),
-      quest.start_navi() != 0));
+  auto plan = game::quest::PlanAct({.quest = quest,
+                                    .act = quest.start_act(),
+                                    .character = *character_data_,
+                                    .selection = request.selection,
+                                    .random = QuestRandom(),
+                                    .sns_available = available_item_sns(),
+                                    .now = now});
+  if (!plan) {
+    RefuseQuestAct(quest, plan.error(), true);
+    return {.result = QuestActResult::kActFailed,
+            .transfer_field = 0,
+            .portal_name = {}};
+  }
+  ApplyQuestAct(quest, *plan, true, request, now);
+  return {.result = QuestActResult::kDone,
+          .transfer_field = plan->transfer_field,
+          .portal_name = plan->portal_name};
 }
 
 // CQuest::StartQuest 0xBEE7C0 mode 2
-void User::CompleteQuest(const wz::QuestTemplate& quest,
-                         const int32_t npc_template_id, const int64_t now) {
+QuestActOutcome User::CompleteQuest(const wz::QuestTemplate& quest,
+                                    const QuestRequest& request,
+                                    const int64_t now) {
   const game::quest::QuestDemandContext context{
       .character = *character_data_,
-      .npc_template_id = npc_template_id,
+      .npc_template_id = request.npc_template_id,
       .field_id = field_ != nullptr ? field_->field_id() : 0,
       .now = now};
-  if (!game::quest::CheckCompleteDemand(quest, context) ||
-      !game::quest::IsActApplicable(quest.complete_act())) {
-    if (quest.auto_complete() == 0) {
+  const auto quest_id = static_cast<uint16_t>(quest.quest_id());
+  if (request.force ? game::quest::GetQuestState(*character_data_, quest_id) !=
+                          game::quest::QuestState::kPerform
+                    : !game::quest::CheckCompleteDemand(quest, context)) {
+    if (quest.auto_complete() == 0 && !request.force) {
       socket_->SendPacket(
           net::packets::quest::UserQuestResultActFailedUnknown());
     }
-    return;
+    return {.result = QuestActResult::kDemandFailed,
+            .transfer_field = 0,
+            .portal_name = {}};
   }
-  const auto quest_id = static_cast<uint16_t>(quest.quest_id());
-  character_data_->SetQuestComplete(quest_id, now);
-  MarkDirty();
-  const auto completes = character_data_->quest_complete();
-  const auto done = std::ranges::find(
-      completes, quest_id, &game::character::QuestComplete::quest_id);
-  socket_->SendPacket(net::packets::quest::QuestRecordMessageComplete(
-      quest_id, done->completed_at));
-  socket_->SendPacket(net::packets::quest::UserQuestResultActSuccess(
-      quest_id, npc_template_id, NextQuestId(quest.complete_act()),
-      kNoNavigationAfterComplete));
+  auto plan = game::quest::PlanAct({.quest = quest,
+                                    .act = quest.complete_act(),
+                                    .character = *character_data_,
+                                    .selection = request.selection,
+                                    .random = QuestRandom(),
+                                    .sns_available = available_item_sns(),
+                                    .now = now});
+  if (!plan) {
+    RefuseQuestAct(quest, plan.error(), false);
+    return {.result = QuestActResult::kActFailed,
+            .transfer_field = 0,
+            .portal_name = {}};
+  }
+  ApplyQuestAct(quest, *plan, false, request, now);
+  return {.result = QuestActResult::kDone,
+          .transfer_field = plan->transfer_field,
+          .portal_name = plan->portal_name};
 }
 
 // CWvsContext::ResignQuest 0x16DB9F0 drops its record. A refusal resends it
-void User::ResignQuest(const wz::QuestTemplate& quest) {
+bool User::ResignQuest(const wz::QuestTemplate& quest) {
   const auto quest_id = static_cast<uint16_t>(quest.quest_id());
   if (game::quest::GetQuestState(*character_data_, quest_id) !=
       game::quest::QuestState::kPerform) {
-    return;
+    return false;
   }
   if (quest.resign_blocked() != 0) {
     socket_->SendPacket(net::packets::quest::QuestRecordMessagePerform(
         quest_id, character_data_->GetQuest(quest_id)));
-    return;
+    return false;
   }
   character_data_->RemoveQuest(quest_id);
   MarkDirty();
   socket_->SendPacket(net::packets::quest::QuestRecordMessageNone(
       quest_id, kKeepQuestComplete));
+  return true;
+}
+
+void User::SetQuestRecord(const uint16_t quest_id,
+                          const std::string_view value) {
+  character_data_->RemoveQuestComplete(quest_id);
+  character_data_->SetQuest(quest_id, value);
+  MarkDirty();
+  socket_->SendPacket(net::packets::quest::QuestRecordMessagePerform(
+      quest_id, character_data_->GetQuest(quest_id)));
+}
+
+void User::OnMobKilled(const int32_t mob_id, const int32_t count) {
+  const wz::QuestInfo& quests = wz::QuestInfo::Get();
+  for (const uint16_t quest_id :
+       game::quest::QuestIndex::Get().QuestsByMob(mob_id)) {
+    if (game::quest::GetQuestState(*character_data_, quest_id) !=
+        game::quest::QuestState::kPerform) {
+      continue;
+    }
+    const wz::QuestTemplate* quest = quests.GetQuest(quest_id);
+    if (quest == nullptr) {
+      continue;
+    }
+    std::optional<std::string> next =
+        game::quest::AddMobKill(character_data_->GetQuest(quest_id),
+                                quest->complete_demand(), mob_id, count);
+    if (!next) {
+      continue;
+    }
+    character_data_->SetQuest(quest_id, *next);
+    MarkDirty();
+    socket_->SendPacket(net::packets::quest::QuestRecordMessagePerform(
+        quest_id, character_data_->GetQuest(quest_id)));
+  }
+}
+
+// NPC shops (CShopDlg)
+
+bool User::OpenShop(std::shared_ptr<const game::shop::ShopInfo> snapshot,
+                    const game::shop::NpcShop& shop,
+                    const int32_t npc_template_id,
+                    const std::optional<uint32_t> npc_object_id) {
+  if (open_shop_ || field_ == nullptr) {
+    return false;
+  }
+  ResetExpiredBuyLimits(shop, npc_template_id, util::NowUnixMillis());
+  open_shop_ = OpenShopSession{.snapshot = std::move(snapshot),
+                               .shop = &shop,
+                               .npc_template_id = npc_template_id,
+                               .npc_object_id = npc_object_id};
+  socket_->SendPacket(
+      net::packets::shop_dlg::OpenShopDlg(shop, npc_template_id));
+  return true;
+}
+
+std::optional<game::shop::ShopRefusal> User::CheckShopSession() const {
+  using game::shop::ShopRefusal;
+  using game::shop::ShopResultCode;
+  if (open_shop_ && open_shop_->npc_object_id &&
+      (field_ == nullptr ||
+       field_->npc_pool().Find(*open_shop_->npc_object_id) == nullptr)) {
+    return ShopRefusal{.code = ShopResultCode::kSellIncorrectRequest,
+                       .value = std::nullopt,
+                       .reason = "the npc left the field"};
+  }
+  return std::nullopt;
+}
+
+void User::RefuseShopRequest(const std::string_view mode,
+                             const game::shop::ShopRefusal& refusal) {
+  util::LogDebug("[Shop] {} {} refused ({}): {}", character_id_, mode,
+                 static_cast<int>(refusal.code), refusal.reason);
+  socket_->SendPacket(
+      net::packets::shop_dlg::ShopResult(refusal.code, refusal.value));
+}
+
+void User::ResetExpiredBuyLimits(const game::shop::NpcShop& shop,
+                                 const int32_t npc_template_id,
+                                 const int64_t now) {
+  if (!std::ranges::contains(shop.npcs, npc_template_id)) {
+    return;
+  }
+  std::vector<game::character::BuyLimitData>& limits =
+      character_data_->mutable_records().npc_shop_buy_limits;
+  std::vector<uint16_t> reset;
+  std::erase_if(limits, [&](const game::character::BuyLimitData& limit) {
+    if (std::cmp_not_equal(limit.npc_id, npc_template_id) ||
+        limit.item_index >= shop.buy_item_count) {
+      return false;
+    }
+    const game::shop::ShopItem& item = shop.items[limit.item_index];
+    if (item.item_id == limit.item_id &&
+        !game::shop::IsBuyLimitExpired(item, limit.bought_at, now)) {
+      return false;
+    }
+    reset.push_back(limit.item_index);
+    return true;
+  });
+  if (!reset.empty()) {
+    MarkDirty();
+    socket_->SendPacket(net::packets::wvs_context::ResetBuyLimitCount(
+        static_cast<uint32_t>(npc_template_id), reset));
+  }
+}
+
+void User::RecordShopBuyLimit(const int32_t npc_template_id,
+                              const game::shop::ShopItem& item,
+                              const uint16_t count, const int64_t now) {
+  const auto npc_id = static_cast<uint32_t>(npc_template_id);
+  std::vector<game::character::BuyLimitData>& limits =
+      character_data_->mutable_records().npc_shop_buy_limits;
+  auto found =
+      std::ranges::find_if(limits, [&](const game::character::BuyLimitData& l) {
+        return l.npc_id == npc_id && std::cmp_equal(l.item_index, item.index);
+      });
+  if (found == limits.end()) {
+    limits.push_back({.npc_id = npc_id,
+                      .item_index = static_cast<uint16_t>(item.index),
+                      .item_id = item.item_id,
+                      .count = 0,
+                      .bought_at = 0});
+    found = limits.end() - 1;
+  }
+  found->item_id = item.item_id;
+  found->count = count;
+  found->bought_at = now;
+  MarkDirty();
+  socket_->SendPacket(net::packets::wvs_context::SetBuyLimitCount(*found));
+}
+
+void User::ShopBuy(const game::shop::ShopBuyRequest& request) {
+  if (!open_shop_) {
+    util::LogDebug("[Shop] {} sent a {} request with no shop open",
+                   character_id_, "buy");
+    return;
+  }
+  const OpenShopSession& session = *open_shop_;
+  if (const auto refusal = CheckShopSession()) {
+    RefuseShopRequest("buy", *refusal);
+    return;
+  }
+  const int64_t now = util::NowUnixMillis();
+  auto plan = game::shop::PlanShopBuy(*character_data_, *session.shop,
+                                      session.npc_template_id, request,
+                                      available_item_sns(), now);
+  if (!plan) {
+    RefuseShopRequest("buy", plan.error());
+    return;
+  }
+  ApplyInventoryChange(plan->change, false);
+  if (plan->money != 0 && !IncMoney(plan->money, false)) {
+    util::LogError("[Shop] {} money change {} failed after the buy",
+                   character_id_, plan->money);
+  }
+  if (plan->limit_count) {
+    RecordShopBuyLimit(session.npc_template_id, *plan->item, *plan->limit_count,
+                       now);
+  }
+  util::LogDebug("[Item] shop char={} item={} count={} money={} shop={}",
+                 character_id_, request.item_id, plan->bought, plan->money,
+                 session.shop->shop_id);
+  socket_->SendPacket(net::packets::shop_dlg::ShopBuySuccess());
+}
+
+void User::ShopSell(const game::shop::ShopSellRequest& request) {
+  if (!open_shop_) {
+    util::LogDebug("[Shop] {} sent a {} request with no shop open",
+                   character_id_, "sell");
+    return;
+  }
+  const OpenShopSession& session = *open_shop_;
+  if (const auto refusal = CheckShopSession()) {
+    RefuseShopRequest("sell", *refusal);
+    return;
+  }
+  auto plan = game::shop::PlanShopSell(*character_data_, *session.shop, request,
+                                       util::NowUnixMillis());
+  if (!plan) {
+    RefuseShopRequest("sell", plan.error());
+    return;
+  }
+  ApplyInventoryChange(plan->change, false);
+  if (plan->money != 0 && !IncMoney(plan->money, false)) {
+    util::LogError("[Shop] {} money change {} failed after the sale",
+                   character_id_, plan->money);
+  }
+  util::LogDebug("[Item] shop sell char={} item={} count={} money={}",
+                 character_id_, request.item_id, request.count, plan->money);
+  socket_->SendPacket(net::packets::shop_dlg::ShopSellSuccess(
+      *session.shop, session.npc_template_id));
+}
+
+void User::ShopRecharge(const int16_t position) {
+  if (!open_shop_) {
+    util::LogDebug("[Shop] {} sent a {} request with no shop open",
+                   character_id_, "recharge");
+    return;
+  }
+  const OpenShopSession& session = *open_shop_;
+  if (const auto refusal = CheckShopSession()) {
+    RefuseShopRequest("recharge", *refusal);
+    return;
+  }
+  auto plan = game::shop::PlanShopRecharge(*character_data_, *session.shop,
+                                           position, util::NowUnixMillis());
+  if (!plan) {
+    RefuseShopRequest("recharge", plan.error());
+    return;
+  }
+  ApplyInventoryChange(plan->change, false);
+  if (plan->money != 0 && !IncMoney(plan->money, false)) {
+    util::LogError("[Shop] {} money change {} failed after the recharge",
+                   character_id_, plan->money);
+  }
+  socket_->SendPacket(net::packets::shop_dlg::ShopResult(
+      game::shop::ShopResultCode::kRechargeSuccess, std::nullopt));
 }
 
 }  // namespace lonems::user

@@ -128,6 +128,11 @@ class ScriptArgs {
   [[nodiscard]] std::optional<int32_t> OptTableInt(int index,
                                                    const char* field) const;
 
+  // The Lua stack index of script argument index, for raw table walks
+  [[nodiscard]] int stack_index(const int index) const {
+    return StackIndex(index);
+  }
+
   [[nodiscard]] static int Return() { return 0; }
   [[nodiscard]] int Return(bool value) const;
   [[nodiscard]] int Return(int32_t value) const;

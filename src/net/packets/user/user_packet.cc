@@ -1,6 +1,7 @@
 #include "net/packets/user/user_packet.h"
 
 #include <cstdint>
+#include <span>
 #include <string_view>
 
 #include "net/opcodes.h"
@@ -33,6 +34,16 @@ OutPacket UserEffectLocal(const UserEffectType type) {
   return packet;
 }
 
+OutPacket UserEffectLocalQuest(const std::span<const QuestEffectItem> items) {
+  OutPacket packet(opcode::Server::kUserEffectLocal);
+  packet.Encode1(static_cast<uint8_t>(UserEffectType::kQuest));
+  packet.Encode1(static_cast<uint8_t>(items.size()));
+  for (const QuestEffectItem& item : items) {
+    packet.Encode4(static_cast<uint32_t>(item.item_id));
+    packet.Encode4(static_cast<uint32_t>(item.count));
+  }
+  return packet;
+}
 OutPacket UserChatMsg(const ChatLogType type, const std::string_view text) {
   OutPacket packet(opcode::Server::kUserChatMsg);
   packet.Encode2(static_cast<uint16_t>(type));

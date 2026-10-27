@@ -27,6 +27,8 @@ class User;
 namespace lonems::command {
 
 inline constexpr char kCommandPrefix = '!';
+// This prefix runs only kPlayer commands, for every grade
+inline constexpr char kPlayerCommandPrefix = '@';
 inline constexpr size_t kMaxCommandArgs = 8;
 
 // Who may run a command, from the account's grade codes. Ordered
@@ -37,6 +39,7 @@ enum class CommandGrade : uint8_t {
 };
 
 [[nodiscard]] CommandGrade GetCommandGrade(const account::Account& account);
+[[nodiscard]] char CommandPrefixFor(CommandGrade grade);
 
 class CommandContext {
  public:

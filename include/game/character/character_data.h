@@ -231,6 +231,13 @@ class CharacterData {
   bool RemoveQuest(uint16_t quest_id);
   void SetQuestComplete(uint16_t quest_id, int64_t completed_at);
   bool RemoveQuestComplete(uint16_t quest_id);
+  // Replaces or appends key=value and returns the whole QuestEx record
+  [[nodiscard]] std::string_view SetQuestEx(uint16_t quest_id,
+                                            std::string_view key,
+                                            std::string_view value);
+  [[nodiscard]] std::string_view GetQuestExValue(uint16_t quest_id) const;
+  [[nodiscard]] const SkillRecord* GetSkillRecord(int32_t skill_id) const;
+  void SetSkillRecord(const SkillRecord& record);
 
   [[nodiscard]] AvatarLook MakeAvatarLook() const;
   [[nodiscard]] AvatarData MakeAvatarData() const;

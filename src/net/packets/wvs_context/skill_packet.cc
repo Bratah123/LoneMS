@@ -1,0 +1,45 @@
+#include "net/packets/wvs_context/skill_packet.h"
+
+#include <cstdint>
+#include <span>
+
+#include "game/character/character_data.h"
+#include "net/opcodes.h"
+#include "net/packet.h"
+#include "util/time.h"
+
+namespace lonems::net::packets::wvs_context {
+
+namespace {
+
+// 0x16FF570 byte 3: set only for linked skills, which quests never give
+constexpr bool kNotLinkedSkill = false;
+// 0x16FF570 trailer -> CUserLocal::SetSecondaryStatChangedPoint, not traced
+constexpr uint8_t kUnknownSkillSecondaryStatChangedPoint = 0;
+// A skill without an expiry, as in CharacterData's skill block
+constexpr int64_t kPermanentSkillFileTime = 150842304000000000;
+
+}  // namespace
+
+OutPacket ChangeSkillRecordResult(
+    const std::span<const game::character::SkillRecord> skills,
+    const bool excl_request_sent, const bool show_chat_log) {
+  OutPacket packet(opcode::Server::kChangeSkillRecordResult);
+  packet.Encode1(excl_request_sent ? 1 : 0);
+  packet.Encode1(show_chat_log ? 1 : 0);
+  packet.Encode1(kNotLinkedSkill ? 1 : 0);
+  packet.Encode2(static_cast<uint16_t>(skills.size()));
+  for (const game::character::SkillRecord& skill : skills) {
+    packet.Encode4(static_cast<uint32_t>(skill.skill_id));
+    packet.Encode4(static_cast<uint32_t>(skill.level));
+    packet.Encode4(static_cast<uint32_t>(skill.master_level));
+    packet.Encode8(static_cast<uint64_t>(
+        skill.date_expire == 0
+            ? kPermanentSkillFileTime
+            : util::UnixMillisToFileTime(skill.date_expire)));
+  }
+  packet.Encode1(kUnknownSkillSecondaryStatChangedPoint);
+  return packet;
+}
+
+}  // namespace lonems::net::packets::wvs_context

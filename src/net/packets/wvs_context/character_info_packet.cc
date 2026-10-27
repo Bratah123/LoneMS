@@ -15,7 +15,7 @@
 #include "game/inventory/inventory.h"
 #include "game/item/body_part.h"
 #include "game/item/item_slot.h"
-#include "game/item/portable_chair.h"
+#include "game/item/item.h"
 #include "net/opcodes.h"
 #include "net/packet.h"
 #include "util/time.h"

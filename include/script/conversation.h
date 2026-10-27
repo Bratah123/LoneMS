@@ -47,7 +47,18 @@ struct WarpAction {
   std::variant<std::monostate, int32_t, std::string> portal;
 };
 
-using EndAction = std::variant<WarpAction>;
+// npc:openShop. No shop id opens the shop of the conversation's NPC
+struct OpenShopAction {
+  int32_t npc_template_id = 0;
+  std::optional<int32_t> shop_id;
+};
+
+// user:openNpc. Starts that NPC's conversation as if the user clicked it
+struct NpcTalkAction {
+  int32_t npc_template_id = 0;
+};
+
+using EndAction = std::variant<WarpAction, OpenShopAction, NpcTalkAction>;
 
 using ConversationSink = std::move_only_function<void(const net::OutPacket&)>;
 

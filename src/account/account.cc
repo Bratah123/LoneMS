@@ -27,12 +27,14 @@ Account::Account(const db::Account& row)
       nx_credit_(row.nx_credit),
       nx_prepaid_(row.nx_prepaid),
       maple_point_(row.maple_point),
+      reward_point_(row.reward_point),
       block_reason_(row.block_reason),
       block_expire_(row.block_expire),
       chat_block_reason_(row.chat_block_reason),
       chat_unblock_at_(row.chat_unblock_at),
       last_login_at_(row.last_login_at),
       last_logout_at_(row.last_logout_at),
-      created_at_(row.created_at) {}
+      created_at_(row.created_at),
+      trunk_slot_count_(row.trunk_slot_count) {}
 
 }  // namespace lonems::account

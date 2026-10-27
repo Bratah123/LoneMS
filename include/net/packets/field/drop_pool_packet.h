@@ -1,0 +1,22 @@
+#ifndef LONEMS_NET_PACKETS_FIELD_DROP_POOL_PACKET_H_
+#define LONEMS_NET_PACKETS_FIELD_DROP_POOL_PACKET_H_
+
+#include <cstdint>
+
+#include "game/field/pool/drop_pool.h"
+#include "net/packet.h"
+
+namespace lonems::net::packets::drop_pool {
+
+// CDropPool::OnDropEnterField 0x6F83A0
+[[nodiscard]] OutPacket DropEnterField(const game::field::Drop& drop,
+                                       game::field::DropEnterType enter_type,
+                                       int32_t delay_millis);
+// CDropPool::OnDropLeaveField 0x6F1B60
+[[nodiscard]] OutPacket DropLeaveField(game::field::ObjectId drop_id,
+                                       game::field::DropLeaveType leave_type,
+                                       uint32_t picker_id);
+
+}  // namespace lonems::net::packets::drop_pool
+
+#endif  // LONEMS_NET_PACKETS_FIELD_DROP_POOL_PACKET_H_

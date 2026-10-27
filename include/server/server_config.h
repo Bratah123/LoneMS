@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <optional>
 
+#include "game/character/job.h"
 #include "world/world_id.h"
 
 namespace lonems::server {
@@ -53,6 +54,8 @@ inline constexpr size_t kScriptVmMemoryLimit = size_t{64} << 20U;
 // CClientSocket_OnCheckAliveAck 0x612C70 answers kAliveReq with kAliveAck
 inline constexpr std::chrono::seconds kAliveInterval{30};
 inline constexpr std::chrono::seconds kIdleTimeout{90};
+// How often the log file gets a line of send counters
+inline constexpr std::chrono::seconds kSendStatsLogInterval{10};
 inline constexpr bool kAutoRegister = true;
 inline constexpr bool kEnablePin = false;
 inline constexpr bool kEnablePic = true;
@@ -80,16 +83,78 @@ struct RaceSelectOrder {
   std::array<RaceSelectEntry, kRaceSelectCount> races{};
 };
 
-constexpr RaceSelectOrder MakeAllRacesEnabled() {
+// False locks the race on race select and refuses its CP 73
+inline constexpr bool kEnableResistance = true;
+inline constexpr bool kEnableExplorer = true;
+inline constexpr bool kEnableCygnus = true;
+inline constexpr bool kEnableAran = true;
+inline constexpr bool kEnableEvan = true;
+inline constexpr bool kEnableMercedes = true;
+inline constexpr bool kEnableDemonSlayer = true;
+inline constexpr bool kEnablePhantom = true;
+inline constexpr bool kEnableDualBlade = true;
+inline constexpr bool kEnableMihile = true;
+inline constexpr bool kEnableLuminous = true;
+inline constexpr bool kEnableKaiser = true;
+inline constexpr bool kEnableAngelicBuster = true;
+inline constexpr bool kEnableCannoneer = true;
+inline constexpr bool kEnableXenon = true;
+inline constexpr bool kEnableZero = true;
+inline constexpr bool kEnableHidden = true;
+inline constexpr bool kEnableJett = true;
+inline constexpr bool kEnableHayato = true;
+inline constexpr bool kEnableKanna = true;
+inline constexpr bool kEnableBeastTamer = true;
+
+constexpr std::array<bool, kRaceSelectCount> MakeEnabledRaces() {
+  using game::character::Race;
+  std::array<bool, kRaceSelectCount> races{};
+  const auto set = [&races](const Race race, const bool enabled) {
+    races.at(static_cast<size_t>(race)) = enabled;
+  };
+  set(Race::kResistance, kEnableResistance);
+  set(Race::kNormal, kEnableExplorer);
+  set(Race::kCygnus, kEnableCygnus);
+  set(Race::kAran, kEnableAran);
+  set(Race::kEvan, kEnableEvan);
+  set(Race::kMercedes, kEnableMercedes);
+  set(Race::kDSlayer, kEnableDemonSlayer);
+  set(Race::kPhantom, kEnablePhantom);
+  set(Race::kDual, kEnableDualBlade);
+  set(Race::kMichael, kEnableMihile);
+  set(Race::kLuminous, kEnableLuminous);
+  set(Race::kKaiser, kEnableKaiser);
+  set(Race::kAngelicBurster, kEnableAngelicBuster);
+  set(Race::kCannon, kEnableCannoneer);
+  set(Race::kXenon, kEnableXenon);
+  set(Race::kZero, kEnableZero);
+  set(Race::kHidden, kEnableHidden);
+  set(Race::kJett, kEnableJett);
+  set(Race::kHayato, kEnableHayato);
+  set(Race::kKanna, kEnableKanna);
+  set(Race::kBeastTamer, kEnableBeastTamer);
+  return races;
+}
+
+// Indexed by game::character::Race, RACE_SELECT_* 0 to 20
+inline constexpr std::array<bool, kRaceSelectCount> kEnabledRaces =
+    MakeEnabledRaces();
+
+[[nodiscard]] constexpr bool IsRaceEnabled(const int32_t race) {
+  return race >= 0 && static_cast<size_t>(race) < kEnabledRaces.size() &&
+         kEnabledRaces[static_cast<size_t>(race)];
+}
+
+constexpr RaceSelectOrder MakeRaceSelectOrder() {
   RaceSelectOrder order;
-  for (RaceSelectEntry& race : order.races) {
-    race.enabled = true;
+  for (size_t race = 0; race < order.races.size(); ++race) {
+    order.races[race].enabled = kEnabledRaces[race];
   }
   return order;
 }
 
 // CLogin+1388 starts all false, so without this table every race is locked
-inline constexpr std::optional kRaceSelectOrder = MakeAllRacesEnabled();
+inline constexpr std::optional kRaceSelectOrder = MakeRaceSelectOrder();
 
 // OnSelectWorldResult 0x9DF240 -> CLogin m_bQuerySSNOnCreateNewCharacter
 inline constexpr bool kQuerySsnOnCreateNewCharacter = false;
@@ -103,6 +168,9 @@ inline constexpr int32_t kEventNewCharJob = kNoEventNewCharJob;
 inline constexpr size_t kDatabaseConnectionCount = 4;
 inline constexpr size_t kMaxNetworkThreads = 4;
 inline constexpr size_t kCoresPerNetworkThread = 8;
+// Each Argon2id hash holds 19 MiB, so this caps hashing memory
+inline constexpr size_t kMaxPasswordHashThreads = 8;
+inline constexpr size_t kCoresPerPasswordHashThread = 4;
 
 constexpr uint16_t ChannelPort(world::WorldId world_id, uint8_t channel_id) {
   return static_cast<uint16_t>(
@@ -113,6 +181,11 @@ constexpr uint16_t ChannelPort(world::WorldId world_id, uint8_t channel_id) {
 constexpr size_t NetworkThreadCount(size_t hardware_threads) {
   return std::clamp<size_t>(hardware_threads / kCoresPerNetworkThread, 1,
                             kMaxNetworkThreads);
+}
+
+constexpr size_t PasswordHashThreadCount(size_t hardware_threads) {
+  return std::clamp<size_t>(hardware_threads / kCoresPerPasswordHashThread, 1,
+                            kMaxPasswordHashThreads);
 }
 
 constexpr size_t GameThreadCount(size_t hardware_threads) {

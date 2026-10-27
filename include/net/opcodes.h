@@ -12,11 +12,10 @@ namespace opcode {
 
 enum class Client : int32_t {
   kUseAuthServer = kUnknownOpcode,
-  kExceptionLog = kUnknownOpcode,
-  // sub_13111A0 0x13111A0
-  kUnknown3 = 3,
-  // sub_13127E0 0x13127E0
-  kUnknown7 = 7,
+  // CUIMTalk_SendCreateChatRoomRequest 0x13111A0
+  kCreateChatRoomRequest = 3,
+  // CUIMTalk_SendInviteChatUserRequest 0x13127E0
+  kInviteChatUserRequest = 7,
   // CLogin_OnStepChanged 0x9D7D00
   kWorldSelectInfoRequest = 26,
   // CLogin_SendCheckUserLimitPacket 0x9D15B0
@@ -33,10 +32,10 @@ enum class Client : int32_t {
   kWorldRequest = 35,
   // CLogin_GotoWorldSelect 0x9DB2D0
   kLogoutWorld = 36,
-  // sub_5C8360 0x5C8360
-  kUnknown37 = 37,
-  // sub_5C8530 0x5C8530
-  kUnknown39 = 39,
+  // CCashShop::SendNameChangeRequest 0x5C8360
+  kCashShopNameChangeRequest = 37,
+  // CCashShop::SendWorldTransferRequest 0x5C8530
+  kCashShopWorldTransferRequest = 39,
   // CClientSocket_OnConnect 0x6106C0
   kMigrateIn = 40,
   // CLogin_SendCheckDuplicatedIDPacket 0x9D4000
@@ -49,8 +48,8 @@ enum class Client : int32_t {
   kReservedDeleteCharacterConfirm = 46,
   // CLogin::OnReservedDeleteCharacterCancelStep 0x9D1B50
   kReservedDeleteCharacterCancel = 47,
-  // CClientSocket_OnConnect 0x6106C0
-  kUnknownWvsApp49 = 49,
+  // CClientSocket::OnConnect 0x6106C0
+  kExceptionLog = 49,
   // CSecurityClient_SendLocalePacket 0x1738190
   kSecurityClientLocale = 50,
   kPrivateServerPacket = 51,
@@ -79,10 +78,10 @@ enum class Client : int32_t {
   kClientDumpLog = 77,
   // CLogin_SendCheckPasswordPacket 0x9DC1B0
   kNmcoLoginAuthFailed = 79,
-  // sub_9D0CA0 0x9D0CA0
-  kUnknown80 = 80,
-  // CLogin_SendNewCharPacket 0x9D51A0. The live client sends 73 instead
-  kUnknown81 = 81,
+  // CLogin::SendJumpingCharacterCheck 0x9D0CA0
+  kJumpingCharacterCheck = 80,
+  // CLogin::SendNewCharPacket 0x9D51A0
+  kCreateNewCharacterFake = 81,
   // CLogin::SendChangeSPWRequest 0x9D5390
   kChangeSPWRequest = 82,
   // sub_5DAAB0 0x5DAAB0
@@ -165,14 +164,14 @@ enum class Client : int32_t {
   kUserBanMapByMob = 127,
   // MonsterBookUI::SendSelectSetRequest 0x1110CA0
   kMonsterBookSelectSetRequest = 129,
-  // sub_16D85F0 0x16D85F0
-  kUnknownWvsContext130 = 130,
-  // sub_16D1BC0 0x16D1BC0
-  kUnknownWvsContext131 = 131,
+  // CWvsContext::SendMonsterBookTutorialShown 0x16D85F0
+  kMonsterBookTutorialShown = 130,
+  // CWvsContext::SendMonsterBookSetScoreSync 0x16D1BC0
+  kMonsterBookSetScoreSyncRequest = 131,
   // MonsterBookUI::SendMobInfoRequest 0x1110BC0
   kMonsterBookMobInfoRequest = 132,
-  // sub_ED3710 0xED3710
-  kUnknown133 = 133,
+  // CUILegendAward::SendInfoRequest 0xED3710
+  kLegendAwardInfoRequest = 133,
   // CUserLocal::TalkToNpc 0x1504AF0
   kUserSelectNpc = 134,
   // CWvsContext::SendRemoteShopOpenRequest 0x16DAEC0
@@ -285,8 +284,8 @@ enum class Client : int32_t {
   kPotionPotUpgradeItemUseRequest = 188,
   // CWvsContext::SendGLGuideQuestEventRequest 0x16771A0
   kGLGuideQuestEventRequest = 189,
-  // sub_166FD90 0x166FD90
-  kUnknown190 = 190,
+  // CWvsContext::SendGLGuideNextLevelRequest 0x166FD90
+  kGLGuideNextLevelRequest = 190,
   // CWvsContext::SendGLGuideQuestSelectRequest 0x1677240
   kGLGuideQuestSelectRequest = 192,
   // CWvsContext::SendExpItemGetRequest 0x16864D0
@@ -375,8 +374,8 @@ enum class Client : int32_t {
   kUserCharacterInfoRequest = 235,
   // CWvsContext::SendActivatePetRequest 0x16DA8B0
   kUserActivatePetRequest = 236,
-  // sub_16D8520 0x16D8520
-  kUnknown237 = 237,
+  // CWvsContext::SendMonsterBookInfoRequest 0x16D8520
+  kMonsterBookInfoRequest = 237,
   // CWvsContext::SendCrusaderCodexSetItemUseRequest 0x1676E90
   kCrusaderCodexSetItemUseRequest = 238,
   // CWvsContext::SendFamiliarRegisterRequest 0x168F6C0
@@ -453,12 +452,12 @@ enum class Client : int32_t {
   kUserRequestPQReward = 278,
   // CWvsContext::OnSetPassenserRequest 0x16E16F0
   kSetPassenserResult = 279,
-  // sub_16D8670 0x16D8670
-  kUnknown281 = 281,
-  // sub_14A1AB0 0x14A1AB0
-  kUnknownUserLocal282 = 282,
-  // sub_16D1D20 0x16D1D20
-  kUnknown283 = 283,
+  // CWvsContext::SendMultiRideInviteResult 0x16D8670
+  kMultiRideInviteResult = 281,
+  // CUserLocal::TryMultiRideReboard 0x14A1AB0
+  kMultiRideReboardRequest = 282,
+  // CWvsContext::SendMultiRideGetOffRequest 0x16D1D20
+  kMultiRideGetOffRequest = 283,
   // CWvsContext::RequestInstanceTable 0x171FF70
   kUserRequestInstanceTable = 285,
   // CWvsContext::RequestCreateItemPotLifeSlot 0x1721040
@@ -613,14 +612,14 @@ enum class Client : int32_t {
   kCrewRequest = 373,
   // sub_173D300 0x173D300
   kCharacterTransformRequest = 375,
-  // sub_15A5520 0x15A5520
-  kUnknown376 = 376,
-  // sub_6694F0 0x6694F0
-  kUnknown377 = 377,
-  // sub_15BC830 0x15BC830
-  kUnknown378 = 378,
-  // sub_5C37D0 0x5C37D0
-  kUnknown379 = 379,
+  // CUICashGachapon::SendRequest 0x15A5520
+  kCashItemGachaponRequest = 376,
+  // CCashShop::SendCashGachaponOpenRequest 0x6694F0
+  kCashGachaponOpenRequest = 377,
+  // CUIGachaCopy::OnButtonClicked 0x15BC830
+  kCashGachaponCopyRequest = 378,
+  // CCashShop::SendChangeMaplePointRequest 0x5C37D0
+  kChangeMaplePointRequest = 379,
   // CUserLocal::HandleLButtonDblClk 0x1509CE0
   kTalkToTutor = 380,
   // CUserLocal::HandlePartnerScript 0x149AC30
@@ -785,8 +784,8 @@ enum class Client : int32_t {
   kJettCoreSolidifyRequest = 467,
   // CWvsContext::SendJettCoreRotateRequest_Descriptive 0x16BC9A0
   kJettCoreRotateRequest = 468,
-  // sub_1676920 0x1676920
-  kUnknown469 = 469,
+  // CWvsContext::SendSelectWorldAvatarRequest 0x1676920
+  kSelectWorldAvatarRequest = 469,
   // CWvsContext::CheckOpBoardHasNew 0x1673250
   kOpBoardHasNewRequest = 470,
   // sub_149F620 0x149F620
@@ -983,18 +982,18 @@ enum class Client : int32_t {
   kStarPlanetMatchingRegisterReq = 601,
   // CUIStarPlanetMatching::OnDestroy 0x1298440
   kStarPlanetMatchingUnRegisterReq = 602,
-  // sub_129A840 0x129A840
-  kUnknownUIStarPlanetMatching604 = 604,
-  // sub_12987C0 0x12987C0
-  kUnknownUIStarPlanetMatching605 = 605,
-  // sub_1298600 0x1298600
-  kUnknownUIStarPlanetMatching606 = 606,
-  // sub_12A0100 0x12A0100
-  kUnknown610 = 610,
-  // CUIStarPlanetInvitation::CheckInvitation 0xCFDE60
-  kUnknownUIStarPlanetInvitation613 = 613,
-  // sub_CFE0C0 0xCFE0C0
-  kUnknown614 = 614,
+  // ?OnButtonJoinPartyPlay@CUIStarPlanetMatching@@AAEXXZ 0x129A840
+  kStarPlanetMatchingJoinPartyPlayReq = 604,
+  // ?OnButtonMatchingCancle@CUIStarPlanetMatching@@AAEXXZ 0x12987C0
+  kStarPlanetMatchingTransferAssent = 605,
+  // ?OnButtonHelp@CUIStarPlanetMatching@@AAEXXZ 0x1298600
+  kStarPlanetMatchingHelpScript = 606,
+  // CUIStarPlanetMiniGameQueue::OnButtonClicked 0x12A0100
+  kStarPlanetQueueUnRegisterReq = 610,
+  // ?CheckInvitation@CUIStarPlanetInvitation@@QAEHABUtagPOINT@@@Z 0xCFDE60
+  kStarPlanetInvitationAccept = 613,
+  // CUIStarPlanetInvitationWaiting::OnButtonClicked 0xCFE0C0
+  kStarPlanetInvitationCancle = 614,
   // sub_153A1A0 0x153A1A0
   kUserFlameOrbRequest = 617,
   // CUIMapleFriendsDungeonResult::Update 0x1080E00
@@ -1011,22 +1010,22 @@ enum class Client : int32_t {
   kFPSLog = 623,
   // CUserLocal::SendPartySkillSummonRequest 0x1544490
   kPartySkillSummonRequest = 625,
-  // sub_57EDA0 0x57EDA0
-  kUnknownPatrolMobMan626 = 626,
-  // sub_1711870 0x1711870
-  kUnknownWorldMapDlg627 = 627,
-  // CUserLocal::TryDoingShootAttack 0x14F1E30
-  kUnknownUserLocal628 = 628,
+  // CBeastTamerHawk::SendStateRequest 0x57EDA0
+  kBeastTamerHawkStateRequest = 626,
+  // CWvsContext::SendTutorialQuestRequest 0x1711870
+  kTutorialQuestRequest = 627,
+  // ?TryDoingMagicAttack@CUserLocal@@IAEHPBUSKILLENTRY@@JJJ_NJJKJ1I@Z 0x14FAE10
+  kUserAttackAffectedUser = 628,
   // ShowPamsSongDialogAndSendResult 0x1676DC0
   kPamsSongDialogResult = 629,
-  // sub_1194B30 0x1194B30
-  kUnknown630 = 630,
-  // sub_1494BB0 0x1494BB0
-  kUnknown631 = 631,
-  // sub_16769E0 0x16769E0
-  kUnknown632 = 632,
-  // sub_14945C0 0x14945C0
-  kUnknown634 = 634,
+  // CUIQuestInfoDetail::OnButtonClicked 0x1194B30
+  kQuestDemandItemLocationRequest = 630,
+  // CUserLocal::SendQuestMessengerClose 0x1494BB0
+  kQuestMessengerClose = 631,
+  // CWvsContext::SendFamiliarBoosterPackRequest 0x16769E0
+  kFamiliarBoosterPackRequest = 632,
+  // CVecCtrlUser::SendFallDamage 0x14945C0
+  kUserFallDamage = 634,
   kUnknown635 = 635,
   // BeautyAlbum_SendRefreshRequest 0xE06310
   kBeautyAlbumRequest = 636,
@@ -1074,8 +1073,10 @@ enum class Client : int32_t {
   kMobCreateAffectedArea = 661,
   // CNpc::GenerateMovePath sub_B584C0 0xB584C0 (structural)
   kNpcMove = 664,
-  // sub_B60120 0xB60120
-  kUnknown665 = 665,
+  // CNpc::SendSpecialAction 0xB60120
+  kNpcSpecialAction = 665,
+  // CWvsContext::SendDropPickUpRequest in sub_16A35E0 (virtualized, KMST 753)
+  kDropPickUpRequest = 669,
   // CReactorPool::HitGatherReactor 0xC1E710
   kReactorHit = 672,
   // CReactorPool::CheckClick 0xC20C50
@@ -1092,20 +1093,20 @@ enum class Client : int32_t {
   kEventStart = 683,
   // sub_856290 0x856290
   kSnowBallHit = 684,
-  // sub_855D60 0x855D60
-  kUnknown685 = 685,
-  // sub_7DC870 0x7DC870
-  kUnknown686 = 686,
+  // ?Update@CField_SnowBall@@UAEXXZ 0x855D60
+  kSnowBallTouch = 685,
+  // CField_Coconut::BasicActionAttack 0x7DC870
+  kCoconutHit = 686,
   // sub_7CF330 0x7CF330
-  kUnknown687 = 687,
-  // sub_7F5CB0 0x7F5CB0
-  kUnknown688 = 688,
-  // sub_112F500 0x112F500
-  kUnknownUIMonsterCarnival691 = 691,
-  // CUIFieldItem_OnMouseButton 0xF7F350
-  kUnknownUIFieldItemInventory694 = 694,
-  // sub_7DDAB0 0x7DDAB0
-  kUnknown696 = 696,
+  kTournamentMatchTable = 687,
+  // CPulley::SendHit 0x7F5CB0
+  kPulleyHit = 688,
+  // CUIMonsterCarnival::RequestSend 0x112F500
+  kMCarnivalRequest = 691,
+  // CField_Defense::Update 0x7E7940
+  kDefenseGameRequest = 694,
+  // CField_ContiMove::Init 0x7DDAB0
+  kContiState = 696,
   // sub_1723B80 0x1723B80
   kInvitePartyMatch = 698,
   // CWvsContext::SendCancelPartyWanted 0x1723630
@@ -1114,18 +1115,18 @@ enum class Client : int32_t {
   kPartyMemberCandidateRequest = 700,
   // TabPartySearch::ResetInfo 0x114C250 -> sender 0x1723710
   kPartyCandidateRequest = 701,
-  // sub_1723780 0x1723780
-  kUnknown702 = 702,
-  // sub_17237F0 0x17237F0
-  kUnknown703 = 703,
-  // CStage::OnSetField 0xCF6240
-  kUnknownStage705 = 705,
-  // sub_790480 0x790480
-  kUnknownField706 = 706,
-  // sub_149BDE0 0x149BDE0
-  kUnknownUserLocal707 = 707,
-  // sub_149BDE0 0x149BDE0
-  kUnknownUserLocal708 = 708,
+  // CWvsContext::SendIntrusionFriendCandidateRequest 0x1723780
+  kIntrusionFriendCandidateRequest = 702,
+  // CWvsContext::SendIntrusionLobbyCandidateRequest 0x17237F0
+  kIntrusionLobbyCandidateRequest = 703,
+  // ?OnSetField@CStage@@IAEXAAVCInPacket@@@Z 0xCF6240
+  kRequestFootHoldInfo = 705,
+  // CField::OnRequestFootHoldInfo 0x790480
+  kFootHoldInfo = 706,
+  // ?SendGatherRequest@CUserLocal@@IAEXJH@Z 0x149BDE0
+  kGatherRequest = 707,
+  // ?SendGatherRequest@CUserLocal@@IAEXJH@Z 0x149BDE0
+  kGatherEndNotice = 708,
   // CUIQuickMove::SelectQuickMove 0x11AC690
   kMakeEnterFieldPacketForQuickMove = 710,
   // CRuneStoneMgrForClient::FindRuneStone 0xC3B140
@@ -1142,62 +1143,62 @@ enum class Client : int32_t {
   kCookGameRequest = 716,
   // CField_FPSMode::OnKey 0x7F1740
   kFPSModeExitRequest = 717,
-  // sub_10E8CB0 0x10E8CB0
-  kUnknown718 = 718,
-  // sub_12FFA00 0x12FFA00
-  kUnknown719 = 719,
+  // CUIMirrorDungeon::_SelectDungeon 0x10E8CB0
+  kMakeEnterFieldPacketForMirrorDungeon = 718,
+  // ?OnButtonClicked@CUIStatusBar@@UAEXI@Z 0x12FFA00
+  kLeaveMirrorDungeon = 719,
   // CUIRhythmGame::SetResult 0x11BED20
   kRhythmGameHitNote = 721,
   // sub_842A20 0x842A20
   kRhythmGameStartRegion = 722,
   // sub_849E60 0x849E60
   kRhythmGameEndRegion = 723,
-  // sub_849E60 0x849E60
-  kUnknown724 = 724,
-  // sub_11BFF80 0x11BFF80
-  kUnknown725 = 725,
-  // sub_842460 0x842460
-  kUnknown726 = 726,
-  // sub_8424E0 0x8424E0
-  kUnknown727 = 727,
-  // sub_11B98D0 0x11B98D0
-  kUnknown728 = 728,
-  // sub_838FD0 0x838FD0
-  kUnknown731 = 731,
-  // sub_838DD0 0x838DD0
-  kUnknown732 = 732,
-  // sub_824B20 0x824B20
-  kUnknown735 = 735,
-  // sub_824BC0 0x824BC0
-  kUnknown737 = 737,
+  // CField_RhythmGame::Update 0x849E60
+  kRhythmGameEndSpecialAttack = 724,
+  // CUIRhythmStart::OnButtonClicked 0x11BFF80
+  kRhythmGameSelectMode = 725,
+  // CField_RhythmGame::SendAttackRequest 0x842460
+  kRhythmGameAttackRequest = 726,
+  // CField_RhythmGame::SendNpcActionRequest 0x8424E0
+  kRhythmGameNpcActionRequest = 727,
+  // CUIRhythmExit::OnButtonClicked 0x11B98D0
+  kRhythmGameExitGame = 728,
+  // CField_MountainRiding::OnMobHitUser 0x838FD0
+  kMountainRidingHpInfo = 731,
+  // CField_MountainRiding::ChangedPatternUpdate 0x838DD0
+  kMountainRidingMobInfo = 732,
+  // CField_Piranha::Update 0x824B20
+  kPiranhaInfo = 735,
+  // CField_Piranha::OnMobHitUser 0x824BC0
+  kPiranhaDamage = 737,
   // CField_Piranha::Init 0x824EE0
   kPiranhaPrepare = 738,
-  // sub_DAA860 0xDAA860
-  kUnknown741 = 741,
-  // sub_DAA860 0xDAA860
-  kUnknown742 = 742,
-  // sub_DAA860 0xDAA860
-  kUnknown743 = 743,
-  // CField_FallingStone::Update 0x7F00B0
-  kUnknownField_FallingStone746 = 746,
+  // same 0xDAA860
+  kRobbinsIncBomb = 741,
+  // same 0xDAA860
+  kRobbinsDecBomb = 742,
+  // same 0xDAA860
+  kRobbinsTossBomb = 743,
+  // same 0x7F00B0
+  kFallingStoneInfo = 746,
   // CField_FallingStone::OnObtacleAtomHitUser 0x7F0540
   kFallingStoneHpInfo = 747,
   // CField_FallingStone::Init 0x7F11F0
   kFallingStonePrepare = 748,
   // CField_Battlefield::OnMobHitUser 0x7D5B00
   kBattleFieldDamage = 751,
-  // CUIBossArenaSelect::OnBtnSelectBoss 0xE1F4A0
-  kUnknownUIBossArenaSelect754 = 754,
+  // same 0xE1F4A0
+  kBossArenaSelectBoss = 754,
   // sub_E1D930 0xE1D930
   kBossArenaSelectDifficulty = 756,
   // CUIBossArenaSelect::OnBtnReady 0xE1D7E0
   kBossArenaSelectConfirm = 757,
-  // sub_DAA860 0xDAA860
-  kUnknown760 = 760,
+  // same 0xDAA860
+  kCatapultUpgradeSkill = 760,
   // CFieldAttackObj::PushAct 0x879F50
   kFieldAttackObjPushAct = 762,
-  // sub_790DB0 0x790DB0
-  kUnknown763 = 763,
+  // same 0x790DB0
+  kFieldRespawn = 763,
   // CUISoulDungeon::OnMouseButton 0x1278AC0
   kSoulItemUse = 765,
   // sub_1274110 0x1274110
@@ -1206,86 +1207,86 @@ enum class Client : int32_t {
   kSoulDungeonSummonSoulBoss = 767,
   // CField_SpaceMoonRabbit::OnMobHitUser 0x85D7E0
   kSpaceMoonRabbitDamage = 771,
-  // sub_FE5D70 0xFE5D70
-  kUnknown774 = 774,
-  // sub_FE5D70 0xFE5D70
-  kUnknown775 = 775,
-  // sub_86F0E0 0x86F0E0
-  kUnknown778 = 778,
-  // sub_8753D0 0x8753D0
-  kUnknown779 = 779,
-  // sub_86BCB0 0x86BCB0
-  kUnknown781 = 781,
-  // sub_86BCB0 0x86BCB0
-  kUnknown782 = 782,
+  // CUIHundredBingo::OnButtonClicked 0xFE5D70
+  kHBingoCheckNumber = 774,
+  // CUIHundredBingo::OnButtonClicked 0xFE5D70
+  kHBingoCheckBingo = 775,
+  // CField_TypingGame::OnChatMsg 0x86F0E0
+  kTypingGameCheckMsg = 778,
+  // CField_TypingGame::Update 0x8753D0
+  kTypingGameWordMobAttack = 779,
+  // CField_TypingGame::ProcessActionBar 0x86BCB0
+  kTypingGameSkillAttack = 781,
+  // CField_TypingGame::ProcessActionBar 0x86BCB0
+  kTypingGameFieldOut = 782,
   // CField_HundredOXQuiz::ModifyRectEvent 0x802980
   kHOxQuizSelected = 785,
-  // sub_862F50 0x862F50
-  kUnknownUIMissionRps788 = 788,
+  // same 0x862F50
+  kSPRpsGameUserSelect = 788,
   // CUIMissionRps::OnResult 0x862C10
   kSPRpsGameAnswer = 789,
-  // CUIMissionRps_OnButtonClicked 0x863200
-  kUnknownUIMissionRps790 = 790,
-  // sub_8504D0 0x8504D0
-  kUnknown793 = 793,
-  // CField_SideScrollFlyShooting_OnKey 0x8506F0
-  kUnknownField794 = 794,
-  // CField_SideScrollFlyShooting_OnMouseButton 0x850230
-  kUnknownField795 = 795,
-  // sub_88ABB0 0x88ABB0
-  kUnknown798 = 798,
-  // sub_88ABB0 0x88ABB0
-  kUnknown799 = 799,
+  // same 0x863200
+  kSPRpsGameLeave = 790,
+  // CField_SideScrollFlyShooting::OnMobHitUser 0x8504D0
+  kSSFSHitUser = 793,
+  // same 0x8506F0
+  kSSFSLethalAttack = 794,
+  // same 0x850230
+  kSSFSExit = 795,
+  // CUIThemeWorldBingo::OnButtonClicked 0x88ABB0
+  kStarPlanetHBingoCheckNumber = 798,
+  // CUIThemeWorldBingo::OnButtonClicked 0x88ABB0
+  kStarPlanetHBingoCheckBingo = 799,
   // CUIStarPlanetHundredRps::DoSelect 0x897460
   kStarPlanetHRpsSelected = 800,
   // CUIStarPlanetGroupDance::DoSelect 0x885550
   kStarPlanetGroupDanceSelected = 801,
-  // CUIStarPlanetGroupDance_OnButtonClicked 0x885470
-  kUnknownUIStarPlanetGroupDance802 = 802,
-  // sub_7F4200 0x7F4200
-  kUnknown804 = 804,
-  // sub_7F4200 0x7F4200
-  kUnknown805 = 805,
-  // sub_F8EC80 0xF8EC80
-  kUnknown807 = 807,
+  // same 0x885470
+  kStarPlanetGroupDanceCancel = 802,
+  // CField_Gollux::Init 0x7F4200
+  kGolluxFieldEnter = 804,
+  // CField_Gollux::Init 0x7F4200
+  kGolluxFieldEnterComplete = 805,
+  // CUIGiantBossMonitor::OnButtonClicked 0xF8EC80
+  kGolluxOutRequest = 807,
   // CVoyageField_SendCommerciOutRequest0 0x84B980
   kCommerciOutRequest = 808,
-  // sub_826480 0x826480
-  kUnknown809 = 809,
-  // sub_131D7F0 0x131D7F0
-  kUnknown812 = 812,
-  // sub_131D890 0x131D890
-  kUnknown813 = 813,
-  // sub_867320 0x867320
-  kUnknown815 = 815,
-  // sub_5BA6D0 0x5BA6D0
-  kUnknownWvsApp820 = 820,
-  // sub_5BCC10 0x5BCC10
-  kUnknown821 = 821,
-  // sub_5C8110 0x5C8110
-  kUnknown822 = 822,
+  // CField_PvP::UpdateTeamArea 0x826480
+  kPvPTeamAreaStay = 809,
+  // CUIRhythmGameJp::SendSequenceRequest 0x131D7F0
+  kRhythmGameJpSequenceRequest = 812,
+  // CUIRhythmGameJp::SendNoteInput 0x131D890
+  kRhythmGameJpNoteInput = 813,
+  // CField_RhythmGameJp::SendEmotion 0x867320
+  kRhythmGameJpEmotion = 815,
+  // ?TrySendQueryCashRequest@CCashShop@@QAEHXZ 0x5BA6D0
+  kCashShopQueryCashRequest = 820,
+  // sub_5C9770 0x5C9770
+  kCashShopCashItemRequest = 821,
+  // CCashShop::OnStatusCoupon 0x5C8110
+  kCashShopCheckCouponRequest = 822,
   // CCashShop::SendCheckMileageHistoryRequest 0x5BE0D0
   kCashShopCheckMileageHistoryRequest = 824,
   // CCashShop::OnFreeItemClaimOffer 0x5DEA50
   kCashShopFreeItemClaimAccept = 825,
   // CCashShop::OnFreeItemClaimOffer 0x5DEA50
   kCashShopFreeItemClaimDecline = 826,
-  // sub_5BD580 0x5BD580
-  kUnknown827 = 827,
-  // sub_5C71E0 0x5C71E0
-  kUnknown828 = 828,
-  // sub_5BAA20 0x5BAA20
-  kUnknown829 = 829,
-  // sub_5BD980 0x5BD980
-  kUnknown830 = 830,
-  // sub_11B20F0 0x11B20F0
-  kUnknown835 = 835,
-  // CUIRaiseWndBase::CUIRaiseWndBase 0x11B0430
-  kUnknown836 = 836,
-  // sub_11ADED0 0x11ADED0
-  kUnknown837 = 837,
-  // sub_11ADFF0 0x11ADFF0
-  kUnknown838 = 838,
+  // CCashShop::SendOpenCategoryRequest 0x5C8670
+  kCashShopAction = 827,
+  // sub_5C7E40 0x5C7E40
+  kCashShopResultAck = 828,
+  // CCashShop::SendRewardItemListRequest 0x5BAA20
+  kCashShopRewardItemListRequest = 829,
+  // CCashShop::SendRewardPointExchangeRequest 0x5BD980
+  kCashShopRewardPointExchangeRequest = 830,
+  // CUIRaiseWndBase::OnCreate 0x11B20F0
+  kRaiseRefesh = 835,
+  // CUIRaiseWndBase::~CUIRaiseWndBase 0x11AE5B0
+  kRaiseUIState = 836,
+  // CUIRaiseWnd::SendPutItem 0x11ADED0
+  kRaiseIncExp = 837,
+  // CUIRaisePieceWnd::SendPutItem 0x11ADFF0
+  kRaiseAddPiece = 838,
   // sub_608580 0x608580
   kRequestClassCompetitionAuthKey = 843,
   // sub_14015B0 0x14015B0
@@ -1294,12 +1295,12 @@ enum class Client : int32_t {
   kIronBoxEvent = 845,
   // CUIGoldHammer_OnButtonClicked 0xF93430
   kGoldHammerRequest = 847,
-  // CUIGoldHammer::Update 0xF91810
-  kUnknownUIGoldHammer848 = 848,
-  // sub_F919F0 0xF919F0
-  kUnknown849 = 849,
-  // sub_584D70 0x584D70
-  kUnknownUIBattleRecord852 = 852,
+  // ?Update@CUIGoldHammer@@UAEXXZ 0xF91810
+  kGoldHammerComplete = 848,
+  // CUIViciousHammer::Update 0xF919F0
+  kViciousHammerComplete = 849,
+  // CBattleRecordMan::RequestOnOff 0x584D70
+  kBattleRecordOnOffRequest = 852,
   // CMonsterFarm::SendInsertObject 0xB31430
   kInsertFarmObject = 855,
   // CMonsterFarm::DeleteObject 0xB2E400
@@ -1394,36 +1395,36 @@ enum class Client : int32_t {
   kFarmRequestInGameInfoMod = 900,
   // CFarmUser::SendRequestFriendInfo 0x777B20
   kRequestFarmFriendInfo = 901,
-  // sub_F36250 0xF36250
-  kUnknown903 = 903,
-  // sub_901860 0x901860
-  kUnknown910 = 910,
-  // sub_9018E0 0x9018E0
-  kUnknown911 = 911,
-  // sub_901B80 0x901B80
-  kUnknown912 = 912,
-  // sub_1059AF0 0x1059AF0
-  kUnknown917 = 917,
-  // sub_11C0BA0 0x11C0BA0
-  kUnknown918 = 918,
-  // sub_11B60C0 0x11B60C0
-  kUnknown919 = 919,
+  // CFarmStaticDlg::OnButtonClicked 0xF36250
+  kRequestFirstEnterReward = 903,
+  // CITC::SendChargeParamRequest 0x901860
+  kITCChargeParamRequest = 910,
+  // CITC::TrySendQueryCashRequest 0x9018E0
+  kITCQueryCashRequest = 911,
+  // CITC::SendRegisterSaleRequest 0x901B80
+  kITCItemRequest = 912,
+  // CUILogoutGift::OnButtonClicked 0x1059AF0
+  kLogoutGiftSelect = 917,
+  // CUIRollingGachaphone::SendOpenRequest 0x11C0BA0
+  kMagicWheelRequest = 918,
+  // CUIRewardBox::OnButtonClicked 0x11B60C0
+  kOnReward = 919,
   // CUIFriendlyPoint sender 0xF82A00: character id and 4 (mob, delta) pairs
   kRedLeafFriendshipPointRequest = 920,
-  // sub_13FE290 0x13FE290
-  kUnknown922 = 922,
+  // CUIVisitorRankBoard::OnButtonClicked 0x13FE290
+  kVisitorRankBoardOk = 922,
   // CUICommerce_SendShipmentRequest 0x11C6AE0
   kCommerciWarp = 923,
-  // sub_1056D20 0x1056D20
-  kUnknown924 = 924,
-  // CWvsContext::SendActiveEffectItemChange 0x16FFBA0
-  kUnknown925 = 925,
-  // sub_E59EC0 0xE59EC0
-  kUnknown926 = 926,
-  // sub_1418CF0 0x1418CF0
-  kUnknown927 = 927,
-  // sub_EC69C0 0xEC69C0
-  kUnknown928 = 928,
+  // CUILevelUpIncentivePopUp::SendIncentiveRequest 0x1056D20
+  kLevelUpIncentiveRequest = 924,
+  // ?SendActiveEffectItemChange@CWvsContext@@QAEXJ@Z 0x16FFBA0
+  kBeastTamerTransparentItemToggle = 925,
+  // CUIBlackFridayEntry::OnButtonClicked 0xE59EC0
+  kBlackFridayEntryCheck = 926,
+  // CUser::SendSkillPrepareEnd 0x1418CF0
+  kUserSkillPrepareEnd = 927,
+  // CUIArcadeMap::Update 0xEC69C0
+  kArcadeMapTimeout = 928,
   // COutPacket::COutPacket 0xBA3E70
   kUnknownWvsContext2147483647 = 2147483647,
 };
@@ -1433,8 +1434,8 @@ enum class Server : int32_t {
   kAuthServer = kUnknownOpcode,
   // CLogin::OnPacket 0x9E18F0
   kCheckPasswordResult = 0,
-  // sub_9DE3A0 0x9DE3A0
-  kUnknownLogin1 = 1,
+  // CLogin::OnGuestIDLoginResult 0x9DE3A0
+  kGuestIDLoginResult = 1,
   // CLogin::OnAccountInfoResult 0x9DEA70
   kAccountInfoResult = 2,
   // CLogin::OnCreateMapleAccountResult 0x9D1660
@@ -1470,7 +1471,7 @@ enum class Server : int32_t {
   // CClientSocket_ProcessPacket 0x612E90
   kMigrateCommand = 18,
   // CClientSocket_ProcessPacket 0x612E90
-  kUnknownSocket19 = 19,
+  kSocketAliveCheck = 19,
   // CClientSocket_ProcessPacket 0x612E90
   kAuthenCodeChanged = 20,
   // CClientSocket_ProcessPacket 0x612E90
@@ -1479,8 +1480,8 @@ enum class Server : int32_t {
   kSecurityPacket = 22,
   // CClientSocket_ProcessPacket 0x612E90
   kPrivateServerAuth = 23,
-  // sub_9CF2B0 0x9CF2B0
-  kUnknownLogin24 = 24,
+  // CLogin::OnSetSPWResult 0x9CF2B0
+  kSetSPWResult = 24,
   // CLogin::OnChangeSPWResult 0x9CF160
   kChangeSPWResult = 25,
   // CClientSocket_ProcessPacket 0x612E90
@@ -1502,11 +1503,11 @@ enum class Server : int32_t {
   // CLogin::OnSetAutoSelectedWorld 0x9D4FF0
   kSetAutoSelectedWorld = 35,
   // nullsub_258 0x9CF930
-  kUnknownLogin36 = 36,
-  // sub_9CF9D0 0x9CF9D0
-  kUnknownLogin39 = 39,
-  // sub_9CFA50 0x9CFA50
-  kUnknownLogin40 = 40,
+  kWorldInfoForShiningResult = 36,
+  // CLogin::OnCharSaleInfo 0x9CF9D0
+  kCharSaleInfo = 39,
+  // CLogin::OnSetRaceSelectOrder 0x9CFA50
+  kSetRaceSelectOrder = 40,
   // CLogin::OnCheckSPWResult 0x9D4550
   kCheckSPWResult = 41,
   // CWvsContext::OnInventoryOperation 0x1708820
@@ -1537,14 +1538,14 @@ enum class Server : int32_t {
   kSkillUseResult = 54,
   // CWvsContext::OnExclRequest 0x16CC780
   kExclRequest = 55,
-  // sub_16DF600 0x16DF600
-  kUnknownWvs56 = 56,
+  // CWvsContext::OnAddUnableFlyingRidingField 0x16DF600
+  kAddUnableFlyingRidingField = 56,
   // CWvsContext::OnGivePopularityResult 0x16F4A50
   kGivePopularityResult = 57,
   // CWvsContext::OnMessage 0x1706F20
   kMessage = 58,
-  // sub_16CC790 0x16CC790
-  kUnknownWvs59 = 59,
+  // CWvsContext::OnOpenPatchDownloadPage 0x16CC790
+  kOpenPatchDownloadPage = 59,
   // CWvsContext::OnMemoResult 0x1700370
   kMemoResult = 60,
   // CWvsContext::OnMapTransferResult 0x16DFAA0
@@ -1579,10 +1580,10 @@ enum class Server : int32_t {
   kPotionPotResult = 76,
   // CWvsContext::OnPotionPotUpdate 0x16D9670
   kPotionPotUpdate = 78,
-  // sub_16CE800 0x16CE800
-  kUnknownWvs79 = 79,
-  // sub_16D97A0 0x16D97A0
-  kUnknownWvs80 = 80,
+  // CWvsContext::OnSetGuideSystemEnable 0x16CE800
+  kSetGuideSystemEnable = 79,
+  // CWvsContext::OnExpItemGetResult 0x16D97A0
+  kExpItemGetResult = 80,
   // CWvsContext::OnCharSlotIncResult 0x16D98B0
   kCharSlotIncResult = 81,
   // CWvsContext::OnGatherItemResult 0x16CF1F0
@@ -1591,14 +1592,14 @@ enum class Server : int32_t {
   kSortItemResult = 83,
   // CWvsContext_OnReportUserResult 0x16F9CC0
   kReportUserResult = 85,
-  // sub_16DA860 0x16DA860
-  kUnknownWvs87 = 87,
-  // sub_16CF400 0x16CF400
-  kUnknownWvs88 = 88,
+  // CWvsContext::OnTradeMoneyLimit 0x16DA860
+  kTradeMoneyLimit = 87,
+  // CWvsContext::OnSetGender 0x16CF400
+  kSetGender = 88,
   // CWvsContext::OnGuildBBSResult 0x165D6B0
   kGuildBBSResult = 89,
-  // sub_1663E50 0x1663E50
-  kUnknownWvs90 = 90,
+  // CWvsContext::OnSetMapTransferKey 0x1663E50
+  kSetMapTransferKey = 90,
   // CWvsContext::OnCharacterInfo 0x17071B0
   kCharacterInfo = 92,
   // CWvsContext::OnPartyResult 0x1726170
@@ -1629,10 +1630,10 @@ enum class Server : int32_t {
   kAllianceResult = 106,
   // CWvsContext::OnTownPortal 0x16CF2B0
   kTownPortal = 107,
-  // sub_16CF390 0x16CF390
-  kUnknownWvs108 = 108,
-  // sub_165D610 0x165D610
-  kUnknownWvs109 = 109,
+  // CWvsContext::OnOpenGate 0x16CF390
+  kOpenGate = 108,
+  // CWvsContext::OnLegendAwardInfo 0x165D610
+  kLegendAwardInfo = 109,
   // CWvsContext::OnBroadcastMsg 0x16F4DE0
   kBroadcastMsg = 110,
   // CWvsContext::OnIncubatorResult 0x16F8860
@@ -1671,8 +1672,8 @@ enum class Server : int32_t {
   kSetPotionDiscountRate = 128,
   // CWvsContext::OnBridleMobCatchFail 0x16A2B70
   kBridleMobCatchFail = 129,
-  // sub_1662F90 0x1662F90
-  kUnknownWvs130 = 130,
+  // CWvsContext::OnImitatedNPCResult 0x1662F90
+  kImitatedNPCResult = 130,
   // sub_165D030 0x165D030
   kImitatedNPCData = 131,
   // sub_165D050 0x165D050
@@ -1695,8 +1696,8 @@ enum class Server : int32_t {
   kHourChanged = 141,
   // CWvsContext::OnMiniMapOnOff 0x1663500
   kMiniMapOnOff = 142,
-  // sub_1687170 0x1687170
-  kUnknownWvs143 = 143,
+  // CWvsContext::OnConsultAuthkeyUpdate 0x1687170
+  kConsultAuthkeyUpdate = 143,
   // CWvsContext::OnClassCompetitionAuthkeyUpdate 0x1687240
   kClassCompetitionAuthkeyUpdate = 144,
   // CWvsContext::OnWebBoardAuthkeyUpdate 0x1687310
@@ -1741,26 +1742,26 @@ enum class Server : int32_t {
   kNotifyWedding = 164,
   // CWvsContext::OnNotifyJobChange 0x16A8350
   kNotifyJobChange = 165,
-  // sub_16E1650 0x16E1650
-  kUnknownWvs167 = 167,
+  // CWvsContext::OnExclNoticeResult 0x16E1650
+  kExclNoticeResult = 167,
   // CWvsContext::OnCancelNameChangeResult 0x16E5540
   kCancelNameChangeResult = 168,
   // CWvsContext::OnCancelCharacterTransferResult 0x16E5720
   kCancelCharacterTransferResult = 169,
-  // sub_16E5900 0x16E5900
-  kUnknownWvs170 = 170,
-  // sub_16E5A10 0x16E5A10
-  kUnknownWvs171 = 171,
-  // sub_16D1A90 0x16D1A90
-  kUnknownWvs172 = 172,
+  // CWvsContext::OnDestroyShopResult 0x16E5900
+  kDestroyShopResult = 170,
+  // CWvsContext::OnFAKEGMNotice 0x16E5A10
+  kFakeGMNotice = 171,
+  // CWvsContext::OnSuccessInUseGachaponBox 0x16D1A90
+  kSuccessInUseGachaponBox = 172,
   // CWvsContext_OnNewYearCardResult 0x16E5E40
   kNewYearCardResult = 173,
   // CWvsContext_OnBlessingOfGreatnessResult 0x16E65B0
   kBlessingOfGreatnessResult = 174,
   // CWvsContext::OnCrewResult 0x1715C50
   kCrewResult = 176,
-  // sub_16FDF40 0x16FDF40
-  kUnknownWvs177 = 177,
+  // CWvsContext::OnRandomMorphRes 0x16FDF40
+  kRandomMorphRes = 177,
   // CWvsContext::OnNameChangeRequestMissing 0x16D84D0
   kNameChangeRequestMissing = 178,
   // CWvsContext::OnSetBuyEquipExt 0x1663530
@@ -1783,8 +1784,8 @@ enum class Server : int32_t {
   kProgressMessageFont = 187,
   // CWvsContext::OnDataCRCCheckFailed 0x1687D50
   kDataCRCCheckFailed = 188,
-  // sub_16BCC60 0x16BCC60
-  kUnknownWvs189 = 189,
+  // CWvsContext::OnUpdateGMBoard 0x16BCC60
+  kUpdateGMBoard = 189,
   // CWvsContext::OnShowSlotMessage 0x1687EB0
   kShowSlotMessage = 190,
   // CWvsContext::OnWildHunterInfo 0x16DD8A0
@@ -2095,8 +2096,8 @@ enum class Server : int32_t {
   kCommerciResult = 347,
   // CWvsContext::OnPartySkillSummonResult 0x1713F50
   kPartySkillSummonResult = 348,
-  // sub_1710EB0 0x1710EB0
-  kUnknownWvs349 = 349,
+  // CWvsContext::OnBeastTamerEarTailVisible 0x1710EB0
+  kBeastTamerEarTailVisible = 349,
   // CWvsContext::OnQuestRecordPairUpdate 0x17125D0
   kQuestRecordPairUpdate = 350,
   // CWvsContext::OnBohabManagerCharacterDataResult 0x16D8400
@@ -2110,13 +2111,13 @@ enum class Server : int32_t {
   // CWvsContext::OnSetRolePlayingCharacterInfo 0x16E7480
   kSetRolePlayingCharacterInfo = 355,
   // PacketDispatcher_OnPacket 0x784C30
-  kUnknownWvs356 = 356,
-  // sub_1677350 0x1677350
-  kUnknownWvs357 = 357,
+  kWvsContextCallbackPacket = 356,
+  // CWvsContext::OnFieldAttackObjPowerGauge 0x1677350
+  kFieldAttackObjPowerGauge = 357,
   // CWvsContext::OnPictureOpen 0x1677410
   kPictureOpen = 358,
-  // sub_16E76E0 0x16E76E0
-  kUnknownWvs359 = 359,
+  // CWvsContext::OnQuestProgressScriptMessage 0x16E76E0
+  kQuestProgressScriptMessage = 359,
   // CWvsContext::OnExpDropRateEventSchedule 0x16EFCA0
   kExpDropRateEventSchedule = 360,
   // CWvsContext::OnMacroSysDataInit 0x16CD0A0
@@ -2125,8 +2126,8 @@ enum class Server : int32_t {
   kSetField = 362,
   // CStage::OnSetMonsterFarm 0xCF8340
   kSetFarmField = 363,
-  // CStage_OnSetITC 0xCF8550
-  kSetAuctionHouseField = 364,
+  // CStage::OnSetITC 0xCF8550
+  kSetITC = 364,
   // CStage::OnSetCashShop 0xCF8110
   kSetCashShop = 365,
   // CMapLoadable::OnSetBackEffect 0xA46640
@@ -2135,42 +2136,42 @@ enum class Server : int32_t {
   kSetMapTagedObjectVisible = 367,
   // CMapLoadable::OnSetMapTaggedObjectSmoothVisible 0xA51A90
   kSetMapTaggedObjectSmoothVisible = 368,
-  // sub_A52220 0xA52220
-  kUnknownMap369 = 369,
+  // CMapLoadable::OnSetFadeColor 0xA52220
+  kSetMapFadeColor = 369,
   // CMapLoadable::OnClearBackEffect 0xA5B890
   kClearBackEffect = 370,
   // CField::OnTransferFieldReqIgnored 0x7AD890
   kTransferFieldReqIgnored = 371,
   // CField::OnTransferChannelReqIgnored 0x7ADC80
   kTransferChannelReqIgnored = 372,
-  // sub_7AE040 0x7AE040
-  kUnknownField373 = 373,
-  // sub_782560 0x782560
-  kUnknownField374 = 374,
-  // sub_7B2080 0x7B2080
-  kUnknownField375 = 375,
-  // sub_79DBB0 0x79DBB0
-  kUnknownField376 = 376,
-  // sub_7B2450 0x7B2450
-  kUnknownField377 = 377,
-  // sub_7B10E0 0x7B10E0
-  kUnknownField378 = 378,
-  // sub_7900A0 0x7900A0
-  kUnknownField379 = 379,
-  // sub_7B82D0 0x7B82D0
-  kUnknownField380 = 380,
-  // sub_79DD00 0x79DD00
-  kUnknownField381 = 381,
-  // sub_79DD80 0x79DD80
-  kUnknownField382 = 382,
-  // sub_788090 0x788090
-  kUnknownField383 = 383,
-  // sub_7B7510 0x7B7510
-  kUnknownField384 = 384,
-  // sub_7AF2E0 0x7AF2E0
-  kUnknownField385 = 385,
-  // sub_7AF410 0x7AF410
-  kUnknownField386 = 386,
+  // CField::OnTransferPvpReqIgnored 0x7AE040
+  kTransferPvpReqIgnored = 373,
+  // CField::OnFieldSpecificData 0x782560
+  kFieldSpecificData = 374,
+  // CField::OnGroupMessage 0x7B2080
+  kGroupMessage = 375,
+  // CField::OnFieldUniverseMessage 0x79DBB0
+  kFieldUniverseMessage = 376,
+  // CField::OnWhisper 0x7B2450
+  kWhisper = 377,
+  // CField::OnCoupleMessage 0x7B10E0
+  kCoupleMessage = 378,
+  // CField::OnSummonItemInavailable 0x7900A0
+  kMobSummonItemUseResult = 379,
+  // CField::OnFieldEffect 0x7B82D0
+  kFieldEffect = 380,
+  // CField::OnSetChangingObjectState 0x79DD00
+  kSetChangingObjectState = 381,
+  // CField::OnSetChangingObjectStates 0x79DD80
+  kSetChangingObjectStates = 382,
+  // CField::OnResetChangingObjectStates 0x788090
+  kResetChangingObjectStates = 383,
+  // CField::OnBlowWeather 0x7B7510
+  kBlowWeather = 384,
+  // CField::OnPlayJukeBox 0x7AF2E0
+  kPlayJukeBox = 385,
+  // CField::OnAdminResult 0x7AF410
+  kAdminResult = 386,
   // CField::OnQuiz 0x796AF0
   kQuiz = 387,
   // CField::OnDesc 0x7971F0
@@ -2181,68 +2182,68 @@ enum class Server : int32_t {
   kSetQuestClear = 392,
   // CField::OnSetQuestTime 0x788510
   kSetQuestTime = 393,
-  // sub_7A0040 0x7A0040
-  kUnknownField394 = 394,
+  // CField::OnNoticeDialog 0x7A0040
+  kNoticeDialog = 394,
   // CField::OnSetObjectState 0x79F5E0
   kSetObjectState = 395,
   // CField::OnDestroyClock 0x782540
   kDestroyClock = 396,
   // CField::OnStalkResult 0x79F660
   kStalkResult = 398,
-  // sub_80D920 0x80D920
-  kUnknown399 = 399,
-  // sub_811D70 0x811D70
-  kUnknown400 = 400,
+  // CField_Massacre::OnMassacreIncGauge 0x80D920
+  kMassacreIncGauge = 399,
+  // CField_MassacreResult::OnPacket 0x811D70
+  kMassacreResult = 400,
   // CQuickslotKeyMappedMan::OnInit 0xC13FB0 from CField::OnPacket
   kQuickslotMappedInit = 401,
-  // sub_79F760 0x79F760
-  kUnknownField402 = 402,
-  // sub_790480 0x790480
-  kUnknownField403 = 403,
+  // CField::OnFootHoldInfo 0x79F760
+  kFootHoldInfo = 402,
+  // CField::OnRequestFootHoldInfo 0x790480
+  kRequestFootHoldInfo = 403,
   // CField::OnSmartMobNotice 0x7B9D90
   kSmartMobNotice = 405,
   // CField::OnChangePhase 0x796870
   kChangePhase = 406,
   // CField::OnChangeMobZone 0x78B180
   kChangeMobZone = 407,
-  // sub_7FF240 0x7FF240
-  kUnknown408 = 408,
+  // CField_Hekaton::OnPacket 0x7FF240
+  kMobOrderFromSvr = 408,
   // CField::OnPvPMigrateInfoResult 0x7828A0
   kPvPMigrateInfoResult = 409,
   // CInGameDirectionNodeInfo::OnCurNodeEventEnd 0x8F8C90
   kInCurNodeEventEnd = 410,
   // CField::OnCreateForceAtom 0x7B4520
   kCreateForceAtom = 411,
-  // sub_78E650 0x78E650
-  kUnknownField412 = 412,
+  // CField::OnSetAchieveRate 0x78E650
+  kSetAchieveRate = 412,
   // CField::OnSetQuickMoveInfo 0x7A8B10
   kSetQuickMoveInfo = 413,
-  // sub_790C30 0x790C30
-  kUnknownField414 = 414,
-  // sub_7F8A30 0x7F8A30
-  kUnknownField415 = 415,
-  // sub_7F6B70 0x7F6B70
-  kUnknownField416 = 416,
+  // CField::OnChangeAswanSiegeWeaponGauge 0x790C30
+  kChangeAswanSiegeWeaponGauge = 414,
+  // CField::OnCreateObtacle 0x7F8A30
+  kObtacleAtomCreate = 415,
+  // CField::OnClearObtacle 0x7F6B70
+  kObtacleAtomClear = 416,
   // CField::OnB2FootHoldCreate 0x7B3F70
   kB2FootHoldCreate = 417,
-  // sub_7E6820 0x7E6820
-  kUnknownField418 = 418,
-  // sub_7E6540 0x7E6540
-  kUnknownField419 = 419,
-  // sub_7E6F10 0x7E6F10
-  kUnknownField420 = 420,
-  // sub_7ECA60 0x7ECA60
-  kUnknownField421 = 421,
-  // sub_78BEA0 0x78BEA0
-  kUnknownField422 = 422,
+  // CField::OnDebuffObjON 0x7E6820
+  kDebuffObjOn = 418,
+  // CField::OnDebuffObjOff 0x7E6540
+  kDebuffObjOff = 419,
+  // CField::OnDebuffObjOnIfAbsent 0x7E6F10
+  kDebuffObjOnIfAbsent = 420,
+  // CField::OnCreateFallingCatcher 0x7ECA60
+  kFieldCreateFallingCatcher = 421,
+  // CField::OnChaseEffectSet 0x78BEA0
+  kMobChaseEffectSet = 422,
   // CField::OnSetMirrorDungeonInfo 0x7A8CD0
   kSetMirrorDungeonInfo = 425,
   // CField::OnSetIntrusion 0x782850
   kSetIntrusion = 426,
   // CField::OnCannotDrop 0x798C80
   kCannotDrop = 427,
-  // sub_78E840 0x78E840
-  kUnknownField428 = 428,
+  // CField::OnFootHoldOnOff 0x78E840
+  kFootHoldOnOff = 428,
   // CField::OnLadderRopeOnOff 0x788810
   kLadderRopeOnOff = 429,
   // CField::OnChatLetClientConnect 0x788790
@@ -2259,8 +2260,8 @@ enum class Server : int32_t {
   kStackEventGauge = 435,
   // CField::OnSetUnionField 0x7888B0
   kSetUnionField = 436,
-  // sub_788AD0 0x788AD0
-  kUnknownField437 = 437,
+  // CField::OnMTalkOfflineAccountFriendsNameResult 0x788AD0
+  kMTalkOfflineAccountFriendsNameResult = 437,
   // CUserPool::OnUserEnterField 0x155F9A0
   kUserEnterField = 438,
   // CUserPool::OnUserLeaveField 0x155DDD0
@@ -2268,7 +2269,7 @@ enum class Server : int32_t {
   // CUser::OnChat 0x145FB80 (KMST LP_UserChat 440)
   kUserChat = 440,
   // CUser::OnChat 0x145FB80 with a name, sent for a user not in the pool
-  kUnknownUser441 = 441,
+  kUserChatNLCPQ = 441,
   // CUser::OnADBoard 0x1433F50
   kUserADBoard = 442,
   // CUser::OnMiniRoomBalloon 0x1434180
@@ -2287,26 +2288,26 @@ enum class Server : int32_t {
   kUserShowItemUnreleaseEffect = 450,
   // CUser::ShowItemLuckyItemEffect 0x145EC60
   kUserShowItemLuckyItemEffect = 451,
-  // sub_145F3D0 0x145F3D0
-  kUnknownUser452 = 452,
-  // sub_1461F40 0x1461F40
-  kUnknownUser453 = 453,
-  // sub_1462200 0x1462200
-  kUnknownUser454 = 454,
+  // CUser::ShowItemMemorialCubeEffect 0x145F3D0
+  kUserShowItemMemorialCubeEffect = 452,
+  // CUser::ShowItemAdditionalUnReleaseEffect 0x1461F40
+  kUserShowItemAdditionalUnReleaseEffect = 453,
+  // CUser::ShowItemAdditionalSlotExtendEffect 0x1462200
+  kUserShowItemAdditionalSlotExtendEffect = 454,
   // CUser::ShowItemFireWorksEffect 0x145EA30
   kUserShowItemFireWorksEffect = 455,
-  // sub_1461960 0x1461960
-  kUnknownUser456 = 456,
+  // CUser::ShowItemOptionChangeEffect 0x1461960
+  kUserShowItemOptionChangeEffect = 456,
   // CUser::OnRedCubeResult 0x1416290
   kUserRedCubeResult = 457,
-  // sub_145F9F0 0x145F9F0
-  kUnknownUser458 = 458,
-  // sub_1412CF0 0x1412CF0
-  kUnknownUser459 = 459,
-  // sub_1412D30 0x1412D30
-  kUnknownUser460 = 460,
-  // sub_146A9F0 0x146A9F0
-  kUnknownUser461 = 461,
+  // CUser::OnShowNebuliteEffect 0x145F9F0
+  kUserShowNebuliteEffect = 458,
+  // CUser::OnNebuliteFusionResult 0x1412CF0
+  kUserNebuliteFusionResult = 459,
+  // CUser::OnShowFusionEffect 0x1412D30
+  kUserShowFusionEffect = 460,
+  // CUser::OnHitByUser 0x146A9F0
+  kUserHitByUser = 461,
   // CUser::OnDotByUser 0x1460E40
   kUserDotByUser = 462,
   // sub_14179C0 0x14179C0
@@ -2319,16 +2320,16 @@ enum class Server : int32_t {
   kUserKishinShoukanBounds = 466,
   // CUser::OnFollowCharacter 0x1416410 (KMST 0x181C1E0)
   kUserFollowCharacter = 467,
-  // sub_141C6D0 0x141C6D0
-  kUnknownUser468 = 468,
-  // sub_1412E10 0x1412E10
-  kUnknownUser469 = 469,
-  // sub_141F2B0 0x141F2B0
-  kUnknownUser470 = 470,
+  // CUser::OnShowPQReward 0x141C6D0
+  kUserShowPQReward = 468,
+  // CUser::OnSetOneTimeAction 0x1412E10
+  kUserSetOneTimeAction = 469,
+  // CUser::OnMakingSkillResult 0x141F2B0
+  kUserMakingSkillResult = 470,
   // CUserPool::OnUserCommonPacket 0x155CF40
-  kUnknownUser471 = 471,
-  // sub_141A050 0x141A050
-  kUnknownUser472 = 472,
+  kUserMakingMeisterSkillEff = 471,
+  // CUser::OnGatherResult 0x141A050
+  kUserGatherResult = 472,
   // CUser::OnUserExplode 0x142CE10
   kUserExplode = 473,
   // CUser::OnUserHitByCounter 0x141CCA0
@@ -2337,28 +2338,28 @@ enum class Server : int32_t {
   kPyramidLethalAttack = 475,
   // CUser::OnMixerResult 0x1419F00
   kUserMixerResult = 476,
-  // sub_1462470 0x1462470
-  kUnknownUser477 = 477,
-  // sub_1444830 0x1444830
-  kUnknownUser478 = 478,
+  // CUser::OnWaitQueueReponse 0x1462470
+  kUserWaitQueueReponse = 477,
+  // CUser::OnCategoryEventNameTag 0x1444830
+  kUserCategoryEventNameTag = 478,
   // CUser::OnSetDamageSkin 0x1559230
   kUserSetDamageSkin = 479,
-  // sub_1413220 0x1413220
-  kUnknownUser480 = 480,
-  // sub_1411120 0x1411120
-  kUnknownUser481 = 481,
+  // CUser::OnSoulEffect 0x1413220
+  kUserSoulEffect = 480,
+  // CUser::OnSitResult 0x1411120
+  kUserSitResult = 481,
   // CUser::OnStarPlanetPointInfo 0x1444A00
   kUserStarPlanetPointInfo = 482,
   // CUser::OnStarPlanetAvatarLookSet 0x1470FE0
   kUserStarPlanetAvatarLookSet = 483,
   // CUser::OnTossedByMobSkill 0x14182A0
   kUserTossedByMobSkill = 484,
-  // sub_1410930 0x1410930
-  kUnknownUser485 = 485,
+  // CUser::OnSetTeam 0x1410930
+  kUserSetTeam = 485,
   // CField::OnPacket 0x7BAEC0
-  kUnknownField486 = 486,
-  // sub_141E330 0x141E330
-  kUnknownUser487 = 487,
+  kUnusedField486 = 486,
+  // CUser::OnShowPamsSongEffect 0x141E330
+  kUserShowPamsSongEffect = 487,
   // CUserLocal::OnPetActivated 0x14ca030
   kPetActivated = 488,
   // CUser::OnPetReinitialize 0x141f770
@@ -2381,40 +2382,40 @@ enum class Server : int32_t {
   kPetModified = 497,
   // CPet::OnActionCommand 0xBC7BD0
   kPetActionCommand = 498,
-  // sub_4CA9B0 0x4CA9B0
-  kUnknownUser503 = 503,
+  // CAndroid::OnMove 0x4CA9B0
+  kAndroidMove = 503,
   // CUser::OnAndroidPacket 0x1419B10
-  kUnknownUser504 = 504,
+  kAndroidActionSet = 504,
   // CUser::OnAndroidPacket 0x1419B10
-  kUnknownUser505 = 505,
-  // sub_8B0320 0x8B0320
-  kUnknownUser508 = 508,
-  // sub_8B0340 0x8B0340
-  kUnknownUser509 = 509,
-  // sub_8B4EB0 0x8B4EB0
-  kUnknownUser510 = 510,
-  // sub_8B68F0 0x8B68F0
-  kUnknownUser511 = 511,
-  // sub_738400 0x738400
-  kUnknown514 = 514,
-  // sub_73D680 0x73D680
-  kUnknown515 = 515,
-  // sub_73D950 0x73D950
-  kUnknown516 = 516,
-  // sub_73D5E0 0x73D5E0
-  kUnknown517 = 517,
+  kAndroidModified = 505,
+  // CFoxMan::OnMove 0x8B0320
+  kFoxManMove = 508,
+  // CFoxMan::OnExclResult 0x8B0340
+  kFoxManExclResult = 509,
+  // CFoxMan::OnShowChangeEffect 0x8B4EB0
+  kFoxManShowChangeEffect = 510,
+  // CFoxMan::OnModified 0x8B68F0
+  kFoxManModified = 511,
+  // CFamiliar::OnMove 0x738400
+  kFamiliarMove = 514,
+  // CFamiliar::OnHit 0x73D680
+  kFamiliarHit = 515,
+  // CFamiliar::OnAttack 0x73D950
+  kFamiliarAttack = 516,
+  // CFamiliar::OnRename 0x73D5E0
+  kFamiliarRename = 517,
   // CUser::OnSkillPetPacket 0x1418790
-  kUnknownUser521 = 521,
-  // sub_60BE00 0x60BE00
-  kUnknownUser522 = 522,
+  kSkillPetMove = 521,
+  // CSkillPet::OnAction 0x60BE00
+  kSkillPetAction = 522,
   // CUser::OnSkillPetPacket 0x1418790
-  kUnknownUser523 = 523,
+  kSkillPetState = 523,
   // CUserRemote::OnMove 0x1557FD0
   kUserMove = 529,
   // nullsub_37 0x1567590
-  kUnknownUser530 = 530,
-  // sub_C707A0 0xC707A0
-  kUnknown531 = 531,
+  kUserRemoteDummy = 530,
+  // CUserRemote::OnAttack 0x1577640
+  kUserMeleeAttack = 531,
   // CUserRemote::OnShootAttack 0x1569E20
   kUserShootAttack = 532,
   // sub_156E7C0 0x156E7C0
@@ -2491,14 +2492,14 @@ enum class Server : int32_t {
   kUserSetMoveGrenade = 568,
   // CUserRemote::OnSetCustomizeEffect 0x1572D30
   kUserSetCustomizeEffect = 569,
-  // sub_1570E70 0x1570E70
-  kUnknownUser570 = 570,
-  // sub_1567AB0 0x1567AB0
-  kUnknownUser571 = 571,
-  // sub_14303E0 0x14303E0
-  kUnknownUser572 = 572,
-  // sub_14635A0 0x14635A0
-  kUnknownUser574 = 574,
+  // CUserRemote::OnRuneStoneAction 0x1570E70
+  kRuneStoneActionAck = 570,
+  // CUserRemote::OnBeastTamerHawkTarget 0x1567AB0
+  kUserBeastTamerHawkTarget = 571,
+  // CUser_OnSetBasicEffAndDamageSkin 0x14303E0
+  kUserSetBasicEffAndDamageSkin = 572,
+  // CUser::OnRepeatSkillControl 0x14635A0
+  kUserRepeatSkillControl = 574,
   // CUserRemote::OnThrowGrenade 0x15684D0
   kUserThrowGrenade = 575,
   // CUser::OnEmotion 0x1419950
@@ -2509,18 +2510,18 @@ enum class Server : int32_t {
   kUserEffectLocal = 578,
   // CUserLocal::OnTeleport 0x14D60F0
   kUserTeleport = 579,
-  // sub_14ABCB0 0x14ABCB0
-  kUnknownUser581 = 581,
-  // sub_1499150 0x1499150
-  kUnknownUser582 = 582,
-  // sub_14C8270 0x14C8270
-  kUnknownUser583 = 583,
-  // sub_1499190 0x1499190
-  kUnknownUser584 = 584,
-  // sub_148CAB0 0x148CAB0
-  kUnknownUser585 = 585,
-  // sub_148CB10 0x148CB10
-  kUnknownUser586 = 586,
+  // ?OnMesoGive_Succeeded@CUserLocal@@IAEXAAVCInPacket@@@Z 0x14ABCB0
+  kMesoGiveSucceeded = 581,
+  // ?OnMesoGive_Failed@CUserLocal@@IAEXAAVCInPacket@@@Z 0x1499150
+  kMesoGiveFailed = 582,
+  // CUserLocal::OnOpenMesoSackSuccess 0x14C8270
+  kOpenMesoSackSuccess = 583,
+  // CUserLocal::OnOpenMesoSackFail 0x1499190
+  kOpenMesoSackFail = 584,
+  // CUserLocal::OnFadeInOut 0x148CAB0
+  kUserFadeInOut = 585,
+  // CUserLocal::OnFadeOut 0x148CB10
+  kUserFadeOut = 586,
   // CUserLocal::OnQuestResult 0x14C83C0
   kUserQuestResult = 587,
   // CUserLocal::OnNotifyHPDecByField 0x14D61B0
@@ -2529,12 +2530,12 @@ enum class Server : int32_t {
   kUserPetSkillChanged = 589,
   // CUserLocal::OnBalloonMsg 0x14C3F50
   kUserBalloonMsg = 590,
-  // sub_14ADD40 0x14ADD40
-  kUnknownUser591 = 591,
-  // sub_14ADDF0 0x14ADDF0
-  kUnknownUser592 = 592,
-  // sub_14CBBB0 0x14CBBB0
-  kUnknownUser593 = 593,
+  // CUserLocal::OnPlayEventSound 0x14ADD40
+  kPlayEventSound = 591,
+  // CUserLocal::OnPlayMinigameSound 0x14ADDF0
+  kPlayMinigameSound = 592,
+  // CUserLocal::OnMakerResult 0x14CBBB0
+  kUserMakerResult = 593,
   // CUserLocal::OnOpenClassCompetitionPage 0x148B8A0
   kUserOpenClassCompetitionPage = 595,
   // CUserLocal::OnOpenUI 0x148B910
@@ -2543,10 +2544,10 @@ enum class Server : int32_t {
   kUserCloseUI = 597,
   // CUserLocal::OnOpenUIWithOption 0x14D6660
   kUserOpenUIWithOption = 598,
-  // sub_148B810 0x148B810
-  kUnknownUser599 = 599,
-  // sub_1504C60 0x1504C60
-  kUnknownUser600 = 600,
+  // ?OnSetDirectionMode@CUserLocal 0x148B810
+  kSetDirectionMode = 599,
+  // ?OnSetInGameDirectionMode@CUserLocal 0x1504C60
+  kSetInGameDirectionMode = 600,
   // CUserLocal::OnSetStandAloneMode 0x148B870
   kSetStandAloneMode = 601,
   // CUserLocal::OnHireTutor 0x14A2DC0
@@ -2579,39 +2580,39 @@ enum class Server : int32_t {
   kUserSetUtilDlg = 615,
   // CUserLocal::OnBuffzoneEffect 0x14A7760
   kUserBuffzoneEffect = 616,
-  // sub_148CA50 0x148CA50
-  kUnknownUser617 = 617,
-  // sub_1504F80 0x1504F80
-  kUnknownUser618 = 618,
-  // sub_14D6B40 0x14D6B40
-  kUnknownUser619 = 619,
-  // sub_140DB60 0x140DB60
-  kUnknownUser620 = 620,
-  // sub_14AEBC0 0x14AEBC0
-  kUnknownUser621 = 621,
-  // sub_1486DF0 0x1486DF0
-  kUnknownUser622 = 622,
+  // CUserLocal::OnTryMigrateCashShopWithItem 0x148CA50
+  kTryMigrateCashShopWithItem = 617,
+  // CUserLocal::OnTimeBombAttack 0x1504F80
+  kUserTimeBombAttack = 618,
+  // CUserLocal::OnExplosionAttack 0x14D6B40
+  kUserExplosionAttack = 619,
+  // CUserLocal::OnPassiveMove 0x140DB60
+  kUserPassiveMove = 620,
+  // CUserLocal::OnFollowCharacterFailed 0x14AEBC0
+  kUserFollowCharacterFailed = 621,
+  // CUserLocal::OnRequestExJablin 0x1486DF0
+  kUserRequestExJablin = 622,
   // sub_149F620 0x149F620
   // CUserLocal::OnLevelEventResetItemOffer 0x149F620
   kLevelEventResetItemOffer = 623,
-  // sub_149EB80 0x149EB80
-  kUnknownUser624 = 624,
-  // sub_14CD4C0 0x14CD4C0
-  kUnknownUser625 = 625,
-  // sub_1494630 0x1494630
-  kUnknownUser626 = 626,
-  // sub_1494800 0x1494800
-  kUnknownUser627 = 627,
-  // sub_14CE2E0 0x14CE2E0
-  kUnknownUser628 = 628,
-  // sub_14CE5B0 0x14CE5B0
-  kUnknownUser629 = 629,
-  // sub_14CE650 0x14CE650
-  kUnknownUser630 = 630,
-  // sub_14CE6D0 0x14CE6D0
-  kUnknownUser631 = 631,
-  // sub_14A01F0 0x14A01F0
-  kUnknownUser632 = 632,
+  // CUserLocal::OnWorldMapSearchResult 0x149EB80
+  kWorldMapSearchResult = 624,
+  // CUserLocal::OnQuestMessengerResult 0x14CD4C0
+  kQuestMessengerResult = 625,
+  // CUserLocal::OnMountPassengerOn 0x1494630
+  kUserMountPassengerOn = 626,
+  // CUserLocal::OnMountPassengerOff 0x1494800
+  kUserMountPassengerOff = 627,
+  // CUserLocal::OnMountRideRequest 0x14CE2E0
+  kUserMountRideRequest = 628,
+  // CUserLocal::OnMountRideResult 0x14CE5B0
+  kUserMountRideResult = 629,
+  // CUserLocal::OnMountRideFailed 0x14CE650
+  kUserMountRideFailed = 630,
+  // CUserLocal::OnFamiliarRegisterResult 0x14CE6D0
+  kFamiliarRegisterResult = 631,
+  // CUserLocal::OnFamiliarInvalidName 0x14A01F0
+  kFamiliarInvalidName = 632,
   // CUserLocal::OnCreateNewCharacterResult_PremiumAdventurer 0x1488720
   kCreateNewCharacterResultPremiumAdventurer = 633,
   // CUserLocal::OnCreateJumpstartCharacterResult 0x1489330
@@ -2778,8 +2779,8 @@ enum class Server : int32_t {
   kGetNpcCurrentAction = 714,
   // CUserLocal::OnCameraRotation 0x148E9E0
   kCameraRotation = 715,
-  // sub_14B6690 0x14B6690
-  kUnknownUser716 = 716,
+  // CUserLocal::OnCameraSwitch 0x14B6690
+  kCameraSwitch = 716,
   // CUserLocal::OnUserSetFieldFloating 0x149E630
   kUserSetFieldFloating = 717,
   // CUserLocal::OnAddPopupSay 0x14B5310
@@ -2796,46 +2797,46 @@ enum class Server : int32_t {
   kUserBonusAttackRequest = 723,
   // CUserLocal::OnJaguarActive 0x14940A0
   kJaguarActive = 724,
-  // sub_1489090 0x1489090
-  kUnknownUser725 = 725,
-  // sub_14B5450 0x14B5450
-  kUnknownUser726 = 726,
-  // sub_14892D0 0x14892D0
-  kUnknownUser727 = 727,
-  // sub_14B55D0 0x14B55D0
-  kUnknownUser728 = 728,
-  // sub_14892F0 0x14892F0
-  kUnknownUser729 = 729,
-  // sub_14303E0 0x14303E0
-  kUnknownUser730 = 730,
-  // sub_14A4540 0x14A4540
-  kUnknownUser731 = 731,
-  // sub_14A4590 0x14A4590
-  kUnknownUser732 = 732,
-  // sub_14A45E0 0x14A45E0
-  kUnknownUser733 = 733,
-  // sub_1544910 0x1544910
-  kUnknownUser734 = 734,
-  // sub_148CC40 0x148CC40
-  kUnknownUser735 = 735,
-  // sub_14C4E00 0x14C4E00
-  kUnknownUser736 = 736,
-  // sub_14AA1A0 0x14AA1A0
-  kUnknownUser737 = 737,
+  // CUserLocal::OnCloseUniqueModelessResult 0x1489090
+  kCloseUniqueModelessResult = 725,
+  // CUserLocal::OnLevelUpPresentGiftResult 0x14B5450
+  kLevelUpPresentGiftResult = 726,
+  // CUserLocal::OnLevelUpPresentReset 0x14892D0
+  kLevelUpPresentReset = 727,
+  // CUserLocal::OnLevelUpPresentCoinUpdate 0x14B55D0
+  kLevelUpPresentCoinUpdate = 728,
+  // CUserLocal::OnDKTransformSkillSlotResult 0x14892F0
+  kDKTransformSkillSlotResult = 729,
+  // CUser_OnSetBasicEffAndDamageSkin 0x14303E0
+  kUserSetBasicEffAndDamageSkinLocal = 730,
+  // CUserLocal::OnCameraMoveToPosition 0x14A4540
+  kCameraMoveToPosition = 731,
+  // CUserLocal::OnCameraMoveToNpc 0x14A4590
+  kCameraMoveToNpc = 732,
+  // CUserLocal::OnCameraReturn 0x14A45E0
+  kCameraReturn = 733,
+  // CUserLocal::OnSoulBombAttack 0x1544910
+  kUserSoulBombAttack = 734,
+  // CUserLocal::OnStartNavigation 0x148CC40
+  kUserStartNavigation = 735,
+  // CUserLocal::OnDelayedEvent 0x14C4E00
+  kUserDelayedEvent = 736,
+  // CUserLocal::OnWorldMapHighlightFieldResult 0x14AA1A0
+  kWorldMapHighlightFieldResult = 737,
   // sub_140F9D0 0x140F9D0: replaces RedLeafFriendshipInfo
   kUserRedLeafFriendshipInfo = 738,
   // sub_1411170 0x1411170: character id and RedLeafFriendshipInfo
   kUserRedLeafFriendshipPointResult = 739,
-  // sub_1412E60 0x1412E60
-  kUnknownUser740 = 740,
-  // sub_141F830 0x141F830
-  kUnknownUser741 = 741,
+  // CUser::OnReactionEmotion 0x1412E60
+  kUserReactionEmotion = 740,
+  // CUserLocal::OnMapleRally 0x141F830
+  kMapleRally = 741,
   // PacketDispatcher_OnPacket 0x784C30
-  kUnknownUser742 = 742,
-  // sub_14B5B20 0x14B5B20
-  kUnknownUser743 = 743,
-  // sub_14B5E20 0x14B5E20
-  kUnknownUser744 = 744,
+  kBeautyAlbumResult = 742,
+  // CUserLocal::OnForcedJump 0x14B5B20
+  kUserForcedJump = 743,
+  // CUserLocal::OnGatherToolRequestResult 0x14B5E20
+  kGatherToolRequestResult = 744,
   // CUserLocal::OnSkillCooltimeSet 0x1499F20
   kSkillCooltimeSet = 745,
   // CSummonedPool::OnCreated 0xD67910
@@ -2904,8 +2905,8 @@ enum class Server : int32_t {
   kMobSpeaking = 780,
   // CMob::OnMobMessaging 0xAE1B80
   kMobMessaging = 781,
-  // sub_AAEA00 0xAAEA00
-  kUnknownMob782 = 782,
+  // CMob::OnSetAttackPermit 0xAAEA00
+  kMobSetAttackPermit = 782,
   // CMob::OnMobSkillDelay 0xAD8DB0
   kMobSkillDelay = 783,
   // CMob::OnEscortFullPath 0xAB4A30
@@ -3091,28 +3092,28 @@ enum class Server : int32_t {
   kMCarnivalUpdateRankInfo = 877,
   // CField_Witchtower::OnScoreUpdate 0x876D80
   kWitchtowerScore = 882,
-  // sub_7AE670 0x7AE670
-  kUnknownField884 = 884,
-  // sub_7B1520 0x7B1520
-  kUnknownField885 = 885,
+  // CField::OnZakumTimer2 0x7AE670
+  kZakumTimer2 = 884,
+  // CField::OnZakumTimer3 0x7B1520
+  kZakumTimer3 = 885,
   // CField_Defense::OnSetWave 0x7E78E0
   kDefenseWave = 899,
   // CField_Defense::OnSetLife 0x7E7900
   kDefenseLife = 900,
   // CField_Defense::OnSetPoint 0x7E7920
   kDefensePoint = 901,
-  // sub_7E8FB0 0x7E8FB0
-  kUnknown902 = 902,
+  // CField_Defense::OnPacket 0x7E8FB0
+  kDefenseScoreRank = 902,
   // CField_Defense::OnResult 0x7E8500
   kResult = 903,
-  // sub_8352A0 0x8352A0
-  kUnknown904 = 904,
-  // sub_83DA90 0x83DA90
-  kUnknown905 = 905,
-  // sub_8357D0 0x8357D0
-  kUnknown906 = 906,
-  // sub_8352A0 0x8352A0
-  kUnknown907 = 907,
+  // CField_RandomDrop::OnPacket 0x8352A0
+  kRandomDropPicked = 904,
+  // CField_FlyingKiteDrop::OnPacket 0x83DA90
+  kBroadCastRandomDropPicked = 905,
+  // CField_FlyingKiteDrop::OnSetPhase 0x8357D0
+  kBroadCastRandomDropPhase = 906,
+  // CField_RandomDrop::OnPacket 0x8352A0
+  kRandomDropResult = 907,
   // CField_FlyingKiteDrop::OnPointEffect 0x83D7D0
   kPointEffect = 908,
   // CField_PvPHardCore::OnMigrate 0x830CF0
@@ -3285,7 +3286,7 @@ enum class Server : int32_t {
   kSPRpsGameLeaveAck = 1027,
   // CField_StarPlanetRps::OnGameResult 0x8631E0
   kSPRpsGameResult = 1028,
-  kUnknown1037 = 1037,
+  kBeginFieldState = 1037,
   // CFieldState_HundredBingo::OnHostNumber 0x8915F0
   kStarPlanetHBingoHostNumber = 1038,
   // CFieldState_HundredBingo::OnAddRank 0x894900
@@ -3326,11 +3327,15 @@ enum class Server : int32_t {
   kStarPlanetGroupDanceNpcAction = 1056,
   // CFieldState_GroupDance::OnSelectEffect 0x885740
   kStarPlanetGroupDanceSelectEffect = 1057,
-  kUnknown1058 = 1058,
+  kEndFieldState = 1058,
   // CField::OnZakumTimer 0x7AE4D0
   kZakumTimer = 1059,
   // CScriptMan::OnPacket 0xC4B810 -> CScriptMan::OnScriptMessage 0xC4B230
   kScriptMessage = 1060,
+  // CField::OnPacket 0x7BB63F -> CShopDlg::OnPacket 0xC64EA0 case 1061
+  kOpenShopDlg = 1061,
+  // CShopDlg::OnPacket 0xC64EA0 case 1062
+  kShopResult = 1062,
   // CField::OnFieldRangeLoading 0x79D8B0
   kFieldRangeLoadingStart = 1071,
   // CField::OnFieldRangeLoading 0x79D8B0
@@ -3393,10 +3398,10 @@ enum class Server : int32_t {
   kCashShopGachaponStampResult = 1121,
   // CCashShop::OnFreeItemClaimOffer 0x5DEA50
   kCashShopFreeItemClaimOffer = 1122,
-  // sub_5DE370 0x5DE370
-  kUnknownCash1123 = 1123,
-  // sub_5DE370 0x5DE370
-  kUnknownCash1124 = 1124,
+  // CCashShop::OnCashItemGachaponResult 0x5DE370
+  kCashShopCashItemGachaponResult = 1123,
+  // CCashShop::OnCashItemGachaponResult 0x5DE370
+  kCashShopCashGachaponOpenResult = 1124,
   // CCashShop::OnPotionPotUpdate 0x5D7FF0
   kCashShopPotionPotUpdate = 1125,
   // CCashShop::OnAccountLimitCountIncrement 0x5D9620
@@ -3409,8 +3414,8 @@ enum class Server : int32_t {
   kCashShopBlackFridayCoinResult = 1135,
   // CCashShop::OnItemStockInfo 0x5DF120
   kCashShopItemStockInfo = 1136,
-  // sub_5E36D0 0x5E36D0
-  kUnknownCash1137 = 1137,
+  // CCashShop::OnItemListInfo 0x5E36D0
+  kCashShopItemListInfo = 1137,
   // CEventGroupMan::OnInvitationInfo 0x724660
   kEventGroupInvitationInfo = 1154,
   // CEventGroupMan::OnInvitation 0x724780
@@ -3451,11 +3456,20 @@ enum class Server : int32_t {
   kMapleTVClearMessage = 1184,
   // CMapleTVMan_OnSendMessageResult 0xA3DFE0
   kMapleTVSendMessageResult = 1185,
-  kUnknown1195 = 1195,
+  // CITC::OnChargeParamResult 0x904590
+  kITCChargeParamResult = 1188,
+  // CITC::OnQueryCashResult 0x904610
+  kITCQueryCashResult = 1189,
+  // CITC::OnNormalItemResult 0x905C40
+  kITCNormalItemResult = 1190,
+  // CUIEgoEquip::OnPacket 0xE9B6A0
+  kBeginGoldHammer = 1195,
   // CUIEgoEquip::OnHammerResult 0xE99470
   kGoldHammerResult = 1196,
-  kUnknown1197 = 1197,
-  kUnknown1198 = 1198,
+  // CUIEgoEquip::OnPacket 0xE9B6A0
+  kEndGoldHammer = 1197,
+  // CUIEgoEquip::OnPacket 0xE9B6A0
+  kBeginEgoEquip = 1198,
   // CUIEgoEquip::OnComplteGaugePacket 0xE9B650
   kEgoEquipGaugeCompleteReturn = 1199,
   // CUIEgoEquip::OnCreateUpgradeItemCostInfo 0xE97530
@@ -3464,12 +3478,16 @@ enum class Server : int32_t {
   kEgoEquipCheckUpgradeItemResult = 1201,
   // CUIEgoEquip::OnItemUpgradeEffect 0xE97EC0
   kEgoEquipItemUpgradeEffect = 1202,
-  kUnknown1203 = 1203,
+  // CUIEgoEquip::OnPacket 0xE9B6A0
+  kEndEgoEquip = 1203,
   // CField::OnInheritance 0x7886A0
-  kUnknownField1205 = 1205,
-  kUnknown1208 = 1208,
-  kUnknown1209 = 1209,
-  kUnknown1210 = 1210,
+  kInheritanceInfo = 1205,
+  // CUIMirrorReading::OnPacket 0x13251D0
+  kBeginMirrorReading = 1208,
+  // CUIMirrorReading::OnPacket 0x13251D0
+  kMirrorReadingSelectBookResult = 1209,
+  // CUIMirrorReading::OnPacket 0x13251D0
+  kEndMirrorReading = 1210,
   // CFieldAttackObjPool::OnObjCreatePacket 0x87C790
   kObjCreatePacket = 1211,
   // CFieldAttackObjPool::OnObjRemovePacketByKey 0x87C4B0
@@ -3488,10 +3506,12 @@ enum class Server : int32_t {
   kFieldAttackObjPushAct = 1219,
   // CFieldAttackObjPool::OnAllObjInfoPacket 0x87C940
   kFieldAttackObjSendAll = 1221,
-  kUnknown1222 = 1222,
+  // CUIEgoEquip::OnPacket 0xE9B6A0
+  kBeginEgoEquipSocket = 1222,
   // CUIEgoEquip::OnSocketAddResult 0xE996E0
   kEgoEquipSocketAddResult = 1223,
-  kUnknown1224 = 1224,
+  // CUIEgoEquip::OnPacket 0xE9B6A0
+  kEndEgoEquipSocket = 1224,
   // CBattleRecordMan::OnDotDamageInfo 0x5871D0
   kBattleRecordDotDamageInfo = 1226,
   // CBattleRecordMan::OnKillDamageInfo 0x5873F0
@@ -3637,7 +3657,7 @@ enum class Server : int32_t {
   // CField_GiantBoss::OnPortalOpen 0x7F5520
   kGiantBossPortalOpen = 1319,
   // PacketDispatcher_OnPacket 0x784C30
-  kUnknownField1320 = 1320,
+  kFieldInterClientResponse = 1320,
   // CField::OnCosmosKnockoutRefresh 0x782AD0
   kCosmosKnockoutRefresh = 1321,
 };

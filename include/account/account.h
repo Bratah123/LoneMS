@@ -17,6 +17,9 @@ inline constexpr uint8_t kGradeCodeAdmin = 0x01;
 // nSubGradeCode bit 0x100, the tester flag CheckPasswordResult 0x9DD2B0 sends
 inline constexpr uint32_t kSubGradeCodeTester = 0x100;
 
+using db::CashBalance;
+using db::CashCurrency;
+
 class Account {
  public:
   explicit Account(const db::Account& row);
@@ -43,6 +46,13 @@ class Account {
   [[nodiscard]] int32_t nx_credit() const { return nx_credit_; }
   [[nodiscard]] int32_t nx_prepaid() const { return nx_prepaid_; }
   [[nodiscard]] int32_t maple_point() const { return maple_point_; }
+  [[nodiscard]] int32_t reward_point() const { return reward_point_; }
+  [[nodiscard]] CashBalance cash_balance() const {
+    return CashBalance{.nx_credit = nx_credit_,
+                       .maple_point = maple_point_,
+                       .reward_point = reward_point_,
+                       .nx_prepaid = nx_prepaid_};
+  }
   [[nodiscard]] uint8_t block_reason() const { return block_reason_; }
   [[nodiscard]] int64_t block_expire() const { return block_expire_; }
   [[nodiscard]] uint8_t chat_block_reason() const { return chat_block_reason_; }
@@ -50,6 +60,7 @@ class Account {
   [[nodiscard]] int64_t last_login_at() const { return last_login_at_; }
   [[nodiscard]] int64_t last_logout_at() const { return last_logout_at_; }
   [[nodiscard]] int64_t created_at() const { return created_at_; }
+  [[nodiscard]] uint8_t trunk_slot_count() const { return trunk_slot_count_; }
 
   [[nodiscard]] bool has_gender() const { return gender_ != kGenderUnset; }
   [[nodiscard]] bool has_pin() const { return !pin_hash_.empty(); }
@@ -70,6 +81,13 @@ class Account {
   void set_gender(uint8_t gender) { gender_ = gender; }
   void set_pin_hash(std::string pin_hash) { pin_hash_ = std::move(pin_hash); }
   void set_pic_hash(std::string pic_hash) { pic_hash_ = std::move(pic_hash); }
+  // Only from a committed database balance
+  void set_cash_balance(const CashBalance& balance) {
+    nx_credit_ = balance.nx_credit;
+    maple_point_ = balance.maple_point;
+    reward_point_ = balance.reward_point;
+    nx_prepaid_ = balance.nx_prepaid;
+  }
 
  private:
   uint32_t id_;
@@ -92,6 +110,7 @@ class Account {
   int32_t nx_credit_;
   int32_t nx_prepaid_;
   int32_t maple_point_;
+  int32_t reward_point_;
   uint8_t block_reason_;
   int64_t block_expire_;
   uint8_t chat_block_reason_;
@@ -99,6 +118,7 @@ class Account {
   int64_t last_login_at_;
   int64_t last_logout_at_;
   int64_t created_at_;
+  uint8_t trunk_slot_count_;
 };
 
 }  // namespace lonems::account

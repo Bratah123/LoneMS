@@ -5,10 +5,12 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <expected>
 #include <memory>
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -17,8 +19,15 @@
 #include "client/client_identity.h"
 #include "game/character/character_data.h"
 #include "game/chat/chat.h"
+#include "game/inventory/inventory_change.h"
+#include "game/inventory/item_sn_allocator.h"
+#include "game/item/item_slot.h"
+#include "game/quest/quest_act.h"
+#include "game/reward_box/reward_box.h"
+#include "game/shop/shop.h"
 #include "game/stat/secondary_stat.h"
 #include "net/client_socket.h"
+#include "net/packets/wvs_context/message_packet.h"
 #include "script/conversation.h"
 #include "user/active_look.h"
 #include "user/key_mapped/key_mapped_data.h"
@@ -39,6 +48,8 @@ enum class UserState : uint8_t {
   kInTransit,
   kMigrated,
   kDetached,
+  // In the cash shop: no field, the CashShopServer owns the user
+  kInCashShop,
 };
 
 struct FieldPosition {
@@ -158,6 +169,41 @@ struct RemoteUserState {
   int32_t unknown_bb40 = 0;
 };
 
+struct ItemDelta {
+  int32_t item_id = 0;
+  int32_t count = 0;
+};
+
+// Who asked for a quest act and how
+struct QuestRequest {
+  int32_t npc_template_id = 0;
+  // CP 253 mode 2 last u32, the chosen prop -1 reward
+  int32_t selection = -1;
+  // Scripts skip the demand check, never the act check
+  bool force = false;
+};
+
+enum class QuestActResult : uint8_t {
+  kDone,
+  kDemandFailed,
+  kActFailed,
+};
+
+struct QuestActOutcome {
+  QuestActResult result = QuestActResult::kDemandFailed;
+  // Act.img transferField and portalName, for the caller to warp
+  int32_t transfer_field = 0;
+  std::string_view portal_name;
+};
+
+// An open CShopDlg: the snapshot keeps the slot indices it was shown
+struct OpenShopSession {
+  std::shared_ptr<const game::shop::ShopInfo> snapshot;
+  const game::shop::NpcShop* shop = nullptr;
+  int32_t npc_template_id = 0;
+  std::optional<uint32_t> npc_object_id;
+};
+
 // CalcDamage::SetSeed takes three seeds from SetField
 inline constexpr size_t kDamageSeedCount = 3;
 using DamageSeeds = std::array<uint32_t, kDamageSeedCount>;
@@ -177,6 +223,7 @@ class User : public std::enable_shared_from_this<User> {
   [[nodiscard]] uint32_t account_id() const { return account_.id(); }
   [[nodiscard]] uint32_t character_id() const { return character_id_; }
   [[nodiscard]] const account::Account& account() const { return account_; }
+  [[nodiscard]] account::Account& mutable_account() { return account_; }
 
   [[nodiscard]] UserState state() const { return state_; }
   void set_state(UserState state) { state_ = state; }
@@ -323,6 +370,11 @@ class User : public std::enable_shared_from_this<User> {
   [[nodiscard]] bool IncMoney(int64_t delta, bool show_message);
   // Levels up while the EXP reaches get_next_level_exp. EXP never goes below 0
   [[nodiscard]] bool IncExp(int64_t delta, bool show_message);
+  // The same, with the message's EXP line set from delta
+  [[nodiscard]] bool IncExp(
+      int64_t delta, const net::packets::message::IncExpMessage& message);
+  // Trait EXP (cs::kCharismaExp to kCharmExp), kept within the level table
+  [[nodiscard]] bool IncTraitExp(uint64_t flag, int32_t delta);
   [[nodiscard]] bool IncPop(int32_t delta, bool show_message);
   // HP and MP stop at 0 and at the maximum
   void IncHp(int32_t delta);
@@ -348,20 +400,123 @@ class User : public std::enable_shared_from_this<User> {
   void OnStatChangeRequest(int32_t hp, int32_t mp, uint8_t option,
                            std::chrono::steady_clock::time_point now);
 
-  // CP 253 start and complete. Both check the demand and answer the client
-  void StartQuest(const wz::QuestTemplate& quest, int32_t npc_template_id,
-                  int64_t now);
-  void CompleteQuest(const wz::QuestTemplate& quest, int32_t npc_template_id,
-                     int64_t now);
-  void ResignQuest(const wz::QuestTemplate& quest);
+  // CP 253 and the quest bindings. Each answers the client itself
+  [[nodiscard]] QuestActOutcome StartQuest(const wz::QuestTemplate& quest,
+                                           const QuestRequest& request,
+                                           int64_t now);
+  [[nodiscard]] QuestActOutcome CompleteQuest(const wz::QuestTemplate& quest,
+                                              const QuestRequest& request,
+                                              int64_t now);
+  [[nodiscard]] bool ResignQuest(const wz::QuestTemplate& quest);
+  // QuestEx key=value, sent to the client as LP 58 type 12
+  void SetQuestEx(uint16_t quest_id, std::string_view key,
+                  std::string_view value);
+  // A quest's perform record value, sent as LP 58 type 1 state 1
+  void SetQuestRecord(uint16_t quest_id, std::string_view value);
+  // Advances the kill count of every started quest that counts the mob
+  void OnMobKilled(int32_t mob_id, int32_t count);
 
+  // Sets the allocator new items take their serial numbers from
+  void set_item_sn_allocator(game::inventory::ItemSnAllocator* allocator) {
+    item_sn_allocator_ = allocator;
+  }
+  [[nodiscard]] size_t available_item_sns() const;
+  // The only inventory writer, one LP 42. An added equip of placed's id is it
+  void ApplyInventoryChange(const game::inventory::InventoryChange& change,
+                            bool excl_request_sent,
+                            const game::item::ItemSlot* placed = nullptr);
+  // CP 669: where a picked up item would go, nothing changed yet
+  [[nodiscard]] std::expected<game::inventory::InventoryChange,
+                              game::inventory::InventoryError>
+  PlanPickUp(const game::item::ItemSlot& item) const;
+  // Applies a PlanPickUp the field kept, then LP 58 and the unlock
+  void ApplyPickUp(const game::inventory::InventoryChange& change,
+                   const game::item::ItemSlot& item);
+  // False when the mesos do not fit, with nothing changed
+  [[nodiscard]] bool PickUpMoney(int32_t amount);
+  // Unlocks the client, with the LP 58 refusal line when one is given
+  void RefusePickUp(
+      std::optional<net::packets::message::DropPickUpMessageType> message);
+  // Plans and applies item gains (count > 0) and losses as one change
+  [[nodiscard]] std::optional<game::inventory::InventoryError> ExchangeItems(
+      std::span<const ItemDelta> items, int64_t money, bool show_effect);
+  [[nodiscard]] std::optional<game::inventory::InventoryError> CanExchangeItems(
+      std::span<const ItemDelta> items) const;
+  // CP 160 potions. Every refusal still answers LP 42 with byte 1
+  void OnStatChangeItemUseRequest(int16_t position, int32_t item_id,
+                                  std::chrono::steady_clock::time_point now);
+  // CP 155 move, merge, swap, equip or unequip, always answered
+  void OnChangeSlotPositionRequest(
+      const game::inventory::ChangeSlotPositionRequest& request,
+      std::chrono::steady_clock::time_point now);
+
+  // Locker moves the client applies itself, so no LP 42. Returns the new SN
+  [[nodiscard]] std::optional<int64_t> PlaceCashItem(
+      game::inventory::InventoryType tab, int16_t position,
+      game::item::ItemSlot item);
+  [[nodiscard]] std::optional<game::inventory::InventoryItem> TakeCashItem(
+      game::inventory::InventoryType tab, int64_t cash_item_sn);
+  void RestoreCashItem(game::inventory::InventoryType tab,
+                       game::inventory::InventoryItem item);
+  // A unique serial number for a row written before the reply, such as a charge
+  [[nodiscard]] std::optional<int64_t> TakeSerialNumber();
   // Moves the character out for a save or a migration ticket
   [[nodiscard]] std::unique_ptr<game::character::CharacterData>
   ReleaseCharacterData();
 
+  // NPC shop (CShopDlg). The session keeps the snapshot it opened with
+  [[nodiscard]] const std::optional<OpenShopSession>& open_shop() const {
+    return open_shop_;
+  }
+  // The last NPC object CP 134 talked to, for a script's npc:openShop
+  [[nodiscard]] uint32_t selected_npc_object_id() const {
+    return selected_npc_object_id_;
+  }
+  void set_selected_npc_object_id(const uint32_t object_id) {
+    selected_npc_object_id_ = object_id;
+  }
+  // Sends LP 1061. False when a shop is already open (the client would
+  // disconnect on a second CUniqueModeless)
+  [[nodiscard]] bool OpenShop(
+      std::shared_ptr<const game::shop::ShopInfo> snapshot,
+      const game::shop::NpcShop& shop, int32_t npc_template_id,
+      std::optional<uint32_t> npc_object_id);
+  // CP 137 modes 0-2. Each answers exactly one LP 1062
+  void ShopBuy(const game::shop::ShopBuyRequest& request);
+  void ShopSell(const game::shop::ShopSellRequest& request);
+  void ShopRecharge(int16_t position);
+  // CP 137 mode 3, answered with nothing
+  void CloseShop() { open_shop_.reset(); }
+
+  // The CWvsContext+31840 reward box list, loaded on entering a channel
+  [[nodiscard]] const game::reward_box::RewardBox& reward_box() const {
+    return reward_box_;
+  }
+  [[nodiscard]] game::reward_box::RewardBox& mutable_reward_box() {
+    return reward_box_;
+  }
+
  private:
+  [[nodiscard]] std::optional<game::shop::ShopRefusal> CheckShopSession() const;
+  void RefuseShopRequest(std::string_view mode,
+                         const game::shop::ShopRefusal& refusal);
+  void RecordShopBuyLimit(int32_t npc_template_id,
+                          const game::shop::ShopItem& item, uint16_t count,
+                          int64_t now);
+  void ResetExpiredBuyLimits(const game::shop::NpcShop& shop,
+                             int32_t npc_template_id, int64_t now);
+
   void AdvanceFieldKey();
   void DropUnusedBeastTamerLayouts();
+  [[nodiscard]] bool IncExp(
+      int64_t delta,
+      const std::optional<net::packets::message::IncExpMessage>& message);
+  void ApplyQuestAct(const wz::QuestTemplate& quest,
+                     const game::quest::QuestActPlan& plan, bool start,
+                     const QuestRequest& request, int64_t now);
+  void RefuseQuestAct(const wz::QuestTemplate& quest,
+                      game::quest::QuestActError error, bool start);
+  void SendItemEffect(std::span<const game::quest::QuestActItemDelta> items);
 
   std::shared_ptr<net::ClientSocket> socket_;
   uint64_t session_;
@@ -401,10 +556,17 @@ class User : public std::enable_shared_from_this<User> {
   std::chrono::steady_clock::time_point last_emotion_change_;
   std::chrono::steady_clock::time_point last_damage_skin_change_;
   std::chrono::steady_clock::time_point last_transfer_channel_request_;
+  std::chrono::steady_clock::time_point last_stat_change_item_use_;
+  std::chrono::steady_clock::time_point last_change_slot_position_;
+  std::chrono::steady_clock::time_point last_consume_item_use_;
   game::chat::ChatHelper chat_helper_;
   // CConfig m_option.bGameOpt_Party, reported by CP 324 after SetField
   bool party_invitable_ = false;
   std::optional<PassiveSkillInfoUpdate> passive_skill_info_update_;
+  game::inventory::ItemSnAllocator* item_sn_allocator_ = nullptr;
+  std::optional<OpenShopSession> open_shop_;
+  game::reward_box::RewardBox reward_box_;
+  uint32_t selected_npc_object_id_ = 0;
 };
 
 }  // namespace lonems::user

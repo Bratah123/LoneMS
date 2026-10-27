@@ -1,0 +1,73 @@
+#include "net/packets/wvs_context/inventory_packet.h"
+
+#include <cstdint>
+
+#include "game/character/character_data.h"
+#include "game/inventory/inventory.h"
+#include "game/inventory/inventory_change.h"
+#include "game/item/item_slot.h"
+#include "net/opcodes.h"
+#include "net/packet.h"
+#include "util/log.h"
+
+namespace lonems::net::packets::wvs_context {
+
+namespace {
+
+using game::inventory::InventoryOperationType;
+
+// 0x1708820 byte 3, read once. Only id / 10000 == 223 removals use it
+constexpr uint8_t kUnknownInventoryOperationFlag = 0;
+// 0x1708820 trailer -> CUserLocal::SetSecondaryStatChangedPoint, not traced
+constexpr uint8_t kUnknownSecondaryStatChangedPoint = 0;
+
+}  // namespace
+
+OutPacket InventoryOperation(const game::inventory::InventoryChange& change,
+                             const game::character::CharacterData& character,
+                             const bool excl_request_sent) {
+  OutPacket packet(opcode::Server::kInventoryOperation);
+  packet.Encode1(excl_request_sent ? 1 : 0);
+  packet.Encode1(static_cast<uint8_t>(change.operations().size()));
+  packet.Encode1(kUnknownInventoryOperationFlag);
+  for (const game::inventory::InventoryOperation& operation :
+       change.operations()) {
+    packet.Encode1(static_cast<uint8_t>(operation.type));
+    packet.Encode1(static_cast<uint8_t>(operation.tab));
+    packet.Encode2(static_cast<uint16_t>(operation.position));
+    switch (operation.type) {
+      case InventoryOperationType::kAdd:
+      case InventoryOperationType::kBagNewItem:
+        if (const game::item::ItemSlot* item =
+                character.GetItem(operation.tab, operation.position)) {
+          game::item::Encode(packet, *item);
+        } else {
+          util::LogError("[Inventory] LP 42 add at {}/{} has no item",
+                         static_cast<int>(operation.tab), operation.position);
+        }
+        break;
+      case InventoryOperationType::kUpdateQuantity:
+      case InventoryOperationType::kUpdateBagQuantity:
+      case InventoryOperationType::kMove:
+      case InventoryOperationType::kBagToBag:
+        packet.Encode2(static_cast<uint16_t>(operation.value));
+        break;
+      case InventoryOperationType::kItemExp:
+        packet.Encode8(static_cast<uint64_t>(operation.value));
+        break;
+      case InventoryOperationType::kUpdateBagPos:
+        packet.Encode4(static_cast<uint32_t>(operation.value));
+        break;
+      case InventoryOperationType::kRemove:
+      case InventoryOperationType::kBagRemove:
+      case InventoryOperationType::kBagRemoveSlot:
+        break;
+    }
+  }
+  if (change.touches_equipped()) {
+    packet.Encode1(kUnknownSecondaryStatChangedPoint);
+  }
+  return packet;
+}
+
+}  // namespace lonems::net::packets::wvs_context

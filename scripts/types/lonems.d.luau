@@ -6,6 +6,9 @@ type DialogOptions = {
     color: number?,
 }
 
+-- Shop file [[tab]] names (data/shop), from game::shop::kShopTabNames
+type ShopTabName = "equip" | "use" | "setup" | "etc" | "recipe" | "scroll" | "special" | "8th_year" | "button" | "ticket" | "material" | "maple" | "homecoming" | "core" | "core_2" | "lunar_new_year" | "joe_joe" | "hermoninny" | "little_dragon" | "ika" | "captain_finger" | "equip_2"
+
 declare class Field
     fieldLimit: number
     forcedReturn: number
@@ -30,6 +33,7 @@ declare class Npc
     function askNumber(self, text: string, default: number, min: number, max: number): number
     function askText(self, text: string, defaultText: string, minLength: number, maxLength: number): string
     function askYesNo(self, text: string, options: DialogOptions?): boolean
+    function openShop(self, shopId: number?): ()
     function sayNext(self, text: string, options: DialogOptions?): ()
     function sayNextPrev(self, text: string, options: DialogOptions?): ()
     function sayOk(self, text: string, options: DialogOptions?): ()
@@ -54,7 +58,16 @@ declare class Quest
     name: string
     record: string
     state: number
+    function canComplete(self, npc: number?): boolean
+    function canStart(self, npc: number?): boolean
+    function complete(self, npc: number?, selection: number?): boolean
+    function forceComplete(self, npc: number?, selection: number?): boolean
+    function forceStart(self, npc: number?, selection: number?): boolean
+    function forfeit(self): boolean
     function getEx(self, key: string): string
+    function setEx(self, key: string, value: string): ()
+    function setRecord(self, value: string): ()
+    function start(self, npc: number?, selection: number?): boolean
 end
 
 declare class Reactor
@@ -90,6 +103,8 @@ declare class User
     sp: number
     str: number
     subJob: number
+    function canHold(self, itemId: number, count: number?): boolean
+    function exchange(self, items: { [number]: number }, meso: number?): boolean
     function freeSlots(self, inventoryType: number): number
     function gainAp(self, amount: number): boolean
     function gainDex(self, amount: number): boolean
@@ -97,6 +112,7 @@ declare class User
     function gainFame(self, amount: number, showMessage: boolean?): boolean
     function gainHp(self, amount: number): ()
     function gainInt(self, amount: number): boolean
+    function gainItem(self, itemId: number, count: number?): boolean
     function gainLuk(self, amount: number): boolean
     function gainMaxHp(self, amount: number): boolean
     function gainMaxMp(self, amount: number): boolean
@@ -106,8 +122,11 @@ declare class User
     function gainStr(self, amount: number): boolean
     function hasItem(self, itemId: number, count: number?): boolean
     function itemCount(self, itemId: number): number
+    function openNpc(self, templateId: number): never
+    function quest(self, questId: number): Quest
     function questEx(self, questId: number, key: string): string
     function questState(self, questId: number): number
+    function removeItem(self, itemId: number, count: number?): boolean
     function setFace(self, face: number): boolean
     function setHair(self, hair: number): boolean
     function setJob(self, job: number): boolean

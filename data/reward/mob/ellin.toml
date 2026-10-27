@@ -1,0 +1,126 @@
+# Mob drops: ellin. Generated once from String.wz MonsterBook, edit freely
+# prob is in millionths (1000000 always drops). A chance marked "dump" came from
+# the imported drop table, every other one is a category default:
+# equip 4000, potion 10000, scroll 3000, ore 3000, other use 10000,
+# install 1000, mob etc loot 400000, other etc 10000, cash 1000,
+# quest item 400000. Mobs without a meso entry use the meso rule
+
+[[mob]]
+id = 4250000  # Mossy Snail, level 98
+entries = [
+  { item = 4000436, min = 1, max = 1, prob = 10000 },  # Moss Snail Shell, dump
+  { item = 4010005, min = 1, max = 1, prob = 3000 },  # Orihalcon Ore
+  { item = 4020004, min = 1, max = 1, prob = 3000 },  # Opal Ore
+  { item = 4007003, min = 1, max = 1, prob = 400000 },  # Magic Powder (Green)
+  { item = 4007005, min = 1, max = 1, prob = 400000 },  # Magic Powder (Purple)
+  { item = 4130005, min = 1, max = 1, prob = 10000 },  # Two-Handed Sword Forging Stimulator
+  { item = 4130015, min = 1, max = 1, prob = 10000 },  # Claw Production Stimulator
+  { item = 4130017, min = 1, max = 1, prob = 10000 },  # Gun Production Stimulator
+  { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2060000, min = 1, max = 1, prob = 10000 },  # Arrow for Bow
+  { item = 1082099, min = 1, max = 1, prob = 4000 },  # Blue Lorin
+  { item = 2044112, min = 1, max = 1, prob = 3000 },  # Scroll for Two-Handed Axe for Accuracy 60%
+  { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
+  { item = 1322028, min = 1, max = 1, prob = 4000 },  # Heaven's Justice
+]
+
+[[mob]]
+id = 4250001  # Tree Rod, level 98
+entries = [
+  { item = 4010004, min = 1, max = 1, prob = 3000 },  # Silver Ore
+  { item = 4020005, min = 1, max = 1, prob = 3000 },  # Sapphire Ore
+  { item = 4000438, min = 1, max = 1, prob = 10000 },  # Tree Trunk, dump
+  { item = 4007004, min = 1, max = 1, prob = 400000 },  # Magic Powder (Yellow)
+  { item = 4007005, min = 1, max = 1, prob = 400000 },  # Magic Powder (Purple)
+  { item = 4130014, min = 1, max = 1, prob = 10000 },  # Dagger Forging Stimulator
+  { item = 4130018, min = 1, max = 1, prob = 10000 },  # Armor Production Stimulator
+  { item = 4130020, min = 1, max = 1, prob = 10000 },  # Bottomwear Production Stimulator
+  { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2001001, min = 1, max = 1, prob = 10000 },  # Ice Cream Pop
+  { item = 1050070, min = 1, max = 1, prob = 4000 },  # Dark Requiem
+  { item = 2043801, min = 1, max = 1, prob = 3000 },  # Scroll for Staff for Magic Attack 60%
+  { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
+  { item = 2070008, min = 1, max = 1, prob = 10000 },  # Snowball
+]
+
+[[mob]]
+id = 5250000  # Mossy Mushroom, level 98
+entries = [
+  { item = 4010002, min = 1, max = 1, prob = 3000 },  # Mithril Ore
+  { item = 4020002, min = 1, max = 1, prob = 3000 },  # AquaMarine Ore
+  { item = 4000437, min = 1, max = 1, prob = 10000 },  # Black Mushroom Spore, dump
+  { item = 4007000, min = 1, max = 1, prob = 400000 },  # Magic Powder (Brown)
+  { item = 4007006, min = 1, max = 1, prob = 400000 },  # Magic Powder (Red)
+  { item = 4130003, min = 1, max = 1, prob = 10000 },  # One-Handed Axe Forging Stimulator
+  { item = 4130014, min = 1, max = 1, prob = 10000 },  # Dagger Forging Stimulator
+  { item = 4130017, min = 1, max = 1, prob = 10000 },  # Gun Production Stimulator
+  { item = 4130021, min = 1, max = 1, prob = 10000 },  # Overall Production Stimulator
+  { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2001002, min = 1, max = 1, prob = 10000 },  # Very Special Sundae
+  { item = 1061114, min = 1, max = 1, prob = 4000 },  # Green Osfa Pants
+  { item = 2040924, min = 1, max = 1, prob = 3000 },  # Scroll for Shield for LUK 60%
+  { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
+  { item = 1342006, min = 1, max = 1, prob = 4000 },  # Blazing Dragon Katara
+]
+
+[[mob]]
+id = 5250001  # Stone Bug, level 98
+entries = [
+  { item = 4010000, min = 1, max = 1, prob = 3000 },  # Bronze Ore
+  { item = 4020000, min = 1, max = 1, prob = 3000 },  # Garnet Ore
+  { item = 4000439, min = 1, max = 1, prob = 10000 },  # Rubble, dump
+  { item = 4007004, min = 1, max = 1, prob = 400000 },  # Magic Powder (Yellow)
+  { item = 4007006, min = 1, max = 1, prob = 400000 },  # Magic Powder (Red)
+  { item = 4130015, min = 1, max = 1, prob = 10000 },  # Claw Production Stimulator
+  { item = 4130016, min = 1, max = 1, prob = 10000 },  # Knuckler Production Stimulator
+  { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2022000, min = 1, max = 1, prob = 10000 },  # Pure Water
+  { item = 1061098, min = 1, max = 1, prob = 4000 },  # Bloody Platina Pants
+  { item = 2040601, min = 1, max = 1, prob = 3000 },  # Scroll for Bottomwear for DEF 60%
+  { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
+  { item = 1452013, min = 1, max = 1, prob = 4000 },  # Fire Arund
+]
+
+[[mob]]
+id = 5250002  # Primitive Boar, level 99
+entries = [
+  { item = 4000440, min = 1, max = 1, prob = 10000 },  # Tough Leather, dump
+  { item = 4010001, min = 1, max = 1, prob = 3000 },  # Steel Ore
+  { item = 4020003, min = 1, max = 1, prob = 3000 },  # Emerald Ore
+  { item = 2044802, min = 1, max = 1, prob = 3000 },  # Scroll for Knuckle for ATT 10%
+  { item = 4007001, min = 1, max = 1, prob = 400000 },  # Magic Powder (White)
+  { item = 4007003, min = 1, max = 1, prob = 400000 },  # Magic Powder (Green)
+  { item = 4130001, min = 1, max = 1, prob = 10000 },  # Shoes Production Stimulator
+  { item = 4130014, min = 1, max = 1, prob = 10000 },  # Dagger Forging Stimulator
+  { item = 4130018, min = 1, max = 1, prob = 10000 },  # Armor Production Stimulator
+  { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2060000, min = 1, max = 1, prob = 10000 },  # Arrow for Bow
+  { item = 1072182, min = 1, max = 1, prob = 4000 },  # Blue Wing Boots
+  { item = 2040901, min = 1, max = 1, prob = 3000 },  # Scroll for Shield for DEF 60%
+  { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
+  { item = 1422012, min = 1, max = 1, prob = 4000 },  # The Morningstar
+]
+
+[[mob]]
+id = 9300182  # Super-Charged Poison Golem, level 48
+entries = [
+  { item = 4001164, min = 1, max = 1, prob = 400000 },  # Golem's Marble
+  { item = 2000002, min = 1, max = 1, prob = 10000 },  # White Potion
+  { item = 2000006, min = 1, max = 1, prob = 10000 },  # Mana Elixir
+  { item = 2043001, min = 1, max = 1, prob = 3000 },  # Scroll for One-Handed Sword for ATT 60%
+  { item = 2043101, min = 1, max = 1, prob = 3000 },  # Scroll for One-Handed Axe for ATT 60%
+  { item = 2043201, min = 1, max = 1, prob = 3000 },  # Scroll for One-Handed BW for ATT 60%
+  { item = 2043301, min = 1, max = 1, prob = 3000 },  # Scroll for Dagger for ATT 60%
+  { item = 2043701, min = 1, max = 1, prob = 3000 },  # Scroll for Wand for Magic Attack 60%
+  { item = 2043801, min = 1, max = 1, prob = 3000 },  # Scroll for Staff for Magic Attack 60%
+  { item = 2044001, min = 1, max = 1, prob = 3000 },  # Scroll for Two-handed Sword for ATT 60%
+  { item = 2044101, min = 1, max = 1, prob = 3000 },  # Scroll for Two-handed Axe for ATT 60%
+  { item = 2044201, min = 1, max = 1, prob = 3000 },  # Scroll for Two-handed BW for ATT 60%
+  { item = 2044301, min = 1, max = 1, prob = 3000 },  # Scroll for Spear for ATT 60%
+  { item = 2044401, min = 1, max = 1, prob = 3000 },  # Scroll for Pole Arm for ATT 60%
+  { item = 2044501, min = 1, max = 1, prob = 3000 },  # Scroll for Bow for ATT 60%
+  { item = 2044601, min = 1, max = 1, prob = 3000 },  # Scroll for Crossbow for ATT 60%
+  { item = 2044701, min = 1, max = 1, prob = 3000 },  # Scroll for Claw for ATT 60%
+  { item = 2049000, min = 1, max = 1, prob = 3000 },  # Clean Slate Scroll 1%
+  { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+]

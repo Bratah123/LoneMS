@@ -227,6 +227,7 @@ class QuestInfo::Builder {
 #define LONEMS_QUEST_LOAD(accessor, key) item.accessor = e[key].GetString();
       LONEMS_QUEST_ACT_ITEM_STRINGS(LONEMS_QUEST_LOAD)
 #undef LONEMS_QUEST_LOAD
+      item.has_gender = e["gender"].valid();
       return item;
     });
     r.skills = Collect(info_.act_skills_, dir["skill"], [&](WzProperty e) {

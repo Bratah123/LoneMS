@@ -8,6 +8,7 @@
 #include <format>
 #include <future>
 #include <memory>
+#include <tuple>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -17,8 +18,10 @@
 #include "db/database.h"
 #include "game/character/job.h"
 #include "game/field/field.h"
+#include "game/field/field_data.h"
 #include "game/field/field_manager.h"
 #include "game/field/field_state.h"
+#include "game/field/pool/npc_pool.h"
 #include "net/client_socket.h"
 #include "net/io_context_pool.h"
 #include "net/packet.h"
@@ -27,12 +30,16 @@
 #include "net/packets/field/user_pool_packet.h"
 #include "net/packets/key_mapped/key_mapped_packet.h"
 #include "net/packets/wvs_context/wvs_context_packet.h"
+#include "server/channel/event_list.h"
+#include "server/channel/reward_box.h"
+#include "server/channel/script_conversation.h"
 #include "server/migration/account_sessions.h"
 #include "server/migration/migration.h"
 #include "server/server_config.h"
 #include "user/character_save.h"
 #include "user/user.h"
 #include "util/log.h"
+#include "util/time.h"
 #include "world/channel.h"
 #include "world/party/party.h"
 #include "world/party/party_service.h"
@@ -80,6 +87,8 @@ ChannelServer::ChannelServer(
       database_(database),
       party_service_(party_service),
       field_manager_(game_context_, channel.channel_id(), std::move(scripts)),
+      item_sn_allocator_(std::make_shared<game::inventory::ItemSnAllocator>(
+          &database, game_context_.get_executor())),
       tcp_server_(
           std::format("ChannelServer {}", channel.name()), network_pool,
           game_context_, channel.port(), *this,
@@ -88,9 +97,10 @@ ChannelServer::ChannelServer(
                              .log_packets = kLogPackets,
                              .log_quiet_packets = kLogMovementPackets}) {
   party_service_.RegisterChannel(channel.channel_id(), *this);
-  field_manager_.set_on_user_transferred([this](const user::User& user) {
+  field_manager_.set_on_user_transferred([this](user::User& user) {
     party_service_.OnUserMove(user.character_id(), channel_.channel_id(),
                               MakePartyCharacter(user).field_id);
+    RunFieldEnterScripts(*this, user);
   });
 }
 
@@ -101,7 +111,10 @@ void ChannelServer::Start() {
     command::CommandRegistry::Instance().LogRegistrations();
   }
   tcp_server_.Start();
-  asio::post(game_context_, [this] { field_manager_.Start(); });
+  asio::post(game_context_, [this] {
+    field_manager_.Start();
+    item_sn_allocator_->Prefetch();
+  });
 }
 
 void ChannelServer::StopNetwork() { tcp_server_.Stop(); }
@@ -183,6 +196,7 @@ void ChannelServer::EnterGame(const std::shared_ptr<net::ClientSocket>& socket,
       socket, ticket.session, std::move(load->account),
       std::move(load->character), load->key_mapped);
   user->set_client_identity(ticket.identity);
+  user->set_item_sn_allocator(item_sn_allocator_.get());
   user::User& entered = AttachUser(*socket, std::move(user));
   if (carries_unsaved) {
     entered.MarkDirty();
@@ -202,6 +216,7 @@ void ChannelServer::EnterGame(const std::shared_ptr<net::ClientSocket>& socket,
     socket->Close();
     return;
   }
+  SendEventList(*socket, util::NowUnixMillis());
   field->AddUser(entered,
                  game::field::TransferTarget{.field_id = field->field_id(),
                                              .portal = stat.portal,
@@ -214,8 +229,10 @@ void ChannelServer::EnterGame(const std::shared_ptr<net::ClientSocket>& socket,
   party_service_.OnUserEnter(MakePartyCharacter(entered));
   socket->SendPacket(net::packets::wvs_context::EventNameTag(
       entered.character_data().records()));
+  LoadRewardBox(*this, entered);
   util::LogInfo("[{}] Character {} entered field {}.", name(),
                 entered.character_id(), field->field_id());
+  RunFieldEnterScripts(*this, entered);
 }
 
 bool ChannelServer::MigrateUser(user::User& user, MigrationTicket ticket) {
@@ -298,6 +315,42 @@ TransferChannelResult ChannelServer::TransferChannel(
   return TransferChannelResult::kMigrated;
 }
 
+TransferChannelResult ChannelServer::MigrateToCashShop(
+    user::User& user, const std::chrono::steady_clock::time_point now) {
+  if (!user.TryTransferChannelRequest(now)) {
+    return TransferChannelResult::kThrottled;
+  }
+  const game::field::Field* field = user.field();
+  if (stopped_ || field == nullptr ||
+      user.state() != user::UserState::kInField ||
+      (field->field_template().field_limit() & kFieldOptMigrateLimit) != 0 ||
+      user.character_data().character_stat().hp <= 0 ||
+      user.conversation().has_value() || user.open_shop().has_value()) {
+    return TransferChannelResult::kRefused;
+  }
+  game::character::CharacterStat& stat =
+      user.mutable_character_data().mutable_character_stat();
+  const int32_t portal = field->NearestStartPoint(user.position(), stat.portal);
+  if (std::cmp_not_equal(stat.portal, portal)) {
+    stat.portal = static_cast<uint8_t>(portal);
+    user.MarkDirty();
+  }
+  MigrationTicket ticket;
+  ticket.target = MigrationTarget{
+      .world_id = channel_.world_id(), .channel_id = 0, .cash_shop = true};
+  ticket.return_channel_id = channel_.channel_id();
+  ticket.identity = user.client_identity();
+  if (!MigrateUser(user, std::move(ticket))) {
+    return TransferChannelResult::kRefused;
+  }
+  user.socket().SendPacket(net::packets::client_socket::MigrateCommand(
+      kPublicAddress, kCashShopPort,
+      net::packets::client_socket::DestServerType::kCashShop));
+  util::LogInfo("[{}] Character {} moves to the cash shop.", name(),
+                user.character_id());
+  return TransferChannelResult::kMigrated;
+}
+
 void ChannelServer::LeaveGame(user::User& user) {
   if (user.state() == user::UserState::kMigrated ||
       user.state() == user::UserState::kDetached) {
@@ -352,6 +405,38 @@ world::party::PartyCharacter ChannelServer::MakePartyCharacter(
       .channel_id = channel_.channel_id(),
       .field_id = field != nullptr ? static_cast<uint32_t>(field->field_id())
                                    : world::party::kNoFieldId};
+}
+
+void ChannelServer::set_shop_library(ShopLibrary& library) {
+  shop_library_ = &library;
+  shops_ = library.current();
+  library.Subscribe(game_context_,
+                    [this](std::shared_ptr<const game::shop::ShopInfo> shops) {
+                      shops_ = std::move(shops);
+                    });
+}
+
+void ChannelServer::set_reward_library(RewardLibrary& library) {
+  reward_library_ = &library;
+  field_manager_.set_rewards(library.current());
+  library.Subscribe(
+      game_context_,
+      [this](std::shared_ptr<const game::reward::RewardInfo> rewards) {
+        field_manager_.set_rewards(std::move(rewards));
+      });
+}
+
+void ChannelServer::set_field_data_library(FieldDataLibrary& library) {
+  field_data_library_ = &library;
+  std::ignore = field_manager_.set_field_data(library.current());
+  library.Subscribe(
+      game_context_,
+      [this](std::shared_ptr<const game::field::FieldDataInfo> field_data) {
+        const game::field::NpcReloadCount count =
+            field_manager_.set_field_data(std::move(field_data));
+        util::LogInfo("[{}] Field data reloaded: {} NPCs added, {} removed.",
+                      name(), count.added, count.removed);
+      });
 }
 
 user::User* ChannelServer::FindUser(const uint32_t character_id) const {

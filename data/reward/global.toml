@@ -1,0 +1,2 @@
+# Drops from every mob whose level is in [min_level, max_level]
+# Each entry is a [[global]] table with item, min_level, max_level, min, max, prob

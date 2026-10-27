@@ -49,7 +49,7 @@ struct QuickMoveInfo {
   // Unix millis. 0 leaves that end of the window open
   int64_t start = 0;
   int64_t end = 0;
-  // Server rule: listed only in Map.wz info/town fields
+  // Listed only in Map.wz info/town fields
   bool town_only = false;
 
   void Encode(net::OutPacket& packet) const;

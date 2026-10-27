@@ -17,6 +17,12 @@ OutPacket SetQuickMoveInfo(const game::field::QuickMoveList& list) {
   return packet;
 }
 
+OutPacket TransferFieldReqIgnored(const TransferFieldReqIgnoredCode code) {
+  OutPacket packet(opcode::Server::kTransferFieldReqIgnored);
+  packet.Encode1(static_cast<uint8_t>(code));
+  return packet;
+}
+
 OutPacket TransferChannelReqIgnored(const TransferChannelReqIgnoredCode code) {
   OutPacket packet(opcode::Server::kTransferChannelReqIgnored);
   packet.Encode1(static_cast<uint8_t>(code));

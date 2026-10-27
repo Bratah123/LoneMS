@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cctype>
 #include <charconv>
 #include <chrono>
 #include <cstddef>
@@ -37,42 +38,56 @@ constexpr int64_t kDateHourScale = 100;
 constexpr int64_t kDateFieldScale = 100;
 // QuestRecord value: each mob demand's kill count is 3 digits in list order
 constexpr size_t kMobCountDigits = 3;
-// Item id / 1000000 is the inventory tab (1 equip to 5 cash)
-constexpr int32_t kItemIdTabDivisor = 1'000'000;
 
 constexpr auto kStartDemandKeys = std::to_array<std::string_view>({
-    "npc",        "lvmin",
-    "lvmax",      "interval",
-    "dayByDay",   "weeklyRepeat",
-    "pop",        "gender",
-    "start",      "end",
-    "job",        "fieldEnter",
-    "quest",      "item",
-    "order",      "normalAutoStart",
-    "infoNumber", "completeNpcAutoGuide",
-    "interval_t", "dayByDay_t",
-    "dayN_t",     "start_t",
-    "end_t",      "startscript",
+    "npc",           "lvmin",
+    "lvmax",         "interval",
+    "dayByDay",      "weeklyRepeat",
+    "pop",           "gender",
+    "start",         "end",
+    "job",           "fieldEnter",
+    "quest",         "item",
+    "order",         "normalAutoStart",
+    "infoNumber",    "completeNpcAutoGuide",
+    "interval_t",    "dayByDay_t",
+    "dayN_t",        "start_t",
+    "end_t",         "startscript",
+    "subJobFlags",   "infoex",
+    "QuestOrOption", "QuestRecordAndOption",
+    "ItemOrOption",
 });
 
 constexpr auto kCompleteDemandKeys = std::to_array<std::string_view>({
-    "npc",        "lvmin",
-    "lvmax",      "interval",
-    "dayByDay",   "weeklyRepeat",
-    "pop",        "gender",
-    "start",      "end",
-    "job",        "fieldEnter",
-    "quest",      "item",
-    "order",      "normalAutoStart",
-    "infoNumber", "completeNpcAutoGuide",
-    "interval_t", "dayByDay_t",
-    "dayN_t",     "start_t",
-    "end_t",      "mob",
-    "endmeso",    "endscript",
+    "npc",           "lvmin",
+    "lvmax",         "interval",
+    "dayByDay",      "weeklyRepeat",
+    "pop",           "gender",
+    "start",         "end",
+    "job",           "fieldEnter",
+    "quest",         "item",
+    "order",         "normalAutoStart",
+    "infoNumber",    "completeNpcAutoGuide",
+    "interval_t",    "dayByDay_t",
+    "dayN_t",        "start_t",
+    "end_t",         "mob",
+    "endmeso",       "endscript",
+    "subJobFlags",   "infoex",
+    "QuestOrOption", "QuestRecordAndOption",
+    "ItemOrOption",
 });
 
-constexpr auto kApplicableActKeys =
-    std::to_array<std::string_view>({"npc", "nextQuest", "npcAct", "order"});
+// get_job_category: job % 1000 / 100 is 9 for the GM jobs
+constexpr int32_t kGmJobCategory = 9;
+constexpr int32_t kJobRaceDivisor = 1000;
+constexpr int32_t kJobBranchDivisor = 100;
+// SubJobFlags is a bit per sub job (1 explorer, 2 dual blade)
+constexpr int16_t kSubJobFlagBits = 32;
+// CQuestMan::CheckStartDemand 0xBFA120 infoex cond: 0 equal, 1 and 2 numeric
+enum class InfoExCondition : int32_t {
+  kEqual = 0,
+  kAtLeast = 1,
+  kAtMost = 2,
+};
 
 bool OnlyKeys(const wz::WzProperty node,
               const std::span<const std::string_view> allowed) {
@@ -140,24 +155,6 @@ bool InDateWindow(const wz::QuestDemand& demand, const int64_t now) {
   return true;
 }
 
-int32_t CountItem(const CharacterData& character, const int32_t item_id) {
-  const int32_t tab = item_id / kItemIdTabDivisor;
-  if (tab < static_cast<int32_t>(inventory::InventoryType::kEquip) ||
-      tab > static_cast<int32_t>(inventory::InventoryType::kCash)) {
-    return 0;
-  }
-  int32_t count = 0;
-  character.inventory(static_cast<inventory::InventoryType>(tab))
-      .ForEachItem([&](const inventory::InventoryItem& slot) {
-        if (slot.position < 1 || item::Base(slot.item).item_id != item_id) {
-          return;
-        }
-        const auto* bundle = std::get_if<item::ItemSlotBundle>(&slot.item);
-        count += bundle != nullptr ? bundle->number : 1;
-      });
-  return count;
-}
-
 bool CanRepeat(const wz::QuestDemand& demand,
                const character::QuestComplete& done, const int64_t now) {
   if (demand.property["interval"].valid()) {
@@ -180,11 +177,74 @@ bool CanRepeat(const wz::QuestDemand& demand,
   return false;
 }
 
+bool ParseInt64(const std::string_view text, int64_t& out) {
+  const auto [end, error] =
+      std::from_chars(text.data(), text.data() + text.size(), out);
+  return error == std::errc() && end == text.data() + text.size();
+}
+
+bool EqualsNoCase(const std::string_view a, const std::string_view b) {
+  return std::ranges::equal(a, b, [](const char x, const char y) {
+    return std::tolower(static_cast<unsigned char>(x)) ==
+           std::tolower(static_cast<unsigned char>(y));
+  });
+}
+
+// 0xBFA120 infoex: compares the infoNumber record (or one QuestEx key)
+bool InfoExPasses(const wz::QuestInfoExDemand& required,
+                  const std::string_view record) {
+  if (record.empty()) {
+    return false;
+  }
+  switch (static_cast<InfoExCondition>(required.cond)) {
+    case InfoExCondition::kAtLeast:
+    case InfoExCondition::kAtMost: {
+      int64_t need = 0;
+      int64_t have = 0;
+      if (!ParseInt64(required.value, need) || !ParseInt64(record, have)) {
+        return false;
+      }
+      return static_cast<InfoExCondition>(required.cond) ==
+                     InfoExCondition::kAtLeast
+                 ? need <= have
+                 : need >= have;
+    }
+    case InfoExCondition::kEqual:
+      break;
+  }
+  return EqualsNoCase(required.value, record);
+}
+
+bool CheckInfoEx(const wz::QuestDemand& demand,
+                 const QuestDemandContext& context, const uint16_t quest_id) {
+  if (demand.info_ex.empty()) {
+    return true;
+  }
+  const int32_t info_number = demand.info_number();
+  const uint16_t record_quest =
+      info_number > 0 && std::cmp_less_equal(
+                             info_number, std::numeric_limits<uint16_t>::max())
+          ? static_cast<uint16_t>(info_number)
+          : quest_id;
+  const auto passes = [&](const wz::QuestInfoExDemand& required) {
+    const std::string_view record =
+        required.ex_variable.empty()
+            ? context.character.GetQuest(record_quest)
+            : context.character.GetQuestEx(record_quest, required.ex_variable);
+    return InfoExPasses(required, record);
+  };
+  return demand.quest_record_and_option() != 0
+             ? std::ranges::all_of(demand.info_ex, passes)
+             : std::ranges::any_of(demand.info_ex, passes);
+}
+
 bool CheckCommonDemand(const wz::QuestDemand& demand,
-                       const QuestDemandContext& context) {
+                       const QuestDemandContext& context,
+                       const uint16_t quest_id, const bool skip_npc) {
   const CharacterData& character = context.character;
   const auto& stat = character.character_stat();
-  if (demand.npc() != 0 && demand.npc() != context.npc_template_id) {
+  if (!skip_npc && demand.npc() != 0 &&
+      demand.npc() != context.npc_template_id) {
     return false;
   }
   if (demand.lvmin() != 0 && stat.level < demand.lvmin()) {
@@ -203,8 +263,15 @@ bool CheckCommonDemand(const wz::QuestDemand& demand,
     return false;
   }
   if (!demand.jobs.empty() &&
+      stat.job % kJobRaceDivisor / kJobBranchDivisor != kGmJobCategory &&
       std::ranges::find(demand.jobs, static_cast<int32_t>(stat.job)) ==
           demand.jobs.end()) {
+    return false;
+  }
+  if (demand.property["subJobFlags"].valid() &&
+      (stat.sub_job < 0 || stat.sub_job >= kSubJobFlagBits ||
+       ((1U << static_cast<uint32_t>(stat.sub_job)) &
+        static_cast<uint32_t>(demand.sub_job_flags())) == 0)) {
     return false;
   }
   if (!demand.field_enter.empty() &&
@@ -215,19 +282,37 @@ bool CheckCommonDemand(const wz::QuestDemand& demand,
   if (!InDateWindow(demand, context.now)) {
     return false;
   }
-  for (const wz::QuestRecord& required : demand.quests) {
-    if (required.id <= 0 ||
-        std::cmp_greater(required.id, std::numeric_limits<uint16_t>::max()) ||
-        static_cast<int32_t>(GetQuestState(
-            character, static_cast<uint16_t>(required.id))) != required.state) {
-      return false;
-    }
+  const auto quest_passes = [&character](const wz::QuestRecord& required) {
+    return required.id > 0 &&
+           std::cmp_less_equal(required.id,
+                               std::numeric_limits<uint16_t>::max()) &&
+           static_cast<int32_t>(
+               GetQuestState(character, static_cast<uint16_t>(required.id))) ==
+               required.state;
+  };
+  if (!demand.quests.empty() &&
+      !(demand.quest_or_option() != 0
+            ? std::ranges::any_of(demand.quests, quest_passes)
+            : std::ranges::all_of(demand.quests, quest_passes))) {
+    return false;
   }
-  return std::ranges::all_of(
-      demand.items, [&character](const wz::QuestItemDemand& required) {
-        const int32_t have = CountItem(character, required.id);
-        return required.count > 0 ? have >= required.count : have == 0;
-      });
+  const auto item_passes = [&character](const wz::QuestItemDemand& required) {
+    const int32_t have = inventory::GetItemCount(character, required.id);
+    if (required.count > 0) {
+      return have >= required.count;
+    }
+    if (required.count < 0) {
+      return have + required.count <= 0;
+    }
+    return have == 0;
+  };
+  if (!demand.items.empty() &&
+      !(demand.item_or_option() != 0
+            ? std::ranges::any_of(demand.items, item_passes)
+            : std::ranges::all_of(demand.items, item_passes))) {
+    return false;
+  }
+  return CheckInfoEx(demand, context, quest_id);
 }
 
 int32_t MobCount(const std::string_view value, const size_t index) {
@@ -274,7 +359,11 @@ bool CheckStartDemand(const wz::QuestTemplate& quest,
       (done != completes.end() && !CanRepeat(demand, *done, context.now))) {
     return false;
   }
-  return CheckCommonDemand(demand, context);
+  const bool auto_start = quest.auto_start() != 0 ||
+                          demand.normal_auto_start() != 0 ||
+                          quest.auto_accept() != 0;
+  return CheckCommonDemand(demand, context, quest_id,
+                           auto_start && context.npc_template_id == 0);
 }
 
 bool CheckCompleteDemand(const wz::QuestTemplate& quest,
@@ -296,11 +385,20 @@ bool CheckCompleteDemand(const wz::QuestTemplate& quest,
       return false;
     }
   }
-  return CheckCommonDemand(demand, context);
+  return CheckCommonDemand(
+      demand, context, quest_id,
+      quest.auto_complete() != 0 && context.npc_template_id == 0);
 }
 
-bool IsActApplicable(const wz::QuestAct& act) {
-  return OnlyKeys(act.property, kApplicableActKeys);
+bool IsDemandSupported(const wz::QuestTemplate& quest, const bool start) {
+  return start
+             ? OnlyKeys(quest.start_demand().property, kStartDemandKeys)
+             : OnlyKeys(quest.complete_demand().property, kCompleteDemandKeys);
+}
+
+std::span<const std::string_view> SupportedDemandKeys(const bool start) {
+  return start ? std::span<const std::string_view>(kStartDemandKeys)
+               : std::span<const std::string_view>(kCompleteDemandKeys);
 }
 
 }  // namespace lonems::game::quest

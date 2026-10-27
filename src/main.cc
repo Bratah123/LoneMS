@@ -6,23 +6,35 @@
 #include <memory>
 #include <span>
 #include <stdexcept>
+#include <string>
 #include <string_view>
 #include <thread>
+#include <tuple>
 #include <vector>
 
 #include "db/connection.h"
 #include "db/database.h"
+#include "game/cash_shop/cash_shop_loader.h"
+#include "game/field/field_data.h"
+#include "game/quest/quest_progress.h"
+#include "game/reward/reward.h"
+#include "game/shop/shop.h"
 #include "net/client_version.h"
 #include "net/crypto.h"
 #include "net/io_context_pool.h"
 #include "script/binding/declarations.h"
 #include "script/script_library.h"
+#include "server/cash_shop/cash_shop_library.h"
 #include "server/cash_shop/cash_shop_server.h"
 #include "server/channel/channel_server.h"
+#include "server/field_data_library.h"
 #include "server/login/login_server.h"
 #include "server/migration/account_sessions.h"
 #include "server/migration/migration.h"
+#include "server/password_hasher.h"
+#include "server/reward_library.h"
 #include "server/server_config.h"
+#include "server/shop_library.h"
 #include "util/log.h"
 #include "world/channel.h"
 #include "world/party/party_service.h"
@@ -46,12 +58,18 @@ int Run() {
                                   server::NetworkThreadCount(hardware_threads));
   net::IoContextPool game_pool("Game",
                                server::GameThreadCount(hardware_threads));
+  server::PasswordHasher password_hasher(
+      server::PasswordHashThreadCount(hardware_threads));
   util::LogInfo(
-      "LoneMS v{}.{} starting: {} network threads, {} game threads, AES-NI {}.",
+      "LoneMS v{}.{} starting: {} network threads, {} game threads, {} "
+      "password hash threads, AES-NI {}.",
       net::kVersion, net::kMinorVersion, network_pool.size(), game_pool.size(),
+      password_hasher.thread_count(),
       net::AesCipher::UsesAesNi() ? "on" : "off");
 
   const wz::GameData game_data(wz::WzConfig::FromEnvironment());
+  std::ignore = lonems::game::quest::QuestIndex::Get();
+  lonems::game::quest::LogQuestCoverage(game_data.quest_info());
 
   script::ScriptLibrary script_library(
       script::ScriptLibrary::RootFromEnvironment());
@@ -66,6 +84,77 @@ int Run() {
                 scripts.snapshot->scripts.size(),
                 scripts.snapshot->modules.size(),
                 script_library.root().generic_string());
+
+  server::ShopLibrary shop_library(
+      lonems::game::shop::ShopRootFromEnvironment());
+  const lonems::game::shop::ShopLoadResult shops = shop_library.Load();
+  for (const lonems::game::shop::ShopLoadError& error : shops.errors) {
+    util::LogError("[Shop] {}", error.ToString());
+  }
+  if (!shops.errors.empty()) {
+    throw std::runtime_error("shop files failed to load");
+  }
+  for (const std::string& warning : shops.warnings) {
+    util::LogWarn("[Shop] {}", warning);
+  }
+  util::LogInfo("Shops: {} shops from {}.", shops.info->shops().size(),
+                shop_library.root().generic_string());
+  lonems::game::shop::LogShopCoverage(*shops.info);
+
+  server::RewardLibrary reward_library(
+      lonems::game::reward::RewardRootFromEnvironment());
+  const lonems::game::reward::RewardLoadResult rewards = reward_library.Load();
+  for (const lonems::game::reward::RewardLoadError& error : rewards.errors) {
+    util::LogError("[Reward] {}", error.ToString());
+  }
+  if (!rewards.errors.empty()) {
+    throw std::runtime_error("reward files failed to load");
+  }
+  for (const std::string& warning : rewards.warnings) {
+    util::LogWarn("[Reward] {}", warning);
+  }
+  util::LogInfo("Rewards: {} mobs, {} entries and {} global drops from {}.",
+                rewards.info->mobs().size(), rewards.info->entry_count(),
+                rewards.info->globals().size(),
+                reward_library.root().generic_string());
+
+  server::FieldDataLibrary field_data_library(
+      lonems::game::field::FieldDataRootFromEnvironment());
+  const lonems::game::field::FieldDataLoadResult field_data =
+      field_data_library.Load();
+  for (const lonems::game::field::FieldDataLoadError& error :
+       field_data.errors) {
+    util::LogError("[Field] {}", error.ToString());
+  }
+  if (!field_data.errors.empty()) {
+    throw std::runtime_error("field files failed to load");
+  }
+  for (const std::string& warning : field_data.warnings) {
+    util::LogWarn("[Field] {}", warning);
+  }
+  util::LogInfo("Field data: {} fields, {} custom NPCs from {}.",
+                field_data.info->fields().size(), field_data.info->npc_count(),
+                field_data_library.root().generic_string());
+
+  server::CashShopLibrary cash_shop_library(
+      lonems::game::cash_shop::CashShopRootFromEnvironment());
+  const lonems::game::cash_shop::CashShopLoadResult catalog =
+      cash_shop_library.Load();
+  for (const lonems::game::cash_shop::CashShopLoadError& error :
+       catalog.errors) {
+    util::LogError("[CashShop] {}", error.ToString());
+  }
+  if (!catalog.errors.empty()) {
+    throw std::runtime_error("the cash shop catalog failed to load");
+  }
+  for (const std::string& warning : catalog.warnings) {
+    util::LogWarn("[CashShop] {}", warning);
+  }
+  util::LogInfo(
+      "Cash shop: {} commodities, {} on sale, SetCashShop {} bytes plus "
+      "CharacterData, from {}.",
+      catalog.info->commodities().size(), catalog.info->on_sale_count(),
+      catalog.set_cash_shop_bytes, cash_shop_library.root().generic_string());
 
   db::Database database(db::DbConfig::FromEnvironment(),
                         server::kDatabaseConnectionCount);
@@ -87,8 +176,9 @@ int Run() {
         }
       });
 
-  server::LoginServer login_server(network_pool, game_pool, database, worlds,
-                                   sessions, migrations, parties);
+  server::LoginServer login_server(network_pool, game_pool, database,
+                                   password_hasher, worlds, sessions,
+                                   migrations, parties);
   login_server.Start();
 
   std::vector<std::unique_ptr<server::ChannelServer>> channel_servers;
@@ -100,11 +190,17 @@ int Run() {
           network_pool, game_pool, world, channel, sessions, migrations,
           database, *parties.Find(static_cast<uint8_t>(world.world_id())),
           scripts.snapshot));
+      channel_servers.back()->set_shop_library(shop_library);
+      channel_servers.back()->set_reward_library(reward_library);
+      channel_servers.back()->set_field_data_library(field_data_library);
+      channel_servers.back()->set_cash_shop_library(cash_shop_library);
       channel_servers.back()->Start();
     }
   }
 
-  server::CashShopServer cash_shop_server(network_pool, game_pool);
+  server::CashShopServer cash_shop_server(
+      network_pool, game_pool, worlds, sessions, migrations, database, parties,
+      cash_shop_library, server::kCashShopPort);
   cash_shop_server.Start();
 
   asio::signal_set signals(network_pool.Main(), SIGINT, SIGTERM);
@@ -120,18 +216,23 @@ int Run() {
          channel_servers) {
       channel_server->Shutdown();
     }
+    cash_shop_server.Shutdown();
     migrations.ExpireAll();
     parties.Drain();
     game_pool.Stop();
+    password_hasher.Stop();
     network_pool.Stop();
   });
 
+  net::StartSendStatsLog(network_pool.Main(), server::kSendStatsLogInterval);
   parties.Start();
   database.Start();
+  password_hasher.Start();
   game_pool.Start();
   network_pool.Start();
   network_pool.Join();
   game_pool.Join();
+  password_hasher.Join();
   migrations.ExpireAll();
   database.Shutdown();
   return EXIT_SUCCESS;

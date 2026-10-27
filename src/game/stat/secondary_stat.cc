@@ -17,9 +17,7 @@ void StopForceAtom::Encode(net::OutPacket& packet) const {
 }
 
 void SecondaryStat::EncodeForRemote(net::OutPacket& packet) const {
-  for (const uint32_t word : remote_flags_) {
-    packet.Encode4(word);
-  }
+  remote_flags_.Encode(packet);
   packet.Encode1(defense_att_);
   packet.Encode1(defense_state_);
   packet.Encode1(pvp_damage_);

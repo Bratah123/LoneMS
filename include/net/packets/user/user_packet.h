@@ -2,6 +2,7 @@
 #define LONEMS_NET_PACKETS_USER_USER_PACKET_H_
 
 #include <cstdint>
+#include <span>
 #include <string_view>
 
 #include "net/packet.h"
@@ -24,6 +25,8 @@ enum class ChatLogType : uint16_t {
 enum class UserEffectType : uint8_t {
   // Effect/BasicEff.img/LevelUp (StringPool 2891) and its sound, no body
   kLevelUp = 0,
+  // CUser::OnEffect 0x14659E0 case 7: gained / lost item lines in the chat log
+  kQuest = 7,
   // CUser::OnEffect 0x14659E0 case 13, no body (KMST UserEffect_JobChanged)
   kJobChanged = 13,
 };
@@ -47,6 +50,16 @@ struct UserChatMessage {
 
 // CUserLocal::OnPacket -> CUser::OnEffect 0x14659E0, no character id
 [[nodiscard]] OutPacket UserEffectLocal(UserEffectType type);
+
+// What CUser::OnEffect 0x14659E0 case 7 reads per line
+struct QuestEffectItem {
+  int32_t item_id = 0;
+  int32_t count = 0;
+};
+
+// 0x14659E0 case 7 locally: u8 count, then (item id, count) per line
+[[nodiscard]] OutPacket UserEffectLocalQuest(
+    std::span<const QuestEffectItem> items);
 
 // CUserLocal::OnChatMsg 0x14CCC70: one line in the local chat log
 [[nodiscard]] OutPacket UserChatMsg(ChatLogType type, std::string_view text);

@@ -1,0 +1,76 @@
+# Mob drops: rien. Generated once from String.wz MonsterBook, edit freely
+# prob is in millionths (1000000 always drops). A chance marked "dump" came from
+# the imported drop table, every other one is a category default:
+# equip 4000, potion 10000, scroll 3000, ore 3000, other use 10000,
+# install 1000, mob etc loot 400000, other etc 10000, cash 1000,
+# quest item 400000. Mobs without a meso entry use the meso rule
+
+[[mob]]
+id = 100130  # Muru, level 1
+entries = [
+  { item = 4000493, min = 1, max = 1, prob = 10000 },  # Muru's Furball, dump
+  { item = 2010000, min = 1, max = 1, prob = 10000 },  # Apple
+  { item = 2010009, min = 1, max = 1, prob = 10000 },  # Green Apple, dump
+  { item = 4010005, min = 1, max = 1, prob = 10000 },  # Orihalcon Ore, dump
+  { item = 4020005, min = 1, max = 1, prob = 10000 },  # Sapphire Ore, dump
+  { item = 1040010, min = 1, max = 1, prob = 4000 },  # Grey T-Shirt
+  { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2000001, min = 1, max = 1, prob = 10000 },  # Orange Potion, dump
+  { item = 1002017, min = 1, max = 1, prob = 4000 },  # Brown Apprentice Hat
+  { item = 1332000, min = 1, max = 1, prob = 4000 },  # Triangular Zamadar
+]
+
+[[mob]]
+id = 100131  # Murupa, level 3
+entries = [
+  { item = 4000494, min = 1, max = 1, prob = 10000 },  # Murupa's Furball, dump
+  { item = 2010009, min = 1, max = 1, prob = 10000 },  # Green Apple, dump
+  { item = 4010006, min = 1, max = 1, prob = 10000 },  # Gold Ore, dump
+  { item = 4020006, min = 1, max = 1, prob = 10000 },  # Topaz Ore, dump
+  { item = 1072005, min = 1, max = 1, prob = 4000 },  # Leather Sandals
+  { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2000003, min = 1, max = 1, prob = 10000 },  # Blue Potion, dump
+  { item = 1061009, min = 1, max = 1, prob = 4000 },  # Green Avelin Skirt
+  { item = 1402018, min = 1, max = 1, prob = 4000 },  # Wooden Samurai Sword
+]
+
+[[mob]]
+id = 100132  # Murupia, level 5
+entries = [
+  { item = 4000495, min = 1, max = 1, prob = 10000 },  # Murupia's Furball, dump
+  { item = 2010009, min = 1, max = 1, prob = 10000 },  # Green Apple, dump
+  { item = 4010000, min = 1, max = 1, prob = 10000 },  # Bronze Ore, dump
+  { item = 4020007, min = 1, max = 1, prob = 10000 },  # Diamond Ore, dump
+  { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2000003, min = 1, max = 1, prob = 10000 },  # Blue Potion, dump
+  { item = 1072042, min = 1, max = 1, prob = 4000 },  # Black Gomushin
+  { item = 1482000, min = 1, max = 1, prob = 4000 },  # Steel Knuckler
+]
+
+[[mob]]
+id = 100133  # Murumuru, level 7
+entries = [
+  { item = 4000496, min = 1, max = 1, prob = 10000 },  # Murumuru's Furball, dump
+  { item = 2010009, min = 1, max = 1, prob = 10000 },  # Green Apple, dump
+  { item = 4010001, min = 1, max = 1, prob = 10000 },  # Steel Ore, dump
+  { item = 4020003, min = 1, max = 1, prob = 10000 },  # Emerald Ore, dump
+  { item = 1072009, min = 1, max = 1, prob = 4000 },  # Steel Greaves
+  { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2060000, min = 1, max = 1, prob = 10000 },  # Arrow for Bow, dump
+  { item = 1002610, min = 1, max = 1, prob = 4000 },  # Brown Rocky Bandana
+  { item = 1422000, min = 1, max = 1, prob = 4000 },  # Wooden Mallet
+]
+
+[[mob]]
+id = 100134  # Murukun, level 9
+entries = [
+  { item = 4000497, min = 1, max = 1, prob = 10000 },  # Murukun's Furball, dump
+  { item = 2010009, min = 1, max = 1, prob = 10000 },  # Green Apple, dump
+  { item = 4010002, min = 1, max = 1, prob = 10000 },  # Mithril Ore, dump
+  { item = 4020002, min = 1, max = 1, prob = 10000 },  # AquaMarine Ore, dump
+  { item = 1072050, min = 1, max = 1, prob = 4000 },  # Bronze Greaves
+  { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2000000, min = 1, max = 1, prob = 10000 },  # Red Potion, dump
+  { item = 1061029, min = 1, max = 1, prob = 4000 },  # Red Cloth Pants
+  { item = 1492000, min = 1, max = 1, prob = 4000 },  # Pistol
+]

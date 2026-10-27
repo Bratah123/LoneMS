@@ -13,6 +13,52 @@ namespace lonems::db {
 inline constexpr size_t kAccountNameLength = 32;
 inline constexpr size_t kPasswordHashLength = 128;
 
+// The four balances LP 1106 QueryCashResult shows, one accounts column each
+struct CashBalance {
+  int32_t nx_credit = 0;
+  int32_t maple_point = 0;
+  int32_t reward_point = 0;
+  int32_t nx_prepaid = 0;
+
+  bool operator==(const CashBalance&) const = default;
+};
+
+// CCashShop::SendBuyRequest 0x5C9770 u32 pay type, also BuyFailed reason 126
+enum class CashCurrency : uint8_t {
+  kNxCredit = 1,
+  kMaplePoint = 2,
+  kNxPrepaid = 4,
+  // No pay type, the value cash_charges uses for reward points
+  kRewardPoint = 8,
+};
+
+[[nodiscard]] constexpr bool IsCashCurrency(const uint8_t value) {
+  return value == static_cast<uint8_t>(CashCurrency::kNxCredit) ||
+         value == static_cast<uint8_t>(CashCurrency::kMaplePoint) ||
+         value == static_cast<uint8_t>(CashCurrency::kNxPrepaid) ||
+         value == static_cast<uint8_t>(CashCurrency::kRewardPoint);
+}
+
+[[nodiscard]] constexpr int32_t& BalanceOf(CashBalance& balance,
+                                           const CashCurrency currency) {
+  switch (currency) {
+    case CashCurrency::kMaplePoint:
+      return balance.maple_point;
+    case CashCurrency::kNxPrepaid:
+      return balance.nx_prepaid;
+    case CashCurrency::kRewardPoint:
+      return balance.reward_point;
+    case CashCurrency::kNxCredit:
+      break;
+  }
+  return balance.nx_credit;
+}
+
+[[nodiscard]] constexpr int32_t BalanceOf(const CashBalance& balance,
+                                          const CashCurrency currency) {
+  CashBalance copy = balance;
+  return BalanceOf(copy, currency);
+}
 struct Account {
   uint32_t id = 0;
   FixedString<kAccountNameLength> name;
@@ -34,6 +80,7 @@ struct Account {
   int32_t nx_credit = 0;
   int32_t nx_prepaid = 0;
   int32_t maple_point = 0;
+  int32_t reward_point = 0;
   uint8_t block_reason = 0;
   int64_t block_expire = 0;
   uint8_t chat_block_reason = 0;
@@ -41,15 +88,17 @@ struct Account {
   int64_t last_login_at = 0;
   int64_t last_logout_at = 0;
   int64_t created_at = 0;
+  uint8_t trunk_slot_count = 0;
 
   auto Columns() {
     return std::tie(id, name, password_hash, pic_hash, pin_hash, gender,
                     grade_code, sub_grade_code, vip_grade, country_id,
                     purchase_exp, reg_stat_id, use_day, is_begining_user,
                     character_slots, buy_char_count, rename_count, nx_credit,
-                    nx_prepaid, maple_point, block_reason, block_expire,
+                    nx_prepaid, maple_point, reward_point, block_reason,
+                    block_expire,
                     chat_block_reason, chat_unblock_at, last_login_at,
-                    last_logout_at, created_at);
+                    last_logout_at, created_at, trunk_slot_count);
   }
 };
 

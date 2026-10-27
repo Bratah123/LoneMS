@@ -10,7 +10,7 @@
 
 namespace lonems::db {
 
-inline constexpr uint32_t kSchemaVersion = 15;
+inline constexpr uint32_t kSchemaVersion = 17;
 
 enum class StatementId : uint16_t {
   kSelectSchemaVersion,
@@ -54,6 +54,25 @@ enum class StatementId : uint16_t {
   kDeleteParty,
   kUpsertPartyMember,
   kDeletePartyMember,
+  kSelectCashShopAccount,
+  kUpdateAccountCashBalance,
+  kUpdateAccountNxCreditIf,
+  kUpdateAccountMaplePointIf,
+  kUpdateAccountNxPrepaidIf,
+  kSelectPendingCashCharges,
+  kMarkCashChargeApplied,
+  kInsertCashCharge,
+  kInsertCashPurchase,
+  kCountCashLockerItems,
+  kSelectCashLockerItems,
+  kInsertCashLockerItem,
+  kDeleteCashLockerItem,
+  kCountCharacterCashItems,
+  kSelectCharacterAccountByName,
+  kSelectRewardBoxItems,
+  kInsertRewardBoxItem,
+  kRestoreRewardBoxItem,
+  kDeleteRewardBoxItem,
 #define LONEMS_RECORD_STATEMENT_IDS(Type, ...) \
   kSelect##Type##Records, kDelete##Type##Records, kInsert##Type##Records,
   LONEMS_CHARACTER_RECORD_TABLES(LONEMS_RECORD_STATEMENT_IDS)

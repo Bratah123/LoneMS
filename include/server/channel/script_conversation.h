@@ -33,6 +33,9 @@ void FinishScriptStep(ChannelServer& server, user::User& user,
 void StartNpcConversation(ChannelServer& server, user::User& user,
                           int32_t template_id);
 
+// Map.wz info/onFirstUserEnter (the field's only user) then onUserEnter
+void RunFieldEnterScripts(ChannelServer& server, user::User& user);
+
 // True when a WZ quest script took the request. Skip the normal flow then
 [[nodiscard]] bool StartQuestScript(ChannelServer& server, user::User& user,
                                     int32_t npc_template_id, int32_t quest_id,

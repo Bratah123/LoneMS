@@ -15,7 +15,7 @@ CREATE TABLE schema_version (
   CONSTRAINT schema_version_single_row CHECK (id = 1)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
-INSERT INTO schema_version (id, version) VALUES (1, 15);
+INSERT INTO schema_version (id, version) VALUES (1, 17);
 
 CREATE TABLE accounts (
   id INT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -35,9 +35,11 @@ CREATE TABLE accounts (
   character_slots TINYINT UNSIGNED NOT NULL DEFAULT 4,
   buy_char_count INT NOT NULL DEFAULT 0,
   rename_count TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  trunk_slot_count TINYINT UNSIGNED NOT NULL DEFAULT 4,
   nx_credit INT NOT NULL DEFAULT 0,
   nx_prepaid INT NOT NULL DEFAULT 0,
   maple_point INT NOT NULL DEFAULT 0,
+  reward_point INT NOT NULL DEFAULT 0,
   block_reason TINYINT UNSIGNED NOT NULL DEFAULT 0,
   block_expire BIGINT NOT NULL DEFAULT 0,
   chat_block_reason TINYINT UNSIGNED NOT NULL DEFAULT 0,
@@ -857,4 +859,72 @@ CREATE TABLE party_members (
   UNIQUE KEY party_members_slot (world_id, party_id, slot),
   CONSTRAINT party_members_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE,
   CONSTRAINT party_members_party FOREIGN KEY (world_id, party_id) REFERENCES parties (world_id, id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE cash_locker_items (
+  cash_item_sn BIGINT NOT NULL,
+  account_id INT UNSIGNED NOT NULL,
+  world_id TINYINT UNSIGNED NOT NULL,
+  character_id INT UNSIGNED NOT NULL DEFAULT 0,
+  item_id INT NOT NULL,
+  commodity_sn INT NOT NULL DEFAULT 0,
+  buy_character_name VARCHAR(13) NOT NULL DEFAULT '',
+  payback_rate INT NOT NULL DEFAULT 0,
+  discount_rate INT NOT NULL DEFAULT 0,
+  order_no INT NOT NULL DEFAULT 0,
+  product_no INT NOT NULL DEFAULT 0,
+  refundable TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  source_flag TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  purchase_sn BIGINT NOT NULL DEFAULT 0,
+  item_slot VARBINARY(512) NOT NULL,
+  PRIMARY KEY (cash_item_sn),
+  KEY cash_locker_items_account (account_id, world_id),
+  CONSTRAINT cash_locker_items_owner FOREIGN KEY (account_id) REFERENCES accounts (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE cash_purchases (
+  purchase_sn BIGINT NOT NULL,
+  account_id INT UNSIGNED NOT NULL,
+  character_id INT UNSIGNED NOT NULL,
+  gift_to_account INT UNSIGNED NOT NULL DEFAULT 0,
+  commodity_sn INT NOT NULL,
+  currency TINYINT UNSIGNED NOT NULL,
+  price INT NOT NULL,
+  balance_after INT NOT NULL,
+  created_at BIGINT NOT NULL,
+  PRIMARY KEY (purchase_sn),
+  KEY cash_purchases_account (account_id, created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE cash_charges (
+  charge_id BIGINT NOT NULL AUTO_INCREMENT,
+  account_id INT UNSIGNED NOT NULL,
+  currency TINYINT UNSIGNED NOT NULL,
+  amount INT NOT NULL,
+  source VARCHAR(32) NOT NULL DEFAULT '',
+  request_id BIGINT NOT NULL,
+  created_at BIGINT NOT NULL,
+  applied_at BIGINT NOT NULL DEFAULT 0,
+  PRIMARY KEY (charge_id),
+  UNIQUE KEY cash_charges_request (source, request_id),
+  KEY cash_charges_pending (account_id, applied_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE reward_box_items (
+  sn INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  account_id INT UNSIGNED NOT NULL,
+  world_id TINYINT UNSIGNED NOT NULL,
+  character_id INT UNSIGNED NOT NULL DEFAULT 0,
+  type TINYINT UNSIGNED NOT NULL,
+  item_id INT NOT NULL DEFAULT 0,
+  item_count INT NOT NULL DEFAULT 0,
+  maple_point INT NOT NULL DEFAULT 0,
+  meso INT NOT NULL DEFAULT 0,
+  exp INT NOT NULL DEFAULT 0,
+  date_start BIGINT NOT NULL DEFAULT 0,
+  date_end BIGINT NOT NULL DEFAULT 0,
+  description VARCHAR(255) NOT NULL DEFAULT '',
+  PRIMARY KEY (sn),
+  KEY reward_box_items_account (account_id, world_id),
+  CONSTRAINT reward_box_items_owner FOREIGN KEY (account_id) REFERENCES accounts (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;

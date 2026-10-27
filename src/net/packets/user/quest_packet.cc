@@ -1,5 +1,6 @@
 #include "net/packets/user/quest_packet.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <string_view>
 
@@ -16,6 +17,8 @@ using game::quest::QuestState;
 
 // KMST MS_QuestRecordMessage: CWvsContext::OnMessage 0x1706F20 case 1
 constexpr uint8_t kQuestRecordMessage = 1;
+// CWvsContext::OnMessage 0x1706F20 case 12 -> OnQuestRecordExMessage 0x17043D0
+constexpr uint8_t kQuestRecordExMessage = 12;
 
 OutPacket QuestRecordMessage(const uint16_t quest_id, const QuestState state) {
   OutPacket packet(opcode::Server::kMessage);
@@ -25,7 +28,26 @@ OutPacket QuestRecordMessage(const uint16_t quest_id, const QuestState state) {
   return packet;
 }
 
+// CQuest::StartQuest 0xBEE7C0 tail: u16 x, u16 y, then the last u32
+constexpr size_t kTailWithPosition = 8;
+// CQuest::StartQuest 0xBEE7C0 tail for a no-position quest: the last u32
+constexpr size_t kTailWithoutPosition = 4;
+
 }  // namespace
+
+bool QuestActRequest::Decode(InPacket& packet) {
+  quest_id = packet.Decode2();
+  npc_template_id = static_cast<int32_t>(packet.Decode4());
+  delivery_item_position = static_cast<int32_t>(packet.Decode4());
+  if (packet.remaining() == kTailWithPosition) {
+    x = static_cast<int16_t>(packet.Decode2());
+    y = static_cast<int16_t>(packet.Decode2());
+  } else if (packet.remaining() != kTailWithoutPosition) {
+    return false;
+  }
+  last_value = static_cast<int32_t>(packet.Decode4());
+  return !packet.failed() && packet.remaining() == 0;
+}
 
 OutPacket UserQuestResultActSuccess(const uint16_t quest_id,
                                     const int32_t npc_template_id,
@@ -43,6 +65,32 @@ OutPacket UserQuestResultActSuccess(const uint16_t quest_id,
 OutPacket UserQuestResultActFailedUnknown() {
   OutPacket packet(opcode::Server::kUserQuestResult);
   packet.Encode1(static_cast<uint8_t>(QuestResultType::kActFailedUnknown));
+  return packet;
+}
+
+// The flag set makes 0x14C83C0 list the start act (Act.img/<quest>/0)
+OutPacket UserQuestResultActFailedInventory(const uint16_t quest_id,
+                                            const bool start_act) {
+  OutPacket packet(opcode::Server::kUserQuestResult);
+  packet.Encode1(static_cast<uint8_t>(QuestResultType::kActFailedInventory));
+  packet.Encode2(quest_id);
+  packet.Encode1(start_act ? 1 : 0);
+  return packet;
+}
+
+OutPacket UserQuestResultActFailed(const QuestResultType type) {
+  OutPacket packet(opcode::Server::kUserQuestResult);
+  packet.Encode1(static_cast<uint8_t>(type));
+  return packet;
+}
+
+// KMST MS_QuestRecordExMessage: CWvsContext::OnMessage 0x1706F20 case 12
+OutPacket QuestRecordExMessage(const uint16_t quest_id,
+                               const std::string_view value) {
+  OutPacket packet(opcode::Server::kMessage);
+  packet.Encode1(kQuestRecordExMessage);
+  packet.Encode2(quest_id);
+  packet.EncodeStr(value);
   return packet;
 }
 

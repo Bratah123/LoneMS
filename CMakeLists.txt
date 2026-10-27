@@ -64,6 +64,18 @@ foreach (luau_target ${luau_targets})
     endif ()
 endforeach ()
 
+FetchContent_Declare(
+    tomlplusplus
+    GIT_REPOSITORY https://github.com/marzer/tomlplusplus.git
+    GIT_TAG v3.4.0
+    GIT_SHALLOW TRUE
+    SOURCE_SUBDIR header-only
+)
+FetchContent_MakeAvailable(tomlplusplus)
+add_library(tomlplusplus INTERFACE)
+target_include_directories(tomlplusplus SYSTEM INTERFACE ${tomlplusplus_SOURCE_DIR}/include)
+target_compile_definitions(tomlplusplus INTERFACE TOML_EXCEPTIONS=0)
+
 file(GLOB MARIADB_WINDOWS_ROOTS "$ENV{ProgramFiles}/MariaDB*" "$ENV{ProgramFiles}/MariaDB/MariaDB Connector C*")
 find_path(MARIADB_INCLUDE_DIR mysql.h
     HINTS ${MARIADB_ROOT} ${MARIADB_WINDOWS_ROOTS}
@@ -87,13 +99,17 @@ add_library(lonems_core OBJECT
     src/command/player_commands.cc
     src/command/tester_commands.cc
     src/db/account_repository.cc
+    src/db/cash_shop_repository.cc
     src/db/character_repository.cc
     src/db/connection.cc
     src/db/database.cc
     src/db/party_repository.cc
+    src/db/reward_box_repository.cc
     src/db/statements.cc
     src/client/client_dump_log.cc
     src/client/client_environment.cc
+    src/game/cash_shop/cash_shop.cc
+    src/game/cash_shop/cash_shop_loader.cc
     src/game/character/avatar_data.cc
     src/game/character/avatar_look.cc
     src/game/character/character_data.cc
@@ -101,24 +117,36 @@ add_library(lonems_core OBJECT
     src/game/character/character_records.cc
     src/game/character/character_stat.cc
     src/game/inventory/inventory.cc
+    src/game/inventory/inventory_change.cc
+    src/game/inventory/item_sn_allocator.cc
     src/game/character/job.cc
     src/game/character/level.cc
     src/game/character/new_character.cc
     src/game/chat/chat.cc
+    src/game/event/event_list.cc
+    src/game/reward_box/reward_box.cc
     src/game/field/field.cc
+    src/game/field/field_data.cc
     src/game/field/field_manager.cc
-    src/game/field/field_portal.cc
     src/game/field/pool/mob_pool.cc
+    src/game/field/pool/drop_pool.cc
     src/game/field/move_path.cc
     src/game/field/pool/npc_pool.cc
     src/game/field/pool/user_pool.cc
     src/game/field/quick_move.cc
+    src/game/item/item.cc
     src/game/item/item_slot.cc
+    src/game/item/item_use.cc
     src/game/mob/mob.cc
     src/game/npc/npc.cc
+    src/game/quest/quest_act.cc
     src/game/quest/quest_demand.cc
+    src/game/quest/quest_progress.cc
+    src/game/shop/shop.cc
+    src/game/reward/reward.cc
     src/game/skill/instance_table.cc
     src/game/stat/secondary_stat.cc
+    src/net/handlers/cash_shop/cash_shop_handler.cc
     src/net/handlers/client_socket/alive_handler.cc
     src/net/handlers/field/field_handler.cc
     src/net/handlers/field/chat_handler.cc
@@ -129,7 +157,14 @@ add_library(lonems_core OBJECT
     src/net/handlers/field/npc_handler.cc
     src/net/handlers/field/quick_move_handler.cc
     src/net/handlers/field/transfer_channel_handler.cc
+    src/net/handlers/field/transfer_field_handler.cc
     src/net/handlers/wvs_context/character_info_handler.cc
+    src/net/handlers/wvs_context/event_list_handler.cc
+    src/net/handlers/wvs_context/reward_box_handler.cc
+    src/net/handlers/wvs_context/inventory_handler.cc
+    src/net/handlers/wvs_context/item_use_handler.cc
+    src/net/handlers/wvs_context/migrate_to_cash_shop_handler.cc
+    src/net/handlers/wvs_context/drop_handler.cc
     src/net/handlers/wvs_context/party_handler.cc
     src/net/handlers/wvs_context/stat_handler.cc
     src/net/handlers/wvs_context/wvs_context_handler.cc
@@ -141,22 +176,31 @@ add_library(lonems_core OBJECT
     src/net/handlers/client_socket/connect_handler.cc
     src/net/handlers/client_socket/private_server_handler.cc
     src/net/handlers/script/script_handler.cc
+    src/net/handlers/shop_dlg/shop_handler.cc
     src/net/handlers/wvs_app/wvs_app_handler.cc
     src/net/client_socket.cc
     src/net/crypto.cc
     src/net/io_context_pool.cc
     src/net/opcodes.cc
+    src/net/packets/cash_shop/cash_shop_packet.cc
     src/net/packets/wvs_context/character_info_packet.cc
+    src/net/packets/wvs_context/event_list_packet.cc
+    src/net/packets/wvs_context/reward_box_packet.cc
     src/net/packets/client_socket/client_socket_packet.cc
     src/net/packets/field/field_packet.cc
     src/net/packets/key_mapped/key_mapped_packet.cc
     src/net/packets/login/login_packet.cc
+    src/net/packets/wvs_context/inventory_packet.cc
     src/net/packets/wvs_context/message_packet.cc
+    src/net/packets/wvs_context/skill_packet.cc
     src/net/packets/field/mob_pool_packet.cc
+    src/net/packets/field/drop_pool_packet.cc
     src/net/packets/field/npc_pool_packet.cc
     src/net/packets/wvs_context/party_packet.cc
     src/net/packets/user/quest_packet.cc
     src/net/packets/script/script_man_packet.cc
+    src/net/packets/shop_dlg/shop_dlg_packet.cc
+    src/net/packets/wvs_context/buy_limit_packet.cc
     src/net/packets/stage/stage_packet.cc
     src/net/packets/field/user_pool_packet.cc
     src/net/packets/user/user_packet.cc
@@ -179,13 +223,21 @@ add_library(lonems_core OBJECT
     src/script/script_message.cc
     src/script/script_resolver.cc
     src/script/script_vm.cc
+    src/server/cash_shop/cash_shop_library.cc
     src/server/cash_shop/cash_shop_server.cc
     src/server/channel/channel_server.cc
+    src/server/channel/event_list.cc
+    src/server/channel/npc_shop.cc
+    src/server/channel/reward_box.cc
     src/server/channel/script_conversation.cc
     src/server/login/login_client.cc
     src/server/login/login_server.cc
     src/server/migration/account_sessions.cc
     src/server/migration/migration.cc
+    src/server/password_hasher.cc
+    src/server/shop_library.cc
+    src/server/reward_library.cc
+    src/server/field_data_library.cc
     src/user/character_save.cc
     src/user/user.cc
     src/user/key_mapped/func_key_mapped_man.cc
@@ -213,10 +265,12 @@ add_library(lonems_core OBJECT
 )
 target_include_directories(lonems_core PUBLIC include)
 target_link_libraries(lonems_core PUBLIC asio mariadb argon2 Luau.VM Luau.Compiler)
+target_link_libraries(lonems_core PRIVATE tomlplusplus)
 target_compile_definitions(lonems_core PRIVATE
     LONEMS_WZ_DIR="${CMAKE_SOURCE_DIR}/src/wz/xml"
     LONEMS_WZ_CACHE_DIR="${CMAKE_SOURCE_DIR}/bin"
     LONEMS_SCRIPT_DIR="${CMAKE_SOURCE_DIR}/scripts"
+    LONEMS_DATA_DIR="${CMAKE_SOURCE_DIR}/data"
     LONEMS_LOG_DIR="${CMAKE_SOURCE_DIR}/logs"
 )
 target_compile_options(lonems_core PUBLIC
@@ -258,6 +312,45 @@ if (LONEMS_BUILD_E2E AND EXISTS "${CMAKE_SOURCE_DIR}/e2e/handshake_e2e.cc")
 
     add_executable(LoneMSCharacterInfoE2E e2e/character_info_e2e.cc)
     target_link_libraries(LoneMSCharacterInfoE2E PRIVATE lonems_core)
+
+    add_executable(LoneMSInventoryE2E e2e/inventory_e2e.cc)
+    target_link_libraries(LoneMSInventoryE2E PRIVATE lonems_core)
+    target_compile_definitions(LoneMSInventoryE2E PRIVATE LONEMS_SCHEMA_FILE="${CMAKE_SOURCE_DIR}/sql/lonems.sql")
+    add_executable(LoneMSQuestE2E e2e/quest_e2e.cc)
+    target_link_libraries(LoneMSQuestE2E PRIVATE lonems_core)
+
+    if (EXISTS "${CMAKE_SOURCE_DIR}/e2e/event_list_e2e.cc")
+        add_executable(LoneMSEventListE2E e2e/event_list_e2e.cc)
+        target_link_libraries(LoneMSEventListE2E PRIVATE lonems_core)
+        target_compile_definitions(LoneMSEventListE2E PRIVATE LONEMS_SCHEMA_FILE="${CMAKE_SOURCE_DIR}/sql/lonems.sql")
+    endif ()
+
+    if (EXISTS "${CMAKE_SOURCE_DIR}/e2e/reward_box_e2e.cc")
+        add_executable(LoneMSRewardBoxE2E e2e/reward_box_e2e.cc)
+        target_link_libraries(LoneMSRewardBoxE2E PRIVATE lonems_core)
+        target_compile_definitions(LoneMSRewardBoxE2E PRIVATE LONEMS_SCHEMA_FILE="${CMAKE_SOURCE_DIR}/sql/lonems.sql")
+    endif ()
+
+    if (EXISTS "${CMAKE_SOURCE_DIR}/e2e/reward_e2e.cc")
+        add_executable(LoneMSRewardE2E e2e/reward_e2e.cc)
+        target_link_libraries(LoneMSRewardE2E PRIVATE lonems_core)
+        target_compile_definitions(LoneMSRewardE2E PRIVATE LONEMS_SCHEMA_FILE="${CMAKE_SOURCE_DIR}/sql/lonems.sql" LONEMS_E2E_REWARD_DIR="${CMAKE_SOURCE_DIR}/e2e/rewards")
+    endif ()
+    if (EXISTS "${CMAKE_SOURCE_DIR}/e2e/shop_e2e.cc")
+        add_executable(LoneMSShopE2E e2e/shop_e2e.cc)
+        target_link_libraries(LoneMSShopE2E PRIVATE lonems_core)
+        target_compile_definitions(LoneMSShopE2E PRIVATE LONEMS_SCHEMA_FILE="${CMAKE_SOURCE_DIR}/sql/lonems.sql" LONEMS_E2E_SHOP_DIR="${CMAKE_SOURCE_DIR}/e2e/shops" LONEMS_DATA_DIR="${CMAKE_SOURCE_DIR}/data")
+    endif ()
+    if (EXISTS "${CMAKE_SOURCE_DIR}/e2e/cash_shop_e2e.cc")
+        add_executable(LoneMSCashShopE2E e2e/cash_shop_e2e.cc)
+        target_link_libraries(LoneMSCashShopE2E PRIVATE lonems_core)
+        target_compile_definitions(LoneMSCashShopE2E PRIVATE LONEMS_SCHEMA_FILE="${CMAKE_SOURCE_DIR}/sql/lonems.sql" LONEMS_E2E_CASH_SHOP_DIR="${CMAKE_SOURCE_DIR}/e2e/cash_shop")
+    endif ()
+    if (EXISTS "${CMAKE_SOURCE_DIR}/e2e/field_data_e2e.cc")
+        add_executable(LoneMSFieldDataE2E e2e/field_data_e2e.cc)
+        target_link_libraries(LoneMSFieldDataE2E PRIVATE lonems_core)
+        target_compile_definitions(LoneMSFieldDataE2E PRIVATE LONEMS_SCHEMA_FILE="${CMAKE_SOURCE_DIR}/sql/lonems.sql" LONEMS_E2E_FIELD_DIR="${CMAKE_SOURCE_DIR}/e2e/fields")
+    endif ()
 
     if (EXISTS "${CMAKE_SOURCE_DIR}/e2e/soak_e2e.cc")
         add_executable(LoneMSSoakE2E e2e/soak_e2e.cc)

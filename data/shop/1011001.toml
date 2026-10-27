@@ -1,0 +1,187 @@
+# Sam, Henesys armor shop (field 100000101)
+npc = [1011001]
+
+[[tab]]
+name = "equip"
+items = [
+  # Brown Skullcap
+  { item = 1002008, price = 500 },
+  # Brown Winter Hat
+  { item = 1002010, price = 800 },
+  # Red Baseball Cap
+  { item = 1002012, price = 3000 },
+  # Old Wisconsin
+  { item = 1002033, price = 3000 },
+  # Green Winter Hat
+  { item = 1002057, price = 800 },
+  # Black Baseball Cap
+  { item = 1002060, price = 3000 },
+  # Yellow Baseball Cap
+  { item = 1002061, price = 3000 },
+  # Brown Baseball Cap
+  { item = 1002062, price = 3000 },
+  # Blue Baseball Cap
+  { item = 1002063, price = 3000 },
+  # Red Feather Hat
+  { item = 1002112, price = 4000 },
+  # Blue Feather Hat
+  { item = 1002113, price = 4000 },
+  # Green Feather Hat
+  { item = 1002114, price = 4000 },
+  # Black Feather Hat
+  { item = 1002115, price = 4000 },
+  # Brown Feather Hat
+  { item = 1002116, price = 4000 },
+  # Red Robin Hat
+  { item = 1002117, price = 12000 },
+  # Blue Robin Hat
+  { item = 1002118, price = 12000 },
+  # Green Robin Hat
+  { item = 1002119, price = 12000 },
+  # Black Robin Hat
+  { item = 1002120, price = 12000 },
+  # Brown Robin Hat
+  { item = 1002121, price = 12000 },
+  # Red Hunter
+  { item = 1002156, price = 20000 },
+  # Blue Hunter
+  { item = 1002157, price = 20000 },
+  # Green Hunter
+  { item = 1002158, price = 20000 },
+  # Black Hunter
+  { item = 1002159, price = 20000 },
+  # Brown Hunter
+  { item = 1002160, price = 20000 },
+  # Red Hawkeye
+  { item = 1002161, price = 30000 },
+  # Blue Hawkeye
+  { item = 1002162, price = 30000 },
+  # Green Hawkeye
+  { item = 1002163, price = 30000 },
+  # Brown Hawkeye
+  { item = 1002164, price = 30000 },
+  # Dark Hawkeye
+  { item = 1002165, price = 30000 },
+  # Single Earring
+  { item = 1032001, price = 7000 },
+  # Amethyst Earrings
+  { item = 1032003, price = 7000 },
+  # Brown Hard Leather Top
+  { item = 1040003, price = 9000 },
+  # Green Leather Hoodwear
+  { item = 1040007, price = 5500 },
+  # Brown Archer Top
+  { item = 1040008, price = 3200 },
+  # Silver Leather Hoodwear
+  { item = 1040011, price = 5500 },
+  # Green Bennis Chainmail
+  { item = 1040022, price = 15000 },
+  # Black Bennis Chainmail
+  { item = 1040023, price = 15000 },
+  # Blue Bennis Chainmail
+  { item = 1040024, price = 15000 },
+  # Red Bennis Chainmail
+  { item = 1040025, price = 15000 },
+  # Green Hunter's Armor
+  { item = 1040067, price = 50000 },
+  # Dark Hunter's Armor
+  { item = 1040068, price = 50000 },
+  # Red Hunter's Armor
+  { item = 1040069, price = 50000 },
+  # Blue Hunter's Armor
+  { item = 1040070, price = 50000 },
+  # Green Archer Top
+  { item = 1040071, price = 3200 },
+  # Green Avelin
+  { item = 1041007, price = 3200 },
+  # Green Able Armor
+  { item = 1041008, price = 5500 },
+  # Green Shivermail
+  { item = 1041013, price = 9000 },
+  # Red Shivermail
+  { item = 1041027, price = 9000 },
+  # Purple Shivermail
+  { item = 1041028, price = 9000 },
+  # Yellow Bennis Chainmail
+  { item = 1041035, price = 15000 },
+  # Green Huntress Armor
+  { item = 1041054, price = 50000 },
+  # Black Huntress Armor
+  { item = 1041055, price = 50000 },
+  # Red Huntress Armor
+  { item = 1041056, price = 50000 },
+  # Yellow Avelin
+  { item = 1041061, price = 3200 },
+  # Yellow Able Armor
+  { item = 1041062, price = 5500 },
+  # Grey Able Armor
+  { item = 1041063, price = 5500 },
+  # Warfare Pants
+  { item = 1060005, price = 14000 },
+  # Green Hunter's Pants
+  { item = 1060056, price = 44000 },
+  # Dark Hunter's Pants
+  { item = 1060057, price = 44000 },
+  # Red Hunter's Pants
+  { item = 1060058, price = 44000 },
+  # Blue Hunter's Pants
+  { item = 1060059, price = 44000 },
+  # Archer Pants
+  { item = 1060151, price = 3000 },
+  # Brown Hard Leather Pants
+  { item = 1060157, price = 9000 },
+  # Green Able Armor Skirt
+  { item = 1061006, price = 5000 },
+  # Green Avelin Skirt
+  { item = 1061009, price = 3000 },
+  # Green Shivermail Skirt
+  { item = 1061024, price = 9000 },
+  # Red Shivermail Skirt
+  { item = 1061025, price = 9000 },
+  # Purple Shivermail Skirt
+  { item = 1061026, price = 9000 },
+  # Green Huntress Pants
+  { item = 1061050, price = 44000 },
+  # Black Huntress Pants
+  { item = 1061051, price = 44000 },
+  # Red Huntress Pants
+  { item = 1061052, price = 44000 },
+  # Yellow Avelin Skirt
+  { item = 1061057, price = 3000 },
+  # Brown Able Skirt
+  { item = 1061058, price = 5000 },
+  # Grey Able Skirt
+  { item = 1061059, price = 5000 },
+  # Bennis Chainpants
+  { item = 1062006, price = 13000 },
+  # Red Whitebottom Shoes
+  { item = 1072012, price = 13000 },
+  # Brown Hard Leather Boots
+  { item = 1072015, price = 1800 },
+  # Green Woodsman Boots
+  { item = 1072016, price = 4500 },
+  # Blue Sneakers
+  { item = 1072018, price = 30000 },
+  # Deer Huntertop
+  { item = 1072025, price = 9000 },
+  # Rabbit Huntertop
+  { item = 1072026, price = 9000 },
+  # Orange Whitebottom Boots
+  { item = 1072054, price = 13000 },
+  # Pink Whitebottom Boots
+  { item = 1072055, price = 13000 },
+  # Blue Whitebottom Boots
+  { item = 1072056, price = 13000 },
+  # Green Hard Leather Boots
+  { item = 1072059, price = 1800 },
+  # Brown Woodsman Boots
+  { item = 1072060, price = 4500 },
+  # Blue Woodsman Boots
+  { item = 1072061, price = 4500 },
+  # Red Sneakers
+  { item = 1072064, price = 30000 },
+  # Bear Huntertop
+  { item = 1072067, price = 9000 },
+  # LIon Huntertop
+  { item = 1072068, price = 9000 },
+]

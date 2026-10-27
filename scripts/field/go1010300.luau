@@ -1,0 +1,3 @@
+--!strict
+-- Map/Effect.img/maplemap/enter/1010300, the area name banner on entry
+-- Needs the field effect packet, which the server does not send yet

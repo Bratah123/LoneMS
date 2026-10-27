@@ -1,8 +1,11 @@
 #include "net/packets/stage/stage_packet.h"
 
+#include <array>
+#include <cstddef>
 #include <cstdint>
 #include <string>
 
+#include "game/cash_shop/cash_shop.h"
 #include "game/character/character_data.h"
 #include "game/field/field_state.h"
 #include "net/opcodes.h"
@@ -27,6 +30,68 @@ constexpr int32_t kBanbanFieldGroupA = 10520011;
 constexpr int32_t kBanbanFieldGroupB = 10520051;
 constexpr int32_t kBanbanBossField = 105200519;
 constexpr int32_t kBanbanGroupDivisor = 10;
+
+// CCashShop::LoadData 0x5D11D0 u8 -> CCashShop+80
+constexpr uint8_t kUnknownCashShop80 = 0;
+// LoadData: u32 count of SNs to drop from the Commodity.img list
+constexpr uint32_t kNoRemovedCommodity = 0;
+// LoadData: u32 count of random box contents (ids 5533xxxx)
+constexpr uint32_t kNoRandomBox = 0;
+// LoadData: 90 CS_BEST {u32 category, u32 gender, u32 SN}, raw bytes
+constexpr size_t kBestBytes = size_t{90} * 12;
+// CCashShop::DecodeStock 0x5BA830: u16 count of {u32 SN, u32 state}
+constexpr uint16_t kNoStock = 0;
+// sub_5CF510: u16 count of 112-byte limit goods
+constexpr uint16_t kNoLimitGoods = 0;
+// sub_5BA880: u16 count of 68-byte entries -> CCashShop+1332
+constexpr uint16_t kUnknownCashShop1332Count = 0;
+// CCashShop::CCashShop 0x5D2F20 u8 -> CCashShop+1316
+constexpr uint8_t kUnknownCashShop1316 = 0;
+// CCashShop ctor u8 -> CCashShop+1320
+constexpr uint8_t kUnknownCashShop1320 = 0;
+// CCashShop ctor u8 -> CCashShop+1324
+constexpr uint8_t kUnknownCashShop1324 = 0;
+// CCashShop ctor u32 -> CCashShop+1328
+constexpr uint32_t kUnknownCashShop1328 = 0;
+// CCashShop ctor u8 -> CCashShop+21628
+constexpr uint8_t kUnknownCashShop21628 = 0;
+// CCashShop ctor reads two u8 and drops them
+constexpr uint8_t kUnknownCashShopIgnored = 0;
+// CCashShop ctor 8 bytes -> CWvsContext+31912
+constexpr std::array<uint8_t, 8> kUnknownWvsContext31912{};
+// CCashShop ctor u8 -> CCashShop+21664
+constexpr uint8_t kUnknownCashShop21664 = 0;
+// CCashShop ctor u8 0 skips the string at CCashShop+21700
+constexpr uint8_t kNoCashShopString21700 = 0;
+// CCashShop ctor u32 -> CCashShop+21696
+constexpr uint32_t kUnknownCashShop21696 = 0;
+// CCashShop ctor u8 0 skips StringPool 713 "Total spent since %s : %d NX"
+constexpr uint8_t kNoTotalSpentDate = 0;
+
+void EncodeCashShopBody(OutPacket& packet,
+                        const game::cash_shop::CashShopInfo& catalog) {
+  static constexpr std::array<uint8_t, kBestBytes> kNoBest{};
+  packet.Encode1(kUnknownCashShop80);
+  packet.Encode4(kNoRemovedCommodity);
+  packet.EncodeBuffer(catalog.modified_commodities());
+  packet.Encode4(kNoRandomBox);
+  packet.EncodeBuffer(kNoBest);
+  packet.Encode2(kNoStock);
+  packet.Encode2(kNoLimitGoods);
+  packet.Encode2(kUnknownCashShop1332Count);
+  packet.Encode1(kUnknownCashShop1316);
+  packet.Encode1(kUnknownCashShop1320);
+  packet.Encode1(kUnknownCashShop1324);
+  packet.Encode4(kUnknownCashShop1328);
+  packet.Encode1(kUnknownCashShop21628);
+  packet.Encode1(kUnknownCashShopIgnored);
+  packet.Encode1(kUnknownCashShopIgnored);
+  packet.EncodeBuffer(kUnknownWvsContext31912);
+  packet.Encode1(kUnknownCashShop21664);
+  packet.Encode1(kNoCashShopString21700);
+  packet.Encode4(kUnknownCashShop21696);
+  packet.Encode1(kNoTotalSpentDate);
+}
 
 bool IsBanbanBaseField(const int32_t field_id) {
   const int32_t group = field_id / kBanbanGroupDivisor;
@@ -135,6 +200,21 @@ OutPacket SetField(const user::User& user, const uint8_t channel_id,
     packet.EncodeStr(text);
   }
   return packet;
+}
+
+OutPacket SetCashShop(const game::character::CharacterData& character,
+                      const game::cash_shop::CashShopInfo& catalog) {
+  OutPacket packet(opcode::Server::kSetCashShop);
+  character.Encode(packet, game::character::dbchar::kAll);
+  EncodeCashShopBody(packet, catalog);
+  return packet;
+}
+
+size_t SetCashShopSizeWithoutCharacterData(
+    const game::cash_shop::CashShopInfo& catalog) {
+  OutPacket packet(opcode::Server::kSetCashShop);
+  EncodeCashShopBody(packet, catalog);
+  return packet.size();
 }
 
 }  // namespace lonems::net::packets::stage

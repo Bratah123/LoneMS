@@ -70,23 +70,31 @@ void CommandRegistry::LogRegistrations() const {
   }
 }
 
+char CommandPrefixFor(const CommandGrade grade) {
+  return grade == CommandGrade::kPlayer ? kPlayerCommandPrefix : kCommandPrefix;
+}
+
 bool TryRun(server::ChannelServer& server, user::User& user,
             const std::string_view text) {
-  if (text.empty() || text.front() != kCommandPrefix) {
+  if (text.empty() || (text.front() != kCommandPrefix &&
+                       text.front() != kPlayerCommandPrefix)) {
     return false;
   }
-  const CommandGrade grade = GetCommandGrade(user.account());
+  const char prefix = text.front();
+  const CommandGrade account_grade = GetCommandGrade(user.account());
+  const CommandGrade grade =
+      prefix == kPlayerCommandPrefix ? CommandGrade::kPlayer : account_grade;
   const std::string_view body = text.substr(1);
   const std::string_view name =
       body.substr(0, std::min(body.find_first_of(kWhitespace), body.size()));
   const Command* command = CommandRegistry::Instance().Find(name);
   if (command == nullptr || command->grade > grade) {
-    if (grade == CommandGrade::kPlayer) {
+    if (account_grade == CommandGrade::kPlayer) {
       return false;
     }
     const CommandContext context(server, user, {});
-    context.Reply("Unknown command {}{}. Type {}help for the list.",
-                  kCommandPrefix, name, kCommandPrefix);
+    context.Reply("Unknown command {}{}. Type {}help for the list.", prefix,
+                  name, prefix);
     return true;
   }
   std::array<std::string_view, kMaxCommandArgs + 1> words{};

@@ -1,0 +1,135 @@
+#ifndef LONEMS_DB_CASH_SHOP_REPOSITORY_H_
+#define LONEMS_DB_CASH_SHOP_REPOSITORY_H_
+
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <string_view>
+#include <vector>
+
+#include "db/account_repository.h"
+#include "db/character_repository.h"
+#include "db/connection.h"
+
+namespace lonems::db {
+
+// GW_CashItemInfo sBuyCharacterID char[13]
+inline constexpr size_t kBuyCharacterNameLength = 13;
+// The encoded GW_ItemSlotBase a locker row keeps, cash_locker_items.item_slot
+inline constexpr size_t kCashLockerItemSlotLength = 512;
+inline constexpr size_t kCashChargeSourceLength = 32;
+
+struct CashLockerRow {
+  int64_t cash_item_sn = 0;
+  uint32_t account_id = 0;
+  uint8_t world_id = 0;
+  uint32_t character_id = 0;
+  int32_t item_id = 0;
+  int32_t commodity_sn = 0;
+  FixedString<kBuyCharacterNameLength> buy_character_name;
+  int32_t payback_rate = 0;
+  int32_t discount_rate = 0;
+  int32_t order_no = 0;
+  int32_t product_no = 0;
+  uint8_t refundable = 0;
+  uint8_t source_flag = 0;
+  int64_t purchase_sn = 0;
+  FixedBytes<kCashLockerItemSlotLength> item_slot;
+
+  LONEMS_COLUMNS(cash_item_sn, account_id, world_id, character_id, item_id,
+                 commodity_sn, buy_character_name, payback_rate, discount_rate,
+                 order_no, product_no, refundable, source_flag, purchase_sn,
+                 item_slot)
+};
+
+struct CashPurchaseRow {
+  int64_t purchase_sn = 0;
+  uint32_t account_id = 0;
+  uint32_t character_id = 0;
+  uint32_t gift_to_account = 0;
+  int32_t commodity_sn = 0;
+  CashCurrency currency = CashCurrency::kNxCredit;
+  int32_t price = 0;
+  int32_t balance_before = 0;
+  int64_t created_at = 0;
+};
+
+struct CashShopAccountRows {
+  CashBalance balance;
+  uint8_t trunk_slot_count = 0;
+  uint8_t character_slots = 0;
+  int32_t buy_char_count = 0;
+  uint32_t character_count = 0;
+  std::vector<CashLockerRow> locker;
+};
+
+// Applies the pending cash_charges, then loads the balances and the locker
+[[nodiscard]] Result<CashShopAccountRows> LoadCashShopAccount(
+    Connection& connection, uint32_t account_id, uint8_t world_id, int64_t now);
+
+// One transaction: adds every pending charge and marks it applied
+[[nodiscard]] Result<CashBalance> ApplyCashCharges(Connection& connection,
+                                                   uint32_t account_id,
+                                                   int64_t now);
+
+struct CashCharge {
+  uint32_t account_id = 0;
+  CashCurrency currency = CashCurrency::kNxCredit;
+  int32_t amount = 0;
+  // (source, request_id) is unique, so a retried insert writes nothing
+  std::string_view source;
+  int64_t request_id = 0;
+};
+
+// Inserts the charge once, whatever the retries
+[[nodiscard]] Status InsertCashCharge(Connection& connection,
+                                      const CashCharge& charge, int64_t now);
+
+// One transaction: the charge and every pending one are applied
+[[nodiscard]] Result<CashBalance> ChargeCash(Connection& connection,
+                                             const CashCharge& charge,
+                                             int64_t now);
+
+enum class BuyCashItemOutcome : uint8_t {
+  kCommitted,
+  // purchase_sn was written by an earlier attempt that committed
+  kAlreadyCommitted,
+  // The balance is no longer balance_before, nothing was written
+  kBalanceChanged,
+  kLockerFull,
+};
+
+// One transaction: the purchase log, the compare-and-set debit and the row
+[[nodiscard]] Result<BuyCashItemOutcome> BuyCashItem(
+    Connection& connection, const CashPurchaseRow& purchase,
+    const CashLockerRow& locker_row, size_t locker_max);
+
+enum class CashMoveOutcome : uint8_t {
+  kMoved,
+  // An earlier attempt committed the same move
+  kAlreadyMoved,
+  // The item is not where the move expects it, nothing was written
+  kMissing,
+};
+
+// One transaction: deletes the locker row and saves the character with it
+[[nodiscard]] Result<CashMoveOutcome> MoveLockerToCharacter(
+    Connection& connection, uint32_t account_id, int64_t cash_item_sn,
+    const CharacterRows& rows);
+
+// One transaction: inserts the locker row and saves the character without it
+[[nodiscard]] Result<CashMoveOutcome> MoveCharacterToLocker(
+    Connection& connection, const CashLockerRow& locker_row,
+    const CharacterRows& rows);
+
+struct CharacterAccount {
+  uint32_t character_id = 0;
+  uint32_t account_id = 0;
+};
+
+[[nodiscard]] Result<std::optional<CharacterAccount>>
+FindCharacterAccountByName(Connection& connection, std::string_view name);
+
+}  // namespace lonems::db
+
+#endif  // LONEMS_DB_CASH_SHOP_REPOSITORY_H_

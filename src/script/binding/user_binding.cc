@@ -2,8 +2,11 @@
 #include <lualib.h>
 
 #include <algorithm>
+#include <array>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -13,6 +16,7 @@
 #include "game/character/character_stat.h"
 #include "game/character/level.h"
 #include "game/inventory/inventory.h"
+#include "game/inventory/inventory_change.h"
 #include "game/item/item_slot.h"
 #include "script/binding/binding.h"
 #include "script/binding/field.h"
@@ -345,6 +349,11 @@ LONEMS_SCRIPT_METHOD(User, questState, "(self, questId: number) -> number") {
                     CheckQuestId(args, 1))));
 }
 
+LONEMS_SCRIPT_METHOD(User, quest, "(self, questId: number) -> Quest") {
+  static_cast<void>(ResolveUser(self, args.state()));
+  return args.ReturnObject(Quest{.quest_id = CheckQuestId(args, 1)});
+}
+
 LONEMS_SCRIPT_METHOD(User, questEx,
                      "(self, questId: number, key: string) -> string") {
   return args.Return(
@@ -368,6 +377,82 @@ LONEMS_SCRIPT_METHOD(User, warp,
     warp.portal = portal;
   }
   return ScriptEngine::From(args.state()).End(args.state(), std::move(warp));
+}
+
+LONEMS_SCRIPT_METHOD(User, openNpc, "(self, templateId: number) -> never") {
+  static_cast<void>(ResolveUser(self, args.state()));
+  return ScriptEngine::From(args.state())
+      .End(args.state(), NpcTalkAction{.npc_template_id = args.CheckInt(1)});
+}
+
+namespace {
+
+// One script exchange moves at most this many item ids
+constexpr size_t kMaxExchangeItems = game::inventory::kMaxPlanRequests;
+
+int32_t CheckItemCount(const ScriptArgs& args, const int index) {
+  const int32_t count = args.OptInt(index, 1);
+  if (count <= 0) {
+    luaL_argerror(args.state(), args.stack_index(index), "count must be > 0");
+  }
+  return count;
+}
+
+}  // namespace
+
+LONEMS_SCRIPT_METHOD(User, gainItem,
+                     "(self, itemId: number, count: number?) -> boolean") {
+  const user::ItemDelta item{.item_id = args.CheckInt(1),
+                             .count = CheckItemCount(args, 2)};
+  return args.Return(!ResolveUser(self, args.state())
+                          .ExchangeItems(std::span(&item, 1), 0, true)
+                          .has_value());
+}
+
+LONEMS_SCRIPT_METHOD(User, removeItem,
+                     "(self, itemId: number, count: number?) -> boolean") {
+  const user::ItemDelta item{.item_id = args.CheckInt(1),
+                             .count = -CheckItemCount(args, 2)};
+  return args.Return(!ResolveUser(self, args.state())
+                          .ExchangeItems(std::span(&item, 1), 0, true)
+                          .has_value());
+}
+
+LONEMS_SCRIPT_METHOD(User, canHold,
+                     "(self, itemId: number, count: number?) -> boolean") {
+  const user::ItemDelta item{.item_id = args.CheckInt(1),
+                             .count = CheckItemCount(args, 2)};
+  return args.Return(!ResolveUser(self, args.state())
+                          .CanExchangeItems(std::span(&item, 1))
+                          .has_value());
+}
+
+LONEMS_SCRIPT_METHOD(User, exchange,
+                     "(self, items: { [number]: number }, meso: number?) -> "
+                     "boolean") {
+  lua_State* state = args.state();
+  const int table = args.stack_index(1);
+  luaL_checktype(state, table, LUA_TTABLE);
+  std::array<user::ItemDelta, kMaxExchangeItems> items{};
+  size_t count = 0;
+  lua_pushnil(state);
+  while (lua_next(state, table) != 0) {
+    int is_key = 0;
+    int is_value = 0;
+    const int key = lua_tointegerx(state, -2, &is_key);
+    const int value = lua_tointegerx(state, -1, &is_value);
+    lua_pop(state, 1);
+    if (is_key == 0 || is_value == 0 || count == items.size()) {
+      lua_pop(state, 1);
+      luaL_argerror(state, table, "expected at most 32 [itemId] = count pairs");
+    }
+    items[count++] = {.item_id = key, .count = value};
+  }
+  const int64_t meso = args.IsNone(2) ? 0 : args.CheckInt64(2);
+  return args.Return(
+      !ResolveUser(self, state)
+           .ExchangeItems(std::span(items).first(count), meso, true)
+           .has_value());
 }
 
 }  // namespace lonems::script

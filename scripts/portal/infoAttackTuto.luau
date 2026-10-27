@@ -1,0 +1,3 @@
+--!strict
+-- Tutorial hint portal (pt 9, onlyOnce), 4000013 hintTuto02: how to attack
+-- The hint is a UI tutorial image the server cannot show yet, so it does nothing

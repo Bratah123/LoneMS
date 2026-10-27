@@ -1,6 +1,7 @@
 #include "game/field/pool/user_pool.h"
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 
 #include "net/packet.h"
@@ -26,10 +27,17 @@ user::User* UserPool::Find(const uint32_t character_id) const {
 
 void UserPool::Broadcast(const net::OutPacket& packet,
                          const user::User* except) const {
+  const user::User* first = nullptr;
+  size_t recipients = 0;
   for (user::User* user : users_) {
     if (user != except) {
-      user->socket().SendPacket(packet);
+      user->socket().SendBroadcastPacket(packet);
+      first = first == nullptr ? user : first;
+      ++recipients;
     }
+  }
+  if (first != nullptr) {
+    first->socket().LogBroadcast(packet, recipients);
   }
 }
 

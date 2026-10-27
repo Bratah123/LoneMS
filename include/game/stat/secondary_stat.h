@@ -1,17 +1,13 @@
 #ifndef LONEMS_GAME_STAT_SECONDARY_STAT_H_
 #define LONEMS_GAME_STAT_SECONDARY_STAT_H_
 
-#include <array>
-#include <cstddef>
 #include <cstdint>
 #include <vector>
 
+#include "game/stat/character_temporary_stat.h"
 #include "net/packet.h"
 
 namespace lonems::game::stat {
-
-// SecondaryStat::DecodeForRemote 0x439350 reads a 16 x u32 flag mask
-inline constexpr size_t kSecondaryStatRemoteFlagWords = 16;
 
 // SecondaryStat::StopForceAtom::Decode 0xD2E730
 struct StopForceAtom {
@@ -29,7 +25,7 @@ class SecondaryStat {
   void EncodeForRemote(net::OutPacket& packet) const;
 
  private:
-  std::array<uint32_t, kSecondaryStatRemoteFlagWords> remote_flags_{};
+  CharacterTemporaryStatFlag remote_flags_;
   uint8_t defense_att_ = 0;
   uint8_t defense_state_ = 0;
   uint8_t pvp_damage_ = 0;

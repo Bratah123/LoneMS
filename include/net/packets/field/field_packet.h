@@ -12,6 +12,16 @@ namespace lonems::net::packets::field {
 [[nodiscard]] OutPacket SetQuickMoveInfo(
     const game::field::QuickMoveList& list);
 
+// CField::OnTransferFieldReqIgnored 0x7AD890 codes, named from their text
+enum class TransferFieldReqIgnoredCode : uint8_t {
+  kPortalClosed = 1,
+  kCannotGoThere = 2,
+};
+
+// Unlocks exclusive requests and shows the code's message
+[[nodiscard]] OutPacket TransferFieldReqIgnored(
+    TransferFieldReqIgnoredCode code);
+
 // CField::OnTransferChannelReqIgnored 0x7ADC80 codes, named from their text
 enum class TransferChannelReqIgnoredCode : uint8_t {
   kCannotMoveToChannel = 1,

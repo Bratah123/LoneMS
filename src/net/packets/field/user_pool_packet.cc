@@ -143,7 +143,7 @@ void EncodeRings(OutPacket& packet,
   }
 }
 
-// CUserRemote::Init 0x1571810 +0x8DC0. Server rule: groom first
+// CUserRemote::Init 0x1571810 +0x8DC0. Groom first
 void EncodeMarriage(OutPacket& packet,
                     const game::character::CharacterData& character,
                     const uint32_t character_id) {

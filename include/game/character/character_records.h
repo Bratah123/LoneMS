@@ -510,8 +510,8 @@ struct EventNameTag {
   void Encode(net::OutPacket& packet) const;
 };
 
-// KMST CCashShop::m_nWishList is long[12]. The v162.4 count is not traced
-inline constexpr size_t kWishListCount = 12;
+// CCashShop LoadWish_Done 0x5D87D0 and SetWish_Done 0x5DA040 read 10 u32
+inline constexpr size_t kWishListCount = 10;
 
 // CCashShop::m_nWishList: one commodity SN per slot (not CharacterData)
 struct WishItem {

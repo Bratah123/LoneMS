@@ -1,0 +1,1213 @@
+# Mob drops: leafre. Generated once from String.wz MonsterBook, edit freely
+# prob is in millionths (1000000 always drops). A chance marked "dump" came from
+# the imported drop table, every other one is a category default:
+# equip 4000, potion 10000, scroll 3000, ore 3000, other use 10000,
+# install 1000, mob etc loot 400000, other etc 10000, cash 1000,
+# quest item 400000. Mobs without a meso entry use the meso rule
+
+[[mob]]
+id = 7130002  # Beetle, level 103
+entries = [
+  { item = 4000236, min = 1, max = 1, prob = 400000 },  # Beetle's Horn
+  { item = 4010000, min = 1, max = 1, prob = 3000 },  # Bronze Ore
+  { item = 4020001, min = 1, max = 1, prob = 3000 },  # Amethyst Ore
+  { item = 4006000, min = 1, max = 1, prob = 400000 },  # The Magic Rock
+  { item = 4004001, min = 1, max = 1, prob = 3000 },  # Wisdom Crystal Ore
+  { item = 2022057, min = 1, max = 1, prob = 400000, quest = 9332 },  # Tofu
+  { item = 2044014, min = 1, max = 1, prob = 3000 },  # Scroll for Two-Handed Sword for Accuracy 10%
+  { item = 4007006, min = 1, max = 1, prob = 400000 },  # Magic Powder (Red)
+  { item = 4007007, min = 1, max = 1, prob = 400000 },  # Magic Powder (Black)
+  # { item = 4280004 },  # (no name): not in v162.4 Item.wz
+  { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2061000, min = 1, max = 1, prob = 10000 },  # Arrow for Crossbow
+  { item = 1072229, min = 1, max = 1, prob = 4000 },  # Green Arnah Shoes
+  { item = 2048003, min = 1, max = 1, prob = 3000 },  # Scroll for Pet Equip. for Jump 100%
+  { item = 2290131, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Freeze Standing 30
+  { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
+  { item = 2330004, min = 1, max = 1, prob = 10000 },  # Shiny Bullet
+]
+
+[[mob]]
+id = 7130003  # Dual Beetle, level 104
+entries = [
+  { item = 4000237, min = 1, max = 1, prob = 400000 },  # Dual Beetle's Horn
+  { item = 4010003, min = 1, max = 1, prob = 3000 },  # Adamantium Ore
+  { item = 4020003, min = 1, max = 1, prob = 3000 },  # Emerald Ore
+  { item = 4006000, min = 1, max = 1, prob = 400000 },  # The Magic Rock
+  { item = 4004003, min = 1, max = 1, prob = 3000 },  # LUK Crystal Ore
+  { item = 2022057, min = 1, max = 1, prob = 400000, quest = 9332 },  # Tofu
+  { item = 2044803, min = 1, max = 1, prob = 3000 },  # Scroll for Knuckle for Attack 70%
+  { item = 4007000, min = 1, max = 1, prob = 400000 },  # Magic Powder (Brown)
+  { item = 4007007, min = 1, max = 1, prob = 400000 },  # Magic Powder (Black)
+  # { item = 4280004 },  # (no name): not in v162.4 Item.wz
+  # { item = 2290192 },  # (no name): not in v162.4 Item.wz
+  { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2060000, min = 1, max = 1, prob = 10000 },  # Arrow for Bow
+  { item = 1072225, min = 1, max = 1, prob = 4000 },  # Red Varr Shoes
+  { item = 2044801, min = 1, max = 1, prob = 3000 },  # Scroll for Knuckle for Attack 60%
+  { item = 2290134, min = 1, max = 1, prob = 10000 },  # [Mastery Book] High Defense 20
+  { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
+  { item = 1402016, min = 1, max = 1, prob = 4000 },  # Devil's Sunrise
+]
+
+[[mob]]
+id = 7130004  # Hankie, level 105
+entries = [
+  { item = 4000231, min = 1, max = 1, prob = 400000 },  # Hankie's Pan Flute
+  { item = 4010004, min = 1, max = 1, prob = 3000 },  # Silver Ore
+  { item = 4020004, min = 1, max = 1, prob = 3000 },  # Opal Ore
+  { item = 4006001, min = 1, max = 1, prob = 400000 },  # The Summoning Rock
+  { item = 4004004, min = 1, max = 1, prob = 3000 },  # Dark Crystal Ore
+  { item = 1102029, min = 1, max = 1, prob = 4000 },  # White Seraph Cape
+  { item = 1032022, min = 1, max = 1, prob = 4000 },  # Half Earrings
+  { item = 2022057, min = 1, max = 1, prob = 400000, quest = 9332 },  # Tofu
+  { item = 2044314, min = 1, max = 1, prob = 3000 },  # Scroll for Spear for Accuracy 10%
+  { item = 2040619, min = 1, max = 1, prob = 3000 },  # Scroll for Bottomwear for Jump 10%
+  { item = 4007003, min = 1, max = 1, prob = 400000 },  # Magic Powder (Green)
+  { item = 4007005, min = 1, max = 1, prob = 400000 },  # Magic Powder (Purple)
+  # { item = 4280004 },  # (no name): not in v162.4 Item.wz
+  { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2001002, min = 1, max = 1, prob = 10000 },  # Very Special Sundae
+  { item = 1002773, min = 1, max = 1, prob = 4000 },  # Gold Dragon Crown
+  { item = 2044101, min = 1, max = 1, prob = 3000 },  # Scroll for Two-handed Axe for ATT 60%
+  { item = 2290038, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Ifrit
+  { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
+  { item = 1442020, min = 1, max = 1, prob = 4000 },  # Hellslayer
+]
+
+[[mob]]
+id = 7130500  # Rash, level 103
+entries = [
+  { item = 4000226, min = 1, max = 1, prob = 400000 },  # Rash's Furball
+  { item = 4010001, min = 1, max = 1, prob = 3000 },  # Steel Ore
+  { item = 4020000, min = 1, max = 1, prob = 3000 },  # Garnet Ore
+  { item = 2040705, min = 1, max = 1, prob = 3000 },  # Scroll for Shoes for Jump 10%
+  { item = 4006001, min = 1, max = 1, prob = 400000 },  # The Summoning Rock
+  { item = 4004000, min = 1, max = 1, prob = 3000 },  # Power Crystal Ore
+  { item = 1032020, min = 1, max = 1, prob = 4000 },  # Gold Drop Earrings
+  { item = 1102023, min = 1, max = 1, prob = 4000 },  # White Gaia Cape
+  { item = 4000227, min = 1, max = 1, prob = 400000 },  # Tree Fruit
+  { item = 4000228, min = 1, max = 1, prob = 400000 },  # Anesthetic Powder
+  { item = 2022057, min = 1, max = 1, prob = 400000, quest = 9332 },  # Tofu
+  { item = 4007000, min = 1, max = 1, prob = 400000 },  # Magic Powder (Brown)
+  { item = 4007007, min = 1, max = 1, prob = 400000 },  # Magic Powder (Black)
+  # { item = 4280004 },  # (no name): not in v162.4 Item.wz
+  { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2020012, min = 1, max = 1, prob = 10000 },  # Melting Cheese
+  { item = 1050090, min = 1, max = 1, prob = 4000 },  # Green Ades
+  { item = 2043701, min = 1, max = 1, prob = 3000 },  # Scroll for Wand for Magic Attack 60%
+  { item = 2290062, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Spirit Link: Phoenix 20
+  { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
+  { item = 1422013, min = 1, max = 1, prob = 4000 },  # Leomite
+]
+
+[[mob]]
+id = 7130501  # Dark Rash, level 104
+entries = [
+  { item = 4000229, min = 1, max = 1, prob = 400000 },  # Dark Rash's Furball
+  { item = 4010002, min = 1, max = 1, prob = 3000 },  # Mithril Ore
+  { item = 4020002, min = 1, max = 1, prob = 3000 },  # AquaMarine Ore
+  { item = 2043002, min = 1, max = 1, prob = 3000 },  # Scroll for One-Handed Sword for ATT 10%
+  { item = 4006001, min = 1, max = 1, prob = 400000 },  # The Summoning Rock
+  { item = 4004002, min = 1, max = 1, prob = 3000 },  # DEX Crystal Ore
+  { item = 1102027, min = 1, max = 1, prob = 4000 },  # Blue Seraph Cape
+  { item = 4000230, min = 1, max = 1, prob = 400000 },  # Curse Powder
+  { item = 2022057, min = 1, max = 1, prob = 400000, quest = 9332 },  # Tofu
+  { item = 4007002, min = 1, max = 1, prob = 400000 },  # Magic Powder (Blue)
+  { item = 4007003, min = 1, max = 1, prob = 400000 },  # Magic Powder (Green)
+  # { item = 4280004 },  # (no name): not in v162.4 Item.wz
+  { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2020014, min = 1, max = 1, prob = 10000 },  # Sunrise Dew
+  { item = 1002324, min = 1, max = 1, prob = 4000 },  # Brown Osfa Hat
+  { item = 2043301, min = 1, max = 1, prob = 3000 },  # Scroll for Dagger for ATT 60%
+  { item = 2290140, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Illusion 20
+  { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
+  { item = 1332026, min = 1, max = 1, prob = 4000 },  # Cursayer
+]
+
+[[mob]]
+id = 7130600  # Hobi, level 104
+entries = [
+  { item = 4010001, min = 1, max = 1, prob = 3000 },  # Steel Ore
+  { item = 4010000, min = 1, max = 1, prob = 3000 },  # Bronze Ore
+  { item = 4006001, min = 1, max = 1, prob = 400000 },  # The Summoning Rock
+  { item = 4004002, min = 1, max = 1, prob = 3000 },  # DEX Crystal Ore
+  { item = 4000260, min = 1, max = 1, prob = 400000 },  # Hov's Shorts
+  { item = 2022057, min = 1, max = 1, prob = 400000, quest = 9332 },  # Tofu
+  { item = 4007000, min = 1, max = 1, prob = 400000 },  # Magic Powder (Brown)
+  { item = 4007006, min = 1, max = 1, prob = 400000 },  # Magic Powder (Red)
+  # { item = 4280004 },  # (no name): not in v162.4 Item.wz
+  { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2061000, min = 1, max = 1, prob = 10000 },  # Arrow for Crossbow
+  { item = 1002643, min = 1, max = 1, prob = 4000 },  # Red Brave Hamal
+  { item = 2044412, min = 1, max = 1, prob = 3000 },  # Scroll for Pole-Arm for Accuracy 60%
+  { item = 2290127, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Overswing 30
+  { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
+  { item = 1482011, min = 1, max = 1, prob = 4000 },  # White Fangz
+]
+
+[[mob]]
+id = 7130601  # Green Hobi, level 105
+entries = [
+  { item = 4020007, min = 1, max = 1, prob = 3000 },  # Diamond Ore
+  { item = 4020001, min = 1, max = 1, prob = 3000 },  # Amethyst Ore
+  { item = 2044602, min = 1, max = 1, prob = 3000 },  # Scroll for Crossbow for ATT 10%
+  { item = 4006000, min = 1, max = 1, prob = 400000 },  # The Magic Rock
+  { item = 4004003, min = 1, max = 1, prob = 3000 },  # LUK Crystal Ore
+  { item = 4000261, min = 1, max = 1, prob = 400000 },  # Pin Hov's Charm
+  { item = 2022057, min = 1, max = 1, prob = 400000, quest = 9332 },  # Tofu
+  { item = 2044802, min = 1, max = 1, prob = 3000 },  # Scroll for Knuckle for ATT 10%
+  { item = 4007005, min = 1, max = 1, prob = 400000 },  # Magic Powder (Purple)
+  { item = 4007007, min = 1, max = 1, prob = 400000 },  # Magic Powder (Black)
+  { item = 4001431, min = 1, max = 1, prob = 400000 },  # Golden Ticket
+  # { item = 4280004 },  # (no name): not in v162.4 Item.wz
+  { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2001001, min = 1, max = 1, prob = 10000 },  # Ice Cream Pop
+  { item = 1072197, min = 1, max = 1, prob = 4000 },  # Orihalcon War Greave
+  { item = 2040824, min = 1, max = 1, prob = 3000 },  # Scroll for Gloves for HP 60%
+  { item = 2290142, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Flame Wheel 20
+  { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
+  { item = 2330002, min = 1, max = 1, prob = 10000 },  # Mighty Bullet
+]
+
+[[mob]]
+id = 8140001  # Harp, level 106
+entries = [
+  { item = 4000238, min = 1, max = 1, prob = 400000 },  # Harp's Tail Feather
+  { item = 4010005, min = 1, max = 1, prob = 3000 },  # Orihalcon Ore
+  { item = 4020005, min = 1, max = 1, prob = 3000 },  # Sapphire Ore
+  { item = 2044602, min = 1, max = 1, prob = 3000 },  # Scroll for Crossbow for ATT 10%
+  { item = 4006000, min = 1, max = 1, prob = 400000 },  # The Magic Rock
+  { item = 4004000, min = 1, max = 1, prob = 3000 },  # Power Crystal Ore
+  { item = 1102031, min = 1, max = 1, prob = 4000 },  # Green Giles Cape
+  { item = 2022057, min = 1, max = 1, prob = 400000, quest = 9332 },  # Tofu
+  { item = 2040318, min = 1, max = 1, prob = 3000 },  # Scroll for Earring for DEX 10%
+  { item = 4007005, min = 1, max = 1, prob = 400000 },  # Magic Powder (Purple)
+  { item = 4007007, min = 1, max = 1, prob = 400000 },  # Magic Powder (Black)
+  # { item = 4280004 },  # (no name): not in v162.4 Item.wz
+  { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2000004, min = 1, max = 1, prob = 10000 },  # Elixir
+  { item = 1061117, min = 1, max = 1, prob = 4000 },  # Red Osfa Pants
+  { item = 2044701, min = 1, max = 1, prob = 3000 },  # Scroll for Claw for ATT 60%
+  { item = 2290125, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Maple Warrior 30
+  { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
+  { item = 1452017, min = 1, max = 1, prob = 4000 },  # Metus
+]
+
+[[mob]]
+id = 8140002  # Blood Harp, level 107
+entries = [
+  { item = 4000239, min = 1, max = 1, prob = 400000 },  # Blood Harp's Crown
+  { item = 4010006, min = 1, max = 1, prob = 3000 },  # Gold Ore
+  { item = 4020007, min = 1, max = 1, prob = 3000 },  # Diamond Ore
+  { item = 2040707, min = 1, max = 1, prob = 3000 },  # Scroll for Shoes for Speed 60%
+  { item = 4006001, min = 1, max = 1, prob = 400000 },  # The Summoning Rock
+  { item = 4004001, min = 1, max = 1, prob = 3000 },  # Wisdom Crystal Ore
+  { item = 1102030, min = 1, max = 1, prob = 4000 },  # Black Seraph Cape
+  { item = 1032022, min = 1, max = 1, prob = 4000 },  # Half Earrings
+  { item = 4000240, min = 1, max = 1, prob = 400000 },  # Small Flaming Feather
+  { item = 2022057, min = 1, max = 1, prob = 400000, quest = 9332 },  # Tofu
+  { item = 2049000, min = 1, max = 1, prob = 3000 },  # Clean Slate Scroll 1%
+  { item = 2040026, min = 1, max = 1, prob = 3000 },  # Scroll for Helmet for INT 10%
+  { item = 4007000, min = 1, max = 1, prob = 400000 },  # Magic Powder (Brown)
+  { item = 4007003, min = 1, max = 1, prob = 400000 },  # Magic Powder (Green)
+  # { item = 4280004 },  # (no name): not in v162.4 Item.wz
+  { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2020012, min = 1, max = 1, prob = 10000 },  # Melting Cheese
+  { item = 1082159, min = 1, max = 1, prob = 4000 },  # Blue Arcina
+  { item = 2043017, min = 1, max = 1, prob = 3000 },  # Scroll for One-Handed Sword for Accuracy 60%
+  { item = 2290050, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Angel Ray
+  { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
+  { item = 1492011, min = 1, max = 1, prob = 4000 },  # The Peacemaker
+]
+
+[[mob]]
+id = 8140101  # Black Kentaurus, level 110
+entries = [
+  { item = 4000234, min = 1, max = 1, prob = 400000 },  # Kentaurus's Skull
+  { item = 4010003, min = 1, max = 1, prob = 3000 },  # Adamantium Ore
+  { item = 4020001, min = 1, max = 1, prob = 3000 },  # Amethyst Ore
+  { item = 4006001, min = 1, max = 1, prob = 400000 },  # The Summoning Rock
+  { item = 4004003, min = 1, max = 1, prob = 3000 },  # LUK Crystal Ore
+  { item = 1032023, min = 1, max = 1, prob = 4000 },  # Strawberry Earrings
+  { item = 2022057, min = 1, max = 1, prob = 400000, quest = 9332 },  # Tofu
+  { item = 2040825, min = 1, max = 1, prob = 3000 },  # Scroll for Gloves for HP 10%
+  { item = 4007001, min = 1, max = 1, prob = 400000 },  # Magic Powder (White)
+  { item = 4007007, min = 1, max = 1, prob = 400000 },  # Magic Powder (Black)
+  # { item = 4280004 },  # (no name): not in v162.4 Item.wz
+  { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2061000, min = 1, max = 1, prob = 10000 },  # Arrow for Crossbow
+  { item = 1002382, min = 1, max = 1, prob = 4000 },  # Red Canal Hood
+  { item = 2043401, min = 1, max = 1, prob = 3000 },  # Scroll for Katara for ATT 60%
+  { item = 2290070, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Piercing Arrow
+  { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
+  { item = 2330002, min = 1, max = 1, prob = 10000 },  # Mighty Bullet
+]
+
+[[mob]]
+id = 8140102  # Red Kentaurus, level 110
+entries = [
+  { item = 4000232, min = 1, max = 1, prob = 400000 },  # Kentaurus's Flame
+  { item = 4010001, min = 1, max = 1, prob = 3000 },  # Steel Ore
+  { item = 4020000, min = 1, max = 1, prob = 3000 },  # Garnet Ore
+  { item = 2040805, min = 1, max = 1, prob = 3000 },  # Scroll for Gloves for ATT 10%
+  { item = 4006000, min = 1, max = 1, prob = 400000 },  # The Magic Rock
+  { item = 4004004, min = 1, max = 1, prob = 3000 },  # Dark Crystal Ore
+  { item = 1032022, min = 1, max = 1, prob = 4000 },  # Half Earrings
+  { item = 4161015, min = 1, max = 1, prob = 10000 },  # [Storybook] Burning Book of Fire
+  { item = 1092050, min = 1, max = 1, prob = 4000 },  # Khanjar
+  { item = 2022057, min = 1, max = 1, prob = 400000, quest = 9332 },  # Tofu
+  { item = 2331000, min = 1, max = 1, prob = 10000 },  # Blaze Capsule
+  { item = 4007001, min = 1, max = 1, prob = 400000 },  # Magic Powder (White)
+  { item = 4007004, min = 1, max = 1, prob = 400000 },  # Magic Powder (Yellow)
+  # { item = 4280004 },  # (no name): not in v162.4 Item.wz
+  { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2001001, min = 1, max = 1, prob = 10000 },  # Ice Cream Pop
+  { item = 1051097, min = 1, max = 1, prob = 4000 },  # Black Oriental Fury Coat
+  { item = 2043101, min = 1, max = 1, prob = 3000 },  # Scroll for One-Handed Axe for ATT 60%
+  { item = 2290088, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Shadow Claw
+  { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
+  { item = 2070004, min = 1, max = 1, prob = 10000 },  # Tobi Throwing-Stars
+]
+
+[[mob]]
+id = 8140103  # Blue Kentaurus, level 110
+entries = [
+  { item = 4000233, min = 1, max = 1, prob = 400000 },  # Kentaurus's Marrow
+  { item = 4010000, min = 1, max = 1, prob = 3000 },  # Bronze Ore
+  { item = 4020001, min = 1, max = 1, prob = 3000 },  # Amethyst Ore
+  { item = 4006000, min = 1, max = 1, prob = 400000 },  # The Magic Rock
+  { item = 4004002, min = 1, max = 1, prob = 3000 },  # DEX Crystal Ore
+  { item = 1102032, min = 1, max = 1, prob = 4000 },  # Purple Giles Cape
+  { item = 4161016, min = 1, max = 1, prob = 10000 },  # [Storybook] Frozen Book of Ice
+  { item = 1092050, min = 1, max = 1, prob = 4000 },  # Khanjar
+  { item = 2022057, min = 1, max = 1, prob = 400000, quest = 9332 },  # Tofu
+  { item = 2044314, min = 1, max = 1, prob = 3000 },  # Scroll for Spear for Accuracy 10%
+  { item = 2041058, min = 1, max = 1, prob = 3000 },  # Scroll for Cape for Cold Protection 10%
+  { item = 2332000, min = 1, max = 1, prob = 10000 },  # Glaze Capsule
+  { item = 4007005, min = 1, max = 1, prob = 400000 },  # Magic Powder (Purple)
+  { item = 4007006, min = 1, max = 1, prob = 400000 },  # Magic Powder (Red)
+  # { item = 4280004 },  # (no name): not in v162.4 Item.wz
+  # { item = 2290220 },  # (no name): not in v162.4 Item.wz
+  { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2001002, min = 1, max = 1, prob = 10000 },  # Very Special Sundae
+  { item = 1002649, min = 1, max = 1, prob = 4000 },  # Canopus Hat
+  { item = 2040601, min = 1, max = 1, prob = 3000 },  # Scroll for Bottomwear for DEF 60%
+  { item = 2290160, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Mirrored Target 30
+  { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
+  { item = 1342007, min = 1, max = 1, prob = 4000 },  # Bloodsoaked Katara
+]
+
+[[mob]]
+id = 8140110  # Birk, level 108
+entries = [
+  { item = 4000241, min = 1, max = 1, prob = 400000 },  # Birk's Chewed Grass
+  { item = 4020008, min = 1, max = 1, prob = 3000 },  # Black Crystal Ore
+  { item = 4010006, min = 1, max = 1, prob = 3000 },  # Gold Ore
+  { item = 2044702, min = 1, max = 1, prob = 3000 },  # Scroll for Claw for ATT 10%
+  { item = 2043802, min = 1, max = 1, prob = 3000 },  # Scroll for Staff for Magic Attack 10%
+  { item = 4006000, min = 1, max = 1, prob = 400000 },  # The Magic Rock
+  { item = 4004002, min = 1, max = 1, prob = 3000 },  # DEX Crystal Ore
+  { item = 2022057, min = 1, max = 1, prob = 400000, quest = 9332 },  # Tofu
+  { item = 4007001, min = 1, max = 1, prob = 400000 },  # Magic Powder (White)
+  { item = 4007003, min = 1, max = 1, prob = 400000 },  # Magic Powder (Green)
+  # { item = 4280004 },  # (no name): not in v162.4 Item.wz
+  { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2022000, min = 1, max = 1, prob = 10000 },  # Pure Water
+  { item = 1082210, min = 1, max = 1, prob = 4000 },  # Red Martier
+  { item = 2040924, min = 1, max = 1, prob = 3000 },  # Scroll for Shield for LUK 60%
+  { item = 2290152, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Blessing of the Onyx 25
+  { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
+  { item = 1422013, min = 1, max = 1, prob = 4000 },  # Leomite
+]
+
+[[mob]]
+id = 8140111  # Dual Birk, level 109
+entries = [
+  { item = 4000242, min = 1, max = 1, prob = 400000 },  # Dual Birk's Tiny Tail
+  { item = 4010003, min = 1, max = 1, prob = 3000 },  # Adamantium Ore
+  { item = 4020003, min = 1, max = 1, prob = 3000 },  # Emerald Ore
+  { item = 4006001, min = 1, max = 1, prob = 400000 },  # The Summoning Rock
+  { item = 4004003, min = 1, max = 1, prob = 3000 },  # LUK Crystal Ore
+  { item = 2070006, min = 1, max = 1, prob = 10000 },  # Ilbi Throwing-Stars
+  { item = 1032023, min = 1, max = 1, prob = 4000 },  # Strawberry Earrings
+  { item = 2022057, min = 1, max = 1, prob = 400000, quest = 9332 },  # Tofu
+  { item = 2040323, min = 1, max = 1, prob = 3000 },  # Scroll for Earring for LUK 10%
+  { item = 2043214, min = 1, max = 1, prob = 3000 },  # Scroll for One-Handed BW for Accuracy 10%
+  { item = 2040624, min = 1, max = 1, prob = 3000 },  # Scroll for Bottomwear for DEX 70%
+  { item = 4007000, min = 1, max = 1, prob = 400000 },  # Magic Powder (Brown)
+  { item = 4007002, min = 1, max = 1, prob = 400000 },  # Magic Powder (Blue)
+  # { item = 4280004 },  # (no name): not in v162.4 Item.wz
+  { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2061000, min = 1, max = 1, prob = 10000 },  # Arrow for Crossbow
+  { item = 1041124, min = 1, max = 1, prob = 4000 },  # Dark Lucida
+  { item = 2048000, min = 1, max = 1, prob = 3000 },  # Scroll for Pet Equip. for Speed 100%
+  { item = 2290086, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Ninja Storm
+  { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
+  { item = 1442020, min = 1, max = 1, prob = 4000 },  # Hellslayer
+]
+
+[[mob]]
+id = 8140700  # Blue Dragon Turtle, level 127
+entries = [
+  { item = 4020007, min = 1, max = 1, prob = 3000 },  # Diamond Ore
+  { item = 4020001, min = 1, max = 1, prob = 3000 },  # Amethyst Ore
+  { item = 4004000, min = 1, max = 1, prob = 3000 },  # Power Crystal Ore
+  { item = 4000262, min = 1, max = 1, prob = 400000 },  # Cracked Shell
+  { item = 4000244, min = 1, max = 1, prob = 400000 },  # Dragon Spirit
+  { item = 4000245, min = 1, max = 1, prob = 400000 },  # Dragon Scale
+  { item = 2022057, min = 1, max = 1, prob = 400000, quest = 9332 },  # Tofu
+  { item = 2044314, min = 1, max = 1, prob = 3000 },  # Scroll for Spear for Accuracy 10%
+  { item = 2044902, min = 1, max = 1, prob = 3000 },  # Scroll for Gun for ATT 10%
+  { item = 4007000, min = 1, max = 1, prob = 400000 },  # Magic Powder (Brown)
+  { item = 4007003, min = 1, max = 1, prob = 400000 },  # Magic Powder (Green)
+  # { item = 4280004 },  # (no name): not in v162.4 Item.wz
+  { item = 4001402, min = 1, max = 1, prob = 400000, quest = 3758 },  # Dragon's Essence 
+  { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2000019, min = 1, max = 1, prob = 10000 },  # Power Elixir
+  { item = 1082140, min = 1, max = 1, prob = 4000 },  # Blue Korben
+  { item = 2043017, min = 1, max = 1, prob = 3000 },  # Scroll for One-Handed Sword for Accuracy 60%
+  { item = 2290081, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Taunt
+  { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
+  { item = 1462017, min = 1, max = 1, prob = 4000 },  # Dark Neschere
+]
+
+[[mob]]
+id = 8140701  # Red Dragon Turtle, level 128
+entries = [
+  { item = 4010001, min = 1, max = 1, prob = 3000 },  # Steel Ore
+  { item = 4020005, min = 1, max = 1, prob = 3000 },  # Sapphire Ore
+  { item = 4004001, min = 1, max = 1, prob = 3000 },  # Wisdom Crystal Ore
+  { item = 4000263, min = 1, max = 1, prob = 400000 },  # Red Shell
+  { item = 4000244, min = 1, max = 1, prob = 400000 },  # Dragon Spirit
+  { item = 4000245, min = 1, max = 1, prob = 400000 },  # Dragon Scale
+  { item = 2022057, min = 1, max = 1, prob = 400000, quest = 9332 },  # Tofu
+  { item = 4007000, min = 1, max = 1, prob = 400000 },  # Magic Powder (Brown)
+  { item = 4007002, min = 1, max = 1, prob = 400000 },  # Magic Powder (Blue)
+  # { item = 4280004 },  # (no name): not in v162.4 Item.wz
+  # { item = 2290165 },  # (no name): not in v162.4 Item.wz
+  { item = 4001402, min = 1, max = 1, prob = 400000, quest = 3758 },  # Dragon's Essence 
+  { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2020014, min = 1, max = 1, prob = 10000 },  # Sunrise Dew
+  { item = 1041118, min = 1, max = 1, prob = 4000 },  # Red Osfa Suit
+  { item = 2043112, min = 1, max = 1, prob = 3000 },  # Scroll for One-Handed Axe for Accuracy 60%
+  { item = 2290034, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Advanced Blessing 20
+  { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
+  { item = 1302023, min = 1, max = 1, prob = 4000 },  # Fraute
+]
+
+[[mob]]
+id = 8140702  # Rexton, level 131
+entries = [
+  { item = 4020003, min = 1, max = 1, prob = 3000 },  # Emerald Ore
+  { item = 4020008, min = 1, max = 1, prob = 3000 },  # Black Crystal Ore
+  { item = 4004002, min = 1, max = 1, prob = 3000 },  # DEX Crystal Ore
+  { item = 1002403, min = 1, max = 1, prob = 4000 },  # Blue Arlic Helmet
+  { item = 4000264, min = 1, max = 1, prob = 400000 },  # Rexton Leather
+  { item = 4000244, min = 1, max = 1, prob = 400000 },  # Dragon Spirit
+  { item = 4000245, min = 1, max = 1, prob = 400000 },  # Dragon Scale
+  { item = 2022057, min = 1, max = 1, prob = 400000, quest = 9332 },  # Tofu
+  { item = 4007000, min = 1, max = 1, prob = 400000 },  # Magic Powder (Brown)
+  { item = 4007003, min = 1, max = 1, prob = 400000 },  # Magic Powder (Green)
+  # { item = 4280004 },  # (no name): not in v162.4 Item.wz
+  { item = 4001402, min = 1, max = 1, prob = 400000, quest = 3758 },  # Dragon's Essence 
+  { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2022003, min = 1, max = 1, prob = 10000 },  # Unagi
+  { item = 1061119, min = 1, max = 1, prob = 4000 },  # Purple Valkyrie Skirt
+  { item = 2043101, min = 1, max = 1, prob = 3000 },  # Scroll for One-Handed Axe for ATT 60%
+  { item = 2290105, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Snatch
+  { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
+  { item = 1452021, min = 1, max = 1, prob = 4000 },  # Dark Nisrock
+]
+
+[[mob]]
+id = 8140703  # Brexton, level 133
+entries = [
+  { item = 4020008, min = 1, max = 1, prob = 3000 },  # Black Crystal Ore
+  { item = 4020006, min = 1, max = 1, prob = 3000 },  # Topaz Ore
+  { item = 4004003, min = 1, max = 1, prob = 3000 },  # LUK Crystal Ore
+  { item = 1082151, min = 1, max = 1, prob = 4000 },  # Green Ciara
+  { item = 4000265, min = 1, max = 1, prob = 400000 },  # Strange Egg
+  { item = 4000244, min = 1, max = 1, prob = 400000 },  # Dragon Spirit
+  { item = 4000245, min = 1, max = 1, prob = 400000 },  # Dragon Scale
+  { item = 1092049, min = 1, max = 1, prob = 4000 },  # Dragon Khanjar
+  { item = 2022057, min = 1, max = 1, prob = 400000, quest = 9332 },  # Tofu
+  { item = 4007004, min = 1, max = 1, prob = 400000 },  # Magic Powder (Yellow)
+  { item = 4007005, min = 1, max = 1, prob = 400000 },  # Magic Powder (Purple)
+  # { item = 4280004 },  # (no name): not in v162.4 Item.wz
+  { item = 4001402, min = 1, max = 1, prob = 400000, quest = 3758 },  # Dragon's Essence 
+  { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2022000, min = 1, max = 1, prob = 10000 },  # Pure Water
+  { item = 1082133, min = 1, max = 1, prob = 4000 },  # Red Sage
+  { item = 2044012, min = 1, max = 1, prob = 3000 },  # Scroll for Two-Handed Sword for Accuracy 60%
+  { item = 2290010, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Intrepid Slash
+  { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
+  { item = 1482011, min = 1, max = 1, prob = 4000 },  # White Fangz
+]
+
+[[mob]]
+id = 8150200  # Green Cornian, level 136
+entries = [
+  { item = 4010005, min = 1, max = 1, prob = 3000 },  # Orihalcon Ore
+  { item = 4010002, min = 1, max = 1, prob = 3000 },  # Mithril Ore
+  { item = 4004004, min = 1, max = 1, prob = 3000 },  # Dark Crystal Ore
+  { item = 1050102, min = 1, max = 1, prob = 4000 },  # Green Varuna
+  { item = 4000266, min = 1, max = 1, prob = 400000 },  # Wooden Shoulder Pad
+  { item = 4001075, min = 1, max = 1, prob = 400000, quest = 7301 },  # Cornian's Marrow
+  { item = 4001103, min = 1, max = 1, prob = 400000 },  # Cornian's Marrow
+  { item = 4000244, min = 1, max = 1, prob = 400000 },  # Dragon Spirit
+  { item = 4000245, min = 1, max = 1, prob = 400000 },  # Dragon Scale
+  { item = 2022057, min = 1, max = 1, prob = 400000, quest = 9332 },  # Tofu
+  { item = 4007000, min = 1, max = 1, prob = 400000 },  # Magic Powder (Brown)
+  { item = 4007007, min = 1, max = 1, prob = 400000 },  # Magic Powder (Black)
+  # { item = 4280004 },  # (no name): not in v162.4 Item.wz
+  { item = 4001402, min = 1, max = 1, prob = 400000, quest = 3758 },  # Dragon's Essence 
+  { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2022000, min = 1, max = 1, prob = 10000 },  # Pure Water
+  { item = 1072215, min = 1, max = 1, prob = 4000 },  # Red Katina Boots
+  { item = 2048001, min = 1, max = 1, prob = 3000 },  # Scroll for Pet Equip. for Speed 60%
+  { item = 2290011, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Intrepid Slash
+  { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
+  { item = 1312015, min = 1, max = 1, prob = 4000 },  # Vifennis
+]
+
+[[mob]]
+id = 8150201  # Dark Cornian, level 142
+entries = [
+  { item = 4010001, min = 1, max = 1, prob = 3000 },  # Steel Ore
+  { item = 4020002, min = 1, max = 1, prob = 3000 },  # AquaMarine Ore
+  { item = 4004004, min = 1, max = 1, prob = 3000 },  # Dark Crystal Ore
+  { item = 2040302, min = 1, max = 1, prob = 3000 },  # Scroll for Earring for INT 10%
+  { item = 4000267, min = 1, max = 1, prob = 400000 },  # Skull Shoulder Pad
+  { item = 4001075, min = 1, max = 1, prob = 400000, quest = 7301 },  # Cornian's Marrow
+  { item = 4001103, min = 1, max = 1, prob = 400000 },  # Cornian's Marrow
+  { item = 4001079, min = 1, max = 1, prob = 400000 },  # Busted Dagger
+  { item = 4000244, min = 1, max = 1, prob = 400000 },  # Dragon Spirit
+  { item = 4000245, min = 1, max = 1, prob = 400000 },  # Dragon Scale
+  { item = 1382048, min = 1, max = 1, prob = 4000 },  # Elemental Staff 4
+  { item = 2022057, min = 1, max = 1, prob = 400000, quest = 9332 },  # Tofu
+  { item = 2044802, min = 1, max = 1, prob = 3000 },  # Scroll for Knuckle for ATT 10%
+  { item = 4007003, min = 1, max = 1, prob = 400000 },  # Magic Powder (Green)
+  { item = 4007005, min = 1, max = 1, prob = 400000 },  # Magic Powder (Purple)
+  # { item = 4280004 },  # (no name): not in v162.4 Item.wz
+  { item = 4001402, min = 1, max = 1, prob = 400000, quest = 3758 },  # Dragon's Essence 
+  { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2020014, min = 1, max = 1, prob = 10000 },  # Sunrise Dew
+  { item = 1002550, min = 1, max = 1, prob = 4000 },  # Black Garina Hood
+  { item = 2044601, min = 1, max = 1, prob = 3000 },  # Scroll for Crossbow for ATT 60%
+  { item = 2290046, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Blizzard
+  { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
+  { item = 1432011, min = 1, max = 1, prob = 4000 },  # Fairfrozen
+]
+
+[[mob]]
+id = 8150300  # Red Wyvern, level 134
+entries = [
+  { item = 4004002, min = 1, max = 1, prob = 3000 },  # DEX Crystal Ore
+  { item = 4010001, min = 1, max = 1, prob = 3000 },  # Steel Ore
+  { item = 4020000, min = 1, max = 1, prob = 3000 },  # Garnet Ore
+  { item = 4006001, min = 1, max = 1, prob = 400000 },  # The Summoning Rock
+  { item = 2043002, min = 1, max = 1, prob = 3000 },  # Scroll for One-Handed Sword for ATT 10%
+  { item = 4130004, min = 1, max = 1, prob = 10000 },  # One-Handed Blunt Weapon Forging Stimulator
+  { item = 4000268, min = 1, max = 1, prob = 400000 },  # Wyvern Wing
+  { item = 4000244, min = 1, max = 1, prob = 400000 },  # Dragon Spirit
+  { item = 4000245, min = 1, max = 1, prob = 400000 },  # Dragon Scale
+  { item = 4001077, min = 1, max = 1, prob = 400000, quest = 7301 },  # Tough Dragon Skin
+  { item = 4001105, min = 1, max = 1, prob = 400000 },  # Tough Dragon Skin
+  { item = 1092049, min = 1, max = 1, prob = 4000 },  # Dragon Khanjar
+  { item = 2022057, min = 1, max = 1, prob = 400000, quest = 9332 },  # Tofu
+  { item = 2043114, min = 1, max = 1, prob = 3000 },  # Scroll for One-Handed Axe for Accuracy 10%
+  { item = 4007000, min = 1, max = 1, prob = 400000 },  # Magic Powder (Brown)
+  { item = 4007001, min = 1, max = 1, prob = 400000 },  # Magic Powder (White)
+  # { item = 4280004 },  # (no name): not in v162.4 Item.wz
+  # { item = 2290168 },  # (no name): not in v162.4 Item.wz
+  # { item = 2290212 },  # (no name): not in v162.4 Item.wz
+  { item = 4001402, min = 1, max = 1, prob = 400000, quest = 3758 },  # Dragon's Essence 
+  { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2020014, min = 1, max = 1, prob = 10000 },  # Sunrise Dew
+  { item = 1082137, min = 1, max = 1, prob = 4000 },  # Red Anelin
+  { item = 2044301, min = 1, max = 1, prob = 3000 },  # Scroll for Spear for ATT 60%
+  { item = 2290037, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Mist Eruption 30
+  { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
+  { item = 2070005, min = 1, max = 1, prob = 10000 },  # Steely Throwing-Knives
+]
+
+[[mob]]
+id = 8150301  # Blue Wyvern, level 137
+entries = [
+  { item = 4000269, min = 1, max = 1, prob = 400000 },  # Wyvern Gill
+  { item = 4006000, min = 1, max = 1, prob = 400000 },  # The Magic Rock
+  { item = 4004003, min = 1, max = 1, prob = 3000 },  # LUK Crystal Ore
+  { item = 4020005, min = 1, max = 1, prob = 3000 },  # Sapphire Ore
+  { item = 4010004, min = 1, max = 1, prob = 3000 },  # Silver Ore
+  { item = 4130014, min = 1, max = 1, prob = 10000 },  # Dagger Forging Stimulator
+  { item = 4000244, min = 1, max = 1, prob = 400000 },  # Dragon Spirit
+  { item = 4000245, min = 1, max = 1, prob = 400000 },  # Dragon Scale
+  { item = 4001077, min = 1, max = 1, prob = 400000, quest = 7301 },  # Tough Dragon Skin
+  { item = 4001105, min = 1, max = 1, prob = 400000 },  # Tough Dragon Skin
+  { item = 2022057, min = 1, max = 1, prob = 400000, quest = 9332 },  # Tofu
+  { item = 4007001, min = 1, max = 1, prob = 400000 },  # Magic Powder (White)
+  { item = 4007007, min = 1, max = 1, prob = 400000 },  # Magic Powder (Black)
+  # { item = 4280004 },  # (no name): not in v162.4 Item.wz
+  { item = 4001402, min = 1, max = 1, prob = 400000, quest = 3758 },  # Dragon's Essence 
+  { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2000006, min = 1, max = 1, prob = 10000 },  # Mana Elixir
+  { item = 1082128, min = 1, max = 1, prob = 4000 },  # Green Imperial
+  { item = 2044112, min = 1, max = 1, prob = 3000 },  # Scroll for Two-Handed Axe for Accuracy 60%
+  { item = 2290114, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Wrath of the Octopi
+  { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
+  { item = 2070009, min = 1, max = 1, prob = 10000 },  # Wooden Top
+]
+
+[[mob]]
+id = 8150302  # Dark Wyvern, level 141
+entries = [
+  { item = 4000270, min = 1, max = 1, prob = 400000 },  # Wyvern Toenail
+  { item = 4004000, min = 1, max = 1, prob = 3000 },  # Power Crystal Ore
+  { item = 4020002, min = 1, max = 1, prob = 3000 },  # AquaMarine Ore
+  { item = 4010005, min = 1, max = 1, prob = 3000 },  # Orihalcon Ore
+  { item = 4006001, min = 1, max = 1, prob = 400000 },  # The Summoning Rock
+  { item = 4006000, min = 1, max = 1, prob = 400000 },  # The Magic Rock
+  { item = 2040302, min = 1, max = 1, prob = 3000 },  # Scroll for Earring for INT 10%
+  { item = 2044402, min = 1, max = 1, prob = 3000 },  # Scroll for Pole Arm for ATT 10%
+  { item = 4131004, min = 1, max = 1, prob = 10000 },  # Two-Handed Axe Forging Manual
+  { item = 4000244, min = 1, max = 1, prob = 400000 },  # Dragon Spirit
+  { item = 4000245, min = 1, max = 1, prob = 400000 },  # Dragon Scale
+  { item = 4001077, min = 1, max = 1, prob = 400000, quest = 7301 },  # Tough Dragon Skin
+  { item = 4001105, min = 1, max = 1, prob = 400000 },  # Tough Dragon Skin
+  { item = 1382045, min = 1, max = 1, prob = 4000 },  # Elemental Staff 1
+  { item = 2022057, min = 1, max = 1, prob = 400000, quest = 9332 },  # Tofu
+  { item = 4007001, min = 1, max = 1, prob = 400000 },  # Magic Powder (White)
+  { item = 4007007, min = 1, max = 1, prob = 400000 },  # Magic Powder (Black)
+  # { item = 4280004 },  # (no name): not in v162.4 Item.wz
+  # { item = 2290171 },  # (no name): not in v162.4 Item.wz
+  # { item = 2290210 },  # (no name): not in v162.4 Item.wz
+  { item = 4001402, min = 1, max = 1, prob = 400000, quest = 3758 },  # Dragon's Essence 
+  { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2000019, min = 1, max = 1, prob = 10000 },  # Power Elixir
+  { item = 1002366, min = 1, max = 1, prob = 4000 },  # Black Oriental Fury Hat
+  { item = 2044412, min = 1, max = 1, prob = 3000 },  # Scroll for Pole-Arm for Accuracy 60%
+  { item = 2290137, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Combo Tempest 30
+  { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
+  { item = 2330005, min = 1, max = 1, prob = 10000 },  # Eternal Bullet
+]
+
+[[mob]]
+id = 8180000  # Manon, level 115
+entries = [
+  { item = 1302056, min = 1, max = 1, prob = 4000 },  # Sparta
+  { item = 1312030, min = 1, max = 1, prob = 4000 },  # Tomahawk
+  { item = 1322045, min = 1, max = 1, prob = 4000 },  # Battle Hammer
+  { item = 1332051, min = 1, max = 1, prob = 4000 },  # Gold Double Knife
+  { item = 1332052, min = 1, max = 1, prob = 4000 },  # Blood Dagger
+  { item = 1372010, min = 1, max = 1, prob = 4000 },  # Dimon Wand
+  { item = 1382035, min = 1, max = 1, prob = 4000 },  # Blue Marine
+  { item = 1402035, min = 1, max = 1, prob = 4000 },  # The Beheader
+  { item = 1412021, min = 1, max = 1, prob = 4000 },  # Tavar
+  { item = 1422027, min = 1, max = 1, prob = 4000 },  # Golden Smith Hammer
+  { item = 1432030, min = 1, max = 1, prob = 4000 },  # Pinaka
+  { item = 1442044, min = 1, max = 1, prob = 4000 },  # Zedbug
+  { item = 1452019, min = 1, max = 1, prob = 4000 },  # White Nisrock
+  { item = 1462015, min = 1, max = 1, prob = 4000 },  # White Neschere
+  { item = 1472053, min = 1, max = 1, prob = 4000 },  # Red Craven
+  { item = 2043001, min = 1, max = 1, prob = 3000 },  # Scroll for One-Handed Sword for ATT 60%
+  { item = 2043101, min = 1, max = 1, prob = 3000 },  # Scroll for One-Handed Axe for ATT 60%
+  { item = 2043201, min = 1, max = 1, prob = 3000 },  # Scroll for One-Handed BW for ATT 60%
+  { item = 2043301, min = 1, max = 1, prob = 3000 },  # Scroll for Dagger for ATT 60%
+  { item = 2043701, min = 1, max = 1, prob = 3000 },  # Scroll for Wand for Magic Attack 60%
+  { item = 2043801, min = 1, max = 1, prob = 3000 },  # Scroll for Staff for Magic Attack 60%
+  { item = 2044001, min = 1, max = 1, prob = 3000 },  # Scroll for Two-handed Sword for ATT 60%
+  { item = 2044101, min = 1, max = 1, prob = 3000 },  # Scroll for Two-handed Axe for ATT 60%
+  { item = 2044301, min = 1, max = 1, prob = 3000 },  # Scroll for Spear for ATT 60%
+  { item = 2044201, min = 1, max = 1, prob = 3000 },  # Scroll for Two-handed BW for ATT 60%
+  { item = 2044401, min = 1, max = 1, prob = 3000 },  # Scroll for Pole Arm for ATT 60%
+  { item = 2044501, min = 1, max = 1, prob = 3000 },  # Scroll for Bow for ATT 60%
+  { item = 2044601, min = 1, max = 1, prob = 3000 },  # Scroll for Crossbow for ATT 60%
+  { item = 2044701, min = 1, max = 1, prob = 3000 },  # Scroll for Claw for ATT 60%
+  { item = 2040805, min = 1, max = 1, prob = 3000 },  # Scroll for Gloves for ATT 10%
+  { item = 4004000, min = 1, max = 1, prob = 3000 },  # Power Crystal Ore
+  { item = 4004001, min = 1, max = 1, prob = 3000 },  # Wisdom Crystal Ore
+  { item = 4004002, min = 1, max = 1, prob = 3000 },  # DEX Crystal Ore
+  { item = 4004003, min = 1, max = 1, prob = 3000 },  # LUK Crystal Ore
+  { item = 4000235, min = 1, max = 1, prob = 400000 },  # Manon's Tail
+  { item = 4000244, min = 1, max = 1, prob = 400000 },  # Dragon Spirit
+  { item = 4000245, min = 1, max = 1, prob = 400000 },  # Dragon Scale
+  { item = 4001076, min = 1, max = 1, prob = 400000, quest = 7301 },  # Manon's Cry
+  { item = 4001104, min = 1, max = 1, prob = 400000 },  # Manon's Cry
+  { item = 2290003, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Achilles
+  { item = 2290015, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Guardian
+  { item = 2290030, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Paralyze
+  { item = 2290035, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Advanced Blessing 30
+  { item = 2290036, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Mist Eruption 20
+  { item = 2290063, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Spirit Link: Phoenix 30
+  { item = 2290080, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Taunt
+  { item = 1092049, min = 1, max = 1, prob = 4000 },  # Dragon Khanjar
+  { item = 2022057, min = 1, max = 1, prob = 400000, quest = 9332 },  # Tofu
+  { item = 2049000, min = 1, max = 1, prob = 3000 },  # Clean Slate Scroll 1%
+  { item = 2040328, min = 1, max = 1, prob = 3000 },  # Scroll for Earring for HP 10%
+  { item = 2040824, min = 1, max = 1, prob = 3000 },  # Scroll for Gloves for HP 60%
+  { item = 2043112, min = 1, max = 1, prob = 3000 },  # Scroll for One-Handed Axe for Accuracy 60%
+  { item = 2044014, min = 1, max = 1, prob = 3000 },  # Scroll for Two-Handed Sword for Accuracy 10%
+  { item = 1482012, min = 1, max = 1, prob = 4000 },  # King Cent
+  { item = 1492012, min = 1, max = 1, prob = 4000 },  # Concerto
+  { item = 2044901, min = 1, max = 1, prob = 3000 },  # Scroll for Gun for Attack 60%
+  { item = 2290098, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Dragon Strike
+  { item = 2290101, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Super Transformation
+  { item = 2290117, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Rapid Fire
+  { item = 2290130, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Freeze Standing 20
+  # { item = 2290177 },  # (no name): not in v162.4 Item.wz
+  { item = 4001402, min = 1, max = 1, prob = 400000, quest = 3758 },  # Dragon's Essence 
+  { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
+  { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
+  { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+]
+
+[[mob]]
+id = 8180001  # Griffey, level 115
+entries = [
+  { item = 1302056, min = 1, max = 1, prob = 4000 },  # Sparta
+  { item = 1312030, min = 1, max = 1, prob = 4000 },  # Tomahawk
+  { item = 1322045, min = 1, max = 1, prob = 4000 },  # Battle Hammer
+  { item = 1332051, min = 1, max = 1, prob = 4000 },  # Gold Double Knife
+  { item = 1332052, min = 1, max = 1, prob = 4000 },  # Blood Dagger
+  { item = 1372010, min = 1, max = 1, prob = 4000 },  # Dimon Wand
+  { item = 1382035, min = 1, max = 1, prob = 4000 },  # Blue Marine
+  { item = 1402035, min = 1, max = 1, prob = 4000 },  # The Beheader
+  { item = 1412021, min = 1, max = 1, prob = 4000 },  # Tavar
+  { item = 1422027, min = 1, max = 1, prob = 4000 },  # Golden Smith Hammer
+  { item = 1432030, min = 1, max = 1, prob = 4000 },  # Pinaka
+  { item = 1442044, min = 1, max = 1, prob = 4000 },  # Zedbug
+  { item = 1452019, min = 1, max = 1, prob = 4000 },  # White Nisrock
+  { item = 1462015, min = 1, max = 1, prob = 4000 },  # White Neschere
+  { item = 1472053, min = 1, max = 1, prob = 4000 },  # Red Craven
+  { item = 2040002, min = 1, max = 1, prob = 3000 },  # Scroll for Helmet for DEF 10%
+  { item = 2040005, min = 1, max = 1, prob = 3000 },  # Scroll for Helmet for HP 10%
+  { item = 2040302, min = 1, max = 1, prob = 3000 },  # Scroll for Earring for INT 10%
+  { item = 2040402, min = 1, max = 1, prob = 3000 },  # Scroll for Topwear for DEF 10%
+  { item = 2040502, min = 1, max = 1, prob = 3000 },  # Scroll for Overall Armor for DEX 10%
+  { item = 2040505, min = 1, max = 1, prob = 3000 },  # Scroll for Overall Armor for DEF 10%
+  { item = 2040513, min = 1, max = 1, prob = 3000 },  # Scroll for Overall Armor for INT 60%
+  { item = 2040516, min = 1, max = 1, prob = 3000 },  # Scroll for Overall Armor for LUK 60%
+  { item = 2040602, min = 1, max = 1, prob = 3000 },  # Scroll for Bottomwear for DEF 10%
+  { item = 2040702, min = 1, max = 1, prob = 3000 },  # Scroll for Shoes for Avoidability 10%
+  { item = 2040705, min = 1, max = 1, prob = 3000 },  # Scroll for Shoes for Jump 10%
+  { item = 2040708, min = 1, max = 1, prob = 3000 },  # Scroll for Shoes for Speed 10%
+  { item = 2040802, min = 1, max = 1, prob = 3000 },  # Scroll for Gloves for DEX 10%
+  { item = 2040902, min = 1, max = 1, prob = 3000 },  # Scroll for Shield for DEF 10%
+  { item = 4004000, min = 1, max = 1, prob = 3000 },  # Power Crystal Ore
+  { item = 4004001, min = 1, max = 1, prob = 3000 },  # Wisdom Crystal Ore
+  { item = 4004002, min = 1, max = 1, prob = 3000 },  # DEX Crystal Ore
+  { item = 4004003, min = 1, max = 1, prob = 3000 },  # LUK Crystal Ore
+  { item = 4000243, min = 1, max = 1, prob = 400000 },  # Griffey Horn
+  { item = 4000244, min = 1, max = 1, prob = 400000 },  # Dragon Spirit
+  { item = 4000245, min = 1, max = 1, prob = 400000 },  # Dragon Scale
+  { item = 2290018, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Holy Charge
+  { item = 2290019, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Divine Charge
+  { item = 2290032, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Chain Lightning
+  { item = 2290042, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Glacier Chain 20
+  { item = 2290059, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Illusion Step 30
+  { item = 2290069, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Illusion Step 30
+  { item = 2290072, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Spirit Link: Frostprey 20
+  { item = 2290092, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Assassinate
+  { item = 2022057, min = 1, max = 1, prob = 400000, quest = 9332 },  # Tofu
+  { item = 2040532, min = 1, max = 1, prob = 3000 },  # Scroll for Overall for STR 60%
+  { item = 2040618, min = 1, max = 1, prob = 3000 },  # Scroll for Bottomwear for Jump 60%
+  { item = 2040925, min = 1, max = 1, prob = 3000 },  # Scroll for Shield for LUK 10%
+  { item = 2044112, min = 1, max = 1, prob = 3000 },  # Scroll for Two-Handed Axe for Accuracy 60%
+  { item = 2043114, min = 1, max = 1, prob = 3000 },  # Scroll for One-Handed Axe for Accuracy 10%
+  { item = 2043214, min = 1, max = 1, prob = 3000 },  # Scroll for One-Handed BW for Accuracy 10%
+  { item = 1482012, min = 1, max = 1, prob = 4000 },  # King Cent
+  { item = 1492012, min = 1, max = 1, prob = 4000 },  # Concerto
+  { item = 2044801, min = 1, max = 1, prob = 3000 },  # Scroll for Knuckle for Attack 60%
+  { item = 2290100, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Energy Orb
+  { item = 2290102, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Demolition
+  { item = 2290119, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Battleship Cannon
+  { item = 2290128, min = 1, max = 1, prob = 10000 },  # [Mastery Book] High Mastery 20
+  # { item = 2290171 },  # (no name): not in v162.4 Item.wz
+  # { item = 2290210 },  # (no name): not in v162.4 Item.wz
+  { item = 4001402, min = 1, max = 1, prob = 400000, quest = 3758 },  # Dragon's Essence 
+  { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
+  { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
+  { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+]
+
+[[mob]]
+id = 8190000  # Jr. Newtie, level 145
+entries = [
+  { item = 4000272, min = 1, max = 1, prob = 400000 },  # Egg Shell
+  { item = 4004001, min = 1, max = 1, prob = 3000 },  # Wisdom Crystal Ore
+  { item = 4010000, min = 1, max = 1, prob = 3000 },  # Bronze Ore
+  { item = 4020004, min = 1, max = 1, prob = 3000 },  # Opal Ore
+  { item = 4006001, min = 1, max = 1, prob = 400000 },  # The Summoning Rock
+  { item = 4006000, min = 1, max = 1, prob = 400000 },  # The Magic Rock
+  { item = 1002398, min = 1, max = 1, prob = 4000 },  # Green Varr Hat
+  { item = 2044702, min = 1, max = 1, prob = 3000 },  # Scroll for Claw for ATT 10%
+  { item = 4130011, min = 1, max = 1, prob = 10000 },  # Staff Production Stimulator
+  { item = 4000244, min = 1, max = 1, prob = 400000 },  # Dragon Spirit
+  { item = 4000245, min = 1, max = 1, prob = 400000 },  # Dragon Scale
+  { item = 2022057, min = 1, max = 1, prob = 400000, quest = 9332 },  # Tofu
+  { item = 1382052, min = 1, max = 1, prob = 4000 },  # Elemental Staff 8
+  { item = 2049000, min = 1, max = 1, prob = 3000 },  # Clean Slate Scroll 1%
+  { item = 2040419, min = 1, max = 1, prob = 3000 },  # Scroll for Topwear for STR 10%
+  { item = 4007000, min = 1, max = 1, prob = 400000 },  # Magic Powder (Brown)
+  { item = 4007005, min = 1, max = 1, prob = 400000 },  # Magic Powder (Purple)
+  { item = 4001402, min = 1, max = 1, prob = 400000, quest = 3758 },  # Dragon's Essence 
+  { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2061000, min = 1, max = 1, prob = 10000 },  # Arrow for Crossbow
+  { item = 1050099, min = 1, max = 1, prob = 4000 },  # Dark Katinas
+  { item = 2048003, min = 1, max = 1, prob = 3000 },  # Scroll for Pet Equip. for Jump 100%
+  { item = 2290052, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Sharp Eyes 20
+  { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
+  { item = 1382008, min = 1, max = 1, prob = 4000 },  # Kage
+]
+
+[[mob]]
+id = 8190002  # Nest Golem, level 150
+entries = [
+  { item = 4000271, min = 1, max = 1, prob = 400000 },  # Destroyed Nest
+  { item = 4004003, min = 1, max = 1, prob = 3000 },  # LUK Crystal Ore
+  { item = 4020007, min = 1, max = 1, prob = 3000 },  # Diamond Ore
+  { item = 4010005, min = 1, max = 1, prob = 3000 },  # Orihalcon Ore
+  { item = 4006001, min = 1, max = 1, prob = 400000 },  # The Summoning Rock
+  { item = 4006000, min = 1, max = 1, prob = 400000 },  # The Magic Rock
+  { item = 1002406, min = 1, max = 1, prob = 4000 },  # Red Arnah Cap
+  { item = 1032023, min = 1, max = 1, prob = 4000 },  # Strawberry Earrings
+  { item = 2040707, min = 1, max = 1, prob = 3000 },  # Scroll for Shoes for Speed 60%
+  { item = 4130013, min = 1, max = 1, prob = 10000 },  # Crossbow Production Stimulator
+  { item = 4000244, min = 1, max = 1, prob = 400000 },  # Dragon Spirit
+  { item = 4000245, min = 1, max = 1, prob = 400000 },  # Dragon Scale
+  { item = 1082152, min = 1, max = 1, prob = 4000 },  # Blue Ciara
+  { item = 2022057, min = 1, max = 1, prob = 400000, quest = 9332 },  # Tofu
+  { item = 2040320, min = 1, max = 1, prob = 3000 },  # Scroll for Earring for LUK 70%
+  { item = 4007004, min = 1, max = 1, prob = 400000 },  # Magic Powder (Yellow)
+  # { item = 2290216 },  # (no name): not in v162.4 Item.wz
+  { item = 4001402, min = 1, max = 1, prob = 400000, quest = 3758 },  # Dragon's Essence 
+  { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2020012, min = 1, max = 1, prob = 10000 },  # Melting Cheese
+  { item = 1082131, min = 1, max = 1, prob = 4000 },  # Blue Sage
+  { item = 2044101, min = 1, max = 1, prob = 3000 },  # Scroll for Two-handed Axe for ATT 60%
+  { item = 2290067, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Marksman Boost
+  { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
+  { item = 1462018, min = 1, max = 1, prob = 4000 },  # Casa Crow
+]
+
+[[mob]]
+id = 8190003  # Skelegon, level 147
+entries = [
+  { item = 4000274, min = 1, max = 1, prob = 400000 },  # Broken Horn
+  { item = 4004001, min = 1, max = 1, prob = 3000 },  # Wisdom Crystal Ore
+  { item = 4010001, min = 1, max = 1, prob = 3000 },  # Steel Ore
+  { item = 4020001, min = 1, max = 1, prob = 3000 },  # Amethyst Ore
+  { item = 4006001, min = 1, max = 1, prob = 400000 },  # The Summoning Rock
+  { item = 4006000, min = 1, max = 1, prob = 400000 },  # The Magic Rock
+  { item = 1050103, min = 1, max = 1, prob = 4000 },  # Blue Varuna
+  { item = 1032017, min = 1, max = 1, prob = 4000 },  # Rose Earrings
+  { item = 2044602, min = 1, max = 1, prob = 3000 },  # Scroll for Crossbow for ATT 10%
+  { item = 2040805, min = 1, max = 1, prob = 3000 },  # Scroll for Gloves for ATT 10%
+  { item = 4130002, min = 1, max = 1, prob = 10000 },  # One-Handed Sword Forging Stimulator
+  { item = 4000244, min = 1, max = 1, prob = 400000 },  # Dragon Spirit
+  { item = 4000245, min = 1, max = 1, prob = 400000 },  # Dragon Scale
+  { item = 2022057, min = 1, max = 1, prob = 400000, quest = 9332 },  # Tofu
+  { item = 2049000, min = 1, max = 1, prob = 3000 },  # Clean Slate Scroll 1%
+  { item = 2044902, min = 1, max = 1, prob = 3000 },  # Scroll for Gun for ATT 10%
+  { item = 4007003, min = 1, max = 1, prob = 400000 },  # Magic Powder (Green)
+  { item = 4007007, min = 1, max = 1, prob = 400000 },  # Magic Powder (Black)
+  { item = 4001402, min = 1, max = 1, prob = 400000, quest = 3758 },  # Dragon's Essence 
+  { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2001001, min = 1, max = 1, prob = 10000 },  # Ice Cream Pop
+  { item = 1050095, min = 1, max = 1, prob = 4000 },  # Black Oriental Fury Coat
+  { item = 2044701, min = 1, max = 1, prob = 3000 },  # Scroll for Claw for ATT 60%
+  { item = 2290124, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Bullseye
+  { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
+  { item = 1452017, min = 1, max = 1, prob = 4000 },  # Metus
+]
+
+[[mob]]
+id = 8190004  # Skelosaurus, level 153
+entries = [
+  { item = 4000273, min = 1, max = 1, prob = 400000 },  # Old Neck Bone
+  { item = 4004004, min = 1, max = 1, prob = 3000 },  # Dark Crystal Ore
+  { item = 4020006, min = 1, max = 1, prob = 3000 },  # Topaz Ore
+  { item = 4020002, min = 1, max = 1, prob = 3000 },  # AquaMarine Ore
+  { item = 4006001, min = 1, max = 1, prob = 400000 },  # The Summoning Rock
+  { item = 4006000, min = 1, max = 1, prob = 400000 },  # The Magic Rock
+  { item = 1082151, min = 1, max = 1, prob = 4000 },  # Green Ciara
+  { item = 4130009, min = 1, max = 1, prob = 10000 },  # Pole Arm Forging Stimulator
+  { item = 4000244, min = 1, max = 1, prob = 400000 },  # Dragon Spirit
+  { item = 4000245, min = 1, max = 1, prob = 400000 },  # Dragon Scale
+  { item = 2022057, min = 1, max = 1, prob = 400000, quest = 9332 },  # Tofu
+  { item = 1382049, min = 1, max = 1, prob = 4000 },  # Elemental Staff 5
+  { item = 2044214, min = 1, max = 1, prob = 3000 },  # Scroll for Two-Handed BW for Accuracy 10%
+  { item = 4007002, min = 1, max = 1, prob = 400000 },  # Magic Powder (Blue)
+  { item = 4007004, min = 1, max = 1, prob = 400000 },  # Magic Powder (Yellow)
+  # { item = 2290177 },  # (no name): not in v162.4 Item.wz
+  { item = 4001402, min = 1, max = 1, prob = 400000, quest = 3758 },  # Dragon's Essence 
+  { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2060000, min = 1, max = 1, prob = 10000 },  # Arrow for Bow
+  { item = 1002325, min = 1, max = 1, prob = 4000 },  # Purple Osfa Hat
+  { item = 2044212, min = 1, max = 1, prob = 3000 },  # Scroll for Two-Handed BW for Accuracy 60%
+  { item = 2290044, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Elquines
+  { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
+  { item = 2070003, min = 1, max = 1, prob = 10000 },  # Kumbi Throwing-Stars
+]
+
+[[mob]]
+id = 8220003  # Leviathan, level 145
+entries = [
+  { item = 4000268, min = 1, max = 1, prob = 400000 },  # Wyvern Wing
+  { item = 4000269, min = 1, max = 1, prob = 400000 },  # Wyvern Gill
+  { item = 4000270, min = 1, max = 1, prob = 400000 },  # Wyvern Toenail
+  { item = 4006001, min = 1, max = 1, prob = 400000 },  # The Summoning Rock
+  { item = 4006000, min = 1, max = 1, prob = 400000 },  # The Magic Rock
+  { item = 2000006, min = 1, max = 1, prob = 10000 },  # Mana Elixir
+  { item = 2290006, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Power Stance
+  { item = 2290031, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Paralyze
+  { item = 2290033, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Chain Lightning
+  { item = 2290061, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Hurricane
+  { item = 2290077, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Shadow Shifter
+  { item = 1382035, min = 1, max = 1, prob = 4000 },  # Blue Marine
+  { item = 1372010, min = 1, max = 1, prob = 4000 },  # Dimon Wand
+  { item = 1302056, min = 1, max = 1, prob = 4000 },  # Sparta
+  { item = 1312030, min = 1, max = 1, prob = 4000 },  # Tomahawk
+  { item = 1322045, min = 1, max = 1, prob = 4000 },  # Battle Hammer
+  { item = 1402035, min = 1, max = 1, prob = 4000 },  # The Beheader
+  { item = 1412021, min = 1, max = 1, prob = 4000 },  # Tavar
+  { item = 1422027, min = 1, max = 1, prob = 4000 },  # Golden Smith Hammer
+  { item = 1432030, min = 1, max = 1, prob = 4000 },  # Pinaka
+  { item = 1442044, min = 1, max = 1, prob = 4000 },  # Zedbug
+  { item = 1452019, min = 1, max = 1, prob = 4000 },  # White Nisrock
+  { item = 1462015, min = 1, max = 1, prob = 4000 },  # White Neschere
+  { item = 1332052, min = 1, max = 1, prob = 4000 },  # Blood Dagger
+  { item = 1472053, min = 1, max = 1, prob = 4000 },  # Red Craven
+  { item = 1332051, min = 1, max = 1, prob = 4000 },  # Gold Double Knife
+  { item = 2022057, min = 1, max = 1, prob = 400000, quest = 9332 },  # Tofu
+  { item = 1372041, min = 1, max = 1, prob = 4000 },  # Elemental Wand 7
+  { item = 2040824, min = 1, max = 1, prob = 3000 },  # Scroll for Gloves for HP 60%
+  { item = 2044212, min = 1, max = 1, prob = 3000 },  # Scroll for Two-Handed BW for Accuracy 60%
+  { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
+  { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
+  { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+]
+
+[[mob]]
+id = 8300006  # Dragonoir, level 107
+entries = [
+  { item = 4001401, min = 1, max = 1, prob = 10000 },  # Dragonoir's Horn , dump
+  { item = 2040002, min = 1, max = 1, prob = 3000 },  # Scroll for Helmet for DEF 10%
+  { item = 2040005, min = 1, max = 1, prob = 3000 },  # Scroll for Helmet for HP 10%
+  { item = 2040302, min = 1, max = 1, prob = 3000 },  # Scroll for Earring for INT 10%
+  { item = 2040402, min = 1, max = 1, prob = 3000 },  # Scroll for Topwear for DEF 10%
+  { item = 2040502, min = 1, max = 1, prob = 3000 },  # Scroll for Overall Armor for DEX 10%
+  { item = 2040505, min = 1, max = 1, prob = 3000 },  # Scroll for Overall Armor for DEF 10%
+  { item = 2040602, min = 1, max = 1, prob = 3000 },  # Scroll for Bottomwear for DEF 10%
+  { item = 2040702, min = 1, max = 1, prob = 3000 },  # Scroll for Shoes for Avoidability 10%
+  { item = 2040705, min = 1, max = 1, prob = 3000 },  # Scroll for Shoes for Jump 10%
+  { item = 2040708, min = 1, max = 1, prob = 3000 },  # Scroll for Shoes for Speed 10%
+  { item = 2040802, min = 1, max = 1, prob = 3000 },  # Scroll for Gloves for DEX 10%
+  { item = 2040805, min = 1, max = 1, prob = 3000 },  # Scroll for Gloves for ATT 10%
+  { item = 2040902, min = 1, max = 1, prob = 3000 },  # Scroll for Shield for DEF 10%
+  { item = 2043002, min = 1, max = 1, prob = 3000 },  # Scroll for One-Handed Sword for ATT 10%
+  { item = 2043102, min = 1, max = 1, prob = 3000 },  # Scroll for One-Handed Axe for ATT 10%
+  { item = 2043202, min = 1, max = 1, prob = 3000 },  # Scroll for One-Handed BW for ATT 10%
+  { item = 2043302, min = 1, max = 1, prob = 3000 },  # Scroll for Dagger for ATT 10%
+  { item = 2043702, min = 1, max = 1, prob = 3000 },  # Scroll for Wand for Magic Attack 10%
+  { item = 2043802, min = 1, max = 1, prob = 3000 },  # Scroll for Staff for Magic Attack 10%
+  { item = 2044002, min = 1, max = 1, prob = 3000 },  # Scroll for Two-handed Sword for ATT 10%
+  { item = 2044102, min = 1, max = 1, prob = 3000 },  # Scroll for Two-handed Axe for ATT 10%
+  { item = 2044202, min = 1, max = 1, prob = 3000 },  # Scroll for Two-handed BW for ATT 10%
+  { item = 2044302, min = 1, max = 1, prob = 3000 },  # Scroll for Spear for ATT 10%
+  { item = 2044402, min = 1, max = 1, prob = 3000 },  # Scroll for Pole Arm for ATT 10%
+  { item = 2044502, min = 1, max = 1, prob = 3000 },  # Scroll for Bow for ATT 10%
+  { item = 2044602, min = 1, max = 1, prob = 3000 },  # Scroll for Crossbow for ATT 10%
+  { item = 2044702, min = 1, max = 1, prob = 3000 },  # Scroll for Claw for ATT 10%
+  { item = 1051104, min = 1, max = 1, prob = 4000 },  # Dark Bazura
+  { item = 1052075, min = 1, max = 1, prob = 4000 },  # Blue Dragon Armor
+  { item = 1052071, min = 1, max = 1, prob = 4000 },  # Red Mantle
+  { item = 1052072, min = 1, max = 1, prob = 4000 },  # Black Garina
+  { item = 1052134, min = 1, max = 1, prob = 4000 },  # Canopus Suit
+  { item = 2047200, min = 1, max = 1, prob = 3000 },  # Tablet for Armor for STR
+  { item = 2047201, min = 1, max = 1, prob = 3000 },  # Tablet for Armor for INT
+  { item = 2047202, min = 1, max = 1, prob = 3000 },  # Tablet for Armor for DEX
+  { item = 2047203, min = 1, max = 1, prob = 3000 },  # Tablet for Armor for LUK
+  { item = 2047204, min = 1, max = 1, prob = 3000 },  # Tablet for Armor for Diligence
+  { item = 2047205, min = 1, max = 1, prob = 3000 },  # Tablet for Armor for HP
+  { item = 2047206, min = 1, max = 1, prob = 3000 },  # Tablet for Armor for MP
+  { item = 2047207, min = 1, max = 1, prob = 3000 },  # Tablet for Armor for DEF
+  { item = 2047208, min = 1, max = 1, prob = 3000 },  # Tablet for Armor for Accuracy
+  { item = 2022057, min = 1, max = 1, prob = 400000, quest = 9332 },  # Tofu
+  { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
+  { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
+  { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+]
+
+[[mob]]
+id = 8300007  # Dragon Rider, level 120
+entries = [
+  { item = 2049100, min = 1, max = 1, prob = 3000 },  # Chaos Scroll 60%
+  { item = 2049201, min = 1, max = 1, prob = 3000 },  # Dark Scroll for Accessory for STR 30%
+  { item = 2049203, min = 1, max = 1, prob = 3000 },  # Scroll for Accessory for DEX 30%
+  { item = 2049205, min = 1, max = 1, prob = 3000 },  # Dark Scroll for Accessory for INT 30%
+  { item = 2049207, min = 1, max = 1, prob = 3000 },  # Dark Scroll for Accessory for LUK 30%
+  { item = 2040502, min = 1, max = 1, prob = 3000 },  # Scroll for Overall Armor for DEX 10%
+  { item = 2040505, min = 1, max = 1, prob = 3000 },  # Scroll for Overall Armor for DEF 10%
+  { item = 2040514, min = 1, max = 1, prob = 3000 },  # Scroll for Overall Armor for INT 10%
+  { item = 2040517, min = 1, max = 1, prob = 3000 },  # Scroll for Overall Armor for LUK 10%
+  { item = 2040534, min = 1, max = 1, prob = 3000 },  # Scroll for Overall for STR 10%
+  { item = 2047000, min = 1, max = 1, prob = 3000 },  # Tablet for One-Handed Weapon for ATT
+  { item = 2047001, min = 1, max = 1, prob = 3000 },  # Tablet for One-Handed Weapon for Accuracy
+  { item = 2047002, min = 1, max = 1, prob = 3000 },  # Tablet for One-Handed Weapon for Magic Attack
+  { item = 2047100, min = 1, max = 1, prob = 3000 },  # Tablet for Two-Handed Weapon for ATT
+  { item = 2047101, min = 1, max = 1, prob = 3000 },  # Tablet for Two-Handed Weapon for Accuracy 
+  { item = 2047102, min = 1, max = 1, prob = 3000 },  # Tablet for Two-Handed Weapon for Magic Attack
+  { item = 2022057, min = 1, max = 1, prob = 400000, quest = 9332 },  # Tofu
+  { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
+  { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
+  { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+]
+
+[[mob]]
+id = 8810018  # Horntail, level 160
+meso = { min = 1012000, max = 1013000, prob = 1000000 }  # dump
+entries = [
+  { item = 2000006, min = 1, max = 1, prob = 10000 },  # Mana Elixir
+  { item = 1302056, min = 1, max = 1, prob = 4000 },  # Sparta
+  { item = 1312030, min = 1, max = 1, prob = 4000 },  # Tomahawk
+  { item = 1322045, min = 1, max = 1, prob = 4000 },  # Battle Hammer
+  { item = 1332051, min = 1, max = 1, prob = 4000 },  # Gold Double Knife
+  { item = 1332052, min = 1, max = 1, prob = 4000 },  # Blood Dagger
+  { item = 1372010, min = 1, max = 1, prob = 4000 },  # Dimon Wand
+  { item = 1382035, min = 1, max = 1, prob = 4000 },  # Blue Marine
+  { item = 1402035, min = 1, max = 1, prob = 4000 },  # The Beheader
+  { item = 1412021, min = 1, max = 1, prob = 4000 },  # Tavar
+  { item = 1422027, min = 1, max = 1, prob = 4000 },  # Golden Smith Hammer
+  { item = 1432030, min = 1, max = 1, prob = 4000 },  # Pinaka
+  { item = 1442044, min = 1, max = 1, prob = 4000 },  # Zedbug
+  { item = 1452019, min = 1, max = 1, prob = 4000 },  # White Nisrock
+  { item = 1452020, min = 1, max = 1, prob = 4000 },  # Golden Nisrock
+  { item = 1452021, min = 1, max = 1, prob = 4000 },  # Dark Nisrock
+  { item = 1462015, min = 1, max = 1, prob = 4000 },  # White Neschere
+  { item = 1462016, min = 1, max = 1, prob = 4000 },  # Golden Neschere
+  { item = 1462017, min = 1, max = 1, prob = 4000 },  # Dark Neschere
+  { item = 1472053, min = 1, max = 1, prob = 4000 },  # Red Craven
+  { item = 1372032, min = 1, max = 1, prob = 4000 },  # Dragon Wand
+  { item = 1302059, min = 1, max = 1, prob = 4000 },  # Dragon Carabella
+  { item = 1312031, min = 1, max = 1, prob = 4000 },  # Dragon Axe
+  { item = 1322052, min = 1, max = 1, prob = 4000 },  # Dragon Mace
+  { item = 1332049, min = 1, max = 1, prob = 4000 },  # Dragon Kanzir
+  { item = 1332050, min = 1, max = 1, prob = 4000 },  # Dragon Kreda
+  { item = 1382036, min = 1, max = 1, prob = 4000 },  # Dragon Staff
+  { item = 1402036, min = 1, max = 1, prob = 4000 },  # Dragon Claymore
+  { item = 1412026, min = 1, max = 1, prob = 4000 },  # Dragon Battle Axe
+  { item = 1422028, min = 1, max = 1, prob = 4000 },  # Dragon Flame
+  { item = 1432038, min = 1, max = 1, prob = 4000 },  # Dragon Faltizan
+  { item = 1442045, min = 1, max = 1, prob = 4000 },  # Dragon Hellslayer
+  { item = 1452044, min = 1, max = 1, prob = 4000 },  # Dragon Shiner Bow
+  { item = 1462039, min = 1, max = 1, prob = 4000 },  # Dragon Shiner Cross
+  { item = 1472051, min = 1, max = 1, prob = 4000 },  # Dragon Green Sleeve
+  { item = 1472052, min = 1, max = 1, prob = 4000 },  # Dragon Purple Sleeve
+  { item = 1122000, min = 1, max = 1, prob = 300000 },  # Horntail Necklace, dump
+  # { item = 4001094 },  # Nine Spirit's Egg: quest item no quest demands
+  { item = 2290017, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Enrage
+  { item = 2290021, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Heaven's Hammer
+  { item = 2290023, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Berserk
+  { item = 2290041, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Meteor Shower
+  { item = 2290047, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Blizzard
+  { item = 2290049, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Genesis
+  { item = 2290065, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Advanced Final Attack 30
+  { item = 2290075, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Snipe
+  { item = 2290085, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Triple Throw
+  { item = 2290095, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Smokescreen
+  { item = 2290096, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Maple Warrior 20
+  { item = 2049000, min = 1, max = 1, prob = 3000 },  # Clean Slate Scroll 1%
+  { item = 2040625, min = 1, max = 1, prob = 3000 },  # Scroll for Bottomwear for DEX 60%
+  { item = 2040418, min = 1, max = 1, prob = 3000 },  # Scroll for Topwear for STR 60%
+  { item = 2040421, min = 1, max = 1, prob = 3000 },  # Scroll for Topwear for HP 60%
+  { item = 2040512, min = 1, max = 1, prob = 3000 },  # Scroll for Overall Armor for INT 100%
+  { item = 2040515, min = 1, max = 1, prob = 3000 },  # Scroll for Overall Armor for LUK 100%
+  { item = 2040317, min = 1, max = 1, prob = 3000 },  # Scroll for Earring for DEX 60%
+  { item = 1482012, min = 1, max = 1, prob = 4000 },  # King Cent
+  { item = 1492012, min = 1, max = 1, prob = 4000 },  # Concerto
+  { item = 1482013, min = 1, max = 1, prob = 4000 },  # Dragon Slash Claw
+  { item = 1492013, min = 1, max = 1, prob = 4000 },  # Dragon Revolver
+  { item = 2290111, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Time Leap
+  { item = 2290116, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Air Strike
+  { item = 2290133, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Final Blow 30
+  { item = 2290137, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Combo Tempest 30
+  { item = 2290138, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Combo Barrier 20
+  # { item = 2290186 },  # (no name): not in v162.4 Item.wz
+  # { item = 2290201 },  # (no name): not in v162.4 Item.wz
+  # { item = 2290208 },  # (no name): not in v162.4 Item.wz
+  # { item = 2290218 },  # (no name): not in v162.4 Item.wz
+  # { item = 2290222 },  # (no name): not in v162.4 Item.wz
+  # { item = 2290224 },  # (no name): not in v162.4 Item.wz
+  { item = 2049300, min = 1, max = 1, prob = 3000 },  # Advanced Equip Enhancement Scroll
+  { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
+  { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
+  { item = 2049400, min = 1, max = 1, prob = 3000 },  # Advanced Potential Scroll
+  { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+]
+
+[[mob]]
+id = 9400730  # Master Hoblin, level 106
+entries = [
+  { item = 2060000, min = 1, max = 1, prob = 10000 },  # Arrow for Bow
+  { item = 4020007, min = 1, max = 1, prob = 3000 },  # Diamond Ore
+  { item = 2044002, min = 1, max = 1, prob = 3000 },  # Scroll for Two-handed Sword for ATT 10%
+  { item = 2041017, min = 1, max = 1, prob = 3000 },  # Scroll for Cape for INT 10%
+  { item = 2041010, min = 1, max = 1, prob = 3000 },  # Scroll for Cape for MP 60%
+  { item = 2041004, min = 1, max = 1, prob = 3000 },  # Scroll for Cape for Weapon DEF 60%
+  { item = 2041001, min = 1, max = 1, prob = 3000 },  # Scroll for Cape for Magic DEF 60%
+  { item = 2040402, min = 1, max = 1, prob = 3000 },  # Scroll for Topwear for DEF 10%
+  { item = 2061000, min = 1, max = 1, prob = 10000 },  # Arrow for Crossbow
+  { item = 4000261, min = 1, max = 1, prob = 400000 },  # Pin Hov's Charm
+  { item = 2040801, min = 1, max = 1, prob = 3000 },  # Scroll for Gloves for DEX 60%
+  { item = 4020005, min = 1, max = 1, prob = 3000 },  # Sapphire Ore
+  { item = 2043201, min = 1, max = 1, prob = 3000 },  # Scroll for One-Handed BW for ATT 60%
+  { item = 4000260, min = 1, max = 1, prob = 400000 },  # Hov's Shorts
+  { item = 2040901, min = 1, max = 1, prob = 3000 },  # Scroll for Shield for DEF 60%
+  { item = 2040701, min = 1, max = 1, prob = 3000 },  # Scroll for Shoes for Avoidability 60%
+  { item = 4020001, min = 1, max = 1, prob = 3000 },  # Amethyst Ore
+  { item = 2070009, min = 1, max = 1, prob = 10000 },  # Wooden Top
+  { item = 4020002, min = 1, max = 1, prob = 3000 },  # AquaMarine Ore
+  { item = 2040602, min = 1, max = 1, prob = 3000 },  # Scroll for Bottomwear for DEF 10%
+  { item = 4010005, min = 1, max = 1, prob = 3000 },  # Orihalcon Ore
+  { item = 2043001, min = 1, max = 1, prob = 3000 },  # Scroll for One-Handed Sword for ATT 60%
+  { item = 2040502, min = 1, max = 1, prob = 3000 },  # Scroll for Overall Armor for DEX 10%
+  { item = 2043101, min = 1, max = 1, prob = 3000 },  # Scroll for One-Handed Axe for ATT 60%
+]
+
+[[mob]]
+id = 9400731  # Master Harp, level 113
+entries = [
+  { item = 2043201, min = 1, max = 1, prob = 3000 },  # Scroll for One-Handed BW for ATT 60%
+  { item = 4020007, min = 1, max = 1, prob = 3000 },  # Diamond Ore
+  { item = 4000238, min = 1, max = 1, prob = 400000 },  # Harp's Tail Feather
+  { item = 2041017, min = 1, max = 1, prob = 3000 },  # Scroll for Cape for INT 10%
+  { item = 4020002, min = 1, max = 1, prob = 3000 },  # AquaMarine Ore
+  { item = 4000239, min = 1, max = 1, prob = 400000 },  # Blood Harp's Crown
+  { item = 2060000, min = 1, max = 1, prob = 10000 },  # Arrow for Bow
+  { item = 2043101, min = 1, max = 1, prob = 3000 },  # Scroll for One-Handed Axe for ATT 60%
+  { item = 2041004, min = 1, max = 1, prob = 3000 },  # Scroll for Cape for Weapon DEF 60%
+  { item = 2043001, min = 1, max = 1, prob = 3000 },  # Scroll for One-Handed Sword for ATT 60%
+  { item = 2040502, min = 1, max = 1, prob = 3000 },  # Scroll for Overall Armor for DEX 10%
+  { item = 2044002, min = 1, max = 1, prob = 3000 },  # Scroll for Two-handed Sword for ATT 10%
+  { item = 2040801, min = 1, max = 1, prob = 3000 },  # Scroll for Gloves for DEX 60%
+  { item = 2041010, min = 1, max = 1, prob = 3000 },  # Scroll for Cape for MP 60%
+  { item = 4020005, min = 1, max = 1, prob = 3000 },  # Sapphire Ore
+  { item = 2040701, min = 1, max = 1, prob = 3000 },  # Scroll for Shoes for Avoidability 60%
+  { item = 2040402, min = 1, max = 1, prob = 3000 },  # Scroll for Topwear for DEF 10%
+  { item = 4010005, min = 1, max = 1, prob = 3000 },  # Orihalcon Ore
+  { item = 2040602, min = 1, max = 1, prob = 3000 },  # Scroll for Bottomwear for DEF 10%
+  { item = 2061000, min = 1, max = 1, prob = 10000 },  # Arrow for Crossbow
+  { item = 2040901, min = 1, max = 1, prob = 3000 },  # Scroll for Shield for DEF 60%
+  { item = 2041001, min = 1, max = 1, prob = 3000 },  # Scroll for Cape for Magic DEF 60%
+  { item = 2070009, min = 1, max = 1, prob = 10000 },  # Wooden Top
+  { item = 4020001, min = 1, max = 1, prob = 3000 },  # Amethyst Ore
+]
+
+[[mob]]
+id = 9400732  # Master Birk, level 117
+entries = [
+  { item = 2041004, min = 1, max = 1, prob = 3000 },  # Scroll for Cape for Weapon DEF 60%
+  { item = 4000241, min = 1, max = 1, prob = 400000 },  # Birk's Chewed Grass
+  { item = 2040602, min = 1, max = 1, prob = 3000 },  # Scroll for Bottomwear for DEF 10%
+  { item = 2040901, min = 1, max = 1, prob = 3000 },  # Scroll for Shield for DEF 60%
+  { item = 2043001, min = 1, max = 1, prob = 3000 },  # Scroll for One-Handed Sword for ATT 60%
+  { item = 2041010, min = 1, max = 1, prob = 3000 },  # Scroll for Cape for MP 60%
+  { item = 2040502, min = 1, max = 1, prob = 3000 },  # Scroll for Overall Armor for DEX 10%
+  { item = 4000242, min = 1, max = 1, prob = 400000 },  # Dual Birk's Tiny Tail
+  { item = 2040701, min = 1, max = 1, prob = 3000 },  # Scroll for Shoes for Avoidability 60%
+  { item = 2041001, min = 1, max = 1, prob = 3000 },  # Scroll for Cape for Magic DEF 60%
+  { item = 2043101, min = 1, max = 1, prob = 3000 },  # Scroll for One-Handed Axe for ATT 60%
+  { item = 2041017, min = 1, max = 1, prob = 3000 },  # Scroll for Cape for INT 10%
+  { item = 2040801, min = 1, max = 1, prob = 3000 },  # Scroll for Gloves for DEX 60%
+  { item = 2040402, min = 1, max = 1, prob = 3000 },  # Scroll for Topwear for DEF 10%
+  { item = 2043201, min = 1, max = 1, prob = 3000 },  # Scroll for One-Handed BW for ATT 60%
+  { item = 4020001, min = 1, max = 1, prob = 3000 },  # Amethyst Ore
+  { item = 4010005, min = 1, max = 1, prob = 3000 },  # Orihalcon Ore
+  { item = 2060000, min = 1, max = 1, prob = 10000 },  # Arrow for Bow
+  { item = 4020002, min = 1, max = 1, prob = 3000 },  # AquaMarine Ore
+  { item = 4020005, min = 1, max = 1, prob = 3000 },  # Sapphire Ore
+  { item = 2061000, min = 1, max = 1, prob = 10000 },  # Arrow for Crossbow
+  { item = 2044002, min = 1, max = 1, prob = 3000 },  # Scroll for Two-handed Sword for ATT 10%
+  { item = 2070009, min = 1, max = 1, prob = 10000 },  # Wooden Top
+  { item = 4020007, min = 1, max = 1, prob = 3000 },  # Diamond Ore
+]
+
+[[mob]]
+id = 9400733  # Kentaurus King, level 119
+entries = [
+  { item = 4020007, min = 1, max = 1, prob = 3000 },  # Diamond Ore
+  { item = 4020005, min = 1, max = 1, prob = 3000 },  # Sapphire Ore
+  { item = 2040701, min = 1, max = 1, prob = 3000 },  # Scroll for Shoes for Avoidability 60%
+  { item = 2043201, min = 1, max = 1, prob = 3000 },  # Scroll for One-Handed BW for ATT 60%
+  { item = 4000232, min = 1, max = 1, prob = 400000 },  # Kentaurus's Flame
+  { item = 2043101, min = 1, max = 1, prob = 3000 },  # Scroll for One-Handed Axe for ATT 60%
+  { item = 4000233, min = 1, max = 1, prob = 400000 },  # Kentaurus's Marrow
+  { item = 4000234, min = 1, max = 1, prob = 400000 },  # Kentaurus's Skull
+  { item = 2061000, min = 1, max = 1, prob = 10000 },  # Arrow for Crossbow
+  { item = 2070009, min = 1, max = 1, prob = 10000 },  # Wooden Top
+  { item = 2040402, min = 1, max = 1, prob = 3000 },  # Scroll for Topwear for DEF 10%
+  { item = 2040901, min = 1, max = 1, prob = 3000 },  # Scroll for Shield for DEF 60%
+  { item = 4020001, min = 1, max = 1, prob = 3000 },  # Amethyst Ore
+  { item = 4020002, min = 1, max = 1, prob = 3000 },  # AquaMarine Ore
+  { item = 2040801, min = 1, max = 1, prob = 3000 },  # Scroll for Gloves for DEX 60%
+  { item = 2040502, min = 1, max = 1, prob = 3000 },  # Scroll for Overall Armor for DEX 10%
+  { item = 2060000, min = 1, max = 1, prob = 10000 },  # Arrow for Bow
+  { item = 4010005, min = 1, max = 1, prob = 3000 },  # Orihalcon Ore
+  { item = 2041004, min = 1, max = 1, prob = 3000 },  # Scroll for Cape for Weapon DEF 60%
+  { item = 2040602, min = 1, max = 1, prob = 3000 },  # Scroll for Bottomwear for DEF 10%
+  { item = 2041010, min = 1, max = 1, prob = 3000 },  # Scroll for Cape for MP 60%
+  { item = 2044002, min = 1, max = 1, prob = 3000 },  # Scroll for Two-handed Sword for ATT 10%
+  { item = 2041017, min = 1, max = 1, prob = 3000 },  # Scroll for Cape for INT 10%
+  { item = 2043001, min = 1, max = 1, prob = 3000 },  # Scroll for One-Handed Sword for ATT 60%
+  { item = 2041001, min = 1, max = 1, prob = 3000 },  # Scroll for Cape for Magic DEF 60%
+]
+
+[[mob]]
+id = 9400734  # Coco, level 110
+entries = [
+  { item = 2040801, min = 1, max = 1, prob = 3000 },  # Scroll for Gloves for DEX 60%
+  { item = 2070009, min = 1, max = 1, prob = 10000 },  # Wooden Top
+  { item = 2040501, min = 1, max = 1, prob = 3000 },  # Scroll for Overall Armor for DEX 60%
+  { item = 2041017, min = 1, max = 1, prob = 3000 },  # Scroll for Cape for INT 10%
+  { item = 2044501, min = 1, max = 1, prob = 3000 },  # Scroll for Bow for ATT 60%
+  { item = 2043301, min = 1, max = 1, prob = 3000 },  # Scroll for Dagger for ATT 60%
+  { item = 2040502, min = 1, max = 1, prob = 3000 },  # Scroll for Overall Armor for DEX 10%
+  { item = 2043701, min = 1, max = 1, prob = 3000 },  # Scroll for Wand for Magic Attack 60%
+  { item = 2043201, min = 1, max = 1, prob = 3000 },  # Scroll for One-Handed BW for ATT 60%
+  { item = 2044301, min = 1, max = 1, prob = 3000 },  # Scroll for Spear for ATT 60%
+  { item = 2044401, min = 1, max = 1, prob = 3000 },  # Scroll for Pole Arm for ATT 60%
+  { item = 2061000, min = 1, max = 1, prob = 10000 },  # Arrow for Crossbow
+  { item = 2040001, min = 1, max = 1, prob = 3000 },  # Scroll for Helmet for DEF 60%
+  { item = 2040707, min = 1, max = 1, prob = 3000 },  # Scroll for Shoes for Speed 60%
+  { item = 2044601, min = 1, max = 1, prob = 3000 },  # Scroll for Crossbow for ATT 60%
+  { item = 2041010, min = 1, max = 1, prob = 3000 },  # Scroll for Cape for MP 60%
+  { item = 2060000, min = 1, max = 1, prob = 10000 },  # Arrow for Bow
+  { item = 2040901, min = 1, max = 1, prob = 3000 },  # Scroll for Shield for DEF 60%
+  { item = 2040301, min = 1, max = 1, prob = 3000 },  # Scroll for Earring for INT 60%
+  { item = 4020002, min = 1, max = 1, prob = 3000 },  # AquaMarine Ore
+  { item = 2044701, min = 1, max = 1, prob = 3000 },  # Scroll for Claw for ATT 60%
+  { item = 2041004, min = 1, max = 1, prob = 3000 },  # Scroll for Cape for Weapon DEF 60%
+  { item = 4020005, min = 1, max = 1, prob = 3000 },  # Sapphire Ore
+  { item = 2040402, min = 1, max = 1, prob = 3000 },  # Scroll for Topwear for DEF 10%
+  { item = 2040004, min = 1, max = 1, prob = 3000 },  # Scroll for Helmet for HP 60%
+  { item = 2041001, min = 1, max = 1, prob = 3000 },  # Scroll for Cape for Magic DEF 60%
+  { item = 2040804, min = 1, max = 1, prob = 3000 },  # Scroll for Gloves for ATT 60%
+  { item = 4010005, min = 1, max = 1, prob = 3000 },  # Orihalcon Ore
+  { item = 2043101, min = 1, max = 1, prob = 3000 },  # Scroll for One-Handed Axe for ATT 60%
+  { item = 2040401, min = 1, max = 1, prob = 3000 },  # Scroll for Topwear for DEF 60%
+  { item = 2043001, min = 1, max = 1, prob = 3000 },  # Scroll for One-Handed Sword for ATT 60%
+  { item = 4020001, min = 1, max = 1, prob = 3000 },  # Amethyst Ore
+  { item = 2044201, min = 1, max = 1, prob = 3000 },  # Scroll for Two-handed BW for ATT 60%
+  { item = 2040601, min = 1, max = 1, prob = 3000 },  # Scroll for Bottomwear for DEF 60%
+  { item = 2043801, min = 1, max = 1, prob = 3000 },  # Scroll for Staff for Magic Attack 60%
+  { item = 2040602, min = 1, max = 1, prob = 3000 },  # Scroll for Bottomwear for DEF 10%
+  { item = 2044001, min = 1, max = 1, prob = 3000 },  # Scroll for Two-handed Sword for ATT 60%
+  { item = 2044002, min = 1, max = 1, prob = 3000 },  # Scroll for Two-handed Sword for ATT 10%
+  { item = 2040704, min = 1, max = 1, prob = 3000 },  # Scroll for Shoes for Jump 60%
+  { item = 4020007, min = 1, max = 1, prob = 3000 },  # Diamond Ore
+  { item = 2040504, min = 1, max = 1, prob = 3000 },  # Scroll for Overall Armor for DEF 60%
+  { item = 2040701, min = 1, max = 1, prob = 3000 },  # Scroll for Shoes for Avoidability 60%
+  { item = 2044101, min = 1, max = 1, prob = 3000 },  # Scroll for Two-handed Axe for ATT 60%
+]

@@ -1,10 +1,13 @@
 #ifndef LONEMS_NET_PACKETS_STAGE_STAGE_PACKET_H_
 #define LONEMS_NET_PACKETS_STAGE_STAGE_PACKET_H_
 
+#include <cstddef>
 #include <cstdint>
 #include <string>
 #include <vector>
 
+#include "game/cash_shop/cash_shop.h"
+#include "game/character/character_data.h"
 #include "game/field/field_state.h"
 #include "net/packet.h"
 #include "user/user.h"
@@ -23,6 +26,14 @@ struct FieldNotifier {
                                  const game::field::FieldStageState& field,
                                  const game::field::TransferTarget& target);
 
-}  // namespace lonems::net::packets::stage
+// CStage::OnSetCashShop 0xCF8110: CharacterData, then the CCashShop ctor
+[[nodiscard]] OutPacket SetCashShop(
+    const game::character::CharacterData& character,
+    const game::cash_shop::CashShopInfo& catalog);
 
+// LP 365 without its CharacterData, for the catalog size check
+[[nodiscard]] size_t SetCashShopSizeWithoutCharacterData(
+    const game::cash_shop::CashShopInfo& catalog);
+
+}  // namespace lonems::net::packets::stage
 #endif  // LONEMS_NET_PACKETS_STAGE_STAGE_PACKET_H_

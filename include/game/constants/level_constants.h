@@ -5,23 +5,23 @@
 
 namespace lonems::game::constants {
 
-// Server rule: AP every level up gives
+// AP every level up gives
 inline constexpr int16_t kLevelUpAp = 5;
-// Server rule: SP a level up adds to the current job level
+// SP a level up adds to the current job level
 inline constexpr int32_t kLevelUpSp = 3;
-// Server rule: max HP or MP one AP adds
+// Max HP or MP one AP adds
 inline constexpr int32_t kApMaxHpMpGain = 20;
-// Server rule: mesos a character can hold
+// Mesos a character can hold
 inline constexpr int64_t kMaxMoney = 9'999'999'999;
-// Server rule: GW_CharacterStat keeps str, dex, int and luk in a short
+// GW_CharacterStat keeps str, dex, int and luk in a short
 inline constexpr int16_t kMaxBasicStat = 32'767;
-// Server rule: GMS caps max HP and max MP at 500,000
+// GMS caps max HP and max MP at 500,000
 inline constexpr int32_t kMaxHpMp = 500'000;
-// Server rule: GMS fame stays within -30,000 and 30,000
+// GMS fame stays within -30,000 and 30,000
 inline constexpr int32_t kMinPop = -30'000;
 inline constexpr int32_t kMaxPop = 30'000;
 
-// Server rule: max HP and MP one level up adds
+// Max HP and MP one level up adds
 struct LevelUpHpMp {
   int32_t max_hp = 0;
   int32_t max_mp = 0;

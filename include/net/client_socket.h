@@ -51,6 +51,13 @@ struct SocketOptions {
   bool log_quiet_packets = false;
 };
 
+struct SendStats {
+  uint64_t flushes = 0;
+  uint64_t packets = 0;
+  uint64_t bytes = 0;
+  uint64_t flush_posts = 0;
+};
+
 class ClientSocket : public std::enable_shared_from_this<ClientSocket> {
  public:
   ClientSocket(asio::ip::tcp::socket socket, asio::io_context& handler_context,
@@ -67,6 +74,10 @@ class ClientSocket : public std::enable_shared_from_this<ClientSocket> {
   void Start();
   void SendPacket(std::span<const uint8_t> packet);
   void SendPacket(const OutPacket& packet);
+  // A broadcast logs one line for all its recipients, so each send skips its
+  // own
+  void SendBroadcastPacket(const OutPacket& packet);
+  void LogBroadcast(const OutPacket& packet, size_t recipients) const;
   void Close();
 
   [[nodiscard]] const std::string& address() const { return address_; }
@@ -95,6 +106,9 @@ class ClientSocket : public std::enable_shared_from_this<ClientSocket> {
     return queued_receive_bytes_.load(std::memory_order_relaxed);
   }
 
+  // Process-wide send counters since the last call
+  [[nodiscard]] static SendStats TakeSendStats();
+
  private:
   static constexpr size_t kHeaderSize = 4;
   static constexpr size_t kLengthPrefixSize = 2;
@@ -112,8 +126,11 @@ class ClientSocket : public std::enable_shared_from_this<ClientSocket> {
   void OnReadLoopFailed(const std::exception_ptr& exception);
   void PostClose();
   void SendHandshake();
+  void Enqueue(std::span<const uint8_t> packet);
+  void ScheduleFlush();
   void Flush();
-  void EncodePending();
+  void OnWriteDone();
+  size_t EncodePending();
   void CloseNow();
 
   static inline std::atomic<size_t> live_count_ = 0;
@@ -145,6 +162,10 @@ class ClientSocket : public std::enable_shared_from_this<ClientSocket> {
   util::Buffer write_buffer_;
   bool closed_ = false;
 };
+
+// Logs SendStats to the log file every interval until context stops
+void StartSendStatsLog(asio::io_context& context,
+                       std::chrono::seconds interval);
 
 class TcpServer {
  public:

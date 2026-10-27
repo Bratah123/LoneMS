@@ -56,7 +56,7 @@ bool IsPartyBeginner(const user::User& user) {
 }
 
 // CPartyList::Update 0x12BA6E0 resends CP 701 every 10 s, and the search tab
-// and CUIPartyInvitation::OnCreate send on a click. Server rule: 1 s apart
+// and CUIPartyInvitation::OnCreate send on a click. 1 s apart
 constexpr std::chrono::seconds kPartySearchInterval{1};
 
 bool TakePartySearch(user::User& user, const bool members) {

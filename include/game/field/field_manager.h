@@ -11,12 +11,15 @@
 #include <vector>
 
 #include "game/field/field.h"
+#include "game/field/field_data.h"
 #include "game/field/field_state.h"
 #include "game/field/pool/mob_pool.h"
+#include "game/reward/reward.h"
 #include "net/packets/stage/stage_packet.h"
 #include "script/script_engine.h"
 #include "script/script_library.h"
 #include "user/user.h"
+#include "util/rng.h"
 
 namespace lonems::game::field {
 
@@ -48,6 +51,16 @@ class FieldManager {
     on_user_transferred_ = std::move(callback);
   }
 
+  // The reward tables every field of the channel rolls from
+  void set_rewards(std::shared_ptr<const reward::RewardInfo> rewards) {
+    channel_.rewards = std::move(rewards);
+  }
+  // The field files. Every loaded field adds and removes its changed NPCs
+  NpcReloadCount set_field_data(
+      std::shared_ptr<const FieldDataInfo> field_data);
+  [[nodiscard]] const std::shared_ptr<const FieldDataInfo>& field_data() const {
+    return channel_.field_data;
+  }
   [[nodiscard]] script::ScriptEngine& script_engine() const {
     return *script_engine_;
   }
@@ -59,6 +72,7 @@ class FieldManager {
   asio::steady_timer tick_timer_;
   net::packets::stage::FieldNotifier notifier_;
   std::unique_ptr<script::ScriptEngine> script_engine_;
+  util::Rng rng_;
   FieldChannel channel_;
   std::vector<std::unique_ptr<Field>> fields_;
   bool stopped_ = false;

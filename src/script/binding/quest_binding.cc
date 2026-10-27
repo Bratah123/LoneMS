@@ -1,12 +1,20 @@
+#include <lua.h>
+#include <lualib.h>
+
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <string_view>
 
 #include "game/character/character_data.h"
+#include "game/field/field.h"
+#include "game/quest/quest_demand.h"
 #include "script/binding/binding.h"
 #include "script/binding/quest.h"
 #include "script/binding/user.h"
 #include "user/user.h"
+#include "util/log.h"
+#include "util/time.h"
 #include "wz/quest_info.h"
 
 namespace lonems::script {
@@ -59,6 +67,112 @@ LONEMS_SCRIPT_PROPERTY(Quest, record, "string") {
 LONEMS_SCRIPT_METHOD(Quest, getEx, "(self, key: string) -> string") {
   return args.Return(
       Character(args).GetQuestEx(self.quest_id, args.CheckString(1)));
+}
+
+namespace {
+
+const wz::QuestTemplate& CheckQuest(const Quest& self, lua_State* state) {
+  const wz::QuestTemplate* quest = wz::QuestInfo::Get().GetQuest(self.quest_id);
+  if (quest == nullptr) {
+    luaL_error(state, "quest %d is not in Quest.wz",
+               static_cast<int>(self.quest_id));
+  }
+  return *quest;
+}
+
+// A script acts for the quest's demand NPC unless it names one
+int32_t RequestNpc(const ScriptArgs& args, const wz::QuestTemplate& quest,
+                   const bool start, const int index) {
+  const wz::QuestDemand& demand =
+      start ? quest.start_demand() : quest.complete_demand();
+  return args.OptInt(index, demand.npc());
+}
+
+bool RunAct(const Quest& self, const ScriptArgs& args, const bool start,
+            const bool force) {
+  const wz::QuestTemplate& quest = CheckQuest(self, args.state());
+  const user::QuestRequest request{
+      .npc_template_id = RequestNpc(args, quest, start, 1),
+      .selection = args.OptInt(2, -1),
+      .force = force};
+  user::User& player = ConversationUser(args.state());
+  const int64_t now = util::NowUnixMillis();
+  const user::QuestActOutcome outcome =
+      start ? player.StartQuest(quest, request, now)
+            : player.CompleteQuest(quest, request, now);
+  if (outcome.transfer_field > 0) {
+    util::LogWarn("[Script] quest {} transferField {} is left to the script",
+                  self.quest_id, outcome.transfer_field);
+  }
+  return outcome.result == user::QuestActResult::kDone;
+}
+
+game::quest::QuestDemandContext DemandContext(const ScriptArgs& args,
+                                              const wz::QuestTemplate& quest,
+                                              const bool start) {
+  const user::User& player = ConversationUser(args.state());
+  return {
+      .character = player.character_data(),
+      .npc_template_id = RequestNpc(args, quest, start, 1),
+      .field_id = player.field() != nullptr ? player.field()->field_id() : 0,
+      .now = util::NowUnixMillis()};
+}
+
+}  // namespace
+
+LONEMS_SCRIPT_METHOD(Quest, start,
+                     "(self, npc: number?, selection: number?) -> boolean") {
+  return args.Return(RunAct(self, args, true, false));
+}
+
+LONEMS_SCRIPT_METHOD(Quest, complete,
+                     "(self, npc: number?, selection: number?) -> boolean") {
+  return args.Return(RunAct(self, args, false, false));
+}
+
+LONEMS_SCRIPT_METHOD(Quest, forceStart,
+                     "(self, npc: number?, selection: number?) -> boolean") {
+  return args.Return(RunAct(self, args, true, true));
+}
+
+LONEMS_SCRIPT_METHOD(Quest, forceComplete,
+                     "(self, npc: number?, selection: number?) -> boolean") {
+  return args.Return(RunAct(self, args, false, true));
+}
+
+LONEMS_SCRIPT_METHOD(Quest, forfeit, "(self) -> boolean") {
+  return args.Return(ConversationUser(args.state())
+                         .ResignQuest(CheckQuest(self, args.state())));
+}
+
+LONEMS_SCRIPT_METHOD(Quest, canStart, "(self, npc: number?) -> boolean") {
+  const wz::QuestTemplate& quest = CheckQuest(self, args.state());
+  return args.Return(
+      game::quest::CheckStartDemand(quest, DemandContext(args, quest, true)));
+}
+
+LONEMS_SCRIPT_METHOD(Quest, canComplete, "(self, npc: number?) -> boolean") {
+  const wz::QuestTemplate& quest = CheckQuest(self, args.state());
+  return args.Return(game::quest::CheckCompleteDemand(
+      quest, DemandContext(args, quest, false)));
+}
+
+// quest_records.value is a VARCHAR(255)
+constexpr size_t kMaxQuestRecordLength = 255;
+
+LONEMS_SCRIPT_METHOD(Quest, setRecord, "(self, value: string) -> ()") {
+  const std::string_view value = args.CheckString(1);
+  if (value.size() > kMaxQuestRecordLength) {
+    luaL_argerror(args.state(), args.stack_index(1), "record too long");
+  }
+  ConversationUser(args.state()).SetQuestRecord(self.quest_id, value);
+  return ScriptArgs::Return();
+}
+
+LONEMS_SCRIPT_METHOD(Quest, setEx, "(self, key: string, value: string) -> ()") {
+  ConversationUser(args.state())
+      .SetQuestEx(self.quest_id, args.CheckString(1), args.CheckString(2));
+  return ScriptArgs::Return();
 }
 
 }  // namespace lonems::script

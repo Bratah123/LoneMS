@@ -13,6 +13,12 @@ namespace {
 constexpr uint64_t kNoIncExpBonus = 0;
 // CWvsContext::OnIncMoneyMessage 0x16F4260 -1 prints the plain gain or loss
 constexpr int32_t kIncMoneyPlain = -1;
+// OnDropPickUpMessage 0x16F23A0 meso u8: nonzero logs StringPool 6201
+constexpr bool kNoMoneyPortionLost = false;
+// OnDropPickUpMessage 0x16F23A0 meso u16: above 0 shows StringPool 339
+constexpr uint16_t kNoInternetCafeMoneyBonus = 0;
+// OnDropPickUpMessage 0x16F23A0 meso u16: above 0 shows StringPool 340
+constexpr uint16_t kNoSpottingSmallChange = 0;
 
 OutPacket Message(const MessageType type) {
   OutPacket packet(opcode::Server::kMessage);
@@ -54,6 +60,37 @@ OutPacket IncMoney(const int32_t money) {
   OutPacket packet = Message(MessageType::kIncMoney);
   packet.Encode4(static_cast<uint32_t>(money));
   packet.Encode4(static_cast<uint32_t>(kIncMoneyPlain));
+  return packet;
+}
+
+OutPacket DropPickUpBundle(const int32_t item_id, const int32_t count) {
+  OutPacket packet = Message(MessageType::kDropPickUp);
+  packet.Encode1(static_cast<uint8_t>(DropPickUpMessageType::kBundle));
+  packet.Encode4(static_cast<uint32_t>(item_id));
+  packet.Encode4(static_cast<uint32_t>(count));
+  return packet;
+}
+
+OutPacket DropPickUpItem(const int32_t item_id) {
+  OutPacket packet = Message(MessageType::kDropPickUp);
+  packet.Encode1(static_cast<uint8_t>(DropPickUpMessageType::kItem));
+  packet.Encode4(static_cast<uint32_t>(item_id));
+  return packet;
+}
+
+OutPacket DropPickUpMoney(const int32_t money) {
+  OutPacket packet = Message(MessageType::kDropPickUp);
+  packet.Encode1(static_cast<uint8_t>(DropPickUpMessageType::kMoney));
+  packet.Encode1(kNoMoneyPortionLost ? 1 : 0);
+  packet.Encode4(static_cast<uint32_t>(money));
+  packet.Encode2(kNoInternetCafeMoneyBonus);
+  packet.Encode2(kNoSpottingSmallChange);
+  return packet;
+}
+
+OutPacket DropPickUpRefused(const DropPickUpMessageType type) {
+  OutPacket packet = Message(MessageType::kDropPickUp);
+  packet.Encode1(static_cast<uint8_t>(type));
   return packet;
 }
 

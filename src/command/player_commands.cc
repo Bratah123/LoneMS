@@ -10,11 +10,11 @@ LONEMS_COMMAND("help", kPlayer, "", "Lists the commands you can use.") {
       continue;
     }
     if (command.usage.empty()) {
-      context.Reply("{}{} - {}", kCommandPrefix, command.name,
+      context.Reply("{}{} - {}", CommandPrefixFor(command.grade), command.name,
                     command.description);
     } else {
-      context.Reply("{}{} {} - {}", kCommandPrefix, command.name, command.usage,
-                    command.description);
+      context.Reply("{}{} {} - {}", CommandPrefixFor(command.grade),
+                    command.name, command.usage, command.description);
     }
   }
 }

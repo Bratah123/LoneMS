@@ -1,0 +1,166 @@
+#ifndef LONEMS_GAME_INVENTORY_INVENTORY_CHANGE_H_
+#define LONEMS_GAME_INVENTORY_INVENTORY_CHANGE_H_
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <expected>
+#include <optional>
+#include <span>
+
+#include "game/character/character_data.h"
+#include "game/inventory/inventory.h"
+
+namespace lonems::game::inventory {
+
+// CWvsContext::OnInventoryOperation 0x1708820 operation types
+enum class InventoryOperationType : uint8_t {
+  kAdd = 0,
+  kUpdateQuantity = 1,
+  kMove = 2,
+  kRemove = 3,
+  kItemExp = 4,
+  kUpdateBagPos = 5,
+  kUpdateBagQuantity = 6,
+  kBagRemove = 7,
+  kBagToBag = 8,
+  kBagNewItem = 9,
+  kBagRemoveSlot = 10,
+};
+
+// One LP 42 operation. A kAdd also names the item Apply creates there
+struct InventoryOperation {
+  InventoryOperationType type = InventoryOperationType::kAdd;
+  InventoryType tab = InventoryType::kEquip;
+  int16_t position = 0;
+  // kUpdateQuantity number, kMove new position, kItemExp exp, kAdd number
+  int64_t value = 0;
+  int32_t item_id = 0;
+  int64_t date_expire = 0;
+};
+
+// A sort of a full 128-slot tab is the largest op list
+inline constexpr size_t kMaxInventoryOperations = 128;
+
+enum class InventoryError : uint8_t {
+  kInventoryFull,
+  kOnlyItem,
+  kNotEnoughItems,
+  kUnknownItem,
+  kInvalidCount,
+  kTooManyOperations,
+  kServerBusy,
+  kInvalidPosition,
+  kItemMismatch,
+  kCannotEquip,
+  kExpired,
+  kNotSupported,
+};
+
+// A planned change in LP 42 order, with no item copies
+class InventoryChange {
+ public:
+  [[nodiscard]] std::span<const InventoryOperation> operations() const {
+    return std::span(operations_).first(count_);
+  }
+  [[nodiscard]] bool empty() const { return count_ == 0; }
+  [[nodiscard]] size_t new_item_count() const { return new_item_count_; }
+  // An equipped slot changed, so LP 42 ends with the extra byte
+  [[nodiscard]] bool touches_equipped() const { return touches_equipped_; }
+
+  [[nodiscard]] bool Push(const InventoryOperation& operation);
+
+ private:
+  std::array<InventoryOperation, kMaxInventoryOperations> operations_{};
+  size_t count_ = 0;
+  size_t new_item_count_ = 0;
+  bool touches_equipped_ = false;
+};
+
+// One plan takes or gives at most 32 different stacks
+inline constexpr size_t kMaxPlanRequests = 32;
+
+// Plans every remove before any add, so an add may use a freed slot
+class PlanBuilder {
+ public:
+  explicit PlanBuilder(const character::CharacterData& character)
+      : character_(character) {}
+
+  // Takes count copies from the main slots, lowest position first
+  void Remove(int32_t item_id, int32_t count);
+  // Fills matching stacks to slotMax, then the lowest empty slots
+  void Add(int32_t item_id, int32_t count, int64_t date_expire);
+
+  // Fails as a whole. sns_available is what the SN allocator holds now
+  [[nodiscard]] std::expected<InventoryChange, InventoryError> Finish(
+      size_t sns_available);
+
+ private:
+  struct Request {
+    int32_t item_id = 0;
+    int32_t count = 0;
+    int64_t date_expire = 0;
+  };
+
+  struct SlotState {
+    InventoryType tab = InventoryType::kEquip;
+    int16_t position = 0;
+    bool occupied = false;
+    int32_t item_id = 0;
+    int32_t number = 0;
+    int64_t date_expire = 0;
+    bool plain_bundle = false;
+  };
+
+  [[nodiscard]] SlotState Current(InventoryType tab, int16_t position) const;
+  [[nodiscard]] bool Store(const SlotState& state);
+  [[nodiscard]] std::optional<InventoryError> PlanRemove(
+      const Request& request);
+  [[nodiscard]] std::optional<InventoryError> PlanAdd(const Request& request);
+  [[nodiscard]] int32_t CountAfterPlan(int32_t item_id) const;
+
+  const character::CharacterData& character_;
+  std::array<Request, kMaxPlanRequests> removes_{};
+  std::array<Request, kMaxPlanRequests> adds_{};
+  size_t remove_count_ = 0;
+  size_t add_count_ = 0;
+  std::optional<InventoryError> error_;
+  std::array<SlotState, kMaxInventoryOperations> touched_{};
+  size_t touched_count_ = 0;
+  InventoryChange change_;
+};
+
+// CP 155 after the update time (SendChangeSlotPositionRequest 0x16A3360)
+struct ChangeSlotPositionRequest {
+  InventoryType tab = InventoryType::kEquip;
+  int16_t from = 0;
+  int16_t to = 0;
+  int16_t count = 0;
+};
+
+// Move, merge, swap, equip or unequip. A drop (to == 0) is kNotSupported
+[[nodiscard]] std::expected<InventoryChange, InventoryError> PlanMove(
+    const character::CharacterData& character,
+    const ChangeSlotPositionRequest& request, int64_t now);
+
+// Takes count from the stack at position, which must hold item_id unexpired
+[[nodiscard]] std::expected<InventoryChange, InventoryError> PlanUse(
+    const character::CharacterData& character, InventoryType tab,
+    int16_t position, int32_t item_id, int32_t count, int64_t now);
+
+// Whether an equipped item at this position is drawn by AvatarLook
+[[nodiscard]] bool IsVisibleEquipPosition(int16_t position);
+
+// NPC shops. Takes count from the item of any type at a main slot
+[[nodiscard]] std::expected<InventoryChange, InventoryError> PlanRemoveAt(
+    const character::CharacterData& character, InventoryType tab,
+    int16_t position, int32_t item_id, int32_t count, int64_t now);
+
+// Refills the rechargeable stack at a consume slot to number
+[[nodiscard]] std::expected<InventoryChange, InventoryError> PlanRecharge(
+    const character::CharacterData& character, int16_t position,
+    int32_t item_id, int32_t number, int64_t now);
+
+}  // namespace lonems::game::inventory
+
+#endif  // LONEMS_GAME_INVENTORY_INVENTORY_CHANGE_H_

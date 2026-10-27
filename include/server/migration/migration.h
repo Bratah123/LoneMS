@@ -81,6 +81,8 @@ struct MigrationTicket {
   MigrationResume resume;
   MigrationSource source = MigrationSource::kLogin;
   bool issuer_connected = true;
+  // A cash shop ticket's channel, where the user goes back to
+  uint8_t return_channel_id = 0;
 };
 
 struct MigrationWaiting {};

@@ -9,6 +9,7 @@ namespace lonems::net::packets::message {
 
 // CWvsContext::OnMessage 0x1706F20 types, KMST MS_* minus one from 3 on
 enum class MessageType : uint8_t {
+  kDropPickUp = 0,
   kIncExp = 3,
   kIncSp = 4,
   kIncPop = 5,
@@ -36,6 +37,33 @@ struct IncExpMessage {
 [[nodiscard]] OutPacket IncPop(int32_t pop);
 // CWvsContext::OnIncMoneyMessage 0x16F4260
 [[nodiscard]] OutPacket IncMoney(int32_t money);
+
+// CWvsContext::OnDropPickUpMessage 0x16F23A0 subtypes. Names are descriptive
+enum class DropPickUpMessageType : int8_t {
+  // StringPool 6405 / 6407: u32 item id, u32 count
+  kBundle = 0,
+  // StringPool 337 / 6201 / 339 / 340: the meso line
+  kMoney = 1,
+  // StringPool 6408 "You have gained an item (%s)": u32 item id
+  kItem = 2,
+  // StringPool 338: u32 voyage profit, u16 bonus
+  kVoyageProfit = 8,
+  // Any value the switch lacks: StringPool 344 "You can't get anymore items"
+  kInventoryFull = -1,
+  // StringPool 3708 "This item is unavailable for pick-up"
+  kUnavailable = -2,
+  // StringPool 345 "You cannot pick up this item"
+  kCannotPickUp = -4,
+};
+
+// LP 58 type 0 for a picked up bundle
+[[nodiscard]] OutPacket DropPickUpBundle(int32_t item_id, int32_t count);
+// LP 58 type 0 for a picked up equip or pet
+[[nodiscard]] OutPacket DropPickUpItem(int32_t item_id);
+// LP 58 type 0 for picked up mesos
+[[nodiscard]] OutPacket DropPickUpMoney(int32_t money);
+// LP 58 type 0 with a refusal subtype, which reads nothing more
+[[nodiscard]] OutPacket DropPickUpRefused(DropPickUpMessageType type);
 
 }  // namespace lonems::net::packets::message
 

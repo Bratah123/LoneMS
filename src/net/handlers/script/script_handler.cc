@@ -16,6 +16,7 @@
 #include "script/script_engine.h"
 #include "script/script_type.h"
 #include "server/channel/channel_server.h"
+#include "server/channel/npc_shop.h"
 #include "server/channel/script_conversation.h"
 #include "user/user.h"
 #include "util/log.h"
@@ -82,6 +83,10 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserSelectNpc) {
   client.clear_conversation();
   const game::npc::Npc* npc = field->npc_pool().Find(object_id);
   if (npc == nullptr || !npc->IsVisibleTo(client.character_id())) {
+    return;
+  }
+  client.set_selected_npc_object_id(object_id);
+  if (TryOpenShopForNpc(server, client, npc->template_id(), object_id)) {
     return;
   }
   StartNpcConversation(server, client, npc->template_id());

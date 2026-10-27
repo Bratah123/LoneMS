@@ -13,7 +13,6 @@
 #include <format>
 #include <fstream>
 #include <ios>
-#include <iterator>
 #include <mutex>
 #include <span>
 #include <stop_token>
@@ -46,6 +45,9 @@ constexpr int kCrashLockAttempts = 200;
 constexpr auto kMemoryReportInterval = std::chrono::minutes(5);
 constexpr std::string_view kLogFileName = "LoneMS.log";
 constexpr std::string_view kPreviousLogFileName = "LoneMS.previous.log";
+constexpr std::string_view kRotatedLogFileName = "LoneMS.rotated.log";
+// Bounds the disk a busy server's packet log can take
+constexpr uint64_t kMaxLogFileBytes = uint64_t{1} << 30U;
 constexpr double kBytesPerMiB = 1024.0 * 1024.0;
 
 struct MemoryUsage {
@@ -92,11 +94,49 @@ std::string_view LevelTag(const LogLevel level, const bool colored) {
   return "";
 }
 
+using LineStamp = std::array<char, 12>;
+
+// HH:MM:SS.mmm in UTC, the same text as {:%T} on a millisecond time point
+LineStamp MakeLineStamp() {
+  constexpr int64_t kMillisPerDay = 86'400'000;
+  const int64_t millis =
+      std::chrono::duration_cast<std::chrono::milliseconds>(
+          std::chrono::system_clock::now().time_since_epoch())
+          .count() %
+      kMillisPerDay;
+  const auto put = [](char* out, const int64_t value) {
+    out[0] = static_cast<char>('0' + value / 10);
+    out[1] = static_cast<char>('0' + value % 10);
+  };
+  LineStamp stamp{};
+  put(stamp.data(), millis / 3'600'000);
+  stamp[2] = ':';
+  put(stamp.data() + 3, millis / 60'000 % 60);
+  stamp[5] = ':';
+  put(stamp.data() + 6, millis / 1000 % 60);
+  stamp[8] = '.';
+  stamp[9] = static_cast<char>('0' + millis % 1000 / 100);
+  put(stamp.data() + 10, millis % 100);
+  return stamp;
+}
+
+std::string FormatLine(const LineStamp& stamp, const LogLevel level,
+                       const std::string_view message, const bool colored) {
+  const std::string_view tag = LevelTag(level, colored);
+  std::string line;
+  line.reserve(stamp.size() + tag.size() + message.size() + 3);
+  line.append(stamp.data(), stamp.size());
+  line.push_back(' ');
+  line.append(tag);
+  line.push_back(' ');
+  line.append(message);
+  line.push_back('\n');
+  return line;
+}
+
 std::string FormatLine(const LogLevel level, const std::string_view message,
                        const bool colored) {
-  const auto now = std::chrono::floor<std::chrono::milliseconds>(
-      std::chrono::system_clock::now());
-  return std::format("{:%T} {} {}\n", now, LevelTag(level, colored), message);
+  return FormatLine(MakeLineStamp(), level, message, colored);
 }
 
 void WriteAndFlush(std::FILE* stream, const std::string_view text) {
@@ -149,13 +189,8 @@ class AsyncLogger {
     if (file_.is_open()) {
       return true;
     }
-    file_.open(path, std::ios::out | std::ios::trunc | std::ios::binary);
-#ifndef _WIN32
-    if (file_.is_open()) {
-      file_descriptor_ = open(path.c_str(), O_WRONLY | O_APPEND | O_CLOEXEC);
-    }
-#endif
-    return file_.is_open();
+    path_ = path;
+    return OpenFileLocked();
   }
 
   // Runs inside a crashing thread, so it waits a bounded time for each lock
@@ -187,6 +222,31 @@ class AsyncLogger {
       static_cast<void>(lock.try_lock());
     }
     return lock;
+  }
+
+  bool OpenFileLocked() {
+    file_.open(path_, std::ios::out | std::ios::trunc | std::ios::binary);
+    file_bytes_ = 0;
+#ifndef _WIN32
+    if (file_.is_open()) {
+      file_descriptor_ = open(path_.c_str(), O_WRONLY | O_APPEND | O_CLOEXEC);
+    }
+#endif
+    return file_.is_open();
+  }
+
+  void RotateFileLocked() {
+    file_.close();
+#ifndef _WIN32
+    if (file_descriptor_ >= 0) {
+      close(std::exchange(file_descriptor_, -1));
+    }
+#endif
+    std::error_code error;
+    const fs::path rotated = path_.parent_path() / kRotatedLogFileName;
+    fs::remove(rotated, error);
+    fs::rename(path_, rotated, error);
+    static_cast<void>(OpenFileLocked());
   }
 
   void Run(const std::stop_token& stop) {
@@ -225,6 +285,10 @@ class AsyncLogger {
       {
         const std::scoped_lock lock(file_mutex_);
         WriteAndFlush(file_, file_batch);
+        file_bytes_ += file_batch.size();
+        if (file_.is_open() && file_bytes_ > kMaxLogFileBytes) {
+          RotateFileLocked();
+        }
       }
       for (std::string* batch : {&console_batch, &file_batch}) {
         batch->clear();
@@ -248,6 +312,8 @@ class AsyncLogger {
   uint64_t dropped_lines_ = 0;
   std::mutex file_mutex_;
   std::ofstream file_;
+  fs::path path_;
+  uint64_t file_bytes_ = 0;
   int file_descriptor_ = -1;
   std::jthread writer_;
 };
@@ -328,12 +394,13 @@ void OnFatalSignal(const int signal_number) {
 
 void WriteLogLine(const LogLevel level, const std::string_view message) {
   static const bool colored = EnableTerminalColors();
-  const std::string file_line = FormatLine(level, message, false);
+  const LineStamp stamp = MakeLineStamp();
+  const std::string file_line = FormatLine(stamp, level, message, false);
   if (level == LogLevel::kDebug) {
     Logger().Push({}, file_line);
     return;
   }
-  Logger().Push(colored ? FormatLine(level, message, true) : file_line,
+  Logger().Push(colored ? FormatLine(stamp, level, message, true) : file_line,
                 file_line);
 }
 
@@ -373,13 +440,14 @@ void InstallCrashLogging() {
 }
 
 std::string HexDump(const std::span<const uint8_t> bytes) {
-  std::string dump;
-  dump.reserve(bytes.size() * 3);
-  for (const uint8_t byte : bytes) {
-    if (!dump.empty()) {
-      dump.push_back(' ');
-    }
-    std::format_to(std::back_inserter(dump), "{:02X}", byte);
+  constexpr std::string_view kDigits = "0123456789ABCDEF";
+  if (bytes.empty()) {
+    return {};
+  }
+  std::string dump(bytes.size() * 3 - 1, ' ');
+  for (size_t index = 0; index < bytes.size(); ++index) {
+    dump[index * 3] = kDigits[bytes[index] >> 4U];
+    dump[index * 3 + 1] = kDigits[bytes[index] & 0xFU];
   }
   return dump;
 }

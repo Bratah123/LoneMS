@@ -1,0 +1,12 @@
+# Mob drops: maple_island. Generated once from String.wz MonsterBook, edit freely
+# prob is in millionths (1000000 always drops). A chance marked "dump" came from
+# the imported drop table, every other one is a category default:
+# equip 4000, potion 10000, scroll 3000, ore 3000, other use 10000,
+# install 1000, mob etc loot 400000, other etc 10000, cash 1000,
+# quest item 400000. Mobs without a meso entry use the meso rule
+
+[[mob]]
+id = 9300018  # Tutorial Jr. Sentinel, level 1
+entries = [
+  { item = 4033920, min = 1, max = 1, prob = 1000000, quest = 32205 },  # Jr. Sentinel Shellpiece, dump
+]

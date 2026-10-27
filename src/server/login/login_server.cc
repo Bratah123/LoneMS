@@ -24,12 +24,14 @@ namespace lonems::server {
 
 LoginServer::LoginServer(net::IoContextPool& network_pool,
                          net::IoContextPool& game_pool, db::Database& database,
+                         PasswordHasher& password_hasher,
                          std::span<const world::World> worlds,
                          AccountSessions& sessions,
                          MigrationRegistry& migrations,
                          world::party::PartyServices& parties)
     : game_context_(game_pool.Next()),
       database_(database),
+      password_hasher_(password_hasher),
       worlds_(worlds),
       sessions_(sessions),
       migrations_(migrations),

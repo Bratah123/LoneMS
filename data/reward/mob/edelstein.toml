@@ -1,0 +1,770 @@
+# Mob drops: edelstein. Generated once from String.wz MonsterBook, edit freely
+# prob is in millionths (1000000 always drops). A chance marked "dump" came from
+# the imported drop table, every other one is a category default:
+# equip 4000, potion 10000, scroll 3000, ore 3000, other use 10000,
+# install 1000, mob etc loot 400000, other etc 10000, cash 1000,
+# quest item 400000. Mobs without a meso entry use the meso rule
+
+[[mob]]
+id = 150000  # Potted Sprout, level 5
+entries = [
+  { item = 2061000, min = 1, max = 1, prob = 10000 },  # Arrow for Crossbow, dump
+  { item = 2000001, min = 1, max = 1, prob = 10000 },  # Orange Potion, dump
+  { item = 1002075, min = 1, max = 1, prob = 4000 },  # Red Apprentice Hat
+  { item = 1041064, min = 1, max = 1, prob = 4000 },  # Blueberry Lolica Armor
+  { item = 1061031, min = 1, max = 1, prob = 4000 },  # Black Cloth Pants
+  { item = 1040032, min = 1, max = 1, prob = 4000 },  # Red Cloth Vest
+  { item = 1442006, min = 1, max = 1, prob = 4000 },  # Iron Ball
+  { item = 1412001, min = 1, max = 1, prob = 4000 },  # Metal Axe
+  { item = 1422000, min = 1, max = 1, prob = 4000 },  # Wooden Mallet
+  { item = 1462001, min = 1, max = 1, prob = 4000 },  # Crossbow
+  { item = 4000595, min = 1, max = 1, prob = 1000000 },  # Sprout, dump
+  { item = 2000003, min = 1, max = 1, prob = 10000 },  # Blue Potion, dump
+  { item = 2000000, min = 1, max = 1, prob = 10000 },  # Red Potion, dump
+  { item = 4010004, min = 1, max = 1, prob = 10000 },  # Silver Ore, dump
+  { item = 4020005, min = 1, max = 1, prob = 10000 },  # Sapphire Ore, dump
+  { item = 2060000, min = 1, max = 1, prob = 10000 },  # Arrow for Bow, dump
+  { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2430033, min = 1, max = 1, prob = 10000 },  # Christmas Gift Box
+]
+
+[[mob]]
+id = 150001  # Potted Morning Glory, level 6
+entries = [
+  { item = 2061000, min = 1, max = 1, prob = 10000 },  # Arrow for Crossbow, dump
+  { item = 2000001, min = 1, max = 1, prob = 10000 },  # Orange Potion, dump
+  { item = 1002125, min = 1, max = 1, prob = 4000 },  # Black Ghetto Beanie
+  { item = 1002126, min = 1, max = 1, prob = 4000 },  # Green Ghetto Beanie
+  { item = 1002053, min = 1, max = 1, prob = 4000 },  # Green Skullcap
+  { item = 1041012, min = 1, max = 1, prob = 4000 },  # Red-Striped T-Shirt
+  { item = 1082002, min = 1, max = 1, prob = 4000 },  # Work Gloves
+  { item = 1422002, min = 1, max = 1, prob = 4000 },  # Heavy Mace
+  { item = 1482000, min = 1, max = 1, prob = 4000 },  # Steel Knuckler
+  { item = 1452002, min = 1, max = 1, prob = 4000 },  # War Bow
+  { item = 1452003, min = 1, max = 1, prob = 4000 },  # Composite Bow
+  { item = 4000596, min = 1, max = 1, prob = 10000 },  # Morning Glory, dump
+  { item = 2000003, min = 1, max = 1, prob = 10000 },  # Blue Potion, dump
+  { item = 2000000, min = 1, max = 1, prob = 10000 },  # Red Potion, dump
+  { item = 2060000, min = 1, max = 1, prob = 10000 },  # Arrow for Bow, dump
+  { item = 4010003, min = 1, max = 1, prob = 10000 },  # Adamantium Ore, dump
+  { item = 4020000, min = 1, max = 1, prob = 10000 },  # Garnet Ore, dump
+  { item = 4020005, min = 1, max = 1, prob = 10000 },  # Sapphire Ore, dump
+  { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2430033, min = 1, max = 1, prob = 10000 },  # Christmas Gift Box
+]
+
+[[mob]]
+id = 150002  # Grape Juice Bottle, level 8
+entries = [
+  { item = 4000597, min = 1, max = 1, prob = 1000000 },  # Cork Stopper, dump
+  { item = 4020006, min = 1, max = 1, prob = 10000 },  # Topaz Ore, dump
+  { item = 2061000, min = 1, max = 1, prob = 10000 },  # Arrow for Crossbow, dump
+  { item = 2060000, min = 1, max = 1, prob = 10000 },  # Arrow for Bow, dump
+  { item = 2000003, min = 1, max = 1, prob = 10000 },  # Blue Potion, dump
+  { item = 2000000, min = 1, max = 1, prob = 10000 },  # Red Potion, dump
+  { item = 1060008, min = 1, max = 1, prob = 4000 },  # Brown Lolico Pants
+  { item = 1002134, min = 1, max = 1, prob = 4000 },  # Red Swimming Cap
+  { item = 1002069, min = 1, max = 1, prob = 4000 },  # Blue Headband
+  { item = 1072042, min = 1, max = 1, prob = 4000 },  # Black Gomushin
+  { item = 1372006, min = 1, max = 1, prob = 4000 },  # Hardwood Wand
+  { item = 1492000, min = 1, max = 1, prob = 4000 },  # Pistol
+  { item = 1472002, min = 1, max = 1, prob = 4000 },  # Mithril Titans
+  { item = 1402018, min = 1, max = 1, prob = 4000 },  # Wooden Samurai Sword
+  { item = 4011004, min = 1, max = 1, prob = 10000 },  # Silver Plate, dump
+  { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2430033, min = 1, max = 1, prob = 10000 },  # Christmas Gift Box
+]
+
+[[mob]]
+id = 1150000  # Patrol Robot, level 14
+entries = [
+  { item = 2000001, min = 1, max = 1, prob = 10000 },  # Orange Potion, dump
+  { item = 2000002, min = 1, max = 1, prob = 10000 },  # White Potion, dump
+  { item = 2060000, min = 1, max = 1, prob = 10000 },  # Arrow for Bow, dump
+  { item = 1002058, min = 1, max = 1, prob = 4000 },  # Mithril Viking Helm
+  { item = 1041029, min = 1, max = 1, prob = 4000 },  # Black Split
+  { item = 1050025, min = 1, max = 1, prob = 4000 },  # White Doros Robe
+  { item = 1050007, min = 1, max = 1, prob = 4000 },  # White Kendo Robe
+  { item = 1002613, min = 1, max = 1, prob = 4000 },  # Brown Lagger Cap
+  { item = 2040623, min = 1, max = 1, prob = 3000 },  # Scroll for Bottomwear for DEX 100%
+  { item = 2040901, min = 1, max = 1, prob = 3000 },  # Scroll for Shield for DEF 60%
+  { item = 2048000, min = 1, max = 1, prob = 3000 },  # Scroll for Pet Equip. for Speed 100%
+  { item = 1302002, min = 1, max = 1, prob = 4000 },  # Viking Sword
+  { item = 1472005, min = 1, max = 1, prob = 4000 },  # Steel Igor
+  { item = 1462002, min = 1, max = 1, prob = 4000 },  # Battle Crossbow
+  { item = 1472004, min = 1, max = 1, prob = 4000 },  # Bronze Igor
+  { item = 4000598, min = 1, max = 1, prob = 500000 },  # Patrol Robot Memory Chip, dump
+  { item = 2000003, min = 1, max = 1, prob = 10000 },  # Blue Potion, dump
+  { item = 2000000, min = 1, max = 1, prob = 10000 },  # Red Potion, dump
+  { item = 2061000, min = 1, max = 1, prob = 10000 },  # Arrow for Crossbow, dump
+  { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2430033, min = 1, max = 1, prob = 10000 },  # Christmas Gift Box
+]
+
+[[mob]]
+id = 1150001  # Strange Sign, level 16
+entries = [
+  { item = 2000002, min = 1, max = 1, prob = 10000 },  # White Potion, dump
+  { item = 2000001, min = 1, max = 1, prob = 10000 },  # Orange Potion, dump
+  { item = 2060000, min = 1, max = 1, prob = 10000 },  # Arrow for Bow, dump
+  { item = 1060025, min = 1, max = 1, prob = 4000 },  # Blue Nightshift Pants
+  { item = 1041062, min = 1, max = 1, prob = 4000 },  # Yellow Able Armor
+  { item = 1060033, min = 1, max = 1, prob = 4000 },  # Black Pao Bottom
+  { item = 1050005, min = 1, max = 1, prob = 4000 },  # Blue Kendo Robe
+  { item = 1061016, min = 1, max = 1, prob = 4000 },  # Red Ramel Skirt
+  { item = 2040900, min = 1, max = 1, prob = 3000 },  # Scroll for Shield for DEF 100%
+  { item = 2040003, min = 1, max = 1, prob = 3000 },  # Scroll for Helmet for HP 100%
+  { item = 2040000, min = 1, max = 1, prob = 3000 },  # Scroll for Helmet for DEF 100%
+  { item = 1382005, min = 1, max = 1, prob = 4000 },  # Emerald Staff
+  { item = 1382004, min = 1, max = 1, prob = 4000 },  # Old Wooden Staff
+  { item = 1472003, min = 1, max = 1, prob = 4000 },  # Gold Titans
+  { item = 1302005, min = 1, max = 1, prob = 4000 },  # Sabre
+  { item = 4000599, min = 1, max = 1, prob = 500000 },  # Wooden Board, dump
+  { item = 2000003, min = 1, max = 1, prob = 10000 },  # Blue Potion, dump
+  { item = 2000000, min = 1, max = 1, prob = 10000 },  # Red Potion, dump
+  { item = 2061000, min = 1, max = 1, prob = 10000 },  # Arrow for Crossbow, dump
+  { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2430033, min = 1, max = 1, prob = 10000 },  # Christmas Gift Box
+]
+
+[[mob]]
+id = 1150002  # Serpent, level 18
+entries = [
+  { item = 2000002, min = 1, max = 1, prob = 10000 },  # White Potion, dump
+  { item = 2000001, min = 1, max = 1, prob = 10000 },  # Orange Potion, dump
+  { item = 2060000, min = 1, max = 1, prob = 10000 },  # Arrow for Bow, dump
+  { item = 1062000, min = 1, max = 1, prob = 4000 },  # Ice Jeans
+  { item = 1061025, min = 1, max = 1, prob = 4000 },  # Red Shivermail Skirt
+  { item = 1041026, min = 1, max = 1, prob = 4000 },  # Yellow Arianne
+  { item = 1002102, min = 1, max = 1, prob = 4000 },  # Blue Moon Conehat
+  { item = 1040034, min = 1, max = 1, prob = 4000 },  # Dark Nightshift
+  { item = 2043000, min = 1, max = 1, prob = 3000 },  # Scroll for One-Handed Sword for ATT 100%
+  { item = 2040515, min = 1, max = 1, prob = 3000 },  # Scroll for Overall Armor for LUK 100%
+  { item = 2044400, min = 1, max = 1, prob = 3000 },  # Scroll for Pole Arm for ATT 100%
+  { item = 1492002, min = 1, max = 1, prob = 4000 },  # The Negotiator
+  { item = 1312001, min = 1, max = 1, prob = 4000 },  # Battle Axe
+  { item = 1332002, min = 1, max = 1, prob = 4000 },  # Triple-Tipped Zamadar
+  { item = 1442007, min = 1, max = 1, prob = 4000 },  # Studded Polearm
+  { item = 4000600, min = 1, max = 1, prob = 500000 },  # Serpent Tail, dump
+  { item = 2000003, min = 1, max = 1, prob = 10000 },  # Blue Potion, dump
+  { item = 2000000, min = 1, max = 1, prob = 10000 },  # Red Potion, dump
+  { item = 2061000, min = 1, max = 1, prob = 10000 },  # Arrow for Crossbow, dump
+  { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2430033, min = 1, max = 1, prob = 10000 },  # Christmas Gift Box
+]
+
+[[mob]]
+id = 2150000  # Water Thief Monster, level 20
+entries = [
+  { item = 2000002, min = 1, max = 1, prob = 10000 },  # White Potion, dump
+  { item = 2000001, min = 1, max = 1, prob = 10000 },  # Orange Potion, dump
+  { item = 2060000, min = 1, max = 1, prob = 10000 },  # Arrow for Bow, dump
+  { item = 1061017, min = 1, max = 1, prob = 4000 },  # Green Ramel Skirt
+  { item = 1040037, min = 1, max = 1, prob = 4000 },  # Brown Corporal
+  { item = 1051000, min = 1, max = 1, prob = 4000 },  # Steel Fitted Mail
+  { item = 1061058, min = 1, max = 1, prob = 4000 },  # Brown Able Skirt
+  { item = 1032001, min = 1, max = 1, prob = 4000 },  # Single Earring
+  { item = 2043800, min = 1, max = 1, prob = 3000 },  # Scroll for Staff for Magic Attack 100%
+  { item = 2044000, min = 1, max = 1, prob = 3000 },  # Scroll for Two-handed Sword for ATT 100%
+  { item = 2043700, min = 1, max = 1, prob = 3000 },  # Scroll for Wand for Magic Attack 100%
+  { item = 1482002, min = 1, max = 1, prob = 4000 },  # Double Tail Knuckler
+  { item = 1492003, min = 1, max = 1, prob = 4000 },  # Golden Hook
+  { item = 1412002, min = 1, max = 1, prob = 4000 },  # Steel Axe
+  { item = 1472002, min = 1, max = 1, prob = 4000 },  # Mithril Titans
+  { item = 4000601, min = 1, max = 1, prob = 500000 },  # Water Thief's Bottle, dump
+  { item = 2000003, min = 1, max = 1, prob = 10000 },  # Blue Potion, dump
+  { item = 2000000, min = 1, max = 1, prob = 10000 },  # Red Potion, dump
+  { item = 4020002, min = 1, max = 1, prob = 3000 },  # AquaMarine Ore
+  { item = 4020004, min = 1, max = 1, prob = 10000 },  # Opal Ore, dump
+  { item = 2061000, min = 1, max = 1, prob = 10000 },  # Arrow for Crossbow, dump
+  { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2430033, min = 1, max = 1, prob = 10000 },  # Christmas Gift Box
+]
+
+[[mob]]
+id = 2150001  # Dust Box, level 22
+entries = [
+  { item = 2000002, min = 1, max = 1, prob = 10000 },  # White Potion, dump
+  { item = 2000001, min = 1, max = 1, prob = 10000 },  # Orange Potion, dump
+  { item = 2000006, min = 1, max = 1, prob = 10000 },  # Mana Elixir, dump
+  { item = 2060000, min = 1, max = 1, prob = 10000 },  # Arrow for Bow, dump
+  { item = 1060031, min = 1, max = 1, prob = 4000 },  # Blue Pao Bottom
+  { item = 1002622, min = 1, max = 1, prob = 4000 },  # White Oceania Cap
+  { item = 1002090, min = 1, max = 1, prob = 4000 },  # Blue Bamboo Hat
+  { item = 1040067, min = 1, max = 1, prob = 4000 },  # Green Hunter's Armor
+  { item = 2043200, min = 1, max = 1, prob = 3000 },  # Scroll for One-Handed BW for ATT 100%
+  { item = 2044600, min = 1, max = 1, prob = 3000 },  # Scroll for Crossbow for ATT 100%
+  { item = 2043000, min = 1, max = 1, prob = 3000 },  # Scroll for One-Handed Sword for ATT 100%
+  { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
+  { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
+  { item = 1342001, min = 1, max = 1, prob = 4000 },  # Guardian Katara
+  { item = 1422002, min = 1, max = 1, prob = 4000 },  # Heavy Mace
+  { item = 1472005, min = 1, max = 1, prob = 4000 },  # Steel Igor
+  { item = 4000602, min = 1, max = 1, prob = 10000 },  # Dust Ball, dump
+  { item = 2000003, min = 1, max = 1, prob = 10000 },  # Blue Potion, dump
+  { item = 2000000, min = 1, max = 1, prob = 10000 },  # Red Potion, dump
+  { item = 4010002, min = 1, max = 1, prob = 3000 },  # Mithril Ore
+  { item = 4010006, min = 1, max = 1, prob = 10000 },  # Gold Ore, dump
+  { item = 2061000, min = 1, max = 1, prob = 10000 },  # Arrow for Crossbow, dump
+  { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2430033, min = 1, max = 1, prob = 10000 },  # Christmas Gift Box
+]
+
+[[mob]]
+id = 2150002  # Streetlight, level 25
+entries = [
+  { item = 2000001, min = 1, max = 1, prob = 10000 },  # Orange Potion, dump
+  { item = 2000006, min = 1, max = 1, prob = 10000 },  # Mana Elixir, dump
+  { item = 2060000, min = 1, max = 1, prob = 10000 },  # Arrow for Bow, dump
+  { item = 2000002, min = 1, max = 1, prob = 10000 },  # White Potion, dump
+  { item = 1060045, min = 1, max = 1, prob = 4000 },  # Red / Gold Stealer Pants
+  { item = 1092001, min = 1, max = 1, prob = 4000 },  # Red Triangular Shield
+  { item = 1072021, min = 1, max = 1, prob = 4000 },  # Red Jewelry Boots
+  { item = 2040417, min = 1, max = 1, prob = 3000 },  # Scroll for Topwear for STR 100%
+  { item = 2040926, min = 1, max = 1, prob = 3000 },  # Scroll for Shield for HP 100%
+  { item = 2040700, min = 1, max = 1, prob = 3000 },  # Scroll for Shoes for Avoidability 100%
+  { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
+  { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
+  { item = 1412000, min = 1, max = 1, prob = 4000 },  # Two-Handed Axe
+  { item = 1452000, min = 1, max = 1, prob = 4000 },  # Battle Bow
+  { item = 1372002, min = 1, max = 1, prob = 4000 },  # Metal Wand
+  { item = 1472002, min = 1, max = 1, prob = 4000 },  # Mithril Titans
+  { item = 4000603, min = 1, max = 1, prob = 10000 },  # Streetlight Bulb, dump
+  { item = 2000000, min = 1, max = 1, prob = 10000 },  # Red Potion, dump
+  { item = 4010006, min = 1, max = 1, prob = 10000 },  # Gold Ore, dump
+  { item = 4010001, min = 1, max = 1, prob = 10000 },  # Steel Ore, dump
+  { item = 2061000, min = 1, max = 1, prob = 10000 },  # Arrow for Crossbow, dump
+  { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2430033, min = 1, max = 1, prob = 10000 },  # Christmas Gift Box
+]
+
+[[mob]]
+id = 2150003  # Patrol Robot S, level 28
+entries = [
+  { item = 2060000, min = 1, max = 1, prob = 10000 },  # Arrow for Bow, dump
+  { item = 2000006, min = 1, max = 1, prob = 10000 },  # Mana Elixir, dump
+  { item = 2000001, min = 1, max = 1, prob = 10000 },  # Orange Potion, dump
+  { item = 1002148, min = 1, max = 1, prob = 4000 },  # Green Tiberian
+  { item = 1060046, min = 1, max = 1, prob = 4000 },  # Silver / Black Stealer Pants
+  { item = 1072012, min = 1, max = 1, prob = 4000 },  # Red Whitebottom Shoes
+  { item = 1082048, min = 1, max = 1, prob = 4000 },  # Brown Marker
+  { item = 2040901, min = 1, max = 1, prob = 3000 },  # Scroll for Shield for DEF 60%
+  { item = 2044805, min = 1, max = 1, prob = 3000 },  # Scroll for Knuckle for Accuracy 100%
+  { item = 2040515, min = 1, max = 1, prob = 3000 },  # Scroll for Overall Armor for LUK 100%
+  { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
+  { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
+  { item = 1472007, min = 1, max = 1, prob = 4000 },  # Meba
+  { item = 1462000, min = 1, max = 1, prob = 4000 },  # Mountain Crossbow
+  { item = 1472008, min = 1, max = 1, prob = 4000 },  # Steel Guards
+  { item = 1312005, min = 1, max = 1, prob = 4000 },  # Fireman's Axe
+  { item = 4000604, min = 1, max = 1, prob = 10000 },  # Patrol Robot S Memory Chip, dump
+  { item = 2000003, min = 1, max = 1, prob = 10000 },  # Blue Potion, dump
+  { item = 2000000, min = 1, max = 1, prob = 10000 },  # Red Potion, dump
+  { item = 4010006, min = 1, max = 1, prob = 10000 },  # Gold Ore, dump
+  { item = 4010001, min = 1, max = 1, prob = 10000 },  # Steel Ore, dump
+  { item = 2061000, min = 1, max = 1, prob = 10000 },  # Arrow for Crossbow, dump
+  { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2430033, min = 1, max = 1, prob = 10000 },  # Christmas Gift Box
+]
+
+[[mob]]
+id = 3150000  # Safety First, level 31
+entries = [
+  { item = 2000001, min = 1, max = 1, prob = 10000 },  # Orange Potion
+  { item = 2000002, min = 1, max = 1, prob = 10000 },  # White Potion
+  { item = 2060000, min = 1, max = 1, prob = 10000 },  # Arrow for Bow
+  { item = 2000006, min = 1, max = 1, prob = 10000 },  # Mana Elixir
+  { item = 1002152, min = 1, max = 1, prob = 4000 },  # Blue Guiltian
+  { item = 1082024, min = 1, max = 1, prob = 4000 },  # Adamantium Knuckle
+  { item = 1002136, min = 1, max = 1, prob = 4000 },  # Dark Pole-Feather Hat
+  { item = 1002092, min = 1, max = 1, prob = 4000 },  # Yellow Duke
+  { item = 2040532, min = 1, max = 1, prob = 3000 },  # Scroll for Overall for STR 60%
+  { item = 2044901, min = 1, max = 1, prob = 3000 },  # Scroll for Gun for Attack 60%
+  { item = 2043210, min = 1, max = 1, prob = 3000 },  # Scroll for One-Handed BW for Accuracy 100%
+  { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
+  { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
+  { item = 1302004, min = 1, max = 1, prob = 4000 },  # Cutlass
+  { item = 1452006, min = 1, max = 1, prob = 4000 },  # Red Viper
+  { item = 1402006, min = 1, max = 1, prob = 4000 },  # Lionheart
+  { item = 1422008, min = 1, max = 1, prob = 4000 },  # Sledgehammer
+  { item = 4000605, min = 1, max = 1, prob = 400000 },  # Safety First Sign
+  { item = 2000003, min = 1, max = 1, prob = 10000 },  # Blue Potion
+  { item = 4010004, min = 1, max = 1, prob = 3000 },  # Silver Ore
+  { item = 4010002, min = 1, max = 1, prob = 3000 },  # Mithril Ore
+  { item = 4020005, min = 1, max = 1, prob = 3000 },  # Sapphire Ore
+  { item = 2061000, min = 1, max = 1, prob = 10000 },  # Arrow for Crossbow
+  { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2430033, min = 1, max = 1, prob = 10000 },  # Christmas Gift Box
+]
+
+[[mob]]
+id = 3150001  # Baby Boulder Muncher, level 33
+entries = [
+  { item = 2000001, min = 1, max = 1, prob = 10000 },  # Orange Potion
+  { item = 2000002, min = 1, max = 1, prob = 10000 },  # White Potion
+  { item = 2060000, min = 1, max = 1, prob = 10000 },  # Arrow for Bow
+  { item = 2000006, min = 1, max = 1, prob = 10000 },  # Mana Elixir
+  { item = 1061070, min = 1, max = 1, prob = 4000 },  # Red Shadow Pants
+  { item = 1072064, min = 1, max = 1, prob = 4000 },  # Red Sneakers
+  { item = 1002180, min = 1, max = 1, prob = 4000 },  # Dark Burglar
+  { item = 1002145, min = 1, max = 1, prob = 4000 },  # Dark Matty
+  { item = 1060070, min = 1, max = 1, prob = 4000 },  # Blue Piette Pants
+  { item = 2041009, min = 1, max = 1, prob = 3000 },  # Scroll for Cape for MP 100%
+  { item = 2040401, min = 1, max = 1, prob = 3000 },  # Scroll for Topwear for DEF 60%
+  { item = 2043001, min = 1, max = 1, prob = 3000 },  # Scroll for One-Handed Sword for ATT 60%
+  { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
+  { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
+  { item = 2070002, min = 1, max = 1, prob = 10000 },  # Mokbi Throwing-Stars
+  { item = 2070000, min = 1, max = 1, prob = 10000 },  # Subi Throwing-Stars
+  { item = 1432003, min = 1, max = 1, prob = 4000 },  # Nakamaki
+  { item = 1452006, min = 1, max = 1, prob = 4000 },  # Red Viper
+  { item = 4000606, min = 1, max = 1, prob = 400000 },  # Boulder Fragment
+  { item = 2000003, min = 1, max = 1, prob = 10000 },  # Blue Potion
+  { item = 4010004, min = 1, max = 1, prob = 3000 },  # Silver Ore
+  { item = 4010002, min = 1, max = 1, prob = 3000 },  # Mithril Ore
+  { item = 4020005, min = 1, max = 1, prob = 3000 },  # Sapphire Ore
+  { item = 2061000, min = 1, max = 1, prob = 10000 },  # Arrow for Crossbow
+  { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2430033, min = 1, max = 1, prob = 10000 },  # Christmas Gift Box
+]
+
+[[mob]]
+id = 3150002  # Big Boulder Muncher, level 35
+entries = [
+  { item = 2060000, min = 1, max = 1, prob = 10000 },  # Arrow for Bow
+  { item = 2000001, min = 1, max = 1, prob = 10000 },  # Orange Potion
+  { item = 2000002, min = 1, max = 1, prob = 10000 },  # White Potion
+  { item = 2000006, min = 1, max = 1, prob = 10000 },  # Mana Elixir
+  { item = 1060052, min = 1, max = 1, prob = 4000 },  # Black Knucklevest Pants
+  { item = 1072107, min = 1, max = 1, prob = 4000 },  # Black Red-Lined Shoes
+  { item = 1082076, min = 1, max = 1, prob = 4000 },  # Gold Cleave
+  { item = 1002098, min = 1, max = 1, prob = 4000 },  # Gold Nordic Helm
+  { item = 1082002, min = 1, max = 1, prob = 4000 },  # Work Gloves
+  { item = 2040300, min = 1, max = 1, prob = 3000 },  # Scroll for Earring for INT 100%
+  { item = 2044101, min = 1, max = 1, prob = 3000 },  # Scroll for Two-handed Axe for ATT 60%
+  { item = 2040001, min = 1, max = 1, prob = 3000 },  # Scroll for Helmet for DEF 60%
+  { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
+  { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
+  { item = 1462006, min = 1, max = 1, prob = 4000 },  # Silver Crow
+  { item = 1472014, min = 1, max = 1, prob = 4000 },  # Steel Avarice
+  { item = 1322015, min = 1, max = 1, prob = 4000 },  # Heavy Hammer
+  { item = 1472015, min = 1, max = 1, prob = 4000 },  # Blood Avarice
+  { item = 4000607, min = 1, max = 1, prob = 400000 },  # Fragmented ore
+  { item = 2000003, min = 1, max = 1, prob = 10000 },  # Blue Potion
+  { item = 4010004, min = 1, max = 1, prob = 3000 },  # Silver Ore
+  { item = 4010002, min = 1, max = 1, prob = 3000 },  # Mithril Ore
+  { item = 4020005, min = 1, max = 1, prob = 3000 },  # Sapphire Ore
+  { item = 2061000, min = 1, max = 1, prob = 10000 },  # Arrow for Crossbow
+  { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2430033, min = 1, max = 1, prob = 10000 },  # Christmas Gift Box
+]
+
+[[mob]]
+id = 6150000  # Guard Robot, level 81
+entries = [
+  { item = 4000608, min = 1, max = 1, prob = 10000 },  # Guard Robot Baton, dump
+  { item = 2060000, min = 1, max = 1, prob = 10000 },  # Arrow for Bow
+  { item = 2001001, min = 1, max = 1, prob = 10000 },  # Ice Cream Pop
+  { item = 2000004, min = 1, max = 1, prob = 10000 },  # Elixir
+  { item = 2001002, min = 1, max = 1, prob = 10000 },  # Very Special Sundae
+  { item = 2022000, min = 1, max = 1, prob = 10000 },  # Pure Water
+  { item = 1041103, min = 1, max = 1, prob = 4000 },  # Red Mystique
+  { item = 1082100, min = 1, max = 1, prob = 4000 },  # Dark Lorin
+  { item = 1061097, min = 1, max = 1, prob = 4000 },  # Violet Platina Pants
+  { item = 1072159, min = 1, max = 1, prob = 4000 },  # Brown Lapiz Sandals
+  { item = 1050064, min = 1, max = 1, prob = 4000 },  # Dark Linnex
+  { item = 1082104, min = 1, max = 1, prob = 4000 },  # Mithril Husk
+  { item = 1051062, min = 1, max = 1, prob = 4000 },  # Blue Lineros
+  { item = 2040924, min = 1, max = 1, prob = 3000 },  # Scroll for Shield for LUK 60%
+  { item = 2044101, min = 1, max = 1, prob = 3000 },  # Scroll for Two-handed Axe for ATT 60%
+  { item = 2044701, min = 1, max = 1, prob = 3000 },  # Scroll for Claw for ATT 60%
+  { item = 2040927, min = 1, max = 1, prob = 3000 },  # Scroll for Shield for HP 60%
+  { item = 2044801, min = 1, max = 1, prob = 3000 },  # Scroll for Knuckle for Attack 60%
+  { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
+  { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
+  { item = 1482008, min = 1, max = 1, prob = 4000 },  # Seraphims
+  { item = 1302012, min = 1, max = 1, prob = 4000 },  # Red Katana
+  { item = 2070010, min = 1, max = 1, prob = 10000 },  # Icicle
+  { item = 1312009, min = 1, max = 1, prob = 4000 },  # Hawkhead
+  { item = 1302011, min = 1, max = 1, prob = 4000 },  # Neocora
+  { item = 1452011, min = 1, max = 1, prob = 4000 },  # Golden Hinkel
+  { item = 1432006, min = 1, max = 1, prob = 4000 },  # Holy Spear
+  { item = 1422010, min = 1, max = 1, prob = 4000 },  # Gigantic Sledge
+  { item = 4020005, min = 1, max = 1, prob = 3000 },  # Sapphire Ore
+  { item = 4010006, min = 1, max = 1, prob = 3000 },  # Gold Ore
+  { item = 4020000, min = 1, max = 1, prob = 3000 },  # Garnet Ore
+  { item = 4020008, min = 1, max = 1, prob = 3000 },  # Black Crystal Ore
+  { item = 4020007, min = 1, max = 1, prob = 3000 },  # Diamond Ore
+  { item = 2061000, min = 1, max = 1, prob = 10000 },  # Arrow for Crossbow
+  { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2430033, min = 1, max = 1, prob = 10000 },  # Christmas Gift Box
+]
+
+[[mob]]
+id = 7150000  # Racoco, level 81
+entries = [
+  { item = 2060000, min = 1, max = 1, prob = 10000 },  # Arrow for Bow
+  { item = 2022003, min = 1, max = 1, prob = 10000 },  # Unagi
+  { item = 2001002, min = 1, max = 1, prob = 10000 },  # Very Special Sundae
+  { item = 2000006, min = 1, max = 1, prob = 10000 },  # Mana Elixir
+  { item = 2022000, min = 1, max = 1, prob = 10000 },  # Pure Water
+  { item = 2001001, min = 1, max = 1, prob = 10000 },  # Ice Cream Pop
+  { item = 1002095, min = 1, max = 1, prob = 4000 },  # Mithril Planet
+  { item = 1051042, min = 1, max = 1, prob = 4000 },  # Blue Choro
+  { item = 1082086, min = 1, max = 1, prob = 4000 },  # Steel Manute
+  { item = 1002281, min = 1, max = 1, prob = 4000 },  # Brown Nightfox
+  { item = 1060093, min = 1, max = 1, prob = 4000 },  # Brown Studded Pants
+  { item = 2048005, min = 1, max = 1, prob = 3000 },  # Scroll for Pet Equip. for Jump 10%
+  { item = 2040421, min = 1, max = 1, prob = 3000 },  # Scroll for Topwear for HP 60%
+  { item = 2043701, min = 1, max = 1, prob = 3000 },  # Scroll for Wand for Magic Attack 60%
+  { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
+  { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
+  { item = 1432007, min = 1, max = 1, prob = 4000 },  # Redemption
+  { item = 1472029, min = 1, max = 1, prob = 4000 },  # Black Scarab
+  { item = 2070001, min = 1, max = 1, prob = 10000 },  # Wolbi Throwing-Stars
+  { item = 1492008, min = 1, max = 1, prob = 4000 },  # Burning Hell
+  { item = 4000609, min = 1, max = 1, prob = 400000 },  # Racoco's Shovel
+  { item = 4020000, min = 1, max = 1, prob = 3000 },  # Garnet Ore
+  { item = 4020008, min = 1, max = 1, prob = 3000 },  # Black Crystal Ore
+  { item = 4020007, min = 1, max = 1, prob = 3000 },  # Diamond Ore
+  { item = 2061000, min = 1, max = 1, prob = 10000 },  # Arrow for Crossbow
+  { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2430033, min = 1, max = 1, prob = 10000 },  # Christmas Gift Box
+]
+
+[[mob]]
+id = 7150001  # Big Spider, level 82
+entries = [
+  { item = 2060000, min = 1, max = 1, prob = 10000 },  # Arrow for Bow
+  { item = 2001002, min = 1, max = 1, prob = 10000 },  # Very Special Sundae
+  { item = 2000002, min = 1, max = 1, prob = 10000 },  # White Potion
+  { item = 2022003, min = 1, max = 1, prob = 10000 },  # Unagi
+  { item = 2001001, min = 1, max = 1, prob = 10000 },  # Ice Cream Pop
+  { item = 2000004, min = 1, max = 1, prob = 10000 },  # Elixir
+  { item = 1050082, min = 1, max = 1, prob = 4000 },  # Blue Battle Lord
+  { item = 1061099, min = 1, max = 1, prob = 4000 },  # Purple Mystique Pants
+  { item = 1061096, min = 1, max = 1, prob = 4000 },  # Aqua Platina Pants
+  { item = 1072164, min = 1, max = 1, prob = 4000 },  # Blue Elf Shoes
+  { item = 1072174, min = 1, max = 1, prob = 4000 },  # Dark Pirate Boots
+  { item = 2044701, min = 1, max = 1, prob = 3000 },  # Scroll for Claw for ATT 60%
+  { item = 2043801, min = 1, max = 1, prob = 3000 },  # Scroll for Staff for Magic Attack 60%
+  { item = 2043401, min = 1, max = 1, prob = 3000 },  # Scroll for Katara for ATT 60%
+  { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
+  { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
+  { item = 1462010, min = 1, max = 1, prob = 4000 },  # Marine Raven
+  { item = 1382010, min = 1, max = 1, prob = 4000 },  # Dark Ritual
+  { item = 1462013, min = 1, max = 1, prob = 4000 },  # Dark Raven
+  { item = 1492010, min = 1, max = 1, prob = 4000 },  # Infinity's Wrath
+  { item = 4000610, min = 1, max = 1, prob = 400000 },  # Big Spider Antenna
+  { item = 4020000, min = 1, max = 1, prob = 3000 },  # Garnet Ore
+  { item = 4020008, min = 1, max = 1, prob = 3000 },  # Black Crystal Ore
+  { item = 4020007, min = 1, max = 1, prob = 3000 },  # Diamond Ore
+  { item = 2061000, min = 1, max = 1, prob = 10000 },  # Arrow for Crossbow
+  { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2430033, min = 1, max = 1, prob = 10000 },  # Christmas Gift Box
+]
+
+[[mob]]
+id = 7150002  # Cart Bear, level 82
+entries = [
+  { item = 2000006, min = 1, max = 1, prob = 10000 },  # Mana Elixir
+  { item = 2001002, min = 1, max = 1, prob = 10000 },  # Very Special Sundae
+  { item = 2022000, min = 1, max = 1, prob = 10000 },  # Pure Water
+  { item = 2000002, min = 1, max = 1, prob = 10000 },  # White Potion
+  { item = 2060000, min = 1, max = 1, prob = 10000 },  # Arrow for Bow
+  { item = 1082095, min = 1, max = 1, prob = 4000 },  # Bronze Rover
+  { item = 1060095, min = 1, max = 1, prob = 4000 },  # Dark Studded Pants
+  { item = 1082117, min = 1, max = 1, prob = 4000 },  # Dark Emperor
+  { item = 1040104, min = 1, max = 1, prob = 4000 },  # Orihalcon Platine
+  { item = 1050075, min = 1, max = 1, prob = 4000 },  # Red Pris
+  { item = 2043017, min = 1, max = 1, prob = 3000 },  # Scroll for One-Handed Sword for Accuracy 60%
+  { item = 2044312, min = 1, max = 1, prob = 3000 },  # Scroll for Spear for Accuracy 60%
+  { item = 2044012, min = 1, max = 1, prob = 3000 },  # Scroll for Two-Handed Sword for Accuracy 60%
+  { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
+  { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
+  { item = 1302012, min = 1, max = 1, prob = 4000 },  # Red Katana
+  { item = 1452009, min = 1, max = 1, prob = 4000 },  # Red Hinkel
+  { item = 1452010, min = 1, max = 1, prob = 4000 },  # Blue Hinkel
+  { item = 2330002, min = 1, max = 1, prob = 10000 },  # Mighty Bullet
+  { item = 4000611, min = 1, max = 1, prob = 400000 },  # Cart Bear's Cart
+  { item = 4020000, min = 1, max = 1, prob = 3000 },  # Garnet Ore
+  { item = 4020008, min = 1, max = 1, prob = 3000 },  # Black Crystal Ore
+  { item = 4020007, min = 1, max = 1, prob = 3000 },  # Diamond Ore
+  { item = 2061000, min = 1, max = 1, prob = 10000 },  # Arrow for Crossbow
+  { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2430033, min = 1, max = 1, prob = 10000 },  # Christmas Gift Box
+]
+
+[[mob]]
+id = 7150003  # Racaroni, level 83
+entries = [
+  { item = 2022000, min = 1, max = 1, prob = 10000 },  # Pure Water
+  { item = 2022003, min = 1, max = 1, prob = 10000 },  # Unagi
+  { item = 2001002, min = 1, max = 1, prob = 10000 },  # Very Special Sundae
+  { item = 2000004, min = 1, max = 1, prob = 10000 },  # Elixir
+  { item = 2000006, min = 1, max = 1, prob = 10000 },  # Mana Elixir
+  { item = 1040105, min = 1, max = 1, prob = 4000 },  # Brown Studded Top
+  { item = 1061102, min = 1, max = 1, prob = 4000 },  # Red Mystique Pants
+  { item = 1050072, min = 1, max = 1, prob = 4000 },  # Green Enigmatic
+  { item = 1082111, min = 1, max = 1, prob = 4000 },  # Green Cordon
+  { item = 1050083, min = 1, max = 1, prob = 4000 },  # Dark Battle Lord
+  { item = 2043101, min = 1, max = 1, prob = 3000 },  # Scroll for One-Handed Axe for ATT 60%
+  { item = 2048002, min = 1, max = 1, prob = 3000 },  # Scroll for Pet Equip. for Speed 10%
+  { item = 2040621, min = 1, max = 1, prob = 3000 },  # Scroll for Bottomwear for HP 60%
+  { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
+  { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
+  { item = 1472028, min = 1, max = 1, prob = 4000 },  # Blue Scarab
+  { item = 1452011, min = 1, max = 1, prob = 4000 },  # Golden Hinkel
+  { item = 1422012, min = 1, max = 1, prob = 4000 },  # The Morningstar
+  { item = 1372016, min = 1, max = 1, prob = 4000 },  # Phoenix Wand
+  { item = 4000612, min = 1, max = 1, prob = 400000 },  # Racaroni Tail
+  { item = 4020000, min = 1, max = 1, prob = 3000 },  # Garnet Ore
+  { item = 4020008, min = 1, max = 1, prob = 3000 },  # Black Crystal Ore
+  { item = 4020007, min = 1, max = 1, prob = 3000 },  # Diamond Ore
+  { item = 2061000, min = 1, max = 1, prob = 10000 },  # Arrow for Crossbow
+  { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2430033, min = 1, max = 1, prob = 10000 },  # Christmas Gift Box
+]
+
+[[mob]]
+id = 7150004  # Guard Robot L, level 84
+entries = [
+  { item = 2060000, min = 1, max = 1, prob = 10000 },  # Arrow for Bow
+  { item = 2000002, min = 1, max = 1, prob = 10000 },  # White Potion
+  { item = 2001001, min = 1, max = 1, prob = 10000 },  # Ice Cream Pop
+  { item = 2000006, min = 1, max = 1, prob = 10000 },  # Mana Elixir
+  { item = 2022000, min = 1, max = 1, prob = 10000 },  # Pure Water
+  { item = 1002278, min = 1, max = 1, prob = 4000 },  # Dark Falcon
+  { item = 1082118, min = 1, max = 1, prob = 4000 },  # Green Larceny
+  { item = 1061104, min = 1, max = 1, prob = 4000 },  # Green Pirate Skirt
+  { item = 1051065, min = 1, max = 1, prob = 4000 },  # Dark Lineros
+  { item = 1072159, min = 1, max = 1, prob = 4000 },  # Brown Lapiz Sandals
+  { item = 2043301, min = 1, max = 1, prob = 3000 },  # Scroll for Dagger for ATT 60%
+  { item = 2048004, min = 1, max = 1, prob = 3000 },  # Scroll for Pet Equip. for Jump 60%
+  { item = 2044301, min = 1, max = 1, prob = 3000 },  # Scroll for Spear for ATT 60%
+  { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
+  { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
+  { item = 1402004, min = 1, max = 1, prob = 4000 },  # Blue Screamer
+  { item = 1322020, min = 1, max = 1, prob = 4000 },  # Bent Judgement
+  { item = 1432010, min = 1, max = 1, prob = 4000 },  # Omega Spear
+  { item = 1342006, min = 1, max = 1, prob = 4000 },  # Blazing Dragon Katara
+  { item = 4000613, min = 1, max = 1, prob = 400000 },  # Guard Robot L's Electric Racket
+  { item = 4020000, min = 1, max = 1, prob = 3000 },  # Garnet Ore
+  { item = 4020008, min = 1, max = 1, prob = 3000 },  # Black Crystal Ore
+  { item = 4020007, min = 1, max = 1, prob = 3000 },  # Diamond Ore
+  { item = 2061000, min = 1, max = 1, prob = 10000 },  # Arrow for Crossbow
+  { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2430033, min = 1, max = 1, prob = 10000 },  # Christmas Gift Box
+]
+
+[[mob]]
+id = 8105000  # Raco, level 83
+entries = [
+  { item = 2001001, min = 1, max = 1, prob = 10000 },  # Ice Cream Pop
+  { item = 2000019, min = 1, max = 1, prob = 10000 },  # Power Elixir
+  { item = 2022003, min = 1, max = 1, prob = 10000 },  # Unagi
+  { item = 2000004, min = 1, max = 1, prob = 10000 },  # Elixir
+  { item = 2022000, min = 1, max = 1, prob = 10000 },  # Pure Water
+  { item = 1060102, min = 1, max = 1, prob = 4000 },  # Dark Commodore Pants
+  { item = 1092028, min = 1, max = 1, prob = 4000 },  # Gold Kalkan
+  { item = 1092026, min = 1, max = 1, prob = 4000 },  # Bronze Kalkan
+  { item = 1002276, min = 1, max = 1, prob = 4000 },  # Red Falcon
+  { item = 1040111, min = 1, max = 1, prob = 4000 },  # Green Commodore
+  { item = 4000614, min = 1, max = 1, prob = 400000 },  # Raco's Safety Hat
+  { item = 2048000, min = 1, max = 1, prob = 3000 },  # Scroll for Pet Equip. for Speed 100%
+  { item = 2048004, min = 1, max = 1, prob = 3000 },  # Scroll for Pet Equip. for Jump 60%
+  { item = 2040901, min = 1, max = 1, prob = 3000 },  # Scroll for Shield for DEF 60%
+  { item = 2040924, min = 1, max = 1, prob = 3000 },  # Scroll for Shield for LUK 60%
+  { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
+  { item = 4020000, min = 1, max = 1, prob = 3000 },  # Garnet Ore
+  { item = 4020008, min = 1, max = 1, prob = 3000 },  # Black Crystal Ore
+  { item = 4020007, min = 1, max = 1, prob = 3000 },  # Diamond Ore
+  { item = 2061000, min = 1, max = 1, prob = 10000 },  # Arrow for Crossbow
+  { item = 1462013, min = 1, max = 1, prob = 4000 },  # Dark Raven
+  { item = 1492010, min = 1, max = 1, prob = 4000 },  # Infinity's Wrath
+  { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2430033, min = 1, max = 1, prob = 10000 },  # Christmas Gift Box
+]
+
+[[mob]]
+id = 8105001  # Security System, level 84
+entries = [
+  { item = 2022003, min = 1, max = 1, prob = 10000 },  # Unagi
+  { item = 2000006, min = 1, max = 1, prob = 10000 },  # Mana Elixir
+  { item = 2000019, min = 1, max = 1, prob = 10000 },  # Power Elixir
+  { item = 2001001, min = 1, max = 1, prob = 10000 },  # Ice Cream Pop
+  { item = 2060000, min = 1, max = 1, prob = 10000 },  # Arrow for Bow
+  { item = 2001002, min = 1, max = 1, prob = 10000 },  # Very Special Sundae
+  { item = 1072179, min = 1, max = 1, prob = 4000 },  # Dark Enigma Shoes
+  { item = 1040109, min = 1, max = 1, prob = 4000 },  # Red Pirate Top
+  { item = 1040116, min = 1, max = 1, prob = 4000 },  # Brown Osfa Suit
+  { item = 1040118, min = 1, max = 1, prob = 4000 },  # Red Osfa Suit
+  { item = 1082120, min = 1, max = 1, prob = 4000 },  # Blood Larceny
+  { item = 1462010, min = 1, max = 1, prob = 4000 },  # Marine Raven
+  { item = 1432011, min = 1, max = 1, prob = 4000 },  # Fairfrozen
+  { item = 4000615, min = 1, max = 1, prob = 400000 },  # Outer Handle
+  { item = 2044201, min = 1, max = 1, prob = 3000 },  # Scroll for Two-handed BW for ATT 60%
+  { item = 2048001, min = 1, max = 1, prob = 3000 },  # Scroll for Pet Equip. for Speed 60%
+  { item = 2044901, min = 1, max = 1, prob = 3000 },  # Scroll for Gun for Attack 60%
+  { item = 2040801, min = 1, max = 1, prob = 3000 },  # Scroll for Gloves for DEX 60%
+  { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
+  { item = 4020000, min = 1, max = 1, prob = 3000 },  # Garnet Ore
+  { item = 4020008, min = 1, max = 1, prob = 3000 },  # Black Crystal Ore
+  { item = 4020007, min = 1, max = 1, prob = 3000 },  # Diamond Ore
+  { item = 2061000, min = 1, max = 1, prob = 10000 },  # Arrow for Crossbow
+  { item = 1372009, min = 1, max = 1, prob = 4000 },  # Magicodar
+  { item = 1342007, min = 1, max = 1, prob = 4000 },  # Bloodsoaked Katara
+  { item = 1492011, min = 1, max = 1, prob = 4000 },  # The Peacemaker
+  { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2430033, min = 1, max = 1, prob = 10000 },  # Christmas Gift Box
+]
+
+[[mob]]
+id = 8105002  # Enhanced Security System, level 84
+entries = [
+  { item = 2000006, min = 1, max = 1, prob = 10000 },  # Mana Elixir
+  { item = 2000019, min = 1, max = 1, prob = 10000 },  # Power Elixir
+  { item = 2060000, min = 1, max = 1, prob = 10000 },  # Arrow for Bow
+  { item = 2022003, min = 1, max = 1, prob = 10000 },  # Unagi
+  { item = 2022000, min = 1, max = 1, prob = 10000 },  # Pure Water
+  { item = 1072193, min = 1, max = 1, prob = 4000 },  # Brown Osfa Boots
+  { item = 1082125, min = 1, max = 1, prob = 4000 },  # Red Focus
+  { item = 1002323, min = 1, max = 1, prob = 4000 },  # Green Osfa Hat
+  { item = 1051069, min = 1, max = 1, prob = 4000 },  # Dark Pria
+  { item = 1060098, min = 1, max = 1, prob = 4000 },  # Red Pirate Pants
+  { item = 1402015, min = 1, max = 1, prob = 4000 },  # Heaven's Gate
+  { item = 1472031, min = 1, max = 1, prob = 4000 },  # Black Mamba
+  { item = 1482010, min = 1, max = 1, prob = 4000 },  # Steel Renault
+  { item = 1472033, min = 1, max = 1, prob = 4000 },  # Casters
+  { item = 4000616, min = 1, max = 1, prob = 400000 },  # Vent Pipe
+  { item = 2048003, min = 1, max = 1, prob = 3000 },  # Scroll for Pet Equip. for Jump 100%
+  { item = 2044701, min = 1, max = 1, prob = 3000 },  # Scroll for Claw for ATT 60%
+  { item = 2044012, min = 1, max = 1, prob = 3000 },  # Scroll for Two-Handed Sword for Accuracy 60%
+  { item = 2040601, min = 1, max = 1, prob = 3000 },  # Scroll for Bottomwear for DEF 60%
+  { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
+  { item = 4020000, min = 1, max = 1, prob = 3000 },  # Garnet Ore
+  { item = 4020008, min = 1, max = 1, prob = 3000 },  # Black Crystal Ore
+  { item = 4020007, min = 1, max = 1, prob = 3000 },  # Diamond Ore
+  { item = 2061000, min = 1, max = 1, prob = 10000 },  # Arrow for Crossbow
+  { item = 1312015, min = 1, max = 1, prob = 4000 },  # Vifennis
+  { item = 1452017, min = 1, max = 1, prob = 4000 },  # Metus
+  { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2430033, min = 1, max = 1, prob = 10000 },  # Christmas Gift Box
+]
+
+[[mob]]
+id = 8105003  # AF Android, level 85
+entries = [
+  { item = 2020012, min = 1, max = 1, prob = 10000 },  # Melting Cheese
+  { item = 2000004, min = 1, max = 1, prob = 10000 },  # Elixir
+  { item = 2000006, min = 1, max = 1, prob = 10000 },  # Mana Elixir
+  { item = 2022003, min = 1, max = 1, prob = 10000 },  # Unagi
+  { item = 2001001, min = 1, max = 1, prob = 10000 },  # Ice Cream Pop
+  { item = 2000019, min = 1, max = 1, prob = 10000 },  # Power Elixir
+  { item = 1072215, min = 1, max = 1, prob = 4000 },  # Red Katina Boots
+  { item = 1041124, min = 1, max = 1, prob = 4000 },  # Dark Lucida
+  { item = 1072207, min = 1, max = 1, prob = 4000 },  # Green Neli Shoes
+  { item = 1082143, min = 1, max = 1, prob = 4000 },  # Purple Mystra
+  { item = 1051101, min = 1, max = 1, prob = 4000 },  # Green Bazura
+  { item = 4000617, min = 1, max = 1, prob = 400000 },  # Android Bulb
+  { item = 2290230, min = 1, max = 1, prob = 10000 },  # [Mastery Book]Finishing Blow 20
+  { item = 2040824, min = 1, max = 1, prob = 3000 },  # Scroll for Gloves for HP 60%
+  { item = 2044412, min = 1, max = 1, prob = 3000 },  # Scroll for Pole-Arm for Accuracy 60%
+  { item = 2040927, min = 1, max = 1, prob = 3000 },  # Scroll for Shield for HP 60%
+  { item = 2044212, min = 1, max = 1, prob = 3000 },  # Scroll for Two-Handed BW for Accuracy 60%
+  { item = 2290023, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Berserk
+  { item = 2290007, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Power Stance
+  { item = 2290074, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Snipe
+  { item = 2290090, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Boomerang Step
+  { item = 2290204, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Aura of Beholden 20
+  { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
+  { item = 2290242, min = 1, max = 1, prob = 10000 },  # [Mastery Book]Sonic Roar 20
+  { item = 4020000, min = 1, max = 1, prob = 3000 },  # Garnet Ore
+  { item = 4020008, min = 1, max = 1, prob = 3000 },  # Black Crystal Ore
+  { item = 4020007, min = 1, max = 1, prob = 3000 },  # Diamond Ore
+  { item = 2061000, min = 1, max = 1, prob = 10000 },  # Arrow for Crossbow
+  { item = 1322029, min = 1, max = 1, prob = 4000 },  # Ruin Hammer
+  { item = 1382035, min = 1, max = 1, prob = 4000 },  # Blue Marine
+  { item = 1462015, min = 1, max = 1, prob = 4000 },  # White Neschere
+  { item = 1442020, min = 1, max = 1, prob = 4000 },  # Hellslayer
+  { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2430033, min = 1, max = 1, prob = 10000 },  # Christmas Gift Box
+]
+
+[[mob]]
+id = 8105004  # Broken DF Android, level 85
+entries = [
+  { item = 2001002, min = 1, max = 1, prob = 10000 },  # Very Special Sundae
+  { item = 2060000, min = 1, max = 1, prob = 10000 },  # Arrow for Bow
+  { item = 2020014, min = 1, max = 1, prob = 10000 },  # Sunrise Dew
+  { item = 2000004, min = 1, max = 1, prob = 10000 },  # Elixir
+  { item = 2000006, min = 1, max = 1, prob = 10000 },  # Mana Elixir
+  { item = 2022000, min = 1, max = 1, prob = 10000 },  # Pure Water
+  { item = 1082140, min = 1, max = 1, prob = 4000 },  # Blue Korben
+  { item = 1072224, min = 1, max = 1, prob = 4000 },  # Blue Varr Shoes
+  { item = 1082210, min = 1, max = 1, prob = 4000 },  # Red Martier
+  { item = 1072205, min = 1, max = 1, prob = 4000 },  # Dark Ades Shoes
+  { item = 1051104, min = 1, max = 1, prob = 4000 },  # Dark Bazura
+  { item = 4000618, min = 1, max = 1, prob = 400000 },  # Broken Parts
+  { item = 2043801, min = 1, max = 1, prob = 3000 },  # Scroll for Staff for Magic Attack 60%
+  { item = 2048002, min = 1, max = 1, prob = 3000 },  # Scroll for Pet Equip. for Speed 10%
+  { item = 2044401, min = 1, max = 1, prob = 3000 },  # Scroll for Pole Arm for ATT 60%
+  { item = 2044701, min = 1, max = 1, prob = 3000 },  # Scroll for Claw for ATT 60%
+  { item = 2290035, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Advanced Blessing 30
+  { item = 2290004, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Rush
+  { item = 2290093, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Assassinate
+  { item = 2290121, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Battleship Torpedo
+  { item = 2290057, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Bow Expert
+  { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
+  { item = 2290240, min = 1, max = 1, prob = 10000 },  # [Mastery Book]Wild Arrow Blast 20
+  { item = 2290234, min = 1, max = 1, prob = 10000 },  # [Mastery Book]Dark Genesis 20
+  { item = 2290246, min = 1, max = 1, prob = 10000 },  # [Mastery Book]Feline Berserk 20
+  { item = 4020000, min = 1, max = 1, prob = 3000 },  # Garnet Ore
+  { item = 4020008, min = 1, max = 1, prob = 3000 },  # Black Crystal Ore
+  { item = 4020007, min = 1, max = 1, prob = 3000 },  # Diamond Ore
+  { item = 2061000, min = 1, max = 1, prob = 10000 },  # Arrow for Crossbow
+  { item = 1332052, min = 1, max = 1, prob = 4000 },  # Blood Dagger
+  { item = 1332027, min = 1, max = 1, prob = 4000 },  # Varkit
+  { item = 1412021, min = 1, max = 1, prob = 4000 },  # Tavar
+  { item = 1402016, min = 1, max = 1, prob = 4000 },  # Devil's Sunrise
+  { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2430033, min = 1, max = 1, prob = 10000 },  # Christmas Gift Box
+]
+
+[[mob]]
+id = 8105005  # Ore Muncher, level 85
+entries = [
+  { item = 2060000, min = 1, max = 1, prob = 10000 },  # Arrow for Bow
+  { item = 2022000, min = 1, max = 1, prob = 10000 },  # Pure Water
+  { item = 2001002, min = 1, max = 1, prob = 10000 },  # Very Special Sundae
+  { item = 2000019, min = 1, max = 1, prob = 10000 },  # Power Elixir
+  { item = 2020014, min = 1, max = 1, prob = 10000 },  # Sunrise Dew
+  { item = 1040113, min = 1, max = 1, prob = 4000 },  # Dark Commodore
+  { item = 1002326, min = 1, max = 1, prob = 4000 },  # Red Osfa Hat
+  { item = 1082163, min = 1, max = 1, prob = 4000 },  # Red Hunter Gloves
+  { item = 1072272, min = 1, max = 1, prob = 4000 },  # Black Garina Shoes
+  { item = 1002325, min = 1, max = 1, prob = 4000 },  # Purple Osfa Hat
+  { item = 4000619, min = 1, max = 1, prob = 400000 },  # Rue Ore
+  { item = 2290230, min = 1, max = 1, prob = 10000 },  # [Mastery Book]Finishing Blow 20
+  { item = 2040901, min = 1, max = 1, prob = 3000 },  # Scroll for Shield for DEF 60%
+  { item = 2043701, min = 1, max = 1, prob = 3000 },  # Scroll for Wand for Magic Attack 60%
+  { item = 2040621, min = 1, max = 1, prob = 3000 },  # Scroll for Bottomwear for HP 60%
+  { item = 2043212, min = 1, max = 1, prob = 3000 },  # Scroll for One-Handed BW for Accuracy 60%
+  { item = 2290147, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Blaze 30
+  { item = 2290075, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Snipe
+  { item = 2290127, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Overswing 30
+  { item = 2290152, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Blessing of the Onyx 25
+  { item = 2290049, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Genesis
+  { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
+  { item = 2290231, min = 1, max = 1, prob = 10000 },  # [Mastery Book]Finishing Blow 30
+  { item = 2290227, min = 1, max = 1, prob = 10000 },  # [Mastery Book]Advanced Dark Aura 30
+  { item = 4020000, min = 1, max = 1, prob = 3000 },  # Garnet Ore
+  { item = 4020008, min = 1, max = 1, prob = 3000 },  # Black Crystal Ore
+  { item = 2061000, min = 1, max = 1, prob = 10000 },  # Arrow for Crossbow
+  { item = 1482012, min = 1, max = 1, prob = 4000 },  # King Cent
+  { item = 1332051, min = 1, max = 1, prob = 4000 },  # Gold Double Knife
+  { item = 1382035, min = 1, max = 1, prob = 4000 },  # Blue Marine
+  { item = 1302056, min = 1, max = 1, prob = 4000 },  # Sparta
+  { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2430033, min = 1, max = 1, prob = 10000 },  # Christmas Gift Box
+]

@@ -8,7 +8,16 @@
 #include <utility>
 #include <vector>
 
+#include "game/character/character_stat.h"
 #include "game/item/item_slot.h"
+
+namespace lonems::game::character {
+class CharacterData;
+}  // namespace lonems::game::character
+
+namespace lonems::wz {
+class ItemTemplate;
+}  // namespace lonems::wz
 
 namespace lonems::game::inventory {
 
@@ -113,6 +122,29 @@ class Inventory {
   std::vector<uint16_t> bag_ = std::vector<uint16_t>(1, kEmptySlot);
   std::vector<SparseSlot> sparse_;
 };
+
+// CQuestMan::CheckStartDemand 0xBFA120: every copy in the tab, worn included
+[[nodiscard]] int32_t GetItemCount(const character::CharacterData& character,
+                                   int32_t item_id);
+
+// Copies in the main slots 1 to the slot count, the ones a plan can take
+[[nodiscard]] int32_t GetSlotItemCount(
+    const character::CharacterData& character, int32_t item_id);
+
+[[nodiscard]] int32_t GetEmptySlotCount(const Inventory& inventory);
+
+// is_two_hand_weapon 0x6457C0
+[[nodiscard]] bool IsTwoHandWeapon(int32_t item_id);
+
+// is_correct_bodypart 0x582000: part is a body part, never -position
+[[nodiscard]] bool IsCorrectBodyPart(int32_t item_id, int16_t part,
+                                     character::Gender gender,
+                                     bool zero_sub_weapon);
+
+// CItemInfo::IsAbleToEquip 0x98B420 over CharacterStat, no BasicStat yet
+[[nodiscard]] bool CanEquip(const character::CharacterData& character,
+                            const wz::ItemTemplate& item,
+                            const item::ItemSlotEquip& equip);
 
 }  // namespace lonems::game::inventory
 

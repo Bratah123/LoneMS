@@ -9,9 +9,9 @@ namespace lonems::game::skill {
 
 namespace {
 
-// Server rule: one passive point every 10 levels
+// One passive point every 10 levels
 constexpr int32_t kHyperPassiveSpInterval = 10;
-// Server rule: the last level that grants a passive point
+// The last level that grants a passive point
 constexpr int32_t kHyperPassiveSpLastLevel = 220;
 // Skill.wz hyper 3 reqLev of every job's three actives
 constexpr std::array<int32_t, 3> kHyperActiveSpLevels = {150, 170, 200};
@@ -23,11 +23,11 @@ constexpr int32_t kHyperSpPerLevel = 1;
 // The profession skills whose ids name their tables (Skill.wz 9200-9204)
 constexpr std::array<std::string_view, 5> kMakingSkillTables = {
     "92000000", "92010000", "92020000", "92030000", "92040000"};
-// Server rule: Herbalism and Mining always succeed
+// Herbalism and Mining always succeed
 constexpr std::array<std::string_view, 2> kAlwaysSuccessMakingTables = {
     "92000000", "92010000"};
 constexpr int32_t kMaxSuccessProb = 100;
-// Server rule: each missing skill level costs 20 percent
+// Each missing skill level costs 20 percent
 constexpr int32_t kSuccessProbPerMissingLevel = 20;
 
 bool Contains(const auto& list, const int32_t value) {

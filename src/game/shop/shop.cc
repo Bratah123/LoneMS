@@ -1,0 +1,1173 @@
+#include "game/shop/shop.h"
+
+#include <algorithm>
+#include <array>
+#include <charconv>
+#include <chrono>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <cstdlib>
+#include <cstring>
+#include <expected>
+#include <filesystem>
+#include <format>
+#include <limits>
+#include <memory>
+#include <optional>
+#include <ranges>
+#include <span>
+#include <string>
+#include <string_view>
+#include <system_error>
+#include <toml++/toml.hpp>
+#include <tuple>
+#include <utility>
+#include <variant>
+#include <vector>
+
+#include "game/character/character_data.h"
+#include "game/character/character_records.h"
+#include "game/constants/level_constants.h"
+#include "game/constants/shop_constants.h"
+#include "game/inventory/inventory.h"
+#include "game/inventory/inventory_change.h"
+#include "game/item/item.h"
+#include "game/item/item_slot.h"
+#include "game/quest/quest_demand.h"
+#include "util/log.h"
+#include "wz/item_info.h"
+#include "wz/mob_info.h"
+#include "wz/npc_info.h"
+#include "wz/quest_info.h"
+
+namespace lonems::game::shop {
+
+namespace {
+
+// CShopDlg::SetShopDlg 0xC629E0 reads a u16 item count
+constexpr size_t kMaxShopItems = std::numeric_limits<uint16_t>::max();
+// StringPool 10370: "The meso cap per sale is 2,000,000,000."
+constexpr int64_t kSellLimitPriceAtOnetime = 2'000'000'000;
+// CShopDlg::GetDiscountPrice 0xC57880 refuses a discount below 70% of
+// Item.wz price, compared as 70 * price < 100 * Item.wz price
+constexpr int64_t kDiscountFloorPercent = 70;
+constexpr int64_t kPercent = 100;
+// CShopDlg::SendBuyRequest 0xC5FC70 asks a count only for a quantity of 1
+constexpr uint16_t kSingleQuantity = 1;
+
+std::string Path(const std::filesystem::path& path) {
+  return path.generic_string();
+}
+
+class FileLoader {
+ public:
+  FileLoader(std::string path, std::vector<ShopLoadError>& errors,
+             std::vector<std::string>& warnings)
+      : path_(std::move(path)), errors_(errors), warnings_(warnings) {}
+
+  void Error(const toml::source_region& source, const std::string_view key,
+             std::string message) {
+    errors_.push_back({.path = path_,
+                       .line = static_cast<int32_t>(source.begin.line),
+                       .key = std::string(key),
+                       .message = std::move(message)});
+  }
+  void Error(const toml::node& node, const std::string_view key,
+             std::string message) {
+    Error(node.source(), key, std::move(message));
+  }
+
+  void Warn(const int32_t line, const std::string_view message) {
+    warnings_.push_back(std::format("{}:{}: {}", path_, line, message));
+  }
+
+  [[nodiscard]] size_t error_count() const { return errors_.size(); }
+  [[nodiscard]] const std::string& path() const { return path_; }
+
+  // Every key must be one of allowed
+  void CheckKeys(const toml::table& table,
+                 const std::span<const std::string_view> allowed,
+                 const std::string_view where) {
+    for (auto&& [key, node] : table) {
+      if (!std::ranges::contains(allowed, key.str())) {
+        std::string valid;
+        for (const std::string_view name : allowed) {
+          valid += valid.empty() ? "" : ", ";
+          valid += name;
+        }
+        Error(node, key.str(),
+              std::format("unknown key in {} (valid: {})", where, valid));
+      }
+    }
+  }
+
+  template <typename T>
+  std::optional<T> Int(const toml::table& table, const std::string_view key,
+                       const int64_t min, const int64_t max) {
+    const toml::node* node = table.get(key);
+    if (node == nullptr) {
+      return std::nullopt;
+    }
+    const std::optional<int64_t> value = node->value_exact<int64_t>();
+    if (!value) {
+      Error(*node, key, "must be an integer");
+      return std::nullopt;
+    }
+    if (*value < min || *value > max) {
+      Error(*node, key,
+            std::format("{} is out of range {}..{}", *value, min, max));
+      return std::nullopt;
+    }
+    return static_cast<T>(*value);
+  }
+
+  std::optional<double> Double(const toml::table& table,
+                               const std::string_view key) {
+    const toml::node* node = table.get(key);
+    if (node == nullptr) {
+      return std::nullopt;
+    }
+    const std::optional<double> value = node->value<double>();
+    if (!value || !std::isfinite(*value) || *value < 0) {
+      Error(*node, key, "must be a number of 0 or more");
+      return std::nullopt;
+    }
+    return value;
+  }
+
+  std::optional<std::string> String(const toml::table& table,
+                                    const std::string_view key) {
+    const toml::node* node = table.get(key);
+    if (node == nullptr) {
+      return std::nullopt;
+    }
+    const std::optional<std::string> value = node->value_exact<std::string>();
+    if (!value) {
+      Error(*node, key, "must be a string");
+    }
+    return value;
+  }
+
+  std::optional<int64_t> Time(const toml::node& node,
+                              const std::string_view key) {
+    const toml::value<toml::date_time>* time = node.as_date_time();
+    if (time == nullptr) {
+      Error(node, key, "must be a date and time, like 2026-11-01T00:00:00Z");
+      return std::nullopt;
+    }
+    const auto date =
+        std::chrono::year_month_day(std::chrono::year(time->get().date.year),
+                                    std::chrono::month(time->get().date.month),
+                                    std::chrono::day(time->get().date.day));
+    if (!date.ok()) {
+      Error(node, key, "is not a valid date");
+      return std::nullopt;
+    }
+    const int64_t days = std::chrono::sys_days(date).time_since_epoch().count();
+    const toml::time& clock = time->get().time;
+    int64_t millis =
+        (((days * 24 + clock.hour) * 60 + clock.minute) * 60 + clock.second) *
+            1000 +
+        clock.nanosecond / 1'000'000;
+    if (time->get().offset) {
+      millis -= int64_t{time->get().offset->minutes} * 60'000;
+    }
+    return millis;
+  }
+
+  std::optional<int64_t> Time(const toml::table& table,
+                              const std::string_view key) {
+    const toml::node* node = table.get(key);
+    return node != nullptr ? Time(*node, key) : std::nullopt;
+  }
+
+ private:
+  std::string path_;
+  std::vector<ShopLoadError>& errors_;
+  std::vector<std::string>& warnings_;
+};
+
+constexpr std::array<std::string_view, 6> kShopKeys = {
+    "npc", "select_npc_item_id", "coins", "items", "tab", "recharge"};
+constexpr std::array<std::string_view, 2> kTabKeys = {"name", "items"};
+constexpr std::array<std::string_view, 2> kCoinKeys = {"item", "name"};
+constexpr std::array<std::string_view, 3> kRechargeKeys = {"item", "unit_price",
+                                                           "max_per_slot"};
+constexpr std::array<std::string_view, 2> kFriendshipKeys = {"mob", "points"};
+constexpr std::array<std::string_view, 25> kItemKeys = {
+    "item",           "price",           "discount_rate", "token_item",
+    "token_price",    "point_quest",     "point_price",   "quest_ex_id",
+    "quest_ex_key",   "quest_ex_value",  "item_period",   "level_limited",
+    "show_level_min", "show_level_max",  "quest",         "sell_start",
+    "sell_end",       "potential_grade", "buy_limit",     "buy_limit_reset",
+    "unit_price",     "quantity",        "max_per_slot",  "coin_tier",
+    "friendship"};
+
+constexpr int64_t kInt32Max = std::numeric_limits<int32_t>::max();
+constexpr int64_t kInt32Min = std::numeric_limits<int32_t>::min();
+constexpr int64_t kUint16Max = std::numeric_limits<uint16_t>::max();
+constexpr int64_t kUint8Max = std::numeric_limits<uint8_t>::max();
+
+const wz::ItemTemplate* RequireItem(FileLoader& loader, const toml::table& row,
+                                    const std::string_view key,
+                                    const int32_t item_id) {
+  const wz::ItemTemplate* item = wz::ItemInfo::Get().GetItem(item_id);
+  if (item == nullptr) {
+    loader.Error(*row.get(key), key,
+                 std::format("item {} is not in Item.wz", item_id));
+  }
+  return item;
+}
+
+void LoadBuyLimitReset(FileLoader& loader, const toml::table& row,
+                       ShopItem& item) {
+  const toml::node* node = row.get("buy_limit_reset");
+  if (node == nullptr) {
+    return;
+  }
+  if (item.buy_limit == 0) {
+    loader.Error(*node, "buy_limit_reset", "needs a buy_limit");
+    return;
+  }
+  if (const auto* array = node->as_array()) {
+    for (const toml::node& date : *array) {
+      if (const std::optional<int64_t> millis =
+              loader.Time(date, "buy_limit_reset")) {
+        item.buy_limit_reset_dates.push_back(*millis);
+      }
+    }
+    std::ranges::sort(item.buy_limit_reset_dates);
+    item.buy_limit_reset = BuyLimitReset::kDates;
+    if (item.buy_limit_reset_dates.empty()) {
+      loader.Error(*node, "buy_limit_reset", "the date list is empty");
+    }
+    return;
+  }
+  const std::optional<std::string_view> value = node->value<std::string_view>();
+  if (value == "never") {
+    item.buy_limit_reset = BuyLimitReset::kNever;
+  } else if (value == "daily") {
+    item.buy_limit_reset = BuyLimitReset::kDaily;
+  } else if (value == "weekly") {
+    item.buy_limit_reset = BuyLimitReset::kWeekly;
+  } else {
+    loader.Error(*node, "buy_limit_reset",
+                 "must be \"never\", \"daily\", \"weekly\" or a list of "
+                 "dates");
+  }
+}
+
+void LoadFriendship(FileLoader& loader, const toml::table& row,
+                    ShopItem& item) {
+  const toml::node* node = row.get("friendship");
+  if (node == nullptr) {
+    return;
+  }
+  const toml::table* table = node->as_table();
+  if (table == nullptr) {
+    loader.Error(*node, "friendship", "must be { mob = <id>, points = <n> }");
+    return;
+  }
+  loader.CheckKeys(*table, kFriendshipKeys, "friendship");
+  const auto mob = loader.Int<int32_t>(*table, "mob", 1, kInt32Max);
+  const auto points = loader.Int<int32_t>(*table, "points", 1, kInt32Max);
+  if (!mob || !points) {
+    loader.Error(*node, "friendship", "needs a mob and points above 0");
+    return;
+  }
+  if (wz::MobInfo::Get().GetMobTemplate(*mob) == nullptr) {
+    loader.Error(*node, "friendship.mob",
+                 std::format("mob {} is not in Mob.wz", *mob));
+  }
+  item.friendship_mob_id = *mob;
+  item.friendship_points = *points;
+}
+
+void LoadTokenAndPoints(FileLoader& loader, const toml::table& row,
+                        ShopItem& item) {
+  item.token_item_id =
+      loader.Int<int32_t>(row, "token_item", 1, kInt32Max).value_or(0);
+  item.token_price =
+      loader.Int<int32_t>(row, "token_price", 1, kInt32Max).value_or(0);
+  if (item.token_item_id != 0) {
+    std::ignore = RequireItem(loader, row, "token_item", item.token_item_id);
+  }
+  if ((item.token_item_id != 0) != (item.token_price != 0)) {
+    loader.Error(row.source(), "token_price",
+                 "token_item and token_price go together");
+  }
+  item.point_quest_id =
+      loader.Int<int32_t>(row, "point_quest", 0, kInt32Max).value_or(0);
+  item.point_price =
+      loader.Int<int32_t>(row, "point_price", 0, kInt32Max).value_or(0);
+  if (item.point_quest_id != 0 || item.point_price != 0) {
+    loader.Error(row.source(), "point_price",
+                 "point prices are not supported: which QuestEx key holds "
+                 "the points is not traced");
+  }
+}
+
+void LoadQuestFields(FileLoader& loader, const toml::table& row,
+                     ShopItem& item) {
+  item.quest_ex_id =
+      loader.Int<int32_t>(row, "quest_ex_id", 0, kUint16Max).value_or(0);
+  item.quest_ex_key = loader.String(row, "quest_ex_key").value_or("");
+  item.quest_ex_value =
+      loader.Int<int32_t>(row, "quest_ex_value", kInt32Min, kInt32Max)
+          .value_or(0);
+  if ((item.quest_ex_id != 0) != !item.quest_ex_key.empty()) {
+    loader.Error(row.source(), "quest_ex_key",
+                 "quest_ex_id and quest_ex_key go together");
+  }
+  item.quest_id = loader.Int<int32_t>(row, "quest", 0, kUint16Max).value_or(0);
+  if (item.quest_id != 0 &&
+      wz::QuestInfo::Get().GetQuest(item.quest_id) == nullptr) {
+    loader.Error(*row.get("quest"), "quest",
+                 std::format("quest {} is not in Quest.wz", item.quest_id));
+  }
+}
+
+void LoadLevelAndTime(FileLoader& loader, const toml::table& row,
+                      ShopItem& item) {
+  item.level_limited =
+      loader
+          .Int<int32_t>(row, "level_limited", -character::kMaxLevel,
+                        character::kMaxLevel)
+          .value_or(0);
+  item.show_level_min =
+      loader.Int<uint16_t>(row, "show_level_min", 0, character::kMaxLevel)
+          .value_or(0);
+  item.show_level_max =
+      loader.Int<uint16_t>(row, "show_level_max", 0, character::kMaxLevel)
+          .value_or(0);
+  if (item.show_level_max != 0 && item.show_level_max < item.show_level_min) {
+    loader.Error(row.source(), "show_level_max", "is below show_level_min");
+  }
+  item.sell_start = loader.Time(row, "sell_start").value_or(0);
+  item.sell_end = loader.Time(row, "sell_end").value_or(0);
+  if (item.sell_end != 0 && item.sell_end <= item.sell_start) {
+    loader.Error(row.source(), "sell_end", "is not after sell_start");
+  }
+  if (loader.Int<int32_t>(row, "item_period", 0, kInt32Max).value_or(0) != 0) {
+    loader.Error(*row.get("item_period"), "item_period",
+                 "item periods are not supported: the unit is not traced");
+  }
+  if (loader.Int<int32_t>(row, "potential_grade", 0, kInt32Max).value_or(0) !=
+      0) {
+    loader.Error(*row.get("potential_grade"), "potential_grade",
+                 "potential grades are not supported yet: the bought item "
+                 "would not carry it");
+  }
+}
+
+void LoadStack(FileLoader& loader, const toml::table& row,
+               const wz::ItemTemplate& source, ShopItem& item) {
+  const bool rechargeable = item::IsRechargeableItem(item.item_id);
+  if (rechargeable) {
+    if (row.contains("quantity")) {
+      loader.Error(*row.get("quantity"), "quantity",
+                   "a rechargeable item has no quantity on the wire");
+    }
+    item.unit_price =
+        loader.Double(row, "unit_price").value_or(source.unit_price());
+  } else {
+    if (row.contains("unit_price")) {
+      loader.Error(*row.get("unit_price"), "unit_price",
+                   "only rechargeable items (207, 233) have a unit price");
+    }
+    item.quantity =
+        loader.Int<uint16_t>(row, "quantity", 1, item::kMaxBundleNumber)
+            .value_or(1);
+  }
+  const int32_t slot_max = item::GetSlotMax(source);
+  item.max_per_slot = loader.Int<uint16_t>(row, "max_per_slot", 1, kUint16Max)
+                          .value_or(static_cast<uint16_t>(std::min<int32_t>(
+                              slot_max, std::numeric_limits<uint16_t>::max())));
+  if (int64_t{item.quantity} * item.max_per_slot > item::kMaxBundleNumber &&
+      item.quantity > 1) {
+    loader.Error(row.source(), "quantity",
+                 "quantity times max_per_slot passes a stack");
+  }
+}
+
+std::optional<ShopItem> LoadItem(FileLoader& loader, const toml::node& node,
+                                 const ShopTab tab, const bool coin_shop) {
+  const toml::table* row = node.as_table();
+  if (row == nullptr) {
+    loader.Error(node, "items", "each item must be an inline table");
+    return std::nullopt;
+  }
+  const size_t errors = loader.error_count();
+  loader.CheckKeys(*row, kItemKeys, "an item");
+  ShopItem item;
+  item.line = static_cast<int32_t>(node.source().begin.line);
+  item.tab = tab;
+  const std::optional<int32_t> item_id =
+      loader.Int<int32_t>(*row, "item", 1, kInt32Max);
+  if (!item_id) {
+    loader.Error(node, "item", "every item needs an item id");
+    return std::nullopt;
+  }
+  item.item_id = *item_id;
+  const wz::ItemTemplate* source = RequireItem(loader, *row, "item", *item_id);
+  if (source == nullptr) {
+    return std::nullopt;
+  }
+  if (item::IsPetItem(item.item_id)) {
+    loader.Error(*row->get("item"), "item", "pets are not sold in shops");
+  }
+  item.price = loader.Int<int32_t>(*row, "price", 0, kInt32Max).value_or(0);
+  item.discount_rate =
+      loader.Int<uint8_t>(*row, "discount_rate", 0, kPercent - 1).value_or(0);
+  LoadTokenAndPoints(loader, *row, item);
+  if (item.price != 0 && item.token_price != 0) {
+    loader.Error(*row, "token_price",
+                 "a meso price and a token price together cannot be bought "
+                 "(CShopDlg::OnButtonClicked refuses it)");
+  }
+  if (item.recharge_only()) {
+    loader.Error(*row, "price",
+                 "needs a price or a token price (recharge-only rows go in "
+                 "recharge = [...])");
+  }
+  LoadQuestFields(loader, *row, item);
+  LoadLevelAndTime(loader, *row, item);
+  item.buy_limit =
+      loader.Int<int32_t>(*row, "buy_limit", 0, kUint16Max).value_or(0);
+  LoadBuyLimitReset(loader, *row, item);
+  LoadStack(loader, *row, *source, item);
+  if (const toml::node* tier = row->get("coin_tier")) {
+    if (!coin_shop) {
+      loader.Error(*tier, "coin_tier", "only a coin shop has coin tiers");
+    }
+    item.coin_tier = loader.Int<uint8_t>(*row, "coin_tier", 0, kUint8Max);
+  }
+  LoadFriendship(loader, *row, item);
+  if (loader.error_count() != errors) {
+    return std::nullopt;
+  }
+  return item;
+}
+
+std::optional<ShopItem> LoadRecharge(FileLoader& loader,
+                                     const toml::node& node) {
+  const toml::table* row = node.as_table();
+  if (row == nullptr) {
+    loader.Error(node, "recharge", "each entry must be an inline table");
+    return std::nullopt;
+  }
+  const size_t errors = loader.error_count();
+  loader.CheckKeys(*row, kRechargeKeys, "a recharge entry");
+  ShopItem item;
+  item.line = static_cast<int32_t>(node.source().begin.line);
+  const std::optional<int32_t> item_id =
+      loader.Int<int32_t>(*row, "item", 1, kInt32Max);
+  if (!item_id) {
+    loader.Error(node, "item", "every recharge entry needs an item id");
+    return std::nullopt;
+  }
+  item.item_id = *item_id;
+  const wz::ItemTemplate* source = RequireItem(loader, *row, "item", *item_id);
+  if (source == nullptr) {
+    return std::nullopt;
+  }
+  if (!item::IsRechargeableItem(item.item_id)) {
+    loader.Error(*row->get("item"), "item",
+                 "only throwing stars (207) and bullets (233) recharge");
+  }
+  LoadStack(loader, *row, *source, item);
+  if (item.unit_price <= 0) {
+    loader.Error(*row, "unit_price",
+                 "needs a unit price above 0 (CShopDlg offers recharge only "
+                 "then)");
+  }
+  if (loader.error_count() != errors) {
+    return std::nullopt;
+  }
+  return item;
+}
+
+std::optional<ShopTab> LoadTabName(FileLoader& loader, const toml::table& tab) {
+  const toml::node* node = tab.get("name");
+  if (node == nullptr) {
+    loader.Error(tab.source(), "name", "every [[tab]] needs a name");
+    return std::nullopt;
+  }
+  const std::optional<std::string_view> name = node->value<std::string_view>();
+  const std::optional<ShopTab> found =
+      name ? ShopTabFromName(*name) : std::nullopt;
+  if (!found) {
+    std::string valid;
+    for (const ShopTabName& entry : kShopTabNames) {
+      valid += valid.empty() ? "" : ", ";
+      valid += entry.name;
+    }
+    loader.Error(*node, "name",
+                 std::format("unknown tab name (valid: {})", valid));
+  }
+  return found;
+}
+
+void LoadItems(FileLoader& loader, const toml::node* node, const ShopTab tab,
+               NpcShop& shop) {
+  if (node == nullptr) {
+    return;
+  }
+  const toml::array* items = node->as_array();
+  if (items == nullptr) {
+    loader.Error(*node, "items", "must be a list of items");
+    return;
+  }
+  for (const toml::node& entry : *items) {
+    if (std::optional<ShopItem> item =
+            LoadItem(loader, entry, tab, shop.coin_shop)) {
+      shop.items.push_back(std::move(*item));
+    }
+  }
+}
+
+void LoadNpcs(FileLoader& loader, const toml::table& root, NpcShop& shop) {
+  const toml::node* node = root.get("npc");
+  if (node == nullptr) {
+    return;
+  }
+  std::vector<const toml::node*> entries;
+  if (const toml::array* array = node->as_array()) {
+    for (const toml::node& entry : *array) {
+      entries.push_back(&entry);
+    }
+  } else {
+    entries.push_back(node);
+  }
+  for (const toml::node* entry : entries) {
+    const std::optional<int64_t> id = entry->value_exact<int64_t>();
+    if (!id || *id <= 0 || *id > kInt32Max) {
+      loader.Error(*entry, "npc", "must be an NPC id or a list of them");
+      continue;
+    }
+    const auto npc_id = static_cast<int32_t>(*id);
+    const wz::NpcTemplate* npc = wz::NpcInfo::Get().GetNpcTemplate(npc_id);
+    if (npc == nullptr) {
+      loader.Error(*entry, "npc",
+                   std::format("npc {} is not in Npc.wz", npc_id));
+      continue;
+    }
+    if (npc->shop() == 0) {
+      loader.Warn(static_cast<int32_t>(entry->source().begin.line),
+                  std::format("npc {} has no Npc.wz info/shop", npc_id));
+    }
+    if (std::ranges::contains(shop.npcs, npc_id)) {
+      loader.Error(*entry, "npc",
+                   std::format("npc {} is listed twice", npc_id));
+      continue;
+    }
+    shop.npcs.push_back(npc_id);
+  }
+}
+
+void LoadCoins(FileLoader& loader, const toml::table& root, NpcShop& shop) {
+  const toml::node* node = root.get("coins");
+  if (node == nullptr) {
+    return;
+  }
+  shop.coin_shop = true;
+  const toml::array* coins = node->as_array();
+  if (coins == nullptr) {
+    loader.Error(*node, "coins", "must be a list of { item, name }");
+    return;
+  }
+  for (const toml::node& entry : *coins) {
+    const toml::table* coin = entry.as_table();
+    if (coin == nullptr) {
+      loader.Error(entry, "coins", "each coin must be an inline table");
+      continue;
+    }
+    loader.CheckKeys(*coin, kCoinKeys, "a coin");
+    const std::optional<int32_t> item_id =
+        loader.Int<int32_t>(*coin, "item", 1, kInt32Max);
+    if (!item_id) {
+      loader.Error(entry, "item", "every coin needs an item id");
+      continue;
+    }
+    std::ignore = RequireItem(loader, *coin, "item", *item_id);
+    shop.coins.push_back({.item_id = *item_id,
+                          .name = loader.String(*coin, "name").value_or("")});
+  }
+}
+
+std::optional<NpcShop> LoadShopFile(FileLoader& loader, const int32_t shop_id,
+                                    const toml::table& root) {
+  const size_t errors = loader.error_count();
+  loader.CheckKeys(root, kShopKeys, "a shop");
+  NpcShop shop;
+  shop.shop_id = shop_id;
+  shop.path = loader.path();
+  LoadNpcs(loader, root, shop);
+  shop.select_npc_item_id =
+      loader.Int<uint32_t>(root, "select_npc_item_id", 0, kInt32Max)
+          .value_or(0);
+  LoadCoins(loader, root, shop);
+  LoadItems(loader, root.get("items"), kDefaultShopTab, shop);
+  if (const toml::node* tabs = root.get("tab")) {
+    if (root.contains("items")) {
+      loader.Error(*tabs, "tab", "use either items = [...] or [[tab]]");
+    }
+    const toml::array* array = tabs->as_array();
+    if (array == nullptr) {
+      loader.Error(*tabs, "tab", "must be written as [[tab]] sections");
+    } else {
+      std::vector<ShopTab> seen;
+      for (const toml::node& entry : *array) {
+        const toml::table* tab = entry.as_table();
+        if (tab == nullptr) {
+          loader.Error(entry, "tab", "must be a [[tab]] section");
+          continue;
+        }
+        loader.CheckKeys(*tab, kTabKeys, "a [[tab]]");
+        const std::optional<ShopTab> id = LoadTabName(loader, *tab);
+        if (!id) {
+          continue;
+        }
+        if (std::ranges::contains(seen, *id)) {
+          loader.Error(
+              *tab->get("name"), "name",
+              std::format("tab {} is declared twice", ShopTabFileName(*id)));
+        }
+        seen.push_back(*id);
+        LoadItems(loader, tab->get("items"), *id, shop);
+      }
+    }
+  }
+  shop.buy_item_count = shop.items.size();
+  if (const toml::node* recharge = root.get("recharge")) {
+    if (const toml::array* array = recharge->as_array()) {
+      for (const toml::node& entry : *array) {
+        if (std::optional<ShopItem> item = LoadRecharge(loader, entry)) {
+          shop.items.push_back(std::move(*item));
+        }
+      }
+    } else {
+      loader.Error(*recharge, "recharge", "must be a list of recharge rows");
+    }
+  }
+  for (size_t i = 0; i < shop.buy_item_count; ++i) {
+    shop.items[i].index = static_cast<int32_t>(i);
+  }
+  if (shop.items.empty()) {
+    loader.Error(root.source(), "items", "the shop sells nothing");
+  }
+  if (shop.items.size() > kMaxShopItems) {
+    loader.Error(root.source(), "items",
+                 std::format("{} items pass the u16 count", shop.items.size()));
+  }
+  if (loader.error_count() != errors) {
+    return std::nullopt;
+  }
+  return shop;
+}
+
+int64_t LastPeriodStart(const int64_t now, const int64_t period,
+                        const int64_t offset) {
+  const int64_t since = now - offset;
+  const int64_t periods =
+      since >= 0 ? since / period : (since - period + 1) / period;
+  return periods * period + offset;
+}
+
+std::unexpected<ShopRefusal> Refuse(
+    const ShopResultCode code, const std::string_view reason,
+    const std::optional<int32_t> value = std::nullopt) {
+  return std::unexpected(
+      ShopRefusal{.code = code, .value = value, .reason = reason});
+}
+
+int32_t CharacterLevel(const character::CharacterData& character) {
+  return character.character_stat().level;
+}
+
+int32_t QuestExNumber(const character::CharacterData& character,
+                      const ShopItem& item) {
+  const std::string_view text = character.GetQuestEx(
+      static_cast<uint16_t>(item.quest_ex_id), item.quest_ex_key);
+  int32_t value = 0;
+  std::from_chars(text.data(), text.data() + text.size(), value);
+  return value;
+}
+
+// RedLeafFriendshipInfo entries: 4 x (u32 mob id, u32 points)
+constexpr size_t kFriendshipEntrySize = 8;
+
+int32_t FriendshipPoints(const character::CharacterData& character,
+                         const int32_t mob_id) {
+  const character::RedLeafFriendshipInfo& info =
+      character.ex().red_leaf_friendship;
+  const std::span<const uint8_t> bytes = info.entries.view();
+  for (size_t offset = 0; offset + kFriendshipEntrySize <= bytes.size();
+       offset += kFriendshipEntrySize) {
+    int32_t mob = 0;
+    int32_t points = 0;
+    std::memcpy(&mob, bytes.data() + offset, sizeof(mob));
+    std::memcpy(&points, bytes.data() + offset + sizeof(mob), sizeof(points));
+    if (mob == mob_id) {
+      return points;
+    }
+  }
+  return 0;
+}
+
+// CShopDlg 0xC55120: the character holds coin[i] for some i <= tier
+bool HoldsCoinForTier(const character::CharacterData& character,
+                      const NpcShop& shop, const uint8_t tier) {
+  for (size_t i = 0; i < shop.coins.size() && i <= tier; ++i) {
+    if (inventory::GetItemCount(character, shop.coins[i].item_id) > 0) {
+      return true;
+    }
+  }
+  return false;
+}
+
+std::expected<void, ShopRefusal> CheckBuyGates(
+    const character::CharacterData& character, const NpcShop& shop,
+    const ShopItem& item, const int64_t now) {
+  const int32_t level = CharacterLevel(character);
+  if ((item.show_level_min != 0 && std::cmp_less(level, item.show_level_min)) ||
+      (item.show_level_max != 0 &&
+       std::cmp_greater(level, item.show_level_max))) {
+    return Refuse(ShopResultCode::kBuyNoQuestEx, "outside the show levels");
+  }
+  if (item.quest_id != 0 &&
+      quest::GetQuestState(character, static_cast<uint16_t>(item.quest_id)) !=
+          quest::QuestState::kPerform) {
+    return Refuse(ShopResultCode::kBuyNoQuestEx, "quest not in progress");
+  }
+  if (item.level_limited > 0 && level < item.level_limited) {
+    return Refuse(ShopResultCode::kLimitLevelLess, "level too low",
+                  item.level_limited);
+  }
+  if (item.level_limited < 0 && level >= -item.level_limited) {
+    return Refuse(ShopResultCode::kLimitLevelMore, "level too high",
+                  item.level_limited);
+  }
+  if ((item.sell_start != 0 && now < item.sell_start) ||
+      (item.sell_end != 0 && now >= item.sell_end)) {
+    return Refuse(ShopResultCode::kBuyInvalidTime, "outside the sell time");
+  }
+  if (item.quest_ex_id != 0 &&
+      QuestExNumber(character, item) < item.quest_ex_value) {
+    return Refuse(ShopResultCode::kBuyNoQuestEx, "QuestEx too low");
+  }
+  if (item.friendship_points != 0 &&
+      FriendshipPoints(character, item.friendship_mob_id) <
+          item.friendship_points) {
+    return Refuse(ShopResultCode::kBuyNoPoint, "friendship points too low");
+  }
+  if (shop.coin_shop && item.coin_tier &&
+      !HoldsCoinForTier(character, shop, *item.coin_tier)) {
+    return Refuse(ShopResultCode::kSellIncorrectRequest, "coin tier");
+  }
+  return {};
+}
+
+// CShopDlg::SendBuyRequest 0xC5FC70 asks a count only in this case
+bool AsksCount(const ShopItem& item) {
+  return item::IsBundleItem(item.item_id) && item.quantity == kSingleQuantity &&
+         item.max_per_slot > 1 && item.buy_limit == 0;
+}
+
+std::optional<ShopResultCode> FromInventoryError(
+    const inventory::InventoryError error) {
+  switch (error) {
+    case inventory::InventoryError::kInventoryFull:
+    case inventory::InventoryError::kOnlyItem:
+      return ShopResultCode::kBuyUnknown;
+    case inventory::InventoryError::kNotEnoughItems:
+      return ShopResultCode::kBuyNoToken;
+    default:
+      return std::nullopt;
+  }
+}
+
+}  // namespace
+
+std::optional<ShopTab> ShopTabFromName(const std::string_view name) {
+  const auto* const found =
+      std::ranges::find(kShopTabNames, name, &ShopTabName::name);
+  return found != kShopTabNames.end() ? std::optional(found->tab)
+                                      : std::nullopt;
+}
+
+std::string_view ShopTabFileName(const ShopTab tab) {
+  const auto* const found =
+      std::ranges::find(kShopTabNames, tab, &ShopTabName::tab);
+  return found != kShopTabNames.end() ? found->name : "unknown";
+}
+
+const ShopItem* NpcShop::FindRecharge(const int32_t item_id) const {
+  for (const ShopItem& item : items) {
+    if (item.item_id == item_id && item::IsRechargeableItem(item_id) &&
+        item.unit_price > 0) {
+      return &item;
+    }
+  }
+  return nullptr;
+}
+
+ShopInfo::ShopInfo(std::vector<NpcShop> shops,
+                   std::vector<std::pair<int32_t, int32_t>> npc_index)
+    : shops_(std::move(shops)), npc_index_(std::move(npc_index)) {
+  std::ranges::sort(shops_, {}, &NpcShop::shop_id);
+  std::ranges::sort(npc_index_);
+}
+
+const NpcShop* ShopInfo::GetShop(const int32_t shop_id) const {
+  const auto found =
+      std::ranges::lower_bound(shops_, shop_id, {}, &NpcShop::shop_id);
+  return found != shops_.end() && found->shop_id == shop_id ? &*found : nullptr;
+}
+
+const NpcShop* ShopInfo::GetShopByNpc(const int32_t npc_template_id) const {
+  const auto found = std::ranges::lower_bound(
+      npc_index_, npc_template_id, {}, &std::pair<int32_t, int32_t>::first);
+  return found != npc_index_.end() && found->first == npc_template_id
+             ? GetShop(found->second)
+             : nullptr;
+}
+
+std::string ShopLoadError::ToString() const {
+  return std::format("{}:{}: {}: {}", path, line, key, message);
+}
+
+std::filesystem::path ShopRootFromEnvironment() {
+  if (const char* shop = std::getenv("LONEMS_SHOP_DIR");
+      shop != nullptr && *shop != '\0') {
+    return shop;
+  }
+  const char* data = std::getenv("LONEMS_DATA_DIR");
+  const std::filesystem::path root =
+      data != nullptr && *data != '\0' ? data : LONEMS_DATA_DIR;
+  return root / "shop";
+}
+
+ShopLoadResult LoadShopInfo(const std::filesystem::path& root) {
+  ShopLoadResult result;
+  std::vector<NpcShop> shops;
+  std::error_code error;
+  if (!std::filesystem::is_directory(root, error)) {
+    result.errors.push_back({.path = Path(root),
+                             .line = 0,
+                             .key = "",
+                             .message = "the shop folder does not exist"});
+    return result;
+  }
+  std::vector<std::filesystem::path> files;
+  for (const auto& entry : std::filesystem::directory_iterator(root, error)) {
+    if (entry.is_regular_file() && entry.path().extension() == ".toml") {
+      files.push_back(entry.path());
+    }
+  }
+  std::ranges::sort(files);
+  for (const std::filesystem::path& file : files) {
+    FileLoader loader(Path(file), result.errors, result.warnings);
+    const std::string stem = file.stem().string();
+    int32_t shop_id = 0;
+    const auto [end, parsed] =
+        std::from_chars(stem.data(), stem.data() + stem.size(), shop_id);
+    if (parsed != std::errc{} || end != stem.data() + stem.size() ||
+        shop_id <= 0) {
+      result.errors.push_back(
+          {.path = loader.path(),
+           .line = 0,
+           .key = "",
+           .message = "the file name must be the shop id, like 1011100.toml"});
+      continue;
+    }
+    toml::parse_result parsed_file = toml::parse_file(Path(file));
+    if (!parsed_file) {
+      const toml::parse_error& parse_error = parsed_file.error();
+      loader.Error(parse_error.source(), "",
+                   std::string(parse_error.description()));
+      continue;
+    }
+    if (std::optional<NpcShop> shop =
+            LoadShopFile(loader, shop_id, parsed_file.table())) {
+      shops.push_back(std::move(*shop));
+    }
+  }
+  std::vector<std::pair<int32_t, int32_t>> npc_index;
+  for (const NpcShop& shop : shops) {
+    for (const int32_t npc : shop.npcs) {
+      npc_index.emplace_back(npc, shop.shop_id);
+    }
+  }
+  std::ranges::sort(npc_index);
+  for (size_t i = 1; i < npc_index.size(); ++i) {
+    if (npc_index[i].first == npc_index[i - 1].first) {
+      const NpcShop* other = nullptr;
+      for (const NpcShop& shop : shops) {
+        if (shop.shop_id == npc_index[i].second) {
+          other = &shop;
+        }
+      }
+      result.errors.push_back(
+          {.path = other != nullptr ? other->path : Path(root),
+           .line = 0,
+           .key = "npc",
+           .message =
+               std::format("npc {} is in shops {} and {}", npc_index[i].first,
+                           npc_index[i - 1].second, npc_index[i].second)});
+    }
+  }
+  if (result.errors.empty()) {
+    result.info = std::make_shared<const ShopInfo>(std::move(shops),
+                                                   std::move(npc_index));
+  }
+  return result;
+}
+
+void LogShopCoverage(const ShopInfo& shops) {
+  size_t missing = 0;
+  std::string sample;
+  for (const wz::NpcTemplate& npc : wz::NpcInfo::Get().npcs()) {
+    if (npc.shop() == 0 || shops.GetShopByNpc(npc.template_id()) != nullptr) {
+      continue;
+    }
+    if (missing < 20) {
+      sample += sample.empty() ? "" : ", ";
+      sample += std::to_string(npc.template_id());
+    }
+    ++missing;
+  }
+  if (missing == 0) {
+    util::LogInfo("Shops: every Npc.wz info/shop NPC has a shop file");
+    return;
+  }
+  util::LogInfo("Shops: {} Npc.wz info/shop NPCs have no shop file ({}{})",
+                missing, sample, missing > 20 ? ", ..." : "");
+}
+
+character::RedLeafFriendshipInfo MakeFriendshipPrice(const ShopItem& item) {
+  character::RedLeafFriendshipInfo info;
+  if (item.friendship_points == 0) {
+    return info;
+  }
+  info.count = 1;
+  std::array<uint8_t, character::kRedLeafFriendshipEntriesLength> bytes{};
+  std::memcpy(bytes.data(), &item.friendship_mob_id,
+              sizeof(item.friendship_mob_id));
+  std::memcpy(bytes.data() + sizeof(item.friendship_mob_id),
+              &item.friendship_points, sizeof(item.friendship_points));
+  info.entries.assign(bytes);
+  return info;
+}
+
+int64_t GetBuyUnitPrice(const ShopItem& item) {
+  if (item.discount_rate == 0 || item.price <= 0) {
+    return item.price;
+  }
+  const wz::ItemTemplate* source = wz::ItemInfo::Get().GetItem(item.item_id);
+  const int64_t base = source != nullptr ? source->price() : 0;
+  if (kDiscountFloorPercent * item.price < kPercent * base) {
+    return item.price;
+  }
+  const int64_t discounted =
+      ((kPercent - item.discount_rate) * int64_t{item.price} + kPercent / 2) /
+      kPercent;
+  return discounted > 0 && discounted < item.price ? discounted : item.price;
+}
+
+int64_t GetSellPrice(const int32_t item_id, const int32_t count) {
+  const wz::ItemTemplate* source = wz::ItemInfo::Get().GetItem(item_id);
+  if (source == nullptr) {
+    return 0;
+  }
+  if (item::IsRechargeableItem(item_id)) {
+    return int64_t{source->price()} +
+           static_cast<int64_t>(std::ceil(count * source->unit_price()));
+  }
+  return int64_t{source->price()} * count;
+}
+
+bool IsBuyLimitExpired(const ShopItem& item, const int64_t bought_at,
+                       const int64_t now) {
+  switch (item.buy_limit_reset) {
+    case BuyLimitReset::kNever:
+      return false;
+    case BuyLimitReset::kDaily:
+      return bought_at < LastPeriodStart(now, constants::kShopDayMillis, 0);
+    case BuyLimitReset::kWeekly:
+      return bought_at < LastPeriodStart(now, constants::kShopWeekMillis,
+                                         constants::kShopWeekStartOffsetMillis);
+    case BuyLimitReset::kDates:
+      return std::ranges::any_of(
+          item.buy_limit_reset_dates,
+          [&](const int64_t date) { return bought_at < date && date <= now; });
+  }
+  return false;
+}
+
+const character::BuyLimitData* FindBuyLimit(
+    const character::CharacterRecords& records, const int32_t npc_template_id,
+    const ShopItem& item, const int64_t now) {
+  for (const character::BuyLimitData& limit : records.npc_shop_buy_limits) {
+    if (std::cmp_equal(limit.npc_id, npc_template_id) &&
+        std::cmp_equal(limit.item_index, item.index)) {
+      return limit.item_id == item.item_id &&
+                     !IsBuyLimitExpired(item, limit.bought_at, now)
+                 ? &limit
+                 : nullptr;
+    }
+  }
+  return nullptr;
+}
+
+std::expected<ShopBuyPlan, ShopRefusal> PlanShopBuy(
+    const character::CharacterData& character, const NpcShop& shop,
+    const int32_t npc_template_id, const ShopBuyRequest& request,
+    const size_t sns_available, const int64_t now) {
+  if (request.index >= shop.buy_item_count) {
+    return Refuse(ShopResultCode::kSellIncorrectRequest, "index out of range");
+  }
+  const ShopItem& item = shop.items[request.index];
+  if (item.item_id != request.item_id) {
+    return Refuse(ShopResultCode::kSellIncorrectRequest, "item id mismatch");
+  }
+  const uint16_t max_count = AsksCount(item) ? item.max_per_slot : 1;
+  if (request.count < 1 || request.count > max_count) {
+    return Refuse(ShopResultCode::kSellIncorrectRequest, "count out of range");
+  }
+  if (std::cmp_not_equal(request.unit_price, GetBuyUnitPrice(item))) {
+    return Refuse(ShopResultCode::kSellIncorrectRequest, "unit price mismatch");
+  }
+  if (const auto gates = CheckBuyGates(character, shop, item, now); !gates) {
+    return std::unexpected(gates.error());
+  }
+  ShopBuyPlan plan;
+  plan.item = &item;
+  if (item.buy_limit > 0) {
+    const character::BuyLimitData* record =
+        FindBuyLimit(character.records(), npc_template_id, item, now);
+    const int32_t bought = record != nullptr ? record->count : 0;
+    const int32_t remaining = item.buy_limit - bought;
+    if (remaining <= 0) {
+      return Refuse(ShopResultCode::kNoLongerPurchasable, "buy limit reached");
+    }
+    if (std::cmp_greater(request.count, remaining)) {
+      return Refuse(ShopResultCode::kBuyStockOver, "over the buy limit",
+                    remaining);
+    }
+    plan.limit_count = static_cast<uint16_t>(bought + request.count);
+  }
+  inventory::PlanBuilder builder(character);
+  if (item.token_price > 0) {
+    const int64_t tokens = int64_t{item.token_price} * request.count;
+    if (tokens > std::numeric_limits<int32_t>::max() ||
+        inventory::GetItemCount(character, item.token_item_id) < tokens) {
+      return Refuse(ShopResultCode::kBuyNoToken, "not enough tokens");
+    }
+    builder.Remove(item.token_item_id, static_cast<int32_t>(tokens));
+  } else {
+    plan.money = -GetBuyUnitPrice(item) * request.count;
+    if (character.character_stat().money < -plan.money) {
+      return Refuse(ShopResultCode::kBuyNoMoney, "not enough mesos");
+    }
+  }
+  plan.bought = int32_t{item.quantity} * request.count;
+  builder.Add(item.item_id, plan.bought, 0);
+  auto change = builder.Finish(sns_available);
+  if (!change) {
+    const std::optional<ShopResultCode> code =
+        FromInventoryError(change.error());
+    return Refuse(code.value_or(ShopResultCode::kSellIncorrectRequest),
+                  "the plan failed");
+  }
+  plan.change = *change;
+  return plan;
+}
+
+std::expected<ShopSellPlan, ShopRefusal> PlanShopSell(
+    const character::CharacterData& character, const NpcShop& shop,
+    const ShopSellRequest& request, const int64_t now) {
+  if (shop.coin_shop) {
+    return Refuse(ShopResultCode::kSellIncorrectRequest, "a coin shop");
+  }
+  const std::optional<inventory::InventoryType> tab =
+      item::GetInventoryType(request.item_id);
+  if (!tab || request.position <= 0) {
+    return Refuse(ShopResultCode::kSellIncorrectRequest, "bad position");
+  }
+  const inventory::InventoryItem* held =
+      character.inventory(*tab).Find(request.position);
+  const wz::ItemTemplate* source = wz::ItemInfo::Get().GetItem(request.item_id);
+  if (held == nullptr || source == nullptr ||
+      item::Base(held->item).item_id != request.item_id) {
+    return Refuse(ShopResultCode::kSellIncorrectRequest, "no such item");
+  }
+  if (source->cash() != 0 || source->quest() != 0 || source->not_sale() != 0 ||
+      item::Base(held->item).IsCashItem()) {
+    return Refuse(ShopResultCode::kSellIncorrectRequest, "cannot be sold");
+  }
+  int32_t count = request.count;
+  int32_t number = 1;
+  if (const auto* bundle = std::get_if<item::ItemSlotBundle>(&held->item)) {
+    number = bundle->number;
+  }
+  if (item::IsRechargeableItem(request.item_id)) {
+    if (count != 1) {
+      return Refuse(ShopResultCode::kSellIncorrectRequest,
+                    "count out of range");
+    }
+    count = number;
+  } else if (count < 1 || count > number) {
+    return Refuse(ShopResultCode::kSellIncorrectRequest, "count out of range");
+  }
+  ShopSellPlan plan;
+  plan.money = GetSellPrice(request.item_id, count);
+  if (plan.money > kSellLimitPriceAtOnetime) {
+    return Refuse(ShopResultCode::kSellLimitPriceAtOnetime, "over the cap");
+  }
+  if (plan.money > constants::kMaxMoney - character.character_stat().money) {
+    return Refuse(ShopResultCode::kSellOverflow, "too many mesos");
+  }
+  auto change = inventory::PlanRemoveAt(character, *tab, request.position,
+                                        request.item_id, count, now);
+  if (!change) {
+    return Refuse(ShopResultCode::kSellIncorrectRequest, "the plan failed");
+  }
+  plan.change = *change;
+  return plan;
+}
+
+std::expected<ShopRechargePlan, ShopRefusal> PlanShopRecharge(
+    const character::CharacterData& character, const NpcShop& shop,
+    const int16_t position, const int64_t now) {
+  const inventory::InventoryItem* held =
+      character.inventory(inventory::InventoryType::kConsume).Find(position);
+  if (held == nullptr || position <= 0) {
+    return Refuse(ShopResultCode::kSellIncorrectRequest, "no such item");
+  }
+  const int32_t item_id = item::Base(held->item).item_id;
+  const ShopItem* entry = shop.FindRecharge(item_id);
+  const auto* bundle = std::get_if<item::ItemSlotBundle>(&held->item);
+  if (entry == nullptr || bundle == nullptr) {
+    return Refuse(ShopResultCode::kSellIncorrectRequest, "not rechargeable");
+  }
+  const int32_t missing = int32_t{entry->max_per_slot} - bundle->number;
+  if (missing <= 0) {
+    return Refuse(ShopResultCode::kSellIncorrectRequest, "already full");
+  }
+  ShopRechargePlan plan;
+  plan.money = -static_cast<int64_t>(std::ceil(missing * entry->unit_price));
+  if (character.character_stat().money < -plan.money) {
+    return Refuse(ShopResultCode::kRechargeNoMoney, "not enough mesos");
+  }
+  auto change = inventory::PlanRecharge(character, position, item_id,
+                                        entry->max_per_slot, now);
+  if (!change) {
+    return Refuse(ShopResultCode::kSellIncorrectRequest, "the plan failed");
+  }
+  plan.change = *change;
+  return plan;
+}
+
+}  // namespace lonems::game::shop

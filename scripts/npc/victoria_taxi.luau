@@ -29,7 +29,6 @@ for _, town in kTowns do
 	end
 end
 
-npc:sayNext("Hello, I drive the #bRegular Cab#k. If you want to go from town to town safely and fast, then ride our cab.")
 local choice = npc:askMenu("Where would you like to go?", choices)
 local destination = destinations[choice + 1]
 

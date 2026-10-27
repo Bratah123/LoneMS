@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <memory>
 
+#include "db/character_repository.h"
 #include "db/database.h"
 #include "game/character/character_data.h"
 #include "user/key_mapped/key_mapped_data.h"
@@ -15,6 +16,9 @@ struct CharacterSnapshot {
   KeyMappedData key_mapped;
   uint64_t save_seq = 0;
 };
+
+// The rows a save writes, for a transaction that saves with other rows
+[[nodiscard]] db::CharacterRows ToRows(const CharacterSnapshot& snapshot);
 
 void SaveCharacter(db::Database& database, CharacterSnapshot snapshot);
 

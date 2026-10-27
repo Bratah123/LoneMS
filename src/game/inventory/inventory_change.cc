@@ -1,0 +1,640 @@
+#include "game/inventory/inventory_change.h"
+
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <expected>
+#include <optional>
+#include <utility>
+#include <variant>
+
+#include "game/character/character_data.h"
+#include "game/character/character_stat.h"
+#include "game/inventory/inventory.h"
+#include "game/item/body_part.h"
+#include "game/item/item.h"
+#include "game/item/item_slot.h"
+#include "wz/item_info.h"
+
+namespace lonems::game::inventory {
+
+bool InventoryChange::Push(const InventoryOperation& operation) {
+  if (count_ == operations_.size()) {
+    return false;
+  }
+  operations_[count_++] = operation;
+  if (operation.type == InventoryOperationType::kAdd) {
+    ++new_item_count_;
+  }
+  if (operation.tab == InventoryType::kEquip &&
+      (operation.position < 0 ||
+       (operation.type == InventoryOperationType::kMove &&
+        operation.value < 0))) {
+    touches_equipped_ = true;
+  }
+  return true;
+}
+
+void PlanBuilder::Remove(const int32_t item_id, const int32_t count) {
+  if (count <= 0 || !item::GetInventoryType(item_id)) {
+    error_ = error_.value_or(InventoryError::kInvalidCount);
+    return;
+  }
+  if (remove_count_ == removes_.size()) {
+    error_ = error_.value_or(InventoryError::kTooManyOperations);
+    return;
+  }
+  removes_[remove_count_++] = {
+      .item_id = item_id, .count = count, .date_expire = 0};
+}
+
+void PlanBuilder::Add(const int32_t item_id, const int32_t count,
+                      const int64_t date_expire) {
+  if (count <= 0 || !item::GetInventoryType(item_id)) {
+    error_ = error_.value_or(InventoryError::kInvalidCount);
+    return;
+  }
+  if (add_count_ == adds_.size()) {
+    error_ = error_.value_or(InventoryError::kTooManyOperations);
+    return;
+  }
+  adds_[add_count_++] = {
+      .item_id = item_id, .count = count, .date_expire = date_expire};
+}
+
+std::expected<InventoryChange, InventoryError> PlanBuilder::Finish(
+    const size_t sns_available) {
+  for (size_t i = 0; i < remove_count_ && !error_; ++i) {
+    error_ = PlanRemove(removes_[i]);
+  }
+  for (size_t i = 0; i < add_count_ && !error_; ++i) {
+    error_ = PlanAdd(adds_[i]);
+  }
+  if (!error_ && change_.new_item_count() > sns_available) {
+    error_ = InventoryError::kServerBusy;
+  }
+  if (error_) {
+    return std::unexpected(*error_);
+  }
+  return change_;
+}
+
+PlanBuilder::SlotState PlanBuilder::Current(const InventoryType tab,
+                                            const int16_t position) const {
+  for (size_t i = 0; i < touched_count_; ++i) {
+    if (touched_[i].tab == tab && touched_[i].position == position) {
+      return touched_[i];
+    }
+  }
+  SlotState state{.tab = tab, .position = position};
+  const InventoryItem* slot = character_.inventory(tab).Find(position);
+  if (slot == nullptr) {
+    return state;
+  }
+  const item::ItemSlotBase& base = item::Base(slot->item);
+  state.occupied = true;
+  state.item_id = base.item_id;
+  state.date_expire = base.date_expire;
+  state.number = 1;
+  if (const auto* bundle = std::get_if<item::ItemSlotBundle>(&slot->item)) {
+    state.number = bundle->number;
+    state.plain_bundle =
+        item::CanMergeBundle(*bundle, base.item_id, base.date_expire);
+  }
+  return state;
+}
+
+bool PlanBuilder::Store(const SlotState& state) {
+  for (size_t i = 0; i < touched_count_; ++i) {
+    if (touched_[i].tab == state.tab &&
+        touched_[i].position == state.position) {
+      touched_[i] = state;
+      return true;
+    }
+  }
+  if (touched_count_ == touched_.size()) {
+    return false;
+  }
+  touched_[touched_count_++] = state;
+  return true;
+}
+
+std::optional<InventoryError> PlanBuilder::PlanRemove(const Request& request) {
+  const std::optional<InventoryType> found_tab =
+      item::GetInventoryType(request.item_id);
+  if (!found_tab) {
+    return InventoryError::kUnknownItem;
+  }
+  const InventoryType tab = *found_tab;
+  const uint8_t slot_count = character_.inventory(tab).slot_count();
+  int32_t remaining = request.count;
+  for (int16_t position = 1;
+       std::cmp_less_equal(position, slot_count) && remaining > 0; ++position) {
+    SlotState state = Current(tab, position);
+    if (!state.occupied || state.item_id != request.item_id) {
+      continue;
+    }
+    const int32_t take = std::min(state.number, remaining);
+    remaining -= take;
+    state.number -= take;
+    InventoryOperation operation{.type = InventoryOperationType::kRemove,
+                                 .tab = tab,
+                                 .position = position};
+    if (state.number > 0) {
+      operation.type = InventoryOperationType::kUpdateQuantity;
+      operation.value = state.number;
+    } else {
+      state = SlotState{.tab = tab, .position = position};
+    }
+    if (!Store(state) || !change_.Push(operation)) {
+      return InventoryError::kTooManyOperations;
+    }
+  }
+  return remaining > 0 ? std::optional(InventoryError::kNotEnoughItems)
+                       : std::nullopt;
+}
+
+int32_t PlanBuilder::CountAfterPlan(const int32_t item_id) const {
+  const std::optional<InventoryType> found_tab =
+      item::GetInventoryType(item_id);
+  if (!found_tab) {
+    return 0;
+  }
+  const InventoryType tab = *found_tab;
+  const Inventory& inventory = character_.inventory(tab);
+  int32_t count = 0;
+  inventory.ForEachItem([&](const InventoryItem& slot) {
+    if (slot.position >= 1 &&
+        std::cmp_less_equal(slot.position, inventory.slot_count())) {
+      return;
+    }
+    if (item::Base(slot.item).item_id == item_id) {
+      const auto* bundle = std::get_if<item::ItemSlotBundle>(&slot.item);
+      count += bundle != nullptr ? bundle->number : 1;
+    }
+  });
+  for (int16_t position = 1;
+       std::cmp_less_equal(position, inventory.slot_count()); ++position) {
+    const SlotState state = Current(tab, position);
+    count += state.occupied && state.item_id == item_id ? state.number : 0;
+  }
+  return count;
+}
+
+std::optional<InventoryError> PlanBuilder::PlanAdd(const Request& request) {
+  const wz::ItemTemplate* source = wz::ItemInfo::Get().GetItem(request.item_id);
+  if (source == nullptr) {
+    return InventoryError::kUnknownItem;
+  }
+  if (item::IsOnlyItem(*source) &&
+      (request.count > 1 || CountAfterPlan(request.item_id) > 0)) {
+    return InventoryError::kOnlyItem;
+  }
+  const std::optional<InventoryType> found_tab =
+      item::GetInventoryType(request.item_id);
+  if (!found_tab) {
+    return InventoryError::kUnknownItem;
+  }
+  const InventoryType tab = *found_tab;
+  const uint8_t slot_count = character_.inventory(tab).slot_count();
+  const int32_t slot_max = item::GetSlotMax(*source);
+  const bool stacks =
+      item::GetItemSlotType(request.item_id) == item::ItemSlotType::kBundle &&
+      !item::IsRechargeableItem(request.item_id);
+  int32_t remaining = request.count;
+  for (int16_t position = 1;
+       stacks && std::cmp_less_equal(position, slot_count) && remaining > 0;
+       ++position) {
+    SlotState state = Current(tab, position);
+    if (!state.occupied || !state.plain_bundle ||
+        state.item_id != request.item_id ||
+        state.date_expire != request.date_expire || state.number >= slot_max) {
+      continue;
+    }
+    const int32_t give = std::min(slot_max - state.number, remaining);
+    remaining -= give;
+    state.number += give;
+    if (!Store(state) ||
+        !change_.Push({.type = InventoryOperationType::kUpdateQuantity,
+                       .tab = tab,
+                       .position = position,
+                       .value = state.number})) {
+      return InventoryError::kTooManyOperations;
+    }
+  }
+  for (int16_t position = 1;
+       std::cmp_less_equal(position, slot_count) && remaining > 0; ++position) {
+    if (Current(tab, position).occupied) {
+      continue;
+    }
+    const int32_t give = std::min(slot_max, remaining);
+    remaining -= give;
+    const SlotState state{.tab = tab,
+                          .position = position,
+                          .occupied = true,
+                          .item_id = request.item_id,
+                          .number = give,
+                          .date_expire = request.date_expire,
+                          .plain_bundle = stacks};
+    if (!Store(state) || !change_.Push({.type = InventoryOperationType::kAdd,
+                                        .tab = tab,
+                                        .position = position,
+                                        .value = give,
+                                        .item_id = request.item_id,
+                                        .date_expire = request.date_expire})) {
+      return InventoryError::kTooManyOperations;
+    }
+  }
+  return remaining > 0 ? std::optional(InventoryError::kInventoryFull)
+                       : std::nullopt;
+}
+
+namespace {
+
+using item::BodyPart;
+using item::EquipCategory;
+
+constexpr int16_t kFirstNonBpPart = 1000;
+
+struct EquipTarget {
+  int16_t part = 0;
+  bool cash = false;
+};
+
+[[nodiscard]] std::unexpected<InventoryError> Fail(const InventoryError error) {
+  return std::unexpected(error);
+}
+
+bool IsExpired(const item::ItemSlot& item, const int64_t now) {
+  const int64_t expire = item::Base(item).date_expire;
+  return expire != 0 && expire <= now;
+}
+
+int16_t Position(const BodyPart part, const bool cash) {
+  const auto value = static_cast<int16_t>(part);
+  return static_cast<int16_t>(-(cash ? value + kCashEquipOffset : value));
+}
+
+EquipCategory CategoryOf(const int32_t item_id) {
+  return static_cast<EquipCategory>(item::ItemSubType(item_id));
+}
+
+std::optional<EquipTarget> ToEquipTarget(const int16_t position) {
+  if (position >= 0) {
+    return std::nullopt;
+  }
+  const auto part = static_cast<int16_t>(-position);
+  if (part >= kFirstNonBpPart) {
+    return std::nullopt;
+  }
+  if (part > kCashEquipOffset) {
+    return EquipTarget{.part = static_cast<int16_t>(part - kCashEquipOffset),
+                       .cash = true};
+  }
+  return EquipTarget{.part = part, .cash = false};
+}
+
+std::optional<int16_t> FindFreeSlot(const Inventory& inventory,
+                                    const int16_t freed) {
+  for (int16_t position = 1;
+       std::cmp_less_equal(position, inventory.slot_count()); ++position) {
+    if (position == freed || inventory.Find(position) == nullptr) {
+      return position;
+    }
+  }
+  return std::nullopt;
+}
+
+// Whether equip may sit at target: the right part, cash slots for cash items
+std::optional<InventoryError> CheckEquip(
+    const character::CharacterData& character, const InventoryItem& slot,
+    const EquipTarget& target, const int64_t now) {
+  const auto* equip = std::get_if<item::ItemSlotEquip>(&slot.item);
+  if (equip == nullptr) {
+    return InventoryError::kCannotEquip;
+  }
+  const wz::ItemTemplate* source =
+      wz::ItemInfo::Get().GetItem(equip->base.item_id);
+  if (source == nullptr) {
+    return InventoryError::kUnknownItem;
+  }
+  if (IsExpired(slot.item, now)) {
+    return InventoryError::kExpired;
+  }
+  const auto gender =
+      static_cast<character::Gender>(character.character_stat().gender);
+  if ((source->cash() != 0) != target.cash ||
+      !IsCorrectBodyPart(equip->base.item_id, target.part, gender, false) ||
+      !CanEquip(character, *source, *equip)) {
+    return InventoryError::kCannotEquip;
+  }
+  return std::nullopt;
+}
+
+// An overall pushes off pants, a two-handed weapon a shield
+std::optional<int16_t> DisplacedBy(const Inventory& equipped,
+                                   const int32_t item_id,
+                                   const EquipTarget& target) {
+  if (target.cash) {
+    return std::nullopt;
+  }
+  const auto worn = [&](const BodyPart part) -> std::optional<int16_t> {
+    const int16_t position = Position(part, false);
+    return equipped.Find(position) != nullptr ? std::optional(position)
+                                              : std::nullopt;
+  };
+  const EquipCategory category = CategoryOf(item_id);
+  if (category == EquipCategory::kLongcoat) {
+    return worn(BodyPart::kPants);
+  }
+  if (category == EquipCategory::kPants) {
+    const InventoryItem* clothes =
+        equipped.Find(Position(BodyPart::kClothes, false));
+    if (clothes != nullptr && CategoryOf(item::Base(clothes->item).item_id) ==
+                                  EquipCategory::kLongcoat) {
+      return Position(BodyPart::kClothes, false);
+    }
+    return std::nullopt;
+  }
+  if (target.part == static_cast<int16_t>(BodyPart::kWeapon) &&
+      IsTwoHandWeapon(item_id)) {
+    const InventoryItem* shield =
+        equipped.Find(Position(BodyPart::kShield, false));
+    if (shield != nullptr && CategoryOf(item::Base(shield->item).item_id) ==
+                                 EquipCategory::kShield) {
+      return Position(BodyPart::kShield, false);
+    }
+    return std::nullopt;
+  }
+  if (category == EquipCategory::kShield) {
+    const InventoryItem* weapon =
+        equipped.Find(Position(BodyPart::kWeapon, false));
+    if (weapon != nullptr &&
+        IsTwoHandWeapon(item::Base(weapon->item).item_id)) {
+      return Position(BodyPart::kWeapon, false);
+    }
+  }
+  return std::nullopt;
+}
+
+std::expected<InventoryChange, InventoryError> PlanEquip(
+    const character::CharacterData& character,
+    const ChangeSlotPositionRequest& request, const InventoryItem& slot,
+    const int64_t now) {
+  const std::optional<EquipTarget> target = ToEquipTarget(request.to);
+  if (!target) {
+    return Fail(InventoryError::kNotSupported);
+  }
+  if (const auto error = CheckEquip(character, slot, *target, now)) {
+    return Fail(*error);
+  }
+  const Inventory& equipped = character.inventory(InventoryType::kEquip);
+  InventoryChange change;
+  if (!change.Push({.type = InventoryOperationType::kMove,
+                    .tab = InventoryType::kEquip,
+                    .position = request.from,
+                    .value = request.to})) {
+    return Fail(InventoryError::kTooManyOperations);
+  }
+  const std::optional<int16_t> displaced =
+      DisplacedBy(equipped, item::Base(slot.item).item_id, *target);
+  if (!displaced) {
+    return change;
+  }
+  const bool swapped = equipped.Find(request.to) != nullptr;
+  const std::optional<int16_t> free =
+      FindFreeSlot(equipped, swapped ? int16_t{0} : request.from);
+  if (!free) {
+    return Fail(InventoryError::kInventoryFull);
+  }
+  if (!change.Push({.type = InventoryOperationType::kMove,
+                    .tab = InventoryType::kEquip,
+                    .position = *displaced,
+                    .value = *free})) {
+    return Fail(InventoryError::kTooManyOperations);
+  }
+  return change;
+}
+
+std::expected<InventoryChange, InventoryError> PlanUnequip(
+    const character::CharacterData& character,
+    const ChangeSlotPositionRequest& request, const int64_t now) {
+  const Inventory& equipped = character.inventory(InventoryType::kEquip);
+  if (std::cmp_greater(request.to, equipped.slot_count())) {
+    return Fail(InventoryError::kInvalidPosition);
+  }
+  const InventoryItem* incoming = equipped.Find(request.to);
+  if (incoming != nullptr) {
+    const std::optional<EquipTarget> target = ToEquipTarget(request.from);
+    if (!target) {
+      return Fail(InventoryError::kNotSupported);
+    }
+    if (const auto error = CheckEquip(character, *incoming, *target, now)) {
+      return Fail(*error);
+    }
+    if (DisplacedBy(equipped, item::Base(incoming->item).item_id, *target)) {
+      return Fail(InventoryError::kCannotEquip);
+    }
+  }
+  InventoryChange change;
+  if (!change.Push({.type = InventoryOperationType::kMove,
+                    .tab = InventoryType::kEquip,
+                    .position = request.from,
+                    .value = request.to})) {
+    return Fail(InventoryError::kTooManyOperations);
+  }
+  return change;
+}
+
+std::expected<InventoryChange, InventoryError> PlanSlotMove(
+    const character::CharacterData& character,
+    const ChangeSlotPositionRequest& request, const InventoryItem& slot) {
+  const Inventory& inventory = character.inventory(request.tab);
+  if (std::cmp_greater(request.to, inventory.slot_count())) {
+    return Fail(InventoryError::kInvalidPosition);
+  }
+  InventoryChange change;
+  const InventoryItem* target = inventory.Find(request.to);
+  const auto* source = std::get_if<item::ItemSlotBundle>(&slot.item);
+  const auto* stack = target != nullptr
+                          ? std::get_if<item::ItemSlotBundle>(&target->item)
+                          : nullptr;
+  if (source != nullptr && stack != nullptr &&
+      item::CanMergeBundle(*source, stack->base.item_id,
+                           stack->base.date_expire) &&
+      item::CanMergeBundle(*stack, source->base.item_id,
+                           source->base.date_expire)) {
+    const wz::ItemTemplate* item =
+        wz::ItemInfo::Get().GetItem(source->base.item_id);
+    const int32_t slot_max = item != nullptr ? item::GetSlotMax(*item) : 0;
+    const int32_t moved = std::clamp(slot_max - int32_t{stack->number}, 0,
+                                     int32_t{source->number});
+    if (moved > 0) {
+      const int32_t rest = source->number - moved;
+      const bool pushed =
+          change.Push({.type = InventoryOperationType::kUpdateQuantity,
+                       .tab = request.tab,
+                       .position = request.to,
+                       .value = stack->number + moved}) &&
+          change.Push({.type = rest > 0
+                                   ? InventoryOperationType::kUpdateQuantity
+                                   : InventoryOperationType::kRemove,
+                       .tab = request.tab,
+                       .position = request.from,
+                       .value = rest});
+      if (!pushed) {
+        return Fail(InventoryError::kTooManyOperations);
+      }
+      return change;
+    }
+  }
+  if (!change.Push({.type = InventoryOperationType::kMove,
+                    .tab = request.tab,
+                    .position = request.from,
+                    .value = request.to})) {
+    return Fail(InventoryError::kTooManyOperations);
+  }
+  return change;
+}
+
+}  // namespace
+
+std::expected<InventoryChange, InventoryError> PlanMove(
+    const character::CharacterData& character,
+    const ChangeSlotPositionRequest& request, const int64_t now) {
+  if (request.tab < InventoryType::kEquip ||
+      request.tab > InventoryType::kCash || request.from == request.to ||
+      request.from == 0) {
+    return Fail(InventoryError::kInvalidPosition);
+  }
+  if (request.to == 0) {
+    return Fail(InventoryError::kNotSupported);
+  }
+  if ((request.from < 0 || request.to < 0) &&
+      request.tab != InventoryType::kEquip) {
+    return Fail(InventoryError::kInvalidPosition);
+  }
+  const Inventory& inventory = character.inventory(request.tab);
+  if (std::cmp_greater(request.from, inventory.slot_count())) {
+    return Fail(InventoryError::kInvalidPosition);
+  }
+  const InventoryItem* slot = inventory.Find(request.from);
+  if (slot == nullptr) {
+    return Fail(InventoryError::kItemMismatch);
+  }
+  if (request.from < 0 && request.to < 0) {
+    return Fail(InventoryError::kNotSupported);
+  }
+  if (request.to < 0) {
+    return PlanEquip(character, request, *slot, now);
+  }
+  if (request.from < 0) {
+    return PlanUnequip(character, request, now);
+  }
+  return PlanSlotMove(character, request, *slot);
+}
+
+std::expected<InventoryChange, InventoryError> PlanUse(
+    const character::CharacterData& character, const InventoryType tab,
+    const int16_t position, const int32_t item_id, const int32_t count,
+    const int64_t now) {
+  const Inventory& inventory = character.inventory(tab);
+  if (position < 1 || std::cmp_greater(position, inventory.slot_count()) ||
+      count <= 0) {
+    return Fail(InventoryError::kInvalidPosition);
+  }
+  const InventoryItem* slot = inventory.Find(position);
+  const auto* bundle = slot != nullptr
+                           ? std::get_if<item::ItemSlotBundle>(&slot->item)
+                           : nullptr;
+  if (bundle == nullptr || bundle->base.item_id != item_id) {
+    return Fail(InventoryError::kItemMismatch);
+  }
+  if (IsExpired(slot->item, now)) {
+    return Fail(InventoryError::kExpired);
+  }
+  if (std::cmp_less(bundle->number, count)) {
+    return Fail(InventoryError::kNotEnoughItems);
+  }
+  const int32_t rest = bundle->number - count;
+  InventoryChange change;
+  if (!change.Push({.type = rest > 0 ? InventoryOperationType::kUpdateQuantity
+                                     : InventoryOperationType::kRemove,
+                    .tab = tab,
+                    .position = position,
+                    .value = rest})) {
+    return Fail(InventoryError::kTooManyOperations);
+  }
+  return change;
+}
+
+bool IsVisibleEquipPosition(const int16_t position) {
+  return position < 0 && -position < kCashEquipOffset * 2;
+}
+
+std::expected<InventoryChange, InventoryError> PlanRemoveAt(
+    const character::CharacterData& character, const InventoryType tab,
+    const int16_t position, const int32_t item_id, const int32_t count,
+    const int64_t now) {
+  const Inventory& inventory = character.inventory(tab);
+  if (position < 1 || std::cmp_greater(position, inventory.slot_count()) ||
+      count <= 0) {
+    return Fail(InventoryError::kInvalidPosition);
+  }
+  const InventoryItem* slot = inventory.Find(position);
+  if (slot == nullptr || item::Base(slot->item).item_id != item_id) {
+    return Fail(InventoryError::kItemMismatch);
+  }
+  if (IsExpired(slot->item, now)) {
+    return Fail(InventoryError::kExpired);
+  }
+  const auto* bundle = std::get_if<item::ItemSlotBundle>(&slot->item);
+  const int32_t number = bundle != nullptr ? bundle->number : 1;
+  if (number < count) {
+    return Fail(InventoryError::kNotEnoughItems);
+  }
+  const int32_t rest = number - count;
+  InventoryChange change;
+  if (!change.Push({.type = rest > 0 ? InventoryOperationType::kUpdateQuantity
+                                     : InventoryOperationType::kRemove,
+                    .tab = tab,
+                    .position = position,
+                    .value = rest})) {
+    return Fail(InventoryError::kTooManyOperations);
+  }
+  return change;
+}
+
+std::expected<InventoryChange, InventoryError> PlanRecharge(
+    const character::CharacterData& character, const int16_t position,
+    const int32_t item_id, const int32_t number, const int64_t now) {
+  const Inventory& inventory = character.inventory(InventoryType::kConsume);
+  if (position < 1 || std::cmp_greater(position, inventory.slot_count()) ||
+      !item::IsRechargeableItem(item_id) || number <= 0 ||
+      number > item::kMaxBundleNumber) {
+    return Fail(InventoryError::kInvalidPosition);
+  }
+  const InventoryItem* slot = inventory.Find(position);
+  const auto* bundle = slot != nullptr
+                           ? std::get_if<item::ItemSlotBundle>(&slot->item)
+                           : nullptr;
+  if (bundle == nullptr || bundle->base.item_id != item_id) {
+    return Fail(InventoryError::kItemMismatch);
+  }
+  if (IsExpired(slot->item, now)) {
+    return Fail(InventoryError::kExpired);
+  }
+  if (std::cmp_greater_equal(bundle->number, number)) {
+    return Fail(InventoryError::kInvalidCount);
+  }
+  InventoryChange change;
+  if (!change.Push({.type = InventoryOperationType::kUpdateQuantity,
+                    .tab = InventoryType::kConsume,
+                    .position = position,
+                    .value = number})) {
+    return Fail(InventoryError::kTooManyOperations);
+  }
+  return change;
+}
+
+}  // namespace lonems::game::inventory

@@ -2,6 +2,8 @@
 #define LONEMS_GAME_QUEST_QUEST_DEMAND_H_
 
 #include <cstdint>
+#include <span>
+#include <string_view>
 
 #include "game/character/character_data.h"
 #include "wz/quest_info.h"
@@ -33,8 +35,10 @@ struct QuestDemandContext {
 [[nodiscard]] bool CheckCompleteDemand(const wz::QuestTemplate& quest,
                                        const QuestDemandContext& context);
 
-// An act the server cannot apply in full (rewards, other quests) is refused
-[[nodiscard]] bool IsActApplicable(const wz::QuestAct& act);
+// False when the start (or complete) demand has a key no check reads
+[[nodiscard]] bool IsDemandSupported(const wz::QuestTemplate& quest,
+                                     bool start);
+[[nodiscard]] std::span<const std::string_view> SupportedDemandKeys(bool start);
 
 }  // namespace lonems::game::quest
 

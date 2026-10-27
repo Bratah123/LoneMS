@@ -24,9 +24,9 @@ constexpr std::array<StatementDefinition, kStatementCount> kStatements{
              "grade_code, sub_grade_code, vip_grade, country_id, purchase_exp, "
              "reg_stat_id, use_day, is_begining_user, "
              "character_slots, buy_char_count, rename_count, nx_credit, "
-             "nx_prepaid, maple_point, block_reason, "
+             "nx_prepaid, maple_point, reward_point, block_reason, "
              "block_expire, chat_block_reason, chat_unblock_at, last_login_at, "
-             "last_logout_at, created_at FROM accounts WHERE name = "
+             "last_logout_at, created_at, trunk_slot_count FROM accounts WHERE name = "
              "?"},
      {.id = StatementId::kInsertAccount,
       .sql =
@@ -394,6 +394,75 @@ constexpr std::array<StatementDefinition, kStatementCount> kStatements{
              "VALUES(slot)"},
      {.id = StatementId::kDeletePartyMember,
       .sql = "DELETE FROM party_members WHERE character_id = ?"},
+     {.id = StatementId::kSelectCashShopAccount,
+      .sql = "SELECT nx_credit, maple_point, reward_point, nx_prepaid, "
+             "trunk_slot_count, character_slots, buy_char_count FROM accounts "
+             "WHERE id = ? FOR UPDATE"},
+     {.id = StatementId::kUpdateAccountCashBalance,
+      .sql = "UPDATE accounts SET nx_credit = ?, maple_point = ?, "
+             "reward_point = ?, nx_prepaid = ? WHERE id = ?"},
+     {.id = StatementId::kUpdateAccountNxCreditIf,
+      .sql = "UPDATE accounts SET nx_credit = ? WHERE id = ? AND nx_credit = ?"},
+     {.id = StatementId::kUpdateAccountMaplePointIf,
+      .sql = "UPDATE accounts SET maple_point = ? WHERE id = ? AND "
+             "maple_point = ?"},
+     {.id = StatementId::kUpdateAccountNxPrepaidIf,
+      .sql = "UPDATE accounts SET nx_prepaid = ? WHERE id = ? AND "
+             "nx_prepaid = ?"},
+     {.id = StatementId::kSelectPendingCashCharges,
+      .sql = "SELECT charge_id, currency, amount FROM cash_charges WHERE "
+             "account_id = ? AND applied_at = 0 ORDER BY charge_id FOR UPDATE"},
+     {.id = StatementId::kMarkCashChargeApplied,
+      .sql = "UPDATE cash_charges SET applied_at = ? WHERE charge_id = ? AND "
+             "applied_at = 0"},
+     {.id = StatementId::kInsertCashCharge,
+      .sql = "INSERT INTO cash_charges (account_id, currency, amount, source, "
+             "request_id, created_at) VALUES (?, ?, ?, ?, ?, ?)"},
+     {.id = StatementId::kInsertCashPurchase,
+      .sql = "INSERT INTO cash_purchases (purchase_sn, account_id, "
+             "character_id, gift_to_account, commodity_sn, currency, price, "
+             "balance_after, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"},
+     {.id = StatementId::kCountCashLockerItems,
+      .sql = "SELECT COUNT(*) FROM cash_locker_items WHERE account_id = ? AND "
+             "world_id = ?"},
+     {.id = StatementId::kSelectCashLockerItems,
+      .sql = "SELECT cash_item_sn, account_id, world_id, character_id, "
+             "item_id, commodity_sn, buy_character_name, payback_rate, "
+             "discount_rate, order_no, product_no, refundable, source_flag, "
+             "purchase_sn, item_slot FROM cash_locker_items WHERE account_id "
+             "= ? AND world_id = ? ORDER BY cash_item_sn"},
+     {.id = StatementId::kInsertCashLockerItem,
+      .sql = "INSERT INTO cash_locker_items (cash_item_sn, account_id, "
+             "world_id, character_id, item_id, commodity_sn, "
+             "buy_character_name, payback_rate, discount_rate, order_no, "
+             "product_no, refundable, source_flag, purchase_sn, item_slot) "
+             "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"},
+     {.id = StatementId::kDeleteCashLockerItem,
+      .sql = "DELETE FROM cash_locker_items WHERE cash_item_sn = ? AND "
+             "account_id = ?"},
+     {.id = StatementId::kCountCharacterCashItems,
+      .sql = "SELECT COUNT(*) FROM items WHERE character_id = ? AND "
+             "cash_item_sn = ?"},
+     {.id = StatementId::kSelectCharacterAccountByName,
+      .sql = "SELECT id, account_id FROM characters WHERE name = ?"},
+     {.id = StatementId::kSelectRewardBoxItems,
+      .sql = "SELECT sn, character_id, type, item_id, item_count, maple_point, "
+             "meso, exp, date_start, date_end, description FROM "
+             "reward_box_items WHERE account_id = ? AND world_id = ? AND "
+             "(character_id = 0 OR character_id = ?) AND date_start <= ? AND "
+             "(date_end = 0 OR date_end > ?) ORDER BY sn LIMIT ?"},
+     {.id = StatementId::kInsertRewardBoxItem,
+      .sql = "INSERT INTO reward_box_items (account_id, world_id, "
+             "character_id, type, item_id, item_count, maple_point, meso, exp, "
+             "date_start, date_end, description) VALUES (?, ?, ?, ?, ?, ?, ?, "
+             "?, ?, ?, ?, ?)"},
+     {.id = StatementId::kRestoreRewardBoxItem,
+      .sql = "INSERT INTO reward_box_items (sn, account_id, world_id, "
+             "character_id, type, item_id, item_count, maple_point, meso, exp, "
+             "date_start, date_end, description) VALUES (?, ?, ?, ?, ?, ?, ?, "
+             "?, ?, ?, ?, ?, ?)"},
+     {.id = StatementId::kDeleteRewardBoxItem,
+      .sql = "DELETE FROM reward_box_items WHERE sn = ? AND account_id = ?"},
 #define LONEMS_RECORD_STATEMENTS(Type, member, table, columns, placeholders)   \
   {.id = StatementId::kSelect##Type##Records,                                  \
    .sql =                                                                      \

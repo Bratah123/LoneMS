@@ -2,32 +2,120 @@
 #define LONEMS_SERVER_CASH_SHOP_CASH_SHOP_SERVER_H_
 
 #include <asio/io_context.hpp>
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <span>
+#include <string>
+#include <unordered_map>
+#include <vector>
 
+#include "db/database.h"
+#include "game/cash_shop/cash_shop.h"
+#include "game/inventory/item_sn_allocator.h"
 #include "net/client_socket.h"
 #include "net/io_context_pool.h"
 #include "net/packet.h"
+#include "net/packets/cash_shop/cash_shop_packet.h"
+#include "server/cash_shop/cash_shop_library.h"
 #include "server/client_table.h"
+#include "server/migration/account_sessions.h"
+#include "server/migration/migration.h"
 #include "user/user.h"
+#include "world/party/party_service.h"
+#include "world/world.h"
 
 namespace lonems::server {
+
+// What the shop keeps per user besides the User: the account's locker
+struct CashShopSession {
+  bool loaded = false;
+  // A CP 821 waits for the database. The client sends one at a time
+  bool request_pending = false;
+  // CP 85 or a close that came while a request was pending, run after it
+  bool leave_requested = false;
+  std::shared_ptr<user::User> closing;
+  uint8_t return_channel_id = 0;
+  std::vector<game::cash_shop::CashLockerItem> locker;
+  net::packets::cash_shop::LockerCounts counts;
+};
 
 class CashShopServer : public net::PacketHandler {
  public:
   using Client = user::User;
 
   CashShopServer(net::IoContextPool& network_pool,
-                 net::IoContextPool& game_pool);
+                 net::IoContextPool& game_pool,
+                 std::span<const world::World> worlds,
+                 AccountSessions& sessions, MigrationRegistry& migrations,
+                 db::Database& database, world::party::PartyServices& parties,
+                 CashShopLibrary& library, uint16_t port);
 
   void Start();
   void StopNetwork();
+  // Saves and releases every user on the game context
+  void Shutdown();
 
   void OnConnect(net::ClientSocket& socket) override;
   void OnPacket(net::ClientSocket& socket, net::InPacket& packet) override;
   void OnClose(net::ClientSocket& socket) override;
 
+  [[nodiscard]] const std::string& name() const { return tcp_server_.name(); }
+  [[nodiscard]] asio::io_context& game_context() { return game_context_; }
+  [[nodiscard]] MigrationRegistry& migrations() { return migrations_; }
+  [[nodiscard]] db::Database& database() { return database_; }
+  [[nodiscard]] const game::cash_shop::CashShopInfo& catalog() const {
+    return *catalog_;
+  }
+  // The shop of the world the MigrateIn names, if this process hosts it
+  [[nodiscard]] std::optional<MigrationTarget> migration_target(
+      const MigrateInRequest& request) const;
+  [[nodiscard]] CashShopSession* FindSession(const user::User& user);
+
+  // Builds the User from a loaded ticket, then loads the account's locker
+  void EnterCashShop(const std::shared_ptr<net::ClientSocket>& socket,
+                     MigrationTicket ticket);
+  // CP 85: back to the channel the user came from
+  void LeaveCashShop(user::User& user);
+
+  // CP 820: applies pending charges, answers LP 1106
+  void QueryCash(user::User& user);
+  // CP 821. Each answers exactly one LP 1107
+  void Buy(user::User& user,
+           const net::packets::cash_shop::BuyRequest& request);
+  void MoveLtoS(user::User& user,
+                const net::packets::cash_shop::MoveLtoSRequest& request);
+  void MoveStoL(user::User& user,
+                const net::packets::cash_shop::MoveStoLRequest& request);
+  void SetWish(user::User& user,
+               const net::packets::cash_shop::WishList& wishes);
+
  private:
+  [[nodiscard]] const world::World* FindWorld(uint8_t world_id) const;
+  [[nodiscard]] world::party::PartyService* FindParty(
+      const user::User& user) const;
+  void OnAccountLoaded(user::User& user,
+                       const db::CashShopAccountRows& account);
+  // Puts the character back in a channel. False when no channel takes it
+  [[nodiscard]] bool SendBack(user::User& user);
+  void LeaveGame(user::User& user);
+  // Clears request_pending, then runs a leave or close that waited on it
+  void FinishRequest(user::User& user, CashShopSession& session);
+  static void SendLockerAndWish(const user::User& user,
+                                const CashShopSession& session);
+
+  std::span<const world::World> worlds_;
   asio::io_context& game_context_;
+  AccountSessions& sessions_;
+  MigrationRegistry& migrations_;
+  db::Database& database_;
+  world::party::PartyServices& parties_;
+  CashShopLibrary& library_;
+  std::shared_ptr<const game::cash_shop::CashShopInfo> catalog_;
+  std::shared_ptr<game::inventory::ItemSnAllocator> item_sn_allocator_;
   ClientTable<user::User> users_;
+  std::unordered_map<uint32_t, CashShopSession> sessions_by_character_;
+  bool stopped_ = false;
   net::TcpServer tcp_server_;
 };
 

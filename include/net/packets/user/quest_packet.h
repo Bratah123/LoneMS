@@ -16,6 +16,26 @@ enum class QuestResultType : uint8_t {
   kEndTimeKeepQuestTimer = 10,
   kActSuccess = 11,
   kActFailedUnknown = 12,
+  kActFailedInventory = 13,
+  kActFailedMeso = 14,
+  kActFailedOverflowMeso = 15,
+  kActFailedPet = 16,
+  kActFailedEquipped = 17,
+  kActFailedOnlyItem = 18,
+};
+
+// CP 253 modes 1 and 2 after the mode byte (CQuest::StartQuest 0xBEE7C0)
+struct QuestActRequest {
+  uint16_t quest_id = 0;
+  int32_t npc_template_id = 0;
+  int32_t delivery_item_position = 0;
+  int16_t x = 0;
+  int16_t y = 0;
+  // Mode 2: the chosen prop -1 reward
+  int32_t last_value = 0;
+
+  // False for a short, long or truncated body. Some quests leave out x, y
+  [[nodiscard]] bool Decode(InPacket& packet);
 };
 
 // CUserLocal::OnQuestResult 0x14C83C0 case 11: next quest 0 starts none
@@ -26,6 +46,17 @@ enum class QuestResultType : uint8_t {
 
 // CUserLocal::OnQuestResult 0x14C83C0 case 12: StringPool 3980 notice only
 [[nodiscard]] OutPacket UserQuestResultActFailedUnknown();
+
+// 0x14C83C0 case 13: lists the full tabs of the act's items (StringPool 3982)
+[[nodiscard]] OutPacket UserQuestResultActFailedInventory(uint16_t quest_id,
+                                                          bool start_act);
+
+// 0x14C83C0 cases 14 to 18 read no body
+[[nodiscard]] OutPacket UserQuestResultActFailed(QuestResultType type);
+
+// CWvsContext::OnQuestRecordExMessage 0x17043D0: replaces the QuestEx value
+[[nodiscard]] OutPacket QuestRecordExMessage(uint16_t quest_id,
+                                             std::string_view value);
 
 // CWvsContext::OnQuestRecordMessage 0x16E86B0, QUEST_STATE_NONE
 [[nodiscard]] OutPacket QuestRecordMessageNone(uint16_t quest_id,

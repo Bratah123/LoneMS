@@ -3,7 +3,10 @@
 #include <cstddef>
 #include <cstdint>
 #include <span>
+#include <vector>
 
+#include "game/field/field_data.h"
+#include "game/field/object_slots.h"
 #include "game/field/pool/user_pool.h"
 #include "game/npc/npc.h"
 #include "net/packets/field/npc_pool_packet.h"
@@ -32,15 +35,61 @@ user::User* FirstOther(const UserPool& users, const user::User& leaving) {
 
 }  // namespace
 
-void NpcPool::SpawnFromTemplate(const wz::FieldTemplate& field_template) {
-  npcs_.Reserve(field_template.lives().size());
-  for (const wz::FieldLife& life : field_template.lives()) {
-    if (life.type != wz::LifeType::kNpc || life.hide) {
-      continue;
-    }
+void NpcPool::Spawn(const wz::FieldTemplate& field_template,
+                    const FieldData* data) {
+  const std::vector<wz::FieldLife> lives = PlacedNpcs(field_template, data);
+  npcs_.Reserve(lives.size());
+  for (const wz::FieldLife& life : lives) {
     const ObjectId id = npcs_.Insert(npc::Npc(life, TemplateMoves(life.id)));
     npcs_.Find(id)->set_object_id(id);
   }
+}
+
+NpcReloadCount NpcPool::Reload(const wz::FieldTemplate& field_template,
+                               const FieldData* data, const UserPool& users) {
+  const std::vector<wz::FieldLife> lives = PlacedNpcs(field_template, data);
+  std::vector<bool> kept(lives.size(), false);
+  std::vector<ObjectId> removed;
+  const std::span<const npc::Npc> npcs = npcs_.objects();
+  for (size_t index = 0; index < npcs.size(); ++index) {
+    if (npcs[index].owner() != 0) {
+      continue;
+    }
+    bool found = false;
+    for (size_t life = 0; life < lives.size() && !found; ++life) {
+      if (!kept[life] &&
+          npc::NpcSpawn::FromLife(lives[life]) == npcs[index].spawn()) {
+        kept[life] = true;
+        found = true;
+      }
+    }
+    if (!found) {
+      removed.push_back(npcs_.ids()[index]);
+    }
+  }
+  for (const ObjectId id : removed) {
+    npcs_.Erase(id);
+    users.Broadcast(net::packets::npc_pool::NpcLeaveField(id));
+  }
+  const std::span<user::User* const> viewers = users.users();
+  NpcReloadCount count{.added = 0, .removed = removed.size()};
+  for (size_t life = 0; life < lives.size(); ++life) {
+    if (kept[life]) {
+      continue;
+    }
+    const ObjectId id =
+        npcs_.Insert(npc::Npc(lives[life], TemplateMoves(lives[life].id)));
+    npc::Npc& npc = *npcs_.Find(id);
+    npc.set_object_id(id);
+    users.Broadcast(net::packets::npc_pool::NpcEnterField(npc));
+    if (!viewers.empty()) {
+      npc.set_controller(viewers.front()->character_id());
+      viewers.front()->socket().SendPacket(
+          net::packets::npc_pool::NpcChangeController(npc, true));
+    }
+    ++count.added;
+  }
+  return count;
 }
 
 npc::Npc& NpcPool::SpawnForOwner(const int32_t template_id,

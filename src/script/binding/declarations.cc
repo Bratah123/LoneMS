@@ -10,6 +10,7 @@
 #include <string_view>
 #include <vector>
 
+#include "game/shop/shop.h"
 #include "script/binding/binding.h"
 #include "script/script_type.h"
 
@@ -85,6 +86,14 @@ std::vector<ScriptMember> SortedMembers(std::vector<ScriptMember> members) {
 
 void EmitDeclarations(std::ostream& out) {
   out << kDialogOptionsType;
+  out << "\n-- Shop file [[tab]] names (data/shop), from "
+         "game::shop::kShopTabNames\n"
+      << "type ShopTabName =";
+  for (const game::shop::ShopTabName& tab : game::shop::kShopTabNames) {
+    out << (&tab == game::shop::kShopTabNames.data() ? " " : " | ") << '"'
+        << tab.name << '"';
+  }
+  out << '\n';
   std::vector<const ScriptClass*> classes(ScriptClasses().begin(),
                                           ScriptClasses().end());
   std::ranges::sort(classes, {}, &ScriptClass::name);

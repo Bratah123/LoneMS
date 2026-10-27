@@ -1,0 +1,33 @@
+# Karl, Henesys weapon shop (field 100000101)
+npc = [1011000]
+
+[[tab]]
+name = "equip"
+items = [
+  # Long Sword
+  { item = 1302007, price = 3000 },
+  # Leather Purse
+  { item = 1322007, price = 6000 },
+  # Hard Briefcase
+  { item = 1322008, price = 12000 },
+  # Monkey Wrench
+  { item = 1422004, price = 20000 },
+  # Janitor's Mop
+  { item = 1442004, price = 24000 },
+  # Battle Bow
+  { item = 1452000, price = 20000 },
+  # Hunter's Bow
+  { item = 1452001, price = 10000 },
+  # War Bow
+  { item = 1452002, price = 3000 },
+  # Composite Bow
+  { item = 1452003, price = 6000 },
+  # Mountain Crossbow
+  { item = 1462000, price = 30000 },
+  # Crossbow
+  { item = 1462001, price = 4000 },
+  # Battle Crossbow
+  { item = 1462002, price = 8000 },
+  # Balanche
+  { item = 1462003, price = 12000 },
+]

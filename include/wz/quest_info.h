@@ -333,6 +333,8 @@ struct QuestDemand {
 struct QuestActItem {
   LONEMS_QUEST_ACT_ITEM_INTS(LONEMS_QUEST_DECLARE_INT)
   LONEMS_QUEST_ACT_ITEM_STRINGS(LONEMS_QUEST_DECLARE_STRING)
+  // An absent gender means both, a present 0 means male
+  bool has_gender = false;
 };
 
 struct QuestActSkill {

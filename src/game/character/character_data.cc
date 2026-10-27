@@ -743,6 +743,68 @@ bool CharacterData::RemoveQuestComplete(const uint16_t quest_id) {
          }) != 0;
 }
 
+std::string_view CharacterData::SetQuestEx(const uint16_t quest_id,
+                                           const std::string_view key,
+                                           const std::string_view value) {
+  const QuestRecordEx* found = FindSorted(quest_records_ex_, quest_id);
+  const std::string_view old =
+      found != nullptr ? std::string_view(found->value) : std::string_view{};
+  std::string next;
+  next.reserve(old.size() + key.size() + value.size() + 2);
+  bool replaced = false;
+  std::string_view rest = old;
+  while (!rest.empty()) {
+    const size_t end = rest.find(';');
+    const std::string_view pair = rest.substr(0, end);
+    rest = end == std::string_view::npos ? std::string_view{}
+                                         : rest.substr(end + 1);
+    if (pair.empty()) {
+      continue;
+    }
+    if (!next.empty()) {
+      next.push_back(';');
+    }
+    const size_t equals = pair.find('=');
+    if (!replaced && equals != std::string_view::npos &&
+        pair.substr(0, equals) == key) {
+      next.append(key).append("=").append(value);
+      replaced = true;
+      continue;
+    }
+    next.append(pair);
+  }
+  if (!replaced) {
+    if (!next.empty()) {
+      next.push_back(';');
+    }
+    next.append(key).append("=").append(value);
+  }
+  UpsertSorted(quest_records_ex_,
+               QuestRecordEx{.quest_id = quest_id, .value = std::move(next)});
+  return FindSorted(quest_records_ex_, quest_id)->value;
+}
+
+std::string_view CharacterData::GetQuestExValue(const uint16_t quest_id) const {
+  const QuestRecordEx* found = FindSorted(quest_records_ex_, quest_id);
+  return found != nullptr ? std::string_view(found->value) : std::string_view{};
+}
+
+const SkillRecord* CharacterData::GetSkillRecord(const int32_t skill_id) const {
+  const auto found =
+      std::ranges::find(skill_records_, skill_id, &SkillRecord::skill_id);
+  return found != skill_records_.end() ? &*found : nullptr;
+}
+
+void CharacterData::SetSkillRecord(const SkillRecord& record) {
+  const auto found = std::ranges::find(skill_records_, record.skill_id,
+                                       &SkillRecord::skill_id);
+  if (found != skill_records_.end()) {
+    *found = record;
+    return;
+  }
+  skill_records_.push_back(record);
+}
+
 CharacterData::EquippedItem CharacterData::Equipped(
     const int16_t position) const {
   const item::ItemSlot* slot =

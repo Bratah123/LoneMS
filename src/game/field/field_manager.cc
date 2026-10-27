@@ -7,11 +7,14 @@
 #include <cstdint>
 #include <exception>
 #include <memory>
+#include <random>
 #include <system_error>
 #include <utility>
 
 #include "game/field/field.h"
+#include "game/field/field_data.h"
 #include "game/field/field_state.h"
+#include "game/field/pool/npc_pool.h"
 #include "script/script_engine.h"
 #include "script/script_library.h"
 #include "user/user.h"
@@ -33,9 +36,25 @@ FieldManager::FieldManager(
     : tick_timer_(game_context),
       script_engine_(std::make_unique<script::ScriptEngine>(
           std::move(scripts), script::ScriptEngineConfig::Default())),
+      rng_(std::random_device{}()),
       channel_{.channel_id = channel_id,
                .notifier = &notifier_,
-               .script_engine = script_engine_.get()} {}
+               .script_engine = script_engine_.get(),
+               .rewards = nullptr,
+               .field_data = nullptr,
+               .rng = &rng_} {}
+
+NpcReloadCount FieldManager::set_field_data(
+    std::shared_ptr<const FieldDataInfo> field_data) {
+  channel_.field_data = std::move(field_data);
+  NpcReloadCount total;
+  for (const std::unique_ptr<Field>& field : fields_) {
+    const NpcReloadCount count = field->ReloadFieldData();
+    total.added += count.added;
+    total.removed += count.removed;
+  }
+  return total;
+}
 
 void FieldManager::Start() { ScheduleTick(); }
 

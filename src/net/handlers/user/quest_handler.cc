@@ -1,6 +1,9 @@
 #include <cstddef>
 #include <cstdint>
+#include <tuple>
 
+#include "game/field/field_manager.h"
+#include "game/field/field_state.h"
 #include "net/packet.h"
 #include "net/packet_handler.h"
 #include "net/packets/user/quest_packet.h"
@@ -10,6 +13,7 @@
 #include "user/user.h"
 #include "util/log.h"
 #include "util/time.h"
+#include "wz/field_info.h"
 #include "wz/quest_info.h"
 
 namespace lonems::server {
@@ -30,60 +34,60 @@ enum class QuestRequest : uint8_t {
 // CQuest::StartQuest 0xBEE7C0 sends 0 or -1 when no delivery item is used
 constexpr int32_t kNoDeliveryItem = 0;
 constexpr int32_t kNoDeliveryItemAutoComplete = -1;
-// CQuest::StartQuest 0xBEE7C0 tail: u16 x, u16 y, then the last u32
-constexpr size_t kTailWithPosition = 8;
-// CQuest::StartQuest 0xBEE7C0 tail for a no-position quest: the last u32
-constexpr size_t kTailWithoutPosition = 4;
+// PlanAct selection when no prop -1 reward was chosen
+constexpr int32_t kNoRewardSelection = -1;
 
-struct QuestActRequest {
-  uint16_t quest_id = 0;
-  int32_t npc_template_id = 0;
-  int32_t delivery_item_position = 0;
-  int16_t x = 0;
-  int16_t y = 0;
-  int32_t last_value = 0;
-};
-
-// CQuest::StartQuest 0xBEE7C0 modes 1 and 2. Some quests leave out x and y
-bool DecodeQuestActRequest(net::InPacket& packet, QuestActRequest& request) {
-  request.quest_id = packet.Decode2();
-  request.npc_template_id = static_cast<int32_t>(packet.Decode4());
-  request.delivery_item_position = static_cast<int32_t>(packet.Decode4());
-  if (packet.remaining() == kTailWithPosition) {
-    request.x = static_cast<int16_t>(packet.Decode2());
-    request.y = static_cast<int16_t>(packet.Decode2());
-  } else if (packet.remaining() != kTailWithoutPosition) {
-    return false;
-  }
-  request.last_value = static_cast<int32_t>(packet.Decode4());
-  return !packet.failed() && packet.remaining() == 0;
-}
+using net::packets::quest::QuestActRequest;
 
 const wz::QuestTemplate* FindQuest(const uint16_t quest_id) {
   return quest_id != 0 ? wz::QuestInfo::Get().GetQuest(quest_id) : nullptr;
 }
 
+// Act.img transferField warps after the act, to portalName when it has one
+void TransferAfterAct(ChannelServer& server, user::User& user,
+                      const user::QuestActOutcome& outcome) {
+  if (outcome.result != user::QuestActResult::kDone ||
+      outcome.transfer_field <= 0) {
+    return;
+  }
+  game::field::TransferTarget target;
+  target.field_id = outcome.transfer_field;
+  if (!outcome.portal_name.empty()) {
+    const wz::FieldTemplate* field =
+        wz::FieldInfo::Get().GetField(outcome.transfer_field);
+    const wz::Portal* portal = field != nullptr
+                                   ? field->GetPortalByName(outcome.portal_name)
+                                   : nullptr;
+    if (portal != nullptr) {
+      target.portal = static_cast<uint8_t>(portal->sn);
+    }
+  }
+  server.field_manager().TransferUser(user, target,
+                                      game::field::FieldClock::now());
+}
+
 // A WZ startscript / endscript runs first. Without one the act applies here
 void RunQuestAct(ChannelServer& server, user::User& user,
                  const wz::QuestTemplate& quest, const int32_t npc_template_id,
-                 const bool complete) {
+                 const int32_t selection, const bool complete) {
   if (StartQuestScript(
           server, user, npc_template_id, quest.quest_id(),
           complete ? QuestScriptPhase::kEnd : QuestScriptPhase::kStart)) {
     return;
   }
   const int64_t now = util::NowUnixMillis();
-  if (complete) {
-    user.CompleteQuest(quest, npc_template_id, now);
-  } else {
-    user.StartQuest(quest, npc_template_id, now);
-  }
+  const user::QuestRequest request{.npc_template_id = npc_template_id,
+                                   .selection = selection,
+                                   .force = false};
+  TransferAfterAct(server, user,
+                   complete ? user.CompleteQuest(quest, request, now)
+                            : user.StartQuest(quest, request, now));
 }
 
 void HandleQuestAct(ChannelServer& server, user::User& user,
                     const QuestRequest mode, net::InPacket& packet) {
   QuestActRequest request;
-  if (!DecodeQuestActRequest(packet, request)) {
+  if (!request.Decode(packet)) {
     return;
   }
   const wz::QuestTemplate* quest = FindQuest(request.quest_id);
@@ -97,8 +101,9 @@ void HandleQuestAct(ChannelServer& server, user::User& user,
     user.socket().SendPacket(net::packets::wvs_context::SetExclRequestSent());
     return;
   }
+  const bool complete = mode == QuestRequest::kCompleteQuest;
   RunQuestAct(server, user, *quest, request.npc_template_id,
-              mode == QuestRequest::kCompleteQuest);
+              complete ? request.last_value : kNoRewardSelection, complete);
 }
 
 // CQuest::StartQuest 0xBEE7C0 modes 4 and 5: u16 quest, u32 npc, u16 x, y
@@ -115,7 +120,7 @@ void HandleQuestScript(ChannelServer& server, user::User& user,
   if (quest == nullptr) {
     return;
   }
-  RunQuestAct(server, user, *quest, npc_template_id,
+  RunQuestAct(server, user, *quest, npc_template_id, kNoRewardSelection,
               mode == QuestRequest::kCompleteScript);
 }
 
@@ -152,7 +157,7 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserQuestRequest) {
       const uint16_t quest_id = packet.Decode2();
       const wz::QuestTemplate* quest = FindQuest(quest_id);
       if (!packet.failed() && packet.remaining() == 0 && quest != nullptr) {
-        client.ResignQuest(*quest);
+        std::ignore = client.ResignQuest(*quest);
       }
       return;
     }

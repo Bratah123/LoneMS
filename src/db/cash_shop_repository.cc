@@ -1,0 +1,403 @@
+#include "db/cash_shop_repository.h"
+
+#include <cstddef>
+#include <cstdint>
+#include <expected>
+#include <limits>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include "db/account_repository.h"
+#include "db/character_repository.h"
+#include "db/connection.h"
+#include "db/statements.h"
+#include "util/log.h"
+
+namespace lonems::db {
+
+namespace {
+
+// Never a MariaDB code: rolls a cash transaction back without a retry
+constexpr uint32_t kErrorCashRollback = 100;
+
+DbError CashRollback() {
+  return DbError{.code = kErrorCashRollback, .message = "cash rollback"};
+}
+
+bool IsCashRollback(const DbError& error) {
+  return error.code == kErrorCashRollback;
+}
+
+struct AccountCash {
+  CashBalance balance;
+  uint8_t trunk_slot_count = 0;
+  uint8_t character_slots = 0;
+  int32_t buy_char_count = 0;
+};
+
+Result<AccountCash> SelectAccountCash(Connection& connection,
+                                      const uint32_t account_id) {
+  auto rows = connection.statement(StatementId::kSelectCashShopAccount)
+                  .Query(account_id);
+  if (!rows) {
+    return std::unexpected(std::move(rows.error()));
+  }
+  AccountCash cash;
+  auto found = rows->Next(cash.balance.nx_credit, cash.balance.maple_point,
+                          cash.balance.reward_point, cash.balance.nx_prepaid,
+                          cash.trunk_slot_count, cash.character_slots,
+                          cash.buy_char_count);
+  if (!found) {
+    return std::unexpected(std::move(found.error()));
+  }
+  if (!*found) {
+    return std::unexpected(
+        DbError{.code = kErrorCashRollback, .message = "no such account"});
+  }
+  return cash;
+}
+
+struct PendingCharge {
+  int64_t charge_id = 0;
+  uint8_t currency = 0;
+  int32_t amount = 0;
+};
+
+// Inside a transaction: adds the pending charges to balance and marks them
+Status ApplyPendingCharges(Connection& connection, const uint32_t account_id,
+                           const int64_t now, CashBalance& balance) {
+  std::vector<PendingCharge> charges;
+  {
+    auto rows = connection.statement(StatementId::kSelectPendingCashCharges)
+                    .Query(account_id);
+    if (!rows) {
+      return std::unexpected(std::move(rows.error()));
+    }
+    PendingCharge charge;
+    while (true) {
+      auto found = rows->Next(charge.charge_id, charge.currency, charge.amount);
+      if (!found) {
+        return std::unexpected(std::move(found.error()));
+      }
+      if (!*found) {
+        break;
+      }
+      charges.push_back(charge);
+    }
+  }
+  if (charges.empty()) {
+    return {};
+  }
+  bool applied_any = false;
+  for (const PendingCharge& charge : charges) {
+    if (!IsCashCurrency(charge.currency)) {
+      util::LogError("[CashShop] Charge {} has unknown currency {}, skipped.",
+                     charge.charge_id, charge.currency);
+      continue;
+    }
+    int32_t& value =
+        BalanceOf(balance, static_cast<CashCurrency>(charge.currency));
+    const int64_t next = int64_t{value} + charge.amount;
+    if (next < 0 || next > std::numeric_limits<int32_t>::max()) {
+      util::LogError(
+          "[CashShop] Charge {} of {} would take account {} to {}, skipped.",
+          charge.charge_id, charge.amount, account_id, next);
+      continue;
+    }
+    value = static_cast<int32_t>(next);
+    if (auto status = connection.statement(StatementId::kMarkCashChargeApplied)
+                          .Execute(now, charge.charge_id);
+        !status) {
+      return status;
+    }
+    applied_any = true;
+  }
+  if (!applied_any) {
+    return {};
+  }
+  return connection.statement(StatementId::kUpdateAccountCashBalance)
+      .Execute(balance.nx_credit, balance.maple_point, balance.reward_point,
+               balance.nx_prepaid, account_id);
+}
+
+Result<int64_t> CountLocker(Connection& connection, const uint32_t account_id,
+                            const uint8_t world_id) {
+  auto rows = connection.statement(StatementId::kCountCashLockerItems)
+                  .Query(account_id, world_id);
+  if (!rows) {
+    return std::unexpected(std::move(rows.error()));
+  }
+  int64_t count = 0;
+  auto found = rows->Next(count);
+  if (!found) {
+    return std::unexpected(std::move(found.error()));
+  }
+  return count;
+}
+
+Result<bool> CharacterHasCashItem(Connection& connection,
+                                  const uint32_t character_id,
+                                  const int64_t cash_item_sn) {
+  auto rows = connection.statement(StatementId::kCountCharacterCashItems)
+                  .Query(character_id, cash_item_sn);
+  if (!rows) {
+    return std::unexpected(std::move(rows.error()));
+  }
+  int64_t count = 0;
+  auto found = rows->Next(count);
+  if (!found) {
+    return std::unexpected(std::move(found.error()));
+  }
+  return count > 0;
+}
+
+StatementId DebitStatement(const CashCurrency currency) {
+  switch (currency) {
+    case CashCurrency::kMaplePoint:
+      return StatementId::kUpdateAccountMaplePointIf;
+    case CashCurrency::kNxPrepaid:
+      return StatementId::kUpdateAccountNxPrepaidIf;
+    case CashCurrency::kNxCredit:
+    case CashCurrency::kRewardPoint:
+      break;
+  }
+  return StatementId::kUpdateAccountNxCreditIf;
+}
+
+Status InsertLockerRow(Connection& connection, const CashLockerRow& row) {
+  return connection.statement(StatementId::kInsertCashLockerItem)
+      .ExecuteTuple(row.Columns());
+}
+
+}  // namespace
+
+Result<CashBalance> ApplyCashCharges(Connection& connection,
+                                     const uint32_t account_id,
+                                     const int64_t now) {
+  return connection.Transaction([&] -> Result<CashBalance> {
+    auto cash = SelectAccountCash(connection, account_id);
+    if (!cash) {
+      return std::unexpected(std::move(cash.error()));
+    }
+    if (auto status =
+            ApplyPendingCharges(connection, account_id, now, cash->balance);
+        !status) {
+      return std::unexpected(std::move(status.error()));
+    }
+    return cash->balance;
+  });
+}
+
+Result<CashShopAccountRows> LoadCashShopAccount(Connection& connection,
+                                                const uint32_t account_id,
+                                                const uint8_t world_id,
+                                                const int64_t now) {
+  return connection.Transaction([&] -> Result<CashShopAccountRows> {
+    auto cash = SelectAccountCash(connection, account_id);
+    if (!cash) {
+      return std::unexpected(std::move(cash.error()));
+    }
+    if (auto status =
+            ApplyPendingCharges(connection, account_id, now, cash->balance);
+        !status) {
+      return std::unexpected(std::move(status.error()));
+    }
+    CashShopAccountRows result{.balance = cash->balance,
+                               .trunk_slot_count = cash->trunk_slot_count,
+                               .character_slots = cash->character_slots,
+                               .buy_char_count = cash->buy_char_count,
+                               .character_count = 0,
+                               .locker = {}};
+    auto count = CountCharacters(connection, account_id, world_id);
+    if (!count) {
+      return std::unexpected(std::move(count.error()));
+    }
+    result.character_count = *count;
+    auto rows = connection.statement(StatementId::kSelectCashLockerItems)
+                    .Query(account_id, world_id);
+    if (!rows) {
+      return std::unexpected(std::move(rows.error()));
+    }
+    while (true) {
+      CashLockerRow row;
+      auto found = rows->NextRow(row);
+      if (!found) {
+        return std::unexpected(std::move(found.error()));
+      }
+      if (!*found) {
+        break;
+      }
+      result.locker.push_back(row);
+    }
+    return result;
+  });
+}
+
+Status InsertCashCharge(Connection& connection, const CashCharge& charge,
+                        const int64_t now) {
+  auto inserted =
+      connection.statement(StatementId::kInsertCashCharge)
+          .Execute(charge.account_id, static_cast<uint8_t>(charge.currency),
+                   charge.amount,
+                   charge.source.substr(0, kCashChargeSourceLength),
+                   charge.request_id, now);
+  if (!inserted && inserted.error().IsDuplicateKey()) {
+    return {};
+  }
+  return inserted;
+}
+
+Result<CashBalance> ChargeCash(Connection& connection, const CashCharge& charge,
+                               const int64_t now) {
+  return connection.Transaction([&] -> Result<CashBalance> {
+    auto cash = SelectAccountCash(connection, charge.account_id);
+    if (!cash) {
+      return std::unexpected(std::move(cash.error()));
+    }
+    if (auto status = InsertCashCharge(connection, charge, now); !status) {
+      return std::unexpected(std::move(status.error()));
+    }
+    if (auto status = ApplyPendingCharges(connection, charge.account_id, now,
+                                          cash->balance);
+        !status) {
+      return std::unexpected(std::move(status.error()));
+    }
+    return cash->balance;
+  });
+}
+
+Result<BuyCashItemOutcome> BuyCashItem(Connection& connection,
+                                       const CashPurchaseRow& purchase,
+                                       const CashLockerRow& locker_row,
+                                       const size_t locker_max) {
+  BuyCashItemOutcome outcome = BuyCashItemOutcome::kCommitted;
+  auto result = connection.Transaction([&] -> Status {
+    const int32_t balance_after = purchase.balance_before - purchase.price;
+    if (auto inserted =
+            connection.statement(StatementId::kInsertCashPurchase)
+                .Execute(purchase.purchase_sn, purchase.account_id,
+                         purchase.character_id, purchase.gift_to_account,
+                         purchase.commodity_sn,
+                         static_cast<uint8_t>(purchase.currency),
+                         purchase.price, balance_after, purchase.created_at);
+        !inserted) {
+      if (inserted.error().IsDuplicateKey()) {
+        outcome = BuyCashItemOutcome::kAlreadyCommitted;
+        return {};
+      }
+      return inserted;
+    }
+    Statement& debit = connection.statement(DebitStatement(purchase.currency));
+    if (auto status = debit.Execute(balance_after, purchase.account_id,
+                                    purchase.balance_before);
+        !status) {
+      return status;
+    }
+    if (debit.affected_rows() != 1) {
+      outcome = BuyCashItemOutcome::kBalanceChanged;
+      return std::unexpected(CashRollback());
+    }
+    auto count =
+        CountLocker(connection, locker_row.account_id, locker_row.world_id);
+    if (!count) {
+      return std::unexpected(std::move(count.error()));
+    }
+    if (std::cmp_greater_equal(*count, locker_max)) {
+      outcome = BuyCashItemOutcome::kLockerFull;
+      return std::unexpected(CashRollback());
+    }
+    return InsertLockerRow(connection, locker_row);
+  });
+  if (!result && !IsCashRollback(result.error())) {
+    return std::unexpected(std::move(result.error()));
+  }
+  return outcome;
+}
+
+Result<CashMoveOutcome> MoveLockerToCharacter(Connection& connection,
+                                              const uint32_t account_id,
+                                              const int64_t cash_item_sn,
+                                              const CharacterRows& rows) {
+  CashMoveOutcome outcome = CashMoveOutcome::kMoved;
+  auto result = connection.Transaction([&] -> Status {
+    Statement& remove =
+        connection.statement(StatementId::kDeleteCashLockerItem);
+    if (auto status = remove.Execute(cash_item_sn, account_id); !status) {
+      return status;
+    }
+    if (remove.affected_rows() != 1) {
+      auto has =
+          CharacterHasCashItem(connection, rows.character.id, cash_item_sn);
+      if (!has) {
+        return std::unexpected(std::move(has.error()));
+      }
+      outcome =
+          *has ? CashMoveOutcome::kAlreadyMoved : CashMoveOutcome::kMissing;
+      return std::unexpected(CashRollback());
+    }
+    auto saved = SaveCharacter(connection, rows);
+    if (!saved) {
+      return std::unexpected(std::move(saved.error()));
+    }
+    if (!*saved) {
+      outcome = CashMoveOutcome::kMissing;
+      return std::unexpected(CashRollback());
+    }
+    return {};
+  });
+  if (!result && !IsCashRollback(result.error())) {
+    return std::unexpected(std::move(result.error()));
+  }
+  return outcome;
+}
+
+Result<CashMoveOutcome> MoveCharacterToLocker(Connection& connection,
+                                              const CashLockerRow& locker_row,
+                                              const CharacterRows& rows) {
+  CashMoveOutcome outcome = CashMoveOutcome::kMoved;
+  auto result = connection.Transaction([&] -> Status {
+    if (auto inserted = InsertLockerRow(connection, locker_row); !inserted) {
+      if (inserted.error().IsDuplicateKey()) {
+        outcome = CashMoveOutcome::kAlreadyMoved;
+        return std::unexpected(CashRollback());
+      }
+      return inserted;
+    }
+    auto saved = SaveCharacter(connection, rows);
+    if (!saved) {
+      return std::unexpected(std::move(saved.error()));
+    }
+    if (!*saved) {
+      outcome = CashMoveOutcome::kMissing;
+      return std::unexpected(CashRollback());
+    }
+    return {};
+  });
+  if (!result && !IsCashRollback(result.error())) {
+    return std::unexpected(std::move(result.error()));
+  }
+  return outcome;
+}
+
+Result<std::optional<CharacterAccount>> FindCharacterAccountByName(
+    Connection& connection, const std::string_view name) {
+  auto rows = connection.statement(StatementId::kSelectCharacterAccountByName)
+                  .Query(name);
+  if (!rows) {
+    return std::unexpected(std::move(rows.error()));
+  }
+  CharacterAccount found_account;
+  auto found = rows->Next(found_account.character_id, found_account.account_id);
+  if (!found) {
+    return std::unexpected(std::move(found.error()));
+  }
+  if (!*found) {
+    return std::nullopt;
+  }
+  return found_account;
+}
+
+}  // namespace lonems::db
