@@ -152,7 +152,7 @@ struct ItemPotSlot {
   void Decode(net::InPacket& packet);
 };
 
-// mSkillCooltime: ZMap<long, long>. The unit of remain is not traced
+// mSkillCooltime: remain in seconds, minutes for 10001075 (0xCF6E09)
 struct SkillCooltime {
   int32_t skill_id = 0;
   int32_t remain = 0;

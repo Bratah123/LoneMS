@@ -2,6 +2,7 @@
 #define LONEMS_SERVER_CASH_SHOP_CASH_SHOP_SERVER_H_
 
 #include <asio/io_context.hpp>
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <optional>
@@ -32,6 +33,8 @@ struct CashShopSession {
   bool loaded = false;
   // A CP 821 waits for the database. The client sends one at a time
   bool request_pending = false;
+  // A locker move whose transaction saves the character, so leaving must not
+  bool move_in_flight = false;
   // CP 85 or a close that came while a request was pending, run after it
   bool leave_requested = false;
   std::shared_ptr<user::User> closing;
@@ -53,8 +56,8 @@ class CashShopServer : public net::PacketHandler {
 
   void Start();
   void StopNetwork();
-  // Saves and releases every user on the game context
-  void Shutdown();
+  // Saves and releases every user on the game context, returns how many
+  size_t Shutdown();
 
   void OnConnect(net::ClientSocket& socket) override;
   void OnPacket(net::ClientSocket& socket, net::InPacket& packet) override;

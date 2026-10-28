@@ -33,6 +33,8 @@
 #include <psapi.h>
 #endif
 
+#include "util/numeric.h"
+
 namespace lonems::util {
 namespace {
 
@@ -48,7 +50,6 @@ constexpr std::string_view kPreviousLogFileName = "LoneMS.previous.log";
 constexpr std::string_view kRotatedLogFileName = "LoneMS.rotated.log";
 // Bounds the disk a busy server's packet log can take
 constexpr uint64_t kMaxLogFileBytes = uint64_t{1} << 30U;
-constexpr double kBytesPerMiB = 1024.0 * 1024.0;
 
 struct MemoryUsage {
   uint64_t private_bytes = 0;
@@ -275,10 +276,9 @@ class AsyncLogger {
         const MemoryUsage usage = ReadMemoryUsage();
         file_batch += FormatLine(
             LogLevel::kDebug,
-            std::format(
-                "Memory: {:.1f} MiB private, {:.1f} MiB resident.",
-                static_cast<double>(usage.private_bytes) / kBytesPerMiB,
-                static_cast<double>(usage.resident_bytes) / kBytesPerMiB),
+            std::format("Memory: {:.1f} MiB private, {:.1f} MiB resident.",
+                        BytesToMiB(usage.private_bytes),
+                        BytesToMiB(usage.resident_bytes)),
             false);
       }
       WriteAndFlush(stdout, console_batch);
@@ -365,12 +365,29 @@ void OnTerminate() {
 }
 
 #ifdef _WIN32
+// The module offset plus the PE ImageBase is what addr2line takes, ASLR or not
 LONG WINAPI OnUnhandledException(EXCEPTION_POINTERS* info) {
   std::array<char, kCrashLineCapacity> buffer{};
   const EXCEPTION_RECORD& record = *info->ExceptionRecord;
+  std::array<char, MAX_PATH> module_path{};
+  std::string_view module_name = "unknown module";
+  uintptr_t offset = reinterpret_cast<uintptr_t>(record.ExceptionAddress);
+  HMODULE module = nullptr;
+  if (GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+                             GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                         static_cast<LPCSTR>(record.ExceptionAddress),
+                         &module) != 0) {
+    const DWORD length = GetModuleFileNameA(
+        module, module_path.data(), static_cast<DWORD>(module_path.size()));
+    const std::string_view path(module_path.data(), length);
+    module_name = path.substr(path.find_last_of("\\/") + 1);
+    offset -= reinterpret_cast<uintptr_t>(module);
+  }
   Logger().FlushForCrash(FormatCrashLine(
-      buffer, "[ERROR] Fatal: unhandled exception 0x{:08X} at {}.\n",
-      static_cast<uint32_t>(record.ExceptionCode), record.ExceptionAddress));
+      buffer,
+      "[ERROR] Fatal: unhandled exception 0x{:08X} at {} ({}+0x{:X}).\n",
+      static_cast<uint32_t>(record.ExceptionCode), record.ExceptionAddress,
+      module_name, offset));
   return EXCEPTION_CONTINUE_SEARCH;
 }
 #else

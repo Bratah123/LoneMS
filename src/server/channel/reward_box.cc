@@ -1,6 +1,10 @@
 #include "server/channel/reward_box.h"
 
+#include <asio/any_io_executor.hpp>
+#include <asio/post.hpp>
 #include <cstdint>
+#include <expected>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <span>
@@ -11,6 +15,7 @@
 
 #include "db/reward_box_repository.h"
 #include "game/character/character_data.h"
+#include "game/character/character_stat.h"
 #include "game/constants/level_constants.h"
 #include "game/constants/reward_box_constants.h"
 #include "game/item/item.h"
@@ -33,13 +38,10 @@ using game::reward_box::RewardBoxType;
 using game::reward_box::RewardFailReason;
 namespace packets = net::packets::wvs_context;
 
-db::RewardBoxRow ToRow(const RewardBoxItem& item, const uint32_t account_id,
-                       const uint8_t world_id) {
+db::RewardBoxRow ToRow(const RewardBoxItem& item, const uint32_t character_id) {
   db::RewardBoxRow row;
   row.sn = item.sn;
-  row.account_id = account_id;
-  row.world_id = world_id;
-  row.character_id = item.character_id;
+  row.character_id = character_id;
   row.type = static_cast<uint8_t>(item.type);
   row.item_id = item.item_id;
   row.item_count = item.count;
@@ -67,16 +69,11 @@ std::optional<RewardBoxItem> FromRow(const db::RewardBoxRow& row) {
   item.meso = row.meso;
   item.exp = row.exp;
   item.description = row.description.view();
-  item.character_id = row.character_id;
   return item;
 }
 
 bool CanReceive(const user::User& user) {
   return user.state() == user::UserState::kInField;
-}
-
-uint8_t WorldOf(const user::User& user) {
-  return user.character_data().world_id();
 }
 
 // A claim saves at once, so a crash never keeps the grant without the delete
@@ -92,7 +89,7 @@ void SaveNow(ChannelServer& server, user::User& user) {
 }
 
 void Restore(ChannelServer& server, const db::RewardBoxRow& row) {
-  server.database().Run(row.account_id, [row](db::Connection& connection) {
+  server.database().Run(row.character_id, [row](db::Connection& connection) {
     return db::RestoreRewardBoxItem(connection, row);
   });
 }
@@ -115,8 +112,13 @@ std::optional<RewardFailReason> CheckGrant(const user::User& user,
       }
       return std::nullopt;
     }
-    case RewardBoxType::kMaplePoint:
     case RewardBoxType::kExp:
+      if (user.character_data().character_stat().level >=
+          game::character::kMaxLevel) {
+        return RewardFailReason::kFailed;
+      }
+      return std::nullopt;
+    case RewardBoxType::kMaplePoint:
       return std::nullopt;
     case RewardBoxType::kCashItem:
       return RewardFailReason::kFailed;
@@ -179,6 +181,7 @@ void FinishClaim(ChannelServer& server, user::User& user,
 void Claim(ChannelServer& server, user::User& user, const uint32_t sn) {
   game::reward_box::RewardBox& reward_box = user.mutable_reward_box();
   if (reward_box.pending_claim()) {
+    user.socket().SendPacket(packets::RewardRetry());
     return;
   }
   const RewardBoxItem* found = reward_box.Find(sn);
@@ -199,18 +202,22 @@ void Claim(ChannelServer& server, user::User& user, const uint32_t sn) {
     return;
   }
   RewardBoxItem item = *found;
-  const db::RewardBoxRow row = ToRow(item, user.account_id(), WorldOf(user));
+  const db::RewardBoxRow row = ToRow(item, user.character_id());
   reward_box.set_pending_claim(sn);
   server.database().Run(
-      user.account_id(), server.game_context().get_executor(),
-      [row, now](db::Connection& connection) {
-        return db::ClaimRewardBoxItem(connection, row, now);
+      row.character_id, server.game_context().get_executor(),
+      [row, account_id = user.account_id(), now,
+       attempt =
+           db::RewardBoxWriteAttempt{}](db::Connection& connection) mutable {
+        return db::ClaimRewardBoxItem(connection, row, account_id, now,
+                                      attempt);
       },
       [&server, weak = user.weak_from_this(), item = std::move(item),
        row](db::Result<bool> claimed) {
         const std::shared_ptr<user::User> locked = weak.lock();
         if (locked == nullptr || !CanReceive(*locked)) {
-          if (claimed && *claimed) {
+          // A Maple Point claim's charge is already saved, so it stays claimed
+          if (claimed && *claimed && item.type != RewardBoxType::kMaplePoint) {
             Restore(server, row);
           }
           return;
@@ -238,9 +245,15 @@ std::optional<std::string_view> CheckAmount(const RewardBoxItem& item,
 }  // namespace
 
 std::optional<std::string_view> CheckRewardBoxItem(const RewardBoxItem& item) {
-  if (item.description.size() >
-      game::constants::kMaxRewardBoxDescriptionLength) {
+  if (item.description.size() > db::kRewardBoxDescriptionLength) {
     return "the description is too long";
+  }
+  if (item.date_start < 0 || item.date_end < 0) {
+    return "a date is before 1970";
+  }
+  // CUIRewardBox_DrawEntry 0x11B8050 cannot draw a start or an end alone
+  if ((item.date_start == 0) != (item.date_end == 0)) {
+    return "it needs both a start and an end, or neither";
   }
   if (item.date_end != 0 && item.date_end <= item.date_start) {
     return "it ends before it starts";
@@ -274,15 +287,14 @@ std::optional<std::string_view> CheckRewardBoxItem(const RewardBoxItem& item) {
 }
 
 void LoadRewardBox(ChannelServer& server, user::User& user) {
-  const uint32_t account_id = user.account_id();
-  const uint8_t world_id = WorldOf(user);
   const uint32_t character_id = user.character_id();
   const int64_t now = util::NowUnixMillis();
+  // Keyed by character like every reward box write, so they run in order
   server.database().Run(
-      account_id, server.game_context().get_executor(),
+      character_id, server.game_context().get_executor(),
       [=](db::Connection& connection) {
         return db::LoadRewardBox(
-            connection, account_id, world_id, character_id, now,
+            connection, character_id, now,
             static_cast<uint32_t>(game::constants::kMaxRewardBoxItems));
       },
       [&server, weak = user.weak_from_this()](
@@ -301,6 +313,9 @@ void LoadRewardBox(ChannelServer& server, user::User& user) {
           for (const db::RewardBoxRow& row : *rows) {
             if (std::optional<RewardBoxItem> item = FromRow(row)) {
               items.push_back(std::move(*item));
+            } else {
+              util::LogWarn("[{}] Reward box {} has unknown type {}.",
+                            server.name(), row.sn, row.type);
             }
           }
           user.mutable_reward_box().Set(std::move(items));
@@ -313,11 +328,12 @@ void LoadRewardBox(ChannelServer& server, user::User& user) {
 
 void GiveRewardBox(ChannelServer& server, user::User& user,
                    RewardBoxItem item) {
-  const db::RewardBoxRow row = ToRow(item, user.account_id(), WorldOf(user));
+  const db::RewardBoxRow row = ToRow(item, user.character_id());
   server.database().Run(
-      user.account_id(), server.game_context().get_executor(),
-      [row](db::Connection& connection) {
-        return db::InsertRewardBoxItem(connection, row);
+      row.character_id, server.game_context().get_executor(),
+      [row, attempt = db::RewardBoxWriteAttempt{}](
+          db::Connection& connection) mutable {
+        return db::InsertRewardBoxItem(connection, row, attempt);
       },
       [&server, weak = user.weak_from_this(),
        item = std::move(item)](db::Result<uint32_t> sn) mutable {
@@ -331,11 +347,52 @@ void GiveRewardBox(ChannelServer& server, user::User& user,
             return;
           }
           item.sn = *sn;
-          if (item.date_start <= util::NowUnixMillis() &&
+          const int64_t now = util::NowUnixMillis();
+          if (item.date_start <= now && !item.IsExpired(now) &&
               user.mutable_reward_box().Add(std::move(item))) {
             user.socket().SendPacket(packets::RewardBoxList(user.reward_box()));
           }
         });
+      });
+}
+
+std::optional<std::string_view> ChannelRewardBoxGiver::Give(
+    user::User& user, RewardBoxItem item) {
+  if (const std::optional<std::string_view> error = CheckRewardBoxItem(item);
+      error) {
+    return error;
+  }
+  GiveRewardBox(server_, user, std::move(item));
+  return std::nullopt;
+}
+
+void StoreRewardBox(db::Database& database, const uint32_t character_id,
+                    const RewardBoxItem& item,
+                    const asio::any_io_executor& reply_to,
+                    RewardBoxStored done) {
+  if (const std::optional<std::string_view> error = CheckRewardBoxItem(item);
+      error) {
+    asio::post(reply_to, [done = std::move(done), error] { done(error); });
+    return;
+  }
+  database.Run(
+      character_id, reply_to,
+      [row = ToRow(item, character_id), attempt = db::RewardBoxWriteAttempt{}](
+          db::Connection& connection) mutable {
+        return db::InsertRewardBoxItem(connection, row, attempt);
+      },
+      [character_id, done = std::move(done)](const db::Result<uint32_t>& sn) {
+        if (sn) {
+          done(std::nullopt);
+        } else if (sn.error().IsNoReferencedRow()) {
+          util::LogWarn("[RewardBox] Character {} does not exist, not stored.",
+                        character_id);
+          done("the character does not exist");
+        } else {
+          util::LogError("[RewardBox] Storing a reward for {} failed: {}",
+                         character_id, sn.error().message);
+          done("the database write failed");
+        }
       });
 }
 

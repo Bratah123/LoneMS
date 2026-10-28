@@ -21,6 +21,7 @@
 #include "game/item/item.h"
 #include "game/item/item_slot.h"
 #include "net/packet.h"
+#include "util/ascii.h"
 #include "util/fixed_string.h"
 #include "wz/game_data.h"
 #include "wz/item_info.h"
@@ -35,6 +36,7 @@ constexpr int16_t kSubJobDualBlade = 1;
 constexpr int16_t kSubJobCannoneer = 2;
 constexpr int16_t kSubJobJett = 10;
 constexpr int16_t kSubJobNone = 0;
+
 // sub_9D6420: race 8 reads MakeCharInfo/000_1, the others %03d of the job
 constexpr std::string_view kDualBladeMakeCharKey = "000_1";
 constexpr std::string_view kMaleSelection = "male";
@@ -45,13 +47,16 @@ constexpr std::array<Race, 12> kSkinInSecondListRaces = {
     Race::kResistance, Race::kNormal,   Race::kCygnus, Race::kPhantom,
     Race::kDual,       Race::kLuminous, Race::kKaiser, Race::kAngelicBurster,
     Race::kCannon,     Race::kZero,     Race::kHidden, Race::kBeastTamer};
+
 // ...and a hair colour (hair = value + 10 * (hair / 10)) for these
 constexpr std::array<Race, 4> kHairColourInSecondListRaces = {
     Race::kMichael, Race::kXenon, Race::kHayato, Race::kKanna};
+
 // sub_9CE030: a small value in list 3 is a skin for these races
 constexpr std::array<Race, 8> kSkinInThirdListRaces = {
     Race::kResistance, Race::kNormal, Race::kAran,   Race::kEvan,
     Race::kMichael,    Race::kXenon,  Race::kHayato, Race::kKanna};
+
 constexpr size_t kSecondList = 2;
 constexpr size_t kThirdList = 3;
 constexpr int32_t kItemCategoryDivisor = 10000;
@@ -173,14 +178,6 @@ std::optional<size_t> ParseIndex(const std::string_view name) {
   return value;
 }
 
-std::string Lowercase(const std::string_view text) {
-  std::string lower(text);
-  std::ranges::transform(lower, lower.begin(), [](char c) {
-    return static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-  });
-  return lower;
-}
-
 wz::WzProperty EtcImage(const std::string_view image) {
   const wz::WzPackage* etc_wz = wz::GameData::Get().package("Etc.wz");
   return etc_wz != nullptr ? etc_wz->root()[image] : wz::WzProperty();
@@ -188,11 +185,10 @@ wz::WzProperty EtcImage(const std::string_view image) {
 
 // Etc/ForbiddenName.img, read by CCurseProcess::LoadForbiddenName
 bool IsForbiddenName(const std::string_view name) {
-  const std::string lower = Lowercase(name);
   const wz::WzProperty words = EtcImage("ForbiddenName.img");
   for (uint32_t index = 0; index < words.child_count(); ++index) {
-    const std::string_view text = words.child(index).GetString();
-    if (!text.empty() && lower.contains(Lowercase(text))) {
+    const std::string_view word = words.child(index).GetString();
+    if (!word.empty() && util::ContainsIgnoreCase(name, word)) {
       return true;
     }
   }
@@ -200,7 +196,7 @@ bool IsForbiddenName(const std::string_view name) {
 }
 
 // The lists of one MakeCharInfo/<key>/<gender>, by their numeric names
-size_t CategoryCount(wz::WzProperty selection) {
+size_t CategoryCount(const wz::WzProperty selection) {
   size_t count = 0;
   for (const wz::WzProperty category : selection) {
     if (const std::optional<size_t> index = ParseIndex(category.name())) {
@@ -211,7 +207,7 @@ size_t CategoryCount(wz::WzProperty selection) {
 }
 
 // A hair list also allows every colour under its "color" node
-bool CategoryAllows(wz::WzProperty selection, const size_t index,
+bool CategoryAllows(const wz::WzProperty selection, const size_t index,
                     const int32_t value) {
   for (const wz::WzProperty entry : selection[std::format("{}", index)]) {
     if (entry.name() == kMakeCharInfoHairColours) {

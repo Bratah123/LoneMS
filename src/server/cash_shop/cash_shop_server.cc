@@ -125,8 +125,8 @@ void CashShopServer::Start() {
 
 void CashShopServer::StopNetwork() { tcp_server_.Stop(); }
 
-void CashShopServer::Shutdown() {
-  std::promise<void> done;
+size_t CashShopServer::Shutdown() {
+  std::promise<size_t> done;
   asio::post(game_context_, [this, &done] {
     stopped_ = true;
     std::vector<std::shared_ptr<net::ClientSocket>> sockets;
@@ -146,15 +146,17 @@ void CashShopServer::Shutdown() {
       }
       socket->Close();
     }
+    size_t closed = sockets.size();
     for (auto& [character_id, session] : sessions_by_character_) {
       if (session.closing != nullptr) {
         LeaveGame(*session.closing);
+        ++closed;
       }
     }
     sessions_by_character_.clear();
-    done.set_value();
+    done.set_value(closed);
   });
-  done.get_future().wait();
+  return done.get_future().get();
 }
 
 std::optional<MigrationTarget> CashShopServer::migration_target(
@@ -223,7 +225,8 @@ void CashShopServer::EnterCashShop(
   const bool carries_unsaved = ticket.carries_unsaved;
   auto user = std::make_shared<user::User>(
       socket, ticket.session, std::move(load->account),
-      std::move(load->character), load->key_mapped);
+      std::move(load->character), load->key_mapped,
+      std::move(load->temporary_stats));
   user->set_client_identity(ticket.identity);
   user->set_item_sn_allocator(item_sn_allocator_.get());
   user->set_state(user::UserState::kInCashShop);
@@ -364,7 +367,8 @@ bool CashShopServer::SendBack(user::User& user) {
   ticket.issuer_connected = true;
   ticket.load = CharacterLoad{.character = user.ReleaseCharacterData(),
                               .key_mapped = user.key_mapped(),
-                              .account = user.account()};
+                              .account = user.account(),
+                              .temporary_stats = user.TakeTemporaryStats()};
   user.set_state(user::UserState::kMigrated);
   sessions_by_character_.erase(user.character_id());
   if (!migrations_.Issue(ticket)) {
@@ -395,7 +399,8 @@ void CashShopServer::LeaveGame(user::User& user) {
       user.state() == user::UserState::kDetached) {
     return;
   }
-  if (user.dirty()) {
+  const CashShopSession* session = FindSession(user);
+  if (user.dirty() && (session == nullptr || !session->move_in_flight)) {
     const uint64_t save_seq = user.mutable_character_data().TakeSaveSeq();
     user::SaveCharacter(database_, user::CharacterSnapshot{
                                        .character = user.ReleaseCharacterData(),
@@ -428,6 +433,7 @@ void CashShopServer::OnClose(net::ClientSocket& socket) {
 
 void CashShopServer::FinishRequest(user::User& user, CashShopSession& session) {
   session.request_pending = false;
+  session.move_in_flight = false;
   if (!session.leave_requested) {
     return;
   }
@@ -636,6 +642,7 @@ void CashShopServer::MoveLtoS(user::User& user,
   CashLockerItem moved = std::move(*found);
   session->locker.erase(found);
   session->request_pending = true;
+  session->move_in_flight = true;
   const uint32_t account_id = user.account_id();
   const int64_t cash_item_sn = moved.cash_item_sn;
   database_.Run(
@@ -724,6 +731,7 @@ void CashShopServer::MoveStoL(user::User& user,
     return;
   }
   session->request_pending = true;
+  session->move_in_flight = true;
   database_.Run(
       user.character_id(), game_context_.get_executor(),
       [locker_row = *row,

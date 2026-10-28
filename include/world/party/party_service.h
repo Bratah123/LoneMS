@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -60,6 +61,9 @@ struct PartyDelivery {
   std::shared_ptr<const net::OutPacket> packet;
   std::array<uint32_t, kMaxPartyMembers - 1> hp_peers{};
   uint8_t hp_peer_count = 0;
+  // The character's party slots after a membership change, party id 0
+  // when it left
+  std::optional<PartyMembers> members;
 };
 
 // A channel's inbox. Post may be called from the party service's thread
@@ -147,6 +151,8 @@ class PartyService {
   void Broadcast(const Party& party, net::OutPacket packet,
                  uint32_t also_to = 0);
   void ExchangeHp(const Party& party, uint32_t character_id);
+  void SendMembers(uint32_t character_id, const PartyMembers& members);
+  void SyncMembers(const Party& party);
   void Deliver(PartyDelivery delivery);
 
   Party& NewParty(const PartyCharacter& leader, bool appliable,

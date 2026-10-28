@@ -1,0 +1,69 @@
+#ifndef LONEMS_GAME_CONSTANTS_COMBAT_CONSTANTS_H_
+#define LONEMS_GAME_CONSTANTS_COMBAT_CONSTANTS_H_
+
+#include <chrono>
+#include <cstddef>
+#include <cstdint>
+
+namespace lonems::game::constants {
+
+// Weapon attack a character with no PAD or MAD on its equips still hits with
+inline constexpr int32_t kProvisionalBareHandAttack = 20;
+
+// Covers the weapon, critical, boss, element and final damage multipliers
+inline constexpr int64_t kProvisionalDamageHeadroom = 10;
+
+// A Demon Avenger's max HP counts as this many points of its primary stat
+inline constexpr int64_t kDavengerHpPerStatNumerator = 2;
+inline constexpr int64_t kDavengerHpPerStatDenominator = 7;
+
+// A damage line is an i32 on the wire
+inline constexpr int64_t kMaxDamageLine = 2'147'483'647;
+
+// Headroom over a mob attack's damage key for the client's random spread
+inline constexpr int64_t kMobDamageHeadroom = 2;
+// A mob with no attack damage key still hurts at least this much per level
+inline constexpr int64_t kMobDamagePerLevel = 30;
+
+// A target farther than this plus the skill's range is out of reach
+inline constexpr int32_t kAttackRangeX = 800;
+inline constexpr int32_t kAttackRangeY = 400;
+
+// A mob farther than this from the user cannot have hit it
+inline constexpr int32_t kHitRangeX = 1000;
+inline constexpr int32_t kHitRangeY = 500;
+
+// One mob remembers at most this many attackers for the EXP share
+inline constexpr size_t kMaxDamageLogEntries = 32;
+
+// A keydown attack packet arrives at most this often during a hold
+inline constexpr std::chrono::milliseconds kMinKeydownAttackInterval{90};
+// A hold with no attack or end request for this long is over
+inline constexpr std::chrono::seconds kKeydownHoldTimeout{30};
+
+// HP a character has after the death return to town
+inline constexpr int32_t kDeathReturnHp = 50;
+// Percent of the EXP its level needs that a character loses on death
+inline constexpr int64_t kDeathExpLossPercent = 10;
+
+// Remote packets relayed for one user at once, then at the rate below
+inline constexpr int32_t kRemoteRelayBurst = 10;
+inline constexpr int32_t kRemoteRelaysPerSecond = 20;
+
+// How far a damage resync search looks behind and ahead, in 11-draw blocks
+inline constexpr size_t kDamageReplayBehindBlocks = 32;
+inline constexpr size_t kDamageReplayAheadBlocks = 64;
+// Positions one search keeps for the next attack to confirm
+inline constexpr size_t kMaxDamageReplayCandidates = 16;
+// A user's stream is searched at most this often
+inline constexpr std::chrono::milliseconds kDamageReplaySearchInterval{500};
+// Mismatched attacks in a row after which the stream counts as lost
+inline constexpr int32_t kDamageReplayLostAfter = 4;
+// Matches in a row a lost stream needs before its lines are trusted again
+inline constexpr int32_t kDamageReplayConfirmations = 2;
+// A user's damage replay logs at most one line this often
+inline constexpr std::chrono::seconds kDamageReplayLogInterval{1};
+
+}  // namespace lonems::game::constants
+
+#endif  // LONEMS_GAME_CONSTANTS_COMBAT_CONSTANTS_H_

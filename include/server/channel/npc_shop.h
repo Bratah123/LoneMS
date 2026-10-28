@@ -18,10 +18,10 @@ class ChannelServer;
                                int32_t npc_template_id,
                                std::optional<int32_t> shop_id);
 
-// CP 134: an NPC with no script whose template has a shop opens it
+// CP 134 and CP 710 (no npc object): an NPC with no script opens its shop
 [[nodiscard]] bool TryOpenShopForNpc(ChannelServer& server, user::User& user,
                                      int32_t npc_template_id,
-                                     uint32_t npc_object_id);
+                                     std::optional<uint32_t> npc_object_id);
 
 }  // namespace lonems::server
 

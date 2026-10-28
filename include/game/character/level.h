@@ -13,12 +13,24 @@ inline constexpr int64_t kNoNextLevelExp = -1;
 
 // NEXTLEVEL::NEXTLEVEL 0xD00A10 through get_next_level_exp 0xD02F90
 [[nodiscard]] int64_t GetNextLevelExp(int32_t level);
+// The EXP a death takes at this level, 0 at the max level
+[[nodiscard]] int64_t GetDeathExpLoss(int32_t level);
 
 // is_no_mana_job 0xD01200
 [[nodiscard]] bool IsNoManaJob(int32_t job);
 
 // CanIncMHPorMMP 0x12C9870: AP into max HP or MP from level 20
 [[nodiscard]] bool CanIncMhpOrMmp(int32_t job, int32_t level);
+
+// CUIStat::Draw 0x12D2820 covers the AP buttons of a beginner up to this level
+inline constexpr int32_t kAutoApMaxLevel = 10;
+
+enum class BeginnerApRule : uint8_t { kNone, kStrThenDex, kLowestMainStat };
+
+// CUIStat::AutoApUp 0x12CB6D0 spends STR then DEX and skips the other jobs
+[[nodiscard]] BeginnerApRule GetBeginnerApRule(int32_t job, int32_t level);
+// The cs flags of the stats kLowestMainStat spends AP on, 0 for none
+[[nodiscard]] uint64_t GetBeginnerMainStats(int32_t job);
 
 // What one level up adds. Server data, not in the client
 struct LevelUpGain {

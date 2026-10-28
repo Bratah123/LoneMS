@@ -15,7 +15,7 @@ CREATE TABLE schema_version (
   CONSTRAINT schema_version_single_row CHECK (id = 1)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
-INSERT INTO schema_version (id, version) VALUES (1, 17);
+INSERT INTO schema_version (id, version) VALUES (1, 18);
 
 CREATE TABLE accounts (
   id INT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -912,9 +912,7 @@ CREATE TABLE cash_charges (
 
 CREATE TABLE reward_box_items (
   sn INT UNSIGNED NOT NULL AUTO_INCREMENT,
-  account_id INT UNSIGNED NOT NULL,
-  world_id TINYINT UNSIGNED NOT NULL,
-  character_id INT UNSIGNED NOT NULL DEFAULT 0,
+  character_id INT UNSIGNED NOT NULL,
   type TINYINT UNSIGNED NOT NULL,
   item_id INT NOT NULL DEFAULT 0,
   item_count INT NOT NULL DEFAULT 0,
@@ -925,6 +923,6 @@ CREATE TABLE reward_box_items (
   date_end BIGINT NOT NULL DEFAULT 0,
   description VARCHAR(255) NOT NULL DEFAULT '',
   PRIMARY KEY (sn),
-  KEY reward_box_items_account (account_id, world_id),
-  CONSTRAINT reward_box_items_owner FOREIGN KEY (account_id) REFERENCES accounts (id) ON DELETE CASCADE
+  KEY reward_box_items_character (character_id, sn),
+  CONSTRAINT reward_box_items_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;

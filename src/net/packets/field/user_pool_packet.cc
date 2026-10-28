@@ -243,7 +243,7 @@ OutPacket UserEnterField(const ::lonems::user::User& user,
   packet.Encode4(
       static_cast<uint32_t>(character.ex().farm_user_info.farm_level));
   packet.Encode4(static_cast<uint32_t>(remote.name_tag_mark));
-  user.secondary_stat().EncodeForRemote(packet);
+  user.secondary_stat().EncodeForRemote(packet, user.temporary_stats());
   packet.Encode2(static_cast<uint16_t>(stat.job));
   packet.Encode2(static_cast<uint16_t>(stat.sub_job));
   packet.Encode4(static_cast<uint32_t>(remote.total_chuc));

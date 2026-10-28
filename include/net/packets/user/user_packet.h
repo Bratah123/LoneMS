@@ -7,28 +7,194 @@
 
 #include "net/packet.h"
 
+namespace lonems::game::skill {
+struct FinalAttackGrant;
+}  // namespace lonems::game::skill
+
 namespace lonems::net::packets::user {
 
-// CHATLOG_ADD types. From KMST CHAT_TYPE_TIP (7) on, v162.4 is one higher
+// CHATLOG_ADD types (KMST CHAT_TYPE_*, IDB enum CHAT_TYPE). Each has its own
+// font in CUIStatusBar::_CreateFont_ChatLog 0x12E98B0
 enum class ChatLogType : uint16_t {
   // CUser::OnChat 0x145FB80 for a user who is not an admin
   kNormal = 0,
-  // CUser::OnChat 0x145FB80 swindle warning (KMST CHAT_TYPE_TIP 7)
+  // CField::OnWhisper
+  kWhisper = 1,
+  // CField::PartyChatProcess
+  kGroupParty = 2,
+  // the friend chat handler sub_601BA0
+  kGroupFriend = 3,
+  // the guild chat handler sub_6019A0
+  kGroupGuild = 4,
+  // KMST CHAT_TYPE_GROUPALLIANCE, the same font color
+  kGroupAlliance = 5,
+  // CField::OnCoupleMessage 0x7B11E5, GMS only
+  kCouple = 6,
+  // KMST CHAT_TYPE_GAMEDESC 6, from here KMST + 1
+  kGameDesc = 7,
+  // CUser::OnChat 0x145FB80 swindle warning, CChatHelper::TryChat mutes
   kTip = 8,
-  // CUser::OnChat 0x145FB80 for an admin (KMST CHAT_TYPE_ADMINCHAT 10)
+  // CField::OnAdminResult, CField::OnPlayJukeBox
+  kNotice = 9,
+  // CWvsContext::OnBroadcastMsg 0x16F4DE0 types 0, 6, 28, 29 and 31
+  kNotice2 = 10,
+  // CUser::OnChat 0x145FB80 for an admin, black on a white bar
   kAdminChat = 11,
-  // CField::SendChatMsg 0x7AADEF refusal (KMST CHAT_TYPE_SYSTEM 11)
+  // CField::SendChatMsg 0x7AADEF refusal, light pink
   kSystem = 12,
+  // OnBroadcastMsg type 2, dark blue on a light blue bar
+  kSpeakerChannel = 13,
+  // OnBroadcastMsg types 3 and 10
+  kSpeakerWorld = 14,
+  // OnBroadcastMsg type 23 (KMST BM_SPEAKERWORLD_GUILDSKILL)
+  kSpeakerWorldGuildSkill = 15,
+  // OnBroadcastMsg type 33, black on a red bar, GMS only
+  kUnknown16 = 16,
+  // OnBroadcastMsg types 8 and 9, item megaphones
+  kItemSpeaker = 17,
+  // KMST CHAT_TYPE_ITEMSPEAKER_ITEM 16 by position, no caller found
+  kItemSpeakerItem = 18,
+  // OnBroadcastMsg type 24 with an item, StringPool 5890 / 5891 (gachapon)
+  kGachaponItem = 19,
+  // OnBroadcastMsg type 24 without an item
+  kGachapon = 20,
+  // blue text with no bar and no caller found, GMS only
+  kUnknown21 = 21,
+  // OnBroadcastMsg type 25, black on a tomato bar, GMS only
+  kUnknown22 = 22,
+  // OnBroadcastMsg type 26, StringPool 6697 "from the Twin Dragon's Egg"
+  kTwinDragonEgg = 23,
+  // OnBroadcastMsg type 27, StringPool 6698 "duplicated a(n) #item#"
+  kTwinDragonEggDuplicate = 24,
+  // KMST CHAT_TYPE_SPEAKERBRIDGE 17 by its font color, no caller found
+  kSpeakerBridge = 25,
+  // sub_E7E7F0, the CUIArtSpeakerSample preview line, gray with no bar
+  kSpeakerWorldExPreview = 26,
+  // CMob::TrySpeaking, CMob::ShowTimeResist (KMST 19, from here KMST + 8)
+  kMob = 27,
+  // CField::OnGroupMessage
+  kExpedition = 28,
+  // OnBroadcastMsg type 11
+  kItemMessage = 29,
+  // OnBroadcastMsg type 15
+  kMiracleTime = 30,
+  // OnBroadcastMsg types 17 and 19
+  kLotteryItemSpeaker = 31,
+  // OnBroadcastMsg type 18
+  kLotteryItemSpeakerWorld = 32,
+  // KMST CHAT_TYPE_AVATARMEGAPHONE, the same font and bar
+  kAvatarMegaphone = 33,
+  // OnBroadcastMsg types 21 and 22
+  kPickupSpeakerWorld = 34,
+  // KMST CHAT_TYPE_WORLDNAME, the same font color
+  kWorldName = 35,
+  // CWvsContext::OnBossArenaMatchSuccess
+  kBossArenaNotice = 36,
+  // CField::BlowWeather, CPet::DoAction
+  kClaim = 37,
+  // the chat socket handler sub_603790 (KMST CHAT_TYPE_AFREECATV 30)
+  kAfreecaTv = 38,
+  // OnBroadcastMsg type 34, black on a pink bar, GMS only
+  kUnknown39 = 39,
+  // OnBroadcastMsg type 35, black on a yellow bar, GMS only
+  kUnknown40 = 40,
+  // black on a white bar with no caller found, GMS only
+  kUnknown41 = 41,
 };
 
-// KMST UserEffect_* values read by CUser::OnEffect 0x14659E0
+// CUser::OnEffect 0x14659E0 types (KMST UserEffect_*, IDB enum UserEffect)
 enum class UserEffectType : uint8_t {
   // Effect/BasicEff.img/LevelUp (StringPool 2891) and its sound, no body
   kLevelUp = 0,
-  // CUser::OnEffect 0x14659E0 case 7: gained / lost item lines in the chat log
+  kSkillUse = 1,
+  kSkillUseBySummoned = 2,
+  kSkillAffected = 3,
+  kSkillAffectedEx = 4,
+  kSkillAffectedSelect = 5,
+  kSkillSpecialAffected = 6,
+  // u8 count, then (u32 item, i32 count) lines in the chat log
   kQuest = 7,
-  // CUser::OnEffect 0x14659E0 case 13, no body (KMST UserEffect_JobChanged)
+  kPet = 8,
+  kSkillSpecial = 9,
+  kResist = 10,
+  // StringPool 3690 / 3691, the Safety Charm messages
+  kProtectOnDieItemUse = 11,
+  kPlayPortalSe = 12,
+  // no body
   kJobChanged = 13,
+  kQuestComplete = 14,
+  kIncDecHpEffect = 15,
+  kBuffItemEffect = 16,
+  kSquibEffect = 17,
+  kMonsterBookCardGet = 18,
+  kLotteryUse = 19,
+  kItemLevelUp = 20,
+  kItemMaker = 21,
+  kExpItemConsumed = 22,
+  // KMST 24, v162.4 has no KMST 23 FieldExpItemConsumed
+  kReservedEffect = 23,
+  // no case, the client draws nothing
+  kUnknown24 = 24,
+  // u8 left, StringPool 6203 (Wheel of Destiny)
+  kUpgradeTombItemUse = 25,
+  // FILETIME, StringPool 6204 (Premium Wheel of Destiny), GMS only
+  kPremiumUpgradeTombItemUse = 26,
+  kBattlefieldItemUse = 27,
+  kAvatarOriented = 28,
+  // v162.4 has no KMST 29 AvatarOrientedMultipleRepeat
+  kAvatarOrientedRepeat = 29,
+  kIncubatorUse = 30,
+  kPlaySoundWithMuteBgm = 31,
+  kPlayExclSoundWithDownBgm = 32,
+  kSoulStoneUse = 33,
+  // u32 amount to CUser::MakeIncDecHPEffect
+  kIncDecHpEffectEx = 34,
+  // u32, u32 to CUser::TryRegisterIncDecHPEffect (KMST 66)
+  kIncDecHpEffectDelayed = 35,
+  // u32 amount to MakeIncDecHPEffect, raised 20 px by IsTryHPRecoveryJust
+  kIncDecHpRegenEffect = 36,
+  kEffectUol = 37,
+  kPvpRage = 38,
+  kPvpChampion = 39,
+  kPvpGradeUp = 40,
+  kPvpRevive = 41,
+  kJobEffect = 42,
+  kFadeInOut = 43,
+  kMobSkillHit = 44,
+  kAswanSiegeAttack = 45,
+  kBlindEffect = 46,
+  kBossShieldCount = 47,
+  kResetOnStateForOnOffSkill = 48,
+  kJewelCraft = 49,
+  kConsumeEffect = 50,
+  kPetBuff = 51,
+  kLotteryUiResult = 52,
+  kLeftMonsterNumber = 53,
+  kReservedEffectRepeat = 54,
+  kRobbinsBomb = 55,
+  kSkillMode = 56,
+  kActQuestComplete = 57,
+  kPoint = 58,
+  kSpeechBalloon = 59,
+  kTextEffect = 60,
+  kSkillPreLoopEnd = 61,
+  kAiming = 62,
+  // u32 result, u32 from item, u32 to item, StringPool 11832 (stat transfer)
+  kSuccessionResult = 63,
+  // u32 skill, u32 character: Skill/%03d.img/skill/%07d/moveEffect on them
+  kSkillMoveEffect = 64,
+  // u32 item: Effect/ItemEff.img/%d/arrive then wait (StringPool 8205)
+  kItemEffectArrive = 65,
+  // ends kItemEffectArrive, no body
+  kItemEffectArriveEnd = 66,
+  // no body, CUIStatusBar sub_12D8C60 starts a 10 s timer
+  kUnknown67 = 67,
+  // Effect/BasicEff.img/MonsterBook/setComplete (StringPool 8935)
+  kMonsterBookSetComplete = 68,
+  // "Familiar Escape!" (StringPool 9185) as a chat log line
+  kFamiliarEscape = 69,
+  // CUser::OnFoxManActionSetUsed (KMST User_ActionSetUsed 68)
+  kActionSetUsed = 70,
 };
 
 // What CUser::OnChat 0x145FB80 reads after the character id
@@ -61,8 +227,29 @@ struct QuestEffectItem {
 [[nodiscard]] OutPacket UserEffectLocalQuest(
     std::span<const QuestEffectItem> items);
 
+// 0x14659E0 case 36: the green regen number, one row higher while the
+// client shows its own recovery tick (IsTryHPRecoveryJust)
+[[nodiscard]] OutPacket UserEffectLocalIncDecHpRegen(int32_t amount);
+[[nodiscard]] OutPacket UserEffectRemoteIncDecHpRegen(uint32_t character_id,
+                                                      int32_t amount);
+
+// 0x14659E0 case 3: u32 skill, u8 level, the skill's affected animation.
+// Only 31111003 and 25121006 read more, and neither is a party skill
+[[nodiscard]] OutPacket UserEffectLocalSkillAffected(int32_t skill_id,
+                                                     int32_t level);
+[[nodiscard]] OutPacket UserEffectRemoteSkillAffected(uint32_t character_id,
+                                                      int32_t skill_id,
+                                                      int32_t level);
+
 // CUserLocal::OnChatMsg 0x14CCC70: one line in the local chat log
 [[nodiscard]] OutPacket UserChatMsg(ChatLogType type, std::string_view text);
+
+// CUserLocal::OnSkillCooltimeSet 0x1499F20 for one skill, 0 seconds clears
+[[nodiscard]] OutPacket SkillCooltimeSet(int32_t skill_id, int32_t seconds);
+
+// CUserLocal::OnFinalAttackRequest 0x149CBA0: the final attack to fire
+[[nodiscard]] OutPacket UserFinalAttackRequest(
+    const game::skill::FinalAttackGrant& grant);
 
 }  // namespace lonems::net::packets::user
 

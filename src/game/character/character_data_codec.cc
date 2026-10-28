@@ -16,12 +16,15 @@
 #include "game/character/job.h"
 #include "game/inventory/inventory.h"
 #include "game/item/item_slot.h"
+#include "game/skill/skill_id.h"
 #include "net/packet.h"
 #include "util/time.h"
 
 namespace lonems::game::character {
 
 namespace {
+
+using skill::SkillId;
 
 // CharacterData::Decode: a nonzero first byte drops the backward-update SNs
 constexpr uint8_t kNoBackwardUpdateCashItems = 0;
@@ -48,8 +51,12 @@ constexpr std::array<uint8_t, 4> kStealMemorySlots = {4, 4, 3, 2};
 constexpr auto kStealMemoryJobLevels =
     static_cast<uint8_t>(kStealMemorySlots.size());
 // CharacterData::Decode L10000000: Impeccable Memory I-IV, in wire order
-constexpr std::array<int32_t, 4> kStealSkillIds = {24001001, 24101001, 24111001,
-                                                   24121001};
+constexpr auto kStealSkillIds = std::to_array<SkillId>({
+    SkillId::kPhantomImpeccableMemoryI,
+    SkillId::kPhantom2ImpeccableMemoryIi,
+    SkillId::kPhantom3ImpeccableMemoryIii,
+    SkillId::kPhantom4ImpeccableMemoryIv,
+});
 // Monster Battle rankings (u8 counts) are world data the server does not
 // build yet
 constexpr uint8_t kMonsterBattleRankingCount = 0;
@@ -640,9 +647,9 @@ void CharacterData::Encode(net::OutPacket& packet, const uint64_t flags) const {
     }
   }
   if (has(dbchar::kStealSkill)) {
-    for (const int32_t skill_id : kStealSkillIds) {
-      const auto found =
-          std::ranges::find(r.steal_skills, skill_id, &StealSkill::skill_id);
+    for (const SkillId skill_id : kStealSkillIds) {
+      const auto found = std::ranges::find(
+          r.steal_skills, skill::SkillIdValue(skill_id), &StealSkill::skill_id);
       packet.Encode4(static_cast<uint32_t>(
           found != r.steal_skills.end() ? found->stolen_skill_id : 0));
     }
@@ -991,11 +998,11 @@ void CharacterData::Decode(net::InPacket& packet) {
   }
   if (has(dbchar::kStealSkill)) {
     r.steal_skills.clear();
-    for (const int32_t skill_id : kStealSkillIds) {
+    for (const SkillId skill_id : kStealSkillIds) {
       const auto stolen = static_cast<int32_t>(packet.Decode4());
       if (stolen != 0) {
-        r.steal_skills.push_back(
-            {.skill_id = skill_id, .stolen_skill_id = stolen});
+        r.steal_skills.push_back({.skill_id = skill::SkillIdValue(skill_id),
+                                  .stolen_skill_id = stolen});
       }
     }
   }

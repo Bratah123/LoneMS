@@ -12,9 +12,6 @@ namespace lonems::net::packets::npc_pool {
 // CNpcPool::OnPacket 0xB6CD70 -> CNpcPool::DecodeInitPacket 0xB6CB50
 [[nodiscard]] OutPacket NpcEnterField(const game::npc::Npc& npc);
 
-// CNpcPool::OnNpcEnterFieldForQuickMove 0xB6CD50, then CUIQuickMove talks
-[[nodiscard]] OutPacket NpcEnterFieldForQuickMove(const game::npc::Npc& npc);
-
 // CNpcPool::OnNpcLeaveField 0xB6C790
 [[nodiscard]] OutPacket NpcLeaveField(uint32_t object_id);
 

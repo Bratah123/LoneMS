@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <expected>
+#include <functional>
 #include <limits>
 #include <memory>
 #include <optional>
@@ -16,6 +17,8 @@
 #include <variant>
 
 #include "game/character/character_stat.h"
+#include "game/combat/combat.h"
+#include "game/constants/combat_constants.h"
 #include "game/constants/reward_constants.h"
 #include "game/field/field_data.h"
 #include "game/field/field_state.h"
@@ -26,6 +29,7 @@
 #include "game/inventory/inventory_change.h"
 #include "game/item/item.h"
 #include "game/item/item_slot.h"
+#include "game/job/job_event.h"
 #include "game/mob/mob.h"
 #include "game/npc/npc.h"
 #include "game/quest/quest_demand.h"
@@ -35,13 +39,17 @@
 #include "net/packets/field/npc_pool_packet.h"
 #include "net/packets/field/user_pool_packet.h"
 #include "net/packets/stage/stage_packet.h"
+#include "net/packets/user/user_remote_packet.h"
 #include "net/packets/wvs_context/message_packet.h"
 #include "server/server_config.h"
 #include "user/user.h"
 #include "util/log.h"
+#include "util/numeric.h"
 #include "util/rng.h"
 #include "util/time.h"
 #include "wz/field_info.h"
+#include "wz/mob_info.h"
+#include "wz/skill_info.h"
 
 namespace lonems::game::field {
 
@@ -73,6 +81,30 @@ constexpr int32_t kNoTargetField = 999999999;
 bool IsNearPortal(const int32_t x, const int32_t y, const wz::Portal& portal) {
   return std::abs(x - portal.x) <= kPortalRangeX &&
          std::abs(y - portal.y) <= kPortalRangeY;
+}
+
+// CUserRemote::OnHit 0x1578FA0 reads a skill id after this damage, a miss
+constexpr int32_t kMissDamage = -1;
+
+int32_t FirstStartPoint(const wz::FieldTemplate& field) {
+  for (const wz::Portal& portal : field.portals()) {
+    if (portal.type == kStartPointPortalType) {
+      return portal.sn;
+    }
+  }
+  return 0;
+}
+
+// The share of a mob's EXP its damage earns, at least 1 for any damage
+int64_t ExpShare(const int64_t mob_exp, const int64_t damage,
+                 const int64_t max_hp) {
+  if (mob_exp <= 0 || damage <= 0) {
+    return 0;
+  }
+  const auto share = static_cast<int64_t>(static_cast<double>(mob_exp) *
+                                          static_cast<double>(damage) /
+                                          static_cast<double>(max_hp));
+  return std::clamp<int64_t>(share, 1, mob_exp);
 }
 
 }  // namespace
@@ -173,8 +205,10 @@ void Field::AddUser(user::User& user, TransferTarget target,
   npc_pool_.OnUserEnter(user);
   mob_pool_.OnUserEnter(user);
   if (first_user) {
-    mob_pool_.SpawnInitial(now, user_pool_);
+    mob_pool_.SpawnInitial(now, DayTimeAt(util::NowUnixMillis()), user_pool_,
+                           channel_->rng);
   }
+  job::RunJobEvent(user, job::JobEvent::kEnterField, {});
 }
 
 void Field::RemoveUser(user::User& user, const FieldClock::time_point now) {
@@ -196,33 +230,273 @@ void Field::RemoveUser(user::User& user, const FieldClock::time_point now) {
       net::packets::user_pool::UserLeaveField(user.character_id()));
 }
 
-const npc::Npc* Field::SpawnQuickMoveNpc(const user::User& user,
-                                         const int32_t template_id) {
-  if (npc_pool_.FindOwned(template_id, user.character_id()) != nullptr) {
-    return nullptr;
-  }
-  const npc::Npc& npc = npc_pool_.SpawnForOwner(template_id, user.position(),
-                                                user.character_id());
-  user.socket().SendPacket(
-      net::packets::npc_pool::NpcEnterFieldForQuickMove(npc));
-  return &npc;
-}
-
 void Field::Update(const FieldClock::time_point now) {
-  mob_pool_.Update(now, user_pool_);
+  mob_pool_.Update(now, DayTimeAt(util::NowUnixMillis()), user_pool_,
+                   channel_->rng);
   drop_pool_.Update(now, user_pool_);
+  for (user::User* user : user_pool_.users()) {
+    user->UpdateTemporaryStats(now);
+  }
 }
 
-void Field::OnMobDead(const mob::Mob& mob,
+void Field::OnMobDead(const DeadMob& mob,
                       const std::span<const uint32_t> killers,
                       const FieldClock::time_point now) {
   for (const uint32_t killer : killers) {
     if (user::User* user = user_pool_.Find(killer); user != nullptr) {
-      user->OnMobKilled(mob.template_id(), 1);
+      user->OnMobKilled(mob.mob_template->template_id(), 1);
     }
   }
-  static_cast<void>(DropRewards(mob.mob_template(), mob.x(), mob.y(),
-                                mob.object_id(), killers, now));
+  static_cast<void>(DropRewards(*mob.mob_template, mob.x, mob.y, mob.object_id,
+                                killers, now));
+}
+
+std::optional<combat::AttackResult> Field::OnUserAttack(
+    user::User& user, const combat::AttackRequest& request,
+    const wz::SkillLevelData& skill, const FieldClock::time_point now) {
+  const std::span<const combat::AttackTarget> targets = request.target_list();
+  for (size_t index = 0; index < targets.size(); ++index) {
+    const combat::AttackTarget& target = targets[index];
+    if (std::ranges::contains(targets.first(index), target.mob_id,
+                              &combat::AttackTarget::mob_id)) {
+      util::LogWarn("[Field {}] {} attack refused: mob {} listed twice",
+                    field_id(), user.character_id(), target.mob_id);
+      return std::nullopt;
+    }
+    const std::span<const int32_t> lines =
+        std::span(target.damage).first(request.hit_count);
+    if (const auto negative = std::ranges::find_if(
+            lines, [](const int32_t damage) { return damage < 0; });
+        negative != lines.end()) {
+      util::LogWarn(
+          "[Field {}] {} attack refused: skill {} sent {} damage on mob {}",
+          field_id(), user.character_id(), request.skill_id, *negative,
+          target.mob_id);
+      return std::nullopt;
+    }
+  }
+
+  const combat::AttackerStat attacker =
+      combat::MakeAttackerStat(user.character_data(), user.basic_stat(),
+                               user.secondary_stat(), user.temporary_stats());
+  const int64_t max_damage = combat::GetProvisionalMaxDamage(attacker, skill);
+  const combat::AttackReach reach = combat::GetAttackReach(skill);
+  // The live targets in reach with their lines clamped, relayed and dealt
+  combat::AttackRequest accepted = request;
+  accepted.target_count = 0;
+  for (const combat::AttackTarget& target : targets) {
+    const mob::Mob* mob = mob_pool_.Find(target.mob_id);
+    if (mob == nullptr || mob->dead()) {
+      util::LogDebug("[Field {}] {} hit mob {} after it died", field_id(),
+                     user.character_id(), target.mob_id);
+      continue;
+    }
+    if (mob->template_id() != target.template_id) {
+      util::LogWarn("[Field {}] {} attack refused: mob {} is {}, sent {}",
+                    field_id(), user.character_id(), target.mob_id,
+                    mob->template_id(), target.template_id);
+      return std::nullopt;
+    }
+    if (std::abs(mob->x() - user.position().x) > reach.x ||
+        std::abs(mob->y() - user.position().y) > reach.y) {
+      util::LogWarn(
+          "[Field {}] {} attack on mob {} skipped: mob at ({}, {}), user at "
+          "({}, {}), reach ({}, {})",
+          field_id(), user.character_id(), target.mob_id, mob->x(), mob->y(),
+          user.position().x, user.position().y, reach.x, reach.y);
+      continue;
+    }
+    combat::AttackTarget& kept = accepted.targets[accepted.target_count++];
+    kept = target;
+    int32_t highest = 0;
+    int32_t clamped = 0;
+    for (int32_t& damage : std::span(kept.damage).first(request.hit_count)) {
+      if (damage > max_damage) {
+        highest = std::max(highest, damage);
+        damage = static_cast<int32_t>(max_damage);
+        ++clamped;
+      }
+    }
+    if (clamped > 0) {
+      util::LogWarn(
+          "[Field {}] {} skill {} on mob {}: {} of {} lines above the bound "
+          "{} (highest {}), clamped",
+          field_id(), user.character_id(), request.skill_id, target.template_id,
+          clamped, request.hit_count, max_damage, highest);
+    }
+  }
+
+  if (user.TakeRemoteRelay(now, false)) {
+    user_pool_.Broadcast(
+        net::packets::user_remote::UserAttack(
+            net::packets::user_remote::RemoteAttacker{
+                .character_id = user.character_id(),
+                .level = user.character_data().character_stat().level,
+                .bullet_item_id =
+                    combat::GetBulletItemId(user.character_data(), request)},
+            accepted),
+        &user);
+  }
+  combat::AttackResult result;
+  for (const combat::AttackTarget& target : accepted.target_list()) {
+    // A kill erases its mob and may spawn revives, which moves the others
+    mob::Mob* mob = mob_pool_.Find(target.mob_id);
+    if (mob == nullptr || mob->dead()) {
+      continue;
+    }
+    const mob::DamageResult damage =
+        mob->Damage(user.character_id(), accepted.TotalDamage(target));
+    user.socket().SendPacket(net::packets::mob_pool::MobHpIndicator(*mob));
+    result.targets[result.target_count++] =
+        combat::AttackTargetResult{.mob_id = target.mob_id,
+                                   .template_id = target.template_id,
+                                   .damage = damage.dealt,
+                                   .killed = damage.killed};
+    if (damage.killed) {
+      OnMobDie(target.mob_id, user.character_id(), now);
+      if (user.field() != this) {
+        break;
+      }
+    }
+  }
+  return result;
+}
+
+void Field::OnMobDie(const ObjectId mob_id, const uint32_t last_hitter,
+                     const FieldClock::time_point now) {
+  const mob::Mob* mob = mob_pool_.Find(mob_id);
+  if (mob == nullptr) {
+    return;
+  }
+  // Copied out first: a revive or a level up can move the mob in the pool
+  const DeadMob dead{.mob_template = &mob->mob_template(),
+                     .object_id = mob_id,
+                     .x = mob->x(),
+                     .y = mob->y()};
+  const mob::MobSpawn spawn{
+      .x = mob->x(), .y = mob->y(), .foothold = mob->foothold(), .flip = false};
+  std::array<mob::DamageLogEntry, constants::kMaxDamageLogEntries> log{};
+  const std::span<const mob::DamageLogEntry> entries = mob->damage_log();
+  std::ranges::copy(entries, log.begin());
+  const std::span<mob::DamageLogEntry> attackers =
+      std::span(log).first(entries.size());
+  std::ranges::sort(attackers, std::ranges::greater{},
+                    &mob::DamageLogEntry::damage);
+  const int64_t max_hp = std::max<int64_t>(1, mob->max_hp());
+
+  // CMob::Init links a revive to the dead mob, so it enters before the leave
+  for (const int32_t revive_id : dead.mob_template->revives()) {
+    if (const wz::MobTemplate* revive =
+            wz::MobInfo::Get().GetMobTemplate(revive_id)) {
+      static_cast<void>(
+          mob_pool_.SpawnAt(*revive, spawn, mob::MobAppearType::kRevived,
+                            static_cast<int32_t>(mob_id), user_pool_));
+    }
+  }
+  mob_pool_.Remove(mob_id, mob::MobLeaveType::kDie, now, user_pool_);
+
+  const int64_t mob_exp = int64_t{dead.mob_template->exp()} * server::kExpRate;
+  std::array<uint32_t, constants::kMaxDamageLogEntries> killers{};
+  size_t killer_count = 0;
+  for (const mob::DamageLogEntry& entry : attackers) {
+    user::User* attacker = user_pool_.Find(entry.character_id);
+    if (attacker == nullptr) {
+      continue;
+    }
+    killers[killer_count++] = entry.character_id;
+    const int64_t share = ExpShare(mob_exp, entry.damage, max_hp);
+    if (share > 0) {
+      static_cast<void>(attacker->IncExp(
+          share, net::packets::message::IncExpMessage{
+                     .is_last_hit = entry.character_id == last_hitter,
+                     .inc_exp = util::ClampToInt32(share),
+                     .on_quest = false,
+                     .quest_bonus_rate = 0,
+                     .quest_bonus_remain_count = 0}));
+    }
+  }
+  OnMobDead(dead, std::span(killers).first(killer_count), now);
+}
+
+void Field::OnUserHitByMob(user::User& user, const combat::HitRequest& hit,
+                           const FieldClock::time_point now) {
+  if (user.dead()) {
+    return;
+  }
+  if (hit.damage < kMissDamage) {
+    util::LogWarn("[Field {}] {} hit refused: damage {} (index {})", field_id(),
+                  user.character_id(), hit.damage, hit.attack_index);
+    return;
+  }
+  if (hit.damage <= 0) {
+    if (hit.attack_index != combat::kHitBySkillObject &&
+        user.TakeRemoteRelay(now, false)) {
+      user_pool_.Broadcast(net::packets::user_remote::UserHit(
+                               user.character_id(), hit, hit.damage),
+                           &user);
+    }
+    return;
+  }
+  int64_t max_damage = user.character_data().character_stat().max_hp;
+  bool relay = hit.attack_index != combat::kHitBySkillObject;
+  if (hit.by_mob()) {
+    const wz::MobTemplate* mob_template =
+        wz::MobInfo::Get().GetMobTemplate(hit.template_id);
+    const mob::Mob* mob = mob_pool_.Find(hit.mob_id);
+    if (mob_template == nullptr ||
+        (mob != nullptr && !mob->dead() &&
+         (mob->template_id() != hit.template_id ||
+          std::abs(mob->x() - user.position().x) > constants::kHitRangeX ||
+          std::abs(mob->y() - user.position().y) > constants::kHitRangeY))) {
+      util::LogWarn(
+          "[Field {}] {} hit by mob {} ({}) for {} not relayed: the mob is {} "
+          "at ({}, {}), the user at ({}, {})",
+          field_id(), user.character_id(), hit.mob_id, hit.template_id,
+          hit.damage, mob == nullptr ? 0 : mob->template_id(),
+          mob == nullptr ? 0 : mob->x(), mob == nullptr ? 0 : mob->y(),
+          user.position().x, user.position().y);
+      relay = false;
+    }
+    if (mob_template != nullptr) {
+      max_damage = combat::GetMaxMobDamage(*mob_template, hit.attack_index);
+    }
+  }
+  // Applied even above the bound, since the client already took the HP
+  if (hit.damage > max_damage) {
+    util::LogWarn("[Field {}] {} hit for {} above the bound {} (index {})",
+                  field_id(), user.character_id(), hit.damage, max_damage,
+                  hit.attack_index);
+  }
+  user.OnHit(hit.damage);
+  if (relay && user.TakeRemoteRelay(now, false)) {
+    user_pool_.Broadcast(net::packets::user_remote::UserHit(user.character_id(),
+                                                            hit, hit.damage),
+                         &user);
+  }
+}
+
+TransferTarget Field::DeathReturnTarget(const user::User& user) const {
+  const int32_t return_field = field_template_->return_map();
+  if (return_field > 0 && return_field != kNoTargetField &&
+      return_field != field_id()) {
+    if (const wz::FieldTemplate* destination =
+            wz::FieldInfo::Get().GetField(return_field)) {
+      return TransferTarget{
+          .field_id = return_field,
+          .portal = static_cast<uint8_t>(FirstStartPoint(*destination)),
+          .spawn_position = std::nullopt,
+          .revive = true,
+          .white_fade_in_out = false,
+          .overlap_screen = false};
+    }
+  }
+  return TransferTarget{
+      .field_id = field_id(),
+      .portal = static_cast<uint8_t>(NearestStartPoint(user.position(), 0)),
+      .spawn_position = std::nullopt,
+      .revive = true,
+      .white_fade_in_out = false,
+      .overlap_screen = false};
 }
 
 size_t Field::DropRewards(const wz::MobTemplate& mob, const int16_t x,
@@ -242,9 +516,10 @@ size_t Field::DropRewards(const wz::MobTemplate& mob, const int16_t x,
       return;
     }
     for (const uint32_t killer : killers) {
-      if (const user::User* user = user_pool_.Find(killer); user != nullptr &&
-                                                            quest::GetQuestState(user->character_data(), quest_id) ==
-                                                            quest::QuestState::kPerform) {
+      if (const user::User* user = user_pool_.Find(killer);
+          user != nullptr &&
+          quest::GetQuestState(user->character_data(), quest_id) ==
+              quest::QuestState::kPerform) {
         quests[quest_count++] = quest_id;
         return;
       }
@@ -392,6 +667,7 @@ void Field::OnUserMove(user::User& user,
                                     .foothold = last->fh,
                                     .move_action = last->move_action});
   }
+  static_cast<void>(user.TakeRemoteRelay(FieldClock::now(), true));
   user_pool_.Broadcast(
       net::packets::user_pool::UserMove(user.character_id(), raw_path), &user);
 }
@@ -447,15 +723,12 @@ void Field::OnNpcMove(const user::User& controller,
   }
   const net::OutPacket packet = net::packets::npc_pool::NpcMove(
       *npc, request.action, request.chat, request.duration, path);
-  if (npc->owner() != 0) {
-    controller.socket().SendPacket(packet);
-    return;
-  }
   user_pool_.Broadcast(packet);
 }
 
 void Field::OnUserEmotion(const user::User& user, const int32_t emotion,
-                          const int32_t duration, const bool by_item_option) const {
+                          const int32_t duration,
+                          const bool by_item_option) const {
   user_pool_.Broadcast(
       net::packets::user_pool::UserEmotion(user.character_id(), emotion,
                                            duration, by_item_option),

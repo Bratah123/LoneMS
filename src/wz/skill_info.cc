@@ -53,6 +53,25 @@ std::optional<int32_t> ParseId(const std::string_view text) {
   return value;
 }
 
+// Each numeric child of psdSkill or psdWT, as (offset, count) into out
+std::pair<size_t, size_t> LoadAdditionPsd(const WzProperty list,
+                                          std::vector<AdditionPsdOffset>& out) {
+  const size_t start = out.size();
+  for (const WzProperty child : list) {
+    const std::optional<int32_t> key = ParseId(child.name());
+    if (!key) {
+      continue;
+    }
+    AdditionPsdOffset offset{.key = *key};
+#define LONEMS_ADDITION_PSD_READ(name, wz_key) \
+  offset.name = child.GetInt(wz_key, 0);
+    LONEMS_ADDITION_PSD_FIELDS(LONEMS_ADDITION_PSD_READ)
+#undef LONEMS_ADDITION_PSD_READ
+    out.push_back(offset);
+  }
+  return {start, out.size() - start};
+}
+
 struct FieldSource {
   SkillField field;
   std::string key;
@@ -148,6 +167,10 @@ SkillInfo SkillInfo::Load(const WzPackage& skill_wz) {
   std::set<std::string> ignored;
   std::vector<size_t> value_offsets;
   std::vector<std::pair<size_t, size_t>> requirement_ranges;
+  std::vector<std::pair<size_t, size_t>> final_attack_ranges;
+  std::vector<std::pair<size_t, size_t>> weapon_ranges;
+  std::vector<std::pair<size_t, size_t>> psd_ranges;
+  std::vector<std::pair<size_t, size_t>> weapon_psd_ranges;
   for (const WzProperty image : skill_wz.root()) {
     for (const WzProperty skill : image["skill"]) {
       const std::optional<int32_t> skill_id = ParseId(skill.name());
@@ -158,13 +181,22 @@ SkillInfo SkillInfo::Load(const WzPackage& skill_wz) {
       entry.skill_id_ = *skill_id;
       entry.master_level_ = skill.GetInt("masterLevel", 0);
       entry.invisible_ = skill.GetInt("invisible", 0) != 0;
-      entry.passive_ = skill.GetInt("psd", 0) != 0;
+      entry.psd_ = skill.GetInt("psd", 0);
       entry.hyper_ = skill.GetInt("hyper", 0);
       entry.skill_type_ = skill.GetInt("skillType", 0);
+      entry.req_level_ = skill.GetInt("reqLev", 0);
+      entry.disable_ = skill.GetInt("disable", 0) != 0;
+      entry.fix_level_ = skill.GetInt("fixLevel", 0);
+      entry.growth_info_ = skill["growthInfo"].valid();
       entry.slots_.fill(kNoSkillFieldSlot);
 
+      const WzProperty req = skill["req"];
+      entry.req_user_level_ = ReqUserLevel{
+          .level = req.GetInt("level", 0),
+          .next_level = static_cast<float>(req["nextLevel"].GetDouble(0.0)),
+          .req_amount = req.GetInt("reqAmount", 0)};
       const size_t requirement_start = info.requirements_.size();
-      for (const WzProperty requirement : skill["req"]) {
+      for (const WzProperty requirement : req) {
         if (const std::optional<int32_t> id = ParseId(requirement.name())) {
           info.requirements_.push_back(
               {.skill_id = *id, .level = requirement.GetInt(0)});
@@ -172,6 +204,39 @@ SkillInfo SkillInfo::Load(const WzPackage& skill_wz) {
       }
       requirement_ranges.emplace_back(
           requirement_start, info.requirements_.size() - requirement_start);
+      psd_ranges.push_back(
+          LoadAdditionPsd(skill["psdSkill"], info.addition_psds_));
+      weapon_psd_ranges.push_back(
+          LoadAdditionPsd(skill["psdWT"], info.addition_psds_));
+
+      const size_t final_attack_start = info.final_attacks_.size();
+      for (const WzProperty final_attack : skill["finalAttack"]) {
+        const std::optional<int32_t> id = ParseId(final_attack.name());
+        if (!id) {
+          continue;
+        }
+        const size_t weapon_start = info.final_attack_weapon_types_.size();
+        for (const WzProperty weapon : final_attack) {
+          if (ParseId(weapon.name())) {
+            info.final_attack_weapon_types_.push_back(weapon.GetInt(0));
+          }
+        }
+        weapon_ranges.emplace_back(
+            weapon_start,
+            info.final_attack_weapon_types_.size() - weapon_start);
+        // notOnlyOnAttackSuccess 1 clears it, an absent key keeps it set
+        const int32_t not_only_on_attack =
+            final_attack.GetInt("notOnlyOnAttackSuccess", -1);
+        info.final_attacks_.push_back(
+            FinalAttack{.skill_id = *id,
+                        .delay = final_attack.GetInt("delay", -1),
+                        .only_on_attack =
+                            not_only_on_attack == -1 || not_only_on_attack == 0,
+                        .weapon_types = {}});
+        info.final_attack_skills_.push_back(*id);
+      }
+      final_attack_ranges.emplace_back(
+          final_attack_start, info.final_attacks_.size() - final_attack_start);
 
       EntryBuilder builder(*skill_id, ignored, info.stats_);
       const WzProperty common = skill["common"];
@@ -226,13 +291,34 @@ SkillInfo SkillInfo::Load(const WzPackage& skill_wz) {
     }
   }
 
+  info.final_attacks_.shrink_to_fit();
+  info.final_attack_weapon_types_.shrink_to_fit();
+  for (size_t i = 0; i < info.final_attacks_.size(); ++i) {
+    info.final_attacks_[i].weapon_types =
+        std::span(info.final_attack_weapon_types_)
+            .subspan(weapon_ranges[i].first, weapon_ranges[i].second);
+  }
+  info.addition_psds_.shrink_to_fit();
   for (size_t i = 0; i < info.entries_.size(); ++i) {
     SkillEntry& entry = info.entries_[i];
     entry.values_ = info.values_.data() + value_offsets[i];
+    entry.addition_psd_ =
+        std::span(info.addition_psds_)
+            .subspan(psd_ranges[i].first, psd_ranges[i].second);
+    entry.addition_weapon_psd_ =
+        std::span(info.addition_psds_)
+            .subspan(weapon_psd_ranges[i].first, weapon_psd_ranges[i].second);
     entry.requirements_ =
         std::span(info.requirements_)
             .subspan(requirement_ranges[i].first, requirement_ranges[i].second);
+    entry.final_attacks_ = std::span(info.final_attacks_)
+                               .subspan(final_attack_ranges[i].first,
+                                        final_attack_ranges[i].second);
   }
+  std::ranges::sort(info.final_attack_skills_);
+  const auto [first, last] = std::ranges::unique(info.final_attack_skills_);
+  info.final_attack_skills_.erase(first, last);
+  info.final_attack_skills_.shrink_to_fit();
   std::ranges::sort(info.entries_, {}, &SkillEntry::skill_id_);
   info.stats_.skills = info.entries_.size();
   info.stats_.values = info.values_.size();
@@ -326,6 +412,10 @@ const SkillEntry* SkillInfo::GetSkill(const int32_t skill_id) const {
       std::ranges::lower_bound(entries_, skill_id, {}, &SkillEntry::skill_id_);
   return found != entries_.end() && found->skill_id_ == skill_id ? &*found
                                                                  : nullptr;
+}
+
+bool SkillInfo::IsFinalAttackSkill(const int32_t skill_id) const {
+  return std::ranges::binary_search(final_attack_skills_, skill_id);
 }
 
 const SkillInfo& SkillInfo::Get() { return GameData::Get().skill_info(); }

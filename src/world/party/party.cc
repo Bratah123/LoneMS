@@ -120,6 +120,28 @@ const PartyMemberState* Party::FirstOnlineExcept(const uint32_t except) const {
   return nullptr;
 }
 
+PartyMembers Party::MakePartyMembers() const {
+  PartyMembers members{.party_id = id_, .character_ids = {}};
+  for (size_t slot = 0; slot < kMaxPartyMembers; ++slot) {
+    const std::optional<PartyMemberState>& member = slots_[slot];
+    members.character_ids[slot] = member ? member->character_id : 0;
+  }
+  return members;
+}
+
+std::optional<size_t> PartyMembers::FindSlot(
+    const uint32_t character_id) const {
+  if (party_id == 0 || character_id == 0) {
+    return std::nullopt;
+  }
+  for (size_t slot = 0; slot < kMaxPartyMembers; ++slot) {
+    if (character_ids[slot] == character_id) {
+      return slot;
+    }
+  }
+  return std::nullopt;
+}
+
 void Party::EncodePartyData(net::OutPacket& packet) const {
   for (const std::optional<PartyMemberState>& member : slots_) {
     packet.Encode4(member ? member->character_id : 0);

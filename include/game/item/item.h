@@ -178,6 +178,34 @@ inline constexpr int32_t kUnableDropConsumeItem = 2430559;
   return ItemSubType(item_id) == 910;
 }
 
+// is_zero_weapon_item 0x6A05E0: Lapis (156) and Lazuli (157)
+[[nodiscard]] constexpr bool IsZeroWeaponItem(const int32_t item_id) {
+  const int32_t sub_type = ItemSubType(item_id);
+  return sub_type == 156 || sub_type == 157;
+}
+
+// is_9th_event_item_lv79 0x709FD0
+inline constexpr std::array<int32_t, 31> k9thEventItemsLv79 = {
+    1003529, 1052457, 1082430, 1072660, 1102394, 1152088, 1132151, 1112742,
+    1302212, 1312114, 1322154, 1332186, 1362060, 1372131, 1382160, 1402145,
+    1412102, 1422105, 1432135, 1442173, 1452165, 1462156, 1472177, 1482138,
+    1492138, 1522068, 1532073, 1542058, 1552058, 1212068, 1222063};
+[[nodiscard]] constexpr bool Is9thEventItemLv79(const int32_t item_id) {
+  return std::ranges::contains(k9thEventItemsLv79, item_id);
+}
+// GetItemPotentialOptionLevel 0x9877E0 skips the cube level for this ring
+inline constexpr int32_t k9thEventRingLv79 = 1112742;
+
+// Option level indexes aLevelData, 0 is ItemOption.img level "1"
+using PotentialOptionLevels = std::array<int32_t, kPotentialOptionCount>;
+
+// CItemInfo::GetItemPotentialOptionLevel 0x9877E0, all 0 with no template
+[[nodiscard]] PotentialOptionLevels GetItemPotentialOptionLevel(
+    const ItemSlotEquip& equip, const wz::ItemTemplate* item);
+
+// The soul option's level, (weapon reqLevel - 1) / 10 in BasicStat::SetFrom
+[[nodiscard]] int32_t GetSoulOptionLevel(const wz::ItemTemplate& weapon);
+
 // Why an item came to exist or changed hands, for the audit log
 enum class ItemSource : uint8_t {
   kQuest,

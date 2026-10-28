@@ -29,7 +29,6 @@
 #include "net/packets/user/user_packet.h"
 #include "server/cash_shop/cash_shop_library.h"
 #include "server/channel/channel_server.h"
-#include "server/channel/reward_box.h"
 #include "server/field_data_library.h"
 #include "server/reward_library.h"
 #include "server/shop_library.h"
@@ -322,7 +321,7 @@ LONEMS_COMMAND("quest", kAdmin, "<start|complete|forfeit> <quest id>",
     if (player.ResignQuest(*quest)) {
       context.Reply("Quest {} forfeited.", id);
     } else {
-      context.Reply("Quest {} is not in progress.", id);
+      context.Reply("Quest {} is not in progress or cannot be forfeited.", id);
     }
     return;
   }
@@ -633,9 +632,14 @@ LONEMS_COMMAND("reload", kAdmin, "shops | rewards | fields | cashshop",
 
 // Reward box
 
-LONEMS_COMMAND("rewardbox", kAdmin,
-               "item <item id> [count] | meso <amount> | exp <amount> | "
-               "maple <amount>",
+namespace {
+
+constexpr std::string_view kRewardBoxUsage =
+    "item <item id> [count] | <meso|exp|maple> <amount>";
+
+}  // namespace
+
+LONEMS_COMMAND("rewardbox", kAdmin, kRewardBoxUsage,
                "Puts a reward in your reward box, the gift icon on the left.") {
   const std::span<const std::string_view> args = context.args();
   const std::optional<int32_t> value = args.size() == 2 || args.size() == 3
@@ -644,44 +648,78 @@ LONEMS_COMMAND("rewardbox", kAdmin,
   const std::optional<int32_t> count =
       args.size() == 3 ? ParseNumber<int32_t>(args[2]) : std::optional{1};
   if (!value || !count) {
-    context.Reply(
-        "Usage: {}rewardbox item <item id> [count] | meso <amount> | "
-        "exp <amount> | maple <amount>",
-        kCommandPrefix);
+    context.Reply("Usage: {}rewardbox {}", kCommandPrefix, kRewardBoxUsage);
     return;
   }
-  game::reward_box::RewardBoxItem item;
-  item.character_id = context.user().character_id();
-  item.date_start = util::NowUnixMillis();
-  item.description = "A reward from a GM.";
+  const game::reward_box::RewardBoxGrant grant{
+      .date_start = 0,
+      .date_end = 0,
+      .title = "GM reward",
+      .description = "A reward from a GM."};
+  const int64_t now = util::NowUnixMillis();
+  std::optional<game::reward_box::RewardBoxItem> item;
   if (args[0] == "item") {
-    item.type = game::reward_box::RewardBoxType::kGameItem;
-    item.item_id = *value;
-    item.count = *count;
+    item = game::reward_box::MakeGameItemReward(*value, *count, grant, now);
   } else if (args[0] == "meso" && args.size() == 2) {
-    item.type = game::reward_box::RewardBoxType::kMeso;
-    item.meso = *value;
+    item = game::reward_box::MakeMesoReward(*value, grant, now);
   } else if (args[0] == "exp" && args.size() == 2) {
-    item.type = game::reward_box::RewardBoxType::kExp;
-    item.exp = *value;
+    item = game::reward_box::MakeExpReward(*value, grant, now);
   } else if (args[0] == "maple" && args.size() == 2) {
-    item.type = game::reward_box::RewardBoxType::kMaplePoint;
-    item.maple_point = *value;
-  } else {
-    context.Reply(
-        "Usage: {}rewardbox item <item id> [count] | meso <amount> | "
-        "exp <amount> | maple <amount>",
-        kCommandPrefix);
+    item = game::reward_box::MakeMaplePointReward(*value, grant, now);
+  }
+  if (!item) {
+    context.Reply("Usage: {}rewardbox {}", kCommandPrefix, kRewardBoxUsage);
     return;
   }
   if (const std::optional<std::string_view> error =
-          server::CheckRewardBoxItem(item);
+          context.user().GiveRewardBox(std::move(*item));
       error) {
     context.Reply("Not added: {}.", *error);
     return;
   }
-  server::GiveRewardBox(context.server(), context.user(), std::move(item));
   context.Reply("Added to your reward box.");
+}
+
+LONEMS_COMMAND("job", kAdmin, "<job id>", "Changes your job.") {
+  const std::optional<int16_t> job =
+      context.args().size() == 1 ? ParseNumber<int16_t>(context.args()[0])
+                                 : std::nullopt;
+  if (!job || !context.user().SetJob(*job)) {
+    context.Reply("Usage: {}job <job id> (a job String.wz names)",
+                  kCommandPrefix);
+    return;
+  }
+  context.Reply("Job set to {}.", *job);
+}
+
+LONEMS_COMMAND("exp", kAdmin, "<amount>", "Gains EXP, levelling up.") {
+  const std::optional<int64_t> exp =
+      context.args().size() == 1 ? ParseNumber<int64_t>(context.args()[0])
+                                 : std::nullopt;
+  if (!exp || !context.user().IncExp(*exp, true)) {
+    context.Reply("Usage: {}exp <amount>", kCommandPrefix);
+    return;
+  }
+  context.Reply("Gained {} EXP.", *exp);
+}
+
+LONEMS_COMMAND("skill", kAdmin, "<skill id> <level> [master level]",
+               "Sets a skill's level, and its master level when given.") {
+  const std::span<const std::string_view> args = context.args();
+  const std::optional<int32_t> skill_id = args.size() == 2 || args.size() == 3
+                                              ? ParseNumber<int32_t>(args[0])
+                                              : std::nullopt;
+  const std::optional<int32_t> level =
+      skill_id ? ParseNumber<int32_t>(args[1]) : std::nullopt;
+  const std::optional<int32_t> master =
+      args.size() == 3 ? ParseNumber<int32_t>(args[2]) : std::nullopt;
+  if (!level || (args.size() == 3 && !master) ||
+      !context.user().TeachSkill(*skill_id, *level, master)) {
+    context.Reply("Usage: {}skill <skill id> <level> [master level]",
+                  kCommandPrefix);
+    return;
+  }
+  context.Reply("Skill {} set to level {}.", *skill_id, *level);
 }
 
 }  // namespace lonems::command

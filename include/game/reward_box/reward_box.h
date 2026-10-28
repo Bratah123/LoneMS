@@ -5,13 +5,18 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "net/packet.h"
 
+namespace lonems::user {
+class User;
+}  // namespace lonems::user
+
 namespace lonems::game::reward_box {
 
-// CUIRewardBox entry draw sub_11B8050 switches on the entry type (+264)
+// CUIRewardBox_DrawEntry 0x11B8050 switches on the entry type (+264)
 enum class RewardBoxType : uint32_t {
   kGameItem = 1,
   // Drawn with CItemInfo::GetSpecialName. LP 353 13 confirms it
@@ -63,8 +68,7 @@ enum class CashItemFailCode : uint8_t {
 enum class RewardRequestMode : uint8_t {
   // Button 3000 + n, sent only while CWvsContext+28012 is set
   kAccept = 1,
-  // Button 4000 + n after 9672 "You really don't want the reward?"
-  // The client drops the entry itself and expects no answer
+  // Button 4000 + n after 9672. The client drops the entry, expects no answer
   kDecline = 2,
 };
 
@@ -73,22 +77,25 @@ enum class RewardFailReason : uint8_t {
   kInventoryFull,
 };
 
-// sub_6CC680 / sub_6CCA20 option bits: which parts of an entry follow
-// The four FILETIMEs at +4 / +12 / +20 / +28
+// RewardBoxItem_Decode 0x6CCA20 option 0x1: FILETIMEs at +4 / +12 / +20 / +28
 inline constexpr uint8_t kRewardBoxDates = 0x1;
-// Six u32 and three strings at +36 to +212, no reader traced
+// Six u32 and three strings at +36 to +212. No client caller passes it
 inline constexpr uint8_t kRewardBoxUnknownBlock36 = 0x2;
-// One string at +515, no reader traced
+// One string at +515. No client caller passes it
 inline constexpr uint8_t kRewardBoxUnknownText515 = 0x4;
 // The text at +1116 the entry draw shows
 inline constexpr uint8_t kRewardBoxDescription = 0x8;
+// CUIRewardBox_DrawEntry 0x11B8050 draws the text before it as a title
+inline constexpr char kRewardBoxTitleSeparator = '/';
+// A title that draws nothing, so an untitled description keeps its '/'
+inline constexpr std::string_view kRewardBoxBlankTitle = " ";
 // CWvsContext::OnRewardResult 0x16EE3B0 mode 9 decodes with option 9
 inline constexpr uint8_t kRewardBoxListOptions =
     kRewardBoxDates | kRewardBoxDescription;
 // CUIRewardBox::OnButtonClicked 0x11B60C0 encodes with option 0
 inline constexpr uint8_t kRewardBoxRequestOptions = 0;
 
-// The +36 block the client reads only under kRewardBoxUnknownBlock36
+// The +36 block, never on the wire since no caller sets its option bit
 struct RewardBoxUnknownBlock36 {
   std::array<uint32_t, 6> values{};
   std::string text_60;
@@ -96,20 +103,22 @@ struct RewardBoxUnknownBlock36 {
   std::string text_212;
 };
 
-// The entry sub_6CCA20 decodes into the CWvsContext+31840 list (1120 bytes)
+// The entry RewardBoxItem_Decode reads into the CWvsContext+31840 list
 struct RewardBoxItem {
   // The client hides an entry whose sn is 0
   uint32_t sn = 0;
   // Unix millis, 0 is unset. The draw shows "Without limit" for an unset start
   int64_t date_start = 0;
   int64_t date_end = 0;
-  // FILETIMEs at +20 / +28, no reader traced
+  // FILETIMEs at +20 / +28. Decoded, never read, not sent back in CP 919
   int64_t unknown_date_20 = 0;
   int64_t unknown_date_28 = 0;
   RewardBoxUnknownBlock36 unknown_36;
   RewardBoxType type = RewardBoxType::kGameItem;
   int32_t item_id = 0;
+  // Not drawn by the client. Only the claim reads it
   int32_t count = 0;
+  // +276 to +464: no client reader, only echoed back in CP 919
   uint32_t unknown_276 = 0;
   int64_t unknown_280 = 0;
   uint32_t unknown_288 = 0;
@@ -121,10 +130,10 @@ struct RewardBoxItem {
   std::string unknown_text_312;
   std::string unknown_text_413;
   std::string unknown_text_464;
+  // Never on the wire since no caller sets kRewardBoxUnknownText515
   std::string unknown_text_515;
+  // "title/body": the draw splits it at the first kRewardBoxTitleSeparator
   std::string description;
-  // Server side: 0 when any character of the account may claim it
-  uint32_t character_id = 0;
 
   // sub_6CC680 / sub_6CCA20, the parts named by options
   void Encode(net::OutPacket& packet, uint8_t options) const;
@@ -157,6 +166,45 @@ class RewardBox {
  private:
   std::vector<RewardBoxItem> items_;
   std::optional<uint32_t> pending_claim_;
+};
+
+// When a new entry is listed, and the text the box shows with it
+struct RewardBoxGrant {
+  // Unix millis, 0 is unset. An end alone starts at the time it is given
+  int64_t date_start = 0;
+  int64_t date_end = 0;
+  // Drawn above the description. A '/' in it ends the title there
+  std::string title;
+  std::string description;
+};
+
+// Pure: each builder sets only its type's payload, the sn is 0 until stored
+[[nodiscard]] RewardBoxItem MakeGameItemReward(int32_t item_id, int32_t count,
+                                               const RewardBoxGrant& grant,
+                                               int64_t now);
+[[nodiscard]] RewardBoxItem MakeMesoReward(int32_t meso,
+                                           const RewardBoxGrant& grant,
+                                           int64_t now);
+[[nodiscard]] RewardBoxItem MakeExpReward(int32_t exp,
+                                          const RewardBoxGrant& grant,
+                                          int64_t now);
+[[nodiscard]] RewardBoxItem MakeMaplePointReward(int32_t maple_point,
+                                                 const RewardBoxGrant& grant,
+                                                 int64_t now);
+
+// Stores a reward for a user and shows it. The user's channel sets one
+class RewardBoxGiver {
+ public:
+  RewardBoxGiver() = default;
+  RewardBoxGiver(const RewardBoxGiver&) = delete;
+  RewardBoxGiver& operator=(const RewardBoxGiver&) = delete;
+  RewardBoxGiver(RewardBoxGiver&&) = delete;
+  RewardBoxGiver& operator=(RewardBoxGiver&&) = delete;
+  virtual ~RewardBoxGiver() = default;
+
+  // Why the reward is refused, nullopt once it is on its way to the box
+  [[nodiscard]] virtual std::optional<std::string_view> Give(
+      user::User& user, RewardBoxItem item) = 0;
 };
 
 }  // namespace lonems::game::reward_box

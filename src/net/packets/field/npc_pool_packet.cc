@@ -17,14 +17,6 @@ OutPacket NpcEnterField(const game::npc::Npc& npc) {
   return packet;
 }
 
-OutPacket NpcEnterFieldForQuickMove(const game::npc::Npc& npc) {
-  OutPacket packet(opcode::Server::kNpcEnterFieldForQuickMove);
-  packet.Encode4(npc.object_id());
-  packet.Encode4(static_cast<uint32_t>(npc.template_id()));
-  npc.EncodeInitData(packet);
-  return packet;
-}
-
 OutPacket NpcLeaveField(const uint32_t object_id) {
   OutPacket packet(opcode::Server::kNpcLeaveField);
   packet.Encode4(object_id);

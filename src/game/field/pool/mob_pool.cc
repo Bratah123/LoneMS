@@ -1,13 +1,20 @@
 #include "game/field/pool/mob_pool.h"
 
+#include <algorithm>
 #include <chrono>
+#include <cstddef>
 #include <cstdint>
+#include <limits>
+#include <string_view>
+#include <utility>
 
 #include "game/field/object_slots.h"
 #include "game/field/pool/user_pool.h"
 #include "game/mob/mob.h"
 #include "net/packets/field/mob_pool_packet.h"
+#include "server/field_config.h"
 #include "user/user.h"
+#include "util/rng.h"
 #include "wz/field_info.h"
 #include "wz/mob_info.h"
 
@@ -15,13 +22,26 @@ namespace lonems::game::field {
 
 namespace {
 
-// Map.wz mobTime 0 respawns quickly. The interval is inferred, not traced
-constexpr std::chrono::milliseconds kQuickRegenDelay{5000};
+// KMST FIELDOPT_NOMOBCAPACITYLIMIT, a Map.wz fieldLimit bit
+constexpr int32_t kFieldOptNoMobCapacityLimit = 0x1000;
+// The Map.wz limitedname of a mob life that waits for no event switch
+constexpr std::string_view kNoLimitedName = "-1";
+constexpr int64_t kMillisPerHour = 3'600'000;
+constexpr int64_t kHoursPerDay = 24;
 
-std::chrono::milliseconds RegenDelay(const int32_t mob_time) {
-  return mob_time > 0
-             ? std::chrono::milliseconds(std::chrono::seconds(mob_time))
-             : kQuickRegenDelay;
+MobRegen RegenOf(const wz::FieldLife& life) {
+  if (life.mob_time > 0) {
+    return life.regen_start > 0 && !life.mob_time_on_die ? MobRegen::kScheduled
+                                                         : MobRegen::kTimed;
+  }
+  return life.mob_time < 0 ? MobRegen::kOnce : MobRegen::kCapacity;
+}
+
+// The next wave of a scheduled gen after now, on its mobTime grid
+void AdvanceSchedule(MobGen& gen, const FieldClock::time_point now) {
+  const FieldClock::duration behind = now - gen.next_regen;
+  const int64_t missed = behind / gen.regen_delay;
+  gen.next_regen += gen.regen_delay * (missed + 1);
 }
 
 mob::MobSpawn SpawnOf(const wz::FieldLife& life) {
@@ -50,41 +70,198 @@ void SetController(mob::Mob& mob, const user::User* controller) {
 
 }  // namespace
 
+DayTime DayTimeAt(const int64_t unix_millis) {
+  const int64_t hour =
+      ((unix_millis / kMillisPerHour % kHoursPerDay) + kHoursPerDay) %
+      kHoursPerDay;
+  return hour >= server::kDayStartHour && hour < server::kNightStartHour
+             ? DayTime::kDay
+             : DayTime::kNight;
+}
+
+bool IsMobGenLife(const wz::FieldLife& life) {
+  return life.type == wz::LifeType::kMob && !life.hide && !life.dummy &&
+         (life.limited_name.empty() || life.limited_name == kNoLimitedName);
+}
+
+bool SpawnsAt(const wz::FieldLife& life, const DayTime day_time) {
+  if (!life.use_day && !life.use_night) {
+    return true;
+  }
+  return day_time == DayTime::kDay ? life.use_day : life.use_night;
+}
+
+MobCapacity GetMobCapacity(const wz::FieldTemplate& field) {
+  if ((field.field_limit() & kFieldOptNoMobCapacityLimit) != 0) {
+    return MobCapacity{.min = 0, .max = 0, .unlimited = true};
+  }
+  if (field.fixed_mob_capacity() > 0) {
+    return MobCapacity{.min = field.fixed_mob_capacity(),
+                       .max = field.fixed_mob_capacity(),
+                       .unlimited = false};
+  }
+  int32_t left = std::numeric_limits<int32_t>::max();
+  int32_t right = std::numeric_limits<int32_t>::min();
+  int32_t top = std::numeric_limits<int32_t>::max();
+  int32_t bottom = std::numeric_limits<int32_t>::min();
+  for (const wz::StaticFoothold& foothold : field.footholds()) {
+    left = std::min({left, int32_t{foothold.x1}, int32_t{foothold.x2}});
+    right = std::max({right, int32_t{foothold.x1}, int32_t{foothold.x2}});
+    top = std::min({top, int32_t{foothold.y1}, int32_t{foothold.y2}});
+    bottom = std::max({bottom, int32_t{foothold.y1}, int32_t{foothold.y2}});
+  }
+  const int64_t width = left <= right ? int64_t{right} - left : 0;
+  const int64_t height = top <= bottom ? int64_t{bottom} - top : 0;
+  const double area =
+      static_cast<double>(std::max(width, server::kMinMobCapacityWidth) *
+                          std::max(height, server::kMinMobCapacityHeight));
+  const double rate = field.mob_rate() > 0 ? field.mob_rate() : 1.0;
+  constexpr int32_t kLargestMin =
+      std::numeric_limits<int32_t>::max() / server::kMobCapacityMaxFactor;
+  const auto min = static_cast<int32_t>(
+      std::clamp(area * rate / static_cast<double>(server::kMobCapacityArea),
+                 1.0, static_cast<double>(kLargestMin)));
+  return MobCapacity{.min = min,
+                     .max = min * server::kMobCapacityMaxFactor,
+                     .unlimited = false};
+}
+
+// Rises from min to max between the two field_config user percents
+int32_t MobCapacityFor(const MobCapacity& capacity, const size_t user_count) {
+  if (capacity.unlimited) {
+    return std::numeric_limits<int32_t>::max();
+  }
+  const int64_t users = static_cast<int64_t>(
+      std::min<size_t>(user_count, std::numeric_limits<int32_t>::max()));
+  const int64_t min = capacity.min;
+  const int64_t user_percent = users * 100;
+  const int64_t rise_start = min * server::kMobCapacityRiseStartPercent;
+  if (user_percent <= rise_start) {
+    return capacity.min;
+  }
+  if (user_percent >= min * server::kMobCapacityFullPercent) {
+    return capacity.max;
+  }
+  const int64_t rise_span = min * (server::kMobCapacityFullPercent -
+                                   server::kMobCapacityRiseStartPercent);
+  const int64_t raised =
+      min + ((capacity.max - min) * (user_percent - rise_start) / rise_span);
+  return static_cast<int32_t>(std::clamp<int64_t>(raised, min, capacity.max));
+}
+
 void MobPool::BuildGens(const wz::FieldTemplate& field_template) {
   gens_.clear();
+  alive_requirements_.clear();
   for (const wz::FieldLife& life : field_template.lives()) {
-    if (life.type != wz::LifeType::kMob || life.hide ||
+    if (!IsMobGenLife(life) ||
         wz::MobInfo::Get().GetMobTemplate(life.id) == nullptr) {
       continue;
     }
-    gens_.push_back(MobGen{.life = &life,
-                           .regen_delay = RegenDelay(life.mob_time),
-                           .respawns = life.mob_time >= 0,
-                           .next_regen = {},
-                           .alive = 0});
+    uint32_t alive_requirement = kNoAliveRequirement;
+    if (life.mob_alive_req != 0) {
+      const auto found =
+          std::ranges::find(alive_requirements_, life.mob_alive_req,
+                            &AliveRequirement::template_id);
+      alive_requirement =
+          static_cast<uint32_t>(found - alive_requirements_.begin());
+      if (found == alive_requirements_.end()) {
+        alive_requirements_.push_back(
+            AliveRequirement{.template_id = life.mob_alive_req, .alive = 0});
+      }
+    }
+    gens_.push_back(MobGen{
+        .life = &life,
+        .regen = RegenOf(life),
+        .regen_delay = std::chrono::seconds(std::max(life.mob_time, 0)),
+        .regen_start = std::chrono::seconds(std::max(life.regen_start, 0)),
+        .next_regen = {},
+        .alive = 0,
+        .alive_requirement = alive_requirement,
+        .spawned = false});
   }
+  gens_.shrink_to_fit();
+  alive_requirements_.shrink_to_fit();
+  refill_candidates_.reserve(gens_.size());
   mobs_.Reserve(gens_.size());
+  capacity_ = GetMobCapacity(field_template);
+  create_interval_ =
+      field_template.create_mob_interval() > 0
+          ? std::chrono::milliseconds(field_template.create_mob_interval())
+          : server::kDefaultCreateMobInterval;
 }
 
 void MobPool::SpawnInitial(const FieldClock::time_point now,
-                           const UserPool& users) {
+                           const DayTime day_time, const UserPool& users,
+                           util::Rng* rng) {
+  if (!started_) {
+    started_ = true;
+    for (MobGen& gen : gens_) {
+      gen.next_regen = now + gen.regen_start;
+    }
+  }
+  SpawnDue(now, day_time, users);
+  Refill(now, day_time, users, rng);
+  next_create_ = now + create_interval_;
+}
+
+void MobPool::Update(const FieldClock::time_point now, const DayTime day_time,
+                     const UserPool& users, util::Rng* rng) {
+  if (users.empty()) {
+    return;
+  }
+  SpawnDue(now, day_time, users);
+  if (now >= next_create_) {
+    next_create_ = now + create_interval_;
+    Refill(now, day_time, users, rng);
+  }
+}
+
+// Timed, scheduled and once lives whose time came. A missed wave is skipped
+void MobPool::SpawnDue(const FieldClock::time_point now, const DayTime day_time,
+                       const UserPool& users) {
   for (uint32_t index = 0; index < gens_.size(); ++index) {
     MobGen& gen = gens_[index];
-    if (gen.alive == 0 && gen.next_regen <= now) {
+    if (gen.regen == MobRegen::kCapacity || gen.next_regen > now ||
+        (gen.regen == MobRegen::kOnce && gen.spawned)) {
+      continue;
+    }
+    if (gen.alive == 0 && CanSpawn(gen, day_time)) {
       Spawn(gen, index, mob::MobAppearType::kRegen, users);
+    }
+    if (gen.regen == MobRegen::kScheduled) {
+      AdvanceSchedule(gen, now);
     }
   }
 }
 
-void MobPool::Update(const FieldClock::time_point now, const UserPool& users) {
-  if (users.empty()) {
-    return;
-  }
+bool MobPool::CanSpawn(const MobGen& gen, const DayTime day_time) const {
+  return SpawnsAt(*gen.life, day_time) &&
+         (gen.alive_requirement == kNoAliveRequirement ||
+          alive_requirements_[gen.alive_requirement].alive > 0);
+}
+
+// The dead mobTime 0 lives in random order, until the capacity is reached
+void MobPool::Refill(const FieldClock::time_point now, const DayTime day_time,
+                     const UserPool& users, util::Rng* rng) {
+  const int32_t capacity = MobCapacityFor(capacity_, users.users().size());
+  refill_candidates_.clear();
   for (uint32_t index = 0; index < gens_.size(); ++index) {
-    MobGen& gen = gens_[index];
-    if (gen.alive == 0 && gen.respawns && gen.next_regen <= now) {
-      Spawn(gen, index, mob::MobAppearType::kRegen, users);
+    const MobGen& gen = gens_[index];
+    if (gen.alive == 0 && gen.regen == MobRegen::kCapacity &&
+        gen.next_regen <= now && CanSpawn(gen, day_time)) {
+      refill_candidates_.push_back(index);
     }
+  }
+  while (!refill_candidates_.empty() && std::cmp_less(mobs_.size(), capacity)) {
+    const size_t pick =
+        rng == nullptr
+            ? 0
+            : static_cast<size_t>(rng->NextInt(
+                  0, static_cast<int32_t>(refill_candidates_.size() - 1)));
+    const uint32_t index = refill_candidates_[pick];
+    refill_candidates_[pick] = refill_candidates_.back();
+    refill_candidates_.pop_back();
+    Spawn(gens_[index], index, mob::MobAppearType::kRegen, users);
   }
 }
 
@@ -92,15 +269,31 @@ void MobPool::Spawn(MobGen& gen, const uint32_t gen_index,
                     const mob::MobAppearType appear, const UserPool& users) {
   const wz::MobTemplate* mob_template =
       wz::MobInfo::Get().GetMobTemplate(gen.life->id);
-  const ObjectId id =
-      mobs_.Insert(mob::Mob(*mob_template, SpawnOf(*gen.life), gen_index));
-  mob::Mob& mob = *mobs_.Find(id);
-  mob.set_object_id(id);
-  gen.alive = id;
-  users.Broadcast(net::packets::mob_pool::MobEnterField(mob, appear));
+  gen.spawned = true;
+  gen.alive = Insert(mob::Mob(*mob_template, SpawnOf(*gen.life), gen_index),
+                     appear, users);
+}
+
+ObjectId MobPool::SpawnAt(const wz::MobTemplate& mob_template,
+                          const mob::MobSpawn& spawn,
+                          const mob::MobAppearType appear,
+                          const int32_t appear_option, const UserPool& users) {
+  mob::Mob mob(mob_template, spawn, kNoMobGen);
+  mob.set_appear_option(appear_option);
+  return Insert(std::move(mob), appear, users);
+}
+
+ObjectId MobPool::Insert(mob::Mob mob, const mob::MobAppearType appear,
+                         const UserPool& users) {
+  const ObjectId id = mobs_.Insert(std::move(mob));
+  mob::Mob& inserted = *mobs_.Find(id);
+  inserted.set_object_id(id);
+  CountAlive(inserted.template_id(), 1);
+  users.Broadcast(net::packets::mob_pool::MobEnterField(inserted, appear));
   if (!users.empty()) {
-    SetController(mob, users.users().front());
+    SetController(inserted, users.users().front());
   }
+  return id;
 }
 
 void MobPool::Remove(const ObjectId object_id,
@@ -113,10 +306,22 @@ void MobPool::Remove(const ObjectId object_id,
   if (mob->gen_index() < gens_.size()) {
     MobGen& gen = gens_[mob->gen_index()];
     gen.alive = 0;
-    gen.next_regen = now + gen.regen_delay;
+    if (gen.regen != MobRegen::kScheduled) {
+      gen.next_regen = now + gen.regen_delay;
+    }
   }
+  CountAlive(mob->template_id(), -1);
   users.Broadcast(net::packets::mob_pool::MobLeaveField(object_id, leave_type));
   mobs_.Erase(object_id);
+}
+
+void MobPool::CountAlive(const int32_t template_id, const int32_t delta) {
+  for (AliveRequirement& requirement : alive_requirements_) {
+    if (requirement.template_id == template_id) {
+      requirement.alive += delta;
+      return;
+    }
+  }
 }
 
 void MobPool::SendEnterField(const user::User& user) const {

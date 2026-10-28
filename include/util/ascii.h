@@ -1,0 +1,35 @@
+#ifndef LONEMS_UTIL_ASCII_H_
+#define LONEMS_UTIL_ASCII_H_
+
+#include <algorithm>
+#include <string_view>
+
+namespace lonems::util {
+
+[[nodiscard]] constexpr char ToLowerAscii(const char c) {
+  return c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c;
+}
+
+[[nodiscard]] constexpr bool EqualsIgnoreCase(const char left,
+                                              const char right) {
+  return ToLowerAscii(left) == ToLowerAscii(right);
+}
+
+[[nodiscard]] constexpr bool EqualsIgnoreCase(const std::string_view left,
+                                              const std::string_view right) {
+  return std::ranges::equal(left, right, [](const char a, const char b) {
+    return EqualsIgnoreCase(a, b);
+  });
+}
+
+[[nodiscard]] constexpr bool ContainsIgnoreCase(const std::string_view text,
+                                                const std::string_view part) {
+  return part.empty() ||
+         !std::ranges::search(text, part, [](const char a, const char b) {
+            return EqualsIgnoreCase(a, b);
+          }).empty();
+}
+
+}  // namespace lonems::util
+
+#endif  // LONEMS_UTIL_ASCII_H_

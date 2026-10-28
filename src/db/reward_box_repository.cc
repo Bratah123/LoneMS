@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <expected>
+#include <optional>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -18,13 +19,30 @@ namespace {
 // cash_charges.source of a claimed Maple Point reward, request_id is its sn
 constexpr std::string_view kRewardBoxChargeSource = "reward_box";
 
+Result<bool> RewardBoxItemExists(Connection& connection, const uint32_t sn) {
+  auto rows =
+      connection.statement(StatementId::kSelectRewardBoxItemSn).Query(sn);
+  if (!rows) {
+    return std::unexpected(std::move(rows.error()));
+  }
+  uint32_t found_sn = 0;
+  return rows->Next(found_sn);
+}
+
 }  // namespace
 
-Result<std::vector<RewardBoxRow>> LoadRewardBox(
-    Connection& connection, const uint32_t account_id, const uint8_t world_id,
-    const uint32_t character_id, const int64_t now, const uint32_t limit) {
+Result<std::vector<RewardBoxRow>> LoadRewardBox(Connection& connection,
+                                                const uint32_t character_id,
+                                                const int64_t now,
+                                                const uint32_t limit) {
+  if (auto status =
+          connection.statement(StatementId::kDeleteExpiredRewardBoxItems)
+              .Execute(character_id, now);
+      !status) {
+    return std::unexpected(std::move(status.error()));
+  }
   auto rows = connection.statement(StatementId::kSelectRewardBoxItems)
-                  .Query(account_id, world_id, character_id, now, now, limit);
+                  .Query(character_id, now, now, limit);
   if (!rows) {
     return std::unexpected(std::move(rows.error()));
   }
@@ -38,29 +56,40 @@ Result<std::vector<RewardBoxRow>> LoadRewardBox(
     if (!*found) {
       return result;
     }
-    row.account_id = account_id;
-    row.world_id = world_id;
     result.push_back(row);
   }
 }
 
 Result<uint32_t> InsertRewardBoxItem(Connection& connection,
-                                     const RewardBoxRow& row) {
-  Statement& insert = connection.statement(StatementId::kInsertRewardBoxItem);
-  if (auto status = insert.Execute(
-          row.account_id, row.world_id, row.character_id, row.type, row.item_id,
-          row.item_count, row.maple_point, row.meso, row.exp, row.date_start,
-          row.date_end, row.description);
-      !status) {
-    return std::unexpected(std::move(status.error()));
+                                     const RewardBoxRow& row,
+                                     RewardBoxWriteAttempt& attempt) {
+  if (attempt.inserted_sn) {
+    auto exists = RewardBoxItemExists(connection, *attempt.inserted_sn);
+    if (!exists) {
+      return std::unexpected(std::move(exists.error()));
+    }
+    if (*exists) {
+      return *attempt.inserted_sn;
+    }
   }
-  return static_cast<uint32_t>(insert.insert_id());
+  // The sn is known before COMMIT, so a retry can tell whether it landed
+  return connection.Transaction([&] -> Result<uint32_t> {
+    Statement& insert = connection.statement(StatementId::kInsertRewardBoxItem);
+    if (auto status =
+            insert.Execute(row.character_id, row.type, row.item_id,
+                           row.item_count, row.maple_point, row.meso, row.exp,
+                           row.date_start, row.date_end, row.description);
+        !status) {
+      return std::unexpected(std::move(status.error()));
+    }
+    attempt.inserted_sn = static_cast<uint32_t>(insert.insert_id());
+    return *attempt.inserted_sn;
+  });
 }
 
 Status RestoreRewardBoxItem(Connection& connection, const RewardBoxRow& row) {
   auto status = connection.statement(StatementId::kRestoreRewardBoxItem)
-                    .Execute(row.sn, row.account_id, row.world_id,
-                             row.character_id, row.type, row.item_id,
+                    .Execute(row.sn, row.character_id, row.type, row.item_id,
                              row.item_count, row.maple_point, row.meso, row.exp,
                              row.date_start, row.date_end, row.description);
   if (!status && status.error().IsDuplicateKey()) {
@@ -70,20 +99,23 @@ Status RestoreRewardBoxItem(Connection& connection, const RewardBoxRow& row) {
 }
 
 Result<bool> ClaimRewardBoxItem(Connection& connection, const RewardBoxRow& row,
-                                const int64_t now) {
+                                const uint32_t account_id, const int64_t now,
+                                RewardBoxWriteAttempt& attempt) {
   bool claimed = false;
   auto result = connection.Transaction([&] -> Status {
     Statement& remove = connection.statement(StatementId::kDeleteRewardBoxItem);
-    if (auto status = remove.Execute(row.sn, row.account_id); !status) {
+    if (auto status = remove.Execute(row.sn, row.character_id); !status) {
       return status;
     }
-    claimed = remove.affected_rows() == 1;
+    // A retry after a lost COMMIT ack finds gone the row it deleted itself
+    claimed = remove.affected_rows() == 1 || attempt.deleted;
+    attempt.deleted = claimed;
     if (!claimed || row.maple_point <= 0) {
       return {};
     }
     return InsertCashCharge(
         connection,
-        CashCharge{.account_id = row.account_id,
+        CashCharge{.account_id = account_id,
                    .currency = CashCurrency::kMaplePoint,
                    .amount = row.maple_point,
                    .source = kRewardBoxChargeSource,

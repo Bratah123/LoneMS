@@ -133,6 +133,7 @@ declare class User
     function setLevel(self, level: number): boolean
     function setSkin(self, skin: number): boolean
     function skillLevel(self, skillId: number): number
+    function teachSkill(self, skill: number, level: number, masterLevel: number?): boolean
     function warp(self, fieldId: number, portal: (number | string)?): never
 end
 

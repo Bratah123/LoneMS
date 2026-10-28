@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -27,7 +28,61 @@ int64_t DecodeDate(net::InPacket& packet) {
                             kUnsetRewardBoxFileTime);
 }
 
+RewardBoxItem MakeReward(const RewardBoxType type, const RewardBoxGrant& grant,
+                         const int64_t now) {
+  RewardBoxItem item;
+  item.type = type;
+  // CUIRewardBox_DrawEntry 0x11B8050 draws an unset start as "Without limit"
+  item.date_start =
+      grant.date_start == 0 && grant.date_end != 0 ? now : grant.date_start;
+  item.date_end = grant.date_end;
+  const bool needs_title = !grant.title.empty() ||
+                           grant.description.contains(kRewardBoxTitleSeparator);
+  if (!needs_title) {
+    item.description = grant.description;
+    return item;
+  }
+  const std::string_view title =
+      grant.title.empty() ? kRewardBoxBlankTitle : grant.title;
+  item.description.reserve(title.size() + 1 + grant.description.size());
+  item.description.append(title);
+  item.description.push_back(kRewardBoxTitleSeparator);
+  item.description.append(grant.description);
+  return item;
+}
+
 }  // namespace
+
+RewardBoxItem MakeGameItemReward(const int32_t item_id, const int32_t count,
+                                 const RewardBoxGrant& grant,
+                                 const int64_t now) {
+  RewardBoxItem item = MakeReward(RewardBoxType::kGameItem, grant, now);
+  item.item_id = item_id;
+  item.count = count;
+  return item;
+}
+
+RewardBoxItem MakeMesoReward(const int32_t meso, const RewardBoxGrant& grant,
+                             const int64_t now) {
+  RewardBoxItem item = MakeReward(RewardBoxType::kMeso, grant, now);
+  item.meso = meso;
+  return item;
+}
+
+RewardBoxItem MakeExpReward(const int32_t exp, const RewardBoxGrant& grant,
+                            const int64_t now) {
+  RewardBoxItem item = MakeReward(RewardBoxType::kExp, grant, now);
+  item.exp = exp;
+  return item;
+}
+
+RewardBoxItem MakeMaplePointReward(const int32_t maple_point,
+                                   const RewardBoxGrant& grant,
+                                   const int64_t now) {
+  RewardBoxItem item = MakeReward(RewardBoxType::kMaplePoint, grant, now);
+  item.maple_point = maple_point;
+  return item;
+}
 
 void RewardBoxItem::Encode(net::OutPacket& packet,
                            const uint8_t options) const {

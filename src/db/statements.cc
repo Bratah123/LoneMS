@@ -26,7 +26,8 @@ constexpr std::array<StatementDefinition, kStatementCount> kStatements{
              "character_slots, buy_char_count, rename_count, nx_credit, "
              "nx_prepaid, maple_point, reward_point, block_reason, "
              "block_expire, chat_block_reason, chat_unblock_at, last_login_at, "
-             "last_logout_at, created_at, trunk_slot_count FROM accounts WHERE name = "
+             "last_logout_at, created_at, trunk_slot_count FROM accounts WHERE "
+             "name = "
              "?"},
      {.id = StatementId::kInsertAccount,
       .sql =
@@ -402,7 +403,8 @@ constexpr std::array<StatementDefinition, kStatementCount> kStatements{
       .sql = "UPDATE accounts SET nx_credit = ?, maple_point = ?, "
              "reward_point = ?, nx_prepaid = ? WHERE id = ?"},
      {.id = StatementId::kUpdateAccountNxCreditIf,
-      .sql = "UPDATE accounts SET nx_credit = ? WHERE id = ? AND nx_credit = ?"},
+      .sql =
+          "UPDATE accounts SET nx_credit = ? WHERE id = ? AND nx_credit = ?"},
      {.id = StatementId::kUpdateAccountMaplePointIf,
       .sql = "UPDATE accounts SET maple_point = ? WHERE id = ? AND "
              "maple_point = ?"},
@@ -448,21 +450,23 @@ constexpr std::array<StatementDefinition, kStatementCount> kStatements{
      {.id = StatementId::kSelectRewardBoxItems,
       .sql = "SELECT sn, character_id, type, item_id, item_count, maple_point, "
              "meso, exp, date_start, date_end, description FROM "
-             "reward_box_items WHERE account_id = ? AND world_id = ? AND "
-             "(character_id = 0 OR character_id = ?) AND date_start <= ? AND "
+             "reward_box_items WHERE character_id = ? AND date_start <= ? AND "
              "(date_end = 0 OR date_end > ?) ORDER BY sn LIMIT ?"},
      {.id = StatementId::kInsertRewardBoxItem,
-      .sql = "INSERT INTO reward_box_items (account_id, world_id, "
-             "character_id, type, item_id, item_count, maple_point, meso, exp, "
-             "date_start, date_end, description) VALUES (?, ?, ?, ?, ?, ?, ?, "
-             "?, ?, ?, ?, ?)"},
+      .sql = "INSERT INTO reward_box_items (character_id, type, item_id, "
+             "item_count, maple_point, meso, exp, date_start, date_end, "
+             "description) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"},
      {.id = StatementId::kRestoreRewardBoxItem,
-      .sql = "INSERT INTO reward_box_items (sn, account_id, world_id, "
-             "character_id, type, item_id, item_count, maple_point, meso, exp, "
-             "date_start, date_end, description) VALUES (?, ?, ?, ?, ?, ?, ?, "
-             "?, ?, ?, ?, ?, ?)"},
+      .sql = "INSERT INTO reward_box_items (sn, character_id, type, item_id, "
+             "item_count, maple_point, meso, exp, date_start, date_end, "
+             "description) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"},
      {.id = StatementId::kDeleteRewardBoxItem,
-      .sql = "DELETE FROM reward_box_items WHERE sn = ? AND account_id = ?"},
+      .sql = "DELETE FROM reward_box_items WHERE sn = ? AND character_id = ?"},
+     {.id = StatementId::kSelectRewardBoxItemSn,
+      .sql = "SELECT sn FROM reward_box_items WHERE sn = ?"},
+     {.id = StatementId::kDeleteExpiredRewardBoxItems,
+      .sql = "DELETE FROM reward_box_items WHERE character_id = ? AND "
+             "date_end <> 0 AND date_end <= ?"},
 #define LONEMS_RECORD_STATEMENTS(Type, member, table, columns, placeholders)   \
   {.id = StatementId::kSelect##Type##Records,                                  \
    .sql =                                                                      \

@@ -56,6 +56,15 @@ struct PartyMemberState {
   [[nodiscard]] bool online() const { return channel_id != kOfflineChannelId; }
 };
 
+// The character id in each party slot (0 = empty), in the PARTYDATA order
+// CUserLocal::FindParty 0x1531470 turns into bits. Party id 0 = no party
+struct PartyMembers {
+  uint32_t party_id = 0;
+  std::array<uint32_t, kMaxPartyMembers> character_ids{};
+
+  [[nodiscard]] std::optional<size_t> FindSlot(uint32_t character_id) const;
+};
+
 // A snapshot of a character a channel reports to the PartyService
 struct PartyCharacter {
   uint32_t character_id = 0;
@@ -105,6 +114,7 @@ class Party {
   // The first online member other than except, in slot order
   [[nodiscard]] const PartyMemberState* FirstOnlineExcept(
       uint32_t except) const;
+  [[nodiscard]] PartyMembers MakePartyMembers() const;
 
   // PARTYDATA::Decode 0x6C9F30
   void EncodePartyData(net::OutPacket& packet) const;

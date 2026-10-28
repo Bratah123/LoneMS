@@ -120,7 +120,8 @@ void MigrationRegistry::BeginLoad(const account::Account& account,
         OnLoaded(character_id, session,
                  CharacterLoad{.character = std::move(parts.character),
                                .key_mapped = parts.key_mapped,
-                               .account = account});
+                               .account = account,
+                               .temporary_stats = {}});
       });
 }
 

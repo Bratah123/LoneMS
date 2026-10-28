@@ -17,6 +17,7 @@
 #include "game/character/character_data.h"
 #include "game/character/job.h"
 #include "game/constants/level_constants.h"
+#include "game/inventory/inventory.h"
 #include "game/inventory/inventory_change.h"
 #include "game/item/item.h"
 #include "server/server_config.h"
@@ -60,6 +61,8 @@ constexpr int32_t kBothGenders = 2;
 // CQuest::LoadReward 0xBE5A90: prop -1 items are the player's choice
 constexpr int32_t kSelectableProp = -1;
 constexpr int64_t kMillisPerMinute = 60'000;
+// A forfeit only removes items, so it takes no item serial numbers
+constexpr size_t kResignItemSns = 0;
 constexpr int32_t kLowDwordBits = 32;
 constexpr int64_t kLowDwordMask = 0xFFFFFFFF;
 
@@ -335,6 +338,50 @@ std::expected<QuestActPlan, QuestActError> PlanAct(const PlanActInput& input) {
   plan.transfer_field = act.transfer_field();
   plan.portal_name = act.portal_name();
   return plan;
+}
+
+std::expected<inventory::InventoryChange, QuestActError> PlanResign(
+    const wz::QuestTemplate& quest, const character::CharacterData& character) {
+  const wz::QuestAct& act = quest.start_act();
+  if (act.exp() > 0 || act.money() > 0 || act.pop() > 0 || !act.sp.empty() ||
+      act.charisma_exp() > 0 || act.insight_exp() > 0 || act.will_exp() > 0 ||
+      act.craft_exp() > 0 || act.sense_exp() > 0 || act.charm_exp() > 0) {
+    return std::unexpected(QuestActError::kUnknown);
+  }
+  const auto& stat = character.character_stat();
+  inventory::PlanBuilder builder(character);
+  std::array<QuestActItemDelta, inventory::kMaxPlanRequests> taken{};
+  size_t taken_count = 0;
+  for (const wz::QuestActItem& item : act.items) {
+    if (item.count <= 0 ||
+        !IsActItemForCharacter(item, stat.job, stat.gender)) {
+      continue;
+    }
+    int32_t held = inventory::GetSlotItemCount(character, item.id);
+    for (const QuestActItemDelta& delta : std::span(taken).first(taken_count)) {
+      if (delta.item_id == item.id) {
+        held -= delta.count;
+      }
+    }
+    const int32_t count = std::min(held, item.count);
+    const bool always_given = item.prop <= 0 && item.prop != kSelectableProp;
+    if (always_given && count < item.count) {
+      return std::unexpected(QuestActError::kUnknown);
+    }
+    if (count <= 0) {
+      continue;
+    }
+    if (taken_count == taken.size()) {
+      return std::unexpected(QuestActError::kUnknown);
+    }
+    taken[taken_count++] = {.item_id = item.id, .count = count};
+    builder.Remove(item.id, count);
+  }
+  auto change = builder.Finish(kResignItemSns);
+  if (!change) {
+    return std::unexpected(FromInventoryError(change.error()));
+  }
+  return *change;
 }
 
 }  // namespace lonems::game::quest

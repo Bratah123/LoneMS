@@ -20,6 +20,7 @@
 #include "db/party_repository.h"
 #include "net/packet.h"
 #include "net/packets/wvs_context/party_packet.h"
+#include "util/ascii.h"
 #include "util/log.h"
 #include "world/party/party.h"
 
@@ -70,9 +71,7 @@ std::optional<NameKey> MakeNameKey(const std::string_view name) {
   }
   NameKey key;
   key.size = name.size();
-  std::ranges::transform(name, key.text.begin(), [](const char c) {
-    return c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c;
-  });
+  std::ranges::transform(name, key.text.begin(), util::ToLowerAscii);
   return key;
 }
 
@@ -277,7 +276,26 @@ void PartyService::Send(const uint32_t character_id,
   Deliver(PartyDelivery{.character_id = character_id,
                         .packet = packet,
                         .hp_peers = {},
-                        .hp_peer_count = 0});
+                        .hp_peer_count = 0,
+                        .members = std::nullopt});
+}
+
+void PartyService::SendMembers(const uint32_t character_id,
+                               const PartyMembers& members) {
+  Deliver(PartyDelivery{.character_id = character_id,
+                        .packet = nullptr,
+                        .hp_peers = {},
+                        .hp_peer_count = 0,
+                        .members = members});
+}
+
+void PartyService::SyncMembers(const Party& party) {
+  const PartyMembers members = party.MakePartyMembers();
+  for (const auto& member : party.slots()) {
+    if (member && member->online()) {
+      SendMembers(member->character_id, members);
+    }
+  }
 }
 
 void PartyService::Send(const uint32_t character_id, net::OutPacket packet) {
@@ -305,7 +323,8 @@ void PartyService::ExchangeHp(const Party& party, const uint32_t character_id) {
   PartyDelivery delivery{.character_id = character_id,
                          .packet = nullptr,
                          .hp_peers = {},
-                         .hp_peer_count = 0};
+                         .hp_peer_count = 0,
+                         .members = std::nullopt};
   for (const auto& member : party.slots()) {
     if (member && member->character_id != character_id &&
         member->channel_id == self->channel_id &&
@@ -328,6 +347,7 @@ Party& PartyService::NewParty(const PartyCharacter& leader,
   party_of_.insert_or_assign(leader.character_id, party_id);
   PersistParty(party);
   PersistMember(party, leader.character_id);
+  SyncMembers(party);
   return party;
 }
 
@@ -341,6 +361,7 @@ void PartyService::Join(Party& party, const PartyCharacter& character) {
   party_of_.insert_or_assign(character.character_id, party.id());
   DropInvites(character.character_id);
   PersistMember(party, character.character_id);
+  SyncMembers(party);
   Broadcast(party, packets::JoinPartyDone(party, character.name));
   ExchangeHp(party, character.character_id);
 }
@@ -355,6 +376,8 @@ void PartyService::RemoveMember(Party& party, const uint32_t character_id,
   party.Remove(character_id);
   party_of_.erase(character_id);
   PersistMemberRemoved(character_id);
+  SendMembers(character_id, PartyMembers{});
+  SyncMembers(party);
   Broadcast(party,
             packets::WithdrawPartyDone(party, character_id, name, expelled),
             character_id);
@@ -362,6 +385,11 @@ void PartyService::RemoveMember(Party& party, const uint32_t character_id,
 
 void PartyService::Disband(Party& party) {
   const uint32_t party_id = party.id();
+  for (const auto& member : party.slots()) {
+    if (member) {
+      SendMembers(member->character_id, PartyMembers{});
+    }
+  }
   Broadcast(party, packets::DisbandParty(party_id, party.leader_id()));
   for (const auto& member : party.slots()) {
     if (member) {
@@ -453,6 +481,7 @@ void PartyService::OnUserEnter(PartyCharacter character) {
     PartyMemberState* member = party->Find(character.character_id);
     ApplyCharacter(*member, character);
     Send(character.character_id, packets::LoadPartyDone(*party));
+    SendMembers(character.character_id, party->MakePartyMembers());
     const auto shared =
         std::make_shared<const net::OutPacket>(packets::UserMigration(*party));
     for (const auto& other : party->slots()) {

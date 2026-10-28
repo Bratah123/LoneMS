@@ -1,10 +1,14 @@
 #ifndef LONEMS_GAME_MOB_MOB_H_
 #define LONEMS_GAME_MOB_MOB_H_
 
+#include <array>
+#include <cstddef>
 #include <cstdint>
+#include <span>
 #include <utility>
 #include <vector>
 
+#include "game/constants/combat_constants.h"
 #include "game/mob/mob_stat_flag.h"
 #include "net/packet.h"
 #include "wz/mob_info.h"
@@ -20,7 +24,7 @@ enum class MobAppearType : int8_t {
   kDelay = -5,
 };
 
-// CMobPool::OnMobLeaveField 0xAF66E0 dead types, s_sMobAction 0x19CAE40
+// CMobPool::OnMobLeaveField 0xAF5E10 dead types, s_sMobAction 0x19CAE40
 enum class MobLeaveType : uint8_t {
   kRemove = 0,
   kDie = 1,
@@ -46,6 +50,19 @@ inline constexpr int32_t kNotElite = -1;
 // CMob::SetAfterAttack runs only for an after-attack above -1
 inline constexpr int32_t kNoAfterAttack = -1;
 
+// One attacker in a mob's damage log, for the EXP share
+struct DamageLogEntry {
+  uint32_t character_id = 0;
+  int64_t damage = 0;
+};
+
+// What Mob::Damage did. killed is true for exactly one call per mob
+struct DamageResult {
+  int64_t dealt = 0;
+  bool killed = false;
+  int64_t hp_after = 0;
+};
+
 struct MobSpawn {
   int16_t x = 0;
   int16_t y = 0;
@@ -65,10 +82,29 @@ class Mob {
     return *template_;
   }
   [[nodiscard]] uint32_t gen_index() const { return gen_index_; }
+  // The u32 CMob::Init reads after appear type -3 (the dead mob's id) or >= 0
+  void set_appear_option(int32_t option) { appear_option_ = option; }
 
   [[nodiscard]] int16_t x() const { return x_; }
   [[nodiscard]] int16_t y() const { return y_; }
+  [[nodiscard]] int16_t foothold() const { return foothold_; }
   [[nodiscard]] int32_t mp() const { return mp_; }
+  [[nodiscard]] int64_t hp() const { return hp_; }
+  [[nodiscard]] int64_t max_hp() const;
+  [[nodiscard]] bool dead() const { return dead_; }
+  // CMob::OnHPIndicator 0xAE90E0 reads the remaining HP as a percent
+  [[nodiscard]] uint8_t hp_percent() const;
+  // The only way HP goes down. Clamps, logs the attacker and kills once
+  DamageResult Damage(uint32_t attacker, int64_t amount);
+  [[nodiscard]] std::span<const DamageLogEntry> damage_log() const {
+    return std::span(damage_log_).first(damage_log_size_);
+  }
+  // Damage past the log's capacity, which earns no EXP
+  [[nodiscard]] int64_t unlogged_damage() const { return unlogged_damage_; }
+  // Any MobStat temporary status, each of which takes its own CalcDamage path
+  [[nodiscard]] bool has_temporary_stat() const {
+    return !temporary_flags_.IsEmpty();
+  }
   void OnMove(int16_t x, int16_t y, uint8_t move_action, int16_t foothold);
 
   [[nodiscard]] uint32_t controller() const { return controller_; }
@@ -117,6 +153,10 @@ class Mob {
   int32_t unknown_team_1804_ = 0;
   uint32_t controller_ = 0;
   uint16_t ctrl_sn_ = 0;
+  bool dead_ = false;
+  std::array<DamageLogEntry, constants::kMaxDamageLogEntries> damage_log_{};
+  size_t damage_log_size_ = 0;
+  int64_t unlogged_damage_ = 0;
 };
 
 }  // namespace lonems::game::mob

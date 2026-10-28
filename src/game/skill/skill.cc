@@ -1,0 +1,1010 @@
+#include "game/skill/skill.h"
+
+#include <algorithm>
+#include <array>
+#include <chrono>
+#include <cstddef>
+#include <cstdint>
+#include <expected>
+#include <optional>
+#include <string_view>
+#include <utility>
+
+#include "game/character/character_data.h"
+#include "game/character/character_stat.h"
+#include "game/character/job.h"
+#include "game/character/level.h"
+#include "game/character/new_character.h"
+#include "game/constants/skill_constants.h"
+#include "game/field/field_state.h"
+#include "game/inventory/inventory.h"
+#include "game/item/body_part.h"
+#include "game/item/item_slot.h"
+#include "game/skill/skill_id.h"
+#include "game/stat/basic_stat.h"
+#include "game/stat/character_temporary_stat.h"
+#include "game/stat/temporary_stat.h"
+#include "util/numeric.h"
+#include "util/rng.h"
+#include "wz/skill_info.h"
+
+namespace lonems::game::skill {
+
+namespace {
+
+using character::Job;
+using character::JobId;
+using character::JobRace;
+
+// is_keydown_skill 0x6E7D20 compares against exactly these ids
+constexpr auto kKeydownSkills = std::to_array<SkillId>({
+    SkillId::kDragonKnightLaManchaSpear,
+    SkillId::kArchmageThunderColdFreezingBreath,
+    SkillId::kArchmageThunderColdLightningOrb,
+    SkillId::kBishopBigBang,
+    SkillId::kHunterCoveringFire,
+    SkillId::kRangerArrowPlatter,
+    SkillId::kBowMasterHurricane1020,
+    SkillId::kDual5FinalCut,
+    SkillId::kJettBlasterBarrage,
+    SkillId::kJettTutorialSkill1010,
+    SkillId::kCaptainRapidFire,
+    SkillId::kCaptainBroadside,
+    SkillId::kCannonShooter3MonkeyWave1002,
+    SkillId::kJett2VoltBarrage,
+    SkillId::kJett3FallingStars,
+    SkillId::kJett4StarforceSalvo,
+    SkillId::kJett4BackupBeatdown,
+    SkillId::kSoulFighter4StyxCrossing1052,
+    SkillId::kSoulFighter4StyxCrossing1055,
+    SkillId::kFlameWizard4DragonBlaze1054,
+    SkillId::kWindBreaker3SentientArrow,
+    SkillId::kWindBreaker4SongOfHeaven,
+    SkillId::kNightWalker3PoisonBomb,
+    SkillId::kNightWalker4ShadowStitch,
+    SkillId::kLuminousJrSpectralLight,
+    SkillId::kMercedes4IshtarRing,
+    SkillId::kPhantom4MilleAiguilles,
+    SkillId::kPhantom4Tempest,
+    SkillId::kHidden3SpiritFrenzy,
+    SkillId::kHidden4SpiritIncarnation,
+    SkillId::kLuminous2PressureVoid,
+    SkillId::kLuminous3SpectralLight,
+    SkillId::kResHybridJrBeamDance,
+    SkillId::kDSlayerGrimScythe,
+    SkillId::kDSlayer2SoulEater,
+    SkillId::kDSlayer3CarrionBreath,
+    SkillId::kDAvenger3VitalityVeil,
+    SkillId::kBMage4TwisterSpin,
+    SkillId::kWildHunter4WildArrowBlast1009,
+    SkillId::kWildHunter4WildArrowBlast1114,
+    SkillId::kWildHunter4WildArrowBlast1214,
+    SkillId::kMechanic4HeavySalvoPlus,
+    SkillId::kResHybrid2IonThrust,
+    SkillId::kResHybrid4BeamDance,
+    SkillId::kKanna4VanquisherCharm,
+    SkillId::kABursterJrSoulBuster,
+    SkillId::kABurster4SoulResonance,
+    SkillId::kUnknownCommonSkill1389,
+    SkillId::kUnknownCommonSkill1390,
+    SkillId::kUnknownCommonSkill1391,
+    SkillId::kUnknownCommonSkill1392,
+    SkillId::kCommonAirshipLv1,
+    SkillId::kUnknownCommonSkill1629,
+    SkillId::kCommon2VanquisherCharm,
+    SkillId::kEventFlyingBattleChairMount,
+    SkillId::kZero3WheelWind,
+    SkillId::kZero3AdvancedWheelWind,
+    SkillId::kBeastTamerFishySlap,
+    SkillId::kBeastTamer3FormationAttack,
+    SkillId::kBeastTamer3TornadoFlight,
+});
+static_assert(std::ranges::is_sorted(kKeydownSkills));
+
+// is_antirepeat_buff_skill 0xC6B9C0 compares against exactly these ids
+constexpr auto kAntiRepeatBuffSkills = std::to_array<SkillId>({
+    SkillId::kSwordmanIronBody,
+    SkillId::kFighterRage,
+    SkillId::kHeroMapleWarrior,
+    SkillId::kHeroMagicCrash,
+    SkillId::kHeroEpicAdventure,
+    SkillId::kHeroCryValhalla,
+    SkillId::kKnightHpRecovery,
+    SkillId::kKnightThreaten,
+    SkillId::kPaladinMapleWarrior,
+    SkillId::kPaladinMagicCrash,
+    SkillId::kPaladinSmiteShield,
+    SkillId::kPaladinEpicAdventure,
+    SkillId::kSpearmanIronWill,
+    SkillId::kSpearmanHyperBody,
+    SkillId::kDragonKnightCrossSurge,
+    SkillId::kDarkKnightMapleWarrior,
+    SkillId::kDarkKnightMagicCrash,
+    SkillId::kDarkKnightSacrifice,
+    SkillId::kDarkKnightEpicAdventure,
+    SkillId::kWizardFirePoisonMeditation,
+    SkillId::kArchmageFirePoisonMapleWarrior,
+    SkillId::kArchmageFirePoisonEpicAdventure,
+    SkillId::kArchmageFirePoisonInfernoAura,
+    SkillId::kWizardThunderColdMeditation,
+    SkillId::kArchmageThunderColdMapleWarrior,
+    SkillId::kArchmageThunderColdEpicAdventure,
+    SkillId::kClericBless,
+    SkillId::kPriestDispel,
+    SkillId::kPriestHolySymbol,
+    SkillId::kBishopMapleWarrior,
+    SkillId::kBishopAdvancedBlessing,
+    SkillId::kBishopEpicAdventure,
+    SkillId::kRangerRecklessHuntBow,
+    SkillId::kBowMasterMapleWarrior,
+    SkillId::kBowMasterSharpEyes,
+    SkillId::kBowMasterEpicAdventure,
+    SkillId::kSniperRecklessHuntCrossbow,
+    SkillId::kCrossbowMasterMapleWarrior,
+    SkillId::kCrossbowMasterEpicAdventure,
+    SkillId::kRogueDarkSight,
+    SkillId::kRogueHaste,
+    SkillId::kNightLordMapleWarrior,
+    SkillId::kNightLordDarkHarmony,
+    SkillId::kNightLordEpicAdventure,
+    SkillId::kShadowerMapleWarrior,
+    SkillId::kShadowerEpicAdventure,
+    SkillId::kDual1SelfHaste,
+    SkillId::kDual5MapleWarrior,
+    SkillId::kDual5Thorns,
+    SkillId::kDual5EpicAdventure,
+    SkillId::kInfighterDarkClarity,
+    SkillId::kBuccaneerRollOfTheDice,
+    SkillId::kViperDoubleDown,
+    SkillId::kViperMapleWarrior,
+    SkillId::kViperSpeedInfusion,
+    SkillId::kViperCrossbones,
+    SkillId::kViperEpicAdventure,
+    SkillId::kViperStimulatingConversation,
+    SkillId::kValkyrieRollOfTheDice,
+    SkillId::kValkyrieCrossCutBlast,
+    SkillId::kCaptainDoubleDown,
+    SkillId::kCaptainMapleWarrior,
+    SkillId::kCaptainJollyRoger,
+    SkillId::kCaptainEpicAdventure,
+    SkillId::kCaptainWhalerPotion,
+    SkillId::kCannonShooter2MonkeyMagic,
+    SkillId::kCannonShooter3BarrelRoulette,
+    SkillId::kCannonShooter3LuckOfTheDie,
+    SkillId::kCannonShooter4DoubleDown,
+    SkillId::kCannonShooter4MegaMonkeyMagic,
+    SkillId::kCannonShooter4MapleWarrior,
+    SkillId::kCannonShooter4EpicAdventure,
+    SkillId::kJett2BountyChaser,
+    SkillId::kJett3SlipstreamSuit,
+    SkillId::kJett4MapleWarrior,
+    SkillId::kJett4EpicAdventure,
+    SkillId::kJett4BionicMaximizer,
+    SkillId::kSoulFighterHandOfLight,
+    SkillId::kSoulFighterSoulElement,
+    SkillId::kSoulFighter2FallingMoon,
+    SkillId::kSoulFighter2DivineHand,
+    SkillId::kSoulFighter3RisingSun,
+    SkillId::kSoulFighter3TrueSight,
+    SkillId::kSoulFighter3SoulOfTheGuardian,
+    SkillId::kSoulFighter4CallOfCygnus,
+    SkillId::kSoulFighter4EquinoxCycle,
+    SkillId::kSoulFighter4GloryOfTheGuardians,
+    SkillId::kSoulFighter4SoulForge,
+    SkillId::kFlameWizard2Meditation,
+    SkillId::kFlameWizard2Slow,
+    SkillId::kFlameWizard4CallOfCygnus,
+    SkillId::kFlameWizard4GloryOfTheGuardians,
+    SkillId::kWindBreakerStormElemental,
+    SkillId::kWindBreaker2SylvanAid,
+    SkillId::kWindBreaker4CallOfCygnus,
+    SkillId::kWindBreaker4TouchOfTheWind,
+    SkillId::kWindBreaker4SharpEyes,
+    SkillId::kWindBreaker4GloryOfTheGuardians,
+    SkillId::kNightWalkerDarkSight1003,
+    SkillId::kNightWalkerHaste1007,
+    SkillId::kNightWalkerHaste1022,
+    SkillId::kNightWalkerDarkSight1023,
+    SkillId::kNightWalker4CallOfCygnus,
+    SkillId::kNightWalker4GloryOfTheGuardians,
+    SkillId::kStrikerLightningElemental,
+    SkillId::kStriker3Seawall,
+    SkillId::kStriker3Ironclad,
+    SkillId::kStriker4CallOfCygnus,
+    SkillId::kStriker4SpeedInfusion,
+    SkillId::kStriker4GloryOfTheGuardians,
+    SkillId::kPhantomJrJudgmentDraw1209,
+    SkillId::kPhantomJrJudgmentDraw1210,
+    SkillId::kAran3MahaBlessing,
+    SkillId::kAran4MapleWarrior,
+    SkillId::kAran4HeroicMemories,
+    SkillId::kAran4UnlimitedCombo,
+    SkillId::kEvan8OnyxShroud,
+    SkillId::kEvan9MapleWarrior,
+    SkillId::kEvan9HeroicMemories,
+    SkillId::kEvan9FrenziedSoul,
+    SkillId::kEvan10BlessingOfTheOnyx,
+    SkillId::kMercedes3IgnisRoar,
+    SkillId::kMercedes4AncientWarding,
+    SkillId::kMercedes4MapleWarrior,
+    SkillId::kMercedes4HeroicMemories,
+    SkillId::kMercedes4ElvishBlessing,
+    SkillId::kPhantom3BadLuckWard,
+    SkillId::kPhantom4PriereDAria,
+    SkillId::kPhantom4VolDAme,
+    SkillId::kPhantom4MapleWarrior,
+    SkillId::kPhantom4HeroicMemories,
+    SkillId::kPhantom4FinalJudgmentDraw,
+    SkillId::kHidden4MapleWarrior,
+    SkillId::kHidden4HeroicMemories,
+    SkillId::kLuminousManaWell,
+    SkillId::kLuminous3DuskGuard,
+    SkillId::kLuminous3PhoticMeditation,
+    SkillId::kLuminous4ArcanePitch,
+    SkillId::kLuminous4MapleWarrior,
+    SkillId::kLuminous4HeroicMemories,
+    SkillId::kLuminous4Equalize,
+    SkillId::kDAvengerOverloadRelease,
+    SkillId::kDSlayer3BlackHeartedStrength,
+    SkillId::kDSlayer4DemonCry,
+    SkillId::kDSlayer4MapleWarrior,
+    SkillId::kDSlayer4DarkMetamorphosis,
+    SkillId::kDSlayer4ForLiberty,
+    SkillId::kDAvenger3WardEvil,
+    SkillId::kDAvenger3DiabolicRecovery,
+    SkillId::kDAvenger4OverwhelmingPower,
+    SkillId::kDAvenger4MapleWarrior,
+    SkillId::kDAvenger4ForLiberty,
+    SkillId::kDAvenger4ForbiddenContract,
+    SkillId::kBMage4MapleWarrior,
+    SkillId::kBMage4ForLiberty,
+    SkillId::kWildHunter4MapleWarrior,
+    SkillId::kWildHunter4ForLiberty,
+    SkillId::kMechanic3RollOfTheDice,
+    SkillId::kMechanic4DoubleDown,
+    SkillId::kMechanic4ForLiberty,
+    SkillId::kResHybrid4MapleWarrior,
+    SkillId::kResHybrid4EntanglingLash,
+    SkillId::kResHybrid4AmaranthGenerator,
+    SkillId::kUnknownHayatoJrSkill1186,
+    SkillId::kHayato2MilitaryMight,
+    SkillId::kHayato3BattoujutsuSoul,
+    SkillId::kHayato4IronSkin,
+    SkillId::kHayato4AkatsukiHero,
+    SkillId::kHayato4PrincessVow,
+    SkillId::kHayato4GodOfBlades,
+    SkillId::kKanna4DawnWarriorMapleWarrior,
+    SkillId::kKanna4PrincessVow,
+    SkillId::kKanna4BlackheartedCurse,
+    SkillId::kMichael2Rage,
+    SkillId::kMichael3EnduringSpirit,
+    SkillId::kMichael3MagicCrash,
+    SkillId::kMichael4MapleWarrior,
+    SkillId::kMichael4QueenOfTomorrow,
+    SkillId::kMichael4SacredCube,
+    SkillId::kKaiser2TempestBlades,
+    SkillId::kKaiser3TempestBladesTransfiguration,
+    SkillId::kKaiser3DragonSlashTransfiguration,
+    SkillId::kKaiser3FinalForm,
+    SkillId::kKaiser4AdvancedTempestBlades,
+    SkillId::kKaiser4NovaWarrior,
+    SkillId::kKaiser4AdvancedTempestBladesTransfiguration,
+    SkillId::kABurster3DragonWhistle,
+    SkillId::kABurster3SoulSeeker1100,
+    SkillId::kABurster4StarGazer,
+    SkillId::kABurster4NovaWarrior,
+    SkillId::kABurster4FinalContract,
+    SkillId::kABurster4PrettyExaltation,
+    SkillId::kCommon2MilitaryMight,
+    SkillId::kZeroJrRhinneProtection,
+    SkillId::kBeastTamerJrMapleGuardian,
+    SkillId::kBeastTamer4MeowCard,
+    SkillId::kBeastTamer4MeowCure,
+    SkillId::kBeastTamer4TeamRoar,
+});
+static_assert(std::ranges::is_sorted(kAntiRepeatBuffSkills));
+
+// CUserLocal::DoActiveSkill 0x154B2B0 gives these to DoActiveSkill_StatChange
+// 0x1547090 with flag 2, which makes it call FindParty 0x1531470
+constexpr auto kPartyStatChangeSkills = std::to_array<SkillId>({
+    SkillId::kFighterRage,
+    SkillId::kHeroMapleWarrior,
+    SkillId::kHeroEpicAdventure,
+    SkillId::kKnightCombatOrders,
+    SkillId::kPaladinMapleWarrior,
+    SkillId::kPaladinGuardian,
+    SkillId::kPaladinEpicAdventure,
+    SkillId::kSpearmanIronWill,
+    SkillId::kSpearmanHyperBody,
+    SkillId::kDarkKnightMapleWarrior,
+    SkillId::kDarkKnightEpicAdventure,
+    SkillId::kWizardFirePoisonMeditation,
+    SkillId::kArchmageFirePoisonMapleWarrior,
+    SkillId::kArchmageFirePoisonEpicAdventure,
+    SkillId::kWizardThunderColdMeditation,
+    SkillId::kArchmageThunderColdMapleWarrior,
+    SkillId::kArchmageThunderColdEpicAdventure,
+    SkillId::kClericBless,
+    SkillId::kPriestDispel,
+    SkillId::kPriestHolySymbol,
+    SkillId::kPriestHolyMagicShell,
+    SkillId::kBishopMapleWarrior,
+    SkillId::kBishopAdvancedBlessing,
+    SkillId::kBishopResurrection,
+    SkillId::kBishopEpicAdventure,
+    SkillId::kBowMasterMapleWarrior,
+    SkillId::kBowMasterSharpEyes,
+    SkillId::kBowMasterEpicAdventure,
+    SkillId::kCrossbowMasterMapleWarrior,
+    SkillId::kCrossbowMasterSharpEyes,
+    SkillId::kCrossbowMasterEpicAdventure,
+    SkillId::kRogueHaste,
+    SkillId::kNightLordMapleWarrior,
+    SkillId::kNightLordEpicAdventure,
+    SkillId::kShadowerMapleWarrior,
+    SkillId::kShadowerEpicAdventure,
+    SkillId::kDual5MapleWarrior,
+    SkillId::kDual5EpicAdventure,
+    SkillId::kViperMapleWarrior,
+    SkillId::kViperSpeedInfusion,
+    SkillId::kViperTimeLeap,
+    SkillId::kViperEpicAdventure,
+    SkillId::kCaptainMapleWarrior,
+    SkillId::kCaptainEpicAdventure,
+    SkillId::kCannonShooter2MonkeyMagic,
+    SkillId::kCannonShooter4MegaMonkeyMagic,
+    SkillId::kCannonShooter4MapleWarrior,
+    SkillId::kCannonShooter4EpicAdventure,
+    SkillId::kJett4MapleWarrior,
+    SkillId::kJett4EpicAdventure,
+    SkillId::kSoulFighter4CallOfCygnus,
+    SkillId::kSoulFighter4GloryOfTheGuardians,
+    SkillId::kFlameWizard2Meditation,
+    SkillId::kFlameWizard4CallOfCygnus,
+    SkillId::kFlameWizard4GloryOfTheGuardians,
+    SkillId::kWindBreaker4CallOfCygnus,
+    SkillId::kWindBreaker4SharpEyes,
+    SkillId::kWindBreaker4GloryOfTheGuardians,
+    SkillId::kNightWalkerHaste1007,
+    SkillId::kNightWalkerHaste1022,
+    SkillId::kNightWalker4CallOfCygnus,
+    SkillId::kNightWalker4GloryOfTheGuardians,
+    SkillId::kStriker4CallOfCygnus,
+    SkillId::kStriker4SpeedInfusion,
+    SkillId::kStriker4GloryOfTheGuardians,
+    SkillId::kAran3MahaBlessing,
+    SkillId::kAran4MapleWarrior,
+    SkillId::kAran4ComboBarrier,
+    SkillId::kAran4HeroicMemories,
+    SkillId::kEvan5MagicShield,
+    SkillId::kEvan7MagicResistance,
+    SkillId::kEvan8OnyxShroud,
+    SkillId::kEvan9MapleWarrior,
+    SkillId::kEvan9HeroicMemories,
+    SkillId::kEvan9FrenziedSoul,
+    SkillId::kEvan10BlessingOfTheOnyx,
+    SkillId::kEvan10SoulStone,
+    SkillId::kMercedes4MapleWarrior,
+    SkillId::kMercedes4HeroicMemories,
+    SkillId::kPhantom4MapleWarrior,
+    SkillId::kPhantom4HeroicMemories,
+    SkillId::kHidden4MapleWarrior,
+    SkillId::kHidden4HeroicMemories,
+    SkillId::kLuminous3PhoticMeditation,
+    SkillId::kLuminous4MapleWarrior,
+    SkillId::kLuminous4HeroicMemories,
+    SkillId::kDSlayer4MapleWarrior,
+    SkillId::kDAvenger4MapleWarrior,
+    SkillId::kDAvenger4ForLiberty,
+    SkillId::kBMage4MapleWarrior,
+    SkillId::kBMage4ForLiberty,
+    SkillId::kWildHunter2CallOfTheWild,
+    SkillId::kWildHunter4SharpEyes,
+    SkillId::kWildHunter4MapleWarrior,
+    SkillId::kWildHunter4ForLiberty,
+    SkillId::kMechanic4MapleWarrior,
+    SkillId::kMechanic4ForLiberty,
+    SkillId::kResHybrid4MapleWarrior,
+    SkillId::kHayato4AkatsukiHero,
+    SkillId::kHayato4PrincessVow,
+    SkillId::kKanna4DawnWarriorMapleWarrior,
+    SkillId::kKanna4PrincessVow,
+    SkillId::kMichael2Rage,
+    SkillId::kMichael4MapleWarrior,
+    SkillId::kMichael4QueenOfTomorrow,
+    SkillId::kKaiser4GrandArmor,
+    SkillId::kKaiser4NovaWarrior,
+    SkillId::kABurster4NovaWarrior,
+    SkillId::kCommonAQueenlyFragrance,
+    SkillId::kCommon2EmboldeningHornFlute,
+    SkillId::kCommon2Vengeful,
+    SkillId::kZeroJrRhinneProtection,
+    SkillId::kBeastTamerJrMapleGuardian,
+    SkillId::kBeastTamer3HawkFlock,
+    SkillId::kBeastTamer3RazorBeak,
+    SkillId::kBeastTamer3BirdEyeView,
+    SkillId::kBeastTamer4MeowGoldCard,
+    SkillId::kBeastTamer4MeowCard,
+    SkillId::kBeastTamer4MeowCure,
+    SkillId::kBeastTamer4MeowRevive,
+    SkillId::kBeastTamer4TeamRoar,
+});
+static_assert(std::ranges::is_sorted(kPartyStatChangeSkills));
+
+// CUserLocal::FindParty 0x1531470 picks dead members for these
+constexpr auto kPartyReviveSkills = std::to_array<SkillId>({
+    SkillId::kPaladinGuardian,
+    SkillId::kBishopResurrection,
+    SkillId::kGuildRiseMinions,
+    SkillId::kBeastTamer4MeowRevive,
+});
+static_assert(std::ranges::is_sorted(kPartyReviveSkills));
+
+// get_novice_skill_point 0xC77820 adds the levels of these skills
+constexpr auto kNoviceSkillPointSkills = std::to_array<SkillId>({
+    SkillId::kNoviceThreeSnails,    SkillId::kNoviceRecovery,
+    SkillId::kNoviceNimbleFeet,     SkillId::kNoblesseThreeSnails,
+    SkillId::kNoblesseRecovery,     SkillId::kNoblesseNimbleFeet,
+    SkillId::kLegendThreeSnails,    SkillId::kLegendRecovery,
+    SkillId::kLegendAgileBody,      SkillId::kEvanJrThreeSnails,
+    SkillId::kEvanJrRecover,        SkillId::kEvanJrNimbleFeet,
+    SkillId::kCitizenCrystalThrow,  SkillId::kCitizenInfiltrate,
+    SkillId::kCitizenPotionMastery, SkillId::kCitizenDeadlyCrits,
+    SkillId::kMichael0ThreeSnails,  SkillId::kMichael0Recovery,
+    SkillId::kMichael0NimbleFeet,
+});
+// get_novice_skill_point 0xC77BBA: level points stop at 10 for the resistance
+constexpr int32_t kResistanceNoviceLevelCap = 10;
+// get_novice_skill_point 0xC77BBA: and at 7 for everyone else
+constexpr int32_t kNoviceLevelCap = 7;
+
+// get_novice_skill_root 0x8BC8E0 checks these branches before job / 1000
+struct NoviceSkillRoot {
+  Job branch;
+  Job root;
+};
+constexpr auto kNoviceSkillRoots = std::to_array<NoviceSkillRoot>({
+    {.branch = Job::kEvan, .root = Job::kEvanJr},
+    {.branch = Job::kMercedes, .root = Job::kMercedesJr},
+    {.branch = Job::kPhantom, .root = Job::kPhantomJr},
+    {.branch = Job::kDSlayer, .root = Job::kDSlayerJr},
+    {.branch = Job::kMichael1, .root = Job::kMichael0},
+    {.branch = Job::kLuminous, .root = Job::kLuminousJr},
+    {.branch = Job::kABurster1, .root = Job::kABursterJr},
+    {.branch = Job::kResHybrid, .root = Job::kResHybridJr},
+    {.branch = Job::kHidden1, .root = Job::kHiddenJr},
+    {.branch = Job::kHayato, .root = Job::kHayatoJr},
+    {.branch = Job::kKanna, .root = Job::kKannaJr},
+});
+// get_novice_skill_root 0x8BC8E0 falls back to 1000 * (job / 1000)
+constexpr int32_t kJobsPerRace = 1000;
+
+// get_novice_skill_from_race 0x4A1300 maps these two ids to Echo of Hero
+constexpr auto kNoviceSkillFromRaceAliases = std::to_array<SkillId>({
+    SkillId::kNoblesseHeroEcho,
+    SkillId::kMichael0HeroEcho1215,
+});
+constexpr SkillId kNoviceSkillFromRaceAlias = SkillId::kNoviceEchoOfHero;
+// get_novice_skill_from_race 0x4A1300 keeps the ids of these roots whole
+constexpr auto kNoviceSkillFromRaceKeptRoots =
+    std::to_array<int32_t>({8000, 8001});
+// get_novice_skill_from_race 0x4A1300 keeps the ids in this range whole
+constexpr SkillId kNoviceSkillFromRaceKeptFirst =
+    SkillId::kBeastTamerJrModeCancel;
+constexpr SkillId kNoviceSkillFromRaceKeptLast = SkillId::kBeastTamerJrCatMode;
+// is_iceknight_skill 0xC70B80 compares the novice skill to these
+constexpr auto kIceKnightNoviceSkills = std::to_array<SkillId>({
+    SkillId::kNoviceFreezingAxe,
+    SkillId::kNoviceIceSmash,
+    SkillId::kNoviceIceTempest,
+    SkillId::kNoviceIceChop,
+    SkillId::kNoviceIceCurse,
+    SkillId::kNoviceIceDoubleJump,
+    SkillId::kNoviceIceKnight,
+});
+// is_pvp_race_effect_skill 0xC6B570 compares against exactly these ids
+constexpr auto kPvpRaceEffectSkills = std::to_array<SkillId>({
+    SkillId::kNoviceHiddenPotentialExplorer,
+    SkillId::kNoblesseHiddenPotentialCygnusKnight,
+    SkillId::kLegendHiddenPotentialHero,
+    SkillId::kEvanJrHiddenPotentialHero,
+    SkillId::kMercedesJrHiddenPotentialHero,
+    SkillId::kPhantomJrHiddenPotentialHero,
+    SkillId::kCitizenHiddenPotentialResistance,
+    SkillId::kDSlayerJrHiddenPotentialResistance,
+    SkillId::kBeastTamerJrHiddenPotentialHero,
+});
+// is_pvp_job_effect_skill 0xC6B5C0 compares against exactly these ids
+constexpr auto kPvpJobEffectSkills = std::to_array<SkillId>({
+    SkillId::kSwordmanGuardianArmor,    SkillId::kMagicianElementalWeakness,
+    SkillId::kArcherNatureBalance,      SkillId::kRogueMagicTheft,
+    SkillId::kPirateFortuneFavor,       SkillId::kCannonShooterFortuneFavor,
+    SkillId::kSoulFighterGuardianArmor, SkillId::kFlameWizardElementalWeakness,
+    SkillId::kWindBreakerNatureBalance, SkillId::kNightWalkerMagicTheft,
+    SkillId::kStrikerFortuneFavor,      SkillId::kAranGuardianArmor,
+    SkillId::kEvanElementalWeakness,    SkillId::kMercedesNatureBalance,
+    SkillId::kUnknownPhantomSkill4,     SkillId::kDSlayerGuardianArmor,
+    SkillId::kBMageElementalWeakness,   SkillId::kWildHunterNatureBalance,
+    SkillId::kMechanicFortuneFavor,
+});
+static_assert(std::ranges::is_sorted(kPvpRaceEffectSkills));
+static_assert(std::ranges::is_sorted(kPvpJobEffectSkills));
+// GetSkillLevelUpState 0x16739A0 allows PvP effect skills at this mode level
+constexpr uint8_t kPvpEffectSkillModeLevel = 6;
+
+// check_skill_root 0xCD99E0: skill roots every job has
+constexpr auto kCommonSkillRoots = std::to_array<int32_t>({8000, 8001});
+// check_skill_root 0xCD99E0: roots every job has for a positive skill id
+constexpr auto kCommonPositiveSkillRoots = std::to_array<int32_t>({9100, 9500});
+// check_skill_root 0xCD99E0 compares the root's last digit to the job's
+constexpr int32_t kSkillRootGradeModulo = 10;
+
+using wz::SkillField;
+using Cts = stat::CharacterTemporaryStat;
+
+struct BuffField {
+  SkillField field;
+  Cts stat;
+};
+// The level data fields a plain stat buff sets, as DecodeForLocal places them
+constexpr auto kBuffFields = std::to_array<BuffField>({
+    {.field = SkillField::kPad, .stat = Cts::kPAD},
+    {.field = SkillField::kPdd, .stat = Cts::kPDD},
+    {.field = SkillField::kMad, .stat = Cts::kMAD},
+    {.field = SkillField::kMdd, .stat = Cts::kMDD},
+    {.field = SkillField::kAcc, .stat = Cts::kACC},
+    {.field = SkillField::kEva, .stat = Cts::kEVA},
+    {.field = SkillField::kSpeed, .stat = Cts::kSpeed},
+    {.field = SkillField::kJump, .stat = Cts::kJump},
+});
+static_assert(kBuffFields.size() == kMaxBuffStats);
+// Fields the generic path reads for cost, duration and range, not a stat
+constexpr auto kBuffCostFields = std::to_array<SkillField>({
+    SkillField::kMpCon,
+    SkillField::kHpCon,
+    SkillField::kTime,
+    SkillField::kCooltime,
+    SkillField::kLtX,
+    SkillField::kLtY,
+    SkillField::kRbX,
+    SkillField::kRbY,
+});
+// Skill.wz time is in seconds
+constexpr int32_t kMillisPerSecond = 1000;
+
+bool IsJob(const int32_t job, const Job value) { return job == JobId(value); }
+
+bool IsBranchOrBeginner(const int32_t job, const Job branch,
+                        const Job beginner) {
+  return character::IsJobBranch(job, branch) || IsJob(job, beginner);
+}
+
+bool IsCannonShooterJob(const int32_t job) {
+  return character::IsJobLine(job, Job::kCannonShooter2) ||
+         IsJob(job, Job::kCannonShooter);
+}
+
+bool IsJettJob(const int32_t job) {
+  return character::IsJobLine(job, Job::kJett2) || IsJob(job, Job::kJett);
+}
+
+// get_novice_skill_point 0xC77820: jobs whose beginner skills cost nothing
+bool HasNoNoviceSkillPoint(const int32_t job) {
+  return IsBranchOrBeginner(job, Job::kMercedes, Job::kMercedesJr) ||
+         IsBranchOrBeginner(job, Job::kDSlayer, Job::kDSlayerJr) ||
+         IsBranchOrBeginner(job, Job::kPhantom, Job::kPhantomJr) ||
+         IsBranchOrBeginner(job, Job::kLuminous, Job::kLuminousJr) ||
+         character::IsKaiserJob(job) ||
+         IsBranchOrBeginner(job, Job::kABurster1, Job::kABursterJr) ||
+         character::IsXenonJob(job) ||
+         character::IsJobRace(job, JobRace::kCygnus) ||
+         character::IsZeroJob(job) ||
+         character::IsJobRace(job, JobRace::kSengoku) ||
+         character::IsBeastTamerJob(job) ||
+         IsBranchOrBeginner(job, Job::kHidden1, Job::kHiddenJr);
+}
+
+// SKILLENTRY+20, sub_C6E930: an attack of this type never sends CP 145
+constexpr int32_t kFinalAttackSkillType = 3;
+// Skill.wz prop is a percent. A final attack without it always follows
+constexpr int32_t kPercent = 100;
+
+}  // namespace
+
+bool IsKeydownSkill(const int32_t skill_id) {
+  return std::ranges::binary_search(kKeydownSkills,
+                                    static_cast<SkillId>(skill_id));
+}
+
+bool IsAntiRepeatBuffSkill(const int32_t skill_id) {
+  return std::ranges::binary_search(kAntiRepeatBuffSkills,
+                                    static_cast<SkillId>(skill_id));
+}
+
+bool IsSetPoseSkill(const int32_t skill_id) {
+  return skill_id == std::to_underlying(SkillId::kSoulFighter2FallingMoon) ||
+         skill_id == std::to_underlying(SkillId::kSoulFighter3RisingSun);
+}
+
+bool IsPartyStatChangeSkill(const int32_t skill_id) {
+  return std::ranges::binary_search(kPartyStatChangeSkills,
+                                    static_cast<SkillId>(skill_id));
+}
+
+bool IsPartyReviveSkill(const int32_t skill_id) {
+  return std::ranges::binary_search(kPartyReviveSkills,
+                                    static_cast<SkillId>(skill_id));
+}
+
+bool IsInPartySkillRange(const wz::SkillLevelData& data,
+                         const field::FieldPoint caster,
+                         const bool caster_facing_left,
+                         const field::FieldPoint member) {
+  int32_t left = data.lt_x();
+  int32_t right = data.rb_x();
+  const int32_t top = data.lt_y();
+  const int32_t bottom = data.rb_y();
+  if (left >= right || top >= bottom) {
+    return false;
+  }
+  if (!caster_facing_left) {
+    left = -data.rb_x();
+    right = -data.lt_x();
+  }
+  constexpr int32_t kSlackX = constants::kPartySkillRangeSlackX;
+  constexpr int32_t kSlackY = constants::kPartySkillRangeSlackY;
+  return member.x >= caster.x + left - kSlackX &&
+         member.x < caster.x + right + kSlackX &&
+         member.y >= caster.y + top - kSlackY &&
+         member.y < caster.y + bottom + kSlackY;
+}
+
+int32_t GetNoviceSkillRoot(const int32_t job) {
+  for (const NoviceSkillRoot& entry : kNoviceSkillRoots) {
+    if (IsBranchOrBeginner(job, entry.branch, entry.root)) {
+      return JobId(entry.root);
+    }
+  }
+  return kJobsPerRace * (job / kJobsPerRace);
+}
+
+int32_t GetNoviceSkillFromRace(const int32_t skill_id) {
+  if (std::ranges::contains(kNoviceSkillFromRaceAliases,
+                            static_cast<SkillId>(skill_id))) {
+    return SkillIdValue(kNoviceSkillFromRaceAlias);
+  }
+  const int32_t root = GetSkillRoot(skill_id);
+  if (std::ranges::contains(kNoviceSkillFromRaceKeptRoots, root) ||
+      (skill_id >= SkillIdValue(kNoviceSkillFromRaceKeptFirst) &&
+       skill_id <= SkillIdValue(kNoviceSkillFromRaceKeptLast))) {
+    return skill_id;
+  }
+  if (!character::IsBeginnerJob(root)) {
+    return skill_id;
+  }
+  return skill_id - (root * kSkillsPerRoot);
+}
+
+bool IsIceKnightSkill(const int32_t skill_id) {
+  return std::ranges::contains(
+      kIceKnightNoviceSkills,
+      static_cast<SkillId>(GetNoviceSkillFromRace(skill_id)));
+}
+
+bool IsPvpEffectSkill(const int32_t skill_id) {
+  const auto id = static_cast<SkillId>(skill_id);
+  return std::ranges::binary_search(kPvpRaceEffectSkills, id) ||
+         std::ranges::binary_search(kPvpJobEffectSkills, id);
+}
+
+int32_t GetNeedLevel(const wz::ReqUserLevel& req, const int32_t skill_level) {
+  if (req.next_level == 0.0F) {
+    return skill_level <= 1 ? req.level : 0;
+  }
+  if (req.level == 0) {
+    return 0;
+  }
+  return static_cast<int32_t>(
+      (static_cast<double>(skill_level - 1) * req.next_level) + req.level);
+}
+
+bool CheckSkillRoot(const int32_t job, const int32_t skill_id) {
+  const int32_t root = GetSkillRoot(skill_id);
+  if (std::ranges::contains(kCommonSkillRoots, root) ||
+      (skill_id > 0 &&
+       std::ranges::contains(kCommonPositiveSkillRoots, root))) {
+    return true;
+  }
+  if (root == JobId(Job::kCannonShooter)) {
+    return IsCannonShooterJob(job);
+  }
+  if (root == JobId(Job::kZeroJr)) {
+    return character::IsZeroJob(job);
+  }
+  if (root == JobId(Job::kJett)) {
+    return IsJettJob(job);
+  }
+  if (root == JobId(Job::kHayatoJr)) {
+    return IsBranchOrBeginner(job, Job::kHayato, Job::kHayatoJr);
+  }
+  if (root == JobId(Job::kKannaJr)) {
+    return IsBranchOrBeginner(job, Job::kKanna, Job::kKannaJr);
+  }
+  if (IsCannonShooterJob(job) && root == JobId(Job::kPirate)) {
+    return false;
+  }
+  if (root % 100 != 0) {
+    return root / kSkillRootGradeModulo == job / kSkillRootGradeModulo &&
+           job % kSkillRootGradeModulo >= root % kSkillRootGradeModulo;
+  }
+  return root / 100 == job / 100;
+}
+
+int32_t GetNoviceSkillPoint(const character::CharacterData& character) {
+  const character::CharacterStat& stat = character.character_stat();
+  if (HasNoNoviceSkillPoint(stat.job)) {
+    return 0;
+  }
+  int32_t spent = 0;
+  for (const SkillId id : kNoviceSkillPointSkills) {
+    if (const character::SkillRecord* record =
+            character.GetSkillRecord(SkillIdValue(id));
+        record != nullptr) {
+      spent += record->level;
+    }
+  }
+  const int32_t cap = character::IsJobRace(stat.job, JobRace::kResistance)
+                          ? kResistanceNoviceLevelCap
+                          : kNoviceLevelCap;
+  return std::min<int32_t>(stat.level, cap) - spent - 1;
+}
+
+uint8_t GetSkillSpBook(const int32_t job, const int32_t skill_id) {
+  if (!character::IsExtendSpJob(job)) {
+    return character::GetSpBook(job);
+  }
+  return character::GetSpBook(GetSkillRoot(skill_id));
+}
+
+std::string_view SkillUpErrorName(const SkillUpError error) {
+  switch (error) {
+    case SkillUpError::kUnknownSkill:
+      return "unknown skill";
+    case SkillUpError::kBadCount:
+      return "bad count";
+    case SkillUpError::kHyperSkill:
+      return "hyper skill";
+    case SkillUpError::kInvisible:
+      return "invisible skill not learned";
+    case SkillUpError::kWrongJob:
+      return "wrong job";
+    case SkillUpError::kNotLearnable:
+      return "a skill the client never levels up";
+    case SkillUpError::kPvpSkill:
+      return "a PvP effect skill outside its PvP mode";
+    case SkillUpError::kLevelTooLow:
+      return "character level too low";
+    case SkillUpError::kRequiredSkill:
+      return "required skill missing";
+    case SkillUpError::kRequiredAmount:
+      return "reqAmount, whose skill order is not traced";
+    case SkillUpError::kMasterLevel:
+      return "over master level";
+    case SkillUpError::kMaxLevel:
+      return "over max level";
+    case SkillUpError::kNotEnoughSp:
+      return "not enough SP";
+  }
+  return "unknown";
+}
+
+stat::TemporaryStatEntry MakeSkillTemporaryStat(
+    const stat::CharacterTemporaryStat temporary_stat, const int32_t value,
+    const wz::SkillEntry& skill, const int32_t level,
+    const stat::TemporaryStatClock::time_point now) {
+  const int64_t seconds = skill.GetLevelData(level).time();
+  const int32_t duration_ms = util::ClampToInt32(seconds * kMillisPerSecond);
+  return stat::TemporaryStatEntry{
+      .stat = temporary_stat,
+      .value = value,
+      .reason = skill.skill_id(),
+      .duration_ms = duration_ms,
+      .expire = now + std::chrono::milliseconds(duration_ms)};
+}
+
+std::optional<BuffPlan> PlanGenericBuff(
+    const wz::SkillEntry& skill, const int32_t level,
+    const stat::TemporaryStatClock::time_point now) {
+  const wz::SkillLevelData data = skill.GetLevelData(level);
+  if (!data.valid() || skill.passive() || data.time() <= 0) {
+    return std::nullopt;
+  }
+  BuffPlan plan;
+  for (size_t index = 0; index < wz::kSkillFieldCount; ++index) {
+    const auto field = static_cast<SkillField>(index);
+    if (!skill.Has(field) || std::ranges::contains(kBuffCostFields, field)) {
+      continue;
+    }
+    const auto* const found =
+        std::ranges::find(kBuffFields, field, &BuffField::field);
+    if (found == kBuffFields.end()) {
+      return std::nullopt;
+    }
+    if (data.Get(field) == 0) {
+      continue;
+    }
+    plan.stats[plan.count++] =
+        MakeSkillTemporaryStat(found->stat, data.Get(field), skill, level, now);
+  }
+  if (plan.count == 0) {
+    return std::nullopt;
+  }
+  return plan;
+}
+
+std::expected<SkillUpPlan, SkillUpError> PlanSkillUp(
+    const character::CharacterData& character, const wz::SkillEntry& skill,
+    const int32_t count) {
+  const character::CharacterStat& stat = character.character_stat();
+  const int32_t skill_id = skill.skill_id();
+  if (count < 1 || count > skill.max_level()) {
+    return std::unexpected(SkillUpError::kBadCount);
+  }
+  if (stat.pvp_mode_level != kPvpEffectSkillModeLevel &&
+      IsPvpEffectSkill(skill_id)) {
+    return std::unexpected(SkillUpError::kPvpSkill);
+  }
+  if (IsIceKnightSkill(skill_id) ||
+      skill_id == SkillIdValue(SkillId::kEvanJrDragonFlight) ||
+      skill.growth_info() || skill.disable() || skill.fix_level() > 0) {
+    return std::unexpected(SkillUpError::kNotLearnable);
+  }
+  if (skill.hyper() != 0) {
+    return std::unexpected(SkillUpError::kHyperSkill);
+  }
+  const int32_t root = GetSkillRoot(skill_id);
+  const bool novice = character::IsBeginnerJob(root);
+  if (novice ? root != GetNoviceSkillRoot(stat.job)
+             : !CheckSkillRoot(stat.job, skill_id)) {
+    return std::unexpected(SkillUpError::kWrongJob);
+  }
+  const character::SkillRecord* current = character.GetSkillRecord(skill_id);
+  if (skill.invisible() && current == nullptr) {
+    return std::unexpected(SkillUpError::kInvisible);
+  }
+  const character::SkillRecord record =
+      current != nullptr ? *current
+                         : character::SkillRecord{.skill_id = skill_id,
+                                                  .level = 0,
+                                                  .master_level = 0,
+                                                  .date_expire = 0};
+  const int32_t target = record.level + count;
+  if (target > skill.max_level()) {
+    return std::unexpected(SkillUpError::kMaxLevel);
+  }
+  if (skill_id == SkillIdValue(SkillId::kResHybrid4MultilateralVi) &&
+      stat.level < skill.req_level()) {
+    return std::unexpected(SkillUpError::kLevelTooLow);
+  }
+  for (int32_t level = record.level + 1; level <= target; ++level) {
+    if (stat.level < GetNeedLevel(skill.req_user_level(), level)) {
+      return std::unexpected(SkillUpError::kLevelTooLow);
+    }
+  }
+  for (const wz::SkillRequirement& requirement : skill.requirements()) {
+    const character::SkillRecord* required =
+        character.GetSkillRecord(requirement.skill_id);
+    if (required == nullptr || required->level < requirement.level) {
+      return std::unexpected(SkillUpError::kRequiredSkill);
+    }
+  }
+  if (skill.req_user_level().req_amount > 0) {
+    return std::unexpected(SkillUpError::kRequiredAmount);
+  }
+  if (character::IsSkillNeedMasterLevel(skill_id) &&
+      target > record.master_level) {
+    return std::unexpected(SkillUpError::kMasterLevel);
+  }
+  SkillUpPlan plan{
+      .record = record, .novice = novice, .sp_book = 0, .sp_cost = count};
+  if (novice) {
+    if (GetNoviceSkillPoint(character) < count) {
+      return std::unexpected(SkillUpError::kNotEnoughSp);
+    }
+  } else {
+    plan.sp_book = GetSkillSpBook(stat.job, skill_id);
+    if (character::GetSp(stat, plan.sp_book) < count) {
+      return std::unexpected(SkillUpError::kNotEnoughSp);
+    }
+  }
+  plan.record.level = target;
+  return plan;
+}
+
+std::string_view FinalAttackErrorName(const FinalAttackError error) {
+  switch (error) {
+    case FinalAttackError::kUnknownSkill:
+      return "source skill unknown or not learned";
+    case FinalAttackError::kFinalAttackSource:
+      return "the source is itself a final attack";
+    case FinalAttackError::kNoFinalAttack:
+      return "no final attack of the source is learned";
+    case FinalAttackError::kUnsupportedFinalAttack:
+      return "a final attack whose client gate is not ported";
+    case FinalAttackError::kSourceMissed:
+      return "the source hit nothing and the final attack needs a hit";
+    case FinalAttackError::kWrongWeapon:
+      return "the equipped weapon is not in the final attack's list";
+    case FinalAttackError::kNoProc:
+      return "the prop roll failed";
+  }
+  return "unknown";
+}
+
+std::expected<FinalAttackGrant, FinalAttackError> PlanFinalAttack(
+    const character::CharacterData& character,
+    const FinalAttackRequest& request, const bool source_hit, util::Rng& rng) {
+  const wz::SkillEntry* source = nullptr;
+  if (stat::GetSkillLevel(character, request.skill_id, &source) <= 0 ||
+      source == nullptr) {
+    return std::unexpected(FinalAttackError::kUnknownSkill);
+  }
+  if (source->skill_type() == kFinalAttackSkillType) {
+    return std::unexpected(FinalAttackError::kFinalAttackSource);
+  }
+  const inventory::InventoryItem* weapon =
+      character.inventory(inventory::InventoryType::kEquip)
+          .Find(static_cast<int16_t>(
+              -static_cast<int16_t>(item::BodyPart::kWeapon)));
+  const auto weapon_type = static_cast<int32_t>(
+      weapon == nullptr
+          ? item::WeaponType::kNone
+          : character::GetWeaponType(item::Base(weapon->item).item_id));
+  FinalAttackError error = FinalAttackError::kNoFinalAttack;
+  for (const wz::FinalAttack& final_attack : source->final_attacks()) {
+    const wz::SkillEntry* skill = nullptr;
+    const int32_t level =
+        stat::GetSkillLevel(character, final_attack.skill_id, &skill);
+    if (level <= 0 || skill == nullptr) {
+      continue;
+    }
+    // The first two need a client state, LP 672 adds a position for the third
+    if (final_attack.skill_id ==
+            SkillIdValue(SkillId::kSoulFighter2FinalAttack) ||
+        final_attack.skill_id == SkillIdValue(SkillId::kDual5BladeClone) ||
+        final_attack.skill_id ==
+            SkillIdValue(SkillId::kZero1AirRiotShockWave)) {
+      return std::unexpected(FinalAttackError::kUnsupportedFinalAttack);
+    }
+    if (final_attack.only_on_attack && !source_hit) {
+      error = FinalAttackError::kSourceMissed;
+      continue;
+    }
+    // The client fires any weapon type LP 672 names, the list is the WZ rule
+    if (!final_attack.weapon_types.empty() &&
+        !std::ranges::contains(final_attack.weapon_types, weapon_type)) {
+      error = FinalAttackError::kWrongWeapon;
+      continue;
+    }
+    const wz::SkillLevelData data = skill->GetLevelData(level);
+    const int32_t prop =
+        skill->Has(wz::SkillField::kProp) ? data.prop() : kPercent;
+    if (rng.NextInt(1, kPercent) > prop) {
+      return std::unexpected(FinalAttackError::kNoProc);
+    }
+    const auto max_delay =
+        static_cast<int32_t>(constants::kMaxFinalAttackDelay.count());
+    return FinalAttackGrant{
+        .source_skill_id = request.skill_id,
+        .skill_id = final_attack.skill_id,
+        .level = level,
+        .weapon_type = weapon_type,
+        .delay = std::clamp(
+            final_attack.delay != -1 ? final_attack.delay : request.delay, 0,
+            max_delay),
+        .target = request.target};
+  }
+  return std::unexpected(error);
+}
+
+}  // namespace lonems::game::skill

@@ -4,10 +4,18 @@
 #include <span>
 #include <string_view>
 
+#include "game/skill/skill.h"
 #include "net/opcodes.h"
 #include "net/packet.h"
 
 namespace lonems::net::packets::user {
+
+namespace {
+
+// CUserLocal::OnSkillCooltimeSet 0x1499F20 reads this many (skill, s) pairs
+constexpr uint32_t kOneSkillCooltime = 1;
+
+}  // namespace
 
 OutPacket UserChat(const UserChatMessage& message) {
   OutPacket packet(opcode::Server::kUserChat);
@@ -44,10 +52,61 @@ OutPacket UserEffectLocalQuest(const std::span<const QuestEffectItem> items) {
   }
   return packet;
 }
+
+OutPacket UserEffectLocalIncDecHpRegen(const int32_t amount) {
+  OutPacket packet = UserEffectLocal(UserEffectType::kIncDecHpRegenEffect);
+  packet.Encode4(static_cast<uint32_t>(amount));
+  return packet;
+}
+
+OutPacket UserEffectRemoteIncDecHpRegen(const uint32_t character_id,
+                                        const int32_t amount) {
+  OutPacket packet =
+      UserEffectRemote(character_id, UserEffectType::kIncDecHpRegenEffect);
+  packet.Encode4(static_cast<uint32_t>(amount));
+  return packet;
+}
+
+OutPacket UserEffectLocalSkillAffected(const int32_t skill_id,
+                                       const int32_t level) {
+  OutPacket packet = UserEffectLocal(UserEffectType::kSkillAffected);
+  packet.Encode4(static_cast<uint32_t>(skill_id));
+  packet.Encode1(static_cast<uint8_t>(level));
+  return packet;
+}
+
+OutPacket UserEffectRemoteSkillAffected(const uint32_t character_id,
+                                        const int32_t skill_id,
+                                        const int32_t level) {
+  OutPacket packet =
+      UserEffectRemote(character_id, UserEffectType::kSkillAffected);
+  packet.Encode4(static_cast<uint32_t>(skill_id));
+  packet.Encode1(static_cast<uint8_t>(level));
+  return packet;
+}
+
 OutPacket UserChatMsg(const ChatLogType type, const std::string_view text) {
   OutPacket packet(opcode::Server::kUserChatMsg);
   packet.Encode2(static_cast<uint16_t>(type));
   packet.EncodeStr(text);
+  return packet;
+}
+
+OutPacket SkillCooltimeSet(const int32_t skill_id, const int32_t seconds) {
+  OutPacket packet(opcode::Server::kSkillCooltimeSet);
+  packet.Encode4(kOneSkillCooltime);
+  packet.Encode4(static_cast<uint32_t>(skill_id));
+  packet.Encode4(static_cast<uint32_t>(seconds));
+  return packet;
+}
+
+OutPacket UserFinalAttackRequest(const game::skill::FinalAttackGrant& grant) {
+  OutPacket packet(opcode::Server::kUserFinalAttackRequest);
+  packet.Encode4(static_cast<uint32_t>(grant.source_skill_id));
+  packet.Encode4(static_cast<uint32_t>(grant.skill_id));
+  packet.Encode4(static_cast<uint32_t>(grant.weapon_type));
+  packet.Encode4(static_cast<uint32_t>(grant.delay));
+  packet.Encode4(grant.target);
   return packet;
 }
 

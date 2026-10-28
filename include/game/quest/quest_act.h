@@ -85,6 +85,11 @@ struct PlanActInput {
 [[nodiscard]] std::expected<QuestActPlan, QuestActError> PlanAct(
     const PlanActInput& input);
 
+// Takes back the start act items. Refused when a restart would gain anything
+[[nodiscard]] std::expected<inventory::InventoryChange, QuestActError>
+PlanResign(const wz::QuestTemplate& quest,
+           const character::CharacterData& character);
+
 // Act.img keys PlanAct applies. Any other key refuses the act
 [[nodiscard]] bool IsActSupported(const wz::QuestAct& act);
 [[nodiscard]] std::span<const std::string_view> SupportedActKeys();

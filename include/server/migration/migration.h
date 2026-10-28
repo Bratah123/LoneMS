@@ -18,6 +18,7 @@
 #include "client/client_identity.h"
 #include "db/database.h"
 #include "game/character/character_data.h"
+#include "game/stat/temporary_stat.h"
 #include "net/packet.h"
 #include "server/login/login_client.h"
 #include "server/migration/account_sessions.h"
@@ -55,6 +56,8 @@ struct CharacterLoad {
   std::unique_ptr<game::character::CharacterData> character;
   user::KeyMappedData key_mapped;
   account::Account account;
+  // The buffs the client still shows, carried by a channel or shop move
+  game::stat::TemporaryStats temporary_stats;
 };
 
 struct CharacterLoading {};

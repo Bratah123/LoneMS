@@ -35,6 +35,11 @@ struct QuestDemandContext {
 [[nodiscard]] bool CheckCompleteDemand(const wz::QuestTemplate& quest,
                                        const QuestDemandContext& context);
 
+// False when the quest is completed and its repeat window is not open yet
+[[nodiscard]] bool CanStartAgain(const wz::QuestTemplate& quest,
+                                 const character::CharacterData& character,
+                                 int64_t now);
+
 // False when the start (or complete) demand has a key no check reads
 [[nodiscard]] bool IsDemandSupported(const wz::QuestTemplate& quest,
                                      bool start);

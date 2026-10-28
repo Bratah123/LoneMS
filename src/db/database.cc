@@ -2,20 +2,26 @@
 
 #include <mysql.h>
 
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
 #include <format>
 #include <memory>
 #include <stdexcept>
+#include <thread>
 
 #include "db/connection.h"
 #include "db/statements.h"
 #include "util/log.h"
+#include "util/time.h"
 
 namespace lonems::db {
 
 namespace {
+
+constexpr std::chrono::milliseconds kDrainPollInterval{50};
+constexpr std::chrono::seconds kDrainReportInterval{1};
 
 struct ClientLibrary {
   ClientLibrary() { mysql_library_init(0, nullptr, nullptr); }
@@ -77,8 +83,30 @@ Database::Database(const DbConfig& config, const size_t connection_count)
 
 Database::~Database() { Shutdown(); }
 
-void Database::Start() { pool_.Start(); }
+void Database::Start() {
+  started_ = true;
+  pool_.Start();
+}
 
-void Database::Shutdown() { pool_.Drain(); }
+void Database::Shutdown() {
+  if (!started_) {
+    pool_.Drain();
+    return;
+  }
+  started_ = false;
+  const auto started = std::chrono::steady_clock::now();
+  util::LogInfo("[Database] Finishing {} queued requests.", queued());
+  auto next_report = started + kDrainReportInterval;
+  while (queued() > 0) {
+    std::this_thread::sleep_for(kDrainPollInterval);
+    if (const auto now = std::chrono::steady_clock::now(); now >= next_report) {
+      util::LogInfo("[Database] {} queued requests left.", queued());
+      next_report = now + kDrainReportInterval;
+    }
+  }
+  pool_.Drain();
+  util::LogInfo("[Database] Finished in {:.0f} ms.",
+                util::MillisSince(started));
+}
 
 }  // namespace lonems::db

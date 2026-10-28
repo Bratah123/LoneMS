@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <array>
-#include <cctype>
 #include <charconv>
 #include <chrono>
 #include <cstddef>
@@ -17,6 +16,7 @@
 #include "game/character/character_data.h"
 #include "game/inventory/inventory.h"
 #include "game/item/item_slot.h"
+#include "util/ascii.h"
 #include "wz/quest_info.h"
 #include "wz/wz_package.h"
 
@@ -183,13 +183,6 @@ bool ParseInt64(const std::string_view text, int64_t& out) {
   return error == std::errc() && end == text.data() + text.size();
 }
 
-bool EqualsNoCase(const std::string_view a, const std::string_view b) {
-  return std::ranges::equal(a, b, [](const char x, const char y) {
-    return std::tolower(static_cast<unsigned char>(x)) ==
-           std::tolower(static_cast<unsigned char>(y));
-  });
-}
-
 // 0xBFA120 infoex: compares the infoNumber record (or one QuestEx key)
 bool InfoExPasses(const wz::QuestInfoExDemand& required,
                   const std::string_view record) {
@@ -212,7 +205,7 @@ bool InfoExPasses(const wz::QuestInfoExDemand& required,
     case InfoExCondition::kEqual:
       break;
   }
-  return EqualsNoCase(required.value, record);
+  return util::EqualsIgnoreCase(required.value, record);
 }
 
 bool CheckInfoEx(const wz::QuestDemand& demand,
@@ -344,6 +337,15 @@ QuestState GetQuestState(const CharacterData& character,
   return QuestState::kNone;
 }
 
+bool CanStartAgain(const wz::QuestTemplate& quest,
+                   const CharacterData& character, const int64_t now) {
+  const auto quest_id = static_cast<uint16_t>(quest.quest_id());
+  const auto& completes = character.quest_complete();
+  const auto done = std::ranges::find(completes, quest_id,
+                                      &character::QuestComplete::quest_id);
+  return done == completes.end() || CanRepeat(quest.start_demand(), *done, now);
+}
+
 bool CheckStartDemand(const wz::QuestTemplate& quest,
                       const QuestDemandContext& context) {
   const wz::QuestDemand& demand = quest.start_demand();
@@ -352,11 +354,8 @@ bool CheckStartDemand(const wz::QuestTemplate& quest,
     return false;
   }
   const auto quest_id = static_cast<uint16_t>(quest.quest_id());
-  const auto& completes = context.character.quest_complete();
-  const auto done = std::ranges::find(completes, quest_id,
-                                      &character::QuestComplete::quest_id);
   if (GetQuestState(context.character, quest_id) == QuestState::kPerform ||
-      (done != completes.end() && !CanRepeat(demand, *done, context.now))) {
+      !CanStartAgain(quest, context.character, context.now)) {
     return false;
   }
   const bool auto_start = quest.auto_start() != 0 ||

@@ -119,8 +119,8 @@ void ChannelServer::Start() {
 
 void ChannelServer::StopNetwork() { tcp_server_.Stop(); }
 
-void ChannelServer::Shutdown() {
-  std::promise<void> done;
+size_t ChannelServer::Shutdown() {
+  std::promise<size_t> done;
   asio::post(game_context_, [this, &done] {
     stopped_ = true;
     std::vector<std::shared_ptr<net::ClientSocket>> sockets;
@@ -141,9 +141,9 @@ void ChannelServer::Shutdown() {
       socket->Close();
     }
     field_manager_.Stop();
-    done.set_value();
+    done.set_value(sockets.size());
   });
-  done.get_future().wait();
+  return done.get_future().get();
 }
 
 MigrationTarget ChannelServer::migration_target() const {
@@ -194,9 +194,11 @@ void ChannelServer::EnterGame(const std::shared_ptr<net::ClientSocket>& socket,
   const bool carries_unsaved = ticket.carries_unsaved;
   auto user = std::make_shared<user::User>(
       socket, ticket.session, std::move(load->account),
-      std::move(load->character), load->key_mapped);
+      std::move(load->character), load->key_mapped,
+      std::move(load->temporary_stats));
   user->set_client_identity(ticket.identity);
   user->set_item_sn_allocator(item_sn_allocator_.get());
+  user->set_reward_box_giver(&reward_box_giver_);
   user::User& entered = AttachUser(*socket, std::move(user));
   if (carries_unsaved) {
     entered.MarkDirty();
@@ -255,7 +257,8 @@ bool ChannelServer::MigrateUser(user::User& user, MigrationTicket ticket) {
   ticket.issuer_connected = true;
   ticket.load = CharacterLoad{.character = user.ReleaseCharacterData(),
                               .key_mapped = user.key_mapped(),
-                              .account = user.account()};
+                              .account = user.account(),
+                              .temporary_stats = user.TakeTemporaryStats()};
   user.set_state(user::UserState::kMigrated);
   if (!migrations_.Issue(ticket)) {
     util::LogError("[{}] No migration ticket left for character {}.", name(),
@@ -454,6 +457,9 @@ void ChannelServer::Deliver(const world::party::PartyDelivery& delivery) const {
   user::User* user = FindUser(delivery.character_id);
   if (user == nullptr || user->state() == user::UserState::kDetached) {
     return;
+  }
+  if (delivery.members) {
+    user->set_party_members(*delivery.members);
   }
   if (delivery.packet) {
     user->socket().SendPacket(*delivery.packet);

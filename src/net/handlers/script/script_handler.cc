@@ -82,7 +82,7 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserSelectNpc) {
   }
   client.clear_conversation();
   const game::npc::Npc* npc = field->npc_pool().Find(object_id);
-  if (npc == nullptr || !npc->IsVisibleTo(client.character_id())) {
+  if (npc == nullptr) {
     return;
   }
   client.set_selected_npc_object_id(object_id);

@@ -32,18 +32,13 @@ class NpcPool {
   [[nodiscard]] npc::Npc* Find(ObjectId object_id) {
     return npcs_.Find(object_id);
   }
+  [[nodiscard]] bool HasNpc(int32_t template_id) const;
 
-  // A Quick Move NPC at the owner's position. The owner controls it
-  npc::Npc& SpawnForOwner(int32_t template_id,
-                          const user::FieldPosition& position, uint32_t owner);
-  [[nodiscard]] const npc::Npc* FindOwned(int32_t template_id,
-                                          uint32_t owner) const;
-
-  // Sends every NPC the user can see to a user who just entered
+  // Sends every NPC to a user who just entered
   void SendEnterField(const user::User& user) const;
   // Hands uncontrolled NPCs to the user
   void OnUserEnter(const user::User& user);
-  // Erases the user's own NPCs and moves the shared ones it controlled
+  // Moves the NPCs the user controlled to another user
   void OnUserLeave(const user::User& user, const UserPool& users);
 
  private:

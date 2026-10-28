@@ -1,0 +1,125 @@
+#include <algorithm>
+#include <array>
+#include <chrono>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <string_view>
+
+#include "game/character/job.h"
+#include "game/skill/skill.h"
+#include "game/skill/skill_handler.h"
+#include "game/skill/skill_id.h"
+#include "net/packet.h"
+#include "net/packet_handler.h"
+#include "net/packets/wvs_context/wvs_context_packet.h"
+#include "server/channel/channel_server.h"
+#include "user/user.h"
+#include "util/log.h"
+
+namespace lonems::server {
+
+namespace {
+
+using game::skill::SkillId;
+
+// The longest CP 229 tail: a few skill fields and 255 mob ids
+constexpr size_t kMaxSkillUseTailBytes = 1100;
+// SendSkillUseRequest ends every packet with a u16 delay and a u8 0
+constexpr size_t kSkillUseTrailerBytes = 3;
+
+// SendSkillUseRequest 0x153FCF0 also writes the point for these
+constexpr auto kAntiRepeatPointSkills = std::to_array<SkillId>({
+    SkillId::kFlameWizard4BurningConduit,
+    SkillId::kHidden3SpiritTrap,
+    SkillId::kWildHunter3HuntingAssistantUnit,
+    SkillId::kWildHunter4DrillSalvo,
+    SkillId::kUnknownCommonSkill1408,
+    SkillId::kZeroJrTimeDistortion,
+});
+static_assert(std::ranges::is_sorted(kAntiRepeatPointSkills));
+
+// SendSkillUseRequest writes GetNoBulletConsumeItemID for these
+constexpr auto kNoBulletConsumeSkills = std::to_array<SkillId>({
+    SkillId::kHermitShadowStars,
+    SkillId::kGunslingerInfinityBlast,
+    SkillId::kNightWalker3ShadowStars,
+    SkillId::kNightWalker3SpiritProjection,
+});
+static_assert(std::ranges::is_sorted(kNoBulletConsumeSkills));
+
+bool HasAntiRepeatPoint(const int32_t skill_id) {
+  return game::skill::IsAntiRepeatBuffSkill(skill_id) ||
+         std::ranges::binary_search(kAntiRepeatPointSkills,
+                                    static_cast<SkillId>(skill_id));
+}
+
+bool HasNoBulletConsumeItem(const int32_t skill_id) {
+  return std::ranges::binary_search(kNoBulletConsumeSkills,
+                                    static_cast<SkillId>(skill_id));
+}
+
+// The fields SendSkillUseRequest writes before FindParty's bitmap, which
+// it writes only when the bitmap is not 0
+std::optional<uint8_t> DecodeAffectedMemberBits(net::InPacket& packet,
+                                                const int32_t skill_id) {
+  if (game::skill::IsSetPoseSkill(skill_id)) {
+    [[maybe_unused]] const uint32_t pose_skill_id = packet.Decode4();
+  }
+  if (HasAntiRepeatPoint(skill_id)) {
+    [[maybe_unused]] const uint16_t anti_repeat_x = packet.Decode2();
+    [[maybe_unused]] const uint16_t anti_repeat_y = packet.Decode2();
+  }
+  if (HasNoBulletConsumeItem(skill_id)) {
+    [[maybe_unused]] const uint32_t bullet_item_id = packet.Decode4();
+  }
+  if (!game::skill::IsPartyStatChangeSkill(skill_id) ||
+      packet.remaining() <= kSkillUseTrailerBytes) {
+    return std::nullopt;
+  }
+  return packet.Decode1();
+}
+
+void RefuseSkillUse(const ChannelServer& server, const user::User& user,
+                    const int32_t skill_id, const std::string_view reason) {
+  util::LogWarn("[{}] {} skill use request (skill {}) refused: {}",
+                server.name(), user.character_id(), skill_id, reason);
+  user.socket().SendPacket(net::packets::wvs_context::StatChanged(
+      user.character_data().character_stat(), 0,
+      net::packets::wvs_context::StatChangedExtra{
+          .excl_request_sent = true,
+          .secondary_stat_changed_point = std::nullopt,
+          .battle_recovery_info = std::nullopt}));
+}
+
+}  // namespace
+
+// CUserLocal::SendSkillUseRequest 0x153FCF0: time, skill, level, then a tail
+LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserSkillUseRequest) {
+  const uint32_t update_time = packet.Decode4();
+  const auto skill_id = static_cast<int32_t>(packet.Decode4());
+  // is_zero_skill 0xC6D5E0: the sender writes a literal 0 before the level
+  if (game::character::IsZeroJob(game::skill::GetSkillRoot(skill_id))) {
+    [[maybe_unused]] const uint8_t unknown_zero_byte = packet.Decode1();
+  }
+  const uint8_t level = packet.Decode1();
+  if (packet.failed() || packet.remaining() > kMaxSkillUseTailBytes) {
+    RefuseSkillUse(server, client, skill_id, "malformed");
+    return;
+  }
+  const std::optional<uint8_t> affected_member_bits =
+      DecodeAffectedMemberBits(packet, skill_id);
+  if (packet.failed()) {
+    RefuseSkillUse(server, client, skill_id, "malformed tail");
+    return;
+  }
+  client.OnSkillUseRequest(
+      game::skill::SkillUseRequest{
+          .skill_id = skill_id,
+          .level = level,
+          .update_time = update_time,
+          .affected_member_bits = affected_member_bits},
+      std::chrono::steady_clock::now());
+}
+
+}  // namespace lonems::server

@@ -24,10 +24,10 @@ local choice = npc:askMenu("If you pick your Job right now, the captain offered 
 })
 
 npc:sayNext(`Oh, t-totally! #b{user.name}#k, you'll make a great {jobs[choice + 1]}!`)
-user:quest(island.quest.jobChoice):setRecord(tostring(choice + 1))
 if not quest:forceStart() then
 	return
 end
+user:quest(island.quest.jobChoice):setRecord(tostring(choice + 1))
 npc:sayNext("The ship is ready to set sail!")
 quest:complete()
 user:warp(island.field.lithHarbor, 0)

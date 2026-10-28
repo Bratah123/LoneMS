@@ -130,8 +130,13 @@ LONEMS_SCRIPT_METHOD(Quest, complete,
   return args.Return(RunAct(self, args, false, false));
 }
 
+// Skips the demand, but never restarts a completed quest outside its repeat
 LONEMS_SCRIPT_METHOD(Quest, forceStart,
                      "(self, npc: number?, selection: number?) -> boolean") {
+  if (!game::quest::CanStartAgain(CheckQuest(self, args.state()),
+                                  Character(args), util::NowUnixMillis())) {
+    return args.Return(false);
+  }
   return args.Return(RunAct(self, args, true, true));
 }
 

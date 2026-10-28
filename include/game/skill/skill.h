@@ -1,0 +1,161 @@
+#ifndef LONEMS_GAME_SKILL_SKILL_H_
+#define LONEMS_GAME_SKILL_SKILL_H_
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <expected>
+#include <optional>
+#include <span>
+#include <string_view>
+
+#include "game/character/character_data.h"
+#include "game/field/field_state.h"
+#include "game/stat/temporary_stat.h"
+#include "util/rng.h"
+#include "wz/skill_info.h"
+
+namespace lonems::game::skill {
+
+// is_keydown_skill 0x6E7D20. Their CP 229 use belongs to the attack path
+[[nodiscard]] bool IsKeydownSkill(int32_t skill_id);
+
+// is_antirepeat_buff_skill 0xC6B9C0. CP 229 carries the caster's point
+[[nodiscard]] bool IsAntiRepeatBuffSkill(int32_t skill_id);
+
+// CChangeSkillIDMan::IsSetPoseSkill 0xC6D3A0. CP 229 carries a pose skill
+[[nodiscard]] bool IsSetPoseSkill(int32_t skill_id);
+
+// A skill whose CP 229 carries the bitmap of CUserLocal::FindParty 0x1531470
+[[nodiscard]] bool IsPartyStatChangeSkill(int32_t skill_id);
+
+// FindParty 0x1531470 picks only dead members for these, never the caster
+[[nodiscard]] bool IsPartyReviveSkill(int32_t skill_id);
+
+// FindParty 0x1531470: a member inside the level's lt / rb rect, mirrored
+// when the caster faces right, plus the slack for positions that lag
+[[nodiscard]] bool IsInPartySkillRange(const wz::SkillLevelData& data,
+                                       field::FieldPoint caster,
+                                       bool caster_facing_left,
+                                       field::FieldPoint member);
+
+// get_novice_skill_root 0x8BC8E0: the beginner skill root of a job
+[[nodiscard]] int32_t GetNoviceSkillRoot(int32_t job);
+
+// check_skill_root 0xCD99E0 without its stolen and making skill cases
+[[nodiscard]] bool CheckSkillRoot(int32_t job, int32_t skill_id);
+
+// get_novice_skill_point 0xC77820: free beginner skill points
+[[nodiscard]] int32_t GetNoviceSkillPoint(
+    const character::CharacterData& character);
+
+// get_novice_skill_from_race 0x4A1300: a beginner skill without its root
+[[nodiscard]] int32_t GetNoviceSkillFromRace(int32_t skill_id);
+
+// is_iceknight_skill 0xC70B80: the Ice Knight transformation's skills
+[[nodiscard]] bool IsIceKnightSkill(int32_t skill_id);
+
+// is_pvp_race_effect_skill 0xC6B570 or is_pvp_job_effect_skill 0xC6B5C0
+[[nodiscard]] bool IsPvpEffectSkill(int32_t skill_id);
+
+// SKILLENTRY::ReqUserLevel::GetNeedLevel 0x57DD50: the level for skill_level
+[[nodiscard]] int32_t GetNeedLevel(const wz::ReqUserLevel& req,
+                                   int32_t skill_level);
+
+// The ExtendSP book a skill takes its SP from
+[[nodiscard]] uint8_t GetSkillSpBook(int32_t job, int32_t skill_id);
+
+enum class SkillUpError : uint8_t {
+  kUnknownSkill,
+  kBadCount,
+  kHyperSkill,
+  kInvisible,
+  kWrongJob,
+  kNotLearnable,
+  kPvpSkill,
+  kLevelTooLow,
+  kRequiredSkill,
+  kRequiredAmount,
+  kMasterLevel,
+  kMaxLevel,
+  kNotEnoughSp,
+};
+
+[[nodiscard]] std::string_view SkillUpErrorName(SkillUpError error);
+
+struct SkillUpPlan {
+  character::SkillRecord record;
+  // True when the beginner skill points pay, not the stored SP
+  bool novice = false;
+  uint8_t sp_book = 0;
+  int32_t sp_cost = 0;
+};
+
+// The WZ fields PlanGenericBuff maps, one stat each
+inline constexpr size_t kMaxBuffStats = 8;
+
+// A tier 1 buff: the stats one skill level sets and for how long
+struct BuffPlan {
+  std::array<stat::TemporaryStatEntry, kMaxBuffStats> stats{};
+  size_t count = 0;
+
+  [[nodiscard]] std::span<const stat::TemporaryStatEntry> entries() const {
+    return std::span(stats).first(count);
+  }
+};
+
+// One stat a skill level sets, from its reason and Skill.wz time
+[[nodiscard]] stat::TemporaryStatEntry MakeSkillTemporaryStat(
+    stat::CharacterTemporaryStat temporary_stat, int32_t value,
+    const wz::SkillEntry& skill, int32_t level,
+    stat::TemporaryStatClock::time_point now);
+
+// nullopt when the level data has a field no supported stat covers
+[[nodiscard]] std::optional<BuffPlan> PlanGenericBuff(
+    const wz::SkillEntry& skill, int32_t level,
+    stat::TemporaryStatClock::time_point now);
+
+// GetSkillLevelUpState 0x16739A0 and OnSkillLevelUp 0x120F4E0, count levels
+[[nodiscard]] std::expected<SkillUpPlan, SkillUpError> PlanSkillUp(
+    const character::CharacterData& character, const wz::SkillEntry& skill,
+    int32_t count);
+
+// CP 145 from CUser::SendFinalAttackRequestPacket 0x141A7F0
+struct FinalAttackRequest {
+  int32_t skill_id = 0;
+  int32_t delay = 0;
+  // CUser+35976, which LP 672 hands back for TryDoingFinalAttack 0x1548E50
+  uint32_t target = 0;
+};
+
+// What LP 672 tells TryRegisterFinalAttackBySvrRequest 0x1493990
+struct FinalAttackGrant {
+  int32_t source_skill_id = 0;
+  int32_t skill_id = 0;
+  int32_t level = 0;
+  // TryDoingFinalAttack fires only with a weapon of this type
+  int32_t weapon_type = 0;
+  int32_t delay = 0;
+  uint32_t target = 0;
+};
+
+enum class FinalAttackError : uint8_t {
+  kUnknownSkill,
+  kFinalAttackSource,
+  kNoFinalAttack,
+  kUnsupportedFinalAttack,
+  kSourceMissed,
+  kWrongWeapon,
+  kNoProc,
+};
+
+[[nodiscard]] std::string_view FinalAttackErrorName(FinalAttackError error);
+
+// The entry SendFinalAttackRequestPacket picks, its weapon and its prop roll
+[[nodiscard]] std::expected<FinalAttackGrant, FinalAttackError> PlanFinalAttack(
+    const character::CharacterData& character,
+    const FinalAttackRequest& request, bool source_hit, util::Rng& rng);
+
+}  // namespace lonems::game::skill
+
+#endif  // LONEMS_GAME_SKILL_SKILL_H_

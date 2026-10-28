@@ -313,6 +313,49 @@ struct SkillRequirement {
   int32_t level = 0;
 };
 
+// SKILLENTRY::ReqUserLevel +0x28C, read by CSkillInfo::LoadReqSkill 0xC80490
+struct ReqUserLevel {
+  int32_t level = 0;
+  float next_level = 0.0F;
+  int32_t req_amount = 0;
+};
+
+// SKILLENTRY +0x274, one per finalAttack child, CSkillInfo::LoadFinalAttack
+struct FinalAttack {
+  int32_t skill_id = 0;
+  // -1 makes SendFinalAttackRequestPacket send the attack's own delay
+  int32_t delay = -1;
+  bool only_on_attack = true;
+  std::span<const int32_t> weapon_types;
+};
+
+// The AdditionPsd keys CSkillInfo::LoadSkill 0xCC9CE0 reads from a child
+#define LONEMS_ADDITION_PSD_FIELDS(F) \
+  F(cr, "cr")                         \
+  F(cd_min, "criticaldamageMin")      \
+  F(cd_max, "criticaldamageMax")      \
+  F(ar, "ar")                         \
+  F(dip_r, "damR")                    \
+  F(pdam_r, "pdR")                    \
+  F(mdam_r, "mdR")                    \
+  F(bdam_r, "bdR")                    \
+  F(bpdam_r, "bpdR")                  \
+  F(ignore_mobpdp_r, "ignoreMobpdpR") \
+  F(cool_time_r, "coolTimeR")         \
+  F(target_plus, "targetPlus")        \
+  F(reduce_force_r, "reduceForceR")   \
+  F(cost_mp_r, "costmpR")             \
+  F(emc_dam_r, "mobCountDamR")
+
+// One psdSkill or psdWT child, SKILLENTRY mAdditionPsdOffset / WeaponPsd
+struct AdditionPsdOffset {
+  // The listed skill id, or the weapon type for psdWT
+  int32_t key = 0;
+#define LONEMS_ADDITION_PSD_MEMBER(name, wz_key) int32_t name = 0;
+  LONEMS_ADDITION_PSD_FIELDS(LONEMS_ADDITION_PSD_MEMBER)
+#undef LONEMS_ADDITION_PSD_MEMBER
+};
+
 class SkillEntry {
  public:
   [[nodiscard]] int32_t skill_id() const { return skill_id_; }
@@ -322,12 +365,37 @@ class SkillEntry {
   [[nodiscard]] bool combat_orders() const { return combat_orders_; }
   [[nodiscard]] int32_t master_level() const { return master_level_; }
   [[nodiscard]] bool invisible() const { return invisible_; }
-  [[nodiscard]] bool passive() const { return passive_; }
+  [[nodiscard]] bool passive() const { return psd_ != 0; }
+  // psd (KMST nPsdSkill): 2 keeps the listed skills' values global too
+  [[nodiscard]] int32_t psd() const { return psd_; }
+  // psdSkill: what this passive adds to each listed skill only
+  [[nodiscard]] std::span<const AdditionPsdOffset> addition_psd() const {
+    return addition_psd_;
+  }
+  // psdWT: what it adds while a listed weapon type is held
+  [[nodiscard]] std::span<const AdditionPsdOffset> addition_weapon_psd() const {
+    return addition_weapon_psd_;
+  }
   [[nodiscard]] int32_t hyper() const { return hyper_; }
   [[nodiscard]] int32_t skill_type() const { return skill_type_; }
+  // reqLev (SKILLENTRY +0x98), only hyper skills and two others set it
+  [[nodiscard]] int32_t req_level() const { return req_level_; }
+  // req/level, req/nextLevel and req/reqAmount
+  [[nodiscard]] const ReqUserLevel& req_user_level() const {
+    return req_user_level_;
+  }
   [[nodiscard]] std::span<const SkillRequirement> requirements() const {
     return requirements_;
   }
+  [[nodiscard]] std::span<const FinalAttack> final_attacks() const {
+    return final_attacks_;
+  }
+  // disable: CUISkillPointEx::OnSkillLevelUp 0x120F4E0 refuses the skill
+  [[nodiscard]] bool disable() const { return disable_; }
+  // fixLevel: the same function refuses a skill whose level is fixed
+  [[nodiscard]] int32_t fix_level() const { return fix_level_; }
+  // growthInfo (SKILLENTRY +0x104): GetSkillLevelUpState refuses the skill
+  [[nodiscard]] bool growth_info() const { return growth_info_; }
   [[nodiscard]] bool Has(SkillField field) const {
     return slots_[static_cast<size_t>(field)] != kNoSkillFieldSlot;
   }
@@ -350,13 +418,21 @@ class SkillEntry {
   int32_t master_level_ = 0;
   int32_t hyper_ = 0;
   int32_t skill_type_ = 0;
+  int32_t req_level_ = 0;
+  ReqUserLevel req_user_level_;
+  int32_t fix_level_ = 0;
+  int32_t psd_ = 0;
   bool invisible_ = false;
-  bool passive_ = false;
   bool combat_orders_ = false;
+  bool disable_ = false;
+  bool growth_info_ = false;
   uint8_t stride_ = 0;
   std::array<uint8_t, kSkillFieldCount> slots_{};
   const int32_t* values_ = nullptr;
   std::span<const SkillRequirement> requirements_;
+  std::span<const FinalAttack> final_attacks_;
+  std::span<const AdditionPsdOffset> addition_psd_;
+  std::span<const AdditionPsdOffset> addition_weapon_psd_;
 };
 
 inline int32_t SkillLevelData::Get(SkillField field) const {
@@ -459,6 +535,8 @@ class SkillInfo {
 
   [[nodiscard]] const SkillEntry* GetSkill(int32_t skill_id) const;
   [[nodiscard]] std::span<const SkillEntry> skills() const { return entries_; }
+  // True for a skill some finalAttack list names, so only LP 672 grants it
+  [[nodiscard]] bool IsFinalAttackSkill(int32_t skill_id) const;
   [[nodiscard]] const SkillInfoStats& stats() const { return stats_; }
 
   [[nodiscard]] const MobSkillEntry* GetMobSkill(int32_t skill_id) const;
@@ -476,6 +554,10 @@ class SkillInfo {
   std::vector<SkillEntry> entries_;
   std::vector<int32_t> values_;
   std::vector<SkillRequirement> requirements_;
+  std::vector<FinalAttack> final_attacks_;
+  std::vector<int32_t> final_attack_weapon_types_;
+  std::vector<int32_t> final_attack_skills_;
+  std::vector<AdditionPsdOffset> addition_psds_;
   SkillInfoStats stats_;
   std::vector<MobSkillEntry> mob_skills_;
   std::vector<MobSkillLevelData> mob_skill_levels_;

@@ -45,6 +45,7 @@ struct DbError {
   [[nodiscard]] bool IsConnectionLost() const;
   [[nodiscard]] bool IsRetryable() const;
   [[nodiscard]] bool IsDuplicateKey() const;
+  [[nodiscard]] bool IsNoReferencedRow() const;
 };
 
 using Status = std::expected<void, DbError>;

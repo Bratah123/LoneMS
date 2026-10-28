@@ -2,8 +2,11 @@
 #include <cstdint>
 #include <tuple>
 
+#include "game/field/field.h"
 #include "game/field/field_manager.h"
 #include "game/field/field_state.h"
+#include "game/field/pool/npc_pool.h"
+#include "game/quest/quest_demand.h"
 #include "net/packet.h"
 #include "net/packet_handler.h"
 #include "net/packets/user/quest_packet.h"
@@ -66,16 +69,48 @@ void TransferAfterAct(ChannelServer& server, user::User& user,
                                       game::field::FieldClock::now());
 }
 
-// A WZ startscript / endscript runs first. Without one the act applies here
+// A demand NPC must stand in the user's field. Auto quests send NPC 0
+bool IsDemandNpcHere(const user::User& user, const wz::QuestTemplate& quest,
+                     const int32_t npc_template_id, const bool complete) {
+  const wz::QuestDemand& demand =
+      complete ? quest.complete_demand() : quest.start_demand();
+  if (demand.npc() == 0 || npc_template_id == 0) {
+    return true;
+  }
+  return user.field() != nullptr &&
+         user.field()->npc_pool().HasNpc(npc_template_id);
+}
+
+bool PassesDemand(const user::User& user, const wz::QuestTemplate& quest,
+                  const int32_t npc_template_id, const bool complete,
+                  const int64_t now) {
+  const game::quest::QuestDemandContext context{
+      .character = user.character_data(),
+      .npc_template_id = npc_template_id,
+      .field_id = user.field() != nullptr ? user.field()->field_id() : 0,
+      .now = now};
+  return complete ? game::quest::CheckCompleteDemand(quest, context)
+                  : game::quest::CheckStartDemand(quest, context);
+}
+
+// A start or end script runs only once the demand passes, as in the client
 void RunQuestAct(ChannelServer& server, user::User& user,
                  const wz::QuestTemplate& quest, const int32_t npc_template_id,
                  const int32_t selection, const bool complete) {
-  if (StartQuestScript(
+  const int64_t now = util::NowUnixMillis();
+  if (!IsDemandNpcHere(user, quest, npc_template_id, complete)) {
+    if (quest.auto_start() == 0) {
+      user.socket().SendPacket(
+          net::packets::quest::UserQuestResultActFailedUnknown());
+    }
+    return;
+  }
+  if (PassesDemand(user, quest, npc_template_id, complete, now) &&
+      StartQuestScript(
           server, user, npc_template_id, quest.quest_id(),
           complete ? QuestScriptPhase::kEnd : QuestScriptPhase::kStart)) {
     return;
   }
-  const int64_t now = util::NowUnixMillis();
   const user::QuestRequest request{.npc_template_id = npc_template_id,
                                    .selection = selection,
                                    .force = false};

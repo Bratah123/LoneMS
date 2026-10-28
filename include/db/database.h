@@ -3,6 +3,7 @@
 
 #include <asio/any_io_executor.hpp>
 #include <asio/post.hpp>
+#include <atomic>
 #include <concepts>
 #include <cstddef>
 #include <cstdint>
@@ -40,19 +41,25 @@ class Database {
   Database& operator=(Database&&) = delete;
 
   void Start();
+  // Runs every queued request first and logs the progress
   void Shutdown();
 
   [[nodiscard]] size_t connection_count() const { return connections_.size(); }
+  [[nodiscard]] size_t queued() const {
+    return queued_.load(std::memory_order_relaxed);
+  }
 
   // Work with the same shard key runs in submission order on one connection
   template <DatabaseWork Work, typename Done>
   void Run(uint64_t shard_key, asio::any_io_executor reply_to, Work work,
            Done done) {
     const size_t index = shard_key % connections_.size();
+    queued_.fetch_add(1, std::memory_order_relaxed);
     asio::post(pool_.At(index), [this, index, reply_to = std::move(reply_to),
                                  work = std::move(work),
                                  done = std::move(done)] mutable {
       auto result = Execute(index, work);
+      queued_.fetch_sub(1, std::memory_order_relaxed);
       asio::post(reply_to,
                  [done = std::move(done), result = std::move(result)] mutable {
                    done(std::move(result));
@@ -63,8 +70,11 @@ class Database {
   template <DatabaseWork Work>
   void Run(uint64_t shard_key, Work work) {
     const size_t index = shard_key % connections_.size();
+    queued_.fetch_add(1, std::memory_order_relaxed);
     asio::post(pool_.At(index), [this, index, work = std::move(work)] mutable {
-      if (auto result = Execute(index, work); !result) {
+      auto result = Execute(index, work);
+      queued_.fetch_sub(1, std::memory_order_relaxed);
+      if (!result) {
         util::LogError("[Database] Background work failed: {} ({})",
                        result.error().message, result.error().code);
       }
@@ -117,6 +127,8 @@ class Database {
 
   net::IoContextPool pool_;
   std::vector<std::unique_ptr<Connection>> connections_;
+  std::atomic<size_t> queued_ = 0;
+  bool started_ = false;
 };
 
 }  // namespace lonems::db

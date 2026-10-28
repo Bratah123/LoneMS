@@ -4,6 +4,9 @@
 #include <span>
 
 #include "game/character/character_data.h"
+#include "game/stat/character_temporary_stat.h"
+#include "game/stat/secondary_stat.h"
+#include "game/stat/temporary_stat.h"
 #include "net/opcodes.h"
 #include "net/packet.h"
 #include "util/time.h"
@@ -12,12 +15,22 @@ namespace lonems::net::packets::wvs_context {
 
 namespace {
 
-// 0x16FF570 byte 3: set only for linked skills, which quests never give
+// 0x16FF570 byte 3: set only for linked skills, which nothing sends yet
 constexpr bool kNotLinkedSkill = false;
 // 0x16FF570 trailer -> CUserLocal::SetSecondaryStatChangedPoint, not traced
 constexpr uint8_t kUnknownSkillSecondaryStatChangedPoint = 0;
 // A skill without an expiry, as in CharacterData's skill block
 constexpr int64_t kPermanentSkillFileTime = 150842304000000000;
+// 0x16F0B50 u16 after DecodeForLocal, the delay the stats apply after
+constexpr uint16_t kTemporaryStatSetDelay = 0;
+// 0x16F0B50 first byte after the u16, not traced
+constexpr uint8_t kUnknownTemporaryStatSetByte175 = 0;
+// 0x16F0B50 byte read next: nonzero takes the CTemporaryStatView path
+constexpr uint8_t kUnknownTemporaryStatSetViewByte176 = 0;
+// 0x16F0B50 byte read next: shows the 1101013 view even when hidden
+constexpr uint8_t kUnknownTemporaryStatSetByte177 = 0;
+// 0x16F0B50 last u32: bit 0 recasts the skill at CUserLocal+55280
+constexpr uint32_t kNoQueuedSkillRecast = 0;
 
 }  // namespace
 
@@ -39,6 +52,38 @@ OutPacket ChangeSkillRecordResult(
             : util::UnixMillisToFileTime(skill.date_expire)));
   }
   packet.Encode1(kUnknownSkillSecondaryStatChangedPoint);
+  return packet;
+}
+
+OutPacket TemporaryStatSet(
+    const game::stat::SecondaryStat& secondary_stat,
+    const game::stat::TemporaryStats& stats,
+    const game::stat::CharacterTemporaryStatFlag& flag,
+    const game::stat::TemporaryStatClock::time_point now) {
+  OutPacket packet(opcode::Server::kTemporaryStatSet);
+  secondary_stat.EncodeForLocal(packet, stats, flag, now);
+  packet.Encode2(kTemporaryStatSetDelay);
+  packet.Encode1(kUnknownTemporaryStatSetByte175);
+  packet.Encode1(kUnknownTemporaryStatSetViewByte176);
+  packet.Encode1(kUnknownTemporaryStatSetByte177);
+  if (game::stat::HasMovingAffectingStat(flag)) {
+    packet.Encode1(kUnknownSkillSecondaryStatChangedPoint);
+  }
+  packet.Encode4(kNoQueuedSkillRecast);
+  return packet;
+}
+
+OutPacket TemporaryStatReset(
+    const game::stat::TemporaryStats& stats,
+    const game::stat::CharacterTemporaryStatFlag& flag,
+    const game::stat::TemporaryStatClock::time_point now) {
+  OutPacket packet(opcode::Server::kTemporaryStatReset);
+  flag.Encode(packet);
+  stats.EncodeForLocal(packet, flag, game::stat::LocalPart::kIndieTempStat,
+                       now);
+  if (game::stat::HasMovingAffectingStat(flag)) {
+    packet.Encode1(kUnknownSkillSecondaryStatChangedPoint);
+  }
   return packet;
 }
 

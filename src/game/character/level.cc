@@ -9,6 +9,7 @@
 
 #include "game/character/character_stat.h"
 #include "game/character/job.h"
+#include "game/constants/combat_constants.h"
 #include "game/constants/level_constants.h"
 
 namespace lonems::game::character {
@@ -193,6 +194,23 @@ constants::LevelUpHpMp GetLevelUpHpMp(const int32_t job) {
 constexpr uint8_t kSingleSpBook = 0;
 constexpr int32_t kFirstSpBook = 1;
 
+struct BeginnerMainStatJob {
+  Job job = Job::kNovice;
+  constants::BeginnerMainStats stats;
+};
+
+constexpr std::array<BeginnerMainStatJob, 9> kBeginnerMainStatJobs = {{
+    {.job = Job::kMercedesJr, .stats = constants::kDexMainStat},
+    {.job = Job::kPhantomJr, .stats = constants::kLukMainStat},
+    {.job = Job::kLuminousJr, .stats = constants::kIntMainStat},
+    {.job = Job::kHiddenJr, .stats = constants::kStrMainStat},
+    {.job = Job::kDSlayerJr, .stats = constants::kStrMainStat},
+    {.job = Job::kResHybridJr, .stats = constants::kXenonMainStats},
+    {.job = Job::kHayatoJr, .stats = constants::kStrMainStat},
+    {.job = Job::kKannaJr, .stats = constants::kIntMainStat},
+    {.job = Job::kABursterJr, .stats = constants::kDexMainStat},
+}};
+
 }  // namespace
 
 int64_t GetNextLevelExp(const int32_t level) {
@@ -200,6 +218,14 @@ int64_t GetNextLevelExp(const int32_t level) {
     return kNoNextLevelExp;
   }
   return kNextLevelExp[static_cast<size_t>(std::max(level, 1))];
+}
+
+int64_t GetDeathExpLoss(const int32_t level) {
+  const int64_t next = GetNextLevelExp(level);
+  if (std::cmp_greater_equal(level, kMaxLevel) || next <= 0) {
+    return 0;
+  }
+  return next * constants::kDeathExpLossPercent / 100;
 }
 
 bool IsNoManaJob(const int32_t job) {
@@ -212,6 +238,29 @@ bool IsNoManaJob(const int32_t job) {
 bool CanIncMhpOrMmp(const int32_t job, const int32_t level) {
   return std::ranges::contains(kAlwaysIncMhpJobs, job, JobId) ||
          level >= kIncMhpMinLevel;
+}
+
+BeginnerApRule GetBeginnerApRule(const int32_t job, const int32_t level) {
+  if (!IsBeginnerJob(job) || IsBeastTamerJob(job) || level > kAutoApMaxLevel) {
+    return BeginnerApRule::kNone;
+  }
+  // sub_D217D0 0xD217D0 assigns for job % 1000 == 0 and Evan's beginner
+  if (job % kRaceModulo == 0 || job == JobId(Job::kEvanJr)) {
+    return BeginnerApRule::kStrThenDex;
+  }
+  return BeginnerApRule::kLowestMainStat;
+}
+
+uint64_t GetBeginnerMainStats(const int32_t job) {
+  const auto* const found = std::ranges::find(
+      kBeginnerMainStatJobs, job,
+      [](const BeginnerMainStatJob& entry) { return JobId(entry.job); });
+  if (found == kBeginnerMainStatJobs.end()) {
+    return 0;
+  }
+  const constants::BeginnerMainStats stats = found->stats;
+  return (stats.str ? cs::kStr : 0) | (stats.dex ? cs::kDex : 0) |
+         (stats.int_ ? cs::kInt : 0) | (stats.luk ? cs::kLuk : 0);
 }
 
 LevelUpGain GetLevelUpGain(const int32_t job) {

@@ -34,6 +34,13 @@ OutPacket MobLeaveField(const uint32_t object_id,
   return packet;
 }
 
+OutPacket MobHpIndicator(const game::mob::Mob& mob) {
+  OutPacket packet(opcode::Server::kMobHPIndicator);
+  packet.Encode4(mob.object_id());
+  packet.Encode1(mob.hp_percent());
+  return packet;
+}
+
 OutPacket MobChangeController(const game::mob::Mob& mob,
                               const game::mob::MobControllerLevel level) {
   OutPacket packet(opcode::Server::kMobChangeController);

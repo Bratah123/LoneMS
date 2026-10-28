@@ -45,6 +45,23 @@ inline constexpr LevelUpHpMp kCannonGain = {.max_hp = 41, .max_mp = 22};
 inline constexpr LevelUpHpMp kHayatoGain = {.max_hp = 48, .max_mp = 4};
 inline constexpr LevelUpHpMp kKannaGain = {.max_hp = 44, .max_mp = 0};
 
+// Where AP goes for a beginner job CUIStat::AutoApUp 0x12CB6D0 skips
+struct BeginnerMainStats {
+  bool str = false;
+  bool dex = false;
+  bool int_ = false;
+  bool luk = false;
+};
+
+inline constexpr BeginnerMainStats kStrMainStat = {.str = true};
+inline constexpr BeginnerMainStats kDexMainStat = {.dex = true};
+inline constexpr BeginnerMainStats kIntMainStat = {.int_ = true};
+inline constexpr BeginnerMainStats kLukMainStat = {.luk = true};
+
+// Xenon gear asks for STR, DEX and LUK together
+inline constexpr BeginnerMainStats kXenonMainStats = {
+    .str = true, .dex = true, .luk = true};
+
 }  // namespace lonems::game::constants
 
 #endif  // LONEMS_GAME_CONSTANTS_LEVEL_CONSTANTS_H_

@@ -35,12 +35,6 @@ class Npc {
   [[nodiscard]] int32_t template_id() const { return template_id_; }
   [[nodiscard]] uint32_t controller() const { return controller_; }
   void set_controller(uint32_t character_id) { controller_ = character_id; }
-  // A Quick Move NPC exists only for the user who asked for it
-  [[nodiscard]] uint32_t owner() const { return owner_; }
-  void set_owner(uint32_t character_id) { owner_ = character_id; }
-  [[nodiscard]] bool IsVisibleTo(uint32_t character_id) const {
-    return owner_ == 0 || owner_ == character_id;
-  }
   // The controller's last path element, so newcomers see it there
   void OnMove(int16_t x, int16_t y, uint8_t move_action, int16_t foothold) {
     x_ = x;
@@ -72,7 +66,6 @@ class Npc {
   std::string local_repeat_effect_;
   bool has_screen_info_ = false;
   uint32_t controller_ = 0;
-  uint32_t owner_ = 0;
 };
 
 }  // namespace lonems::game::npc

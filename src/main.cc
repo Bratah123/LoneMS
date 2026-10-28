@@ -1,6 +1,8 @@
 #include <asio/signal_set.hpp>
+#include <chrono>
 #include <csignal>
 #include <cstddef>
+#include <cstdint>
 #include <cstdlib>
 #include <exception>
 #include <memory>
@@ -15,10 +17,13 @@
 #include "db/connection.h"
 #include "db/database.h"
 #include "game/cash_shop/cash_shop_loader.h"
+#include "game/combat/attack_handler.h"
 #include "game/field/field_data.h"
+#include "game/job/job_event.h"
 #include "game/quest/quest_progress.h"
 #include "game/reward/reward.h"
 #include "game/shop/shop.h"
+#include "game/skill/skill_handler.h"
 #include "net/client_version.h"
 #include "net/crypto.h"
 #include "net/io_context_pool.h"
@@ -36,6 +41,7 @@
 #include "server/server_config.h"
 #include "server/shop_library.h"
 #include "util/log.h"
+#include "util/time.h"
 #include "world/channel.h"
 #include "world/party/party_service.h"
 #include "world/world.h"
@@ -70,6 +76,11 @@ int Run() {
   const wz::GameData game_data(wz::WzConfig::FromEnvironment());
   std::ignore = lonems::game::quest::QuestIndex::Get();
   lonems::game::quest::LogQuestCoverage(game_data.quest_info());
+  if (!lonems::game::skill::FreezeSkillHandlers() ||
+      !lonems::game::combat::FreezeAttackHandlers() ||
+      !lonems::game::job::FreezeJobEvents()) {
+    return 1;
+  }
 
   script::ScriptLibrary script_library(
       script::ScriptLibrary::RootFromEnvironment());
@@ -203,22 +214,35 @@ int Run() {
       cash_shop_library, server::kCashShopPort);
   cash_shop_server.Start();
 
+  std::chrono::steady_clock::time_point shutdown_started;
   asio::signal_set signals(network_pool.Main(), SIGINT, SIGTERM);
-  signals.async_wait([&](const asio::error_code&, int) {
-    util::LogInfo("Shutting down.");
+  signals.async_wait([&](const asio::error_code&, const int signal_number) {
+    shutdown_started = std::chrono::steady_clock::now();
+    util::LogInfo("[Shutdown] {} received, closing the listeners.",
+                  signal_number == SIGINT ? "SIGINT" : "SIGTERM");
     login_server.StopNetwork();
     cash_shop_server.StopNetwork();
     for (const std::unique_ptr<server::ChannelServer>& channel_server :
          channel_servers) {
       channel_server->StopNetwork();
     }
+    size_t channel_users = 0;
     for (const std::unique_ptr<server::ChannelServer>& channel_server :
          channel_servers) {
-      channel_server->Shutdown();
+      channel_users += channel_server->Shutdown();
     }
-    cash_shop_server.Shutdown();
+    util::LogInfo("[Shutdown] {} users left {} channels after {:.0f} ms.",
+                  channel_users, channel_servers.size(),
+                  util::MillisSince(shutdown_started));
+    const size_t cash_shop_users = cash_shop_server.Shutdown();
+    util::LogInfo("[Shutdown] {} users left the cash shop after {:.0f} ms.",
+                  cash_shop_users, util::MillisSince(shutdown_started));
     migrations.ExpireAll();
     parties.Drain();
+    util::LogInfo(
+        "[Shutdown] Tickets expired and parties drained after {:.0f} ms, "
+        "stopping the threads.",
+        util::MillisSince(shutdown_started));
     game_pool.Stop();
     password_hasher.Stop();
     network_pool.Stop();
@@ -233,8 +257,12 @@ int Run() {
   network_pool.Join();
   game_pool.Join();
   password_hasher.Join();
+  util::LogInfo("[Shutdown] Threads stopped after {:.0f} ms.",
+                util::MillisSince(shutdown_started));
   migrations.ExpireAll();
   database.Shutdown();
+  util::LogInfo("[Shutdown] Saved everything after {:.0f} ms, freeing memory.",
+                util::MillisSince(shutdown_started));
   return EXIT_SUCCESS;
 }
 
@@ -251,7 +279,9 @@ int main(const int argc, char** argv) {
     }
     util::OpenLogFile(util::LogDirectoryFromEnvironment());
     util::InstallCrashLogging();
-    return Run();
+    const int exit_code = Run();
+    util::LogInfo("LoneMS stopped.");
+    return exit_code;
   } catch (const std::exception& exception) {
     util::LogError("LoneMS failed to start: {}", exception.what());
     return EXIT_FAILURE;

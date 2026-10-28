@@ -215,6 +215,16 @@ LONEMS_SCRIPT_METHOD(User, gainSp,
                          .IncSp(args.CheckInt(1), args.OptBool(2, true)));
 }
 
+LONEMS_SCRIPT_METHOD(User, teachSkill,
+                     "(self, skill: number, level: number, masterLevel: "
+                     "number?) -> boolean") {
+  const int32_t level = args.CheckInt(2);
+  const std::optional<int32_t> master_level =
+      args.IsNone(3) ? std::nullopt : std::optional(args.CheckInt(3));
+  return args.Return(ResolveUser(self, args.state())
+                         .TeachSkill(args.CheckInt(1), level, master_level));
+}
+
 LONEMS_SCRIPT_METHOD(User, gainHp, "(self, amount: number) -> ()") {
   ResolveUser(self, args.state()).IncHp(args.CheckInt(1));
   return ScriptArgs::Return();

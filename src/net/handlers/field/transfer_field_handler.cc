@@ -1,5 +1,6 @@
 #include <cstdint>
 #include <optional>
+#include <string_view>
 
 #include "game/field/field.h"
 #include "game/field/field_state.h"
@@ -17,16 +18,49 @@ namespace {
 
 // CUserLocal::CheckPortal_Collision 0x14D9D40 sends -1 for a portal
 constexpr int32_t kTargetFromPortal = -1;
+// CUIBattleRevive 0x11B4040 and CField_Hekaton::Update 0x7FFD00 on death
+constexpr int32_t kTargetDeathReturn = 0;
 
 void RefuseTransferField(user::User& user) {
   user.socket().SendPacket(net::packets::field::TransferFieldReqIgnored(
       net::packets::field::TransferFieldReqIgnoredCode::kCannotGoThere));
 }
 
+// Every revive type returns to town, since the tail order is unconfirmed
+void ReturnAfterDeath(ChannelServer& server, user::User& user,
+                      const uint8_t field_key, net::InPacket& packet) {
+  game::field::Field* field = user.field();
+  [[maybe_unused]] const uint32_t unknown_after_target = packet.Decode4();
+  const std::string_view portal_name = packet.DecodeStr();
+  if (packet.failed()) {
+    user.socket().Close();
+    return;
+  }
+  if (!portal_name.empty() || field_key != user.field_key()) {
+    util::LogWarn(
+        "[{}] Death return of character {} refused: portal '{}', key {} "
+        "(field key {})",
+        server.name(), user.character_id(), portal_name, field_key,
+        user.field_key());
+    RefuseTransferField(user);
+    return;
+  }
+  if (!user.dead()) {
+    util::LogWarn("[{}] Death return of character {} refused: alive with {} HP",
+                  server.name(), user.character_id(),
+                  user.character_data().character_stat().hp);
+    RefuseTransferField(user);
+    return;
+  }
+  const game::field::TransferTarget target = field->DeathReturnTarget(user);
+  user.Revive();
+  server.field_manager().TransferUser(user, target,
+                                      game::field::FieldClock::now());
+}
+
 }  // namespace
 
-// CField::SendTransferFieldRequest 0x79CAB0: u8 field key, u32 target field,
-// u32 unknown, str portal, u16 x, u16 y, 3 x u8 (live capture)
+// CField::SendTransferFieldRequest 0x79CAB0 (layout from a live capture)
 LONEMS_PACKET_HANDLER(ChannelServer,
                       opcode::Client::kUserTransferFieldRequest) {
   const uint8_t field_key = packet.Decode1();
@@ -36,11 +70,21 @@ LONEMS_PACKET_HANDLER(ChannelServer,
     return;
   }
   game::field::Field* field = client.field();
+  if (field != nullptr && target_field == kTargetDeathReturn) {
+    ReturnAfterDeath(server, client, field_key, packet);
+    return;
+  }
   if (field == nullptr || target_field != kTargetFromPortal) {
     util::LogInfo(
         "[{}] Transfer of character {} to field {} refused: only portal "
-        "transfers are handled.",
+        "transfers and the death return are handled.",
         server.name(), client.character_id(), target_field);
+    RefuseTransferField(client);
+    return;
+  }
+  if (client.dead()) {
+    util::LogWarn("[{}] Portal transfer of character {} refused: dead",
+                  server.name(), client.character_id());
     RefuseTransferField(client);
     return;
   }

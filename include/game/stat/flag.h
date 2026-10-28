@@ -37,6 +37,13 @@ class Flag {
     return *this;
   }
 
+  constexpr Flag& operator&=(const Flag& other) {
+    for (size_t i = 0; i < kWordCount; ++i) {
+      words_[i] &= other.words_[i];
+    }
+    return *this;
+  }
+
   [[nodiscard]] constexpr bool operator==(const Flag&) const = default;
 
   void Encode(net::OutPacket& packet) const {

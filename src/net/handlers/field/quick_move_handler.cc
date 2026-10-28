@@ -1,10 +1,13 @@
 #include <cstdint>
+#include <optional>
 
 #include "game/field/field.h"
 #include "game/field/quick_move.h"
 #include "net/packet.h"
 #include "net/packet_handler.h"
 #include "server/channel/channel_server.h"
+#include "server/channel/npc_shop.h"
+#include "server/channel/script_conversation.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "util/time.h"
@@ -29,10 +32,10 @@ const game::field::QuickMoveInfo* FindListed(const user::User& user,
 
 }  // namespace
 
-// CUIQuickMove::SelectQuickMove 0x11AC690 when the NPC is not in the field
+// CUIQuickMove::SelectQuickMove 0x11AC690. Starts the NPC's script, no spawn
 LONEMS_PACKET_HANDLER(ChannelServer,
                       opcode::Client::kMakeEnterFieldPacketForQuickMove) {
-  game::field::Field* field = client.field();
+  const game::field::Field* field = client.field();
   if (field == nullptr) {
     return;
   }
@@ -48,7 +51,15 @@ LONEMS_PACKET_HANDLER(ChannelServer,
                   client.character_id());
     return;
   }
-  field->SpawnQuickMoveNpc(client, template_id);
+  if (HasOpenConversation(server, client)) {
+    return;
+  }
+  client.clear_conversation();
+  client.set_selected_npc_object_id(0);
+  if (TryOpenShopForNpc(server, client, template_id, std::nullopt)) {
+    return;
+  }
+  StartNpcConversation(server, client, template_id);
 }
 
 // SelectQuickMove 0x11AC690 sends the qmi id of an entry with no NPC

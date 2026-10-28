@@ -29,5 +29,5 @@ npc:sayNext("I knew you'd pick that. Everyone always does... I'll send you to Am
 npc:sayNextPrev("Make sure you talk to Chief Lucas when you get to Amherst! He's really smart and will give you some great advice.")
 if quest:forceStart() and quest:complete() then
 	island.begin(user, island.quest.townChief)
+	user:warp(island.field.amherst, 0)
 end
-user:warp(island.field.amherst, 0)

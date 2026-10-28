@@ -41,16 +41,29 @@ enum class CommandGrade : uint8_t {
 [[nodiscard]] CommandGrade GetCommandGrade(const account::Account& account);
 [[nodiscard]] char CommandPrefixFor(CommandGrade grade);
 
+// How a reply line looks in the chat log. Every style shows on every chat tab
+enum class ReplyStyle : uint8_t {
+  // Light pink text, the plain Reply
+  kText,
+  // Dark blue text on a light blue bar
+  kTitle,
+  // Gray text
+  kNote,
+};
+
 class CommandContext {
  public:
   CommandContext(server::ChannelServer& server, user::User& user,
-                 std::span<const std::string_view> args)
-      : server_(server), user_(user), args_(args) {}
+                 std::span<const std::string_view> args,
+                 const CommandGrade grade = CommandGrade::kPlayer)
+      : server_(server), user_(user), args_(args), grade_(grade) {}
 
   [[nodiscard]] server::ChannelServer& server() const { return server_; }
   [[nodiscard]] user::User& user() const { return user_; }
   // The words after the command name
   [[nodiscard]] std::span<const std::string_view> args() const { return args_; }
+  // The highest grade the typed prefix runs, kPlayer for @
+  [[nodiscard]] CommandGrade grade() const { return grade_; }
 
   // One line in the user's own chat log
   void Reply(std::string_view text) const;
@@ -58,11 +71,19 @@ class CommandContext {
   void Reply(std::format_string<Args...> format, Args&&... args) const {
     Reply(std::string_view(std::format(format, std::forward<Args>(args)...)));
   }
+  void Reply(ReplyStyle style, std::string_view text) const;
+  template <typename... Args>
+  void Reply(const ReplyStyle style, std::format_string<Args...> format,
+             Args&&... args) const {
+    Reply(style,
+          std::string_view(std::format(format, std::forward<Args>(args)...)));
+  }
 
  private:
   server::ChannelServer& server_;
   user::User& user_;
   std::span<const std::string_view> args_;
+  CommandGrade grade_;
 };
 
 using CommandFunction = void (*)(const CommandContext&);

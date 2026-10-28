@@ -2,27 +2,75 @@
 #define LONEMS_GAME_FIELD_POOL_MOB_POOL_H_
 
 #include <chrono>
+#include <cstddef>
 #include <cstdint>
+#include <limits>
+#include <span>
 #include <vector>
 
 #include "game/field/object_slots.h"
 #include "game/field/pool/user_pool.h"
 #include "game/mob/mob.h"
 #include "user/user.h"
+#include "util/rng.h"
 #include "wz/field_info.h"
 
 namespace lonems::game::field {
 
 using FieldClock = std::chrono::steady_clock;
 
+// The gen index of a mob that no Map.wz life entry respawns
+inline constexpr uint32_t kNoMobGen = std::numeric_limits<uint32_t>::max();
+// A MobGen whose Map.wz life has no mobAliveReq
+inline constexpr uint32_t kNoAliveRequirement =
+    std::numeric_limits<uint32_t>::max();
+
+// How a Map.wz mob life comes back, from mobTime, regenStart and mobTimeOnDie
+enum class MobRegen : uint8_t {
+  // mobTime 0: refilled up to the field's mob capacity
+  kCapacity,
+  // mobTime > 0: mobTime seconds after its death, past the capacity
+  kTimed,
+  // mobTime > 0 with regenStart: every mobTime seconds, when it is dead
+  kScheduled,
+  // mobTime < 0: once per field lifetime
+  kOnce,
+};
+
 // One Map.wz life entry of type mob and the mob it keeps alive
 struct MobGen {
   const wz::FieldLife* life = nullptr;
+  MobRegen regen = MobRegen::kCapacity;
   std::chrono::milliseconds regen_delay{};
-  bool respawns = true;
+  // Map.wz regenStart: the first spawn waits this long after spawning starts
+  std::chrono::milliseconds regen_start{};
   FieldClock::time_point next_regen;
   ObjectId alive = 0;
+  // Index of its Map.wz mobAliveReq template in the pool's alive counts
+  uint32_t alive_requirement = kNoAliveRequirement;
+  bool spawned = false;
 };
+
+// The time of day Map.wz useDay and useNight select, by the field_config hours
+enum class DayTime : uint8_t {
+  kDay,
+  kNight,
+};
+[[nodiscard]] DayTime DayTimeAt(int64_t unix_millis);
+// Whether a Map.wz life is a MobGen: a shown mob, not a dummy, no limitedname
+[[nodiscard]] bool IsMobGenLife(const wz::FieldLife& life);
+// Map.wz useDay / useNight. A life that sets neither spawns at any hour
+[[nodiscard]] bool SpawnsAt(const wz::FieldLife& life, DayTime day_time);
+
+// How many mobs a field keeps alive: min with one user, up to max when full
+struct MobCapacity {
+  int32_t min = 1;
+  int32_t max = 1;
+  bool unlimited = false;
+};
+[[nodiscard]] MobCapacity GetMobCapacity(const wz::FieldTemplate& field);
+[[nodiscard]] int32_t MobCapacityFor(const MobCapacity& capacity,
+                                     size_t user_count);
 
 // Client CMobPool
 class MobPool {
@@ -33,10 +81,22 @@ class MobPool {
     return mobs_.Find(object_id);
   }
   [[nodiscard]] size_t size() const { return mobs_.size(); }
+  [[nodiscard]] std::span<const mob::Mob> mobs() const {
+    return mobs_.objects();
+  }
+  [[nodiscard]] std::span<const MobGen> gens() const { return gens_; }
+  [[nodiscard]] const MobCapacity& capacity() const { return capacity_; }
 
-  void SpawnInitial(FieldClock::time_point now, const UserPool& users);
-  // Respawns every gen that is due. Only runs while the field has users
-  void Update(FieldClock::time_point now, const UserPool& users);
+  // The first user arrived. The field's first call starts the regenStart waits
+  void SpawnInitial(FieldClock::time_point now, DayTime day_time,
+                    const UserPool& users, util::Rng* rng);
+  // Due timed lives and the capacity refill, only while the field has users
+  void Update(FieldClock::time_point now, DayTime day_time,
+              const UserPool& users, util::Rng* rng);
+  // A mob with no MobGen, such as a revive, at a point of the field
+  ObjectId SpawnAt(const wz::MobTemplate& mob_template,
+                   const mob::MobSpawn& spawn, mob::MobAppearType appear,
+                   int32_t appear_option, const UserPool& users);
   void Remove(ObjectId object_id, mob::MobLeaveType leave_type,
               FieldClock::time_point now, const UserPool& users);
 
@@ -45,11 +105,31 @@ class MobPool {
   void OnUserLeave(const user::User& user, const UserPool& users);
 
  private:
+  // Live mobs of one Map.wz mobAliveReq template
+  struct AliveRequirement {
+    int32_t template_id = 0;
+    int32_t alive = 0;
+  };
+
+  void SpawnDue(FieldClock::time_point now, DayTime day_time,
+                const UserPool& users);
+  void Refill(FieldClock::time_point now, DayTime day_time,
+              const UserPool& users, util::Rng* rng);
+  [[nodiscard]] bool CanSpawn(const MobGen& gen, DayTime day_time) const;
   void Spawn(MobGen& gen, uint32_t gen_index, mob::MobAppearType appear,
              const UserPool& users);
+  ObjectId Insert(mob::Mob mob, mob::MobAppearType appear,
+                  const UserPool& users);
+  void CountAlive(int32_t template_id, int32_t delta);
 
   ObjectSlots<mob::Mob> mobs_;
   std::vector<MobGen> gens_;
+  std::vector<uint32_t> refill_candidates_;
+  std::vector<AliveRequirement> alive_requirements_;
+  MobCapacity capacity_;
+  std::chrono::milliseconds create_interval_{};
+  FieldClock::time_point next_create_;
+  bool started_ = false;
 };
 
 }  // namespace lonems::game::field

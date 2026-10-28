@@ -17,6 +17,20 @@ namespace {
 
 constexpr std::string_view kWhitespace = " \t";
 
+// Types 12 to 26 show on every chat tab (sub_12E0900)
+constexpr net::packets::user::ChatLogType ChatLogTypeFor(
+    const ReplyStyle style) {
+  switch (style) {
+    case ReplyStyle::kTitle:
+      return net::packets::user::ChatLogType::kSpeakerChannel;
+    case ReplyStyle::kNote:
+      return net::packets::user::ChatLogType::kSpeakerWorldExPreview;
+    case ReplyStyle::kText:
+      break;
+  }
+  return net::packets::user::ChatLogType::kSystem;
+}
+
 std::string Join(const std::span<const std::string_view> names) {
   std::string joined;
   for (const std::string_view name : names) {
@@ -41,8 +55,13 @@ CommandGrade GetCommandGrade(const account::Account& account) {
 }
 
 void CommandContext::Reply(const std::string_view text) const {
-  user_.socket().SendPacket(net::packets::user::UserChatMsg(
-      net::packets::user::ChatLogType::kSystem, text));
+  Reply(ReplyStyle::kText, text);
+}
+
+void CommandContext::Reply(const ReplyStyle style,
+                           const std::string_view text) const {
+  user_.socket().SendPacket(
+      net::packets::user::UserChatMsg(ChatLogTypeFor(style), text));
 }
 
 bool CommandRegistry::Register(const Command& command) {
@@ -118,7 +137,7 @@ bool TryRun(server::ChannelServer& server, user::User& user,
   }
   const CommandContext context(
       server, user,
-      std::span<const std::string_view>(words).subspan(1, count - 1));
+      std::span<const std::string_view>(words).subspan(1, count - 1), grade);
   util::LogInfo("[Command] Character {} ran: {}", user.character_id(), text);
   command->function(context);
   return true;

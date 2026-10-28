@@ -5,9 +5,13 @@
 #include <cstdint>
 #include <span>
 
+#include "game/skill/skill_id.h"
+
 namespace lonems::game::character {
 
 namespace {
+
+using skill::SkillId;
 
 bool IsJobIn(const int32_t job, const std::span<const Job> jobs) {
   return std::ranges::contains(jobs, job, JobId);
@@ -33,14 +37,17 @@ constexpr std::array<Job, 10> kAdventurerMageJobs = {Job::kMagician,
                                                      Job::kCleric,
                                                      Job::kPriest,
                                                      Job::kBishop};
+
 // is_adventurer_archor 0x4A10F0
 constexpr std::array<Job, 7> kAdventurerArcherJobs = {
     Job::kArcher,      Job::kHunter, Job::kRanger,        Job::kBowMaster,
     Job::kCrossbowman, Job::kSniper, Job::kCrossbowMaster};
+
 // is_adventurer_rogue 0x5B1550 (plus the dual blade line)
 constexpr std::array<Job, 7> kAdventurerRogueJobs = {
     Job::kRogue, Job::kAssassin,    Job::kHermit,  Job::kNightLord,
     Job::kThief, Job::kThiefMaster, Job::kShadower};
+
 // is_adventurer_pirate 0x63DBD0 (plus is_cannonshooter_job 0x63DAF0)
 constexpr std::array<Job, 7> kAdventurerPirateJobs = {
     Job::kPirate,     Job::kInfighter, Job::kBuccaneer, Job::kViper,
@@ -57,22 +64,62 @@ bool IsAdventurerJob(const int32_t job) {
 }
 
 // sub_5B1EA0 (is_ignore_master_level_for_common by role): never mastered
-constexpr std::array<int32_t, 26> kIgnoreMasterLevelSkills = {
-    1120012,  1320011,  2121009,  2221009,  2321010,  3210015,  4110012,
-    4210012,  4340010,  4340012,  5120011,  5120012,  5220012,  5220014,
-    5320007,  5321004,  5321006,  21120011, 21120014, 22181004, 23120011,
-    23120013, 23121008, 33120010, 35120014, 51120000};
-// sub_5B1FA0: dual blade and Mihile skills that always use a master level
-constexpr std::array<int32_t, 14> kAlwaysMasterLevelSkills = {
-    4311003,   4321006,   4330009,   4331002,   4341004,
-    4341007,   101000101, 101100101, 101100201, 101110102,
-    101110200, 101110203, 101120104, 101120204};
+constexpr auto kIgnoreMasterLevelSkills = std::to_array<SkillId>({
+    SkillId::kHeroCombatMastery,
+    SkillId::kDarkKnightRevengeOfTheEvilEye,
+    SkillId::kArchmageFirePoisonBuffMastery1009,
+    SkillId::kArchmageThunderColdBuffMastery1009,
+    SkillId::kBishopBuffMastery1010,
+    SkillId::kSniperMarksmanship,
+    SkillId::kHermitExpertThrowingStarHandling,
+    SkillId::kThiefMasterMesoMastery,
+    SkillId::kDual5Sharpness,
+    SkillId::kDual5ToxicVenom,
+    SkillId::kViperPirateRevenge,
+    SkillId::kViperDoubleDown,
+    SkillId::kCaptainPirateRevenge,
+    SkillId::kCaptainDoubleDown,
+    SkillId::kCannonShooter4DoubleDown,
+    SkillId::kCannonShooter4MonkeyMilitia,
+    SkillId::kCannonShooter4HeroWill,
+    SkillId::kAran4SuddenStrike,
+    SkillId::kAran4BossReverseCombo,
+    SkillId::kEvan10OnyxWill,
+    SkillId::kMercedes4RollingMoonsault,
+    SkillId::kMercedes4StaggeringStrikes,
+    SkillId::kMercedes4HeroWill,
+    SkillId::kWildHunter4WildInstinct,
+    SkillId::kMechanic4DoubleDown,
+    SkillId::kMichael4CombatMastery,
+});
+
+// sub_5B1FA0: dual blade and Zero skills that always use a master level
+constexpr auto kAlwaysMasterLevelSkills = std::to_array<SkillId>({
+    SkillId::kDual2SlashStorm,
+    SkillId::kDual3FlyingAssaulter,
+    SkillId::kDual4ShadowMeld,
+    SkillId::kDual4MirrorImage,
+    SkillId::kDual5BladeFury,
+    SkillId::kDual5Thorns,
+    SkillId::kZero1AirRiot,
+    SkillId::kZero2AdvancedThrowingWeapon,
+    SkillId::kZero2AdvancedSpinCutter,
+    SkillId::kZero3AdvancedWheelWind,
+    SkillId::kZero3GrandRollingCross,
+    SkillId::kZero3AdvancedRollingAssault,
+    SkillId::kZero4AdvancedEarthBreak,
+    SkillId::kZero4AdvancedStormBreak,
+});
+
 // is_skill_need_master_level 0x5B2010: Evan skills read only at job level
 // 9 or 10, plus these three
-constexpr std::array<int32_t, 3> kEvanMasterLevelSkills = {22111001, 22140000,
-                                                           22141002};
-constexpr int32_t kEvanNoMasterLevelSkill = 22171004;
-constexpr int32_t kNoMasterLevelSkill = 42120024;
+constexpr auto kEvanMasterLevelSkills = std::to_array<SkillId>({
+    SkillId::kEvan3MagicGuard,
+    SkillId::kEvan6CriticalMagic,
+    SkillId::kEvan6MagicBooster,
+});
+constexpr SkillId kEvanNoMasterLevelSkill = SkillId::kEvan9HeroWill;
+constexpr SkillId kNoMasterLevelSkill = SkillId::kKanna4ShadowboundHaku;
 constexpr int32_t kSkillJobDivisor = 10000;
 constexpr int32_t kSkillCategoryDivisor = 1000000;
 // is_making_skill_recipe 0x5B1E10 / 92xx0000: making skills
@@ -203,7 +250,8 @@ int32_t GetJobLevel(const int32_t job) {
 // is_skill_need_master_level 0x5B2010. Decode reads a master level if true
 bool IsSkillNeedMasterLevel(const int32_t skill_id) {
   const int32_t job = skill_id / kSkillJobDivisor;
-  if (std::ranges::contains(kIgnoreMasterLevelSkills, skill_id) ||
+  const auto id = static_cast<SkillId>(skill_id);
+  if (std::ranges::contains(kIgnoreMasterLevelSkills, id) ||
       (skill_id / kSkillCategoryDivisor == kMakingSkillCategory &&
        skill_id % kSkillJobDivisor == 0) ||
       IsMakingSkillRecipe(skill_id) || job == kNoMasterLevelJob1 ||
@@ -211,17 +259,17 @@ bool IsSkillNeedMasterLevel(const int32_t skill_id) {
     return false;
   }
   if (IsBeginnerJob(job) || (skill_id > 0 && job == kNoMasterLevelJob3) ||
-      skill_id == kNoMasterLevelSkill || IsBeastTamerJob(job)) {
+      id == kNoMasterLevelSkill || IsBeastTamerJob(job)) {
     return false;
   }
   const int32_t job_level = GetJobLevel(job);
   if (IsEvanJob(job)) {
-    return skill_id != kEvanNoMasterLevelSkill &&
+    return id != kEvanNoMasterLevelSkill &&
            (job_level == kEvanMasterJobLevelLow ||
             job_level == kEvanMasterJobLevelHigh ||
-            std::ranges::contains(kEvanMasterLevelSkills, skill_id));
+            std::ranges::contains(kEvanMasterLevelSkills, id));
   }
-  return std::ranges::contains(kAlwaysMasterLevelSkills, skill_id) ||
+  return std::ranges::contains(kAlwaysMasterLevelSkills, id) ||
          (job_level == kFourthJobLevel && !IsZeroJob(job));
 }
 

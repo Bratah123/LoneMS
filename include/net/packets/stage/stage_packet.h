@@ -21,7 +21,8 @@ struct FieldNotifier {
 };
 
 // CStage::OnSetField 0xCF6240. CharacterData goes on the first SetField only
-[[nodiscard]] OutPacket SetField(const user::User& user, uint8_t channel_id,
+[[nodiscard]] OutPacket SetField(const ::lonems::user::User& user,
+                                 uint8_t channel_id,
                                  const FieldNotifier& notifier,
                                  const game::field::FieldStageState& field,
                                  const game::field::TransferTarget& target);

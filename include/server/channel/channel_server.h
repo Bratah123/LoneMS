@@ -3,6 +3,7 @@
 
 #include <asio/io_context.hpp>
 #include <chrono>
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <unordered_map>
@@ -15,6 +16,7 @@
 #include "net/packet.h"
 #include "script/script_library.h"
 #include "server/cash_shop/cash_shop_library.h"
+#include "server/channel/reward_box.h"
 #include "server/client_table.h"
 #include "server/field_data_library.h"
 #include "server/migration/account_sessions.h"
@@ -48,8 +50,8 @@ class ChannelServer : public net::PacketHandler,
 
   void Start();
   void StopNetwork();
-  // Saves and releases every user on the game context, then stops the tick
-  void Shutdown();
+  // Saves and releases every user, stops the tick, returns the user count
+  size_t Shutdown();
 
   void OnConnect(net::ClientSocket& socket) override;
   void OnPacket(net::ClientSocket& socket, net::InPacket& packet) override;
@@ -128,6 +130,7 @@ class ChannelServer : public net::PacketHandler,
   world::party::PartyService& party_service_;
   game::field::FieldManager field_manager_;
   std::shared_ptr<game::inventory::ItemSnAllocator> item_sn_allocator_;
+  ChannelRewardBoxGiver reward_box_giver_{*this};
   ClientTable<user::User> users_;
   std::unordered_map<uint32_t, user::User*> users_by_character_;
   bool stopped_ = false;

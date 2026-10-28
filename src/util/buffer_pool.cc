@@ -52,7 +52,8 @@ SharedPool& Shared() {
 class LocalCache {
  public:
   LocalCache() : shared_(Shared()) { buffers_.reserve(kLocalLimit); }
-  ~LocalCache() { shared_.Give(buffers_, buffers_.size()); }
+  // Frees its buffers: MinGW destroys the main thread's cache after Shared()
+  ~LocalCache() = default;
 
   LocalCache(const LocalCache&) = delete;
   LocalCache& operator=(const LocalCache&) = delete;

@@ -15,6 +15,20 @@ inline constexpr int64_t kFileTimeTicksPerMilli = 10000;
       .count();
 }
 
+[[nodiscard]] inline double MillisSince(
+    const std::chrono::steady_clock::time_point start) {
+  return std::chrono::duration<double, std::milli>(
+             std::chrono::steady_clock::now() - start)
+      .count();
+}
+
+[[nodiscard]] inline double MicrosSince(
+    const std::chrono::steady_clock::time_point start) {
+  return std::chrono::duration<double, std::micro>(
+             std::chrono::steady_clock::now() - start)
+      .count();
+}
+
 [[nodiscard]] constexpr int64_t UnixMillisToFileTime(int64_t unix_millis) {
   return (unix_millis * kFileTimeTicksPerMilli) + kFileTimeAtUnixEpoch;
 }
@@ -24,13 +38,13 @@ inline constexpr int64_t kFileTimeTicksPerMilli = 10000;
 }
 
 // Unix millis 0 means unset. The client's unset date differs per field
-[[nodiscard]] constexpr int64_t ToFileTime(int64_t unix_millis,
-                                           int64_t unset_file_time = 0) {
+[[nodiscard]] constexpr int64_t ToFileTime(const int64_t unix_millis,
+                                           const int64_t unset_file_time = 0) {
   return unix_millis == 0 ? unset_file_time : UnixMillisToFileTime(unix_millis);
 }
 
-[[nodiscard]] constexpr int64_t FromFileTime(int64_t file_time,
-                                             int64_t unset_file_time = 0) {
+[[nodiscard]] constexpr int64_t FromFileTime(const int64_t file_time,
+                                             const int64_t unset_file_time = 0) {
   return file_time == unset_file_time ? 0 : FileTimeToUnixMillis(file_time);
 }
 

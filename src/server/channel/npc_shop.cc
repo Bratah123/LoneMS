@@ -81,7 +81,7 @@ bool OpenNpcShop(ChannelServer& server, user::User& user,
 
 bool TryOpenShopForNpc(ChannelServer& server, user::User& user,
                        const int32_t npc_template_id,
-                       const uint32_t npc_object_id) {
+                       const std::optional<uint32_t> npc_object_id) {
   const game::shop::NpcShop* shop =
       server.shops()->GetShopByNpc(npc_template_id);
   if (shop == nullptr || HasNpcScript(server, npc_template_id)) {

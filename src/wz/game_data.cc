@@ -17,8 +17,11 @@
 #include <vector>
 
 #include "util/log.h"
+#include "util/numeric.h"
+#include "util/time.h"
 #include "wz/field_info.h"
 #include "wz/item_info.h"
+#include "wz/item_option_info.h"
 #include "wz/mob_info.h"
 #include "wz/npc_info.h"
 #include "wz/quest_info.h"
@@ -38,12 +41,6 @@ std::filesystem::path EnvironmentPathOr(const char* name,
   const char* value = std::getenv(name);
   return value != nullptr ? std::filesystem::path(value)
                           : std::filesystem::path(fallback);
-}
-
-double MillisecondsSince(std::chrono::steady_clock::time_point start) {
-  return std::chrono::duration<double, std::milli>(
-             std::chrono::steady_clock::now() - start)
-      .count();
 }
 
 std::vector<std::string> PackageNames(const WzConfig& config) {
@@ -73,9 +70,8 @@ WzPackage OpenPackage(const WzConfig& config, const std::string_view name) {
                 package.cache_result() == WzCacheResult::kBaked
                     ? "baked from XML,"
                     : "loaded cache,",
-                package.node_count(),
-                static_cast<double>(package.byte_size()) / (1024.0 * 1024.0),
-                MillisecondsSince(start));
+                package.node_count(), util::BytesToMiB(package.byte_size()),
+                util::MillisSince(start));
   return package;
 }
 
@@ -118,9 +114,8 @@ std::vector<std::unique_ptr<WzPackage>> OpenAllPackages(
     bytes += package->byte_size();
   }
   util::LogInfo("[Wz] {} packages, {} nodes ({:.1f} MiB) ready in {:.0f} ms.",
-                packages.size(), nodes,
-                static_cast<double>(bytes) / (1024.0 * 1024.0),
-                MillisecondsSince(start));
+                packages.size(), nodes, util::BytesToMiB(bytes),
+                util::MillisSince(start));
   return packages;
 }
 
@@ -143,7 +138,7 @@ SkillInfo LoadSkillInfo(const WzPackage& package) {
       "[Wz] SkillInfo: {} skills, {} levels, {} values, {} mob skills in "
       "{:.0f} ms ({} WZ keys not mapped, {} formula errors).",
       stats.skills, stats.levels, stats.values, info.mob_skills().size(),
-      MillisecondsSince(start), stats.ignored_keys, stats.formula_errors);
+      util::MillisSince(start), stats.ignored_keys, stats.formula_errors);
   for (const std::string& sample : stats.formula_error_samples) {
     util::LogWarn("[Wz] SkillInfo: unparsed formula {}", sample);
   }
@@ -159,7 +154,7 @@ FieldInfo LoadFieldInfo(const WzPackage& package) {
       "{} portals, {} life, {} reactors, {} areas, {} seats in {:.0f} ms.",
       stats.fields, stats.linked_fields, stats.footholds, stats.ladder_ropes,
       stats.portals, stats.lives, stats.reactors, stats.areas, stats.seats,
-      MillisecondsSince(start));
+      util::MillisSince(start));
   return info;
 }
 
@@ -170,7 +165,7 @@ MobInfo LoadMobInfo(const WzPackage& package) {
   util::LogInfo(
       "[Wz] MobInfo: {} mobs, {} skills, {} attacks, {} revives in {:.0f} ms.",
       stats.mobs, stats.skills, stats.attacks, stats.revives,
-      MillisecondsSince(start));
+      util::MillisSince(start));
   return info;
 }
 
@@ -178,7 +173,7 @@ NpcInfo LoadNpcInfo(const WzPackage& package) {
   const auto start = std::chrono::steady_clock::now();
   NpcInfo info = NpcInfo::Load(package);
   util::LogInfo("[Wz] NpcInfo: {} npcs in {:.0f} ms.", info.npcs().size(),
-                MillisecondsSince(start));
+                util::MillisSince(start));
   return info;
 }
 
@@ -186,7 +181,7 @@ ReactorInfo LoadReactorInfo(const WzPackage& package) {
   const auto start = std::chrono::steady_clock::now();
   ReactorInfo info = ReactorInfo::Load(package);
   util::LogInfo("[Wz] ReactorInfo: {} reactors in {:.0f} ms.",
-                info.reactors().size(), MillisecondsSince(start));
+                info.reactors().size(), util::MillisSince(start));
   return info;
 }
 
@@ -194,7 +189,7 @@ QuestInfo LoadQuestInfo(const WzPackage& package) {
   const auto start = std::chrono::steady_clock::now();
   QuestInfo info = QuestInfo::Load(package);
   util::LogInfo("[Wz] QuestInfo: {} quests in {:.0f} ms.", info.quests().size(),
-                MillisecondsSince(start));
+                util::MillisSince(start));
   return info;
 }
 
@@ -204,7 +199,20 @@ ItemInfo LoadItemInfo(const WzPackage& item_wz, const WzPackage& character_wz,
   ItemInfo info = ItemInfo::Load(item_wz, character_wz, etc_wz);
   util::LogInfo(
       "[Wz] ItemInfo: {} items and equips, {} set items in {:.0f} ms.",
-      info.items().size(), info.set_items().size(), MillisecondsSince(start));
+      info.items().size(), info.set_items().size(), util::MillisSince(start));
+  return info;
+}
+
+ItemOptionInfo LoadItemOptionInfo(const WzPackage& item_wz,
+                                  const ItemInfo& items) {
+  const auto start = std::chrono::steady_clock::now();
+  ItemOptionInfo info = ItemOptionInfo::Load(item_wz, items);
+  util::LogInfo(
+      "[Wz] ItemOptionInfo: {} options, {} levels, {} equips with fixed "
+      "options, {} nebulites in {:.0f} ms.",
+      info.options().size(), info.stats().levels,
+      info.equip_fixed_options().size(), info.stats().socket_options,
+      util::MillisSince(start));
   return info;
 }
 
@@ -216,7 +224,7 @@ StringInfo LoadStringInfo(const WzPackage& package) {
       "{:.0f} ms.",
       info.items().entries().size(), info.mobs().entries().size(),
       info.npcs().entries().size(), info.maps().entries().size(),
-      info.skills().entries().size(), MillisecondsSince(start));
+      info.skills().entries().size(), util::MillisSince(start));
   return info;
 }
 
@@ -236,6 +244,8 @@ GameData::GameData(const WzConfig& config)
       item_info_(LoadItemInfo(RequirePackage(packages_, "Item.wz"),
                               RequirePackage(packages_, "Character.wz"),
                               RequirePackage(packages_, "Etc.wz"))),
+      item_option_info_(
+          LoadItemOptionInfo(RequirePackage(packages_, "Item.wz"), item_info_)),
       string_info_(LoadStringInfo(RequirePackage(packages_, "String.wz"))),
       npc_info_(LoadNpcInfo(RequirePackage(packages_, "Npc.wz"))),
       reactor_info_(LoadReactorInfo(RequirePackage(packages_, "Reactor.wz"))),

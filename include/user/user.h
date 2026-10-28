@@ -19,18 +19,23 @@
 #include "client/client_identity.h"
 #include "game/character/character_data.h"
 #include "game/chat/chat.h"
+#include "game/combat/combat.h"
 #include "game/inventory/inventory_change.h"
 #include "game/inventory/item_sn_allocator.h"
 #include "game/item/item_slot.h"
 #include "game/quest/quest_act.h"
 #include "game/reward_box/reward_box.h"
 #include "game/shop/shop.h"
+#include "game/skill/skill.h"
+#include "game/skill/skill_handler.h"
 #include "game/stat/secondary_stat.h"
+#include "game/stat/temporary_stat.h"
 #include "net/client_socket.h"
 #include "net/packets/wvs_context/message_packet.h"
 #include "script/conversation.h"
 #include "user/active_look.h"
 #include "user/key_mapped/key_mapped_data.h"
+#include "world/party/party.h"
 
 namespace lonems::game::field {
 class Field;
@@ -213,10 +218,12 @@ class User : public std::enable_shared_from_this<User> {
    * Where all the main gameplayer mutators will reside I.E.
    */
  public:
+  // A migration passes the buffs it carried, so the first stats include them
   User(std::shared_ptr<net::ClientSocket> socket, uint64_t session,
        account::Account account,
        std::unique_ptr<game::character::CharacterData> character_data,
-       KeyMappedData key_mapped);
+       KeyMappedData key_mapped,
+       game::stat::TemporaryStats temporary_stats = {});
 
   [[nodiscard]] net::ClientSocket& socket() const { return *socket_; }
   [[nodiscard]] uint64_t session() const { return session_; }
@@ -239,6 +246,18 @@ class User : public std::enable_shared_from_this<User> {
   [[nodiscard]] const game::stat::SecondaryStat& secondary_stat() const {
     return secondary_stat_;
   }
+  [[nodiscard]] const game::stat::BasicStat& basic_stat() const {
+    return basic_stat_;
+  }
+  [[nodiscard]] const game::stat::ForcedStat& forced_stat() const {
+    return forced_stat_;
+  }
+  [[nodiscard]] const game::stat::PassiveSkillData& passive_skill_data() const {
+    return passive_skill_data_;
+  }
+  // Rebuilds the derived stats from this layer down after an input changed
+  void RecalcStats(
+      game::stat::StatLayer from = game::stat::StatLayer::kPassiveSkill);
 
   [[nodiscard]] const RemoteUserState& remote_state() const {
     return remote_state_;
@@ -328,6 +347,13 @@ class User : public std::enable_shared_from_this<User> {
   void set_party_invitable(const bool invitable) {
     party_invitable_ = invitable;
   }
+  // The PartyService's slots, sent after every membership change
+  [[nodiscard]] const world::party::PartyMembers& party_members() const {
+    return party_members_;
+  }
+  void set_party_members(const world::party::PartyMembers& members) {
+    party_members_ = members;
+  }
   [[nodiscard]] const std::optional<PassiveSkillInfoUpdate>&
   passive_skill_info_update() const {
     return passive_skill_info_update_;
@@ -392,6 +418,10 @@ class User : public std::enable_shared_from_this<User> {
   [[nodiscard]] bool SetHair(int32_t hair);
   // One level gained: AP, SP, max HP and MP from GetLevelUpGain
   [[nodiscard]] uint64_t OnLevelUp();
+  // CUIStat::Draw covers a low level beginner's AP, so the server spends it
+  [[nodiscard]] uint64_t AutoAssignBeginnerAp();
+  // Lowers HP and MP to the computed max and returns the flags it changed
+  [[nodiscard]] uint64_t ClampHpMpToMax();
 
   // CP 222 / 223 / 225. The first two always answer to unlock the client
   void OnAbilityUpRequest(uint64_t flag);
@@ -399,6 +429,11 @@ class User : public std::enable_shared_from_this<User> {
       std::span<const std::pair<uint64_t, int32_t>> ups);
   void OnStatChangeRequest(int32_t hp, int32_t mp, uint8_t option,
                            std::chrono::steady_clock::time_point now);
+  // CP 228. Always answers LP 49 so the client unlocks
+  void OnSkillUpRequest(int32_t skill_id, int32_t count);
+  // Sets a skill's level, and its master level when given, then LP 49
+  [[nodiscard]] bool TeachSkill(int32_t skill_id, int32_t level,
+                                std::optional<int32_t> master_level);
 
   // CP 253 and the quest bindings. Each answers the client itself
   [[nodiscard]] QuestActOutcome StartQuest(const wz::QuestTemplate& quest,
@@ -415,6 +450,50 @@ class User : public std::enable_shared_from_this<User> {
   void SetQuestRecord(uint16_t quest_id, std::string_view value);
   // Advances the kill count of every started quest that counts the mob
   void OnMobKilled(int32_t mob_id, int32_t count);
+
+  // CP 105 / 106 / 107: skill, counts, MP and keydown checks, then the field
+  void OnAttack(const game::combat::AttackRequest& request,
+                std::chrono::steady_clock::time_point now);
+  // CP 111 after Field::OnUserHitByMob bounded it: HP, 0 is death
+  void OnHit(int32_t damage);
+  [[nodiscard]] bool dead() const;
+  // The death return (CP 85 target 0): HP back, the hold and buffs cleared
+  void Revive();
+  // One LP 529-575 relay of this user. An essential one is never refused
+  [[nodiscard]] bool TakeRemoteRelay(std::chrono::steady_clock::time_point now,
+                                     bool essential);
+  // CP 231 / 230 / 927: the keydown hold the attack packets are checked by
+  void OnSkillPrepareRequest(const game::combat::SkillPrepareRequest& request,
+                             std::chrono::steady_clock::time_point now);
+  void OnSkillCancelRequest(int32_t skill_id);
+  void OnSkillPrepareEnd();
+  [[nodiscard]] const std::optional<game::combat::KeydownHold>& keydown_hold()
+      const {
+    return keydown_hold_;
+  }
+  // CP 145 after an accepted skill attack: LP 672 when the final attack procs
+  void OnFinalAttackRequest(const game::skill::FinalAttackRequest& request,
+                            std::chrono::steady_clock::time_point now);
+
+  // CP 229 after the handler decoded it. Every answer unlocks the client
+  void OnSkillUseRequest(const game::skill::SkillUseRequest& request,
+                         std::chrono::steady_clock::time_point now);
+  [[nodiscard]] const game::stat::TemporaryStats& temporary_stats() const {
+    return temporary_stats_;
+  }
+  // A migration carries them: SetField never clears the client's buffs
+  [[nodiscard]] game::stat::TemporaryStats TakeTemporaryStats() {
+    return std::exchange(temporary_stats_, {});
+  }
+  void set_temporary_stats(game::stat::TemporaryStats temporary_stats) {
+    temporary_stats_ = std::move(temporary_stats);
+  }
+  // LP 45 to the user, LP 551 to the field for the stats others see
+  void SetTemporaryStat(std::span<const game::stat::TemporaryStatEntry> stats);
+  // Ends every stat the skill set: LP 46, and LP 552 to the field
+  void ResetTemporaryStat(int32_t reason);
+  // Field tick: heals Regen, then ends the stats whose time ran out
+  void UpdateTemporaryStats(std::chrono::steady_clock::time_point now);
 
   // Sets the allocator new items take their serial numbers from
   void set_item_sn_allocator(game::inventory::ItemSnAllocator* allocator) {
@@ -495,6 +574,13 @@ class User : public std::enable_shared_from_this<User> {
   [[nodiscard]] game::reward_box::RewardBox& mutable_reward_box() {
     return reward_box_;
   }
+  // Set by the channel the user entered, unset in the cash shop
+  void set_reward_box_giver(game::reward_box::RewardBoxGiver* giver) {
+    reward_box_giver_ = giver;
+  }
+  // Stores the reward and shows it. Why it is refused, nullopt once queued
+  [[nodiscard]] std::optional<std::string_view> GiveRewardBox(
+      game::reward_box::RewardBoxItem item);
 
  private:
   [[nodiscard]] std::optional<game::shop::ShopRefusal> CheckShopSession() const;
@@ -508,6 +594,8 @@ class User : public std::enable_shared_from_this<User> {
 
   void AdvanceFieldKey();
   void DropUnusedBeastTamerLayouts();
+  [[nodiscard]] game::stat::ItemOptionContext MakeItemOptionContext(
+      int64_t now) const;
   [[nodiscard]] bool IncExp(
       int64_t delta,
       const std::optional<net::packets::message::IncExpMessage>& message);
@@ -517,6 +605,38 @@ class User : public std::enable_shared_from_this<User> {
   void RefuseQuestAct(const wz::QuestTemplate& quest,
                       game::quest::QuestActError error, bool start);
   void SendItemEffect(std::span<const game::quest::QuestActItemDelta> items);
+  [[nodiscard]] int32_t UsableSkillLevel(const wz::SkillEntry& skill,
+                                         int64_t now_millis) const;
+  void SendTemporaryStatReset(
+      const game::stat::CharacterTemporaryStatFlag& flag);
+  // Copies the stats the caster's party skill set to the members FindParty
+  // chose, where the server also finds them in range
+  void ApplyPartySkill(const wz::SkillEntry& skill, int32_t level,
+                       uint8_t affected_member_bits);
+  // Rebuilds every stat layer after a buff change and lowers HP / MP above it
+  void ValidateStat();
+  void HealRegen(const game::stat::TemporaryStatEntry& regen,
+                 std::chrono::steady_clock::time_point now);
+  // The CharacterData mSkillCooltime record, which SetField sends, and back
+  void LoadSkillCooltimes(std::chrono::steady_clock::time_point now);
+  void StoreSkillCooltimes(std::chrono::steady_clock::time_point now);
+
+  // A running skill cooltime. The record holds it while the user is away
+  struct SkillCooltime {
+    int32_t skill_id = 0;
+    std::chrono::steady_clock::time_point ready;
+  };
+  // The last skill attack the field accepted, which one CP 145 may extend
+  struct AcceptedAttack {
+    int32_t skill_id = 0;
+    bool hit = false;
+    std::chrono::steady_clock::time_point at;
+  };
+  // An LP 672 final attack, which the next attack with its skill uses up
+  struct FinalAttackPermit {
+    int32_t skill_id = 0;
+    std::chrono::steady_clock::time_point expire;
+  };
 
   std::shared_ptr<net::ClientSocket> socket_;
   uint64_t session_;
@@ -525,6 +645,18 @@ class User : public std::enable_shared_from_this<User> {
   std::unique_ptr<game::character::CharacterData> character_data_;
   KeyMappedData key_mapped_;
   game::stat::SecondaryStat secondary_stat_;
+  std::optional<game::combat::KeydownHold> keydown_hold_;
+  std::optional<AcceptedAttack> last_skill_attack_;
+  std::optional<FinalAttackPermit> final_attack_permit_;
+  // The remote flood guard budget, in thousandths of a packet
+  int64_t remote_relay_budget_ = 0;
+  std::chrono::steady_clock::time_point remote_relay_refilled_;
+  game::stat::TemporaryStats temporary_stats_;
+  std::chrono::steady_clock::time_point next_regen_heal_;
+  std::vector<SkillCooltime> skill_cooltimes_;
+  game::stat::BasicStat basic_stat_;
+  game::stat::ForcedStat forced_stat_;
+  game::stat::PassiveSkillData passive_skill_data_;
   client::ClientEnvironment client_environment_;
   client::ClientIdentity client_identity_;
   UserState state_ = UserState::kEntering;
@@ -562,10 +694,12 @@ class User : public std::enable_shared_from_this<User> {
   game::chat::ChatHelper chat_helper_;
   // CConfig m_option.bGameOpt_Party, reported by CP 324 after SetField
   bool party_invitable_ = false;
+  world::party::PartyMembers party_members_;
   std::optional<PassiveSkillInfoUpdate> passive_skill_info_update_;
   game::inventory::ItemSnAllocator* item_sn_allocator_ = nullptr;
   std::optional<OpenShopSession> open_shop_;
   game::reward_box::RewardBox reward_box_;
+  game::reward_box::RewardBoxGiver* reward_box_giver_ = nullptr;
   uint32_t selected_npc_object_id_ = 0;
 };
 

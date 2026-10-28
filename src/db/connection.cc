@@ -65,6 +65,10 @@ bool DbError::IsRetryable() const {
 
 bool DbError::IsDuplicateKey() const { return code == ER_DUP_ENTRY; }
 
+bool DbError::IsNoReferencedRow() const {
+  return code == ER_NO_REFERENCED_ROW_2;
+}
+
 namespace internal {
 
 DbError StatementError(MYSQL_STMT* statement) {

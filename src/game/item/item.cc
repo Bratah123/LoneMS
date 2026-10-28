@@ -14,6 +14,7 @@
 #include "util/rng.h"
 #include "util/time.h"
 #include "wz/item_info.h"
+#include "wz/item_option_info.h"
 #include "wz/string_info.h"
 
 namespace lonems::game::item {
@@ -253,6 +254,48 @@ std::expected<ItemSlot, ItemCreateError> CreateItem(const ItemGrant& grant,
     return std::unexpected(ItemCreateError::kUnknownItem);
   }
   return CreateItem(*item, grant, now, rng);
+}
+
+PotentialOptionLevels GetItemPotentialOptionLevel(
+    const ItemSlotEquip& equip, const wz::ItemTemplate* item) {
+  PotentialOptionLevels levels{};
+  if (item == nullptr) {
+    return levels;
+  }
+  constexpr int32_t kLevelsPerTier = 10;
+  constexpr int32_t kMaxCubeLevel = 19;
+  constexpr int32_t kMaxLevel = 20;
+  const int32_t base_level = std::max(
+      0, (item->req_level() + equip.item.inc_req - 1) / kLevelsPerTier);
+  const wz::EquipFixedOptions* fixed =
+      wz::ItemOptionInfo::Get().GetEquipFixedOptions(equip.base.item_id);
+  const int32_t fixed_option_level =
+      fixed != nullptr ? fixed->fixed_option_level : 0;
+  const size_t fixed_count = fixed != nullptr ? fixed->fixed_options.size() : 0;
+  const int32_t cube_ex_base = item->cube_ex_base_option_level();
+  const bool cube_ex =
+      cube_ex_base != 0 && ((Is9thEventItemLv79(equip.base.item_id) &&
+                             equip.base.item_id != k9thEventRingLv79) ||
+                            equip.GetCubeExOptLv() != 0);
+  for (size_t line = 0; line < levels.size(); ++line) {
+    int32_t level = base_level;
+    if (fixed_option_level != 0) {
+      level = std::max(0, (fixed_option_level - 1) / kLevelsPerTier);
+    } else if (line < kMainPotentialOptionCount && cube_ex) {
+      level = std::clamp(
+          (cube_ex_base - 1) / kLevelsPerTier + equip.GetCubeExOptLv(), 0,
+          kMaxCubeLevel);
+    } else if (line < fixed_count && fixed->fixed_options[line].level > 0) {
+      level = fixed->fixed_options[line].level - 1;
+    }
+    levels[line] = level >= 0 && level <= kMaxLevel ? level : 0;
+  }
+  return levels;
+}
+
+int32_t GetSoulOptionLevel(const wz::ItemTemplate& weapon) {
+  constexpr int32_t kLevelsPerTier = 10;
+  return (weapon.req_level() - 1) / kLevelsPerTier;
 }
 
 }  // namespace lonems::game::item

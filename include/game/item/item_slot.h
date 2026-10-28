@@ -25,6 +25,9 @@ inline constexpr size_t kItemTitleLength = 13;
 inline constexpr size_t kEquipOptionCount = 7;
 // RawDecode 0x6C98C0: three u16 sockets after the socket state
 inline constexpr size_t kEquipSocketCount = 3;
+// GW_ItemSlotEquip::GetPotentialOption 0x922D60: three main, three bonus
+inline constexpr size_t kPotentialOptionCount = 6;
+inline constexpr size_t kMainPotentialOptionCount = 3;
 // GW_CashItemOption::Decode 0x6B4A40: three u32 anOption
 inline constexpr size_t kCashItemOptionCount = 3;
 
@@ -94,15 +97,57 @@ struct ItemSlotEquipOpt {
   uint16_t soul_option = 0;
 };
 
+// GW_CashItemOption::GetCashItemOptionType 0x6AC390: option id / 1000
+inline constexpr int32_t kCashItemOptionTypeDivisor = 1000;
+
+// What BasicStat sub_D0A200 and SecondaryStat sub_D09670 raise by type
+enum class CashItemOptionType : int32_t {
+  kInt = 11,
+  kDex = 12,
+  kStr = 13,
+  kLuk = 14,
+  kPad = 21,
+  kMad = 22,
+  kPdd = 31,
+  kMdd = 32,
+  kAcc = 41,
+  kEva = 42,
+  kJump = 43,
+  kSpeed = 44,
+};
+
 struct CashItemOption {
   int64_t cash_item_sn = 0;
   int64_t expire_date = 0;
   int32_t grade = 0;
   std::array<int32_t, kCashItemOptionCount> options{};
 
+  [[nodiscard]] static CashItemOptionType GetCashItemOptionType(
+      const int32_t option) {
+    return static_cast<CashItemOptionType>(option / kCashItemOptionTypeDivisor);
+  }
+  // GW_CashItemOption::GetCashItemOptionValue 0x6AC3B0
+  [[nodiscard]] static int32_t GetCashItemOptionValue(const int32_t option) {
+    return option % kCashItemOptionTypeDivisor;
+  }
+  // sub_D0A200 and sub_D09670 apply anOption only before ftExpireDate
+  [[nodiscard]] bool IsActive(const int64_t now) const {
+    return expire_date > now;
+  }
+
   void Encode(net::OutPacket& packet) const;
   void Decode(net::InPacket& packet);
 };
+
+// 0x6BCCD0 reads nGrade bit 4
+inline constexpr uint8_t kReleasedGrade = 0x10;
+// 0x6BCCB0: bit 5 of nGrade hides the bonus lines
+inline constexpr uint8_t kAdditionalHiddenGrade = 0x20;
+// 0x6BCF70 reads bit 7 of nSpecialAttribute
+inline constexpr int16_t kVestigeSpecialAttribute = 0x80;
+// 0x922D10: nAttribute 0x800 gives cube option level 2, 0x400 gives 1
+inline constexpr int16_t kCubeExOptLv2Attribute = 0x800;
+inline constexpr int16_t kCubeExOptLv1Attribute = 0x400;
 
 struct ItemSlotEquip {
   ItemSlotBase base;
@@ -115,6 +160,30 @@ struct ItemSlotEquip {
   CashItemOption cash_item_option;
 
   [[nodiscard]] int32_t LookItemId() const;
+
+  // GW_ItemSlotEquip::IsReleased (vtable +324, 0x6BCCD0)
+  [[nodiscard]] bool IsReleased() const {
+    return (option.grade & kReleasedGrade) != 0;
+  }
+  // GW_ItemSlotEquip::IsAdditionalReleased (vtable +316, 0x6BCCB0)
+  [[nodiscard]] bool IsAdditionalReleased() const {
+    return (option.grade & kAdditionalHiddenGrade) == 0;
+  }
+  // GW_ItemSlotEquip::IsVestige 0x6BCF70
+  [[nodiscard]] bool IsVestige() const {
+    return (item.special_attribute & kVestigeSpecialAttribute) != 0;
+  }
+  // GW_ItemSlotEquip::GetCubeExOptLv 0x922D10
+  [[nodiscard]] int32_t GetCubeExOptLv() const {
+    if ((item.attribute & kCubeExOptLv2Attribute) != 0) {
+      return 2;
+    }
+    return (item.attribute & kCubeExOptLv1Attribute) != 0 ? 1 : 0;
+  }
+  // GW_ItemSlotEquip::GetPotentialOption 0x922D60, line 0 to 5
+  [[nodiscard]] int32_t GetPotentialOption(const size_t line) const {
+    return line < kPotentialOptionCount ? option.options[line] : 0;
+  }
 
   void RawEncode(net::OutPacket& packet) const;
   void RawDecode(net::InPacket& packet);

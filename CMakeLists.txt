@@ -123,6 +123,8 @@ add_library(lonems_core OBJECT
     src/game/character/level.cc
     src/game/character/new_character.cc
     src/game/chat/chat.cc
+    src/game/combat/attack_handler.cc
+    src/game/combat/combat.cc
     src/game/event/event_list.cc
     src/game/reward_box/reward_box.cc
     src/game/field/field.cc
@@ -144,8 +146,16 @@ add_library(lonems_core OBJECT
     src/game/quest/quest_progress.cc
     src/game/shop/shop.cc
     src/game/reward/reward.cc
+    src/game/job/job_event.cc
+    src/game/skill/explorer/beginner.cc
+    src/game/skill/explorer/spearman.cc
+    src/game/skill/explorer/warrior.cc
     src/game/skill/instance_table.cc
+    src/game/skill/skill.cc
+    src/game/skill/skill_handler.cc
+    src/game/stat/basic_stat.cc
     src/game/stat/secondary_stat.cc
+    src/game/stat/temporary_stat.cc
     src/net/handlers/cash_shop/cash_shop_handler.cc
     src/net/handlers/client_socket/alive_handler.cc
     src/net/handlers/field/field_handler.cc
@@ -166,11 +176,14 @@ add_library(lonems_core OBJECT
     src/net/handlers/wvs_context/migrate_to_cash_shop_handler.cc
     src/net/handlers/wvs_context/drop_handler.cc
     src/net/handlers/wvs_context/party_handler.cc
+    src/net/handlers/wvs_context/skill_handler.cc
     src/net/handlers/wvs_context/stat_handler.cc
     src/net/handlers/wvs_context/wvs_context_handler.cc
+    src/net/handlers/user/attack_handler.cc
     src/net/handlers/user/passive_skill_handler.cc
     src/net/handlers/user/portal_handler.cc
     src/net/handlers/user/quest_handler.cc
+    src/net/handlers/user/skill_use_handler.cc
     src/net/handlers/user/user_handler.cc
     src/net/handlers/user/user_look_handler.cc
     src/net/handlers/client_socket/connect_handler.cc
@@ -203,7 +216,9 @@ add_library(lonems_core OBJECT
     src/net/packets/wvs_context/buy_limit_packet.cc
     src/net/packets/stage/stage_packet.cc
     src/net/packets/field/user_pool_packet.cc
+    src/net/packets/user/temporary_stat_packet.cc
     src/net/packets/user/user_packet.cc
+    src/net/packets/user/user_remote_packet.cc
     src/net/packets/wvs_context/wvs_context_packet.cc
     src/world/party/party.cc
     src/world/party/party_service.cc
@@ -254,6 +269,7 @@ add_library(lonems_core OBJECT
     src/wz/field_info.cc
     src/wz/game_data.cc
     src/wz/item_info.cc
+    src/wz/item_option_info.cc
     src/wz/mob_info.cc
     src/wz/npc_info.cc
     src/wz/quest_info.cc
@@ -325,10 +341,34 @@ if (LONEMS_BUILD_E2E AND EXISTS "${CMAKE_SOURCE_DIR}/e2e/handshake_e2e.cc")
         target_compile_definitions(LoneMSEventListE2E PRIVATE LONEMS_SCHEMA_FILE="${CMAKE_SOURCE_DIR}/sql/lonems.sql")
     endif ()
 
+    if (EXISTS "${CMAKE_SOURCE_DIR}/e2e/quick_move_e2e.cc")
+        add_executable(LoneMSQuickMoveE2E e2e/quick_move_e2e.cc)
+        target_link_libraries(LoneMSQuickMoveE2E PRIVATE lonems_core)
+        target_compile_definitions(LoneMSQuickMoveE2E PRIVATE LONEMS_SCHEMA_FILE="${CMAKE_SOURCE_DIR}/sql/lonems.sql")
+    endif ()
+
+    if (EXISTS "${CMAKE_SOURCE_DIR}/e2e/skill_e2e.cc")
+        add_executable(LoneMSSkillE2E e2e/skill_e2e.cc)
+        target_link_libraries(LoneMSSkillE2E PRIVATE lonems_core)
+        target_compile_definitions(LoneMSSkillE2E PRIVATE LONEMS_SCHEMA_FILE="${CMAKE_SOURCE_DIR}/sql/lonems.sql")
+    endif()
+    if (EXISTS "${CMAKE_SOURCE_DIR}/e2e/stat_e2e.cc")
+        add_executable(LoneMSStatE2E e2e/stat_e2e.cc)
+        target_link_libraries(LoneMSStatE2E PRIVATE lonems_core)
+    endif ()
     if (EXISTS "${CMAKE_SOURCE_DIR}/e2e/reward_box_e2e.cc")
         add_executable(LoneMSRewardBoxE2E e2e/reward_box_e2e.cc)
         target_link_libraries(LoneMSRewardBoxE2E PRIVATE lonems_core)
         target_compile_definitions(LoneMSRewardBoxE2E PRIVATE LONEMS_SCHEMA_FILE="${CMAKE_SOURCE_DIR}/sql/lonems.sql")
+        add_executable(LoneMSMobE2E e2e/mob_e2e.cc)
+        target_link_libraries(LoneMSMobE2E PRIVATE lonems_core)
+        target_compile_definitions(LoneMSMobE2E PRIVATE LONEMS_SCHEMA_FILE="${CMAKE_SOURCE_DIR}/sql/lonems.sql")
+    endif ()
+
+    if (EXISTS "${CMAKE_SOURCE_DIR}/e2e/spawn_e2e.cc")
+        add_executable(LoneMSSpawnE2E e2e/spawn_e2e.cc)
+        target_link_libraries(LoneMSSpawnE2E PRIVATE lonems_core)
+        target_compile_definitions(LoneMSSpawnE2E PRIVATE LONEMS_SCHEMA_FILE="${CMAKE_SOURCE_DIR}/sql/lonems.sql")
     endif ()
 
     if (EXISTS "${CMAKE_SOURCE_DIR}/e2e/reward_e2e.cc")
@@ -350,6 +390,11 @@ if (LONEMS_BUILD_E2E AND EXISTS "${CMAKE_SOURCE_DIR}/e2e/handshake_e2e.cc")
         add_executable(LoneMSFieldDataE2E e2e/field_data_e2e.cc)
         target_link_libraries(LoneMSFieldDataE2E PRIVATE lonems_core)
         target_compile_definitions(LoneMSFieldDataE2E PRIVATE LONEMS_SCHEMA_FILE="${CMAKE_SOURCE_DIR}/sql/lonems.sql" LONEMS_E2E_FIELD_DIR="${CMAKE_SOURCE_DIR}/e2e/fields")
+    endif ()
+    if (EXISTS "${CMAKE_SOURCE_DIR}/e2e/help_e2e.cc")
+        add_executable(LoneMSHelpE2E e2e/help_e2e.cc)
+        target_link_libraries(LoneMSHelpE2E PRIVATE lonems_core)
+        target_compile_definitions(LoneMSHelpE2E PRIVATE LONEMS_SCHEMA_FILE="${CMAKE_SOURCE_DIR}/sql/lonems.sql")
     endif ()
 
     if (EXISTS "${CMAKE_SOURCE_DIR}/e2e/soak_e2e.cc")

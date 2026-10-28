@@ -10,7 +10,7 @@
 
 namespace lonems::db {
 
-inline constexpr uint32_t kSchemaVersion = 17;
+inline constexpr uint32_t kSchemaVersion = 18;
 
 enum class StatementId : uint16_t {
   kSelectSchemaVersion,
@@ -73,6 +73,8 @@ enum class StatementId : uint16_t {
   kInsertRewardBoxItem,
   kRestoreRewardBoxItem,
   kDeleteRewardBoxItem,
+  kSelectRewardBoxItemSn,
+  kDeleteExpiredRewardBoxItems,
 #define LONEMS_RECORD_STATEMENT_IDS(Type, ...) \
   kSelect##Type##Records, kDelete##Type##Records, kInsert##Type##Records,
   LONEMS_CHARACTER_RECORD_TABLES(LONEMS_RECORD_STATEMENT_IDS)

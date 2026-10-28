@@ -711,8 +711,10 @@ std::string_view CharacterData::GetQuest(const uint16_t quest_id) const {
   return found != nullptr ? std::string_view(found->value) : std::string_view{};
 }
 
+// quest_records is keyed by quest, so a quest cannot also stay completed
 void CharacterData::SetQuest(const uint16_t quest_id,
                              const std::string_view value) {
+  RemoveQuestComplete(quest_id);
   UpsertSorted(quest_records_,
                QuestRecord{.quest_id = quest_id, .value = std::string(value)});
 }

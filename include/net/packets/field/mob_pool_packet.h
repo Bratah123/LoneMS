@@ -19,6 +19,9 @@ namespace lonems::net::packets::mob_pool {
 [[nodiscard]] OutPacket MobLeaveField(uint32_t object_id,
                                       game::mob::MobLeaveType leave_type);
 
+// CMob::OnHPIndicator 0xAE90E0 through CMobPool::OnMobPacket 0xAF2080
+[[nodiscard]] OutPacket MobHpIndicator(const game::mob::Mob& mob);
+
 // CMobPool::OnMobChangeController 0xAF66E0. Never sends the option 2 seeds
 [[nodiscard]] OutPacket MobChangeController(
     const game::mob::Mob& mob, game::mob::MobControllerLevel level);

@@ -8,6 +8,7 @@
 #include <span>
 #include <string_view>
 
+#include "game/combat/combat.h"
 #include "game/field/field_data.h"
 #include "game/field/field_state.h"
 #include "game/field/move_path.h"
@@ -23,6 +24,7 @@
 #include "util/rng.h"
 #include "wz/field_info.h"
 #include "wz/mob_info.h"
+#include "wz/skill_info.h"
 
 namespace lonems::game::field {
 
@@ -74,6 +76,14 @@ struct TransferFieldRequest {
   FieldPoint position;
 };
 
+// A killed mob after it left the pool, for the kill counts and rewards
+struct DeadMob {
+  const wz::MobTemplate* mob_template = nullptr;
+  ObjectId object_id = 0;
+  int16_t x = 0;
+  int16_t y = 0;
+};
+
 // Client CField
 class Field {
  public:
@@ -103,10 +113,6 @@ class Field {
   // After a field data swap: NpcLeaveField / NpcEnterField for the changes
   NpcReloadCount ReloadFieldData();
 
-  // LP 818 for one user. Null when that user already has this NPC
-  const npc::Npc* SpawnQuickMoveNpc(const user::User& user,
-                                    int32_t template_id);
-
   [[nodiscard]] bool empty() const { return user_pool_.empty(); }
   [[nodiscard]] FieldClock::time_point empty_since() const {
     return empty_since_;
@@ -131,8 +137,21 @@ class Field {
   [[nodiscard]] std::optional<TransferTarget> OnUserTransferFieldRequest(
       const user::User& user, const TransferFieldRequest& request) const;
 
+  // Checks the targets, clamps lines to the bound, deals it. nullopt: refused
+  std::optional<combat::AttackResult> OnUserAttack(
+      user::User& user, const combat::AttackRequest& request,
+      const wz::SkillLevelData& skill, FieldClock::time_point now);
+  // Revives, MobLeaveField, EXP by damage share, kill counts and drops
+  void OnMobDie(ObjectId mob_id, uint32_t last_hitter,
+                FieldClock::time_point now);
+  // CP 111: bounds the damage by the mob, then User::OnHit and LP 538
+  void OnUserHitByMob(user::User& user, const combat::HitRequest& hit,
+                      FieldClock::time_point now);
+  // CP 85 target 0 from a dead user: the return field, at a start point
+  [[nodiscard]] TransferTarget DeathReturnTarget(const user::User& user) const;
+
   // A kill: quest kill counts for the killers, then the mob's rewards
-  void OnMobDead(const mob::Mob& mob, std::span<const uint32_t> killers,
+  void OnMobDead(const DeadMob& mob, std::span<const uint32_t> killers,
                  FieldClock::time_point now);
   // Rolls a mob's rewards at a point, owned by the first killer
   size_t DropRewards(const wz::MobTemplate& mob, int16_t x, int16_t y,
@@ -147,6 +166,8 @@ class Field {
   [[nodiscard]] const NpcPool& npc_pool() const { return npc_pool_; }
   [[nodiscard]] NpcPool& npc_pool() { return npc_pool_; }
   [[nodiscard]] MobPool& mob_pool() { return mob_pool_; }
+  // The channel's generator, or null when the channel has none
+  [[nodiscard]] util::Rng* rng() const { return channel_->rng; }
 
  private:
   [[nodiscard]] user::FieldPosition ResolveSpawn(

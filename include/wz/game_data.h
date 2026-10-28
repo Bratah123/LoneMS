@@ -9,6 +9,7 @@
 
 #include "wz/field_info.h"
 #include "wz/item_info.h"
+#include "wz/item_option_info.h"
 #include "wz/mob_info.h"
 #include "wz/npc_info.h"
 #include "wz/quest_info.h"
@@ -50,6 +51,9 @@ class GameData {
   [[nodiscard]] const FieldInfo& field_info() const { return field_info_; }
   [[nodiscard]] const MobInfo& mob_info() const { return mob_info_; }
   [[nodiscard]] const ItemInfo& item_info() const { return item_info_; }
+  [[nodiscard]] const ItemOptionInfo& item_option_info() const {
+    return item_option_info_;
+  }
   [[nodiscard]] const StringInfo& string_info() const { return string_info_; }
   [[nodiscard]] const NpcInfo& npc_info() const { return npc_info_; }
   [[nodiscard]] const ReactorInfo& reactor_info() const {
@@ -63,6 +67,7 @@ class GameData {
   FieldInfo field_info_;
   MobInfo mob_info_;
   ItemInfo item_info_;
+  ItemOptionInfo item_option_info_;
   StringInfo string_info_;
   NpcInfo npc_info_;
   ReactorInfo reactor_info_;
