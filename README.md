@@ -36,7 +36,9 @@ The server requires all of these dependencies to be downloaded.
 # Client Setup Guide
 
 ## Downloading the Client
-TODO: Add instructions for steams' depot_downloader here.
+1. `Windows Key + R` to open Run
+2. Run the command ``steam://open/console``
+3. Run `download_depot 216150 216151 9135214999854426783` in the steam console and it should show up in `C:\Program Files (x86)\Steam\steamapps\content\app_216150\depot_216151` when done.
 
 ## Authhook
 See instructions in [Releases](https://github.com/Bratah123/LoneMS/releases/tag/Client)
