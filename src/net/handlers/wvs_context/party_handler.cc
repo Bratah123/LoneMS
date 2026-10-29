@@ -12,6 +12,7 @@
 #include "net/packets/wvs_context/party_packet.h"
 #include "server/cash_shop/cash_shop_server.h"
 #include "server/channel/channel_server.h"
+#include "server/login/login_server.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "world/party/party.h"
@@ -200,5 +201,8 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kCancelInvitePartyMatch) {}
 
 LONEMS_PACKET_HANDLER(CashShopServer, opcode::Client::kCancelInvitePartyMatch) {
 }
+
+// CWvsContext::SendCancelPartyWanted 0x1723630 also runs at the login screen
+LONEMS_PACKET_HANDLER(LoginServer, opcode::Client::kCancelInvitePartyMatch) {}
 
 }  // namespace lonems::server
