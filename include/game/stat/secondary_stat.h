@@ -196,12 +196,13 @@ class SecondaryStat {
   AttackItemOption attack_item_option_;
 
   CharacterTemporaryStatFlag remote_flags_;
-  uint8_t defense_att_ = 0;
   uint8_t defense_state_ = 0;
   uint8_t pvp_damage_ = 0;
   int32_t viper_energy_charge_ = 0;
 };
 
+// is_vehicle 0x471CB0: a 190xxxx, 193xxxx or 199xxxx mount or a 1983xxx one
+[[nodiscard]] bool IsVehicle(int32_t vehicle_id);
 // SecondaryStat::IsRidingSkillVehicle 0x6EE740: a 193xxxx or 199xxxx mount
 [[nodiscard]] bool IsRidingSkillVehicle(const TemporaryStats& temporary);
 // SecondaryStat::IsMechanicVehicle 0xC75250: the Mechanic's Prototype

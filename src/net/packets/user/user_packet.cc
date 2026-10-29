@@ -123,6 +123,11 @@ OutPacket UserFinalAttackRequest(const game::skill::FinalAttackGrant& grant) {
   packet.Encode4(static_cast<uint32_t>(grant.weapon_type));
   packet.Encode4(static_cast<uint32_t>(grant.delay));
   packet.Encode4(grant.target);
+  if (game::skill::HasFinalAttackGrantPoint(grant.skill_id)) {
+    packet.Encode1(grant.point.left ? 1 : 0);
+    packet.Encode2(static_cast<uint16_t>(grant.point.x));
+    packet.Encode2(static_cast<uint16_t>(grant.point.y));
+  }
   return packet;
 }
 

@@ -51,6 +51,33 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserMagicAttack) {
   HandleAttack(client, packet, game::combat::AttackType::kMagic);
 }
 
+// CUserLocal::TryDoingBodyAttack 0x151B580, sent by UpdateAboutBodyAttack
+LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserBodyAttack) {
+  game::combat::AttackRequest request;
+  const game::combat::AttackDecodeResult decoded =
+      request.Decode(packet, game::combat::AttackType::kBody);
+  const game::combat::AttackDraws draws =
+      client.mutable_damage_replay().Draw(request);
+  if (decoded != game::combat::AttackDecodeResult::kDecoded) {
+    util::LogWarn("[Channel] {} body attack (skill {}) not decoded: {}",
+                  client.character_id(), request.skill_id,
+                  game::combat::AttackDecodeResultName(decoded));
+    return;
+  }
+  if (client.field() == nullptr) {
+    return;
+  }
+  if (!game::combat::IsBodyAttackSkill(request.skill_id) ||
+      !game::combat::CanBodyAttack(
+          request.skill_id, client.temporary_stats(),
+          client.FindSummoned(request.skill_id) != nullptr)) {
+    util::LogWarn("[Channel] {} body attack with skill {} refused: not on",
+                  client.character_id(), request.skill_id);
+    return;
+  }
+  client.OnAttack(request, draws, std::chrono::steady_clock::now());
+}
+
 // CUserLocal::SetDamaged 0x150A9F0
 LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserHit) {
   game::field::Field* field = client.field();
@@ -87,18 +114,24 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserSkillCancelRequest) {
   client.OnSkillCancelRequest(skill_id);
 }
 
-// CUser::SendFinalAttackRequestPacket 0x141A7F0: skill, delay, target
+// CUser::SendFinalAttackRequestPacket 0x141A7F0, Air Riot's tail at 0x141A9C8
 LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserFinalAttackRequest) {
-  const game::skill::FinalAttackRequest request{
+  game::skill::FinalAttackRequest request{
       .skill_id = static_cast<int32_t>(packet.Decode4()),
       .delay = static_cast<int32_t>(packet.Decode4()),
-      .target = packet.Decode4()};
+      .target = packet.Decode4(),
+      .point = {},
+      .unknown_zero_flag = 0};
+  if (game::skill::HasFinalAttackPoint(request.skill_id)) {
+    request.point.left = packet.Decode1() != 0;
+    request.point.x = static_cast<int16_t>(packet.Decode2());
+    request.point.y = static_cast<int16_t>(packet.Decode2());
+    request.unknown_zero_flag = packet.Decode1();
+  }
   if (packet.failed() || packet.remaining() != 0) {
-    util::LogWarn(
-        "[Channel] {} final attack request for skill {} refused: {} "
-        "(the Zero tail is not handled)",
-        client.character_id(), request.skill_id,
-        packet.failed() ? "truncated" : "trailing bytes");
+    util::LogWarn("[Channel] {} final attack request for skill {} refused: {}",
+                  client.character_id(), request.skill_id,
+                  packet.failed() ? "truncated" : "trailing bytes");
     return;
   }
   client.OnFinalAttackRequest(request, std::chrono::steady_clock::now());

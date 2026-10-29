@@ -29,6 +29,7 @@
 #include "game/stat/stat_bonus.h"
 #include "game/stat/temporary_stat.h"
 #include "util/log.h"
+#include "util/numeric.h"
 #include "wz/item_info.h"
 #include "wz/item_option_info.h"
 #include "wz/skill_info.h"
@@ -54,6 +55,8 @@ constexpr auto kLevelBonusSkills = std::to_array<SkillId>({
 });
 // BasicStat::SetFrom 0xD22540 caps max HP and max MP here
 constexpr int32_t kMaxBasicHpMp = 500'000;
+// BasicStat::SetFrom 0xD22E52 caps BasicStat +0xC0 (incAttackCount)
+constexpr int32_t kMaxAttackCountIncByEquip = 1;
 // BasicStat::GetHpUpByWill 0xD05550 tables: 100 per 5 trait levels to 100
 constexpr int32_t kTraitHpMpLevelStep = 5;
 constexpr int32_t kTraitHpMpPerStep = 100;
@@ -266,6 +269,7 @@ void AddPassive(PassiveSkillData& psd, const wz::SkillEntry& entry,
   psd.exp_r += count * data.exp_r();
   psd.dis_count_r += count * data.dis_count_r();
   psd.pq_point_r += count * data.pq_point_r();
+  psd.buff_time_r += count * data.buff_time_r();
   psd.pad_x += count * data.pad_x();
   psd.mad_x += count * data.mad_x();
   psd.imd_r += count * data.ignore_mob_dam_r();
@@ -1353,6 +1357,12 @@ void BasicStat::SetFrom(const CharacterData& character,
     if (worn.item == nullptr) {
       continue;
     }
+    // 0xD22E10: Item.wz incAttackCount, at most one line in all
+    attack_count_inc_by_equip = std::min(
+        util::AddWrapped(
+            attack_count_inc_by_equip,
+            util::ParseInt32(worn.item->inc_attack_count()).value_or(0)),
+        kMaxAttackCountIncByEquip);
     mhp_rate += worn.item->inc_mh_pr();
     if (!no_mana) {
       mmp_rate += worn.item->inc_mm_pr();

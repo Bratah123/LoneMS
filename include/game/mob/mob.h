@@ -6,7 +6,10 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <span>
+#include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -101,6 +104,26 @@ struct MobTemporaryStatEntry {
   std::array<int32_t, layout::kMaxMobStatExtras> extra{};
 };
 
+// MobStat::BURNED_INFO::Decode 0xD074E0: one damage over time on the mob
+struct BurnedInfo {
+  uint32_t character_id = 0;
+  int32_t skill_id = 0;
+  int32_t damage = 0;
+  // tInterval, the milliseconds between two ticks
+  int32_t interval = 0;
+  // tEnd, sent as the milliseconds left (no client code reads it)
+  MobStatClock::time_point end;
+  int32_t dot_animation = 0;
+  int32_t dot_count = 0;
+  // nSuperPos, the stack count LP 769 compares
+  int32_t super_pos = 0;
+  int32_t attack_delay = 0;
+  // BURNED_INFO +0x2C, which no client code reads
+  int32_t unknown_burned_44 = 0;
+};
+// At most this many burns on one mob, LP 768 sends the count as a u8
+inline constexpr size_t kMaxBurnedInfos = 16;
+
 // Every bit 0-72 but the ones whose trailer the server does not write
 [[nodiscard]] bool IsSupportedMobTemporaryStat(MobStatFlag stat);
 
@@ -114,6 +137,8 @@ inline constexpr std::array kMovementAffectingMobStats{
 
 // At most this many statuses on one mob at a time
 inline constexpr size_t kMaxMobTemporaryStats = 16;
+// At most this many characters' acked mob MP kept per mob
+inline constexpr size_t kMaxMobClientMps = 8;
 
 struct MobSpawn {
   int16_t x = 0;
@@ -184,6 +209,17 @@ class Mob {
   }
   // MobStat +692 nTotalDotCount, the last Burned count LP 768 / 769 sent
   [[nodiscard]] int32_t total_dot_count() const { return total_dot_count_; }
+  // MobStat +1144, the burns LP 768 sends for Burned
+  [[nodiscard]] std::span<const BurnedInfo> burned_infos() const {
+    return std::span(burned_infos_).first(burned_info_count_);
+  }
+  // Adds the burn or replaces its character's burn of that skill, and keeps
+  // Burned until the last one ends. Empty flags when the list is full
+  MobStatFlags SetBurned(const BurnedInfo& burn);
+  // MobStat +0x2EC, the string LP 768 sends for LinkTeam
+  [[nodiscard]] std::string_view link_team() const { return link_team_; }
+  // Set before the LinkTeam status. Its reset clears it
+  void set_link_team(std::string_view team) { link_team_ = team; }
   // MobStat +464 nCounterProb_, sent once for either counter status
   [[nodiscard]] int32_t counter_prob() const { return counter_prob_; }
   // MobStat +468 nAggroRank_. GetCounterDamageForClient returns 0 when nonzero
@@ -206,6 +242,13 @@ class Mob {
   // CMob::IsBossMob 0x4DB9C0, the boss argument every CalcDamage sender passes
   [[nodiscard]] bool IsBossMob() const;
   void OnMove(int16_t x, int16_t y, uint8_t move_action, int16_t foothold);
+
+  // A viewer's CMob MP: 0 until an LP 766 (0xAC357C), nullopt when not known
+  [[nodiscard]] std::optional<int32_t> GetClientMp(uint32_t character_id) const;
+  // Only Field, with the MP of the LP 766 it sends that controller
+  void SetClientMp(uint32_t character_id, int32_t mp);
+  // Only MobPool, when the character's CMob leaves the field with it
+  void ForgetClientMp(uint32_t character_id);
 
   [[nodiscard]] uint32_t controller() const { return controller_; }
   [[nodiscard]] uint16_t ctrl_sn() const { return ctrl_sn_; }
@@ -272,6 +315,14 @@ class Mob {
   void EncodeInitData(net::OutPacket& packet, MobAppearType appear) const;
 
  private:
+  struct ClientMp {
+    uint32_t character_id = 0;
+    int32_t mp = 0;
+  };
+
+  // What a reset status leaves behind besides its entry
+  void ClearTrailerData(MobStatFlag stat);
+
   const wz::MobTemplate* template_;
   uint32_t object_id_ = 0;
   uint32_t gen_index_;
@@ -306,11 +357,18 @@ class Mob {
   std::vector<int32_t> elite_skills_;
   EliteType elite_type_ = EliteType::kNone;
   int32_t total_dot_count_ = 0;
+  std::array<BurnedInfo, kMaxBurnedInfos> burned_infos_{};
+  size_t burned_info_count_ = 0;
+  std::string link_team_;
   int32_t counter_prob_ = constants::kMobCounterProb;
   int32_t aggro_rank_ = constants::kMobAggroRank;
   int32_t unknown_team_1804_ = 0;
   uint32_t controller_ = 0;
   uint16_t ctrl_sn_ = 0;
+  std::array<ClientMp, kMaxMobClientMps> client_mps_{};
+  size_t client_mp_count_ = 0;
+  // A character went unrecorded, so a missing one may hold an acked MP
+  bool client_mp_overflow_ = false;
   MobStatClock::time_point control_applied_at_;
   bool dead_ = false;
   std::array<DamageLogEntry, constants::kMaxDamageLogEntries> damage_log_{};

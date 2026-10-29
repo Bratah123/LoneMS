@@ -13,7 +13,7 @@ struct ClientOpcodeName {
   std::string_view name;
 };
 
-constexpr std::array<ClientOpcodeName, 705> kClientOpcodeNames = {{
+constexpr std::array<ClientOpcodeName, 706> kClientOpcodeNames = {{
     ClientOpcodeName{.opcode = opcode::Client::kWorldSelectInfoRequest,
                      .name = "kWorldSelectInfoRequest"},
     ClientOpcodeName{.opcode = opcode::Client::kCheckUserLimit,
@@ -130,6 +130,8 @@ constexpr std::array<ClientOpcodeName, 705> kClientOpcodeNames = {{
                      .name = "kUserShootAttack"},
     ClientOpcodeName{.opcode = opcode::Client::kUserMagicAttack,
                      .name = "kUserMagicAttack"},
+    ClientOpcodeName{.opcode = opcode::Client::kUserBodyAttack,
+                     .name = "kUserBodyAttack"},
     ClientOpcodeName{.opcode = opcode::Client::kUserAreaDotAttack,
                      .name = "kUserAreaDotAttack"},
     ClientOpcodeName{.opcode = opcode::Client::kUserMovingShootAttackPrepare,

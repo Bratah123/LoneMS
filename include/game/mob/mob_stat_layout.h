@@ -167,8 +167,7 @@ inline constexpr auto kTrailerSteps = std::to_array<TrailerStep>({
 });
 
 // Stats whose trailer the server does not write
-inline constexpr std::array<MobStatFlag, 2> kUnsupported = {
-    MobStatFlag::kBurned, MobStatFlag::kLinkTeam};
+inline constexpr std::array<MobStatFlag, 0> kUnsupported = {};
 
 }  // namespace lonems::game::mob::layout
 

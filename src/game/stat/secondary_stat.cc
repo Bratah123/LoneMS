@@ -196,7 +196,7 @@ void SecondaryStat::EncodeForRemote(net::OutPacket& packet,
   flags |= temporary_flags;
   flags.Encode(packet);
   temporary.EncodeForRemote(packet, temporary_flags, RemotePart::kValues);
-  packet.Encode1(defense_att_);
+  packet.Encode1(temporary.defense_att());
   packet.Encode1(defense_state_);
   packet.Encode1(pvp_damage_);
   temporary.EncodeForRemote(packet, temporary_flags, RemotePart::kAfterDefense);
@@ -222,7 +222,7 @@ void SecondaryStat::EncodeForLocal(
   temporary.EncodeForLocal(packet, flag, LocalPart::kBlocks, now);
   packet.Encode2(kNoBuffedForSpec);
   temporary.EncodeForLocal(packet, flag, LocalPart::kAfterBuffedForSpec, now);
-  packet.Encode1(defense_att_);
+  packet.Encode1(temporary.defense_att());
   packet.Encode1(defense_state_);
   packet.Encode1(pvp_damage_);
   temporary.EncodeForLocal(packet, flag, LocalPart::kAfterDefense, now);
@@ -1576,6 +1576,15 @@ int32_t CalcBaseMeva(const BasicStat& basic) {
                               basic.dex * kEvaSubWeight);
 }
 
+bool IsVehicle(const int32_t vehicle_id) {
+  constexpr int32_t kVehicleGroup = 1983;
+  constexpr int32_t kVehicleGroupDivisor = 1000;
+  const int32_t type = vehicle_id / kVehicleTypeDivisor;
+  return type == kTamingMobVehicleType || type == kRidingSkillVehicleType ||
+         type == kRidingSkillVehicleTypeEx ||
+         vehicle_id / kVehicleGroupDivisor == kVehicleGroup;
+}
+
 namespace {
 
 // CUserLocal+2016, the weapon attack speed with no weapon (inferred)
@@ -1745,16 +1754,6 @@ const TamingMobTemplate* GetTamingMobTemplate(const int32_t taming_mob_id) {
   return found != templates.end() && found->taming_mob_id == taming_mob_id
              ? &*found
              : nullptr;
-}
-
-// is_vehicle 0x471CB0: a 190xxxx, 193xxxx or 199xxxx mount or a 1983xxx one
-bool IsVehicle(const int32_t vehicle_id) {
-  constexpr int32_t kVehicleGroup = 1983;
-  constexpr int32_t kVehicleGroupDivisor = 1000;
-  const int32_t type = vehicle_id / kVehicleTypeDivisor;
-  return type == kTamingMobVehicleType || type == kRidingSkillVehicleType ||
-         type == kRidingSkillVehicleTypeEx ||
-         vehicle_id / kVehicleGroupDivisor == kVehicleGroup;
 }
 
 // IsWildhunterJaguarVehicle 0x6EE7B0 (dword_1ADAF64)
@@ -1969,7 +1968,7 @@ int32_t GetAttackActionSpeed(const character::CharacterData& character,
                              ? 0
                              : temporary.GetValue(Cts::kFrozen);
   const int32_t booster =
-      temporary.GetValue(Cts::kBooster) + temporary.GetValue(Cts::kUnknown397);
+      temporary.GetValue(Cts::kBooster) + temporary.GetValue(Cts::kIncBooster);
   // CUser::GetAuraBooster needs auras, which are not built
   constexpr int32_t kNoAuraBooster = 0;
   return GetAttackSpeedDegree(

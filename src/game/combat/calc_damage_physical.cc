@@ -145,7 +145,7 @@ void SetUpPhysicalCritical(DamageBranchContext& context,
                                            ClampRate(additional.critical_rate));
   context.critical_min = util::AddWrapped(
       context.critical_min,
-      util::AddWrapped(Temporary(user, CharacterTemporaryStat::kUnknown47),
+      util::AddWrapped(Temporary(user, CharacterTemporaryStat::kIndieCrMin),
                        additional.critical_min));
   context.critical_rate = util::AddWrapped(
       context.critical_rate,
@@ -487,8 +487,7 @@ constexpr std::array<Job, 3> kIgnoreResistJobs = {Job::kPage, Job::kKnight,
   if (std::ranges::contains(kPenaltyActions, attack.action)) {
     damage = damage * kPenaltyActionShare;
   }
-  const int32_t inflation =
-      Temporary(user, CharacterTemporaryStat::kUnknown162);
+  const int32_t inflation = Temporary(user, CharacterTemporaryStat::kInflation);
   if (IsInflationSkill(skill_id) && inflation > kInflationThreshold) {
     damage = static_cast<double>(inflation - kInflationThreshold) /
                  kInflationDivisor * kInflationScale * damage +

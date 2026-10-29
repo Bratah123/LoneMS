@@ -945,6 +945,74 @@ struct PetEquipSuit {
   int32_t pet_index = 0;
 };
 
+// CItemInfo::RegisterGrowthOption 0x976DB0 reads the stats in this order
+enum class GrowthStat : uint8_t {
+  kMhp,
+  kMmp,
+  kStr,
+  kDex,
+  kInt,
+  kLuk,
+  kPad,
+  kPdd,
+  kMad,
+  kMdd,
+  kAd,
+  kAcc,
+  kEva,
+  kCraft,
+  kSpeed,
+  kJump,
+  kBdr,
+  kImdr,
+};
+
+// One stat a growth level raises: inc<Stat>, or inc<Stat>Min .. Max
+struct GrowthIncStat {
+  GrowthStat stat = GrowthStat::kMhp;
+  int32_t min = 0;
+  int32_t max = 0;
+};
+
+// One Skill or EquipmentSkill row of an Ability
+struct GrowthSkill {
+  int32_t skill_id = 0;
+  int32_t level = 0;
+};
+
+// KMST CItemInfo::LevelInfo::Ability: info/level/case/<type>/<level>
+struct GrowthAbility {
+  int32_t level_up_type = 0;
+  // Skill: sub_14CF8F0 0x14D0129 adds the levels to mSkillRecordEx
+  std::span<const GrowthSkill> skills;
+  // EquipmentSkill: sub_1497790 keeps the highest level in mSkillRecordEx2
+  std::span<const GrowthSkill> equipment_skills;
+};
+
+// KMST CItemInfo::LevelInfo: info/level/info/<level>
+struct GrowthLevelInfo {
+  // exp, the nExpRate of the item EXP gain
+  int32_t exp_rate = 0;
+  int32_t exp_point = 0;
+  int32_t exp_dec_point = 0;
+  std::span<const GrowthIncStat> inc_stats;
+  // Sorted by level up type
+  std::span<const GrowthAbility> abilities;
+};
+
+// KMST CItemInfo::GROWTHOPTION: an equip's info/level
+struct GrowthOption {
+  int32_t item_id = 0;
+  bool fix_level = false;
+  // Set when a level has a point (0x977311), which also sets type 2
+  bool level_up_by_point = false;
+  int32_t type = 0;
+  // anLevelUpTypePool: case index i, prob times each
+  std::span<const int32_t> level_up_type_pool;
+  // apLevelInfo: level n at n - 1
+  std::span<const GrowthLevelInfo> levels;
+};
+
 // The DamageByEquipUpgrade groups kept. Etc.wz has 9
 inline constexpr size_t kMaxDamageByEquipUpgradeGroups = 32;
 
@@ -1017,6 +1085,11 @@ class ItemInfo {
   [[nodiscard]] std::span<const VariableStat> variable_stats() const {
     return variable_stats_;
   }
+  // EQUIPITEM +996, nullptr when the equip has no info/level
+  [[nodiscard]] const GrowthOption* GetGrowthOption(int32_t item_id) const;
+  [[nodiscard]] std::span<const GrowthOption> growth_options() const {
+    return growth_options_;
+  }
   // CItemInfo::EQUIPITEM::IsItemSuitedForPet 0x5B2C90
   [[nodiscard]] bool IsItemSuitedForPet(int32_t equip_item_id,
                                         int32_t pet_item_id) const;
@@ -1036,6 +1109,7 @@ class ItemInfo {
 
   void LoadSetItemInfo(WzProperty set_item_info_img);
   void LoadEquipAdditions();
+  void LoadGrowthOptions();
   void LoadDamageByEquipUpgrade(WzProperty damage_by_equip_upgrade_img);
 
   class Builder;
@@ -1060,6 +1134,13 @@ class ItemInfo {
   std::vector<int32_t> addition_jobs_;
   std::vector<VariableStat> variable_stats_;
   std::vector<PetEquipSuit> pet_equip_suits_;
+  // Sorted by item id
+  std::vector<GrowthOption> growth_options_;
+  std::vector<GrowthLevelInfo> growth_levels_;
+  std::vector<GrowthIncStat> growth_inc_stats_;
+  std::vector<GrowthAbility> growth_abilities_;
+  std::vector<GrowthSkill> growth_skills_;
+  std::vector<int32_t> growth_level_up_type_pool_;
   std::vector<DamageByEquipUpgrade> damage_by_equip_upgrades_;
   // Sorted by item id, then by group
   std::vector<EquipUpgradeItem> equip_upgrade_items_;

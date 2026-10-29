@@ -20,6 +20,8 @@ constexpr game::mob::MobAppearType kControllerAppear =
 constexpr uint8_t kMobAffectedByMobSkill = 0;
 // CMob::OnDamaged 0xAE9030 type. 2 draws nothing, 0 draws the number
 constexpr uint8_t kMobDamagedShown = 0;
+// sub_D107F0 burn removals. Its list has no reader and LP 768 empties it
+constexpr uint32_t kNoBurnedRemovals = 0;
 
 }  // namespace
 
@@ -58,6 +60,11 @@ OutPacket MobStatReset(const game::mob::Mob& mob,
   OutPacket packet(opcode::Server::kMobStatReset);
   packet.Encode4(mob.object_id());
   flags.Encode(packet);
+  // sub_D107F0 0xD10824 writes the total to MobStat +692
+  if (flags.Test(game::mob::MobStatFlag::kBurned)) {
+    packet.Encode4(static_cast<uint32_t>(mob.total_dot_count()));
+    packet.Encode4(kNoBurnedRemovals);
+  }
   packet.Encode1(mob.calc_damage_stat_index());
   if (game::mob::HasMovementAffectingMobStat(flags)) {
     packet.Encode1(kMobStatMoveChangeReset);

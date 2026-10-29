@@ -11,6 +11,7 @@
 #include <string_view>
 
 #include "game/character/character_data.h"
+#include "game/combat/attack_post_step.h"
 #include "game/combat/calc_damage.h"
 #include "game/combat/calc_damage_pvm.h"
 #include "game/combat/calc_damage_summon.h"
@@ -24,6 +25,7 @@
 #include "game/stat/temporary_stat.h"
 #include "game/summoned/summoned.h"
 #include "util/log.h"
+#include "wz/item_info.h"
 #include "wz/mob_info.h"
 #include "wz/skill_info.h"
 
@@ -158,6 +160,9 @@ SummonedReplayInput MakeSummonedReplayInput(
                             kNoMasterySkill, weapon.dual_dagger);
   input.magic_input = MakeMDamageInput(character, psd, skill_id);
   input.basic = &basic;
+  if (session.additional != nullptr) {
+    input.equip_upgrade = &session.additional->equip_upgrade;
+  }
   input.support = GetLiveInputSupport(basic, psd, skills);
   const int32_t shock_skill = GetShockAttackSkill(summoned, temporary);
   const std::optional<int32_t> rate =
@@ -215,6 +220,53 @@ void ReplaySummonedTargetLines(const SummonedReplayInput& input,
                     : ApplySummonedMobRules(*mob_template, mob.max_hp,
                                             input.summoned_skill_id, damage);
   }
+  // 0xD580C2: sub_95C9F0 on line 0 each pass, a no-op after the first
+  const wz::ItemInfo& items = wz::ItemInfo::Get();
+  const std::optional<uint8_t> group =
+      items.FindDamageByEquipUpgrade(mob.template_id);
+  if (out.empty() || !group) {
+    return;
+  }
+  const std::optional<int32_t> count = input.equip_upgrade == nullptr
+                                           ? std::nullopt
+                                           : input.equip_upgrade->Find(*group);
+  if (const std::optional<int32_t> upgraded = GetEquipUpgradeAttackLine(
+          items.damage_by_equip_upgrades()[*group].attack, count, out[0])) {
+    out[0] = *upgraded;
+  }
+}
+
+void GetSummonedFallbackLineBounds(const SummonedReplayInput& input,
+                                   const ReplayTarget& target,
+                                   const int64_t max_damage,
+                                   const std::span<int64_t> bounds) {
+  // A fixed damageModification rule gives every line its value
+  const int64_t bound = target.mob.job_fixed_damage
+                            ? target.mob.job_fixed_damage_value
+                            : max_damage;
+  std::ranges::fill(bounds, bound);
+  const wz::MobTemplate* mob_template =
+      wz::MobInfo::Get().GetMobTemplate(target.mob.template_id);
+  if (mob_template == nullptr || bounds.empty()) {
+    return;
+  }
+  AttackPostStep step;
+  step.fixed_damage = GetMobFixedDamage(*mob_template, target.mob.max_hp);
+  step.vulnerable = IsVulnerableTo(*mob_template, input.summoned_skill_id);
+  std::ranges::fill(bounds,
+                    std::max<int64_t>(bound, GetForcedAttackLine(step)));
+  // 0xD580C2 upgrades line 0 alone
+  const wz::ItemInfo& items = wz::ItemInfo::Get();
+  const std::optional<uint8_t> group =
+      items.FindDamageByEquipUpgrade(target.mob.template_id);
+  if (!group) {
+    return;
+  }
+  step.equip_upgrade = items.damage_by_equip_upgrades()[*group].attack;
+  if (input.equip_upgrade != nullptr) {
+    step.equip_upgrade_count = input.equip_upgrade->Find(*group);
+  }
+  bounds[0] = std::max<int64_t>(bound, GetForcedAttackLine(step));
 }
 
 void SummonedDamageReplay::Seed(const std::array<uint32_t, 3>& seeds) {

@@ -10,14 +10,17 @@
 #include <string_view>
 
 #include "game/character/character_data.h"
+#include "game/combat/attack_post_step.h"
 #include "game/combat/calc_damage.h"
 #include "game/combat/calc_damage_mob.h"
 #include "game/combat/combat.h"
 #include "game/combat/damage_branch.h"
+#include "game/combat/set_damaged.h"
 #include "game/constants/combat_constants.h"
 #include "game/mob/mob.h"
 #include "game/skill/skill_event.h"
 #include "game/stat/basic_stat.h"
+#include "game/stat/real_equip.h"
 #include "game/stat/secondary_stat.h"
 #include "game/stat/temporary_stat.h"
 #include "wz/skill_info.h"
@@ -59,6 +62,8 @@ struct ReplayTarget {
   int32_t freeze_count = 0;
   // CMob +2124, which the attack's target byte must equal
   uint8_t calc_damage_stat_index = 0;
+  // The MP the attacker's CMob holds (sub_148AC50), nullopt when not known
+  std::optional<int32_t> client_mp;
   // Why no attack on this mob is replayed, kExact when one may be
   CalcDamageSupport support = CalcDamageSupport::kExact;
 
@@ -117,6 +122,14 @@ struct AttackReplayInput {
   MDamageInput magic_input;
   // The attacker's BasicStat, for the set OptionToMob table (+204)
   const stat::BasicStat* basic = nullptr;
+  // CharacterData +3527, which sub_95C9F0 reads, none when null
+  const stat::EquipUpgradeCounts* equip_upgrade = nullptr;
+  // Set when Mana Burn appended the last line, so the formula wrote one less
+  std::optional<ManaBurn> mana_burn = std::nullopt;
+  // The lines and targets the sender gives for the server's state
+  AttackCount count = {};
+  // CUserLocal +0xBC38, which the melee sender's a5 reads
+  int32_t final_attack_source_skill = 0;
   // Why no target of this attack is replayed, kExact when they may be
   CalcDamageSupport support = CalcDamageSupport::kExact;
   // The other states the client may have computed the attack in, in order
@@ -195,6 +208,8 @@ struct ReplaySession {
   int32_t star_force_class = CalcDamageAttack::kMaxStarForceClass;
   // CharacterData +3367 .. +3523 of the attacker, none when null
   const stat::AdditionalItemEffect* additional = nullptr;
+  // CUserLocal +0xBC38: the source skill of the last LP 672, 0 since SetField
+  int32_t final_attack_source_skill = 0;
 };
 // The CalcDamageAttack one sender passes for an attack packet
 [[nodiscard]] CalcDamageAttack MakeCalcDamageAttack(
@@ -203,21 +218,32 @@ struct ReplaySession {
     const AttackRequest& request, const wz::SkillEntry* skill,
     CalcDamageCallSite site, const ReplaySession& session);
 
+// CAvatar +0x730 0x576FE0: the weapon's attack, or a katara's beside a dagger
+[[nodiscard]] int32_t GetAttackActionType(
+    const character::CharacterData& character);
+// What the senders read to count one attack's lines and targets
+[[nodiscard]] AttackCountInput MakeAttackCountInput(
+    const character::CharacterData& character, const stat::BasicStat& basic,
+    const stat::PassiveSkillData& psd, const stat::TemporaryStats& temporary,
+    const CalcDamageSkillSource& skills, const AttackRequest& request,
+    const wz::SkillEntry* skill, int32_t skill_level, int32_t field_type);
+
 // Every input of one attack, the user and attack parts included
 [[nodiscard]] AttackReplayInput MakeAttackReplayInput(
     const ReplaySession& session, const character::CharacterData& character,
     const stat::BasicStat& basic, const stat::SecondaryStat& secondary,
     const stat::PassiveSkillData& psd, const stat::TemporaryStats& temporary,
     const CalcDamageSkillSource& skills, const AttackRequest& request,
-    const wz::SkillEntry* skill);
+    const wz::SkillEntry* skill, const AttackCount& count);
 
 // The CalcDamageMob of a live mob, its statuses written to storage
 [[nodiscard]] CalcDamageMob MakeLiveCalcDamageMob(
     const mob::Mob& mob, std::span<CalcDamageMobStatus> storage);
 // Fills target in place for the packet target index, whose mob is mob,
-// against an attacker of job
+// against the attacker attacker_id of job
 void FillReplayTarget(ReplayTarget& target, size_t index, const mob::Mob& mob,
-                      const stat::TemporaryStats& temporary, int32_t job);
+                      const stat::TemporaryStats& temporary, int32_t job,
+                      uint32_t attacker_id);
 // The mob and MDamageInput one target passes, from the attack's base input
 // and the attacker's BasicStat (none when null)
 void MakeReplayTargetInputs(const ReplayTarget& target,
@@ -238,6 +264,16 @@ void ReplayTargetLines(const AttackReplayInput& input,
                        const CalcDamageRandoms& randoms,
                        const ReplayTarget& target, DamageBranchState& state,
                        CalcDamageLines& out);
+// TryDoingMeleeAttack 0x14E54A2: the nAttackCount one target passes
+[[nodiscard]] int32_t GetTargetAttackCount(const AttackReplayInput& input,
+                                           bool boss);
+// What the attack's sender does to one target's lines after the formula
+[[nodiscard]] AttackPostStep MakeAttackPostStep(const AttackReplayInput& input,
+                                                const ReplayTarget& target);
+// The most each unmatched line of target deals: the bound or a post step's
+void GetFallbackLineBounds(const AttackReplayInput& input,
+                           const ReplayTarget& target, int64_t max_damage,
+                           std::span<int64_t, kMaxAttackHits> bounds);
 
 enum class ReplayVerdict : uint8_t {
   // No listed target was one the port computes
@@ -419,7 +455,7 @@ enum class HitReplayVerdict : uint8_t {
   kNotReplayed,
   // The client took the formula's damage, or both sides missed
   kMatched,
-  // Less than the formula's: a SetDamaged cut the server does not port
+  // Less than every SetDamaged outcome: a cut the server does not port
   kReduced,
   // More than the formula's at every +0x104 position the search tried
   kMismatched,
@@ -438,6 +474,9 @@ struct MobHitInput {
   MobHitUser user;
   // The live mob's MobStat, or its template's when the mob is gone
   MobHitMob mob;
+  // What CUserLocal::SetDamaged 0x150A9F0 reads after the MvP call
+  SetDamagedUser set_damaged;
+  SetDamagedMob set_damaged_mob;
 };
 
 // The MobHitInput of a live user for one CP 111. skills must outlive it
@@ -458,8 +497,14 @@ struct MobHitInput {
 // What the replay made of one CP 111
 struct HitReplay {
   HitReplayVerdict verdict = HitReplayVerdict::kNotReplayed;
-  // The formula's damage after Meso Guard, 0 for a miss
+  // The highest CP 111 damage SetDamaged allows, 0 for a miss
   int32_t expected = 0;
+  // Why the SetDamaged steps were not computed, kExact when they were
+  SetDamagedSupport set_damaged_support = SetDamagedSupport::kExact;
+  // The HP Meso Guard keeps off the user (GetMesoGuardReduce)
+  int32_t meso_guard_reduce = 0;
+  // The HP, MP and mesos the hit takes, from the matched outcome's v214
+  std::optional<MobHitLoss> loss;
   bool missed = false;
   // +0x40 randoms skipped before the hit's rand
   size_t skipped_hit_randoms = 0;

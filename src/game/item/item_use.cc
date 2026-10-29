@@ -87,12 +87,18 @@ constexpr auto kItemBuffKeys = std::to_array<ItemBuffKey>({
     {.key = ItemSpecInt::kIndieBdr, .stat = Cts::kIndieBDR},
     {.key = ItemSpecInt::kIndieStatR, .stat = Cts::kIndieStatR},
     {.key = ItemSpecInt::kIndieIgnoreMobpdpR, .stat = Cts::kIndieIgnoreMobpdpR},
+    // BasicStat::SetFrom adds IndieMHPR n as a max HP percent
+    {.key = ItemSpecInt::kMhpR, .stat = Cts::kIndieMHPR},
+    {.key = ItemSpecInt::kMmpR, .stat = Cts::kIndieMMPR},
+    // BasicStat::SetFrom adds IncMaxHP n flat. No Skill.wz key sets it
+    {.key = ItemSpecInt::kImhp, .stat = Cts::kIncMaxHP},
+    {.key = ItemSpecInt::kImmp, .stat = Cts::kIncMaxMP},
     // sub_14CF8F0 0x14D0A7A copies 45 n to the all-skill bonus +2142
     {.key = ItemSpecInt::kIndieAllSkill, .stat = Cts::kIndieAllSkill},
     // CUser::OnTemporaryStatChanged draws n as the Morph.wz id
     {.key = ItemSpecInt::kMorph, .stat = Cts::kMorph},
     // MDamageForPvM 0xD35B92 reads member 0x1704 (162) as the size percent
-    {.key = ItemSpecInt::kInflation, .stat = Cts::kUnknown162},
+    {.key = ItemSpecInt::kInflation, .stat = Cts::kInflation},
     // Item-only CTS of that name. The client only shows the rate stats
     {.key = ItemSpecInt::kMesoupbyitem,
      .stat = Cts::kMesoUpByItem,
@@ -150,6 +156,11 @@ const ItemBuffKey* FindItemBuffKey(const ItemSpecInt key) {
   const auto* const found =
       std::ranges::find(kItemBuffKeys, key, &ItemBuffKey::key);
   return found != kItemBuffKeys.end() ? &*found : nullptr;
+}
+
+// CalcBuffDefenseAttr 0x14884F0 compares the letter with I, F, L and S
+bool IsDefenseAttLetter(const std::string_view value) {
+  return value.size() == 1 && std::string_view("IFLS").contains(value.front());
 }
 
 // spec/con type: 0 is a field range (sMap, eMap)
@@ -262,6 +273,16 @@ StatChangeEffect ReadStatChangeEffect(const wz::ItemTemplate& item,
       case ItemSpecInt::kItemRange:
       case ItemSpecInt::kRechargeDrop:
       case ItemSpecInt::kRechargeDropTime:
+      // Constant over every tier of a Mu Lung Dojo item, so not the stat
+      case ItemSpecInt::kPadRate:
+      case ItemSpecInt::kMadRate:
+      case ItemSpecInt::kPddRate:
+      case ItemSpecInt::kMddRate:
+      case ItemSpecInt::kAccRate:
+      case ItemSpecInt::kEvaRate:
+      case ItemSpecInt::kSpeedRate:
+      case ItemSpecInt::kMhpRRate:
+      case ItemSpecInt::kMmpRRate:
         break;
       default:
         if (value != 0) {
@@ -281,6 +302,13 @@ StatChangeEffect ReadStatChangeEffect(const wz::ItemTemplate& item,
         }
         break;
       case wz::ItemSpecString::kDefenseAtt:
+        if (IsDefenseAttLetter(value) && prob > 0) {
+          AddBuffStat(effect, Cts::kDefenseAtt, prob, on_unmapped);
+          effect.buff.defense_att = static_cast<uint8_t>(value.front());
+        } else {
+          on_unmapped(SpecStringName(field));
+        }
+        break;
       case wz::ItemSpecString::kDefenseState:
       case wz::ItemSpecString::kScreenMsg:
         on_unmapped(SpecStringName(field));

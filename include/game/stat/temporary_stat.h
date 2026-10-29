@@ -222,11 +222,18 @@ void EncodeTemporaryStatResetTrailer(net::OutPacket& packet,
     int32_t reason, uint32_t mob_id, uint32_t character_id,
     TemporaryStatClock::time_point now);
 
+// A percent added to the duration of one reason's entries as they are set
+struct DurationRate {
+  int32_t reason = 0;
+  int32_t percent = 0;
+};
+
 // The temporary stats of one character, set by buffs
 class TemporaryStats {
  public:
   // Replaces each stat, an indie stat other than 45 by reason
-  CharacterTemporaryStatFlag Set(std::span<const TemporaryStatEntry> entries);
+  CharacterTemporaryStatFlag Set(std::span<const TemporaryStatEntry> entries,
+                                 DurationRate rate = {});
   [[nodiscard]] CharacterTemporaryStatFlag ResetByReason(int32_t reason);
   [[nodiscard]] CharacterTemporaryStatFlag ResetExpired(
       TemporaryStatClock::time_point now);
@@ -265,6 +272,9 @@ class TemporaryStats {
     return stop_force_atom_;
   }
   void SetStopForceAtom(const StopForceAtom& atom) { stop_force_atom_ = atom; }
+  // CalcBuffDefenseAttr 0x14884F0 letter (I, F, L, S). Erasing 104 clears it
+  [[nodiscard]] uint8_t defense_att() const { return defense_att_; }
+  void SetDefenseAtt(const uint8_t letter) { defense_att_ = letter; }
 
   // One part of SecondaryStat::DecodeForLocal 0x446BB0 for the stats in flag
   void EncodeForLocal(net::OutPacket& packet,
@@ -295,6 +305,7 @@ class TemporaryStats {
   MobZoneStateSet mob_zone_state_;
   DiceInfo dice_info_;
   StopForceAtom stop_force_atom_;
+  uint8_t defense_att_ = 0;
 };
 
 }  // namespace lonems::game::stat

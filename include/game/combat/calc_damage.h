@@ -297,7 +297,7 @@ struct CalcDamageMob {
   // AddBuffStat PDR / MDR (MobStat +1100 / +1104)
   int32_t add_buff_pdr = 0;
   int32_t add_buff_mdr = 0;
-  // MobStat +696, which sub_D03CB0 treats like PImmune with no roll
+  // MobStat +696, Mob.wz PImmune (sub_D0FD10): sub_D03CB0 needs no roll
   bool unknown_immune_696 = false;
   CalcDamageOwnedElement owned_element;
   // MobStat +908 percent taken off the damage while +912 is set
@@ -404,6 +404,16 @@ enum class CalcDamageSupport : uint8_t {
   kSummonedAttack,
   // A Beast Tamer passive gated by the animal mode, whose writer is not traced
   kBeastTamerMode,
+  // Mana Burn's line on a mob whose MP the attacker's CMob holds is not known
+  kManaBurnMobMp,
+  // A CP 108 body attack, whose virtualized sender 0x151B580 draws untraced
+  kBodyAttack,
+  // A Zero tag assist, which CUserZeroSub computes as the other form
+  kZeroTagAssist,
+  // Soul Bomb or Soul Shear, started by packets the server never sends
+  kServerTriggeredAttack,
+  // The hit count is none the sender gives for the server's state
+  kLineCount,
 };
 [[nodiscard]] std::string_view CalcDamageSupportName(CalcDamageSupport support);
 

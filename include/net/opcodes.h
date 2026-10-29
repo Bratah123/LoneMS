@@ -124,6 +124,8 @@ enum class Client : int32_t {
   kUserShootAttack = 106,
   // sub_1511F20 0x1511F20
   kUserMagicAttack = 107,
+  // CUserLocal::TryDoingBodyAttack 0x151B580 (virtualized, KMST CP 182)
+  kUserBodyAttack = 108,
   // CUserLocal::TryDoingAreaDot 0x15420C0
   kUserAreaDotAttack = 109,
   // CUserLocal::TryDoingSmoothingMovingShootAttackPrepare 0x14C7A10

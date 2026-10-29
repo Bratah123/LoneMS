@@ -65,7 +65,7 @@ class InventoryChange {
   }
   [[nodiscard]] bool empty() const { return count_ == 0; }
   [[nodiscard]] size_t new_item_count() const { return new_item_count_; }
-  // An equipped slot changed, so LP 42 ends with the extra byte
+  // An equipped item moved or went, so LP 42 ends with the extra byte
   [[nodiscard]] bool touches_equipped() const { return touches_equipped_; }
 
   [[nodiscard]] bool Push(const InventoryOperation& operation);

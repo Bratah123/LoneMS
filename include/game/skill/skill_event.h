@@ -145,7 +145,8 @@ inline constexpr size_t kDragonFuryValue = 0;
 [[nodiscard]] int32_t GetDragonFury(const SkillValues& values);
 
 // sub_1710B90: the Beast Tamer mode at CWvsContext+0x483C, no writer traced
-inline constexpr SkillId kBeastTamerModeSkill = SkillId::kBeastTamerJrModeCancel;
+inline constexpr SkillId kBeastTamerModeSkill =
+    SkillId::kBeastTamerJrModeCancel;
 inline constexpr size_t kBeastTamerModeValue = 0;
 [[nodiscard]] int32_t GetBeastTamerMode(const SkillValues& values);
 

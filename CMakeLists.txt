@@ -128,6 +128,7 @@ add_library(lonems_core OBJECT
     src/game/character/new_character.cc
     src/game/chat/chat.cc
     src/game/combat/attack_handler.cc
+    src/game/combat/attack_post_step.cc
     src/game/combat/calc_damage.cc
     src/game/combat/calc_damage_magic.cc
     src/game/combat/calc_damage_max.cc
@@ -136,6 +137,7 @@ add_library(lonems_core OBJECT
     src/game/combat/calc_damage_summon.cc
     src/game/combat/damage_branch.cc
     src/game/combat/damage_replay.cc
+    src/game/combat/set_damaged.cc
     src/game/combat/summoned_damage_replay.cc
     src/game/combat/combat.cc
     src/game/event/event_list.cc
@@ -154,6 +156,7 @@ add_library(lonems_core OBJECT
     src/game/field/pool/user_pool.cc
     src/game/field/quick_move.cc
     src/game/item/item.cc
+    src/game/item/item_growth.cc
     src/game/item/item_slot.cc
     src/game/item/item_use.cc
     src/game/mob/mob.cc
@@ -347,6 +350,7 @@ target_compile_definitions(lonems_core PRIVATE
     LONEMS_LOG_DIR="${CMAKE_SOURCE_DIR}/logs"
 )
 # CalcDamage matches the client's x87 doubles only without fused multiply-adds
+set_source_files_properties(src/game/combat/attack_post_step.cc PROPERTIES COMPILE_OPTIONS -ffp-contract=off)
 set_source_files_properties(src/game/combat/calc_damage.cc PROPERTIES COMPILE_OPTIONS -ffp-contract=off)
 set_source_files_properties(src/game/combat/calc_damage_magic.cc PROPERTIES COMPILE_OPTIONS -ffp-contract=off)
 set_source_files_properties(src/game/combat/calc_damage_max.cc PROPERTIES COMPILE_OPTIONS -ffp-contract=off)
@@ -513,6 +517,11 @@ if (LONEMS_BUILD_E2E AND EXISTS "${CMAKE_SOURCE_DIR}/e2e/handshake_e2e.cc")
         add_executable(LoneMSDarkKnightE2E e2e/dark_knight_e2e.cc)
         target_link_libraries(LoneMSDarkKnightE2E PRIVATE lonems_core)
         target_compile_definitions(LoneMSDarkKnightE2E PRIVATE LONEMS_SCHEMA_FILE="${CMAKE_SOURCE_DIR}/sql/lonems.sql")
+    endif ()
+    if (EXISTS "${CMAKE_SOURCE_DIR}/e2e/attack_layout_e2e.cc")
+        add_executable(LoneMSAttackLayoutE2E e2e/attack_layout_e2e.cc)
+        target_link_libraries(LoneMSAttackLayoutE2E PRIVATE lonems_core)
+        target_compile_definitions(LoneMSAttackLayoutE2E PRIVATE LONEMS_SCHEMA_FILE="${CMAKE_SOURCE_DIR}/sql/lonems.sql")
     endif ()
     if (EXISTS "${CMAKE_SOURCE_DIR}/e2e/calc_damage_corpus_e2e.cc")
         add_executable(LoneMSCalcDamageCorpusE2E e2e/calc_damage_corpus_e2e.cc)

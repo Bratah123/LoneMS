@@ -1,0 +1,843 @@
+#include "game/combat/attack_post_step.h"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <span>
+
+#include "game/character/job.h"
+#include "game/combat/calc_damage.h"
+#include "game/combat/calc_damage_pvm.h"
+#include "game/combat/combat.h"
+#include "game/skill/skill_id.h"
+#include "game/stat/temporary_stat.h"
+#include "util/numeric.h"
+#include "wz/item_info.h"
+#include "wz/mob_info.h"
+#include "wz/skill_info.h"
+
+namespace lonems::game::combat {
+
+namespace {
+
+using skill::SkillId;
+
+// dbl_1E023A0: the share of the damage each target index keeps under a5
+constexpr std::array<double, 16> kDecRateByTarget = {
+    0.666667, 0.222222, 0.074074, 0.024691, 0.00823, 0.002743,
+    0.000914, 0.000305, 0.000102, 3.3e-05,  1.1e-05, 4e-06,
+    1e-06,    0.0,      0.0,      1.0};
+// dbl_1E02508: the piercing skills gain 20% per target passed
+constexpr std::array<double, 16> kPierceRateByTarget = {
+    1.0,      1.2,       1.44,       1.728,       2.0736,       2.48832,
+    2.985984, 3.5831808, 4.29981696, 5.159780352, 6.1917364224, 0.0,
+    0.0,      0.0,       0.0,        1.0};
+
+// The melee final attacks pass AdjustDamageDecRate a5 0 (0x14E5AA2)
+constexpr std::array kNoDecRateByTargetSkills = {
+    SkillId::kFighterFinalAttack, SkillId::kHeroAdvancedFinalAttack,
+    SkillId::kMichael2FinalAttack, SkillId::kMichael4AdvancedFinalAttack};
+
+// sub_C6E930: SKILLENTRY +20 of the skills a5 scales by target
+constexpr int32_t kDecRateByTargetSkillType = 3;
+
+// dbl_1AC79A8: the attacker's level counts a tenth in the basic attack share
+constexpr double kShareLevelDivisor = 10.0;
+// dbl_1AC81E0: the percent each extra target adds to the share
+constexpr double kSharePerTarget = 20.0;
+
+// sub_95C9F0 reads a DamageByEquipUpgrade formula only of this type
+constexpr int32_t kEquipUpgradeLinearFormula = 1;
+// sub_95C9F0 replaces only a line above 0, so any such line stands for all
+constexpr int32_t kAnyPositiveLine = 1;
+
+// is_fire_magic_skill 0x1486B30
+constexpr std::array kFireMagicSkills = {
+    SkillId::kWizardFirePoisonFlameOrb,
+    SkillId::kMageFirePoisonExplosion,
+    SkillId::kArchmageFirePoisonMeteorShower13,
+    SkillId::kArchmageFirePoisonParalyze,
+    SkillId::kArchmageFirePoisonMeteorShower1007,
+    SkillId::kArchmageFirePoisonFlameHaze,
+};
+
+// TryDoingMeleeAttack 0x14E01E7: the LP 672 sources that keep a5 on
+constexpr std::array kDecRateByTargetSources = {SkillId::kHeroRagingBlow1008,
+                                                SkillId::kHeroRagingBlow17};
+
+// No sender line count passes 15
+constexpr int32_t kMaxLines = static_cast<int32_t>(kMaxAttackHits);
+// CUserLocal +0x7DC whose basic attack sends two lines (0x14E499B)
+constexpr int32_t kDoubleStabAttackActionType = 10;
+constexpr int32_t kDoubleStabLines = 2;
+// The field type where neither sender copies for Shadow Partner (0x14E0270)
+constexpr int32_t kNoShadowPartnerFieldType = 32;
+// Shadow Partner, Larkness and the mech shots send each line twice
+constexpr int32_t kDoubledCopies = 2;
+// TryDoingMeleeAttack 0x14E2904: an Aran polearm basic attack's targets
+constexpr int32_t kAranBasicAttackLevelStep = 20;
+constexpr int32_t kAranBasicAttackTargets = 2;
+
+// is_weapon_charge_skill 0xC696C0
+constexpr std::array kWeaponChargeSkills = {
+    SkillId::kPageFlameCharge, SkillId::kPageBlizzardCharge,
+    SkillId::kKnightLightningCharge, SkillId::kPaladinDivineCharge};
+// is_reflect_bomb_skill 0xC6B1D0
+constexpr std::array kReflectBombSkills = {
+    SkillId::kDAvenger2BatSwarm, SkillId::kKaiser3WingBeat1100,
+    SkillId::kKaiser3WingBeatTransfiguration, SkillId::kKaiser3WingBeat1113,
+    SkillId::kKaiser3WingBeat1218};
+// is_Trinity_skill 0x4A19E0
+constexpr std::array kTrinitySkills = {SkillId::kABurster4Trinity2Hits,
+                                       SkillId::kABurster4Trinity3Hits,
+                                       SkillId::kABurster4Trinity};
+// sub_C6D310, sub_C691A0 and sub_C71FA0, which sub_CD7A90 denies incAttackCount
+constexpr std::array kNoIncAttackCountSkills = {
+    SkillId::kHunterFinalAttackBow,
+    SkillId::kBowMasterAdvancedFinalAttack,
+    SkillId::kCrossbowmanFinalAttackCrossbow,
+    SkillId::kMercedes2FinalAttackDualBowguns,
+    SkillId::kMercedes4AdvancedFinalAttack,
+    SkillId::kWildHunter2FinalAttack,
+    SkillId::kWildHunter4AdvancedFinalAttack,
+    SkillId::kCrossbowMasterSnipe,
+    SkillId::kCaptainBrainScrambler,
+    SkillId::kMercedes3AerialBarrage,
+    SkillId::kKaiser4DragonBarrage,
+    SkillId::kKaiser4DragonBarrageTransfiguration,
+    SkillId::kZero4AdvancedEarthBreak,
+    SkillId::kZero4AdvancedStormBreak,
+    SkillId::kWizardFirePoisonIgnite,
+    SkillId::kWizardThunderColdChillingStep,
+    SkillId::kPhantom4RoseCarteFinale,
+    SkillId::kPhantom4CarteRoseFinale,
+    SkillId::kWildHunter3HuntingAssistantUnit,
+    SkillId::kWildHunter4DrillSalvo,
+    SkillId::kMechanic4DistortionBomb,
+    SkillId::kKaiser4InfernoBreathTile,
+    SkillId::kKaiser4InfernoBreath1105,
+    SkillId::kKaiser4InfernoBreath1222,
+    SkillId::kZero4MegaGroundbreakerElectricField,
+    SkillId::kZero4SevereStormBreakShockField,
+    SkillId::kBeastTamerMajesticTrumpet,
+    SkillId::kBeastTamer2ThunderTrail,
+    // sub_CD7A90 0xCD7AD9 also checks these three ids
+    SkillId::kBMage3DarkShock20,
+    SkillId::kWildHunterAnotherBite,
+    SkillId::kMechanic4ApSalvoPlus1019,
+};
+
+struct HyperSkill {
+  SkillId skill;
+  SkillId hyper;
+};
+// CSkillInfo::GetAdvancedAttackCountHyperSkill 0xC6CDD0, emulated on every id
+constexpr std::array kAttackCountHyperSkills = {
+    HyperSkill{.skill = SkillId::kHeroRagingBlow17,
+               .hyper = SkillId::kHeroRagingBlowExtraStrike},
+    HyperSkill{.skill = SkillId::kHeroRagingBlow1008,
+               .hyper = SkillId::kHeroRagingBlowExtraStrike},
+    HyperSkill{.skill = SkillId::kPaladinBlast,
+               .hyper = SkillId::kPaladinBlastExtraStrike},
+    HyperSkill{.skill = SkillId::kPaladinHeavenHammer,
+               .hyper = SkillId::kPaladinHeavenHammerExtraStrike},
+    HyperSkill{.skill = SkillId::kArchmageFirePoisonMystEruption,
+               .hyper = SkillId::kArchmageFirePoisonMistEruptionExtraStrike},
+    HyperSkill{.skill = SkillId::kArchmageFirePoisonParalyze,
+               .hyper = SkillId::kArchmageFirePoisonParalyzeExtraStrike},
+    HyperSkill{.skill = SkillId::kArchmageThunderColdChainLightning,
+               .hyper = SkillId::kArchmageThunderColdChainLightningExtraStrike},
+    HyperSkill{.skill = SkillId::kBowMasterArrowStream,
+               .hyper = SkillId::kBowMasterArrowStreamExtraStrike},
+    HyperSkill{.skill = SkillId::kBowMasterHurricane1020,
+               .hyper = SkillId::kBowMasterHurricaneSplitAttack},
+    HyperSkill{.skill = SkillId::kCrossbowMasterPiercingArrow,
+               .hyper = SkillId::kCrossbowMasterPiercingArrowExtraStrike},
+    HyperSkill{.skill = SkillId::kShadowerBoomerangStab,
+               .hyper = SkillId::kShadowerBoomerangStabExtraStrike},
+    HyperSkill{.skill = SkillId::kDual4BloodyStorm,
+               .hyper = SkillId::kDual5BloodyStormExtraStrike},
+    HyperSkill{.skill = SkillId::kDual5PhantomBlow,
+               .hyper = SkillId::kDual5PhantomBlowExtraStrike},
+    HyperSkill{.skill = SkillId::kViperOctopunch,
+               .hyper = SkillId::kViperOctopunchExtraStrike},
+    HyperSkill{.skill = SkillId::kViperBuccaneerBlast,
+               .hyper = SkillId::kViperBuccaneerBlastExtraStrike},
+    HyperSkill{.skill = SkillId::kViperDoubleBlast,
+               .hyper = SkillId::kViperBuccaneerBlastExtraStrike},
+    HyperSkill{.skill = SkillId::kViperOctopunchOutrage,
+               .hyper = SkillId::kViperOctopunchExtraStrike},
+    HyperSkill{.skill = SkillId::kCaptainBrainScrambler,
+               .hyper = SkillId::kCaptainBrainScramblerExtraStrike},
+    HyperSkill{.skill = SkillId::kUnknownCannonShooter4Skill11,
+               .hyper = SkillId::kCannonShooter4MonkeyMilitiaSplitter},
+    HyperSkill{.skill = SkillId::kCannonShooter4CannonBazooka,
+               .hyper = SkillId::kCannonShooter4CannonBazookaExtraStrike},
+    HyperSkill{.skill = SkillId::kCannonShooter4MonkeyMilitia,
+               .hyper = SkillId::kCannonShooter4MonkeyMilitiaSplitter},
+    HyperSkill{.skill = SkillId::kJett4BackupBeatdown,
+               .hyper = SkillId::kJett4BackupBeatdownExtraStrike},
+    HyperSkill{.skill = SkillId::kJett4PlanetBuster,
+               .hyper = SkillId::kJett4PlanetBusterExtraStrike},
+    HyperSkill{.skill = SkillId::kSoulFighter4CrescentDivide,
+               .hyper = SkillId::kSoulFighter4DivideAndPierceExtraStrike},
+    HyperSkill{.skill = SkillId::kSoulFighter4SolarPierce,
+               .hyper = SkillId::kSoulFighter4DivideAndPierceExtraStrike},
+    HyperSkill{.skill = SkillId::kFlameWizardOrbitalFlame26,
+               .hyper = SkillId::kFlameWizard4OrbitalFlameSplitAttack},
+    HyperSkill{.skill = SkillId::kUnknownFlameWizard2Skill28,
+               .hyper = SkillId::kFlameWizard4OrbitalFlameSplitAttack},
+    HyperSkill{.skill = SkillId::kUnknownFlameWizard3Skill28,
+               .hyper = SkillId::kFlameWizard4OrbitalFlameSplitAttack},
+    HyperSkill{.skill = SkillId::kFlameWizard4FinalOrbitalFlame10,
+               .hyper = SkillId::kFlameWizard4OrbitalFlameSplitAttack},
+    HyperSkill{.skill = SkillId::kFlameWizard4BlazingExtinction11,
+               .hyper = SkillId::kFlameWizard4BlazingExtinctionAddAttack},
+    HyperSkill{.skill = SkillId::kWindBreaker4SpiralingVortex1002,
+               .hyper = SkillId::kWindBreaker4SpiralingVortexExtraStrike},
+    HyperSkill{.skill = SkillId::kNightWalker4QuintupleStar1002,
+               .hyper = SkillId::kNightWalker4QuintupleStarCriticalChance},
+    HyperSkill{.skill = SkillId::kStriker3Gale,
+               .hyper = SkillId::kStriker4GaleExtraStrike},
+    HyperSkill{.skill = SkillId::kStriker4Typhoon,
+               .hyper = SkillId::kStriker4GaleExtraStrike},
+    HyperSkill{.skill = SkillId::kStriker4Thunderbolt,
+               .hyper = SkillId::kStriker4ThunderboltExtraStrike},
+    HyperSkill{.skill = SkillId::kAran4FinalBlow5,
+               .hyper = SkillId::kAran4FinalBlowBonus},
+    HyperSkill{.skill = SkillId::kAran4ComboTempest,
+               .hyper = SkillId::kAran4ComboTempestBonus},
+    HyperSkill{.skill = SkillId::kAran4FinalBlow1013,
+               .hyper = SkillId::kAran4FinalBlowBonus},
+    HyperSkill{.skill = SkillId::kEvan10DarkFog,
+               .hyper = SkillId::kEvan9DarkFogDamageSplit},
+    HyperSkill{.skill = SkillId::kHidden4SpiritClaw,
+               .hyper = SkillId::kHidden4SpiritClawExtraStrike},
+    HyperSkill{.skill = SkillId::kDSlayer3CarrionBreath,
+               .hyper = SkillId::kDSlayer4CarrionBreathExtraStrike},
+    HyperSkill{.skill = SkillId::kDSlayer4DemonImpact,
+               .hyper = SkillId::kDSlayer4DemonImpactExtraStrike},
+    HyperSkill{.skill = SkillId::kMechanic4ApSalvoPlus1016,
+               .hyper = SkillId::kMechanic4ApSalvoPlusExtraStrike},
+    HyperSkill{.skill = SkillId::kHayato4Shinsoku,
+               .hyper = SkillId::kHayato4ShinsokuExtraStrike},
+    HyperSkill{.skill = SkillId::kHayato4HitokiriStrike,
+               .hyper = SkillId::kHayato4HitokiriStrikeExtraStrike},
+    HyperSkill{.skill = SkillId::kHayato4FalconDive,
+               .hyper = SkillId::kHayato4FalconDiveExtraStrike},
+    HyperSkill{.skill = SkillId::kKanna4VanquisherCharm,
+               .hyper = SkillId::kKanna4VanquisherCharmExtraStrike},
+    HyperSkill{.skill = SkillId::kMichael4FourPointAssault,
+               .hyper = SkillId::kMichael4FourPointAssaultExtraStrike},
+    HyperSkill{.skill = SkillId::kMichael4RadiantBlast,
+               .hyper = SkillId::kMichael4RadiantBlastExtraStrike},
+    HyperSkill{.skill = SkillId::kKaiser4GigasWave,
+               .hyper = SkillId::kKaiser4GigasWaveBonusAttack},
+    HyperSkill{.skill = SkillId::kKaiser4GigasWaveTransfiguration,
+               .hyper = SkillId::kKaiser4GigasWaveBonusAttack},
+    HyperSkill{.skill = SkillId::kABurster4Trinity2Hits,
+               .hyper = SkillId::kABurster4TrinityExtraStrike},
+    HyperSkill{.skill = SkillId::kABurster4Trinity3Hits,
+               .hyper = SkillId::kABurster4TrinityExtraStrike},
+    HyperSkill{.skill = SkillId::kABurster4Trinity,
+               .hyper = SkillId::kABurster4TrinityExtraStrike},
+    HyperSkill{.skill = SkillId::kBeastTamer2ThreePointPounce,
+               .hyper = SkillId::kBeastTamer4ThreePointPounceExtraStrike},
+    HyperSkill{.skill = SkillId::kBeastTamer3BabyBombers,
+               .hyper = SkillId::kBeastTamer4FormationAttackSpread},
+    HyperSkill{.skill = SkillId::kBeastTamer4FriendLauncher,
+               .hyper = SkillId::kBeastTamer4FriendLauncherSpread},
+    HyperSkill{.skill = SkillId::kBeastTamer4FriendLauncher2,
+               .hyper = SkillId::kBeastTamer4FriendLauncherSpread},
+    HyperSkill{.skill = SkillId::kBeastTamer4FriendLauncher3,
+               .hyper = SkillId::kBeastTamer4FriendLauncherSpread},
+    HyperSkill{.skill = SkillId::kBeastTamer4FriendLauncher4,
+               .hyper = SkillId::kBeastTamer4FriendLauncherSpread},
+};
+// CSkillInfo::GetAdvancedBulletCountHyperSkill 0xC6CDA0
+constexpr std::array kBulletCountHyperSkills = {
+    HyperSkill{.skill = SkillId::kNightLordQuadStar,
+               .hyper = SkillId::kNightLordQuadStarExtraStrike},
+    HyperSkill{.skill = SkillId::kCannonShooter4CannonBarrage,
+               .hyper = SkillId::kCannonShooter4CannonBarrageExtraStrike},
+};
+
+// TryDoingMeleeAttack 0x14E4E5D: the blows ShieldAttack adds lines to
+constexpr std::array kShieldAttackSkills = {
+    SkillId::kBMageTripleBlow, SkillId::kBMage2QuadBlow,
+    SkillId::kBMage3QuintupleBlow, SkillId::kBMage4FinishingBlow};
+// BuckShot cast by these takes Master of the Sword's x (0x14E4D2C)
+constexpr std::array kMasterOfTheSwordBuckShots = {
+    SkillId::kSoulFighter2FallingMoon,
+    SkillId::kSoulFighter4EquinoxCycleFallingMoon};
+// TryDoingShootAttack 0x14F2838: no Shadow Partner copy for these
+constexpr std::array kNoShadowPartnerShootSkills = {
+    SkillId::kNightWalker2Vampire, SkillId::kNoviceEckhartVampire};
+// TryDoingShootAttack 0x14F6074: the mech shots always send two copies
+constexpr std::array kDoubledShootSkills = {SkillId::kMechanicHumanoidMech,
+                                            SkillId::kMechanic3TankMech};
+
+template <size_t N>
+bool HasSkill(const std::array<SkillId, N>& ids, const int32_t skill_id) {
+  return std::ranges::any_of(
+      ids, [skill_id](const SkillId id) { return IsSkill(skill_id, id); });
+}
+
+template <size_t N>
+const HyperSkill* FindHyperSkill(const std::array<HyperSkill, N>& table,
+                                 const int32_t skill_id) {
+  const auto found =
+      std::ranges::find_if(table, [skill_id](const HyperSkill& hyper) {
+        return IsSkill(skill_id, hyper.skill);
+      });
+  return found == table.end() ? nullptr : &*found;
+}
+
+// The learned level data of a skill, level 0 when not learned
+LearnedSkill GetSkill(const CalcDamageSkillSource& skills, const SkillId id) {
+  return skills.GetSkill(skill::SkillIdValue(id));
+}
+
+// sub_CD7A90 0xCD7A90: the used skill takes BasicStat incAttackCount
+bool TakesIncAttackCount(const int32_t skill_id) {
+  if (HasSkill(kNoIncAttackCountSkills, skill_id)) {
+    return false;
+  }
+  if (skill_id == 0) {
+    return true;
+  }
+  const wz::SkillEntry* entry = wz::SkillInfo::Get().GetSkill(skill_id);
+  return entry == nullptr || entry->skill_type() != kFinalAttackSkillType;
+}
+
+// CSkillInfo::GetAdvancedAttackCountByHyper 0xCE13C0
+int32_t GetAdvancedAttackCountByHyper(const CalcDamageSkillSource& skills,
+                                      const int32_t skill_id,
+                                      const int32_t count) {
+  const HyperSkill* hyper = FindHyperSkill(kAttackCountHyperSkills, skill_id);
+  if (hyper == nullptr || skills.GetSkill(skill_id).level <= 0) {
+    return count;
+  }
+  const LearnedSkill bonus = GetSkill(skills, hyper->hyper);
+  if (!bonus.learned()) {
+    return count;
+  }
+  return std::clamp(
+      util::AddWrapped(count, std::max(bonus.data().attack_count(), 0)), 0,
+      kMaxLines);
+}
+
+// CSkillInfo::GetBulletCount 0xCBF490, then GetAdvancedBulletCountByHyper
+int32_t GetBulletCount(const CalcDamageSkillSource& skills,
+                       const AttackCountInput& input) {
+  if (input.entry == nullptr) {
+    return 1;
+  }
+  const int32_t count =
+      std::max(DamageBranchContext::LevelData(input.entry, input.skill_level)
+                   .bullet_count(),
+               1);
+  const HyperSkill* hyper =
+      FindHyperSkill(kBulletCountHyperSkills, input.skill_id);
+  if (hyper == nullptr || skills.GetSkill(input.skill_id).level <= 0) {
+    return count;
+  }
+  const LearnedSkill bonus = GetSkill(skills, hyper->hyper);
+  if (!bonus.learned()) {
+    return count;
+  }
+  return std::min(
+      util::AddWrapped(count, std::max(bonus.data().bullet_count(), 0)),
+      kMaxLines);
+}
+
+// The Crossbow Master Bolt Surplus step of all three senders (0x14E4A99)
+int32_t AddBoltSurplus(const CalcDamageSkillSource& skills, const int32_t job,
+                       const int32_t count) {
+  if (job != character::JobId(character::Job::kCrossbowMaster) || count <= 1) {
+    return count;
+  }
+  const LearnedSkill surplus =
+      GetSkill(skills, SkillId::kCrossbowMasterBoltSurplus);
+  if (!surplus.learned()) {
+    return count;
+  }
+  return std::min(util::AddWrapped(count, surplus.data().x()), kMaxLines);
+}
+
+// The BuckShot step of the melee and shoot senders (0x14E4CEC)
+int32_t ApplyBuckShot(const CalcDamageSkillSource& skills,
+                      const stat::TemporaryStats& temporary,
+                      const int32_t count) {
+  using stat::CharacterTemporaryStat;
+  const int32_t level = temporary.GetValue(CharacterTemporaryStat::kBuckShot);
+  if (level <= 0) {
+    return count;
+  }
+  const int32_t reason = temporary.GetReason(CharacterTemporaryStat::kBuckShot);
+  const wz::SkillEntry* entry = wz::SkillInfo::Get().GetSkill(reason);
+  if (entry == nullptr) {
+    return count;
+  }
+  int32_t times = std::max(DamageBranchContext::LevelData(entry, level).x(), 1);
+  if (HasSkill(kMasterOfTheSwordBuckShots, reason)) {
+    const LearnedSkill master =
+        GetSkill(skills, SkillId::kSoulFighter4MasterOfTheSword);
+    if (master.learned()) {
+      times = std::max(master.data().x(), 1);
+    }
+  }
+  return util::MulWrapped(count, times);
+}
+
+// TryDoingMeleeAttack 0x14E4E5D: ShieldAttack under Battle Master
+int32_t AddShieldAttack(const AttackCountInput& input, const int32_t count) {
+  using stat::CharacterTemporaryStat;
+  const stat::TemporaryStats& temporary = *input.temporary;
+  const int32_t shield =
+      temporary.GetValue(CharacterTemporaryStat::kShieldAttack);
+  if (!character::IsJobBranch(input.job, character::Job::kBMage) ||
+      !HasSkill(kShieldAttackSkills, input.skill_id) || shield <= 0 ||
+      !IsSkill(temporary.GetReason(CharacterTemporaryStat::kAttackCountX),
+               SkillId::kBMage4BattleMaster)) {
+    return count;
+  }
+  return util::AddWrapped(count, shield);
+}
+
+int32_t GetMeleeAttackCount(const AttackCountInput& input) {
+  const CalcDamageSkillSource& skills = *input.skills;
+  int32_t count = 1;
+  if (input.entry == nullptr) {
+    if (input.attack_action_type == kDoubleStabAttackActionType) {
+      count = kDoubleStabLines;
+    }
+  } else {
+    count =
+        std::max(DamageBranchContext::LevelData(input.entry, input.skill_level)
+                     .attack_count(),
+                 1);
+  }
+  if (HasSkill(kReflectBombSkills, input.skill_id)) {
+    count = 1;
+  }
+  if (HasSkill(kWeaponChargeSkills, input.skill_id) ||
+      IsSkill(input.skill_id, SkillId::kPaladinBlast)) {
+    const LearnedSkill charge =
+        GetSkill(skills, SkillId::kPaladinAdvancedCharge);
+    if (charge.learned()) {
+      count = std::min(util::AddWrapped(count, charge.data().attack_count()),
+                       kMaxLines);
+    }
+  } else if (IsSkill(input.skill_id, SkillId::kStriker4Annihilate)) {
+    // sub_C73240 reads SecondaryStat +7956, the IgnoreTargetDEF extra
+    count = util::AddWrapped(
+        count, input.temporary->GetExtra(
+                   stat::CharacterTemporaryStat::kIgnoreTargetDEF, 0));
+  }
+  count = AddBoltSurplus(skills, input.job, count);
+  if (input.skill_level > 0) {
+    count = GetAdvancedAttackCountByHyper(skills, input.skill_id, count);
+  }
+  count = ApplyBuckShot(skills, *input.temporary, count);
+  return AddShieldAttack(input, count);
+}
+
+int32_t GetShootAttackCount(const AttackCountInput& input) {
+  const CalcDamageSkillSource& skills = *input.skills;
+  int32_t count = 1;
+  if (input.entry != nullptr) {
+    count =
+        std::max(DamageBranchContext::LevelData(input.entry, input.skill_level)
+                     .attack_count(),
+                 1);
+  }
+  if (input.skill_level > 0) {
+    count = GetAdvancedAttackCountByHyper(skills, input.skill_id, count);
+  }
+  count = ApplyBuckShot(skills, *input.temporary, count);
+  return AddBoltSurplus(skills, input.job, count);
+}
+
+int32_t GetMagicAttackCount(const AttackCountInput& input) {
+  const CalcDamageSkillSource& skills = *input.skills;
+  const wz::SkillLevelData data =
+      DamageBranchContext::LevelData(input.entry, input.skill_level);
+  int32_t count = std::clamp(data.attack_count(), 1, kMaxLines);
+  if (IsSkill(input.skill_id, SkillId::kLuminous2SylvanLance)) {
+    count = data.bullet_count();
+  }
+  const int32_t vengeance = input.temporary->GetValue(
+      stat::CharacterTemporaryStat::kVengeanceOfAngel);
+  if (vengeance != 0 && IsSkill(input.skill_id, SkillId::kBishopAngelRay)) {
+    if (const wz::SkillEntry* indignant = wz::SkillInfo::Get().GetSkill(
+            skill::SkillIdValue(SkillId::kBishopRighteouslyIndignant))) {
+      count = util::AddWrapped(
+          count, DamageBranchContext::LevelData(indignant, vengeance).y());
+    }
+  }
+  if (input.skill_level > 0) {
+    count = GetAdvancedAttackCountByHyper(skills, input.skill_id, count);
+  }
+  return AddBoltSurplus(skills, input.job, count);
+}
+
+// The Shadow Partner flag each sender reads before its copies
+bool HasShadowPartner(const AttackCountInput& input) {
+  if (input.temporary->GetValue(stat::CharacterTemporaryStat::kShadowPartner) ==
+          0 ||
+      input.field_type == kNoShadowPartnerFieldType) {
+    return false;
+  }
+  return input.type != AttackType::kShoot ||
+         !HasSkill(kNoShadowPartnerShootSkills, input.skill_id);
+}
+
+int32_t GetCopies(const AttackCountInput& input, const bool shadow_partner) {
+  switch (input.type) {
+    case AttackType::kShoot:
+      return (shadow_partner && !IsMirrorExceptedSkill(input.skill_id)) ||
+                     HasSkill(kDoubledShootSkills, input.skill_id)
+                 ? kDoubledCopies
+                 : 1;
+    case AttackType::kMagic:
+      return IsLarknessMultiple(input.skill_id, input.job, *input.temporary)
+                 ? kDoubledCopies
+                 : 1;
+    default:
+      return (shadow_partner && !IsMirrorExceptedSkill(input.skill_id)) ||
+                     IsLarknessMultiple(input.skill_id, input.job,
+                                        *input.temporary)
+                 ? kDoubledCopies
+                 : 1;
+  }
+}
+
+// get_max_mob_count 0xCC8CB0 at least 1, as each sender clamps it
+int32_t GetSkillTargets(const wz::SkillEntry& entry, const int32_t level,
+                        const int32_t target_plus) {
+  return std::clamp(GetMaxMobCount(entry, level, target_plus), 1, kMaxLines);
+}
+
+int32_t GetMaxTargets(const AttackCountInput& input) {
+  if (input.entry == nullptr) {
+    // TryDoingMeleeAttack 0x14E2904: only an Aran polearm basic attack
+    if (input.type != AttackType::kShoot && input.type != AttackType::kMagic &&
+        character::IsAranJob(input.job) &&
+        input.weapon_type == static_cast<int32_t>(item::WeaponType::kPolearm)) {
+      return std::min(
+          input.level / kAranBasicAttackLevelStep + kAranBasicAttackTargets,
+          kMaxLines);
+    }
+    return 1;
+  }
+  const wz::SkillLevelData data =
+      DamageBranchContext::LevelData(input.entry, input.skill_level);
+  switch (input.type) {
+    case AttackType::kShoot:
+      return GetSkillTargets(*input.entry, input.skill_level,
+                             input.target_plus);
+    case AttackType::kMagic: {
+      const int32_t vengeance = input.temporary->GetValue(
+          stat::CharacterTemporaryStat::kVengeanceOfAngel);
+      if (vengeance != 0 && IsSkill(input.skill_id, SkillId::kBishopAngelRay)) {
+        if (const wz::SkillEntry* indignant = wz::SkillInfo::Get().GetSkill(
+                skill::SkillIdValue(SkillId::kBishopRighteouslyIndignant))) {
+          return GetSkillTargets(*indignant, vengeance, input.target_plus);
+        }
+      }
+      return GetSkillTargets(*input.entry, input.skill_level,
+                             input.target_plus);
+    }
+    default:
+      break;
+  }
+  // TryDoingMeleeAttack 0x14E0E82: the skills with a rect use get_max_mob_count
+  const bool has_rect = data.lt_x() < data.rb_x() && data.lt_y() < data.rb_y();
+  if (!has_rect) {
+    return std::clamp(data.mob_count(), 1, kMaxLines);
+  }
+  if (HasSkill(kTrinitySkills, input.skill_id)) {
+    return 1;
+  }
+  return GetSkillTargets(*input.entry, input.skill_level, input.target_plus);
+}
+
+}  // namespace
+
+bool AdjustDamageDecRate(const int32_t skill_id, const int32_t x,
+                         const size_t target_index, const bool by_target_rate,
+                         const std::span<int32_t, kMaxAttackHits> lines) {
+  if (target_index >= kDecRateByTarget.size()) {
+    return false;
+  }
+  const auto target = static_cast<int32_t>(target_index);
+  double rate = 0.0;
+  bool stop = false;
+  if (by_target_rate) {
+    rate = kDecRateByTarget[target_index];
+  } else if (IsAnySkill(skill_id, {SkillId::kCrossbowMasterPiercingArrow,
+                                   SkillId::kSniperDragonBreath,
+                                   SkillId::kWildHunter2Ricochet})) {
+    rate = kPierceRateByTarget[target_index];
+  } else if (IsSkill(skill_id, SkillId::kSniperExplosiveBolt)) {
+    rate = target == 0 ? static_cast<double>(x) / kPercent : 1.0;
+    stop = target == 0 && lines[0] == 0;
+  } else if (IsSkill(skill_id, SkillId::kHunterArrowBomb)) {
+    rate = static_cast<double>(x) / kPercent;
+    stop = target == 0 && lines[0] == 0;
+  } else if (IsAnySkill(skill_id, {SkillId::kArchmageThunderColdChainLightning,
+                                   SkillId::kEvan10Blaze,
+                                   SkillId::kLuminous4Reflection})) {
+    const int32_t left =
+        util::SubWrapped(kPercentRate, util::MulWrapped(target, x));
+    rate = static_cast<double>(std::min(left, kPercentRate)) / kPercent;
+  } else {
+    return false;
+  }
+  for (int32_t& line : lines) {
+    line = util::TruncateToInt32(static_cast<double>(line) * rate);
+  }
+  return stop;
+}
+
+bool IsMeleeDamageDecRateByTarget(const int32_t skill_id,
+                                  const int32_t skill_type, const int32_t job,
+                                  const int32_t final_attack_source_skill) {
+  if (HasSkill(kNoDecRateByTargetSkills, skill_id)) {
+    return false;
+  }
+  return skill_type == kDecRateByTargetSkillType &&
+         (HasSkill(kDecRateByTargetSources, final_attack_source_skill) ||
+          character::IsMichaelJob(job) || character::IsDualJob(job));
+}
+
+bool IsDamageSharedSkillForAran(const int32_t skill_id, const int32_t job) {
+  return skill_id == 0 && !character::IsAranJob(job);
+}
+
+double GetSharedDamageRate(const int32_t level, const int32_t target_count,
+                           const int32_t cleaving_blows_x) {
+  const double others = static_cast<double>(util::SubWrapped(target_count, 1));
+  const double shared =
+      ((static_cast<double>(level) / kShareLevelDivisor + kSharePerTarget) *
+           others / kPercent +
+       1.0) /
+      static_cast<double>(target_count);
+  return (1.0 - shared) * static_cast<double>(cleaving_blows_x) / kPercent +
+         shared;
+}
+
+int32_t GetMobTemplateFixedDamage(const int32_t fixed_damage,
+                                  const int32_t fixed_damage_r,
+                                  const int32_t max_hp) {
+  if (fixed_damage_r <= 0 || max_hp <= 0) {
+    return fixed_damage;
+  }
+  return util::TruncateToInt32(std::ceil(static_cast<double>(fixed_damage_r) *
+                                         static_cast<double>(max_hp) /
+                                         kPercent));
+}
+
+int32_t GetMobFixedDamage(const wz::MobTemplate& mob,
+                          const int32_t client_max_hp) {
+  return GetMobTemplateFixedDamage(mob.fixed_damage(), mob.fixed_damage_r(),
+                                   client_max_hp);
+}
+
+bool IsVulnerableTo(const bool only_normal_attack,
+                    const std::span<const int32_t> selected_skills,
+                    const int32_t skill_id) {
+  if (only_normal_attack && skill_id > 0) {
+    return false;
+  }
+  return selected_skills.empty() ||
+         std::ranges::contains(selected_skills, skill_id);
+}
+
+bool IsVulnerableTo(const wz::MobTemplate& mob, const int32_t skill_id) {
+  return IsVulnerableTo(mob.only_normal_attack() != 0,
+                        mob.damaged_by_selected_skills(), skill_id);
+}
+
+std::optional<int32_t> GetEquipUpgradeAttackLine(
+    const wz::EquipUpgradeFormula& attack, const std::optional<int32_t> count,
+    const int32_t line) {
+  if (line <= 0 || attack.type != kEquipUpgradeLinearFormula) {
+    return std::nullopt;
+  }
+  if (!count || *count < 0) {
+    return 0;
+  }
+  const int32_t value =
+      util::AddWrapped(attack.arg1, util::MulWrapped(*count, attack.arg2));
+  if (value < attack.arg3) {
+    return attack.arg3;
+  }
+  return value > attack.arg4 ? attack.arg4 : value;
+}
+
+bool IsFireMagicSkill(const int32_t skill_id) {
+  return std::ranges::any_of(kFireMagicSkills, [skill_id](const SkillId id) {
+    return IsSkill(skill_id, id);
+  });
+}
+
+std::optional<ManaBurn> GetManaBurn(const CalcDamageSkillSource& skills,
+                                    const AttackType type, const int32_t job,
+                                    const int32_t skill_id) {
+  if (type != AttackType::kMagic || !character::IsMage1Job(job) ||
+      skill_id == 0 || !IsFireMagicSkill(skill_id)) {
+    return std::nullopt;
+  }
+  const LearnedSkill burn =
+      skills.GetSkill(skill::SkillIdValue(SkillId::kMageFirePoisonManaBurn));
+  if (!burn.learned()) {
+    return std::nullopt;
+  }
+  const wz::SkillLevelData data = burn.data();
+  // get_rand_range(100, 0) < nProp arms it, and a line needs nX above 0
+  if (data.prop() <= 0 || data.x() <= 0) {
+    return std::nullopt;
+  }
+  return ManaBurn{.x = data.x(),
+                  .z = std::clamp(data.z(), 0, kPercentRate),
+                  .w = std::max(data.w(), 0)};
+}
+
+std::optional<int32_t> GetManaBurnLine(const ManaBurn& burn, const int32_t mp,
+                                       const int32_t max_mp) {
+  // fcompp at 0x150075B: mp / 0 passes only as +inf, never as NaN or -inf
+  if (max_mp == 0) {
+    if (mp <= 0) {
+      return std::nullopt;
+    }
+  } else if (static_cast<double>(burn.z) >=
+             static_cast<double>(mp) / static_cast<double>(max_mp) * kPercent) {
+    return std::nullopt;
+  }
+  return util::TruncateToInt32(
+      static_cast<double>(util::MulWrapped(mp, burn.x)) / kPercent *
+      static_cast<double>(burn.w));
+}
+
+AttackCount GetAttackCount(const AttackCountInput& input) {
+  AttackCount count;
+  count.shadow_partner = HasShadowPartner(input);
+  count.copies = GetCopies(input, count.shadow_partner);
+  count.inc_attack_count =
+      TakesIncAttackCount(input.skill_id) ? input.inc_attack_count : 0;
+  switch (input.type) {
+    case AttackType::kShoot:
+      count.attack_count = util::MulWrapped(
+          GetBulletCount(*input.skills, input), GetShootAttackCount(input));
+      break;
+    case AttackType::kMagic:
+      count.attack_count = GetMagicAttackCount(input);
+      break;
+    default:
+      count.attack_count = GetMeleeAttackCount(input);
+      break;
+  }
+  count.lines = GetAttackCountLines(count, count.attack_count);
+  count.max_targets = GetMaxTargets(input);
+  return count;
+}
+
+int32_t GetAttackCountLines(const AttackCount& count,
+                            const int32_t attack_count) {
+  return std::clamp(
+      util::AddWrapped(count.inc_attack_count,
+                       util::MulWrapped(count.copies, attack_count)),
+      0, kMaxLines);
+}
+
+bool HasAdvancedCountHyperSkill(const int32_t skill_id) {
+  return FindHyperSkill(kAttackCountHyperSkills, skill_id) != nullptr ||
+         FindHyperSkill(kBulletCountHyperSkills, skill_id) != nullptr;
+}
+
+bool IsSingleCountOnNonBoss(const AttackType type, const int32_t skill_id) {
+  return type != AttackType::kShoot && type != AttackType::kMagic &&
+         IsSkill(skill_id, SkillId::kPaladinHeavenHammer);
+}
+
+bool IsSingleLineOnNonBossFirst(const AttackType type, const int32_t skill_id) {
+  return type == AttackType::kShoot &&
+         IsAnySkill(skill_id, {SkillId::kCrossbowMasterSnipe,
+                               SkillId::kCaptainBrainScrambler});
+}
+
+size_t GetMaxSentAttackHits(const AttackCount& count,
+                            const CalcDamageSkillSource& skills,
+                            const AttackType type, const int32_t skill_id,
+                            const int32_t job) {
+  const auto hits = static_cast<size_t>(std::max(count.lines, 1));
+  // 0x15006E2: no line past the 15th
+  if (hits < kMaxAttackHits && GetManaBurn(skills, type, job, skill_id)) {
+    return hits + 1;
+  }
+  return hits;
+}
+
+void ApplyAttackPostStep(const AttackPostStep& step,
+                         const std::span<int32_t, kMaxAttackHits> lines) {
+  const size_t hit_count = std::min(step.hit_count, lines.size());
+  if (step.mana_burn_line && hit_count > 0) {
+    lines[hit_count - 1] = step.mana_burn_damage;
+  }
+  if (step.dec_rate) {
+    // The sender's target loop already ended where this returns true
+    static_cast<void>(AdjustDamageDecRate(step.skill_id, step.skill_x,
+                                          step.target_index,
+                                          step.by_target_rate, lines));
+  }
+  if (step.shared_rate) {
+    for (int32_t& line :
+         lines.first(std::min(step.shared_lines, lines.size()))) {
+      line =
+          util::TruncateToInt32(static_cast<double>(line) * *step.shared_rate);
+    }
+  }
+  for (size_t index = 0; index < hit_count; ++index) {
+    int32_t& line = lines[index];
+    if (step.fixed_damage > 0 && line > 0) {
+      line = step.fixed_damage;
+    }
+    if (!step.vulnerable) {
+      line = 0;
+    }
+    // 0x1501518: Mana Burn's line at 0 or below skips the upgrade and weapon
+    if (step.mana_burn_line && index + 1 == hit_count && line <= 0) {
+      continue;
+    }
+    if (step.equip_upgrade) {
+      if (const std::optional<int32_t> upgraded = GetEquipUpgradeAttackLine(
+              *step.equip_upgrade, step.equip_upgrade_count, line)) {
+        line = *upgraded;
+      }
+    }
+    if (step.weapon_refused) {
+      line = 0;
+    }
+  }
+}
+
+int32_t GetForcedAttackLine(const AttackPostStep& step) {
+  if (!step.vulnerable || step.weapon_refused) {
+    return 0;
+  }
+  const int32_t line = step.fixed_damage > 0 ? step.fixed_damage : 0;
+  if (step.equip_upgrade) {
+    if (const std::optional<int32_t> upgraded = GetEquipUpgradeAttackLine(
+            *step.equip_upgrade, step.equip_upgrade_count, kAnyPositiveLine)) {
+      return *upgraded;
+    }
+  }
+  return line;
+}
+
+}  // namespace lonems::game::combat

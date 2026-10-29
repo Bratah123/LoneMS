@@ -30,7 +30,8 @@ class TemporaryStats;
 
 namespace lonems::wz {
 class SkillEntry;
-}
+struct GrowthAbility;
+}  // namespace lonems::wz
 
 namespace lonems::game::skill {
 
@@ -165,7 +166,10 @@ struct EpicItemSkill {
   int32_t level = 0;
 };
 
-// What sub_14CF8F0 reads from the last ValidateStat's real equip
+// Growth abilities one real equip pass keeps, one per growth item
+inline constexpr size_t kMaxGrowthAbilities = 32;
+
+// What sub_14CF8F0 and sub_1497790 read from the last ValidateStat's gear
 struct RealEquipSkillBonus {
   // incAllskill of the real parts' lines, souls and nebulites
   int32_t all_skill = 0;
@@ -173,9 +177,24 @@ struct RealEquipSkillBonus {
   int32_t soul_skill = 0;
   std::array<EpicItemSkill, kMaxEpicItemSkills> epic_skills{};
   size_t epic_skill_count = 0;
+  // GetLevelAbilityInfo 0x98C440 of each growth item
+  std::array<const wz::GrowthAbility*, kMaxGrowthAbilities> growth_abilities{};
+  size_t growth_ability_count = 0;
+  // GetFixLevelAbilityInfo 0x986C60 of each fix level growth item
+  std::array<const wz::GrowthAbility*, kMaxGrowthAbilities>
+      fix_level_abilities{};
+  size_t fix_level_ability_count = 0;
 
   [[nodiscard]] std::span<const EpicItemSkill> epic_skills_view() const {
     return std::span(epic_skills).first(epic_skill_count);
+  }
+  [[nodiscard]] std::span<const wz::GrowthAbility* const>
+  growth_abilities_view() const {
+    return std::span(growth_abilities).first(growth_ability_count);
+  }
+  [[nodiscard]] std::span<const wz::GrowthAbility* const>
+  fix_level_abilities_view() const {
+    return std::span(fix_level_abilities).first(fix_level_ability_count);
   }
 };
 

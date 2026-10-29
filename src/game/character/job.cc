@@ -251,6 +251,18 @@ bool IsEvanJob(const int32_t job) {
 
 bool IsDualJob(const int32_t job) { return IsJobLine(job, Job::kDual1); }
 
+// is_aran_job 0x63DA70
+bool IsAranJob(const int32_t job) {
+  return IsJobBranch(job, Job::kAran) || IsJob(job, Job::kLegend);
+}
+
+// is_mage1_job 0x63D980: the three fire / poison advancements
+bool IsMage1Job(const int32_t job) {
+  return IsJob(job, Job::kWizardFirePoison) ||
+         IsJob(job, Job::kMageFirePoison) ||
+         IsJob(job, Job::kArchmageFirePoison);
+}
+
 // sub_4718E0 (get_job_level by role): 1 for beginners, else 2 + grade
 int32_t GetJobLevel(const int32_t job) {
   if (IsBeginnerJob(job) || job % kBranchJobModulo == 0 ||

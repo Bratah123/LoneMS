@@ -135,13 +135,25 @@ struct BuffPlan {
 [[nodiscard]] std::expected<SkillUpPlan, SkillUpError> PlanHyperSkillUp(
     const character::CharacterData& character, const wz::SkillEntry& skill);
 
+// Air Riot's CP 145 point (0x141A9C8), which LP 672 echoes for Shock Wave
+struct FinalAttackPoint {
+  bool left = false;
+  int16_t x = 0;
+  int16_t y = 0;
+};
+
 // CP 145 from CUser::SendFinalAttackRequestPacket 0x141A7F0
 struct FinalAttackRequest {
   int32_t skill_id = 0;
   int32_t delay = 0;
   // CUser+35976, which LP 672 hands back for TryDoingFinalAttack 0x1548E50
   uint32_t target = 0;
+  FinalAttackPoint point;
+  // The u8 0x141AA1C reads from the CUser +172 interface's slot 8, unread
+  uint8_t unknown_zero_flag = 0;
 };
+// CP 145 adds the point only for this source (0x141A9C8)
+[[nodiscard]] bool HasFinalAttackPoint(int32_t source_skill_id);
 
 // What LP 672 tells TryRegisterFinalAttackBySvrRequest 0x1493990
 struct FinalAttackGrant {
@@ -152,13 +164,15 @@ struct FinalAttackGrant {
   int32_t weapon_type = 0;
   int32_t delay = 0;
   uint32_t target = 0;
+  FinalAttackPoint point;
 };
+// CUserLocal::OnFinalAttackRequest 0x149CBA0 reads the point for this one
+[[nodiscard]] bool HasFinalAttackGrantPoint(int32_t final_skill_id);
 
 enum class FinalAttackError : uint8_t {
   kUnknownSkill,
   kFinalAttackSource,
   kNoFinalAttack,
-  kUnsupportedFinalAttack,
   kFinalAttackStatOff,
   kSourceMissed,
   kWrongWeapon,

@@ -9,6 +9,7 @@
 #include <optional>
 #include <span>
 #include <stdexcept>
+#include <string>
 #include <string_view>
 #include <system_error>
 #include <utility>
@@ -419,6 +420,7 @@ ItemInfo ItemInfo::Load(const WzPackage& item_wz, const WzPackage& character_wz,
   builder.Finalize();
   info.LoadSetItemInfo(etc_wz.root()["SetItemInfo.img"]);
   info.LoadEquipAdditions();
+  info.LoadGrowthOptions();
   info.LoadDamageByEquipUpgrade(etc_wz.root()["DamageByEquipUpgrade.img"]);
   return info;
 }
@@ -696,6 +698,216 @@ void ItemInfo::LoadEquipAdditions() {
     return std::pair(suit.equip_item_id, suit.pet_index);
   });
   pet_equip_suits_.shrink_to_fit();
+}
+
+namespace {
+
+// RegisterGrowthOption 0x976DB0: inc<key>, inc<key>Min, inc<key>Max
+constexpr std::array<std::string_view, 18> kGrowthStatKeys = {
+    "MHP", "MMP", "STR", "DEX", "INT",   "LUK",   "PAD",  "PDD", "MAD",
+    "MDD", "AD",  "ACC", "EVA", "Craft", "Speed", "Jump", "BDR", "IMDR"};
+// 0x976F59 reads type with this default
+constexpr int32_t kDefaultGrowthType = 1;
+// 0x977318: a level with a point makes the option this type
+constexpr int32_t kPointGrowthType = 2;
+// 0x977326: an absent inc key reads -1, which means unset
+constexpr int32_t kUnsetGrowthStat = -1;
+
+struct GrowthRange {
+  size_t offset = 0;
+  size_t count = 0;
+};
+
+struct GrowthLevelRanges {
+  GrowthRange inc_stats;
+  GrowthRange abilities;
+};
+
+struct GrowthAbilityRanges {
+  GrowthRange skills;
+  GrowthRange equipment_skills;
+};
+
+struct GrowthOptionRanges {
+  GrowthRange pool;
+  GrowthRange levels;
+};
+
+struct PendingGrowthAbility {
+  int32_t level = 0;
+  int32_t level_up_type = 0;
+  GrowthAbilityRanges ranges;
+};
+
+template <typename T>
+std::span<const T> GrowthSubspan(const std::vector<T>& values,
+                                 const GrowthRange range) {
+  return std::span(values).subspan(range.offset, range.count);
+}
+
+GrowthRange LoadGrowthSkills(const WzProperty list,
+                             std::vector<GrowthSkill>& skills) {
+  const size_t offset = skills.size();
+  for (const WzProperty row : list) {
+    skills.push_back(
+        {.skill_id = row.GetInt("id", 0), .level = row.GetInt("level", 0)});
+  }
+  return {.offset = offset, .count = skills.size() - offset};
+}
+
+}  // namespace
+
+void ItemInfo::LoadGrowthOptions() {
+  std::vector<GrowthOptionRanges> option_ranges;
+  std::vector<GrowthLevelRanges> level_ranges;
+  std::vector<GrowthAbilityRanges> ability_ranges;
+  std::vector<PendingGrowthAbility> pending;
+  std::array<char, 12> name{};
+  for (const ItemTemplate& item : items_) {
+    if (item.item_id() / 1'000'000 != 1) {
+      continue;
+    }
+    const WzProperty level_dir = item.info()["level"];
+    if (!level_dir.valid()) {
+      continue;
+    }
+    GrowthOption option;
+    option.item_id = item.item_id();
+    option.fix_level = level_dir.GetInt("fixLevel", 0) != 0;
+    option.type = level_dir.GetInt("type", kDefaultGrowthType);
+    GrowthOptionRanges ranges;
+    ranges.levels.offset = growth_levels_.size();
+    const WzProperty info_dir = level_dir["info"];
+    for (int32_t level = 1;; ++level) {
+      const WzProperty row = info_dir[IndexName(level, name)];
+      if (!row.valid()) {
+        break;
+      }
+      GrowthLevelInfo info;
+      info.exp_rate = row.GetInt("exp", 0);
+      info.exp_point = row.GetInt("point", 0);
+      info.exp_dec_point = row.GetInt("decPoint", 0);
+      if (info.exp_point != 0) {
+        option.level_up_by_point = true;
+        option.type = kPointGrowthType;
+      }
+      GrowthLevelRanges level_range;
+      level_range.inc_stats.offset = growth_inc_stats_.size();
+      for (size_t stat = 0; stat < kGrowthStatKeys.size(); ++stat) {
+        const std::string key = std::format("inc{}", kGrowthStatKeys[stat]);
+        const int32_t fixed = row.GetInt(key, kUnsetGrowthStat);
+        const int32_t min =
+            row.GetInt(std::format("{}Min", key), kUnsetGrowthStat);
+        const int32_t max =
+            row.GetInt(std::format("{}Max", key), kUnsetGrowthStat);
+        GrowthIncStat inc{.stat = static_cast<GrowthStat>(stat)};
+        if (fixed >= 0) {
+          inc.min = fixed;
+          inc.max = fixed;
+        } else if (min >= 0 && max >= 0) {
+          if (max < min) {
+            util::LogError(
+                "[Item] {} info/level/info/{} {} max {} below min {}",
+                item.item_id(), level, key, max, min);
+            continue;
+          }
+          inc.min = min;
+          inc.max = max;
+        } else {
+          continue;
+        }
+        if (inc.max != 0) {
+          growth_inc_stats_.push_back(inc);
+        }
+      }
+      level_range.inc_stats.count =
+          growth_inc_stats_.size() - level_range.inc_stats.offset;
+      growth_levels_.push_back(info);
+      level_ranges.push_back(level_range);
+    }
+    ranges.levels.count = growth_levels_.size() - ranges.levels.offset;
+    const int32_t level_count = static_cast<int32_t>(ranges.levels.count);
+    if (level_count == 0 && !option.fix_level) {
+      continue;
+    }
+    ranges.pool.offset = growth_level_up_type_pool_.size();
+    pending.clear();
+    const WzProperty case_dir = level_dir["case"];
+    const auto case_count = static_cast<int32_t>(case_dir.child_count());
+    for (int32_t type = 0; type < case_count; ++type) {
+      const WzProperty ability_case = case_dir[IndexName(type, name)];
+      if (!ability_case.valid()) {
+        continue;
+      }
+      for (int32_t i = ability_case.GetInt("prob", 0); i > 0; --i) {
+        growth_level_up_type_pool_.push_back(type);
+      }
+      for (const WzProperty ability : ability_case) {
+        const std::optional<int32_t> level = ParseId(ability.name());
+        if (!level || *level < 1 || *level > level_count) {
+          continue;
+        }
+        pending.push_back(
+            {.level = *level,
+             .level_up_type = type,
+             .ranges = {
+                 .skills = LoadGrowthSkills(ability["Skill"], growth_skills_),
+                 .equipment_skills = LoadGrowthSkills(ability["EquipmentSkill"],
+                                                      growth_skills_)}});
+      }
+    }
+    ranges.pool.count = growth_level_up_type_pool_.size() - ranges.pool.offset;
+    std::ranges::sort(pending, {}, [](const PendingGrowthAbility& ability) {
+      return std::pair(ability.level, ability.level_up_type);
+    });
+    for (const PendingGrowthAbility& ability : pending) {
+      GrowthRange& abilities =
+          level_ranges[ranges.levels.offset +
+                       static_cast<size_t>(ability.level - 1)]
+              .abilities;
+      if (abilities.count == 0) {
+        abilities.offset = growth_abilities_.size();
+      }
+      ++abilities.count;
+      growth_abilities_.push_back({.level_up_type = ability.level_up_type,
+                                   .skills = {},
+                                   .equipment_skills = {}});
+      ability_ranges.push_back(ability.ranges);
+    }
+    growth_options_.push_back(option);
+    option_ranges.push_back(ranges);
+  }
+  growth_options_.shrink_to_fit();
+  growth_levels_.shrink_to_fit();
+  growth_inc_stats_.shrink_to_fit();
+  growth_abilities_.shrink_to_fit();
+  growth_skills_.shrink_to_fit();
+  growth_level_up_type_pool_.shrink_to_fit();
+  for (size_t i = 0; i < growth_abilities_.size(); ++i) {
+    growth_abilities_[i].skills =
+        GrowthSubspan(growth_skills_, ability_ranges[i].skills);
+    growth_abilities_[i].equipment_skills =
+        GrowthSubspan(growth_skills_, ability_ranges[i].equipment_skills);
+  }
+  for (size_t i = 0; i < growth_levels_.size(); ++i) {
+    growth_levels_[i].inc_stats =
+        GrowthSubspan(growth_inc_stats_, level_ranges[i].inc_stats);
+    growth_levels_[i].abilities =
+        GrowthSubspan(growth_abilities_, level_ranges[i].abilities);
+  }
+  for (size_t i = 0; i < growth_options_.size(); ++i) {
+    growth_options_[i].level_up_type_pool =
+        GrowthSubspan(growth_level_up_type_pool_, option_ranges[i].pool);
+    growth_options_[i].levels =
+        GrowthSubspan(growth_levels_, option_ranges[i].levels);
+  }
+}
+
+const GrowthOption* ItemInfo::GetGrowthOption(const int32_t item_id) const {
+  const auto found = std::ranges::lower_bound(growth_options_, item_id, {},
+                                              &GrowthOption::item_id);
+  return found != growth_options_.end() && found->item_id == item_id ? &*found
+                                                                     : nullptr;
 }
 
 const EquipAddition* ItemInfo::GetEquipAddition(const int32_t item_id) const {

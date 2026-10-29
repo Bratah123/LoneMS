@@ -467,7 +467,8 @@ std::optional<combat::AttackResult> Field::OnUserAttack(
       continue;
     }
     combat::FillReplayTarget(replay_targets[accepted.target_count], index, *mob,
-                             user.temporary_stats(), input.user.job);
+                             user.temporary_stats(), input.user.job,
+                             user.character_id());
     accepted.targets[accepted.target_count++] = target;
   }
 
@@ -490,17 +491,20 @@ std::optional<combat::AttackResult> Field::OnUserAttack(
       kept.critical = replay.critical[index];
       continue;
     }
-    // A fixed damageModification rule gives every line its value
-    const combat::CalcDamageMob& replay_mob = replay_targets[kept_index].mob;
-    const int64_t bound = replay_mob.job_fixed_damage
-                              ? replay_mob.job_fixed_damage_value
-                              : max_damage;
+    std::array<int64_t, combat::kMaxAttackHits> bounds{};
+    combat::GetFallbackLineBounds(input, replay_targets[kept_index], max_damage,
+                                  bounds);
     int32_t highest = 0;
+    int64_t bound = 0;
     int32_t clamped = 0;
-    for (int32_t& damage : std::span(kept.damage).first(request.hit_count)) {
-      if (damage > bound) {
-        highest = std::max(highest, damage);
-        damage = static_cast<int32_t>(bound);
+    for (size_t line = 0; line < request.hit_count; ++line) {
+      int32_t& damage = kept.damage[line];
+      if (damage > bounds[line]) {
+        if (damage > highest) {
+          highest = damage;
+          bound = bounds[line];
+        }
+        damage = static_cast<int32_t>(bounds[line]);
         ++clamped;
       }
     }
@@ -520,7 +524,9 @@ std::optional<combat::AttackResult> Field::OnUserAttack(
                 .character_id = user.character_id(),
                 .level = user.character_data().character_stat().level,
                 .bullet_item_id =
-                    combat::GetBulletItemId(user.character_data(), request)},
+                    combat::GetBulletItemId(user.character_data(), request),
+                .x = user.position().x,
+                .y = user.position().y},
             accepted),
         &user);
   }
@@ -575,6 +581,9 @@ void Field::ApplyCounterDamage(user::User& user,
     case combat::AttackType::kMagic:
       attack.type = combat::CounterAttackType::kMagic;
       break;
+    case combat::AttackType::kBody:
+      attack.type = combat::CounterAttackType::kBody;
+      break;
   }
   attack.update_time = request.update_time;
   attack.mob_count = request.target_count;
@@ -616,6 +625,23 @@ bool Field::SetMobTemporaryStat(
     return false;
   }
   const mob::MobStatFlags changed = mob->SetTemporaryStat(entries);
+  if (changed.IsEmpty()) {
+    return false;
+  }
+  user_pool_.Broadcast(net::packets::mob_pool::MobStatSet(*mob, changed, now),
+                       nullptr);
+  NotifyMobStatus(mob_id, changed, {}, now);
+  return true;
+}
+
+bool Field::SetMobBurned(const ObjectId mob_id, const mob::BurnedInfo& burn,
+                         const FieldClock::time_point now) {
+  const MobActionScope scope(*this, now);
+  mob::Mob* mob = mob_pool_.Find(mob_id);
+  if (mob == nullptr || mob->dead()) {
+    return false;
+  }
+  const mob::MobStatFlags changed = mob->SetBurned(burn);
   if (changed.IsEmpty()) {
     return false;
   }
@@ -1157,7 +1183,11 @@ void Field::OnUserHitByMob(user::User& user, const combat::HitRequest& hit,
   if (hit.attack_index == combat::kHitByClientTick) {
     CheckClientTickHit(user, hit, now);
   }
-  user.OnHit(hit.damage);
+  if (replay.loss) {
+    user.OnMobHit(*replay.loss);
+  } else {
+    user.OnHit(hit.damage);
+  }
   if (relay && user.TakeRemoteRelay(now, false)) {
     user_pool_.Broadcast(
         net::packets::user_remote::UserHit(user.character_id(), hit,
@@ -1748,6 +1778,7 @@ void Field::OnMobMove(const user::User& controller,
                              ? live_slot->level
                              : net::packets::mob_pool::kNoMobSkillLevel,
           .forced_attack_index = net::packets::mob_pool::kNoForcedAttack}));
+  mob->SetClientMp(controller.character_id(), mob->mp());
   if (live_slot != nullptr) {
     mob->mutable_skill_state().MarkSent(request.ctrl_sn);
   }

@@ -1144,8 +1144,6 @@ std::string_view FinalAttackErrorName(const FinalAttackError error) {
       return "the source is itself a final attack";
     case FinalAttackError::kNoFinalAttack:
       return "no final attack of the source is learned";
-    case FinalAttackError::kUnsupportedFinalAttack:
-      return "a final attack whose LP 672 layout is not built";
     case FinalAttackError::kFinalAttackStatOff:
       return "the temporary stat that enables the final attack is not set";
     case FinalAttackError::kSourceMissed:
@@ -1194,11 +1192,6 @@ std::expected<FinalAttackGrant, FinalAttackError> PlanFinalAttack(
         gate && temporary.GetValue(*gate) == 0) {
       return std::unexpected(FinalAttackError::kFinalAttackStatOff);
     }
-    // LP 672 adds a position for this one
-    if (final_attack.skill_id ==
-        SkillIdValue(SkillId::kZero1AirRiotShockWave)) {
-      return std::unexpected(FinalAttackError::kUnsupportedFinalAttack);
-    }
     if (final_attack.only_on_attack && !source_hit) {
       error = FinalAttackError::kSourceMissed;
       continue;
@@ -1225,9 +1218,18 @@ std::expected<FinalAttackGrant, FinalAttackError> PlanFinalAttack(
         .delay = std::clamp(
             final_attack.delay != -1 ? final_attack.delay : request.delay, 0,
             max_delay),
-        .target = request.target};
+        .target = request.target,
+        .point = request.point};
   }
   return std::unexpected(error);
+}
+
+bool HasFinalAttackPoint(const int32_t source_skill_id) {
+  return source_skill_id == SkillIdValue(SkillId::kZero1AirRiot);
+}
+
+bool HasFinalAttackGrantPoint(const int32_t final_skill_id) {
+  return final_skill_id == SkillIdValue(SkillId::kZero1AirRiotShockWave);
 }
 
 }  // namespace lonems::game::skill

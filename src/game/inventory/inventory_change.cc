@@ -26,10 +26,12 @@ bool InventoryChange::Push(const InventoryOperation& operation) {
   if (operation.type == InventoryOperationType::kAdd) {
     ++new_item_count_;
   }
+  // 0x170906B sets the trailer flag for a move, 0x1709524 for a removal
   if (operation.tab == InventoryType::kEquip &&
-      (operation.position < 0 ||
-       (operation.type == InventoryOperationType::kMove &&
-        operation.value < 0))) {
+      ((operation.type == InventoryOperationType::kMove &&
+        (operation.position < 0 || operation.value < 0)) ||
+       (operation.type == InventoryOperationType::kRemove &&
+        operation.position < 0))) {
     touches_equipped_ = true;
   }
   return true;

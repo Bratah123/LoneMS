@@ -49,6 +49,8 @@ struct ItemBuffEffect {
   size_t count = 0;
   std::array<ItemFieldRange, kMaxItemBuffFieldRanges> field_ranges{};
   size_t field_range_count = 0;
+  // spec/defenseAtt: the element letter DefenseAtt n applies to, 0 for none
+  uint8_t defense_att = 0;
 
   [[nodiscard]] std::span<const ItemBuffStat> entries() const {
     return std::span(stats).first(count);

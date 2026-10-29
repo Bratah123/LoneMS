@@ -29,6 +29,7 @@
 #include "game/character/level.h"
 #include "game/character/non_combat_stat.h"
 #include "game/combat/attack_handler.h"
+#include "game/combat/attack_post_step.h"
 #include "game/combat/calc_damage_summon.h"
 #include "game/combat/combat.h"
 #include "game/constants/combat_constants.h"
@@ -42,6 +43,7 @@
 #include "game/inventory/inventory_change.h"
 #include "game/item/body_part.h"
 #include "game/item/item.h"
+#include "game/item/item_growth.h"
 #include "game/item/item_slot.h"
 #include "game/item/item_use.h"
 #include "game/job/job_event.h"
@@ -250,6 +252,8 @@ void User::OnEnterField(game::field::Field& field, const uint32_t field_id,
   state_ = UserState::kInField;
   // Every field builds a new CUserLocal, whose ctor reads the farm list again
   farm_potential_time_ = util::NowUnixMillis();
+  // The CUserLocal ctor 0x152FB97 clears +0xBC38
+  final_attack_source_skill_ = 0;
   // CField::Init reruns ValidateStat, and item options depend on the field
   RecalcStats(game::stat::StatLayer::kPassiveSkill);
 }
@@ -268,6 +272,7 @@ void User::OnLeaveField() {
   remote_state_.chair_rand_effect = 0;
   open_shop_.reset();
   keydown_hold_.reset();
+  repeat_skill_.reset();
   state_ = UserState::kInTransit;
 }
 
@@ -385,6 +390,10 @@ bool User::GainMobExp(const int64_t share, const bool is_last_hit) {
   const game::reward::ExpBonus bonus = game::reward::GetExpBonus(
       share, game::reward::GetUserRewardBonus(
                  temporary_stats_, passive_skill_data_, secondary_stat_));
+  // Worn growth items share the kill's EXP, as the dungeon result shares its
+  if (util::Rng* rng = field_ != nullptr ? field_->rng() : nullptr) {
+    GainEquipExp(share + bonus.Total(), *rng);
+  }
   return IncExp(share + bonus.Total(),
                 net::packets::message::IncExpMessage{
                     .is_last_hit = is_last_hit,
@@ -396,6 +405,88 @@ bool User::GainMobExp(const int64_t share, const bool is_last_hit) {
                     .passive_bonus_exp = bonus.passive,
                     .buff_bonus_exp = bonus.buff,
                     .item_option_bonus_exp = bonus.item_option});
+}
+
+void User::GainEquipExp(const int64_t exp, util::Rng& rng) {
+  using game::inventory::InventoryOperationType;
+  using game::inventory::InventoryType;
+  if (exp <= 0) {
+    return;
+  }
+  game::inventory::Inventory& equips =
+      character_data_->mutable_inventory(InventoryType::kEquip);
+  std::array<int16_t, game::stat::kMaxStatBodyPart> positions{};
+  size_t count = 0;
+  equips.ForEachItem([&](const game::inventory::InventoryItem& slot) {
+    const auto* equip = std::get_if<game::item::ItemSlotEquip>(&slot.item);
+    if (slot.position < 0 && slot.position >= -game::stat::kMaxStatBodyPart &&
+        equip != nullptr && game::item::IsGrowthItem(*equip) &&
+        count < positions.size()) {
+      positions.at(count++) = slot.position;
+    }
+  });
+  game::inventory::InventoryChange change;
+  bool leveled = false;
+  for (const int16_t position : std::span(positions).first(count)) {
+    const game::inventory::InventoryItem* found = equips.Find(position);
+    if (found == nullptr) {
+      continue;
+    }
+    game::inventory::InventoryItem updated = *found;
+    auto& equip = std::get<game::item::ItemSlotEquip>(updated.item);
+    // An item made before growth was built has level 0, which no level holds
+    const bool repaired = equip.item.level == 0;
+    if (repaired) {
+      game::item::InitGrowth(equip, rng);
+    }
+    const wz::GrowthLevelInfo* level = game::item::GetLevelInfo(equip);
+    const int64_t gain = level != nullptr ? game::item::GetItemExpGain(
+                                                level->exp_rate, exp,
+                                                static_cast<int32_t>(count))
+                                          : 0;
+    const game::item::ItemGrowthResult result =
+        game::item::AddItemExp(equip, gain, rng);
+    if (result == game::item::ItemGrowthResult::kNone && !repaired) {
+      continue;
+    }
+    const bool refresh =
+        repaired || result == game::item::ItemGrowthResult::kLevelUp;
+    leveled = leveled || result == game::item::ItemGrowthResult::kLevelUp;
+    const game::inventory::InventoryOperation operation{
+        .type = refresh ? InventoryOperationType::kAdd
+                        : InventoryOperationType::kItemExp,
+        .tab = InventoryType::kEquip,
+        .position = position,
+        .value = refresh ? 1 : equip.item.exp,
+        .item_id = equip.base.item_id,
+        .date_expire = equip.base.date_expire};
+    equips.Put(std::move(updated));
+    if (!change.Push(operation)) {
+      break;
+    }
+  }
+  if (change.empty()) {
+    return;
+  }
+  MarkDirty();
+  socket_->SendPacket(net::packets::wvs_context::InventoryOperation(
+      change, *character_data_, false));
+  if (!leveled) {
+    return;
+  }
+  socket_->SendPacket(net::packets::user::UserEffectLocal(
+      net::packets::user::UserEffectType::kItemLevelUp));
+  if (field_ != nullptr) {
+    field_->user_pool().Broadcast(
+        net::packets::user::UserEffectRemote(
+            character_id_, net::packets::user::UserEffectType::kItemLevelUp),
+        this);
+  }
+  // LP 42 ends in ValidateStat 0x16A2CF0, which reads the new item stats
+  RecalcStats(game::stat::StatLayer::kBasic);
+  if (const uint64_t clamped = ClampHpMpToMax(); clamped != 0) {
+    SendStatChanged(clamped);
+  }
 }
 
 bool User::IncExp(
@@ -1165,11 +1256,13 @@ void User::OnSkillUseRequest(const game::skill::SkillUseRequest& request,
   if (summon_skill) {
     static_cast<void>(CreateSummoned(*skill, level, request));
   }
+  casting_skill_id_ = request.skill_id;
   if (buff) {
     SetTemporaryStat(buff->entries());
   } else if (handler != nullptr) {
     handler(*this, *skill, level, request);
   }
+  casting_skill_id_ = 0;
   socket_->SendPacket(net::packets::wvs_context::StatChanged(
       *character_data_, flags, ExclRequestAnswer()));
   RunStatChangedEvents(flags);
@@ -1374,8 +1467,12 @@ void User::ApplyPartySkill(const wz::SkillEntry& skill, const int32_t level,
 
 void User::SetTemporaryStat(
     const std::span<const game::stat::TemporaryStatEntry> stats) {
+  // The client reads no nBuffTimeR, so the server lengthens its own casts
+  const game::stat::DurationRate rate{
+      .reason = casting_skill_id_,
+      .percent = casting_skill_id_ != 0 ? passive_skill_data_.buff_time_r : 0};
   const game::stat::CharacterTemporaryStatFlag flag =
-      temporary_stats_.Set(stats);
+      temporary_stats_.Set(stats, rate);
   if (flag.IsEmpty()) {
     return;
   }
@@ -1701,6 +1798,8 @@ void User::RecalcStats(const game::stat::StatLayer from) {
   equipped_set_items_ = game::stat::CheckEquippedSetItem(character, equipped);
   real_equip_skill_bonus_ = game::skill::GetRealEquipSkillBonus(equipped);
   real_equip_ps_enchant_skill_ = game::stat::GetPsEnchantApplySkill(equipped);
+  defense_options_ =
+      game::combat::MakeDefenseOptions(equipped, options.field_type);
   if (from <= game::stat::StatLayer::kBasic) {
     // ValidateStat 0x16A2CF0 hands BasicStat the SecondaryStat of the last pass
     basic_stat_.SetFrom(character, equipped, equipped_set_items_, forced_stat_,
@@ -2634,6 +2733,9 @@ void User::ApplyItemBuff(const game::item::ItemBuffEffect& effect,
         .start = now,
         .extra = game::stat::GetResetTemporaryStatExtra(buff.stat)};
   }
+  if (effect.defense_att != 0) {
+    temporary_stats_.SetDefenseAtt(effect.defense_att);
+  }
   SetTemporaryStat(std::span(entries).first(count));
 }
 
@@ -3052,9 +3154,20 @@ void User::OnMobKilled(const int32_t mob_id, const int32_t count) {
 
 // Combat (CUserLocal attacks, hits and keydown holds)
 
+game::combat::AttackCount User::GetAttackCount(
+    const game::combat::AttackRequest& request, const wz::SkillEntry* skill,
+    const int32_t skill_level,
+    const game::combat::CalcDamageSkillSource& skills) const {
+  return game::combat::GetAttackCount(game::combat::MakeAttackCountInput(
+      *character_data_, basic_stat_, passive_skill_data_, temporary_stats_,
+      skills, request, skill, skill_level,
+      field_ == nullptr ? 0 : field_->field_template().field_type()));
+}
+
 game::combat::AttackReplayInput User::MakeAttackReplayInput(
     const game::combat::AttackRequest& request, const wz::SkillEntry* skill,
-    const game::combat::CalcDamageSkillSource& skills) const {
+    const game::combat::CalcDamageSkillSource& skills,
+    const game::combat::AttackCount& count) const {
   const game::combat::ReplaySession session{
       .character_id = character_id_,
       .party_id = static_cast<int32_t>(party_members_.party_id),
@@ -3063,10 +3176,11 @@ game::combat::AttackReplayInput User::MakeAttackReplayInput(
       .field_type =
           field_ == nullptr ? 0 : field_->field_template().field_type(),
       .star_force_class = GetStarForceClass(),
-      .additional = &additional_item_effect_};
+      .additional = &additional_item_effect_,
+      .final_attack_source_skill = final_attack_source_skill_};
   game::combat::AttackReplayInput input = game::combat::MakeAttackReplayInput(
       session, *character_data_, basic_stat_, secondary_stat_,
-      passive_skill_data_, temporary_stats_, skills, request, skill);
+      passive_skill_data_, temporary_stats_, skills, request, skill, count);
   AddCloneVariants(input);
   AddCalcDamageValuesVariants(input);
   return input;
@@ -3292,19 +3406,98 @@ game::combat::HitReplay User::ReplayMobHit(
     const std::chrono::steady_clock::time_point now) {
   const game::combat::CharacterDataSkillSource skills(*character_data_);
   game::combat::MobHitInput input = MakeMobHitInput(hit, skills);
+  using game::stat::CharacterTemporaryStat;
+  const CharacterStat& stat = character_data_->character_stat();
+  input.set_damaged = game::combat::SetDamagedUser{
+      .job = stat.job,
+      .hp = stat.hp,
+      .max_hp = stat.max_hp,
+      .mp = stat.mp,
+      .money = stat.money,
+      .psd_dam_absorb_shield_r = passive_skill_data_.dam_absorb_shield_r,
+      .x = position_.x,
+      .y = position_.y,
+      .field_limit =
+          field_ == nullptr
+              ? 0
+              : static_cast<uint32_t>(field_->field_template().field_limit()),
+      .field_type =
+          field_ == nullptr ? 0 : field_->field_template().field_type(),
+      .psd_ter_r = passive_skill_data_.ter_r,
+      .psd_imd_r = passive_skill_data_.imd_r,
+      .multilateral_resistance = game::stat::GetMultilateralBuff(
+          *character_data_, game::stat::MultilateralBuff::kResistance),
+      .inc_ter_r = secondary_stat_.inc_ter_r(),
+      .defense_att = temporary_stats_.defense_att(),
+      .shield_slot_item =
+          character_data_->inventory(game::inventory::InventoryType::kEquip)
+              .Find(static_cast<int16_t>(-static_cast<int16_t>(
+                  game::item::BodyPart::kShield))) != nullptr,
+      .riding_vehicle = game::stat::IsVehicle(
+          temporary_stats_.GetValue(CharacterTemporaryStat::kRideVehicle)),
+      .temporary = &temporary_stats_,
+      .skills = &skills,
+      .defense = &defense_options_,
+      .equip_upgrade = &additional_item_effect_.equip_upgrade};
+  input.set_damaged_mob = game::combat::SetDamagedMob{
+      .mob_template = input.mob_template,
+      .template_id = hit.template_id,
+      .blind = 0,
+      .boss = input.mob_template != nullptr &&
+              game::mob::IsBossTemplate(*input.mob_template)};
   if (const game::mob::Mob* mob =
           field_ == nullptr ? nullptr : field_->mob_pool().Find(hit.mob_id);
       input.mob_template != nullptr && mob != nullptr && !mob->dead() &&
       mob->template_id() == hit.template_id) {
     input.mob = game::combat::MakeMobHitMob(*mob);
+    input.set_damaged_mob.boss = mob->IsBossMob();
+    input.set_damaged_mob.has_position = true;
+    input.set_damaged_mob.x = mob->x();
+    input.set_damaged_mob.y = mob->y();
+    if (const game::mob::MobTemporaryStatEntry* blind =
+            mob->GetTemporaryStat(game::mob::MobStatFlag::kBlind)) {
+      input.set_damaged_mob.blind = blind->value;
+    }
   }
-  const game::combat::HitReplay replay = mob_hit_replay_.Resolve(input, now);
+  game::combat::HitReplay replay = mob_hit_replay_.Resolve(input, now);
   if (replay.verdict == game::combat::HitReplayVerdict::kMismatched) {
     NotifyDamageMismatch(std::format("hit by mob {}", hit.template_id),
                          hit.damage, replay.missed ? 0 : replay.expected, 0,
                          now);
   }
+  if (!replay.loss) {
+    const int32_t mp_burn = input.mob_template == nullptr
+                                ? 0
+                                : game::combat::MakeMobHitAttack(
+                                      *input.mob_template, hit.attack_index)
+                                      .mp_burn;
+    replay.loss = game::combat::GetUnreplayedMobHitLoss(
+        input.set_damaged, input.set_damaged_mob, hit.damage, mp_burn);
+  }
+  if (replay.loss->support != game::combat::MobHitLossSupport::kExact) {
+    util::LogDebug(
+        "[Damage] {} ({}) hit by mob {}: guard share not computed "
+        "({}), HP may drop more than the client counts",
+        input.character_name, character_id_, hit.template_id,
+        game::combat::MobHitLossSupportName(replay.loss->support));
+  }
   return replay;
+}
+
+void User::OnMobHit(const game::combat::MobHitLoss& loss) {
+  if (dead()) {
+    return;
+  }
+  const int32_t mp = loss.mp + loss.mp_burned;
+  if (mp > 0) {
+    IncMp(-mp);
+  }
+  if (loss.meso_cost > 0) {
+    std::ignore = IncMoney(
+        -std::min(loss.meso_cost, character_data_->character_stat().money),
+        false);
+  }
+  OnHit(loss.hp);
 }
 
 void User::NotifyDamageMismatch(
@@ -3349,18 +3542,11 @@ void User::OnAttack(const game::combat::AttackRequest& request,
                    character_id_);
     return;
   }
-  if (game::combat::GetAttackSupport(request.skill_id) !=
-      game::combat::AttackSupport::kSupported) {
-    util::LogWarn("[User] {} attack with skill {} refused: unknown layout",
-                  character_id_, request.skill_id);
-    return;
-  }
-  size_t max_targets = 1;
-  size_t max_hits = 1;
   int32_t mp_cost = 0;
   wz::SkillLevelData skill;
   const wz::SkillEntry* entry = nullptr;
   int32_t skill_level = 0;
+  const game::combat::CharacterDataSkillSource skills(*character_data_);
   if (request.skill_id != 0) {
     const game::skill::RequestSkillLevel resolved =
         ResolveRequestSkillLevel(request.skill_id, request.skill_level, now);
@@ -3388,12 +3574,14 @@ void User::OnAttack(const game::combat::AttackRequest& request,
       }
     }
     skill = entry->GetLevelData(skill_level);
-    max_targets = std::max<size_t>(1, static_cast<size_t>(skill.mob_count()));
-    max_hits = game::combat::GetMaxAttackHits(
-        request.skill_id, skill, character_data_->character_stat().job,
-        temporary_stats_);
     mp_cost = skill.mp_con();
   }
+  const game::combat::AttackCount count =
+      GetAttackCount(request, entry, skill_level, skills);
+  const auto max_targets = static_cast<size_t>(std::max(count.max_targets, 1));
+  const size_t max_hits = game::combat::GetMaxSentAttackHits(
+      count, skills, request.type, request.skill_id,
+      character_data_->character_stat().job);
   if (request.target_count > max_targets || request.hit_count > max_hits) {
     util::LogWarn(
         "[User] {} attack with skill {} refused: {} targets x {} "
@@ -3401,6 +3589,24 @@ void User::OnAttack(const game::combat::AttackRequest& request,
         character_id_, request.skill_id, request.target_count,
         request.hit_count, max_targets, max_hits);
     return;
+  }
+  // KMST TryDoingBodyAttack 0x19371D0 takes no MP and starts no cooltime
+  const bool body = request.type == game::combat::AttackType::kBody;
+  // TryDoingRepeatSkill 0x15565A0 repeats a super nova the first attack paid
+  const bool repeat =
+      game::combat::IsSuperNovaSkill(request.skill_id) && repeat_skill_ &&
+      repeat_skill_->skill_id == request.skill_id && now <= repeat_skill_->end;
+  if (repeat && repeat_skill_->attacks >=
+                    game::combat::MaxRepeatAttacks(*repeat_skill_, now)) {
+    util::LogWarn(
+        "[User] {} repeat attack {} refused: {} attacks in a repeat that "
+        "allows {}",
+        character_id_, request.skill_id, repeat_skill_->attacks,
+        game::combat::MaxRepeatAttacks(*repeat_skill_, now));
+    return;
+  }
+  if (body || repeat) {
+    mp_cost = 0;
   }
   const bool keydown = game::skill::IsKeydownSkill(request.skill_id);
   if (keydown) {
@@ -3422,9 +3628,8 @@ void User::OnAttack(const game::combat::AttackRequest& request,
     }
   }
   // The client computed its lines before the attack's MP was taken
-  const game::combat::CharacterDataSkillSource skills(*character_data_);
   const game::combat::AttackReplayInput input =
-      MakeAttackReplayInput(request, entry, skills);
+      MakeAttackReplayInput(request, entry, skills, count);
   // CheckConsumeForActiveSkill 0x14C1210 costs a clone's repeat no MP
   const game::field::ObjectId clone_guess = GuessCloneAttacker(request);
   if (clone_guess == 0 && mp_cost > character_data_->character_stat().mp) {
@@ -3433,7 +3638,7 @@ void User::OnAttack(const game::combat::AttackRequest& request,
                   character_data_->character_stat().mp, mp_cost);
     return;
   }
-  if (entry != nullptr && !keydown &&
+  if (entry != nullptr && !keydown && !body && !repeat &&
       !TakeSkillCooltime(*entry, skill_level, now)) {
     util::LogWarn("[User] {} attack with skill {} refused: cooltime",
                   character_id_, request.skill_id);
@@ -3442,6 +3647,11 @@ void User::OnAttack(const game::combat::AttackRequest& request,
   if (keydown) {
     ++keydown_hold_->attacks;
     keydown_hold_->last_request = now;
+  }
+  if (repeat) {
+    ++repeat_skill_->attacks;
+  } else if (game::combat::IsSuperNovaSkill(request.skill_id)) {
+    repeat_skill_ = game::combat::MakeRepeatSkill(request.skill_id, skill, now);
   }
   if (clone_guess == 0 && mp_cost > 0) {
     IncMp(-mp_cost);
@@ -3530,6 +3740,8 @@ void User::OnFinalAttackRequest(
       .skill_id = grant->skill_id,
       .expire = now + std::chrono::milliseconds(grant->delay) +
                 game::constants::kFinalAttackGrantSlack};
+  // TryRegisterFinalAttackBySvrRequest 0x1493990 keeps it at +0xBC38
+  final_attack_source_skill_ = grant->source_skill_id;
   socket_->SendPacket(net::packets::user::UserFinalAttackRequest(*grant));
 }
 
@@ -3601,6 +3813,7 @@ void User::Revive() {
   std::ignore = ClampHpMpToMax();
   MarkDirty();
   keydown_hold_.reset();
+  repeat_skill_.reset();
 }
 
 namespace {

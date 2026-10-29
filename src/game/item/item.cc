@@ -12,6 +12,7 @@
 #include "game/character/character_data.h"
 #include "game/constants/item_constants.h"
 #include "game/inventory/inventory.h"
+#include "game/item/item_growth.h"
 #include "game/item/item_slot.h"
 #include "util/rng.h"
 #include "util/time.h"
@@ -229,6 +230,7 @@ std::expected<ItemSlot, ItemCreateError> CreateItem(
     case ItemSlotType::kEquip: {
       ItemSlotEquip equip = CreateEquip(item, grant, rng);
       equip.base = base;
+      InitGrowth(equip, rng);
       return equip;
     }
     case ItemSlotType::kPet: {

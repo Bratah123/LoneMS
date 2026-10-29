@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <string_view>
 
+#include "game/combat/attack_post_step.h"
 #include "game/combat/combat.h"
 #include "game/guild/guild_mark.h"
 #include "net/opcodes.h"
@@ -30,17 +31,6 @@ constexpr uint16_t kMaxRemoteAttackAction = 0x461;
 // CUserRemote::OnAttack 0x1577640 u8 before each line -> ATTACKINFO +88
 constexpr uint8_t kRemoteAttackNotCritical = 0;
 constexpr uint8_t kRemoteAttackCritical = 1;
-// GetAdvancedBullet / AttackCountHyperSkill 0xC6CDA0 / 0xC6CDD0 ids
-constexpr std::array<int32_t, 62> kRemoteShootHyperCountSkills = {
-    1120017,   1121008,   1221009,   1221011,   2121003,   2121006,  2221006,
-    3121015,   3121020,   3221017,   4121013,   4221007,   4331000,  4341009,
-    5121007,   5121016,   5121017,   5121020,   5221016,   5320011,  5321000,
-    5321004,   5321012,   5721061,   5721064,   11121103,  11121203, 12000026,
-    12100028,  12110028,  12120010,  12120011,  13121002,  14121002, 15111022,
-    15120003,  15121002,  21120005,  21120006,  21121013,  22181002, 25121005,
-    31111005,  31121001,  35121016,  41121001,  41121002,  41121009, 42121000,
-    51121007,  51121008,  61121100,  61121201,  65121007,  65121008, 65121101,
-    112101009, 112111004, 112120000, 112120001, 112120002, 112120003};
 // The hyper level LP 532 reads. 0 adds no skill id and no extra projectiles
 constexpr uint8_t kNoRemoteShootHyperLevel = 0;
 // CUserRemote::OnAttack 0x1577640 reads the keydown time for these
@@ -48,6 +38,20 @@ constexpr std::array<int32_t, 4> kRemoteKeydownTimeSkills = {
     2321001, 2221052, 11121052, 12121054};
 // CUserRemote::OnAttack 0x1577640 keydown rect move when none was sent
 constexpr int16_t kNoRemoteRectMove = 0;
+// CUserRemote::OnAttack 0x1577640 Zero byte, 1 goes to OnTagAssist 0x1584C50
+constexpr uint8_t kRemoteZeroMainAttack = 0;
+constexpr uint8_t kRemoteZeroTagAssist = 1;
+// CUserRemote::OnAttack 0x1577640 returns right after the Zero byte for this
+constexpr int32_t kRemoteZeroNoBodySkill = 101110104;
+// CUserRemote::OnAttack 0x1577640 two u32 for this skill only off the tag path
+constexpr int32_t kRemoteZeroShadowStrikeBlade = 101000202;
+// CUserRemote::OnAttack 0x1577640 u32 after Formation Attack's targets
+constexpr int32_t kRemoteFormationAttackSkill = 112110003;
+constexpr uint32_t kUnknownRemoteFormationAttackValue = 0;
+// CUserRemote::OnAttack 0x1577640 Soul Bomb tail, from LP 734 the server lacks
+constexpr int32_t kRemoteSoulBombSkill = 42100007;
+constexpr uint16_t kUnknownRemoteSoulBombValue = 0;
+constexpr uint8_t kNoRemoteSoulBombPoints = 0;
 
 // CUserRemote::OnHit 0x1578FA0 u8 after the damage, a critical mark
 constexpr uint8_t kRemoteHitNotCritical = 0;
@@ -71,6 +75,8 @@ opcode::Server AttackOpcode(const game::combat::AttackType type) {
       return opcode::Server::kUserShootAttack;
     case game::combat::AttackType::kMagic:
       return opcode::Server::kUserMagicAttack;
+    case game::combat::AttackType::kBody:
+      return opcode::Server::kUserBodyAttack;
     case game::combat::AttackType::kMelee:
       break;
   }
@@ -81,8 +87,40 @@ uint16_t ActionWord(const uint16_t action, const bool left) {
   return static_cast<uint16_t>(action | (left ? 1U << kLeftShift : 0U));
 }
 
+void EncodeRemoteTargets(OutPacket& packet,
+                         const game::combat::AttackRequest& request,
+                         const bool line_counts) {
+  for (const game::combat::AttackTarget& target : request.target_list()) {
+    packet.Encode4(target.mob_id);
+    if (target.mob_id == 0) {
+      continue;
+    }
+    packet.Encode1(target.hit_action);
+    packet.Encode1(target.foreground_action != 0 ? 1 : 0);
+    packet.Encode1(target.alone != 0 ? 1 : 0);
+    packet.Encode2(target.delay);
+    if (line_counts) {
+      packet.Encode1(request.hit_count);
+    }
+    for (uint8_t hit = 0; hit < request.hit_count; ++hit) {
+      if (!line_counts) {
+        packet.Encode1(target.critical[hit] ? kRemoteAttackCritical
+                                            : kRemoteAttackNotCritical);
+      }
+      packet.Encode4(static_cast<uint32_t>(target.damage[hit]));
+    }
+  }
+}
+
+// The point is read as a u32, so a negative coordinate is sign extended
+void EncodePoint32(OutPacket& packet, const int16_t x, const int16_t y) {
+  packet.Encode4(static_cast<uint32_t>(static_cast<int32_t>(x)));
+  packet.Encode4(static_cast<uint32_t>(static_cast<int32_t>(y)));
+}
+
 }  // namespace
 
+// CUserRemote::OnAttack 0x1577640 and CUserZeroSub::OnTagAssist 0x1584C50
 OutPacket UserAttack(const RemoteAttacker& attacker,
                      const game::combat::AttackRequest& request) {
   OutPacket packet(AttackOpcode(request.type));
@@ -92,14 +130,35 @@ OutPacket UserAttack(const RemoteAttacker& attacker,
       (request.target_count << kTargetCountShift) | request.hit_count));
   packet.Encode1(attacker.level);
   packet.Encode1(request.skill_level);
-  if (request.skill_level != 0) {
-    packet.Encode4(static_cast<uint32_t>(request.skill_id));
+  // The client reads no skill id, and so tests none, for level 0
+  const int32_t skill_id = request.skill_level != 0 ? request.skill_id : 0;
+  if (skill_id != 0) {
+    packet.Encode4(static_cast<uint32_t>(skill_id));
+  }
+  const int16_t point_x =
+      request.has_attack_point ? request.point_x : attacker.x;
+  const int16_t point_y =
+      request.has_attack_point ? request.point_y : attacker.y;
+  const bool zero = game::combat::IsZeroSkill(skill_id);
+  const bool tag_assist = zero && request.zero_tag != 0;
+  if (zero) {
+    packet.Encode1(tag_assist ? kRemoteZeroTagAssist : kRemoteZeroMainAttack);
+    if (tag_assist) {
+      packet.Encode2(static_cast<uint16_t>(
+          request.has_user_position ? request.user_x : attacker.x));
+      packet.Encode2(static_cast<uint16_t>(
+          request.has_user_position ? request.user_y : attacker.y));
+    }
+  }
+  if (!tag_assist && skill_id == kRemoteZeroNoBodySkill) {
+    return packet;
   }
   if (request.type == game::combat::AttackType::kShoot &&
-      std::ranges::contains(kRemoteShootHyperCountSkills, request.skill_id)) {
+      game::combat::HasAdvancedCountHyperSkill(skill_id)) {
     packet.Encode1(kNoRemoteShootHyperLevel);
   }
-  if (std::ranges::contains(kRemoteAttackPassiveSkills, request.skill_id)) {
+  if (!tag_assist &&
+      std::ranges::contains(kRemoteAttackPassiveSkills, skill_id)) {
     packet.Encode1(kNoRemoteAttackPassiveLevel);
   }
   packet.Encode1(kRemoteAttackNoOption);
@@ -112,27 +171,29 @@ OutPacket UserAttack(const RemoteAttacker& attacker,
   packet.Encode1(request.action_type);
   packet.Encode1(request.attack_speed);
   packet.Encode4(static_cast<uint32_t>(attacker.bullet_item_id));
-  for (const game::combat::AttackTarget& target : request.target_list()) {
-    packet.Encode4(target.mob_id);
-    if (target.mob_id == 0) {
-      continue;
-    }
-    packet.Encode1(target.hit_action);
-    packet.Encode1(target.foreground_action != 0 ? 1 : 0);
-    packet.Encode1(target.alone != 0 ? 1 : 0);
-    packet.Encode2(target.delay);
-    for (uint8_t hit = 0; hit < request.hit_count; ++hit) {
-      packet.Encode1(target.critical[hit] ? kRemoteAttackCritical
-                                          : kRemoteAttackNotCritical);
-      packet.Encode4(static_cast<uint32_t>(target.damage[hit]));
-    }
-  }
-  if (std::ranges::contains(kRemoteKeydownTimeSkills, request.skill_id)) {
+  EncodeRemoteTargets(packet, request,
+                      !tag_assist && game::combat::IsSoulShearSkill(skill_id));
+  if (!tag_assist &&
+      std::ranges::contains(kRemoteKeydownTimeSkills, skill_id)) {
     packet.Encode4(request.keydown);
+  } else if (game::combat::IsRemoteAttackPointSkill(skill_id) &&
+             (!tag_assist || skill_id != kRemoteZeroShadowStrikeBlade)) {
+    EncodePoint32(packet, point_x, point_y);
   }
-  if (game::combat::IsKeydownRectMoveSkill(request.skill_id)) {
-    packet.Encode2(static_cast<uint16_t>(kNoRemoteRectMove));
-    packet.Encode2(static_cast<uint16_t>(kNoRemoteRectMove));
+  if (game::combat::IsKeydownRectMoveSkill(skill_id)) {
+    packet.Encode2(static_cast<uint16_t>(
+        request.has_rect_move ? request.rect_move_x : kNoRemoteRectMove));
+    packet.Encode2(static_cast<uint16_t>(
+        request.has_rect_move ? request.rect_move_y : kNoRemoteRectMove));
+  }
+  if (tag_assist) {
+    return packet;
+  }
+  if (skill_id == kRemoteFormationAttackSkill) {
+    packet.Encode4(kUnknownRemoteFormationAttackValue);
+  } else if (skill_id == kRemoteSoulBombSkill) {
+    packet.Encode2(kUnknownRemoteSoulBombValue);
+    packet.Encode1(kNoRemoteSoulBombPoints);
   }
   return packet;
 }

@@ -188,6 +188,9 @@ struct MobHitUser {
 // CalcDamage::GetMesoGuardReduce 0xD06580
 [[nodiscard]] int32_t GetMesoGuardReduce(const CalcDamageSkillSource& skills,
                                          int64_t money, double damage);
+// The mesos a reduce costs at GetMesoGuardReduce's price, which no packet sends
+[[nodiscard]] int64_t GetMesoGuardCost(const CalcDamageSkillSource& skills,
+                                       int32_t reduce);
 
 // CalcDamage::CheckPDamageMiss 0xD11130 / CheckMDamageMiss 0xD112A0
 [[nodiscard]] bool CheckDamageMiss(bool magic, uint32_t random,

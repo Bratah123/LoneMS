@@ -156,7 +156,7 @@ void SetUpMagicCritical(DamageBranchContext& context, MDamageLocals& locals) {
   const int32_t damage_add = util::AddWrapped(
       util::AddWrapped(
           ClampRate(Temporary(user, CharacterTemporaryStat::kEnrageCrDamMin)),
-          Temporary(user, CharacterTemporaryStat::kUnknown47)),
+          Temporary(user, CharacterTemporaryStat::kIndieCrMin)),
       evan_damage);
   const int32_t min_add = util::AddWrapped(additional.critical_min, damage_add);
   locals.critical_damage_add = util::AddWrapped(
@@ -407,8 +407,7 @@ void CalcMagicBaseDamage(DamageBranchContext& context,
                        locals.stolen ? user.psd.lv2pdam_x : user.psd.lv2mdam_x),
       user.level);
   damage = static_cast<double>(level_damage) / kPercent + damage;
-  const int32_t inflation =
-      Temporary(user, CharacterTemporaryStat::kUnknown162);
+  const int32_t inflation = Temporary(user, CharacterTemporaryStat::kInflation);
   if (IsInflationSkill(skill_id) && inflation > kInflationThreshold) {
     damage = static_cast<double>(inflation - kInflationThreshold) /
                  kInflationDivisor * kInflationScale * damage +

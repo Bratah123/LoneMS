@@ -15,9 +15,12 @@ struct RemoteAttacker {
   uint32_t character_id = 0;
   uint8_t level = 0;
   int32_t bullet_item_id = 0;
+  // The server position, for the points the attack packet lacks
+  int16_t x = 0;
+  int16_t y = 0;
 };
 
-// CUserRemote::OnAttack 0x1577640: LP 531 / 532 / 533 by attack type
+// CUserRemote::OnAttack 0x1577640: LP 531 / 532 / 533 / 534 by attack type
 [[nodiscard]] OutPacket UserAttack(const RemoteAttacker& attacker,
                                    const game::combat::AttackRequest& request);
 

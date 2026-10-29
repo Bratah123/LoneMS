@@ -204,6 +204,8 @@ struct PassiveSkillData {
   int32_t dis_count_r = 0;
   // nPqPointR (PSD +156), only point quest 7907 reads it
   int32_t pq_point_r = 0;
+  // nBuffTimeR (PSD +320), which no client code reads
+  int32_t buff_time_r = 0;
   int32_t abnormal_dam_r = 0;
   int32_t acc2dam = 0;
   int32_t pdd2dam = 0;

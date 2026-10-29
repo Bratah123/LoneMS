@@ -398,6 +398,24 @@ int32_t GetMesoGuardReduce(const CalcDamageSkillSource& skills,
   return reduce >= whole ? whole : reduce;
 }
 
+int64_t GetMesoGuardCost(const CalcDamageSkillSource& skills,
+                         const int32_t reduce) {
+  const LearnedSkill guard =
+      skills.GetSkill(SkillIdValue(SkillId::kThiefMesoguard));
+  if (!guard.learned() || reduce <= 0) {
+    return 0;
+  }
+  const int32_t guard_x = guard.data().x();
+  int32_t cost_r = guard_x;
+  const LearnedSkill mastery =
+      skills.GetSkill(SkillIdValue(SkillId::kThiefMasterMesoMastery));
+  if (mastery.learned()) {
+    const int32_t lowered = guard_x - mastery.data().w();
+    cost_r = std::min(lowered <= 0 ? 0 : lowered, guard_x);
+  }
+  return static_cast<int64_t>(reduce) * cost_r / kMesoGuardMaxRate;
+}
+
 // CalcDamage::CheckPDamageMiss 0xD11130 / CheckMDamageMiss 0xD112A0
 bool CheckDamageMiss(const bool magic, const uint32_t random,
                      const MobHitUser& user, const MobHitMob& mob,
@@ -573,7 +591,8 @@ MobHitBuffs MakeMobHitBuffs(const stat::TemporaryStats& temporary) {
   buffs.cross_over_chain_x0 =
       temporary.GetExtra(CharacterTemporaryStat::kCrossOverChain, 0);
   buffs.spirit_link = temporary.GetValue(CharacterTemporaryStat::kSpiritLink);
-  buffs.add_dam_stack = temporary.GetValue(CharacterTemporaryStat::kUnknown385);
+  buffs.add_dam_stack =
+      temporary.GetValue(CharacterTemporaryStat::kMobAddDamStack);
   if (buffs.add_dam_stack != 0) {
     const wz::MobSkillLevelData* data =
         wz::SkillInfo::Get().GetMobSkillLevelData(kAddDamMobSkill,

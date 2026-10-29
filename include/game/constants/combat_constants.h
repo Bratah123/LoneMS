@@ -45,6 +45,11 @@ inline constexpr std::chrono::milliseconds kMinKeydownAttackInterval{90};
 // A hold with no attack or end request for this long is over
 inline constexpr std::chrono::seconds kKeydownHoldTimeout{30};
 
+// A repeat skill with no Skill.wz subTime attacks at most this often
+inline constexpr std::chrono::milliseconds kMinRepeatAttackInterval{90};
+// Network jitter a repeat skill's attacks may arrive early or late by
+inline constexpr std::chrono::seconds kRepeatAttackSlack{1};
+
 // HP a character has after the death return to town
 inline constexpr int32_t kDeathReturnHp = 50;
 // Percent of the EXP its level needs that a character loses on death

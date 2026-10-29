@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <optional>
 
+#include "game/combat/attack_post_step.h"
 #include "game/combat/calc_damage.h"
 #include "wz/mob_info.h"
 
@@ -38,11 +39,6 @@ namespace lonems::game::combat {
 [[nodiscard]] bool IsSelfDestructSummonedSkill(int32_t skill_id);
 // sub_D43970: the Flame Elementals, which TryDoingAttack returns for at once
 [[nodiscard]] bool IsFlameElementalSummonedSkill(int32_t skill_id);
-// CMobTemplate::IsVulnerableTo 0xAF9AC0 (member names inferred)
-[[nodiscard]] bool IsVulnerableTo(const wz::MobTemplate& mob, int32_t skill_id);
-// CMob::GetFixedDamage 0xAA8870: fixedDamageR of the max HP, else fixedDamage
-[[nodiscard]] int32_t GetMobFixedDamage(const wz::MobTemplate& mob,
-                                        int32_t client_max_hp);
 // TryDoingAttack 0xD58017: the fixed damage, then IsVulnerableTo
 [[nodiscard]] int32_t ApplySummonedMobRules(const wz::MobTemplate& mob,
                                             int32_t client_max_hp,

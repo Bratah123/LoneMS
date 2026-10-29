@@ -28,9 +28,6 @@ namespace lonems::game::combat {
 
 namespace {
 
-// TryDoingMagicAttack 0x15001AF var_1BC: lines per attackCount in a mode
-constexpr size_t kLarknessLineMultiplier = 2;
-
 // The Larkness skill kind is the hundreds digit of the id
 constexpr int32_t kLarknessDigitDivisor = 100;
 constexpr int32_t kLarknessDigitModulo = 10;
@@ -56,9 +53,10 @@ bool IsSkill(const int32_t skill_id, const skill::SkillId id) {
 // is_super_nova_skill 0xC6CB90
 constexpr std::array<int32_t, 2> kSuperNovaSkills = {4221052, 65121052};
 
-// is_rush_bomb_skill 0xC6B140, the ids its switch compares directly
-constexpr std::array<int32_t, 10> kRushBombSkills = {
-    2221012,  5101012,  42120003,  61111100,  61111111,
+// is_rush_bomb_skill 0xC6B140 compares these (immediates 0xC6B144-0xC6B1A9)
+constexpr std::array<int32_t, 17> kRushBombSkills = {
+    2221012,  5101012,  5101014,   5301001,   12121001, 14111022,
+    27121201, 31201001, 40021186,  42120003,  61111100, 61111111,
     61111113, 61111218, 101120200, 101120203, 101120205};
 
 // sub_C6B800
@@ -69,19 +67,57 @@ constexpr std::array<int32_t, 5> kZeroSkillJobs = {10000, 10100, 10110, 10111,
                                                    10112};
 constexpr int32_t kSkillJobDivisor = 10000;
 
-// CUserRemote::OnAttack 0x1577640 reads extra data for these skills
-constexpr std::array<int32_t, 6> kSpecialRemoteAttackSkills = {
-    42100007, 42111002, 80011050, 101000102, 101000202, 112110003};
-
-// is_screen_center_attack_skill 0xC6CBB0, whose CP layout is not traced
-constexpr std::array<int32_t, 6> kScreenCenterAttackSkills = {
-    13121052, 14121052, 15121052, 80001429, 80001431, 100001283};
+// The sender writes this point after the targets in place of GetPos (0x157F4D1)
+constexpr int32_t kZeroAirRiotShockWave = 101000102;
+// CUserRemote::OnAttack 0x1577640 reads two u32 after the targets for these
+constexpr int32_t kZeroShadowStrikeBlade = 101000202;
+// CUserRemote::OnAttack 0x1577640 reads a u8 count per target, not a crit
+constexpr std::array<int32_t, 2> kSoulShearSkills = {
+    skill::SkillIdValue(skill::SkillId::kKanna3SoulShear),
+    skill::SkillIdValue(skill::SkillId::kCommon2SoulShear)};
 
 // CUserLocal::DoActiveSkill_Prepare 0x153C6E0 sends a position for this
 constexpr int32_t kPreparePositionSkill = 14121004;
 
 // Shoot option bit 6 is CTS NoBulletConsume (0x154A87B, 0x15840F3)
 constexpr uint8_t kOptionNoBulletConsume = 0x40;
+
+// is_shoot_skill_not_consuming_bullet 0xCDA5F0 compares these
+constexpr std::array<int32_t, 10> kNotConsumingBulletSkills = {
+    1078,     5701010,  5721055,  13101020, 14101006,
+    33101002, 33121052, 80001279, 80001629, 112111016};
+// is_shoot_skill_not_using_shooting_weapon 0xC6FF40 compares these
+constexpr std::array<int32_t, 37> kNotUsingShootingWeaponSkills = {
+    1078,      1079,     5121013,  5121016,  5121017,  21000004, 21100007,
+    21120006,  31001000, 31101000, 31111005, 36101009, 36111010, 36121001,
+    40021183,  40021184, 40021185, 42001000, 42001005, 42001006, 42121002,
+    51001004,  51111007, 51121008, 61001101, 61111215, 80001279, 80001387,
+    80001418,  80001587, 80001629, 80011053, 80011087, 95001001, 101000202,
+    101100202, 101110201};
+// The rest of 0xC6FF40's ids, past the sorted list above
+constexpr std::array<int32_t, 3> kNotUsingShootingWeaponHighSkills = {
+    101110204, 112110003, 112111016};
+// 0xC6FF40 also takes 80011065-80011067 and 80011073-80011077
+constexpr int32_t kNotUsingShootingWeaponRange1First = 80011065;
+constexpr int32_t kNotUsingShootingWeaponRange1Last = 80011067;
+constexpr int32_t kNotUsingShootingWeaponRange2First = 80011073;
+constexpr int32_t kNotUsingShootingWeaponRange2Last = 80011077;
+// is_field_attack_obj_skill 0x5B1610: skill id / 10000 is 9500
+constexpr int32_t kFieldAttackObjRoot = 9500;
+// sub_C6C400: the Jett jobs Job_GetDummyBulletItemId 0xCDA150 gives a bullet
+constexpr std::array<int32_t, 4> kJettDummyBulletJobs = {
+    character::JobId(character::Job::kJett),
+    character::JobId(character::Job::kJett2),
+    character::JobId(character::Job::kJett3),
+    character::JobId(character::Job::kJett4)};
+
+// UpdateAboutBodyAttack 0x151EBA0 starts a body attack with these
+constexpr int32_t kBodyPressureSkill =
+    skill::SkillIdValue(skill::SkillId::kAran2BodyPressure);
+constexpr int32_t kShieldAttackSkill =
+    skill::SkillIdValue(skill::SkillId::kCommonAirshipLv4);
+constexpr int32_t kGiantRobotSkill =
+    skill::SkillIdValue(skill::SkillId::kMechanic4GiantRobotSg88);
 
 // is_davenger_job 0x471810
 constexpr std::array<character::Job, 4> kDavengerJobs = {
@@ -171,13 +207,93 @@ int32_t MaxKeydownAttacks(const KeydownHold& hold,
   return static_cast<int32_t>(held / constants::kMinKeydownAttackInterval) + 1;
 }
 
-AttackSupport GetAttackSupport(const int32_t skill_id) {
-  if (IsSuperNovaSkill(skill_id) || IsRushBombSkill(skill_id) ||
-      IsZeroSkill(skill_id) || Contains(kSpecialRemoteAttackSkills, skill_id) ||
-      Contains(kScreenCenterAttackSkills, skill_id)) {
-    return AttackSupport::kUnknownSkillLayout;
+RepeatSkill MakeRepeatSkill(const int32_t skill_id,
+                            const wz::SkillLevelData& level,
+                            const std::chrono::steady_clock::time_point now) {
+  // TryDoingRepeatSkill attacks while now < start + 1000 * tTime
+  const std::chrono::seconds time{std::max(level.time(), 0)};
+  const std::chrono::milliseconds sub_time{std::max<int64_t>(
+      level.sub_time(), constants::kMinRepeatAttackInterval.count())};
+  return RepeatSkill{.skill_id = skill_id,
+                     .started = now,
+                     .end = now + time + constants::kRepeatAttackSlack,
+                     .sub_time = sub_time,
+                     .attacks = 1};
+}
+
+int32_t MaxRepeatAttacks(const RepeatSkill& repeat,
+                         const std::chrono::steady_clock::time_point now) {
+  const auto elapsed = std::max(now - repeat.started,
+                                std::chrono::steady_clock::duration::zero()) +
+                       constants::kRepeatAttackSlack;
+  return static_cast<int32_t>(elapsed / repeat.sub_time) + 1;
+}
+
+bool IsRemoteAttackPointSkill(const int32_t skill_id) {
+  return IsSuperNovaSkill(skill_id) || IsScreenCenterAttackSkill(skill_id) ||
+         skill_id == kZeroShadowStrikeBlade ||
+         skill_id == kZeroAirRiotShockWave;
+}
+
+bool IsSoulShearSkill(const int32_t skill_id) {
+  return Contains(kSoulShearSkills, skill_id);
+}
+
+bool IsServerTriggeredAttackSkill(const int32_t skill_id) {
+  return IsSkill(skill_id, skill::SkillId::kKanna2SoulBomb) ||
+         IsSoulShearSkill(skill_id);
+}
+
+namespace {
+
+// Job_GetDummyBulletItemId 0xCDA150 above 0, with a2 and a3 at 0
+bool HasDummyBullet(const int32_t job) {
+  using character::Job;
+  return character::IsJobBranch(job, Job::kMechanic) ||
+         character::IsJobLine(job, Job::kCannonShooter2) ||
+         job == character::JobId(Job::kCannonShooter) ||
+         character::IsMercedesJob(job) || character::IsAngelicBursterJob(job) ||
+         std::ranges::contains(kJettDummyBulletJobs, job);
+}
+
+// is_shoot_skill_not_using_shooting_weapon 0xC6FF40 with a2 0
+bool IsShootSkillNotUsingShootingWeapon(const int32_t skill_id) {
+  return std::ranges::binary_search(kNotUsingShootingWeaponSkills, skill_id) ||
+         Contains(kNotUsingShootingWeaponHighSkills, skill_id) ||
+         (skill_id >= kNotUsingShootingWeaponRange1First &&
+          skill_id <= kNotUsingShootingWeaponRange1Last) ||
+         (skill_id >= kNotUsingShootingWeaponRange2First &&
+          skill_id <= kNotUsingShootingWeaponRange2Last);
+}
+
+}  // namespace
+
+bool IsShootSkillNotConsumingBullet(const int32_t skill_id) {
+  const int32_t root = skill::GetSkillRoot(skill_id);
+  return Contains(kNotConsumingBulletSkills, skill_id) ||
+         HasDummyBullet(root) || IsShootSkillNotUsingShootingWeapon(skill_id) ||
+         (skill_id > 0 && root == kFieldAttackObjRoot);
+}
+
+bool IsBodyAttackSkill(const int32_t skill_id) {
+  return skill_id == kBodyPressureSkill || skill_id == kShieldAttackSkill ||
+         skill_id == kGiantRobotSkill;
+}
+
+bool CanBodyAttack(const int32_t skill_id,
+                   const stat::TemporaryStats& temporary,
+                   const bool has_summoned) {
+  using stat::CharacterTemporaryStat;
+  switch (skill_id) {
+    case kBodyPressureSkill:
+      return temporary.GetValue(CharacterTemporaryStat::kBodyPressure) != 0;
+    case kShieldAttackSkill:
+      return temporary.GetValue(CharacterTemporaryStat::kShieldAttack) != 0;
+    case kGiantRobotSkill:
+      return has_summoned;
+    default:
+      return false;
   }
-  return AttackSupport::kSupported;
 }
 
 bool IsLarknessMixSkill(const int32_t skill_id) {
@@ -218,16 +334,6 @@ bool IsLarknessMultiple(const int32_t skill_id, const int32_t job,
          ((sunfire || equilibrium) && IsLarknessLightSkill(skill_id));
 }
 
-size_t GetMaxAttackHits(const int32_t skill_id, const wz::SkillLevelData& skill,
-                        const int32_t job,
-                        const stat::TemporaryStats& temporary) {
-  const auto base = static_cast<size_t>(std::max(1, skill.attack_count()));
-  const size_t multiplier = IsLarknessMultiple(skill_id, job, temporary)
-                                ? kLarknessLineMultiplier
-                                : 1;
-  return std::min(base * multiplier, kMaxAttackHits);
-}
-
 int64_t AttackRequest::TotalDamage(const AttackTarget& target) const {
   int64_t total = 0;
   for (uint8_t hit = 0; hit < hit_count; ++hit) {
@@ -242,15 +348,11 @@ std::string_view AttackDecodeResultName(const AttackDecodeResult result) {
       return "decoded";
     case AttackDecodeResult::kMalformed:
       return "malformed";
-    case AttackDecodeResult::kBoxAttack:
-      return "box attack layout";
-    case AttackDecodeResult::kNoBulletConsume:
-      return "NoBulletConsume bullet layout (sub_CDA5F0)";
   }
   return "unknown";
 }
 
-// TryDoingMeleeAttack 0x1520C30, Zero 0x157D960, shoot and magic senders
+// TryDoingMeleeAttack 0x1520C30 and the shoot, magic, Zero and body senders
 AttackDecodeResult AttackRequest::Decode(net::InPacket& packet,
                                          const AttackType attack_type) {
   type = attack_type;
@@ -263,7 +365,7 @@ AttackDecodeResult AttackRequest::Decode(net::InPacket& packet,
   target_count = (mask >> kTargetCountShift) & kCountMask;
   skill_id = static_cast<int32_t>(packet.Decode4());
   skill_level = packet.Decode1();
-  if (type != AttackType::kMagic) {
+  if (type == AttackType::kMelee || type == AttackType::kShoot) {
     add_attack_proc = packet.Decode1();
   }
   skill_crc = packet.Decode4();
@@ -281,8 +383,9 @@ AttackDecodeResult AttackRequest::Decode(net::InPacket& packet,
   if (type == AttackType::kShoot) {
     jablin = packet.Decode1();
     if (box_attack) {
-      return packet.failed() ? AttackDecodeResult::kMalformed
-                             : AttackDecodeResult::kBoxAttack;
+      box_body_id = packet.Decode4();
+      box_x = static_cast<int16_t>(packet.Decode2());
+      box_y = static_cast<int16_t>(packet.Decode2());
     }
   }
   const uint16_t action_word = packet.Decode2();
@@ -303,20 +406,34 @@ AttackDecodeResult AttackRequest::Decode(net::InPacket& packet,
     bullet_position = packet.Decode2();
     cash_bullet_position = packet.Decode2();
     shoot_range = packet.Decode1();
-    if (!packet.failed() && (option & kOptionNoBulletConsume) != 0) {
-      return AttackDecodeResult::kNoBulletConsume;
+    // 0x154A8C3: the bullet id follows unless the skill fires no bullet
+    if ((option & kOptionNoBulletConsume) != 0 &&
+        !IsShootSkillNotConsumingBullet(skill_id)) {
+      no_consume_bullet_item_id = static_cast<int32_t>(packet.Decode4());
     }
   }
   for (uint8_t index = 0; index < target_count; ++index) {
     DecodeTarget(packet, hit_count, targets[index]);
   }
-  // The senders write GetPos x / y after the targets (0x15849BB, 0x1580404)
-  constexpr size_t kUserPositionBytes = 4;
-  if (!packet.failed() && !IsScreenCenterAttackSkill(skill_id) &&
-      packet.remaining() >= kUserPositionBytes) {
+  // Every sender writes a point after the targets (0x157F4D1, 0x15849BB)
+  point_x = static_cast<int16_t>(packet.Decode2());
+  point_y = static_cast<int16_t>(packet.Decode2());
+  has_attack_point = !packet.failed();
+  if (has_attack_point && !IsScreenCenterAttackSkill(skill_id) &&
+      !IsSuperNovaSkill(skill_id) && skill_id != kZeroAirRiotShockWave) {
     has_user_position = true;
-    user_x = static_cast<int16_t>(packet.Decode2());
-    user_y = static_cast<int16_t>(packet.Decode2());
+    user_x = point_x;
+    user_y = point_y;
+  }
+  constexpr size_t kPointBytes = 4;
+  // 0x1584CE0 writes the rect move last, after any job-specific point
+  if (!packet.failed() && IsKeydownRectMoveSkill(skill_id) &&
+      packet.remaining() >= kPointBytes) {
+    [[maybe_unused]] const std::span<const uint8_t> before_rect_move =
+        packet.DecodeBuffer(packet.remaining() - kPointBytes);
+    has_rect_move = true;
+    rect_move_x = static_cast<int16_t>(packet.Decode2());
+    rect_move_y = static_cast<int16_t>(packet.Decode2());
   }
   return packet.failed() ? AttackDecodeResult::kMalformed
                          : AttackDecodeResult::kDecoded;
@@ -330,7 +447,15 @@ int32_t GetBulletItemId(const character::CharacterData& character,
   const inventory::InventoryItem* bullet =
       character.inventory(inventory::InventoryType::kConsume)
           .Find(static_cast<int16_t>(request.bullet_position));
-  return bullet == nullptr ? 0 : item::Base(bullet->item).item_id;
+  if (bullet != nullptr) {
+    return item::Base(bullet->item).item_id;
+  }
+  if (request.no_consume_bullet_item_id > 0 &&
+      inventory::GetItemCount(character, request.no_consume_bullet_item_id) >
+          0) {
+    return request.no_consume_bullet_item_id;
+  }
+  return 0;
 }
 
 // CUserLocal::SetDamaged 0x150A9F0

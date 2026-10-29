@@ -26,6 +26,8 @@ enum class AttackType : uint8_t {
   kMelee,
   kShoot,
   kMagic,
+  // CP 108 from CUserLocal::UpdateAboutBodyAttack 0x151EBA0, relayed as LP 534
+  kBody,
 };
 
 // One target of CUserLocal::TryDoingMeleeAttack and its shoot and magic peers
@@ -57,18 +59,18 @@ struct AttackTarget {
 enum class AttackDecodeResult : uint8_t {
   kDecoded,
   kMalformed,
-  // A box attack (the shoot packet's first u8) has another layout
-  kBoxAttack,
-  // NoBulletConsume adds the bullet id unless sub_CDA5F0, not ported, says no
-  kNoBulletConsume,
 };
 [[nodiscard]] std::string_view AttackDecodeResultName(
     AttackDecodeResult result);
 
-// A CP 105 / 106 / 107 attack request
+// A CP 105 / 106 / 107 / 108 attack request
 struct AttackRequest {
   AttackType type = AttackType::kMelee;
   bool box_attack = false;
+  // TryDoingBox2DAttack 0x1549670 writes the b2Body id and its point
+  uint32_t box_body_id = 0;
+  int16_t box_x = 0;
+  int16_t box_y = 0;
   uint8_t field_key = 0;
   uint8_t target_count = 0;
   uint8_t hit_count = 0;
@@ -94,11 +96,20 @@ struct AttackRequest {
   uint16_t bullet_position = 0;
   uint16_t cash_bullet_position = 0;
   uint8_t shoot_range = 0;
+  // The bullet a NoBulletConsume shoot shows (0x154A8D6), 0 when not sent
+  int32_t no_consume_bullet_item_id = 0;
   std::array<AttackTarget, kMaxAttackTargets> targets{};
-  // The attacker's GetPos after the targets, absent for a screen center skill
+  // Screen center, super nova or 101000102 point, else the attacker's GetPos
+  bool has_attack_point = false;
+  int16_t point_x = 0;
+  int16_t point_y = 0;
   bool has_user_position = false;
   int16_t user_x = 0;
   int16_t user_y = 0;
+  // sub_C6B800 skills end the packet with the keydown rect move
+  bool has_rect_move = false;
+  int16_t rect_move_x = 0;
+  int16_t rect_move_y = 0;
 
   [[nodiscard]] std::span<const AttackTarget> target_list() const {
     return std::span(targets).first(target_count);
@@ -109,7 +120,7 @@ struct AttackRequest {
                                           AttackType attack_type);
 };
 
-// The bullet a shoot attack fired, read from the consume tab slot it names
+// The consume slot's bullet, else the NoBulletConsume item the user holds
 [[nodiscard]] int32_t GetBulletItemId(const character::CharacterData& character,
                                       const AttackRequest& request);
 
@@ -232,23 +243,45 @@ struct KeydownHold {
 [[nodiscard]] int32_t MaxKeydownAttacks(
     const KeydownHold& hold, std::chrono::steady_clock::time_point now);
 
+// CUserLocal::REPEAT_SKILL: a cast TryDoingRepeatSkill 0x15565A0 repeats
+struct RepeatSkill {
+  int32_t skill_id = 0;
+  std::chrono::steady_clock::time_point started;
+  std::chrono::steady_clock::time_point end;
+  std::chrono::milliseconds sub_time{0};
+  int32_t attacks = 0;
+};
+// The repeat a super nova's first accepted attack opens, that attack counted
+[[nodiscard]] RepeatSkill MakeRepeatSkill(
+    int32_t skill_id, const wz::SkillLevelData& level,
+    std::chrono::steady_clock::time_point now);
+// The attacks a repeat this old may have sent, the first one included
+[[nodiscard]] int32_t MaxRepeatAttacks(
+    const RepeatSkill& repeat, std::chrono::steady_clock::time_point now);
+
 // is_super_nova_skill 0xC6CB90
 [[nodiscard]] bool IsSuperNovaSkill(int32_t skill_id);
 // is_zero_skill 0xC6D5E0
 [[nodiscard]] bool IsZeroSkill(int32_t skill_id);
-// is_rush_bomb_skill 0xC6B140, only the ids its switch names directly
+// is_rush_bomb_skill 0xC6B140
 [[nodiscard]] bool IsRushBombSkill(int32_t skill_id);
 // sub_C6B800: the prepare and remote attack carry a keydown rect move
 [[nodiscard]] bool IsKeydownRectMoveSkill(int32_t skill_id);
 // is_screen_center_attack_skill 0xC6CBB0: the sender writes the screen center
 [[nodiscard]] bool IsScreenCenterAttackSkill(int32_t skill_id);
-
-// Where the generic attack path stops: a layout or rule it cannot check
-enum class AttackSupport : uint8_t {
-  kSupported,
-  kUnknownSkillLayout,
-};
-[[nodiscard]] AttackSupport GetAttackSupport(int32_t skill_id);
+// CUserRemote::OnAttack 0x1577640 reads the attack point as two u32
+[[nodiscard]] bool IsRemoteAttackPointSkill(int32_t skill_id);
+// CUserRemote::OnAttack 0x1577640 reads a line count per target for these
+[[nodiscard]] bool IsSoulShearSkill(int32_t skill_id);
+// Soul Bomb (from LP 734, 0x1544A10) and Soul Shear (sub_6F5DA0)
+[[nodiscard]] bool IsServerTriggeredAttackSkill(int32_t skill_id);
+// is_shoot_skill_not_consuming_bullet 0xCDA5F0 as the senders call it (a2 0)
+[[nodiscard]] bool IsShootSkillNotConsumingBullet(int32_t skill_id);
+// The only touch attack skills UpdateAboutBodyAttack 0x151EBA0 starts
+[[nodiscard]] bool IsBodyAttackSkill(int32_t skill_id);
+[[nodiscard]] bool CanBodyAttack(int32_t skill_id,
+                                 const stat::TemporaryStats& temporary,
+                                 bool has_summoned);
 // is_larkness_mix_skill 0xC6DFF0
 [[nodiscard]] bool IsLarknessMixSkill(int32_t skill_id);
 // is_larkness_light_skill 0xC6DF10
@@ -259,11 +292,6 @@ enum class AttackSupport : uint8_t {
 [[nodiscard]] bool IsEquilibriumSkill(int32_t skill_id);
 // is_larkness_multiple 0xC74510: a Luminous skill the mode doubles the lines of
 [[nodiscard]] bool IsLarknessMultiple(int32_t skill_id, int32_t job,
-                                      const stat::TemporaryStats& temporary);
-// TryDoingMagicAttack 0x15001AF: attackCount, twice for IsLarknessMultiple
-[[nodiscard]] size_t GetMaxAttackHits(int32_t skill_id,
-                                      const wz::SkillLevelData& skill,
-                                      int32_t job,
                                       const stat::TemporaryStats& temporary);
 
 // The stats the damage bound reads, gathered from the character

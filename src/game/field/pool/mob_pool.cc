@@ -400,6 +400,7 @@ void MobPool::OnUserEnter(const user::User& user) {
 void MobPool::OnUserLeave(const user::User& user, const UserPool& users) {
   const user::User* next = FirstOther(users, user);
   for (mob::Mob& mob : mobs_.objects()) {
+    mob.ForgetClientMp(user.character_id());
     if (mob.controller() == user.character_id()) {
       SetController(mob, next);
       NoteControllerChange(mob, user.character_id());

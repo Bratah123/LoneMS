@@ -21,6 +21,7 @@
 #include "game/chat/chat.h"
 #include "game/combat/combat.h"
 #include "game/combat/damage_replay.h"
+#include "game/combat/set_damaged.h"
 #include "game/combat/summoned_damage_replay.h"
 #include "game/inventory/inventory_change.h"
 #include "game/inventory/item_sn_allocator.h"
@@ -43,6 +44,7 @@
 #include "user/active_look.h"
 #include "user/key_mapped/key_mapped_data.h"
 #include "user/world_notifier.h"
+#include "util/rng.h"
 #include "world/alliance/alliance.h"
 #include "world/guild/guild.h"
 #include "world/party/party.h"
@@ -391,6 +393,12 @@ class User : public std::enable_shared_from_this<User> {
   // Every P/MDamageForPvM input of one attack. skills must outlive it
   [[nodiscard]] game::combat::AttackReplayInput MakeAttackReplayInput(
       const game::combat::AttackRequest& request, const wz::SkillEntry* skill,
+      const game::combat::CalcDamageSkillSource& skills,
+      const game::combat::AttackCount& count) const;
+  // The lines and targets the client's sender gives this attack
+  [[nodiscard]] game::combat::AttackCount GetAttackCount(
+      const game::combat::AttackRequest& request, const wz::SkillEntry* skill,
+      int32_t skill_level,
       const game::combat::CalcDamageSkillSource& skills) const;
   // CUserLocal::GetTotalCHUC 0x149E280
   [[nodiscard]] int32_t GetTotalChuc() const;
@@ -568,6 +576,8 @@ class User : public std::enable_shared_from_this<User> {
       int64_t delta, const net::packets::message::IncExpMessage& message);
   // A mob kill's share plus the bonuses of this user's buffs and items
   [[nodiscard]] bool GainMobExp(int64_t share, bool is_last_hit);
+  // The worn growth items' share of exp, LP 42 for every item it changed
+  void GainEquipExp(int64_t exp, util::Rng& rng);
   // Trait EXP (cs::kCharismaExp to kCharmExp), kept within the level table
   [[nodiscard]] bool IncTraitExp(uint64_t flag, int32_t delta);
   [[nodiscard]] bool IncPop(int32_t delta, bool show_message);
@@ -633,6 +643,8 @@ class User : public std::enable_shared_from_this<User> {
                 std::chrono::steady_clock::time_point now);
   // CP 111 after Field::OnUserHitByMob bounded it: HP, 0 is death
   void OnHit(int32_t damage);
+  // A mob's CP 111 hit after its guards: the MP, the Meso Guard mesos, the HP
+  void OnMobHit(const game::combat::MobHitLoss& loss);
   // A mob counter's HP after BlessOfDarkness (0 for an admin). What it took
   int32_t OnCounterHit(int32_t counter);
   [[nodiscard]] bool dead() const;
@@ -932,14 +944,19 @@ class User : public std::enable_shared_from_this<User> {
   KeyMappedData key_mapped_;
   game::stat::SecondaryStat secondary_stat_;
   std::optional<game::combat::KeydownHold> keydown_hold_;
+  std::optional<game::combat::RepeatSkill> repeat_skill_;
   std::optional<AcceptedAttack> last_skill_attack_;
   std::optional<FinalAttackPermit> final_attack_permit_;
+  // CUserLocal +0xBC38: the source skill of the last LP 672, 0 since SetField
+  int32_t final_attack_source_skill_ = 0;
   // The remote flood guard budget, in thousandths of a packet
   int64_t remote_relay_budget_ = 0;
   std::chrono::steady_clock::time_point remote_relay_refilled_;
   game::stat::TemporaryStats temporary_stats_;
   std::chrono::steady_clock::time_point next_regen_heal_;
   std::vector<SkillCooltime> skill_cooltimes_;
+  // The CP 229 skill being applied, whose entries take nBuffTimeR
+  int32_t casting_skill_id_ = 0;
   game::skill::SkillValues skill_values_;
   game::skill::ClientCalcDamageValues client_calc_damage_values_;
   // Set while RunSetFieldStatEvents runs its hooks
@@ -957,6 +974,8 @@ class User : public std::enable_shared_from_this<User> {
   game::skill::RealEquipSkillBonus real_equip_skill_bonus_;
   // The last real equip weapon's PS enchant skill, read by the next PSD rebuild
   game::stat::ApplySkill real_equip_ps_enchant_skill_;
+  // The real equip's ignoreDAM lines SetDamaged rolls on a mob hit
+  game::combat::DefenseOptions defense_options_;
   // Set while SyncSetItemSkills reruns the stats
   bool syncing_set_item_skills_ = false;
   std::chrono::steady_clock::time_point last_skill_level_log_;

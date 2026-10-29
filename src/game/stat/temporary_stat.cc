@@ -13,6 +13,7 @@
 #include "game/stat/temporary_stat_layout.h"
 #include "net/packet.h"
 #include "util/log.h"
+#include "util/numeric.h"
 
 namespace lonems::game::stat {
 
@@ -36,6 +37,8 @@ constexpr uint8_t kRelativeTimePast = 1;
 constexpr uint8_t kPoseTypeReset = 0;
 // OnTemporaryStatReset u8 for 417: 0 runs ResetRidingVehicleIDAndHUE
 constexpr uint8_t kRideVehicleDismount = 0;
+// DurationRate::percent is out of 100
+constexpr int64_t kPercentBase = 100;
 
 consteval std::array<bool, kCharacterTemporaryStatCount> MakeSupported() {
   std::array<bool, kCharacterTemporaryStatCount> supported{};
@@ -124,7 +127,7 @@ constexpr std::array<Cts, 135> kCalcDamageStatList = {
     Cts::kIndieCrMaxR,
     Cts::kIndieEVAR,
     Cts::kIndieMDDR,
-    Cts::kUnknown47,
+    Cts::kIndieCrMin,
     Cts::kPAD,
     Cts::kMAD,
     Cts::kACC,
@@ -527,7 +530,8 @@ TemporaryStatEntry MakeGuidedBullet(const int32_t reason, const uint32_t mob_id,
 }
 
 CharacterTemporaryStatFlag TemporaryStats::Set(
-    const std::span<const TemporaryStatEntry> entries) {
+    const std::span<const TemporaryStatEntry> entries,
+    const DurationRate rate) {
   CharacterTemporaryStatFlag flag;
   for (const TemporaryStatEntry& entry : entries) {
     if (!IsSupportedTemporaryStat(entry.stat)) {
@@ -566,6 +570,14 @@ CharacterTemporaryStatFlag TemporaryStats::Set(
               ? held->expire - std::chrono::milliseconds(held->duration_ms)
               : TemporaryStatClock::now();
     }
+    if (rate.percent != 0 && held->reason == rate.reason &&
+        held->duration_ms > 0) {
+      held->duration_ms = util::ClampToInt32(
+          std::max<int64_t>(int64_t{held->duration_ms} *
+                                (kPercentBase + rate.percent) / kPercentBase,
+                            1));
+      held->expire = held->start + std::chrono::milliseconds(held->duration_ms);
+    }
     flag.Set(entry.stat);
   }
   return flag;
@@ -588,6 +600,10 @@ CharacterTemporaryStatFlag TemporaryStats::Erase(auto predicate) {
   }
   if (flag.Test(Cts::kStopForceAtomInfo)) {
     stop_force_atom_ = StopForceAtom{};
+  }
+  // ClearSecondaryStat 0xD16BF4 clears the letter with the 104 block
+  if (flag.Test(Cts::kDefenseAtt)) {
+    defense_att_ = 0;
   }
   return flag;
 }

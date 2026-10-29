@@ -332,25 +332,6 @@ bool IsFlameElementalSummonedSkill(const int32_t skill_id) {
   return IsSkillIn(skill_id, kFlameElementalSkills);
 }
 
-bool IsVulnerableTo(const wz::MobTemplate& mob, const int32_t skill_id) {
-  if (mob.only_normal_attack() != 0 && skill_id > 0) {
-    return false;
-  }
-  const std::span<const int32_t> selected = mob.damaged_by_selected_skills();
-  return selected.empty() || std::ranges::contains(selected, skill_id);
-}
-
-int32_t GetMobFixedDamage(const wz::MobTemplate& mob,
-                          const int32_t client_max_hp) {
-  const int32_t rate = mob.fixed_damage_r();
-  if (rate <= 0 || client_max_hp <= 0) {
-    return mob.fixed_damage();
-  }
-  return util::TruncateToInt32(
-      std::ceil(static_cast<double>(rate) * static_cast<double>(client_max_hp) /
-                kPercent));
-}
-
 int32_t ApplySummonedMobRules(const wz::MobTemplate& mob,
                               const int32_t client_max_hp,
                               const int32_t skill_id, const int32_t line) {

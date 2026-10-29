@@ -306,6 +306,16 @@ std::string_view CalcDamageSupportName(const CalcDamageSupport support) {
       return "summoned attack";
     case CalcDamageSupport::kBeastTamerMode:
       return "beast tamer mode";
+    case CalcDamageSupport::kManaBurnMobMp:
+      return "mana burn mob mp";
+    case CalcDamageSupport::kBodyAttack:
+      return "body attack";
+    case CalcDamageSupport::kZeroTagAssist:
+      return "Zero tag assist";
+    case CalcDamageSupport::kServerTriggeredAttack:
+      return "server triggered attack";
+    case CalcDamageSupport::kLineCount:
+      return "line count";
   }
   return "unknown";
 }

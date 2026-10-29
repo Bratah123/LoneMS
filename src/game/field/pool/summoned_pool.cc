@@ -383,7 +383,8 @@ void SummonedPool::OnAttack(Field& field, user::User& owner,
       continue;
     }
     combat::FillReplayTarget(replay_targets[accepted.target_count], index, *mob,
-                             owner.temporary_stats(), job);
+                             owner.temporary_stats(), job,
+                             owner.character_id());
     accepted.targets[accepted.target_count++] = target;
   }
 
@@ -407,19 +408,18 @@ void SummonedPool::OnAttack(Field& field, user::User& owner,
     if (replay.exact(replay_targets[kept_index].index)) {
       continue;
     }
-    // A fixed damageModification rule gives every line its value
-    const combat::CalcDamageMob& replay_mob = replay_targets[kept_index].mob;
-    const int64_t bound = replay_mob.job_fixed_damage
-                              ? replay_mob.job_fixed_damage_value
-                              : max_damage;
+    std::array<int64_t, summoned::kMaxSummonedAttackHits> bounds{};
+    combat::GetSummonedFallbackLineBounds(input, replay_targets[kept_index],
+                                          max_damage, bounds);
     summoned::SummonedAttackTarget& kept = accepted.targets[kept_index];
-    for (int32_t& damage : std::span(kept.damage).first(request.hit_count)) {
-      if (damage > bound) {
+    for (size_t line = 0; line < request.hit_count; ++line) {
+      int32_t& damage = kept.damage[line];
+      if (damage > bounds[line]) {
         util::LogWarn(
             "[Summoned] {} summon skill {} line {} above the bound {}, "
             "clamped",
-            owner.character_id(), request.skill_id, damage, bound);
-        damage = static_cast<int32_t>(bound);
+            owner.character_id(), request.skill_id, damage, bounds[line]);
+        damage = static_cast<int32_t>(bounds[line]);
       }
     }
   }

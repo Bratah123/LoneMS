@@ -209,6 +209,10 @@ class Field {
   bool SetMobTemporaryStat(ObjectId mob_id,
                            std::span<const mob::MobTemporaryStatEntry> entries,
                            FieldClock::time_point now);
+  // Adds a burn to a live mob and sends LP 768 Burned. False: no such mob
+  // or a full list
+  bool SetMobBurned(ObjectId mob_id, const mob::BurnedInfo& burn,
+                    FieldClock::time_point now);
   // CP 421: whether the user stands in the mob's zone. The caller sends LP 655
   void OnUserRequestChangeMobZoneState(user::User& user,
                                        const MobZoneStateRequest& request);

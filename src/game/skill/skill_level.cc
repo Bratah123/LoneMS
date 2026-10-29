@@ -20,6 +20,7 @@
 #include "game/constants/skill_constants.h"
 #include "game/inventory/inventory.h"
 #include "game/item/body_part.h"
+#include "game/item/item_growth.h"
 #include "game/item/item_slot.h"
 #include "game/skill/skill.h"
 #include "game/skill/skill_id.h"
@@ -446,6 +447,53 @@ void AddValue(std::vector<SkillLevelValue>& values, const int32_t skill_id,
     return;
   }
   values.insert(found, SkillLevelValue{.skill_id = skill_id, .value = value});
+}
+
+// sub_1497790 0x14978F3 inserts a level only above the one it holds, 0 at first
+void KeepHigherValue(std::vector<SkillLevelValue>& values,
+                     const int32_t skill_id, const int32_t value) {
+  const auto found = std::ranges::lower_bound(values, skill_id, {},
+                                              &SkillLevelValue::skill_id);
+  if (found != values.end() && found->skill_id == skill_id) {
+    found->value = std::max(found->value, value);
+    return;
+  }
+  if (value > 0) {
+    values.insert(found, SkillLevelValue{.skill_id = skill_id, .value = value});
+  }
+}
+
+void AddGrowthAbility(
+    const wz::GrowthAbility* ability,
+    std::array<const wz::GrowthAbility*, kMaxGrowthAbilities>& abilities,
+    size_t& count) {
+  if (ability != nullptr && count < abilities.size()) {
+    abilities.at(count++) = ability;
+  }
+}
+
+// sub_1497790 0x14979AC skips NonBPEquip arrays 2 and 5
+[[nodiscard]] bool IsSkippedFixLevelArray(const uint8_t array) {
+  return array == 2 || array == 5;
+}
+
+// sub_14CF8F0 0x14D0660 skips NonBPEquip arrays 2, 5 and 8
+[[nodiscard]] bool IsSkippedGrowthArray(const uint8_t array) {
+  return array == 2 || array == 5 || array == 8;
+}
+
+void AddEpicSkills(const wz::ItemTemplate& item, RealEquipSkillBonus& bonus) {
+  if (item.epic_item() == 0) {
+    return;
+  }
+  for (const wz::WzProperty skill : item.info().Resolve(kEpicSkillPath)) {
+    if (bonus.epic_skill_count == bonus.epic_skills.size()) {
+      return;
+    }
+    bonus.epic_skills.at(bonus.epic_skill_count++) = {
+        .skill_id = skill.GetInt(kEpicSkillIdKey, 0),
+        .level = skill.GetInt(kEpicSkillLevelKey, 0)};
+  }
 }
 
 // is_davenger_job 0x471810
@@ -1373,17 +1421,27 @@ RealEquipSkillBonus GetRealEquipSkillBonus(
     for (const wz::ItemOptionLevelData* socket : options.sockets) {
       bonus.all_skill += all_skill(socket);
     }
-    if (worn.item->epic_item() == 0) {
+    AddGrowthAbility(item::GetLevelAbilityInfo(*worn.equip),
+                     bonus.growth_abilities, bonus.growth_ability_count);
+    AddGrowthAbility(item::GetFixLevelAbilityInfo(*worn.equip),
+                     bonus.fix_level_abilities, bonus.fix_level_ability_count);
+    AddEpicSkills(*worn.item, bonus);
+  }
+  for (const stat::NonBpEquippedItem& non_bp : real_equip.non_bp()) {
+    if (!non_bp.real || non_bp.worn.equip == nullptr) {
       continue;
     }
-    for (const wz::WzProperty skill :
-         worn.item->info().Resolve(kEpicSkillPath)) {
-      if (bonus.epic_skill_count == bonus.epic_skills.size()) {
-        break;
+    if (!IsSkippedGrowthArray(non_bp.array)) {
+      AddGrowthAbility(item::GetLevelAbilityInfo(*non_bp.worn.equip),
+                       bonus.growth_abilities, bonus.growth_ability_count);
+      if (non_bp.worn.item != nullptr) {
+        AddEpicSkills(*non_bp.worn.item, bonus);
       }
-      bonus.epic_skills.at(bonus.epic_skill_count++) = {
-          .skill_id = skill.GetInt(kEpicSkillIdKey, 0),
-          .level = skill.GetInt(kEpicSkillLevelKey, 0)};
+    }
+    if (!IsSkippedFixLevelArray(non_bp.array)) {
+      AddGrowthAbility(item::GetFixLevelAbilityInfo(*non_bp.worn.equip),
+                       bonus.fix_level_abilities,
+                       bonus.fix_level_ability_count);
     }
   }
   return bonus;
@@ -1437,6 +1495,18 @@ void BuildSkillLevelBonus(const CharacterData& character,
   // sub_14CF8F0 adds an epic item's levels with no learned check
   for (const EpicItemSkill& epic : real_equip.epic_skills_view()) {
     AddValue(out.record_ex, epic.skill_id, epic.level);
+  }
+  // sub_14CF8F0 0x14D0129 adds a growth level's Skill rows the same way
+  for (const wz::GrowthAbility* ability : real_equip.growth_abilities_view()) {
+    for (const wz::GrowthSkill& skill : ability->skills) {
+      AddValue(out.record_ex, skill.skill_id, skill.level);
+    }
+  }
+  for (const wz::GrowthAbility* ability :
+       real_equip.fix_level_abilities_view()) {
+    for (const wz::GrowthSkill& skill : ability->equipment_skills) {
+      KeepHigherValue(out.record_ex2, skill.skill_id, skill.level);
+    }
   }
   out.combat_orders = combat_orders;
   out.skill_level_bonus =

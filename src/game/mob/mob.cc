@@ -8,6 +8,7 @@
 #include <cstdlib>
 #include <limits>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string_view>
 #include <utility>
@@ -52,10 +53,23 @@ constexpr int32_t kControlPriorityYDivisor = 3;
 // CMob::ApplyControl 0xAB69E0 adds 100 while the user's action is 18 or 19
 constexpr int32_t kControlPriorityDeadPenalty = 100;
 
-// MobStat::DecodeTemporary 0xD29020 Burned count into MobStat +692, no list
-constexpr uint8_t kNoBurnedInfo = 0;
-// MobStat::DecodeTemporary 0xD29020 LinkTeam str, no team
-constexpr std::string_view kNoLinkTeam;
+void EncodeBurnedInfo(net::OutPacket& packet, const BurnedInfo& burn,
+                      const MobStatClock::time_point now) {
+  const int64_t remain =
+      std::chrono::duration_cast<std::chrono::milliseconds>(burn.end - now)
+          .count();
+  packet.Encode4(burn.character_id);
+  packet.Encode4(static_cast<uint32_t>(burn.skill_id));
+  packet.Encode4(static_cast<uint32_t>(burn.damage));
+  packet.Encode4(static_cast<uint32_t>(burn.interval));
+  packet.Encode4(static_cast<uint32_t>(
+      std::clamp<int64_t>(remain, 0, std::numeric_limits<int32_t>::max())));
+  packet.Encode4(static_cast<uint32_t>(burn.dot_animation));
+  packet.Encode4(static_cast<uint32_t>(burn.dot_count));
+  packet.Encode4(static_cast<uint32_t>(burn.super_pos));
+  packet.Encode4(static_cast<uint32_t>(burn.attack_delay));
+  packet.Encode4(static_cast<uint32_t>(burn.unknown_burned_44));
+}
 
 void EncodeTrailerValue(net::OutPacket& packet, const layout::Width width,
                         const int32_t value) {
@@ -96,6 +110,45 @@ void Mob::SetController(const uint32_t character_id) {
   controller_ = character_id;
   ++ctrl_sn_;
   skill_state_.ClearPending();
+}
+
+std::optional<int32_t> Mob::GetClientMp(const uint32_t character_id) const {
+  const auto kept = std::span(client_mps_).first(client_mp_count_);
+  if (const auto found =
+          std::ranges::find(kept, character_id, &ClientMp::character_id);
+      found != kept.end()) {
+    return found->mp;
+  }
+  // CMob::Init 0xAE4762 starts every viewer's copy at 0
+  if (client_mp_overflow_) {
+    return std::nullopt;
+  }
+  return 0;
+}
+
+void Mob::SetClientMp(const uint32_t character_id, const int32_t mp) {
+  const auto kept = std::span(client_mps_).first(client_mp_count_);
+  if (const auto found =
+          std::ranges::find(kept, character_id, &ClientMp::character_id);
+      found != kept.end()) {
+    found->mp = mp;
+    return;
+  }
+  if (client_mp_count_ == client_mps_.size()) {
+    client_mp_overflow_ = true;
+    return;
+  }
+  client_mps_[client_mp_count_++] =
+      ClientMp{.character_id = character_id, .mp = mp};
+}
+
+void Mob::ForgetClientMp(const uint32_t character_id) {
+  const auto kept = std::span(client_mps_).first(client_mp_count_);
+  if (const auto found =
+          std::ranges::find(kept, character_id, &ClientMp::character_id);
+      found != kept.end()) {
+    *found = client_mps_[--client_mp_count_];
+  }
 }
 
 void Mob::set_behavior(std::unique_ptr<MobBehavior> behavior) {
@@ -184,6 +237,7 @@ MobStatFlags Mob::ResetTemporaryStat(const MobStatFlags& flags) {
     if (flags.Test(entry.stat)) {
       temporary_flags_.Reset(entry.stat);
       reset.Set(entry.stat);
+      ClearTrailerData(entry.stat);
     } else {
       temporary_stats_[kept++] = entry;
     }
@@ -323,10 +377,14 @@ void Mob::EncodeTemporary(net::OutPacket& packet, const MobStatFlags& flags,
         break;
       }
       case layout::TrailerKind::kBurned:
-        packet.Encode1(kNoBurnedInfo);
+        // DecodeTemporary 0xD2A14A stores the count as MobStat +692
+        packet.Encode1(static_cast<uint8_t>(burned_info_count_));
+        for (const BurnedInfo& burn : burned_infos()) {
+          EncodeBurnedInfo(packet, burn, now);
+        }
         break;
       case layout::TrailerKind::kString:
-        packet.EncodeStr(kNoLinkTeam);
+        packet.EncodeStr(link_team_);
         break;
     }
   }
@@ -390,6 +448,7 @@ MobStatFlags Mob::ResetExpiredTemporaryStats(
     if (entry.expire <= now) {
       temporary_flags_.Reset(entry.stat);
       reset.Set(entry.stat);
+      ClearTrailerData(entry.stat);
     } else {
       temporary_stats_[kept++] = entry;
     }
@@ -399,6 +458,41 @@ MobStatFlags Mob::ResetExpiredTemporaryStats(
     ++calc_damage_stat_index_;
   }
   return reset;
+}
+
+MobStatFlags Mob::SetBurned(const BurnedInfo& burn) {
+  const std::span<BurnedInfo> held =
+      std::span(burned_infos_).first(burned_info_count_);
+  const auto same = std::ranges::find_if(held, [&burn](const BurnedInfo& info) {
+    return info.character_id == burn.character_id &&
+           info.skill_id == burn.skill_id;
+  });
+  if (same != held.end()) {
+    *same = burn;
+  } else if (burned_info_count_ < burned_infos_.size()) {
+    burned_infos_[burned_info_count_++] = burn;
+  } else {
+    return {};
+  }
+  total_dot_count_ = static_cast<int32_t>(burned_info_count_);
+  MobTemporaryStatEntry entry{.stat = MobStatFlag::kBurned,
+                              .value = 0,
+                              .reason = 0,
+                              .expire = burn.end,
+                              .extra = {}};
+  for (const BurnedInfo& info : burned_infos()) {
+    entry.expire = std::max(entry.expire, info.end);
+  }
+  return SetTemporaryStat(std::span(&entry, 1));
+}
+
+void Mob::ClearTrailerData(const MobStatFlag stat) {
+  if (stat == MobStatFlag::kBurned) {
+    burned_info_count_ = 0;
+    total_dot_count_ = 0;
+  } else if (stat == MobStatFlag::kLinkTeam) {
+    link_team_.clear();
+  }
 }
 
 void Mob::SetElite(const int32_t grade, const std::span<const int32_t> skills,
