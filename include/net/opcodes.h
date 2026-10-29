@@ -12,10 +12,6 @@ namespace opcode {
 
 enum class Client : int32_t {
   kUseAuthServer = kUnknownOpcode,
-  // CUIMTalk_SendCreateChatRoomRequest 0x13111A0
-  kCreateChatRoomRequest = 3,
-  // CUIMTalk_SendInviteChatUserRequest 0x13127E0
-  kInviteChatUserRequest = 7,
   // CLogin_OnStepChanged 0x9D7D00
   kWorldSelectInfoRequest = 26,
   // CLogin_SendCheckUserLimitPacket 0x9D15B0
@@ -3666,6 +3662,70 @@ enum class Server : int32_t {
   kCosmosKnockoutRefresh = 1321,
 };
 
+// CChatSocket::SendPacket callers (KMST CNP_*)
+enum class ChatClient : int32_t {
+  // sub_601810 (KMST CChatSocket::SendLogin), sent from OnConnect 0x602270
+  kLoginRequest = 1,
+  // CUIMTalk_SendCreateChatRoomRequest 0x13111A0
+  kCreateChatRoomRequest = 3,
+  // CUIStatusBar::SendGroupMessage 0x12FB3EF, chat target 5
+  kChatMessage = 4,
+  // sub_603690 (LoginResult) and sub_603240 (EnterGuildChatRoomResult)
+  kGetChatRoomDataByAIDRequest = 6,
+  // CUIMTalk_SendInviteChatUserRequest 0x13127E0
+  kInviteChatUserRequest = 7,
+  // sub_1306470, the CUIMTalk quit buttons
+  kQuitChatRoomRequest = 8,
+  // sub_603CF0, a ChatMessage for a room the client does not know
+  kGetChatRoomDataByRoomKeyRequest = 9,
+  // sub_6031C0, the AliveReq answer
+  kAliveAck = 14,
+  // sub_604520, after GetChatRoomDataByAIDResult
+  kGetOnlineMessageRequest = 15,
+  // CChatSocket::SendEnterGuildChatRoomRequest 0x603320
+  kEnterGuildChatRoomRequest = 16,
+  // CWvsContext::OnGuildResult 0x171BFD4, cases 75 and 78
+  kQuitGuildChatRoomRequest = 17,
+  // CUIStatusBar::SendGroupMessage 0x12FB4FF, chat target 3
+  kGuildChatMessage = 19,
+  // CUIStatusBar::SendGroupMessage 0x12FB489, chat target 0
+  kFriendChatMessage = 20,
+  // sub_6033E0, a room's unread flag cleared
+  kUpdateLastReadDateRequest = 22,
+};
+
+// CChatSocket::ProcessPacket 0x6061B0 cases (KMST LNP_*)
+enum class ChatServer : int32_t {
+  // sub_603690
+  kLoginResult = 1,
+  // sub_604A70
+  kCreateChatRoomResult = 3,
+  // sub_603CF0
+  kChatMessage = 4,
+  // sub_604520
+  kGetChatRoomDataByAIDResult = 6,
+  // sub_605D00
+  kInviteChatUserResult = 7,
+  // sub_605760
+  kQuitChatRoomResult = 8,
+  // sub_604F90
+  kGetChatRoomDataByRoomKeyResult = 9,
+  // sub_5FC3E0
+  kLogoutResult = 11,
+  // sub_6031C0
+  kAliveReq = 13,
+  // sub_604000
+  kGetOnlineMessageResult = 14,
+  // sub_603240
+  kEnterGuildChatRoomResult = 15,
+  // sub_6019A0
+  kGuildChatMessage = 18,
+  // sub_601BA0
+  kFriendChatMessage = 19,
+  // sub_5FF8B0
+  kBlockGuildFriendChat = 28,
+};
+
 }  // namespace opcode
 
 constexpr bool IsKnown(opcode::Client opcode) {
@@ -3680,6 +3740,19 @@ constexpr bool IsKnown(opcode::Server opcode) {
 
 [[nodiscard]] std::string_view OpcodeName(opcode::Client opcode);
 [[nodiscard]] std::string_view OpcodeName(opcode::Server opcode);
+
+constexpr bool IsKnown(opcode::ChatClient opcode) {
+  return static_cast<int32_t>(opcode) >= 0 &&
+         static_cast<int32_t>(opcode) <= 0xFFFF;
+}
+
+constexpr bool IsKnown(opcode::ChatServer opcode) {
+  return static_cast<int32_t>(opcode) >= 0 &&
+         static_cast<int32_t>(opcode) <= 0xFFFF;
+}
+
+[[nodiscard]] std::string_view OpcodeName(opcode::ChatClient opcode);
+[[nodiscard]] std::string_view OpcodeName(opcode::ChatServer opcode);
 
 }  // namespace lonems::net
 

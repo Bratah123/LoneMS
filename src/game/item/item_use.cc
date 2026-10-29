@@ -88,7 +88,7 @@ constexpr auto kItemBuffKeys = std::to_array<ItemBuffKey>({
     {.key = ItemSpecInt::kIndieStatR, .stat = Cts::kIndieStatR},
     {.key = ItemSpecInt::kIndieIgnoreMobpdpR, .stat = Cts::kIndieIgnoreMobpdpR},
     // sub_14CF8F0 0x14D0A7A copies 45 n to the all-skill bonus +2142
-    {.key = ItemSpecInt::kIndieAllSkill, .stat = Cts::kUnknown45},
+    {.key = ItemSpecInt::kIndieAllSkill, .stat = Cts::kIndieAllSkill},
     // CUser::OnTemporaryStatChanged draws n as the Morph.wz id
     {.key = ItemSpecInt::kMorph, .stat = Cts::kMorph},
     // MDamageForPvM 0xD35B92 reads member 0x1704 (162) as the size percent
@@ -111,6 +111,10 @@ constexpr auto kItemBuffKeys = std::to_array<ItemBuffKey>({
     {.key = ItemSpecInt::kEvadeProb, .stat = Cts::kItemEvade},
     // Both PvM functions multiply the damage by DojangBerserk n / 100
     {.key = ItemSpecInt::kBerserk, .stat = Cts::kDojangBerserk},
+    // sub_D0AF10 adds BdR n * extra 0 to the boss damage rate
+    {.key = ItemSpecInt::kBdR, .stat = Cts::kBdR},
+    // get_common_ignore_def 0xD2C7E0 pushes IgnoreMobpdpR n * extra 0
+    {.key = ItemSpecInt::kIgnoreMobpdpR, .stat = Cts::kIgnoreMobpdpR},
     // Item-only CTS of that name
     {.key = ItemSpecInt::kAsrR, .stat = Cts::kAsrRByItem},
     {.key = ItemSpecInt::kItemInvincible, .stat = Cts::kItemInvincible},

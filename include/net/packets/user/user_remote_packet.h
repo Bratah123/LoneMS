@@ -2,8 +2,10 @@
 #define LONEMS_NET_PACKETS_USER_USER_REMOTE_PACKET_H_
 
 #include <cstdint>
+#include <string_view>
 
 #include "game/combat/combat.h"
+#include "game/guild/guild_mark.h"
 #include "net/packet.h"
 
 namespace lonems::net::packets::user_remote {
@@ -31,6 +33,18 @@ struct RemoteAttacker {
 // CUserRemote::OnSkillCancel sub_1569C20: u32 skill id
 [[nodiscard]] OutPacket UserSkillCancel(uint32_t character_id,
                                         int32_t skill_id);
+
+// CUser::OnUserHitByCounter 0x141CCA0 (LP 474): the counter a user took
+[[nodiscard]] OutPacket UserHitByCounter(uint32_t character_id,
+                                         int32_t damage);
+
+// sub_1572BC0 (LP 554): the user's guild name, "" for none
+[[nodiscard]] OutPacket UserGuildNameChanged(uint32_t character_id,
+                                             std::string_view guild_name);
+
+// CUserRemote::OnGuildMarkChanged 0x1567E50 (LP 555)
+[[nodiscard]] OutPacket UserGuildMarkChanged(
+    uint32_t character_id, const game::guild::GuildMark& mark);
 
 }  // namespace lonems::net::packets::user_remote
 

@@ -19,10 +19,12 @@
 #include "net/packet.h"
 #include "net/packets/cash_shop/cash_shop_packet.h"
 #include "server/cash_shop/cash_shop_library.h"
+#include "server/chat/chat_server.h"
 #include "server/client_table.h"
 #include "server/migration/account_sessions.h"
 #include "server/migration/migration.h"
 #include "user/user.h"
+#include "world/guild/guild_service.h"
 #include "world/party/party_service.h"
 #include "world/world.h"
 
@@ -78,6 +80,12 @@ class CashShopServer : public net::PacketHandler {
   [[nodiscard]] asio::io_context& game_context() { return game_context_; }
   [[nodiscard]] MigrationRegistry& migrations() { return migrations_; }
   [[nodiscard]] db::Database& database() { return database_; }
+  // Before Start. Without it a user leaving the shop is not seen by guilds
+  void set_guild_services(world::guild::GuildServices& guilds) {
+    guilds_ = &guilds;
+  }
+  // Before Start. Without it a chat login cannot name a user in the shop
+  void set_chat_server(ChatServer& chat) { chat_server_ = &chat; }
   [[nodiscard]] const game::cash_shop::CashShopInfo& catalog() const {
     return *catalog_;
   }
@@ -135,6 +143,8 @@ class CashShopServer : public net::PacketHandler {
   MigrationRegistry& migrations_;
   db::Database& database_;
   world::party::PartyServices& parties_;
+  world::guild::GuildServices* guilds_ = nullptr;
+  ChatServer* chat_server_ = nullptr;
   CashShopLibrary& library_;
   std::shared_ptr<const game::cash_shop::CashShopInfo> catalog_;
   std::shared_ptr<game::inventory::ItemSnAllocator> item_sn_allocator_;

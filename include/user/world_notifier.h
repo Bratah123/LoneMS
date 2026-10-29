@@ -1,0 +1,49 @@
+#ifndef LONEMS_USER_WORLD_NOTIFIER_H_
+#define LONEMS_USER_WORLD_NOTIFIER_H_
+
+#include <cstdint>
+#include <memory>
+#include <string>
+
+namespace lonems::user {
+
+class User;
+struct CharacterSnapshot;
+
+// What a User reports to the world services (party, guild) of its channel
+class WorldNotifier {
+ public:
+  WorldNotifier() = default;
+  WorldNotifier(const WorldNotifier&) = delete;
+  WorldNotifier& operator=(const WorldNotifier&) = delete;
+  WorldNotifier(WorldNotifier&&) = delete;
+  WorldNotifier& operator=(WorldNotifier&&) = delete;
+  virtual ~WorldNotifier() = default;
+
+  virtual void OnLevelOrJobChanged(const User& user) = 0;
+  // EXP the user gained since the last report, with the user's id
+  virtual void OnExpGained(const User& user, int64_t exp) = 0;
+  // The client has no disband request, so a script asks for it
+  virtual void OnGuildDisbandRequested(const User& user) = 0;
+  // Heracle. The capacity fee is in snapshot, refunded when it is not used
+  virtual void OnGuildCapacityRequested(
+      const User& user, std::shared_ptr<CharacterSnapshot> snapshot) = 0;
+  virtual void OnGuildNameChangeRequested(const User& user,
+                                          std::string name) = 0;
+  virtual void OnGuildRankingRequested(const User& user) = 0;
+  // The alliance NPC. A fee is in snapshot, refunded when it is not used
+  virtual void OnAllianceCreateRequested(
+      const User& user, uint32_t partner_id, std::string name,
+      std::shared_ptr<CharacterSnapshot> snapshot) = 0;
+  virtual void OnAllianceCapacityRequested(
+      const User& user, std::shared_ptr<CharacterSnapshot> snapshot) = 0;
+  virtual void OnAllianceNameChangeRequested(const User& user,
+                                             std::string name) = 0;
+  virtual void OnAllianceNoticeRequested(const User& user,
+                                         std::string notice) = 0;
+  virtual void OnAllianceDestroyRequested(const User& user) = 0;
+};
+
+}  // namespace lonems::user
+
+#endif  // LONEMS_USER_WORLD_NOTIFIER_H_

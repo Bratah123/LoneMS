@@ -118,6 +118,19 @@ inline constexpr int8_t kHitByObstacle = -2;
 inline constexpr int8_t kHitByObstacleSelf = -3;
 // CUserRemote::OnHit 0x1578FA0 reads three u32 more for this index
 inline constexpr int8_t kHitBySkillObject = -8;
+// CUserLocal::Update 0x1526600 reports the damage it deals itself with it
+inline constexpr int8_t kHitByClientTick = -4;
+
+// The last byte of a CP 111 index -4 (CUserLocal::Update 0x1526600)
+enum class ClientTickSource : uint8_t {
+  kPoison = 1,
+  // SecondaryStat +0xF90 every 2000 ms, the CTS bit not mapped
+  kUnknownTick3 = 3,
+  // SecondaryStat +0x17DC every 1000 ms, the CTS bit not mapped
+  kUnknownTick4 = 4,
+  // Standing in a mob skill 211 area, which carries no damage
+  kAffectedArea = 5,
+};
 
 // A CP 111 hit (CUserLocal::SetDamaged 0x150A9F0)
 struct HitRequest {
@@ -139,6 +152,14 @@ struct HitRequest {
   uint8_t stance = 0;
   int32_t stance_skill_id = 0;
   uint16_t obstacle = 0;
+  // Index -4: nPoison >> 16, the source's second value and the source
+  uint8_t tick_poison_high = 0;
+  uint16_t tick_value = 0;
+  uint8_t tick_source = 0;
+  // Index -8 (CUserLocal::SetDamagedByMobSkill 0x14D5870)
+  int32_t mob_skill_id = 0;
+  int32_t mob_skill_level = 0;
+  uint32_t mob_skill_param = 0;
 
   [[nodiscard]] bool by_mob() const { return attack_index >= -1; }
   [[nodiscard]] bool Decode(net::InPacket& packet);

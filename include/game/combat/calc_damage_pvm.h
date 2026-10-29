@@ -389,81 +389,103 @@ static_assert(std::ranges::is_sorted(kStormArrowSkills, {}, SkillIdValue));
   return util::MulWrapped(roll, share) / kPercentRate;
 }
 
-// get_mastery_from_skill 0xCDD8E0
+// get_mastery_from_skill 0xCDD8E0: writes x to out whether learned or not
 [[nodiscard]] inline int32_t GetMasteryFromSkill(const CalcDamageUser& user,
-                                                 const SkillId id) {
+                                                 const SkillId id,
+                                                 int32_t* const out = nullptr) {
   const LearnedSkill learned = Learned(user, id);
-  if (learned.level == 0 || learned.entry == nullptr) {
-    return 0;
+  const bool has = learned.level != 0 && learned.entry != nullptr;
+  if (out != nullptr) {
+    *out = has ? LearnedData(learned).x() : 0;
   }
-  return LearnedData(learned).mastery();
+  return has ? LearnedData(learned).mastery() : 0;
 }
 
 // The upgrade's mastery when it has one, else the base skill's
 [[nodiscard]] inline int32_t GetUpgradedMastery(const CalcDamageUser& user,
                                                 const SkillId base,
-                                                const SkillId upgrade) {
-  const int32_t base_mastery = GetMasteryFromSkill(user, base);
+                                                const SkillId upgrade,
+                                                int32_t* const base_out) {
+  const int32_t base_mastery = GetMasteryFromSkill(user, base, base_out);
   const int32_t upgraded = GetMasteryFromSkill(user, upgrade);
   return upgraded != 0 ? upgraded : base_mastery;
 }
 
-// sub_CDE680 with no out value, the magic mastery passive of the job
+// sub_CDE680 0xCDE680 for the lines that add the upgrade's x to the base's
+[[nodiscard]] inline int32_t GetAddedMagicMastery(const CalcDamageUser& user,
+                                                  const SkillId base,
+                                                  const SkillId upgrade,
+                                                  int32_t* const mad) {
+  const int32_t base_mastery = GetMasteryFromSkill(user, base, mad);
+  int32_t upgrade_x = 0;
+  const int32_t upgraded = GetMasteryFromSkill(user, upgrade, &upgrade_x);
+  if (upgraded == 0) {
+    return base_mastery;
+  }
+  if (mad != nullptr) {
+    *mad += upgrade_x;
+  }
+  return upgraded;
+}
+
+// sub_CDE680 0xCDE680: out is the x SecondaryStat::SetFrom adds to MAD
 [[nodiscard]] inline int32_t GetMagicMastery(const CalcDamageUser& user,
-                                             const int32_t weapon_type) {
+                                             const int32_t weapon_type,
+                                             int32_t* const mad = nullptr) {
   const int32_t job = user.job;
   if (IsKannaJob(job)) {
     if (weapon_type != static_cast<int32_t>(item::WeaponType::kFan)) {
       return 0;
     }
     const int32_t mana_font =
-        GetMasteryFromSkill(user, SkillId::kKannaJrManaFont);
+        GetMasteryFromSkill(user, SkillId::kKannaJrManaFont, mad);
     if (mana_font == 0) {
       return 0;
     }
-    const int32_t kasen = GetMasteryFromSkill(user, SkillId::kKanna4Kasen);
+    const int32_t kasen = GetMasteryFromSkill(user, SkillId::kKanna4Kasen, mad);
     return kasen != 0 ? kasen : mana_font;
   }
   if (character::IsJobLine(job, Job::kEvan) ||
       character::IsJobLine(job, Job::kEvan2)) {
-    return GetUpgradedMastery(user, SkillId::kEvan4SpellMastery,
-                              SkillId::kEvan9MagicMastery);
+    return GetAddedMagicMastery(user, SkillId::kEvan4SpellMastery,
+                                SkillId::kEvan9MagicMastery, mad);
   }
   if (character::IsJobLine(job, Job::kLuminous) ||
       character::IsJobLine(job, Job::kLuminous2)) {
-    return GetUpgradedMastery(user, SkillId::kLuminous2SpellMastery,
-                              SkillId::kLuminous4MagicMastery);
+    return GetAddedMagicMastery(user, SkillId::kLuminous2SpellMastery,
+                                SkillId::kLuminous4MagicMastery, mad);
   }
   if (character::IsJobLine(job, Job::kBMage) ||
       character::IsJobLine(job, Job::kBMage2)) {
-    return GetUpgradedMastery(user, SkillId::kBMage2StaffMastery,
-                              SkillId::kBMage4StaffExpert);
+    return GetAddedMagicMastery(user, SkillId::kBMage2StaffMastery,
+                                SkillId::kBMage4StaffExpert, mad);
   }
   if (character::IsJobLine(job, Job::kFlameWizard) ||
       character::IsJobLine(job, Job::kFlameWizard2)) {
-    return GetUpgradedMastery(user, SkillId::kFlameWizard2SpellControl,
-                              SkillId::kFlameWizard4PureMagic);
+    return GetAddedMagicMastery(user, SkillId::kFlameWizard2SpellControl,
+                                SkillId::kFlameWizard4PureMagic, mad);
   }
   if (character::IsJobLine(job, Job::kWizardFirePoison)) {
     const int32_t base =
-        GetMasteryFromSkill(user, SkillId::kWizardFirePoisonSpellMastery);
+        GetMasteryFromSkill(user, SkillId::kWizardFirePoisonSpellMastery, mad);
     const int32_t ifrit =
         GetMasteryFromSkill(user, SkillId::kArchmageFirePoisonIfrit);
     return ifrit <= 0 ? base : ifrit;
   }
   if (character::IsJobLine(job, Job::kWizardThunderCold)) {
     const int32_t base =
-        GetMasteryFromSkill(user, SkillId::kWizardThunderColdSpellMastery);
+        GetMasteryFromSkill(user, SkillId::kWizardThunderColdSpellMastery, mad);
     const int32_t elquines =
         GetMasteryFromSkill(user, SkillId::kArchmageThunderColdElquines);
     return elquines <= 0 ? base : elquines;
   }
   if (character::IsJobLine(job, Job::kCleric)) {
     return GetUpgradedMastery(user, SkillId::kClericSpellMastery,
-                              SkillId::kPriestHolyFocus);
+                              SkillId::kPriestHolyFocus, mad);
   }
   if (character::IsBeastTamerJob(job)) {
-    return GetMasteryFromSkill(user, SkillId::kBeastTamerJrBeastScepterMastery);
+    return GetMasteryFromSkill(user, SkillId::kBeastTamerJrBeastScepterMastery,
+                               mad);
   }
   return 0;
 }
@@ -781,12 +803,12 @@ inline constexpr int32_t kFinalAttackSkillType = 3;
   return rate;
 }
 
-// P/MDamageForPvM: the passive stat to damage adds and the stance link
-inline void ApplyStatToDamage(DamageBranchContext& context) {
-  const CalcDamageUser& user = context.user;
+// P/M damage for PvM and SvM: the passive stat to damage adds
+[[nodiscard]] inline double AddStatToDamage(const CalcDamageUser& user,
+                                            double damage) {
   const PsdDamageParam& psd = user.psd;
-  const auto add = [&context](const int32_t value) {
-    context.damage = static_cast<double>(value) + context.damage;
+  const auto add = [&damage](const int32_t value) {
+    damage = static_cast<double>(value) + damage;
   };
   if (psd.acc2dam > 0) {
     add(util::MulWrapped(psd.acc2dam, user.stat_to_damage_acc) / kPercentRate);
@@ -806,12 +828,85 @@ inline void ApplyStatToDamage(DamageBranchContext& context) {
   if (psd.mmp2dam_x > 0) {
     add(util::MulWrapped(psd.mmp2dam_x, user.max_mp) / kPercentRate);
   }
+  return damage;
+}
+
+// P/M damage for PvM and SvM: the MichaelStanceLink n percent
+[[nodiscard]] inline double ApplyStanceLink(const CalcDamageUser& user,
+                                            const double damage) {
   const int32_t stance_link =
       Temporary(user, CharacterTemporaryStat::kMichaelStanceLink);
   if (stance_link != 0) {
-    context.damage =
-        static_cast<double>(stance_link) / kPercent * context.damage;
+    return static_cast<double>(stance_link) / kPercent * damage;
   }
+  return damage;
+}
+
+// The stat to damage adds, then the stance link, on a PvM call's damage
+inline void ApplyStatToDamage(DamageBranchContext& context) {
+  context.damage = ApplyStanceLink(
+      context.user, AddStatToDamage(context.user, context.damage));
+}
+
+// sub_D08120: Parrotargetting's x on the mob GuidedBullet marks
+[[nodiscard]] inline double ApplyGuidedBullet(const CalcDamageUser& user,
+                                              const MDamageInput& extra,
+                                              const int32_t mob_id,
+                                              const double damage) {
+  const LearnedSkill parrot = Learned(user, SkillId::kCaptainParrotargetting);
+  if (parrot.level <= 0 || parrot.entry == nullptr || !extra.guided_bullet ||
+      extra.guided_bullet_mob_id != mob_id) {
+    return damage;
+  }
+  return static_cast<double>(
+             util::AddWrapped(LearnedData(parrot).x(), kPercentRate)) *
+         damage / kPercent;
+}
+
+// A Kanna's total MAD plus Elemental Blessing's one MAD per y max HP
+[[nodiscard]] inline int32_t AddElementalBlessingMad(const CalcDamageUser& user,
+                                                     const int32_t total_mad) {
+  if (!IsKannaJob(user.job)) {
+    return total_mad;
+  }
+  const LearnedSkill blessing =
+      Learned(user, SkillId::kKannaJrElementalBlessing);
+  if (blessing.level <= 0 || blessing.entry == nullptr) {
+    return total_mad;
+  }
+  const int32_t hp_per_mad = LearnedData(blessing).y();
+  if (hp_per_mad == 0) {
+    return total_mad;
+  }
+  return util::AddWrapped(total_mad, user.basic_max_hp / hp_per_mad);
+}
+
+// Elemental Drain's stacks (CTS DotBasedBuff) at Fervent Drain's x when it
+// has one, else Elemental Drain's
+[[nodiscard]] inline double ApplyElementalDrain(const CalcDamageUser& user,
+                                                const double damage) {
+  const int32_t drain = Temporary(user, CharacterTemporaryStat::kDotBasedBuff);
+  if (drain <= 0 ||
+      !IsSkill(TemporaryReason(user, CharacterTemporaryStat::kDotBasedBuff),
+               SkillId::kWizardFirePoisonElementalDrain)) {
+    return damage;
+  }
+  const LearnedSkill elemental_drain =
+      Learned(user, SkillId::kWizardFirePoisonElementalDrain);
+  if (elemental_drain.level <= 0 || elemental_drain.entry == nullptr) {
+    return damage;
+  }
+  const LearnedSkill fervent =
+      Learned(user, SkillId::kArchmageFirePoisonFerventDrain);
+  int32_t per_stack = fervent.level > 0 && fervent.entry != nullptr
+                          ? LearnedData(fervent).x()
+                          : 0;
+  if (per_stack <= 0) {
+    per_stack = LearnedData(elemental_drain).x();
+  }
+  return static_cast<double>(util::MulWrapped(drain, per_stack)) / kPercent *
+             damage +
+         damage;
 }
 
 }  // namespace lonems::game::combat

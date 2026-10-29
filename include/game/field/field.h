@@ -1,6 +1,7 @@
 #ifndef LONEMS_GAME_FIELD_FIELD_H_
 #define LONEMS_GAME_FIELD_FIELD_H_
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -10,6 +11,7 @@
 
 #include "game/combat/combat.h"
 #include "game/combat/damage_replay.h"
+#include "game/constants/mob_skill_constants.h"
 #include "game/field/field_data.h"
 #include "game/field/field_instance.h"
 #include "game/field/field_state.h"
@@ -105,6 +107,12 @@ struct MobDamageOutcome {
   bool gated = false;
   int64_t dealt = 0;
   bool killed = false;
+};
+
+// A warp a mob skill or behavior asked for, run after the entry point returns
+struct PendingFieldWarp {
+  uint32_t character_id = 0;
+  TransferTarget target;
 };
 
 // A killed mob after it left the pool, for the kill counts and rewards
@@ -209,17 +217,44 @@ class Field {
   // Kills a live mob outright (an instant KO), credited to the user
   bool KillMob(user::User& user, ObjectId mob_id, FieldClock::time_point now);
   // A mob no MobGen respawns, on the floor at or below (x, y). Its object id
-  [[nodiscard]] std::optional<ObjectId> SpawnMob(int32_t template_id, int32_t x,
-                                                 int32_t y);
+  [[nodiscard]] std::optional<ObjectId> SpawnMob(
+      int32_t template_id, int32_t x, int32_t y,
+      mob::MobAppearType appear = mob::MobAppearType::kRegen);
   // Live mobs of one template, or of every template when it is 0
   [[nodiscard]] size_t CountMobs(int32_t template_id) const;
   // Removes every live mob with no drop and no EXP. How many left
   size_t RemoveMobs(FieldClock::time_point now);
+  // Every live mob of a template (0: every mob), no drop, EXP or revive
+  size_t RemoveMobs(int32_t template_id, mob::MobLeaveType leave,
+                    FieldClock::time_point now);
+  // One mob, no drop, EXP or revive. False when no mob had the id
+  bool RemoveMob(ObjectId mob_id, mob::MobLeaveType leave,
+                 FieldClock::time_point now);
+  // A behavior action on a mob of this field, applied before this returns
+  void RunMobAction(const mob::MobAction& action, FieldClock::time_point now);
+  // LP 389: a countdown every user gets, newcomers the time left
+  void SetClock(int32_t seconds, FieldClock::time_point now);
+  // LP 396
+  void ClearClock();
+  // CP 646: a self destruction mob leaves with type 2, no reward
+  bool OnMobSelfDestruct(const user::User& user, ObjectId mob_id,
+                         FieldClock::time_point now);
+  // CP 659: the controller's mob ended its afterDead attack and dies
+  bool OnMobAfterDead(const user::User& controller, ObjectId mob_id,
+                      FieldClock::time_point now);
   // CP 111: bounds the damage by the mob, then User::OnHit and LP 538
   void OnUserHitByMob(user::User& user, const combat::HitRequest& hit,
                       FieldClock::time_point now);
   // CP 85 target 0 from a dead user: the return field, at a start point
   [[nodiscard]] TransferTarget DeathReturnTarget(const user::User& user) const;
+  // A mob skill disease after its prop and resist rolls. False if it missed
+  bool ApplyMobDisease(user::User& user, int32_t skill, int32_t level,
+                       FieldClock::time_point now);
+  // CP 127: queues the warp the touched mob's Mob.wz ban gives, false for none
+  bool OnUserBanMapByMob(const user::User& user, int32_t template_id);
+  // The warps mob skills and behaviors queued, which the manager runs
+  size_t TakePendingWarps(
+      std::span<PendingFieldWarp, constants::kMaxPendingFieldWarps> out);
 
   // A kill: quest kill counts for the killers, then the mob's rewards
   void OnMobDead(const DeadMob& mob, std::span<const uint32_t> killers,
@@ -267,8 +302,17 @@ class Field {
 
   [[nodiscard]] user::FieldPosition ResolveSpawn(
       const TransferTarget& target) const;
+  // Revives, then EXP and drops only when reward is set
   void HandleMobDeath(ObjectId mob_id, const mob::MobDeathEvent& death,
-                      FieldClock::time_point now);
+                      FieldClock::time_point now, bool reward = true);
+  // The instance's encounter while it runs, else null
+  [[nodiscard]] Encounter* running_encounter() const;
+  // The plan's summons on the floor under each point. How many entered
+  size_t SpawnSummons(ObjectId caster, const mob::MobSkillPlan& plan);
+  // Mob.wz afterDead summon slots of a mob that is dying
+  void ApplyAfterDeadSkills(const mob::Mob& mob);
+  // removeAfter or selfDestruction/removeAfter came due
+  void ExpireMob(ObjectId mob_id, FieldClock::time_point now);
   [[nodiscard]] mob::MobBehaviorContext MakeMobContext(
       const mob::Mob& mob, FieldClock::time_point now);
   // Every mob within the cast's rect, the caster first
@@ -282,11 +326,33 @@ class Field {
   void NotifyMobStatus(ObjectId mob_id, const mob::MobStatFlags& set,
                        const mob::MobStatFlags& reset,
                        FieldClock::time_point now);
-  // A due expiry, MP regen, command expiry or behavior wake of one mob
-  void UpdateMob(ObjectId mob_id, FieldClock::time_point now);
+  // A due expiry, MP regen, command expiry or behavior wake of one mob. True
+  // when its removal came due, which the caller runs after its walk
+  bool UpdateMob(ObjectId mob_id, FieldClock::time_point now);
   void ApplyMobAction(const mob::MobAction& action, FieldClock::time_point now);
   void DispatchMobBehaviorEvents(FieldClock::time_point now);
   void DrainMobActions(FieldClock::time_point now);
+  // The users of a behavior's selector, relative to its mob when it needs one
+  size_t SelectUsers(const mob::Mob* source,
+                     const mob::MobUserSelector& selector,
+                     mob::MobSkillUserIds& out) const;
+  // Into the instance's warps, else this field's until the manager runs them
+  void QueueUserWarp(uint32_t character_id, const TransferTarget& target);
+  // A Mob.wz ban map, else this field's returnMap, at its portal
+  [[nodiscard]] std::optional<TransferTarget> MobBanTarget(
+      const wz::MobTemplate& mob_template) const;
+  // Mob skill 127: every buff a player skill gave the user ends
+  void ApplyMobDispel(user::User& user, int32_t skill, int32_t level) const;
+  // Mob skill 129: the BanMap icon, then the warp once the entry returns
+  void ApplyMobBan(user::User& user, const mob::Mob& caster, int32_t skill,
+                   int32_t level, FieldClock::time_point now);
+  // CP 111 index -4: the client's own tick damage, checked and logged
+  void CheckClientTickHit(user::User& user, const combat::HitRequest& hit,
+                          FieldClock::time_point now) const;
+  // The counters an accepted attack's targets dealt the attacker, and LP 474
+  void ApplyCounterDamage(user::User& user,
+                          const combat::AttackRequest& request,
+                          std::span<const combat::CounterMob> mobs, bool clone);
 
   const wz::FieldTemplate* field_template_;
   const FieldChannel* channel_;
@@ -300,7 +366,11 @@ class Field {
   SummonedPool summoned_pool_;
   // The actions this field's mob behaviors queued, never another field's
   mob::MobActionQueue mob_actions_;
+  std::array<PendingFieldWarp, constants::kMaxPendingFieldWarps>
+      pending_warps_{};
+  size_t pending_warp_count_ = 0;
   FieldClock::time_point empty_since_;
+  std::optional<FieldClock::time_point> clock_end_;
 };
 
 }  // namespace lonems::game::field

@@ -20,6 +20,11 @@
 
 #include "game/constants/reward_constants.h"
 #include "game/item/item.h"
+#include "game/stat/basic_stat.h"
+#include "game/stat/character_temporary_stat.h"
+#include "game/stat/secondary_stat.h"
+#include "game/stat/temporary_stat.h"
+#include "util/numeric.h"
 #include "util/rng.h"
 #include "wz/game_data.h"
 #include "wz/item_info.h"
@@ -35,12 +40,39 @@ constexpr int64_t kInt32Max = std::numeric_limits<int32_t>::max();
 constexpr int64_t kUint16Max = std::numeric_limits<uint16_t>::max();
 // Mob.wz info/level never passes the client's character level cap
 constexpr int64_t kMaxMobLevel = 300;
+constexpr int64_t kPercent = 100;
+
+using Cts = stat::CharacterTemporaryStat;
 
 bool RollProb(const int64_t prob, util::Rng& rng) {
   return rng.NextInt(0, constants::kRewardProbMax - 1) < prob;
 }
 
+bool ItemUpApplies(const ItemUpBonus& bonus, const int32_t item_id,
+                   const wz::MobTemplate& mob) {
+  switch (bonus.type) {
+    case ItemUpByItemType::kAll:
+      return true;
+    case ItemUpByItemType::kItemCode:
+      return item_id == bonus.code;
+    case ItemUpByItemType::kItemRange:
+      return item::ItemSubType(item_id) == bonus.code;
+    case ItemUpByItemType::kNotBoss:
+      return mob.boss() == 0;
+    case ItemUpByItemType::kNone:
+      break;
+  }
+  return false;
+}
+
+// A base amount raised by a percent, never below 0 and with no overflow
+int64_t AddPercent(const int64_t base, const int64_t percent) {
+  const int64_t factor = std::clamp<int64_t>(kPercent + percent, 0, kInt32Max);
+  return std::clamp<int64_t>(base, 0, kInt32Max) * factor / kPercent;
+}
+
 void RollEntry(const RewardEntry& entry, const RewardRates& rates,
+               const wz::MobTemplate& mob,
                const std::span<const uint16_t> active_quests, util::Rng& rng,
                RewardRollList& out) {
   if (out.size == out.rolls.size()) {
@@ -50,8 +82,13 @@ void RollEntry(const RewardEntry& entry, const RewardRates& rates,
       !std::ranges::contains(active_quests, entry.quest_id)) {
     return;
   }
-  const int64_t prob = std::min<int64_t>(constants::kRewardProbMax,
-                                         int64_t{entry.prob} * rates.drop_rate);
+  const int64_t bonus_r =
+      int64_t{rates.drop_bonus_r} +
+      (ItemUpApplies(rates.item_up, entry.item_id, mob) ? rates.item_up.rate
+                                                        : 0);
+  const int64_t prob = std::min<int64_t>(
+      constants::kRewardProbMax,
+      AddPercent(int64_t{entry.prob} * rates.drop_rate, bonus_r));
   if (!RollProb(prob, rng)) {
     return;
   }
@@ -375,7 +412,8 @@ void Roll(const RewardInfo& info, const wz::MobTemplate& mob,
       table != nullptr && table->meso ? table->meso : GetMesoRule(mob);
   if (meso && meso->prob > 0 && RollProb(meso->prob, rng)) {
     const int64_t amount =
-        int64_t{rng.NextInt(meso->min, meso->max)} * rates.meso_rate;
+        AddPercent(int64_t{rng.NextInt(meso->min, meso->max)} * rates.meso_rate,
+                   rates.meso_bonus_r);
     out.rolls[out.size++] = RewardRoll{
         .item_id = 0,
         .count = 0,
@@ -385,14 +423,83 @@ void Roll(const RewardInfo& info, const wz::MobTemplate& mob,
   }
   if (table != nullptr) {
     for (const RewardEntry& entry : info.entries(*table)) {
-      RollEntry(entry, rates, active_quests, rng, out);
+      RollEntry(entry, rates, mob, active_quests, rng, out);
     }
   }
   for (const GlobalReward& global : info.globals()) {
     if (mob.level() >= global.min_level && mob.level() <= global.max_level) {
-      RollEntry(global.entry, rates, active_quests, rng, out);
+      RollEntry(global.entry, rates, mob, active_quests, rng, out);
     }
   }
+}
+
+UserRewardBonus GetUserRewardBonus(const stat::TemporaryStats& temporary,
+                                   const stat::PassiveSkillData& psd,
+                                   const stat::SecondaryStat& secondary) {
+  const int32_t drop_rate = temporary.GetValue(Cts::kDropRate);
+  UserRewardBonus bonus{
+      .potion_exp_r = std::max(0, temporary.GetValue(Cts::kExpBuffRate) -
+                                      constants::kExpBuffRateWhole) +
+                      temporary.GetValue(Cts::kPlusExpRate),
+      .passive_exp_r = psd.exp_r,
+      .buff_exp_r = temporary.GetValue(Cts::kIndieEXP) +
+                    temporary.GetValue(Cts::kHolySymbol),
+      .item_option_exp_r = secondary.inc_exp_r(),
+      .meso_r = temporary.GetValue(Cts::kMesoUpByItem) + drop_rate +
+                psd.meso_r + secondary.meso_up_by_item(),
+      .drop_r = drop_rate + secondary.item_up_by_item(),
+      .item_up = {}};
+  const int32_t item_up = temporary.GetValue(Cts::kItemUpByItem);
+  if (item_up == 0) {
+    return bonus;
+  }
+  bonus.item_up = {.rate = item_up, .type = ItemUpByItemType::kAll, .code = 0};
+  // An item buff's reason is the item id negated
+  const int32_t reason = temporary.GetReason(Cts::kItemUpByItem);
+  const wz::ItemTemplate* source =
+      reason < 0 && reason != std::numeric_limits<int32_t>::min()
+          ? wz::ItemInfo::Get().GetItem(-reason)
+          : nullptr;
+  if (source == nullptr) {
+    return bonus;
+  }
+  switch (static_cast<ItemUpByItemType>(source->spec_itemupbyitem())) {
+    case ItemUpByItemType::kItemCode:
+      bonus.item_up.type = ItemUpByItemType::kItemCode;
+      bonus.item_up.code = source->spec_item_code();
+      break;
+    case ItemUpByItemType::kItemRange:
+      bonus.item_up.type = ItemUpByItemType::kItemRange;
+      bonus.item_up.code = source->spec_item_range();
+      break;
+    case ItemUpByItemType::kNotBoss:
+      bonus.item_up.type = ItemUpByItemType::kNotBoss;
+      break;
+    case ItemUpByItemType::kNone:
+    case ItemUpByItemType::kAll:
+      break;
+  }
+  return bonus;
+}
+
+RewardRates MakeRewardRates(const int32_t drop_rate, const int32_t meso_rate,
+                            const UserRewardBonus& bonus) {
+  return {.drop_rate = drop_rate,
+          .meso_rate = meso_rate,
+          .drop_bonus_r = bonus.drop_r,
+          .meso_bonus_r = bonus.meso_r,
+          .item_up = bonus.item_up};
+}
+
+ExpBonus GetExpBonus(const int64_t base, const UserRewardBonus& bonus) {
+  const int64_t clamped = std::clamp<int64_t>(base, 0, kInt32Max);
+  const auto part = [clamped](const int32_t rate) {
+    return util::ClampToInt32(rate > 0 ? clamped * rate / kPercent : 0);
+  };
+  return {.potion = part(bonus.potion_exp_r),
+          .passive = part(bonus.passive_exp_r),
+          .buff = part(bonus.buff_exp_r),
+          .item_option = part(bonus.item_option_exp_r)};
 }
 
 std::string RewardLoadError::ToString() const {

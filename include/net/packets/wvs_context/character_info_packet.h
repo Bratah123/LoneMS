@@ -29,9 +29,10 @@ struct CharacterInfoRequest {
   void Decode(InPacket& packet);
 };
 
-// CWvsContext::OnCharacterInfo 0x17071B0 (LP 92), the CUIUserInfo branch
+// CWvsContext::OnCharacterInfo 0x17071B0 (LP 92). An empty name is none
 [[nodiscard]] OutPacket CharacterInfo(
     const game::character::CharacterData& character, uint32_t account_id,
+    std::string_view guild_name, std::string_view alliance_name,
     const CharacterInfoRequest& request);
 
 }  // namespace lonems::net::packets::character_info

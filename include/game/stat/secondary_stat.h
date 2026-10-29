@@ -256,7 +256,7 @@ class SecondaryStat {
     int32_t psd_action_speed, int32_t weapon_attack_speed, int32_t skill_id,
     int32_t field_type);
 
-// CVecCtrlUser::CalcPhysicsElements 0x1610FB0 on foot: speed and jump
+// CVecCtrlUser::CalcPhysicsElements 0x1610FB0 on foot or riding, no morph
 struct PhysicsStat {
   // The client's physics speed, 20 above the window's percent
   int32_t speed = 0;

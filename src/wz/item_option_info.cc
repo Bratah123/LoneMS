@@ -39,6 +39,11 @@ constexpr std::string_view kSocketKey = "socket";
 constexpr std::string_view kSocketOptionKey = "option";
 constexpr std::string_view kSocketOptionStringKey = "optionString";
 constexpr std::string_view kSocketOptionLevelKey = "level";
+constexpr std::string_view kSkillOptionPath = "SkillOption.img/skill";
+constexpr std::string_view kSkillOptionSkillKey = "skillId";
+// GetItemSkillOption 0x937A20 returns nothing for an id outside 1..500
+constexpr int32_t kFirstSkillOptionId = 1;
+constexpr int32_t kLastSkillOptionId = 500;
 
 std::optional<int32_t> ParseId(const std::string_view text) {
   int32_t value = 0;
@@ -181,7 +186,35 @@ ItemOptionInfo ItemOptionInfo::Load(const WzPackage& item_wz,
   info.stats_.values = info.values_.size();
   info.LoadEquipFixedOptions(items);
   info.LoadSocketOptions(items);
+  info.LoadSkillOptions(item_wz);
   return info;
+}
+
+void ItemOptionInfo::LoadSkillOptions(const WzPackage& item_wz) {
+  for (const WzProperty node : item_wz.root().Resolve(kSkillOptionPath)) {
+    const std::optional<int32_t> option_id = ParseId(node.name());
+    if (!option_id) {
+      continue;
+    }
+    skill_options_.push_back(
+        {.option_id = *option_id,
+         .skill_id = node.GetInt(kSkillOptionSkillKey, 0)});
+  }
+  std::ranges::sort(skill_options_, {}, &ItemSkillOption::option_id);
+  skill_options_.shrink_to_fit();
+  stats_.skill_options = skill_options_.size();
+}
+
+const ItemSkillOption* ItemOptionInfo::GetItemSkillOption(
+    const int32_t option_id) const {
+  if (option_id < kFirstSkillOptionId || option_id > kLastSkillOptionId) {
+    return nullptr;
+  }
+  const auto found = std::ranges::lower_bound(skill_options_, option_id, {},
+                                              &ItemSkillOption::option_id);
+  return found != skill_options_.end() && found->option_id == option_id
+             ? &*found
+             : nullptr;
 }
 
 void ItemOptionInfo::LoadSocketOptions(const ItemInfo& items) {

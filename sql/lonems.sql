@@ -15,7 +15,7 @@ CREATE TABLE schema_version (
   CONSTRAINT schema_version_single_row CHECK (id = 1)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
-INSERT INTO schema_version (id, version) VALUES (1, 22);
+INSERT INTO schema_version (id, version) VALUES (1, 24);
 
 CREATE TABLE accounts (
   id INT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -886,8 +886,10 @@ CREATE TABLE guilds (
   mark_color TINYINT UNSIGNED NOT NULL DEFAULT 0,
   notice VARBINARY(256) NOT NULL DEFAULT '',
   point INT NOT NULL DEFAULT 0,
+  point_inc_time BIGINT NOT NULL DEFAULT 0,
   season_point INT NOT NULL DEFAULT 0,
   alliance_id INT UNSIGNED NOT NULL DEFAULT 0,
+  alliance_seq INT UNSIGNED NOT NULL DEFAULT 0,
   level TINYINT UNSIGNED NOT NULL DEFAULT 0,
   ggp INT NOT NULL DEFAULT 0,
   battle_sp INT NOT NULL DEFAULT 0,
@@ -935,6 +937,58 @@ CREATE TABLE guild_skills (
   extender_name VARBINARY(13) NOT NULL DEFAULT '',
   PRIMARY KEY (world_id, guild_id, skill_id),
   CONSTRAINT guild_skills_guild FOREIGN KEY (world_id, guild_id) REFERENCES guilds (world_id, id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE guild_bbs_records (
+  world_id TINYINT UNSIGNED NOT NULL,
+  record_id INT UNSIGNED NOT NULL,
+  guild_id INT UNSIGNED NOT NULL,
+  poster_id INT UNSIGNED NOT NULL DEFAULT 0,
+  title VARBINARY(64) NOT NULL DEFAULT '',
+  body VARBINARY(1024) NOT NULL DEFAULT '',
+  emoticon INT UNSIGNED NOT NULL DEFAULT 0,
+  is_notice TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  posted_at BIGINT NOT NULL DEFAULT 0,
+  PRIMARY KEY (world_id, record_id),
+  KEY guild_bbs_records_guild (world_id, guild_id),
+  CONSTRAINT guild_bbs_records_guild FOREIGN KEY (world_id, guild_id) REFERENCES guilds (world_id, id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE guild_bbs_replies (
+  world_id TINYINT UNSIGNED NOT NULL,
+  reply_id INT UNSIGNED NOT NULL,
+  record_id INT UNSIGNED NOT NULL,
+  poster_id INT UNSIGNED NOT NULL DEFAULT 0,
+  text VARBINARY(64) NOT NULL DEFAULT '',
+  posted_at BIGINT NOT NULL DEFAULT 0,
+  PRIMARY KEY (world_id, reply_id),
+  KEY guild_bbs_replies_record (world_id, record_id),
+  CONSTRAINT guild_bbs_replies_record FOREIGN KEY (world_id, record_id) REFERENCES guild_bbs_records (world_id, record_id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE pending_money (
+  character_id INT UNSIGNED NOT NULL,
+  request_id BIGINT UNSIGNED NOT NULL,
+  source TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  money BIGINT NOT NULL DEFAULT 0,
+  created_at BIGINT NOT NULL DEFAULT 0,
+  PRIMARY KEY (character_id, request_id),
+  CONSTRAINT pending_money_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE alliances (
+  world_id TINYINT UNSIGNED NOT NULL,
+  id INT UNSIGNED NOT NULL,
+  name VARBINARY(32) NOT NULL DEFAULT '',
+  grade_name_1 VARBINARY(32) NOT NULL DEFAULT '',
+  grade_name_2 VARBINARY(32) NOT NULL DEFAULT '',
+  grade_name_3 VARBINARY(32) NOT NULL DEFAULT '',
+  grade_name_4 VARBINARY(32) NOT NULL DEFAULT '',
+  grade_name_5 VARBINARY(32) NOT NULL DEFAULT '',
+  max_member_num INT UNSIGNED NOT NULL DEFAULT 0,
+  notice VARBINARY(256) NOT NULL DEFAULT '',
+  PRIMARY KEY (world_id, id),
+  UNIQUE KEY alliances_name (world_id, name)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 CREATE TABLE cash_locker_items (

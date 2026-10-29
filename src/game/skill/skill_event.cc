@@ -154,6 +154,11 @@ int32_t GetDragonFury(const SkillValues& values) {
       values.Get(SkillIdValue(kDragonFurySkill), kDragonFuryValue));
 }
 
+int32_t GetBeastTamerMode(const SkillValues& values) {
+  return static_cast<int32_t>(
+      values.Get(SkillIdValue(kBeastTamerModeSkill), kBeastTamerModeValue));
+}
+
 ClientCalcDamageValues::Values ClientCalcDamageValues::Read(
     const SkillValues& values, const int32_t skill_id) {
   Values set{};
@@ -184,14 +189,25 @@ void ClientCalcDamageValues::PushPending(const PendingValues& pending) {
     util::LogWarn(
         "[Skill] {} CP 255 acknowledgements pending, the oldest (skill {}) "
         "counts as applied",
-        count_, At(0).skill_id);
-    if (!At(0).marker && !At(0).proven) {
+        pending_acknowledgements(), At(0).skill_id);
+    if (At(0).markers == 0 && !At(0).proven) {
       Write(applied_, At(0).skill_id, At(0).values);
     }
     PopFront();
   }
   At(count_) = pending;
   ++count_;
+}
+
+void ClientCalcDamageValues::PushMarkers(const uint64_t count) {
+  constexpr uint64_t kMaxMarkers = std::numeric_limits<uint32_t>::max();
+  if (count_ != 0 && At(count_ - 1).markers != 0) {
+    PendingValues& last = At(count_ - 1);
+    last.markers =
+        static_cast<uint32_t>(std::min(kMaxMarkers, last.markers + count));
+    return;
+  }
+  PushPending({.markers = static_cast<uint32_t>(std::min(kMaxMarkers, count))});
 }
 
 void ClientCalcDamageValues::PopFront() {
@@ -205,19 +221,22 @@ void ClientCalcDamageValues::Push(const int32_t skill_id,
   PushPending({.skill_id = skill_id, .values = values});
 }
 
+void ClientCalcDamageValues::ExpectAcknowledgement() { PushMarkers(1); }
+
 void ClientCalcDamageValues::ApplyAtSetField(const int32_t skill_id,
                                              const Values& values,
                                              const bool changed) {
   Write(applied_, skill_id, values);
   if (changed) {
-    PushPending({.skill_id = skill_id, .marker = true});
+    PushMarkers(1);
   }
 }
 
 void ClientCalcDamageValues::ClearPending() {
+  const uint64_t owed = pending_acknowledgements();
   for (size_t index = 0; index < count_; ++index) {
     const PendingValues& pending = At(index);
-    if (!pending.marker && !pending.proven) {
+    if (pending.markers == 0 && !pending.proven) {
       Write(applied_, pending.skill_id, pending.values);
     }
   }
@@ -225,15 +244,24 @@ void ClientCalcDamageValues::ClearPending() {
   head_ = 0;
   count_ = 0;
   step_count_ = 0;
+  if (owed != 0) {
+    PushMarkers(owed);
+  }
 }
 
 void ClientCalcDamageValues::Acknowledge() {
   if (count_ == 0) {
     return;
   }
+  if (At(0).markers != 0) {
+    if (--At(0).markers == 0) {
+      PopFront();
+    }
+    return;
+  }
   const PendingValues front = At(0);
   PopFront();
-  if (front.marker || front.proven) {
+  if (front.proven) {
     return;
   }
   const Values previous = Read(applied_, front.skill_id);
@@ -260,17 +288,29 @@ void ClientCalcDamageValues::AppliedAt(const size_t depth,
                                        SkillValues& out) const {
   out = applied_;
   for (size_t index = 0; index < depth && index < count_; ++index) {
-    const PendingValues& pending = At(index);
-    if (!pending.marker && !pending.proven) {
+    if (HoldsValuesAt(index)) {
+      const PendingValues& pending = At(index);
       Write(out, pending.skill_id, pending.values);
     }
   }
 }
 
+size_t ClientCalcDamageValues::pending_acknowledgements() const {
+  size_t total = 0;
+  for (size_t index = 0; index < count_; ++index) {
+    total += std::max<size_t>(At(index).markers, 1);
+  }
+  return total;
+}
+
+bool ClientCalcDamageValues::HoldsValuesAt(const size_t index) const {
+  return index < count_ && At(index).markers == 0 && !At(index).proven;
+}
+
 void ClientCalcDamageValues::Prove(const size_t depth) {
   for (size_t index = 0; index < depth && index < count_; ++index) {
-    PendingValues& pending = At(index);
-    if (!pending.marker && !pending.proven) {
+    if (HoldsValuesAt(index)) {
+      PendingValues& pending = At(index);
       Write(applied_, pending.skill_id, pending.values);
       pending.proven = true;
     }

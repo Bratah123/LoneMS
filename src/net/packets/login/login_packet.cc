@@ -28,9 +28,6 @@ constexpr uint8_t kNoAccountRegStatId = 0;
 constexpr int32_t kNoAccountUseDay = 0;
 // OnSelectCharacterResult 0x9E04DC: the error detail, read only for 12
 constexpr uint8_t kSelectCharacterNoDetail = 0;
-// OnSelectCharacterResult 0x9E0B98: CChatSocket::SetAddr only if both are set
-constexpr std::array<uint8_t, 4> kNoChatServerAddress{};
-constexpr uint16_t kNoChatServerPort = 0;
 // OnSelectCharacterResult 0x9E0A4D: bit 1 of this byte is m_bPremium
 constexpr uint8_t kPremiumFlag = 0x02;
 // OnSelectCharacterResult 0x9E09A6: a byte the client reads and drops
@@ -233,16 +230,17 @@ OutPacket SelectCharacterResult(const SelectCharacterResultCode code) {
 }
 
 // The client ignores it unless character_id is in its character list
-OutPacket SelectCharacterResultSuccess(const std::array<uint8_t, 4>& address,
-                                       const uint16_t port,
-                                       const uint32_t character_id) {
+OutPacket SelectCharacterResultSuccess(
+    const std::array<uint8_t, 4>& address, const uint16_t port,
+    const std::array<uint8_t, 4>& chat_address, const uint16_t chat_port,
+    const uint32_t character_id) {
   OutPacket packet(opcode::Server::kSelectCharacterResult);
   packet.Encode1(static_cast<uint8_t>(SelectCharacterResultCode::kSuccess));
   packet.Encode1(kSelectCharacterNoDetail);
   packet.EncodeBuffer(address);
   packet.Encode2(port);
-  packet.EncodeBuffer(kNoChatServerAddress);
-  packet.Encode2(kNoChatServerPort);
+  packet.EncodeBuffer(chat_address);
+  packet.Encode2(chat_port);
   packet.Encode4(character_id);
   packet.Encode1(server::kPremium ? kPremiumFlag : 0);
   packet.Encode4(server::kPremiumArgument);

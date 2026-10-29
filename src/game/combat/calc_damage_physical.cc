@@ -44,15 +44,15 @@ constexpr int32_t kSkillCriticalAction = 88;
 // SoulGazeCriDamR n holds the critical max from bit 16, the min below
 constexpr int32_t kSoulGazeMaxShift = 16;
 constexpr int32_t kSoulGazeMinMask = 0xFFFF;
-// PDamageForPvM 0xD2FAC6: KnockBack adds n from bit 8 up to the critical min
-constexpr int32_t kKnockBackCriticalShift = 8;
+// PDamageForPvM 0xD2FAC6: JaguarSummoned adds n from bit 8 to the critical min
+constexpr int32_t kJaguarCriticalMinShift = 8;
 
 // PDamageForPvM 0xD2F80F, where the critical base ends
 constexpr uint32_t kPBaseCriticalEnd = 0xD2F80F;
 // PDamageForPvM 0xD2F898, where the SharpEyes read starts
 constexpr uint32_t kPSharpEyes = 0xD2F898;
-// PDamageForPvM 0xD2FAD2, the first critical passive after KnockBack
-constexpr uint32_t kPAfterKnockBack = 0xD2FAD2;
+// PDamageForPvM 0xD2FAD2, the first critical passive after JaguarSummoned
+constexpr uint32_t kPAfterJaguarSummoned = 0xD2FAD2;
 // PDamageForPvM 0xD303D1, where the BattlePvP_Revive read starts
 constexpr uint32_t kPBattlePvPRevive = 0xD303D1;
 // PDamageForPvM 0xD3065D, where the 5110011 boss critical rate starts
@@ -165,15 +165,15 @@ void SetUpPhysicalCritical(DamageBranchContext& context,
                     kPDamageForPvMBegin, kPBaseCriticalEnd, context);
   context.critical_rate = util::AddWrapped(
       context.critical_rate,
-      ClampRate(Temporary(user, CharacterTemporaryStat::kZeroAuraStr)));
-  const int32_t knock_back =
-      Temporary(user, CharacterTemporaryStat::kKnockBack);
-  if (knock_back > 0) {
+      ClampRate(Temporary(user, CharacterTemporaryStat::kCriticalGrowing)));
+  const int32_t jaguar =
+      Temporary(user, CharacterTemporaryStat::kJaguarSummoned);
+  if (jaguar > 0) {
     context.critical_min = util::AddWrapped(
-        context.critical_min, knock_back >> kKnockBackCriticalShift);
+        context.critical_min, jaguar >> kJaguarCriticalMinShift);
   }
   RunDamageBranches(branches, DamageBranchStep::kPCriticalPassive,
-                    kPAfterKnockBack, kPDamageForPvMEnd, context);
+                    kPAfterJaguarSummoned, kPDamageForPvMEnd, context);
   const int32_t enraged_min = util::AddWrapped(
       context.critical_min,
       ClampRate(Temporary(user, CharacterTemporaryStat::kEnrageCrDamMin)));
@@ -472,7 +472,7 @@ constexpr std::array<Job, 3> kIgnoreResistJobs = {Job::kPage, Job::kKnight,
   }
 
   const int32_t spirit_guard =
-      Temporary(user, CharacterTemporaryStat::kSpiritGuard);
+      Temporary(user, CharacterTemporaryStat::kSetBaseDamageByBuff);
   damage = std::max(damage, static_cast<double>(spirit_guard));
   if (weapon_type == static_cast<int32_t>(item::WeaponType::kWand) ||
       weapon_type == static_cast<int32_t>(item::WeaponType::kStaff)) {
@@ -707,13 +707,8 @@ void ApplyPhysicalReincarnation(DamageBranchContext& context,
                      kPercent * context.damage;
   }
   const MDamageInput& extra = locals.extra;
-  const LearnedSkill parrot = Learned(user, SkillId::kCaptainParrotargetting);
-  if (parrot.level > 0 && parrot.entry != nullptr && extra.guided_bullet &&
-      extra.guided_bullet_mob_id == extra.mob_id) {
-    context.damage = static_cast<double>(util::AddWrapped(
-                         LearnedData(parrot).x(), kPercentRate)) *
-                     context.damage / kPercent;
-  }
+  context.damage =
+      ApplyGuidedBullet(user, extra, context.mob.mob_id, context.damage);
   const int32_t berserk =
       Temporary(user, CharacterTemporaryStat::kDojangBerserk);
   if (berserk != 0) {

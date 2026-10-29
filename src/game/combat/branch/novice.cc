@@ -68,7 +68,7 @@ LONEMS_DAMAGE_BRANCH_ANY(DamageBranchStep::kPAfterHit, 0xD314A9) {
   }
 }
 
-// The Weakness skills, each against the one mob its mobCode names
+// The Weakness skills compare their mobCode with dwMobID, the object id
 LONEMS_DAMAGE_BRANCH_ANY(DamageBranchStep::kPAfterCritical, 0xD32D3E) {
   constexpr double kPercent = 100.0;
   for (const SkillId weakness :
@@ -76,8 +76,7 @@ LONEMS_DAMAGE_BRANCH_ANY(DamageBranchStep::kPAfterCritical, 0xD32D3E) {
         SkillId::kNoviceSlimeWeakness}) {
     const LearnedSkill learned = context.Skill(
         static_cast<SkillId>(NoviceSkillId(context.user.job, weakness)));
-    if (learned.learned() &&
-        context.mob.template_id == learned.entry->mob_code()) {
+    if (learned.learned() && context.mob.mob_id == learned.entry->mob_code()) {
       context.damage = static_cast<double>(learned.data().damage()) / kPercent *
                        context.damage;
     }

@@ -19,12 +19,14 @@
 #include "game/combat/calc_damage_pvm.h"
 #include "game/constants/skill_constants.h"
 #include "game/inventory/inventory.h"
+#include "game/item/body_part.h"
 #include "game/item/item_slot.h"
 #include "game/skill/skill.h"
 #include "game/skill/skill_id.h"
 #include "game/skill/skill_level_redirect.h"
 #include "game/stat/basic_stat.h"
 #include "game/stat/character_temporary_stat.h"
+#include "game/stat/real_equip.h"
 #include "game/stat/temporary_stat.h"
 #include "wz/item_info.h"
 #include "wz/item_option_info.h"
@@ -111,6 +113,22 @@ constexpr auto kEventSkills = std::to_array<SkillId>({
     SkillId::kCommonVirtueBlessing1035,
     SkillId::kCommonVirtueBlessing1036,
 });
+
+// sub_C6F570 0xC6F570: the Commerci skills that read the vessel level
+constexpr SkillRange kVoyageActionBarSkills{
+    .first = SkillId::kCommon2FireCannon,
+    .last = SkillId::kCommon2MagicArrowShower};
+
+// sub_14CF8F0: QuestEx 26467 keys that name the chosen soul skills
+constexpr uint16_t kSoulSkillQuest = 26467;
+constexpr std::string_view kSoulSkillKey = "skillid";
+constexpr std::string_view kSoulSkillSecondKey = "skillidH";
+// What the chosen soul skill gains in mSkillRecordEx
+constexpr int32_t kSoulSkillLevelBonus = 1;
+// EQUIPITEM +1196, the skill levels an epic item (IsEpicItem 0x985EF0) gives
+constexpr std::string_view kEpicSkillPath = "epic/Skill";
+constexpr std::string_view kEpicSkillIdKey = "id";
+constexpr std::string_view kEpicSkillLevelKey = "level";
 
 // GetSkillLevel gives an Evan this skill at level 1
 constexpr SkillId kEvanAlwaysOneSkill = SkillId::kEvanJrDragonFlight;
@@ -750,6 +768,19 @@ void AddValue(std::vector<SkillLevelValue>& values, const int32_t skill_id,
   return Level(std::max(std::min(level, cap), 0), SkillLevelSource::kSteal);
 }
 
+// GetSkillLevel 0xCDCC36: the voyage vessel level, else 1
+[[nodiscard]] SkillLevelStep GetActionBarSkillLevel(
+    const CharacterData& character, const int32_t skill_id) {
+  if (InRange(skill_id, kVoyageActionBarSkills)) {
+    const character::VoyageVessel& vessel = character.ex().voyage_vessel;
+    if (vessel.has_vessel != 0) {
+      return Level(static_cast<int32_t>(vessel.level),
+                   SkillLevelSource::kCharacterState);
+    }
+  }
+  return Level(1, SkillLevelSource::kAlways);
+}
+
 // One pass of CSkillInfo::GetSkillLevel 0xCDA730 from the PvP mode check on
 [[nodiscard]] SkillLevelStep GetSkillLevelStep(
     const CharacterData& character, const int32_t skill_id,
@@ -813,7 +844,7 @@ void AddValue(std::vector<SkillLevelValue>& values, const int32_t skill_id,
     return Level(0, SkillLevelSource::kNone);
   }
   if (IsAnySkill(skill_id, kActionBarSkills)) {
-    return Level(1, SkillLevelSource::kUnported);
+    return GetActionBarSkillLevel(character, skill_id);
   }
   if (IsShootingSkill(skill_id) || IsSkillCastSkill(skill_id)) {
     return Level(1, SkillLevelSource::kAlways);
@@ -892,31 +923,29 @@ void AddValue(std::vector<SkillLevelValue>& values, const int32_t skill_id,
   return std::ranges::contains(records, skill_id, &SkillRecord::skill_id);
 }
 
-struct Blessing {
-  int32_t skill_id = 0;
-  int32_t level = 0;
-  int32_t x = 0;
-};
-
 // String.wz: one level per `step` levels of the best character, up to max
-[[nodiscard]] Blessing MakeBlessing(const int32_t skill_id,
-                                    const db::AccountCharacter* best,
-                                    const int32_t step) {
-  if (best == nullptr || best->level / step <= 0) {
-    return {};
+[[nodiscard]] bool AddBlessing(const std::span<const SkillRecord> own_records,
+                               const int32_t skill_id,
+                               const db::AccountCharacter* best,
+                               const int32_t step,
+                               std::vector<SkillRecord>& records) {
+  if (best == nullptr || HasRecord(own_records, skill_id)) {
+    return false;
   }
   const wz::SkillEntry* entry = wz::SkillInfo::Get().GetSkill(skill_id);
   if (entry == nullptr) {
-    return {};
+    return false;
   }
   const int32_t level =
       std::min(static_cast<int32_t>(best->level) / step, entry->max_level());
   if (level <= 0) {
-    return {};
+    return false;
   }
-  return {.skill_id = skill_id,
-          .level = level,
-          .x = entry->GetLevelData(level).x()};
+  records.push_back(SkillRecord{.skill_id = skill_id,
+                                .level = level,
+                                .master_level = 0,
+                                .date_expire = 0});
+  return true;
 }
 
 [[nodiscard]] bool IsEmpressBlessingGiver(
@@ -1300,25 +1329,15 @@ character::AccountSkills MakeAccountSkills(
       best_cygnus = &other;
     }
   }
+  // SecondaryStat::SetFrom 0xD1F470 applies only the higher of the two levels
   const int32_t root = GetNoviceSkillRoot(stat.job) * kSkillsPerRoot;
-  const Blessing fairy = MakeBlessing(root + kBlessingOfTheFairyIndex, best,
-                                      constants::kBlessingOfTheFairyLevelStep);
-  const Blessing empress =
-      MakeBlessing(root + kEmpressBlessingIndex, best_cygnus,
-                   constants::kEmpressBlessingLevelStep);
-  const bool use_empress =
-      empress.level > 0 && (fairy.level == 0 || empress.x > fairy.x);
-  const Blessing& blessing = use_empress ? empress : fairy;
-  if (blessing.level > 0 && !HasRecord(own_records, blessing.skill_id)) {
-    out.records.push_back(SkillRecord{.skill_id = blessing.skill_id,
-                                      .level = blessing.level,
-                                      .master_level = 0,
-                                      .date_expire = 0});
-    if (use_empress) {
-      out.top_cygnus_character = best_cygnus->name;
-    } else {
-      out.linked_character = best->name;
-    }
+  if (AddBlessing(own_records, root + kBlessingOfTheFairyIndex, best,
+                  constants::kBlessingOfTheFairyLevelStep, out.records)) {
+    out.linked_character = best->name;
+  }
+  if (AddBlessing(own_records, root + kEmpressBlessingIndex, best_cygnus,
+                  constants::kEmpressBlessingLevelStep, out.records)) {
+    out.top_cygnus_character = best_cygnus->name;
   }
   std::ranges::sort(out.records, {}, &SkillRecord::skill_id);
   std::ranges::sort(out.linked_skill_level_ups, {},
@@ -1326,39 +1345,59 @@ character::AccountSkills MakeAccountSkills(
   return out;
 }
 
-int32_t GetRealEquipAllSkillBonus(const stat::EquippedItems& real_equip) {
+RealEquipSkillBonus GetRealEquipSkillBonus(
+    const stat::EquippedItems& real_equip) {
   const auto all_skill = [](const wz::ItemOptionLevelData* data) {
     return data != nullptr ? data->inc_allskill() : 0;
   };
-  int32_t bonus = 0;
+  RealEquipSkillBonus bonus;
   for (const stat::EquippedItem& worn : real_equip.view()) {
     if (worn.cash || worn.equip == nullptr || worn.item == nullptr ||
         worn.part < kFirstEquipedPart || worn.part > kLastEquipedPart) {
       continue;
     }
+    const item::ItemSlotEquipOpt& option = worn.equip->option;
+    if (worn.part == static_cast<int16_t>(item::BodyPart::kWeapon) &&
+        option.soul_option != 0) {
+      const wz::ItemSkillOption* soul =
+          wz::ItemOptionInfo::Get().GetItemSkillOption(option.soul_option_id);
+      bonus.soul_skill = soul != nullptr ? soul->skill_id : 0;
+    }
     const stat::EquippedItemOptions& options = worn.options;
     if (worn.equip->IsReleased() || worn.equip->IsAdditionalReleased()) {
-      bonus += all_skill(options.soul);
+      bonus.all_skill += all_skill(options.soul);
       for (size_t line = options.first_line; line < options.last_line; ++line) {
-        bonus += all_skill(options.lines[line]);
+        bonus.all_skill += all_skill(options.lines[line]);
       }
     }
     for (const wz::ItemOptionLevelData* socket : options.sockets) {
-      bonus += all_skill(socket);
+      bonus.all_skill += all_skill(socket);
+    }
+    if (worn.item->epic_item() == 0) {
+      continue;
+    }
+    for (const wz::WzProperty skill :
+         worn.item->info().Resolve(kEpicSkillPath)) {
+      if (bonus.epic_skill_count == bonus.epic_skills.size()) {
+        break;
+      }
+      bonus.epic_skills.at(bonus.epic_skill_count++) = {
+          .skill_id = skill.GetInt(kEpicSkillIdKey, 0),
+          .level = skill.GetInt(kEpicSkillLevelKey, 0)};
     }
   }
   return bonus;
 }
 
 void BuildSkillLevelBonus(const CharacterData& character,
-                          const int32_t real_equip_all_skill,
+                          const RealEquipSkillBonus& real_equip,
                           const stat::EquippedSetItems& sets,
                           const stat::TemporaryStats& temporary,
                           character::SkillLevelBonus& out) {
   out.Clear();
   // Item, set and Combat Orders bonuses share one learned gate, so one pass
   const int32_t learned_bonus =
-      real_equip_all_skill + stat::GetSetItemAllSkillBonus(sets);
+      real_equip.all_skill + stat::GetSetItemAllSkillBonus(sets);
   const int32_t combat_orders =
       temporary.GetValue(CharacterTemporaryStat::kCombatOrders);
   const int32_t combat_orders_bonus = std::max(combat_orders, 0);
@@ -1385,9 +1424,23 @@ void BuildSkillLevelBonus(const CharacterData& character,
       }
     }
   }
+  const int32_t soul = real_equip.soul_skill;
+  if (soul != 0 &&
+      (ParseLeadingInt(character.GetQuestEx(kSoulSkillQuest, kSoulSkillKey)) ==
+           soul ||
+       ParseLeadingInt(character.GetQuestEx(kSoulSkillQuest,
+                                            kSoulSkillSecondKey)) == soul) &&
+      character.GetSkillRecord(soul) != nullptr &&
+      GetSkillLevel(character, soul).level > 0) {
+    AddValue(out.record_ex, soul, kSoulSkillLevelBonus);
+  }
+  // sub_14CF8F0 adds an epic item's levels with no learned check
+  for (const EpicItemSkill& epic : real_equip.epic_skills_view()) {
+    AddValue(out.record_ex, epic.skill_id, epic.level);
+  }
   out.combat_orders = combat_orders;
   out.skill_level_bonus =
-      temporary.GetValue(CharacterTemporaryStat::kUnknown45);
+      temporary.GetValue(CharacterTemporaryStat::kIndieAllSkill);
   const wz::SkillEntry* ability =
       wz::SkillInfo::Get().GetSkill(SkillIdValue(kPassiveLevelAbility));
   if (ability == nullptr) {

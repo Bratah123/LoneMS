@@ -18,10 +18,23 @@
 
 namespace lonems::net {
 
+// A role whose client sends another opcode set declares Server::ClientOpcode
+template <typename Server>
+struct ClientOpcodeOf {
+  using Type = opcode::Client;
+};
+
+template <typename Server>
+  requires requires { typename Server::ClientOpcode; }
+struct ClientOpcodeOf<Server> {
+  using Type = Server::ClientOpcode;
+};
+
 template <typename Server>
 class PacketHandlerRegistry {
  public:
   using Client = Server::Client;
+  using Opcode = ClientOpcodeOf<Server>::Type;
   using SocketHandler = void (*)(Server&, ClientSocket&, InPacket&);
   using ClientHandler = void (*)(Server&, Client&, InPacket&);
 
@@ -35,8 +48,7 @@ class PacketHandlerRegistry {
     return registry;
   }
 
-  bool Register(opcode::Client opcode, std::string_view name,
-                SocketHandler handler) {
+  bool Register(Opcode opcode, std::string_view name, SocketHandler handler) {
     Entry* entry = Claim(opcode, name);
     if (entry == nullptr) {
       return false;
@@ -45,8 +57,7 @@ class PacketHandlerRegistry {
     return true;
   }
 
-  bool Register(opcode::Client opcode, std::string_view name,
-                ClientHandler handler) {
+  bool Register(Opcode opcode, std::string_view name, ClientHandler handler) {
     Entry* entry = Claim(opcode, name);
     if (entry == nullptr) {
       return false;
@@ -72,7 +83,7 @@ class PacketHandlerRegistry {
  private:
   static constexpr size_t kOpcodeSpace = 0x10000;
 
-  Entry* Claim(opcode::Client opcode, std::string_view name) {
+  Entry* Claim(Opcode opcode, std::string_view name) {
     if (!IsKnown(opcode)) {
       ++pending_count_;
       return nullptr;

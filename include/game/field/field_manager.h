@@ -68,6 +68,8 @@ class FieldManager {
   // target the user may not enter goes to the instance's exit instead
   void TransferUser(user::User& user, const TransferTarget& target,
                     FieldClock::time_point now);
+  // The warps mob skills queued in shared fields, after the packet or tick
+  void RunPendingWarps(FieldClock::time_point now);
   void Update(FieldClock::time_point now);
 
   // A new open instance with the next id. Its owner's OnStart has run

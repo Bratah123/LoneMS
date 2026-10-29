@@ -4,8 +4,11 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
+#include <string_view>
 #include <variant>
+#include <vector>
 
 #include "game/character/character_data.h"
 #include "game/character/character_records.h"
@@ -13,6 +16,7 @@
 #include "game/character/job.h"
 #include "game/character/new_character.h"
 #include "game/combat/calc_damage.h"
+#include "game/combat/calc_damage_pvm.h"
 #include "game/inventory/inventory.h"
 #include "game/item/body_part.h"
 #include "game/item/item.h"
@@ -24,10 +28,13 @@
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
 #include "net/packet.h"
+#include "util/numeric.h"
 #include "wz/field_info.h"
+#include "wz/game_data.h"
 #include "wz/item_info.h"
 #include "wz/item_option_info.h"
 #include "wz/skill_info.h"
+#include "wz/wz_package.h"
 
 namespace lonems::game::stat {
 
@@ -135,6 +142,25 @@ int32_t GetSkillSpeed(const character::CharacterData& character,
     return LearnedLevelData(character, kJettSpeedSkill).speed();
   }
   return 0;
+}
+
+// 0xD1F470 asks get_weapon_mastery_for_wt with no skill
+constexpr int32_t kMasteryNoSkill = 0;
+
+// 0xD1F470: the get_weapon_mastery_for_wt attack type, 1 for shooters
+int32_t GetMasteryAttackType(const int32_t job) {
+  constexpr int32_t kBowmanCategory = 3;
+  constexpr int32_t kXenonBranch = 36;
+  constexpr int32_t kAssassinLine = 41;
+  constexpr int32_t kNightWalkerBranch = 14;
+  constexpr int32_t kGunslingerLine = 52;
+  const bool bowman = job / kBranchDivisor != kXenonBranch &&
+                      job % kRaceDivisor / kBranchDivisor == kBowmanCategory;
+  return bowman || job / kLineDivisor == kAssassinLine ||
+                 job / kBranchDivisor == kNightWalkerBranch ||
+                 job / kLineDivisor == kGunslingerLine || IsJettJob(job)
+             ? 1
+             : 0;
 }
 
 // SetFrom 0xD1FB7F: RideVehicle n / 10000 of a taming mob mount
@@ -539,9 +565,8 @@ void SecondaryStat::SetFrom(const character::CharacterData& character,
       continue;
     }
     if (worn.array == kZeroNonBpStatArray) {
-      zero_parts[static_cast<size_t>(worn.worn.part -
-                                     inventory::kZeroPartFirst)] =
-          worn.worn.equip;
+      zero_parts[static_cast<size_t>(
+          worn.worn.part - inventory::kZeroPartFirst)] = worn.worn.equip;
       continue;
     }
     if (worn.array == kAndroidNonBpStatArray ||
@@ -555,8 +580,8 @@ void SecondaryStat::SetFrom(const character::CharacterData& character,
       const item::ItemSlotEquip* equip = zero_parts[i];
       if (equip == nullptr &&
           (character.zero_info().zero_link_cash_part & (1U << i)) != 0) {
-        equip = real_cash[static_cast<size_t>(
-            inventory::kZeroPartBodyParts[i])];
+        equip =
+            real_cash[static_cast<size_t>(inventory::kZeroPartBodyParts[i])];
       }
       if (equip != nullptr) {
         apply_non_bp(*equip, kZeroNonBpStatArray);
@@ -602,6 +627,27 @@ void SecondaryStat::SetFrom(const character::CharacterData& character,
     mad_ += data.y();
     acc_ += data.z();
     eva_ += data.z();
+  }
+  // 0xD210B4: the mastery skills' x values, only when a mastery applies
+  const EquippedItem* worn_weapon = equipped.Find(weapon, false);
+  const int32_t weapon_type = static_cast<int32_t>(character::GetWeaponType(
+      worn_weapon != nullptr ? worn_weapon->equip->base.item_id : 0));
+  const int32_t character_job = character.character_stat().job;
+  const combat::CharacterDataSkillSource skills(character);
+  combat::WeaponMasteryBonus mastery_bonus;
+  if (combat::GetWeaponMasteryForWT(skills, character_job, weapon_type,
+                                    GetMasteryAttackType(job), kMasteryNoSkill,
+                                    combat::IsEquipedDualDagger(character),
+                                    &mastery_bonus) != 0) {
+    acc_ += mastery_bonus.acc;
+    pad_ += mastery_bonus.pad;
+  }
+  combat::CalcDamageUser mastery_user;
+  mastery_user.job = character_job;
+  mastery_user.skills = &skills;
+  if (int32_t mastery_mad = 0;
+      combat::GetMagicMastery(mastery_user, weapon_type, &mastery_mad) != 0) {
+    mad_ += mastery_mad;
   }
   speed_ += GetSkillSpeed(character, job);
   pad_ += inc_pad_lv_ * (level / kIncLvStep);
@@ -746,7 +792,7 @@ int32_t ScaleUp(const int32_t value, const int32_t percent) {
                               kPercentDouble * static_cast<double>(value));
 }
 
-// (int)((100.0 - percent) / 100.0 * value), BlessEnsenble's cut
+// (int)((100.0 - percent) / 100.0 * value), ExtremeArchery's cut
 int32_t ScaleDown(const int32_t value, const int32_t percent) {
   return static_cast<int32_t>((kPercentDouble - static_cast<double>(percent)) /
                               kPercentDouble * static_cast<double>(value));
@@ -1054,8 +1100,8 @@ int32_t SecondaryStat::GetPad(const character::CharacterData& character,
       }
     }
   }
-  if (temporary.GetValue(Cts::kBlessEnsenble) > 0 &&
-      temporary.GetReason(Cts::kBlessEnsenble) ==
+  if (temporary.GetValue(Cts::kExtremeArchery) > 0 &&
+      temporary.GetReason(Cts::kExtremeArchery) ==
           skill::SkillIdValue(SkillId::kRangerRecklessHuntBow)) {
     const LearnedSkill hunt =
         FindLearnedSkill(character, SkillId::kRangerRecklessHuntBow);
@@ -1070,10 +1116,10 @@ int32_t SecondaryStat::GetPad(const character::CharacterData& character,
     value += GetComboStepBonus(character, SkillId::kAran3AdvancedComboAbility,
                                combo, &wz::SkillLevelData::z);
   }
-  if (temporary.GetReason(Cts::kShadowServant) != 0) {
-    value += std::min(temporary.GetExtra(Cts::kShadowServant, 0),
-                      temporary.GetValue(Cts::kShadowServant)) *
-             temporary.GetExtra(Cts::kShadowServant, 1);
+  if (temporary.GetReason(Cts::kAddAttackCount) != 0) {
+    value += std::min(temporary.GetExtra(Cts::kAddAttackCount, 0),
+                      temporary.GetValue(Cts::kAddAttackCount)) *
+             temporary.GetExtra(Cts::kAddAttackCount, 1);
   }
   const int32_t max_level = temporary.GetValue(Cts::kMaxLevelBuff);
   const int32_t beast = temporary.GetValue(Cts::kBeastFormDamageUp);
@@ -1193,8 +1239,8 @@ int32_t SecondaryStat::GetPdd(const int32_t base_pdd,
     value = AddRate(value, rate);
   }
   value = ApplyDebuffSkills(character, temporary, value, true);
-  if (const int32_t cut = temporary.GetExtra(Cts::kBlessEnsenble, 0);
-      cut != 0 && temporary.GetReason(Cts::kBlessEnsenble) ==
+  if (const int32_t cut = temporary.GetExtra(Cts::kExtremeArchery, 0);
+      cut != 0 && temporary.GetReason(Cts::kExtremeArchery) ==
                       skill::SkillIdValue(SkillId::kRangerRecklessHuntBow)) {
     value = ScaleDown(value, cut);
   }
@@ -1272,8 +1318,8 @@ int32_t SecondaryStat::GetMdd(const int32_t base_mdd,
     value = AddRate(value, rate);
   }
   value = ApplyDebuffSkills(character, temporary, value, true);
-  if (const int32_t cut = temporary.GetExtra(Cts::kBlessEnsenble, 0);
-      cut != 0 && temporary.GetReason(Cts::kBlessEnsenble) ==
+  if (const int32_t cut = temporary.GetExtra(Cts::kExtremeArchery, 0);
+      cut != 0 && temporary.GetReason(Cts::kExtremeArchery) ==
                       skill::SkillIdValue(SkillId::kRangerRecklessHuntBow)) {
     value = ScaleDown(value, cut);
   }
@@ -1333,9 +1379,9 @@ int32_t SecondaryStat::GetEva(const character::CharacterData& character,
       rate > 0) {
     value = AddRate(value, rate);
   }
-  if (const int32_t cut = temporary.GetExtra(Cts::kBlessEnsenble, 0);
+  if (const int32_t cut = temporary.GetExtra(Cts::kExtremeArchery, 0);
       cut != 0 &&
-      temporary.GetReason(Cts::kBlessEnsenble) ==
+      temporary.GetReason(Cts::kExtremeArchery) ==
           skill::SkillIdValue(SkillId::kSniperRecklessHuntCrossbow)) {
     value = ScaleDown(value, cut);
   }
@@ -1642,6 +1688,194 @@ int32_t MinSpeed(const int32_t field_id) {
                                                           : kMinSpeed;
 }
 
+// CalcPhysicsElements 0x1610FB0 on a vehicle with its own speed (type 1)
+constexpr int32_t kMaxRidingSpeed = 190;
+
+// CTamingMobTemplate, filled by RegisterTamingMob 0xD6A890 from TamingMob.wz
+struct TamingMobTemplate {
+  int32_t taming_mob_id = 0;
+  int32_t speed = 0;
+  int32_t jump = 0;
+  // userSpeed / userJump: the rider's own speed or jump instead
+  bool user_speed = false;
+  bool user_jump = false;
+};
+
+// RegisterTamingMob 0xD6A890: speed defaults to 100 within 80 .. 190
+constexpr int32_t kTamingMobDefaultSpeed = 100;
+constexpr int32_t kTamingMobMinSpeed = 80;
+constexpr int32_t kTamingMobMaxSpeed = 190;
+// RegisterTamingMob 0xD6A890: jump defaults to 100, at most 123
+constexpr int32_t kTamingMobDefaultJump = 100;
+constexpr int32_t kTamingMobMaxJump = 123;
+
+std::vector<TamingMobTemplate> LoadTamingMobTemplates() {
+  std::vector<TamingMobTemplate> templates;
+  const wz::WzPackage* package = wz::GameData::Get().package("TamingMob.wz");
+  if (package == nullptr) {
+    return templates;
+  }
+  for (const wz::WzProperty image : package->root()) {
+    const std::string_view name = image.name();
+    const std::optional<int32_t> id =
+        util::ParseInt32(name.substr(0, name.find('.')));
+    if (!id.has_value()) {
+      continue;
+    }
+    const wz::WzProperty info = image["info"];
+    templates.push_back(
+        {.taming_mob_id = *id,
+         .speed = std::clamp(info.GetInt("speed", kTamingMobDefaultSpeed),
+                             kTamingMobMinSpeed, kTamingMobMaxSpeed),
+         .jump = std::min(info.GetInt("jump", kTamingMobDefaultJump),
+                          kTamingMobMaxJump),
+         .user_speed = info.GetInt("userSpeed", 0) != 0,
+         .user_jump = info.GetInt("userJump", 0) != 0});
+  }
+  std::ranges::sort(templates, {}, &TamingMobTemplate::taming_mob_id);
+  return templates;
+}
+
+// CTamingMobTemplate::GetTamingMobTemplate 0xD6A5F0
+const TamingMobTemplate* GetTamingMobTemplate(const int32_t taming_mob_id) {
+  static const std::vector<TamingMobTemplate> templates =
+      LoadTamingMobTemplates();
+  const auto found = std::ranges::lower_bound(
+      templates, taming_mob_id, {}, &TamingMobTemplate::taming_mob_id);
+  return found != templates.end() && found->taming_mob_id == taming_mob_id
+             ? &*found
+             : nullptr;
+}
+
+// is_vehicle 0x471CB0: a 190xxxx, 193xxxx or 199xxxx mount or a 1983xxx one
+bool IsVehicle(const int32_t vehicle_id) {
+  constexpr int32_t kVehicleGroup = 1983;
+  constexpr int32_t kVehicleGroupDivisor = 1000;
+  const int32_t type = vehicle_id / kVehicleTypeDivisor;
+  return type == kTamingMobVehicleType || type == kRidingSkillVehicleType ||
+         type == kRidingSkillVehicleTypeEx ||
+         vehicle_id / kVehicleGroupDivisor == kVehicleGroup;
+}
+
+// IsWildhunterJaguarVehicle 0x6EE7B0 (dword_1ADAF64)
+constexpr auto kWildHunterJaguarVehicles =
+    std::to_array<int32_t>({1932015, 1932030, 1932031, 1932032, 1932033,
+                            1932036, 1932100, 1932149, 1932215});
+// IsDslayerWing 0x14114D0, IsElfUnicorn 0x160FB30, IsPirateRiding 0x160FB90
+// and IsPhantomRiding 0x160FBF0: these mounts take no saddle or dash bonus
+constexpr auto kNoBonusVehicles = std::to_array<int32_t>(
+    {1932051, 1932085, 1932086, 1932087, 1932103, 1932102, 1932106, 1932107});
+// is_event_vehicle_type1 0xC6AC60
+constexpr int32_t kEventVehicleType1First = 1932001;
+constexpr int32_t kEventVehicleType1Last = 1932002;
+// is_event_vehicle_type2 0xC77D80 lists these besides the skill vehicles
+constexpr auto kEventVehicleType2 = std::to_array<int32_t>(
+    {1932004, 1932005, 1932006, 1932007, 1932008, 1932009, 1932010, 1932011,
+     1932012, 1932013, 1932014, 1932022, 1932023, 1932025, 1932026, 1932027,
+     1932028, 1932034, 1932035, 1932041, 1932043, 1932044, 1932048, 1932049,
+     1932050, 1932053, 1932054, 1932055, 1932056, 1932057, 1932084, 1932088,
+     1932089, 1932090, 1932093, 1932094, 1932095, 1932096, 1932110, 1932113,
+     1932114, 1932115, 1932116, 1932117, 1932118, 1932120, 1932121, 1932122,
+     1932123, 1932124, 1932126, 1932127, 1932128, 1932129, 1932130, 1932131,
+     1932132, 1932133, 1932134, 1932135, 1932136, 1932137, 1932138, 1932139,
+     1932140, 1932141, 1932143, 1932144, 1932145, 1932146, 1932147, 1932148,
+     1932152, 1932153, 1932154, 1932156, 1932157, 1932158, 1932159, 1932164,
+     1932165, 1932167, 1932168, 1932169, 1932174, 1932199, 1932214, 1932279,
+     1932297});
+// CSkillInfo::LoadEventRidingConnection 0xCD8E80 reads roots 8000 and 8001
+constexpr auto kEventRidingRoots = std::to_array<int32_t>({8000, 8001});
+
+// The vehicleID of every event riding skill, sorted
+std::vector<int32_t> LoadEventRidingVehicles() {
+  std::vector<int32_t> vehicles;
+  for (const wz::SkillEntry& skill : wz::SkillInfo::Get().skills()) {
+    if (skill.vehicle_id() != 0 &&
+        std::ranges::contains(kEventRidingRoots,
+                              skill::GetSkillRoot(skill.skill_id()))) {
+      vehicles.push_back(skill.vehicle_id());
+    }
+  }
+  std::ranges::sort(vehicles);
+  return vehicles;
+}
+
+// is_event_vehicle 0xC77EB0
+bool IsEventVehicle(const int32_t vehicle_id) {
+  static const std::vector<int32_t> skill_vehicles = LoadEventRidingVehicles();
+  return (vehicle_id >= kEventVehicleType1First &&
+          vehicle_id <= kEventVehicleType1Last) ||
+         std::ranges::binary_search(skill_vehicles, vehicle_id) ||
+         std::ranges::contains(kEventVehicleType2, vehicle_id);
+}
+
+// CalcPhysicsElementsSub 0x1610120: SSF's speed is 10 per slant, at most 40
+constexpr int32_t kSsfSpeedPerSlant = 10;
+constexpr int32_t kSsfMaxSlantSpeed = 40;
+
+// What CalcPhysicsElementsSub 0x1610120 gives a rider
+struct RidingPhysics {
+  int32_t speed = 0;
+  int32_t jump = 0;
+  // Type 1: the vehicle's own bounds, else the on foot ones (type 4)
+  bool own_bounds = false;
+};
+
+// CalcPhysicsElementsSub 0x1610120 on a vehicle. Morphs are not ported
+std::optional<RidingPhysics> CalcRidingPhysics(
+    const character::CharacterData& character, const SecondaryStat& secondary,
+    const TemporaryStats& temporary, const PassiveSkillData& psd) {
+  const int32_t vehicle = temporary.GetValue(Cts::kRideVehicle);
+  if (!IsVehicle(vehicle) || IsMechanicVehicle(temporary) ||
+      (IsRidingSkillVehicle(temporary) &&
+       std::ranges::contains(kWildHunterJaguarVehicles, vehicle))) {
+    return std::nullopt;
+  }
+  const wz::ItemTemplate* item = wz::ItemInfo::Get().GetItem(vehicle);
+  const TamingMobTemplate* mob =
+      item != nullptr ? GetTamingMobTemplate(item->taming_mob()) : nullptr;
+  if (mob == nullptr) {
+    return std::nullopt;
+  }
+  int32_t speed = 0;
+  int32_t jump = 0;
+  for (const item::BodyPart part :
+       {item::BodyPart::kSaddle, item::BodyPart::kMobEquip}) {
+    const item::ItemSlot* slot = GetEquippedItem(character, part, false);
+    const wz::ItemTemplate* equip =
+        slot != nullptr ? wz::ItemInfo::Get().GetItem(item::Base(*slot).item_id)
+                        : nullptr;
+    if (equip != nullptr) {
+      speed += equip->inc_speed();
+      jump += equip->inc_jump();
+    }
+  }
+  if (IsRidingSkillVehicle(temporary) && IsEventVehicle(vehicle)) {
+    speed += temporary.GetValue(Cts::kDashSpeed);
+    jump += temporary.GetValue(Cts::kDashJump);
+  }
+  if (std::ranges::contains(kNoBonusVehicles, vehicle)) {
+    speed = 0;
+    jump = 0;
+  }
+  if (IsSsfShootingVehicle(temporary)) {
+    jump = 0;
+    speed = std::min(
+                kSsfSpeedPerSlant * temporary.GetValue(Cts::kSSFShootingAttack),
+                kSsfMaxSlantSpeed) +
+            temporary.GetValue(Cts::kIndieSpeed);
+  }
+  RidingPhysics physics{.speed = speed + mob->speed,
+                        .jump = jump + mob->jump,
+                        .own_bounds = !mob->user_speed && !mob->user_jump};
+  if (mob->user_speed) {
+    physics.speed = secondary.GetSpeed(character, temporary, psd.psd_speed);
+  }
+  if (mob->user_jump) {
+    physics.jump = secondary.GetJump(temporary, psd.psd_jump);
+  }
+  return physics;
+}
+
 // The stat window's reincarnation PDD rate, no source is tracked yet
 constexpr int32_t kNoReincarnation = 0;
 // What GetCurStatADMax 0x17013A0 passes when no bullet is chosen
@@ -1750,16 +1984,25 @@ PhysicsStat CalcPhysicsElements(const character::CharacterData& character,
                                 const PassiveSkillData& psd,
                                 const ForcedStat& forced,
                                 const int32_t field_id) {
-  int32_t max_speed = kMaxSpeed + psd.psd_speed_max;
+  const std::optional<RidingPhysics> riding =
+      CalcRidingPhysics(character, secondary, temporary, psd);
+  const bool riding_bounds = riding.has_value() && riding->own_bounds;
+  int32_t max_speed =
+      (riding_bounds ? kMaxRidingSpeed : kMaxSpeed) + psd.psd_speed_max;
   if (forced.speed_max != 0) {
     max_speed = forced.speed_max;
   }
-  const int32_t speed =
-      std::min(std::max(secondary.GetSpeed(character, temporary, psd.psd_speed),
-                        MinSpeed(field_id)),
-               max_speed);
-  const int32_t jump = std::min(
-      std::max(secondary.GetJump(temporary, psd.psd_jump), kMinJump), kMaxJump);
+  const int32_t raw_speed =
+      riding.has_value()
+          ? riding->speed
+          : secondary.GetSpeed(character, temporary, psd.psd_speed);
+  const int32_t raw_jump = riding.has_value()
+                               ? riding->jump
+                               : secondary.GetJump(temporary, psd.psd_jump);
+  const int32_t speed = std::min(
+      std::max(raw_speed, riding_bounds ? kMinSpeed : MinSpeed(field_id)),
+      max_speed);
+  const int32_t jump = std::min(std::max(raw_jump, kMinJump), kMaxJump);
   return {.speed = SecondaryStat::GetDecreasedSpeed(temporary, speed) +
                    kPhysicsSpeedOffset,
           .jump = jump};

@@ -168,6 +168,11 @@ class Summoned {
   [[nodiscard]] bool before_first_attack() const {
     return before_first_attack_;
   }
+  // CSummoned::Init(CInPacket) nBulletID, CSummoned +0x15C
+  [[nodiscard]] int32_t bullet_id() const { return bullet_id_; }
+  // CSummoned +0x128, which CSummoned::Init 0xD5FE80 sets for the attacks
+  [[nodiscard]] int32_t attack_damage() const { return attack_damage_; }
+  void set_attack_damage(const int32_t damage) { attack_damage_ = damage; }
 
   [[nodiscard]] bool IsExpired(SummonedClock::time_point now) const;
   void OnMove(int16_t x, int16_t y, uint16_t foothold, uint8_t move_action);
@@ -229,6 +234,7 @@ class Summoned {
   // CSummoned::Init(CInPacket) nLookID and nBulletID
   int32_t look_id_ = 0;
   int32_t bullet_id_ = 0;
+  int32_t attack_damage_ = 0;
   // CSummoned+0xD8, KMST m_bJaguarActive at that offset (inferred)
   bool jaguar_active_ = true;
   bool attacked_ = false;
@@ -260,8 +266,8 @@ struct SummonedAttackTarget {
   uint8_t fore_action = 0;
   uint8_t frame_index = 0;
   uint32_t ref_img_mob_id = 0;
-  // CMob+2124, not traced
-  uint8_t unknown_mob_2124 = 0;
+  // CMob +2124, the mob's calc damage stat index when the client attacked
+  uint8_t calc_damage_stat_index = 0;
   int16_t mob_x = 0;
   int16_t mob_y = 0;
   // A second mob position (the mob's vtable +20), not traced

@@ -19,6 +19,7 @@
 #include "db/account_repository.h"
 #include "db/character_repository.h"
 #include "db/connection.h"
+#include "db/guild_repository.h"
 #include "game/character/character_data.h"
 #include "game/character/job.h"
 #include "game/character/new_character.h"
@@ -37,6 +38,7 @@
 #include "util/log.h"
 #include "util/password_hash.h"
 #include "util/time.h"
+#include "world/guild/guild_service.h"
 #include "world/world.h"
 
 namespace lonems::server {
@@ -63,6 +65,13 @@ enum class DeleteOutcome : uint8_t {
   kDone,
   kIncorrectPic,
   kNotFound,
+  kGuildMaster,
+};
+
+// Whether a guild master may run the change (a deletion may not)
+enum class GuildMasterRule : uint8_t {
+  kAllow,
+  kRefuse,
 };
 
 struct PasswordCheck {
@@ -126,6 +135,9 @@ login::DeleteCharacterResultCode DeleteResultCode(
       return login::DeleteCharacterResultCode::kSuccess;
     case DeleteOutcome::kIncorrectPic:
       return login::DeleteCharacterResultCode::kIncorrectSpw;
+    case DeleteOutcome::kGuildMaster:
+      return login::DeleteCharacterResultCode::
+          kDeleteCharacterFailedOnGuildMaster;
     case DeleteOutcome::kNotFound:
       break;
   }
@@ -156,12 +168,24 @@ void SendDeleteReply(LoginClient& client, const uint32_t character_id,
 template <typename Change, typename Reply>
 void RunCharacterDeleteChange(LoginServer& server, LoginClient& client,
                               uint32_t character_id,
-                              const WorldSelection& selection, Change change,
+                              const WorldSelection& selection,
+                              const GuildMasterRule guild_master, Change change,
                               Reply reply) {
   server.database().Run(
       selection.account.id(), server.game_context().get_executor(),
-      [character_id, owner = selection.owner(), change = std::move(change)](
+      [character_id, owner = selection.owner(), guild_master,
+       change = std::move(change)](
           db::Connection& connection) -> db::Result<DeleteOutcome> {
+        if (guild_master == GuildMasterRule::kRefuse) {
+          const db::Result<bool> master =
+              db::IsGuildMaster(connection, character_id);
+          if (!master) {
+            return std::unexpected(master.error());
+          }
+          if (*master) {
+            return DeleteOutcome::kGuildMaster;
+          }
+        }
         auto changed = change(connection, character_id, owner);
         if (!changed) {
           return std::unexpected(std::move(changed.error()));
@@ -181,12 +205,13 @@ template <typename Change, typename Reply>
 void RunCharacterDeleteRequest(LoginServer& server, LoginClient& client,
                                uint32_t character_id,
                                const WorldSelection& selection,
-                               std::optional<std::string> pic, Change change,
-                               Reply reply) {
+                               std::optional<std::string> pic,
+                               const GuildMasterRule guild_master,
+                               Change change, Reply reply) {
   client.set_request_pending(true);
   if (!pic) {
     RunCharacterDeleteChange(server, client, character_id, selection,
-                             std::move(change), std::move(reply));
+                             guild_master, std::move(change), std::move(reply));
     return;
   }
   server.password_hasher().Run(
@@ -194,7 +219,7 @@ void RunCharacterDeleteRequest(LoginServer& server, LoginClient& client,
       [pic_hash = selection.account.pic_hash(), pic = std::move(*pic)] {
         return util::VerifyPassword(pic_hash, pic);
       },
-      [&server, weak = client.weak_from_this(), character_id,
+      [&server, weak = client.weak_from_this(), character_id, guild_master,
        change = std::move(change),
        reply = std::move(reply)](const std::optional<bool> verified) mutable {
         net::RunForClient(kServerName, weak, [&](LoginClient& locked) {
@@ -208,7 +233,8 @@ void RunCharacterDeleteRequest(LoginServer& server, LoginClient& client,
                             DeleteOutcome::kIncorrectPic);
           } else {
             RunCharacterDeleteChange(server, locked, character_id, *current,
-                                     std::move(change), std::move(reply));
+                                     guild_master, std::move(change),
+                                     std::move(reply));
           }
         });
       });
@@ -363,9 +389,10 @@ void OnCharacterSelected(LoginServer& server, LoginClient& client,
                                   .session = session};
   util::LogInfo("[LoginServer] {} selected character {}, migrating to {}.",
                 socket.address(), character_id, channel->name());
+  const server::ServerSettings& settings = server::GetServerSettings();
   socket.SendPacket(login::SelectCharacterResultSuccess(
-      server::GetServerSettings().public_address, channel->port(),
-      character_id));
+      settings.public_address, channel->port(), settings.public_address,
+      settings.chat_port, character_id));
 }
 
 void RunSelectCharacterOwned(LoginServer& server, LoginClient& client,
@@ -1268,8 +1295,10 @@ LONEMS_PACKET_HANDLER(LoginServer, opcode::Client::kDeleteCharacter) {
   }
   RunCharacterDeleteRequest(
       server, client, character_id, *selection, std::string(pic),
-      &db::DeleteCharacter,
+      GuildMasterRule::kRefuse, &db::DeleteCharacter,
       [parties = server.parties().Find(
+           static_cast<uint8_t>(selection->world.world_id)),
+       guilds = server.FindGuildService(
            static_cast<uint8_t>(selection->world.world_id))](
           uint32_t id, const db::Result<DeleteOutcome>& outcome) {
         const login::DeleteCharacterResultCode code =
@@ -1278,6 +1307,9 @@ LONEMS_PACKET_HANDLER(LoginServer, opcode::Client::kDeleteCharacter) {
           util::LogInfo("[LoginServer] Character {} deleted.", id);
           if (parties != nullptr) {
             parties->OnCharacterDeleted(id);
+          }
+          if (guilds != nullptr) {
+            guilds->OnCharacterDeleted(id);
           }
         }
         return login::DeleteCharacterResult(id, code);
@@ -1295,12 +1327,15 @@ LONEMS_PACKET_HANDLER(LoginServer,
   }
   RunCharacterDeleteRequest(
       server, client, character_id, *selection, std::string(pic),
+      GuildMasterRule::kRefuse,
       [](db::Connection& connection, uint32_t id, db::CharacterOwner owner) {
         return db::DeleteReservedCharacter(
             connection, id, owner,
             util::NowUnixMillis() - kReservedDeleteDelayMillis);
       },
       [parties = server.parties().Find(
+           static_cast<uint8_t>(selection->world.world_id)),
+       guilds = server.FindGuildService(
            static_cast<uint8_t>(selection->world.world_id))](
           uint32_t id, const db::Result<DeleteOutcome>& outcome) {
         const login::DeleteCharacterResultCode code =
@@ -1309,6 +1344,9 @@ LONEMS_PACKET_HANDLER(LoginServer,
           util::LogInfo("[LoginServer] Reserved character {} deleted.", id);
           if (parties != nullptr) {
             parties->OnCharacterDeleted(id);
+          }
+          if (guilds != nullptr) {
+            guilds->OnCharacterDeleted(id);
           }
         }
         return login::DeleteCharacterResult(id, code);
@@ -1324,7 +1362,7 @@ LONEMS_PACKET_HANDLER(LoginServer,
   }
   RunCharacterDeleteRequest(
       server, client, character_id, *selection, std::nullopt,
-      &db::CancelReservedDeleteCharacter,
+      GuildMasterRule::kAllow, &db::CancelReservedDeleteCharacter,
       [](uint32_t id, const db::Result<DeleteOutcome>& outcome) {
         if (!outcome) {
           util::LogError(

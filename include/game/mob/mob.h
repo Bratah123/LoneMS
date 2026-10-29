@@ -11,8 +11,10 @@
 #include <vector>
 
 #include "game/constants/combat_constants.h"
+#include "game/constants/mob_skill_constants.h"
 #include "game/mob/mob_skill.h"
 #include "game/mob/mob_stat_flag.h"
+#include "game/mob/mob_stat_layout.h"
 #include "net/packet.h"
 #include "wz/mob_info.h"
 
@@ -88,27 +90,18 @@ struct DamageResult {
   int64_t hp_after = 0;
 };
 
-// One standard block of MobStat::DecodeTemporary 0xD29020 (n, r, t)
+// One status of MobStat::DecodeTemporary 0xD29020: n, r, t, then its trailer
 struct MobTemporaryStatEntry {
   MobStatFlag stat = MobStatFlag::kPAD;
+  // n and r, which the stats from layout::kFirstTrailerOnly on never send
   int32_t value = 0;
   int32_t reason = 0;
   MobStatClock::time_point expire;
+  // The stat's trailer reads in the client's order (layout::kTrailerSteps)
+  std::array<int32_t, layout::kMaxMobStatExtras> extra{};
 };
 
-// MobStat::DecodeTemporary 0xD29020 reads more than n, r and t for these
-inline constexpr std::array kMobStatsWithTrailer{
-    MobStatFlag::kPDR,           MobStatFlag::kMDR,
-    MobStatFlag::kSpeed,         MobStatFlag::kPCounter,
-    MobStatFlag::kMCounter,      MobStatFlag::kAddDamParty,
-    MobStatFlag::kFatality,      MobStatFlag::kDeadlyCharge,
-    MobStatFlag::kIncizing,      MobStatFlag::kBMageDebuff,
-    MobStatFlag::kDarkLightning, MobStatFlag::kExplosion,
-};
-// MobStat::DecodeTemporary 0xD29020 reads only trailers from this bit on
-inline constexpr MobStatFlag kFirstTrailerOnlyMobStat = MobStatFlag::kBurned;
-
-// The bits that are a plain n, r, t block and nothing else
+// Every bit 0-72 but the ones whose trailer the server does not write
 [[nodiscard]] bool IsSupportedMobTemporaryStat(MobStatFlag stat);
 
 // sub_D05860 picks the stats that make LP 768 / 769 carry a move byte
@@ -191,6 +184,10 @@ class Mob {
   }
   // MobStat +692 nTotalDotCount, the last Burned count LP 768 / 769 sent
   [[nodiscard]] int32_t total_dot_count() const { return total_dot_count_; }
+  // MobStat +464 nCounterProb_, sent once for either counter status
+  [[nodiscard]] int32_t counter_prob() const { return counter_prob_; }
+  // MobStat +468 nAggroRank_. GetCounterDamageForClient returns 0 when nonzero
+  [[nodiscard]] int32_t aggro_rank() const { return aggro_rank_; }
   // CMob +0xB00, the Mob.wz mobZone index the mob shows (0 none)
   [[nodiscard]] int32_t current_zone_data_type() const {
     return current_zone_data_type_;
@@ -228,6 +225,23 @@ class Mob {
   [[nodiscard]] MobBehavior* behavior() const { return behavior_.get(); }
   // Only MobPool, when the mob is inserted
   void set_behavior(std::unique_ptr<MobBehavior> behavior);
+  // Only Field::HandleMobDeath, for a revive that carries the behavior on
+  [[nodiscard]] std::unique_ptr<MobBehavior> TakeBehavior();
+
+  // The caster's object id for a mob a summon skill spawned, else 0
+  [[nodiscard]] uint32_t summoner() const { return summoner_; }
+  // A linkHP summon passes the damage it takes to this mob, else 0
+  [[nodiscard]] uint32_t link_hp_target() const { return link_hp_target_; }
+  // Only MobPool, before the mob enters
+  void set_summoner(uint32_t summoner, bool link_hp);
+  // Mob.wz removeAfter and selfDestruction/removeAfter count from the spawn
+  void StartRemoveTimer(MobStatClock::time_point spawned);
+  // When the mob leaves on its own, max() when it never does
+  [[nodiscard]] MobStatClock::time_point remove_at() const {
+    return remove_at_;
+  }
+  // kDie for removeAfter (revives follow), kSelfDestruct for selfDestruction
+  [[nodiscard]] MobLeaveType remove_leave() const { return remove_leave_; }
   [[nodiscard]] const MobSkillState& skill_state() const {
     return skill_state_;
   }
@@ -292,6 +306,8 @@ class Mob {
   std::vector<int32_t> elite_skills_;
   EliteType elite_type_ = EliteType::kNone;
   int32_t total_dot_count_ = 0;
+  int32_t counter_prob_ = constants::kMobCounterProb;
+  int32_t aggro_rank_ = constants::kMobAggroRank;
   int32_t unknown_team_1804_ = 0;
   uint32_t controller_ = 0;
   uint16_t ctrl_sn_ = 0;
@@ -302,6 +318,10 @@ class Mob {
   int64_t unlogged_damage_ = 0;
   MobSkillState skill_state_;
   MobStatClock::time_point next_mp_regen_ = MobStatClock::time_point::max();
+  uint32_t summoner_ = 0;
+  uint32_t link_hp_target_ = 0;
+  MobStatClock::time_point remove_at_ = MobStatClock::time_point::max();
+  MobLeaveType remove_leave_ = MobLeaveType::kDie;
   std::unique_ptr<MobBehavior> behavior_;
 };
 

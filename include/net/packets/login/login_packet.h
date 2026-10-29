@@ -169,8 +169,11 @@ enum class ReservedDeleteCharacterCancelResultCode : uint8_t {
 
 [[nodiscard]] OutPacket SelectCharacterResult(SelectCharacterResultCode code);
 
+// OnSelectCharacterResult 0x9E0B98 calls CChatSocket::SetAddr only when
+// the chat address and port are both nonzero
 [[nodiscard]] OutPacket SelectCharacterResultSuccess(
     const std::array<uint8_t, 4>& address, uint16_t port,
+    const std::array<uint8_t, 4>& chat_address, uint16_t chat_port,
     uint32_t character_id);
 
 [[nodiscard]] OutPacket CheckSpwResult(CheckSpwResultCode code);

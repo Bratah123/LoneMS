@@ -10,7 +10,7 @@
 
 namespace lonems::db {
 
-inline constexpr uint32_t kSchemaVersion = 22;
+inline constexpr uint32_t kSchemaVersion = 24;
 
 enum class StatementId : uint16_t {
   kSelectSchemaVersion,
@@ -67,6 +67,24 @@ enum class StatementId : uint16_t {
   kDeleteGuildJoinRequest,
   kUpsertGuildSkill,
   kSelectGuildMembership,
+  kSelectAlliancesByWorld,
+  kInsertAlliance,
+  kUpsertAlliance,
+  kDeleteAlliance,
+  kSelectAllianceMaxMemberNum,
+  kSelectGuildPaidState,
+  kSelectGuildBbsRecordsByWorld,
+  kSelectGuildBbsRepliesByWorld,
+  kUpsertGuildBbsRecord,
+  kDeleteGuildBbsRecord,
+  kInsertGuildBbsReply,
+  kDeleteGuildBbsReply,
+  kInsertPendingMoney,
+  kSelectPendingMoney,
+  kSelectPendingMoneyByCharacter,
+  kDeletePendingMoney,
+  kSelectCharacterMoneyForUpdate,
+  kUpdateCharacterMoney,
   kSelectAccountCharactersForSkills,
   kSelectLinkedSkillsByTarget,
   kSelectLinkTarget,

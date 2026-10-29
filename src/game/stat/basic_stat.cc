@@ -15,6 +15,8 @@
 #include "game/character/job.h"
 #include "game/character/level.h"
 #include "game/character/non_combat_stat.h"
+#include "game/combat/calc_damage.h"
+#include "game/combat/calc_damage_pvm.h"
 #include "game/inventory/inventory.h"
 #include "game/item/body_part.h"
 #include "game/item/item.h"
@@ -262,6 +264,8 @@ void AddPassive(PassiveSkillData& psd, const wz::SkillEntry& entry,
   psd.ter_r += count * data.ter_r();
   psd.meso_r += count * data.meso_r();
   psd.exp_r += count * data.exp_r();
+  psd.dis_count_r += count * data.dis_count_r();
+  psd.pq_point_r += count * data.pq_point_r();
   psd.pad_x += count * data.pad_x();
   psd.mad_x += count * data.mad_x();
   psd.imd_r += count * data.ignore_mob_dam_r();
@@ -486,8 +490,14 @@ void ApplySocketOption(BasicStat& basic, BasicStatRateOption& rate,
 
 bool IsNoPotentialFieldtype(const wz::ItemTemplate* item,
                             const int32_t field_type) {
-  return item != nullptr &&
-         item->info_ints().Has(wz::ItemInfoInt::kNoPotentialFieldtype) &&
+  if (item == nullptr) {
+    return false;
+  }
+  if (const wz::EquipItem* equip = wz::ItemInfo::Get().GetEquipItem(*item)) {
+    return equip->has_no_potential_fieldtype &&
+           equip->no_potential_fieldtype == field_type;
+  }
+  return item->info_ints().Has(wz::ItemInfoInt::kNoPotentialFieldtype) &&
          item->no_potential_fieldtype() == field_type;
 }
 
@@ -705,6 +715,13 @@ constexpr int32_t kZeroAlphaDigit = 2;
 constexpr int32_t kZeroBetaDigit = 1;
 // is_match_skill 0xC6D710 lets this root through for both forms
 constexpr int32_t kBothZeroFormsSkillRoot = 9500;
+// sub_12530D0: skill roots 11200, 11210, 11211 and 11212 are families 1 to 4
+constexpr auto kBeastTamerFamilyRoots = std::to_array<character::Job>({
+    character::Job::kBeastTamer,
+    character::Job::kBeastTamer2,
+    character::Job::kBeastTamer3,
+    character::Job::kBeastTamer4,
+});
 
 bool IsAnyOf(const std::span<const SkillId> skills, const int32_t skill_id) {
   return std::ranges::contains(skills, skill_id, skill::SkillIdValue);
@@ -739,6 +756,38 @@ bool HasShieldForMastery(const CharacterData& character) {
   return item_id / kEquipCategoryDivisor ==
              static_cast<int32_t>(item::EquipCategory::kShield) ||
          item_id / kPaladinRosarioDivisor == kPaladinRosarioPrefix;
+}
+
+// 0x152C799: a Phantom's stealable passive needs its own id in its psdSkill
+bool IsStolenPassiveWithoutOwnPsd(const int32_t job,
+                                  const wz::SkillEntry& entry) {
+  const int32_t skill_id = entry.skill_id();
+  return combat::IsPhantomJob(job) && combat::IsStealableSkill(skill_id) &&
+         !std::ranges::contains(entry.addition_psd(), skill_id,
+                                &wz::AdditionPsdOffset::key);
+}
+
+// sub_12530D0: the animal family of a Beast Tamer skill, 0 outside the four
+int32_t GetBeastTamerFamily(const int32_t skill_id) {
+  const int32_t root = skill::GetSkillRoot(skill_id);
+  for (size_t family = 0; family < kBeastTamerFamilyRoots.size(); ++family) {
+    if (root == character::JobId(kBeastTamerFamilyRoots[family])) {
+      return static_cast<int32_t>(family) + 1;
+    }
+  }
+  return 0;
+}
+
+// sub_1488410: a Beast Tamer's non-hyper family skill needs that family's mode
+bool IsBeastTamerFamilyGated(const int32_t job, const wz::SkillEntry& entry) {
+  return character::IsBeastTamerJob(job) && entry.hyper() == 0 &&
+         GetBeastTamerFamily(entry.skill_id()) != 0;
+}
+
+int32_t GetContextBeastTamerMode(const PassiveSkillContext& context) {
+  return context.skill_values == nullptr
+             ? 0
+             : skill::GetBeastTamerMode(*context.skill_values);
 }
 
 // SetPassiveSkillData 0x151D500 a8: the count, 1 when negative
@@ -851,7 +900,17 @@ void ApplySkillRecord(PassiveSkillData& psd, const CharacterData& character,
   if (entry == nullptr || !entry->passive()) {
     return;
   }
+  const int32_t job = character.character_stat().job;
+  if (IsStolenPassiveWithoutOwnPsd(job, *entry)) {
+    return;
+  }
   const int32_t level = skill::GetSkillLevel(character, skill_id).level;
+  if (IsBeastTamerFamilyGated(job, *entry) && level > 0) {
+    psd.beast_tamer_mode_gated = true;
+    if (GetBeastTamerFamily(skill_id) != GetContextBeastTamerMode(context)) {
+      return;
+    }
+  }
   if (skill_id == skill::SkillIdValue(kRideOnlyPassiveSkill)) {
     return;
   }
@@ -974,6 +1033,8 @@ void PassiveSkillData::Update(const CharacterData& character,
   ApplyGuildSkills(*this, context.guild_skills);
   ApplySkillRecords(*this, character, temporary, context);
   ApplyNickItemSkill(*this, character);
+  ApplySkillAtLevel(*this, GetEventNameTagApplySkill(character, context.now));
+  ApplySkillAtLevel(*this, context.ps_enchant_skill);
   ApplyGrowthSkills(*this, character);
   ApplyDiceInfo(*this, temporary);
   ApplyInnerAbilities(*this, character);
@@ -1592,7 +1653,7 @@ void BasicStat::SetFrom(const CharacterData& character,
                    .rate = psd.eva_r + previous.item_eva_r(),
                    .flat = psd.eva_x}),
               psd.eva2hp);
-  mhp -= Percent(mhp, temporary.GetValue(CTS::kReflectDamR));
+  mhp -= Percent(mhp, temporary.GetValue(CTS::kMHPCutR));
 
   if (!no_mana) {
     mmp += temporary.GetValue(CTS::kEMMP);
@@ -1617,12 +1678,12 @@ void BasicStat::SetFrom(const CharacterData& character,
                 psd.acc2mp);
     mmp += psd.lv2mmp * stat_level;
     mmp += Percent(mmp, multilateral);
-    mmp -= Percent(mmp, temporary.GetValue(CTS::kComboTempest));
+    mmp -= Percent(mmp, temporary.GetValue(CTS::kMMPCutR));
   }
   if (IsDSlayerJobBorn(job) || character::IsZeroJob(job)) {
     mmp += psd.mdf + temporary.GetValue(CTS::kIndieMDF);
   }
-  if (const int32_t mp_limit = temporary.GetValue(CTS::kPreReviveOnce);
+  if (const int32_t mp_limit = temporary.GetValue(CTS::kLimitMP);
       !no_mana && mp_limit > 0 && mp_limit < mmp) {
     mmp = mp_limit;
   }

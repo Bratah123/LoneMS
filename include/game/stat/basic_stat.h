@@ -122,6 +122,10 @@ struct PassiveSkillContext {
   int64_t farm_potential_time = 0;
   // Per-skill session values the passive skill gates read, nullptr for none
   const skill::SkillValues* skill_values = nullptr;
+  // The last real equip weapon's PS enchant scroll skill (0x152D3AE)
+  ApplySkill ps_enchant_skill{};
+  // Unix millis of this rebuild, which the QuestEx 14489 name tag expiry reads
+  int64_t now = 0;
 };
 
 // PassiveSkillData (KMST layout): every passive skill's level data summed
@@ -196,6 +200,10 @@ struct PassiveSkillData {
   int32_t nbdam_r = 0;
   int32_t tower_dam_r = 0;
   int32_t minion_death_prop = 0;
+  // nDisCountR (PSD +148), the NPC shop discount of guild skill 91000008
+  int32_t dis_count_r = 0;
+  // nPqPointR (PSD +156), only point quest 7907 reads it
+  int32_t pq_point_r = 0;
   int32_t abnormal_dam_r = 0;
   int32_t acc2dam = 0;
   int32_t pdd2dam = 0;
@@ -221,6 +229,8 @@ struct PassiveSkillData {
   size_t addition_psd_count = 0;
   std::array<KeyedAdditionPsd, kMaxWeaponPsds> weapon_psds{};
   size_t weapon_psd_count = 0;
+  // sub_1488410 decided a learned family passive by the untraced mode
+  bool beast_tamer_mode_gated = false;
 
   // anIMPr, ignoreMobpdpR of the passives that apply to every skill
   [[nodiscard]] std::span<const int32_t> impr() const {

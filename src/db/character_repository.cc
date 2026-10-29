@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "db/connection.h"
+#include "db/pending_money_repository.h"
 #include "db/statements.h"
 #include "game/character/character_records.h"
 #include "user/key_mapped/key_mapped_data.h"
@@ -324,6 +325,13 @@ Result<bool> SaveCharacter(Connection& connection, const CharacterRows& rows) {
   }
   if (auto status = ReplaceChildRows(connection, rows); !status) {
     return std::unexpected(std::move(status.error()));
+  }
+  for (const uint64_t request_id : rows.claimed_pending_money) {
+    if (auto status =
+            DeletePendingMoney(connection, rows.character.id, request_id);
+        !status) {
+      return std::unexpected(std::move(status.error()));
+    }
   }
   return true;
 }

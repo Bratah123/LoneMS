@@ -15,6 +15,7 @@
 #include "server/migration/account_sessions.h"
 #include "server/migration/migration.h"
 #include "server/password_hasher.h"
+#include "world/guild/guild_service.h"
 #include "world/party/party_service.h"
 #include "world/world.h"
 
@@ -41,6 +42,14 @@ class LoginServer : public net::PacketHandler {
   [[nodiscard]] AccountSessions& sessions() { return sessions_; }
   [[nodiscard]] MigrationRegistry& migrations() { return migrations_; }
   [[nodiscard]] world::party::PartyServices& parties() { return parties_; }
+  // Before Start. Without it a deleted character stays in its guild
+  void set_guild_services(world::guild::GuildServices& guilds) {
+    guilds_ = &guilds;
+  }
+  [[nodiscard]] world::guild::GuildService* FindGuildService(
+      uint8_t world_id) const {
+    return guilds_ == nullptr ? nullptr : guilds_->Find(world_id);
+  }
 
   [[nodiscard]] bool TryClaimAccount(LoginClient& client, uint32_t account_id);
   void ReleaseAccount(LoginClient& client);
@@ -57,6 +66,7 @@ class LoginServer : public net::PacketHandler {
   AccountSessions& sessions_;
   MigrationRegistry& migrations_;
   world::party::PartyServices& parties_;
+  world::guild::GuildServices* guilds_ = nullptr;
   ClientTable<LoginClient> clients_;
   asio::steady_timer sweep_timer_;
   net::TcpServer tcp_server_;

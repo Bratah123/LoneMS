@@ -13,11 +13,7 @@ struct ClientOpcodeName {
   std::string_view name;
 };
 
-constexpr std::array<ClientOpcodeName, 707> kClientOpcodeNames = {{
-    ClientOpcodeName{.opcode = opcode::Client::kCreateChatRoomRequest,
-                     .name = "kCreateChatRoomRequest"},
-    ClientOpcodeName{.opcode = opcode::Client::kInviteChatUserRequest,
-                     .name = "kInviteChatUserRequest"},
+constexpr std::array<ClientOpcodeName, 705> kClientOpcodeNames = {{
     ClientOpcodeName{.opcode = opcode::Client::kWorldSelectInfoRequest,
                      .name = "kWorldSelectInfoRequest"},
     ClientOpcodeName{.opcode = opcode::Client::kCheckUserLimit,
@@ -3695,6 +3691,74 @@ std::string_view OpcodeName(const opcode::Server opcode) {
   return found != kServerOpcodeNames.end() && found->opcode == opcode
              ? found->name
              : std::string_view{};
+}
+
+std::string_view OpcodeName(const opcode::ChatClient opcode) {
+  switch (opcode) {
+    case opcode::ChatClient::kLoginRequest:
+      return "kLoginRequest";
+    case opcode::ChatClient::kCreateChatRoomRequest:
+      return "kCreateChatRoomRequest";
+    case opcode::ChatClient::kChatMessage:
+      return "kChatMessage";
+    case opcode::ChatClient::kGetChatRoomDataByAIDRequest:
+      return "kGetChatRoomDataByAIDRequest";
+    case opcode::ChatClient::kInviteChatUserRequest:
+      return "kInviteChatUserRequest";
+    case opcode::ChatClient::kQuitChatRoomRequest:
+      return "kQuitChatRoomRequest";
+    case opcode::ChatClient::kGetChatRoomDataByRoomKeyRequest:
+      return "kGetChatRoomDataByRoomKeyRequest";
+    case opcode::ChatClient::kAliveAck:
+      return "kAliveAck";
+    case opcode::ChatClient::kGetOnlineMessageRequest:
+      return "kGetOnlineMessageRequest";
+    case opcode::ChatClient::kEnterGuildChatRoomRequest:
+      return "kEnterGuildChatRoomRequest";
+    case opcode::ChatClient::kQuitGuildChatRoomRequest:
+      return "kQuitGuildChatRoomRequest";
+    case opcode::ChatClient::kGuildChatMessage:
+      return "kGuildChatMessage";
+    case opcode::ChatClient::kFriendChatMessage:
+      return "kFriendChatMessage";
+    case opcode::ChatClient::kUpdateLastReadDateRequest:
+      return "kUpdateLastReadDateRequest";
+  }
+  return {};
+}
+
+std::string_view OpcodeName(const opcode::ChatServer opcode) {
+  switch (opcode) {
+    case opcode::ChatServer::kLoginResult:
+      return "kLoginResult";
+    case opcode::ChatServer::kCreateChatRoomResult:
+      return "kCreateChatRoomResult";
+    case opcode::ChatServer::kChatMessage:
+      return "kChatMessage";
+    case opcode::ChatServer::kGetChatRoomDataByAIDResult:
+      return "kGetChatRoomDataByAIDResult";
+    case opcode::ChatServer::kInviteChatUserResult:
+      return "kInviteChatUserResult";
+    case opcode::ChatServer::kQuitChatRoomResult:
+      return "kQuitChatRoomResult";
+    case opcode::ChatServer::kGetChatRoomDataByRoomKeyResult:
+      return "kGetChatRoomDataByRoomKeyResult";
+    case opcode::ChatServer::kLogoutResult:
+      return "kLogoutResult";
+    case opcode::ChatServer::kAliveReq:
+      return "kAliveReq";
+    case opcode::ChatServer::kGetOnlineMessageResult:
+      return "kGetOnlineMessageResult";
+    case opcode::ChatServer::kEnterGuildChatRoomResult:
+      return "kEnterGuildChatRoomResult";
+    case opcode::ChatServer::kGuildChatMessage:
+      return "kGuildChatMessage";
+    case opcode::ChatServer::kFriendChatMessage:
+      return "kFriendChatMessage";
+    case opcode::ChatServer::kBlockGuildFriendChat:
+      return "kBlockGuildFriendChat";
+  }
+  return {};
 }
 
 }  // namespace lonems::net

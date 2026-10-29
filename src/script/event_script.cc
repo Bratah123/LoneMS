@@ -64,4 +64,12 @@ void EventScriptOwner::OnEnd(game::field::FieldInstance& instance,
   Call(instance, "onEnd", nullptr, args);
 }
 
+void EventScriptOwner::OnEncounterEnd(
+    game::field::FieldInstance& instance,
+    const game::field::EncounterResult result) {
+  const std::array<EventValue, 1> args{
+      game::field::EncounterResultName(result)};
+  Call(instance, "onEncounterEnd", nullptr, args);
+}
+
 }  // namespace lonems::script

@@ -340,11 +340,25 @@ bool HitRequest::Decode(net::InPacket& packet) {
   attack_index = static_cast<int8_t>(packet.Decode1());
   element = packet.Decode1();
   damage = static_cast<int32_t>(packet.Decode4());
+  // CUserLocal::SetDamagedByMobSkill 0x14D5870 writes two 0 bytes, then these
+  if (attack_index == kHitBySkillObject) {
+    [[maybe_unused]] const uint8_t zero_after_damage = packet.Decode1();
+    calc_damage_stat_index = packet.Decode1();
+    mob_skill_id = static_cast<int32_t>(packet.Decode4());
+    mob_skill_level = static_cast<int32_t>(packet.Decode4());
+    mob_skill_param = packet.Decode4();
+    return !packet.failed();
+  }
   if (!by_mob()) {
-    [[maybe_unused]] const uint8_t unknown_after_damage = packet.Decode1();
+    const uint8_t first_after_damage = packet.Decode1();
     calc_damage_stat_index = packet.Decode1();
     obstacle = packet.Decode2();
-    [[maybe_unused]] const uint8_t unknown_after_obstacle = packet.Decode1();
+    const uint8_t last = packet.Decode1();
+    if (attack_index == kHitByClientTick) {
+      tick_poison_high = first_after_damage;
+      tick_value = obstacle;
+      tick_source = last;
+    }
     return !packet.failed();
   }
   [[maybe_unused]] const uint8_t unknown_after_damage = packet.Decode1();

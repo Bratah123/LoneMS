@@ -2,6 +2,7 @@
 #define LONEMS_UTIL_ASCII_H_
 
 #include <algorithm>
+#include <cstddef>
 #include <string_view>
 
 namespace lonems::util {
@@ -20,6 +21,14 @@ namespace lonems::util {
   return std::ranges::equal(left, right, [](const char a, const char b) {
     return EqualsIgnoreCase(a, b);
   });
+}
+
+// Printable ASCII (space to tilde) and at most max_length characters
+[[nodiscard]] constexpr bool IsPrintableAscii(const std::string_view text,
+                                              const size_t max_length) {
+  return text.size() <= max_length &&
+         std::ranges::all_of(text,
+                             [](const char c) { return c >= ' ' && c <= '~'; });
 }
 
 [[nodiscard]] constexpr bool ContainsIgnoreCase(const std::string_view text,

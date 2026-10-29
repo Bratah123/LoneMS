@@ -3,6 +3,7 @@
 
 #include <array>
 #include <cstdint>
+#include <optional>
 #include <span>
 
 #include "game/item/item_slot.h"
@@ -67,14 +68,13 @@ struct EquippedItem {
   const item::ItemSlotEquip* equip = nullptr;
   // nullptr for an item Item.wz does not have
   const wz::ItemTemplate* item = nullptr;
+  // The body part, or the kEquip position of a NonBP item
   int16_t part = 0;
-  // The kEquip position: -part (-10 for a Zero beta's part 11),
-  // -(100 + part) or -(NonBP position). A NonBP item's part is its position
+  // -part, -(100 + part) or NonBP (-10 for a Zero beta's part 11)
   int16_t position = 0;
   bool cash = false;
   // A Zero in beta form ignores its cash parts but the pet wear ones
   bool zero_beta_hidden = false;
-  // Looked up once, every stat pass reads them
   EquippedItemOptions options;
 };
 
@@ -111,7 +111,28 @@ struct AdditionalSkill {
   int32_t level = 0;
 };
 
-// CharacterData +3367 .. +3523, rebuilt by ValidateAdditionalItemEffect
+// CharacterData +3527: per DamageByEquipUpgrade group, the worn items' nCUC
+struct EquipUpgradeCounts {
+  std::array<int32_t, wz::kMaxDamageByEquipUpgradeGroups> count{};
+  // A listed item is worn, which sub_95C9F0 tells apart from a count of 0
+  std::array<bool, wz::kMaxDamageByEquipUpgradeGroups> worn{};
+
+  void Add(const uint8_t group, const int32_t cuc) {
+    if (group < count.size()) {
+      count[group] += cuc;
+      worn[group] = true;
+    }
+  }
+  // sub_925B40: the group's count, nullopt when no listed item is worn
+  [[nodiscard]] std::optional<int32_t> Find(const uint8_t group) const {
+    if (group >= count.size() || !worn[group]) {
+      return std::nullopt;
+    }
+    return count[group];
+  }
+};
+
+// CharacterData +3367 .. +3527, rebuilt by ValidateAdditionalItemEffect
 struct AdditionalItemEffect {
   std::array<AdditionalSkill, kMaxStatBodyPart> skill_entries{};
   size_t skill_count = 0;
@@ -128,14 +149,14 @@ struct AdditionalItemEffect {
   int32_t knockback_prob = 0;
   // A worn item with an elemBoost block, whose client lookup is not traced
   bool unread_elem_boost = false;
+  EquipUpgradeCounts equip_upgrade;
 
   [[nodiscard]] std::span<const AdditionalSkill> skills() const {
     return std::span(skill_entries).first(skill_count);
   }
 };
 
-// CWvsContext::ValidateAdditionalItemEffect 0x169E300 over the raw normal
-// parts -1 .. -65. It has no IsAbleToEquip, so an outgrown item still adds
+// ValidateAdditionalItemEffect 0x169E300: raw parts, requirements unchecked
 [[nodiscard]] AdditionalItemEffect ValidateAdditionalItemEffect(
     const character::CharacterData& character, int64_t now);
 
@@ -143,8 +164,7 @@ struct EquippedItems {
   // The real normal parts in part order, then the real cash parts
   std::array<EquippedItem, kMaxEquippedItems> items{};
   size_t count = 0;
-  // The worn normal parts not in items, in part order, which the attack
-  // scan still reads
+  // The worn normal parts not in items, which the attack scan still reads
   std::array<EquippedItem, kMaxStatBodyPart> left_out_items{};
   size_t left_out_count = 0;
   // The raw NonBP items in array and slot order
@@ -172,8 +192,7 @@ struct EquippedItems {
   [[nodiscard]] const EquippedItem* Find(int16_t part, bool cash) const;
 };
 
-// What get_real_equip 0xD25840 reads besides the items. Null pointers read
-// as no buffs, no passives and no Additional block
+// What get_real_equip 0xD25840 reads besides the items, nullptr for none
 struct RealEquipInput {
   const character::CharacterData& character;
   const TemporaryStats* temporary = nullptr;
@@ -182,15 +201,13 @@ struct RealEquipInput {
   ItemOptionContext options;
 };
 
-// get_real_equip 0xD25840: takes off every item IsAbleToEquip refuses once
-// its own stats are out, until nothing more comes off
+// get_real_equip 0xD25840: drops refused items until nothing more comes off
 [[nodiscard]] EquippedItems GetRealEquip(const RealEquipInput& input);
 // The same with no buffs or passives, the Additional block built from now
 [[nodiscard]] EquippedItems GetRealEquip(
     const character::CharacterData& character, int64_t now);
 
-// CharacterData::GetEqpLevMinus 0x6B4F40: the QuestEx 12300-12320 level
-// reduction of an item worn at part
+// CharacterData::GetEqpLevMinus 0x6B4F40: QuestEx 12300-12320 level cut
 [[nodiscard]] int32_t GetEqpLevMinus(const character::CharacterData& character,
                                      int16_t part, int32_t item_id);
 // CharacterData::CheckBitsCase 0x6CFAE0
@@ -211,8 +228,7 @@ struct EquippedSetItems {
   [[nodiscard]] const EquippedSetItem* Find(int32_t set_item_id) const;
 };
 
-// CWvsContext::CheckEquippedSetItem 0x1691E90: the real parts, jokers, pets,
-// NonBP array 4 and a Mechanic's array 1
+// CheckEquippedSetItem 0x1691E90: real parts, jokers, pets and NonBP arrays
 [[nodiscard]] EquippedSetItems CheckEquippedSetItem(
     const character::CharacterData& character, const EquippedItems& equipped);
 [[nodiscard]] EquippedSetItems CheckEquippedSetItem(
@@ -233,8 +249,7 @@ void ForEachActiveSetEffect(const EquippedSetItems& sets, Visit visit) {
 // sub_14CF8F0 0x14D0454: the incAllskill of the active set Option slots
 [[nodiscard]] int32_t GetSetItemAllSkillBonus(const EquippedSetItems& sets);
 
-// CWvsContext::IsDisabledSetItemSkill 0x16DBB80: a set skill whose
-// setItemReason set is not worn with setItemPartsCount parts
+// IsDisabledSetItemSkill 0x16DBB80: its set has fewer parts than it needs
 [[nodiscard]] bool IsDisabledSetItemSkill(const EquippedSetItems& sets,
                                           const wz::SkillEntry& skill);
 

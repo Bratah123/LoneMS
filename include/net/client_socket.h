@@ -42,7 +42,16 @@ class PacketHandler {
   virtual void OnClose(ClientSocket& socket) = 0;
 };
 
+// The opcode set a connection speaks. Handshake and framing are the same
+enum class SocketProtocol : uint8_t {
+  // CClientSocket
+  kGame,
+  // CChatSocket
+  kChat,
+};
+
 struct SocketOptions {
+  SocketProtocol protocol = SocketProtocol::kGame;
   std::chrono::milliseconds idle_timeout = std::chrono::minutes(10);
   std::chrono::milliseconds alive_interval{0};
   size_t max_pending_bytes = size_t{2} * 1024 * 1024;
@@ -81,6 +90,7 @@ class ClientSocket : public std::enable_shared_from_this<ClientSocket> {
   void Close();
 
   [[nodiscard]] const std::string& address() const { return address_; }
+  [[nodiscard]] SocketProtocol protocol() const { return options_.protocol; }
 
   template <typename Context>
   void set_context(Context* context) {

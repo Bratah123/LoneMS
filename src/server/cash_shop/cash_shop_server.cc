@@ -270,6 +270,15 @@ void CashShopServer::EnterCashShop(
   }
   sessions_.Move(entered.account_id(), entered.session(),
                  AccountLocation::kCashShop);
+  if (chat_server_ != nullptr) {
+    chat_server_->OnUserEnter(
+        ChatCharacter{.character_id = entered.character_id(),
+                      .account_id = entered.account_id(),
+                      .session = entered.session(),
+                      .client_key = entered.client_identity().client_key,
+                      .world_id = entered.character_data().world_id(),
+                      .home = nullptr});
+  }
   sessions_by_character_.insert_or_assign(
       entered.character_id(),
       CashShopSession{.loaded = false,
@@ -657,6 +666,15 @@ void CashShopServer::LeaveGame(user::User& user) {
   }
   if (world::party::PartyService* party = FindParty(user)) {
     party->OnUserLeave(user.character_id());
+  }
+  if (guilds_ != nullptr) {
+    if (world::guild::GuildService* guild =
+            guilds_->Find(user.character_data().world_id())) {
+      guild->OnUserLeave(user.character_id());
+    }
+  }
+  if (chat_server_ != nullptr) {
+    chat_server_->OnUserLeave(user.character_id(), user.session());
   }
   sessions_.Release(user.account_id(), user.session());
   user.set_state(user::UserState::kDetached);

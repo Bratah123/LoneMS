@@ -21,6 +21,7 @@
 #include "game/chat/chat.h"
 #include "game/combat/combat.h"
 #include "game/combat/damage_replay.h"
+#include "game/combat/summoned_damage_replay.h"
 #include "game/inventory/inventory_change.h"
 #include "game/inventory/item_sn_allocator.h"
 #include "game/item/item_slot.h"
@@ -41,6 +42,9 @@
 #include "script/conversation.h"
 #include "user/active_look.h"
 #include "user/key_mapped/key_mapped_data.h"
+#include "user/world_notifier.h"
+#include "world/alliance/alliance.h"
+#include "world/guild/guild.h"
 #include "world/party/party.h"
 
 namespace lonems::game::field {
@@ -144,7 +148,6 @@ inline constexpr int16_t kNoFieldSeat = -1;
 
 // What other clients draw for this user (CUserRemote::Init 0x1571810)
 struct RemoteUserState {
-  uint32_t guild_id = 0;
   int32_t name_tag_mark = 0;
   int32_t total_chuc = 0;
   uint32_t driver_id = 0;
@@ -371,6 +374,20 @@ class User : public std::enable_shared_from_this<User> {
   [[nodiscard]] game::combat::MobHitReplay& mutable_mob_hit_replay() {
     return mob_hit_replay_;
   }
+  // CalcDamage +0xA0, which CP 503 summon attacks draw
+  [[nodiscard]] const game::combat::SummonedDamageReplay&
+  summoned_damage_replay() const {
+    return summoned_damage_replay_;
+  }
+  [[nodiscard]] game::combat::SummonedDamageReplay&
+  mutable_summoned_damage_replay() {
+    return summoned_damage_replay_;
+  }
+  // Every P/MDamageForSvM input of one CP 503. skills must outlive it
+  [[nodiscard]] game::combat::SummonedReplayInput MakeSummonedReplayInput(
+      const game::summoned::Summoned& summoned,
+      const game::summoned::SummonedAttackRequest& request,
+      const game::combat::CalcDamageSkillSource& skills) const;
   // Every P/MDamageForPvM input of one attack. skills must outlive it
   [[nodiscard]] game::combat::AttackReplayInput MakeAttackReplayInput(
       const game::combat::AttackRequest& request, const wz::SkillEntry* skill,
@@ -457,6 +474,53 @@ class User : public std::enable_shared_from_this<User> {
   void set_party_members(const world::party::PartyMembers& members) {
     party_members_ = members;
   }
+  // The GuildService's view of this user's guild, guild id 0 for none
+  [[nodiscard]] const world::guild::GuildMembership& guild_membership() const {
+    return guild_membership_;
+  }
+  void set_guild_membership(const world::guild::GuildMembership& membership) {
+    guild_membership_ = membership;
+  }
+  // LP 105 InputGuildName: the client's name input for a new guild
+  void OpenGuildNameInput();
+  // LP 105 InputMark: the client's guild mark dialog
+  void OpenGuildMarkInput();
+  // Asks the guild service to disband the user's guild. False when the user
+  // is not its master or not on a channel
+  [[nodiscard]] bool DisbandGuild() const;
+  // The alliance NPC's requests. Each pays its fee here and asks the guild
+  // service, which answers the guilds with LP 106
+  [[nodiscard]] world::alliance::AllianceRefusal CheckAllianceCreate(
+      uint32_t* partner_id) const;
+  [[nodiscard]] world::alliance::AllianceRefusal CreateAlliance(
+      std::string_view name);
+  [[nodiscard]] world::alliance::AllianceRefusal CheckAllianceCapacityRaise()
+      const;
+  [[nodiscard]] world::alliance::AllianceRefusal IncreaseAllianceCapacity();
+  [[nodiscard]] world::alliance::AllianceRefusal ChangeAllianceName(
+      std::string_view name) const;
+  // The master or a sub master
+  [[nodiscard]] world::alliance::AllianceRefusal SetAllianceNotice(
+      std::string_view notice) const;
+  [[nodiscard]] world::alliance::AllianceRefusal DisbandAlliance() const;
+  // Heracle's guild requests. The capacity raise pays its fee here
+  [[nodiscard]] world::guild::GuildRefusal CheckGuildCapacityRaise() const;
+  [[nodiscard]] world::guild::GuildRefusal IncreaseGuildCapacity();
+  [[nodiscard]] world::guild::GuildRefusal ChangeGuildName(
+      std::string_view name) const;
+  // Case 106, the ranking dialog. False when not on a channel
+  [[nodiscard]] bool ShowGuildRanking() const;
+  // Pays a pending_money debt to this session once, so the next save
+  // deletes the row. False when it would pass the meso cap
+  [[nodiscard]] bool ClaimPendingMoney(uint64_t request_id, int64_t money);
+  // Set by the channel the user entered, unset in the cash shop
+  void set_world_notifier(WorldNotifier* notifier) {
+    world_notifier_ = notifier;
+  }
+  // EXP gained since the last report, the guild's commitment source
+  [[nodiscard]] int64_t TakeGuildCommitment() {
+    return std::exchange(pending_guild_commitment_, 0);
+  }
   [[nodiscard]] const std::optional<PassiveSkillInfoUpdate>&
   passive_skill_info_update() const {
     return passive_skill_info_update_;
@@ -499,9 +563,11 @@ class User : public std::enable_shared_from_this<User> {
   [[nodiscard]] bool IncMoney(int64_t delta, bool show_message);
   // Levels up while the EXP reaches get_next_level_exp. EXP never goes below 0
   [[nodiscard]] bool IncExp(int64_t delta, bool show_message);
-  // The same, with the message's EXP line set from delta
+  // The same, with the message's EXP line set from delta minus its bonuses
   [[nodiscard]] bool IncExp(
       int64_t delta, const net::packets::message::IncExpMessage& message);
+  // A mob kill's share plus the bonuses of this user's buffs and items
+  [[nodiscard]] bool GainMobExp(int64_t share, bool is_last_hit);
   // Trait EXP (cs::kCharismaExp to kCharmExp), kept within the level table
   [[nodiscard]] bool IncTraitExp(uint64_t flag, int32_t delta);
   [[nodiscard]] bool IncPop(int32_t delta, bool show_message);
@@ -567,6 +633,8 @@ class User : public std::enable_shared_from_this<User> {
                 std::chrono::steady_clock::time_point now);
   // CP 111 after Field::OnUserHitByMob bounded it: HP, 0 is death
   void OnHit(int32_t damage);
+  // A mob counter's HP after BlessOfDarkness (0 for an admin). What it took
+  int32_t OnCounterHit(int32_t counter);
   [[nodiscard]] bool dead() const;
   // The death return (CP 85 target 0): HP back, the hold and buffs cleared
   void Revive();
@@ -615,6 +683,15 @@ class User : public std::enable_shared_from_this<User> {
   void SetTemporaryStat(std::span<const game::stat::TemporaryStatEntry> stats);
   // Ends every stat the skill set: LP 46, and LP 552 to the field
   void ResetTemporaryStat(int32_t reason);
+  // Mob skill 127 ends every player skill entry in one LP 46, reasons counted
+  size_t ResetPlayerSkillTemporaryStats();
+  // The last CP 111 -4 poison tick, which the client sends every 1000 ms
+  [[nodiscard]] std::chrono::steady_clock::time_point last_poison_tick() const {
+    return last_poison_tick_;
+  }
+  void set_last_poison_tick(const std::chrono::steady_clock::time_point at) {
+    last_poison_tick_ = at;
+  }
   // A timed CP 160 item: one entry per stat with reason -item_id, one LP 45
   void ApplyItemBuff(const game::item::ItemBuffEffect& effect, int32_t item_id,
                      std::chrono::steady_clock::time_point now);
@@ -783,11 +860,15 @@ class User : public std::enable_shared_from_this<User> {
                       game::quest::QuestActError error, bool start);
   void SendItemEffect(std::span<const game::quest::QuestActItemDelta> items);
   // The request rule over GetSkillLevel, logging a mismatch now and then
+  void ReportExpGained(int64_t exp);
   void GrantOriginalLinkedSkill();
   [[nodiscard]] game::skill::RequestSkillLevel ResolveRequestSkillLevel(
       int32_t skill_id, int32_t sent,
       std::chrono::steady_clock::time_point now);
   void SendTemporaryStatReset(
+      const game::stat::CharacterTemporaryStatFlag& flag);
+  // Queues the CP 255 an LP 45 or LP 46 with this flag makes the client send
+  void ExpectCalcDamageStatSet(
       const game::stat::CharacterTemporaryStatFlag& flag);
   // Copies the stats the caster's party skill set to the members FindParty
   // chose, where the server also finds them in range
@@ -802,8 +883,8 @@ class User : public std::enable_shared_from_this<User> {
   // The CWvsContext values the client may still have computed with
   void AddCalcDamageValuesVariants(
       game::combat::AttackReplayInput& input) const;
-  // A repeat of each clone summon whose front record is due
-  // (CSummoned::TryDoingCloneSkill 0xD47920)
+  // A repeat of each due clone summon (TryDoingCloneSkill 0xD47920), the
+  // guessed one first so it wins when two clones give the same lines
   void AddCloneVariants(game::combat::AttackReplayInput& input) const;
   // The clone summon taken for the attacker before the resolve, 0 for the
   // user: a due clone whose spot is nearest the trailing x / y, the oldest
@@ -872,8 +953,10 @@ class User : public std::enable_shared_from_this<User> {
   game::character::SkillLevelBonus skill_level_bonus_scratch_;
   game::stat::AdditionalItemEffect additional_item_effect_;
   game::stat::EquippedSetItems equipped_set_items_;
-  // incAllskill of the last real equip, read by the next skill level rebuild
-  int32_t real_equip_all_skill_bonus_ = 0;
+  // The last real equip's skill level inputs, read by the next level rebuild
+  game::skill::RealEquipSkillBonus real_equip_skill_bonus_;
+  // The last real equip weapon's PS enchant skill, read by the next PSD rebuild
+  game::stat::ApplySkill real_equip_ps_enchant_skill_;
   // Set while SyncSetItemSkills reruns the stats
   bool syncing_set_item_skills_ = false;
   std::chrono::steady_clock::time_point last_skill_level_log_;
@@ -899,7 +982,9 @@ class User : public std::enable_shared_from_this<User> {
   DamageSeeds damage_seeds_{};
   game::combat::DamageReplay damage_replay_;
   game::combat::MobHitReplay mob_hit_replay_;
+  game::combat::SummonedDamageReplay summoned_damage_replay_;
   game::combat::ReplayLogLimit damage_notice_;
+  std::chrono::steady_clock::time_point last_poison_tick_;
   uint8_t field_key_ = 0;
   std::optional<script::ConversationHandle> conversation_;
   bool dirty_ = false;
@@ -924,6 +1009,10 @@ class User : public std::enable_shared_from_this<User> {
   bool party_invitable_ = false;
   bool link_skill_request_pending_ = false;
   world::party::PartyMembers party_members_;
+  world::guild::GuildMembership guild_membership_;
+  WorldNotifier* world_notifier_ = nullptr;
+  int64_t pending_guild_commitment_ = 0;
+  int64_t last_guild_commitment_report_ = 0;
   std::optional<PassiveSkillInfoUpdate> passive_skill_info_update_;
   game::inventory::ItemSnAllocator* item_sn_allocator_ = nullptr;
   std::optional<OpenShopSession> open_shop_;

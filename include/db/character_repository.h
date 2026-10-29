@@ -385,6 +385,7 @@ struct CharacterRows {
   // Read at load, never saved: what the account's other characters give
   std::vector<AccountCharacter> account_characters;
   std::vector<LinkedSkill> linked_skills;
+  std::vector<uint64_t> claimed_pending_money;
 };
 
 struct CharacterLookRows {

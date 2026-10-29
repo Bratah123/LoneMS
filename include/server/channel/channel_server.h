@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <string>
 #include <unordered_map>
 
 #include "db/database.h"
@@ -17,14 +18,18 @@
 #include "script/script_library.h"
 #include "server/cash_shop/cash_shop_library.h"
 #include "server/channel/reward_box.h"
+#include "server/chat/chat_server.h"
 #include "server/client_table.h"
 #include "server/field_data_library.h"
 #include "server/migration/account_sessions.h"
 #include "server/migration/migration.h"
 #include "server/reward_library.h"
 #include "server/shop_library.h"
+#include "user/character_save.h"
 #include "user/user.h"
+#include "user/world_notifier.h"
 #include "world/channel.h"
+#include "world/guild/guild_service.h"
 #include "world/party/party_service.h"
 #include "world/world.h"
 
@@ -37,7 +42,10 @@ enum class TransferChannelResult : uint8_t {
 };
 
 class ChannelServer : public net::PacketHandler,
-                      public world::party::PartyMailbox {
+                      public world::party::PartyMailbox,
+                      public world::guild::GuildMailbox,
+                      public ChatHome,
+                      public user::WorldNotifier {
  public:
   using Client = user::User;
 
@@ -57,6 +65,28 @@ class ChannelServer : public net::PacketHandler,
   void OnPacket(net::ClientSocket& socket, net::InPacket& packet) override;
   void OnClose(net::ClientSocket& socket) override;
   void Post(world::party::PartyDelivery delivery) override;
+  void Post(world::guild::GuildDelivery delivery) override;
+  void OnLevelOrJobChanged(const user::User& user) override;
+  void OnExpGained(const user::User& user, int64_t exp) override;
+  void OnGuildDisbandRequested(const user::User& user) override;
+  void OnGuildCapacityRequested(
+      const user::User& user,
+      std::shared_ptr<user::CharacterSnapshot> snapshot) override;
+  void OnGuildNameChangeRequested(const user::User& user,
+                                  std::string name) override;
+  void OnGuildRankingRequested(const user::User& user) override;
+  void OnAllianceCreateRequested(
+      const user::User& user, uint32_t partner_id, std::string name,
+      std::shared_ptr<user::CharacterSnapshot> snapshot) override;
+  void OnAllianceCapacityRequested(
+      const user::User& user,
+      std::shared_ptr<user::CharacterSnapshot> snapshot) override;
+  void OnAllianceNameChangeRequested(const user::User& user,
+                                     std::string name) override;
+  void OnAllianceNoticeRequested(const user::User& user,
+                                 std::string notice) override;
+  void OnAllianceDestroyRequested(const user::User& user) override;
+  void CheckChatLine(ChatLineCheck check) override;
 
   [[nodiscard]] const world::Channel& channel() const { return channel_; }
   [[nodiscard]] const std::string& name() const { return tcp_server_.name(); }
@@ -73,6 +103,17 @@ class ChannelServer : public net::PacketHandler,
   [[nodiscard]] world::party::PartyCharacter MakePartyCharacter(
       const user::User& user) const;
   [[nodiscard]] user::User* FindUser(uint32_t character_id) const;
+  // nullptr when guilds are off for this channel
+  [[nodiscard]] world::guild::GuildService* guild_service() const {
+    return guild_service_;
+  }
+  // Before Start. Without it the channel has no guilds
+  void set_guild_service(world::guild::GuildService& service);
+  [[nodiscard]] world::guild::GuildCharacter MakeGuildCharacter(
+      const user::User& user) const;
+  // Before Start. Without it no chat login names this channel's users
+  void set_chat_server(ChatServer& chat) { chat_server_ = &chat; }
+  [[nodiscard]] ChatCharacter MakeChatCharacter(const user::User& user);
 
   // The shop snapshot new shop sessions open with, and its reloader
   [[nodiscard]] const std::shared_ptr<const game::shop::ShopInfo>& shops()
@@ -120,6 +161,13 @@ class ChannelServer : public net::PacketHandler,
  private:
   void LeaveGame(user::User& user);
   void Deliver(const world::party::PartyDelivery& delivery) const;
+  void Deliver(const world::guild::GuildDelivery& delivery);
+  // The service stored the debt. Pays it once while the same user is here
+  void PayGuildRefund(user::User& user,
+                      const world::guild::GuildDelivery& delivery);
+  // On My Way and the summon answers: the user goes to the mate's spot
+  void MoveToGuildMate(user::User& user, uint32_t mate_id);
+  void FlushGuildCommitment(user::User& user) const;
 
   const world::World& world_;
   const world::Channel& channel_;
@@ -140,6 +188,8 @@ class ChannelServer : public net::PacketHandler,
   RewardLibrary* reward_library_ = nullptr;
   FieldDataLibrary* field_data_library_ = nullptr;
   CashShopLibrary* cash_shop_library_ = nullptr;
+  world::guild::GuildService* guild_service_ = nullptr;
+  ChatServer* chat_server_ = nullptr;
   net::TcpServer tcp_server_;
 };
 

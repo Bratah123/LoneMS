@@ -386,17 +386,7 @@ void CalcMagicBaseDamage(DamageBranchContext& context,
   const CalcDamageMob& mob = context.mob;
   const int32_t weapon_type = context.attack.weapon_type;
   const int32_t skill_id = context.skill.skill_id;
-  if (IsKannaJob(user.job)) {
-    const LearnedSkill blessing =
-        Learned(user, SkillId::kKannaJrElementalBlessing);
-    if (blessing.level > 0 && blessing.entry != nullptr) {
-      const int32_t hp_per_mad = LearnedData(blessing).y();
-      if (hp_per_mad != 0) {
-        context.total_mad =
-            util::AddWrapped(context.total_mad, user.basic_max_hp / hp_per_mad);
-      }
-    }
-  }
+  context.total_mad = AddElementalBlessingMad(user, context.total_mad);
   const int32_t base_damage =
       Temporary(user, CharacterTemporaryStat::kSetBaseDamage);
   double damage = base_damage > 0 ? static_cast<double>(base_damage)
@@ -404,7 +394,7 @@ void CalcMagicBaseDamage(DamageBranchContext& context,
                                         weapon_type, user, context.total_pad,
                                         context.total_mad, skill_id));
   const int32_t spirit_guard =
-      Temporary(user, CharacterTemporaryStat::kSpiritGuard);
+      Temporary(user, CharacterTemporaryStat::kSetBaseDamageByBuff);
   damage = std::max(damage, static_cast<double>(spirit_guard));
   damage =
       AdjustRandomDamage(damage, context.RandomAt(context.idx),
@@ -539,7 +529,7 @@ void ApplyMagicMobBonus(DamageBranchContext& context,
        weakness <= SkillIdValue(SkillId::kNoviceSlimeWeakness); ++weakness) {
     const LearnedSkill learned = LearnedId(user, novice_root + weakness);
     if (learned.level > 0 && learned.entry != nullptr &&
-        locals.magic.mob_id == learned.entry->mob_code()) {
+        context.mob.mob_id == learned.entry->mob_code()) {
       damage = static_cast<double>(LearnedData(learned).damage()) / kPercent *
                damage;
     }
@@ -578,13 +568,7 @@ void ApplyMagicLateBonus(DamageBranchContext& context,
   const CalcDamageUser& user = context.user;
   const MDamageInput& magic = locals.magic;
   double damage = context.damage;
-  const LearnedSkill parrot = Learned(user, SkillId::kCaptainParrotargetting);
-  if (parrot.level > 0 && parrot.entry != nullptr && magic.guided_bullet &&
-      magic.guided_bullet_mob_id == magic.mob_id) {
-    damage = static_cast<double>(
-                 util::AddWrapped(LearnedData(parrot).x(), kPercentRate)) *
-             damage / kPercent;
-  }
+  damage = ApplyGuidedBullet(user, magic, context.mob.mob_id, damage);
   if (magic.weapon_item_id > 0) {
     damage = static_cast<double>(GetWeaponElementBoost(
                  magic.weapon_item_id, locals.entry.element())) /
@@ -621,7 +605,7 @@ void ApplyMagicLateBonus(DamageBranchContext& context,
                  static_cast<double>(std::min(burned, kMaxMystEruptionBurns)) /
                  kPercent;
   }
-  const int32_t dot = Temporary(user, CharacterTemporaryStat::kDotBasedBuff);
+  const int32_t dot = Temporary(user, CharacterTemporaryStat::kBlessEnsenble);
   if (dot > 0) {
     damage = static_cast<double>(util::AddWrapped(dot, kPercentRate)) * damage /
              kPercent;
@@ -716,26 +700,7 @@ void ApplyMagicLateBonus(DamageBranchContext& context,
   if (locals.ice_damage_r > 0) {
     add(locals.ice_damage_r);
   }
-  const int32_t drain = Temporary(user, CharacterTemporaryStat::kUnknown329);
-  if (drain > 0 &&
-      IsSkill(TemporaryReason(user, CharacterTemporaryStat::kUnknown329),
-              SkillId::kWizardFirePoisonElementalDrain)) {
-    const LearnedSkill elemental_drain =
-        Learned(user, SkillId::kWizardFirePoisonElementalDrain);
-    if (elemental_drain.level > 0 && elemental_drain.entry != nullptr) {
-      const LearnedSkill fervent =
-          Learned(user, SkillId::kArchmageFirePoisonFerventDrain);
-      int32_t per_stack = fervent.level > 0 && fervent.entry != nullptr
-                              ? LearnedData(fervent).x()
-                              : 0;
-      if (per_stack <= 0) {
-        per_stack = LearnedData(elemental_drain).x();
-      }
-      context.damage = static_cast<double>(util::MulWrapped(drain, per_stack)) /
-                           kPercent * context.damage +
-                       context.damage;
-    }
-  }
+  context.damage = ApplyElementalDrain(user, context.damage);
   return rate;
 }
 
@@ -805,7 +770,7 @@ void ApplyMagicLateBonus(DamageBranchContext& context,
         rate, GetOwnedStatusRate(context, MobStatFlag::kIncizing));
   }
   const int32_t siphon_reason =
-      TemporaryReason(user, CharacterTemporaryStat::kSiphonVitality);
+      TemporaryReason(user, CharacterTemporaryStat::kBossWaitingLinesBuff);
   if ((siphon_reason >= kBossPartyBuffFirst &&
        siphon_reason <= kBossPartyBuffLast) ||
       IsSkill(siphon_reason, SkillId::kCommonBossPartyBuff1634)) {
@@ -813,7 +778,7 @@ void ApplyMagicLateBonus(DamageBranchContext& context,
     if (siphon != nullptr &&
         std::ranges::contains(siphon->target_mobs(), context.mob.template_id)) {
       rate = util::AddWrapped(
-          rate, Temporary(user, CharacterTemporaryStat::kSiphonVitality));
+          rate, Temporary(user, CharacterTemporaryStat::kBossWaitingLinesBuff));
     }
   }
   const int32_t mark = Temporary(user, CharacterTemporaryStat::kNightLordMark);

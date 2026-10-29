@@ -2,15 +2,15 @@
 #define LONEMS_GAME_FIELD_POOL_MOB_POOL_H_
 
 #include <chrono>
-#include <cstddef>
-#include <cstdint>
 #include <limits>
+#include <memory>
 #include <span>
 #include <vector>
 
 #include "game/field/object_slots.h"
 #include "game/field/pool/user_pool.h"
 #include "game/mob/mob.h"
+#include "game/mob/mob_behavior.h"
 #include "user/user.h"
 #include "util/rng.h"
 #include "wz/field_info.h"
@@ -124,8 +124,22 @@ class MobPool {
   ObjectId SpawnAt(const wz::MobTemplate& mob_template,
                    const mob::MobSpawn& spawn, mob::MobAppearType appear,
                    int32_t appear_option, const UserPool& users);
+  // A summon skill's mob, which counts toward its caster's limit
+  ObjectId SpawnSummoned(const wz::MobTemplate& mob_template,
+                         const mob::MobSpawn& spawn, mob::MobAppearType appear,
+                         ObjectId summoner, bool link_hp,
+                         const UserPool& users);
+  // A revive that keeps the dead mob's behavior object
+  ObjectId SpawnCarried(const wz::MobTemplate& mob_template,
+                        const mob::MobSpawn& spawn, ObjectId dead_mob,
+                        std::unique_ptr<mob::MobBehavior> behavior,
+                        const UserPool& users);
   void Remove(ObjectId object_id, mob::MobLeaveType leave_type,
               FieldClock::time_point now, const UserPool& users);
+  // Live mobs a summon skill of this caster spawned
+  [[nodiscard]] size_t CountSummoned(ObjectId summoner) const;
+  // While an encounter runs, every spawn reaches the drain, not only AI mobs
+  void set_report_all_spawns(const bool report) { report_all_spawns_ = report; }
 
   void SendEnterField(const user::User& user) const;
   void OnUserEnter(const user::User& user);
@@ -156,7 +170,8 @@ class MobPool {
   void Spawn(MobGen& gen, uint32_t gen_index, mob::MobAppearType appear,
              const UserPool& users);
   ObjectId Insert(mob::Mob mob, mob::MobAppearType appear,
-                  const UserPool& users);
+                  const UserPool& users,
+                  std::unique_ptr<mob::MobBehavior> carried);
   void CountAlive(int32_t template_id, int32_t delta);
   void NoteControllerChange(const mob::Mob& mob, uint32_t old_controller);
 
@@ -169,6 +184,7 @@ class MobPool {
   std::chrono::milliseconds create_interval_{};
   FieldClock::time_point next_create_;
   bool started_ = false;
+  bool report_all_spawns_ = false;
 };
 
 }  // namespace lonems::game::field

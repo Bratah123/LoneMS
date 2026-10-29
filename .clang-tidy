@@ -53,7 +53,7 @@ CheckOptions:
   - key: misc-const-correctness.AnalyzePointers
     value: false
   - key: misc-const-correctness.AllowedTypes
-    value: '::lonems::net::InPacket;::lonems::net::ClientSocket;::lonems::server::(Login|Channel|CashShop)Server;::lonems::server::LoginClient;::lonems::user::User;::lonems::game::skill::SkillEventData;::lonems::game::summoned::Summoned;::lonems::game::mob::MobBehaviorContext'
+    value: '::lonems::net::InPacket;::lonems::net::ClientSocket;::lonems::server::(Login|Channel|CashShop|Chat)Server;::lonems::server::LoginClient;::lonems::server::ChatSession;::lonems::user::User;::lonems::game::skill::SkillEventData;::lonems::game::summoned::Summoned;::lonems::game::mob::MobBehaviorContext'
   - key: readability-identifier-naming.ClassCase
     value: CamelCase
   - key: readability-identifier-naming.StructCase

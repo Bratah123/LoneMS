@@ -183,6 +183,51 @@ bool MobBehaviorContext::SignalEncounter(const int32_t signal,
   return Queue(SignalEncounterAction{.signal = signal, .value = value});
 }
 
+bool MobBehaviorContext::ApplyUserDisease(const MobUserSelector& users,
+                                          const int32_t skill,
+                                          const int32_t level) {
+  return Queue(
+      ApplyUserDiseaseAction{.users = users, .skill = skill, .level = level});
+}
+
+bool MobBehaviorContext::WarpUsers(const MobUserSelector& users,
+                                   const int32_t field_id,
+                                   const uint8_t portal) {
+  return Queue(
+      WarpUsersAction{.users = users, .field_id = field_id, .portal = portal});
+}
+
+size_t MobBehaviorContext::CountSummoned() const {
+  return field_->mob_pool().CountSummoned(mob_id_);
+}
+
+bool MobBehaviorContext::SpawnMob(const int32_t template_id, const int32_t x,
+                                  const int32_t y, const MobAppearType appear,
+                                  const bool as_summon) {
+  return Queue(SpawnMobAction{.template_id = template_id,
+                              .x = x,
+                              .y = y,
+                              .appear = appear,
+                              .as_summon = as_summon});
+}
+
+bool MobBehaviorContext::RemoveMobs(const uint32_t target,
+                                    const int32_t template_id,
+                                    const MobLeaveType leave) {
+  return Queue(RemoveMobsAction{
+      .target = target, .template_id = template_id, .leave = leave});
+}
+
+bool MobBehaviorContext::DamageMob(const uint32_t target, const int64_t amount,
+                                   const uint32_t attacker) {
+  return Queue(DamageMobAction{
+      .target = target, .amount = amount, .attacker = attacker});
+}
+
+bool MobBehaviorContext::Destroy(const MobLeaveType leave) {
+  return Queue(DestroyAction{.leave = leave});
+}
+
 bool MobBehaviorContext::Queue(const MobActionBody& body) {
   if (queue_ == nullptr) {
     return false;

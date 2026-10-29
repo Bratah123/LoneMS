@@ -1,15 +1,18 @@
 #include "game/field/field_manager.h"
 
 #include <algorithm>
+#include <array>
 #include <asio/error.hpp>
 #include <asio/io_context.hpp>
 #include <chrono>
+#include <cstddef>
 #include <cstdint>
 #include <exception>
 #include <expected>
 #include <memory>
 #include <optional>
 #include <random>
+#include <span>
 #include <string_view>
 #include <system_error>
 #include <utility>
@@ -18,7 +21,9 @@
 #include "game/field/field_data.h"
 #include "game/field/field_instance.h"
 #include "game/field/field_state.h"
+#include "game/constants/mob_skill_constants.h"
 #include "game/field/pool/npc_pool.h"
+#include "game/field/pool/user_pool.h"
 #include "script/script_engine.h"
 #include "script/script_library.h"
 #include "server/field_config.h"
@@ -203,6 +208,21 @@ void FieldManager::TransferUser(user::User& user, const TransferTarget& target,
   }
 }
 
+void FieldManager::RunPendingWarps(const FieldClock::time_point now) {
+  std::array<PendingFieldWarp, constants::kMaxPendingFieldWarps> warps{};
+  // By index: a warp may create its field, so a field is at worst seen twice
+  for (size_t index = 0; index < fields_.size(); ++index) {
+    Field& field = *fields_[index];
+    const size_t count = field.TakePendingWarps(warps);
+    for (const PendingFieldWarp& warp : std::span(warps).first(count)) {
+      user::User* user = field.user_pool().Find(warp.character_id);
+      if (user != nullptr && user->field() == &field) {
+        TransferUser(*user, warp.target, now);
+      }
+    }
+  }
+}
+
 void FieldManager::Update(const FieldClock::time_point now) {
   script_engine_->Tick(now);
   for (const std::unique_ptr<Field>& field : fields_) {
@@ -210,6 +230,7 @@ void FieldManager::Update(const FieldClock::time_point now) {
       field->Update(now);
     }
   }
+  RunPendingWarps(now);
   UpdateInstances(now);
   std::erase_if(fields_, [now](const std::unique_ptr<Field>& field) {
     return field->empty() && field->empty_since() + kFieldExpireTime < now;

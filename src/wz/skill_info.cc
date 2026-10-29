@@ -242,6 +242,8 @@ SkillInfo SkillInfo::Load(const WzPackage& skill_wz) {
       entry.set_item_reason_ = skill.GetInt("setItemReason", 0);
       entry.set_item_parts_count_ = skill.GetInt("setItemPartsCount", 0);
       entry.pet_passive_ = skill.GetInt("petPassive", 0) != 0;
+      entry.ignore_counter_ =
+          skill["info2"].GetInt("ignoreCounter", 0) != 0;
       entry.growth_info_ = skill["growthInfo"].valid();
       entry.growth_level_quest_ = static_cast<uint16_t>(
           skill["growthInfo"].GetInt("questRecordID_Level", 0));
@@ -253,6 +255,7 @@ SkillInfo SkillInfo::Load(const WzPackage& skill_wz) {
         }
       }
       entry.mob_code_ = skill.GetInt("mobCode", 0);
+      entry.vehicle_id_ = skill.GetInt("vehicleID", 0);
       entry.slots_.fill(kNoSkillFieldSlot);
       target_mob_ranges.push_back(
           LoadTargetMobs(skill["TargetMob"], info.target_mobs_));
@@ -261,7 +264,8 @@ SkillInfo SkillInfo::Load(const WzPackage& skill_wz) {
       entry.req_user_level_ = ReqUserLevel{
           .level = req.GetInt("level", 0),
           .next_level = static_cast<float>(req["nextLevel"].GetDouble(0.0)),
-          .req_amount = req.GetInt("reqAmount", 0)};
+          .req_amount = req.GetInt("reqAmount", 0),
+          .req_tier_point = req.GetInt("reqTierPoint", 0)};
       const size_t requirement_start = info.requirements_.size();
       for (const WzProperty requirement : req) {
         if (const std::optional<int32_t> id = ParseId(requirement.name())) {
@@ -403,6 +407,7 @@ SkillInfo SkillInfo::Load(const WzPackage& skill_wz) {
 void SkillInfo::LoadMobSkill(WzProperty mob_skill_img) {
   std::vector<std::pair<size_t, size_t>> level_ranges;
   std::vector<std::pair<size_t, size_t>> summon_ranges;
+  std::vector<std::pair<size_t, size_t>> add_dam_ranges;
   for (const WzProperty skill : mob_skill_img) {
     const std::optional<int32_t> skill_id = ParseId(skill.name());
     if (!skill_id) {
@@ -441,16 +446,26 @@ void SkillInfo::LoadMobSkill(WzProperty mob_skill_img) {
       }
       summon_ranges.emplace_back(summon_start,
                                  mob_skill_summons_.size() - summon_start);
+      const size_t add_dam_start = mob_skill_add_dams_.size();
+      for (const WzProperty add_dam : level["addDam"]) {
+        mob_skill_add_dams_.push_back(add_dam.GetInt(0));
+      }
+      add_dam_ranges.emplace_back(add_dam_start,
+                                  mob_skill_add_dams_.size() - add_dam_start);
       mob_skill_levels_.push_back(data);
     }
     MobSkillEntry entry;
     entry.skill_id_ = *skill_id;
     mob_skills_.push_back(entry);
   }
+  mob_skill_add_dams_.shrink_to_fit();
   for (size_t i = 0; i < mob_skill_levels_.size(); ++i) {
     mob_skill_levels_[i].summons =
         std::span(mob_skill_summons_)
             .subspan(summon_ranges[i].first, summon_ranges[i].second);
+    mob_skill_levels_[i].add_dam =
+        std::span(mob_skill_add_dams_)
+            .subspan(add_dam_ranges[i].first, add_dam_ranges[i].second);
   }
   for (size_t i = 0; i < mob_skills_.size(); ++i) {
     mob_skills_[i].levels_ =

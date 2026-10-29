@@ -25,11 +25,20 @@ inline constexpr std::chrono::seconds kMobMpRecoveryInterval{10};
 // The chance in percent a MobSkill.img level with no prop lands
 inline constexpr int32_t kDefaultMobSkillProp = 100;
 
+// CUserLocal::Update 0x1526600 deals mob skill poison every 1000 ms
+inline constexpr std::chrono::milliseconds kPoisonTickInterval{1000};
+
 // Users one cast affects at most when its level has no count
 inline constexpr size_t kMaxMobDiseaseTargets = 6;
 
 // Mobs one area buff or heal reaches at most
 inline constexpr size_t kMaxMobSkillMobTargets = 32;
+
+// Users one cast or behavior selector considers at most
+inline constexpr size_t kMaxMobSkillUserTargets = 32;
+
+// Warps a field holds for its manager between two runs
+inline constexpr size_t kMaxPendingFieldWarps = 32;
 
 // HP thresholds one behavior may declare
 inline constexpr size_t kMaxMobHpThresholds = 8;
@@ -43,8 +52,36 @@ inline constexpr size_t kMaxMobActionsPerDrain = 256;
 // MobStat entries one SetMobStats action carries
 inline constexpr size_t kMaxMobActionStats = 4;
 
+// MobStat entries one cast sets on each target, both counters for 145
+inline constexpr size_t kMaxMobSkillPlanStats = 2;
+
 // Ids one behavior context query returns
 inline constexpr size_t kMaxMobBehaviorTargets = 32;
+
+// The counter prob every mob sends: the client then counters every time
+inline constexpr int32_t kMobCounterProb = 100;
+
+// The aggro rank every mob sends: nonzero would turn the client's counters off
+inline constexpr int32_t kMobAggroRank = 0;
+
+// Mobs one summon cast spawns at most (Mob.wz lists at most 12)
+inline constexpr size_t kMaxMobSkillPlanSummons = 16;
+
+// Live summons of one caster when its summon level sets no limit
+inline constexpr int32_t kDefaultMobSummonLimit = 50;
+
+// How far from a self destruction mob a CP 646 sender may stand
+inline constexpr int32_t kMobSelfDestructRangeX = 600;
+inline constexpr int32_t kMobSelfDestructRangeY = 400;
+
+// Mob deaths due on one field tick (removeAfter, self destruction)
+inline constexpr size_t kMaxMobRemovalsPerTick = 64;
+
+// Actions one encounter queues before more are refused
+inline constexpr size_t kMaxQueuedEncounterActions = 64;
+
+// Encounter actions one drain applies
+inline constexpr size_t kMaxEncounterActionsPerDrain = 256;
 
 }  // namespace lonems::game::constants
 

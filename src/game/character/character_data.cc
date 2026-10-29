@@ -29,6 +29,9 @@ enum class QuestState : uint8_t {
   kCompleted = 2,
 };
 
+// Refunds one session may claim. Any more wait for the next load
+constexpr size_t kMaxPendingMoneyClaims = 64;
+
 // sub_6CF540: QuestEx 7784 "sw" toggles the elf ear (inverted for Mercedes)
 constexpr uint16_t kElfEarQuestId = 7784;
 constexpr std::string_view kElfEarKey = "sw";
@@ -647,7 +650,17 @@ db::CharacterRows CharacterData::ToRows(const uint64_t save_seq) const {
   rows.ex = ex_;
   rows.records = records_;
   RenumberRecords(rows.records);
+  rows.claimed_pending_money = pending_money_claims_;
   return rows;
+}
+
+bool CharacterData::AddPendingMoneyClaim(const uint64_t request_id) {
+  if (pending_money_claims_.size() >= kMaxPendingMoneyClaims ||
+      std::ranges::contains(pending_money_claims_, request_id)) {
+    return false;
+  }
+  pending_money_claims_.push_back(request_id);
+  return true;
 }
 
 const item::ItemSlot* CharacterData::GetItem(

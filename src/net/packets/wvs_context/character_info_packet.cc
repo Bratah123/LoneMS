@@ -14,8 +14,8 @@
 #include "game/character/non_combat_stat.h"
 #include "game/inventory/inventory.h"
 #include "game/item/body_part.h"
-#include "game/item/item_slot.h"
 #include "game/item/item.h"
+#include "game/item/item_slot.h"
 #include "net/opcodes.h"
 #include "net/packet.h"
 #include "util/time.h"
@@ -199,6 +199,8 @@ void CharacterInfoRequest::Decode(InPacket& packet) {
 
 OutPacket CharacterInfo(const gc::CharacterData& character,
                         const uint32_t account_id,
+                        const std::string_view guild_name,
+                        const std::string_view alliance_name,
                         const CharacterInfoRequest& request) {
   const gc::CharacterStat& stat = character.character_stat();
   const gc::AvatarLook look = character.MakeAvatarLook();
@@ -212,8 +214,8 @@ OutPacket CharacterInfo(const gc::CharacterData& character,
   packet.Encode4(static_cast<uint32_t>(stat.pop));
   EncodeMarriage(packet, character);
   EncodeProductSkills(packet, character);
-  packet.EncodeStr(kNoGuildName);
-  packet.EncodeStr(kNoAllianceName);
+  packet.EncodeStr(guild_name.empty() ? kNoGuildName : guild_name);
+  packet.EncodeStr(alliance_name.empty() ? kNoAllianceName : alliance_name);
   packet.Encode1(static_cast<uint8_t>(request.forced_pet_index));
   packet.Encode1(request.ui_state);
   packet.Encode1(HasActivePet(character) ? 1 : 0);

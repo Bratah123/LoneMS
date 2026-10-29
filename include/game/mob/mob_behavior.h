@@ -45,6 +45,12 @@ enum class MobDamageSource : uint8_t {
   kSummonAttack,
   kInstantKill,
   kBehavior,
+  // An encounter's DamageMob, such as a damage sink
+  kEncounter,
+  // A linkHP summon passed on what it was dealt
+  kLinkHp,
+  // removeAfter, or a CP 659 after-dead attack
+  kExpired,
 };
 
 struct MobDamagedEvent {
@@ -120,10 +126,100 @@ struct SignalEncounterAction {
   int64_t value = 0;
 };
 
+// A CP 111 from one of the mob's attacks that took HP
+struct MobAttackHit {
+  uint32_t character_id = 0;
+  int8_t attack_index = 0;
+  int32_t damage = 0;
+};
+
+enum class MobUserSelectorKind : uint8_t {
+  kAll,
+  // A rect relative to the source mob, mirrored by its facing
+  kRect,
+  kCharacter,
+  kRandom,
+  kNearest,
+};
+
+// Which users of the field an action reaches
+struct MobUserSelector {
+  MobUserSelectorKind kind = MobUserSelectorKind::kAll;
+  MobRect rect;
+  uint32_t character_id = 0;
+  uint8_t count = 0;
+
+  [[nodiscard]] static MobUserSelector All() { return {}; }
+  [[nodiscard]] static MobUserSelector InRect(const MobRect& relative) {
+    MobUserSelector selector;
+    selector.kind = MobUserSelectorKind::kRect;
+    selector.rect = relative;
+    return selector;
+  }
+  [[nodiscard]] static MobUserSelector Character(const uint32_t id) {
+    MobUserSelector selector;
+    selector.kind = MobUserSelectorKind::kCharacter;
+    selector.character_id = id;
+    return selector;
+  }
+  [[nodiscard]] static MobUserSelector Random(const uint8_t count) {
+    MobUserSelector selector;
+    selector.kind = MobUserSelectorKind::kRandom;
+    selector.count = count;
+    return selector;
+  }
+  [[nodiscard]] static MobUserSelector Nearest(const uint8_t count) {
+    MobUserSelector selector;
+    selector.kind = MobUserSelectorKind::kNearest;
+    selector.count = count;
+    return selector;
+  }
+};
+
+struct ApplyUserDiseaseAction {
+  MobUserSelector users;
+  int32_t skill = 0;
+  int32_t level = 0;
+};
+
+struct WarpUsersAction {
+  MobUserSelector users;
+  int32_t field_id = 0;
+  uint8_t portal = 0;
+};
+
+struct SpawnMobAction {
+  int32_t template_id = 0;
+  int32_t x = 0;
+  int32_t y = 0;
+  MobAppearType appear = MobAppearType::kRegen;
+  // Counts toward the source mob's summon limit
+  bool as_summon = false;
+};
+
+struct RemoveMobsAction {
+  // One mob by object id, else every live mob of the template
+  uint32_t target = 0;
+  int32_t template_id = 0;
+  MobLeaveType leave = MobLeaveType::kRemove;
+};
+
+struct DamageMobAction {
+  uint32_t target = 0;
+  int64_t amount = 0;
+  uint32_t attacker = 0;
+};
+
+struct DestroyAction {
+  MobLeaveType leave = MobLeaveType::kRemove;
+};
+
 using MobActionBody =
     std::variant<CommandSkillAction, SetMobStatsAction, ResetMobStatsAction,
                  HealMobAction, SetZoneAction, SignalMobAction,
-                 SignalEncounterAction>;
+                 SignalEncounterAction, ApplyUserDiseaseAction, WarpUsersAction,
+                 SpawnMobAction, RemoveMobsAction, DamageMobAction,
+                 DestroyAction>;
 
 // One request of a behavior, applied by its own field after the hook returns
 struct MobAction {
@@ -219,6 +315,8 @@ class MobBehavior {
   virtual MobReviveChoice ChooseRevive(const Mob& self,
                                        MobBehaviorContext& context,
                                        int32_t revive_template_id);
+  virtual void OnAttackHitUser(const Mob& self, MobBehaviorContext& context,
+                               const MobAttackHit& hit);
 
  protected:
   // Constructor only: the slot of (skill, level) in Mob.wz info/skill
@@ -271,6 +369,8 @@ class MobBehaviorContext {
   [[nodiscard]] size_t FindMobs(int32_t template_id,
                                 std::span<uint32_t> out) const;
   [[nodiscard]] std::optional<MobView> GetMob(uint32_t object_id) const;
+  // This mob's live summons, which its summon limit counts
+  [[nodiscard]] size_t CountSummoned() const;
 
   // A forced pending command on this mob, replacing a live one
   bool CommandSkill(uint8_t slot);
@@ -281,6 +381,21 @@ class MobBehaviorContext {
   bool SetZone(int32_t zone);
   bool SignalMob(uint32_t target, int32_t signal, int64_t value);
   bool SignalEncounter(int32_t signal, int64_t value);
+  // Field::ApplyMobDisease for each selected user, prop and resist rolled
+  bool ApplyUserDisease(const MobUserSelector& users, int32_t skill,
+                        int32_t level);
+  // Run by the field's manager after the entry point returns
+  bool WarpUsers(const MobUserSelector& users, int32_t field_id,
+                 uint8_t portal);
+  // A mob on the floor at or below (x, y), as this mob's summon when asked
+  bool SpawnMob(int32_t template_id, int32_t x, int32_t y, MobAppearType appear,
+                bool as_summon);
+  // One mob by object id, or every mob of a template. No reward, no revive
+  bool RemoveMobs(uint32_t target, int32_t template_id, MobLeaveType leave);
+  // Field::DamageMob on another mob, credited to the attacker
+  bool DamageMob(uint32_t target, int64_t amount, uint32_t attacker);
+  // Removes this mob. No reward, no revive
+  bool Destroy(MobLeaveType leave);
 
  private:
   bool Queue(const MobActionBody& body);
@@ -317,6 +432,20 @@ class MobBehaviorContext {
   return behavior == nullptr
              ? amount
              : behavior->AdjustDamage(mob, context, attacker, amount);
+}
+
+// The WZ default: the attack's Mob.wz disease on the user it hit
+void WzOnAttackHitUser(const Mob& mob, MobBehaviorContext& context,
+                       const MobAttackHit& hit);
+
+inline void OnAttackHitUser(const Mob& mob, MobBehaviorContext& context,
+                            const MobAttackHit& hit) {
+  MobBehavior* behavior = mob.behavior();
+  if (behavior == nullptr) {
+    WzOnAttackHitUser(mob, context, hit);
+  } else {
+    behavior->OnAttackHitUser(mob, context, hit);
+  }
 }
 
 [[nodiscard]] inline MobReviveChoice ChooseRevive(

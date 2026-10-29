@@ -1,6 +1,7 @@
 #include "net/packets/field/field_packet.h"
 
 #include <cstdint>
+#include <string_view>
 
 #include "game/field/quick_move.h"
 #include "net/opcodes.h"
@@ -33,6 +34,45 @@ OutPacket TransferFieldReqIgnored(const TransferFieldReqIgnoredCode code) {
 OutPacket TransferChannelReqIgnored(const TransferChannelReqIgnoredCode code) {
   OutPacket packet(opcode::Server::kTransferChannelReqIgnored);
   packet.Encode1(static_cast<uint8_t>(code));
+  return packet;
+}
+
+OutPacket Clock(const int32_t seconds) {
+  OutPacket packet(opcode::Server::kClock);
+  packet.Encode1(static_cast<uint8_t>(ClockType::kCountdown));
+  packet.Encode4(static_cast<uint32_t>(seconds));
+  return packet;
+}
+
+OutPacket DestroyClock() { return OutPacket(opcode::Server::kDestroyClock); }
+
+OutPacket ZakumTimer(const ClosingNoticeKind kind, const int32_t minutes) {
+  OutPacket packet(opcode::Server::kZakumTimer);
+  packet.Encode1(static_cast<uint8_t>(kind));
+  packet.Encode4(static_cast<uint32_t>(minutes));
+  return packet;
+}
+
+OutPacket HorntailCaveClosureNotice(const ClosingNoticeKind kind,
+                                    const int32_t minutes) {
+  OutPacket packet(opcode::Server::kHorntailCaveClosureNotice);
+  packet.Encode1(static_cast<uint8_t>(kind));
+  packet.Encode4(static_cast<uint32_t>(minutes));
+  return packet;
+}
+
+OutPacket ChatLetClientConnect(const uint32_t character_id) {
+  OutPacket packet(opcode::Server::kChatLetClientConnect);
+  packet.Encode4(character_id);
+  return packet;
+}
+
+OutPacket GroupMessage(const GroupMessageType type, const std::string_view name,
+                       const std::string_view text) {
+  OutPacket packet(opcode::Server::kGroupMessage);
+  packet.Encode1(static_cast<uint8_t>(type));
+  packet.EncodeStr(name);
+  packet.EncodeStr(text);
   return packet;
 }
 

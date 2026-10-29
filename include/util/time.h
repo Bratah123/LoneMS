@@ -1,8 +1,13 @@
 #ifndef LONEMS_UTIL_TIME_H_
 #define LONEMS_UTIL_TIME_H_
 
+#include <charconv>
 #include <chrono>
+#include <cstddef>
 #include <cstdint>
+#include <optional>
+#include <string_view>
+#include <system_error>
 
 namespace lonems::util {
 
@@ -46,6 +51,39 @@ inline constexpr int64_t kFileTimeTicksPerMilli = 10000;
 [[nodiscard]] constexpr int64_t FromFileTime(const int64_t file_time,
                                              const int64_t unset_file_time = 0) {
   return file_time == unset_file_time ? 0 : FileTimeToUnixMillis(file_time);
+}
+
+// A YYYYMMDDHH text of exactly 10 digits as Unix millis, read as UTC
+[[nodiscard]] inline std::optional<int64_t> ParseDateHour(
+    const std::string_view text) {
+  constexpr size_t kDateHourDigits = 10;
+  constexpr int64_t kFieldScale = 100;
+  constexpr int64_t kHoursPerDay = 24;
+  int64_t value = 0;
+  const auto [end, error] =
+      std::from_chars(text.data(), text.data() + text.size(), value);
+  if (text.size() != kDateHourDigits || error != std::errc() ||
+      end != text.data() + text.size()) {
+    return std::nullopt;
+  }
+  const int64_t hour = value % kFieldScale;
+  value /= kFieldScale;
+  const int64_t day = value % kFieldScale;
+  value /= kFieldScale;
+  const int64_t month = value % kFieldScale;
+  const int64_t year = value / kFieldScale;
+  const std::chrono::year_month_day date{
+      std::chrono::year(static_cast<int32_t>(year)),
+      std::chrono::month(static_cast<uint32_t>(month)),
+      std::chrono::day(static_cast<uint32_t>(day))};
+  if (!date.ok() || hour >= kHoursPerDay) {
+    return std::nullopt;
+  }
+  const std::chrono::sys_time<std::chrono::hours> at =
+      std::chrono::sys_days(date) + std::chrono::hours(hour);
+  return std::chrono::duration_cast<std::chrono::milliseconds>(
+             at.time_since_epoch())
+      .count();
 }
 
 }  // namespace lonems::util

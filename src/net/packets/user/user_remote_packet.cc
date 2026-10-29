@@ -3,8 +3,10 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <string_view>
 
 #include "game/combat/combat.h"
+#include "game/guild/guild_mark.h"
 #include "net/opcodes.h"
 #include "net/packet.h"
 
@@ -190,6 +192,32 @@ OutPacket UserSkillCancel(const uint32_t character_id, const int32_t skill_id) {
   OutPacket packet(opcode::Server::kUserSkillCancel);
   packet.Encode4(character_id);
   packet.Encode4(static_cast<uint32_t>(skill_id));
+  return packet;
+}
+
+OutPacket UserHitByCounter(const uint32_t character_id, const int32_t damage) {
+  OutPacket packet(opcode::Server::kUserHitByCounter);
+  packet.Encode4(character_id);
+  packet.Encode4(static_cast<uint32_t>(damage));
+  return packet;
+}
+
+OutPacket UserGuildNameChanged(const uint32_t character_id,
+                               const std::string_view guild_name) {
+  OutPacket packet(opcode::Server::kUserGuildNameChanged);
+  packet.Encode4(character_id);
+  packet.EncodeStr(guild_name);
+  return packet;
+}
+
+OutPacket UserGuildMarkChanged(const uint32_t character_id,
+                               const game::guild::GuildMark& mark) {
+  OutPacket packet(opcode::Server::kUserGuildMarkChanged);
+  packet.Encode4(character_id);
+  packet.Encode2(mark.mark_bg);
+  packet.Encode1(mark.mark_bg_color);
+  packet.Encode2(mark.mark);
+  packet.Encode1(mark.mark_color);
   return packet;
 }
 

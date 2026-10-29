@@ -320,6 +320,8 @@ struct ReqUserLevel {
   int32_t level = 0;
   float next_level = 0.0F;
   int32_t req_amount = 0;
+  // +0x298, the guild SP IsGuildSkillRequirementSatisfaction 0x171A290 needs
+  int32_t req_tier_point = 0;
 };
 
 // SKILLENTRY +0x274, one per finalAttack child, CSkillInfo::LoadFinalAttack
@@ -406,6 +408,8 @@ class SkillEntry {
   }
   // mobCode (SKILLENTRY +612, CSkillInfo::LoadSkill 0xCCF508)
   [[nodiscard]] int32_t mob_code() const { return mob_code_; }
+  // vehicleID (SKILLENTRY +0x9C, CSkillInfo::LoadSkill 0xCCA9F3): the mount
+  [[nodiscard]] int32_t vehicle_id() const { return vehicle_id_; }
   // TargetMob children (SKILLENTRY +0xBB8, a set), sorted
   [[nodiscard]] std::span<const int32_t> target_mobs() const {
     return target_mobs_;
@@ -418,6 +422,8 @@ class SkillEntry {
   }
   // petPassive (LoadSkill 0xCD3F1B): is_set_item_passive_skill_id 0xC78590
   [[nodiscard]] bool pet_passive() const { return pet_passive_; }
+  // info2/ignoreCounter (KMST bIgnoreCounter), is_ignore_counter_skill 0xC6CC50
+  [[nodiscard]] bool ignore_counter() const { return ignore_counter_; }
   [[nodiscard]] bool Has(SkillField field) const {
     return slots_[static_cast<size_t>(field)] != kNoSkillFieldSlot;
   }
@@ -446,10 +452,12 @@ class SkillEntry {
   int32_t fix_level_ = 0;
   int32_t psd_ = 0;
   int32_t mob_code_ = 0;
+  int32_t vehicle_id_ = 0;
   int32_t set_item_reason_ = 0;
   int32_t set_item_parts_count_ = 0;
   uint16_t growth_level_quest_ = 0;
   bool pet_passive_ = false;
+  bool ignore_counter_ = false;
   bool invisible_ = false;
   bool combat_orders_ = false;
   bool disable_ = false;
@@ -534,6 +542,8 @@ struct MobSkillLevelData {
   WzVector lt;
   WzVector rb;
   std::span<const int32_t> summons;
+  // addDam/<n>: 800 level 1 is the percent DamageForMvP adds at CTS 385 n
+  std::span<const int32_t> add_dam;
   WzProperty property;
 
   // interval in seconds, else the misspelled inteval only skill 132 has
@@ -607,6 +617,7 @@ class SkillInfo {
   std::vector<MobSkillEntry> mob_skills_;
   std::vector<MobSkillLevelData> mob_skill_levels_;
   std::vector<int32_t> mob_skill_summons_;
+  std::vector<int32_t> mob_skill_add_dams_;
 };
 
 }  // namespace lonems::wz

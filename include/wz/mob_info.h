@@ -45,6 +45,8 @@ namespace lonems::wz {
   F(invincible_attack, "invincibleAttack")                    \
   F(remove_after, "removeAfter")                              \
   F(fixed_damage, "fixedDamage")                              \
+  F(fixed_damage_r, "fixedDamageR")                           \
+  F(basic_damage, "basicDamage")                              \
   F(explosive_reward, "explosiveReward")                      \
   F(public_reward, "publicReward")                            \
   F(party_bonus_mob, "partyBonusMob")                         \

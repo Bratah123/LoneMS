@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <memory>
 #include <string_view>
 #include <utility>
 
@@ -277,7 +278,7 @@ void MobPool::Spawn(MobGen& gen, const uint32_t gen_index,
       wz::MobInfo::Get().GetMobTemplate(gen.life->id);
   gen.spawned = true;
   gen.alive = Insert(mob::Mob(*mob_template, SpawnOf(*gen.life), gen_index),
-                     appear, users);
+                     appear, users, nullptr);
 }
 
 ObjectId MobPool::SpawnAt(const wz::MobTemplate& mob_template,
@@ -286,16 +287,51 @@ ObjectId MobPool::SpawnAt(const wz::MobTemplate& mob_template,
                           const int32_t appear_option, const UserPool& users) {
   mob::Mob mob(mob_template, spawn, kNoMobGen);
   mob.set_appear_option(appear_option);
-  return Insert(std::move(mob), appear, users);
+  return Insert(std::move(mob), appear, users, nullptr);
+}
+
+ObjectId MobPool::SpawnSummoned(const wz::MobTemplate& mob_template,
+                                const mob::MobSpawn& spawn,
+                                const mob::MobAppearType appear,
+                                const ObjectId summoner, const bool link_hp,
+                                const UserPool& users) {
+  mob::Mob mob(mob_template, spawn, kNoMobGen);
+  mob.set_summoner(summoner, link_hp);
+  return Insert(std::move(mob), appear, users, nullptr);
+}
+
+ObjectId MobPool::SpawnCarried(const wz::MobTemplate& mob_template,
+                               const mob::MobSpawn& spawn,
+                               const ObjectId dead_mob,
+                               std::unique_ptr<mob::MobBehavior> behavior,
+                               const UserPool& users) {
+  mob::Mob mob(mob_template, spawn, kNoMobGen);
+  mob.set_appear_option(static_cast<int32_t>(dead_mob));
+  return Insert(std::move(mob), mob::MobAppearType::kRevived, users,
+                std::move(behavior));
+}
+
+size_t MobPool::CountSummoned(const ObjectId summoner) const {
+  if (summoner == 0) {
+    return 0;
+  }
+  return static_cast<size_t>(
+      std::ranges::count_if(mobs_.objects(), [summoner](const mob::Mob& mob) {
+        return mob.summoner() == summoner && !mob.dead();
+      }));
 }
 
 ObjectId MobPool::Insert(mob::Mob mob, const mob::MobAppearType appear,
-                         const UserPool& users) {
+                         const UserPool& users,
+                         std::unique_ptr<mob::MobBehavior> carried) {
+  mob.StartRemoveTimer(FieldClock::now());
   const ObjectId id = mobs_.Insert(std::move(mob));
   mob::Mob& inserted = *mobs_.Find(id);
   inserted.set_object_id(id);
-  inserted.set_behavior(mob::CreateMobBehavior(inserted.mob_template()));
-  if (inserted.behavior() != nullptr) {
+  inserted.set_behavior(carried != nullptr
+                            ? std::move(carried)
+                            : mob::CreateMobBehavior(inserted.mob_template()));
+  if (inserted.behavior() != nullptr || report_all_spawns_) {
     behavior_events_.push_back(
         MobBehaviorEvent{.type = MobBehaviorEventType::kSpawn, .mob_id = id});
   }

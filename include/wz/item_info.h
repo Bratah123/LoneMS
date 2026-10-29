@@ -635,6 +635,35 @@ using ItemInfoStrings = ItemValues<ItemInfoString, std::string_view>;
 using ItemSpecInts = ItemValues<ItemSpecInt, int32_t>;
 using ItemSpecStrings = ItemValues<ItemSpecString, std::string_view>;
 
+// KMST CItemInfo::EQUIPITEM: the keys IsAbleToEquip 0x98B420 and the set
+// passes read, flat so get_real_equip does no sparse lookup
+struct EquipItem {
+  int32_t item_id = 0;
+  int32_t req_level = 0;
+  int32_t req_str = 0;
+  int32_t req_dex = 0;
+  int32_t req_int = 0;
+  int32_t req_luk = 0;
+  int32_t req_pop = 0;
+  int32_t req_job = 0;
+  int32_t req_job2 = 0;
+  int32_t req_spec_job = 0;
+  int32_t req_race = 0;
+  int32_t durability = 0;
+  int32_t grade = 0;
+  int32_t android_key = 0;
+  int32_t set_item_id = 0;
+  int32_t joker_to_set_item = 0;
+  int32_t no_potential_fieldtype = 0;
+  bool cash = false;
+  bool has_no_potential_fieldtype = false;
+};
+
+class ItemTemplate;
+
+// The EquipItem of any template, read from its sparse values
+[[nodiscard]] EquipItem MakeEquipItem(const ItemTemplate& item);
+
 class ItemTemplate {
  public:
   [[nodiscard]] int32_t item_id() const { return item_id_; }
@@ -693,6 +722,8 @@ class ItemTemplate {
   friend class ItemInfo;
 
   int32_t item_id_ = 0;
+  // Index into ItemInfo's EquipItem table, past its end for a non-equip
+  uint32_t equip_index_ = UINT32_MAX;
   std::string_view category_;
   WzProperty property_;
   ItemInfoInts info_ints_;
@@ -914,6 +945,37 @@ struct PetEquipSuit {
   int32_t pet_index = 0;
 };
 
+// The DamageByEquipUpgrade groups kept. Etc.wz has 9
+inline constexpr size_t kMaxDamageByEquipUpgradeGroups = 32;
+
+// The attack or defend block of a group (sub_975B10). sub_95C9F0 uses type 1
+struct EquipUpgradeFormula {
+  int32_t type = 0;
+  int32_t arg1 = 0;
+  int32_t arg2 = 0;
+  int32_t arg3 = 0;
+  int32_t arg4 = 0;
+};
+
+// Etc.wz/DamageByEquipUpgrade.img/<name>: the damage its mobs take and deal
+struct DamageByEquipUpgrade {
+  std::string_view name;
+  EquipUpgradeFormula attack;
+  EquipUpgradeFormula defend;
+};
+
+// One equip a group lists (sub_975B10 equip/<n>), once per listing
+struct EquipUpgradeItem {
+  int32_t item_id = 0;
+  uint8_t group = 0;
+};
+
+// One mob a group lists (sub_975B10 monster/<n>)
+struct EquipUpgradeMob {
+  int32_t mob_id = 0;
+  uint8_t group = 0;
+};
+
 // Every item and equip: Item.wz/<folder>/<bundle>.img/<id>, Item.wz/Pet/<id>
 // .img and Character.wz/<folder>/<id>.img. Strings view the mapped caches
 class ItemInfo {
@@ -931,6 +993,14 @@ class ItemInfo {
 
   [[nodiscard]] const ItemTemplate* GetItem(int32_t item_id) const;
   [[nodiscard]] std::span<const ItemTemplate> items() const { return items_; }
+  // The EquipItem of an equip (id / 1000000 == 1), nullptr for anything else
+  [[nodiscard]] const EquipItem* GetEquipItem(const ItemTemplate& item) const {
+    if (item.equip_index_ >= equip_items_.size()) {
+      return nullptr;
+    }
+    const EquipItem& equip = equip_items_[item.equip_index_];
+    return equip.item_id == item.item_id_ ? &equip : nullptr;
+  }
   [[nodiscard]] const SetItemInfo* GetSetItemInfo(int32_t set_item_id) const;
   [[nodiscard]] std::span<const SetItemInfo> set_items() const {
     return set_items_;
@@ -950,16 +1020,28 @@ class ItemInfo {
   // CItemInfo::EQUIPITEM::IsItemSuitedForPet 0x5B2C90
   [[nodiscard]] bool IsItemSuitedForPet(int32_t equip_item_id,
                                         int32_t pet_item_id) const;
+  [[nodiscard]] std::span<const DamageByEquipUpgrade> damage_by_equip_upgrades()
+      const {
+    return damage_by_equip_upgrades_;
+  }
+  // sub_950070: the DamageByEquipUpgrade group whose monster list has the mob
+  [[nodiscard]] std::optional<uint8_t> FindDamageByEquipUpgrade(
+      int32_t mob_id) const;
+  // sub_166DBF0: the groups whose equip list has the item
+  [[nodiscard]] std::span<const EquipUpgradeItem> GetEquipUpgradeItems(
+      int32_t item_id) const;
 
  private:
   ItemInfo() = default;
 
   void LoadSetItemInfo(WzProperty set_item_info_img);
   void LoadEquipAdditions();
+  void LoadDamageByEquipUpgrade(WzProperty damage_by_equip_upgrade_img);
 
   class Builder;
 
   std::vector<ItemTemplate> items_;
+  std::vector<EquipItem> equip_items_;
   std::vector<ItemValue<ItemInfoInt, int32_t>> info_ints_;
   std::vector<ItemValue<ItemInfoDouble, double>> info_doubles_;
   std::vector<ItemValue<ItemInfoString, std::string_view>> info_strings_;
@@ -978,6 +1060,11 @@ class ItemInfo {
   std::vector<int32_t> addition_jobs_;
   std::vector<VariableStat> variable_stats_;
   std::vector<PetEquipSuit> pet_equip_suits_;
+  std::vector<DamageByEquipUpgrade> damage_by_equip_upgrades_;
+  // Sorted by item id, then by group
+  std::vector<EquipUpgradeItem> equip_upgrade_items_;
+  // Sorted by mob id
+  std::vector<EquipUpgradeMob> equip_upgrade_mobs_;
 };
 
 }  // namespace lonems::wz

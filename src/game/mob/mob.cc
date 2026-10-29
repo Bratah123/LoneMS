@@ -9,6 +9,7 @@
 #include <limits>
 #include <memory>
 #include <span>
+#include <string_view>
 #include <utility>
 
 #include "game/combat/calc_damage_pvm.h"
@@ -51,6 +52,26 @@ constexpr int32_t kControlPriorityYDivisor = 3;
 // CMob::ApplyControl 0xAB69E0 adds 100 while the user's action is 18 or 19
 constexpr int32_t kControlPriorityDeadPenalty = 100;
 
+// MobStat::DecodeTemporary 0xD29020 Burned count into MobStat +692, no list
+constexpr uint8_t kNoBurnedInfo = 0;
+// MobStat::DecodeTemporary 0xD29020 LinkTeam str, no team
+constexpr std::string_view kNoLinkTeam;
+
+void EncodeTrailerValue(net::OutPacket& packet, const layout::Width width,
+                        const int32_t value) {
+  switch (width) {
+    case layout::Width::kU8:
+      packet.Encode1(static_cast<uint8_t>(value));
+      return;
+    case layout::Width::kU16:
+      packet.Encode2(static_cast<uint16_t>(value));
+      return;
+    case layout::Width::kU32:
+      packet.Encode4(static_cast<uint32_t>(value));
+      return;
+  }
+}
+
 }  // namespace
 
 Mob::Mob(const wz::MobTemplate& mob_template, const MobSpawn& spawn,
@@ -81,9 +102,31 @@ void Mob::set_behavior(std::unique_ptr<MobBehavior> behavior) {
   behavior_ = std::move(behavior);
 }
 
+std::unique_ptr<MobBehavior> Mob::TakeBehavior() {
+  return std::move(behavior_);
+}
+
+void Mob::set_summoner(const uint32_t summoner, const bool link_hp) {
+  summoner_ = summoner;
+  link_hp_target_ = link_hp ? summoner : 0;
+}
+
+void Mob::StartRemoveTimer(const MobStatClock::time_point spawned) {
+  if (const int32_t seconds = template_->remove_after(); seconds > 0) {
+    remove_at_ = spawned + std::chrono::seconds(seconds);
+    remove_leave_ = MobLeaveType::kDie;
+  }
+  if (const int32_t seconds = template_->self_destruction_remove_after();
+      template_->has_self_destruction() && seconds > 0 &&
+      spawned + std::chrono::seconds(seconds) < remove_at_) {
+    remove_at_ = spawned + std::chrono::seconds(seconds);
+    remove_leave_ = MobLeaveType::kSelfDestruct;
+  }
+}
+
 MobStatClock::time_point Mob::next_deadline() const {
   MobStatClock::time_point deadline =
-      std::min(next_mp_regen_, skill_state_.pending_deadline());
+      std::min({next_mp_regen_, skill_state_.pending_deadline(), remove_at_});
   for (const MobTemporaryStatEntry& entry : temporary_stats()) {
     deadline = std::min(deadline, entry.expire);
   }
@@ -231,7 +274,7 @@ void Mob::EncodeTemporary(net::OutPacket& packet) const {
 void Mob::EncodeTemporary(net::OutPacket& packet, const MobStatFlags& flags,
                           const MobStatClock::time_point now) const {
   flags.Encode(packet);
-  for (size_t bit = 0; bit < static_cast<size_t>(kFirstTrailerOnlyMobStat);
+  for (size_t bit = 0; bit < static_cast<size_t>(layout::kFirstTrailerOnly);
        ++bit) {
     const auto stat = static_cast<MobStatFlag>(bit);
     if (!flags.Test(stat)) {
@@ -250,11 +293,48 @@ void Mob::EncodeTemporary(net::OutPacket& packet, const MobStatFlags& flags,
         std::clamp<int64_t>(remain / kMobStatTimeUnitMillis, 0,
                             std::numeric_limits<int16_t>::max())));
   }
+  constexpr std::array<int32_t, layout::kMaxMobStatExtras> kNoExtra{};
+  for (const layout::TrailerStep& step : layout::kTrailerSteps) {
+    const bool has_stat = flags.Test(step.stat);
+    if (!has_stat && !flags.Test(step.also)) {
+      continue;
+    }
+    const MobTemporaryStatEntry* entry =
+        GetTemporaryStat(has_stat ? step.stat : step.also);
+    const std::span<const int32_t> extra =
+        std::span(entry != nullptr ? entry->extra : kNoExtra).first(step.count);
+    switch (step.kind) {
+      case layout::TrailerKind::kExtras:
+        for (size_t index = 0; index < extra.size(); ++index) {
+          EncodeTrailerValue(packet, step.widths[index], extra[index]);
+        }
+        break;
+      case layout::TrailerKind::kCounter:
+        packet.Encode4(static_cast<uint32_t>(counter_prob_));
+        packet.Encode4(static_cast<uint32_t>(aggro_rank_));
+        break;
+      case layout::TrailerKind::kFlaggedExtras: {
+        const bool set = std::ranges::any_of(
+            extra, [](const int32_t value) { return value != 0; });
+        packet.Encode1(set ? 1 : 0);
+        for (size_t index = 0; set && index < extra.size(); ++index) {
+          EncodeTrailerValue(packet, step.widths[index], extra[index]);
+        }
+        break;
+      }
+      case layout::TrailerKind::kBurned:
+        packet.Encode1(kNoBurnedInfo);
+        break;
+      case layout::TrailerKind::kString:
+        packet.EncodeStr(kNoLinkTeam);
+        break;
+    }
+  }
 }
 
 bool IsSupportedMobTemporaryStat(const MobStatFlag stat) {
-  return stat < kFirstTrailerOnlyMobStat &&
-         !std::ranges::contains(kMobStatsWithTrailer, stat);
+  return static_cast<size_t>(stat) < kMobStatFlagCount &&
+         !std::ranges::contains(layout::kUnsupported, stat);
 }
 
 bool HasMovementAffectingMobStat(const MobStatFlags& flags) {
@@ -276,7 +356,7 @@ MobStatFlags Mob::SetTemporaryStat(
   MobStatFlags changed;
   for (const MobTemporaryStatEntry& entry : entries) {
     if (!IsSupportedMobTemporaryStat(entry.stat)) {
-      util::LogWarn("[Mob] stat {} has no plain MobStat block",
+      util::LogWarn("[Mob] the server does not write stat {}'s trailer",
                     static_cast<int>(entry.stat));
       continue;
     }
@@ -356,8 +436,7 @@ const wz::MobDamageModification* FindDamageModification(
 
 bool IsInMobZone(const Mob& mob, const int32_t x, const int32_t y) {
   const int32_t zone = mob.current_zone_data_type();
-  const std::span<const wz::MobZoneRect> zones =
-      mob.mob_template().mob_zones();
+  const std::span<const wz::MobZoneRect> zones = mob.mob_template().mob_zones();
   if (zone <= 0 || static_cast<size_t>(zone) > zones.size()) {
     return false;
   }

@@ -21,6 +21,7 @@ struct PassiveSkillData;
 
 namespace lonems::wz {
 class MobTemplate;
+class SkillEntry;
 }  // namespace lonems::wz
 
 namespace lonems::game::combat {
@@ -77,7 +78,12 @@ struct MobHitBuffs {
   int32_t pain_mark_increase = 0;
   int32_t cross_over_chain_x0 = 0;
   int32_t spirit_link = 0;
-  int32_t bmage_death = 0;
+  // CTS 385 n, the index into mob skill 800's addDam list
+  int32_t add_dam_stack = 0;
+  // Mob skill 800 level 1 addDam[add_dam_stack], the percent DamageForMvP adds
+  int32_t add_dam_rate = 0;
+  // CTS 385 n past the addDam list, which the client reads out of bounds
+  bool add_dam_out_of_range = false;
   // The two-state RideVehicle id (SecondaryStat +0x391C object +12)
   int32_t riding_vehicle_id = 0;
 };
@@ -96,10 +102,11 @@ struct MobHitMob {
   int32_t acc_n = 0;
   int32_t power_up_n = 0;
   int32_t magic_up_n = 0;
-  // MobStat +0x430, +0x444 and +0x448, with no writer found yet
+  // MobStat +0x430, with no writer found yet
   int32_t unknown_1072 = 0;
-  int32_t unknown_1092 = 0;
-  int32_t unknown_1096 = 0;
+  // MobStat +0x444 / +0x448: AddBuffStat extra 0 / 1, added to PAD / MAD
+  int32_t add_buff_pad = 0;
+  int32_t add_buff_mad = 0;
   // ForcedMobStat +16 / +20 replace the attack's PAD / MAD when set
   bool forced = false;
   int32_t forced_pad = 0;
@@ -196,7 +203,7 @@ struct MobDamage {
   int32_t damage = 0;
   // GetMesoGuardReduce while MesoGuard is set, else 0
   int32_t meso_guard_reduce = 0;
-  // BMageDeath has a mob skill 800 table that is not traced
+  // CTS 385 n outside mob skill 800's addDam list
   bool unsupported = false;
 };
 
@@ -223,6 +230,66 @@ struct MobDamage {
     const stat::SecondaryStat& secondary, const stat::PassiveSkillData& psd,
     const stat::TemporaryStats& temporary, const CalcDamageSkillSource& skills,
     int32_t reincarnation, int32_t star_force_class);
+
+// The counter type each GetCounterDamageForClient caller passes
+enum class CounterAttackType : int32_t {
+  kMelee = 0,
+  kShoot = 1,
+  kMagic = 2,
+  // CUserLocal::TryDoingBodyAttack 0x151B580
+  kBody = 3,
+};
+
+// The three flags the attack senders pass GetCounterDamageForClient
+struct CounterIgnoreFlags {
+  bool physical = false;
+  bool magic = false;
+  bool all = false;
+};
+
+// The MobStat members GetCounterDamage 0xD08860 reads (+432 to +468)
+struct CounterMob {
+  int32_t pcounter_n = 0;
+  int32_t pcounter_reason = 0;
+  int32_t pcounter_w = 0;
+  // PCounter t has passed, which turns a 145 level 18 / 19 counter off
+  bool pcounter_expired = false;
+  int32_t mcounter_n = 0;
+  int32_t mcounter_w = 0;
+  int32_t counter_prob = 0;
+  int32_t aggro_rank = 0;
+};
+
+// The attack values the senders pass for each target (TryDoingMeleeAttack)
+struct CounterAttack {
+  CounterAttackType type = CounterAttackType::kMelee;
+  // get_update_time before the damage loop, which seeds the spread
+  uint32_t update_time = 0;
+  int32_t mob_count = 0;
+  int32_t line_count = 0;
+  int32_t skill_id = 0;
+  int32_t action = 0;
+  CounterIgnoreFlags ignore;
+};
+
+// CalcDamage::GetCounterDamageForClient 0xD0AEF0, nullopt for a rolled prob
+[[nodiscard]] std::optional<int32_t> GetCounterDamage(
+    const CounterMob& mob, const CounterAttack& attack);
+
+// is_ignore_pcounter_skill 0xCE0B60
+[[nodiscard]] bool IsIgnorePCounterSkill(int32_t skill_id,
+                                         const CalcDamageSkillSource& skills);
+
+// The ignore flags TryDoingMeleeAttack 0x14DE890 and its peers build
+[[nodiscard]] CounterIgnoreFlags GetCounterIgnoreFlags(
+    CounterAttackType type, int32_t skill_id, const wz::SkillEntry* entry,
+    const stat::TemporaryStats& temporary, const CalcDamageSkillSource& skills,
+    bool clone);
+
+// The BlessOfDarkness cut the senders take off a counter above 0
+[[nodiscard]] int32_t ReduceCounterByBlessOfDarkness(
+    int32_t counter, const stat::TemporaryStats& temporary,
+    const CalcDamageSkillSource& skills);
 
 }  // namespace lonems::game::combat
 

@@ -168,6 +168,16 @@ LONEMS_SCRIPT_METHOD(Instance, warpAll,
   return ScriptArgs::Return();
 }
 
+// Starts the encounter registered for the entry field, once per instance
+LONEMS_SCRIPT_METHOD(Instance, startEncounter, "(self) -> boolean") {
+  return args.Return(Resolve(self, args).StartEncounter(FieldClock::now()) ==
+                     game::field::EncounterStartResult::kStarted);
+}
+
+LONEMS_SCRIPT_PROPERTY(Instance, encounterRunning, "boolean") {
+  return args.Return(Resolve(self, args).running_encounter() != nullptr);
+}
+
 LONEMS_SCRIPT_METHOD(Instance, finish, "(self) -> ()") {
   Resolve(self, args).Finish(game::field::FieldInstanceEndReason::kFinished);
   return ScriptArgs::Return();

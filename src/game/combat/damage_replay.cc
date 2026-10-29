@@ -46,6 +46,8 @@ using skill::SkillId;
 constexpr int32_t kSoulDungeonFieldType = 96;
 // TryDoingMeleeAttack 0x14E54F9: nAttackDistance when it computes none
 constexpr int32_t kNoAttackDistance = -1;
+// The attack target byte carries CMob +2124 in its low seven bits
+constexpr uint8_t kCalcDamageStatIndexMask = 0x7F;
 // is_admin_job 0x6A0380: get_job_category 9
 constexpr int32_t kAdminJobCategory = 9;
 // sub_D43920: jobs 61 to 63 attack as bInvincible too
@@ -66,23 +68,6 @@ bool IsInvincibleAttacker(const int32_t job) {
 
 bool HasLearned(const CalcDamageSkillSource& skills, const SkillId id) {
   return skills.GetSkill(skill::SkillIdValue(id)).learned();
-}
-
-// The live inputs the server does not hold for this attack, kExact for none
-CalcDamageSupport GetLiveInputSupport(const stat::BasicStat& basic,
-                                      const CalcDamageSkillSource& skills) {
-  const int32_t job = basic.job;
-  if (basic.item_addition) {
-    return CalcDamageSupport::kItemAddition;
-  }
-  // CheckDragonFury 0x16D5BB0 keeps 0 while 22160000 is unlearned
-  if (character::IsEvanJob(job) &&
-      HasLearned(skills, skill::kDragonFurySkill) &&
-      !skill::HasSkillEvent(skill::SkillIdValue(skill::kDragonFurySkill),
-                            skill::SkillEvent::kStatChanged)) {
-    return CalcDamageSupport::kDragonFury;
-  }
-  return CalcDamageSupport::kExact;
 }
 
 // sub_D2ADA0 calls GetPDD with no shield, reincarnation or MDD to PDD term
@@ -157,24 +142,6 @@ int32_t GetIncPad(const stat::TemporaryStats& temporary) {
   return ignite > 0 ? inc + ignite : inc;
 }
 
-// The GetACC / GetPAD / GetMAD totals PDamageForPvM 0xD2F180 reads
-void FillAttackTotals(CalcDamageUser& user,
-                      const character::CharacterData& character,
-                      const stat::BasicStat& basic,
-                      const stat::SecondaryStat& secondary,
-                      const stat::TemporaryStats& temporary,
-                      const int32_t bullet_id, const bool shield_equipped,
-                      const int32_t dragon_fury) {
-  user.total_acc = secondary.GetAcc(character, temporary, user.psd.acc_r,
-                                    user.psd.acc_x, stat::CalcBasePacc(basic));
-  user.total_pad = secondary.GetPad(
-      character, temporary, bullet_id, user.psd.pad_x, user.psd.pad_r,
-      user.psd.lv2pad, GetIncPad(temporary), shield_equipped);
-  user.total_mad =
-      secondary.GetMad(character, temporary, user.psd.mad_x, user.psd.mad_r,
-                       user.psd.lv2mad, dragon_fury);
-}
-
 int32_t BulletPad(const character::CharacterData& character,
                   const AttackRequest& request) {
   const int32_t bullet_id = GetBulletItemId(character, request);
@@ -183,20 +150,6 @@ int32_t BulletPad(const character::CharacterData& character,
   }
   const wz::ItemTemplate* bullet = wz::ItemInfo::Get().GetItem(bullet_id);
   return bullet == nullptr ? 0 : bullet->inc_pad();
-}
-
-// The MDamageInput the server holds. No packet sets the rest, so it is 0
-MDamageInput MakeMDamageInput(const character::CharacterData& character,
-                              const stat::PassiveSkillData& psd,
-                              const int32_t skill_id) {
-  MDamageInput magic;
-  magic.weapon_item_id = EquippedItemId(character, item::BodyPart::kWeapon);
-  magic.stolen_skill = skill::GetStealSkillBySkill(character, skill_id) != 0;
-  magic.target_plus = psd.target_plus;
-  if (const stat::AdditionPsd* addition = psd.FindAdditionPsd(skill_id)) {
-    magic.target_plus += addition->target_plus;
-  }
-  return magic;
 }
 
 // The attack as the sender passes it for one packet target
@@ -214,28 +167,9 @@ void RunPvM(const AttackReplayInput& input, const CalcDamageAttack& attack,
             const CalcDamageRandoms& randoms, const ReplayTarget& target,
             CalcDamageLines& out) {
   out = {};
-  CalcDamageMob mob = target.mob;
-  // PDamageForPvM 0xD3354B reads BasicStat +204 through sub_D08080
-  if (input.basic != nullptr) {
-    mob.set_item_damage_r = input.basic->GetSetItemMobDamR(mob.template_id);
-  }
-  MDamageInput extra = input.magic_input;
-  extra.mob_id = mob.template_id;
-  extra.mob_zone = target.mob_zone;
-  extra.in_mob_zone_state = target.in_mob_zone_state;
-  // PDamageForPvM compares sub_D08120 with dwMobID, the target's object id
-  extra.guided_bullet = target.guided_bullet;
-  extra.guided_bullet_mob_id = extra.mob_id;
-  if (const wz::MobTemplate* mob_template =
-          wz::MobInfo::Get().GetMobTemplate(mob.template_id);
-      mob_template != nullptr) {
-    extra.mob.mob_job_category = mob_template->mob_job_category();
-    extra.mob.category = GetMobCategory(*mob_template);
-    extra.mob.hp_tag_color = mob_template->hp_tag_color();
-  }
-  extra.mob.has_mob_zone = target.has_mob_zone;
-  extra.mob.mob_zone_in_rate = target.mob_zone_in_rate;
-  extra.mob.mob_zone_out_rate = target.mob_zone_out_rate;
+  CalcDamageMob mob;
+  MDamageInput extra;
+  MakeReplayTargetInputs(target, input.magic_input, input.basic, mob, extra);
   // The shoot M call pushes bBoss 0 whatever the mob
   if (input.site == CalcDamageCallSite::kShootMagic) {
     mob.boss = false;
@@ -298,10 +232,11 @@ std::string FormatLines(const AttackRequest& request,
   return text;
 }
 
-// One log line per interval. The skipped ones are counted
-bool TakeLog(ReplayLogLimit& limit,
-             const std::chrono::steady_clock::time_point now,
-             uint32_t& suppressed) {
+}  // namespace
+
+bool TakeReplayLog(ReplayLogLimit& limit,
+                   const std::chrono::steady_clock::time_point now,
+                   uint32_t& suppressed) {
   if (limit.last.time_since_epoch().count() != 0 &&
       now - limit.last < constants::kDamageReplayLogInterval) {
     ++limit.suppressed;
@@ -313,7 +248,89 @@ bool TakeLog(ReplayLogLimit& limit,
   return true;
 }
 
-}  // namespace
+CalcDamageSupport GetLiveInputSupport(const stat::BasicStat& basic,
+                                      const stat::PassiveSkillData& psd,
+                                      const CalcDamageSkillSource& skills) {
+  const int32_t job = basic.job;
+  if (basic.item_addition) {
+    return CalcDamageSupport::kItemAddition;
+  }
+  // The PSD took mode 0, which the client may have left with a mode skill
+  if (psd.beast_tamer_mode_gated) {
+    return CalcDamageSupport::kBeastTamerMode;
+  }
+  // CheckDragonFury 0x16D5BB0 keeps 0 while 22160000 is unlearned
+  if (character::IsEvanJob(job) &&
+      HasLearned(skills, skill::kDragonFurySkill) &&
+      !skill::HasSkillEvent(skill::SkillIdValue(skill::kDragonFurySkill),
+                            skill::SkillEvent::kStatChanged)) {
+    return CalcDamageSupport::kDragonFury;
+  }
+  return CalcDamageSupport::kExact;
+}
+
+EquippedWeapon GetEquippedWeapon(const character::CharacterData& character) {
+  EquippedWeapon equipped;
+  equipped.weapon_id = EquippedItemId(character, item::BodyPart::kWeapon);
+  equipped.shield_id = EquippedItemId(character, item::BodyPart::kShield);
+  equipped.weapon_type = WeaponTypeOf(equipped.weapon_id);
+  equipped.dual_dagger =
+      IsEquippedDualDagger(equipped.weapon_id, equipped.shield_id);
+  equipped.shield_equipped = IsShieldEquipped(equipped.shield_id);
+  return equipped;
+}
+
+void FillAttackTotals(CalcDamageUser& user,
+                      const character::CharacterData& character,
+                      const stat::BasicStat& basic,
+                      const stat::SecondaryStat& secondary,
+                      const stat::TemporaryStats& temporary,
+                      const int32_t bullet_id, const bool shield_equipped,
+                      const int32_t dragon_fury) {
+  user.total_acc = secondary.GetAcc(character, temporary, user.psd.acc_r,
+                                    user.psd.acc_x, stat::CalcBasePacc(basic));
+  user.total_pad = secondary.GetPad(
+      character, temporary, bullet_id, user.psd.pad_x, user.psd.pad_r,
+      user.psd.lv2pad, GetIncPad(temporary), shield_equipped);
+  user.total_mad =
+      secondary.GetMad(character, temporary, user.psd.mad_x, user.psd.mad_r,
+                       user.psd.lv2mad, dragon_fury);
+}
+
+void FillStatToDamage(CalcDamageUser& user,
+                      const character::CharacterData& character,
+                      const stat::BasicStat& basic,
+                      const stat::SecondaryStat& secondary,
+                      const stat::TemporaryStats& temporary) {
+  const PsdDamageParam& param = user.psd;
+  if (param.acc2dam != 0) {
+    user.stat_to_damage_acc = stat::GetTotalAccuracyForStatToDamage(
+        secondary, character, temporary, param.acc_r, param.acc_x,
+        stat::CalcBasePacc(basic), stat::CalcBaseMacc(basic));
+  }
+  if (param.pdd2dam != 0) {
+    user.basic_pdd = secondary.GetBasicPdd(stat::CalcBasePdd(basic), character,
+                                           temporary, param.pdd_r, param.pdd_x);
+  }
+  if (param.mdd2dam != 0) {
+    user.basic_mdd = secondary.GetBasicMdd(stat::CalcBaseMdd(basic), character,
+                                           temporary, param.mdd_r, param.mdd_x);
+  }
+  user.stat_to_damage_known = true;
+}
+
+MDamageInput MakeMDamageInput(const character::CharacterData& character,
+                              const stat::PassiveSkillData& psd,
+                              const int32_t skill_id) {
+  MDamageInput magic;
+  magic.weapon_item_id = EquippedItemId(character, item::BodyPart::kWeapon);
+  magic.stolen_skill = skill::GetStealSkillBySkill(character, skill_id) != 0;
+  magic.target_plus = psd.target_plus;
+  if (const stat::AdditionPsd* addition = psd.FindAdditionPsd(skill_id)) {
+    magic.target_plus += addition->target_plus;
+  }
+  return magic;
+}
 
 CalcDamageUser MakeCalcDamageUser(const character::CharacterData& character,
                                   const stat::BasicStat& basic,
@@ -457,7 +474,7 @@ AttackReplayInput MakeAttackReplayInput(
       .skill = MakeCalcDamageSkill(skill, request.skill_level),
       .attack = attack,
       .magic_input = MakeMDamageInput(character, psd, request.skill_id),
-      .support = GetLiveInputSupport(basic, skills),
+      .support = GetLiveInputSupport(basic, psd, skills),
   };
   input.basic = &basic;
   if (session.additional != nullptr) {
@@ -477,23 +494,7 @@ AttackReplayInput MakeAttackReplayInput(
     input.user.total_pdd = GetTotalPdd(character, basic, secondary, psd,
                                        temporary, request.skill_id);
   }
-  const PsdDamageParam& param = input.user.psd;
-  if (param.acc2dam != 0) {
-    input.user.stat_to_damage_acc = stat::GetTotalAccuracyForStatToDamage(
-        secondary, character, temporary, param.acc_r, param.acc_x,
-        stat::CalcBasePacc(basic), stat::CalcBaseMacc(basic));
-  }
-  if (param.pdd2dam != 0) {
-    input.user.basic_pdd =
-        secondary.GetBasicPdd(stat::CalcBasePdd(basic), character, temporary,
-                              param.pdd_r, param.pdd_x);
-  }
-  if (param.mdd2dam != 0) {
-    input.user.basic_mdd =
-        secondary.GetBasicMdd(stat::CalcBaseMdd(basic), character, temporary,
-                              param.mdd_r, param.mdd_x);
-  }
-  input.user.stat_to_damage_known = true;
+  FillStatToDamage(input.user, character, basic, secondary, temporary);
   input.attack.next_attack_critical = session.next_attack_critical;
   if (session.skill_values != nullptr) {
     input.attack.dragon_fury = skill::GetDragonFury(*session.skill_values);
@@ -570,6 +571,7 @@ CalcDamageMob MakeLiveCalcDamageMob(
     const mob::Mob& mob, const std::span<CalcDamageMobStatus> storage) {
   CalcDamageMob live = MakeCalcDamageMob(
       mob.mob_template(), mob.client_max_hp(), mob.has_temporary_stat());
+  live.mob_id = static_cast<int32_t>(mob.object_id());
   live.boss = mob.IsBossMob();
   live.total_dot_count = mob.total_dot_count();
   live.hp_percent = mob.hp_percent();
@@ -618,7 +620,40 @@ void FillReplayTarget(ReplayTarget& target, const size_t index,
         rule->type == wz::MobDamageModificationType::kFixed;
     target.mob.job_fixed_damage_value = rule->value;
   }
+  const mob::MobTemporaryStatEntry* speed =
+      mob.GetTemporaryStat(mob::MobStatFlag::kSpeed);
+  target.freeze_count =
+      speed == nullptr ? 0 : speed->extra[mob::kIceCountExtra];
+  target.calc_damage_stat_index = mob.calc_damage_stat_index();
   target.support = CalcDamageSupport::kExact;
+}
+
+void MakeReplayTargetInputs(const ReplayTarget& target,
+                            const MDamageInput& base,
+                            const stat::BasicStat* basic, CalcDamageMob& mob,
+                            MDamageInput& extra) {
+  mob = target.mob;
+  // PDamageForPvM 0xD3354B reads BasicStat +204 through sub_D08080
+  if (basic != nullptr) {
+    mob.set_item_damage_r = basic->GetSetItemMobDamR(mob.template_id);
+  }
+  extra = base;
+  extra.mob_zone = target.mob_zone;
+  extra.in_mob_zone_state = target.in_mob_zone_state;
+  // PDamageForPvM compares sub_D08120 with dwMobID, the target's object id
+  extra.guided_bullet = target.guided_bullet;
+  extra.guided_bullet_mob_id = mob.mob_id;
+  if (const wz::MobTemplate* mob_template =
+          wz::MobInfo::Get().GetMobTemplate(mob.template_id);
+      mob_template != nullptr) {
+    extra.mob.mob_job_category = mob_template->mob_job_category();
+    extra.mob.category = GetMobCategory(*mob_template);
+    extra.mob.hp_tag_color = mob_template->hp_tag_color();
+  }
+  extra.mob.has_mob_zone = target.has_mob_zone;
+  extra.mob.mob_zone_in_rate = target.mob_zone_in_rate;
+  extra.mob.mob_zone_out_rate = target.mob_zone_out_rate;
+  extra.mob.freeze_count = target.freeze_count;
 }
 
 std::optional<int32_t> GetAttackDistance(const AttackReplayInput& input,
@@ -653,17 +688,20 @@ CalcDamageSupport GetReplaySupport(const AttackReplayInput& input,
   if (!GetAttackDistance(input, target.index)) {
     return CalcDamageSupport::kAttackDistance;
   }
-  // MobStat +168, the ice count MDamageForPvM reads for these jobs
-  const int32_t job = input.user.job;
-  if (input.magic &&
-      job >= character::JobId(character::Job::kWizardThunderCold) &&
-      job <= character::JobId(character::Job::kArchmageThunderCold) &&
-      target.mob.FindStatus(mob::MobStatFlag::kSpeed) != nullptr) {
-    return CalcDamageSupport::kIceCount;
+  // The client read the statuses of the last LP 768 / 769 it had handled
+  if (target.index < input.request->target_count &&
+      !IsMobStatInStep(
+          input.request->targets[target.index].calc_damage_stat_index,
+          target)) {
+    return CalcDamageSupport::kMobStatOutOfStep;
   }
   return GetCalcDamageSupport(*input.skills, input.request->type, input.user,
                               input.skill, target.mob,
                               TargetAttack(input, target.index));
+}
+
+bool IsMobStatInStep(const uint8_t sent, const ReplayTarget& target) {
+  return sent == (target.calc_damage_stat_index & kCalcDamageStatIndexMask);
 }
 
 void ReplayTargetLines(const AttackReplayInput& input,
@@ -1088,7 +1126,7 @@ void DamageReplay::LogNotReplayed(
     const CalcDamageSupport support,
     const std::chrono::steady_clock::time_point now) {
   uint32_t suppressed = 0;
-  if (!TakeLog(support_log_, now, suppressed)) {
+  if (!TakeReplayLog(support_log_, now, suppressed)) {
     return;
   }
   util::LogDebug(
@@ -1125,12 +1163,14 @@ MobHitInput MakeMobHitInput(
                     .character_name = character.character_stat().character_name,
                     .hit = &hit,
                     .mob_template = nullptr,
-                    .user = {}};
+                    .user = {},
+                    .mob = {}};
   if (!hit.by_mob()) {
     return input;
   }
   input.mob_template = wz::MobInfo::Get().GetMobTemplate(hit.template_id);
   if (input.mob_template != nullptr) {
+    input.mob = MakeMobHitMob(*input.mob_template);
     // CWvsContext +28760, the PDD rate GetPDD adds
     const int32_t reincarnation_pdd_r =
         skill_values == nullptr ? 0
@@ -1148,6 +1188,59 @@ MobHitMob MakeMobHitMob(const wz::MobTemplate& mob) {
   hit.mad = mob.ma_damage();
   hit.acc = mob.acc();
   return hit;
+}
+
+MobHitMob MakeMobHitMob(const mob::Mob& mob) {
+  MobHitMob hit = MakeMobHitMob(mob.mob_template());
+  using mob::MobStatFlag;
+  if (const mob::MobTemporaryStatEntry* pad =
+          mob.GetTemporaryStat(MobStatFlag::kPAD)) {
+    hit.pad_n = pad->value;
+    hit.pad_reason = pad->reason;
+  }
+  if (const mob::MobTemporaryStatEntry* mad =
+          mob.GetTemporaryStat(MobStatFlag::kMAD)) {
+    hit.mad_n = mad->value;
+    hit.mad_reason = mad->reason;
+  }
+  if (const mob::MobTemporaryStatEntry* acc =
+          mob.GetTemporaryStat(MobStatFlag::kACC)) {
+    hit.acc_n = acc->value;
+  }
+  if (const mob::MobTemporaryStatEntry* power =
+          mob.GetTemporaryStat(MobStatFlag::kPowerUp)) {
+    hit.power_up_n = power->value;
+  }
+  if (const mob::MobTemporaryStatEntry* magic =
+          mob.GetTemporaryStat(MobStatFlag::kMagicUp)) {
+    hit.magic_up_n = magic->value;
+  }
+  if (const mob::MobTemporaryStatEntry* add =
+          mob.GetTemporaryStat(MobStatFlag::kAddBuffStat)) {
+    hit.add_buff_pad = add->extra[mob::kAddBuffStatPadExtra];
+    hit.add_buff_mad = add->extra[mob::kAddBuffStatMadExtra];
+  }
+  return hit;
+}
+
+CounterMob MakeCounterMob(const mob::Mob& mob,
+                          const mob::MobStatClock::time_point now) {
+  CounterMob counter;
+  counter.counter_prob = mob.counter_prob();
+  counter.aggro_rank = mob.aggro_rank();
+  if (const mob::MobTemporaryStatEntry* physical =
+          mob.GetTemporaryStat(mob::MobStatFlag::kPCounter)) {
+    counter.pcounter_n = physical->value;
+    counter.pcounter_reason = physical->reason;
+    counter.pcounter_w = physical->extra[mob::kCounterSpreadExtra];
+    counter.pcounter_expired = now >= physical->expire;
+  }
+  if (const mob::MobTemporaryStatEntry* magic =
+          mob.GetTemporaryStat(mob::MobStatFlag::kMCounter)) {
+    counter.mcounter_n = magic->value;
+    counter.mcounter_w = magic->extra[mob::kCounterSpreadExtra];
+  }
+  return counter;
 }
 
 int32_t HitReplay::RelayDamage(const int32_t sent) const {
@@ -1239,7 +1332,7 @@ HitReplay MobHitReplay::Replay(
   }
   const MobHitAttack attack =
       MakeMobHitAttack(*input.mob_template, hit.attack_index);
-  const MobHitMob mob = MakeMobHitMob(*input.mob_template);
+  const MobHitMob& mob = input.mob;
   const Rand32 before = rand_.mob_damage_rand();
   Rand32 after = before;
   const MobDamage damage =

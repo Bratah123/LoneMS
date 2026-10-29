@@ -13,8 +13,10 @@
 #include <variant>
 #include <vector>
 
+#include "game/field/encounter/encounter.h"
 #include "game/field/field_state.h"
 #include "game/field/object_slots.h"
+#include "util/rng.h"
 
 namespace lonems::user {
 class User;
@@ -72,9 +74,23 @@ struct InstanceTimerFired {
   std::string name;
 };
 
+// The encounter applied its End action
+struct InstanceEncounterEnded {
+  EncounterResult result = EncounterResult::kCleared;
+};
+
 // Queued by the instance's fields and handed to the owner in the field tick
-using FieldInstanceEvent = std::variant<InstanceUserEntered, InstanceUserLeft,
-                                        InstanceMobDied, InstanceTimerFired>;
+using FieldInstanceEvent =
+    std::variant<InstanceUserEntered, InstanceUserLeft, InstanceMobDied,
+                 InstanceTimerFired, InstanceEncounterEnded>;
+
+enum class EncounterStartResult : uint8_t {
+  kStarted,
+  kAlreadyStarted,
+  // No encounter is registered for the instance's entry field
+  kNoEncounter,
+  kNotOpen,
+};
 
 // Server-only. The logic an instance runs: an event script or C++ code
 class FieldInstanceOwner {
@@ -96,6 +112,8 @@ class FieldInstanceOwner {
   virtual void OnMobDie(FieldInstance& instance,
                         const InstanceMobDied& mob) = 0;
   virtual void OnTimer(FieldInstance& instance, std::string_view name) = 0;
+  // Once per started encounter: its End, or kFailed when the instance closes
+  virtual void OnEncounterEnd(FieldInstance& instance, EncounterResult result);
   // Once, while the users are still inside
   virtual void OnEnd(FieldInstance& instance,
                      FieldInstanceEndReason reason) = 0;
@@ -195,6 +213,20 @@ class FieldInstance {
   // The first call wins, later ones change nothing
   void Finish(FieldInstanceEndReason reason);
 
+  // Builds the encounter registered for the entry field and runs OnStart
+  EncounterStartResult StartEncounter(FieldClock::time_point now);
+  [[nodiscard]] Encounter* encounter() const { return encounter_.get(); }
+  // The encounter while it runs (started, not ended, instance open)
+  [[nodiscard]] Encounter* running_encounter() const;
+  // The channel's generator, null when the channel has none
+  [[nodiscard]] util::Rng* rng() const;
+  // False when the queue is full or no encounter runs
+  bool QueueEncounterAction(const EncounterActionBody& action);
+  // Applies the queued encounter actions unless a drain already runs
+  size_t DrainEncounterActions(FieldClock::time_point now);
+  // Field 0 is the entry field. Only fields already built, never a new one
+  [[nodiscard]] Field* FindEncounterField(int32_t field_id) const;
+
   // The manager's tick: its fields, timers, deadlines, owner events, warps
   // and closing
   void Update(FieldClock::time_point now);
@@ -213,6 +245,13 @@ class FieldInstance {
   void DrainEvents(FieldClock::time_point now);
   void RunWarps(FieldClock::time_point now);
   void Close(FieldClock::time_point now);
+  void ApplyEncounterAction(const EncounterActionBody& action,
+                            FieldClock::time_point now);
+  // Delivers onEncounterEnd at once, for an encounter the close cut short
+  void FailRunningEncounter(FieldInstanceEndReason reason,
+                            FieldClock::time_point now);
+  // Hands every queued encounter result to the owner and drops the events
+  void DeliverEncounterEnds();
 
   InstanceId id_;
   FieldInstanceConfig config_;
@@ -233,6 +272,9 @@ class FieldInstance {
   std::vector<Timer> timers_;
   std::deque<FieldInstanceEvent> events_;
   std::vector<InstanceWarp> warps_;
+  std::unique_ptr<Encounter> encounter_;
+  EncounterActionQueue encounter_actions_;
+  bool draining_encounter_ = false;
 };
 
 }  // namespace lonems::game::field

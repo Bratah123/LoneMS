@@ -101,6 +101,14 @@ constexpr std::array<item::WeaponType, 31> kWeaponTypes = {
     item::WeaponType::kScepter};
 constexpr int32_t kItemTypeDivisor = 1000000;
 constexpr int32_t kWeaponTypeModulo = 100;
+// kWeaponTypes as a flag per id / 10000 % 100, so the check is one load
+constexpr std::array<bool, kWeaponTypeModulo> kIsWeaponType = [] {
+  std::array<bool, kWeaponTypeModulo> out{};
+  for (const item::WeaponType type : kWeaponTypes) {
+    out[static_cast<size_t>(type)] = true;
+  }
+  return out;
+}();
 constexpr int32_t kWeaponCategoryDivisor = 100000;
 constexpr int32_t kOneHandedWeaponGroup = 16;
 constexpr int32_t kTwoHandedWeaponGroup = 17;
@@ -404,12 +412,11 @@ std::optional<Job> GetBeginnerJobFromRace(const int32_t race) {
 }
 
 item::WeaponType GetWeaponType(const int32_t item_id) {
-  const auto type = static_cast<item::WeaponType>(
-      (item_id / kItemCategoryDivisor) % kWeaponTypeModulo);
-  if (!IsEquipItem(item_id) || !std::ranges::contains(kWeaponTypes, type)) {
+  const int32_t type_id = (item_id / kItemCategoryDivisor) % kWeaponTypeModulo;
+  if (!IsEquipItem(item_id) || !kIsWeaponType[static_cast<size_t>(type_id)]) {
     return item::WeaponType::kNone;
   }
-  return type;
+  return static_cast<item::WeaponType>(type_id);
 }
 
 Gender GetGenderFromId(const int32_t item_id) {

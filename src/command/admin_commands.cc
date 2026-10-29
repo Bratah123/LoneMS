@@ -288,8 +288,7 @@ LONEMS_COMMAND("mobzone", kAdmin, "<zone>",
   const int32_t template_id = nearest->template_id();
   const size_t zones = nearest->mob_template().mob_zones().size();
   if (!field->SetMobZone(mob_id, *zone)) {
-    context.Reply("Mob {} ({}) has zones 0 to {}.", mob_id, template_id,
-                  zones);
+    context.Reply("Mob {} ({}) has zones 0 to {}.", mob_id, template_id, zones);
     return;
   }
   context.Reply("Mob {} ({}) shows zone {}.", mob_id, template_id, *zone);
@@ -721,6 +720,43 @@ LONEMS_COMMAND("rewardbox", kAdmin, kRewardBoxUsage,
     return;
   }
   context.Reply("Added to your reward box.");
+}
+
+LONEMS_COMMAND("guild", kAdmin, "<gp|ggp|igp|battlesp> <amount> | resetbattle",
+               "Adds guild points, GGP, IGP or battle SP, or resets battle.") {
+  const std::span<const std::string_view> args = context.args();
+  world::guild::GuildService* guilds = context.server().guild_service();
+  const bool reset = args.size() == 1 && args[0] == "resetbattle";
+  const std::optional<int32_t> amount =
+      args.size() == 2 ? ParseNumber<int32_t>(args[1]) : std::nullopt;
+  const bool known_kind =
+      args.size() == 2 && (args[0] == "gp" || args[0] == "ggp" ||
+                           args[0] == "igp" || args[0] == "battlesp");
+  if (!reset && (!amount || *amount <= 0 || !known_kind)) {
+    context.Reply("Usage: {}guild <gp|ggp|igp|battlesp> <amount> | resetbattle",
+                  kCommandPrefix);
+    return;
+  }
+  if (guilds == nullptr || context.user().guild_membership().guild_id == 0) {
+    context.Reply("You are not in a guild.");
+    return;
+  }
+  const uint32_t character_id = context.user().character_id();
+  if (reset) {
+    guilds->AdminResetBattleSkills(character_id);
+    context.Reply("Reset your guild's battle skills.");
+    return;
+  }
+  if (args[0] == "gp") {
+    guilds->AdminAddPoint(character_id, *amount);
+  } else if (args[0] == "ggp") {
+    guilds->AdminAddGgp(character_id, *amount);
+  } else if (args[0] == "igp") {
+    guilds->AdminAddIgp(character_id, *amount);
+  } else {
+    guilds->AdminAddBattleSp(character_id, *amount);
+  }
+  context.Reply("Added {} {} to your guild.", *amount, args[0]);
 }
 
 LONEMS_COMMAND("job", kAdmin, "<job id>", "Changes your job.") {

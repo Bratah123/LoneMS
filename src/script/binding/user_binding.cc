@@ -28,6 +28,8 @@
 #include "script/conversation.h"
 #include "script/script_engine.h"
 #include "user/user.h"
+#include "world/alliance/alliance.h"
+#include "world/guild/guild.h"
 
 namespace lonems::script {
 
@@ -449,6 +451,112 @@ LONEMS_SCRIPT_METHOD(User, warp,
     warp.portal = portal;
   }
   return ScriptEngine::From(args.state()).End(args.state(), std::move(warp));
+}
+
+LONEMS_SCRIPT_PROPERTY(User, guildId, "number") {
+  return args.Return(static_cast<int64_t>(
+      ResolveUser(self, args.state()).guild_membership().guild_id));
+}
+
+LONEMS_SCRIPT_PROPERTY(User, guildGrade, "number") {
+  return args.Return(static_cast<int64_t>(
+      ResolveUser(self, args.state()).guild_membership().grade));
+}
+
+LONEMS_SCRIPT_METHOD(User, openGuildCreate, "(self) -> ()") {
+  ResolveUser(self, args.state()).OpenGuildNameInput();
+  return ScriptArgs::Return();
+}
+
+LONEMS_SCRIPT_METHOD(User, disbandGuild, "(self) -> boolean") {
+  return args.Return(ResolveUser(self, args.state()).DisbandGuild());
+}
+
+LONEMS_SCRIPT_METHOD(User, openGuildMark, "(self) -> ()") {
+  ResolveUser(self, args.state()).OpenGuildMarkInput();
+  return ScriptArgs::Return();
+}
+
+LONEMS_SCRIPT_PROPERTY(User, guildMaxMembers, "number") {
+  return args.Return(static_cast<int64_t>(
+      ResolveUser(self, args.state()).guild_membership().max_member_num));
+}
+
+LONEMS_SCRIPT_METHOD(User, checkGuildCapacity, "(self) -> string") {
+  return args.Return(world::guild::GuildRefusalName(
+      ResolveUser(self, args.state()).CheckGuildCapacityRaise()));
+}
+
+LONEMS_SCRIPT_METHOD(User, increaseGuildCapacity, "(self) -> string") {
+  return args.Return(world::guild::GuildRefusalName(
+      ResolveUser(self, args.state()).IncreaseGuildCapacity()));
+}
+
+LONEMS_SCRIPT_METHOD(User, changeGuildName, "(self, name: string) -> string") {
+  return args.Return(world::guild::GuildRefusalName(
+      ResolveUser(self, args.state()).ChangeGuildName(args.CheckString(1))));
+}
+
+LONEMS_SCRIPT_METHOD(User, showGuildRanking, "(self) -> boolean") {
+  return args.Return(ResolveUser(self, args.state()).ShowGuildRanking());
+}
+
+LONEMS_SCRIPT_PROPERTY(User, allianceId, "number") {
+  return args.Return(static_cast<int64_t>(
+      ResolveUser(self, args.state()).guild_membership().alliance_id));
+}
+
+LONEMS_SCRIPT_PROPERTY(User, allianceGrade, "number") {
+  return args.Return(static_cast<int64_t>(
+      ResolveUser(self, args.state()).guild_membership().alliance_grade));
+}
+
+LONEMS_SCRIPT_PROPERTY(User, allianceName, "string") {
+  return args.Return(std::string_view(
+      ResolveUser(self, args.state()).guild_membership().alliance_name));
+}
+
+LONEMS_SCRIPT_PROPERTY(User, allianceMaxGuilds, "number") {
+  return args.Return(static_cast<int64_t>(ResolveUser(self, args.state())
+                                              .guild_membership()
+                                              .alliance_max_member_num));
+}
+
+LONEMS_SCRIPT_METHOD(User, checkAllianceCreate, "(self) -> string") {
+  return args.Return(world::alliance::AllianceRefusalName(
+      ResolveUser(self, args.state()).CheckAllianceCreate(nullptr)));
+}
+
+LONEMS_SCRIPT_METHOD(User, createAlliance, "(self, name: string) -> string") {
+  return args.Return(world::alliance::AllianceRefusalName(
+      ResolveUser(self, args.state()).CreateAlliance(args.CheckString(1))));
+}
+
+LONEMS_SCRIPT_METHOD(User, checkAllianceCapacity, "(self) -> string") {
+  return args.Return(world::alliance::AllianceRefusalName(
+      ResolveUser(self, args.state()).CheckAllianceCapacityRaise()));
+}
+
+LONEMS_SCRIPT_METHOD(User, increaseAllianceCapacity, "(self) -> string") {
+  return args.Return(world::alliance::AllianceRefusalName(
+      ResolveUser(self, args.state()).IncreaseAllianceCapacity()));
+}
+
+LONEMS_SCRIPT_METHOD(User, changeAllianceName,
+                     "(self, name: string) -> string") {
+  return args.Return(world::alliance::AllianceRefusalName(
+      ResolveUser(self, args.state()).ChangeAllianceName(args.CheckString(1))));
+}
+
+LONEMS_SCRIPT_METHOD(User, setAllianceNotice,
+                     "(self, notice: string) -> string") {
+  return args.Return(world::alliance::AllianceRefusalName(
+      ResolveUser(self, args.state()).SetAllianceNotice(args.CheckString(1))));
+}
+
+LONEMS_SCRIPT_METHOD(User, disbandAlliance, "(self) -> string") {
+  return args.Return(world::alliance::AllianceRefusalName(
+      ResolveUser(self, args.state()).DisbandAlliance()));
 }
 
 LONEMS_SCRIPT_METHOD(User, openNpc, "(self, templateId: number) -> never") {

@@ -178,12 +178,19 @@ struct SocketOption {
   ItemOptionLevelData data;
 };
 
+// SkillOption.img/skill/<id>, the ItemSkillOptionInfo of a soul's option id
+struct ItemSkillOption {
+  int32_t option_id = 0;
+  int32_t skill_id = 0;
+};
+
 struct ItemOptionInfoStats {
   size_t options = 0;
   size_t levels = 0;
   size_t values = 0;
   size_t ignored_keys = 0;
   size_t socket_options = 0;
+  size_t skill_options = 0;
 };
 
 // Item.wz/ItemOption.img and the fixed options of the Character.wz equips
@@ -218,6 +225,12 @@ class ItemOptionInfo {
   [[nodiscard]] std::span<const SocketOption> socket_options() const {
     return socket_options_;
   }
+  // CItemOptionInfo::GetItemSkillOption 0x937A20, nullptr outside 1..500
+  [[nodiscard]] const ItemSkillOption* GetItemSkillOption(
+      int32_t option_id) const;
+  [[nodiscard]] std::span<const ItemSkillOption> skill_options() const {
+    return skill_options_;
+  }
   [[nodiscard]] const ItemOptionInfoStats& stats() const { return stats_; }
 
  private:
@@ -225,6 +238,7 @@ class ItemOptionInfo {
 
   void LoadEquipFixedOptions(const ItemInfo& items);
   void LoadSocketOptions(const ItemInfo& items);
+  void LoadSkillOptions(const WzPackage& item_wz);
 
   std::vector<ItemOptionEntry> options_;
   std::vector<int32_t> option_ids_;
@@ -234,6 +248,7 @@ class ItemOptionInfo {
   std::vector<ItemFixedOption> fixed_options_;
   std::vector<SocketOption> socket_options_;
   std::vector<ItemOptionValue> socket_values_;
+  std::vector<ItemSkillOption> skill_options_;
   ItemOptionInfoStats stats_;
 };
 

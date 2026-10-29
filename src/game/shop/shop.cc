@@ -53,8 +53,13 @@ constexpr int64_t kSellLimitPriceAtOnetime = 2'000'000'000;
 // Item.wz price, compared as 70 * price < 100 * Item.wz price
 constexpr int64_t kDiscountFloorPercent = 70;
 constexpr int64_t kPercent = 100;
+// GetDiscountPriceByGuildSkill rounds up when the first decimal is 5 or more
+constexpr int64_t kRoundTenths = 10;
+constexpr int64_t kRoundUpTenth = 5;
 // CShopDlg::SendBuyRequest 0xC5FC70 asks a count only for a quantity of 1
 constexpr uint16_t kSingleQuantity = 1;
+// GetDiscountPointByGuildSkill 0xC57000 discounts only this point quest
+constexpr int32_t kGuildPointQuest = 7907;
 
 std::string Path(const std::filesystem::path& path) {
   return path.generic_string();
@@ -298,13 +303,16 @@ void LoadTokenAndPoints(FileLoader& loader, const toml::table& row,
                  "token_item and token_price go together");
   }
   item.point_quest_id =
-      loader.Int<int32_t>(row, "point_quest", 0, kInt32Max).value_or(0);
+      loader.Int<int32_t>(row, "point_quest", 1, kUint16Max).value_or(0);
   item.point_price =
-      loader.Int<int32_t>(row, "point_price", 0, kInt32Max).value_or(0);
-  if (item.point_quest_id != 0 || item.point_price != 0) {
+      loader.Int<int32_t>(row, "point_price", 1, kInt32Max).value_or(0);
+  if ((item.point_quest_id != 0) != (item.point_price != 0)) {
     loader.Error(row.source(), "point_price",
-                 "point prices are not supported: which QuestEx key holds "
-                 "the points is not traced");
+                 "point_quest and point_price go together");
+  }
+  if (item.point_price != 0 && item.token_price != 0) {
+    loader.Error(row.source(), "point_price",
+                 "a token price and a point price together cannot be bought");
   }
 }
 
@@ -421,15 +429,15 @@ std::optional<ShopItem> LoadItem(FileLoader& loader, const toml::node& node,
   item.discount_rate =
       loader.Int<uint8_t>(*row, "discount_rate", 0, kPercent - 1).value_or(0);
   LoadTokenAndPoints(loader, *row, item);
-  if (item.price != 0 && item.token_price != 0) {
-    loader.Error(*row, "token_price",
-                 "a meso price and a token price together cannot be bought "
-                 "(CShopDlg::OnButtonClicked refuses it)");
+  if (item.price != 0 && (item.token_price != 0 || item.point_price != 0)) {
+    loader.Error(*row, item.token_price != 0 ? "token_price" : "point_price",
+                 "a meso price and a token or point price together cannot "
+                 "be bought (CShopDlg::OnButtonClicked refuses it)");
   }
   if (item.recharge_only()) {
     loader.Error(*row, "price",
-                 "needs a price or a token price (recharge-only rows go in "
-                 "recharge = [...])");
+                 "needs a price, a token price or a point price "
+                 "(recharge-only rows go in recharge = [...])");
   }
   LoadQuestFields(loader, *row, item);
   LoadLevelAndTime(loader, *row, item);
@@ -690,6 +698,16 @@ int32_t QuestExNumber(const character::CharacterData& character,
                       const ShopItem& item) {
   const std::string_view text = character.GetQuestEx(
       static_cast<uint16_t>(item.quest_ex_id), item.quest_ex_key);
+  int32_t value = 0;
+  std::from_chars(text.data(), text.data() + text.size(), value);
+  return value;
+}
+
+// atoi of QuestEx(point quest, "point"), as SendBuyRequest reads it
+int32_t PointQuestValue(const character::CharacterData& character,
+                        const ShopItem& item) {
+  const std::string_view text = character.GetQuestEx(
+      static_cast<uint16_t>(item.point_quest_id), kPointQuestExKey);
   int32_t value = 0;
   std::from_chars(text.data(), text.data() + text.size(), value);
   return value;
@@ -961,7 +979,26 @@ character::RedLeafFriendshipInfo MakeFriendshipPrice(const ShopItem& item) {
   return info;
 }
 
-int64_t GetBuyUnitPrice(const ShopItem& item) {
+namespace {
+
+// CShopDlg::GetDiscountPriceByGuildSkill 0xC56E40
+int64_t GetDiscountPriceByGuildSkill(const int64_t price,
+                                     const int32_t discount_r) {
+  if (discount_r <= 0 || price <= 0) {
+    return price;
+  }
+  const double discounted =
+      static_cast<double>((kPercent - discount_r) * price) /
+      static_cast<double>(kPercent);
+  auto result = static_cast<int64_t>(discounted);
+  if (static_cast<int64_t>(discounted * kRoundTenths) % kRoundTenths >=
+      kRoundUpTenth) {
+    ++result;
+  }
+  return std::min(price, result);
+}
+
+int64_t GetItemDiscountPrice(const ShopItem& item) {
   if (item.discount_rate == 0 || item.price <= 0) {
     return item.price;
   }
@@ -974,6 +1011,22 @@ int64_t GetBuyUnitPrice(const ShopItem& item) {
       ((kPercent - item.discount_rate) * int64_t{item.price} + kPercent / 2) /
       kPercent;
   return discounted > 0 && discounted < item.price ? discounted : item.price;
+}
+
+}  // namespace
+
+int64_t GetBuyUnitPrice(const ShopItem& item, const int32_t guild_discount_r) {
+  return std::min(GetItemDiscountPrice(item),
+                  GetDiscountPriceByGuildSkill(item.price, guild_discount_r));
+}
+
+int64_t GetBuyUnitPoints(const ShopItem& item, const int32_t point_discount_r) {
+  if (item.point_quest_id != kGuildPointQuest) {
+    return item.point_price;
+  }
+  const int64_t points =
+      GetDiscountPriceByGuildSkill(item.point_price, point_discount_r);
+  return points > 0 ? points : item.point_price;
 }
 
 int64_t GetSellPrice(const int32_t item_id, const int32_t count) {
@@ -1024,6 +1077,7 @@ const character::BuyLimitData* FindBuyLimit(
 std::expected<ShopBuyPlan, ShopRefusal> PlanShopBuy(
     const character::CharacterData& character, const NpcShop& shop,
     const int32_t npc_template_id, const ShopBuyRequest& request,
+    const int32_t guild_discount_r, const int32_t point_discount_r,
     const size_t sns_available, const int64_t now) {
   if (request.index >= shop.buy_item_count) {
     return Refuse(ShopResultCode::kSellIncorrectRequest, "index out of range");
@@ -1036,7 +1090,8 @@ std::expected<ShopBuyPlan, ShopRefusal> PlanShopBuy(
   if (request.count < 1 || request.count > max_count) {
     return Refuse(ShopResultCode::kSellIncorrectRequest, "count out of range");
   }
-  if (std::cmp_not_equal(request.unit_price, GetBuyUnitPrice(item))) {
+  if (std::cmp_not_equal(request.unit_price,
+                         GetBuyUnitPrice(item, guild_discount_r))) {
     return Refuse(ShopResultCode::kSellIncorrectRequest, "unit price mismatch");
   }
   if (const auto gates = CheckBuyGates(character, shop, item, now); !gates) {
@@ -1059,6 +1114,16 @@ std::expected<ShopBuyPlan, ShopRefusal> PlanShopBuy(
     plan.limit_count = static_cast<uint16_t>(bought + request.count);
   }
   inventory::PlanBuilder builder(character);
+  if (item.point_price > 0) {
+    const int64_t points =
+        GetBuyUnitPoints(item, point_discount_r) * request.count;
+    const int64_t held = PointQuestValue(character, item);
+    if (held < points) {
+      return Refuse(ShopResultCode::kBuyNoPoint, "not enough points");
+    }
+    plan.point_quest_id = static_cast<uint16_t>(item.point_quest_id);
+    plan.points_left = held - points;
+  }
   if (item.token_price > 0) {
     const int64_t tokens = int64_t{item.token_price} * request.count;
     if (tokens > std::numeric_limits<int32_t>::max() ||
@@ -1067,7 +1132,7 @@ std::expected<ShopBuyPlan, ShopRefusal> PlanShopBuy(
     }
     builder.Remove(item.token_item_id, static_cast<int32_t>(tokens));
   } else {
-    plan.money = -GetBuyUnitPrice(item) * request.count;
+    plan.money = -GetBuyUnitPrice(item, guild_discount_r) * request.count;
     if (character.character_stat().money < -plan.money) {
       return Refuse(ShopResultCode::kBuyNoMoney, "not enough mesos");
     }

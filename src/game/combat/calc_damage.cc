@@ -10,6 +10,7 @@
 #include <span>
 #include <string_view>
 
+#include "game/combat/calc_damage_summon.h"
 #include "game/combat/damage_branch.h"
 #include "game/mob/mob.h"
 #include "game/skill/skill.h"
@@ -63,6 +64,13 @@ void Rand32::Seed(const uint32_t seed1, const uint32_t seed2,
   seed1_ = seed1 | kSeed1Bits;
   seed2_ = seed2 | kSeed2Bits;
   seed3_ = seed3 | kSeed3Bits;
+}
+
+void Rand32::SetSeed(const uint32_t seed1, const uint32_t seed2,
+                     const uint32_t seed3) {
+  seed1_ = seed1;
+  seed2_ = seed2;
+  seed3_ = seed3;
 }
 
 // Three LFSRs, shifts and masks as in CRand32::Random 0x40CC10
@@ -292,8 +300,12 @@ std::string_view CalcDamageSupportName(const CalcDamageSupport support) {
       return "item addition";
     case CalcDamageSupport::kDragonFury:
       return "dragon fury";
-    case CalcDamageSupport::kIceCount:
-      return "ice count";
+    case CalcDamageSupport::kMobStatOutOfStep:
+      return "mob status out of step";
+    case CalcDamageSupport::kSummonedAttack:
+      return "summoned attack";
+    case CalcDamageSupport::kBeastTamerMode:
+      return "beast tamer mode";
   }
   return "unknown";
 }
@@ -507,6 +519,10 @@ void AddAdditionPsd(PsdDamageParam& param, const stat::AdditionPsd& addition,
 }
 
 }  // namespace
+
+bool IsSoulMpSummonSkill(const int32_t skill_id) {
+  return std::ranges::contains(kSoulMpSummonSkills, skill_id);
+}
 
 void PsdDamageParam::SetFromPsd(const stat::PassiveSkillData& psd) {
   pad_r = psd.pad_r;
@@ -728,19 +744,26 @@ bool IsInflationSkill(const int32_t skill_id) {
 
 namespace {
 
-// get_mastery_from_skill 0xCDD8E0
+// get_mastery_from_skill 0xCDD8E0: writes x to out whether learned or not
 [[nodiscard]] int32_t GetMasteryFromSkill(const CalcDamageSkillSource& skills,
-                                          const int32_t skill_id) {
+                                          const int32_t skill_id,
+                                          int32_t* out = nullptr) {
   const LearnedSkill skill = skills.GetSkill(skill_id);
+  if (out != nullptr) {
+    *out = skill.learned() ? skill.data().x() : 0;
+  }
   return skill.learned() ? skill.data().mastery() : 0;
 }
 
 // The two-skill pattern: the 4th job mastery replaces the 2nd job one
 [[nodiscard]] int32_t GetUpgradedMastery(const CalcDamageSkillSource& skills,
                                          const int32_t base_skill,
-                                         const int32_t upgrade_skill) {
-  const int32_t base = GetMasteryFromSkill(skills, base_skill);
-  const int32_t upgrade = GetMasteryFromSkill(skills, upgrade_skill);
+                                         const int32_t upgrade_skill,
+                                         int32_t* base_out = nullptr,
+                                         int32_t* upgrade_out = nullptr) {
+  const int32_t base = GetMasteryFromSkill(skills, base_skill, base_out);
+  const int32_t upgrade =
+      GetMasteryFromSkill(skills, upgrade_skill, upgrade_out);
   return upgrade > 0 ? upgrade : base;
 }
 
@@ -749,46 +772,58 @@ namespace {
   return std::ranges::find(ids, id) != ids.end();
 }
 
-[[nodiscard]] int32_t GetSwordMastery(const CalcDamageSkillSource& skills) {
-  if (const int32_t hero = GetUpgradedMastery(skills, 1100000, 1120003);
+[[nodiscard]] int32_t GetSwordMastery(const CalcDamageSkillSource& skills,
+                                      int32_t* acc) {
+  if (const int32_t hero =
+          GetUpgradedMastery(skills, 1100000, 1120003, acc, nullptr);
       hero != 0) {
     return hero;
   }
-  return GetUpgradedMastery(skills, 1200000, 1220018);
+  return GetUpgradedMastery(skills, 1200000, 1220018, acc, nullptr);
 }
 
 [[nodiscard]] int32_t GetPhantomCaneMastery(const CalcDamageSkillSource& skills,
-                                            const int32_t job) {
+                                            const int32_t job, int32_t* acc,
+                                            int32_t* pad) {
   if (!IsPhantomJob(job)) {
     return 0;
   }
-  if (GetMasteryFromSkill(skills, 24100004) == 0) {
+  const int32_t base = GetMasteryFromSkill(skills, 24100004, acc);
+  if (base == 0) {
     return 0;
   }
-  return GetUpgradedMastery(skills, 24100004, 24120006);
+  const int32_t upgrade = GetMasteryFromSkill(skills, 24120006, pad);
+  return upgrade != 0 ? upgrade : base;
 }
 
 [[nodiscard]] int32_t GetOneHandedMastery(const CalcDamageSkillSource& skills,
                                           const int32_t job,
-                                          const int32_t weapon_type) {
+                                          const int32_t weapon_type,
+                                          int32_t* acc, int32_t* pad) {
   if (IsMichaelJob(job)) {
-    if (const int32_t michael = GetMasteryFromSkill(skills, 51100001);
+    if (const int32_t michael = GetMasteryFromSkill(skills, 51100001, acc);
         michael != 0) {
-      const int32_t upgrade = GetMasteryFromSkill(skills, 51120001);
-      return job == 5112 && upgrade != 0 ? upgrade : michael;
+      if (job != 5112) {
+        return michael;
+      }
+      const int32_t upgrade = GetMasteryFromSkill(skills, 51120001, acc);
+      return upgrade != 0 ? upgrade : michael;
     }
-    return GetSwordMastery(skills);
+    return GetSwordMastery(skills, acc);
   }
   if (IsKaiserJobForDamage(job)) {
     if (weapon_type != 40) {
       return 0;
     }
+    if (acc != nullptr) {
+      *acc = 0;
+    }
     return GetUpgradedMastery(skills, 61100006, 61120012);
   }
   if (IsSoulmasterJob(job)) {
-    return GetUpgradedMastery(skills, 11100025, 11120007);
+    return GetUpgradedMastery(skills, 11100025, 11120007, acc, pad);
   }
-  return GetSwordMastery(skills);
+  return GetSwordMastery(skills, acc);
 }
 
 }  // namespace
@@ -796,40 +831,53 @@ namespace {
 int32_t GetWeaponMasteryForWT(const CalcDamageSkillSource& skills,
                               const int32_t job, const int32_t weapon_type,
                               const int32_t attack_type, const int32_t skill_id,
-                              const bool dual_dagger) {
+                              const bool dual_dagger,
+                              WeaponMasteryBonus* const bonus) {
   const bool inflation = IsInflationSkill(skill_id);
-  const auto mastery = [&](const int32_t id) {
-    return GetMasteryFromSkill(skills, id);
+  int32_t* const acc = bonus != nullptr ? &bonus->acc : nullptr;
+  int32_t* const pad = bonus != nullptr ? &bonus->pad : nullptr;
+  const auto mastery = [&](const int32_t id, int32_t* const out) {
+    return GetMasteryFromSkill(skills, id, out);
+  };
+  const auto upgraded = [&](const int32_t base, const int32_t upgrade,
+                            int32_t* const base_out,
+                            int32_t* const upgrade_out) {
+    return GetUpgradedMastery(skills, base, upgrade, base_out, upgrade_out);
   };
   switch (weapon_type) {
     case 22: {
       if (!IsAngelicBursterJob(job) || (!inflation && attack_type > 1)) {
         return 0;
       }
-      const int32_t soul_shooter = mastery(65100003);
-      const int32_t common = mastery(60010217);
+      const int32_t soul_shooter = mastery(65100003, acc);
+      const int32_t common = mastery(60010217, nullptr);
       if (soul_shooter == 0) {
         return common;
       }
-      const int32_t expert = mastery(65120005);
+      const int32_t expert = mastery(65120005, pad);
       return common + (expert != 0 ? expert : soul_shooter);
     }
     case 23: {
       if (!IsDavengerJob(job)) {
         return 0;
       }
-      const int32_t desperado = mastery(31200005);
+      const int32_t desperado = mastery(31200005, acc);
       if (desperado == 0) {
         return 0;
       }
-      const int32_t expert = mastery(31220006);
+      const int32_t expert = mastery(31220006, acc);
       return expert != 0 && job == 3122 ? expert : desperado;
     }
     case 24: {
-      if (!IsResHybridJob(job) || mastery(36100006) == 0) {
+      if (!IsResHybridJob(job)) {
         return 0;
       }
-      return GetUpgradedMastery(skills, 36100006, 36120006);
+      const int32_t base = mastery(36100006, acc);
+      if (base == 0) {
+        return 0;
+      }
+      const int32_t upgrade = mastery(36120006, pad);
+      return upgrade != 0 ? upgrade : base;
     }
     case 30:
     case 40: {
@@ -839,34 +887,38 @@ int32_t GetWeaponMasteryForWT(const CalcDamageSkillSource& skills,
            attack_type != 1)) {
         return 0;
       }
-      return GetOneHandedMastery(skills, job, weapon_type);
+      return GetOneHandedMastery(skills, job, weapon_type, acc, pad);
     }
     case 31: {
       if (!inflation && attack_type != 0) {
         return 0;
       }
+      const int32_t base = mastery(1100000, acc);
       if (IsDSlayerJob(job)) {
-        const int32_t slayer = mastery(31100004);
+        const int32_t slayer = mastery(31100004, acc);
         if (slayer == 0) {
           return 0;
         }
-        const int32_t expert = mastery(31120008);
+        const int32_t expert = mastery(31120008, acc);
         return expert != 0 && job == 3112 ? expert : slayer;
       }
       if (IsHeroJob(job)) {
-        return GetUpgradedMastery(skills, 1100000, 1120003);
+        const int32_t upgrade = mastery(1120003, nullptr);
+        return upgrade > 0 ? upgrade : base;
       }
-      return mastery(1100000);
+      return base;
     }
     case 32: {
       if (!inflation && attack_type != 0) {
         return 0;
       }
-      if (!IsDSlayerJob(job) || mastery(31100004) == 0) {
-        return GetUpgradedMastery(skills, 1200000, 1220018);
+      if (IsDSlayerJob(job)) {
+        if (const int32_t slayer = mastery(31100004, acc); slayer != 0) {
+          const int32_t expert = mastery(31120008, acc);
+          return expert != 0 && job == 3112 ? expert : slayer;
+        }
       }
-      const int32_t expert = mastery(31120008);
-      return expert != 0 && job == 3112 ? expert : mastery(31100004);
+      return upgraded(1200000, 1220018, acc, nullptr);
     }
     case 33: {
       if (!inflation && attack_type != 0 && skill_id != 1078 &&
@@ -875,27 +927,27 @@ int32_t GetWeaponMasteryForWT(const CalcDamageSkillSource& skills,
         return 0;
       }
       if (dual_dagger && IsDualJobForDamage(job)) {
-        return GetUpgradedMastery(skills, 4300000, 4340013);
+        return upgraded(4300000, 4340013, acc, pad);
       }
-      return GetUpgradedMastery(skills, 4200000, 4220012);
+      return upgraded(4200000, 4220012, acc, pad);
     }
     case 36:
-      return GetPhantomCaneMastery(skills, job);
+      return GetPhantomCaneMastery(skills, job, acc, pad);
     case 41:
       if (!inflation && attack_type != 0) {
         return 0;
       }
-      return GetUpgradedMastery(skills, 1100000, 1120003);
+      return upgraded(1100000, 1120003, acc, nullptr);
     case 42:
       if (!inflation && attack_type != 0) {
         return 0;
       }
-      return GetUpgradedMastery(skills, 1200000, 1220018);
+      return upgraded(1200000, 1220018, acc, nullptr);
     case 43:
       if (!inflation && attack_type != 0) {
         return 0;
       }
-      return GetUpgradedMastery(skills, 1300000, 1320018);
+      return upgraded(1300000, 1320018, acc, nullptr);
     case 44:
       if (!inflation && attack_type != 0 && attack_type != 3 &&
           (!IsAnyOf(skill_id, {21000004, 21100007, 21120006}) ||
@@ -903,22 +955,21 @@ int32_t GetWeaponMasteryForWT(const CalcDamageSkillSource& skills,
         return 0;
       }
       if (IsAranJob(job)) {
-        return GetUpgradedMastery(skills, 21100000, 21120001);
+        return upgraded(21100000, 21120001, acc, pad);
       }
-      return GetUpgradedMastery(skills, 1300000, 1320018);
+      return upgraded(1300000, 1320018, acc, nullptr);
     case 45:
       if (!inflation && attack_type > 1) {
         return 0;
       }
-      return IsCygnusJob(job) ? GetUpgradedMastery(skills, 13100025, 13120006)
-                              : GetUpgradedMastery(skills, 3100000, 3120005);
+      return IsCygnusJob(job) ? upgraded(13100025, 13120006, acc, pad)
+                              : upgraded(3100000, 3120005, acc, pad);
     case 46:
       if (!inflation && attack_type > 1) {
         return 0;
       }
-      return IsWildHunterJob(job)
-                 ? GetUpgradedMastery(skills, 33100000, 33120000)
-                 : GetUpgradedMastery(skills, 3200000, 3220004);
+      return IsWildHunterJob(job) ? upgraded(33100000, 33120000, acc, pad)
+                                  : upgraded(3200000, 3220004, acc, pad);
     case 47: {
       const bool claw_skill =
           IsAnyOf(skill_id, {4100012, 4111003, 4121017, 4120019}) ||
@@ -928,12 +979,12 @@ int32_t GetWeaponMasteryForWT(const CalcDamageSkillSource& skills,
       if (!inflation && attack_type != 1 && (!claw_skill || attack_type != 0)) {
         return 0;
       }
-      return IsCygnusJob(job) ? GetUpgradedMastery(skills, 14100023, 14120005)
-                              : GetUpgradedMastery(skills, 4100000, 4120012);
+      return IsCygnusJob(job) ? upgraded(14100023, 14120005, acc, pad)
+                              : upgraded(4100000, 4120012, acc, pad);
     }
     case 48: {
       if (IsHiddenJob(job)) {
-        return GetUpgradedMastery(skills, 25100106, 25120113);
+        return upgraded(25100106, 25120113, acc, nullptr);
       }
       if (!inflation && attack_type != 0 && attack_type != 3 &&
           (!IsAnyOf(skill_id,
@@ -941,43 +992,45 @@ int32_t GetWeaponMasteryForWT(const CalcDamageSkillSource& skills,
            attack_type != 1)) {
         return 0;
       }
-      return IsCygnusJob(job) ? GetUpgradedMastery(skills, 15100023, 15120006)
-                              : GetUpgradedMastery(skills, 5100001, 5121015);
+      return IsCygnusJob(job) ? upgraded(15100023, 15120006, acc, pad)
+                              : upgraded(5100001, 5121015, acc, nullptr);
     }
     case 49: {
       if (IsMechanicJob(job)) {
-        const int32_t vehicle = mastery(35120000);
-        return vehicle != 0 ? vehicle : mastery(35100000);
+        const int32_t vehicle = mastery(35120000, acc);
+        return vehicle != 0 ? vehicle : mastery(35100000, acc);
       }
       if (!inflation && attack_type != 1 && !IsJettJob(job)) {
         return 0;
       }
-      return IsJettJob(job) ? GetUpgradedMastery(skills, 5700000, 5720060)
-                            : GetUpgradedMastery(skills, 5200000, 5220020);
+      return IsJettJob(job) ? upgraded(5700000, 5720060, acc, nullptr)
+                            : upgraded(5200000, 5220020, acc, nullptr);
     }
     case 52: {
       if (!IsMercedesJobForDamage(job) || (!inflation && attack_type > 1)) {
         return 0;
       }
-      if (mastery(23100005) == 0) {
-        return GetPhantomCaneMastery(skills, job);
+      const int32_t base = mastery(23100005, acc);
+      if (base == 0) {
+        return GetPhantomCaneMastery(skills, job, acc, pad);
       }
-      return GetUpgradedMastery(skills, 23100005, 23120009);
+      const int32_t upgrade = mastery(23120009, pad);
+      return upgrade != 0 ? upgrade : base;
     }
     case 53:
       if (!IsCannonShooterJob(job) || (!inflation && attack_type > 1)) {
         return 0;
       }
-      return GetUpgradedMastery(skills, 5300005, 5320009);
+      return upgraded(5300005, 5320009, acc, nullptr);
     case 54:
       if (!IsResWarriorJob(job) || (!inflation && attack_type != 0)) {
         return 0;
       }
-      return mastery(40010000);
+      return mastery(40010000, acc);
     case 56:
-      return IsZeroJobForDamage(job) ? mastery(101000103) : 0;
+      return IsZeroJobForDamage(job) ? mastery(101000103, acc) : 0;
     case 57:
-      return IsZeroJobForDamage(job) ? mastery(101000203) : 0;
+      return IsZeroJobForDamage(job) ? mastery(101000203, acc) : 0;
     default:
       return 0;
   }
@@ -1173,7 +1226,8 @@ CalcDamageMob MakeCalcDamageMob(const wz::MobTemplate& mob,
   out.party_bonus_mob = mob.party_bonus_mob() != 0;
   out.minion = mob.minion() != 0;
   out.tower = mob.tower() != 0;
-  out.fixed_damage = mob.fixed_damage();
+  // CalcDamage reads CMobTemplate +0x200, which Mob.wz basicDamage fills
+  out.fixed_damage = mob.basic_damage();
   out.has_temporary_stat = has_temporary_stat;
   const std::string_view attributes = mob.elem_attr();
   for (size_t i = 0; i < attributes.size();) {
@@ -1494,6 +1548,12 @@ CalcDamageSupport GetCalcDamageSupport(const CalcDamageSkillSource& skills,
   if (TakesUnportedDamageBranch(user, skill, mob, attack)) {
     return CalcDamageSupport::kSkillBranch;
   }
+  return GetCalcDamageInputSupport(user, skill, mob);
+}
+
+CalcDamageSupport GetCalcDamageInputSupport(const CalcDamageUser& user,
+                                            const CalcDamageSkill& skill,
+                                            const CalcDamageMob& mob) {
   if (user.unsupported_temporary_stat) {
     return CalcDamageSupport::kTemporaryStat;
   }

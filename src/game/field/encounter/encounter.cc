@@ -1,0 +1,421 @@
+#include "game/field/encounter/encounter.h"
+
+#include <algorithm>
+#include <atomic>
+#include <chrono>
+#include <cstddef>
+#include <cstdint>
+#include <limits>
+#include <memory>
+#include <optional>
+#include <span>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include "game/field/field.h"
+#include "game/field/field_instance.h"
+#include "game/mob/mob.h"
+#include "game/mob/mob_behavior.h"
+#include "util/log.h"
+#include "util/rng.h"
+#include "wz/field_info.h"
+
+namespace lonems::game::field {
+
+namespace {
+
+struct Registration {
+  int32_t field_id = 0;
+  EncounterFactory factory = nullptr;
+  std::string_view name;
+};
+
+struct Registry {
+  std::vector<Registration> entries;
+  bool sorted = false;
+};
+
+Registry& GetRegistry() {
+  static Registry registry;
+  return registry;
+}
+
+std::atomic<size_t>& LiveEncounters() {
+  static std::atomic<size_t> count = 0;
+  return count;
+}
+
+[[nodiscard]] mob::MobView ViewOf(const mob::Mob& mob) {
+  return mob::MobView{.object_id = mob.object_id(),
+                      .template_id = mob.template_id(),
+                      .hp = mob.hp(),
+                      .max_hp = mob.max_hp(),
+                      .hp_percent = mob.hp_percent(),
+                      .x = mob.x(),
+                      .y = mob.y(),
+                      .controller = mob.controller(),
+                      .alive = !mob.dead()};
+}
+
+}  // namespace
+
+std::string_view EncounterResultName(const EncounterResult result) {
+  return result == EncounterResult::kCleared ? "cleared" : "failed";
+}
+
+bool EncounterActionQueue::Push(const EncounterActionBody& action) {
+  if (size_ == actions_.size()) {
+    ++refused_;
+    return false;
+  }
+  actions_[(head_ + size_) % actions_.size()] = action;
+  ++size_;
+  return true;
+}
+
+std::optional<EncounterActionBody> EncounterActionQueue::Pop() {
+  if (size_ == 0) {
+    return std::nullopt;
+  }
+  const EncounterActionBody action = actions_[head_];
+  head_ = (head_ + 1) % actions_.size();
+  --size_;
+  return action;
+}
+
+size_t EncounterActionQueue::Clear() {
+  const size_t dropped = size_;
+  head_ = 0;
+  size_ = 0;
+  return dropped;
+}
+
+size_t EncounterActionQueue::TakeRefused() {
+  return std::exchange(refused_, 0);
+}
+
+EncounterContext::EncounterContext(FieldInstance& instance,
+                                   const FieldClock::time_point now)
+    : instance_(&instance), now_(now) {}
+
+util::Rng* EncounterContext::rng() const { return instance_->rng(); }
+
+uint32_t EncounterContext::instance_id() const { return instance_->id(); }
+
+size_t EncounterContext::member_count() const {
+  return instance_->members().size();
+}
+
+size_t EncounterContext::users_inside() const {
+  return instance_->user_count();
+}
+
+int32_t EncounterContext::entry_field_id() const {
+  return instance_->entry_field_id();
+}
+
+std::optional<int32_t> EncounterContext::seconds_left() const {
+  const std::optional<FieldClock::time_point> deadline = instance_->deadline();
+  if (!deadline) {
+    return std::nullopt;
+  }
+  const auto left =
+      std::chrono::ceil<std::chrono::seconds>(*deadline - now_).count();
+  return static_cast<int32_t>(
+      std::clamp<int64_t>(left, 0, std::numeric_limits<int32_t>::max()));
+}
+
+size_t EncounterContext::CountMobs(const int32_t field_id,
+                                   const int32_t template_id) const {
+  if (template_id == 0) {
+    const Field* field = instance_->FindEncounterField(field_id);
+    return field == nullptr ? 0 : field->CountMobs(0);
+  }
+  return CountMobs(field_id, std::span(&template_id, 1));
+}
+
+size_t EncounterContext::CountMobs(
+    const int32_t field_id, const std::span<const int32_t> template_ids) const {
+  Field* field = instance_->FindEncounterField(field_id);
+  if (field == nullptr) {
+    return 0;
+  }
+  return static_cast<size_t>(std::ranges::count_if(
+      field->mob_pool().mobs(), [&template_ids](const mob::Mob& mob) {
+        return !mob.dead() &&
+               std::ranges::contains(template_ids, mob.template_id());
+      }));
+}
+
+size_t EncounterContext::FindMobs(const int32_t field_id,
+                                  const int32_t template_id,
+                                  const std::span<ObjectId> out) const {
+  Field* field = instance_->FindEncounterField(field_id);
+  if (field == nullptr) {
+    return 0;
+  }
+  size_t count = 0;
+  for (const mob::Mob& mob : field->mob_pool().mobs()) {
+    if (count == out.size()) {
+      break;
+    }
+    if (!mob.dead() && mob.template_id() == template_id) {
+      out[count++] = mob.object_id();
+    }
+  }
+  return count;
+}
+
+std::optional<mob::MobView> EncounterContext::GetMob(
+    const int32_t field_id, const ObjectId mob_id) const {
+  Field* field = instance_->FindEncounterField(field_id);
+  const mob::Mob* mob =
+      field == nullptr ? nullptr : field->mob_pool().Find(mob_id);
+  if (mob == nullptr) {
+    return std::nullopt;
+  }
+  return ViewOf(*mob);
+}
+
+bool EncounterContext::SpawnMob(const int32_t field_id,
+                                const int32_t template_id, const int32_t x,
+                                const int32_t y,
+                                const mob::MobAppearType appear) {
+  return Queue(EncounterSpawnMob{.field_id = field_id,
+                                 .template_id = template_id,
+                                 .x = x,
+                                 .y = y,
+                                 .appear = appear});
+}
+
+bool EncounterContext::RemoveMob(const int32_t field_id, const ObjectId mob_id,
+                                 const mob::MobLeaveType leave) {
+  if (mob_id == 0) {
+    return false;
+  }
+  return Queue(EncounterRemoveMobs{.field_id = field_id,
+                                   .mob_id = mob_id,
+                                   .template_id = 0,
+                                   .leave = leave});
+}
+
+bool EncounterContext::RemoveMobs(const int32_t field_id,
+                                  const int32_t template_id,
+                                  const mob::MobLeaveType leave) {
+  return Queue(EncounterRemoveMobs{.field_id = field_id,
+                                   .mob_id = 0,
+                                   .template_id = template_id,
+                                   .leave = leave});
+}
+
+bool EncounterContext::DamageMob(const int32_t field_id, const ObjectId mob_id,
+                                 const int64_t amount,
+                                 const uint32_t attacker) {
+  if (amount <= 0) {
+    return false;
+  }
+  return Queue(EncounterDamageMob{.field_id = field_id,
+                                  .mob_id = mob_id,
+                                  .amount = amount,
+                                  .attacker = attacker});
+}
+
+bool EncounterContext::SignalMob(const int32_t field_id, const ObjectId mob_id,
+                                 const int32_t signal, const int64_t value) {
+  return RunMobAction(
+      field_id, mob_id,
+      mob::SignalMobAction{.target = mob_id, .signal = signal, .value = value});
+}
+
+bool EncounterContext::RunMobAction(const int32_t field_id,
+                                    const ObjectId mob_id,
+                                    const mob::MobActionBody& body) {
+  return Queue(
+      EncounterMobAction{.field_id = field_id, .mob_id = mob_id, .body = body});
+}
+
+bool EncounterContext::Clock(const int32_t field_id, const int32_t seconds) {
+  return Queue(EncounterClock{.field_id = field_id, .seconds = seconds});
+}
+
+bool EncounterContext::DestroyClock(const int32_t field_id) {
+  return Queue(EncounterDestroyClock{.field_id = field_id});
+}
+
+bool EncounterContext::FieldNotice(
+    const int32_t field_id, const EncounterNotice notice,
+    const net::packets::field::ClosingNoticeKind kind, const int32_t minutes) {
+  return Queue(EncounterFieldNotice{.field_id = field_id,
+                                    .notice = notice,
+                                    .kind = kind,
+                                    .minutes = minutes});
+}
+
+bool EncounterContext::WarpUsers(const uint32_t character_id,
+                                 const int32_t field_id, const uint8_t portal,
+                                 const bool inside) {
+  return Queue(EncounterWarp{.character_id = character_id,
+                             .field_id = field_id,
+                             .portal = portal,
+                             .inside = inside});
+}
+
+bool EncounterContext::ShowTimeLeft(
+    const int32_t field_id, const std::optional<EncounterNotice> notice) {
+  const std::optional<int32_t> seconds = seconds_left();
+  if (!seconds || !Clock(field_id, *seconds)) {
+    return false;
+  }
+  if (!notice) {
+    return true;
+  }
+  constexpr int32_t kSecondsPerMinute = 60;
+  return FieldNotice(field_id, *notice,
+                     net::packets::field::ClosingNoticeKind::kUntilClose,
+                     (*seconds + kSecondsPerMinute - 1) / kSecondsPerMinute);
+}
+
+bool EncounterContext::ShortenTimeLimit(const std::chrono::seconds limit) {
+  return Queue(EncounterShortenTimeLimit{.limit = limit});
+}
+
+bool EncounterContext::End(const EncounterResult result) {
+  return Queue(EncounterEnd{.result = result});
+}
+
+bool EncounterContext::Queue(const EncounterActionBody& action) {
+  if (!instance_->QueueEncounterAction(action)) {
+    util::LogWarn("[Instance {}] an encounter action was refused",
+                  instance_->id());
+    return false;
+  }
+  return true;
+}
+
+Encounter::Encounter() {
+  LiveEncounters().fetch_add(1, std::memory_order_relaxed);
+}
+
+Encounter::~Encounter() {
+  LiveEncounters().fetch_sub(1, std::memory_order_relaxed);
+}
+
+size_t Encounter::LiveCount() {
+  return LiveEncounters().load(std::memory_order_relaxed);
+}
+
+void Encounter::Wake(EncounterContext& context) {
+  wake_at_ = FieldClock::time_point::max();
+  OnUpdate(context);
+}
+
+void Encounter::OnStart([[maybe_unused]] EncounterContext& context) {}
+
+void Encounter::OnUpdate([[maybe_unused]] EncounterContext& context) {}
+
+void Encounter::OnUserEnter([[maybe_unused]] EncounterContext& context,
+                            [[maybe_unused]] const uint32_t character_id,
+                            [[maybe_unused]] const int32_t field_id) {}
+
+void Encounter::OnUserLeave([[maybe_unused]] EncounterContext& context,
+                            [[maybe_unused]] const uint32_t character_id,
+                            [[maybe_unused]] const int32_t field_id) {}
+
+void Encounter::OnMobSpawn([[maybe_unused]] EncounterContext& context,
+                           [[maybe_unused]] const mob::Mob& mob,
+                           [[maybe_unused]] const int32_t field_id) {}
+
+int64_t Encounter::AdjustMobDamage([[maybe_unused]] EncounterContext& context,
+                                   [[maybe_unused]] const mob::Mob& mob,
+                                   [[maybe_unused]] const int32_t field_id,
+                                   [[maybe_unused]] const uint32_t attacker,
+                                   const int64_t amount) {
+  return amount;
+}
+
+void Encounter::OnMobDamaged(
+    [[maybe_unused]] EncounterContext& context,
+    [[maybe_unused]] const mob::Mob& mob,
+    [[maybe_unused]] const int32_t field_id,
+    [[maybe_unused]] const mob::MobDamagedEvent& event) {}
+
+void Encounter::OnMobDie([[maybe_unused]] EncounterContext& context,
+                         [[maybe_unused]] const mob::Mob& mob,
+                         [[maybe_unused]] const int32_t field_id,
+                         [[maybe_unused]] const mob::MobDeathEvent& event) {}
+
+bool Encounter::AllowRevive([[maybe_unused]] EncounterContext& context,
+                            [[maybe_unused]] const mob::Mob& dead,
+                            [[maybe_unused]] const int32_t field_id,
+                            [[maybe_unused]] const int32_t revive_template_id) {
+  return true;
+}
+
+void Encounter::OnSignal([[maybe_unused]] EncounterContext& context,
+                         [[maybe_unused]] const ObjectId mob_id,
+                         [[maybe_unused]] const int32_t field_id,
+                         [[maybe_unused]] const int32_t signal,
+                         [[maybe_unused]] const int64_t value) {}
+
+void Encounter::OnEnd([[maybe_unused]] EncounterContext& context,
+                      [[maybe_unused]] const FieldInstanceEndReason reason) {}
+
+void Encounter::WakeAt(const FieldClock::time_point when) {
+  wake_at_ = std::min(wake_at_, when);
+}
+
+void Encounter::ClearWake() { wake_at_ = FieldClock::time_point::max(); }
+
+void RegisterEncounter(const int32_t field_id, const EncounterFactory factory,
+                       const std::string_view name) {
+  Registry& registry = GetRegistry();
+  registry.entries.push_back(
+      Registration{.field_id = field_id, .factory = factory, .name = name});
+  registry.sorted = false;
+}
+
+bool FreezeEncounters() {
+  Registry& registry = GetRegistry();
+  std::ranges::stable_sort(registry.entries, {}, &Registration::field_id);
+  bool ok = true;
+  std::vector<Registration> kept;
+  kept.reserve(registry.entries.size());
+  for (const Registration& entry : registry.entries) {
+    if (!kept.empty() && kept.back().field_id == entry.field_id) {
+      util::LogError("[Encounter] field {} is registered twice ({} and {})",
+                     entry.field_id, kept.back().name, entry.name);
+      ok = false;
+      continue;
+    }
+    if (wz::FieldInfo::Get().GetField(entry.field_id) == nullptr) {
+      util::LogError("[Encounter] {} registers field {}, which Map.wz lacks",
+                     entry.name, entry.field_id);
+      ok = false;
+      continue;
+    }
+    kept.push_back(entry);
+  }
+  registry.entries = std::move(kept);
+  registry.sorted = true;
+  util::LogInfo("[Encounter] {} encounters registered",
+                registry.entries.size());
+  return ok;
+}
+
+std::unique_ptr<Encounter> CreateEncounter(const int32_t field_id) {
+  const Registry& registry = GetRegistry();
+  const auto found = std::ranges::lower_bound(registry.entries, field_id, {},
+                                              &Registration::field_id);
+  if (!registry.sorted || found == registry.entries.end() ||
+      found->field_id != field_id) {
+    return nullptr;
+  }
+  std::unique_ptr<Encounter> encounter = found->factory();
+  if (encounter != nullptr) {
+    encounter->name_ = found->name;
+  }
+  return encounter;
+}
+
+}  // namespace lonems::game::field

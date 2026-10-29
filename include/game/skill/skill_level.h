@@ -1,6 +1,8 @@
 #ifndef LONEMS_GAME_SKILL_SKILL_LEVEL_H_
 #define LONEMS_GAME_SKILL_SKILL_LEVEL_H_
 
+#include <array>
+#include <cstddef>
 #include <cstdint>
 #include <span>
 #include <string_view>
@@ -155,13 +157,34 @@ enum class SetSonOfLinkedSkillResult : uint32_t {
     std::span<const db::AccountCharacter> account_characters,
     std::span<const db::LinkedSkill> links);
 
-// sub_14CF8F0: incAllskill of the real parts' lines, souls and nebulites
-[[nodiscard]] int32_t GetRealEquipAllSkillBonus(
+// Epic item skill levels one real equip pass keeps, one item gives 3
+inline constexpr size_t kMaxEpicItemSkills = 16;
+
+struct EpicItemSkill {
+  int32_t skill_id = 0;
+  int32_t level = 0;
+};
+
+// What sub_14CF8F0 reads from the last ValidateStat's real equip
+struct RealEquipSkillBonus {
+  // incAllskill of the real parts' lines, souls and nebulites
+  int32_t all_skill = 0;
+  // The skill of the real weapon's soul option, else 0
+  int32_t soul_skill = 0;
+  std::array<EpicItemSkill, kMaxEpicItemSkills> epic_skills{};
+  size_t epic_skill_count = 0;
+
+  [[nodiscard]] std::span<const EpicItemSkill> epic_skills_view() const {
+    return std::span(epic_skills).first(epic_skill_count);
+  }
+};
+
+[[nodiscard]] RealEquipSkillBonus GetRealEquipSkillBonus(
     const stat::EquippedItems& real_equip);
 
 // sub_14CF8F0 and sub_1497790 on the last ValidateStat's gear and sets
 void BuildSkillLevelBonus(const character::CharacterData& character,
-                          int32_t real_equip_all_skill,
+                          const RealEquipSkillBonus& real_equip,
                           const stat::EquippedSetItems& sets,
                           const stat::TemporaryStats& temporary,
                           character::SkillLevelBonus& out);

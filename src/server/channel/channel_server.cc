@@ -16,24 +16,32 @@
 #include "client/client_identity.h"
 #include "command/command.h"
 #include "db/database.h"
+#include "db/pending_money_repository.h"
 #include "game/character/job.h"
+#include "game/constants/guild_constants.h"
 #include "game/field/field.h"
 #include "game/field/field_data.h"
 #include "game/field/field_manager.h"
 #include "game/field/field_state.h"
 #include "game/field/pool/npc_pool.h"
+#include "game/skill/guild/guild_skill.h"
+#include "game/stat/basic_stat.h"
 #include "game/summoned/summoned.h"
 #include "net/client_socket.h"
 #include "net/io_context_pool.h"
 #include "net/packet.h"
 #include "net/packet_handler.h"
 #include "net/packets/client_socket/client_socket_packet.h"
+#include "net/packets/field/field_packet.h"
 #include "net/packets/field/user_pool_packet.h"
 #include "net/packets/key_mapped/key_mapped_packet.h"
+#include "net/packets/user/user_remote_packet.h"
+#include "net/packets/wvs_context/guild_packet.h"
 #include "net/packets/wvs_context/wvs_context_packet.h"
 #include "server/channel/event_list.h"
 #include "server/channel/reward_box.h"
 #include "server/channel/script_conversation.h"
+#include "server/chat/chat_server.h"
 #include "server/migration/account_sessions.h"
 #include "server/migration/migration.h"
 #include "server/server_config.h"
@@ -43,6 +51,8 @@
 #include "util/log.h"
 #include "util/time.h"
 #include "world/channel.h"
+#include "world/guild/guild.h"
+#include "world/guild/guild_service.h"
 #include "world/party/party.h"
 #include "world/party/party_service.h"
 #include "world/world.h"
@@ -202,6 +212,7 @@ void ChannelServer::EnterGame(const std::shared_ptr<net::ClientSocket>& socket,
   user->set_client_identity(ticket.identity);
   user->set_item_sn_allocator(item_sn_allocator_.get());
   user->set_reward_box_giver(&reward_box_giver_);
+  user->set_world_notifier(this);
   user::User& entered = AttachUser(*socket, std::move(user));
   if (carries_unsaved) {
     entered.MarkDirty();
@@ -232,6 +243,14 @@ void ChannelServer::EnterGame(const std::shared_ptr<net::ClientSocket>& socket,
                  now);
   SendKeyMappedInit(entered);
   party_service_.OnUserEnter(MakePartyCharacter(entered));
+  if (guild_service_ != nullptr) {
+    guild_service_->OnUserEnter(MakeGuildCharacter(entered));
+  }
+  if (chat_server_ != nullptr) {
+    chat_server_->OnUserEnter(MakeChatCharacter(entered));
+    socket->SendPacket(
+        net::packets::field::ChatLetClientConnect(entered.character_id()));
+  }
   socket->SendPacket(net::packets::wvs_context::EventNameTag(
       entered.character_data().records()));
   LoadRewardBox(*this, entered);
@@ -249,6 +268,7 @@ bool ChannelServer::MigrateUser(user::User& user, MigrationTicket ticket) {
   }
   user.DropCarriedSummoned(game::summoned::SummonedLeaveType::kLeaveField);
   const bool cash_shop = ticket.target.cash_shop;
+  FlushGuildCommitment(user);
   ticket.account_id = user.account_id();
   ticket.character_id = user.character_id();
   ticket.session = user.session();
@@ -281,6 +301,9 @@ bool ChannelServer::MigrateUser(user::User& user, MigrationTicket ticket) {
   party_service_.OnUserMigrate(
       user.character_id(), cash_shop ? world::party::PartyMigration::kCashShop
                                      : world::party::PartyMigration::kChannel);
+  if (guild_service_ != nullptr) {
+    guild_service_->OnUserMigrate(user.character_id(), cash_shop);
+  }
   return true;
 }
 
@@ -379,6 +402,7 @@ void ChannelServer::LeaveGame(user::User& user) {
     util::LogError("[{}] Removing character {} from its field threw: {}",
                    name(), user.character_id(), error.what());
   }
+  FlushGuildCommitment(user);
   if (user.dirty()) {
     const uint64_t save_seq = user.mutable_character_data().TakeSaveSeq();
     user::SaveCharacter(database_, user::CharacterSnapshot{
@@ -387,6 +411,12 @@ void ChannelServer::LeaveGame(user::User& user) {
                                        .save_seq = save_seq});
   }
   party_service_.OnUserLeave(user.character_id());
+  if (guild_service_ != nullptr) {
+    guild_service_->OnUserLeave(user.character_id());
+  }
+  if (chat_server_ != nullptr) {
+    chat_server_->OnUserLeave(user.character_id(), user.session());
+  }
   sessions_.Release(user.account_id(), user.session());
   user.set_state(user::UserState::kDetached);
 }
@@ -487,6 +517,246 @@ void ChannelServer::Deliver(const world::party::PartyDelivery& delivery) const {
     }
     peer->socket().SendPacket(own_hp);
     user->socket().SendPacket(net::packets::user_pool::UserReceiveHP(*peer));
+  }
+}
+
+void ChannelServer::set_guild_service(world::guild::GuildService& service) {
+  guild_service_ = &service;
+  service.RegisterChannel(channel_.channel_id(), *this);
+}
+
+ChatCharacter ChannelServer::MakeChatCharacter(const user::User& user) {
+  return ChatCharacter{.character_id = user.character_id(),
+                       .account_id = user.account_id(),
+                       .session = user.session(),
+                       .client_key = user.client_identity().client_key,
+                       .world_id = static_cast<uint8_t>(world_.world_id()),
+                       .home = this};
+}
+
+void ChannelServer::CheckChatLine(ChatLineCheck check) {
+  asio::post(game_context_, [this, check = std::move(check)] mutable {
+    user::User* user = FindUser(check.character_id);
+    const bool accepted =
+        user != nullptr && user->field() != nullptr &&
+        !user->account().IsChatBlocked(util::NowUnixMillis()) &&
+        user->mutable_chat_helper().TryChat(check.text, false,
+                                            std::chrono::steady_clock::now());
+    check.done(accepted, std::move(check.text));
+  });
+}
+
+world::guild::GuildCharacter ChannelServer::MakeGuildCharacter(
+    const user::User& user) const {
+  const game::character::CharacterStat& stat =
+      user.character_data().character_stat();
+  return world::guild::GuildCharacter{.character_id = user.character_id(),
+                                      .name = stat.character_name,
+                                      .job = stat.job,
+                                      .sub_job = stat.sub_job,
+                                      .level = stat.level,
+                                      .channel_id = channel_.channel_id(),
+                                      .cash_shop = false,
+                                      .admin = user.account().IsAdminAccount()};
+}
+
+void ChannelServer::OnLevelOrJobChanged(const user::User& user) {
+  const game::character::CharacterStat& stat =
+      user.character_data().character_stat();
+  party_service_.OnMemberChanged(user.character_id(), stat.level, stat.job);
+  if (guild_service_ != nullptr) {
+    guild_service_->OnMemberChanged(user.character_id(), stat.level, stat.job);
+  }
+}
+
+void ChannelServer::OnExpGained(const user::User& user, const int64_t exp) {
+  if (guild_service_ != nullptr && exp > 0) {
+    guild_service_->OnExpGained(user.character_id(), exp);
+  }
+}
+
+void ChannelServer::OnGuildDisbandRequested(const user::User& user) {
+  if (guild_service_ != nullptr) {
+    guild_service_->RemoveGuild(user.character_id());
+  }
+}
+
+void ChannelServer::OnGuildCapacityRequested(
+    const user::User& user, std::shared_ptr<user::CharacterSnapshot> snapshot) {
+  if (guild_service_ != nullptr) {
+    guild_service_->IncreaseMaxMembers(user.character_id(),
+                                       std::move(snapshot));
+  }
+}
+
+void ChannelServer::OnGuildNameChangeRequested(const user::User& user,
+                                               std::string name) {
+  if (guild_service_ != nullptr) {
+    guild_service_->ChangeName(user.character_id(), std::move(name));
+  }
+}
+
+void ChannelServer::OnGuildRankingRequested(const user::User& user) {
+  if (guild_service_ != nullptr) {
+    guild_service_->ShowRanking(user.character_id());
+  }
+}
+
+void ChannelServer::OnAllianceCreateRequested(
+    const user::User& user, const uint32_t partner_id, std::string name,
+    std::shared_ptr<user::CharacterSnapshot> snapshot) {
+  if (guild_service_ != nullptr) {
+    guild_service_->alliances().Create(user.character_id(), partner_id,
+                                       std::move(name), std::move(snapshot));
+  }
+}
+
+void ChannelServer::OnAllianceCapacityRequested(
+    const user::User& user, std::shared_ptr<user::CharacterSnapshot> snapshot) {
+  if (guild_service_ != nullptr) {
+    guild_service_->alliances().IncreaseCapacity(user.character_id(),
+                                                 std::move(snapshot));
+  }
+}
+
+void ChannelServer::OnAllianceNameChangeRequested(const user::User& user,
+                                                  std::string name) {
+  if (guild_service_ != nullptr) {
+    guild_service_->alliances().ChangeName(user.character_id(),
+                                           std::move(name));
+  }
+}
+
+void ChannelServer::OnAllianceNoticeRequested(const user::User& user,
+                                              std::string notice) {
+  if (guild_service_ != nullptr) {
+    guild_service_->alliances().SetNotice(user.character_id(),
+                                          std::move(notice));
+  }
+}
+
+void ChannelServer::OnAllianceDestroyRequested(const user::User& user) {
+  if (guild_service_ != nullptr) {
+    guild_service_->alliances().Destroy(user.character_id());
+  }
+}
+
+void ChannelServer::FlushGuildCommitment(user::User& user) const {
+  const int64_t exp = user.TakeGuildCommitment();
+  if (guild_service_ != nullptr && exp > 0) {
+    guild_service_->OnExpGained(user.character_id(), exp);
+  }
+}
+
+void ChannelServer::Post(world::guild::GuildDelivery delivery) {
+  asio::post(game_context_,
+             [this, delivery = std::move(delivery)] { Deliver(delivery); });
+}
+
+void ChannelServer::PayGuildRefund(
+    user::User& user, const world::guild::GuildDelivery& delivery) {
+  const uint32_t character_id = delivery.character_id;
+  const uint64_t request_id = delivery.refund_request_id;
+  const int64_t money = delivery.money;
+  database_.Run(
+      character_id, game_context_.get_executor(),
+      [character_id, request_id](db::Connection& connection) {
+        return db::HasPendingMoney(connection, character_id, request_id);
+      },
+      [this, weak = user.weak_from_this(), character_id, request_id,
+       money](const db::Result<bool> pending) {
+        const std::shared_ptr<user::User> owed = weak.lock();
+        if (!pending || !*pending || owed == nullptr ||
+            owed->state() != user::UserState::kInField) {
+          if (!pending) {
+            util::LogError("[{}] Refund {} of character {} was not checked: {}",
+                           name(), request_id, character_id,
+                           pending.error().message);
+          }
+          return;
+        }
+        if (!owed->ClaimPendingMoney(request_id, money)) {
+          util::LogWarn(
+              "[{}] {} mesos of character {} are kept for the next login.",
+              name(), money, character_id);
+        }
+      });
+}
+
+void ChannelServer::MoveToGuildMate(user::User& user, const uint32_t mate_id) {
+  const user::User* mate = FindUser(mate_id);
+  game::field::Field* field = mate == nullptr ? nullptr : mate->field();
+  if (field == nullptr || field->instance() != nullptr ||
+      user.field() == nullptr || user.field()->instance() != nullptr ||
+      user.dead()) {
+    user.socket().SendPacket(net::packets::wvs_context::UseGuildSkillErr(
+        net::packets::wvs_context::GuildSkillUseError::kNoTarget));
+    return;
+  }
+  field_manager_.TransferUser(
+      user,
+      game::field::TransferTarget{
+          .field_id = field->field_id(),
+          .instance = game::field::kSharedInstance,
+          .portal = 0,
+          .spawn_position = game::field::FieldPoint{.x = mate->position().x,
+                                                    .y = mate->position().y},
+          .revive = false,
+          .white_fade_in_out = false,
+          .overlap_screen = false},
+      game::field::FieldClock::now());
+}
+
+void ChannelServer::Deliver(const world::guild::GuildDelivery& delivery) {
+  user::User* user = FindUser(delivery.character_id);
+  if (user == nullptr || user->state() != user::UserState::kInField) {
+    if (delivery.action == world::guild::GuildDeliveryAction::kRefundMoney) {
+      util::LogWarn("[{}] {} mesos of character {} wait for the next login.",
+                    name(), delivery.money, delivery.character_id);
+    }
+    return;
+  }
+  if (delivery.membership) {
+    const world::guild::GuildMembership& old = user->guild_membership();
+    const bool guild_changed = old.guild_id != delivery.membership->guild_id;
+    user->set_guild_membership(*delivery.membership);
+    user->RecalcStats(game::stat::StatLayer::kPassiveSkill);
+    if (delivery.remote_view_changed && user->field() != nullptr) {
+      const game::guild::GuildMark& mark = delivery.membership->mark;
+      user->field()->user_pool().Broadcast(
+          net::packets::user_remote::UserGuildNameChanged(user->character_id(),
+                                                          mark.guild_name),
+          user);
+      user->field()->user_pool().Broadcast(
+          net::packets::user_remote::UserGuildMarkChanged(user->character_id(),
+                                                          mark),
+          user);
+    }
+    if (guild_changed) {
+      std::ignore = user->TakeGuildCommitment();
+    }
+  }
+  if (delivery.packet) {
+    user->socket().SendPacket(*delivery.packet);
+  }
+  switch (delivery.action) {
+    case world::guild::GuildDeliveryAction::kNone:
+      break;
+    case world::guild::GuildDeliveryAction::kRefundMoney:
+      PayGuildRefund(*user, delivery);
+      break;
+    case world::guild::GuildDeliveryAction::kUseSkill:
+      if (!game::skill::ApplyGuildActiveSkill(
+              *user, delivery.skill_id, delivery.skill_level,
+              std::chrono::steady_clock::now())) {
+        util::LogWarn(
+            "[{}] Guild skill {} of character {} was paid but not set.", name(),
+            delivery.skill_id, delivery.character_id);
+      }
+      break;
+  }
+  if (delivery.move_to_character_id != 0) {
+    MoveToGuildMate(*user, delivery.move_to_character_id);
   }
 }
 

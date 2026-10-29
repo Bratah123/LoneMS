@@ -16,6 +16,8 @@ struct FarmMonster;
 
 namespace lonems::game::stat {
 
+struct EquippedItems;
+
 // 3 decks of 3 cards plus every deck skill of each, the farm groups alike
 inline constexpr size_t kMaxApplySkills = 64;
 
@@ -48,6 +50,14 @@ struct ApplySkillList {
 // CharacterData::GetMonsterBattleInGameAbillityRate 0x6B09E0
 [[nodiscard]] int32_t GetMonsterBattleInGameAbilityRate(
     const character::CharacterData& character);
+
+// UpdatePassiveSkillData 0x152D3AE: the real weapon's PS enchant scroll skill
+[[nodiscard]] ApplySkill GetPsEnchantApplySkill(
+    const EquippedItems& real_equip);
+
+// UpdatePassiveSkillData 0x152D2F4: King of Neckbraces at the worn tag count
+[[nodiscard]] ApplySkill GetEventNameTagApplySkill(
+    const character::CharacterData& character, int64_t now);
 
 }  // namespace lonems::game::stat
 

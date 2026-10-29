@@ -6,6 +6,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <span>
 #include <string_view>
 #include <utility>
@@ -37,7 +38,7 @@ using item::BodyPart;
 using CTS = CharacterTemporaryStat;
 
 constexpr int32_t kPercent = 100;
-// sub_6DAC00 0x6DAC00: socket i is filled when bit 0x10 << i of the state is
+// sub_6DAC00 0x6DAC00: socket i is filled when state bit 0x10 << i is set
 constexpr int32_t kFilledSocketFlag = 0x10;
 constexpr int64_t kMillisPerDay = 86'400'000;
 // 1970-01-01 was a Thursday, SYSTEMTIME wDayOfWeek 4
@@ -49,8 +50,7 @@ constexpr int32_t kVariableStatMaxLevel = 100;
 constexpr int32_t kAlwaysCountedItem = 1'142'298;
 // sub_6BFF40 0x6BFF40: the cash items whose incLEV raises the equip level
 constexpr int32_t kEquipLevelItemCategory = 559;
-// CharacterData::GetEqpLevMinus 0x6B4F40: an overall worn at part 5 reads
-// the larger of the part 5 and part 6 reductions
+// GetEqpLevMinus 0x6B4F40: an overall takes the larger part 5 or 6 cut
 constexpr int32_t kOverallCategory = 105;
 // The QuestEx records InitEqpLevMinusInfo reads
 constexpr uint16_t kEqpLevMinusQuestFirst = 12'300;
@@ -58,12 +58,10 @@ constexpr uint16_t kEqpLevMinusQuestLast = 12'320;
 // Each value is YYMMDDHHmm then the two digit reduction
 constexpr size_t kEqpLevMinusValueLength = 12;
 constexpr size_t kEqpLevMinusDigits = 2;
-// CharacterData::CheckBitsCase 0x6CFAE0: QuestEx 7022 e and c, and the
-// 3090000 + c case item the character must hold
+// CheckBitsCase 0x6CFAE0: QuestEx 7022 e and c, and case item 3090000 + c
 constexpr uint16_t kBitsCaseQuest = 7022;
 constexpr int32_t kBitsCaseItemBase = 3'090'000;
-// CWvsContext::SetEquippedSetItem 0x168B570: QR 41907 names a Zero joker's
-// set for its 156 / 157 weapons
+// SetEquippedSetItem 0x168B570: QR 41907 names a Zero 156 / 157 joker's set
 constexpr uint16_t kZeroJokerSetQuest = 41'907;
 constexpr std::array<int32_t, 2> kZeroJokerCategories = {156, 157};
 // CItemInfo::IsJokerToSetItem 0x986900 needs an equip id
@@ -71,8 +69,7 @@ constexpr int32_t kEquipItemPrefix = 1;
 constexpr int32_t kItemPrefixDivisor = 1'000'000;
 // The categories a parts list head is compared by
 constexpr int32_t kCategoryDivisor = 10'000;
-// CheckEquippedSetItem 0x1691E90: NonBP array 4 (25 slots) needs
-// CheckBitsCase, array 1 (5 slots) belongs to a Mechanic
+// CheckEquippedSetItem 0x1691E90: array 4 needs CheckBitsCase, 1 a Mechanic
 constexpr uint8_t kBitsNonBpArray = 4;
 constexpr uint8_t kMechanicNonBpArray = 1;
 // get_real_equip: the NonBP arrays that add no flats, and the Zero beta one
@@ -188,10 +185,9 @@ const item::ItemSlotEquip* EquipAt(const inventory::Inventory& equips,
                          : nullptr;
 }
 
-EquippedItem MakeEquipped(const item::ItemSlotEquip& equip, const int16_t part,
+EquippedItem MakeEquipped(const item::ItemSlotEquip& equip,
+                          const wz::ItemTemplate* item, const int16_t part,
                           const int16_t position, const bool cash) {
-  const wz::ItemTemplate* item =
-      wz::ItemInfo::Get().GetItem(equip.base.item_id);
   return EquippedItem{
       .equip = &equip,
       .item = item,
@@ -201,6 +197,30 @@ EquippedItem MakeEquipped(const item::ItemSlotEquip& equip, const int16_t part,
       .zero_beta_hidden = false,
       .options = FindEquippedItemOptions(equip, item, part, cash),
   };
+}
+
+EquippedItem MakeEquipped(const item::ItemSlotEquip& equip, const int16_t part,
+                          const int16_t position, const bool cash) {
+  return MakeEquipped(equip, wz::ItemInfo::Get().GetItem(equip.base.item_id),
+                      part, position, cash);
+}
+
+// setItemID and jokerToSetItem of a template
+struct SetKeys {
+  int32_t set_item_id = 0;
+  int32_t joker_to_set_item = 0;
+};
+
+SetKeys GetSetKeys(const wz::ItemTemplate* item) {
+  if (item == nullptr) {
+    return {};
+  }
+  if (const wz::EquipItem* equip = wz::ItemInfo::Get().GetEquipItem(*item)) {
+    return {.set_item_id = equip->set_item_id,
+            .joker_to_set_item = equip->joker_to_set_item};
+  }
+  return {.set_item_id = item->set_item_id(),
+          .joker_to_set_item = item->joker_to_set_item()};
 }
 
 bool IsZeroBeta(const CharacterData& character) {
@@ -240,8 +260,7 @@ bool CheckCondition(const wz::EquipAdditionCondition* condition,
       stat.craft_exp < condition->craft) {
     return false;
   }
-  // CItemInfo::CalcEquipItemQuality 0x98D800 is not ported, and no item
-  // sets itemQuality
+  // CalcEquipItemQuality 0x98D800 is not ported and no item sets itemQuality
   return condition->item_quality <= wz::kNoItemQualityCondition;
 }
 
@@ -264,8 +283,7 @@ void AddStatInc(AdditionalStatInc& out, const wz::StatIncAddition& block) {
   out.mmp_r += block.inc_mmp_r;
 }
 
-// ValidateAdditionalItemEffect 0x169E45C .. 0x169E677: ceilf of one float
-// multiply per field, through _ftol2
+// 0x169E45C .. 0x169E677: ceilf of one float multiply, through _ftol2
 int32_t VariableStatValue(const float per_level, const int32_t levels) {
   const auto value = static_cast<float>(per_level * static_cast<float>(levels));
   return static_cast<int32_t>(std::ceil(value));
@@ -287,7 +305,7 @@ void AddVariableStat(AdditionalStatInc& out, const wz::VariableStat& stat,
   out.mmp += VariableStatValue(stat.inc_mmp, levels);
 }
 
-// The QuestEx record's key=value; pairs
+// The key=value pairs of a QuestEx record
 template <typename Visit>
 void ForEachQuestExPair(const std::string_view record, Visit visit) {
   size_t start = 0;
@@ -321,21 +339,25 @@ int32_t FindEqpLevMinus(const CharacterData& character, const int32_t part,
                         bool& found) {
   int32_t minus = 0;
   found = false;
-  for (uint16_t quest = kEqpLevMinusQuestFirst; quest <= kEqpLevMinusQuestLast;
-       ++quest) {
-    ForEachQuestExPair(character.GetQuestExValue(quest),
-                       [&](std::string_view key, const std::string_view value) {
-                         if (!key.empty() && key.front() == 'p') {
-                           key.remove_prefix(1);
-                         }
-                         if (AtoI(key) != part || part == 0 ||
-                             value.size() != kEqpLevMinusValueLength) {
-                           return;
-                         }
-                         minus = AtoI(value.substr(kEqpLevMinusValueLength -
-                                                   kEqpLevMinusDigits));
-                         found = true;
-                       });
+  const std::span<const character::QuestRecordEx> records =
+      character.quest_records_ex();
+  for (auto record =
+           std::ranges::lower_bound(records, kEqpLevMinusQuestFirst, {},
+                                    &character::QuestRecordEx::quest_id);
+       record != records.end() && record->quest_id <= kEqpLevMinusQuestLast;
+       ++record) {
+    ForEachQuestExPair(record->value, [&](std::string_view key,
+                                          const std::string_view value) {
+      if (!key.empty() && key.front() == 'p') {
+        key.remove_prefix(1);
+      }
+      if (AtoI(key) != part || part == 0 ||
+          value.size() != kEqpLevMinusValueLength) {
+        return;
+      }
+      minus = AtoI(value.substr(kEqpLevMinusValueLength - kEqpLevMinusDigits));
+      found = true;
+    });
   }
   return minus;
 }
@@ -372,6 +394,17 @@ void AddSoul(ItemStats& out, const wz::ItemOptionLevelData* data) {
                .luk = data->inc_luk() + data->inc_luk_r()};
 }
 
+// IsAbleToEquip 0x98B420 of one worn item, split so a pass only compares stats
+struct EquipVerdict {
+  Quad need{};
+  Quad own{};
+  // Every check but reqSTR .. reqLUK passes against the parts worn now
+  bool able = true;
+  bool compares_stats = false;
+  // A normal part whose noPotentialFieldtype is the field type
+  bool no_potential_field = false;
+};
+
 struct RealEquipState {
   const CharacterData& character;
   const CharacterStat& stat;
@@ -387,11 +420,18 @@ struct RealEquipState {
   // Indexed by part 1 .. 65
   std::array<const item::ItemSlotEquip*, kMaxStatBodyPart + 1> normal{};
   std::array<const item::ItemSlotEquip*, kMaxStatBodyPart + 1> cash{};
+  // Their templates, looked up once per rebuild
+  std::array<const wz::ItemTemplate*, kMaxStatBodyPart + 1> normal_item{};
+  std::array<const wz::ItemTemplate*, kMaxStatBodyPart + 1> cash_item{};
   // The raw NonBP array 5 slots 1500 .. 1513
   std::array<const item::ItemSlotEquip*, inventory::kZeroPartCount>
       zero_parts{};
   std::array<NonBpEquippedItem, kMaxNonBpEquippedItems> non_bp{};
   size_t non_bp_count = 0;
+  // The fixpoint's checks of normal[], cash[] and non_bp[]
+  std::array<EquipVerdict, kMaxStatBodyPart + 1> normal_verdict{};
+  std::array<EquipVerdict, kMaxStatBodyPart + 1> cash_verdict{};
+  std::array<EquipVerdict, kMaxNonBpEquippedItems> non_bp_verdict{};
   Quad base{};
   Quad flat{};
   Quad rate{};
@@ -440,8 +480,7 @@ ItemStats NormalItemStats(const RealEquipState& state,
   return out;
 }
 
-// What a removal takes back. A Zero weapon's lines once, the soul whatever
-// the field, and socket 2's rate read through potential line 2's option
+// What a removal takes back, a Zero weapon's lines once and the soul always
 ItemStats RemovedItemStats(const RealEquipState& state,
                            const item::ItemSlotEquip& equip,
                            const wz::ItemTemplate* item, const int16_t part,
@@ -454,6 +493,7 @@ ItemStats RemovedItemStats(const RealEquipState& state,
     for (size_t line = options.first_line; line < options.last_line; ++line) {
       AddOption(out, options.lines[line]);
     }
+    // Socket 2's rate is read through potential line 2's option id
     constexpr size_t kQuirkSocket = 2;
     for (size_t socket = 0; socket < options.sockets.size(); ++socket) {
       if (socket != kQuirkSocket) {
@@ -501,8 +541,7 @@ bool IsZeroJokerCategory(const int32_t item_id) {
                                item_id / kCategoryDivisor);
 }
 
-// sub_98B970: the set a joker fills, the highest reqLevel candidate. The
-// second value is false when no set takes it
+// sub_98B970: the joker's set, the highest reqLevel one. False for none
 std::pair<int32_t, bool> FindJokerSet(const CharacterData& character,
                                       const int32_t joker_id,
                                       std::span<const EquippedSetItem> sets) {
@@ -559,8 +598,7 @@ class SetCounter {
  public:
   explicit SetCounter(EquippedSetItems& out) : out_(out) {}
 
-  // ZMap GetAt: the set's entry, made on first use. Sets with no
-  // SETITEMINFO are left out, since no reader finds them
+  // ZMap GetAt, made on first use. A set with no SETITEMINFO is left out
   EquippedSetItem* Get(const int32_t set_id) {
     for (size_t i = 0; i < out_.count; ++i) {
       if (out_.sets[i].info->set_item_id == set_id) {
@@ -604,8 +642,7 @@ class SetCounter {
     return true;
   }
 
-  // One set item, with the head rule of CWvsContext::SetEquippedSetItem
-  // 0x168B570 or without it (the get_real_equip map)
+  // One set item, with SetEquippedSetItem 0x168B570's head rule or without
   void Add(const int32_t set_id, const int32_t item_id, const bool head_rule) {
     EquippedSetItem* set = Get(set_id);
     if (set == nullptr) {
@@ -651,17 +688,17 @@ struct JokerList {
   }
 };
 
-// One item of a set pass. get_real_equip takes jokers from jokerToSetItem
-// alone, CheckEquippedSetItem also from a Zero's QR 41907
+// One item of a set pass. Only CheckEquippedSetItem reads QR 41907 jokers
 void CountSetItem(const CharacterData& character, SetCounter& counter,
                   JokerList& jokers, const item::ItemSlotEquip& equip,
                   const wz::ItemTemplate* item, const bool check_pass) {
   const int32_t item_id = equip.base.item_id;
-  if (item != nullptr && item->set_item_id() != 0) {
-    counter.Add(item->set_item_id(), item_id, check_pass);
+  const SetKeys keys = GetSetKeys(item);
+  if (keys.set_item_id != 0) {
+    counter.Add(keys.set_item_id, item_id, check_pass);
     return;
   }
-  if (item != nullptr && item->joker_to_set_item() != 0 &&
+  if (keys.joker_to_set_item != 0 &&
       (!check_pass || item_id / kItemPrefixDivisor == kEquipItemPrefix)) {
     jokers.Add(item_id);
     return;
@@ -691,8 +728,7 @@ const item::ItemSlotEquip* ZeroBetaPart(
   return cash[static_cast<size_t>(inventory::kZeroPartBodyParts[index])];
 }
 
-// The set map of get_real_equip: no head rule, jokers from the normal and
-// cash parts, and each pet id once
+// get_real_equip's set map: no head rule, normal and cash jokers, pets once
 EquippedSetItems CountRealEquipSets(const RealEquipState& state) {
   EquippedSetItems out;
   SetCounter counter(out);
@@ -701,7 +737,7 @@ EquippedSetItems CountRealEquipSets(const RealEquipState& state) {
   for (int16_t part = 1; part <= kMaxStatBodyPart; ++part) {
     if (const item::ItemSlotEquip* equip = state.normal[part]) {
       CountSetItem(state.character, counter, jokers, *equip,
-                   items.GetItem(equip->base.item_id), false);
+                   state.normal_item[part], false);
     }
   }
   if (state.zero_beta) {
@@ -716,7 +752,7 @@ EquippedSetItems CountRealEquipSets(const RealEquipState& state) {
     for (int16_t part = 1; part <= kMaxStatBodyPart; ++part) {
       if (const item::ItemSlotEquip* equip = state.cash[part]) {
         CountSetItem(state.character, counter, jokers, *equip,
-                     items.GetItem(equip->base.item_id), false);
+                     state.cash_item[part], false);
       }
     }
   }
@@ -784,21 +820,24 @@ int32_t GetEquipLevelBonus(const CharacterData& character) {
   return best;
 }
 
-// CItemInfo::IsAbleToEquip 0x98B420 with get_real_equip's arguments: the
-// totals without the item's own STR .. LUK, the current real parts
-bool IsAbleToEquipNow(const RealEquipState& state,
-                      const item::ItemSlotEquip& equip,
-                      const wz::ItemTemplate* item, const int32_t check_part,
-                      const character::Gender gender,
-                      const item::ItemSlotPet* pet, const int32_t position) {
-  // CItemInfo::IsAbleToEquip 0x98B420 refuses an id Item.wz lacks. The client
-  // never holds one, and the server keeps it rather than take it off
+// IsAbleToEquip 0x98B420 with every reqSTR .. reqLUK met, and those needs
+EquipVerdict CheckAllButStats(const RealEquipState& state,
+                              const item::ItemSlotEquip& equip,
+                              const wz::ItemTemplate* item,
+                              const int32_t check_part,
+                              const character::Gender gender,
+                              const item::ItemSlotPet* pet,
+                              const int32_t position) {
+  EquipVerdict out;
+  // The client never holds an id Item.wz lacks. The server keeps it on
   if (item == nullptr) {
-    return true;
+    return out;
   }
   const CharacterStat& stat = state.stat;
-  const Quad total = state.base + state.flat;
-  const Quad own = EquipFlat(equip.item);
+  const wz::EquipItem* found = wz::ItemInfo::Get().GetEquipItem(*item);
+  const wz::EquipItem made =
+      found != nullptr ? wz::EquipItem{} : wz::MakeEquipItem(*item);
+  const wz::EquipItem& entry = found != nullptr ? *found : made;
   const auto part_id = [&state](const BodyPart part) {
     const item::ItemSlotEquip* worn = state.normal[static_cast<size_t>(part)];
     return worn != nullptr ? worn->base.item_id : 0;
@@ -808,17 +847,18 @@ bool IsAbleToEquipNow(const RealEquipState& state,
                                             static_cast<int16_t>(check_part),
                                             equip.base.item_id),
                state.level_base);
-  return inventory::IsAbleToEquip(
-      *item, equip,
+  constexpr int32_t kAnyStat = std::numeric_limits<int32_t>::max();
+  out.able = inventory::IsAbleToEquip(
+      entry, equip,
       inventory::EquipCheck{
           .gender = gender,
           .level = level,
           .job = stat.job,
           .sub_job = stat.sub_job,
-          .str = total.str - own.str,
-          .dex = total.dex - own.dex,
-          .int_ = total.int_ - own.int_,
-          .luk = total.luk - own.luk,
+          .str = kAnyStat,
+          .dex = kAnyStat,
+          .int_ = kAnyStat,
+          .luk = kAnyStat,
           .pop = stat.pop,
           .pvp_grade = stat.pvp_grade,
           .pet = pet,
@@ -827,6 +867,79 @@ bool IsAbleToEquipNow(const RealEquipState& state,
           .machine_heart_item_id = part_id(BodyPart::kMachineHeart),
           .position = position,
       });
+  out.compares_stats = inventory::ChecksEquipStats(stat.job);
+  out.need = {.str = entry.req_str,
+              .dex = entry.req_dex,
+              .int_ = entry.req_int,
+              .luk = entry.req_luk};
+  out.own = EquipFlat(equip.item);
+  return out;
+}
+
+// IsAbleToEquip on the totals without the item's own STR .. LUK
+bool PassesNow(const RealEquipState& state, const EquipVerdict& verdict) {
+  if (!verdict.able) {
+    return false;
+  }
+  if (!verdict.compares_stats) {
+    return true;
+  }
+  const Quad total = state.base + state.flat;
+  return total.str - verdict.own.str >= verdict.need.str &&
+         total.dex - verdict.own.dex >= verdict.need.dex &&
+         total.int_ - verdict.own.int_ >= verdict.need.int_ &&
+         total.luk - verdict.own.luk >= verdict.need.luk;
+}
+
+character::Gender NonBpGender(const RealEquipState& state,
+                              const uint8_t array) {
+  if (array == kAndroidNonBpArray) {
+    return character::Gender::kNone;
+  }
+  if (array == kZeroNonBpArray) {
+    return character::Gender::kFemale;
+  }
+  return static_cast<character::Gender>(state.stat.gender);
+}
+
+// Every check a pass repeats depends on the weapon, android and heart worn
+void CheckWornItems(RealEquipState& state) {
+  const auto gender = static_cast<character::Gender>(state.stat.gender);
+  for (int16_t part = 1; part <= kMaxStatBodyPart; ++part) {
+    const item::ItemSlotEquip* normal = state.normal[part];
+    const item::ItemSlotEquip* cash = state.cash[part];
+    if (normal == nullptr && cash == nullptr) {
+      continue;
+    }
+    const item::ItemSlotPet* pet =
+        inventory::GetActivePetForPetEquip(state.character, part);
+    if (normal != nullptr) {
+      const wz::ItemTemplate* item = state.normal_item[part];
+      EquipVerdict& verdict = state.normal_verdict[part];
+      verdict = CheckAllButStats(state, *normal, item, part, gender, pet,
+                                 inventory::kNormalEquipCheckPosition);
+      verdict.no_potential_field =
+          IsNoPotentialFieldtype(item, state.field_type);
+    }
+    if (cash != nullptr) {
+      state.cash_verdict[part] = CheckAllButStats(
+          state, *cash, state.cash_item[part], part, gender, pet, part);
+    }
+  }
+  for (size_t i = 0; i < state.non_bp_count; ++i) {
+    const NonBpEquippedItem& worn = state.non_bp[i];
+    if (worn.real) {
+      state.non_bp_verdict[i] = CheckAllButStats(
+          state, *worn.worn.equip, worn.worn.item, worn.worn.part,
+          NonBpGender(state, worn.array), nullptr, worn.worn.part);
+    }
+  }
+}
+
+bool IsPairedPart(const int16_t part) {
+  return part == static_cast<int16_t>(BodyPart::kWeapon) ||
+         part == static_cast<int16_t>(BodyPart::kAndroid) ||
+         part == static_cast<int16_t>(BodyPart::kMachineHeart);
 }
 
 void RecomputeAmount(RealEquipState& state) {
@@ -834,12 +947,10 @@ void RecomputeAmount(RealEquipState& state) {
   state.flat += state.amount;
 }
 
-// The take back after a refusal: the flats always, then with a template the
-// old amounts and the options, and new amounts. stat_r stays in the rates
+// After a refusal: the flats, the amounts and options. stat_r stays
 void TakeBack(RealEquipState& state, const item::ItemSlotEquip& equip,
-              const int16_t part, const bool cash) {
-  const wz::ItemTemplate* item =
-      wz::ItemInfo::Get().GetItem(equip.base.item_id);
+              const wz::ItemTemplate* item, const int16_t part,
+              const bool cash) {
   const ItemStats removed = RemovedItemStats(state, equip, item, part, cash);
   state.flat -= removed.flat;
   if (item == nullptr) {
@@ -850,31 +961,23 @@ void TakeBack(RealEquipState& state, const item::ItemSlotEquip& equip,
   RecomputeAmount(state);
 }
 
-// One pass over parts 1 .. 65: the first refused normal or cash item comes
-// off. True when one did
+// One pass over parts 1 .. 65 that takes off the first refused item
 bool RemoveOneBodyPartItem(RealEquipState& state) {
-  const wz::ItemInfo& items = wz::ItemInfo::Get();
-  const auto gender = static_cast<character::Gender>(state.stat.gender);
   for (int16_t part = 1; part <= kMaxStatBodyPart; ++part) {
     if (const item::ItemSlotEquip* equip = state.normal[part]) {
-      const wz::ItemTemplate* item = items.GetItem(equip->base.item_id);
-      const bool refused =
-          IsNoPotentialFieldtype(item, state.field_type) ||
-          !IsAbleToEquipNow(
-              state, *equip, item, part, gender,
-              inventory::GetActivePetForPetEquip(state.character, part),
-              inventory::kNormalEquipCheckPosition);
-      if (refused) {
-        TakeBack(state, *equip, part, false);
+      const EquipVerdict& verdict = state.normal_verdict[part];
+      if (verdict.no_potential_field || !PassesNow(state, verdict)) {
+        TakeBack(state, *equip, state.normal_item[part], part, false);
         state.normal[part] = nullptr;
+        if (IsPairedPart(part)) {
+          CheckWornItems(state);
+        }
         return true;
       }
     }
     if (const item::ItemSlotEquip* equip = state.cash[part]) {
-      const wz::ItemTemplate* item = items.GetItem(equip->base.item_id);
-      bool refused = !IsAbleToEquipNow(
-          state, *equip, item, part, gender,
-          inventory::GetActivePetForPetEquip(state.character, part), part);
+      const wz::ItemTemplate* item = state.cash_item[part];
+      bool refused = !PassesNow(state, state.cash_verdict[part]);
       const int32_t item_id = equip->base.item_id;
       if (part == static_cast<int16_t>(BodyPart::kWeapon) &&
           item_id / kCashWeaponDivisor == kCashWeaponPrefix &&
@@ -886,7 +989,7 @@ bool RemoveOneBodyPartItem(RealEquipState& state) {
         refused = true;
       }
       if (refused) {
-        TakeBack(state, *equip, part, true);
+        TakeBack(state, *equip, item, part, true);
         state.cash[part] = nullptr;
         return true;
       }
@@ -901,17 +1004,8 @@ bool RemoveNonBpItems(RealEquipState& state) {
   std::array<bool, kNonBpEquipArrayCount> array_done{};
   for (size_t i = 0; i < state.non_bp_count; ++i) {
     NonBpEquippedItem& worn = state.non_bp[i];
-    if (!worn.real || array_done[worn.array]) {
-      continue;
-    }
-    auto gender = static_cast<character::Gender>(state.stat.gender);
-    if (worn.array == kAndroidNonBpArray) {
-      gender = character::Gender::kNone;
-    } else if (worn.array == kZeroNonBpArray) {
-      gender = character::Gender::kFemale;
-    }
-    if (IsAbleToEquipNow(state, *worn.worn.equip, worn.worn.item,
-                         worn.worn.part, gender, nullptr, worn.worn.part)) {
+    if (!worn.real || array_done[worn.array] ||
+        PassesNow(state, state.non_bp_verdict[i])) {
       continue;
     }
     worn.real = false;
@@ -960,8 +1054,7 @@ Quad BaseStats(const RealEquipInput& input, const CharacterStat& stat) {
   return base;
 }
 
-// The NonBP loop: every slot goes in the real arrays (array 4 only with
-// CheckBitsCase), the flats from the filtered ones
+// The NonBP loop: every slot is real (array 4 only with CheckBitsCase)
 void LoadNonBp(RealEquipState& state, const inventory::Inventory& equips,
                const bool bits_case) {
   for (size_t array = 0; array < kNonBpEquipArrayCount; ++array) {
@@ -1027,6 +1120,11 @@ AdditionalItemEffect ValidateAdditionalItemEffect(
           std::min<int32_t>(stat.level, kVariableStatMaxLevel) -
           item->req_level() + static_cast<uint8_t>(item->reduce_req());
       AddVariableStat(out.stat_inc, *variable, levels);
+    }
+    // 0x169E686: every group listing the item adds its nCUC (+83)
+    for (const wz::EquipUpgradeItem& listed :
+         items.GetEquipUpgradeItems(item_id)) {
+      out.equip_upgrade.Add(listed.group, equip->item.cuc);
     }
     const wz::EquipAddition* addition = items.GetEquipAddition(item_id);
     if (addition == nullptr) {
@@ -1172,8 +1270,9 @@ EquippedItems GetRealEquip(const RealEquipInput& input) {
       continue;
     }
     state.normal[part] = equip;
-    const ItemStats stats = NormalItemStats(
-        state, *equip, items.GetItem(equip->base.item_id), part);
+    state.normal_item[part] = items.GetItem(equip->base.item_id);
+    const ItemStats stats =
+        NormalItemStats(state, *equip, state.normal_item[part], part);
     state.flat += stats.flat;
     state.rate += stats.rate;
   }
@@ -1184,6 +1283,7 @@ EquippedItems GetRealEquip(const RealEquipInput& input) {
       continue;
     }
     state.cash[part] = equip;
+    state.cash_item[part] = items.GetItem(equip->base.item_id);
     if ((part == pendant && state.pendant_expired) || state.zero_beta ||
         !IsCountedEquip(*equip)) {
       continue;
@@ -1238,6 +1338,7 @@ EquippedItems GetRealEquip(const RealEquipInput& input) {
                    .luk = psd.luk_fx + Percent(psd.int2luk, stat.int_)};
   }
 
+  CheckWornItems(state);
   bool removed = true;
   while (removed) {
     removed = RemoveOneBodyPartItem(state);
@@ -1268,7 +1369,8 @@ EquippedItems GetRealEquip(const RealEquipInput& input) {
     const int16_t raw_part = state.zero_beta && part == weapon ? shield : part;
     raw_used[static_cast<size_t>(raw_part)] = true;
     out.items[out.count++] =
-        MakeEquipped(*real, part, static_cast<int16_t>(-raw_part), false);
+        MakeEquipped(*real, state.normal_item[part], part,
+                     static_cast<int16_t>(-raw_part), false);
   }
   for (int16_t part = 1; part <= kMaxStatBodyPart; ++part) {
     const item::ItemSlotEquip* raw =
@@ -1281,7 +1383,7 @@ EquippedItems GetRealEquip(const RealEquipInput& input) {
   for (int16_t part = 1; part <= kMaxStatBodyPart; ++part) {
     if (const item::ItemSlotEquip* real = state.cash[part]) {
       EquippedItem worn = MakeEquipped(
-          *real, part,
+          *real, state.cash_item[part], part,
           static_cast<int16_t>(-(inventory::kCashEquipOffset + part)), true);
       worn.zero_beta_hidden = state.zero_beta && !IsPetWearPart(part);
       out.items[out.count++] = worn;
@@ -1383,14 +1485,13 @@ EquippedSetItems CheckEquippedSetItem(const CharacterData& character,
   const bool mechanic = character::IsJobBranch(character.character_stat().job,
                                                character::Job::kMechanic);
   for (const NonBpEquippedItem& worn : equipped.non_bp()) {
-    if (!worn.real || worn.worn.item == nullptr ||
-        worn.worn.item->set_item_id() == 0) {
+    const int32_t set_item_id = GetSetKeys(worn.worn.item).set_item_id;
+    if (!worn.real || set_item_id == 0) {
       continue;
     }
     if ((worn.array == kBitsNonBpArray && equipped.bits_case) ||
         (worn.array == kMechanicNonBpArray && mechanic)) {
-      counter.Add(worn.worn.item->set_item_id(), worn.worn.equip->base.item_id,
-                  true);
+      counter.Add(set_item_id, worn.worn.equip->base.item_id, true);
     }
   }
   size_t kept = 0;

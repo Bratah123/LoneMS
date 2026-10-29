@@ -29,8 +29,10 @@
 #include "game/character/level.h"
 #include "game/character/non_combat_stat.h"
 #include "game/combat/attack_handler.h"
+#include "game/combat/calc_damage_summon.h"
 #include "game/combat/combat.h"
 #include "game/constants/combat_constants.h"
+#include "game/constants/guild_constants.h"
 #include "game/constants/level_constants.h"
 #include "game/constants/skill_constants.h"
 #include "game/constants/summoned_constants.h"
@@ -43,12 +45,15 @@
 #include "game/item/item_slot.h"
 #include "game/item/item_use.h"
 #include "game/job/job_event.h"
+#include "game/mob/mob_skill.h"
 #include "game/quest/quest_act.h"
 #include "game/quest/quest_demand.h"
 #include "game/quest/quest_progress.h"
+#include "game/reward/reward.h"
 #include "game/shop/shop.h"
 #include "game/skill/skill.h"
 #include "game/skill/skill_id.h"
+#include "game/stat/stat_bonus.h"
 #include "game/summoned/summoned.h"
 #include "game/summoned/summoned_handler.h"
 #include "net/client_socket.h"
@@ -59,13 +64,16 @@
 #include "net/packets/user/user_packet.h"
 #include "net/packets/user/user_remote_packet.h"
 #include "net/packets/wvs_context/buy_limit_packet.h"
+#include "net/packets/wvs_context/guild_packet.h"
 #include "net/packets/wvs_context/inventory_packet.h"
 #include "net/packets/wvs_context/message_packet.h"
 #include "net/packets/wvs_context/skill_packet.h"
 #include "net/packets/wvs_context/wvs_context_packet.h"
 #include "server/server_config.h"
 #include "user/active_look.h"
+#include "user/character_save.h"
 #include "user/key_mapped/key_mapped_data.h"
+#include "util/ascii.h"
 #include "util/log.h"
 #include "util/numeric.h"
 #include "util/time.h"
@@ -215,6 +223,7 @@ User::User(std::shared_ptr<net::ClientSocket> socket, const uint64_t session,
       damage_seeds_(MakeDamageSeeds()) {
   damage_replay_.Seed(damage_seeds_);
   mob_hit_replay_.Seed(damage_seeds_);
+  summoned_damage_replay_.Seed(damage_seeds_);
   LoadSkillCooltimes(std::chrono::steady_clock::now());
   DropUnusedBeastTamerLayouts();
   if (AutoAssignBeginnerAp() != 0) {
@@ -372,6 +381,23 @@ bool User::IncExp(const int64_t delta,
   return IncExp(delta, std::optional(message));
 }
 
+bool User::GainMobExp(const int64_t share, const bool is_last_hit) {
+  const game::reward::ExpBonus bonus = game::reward::GetExpBonus(
+      share, game::reward::GetUserRewardBonus(
+                 temporary_stats_, passive_skill_data_, secondary_stat_));
+  return IncExp(share + bonus.Total(),
+                net::packets::message::IncExpMessage{
+                    .is_last_hit = is_last_hit,
+                    .inc_exp = 0,
+                    .on_quest = false,
+                    .quest_bonus_rate = 0,
+                    .quest_bonus_remain_count = 0,
+                    .potion_bonus_exp = bonus.potion,
+                    .passive_bonus_exp = bonus.passive,
+                    .buff_bonus_exp = bonus.buff,
+                    .item_option_bonus_exp = bonus.item_option});
+}
+
 bool User::IncExp(
     const int64_t delta,
     const std::optional<net::packets::message::IncExpMessage>& message) {
@@ -405,9 +431,12 @@ bool User::IncExp(
     flags |= cs::kHp | cs::kMp;
   }
   MarkDirty();
+  if (delta > 0) {
+    ReportExpGained(delta);
+  }
   if (message && delta > 0) {
     net::packets::message::IncExpMessage shown = *message;
-    shown.inc_exp = util::ClampToInt32(delta);
+    shown.inc_exp = util::ClampToInt32(delta - shown.bonus_exp());
     socket_->SendPacket(net::packets::message::IncExp(shown));
   }
   SendStatChanged(flags);
@@ -421,6 +450,9 @@ bool User::IncExp(
           this);
     }
   }
+  if (levels > 0 && world_notifier_ != nullptr) {
+    world_notifier_->OnLevelOrJobChanged(*this);
+  }
   const int32_t first_level = stat.level - levels;
   for (int32_t level = first_level; level < first_level + levels; ++level) {
     game::job::RunJobEvent(
@@ -429,6 +461,24 @@ bool User::IncExp(
          .job_changed = {}});
   }
   return true;
+}
+
+// A guild counts EXP as commitment, reported in batches
+void User::ReportExpGained(const int64_t exp) {
+  if (guild_membership_.guild_id == 0) {
+    return;
+  }
+  pending_guild_commitment_ =
+      std::min(pending_guild_commitment_ + exp,
+               int64_t{game::constants::kGuildMaxDayCommitment});
+  const int64_t now = util::NowUnixMillis();
+  if (world_notifier_ == nullptr ||
+      now - last_guild_commitment_report_ <
+          game::constants::kGuildCommitmentFlushMillis) {
+    return;
+  }
+  last_guild_commitment_report_ = now;
+  world_notifier_->OnExpGained(*this, TakeGuildCommitment());
 }
 
 bool User::IncPop(const int32_t delta, const bool show_message) {
@@ -575,6 +625,9 @@ bool User::SetJob(const int16_t job) {
   SendStatChanged(flags);
   GrantJobMasterLevels(job);
   GrantOriginalLinkedSkill();
+  if (world_notifier_ != nullptr) {
+    world_notifier_->OnLevelOrJobChanged(*this);
+  }
   socket_->SendPacket(net::packets::user::UserEffectLocal(
       net::packets::user::UserEffectType::kJobChanged));
   if (field_ != nullptr) {
@@ -1040,6 +1093,19 @@ void User::OnSkillUseRequest(const game::skill::SkillUseRequest& request,
     refuse("not alive in a field");
     return;
   }
+  // The client sends no skill while sealed or stunned
+  for (const game::stat::CharacterTemporaryStat disease :
+       {game::stat::CharacterTemporaryStat::kSeal,
+        game::stat::CharacterTemporaryStat::kStun}) {
+    if (game::mob::IsMobDiseaseActive(temporary_stats_, disease, now)) {
+      util::LogDebug("[User] {} skill {} refused: disease CTS {}",
+                     character_id_, request.skill_id,
+                     static_cast<int32_t>(disease));
+      socket_->SendPacket(net::packets::wvs_context::StatChanged(
+          *character_data_, 0, ExclRequestAnswer()));
+      return;
+    }
+  }
   const game::skill::RequestSkillLevel resolved =
       ResolveRequestSkillLevel(request.skill_id, request.level, now);
   if (resolved.refused()) {
@@ -1316,6 +1382,7 @@ void User::SetTemporaryStat(
   socket_->SendPacket(net::packets::wvs_context::TemporaryStatSet(
       secondary_stat_, temporary_stats_, flag,
       game::stat::TemporaryStatClock::now()));
+  ExpectCalcDamageStatSet(flag);
   if (field_ != nullptr &&
       !game::stat::RemoteTemporaryStatFlag(flag).IsEmpty()) {
     field_->user_pool().Broadcast(
@@ -1338,6 +1405,7 @@ void User::SendTemporaryStatReset(
     const game::stat::CharacterTemporaryStatFlag& flag) {
   socket_->SendPacket(net::packets::wvs_context::TemporaryStatReset(
       temporary_stats_, flag, game::stat::TemporaryStatClock::now()));
+  ExpectCalcDamageStatSet(flag);
   const game::stat::CharacterTemporaryStatFlag remote =
       game::stat::RemoteTemporaryStatFlag(flag);
   if (field_ != nullptr && !remote.IsEmpty()) {
@@ -1349,6 +1417,14 @@ void User::SendTemporaryStatReset(
   ValidateStat();
 }
 
+// OnTemporaryStatSet 0x16F0B50 / Reset 0x16D3660, only with a CUserLocal
+void User::ExpectCalcDamageStatSet(
+    const game::stat::CharacterTemporaryStatFlag& flag) {
+  if (character_data_sent_ && game::stat::IsCalcDamageStat(flag)) {
+    client_calc_damage_values_.ExpectAcknowledgement();
+  }
+}
+
 void User::ResetTemporaryStat(const int32_t reason) {
   const game::skill::TemporaryStatEndWatch ended(skill_events_,
                                                  temporary_stats_);
@@ -1358,6 +1434,31 @@ void User::ResetTemporaryStat(const int32_t reason) {
     SendTemporaryStatReset(flag);
   }
   ended.Fire(*this, game::skill::TemporaryStatEndReason::kCancelled);
+}
+
+size_t User::ResetPlayerSkillTemporaryStats() {
+  const game::skill::TemporaryStatEndWatch ended(skill_events_,
+                                                 temporary_stats_);
+  game::stat::CharacterTemporaryStatFlag flag;
+  size_t reasons = 0;
+  const wz::SkillInfo& skills = wz::SkillInfo::Get();
+  while (true) {
+    const auto entries = temporary_stats_.entries();
+    const auto found = std::ranges::find_if(
+        entries, [&](const game::stat::TemporaryStatEntry& entry) {
+          return entry.reason > 0 && skills.GetSkill(entry.reason) != nullptr;
+        });
+    if (found == entries.end()) {
+      break;
+    }
+    flag |= temporary_stats_.ResetByReason(found->reason);
+    ++reasons;
+  }
+  if (!flag.IsEmpty()) {
+    SendTemporaryStatReset(flag);
+  }
+  ended.Fire(*this, game::skill::TemporaryStatEndReason::kCancelled);
+  return reasons;
 }
 
 void User::SetLarknessState(const game::stat::LarknessState& state) {
@@ -1476,6 +1577,10 @@ bool User::SetSummonedType(const int32_t skill_id,
     return false;
   }
   summoned->ChangeType(type);
+  // CSummoned::ChangeType 0xD63520 runs CSummoned::Init again for the type
+  summoned->set_attack_damage(game::combat::GetSummonedInitDamage(
+      game::combat::CharacterDataSkillSource(*character_data_), skill_id,
+      summoned->skill_level(), static_cast<int32_t>(type.assist_type)));
   return true;
 }
 
@@ -1570,15 +1675,18 @@ void User::RecalcStats(const game::stat::StatLayer from) {
   const int64_t now = util::NowUnixMillis();
   if (from == game::stat::StatLayer::kPassiveSkill) {
     // UpdatePassiveSkillData 0x152C360 reads the last ValidateStat's gear
-    game::skill::BuildSkillLevelBonus(character, real_equip_all_skill_bonus_,
+    game::skill::BuildSkillLevelBonus(character, real_equip_skill_bonus_,
                                       equipped_set_items_, temporary_stats_,
                                       skill_level_bonus_scratch_);
     std::swap(character_data_->mutable_skill_level_bonus(),
               skill_level_bonus_scratch_);
-    passive_skill_data_.Update(character, temporary_stats_,
-                               {.guild_skills = {},
-                                .farm_potential_time = farm_potential_time_,
-                                .skill_values = &skill_values_});
+    passive_skill_data_.Update(
+        character, temporary_stats_,
+        {.guild_skills = guild_membership_.skill_view(),
+         .farm_potential_time = farm_potential_time_,
+         .skill_values = &skill_values_,
+         .ps_enchant_skill = real_equip_ps_enchant_skill_,
+         .now = now});
   }
   // ValidateStat 0x16A2CF0: the Additional block, the real equip, the sets
   additional_item_effect_ =
@@ -1591,8 +1699,8 @@ void User::RecalcStats(const game::stat::StatLayer from) {
                                  .additional = &additional_item_effect_,
                                  .options = options});
   equipped_set_items_ = game::stat::CheckEquippedSetItem(character, equipped);
-  real_equip_all_skill_bonus_ =
-      game::skill::GetRealEquipAllSkillBonus(equipped);
+  real_equip_skill_bonus_ = game::skill::GetRealEquipSkillBonus(equipped);
+  real_equip_ps_enchant_skill_ = game::stat::GetPsEnchantApplySkill(equipped);
   if (from <= game::stat::StatLayer::kBasic) {
     // ValidateStat 0x16A2CF0 hands BasicStat the SecondaryStat of the last pass
     basic_stat_.SetFrom(character, equipped, equipped_set_items_, forced_stat_,
@@ -1738,6 +1846,9 @@ bool User::SetLevel(const uint8_t level) {
   stat.exp = 0;
   MarkDirty();
   SendStatChanged(cs::kLev | cs::kExp);
+  if (world_notifier_ != nullptr) {
+    world_notifier_->OnLevelOrJobChanged(*this);
+  }
   if (level > old_level && field_ != nullptr) {
     field_->user_pool().Broadcast(
         net::packets::user::UserEffectRemote(
@@ -2440,6 +2551,12 @@ void User::OnStatChangeItemUseRequest(
     refuse("not a stat change item");
     return;
   }
+  if (game::mob::IsMobDiseaseActive(
+          temporary_stats_, game::stat::CharacterTemporaryStat::kStopPortion,
+          now)) {
+    refuse("potions stopped by a mob skill");
+    return;
+  }
   if (field_ != nullptr) {
     const wz::FieldTemplate& field_template = field_->field_template();
     if ((static_cast<uint32_t>(field_template.field_limit()) &
@@ -2963,6 +3080,9 @@ void User::AddCalcDamageValuesVariants(
   game::skill::SkillValues values;
   for (size_t depth = 1; depth <= client_calc_damage_values_.pending_count();
        ++depth) {
+    if (!client_calc_damage_values_.HoldsValuesAt(depth - 1)) {
+      continue;
+    }
     client_calc_damage_values_.AppliedAt(depth, values);
     std::ignore = game::combat::AddReplayVariant(
         input, game::combat::MakeCalcDamageValuesVariant(
@@ -2989,20 +3109,26 @@ void User::AddCloneVariants(game::combat::AttackReplayInput& input) const {
       !game::combat::IsUserCloneSkill(request.skill_id)) {
     return;
   }
-  for (const game::summoned::Summoned& summoned :
-       field_->summoned_pool().summoned()) {
-    if (summoned.owner_id() != character_id_ ||
-        !game::summoned::IsUserCloneSummonedSkill(summoned.skill_id()) ||
-        !summoned.IsCloneSkillDue(request.skill_id, request.update_time)) {
-      continue;
+  const game::field::ObjectId guess = GuessCloneAttacker(request);
+  const auto add = [&](const bool guessed) {
+    for (const game::summoned::Summoned& summoned :
+         field_->summoned_pool().summoned()) {
+      if ((summoned.id() == guess) != guessed ||
+          summoned.owner_id() != character_id_ ||
+          !game::summoned::IsUserCloneSummonedSkill(summoned.skill_id()) ||
+          !summoned.IsCloneSkillDue(request.skill_id, request.update_time)) {
+        continue;
+      }
+      game::combat::ReplayVariant clone = game::combat::MakeBaseVariant(
+          input, game::combat::ReplayVariantKind::kCloneOf,
+          static_cast<int32_t>(summoned.id()));
+      clone.clone_skill_id = summoned.skill_id();
+      clone.check_on_match = true;
+      std::ignore = game::combat::AddReplayVariant(input, clone);
     }
-    game::combat::ReplayVariant clone = game::combat::MakeBaseVariant(
-        input, game::combat::ReplayVariantKind::kCloneOf,
-        static_cast<int32_t>(summoned.id()));
-    clone.clone_skill_id = summoned.skill_id();
-    clone.check_on_match = true;
-    std::ignore = game::combat::AddReplayVariant(input, clone);
-  }
+  };
+  add(true);
+  add(false);
 }
 
 game::field::ObjectId User::GuessCloneAttacker(
@@ -3122,6 +3248,23 @@ void User::FinishCloneAttack(const game::combat::AttackRequest& request,
   }
 }
 
+game::combat::SummonedReplayInput User::MakeSummonedReplayInput(
+    const game::summoned::Summoned& summoned,
+    const game::summoned::SummonedAttackRequest& request,
+    const game::combat::CalcDamageSkillSource& skills) const {
+  const game::combat::ReplaySession session{
+      .character_id = character_id_,
+      .party_id = static_cast<int32_t>(party_members_.party_id),
+      .skill_values = &client_calc_damage_values_.applied(),
+      .field_type =
+          field_ == nullptr ? 0 : field_->field_template().field_type(),
+      .star_force_class = GetStarForceClass(),
+      .additional = &additional_item_effect_};
+  return game::combat::MakeSummonedReplayInput(
+      session, *character_data_, basic_stat_, secondary_stat_,
+      passive_skill_data_, temporary_stats_, skills, summoned, request);
+}
+
 game::combat::MobHitInput User::MakeMobHitInput(
     const game::combat::HitRequest& hit,
     const game::combat::CalcDamageSkillSource& skills) const {
@@ -3148,8 +3291,14 @@ game::combat::HitReplay User::ReplayMobHit(
     const game::combat::HitRequest& hit,
     const std::chrono::steady_clock::time_point now) {
   const game::combat::CharacterDataSkillSource skills(*character_data_);
-  const game::combat::HitReplay replay =
-      mob_hit_replay_.Resolve(MakeMobHitInput(hit, skills), now);
+  game::combat::MobHitInput input = MakeMobHitInput(hit, skills);
+  if (const game::mob::Mob* mob =
+          field_ == nullptr ? nullptr : field_->mob_pool().Find(hit.mob_id);
+      input.mob_template != nullptr && mob != nullptr && !mob->dead() &&
+      mob->template_id() == hit.template_id) {
+    input.mob = game::combat::MakeMobHitMob(*mob);
+  }
+  const game::combat::HitReplay replay = mob_hit_replay_.Resolve(input, now);
   if (replay.verdict == game::combat::HitReplayVerdict::kMismatched) {
     NotifyDamageMismatch(std::format("hit by mob {}", hit.template_id),
                          hit.damage, replay.missed ? 0 : replay.expected, 0,
@@ -3191,6 +3340,13 @@ void User::OnAttack(const game::combat::AttackRequest& request,
   if (dead()) {
     util::LogWarn("[User] {} attack refused: the character is dead",
                   character_id_);
+    return;
+  }
+  // The client cannot attack while a mob skill freezes it
+  if (game::mob::IsMobDiseaseActive(
+          temporary_stats_, game::stat::CharacterTemporaryStat::kFrozen, now)) {
+    util::LogDebug("[User] {} attack refused: frozen by a mob skill",
+                   character_id_);
     return;
   }
   if (game::combat::GetAttackSupport(request.skill_id) !=
@@ -3299,7 +3455,7 @@ void User::OnAttack(const game::combat::AttackRequest& request,
   ApplyCalcDamageValuesOutcome(input, *result);
   const game::field::ObjectId clone_id =
       ResolveCloneAttacker(input, *result, clone_guess);
-  if (clone_id != clone_guess && mp_cost > 0) {
+  if (clone_id != clone_guess) {
     util::LogDebug(
         "[User] {} attack with skill {} was {}, taken for {} before the "
         "replay",
@@ -3308,6 +3464,8 @@ void User::OnAttack(const game::combat::AttackRequest& request,
                       : std::format("clone {}", clone_id),
         clone_guess == 0 ? std::string("the user's")
                          : std::format("clone {}", clone_guess));
+  }
+  if ((clone_id == 0) != (clone_guess == 0) && mp_cost > 0) {
     IncMp(clone_id == 0 ? -mp_cost : mp_cost);
   }
   FinishCloneAttack(request, clone_id);
@@ -3350,8 +3508,9 @@ void User::OnFinalAttackRequest(
   }
   const std::expected<game::skill::FinalAttackGrant,
                       game::skill::FinalAttackError>
-      grant = game::skill::PlanFinalAttack(
-          *character_data_, request, source->hit, util::NowUnixMillis(), *rng);
+      grant = game::skill::PlanFinalAttack(*character_data_, temporary_stats_,
+                                           request, source->hit,
+                                           util::NowUnixMillis(), *rng);
   if (!grant) {
     const game::skill::FinalAttackError error = grant.error();
     if (error == game::skill::FinalAttackError::kNoProc ||
@@ -3416,6 +3575,18 @@ void User::OnHit(const int32_t damage) {
   game::job::RunJobEvent(*this, game::job::JobEvent::kDeath, {});
   game::skill::SkillEventData death;
   game::skill::RunSkillEvents(*this, game::skill::SkillEvent::kDeath, death);
+}
+
+int32_t User::OnCounterHit(const int32_t counter) {
+  const game::combat::CharacterDataSkillSource skills(*character_data_);
+  const int32_t damage = game::combat::ReduceCounterByBlessOfDarkness(
+      counter, temporary_stats_, skills);
+  // CUserLocal::ShowCounterDamage 0x1510F10 runs only for a non-admin account
+  if (damage <= 0 || account_.IsAdminAccount() || dead()) {
+    return 0;
+  }
+  OnHit(damage);
+  return damage;
 }
 
 bool User::dead() const { return character_data_->character_stat().hp <= 0; }
@@ -3632,9 +3803,10 @@ void User::ShopBuy(const game::shop::ShopBuyRequest& request) {
     return;
   }
   const int64_t now = util::NowUnixMillis();
-  auto plan = game::shop::PlanShopBuy(*character_data_, *session.shop,
-                                      session.npc_template_id, request,
-                                      available_item_sns(), now);
+  auto plan = game::shop::PlanShopBuy(
+      *character_data_, *session.shop, session.npc_template_id, request,
+      passive_skill_data_.dis_count_r, passive_skill_data_.pq_point_r,
+      available_item_sns(), now);
   if (!plan) {
     RefuseShopRequest("buy", plan.error());
     return;
@@ -3647,6 +3819,10 @@ void User::ShopBuy(const game::shop::ShopBuyRequest& request) {
   if (plan->limit_count) {
     RecordShopBuyLimit(session.npc_template_id, *plan->item, *plan->limit_count,
                        now);
+  }
+  if (plan->point_quest_id != 0) {
+    SetQuestEx(plan->point_quest_id, game::shop::kPointQuestExKey,
+               std::to_string(plan->points_left));
   }
   util::LogDebug("[Item] shop char={} item={} count={} money={} shop={}",
                  character_id_, request.item_id, plan->bought, plan->money,
@@ -3706,6 +3882,248 @@ void User::ShopRecharge(const int16_t position) {
   }
   socket_->SendPacket(net::packets::shop_dlg::ShopResult(
       game::shop::ShopResultCode::kRechargeSuccess, std::nullopt));
+}
+
+void User::OpenGuildNameInput() {
+  socket_->SendPacket(net::packets::wvs_context::GuildResultMessage(
+      net::packets::wvs_context::GuildResultType::kInputGuildName));
+}
+
+bool User::DisbandGuild() const {
+  if (world_notifier_ == nullptr ||
+      guild_membership_.grade != world::guild::GuildGrade::kMaster) {
+    return false;
+  }
+  world_notifier_->OnGuildDisbandRequested(*this);
+  return true;
+}
+
+void User::OpenGuildMarkInput() {
+  socket_->SendPacket(net::packets::wvs_context::GuildResultMessage(
+      net::packets::wvs_context::GuildResultType::kInputMark));
+}
+
+namespace {
+
+using world::alliance::AllianceRefusal;
+
+// The fee is in the snapshot, so it is saved with what it paid for
+std::shared_ptr<CharacterSnapshot> MakePaidSnapshot(
+    game::character::CharacterData& character,
+    const KeyMappedData& key_mapped) {
+  const uint64_t save_seq = character.TakeSaveSeq();
+  return std::make_shared<CharacterSnapshot>(CharacterSnapshot{
+      .character = std::make_unique<game::character::CharacterData>(character),
+      .key_mapped = key_mapped,
+      .save_seq = save_seq});
+}
+
+bool IsAllianceMaster(const world::guild::GuildMembership& membership) {
+  return membership.alliance_id != 0 &&
+         membership.alliance_grade == world::guild::AllianceGrade::kMaster;
+}
+
+}  // namespace
+
+AllianceRefusal User::CheckAllianceCreate(uint32_t* partner_id) const {
+  if (world_notifier_ == nullptr || field_ == nullptr) {
+    return AllianceRefusal::kUnavailable;
+  }
+  if (guild_membership_.grade != world::guild::GuildGrade::kMaster) {
+    return AllianceRefusal::kNotGuildMaster;
+  }
+  if (guild_membership_.alliance_id != 0) {
+    return AllianceRefusal::kInAlliance;
+  }
+  const auto& members = party_members_.character_ids;
+  const auto is_set = [](const uint32_t id) { return id != 0; };
+  if (party_members_.party_id == 0 ||
+      std::ranges::count_if(members, is_set) != 2) {
+    return AllianceRefusal::kNeedPartner;
+  }
+  const auto* const other = std::ranges::find_if(
+      members,
+      [this](const uint32_t id) { return id != 0 && id != character_id(); });
+  const User* partner =
+      other != members.end() ? field_->user_pool().Find(*other) : nullptr;
+  if (partner == nullptr ||
+      partner->guild_membership().grade != world::guild::GuildGrade::kMaster ||
+      partner->guild_membership().guild_id == guild_membership_.guild_id) {
+    return AllianceRefusal::kNeedPartner;
+  }
+  if (partner->guild_membership().alliance_id != 0) {
+    return AllianceRefusal::kPartnerInAlliance;
+  }
+  if (character_data_->character_stat().money <
+      game::constants::kAllianceCreateMoney) {
+    return AllianceRefusal::kNotEnoughMoney;
+  }
+  if (partner_id != nullptr) {
+    *partner_id = partner->character_id();
+  }
+  return AllianceRefusal::kNone;
+}
+
+AllianceRefusal User::CreateAlliance(const std::string_view name) {
+  uint32_t partner_id = 0;
+  if (const AllianceRefusal refusal = CheckAllianceCreate(&partner_id);
+      refusal != AllianceRefusal::kNone) {
+    return refusal;
+  }
+  if (!world::alliance::IsValidAllianceName(name)) {
+    return AllianceRefusal::kInvalidName;
+  }
+  if (!IncMoney(-int64_t{game::constants::kAllianceCreateMoney}, false)) {
+    return AllianceRefusal::kNotEnoughMoney;
+  }
+  world_notifier_->OnAllianceCreateRequested(
+      *this, partner_id, std::string(name),
+      MakePaidSnapshot(*character_data_, key_mapped_));
+  return AllianceRefusal::kNone;
+}
+
+AllianceRefusal User::CheckAllianceCapacityRaise() const {
+  if (world_notifier_ == nullptr) {
+    return AllianceRefusal::kUnavailable;
+  }
+  if (!IsAllianceMaster(guild_membership_)) {
+    return AllianceRefusal::kNotAllianceMaster;
+  }
+  if (guild_membership_.alliance_max_member_num >=
+      game::constants::kAllianceMaxMembers) {
+    return AllianceRefusal::kAllianceFull;
+  }
+  if (character_data_->character_stat().money <
+      game::constants::kAllianceIncreaseMaxMembersMoney) {
+    return AllianceRefusal::kNotEnoughMoney;
+  }
+  return AllianceRefusal::kNone;
+}
+
+AllianceRefusal User::IncreaseAllianceCapacity() {
+  if (const AllianceRefusal refusal = CheckAllianceCapacityRaise();
+      refusal != AllianceRefusal::kNone) {
+    return refusal;
+  }
+  if (!IncMoney(-int64_t{game::constants::kAllianceIncreaseMaxMembersMoney},
+                false)) {
+    return AllianceRefusal::kNotEnoughMoney;
+  }
+  world_notifier_->OnAllianceCapacityRequested(
+      *this, MakePaidSnapshot(*character_data_, key_mapped_));
+  return AllianceRefusal::kNone;
+}
+
+AllianceRefusal User::ChangeAllianceName(const std::string_view name) const {
+  if (world_notifier_ == nullptr) {
+    return AllianceRefusal::kUnavailable;
+  }
+  if (!IsAllianceMaster(guild_membership_)) {
+    return AllianceRefusal::kNotAllianceMaster;
+  }
+  if (!world::alliance::IsValidAllianceName(name)) {
+    return AllianceRefusal::kInvalidName;
+  }
+  world_notifier_->OnAllianceNameChangeRequested(*this, std::string(name));
+  return AllianceRefusal::kNone;
+}
+
+AllianceRefusal User::SetAllianceNotice(const std::string_view notice) const {
+  if (world_notifier_ == nullptr) {
+    return AllianceRefusal::kUnavailable;
+  }
+  const world::guild::AllianceGrade grade = guild_membership_.alliance_grade;
+  if (guild_membership_.alliance_id == 0 ||
+      (grade != world::guild::AllianceGrade::kMaster &&
+       grade != world::guild::AllianceGrade::kSubMaster)) {
+    return AllianceRefusal::kNotAllianceMaster;
+  }
+  if (!util::IsPrintableAscii(notice,
+                              game::constants::kAllianceNoticeMaxLength)) {
+    return AllianceRefusal::kInvalidName;
+  }
+  world_notifier_->OnAllianceNoticeRequested(*this, std::string(notice));
+  return AllianceRefusal::kNone;
+}
+
+world::guild::GuildRefusal User::CheckGuildCapacityRaise() const {
+  using world::guild::GuildRefusal;
+  if (world_notifier_ == nullptr) {
+    return GuildRefusal::kUnavailable;
+  }
+  if (guild_membership_.guild_id == 0 ||
+      guild_membership_.grade != world::guild::GuildGrade::kMaster) {
+    return GuildRefusal::kNotGuildMaster;
+  }
+  if (guild_membership_.max_member_num + game::constants::kGuildMaxMembersStep >
+      game::constants::kGuildMaxMembers) {
+    return GuildRefusal::kGuildFull;
+  }
+  if (character_data_->character_stat().money <
+      game::constants::kGuildIncreaseMaxMembersMoney) {
+    return GuildRefusal::kNotEnoughMoney;
+  }
+  return GuildRefusal::kNone;
+}
+
+world::guild::GuildRefusal User::IncreaseGuildCapacity() {
+  using world::guild::GuildRefusal;
+  if (const GuildRefusal refusal = CheckGuildCapacityRaise();
+      refusal != GuildRefusal::kNone) {
+    return refusal;
+  }
+  if (!IncMoney(-int64_t{game::constants::kGuildIncreaseMaxMembersMoney},
+                false)) {
+    return GuildRefusal::kNotEnoughMoney;
+  }
+  world_notifier_->OnGuildCapacityRequested(
+      *this, MakePaidSnapshot(*character_data_, key_mapped_));
+  return GuildRefusal::kNone;
+}
+
+world::guild::GuildRefusal User::ChangeGuildName(
+    const std::string_view name) const {
+  using world::guild::GuildRefusal;
+  if (world_notifier_ == nullptr) {
+    return GuildRefusal::kUnavailable;
+  }
+  if (guild_membership_.guild_id == 0 ||
+      guild_membership_.grade != world::guild::GuildGrade::kMaster) {
+    return GuildRefusal::kNotGuildMaster;
+  }
+  if (!world::guild::IsValidGuildName(name)) {
+    return GuildRefusal::kInvalidName;
+  }
+  world_notifier_->OnGuildNameChangeRequested(*this, std::string(name));
+  return GuildRefusal::kNone;
+}
+
+bool User::ShowGuildRanking() const {
+  if (world_notifier_ == nullptr) {
+    return false;
+  }
+  world_notifier_->OnGuildRankingRequested(*this);
+  return true;
+}
+
+bool User::ClaimPendingMoney(const uint64_t request_id, const int64_t money) {
+  const int64_t held = character_data_->character_stat().money;
+  if (money <= 0 || money > game::constants::kMaxMoney - held ||
+      !character_data_->AddPendingMoneyClaim(request_id)) {
+    return false;
+  }
+  return IncMoney(money, false);
+}
+
+AllianceRefusal User::DisbandAlliance() const {
+  if (world_notifier_ == nullptr) {
+    return AllianceRefusal::kUnavailable;
+  }
+  if (!IsAllianceMaster(guild_membership_)) {
+    return AllianceRefusal::kNotAllianceMaster;
+  }
+  world_notifier_->OnAllianceDestroyRequested(*this);
+  return AllianceRefusal::kNone;
 }
 
 }  // namespace lonems::user

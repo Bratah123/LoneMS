@@ -32,6 +32,8 @@ class EventScriptOwner final : public game::field::FieldInstanceOwner {
                std::string_view name) override;
   void OnEnd(game::field::FieldInstance& instance,
              game::field::FieldInstanceEndReason reason) override;
+  void OnEncounterEnd(game::field::FieldInstance& instance,
+                      game::field::EncounterResult result) override;
 
  private:
   void Call(game::field::FieldInstance& instance, std::string_view hook,

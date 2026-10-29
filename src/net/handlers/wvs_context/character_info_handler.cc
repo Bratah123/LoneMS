@@ -71,7 +71,9 @@ LONEMS_PACKET_HANDLER(ChannelServer,
     return;
   }
   client.socket().SendPacket(net::packets::character_info::CharacterInfo(
-      target->character_data(), target->account_id(), request));
+      target->character_data(), target->account_id(),
+      target->guild_membership().mark.guild_name,
+      target->guild_membership().alliance_name, request));
 }
 
 }  // namespace lonems::server

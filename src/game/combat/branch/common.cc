@@ -180,9 +180,9 @@ LONEMS_DAMAGE_BRANCH_SKILL(DamageBranchStep::kPDamageRateBonus, 0xD33B90,
       context.damage_rate, context.TemporaryValue(Cts::kNightLordMark));
 }
 
-// SiphonVitality of a boss party buff, only on the mobs its targetMob lists
+// BossWaitingLinesBuff of a boss party buff, only on its targetMob mobs
 LONEMS_DAMAGE_BRANCH_ANY(DamageBranchStep::kPDamageRateBonus, 0xD33C9E) {
-  const int32_t reason = context.TemporaryReason(Cts::kSiphonVitality);
+  const int32_t reason = context.TemporaryReason(Cts::kBossWaitingLinesBuff);
   const bool boss_party_buff =
       (reason >= skill::SkillIdValue(SkillId::kCommonBossPartyBuff1535) &&
        reason <= skill::SkillIdValue(SkillId::kCommonBossPartyBuff1547)) ||
@@ -196,7 +196,7 @@ LONEMS_DAMAGE_BRANCH_ANY(DamageBranchStep::kPDamageRateBonus, 0xD33C9E) {
     return;
   }
   context.damage_rate = util::AddWrapped(
-      context.damage_rate, context.TemporaryValue(Cts::kSiphonVitality));
+      context.damage_rate, context.TemporaryValue(Cts::kBossWaitingLinesBuff));
 }
 
 // sub_CE1580: the Limit Break of Snipe and Assassinate raises the cap

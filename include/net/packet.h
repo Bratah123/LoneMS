@@ -91,6 +91,10 @@ class OutPacket {
     known_opcode_ = IsKnown(opcode);
     Encode2(static_cast<uint16_t>(opcode));
   }
+  explicit OutPacket(opcode::ChatServer opcode) : OutPacket() {
+    known_opcode_ = IsKnown(opcode);
+    Encode2(static_cast<uint16_t>(opcode));
+  }
   ~OutPacket() { util::BufferPool::Release(std::move(buffer_)); }
 
   OutPacket(OutPacket&& other) noexcept

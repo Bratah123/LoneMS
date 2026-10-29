@@ -27,6 +27,8 @@ struct ServerSettings {
   uint16_t channel_port_base = 8585;
   uint16_t channel_port_world_stride = 100;
   uint16_t cash_shop_port = 8786;
+  // OnSelectCharacterResult 0x9E0B9C hands it to CChatSocket::SetAddr
+  uint16_t chat_port = 8483;
   int32_t exp_rate = 1;
   int32_t meso_rate = 1;
   int32_t drop_rate = 1;

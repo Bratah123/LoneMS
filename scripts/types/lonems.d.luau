@@ -21,6 +21,7 @@ declare class Field
 end
 
 declare class Instance
+    encounterRunning: boolean
     entryField: number
     id: number
     name: string
@@ -35,6 +36,7 @@ declare class Instance
     function setTimeLimit(self, seconds: number): ()
     function setTimer(self, name: string, seconds: number): boolean
     function spawnMobs(self, fieldId: number, mobId: number, x: number, y: number, count: number?): { number }
+    function startEncounter(self): boolean
     function warp(self, characterId: number, fieldId: number, portal: number?): ()
     function warpAll(self, fieldId: number, portal: number?): ()
 end
@@ -101,6 +103,10 @@ end
 
 declare class User
     accountId: number
+    allianceGrade: number
+    allianceId: number
+    allianceMaxGuilds: number
+    allianceName: string
     ap: number
     dex: number
     exp: number
@@ -109,6 +115,9 @@ declare class User
     field: Field
     fieldId: number
     gender: number
+    guildGrade: number
+    guildId: number
+    guildMaxMembers: number
     hair: number
     hp: number
     id: number
@@ -127,7 +136,15 @@ declare class User
     str: number
     subJob: number
     function canHold(self, itemId: number, count: number?): boolean
+    function changeAllianceName(self, name: string): string
+    function changeGuildName(self, name: string): string
+    function checkAllianceCapacity(self): string
+    function checkAllianceCreate(self): string
+    function checkGuildCapacity(self): string
+    function createAlliance(self, name: string): string
     function createInstance(self, name: string, fieldId: number?, withParty: boolean?): never
+    function disbandAlliance(self): string
+    function disbandGuild(self): boolean
     function exchange(self, items: { [number]: number }, meso: number?): boolean
     function freeSlots(self, inventoryType: number): number
     function gainAp(self, amount: number): boolean
@@ -145,18 +162,24 @@ declare class User
     function gainSp(self, amount: number, showMessage: boolean?): boolean
     function gainStr(self, amount: number): boolean
     function hasItem(self, itemId: number, count: number?): boolean
+    function increaseAllianceCapacity(self): string
+    function increaseGuildCapacity(self): string
     function itemCount(self, itemId: number): number
+    function openGuildCreate(self): ()
+    function openGuildMark(self): ()
     function openNpc(self, templateId: number): never
     function partyMembers(self, sameField: boolean?): { number }
     function quest(self, questId: number): Quest
     function questEx(self, questId: number, key: string): string
     function questState(self, questId: number): number
     function removeItem(self, itemId: number, count: number?): boolean
+    function setAllianceNotice(self, notice: string): string
     function setFace(self, face: number): boolean
     function setHair(self, hair: number): boolean
     function setJob(self, job: number): boolean
     function setLevel(self, level: number): boolean
     function setSkin(self, skin: number): boolean
+    function showGuildRanking(self): boolean
     function skillLevel(self, skillId: number): number
     function teachSkill(self, skill: number, level: number, masterLevel: number?): boolean
     function warp(self, fieldId: number, portal: (number | string)?): never

@@ -445,7 +445,7 @@ bool SummonedAttackRequest::Decode(net::InPacket& packet) {
     target.fore_action = packet.Decode1();
     target.frame_index = packet.Decode1();
     target.ref_img_mob_id = packet.Decode4();
-    target.unknown_mob_2124 = packet.Decode1();
+    target.calc_damage_stat_index = packet.Decode1();
     target.mob_x = static_cast<int16_t>(packet.Decode2());
     target.mob_y = static_cast<int16_t>(packet.Decode2());
     target.unknown_mob_x = static_cast<int16_t>(packet.Decode2());

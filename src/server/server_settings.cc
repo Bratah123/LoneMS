@@ -86,8 +86,8 @@ constexpr std::array<std::string_view, kRaceSelectCount> MakeRaceKeyNames() {
 constexpr std::array<std::string_view, kRaceSelectCount> kRaceKeyNames =
     MakeRaceKeyNames();
 constexpr std::array<std::string_view, 3> kRateKeys = {"exp", "meso", "drop"};
-constexpr std::array<std::string_view, 4> kPortKeys = {
-    "login", "channel_base", "channel_world_stride", "cash_shop"};
+constexpr std::array<std::string_view, 5> kPortKeys = {
+    "login", "channel_base", "channel_world_stride", "cash_shop", "chat"};
 
 ServerSettings& MutableSettings() {
   static ServerSettings settings;
@@ -291,6 +291,7 @@ void CheckPorts(SettingsLoader& loader, const toml::source_region& source,
   std::vector<std::pair<uint32_t, std::string>> ports;
   ports.emplace_back(settings.login_port, "login");
   ports.emplace_back(settings.cash_shop_port, "cash_shop");
+  ports.emplace_back(settings.chat_port, "chat");
   for (const world::WorldId world_id : settings.worlds) {
     for (uint8_t channel_id = 0; channel_id < settings.channels_per_world;
          ++channel_id) {
@@ -409,6 +410,7 @@ ServerSettingsLoadResult LoadServerSettings(const std::filesystem::path& path) {
     loader.Int(*ports, "channel_world_stride", 0, kMaxPort,
                settings.channel_port_world_stride);
     loader.Int(*ports, "cash_shop", 1, kMaxPort, settings.cash_shop_port);
+    loader.Int(*ports, "chat", 1, kMaxPort, settings.chat_port);
   }
   CheckPorts(loader, root.source(), settings);
   if (result.errors.empty()) {
@@ -446,12 +448,13 @@ void InitServerSettings() {
   util::LogInfo(
       "Settings from {}: worlds {} with {} channels each, public address "
       "{}.{}.{}.{}, login port {}, channel ports from {}, cash shop port {}, "
-      "rates EXP x{} meso x{} drop x{}, races {}.",
+      "chat port {}, rates EXP x{} meso x{} drop x{}, races {}.",
       path.generic_string(), worlds, settings.channels_per_world,
       settings.public_address[0], settings.public_address[1],
       settings.public_address[2], settings.public_address[3],
       settings.login_port, settings.channel_port_base, settings.cash_shop_port,
-      settings.exp_rate, settings.meso_rate, settings.drop_rate, races);
+      settings.chat_port, settings.exp_rate, settings.meso_rate,
+      settings.drop_rate, races);
 }
 
 const ServerSettings& GetServerSettings() { return MutableSettings(); }

@@ -35,6 +35,7 @@
 #include "net/crypto.h"
 #include "net/opcodes.h"
 #include "net/packet.h"
+#include "net/packets/chat_socket/chat_socket_packet.h"
 #include "net/packets/client_socket/client_socket_packet.h"
 #include "util/buffer_pool.h"
 #include "util/log.h"
@@ -72,11 +73,17 @@ constexpr std::array kRedactedClientOpcodes = {
     opcode::Client::kSelectCharacterWithRegisterSPW,
     opcode::Client::kSelectCharacterWithSPW};
 
-bool IsRedactedClientOpcode(const uint16_t value) {
-  return std::ranges::any_of(kRedactedClientOpcodes,
-                             [value](opcode::Client redacted) {
-                               return static_cast<int32_t>(redacted) == value;
-                             });
+constexpr std::array kRedactedChatClientOpcodes = {
+    opcode::ChatClient::kLoginRequest};
+
+bool IsRedactedClientOpcode(const SocketProtocol protocol,
+                            const uint16_t value) {
+  const auto matches = [value](const auto redacted) {
+    return static_cast<int32_t>(redacted) == value;
+  };
+  return protocol == SocketProtocol::kChat
+             ? std::ranges::any_of(kRedactedChatClientOpcodes, matches)
+             : std::ranges::any_of(kRedactedClientOpcodes, matches);
 }
 
 enum class PacketDirection : uint8_t { kIn, kOut };
@@ -95,13 +102,23 @@ constexpr std::array kQuietServerOpcodes = {
     opcode::Server::kMobCtrlAck, opcode::Server::kNpcMove,
     opcode::Server::kPrivateServerAuth};
 
-bool IsKeepAliveOpcode(PacketDirection direction, const uint16_t value) {
+bool IsKeepAliveOpcode(const SocketProtocol protocol,
+                       const PacketDirection direction, const uint16_t value) {
+  if (protocol == SocketProtocol::kChat) {
+    return direction == PacketDirection::kIn
+               ? value == static_cast<int32_t>(opcode::ChatClient::kAliveAck)
+               : value == static_cast<int32_t>(opcode::ChatServer::kAliveReq);
+  }
   return direction == PacketDirection::kIn
              ? value == static_cast<int32_t>(opcode::Client::kAliveAck)
              : value == static_cast<int32_t>(opcode::Server::kAliveReq);
 }
 
-bool IsQuietOpcode(PacketDirection direction, const uint16_t value) {
+bool IsQuietOpcode(const SocketProtocol protocol,
+                   const PacketDirection direction, const uint16_t value) {
+  if (protocol == SocketProtocol::kChat) {
+    return false;
+  }
   const auto matches = [value](const auto quiet) {
     return static_cast<int32_t>(quiet) == value;
   };
@@ -110,21 +127,40 @@ bool IsQuietOpcode(PacketDirection direction, const uint16_t value) {
              : std::ranges::any_of(kQuietServerOpcodes, matches);
 }
 
-util::LogLevel PacketLogLevel(PacketDirection direction, const uint16_t value) {
-  return IsQuietOpcode(direction, value) ? util::LogLevel::kDebug
-                                         : util::LogLevel::kInfo;
+util::LogLevel PacketLogLevel(const SocketProtocol protocol,
+                              const PacketDirection direction,
+                              const uint16_t value) {
+  return IsQuietOpcode(protocol, direction, value) ? util::LogLevel::kDebug
+                                                   : util::LogLevel::kInfo;
 }
 
-std::string DescribeOpcode(PacketDirection direction, const uint16_t value) {
-  const std::string_view name =
-      direction == PacketDirection::kIn
-          ? OpcodeName(static_cast<opcode::Client>(value))
-          : OpcodeName(static_cast<opcode::Server>(value));
+std::string_view NameOpcode(const SocketProtocol protocol,
+                            const PacketDirection direction,
+                            const uint16_t value) {
+  const bool inbound = direction == PacketDirection::kIn;
+  if (protocol == SocketProtocol::kChat) {
+    return inbound ? OpcodeName(static_cast<opcode::ChatClient>(value))
+                   : OpcodeName(static_cast<opcode::ChatServer>(value));
+  }
+  return inbound ? OpcodeName(static_cast<opcode::Client>(value))
+                 : OpcodeName(static_cast<opcode::Server>(value));
+}
+
+std::string DescribeOpcode(const SocketProtocol protocol,
+                           const PacketDirection direction,
+                           const uint16_t value) {
+  const std::string_view name = NameOpcode(protocol, direction, value);
   return name.empty() ? std::to_string(value)
                       : std::format("{} ({})", name, value);
 }
 
-void LogPacket(const std::string_view server_name, PacketDirection direction,
+OutPacket AliveRequest(const SocketProtocol protocol) {
+  return protocol == SocketProtocol::kChat ? packets::chat_socket::AliveReq()
+                                           : packets::client_socket::AliveReq();
+}
+
+void LogPacket(const std::string_view server_name,
+               const SocketProtocol protocol, const PacketDirection direction,
                const std::string_view address,
                const std::span<const uint8_t> packet, const bool redact,
                const bool log_quiet) {
@@ -133,16 +169,16 @@ void LogPacket(const std::string_view server_name, PacketDirection direction,
   }
   uint16_t opcode = 0;
   std::memcpy(&opcode, packet.data(), sizeof(opcode));
-  if (IsKeepAliveOpcode(direction, opcode) ||
-      (!log_quiet && IsQuietOpcode(direction, opcode))) {
+  if (IsKeepAliveOpcode(protocol, direction, opcode) ||
+      (!log_quiet && IsQuietOpcode(protocol, direction, opcode))) {
     return;
   }
   const std::span<const uint8_t> payload = packet.subspan(sizeof(opcode));
   const bool inbound = direction == PacketDirection::kIn;
   const std::string_view tag = inbound ? "[InPacket]" : "[OutPacket]";
   const std::string_view preposition = inbound ? "from" : "to";
-  const std::string described = DescribeOpcode(direction, opcode);
-  const util::LogLevel level = PacketLogLevel(direction, opcode);
+  const std::string described = DescribeOpcode(protocol, direction, opcode);
+  const util::LogLevel level = PacketLogLevel(protocol, direction, opcode);
   if (redact) {
     util::WriteLogLine(
         level,
@@ -280,7 +316,7 @@ asio::awaitable<void> ClientSocket::IdleLoop(
                     self->address_, self->options_.idle_timeout.count());
       self->CloseNow();
     } else if (send_alive) {
-      self->SendPacket(packets::client_socket::AliveReq());
+      self->SendPacket(AliveRequest(self->options_.protocol));
     }
   }
 }
@@ -298,8 +334,8 @@ void ClientSocket::SendPacket(const OutPacket& packet) {
 
 void ClientSocket::SendPacket(const std::span<const uint8_t> packet) {
   if (options_.log_packets && packet.size() <= kMaxPacketSize) {
-    LogPacket(server_name_, PacketDirection::kOut, address_, packet, false,
-              options_.log_quiet_packets);
+    LogPacket(server_name_, options_.protocol, PacketDirection::kOut, address_,
+              packet, false, options_.log_quiet_packets);
   }
   Enqueue(packet);
 }
@@ -324,12 +360,12 @@ void ClientSocket::LogBroadcast(const OutPacket& packet,
   }
   uint16_t opcode = 0;
   std::memcpy(&opcode, data.data(), sizeof(opcode));
-  if (IsKeepAliveOpcode(PacketDirection::kOut, opcode) ||
+  if (IsKeepAliveOpcode(options_.protocol, PacketDirection::kOut, opcode) ||
       (!options_.log_quiet_packets &&
-       IsQuietOpcode(PacketDirection::kOut, opcode))) {
+       IsQuietOpcode(options_.protocol, PacketDirection::kOut, opcode))) {
     return;
   }
-  LogPacket(server_name_, PacketDirection::kOut,
+  LogPacket(server_name_, options_.protocol, PacketDirection::kOut,
             std::format("{} users", recipients), data, false,
             options_.log_quiet_packets);
 }
@@ -528,17 +564,21 @@ void ClientSocket::DispatchBatch(util::Buffer batch) {
       }
       try {
         if (self->options_.log_packets) {
-          LogPacket(self->server_name_, PacketDirection::kIn, self->address_,
-                    body, IsRedactedClientOpcode(opcode),
+          const SocketProtocol protocol = self->options_.protocol;
+          LogPacket(self->server_name_, protocol, PacketDirection::kIn,
+                    self->address_, body,
+                    IsRedactedClientOpcode(protocol, opcode),
                     self->options_.log_quiet_packets);
         }
         InPacket packet(body);
         self->handler_.OnPacket(*self, packet);
       } catch (...) {
-        util::LogError(
-            "[{}] Handler for {} from {} threw, disconnecting: {}",
-            self->server_name_, DescribeOpcode(PacketDirection::kIn, opcode),
-            self->address_, DescribeException(std::current_exception()));
+        util::LogError("[{}] Handler for {} from {} threw, disconnecting: {}",
+                       self->server_name_,
+                       DescribeOpcode(self->options_.protocol,
+                                      PacketDirection::kIn, opcode),
+                       self->address_,
+                       DescribeException(std::current_exception()));
         self->Close();
         break;
       }
@@ -721,11 +761,14 @@ void LogUnhandledPacket(const std::string_view server_name,
   const std::span<const uint8_t> payload = packet.unread();
   const std::span<const uint8_t> dumped =
       payload.first(std::min(payload.size(), kMaxDumpedBytes));
+  const SocketProtocol protocol = socket.protocol();
   util::WriteLogLine(
-      IsQuietOpcode(PacketDirection::kIn, opcode) ? util::LogLevel::kDebug
-                                                  : util::LogLevel::kWarn,
+      IsQuietOpcode(protocol, PacketDirection::kIn, opcode)
+          ? util::LogLevel::kDebug
+          : util::LogLevel::kWarn,
       std::format("[{}] [InPacket] Unhandled {} ({} bytes) from {}: {}{}",
-                  server_name, DescribeOpcode(PacketDirection::kIn, opcode),
+                  server_name,
+                  DescribeOpcode(protocol, PacketDirection::kIn, opcode),
                   payload.size(), socket.address(), util::HexDump(dumped),
                   dumped.size() < payload.size() ? " ..." : ""));
 }

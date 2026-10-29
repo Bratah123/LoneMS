@@ -184,19 +184,6 @@ int32_t FindBullet(const character::CharacterData& character,
   return 0;
 }
 
-// CharacterData::IsEquipedDualDagger 0xC7E5F0: a dagger and a katara
-bool IsEquipedDualDagger(const character::CharacterData& character) {
-  const inventory::Inventory& equip =
-      character.inventory(inventory::InventoryType::kEquip);
-  const inventory::InventoryItem* weapon = equip.Find(
-      static_cast<int16_t>(-static_cast<int16_t>(character::kWeaponBodyPart)));
-  const inventory::InventoryItem* katara = equip.Find(static_cast<int16_t>(
-      -static_cast<int16_t>(character::kSubWeaponBodyPart)));
-  return weapon != nullptr && katara != nullptr &&
-         character::GetWeaponType(ItemId(*weapon)) == WeaponType::kDagger &&
-         character::GetWeaponType(ItemId(*katara)) == WeaponType::kSubDagger;
-}
-
 // The mastery switch of GetMaxDamage 0xD2CA30 on the weapon type
 int32_t GetWindowMastery(const character::CharacterData& character,
                          const CalcDamageSkillSource& skills,
@@ -257,10 +244,10 @@ int32_t GetWindowDamageRate(const character::CharacterData& character,
     rate = util::AddWrapped(rate, charge);
   }
   rate = util::AddWrapped(rate, temporary.GetValue(Cts::kCrossOverChain));
-  rate = util::AddWrapped(rate, temporary.GetValue(Cts::kDotBasedBuff));
+  rate = util::AddWrapped(rate, temporary.GetValue(Cts::kBlessEnsenble));
   // Elemental Drain scales the sum by x * n percent, Fervent Drain's x first
-  if (const int32_t drain = temporary.GetValue(Cts::kUnknown329);
-      drain > 0 && temporary.GetReason(Cts::kUnknown329) ==
+  if (const int32_t drain = temporary.GetValue(Cts::kDotBasedBuff);
+      drain > 0 && temporary.GetReason(Cts::kDotBasedBuff) ==
                        skill::SkillIdValue(
                            skill::SkillId::kWizardFirePoisonElementalDrain)) {
     const LearnedSkill elemental = skills.GetSkill(
@@ -291,7 +278,7 @@ int32_t GetWindowDamageRate(const character::CharacterData& character,
     }
   }
   if (const int32_t concentration =
-          temporary.GetValue(Cts::kBowMasterConcentration);
+          temporary.GetValue(Cts::kTimeFastBBuff);
       concentration > 0) {
     const wz::SkillEntry* combat = wz::SkillInfo::Get().GetSkill(
         skill::SkillIdValue(skill::SkillId::kZeroJrDoubletimeCombat));
@@ -359,6 +346,18 @@ double ApplyShimadaHeart(const double max,
 }
 
 }  // namespace
+
+bool IsEquipedDualDagger(const character::CharacterData& character) {
+  const inventory::Inventory& equip =
+      character.inventory(inventory::InventoryType::kEquip);
+  const inventory::InventoryItem* weapon = equip.Find(
+      static_cast<int16_t>(-static_cast<int16_t>(character::kWeaponBodyPart)));
+  const inventory::InventoryItem* katara = equip.Find(static_cast<int16_t>(
+      -static_cast<int16_t>(character::kSubWeaponBodyPart)));
+  return weapon != nullptr && katara != nullptr &&
+         character::GetWeaponType(ItemId(*weapon)) == WeaponType::kDagger &&
+         character::GetWeaponType(ItemId(*katara)) == WeaponType::kSubDagger;
+}
 
 MaxDamageArgs MakeMaxDamageArgs(const character::CharacterData& character,
                                 const stat::PassiveSkillData& psd,
@@ -435,7 +434,7 @@ DamageRange GetMaxDamage(const character::CharacterData& character,
               ? CalcDamageByHP(life_tidal_extra, user, pad)
               : CalcDamageByWT(weapon_type, user, pad, mad, kNoSkill);
   }
-  max = std::max(max, temporary.GetValue(Cts::kSpiritGuard));
+  max = std::max(max, temporary.GetValue(Cts::kSetBaseDamageByBuff));
   const double mastery_rate =
       std::min(static_cast<double>(mastery) / kPercent, kMaxMasteryRate);
   int32_t min =

@@ -390,6 +390,153 @@ constexpr std::array<StatementDefinition, kStatementCount> kStatements{
              "VALUES(slot)"},
      {.id = StatementId::kDeletePartyMember,
       .sql = "DELETE FROM party_members WHERE character_id = ?"},
+     {.id = StatementId::kSelectGuildsByWorld,
+      .sql = "SELECT id, name, grade_name_1, grade_name_2, grade_name_3, "
+             "grade_name_4, grade_name_5, max_member_num, mark_bg, "
+             "mark_bg_color, mark, mark_color, notice, point, point_inc_time, "
+             "season_point, alliance_id, alliance_seq, level, ggp, battle_sp, "
+             "join_setting_set, join_setting, join_req_level FROM guilds "
+             "WHERE world_id = ? ORDER BY id"},
+     {.id = StatementId::kSelectGuildMembersByWorld,
+      .sql = "SELECT m.guild_id, m.character_id, c.name, c.job, c.level, "
+             "m.grade, m.alliance_grade, m.commitment, m.day_commitment, "
+             "m.igp, m.commitment_inc_time FROM guild_members m JOIN "
+             "characters c ON c.id = m.character_id WHERE m.world_id = ? "
+             "ORDER BY m.guild_id, m.character_id"},
+     {.id = StatementId::kSelectGuildJoinRequestsByWorld,
+      .sql = "SELECT r.guild_id, r.character_id, c.name, c.job, c.level, "
+             "r.requested_at FROM guild_join_requests r JOIN characters c ON "
+             "c.id = r.character_id WHERE r.world_id = ? ORDER BY r.guild_id, "
+             "r.character_id"},
+     {.id = StatementId::kSelectGuildSkillsByWorld,
+      .sql = "SELECT guild_id, skill_id, level, date_expire, buyer_name, "
+             "extender_name FROM guild_skills WHERE world_id = ? ORDER BY "
+             "guild_id, skill_id"},
+     {.id = StatementId::kUpsertGuild,
+      .sql =
+          "INSERT INTO guilds (world_id, id, name, grade_name_1, "
+          "grade_name_2, grade_name_3, grade_name_4, grade_name_5, "
+          "max_member_num, mark_bg, mark_bg_color, mark, mark_color, "
+          "notice, point, point_inc_time, season_point, alliance_id, "
+          "alliance_seq, level, ggp, battle_sp, join_setting_set, "
+          "join_setting, join_req_level) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, "
+          "?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON DUPLICATE KEY "
+          "UPDATE name = VALUES(name), "
+          "grade_name_1 = VALUES(grade_name_1), grade_name_2 = "
+          "VALUES(grade_name_2), grade_name_3 = VALUES(grade_name_3), "
+          "grade_name_4 = VALUES(grade_name_4), grade_name_5 = "
+          "VALUES(grade_name_5), max_member_num = VALUES(max_member_num), "
+          "mark_bg = VALUES(mark_bg), mark_bg_color = VALUES(mark_bg_color), "
+          "mark = VALUES(mark), mark_color = VALUES(mark_color), notice = "
+          "VALUES(notice), point = VALUES(point), point_inc_time = "
+          "VALUES(point_inc_time), season_point = "
+          "VALUES(season_point), alliance_id = VALUES(alliance_id), "
+          "alliance_seq = VALUES(alliance_seq), level = VALUES(level), "
+          "ggp = VALUES(ggp), battle_sp = VALUES(battle_sp), "
+          "join_setting_set = VALUES(join_setting_set), join_setting = "
+          "VALUES(join_setting), join_req_level = VALUES(join_req_level)"},
+     {.id = StatementId::kInsertGuild,
+      .sql = "INSERT INTO guilds (world_id, id, name, grade_name_1, "
+             "grade_name_2, grade_name_3, grade_name_4, grade_name_5, "
+             "max_member_num, mark_bg, mark_bg_color, mark, mark_color, "
+             "notice, point, point_inc_time, season_point, alliance_id, "
+             "alliance_seq, level, ggp, battle_sp, join_setting_set, "
+             "join_setting, join_req_level) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, "
+             "?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"},
+     {.id = StatementId::kDeleteGuild,
+      .sql = "DELETE FROM guilds WHERE world_id = ? AND id = ?"},
+     {.id = StatementId::kUpsertGuildMember,
+      .sql = "INSERT INTO guild_members (character_id, world_id, guild_id, "
+             "grade, alliance_grade, commitment, day_commitment, igp, "
+             "commitment_inc_time) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON "
+             "DUPLICATE KEY UPDATE world_id = VALUES(world_id), guild_id = "
+             "VALUES(guild_id), grade = VALUES(grade), alliance_grade = "
+             "VALUES(alliance_grade), commitment = VALUES(commitment), "
+             "day_commitment = VALUES(day_commitment), igp = VALUES(igp), "
+             "commitment_inc_time = VALUES(commitment_inc_time)"},
+     {.id = StatementId::kDeleteGuildMember,
+      .sql = "DELETE FROM guild_members WHERE character_id = ?"},
+     {.id = StatementId::kUpsertGuildJoinRequest,
+      .sql = "INSERT INTO guild_join_requests (character_id, world_id, "
+             "guild_id, requested_at) VALUES (?, ?, ?, ?) ON DUPLICATE KEY "
+             "UPDATE world_id = VALUES(world_id), guild_id = VALUES(guild_id), "
+             "requested_at = VALUES(requested_at)"},
+     {.id = StatementId::kDeleteGuildJoinRequest,
+      .sql = "DELETE FROM guild_join_requests WHERE character_id = ?"},
+     {.id = StatementId::kUpsertGuildSkill,
+      .sql = "INSERT INTO guild_skills (world_id, guild_id, skill_id, level, "
+             "date_expire, buyer_name, extender_name) VALUES (?, ?, ?, ?, ?, "
+             "?, ?) ON DUPLICATE KEY UPDATE level = VALUES(level), "
+             "date_expire = VALUES(date_expire), buyer_name = "
+             "VALUES(buyer_name), extender_name = VALUES(extender_name)"},
+     {.id = StatementId::kSelectGuildMembership,
+      .sql =
+          "SELECT guild_id, grade FROM guild_members WHERE character_id = ?"},
+     {.id = StatementId::kSelectAlliancesByWorld,
+      .sql = "SELECT id, name, grade_name_1, grade_name_2, grade_name_3, "
+             "grade_name_4, grade_name_5, max_member_num, notice FROM "
+             "alliances WHERE world_id = ? ORDER BY id"},
+     {.id = StatementId::kInsertAlliance,
+      .sql = "INSERT INTO alliances (world_id, id, name, grade_name_1, "
+             "grade_name_2, grade_name_3, grade_name_4, grade_name_5, "
+             "max_member_num, notice) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"},
+     {.id = StatementId::kUpsertAlliance,
+      .sql = "INSERT INTO alliances (world_id, id, name, grade_name_1, "
+             "grade_name_2, grade_name_3, grade_name_4, grade_name_5, "
+             "max_member_num, notice) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
+             "ON DUPLICATE KEY UPDATE name = VALUES(name), grade_name_1 = "
+             "VALUES(grade_name_1), grade_name_2 = VALUES(grade_name_2), "
+             "grade_name_3 = VALUES(grade_name_3), grade_name_4 = "
+             "VALUES(grade_name_4), grade_name_5 = VALUES(grade_name_5), "
+             "max_member_num = VALUES(max_member_num), notice = "
+             "VALUES(notice)"},
+     {.id = StatementId::kDeleteAlliance,
+      .sql = "DELETE FROM alliances WHERE world_id = ? AND id = ?"},
+     {.id = StatementId::kSelectAllianceMaxMemberNum,
+      .sql = "SELECT max_member_num FROM alliances WHERE world_id = ? AND "
+             "id = ?"},
+     {.id = StatementId::kSelectGuildPaidState,
+      .sql = "SELECT max_member_num, mark_bg, mark_bg_color, mark, "
+             "mark_color FROM guilds WHERE world_id = ? AND id = ?"},
+     {.id = StatementId::kSelectGuildBbsRecordsByWorld,
+      .sql = "SELECT record_id, guild_id, poster_id, title, body, emoticon, "
+             "is_notice, posted_at FROM guild_bbs_records WHERE world_id = ? "
+             "ORDER BY record_id"},
+     {.id = StatementId::kSelectGuildBbsRepliesByWorld,
+      .sql = "SELECT reply_id, record_id, poster_id, text, posted_at FROM "
+             "guild_bbs_replies WHERE world_id = ? ORDER BY reply_id"},
+     {.id = StatementId::kUpsertGuildBbsRecord,
+      .sql = "INSERT INTO guild_bbs_records (world_id, record_id, guild_id, "
+             "poster_id, title, body, emoticon, is_notice, posted_at) VALUES "
+             "(?, ?, ?, ?, ?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE title = "
+             "VALUES(title), body = VALUES(body), emoticon = VALUES(emoticon), "
+             "is_notice = VALUES(is_notice)"},
+     {.id = StatementId::kDeleteGuildBbsRecord,
+      .sql = "DELETE FROM guild_bbs_records WHERE world_id = ? AND "
+             "record_id = ?"},
+     {.id = StatementId::kInsertGuildBbsReply,
+      .sql =
+          "INSERT IGNORE INTO guild_bbs_replies (world_id, reply_id, "
+          "record_id, poster_id, text, posted_at) VALUES (?, ?, ?, ?, ?, ?)"},
+     {.id = StatementId::kDeleteGuildBbsReply,
+      .sql = "DELETE FROM guild_bbs_replies WHERE world_id = ? AND "
+             "reply_id = ?"},
+     {.id = StatementId::kInsertPendingMoney,
+      .sql = "INSERT IGNORE INTO pending_money (character_id, request_id, "
+             "source, money, created_at) VALUES (?, ?, ?, ?, ?)"},
+     {.id = StatementId::kSelectPendingMoney,
+      .sql = "SELECT money FROM pending_money WHERE character_id = ? AND "
+             "request_id = ?"},
+     {.id = StatementId::kSelectPendingMoneyByCharacter,
+      .sql = "SELECT request_id, money FROM pending_money WHERE "
+             "character_id = ? ORDER BY request_id FOR UPDATE"},
+     {.id = StatementId::kDeletePendingMoney,
+      .sql = "DELETE FROM pending_money WHERE character_id = ? AND "
+             "request_id = ?"},
+     {.id = StatementId::kSelectCharacterMoneyForUpdate,
+      .sql = "SELECT money, save_seq FROM characters WHERE id = ? FOR UPDATE"},
+     {.id = StatementId::kUpdateCharacterMoney,
+      .sql = "UPDATE characters SET money = ? WHERE id = ?"},
      {.id = StatementId::kSelectAccountCharactersForSkills,
       .sql = "SELECT c.id, c.name, c.job, c.sub_job, c.level, "
              "IFNULL(s.level, 0) FROM characters c LEFT JOIN skill_records s "

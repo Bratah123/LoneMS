@@ -268,6 +268,10 @@ class CharacterData {
   [[nodiscard]] int64_t created_at() const { return created_at_; }
   [[nodiscard]] uint64_t save_seq() const { return save_seq_; }
   [[nodiscard]] uint64_t TakeSaveSeq() { return ++save_seq_; }
+  [[nodiscard]] bool AddPendingMoneyClaim(uint64_t request_id);
+  [[nodiscard]] std::span<const uint64_t> pending_money_claims() const {
+    return pending_money_claims_;
+  }
 
   [[nodiscard]] const item::ItemSlot* GetItem(inventory::InventoryType type,
                                               int16_t position) const;
@@ -357,6 +361,7 @@ class CharacterData {
   int64_t reserved_delete_at_ = 0;
   int64_t created_at_ = 0;
   uint64_t save_seq_ = 0;
+  std::vector<uint64_t> pending_money_claims_;
 };
 
 [[nodiscard]] CharacterCardDeck CharacterCardDeckFromRows(

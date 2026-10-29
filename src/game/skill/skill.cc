@@ -573,6 +573,8 @@ constexpr auto kBuffCostFields = std::to_array<SkillField>({
 });
 // Skill.wz time is in seconds
 constexpr int32_t kMillisPerSecond = 1000;
+// RideVehicle is a two-state stat with no term, so a mount rides until reset
+constexpr int32_t kRideVehicleNoExpire = 0;
 
 bool IsJob(const int32_t job, const Job value) { return job == JobId(value); }
 
@@ -670,6 +672,17 @@ constexpr auto kHyperSkillBeginners = std::to_array<Job>({
 constexpr int32_t kFinalAttackSkillType = 3;
 // Skill.wz prop is a percent. A final attack without it always follows
 constexpr int32_t kPercent = 100;
+
+// SendFinalAttackRequestPacket 0x141A903: the CTS whose n gates the entry
+std::optional<Cts> GetFinalAttackGateStat(const int32_t skill_id) {
+  if (skill_id == SkillIdValue(SkillId::kSoulFighter2FinalAttack)) {
+    return Cts::kSoulMasterFinal;
+  }
+  if (skill_id == SkillIdValue(SkillId::kDual5BladeClone)) {
+    return Cts::kWindBreakerFinal;
+  }
+  return std::nullopt;
+}
 
 }  // namespace
 
@@ -915,10 +928,17 @@ std::optional<BuffPlan> PlanGenericBuff(
     const wz::SkillEntry& skill, const int32_t level,
     const stat::TemporaryStatClock::time_point now) {
   const wz::SkillLevelData data = skill.GetLevelData(level);
+  BuffPlan plan;
+  // is_event_vehicle_skill 0xC77BE0: a vehicleID skill mounts that vehicle
+  if (data.valid() && skill.vehicle_id() != 0) {
+    plan.stats[plan.count++] = stat::MakeTwoStateTemporaryStat(
+        Cts::kRideVehicle, skill.vehicle_id(), skill.skill_id(),
+        kRideVehicleNoExpire, now);
+    return plan;
+  }
   if (!data.valid() || skill.passive() || data.time() <= 0) {
     return std::nullopt;
   }
-  BuffPlan plan;
   for (size_t index = 0; index < wz::kSkillFieldCount; ++index) {
     const auto field = static_cast<SkillField>(index);
     if (!skill.Has(field) || std::ranges::contains(kBuffCostFields, field)) {
@@ -1125,7 +1145,9 @@ std::string_view FinalAttackErrorName(const FinalAttackError error) {
     case FinalAttackError::kNoFinalAttack:
       return "no final attack of the source is learned";
     case FinalAttackError::kUnsupportedFinalAttack:
-      return "a final attack whose client gate is not ported";
+      return "a final attack whose LP 672 layout is not built";
+    case FinalAttackError::kFinalAttackStatOff:
+      return "the temporary stat that enables the final attack is not set";
     case FinalAttackError::kSourceMissed:
       return "the source hit nothing and the final attack needs a hit";
     case FinalAttackError::kWrongWeapon:
@@ -1138,8 +1160,8 @@ std::string_view FinalAttackErrorName(const FinalAttackError error) {
 
 std::expected<FinalAttackGrant, FinalAttackError> PlanFinalAttack(
     const character::CharacterData& character,
-    const FinalAttackRequest& request, const bool source_hit,
-    const int64_t now_millis, util::Rng& rng) {
+    const stat::TemporaryStats& temporary, const FinalAttackRequest& request,
+    const bool source_hit, const int64_t now_millis, util::Rng& rng) {
   const RequestSkillLevel source_level = ResolveRequestSkillLevel(
       character, request.skill_id, kNoSentSkillLevel, now_millis);
   const wz::SkillEntry* source = source_level.server.entry;
@@ -1166,12 +1188,15 @@ std::expected<FinalAttackGrant, FinalAttackError> PlanFinalAttack(
     if (final_level.refused() || skill == nullptr) {
       continue;
     }
-    // The first two need a client state, LP 672 adds a position for the third
+    // 0x141A915 / 0x141A930: with that n at 0 the client sends nothing
+    if (const std::optional<Cts> gate =
+            GetFinalAttackGateStat(final_attack.skill_id);
+        gate && temporary.GetValue(*gate) == 0) {
+      return std::unexpected(FinalAttackError::kFinalAttackStatOff);
+    }
+    // LP 672 adds a position for this one
     if (final_attack.skill_id ==
-            SkillIdValue(SkillId::kSoulFighter2FinalAttack) ||
-        final_attack.skill_id == SkillIdValue(SkillId::kDual5BladeClone) ||
-        final_attack.skill_id ==
-            SkillIdValue(SkillId::kZero1AirRiotShockWave)) {
+        SkillIdValue(SkillId::kZero1AirRiotShockWave)) {
       return std::unexpected(FinalAttackError::kUnsupportedFinalAttack);
     }
     if (final_attack.only_on_attack && !source_hit) {

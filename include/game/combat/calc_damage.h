@@ -25,6 +25,8 @@ class Rand32 {
 
   // CRand32::Seed 0x719160
   void Seed(uint32_t seed1, uint32_t seed2, uint32_t seed3);
+  // CRand32::SetSeed 0xD06490 stores the seeds as given
+  void SetSeed(uint32_t seed1, uint32_t seed2, uint32_t seed3);
   // CRand32::Random 0x40CC10
   uint32_t Random();
 
@@ -255,6 +257,8 @@ struct CalcDamageOwnedElement {
 // The MobStat and CMobTemplate values the formula reads
 struct CalcDamageMob {
   int32_t template_id = 0;
+  // dwMobID, the object id (CMob +0x248) the senders pass, never the template
+  int32_t mob_id = 0;
   int32_t level = 1;
   int32_t pdr = 0;
   // MobStat +60, the PDR status n apply_ignore_mob_def raises PDR by
@@ -276,7 +280,7 @@ struct CalcDamageMob {
   bool minion = false;
   // CMobTemplate +664, read by sub_A931D0
   bool tower = false;
-  // CMobTemplate +512, which sends every line to its own branch
+  // CMobTemplate +512, Mob.wz basicDamage (not fixedDamage)
   int32_t fixed_damage = 0;
   // Any aDamagedElemAttr entry, which the element step sub_D03DE0 reads
   bool has_element_attribute = false;
@@ -351,8 +355,10 @@ struct CalcDamageAttack {
   int32_t attack_distance = -1;
   // pCalcDamageInfo +16, the skill the clone repeats
   int32_t clone_skill_id = 0;
+  // GetAr01AreaPAD 0x4BBD80: 0 with no Healing Robot 35120002 area (LP 846)
   int32_t ar01_pad = 0;
   int32_t dragon_fury = 0;
+  // nAdvancedChargeDamage, which PDamageForPvM never reads
   int32_t advanced_charge_damage = 0;
   // tAttackTime
   int64_t attack_time = 0;
@@ -392,8 +398,12 @@ enum class CalcDamageSupport : uint8_t {
   kItemAddition,
   // An Evan with 22160000 and no hook keeping its CWvsContext nDragonFury
   kDragonFury,
-  // A magic skill reading the Speed status ice count MobStat +168
-  kIceCount,
+  // The target's calc damage index is not the mob's: a status changed since
+  kMobStatOutOfStep,
+  // A summon whose CSummoned attack path the port does not reproduce
+  kSummonedAttack,
+  // A Beast Tamer passive gated by the animal mode, whose writer is not traced
+  kBeastTamerMode,
 };
 [[nodiscard]] std::string_view CalcDamageSupportName(CalcDamageSupport support);
 
@@ -481,8 +491,6 @@ struct MDamageMob {
 struct MDamageInput {
   // nWeaponItemID, for the CItemInfo element boost sub_985E60
   int32_t weapon_item_id = 0;
-  // dwMobID, the template id the mob skills compare
-  int32_t mob_id = 0;
   // A Phantom skill CharacterData::GetStealSkillBySkill 0x6E8230 finds
   bool stolen_skill = false;
   // PassiveSkillData::GetTargetPlus 0x6C0270 of the used skill
@@ -561,11 +569,22 @@ class CalcDamageSkillSource {
   [[nodiscard]] virtual LearnedSkill GetSkill(int32_t skill_id) const = 0;
 };
 
+// The x values get_weapon_mastery_for_wt 0xCDD970 writes to its out params
+struct WeaponMasteryBonus {
+  // a6, which SecondaryStat::SetFrom 0xD1F470 adds to ACC
+  int32_t acc = 0;
+  // a7, which SecondaryStat::SetFrom 0xD1F470 adds to PAD
+  int32_t pad = 0;
+};
+
 // get_weapon_mastery_for_wt 0xCDD970
-[[nodiscard]] int32_t GetWeaponMasteryForWT(const CalcDamageSkillSource& skills,
-                                            int32_t job, int32_t weapon_type,
-                                            int32_t attack_type,
-                                            int32_t skill_id, bool dual_dagger);
+[[nodiscard]] int32_t GetWeaponMasteryForWT(
+    const CalcDamageSkillSource& skills, int32_t job, int32_t weapon_type,
+    int32_t attack_type, int32_t skill_id, bool dual_dagger,
+    WeaponMasteryBonus* bonus = nullptr);
+// CharacterData::IsEquipedDualDagger 0xC7E5F0: a dagger and a katara
+[[nodiscard]] bool IsEquipedDualDagger(
+    const character::CharacterData& character);
 // get_critical_skill_level 0xCDEFC0 outside PvP
 void GetCriticalSkillLevel(const CalcDamageSkillSource& skills, int32_t job,
                            int32_t weapon_type, int32_t attack_type,
@@ -598,6 +617,10 @@ void GetCriticalSkillLevel(const CalcDamageSkillSource& skills, int32_t job,
     const CalcDamageSkillSource& skills, AttackType type,
     const CalcDamageUser& user, const CalcDamageSkill& skill,
     const CalcDamageMob& mob, const CalcDamageAttack& attack);
+// The inputs any CalcDamage call reads that the server may not hold
+[[nodiscard]] CalcDamageSupport GetCalcDamageInputSupport(
+    const CalcDamageUser& user, const CalcDamageSkill& skill,
+    const CalcDamageMob& mob);
 
 // GetCalcDamageSupport over a live character's skill records
 class CharacterDataSkillSource final : public CalcDamageSkillSource {

@@ -262,12 +262,12 @@ int32_t GetJobMask(const int32_t job) {
 }
 
 // The reqJob / reqRace rule IsAbleToEquipStat 0x98B1F0 ends with
-bool IsJobAllowed(const int32_t job, const wz::ItemTemplate& item) {
+bool IsJobAllowed(const int32_t job, const wz::EquipItem& item) {
   const int32_t mask = GetJobMask(job);
   const int32_t race = job % 10000 / 1000;
   const int32_t race_bit = race != 0 ? 1 << (race - 1) : 0;
-  const int32_t req_job = item.req_job();
-  const int32_t req_race = item.req_race();
+  const int32_t req_job = item.req_job;
+  const int32_t req_race = item.req_race;
   return req_job == 0 || (req_job == kBeginnerOnlyReqJob && mask == 0) ||
          (req_race == 0 && req_job > 0 && (req_job & mask) != 0) ||
          (req_race > 0 && (req_race & race_bit) != 0 && req_job > 0 &&
@@ -288,7 +288,7 @@ bool IsMatchedItemIdGender(const int32_t item_id,
 
 // CItemInfo::IsAbleToEquipStat 0x98B1F0. reqGrade (EQUIPITEM+160) is not
 // typed: no v162.4 item sets it
-bool IsAbleToEquipStat(const wz::ItemTemplate& item,
+bool IsAbleToEquipStat(const wz::EquipItem& item,
                        const item::ItemSlotEquip& equip,
                        const EquipCheck& check) {
   const int32_t category = GetJobCategory(check.job);
@@ -296,13 +296,13 @@ bool IsAbleToEquipStat(const wz::ItemTemplate& item,
     return true;
   }
   const int32_t req_level =
-      item.req_level() + equip.item.inc_req - equip.item.reduce_req;
-  const int32_t req_job2 = item.req_job2();
-  return IsMatchedItemIdGender(item.item_id(), check.gender) &&
-         check.level >= req_level && check.str >= item.req_str() &&
-         check.dex >= item.req_dex() && check.int_ >= item.req_int() &&
-         check.luk >= item.req_luk() &&
-         (item.req_pop() == 0 || check.pop >= item.req_pop()) &&
+      item.req_level + equip.item.inc_req - equip.item.reduce_req;
+  const int32_t req_job2 = item.req_job2;
+  return IsMatchedItemIdGender(item.item_id, check.gender) &&
+         check.level >= req_level && check.str >= item.req_str &&
+         check.dex >= item.req_dex && check.int_ >= item.req_int &&
+         check.luk >= item.req_luk &&
+         (item.req_pop == 0 || check.pop >= item.req_pop) &&
          (req_job2 == check.job / 100 || req_job2 == 0 ||
           (req_job2 == kKinesisReqJob2 && IsKinesisJob(check.job))) &&
          IsJobAllowed(check.job, item);
@@ -649,8 +649,17 @@ bool IsCorrectBodyPart(const int32_t item_id, const int16_t part,
 
 bool IsAbleToEquip(const wz::ItemTemplate& item,
                    const item::ItemSlotEquip& equip, const EquipCheck& check) {
-  const int32_t item_id = item.item_id();
-  if (item.durability() > 0 && equip.item.durability == 0) {
+  if (const wz::EquipItem* equip_item =
+          wz::ItemInfo::Get().GetEquipItem(item)) {
+    return IsAbleToEquip(*equip_item, equip, check);
+  }
+  return IsAbleToEquip(wz::MakeEquipItem(item), equip, check);
+}
+
+bool IsAbleToEquip(const wz::EquipItem& item, const item::ItemSlotEquip& equip,
+                   const EquipCheck& check) {
+  const int32_t item_id = item.item_id;
+  if (item.durability > 0 && equip.item.durability == 0) {
     return false;
   }
   const bool dual_blade =
@@ -661,7 +670,7 @@ bool IsAbleToEquip(const wz::ItemTemplate& item,
     return false;
   }
   if (!IsAbleToEquipSubWeapon(item_id, check.weapon_item_id, check.job,
-                              check.sub_job, item.cash() != 0) ||
+                              check.sub_job, item.cash) ||
       !IsAbleToEquipSpecialJob(check.job, item_id)) {
     return false;
   }
@@ -681,18 +690,23 @@ bool IsAbleToEquip(const wz::ItemTemplate& item,
   if ((category == EquipCategory::kAndroid ||
        category == EquipCategory::kMachineHeart) &&
       pair_id != 0) {
-    if (const wz::ItemTemplate* pair = wz::ItemInfo::Get().GetItem(pair_id)) {
-      const wz::ItemTemplate& android =
-          category == EquipCategory::kAndroid ? item : *pair;
-      const wz::ItemTemplate& heart =
-          category == EquipCategory::kAndroid ? *pair : item;
-      if (android.grade() < heart.grade() ||
-          android.android_key() != heart.android_key()) {
+    if (const wz::ItemTemplate* pair_template =
+            wz::ItemInfo::Get().GetItem(pair_id)) {
+      const wz::EquipItem* found =
+          wz::ItemInfo::Get().GetEquipItem(*pair_template);
+      const wz::EquipItem pair =
+          found != nullptr ? *found : wz::MakeEquipItem(*pair_template);
+      const wz::EquipItem& android =
+          category == EquipCategory::kAndroid ? item : pair;
+      const wz::EquipItem& heart =
+          category == EquipCategory::kAndroid ? pair : item;
+      if (android.grade < heart.grade ||
+          android.android_key != heart.android_key) {
         return false;
       }
     }
   }
-  if (item.req_spec_job() != 0 && check.job / 100 != item.req_spec_job()) {
+  if (item.req_spec_job != 0 && check.job / 100 != item.req_spec_job) {
     return false;
   }
   const int32_t job_category = GetJobCategory(check.job);
@@ -701,10 +715,10 @@ bool IsAbleToEquip(const wz::ItemTemplate& item,
       return true;
     }
     const int32_t req_level =
-        item.req_level() + equip.item.inc_req - equip.item.reduce_req;
+        item.req_level + equip.item.inc_req - equip.item.reduce_req;
     return IsMatchedItemIdGender(item_id, check.gender) &&
            checked.level >= req_level &&
-           (item.req_pop() == 0 || check.pop >= item.req_pop()) &&
+           (item.req_pop == 0 || check.pop >= item.req_pop) &&
            IsJobAllowed(check.job, item);
   }
   if (!IsAbleToEquipStat(item, equip, checked)) {
@@ -712,11 +726,17 @@ bool IsAbleToEquip(const wz::ItemTemplate& item,
   }
   if (character::IsZeroJob(check.job) &&
       character::GetGenderFromId(item_id) != character::Gender::kNone &&
-      item.cash() == 0) {
+      !item.cash) {
     return false;
   }
-  return !IsKinesisJob(check.job) || item.req_job2() != kKinesisReqJob2 ||
+  return !IsKinesisJob(check.job) || item.req_job2 != kKinesisReqJob2 ||
          check.position == kKinesisEquipPosition;
+}
+
+bool ChecksEquipStats(const int32_t job) {
+  const int32_t category = GetJobCategory(job);
+  return !IsResHybridJob(job) && !IsDavengerJob(job) &&
+         category != kGmCategory && category != kSuperGmCategory;
 }
 
 const item::ItemSlotPet* FindActivePet(

@@ -144,9 +144,16 @@ inline constexpr SkillId kDragonFurySkill = SkillId::kEvan8DragonFury;
 inline constexpr size_t kDragonFuryValue = 0;
 [[nodiscard]] int32_t GetDragonFury(const SkillValues& values);
 
+// sub_1710B90: the Beast Tamer mode at CWvsContext+0x483C, no writer traced
+inline constexpr SkillId kBeastTamerModeSkill = SkillId::kBeastTamerJrModeCancel;
+inline constexpr size_t kBeastTamerModeValue = 0;
+[[nodiscard]] int32_t GetBeastTamerMode(const SkillValues& values);
+
 // The SkillValues a client packet handler recomputes itself and announces
 // with an empty CP 255 (CheckDragonFury 0x16D5BB0, CheckReincarnation
-// 0x16D56E0), so an attack sent before that CP 255 used the old set
+// 0x16D56E0), so an attack sent before that CP 255 used the old set. Every
+// other CP 255 the client sends is queued as a marker, so each CP 255
+// acknowledges the set it was sent for
 class ClientCalcDamageValues {
  public:
   using Values = std::array<int64_t, kSkillValueCount>;
@@ -155,16 +162,23 @@ class ClientCalcDamageValues {
   [[nodiscard]] const SkillValues& applied() const { return applied_; }
   // A new set for one skill, one CP 255 expected for it
   void Push(int32_t skill_id, const Values& values);
+  // One CP 255 that changes no value: an LP 45 or LP 46 IsCalcDamageStat flag
+  void ExpectAcknowledgement();
   // SetField with CharacterData: the client applies before any attack. A
   // set that differs from the old one costs a CP 255, which the marker eats
   void ApplyAtSetField(int32_t skill_id, const Values& values, bool changed);
-  // SetField with CharacterData: every set sent before it is applied
+  // SetField with CharacterData: every set sent before it is applied, and
+  // the CP 255s the client sent for them still come
   void ClearPending();
-  // CP 255: the oldest set reaches the client
+  // CP 255: the oldest set or marker reaches the client
   void Acknowledge();
 
-  // The sets the client may still be computing with, newest last
+  // The entries the client may still be computing with, newest last
   [[nodiscard]] size_t pending_count() const { return count_; }
+  // Every CP 255 the server still expects, markers included
+  [[nodiscard]] size_t pending_acknowledgements() const;
+  // The entry at index holds a set no attack proved yet
+  [[nodiscard]] bool HoldsValuesAt(size_t index) const;
   // applied() with the first depth sets that no attack proved on top
   void AppliedAt(size_t depth, SkillValues& out) const;
   // An attack matched the client with the first depth sets applied
@@ -184,8 +198,8 @@ class ClientCalcDamageValues {
     Values values{};
     // An attack already showed the client had it, so applied() holds it
     bool proven = false;
-    // Takes a CP 255 and nothing else
-    bool marker = false;
+    // The CP 255s it takes and changes nothing with, 0 for a set
+    uint32_t markers = 0;
   };
   struct Step {
     PendingValues pending;
@@ -201,6 +215,8 @@ class ClientCalcDamageValues {
   [[nodiscard]] static Values Read(const SkillValues& values, int32_t skill_id);
   static void Write(SkillValues& values, int32_t skill_id, const Values& set);
   void PushPending(const PendingValues& pending);
+  // Joins the markers at the back, so a burst of buffs takes one entry
+  void PushMarkers(uint64_t count);
   void PopFront();
 
   SkillValues applied_;

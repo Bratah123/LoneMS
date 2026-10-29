@@ -17,6 +17,7 @@
 #include "game/cash_shop/cash_shop_loader.h"
 #include "game/combat/attack_handler.h"
 #include "game/combat/damage_branch.h"
+#include "game/field/encounter/encounter.h"
 #include "game/field/field_data.h"
 #include "game/item/item_use.h"
 #include "game/job/job_event.h"
@@ -36,6 +37,7 @@
 #include "server/cash_shop/cash_shop_library.h"
 #include "server/cash_shop/cash_shop_server.h"
 #include "server/channel/channel_server.h"
+#include "server/chat/chat_server.h"
 #include "server/field_data_library.h"
 #include "server/login/login_server.h"
 #include "server/migration/account_sessions.h"
@@ -48,6 +50,7 @@
 #include "util/log.h"
 #include "util/time.h"
 #include "world/channel.h"
+#include "world/guild/guild_service.h"
 #include "world/party/party_service.h"
 #include "world/world.h"
 #include "wz/game_data.h"
@@ -90,7 +93,8 @@ int Run() {
       !lonems::game::summoned::FreezeSummonedHandlers() ||
       !lonems::game::skill::FreezeSkillEvents() ||
       !lonems::game::job::FreezeJobEvents() ||
-      !lonems::game::mob::FreezeMobBehaviors()) {
+      !lonems::game::mob::FreezeMobBehaviors() ||
+      !lonems::game::field::FreezeEncounters()) {
     return 1;
   }
 
@@ -191,10 +195,23 @@ int Run() {
     static_cast<void>(parties.Add(game_pool.Next(), database,
                                   static_cast<uint8_t>(world.world_id())));
   }
+  world::guild::GuildServices guilds;
+  for (const world::World& world : worlds) {
+    static_cast<void>(guilds.Add(game_pool.Next(), database,
+                                 static_cast<uint8_t>(world.world_id())));
+  }
+  server::ChatServer chat_server(network_pool, game_pool,
+                                 server::GetServerSettings().chat_port);
+  chat_server.set_guild_services(guilds);
+  chat_server.Start();
   migrations.set_on_game_ticket_abandoned(
-      [&parties](const server::MigrationTicket& ticket) {
-        if (party::PartyService* service =
-                parties.Find(static_cast<uint8_t>(ticket.target.world_id))) {
+      [&parties, &guilds, &chat_server](const server::MigrationTicket& ticket) {
+        chat_server.OnUserLeave(ticket.character_id, ticket.session);
+        const auto world_id = static_cast<uint8_t>(ticket.target.world_id);
+        if (party::PartyService* service = parties.Find(world_id)) {
+          service->OnUserLeave(ticket.character_id);
+        }
+        if (world::guild::GuildService* service = guilds.Find(world_id)) {
           service->OnUserLeave(ticket.character_id);
         }
       });
@@ -202,6 +219,7 @@ int Run() {
   server::LoginServer login_server(network_pool, game_pool, database,
                                    password_hasher, worlds, sessions,
                                    migrations, parties);
+  login_server.set_guild_services(guilds);
   login_server.Start();
 
   std::vector<std::unique_ptr<server::ChannelServer>> channel_servers;
@@ -216,6 +234,9 @@ int Run() {
       channel_servers.back()->set_reward_library(reward_library);
       channel_servers.back()->set_field_data_library(field_data_library);
       channel_servers.back()->set_cash_shop_library(cash_shop_library);
+      channel_servers.back()->set_guild_service(
+          *guilds.Find(static_cast<uint8_t>(world.world_id())));
+      channel_servers.back()->set_chat_server(chat_server);
       channel_servers.back()->Start();
     }
   }
@@ -223,6 +244,8 @@ int Run() {
   server::CashShopServer cash_shop_server(
       network_pool, game_pool, worlds, sessions, migrations, database, parties,
       cash_shop_library, server::GetServerSettings().cash_shop_port);
+  cash_shop_server.set_guild_services(guilds);
+  cash_shop_server.set_chat_server(chat_server);
   cash_shop_server.Start();
 
   std::chrono::steady_clock::time_point shutdown_started;
@@ -233,6 +256,7 @@ int Run() {
                   signal_number == SIGINT ? "SIGINT" : "SIGTERM");
     login_server.StopNetwork();
     cash_shop_server.StopNetwork();
+    chat_server.StopNetwork();
     for (const std::unique_ptr<server::ChannelServer>& channel_server :
          channel_servers) {
       channel_server->StopNetwork();
@@ -248,11 +272,15 @@ int Run() {
     const size_t cash_shop_users = cash_shop_server.Shutdown();
     util::LogInfo("[Shutdown] {} users left the cash shop after {:.0f} ms.",
                   cash_shop_users, util::MillisSince(shutdown_started));
+    const size_t chat_sessions = chat_server.Shutdown();
+    util::LogInfo("[Shutdown] {} chat connections closed after {:.0f} ms.",
+                  chat_sessions, util::MillisSince(shutdown_started));
     migrations.ExpireAll();
     parties.Drain();
+    guilds.Drain();
     util::LogInfo(
-        "[Shutdown] Tickets expired and parties drained after {:.0f} ms, "
-        "stopping the threads.",
+        "[Shutdown] Tickets expired, parties and guilds drained after {:.0f} "
+        "ms, stopping the threads.",
         util::MillisSince(shutdown_started));
     game_pool.Stop();
     password_hasher.Stop();
@@ -261,6 +289,7 @@ int Run() {
 
   net::StartSendStatsLog(network_pool.Main(), server::kSendStatsLogInterval);
   parties.Start();
+  guilds.Start();
   database.Start();
   password_hasher.Start();
   game_pool.Start();

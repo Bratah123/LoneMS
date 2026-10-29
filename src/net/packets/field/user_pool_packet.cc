@@ -235,8 +235,7 @@ void EncodeKaiser(OutPacket& packet, const user::RemoteUserState& remote) {
 
 }  // namespace
 
-OutPacket UserEnterField(const ::lonems::user::User& user,
-                         const game::guild::GuildMark& guild_mark) {
+OutPacket UserEnterField(const ::lonems::user::User& user) {
   const game::character::CharacterData& character = user.character_data();
   const game::character::CharacterStat& stat = character.character_stat();
   const user::RemoteUserState& remote = user.remote_state();
@@ -245,7 +244,7 @@ OutPacket UserEnterField(const ::lonems::user::User& user,
   packet.Encode1(stat.level);
   packet.EncodeStr(stat.character_name);
   packet.EncodeStr(kNoParentName);
-  guild_mark.Encode(packet);
+  user.guild_membership().mark.Encode(packet);
   packet.Encode1(stat.gender);
   packet.Encode4(static_cast<uint32_t>(stat.pop));
   packet.Encode4(

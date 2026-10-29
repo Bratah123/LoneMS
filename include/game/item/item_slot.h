@@ -148,6 +148,10 @@ inline constexpr int16_t kVestigeSpecialAttribute = 0x80;
 // 0x922D10: nAttribute 0x800 gives cube option level 2, 0x400 gives 1
 inline constexpr int16_t kCubeExOptLv2Attribute = 0x800;
 inline constexpr int16_t kCubeExOptLv1Attribute = 0x400;
+// GetPSEnchantID 0x6BCEB0: the scroll id is this plus the nPSEnchant byte
+inline constexpr int32_t kPsEnchantItemBase = 2048599;
+// The same function takes 100 off a byte above 100
+inline constexpr int32_t kPsEnchantByteWrap = 100;
 
 struct ItemSlotEquip {
   ItemSlotBase base;
@@ -183,6 +187,16 @@ struct ItemSlotEquip {
   // GW_ItemSlotEquip::GetPotentialOption 0x922D60, line 0 to 5
   [[nodiscard]] int32_t GetPotentialOption(const size_t line) const {
     return line < kPotentialOptionCount ? option.options[line] : 0;
+  }
+  // GW_ItemSlotEquip::GetPSEnchantID 0x6BCEB0, 0 when not enchanted
+  [[nodiscard]] int32_t GetPsEnchantId() const {
+    const int32_t enchant = item.ps_enchant;
+    if (enchant == 0) {
+      return 0;
+    }
+    return kPsEnchantItemBase + (enchant > kPsEnchantByteWrap
+                                     ? enchant - kPsEnchantByteWrap
+                                     : enchant);
   }
 
   void RawEncode(net::OutPacket& packet) const;

@@ -15,6 +15,12 @@
 #include "util/rng.h"
 #include "wz/mob_info.h"
 
+namespace lonems::game::stat {
+class TemporaryStats;
+struct PassiveSkillData;
+class SecondaryStat;
+}  // namespace lonems::game::stat
+
 namespace lonems::game::reward {
 
 // One item a mob may drop. prob is in millionths
@@ -74,10 +80,75 @@ class RewardInfo {
   std::vector<GlobalReward> globals_;
 };
 
+// Item.wz spec/itemupbyitem: which drops an ItemUpByItem buff raises
+enum class ItemUpByItemType : int32_t {
+  kNone = 0,
+  kAll = 1,
+  // Only the item spec/itemCode names
+  kItemCode = 2,
+  // Only items whose id / 10000 is spec/itemRange
+  kItemRange = 3,
+  // Every item of a mob that is not a boss
+  kNotBoss = 4,
+};
+
+// An ItemUpByItem buff, scoped by the item that set it
+struct ItemUpBonus {
+  int32_t rate = 0;
+  ItemUpByItemType type = ItemUpByItemType::kNone;
+  // spec/itemCode or spec/itemRange
+  int32_t code = 0;
+};
+
 struct RewardRates {
   int32_t drop_rate = 1;
   int32_t meso_rate = 1;
+  // Percent added to every item chance of the kill
+  int32_t drop_bonus_r = 0;
+  // Percent added to the meso amount
+  int32_t meso_bonus_r = 0;
+  ItemUpBonus item_up;
 };
+
+// What one user's buffs, passives and item options add to a kill, in percent
+struct UserRewardBonus {
+  // ExpBuffRate past 100 and PlusExpRate
+  int32_t potion_exp_r = 0;
+  // PassiveSkillData expR
+  int32_t passive_exp_r = 0;
+  // IndieEXP and HolySymbol
+  int32_t buff_exp_r = 0;
+  // Item option incEXPr
+  int32_t item_option_exp_r = 0;
+  // MesoUpByItem, DropRate, PassiveSkillData mesoR and incMesoProp
+  int32_t meso_r = 0;
+  // DropRate and item option incRewardProp
+  int32_t drop_r = 0;
+  ItemUpBonus item_up;
+};
+
+// Pure. The stats of the user who earns the EXP or owns the drops
+[[nodiscard]] UserRewardBonus GetUserRewardBonus(
+    const stat::TemporaryStats& temporary, const stat::PassiveSkillData& psd,
+    const stat::SecondaryStat& secondary);
+
+// The rates of a kill whose drops go to the user with this bonus
+[[nodiscard]] RewardRates MakeRewardRates(int32_t drop_rate, int32_t meso_rate,
+                                          const UserRewardBonus& bonus);
+
+// The EXP each bonus adds to a share: its percent of the base
+struct ExpBonus {
+  int32_t potion = 0;
+  int32_t passive = 0;
+  int32_t buff = 0;
+  int32_t item_option = 0;
+
+  [[nodiscard]] int64_t Total() const {
+    return int64_t{potion} + passive + buff + item_option;
+  }
+};
+
+[[nodiscard]] ExpBonus GetExpBonus(int64_t base, const UserRewardBonus& bonus);
 
 // One rolled drop. meso is set for a meso drop, item_id otherwise
 struct RewardRoll {

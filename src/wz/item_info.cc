@@ -239,7 +239,36 @@ struct ItemRanges {
   Range spec_strings;
 };
 
+// An item's type is id / 1000000, and 1 is an equip
+constexpr int32_t kItemTypeDivisor = 1'000'000;
+constexpr int32_t kEquipItemType = 1;
+
 }  // namespace
+
+EquipItem MakeEquipItem(const ItemTemplate& item) {
+  return {
+      .item_id = item.item_id(),
+      .req_level = item.req_level(),
+      .req_str = item.req_str(),
+      .req_dex = item.req_dex(),
+      .req_int = item.req_int(),
+      .req_luk = item.req_luk(),
+      .req_pop = item.req_pop(),
+      .req_job = item.req_job(),
+      .req_job2 = item.req_job2(),
+      .req_spec_job = item.req_spec_job(),
+      .req_race = item.req_race(),
+      .durability = item.durability(),
+      .grade = item.grade(),
+      .android_key = item.android_key(),
+      .set_item_id = item.set_item_id(),
+      .joker_to_set_item = item.joker_to_set_item(),
+      .no_potential_fieldtype = item.no_potential_fieldtype(),
+      .cash = item.cash() != 0,
+      .has_no_potential_fieldtype =
+          item.info_ints().Has(ItemInfoInt::kNoPotentialFieldtype),
+  };
+}
 
 class ItemInfo::Builder {
  public:
@@ -327,6 +356,17 @@ class ItemInfo::Builder {
             info_.items_[i].category_, info_.items_[i + 1].category_));
       }
     }
+    const auto is_equip = [](const ItemTemplate& item) {
+      return item.item_id_ / kItemTypeDivisor == kEquipItemType;
+    };
+    info_.equip_items_.reserve(
+        static_cast<size_t>(std::ranges::count_if(info_.items_, is_equip)));
+    for (ItemTemplate& item : info_.items_) {
+      if (is_equip(item)) {
+        item.equip_index_ = static_cast<uint32_t>(info_.equip_items_.size());
+        info_.equip_items_.push_back(MakeEquipItem(item));
+      }
+    }
   }
 
  private:
@@ -379,6 +419,7 @@ ItemInfo ItemInfo::Load(const WzPackage& item_wz, const WzPackage& character_wz,
   builder.Finalize();
   info.LoadSetItemInfo(etc_wz.root()["SetItemInfo.img"]);
   info.LoadEquipAdditions();
+  info.LoadDamageByEquipUpgrade(etc_wz.root()["DamageByEquipUpgrade.img"]);
   return info;
 }
 
@@ -682,6 +723,95 @@ bool ItemInfo::IsItemSuitedForPet(const int32_t equip_item_id,
       pet_equip_suits_, key, {}, [](const PetEquipSuit& suit) {
         return std::pair(suit.equip_item_id, suit.pet_index);
       });
+}
+
+namespace {
+
+// sub_975B10 reads type, arg1 .. arg4 with get_int32 0 when the block exists
+EquipUpgradeFormula ReadEquipUpgradeFormula(const WzProperty block) {
+  if (!block.valid()) {
+    return {};
+  }
+  return EquipUpgradeFormula{.type = block.GetInt("type", 0),
+                             .arg1 = block.GetInt("arg1", 0),
+                             .arg2 = block.GetInt("arg2", 0),
+                             .arg3 = block.GetInt("arg3", 0),
+                             .arg4 = block.GetInt("arg4", 0)};
+}
+
+// sub_975B10 reads children "0" .. "n - 1" for n children and skips a 0
+template <typename Visit>
+void ForEachListedId(const WzProperty list, Visit visit) {
+  std::array<char, 12> buffer{};
+  const auto count = static_cast<int32_t>(list.child_count());
+  for (int32_t index = 0; index < count; ++index) {
+    const int32_t id = list[IndexName(index, buffer)].GetInt(0);
+    if (id != 0) {
+      visit(id);
+    }
+  }
+}
+
+}  // namespace
+
+void ItemInfo::LoadDamageByEquipUpgrade(
+    const WzProperty damage_by_equip_upgrade_img) {
+  for (const WzProperty group : damage_by_equip_upgrade_img) {
+    if (damage_by_equip_upgrades_.size() == kMaxDamageByEquipUpgradeGroups) {
+      util::LogError(
+          "[Item] DamageByEquipUpgrade has more than {} groups, {} and the "
+          "rest are left out",
+          kMaxDamageByEquipUpgradeGroups, group.name());
+      break;
+    }
+    const auto index = static_cast<uint8_t>(damage_by_equip_upgrades_.size());
+    damage_by_equip_upgrades_.push_back(DamageByEquipUpgrade{
+        .name = group.name(),
+        .attack = ReadEquipUpgradeFormula(group["attack"]),
+        .defend = ReadEquipUpgradeFormula(group["defend"])});
+    ForEachListedId(group["equip"], [&](const int32_t item_id) {
+      equip_upgrade_items_.push_back(
+          EquipUpgradeItem{.item_id = item_id, .group = index});
+    });
+    ForEachListedId(group["monster"], [&](const int32_t mob_id) {
+      equip_upgrade_mobs_.push_back(
+          EquipUpgradeMob{.mob_id = mob_id, .group = index});
+    });
+  }
+  std::ranges::sort(equip_upgrade_items_, {}, [](const EquipUpgradeItem& item) {
+    return std::pair(item.item_id, item.group);
+  });
+  std::ranges::stable_sort(equip_upgrade_mobs_, {}, &EquipUpgradeMob::mob_id);
+  // sub_975B10 throws on a mob a second group lists, so none does
+  const auto [first, last] =
+      std::ranges::unique(equip_upgrade_mobs_, {}, &EquipUpgradeMob::mob_id);
+  if (first != last) {
+    util::LogError(
+        "[Item] DamageByEquipUpgrade lists {} mobs in two groups, the first "
+        "group is kept",
+        last - first);
+    equip_upgrade_mobs_.erase(first, last);
+  }
+  damage_by_equip_upgrades_.shrink_to_fit();
+  equip_upgrade_items_.shrink_to_fit();
+  equip_upgrade_mobs_.shrink_to_fit();
+}
+
+std::optional<uint8_t> ItemInfo::FindDamageByEquipUpgrade(
+    const int32_t mob_id) const {
+  const auto found = std::ranges::lower_bound(equip_upgrade_mobs_, mob_id, {},
+                                              &EquipUpgradeMob::mob_id);
+  if (found == equip_upgrade_mobs_.end() || found->mob_id != mob_id) {
+    return std::nullopt;
+  }
+  return found->group;
+}
+
+std::span<const EquipUpgradeItem> ItemInfo::GetEquipUpgradeItems(
+    const int32_t item_id) const {
+  const auto [first, last] = std::ranges::equal_range(
+      equip_upgrade_items_, item_id, {}, &EquipUpgradeItem::item_id);
+  return {first, last};
 }
 
 namespace {

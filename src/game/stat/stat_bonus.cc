@@ -15,8 +15,14 @@
 #include "game/character/character_records.h"
 #include "game/character/character_stat.h"
 #include "game/character/job.h"
+#include "game/item/body_part.h"
+#include "game/item/item_slot.h"
+#include "game/skill/skill_id.h"
+#include "game/stat/real_equip.h"
 #include "util/numeric.h"
+#include "util/time.h"
 #include "wz/game_data.h"
+#include "wz/item_info.h"
 #include "wz/wz_package.h"
 
 namespace lonems::game::stat {
@@ -52,6 +58,15 @@ constexpr auto kMonsterBattleTierConditions =
     std::to_array<int32_t>({50, 50, 50, 50, 50, 40, 30, 20});
 // sub_B0EC70 0xB0EC70 returns this for a mob with no whitelist entry
 constexpr int32_t kNoMonsterBattleTier = -1;
+
+// UpdatePassiveSkillData 0x152D41E applies only a scroll whose id / 100 is this
+constexpr int32_t kPsEnchantItemGroupDivisor = 100;
+constexpr int32_t kPsEnchantItemGroup = 20486;
+// The same call applies the scroll's nEnchantSkill (Item.wz info/skill) at 1
+constexpr int32_t kPsEnchantSkillLevel = 1;
+// sub_1426720: QuestEx 14489 `date`, YYYYMMDDHH, ends every worn name tag
+constexpr uint16_t kEventNameTagExpiryQuest = 14489;
+constexpr std::string_view kEventNameTagExpiryKey = "date";
 
 struct CardSkill {
   int32_t card_id = 0;
@@ -393,6 +408,47 @@ int32_t GetMonsterBattleInGameAbilityRate(
     }
   }
   return rate;
+}
+
+ApplySkill GetPsEnchantApplySkill(const EquippedItems& real_equip) {
+  const EquippedItem* weapon =
+      real_equip.Find(static_cast<int16_t>(item::BodyPart::kWeapon), false);
+  if (weapon == nullptr || weapon->equip == nullptr) {
+    return {};
+  }
+  const int32_t scroll = weapon->equip->GetPsEnchantId();
+  if (scroll / kPsEnchantItemGroupDivisor != kPsEnchantItemGroup) {
+    return {};
+  }
+  const wz::ItemTemplate* item = wz::ItemInfo::Get().GetItem(scroll);
+  if (item == nullptr || item->skill() == 0) {
+    return {};
+  }
+  return {.skill_id = item->skill(), .level = kPsEnchantSkillLevel};
+}
+
+ApplySkill GetEventNameTagApplySkill(const character::CharacterData& character,
+                                     const int64_t now) {
+  // sub_1426720 clears every worn tag once QuestEx 14489 date is not ahead
+  const std::optional<int64_t> expiry = util::ParseDateHour(
+      character.GetQuestEx(kEventNameTagExpiryQuest, kEventNameTagExpiryKey));
+  if (expiry.has_value() && *expiry <= now) {
+    return {};
+  }
+  int32_t worn = 0;
+  for (uint8_t category = 0; category < character::kEventNameTagCategoryCount;
+       ++category) {
+    if (character::GetEventNameTag(character.records(), category).active_tag !=
+        character::kNoEventNameTag) {
+      ++worn;
+    }
+  }
+  if (worn == 0) {
+    return {};
+  }
+  return {
+      .skill_id = skill::SkillIdValue(skill::SkillId::kCommonKingOfNeckbraces),
+      .level = worn};
 }
 
 }  // namespace lonems::game::stat

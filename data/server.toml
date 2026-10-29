@@ -21,6 +21,7 @@ login = 8484
 channel_base = 8585
 channel_world_stride = 100
 cash_shop = 8786
+chat = 8483
 
 # The classes that are avaiable for character creation
 [races]

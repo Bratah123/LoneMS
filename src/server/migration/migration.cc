@@ -15,7 +15,9 @@
 #include "db/character_repository.h"
 #include "db/connection.h"
 #include "db/database.h"
+#include "db/pending_money_repository.h"
 #include "game/character/character_data.h"
+#include "game/constants/level_constants.h"
 #include "net/packet.h"
 #include "server/migration/account_sessions.h"
 #include "user/character_save.h"
@@ -44,6 +46,11 @@ struct LoadedCharacter {
 db::Result<std::optional<LoadedCharacter>> LoadForMigration(
     db::Connection& connection, const uint32_t character_id,
     const int64_t account_last_logout) {
+  if (auto paid = db::ApplyPendingMoney(connection, character_id,
+                                        game::constants::kMaxMoney);
+      !paid) {
+    return std::unexpected(std::move(paid.error()));
+  }
   auto rows = db::LoadCharacter(connection, character_id);
   if (!rows) {
     return std::unexpected(std::move(rows.error()));

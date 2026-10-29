@@ -14,7 +14,7 @@ using stat::CharacterTemporaryStat;
 
 LONEMS_DAMAGE_BRANCH_ANY(DamageBranchStep::kPCriticalPassive, 0xD2FAD2) {
   const int32_t level =
-      context.TemporaryValue(CharacterTemporaryStat::kQuickDraw);
+      context.TemporaryValue(CharacterTemporaryStat::kTimeFastABuff);
   if (level > 0) {
     context.critical_rate +=
         DamageBranchContext::SkillDataAt(SkillId::kZeroJrDoubletimeRecon, level)
@@ -55,7 +55,7 @@ LONEMS_DAMAGE_BRANCH_SKILL(DamageBranchStep::kPSkillDamage, 0xD32336,
 
 LONEMS_DAMAGE_BRANCH_ANY(DamageBranchStep::kPDamageRateBonus, 0xD33BF4) {
   const int32_t level =
-      context.TemporaryValue(CharacterTemporaryStat::kBowMasterConcentration);
+      context.TemporaryValue(CharacterTemporaryStat::kTimeFastBBuff);
   if (level > 0) {
     context.damage_rate += DamageBranchContext::SkillDataAt(
                                SkillId::kZeroJrDoubletimeCombat, level)
@@ -65,7 +65,7 @@ LONEMS_DAMAGE_BRANCH_ANY(DamageBranchStep::kPDamageRateBonus, 0xD33BF4) {
 
 LONEMS_DAMAGE_BRANCH_ANY(DamageBranchStep::kPDamageRateBonus, 0xD33C57) {
   const int32_t value =
-      context.TemporaryValue(CharacterTemporaryStat::kZeroAuraSpd);
+      context.TemporaryValue(CharacterTemporaryStat::kQuickDraw);
   if (value > 1) {
     context.damage_rate += value;
   }

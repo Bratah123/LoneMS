@@ -11,9 +11,11 @@
 #include "game/character/character_data.h"
 #include "game/character/character_stat.h"
 #include "game/combat/calc_damage.h"
+#include "game/combat/combat.h"
 #include "game/inventory/inventory.h"
 #include "game/item/body_part.h"
 #include "game/item/item_slot.h"
+#include "game/skill/skill.h"
 #include "game/skill/skill_id.h"
 #include "game/stat/basic_stat.h"
 #include "game/stat/character_temporary_stat.h"
@@ -74,6 +76,9 @@ constexpr int32_t kMesoGuardMaxRate = 100;
 // The mob skills whose levels hold the mark increases
 constexpr int32_t kDeathMarkMobSkill = 175;
 constexpr int32_t kPainMarkMobSkill = 179;
+// P/MDamageForMvP read addDam[CTS 385 n] of mob skill 800's first level
+constexpr int32_t kAddDamMobSkill = 800;
+constexpr int32_t kAddDamMobSkillLevel = 1;
 constexpr int32_t kMaxDeathMarkLevel = 3;
 constexpr int32_t kMobSkillLevelShift = 16;
 constexpr int32_t kMobSkillIdMask = 0xFFFF;
@@ -93,6 +98,46 @@ constexpr std::array<SkillId, 5> kPercentMadReasons = {
     SkillId::kKnightThreaten,        SkillId::kDSlayer4DemonCry,
     SkillId::kCrusaderPanic,         SkillId::kHayato4HitokiriStrike,
     SkillId::kCommon2HitokiriStrike,
+};
+
+// GetCounterDamage 0xD08860 rolls the global RNG only for a prob below this
+constexpr int32_t kMaxCounterProb = 100;
+// GetCounterDamage adds it to the third seed of the spread's CRand32
+constexpr uint32_t kCounterSeedOffset = 10;
+// A PCounter from mob skill 145 at these levels ends when its t passes
+constexpr int32_t kTimedCounterMobSkill = 145;
+constexpr std::array<int32_t, 2> kTimedCounterLevels = {18, 19};
+// GetCounterDamage counts these skills as a magic attack (type 2)
+constexpr std::array<SkillId, 6> kMagicCounterSkills = {
+    SkillId::kArchmageFirePoisonInfernoAura,
+    SkillId::kArchmageFirePoisonMegiddoFlame,
+    SkillId::kArchmageFirePoisonMegiddoFlameDummy,
+    SkillId::kKanna4BlackheartedCurse,
+    SkillId::kArchmageThunderColdLightningOrb,
+    SkillId::kFlameWizard4DragonBlaze1054,
+};
+// GetCounterDamage never counters these skills
+constexpr std::array<SkillId, 2> kNoCounterSkills = {
+    SkillId::kLuminous2BlindingPillar,
+    SkillId::kZero3AdvancedBladeTempestDrawIn,
+};
+// The ids is_ignore_pcounter_skill 0xCE0B60 passes with no learned check
+constexpr std::array<SkillId, 17> kIgnorePCounterSkills = {
+    SkillId::kHidden4FireFoxSpirits110,  SkillId::kCannonShooter4RollingRainbow,
+    SkillId::kUnknownHunterSkill10,      SkillId::kPaladinSmiteShield,
+    SkillId::kWizardFirePoisonIgnite,    SkillId::kBowMasterEnchantedQuiver17,
+    SkillId::kPhantom4CarteNoir,         SkillId::kSoulFighter4ImpalingRaysDummy,
+    SkillId::kPhantom2CarteBlanche,      SkillId::kHidden2FoxSpirits9,
+    SkillId::kHidden2FoxSpirits10,       SkillId::kDAvenger4NetherShield,
+    SkillId::kHidden4FireFoxSpirits115,  SkillId::kUnknownDAvenger4Skill1014,
+    SkillId::kABurster3SoulSeeker1007,   SkillId::kABurster3SoulSeeker1100,
+    SkillId::kABurster4SoulSeekerExpert,
+};
+// The Morph reasons TryDoingMeleeAttack and TryDoingShootAttack test
+constexpr std::array<SkillId, 3> kIgnorePCounterMorphs = {
+    SkillId::kKaiser3FinalForm,
+    SkillId::kKaiser4FinalForm,
+    SkillId::kKaiser4FinalTrance,
 };
 
 // An int division the client would fault on returns 0 here
@@ -429,7 +474,7 @@ MobDamage DamageForMvP(const bool magic, const uint32_t random0,
   }
   attack_value = ClampInt(attack_value, 0, kMaxMobAttack);
   attack_value = ClampInt(
-      AddWrapped(attack_value, magic ? mob.unknown_1096 : mob.unknown_1092), 0,
+      AddWrapped(attack_value, magic ? mob.add_buff_mad : mob.add_buff_pad), 0,
       kMaxMobAttack);
   out.mob_random_drawn = true;
   double damage = GetMobBaseDamageRange(attack_value, mob_damage_rand.Random());
@@ -483,8 +528,11 @@ MobDamage DamageForMvP(const bool magic, const uint32_t random0,
   }
   const double star_force = GetStarForceDamageRate(user.star_force_class);
   damage = (kStarForceBase - (star_force + star_force)) * damage;
-  if (buffs.bmage_death != 0) {
+  if (buffs.add_dam_out_of_range) {
     out.unsupported = true;
+  } else if (buffs.add_dam_stack != 0) {
+    damage += static_cast<double>(buffs.add_dam_rate) * damage /
+              kPercent;
   }
   double capped = 1.0;
   if (!(damage <= 1.0)) {
@@ -525,7 +573,21 @@ MobHitBuffs MakeMobHitBuffs(const stat::TemporaryStats& temporary) {
   buffs.cross_over_chain_x0 =
       temporary.GetExtra(CharacterTemporaryStat::kCrossOverChain, 0);
   buffs.spirit_link = temporary.GetValue(CharacterTemporaryStat::kSpiritLink);
-  buffs.bmage_death = temporary.GetValue(CharacterTemporaryStat::kBMageDeath);
+  buffs.add_dam_stack = temporary.GetValue(CharacterTemporaryStat::kUnknown385);
+  if (buffs.add_dam_stack != 0) {
+    const wz::MobSkillLevelData* data =
+        wz::SkillInfo::Get().GetMobSkillLevelData(kAddDamMobSkill,
+                                                  kAddDamMobSkillLevel);
+    const std::span<const int32_t> add_dam =
+        data == nullptr ? std::span<const int32_t>() : data->add_dam;
+    if (buffs.add_dam_stack > 0 &&
+        static_cast<size_t>(buffs.add_dam_stack) < add_dam.size()) {
+      buffs.add_dam_rate =
+          add_dam[static_cast<size_t>(buffs.add_dam_stack)];
+    } else {
+      buffs.add_dam_out_of_range = true;
+    }
+  }
   buffs.riding_vehicle_id =
       temporary.GetValue(CharacterTemporaryStat::kRideVehicle);
   return buffs;
@@ -596,6 +658,135 @@ MobHitUser MakeMobHitUser(
   user.star_force_class = star_force_class;
   user.buffs = MakeMobHitBuffs(temporary);
   return user;
+}
+
+std::optional<int32_t> GetCounterDamage(const CounterMob& mob,
+                                        const CounterAttack& attack) {
+  if (mob.aggro_rank != 0) {
+    return 0;
+  }
+  if (mob.counter_prob > 0 && mob.counter_prob < kMaxCounterProb) {
+    return std::nullopt;
+  }
+  const int32_t skill = attack.skill_id;
+  const CounterAttackType type = HasReason(kMagicCounterSkills, skill)
+                                     ? CounterAttackType::kMagic
+                                     : attack.type;
+  const bool magic = type == CounterAttackType::kMagic;
+  const bool physical =
+      type == CounterAttackType::kMelee || type == CounterAttackType::kShoot;
+  if (attack.ignore.physical && physical) {
+    return 0;
+  }
+  if (attack.ignore.all || HasReason(kNoCounterSkills, skill) ||
+      (attack.ignore.magic && magic)) {
+    return 0;
+  }
+  if (skill == SkillIdValue(SkillId::kAran2BodyPressure) &&
+      type == CounterAttackType::kBody) {
+    return 0;
+  }
+  const int32_t pcounter_level = mob.pcounter_reason >> kMobSkillLevelShift;
+  if (mob.pcounter_n != 0 &&
+      (mob.pcounter_reason & kMobSkillIdMask) == kTimedCounterMobSkill &&
+      std::ranges::contains(kTimedCounterLevels, pcounter_level) &&
+      mob.pcounter_expired) {
+    return 0;
+  }
+  const int32_t n = magic ? mob.mcounter_n : mob.pcounter_n;
+  const auto w = static_cast<uint32_t>(magic ? mob.mcounter_w : mob.pcounter_w);
+  if (w == 0) {
+    return n;
+  }
+  const uint32_t time = attack.update_time;
+  Rand32 spread;
+  spread.SetSeed(time, static_cast<uint32_t>(skill) + time +
+                           static_cast<uint32_t>(attack.mob_count),
+                 time + static_cast<uint32_t>(attack.line_count) +
+                     static_cast<uint32_t>(attack.action) + kCounterSeedOffset);
+  const uint32_t half = static_cast<uint32_t>(static_cast<int32_t>(w) / 2);
+  return static_cast<int32_t>(static_cast<uint32_t>(n) + spread.Random() % w -
+                              half);
+}
+
+bool IsIgnorePCounterSkill(const int32_t skill_id,
+                           const CalcDamageSkillSource& skills) {
+  if (skill::IsMarkOfNightLordSkill(skill_id) &&
+      skills.GetSkill(skill_id).learned()) {
+    return true;
+  }
+  if (HasReason(kIgnorePCounterSkills, skill_id)) {
+    return true;
+  }
+  if (skill_id == SkillIdValue(SkillId::kResHybrid3AegisSystem)) {
+    return skills.GetSkill(skill_id).learned();
+  }
+  if (skill_id == SkillIdValue(SkillId::kDSlayer4DarkMetamorphosis)) {
+    return skills
+        .GetSkill(SkillIdValue(SkillId::kDSlayer4DarkMetamorphosisEnhance))
+        .learned();
+  }
+  return false;
+}
+
+CounterIgnoreFlags GetCounterIgnoreFlags(
+    const CounterAttackType type, const int32_t skill_id,
+    const wz::SkillEntry* const entry, const stat::TemporaryStats& temporary,
+    const CalcDamageSkillSource& skills, const bool clone) {
+  CounterIgnoreFlags flags;
+  const int32_t morph = temporary.GetReason(CharacterTemporaryStat::kMorph);
+  if (type != CounterAttackType::kMagic) {
+    flags.physical =
+        HasReason(kIgnorePCounterMorphs, morph) ||
+        temporary.GetValue(CharacterTemporaryStat::kIgnorePCounter) != 0;
+  }
+  if (type == CounterAttackType::kMelee) {
+    flags.physical = flags.physical || IsIgnorePCounterSkill(skill_id, skills);
+    flags.magic =
+        (skill_id == SkillIdValue(SkillId::kArchmageFirePoisonInfernoAura) &&
+         temporary.GetValue(CharacterTemporaryStat::kFireAura) != 0) ||
+        skill_id == SkillIdValue(SkillId::kArchmageFirePoisonMegiddoFlame) ||
+        skill_id ==
+            SkillIdValue(SkillId::kArchmageFirePoisonMegiddoFlameDummy);
+  }
+  if (IsEquilibriumSkill(temporary.GetReason(CharacterTemporaryStat::kLarkness))) {
+    flags.magic = true;
+  }
+  if (type == CounterAttackType::kMelee) {
+    const bool nautilus =
+        temporary.GetValue(CharacterTemporaryStat::kNautilusFinalAttack) != 0;
+    flags.magic =
+        flags.magic ||
+        (nautilus &&
+         (skill_id == SkillIdValue(SkillId::kKanna4BlackheartedCurse) ||
+          skill_id == SkillIdValue(SkillId::kKanna4MonkeySpirits)));
+    flags.physical = flags.physical || flags.magic;
+  }
+  if (entry != nullptr && entry->ignore_counter()) {
+    flags.physical = true;
+    flags.magic = true;
+  }
+  if (clone && type != CounterAttackType::kMagic) {
+    flags.physical = true;
+    flags.magic = true;
+  }
+  flags.all = temporary.GetValue(CharacterTemporaryStat::kIgnoreAllCounter) != 0;
+  return flags;
+}
+
+int32_t ReduceCounterByBlessOfDarkness(const int32_t counter,
+                                       const stat::TemporaryStats& temporary,
+                                       const CalcDamageSkillSource& skills) {
+  if (counter <= 0 ||
+      temporary.GetValue(CharacterTemporaryStat::kBlessOfDarkness) <= 0) {
+    return counter;
+  }
+  const LearnedSkill blessing =
+      skills.GetSkill(SkillIdValue(SkillId::kLuminous2BlackBlessing));
+  if (!blessing.learned()) {
+    return counter;
+  }
+  return counter - MulWrapped(counter, blessing.data().x()) / 100;
 }
 
 }  // namespace lonems::game::combat

@@ -5,6 +5,7 @@
 #include <utility>
 
 #include "game/field/field.h"
+#include "game/field/field_manager.h"
 #include "game/field/move_path.h"
 #include "net/packet.h"
 #include "net/packet_handler.h"
@@ -63,9 +64,11 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kMobMove) {
   request.multi_target = std::span(multi_target).first(target_count);
   request.rand_times = std::span(rand_times).first(rand_time_count);
   request.path = &path;
+  const game::field::FieldClock::time_point now =
+      game::field::FieldClock::now();
   field->OnMobMove(client, request,
-                   (request.flags & kMobMoveNextAttackRequest) != 0,
-                   game::field::FieldClock::now());
+                   (request.flags & kMobMoveNextAttackRequest) != 0, now);
+  server.field_manager().RunPendingWarps(now);
 }
 
 // CMob::ApplyControl 0xAB69E0
@@ -85,6 +88,42 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kMobApplyCtrl) {
     util::LogDebug("[Field {}] {} asked to control mob {}, which never asks",
                    field->field_id(), client.character_id(), mob_id);
   }
+}
+
+// CMob::TryFirstSelfDestruction 0xAB6B70: any user the mob's attack touched
+LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kMobSelfDestruct) {
+  game::field::Field* field = client.field();
+  if (field == nullptr) {
+    return;
+  }
+  const uint32_t mob_id = packet.Decode4();
+  if (packet.failed() || packet.remaining() != 0) {
+    return;
+  }
+  if (!field->OnMobSelfDestruct(client, mob_id,
+                                game::field::FieldClock::now())) {
+    util::LogDebug("[Field {}] {} self destruction of mob {} refused",
+                   field->field_id(), client.character_id(), mob_id);
+  }
+}
+
+// sub_AB7CB0 from CMob::Update 0xAEE9E0, once an afterDead attack played
+LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kMobAfterDeadRequest) {
+  game::field::Field* field = client.field();
+  if (field == nullptr) {
+    return;
+  }
+  const uint32_t mob_id = packet.Decode4();
+  if (packet.failed() || packet.remaining() != 0) {
+    return;
+  }
+  const game::field::FieldClock::time_point now =
+      game::field::FieldClock::now();
+  if (!field->OnMobAfterDead(client, mob_id, now)) {
+    util::LogDebug("[Field {}] {} after dead request for mob {} refused",
+                   field->field_id(), client.character_id(), mob_id);
+  }
+  server.field_manager().RunPendingWarps(now);
 }
 
 }  // namespace lonems::server

@@ -17,6 +17,7 @@ class CharacterData;
 
 namespace lonems::wz {
 class ItemTemplate;
+struct EquipItem;
 }  // namespace lonems::wz
 
 namespace lonems::game::inventory {
@@ -170,9 +171,14 @@ struct EquipCheck {
 };
 
 // CItemInfo::IsAbleToEquip 0x98B420
+[[nodiscard]] bool IsAbleToEquip(const wz::EquipItem& item,
+                                 const item::ItemSlotEquip& equip,
+                                 const EquipCheck& check);
 [[nodiscard]] bool IsAbleToEquip(const wz::ItemTemplate& item,
                                  const item::ItemSlotEquip& equip,
                                  const EquipCheck& check);
+// IsAbleToEquip compares reqSTR .. reqLUK (not GM, hybrid or Davenger jobs)
+[[nodiscard]] bool ChecksEquipStats(int32_t job);
 
 // CharacterData::FindActivePetItemSlotPosition 0x5B5300: the first pet in
 // cash slots 1 to the slot count with nActiveState index + 1

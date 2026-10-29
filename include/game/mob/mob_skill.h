@@ -13,6 +13,9 @@
 
 #include "game/constants/mob_skill_constants.h"
 #include "game/mob/mob_stat_flag.h"
+#include "game/mob/mob_stat_layout.h"
+#include "game/stat/character_temporary_stat.h"
+#include "game/stat/temporary_stat.h"
 #include "util/rng.h"
 #include "wz/mob_info.h"
 #include "wz/skill_info.h"
@@ -132,6 +135,26 @@ enum class MobSkillFamily : uint8_t {
 // The level data of a Mob.wz skill entry the server may command, else null
 [[nodiscard]] const wz::MobSkillLevelData* GetCommandableLevel(
     const wz::MobSkillInfo& entry);
+
+// The CTS a user disease skill sets, nullopt for one the server cannot apply
+[[nodiscard]] std::optional<stat::CharacterTemporaryStat> GetMobDiseaseStat(
+    int32_t skill);
+// The level data of a disease the server applies, else null
+[[nodiscard]] const wz::MobSkillLevelData* GetUsableDiseaseLevel(int32_t skill,
+                                                                 int32_t level);
+// The entry a disease puts on a user, given what the user holds now
+[[nodiscard]] std::optional<stat::TemporaryStatEntry> MakeDiseaseStat(
+    int32_t skill, int32_t level, const wz::MobSkillLevelData& data,
+    const stat::TemporaryStats& current, MobStatClock::time_point now);
+// A mob skill reason of this skill (CMob::ShowAffectedSkill 0xAD1AC0)
+[[nodiscard]] bool IsMobSkillReason(int32_t reason, MobSkillId skill);
+// Whether a disease still holds the client back, its LP 45 surely arrived
+[[nodiscard]] bool IsMobDiseaseActive(const stat::TemporaryStats& temporary,
+                                      stat::CharacterTemporaryStat stat,
+                                      MobStatClock::time_point now);
+// Whether a level data's prop lands, kDefaultMobSkillProp when it has none
+[[nodiscard]] bool RollMobSkillProp(const wz::MobSkillLevelData& data,
+                                    util::Rng* rng);
 
 // One Mob.wz info/skill entry. LP 766 and the CP 641 target word carry u8s
 struct MobSkillSlot {
@@ -293,14 +316,43 @@ struct MobSkillTargetMob {
   bool caster = false;
 };
 
+struct MobSkillTargetUser {
+  uint32_t character_id = 0;
+  // Squared, from the caster
+  int64_t distance = 0;
+};
+
 struct MobSkillTargets {
   std::array<MobSkillTargetMob, constants::kMaxMobSkillMobTargets> mobs{};
   size_t mob_count = 0;
+  std::array<MobSkillTargetUser, constants::kMaxMobSkillUserTargets> users{};
+  size_t user_count = 0;
+  // The caster's live summons, which its summon limit counts
+  size_t summoned_alive = 0;
 
   [[nodiscard]] std::span<const MobSkillTargetMob> mob_list() const {
     return std::span(mobs).first(mob_count);
   }
+  [[nodiscard]] std::span<const MobSkillTargetUser> user_list() const {
+    return std::span(users).first(user_count);
+  }
 };
+
+using MobSkillUserIds =
+    std::array<uint32_t, constants::kMaxMobSkillUserTargets>;
+
+// At most limit users, the nearest first, or at random when random is set
+size_t SelectMobSkillUsers(std::span<const MobSkillTargetUser> users,
+                           size_t limit, bool random, util::Rng* rng,
+                           MobSkillUserIds& out);
+
+// PCounter / MCounter extra 0 is w, the spread GetCounterDamage 0xD08860 rolls
+inline constexpr size_t kCounterSpreadExtra = 0;
+// Speed extra 0 is MobStat +0xA8 mSpeed_, the ice count MDamageForPvM reads
+inline constexpr size_t kIceCountExtra = 0;
+// AddBuffStat extra 0 / 1 (MobStat +0x444 / +0x448), added to PAD / MAD
+inline constexpr size_t kAddBuffStatPadExtra = 0;
+inline constexpr size_t kAddBuffStatMadExtra = 1;
 
 // The MobStat a buff skill gives each target mob
 struct MobSkillStatEffect {
@@ -308,6 +360,8 @@ struct MobSkillStatEffect {
   int32_t value = 0;
   int32_t reason = 0;
   std::chrono::milliseconds duration{};
+  // The stat's trailer reads (a counter's w), in layout::kTrailerSteps order
+  std::array<int32_t, layout::kMaxMobStatExtras> extra{};
 };
 
 struct MobSkillPlanTarget {
@@ -315,15 +369,50 @@ struct MobSkillPlanTarget {
   int64_t heal = 0;
 };
 
+// One mob a summon cast spawns, at a point the Field drops onto a foothold
+struct MobSkillPlanSummon {
+  int32_t template_id = 0;
+  int32_t x = 0;
+  int32_t y = 0;
+};
+
+// MobSkill.img summonEffect when the level has none: the mob regens in
+inline constexpr int32_t kNoSummonEffect = -1;
+
+// The live summons a summon level allows its caster, from limit
+[[nodiscard]] int32_t GetMobSummonLimit(const wz::MobSkillLevelData& data);
+// MobSkill.img summonEffect, kNoSummonEffect when the level has none
+[[nodiscard]] int32_t GetMobSummonEffect(const wz::MobSkillLevelData& data);
+
 // What Field::OnMobSkill applies, decided without touching any object
 struct MobSkillPlan {
   MobSkillFamily family = MobSkillFamily::kUnsupported;
-  std::optional<MobSkillStatEffect> stat;
+  std::array<MobSkillStatEffect, constants::kMaxMobSkillPlanStats> stats{};
+  size_t stat_count = 0;
   std::array<MobSkillPlanTarget, constants::kMaxMobSkillMobTargets> mobs{};
   size_t mob_count = 0;
+  // The users a disease, dispel or ban reaches, a disease's rolls still to go
+  MobSkillUserIds users{};
+  size_t user_count = 0;
+  // The mobs a summon spawns, capped by the caster's limit
+  std::array<MobSkillPlanSummon, constants::kMaxMobSkillPlanSummons> summons{};
+  size_t summon_count = 0;
+  int32_t summon_effect = kNoSummonEffect;
+  // 201 linkHP: each summon passes its damage to the caster
+  bool link_hp = false;
 
+  [[nodiscard]] std::span<const MobSkillPlanSummon> summon_list() const {
+    return std::span(summons).first(summon_count);
+  }
+
+  [[nodiscard]] std::span<const MobSkillStatEffect> stat_list() const {
+    return std::span(stats).first(stat_count);
+  }
   [[nodiscard]] std::span<const MobSkillPlanTarget> mob_list() const {
     return std::span(mobs).first(mob_count);
+  }
+  [[nodiscard]] std::span<const uint32_t> user_list() const {
+    return std::span(users).first(user_count);
   }
 };
 

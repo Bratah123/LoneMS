@@ -307,8 +307,17 @@ void LogShopCoverage(const ShopInfo& shops);
 [[nodiscard]] character::RedLeafFriendshipInfo MakeFriendshipPrice(
     const ShopItem& item);
 
-// CShopDlg::GetDiscountPrice 0xC57880 with only the item's discount byte
-[[nodiscard]] int64_t GetBuyUnitPrice(const ShopItem& item);
+// CShopDlg::GetDiscountPrice 0xC57880: the lowest of the item's discount and
+// the guild skill one (PassiveSkillData::dis_count_r)
+[[nodiscard]] int64_t GetBuyUnitPrice(const ShopItem& item,
+                                      int32_t guild_discount_r);
+
+// CShopDlg::SendBuyRequest 0xC5FC70 reads QuestEx(point quest, aPoint_0)
+inline constexpr std::string_view kPointQuestExKey = "point";
+
+// GetDiscountPointByGuildSkill 0xC57000: pqPointR only for quest 7907
+[[nodiscard]] int64_t GetBuyUnitPoints(const ShopItem& item,
+                                       int32_t point_discount_r);
 
 // CShopDlg::SetSellItems 0xC5F7B0: Item.wz price plus ceil(count *
 // unitPrice), times count for anything that is not rechargeable
@@ -345,6 +354,9 @@ struct ShopBuyPlan {
   int32_t bought = 0;
   // The buy limit count after the buy, when the item has a limit
   std::optional<uint16_t> limit_count;
+  // A point price: QuestEx(point_quest_id, "point") becomes points_left
+  uint16_t point_quest_id = 0;
+  int64_t points_left = 0;
 };
 
 struct ShopSellPlan {
@@ -360,7 +372,8 @@ struct ShopRechargePlan {
 [[nodiscard]] std::expected<ShopBuyPlan, ShopRefusal> PlanShopBuy(
     const character::CharacterData& character, const NpcShop& shop,
     int32_t npc_template_id, const ShopBuyRequest& request,
-    size_t sns_available, int64_t now);
+    int32_t guild_discount_r, int32_t point_discount_r, size_t sns_available,
+    int64_t now);
 
 [[nodiscard]] std::expected<ShopSellPlan, ShopRefusal> PlanShopSell(
     const character::CharacterData& character, const NpcShop& shop,

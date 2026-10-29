@@ -3,6 +3,7 @@
 
 #include "game/combat/combat.h"
 #include "game/field/field.h"
+#include "game/field/field_manager.h"
 #include "game/skill/skill.h"
 #include "net/packet.h"
 #include "net/packet_handler.h"
@@ -61,7 +62,10 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserHit) {
     util::LogWarn("[Channel] {} hit not decoded", client.character_id());
     return;
   }
-  field->OnUserHitByMob(client, hit, game::field::FieldClock::now());
+  const game::field::FieldClock::time_point now =
+      game::field::FieldClock::now();
+  field->OnUserHitByMob(client, hit, now);
+  server.field_manager().RunPendingWarps(now);
 }
 
 // CUserLocal::DoActiveSkill_Prepare 0x153C6E0

@@ -6,13 +6,18 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
+#include <format>
 #include <optional>
 #include <span>
 #include <string_view>
 #include <utility>
 #include <vector>
 
+#include "game/combat/calc_damage.h"
+#include "game/combat/calc_damage_summon.h"
 #include "game/combat/combat.h"
+#include "game/combat/damage_replay.h"
+#include "game/combat/summoned_damage_replay.h"
 #include "game/constants/summoned_constants.h"
 #include "game/field/field.h"
 #include "game/field/field_data.h"
@@ -74,6 +79,14 @@ bool IsWithin(const int32_t ax, const int32_t ay, const int32_t bx,
   return std::abs(ax - bx) <= range_x && std::abs(ay - by) <= range_y;
 }
 
+// CSummoned::Init 0xD5FE80 runs on every LP 747 the owner's client handles
+int32_t GetInitAttackDamage(const user::User& owner, const Summoned& summoned) {
+  return combat::GetSummonedInitDamage(
+      combat::CharacterDataSkillSource(owner.character_data()),
+      summoned.skill_id(), summoned.skill_level(),
+      static_cast<int32_t>(summoned.type().assist_type));
+}
+
 }  // namespace
 
 const Summoned* SummonedPool::Create(
@@ -97,6 +110,7 @@ const Summoned* SummonedPool::Create(
   const int32_t seconds = skill.GetLevelData(skill_level).time();
   Summoned created(owner.character_id(), skill.skill_id(), skill_level, placed,
                    type, now, std::chrono::seconds(std::max(seconds, 0)));
+  created.set_attack_damage(GetInitAttackDamage(owner, created));
   const ObjectId id = summoned_.Insert(created);
   Summoned* inserted = summoned_.Find(id);
   inserted->set_id(id);
@@ -109,6 +123,7 @@ void SummonedPool::Reregister(Summoned summoned, const user::User& owner,
                               const UserPool& users) {
   summoned.Reregister(owner.position().x, owner.position().y,
                       owner.position().foothold);
+  summoned.set_attack_damage(GetInitAttackDamage(owner, summoned));
   const ObjectId id = summoned_.Insert(summoned);
   Summoned* inserted = summoned_.Find(id);
   inserted->set_id(id);
@@ -251,6 +266,16 @@ void SummonedPool::OnAttack(Field& field, user::User& owner,
                   owner.character_id(), request.summoned_id, request.skill_id,
                   reason);
   };
+  // The client drew CalcDamage +0xA0 before it sent the attack
+  combat::SummonedAttackDraws draws;
+  {
+    const Summoned* drawn = summoned_.Find(request.summoned_id);
+    owner.mutable_summoned_damage_replay().Draw(
+        request,
+        drawn == nullptr || combat::DrawsSummonedCalcDamage(
+                                drawn->skill_id(), drawn->type().assist_type),
+        draws);
+  }
   if (owner.dead()) {
     refuse("the owner is dead");
     return;
@@ -335,9 +360,13 @@ void SummonedPool::OnAttack(Field& field, user::User& owner,
       data);
   // Copied out: a kill may level the owner up, and nothing then holds the slot
   const Summoned attacker = *summoned;
+  const int32_t job = owner.character_data().character_stat().job;
   summoned::SummonedAttackRequest accepted = request;
   accepted.target_count = 0;
-  for (const summoned::SummonedAttackTarget& target : targets) {
+  std::array<combat::ReplayTarget, summoned::kMaxSummonedAttackTargets>
+      replay_targets{};
+  for (size_t index = 0; index < targets.size(); ++index) {
+    const summoned::SummonedAttackTarget& target = targets[index];
     const mob::Mob* mob = field.mob_pool().Find(target.mob_id);
     if (mob == nullptr || mob->dead()) {
       util::LogDebug("[Summoned] {} summon hit mob {} after it died",
@@ -353,16 +382,44 @@ void SummonedPool::OnAttack(Field& field, user::User& owner,
           mob->y(), attacker.x(), attacker.y());
       continue;
     }
-    summoned::SummonedAttackTarget& kept =
-        accepted.targets[accepted.target_count++];
-    kept = target;
+    combat::FillReplayTarget(replay_targets[accepted.target_count], index, *mob,
+                             owner.temporary_stats(), job);
+    accepted.targets[accepted.target_count++] = target;
+  }
+
+  // The client's own lines where the replay matched them, else the bound
+  const combat::CharacterDataSkillSource skills(owner.character_data());
+  const combat::SummonedReplayInput input =
+      owner.MakeSummonedReplayInput(attacker, request, skills);
+  const combat::SummonedAttackReplay replay =
+      owner.mutable_summoned_damage_replay().Resolve(
+          draws, input, std::span(replay_targets).first(accepted.target_count),
+          now);
+  if (const std::optional<combat::DamageMismatch>& mismatch =
+          replay.first_mismatch) {
+    owner.NotifyDamageMismatch(
+        std::format("summon {} line {}", attacker.skill_id(), mismatch->line),
+        mismatch->client, mismatch->server,
+        static_cast<uint32_t>(replay.mismatched_targets - 1), now);
+  }
+  for (size_t kept_index = 0; kept_index < accepted.target_count;
+       ++kept_index) {
+    if (replay.exact(replay_targets[kept_index].index)) {
+      continue;
+    }
+    // A fixed damageModification rule gives every line its value
+    const combat::CalcDamageMob& replay_mob = replay_targets[kept_index].mob;
+    const int64_t bound = replay_mob.job_fixed_damage
+                              ? replay_mob.job_fixed_damage_value
+                              : max_damage;
+    summoned::SummonedAttackTarget& kept = accepted.targets[kept_index];
     for (int32_t& damage : std::span(kept.damage).first(request.hit_count)) {
-      if (damage > max_damage) {
+      if (damage > bound) {
         util::LogWarn(
             "[Summoned] {} summon skill {} line {} above the bound {}, "
             "clamped",
-            owner.character_id(), request.skill_id, damage, max_damage);
-        damage = static_cast<int32_t>(max_damage);
+            owner.character_id(), request.skill_id, damage, bound);
+        damage = static_cast<int32_t>(bound);
       }
     }
   }

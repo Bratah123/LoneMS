@@ -1,6 +1,8 @@
 #include "net/packets/wvs_context/message_packet.h"
 
+#include <array>
 #include <cstdint>
+#include <utility>
 
 #include "net/opcodes.h"
 #include "net/packet.h"
@@ -9,8 +11,11 @@ namespace lonems::net::packets::message {
 
 namespace {
 
-// CWvsContext::OnIncEXPMessage 0x1705170 bonus mask with no bonus line set
-constexpr uint64_t kNoIncExpBonus = 0;
+// OnIncEXPMessage 0x1705170 mask bits, each a u32 read after the quest bytes
+constexpr uint64_t kIncExpPotionBonus = 0x400;
+constexpr uint64_t kIncExpPassiveBonus = 0x800;
+constexpr uint64_t kIncExpBuffBonus = 0x1000;
+constexpr uint64_t kIncExpItemOptionBonus = 0x10000;
 // CWvsContext::OnIncMoneyMessage 0x16F4260 -1 prints the plain gain or loss
 constexpr int32_t kIncMoneyPlain = -1;
 // OnDropPickUpMessage 0x16F23A0 meso u8: nonzero logs StringPool 6201
@@ -33,11 +38,26 @@ OutPacket IncExp(const IncExpMessage& message) {
   packet.Encode1(message.is_last_hit ? 1 : 0);
   packet.Encode4(static_cast<uint32_t>(message.inc_exp));
   packet.Encode1(message.on_quest ? 1 : 0);
-  packet.Encode8(kNoIncExpBonus);
+  // Mask order, every value after the quest bytes
+  const std::array bonuses = {
+      std::pair{kIncExpPotionBonus, message.potion_bonus_exp},
+      std::pair{kIncExpPassiveBonus, message.passive_bonus_exp},
+      std::pair{kIncExpBuffBonus, message.buff_bonus_exp},
+      std::pair{kIncExpItemOptionBonus, message.item_option_bonus_exp}};
+  uint64_t mask = 0;
+  for (const auto& [bit, value] : bonuses) {
+    mask |= value > 0 ? bit : 0;
+  }
+  packet.Encode8(mask);
   if (message.on_quest) {
     packet.Encode1(message.quest_bonus_rate);
     if (message.quest_bonus_rate != 0) {
       packet.Encode1(message.quest_bonus_remain_count);
+    }
+  }
+  for (const auto& [bit, value] : bonuses) {
+    if ((mask & bit) != 0) {
+      packet.Encode4(static_cast<uint32_t>(value));
     }
   }
   return packet;

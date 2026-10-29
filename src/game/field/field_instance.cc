@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <exception>
+#include <format>
 #include <memory>
 #include <optional>
 #include <string>
@@ -14,9 +15,14 @@
 #include <variant>
 #include <vector>
 
+#include "game/constants/mob_skill_constants.h"
+#include "game/field/encounter/encounter.h"
 #include "game/field/field.h"
 #include "game/field/field_manager.h"
 #include "game/field/field_state.h"
+#include "game/mob/mob.h"
+#include "game/mob/mob_behavior.h"
+#include "net/packets/field/field_packet.h"
 #include "server/field_config.h"
 #include "user/user.h"
 #include "util/log.h"
@@ -52,6 +58,10 @@ std::string_view FieldInstanceEndReasonName(
   }
   return "unknown";
 }
+
+void FieldInstanceOwner::OnEncounterEnd(
+    [[maybe_unused]] FieldInstance& instance,
+    [[maybe_unused]] const EncounterResult result) {}
 
 FieldInstance::FieldInstance(const InstanceId id, FieldInstanceConfig config,
                              const int32_t return_field,
@@ -157,10 +167,236 @@ Field* FieldInstance::GetField(const int32_t field_id,
   if (field_template == nullptr) {
     return nullptr;
   }
-  return fields_
-      .insert(found,
-              std::make_unique<Field>(*field_template, *channel_, this, now))
-      ->get();
+  Field* field = fields_
+                     .insert(found, std::make_unique<Field>(
+                                        *field_template, *channel_, this, now))
+                     ->get();
+  field->mob_pool().set_report_all_spawns(running_encounter() != nullptr);
+  return field;
+}
+
+Encounter* FieldInstance::running_encounter() const {
+  return encounter_ != nullptr && !encounter_->ended() && open()
+             ? encounter_.get()
+             : nullptr;
+}
+
+util::Rng* FieldInstance::rng() const { return channel_->rng; }
+
+Field* FieldInstance::FindEncounterField(const int32_t field_id) const {
+  return FindField(field_id == 0 ? entry_field_id() : field_id);
+}
+
+EncounterStartResult FieldInstance::StartEncounter(
+    const FieldClock::time_point now) {
+  if (!open()) {
+    return EncounterStartResult::kNotOpen;
+  }
+  if (encounter_ != nullptr) {
+    return EncounterStartResult::kAlreadyStarted;
+  }
+  encounter_ = CreateEncounter(entry_field_id());
+  if (encounter_ == nullptr) {
+    return EncounterStartResult::kNoEncounter;
+  }
+  for (const std::unique_ptr<Field>& field : fields_) {
+    field->mob_pool().set_report_all_spawns(true);
+  }
+  util::LogInfo("[Instance {}] {}: encounter {} starts", id_, config_.name,
+                encounter_->name());
+  EncounterContext context(*this, now);
+  encounter_->OnStart(context);
+  static_cast<void>(DrainEncounterActions(now));
+  return EncounterStartResult::kStarted;
+}
+
+bool FieldInstance::QueueEncounterAction(const EncounterActionBody& action) {
+  if (encounter_ == nullptr) {
+    return false;
+  }
+  return encounter_actions_.Push(action);
+}
+
+size_t FieldInstance::DrainEncounterActions(const FieldClock::time_point now) {
+  if (draining_encounter_ || encounter_actions_.empty()) {
+    return 0;
+  }
+  draining_encounter_ = true;
+  size_t applied = 0;
+  try {
+    while (std::optional<EncounterActionBody> action =
+               encounter_actions_.Pop()) {
+      if (applied == constants::kMaxEncounterActionsPerDrain) {
+        util::LogWarn(
+            "[Instance {}] {}: {} encounter actions dropped past the {} one "
+            "drain applies",
+            id_, config_.name, 1 + encounter_actions_.Clear(),
+            constants::kMaxEncounterActionsPerDrain);
+        break;
+      }
+      ++applied;
+      ApplyEncounterAction(*action, now);
+    }
+  } catch (...) {
+    draining_encounter_ = false;
+    throw;
+  }
+  draining_encounter_ = false;
+  if (const size_t refused = encounter_actions_.TakeRefused(); refused > 0) {
+    util::LogWarn(
+        "[Instance {}] {}: {} encounter actions refused, the queue was full",
+        id_, config_.name, refused);
+  }
+  return applied;
+}
+
+void FieldInstance::ApplyEncounterAction(const EncounterActionBody& action,
+                                         const FieldClock::time_point now) {
+  const std::string_view encounter_name =
+      encounter_ != nullptr ? encounter_->name() : std::string_view();
+  const auto refuse = [&](const std::string_view what, const int32_t field_id) {
+    util::LogWarn("[Instance {}] {}: {} {} in field {} refused", id_,
+                  config_.name, encounter_name, what, field_id);
+  };
+  std::visit(
+      [&]<typename T>(const T& body) {
+        if constexpr (std::is_same_v<T, EncounterShortenTimeLimit>) {
+          if (!deadline_ || now + body.limit < *deadline_) {
+            SetTimeLimit(body.limit, now);
+          }
+        } else if constexpr (std::is_same_v<T, EncounterEnd>) {
+          if (encounter_ == nullptr || encounter_->ended_) {
+            return;
+          }
+          encounter_->ended_ = true;
+          for (const std::unique_ptr<Field>& field : fields_) {
+            field->mob_pool().set_report_all_spawns(false);
+          }
+          util::LogInfo("[Instance {}] {}: encounter {} ended, {}", id_,
+                        config_.name, encounter_name,
+                        EncounterResultName(body.result));
+          events_.emplace_back(InstanceEncounterEnded{.result = body.result});
+        } else if constexpr (std::is_same_v<T, EncounterWarp>) {
+          QueueWarp(InstanceWarp{.character_id = body.character_id,
+                                 .field_id = body.field_id,
+                                 .portal = body.portal,
+                                 .inside = body.inside});
+        } else if constexpr (std::is_same_v<T, EncounterClock> ||
+                             std::is_same_v<T, EncounterDestroyClock> ||
+                             std::is_same_v<T, EncounterFieldNotice>) {
+          for (const std::unique_ptr<Field>& field : fields_) {
+            if (body.field_id != 0 && field->field_id() != body.field_id) {
+              continue;
+            }
+            if constexpr (std::is_same_v<T, EncounterClock>) {
+              field->SetClock(body.seconds, now);
+            } else if constexpr (std::is_same_v<T, EncounterDestroyClock>) {
+              field->ClearClock();
+            } else if (body.notice == EncounterNotice::kZakumTimer) {
+              field->user_pool().Broadcast(
+                  net::packets::field::ZakumTimer(body.kind, body.minutes));
+            } else {
+              field->user_pool().Broadcast(
+                  net::packets::field::HorntailCaveClosureNotice(body.kind,
+                                                                 body.minutes));
+            }
+          }
+        } else {
+          Field* field = FindEncounterField(body.field_id);
+          if (field == nullptr) {
+            refuse("action", body.field_id);
+            return;
+          }
+          if constexpr (std::is_same_v<T, EncounterSpawnMob>) {
+            if (!field->SpawnMob(body.template_id, body.x, body.y,
+                                 body.appear)) {
+              refuse(std::format("SpawnMob {}", body.template_id),
+                     body.field_id);
+            }
+          } else if constexpr (std::is_same_v<T, EncounterRemoveMobs>) {
+            if (body.mob_id != 0) {
+              static_cast<void>(field->RemoveMob(body.mob_id, body.leave, now));
+            } else {
+              static_cast<void>(
+                  field->RemoveMobs(body.template_id, body.leave, now));
+            }
+          } else if constexpr (std::is_same_v<T, EncounterDamageMob>) {
+            const MobDamageOutcome outcome = field->DamageMob(
+                body.mob_id,
+                MobDamageRequest{
+                    .attacker = body.attacker,
+                    .amount = body.amount,
+                    .source = mob::MobDamageSource::kEncounter,
+                    .show_hp_to = field->user_pool().Find(body.attacker)},
+                now);
+            if (!outcome.applied) {
+              refuse(std::format("DamageMob {}", body.mob_id), body.field_id);
+            }
+          } else {
+            field->RunMobAction(mob::MobAction{.source = body.mob_id,
+                                               .behavior = encounter_name,
+                                               .body = body.body},
+                                now);
+          }
+        }
+      },
+      action);
+}
+
+void FieldInstance::DeliverEncounterEnds() {
+  std::vector<EncounterResult> results;
+  std::erase_if(events_, [&results](const FieldInstanceEvent& event) {
+    const auto* ended = std::get_if<InstanceEncounterEnded>(&event);
+    if (ended != nullptr) {
+      results.push_back(ended->result);
+    }
+    return ended != nullptr;
+  });
+  for (const EncounterResult result : results) {
+    if (owner_ == nullptr) {
+      continue;
+    }
+    try {
+      owner_->OnEncounterEnd(*this, result);
+    } catch (const std::exception& error) {
+      util::LogError("[Instance {}] {}: onEncounterEnd threw: {}", id_,
+                     config_.name, error.what());
+    }
+  }
+}
+
+void FieldInstance::FailRunningEncounter(const FieldInstanceEndReason reason,
+                                         const FieldClock::time_point now) {
+  DeliverEncounterEnds();
+  if (encounter_ == nullptr || encounter_->ended_) {
+    return;
+  }
+  EncounterContext context(*this, now);
+  try {
+    encounter_->OnEnd(context, reason);
+    static_cast<void>(DrainEncounterActions(now));
+  } catch (const std::exception& error) {
+    util::LogError("[Instance {}] {}: the encounter end threw: {}", id_,
+                   config_.name, error.what());
+  }
+  // An End the close hook applied reaches the owner here, not in the tick
+  DeliverEncounterEnds();
+  if (encounter_->ended_) {
+    return;
+  }
+  encounter_->ended_ = true;
+  util::LogInfo(
+      "[Instance {}] {}: encounter {} failed, the instance closes ({})", id_,
+      config_.name, encounter_->name(), FieldInstanceEndReasonName(reason));
+  if (owner_ == nullptr) {
+    return;
+  }
+  try {
+    owner_->OnEncounterEnd(*this, EncounterResult::kFailed);
+  } catch (const std::exception& error) {
+    util::LogError("[Instance {}] {}: onEncounterEnd threw: {}", id_,
+                   config_.name, error.what());
+  }
 }
 
 void FieldInstance::OnUserEntered(const user::User& user,
@@ -252,6 +488,12 @@ void FieldInstance::Update(const FieldClock::time_point now) {
   if (open()) {
     CheckDeadlines(now);
   }
+  if (Encounter* encounter = running_encounter();
+      encounter != nullptr && encounter->wake_at() <= now) {
+    EncounterContext context(*this, now);
+    encounter->Wake(context);
+    static_cast<void>(DrainEncounterActions(now));
+  }
   if (open()) {
     FireTimers(now);
     DrainEvents(now);
@@ -301,6 +543,8 @@ void FieldInstance::DrainEvents(const FieldClock::time_point now) {
                 owner_->OnLeave(*this, value.character_id, value.field_id);
               } else if constexpr (std::is_same_v<T, InstanceMobDied>) {
                 owner_->OnMobDie(*this, value);
+              } else if constexpr (std::is_same_v<T, InstanceEncounterEnded>) {
+                owner_->OnEncounterEnd(*this, value.result);
               } else {
                 owner_->OnTimer(*this, value.name);
               }
@@ -343,6 +587,8 @@ void FieldInstance::RunWarps(const FieldClock::time_point now) {
 void FieldInstance::Close(const FieldClock::time_point now) {
   if (!end_hook_run_) {
     end_hook_run_ = true;
+    FailRunningEncounter(
+        end_reason_.value_or(FieldInstanceEndReason::kFinished), now);
     if (owner_ != nullptr) {
       try {
         owner_->OnEnd(*this,

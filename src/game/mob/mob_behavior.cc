@@ -183,6 +183,31 @@ MobReviveChoice MobBehavior::ChooseRevive(
   return MobReviveChoice::kSpawn;
 }
 
+void MobBehavior::OnAttackHitUser(const Mob& self, MobBehaviorContext& context,
+                                  const MobAttackHit& hit) {
+  WzOnAttackHitUser(self, context, hit);
+}
+
+// The client never reads attack disease (only Map.wz obstacles push it)
+void WzOnAttackHitUser(const Mob& mob, MobBehaviorContext& context,
+                       const MobAttackHit& hit) {
+  const std::span<const wz::MobAttackInfo> attacks =
+      mob.mob_template().attacks();
+  if (hit.attack_index < 0 ||
+      static_cast<size_t>(hit.attack_index) >= attacks.size()) {
+    return;
+  }
+  const wz::MobAttackInfo& attack =
+      attacks[static_cast<size_t>(hit.attack_index)];
+  if (attack.disease <= 0 ||
+      GetUsableDiseaseLevel(attack.disease, attack.level) == nullptr) {
+    return;
+  }
+  static_cast<void>(context.ApplyUserDisease(
+      MobUserSelector::Character(hit.character_id), attack.disease,
+      attack.level));
+}
+
 std::optional<uint8_t> MobBehavior::RequireSkillSlot(const MobSkillId skill,
                                                      const uint8_t level) {
   const std::span<const wz::MobSkillInfo> skills = template_->skills();

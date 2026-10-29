@@ -4,15 +4,13 @@
 #include <cstdint>
 #include <span>
 
-#include "game/guild/guild_mark.h"
 #include "net/packet.h"
 #include "user/user.h"
 
 namespace lonems::net::packets::user_pool {
 
 // CUserPool::OnUserEnterField 0x155F9A0 -> CUserRemote::Init 0x1571810
-[[nodiscard]] OutPacket UserEnterField(
-    const ::lonems::user::User& user, const game::guild::GuildMark& guild_mark);
+[[nodiscard]] OutPacket UserEnterField(const ::lonems::user::User& user);
 
 // CUserPool::OnUserLeaveField 0x155DDD0
 [[nodiscard]] OutPacket UserLeaveField(uint32_t character_id);

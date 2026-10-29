@@ -202,6 +202,8 @@ GetResetTemporaryStatExtra(CharacterTemporaryStat stat);
 // sub_D07AB0: stats after which the client reads a changed point byte
 [[nodiscard]] bool HasMovingAffectingStat(
     const CharacterTemporaryStatFlag& flag);
+// sub_D08A20: LP 45 and LP 46 with one of them make the client send CP 255
+[[nodiscard]] bool IsCalcDamageStat(const CharacterTemporaryStatFlag& flag);
 // The stats SecondaryStat::DecodeForRemote 0x439350 reads
 [[nodiscard]] CharacterTemporaryStatFlag RemoteTemporaryStatFlag(
     const CharacterTemporaryStatFlag& flag);
