@@ -195,6 +195,24 @@ bool IsDemonJob(const int32_t job) {
   return IsJobBranch(job, Job::kDSlayer) || IsJob(job, Job::kDSlayerJr);
 }
 
+// is_dslayer_job sub_5B14C0, which leaves out the demon avenger
+bool IsDSlayerJob(const int32_t job) {
+  constexpr std::array kDSlayerJobs{Job::kDSlayer, Job::kDSlayer2,
+                                    Job::kDSlayer3, Job::kDSlayer4,
+                                    Job::kDSlayerJr};
+  return IsJobIn(job, kDSlayerJobs);
+}
+
+// is_michael_job sub_709B30
+bool IsMichaelJob(const int32_t job) {
+  return IsJobBranch(job, Job::kMichael1) || IsJob(job, Job::kMichael0);
+}
+
+// is_angelic_burster_job sub_4A84A0
+bool IsAngelicBursterJob(const int32_t job) {
+  return IsJobBranch(job, Job::kABurster1) || IsJob(job, Job::kABursterJr);
+}
+
 // CUserRemote::Init 0x1571810 reads the Kaiser hues for job / 100 == 61
 bool IsKaiserJob(const int32_t job) {
   return IsJobBranch(job, Job::kKaiser1) || IsJob(job, Job::kKaiserJr);

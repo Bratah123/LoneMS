@@ -6,17 +6,22 @@
 #include <chrono>
 #include <cstdint>
 #include <exception>
+#include <expected>
 #include <memory>
+#include <optional>
 #include <random>
+#include <string_view>
 #include <system_error>
 #include <utility>
 
 #include "game/field/field.h"
 #include "game/field/field_data.h"
+#include "game/field/field_instance.h"
 #include "game/field/field_state.h"
 #include "game/field/pool/npc_pool.h"
 #include "script/script_engine.h"
 #include "script/script_library.h"
+#include "server/field_config.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "wz/field_info.h"
@@ -29,6 +34,22 @@ namespace {
 constexpr int32_t kNoReturnField = 999999999;
 
 }  // namespace
+
+std::string_view InstanceCreateErrorName(const InstanceCreateError error) {
+  switch (error) {
+    case InstanceCreateError::kTooMany:
+      return "too many instances";
+    case InstanceCreateError::kTooFast:
+      return "created one too recently";
+    case InstanceCreateError::kNoFields:
+      return "no fields";
+    case InstanceCreateError::kUnknownField:
+      return "a field does not exist";
+    case InstanceCreateError::kUnknownReturnField:
+      return "the return field does not exist";
+  }
+  return "unknown";
+}
 
 FieldManager::FieldManager(
     asio::io_context& game_context, const uint8_t channel_id,
@@ -48,12 +69,24 @@ NpcReloadCount FieldManager::set_field_data(
     std::shared_ptr<const FieldDataInfo> field_data) {
   channel_.field_data = std::move(field_data);
   NpcReloadCount total;
-  for (const std::unique_ptr<Field>& field : fields_) {
+  const auto reload = [&total](const std::unique_ptr<Field>& field) {
     const NpcReloadCount count = field->ReloadFieldData();
     total.added += count.added;
     total.removed += count.removed;
+  };
+  std::ranges::for_each(fields_, reload);
+  for (const std::unique_ptr<FieldInstance>& instance : instances_) {
+    std::ranges::for_each(instance->fields(), reload);
   }
   return total;
+}
+
+size_t FieldManager::field_count() const {
+  size_t count = fields_.size();
+  for (const std::unique_ptr<FieldInstance>& instance : instances_) {
+    count += instance->fields().size();
+  }
+  return count;
 }
 
 void FieldManager::Start() { ScheduleTick(); }
@@ -79,16 +112,33 @@ void FieldManager::ScheduleTick() {
   });
 }
 
-Field* FieldManager::GetOrCreate(const int32_t field_id,
-                                 const FieldClock::time_point now) {
+Field* FieldManager::Find(const FieldKey key) const {
+  if (key.instance != kSharedInstance) {
+    const FieldInstance* instance = FindInstance(key.instance);
+    return instance != nullptr ? instance->FindField(key.field_id) : nullptr;
+  }
   const auto found = std::ranges::lower_bound(
-      fields_, field_id, {},
-      [](const std::unique_ptr<Field>& field) { return field->field_id(); });
-  if (found != fields_.end()) {
-    Field* existing = found->get();
-    if (existing->field_id() == field_id) {
-      return existing;
-    }
+      fields_, key, {},
+      [](const std::unique_ptr<Field>& field) { return field->key(); });
+  if (found != fields_.end() && found->get()->key() == key) {
+    return found->get();
+  }
+  return nullptr;
+}
+
+Field* FieldManager::GetOrCreate(const int32_t field_id,
+                                 const InstanceId instance,
+                                 const FieldClock::time_point now) {
+  if (instance != kSharedInstance) {
+    FieldInstance* owner = FindInstance(instance);
+    return owner != nullptr ? owner->GetField(field_id, now) : nullptr;
+  }
+  const FieldKey key{.field_id = field_id, .instance = kSharedInstance};
+  const auto found = std::ranges::lower_bound(
+      fields_, key, {},
+      [](const std::unique_ptr<Field>& field) { return field->key(); });
+  if (found != fields_.end() && found->get()->key() == key) {
+    return found->get();
   }
   const wz::FieldTemplate* field_template =
       wz::FieldInfo::Get().GetField(field_id);
@@ -96,7 +146,7 @@ Field* FieldManager::GetOrCreate(const int32_t field_id,
     return nullptr;
   }
   const auto inserted = fields_.insert(
-      found, std::make_unique<Field>(*field_template, channel_, now));
+      found, std::make_unique<Field>(*field_template, channel_, nullptr, now));
   return inserted->get();
 }
 
@@ -110,8 +160,25 @@ Field* FieldManager::Resolve(const int32_t field_id,
 
 void FieldManager::TransferUser(user::User& user, const TransferTarget& target,
                                 const FieldClock::time_point now) {
-  Field* destination = GetOrCreate(target.field_id, now);
   TransferTarget resolved = target;
+  if (target.instance != kSharedInstance) {
+    const FieldInstance* instance = FindInstance(target.instance);
+    if (instance == nullptr || !instance->open() ||
+        !instance->IsMember(user.character_id()) ||
+        !instance->Contains(target.field_id)) {
+      util::LogInfo(
+          "[Field] Character {} may not enter field {} of instance {}, sent "
+          "to its exit",
+          user.character_id(), target.field_id, target.instance);
+      resolved.instance = kSharedInstance;
+      if (instance != nullptr) {
+        resolved.field_id = instance->return_field();
+        resolved.portal = instance->return_portal();
+        resolved.spawn_position.reset();
+      }
+    }
+  }
+  Field* destination = GetOrCreate(resolved.field_id, resolved.instance, now);
   if (destination == nullptr && user.field() != nullptr) {
     const int32_t forced_return =
         user.field()->field_template().forced_return();
@@ -129,6 +196,7 @@ void FieldManager::TransferUser(user::User& user, const TransferTarget& target,
     user.field()->RemoveUser(user, now);
   }
   resolved.field_id = destination->field_id();
+  resolved.instance = destination->key().instance;
   destination->AddUser(user, resolved, now);
   if (on_user_transferred_) {
     on_user_transferred_(user);
@@ -142,9 +210,157 @@ void FieldManager::Update(const FieldClock::time_point now) {
       field->Update(now);
     }
   }
+  UpdateInstances(now);
   std::erase_if(fields_, [now](const std::unique_ptr<Field>& field) {
     return field->empty() && field->empty_since() + kFieldExpireTime < now;
   });
+}
+
+void FieldManager::UpdateInstances(const FieldClock::time_point now) {
+  // By index: a hook may create an instance, which goes to the end
+  size_t index = 0;
+  while (index < instances_.size()) {
+    instances_[index++]->Update(now);
+  }
+  for (auto it = instances_.begin(); it != instances_.end();) {
+    FieldInstance* instance = it->get();
+    if (!instance->closed()) {
+      ++it;
+      continue;
+    }
+    util::LogInfo("[Instance {}] {} destroyed", instance->id(),
+                  instance->name());
+    it = instances_.erase(it);
+  }
+}
+
+InstanceId FieldManager::NextInstanceId() {
+  while (true) {
+    const InstanceId id = next_instance_id_++;
+    if (next_instance_id_ == kSharedInstance) {
+      next_instance_id_ = kSharedInstance + 1;
+    }
+    if (id != kSharedInstance && FindInstance(id) == nullptr) {
+      return id;
+    }
+  }
+}
+
+std::expected<FieldInstance*, InstanceCreateError> FieldManager::CreateInstance(
+    FieldInstanceConfig config, std::unique_ptr<FieldInstanceOwner> owner,
+    const uint32_t creator_character_id, const FieldClock::time_point now) {
+  if (instances_.size() >= server::kMaxFieldInstances) {
+    return std::unexpected(InstanceCreateError::kTooMany);
+  }
+  std::erase_if(recent_creations_, [now](const InstanceCreation& creation) {
+    return now - creation.at >= server::kFieldInstanceCreateInterval;
+  });
+  if (creator_character_id != 0 &&
+      std::ranges::any_of(recent_creations_,
+                          [creator_character_id](const InstanceCreation& c) {
+                            return c.character_id == creator_character_id;
+                          })) {
+    return std::unexpected(InstanceCreateError::kTooFast);
+  }
+  if (config.field_ids.empty()) {
+    return std::unexpected(InstanceCreateError::kNoFields);
+  }
+  const wz::FieldInfo& fields = wz::FieldInfo::Get();
+  for (const int32_t field_id : config.field_ids) {
+    if (fields.GetField(field_id) == nullptr) {
+      return std::unexpected(InstanceCreateError::kUnknownField);
+    }
+  }
+  int32_t return_field = kSafeFallbackField;
+  if (config.return_field) {
+    if (fields.GetField(*config.return_field) == nullptr) {
+      return std::unexpected(InstanceCreateError::kUnknownReturnField);
+    }
+    return_field = *config.return_field;
+  } else if (const int32_t forced_return =
+                 fields.GetField(config.field_ids.front())->forced_return();
+             forced_return != kNoReturnField &&
+             fields.GetField(forced_return) != nullptr) {
+    return_field = forced_return;
+  } else {
+    config.return_portal = 0;
+  }
+  const InstanceId id = NextInstanceId();
+  const auto position = std::ranges::lower_bound(
+      instances_, id, {}, [](const std::unique_ptr<FieldInstance>& instance) {
+        return instance->id();
+      });
+  FieldInstance* instance =
+      instances_
+          .insert(position, std::make_unique<FieldInstance>(
+                                id, std::move(config), return_field,
+                                std::move(owner), *this, channel_, now))
+          ->get();
+  if (creator_character_id != 0) {
+    recent_creations_.push_back(
+        {.character_id = creator_character_id, .at = now});
+  }
+  util::LogInfo("[Instance {}] {} created on channel {}, exit {}", id,
+                instance->name(), channel_.channel_id, return_field);
+  if (FieldInstanceOwner* logic = instance->owner()) {
+    try {
+      logic->OnStart(*instance);
+    } catch (const std::exception& error) {
+      util::LogError("[Instance {}] {}: the start hook threw: {}", id,
+                     instance->name(), error.what());
+      instance->Finish(FieldInstanceEndReason::kScriptError);
+    }
+  }
+  return instance;
+}
+
+FieldInstance* FieldManager::FindInstance(const InstanceId id) const {
+  const auto found = std::ranges::lower_bound(
+      instances_, id, {}, [](const std::unique_ptr<FieldInstance>& instance) {
+        return instance->id();
+      });
+  if (found != instances_.end() && found->get()->id() == id) {
+    return found->get();
+  }
+  return nullptr;
+}
+
+FieldInstance* FieldManager::InstanceOf(const uint32_t character_id) const {
+  for (const std::unique_ptr<FieldInstance>& instance : instances_) {
+    if (instance->open() && instance->IsMember(character_id)) {
+      return instance.get();
+    }
+  }
+  return nullptr;
+}
+
+bool FieldManager::EnterInstance(user::User& user, FieldInstance& instance,
+                                 const std::optional<int32_t> field_id,
+                                 const FieldClock::time_point now) {
+  const int32_t target = field_id.value_or(instance.entry_field_id());
+  if (!instance.open() || !instance.Contains(target)) {
+    return false;
+  }
+  if (FieldInstance* previous = InstanceOf(user.character_id());
+      previous != nullptr && previous != &instance) {
+    previous->RemoveMember(user.character_id());
+  }
+  if (!instance.AddMember(user.character_id())) {
+    return false;
+  }
+  TransferTarget transfer;
+  transfer.field_id = target;
+  transfer.instance = instance.id();
+  TransferUser(user, transfer, now);
+  return user.field() != nullptr && user.field()->instance() == &instance;
+}
+
+void FieldManager::CloseInstances(const FieldInstanceEndReason reason,
+                                  const FieldClock::time_point now) {
+  for (const std::unique_ptr<FieldInstance>& instance : instances_) {
+    instance->Finish(reason);
+  }
+  UpdateInstances(now);
 }
 
 }  // namespace lonems::game::field

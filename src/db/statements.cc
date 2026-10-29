@@ -447,6 +447,37 @@ constexpr std::array<StatementDefinition, kStatementCount> kStatements{
              "cash_item_sn = ?"},
      {.id = StatementId::kSelectCharacterAccountByName,
       .sql = "SELECT id, account_id FROM characters WHERE name = ?"},
+     {.id = StatementId::kSelectCashShopFavorites,
+      .sql = "SELECT commodity_sn FROM cash_shop_favorites WHERE account_id = "
+             "? AND world_id = ? ORDER BY added_at, commodity_sn"},
+     {.id = StatementId::kInsertCashShopFavorite,
+      .sql = "INSERT INTO cash_shop_favorites (account_id, world_id, "
+             "commodity_sn, added_at) VALUES (?, ?, ?, ?) ON DUPLICATE KEY "
+             "UPDATE added_at = added_at"},
+     {.id = StatementId::kDeleteCashShopFavorite,
+      .sql = "DELETE FROM cash_shop_favorites WHERE account_id = ? AND "
+             "world_id = ? AND commodity_sn = ?"},
+     {.id = StatementId::kSelectCashShopCart,
+      .sql = "SELECT commodity_sn FROM cash_shop_cart_items WHERE account_id "
+             "= ? AND world_id = ? ORDER BY slot"},
+     {.id = StatementId::kDeleteCashShopCart,
+      .sql = "DELETE FROM cash_shop_cart_items WHERE account_id = ? AND "
+             "world_id = ?"},
+     {.id = StatementId::kInsertCashShopCartItem,
+      .sql = "INSERT INTO cash_shop_cart_items (account_id, world_id, slot, "
+             "commodity_sn) VALUES (?, ?, ?, ?)"},
+     {.id = StatementId::kSelectCashShopLikes,
+      .sql = "SELECT commodity_sn FROM cash_shop_likes WHERE account_id = ? "
+             "ORDER BY commodity_sn"},
+     {.id = StatementId::kInsertCashShopLike,
+      .sql = "INSERT INTO cash_shop_likes (account_id, commodity_sn) VALUES "
+             "(?, ?) ON DUPLICATE KEY UPDATE commodity_sn = commodity_sn"},
+     {.id = StatementId::kDeleteCashShopLike,
+      .sql = "DELETE FROM cash_shop_likes WHERE account_id = ? AND "
+             "commodity_sn = ?"},
+     {.id = StatementId::kSelectCashShopLikeCounts,
+      .sql = "SELECT commodity_sn, COUNT(*) FROM cash_shop_likes GROUP BY "
+             "commodity_sn ORDER BY commodity_sn"},
      {.id = StatementId::kSelectRewardBoxItems,
       .sql = "SELECT sn, character_id, type, item_id, item_count, maple_point, "
              "meso, exp, date_start, date_end, description FROM "

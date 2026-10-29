@@ -4,8 +4,10 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <variant>
+#include <vector>
 
 #include "game/character/character_data.h"
 #include "game/character/character_records.h"
@@ -17,8 +19,11 @@
 #include "game/item/body_part.h"
 #include "game/item/item.h"
 #include "game/item/item_slot.h"
+#include "game/skill/skill_event.h"
 #include "game/skill/skill_id.h"
 #include "game/stat/character_temporary_stat.h"
+#include "game/stat/secondary_stat.h"
+#include "game/stat/stat_bonus.h"
 #include "game/stat/temporary_stat.h"
 #include "wz/item_info.h"
 #include "wz/item_option_info.h"
@@ -190,8 +195,10 @@ void AddWeaponPsd(PassiveSkillData& psd, const wz::SkillEntry& entry) {
   }
 }
 
+// SetPassiveSkillData 0x151D500. count multiplies the ungated values, except
+// actionSpeed (at most once) and psdIncMaxDam
 void AddPassive(PassiveSkillData& psd, const wz::SkillEntry& entry,
-                const wz::SkillLevelData& data) {
+                const wz::SkillLevelData& data, const int32_t count) {
   // With a psdSkill list these reach only the listed skills, unless psd is 2
   if (entry.addition_psd().empty() || entry.psd() == kPsdEverySkill) {
     psd.cr += data.cr();
@@ -209,75 +216,81 @@ void AddPassive(PassiveSkillData& psd, const wz::SkillEntry& entry,
     psd.emc_dam_r += data.mob_count_dam_r();
     psd.dam_absorb_shield_r += data.dam_absorb_shield_r();
   }
-  psd.nbdam_r += data.nbd_r();
-  psd.tower_dam_r += data.td_r();
-  psd.minion_death_prop += data.minion_death_prop();
-  psd.abnormal_dam_r += data.abnormal_dam_r();
-  psd.acc2dam += data.acc2dam();
-  psd.pdd2dam += data.pdd2dam();
-  psd.mdd2dam += data.mdd2dam();
-  psd.lv2pdam_x += data.lv2pd_x();
-  psd.lv2mdam_x += data.lv2md_x();
-  psd.lv2dam_x += data.lv2dam_x();
-  psd.sudden_death_r += data.sudden_death_r();
-  psd.mhp2dam_x += data.mhp2dam_x();
-  psd.mmp2dam_x += data.mmp2dam_x();
-  psd.final_attack_dam_r += data.final_attack_dam_r();
+  psd.nbdam_r += count * data.nbd_r();
+  psd.tower_dam_r += count * data.td_r();
+  psd.minion_death_prop += count * data.minion_death_prop();
+  psd.abnormal_dam_r += count * data.abnormal_dam_r();
+  psd.acc2dam += count * data.acc2dam();
+  psd.pdd2dam += count * data.pdd2dam();
+  psd.mdd2dam += count * data.mdd2dam();
+  psd.pdd2mdx += count * data.pdd2mdx();
+  psd.mdd2pdx += count * data.mdd2pdx();
+  psd.lv2pdam_x += count * data.lv2pd_x();
+  psd.lv2mdam_x += count * data.lv2md_x();
+  psd.lv2dam_x += count * data.lv2dam_x();
+  psd.sudden_death_r += count * data.sudden_death_r();
+  psd.mhp2dam_x += count * data.mhp2dam_x();
+  psd.mmp2dam_x += count * data.mmp2dam_x();
+  psd.final_attack_dam_r += count * data.final_attack_dam_r();
   psd.psd_inc_max_dam += data.psd_inc_max_dam();
-  psd.mhp_r += data.mhp_r();
-  psd.mmp_r += data.mmp_r();
-  psd.mhp_x += data.mhp_x();
-  psd.mmp_x += data.mmp_x();
-  psd.acc_r += data.acc_r();
-  psd.eva_r += data.eva_r();
-  psd.er += data.er();
-  psd.pdd_r += data.pdd_r();
-  psd.mdd_r += data.mdd_r();
-  psd.pd_r += data.pdr_lower();
-  psd.pad_r += data.pad_r();
-  psd.mad_r += data.mad_r();
-  psd.asr_r += data.asr_r();
-  psd.ter_r += data.ter_r();
-  psd.meso_r += data.meso_r();
-  psd.exp_r += data.exp_r();
-  psd.pad_x += data.pad_x();
-  psd.mad_x += data.mad_x();
-  psd.imd_r += data.ignore_mob_dam_r();
-  psd.psd_jump += data.psd_jump();
-  psd.psd_speed += data.psd_speed();
-  psd.psd_speed_max += data.speed_max();
-  psd.pdd_x += data.pdd_x();
-  psd.mdd_x += data.mdd_x();
-  psd.acc_x += data.acc_x();
-  psd.eva_x += data.eva_x();
-  psd.str_x += data.str_x();
-  psd.dex_x += data.dex_x();
-  psd.int_x += data.int_x();
-  psd.luk_x += data.luk_x();
-  psd.str_fx += data.str_fx();
-  psd.dex_fx += data.dex_fx();
-  psd.int_fx += data.int_fx();
-  psd.luk_fx += data.luk_fx();
-  psd.acc2mp += data.acc2mp();
-  psd.eva2hp += data.eva2hp();
-  psd.str2dex += data.str2dex();
-  psd.dex2str += data.dex2str();
-  psd.int2luk += data.int2luk();
-  psd.luk2dex += data.luk2dex();
-  psd.lv2pad += data.lv2pad();
-  psd.lv2mad += data.lv2mad();
-  psd.str_r += data.str_r();
-  psd.dex_r += data.dex_r();
-  psd.luk_r += data.luk_r();
-  psd.int_r += data.int_r();
-  psd.mdf += data.mdf();
-  psd.lv2str += data.lv2str();
-  psd.lv2dex += data.lv2dex();
-  psd.lv2int += data.lv2int();
-  psd.lv2luk += data.lv2luk();
-  psd.stance_prop += data.stance_prop();
-  psd.lv2mmp += data.lv2mmp();
-  psd.lv2mhp += data.lv2mhp();
+  psd.mhp_r += count * data.mhp_r();
+  psd.mmp_r += count * data.mmp_r();
+  psd.mhp_x += count * data.mhp_x();
+  psd.mmp_x += count * data.mmp_x();
+  psd.acc_r += count * data.acc_r();
+  psd.eva_r += count * data.eva_r();
+  psd.er += count * data.er();
+  psd.pdd_r += count * data.pdd_r();
+  psd.mdd_r += count * data.mdd_r();
+  psd.pd_r += count * data.pdr_lower();
+  psd.md_r += count * data.mdr_lower();
+  psd.pad_r += count * data.pad_r();
+  psd.mad_r += count * data.mad_r();
+  psd.asr_r += count * data.asr_r();
+  psd.ter_r += count * data.ter_r();
+  psd.meso_r += count * data.meso_r();
+  psd.exp_r += count * data.exp_r();
+  psd.pad_x += count * data.pad_x();
+  psd.mad_x += count * data.mad_x();
+  psd.imd_r += count * data.ignore_mob_dam_r();
+  psd.psd_jump += count * data.psd_jump();
+  psd.psd_speed += count * data.psd_speed();
+  psd.psd_speed_max += count * data.speed_max();
+  psd.pdd_x += count * data.pdd_x();
+  psd.mdd_x += count * data.mdd_x();
+  psd.acc_x += count * data.acc_x();
+  psd.eva_x += count * data.eva_x();
+  psd.str_x += count * data.str_x();
+  psd.dex_x += count * data.dex_x();
+  psd.int_x += count * data.int_x();
+  psd.luk_x += count * data.luk_x();
+  psd.action_speed += std::min(count, 1) * data.action_speed();
+  psd.str_fx += count * data.str_fx();
+  psd.dex_fx += count * data.dex_fx();
+  psd.int_fx += count * data.int_fx();
+  psd.luk_fx += count * data.luk_fx();
+  psd.pdd2mdd += count * data.pdd2mdd();
+  psd.mdd2pdd += count * data.mdd2pdd();
+  psd.acc2mp += count * data.acc2mp();
+  psd.eva2hp += count * data.eva2hp();
+  psd.str2dex += count * data.str2dex();
+  psd.dex2str += count * data.dex2str();
+  psd.int2luk += count * data.int2luk();
+  psd.luk2dex += count * data.luk2dex();
+  psd.lv2pad += count * data.lv2pad();
+  psd.lv2mad += count * data.lv2mad();
+  psd.str_r += count * data.str_r();
+  psd.dex_r += count * data.dex_r();
+  psd.luk_r += count * data.luk_r();
+  psd.int_r += count * data.int_r();
+  psd.mdf += count * data.mdf();
+  psd.lv2str += count * data.lv2str();
+  psd.lv2dex += count * data.lv2dex();
+  psd.lv2int += count * data.lv2int();
+  psd.lv2luk += count * data.lv2luk();
+  psd.stance_prop += count * data.stance_prop();
+  psd.lv2mmp += count * data.lv2mmp();
+  psd.lv2mhp += count * data.lv2mhp();
 }
 
 // The client's int arithmetic: a * b / 100, truncated toward zero
@@ -765,51 +778,318 @@ int32_t GetSkillLevel(const CharacterData& character, const int32_t skill_id,
   return 0;
 }
 
+wz::SkillLevelData LearnedSkill::data() const {
+  if (entry == nullptr) {
+    return {};
+  }
+  const bool in_range = level >= 1 && level <= entry->level_count();
+  return entry->GetLevelData(in_range ? level : 1);
+}
+
+LearnedSkill GetLearnedSkill(const CharacterData& character,
+                             const int32_t skill_id) {
+  LearnedSkill learned;
+  learned.level = GetSkillLevel(character, skill_id, &learned.entry);
+  if (learned.entry == nullptr) {
+    learned.entry = wz::SkillInfo::Get().GetSkill(skill_id);
+  }
+  return learned;
+}
+
 bool IsDSlayerJobBorn(const int32_t job) {
   return job / kJobBranchDivisor == kDemonBranch || job == kDemonBeginnerJob;
 }
 
-void PassiveSkillData::Update(const CharacterData& character) {
-  *this = {};
+namespace {
+
+// UpdatePassiveSkillData 0x152C360 passes count -1 for every skill but two,
+// which SetPassiveSkillData 0x151D500 reads as 1
+constexpr int32_t kSinglePassiveCount = 1;
+// UpdatePassiveSkillData 0x152C360 applies only these guild skills
+constexpr auto kGuildPassiveSkillRanges = std::to_array<std::array<SkillId, 2>>(
+    {{SkillId::kGuildPointAccrual, SkillId::kGuildFearless},
+     {SkillId::kGuildOnMyWay, SkillId::kGuildMorePartyPlay}});
+// The same function needs CUserLocal+2116 1932016 for this skill, a ride the
+// server does not track yet
+constexpr SkillId kRideOnlyPassiveSkill = SkillId::kMechanic2PerfectArmor;
+// The same function needs a shield or a paladin rosario at -10 for this one
+constexpr SkillId kShieldPassiveSkill = SkillId::kKnightShieldMastery;
+// is_paladin_rosario: item id / 10 == 135221
+constexpr int32_t kPaladinRosarioDivisor = 10;
+constexpr int32_t kPaladinRosarioPrefix = 135221;
+// is_reshuffle_switch_att_skill / is_reshuffle_switch_def_skill
+constexpr auto kReshuffleSwitchAttackSkills = std::to_array<SkillId>({
+    SkillId::kKaiserJrRealignAttackerMode,
+    SkillId::kKaiser2AttackerModeI,
+    SkillId::kKaiser3AttackerModeIi,
+    SkillId::kKaiser4AttackerModeIii,
+});
+constexpr auto kReshuffleSwitchDefenseSkills = std::to_array<SkillId>({
+    SkillId::kKaiserJrRealignDefenderMode,
+    SkillId::kKaiser2DefenderModeI,
+    SkillId::kKaiser3DefenderModeIi,
+    SkillId::kKaiser4DefenderModeIii,
+});
+// SetPassiveSkillData multiplies these by a count. Kaiser's by the SmashStack
+// extra, Xenon's by the SurplusSupply n
+constexpr SkillId kSmashStackCountSkill = SkillId::kKaiserJrTransfiguration219;
+constexpr SkillId kSurplusSupplyCountSkill = SkillId::kResHybridJrSupplySurplus;
+// UpdatePassiveSkillData skips these growthInfo skills
+constexpr auto kExcludedGrowthSkills = std::to_array<SkillId>({
+    SkillId::kLuminousJrSunfire,
+    SkillId::kLuminousJrEclipse,
+    SkillId::kLuminousJrChangeLightDarkMode,
+});
+// The same function applies a growthInfo skill only when id / 1000 % 10 is
+// 0 or 9
+constexpr int32_t kGrowthSkillDigitDivisor = 1000;
+constexpr int32_t kGrowthSkillDigitModulo = 10;
+constexpr int32_t kGrowthSkillLastDigit = 9;
+// UpdatePassiveSkillData skips these farm skills
+constexpr auto kExcludedFarmSkills = std::to_array<SkillId>({
+    SkillId::kMonsterBookSetMushroomPower,
+    SkillId::kMonsterBookSetBattyCandyPower,
+    SkillId::kMonsterBookSetMoonBunnyPower,
+    SkillId::kMonsterBookSetPharaohYetiPower,
+    SkillId::kMonsterBookSetMoonBunnyTwinPower,
+    SkillId::kMonsterBookSetAufhebenPower,
+});
+// is_zero_alpha_skill 0xC6D630 / is_zero_beta_skill 0xC6D6A0: id % 1000 / 100
+constexpr int32_t kZeroFormDigitModulo = 1000;
+constexpr int32_t kZeroFormDigitDivisor = 100;
+constexpr int32_t kZeroAlphaDigit = 2;
+constexpr int32_t kZeroBetaDigit = 1;
+// is_match_skill 0xC6D710 lets this root through for both forms
+constexpr int32_t kBothZeroFormsSkillRoot = 9500;
+
+bool IsAnyOf(const std::span<const SkillId> skills, const int32_t skill_id) {
+  return std::ranges::contains(skills, skill_id, skill::SkillIdValue);
+}
+
+bool IsZeroFormSkill(const int32_t skill_id, const int32_t digit) {
+  const int32_t root = skill::GetSkillRoot(skill_id);
+  return character::IsZeroJob(root) && !character::IsBeginnerJob(root) &&
+         skill_id % kZeroFormDigitModulo / kZeroFormDigitDivisor == digit;
+}
+
+// is_match_skill 0xC6D710: whether a skill counts in this Zero form
+bool IsMatchSkill(const bool beta, const int32_t skill_id) {
+  const int32_t root = skill::GetSkillRoot(skill_id);
+  if (character::IsBeginnerJob(root) ||
+      (skill_id > 0 && root == kBothZeroFormsSkillRoot)) {
+    return true;
+  }
+  return (IsZeroFormSkill(skill_id, kZeroAlphaDigit) && !beta) ||
+         (IsZeroFormSkill(skill_id, kZeroBetaDigit) && beta);
+}
+
+// UpdatePassiveSkillData 0x152C360 needs a shield or a paladin rosario at -10
+bool HasShieldForMastery(const CharacterData& character) {
+  const inventory::InventoryItem* slot =
+      character.inventory(inventory::InventoryType::kEquip)
+          .Find(static_cast<int16_t>(-static_cast<int16_t>(BodyPart::kShield)));
+  if (slot == nullptr) {
+    return false;
+  }
+  const int32_t item_id = item::Base(slot->item).item_id;
+  return item_id / kEquipCategoryDivisor ==
+             static_cast<int32_t>(item::EquipCategory::kShield) ||
+         item_id / kPaladinRosarioDivisor == kPaladinRosarioPrefix;
+}
+
+// SetPassiveSkillData 0x151D500 a8: the count, 1 when negative
+int32_t PassiveCount(const int32_t count) {
+  return count >= 0 ? count : kSinglePassiveCount;
+}
+
+// SetPassiveSkillData 0x151D500, which does nothing for level 0
+void ApplyPassive(PassiveSkillData& psd, const wz::SkillEntry& entry,
+                  const int32_t level, const int32_t count) {
+  if (level <= 0) {
+    return;
+  }
+  const wz::SkillLevelData data = entry.GetLevelData(level);
+  AddPassive(psd, entry, data, count);
+  AddAdditionPsd(psd, entry, data);
+  AddWeaponPsd(psd, entry);
+}
+
+// The card and farm loops: the level capped at maxLevel, no psd check
+void ApplySkillAtLevel(PassiveSkillData& psd, const ApplySkill skill) {
+  if (skill.skill_id <= 0 || skill.level <= 0) {
+    return;
+  }
+  const wz::SkillEntry* entry = wz::SkillInfo::Get().GetSkill(skill.skill_id);
+  if (entry == nullptr) {
+    return;
+  }
+  ApplyPassive(psd, *entry,
+               std::max(std::min(entry->max_level(), skill.level), 0),
+               kSinglePassiveCount);
+}
+
+// The skill record loop's count for one skill, nullopt to skip it
+std::optional<int32_t> RecordPassiveCount(const int32_t skill_id,
+                                          const int32_t level,
+                                          const TemporaryStats& temporary) {
+  if (level <= 0) {
+    return std::nullopt;
+  }
+  if (IsAnyOf(kReshuffleSwitchAttackSkills, skill_id) ||
+      IsAnyOf(kReshuffleSwitchDefenseSkills, skill_id)) {
+    const int32_t mode = temporary.GetReason(CTS::kReshuffleSwitch);
+    const bool attack =
+        mode == skill::SkillIdValue(SkillId::kKaiserJrRealignAttackerMode);
+    const bool defense =
+        mode == skill::SkillIdValue(SkillId::kKaiserJrRealignDefenderMode);
+    if ((attack && IsAnyOf(kReshuffleSwitchAttackSkills, skill_id)) ||
+        (defense && IsAnyOf(kReshuffleSwitchDefenseSkills, skill_id))) {
+      return kSinglePassiveCount;
+    }
+    return std::nullopt;
+  }
+  if (skill_id == skill::SkillIdValue(kSmashStackCountSkill)) {
+    if (temporary.GetValue(CTS::kSmashStack) <= 0) {
+      return std::nullopt;
+    }
+    return PassiveCount(temporary.GetExtra(CTS::kSmashStack, 0));
+  }
+  if (skill_id == skill::SkillIdValue(kSurplusSupplyCountSkill)) {
+    const int32_t surplus = temporary.GetValue(CTS::kSurplusSupply);
+    if (surplus <= 0) {
+      return std::nullopt;
+    }
+    return PassiveCount(surplus);
+  }
+  return kSinglePassiveCount;
+}
+
+// CSkillInfo+3656, the skills with growthInfo, in id order
+std::span<const int32_t> GrowthInfoSkills() {
+  static const std::vector<int32_t> skills = [] {
+    std::vector<int32_t> ids;
+    for (const wz::SkillEntry& entry : wz::SkillInfo::Get().skills()) {
+      if (entry.growth_info()) {
+        ids.push_back(entry.skill_id());
+      }
+    }
+    std::ranges::sort(ids);
+    return ids;
+  }();
+  return skills;
+}
+
+void ApplyGuildSkills(PassiveSkillData& psd,
+                      const std::span<const ApplySkill> guild_skills) {
+  for (const ApplySkill& skill : guild_skills) {
+    const bool listed = std::ranges::any_of(
+        kGuildPassiveSkillRanges, [&](const std::array<SkillId, 2>& range) {
+          return skill.skill_id >= skill::SkillIdValue(range[0]) &&
+                 skill.skill_id <= skill::SkillIdValue(range[1]);
+        });
+    const wz::SkillEntry* entry =
+        listed ? wz::SkillInfo::Get().GetSkill(skill.skill_id) : nullptr;
+    if (entry != nullptr) {
+      ApplyPassive(psd, *entry, skill.level, kSinglePassiveCount);
+    }
+  }
+}
+
+void ApplySkillRecords(PassiveSkillData& psd, const CharacterData& character,
+                       const TemporaryStats& temporary,
+                       const PassiveSkillContext& context) {
+  const int32_t job = character.character_stat().job;
+  const bool zero = character::IsZeroJob(job);
+  // GetPassiveSkillData 0x1492C30: a Zero in beta form reads the beta data
+  const bool beta = zero && character.zero_info().is_beta;
   const wz::SkillInfo& skills = wz::SkillInfo::Get();
   for (const character::SkillRecord& record : character.skill_records()) {
-    if (record.level <= 0) {
+    const int32_t skill_id = record.skill_id;
+    if (zero && !IsMatchSkill(beta, skill_id)) {
       continue;
     }
-    const wz::SkillEntry* entry = skills.GetSkill(record.skill_id);
+    const wz::SkillEntry* entry = skills.GetSkill(skill_id);
     if (entry == nullptr || !entry->passive()) {
       continue;
     }
-    const int32_t level = CapSkillLevel(character, *entry, record.level);
-    if (level <= 0) {
+    const int32_t level =
+        record.level > 0 ? CapSkillLevel(character, *entry, record.level) : 0;
+    if (skill_id == skill::SkillIdValue(kRideOnlyPassiveSkill)) {
       continue;
     }
-    const wz::SkillLevelData data = entry->GetLevelData(level);
-    AddPassive(*this, *entry, data);
-    AddAdditionPsd(*this, *entry, data);
-    AddWeaponPsd(*this, *entry);
+    if (skill_id == skill::SkillIdValue(kShieldPassiveSkill) &&
+        !HasShieldForMastery(character)) {
+      continue;
+    }
+    if (const skill::PassiveSkillGate gate =
+            skill::FindPassiveSkillGate(skill_id);
+        gate != nullptr && !gate(context.skill_values)) {
+      continue;
+    }
+    if (const std::optional<int32_t> count =
+            RecordPassiveCount(skill_id, level, temporary)) {
+      ApplyPassive(psd, *entry, level, *count);
+    }
   }
-  // Inner abilities apply whatever their psd flag, capped at maxLevel only
+}
+
+void ApplyGrowthSkills(PassiveSkillData& psd, const CharacterData& character) {
+  for (const int32_t skill_id : GrowthInfoSkills()) {
+    if (IsAnyOf(kExcludedGrowthSkills, skill_id)) {
+      continue;
+    }
+    const int32_t digit =
+        skill_id / kGrowthSkillDigitDivisor % kGrowthSkillDigitModulo;
+    if (digit != 0 && digit != kGrowthSkillLastDigit) {
+      continue;
+    }
+    const wz::SkillEntry* entry = nullptr;
+    const int32_t level = GetSkillLevel(character, skill_id, &entry);
+    if (entry != nullptr) {
+      ApplyPassive(psd, *entry, level, kSinglePassiveCount);
+    }
+  }
+}
+
+// Inner abilities apply whatever their psd flag, capped at maxLevel only
+void ApplyInnerAbilities(PassiveSkillData& psd,
+                         const CharacterData& character) {
   const std::span<const character::CharacterPotentialSkill> abilities =
       character.records().character_potential_skills;
   for (uint8_t pos = kFirstInnerAbilityPos; pos <= kLastInnerAbilityPos;
        ++pos) {
     const auto ability = std::ranges::find(
         abilities, pos, &character::CharacterPotentialSkill::pos);
-    if (ability == abilities.end() || ability->skill_id <= 0 ||
-        ability->skill_level == 0) {
+    if (ability == abilities.end()) {
       continue;
     }
-    const wz::SkillEntry* entry = skills.GetSkill(ability->skill_id);
-    if (entry == nullptr) {
-      continue;
+    ApplySkillAtLevel(psd, {.skill_id = ability->skill_id,
+                            .level = int32_t{ability->skill_level}});
+  }
+}
+
+}  // namespace
+
+void PassiveSkillData::Update(const CharacterData& character,
+                              const TemporaryStats& temporary,
+                              const PassiveSkillContext& context) {
+  *this = {};
+  ApplyGuildSkills(*this, context.guild_skills);
+  ApplySkillRecords(*this, character, temporary, context);
+  ApplyGrowthSkills(*this, character);
+  ApplyInnerAbilities(*this, character);
+  for (const ApplySkill& skill :
+       GetCharacterCardApplySkills(character.character_stat().character_card)
+           .view()) {
+    ApplySkillAtLevel(*this, skill);
+  }
+  for (const ApplySkill& skill :
+       GetFarmApplySkills(character.records().farm_monsters,
+                          context.farm_potential_time)
+           .view()) {
+    if (!IsAnyOf(kExcludedFarmSkills, skill.skill_id)) {
+      ApplySkillAtLevel(*this, skill);
     }
-    const int32_t level = std::max(
-        std::min(entry->max_level(), int32_t{ability->skill_level}), 0);
-    const wz::SkillLevelData data = entry->GetLevelData(level);
-    AddPassive(*this, *entry, data);
-    AddAdditionPsd(*this, *entry, data);
-    AddWeaponPsd(*this, *entry);
   }
   RevisePassiveSkillData();
 }
@@ -958,11 +1238,40 @@ int32_t GetMultilateralBuff(const CharacterData& character,
   return total;
 }
 
+namespace {
+
+// sub_D0F0B0 0xD0F0B0 and CalcDamage::GetTotalAccuracyForStatToDamage
+// 0xD0EFE0 clamp the EVA and ACC that eva2hp and acc2mp read
+constexpr int32_t kMaxStatToHpMpTotal = 9999;
+
+struct StatToHpMpInput {
+  // The larger of the physical and magic base of this BasicStat
+  int32_t base = 0;
+  // SecondaryStat EVA or ACC of the last pass (+576 / +516)
+  int32_t previous = 0;
+  int32_t inc = 0;
+  int32_t indie = 0;
+  int32_t bless = 0;
+  int32_t rate = 0;
+  int32_t flat = 0;
+};
+
+// The same two functions. previous counts twice, as in the client
+int32_t StatToHpMpTotal(const StatToHpMpInput& in) {
+  const int32_t sum =
+      in.flat + in.base + in.previous + in.inc + in.indie + in.bless;
+  const int32_t total = in.base + in.flat + Percent(sum, in.rate) + in.previous;
+  return std::clamp(total, 0, kMaxStatToHpMpTotal);
+}
+
+}  // namespace
+
 void BasicStat::SetFrom(const CharacterData& character,
                         const EquippedItems& equipped,
                         const EquippedSetItems& sets, const ForcedStat& forced,
                         const TemporaryStats& temporary,
                         const PassiveSkillData& psd,
+                        const SecondaryStat& previous,
                         const ItemOptionContext& options) {
   const CharacterStat& stat = character.character_stat();
   gender = stat.gender;
@@ -1177,6 +1486,12 @@ void BasicStat::SetFrom(const CharacterData& character,
   dex_rate += psd.dex_r;
   luk_rate += psd.luk_r;
   int_rate += psd.int_r;
+  // BasicStat::GetMonsterBattleInGameAbillity 0xD00980
+  const int32_t monster_battle = GetMonsterBattleInGameAbilityRate(character);
+  str_rate += monster_battle;
+  dex_rate += monster_battle;
+  int_rate += monster_battle;
+  luk_rate += monster_battle;
   str += Percent(str, str_rate);
   int_ += Percent(int_, int_rate);
   dex += Percent(dex, dex_rate);
@@ -1208,6 +1523,16 @@ void BasicStat::SetFrom(const CharacterData& character,
                           temporary.GetValue(CTS::kIndieMHPR) +
                           max_hp_buff_rate + mhp_rate);
   mhp += Percent(mhp, multilateral);
+  mhp +=
+      Percent(StatToHpMpTotal(
+                  {.base = std::max(CalcBasePeva(*this), CalcBaseMeva(*this)),
+                   .previous = previous.eva(),
+                   .inc = previous.GetIncEva(character, temporary),
+                   .indie = temporary.GetValue(CTS::kIndieEVA),
+                   .bless = GetBlessEva(temporary),
+                   .rate = psd.eva_r + previous.item_eva_r(),
+                   .flat = psd.eva_x}),
+              psd.eva2hp);
   mhp -= Percent(mhp, temporary.GetValue(CTS::kReflectDamR));
 
   if (!no_mana) {
@@ -1221,6 +1546,16 @@ void BasicStat::SetFrom(const CharacterData& character,
                             spirit_link_rate +
                             temporary.GetValue(CTS::kHowlingMaxMP) +
                             temporary.GetValue(CTS::kMaxMP) + mmp_rate);
+    mmp +=
+        Percent(StatToHpMpTotal(
+                    {.base = std::max(CalcBasePacc(*this), CalcBaseMacc(*this)),
+                     .previous = previous.acc(),
+                     .inc = previous.GetIncAcc(character, temporary),
+                     .indie = temporary.GetValue(CTS::kIndieACC),
+                     .bless = GetBlessAcc(temporary),
+                     .rate = psd.acc_r + previous.item_acc_r(),
+                     .flat = psd.acc_x}),
+                psd.acc2mp);
     mmp += psd.lv2mmp * stat_level;
     mmp += Percent(mmp, multilateral);
     mmp -= Percent(mmp, temporary.GetValue(CTS::kComboTempest));

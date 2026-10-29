@@ -250,6 +250,9 @@ enum class Race : int32_t {
 [[nodiscard]] bool IsExtendSpJob(int32_t job);
 [[nodiscard]] bool IsZeroJob(int32_t job);
 [[nodiscard]] bool IsDemonJob(int32_t job);
+[[nodiscard]] bool IsDSlayerJob(int32_t job);
+[[nodiscard]] bool IsMichaelJob(int32_t job);
+[[nodiscard]] bool IsAngelicBursterJob(int32_t job);
 [[nodiscard]] bool IsXenonJob(int32_t job);
 [[nodiscard]] bool IsKaiserJob(int32_t job);
 [[nodiscard]] bool IsBeastTamerJob(int32_t job);

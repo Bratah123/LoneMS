@@ -2,6 +2,7 @@
 #define LONEMS_SERVER_CHANNEL_SCRIPT_CONVERSATION_H_
 
 #include <cstdint>
+#include <optional>
 #include <string_view>
 
 #include "script/conversation.h"
@@ -35,6 +36,16 @@ void StartNpcConversation(ChannelServer& server, user::User& user,
 
 // Map.wz info/onFirstUserEnter (the field's only user) then onUserEnter
 void RunFieldEnterScripts(ChannelServer& server, user::User& user);
+
+// The reactor's Reactor.wz action script, once the user destroyed it
+void RunReactorScript(ChannelServer& server, user::User& user,
+                      int32_t template_id);
+
+// Creates an instance running scripts/event/<name> and warps the user in.
+// No field: the event's entry field. with_party also brings the party
+// members standing in the user's field. False when it could not start
+bool StartEvent(ChannelServer& server, user::User& user, std::string_view name,
+                std::optional<int32_t> field_id, bool with_party);
 
 // True when a WZ quest script took the request. Skip the normal flow then
 [[nodiscard]] bool StartQuestScript(ChannelServer& server, user::User& user,

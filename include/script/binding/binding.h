@@ -21,6 +21,7 @@ enum class ScriptObjectTag : uint8_t {
   kItem = 5,
   kReactor = 6,
   kField = 7,
+  kInstance = 8,
 };
 
 using ScriptFunction = int (*)(lua_State*);

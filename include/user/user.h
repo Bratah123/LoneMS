@@ -20,6 +20,7 @@
 #include "game/character/character_data.h"
 #include "game/chat/chat.h"
 #include "game/combat/combat.h"
+#include "game/combat/damage_replay.h"
 #include "game/inventory/inventory_change.h"
 #include "game/inventory/item_sn_allocator.h"
 #include "game/item/item_slot.h"
@@ -27,9 +28,11 @@
 #include "game/reward_box/reward_box.h"
 #include "game/shop/shop.h"
 #include "game/skill/skill.h"
+#include "game/skill/skill_event.h"
 #include "game/skill/skill_handler.h"
 #include "game/stat/secondary_stat.h"
 #include "game/stat/temporary_stat.h"
+#include "game/summoned/summoned.h"
 #include "net/client_socket.h"
 #include "net/packets/wvs_context/message_packet.h"
 #include "script/conversation.h"
@@ -90,7 +93,6 @@ struct MiniRoomBalloon {
 
 // CUserRemote::Init 0x1571810 effect flag byte and the values it gates
 struct RemoteEffects {
-  bool reincarnation_effect = false;
   bool dragon_effect = false;
   std::optional<int32_t> pvp_rage_time;
   std::optional<int32_t> pvp_champion_time;
@@ -134,6 +136,9 @@ struct UnknownUserState31472 {
   uint64_t unknown_31480 = 0;
 };
 
+// CWvsContext::SendGetUpFromChairRequest 0x167A600: CP 102 seat when standing
+inline constexpr int16_t kNoFieldSeat = -1;
+
 // What other clients draw for this user (CUserRemote::Init 0x1571810)
 struct RemoteUserState {
   uint32_t guild_id = 0;
@@ -151,7 +156,7 @@ struct RemoteUserState {
   int32_t kaiser_wing = 0;
   int32_t kaiser_tail = 0;
   int32_t completed_set_item_id = 0;
-  int16_t field_seat_id = -1;
+  int16_t field_seat_id = kNoFieldSeat;
   int32_t portable_chair_id = 0;
   std::string portable_chair_msg;
   int32_t chair_rand_effect = 0;
@@ -172,6 +177,19 @@ struct RemoteUserState {
   std::vector<uint32_t> linked_users;
   std::optional<ActiveSkillEffect> active_skill_effect;
   int32_t unknown_bb40 = 0;
+};
+
+// CWvsContext::SendSitOnPortableChairRequest 0x16A4FE0, CP 103
+struct PortableChairSitRequest {
+  int32_t item_id = 0;
+  // CharacterData::GetItem, or GetItemInBag 0x6C2620 when in_bag
+  int32_t position = 0;
+  bool in_bag = false;
+  // Set for is_text_chair_item 0x140DBF0 chairs, which carry a message
+  bool has_message = false;
+  std::string message;
+  // The randEffect child the client rolled, or the child count for none
+  int32_t rand_effect = 0;
 };
 
 struct ItemDelta {
@@ -258,6 +276,18 @@ class User : public std::enable_shared_from_this<User> {
   // Rebuilds the derived stats from this layer down after an input changed
   void RecalcStats(
       game::stat::StatLayer from = game::stat::StatLayer::kPassiveSkill);
+  // The skill event hooks this user runs, rebuilt with the stats
+  [[nodiscard]] const game::skill::SkillEventSubscriptions& skill_events()
+      const {
+    return skill_events_;
+  }
+  // Hook values the client keeps in CWvsContext members no packet carries
+  [[nodiscard]] const game::skill::SkillValues& skill_values() const {
+    return skill_values_;
+  }
+  // False when full. A skill's first or last value rebuilds the subscriptions
+  bool SetSkillValue(int32_t skill_id, size_t index, int64_t value);
+  void ClearSkillValues(int32_t skill_id);
 
   [[nodiscard]] const RemoteUserState& remote_state() const {
     return remote_state_;
@@ -295,6 +325,32 @@ class User : public std::enable_shared_from_this<User> {
   [[nodiscard]] const DamageSeeds& damage_seeds() const {
     return damage_seeds_;
   }
+  // CalcDamage +0, seeded with damage_seeds() as the client seeds it
+  [[nodiscard]] const game::combat::DamageReplay& damage_replay() const {
+    return damage_replay_;
+  }
+  [[nodiscard]] game::combat::DamageReplay& mutable_damage_replay() {
+    return damage_replay_;
+  }
+  // CalcDamage +0x40 and +0x104, which CP 111 draws
+  [[nodiscard]] const game::combat::MobHitReplay& mob_hit_replay() const {
+    return mob_hit_replay_;
+  }
+  [[nodiscard]] game::combat::MobHitReplay& mutable_mob_hit_replay() {
+    return mob_hit_replay_;
+  }
+  // Every P/MDamageForPvM input of one attack. skills must outlive it
+  [[nodiscard]] game::combat::AttackReplayInput MakeAttackReplayInput(
+      const game::combat::AttackRequest& request, const wz::SkillEntry* skill,
+      const game::combat::CalcDamageSkillSource& skills) const;
+  // Every P/MDamageForMvP input of one CP 111. skills must outlive it
+  [[nodiscard]] game::combat::MobHitInput MakeMobHitInput(
+      const game::combat::HitRequest& hit,
+      const game::combat::CalcDamageSkillSource& skills) const;
+  // CP 111 lined up with the client's +0x40 and +0x104 streams
+  [[nodiscard]] game::combat::HitReplay ReplayMobHit(
+      const game::combat::HitRequest& hit,
+      std::chrono::steady_clock::time_point now);
   // CField+840, from SetField. CP 85 / 100 / 244 / 245 send it back
   [[nodiscard]] uint8_t field_key() const { return field_key_; }
 
@@ -429,8 +485,15 @@ class User : public std::enable_shared_from_this<User> {
       std::span<const std::pair<uint64_t, int32_t>> ups);
   void OnStatChangeRequest(int32_t hp, int32_t mp, uint8_t option,
                            std::chrono::steady_clock::time_point now);
+  // CP 103. The client sits first, so a refusal stands it up with LP 481
+  void OnPortableChairSitRequest(const PortableChairSitRequest& request,
+                                 std::chrono::steady_clock::time_point now);
+  // CP 102. kNoFieldSeat leaves a chair or seat, else sits on a Map.wz seat
+  void OnSitRequest(int16_t field_seat_id);
   // CP 228. Always answers LP 49 so the client unlocks
   void OnSkillUpRequest(int32_t skill_id, int32_t count);
+  // CP 413. Always answers LP 49 so the client unlocks
+  void OnHyperSkillUpRequest(int32_t skill_id);
   // Sets a skill's level, and its master level when given, then LP 49
   [[nodiscard]] bool TeachSkill(int32_t skill_id, int32_t level,
                                 std::optional<int32_t> master_level);
@@ -451,8 +514,9 @@ class User : public std::enable_shared_from_this<User> {
   // Advances the kill count of every started quest that counts the mob
   void OnMobKilled(int32_t mob_id, int32_t count);
 
-  // CP 105 / 106 / 107: skill, counts, MP and keydown checks, then the field
+  // CP 105 / 106 / 107 once drawn: skill, count, MP, keydown checks, field
   void OnAttack(const game::combat::AttackRequest& request,
+                const game::combat::AttackDraws& draws,
                 std::chrono::steady_clock::time_point now);
   // CP 111 after Field::OnUserHitByMob bounded it: HP, 0 is death
   void OnHit(int32_t damage);
@@ -478,6 +542,18 @@ class User : public std::enable_shared_from_this<User> {
   // CP 229 after the handler decoded it. Every answer unlocks the client
   void OnSkillUseRequest(const game::skill::SkillUseRequest& request,
                          std::chrono::steady_clock::time_point now);
+  // False while the skill cools down, else starts its cooltime with LP 745
+  [[nodiscard]] bool TakeSkillCooltime(
+      const wz::SkillEntry& skill, int32_t level,
+      std::chrono::steady_clock::time_point now);
+  // Starts or replaces a cooltime with LP 745. 0 seconds ends it
+  void SetSkillCooltime(int32_t skill_id, int32_t seconds,
+                        std::chrono::steady_clock::time_point now);
+  [[nodiscard]] bool IsSkillCoolingDown(
+      int32_t skill_id, std::chrono::steady_clock::time_point now) const;
+  // CSkillInfo::GetSkillLevel 0xCDA730 on this character, level 0 if unlearned
+  [[nodiscard]] game::stat::LearnedSkill GetLearnedSkill(
+      int32_t skill_id) const;
   [[nodiscard]] const game::stat::TemporaryStats& temporary_stats() const {
     return temporary_stats_;
   }
@@ -494,6 +570,35 @@ class User : public std::enable_shared_from_this<User> {
   void ResetTemporaryStat(int32_t reason);
   // Field tick: heals Regen, then ends the stats whose time ran out
   void UpdateTemporaryStats(std::chrono::steady_clock::time_point now);
+
+  // The summon of a CP 229 skill at its requested spot, replacing the user's
+  // summons of that skill. nullptr when there is no field or room. The
+  // pointer lives until the next change to the field's summons
+  const game::summoned::Summoned* CreateSummoned(
+      const wz::SkillEntry& skill, int32_t level,
+      const game::skill::SkillUseRequest& request);
+  const game::summoned::Summoned* CreateSummoned(
+      const wz::SkillEntry& skill, int32_t level,
+      const game::skill::SkillUseRequest& request,
+      game::summoned::SummonedType type);
+  // LP 748 for each of the user's summons of the skill, then a
+  // kSummonedRemoved event for each. False when there was none
+  bool RemoveSummoned(int32_t skill_id,
+                      game::summoned::SummonedLeaveType leave);
+  void RemoveAllSummoned(game::summoned::SummonedLeaveType leave);
+  [[nodiscard]] const game::summoned::Summoned* FindSummoned(
+      int32_t skill_id) const;
+  // What newcomers see. The owner's client switches its own summon
+  bool SetSummonedType(int32_t skill_id, game::summoned::SummonedType type);
+  // Runs the summon skill's kSummonedRemoved hooks for a summon that left
+  void OnSummonedRemoved(const game::summoned::Summoned& summoned,
+                         game::summoned::SummonedLeaveType leave);
+  // The summons Field::RemoveUser took out and Field::AddUser puts back
+  [[nodiscard]] std::vector<game::summoned::Summoned>& carried_summoned() {
+    return carried_summoned_;
+  }
+  // Drops the carried summons for a migration, which takes none along
+  void DropCarriedSummoned(game::summoned::SummonedLeaveType leave);
 
   // Sets the allocator new items take their serial numbers from
   void set_item_sn_allocator(game::inventory::ItemSnAllocator* allocator) {
@@ -594,6 +699,10 @@ class User : public std::enable_shared_from_this<User> {
 
   void AdvanceFieldKey();
   void DropUnusedBeastTamerLayouts();
+  // Gives the job's master-level skills their Skill.wz masterLevel, LP 49
+  void GrantJobMasterLevels(int16_t job);
+  // Leaves a chair or seat. LP 481 also unlocks the user's client
+  void StandUp();
   [[nodiscard]] game::stat::ItemOptionContext MakeItemOptionContext(
       int64_t now) const;
   [[nodiscard]] bool IncExp(
@@ -617,6 +726,8 @@ class User : public std::enable_shared_from_this<User> {
   void ValidateStat();
   void HealRegen(const game::stat::TemporaryStatEntry& regen,
                  std::chrono::steady_clock::time_point now);
+  // kStatChanged after an LP 44 with a nonzero mask
+  void RunStatChangedEvents(uint64_t flags);
   // The CharacterData mSkillCooltime record, which SetField sends, and back
   void LoadSkillCooltimes(std::chrono::steady_clock::time_point now);
   void StoreSkillCooltimes(std::chrono::steady_clock::time_point now);
@@ -654,9 +765,14 @@ class User : public std::enable_shared_from_this<User> {
   game::stat::TemporaryStats temporary_stats_;
   std::chrono::steady_clock::time_point next_regen_heal_;
   std::vector<SkillCooltime> skill_cooltimes_;
+  game::skill::SkillValues skill_values_;
+  game::skill::SkillEventSubscriptions skill_events_;
+  std::vector<game::summoned::Summoned> carried_summoned_;
   game::stat::BasicStat basic_stat_;
   game::stat::ForcedStat forced_stat_;
   game::stat::PassiveSkillData passive_skill_data_;
+  // CUserLocal ctor 0x1505A00 call: when SetFarmPassiveSkill read the farm
+  int64_t farm_potential_time_ = 0;
   client::ClientEnvironment client_environment_;
   client::ClientIdentity client_identity_;
   UserState state_ = UserState::kEntering;
@@ -674,6 +790,8 @@ class User : public std::enable_shared_from_this<User> {
   uint32_t last_shared_field_ = 0;
   bool character_data_sent_ = false;
   DamageSeeds damage_seeds_{};
+  game::combat::DamageReplay damage_replay_;
+  game::combat::MobHitReplay mob_hit_replay_;
   uint8_t field_key_ = 0;
   std::optional<script::ConversationHandle> conversation_;
   bool dirty_ = false;
@@ -688,6 +806,7 @@ class User : public std::enable_shared_from_this<User> {
   std::chrono::steady_clock::time_point last_emotion_change_;
   std::chrono::steady_clock::time_point last_damage_skin_change_;
   std::chrono::steady_clock::time_point last_transfer_channel_request_;
+  std::chrono::steady_clock::time_point last_portable_chair_request_;
   std::chrono::steady_clock::time_point last_stat_change_item_use_;
   std::chrono::steady_clock::time_point last_change_slot_position_;
   std::chrono::steady_clock::time_point last_consume_item_use_;

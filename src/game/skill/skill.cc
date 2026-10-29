@@ -20,6 +20,7 @@
 #include "game/inventory/inventory.h"
 #include "game/item/body_part.h"
 #include "game/item/item_slot.h"
+#include "game/skill/instance_table.h"
 #include "game/skill/skill_id.h"
 #include "game/stat/basic_stat.h"
 #include "game/stat/character_temporary_stat.h"
@@ -604,6 +605,66 @@ bool HasNoNoviceSkillPoint(const int32_t job) {
          IsBranchOrBeginner(job, Job::kHidden1, Job::kHiddenJr);
 }
 
+// is_usable_hyperskill_job 0xC6F2A0: the job level it needs, Evan's apart
+constexpr int32_t kHyperSkillJobLevel = 4;
+constexpr int32_t kEvanHyperSkillJobLevel = 9;
+// Skill.wz hyper 1 passive stat, 2 passive skill, 3 active
+constexpr int32_t kHyperSkillTypes = 3;
+
+// is_usable_hyperskill_job 0xC6F2A0, the jobs it tests by job / 100
+constexpr auto kHyperSkillBranches = std::to_array<Job>({
+    Job::kAran,
+    Job::kEvan,
+    Job::kMercedes,
+    Job::kPhantom,
+    Job::kHidden1,
+    Job::kLuminous,
+    Job::kDSlayer,
+    Job::kBMage,
+    Job::kWildHunter,
+    Job::kMechanic,
+    Job::kResHybrid,
+    Job::kHayato,
+    Job::kKanna,
+    Job::kMichael1,
+    Job::kBeastTamer,
+});
+// The jobs it tests by job / 10, the explorer 2nd to 4th jobs among them
+constexpr auto kHyperSkillLines = std::to_array<Job>({
+    Job::kFighter,
+    Job::kPage,
+    Job::kSpearman,
+    Job::kWizardFirePoison,
+    Job::kWizardThunderCold,
+    Job::kCleric,
+    Job::kHunter,
+    Job::kCrossbowman,
+    Job::kAssassin,
+    Job::kThief,
+    Job::kDual1,
+    Job::kInfighter,
+    Job::kGunslinger,
+    Job::kCannonShooter2,
+    Job::kJett2,
+});
+// The beginners it lists by id
+constexpr auto kHyperSkillBeginners = std::to_array<Job>({
+    Job::kLegend,
+    Job::kEvanJr,
+    Job::kMercedesJr,
+    Job::kPhantomJr,
+    Job::kLuminousJr,
+    Job::kHiddenJr,
+    Job::kCannonShooter,
+    Job::kDSlayerJr,
+    Job::kResHybridJr,
+    Job::kHayatoJr,
+    Job::kKannaJr,
+    Job::kMichael0,
+    Job::kJett,
+    Job::kBeastTamerJr,
+});
+
 // SKILLENTRY+20, sub_C6E930: an attack of this type never sends CP 145
 constexpr int32_t kFinalAttackSkillType = 3;
 // Skill.wz prop is a percent. A final attack without it always follows
@@ -614,6 +675,41 @@ constexpr int32_t kPercent = 100;
 bool IsKeydownSkill(const int32_t skill_id) {
   return std::ranges::binary_search(kKeydownSkills,
                                     static_cast<SkillId>(skill_id));
+}
+
+int32_t GetMaxGaugeTime(const int32_t skill_id) {
+  // get_max_gauge_time 0x6E9CE0 for every other keydown skill
+  constexpr int32_t kDefaultGaugeTime = 2000;
+  constexpr int32_t kRuneGaugeTime = 10000;
+  constexpr int32_t kFinalCutGaugeTime = 600;
+  constexpr int32_t kLightningOrbGaugeTime = 8000;
+  constexpr int32_t kShortGaugeTime = 1000;
+  if (!IsKeydownSkill(skill_id)) {
+    return 0;
+  }
+  const auto id = static_cast<SkillId>(skill_id);
+  if (id >= SkillId::kUnknownCommonSkill1389 &&
+      id <= SkillId::kUnknownCommonSkill1392) {
+    return kRuneGaugeTime;
+  }
+  switch (id) {
+    case SkillId::kDual5FinalCut:
+      return kFinalCutGaugeTime;
+    case SkillId::kArchmageThunderColdLightningOrb:
+      return kLightningOrbGaugeTime;
+    case SkillId::kBishopBigBang:
+    case SkillId::kCannonShooter3MonkeyWave1002:
+    case SkillId::kNightWalker3PoisonBomb:
+      return kShortGaugeTime;
+    default:
+      return kDefaultGaugeTime;
+  }
+}
+
+bool IsMarkOfNightLordSkill(const int32_t skill_id) {
+  const auto id = static_cast<SkillId>(skill_id);
+  return id == SkillId::kAssassinAssassinMark12 ||
+         id == SkillId::kNightLordNightLordMark19;
 }
 
 bool IsAntiRepeatBuffSkill(const int32_t skill_id) {
@@ -919,6 +1015,102 @@ std::expected<SkillUpPlan, SkillUpError> PlanSkillUp(
   }
   plan.record.level = target;
   return plan;
+}
+
+bool IsUsableHyperSkillJob(const int32_t job) {
+  const int32_t job_level = character::GetJobLevel(job);
+  const bool evan =
+      character::IsJobBranch(job, Job::kEvan) || IsJob(job, Job::kEvanJr);
+  if ((evan && job_level < kEvanHyperSkillJobLevel) ||
+      job_level < kHyperSkillJobLevel) {
+    return false;
+  }
+  const auto in_branch = [job](const Job branch) {
+    return character::IsJobBranch(job, branch);
+  };
+  const auto in_line = [job](const Job line) {
+    return character::IsJobLine(job, line);
+  };
+  const auto is_job = [job](const Job value) { return IsJob(job, value); };
+  return character::IsJobRace(job, JobRace::kCygnus) ||
+         character::IsJobRace(job, JobRace::kDragonborn) ||
+         std::ranges::any_of(kHyperSkillBranches, in_branch) ||
+         std::ranges::any_of(kHyperSkillLines, in_line) ||
+         std::ranges::any_of(kHyperSkillBeginners, is_job);
+}
+
+int32_t GetHyperSkillPoint(const character::CharacterData& character,
+                           const int32_t hyper_type) {
+  if (hyper_type < 1 || hyper_type > kHyperSkillTypes) {
+    return 0;
+  }
+  const character::CharacterStat& stat = character.character_stat();
+  const int32_t character_level = stat.level;
+  if (!IsUsableHyperSkillJob(stat.job) ||
+      character_level < kHyperSkillStartLevel) {
+    return 0;
+  }
+  const std::string_view table =
+      character::IsBeastTamerJob(stat.job) ? kHyperShamanTable : kHyperTable;
+  int32_t granted = 0;
+  for (int32_t level = kHyperSkillStartLevel; level <= character_level;
+       level += kHyperSkillLevelInterval) {
+    granted += GetInstanceTable(table, level / kHyperSkillLevelInterval,
+                                hyper_type - 1)
+                   .value;
+  }
+  if (granted == 0) {
+    return 0;
+  }
+  int32_t spent = 0;
+  for (const character::SkillRecord& record : character.skill_records()) {
+    const wz::SkillEntry* entry = nullptr;
+    const int32_t level =
+        stat::GetSkillLevel(character, record.skill_id, &entry);
+    if (entry != nullptr && entry->hyper() == hyper_type) {
+      spent += level;
+    }
+  }
+  return std::max(granted - spent, 0);
+}
+
+std::expected<SkillUpPlan, SkillUpError> PlanHyperSkillUp(
+    const character::CharacterData& character, const wz::SkillEntry& skill) {
+  const character::CharacterStat& stat = character.character_stat();
+  const int32_t skill_id = skill.skill_id();
+  if (skill.hyper() < 1 || skill.hyper() > kHyperSkillTypes) {
+    return std::unexpected(SkillUpError::kNotLearnable);
+  }
+  if (!CheckSkillRoot(stat.job, skill_id)) {
+    return std::unexpected(SkillUpError::kWrongJob);
+  }
+  if (stat.level < skill.req_level()) {
+    return std::unexpected(SkillUpError::kLevelTooLow);
+  }
+  const character::SkillRecord* current = character.GetSkillRecord(skill_id);
+  character::SkillRecord record =
+      current != nullptr ? *current
+                         : character::SkillRecord{.skill_id = skill_id,
+                                                  .level = 0,
+                                                  .master_level = 0,
+                                                  .date_expire = 0};
+  if (record.level + 1 > skill.max_level()) {
+    return std::unexpected(SkillUpError::kMaxLevel);
+  }
+  for (const wz::SkillRequirement& requirement : skill.requirements()) {
+    const character::SkillRecord* required =
+        character.GetSkillRecord(requirement.skill_id);
+    if (required == nullptr || required->level < requirement.level) {
+      return std::unexpected(SkillUpError::kRequiredSkill);
+    }
+  }
+  if (GetHyperSkillPoint(character, skill.hyper()) < 1) {
+    return std::unexpected(SkillUpError::kNotEnoughSp);
+  }
+  record.level += 1;
+  record.master_level = std::max(record.master_level, skill.max_level());
+  return SkillUpPlan{
+      .record = record, .novice = false, .sp_book = 0, .sp_cost = 0};
 }
 
 std::string_view FinalAttackErrorName(const FinalAttackError error) {

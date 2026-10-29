@@ -1,0 +1,129 @@
+#ifndef LONEMS_GAME_SUMMONED_SUMMONED_HANDLER_H_
+#define LONEMS_GAME_SUMMONED_SUMMONED_HANDLER_H_
+
+#include <cstdint>
+
+#include "game/combat/combat.h"
+#include "game/skill/skill_id.h"
+#include "game/summoned/summoned.h"
+#include "wz/skill_info.h"
+
+namespace lonems::user {
+class User;
+}  // namespace lonems::user
+
+namespace lonems::game::summoned {
+
+// A CP 505 skill the summon uses on its own. True when it took effect
+using SummonedSkillHandlerFunction =
+    bool (*)(user::User& user, Summoned& summoned, const wz::SkillEntry& skill,
+             int32_t level, const SummonedSkillRequest& request,
+             SummonedClock::time_point now);
+
+// Runs after an accepted CP 503 has dealt its damage
+using SummonedAttackHandlerFunction = void (*)(
+    user::User& user, const Summoned& summoned,
+    const SummonedAttackRequest& request, const wz::SkillLevelData& skill,
+    const combat::AttackResult& result);
+
+// Static init only, before FreezeSummonedHandlers
+void RegisterSummonedSkillHandler(int32_t summoned_skill_id, int32_t skill_id,
+                                  SummonedSkillHandlerFunction handler);
+void RegisterSummonedAttackHandler(int32_t summoned_skill_id,
+                                   int32_t attack_skill_id,
+                                   SummonedAttackHandlerFunction handler);
+void RegisterSummonedType(int32_t summoned_skill_id, SummonedType type);
+// Sorts every table and builds the Skill.wz summon table. False on a
+// duplicate, an id Skill.wz lacks or a summon skill with no summon node
+[[nodiscard]] bool FreezeSummonedHandlers();
+
+// nullptr when the summon has no such skill
+[[nodiscard]] SummonedSkillHandlerFunction FindSummonedSkillHandler(
+    int32_t summoned_skill_id, int32_t skill_id);
+// True for the summon's own skill and every attack skill registered on it
+[[nodiscard]] bool IsSummonedAttackSkill(int32_t summoned_skill_id,
+                                         int32_t attack_skill_id);
+// nullptr when the attack needs nothing past the generic path
+[[nodiscard]] SummonedAttackHandlerFunction FindSummonedAttackHandler(
+    int32_t summoned_skill_id, int32_t attack_skill_id);
+// nullptr when the type comes from the Skill.wz summon node
+[[nodiscard]] const SummonedType* FindSummonedType(int32_t summoned_skill_id);
+
+}  // namespace lonems::game::summoned
+
+#define LONEMS_SUMMONED_HANDLER_CONCAT_INNER(a, b) a##b
+#define LONEMS_SUMMONED_HANDLER_CONCAT(a, b) \
+  LONEMS_SUMMONED_HANDLER_CONCAT_INNER(a, b)
+
+#define LONEMS_SUMMONED_SKILL_HANDLER_IMPL(summoned_skill_id, skill_id,      \
+                                           counter)                          \
+  static bool LONEMS_SUMMONED_HANDLER_CONCAT(LoneMSSummonedSkill, counter)(  \
+      ::lonems::user::User & user,                                           \
+      ::lonems::game::summoned::Summoned & summoned,                         \
+      const ::lonems::wz::SkillEntry& skill, int32_t level,                  \
+      const ::lonems::game::summoned::SummonedSkillRequest& request,         \
+      ::lonems::game::summoned::SummonedClock::time_point now);              \
+  [[maybe_unused]] static const bool LONEMS_SUMMONED_HANDLER_CONCAT(         \
+      kLoneMSSummonedSkillRegistered, counter) = [] {                        \
+    ::lonems::game::summoned::RegisterSummonedSkillHandler(                  \
+        ::lonems::game::skill::SkillIdValue(summoned_skill_id),              \
+        ::lonems::game::skill::SkillIdValue(skill_id),                       \
+        &LONEMS_SUMMONED_HANDLER_CONCAT(LoneMSSummonedSkill, counter));      \
+    return true;                                                             \
+  }();                                                                       \
+  static bool LONEMS_SUMMONED_HANDLER_CONCAT(LoneMSSummonedSkill, counter)(  \
+      [[maybe_unused]] ::lonems::user::User & user,                          \
+      [[maybe_unused]] ::lonems::game::summoned::Summoned & summoned,        \
+      [[maybe_unused]] const ::lonems::wz::SkillEntry& skill,                \
+      [[maybe_unused]] int32_t level,                                        \
+      [[maybe_unused]] const ::lonems::game::summoned::SummonedSkillRequest& \
+          request,                                                           \
+      [[maybe_unused]] ::lonems::game::summoned::SummonedClock::time_point   \
+          now)
+#define LONEMS_SUMMONED_SKILL_HANDLER(summoned_skill_id, skill_id) \
+  LONEMS_SUMMONED_SKILL_HANDLER_IMPL(summoned_skill_id, skill_id, __COUNTER__)
+
+#define LONEMS_SUMMONED_ATTACK_HANDLER_IMPL(summoned_skill_id,                \
+                                            attack_skill_id, counter)         \
+  static void LONEMS_SUMMONED_HANDLER_CONCAT(LoneMSSummonedAttack, counter)(  \
+      ::lonems::user::User & user,                                            \
+      const ::lonems::game::summoned::Summoned& summoned,                     \
+      const ::lonems::game::summoned::SummonedAttackRequest& request,         \
+      const ::lonems::wz::SkillLevelData& skill,                              \
+      const ::lonems::game::combat::AttackResult& result);                    \
+  [[maybe_unused]] static const bool LONEMS_SUMMONED_HANDLER_CONCAT(          \
+      kLoneMSSummonedAttackRegistered, counter) = [] {                        \
+    ::lonems::game::summoned::RegisterSummonedAttackHandler(                  \
+        ::lonems::game::skill::SkillIdValue(summoned_skill_id),               \
+        ::lonems::game::skill::SkillIdValue(attack_skill_id),                 \
+        &LONEMS_SUMMONED_HANDLER_CONCAT(LoneMSSummonedAttack, counter));      \
+    return true;                                                              \
+  }();                                                                        \
+  static void LONEMS_SUMMONED_HANDLER_CONCAT(LoneMSSummonedAttack, counter)(  \
+      [[maybe_unused]] ::lonems::user::User & user,                           \
+      [[maybe_unused]] const ::lonems::game::summoned::Summoned& summoned,    \
+      [[maybe_unused]] const ::lonems::game::summoned::SummonedAttackRequest& \
+          request,                                                            \
+      [[maybe_unused]] const ::lonems::wz::SkillLevelData& skill,             \
+      [[maybe_unused]] const ::lonems::game::combat::AttackResult& result)
+#define LONEMS_SUMMONED_ATTACK_HANDLER(summoned_skill_id, attack_skill_id) \
+  LONEMS_SUMMONED_ATTACK_HANDLER_IMPL(summoned_skill_id, attack_skill_id,  \
+                                      __COUNTER__)
+
+#define LONEMS_SUMMONED_TYPE_IMPL(summoned_skill_id, summoned_move,  \
+                                  summoned_assist, counter)          \
+  [[maybe_unused]] static const bool LONEMS_SUMMONED_HANDLER_CONCAT( \
+      kLoneMSSummonedTypeRegistered, counter) = [] {                 \
+    ::lonems::game::summoned::RegisterSummonedType(                  \
+        ::lonems::game::skill::SkillIdValue(summoned_skill_id),      \
+        ::lonems::game::summoned::SummonedType{                      \
+            .move_ability = (summoned_move),                         \
+            .assist_type = (summoned_assist)});                      \
+    return true;                                                     \
+  }()
+#define LONEMS_SUMMONED_TYPE(summoned_skill_id, summoned_move,                 \
+                             summoned_assist)                                  \
+  LONEMS_SUMMONED_TYPE_IMPL(summoned_skill_id, summoned_move, summoned_assist, \
+                            __COUNTER__)
+
+#endif  // LONEMS_GAME_SUMMONED_SUMMONED_HANDLER_H_

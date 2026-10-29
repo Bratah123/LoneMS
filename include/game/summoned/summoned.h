@@ -1,0 +1,305 @@
+#ifndef LONEMS_GAME_SUMMONED_SUMMONED_H_
+#define LONEMS_GAME_SUMMONED_SUMMONED_H_
+
+#include <array>
+#include <chrono>
+#include <cstdint>
+#include <span>
+
+#include "game/field/object_slots.h"
+#include "net/packet.h"
+
+namespace lonems::wz {
+class SkillEntry;
+}  // namespace lonems::wz
+
+namespace lonems::game::summoned {
+
+using SummonedClock = std::chrono::steady_clock;
+
+// CSummoned::Init 0xD5FE80 nMoveAbility, KMST SUMMON_MOVEABILITY_*
+enum class MoveAbility : uint8_t {
+  kStop = 0,
+  kWalk = 1,
+  kWalkRandom = 2,
+  kFly = 3,
+  kFlyRandom = 4,
+  kSmart = 5,
+  kFixVMove = 6,
+  kWalkSmart = 7,
+  kWalkClone = 8,
+  kFlyClone = 9,
+  kWalkHang = 10,
+  kJaguar = 11,
+  kFlyJaguar = 12,
+};
+
+// CSummoned::Init 0xD5FE80 nAssistType, KMST ASSIST_*
+enum class AssistType : uint8_t {
+  kNone = 0,
+  kAttack = 1,
+  kHeal = 2,
+  kAttackEx = 3,
+  kAttackEx2 = 4,
+  kSummon = 5,
+  kAttackManual = 6,
+  kAttackCounter = 7,
+  kCreateArea = 8,
+  kAttackBodyguard = 9,
+  kAttackJaguar = 10,
+};
+
+// CSummoned::Init(CInPacket) 0xD61960 nEnterType, KMST ENTER_TYPE_*
+enum class SummonedEnterType : uint8_t {
+  kDefault = 0,
+  kCreateSummoned = 1,
+  kReregisterSummoned = 2,
+};
+
+// CSummoned::OnRemoved 0xD61C20 nLeaveType, KMST LEAVE_TYPE_* 0-10
+enum class SummonedLeaveType : uint8_t {
+  kUpdate = 0,
+  kSummonedDead = 1,
+  kMystery = 2,
+  kDefault = 3,
+  kLeaveField = 4,
+  kSelfDestruct = 5,
+  kGabiota = 6,
+  kEnterForbidenMap = 7,
+  kEnterEventField = 8,
+  kUserDead = 9,
+  kOnRemove = 10,
+};
+
+// What CSummoned::ChangeType 0xD63520 switches between
+struct SummonedType {
+  MoveAbility move_ability = MoveAbility::kStop;
+  AssistType assist_type = AssistType::kNone;
+
+  friend bool operator==(const SummonedType&, const SummonedType&) = default;
+};
+
+// The widest Skill.wz summon/attack*/info of a summon: mobCount and range
+struct SummonedAttackInfo {
+  int32_t mob_count = 0;
+  bool has_range = false;
+  int32_t lt_x = 0;
+  int32_t lt_y = 0;
+  int32_t rb_x = 0;
+  int32_t rb_y = 0;
+};
+
+// True for every Skill.wz skill with a summon node
+[[nodiscard]] bool IsSummonedSkill(int32_t skill_id);
+// nullptr when the skill has no summon node
+[[nodiscard]] const SummonedAttackInfo* GetSummonedAttackInfo(int32_t skill_id);
+// The skills the summon packets have a traced layout for
+[[nodiscard]] bool IsSupportedSummonedSkill(int32_t skill_id);
+// CSummoned::SetDamaged 0xD50560 adds the mob object id only for these
+[[nodiscard]] bool IsSummonedHitWithMobId(int32_t skill_id);
+// The type a new summon starts with: LONEMS_SUMMONED_TYPE, else the summon node
+[[nodiscard]] SummonedType GetDefaultSummonedType(const wz::SkillEntry& skill);
+// Builds the Skill.wz table, so the first packet does not
+void LoadSummonedSkills();
+
+// Where a new summon goes, from the CP 229 tail
+struct SummonedPosition {
+  int16_t x = 0;
+  int16_t y = 0;
+  uint16_t foothold = 0;
+  bool left = false;
+};
+
+// The CP 229 tail CUserLocal::DoActiveSkill_Summon 0x153DEC0 writes
+struct SummonedSkillUse {
+  SummonedPosition position;
+  // GetVecCtrl() vtable +0x20, then +0x28 on what it returns. Not traced
+  uint8_t unknown_vec_ctrl = 0;
+  // Cinder Maelstrom 12111022 names the mob it starts on
+  uint32_t target_mob_id = 0;
+
+  // Reads from after the skill level. False on a short or long packet
+  [[nodiscard]] bool Decode(net::InPacket& packet, int32_t skill_id);
+};
+
+// One summon in a field (client CSummoned)
+class Summoned {
+ public:
+  Summoned() = default;
+  Summoned(uint32_t owner_id, int32_t skill_id, uint8_t skill_level,
+           const SummonedPosition& position, SummonedType type,
+           SummonedClock::time_point now, std::chrono::milliseconds duration);
+
+  [[nodiscard]] field::ObjectId id() const { return id_; }
+  void set_id(const field::ObjectId id) { id_ = id; }
+  [[nodiscard]] uint32_t owner_id() const { return owner_id_; }
+  [[nodiscard]] int32_t skill_id() const { return skill_id_; }
+  [[nodiscard]] uint8_t skill_level() const { return skill_level_; }
+  [[nodiscard]] int16_t x() const { return x_; }
+  [[nodiscard]] int16_t y() const { return y_; }
+  [[nodiscard]] uint16_t foothold() const { return foothold_; }
+  [[nodiscard]] uint8_t move_action() const { return move_action_; }
+  [[nodiscard]] bool left() const { return (move_action_ & 1) != 0; }
+  [[nodiscard]] SummonedType type() const { return type_; }
+  [[nodiscard]] SummonedClock::time_point created() const { return created_; }
+  [[nodiscard]] bool expires() const { return expires_; }
+  [[nodiscard]] SummonedClock::time_point expire() const { return expire_; }
+  [[nodiscard]] bool before_first_attack() const {
+    return before_first_attack_;
+  }
+
+  [[nodiscard]] bool IsExpired(SummonedClock::time_point now) const;
+  void OnMove(int16_t x, int16_t y, uint16_t foothold, uint8_t move_action);
+  void ChangeType(SummonedType type);
+  // Moves the summon to its owner's spot in a new field
+  void Reregister(int16_t x, int16_t y, uint16_t foothold);
+  // False while the last accepted attack is too recent
+  [[nodiscard]] bool TryAttack(SummonedClock::time_point now);
+  // False while the last relayed hit is too recent
+  [[nodiscard]] bool TryHit(SummonedClock::time_point now);
+  // False while the last use of this skill is more recent than the interval
+  [[nodiscard]] bool TryUseSkill(int32_t skill_id,
+                                 std::chrono::milliseconds interval,
+                                 SummonedClock::time_point now);
+
+  // CSummoned::Init(CInPacket) 0xD61960, after the LP 747 header
+  void EncodeInitData(net::OutPacket& packet, SummonedEnterType enter) const;
+
+ private:
+  struct SkillUse {
+    int32_t skill_id = 0;
+    SummonedClock::time_point last;
+  };
+  // The summon skills a summon uses on its own: heal, buff, shock
+  static constexpr size_t kMaxSkillUses = 4;
+
+  field::ObjectId id_ = 0;
+  uint32_t owner_id_ = 0;
+  int32_t skill_id_ = 0;
+  uint8_t skill_level_ = 0;
+  int16_t x_ = 0;
+  int16_t y_ = 0;
+  uint16_t foothold_ = 0;
+  uint8_t move_action_ = 0;
+  SummonedType type_;
+  SummonedClock::time_point created_;
+  bool expires_ = false;
+  SummonedClock::time_point expire_;
+  // CSummoned::Init(CInPacket) 0xD61960 dwShowMobID and bFlyMob
+  uint32_t show_mob_id_ = 0;
+  bool fly_mob_ = false;
+  // CSummoned+0x148 bBeforeFirstAttack, set until the first accepted attack
+  bool before_first_attack_ = true;
+  // CSummoned::Init(CInPacket) nLookID and nBulletID
+  int32_t look_id_ = 0;
+  int32_t bullet_id_ = 0;
+  // CSummoned+0xD8, KMST m_bJaguarActive at that offset (inferred)
+  bool jaguar_active_ = true;
+  bool attacked_ = false;
+  SummonedClock::time_point last_attack_;
+  bool hit_ = false;
+  SummonedClock::time_point last_hit_;
+  std::array<SkillUse, kMaxSkillUses> skill_uses_{};
+  size_t skill_use_count_ = 0;
+};
+
+// The most mobs or hits one summon attack packet can hold (a nibble each)
+inline constexpr size_t kMaxSummonedAttackTargets = 15;
+inline constexpr size_t kMaxSummonedAttackHits = 15;
+
+// One mob a CP 503 summon attack hit
+struct SummonedAttackTarget {
+  uint32_t mob_id = 0;
+  int32_t template_id = 0;
+  // KMST ATTACKINFO nHitAction, relayed in LP 750
+  uint8_t hit_action = 0;
+  // KMST ATTACKINFO bLifting / bAlone
+  uint8_t lifting = 0;
+  uint8_t alone = 0;
+  // Bit 7 the mob's facing, the rest KMST ATTACKINFO nForeAction
+  uint8_t fore_action = 0;
+  uint8_t frame_index = 0;
+  uint32_t ref_img_mob_id = 0;
+  // CMob+2124, not traced
+  uint8_t unknown_mob_2124 = 0;
+  int16_t mob_x = 0;
+  int16_t mob_y = 0;
+  // A second mob position (the mob's vtable +20), not traced
+  int16_t unknown_mob_x = 0;
+  int16_t unknown_mob_y = 0;
+  uint16_t delay = 0;
+  std::array<int32_t, kMaxSummonedAttackHits> damage{};
+  // CMob::GetMobUpDownYRange
+  uint32_t up_down_y_range = 0;
+};
+
+// CP 503 kSummonedAttack, read as CSummoned::TryDoingJaguarSkill 0xD5E630
+// writes it (TryDoingAttack is virtualized)
+struct SummonedAttackRequest {
+  field::ObjectId summoned_id = 0;
+  uint32_t update_time = 0;
+  int32_t skill_id = 0;
+  bool left = false;
+  uint8_t action = 0;
+  uint8_t target_count = 0;
+  uint8_t hit_count = 0;
+  int16_t user_x = 0;
+  int16_t user_y = 0;
+  int16_t summoned_x = 0;
+  int16_t summoned_y = 0;
+  // The u32 the sender writes 0 into after the positions
+  uint32_t unknown_header = 0;
+  std::array<SummonedAttackTarget, kMaxSummonedAttackTargets> targets{};
+  // sub_C691E0(skill), 0 without a skill. Not traced
+  uint32_t unknown_skill_value = 0;
+
+  [[nodiscard]] std::span<const SummonedAttackTarget> target_list() const {
+    return std::span(targets).first(target_count);
+  }
+  [[nodiscard]] int64_t TotalDamage(const SummonedAttackTarget& target) const;
+  // False on a truncated packet or bytes left after it
+  [[nodiscard]] bool Decode(net::InPacket& packet);
+};
+
+// CSummoned::SetDamaged 0xD50560 writes this attack index for no mob
+inline constexpr int8_t kSummonedHitNoMob = -2;
+
+// CP 504 kSummonedHit
+struct SummonedHitRequest {
+  field::ObjectId summoned_id = 0;
+  int8_t attack_index = kSummonedHitNoMob;
+  int32_t damage = 0;
+  int32_t mob_template_id = 0;
+  bool left = false;
+  // Only an Arrow Illusion 3221014 hit also names the mob object
+  bool has_mob_id = false;
+  uint32_t mob_id = 0;
+
+  [[nodiscard]] bool Decode(net::InPacket& packet);
+};
+
+// CP 505 kSummonedSkill (CSummoned::TryDoingHeal 0xD5CE60,
+// TryDoingGiveBuff 0xD5D050)
+struct SummonedSkillRequest {
+  field::ObjectId summoned_id = 0;
+  int32_t skill_id = 0;
+  bool left = false;
+  uint8_t action = 0;
+  // The bytes after the action, which differ per skill
+  std::span<const uint8_t> tail;
+
+  [[nodiscard]] bool Decode(net::InPacket& packet);
+};
+
+// CP 508 kSummonedAction (CSummoned::SendAction 0xD48580)
+struct SummonedActionRequest {
+  field::ObjectId summoned_id = 0;
+  bool left = false;
+  uint8_t action = 0;
+
+  [[nodiscard]] bool Decode(net::InPacket& packet);
+};
+
+}  // namespace lonems::game::summoned
+
+#endif  // LONEMS_GAME_SUMMONED_SUMMONED_H_

@@ -20,6 +20,7 @@
 #include "game/character/character_stat.h"
 #include "game/field/field.h"
 #include "game/field/field_data.h"
+#include "game/field/field_instance.h"
 #include "game/field/field_manager.h"
 #include "game/field/field_state.h"
 #include "game/inventory/inventory_change.h"
@@ -29,6 +30,7 @@
 #include "net/packets/user/user_packet.h"
 #include "server/cash_shop/cash_shop_library.h"
 #include "server/channel/channel_server.h"
+#include "server/channel/script_conversation.h"
 #include "server/field_data_library.h"
 #include "server/reward_library.h"
 #include "server/shop_library.h"
@@ -720,6 +722,169 @@ LONEMS_COMMAND("skill", kAdmin, "<skill id> <level> [master level]",
     return;
   }
   context.Reply("Skill {} set to level {}.", *skill_id, *level);
+}
+
+namespace {
+
+game::field::TransferTarget SameSpot(const user::User& user,
+                                     const int32_t field_id,
+                                     const game::field::InstanceId instance) {
+  game::field::TransferTarget target;
+  target.field_id = field_id;
+  target.instance = instance;
+  target.spawn_position =
+      game::field::FieldPoint{.x = user.position().x, .y = user.position().y};
+  return target;
+}
+
+void ReplyInstance(const CommandContext& context,
+                   const game::field::FieldInstance& instance) {
+  context.Reply("Instance {} ({}): {} users, {} members, exit {}.",
+                instance.id(), instance.name(), instance.user_count(),
+                instance.members().size(), instance.return_field());
+}
+
+}  // namespace
+
+LONEMS_COMMAND("instance", kAdmin,
+               "[new [field id]|join <id>|leave|list|finish [id]|event <name> "
+               "[field id]]",
+               "Makes, joins and leaves private copies of fields.") {
+  const std::span<const std::string_view> args = context.args();
+  user::User& user = context.user();
+  game::field::FieldManager& manager = context.server().field_manager();
+  const game::field::FieldClock::time_point now =
+      game::field::FieldClock::now();
+  const game::field::Field* field = user.field();
+  if (field == nullptr) {
+    return;
+  }
+  game::field::FieldInstance* current = field->instance();
+  if (args.empty()) {
+    if (current == nullptr) {
+      context.Reply("You are in the shared field {}.", field->field_id());
+    } else {
+      ReplyInstance(context, *current);
+    }
+    return;
+  }
+  const std::string_view action = args[0];
+  if (action == "new" && args.size() <= 2) {
+    const std::optional<int32_t> field_id =
+        args.size() == 2 ? ParseNumber<int32_t>(args[1])
+                         : std::optional<int32_t>(field->field_id());
+    if (!field_id) {
+      context.Reply("Usage: {}instance new [field id]", kCommandPrefix);
+      return;
+    }
+    game::field::FieldInstanceConfig config;
+    config.field_ids.push_back(*field_id);
+    config.name =
+        std::format("{}instance by {}", kCommandPrefix, user.character_id());
+    auto created = manager.CreateInstance(std::move(config), nullptr,
+                                          user.character_id(), now);
+    if (!created) {
+      context.Reply("No instance made: {}.",
+                    game::field::InstanceCreateErrorName(created.error()));
+      return;
+    }
+    game::field::FieldInstance& instance = **created;
+    if (!instance.AddMember(user.character_id())) {
+      return;
+    }
+    if (game::field::FieldInstance* previous =
+            manager.InstanceOf(user.character_id());
+        previous != nullptr && previous != &instance) {
+      previous->RemoveMember(user.character_id());
+    }
+    game::field::TransferTarget target =
+        SameSpot(user, *field_id, instance.id());
+    if (*field_id != field->field_id()) {
+      target.spawn_position.reset();
+    }
+    manager.TransferUser(user, target, now);
+    context.Reply("You are in instance {} of field {}.", instance.id(),
+                  *field_id);
+    return;
+  }
+  if (action == "join" && args.size() == 2) {
+    const std::optional<uint32_t> id = ParseNumber<uint32_t>(args[1]);
+    game::field::FieldInstance* instance =
+        id ? manager.FindInstance(*id) : nullptr;
+    if (instance == nullptr || !instance->open()) {
+      context.Reply("There is no open instance {}.", args[1]);
+      return;
+    }
+    const int32_t target = instance->Contains(field->field_id())
+                               ? field->field_id()
+                               : instance->entry_field_id();
+    if (!instance->AddMember(user.character_id())) {
+      context.Reply("Instance {} is full.", instance->id());
+      return;
+    }
+    if (current != nullptr && current != instance) {
+      current->RemoveMember(user.character_id());
+    }
+    manager.TransferUser(user, SameSpot(user, target, instance->id()), now);
+    ReplyInstance(context, *instance);
+    return;
+  }
+  if (action == "leave" && args.size() == 1) {
+    if (current == nullptr) {
+      context.Reply("You are not in an instance.");
+      return;
+    }
+    current->RemoveMember(user.character_id());
+    manager.TransferUser(
+        user, SameSpot(user, field->field_id(), game::field::kSharedInstance),
+        now);
+    context.Reply("You are in the shared field {}.", user.field()->field_id());
+    return;
+  }
+  if (action == "list" && args.size() == 1) {
+    if (manager.instances().empty()) {
+      context.Reply("No instance is open on this channel.");
+    }
+    for (const auto& instance : manager.instances()) {
+      ReplyInstance(context, *instance);
+    }
+    return;
+  }
+  if (action == "finish" && args.size() <= 2) {
+    std::optional<uint32_t> id;
+    if (args.size() == 2) {
+      id = ParseNumber<uint32_t>(args[1]);
+    } else if (current != nullptr) {
+      id = current->id();
+    }
+    game::field::FieldInstance* instance =
+        id ? manager.FindInstance(*id) : nullptr;
+    if (instance == nullptr) {
+      context.Reply("There is no such instance.");
+      return;
+    }
+    instance->Finish(game::field::FieldInstanceEndReason::kCommand);
+    context.Reply("Instance {} is closing.", instance->id());
+    return;
+  }
+  if (action == "event" && (args.size() == 2 || args.size() == 3)) {
+    std::optional<int32_t> field_id;
+    if (args.size() == 3) {
+      field_id = ParseNumber<int32_t>(args[2]);
+      if (!field_id) {
+        context.Reply("Usage: {}instance event <name> [field id]",
+                      kCommandPrefix);
+        return;
+      }
+    }
+    if (!server::StartEvent(context.server(), user, args[1], field_id, false)) {
+      context.Reply("Event {} did not start, the log says why.", args[1]);
+    }
+    return;
+  }
+  context.Reply("Usage: {}instance {}", kCommandPrefix,
+                "[new [field id]|join <id>|leave|list|finish [id]|event "
+                "<name> [field id]]");
 }
 
 }  // namespace lonems::command

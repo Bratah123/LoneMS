@@ -10,7 +10,7 @@
 
 namespace lonems::db {
 
-inline constexpr uint32_t kSchemaVersion = 18;
+inline constexpr uint32_t kSchemaVersion = 19;
 
 enum class StatementId : uint16_t {
   kSelectSchemaVersion,
@@ -69,6 +69,16 @@ enum class StatementId : uint16_t {
   kDeleteCashLockerItem,
   kCountCharacterCashItems,
   kSelectCharacterAccountByName,
+  kSelectCashShopFavorites,
+  kInsertCashShopFavorite,
+  kDeleteCashShopFavorite,
+  kSelectCashShopCart,
+  kDeleteCashShopCart,
+  kInsertCashShopCartItem,
+  kSelectCashShopLikes,
+  kInsertCashShopLike,
+  kDeleteCashShopLike,
+  kSelectCashShopLikeCounts,
   kSelectRewardBoxItems,
   kInsertRewardBoxItem,
   kRestoreRewardBoxItem,

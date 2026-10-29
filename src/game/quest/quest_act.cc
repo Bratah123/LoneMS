@@ -20,7 +20,7 @@
 #include "game/inventory/inventory.h"
 #include "game/inventory/inventory_change.h"
 #include "game/item/item.h"
-#include "server/server_config.h"
+#include "server/server_settings.h"
 #include "wz/quest_info.h"
 #include "wz/wz_package.h"
 
@@ -252,10 +252,11 @@ std::expected<QuestActPlan, QuestActError> PlanAct(const PlanActInput& input) {
   const int32_t job = stat.job;
   const uint8_t gender = stat.gender;
   QuestActPlan plan;
-  plan.exp = static_cast<int64_t>(act.exp()) * server::kExpRate;
-  plan.money = act.money() > 0
-                   ? static_cast<int64_t>(act.money()) * server::kMesoRate
-                   : act.money();
+  plan.exp =
+      static_cast<int64_t>(act.exp()) * server::GetServerSettings().exp_rate;
+  plan.money = act.money() > 0 ? static_cast<int64_t>(act.money()) *
+                                     server::GetServerSettings().meso_rate
+                               : act.money();
   plan.pop = act.pop();
   if (plan.money < 0 && stat.money < -plan.money) {
     return std::unexpected(QuestActError::kMeso);

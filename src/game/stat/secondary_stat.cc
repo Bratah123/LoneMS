@@ -2,11 +2,16 @@
 
 #include <algorithm>
 #include <array>
+#include <cstddef>
 #include <cstdint>
+#include <span>
+#include <variant>
 
 #include "game/character/character_data.h"
 #include "game/character/character_records.h"
 #include "game/character/character_stat.h"
+#include "game/character/job.h"
+#include "game/inventory/inventory.h"
 #include "game/item/body_part.h"
 #include "game/item/item.h"
 #include "game/item/item_slot.h"
@@ -16,6 +21,7 @@
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
 #include "net/packet.h"
+#include "wz/field_info.h"
 #include "wz/item_info.h"
 #include "wz/item_option_info.h"
 #include "wz/skill_info.h"
@@ -537,6 +543,1170 @@ void SecondaryStat::SetFrom(const character::CharacterData& character,
   speed_ = std::max(speed_, kBaseSpeedJump);
   jump_ = std::max(jump_, kBaseSpeedJump);
   attack_item_option_.SetFrom(equipped, sets, options);
+}
+
+namespace {
+
+using Cts = CharacterTemporaryStat;
+using LevelField = int32_t (wz::SkillLevelData::*)() const;
+
+// Every rate the getters apply is a percent
+constexpr int32_t kPercent = 100;
+constexpr double kPercentDouble = 100.0;
+
+// sub_D04330: jobs 510 to 512 raise their buffs with the energy charge
+constexpr int32_t kViperChargeJobFirst = 510;
+constexpr int32_t kViperChargeJobLast = 512;
+// get_viper_charge_skill 0xCE2180 checks these in order, the last one wins
+constexpr auto kViperChargeSkills = std::to_array<SkillId>({
+    SkillId::kInfighterEnergyCharge,
+    SkillId::kBuccaneerSupercharge,
+    SkillId::kViperUltraCharge,
+});
+
+// ComboAbilityBuff n counts hits, every 10 is one step of the combo skill
+constexpr int32_t kComboStep = 10;
+// GetPAD 0xD0C610: a Legend (job 2000) takes this combo skill instead
+constexpr SkillId kLegendComboSkill = SkillId::kLegendTutorialSkill17;
+
+// GetPAD 0xD0C610: jobs 420 to 422 and 120 to 122 have a shield mastery
+constexpr int32_t kShadowerLineFirst = 420;
+constexpr int32_t kShadowerLineLast = 422;
+// GetPAD 0xD0C610: the secondary of these id / 10 groups counts as a shield
+constexpr int32_t kShadowerSecondaryGroup = 135228;
+constexpr int32_t kPageSecondaryGroup = 135221;
+constexpr int32_t kItemGroupDivisor = 10;
+// sub_CDE500: the job lines (job / 10) whose Shield Mastery raises defense
+constexpr int32_t kKnightShieldLine = 12;
+constexpr int32_t kKnightShieldFirst = 121;
+constexpr int32_t kThiefShieldLine = 42;
+constexpr int32_t kThiefShieldFirst = 420;
+
+// GetPAD 0xD0C610: Ahoy Mateys links w to PAD, any other link its pad
+constexpr SkillId kSpiritLinkWSkill = SkillId::kCaptainAhoyMateys;
+// GetPDD 0xD0D7C0 skips this SpiritLink reason, it has no Skill.wz entry
+constexpr int32_t kUnknownJettSkill5720010 = 5'720'010;
+// GetSpeed 0xD0F300 adds the link's u only while this n bit is set
+constexpr int32_t kSpiritLinkSpeedBit = 0x4;
+
+// get_pvp_race_effect_skill_id 0xC70B60: novice root * 10000 + 93
+constexpr int32_t kPvpRaceEffectSkill = 93;
+
+// GetMAD 0xD0D120: BlessOfDarkness n 1, 2 and 3 give these percents of y
+constexpr int32_t kBlessOfDarknessOneStack = 1;
+constexpr int32_t kBlessOfDarknessTwoStacks = 2;
+constexpr int32_t kBlessOfDarknessThreeStacks = 3;
+constexpr int32_t kBlessOfDarknessOnePercent = 30;
+constexpr int32_t kBlessOfDarknessTwoPercent = 80;
+
+// GetPDD 0xD0D7C0: CarnivalDefence n holds PDD / 1000 and MDD % 1000
+constexpr int32_t kCarnivalDefenceDivisor = 1000;
+
+// sub_C6C400: a Jett adds the incPAD of this bullet for its job
+struct JettBullet {
+  int32_t job = 0;
+  int32_t item_id = 0;
+};
+constexpr auto kJettBullets = std::to_array<JettBullet>({
+    {.job = 508, .item_id = 2'330'010},
+    {.job = 570, .item_id = 2'330'011},
+    {.job = 571, .item_id = 2'330'012},
+    {.job = 572, .item_id = 2'330'013},
+});
+
+// GetDecreasedSpeed 0xD07E70 divides a slow by -100.0 (dbl_1B0AFB0)
+constexpr double kSlowDivisor = -100.0;
+
+// SKILLENTRY::GetLevelData 0xCBE7A0 reads level 1 for a level out of range
+wz::SkillLevelData ClientLevelData(const wz::SkillEntry& entry,
+                                   const int32_t level) {
+  const bool in_range = level >= 1 && level <= entry.level_count();
+  return entry.GetLevelData(in_range ? level : 1);
+}
+
+LearnedSkill FindLearnedSkill(const character::CharacterData& character,
+                              const SkillId skill_id) {
+  return GetLearnedSkill(character, skill::SkillIdValue(skill_id));
+}
+
+int32_t AddRate(const int32_t value, const int64_t rate) {
+  return value + static_cast<int32_t>(int64_t{value} * rate / kPercent);
+}
+
+// (int)((percent + 100.0) / 100.0 * value), how the debuff skills scale
+int32_t ScaleUp(const int32_t value, const int32_t percent) {
+  return static_cast<int32_t>((static_cast<double>(percent) + kPercentDouble) /
+                              kPercentDouble * static_cast<double>(value));
+}
+
+// (int)((100.0 - percent) / 100.0 * value), BlessEnsenble's cut
+int32_t ScaleDown(const int32_t value, const int32_t percent) {
+  return static_cast<int32_t>((kPercentDouble - static_cast<double>(percent)) /
+                              kPercentDouble * static_cast<double>(value));
+}
+
+int32_t Job(const character::CharacterData& character) {
+  return character.character_stat().job;
+}
+
+// get_viper_charge_skill 0xCE2180
+int32_t GetViperChargeSkill(const character::CharacterData& character) {
+  int32_t charge_skill = 0;
+  for (const SkillId skill_id : kViperChargeSkills) {
+    if (FindLearnedSkill(character, skill_id).level > 0) {
+      charge_skill = skill::SkillIdValue(skill_id);
+    }
+  }
+  return charge_skill;
+}
+
+// sub_D04330 (PAD), sub_D044A0 (ACC) and siblings with bBase 0
+int32_t GetIncTemporaryStat(const character::CharacterData& character,
+                            const TemporaryStats& temporary, const Cts stat,
+                            const LevelField charge_field,
+                            const int32_t energy_charge) {
+  const int32_t value = temporary.GetValue(stat);
+  const int32_t job = Job(character);
+  if (job < kViperChargeJobFirst || job > kViperChargeJobLast) {
+    return value;
+  }
+  const LearnedSkill charge =
+      GetLearnedSkill(character, GetViperChargeSkill(character));
+  if (charge.entry == nullptr) {
+    return value;
+  }
+  if (charge.level > 0 && energy_charge != 0) {
+    const int32_t inc =
+        (ClientLevelData(*charge.entry, charge.level).*charge_field)();
+    return value >= inc ? 2 * value : value + inc;
+  }
+  if (charge.level <= 0) {
+    return value;
+  }
+  const int32_t inc = std::max(
+      value, (ClientLevelData(*charge.entry, charge.level).*charge_field)());
+  return inc != 0 ? inc / 2 + value : value;
+}
+
+struct BlessSkill {
+  const wz::SkillEntry* entry = nullptr;
+  int32_t level = 0;
+};
+
+// SecondaryStat::GetBlessSkill 0xD04EB0: the first bless set, at level n
+BlessSkill GetBlessSkill(const TemporaryStats& temporary) {
+  struct BlessStat {
+    Cts stat;
+    SkillId skill;
+  };
+  constexpr auto kBlessStats = std::to_array<BlessStat>({
+      {.stat = Cts::kBless, .skill = SkillId::kClericBless},
+      {.stat = Cts::kAdvancedBless, .skill = SkillId::kBishopAdvancedBlessing},
+      {.stat = Cts::kUsefulAdvancedBless,
+       .skill = SkillId::kNoviceDecentAdvancedBlessing},
+  });
+  for (const BlessStat& bless : kBlessStats) {
+    if (const int32_t level = temporary.GetValue(bless.stat); level != 0) {
+      return {.entry = wz::SkillInfo::Get().GetSkill(
+                  skill::SkillIdValue(bless.skill)),
+              .level = level};
+    }
+  }
+  return {};
+}
+
+// sub_D04F90 (PAD x), sub_D04FD0 (MAD y) and siblings
+int32_t GetBlessInc(const TemporaryStats& temporary, const LevelField field) {
+  const BlessSkill bless = GetBlessSkill(temporary);
+  if (bless.entry == nullptr) {
+    return 0;
+  }
+  return (ClientLevelData(*bless.entry, bless.level).*field)();
+}
+
+SkillId GetComboAbilitySkill(const int32_t job) {
+  return job == character::JobId(character::Job::kLegend)
+             ? kLegendComboSkill
+             : SkillId::kAranComboAbility;
+}
+
+// min(x, combo / 10) times per_step of a learned combo skill
+int32_t GetComboStepBonus(const character::CharacterData& character,
+                          const SkillId skill_id, const int32_t combo,
+                          const LevelField per_step) {
+  const LearnedSkill learned = FindLearnedSkill(character, skill_id);
+  if (learned.entry == nullptr || learned.level <= 0) {
+    return 0;
+  }
+  const wz::SkillLevelData data =
+      ClientLevelData(*learned.entry, learned.level);
+  return std::min(data.x(), combo / kComboStep) * (data.*per_step)();
+}
+
+bool IsShadowerLineJob(const int32_t job) {
+  return job >= kShadowerLineFirst && job <= kShadowerLineLast;
+}
+
+int16_t EquippedPosition(const item::BodyPart part, const bool cash) {
+  const auto value = static_cast<int16_t>(part);
+  return static_cast<int16_t>(
+      -(cash ? value + inventory::kCashEquipOffset : value));
+}
+
+const item::ItemSlot* GetEquippedItem(const character::CharacterData& character,
+                                      const item::BodyPart part,
+                                      const bool cash) {
+  return character.GetItem(inventory::InventoryType::kEquip,
+                           EquippedPosition(part, cash));
+}
+
+int32_t GetNormalItemId(const character::CharacterData& character,
+                        const item::BodyPart part) {
+  const item::ItemSlot* slot = GetEquippedItem(character, part, false);
+  return slot != nullptr ? item::Base(*slot).item_id : 0;
+}
+
+// GetPAD 0xD0C610: CharacterData +723 (the normal shield slot) as a shield
+bool IsShieldMasterySecondary(const character::CharacterData& character) {
+  const int32_t item_id = GetNormalItemId(character, item::BodyPart::kShield);
+  if (item_id == 0) {
+    return false;
+  }
+  const int32_t job = Job(character);
+  const int32_t group = item_id / kItemGroupDivisor;
+  return (IsShadowerLineJob(job) && group == kShadowerSecondaryGroup) ||
+         (IsPageLineJob(job) && group == kPageSecondaryGroup);
+}
+
+// sub_CDE500: the Shield Mastery x GetPDD and GetMDD add to their rate
+int32_t GetShieldMasteryDefenseRate(const character::CharacterData& character) {
+  const int32_t job = Job(character);
+  SkillId skill_id = SkillId::kThiefShieldMastery;
+  if (job / kLineDivisor == kKnightShieldLine && job >= kKnightShieldFirst) {
+    skill_id = SkillId::kKnightShieldMastery;
+  } else if (job / kLineDivisor != kThiefShieldLine ||
+             job < kThiefShieldFirst) {
+    return 0;
+  }
+  const LearnedSkill learned = FindLearnedSkill(character, skill_id);
+  if (learned.entry == nullptr || learned.level == 0) {
+    return 0;
+  }
+  return ClientLevelData(*learned.entry, learned.level).x();
+}
+
+// The skill a CTS reason names, read at level n (DisOrder, Thread, TrueSight)
+const wz::SkillEntry* GetReasonSkill(const TemporaryStats& temporary,
+                                     const Cts stat) {
+  return wz::SkillInfo::Get().GetSkill(temporary.GetReason(stat));
+}
+
+// GetPAD 0xD0C610 and GetMAD 0xD0D120: Thread's attack percent
+int32_t GetThreadAttackPercent(const int32_t reason,
+                               const wz::SkillLevelData& data) {
+  switch (static_cast<SkillId>(reason)) {
+    case SkillId::kCrusaderPanic:
+      return data.z();
+    case SkillId::kMercedes4SpikesRoyale:
+      return 0;
+    case SkillId::kDSlayer4DemonCry:
+      return data.v();
+    default:
+      return data.x();
+  }
+}
+
+// GetPDD 0xD0D7C0 and GetMDD 0xD0E360: Thread's defense percent
+int32_t GetThreadDefensePercent(const int32_t reason,
+                                const wz::SkillLevelData& data) {
+  switch (static_cast<SkillId>(reason)) {
+    case SkillId::kCrusaderPanic:
+      return 0;
+    case SkillId::kNightLordFrailtyCurse:
+      return data.z();
+    case SkillId::kMercedes4SpikesRoyale:
+      return data.x();
+    default:
+      return data.y();
+  }
+}
+
+// DisOrder, Thread and (defense only) TrueSight, then the PvP race effect
+int32_t ApplyDebuffSkills(const character::CharacterData& character,
+                          const TemporaryStats& temporary, int32_t value,
+                          const bool defense) {
+  if (temporary.GetValue(Cts::kDisOrder) != 0) {
+    if (const wz::SkillEntry* entry = GetReasonSkill(temporary, Cts::kDisOrder);
+        entry != nullptr) {
+      const wz::SkillLevelData data =
+          ClientLevelData(*entry, temporary.GetValue(Cts::kDisOrder));
+      value = ScaleUp(value, defense ? data.y() : data.x());
+    }
+  }
+  if (const int32_t level = temporary.GetValue(Cts::kThread); level != 0) {
+    if (const wz::SkillEntry* entry = GetReasonSkill(temporary, Cts::kThread);
+        entry != nullptr) {
+      const wz::SkillLevelData data = ClientLevelData(*entry, level);
+      const int32_t reason = temporary.GetReason(Cts::kThread);
+      value = ScaleUp(value, defense ? GetThreadDefensePercent(reason, data)
+                                     : GetThreadAttackPercent(reason, data));
+    }
+  }
+  if (defense) {
+    if (const int32_t level = temporary.GetValue(Cts::kTrueSight); level != 0) {
+      if (const wz::SkillEntry* entry =
+              GetReasonSkill(temporary, Cts::kTrueSight);
+          entry != nullptr) {
+        value = ScaleUp(value, ClientLevelData(*entry, level).x());
+      }
+    }
+  }
+  const int32_t job = Job(character);
+  if (temporary.GetValue(Cts::kPvPRaceEffect) != 0 && job / kRaceDivisor == 0) {
+    const LearnedSkill race = GetLearnedSkill(
+        character, skill::GetNoviceSkillRoot(job) * skill::kSkillsPerRoot +
+                       kPvpRaceEffectSkill);
+    if (race.entry != nullptr && race.level != 0) {
+      const wz::SkillLevelData data = ClientLevelData(*race.entry, race.level);
+      value = ScaleUp(value, defense ? data.y() : data.x());
+    }
+  }
+  return value;
+}
+
+int32_t ClampAttack(const int32_t value) {
+  return std::clamp(value, 0, kMaxPadMad);
+}
+
+int32_t ClampDefense(const character::CharacterData& character,
+                     const int32_t value) {
+  return std::clamp(
+      value, 0,
+      IsPageLineJob(Job(character)) ? kMaxDefensePageLine : kMaxDefenseDefault);
+}
+
+int32_t GetBulletPad(const int32_t item_id) {
+  const wz::ItemTemplate* bullet = wz::ItemInfo::Get().GetItem(item_id);
+  return bullet != nullptr ? bullet->inc_pad() : 0;
+}
+
+// sub_C6C400
+int32_t GetJettBulletItem(const int32_t job) {
+  for (const JettBullet& bullet : kJettBullets) {
+    if (bullet.job == job) {
+      return bullet.item_id;
+    }
+  }
+  return 0;
+}
+
+}  // namespace
+
+int32_t SecondaryStat::GetPad(const character::CharacterData& character,
+                              const TemporaryStats& temporary,
+                              const int32_t bullet_item_id,
+                              const int32_t psd_pad_x, const int32_t psd_pad_r,
+                              const int32_t psd_lv2pad, const int32_t inc_pad,
+                              const bool shield) const {
+  int32_t spirit_link = 0;
+  if (temporary.GetValue(Cts::kSpiritLink) > 0) {
+    const int32_t reason = temporary.GetReason(Cts::kSpiritLink);
+    const LearnedSkill link = GetLearnedSkill(character, reason);
+    if (link.level > 0 && link.entry != nullptr) {
+      const wz::SkillLevelData data = ClientLevelData(*link.entry, link.level);
+      spirit_link = reason == skill::SkillIdValue(kSpiritLinkWSkill)
+                        ? data.w()
+                        : data.pad();
+    }
+  }
+  const int32_t indie = temporary.GetValue(Cts::kPyramidBonusDamageBuff) +
+                        temporary.GetValue(Cts::kIndiePAD);
+  int32_t value =
+      temporary.GetExtra(Cts::kElementalCharge, 1) +
+      GetBlessInc(temporary, &wz::SkillLevelData::x) + pad_ +
+      GetIncTemporaryStat(character, temporary, Cts::kPAD,
+                          &wz::SkillLevelData::pad, viper_energy_charge_) +
+      GetIncTemporaryStat(character, temporary, Cts::kEPAD,
+                          &wz::SkillLevelData::epad, viper_energy_charge_) +
+      indie + spirit_link + psd_pad_x + inc_pad;
+  if (bullet_item_id != 0) {
+    value += GetBulletPad(bullet_item_id);
+  }
+  const int32_t job = Job(character);
+  if (IsJettJob(job)) {
+    value += GetBulletPad(GetJettBulletItem(job));
+  }
+  if (shield || IsShieldMasterySecondary(character)) {
+    const bool shadower = IsShadowerLineJob(job);
+    if (shadower || IsPageLineJob(job)) {
+      const LearnedSkill mastery =
+          FindLearnedSkill(character, shadower ? SkillId::kThiefShieldMastery
+                                               : SkillId::kKnightShieldMastery);
+      if (mastery.entry != nullptr && mastery.level > 0) {
+        value += ClientLevelData(*mastery.entry, mastery.level).y();
+      }
+    }
+  }
+  if (temporary.GetValue(Cts::kBlessEnsenble) > 0 &&
+      temporary.GetReason(Cts::kBlessEnsenble) ==
+          skill::SkillIdValue(SkillId::kRangerRecklessHuntBow)) {
+    const LearnedSkill hunt =
+        FindLearnedSkill(character, SkillId::kRangerRecklessHuntBow);
+    if (hunt.entry != nullptr && hunt.level > 0) {
+      value += ClientLevelData(*hunt.entry, hunt.level).pad_x();
+    }
+  }
+  if (const int32_t combo = temporary.GetValue(Cts::kComboAbilityBuff);
+      combo != 0) {
+    value += GetComboStepBonus(character, GetComboAbilitySkill(job), combo,
+                               &wz::SkillLevelData::y);
+    value += GetComboStepBonus(character, SkillId::kAran3AdvancedComboAbility,
+                               combo, &wz::SkillLevelData::z);
+  }
+  if (temporary.GetReason(Cts::kShadowServant) != 0) {
+    value += std::min(temporary.GetExtra(Cts::kShadowServant, 0),
+                      temporary.GetValue(Cts::kShadowServant)) *
+             temporary.GetExtra(Cts::kShadowServant, 1);
+  }
+  const int32_t max_level = temporary.GetValue(Cts::kMaxLevelBuff);
+  const int32_t beast = temporary.GetValue(Cts::kBeastFormDamageUp);
+  const int32_t howling = temporary.GetValue(Cts::kHowlingAttackDamage);
+  const int32_t carnival = temporary.GetValue(Cts::kCarnivalAttack);
+  const int32_t soul = temporary.GetValue(Cts::kSoulSkillDamageUp);
+  int64_t rate = 0;
+  if (max_level > 0 || beast > 0 || howling > 0 || carnival > 0 || soul > 0) {
+    rate = int64_t{max_level} + beast + howling + carnival + soul;
+  }
+  if (const int32_t bat = temporary.GetValue(Cts::kNightWalkerBat); bat > 0) {
+    rate += bat;
+  }
+  rate +=
+      int64_t{psd_pad_r} + item_pad_r_ + temporary.GetValue(Cts::kIndiePADR);
+  if (rate > 0) {
+    value = AddRate(value, rate);
+  }
+  value = ApplyDebuffSkills(character, temporary, value, false);
+  if (psd_lv2pad > 0) {
+    value += character.character_stat().level / psd_lv2pad;
+  }
+  return ClampAttack(value);
+}
+
+int32_t SecondaryStat::GetMad(const character::CharacterData& character,
+                              const TemporaryStats& temporary,
+                              const int32_t psd_mad_x, const int32_t psd_mad_r,
+                              const int32_t psd_lv2mad,
+                              const int32_t dragon_fury) const {
+  int32_t value =
+      GetBlessInc(temporary, &wz::SkillLevelData::y) + mad_ +
+      temporary.GetValue(Cts::kMAD) +
+      GetIncTemporaryStat(character, temporary, Cts::kEMAD,
+                          &wz::SkillLevelData::emad, viper_energy_charge_) +
+      temporary.GetValue(Cts::kPyramidBonusDamageBuff) +
+      temporary.GetValue(Cts::kIndieMAD) + psd_mad_x;
+  if (const int32_t stacks = temporary.GetValue(Cts::kBlessOfDarkness);
+      stacks > 0) {
+    const LearnedSkill darkness =
+        FindLearnedSkill(character, SkillId::kLuminous2BlackBlessing);
+    if (darkness.level > 0 && darkness.entry != nullptr) {
+      const int32_t y = ClientLevelData(*darkness.entry, darkness.level).y();
+      if (stacks == kBlessOfDarknessOneStack) {
+        value += kBlessOfDarknessOnePercent * y / kPercent;
+      } else if (stacks == kBlessOfDarknessTwoStacks) {
+        value += kBlessOfDarknessTwoPercent * y / kPercent;
+      } else if (stacks == kBlessOfDarknessThreeStacks) {
+        value += y;
+      }
+    }
+  }
+  const int32_t max_level = temporary.GetValue(Cts::kMaxLevelBuff);
+  const int32_t howling = temporary.GetValue(Cts::kHowlingAttackDamage);
+  const int32_t carnival = temporary.GetValue(Cts::kCarnivalAttack);
+  const int32_t soul = temporary.GetValue(Cts::kSoulSkillDamageUp);
+  const int32_t yoyo = temporary.GetValue(Cts::kPinkbeanYoYoStack);
+  int64_t rate = 0;
+  if (max_level > 0 || dragon_fury > 0 || howling > 0 || carnival > 0 ||
+      soul > 0 || yoyo > 0) {
+    rate = int64_t{max_level} + dragon_fury + howling + carnival + soul + yoyo;
+  }
+  rate +=
+      int64_t{psd_mad_r} + item_mad_r_ + temporary.GetValue(Cts::kIndieMADR);
+  if (rate > 0) {
+    value = AddRate(value, rate);
+  }
+  value = ApplyDebuffSkills(character, temporary, value, false);
+  if (psd_lv2mad > 0) {
+    value += character.character_stat().level / psd_lv2mad;
+  }
+  return ClampAttack(value);
+}
+
+int32_t SecondaryStat::GetPdd(const int32_t base_pdd,
+                              const character::CharacterData& character,
+                              const TemporaryStats& temporary,
+                              const int32_t psd_pdd_r, const int32_t psd_pdd_x,
+                              const bool shield, const int32_t reincarnation,
+                              const int32_t mdd_to_pdd) const {
+  const int32_t job = Job(character);
+  int32_t value =
+      temporary.GetValue(Cts::kEPDD) +
+      GetIncTemporaryStat(character, temporary, Cts::kPDD,
+                          &wz::SkillLevelData::pdd, viper_energy_charge_) +
+      temporary.GetValue(Cts::kIndiePDD) +
+      GetBlessInc(temporary, &wz::SkillLevelData::z) + pdd_ + base_pdd +
+      psd_pdd_x;
+  if (const int32_t combo = temporary.GetValue(Cts::kComboAbilityBuff);
+      combo != 0) {
+    value += GetComboStepBonus(character, GetComboAbilitySkill(job), combo,
+                               &wz::SkillLevelData::z);
+  }
+  const int32_t mastery = shield || IsShieldMasterySecondary(character)
+                              ? GetShieldMasteryDefenseRate(character)
+                              : 0;
+  int32_t spirit_link = 0;
+  if (temporary.GetValue(Cts::kSpiritLink) > 0) {
+    const int32_t reason = temporary.GetReason(Cts::kSpiritLink);
+    if (reason != skill::SkillIdValue(kSpiritLinkWSkill) &&
+        reason != kUnknownJettSkill5720010) {
+      const LearnedSkill link = GetLearnedSkill(character, reason);
+      if (link.entry != nullptr) {
+        spirit_link = ClientLevelData(*link.entry, link.level).y();
+      }
+    }
+  }
+  const int32_t carnival_value = temporary.GetValue(Cts::kCarnivalDefence);
+  const int32_t carnival =
+      carnival_value != 0 ? carnival_value / kCarnivalDefenceDivisor - kPercent
+                          : 0;
+  const int64_t rate = int64_t{mastery} + spirit_link + carnival + item_pdd_r_ +
+                       temporary.GetValue(Cts::kDDR) +
+                       temporary.GetValue(Cts::kIndiePDDR) + psd_pdd_r +
+                       reincarnation;
+  if (rate != 0) {
+    value = AddRate(value, rate);
+  }
+  value = ApplyDebuffSkills(character, temporary, value, true);
+  if (const int32_t cut = temporary.GetExtra(Cts::kBlessEnsenble, 0);
+      cut != 0 && temporary.GetReason(Cts::kBlessEnsenble) ==
+                      skill::SkillIdValue(SkillId::kRangerRecklessHuntBow)) {
+    value = ScaleDown(value, cut);
+  }
+  value += mdd_to_pdd;
+  if (temporary.GetValue(Cts::kHalfstatByDebuff) != 0) {
+    value /= 2;
+  }
+  return ClampDefense(character, value);
+}
+
+int32_t SecondaryStat::GetBasicPdd(const int32_t base_pdd,
+                                   const character::CharacterData& character,
+                                   const TemporaryStats& temporary,
+                                   const int32_t psd_pdd_r,
+                                   const int32_t psd_pdd_x) const {
+  int32_t value =
+      GetIncTemporaryStat(character, temporary, Cts::kPDD,
+                          &wz::SkillLevelData::pdd, viper_energy_charge_) +
+      temporary.GetValue(Cts::kIndiePDD) +
+      GetBlessInc(temporary, &wz::SkillLevelData::z) +
+      temporary.GetValue(Cts::kEPDD) + pdd_ + base_pdd + psd_pdd_x;
+  if (const int32_t combo = temporary.GetValue(Cts::kComboAbilityBuff);
+      combo != 0) {
+    value += GetComboStepBonus(character, GetComboAbilitySkill(Job(character)),
+                               combo, &wz::SkillLevelData::z);
+  }
+  const int32_t rated =
+      psd_pdd_x +
+      static_cast<int32_t>(int64_t{value} * (int64_t{psd_pdd_r} + item_pdd_r_) /
+                           kPercent);
+  return ClampDefense(character, base_pdd + rated + pdd_);
+}
+
+int32_t SecondaryStat::GetMdd(const int32_t base_mdd,
+                              const character::CharacterData& character,
+                              const TemporaryStats& temporary,
+                              const int32_t psd_mdd_r, const int32_t psd_mdd_x,
+                              const bool shield,
+                              const int32_t pdd_to_mdd) const {
+  const int32_t job = Job(character);
+  int32_t value =
+      temporary.GetValue(Cts::kEMDD) +
+      GetIncTemporaryStat(character, temporary, Cts::kMDD,
+                          &wz::SkillLevelData::mdd, viper_energy_charge_) +
+      temporary.GetValue(Cts::kIndieMDD) +
+      GetBlessInc(temporary, &wz::SkillLevelData::u) + mdd_ + base_mdd +
+      psd_mdd_x;
+  if (const int32_t combo = temporary.GetValue(Cts::kComboAbilityBuff);
+      combo != 0) {
+    value += GetComboStepBonus(character, GetComboAbilitySkill(job), combo,
+                               &wz::SkillLevelData::z);
+  }
+  const int32_t mastery = shield || IsShieldMasterySecondary(character)
+                              ? GetShieldMasteryDefenseRate(character)
+                              : 0;
+  int32_t spirit_link = 0;
+  if (temporary.GetValue(Cts::kSpiritLink) > 0) {
+    const int32_t reason = temporary.GetReason(Cts::kSpiritLink);
+    if (reason != skill::SkillIdValue(kSpiritLinkWSkill) &&
+        reason != kUnknownJettSkill5720010) {
+      const LearnedSkill link = GetLearnedSkill(character, reason);
+      if (link.entry != nullptr) {
+        spirit_link = ClientLevelData(*link.entry, link.level).z();
+      }
+    }
+  }
+  const int32_t carnival_value = temporary.GetValue(Cts::kCarnivalDefence);
+  const int32_t carnival =
+      carnival_value != 0 ? carnival_value % kCarnivalDefenceDivisor - kPercent
+                          : 0;
+  const int64_t rate = int64_t{mastery} + spirit_link + carnival + item_mdd_r_ +
+                       temporary.GetValue(Cts::kDDR) +
+                       temporary.GetValue(Cts::kIndieMDDR) + psd_mdd_r;
+  if (rate != 0) {
+    value = AddRate(value, rate);
+  }
+  value = ApplyDebuffSkills(character, temporary, value, true);
+  if (const int32_t cut = temporary.GetExtra(Cts::kBlessEnsenble, 0);
+      cut != 0 && temporary.GetReason(Cts::kBlessEnsenble) ==
+                      skill::SkillIdValue(SkillId::kRangerRecklessHuntBow)) {
+    value = ScaleDown(value, cut);
+  }
+  value += pdd_to_mdd;
+  if (temporary.GetValue(Cts::kHalfstatByDebuff) != 0) {
+    value /= 2;
+  }
+  return ClampDefense(character, value);
+}
+
+int32_t SecondaryStat::GetBasicMdd(const int32_t base_mdd,
+                                   const character::CharacterData& character,
+                                   const TemporaryStats& temporary,
+                                   const int32_t psd_mdd_r,
+                                   const int32_t psd_mdd_x) const {
+  int32_t value =
+      GetIncTemporaryStat(character, temporary, Cts::kMDD,
+                          &wz::SkillLevelData::mdd, viper_energy_charge_) +
+      temporary.GetValue(Cts::kIndieMDD) +
+      GetBlessInc(temporary, &wz::SkillLevelData::u) +
+      temporary.GetValue(Cts::kEMDD) + mdd_ + base_mdd + psd_mdd_x;
+  if (const int32_t combo = temporary.GetValue(Cts::kComboAbilityBuff);
+      combo != 0) {
+    value += GetComboStepBonus(character, GetComboAbilitySkill(Job(character)),
+                               combo, &wz::SkillLevelData::z);
+  }
+  const int32_t rated =
+      psd_mdd_x +
+      static_cast<int32_t>(int64_t{value} * (int64_t{psd_mdd_r} + item_mdd_r_) /
+                           kPercent);
+  return ClampDefense(character, base_mdd + rated + mdd_);
+}
+
+int32_t SecondaryStat::GetAcc(const character::CharacterData& character,
+                              const TemporaryStats& temporary,
+                              const int32_t psd_acc_r, const int32_t psd_acc_x,
+                              const int32_t base_acc) const {
+  int32_t value = base_acc + psd_acc_x + acc_ +
+                  GetIncAcc(character, temporary) +
+                  temporary.GetValue(Cts::kIndieACC) + GetBlessAcc(temporary);
+  if (const int64_t rate = int64_t{psd_acc_r} + item_acc_r_; rate > 0) {
+    value = AddRate(value, rate);
+  }
+  return std::clamp(value, 0, kMaxAccEva);
+}
+
+int32_t SecondaryStat::GetEva(const character::CharacterData& character,
+                              const TemporaryStats& temporary,
+                              const int32_t psd_eva_r, const int32_t psd_eva_x,
+                              const int32_t base_eva) const {
+  int32_t value = base_eva + psd_eva_x + eva_ +
+                  GetIncEva(character, temporary) +
+                  temporary.GetValue(Cts::kIndieEVA) + GetBlessEva(temporary);
+  if (const int64_t rate = int64_t{psd_eva_r} + item_eva_r_ +
+                           temporary.GetValue(Cts::kEVAR) +
+                           temporary.GetValue(Cts::kIndieEVAR);
+      rate > 0) {
+    value = AddRate(value, rate);
+  }
+  if (const int32_t cut = temporary.GetExtra(Cts::kBlessEnsenble, 0);
+      cut != 0 &&
+      temporary.GetReason(Cts::kBlessEnsenble) ==
+          skill::SkillIdValue(SkillId::kSniperRecklessHuntCrossbow)) {
+    value = ScaleDown(value, cut);
+  }
+  return std::clamp(value, 0, kMaxAccEva);
+}
+
+int32_t SecondaryStat::GetIncSpeed(const character::CharacterData& character,
+                                   const TemporaryStats& temporary) const {
+  return GetIncTemporaryStat(character, temporary, Cts::kSpeed,
+                             &wz::SkillLevelData::speed, viper_energy_charge_);
+}
+
+int32_t SecondaryStat::GetIncAcc(const character::CharacterData& character,
+                                 const TemporaryStats& temporary) const {
+  return GetIncTemporaryStat(character, temporary, Cts::kACC,
+                             &wz::SkillLevelData::acc, viper_energy_charge_);
+}
+
+int32_t SecondaryStat::GetIncEva(const character::CharacterData& character,
+                                 const TemporaryStats& temporary) const {
+  return GetIncTemporaryStat(character, temporary, Cts::kEVA,
+                             &wz::SkillLevelData::eva, viper_energy_charge_);
+}
+
+int32_t GetBlessAcc(const TemporaryStats& temporary) {
+  return GetBlessInc(temporary, &wz::SkillLevelData::v);
+}
+
+int32_t GetBlessEva(const TemporaryStats& temporary) {
+  return GetBlessInc(temporary, &wz::SkillLevelData::w);
+}
+
+int32_t SecondaryStat::GetSpeed(const character::CharacterData& character,
+                                const TemporaryStats& temporary,
+                                const int32_t psd_speed) const {
+  int32_t combo_speed = 0;
+  if (const int32_t combo = temporary.GetValue(Cts::kComboAbilityBuff);
+      combo != 0) {
+    combo_speed =
+        GetComboStepBonus(character, GetComboAbilitySkill(Job(character)),
+                          combo, &wz::SkillLevelData::w);
+  }
+  int32_t spirit_link = 0;
+  if ((temporary.GetValue(Cts::kSpiritLink) & kSpiritLinkSpeedBit) != 0) {
+    const LearnedSkill link =
+        GetLearnedSkill(character, temporary.GetReason(Cts::kSpiritLink));
+    if (link.entry != nullptr) {
+      spirit_link = ClientLevelData(*link.entry, link.level).u();
+    }
+  }
+  // The Dash_Speed two-state stat is not supported, so it reads 0
+  const int32_t inc = GetIncSpeed(character, temporary);
+  const int32_t speed_buff = inc < 0 ? inc : std::max(0, inc);
+  return spirit_link + speed_ + speed_buff +
+         temporary.GetValue(Cts::kIndieSpeed) + combo_speed + psd_speed;
+}
+
+int32_t SecondaryStat::GetJump(const TemporaryStats& temporary,
+                               const int32_t psd_jump) const {
+  // The Dash_Jump two-state stat is not supported, so it reads 0
+  const int32_t jump_buff = std::max(0, temporary.GetValue(Cts::kJump));
+  return jump_ + jump_buff + temporary.GetValue(Cts::kIndieJump) + psd_jump;
+}
+
+int32_t SecondaryStat::GetDecreasedSpeed(const TemporaryStats& temporary,
+                                         const int32_t speed) {
+  const int32_t slow = temporary.GetValue(Cts::kSlow);
+  int32_t value = speed;
+  if (slow > 0) {
+    value = slow;
+  } else if (slow < 0) {
+    value = speed + slow;
+  }
+  for (const Cts stat : {Cts::kFrozen, Cts::kFrozen2, Cts::kWeb}) {
+    const int32_t percent = temporary.GetValue(stat);
+    if (percent > 0) {
+      value += static_cast<int32_t>(static_cast<double>(value * percent) /
+                                    kSlowDivisor);
+    } else if (percent < 0) {
+      value += static_cast<int32_t>(static_cast<double>(value * percent) /
+                                    kPercentDouble);
+    }
+  }
+  // IsSSFShootingVehicle 0xD07490 needs RideVehicle, a two-state stat
+  if (const int32_t moving = temporary.GetValue(Cts::kKeyDownMoving);
+      moving > 0) {
+    return moving;
+  }
+  return value;
+}
+
+namespace {
+
+// BasicStat::GetAccUpByInsight 0xD053C0 and GetEvaUpByInsight 0xD05420
+constexpr auto kAccEvaUpByInsight = std::to_array<int32_t>(
+    {0,   10,  15,  25,  40,  60,  85,  115, 150, 190, 235,
+     285, 340, 400, 465, 535, 610, 690, 775, 865, 960});
+// BasicStat::GetDefUpByWill 0xD055B0 (dword_1B0A618)
+constexpr auto kDefUpByWill =
+    std::to_array<int32_t>({0,  5,  10, 15, 20, 25, 30, 35, 40, 45, 50,
+                            55, 60, 65, 70, 75, 80, 85, 90, 95, 100});
+// The trait level the tables stop at, and their step
+constexpr int32_t kMaxTraitLevel = 100;
+constexpr int32_t kTraitStep = 5;
+
+int32_t TraitTable(const std::array<int32_t, 21>& table, const int32_t level) {
+  if (level < 0 || level > kMaxTraitLevel) {
+    return 0;
+  }
+  return table[static_cast<size_t>(level / kTraitStep)];
+}
+
+// The CalcBase* weights (dbl_1B0AF58 0.4, dbl_1ADB048 1.5, ...)
+constexpr double kDefenseMainWeight = 1.5;
+constexpr double kDefenseSubWeight = 0.4;
+constexpr double kAccMainWeight = 1.6;
+constexpr double kAccLukWeight = 0.8;
+constexpr double kAccSubWeight = 0.4;
+constexpr double kEvaLukWeight = 1.4;
+constexpr double kEvaMainWeight = 0.6;
+constexpr double kEvaSubWeight = 0.2;
+
+}  // namespace
+
+int32_t GetAccUpByInsight(const BasicStat& basic) {
+  return TraitTable(kAccEvaUpByInsight, basic.insight);
+}
+
+int32_t GetEvaUpByInsight(const BasicStat& basic) {
+  return TraitTable(kAccEvaUpByInsight, basic.insight);
+}
+
+int32_t GetDefUpByWill(const BasicStat& basic) {
+  return TraitTable(kDefUpByWill, basic.will);
+}
+
+int32_t CalcBasePdd(const BasicStat& basic) {
+  return static_cast<int32_t>(static_cast<double>(GetDefUpByWill(basic)) +
+                              basic.dex * kDefenseSubWeight +
+                              basic.str * kDefenseMainWeight +
+                              kDefenseSubWeight * basic.luk);
+}
+
+int32_t CalcBaseMdd(const BasicStat& basic) {
+  return static_cast<int32_t>(static_cast<double>(GetDefUpByWill(basic)) +
+                              basic.luk * kDefenseSubWeight +
+                              basic.int_ * kDefenseMainWeight +
+                              kDefenseSubWeight * basic.dex);
+}
+
+int32_t CalcBasePacc(const BasicStat& basic) {
+  return static_cast<int32_t>(static_cast<double>(GetAccUpByInsight(basic)) +
+                              basic.luk * kAccLukWeight +
+                              basic.dex * kAccMainWeight +
+                              basic.str * kAccSubWeight);
+}
+
+int32_t CalcBaseMacc(const BasicStat& basic) {
+  return static_cast<int32_t>(static_cast<double>(GetAccUpByInsight(basic)) +
+                              basic.luk * kAccLukWeight +
+                              basic.int_ * kAccMainWeight +
+                              basic.dex * kAccSubWeight);
+}
+
+int32_t CalcBasePeva(const BasicStat& basic) {
+  return static_cast<int32_t>(static_cast<double>(GetEvaUpByInsight(basic)) +
+                              basic.luk * kEvaLukWeight +
+                              basic.dex * kEvaMainWeight +
+                              basic.str * kEvaSubWeight);
+}
+
+int32_t CalcBaseMeva(const BasicStat& basic) {
+  return static_cast<int32_t>(static_cast<double>(GetEvaUpByInsight(basic)) +
+                              basic.luk * kEvaLukWeight +
+                              basic.int_ * kEvaMainWeight +
+                              basic.dex * kEvaSubWeight);
+}
+
+namespace {
+
+// CUserLocal+2016, the weapon attack speed with no weapon (inferred)
+constexpr int32_t kNoWeaponAttackSpeed = 6;
+// CAvatar::IsShiedEquiped 0xD43A10 tests the visible item id / 10000
+constexpr int32_t kEquipCategoryDivisor = 10'000;
+
+// get_attack_speed_degree 0xCDEBB0: these skills ignore booster and frozen
+constexpr auto kNoBoosterSkills = std::to_array<SkillId>({
+    SkillId::kRangerHookshot,
+    SkillId::kSniperHookshot,
+    SkillId::kDual1TornadoSpin,
+    SkillId::kDual2SlashStorm,
+    SkillId::kDual3FlyingAssaulter,
+    SkillId::kDual4BloodyStorm,
+    SkillId::kDual5FinalCut,
+    SkillId::kUnknownJett2Skill1012,
+    SkillId::kUnknownJett3Skill23,
+    SkillId::kUnknownJett3Skill24,
+    SkillId::kUnknownJett3Skill25,
+    SkillId::kUnknownJett3Skill26,
+    SkillId::kWindBreakerWindWalk,
+    SkillId::kStriker3Thunder,
+    SkillId::kMercedes2RisingRush,
+    SkillId::kMercedes3GustDive,
+    SkillId::kPhantom3RapierWit1006,
+    SkillId::kDAvenger2ExceedDemonStrike1000,
+    SkillId::kDAvenger2ExceedDemonStrike1007,
+    SkillId::kDAvenger2ExceedDemonStrike1008,
+    SkillId::kDAvenger2ExceedDemonStrike1009,
+    SkillId::kDAvenger2ExceedDemonStrike1010,
+    SkillId::kResHybrid3DiagonalChase,
+    SkillId::kHayato2Dankuusen,
+    SkillId::kUnknownHayato2Skill1010,
+    SkillId::kHayato3WhirlwindCut,
+    SkillId::kUnknownHayato3Skill1013,
+    SkillId::kHayato4HitokiriStrike,
+    SkillId::kHayato4FalconDive,
+    SkillId::kKanna2ShikigamiCharm,
+    SkillId::kMichael2RadiantDriver,
+    SkillId::kKaiser4DragonBarrage,
+    SkillId::kKaiser4DragonBarrageTransfiguration,
+    SkillId::kABurster2PinkPummel,
+    SkillId::kCommonAdvanceOfMagnus,
+    SkillId::kCommon2WhirlwindCut,
+    SkillId::kUnknownCommon2Skill1034,
+    SkillId::kCommon2HitokiriStrike,
+    SkillId::kCommon2FalconDive,
+    SkillId::kZeroJrBurstStep,
+    SkillId::kZero2FlashAssault,
+    SkillId::kZero3GrandRollingCross,
+    SkillId::kZero3RollingAssault,
+    SkillId::kZero3AdvancedRollingAssault,
+    SkillId::kZero3RollingCross,
+});
+// get_attack_speed_degree 0xCDEBB0: these take Leopard Reflexes' speed
+constexpr auto kLeopardReflexesSkills = std::to_array<SkillId>({
+    SkillId::kBeastTamer2LeopardPaw,
+    SkillId::kUnknownBeastTamer2Skill1,
+    SkillId::kBeastTamer2LeopardPounce,
+    SkillId::kBeastTamer2LeopardRoar,
+    SkillId::kBeastTamer2MachoIncarnate,
+    SkillId::kBeastTamer2AdvancedThunderDash,
+    SkillId::kBeastTamer2MachoDance,
+    SkillId::kBeastTamer2MachoSlam,
+    SkillId::kBeastTamer2ThunderDash,
+});
+// get_attack_speed_degree 0xCDEBB0: a fixed degree for this skill
+constexpr SkillId kFixedDegreeSkill = SkillId::kZeroJrShadowRain;
+constexpr int32_t kFixedAttackSpeedDegree = 6;
+// get_attack_speed_degree 0xCDEBB0: Double Stab is 2 degrees faster
+constexpr SkillId kFastStabSkill = SkillId::kRogueDoubleStab;
+constexpr int32_t kFastStabDegrees = 2;
+// get_attack_speed_degree 0xCDEBB0: degree 0 for these four skills
+constexpr SkillId kZeroDegreeSkillFirst = SkillId::kUnknownCommonSkill1389;
+constexpr SkillId kZeroDegreeSkillLast = SkillId::kUnknownCommonSkill1392;
+// get_attack_speed_degree 0xCDEBB0: the degree range, and a plain attack's 2
+constexpr int32_t kSlowestAttackSpeed = 10;
+constexpr int32_t kFastestAttackSpeed = 2;
+constexpr int32_t kPlainAttackDegrees = 2;
+
+bool ContainsSkill(const std::span<const SkillId> skills,
+                   const int32_t skill_id) {
+  return std::ranges::any_of(skills, [skill_id](const SkillId skill) {
+    return skill::SkillIdValue(skill) == skill_id;
+  });
+}
+
+const item::ItemSlotEquip* GetEquip(const character::CharacterData& character,
+                                    const item::BodyPart part,
+                                    const bool cash) {
+  const item::ItemSlot* slot = GetEquippedItem(character, part, cash);
+  return slot != nullptr ? std::get_if<item::ItemSlotEquip>(slot) : nullptr;
+}
+
+// CVecCtrlUser::CalcPhysicsElements 0x1610FB0 on foot (case 0, no PvP)
+constexpr int32_t kMinSpeed = 70;
+constexpr int32_t kMinSpeedSlowField = 30;
+constexpr int32_t kMaxSpeed = 140;
+constexpr int32_t kMinJump = 80;
+constexpr int32_t kMaxJump = 123;
+// CalcPhysicsElements 0x1610FB0: fields 350060000 to 350069999 go to 30
+constexpr int32_t kSlowFieldGroup = 35'006;
+constexpr int32_t kFieldGroupDivisor = 10'000;
+// CalcPhysicsElements adds 20 to the speed, the window takes it off
+constexpr int32_t kPhysicsSpeedOffset = 20;
+
+int32_t MinSpeed(const int32_t field_id) {
+  return field_id / kFieldGroupDivisor == kSlowFieldGroup ? kMinSpeedSlowField
+                                                          : kMinSpeed;
+}
+
+// The stat window's reincarnation PDD rate, no source is tracked yet
+constexpr int32_t kNoReincarnation = 0;
+// GetMAD's Dragon Fury rate (CWvsContext[7191]), not tracked yet
+constexpr int32_t kNoDragonFury = 0;
+// What GetCurStatADMax 0x17013A0 passes when no bullet is chosen
+constexpr int32_t kNoBullet = 0;
+// CUserLocal::GetAttackActionSpeed 0x1530F50: a plain attack has no skill
+constexpr int32_t kNoSkill = 0;
+// CUserLocal::GetAttackActionSpeed 0x1530F50 ignores Frozen in PvP fields
+constexpr int32_t kFieldTypePvpAttackSpeed = kFieldTypePvp;
+
+}  // namespace
+
+bool IsShieldEquipped(const character::CharacterData& character) {
+  const item::ItemSlotEquip* equip =
+      GetEquip(character, item::BodyPart::kShield, true);
+  if (equip == nullptr) {
+    equip = GetEquip(character, item::BodyPart::kShield, false);
+  }
+  return equip != nullptr &&
+         equip->LookItemId() / kEquipCategoryDivisor ==
+             static_cast<int32_t>(item::EquipCategory::kShield);
+}
+
+int32_t GetWeaponAttackSpeed(const character::CharacterData& character) {
+  const item::ItemSlot* weapon =
+      GetEquippedItem(character, item::BodyPart::kWeapon, false);
+  if (weapon == nullptr) {
+    return kNoWeaponAttackSpeed;
+  }
+  const wz::ItemTemplate* item =
+      wz::ItemInfo::Get().GetItem(item::Base(*weapon).item_id);
+  if (item == nullptr ||
+      !item->info_ints().Has(wz::ItemInfoInt::kAttackSpeed)) {
+    return kNoWeaponAttackSpeed;
+  }
+  return item->attack_speed();
+}
+
+int32_t GetAttackSpeedDegree(const character::CharacterData& character,
+                             const int32_t psd_action_speed,
+                             const int32_t weapon_attack_speed,
+                             const int32_t skill_id, int32_t booster,
+                             int32_t party_booster, const int32_t aura_booster,
+                             int32_t frozen, const int32_t indie_booster) {
+  if (skill_id == skill::SkillIdValue(kFixedDegreeSkill)) {
+    return kFixedAttackSpeedDegree;
+  }
+  int32_t weapon = weapon_attack_speed;
+  if (ContainsSkill(kNoBoosterSkills, skill_id)) {
+    booster = 0;
+    party_booster = 0;
+    frozen = 0;
+  } else if (ContainsSkill(kLeopardReflexesSkills, skill_id)) {
+    party_booster = 0;
+    frozen = 0;
+    const LearnedSkill reflexes =
+        FindLearnedSkill(character, SkillId::kBeastTamer2LeopardReflexes);
+    booster = reflexes.level > 0 && reflexes.entry != nullptr
+                  ? ClientLevelData(*reflexes.entry, reflexes.level).speed()
+                  : 0;
+  }
+  if (skill_id == skill::SkillIdValue(kFastStabSkill)) {
+    weapon -= kFastStabDegrees;
+  } else if (skill_id >= skill::SkillIdValue(kZeroDegreeSkillFirst) &&
+             skill_id <= skill::SkillIdValue(kZeroDegreeSkillLast)) {
+    return 0;
+  }
+  int32_t degree = indie_booster + aura_booster + party_booster + booster +
+                   weapon + psd_action_speed;
+  if (frozen != 0 && degree < kSlowestAttackSpeed) {
+    degree += static_cast<int32_t>(
+        static_cast<double>(frozen * (kSlowestAttackSpeed - degree)) /
+        kPercentDouble);
+  }
+  if (skill_id == 0) {
+    degree -= kPlainAttackDegrees;
+  }
+  if (indie_booster == 0) {
+    return degree <= kFastestAttackSpeed
+               ? kFastestAttackSpeed
+               : std::min(degree, kSlowestAttackSpeed);
+  }
+  return degree > 0 ? std::min(degree, kSlowestAttackSpeed) : 0;
+}
+
+int32_t GetAttackActionSpeed(const character::CharacterData& character,
+                             const TemporaryStats& temporary,
+                             const int32_t psd_action_speed,
+                             const int32_t weapon_attack_speed,
+                             const int32_t skill_id, const int32_t field_type) {
+  const int32_t frozen = field_type == kFieldTypePvpAttackSpeed
+                             ? 0
+                             : temporary.GetValue(Cts::kFrozen);
+  const int32_t booster =
+      temporary.GetValue(Cts::kBooster) + temporary.GetValue(Cts::kUnknown397);
+  // PartyBooster is a two-state stat and CUser::GetAuraBooster needs auras
+  constexpr int32_t kNoPartyBooster = 0;
+  constexpr int32_t kNoAuraBooster = 0;
+  return GetAttackSpeedDegree(character, psd_action_speed, weapon_attack_speed,
+                              skill_id, booster, kNoPartyBooster,
+                              kNoAuraBooster, frozen,
+                              temporary.GetValue(Cts::kIndieBooster));
+}
+
+PhysicsStat CalcPhysicsElements(const character::CharacterData& character,
+                                const SecondaryStat& secondary,
+                                const TemporaryStats& temporary,
+                                const PassiveSkillData& psd,
+                                const ForcedStat& forced,
+                                const int32_t field_id) {
+  int32_t max_speed = kMaxSpeed + psd.psd_speed_max;
+  if (forced.speed_max != 0) {
+    max_speed = forced.speed_max;
+  }
+  const int32_t speed =
+      std::min(std::max(secondary.GetSpeed(character, temporary, psd.psd_speed),
+                        MinSpeed(field_id)),
+               max_speed);
+  const int32_t jump = std::min(
+      std::max(secondary.GetJump(temporary, psd.psd_jump), kMinJump), kMaxJump);
+  return {.speed = SecondaryStat::GetDecreasedSpeed(temporary, speed) +
+                   kPhysicsSpeedOffset,
+          .jump = jump};
+}
+
+StatWindow MakeStatWindow(const character::CharacterData& character,
+                          const BasicStat& basic,
+                          const SecondaryStat& secondary,
+                          const PassiveSkillData& psd, const ForcedStat& forced,
+                          const TemporaryStats& temporary,
+                          const wz::FieldTemplate* field) {
+  const int32_t field_id = field != nullptr ? field->field_id() : 0;
+  const int32_t field_type = field != nullptr ? field->field_type() : 0;
+  const bool shield = IsShieldEquipped(character);
+  const int32_t base_pdd = CalcBasePdd(basic);
+  const int32_t base_mdd = CalcBaseMdd(basic);
+  StatWindow window;
+  window.pad = secondary.GetPad(
+      character, temporary, kNoBullet, psd.pad_x, psd.pad_r, psd.lv2pad,
+      temporary.GetValue(Cts::kBlessingArmorIncPAD), shield);
+  window.mad = secondary.GetMad(character, temporary, psd.mad_x, psd.mad_r,
+                                psd.lv2mad, kNoDragonFury);
+  const int32_t mdd_to_pdd =
+      psd.mdd2pdd *
+      secondary.GetBasicMdd(base_mdd, character, temporary, psd.mdd_r,
+                            psd.mdd_x) /
+      kPercent;
+  window.pdd =
+      secondary.GetPdd(base_pdd, character, temporary, psd.pdd_r, psd.pdd_x,
+                       shield, kNoReincarnation, mdd_to_pdd);
+  const int32_t pdd_to_mdd =
+      psd.pdd2mdd *
+      secondary.GetBasicPdd(base_pdd, character, temporary, psd.pdd_r,
+                            psd.pdd_x) /
+      kPercent;
+  window.mdd = secondary.GetMdd(base_mdd, character, temporary, psd.mdd_r,
+                                psd.mdd_x, shield, pdd_to_mdd);
+  const auto with_accuracy_rate = [&psd](const int32_t acc) {
+    return acc + std::max(0, acc * psd.ar / kPercent);
+  };
+  window.acc = with_accuracy_rate(secondary.GetAcc(
+      character, temporary, psd.acc_r, psd.acc_x, CalcBasePacc(basic)));
+  window.magic_acc = with_accuracy_rate(secondary.GetAcc(
+      character, temporary, psd.acc_r, psd.acc_x, CalcBaseMacc(basic)));
+  window.eva = secondary.GetEva(character, temporary, psd.eva_r, psd.eva_x,
+                                CalcBasePeva(basic));
+  window.magic_eva = secondary.GetEva(character, temporary, psd.eva_r,
+                                      psd.eva_x, CalcBaseMeva(basic));
+  PhysicsStat physics = CalcPhysicsElements(character, secondary, temporary,
+                                            psd, forced, field_id);
+  // sub_790D60 and sub_781310: a field's forceSpeed and forceJump in range
+  if (field != nullptr) {
+    const int32_t force_speed = field->force_speed();
+    if (force_speed >= MinSpeed(field_id) && force_speed <= kMaxSpeed) {
+      physics.speed = force_speed + kPhysicsSpeedOffset;
+    }
+    const int32_t force_jump = field->force_jump();
+    if (force_jump >= kMinJump && force_jump <= kMaxJump) {
+      physics.jump = force_jump;
+    }
+  }
+  window.speed = physics.speed - kPhysicsSpeedOffset;
+  window.jump = physics.jump;
+  window.attack_speed = GetAttackActionSpeed(
+      character, temporary, psd.action_speed, GetWeaponAttackSpeed(character),
+      kNoSkill, field_type);
+  return window;
 }
 
 }  // namespace lonems::game::stat

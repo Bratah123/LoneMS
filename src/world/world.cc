@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "server/server_config.h"
+#include "server/server_settings.h"
 #include "world/channel.h"
 #include "world/world_id.h"
 #include "world/world_information.h"
@@ -17,9 +18,9 @@ World::World(const WorldId world_id, const uint8_t channel_count)
     : world_id_(world_id), name_(WorldName(world_id)) {
   channels_.reserve(channel_count);
   for (uint8_t channel_id = 0; channel_id < channel_count; ++channel_id) {
-    channels_.emplace_back(world_id, channel_id,
-                           std::format("{}-{}", name_, channel_id + 1),
-                           server::ChannelPort(world_id, channel_id));
+    channels_.emplace_back(
+        world_id, channel_id, std::format("{}-{}", name_, channel_id + 1),
+        server::GetServerSettings().ChannelPort(world_id, channel_id));
   }
 }
 
@@ -74,9 +75,10 @@ WorldInformation World::MakeWorldInformation() const {
 
 std::vector<World> MakeWorlds() {
   std::vector<World> worlds;
-  worlds.reserve(server::kWorldCount);
-  for (const WorldId world_id : server::kWorlds) {
-    worlds.emplace_back(world_id, server::kChannelsPerWorld);
+  worlds.reserve(server::GetServerSettings().worlds.size());
+  for (const WorldId world_id : server::GetServerSettings().worlds) {
+    worlds.emplace_back(world_id,
+                        server::GetServerSettings().channels_per_world);
   }
   return worlds;
 }

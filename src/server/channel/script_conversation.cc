@@ -14,13 +14,16 @@
 #include <vector>
 
 #include "game/field/field.h"
+#include "game/field/field_instance.h"
 #include "game/field/field_manager.h"
 #include "game/field/field_state.h"
 #include "net/client_socket.h"
 #include "net/packet.h"
 #include "script/binding/field.h"
 #include "script/binding/quest.h"
+#include "script/binding/reactor.h"
 #include "script/conversation.h"
+#include "script/event_script.h"
 #include "script/script_engine.h"
 #include "script/script_message.h"
 #include "script/script_resolver.h"
@@ -32,6 +35,7 @@
 #include "wz/field_info.h"
 #include "wz/npc_info.h"
 #include "wz/quest_info.h"
+#include "wz/reactor_info.h"
 
 namespace lonems::server {
 
@@ -49,6 +53,12 @@ void Warp(ChannelServer& server, user::User& user,
           const script::WarpAction& warp) {
   game::field::TransferTarget target;
   target.field_id = warp.field_id;
+  // A warp to a field of the user's instance stays inside, like a portal
+  if (const game::field::Field* field = user.field();
+      field != nullptr && field->instance() != nullptr &&
+      field->instance()->Contains(warp.field_id)) {
+    target.instance = field->instance()->id();
+  }
   if (const int32_t* sn = std::get_if<int32_t>(&warp.portal)) {
     target.portal = static_cast<uint8_t>(*sn);
   } else if (const std::string* name = std::get_if<std::string>(&warp.portal)) {
@@ -115,7 +125,76 @@ void FinishScriptStep(ChannelServer& server, user::User& user,
         OpenNpcShop(server, user, shop->npc_template_id, shop->shop_id);
   } else if (const auto* talk = std::get_if<script::NpcTalkAction>(&*action)) {
     StartNpcConversation(server, user, talk->npc_template_id);
+  } else if (const auto* event =
+                 std::get_if<script::EventStartAction>(&*action)) {
+    std::ignore = StartEvent(server, user, event->name, event->field_id,
+                             event->with_party);
   }
+}
+
+bool StartEvent(ChannelServer& server, user::User& user,
+                const std::string_view name,
+                const std::optional<int32_t> field_id, const bool with_party) {
+  game::field::FieldManager& manager = server.field_manager();
+  script::ScriptEngine& engine = manager.script_engine();
+  const game::field::FieldClock::time_point now =
+      game::field::FieldClock::now();
+  std::expected<script::EventScript, script::StartError> loaded =
+      engine.LoadEvent(name, ConversationOwner(user));
+  if (!loaded) {
+    if (loaded.error() == script::StartError::kScriptNotFound) {
+      util::LogInfo(
+          "[Script] event {} has no script, add "
+          "scripts/event/{}.luau ({})",
+          name, name, ConversationOwner(user));
+    }
+    return false;
+  }
+  game::field::FieldInstanceConfig config = loaded->config;
+  auto created = manager.CreateInstance(
+      std::move(config),
+      std::make_unique<script::EventScriptOwner>(engine, std::move(*loaded)),
+      user.character_id(), now);
+  if (!created) {
+    util::LogWarn("[Script] event {} not started for {}: {}", name,
+                  ConversationOwner(user),
+                  game::field::InstanceCreateErrorName(created.error()));
+    return false;
+  }
+  game::field::FieldInstance& instance = **created;
+  std::vector<user::User*> party;
+  if (const game::field::Field* origin = user.field();
+      with_party && origin != nullptr && user.party_members().party_id != 0) {
+    for (const uint32_t member : user.party_members().character_ids) {
+      if (member == 0 || member == user.character_id()) {
+        continue;
+      }
+      if (user::User* other = origin->user_pool().Find(member)) {
+        party.push_back(other);
+      }
+    }
+  }
+  if (!manager.EnterInstance(user, instance, field_id, now)) {
+    util::LogWarn(
+        "[Script] event {} (instance {}): {} could not enter field "
+        "{}",
+        name, instance.id(), ConversationOwner(user),
+        field_id.value_or(instance.entry_field_id()));
+    instance.Finish(game::field::FieldInstanceEndReason::kFinished);
+    return false;
+  }
+  for (user::User* member : party) {
+    if (member->conversation().has_value()) {
+      continue;
+    }
+    if (!manager.EnterInstance(*member, instance, field_id, now)) {
+      util::LogInfo(
+          "[Script] event {} (instance {}): party member {} stayed "
+          "out",
+          name, instance.id(), member->character_id());
+    }
+  }
+  return true;
 }
 
 void StartNpcConversation(ChannelServer& server, user::User& user,
@@ -187,6 +266,32 @@ void RunFieldEnterScripts(ChannelServer& server, user::User& user) {
     return;
   }
   std::ignore = RunFieldEnterScript(server, user, *field, data.on_user_enter());
+}
+
+void RunReactorScript(ChannelServer& server, user::User& user,
+                      const int32_t template_id) {
+  const wz::ReactorTemplate* reactor =
+      wz::ReactorInfo::Get().GetReactorTemplate(template_id);
+  if (reactor == nullptr || reactor->action().empty() ||
+      HasOpenConversation(server, user)) {
+    return;
+  }
+  user.clear_conversation();
+  script::ConversationStart start =
+      MakeScriptStart(script::ScriptType::kReactor, reactor->action(), user);
+  start.reactor = script::Reactor{.template_id = template_id};
+  const auto started =
+      server.field_manager().script_engine().Start(std::move(start));
+  if (!started) {
+    if (started.error() == script::StartError::kScriptNotFound) {
+      util::LogInfo(
+          "[Script] reactor {} has no script, add scripts/reactor/{}.luau "
+          "({})",
+          template_id, reactor->action(), ConversationOwner(user));
+    }
+    return;
+  }
+  FinishScriptStep(server, user, *started);
 }
 
 bool StartQuestScript(ChannelServer& server, user::User& user,

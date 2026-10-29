@@ -1,0 +1,416 @@
+#include "game/skill/skill_event.h"
+
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <format>
+#include <limits>
+#include <span>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include "game/character/character_data.h"
+#include "game/stat/basic_stat.h"
+#include "game/stat/temporary_stat.h"
+#include "user/user.h"
+#include "util/log.h"
+#include "wz/skill_info.h"
+
+namespace lonems::game::skill {
+
+namespace {
+
+struct SkillEventEntry {
+  int32_t skill_id = 0;
+  SkillEvent event = SkillEvent::kCount;
+  SkillEventHook hook = nullptr;
+  const wz::SkillEntry* skill = nullptr;
+};
+
+struct PassiveSkillGateEntry {
+  int32_t skill_id = 0;
+  PassiveSkillGate gate = nullptr;
+};
+
+// How deep hooks may fire further events from inside a hook
+constexpr int kMaxSkillEventDepth = 4;
+
+std::vector<SkillEventEntry>& SkillEventHooks() {
+  static std::vector<SkillEventEntry> hooks;
+  return hooks;
+}
+
+std::vector<PassiveSkillGateEntry>& PassiveSkillGates() {
+  static std::vector<PassiveSkillGateEntry> gates;
+  return gates;
+}
+
+// The most distinct skills with hooks one user can be subscribed for
+constexpr size_t kMaxSubscribedSkills = 32;
+
+// The skill ids that have a hook, sorted, filled by FreezeSkillEvents
+std::vector<int32_t>& HookSkills() {
+  static std::vector<int32_t> skills;
+  return skills;
+}
+
+thread_local int skill_event_depth = 0;
+
+struct DepthGuard {
+  DepthGuard() { ++skill_event_depth; }
+  ~DepthGuard() { --skill_event_depth; }
+  DepthGuard(const DepthGuard&) = delete;
+  DepthGuard& operator=(const DepthGuard&) = delete;
+  DepthGuard(DepthGuard&&) = delete;
+  DepthGuard& operator=(DepthGuard&&) = delete;
+};
+
+bool HasSkillEvents(const int32_t skill_id) {
+  return std::ranges::binary_search(HookSkills(), skill_id);
+}
+
+}  // namespace
+
+std::string_view SkillEventName(const SkillEvent event) {
+  switch (event) {
+    case SkillEvent::kStatChanged:
+      return "kStatChanged";
+    case SkillEvent::kAttackResolved:
+      return "kAttackResolved";
+    case SkillEvent::kHit:
+      return "kHit";
+    case SkillEvent::kTemporaryStatEnded:
+      return "kTemporaryStatEnded";
+    case SkillEvent::kEnterField:
+      return "kEnterField";
+    case SkillEvent::kDeath:
+      return "kDeath";
+    case SkillEvent::kSummonedRemoved:
+      return "kSummonedRemoved";
+    case SkillEvent::kCount:
+      break;
+  }
+  return "unknown";
+}
+
+int64_t SkillValues::Get(const int32_t skill_id, const size_t index) const {
+  if (index >= kSkillValueCount) {
+    return 0;
+  }
+  for (size_t i = 0; i < count_; ++i) {
+    if (entries_[i].skill_id == skill_id) {
+      return entries_[i].values[index];
+    }
+  }
+  return 0;
+}
+
+bool SkillValues::Has(const int32_t skill_id) const {
+  for (size_t i = 0; i < count_; ++i) {
+    if (entries_[i].skill_id == skill_id) {
+      return true;
+    }
+  }
+  return false;
+}
+
+bool SkillValues::Set(const int32_t skill_id, const size_t index,
+                      const int64_t value) {
+  if (index >= kSkillValueCount) {
+    return false;
+  }
+  for (size_t i = 0; i < count_; ++i) {
+    if (entries_[i].skill_id == skill_id) {
+      entries_[i].values[index] = value;
+      return true;
+    }
+  }
+  if (count_ == entries_.size()) {
+    return false;
+  }
+  entries_[count_] = {.skill_id = skill_id, .values = {}};
+  entries_[count_].values[index] = value;
+  ++count_;
+  return true;
+}
+
+void SkillValues::Clear(const int32_t skill_id) {
+  for (size_t i = 0; i < count_; ++i) {
+    if (entries_[i].skill_id == skill_id) {
+      entries_[i] = entries_[count_ - 1];
+      entries_[count_ - 1] = {};
+      --count_;
+      return;
+    }
+  }
+}
+
+void SkillEventSubscriptions::Rebuild(const character::CharacterData& character,
+                                      const stat::TemporaryStats& temporary,
+                                      const SkillValues& values) {
+  const std::vector<SkillEventEntry>& table = SkillEventHooks();
+  count_ = 0;
+  overflowed_ = false;
+  std::array<int32_t, kMaxSubscribedSkills> skills{};
+  size_t skill_count = 0;
+  const auto add = [&](const int32_t skill_id) {
+    if (!HasSkillEvents(skill_id) ||
+        std::ranges::contains(std::span(skills).first(skill_count), skill_id)) {
+      return;
+    }
+    if (skill_count == skills.size()) {
+      overflowed_ = true;
+      return;
+    }
+    skills[skill_count++] = skill_id;
+  };
+  for (const character::SkillRecord& record : character.skill_records()) {
+    if (record.level > 0) {
+      add(record.skill_id);
+    }
+  }
+  for (const stat::TemporaryStatEntry& entry : temporary.entries()) {
+    add(entry.reason);
+  }
+  values.ForEachSkill(add);
+  const std::span<const int32_t> subscribed =
+      std::span(skills).first(skill_count);
+  size_t next = 0;
+  for (size_t event = 0; event < kSkillEventCount; ++event) {
+    begin_[event] = count_;
+    for (;
+         next < table.size() && static_cast<size_t>(table[next].event) == event;
+         ++next) {
+      if (!std::ranges::contains(subscribed, table[next].skill_id)) {
+        continue;
+      }
+      if (count_ == hooks_.size()) {
+        overflowed_ = true;
+        continue;
+      }
+      hooks_[count_++] = static_cast<uint16_t>(next);
+    }
+  }
+  begin_[kSkillEventCount] = count_;
+}
+
+std::span<const uint16_t> SkillEventSubscriptions::Get(
+    const SkillEvent event) const {
+  if (event >= SkillEvent::kCount) {
+    return {};
+  }
+  const auto index = static_cast<size_t>(event);
+  return std::span<const uint16_t>(hooks_).subspan(
+      begin_[index], begin_[index + 1] - begin_[index]);
+}
+
+void RegisterSkillEvent(const int32_t skill_id, const SkillEvent event,
+                        const SkillEventHook hook) {
+  SkillEventHooks().push_back(
+      {.skill_id = skill_id, .event = event, .hook = hook, .skill = nullptr});
+}
+
+void RegisterPassiveSkillGate(const int32_t skill_id,
+                              const PassiveSkillGate gate) {
+  PassiveSkillGates().push_back({.skill_id = skill_id, .gate = gate});
+}
+
+bool FreezeSkillEvents() {
+  std::vector<SkillEventEntry>& hooks = SkillEventHooks();
+  std::ranges::stable_sort(hooks, {}, [](const SkillEventEntry& entry) {
+    return std::pair(entry.event, entry.skill_id);
+  });
+  bool valid = true;
+  if (hooks.size() > std::numeric_limits<uint16_t>::max()) {
+    util::LogError("[Skill] {} skill event hooks do not fit a u16 index",
+                   hooks.size());
+    valid = false;
+  }
+  std::array<size_t, kSkillEventCount> per_event{};
+  for (size_t i = 0; i < hooks.size(); ++i) {
+    SkillEventEntry& entry = hooks[i];
+    if (entry.event >= SkillEvent::kCount) {
+      util::LogError("[Skill] skill {} has a hook on an unknown event",
+                     entry.skill_id);
+      valid = false;
+      continue;
+    }
+    ++per_event[static_cast<size_t>(entry.event)];
+    if (i > 0 && hooks[i - 1].event == entry.event &&
+        hooks[i - 1].skill_id == entry.skill_id) {
+      util::LogError("[Skill] skill {} has two {} hooks", entry.skill_id,
+                     SkillEventName(entry.event));
+      valid = false;
+    }
+    entry.skill = wz::SkillInfo::Get().GetSkill(entry.skill_id);
+    if (entry.skill == nullptr) {
+      util::LogError("[Skill] {} hook for skill {}, which Skill.wz lacks",
+                     SkillEventName(entry.event), entry.skill_id);
+      valid = false;
+    }
+  }
+  hooks.shrink_to_fit();
+  std::vector<int32_t>& skills = HookSkills();
+  skills.clear();
+  for (const SkillEventEntry& entry : hooks) {
+    skills.push_back(entry.skill_id);
+  }
+  std::ranges::sort(skills);
+  const auto [first, last] = std::ranges::unique(skills);
+  skills.erase(first, last);
+  skills.shrink_to_fit();
+  std::string counts;
+  for (size_t index = 0; index < kSkillEventCount; ++index) {
+    counts += std::format("{}{} {}", index == 0 ? "" : ", ",
+                          SkillEventName(static_cast<SkillEvent>(index)),
+                          per_event[index]);
+  }
+  util::LogInfo("[Skill] {} skill event hooks over {} skills: {}", hooks.size(),
+                skills.size(), counts);
+
+  std::vector<PassiveSkillGateEntry>& gates = PassiveSkillGates();
+  std::ranges::stable_sort(gates, {}, &PassiveSkillGateEntry::skill_id);
+  for (size_t i = 0; i < gates.size(); ++i) {
+    const int32_t skill_id = gates[i].skill_id;
+    if (i > 0 && gates[i - 1].skill_id == skill_id) {
+      util::LogError("[Skill] skill {} has two passive skill gates", skill_id);
+      valid = false;
+    }
+    if (wz::SkillInfo::Get().GetSkill(skill_id) == nullptr) {
+      util::LogError(
+          "[Skill] passive skill gate for skill {}, which "
+          "Skill.wz lacks",
+          skill_id);
+      valid = false;
+    }
+  }
+  gates.shrink_to_fit();
+  util::LogInfo("[Skill] {} passive skill gates registered", gates.size());
+  return valid;
+}
+
+PassiveSkillGate FindPassiveSkillGate(const int32_t skill_id) {
+  const std::vector<PassiveSkillGateEntry>& gates = PassiveSkillGates();
+  const auto found = std::ranges::lower_bound(gates, skill_id, {},
+                                              &PassiveSkillGateEntry::skill_id);
+  return found != gates.end() && found->skill_id == skill_id ? found->gate
+                                                             : nullptr;
+}
+
+int32_t SkillEventHookSkill(const uint16_t hook) {
+  const std::vector<SkillEventEntry>& hooks = SkillEventHooks();
+  return hook < hooks.size() ? hooks[hook].skill_id : 0;
+}
+
+SkillEvent SkillEventHookEvent(const uint16_t hook) {
+  const std::vector<SkillEventEntry>& hooks = SkillEventHooks();
+  return hook < hooks.size() ? hooks[hook].event : SkillEvent::kCount;
+}
+
+void RunSkillEvents(user::User& user, const SkillEvent event,
+                    SkillEventData& data) {
+  RunSkillEvents(user, event, data, user.skill_events().Get(event));
+}
+
+void RunSkillEvents(user::User& user, const SkillEvent event,
+                    SkillEventData& data,
+                    const std::span<const uint16_t> hooks) {
+  if (hooks.empty()) {
+    return;
+  }
+  if (skill_event_depth >= kMaxSkillEventDepth) {
+    util::LogWarn("[Skill] {} for character {} skipped: hooks nested {} deep",
+                  SkillEventName(event), user.character_id(),
+                  skill_event_depth);
+    return;
+  }
+  std::array<uint16_t, kMaxSkillEventSubscriptions> run{};
+  const size_t count = std::min(hooks.size(), run.size());
+  std::ranges::copy(hooks.first(count), run.begin());
+  const std::vector<SkillEventEntry>& table = SkillEventHooks();
+  const DepthGuard depth;
+  for (const uint16_t index : std::span(run).first(count)) {
+    if (index >= table.size()) {
+      continue;
+    }
+    const SkillEventEntry& entry = table[index];
+    if (entry.event != event || (data.subject_skill_id != 0 &&
+                                 entry.skill_id != data.subject_skill_id)) {
+      continue;
+    }
+    const int32_t level = user.GetLearnedSkill(entry.skill_id).level;
+    entry.hook(user, *entry.skill, level, data);
+    if (event == SkillEvent::kHit && data.hit.prevented) {
+      break;
+    }
+  }
+}
+
+TemporaryStatEndWatch::TemporaryStatEndWatch(
+    const SkillEventSubscriptions& subscriptions,
+    const stat::TemporaryStats& temporary) {
+  const std::span<const uint16_t> hooks =
+      subscriptions.Get(SkillEvent::kTemporaryStatEnded);
+  hook_count_ = std::min(hooks.size(), hooks_.size());
+  std::ranges::copy(hooks.first(hook_count_), hooks_.begin());
+  for (const uint16_t hook : std::span(hooks_).first(hook_count_)) {
+    const int32_t skill_id = SkillEventHookSkill(hook);
+    for (const stat::TemporaryStatEntry& entry : temporary.entries()) {
+      if (entry.reason != skill_id) {
+        continue;
+      }
+      if (entry_count_ == entries_.size()) {
+        util::LogWarn("[Skill] skill {} holds more than {} temporary stats",
+                      skill_id, entries_.size());
+        break;
+      }
+      entries_[entry_count_++] = entry;
+    }
+  }
+}
+
+void TemporaryStatEndWatch::Fire(user::User& user,
+                                 const TemporaryStatEndReason reason) const {
+  if (entry_count_ == 0) {
+    return;
+  }
+  std::array<stat::TemporaryStatEntry, kMaxEndedTemporaryStats> ended{};
+  const std::span<const stat::TemporaryStatEntry> captured =
+      std::span(entries_).first(entry_count_);
+  for (size_t i = 0; i < captured.size(); ++i) {
+    const int32_t skill_id = captured[i].reason;
+    const bool first = std::ranges::none_of(
+        captured.first(i), [skill_id](const stat::TemporaryStatEntry& entry) {
+          return entry.reason == skill_id;
+        });
+    if (!first) {
+      continue;
+    }
+    size_t count = 0;
+    for (const stat::TemporaryStatEntry& entry : captured.subspan(i)) {
+      if (entry.reason == skill_id &&
+          !std::ranges::any_of(user.temporary_stats().entries(),
+                               [&entry](const stat::TemporaryStatEntry& held) {
+                                 return held.stat == entry.stat &&
+                                        held.reason == entry.reason;
+                               })) {
+        ended[count++] = entry;
+      }
+    }
+    if (count == 0) {
+      continue;
+    }
+    SkillEventData data;
+    data.subject_skill_id = skill_id;
+    data.temporary_stat_ended = {
+        .entries =
+            std::span<const stat::TemporaryStatEntry>(ended).first(count),
+        .reason = reason};
+    RunSkillEvents(user, SkillEvent::kTemporaryStatEnded, data,
+                   std::span(hooks_).first(hook_count_));
+  }
+}
+}  // namespace lonems::game::skill

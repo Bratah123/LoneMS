@@ -7,6 +7,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <format>
+#include <iterator>
 #include <limits>
 #include <memory>
 #include <optional>
@@ -44,6 +45,10 @@ constexpr std::array<std::string_view, 19> kCommodityKeys = {
     "priority",   "bonus",     "gender",     "on_sale",  "class",
     "req_pop",    "req_level", "pb_cash",    "pb_point", "pb_gift",
     "refundable", "currency",  "sell_start", "sell_end"};
+
+// The [home] keys, in CashShopHomeList order
+constexpr std::array<std::string_view, kCashShopHomeListCount> kHomeListKeys = {
+    "banner", "top_sellers", "special_items", "featured", "special_sale"};
 
 std::string Path(const std::filesystem::path& path) {
   return path.generic_string();
@@ -152,24 +157,83 @@ class FileLoader {
   std::vector<CashShopLoadError>& errors_;
 };
 
-struct CategoryPair {
-  int32_t category = 0;
-  int32_t sub = 0;
+// Names of the top nodes over each Category.img Category, which the client
+// files under no name of its own
+constexpr std::array<std::string_view, 8> kTopCategoryNames = {
+    "Event",  "Enhancement", "Convenience", "Equip",
+    "Beauty", "Pet",         "Game",        "Rental"};
 
-  bool operator==(const CategoryPair&) const = default;
-};
-
-std::vector<CategoryPair> LoadCategories() {
-  std::vector<CategoryPair> categories;
+std::vector<CashShopCategory> LoadCategories() {
+  std::vector<CashShopCategory> categories;
   const wz::WzPackage* etc = wz::GameData::Get().package("Etc.wz");
   if (etc == nullptr) {
     return categories;
   }
   for (const wz::WzProperty entry : etc->root().Resolve("Category.img")) {
     categories.push_back({.category = entry.GetInt("Category", -1),
-                          .sub = entry.GetInt("CategorySub", -1)});
+                          .sub = entry.GetInt("CategorySub", -1),
+                          .name = std::string(entry["Name"].GetString())});
+  }
+  for (size_t i = 0; i < kTopCategoryNames.size(); ++i) {
+    categories.push_back({.category = static_cast<int32_t>(i + 1),
+                          .sub = kTopCategoryNode,
+                          .name = std::string(kTopCategoryNames[i])});
   }
   return categories;
+}
+
+bool HasCategoryPair(const std::span<const CashShopCategory> categories,
+                     const int32_t category, const int32_t sub) {
+  return std::ranges::any_of(categories, [&](const CashShopCategory& entry) {
+    return entry.category == category && entry.sub == sub;
+  });
+}
+
+void LoadHomeLists(FileLoader& loader, const toml::table& home,
+                   const std::span<const Commodity> commodities,
+                   CashShopWindow& window) {
+  for (auto&& [key, node] : home) {
+    const auto* const found = std::ranges::find(kHomeListKeys, key.str());
+    if (found == kHomeListKeys.end()) {
+      std::string valid;
+      for (const std::string_view name : kHomeListKeys) {
+        valid += valid.empty() ? "" : ", ";
+        valid += name;
+      }
+      loader.Error(node, key.str(),
+                   std::format("unknown key in [home] (valid: {})", valid));
+      continue;
+    }
+    const toml::array* list = node.as_array();
+    if (list == nullptr) {
+      loader.Error(node, key.str(), "must be a list of SNs");
+      continue;
+    }
+    if (list->size() > kMaxCashShopListEntries) {
+      loader.Error(node, key.str(),
+                   std::format("lists {} SNs, more than {}", list->size(),
+                               kMaxCashShopListEntries));
+      continue;
+    }
+    std::vector<int32_t>& sns = window.home_lists[static_cast<size_t>(
+        std::distance(kHomeListKeys.begin(), found))];
+    for (const toml::node& entry : *list) {
+      const int64_t sn = entry.value_exact<int64_t>().value_or(0);
+      const auto commodity =
+          std::ranges::lower_bound(commodities, sn, {}, &Commodity::sn);
+      if (commodity == commodities.end() || commodity->sn != sn) {
+        loader.Error(entry, key.str(), "is not the SN of a commodity");
+        continue;
+      }
+      if (!IsWindowListable(*commodity)) {
+        loader.Error(entry, key.str(),
+                     std::format("SN {} is not on sale or cannot be listed",
+                                 commodity->sn));
+        continue;
+      }
+      sns.push_back(commodity->sn);
+    }
+  }
 }
 
 std::optional<CommodityGender> ParseGender(const std::string_view text) {
@@ -200,7 +264,7 @@ std::optional<CashCurrency> ParseCurrency(const std::string_view text) {
 
 std::optional<Commodity> LoadCommodity(
     FileLoader& loader, const toml::table& row,
-    const std::span<const CategoryPair> categories) {
+    const std::span<const CashShopCategory> categories) {
   constexpr int64_t kMaxU16 = std::numeric_limits<uint16_t>::max();
   constexpr int64_t kMaxU8 = std::numeric_limits<uint8_t>::max();
   constexpr int64_t kMaxI32 = std::numeric_limits<int32_t>::max();
@@ -310,14 +374,14 @@ std::optional<Commodity> LoadCommodity(
                              commodity.count, max_count, commodity.item_id));
   }
   if (commodity.sn >= kCategorySnFirst && commodity.sn < kCategorySnEnd) {
-    const CategoryPair pair{
-        .category = commodity.sn / kCategorySnDivisor % kCategoryRadix,
-        .sub = commodity.sn / kCategorySubSnDivisor % kCategorySubRadix};
-    if (!std::ranges::contains(categories, pair)) {
+    const int32_t category = commodity.sn / kCategorySnDivisor % kCategoryRadix;
+    const int32_t sub =
+        commodity.sn / kCategorySubSnDivisor % kCategorySubRadix;
+    if (!HasCategoryPair(categories, category, sub)) {
       loader.Error(line, "sn",
                    std::format("SN {} has category {} / {}, which is not in "
                                "Etc/Category.img",
-                               commodity.sn, pair.category, pair.sub));
+                               commodity.sn, category, sub));
     }
   }
   return commodity;
@@ -358,8 +422,8 @@ CashShopLoadResult LoadCashShopInfo(const std::filesystem::path& root) {
   }
   const toml::table& table = parsed.table();
   for (auto&& [key, node] : table) {
-    if (key.str() != "commodity") {
-      loader.Error(node, key.str(), "unknown key (valid: commodity)");
+    if (key.str() != "commodity" && key.str() != "home") {
+      loader.Error(node, key.str(), "unknown key (valid: commodity, home)");
     }
   }
   const toml::array* rows = table["commodity"].as_array();
@@ -367,7 +431,7 @@ CashShopLoadResult LoadCashShopInfo(const std::filesystem::path& root) {
     loader.Error(1, "commodity", "must be an array of commodities");
     return result;
   }
-  const std::vector<CategoryPair> categories = LoadCategories();
+  std::vector<CashShopCategory> categories = LoadCategories();
   std::vector<Commodity> commodities;
   commodities.reserve(rows->size());
   for (const toml::node& node : *rows) {
@@ -389,8 +453,18 @@ CashShopLoadResult LoadCashShopInfo(const std::filesystem::path& root) {
                                commodities[i - 1].line));
     }
   }
+  CashShopWindow window;
+  if (const toml::node* home = table.get("home")) {
+    if (const toml::table* home_table = home->as_table()) {
+      LoadHomeLists(loader, *home_table, commodities, window);
+    } else {
+      loader.Error(*home, "home", "must be a table of SN lists");
+    }
+  }
+  window.categories = std::move(categories);
   if (result.errors.empty()) {
-    result.info = std::make_shared<const CashShopInfo>(std::move(commodities));
+    result.info = std::make_shared<const CashShopInfo>(std::move(commodities),
+                                                       std::move(window));
   }
   return result;
 }

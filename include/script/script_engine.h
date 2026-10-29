@@ -11,11 +11,15 @@
 #include <expected>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <utility>
+#include <variant>
 #include <vector>
 
+#include "game/field/field_instance.h"
 #include "net/packet.h"
 #include "script/compiled_script.h"
 #include "script/conversation.h"
@@ -37,6 +41,17 @@ enum class StartError : uint8_t {
   kScriptNotFound,
   kLoadFailed,
 };
+
+// A loaded scripts/event module: its table of hooks and one state table
+struct EventScript {
+  std::string path;
+  int hooks_ref = LUA_NOREF;
+  int state_ref = LUA_NOREF;
+  game::field::FieldInstanceConfig config;
+};
+
+// An argument an event hook gets after the instance
+using EventValue = std::variant<int64_t, std::string_view>;
 
 enum class AnswerResult : uint8_t {
   kAccepted,
@@ -71,6 +86,16 @@ class ScriptEngine {
   [[nodiscard]] size_t memory_used() const { return vm_.memory_used(); }
   [[nodiscard]] const ScriptSnapshot& snapshot() const { return *snapshot_; }
 
+  // Runs scripts/event/<name> and reads its fields, returnField,
+  // returnPortal and timeLimit. Release the refs with ReleaseEvent
+  [[nodiscard]] std::expected<EventScript, StartError> LoadEvent(
+      std::string_view name, std::string owner);
+  // Calls one hook, if the script has it. False when the hook failed
+  bool CallEvent(const EventScript& script, std::string_view hook,
+                 game::field::FieldInstance& instance, user::User* user,
+                 std::span<const EventValue> args);
+  void ReleaseEvent(EventScript& script);
+
   [[nodiscard]] static ScriptEngine& From(lua_State* state);
 
   int Ask(lua_State* thread, const ScriptSpeaker& speaker,
@@ -84,6 +109,11 @@ class ScriptEngine {
     int ref = LUA_NOREF;
   };
 
+  Conversation& Acquire();
+  // Runs the function and its arguments on top of the thread to the end. A
+  // yield is an error. On success the results are left on the thread
+  [[nodiscard]] bool RunToEnd(Conversation& conversation, int argument_count,
+                              int result_count);
   Conversation* Find(ConversationHandle handle);
   [[nodiscard]] bool PushChunk(lua_State* thread, const CompiledScript& script);
   void Resume(Conversation& conversation, int argument_count);

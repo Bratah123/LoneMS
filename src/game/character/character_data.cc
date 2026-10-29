@@ -49,9 +49,6 @@ constexpr int32_t kPetEquipCategory = 18;
 constexpr int32_t kFirstNonPetEquipGroup = 184;
 constexpr int32_t kLastNonPetEquipGroup = 189;
 constexpr std::array<size_t, 3> kPetEquipBodyParts = {14, 30, 38};
-// get_bodypart_from_zeropart 0x6A03A0: zero part 1500 + index -> body part
-constexpr std::array<size_t, inventory::kZeroPartCount> kZeroPartBodyParts = {
-    3, 1, 2, 4, 9, 5, 8, 11, 6, 7, 12, 13, 17, 65};
 // sub_6BEEE0: a beta whose weapon or shield is in these groups swaps them
 constexpr int32_t kZeroBetaWeaponGroup = 157;
 constexpr int32_t kZeroAlphaWeaponGroup = 156;
@@ -941,8 +938,8 @@ AvatarLook CharacterData::LoadZeroBetaLook() const {
       beta_cash[part] = alpha_cash[part];
     }
   }
-  for (size_t i = 0; i < kZeroPartBodyParts.size(); ++i) {
-    const size_t part = kZeroPartBodyParts[i];
+  for (size_t i = 0; i < inventory::kZeroPartBodyParts.size(); ++i) {
+    const auto part = static_cast<size_t>(inventory::kZeroPartBodyParts[i]);
     const EquippedItem zero_part =
         Equipped(static_cast<int16_t>(-(inventory::kZeroPartFirst + i)));
     const bool linked = (zero_info_.zero_link_cash_part & (1U << i)) != 0;

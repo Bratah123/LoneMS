@@ -11,8 +11,12 @@
 
 #include "game/character/character_data.h"
 #include "game/combat/calc_damage.h"
+#include "game/combat/calc_damage_mob.h"
 #include "game/combat/combat.h"
+#include "game/combat/damage_branch.h"
 #include "game/constants/combat_constants.h"
+#include "game/mob/mob.h"
+#include "game/skill/skill_event.h"
 #include "game/stat/basic_stat.h"
 #include "game/stat/secondary_stat.h"
 #include "game/stat/temporary_stat.h"
@@ -53,6 +57,8 @@ struct AttackReplayInput {
   CalcDamageUser user;
   CalcDamageSkill skill;
   CalcDamageAttack attack;
+  // What MDamageForPvM reads past the shared inputs, the mob id set per target
+  MDamageInput magic_input;
 };
 
 // The CalcDamageUser of a live character for one skill and weapon type
@@ -61,26 +67,43 @@ struct AttackReplayInput {
     const stat::SecondaryStat& secondary, const stat::PassiveSkillData& psd,
     const stat::TemporaryStats& temporary, int32_t skill_id,
     int32_t weapon_type);
-// The CalcDamageAttack of one attack packet
+// The CalcDamageAttack of one attack packet, magic for MDamageForPvM
 [[nodiscard]] CalcDamageAttack MakeCalcDamageAttack(
     const character::CharacterData& character,
-    const CalcDamageSkillSource& skills, const AttackRequest& request,
+    const CalcDamageSkillSource& skills, const stat::TemporaryStats& temporary,
+    const AttackRequest& request, const wz::SkillEntry* skill, bool magic,
     int32_t field_type);
+// What the attacker's session holds for the formula besides its character
+struct ReplaySession {
+  uint32_t character_id = 0;
+  // 0 without a party
+  int32_t party_id = 0;
+  // What the skill events keep, CUserLocal nReincarnation among them
+  const skill::SkillValues* skill_values = nullptr;
+  // CUserLocal bNextAttackCritical, the last kept call's output
+  bool next_attack_critical = false;
+  int32_t field_type = 0;
+};
+
 // Every input of one attack, the user and attack parts included
 [[nodiscard]] AttackReplayInput MakeAttackReplayInput(
-    uint32_t character_id, const character::CharacterData& character,
+    const ReplaySession& session, const character::CharacterData& character,
     const stat::BasicStat& basic, const stat::SecondaryStat& secondary,
     const stat::PassiveSkillData& psd, const stat::TemporaryStats& temporary,
     const CalcDamageSkillSource& skills, const AttackRequest& request,
-    const wz::SkillEntry* skill, int32_t field_type);
+    const wz::SkillEntry* skill);
+
+// The CalcDamageMob of a live mob as the attacker's client holds it
+[[nodiscard]] CalcDamageMob MakeLiveCalcDamageMob(const mob::Mob& mob);
 
 // Why one target of an attack has no exact lines, kExact when it has
 [[nodiscard]] CalcDamageSupport GetReplaySupport(const AttackReplayInput& input,
                                                  const CalcDamageMob& mob);
-// The lines P/MDamageForPvM (or the skill's damage branch) computes
+// The lines P/MDamageForPvM computes, its branches writing the state
 void ReplayTargetLines(const AttackReplayInput& input,
                        const CalcDamageRandoms& randoms,
-                       const CalcDamageMob& mob, CalcDamageLines& out);
+                       const CalcDamageMob& mob, DamageBranchState& state,
+                       CalcDamageLines& out);
 
 enum class ReplayVerdict : uint8_t {
   // No listed target was one the port computes
@@ -109,6 +132,21 @@ struct AttackReplay {
   }
 };
 
+// One log line per interval for a user's replay warnings, the rest counted
+struct ReplayLogLimit {
+  std::chrono::steady_clock::time_point last;
+  uint32_t suppressed = 0;
+};
+
+// Attacks by verdict since the seed
+struct DamageReplayStats {
+  uint64_t not_replayed = 0;
+  uint64_t matched = 0;
+  uint64_t unconfirmed = 0;
+  uint64_t mismatched = 0;
+  uint64_t resyncs = 0;
+};
+
 // One user's CalcDamage +0 stream, resynced by whole 11-draw blocks
 class DamageReplay {
  public:
@@ -120,6 +158,15 @@ class DamageReplay {
   // Blocks drawn since the seed, counted along the position the stream holds
   [[nodiscard]] uint64_t block() const { return block_; }
   [[nodiscard]] size_t candidate_count() const { return candidate_count_; }
+  [[nodiscard]] const AttackReplay& last_replay() const { return last_replay_; }
+  [[nodiscard]] const DamageReplayStats& stats() const { return stats_; }
+  // CalcDamage +256 / +257 after the last attack the stream kept
+  [[nodiscard]] const DamageBranchState& branch_state() const {
+    return branch_state_;
+  }
+  [[nodiscard]] bool next_attack_critical() const {
+    return next_attack_critical_;
+  }
 
   // A block per listed target, since the client drew before it sent them
   [[nodiscard]] AttackDraws Draw(const AttackRequest& request);
@@ -129,15 +176,32 @@ class DamageReplay {
                                      std::span<const ReplayTarget> targets,
                                      std::chrono::steady_clock::time_point now);
 
+  // Advances the stream for a CalcDamage +0 call outside CP 105 / 106 / 107
+  void DrawUnseen(size_t targets);
+
  private:
   struct Check {
     size_t index = 0;
     const CalcDamageMob* mob = nullptr;
   };
+  // What one position's calls wrote, committed only for the kept position
+  struct Trial {
+    DamageBranchState branch_state;
+    bool next_attack_critical = false;
+  };
+  [[nodiscard]] AttackReplay Replay(const AttackDraws& draws,
+                                    const AttackReplayInput& input,
+                                    std::span<const ReplayTarget> targets,
+                                    std::chrono::steady_clock::time_point now);
   // The first check whose lines differ, nullopt when all match
   [[nodiscard]] static std::optional<size_t> Match(
       const AttackReplayInput& input, std::span<const CalcDamageRandoms> blocks,
-      std::span<const Check> checks, std::span<CalcDamageLines> lines);
+      std::span<const Check> checks, std::span<CalcDamageLines> lines,
+      Trial& trial);
+  [[nodiscard]] Trial StartTrial() const {
+    return Trial{.branch_state = branch_state_,
+                 .next_attack_critical = next_attack_critical_};
+  }
   void DrawBlock(CalcDamageRandoms& randoms);
   [[nodiscard]] const Rand32& HistoryAt(size_t age) const;
   void Search(const AttackDraws& draws, const AttackReplayInput& input,
@@ -145,9 +209,9 @@ class DamageReplay {
   void LogMismatch(const AttackDraws& draws, const AttackReplayInput& input,
                    const Check& check, const CalcDamageLines& lines,
                    std::chrono::steady_clock::time_point now);
-  // One replay log line per interval. The skipped ones are counted
-  [[nodiscard]] bool TakeLog(std::chrono::steady_clock::time_point now,
-                             uint32_t& suppressed);
+  void LogNotReplayed(const AttackReplayInput& input,
+                      const ReplayTarget& target, CalcDamageSupport support,
+                      std::chrono::steady_clock::time_point now);
 
   // A history slot for every block a search may look behind, plus one packet
   static constexpr size_t kHistory =
@@ -169,8 +233,103 @@ class DamageReplay {
   int32_t unmatched_attacks_ = 0;
   int32_t confirmations_needed_ = 0;
   std::chrono::steady_clock::time_point last_search_;
-  std::chrono::steady_clock::time_point last_log_;
-  uint32_t suppressed_logs_ = 0;
+  AttackReplay last_replay_;
+  DamageReplayStats stats_;
+  DamageBranchState branch_state_;
+  bool next_attack_critical_ = false;
+  ReplayLogLimit mismatch_log_;
+  ReplayLogLimit support_log_;
+};
+
+enum class HitReplayVerdict : uint8_t {
+  // Not a mob hit the port computes, so the hit has no bound
+  kNotReplayed,
+  // The client took the formula's damage, or both sides missed
+  kMatched,
+  // Less than the formula's: a SetDamaged cut the server does not port
+  kReduced,
+  // More than the formula's at every +0x104 position the search tried
+  kMismatched,
+  // No CalcDamage +0x40 position in the search window drew the sent rand
+  kLost,
+};
+[[nodiscard]] std::string_view HitReplayVerdictName(HitReplayVerdict verdict);
+
+// What P/MDamageForMvP read for one CP 111, built from the live user
+struct MobHitInput {
+  uint32_t character_id = 0;
+  const HitRequest* hit = nullptr;
+  // nullptr for a hit by no mob or by a template Mob.wz lacks
+  const wz::MobTemplate* mob_template = nullptr;
+  MobHitUser user;
+};
+
+// The MobHitInput of a live user for one CP 111. skills must outlive it
+[[nodiscard]] MobHitInput MakeMobHitInput(
+    uint32_t character_id, const character::CharacterData& character,
+    const stat::BasicStat& basic, const stat::SecondaryStat& secondary,
+    const stat::PassiveSkillData& psd, const stat::TemporaryStats& temporary,
+    const CalcDamageSkillSource& skills, const skill::SkillValues* skill_values,
+    const HitRequest& hit);
+// The MobStat values a hit reads, from the template until mobs have statuses
+[[nodiscard]] MobHitMob MakeMobHitMob(const wz::MobTemplate& mob);
+
+// What the replay made of one CP 111
+struct HitReplay {
+  HitReplayVerdict verdict = HitReplayVerdict::kNotReplayed;
+  // The formula's damage after Meso Guard, 0 for a miss
+  int32_t expected = 0;
+  bool missed = false;
+  // +0x40 randoms skipped before the hit's rand
+  size_t skipped_hit_randoms = 0;
+  // +0x104 randoms the search skipped to match
+  int32_t resync_randoms = 0;
+
+  // The most LP 538 may show: the sent damage, capped only on a mismatch
+  [[nodiscard]] int32_t RelayDamage(int32_t sent) const;
+};
+
+// CP 111 hits by verdict since the seed
+struct HitReplayStats {
+  uint64_t not_replayed = 0;
+  uint64_t matched = 0;
+  uint64_t reduced = 0;
+  uint64_t mismatched = 0;
+  uint64_t lost = 0;
+  // Hits whose rand came after skipped +0x40 randoms
+  uint64_t hit_skips = 0;
+  uint64_t resyncs = 0;
+};
+
+// One user's CalcDamage +0x40 and +0x104 streams, aligned on CP 111's rand
+class MobHitReplay {
+ public:
+  // CalcDamage::SetSeed 0xD080B0 seeds both with the +0 seeds
+  void Seed(const std::array<uint32_t, 3>& seeds);
+  [[nodiscard]] bool seeded() const { return seeded_; }
+  [[nodiscard]] const MobHitRand& rand() const { return rand_; }
+  [[nodiscard]] const HitReplay& last_replay() const { return last_replay_; }
+  [[nodiscard]] const HitReplayStats& stats() const { return stats_; }
+
+  // Every CP 111 drew 8 from +0x40, and a mob's hit that landed one from +0x104
+  [[nodiscard]] HitReplay Resolve(const MobHitInput& input,
+                                  std::chrono::steady_clock::time_point now);
+  // CSummoned::SetDamaged drew +0x104 for a summon's hit that landed
+  void DrawUnseenMobDamage();
+
+ private:
+  [[nodiscard]] HitReplay Replay(const MobHitInput& input,
+                                 std::chrono::steady_clock::time_point now);
+  void LogMismatch(const MobHitInput& input, const HitReplay& replay,
+                   std::chrono::steady_clock::time_point now);
+
+  MobHitRand rand_;
+  bool seeded_ = false;
+  // Out of step, the +0x40 search runs at most once a search interval
+  std::chrono::steady_clock::time_point last_search_;
+  HitReplay last_replay_;
+  HitReplayStats stats_;
+  ReplayLogLimit mismatch_log_;
 };
 
 }  // namespace lonems::game::combat

@@ -1,0 +1,147 @@
+#include "game/summoned/summoned_handler.h"
+
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include "game/summoned/summoned.h"
+#include "util/log.h"
+#include "wz/skill_info.h"
+
+namespace lonems::game::summoned {
+
+namespace {
+
+template <typename Value>
+struct SummonedTableEntry {
+  int32_t summoned_skill_id = 0;
+  int32_t skill_id = 0;
+  Value value{};
+
+  [[nodiscard]] auto key() const {
+    return std::pair(summoned_skill_id, skill_id);
+  }
+};
+
+template <typename Value>
+using SummonedTable = std::vector<SummonedTableEntry<Value>>;
+
+SummonedTable<SummonedSkillHandlerFunction>& SkillHandlers() {
+  static SummonedTable<SummonedSkillHandlerFunction> handlers;
+  return handlers;
+}
+
+SummonedTable<SummonedAttackHandlerFunction>& AttackHandlers() {
+  static SummonedTable<SummonedAttackHandlerFunction> handlers;
+  return handlers;
+}
+
+SummonedTable<SummonedType>& Types() {
+  static SummonedTable<SummonedType> types;
+  return types;
+}
+
+template <typename Value>
+bool FreezeTable(SummonedTable<Value>& table, const std::string_view kind) {
+  std::ranges::stable_sort(table, {}, &SummonedTableEntry<Value>::key);
+  bool valid = true;
+  for (size_t i = 0; i < table.size(); ++i) {
+    const SummonedTableEntry<Value>& entry = table[i];
+    if (i > 0 && table[i - 1].key() == entry.key()) {
+      util::LogError("[Summoned] summon {} skill {} has two {}",
+                     entry.summoned_skill_id, entry.skill_id, kind);
+      valid = false;
+    }
+    if (!IsSummonedSkill(entry.summoned_skill_id)) {
+      util::LogError("[Summoned] {} on skill {}, which has no Skill.wz summon",
+                     kind, entry.summoned_skill_id);
+      valid = false;
+    }
+    if (wz::SkillInfo::Get().GetSkill(entry.skill_id) == nullptr) {
+      util::LogError("[Summoned] {} for skill {}, which Skill.wz lacks", kind,
+                     entry.skill_id);
+      valid = false;
+    }
+  }
+  table.shrink_to_fit();
+  util::LogInfo("[Summoned] {} {} registered", table.size(), kind);
+  return valid;
+}
+
+template <typename Value>
+const SummonedTableEntry<Value>* FindInTable(const SummonedTable<Value>& table,
+                                             const int32_t summoned_skill_id,
+                                             const int32_t skill_id) {
+  const auto key = std::pair(summoned_skill_id, skill_id);
+  const auto found =
+      std::ranges::lower_bound(table, key, {}, &SummonedTableEntry<Value>::key);
+  return found != table.end() && found->key() == key ? &*found : nullptr;
+}
+
+template <typename Function>
+Function FindFunction(const SummonedTable<Function>& table,
+                      const int32_t summoned_skill_id, const int32_t skill_id) {
+  const auto* entry = FindInTable(table, summoned_skill_id, skill_id);
+  return entry != nullptr ? entry->value : nullptr;
+}
+
+}  // namespace
+
+void RegisterSummonedSkillHandler(const int32_t summoned_skill_id,
+                                  const int32_t skill_id,
+                                  const SummonedSkillHandlerFunction handler) {
+  SkillHandlers().push_back({.summoned_skill_id = summoned_skill_id,
+                             .skill_id = skill_id,
+                             .value = handler});
+}
+
+void RegisterSummonedAttackHandler(
+    const int32_t summoned_skill_id, const int32_t attack_skill_id,
+    const SummonedAttackHandlerFunction handler) {
+  AttackHandlers().push_back({.summoned_skill_id = summoned_skill_id,
+                              .skill_id = attack_skill_id,
+                              .value = handler});
+}
+
+void RegisterSummonedType(const int32_t summoned_skill_id,
+                          const SummonedType type) {
+  Types().push_back({.summoned_skill_id = summoned_skill_id,
+                     .skill_id = summoned_skill_id,
+                     .value = type});
+}
+
+bool FreezeSummonedHandlers() {
+  LoadSummonedSkills();
+  const bool skills = FreezeTable(SkillHandlers(), "summon skill handlers");
+  const bool attacks = FreezeTable(AttackHandlers(), "summon attack handlers");
+  const bool types = FreezeTable(Types(), "summon types");
+  return skills && attacks && types;
+}
+
+SummonedSkillHandlerFunction FindSummonedSkillHandler(
+    const int32_t summoned_skill_id, const int32_t skill_id) {
+  return FindFunction(SkillHandlers(), summoned_skill_id, skill_id);
+}
+
+bool IsSummonedAttackSkill(const int32_t summoned_skill_id,
+                           const int32_t attack_skill_id) {
+  return summoned_skill_id == attack_skill_id ||
+         FindSummonedAttackHandler(summoned_skill_id, attack_skill_id) !=
+             nullptr;
+}
+
+SummonedAttackHandlerFunction FindSummonedAttackHandler(
+    const int32_t summoned_skill_id, const int32_t attack_skill_id) {
+  return FindFunction(AttackHandlers(), summoned_skill_id, attack_skill_id);
+}
+
+const SummonedType* FindSummonedType(const int32_t summoned_skill_id) {
+  const auto* entry =
+      FindInTable(Types(), summoned_skill_id, summoned_skill_id);
+  return entry != nullptr ? &entry->value : nullptr;
+}
+
+}  // namespace lonems::game::summoned

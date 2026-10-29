@@ -1,0 +1,489 @@
+#include "game/field/pool/summoned_pool.h"
+
+#include <algorithm>
+#include <array>
+#include <chrono>
+#include <cstddef>
+#include <cstdint>
+#include <cstdlib>
+#include <optional>
+#include <span>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include "game/combat/combat.h"
+#include "game/constants/summoned_constants.h"
+#include "game/field/field.h"
+#include "game/field/field_data.h"
+#include "game/field/move_path.h"
+#include "game/field/object_slots.h"
+#include "game/field/pool/user_pool.h"
+#include "game/mob/mob.h"
+#include "game/skill/skill_id.h"
+#include "game/stat/basic_stat.h"
+#include "game/summoned/summoned.h"
+#include "game/summoned/summoned_handler.h"
+#include "net/packets/field/mob_pool_packet.h"
+#include "net/packets/summoned/summoned_packet.h"
+#include "user/user.h"
+#include "util/log.h"
+#include "wz/mob_info.h"
+#include "wz/skill_info.h"
+
+namespace lonems::game::field {
+
+namespace {
+
+using summoned::Summoned;
+using summoned::SummonedClock;
+using summoned::SummonedEnterType;
+using summoned::SummonedLeaveType;
+
+uint8_t OwnerLevel(const user::User& owner) {
+  return owner.character_data().character_stat().level;
+}
+
+bool IsOwnedBy(const Summoned& summoned, const uint32_t owner_id,
+               const int32_t skill_id) {
+  return summoned.owner_id() == owner_id &&
+         (skill_id == kAllSummonedSkills || summoned.skill_id() == skill_id);
+}
+
+// The summon of the id, or nullptr with a warning when it is not the owner's
+Summoned* FindOwnedById(ObjectSlots<Summoned>& pool, const user::User& owner,
+                        const ObjectId id, const std::string_view request) {
+  Summoned* summoned = pool.Find(id);
+  if (summoned == nullptr) {
+    util::LogDebug("[Summoned] {} {} for summon {}, which is gone",
+                   owner.character_id(), request, id);
+    return nullptr;
+  }
+  if (summoned->owner_id() != owner.character_id()) {
+    util::LogWarn("[Summoned] {} {} refused: summon {} belongs to {}",
+                  owner.character_id(), request, id, summoned->owner_id());
+    return nullptr;
+  }
+  return summoned;
+}
+
+bool IsWithin(const int32_t ax, const int32_t ay, const int32_t bx,
+              const int32_t by, const int32_t range_x, const int32_t range_y) {
+  return std::abs(ax - bx) <= range_x && std::abs(ay - by) <= range_y;
+}
+
+}  // namespace
+
+const Summoned* SummonedPool::Create(
+    const Field& field, const user::User& owner, const wz::SkillEntry& skill,
+    const uint8_t skill_level, const summoned::SummonedPosition& position,
+    const summoned::SummonedType type, const SummonedClock::time_point now) {
+  const UserPool& users = field.user_pool();
+  if (const size_t out = CountOwned(owner.character_id(), kAllSummonedSkills);
+      out >= constants::kMaxSummonedPerUser) {
+    util::LogWarn("[Summoned] {} summon {} refused: {} summons out already",
+                  owner.character_id(), skill.skill_id(), out);
+    return nullptr;
+  }
+  summoned::SummonedPosition placed = position;
+  if (const std::optional<FootholdPoint> floor = GetFootholdUnderneath(
+          field.field_template(), position.x, position.y)) {
+    placed.foothold = static_cast<uint16_t>(floor->foothold);
+  } else {
+    placed.foothold = owner.position().foothold;
+  }
+  const int32_t seconds = skill.GetLevelData(skill_level).time();
+  Summoned created(owner.character_id(), skill.skill_id(), skill_level, placed,
+                   type, now, std::chrono::seconds(std::max(seconds, 0)));
+  const ObjectId id = summoned_.Insert(created);
+  Summoned* inserted = summoned_.Find(id);
+  inserted->set_id(id);
+  users.Broadcast(net::packets::summoned::SummonedEnterField(
+      *inserted, OwnerLevel(owner), SummonedEnterType::kCreateSummoned));
+  return inserted;
+}
+
+void SummonedPool::Reregister(Summoned summoned, const user::User& owner,
+                              const UserPool& users) {
+  summoned.Reregister(owner.position().x, owner.position().y,
+                      owner.position().foothold);
+  const ObjectId id = summoned_.Insert(summoned);
+  Summoned* inserted = summoned_.Find(id);
+  inserted->set_id(id);
+  users.Broadcast(net::packets::summoned::SummonedEnterField(
+      *inserted, OwnerLevel(owner), SummonedEnterType::kReregisterSummoned));
+}
+
+size_t SummonedPool::RemoveOwned(const uint32_t owner_id,
+                                 const int32_t skill_id,
+                                 const SummonedLeaveType leave,
+                                 const UserPool& users,
+                                 const std::span<RemovedSummoned> removed) {
+  size_t count = 0;
+  // Erase moves the last summon into the hole, so walk from the back
+  for (size_t index = summoned_.size(); index > 0; --index) {
+    const Summoned& summoned = summoned_.objects()[index - 1];
+    if (!IsOwnedBy(summoned, owner_id, skill_id)) {
+      continue;
+    }
+    users.Broadcast(
+        net::packets::summoned::SummonedLeaveField(summoned, leave));
+    if (count < removed.size()) {
+      removed[count++] = RemovedSummoned{.summoned = summoned, .leave = leave};
+    }
+    summoned_.Erase(summoned.id());
+  }
+  return count;
+}
+
+void SummonedPool::ReregisterCarried(user::User& owner, const UserPool& users,
+                                     const SummonedClock::time_point now) {
+  const std::vector<Summoned> carried =
+      std::exchange(owner.carried_summoned(), {});
+  for (const Summoned& summoned : carried) {
+    if (summoned.IsExpired(now)) {
+      owner.OnSummonedRemoved(summoned, SummonedLeaveType::kUpdate);
+      continue;
+    }
+    if (summoned.type().move_ability == summoned::MoveAbility::kStop ||
+        CountOwned(owner.character_id(), kAllSummonedSkills) >=
+            constants::kMaxSummonedPerUser) {
+      owner.OnSummonedRemoved(summoned, SummonedLeaveType::kLeaveField);
+      continue;
+    }
+    Reregister(summoned, owner, users);
+  }
+}
+
+void SummonedPool::TakeOwned(const uint32_t owner_id, const UserPool& users,
+                             std::vector<Summoned>& out) {
+  for (size_t index = summoned_.size(); index > 0; --index) {
+    const Summoned& summoned = summoned_.objects()[index - 1];
+    if (summoned.owner_id() != owner_id) {
+      continue;
+    }
+    users.Broadcast(net::packets::summoned::SummonedLeaveField(
+        summoned, SummonedLeaveType::kLeaveField));
+    out.push_back(summoned);
+    summoned_.Erase(summoned.id());
+  }
+}
+
+const Summoned* SummonedPool::FindOwned(const uint32_t owner_id,
+                                        const int32_t skill_id) const {
+  const std::span<const Summoned> all = summoned_.objects();
+  const auto found = std::ranges::find_if(all, [&](const Summoned& summoned) {
+    return IsOwnedBy(summoned, owner_id, skill_id);
+  });
+  return found != all.end() ? &*found : nullptr;
+}
+
+Summoned* SummonedPool::FindOwned(const uint32_t owner_id,
+                                  const int32_t skill_id) {
+  const Summoned* found = std::as_const(*this).FindOwned(owner_id, skill_id);
+  return found != nullptr ? summoned_.Find(found->id()) : nullptr;
+}
+
+size_t SummonedPool::CountOwned(const uint32_t owner_id,
+                                const int32_t skill_id) const {
+  return static_cast<size_t>(
+      std::ranges::count_if(summoned_.objects(), [&](const Summoned& summoned) {
+        return IsOwnedBy(summoned, owner_id, skill_id);
+      }));
+}
+
+void SummonedPool::SendEnterField(const user::User& user,
+                                  const UserPool& users) const {
+  for (const Summoned& summoned : summoned_.objects()) {
+    if (summoned.owner_id() == user.character_id()) {
+      continue;
+    }
+    // CSummonedPool::OnCreated 0xD67910 drops a summon whose owner it lacks
+    const user::User* owner = users.Find(summoned.owner_id());
+    if (owner == nullptr) {
+      continue;
+    }
+    user.socket().SendPacket(net::packets::summoned::SummonedEnterField(
+        summoned, OwnerLevel(*owner), SummonedEnterType::kDefault));
+  }
+}
+
+size_t SummonedPool::Update(const SummonedClock::time_point now,
+                            const UserPool& users,
+                            const std::span<RemovedSummoned> removed) {
+  size_t count = 0;
+  for (size_t index = summoned_.size(); index > 0 && count < removed.size();
+       --index) {
+    const Summoned& summoned = summoned_.objects()[index - 1];
+    if (!summoned.IsExpired(now)) {
+      continue;
+    }
+    removed[count++] = RemovedSummoned{.summoned = summoned,
+                                       .leave = SummonedLeaveType::kUpdate};
+    users.Broadcast(net::packets::summoned::SummonedLeaveField(
+        summoned, SummonedLeaveType::kUpdate));
+    summoned_.Erase(summoned.id());
+  }
+  return count;
+}
+
+void SummonedPool::OnMove(const user::User& owner, const ObjectId id,
+                          const std::span<const uint8_t> raw_path,
+                          const MovePath& path, const UserPool& users) {
+  Summoned* summoned = FindOwnedById(summoned_, owner, id, "move");
+  if (summoned == nullptr) {
+    return;
+  }
+  if (const MovePathElem* last = path.LastPositioned(); last != nullptr) {
+    summoned->OnMove(last->x, last->y, last->fh, last->move_action);
+  }
+  users.Broadcast(net::packets::summoned::SummonedMove(*summoned, raw_path),
+                  &owner);
+}
+
+void SummonedPool::OnAttack(Field& field, user::User& owner,
+                            const summoned::SummonedAttackRequest& request,
+                            const SummonedClock::time_point now) {
+  const auto refuse = [&](const std::string_view reason) {
+    util::LogWarn("[Summoned] {} summon {} attack (skill {}) refused: {}",
+                  owner.character_id(), request.summoned_id, request.skill_id,
+                  reason);
+  };
+  if (owner.dead()) {
+    refuse("the owner is dead");
+    return;
+  }
+  Summoned* summoned =
+      FindOwnedById(summoned_, owner, request.summoned_id, "attack");
+  if (summoned == nullptr) {
+    return;
+  }
+  if (!summoned::IsSummonedAttackSkill(summoned->skill_id(),
+                                       request.skill_id)) {
+    refuse("not an attack of this summon");
+    return;
+  }
+  const wz::SkillEntry* entry = wz::SkillInfo::Get().GetSkill(request.skill_id);
+  int32_t level = summoned->skill_level();
+  if (request.skill_id != summoned->skill_id()) {
+    level =
+        stat::GetSkillLevel(owner.character_data(), request.skill_id, &entry);
+  }
+  if (entry == nullptr || level <= 0) {
+    refuse("the attack skill is not learned");
+    return;
+  }
+  const wz::SkillLevelData data = entry->GetLevelData(level);
+  const summoned::SummonedAttackInfo* info =
+      summoned::GetSummonedAttackInfo(summoned->skill_id());
+  const auto max_targets = static_cast<size_t>(
+      std::max({1, data.mob_count(), info != nullptr ? info->mob_count : 0}));
+  const auto max_hits = static_cast<size_t>(std::max(1, data.attack_count()));
+  if (request.target_count > max_targets || request.hit_count > max_hits) {
+    refuse("more targets or hits than the skill allows");
+    return;
+  }
+  if (!IsWithin(request.user_x, request.user_y, owner.position().x,
+                owner.position().y, constants::kSummonedPositionSlackX,
+                constants::kSummonedPositionSlackY) ||
+      !IsWithin(request.summoned_x, request.summoned_y, summoned->x(),
+                summoned->y(), constants::kSummonedPositionSlackX,
+                constants::kSummonedPositionSlackY)) {
+    refuse("owner or summon away from the server position");
+    return;
+  }
+  const std::span<const summoned::SummonedAttackTarget> targets =
+      request.target_list();
+  for (size_t index = 0; index < targets.size(); ++index) {
+    const summoned::SummonedAttackTarget& target = targets[index];
+    if (target.mob_id == 0 ||
+        std::ranges::contains(targets.first(index), target.mob_id,
+                              &summoned::SummonedAttackTarget::mob_id)) {
+      refuse("a mob listed twice or with id 0");
+      return;
+    }
+    if (std::ranges::any_of(std::span(target.damage).first(request.hit_count),
+                            [](const int32_t damage) { return damage < 0; })) {
+      refuse("negative damage");
+      return;
+    }
+    const mob::Mob* mob = field.mob_pool().Find(target.mob_id);
+    if (mob != nullptr && mob->template_id() != target.template_id) {
+      refuse("a mob of another template");
+      return;
+    }
+  }
+  if (!summoned->TryAttack(now)) {
+    refuse("sooner than the attack interval");
+    return;
+  }
+
+  combat::AttackReach reach = combat::GetAttackReach(data);
+  if (info != nullptr && info->has_range) {
+    reach.x = std::max({reach.x, std::abs(info->lt_x), std::abs(info->rb_x)});
+    reach.y = std::max({reach.y, std::abs(info->lt_y), std::abs(info->rb_y)});
+  }
+  reach.x += constants::kSummonedPositionSlackX;
+  reach.y += constants::kSummonedPositionSlackY;
+  const int64_t max_damage = combat::GetProvisionalMaxDamage(
+      combat::MakeAttackerStat(owner.character_data(), owner.basic_stat(),
+                               owner.secondary_stat(), owner.temporary_stats()),
+      data);
+  // Copied out: a kill may level the owner up, and nothing then holds the slot
+  const Summoned attacker = *summoned;
+  summoned::SummonedAttackRequest accepted = request;
+  accepted.target_count = 0;
+  for (const summoned::SummonedAttackTarget& target : targets) {
+    const mob::Mob* mob = field.mob_pool().Find(target.mob_id);
+    if (mob == nullptr || mob->dead()) {
+      util::LogDebug("[Summoned] {} summon hit mob {} after it died",
+                     owner.character_id(), target.mob_id);
+      continue;
+    }
+    if (!IsWithin(mob->x(), mob->y(), attacker.x(), attacker.y(), reach.x,
+                  reach.y)) {
+      util::LogWarn(
+          "[Summoned] {} summon {} attack on mob {} skipped: mob at ({}, {}), "
+          "summon at ({}, {})",
+          owner.character_id(), attacker.id(), target.mob_id, mob->x(),
+          mob->y(), attacker.x(), attacker.y());
+      continue;
+    }
+    summoned::SummonedAttackTarget& kept =
+        accepted.targets[accepted.target_count++];
+    kept = target;
+    for (int32_t& damage : std::span(kept.damage).first(request.hit_count)) {
+      if (damage > max_damage) {
+        util::LogWarn(
+            "[Summoned] {} summon skill {} line {} above the bound {}, "
+            "clamped",
+            owner.character_id(), request.skill_id, damage, max_damage);
+        damage = static_cast<int32_t>(max_damage);
+      }
+    }
+  }
+
+  field.user_pool().Broadcast(net::packets::summoned::SummonedAttack(
+                                  attacker, OwnerLevel(owner), accepted),
+                              &owner);
+  combat::AttackResult result;
+  for (const summoned::SummonedAttackTarget& target : accepted.target_list()) {
+    mob::Mob* mob = field.mob_pool().Find(target.mob_id);
+    if (mob == nullptr || mob->dead()) {
+      continue;
+    }
+    const mob::DamageResult damage =
+        mob->Damage(owner.character_id(), accepted.TotalDamage(target));
+    owner.socket().SendPacket(net::packets::mob_pool::MobHpIndicator(*mob));
+    result.targets[result.target_count++] =
+        combat::AttackTargetResult{.mob_id = target.mob_id,
+                                   .template_id = target.template_id,
+                                   .damage = damage.dealt,
+                                   .killed = damage.killed};
+    if (damage.killed) {
+      field.OnMobDie(target.mob_id, owner.character_id(), now);
+      if (owner.field() != &field) {
+        return;
+      }
+    }
+  }
+  if (const summoned::SummonedAttackHandlerFunction handler =
+          summoned::FindSummonedAttackHandler(attacker.skill_id(),
+                                              request.skill_id)) {
+    handler(owner, attacker, accepted, data, result);
+  }
+}
+
+void SummonedPool::OnHit(const Field& field, const user::User& owner,
+                         const summoned::SummonedHitRequest& hit) {
+  Summoned* summoned = FindOwnedById(summoned_, owner, hit.summoned_id, "hit");
+  if (summoned == nullptr) {
+    return;
+  }
+  const bool names_mob = summoned::IsSummonedHitWithMobId(summoned->skill_id());
+  int64_t max_damage = 0;
+  if (hit.attack_index > summoned::kSummonedHitNoMob) {
+    const wz::MobTemplate* mob =
+        wz::MobInfo::Get().GetMobTemplate(hit.mob_template_id);
+    if (mob == nullptr) {
+      util::LogWarn("[Summoned] {} summon {} hit refused: unknown mob {}",
+                    owner.character_id(), summoned->id(), hit.mob_template_id);
+      return;
+    }
+    max_damage = combat::GetMaxMobDamage(*mob, hit.attack_index);
+  }
+  if (hit.has_mob_id != names_mob || hit.damage < 0 ||
+      (hit.attack_index > summoned::kSummonedHitNoMob &&
+       hit.damage > max_damage)) {
+    util::LogWarn("[Summoned] {} summon {} hit refused: damage {} index {}",
+                  owner.character_id(), summoned->id(), hit.damage,
+                  hit.attack_index);
+    return;
+  }
+  if (!summoned->TryHit(SummonedClock::now())) {
+    return;
+  }
+  field.user_pool().Broadcast(
+      net::packets::summoned::SummonedHit(*summoned, hit), &owner);
+}
+
+void SummonedPool::OnSkill(const Field& field, user::User& owner,
+                           const summoned::SummonedSkillRequest& request,
+                           const SummonedClock::time_point now) {
+  const auto refuse = [&](const std::string_view reason) {
+    util::LogWarn("[Summoned] {} summon {} skill {} refused: {}",
+                  owner.character_id(), request.summoned_id, request.skill_id,
+                  reason);
+  };
+  if (owner.dead()) {
+    refuse("the owner is dead");
+    return;
+  }
+  Summoned* summoned =
+      FindOwnedById(summoned_, owner, request.summoned_id, "skill");
+  if (summoned == nullptr) {
+    return;
+  }
+  if (request.tail.size() > constants::kMaxSummonedSkillTailBytes) {
+    refuse("malformed");
+    return;
+  }
+  const summoned::SummonedSkillHandlerFunction handler =
+      summoned::FindSummonedSkillHandler(summoned->skill_id(),
+                                         request.skill_id);
+  if (handler == nullptr) {
+    refuse("no summon skill handler");
+    return;
+  }
+  const wz::SkillEntry* entry = nullptr;
+  const int32_t level =
+      stat::GetSkillLevel(owner.character_data(), request.skill_id, &entry);
+  if (entry == nullptr || level <= 0) {
+    refuse("the skill is not learned");
+    return;
+  }
+  const ObjectId id = summoned->id();
+  if (!handler(owner, *summoned, *entry, level, request, now)) {
+    return;
+  }
+  // The handler may have changed the pool, so find the summon again
+  if (const Summoned* after = summoned_.Find(id); after != nullptr) {
+    field.user_pool().Broadcast(
+        net::packets::summoned::SummonedSkill(*after, request.action), &owner);
+  }
+}
+
+void SummonedPool::OnAction(const user::User& owner,
+                            const summoned::SummonedActionRequest& request,
+                            const UserPool& users) {
+  const Summoned* summoned =
+      FindOwnedById(summoned_, owner, request.summoned_id, "action");
+  if (summoned == nullptr) {
+    return;
+  }
+  users.Broadcast(net::packets::summoned::SummonedActionChange(
+                      *summoned, request.left, request.action),
+                  &owner);
+}
+
+}  // namespace lonems::game::field

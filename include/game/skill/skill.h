@@ -20,6 +20,12 @@ namespace lonems::game::skill {
 // is_keydown_skill 0x6E7D20. Their CP 229 use belongs to the attack path
 [[nodiscard]] bool IsKeydownSkill(int32_t skill_id);
 
+// get_max_gauge_time 0x6E9CE0: the keydown milliseconds of a full gauge
+[[nodiscard]] int32_t GetMaxGaugeTime(int32_t skill_id);
+
+// is_mark_of_nightlord_skill 0xC6B370
+[[nodiscard]] bool IsMarkOfNightLordSkill(int32_t skill_id);
+
 // is_antirepeat_buff_skill 0xC6B9C0. CP 229 carries the caster's point
 [[nodiscard]] bool IsAntiRepeatBuffSkill(int32_t skill_id);
 
@@ -119,6 +125,15 @@ struct BuffPlan {
 [[nodiscard]] std::expected<SkillUpPlan, SkillUpError> PlanSkillUp(
     const character::CharacterData& character, const wz::SkillEntry& skill,
     int32_t count);
+
+// is_usable_hyperskill_job 0xC6F2A0
+[[nodiscard]] bool IsUsableHyperSkillJob(int32_t job);
+// get_hyper_skill_point 0xCE1F60: the points of one Skill.wz hyper type left
+[[nodiscard]] int32_t GetHyperSkillPoint(
+    const character::CharacterData& character, int32_t hyper_type);
+// CP 413 from CUIHyperSkill::OnSkillLevelUpButton 0xFF2FE0: one level
+[[nodiscard]] std::expected<SkillUpPlan, SkillUpError> PlanHyperSkillUp(
+    const character::CharacterData& character, const wz::SkillEntry& skill);
 
 // CP 145 from CUser::SendFinalAttackRequestPacket 0x141A7F0
 struct FinalAttackRequest {

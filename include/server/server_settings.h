@@ -1,0 +1,81 @@
+#ifndef LONEMS_SERVER_SERVER_SETTINGS_H_
+#define LONEMS_SERVER_SERVER_SETTINGS_H_
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <filesystem>
+#include <optional>
+#include <string>
+#include <vector>
+
+#include "game/character/job.h"
+#include "server/server_config.h"
+#include "world/world_id.h"
+
+namespace lonems::server {
+
+// Indexed by game::character::Race. Only explorers are on by default
+[[nodiscard]] std::array<bool, kRaceSelectCount> DefaultEnabledRaces();
+
+// The values data/server.toml sets. The defaults are what a missing key gets
+struct ServerSettings {
+  // OnSelectCharacterResult 0x9E0960: the IPv4 the client connects to, in order
+  // The protected client self-destructs on a non-Nexon migrate address
+  std::array<uint8_t, 4> public_address = {8, 31, 99, 141};
+  uint16_t login_port = 8484;
+  uint16_t channel_port_base = 8585;
+  uint16_t channel_port_world_stride = 100;
+  uint16_t cash_shop_port = 8786;
+  int32_t exp_rate = 1;
+  int32_t meso_rate = 1;
+  int32_t drop_rate = 1;
+  std::vector<world::WorldId> worlds = {world::WorldId::kScania};
+  uint8_t channels_per_world = 3;
+  // False locks the race on race select and refuses its CP 73
+  std::array<bool, kRaceSelectCount> enabled_races = DefaultEnabledRaces();
+
+  [[nodiscard]] uint16_t ChannelPort(world::WorldId world_id,
+                                     uint8_t channel_id) const;
+  [[nodiscard]] size_t channel_count() const {
+    return worlds.size() * channels_per_world;
+  }
+  [[nodiscard]] bool IsRaceEnabled(int32_t race) const;
+  // CLogin+1388 starts all false, so without this table every race is locked
+  [[nodiscard]] RaceSelectOrder MakeRaceSelectOrder() const;
+};
+
+struct ServerSettingsLoadError {
+  std::string path;
+  int32_t line = 0;
+  std::string key;
+  std::string message;
+
+  [[nodiscard]] std::string ToString() const;
+};
+
+struct ServerSettingsLoadResult {
+  std::optional<ServerSettings> settings;
+  std::vector<ServerSettingsLoadError> errors;
+  std::vector<std::string> warnings;
+};
+
+// LONEMS_SERVER_CONFIG, else server.toml under LONEMS_DATA_DIR
+[[nodiscard]] std::filesystem::path ServerSettingsPathFromEnvironment();
+
+// Errors leave settings empty
+[[nodiscard]] ServerSettingsLoadResult LoadServerSettings(
+    const std::filesystem::path& path);
+
+// Loads the environment's file, logs it and sets it. Throws on an error
+void InitServerSettings();
+
+// The settings every role reads. Defaults until SetServerSettings runs
+[[nodiscard]] const ServerSettings& GetServerSettings();
+
+// Called once before any thread starts, never afterwards
+void SetServerSettings(const ServerSettings& settings);
+
+}  // namespace lonems::server
+
+#endif  // LONEMS_SERVER_SERVER_SETTINGS_H_

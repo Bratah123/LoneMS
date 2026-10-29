@@ -1,6 +1,7 @@
 #include "game/inventory/inventory.h"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <initializer_list>
@@ -10,6 +11,7 @@
 
 #include "game/character/character_data.h"
 #include "game/character/character_stat.h"
+#include "game/character/job.h"
 #include "game/character/new_character.h"
 #include "game/item/body_part.h"
 #include "game/item/item.h"
@@ -168,9 +170,31 @@ constexpr int32_t kGmCategory = 9;
 constexpr int32_t kSuperGmCategory = 8;
 // IsAbleToEquipStat: Xenon also counts as a thief (bit 16)
 constexpr int32_t kXenonExtraMask = 16;
-constexpr int32_t kXenonBeginner = 3002;
 // IsAbleToEquipStat: reqJob -1 means beginners only
 constexpr int32_t kBeginnerOnlyReqJob = -1;
+// IsAbleToEquipStat: reqJob2 99 lets a Kanna (is_kinesis_job) wear it
+constexpr int32_t kKinesisReqJob2 = 99;
+// IsAbleToEquip: a reqJob2 99 item fits a Kanna only at NonBP 5200
+constexpr int32_t kKinesisEquipPosition = 5200;
+// IsAbleToEquip: the GM job passes the sub weapon and katara checks
+constexpr int32_t kGmJob = 900;
+// IsAbleToEquipSubWeapon 0x922250 groups 1350000 + offset
+constexpr int32_t kSecondaryBase = 1'350'000;
+constexpr int32_t kSecondaryCategory = 135;
+constexpr int32_t kShieldCategory = 109;
+constexpr int32_t kZeroSubWeaponCategory = 156;
+constexpr int32_t kZeroWeaponCategory = 157;
+// IsAbleToEquipSubWeapon: shields 1098xxx only Mihile, 1099xxx only Demon
+constexpr int32_t kMihileShieldGroup = 1098;
+constexpr int32_t kDemonShieldGroup = 1099;
+// is_hybrid_secondary: 13530xx is the Xenon controller
+constexpr int32_t kXenonSecondaryGroup = 13530;
+
+using character::IsJobBranch;
+using character::IsJobLine;
+using character::IsJobRace;
+using character::Job;
+using character::JobId;
 
 bool OneOf(const int16_t part, const std::initializer_list<BodyPart> parts) {
   return std::ranges::contains(parts, static_cast<BodyPart>(part));
@@ -187,26 +211,303 @@ int32_t GetJobCategory(const int32_t job) {
   return job / 100 == kEvanBranch ? kEvanCategory : job % 1000 / 100;
 }
 
-// is_res_hybrid_job 0x63DAC0 and is_davenger_job 0x471810
-bool SkipsStatRequirement(const int32_t job) {
-  return job / 100 == kXenonBranch || job == kXenonBeginner || job == 3101 ||
-         job == 3120 || job == 3121 || job == 3122;
+bool IsJob(const int32_t job, const Job value) { return job == JobId(value); }
+
+// is_res_hybrid_job 0x63DAC0
+bool IsResHybridJob(const int32_t job) {
+  return IsJobBranch(job, Job::kResHybrid) || IsJob(job, Job::kResHybridJr);
 }
 
-bool IsJobAllowed(const int32_t job, const wz::ItemTemplate& item) {
+// is_davenger_job 0x471810
+bool IsDavengerJob(const int32_t job) {
+  return IsJob(job, Job::kDAvenger) || IsJob(job, Job::kDAvenger2) ||
+         IsJob(job, Job::kDAvenger3) || IsJob(job, Job::kDAvenger4);
+}
+
+// is_dslayer_job 0x5B14C0
+bool IsDSlayerJob(const int32_t job) {
+  return IsJob(job, Job::kDSlayer) || IsJob(job, Job::kDSlayer2) ||
+         IsJob(job, Job::kDSlayer3) || IsJob(job, Job::kDSlayer4) ||
+         IsJob(job, Job::kDSlayerJr);
+}
+
+// The is_<job>_job predicates of the form job / 100 == branch || job == jr
+bool IsBranchOrJr(const int32_t job, const Job branch, const Job jr) {
+  return IsJobBranch(job, branch) || IsJob(job, jr);
+}
+
+// is_kinesis_job 0x5B15E0 (its IDB name): the Kanna test
+bool IsKinesisJob(const int32_t job) {
+  return IsBranchOrJr(job, Job::kKanna, Job::kKannaJr);
+}
+
+// Job_IsJett 0x5B15B0
+bool IsJettJob(const int32_t job) {
+  return IsJobLine(job, Job::kJett2) || IsJob(job, Job::kJett);
+}
+
+// is_<third job>_job 0x63D910 ...: the three advancements of one line
+bool IsLineJob(const int32_t job, const Job first) {
+  return job >= JobId(first) && job <= JobId(first) + 2;
+}
+
+// get_job_mask 0x709AF0
+int32_t GetJobMask(const int32_t job) {
   const int32_t category = GetJobCategory(job);
   int32_t mask = category != 0 ? 1 << (category - 1) : 0;
-  if (job / 100 == kXenonBranch || job == kXenonBeginner) {
+  if (IsResHybridJob(job)) {
     mask += kXenonExtraMask;
   }
+  return mask;
+}
+
+// The reqJob / reqRace rule IsAbleToEquipStat 0x98B1F0 ends with
+bool IsJobAllowed(const int32_t job, const wz::ItemTemplate& item) {
+  const int32_t mask = GetJobMask(job);
   const int32_t race = job % 10000 / 1000;
   const int32_t race_bit = race != 0 ? 1 << (race - 1) : 0;
   const int32_t req_job = item.req_job();
-  const int32_t req_job2 = item.req_job2();
+  const int32_t req_race = item.req_race();
   return req_job == 0 || (req_job == kBeginnerOnlyReqJob && mask == 0) ||
-         (req_job2 == 0 && req_job > 0 && (req_job & mask) != 0) ||
-         (req_job2 > 0 && (req_job2 & race_bit) != 0 && req_job > 0 &&
+         (req_race == 0 && req_job > 0 && (req_job & mask) != 0) ||
+         (req_race > 0 && (req_race & race_bit) != 0 && req_job > 0 &&
           (req_job & mask) != 0);
+}
+
+// is_matched_itemid_gender 0x581FB0
+bool IsMatchedItemIdGender(const int32_t item_id,
+                           const character::Gender gender) {
+  const auto category = static_cast<EquipCategory>(item::ItemSubType(item_id));
+  if (category == EquipCategory::kEmblem || category == EquipCategory::kBits) {
+    return true;
+  }
+  const character::Gender item_gender = character::GetGenderFromId(item_id);
+  return gender == character::Gender::kNone ||
+         item_gender == character::Gender::kNone || item_gender == gender;
+}
+
+// CItemInfo::IsAbleToEquipStat 0x98B1F0. reqGrade (EQUIPITEM+160) is not
+// typed: no v162.4 item sets it
+bool IsAbleToEquipStat(const wz::ItemTemplate& item,
+                       const item::ItemSlotEquip& equip,
+                       const EquipCheck& check) {
+  const int32_t category = GetJobCategory(check.job);
+  if (category == kGmCategory || category == kSuperGmCategory) {
+    return true;
+  }
+  const int32_t req_level =
+      item.req_level() + equip.item.inc_req - equip.item.reduce_req;
+  const int32_t req_job2 = item.req_job2();
+  return IsMatchedItemIdGender(item.item_id(), check.gender) &&
+         check.level >= req_level && check.str >= item.req_str() &&
+         check.dex >= item.req_dex() && check.int_ >= item.req_int() &&
+         check.luk >= item.req_luk() &&
+         (item.req_pop() == 0 || check.pop >= item.req_pop()) &&
+         (req_job2 == check.job / 100 || req_job2 == 0 ||
+          (req_job2 == kKinesisReqJob2 && IsKinesisJob(check.job))) &&
+         IsJobAllowed(check.job, item);
+}
+
+// is_dual_job_born 0x5B1520: an explorer with sub job 1
+constexpr int32_t kDualBladeSubJob = 1;
+
+bool IsDualJobBorn(const int32_t job, const int32_t sub_job) {
+  return IsJobRace(job, character::JobRace::kNormal) &&
+         sub_job == kDualBladeSubJob;
+}
+
+// is_orb 0x560A00, is_dragon_soul 0x560A40 and the other 1350000 + offset
+// groups: [first, end)
+bool IsSecondaryInRange(const int32_t item_id, const int32_t first,
+                        const int32_t end) {
+  const int32_t offset = item_id - kSecondaryBase;
+  return item_id / 10000 == kSecondaryCategory && offset >= first &&
+         offset < end;
+}
+
+struct JobSecondary {
+  int32_t group = 0;
+  bool (*fits)(int32_t job) = nullptr;
+};
+
+// is_hero_medal 0x560B40 to is_cygnus_gem 0x560E70: item id / 10 groups
+constexpr std::array<JobSecondary, 18> kJobSecondaries = {{
+    {.group = 135220,
+     .fits = [](const int32_t job) { return IsLineJob(job, Job::kFighter); }},
+    {.group = 135221,
+     .fits = [](const int32_t job) { return IsLineJob(job, Job::kPage); }},
+    {.group = 135222,
+     .fits = [](const int32_t job) { return IsLineJob(job, Job::kSpearman); }},
+    {.group = 135223,
+     .fits =
+         [](const int32_t job) {
+           return IsLineJob(job, Job::kWizardFirePoison);
+         }},
+    {.group = 135224,
+     .fits =
+         [](const int32_t job) {
+           return IsLineJob(job, Job::kWizardThunderCold);
+         }},
+    {.group = 135225,
+     .fits = [](const int32_t job) { return IsLineJob(job, Job::kCleric); }},
+    {.group = 135226,
+     .fits = [](const int32_t job) { return IsLineJob(job, Job::kHunter); }},
+    {.group = 135227,
+     .fits =
+         [](const int32_t job) { return IsLineJob(job, Job::kCrossbowman); }},
+    {.group = 135228,
+     .fits = [](const int32_t job) { return IsLineJob(job, Job::kThief); }},
+    {.group = 135229,
+     .fits = [](const int32_t job) { return IsLineJob(job, Job::kAssassin); }},
+    {.group = 135290,
+     .fits = [](const int32_t job) { return IsLineJob(job, Job::kInfighter); }},
+    {.group = 135291,
+     .fits =
+         [](const int32_t job) { return IsLineJob(job, Job::kGunslinger); }},
+    {.group = 135292,
+     .fits =
+         [](const int32_t job) {
+           return IsJobLine(job, Job::kCannonShooter2) ||
+                  IsJob(job, Job::kCannonShooter);
+         }},
+    {.group = 135293,
+     .fits =
+         [](const int32_t job) {
+           return IsBranchOrJr(job, Job::kAran, Job::kLegend) ||
+                  character::IsBeginnerJob(job);
+         }},
+    {.group = 135294,
+     .fits =
+         [](const int32_t job) {
+           return IsBranchOrJr(job, Job::kEvan, Job::kEvanJr) ||
+                  character::IsBeginnerJob(job);
+         }},
+    {.group = 135295,
+     .fits = [](const int32_t job) { return IsJobBranch(job, Job::kBMage); }},
+    {.group = 135296,
+     .fits =
+         [](const int32_t job) { return IsJobBranch(job, Job::kWildHunter); }},
+    {.group = 135297,
+     .fits =
+         [](const int32_t job) {
+           return IsJobRace(job, character::JobRace::kCygnus) ||
+                  character::IsBeginnerJob(job);
+         }},
+}};
+
+// CItemInfo::IsAbleToEquipSubWeapon 0x922250
+bool IsAbleToEquipSubWeapon(const int32_t item_id, const int32_t weapon_id,
+                            const int32_t job, const int32_t sub_job,
+                            const bool cash) {
+  const bool two_hand = IsTwoHandWeapon(weapon_id);
+  const WeaponType weapon_type = character::GetWeaponType(weapon_id);
+  const bool gm = job == kGmJob;
+  if (IsSecondaryInRange(item_id, 0, 2100)) {
+    return (!two_hand || weapon_type == WeaponType::kDualBow) &&
+           (IsBranchOrJr(job, Job::kMercedes, Job::kMercedesJr) || gm);
+  }
+  if (IsSecondaryInRange(item_id, 2100, 2200)) {
+    return !two_hand &&
+           (IsBranchOrJr(job, Job::kPhantom, Job::kPhantomJr) || gm);
+  }
+  if (item_id / 10000 == kShieldCategory) {
+    return (item_id / 1000 == kMihileShieldGroup || cash ||
+            !IsBranchOrJr(job, Job::kMichael1, Job::kMichael0)) &&
+           (item_id / 1000 == kDemonShieldGroup || cash ||
+            !IsBranchOrJr(job, Job::kDSlayer, Job::kDSlayerJr)) &&
+           !IsDualJobBorn(job, sub_job) && (cash || !IsResHybridJob(job));
+  }
+  if (IsSecondaryInRange(item_id, 2400, 2500)) {
+    return !two_hand &&
+           (IsBranchOrJr(job, Job::kLuminous, Job::kLuminousJr) || gm);
+  }
+  if (item_id / 100 == kXenonSecondaryGroup) {
+    return !two_hand && (IsResHybridJob(job) || gm);
+  }
+  if (IsSecondaryInRange(item_id, 2500, 2600)) {
+    return (!two_hand || weapon_type == WeaponType::kThSword) &&
+           (IsBranchOrJr(job, Job::kKaiser1, Job::kKaiserJr) || gm);
+  }
+  if (IsSecondaryInRange(item_id, 2600, 2700)) {
+    return !two_hand &&
+           (IsBranchOrJr(job, Job::kABurster1, Job::kABursterJr) || gm);
+  }
+  if (IsSecondaryInRange(item_id, 2700, 2800)) {
+    return IsJobBranch(job, Job::kMechanic) || gm;
+  }
+  const auto* const secondary =
+      std::ranges::find(kJobSecondaries, item_id / 10, &JobSecondary::group);
+  if (secondary != kJobSecondaries.end()) {
+    return secondary->fits(job) || gm;
+  }
+  if (item_id / 10000 == kZeroSubWeaponCategory) {
+    return character::IsZeroJob(job) || gm;
+  }
+  if (IsSecondaryInRange(item_id, 2810, 2820)) {
+    return character::IsBeastTamerJob(job) || gm;
+  }
+  if (IsSecondaryInRange(item_id, 2300, 2400)) {
+    return IsJettJob(job) || gm;
+  }
+  if (IsSecondaryInRange(item_id, 2800, 2810)) {
+    return (!two_hand || weapon_type == WeaponType::kKatana) &&
+           (IsBranchOrJr(job, Job::kHayato, Job::kHayatoJr) || gm);
+  }
+  if (IsSecondaryInRange(item_id, 2820, 2830)) {
+    return IsJettJob(job) || gm;
+  }
+  return true;
+}
+
+// CItemInfo::IsAbleToEquipSpecialJob 0x922940
+bool IsAbleToEquipSpecialJob(const int32_t job, const int32_t item_id) {
+  if (GetJobCategory(job) == kGmCategory) {
+    return true;
+  }
+  using enum WeaponType;
+  const WeaponType type = character::GetWeaponType(item_id);
+  const bool armed = type != kNone;
+  if (IsBranchOrJr(job, Job::kDSlayer, Job::kDSlayerJr) && armed &&
+      (!IsDavengerJob(job) || type != kOhDevilSword) &&
+      (!IsDSlayerJob(job) || (type != kOhAxe && type != kOhMace))) {
+    return false;
+  }
+  if (type == kOhDevilSword && !IsDavengerJob(job)) {
+    return false;
+  }
+  if (IsBranchOrJr(job, Job::kMichael1, Job::kMichael0) && armed &&
+      type != kOhSword && type != kOhAxe && type != kOhMace &&
+      type != kDagger) {
+    return false;
+  }
+  if (type == kRod && !IsBranchOrJr(job, Job::kLuminous, Job::kLuminousJr)) {
+    return false;
+  }
+  if (IsBranchOrJr(job, Job::kKaiser1, Job::kKaiserJr) && armed &&
+      type != kThSword && !IsSecondaryInRange(item_id, 2500, 2600)) {
+    return false;
+  }
+  const bool angelic = IsBranchOrJr(job, Job::kABurster1, Job::kABursterJr);
+  if ((type == kSoulShooter && !angelic) ||
+      (angelic && armed && type != kSoulShooter &&
+       !IsSecondaryInRange(item_id, 2600, 2700))) {
+    return false;
+  }
+  if ((type == kChainSword && !IsResHybridJob(job)) ||
+      (IsResHybridJob(job) && armed && type != kChainSword &&
+       type != kMagicArrowAndCarte)) {
+    return false;
+  }
+  const int32_t category = item_id / 10000;
+  if ((category == kZeroSubWeaponCategory || category == kZeroWeaponCategory) &&
+      !character::IsZeroJob(job)) {
+    return false;
+  }
+  if (IsJettJob(job) && armed && type != kGun &&
+      !IsSecondaryInRange(item_id, 2820, 2830)) {
+    return false;
+  }
+  return type != kScepter || character::IsBeastTamerJob(job);
 }
 
 }  // namespace
@@ -346,32 +647,141 @@ bool IsCorrectBodyPart(const int32_t item_id, const int16_t part,
   return OneOf(part, {kWeapon, kZeroWeapon});
 }
 
+bool IsAbleToEquip(const wz::ItemTemplate& item,
+                   const item::ItemSlotEquip& equip, const EquipCheck& check) {
+  const int32_t item_id = item.item_id();
+  if (item.durability() > 0 && equip.item.durability == 0) {
+    return false;
+  }
+  const bool dual_blade =
+      check.job >= JobId(Job::kDual1) && check.job <= JobId(Job::kDual5);
+  if (character::GetWeaponType(item_id) == WeaponType::kSubDagger &&
+      (IsTwoHandWeapon(check.weapon_item_id) ||
+       (!dual_blade && check.job != kGmJob))) {
+    return false;
+  }
+  if (!IsAbleToEquipSubWeapon(item_id, check.weapon_item_id, check.job,
+                              check.sub_job, item.cash() != 0) ||
+      !IsAbleToEquipSpecialJob(check.job, item_id)) {
+    return false;
+  }
+  EquipCheck checked = check;
+  if (IsCorrectBodyPart(item_id, static_cast<int16_t>(BodyPart::kPetWear),
+                        check.gender, false)) {
+    if (check.pet == nullptr || !wz::ItemInfo::Get().IsItemSuitedForPet(
+                                    item_id, check.pet->base.item_id)) {
+      return false;
+    }
+    checked.level = check.pet->level;
+  }
+  const auto category = static_cast<EquipCategory>(item::ItemSubType(item_id));
+  const int32_t pair_id = category == EquipCategory::kAndroid
+                              ? check.machine_heart_item_id
+                              : check.android_item_id;
+  if ((category == EquipCategory::kAndroid ||
+       category == EquipCategory::kMachineHeart) &&
+      pair_id != 0) {
+    if (const wz::ItemTemplate* pair = wz::ItemInfo::Get().GetItem(pair_id)) {
+      const wz::ItemTemplate& android =
+          category == EquipCategory::kAndroid ? item : *pair;
+      const wz::ItemTemplate& heart =
+          category == EquipCategory::kAndroid ? *pair : item;
+      if (android.grade() < heart.grade() ||
+          android.android_key() != heart.android_key()) {
+        return false;
+      }
+    }
+  }
+  if (item.req_spec_job() != 0 && check.job / 100 != item.req_spec_job()) {
+    return false;
+  }
+  const int32_t job_category = GetJobCategory(check.job);
+  if (IsResHybridJob(check.job) || IsDavengerJob(check.job)) {
+    if (job_category == kGmCategory || job_category == kSuperGmCategory) {
+      return true;
+    }
+    const int32_t req_level =
+        item.req_level() + equip.item.inc_req - equip.item.reduce_req;
+    return IsMatchedItemIdGender(item_id, check.gender) &&
+           checked.level >= req_level &&
+           (item.req_pop() == 0 || check.pop >= item.req_pop()) &&
+           IsJobAllowed(check.job, item);
+  }
+  if (!IsAbleToEquipStat(item, equip, checked)) {
+    return false;
+  }
+  if (character::IsZeroJob(check.job) &&
+      character::GetGenderFromId(item_id) != character::Gender::kNone &&
+      item.cash() == 0) {
+    return false;
+  }
+  return !IsKinesisJob(check.job) || item.req_job2() != kKinesisReqJob2 ||
+         check.position == kKinesisEquipPosition;
+}
+
+const item::ItemSlotPet* FindActivePet(
+    const character::CharacterData& character, const int32_t index) {
+  const Inventory& cash = character.inventory(InventoryType::kCash);
+  for (int16_t position = 1; std::cmp_less_equal(position, cash.slot_count());
+       ++position) {
+    const InventoryItem* slot = cash.Find(position);
+    const auto* pet =
+        slot != nullptr ? std::get_if<item::ItemSlotPet>(&slot->item) : nullptr;
+    if (pet != nullptr && pet->active_state == index + 1) {
+      return pet;
+    }
+  }
+  return nullptr;
+}
+
+namespace {
+
+constexpr std::array<BodyPart, 3> kPetWearParts = {
+    BodyPart::kPetWear, BodyPart::kPetWear2, BodyPart::kPetWear3};
+
+}  // namespace
+
+bool IsPetWearBodyPart(const int16_t part) {
+  return std::ranges::contains(kPetWearParts, static_cast<BodyPart>(part));
+}
+
+const item::ItemSlotPet* GetActivePetForPetEquip(
+    const character::CharacterData& character, const int16_t part) {
+  const auto* const found =
+      std::ranges::find(kPetWearParts, static_cast<BodyPart>(part));
+  return found != kPetWearParts.end()
+             ? FindActivePet(character, static_cast<int32_t>(
+                                            found - kPetWearParts.begin()))
+             : nullptr;
+}
+
 bool CanEquip(const character::CharacterData& character,
-              const wz::ItemTemplate& item, const item::ItemSlotEquip& equip) {
+              const wz::ItemTemplate& item, const item::ItemSlotEquip& equip,
+              const int16_t part, const bool cash) {
   const character::CharacterStat& stat = character.character_stat();
-  const int32_t job = stat.job;
-  const int32_t category = GetJobCategory(job);
-  if (category == kGmCategory || category == kSuperGmCategory) {
-    return true;
-  }
-  const auto gender = static_cast<character::Gender>(stat.gender);
-  const character::Gender item_gender =
-      character::GetGenderFromId(item.item_id());
-  if (gender != character::Gender::kNone &&
-      item_gender != character::Gender::kNone && item_gender != gender) {
-    return false;
-  }
-  const int32_t req_level =
-      item.req_level() + equip.item.inc_req - equip.item.reduce_req;
-  if (std::cmp_less(stat.level, req_level) || !IsJobAllowed(job, item)) {
-    return false;
-  }
-  if (SkipsStatRequirement(job)) {
-    return true;
-  }
-  return stat.str >= item.req_str() && stat.dex >= item.req_dex() &&
-         stat.int_ >= item.req_int() && stat.luk >= item.req_luk() &&
-         (item.req_pop() == 0 || stat.pop >= item.req_pop());
+  const Inventory& equipped = character.inventory(InventoryType::kEquip);
+  const auto equipped_id = [&](const BodyPart body_part) {
+    const InventoryItem* slot =
+        equipped.Find(static_cast<int16_t>(-static_cast<int16_t>(body_part)));
+    return slot != nullptr ? item::Base(slot->item).item_id : 0;
+  };
+  const EquipCheck check{
+      .gender = static_cast<character::Gender>(stat.gender),
+      .level = stat.level,
+      .job = stat.job,
+      .sub_job = stat.sub_job,
+      .str = stat.str,
+      .dex = stat.dex,
+      .int_ = stat.int_,
+      .luk = stat.luk,
+      .pop = stat.pop,
+      .pvp_grade = stat.pvp_grade,
+      .pet = GetActivePetForPetEquip(character, part),
+      .weapon_item_id = equipped_id(BodyPart::kWeapon),
+      .android_item_id = equipped_id(BodyPart::kAndroid),
+      .machine_heart_item_id = equipped_id(BodyPart::kMachineHeart),
+      .position = cash ? part : kNormalEquipCheckPosition};
+  return IsAbleToEquip(item, equip, check);
 }
 
 }  // namespace lonems::game::inventory

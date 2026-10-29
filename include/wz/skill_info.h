@@ -230,6 +230,7 @@ namespace lonems::wz {
   F(kMdd2dam, mdd2dam, "mdd2dam")                                          \
   F(kMdd2pdd, mdd2pdd, "mdd2pdd")                                          \
   F(kMdd2pdx, mdd2pdx, "mdd2pdx")                                          \
+  F(kMdrLower, mdr_lower, "mdr")                                           \
   F(kMesoG, meso_g, "mesoG")                                               \
   F(kMesoR, meso_r, "mesoR")                                               \
   F(kMhp2damX, mhp2dam_x, "mhp2damX")                                      \
@@ -378,6 +379,8 @@ class SkillEntry {
   }
   [[nodiscard]] int32_t hyper() const { return hyper_; }
   [[nodiscard]] int32_t skill_type() const { return skill_type_; }
+  // elemAttr (SKILLENTRY +36), the aDamagedElemAttr index, 0 physical
+  [[nodiscard]] int32_t element() const { return element_; }
   // reqLev (SKILLENTRY +0x98), only hyper skills and two others set it
   [[nodiscard]] int32_t req_level() const { return req_level_; }
   // req/level, req/nextLevel and req/reqAmount
@@ -396,6 +399,12 @@ class SkillEntry {
   [[nodiscard]] int32_t fix_level() const { return fix_level_; }
   // growthInfo (SKILLENTRY +0x104): GetSkillLevelUpState refuses the skill
   [[nodiscard]] bool growth_info() const { return growth_info_; }
+  // mobCode (SKILLENTRY +612, CSkillInfo::LoadSkill 0xCCF508)
+  [[nodiscard]] int32_t mob_code() const { return mob_code_; }
+  // TargetMob children (SKILLENTRY +0xBB8, a set), sorted
+  [[nodiscard]] std::span<const int32_t> target_mobs() const {
+    return target_mobs_;
+  }
   [[nodiscard]] bool Has(SkillField field) const {
     return slots_[static_cast<size_t>(field)] != kNoSkillFieldSlot;
   }
@@ -418,10 +427,12 @@ class SkillEntry {
   int32_t master_level_ = 0;
   int32_t hyper_ = 0;
   int32_t skill_type_ = 0;
+  int32_t element_ = 0;
   int32_t req_level_ = 0;
   ReqUserLevel req_user_level_;
   int32_t fix_level_ = 0;
   int32_t psd_ = 0;
+  int32_t mob_code_ = 0;
   bool invisible_ = false;
   bool combat_orders_ = false;
   bool disable_ = false;
@@ -433,6 +444,7 @@ class SkillEntry {
   std::span<const FinalAttack> final_attacks_;
   std::span<const AdditionPsdOffset> addition_psd_;
   std::span<const AdditionPsdOffset> addition_weapon_psd_;
+  std::span<const int32_t> target_mobs_;
 };
 
 inline int32_t SkillLevelData::Get(SkillField field) const {
@@ -558,6 +570,7 @@ class SkillInfo {
   std::vector<int32_t> final_attack_weapon_types_;
   std::vector<int32_t> final_attack_skills_;
   std::vector<AdditionPsdOffset> addition_psds_;
+  std::vector<int32_t> target_mobs_;
   SkillInfoStats stats_;
   std::vector<MobSkillEntry> mob_skills_;
   std::vector<MobSkillLevelData> mob_skill_levels_;

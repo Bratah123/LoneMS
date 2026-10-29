@@ -17,6 +17,7 @@
 #include "server/migration/account_sessions.h"
 #include "server/migration/migration.h"
 #include "server/server_config.h"
+#include "server/server_settings.h"
 #include "util/log.h"
 #include "world/world.h"
 
@@ -38,7 +39,8 @@ LoginServer::LoginServer(net::IoContextPool& network_pool,
       parties_(parties),
       sweep_timer_(game_context_),
       tcp_server_(
-          "LoginServer", network_pool, game_context_, kLoginPort, *this,
+          "LoginServer", network_pool, game_context_,
+          GetServerSettings().login_port, *this,
           net::SocketOptions{.idle_timeout = kIdleTimeout,
                              .alive_interval = kAliveInterval,
                              .log_packets = kLogPackets,

@@ -53,6 +53,41 @@ std::optional<int32_t> ParseId(const std::string_view text) {
   return value;
 }
 
+// get_element_attribute 0xC69070 on the first elemAttr letter
+int32_t ParseSkillElement(const std::string_view text) {
+  if (text.empty()) {
+    return 0;
+  }
+  switch (text.front()) {
+    case 'I':
+    case 'i':
+      return 1;
+    case 'F':
+    case 'f':
+      return 2;
+    case 'L':
+    case 'l':
+      return 3;
+    case 'S':
+    case 's':
+      return 4;
+    case 'H':
+    case 'h':
+      return 5;
+    case 'D':
+    case 'd':
+      return 6;
+    case 'U':
+    case 'u':
+      return 7;
+    case 'G':
+    case 'g':
+      return 8;
+    default:
+      return 0;
+  }
+}
+
 // Each numeric child of psdSkill or psdWT, as (offset, count) into out
 std::pair<size_t, size_t> LoadAdditionPsd(const WzProperty list,
                                           std::vector<AdditionPsdOffset>& out) {
@@ -69,6 +104,21 @@ std::pair<size_t, size_t> LoadAdditionPsd(const WzProperty list,
 #undef LONEMS_ADDITION_PSD_READ
     out.push_back(offset);
   }
+  return {start, out.size() - start};
+}
+
+// TargetMob child names as a sorted set (0xCD26DC), (offset, count) into out
+std::pair<size_t, size_t> LoadTargetMobs(const WzProperty list,
+                                         std::vector<int32_t>& out) {
+  const size_t start = out.size();
+  for (const WzProperty child : list) {
+    if (const std::optional<int32_t> id = ParseId(child.name())) {
+      out.push_back(*id);
+    }
+  }
+  const std::ptrdiff_t first = static_cast<std::ptrdiff_t>(start);
+  std::sort(out.begin() + first, out.end());
+  out.erase(std::unique(out.begin() + first, out.end()), out.end());
   return {start, out.size() - start};
 }
 
@@ -171,6 +221,7 @@ SkillInfo SkillInfo::Load(const WzPackage& skill_wz) {
   std::vector<std::pair<size_t, size_t>> weapon_ranges;
   std::vector<std::pair<size_t, size_t>> psd_ranges;
   std::vector<std::pair<size_t, size_t>> weapon_psd_ranges;
+  std::vector<std::pair<size_t, size_t>> target_mob_ranges;
   for (const WzProperty image : skill_wz.root()) {
     for (const WzProperty skill : image["skill"]) {
       const std::optional<int32_t> skill_id = ParseId(skill.name());
@@ -184,11 +235,15 @@ SkillInfo SkillInfo::Load(const WzPackage& skill_wz) {
       entry.psd_ = skill.GetInt("psd", 0);
       entry.hyper_ = skill.GetInt("hyper", 0);
       entry.skill_type_ = skill.GetInt("skillType", 0);
+      entry.element_ = ParseSkillElement(skill["elemAttr"].GetString());
       entry.req_level_ = skill.GetInt("reqLev", 0);
       entry.disable_ = skill.GetInt("disable", 0) != 0;
       entry.fix_level_ = skill.GetInt("fixLevel", 0);
       entry.growth_info_ = skill["growthInfo"].valid();
+      entry.mob_code_ = skill.GetInt("mobCode", 0);
       entry.slots_.fill(kNoSkillFieldSlot);
+      target_mob_ranges.push_back(
+          LoadTargetMobs(skill["TargetMob"], info.target_mobs_));
 
       const WzProperty req = skill["req"];
       entry.req_user_level_ = ReqUserLevel{
@@ -299,9 +354,13 @@ SkillInfo SkillInfo::Load(const WzPackage& skill_wz) {
             .subspan(weapon_ranges[i].first, weapon_ranges[i].second);
   }
   info.addition_psds_.shrink_to_fit();
+  info.target_mobs_.shrink_to_fit();
   for (size_t i = 0; i < info.entries_.size(); ++i) {
     SkillEntry& entry = info.entries_[i];
     entry.values_ = info.values_.data() + value_offsets[i];
+    entry.target_mobs_ =
+        std::span(info.target_mobs_)
+            .subspan(target_mob_ranges[i].first, target_mob_ranges[i].second);
     entry.addition_psd_ =
         std::span(info.addition_psds_)
             .subspan(psd_ranges[i].first, psd_ranges[i].second);

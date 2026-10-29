@@ -10,6 +10,7 @@
 #include "game/skill/skill.h"
 #include "game/skill/skill_handler.h"
 #include "game/skill/skill_id.h"
+#include "game/summoned/summoned.h"
 #include "net/packet.h"
 #include "net/packet_handler.h"
 #include "net/packets/wvs_context/wvs_context_packet.h"
@@ -107,8 +108,19 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserSkillUseRequest) {
     RefuseSkillUse(server, client, skill_id, "malformed");
     return;
   }
-  const std::optional<uint8_t> affected_member_bits =
-      DecodeAffectedMemberBits(packet, skill_id);
+  std::optional<uint8_t> affected_member_bits;
+  std::optional<game::summoned::SummonedSkillUse> summon;
+  if (game::summoned::IsSummonedSkill(skill_id)) {
+    // CUserLocal::DoActiveSkill_Summon 0x153DEC0 sends no delay trailer
+    game::summoned::SummonedSkillUse use;
+    if (!use.Decode(packet, skill_id)) {
+      RefuseSkillUse(server, client, skill_id, "malformed summon tail");
+      return;
+    }
+    summon = use;
+  } else {
+    affected_member_bits = DecodeAffectedMemberBits(packet, skill_id);
+  }
   if (packet.failed()) {
     RefuseSkillUse(server, client, skill_id, "malformed tail");
     return;
@@ -118,7 +130,8 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserSkillUseRequest) {
           .skill_id = skill_id,
           .level = level,
           .update_time = update_time,
-          .affected_member_bits = affected_member_bits},
+          .affected_member_bits = affected_member_bits,
+          .summon = summon},
       std::chrono::steady_clock::now());
 }
 

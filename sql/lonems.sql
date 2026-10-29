@@ -15,7 +15,7 @@ CREATE TABLE schema_version (
   CONSTRAINT schema_version_single_row CHECK (id = 1)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
-INSERT INTO schema_version (id, version) VALUES (1, 18);
+INSERT INTO schema_version (id, version) VALUES (1, 19);
 
 CREATE TABLE accounts (
   id INT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -908,6 +908,32 @@ CREATE TABLE cash_charges (
   PRIMARY KEY (charge_id),
   UNIQUE KEY cash_charges_request (source, request_id),
   KEY cash_charges_pending (account_id, applied_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE cash_shop_favorites (
+  account_id INT UNSIGNED NOT NULL,
+  world_id TINYINT UNSIGNED NOT NULL,
+  commodity_sn INT NOT NULL,
+  added_at BIGINT NOT NULL DEFAULT 0,
+  PRIMARY KEY (account_id, world_id, commodity_sn),
+  CONSTRAINT cash_shop_favorites_owner FOREIGN KEY (account_id) REFERENCES accounts (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE cash_shop_cart_items (
+  account_id INT UNSIGNED NOT NULL,
+  world_id TINYINT UNSIGNED NOT NULL,
+  slot TINYINT UNSIGNED NOT NULL,
+  commodity_sn INT NOT NULL,
+  PRIMARY KEY (account_id, world_id, slot),
+  CONSTRAINT cash_shop_cart_items_owner FOREIGN KEY (account_id) REFERENCES accounts (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE cash_shop_likes (
+  account_id INT UNSIGNED NOT NULL,
+  commodity_sn INT NOT NULL,
+  PRIMARY KEY (account_id, commodity_sn),
+  KEY cash_shop_likes_commodity (commodity_sn),
+  CONSTRAINT cash_shop_likes_owner FOREIGN KEY (account_id) REFERENCES accounts (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 CREATE TABLE reward_box_items (

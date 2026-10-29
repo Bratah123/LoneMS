@@ -2,10 +2,14 @@
 
 #include <algorithm>
 #include <array>
+#include <chrono>
+#include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <span>
 
 #include "net/packet.h"
+#include "util/log.h"
 #include "util/numeric.h"
 #include "wz/mob_info.h"
 #include "wz/wz_package.h"
@@ -27,6 +31,9 @@ uint8_t StandMoveAction(const bool flip) {
 // CMob::OnHPIndicator 0xAE90E0 stores the u8 as a percent of the gauge
 constexpr int64_t kHpPercentFull = 100;
 
+// MobStat::DecodeTemporary 0xD29020 expires a block at now + 500 * t
+constexpr int64_t kMobStatTimeUnitMillis = 500;
+
 bool HasAppearOption(const MobAppearType appear) {
   return appear == MobAppearType::kRevived || static_cast<int8_t>(appear) >= 0;
 }
@@ -42,7 +49,7 @@ Mob::Mob(const wz::MobTemplate& mob_template, const MobSpawn& spawn,
       move_action_(StandMoveAction(spawn.flip)),
       foothold_(spawn.foothold),
       home_foothold_(spawn.foothold),
-      hp_(mob_template.max_hp()),
+      hp_(max_hp()),
       mp_(mob_template.max_mp()) {}
 
 int32_t Mob::template_id() const { return template_->template_id(); }
@@ -52,7 +59,14 @@ void Mob::SetController(const uint32_t character_id) {
   ++ctrl_sn_;
 }
 
-int64_t Mob::max_hp() const { return template_->max_hp(); }
+int64_t Mob::max_hp() const {
+  return template_->final_max_hp() > 0 ? template_->final_max_hp()
+                                       : template_->max_hp();
+}
+
+int32_t Mob::client_max_hp() const {
+  return util::ClampToInt32(template_->max_hp());
+}
 
 uint8_t Mob::hp_percent() const {
   const int64_t max = max_hp();
@@ -108,7 +122,100 @@ void Mob::EncodeStatData(net::OutPacket& packet) const {
 }
 
 void Mob::EncodeTemporary(net::OutPacket& packet) const {
-  temporary_flags_.Encode(packet);
+  EncodeTemporary(packet, temporary_flags_, MobStatClock::now());
+}
+
+void Mob::EncodeTemporary(net::OutPacket& packet, const MobStatFlags& flags,
+                          const MobStatClock::time_point now) const {
+  flags.Encode(packet);
+  for (size_t bit = 0; bit < static_cast<size_t>(kFirstTrailerOnlyMobStat);
+       ++bit) {
+    const auto stat = static_cast<MobStatFlag>(bit);
+    if (!flags.Test(stat)) {
+      continue;
+    }
+    const MobTemporaryStatEntry* entry = GetTemporaryStat(stat);
+    const int64_t remain =
+        entry == nullptr
+            ? 0
+            : std::chrono::duration_cast<std::chrono::milliseconds>(
+                  entry->expire - now)
+                  .count();
+    packet.Encode4(static_cast<uint32_t>(entry != nullptr ? entry->value : 0));
+    packet.Encode4(static_cast<uint32_t>(entry != nullptr ? entry->reason : 0));
+    packet.Encode2(static_cast<uint16_t>(
+        std::clamp<int64_t>(remain / kMobStatTimeUnitMillis, 0,
+                            std::numeric_limits<int16_t>::max())));
+  }
+}
+
+bool IsSupportedMobTemporaryStat(const MobStatFlag stat) {
+  return stat < kFirstTrailerOnlyMobStat &&
+         !std::ranges::contains(kMobStatsWithTrailer, stat);
+}
+
+bool HasMovementAffectingMobStat(const MobStatFlags& flags) {
+  return std::ranges::any_of(
+      kMovementAffectingMobStats,
+      [&](const MobStatFlag stat) { return flags.Test(stat); });
+}
+
+const MobTemporaryStatEntry* Mob::GetTemporaryStat(
+    const MobStatFlag stat) const {
+  const std::span<const MobTemporaryStatEntry> stats = temporary_stats();
+  const auto found =
+      std::ranges::find(stats, stat, &MobTemporaryStatEntry::stat);
+  return found == stats.end() ? nullptr : &*found;
+}
+
+MobStatFlags Mob::SetTemporaryStat(
+    const std::span<const MobTemporaryStatEntry> entries) {
+  MobStatFlags changed;
+  for (const MobTemporaryStatEntry& entry : entries) {
+    if (!IsSupportedMobTemporaryStat(entry.stat)) {
+      util::LogWarn("[Mob] stat {} has no plain MobStat block",
+                    static_cast<int>(entry.stat));
+      continue;
+    }
+    size_t index = 0;
+    while (index < temporary_stat_count_ &&
+           temporary_stats_[index].stat != entry.stat) {
+      ++index;
+    }
+    if (index == temporary_stat_count_) {
+      if (temporary_stat_count_ == temporary_stats_.size()) {
+        continue;
+      }
+      ++temporary_stat_count_;
+    }
+    temporary_stats_[index] = entry;
+    temporary_flags_.Set(entry.stat);
+    changed.Set(entry.stat);
+  }
+  if (!changed.IsEmpty()) {
+    ++calc_damage_stat_index_;
+  }
+  return changed;
+}
+
+MobStatFlags Mob::ResetExpiredTemporaryStats(
+    const MobStatClock::time_point now) {
+  MobStatFlags reset;
+  size_t kept = 0;
+  for (size_t index = 0; index < temporary_stat_count_; ++index) {
+    const MobTemporaryStatEntry& entry = temporary_stats_[index];
+    if (entry.expire <= now) {
+      temporary_flags_.Reset(entry.stat);
+      reset.Set(entry.stat);
+    } else {
+      temporary_stats_[kept++] = entry;
+    }
+  }
+  temporary_stat_count_ = kept;
+  if (!reset.IsEmpty()) {
+    ++calc_damage_stat_index_;
+  }
+  return reset;
 }
 
 void Mob::EncodeInitData(net::OutPacket& packet,
@@ -126,7 +233,13 @@ void Mob::EncodeInitData(net::OutPacket& packet,
     packet.Encode4(static_cast<uint32_t>(appear_option_));
   }
   packet.Encode1(carnival_team_);
-  packet.Encode4(static_cast<uint32_t>(util::ClampToInt32(hp_)));
+  // CMob::Init takes hp * 100 / GetMaxHP as the bar, so scale to that max
+  const int64_t client_hp =
+      max_hp() > 0
+          ? static_cast<int64_t>(static_cast<double>(hp_) * client_max_hp() /
+                                 static_cast<double>(max_hp()))
+          : 0;
+  packet.Encode4(static_cast<uint32_t>(util::ClampToInt32(client_hp)));
   packet.Encode4(static_cast<uint32_t>(effect_item_id_));
   if (const wz::WzProperty patrol = template_->info()["patrol"]) {
     const int32_t range = patrol.GetInt("range", 0);

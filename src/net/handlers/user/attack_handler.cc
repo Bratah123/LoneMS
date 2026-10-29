@@ -16,19 +16,21 @@ namespace {
 
 void HandleAttack(user::User& user, net::InPacket& packet,
                   const game::combat::AttackType type) {
-  if (user.field() == nullptr) {
-    return;
-  }
   game::combat::AttackRequest request;
-  if (const game::combat::AttackDecodeResult decoded =
-          request.Decode(packet, type);
-      decoded != game::combat::AttackDecodeResult::kDecoded) {
+  const game::combat::AttackDecodeResult decoded = request.Decode(packet, type);
+  // The client drew for every target it listed, whatever the server makes of it
+  const game::combat::AttackDraws draws =
+      user.mutable_damage_replay().Draw(request);
+  if (decoded != game::combat::AttackDecodeResult::kDecoded) {
     util::LogWarn("[Channel] {} attack (type {}, skill {}) not decoded: {}",
                   user.character_id(), static_cast<int>(type), request.skill_id,
                   game::combat::AttackDecodeResultName(decoded));
     return;
   }
-  user.OnAttack(request, std::chrono::steady_clock::now());
+  if (user.field() == nullptr) {
+    return;
+  }
+  user.OnAttack(request, draws, std::chrono::steady_clock::now());
 }
 
 }  // namespace

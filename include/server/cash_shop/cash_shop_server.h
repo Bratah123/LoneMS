@@ -41,6 +41,17 @@ struct CashShopSession {
   uint8_t return_channel_id = 0;
   std::vector<game::cash_shop::CashLockerItem> locker;
   net::packets::cash_shop::LockerCounts counts;
+  // The window state of cash_shop_favorites, cash_shop_cart_items and
+  // cash_shop_likes, written back on every change
+  std::vector<int32_t> favorites;
+  std::vector<int32_t> cart;
+  std::vector<int32_t> likes;
+
+  [[nodiscard]] game::cash_shop::CashShopViewer Viewer(
+      const game::cash_shop::CashShopLikeCounts& like_counts) const {
+    return {
+        .favorites = favorites, .likes = likes, .like_counts = &like_counts};
+  }
 };
 
 class CashShopServer : public net::PacketHandler {
@@ -92,6 +103,14 @@ class CashShopServer : public net::PacketHandler {
                 const net::packets::cash_shop::MoveStoLRequest& request);
   void SetWish(user::User& user,
                const net::packets::cash_shop::WishList& wishes);
+  // CP 827. Answers LP 1131, never touches the CP 821 request flag
+  void OpenCategory(user::User& user, int32_t idx);
+  void Search(user::User& user, std::span<const int32_t> item_ids);
+  void SetFavorite(user::User& user, int32_t sn, bool add);
+  // CP 827 0x66 on exit: the cart replaces the stored one
+  void SaveCart(user::User& user, std::span<const int32_t> sns);
+  // CP 827 0x69 / 0x6A. The client expects no answer
+  void SetLike(user::User& user, int32_t sn, bool like);
 
  private:
   [[nodiscard]] const world::World* FindWorld(uint8_t world_id) const;
@@ -106,6 +125,9 @@ class CashShopServer : public net::PacketHandler {
   void FinishRequest(user::User& user, CashShopSession& session);
   static void SendLockerAndWish(const user::User& user,
                                 const CashShopSession& session);
+  // LP 1130: the tree, the Home lists and an empty cart, Home last
+  void SendWindow(const user::User& user, const CashShopSession& session) const;
+  void LoadLikeCounts();
 
   std::span<const world::World> worlds_;
   asio::io_context& game_context_;
@@ -118,6 +140,7 @@ class CashShopServer : public net::PacketHandler {
   std::shared_ptr<game::inventory::ItemSnAllocator> item_sn_allocator_;
   ClientTable<user::User> users_;
   std::unordered_map<uint32_t, CashShopSession> sessions_by_character_;
+  game::cash_shop::CashShopLikeCounts like_counts_;
   bool stopped_ = false;
   net::TcpServer tcp_server_;
 };

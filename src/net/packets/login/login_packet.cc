@@ -12,6 +12,7 @@
 #include "net/opcodes.h"
 #include "net/packet.h"
 #include "server/server_config.h"
+#include "server/server_settings.h"
 #include "util/time.h"
 #include "world/world_information.h"
 
@@ -44,12 +45,13 @@ void EncodeResultHeader(OutPacket& packet, const CheckPasswordResultCode code,
   packet.Encode4(static_cast<uint32_t>(use_day));
 }
 
+// CLogin::OnCheckPasswordResult reads the race table only after a nonzero u8
+constexpr bool kSendRaceSelectOrder = true;
+
 void EncodeRaceSelectOrder(OutPacket& packet) {
-  packet.Encode1(server::kRaceSelectOrder.has_value() ? 1 : 0);
-  if constexpr (!server::kRaceSelectOrder.has_value()) {
-    return;
-  }
-  const auto& [race_select_order, races] = *server::kRaceSelectOrder;
+  packet.Encode1(kSendRaceSelectOrder ? 1 : 0);
+  const auto [race_select_order, races] =
+      server::GetServerSettings().MakeRaceSelectOrder();
   packet.Encode1(race_select_order);
   for (const auto& [enabled, disabled_race_reason] : races) {
     packet.Encode1(enabled ? 1 : 0);

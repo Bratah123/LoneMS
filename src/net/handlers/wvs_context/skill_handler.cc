@@ -24,6 +24,37 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserSkillUpRequest) {
   client.OnSkillUpRequest(skill_id, count);
 }
 
+// CWvsContext::SendHyperSkillUpRequest 0x16DA6F0: update time, skill id
+LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserHyperSkillUpRequest) {
+  static_cast<void>(packet.Decode4());
+  const auto skill_id = static_cast<int32_t>(packet.Decode4());
+  if (packet.failed() || packet.remaining() != 0) {
+    util::LogWarn("[{}] {} sent a malformed hyper skill up request",
+                  server.name(), client.character_id());
+    client.socket().SendPacket(
+        net::packets::wvs_context::ChangeSkillRecordResult({}, true, false));
+    return;
+  }
+  client.OnHyperSkillUpRequest(skill_id);
+}
+
+// SendHyperSkillResetRequest 0x16DA7A0 is exclusive. The reset is not built
+LONEMS_PACKET_HANDLER(ChannelServer,
+                      opcode::Client::kUserHyperSkillResetRequset) {
+  static_cast<void>(packet.Decode4());
+  const int32_t all = packet.Decode1();
+  const int32_t type = packet.Decode1();
+  if (packet.failed() || packet.remaining() != 0) {
+    util::LogWarn("[{}] {} sent a malformed hyper skill reset request",
+                  server.name(), client.character_id());
+  } else {
+    util::LogInfo("[{}] {} hyper skill reset (all {}, type {}) refused",
+                  server.name(), client.character_id(), all, type);
+  }
+  client.socket().SendPacket(
+      net::packets::wvs_context::ChangeSkillRecordResult({}, true, false));
+}
+
 // Empty, from OnTemporaryStatSet 0x16F0B50 and Reset 0x16D3660. No reply
 LONEMS_PACKET_HANDLER(ChannelServer,
                       opcode::Client::kUserCalcDamageStatSetRequest) {

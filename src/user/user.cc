@@ -5,7 +5,9 @@
 #include <bit>
 #include <charconv>
 #include <chrono>
+#include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <expected>
 #include <format>
 #include <limits>
@@ -31,7 +33,9 @@
 #include "game/constants/combat_constants.h"
 #include "game/constants/level_constants.h"
 #include "game/constants/skill_constants.h"
+#include "game/constants/summoned_constants.h"
 #include "game/field/field.h"
+#include "game/field/pool/summoned_pool.h"
 #include "game/inventory/inventory.h"
 #include "game/inventory/inventory_change.h"
 #include "game/item/body_part.h"
@@ -45,6 +49,8 @@
 #include "game/shop/shop.h"
 #include "game/skill/skill.h"
 #include "game/skill/skill_id.h"
+#include "game/summoned/summoned.h"
+#include "game/summoned/summoned_handler.h"
 #include "net/client_socket.h"
 #include "net/packets/field/user_pool_packet.h"
 #include "net/packets/shop_dlg/shop_dlg_packet.h"
@@ -197,7 +203,10 @@ User::User(std::shared_ptr<net::ClientSocket> socket, const uint64_t session,
       character_data_(std::move(character_data)),
       key_mapped_(std::move(key_mapped)),
       temporary_stats_(std::move(temporary_stats)),
+      farm_potential_time_(util::NowUnixMillis()),
       damage_seeds_(MakeDamageSeeds()) {
+  damage_replay_.Seed(damage_seeds_);
+  mob_hit_replay_.Seed(damage_seeds_);
   LoadSkillCooltimes(std::chrono::steady_clock::now());
   DropUnusedBeastTamerLayouts();
   if (AutoAssignBeginnerAp() != 0) {
@@ -222,12 +231,18 @@ void User::OnEnterField(game::field::Field& field, const uint32_t field_id,
   AdvanceFieldKey();
   last_shared_field_ = field_id;
   state_ = UserState::kInField;
+  // Every field builds a new CUserLocal, whose ctor reads the farm list again
+  farm_potential_time_ = util::NowUnixMillis();
   // CField::Init reruns ValidateStat, and item options depend on the field
-  RecalcStats(game::stat::StatLayer::kBasic);
+  RecalcStats(game::stat::StatLayer::kPassiveSkill);
 }
 
 void User::OnLeaveField() {
   field_ = nullptr;
+  remote_state_.field_seat_id = kNoFieldSeat;
+  remote_state_.portable_chair_id = 0;
+  remote_state_.portable_chair_msg.clear();
+  remote_state_.chair_rand_effect = 0;
   open_shop_.reset();
   keydown_hold_.reset();
   state_ = UserState::kInTransit;
@@ -544,6 +559,7 @@ bool User::SetJob(const int16_t job) {
   }
   MarkDirty();
   SendStatChanged(flags);
+  GrantJobMasterLevels(job);
   socket_->SendPacket(net::packets::user::UserEffectLocal(
       net::packets::user::UserEffectType::kJobChanged));
   if (field_ != nullptr) {
@@ -558,6 +574,38 @@ bool User::SetJob(const int16_t job) {
       *this, game::job::JobEvent::kJobChanged,
       {.level_up = {}, .job_changed = {.old_job = old_job, .new_job = job}});
   return true;
+}
+
+// The client sets no master level on a job change, so the server gives them
+void User::GrantJobMasterLevels(const int16_t job) {
+  std::vector<game::character::SkillRecord> records;
+  for (const wz::SkillEntry& skill : wz::SkillInfo::Get().skills()) {
+    if (game::skill::GetSkillRoot(skill.skill_id()) != job ||
+        skill.master_level() <= 0 || skill.invisible() || skill.hyper() != 0 ||
+        !game::character::IsSkillNeedMasterLevel(skill.skill_id())) {
+      continue;
+    }
+    const game::character::SkillRecord* current =
+        character_data_->GetSkillRecord(skill.skill_id());
+    if (current != nullptr && current->master_level >= skill.master_level()) {
+      continue;
+    }
+    records.push_back(
+        {.skill_id = skill.skill_id(),
+         .level = current != nullptr ? current->level : 0,
+         .master_level = skill.master_level(),
+         .date_expire = current != nullptr ? current->date_expire : 0});
+  }
+  if (records.empty()) {
+    return;
+  }
+  for (const game::character::SkillRecord& record : records) {
+    character_data_->SetSkillRecord(record);
+  }
+  MarkDirty();
+  RecalcStats();
+  socket_->SendPacket(net::packets::wvs_context::ChangeSkillRecordResult(
+      records, false, false));
 }
 
 bool User::SetSkin(const uint8_t skin) {
@@ -666,6 +714,7 @@ void User::OnAbilityMassUpRequest(
   RecalcStats(game::stat::StatLayer::kBasic);
   socket_->SendPacket(net::packets::wvs_context::StatChanged(
       stat, flags | cs::kAp, ExclRequestAnswer()));
+  RunStatChangedEvents(flags | cs::kAp);
 }
 
 namespace {
@@ -820,6 +869,32 @@ void User::OnSkillUpRequest(const int32_t skill_id, const int32_t count) {
       std::span(&plan->record, 1), true, false));
 }
 
+// CUIHyperSkill::OnSkillLevelUpButton 0xFF2FE0 refuses in a PvP field
+void User::OnHyperSkillUpRequest(const int32_t skill_id) {
+  const wz::SkillEntry* skill = wz::SkillInfo::Get().GetSkill(skill_id);
+  std::expected<game::skill::SkillUpPlan, game::skill::SkillUpError> plan =
+      std::unexpected(game::skill::SkillUpError::kUnknownSkill);
+  if (skill != nullptr) {
+    plan = game::skill::PlanHyperSkillUp(*character_data_, *skill);
+  }
+  if (plan && field_ != nullptr &&
+      field_->field_template().field_type() == game::stat::kFieldTypePvp) {
+    plan = std::unexpected(game::skill::SkillUpError::kNotLearnable);
+  }
+  if (!plan) {
+    util::LogWarn("[User] {} hyper skill up {} refused: {}", character_id_,
+                  skill_id, game::skill::SkillUpErrorName(plan.error()));
+    socket_->SendPacket(
+        net::packets::wvs_context::ChangeSkillRecordResult({}, true, false));
+    return;
+  }
+  character_data_->SetSkillRecord(plan->record);
+  MarkDirty();
+  RecalcStats();
+  socket_->SendPacket(net::packets::wvs_context::ChangeSkillRecordResult(
+      std::span(&plan->record, 1), true, false));
+}
+
 bool User::TeachSkill(const int32_t skill_id, const int32_t level,
                       const std::optional<int32_t> master_level) {
   const wz::SkillEntry* skill = wz::SkillInfo::Get().GetSkill(skill_id);
@@ -857,6 +932,37 @@ int32_t User::UsableSkillLevel(const wz::SkillEntry& skill,
                   skill.max_level());
 }
 
+namespace {
+
+// Why a CP 229 summon cannot be placed, before any cost is taken
+std::optional<std::string_view> CheckSummonedSkillUse(
+    const User& user, const game::field::Field& field,
+    const game::skill::SkillUseRequest& request) {
+  if (!game::summoned::IsSupportedSummonedSkill(request.skill_id)) {
+    return "a summon whose packets are not built";
+  }
+  if (!request.summon) {
+    return "no summon spot";
+  }
+  const game::summoned::SummonedPosition& spot = request.summon->position;
+  if (std::abs(spot.x - user.position().x) >
+          game::constants::kSummonedCreateRangeX ||
+      std::abs(spot.y - user.position().y) >
+          game::constants::kSummonedCreateRangeY) {
+    return "summon spot out of range";
+  }
+  const game::field::SummonedPool& pool = field.summoned_pool();
+  const size_t others =
+      pool.CountOwned(user.character_id(), game::field::kAllSummonedSkills) -
+      pool.CountOwned(user.character_id(), request.skill_id);
+  if (others >= game::constants::kMaxSummonedPerUser) {
+    return "too many summons out";
+  }
+  return std::nullopt;
+}
+
+}  // namespace
+
 // CUserLocal::SendSkillUseRequest 0x153FCF0 waits for an exclusive answer
 void User::OnSkillUseRequest(const game::skill::SkillUseRequest& request,
                              const std::chrono::steady_clock::time_point now) {
@@ -885,28 +991,36 @@ void User::OnSkillUseRequest(const game::skill::SkillUseRequest& request,
     refuse(usable == 0 ? "not learned" : "above the learned level");
     return;
   }
+  const bool summon_skill = game::summoned::IsSummonedSkill(request.skill_id);
+  if (summon_skill) {
+    if (const std::optional<std::string_view> reason =
+            CheckSummonedSkillUse(*this, *field_, request)) {
+      refuse(*reason);
+      return;
+    }
+  }
   const wz::SkillLevelData data = skill->GetLevelData(request.level);
   const game::skill::SkillHandlerFunction handler =
       game::skill::FindSkillHandler(request.skill_id);
   const std::optional<game::skill::BuffPlan> buff =
-      handler == nullptr
+      handler == nullptr && !summon_skill
           ? game::skill::PlanGenericBuff(*skill, request.level, now)
           : std::nullopt;
-  if (handler == nullptr && !buff) {
+  if (handler == nullptr && !buff && !summon_skill) {
     refuse("no generic effect and no skill handler");
     return;
   }
-  std::erase_if(skill_cooltimes_, [&](const SkillCooltime& cooltime) {
-    return cooltime.ready <= now;
-  });
-  if (std::ranges::contains(skill_cooltimes_, request.skill_id,
-                            &SkillCooltime::skill_id)) {
+  if (IsSkillCoolingDown(request.skill_id, now)) {
     refuse("cooltime");
     return;
   }
   if (data.mp_con() > stat.mp ||
       (data.hp_con() > 0 && data.hp_con() >= stat.hp)) {
     refuse("not enough MP or HP");
+    return;
+  }
+  if (!TakeSkillCooltime(*skill, request.level, now)) {
+    refuse("cooltime");
     return;
   }
   uint64_t flags = 0;
@@ -921,26 +1035,100 @@ void User::OnSkillUseRequest(const game::skill::SkillUseRequest& request,
   if (flags != 0) {
     MarkDirty();
   }
-  if (data.cooltime() > 0) {
-    skill_cooltimes_.push_back(
-        SkillCooltime{.skill_id = request.skill_id,
-                      .ready = now + std::chrono::seconds(data.cooltime())});
-    MarkDirty();
-    socket_->SendPacket(net::packets::user::SkillCooltimeSet(request.skill_id,
-                                                             data.cooltime()));
+  if (summon_skill) {
+    static_cast<void>(CreateSummoned(*skill, request.level, request));
   }
   if (buff) {
     SetTemporaryStat(buff->entries());
-  } else {
+  } else if (handler != nullptr) {
     handler(*this, *skill, request.level, request);
   }
   socket_->SendPacket(
       net::packets::wvs_context::StatChanged(stat, flags, ExclRequestAnswer()));
+  RunStatChangedEvents(flags);
   if (request.affected_member_bits &&
       game::skill::IsPartyStatChangeSkill(request.skill_id) &&
       !game::skill::IsPartyReviveSkill(request.skill_id)) {
     ApplyPartySkill(*skill, request.level, *request.affected_member_bits);
   }
+}
+
+// The client learns a cooltime only from LP 745 and checks it before it sends
+bool User::TakeSkillCooltime(const wz::SkillEntry& skill, const int32_t level,
+                             const std::chrono::steady_clock::time_point now) {
+  if (IsSkillCoolingDown(skill.skill_id(), now)) {
+    return false;
+  }
+  const game::skill::SkillCooltimeFunction rule =
+      game::skill::FindSkillCooltime(skill.skill_id());
+  const int32_t seconds = rule != nullptr
+                              ? rule(*this, skill, level)
+                              : skill.GetLevelData(level).cooltime();
+  if (seconds > 0) {
+    SetSkillCooltime(skill.skill_id(), seconds, now);
+  }
+  return true;
+}
+
+void User::SetSkillCooltime(const int32_t skill_id, const int32_t seconds,
+                            const std::chrono::steady_clock::time_point now) {
+  std::erase_if(skill_cooltimes_, [&](const SkillCooltime& cooltime) {
+    return cooltime.skill_id == skill_id || cooltime.ready <= now;
+  });
+  if (seconds > 0) {
+    skill_cooltimes_.push_back(SkillCooltime{
+        .skill_id = skill_id, .ready = now + std::chrono::seconds(seconds)});
+  }
+  MarkDirty();
+  socket_->SendPacket(
+      net::packets::user::SkillCooltimeSet(skill_id, std::max(seconds, 0)));
+}
+
+bool User::IsSkillCoolingDown(
+    const int32_t skill_id,
+    const std::chrono::steady_clock::time_point now) const {
+  return std::ranges::any_of(
+      skill_cooltimes_, [&](const SkillCooltime& cooltime) {
+        return cooltime.skill_id == skill_id && cooltime.ready > now;
+      });
+}
+
+game::stat::LearnedSkill User::GetLearnedSkill(const int32_t skill_id) const {
+  return game::stat::GetLearnedSkill(*character_data_, skill_id);
+}
+
+bool User::SetSkillValue(const int32_t skill_id, const size_t index,
+                         const int64_t value) {
+  const bool had = skill_values_.Has(skill_id);
+  if (!skill_values_.Set(skill_id, index, value)) {
+    util::LogWarn("[User] {} has no room for skill {} values", character_id_,
+                  skill_id);
+    return false;
+  }
+  if (!had && character_data_ != nullptr) {
+    skill_events_.Rebuild(*character_data_, temporary_stats_, skill_values_);
+  }
+  return true;
+}
+
+void User::ClearSkillValues(const int32_t skill_id) {
+  if (!skill_values_.Has(skill_id)) {
+    return;
+  }
+  skill_values_.Clear(skill_id);
+  if (character_data_ != nullptr) {
+    skill_events_.Rebuild(*character_data_, temporary_stats_, skill_values_);
+  }
+}
+
+void User::RunStatChangedEvents(const uint64_t flags) {
+  if (flags == 0) {
+    return;
+  }
+  game::skill::SkillEventData data;
+  data.stat_changed.flags = flags;
+  game::skill::RunSkillEvents(*this, game::skill::SkillEvent::kStatChanged,
+                              data);
 }
 
 // CUserLocal::FindParty 0x1531470 picked the members, which the server
@@ -1045,11 +1233,14 @@ void User::SendTemporaryStatReset(
 }
 
 void User::ResetTemporaryStat(const int32_t reason) {
+  const game::skill::TemporaryStatEndWatch ended(skill_events_,
+                                                 temporary_stats_);
   const game::stat::CharacterTemporaryStatFlag flag =
       temporary_stats_.ResetByReason(reason);
   if (!flag.IsEmpty()) {
     SendTemporaryStatReset(flag);
   }
+  ended.Fire(*this, game::skill::TemporaryStatEndReason::kCancelled);
 }
 
 void User::UpdateTemporaryStats(
@@ -1061,10 +1252,95 @@ void User::UpdateTemporaryStats(
           temporary_stats_.Get(game::stat::CharacterTemporaryStat::kRegen)) {
     HealRegen(*regen, now);
   }
+  const game::skill::TemporaryStatEndWatch ended(skill_events_,
+                                                 temporary_stats_);
   const game::stat::CharacterTemporaryStatFlag flag =
       temporary_stats_.ResetExpired(now);
   if (!flag.IsEmpty()) {
     SendTemporaryStatReset(flag);
+  }
+  ended.Fire(*this, game::skill::TemporaryStatEndReason::kExpired);
+}
+
+const game::summoned::Summoned* User::CreateSummoned(
+    const wz::SkillEntry& skill, const int32_t level,
+    const game::skill::SkillUseRequest& request) {
+  return CreateSummoned(skill, level, request,
+                        game::summoned::GetDefaultSummonedType(skill));
+}
+
+const game::summoned::Summoned* User::CreateSummoned(
+    const wz::SkillEntry& skill, const int32_t level,
+    const game::skill::SkillUseRequest& request,
+    const game::summoned::SummonedType type) {
+  if (field_ == nullptr || !request.summon || level < 1 ||
+      std::cmp_greater(level, std::numeric_limits<uint8_t>::max())) {
+    return nullptr;
+  }
+  static_cast<void>(RemoveSummoned(
+      skill.skill_id(), game::summoned::SummonedLeaveType::kDefault));
+  return field_->summoned_pool().Create(
+      *field_, *this, skill, static_cast<uint8_t>(level),
+      request.summon->position, type, game::summoned::SummonedClock::now());
+}
+
+bool User::RemoveSummoned(const int32_t skill_id,
+                          const game::summoned::SummonedLeaveType leave) {
+  if (field_ == nullptr) {
+    return false;
+  }
+  game::field::RemovedSummonedList removed;
+  const size_t count = field_->summoned_pool().RemoveOwned(
+      character_id_, skill_id, leave, field_->user_pool(), removed);
+  for (const game::field::RemovedSummoned& left :
+       std::span(removed).first(count)) {
+    OnSummonedRemoved(left.summoned, left.leave);
+  }
+  return count > 0;
+}
+
+void User::RemoveAllSummoned(const game::summoned::SummonedLeaveType leave) {
+  static_cast<void>(RemoveSummoned(game::field::kAllSummonedSkills, leave));
+  DropCarriedSummoned(leave);
+}
+
+const game::summoned::Summoned* User::FindSummoned(
+    const int32_t skill_id) const {
+  if (field_ == nullptr) {
+    return nullptr;
+  }
+  return std::as_const(*field_).summoned_pool().FindOwned(character_id_,
+                                                          skill_id);
+}
+
+bool User::SetSummonedType(const int32_t skill_id,
+                           const game::summoned::SummonedType type) {
+  if (field_ == nullptr) {
+    return false;
+  }
+  game::summoned::Summoned* summoned =
+      field_->summoned_pool().FindOwned(character_id_, skill_id);
+  if (summoned == nullptr) {
+    return false;
+  }
+  summoned->ChangeType(type);
+  return true;
+}
+
+void User::OnSummonedRemoved(const game::summoned::Summoned& summoned,
+                             const game::summoned::SummonedLeaveType leave) {
+  game::skill::SkillEventData data;
+  data.subject_skill_id = summoned.skill_id();
+  data.summoned_removed = {.summoned = &summoned, .leave = leave};
+  game::skill::RunSkillEvents(*this, game::skill::SkillEvent::kSummonedRemoved,
+                              data);
+}
+
+void User::DropCarriedSummoned(const game::summoned::SummonedLeaveType leave) {
+  const std::vector<game::summoned::Summoned> dropped =
+      std::exchange(carried_summoned_, {});
+  for (const game::summoned::Summoned& summoned : dropped) {
+    OnSummonedRemoved(summoned, leave);
   }
 }
 
@@ -1140,7 +1416,10 @@ void User::RecalcStats(const game::stat::StatLayer from) {
   }
   const game::character::CharacterData& character = *character_data_;
   if (from == game::stat::StatLayer::kPassiveSkill) {
-    passive_skill_data_.Update(character);
+    passive_skill_data_.Update(character, temporary_stats_,
+                               {.guild_skills = {},
+                                .farm_potential_time = farm_potential_time_,
+                                .skill_values = &skill_values_});
   }
   const int64_t now = util::NowUnixMillis();
   const game::stat::EquippedItems equipped =
@@ -1149,11 +1428,14 @@ void User::RecalcStats(const game::stat::StatLayer from) {
       game::stat::CheckEquippedSetItem(equipped);
   const game::stat::ItemOptionContext options = MakeItemOptionContext(now);
   if (from <= game::stat::StatLayer::kBasic) {
+    // ValidateStat 0x16A2CF0 hands BasicStat the SecondaryStat of the last pass
     basic_stat_.SetFrom(character, equipped, sets, forced_stat_,
-                        temporary_stats_, passive_skill_data_, options);
+                        temporary_stats_, passive_skill_data_, secondary_stat_,
+                        options);
   }
   secondary_stat_.SetFrom(character, basic_stat_, equipped, sets, forced_stat_,
                           options);
+  skill_events_.Rebuild(character, temporary_stats_, skill_values_);
 }
 
 game::stat::ItemOptionContext User::MakeItemOptionContext(
@@ -1180,6 +1462,7 @@ void User::SendStatChanged(const uint64_t flags) {
   socket_->SendPacket(net::packets::wvs_context::StatChanged(
       character_data_->character_stat(), sent,
       net::packets::wvs_context::StatChangedExtra{}));
+  RunStatChangedEvents(sent);
 }
 
 bool User::SetLevel(const uint8_t level) {
@@ -1351,6 +1634,173 @@ bool User::TryEmotionChange(const std::chrono::steady_clock::time_point now) {
   }
   last_emotion_change_ = now;
   return true;
+}
+
+namespace {
+
+// SendSitOnPortableChairRequest 0x16A51D1 refuses a chair in field type 61
+constexpr int32_t kNoPortableChairFieldType = 61;
+// SendSitOnPortableChairRequest 0x16A51F7 allows this chair on noChair fields
+constexpr int32_t kNoChairExemptChair = 3010587;
+// is_text_chair_item 0x140DBF0: item id / 1000 == 3014
+constexpr int32_t kTextChairGroup = 3014;
+constexpr int32_t kTextChairGroupDivisor = 1000;
+// SetUtilDlg_Input 0x16A5593: 10 characters, 12 for chair 3013749
+constexpr size_t kChairMessageMax = 10;
+constexpr size_t kLongChairMessageMax = 12;
+constexpr int32_t kLongChairMessageChair = 3013749;
+// SendSitOnPortableChairRequest 0x16A502A: CanSendExclRequest(500)
+constexpr auto kPortableChairRequestInterval = std::chrono::milliseconds(500);
+// CUserLocal::SitResult 0x1493D50 x 10 / y 30, widened for unsent moves
+constexpr int32_t kFieldSeatRangeX = 100;
+constexpr int32_t kFieldSeatRangeY = 50;
+
+bool IsTextChairItem(const int32_t item_id) {
+  return item_id / kTextChairGroupDivisor == kTextChairGroup;
+}
+
+// CharacterData::GetItemInBag 0x6C2620 reads install bags only, never cash
+const game::item::ItemSlot* FindChair(const CharacterData& character,
+                                      const PortableChairSitRequest& request) {
+  if (request.in_bag) {
+    const std::optional<int16_t> bag_position =
+        NickItemBagPosition(request.position);
+    const game::item::ItemSlot* slot =
+        bag_position ? character.GetItem(InventoryType::kInstall, *bag_position)
+                     : nullptr;
+    return slot != nullptr && !game::item::Base(*slot).IsCashItem() ? slot
+                                                                    : nullptr;
+  }
+  const std::optional<InventoryType> type =
+      game::item::GetInventoryType(request.item_id);
+  if (!type || request.position < 1 ||
+      request.position > std::numeric_limits<int16_t>::max()) {
+    return nullptr;
+  }
+  return character.GetItem(*type, static_cast<int16_t>(request.position));
+}
+
+// The client stops at the first missing randEffect child and sends its index
+int32_t CountRandEffects(const wz::ItemTemplate& chair) {
+  const wz::WzProperty effects = chair.info()["randEffect"];
+  int32_t count = 0;
+  while (effects && effects[std::to_string(count)]) {
+    ++count;
+  }
+  return count;
+}
+
+std::string_view PortableChairRefusal(const CharacterData& character,
+                                      const game::field::Field& field,
+                                      const PortableChairSitRequest& request) {
+  if (character.character_stat().hp <= 0) {
+    return "dead";
+  }
+  if (!game::item::IsPortableChairItem(request.item_id)) {
+    return "not a portable chair";
+  }
+  const game::item::ItemSlot* slot = FindChair(character, request);
+  if (slot == nullptr || game::item::Base(*slot).item_id != request.item_id) {
+    return "not held at that position";
+  }
+  const wz::ItemTemplate* chair = wz::ItemInfo::Get().GetItem(request.item_id);
+  if (chair == nullptr) {
+    return "missing from Item.wz";
+  }
+  if (chair->req_level() > character.character_stat().level) {
+    return "level too low";
+  }
+  const wz::FieldTemplate& field_template = field.field_template();
+  if (field_template.field_type() == kNoPortableChairFieldType ||
+      (field_template.no_chair() != 0 &&
+       request.item_id != kNoChairExemptChair)) {
+    return "not allowed in this field";
+  }
+  const size_t message_max = request.item_id == kLongChairMessageChair
+                                 ? kLongChairMessageMax
+                                 : kChairMessageMax;
+  if (request.has_message != IsTextChairItem(request.item_id) ||
+      request.message.size() > message_max) {
+    return "bad message";
+  }
+  if (request.rand_effect < 0 ||
+      request.rand_effect > CountRandEffects(*chair)) {
+    return "bad random effect";
+  }
+  return {};
+}
+
+}  // namespace
+
+void User::OnPortableChairSitRequest(
+    const PortableChairSitRequest& request,
+    const std::chrono::steady_clock::time_point now) {
+  if (field_ == nullptr ||
+      now - last_portable_chair_request_ < kPortableChairRequestInterval) {
+    return;
+  }
+  last_portable_chair_request_ = now;
+  const std::string_view refusal =
+      PortableChairRefusal(*character_data_, *field_, request);
+  if (!refusal.empty()) {
+    util::LogWarn("[User] {} portable chair {} at {} refused: {}",
+                  character_id_, request.item_id, request.position, refusal);
+    StandUp();
+    return;
+  }
+  remote_state_.field_seat_id = kNoFieldSeat;
+  remote_state_.portable_chair_id = request.item_id;
+  remote_state_.portable_chair_msg = request.message;
+  remote_state_.chair_rand_effect = request.rand_effect;
+  socket_->SendPacket(net::packets::wvs_context::StatChanged(
+      character_data_->character_stat(), 0, ExclRequestAnswer()));
+  field_->user_pool().Broadcast(
+      net::packets::user_pool::UserSetActivePortableChair(*this), this);
+}
+
+void User::OnSitRequest(const int16_t field_seat_id) {
+  if (field_ == nullptr) {
+    return;
+  }
+  if (field_seat_id == kNoFieldSeat) {
+    StandUp();
+    return;
+  }
+  const std::span<const wz::FieldSeat> seats = field_->field_template().seats();
+  const auto seat =
+      std::ranges::find(seats, int32_t{field_seat_id}, &wz::FieldSeat::sn);
+  if (seat == seats.end() || character_data_->character_stat().hp <= 0 ||
+      std::abs(seat->position.x - position_.x) > kFieldSeatRangeX ||
+      std::abs(seat->position.y - position_.y) > kFieldSeatRangeY) {
+    util::LogWarn("[User] {} seat {} at ({}, {}) refused", character_id_,
+                  field_seat_id, position_.x, position_.y);
+    StandUp();
+    return;
+  }
+  if (remote_state_.portable_chair_id != 0) {
+    remote_state_.portable_chair_id = 0;
+    remote_state_.portable_chair_msg.clear();
+    remote_state_.chair_rand_effect = 0;
+    field_->user_pool().Broadcast(
+        net::packets::user_pool::UserSetActivePortableChair(*this), this);
+  }
+  remote_state_.field_seat_id = field_seat_id;
+  field_->user_pool().Broadcast(
+      net::packets::user_pool::UserSitResult(character_id_, field_seat_id));
+}
+
+void User::StandUp() {
+  const bool had_chair = remote_state_.portable_chair_id != 0;
+  remote_state_.field_seat_id = kNoFieldSeat;
+  remote_state_.portable_chair_id = 0;
+  remote_state_.portable_chair_msg.clear();
+  remote_state_.chair_rand_effect = 0;
+  field_->user_pool().Broadcast(
+      net::packets::user_pool::UserSitResult(character_id_, kNoFieldSeat));
+  if (had_chair) {
+    field_->user_pool().Broadcast(
+        net::packets::user_pool::UserSetActivePortableChair(*this), this);
+  }
 }
 
 bool User::TryTransferChannelRequest(
@@ -2133,7 +2583,38 @@ void User::OnMobKilled(const int32_t mob_id, const int32_t count) {
 
 // Combat (CUserLocal attacks, hits and keydown holds)
 
+game::combat::AttackReplayInput User::MakeAttackReplayInput(
+    const game::combat::AttackRequest& request, const wz::SkillEntry* skill,
+    const game::combat::CalcDamageSkillSource& skills) const {
+  const game::combat::ReplaySession session{
+      .character_id = character_id_,
+      .party_id = static_cast<int32_t>(party_members_.party_id),
+      .skill_values = &skill_values_,
+      .next_attack_critical = damage_replay_.next_attack_critical(),
+      .field_type =
+          field_ == nullptr ? 0 : field_->field_template().field_type()};
+  return game::combat::MakeAttackReplayInput(
+      session, *character_data_, basic_stat_, secondary_stat_,
+      passive_skill_data_, temporary_stats_, skills, request, skill);
+}
+
+game::combat::MobHitInput User::MakeMobHitInput(
+    const game::combat::HitRequest& hit,
+    const game::combat::CalcDamageSkillSource& skills) const {
+  return game::combat::MakeMobHitInput(
+      character_id_, *character_data_, basic_stat_, secondary_stat_,
+      passive_skill_data_, temporary_stats_, skills, &skill_values_, hit);
+}
+
+game::combat::HitReplay User::ReplayMobHit(
+    const game::combat::HitRequest& hit,
+    const std::chrono::steady_clock::time_point now) {
+  const game::combat::CharacterDataSkillSource skills(*character_data_);
+  return mob_hit_replay_.Resolve(MakeMobHitInput(hit, skills), now);
+}
+
 void User::OnAttack(const game::combat::AttackRequest& request,
+                    const game::combat::AttackDraws& draws,
                     const std::chrono::steady_clock::time_point now) {
   if (field_ == nullptr || request.field_key != field_key_) {
     return;
@@ -2154,11 +2635,11 @@ void User::OnAttack(const game::combat::AttackRequest& request,
   size_t max_hits = 1;
   int32_t mp_cost = 0;
   wz::SkillLevelData skill;
+  const wz::SkillEntry* entry = nullptr;
   if (request.skill_id != 0) {
     const game::character::SkillRecord* record =
         character_data_->GetSkillRecord(request.skill_id);
-    const wz::SkillEntry* entry =
-        wz::SkillInfo::Get().GetSkill(request.skill_id);
+    entry = wz::SkillInfo::Get().GetSkill(request.skill_id);
     if (record == nullptr || entry == nullptr || request.skill_level == 0 ||
         std::cmp_greater(request.skill_level, record->level)) {
       util::LogWarn(
@@ -2218,6 +2699,16 @@ void User::OnAttack(const game::combat::AttackRequest& request,
                   character_data_->character_stat().mp, mp_cost);
     return;
   }
+  if (entry != nullptr && !keydown &&
+      !TakeSkillCooltime(*entry, request.skill_level, now)) {
+    util::LogWarn("[User] {} attack with skill {} refused: cooltime",
+                  character_id_, request.skill_id);
+    return;
+  }
+  // The client computed its lines before the attack's MP was taken
+  const game::combat::CharacterDataSkillSource skills(*character_data_);
+  const game::combat::AttackReplayInput input =
+      MakeAttackReplayInput(request, entry, skills);
   if (keydown) {
     ++keydown_hold_->attacks;
     keydown_hold_->last_request = now;
@@ -2226,8 +2717,15 @@ void User::OnAttack(const game::combat::AttackRequest& request,
     IncMp(-mp_cost);
   }
   const std::optional<game::combat::AttackResult> result =
-      field_->OnUserAttack(*this, request, skill, now);
-  if (!result || request.skill_id == 0) {
+      field_->OnUserAttack(*this, request, skill, draws, input, now);
+  if (!result) {
+    return;
+  }
+  game::skill::SkillEventData resolved;
+  resolved.attack_resolved = {.result = &*result, .skill_id = request.skill_id};
+  game::skill::RunSkillEvents(*this, game::skill::SkillEvent::kAttackResolved,
+                              resolved);
+  if (request.skill_id == 0) {
     return;
   }
   last_skill_attack_ = AcceptedAttack{.skill_id = request.skill_id,
@@ -2297,6 +2795,14 @@ void User::OnHit(const int32_t damage) {
   if (damage <= 0 || dead()) {
     return;
   }
+  game::skill::SkillEventData hit;
+  hit.hit = {.damage = damage,
+             .lethal = damage >= character_data_->character_stat().hp,
+             .prevented = false};
+  game::skill::RunSkillEvents(*this, game::skill::SkillEvent::kHit, hit);
+  if (hit.hit.prevented) {
+    return;
+  }
   IncHp(-damage);
   if (!dead()) {
     return;
@@ -2314,9 +2820,12 @@ void User::OnHit(const int32_t damage) {
   if (exp_loss > 0) {
     std::ignore = IncExp(-exp_loss, false);
   }
+  RemoveAllSummoned(game::summoned::SummonedLeaveType::kUserDead);
   util::LogInfo("[User] {} died in field {} and lost {} EXP", character_id_,
                 stat.pos_map, exp_loss);
   game::job::RunJobEvent(*this, game::job::JobEvent::kDeath, {});
+  game::skill::SkillEventData death;
+  game::skill::RunSkillEvents(*this, game::skill::SkillEvent::kDeath, death);
 }
 
 bool User::dead() const { return character_data_->character_stat().hp <= 0; }
@@ -2386,6 +2895,11 @@ void User::OnSkillPrepareRequest(
                   character_data_->character_stat().mp, mp_cost);
     return;
   }
+  if (!TakeSkillCooltime(*entry, request.skill_level, now)) {
+    util::LogWarn("[User] {} keydown {} refused: cooltime", character_id_,
+                  request.skill_id);
+    return;
+  }
   keydown_hold_ = game::combat::KeydownHold{.skill_id = request.skill_id,
                                             .skill_level = request.skill_level,
                                             .started = now,
@@ -2398,6 +2912,10 @@ void User::OnSkillPrepareRequest(
 }
 
 void User::OnSkillCancelRequest(const int32_t skill_id) {
+  if (game::summoned::IsSummonedSkill(skill_id)) {
+    static_cast<void>(
+        RemoveSummoned(skill_id, game::summoned::SummonedLeaveType::kDefault));
+  }
   if (!keydown_hold_ || keydown_hold_->skill_id != skill_id) {
     ResetTemporaryStat(skill_id);
     return;

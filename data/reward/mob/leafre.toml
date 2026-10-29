@@ -595,6 +595,7 @@ entries = [
 [[mob]]
 id = 8180000  # Manon, level 115
 entries = [
+  { item = 4031343, min = 1, max = 1, prob = 1000000, quest = 1451 },  # The Heroic Pentagon
   { item = 1302056, min = 1, max = 1, prob = 4000 },  # Sparta
   { item = 1312030, min = 1, max = 1, prob = 4000 },  # Tomahawk
   { item = 1322045, min = 1, max = 1, prob = 4000 },  # Battle Hammer
@@ -665,6 +666,7 @@ entries = [
 [[mob]]
 id = 8180001  # Griffey, level 115
 entries = [
+  { item = 4031344, min = 1, max = 1, prob = 1000000, quest = 1451 },  # The Heroic Star
   { item = 1302056, min = 1, max = 1, prob = 4000 },  # Sparta
   { item = 1312030, min = 1, max = 1, prob = 4000 },  # Tomahawk
   { item = 1322045, min = 1, max = 1, prob = 4000 },  # Battle Hammer

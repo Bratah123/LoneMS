@@ -1,0 +1,33 @@
+#ifndef LONEMS_GAME_CONSTANTS_SUMMONED_CONSTANTS_H_
+#define LONEMS_GAME_CONSTANTS_SUMMONED_CONSTANTS_H_
+
+#include <chrono>
+#include <cstddef>
+#include <cstdint>
+
+namespace lonems::game::constants {
+
+// Summons one character may have out at once, every skill together
+inline constexpr size_t kMaxSummonedPerUser = 8;
+
+// How far from its owner a CP 229 may place a new summon. DoActiveSkill_Summon
+// moves some summons up to 350 px ahead and clamps to the field
+inline constexpr int32_t kSummonedCreateRangeX = 600;
+inline constexpr int32_t kSummonedCreateRangeY = 300;
+
+// The server position trails a moving summon by its unsent path
+inline constexpr int32_t kSummonedPositionSlackX = 300;
+inline constexpr int32_t kSummonedPositionSlackY = 200;
+
+// A summon attack packet arrives at most this often
+inline constexpr std::chrono::milliseconds kMinSummonedAttackInterval{150};
+
+// A timed summon skill (a heal, a buff) may come this much before its interval
+inline constexpr std::chrono::milliseconds kSummonedSkillIntervalSlack{1000};
+
+// The longest CP 505 tail after the action, a party mask and a few mob ids
+inline constexpr size_t kMaxSummonedSkillTailBytes = 64;
+
+}  // namespace lonems::game::constants
+
+#endif  // LONEMS_GAME_CONSTANTS_SUMMONED_CONSTANTS_H_

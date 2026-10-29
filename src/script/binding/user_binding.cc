@@ -15,6 +15,8 @@
 #include "game/character/character_data.h"
 #include "game/character/character_stat.h"
 #include "game/character/level.h"
+#include "game/field/field.h"
+#include "game/field/field_state.h"
 #include "game/inventory/inventory.h"
 #include "game/inventory/inventory_change.h"
 #include "game/item/item_slot.h"
@@ -72,6 +74,18 @@ InventoryType CheckInventoryType(const ScriptArgs& args, const int index) {
     luaL_argerror(args.state(), index + 1, "inventory type is 1-5");
   }
   return static_cast<InventoryType>(type);
+}
+
+}  // namespace
+
+namespace {
+
+int32_t LiveFieldId(const User& self, const ScriptArgs& args) {
+  const user::User& user = ResolveUser(self, args.state());
+  if (const game::field::Field* field = user.field()) {
+    return field->field_id();
+  }
+  return static_cast<int32_t>(user.character_data().character_stat().pos_map);
 }
 
 }  // namespace
@@ -308,13 +322,61 @@ LONEMS_SCRIPT_METHOD(User, setHair, "(self, hair: number) -> boolean") {
   return args.Return(ResolveUser(self, args.state()).SetHair(args.CheckInt(1)));
 }
 
+// The field the user stands in. Inside an instance pos_map is its exit
 LONEMS_SCRIPT_PROPERTY(User, fieldId, "number") {
-  return args.Return(static_cast<int64_t>(Stat(self, args).pos_map));
+  return args.Return(static_cast<int64_t>(LiveFieldId(self, args)));
 }
 
 LONEMS_SCRIPT_PROPERTY(User, field, "Field") {
-  return args.ReturnObject(
-      Field{.field_id = static_cast<int32_t>(Stat(self, args).pos_map)});
+  return args.ReturnObject(Field{.field_id = LiveFieldId(self, args)});
+}
+
+// 0 in a shared field
+LONEMS_SCRIPT_PROPERTY(User, instanceId, "number") {
+  const game::field::Field* field = ResolveUser(self, args.state()).field();
+  return args.Return(static_cast<int64_t>(
+      field != nullptr ? field->key().instance : game::field::kSharedInstance));
+}
+
+// Ends the conversation, then starts scripts/event/<name> in a new instance
+LONEMS_SCRIPT_METHOD(User, createInstance,
+                     "(self, name: string, fieldId: number?, withParty: "
+                     "boolean?) -> never") {
+  static_cast<void>(ResolveUser(self, args.state()));
+  EventStartAction start{.name = std::string(args.CheckString(1)),
+                         .field_id = std::nullopt,
+                         .with_party = args.OptBool(3, false)};
+  if (!args.IsNone(2)) {
+    start.field_id = args.CheckInt(2);
+  }
+  return ScriptEngine::From(args.state()).End(args.state(), std::move(start));
+}
+
+// The party's character ids, the user included. sameField keeps the ones
+// standing in the user's field
+LONEMS_SCRIPT_METHOD(User, partyMembers,
+                     "(self, sameField: boolean?) -> { number }") {
+  const user::User& user = ResolveUser(self, args.state());
+  const bool same_field = args.OptBool(1, false);
+  const game::field::Field* field = user.field();
+  lua_State* state = args.state();
+  lua_createtable(state, 0, 0);
+  int index = 1;
+  if (user.party_members().party_id == 0) {
+    lua_pushnumber(state, static_cast<double>(user.character_id()));
+    lua_rawseti(state, -2, index);
+    return 1;
+  }
+  for (const uint32_t member : user.party_members().character_ids) {
+    if (member == 0 ||
+        (same_field &&
+         (field == nullptr || field->user_pool().Find(member) == nullptr))) {
+      continue;
+    }
+    lua_pushnumber(state, static_cast<double>(member));
+    lua_rawseti(state, -2, index++);
+  }
+  return 1;
 }
 
 LONEMS_SCRIPT_METHOD(User, itemCount, "(self, itemId: number) -> number") {

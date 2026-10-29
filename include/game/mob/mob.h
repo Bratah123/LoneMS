@@ -2,6 +2,7 @@
 #define LONEMS_GAME_MOB_MOB_H_
 
 #include <array>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -63,6 +64,42 @@ struct DamageResult {
   int64_t hp_after = 0;
 };
 
+using MobStatClock = std::chrono::steady_clock;
+
+// One standard block of MobStat::DecodeTemporary 0xD29020 (n, r, t)
+struct MobTemporaryStatEntry {
+  MobStatFlag stat = MobStatFlag::kPAD;
+  int32_t value = 0;
+  int32_t reason = 0;
+  MobStatClock::time_point expire;
+};
+
+// MobStat::DecodeTemporary 0xD29020 reads more than n, r and t for these
+inline constexpr std::array kMobStatsWithTrailer{
+    MobStatFlag::kPDR,           MobStatFlag::kMDR,
+    MobStatFlag::kSpeed,         MobStatFlag::kPCounter,
+    MobStatFlag::kMCounter,      MobStatFlag::kAddDamParty,
+    MobStatFlag::kFatality,      MobStatFlag::kDeadlyCharge,
+    MobStatFlag::kIncizing,      MobStatFlag::kBMageDebuff,
+    MobStatFlag::kDarkLightning, MobStatFlag::kExplosion,
+};
+// MobStat::DecodeTemporary 0xD29020 reads only trailers from this bit on
+inline constexpr MobStatFlag kFirstTrailerOnlyMobStat = MobStatFlag::kBurned;
+
+// The bits that are a plain n, r, t block and nothing else
+[[nodiscard]] bool IsSupportedMobTemporaryStat(MobStatFlag stat);
+
+// sub_D05860 picks the stats that make LP 768 / 769 carry a move byte
+inline constexpr std::array kMovementAffectingMobStats{
+    MobStatFlag::kStun,    MobStatFlag::kFreeze, MobStatFlag::kRiseByToss,
+    MobStatFlag::kLifting, MobStatFlag::kSmite,  MobStatFlag::kTempMoveAbility,
+};
+
+[[nodiscard]] bool HasMovementAffectingMobStat(const MobStatFlags& flags);
+
+// At most this many statuses on one mob at a time
+inline constexpr size_t kMaxMobTemporaryStats = 16;
+
 struct MobSpawn {
   int16_t x = 0;
   int16_t y = 0;
@@ -90,7 +127,10 @@ class Mob {
   [[nodiscard]] int16_t foothold() const { return foothold_; }
   [[nodiscard]] int32_t mp() const { return mp_; }
   [[nodiscard]] int64_t hp() const { return hp_; }
+  // The real max HP: Mob.wz finalmaxHP when set, else maxHP
   [[nodiscard]] int64_t max_hp() const;
+  // CMob::GetMaxHP 0xAA8850, the 32-bit maxHP the client scales HP against
+  [[nodiscard]] int32_t client_max_hp() const;
   [[nodiscard]] bool dead() const { return dead_; }
   // CMob::OnHPIndicator 0xAE90E0 reads the remaining HP as a percent
   [[nodiscard]] uint8_t hp_percent() const;
@@ -105,6 +145,21 @@ class Mob {
   [[nodiscard]] bool has_temporary_stat() const {
     return !temporary_flags_.IsEmpty();
   }
+  [[nodiscard]] const MobStatFlags& temporary_flags() const {
+    return temporary_flags_;
+  }
+  [[nodiscard]] std::span<const MobTemporaryStatEntry> temporary_stats() const {
+    return std::span(temporary_stats_).first(temporary_stat_count_);
+  }
+  [[nodiscard]] const MobTemporaryStatEntry* GetTemporaryStat(
+      MobStatFlag stat) const;
+  // Replaces each entry's stat. Unsupported stats and a full list are skipped
+  MobStatFlags SetTemporaryStat(std::span<const MobTemporaryStatEntry> entries);
+  MobStatFlags ResetExpiredTemporaryStats(MobStatClock::time_point now);
+  // CMob +2124, which every status change advances
+  [[nodiscard]] uint8_t calc_damage_stat_index() const {
+    return calc_damage_stat_index_;
+  }
   void OnMove(int16_t x, int16_t y, uint8_t move_action, int16_t foothold);
 
   [[nodiscard]] uint32_t controller() const { return controller_; }
@@ -117,6 +172,9 @@ class Mob {
   void EncodeStatData(net::OutPacket& packet) const;
   // MobStat::DecodeTemporary 0xD29020
   void EncodeTemporary(net::OutPacket& packet) const;
+  // MobStat::DecodeTemporary 0xD29020 for the flag's stats only
+  void EncodeTemporary(net::OutPacket& packet, const MobStatFlags& flags,
+                       MobStatClock::time_point now) const;
   // CMob::Init sub_AE3090
   void EncodeInitData(net::OutPacket& packet, MobAppearType appear) const;
 
@@ -140,6 +198,8 @@ class Mob {
   bool has_shooting_mob_stat_ = false;
   uint8_t calc_damage_stat_index_ = 0;
   MobStatFlags temporary_flags_;
+  std::array<MobTemporaryStatEntry, kMaxMobTemporaryStats> temporary_stats_{};
+  size_t temporary_stat_count_ = 0;
   uint8_t carnival_team_ = kNoCarnivalTeam;
   int32_t effect_item_id_ = 0;
   int32_t phase_ = 0;

@@ -12,6 +12,9 @@
 namespace lonems::game::item {
 struct CashItemOption;
 }  // namespace lonems::game::item
+namespace lonems::wz {
+class FieldTemplate;
+}  // namespace lonems::wz
 
 namespace lonems::game::stat {
 
@@ -42,6 +45,70 @@ class SecondaryStat {
                const BasicStat& basic, const EquippedItems& equipped,
                const EquippedSetItems& sets, const ForcedStat& forced,
                const ItemOptionContext& options);
+
+  // SecondaryStat::GetPAD 0xD0C610: the base PAD with every buff on top
+  [[nodiscard]] int32_t GetPad(const character::CharacterData& character,
+                               const TemporaryStats& temporary,
+                               int32_t bullet_item_id, int32_t psd_pad_x,
+                               int32_t psd_pad_r, int32_t psd_lv2pad,
+                               int32_t inc_pad, bool shield) const;
+  // SecondaryStat::GetMAD 0xD0D120
+  [[nodiscard]] int32_t GetMad(const character::CharacterData& character,
+                               const TemporaryStats& temporary,
+                               int32_t psd_mad_x, int32_t psd_mad_r,
+                               int32_t psd_lv2mad, int32_t dragon_fury) const;
+  // SecondaryStat::GetPDD 0xD0D7C0
+  [[nodiscard]] int32_t GetPdd(int32_t base_pdd,
+                               const character::CharacterData& character,
+                               const TemporaryStats& temporary,
+                               int32_t psd_pdd_r, int32_t psd_pdd_x,
+                               bool shield, int32_t reincarnation,
+                               int32_t mdd_to_pdd) const;
+  // SecondaryStat::GetBasicPDD 0xD0E0F0: no buff rate, what pdd2mdd reads
+  [[nodiscard]] int32_t GetBasicPdd(int32_t base_pdd,
+                                    const character::CharacterData& character,
+                                    const TemporaryStats& temporary,
+                                    int32_t psd_pdd_r, int32_t psd_pdd_x) const;
+  // SecondaryStat::GetMDD 0xD0E360
+  [[nodiscard]] int32_t GetMdd(int32_t base_mdd,
+                               const character::CharacterData& character,
+                               const TemporaryStats& temporary,
+                               int32_t psd_mdd_r, int32_t psd_mdd_x,
+                               bool shield, int32_t pdd_to_mdd) const;
+  // SecondaryStat::GetBasicMDD 0xD0EC80
+  [[nodiscard]] int32_t GetBasicMdd(int32_t base_mdd,
+                                    const character::CharacterData& character,
+                                    const TemporaryStats& temporary,
+                                    int32_t psd_mdd_r, int32_t psd_mdd_x) const;
+  // SecondaryStat::GetACC 0xD0EEF0
+  [[nodiscard]] int32_t GetAcc(const character::CharacterData& character,
+                               const TemporaryStats& temporary,
+                               int32_t psd_acc_r, int32_t psd_acc_x,
+                               int32_t base_acc) const;
+  // SecondaryStat::GetEVA 0xD0F180
+  [[nodiscard]] int32_t GetEva(const character::CharacterData& character,
+                               const TemporaryStats& temporary,
+                               int32_t psd_eva_r, int32_t psd_eva_x,
+                               int32_t base_eva) const;
+  // SecondaryStat::GetSpeed 0xD0F300, before the physics clamp
+  [[nodiscard]] int32_t GetSpeed(const character::CharacterData& character,
+                                 const TemporaryStats& temporary,
+                                 int32_t psd_speed) const;
+  // SecondaryStat::GetJump 0x160FAB0, before the physics clamp
+  [[nodiscard]] int32_t GetJump(const TemporaryStats& temporary,
+                                int32_t psd_jump) const;
+  // SecondaryStat::GetIncSpeed 0xD04D40: CTS Speed with the viper charge
+  [[nodiscard]] int32_t GetIncSpeed(const character::CharacterData& character,
+                                    const TemporaryStats& temporary) const;
+  // sub_D044A0: CTS ACC with the viper charge
+  [[nodiscard]] int32_t GetIncAcc(const character::CharacterData& character,
+                                  const TemporaryStats& temporary) const;
+  // sub_D04610: CTS EVA with the viper charge
+  [[nodiscard]] int32_t GetIncEva(const character::CharacterData& character,
+                                  const TemporaryStats& temporary) const;
+  // SecondaryStat::GetDecreasedSpeed 0xD07E70: slows after the clamp
+  [[nodiscard]] static int32_t GetDecreasedSpeed(
+      const TemporaryStats& temporary, int32_t speed);
 
   [[nodiscard]] int32_t inc_max_damage() const { return inc_max_damage_; }
   [[nodiscard]] int32_t pad() const { return pad_; }
@@ -75,6 +142,10 @@ class SecondaryStat {
   [[nodiscard]] int32_t dam_reflect() const { return dam_reflect_; }
   [[nodiscard]] int32_t meso_up_by_item() const { return meso_up_by_item_; }
   [[nodiscard]] int32_t item_up_by_item() const { return item_up_by_item_; }
+  // SecondaryStat +0x315C nViperEnergyCharge
+  [[nodiscard]] int32_t viper_energy_charge() const {
+    return viper_energy_charge_;
+  }
   // The item totals of an attack, rebuilt with the rest of SetFrom
   [[nodiscard]] const AttackItemOption& attack_item_option() const {
     return attack_item_option_;
@@ -142,6 +213,82 @@ class SecondaryStat {
   StopForceAtom stop_force_atom_;
   int32_t viper_energy_charge_ = 0;
 };
+
+// sub_D05090: the bless skill's v (GetBlessSkill 0xD04EB0)
+[[nodiscard]] int32_t GetBlessAcc(const TemporaryStats& temporary);
+// sub_D050D0: the bless skill's w (GetBlessSkill 0xD04EB0)
+[[nodiscard]] int32_t GetBlessEva(const TemporaryStats& temporary);
+
+// BasicStat::GetAccUpByInsight 0xD053C0
+[[nodiscard]] int32_t GetAccUpByInsight(const BasicStat& basic);
+// BasicStat::GetEvaUpByInsight 0xD05420
+[[nodiscard]] int32_t GetEvaUpByInsight(const BasicStat& basic);
+// BasicStat::GetDefUpByWill 0xD055B0
+[[nodiscard]] int32_t GetDefUpByWill(const BasicStat& basic);
+// BasicStat::CalcBasePDD 0xD07190
+[[nodiscard]] int32_t CalcBasePdd(const BasicStat& basic);
+// BasicStat::CalcBaseMDD 0xD07210
+[[nodiscard]] int32_t CalcBaseMdd(const BasicStat& basic);
+// BasicStat::CalcBasePACC 0xD07290: the physical ACC base
+[[nodiscard]] int32_t CalcBasePacc(const BasicStat& basic);
+// BasicStat::CalcBaseMACC 0xD07310: the magic ACC base
+[[nodiscard]] int32_t CalcBaseMacc(const BasicStat& basic);
+// BasicStat::CalcBasePEVA 0xD07390
+[[nodiscard]] int32_t CalcBasePeva(const BasicStat& basic);
+// BasicStat::CalcBaseMEVA 0xD07410
+[[nodiscard]] int32_t CalcBaseMeva(const BasicStat& basic);
+
+// CAvatar::IsShiedEquiped 0xD43A10: the visible shield part is a shield
+[[nodiscard]] bool IsShieldEquipped(const character::CharacterData& character);
+// CAvatar m_nWeaponAttackSpeed: the weapon's Item.wz attackSpeed
+[[nodiscard]] int32_t GetWeaponAttackSpeed(
+    const character::CharacterData& character);
+
+// get_attack_speed_degree 0xCDEBB0: 2 (fastest) to 10, 0 to 10 with indie
+[[nodiscard]] int32_t GetAttackSpeedDegree(
+    const character::CharacterData& character, int32_t psd_action_speed,
+    int32_t weapon_attack_speed, int32_t skill_id, int32_t booster,
+    int32_t party_booster, int32_t aura_booster, int32_t frozen,
+    int32_t indie_booster);
+// CUserLocal::GetAttackActionSpeed 0x1530F50
+[[nodiscard]] int32_t GetAttackActionSpeed(
+    const character::CharacterData& character, const TemporaryStats& temporary,
+    int32_t psd_action_speed, int32_t weapon_attack_speed, int32_t skill_id,
+    int32_t field_type);
+
+// CVecCtrlUser::CalcPhysicsElements 0x1610FB0 on foot: speed and jump
+struct PhysicsStat {
+  // The client's physics speed, 20 above the window's percent
+  int32_t speed = 0;
+  int32_t jump = 0;
+};
+[[nodiscard]] PhysicsStat CalcPhysicsElements(
+    const character::CharacterData& character, const SecondaryStat& secondary,
+    const TemporaryStats& temporary, const PassiveSkillData& psd,
+    const ForcedStat& forced, int32_t field_id);
+
+// What the stat window (sub_12CE3C0) draws, with every buff applied
+struct StatWindow {
+  int32_t pad = 0;
+  int32_t mad = 0;
+  int32_t pdd = 0;
+  int32_t mdd = 0;
+  int32_t acc = 0;
+  int32_t magic_acc = 0;
+  int32_t eva = 0;
+  int32_t magic_eva = 0;
+  // Percent, as the window shows it
+  int32_t speed = 0;
+  int32_t jump = 0;
+  // get_attack_speed_degree of a plain attack, as CUserLocal reads it
+  int32_t attack_speed = 0;
+};
+// field is the user's field, nullptr with none
+[[nodiscard]] StatWindow MakeStatWindow(
+    const character::CharacterData& character, const BasicStat& basic,
+    const SecondaryStat& secondary, const PassiveSkillData& psd,
+    const ForcedStat& forced, const TemporaryStats& temporary,
+    const wz::FieldTemplate* field);
 
 }  // namespace lonems::game::stat
 

@@ -167,6 +167,25 @@ StatementId DebitStatement(const CashCurrency currency) {
   return StatementId::kUpdateAccountNxCreditIf;
 }
 
+Status SelectCommoditySns(Connection& connection, const StatementId id,
+                          std::vector<int32_t>& out, const auto... params) {
+  auto rows = connection.statement(id).Query(params...);
+  if (!rows) {
+    return std::unexpected(std::move(rows.error()));
+  }
+  while (true) {
+    int32_t sn = 0;
+    auto found = rows->Next(sn);
+    if (!found) {
+      return std::unexpected(std::move(found.error()));
+    }
+    if (!*found) {
+      return {};
+    }
+    out.push_back(sn);
+  }
+}
+
 Status InsertLockerRow(Connection& connection, const CashLockerRow& row) {
   return connection.statement(StatementId::kInsertCashLockerItem)
       .ExecuteTuple(row.Columns());
@@ -210,30 +229,118 @@ Result<CashShopAccountRows> LoadCashShopAccount(Connection& connection,
                                .character_slots = cash->character_slots,
                                .buy_char_count = cash->buy_char_count,
                                .character_count = 0,
-                               .locker = {}};
+                               .locker = {},
+                               .favorites = {},
+                               .cart = {},
+                               .likes = {}};
     auto count = CountCharacters(connection, account_id, world_id);
     if (!count) {
       return std::unexpected(std::move(count.error()));
     }
     result.character_count = *count;
-    auto rows = connection.statement(StatementId::kSelectCashLockerItems)
-                    .Query(account_id, world_id);
-    if (!rows) {
-      return std::unexpected(std::move(rows.error()));
+    {
+      auto rows = connection.statement(StatementId::kSelectCashLockerItems)
+                      .Query(account_id, world_id);
+      if (!rows) {
+        return std::unexpected(std::move(rows.error()));
+      }
+      while (true) {
+        CashLockerRow row;
+        auto found = rows->NextRow(row);
+        if (!found) {
+          return std::unexpected(std::move(found.error()));
+        }
+        if (!*found) {
+          break;
+        }
+        result.locker.push_back(row);
+      }
     }
-    while (true) {
-      CashLockerRow row;
-      auto found = rows->NextRow(row);
-      if (!found) {
-        return std::unexpected(std::move(found.error()));
-      }
-      if (!*found) {
-        break;
-      }
-      result.locker.push_back(row);
+    if (auto status = SelectCommoditySns(
+            connection, StatementId::kSelectCashShopFavorites, result.favorites,
+            account_id, world_id);
+        !status) {
+      return std::unexpected(std::move(status.error()));
+    }
+    if (auto status =
+            SelectCommoditySns(connection, StatementId::kSelectCashShopCart,
+                               result.cart, account_id, world_id);
+        !status) {
+      return std::unexpected(std::move(status.error()));
+    }
+    if (auto status =
+            SelectCommoditySns(connection, StatementId::kSelectCashShopLikes,
+                               result.likes, account_id);
+        !status) {
+      return std::unexpected(std::move(status.error()));
     }
     return result;
   });
+}
+
+Status SetCashShopFavorite(Connection& connection, const uint32_t account_id,
+                           const uint8_t world_id, const int32_t commodity_sn,
+                           const bool favorite, const int64_t now) {
+  if (favorite) {
+    return connection.statement(StatementId::kInsertCashShopFavorite)
+        .Execute(account_id, world_id, commodity_sn, now);
+  }
+  return connection.statement(StatementId::kDeleteCashShopFavorite)
+      .Execute(account_id, world_id, commodity_sn);
+}
+
+Status SaveCashShopCart(Connection& connection, const uint32_t account_id,
+                        const uint8_t world_id,
+                        const std::span<const int32_t> commodity_sns) {
+  return connection.Transaction([&] -> Status {
+    if (auto deleted = connection.statement(StatementId::kDeleteCashShopCart)
+                           .Execute(account_id, world_id);
+        !deleted) {
+      return deleted;
+    }
+    Statement& insert =
+        connection.statement(StatementId::kInsertCashShopCartItem);
+    for (size_t slot = 0; slot < commodity_sns.size(); ++slot) {
+      if (auto inserted =
+              insert.Execute(account_id, world_id, static_cast<uint8_t>(slot),
+                             commodity_sns[slot]);
+          !inserted) {
+        return inserted;
+      }
+    }
+    return {};
+  });
+}
+
+Status SetCashShopLike(Connection& connection, const uint32_t account_id,
+                       const int32_t commodity_sn, const bool liked) {
+  return connection
+      .statement(liked ? StatementId::kInsertCashShopLike
+                       : StatementId::kDeleteCashShopLike)
+      .Execute(account_id, commodity_sn);
+}
+
+Result<std::vector<CashShopLikeCount>> LoadCashShopLikeCounts(
+    Connection& connection) {
+  auto rows =
+      connection.statement(StatementId::kSelectCashShopLikeCounts).Query();
+  if (!rows) {
+    return std::unexpected(std::move(rows.error()));
+  }
+  std::vector<CashShopLikeCount> counts;
+  while (true) {
+    CashShopLikeCount like;
+    int64_t count = 0;
+    auto found = rows->Next(like.commodity_sn, count);
+    if (!found) {
+      return std::unexpected(std::move(found.error()));
+    }
+    if (!*found) {
+      return counts;
+    }
+    like.count = static_cast<uint32_t>(count);
+    counts.push_back(like);
+  }
 }
 
 Status InsertCashCharge(Connection& connection, const CashCharge& charge,

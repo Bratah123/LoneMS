@@ -42,6 +42,79 @@ enum class CashItemResultType : uint8_t {
   kMoveStoLFailed = 37,
 };
 
+// CP 827 subtypes, from the CCashShop senders
+enum class CashShopActionRequest : uint8_t {
+  // CCashShop::SendOpenCategoryRequest 0x5C8670: u32 category idx
+  kOpenCategory = 0x65,
+  // sub_5BD800 from the exit path sub_5C3670: u32 n, n x u32 cart SN
+  kCart = 0x66,
+  // sub_5BD610: u8 favorites view open, u32 SN (inferred add and remove)
+  kAddFavorite = 0x67,
+  kRemoveFavorite = 0x68,
+  // sub_5BD580: u32 SN (inferred like and unlike)
+  kLike = 0x69,
+  kUnlike = 0x6A,
+  // sub_5BD6D0: u32 n, n x u32 item id
+  kSearch = 0x6B,
+  // sub_5BD900, empty
+  kUnknown109 = 0x6D,
+  // sub_5BEF70 for each listed 5533 item: u32 SN, u32 item id
+  kRandomBoxInfo = 0x6F,
+};
+
+// LP 1130 (sub_6114C0) type byte, each a list the window keeps
+enum class CashShopInfoType : uint8_t {
+  kCategories = 3,
+  // sub_6796D0 switches the main pane to Home on this one
+  kBanner = 4,
+  kTopSellers = 5,
+  kSpecialItems = 6,
+  kFeaturedItems = 8,
+  // sub_654E80, the RightMenu Special Sale box
+  kSpecialSale = 9,
+  // CCashShop+21480, sent back by CP 827 kCart on exit
+  kCart = 10,
+};
+
+// LP 1131 (sub_611950) type byte
+enum class CashShopActionResultType : uint8_t {
+  kCategoryItems = 11,
+  kSearchResult = 13,
+  // sub_5B6E20(SN, type == 14) (inferred added and removed)
+  kFavoriteAdded = 14,
+  kFavoriteRemoved = 16,
+  kFavorites = 18,
+};
+
+// sub_6114C0 / sub_611950 list mode
+enum class CashShopListMode : uint8_t {
+  // sub_60F2C0 pops the type's error, the u8 after it is the code
+  kFailed = 0,
+  // Appends, then hands the whole pending list to sub_5C4300
+  kShow = 1,
+  // Appends to the pending list at 0x1E1F980 and shows nothing
+  kAppend = 2,
+};
+
+// sub_60F2C0 codes
+enum class CashShopListFailCode : uint8_t {
+  // Type 11 pops StringPool 10471, no information for that category
+  kNoCategory = 0,
+  // Type 13 pops StringPool 10469 "No search results found."
+  kNoSearchResults = 3,
+};
+
+// sub_611950 type 14 / 16 codes after u8 0
+enum class FavoriteFailCode : uint8_t {
+  // StringPool 12668 "An unknown error occurred."
+  kUnknown = 0,
+  // StringPool 10474, at most kMaxCashShopFavorites favorites
+  kTooMany = 5,
+};
+
+// sub_611950 type 14 / 16 code 5 (StringPool 10474) names this cap
+inline constexpr size_t kMaxCashShopFavorites = 50;
+
 // CP 821 Buy after the type byte (CCashShop::SendBuyRequest 0x5C9770)
 struct BuyRequest {
   uint8_t pay_is_maple_point = 0;
@@ -100,6 +173,33 @@ struct LockerCounts {
 
 [[nodiscard]] OutPacket MoveStoLDone(
     const game::cash_shop::CashLockerItem& item);
+
+// LP 1130 type 3 (sub_5C4140): mode 1, then every tree node
+[[nodiscard]] OutPacket CashShopCategories(
+    std::span<const game::cash_shop::CashShopCategory> categories);
+
+// LP 1130 item list, at most kMaxCashShopListEntries items
+[[nodiscard]] OutPacket CashShopInfoList(
+    CashShopInfoType type, CashShopListMode mode,
+    const game::cash_shop::CashShopInfo& catalog,
+    std::span<const uint32_t> items,
+    const game::cash_shop::CashShopViewer& viewer);
+
+// LP 1131 item list, at most kMaxCashShopListEntries items
+[[nodiscard]] OutPacket CashShopActionList(
+    CashShopActionResultType type, CashShopListMode mode,
+    const game::cash_shop::CashShopInfo& catalog,
+    std::span<const uint32_t> items,
+    const game::cash_shop::CashShopViewer& viewer);
+
+// LP 1131 list type with mode 0: sub_60F2C0 pops the code's message
+[[nodiscard]] OutPacket CashShopActionListFailed(CashShopActionResultType type,
+                                                 CashShopListFailCode code);
+
+// LP 1131 type 14 / 16: u8 1, u32 SN
+[[nodiscard]] OutPacket FavoriteDone(CashShopActionResultType type, int32_t sn);
+[[nodiscard]] OutPacket FavoriteFailed(CashShopActionResultType type,
+                                       FavoriteFailCode code);
 
 // Any _Failed code: u8 reason (CCashShop::NoticeFailReason 0x5DD720)
 [[nodiscard]] OutPacket CashItemFailed(

@@ -325,7 +325,7 @@ std::optional<InventoryError> CheckEquip(
       static_cast<character::Gender>(character.character_stat().gender);
   if ((source->cash() != 0) != target.cash ||
       !IsCorrectBodyPart(equip->base.item_id, target.part, gender, false) ||
-      !CanEquip(character, *source, *equip)) {
+      !CanEquip(character, *source, *equip, target.part, target.cash)) {
     return InventoryError::kCannotEquip;
   }
   return std::nullopt;

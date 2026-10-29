@@ -40,9 +40,23 @@ struct FieldPoint {
   int32_t y = 0;
 };
 
+// Server-only. Which copy of a field: 0 is the shared field every user sees
+using InstanceId = uint32_t;
+inline constexpr InstanceId kSharedInstance = 0;
+
+// A live field of a channel, the shared one or a copy owned by an instance
+struct FieldKey {
+  int32_t field_id = 0;
+  InstanceId instance = kSharedInstance;
+
+  friend auto operator<=>(const FieldKey&, const FieldKey&) = default;
+};
+
 // How a user arrives in a field (SetField map change form and its options)
 struct TransferTarget {
   int32_t field_id = 0;
+  // Never sent. The client sees an instanced field as the plain field id
+  InstanceId instance = kSharedInstance;
   uint8_t portal = 0;
   std::optional<FieldPoint> spawn_position;
   bool revive = false;

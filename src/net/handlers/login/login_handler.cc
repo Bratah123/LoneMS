@@ -31,6 +31,7 @@
 #include "server/migration/account_sessions.h"
 #include "server/migration/migration.h"
 #include "server/server_config.h"
+#include "server/server_settings.h"
 #include "user/key_mapped/func_key_mapped_man.h"
 #include "user/key_mapped/key_mapped_data.h"
 #include "util/log.h"
@@ -363,7 +364,8 @@ void OnCharacterSelected(LoginServer& server, LoginClient& client,
   util::LogInfo("[LoginServer] {} selected character {}, migrating to {}.",
                 socket.address(), character_id, channel->name());
   socket.SendPacket(login::SelectCharacterResultSuccess(
-      kPublicAddress, channel->port(), character_id));
+      server::GetServerSettings().public_address, channel->port(),
+      character_id));
 }
 
 void RunSelectCharacterOwned(LoginServer& server, LoginClient& client,
@@ -1133,7 +1135,7 @@ LONEMS_PACKET_HANDLER(LoginServer, opcode::Client::kCreateNewCharacter) {
         login::CreateNewCharacterResultCode::kSystemError));
     return;
   }
-  if (!server::IsRaceEnabled(request.race)) {
+  if (!server::GetServerSettings().IsRaceEnabled(request.race)) {
     util::LogWarn("[LoginServer] {} tried to create disabled race {}.",
                   client.socket().address(), request.race);
     client.socket().SendPacket(login::CreateNewCharacterResult(

@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <string_view>
 #include <vector>
 
@@ -61,6 +62,14 @@ struct CashShopAccountRows {
   int32_t buy_char_count = 0;
   uint32_t character_count = 0;
   std::vector<CashLockerRow> locker;
+  std::vector<int32_t> favorites;
+  std::vector<int32_t> cart;
+  std::vector<int32_t> likes;
+};
+
+struct CashShopLikeCount {
+  int32_t commodity_sn = 0;
+  uint32_t count = 0;
 };
 
 // Applies the pending cash_charges, then loads the balances and the locker
@@ -121,6 +130,25 @@ enum class CashMoveOutcome : uint8_t {
 [[nodiscard]] Result<CashMoveOutcome> MoveCharacterToLocker(
     Connection& connection, const CashLockerRow& locker_row,
     const CharacterRows& rows);
+
+// adding a held favorite or removing a missing one writes nothing to database
+[[nodiscard]] Status SetCashShopFavorite(Connection& connection,
+                                         uint32_t account_id, uint8_t world_id,
+                                         int32_t commodity_sn, bool favorite,
+                                         int64_t now);
+
+// the stored cart is replaced by these SNs in order
+[[nodiscard]] Status SaveCashShopCart(Connection& connection,
+                                      uint32_t account_id, uint8_t world_id,
+                                      std::span<const int32_t> commodity_sns);
+
+[[nodiscard]] Status SetCashShopLike(Connection& connection,
+                                     uint32_t account_id, int32_t commodity_sn,
+                                     bool liked);
+
+// Every liked SN with how many accounts like it, sorted by SN
+[[nodiscard]] Result<std::vector<CashShopLikeCount>> LoadCashShopLikeCounts(
+    Connection& connection);
 
 struct CharacterAccount {
   uint32_t character_id = 0;

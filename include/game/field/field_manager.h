@@ -5,13 +5,18 @@
 #include <asio/steady_timer.hpp>
 #include <chrono>
 #include <cstdint>
+#include <expected>
 #include <functional>
 #include <memory>
+#include <optional>
+#include <span>
+#include <string_view>
 #include <utility>
 #include <vector>
 
 #include "game/field/field.h"
 #include "game/field/field_data.h"
+#include "game/field/field_instance.h"
 #include "game/field/field_state.h"
 #include "game/field/pool/mob_pool.h"
 #include "game/reward/reward.h"
@@ -28,6 +33,16 @@ inline constexpr std::chrono::minutes kFieldExpireTime{5};
 // Henesys, where a user goes when neither the field nor its return map exists
 inline constexpr int32_t kSafeFallbackField = 100000000;
 
+enum class InstanceCreateError : uint8_t {
+  kTooMany,
+  kTooFast,
+  kNoFields,
+  kUnknownField,
+  kUnknownReturnField,
+};
+[[nodiscard]] std::string_view InstanceCreateErrorName(
+    InstanceCreateError error);
+
 // Server-only. Owns every field of one channel and ticks them
 class FieldManager {
  public:
@@ -37,15 +52,44 @@ class FieldManager {
   void Start();
   void Stop();
 
-  // nullptr when FieldInfo has no such field
-  [[nodiscard]] Field* GetOrCreate(int32_t field_id,
+  // nullptr when FieldInfo has no such field, or for an instance that is not
+  // open or does not hold the field
+  [[nodiscard]] Field* GetOrCreate(int32_t field_id, InstanceId instance,
                                    FieldClock::time_point now);
-  // A field that exists, following forcedReturn and the safe fallback
+  // The shared field
+  [[nodiscard]] Field* GetOrCreate(int32_t field_id,
+                                   FieldClock::time_point now) {
+    return GetOrCreate(field_id, kSharedInstance, now);
+  }
+  [[nodiscard]] Field* Find(FieldKey key) const;
+  // A shared field that exists, following forcedReturn and the safe fallback
   [[nodiscard]] Field* Resolve(int32_t field_id, FieldClock::time_point now);
-  // The only way between fields: RemoveUser, then AddUser
+  // The only way between fields: RemoveUser, then AddUser. An instanced
+  // target the user may not enter goes to the instance's exit instead
   void TransferUser(user::User& user, const TransferTarget& target,
                     FieldClock::time_point now);
   void Update(FieldClock::time_point now);
+
+  // A new open instance with the next id. Its owner's OnStart has run
+  [[nodiscard]] std::expected<FieldInstance*, InstanceCreateError>
+  CreateInstance(FieldInstanceConfig config,
+                 std::unique_ptr<FieldInstanceOwner> owner,
+                 uint32_t creator_character_id, FieldClock::time_point now);
+  [[nodiscard]] FieldInstance* FindInstance(InstanceId id) const;
+  // The open instance the character is a member of, else null
+  [[nodiscard]] FieldInstance* InstanceOf(uint32_t character_id) const;
+  // Makes the user a member, leaving any other instance, and warps it in.
+  // No field: the instance's entry field. False when it may not join
+  bool EnterInstance(user::User& user, FieldInstance& instance,
+                     std::optional<int32_t> field_id,
+                     FieldClock::time_point now);
+  [[nodiscard]] std::span<const std::unique_ptr<FieldInstance>> instances()
+      const {
+    return instances_;
+  }
+  // Every open instance closes now, its users warped out
+  void CloseInstances(FieldInstanceEndReason reason,
+                      FieldClock::time_point now);
   // Runs after TransferUser puts a user in its new field
   void set_on_user_transferred(std::function<void(user::User&)> callback) {
     on_user_transferred_ = std::move(callback);
@@ -64,17 +108,30 @@ class FieldManager {
   [[nodiscard]] script::ScriptEngine& script_engine() const {
     return *script_engine_;
   }
-  [[nodiscard]] size_t field_count() const { return fields_.size(); }
+  // Shared fields and every instance's copies
+  [[nodiscard]] size_t field_count() const;
 
  private:
+  struct InstanceCreation {
+    uint32_t character_id = 0;
+    FieldClock::time_point at;
+  };
+
   void ScheduleTick();
+  void UpdateInstances(FieldClock::time_point now);
+  [[nodiscard]] InstanceId NextInstanceId();
 
   asio::steady_timer tick_timer_;
   net::packets::stage::FieldNotifier notifier_;
   std::unique_ptr<script::ScriptEngine> script_engine_;
   util::Rng rng_;
   FieldChannel channel_;
+  // The shared fields, sorted by id. An instance owns its own copies
   std::vector<std::unique_ptr<Field>> fields_;
+  // Sorted by id. Declared after fields_, so instances go first
+  std::vector<std::unique_ptr<FieldInstance>> instances_;
+  InstanceId next_instance_id_ = kSharedInstance + 1;
+  std::vector<InstanceCreation> recent_creations_;
   bool stopped_ = false;
   std::function<void(user::User&)> on_user_transferred_;
 };

@@ -34,6 +34,32 @@ OutPacket MobLeaveField(const uint32_t object_id,
   return packet;
 }
 
+OutPacket MobStatSet(const game::mob::Mob& mob,
+                     const game::mob::MobStatFlags& flags,
+                     const game::mob::MobStatClock::time_point now) {
+  OutPacket packet(opcode::Server::kMobStatSet);
+  packet.Encode4(mob.object_id());
+  mob.EncodeTemporary(packet, flags, now);
+  packet.Encode2(kMobStatSetNoDelay);
+  packet.Encode1(mob.calc_damage_stat_index());
+  if (game::mob::HasMovementAffectingMobStat(flags)) {
+    packet.Encode1(kMobStatMoveChangeSet);
+  }
+  return packet;
+}
+
+OutPacket MobStatReset(const game::mob::Mob& mob,
+                       const game::mob::MobStatFlags& flags) {
+  OutPacket packet(opcode::Server::kMobStatReset);
+  packet.Encode4(mob.object_id());
+  flags.Encode(packet);
+  packet.Encode1(mob.calc_damage_stat_index());
+  if (game::mob::HasMovementAffectingMobStat(flags)) {
+    packet.Encode1(kMobStatMoveChangeReset);
+  }
+  return packet;
+}
+
 OutPacket MobHpIndicator(const game::mob::Mob& mob) {
   OutPacket packet(opcode::Server::kMobHPIndicator);
   packet.Encode4(mob.object_id());

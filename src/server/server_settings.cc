@@ -1,0 +1,463 @@
+#include "server/server_settings.h"
+
+#include <algorithm>
+#include <array>
+#include <charconv>
+#include <cstddef>
+#include <cstdint>
+#include <cstdlib>
+#include <filesystem>
+#include <format>
+#include <limits>
+#include <optional>
+#include <span>
+#include <stdexcept>
+#include <string>
+#include <string_view>
+#include <system_error>
+#include <toml++/toml.hpp>
+#include <utility>
+#include <vector>
+
+#include "game/character/job.h"
+#include "server/server_config.h"
+#include "util/ascii.h"
+#include "util/log.h"
+#include "world/world_id.h"
+
+namespace lonems::server {
+
+namespace {
+/*
+ * This is just a parser for data/server.toml DO NOT EDIT SETTINGS HERE
+ * @author brandon
+ */
+// The highest EXP, meso or drop multiplier the file may set
+constexpr int64_t kMaxRate = 1000;
+constexpr int64_t kMaxPort = std::numeric_limits<uint16_t>::max();
+
+// LoneClient's WSPConnect hook redirects only this Nexon /24
+constexpr std::array<uint8_t, 3> kRedirectedNetwork = {8, 31, 99};
+
+// The most channels one world may have
+constexpr int64_t kMaxChannelsPerWorld = 20;
+constexpr int64_t kWorldIdCount = 17;
+
+constexpr std::array<std::string_view, 6> kFileKeys = {
+    "public_address", "worlds", "channels_per_world",
+    "rates",          "ports",  "races"};
+
+using game::character::Race;
+
+using RaceKey = std::pair<std::string_view, Race>;
+
+constexpr std::array<RaceKey, kRaceSelectCount> kRaceKeys = {{
+    {"resistance", Race::kResistance},
+    {"explorer", Race::kNormal},
+    {"cygnus", Race::kCygnus},
+    {"aran", Race::kAran},
+    {"evan", Race::kEvan},
+    {"mercedes", Race::kMercedes},
+    {"demon_slayer", Race::kDSlayer},
+    {"phantom", Race::kPhantom},
+    {"dual_blade", Race::kDual},
+    {"mihile", Race::kMichael},
+    {"luminous", Race::kLuminous},
+    {"kaiser", Race::kKaiser},
+    {"angelic_buster", Race::kAngelicBurster},
+    {"cannoneer", Race::kCannon},
+    {"xenon", Race::kXenon},
+    {"zero", Race::kZero},
+    {"hidden", Race::kHidden},
+    {"jett", Race::kJett},
+    {"hayato", Race::kHayato},
+    {"kanna", Race::kKanna},
+    {"beast_tamer", Race::kBeastTamer},
+}};
+
+constexpr std::array<std::string_view, kRaceSelectCount> MakeRaceKeyNames() {
+  std::array<std::string_view, kRaceSelectCount> names{};
+  for (size_t index = 0; index < kRaceKeys.size(); ++index) {
+    names.at(index) = kRaceKeys.at(index).first;
+  }
+  return names;
+}
+
+constexpr std::array<std::string_view, kRaceSelectCount> kRaceKeyNames =
+    MakeRaceKeyNames();
+constexpr std::array<std::string_view, 3> kRateKeys = {"exp", "meso", "drop"};
+constexpr std::array<std::string_view, 4> kPortKeys = {
+    "login", "channel_base", "channel_world_stride", "cash_shop"};
+
+ServerSettings& MutableSettings() {
+  static ServerSettings settings;
+  return settings;
+}
+
+class SettingsLoader {
+ public:
+  SettingsLoader(std::string path, ServerSettingsLoadResult& result)
+      : path_(std::move(path)), result_(result) {}
+
+  void Error(const toml::source_region& source, const std::string_view key,
+             std::string message) {
+    result_.errors.push_back({.path = path_,
+                              .line = static_cast<int32_t>(source.begin.line),
+                              .key = std::string(key),
+                              .message = std::move(message)});
+  }
+
+  void Warn(const toml::source_region& source, const std::string_view message) {
+    result_.warnings.push_back(
+        std::format("{}:{}: {}", path_, source.begin.line, message));
+  }
+
+  void CheckKeys(const toml::table& table,
+                 const std::span<const std::string_view> allowed,
+                 const std::string_view where) {
+    for (auto&& [key, node] : table) {
+      if (!std::ranges::contains(allowed, key.str())) {
+        std::string valid;
+        for (const std::string_view name : allowed) {
+          valid += valid.empty() ? "" : ", ";
+          valid += name;
+        }
+        Error(node.source(), key.str(),
+              std::format("unknown key in {} (valid: {})", where, valid));
+      }
+    }
+  }
+
+  const toml::table* Table(const toml::table& root,
+                           const std::string_view key) {
+    const toml::node* node = root.get(key);
+    if (node == nullptr) {
+      return nullptr;
+    }
+    const toml::table* table = node->as_table();
+    if (table == nullptr) {
+      Error(node->source(), key, std::format("must be a [{}] table", key));
+    }
+    return table;
+  }
+
+  template <typename T>
+  void Int(const toml::table& table, const std::string_view key,
+           const int64_t min, const int64_t max, T& out) {
+    const toml::node* node = table.get(key);
+    if (node == nullptr) {
+      return;
+    }
+    const std::optional<int64_t> value = node->value_exact<int64_t>();
+    if (!value) {
+      Error(node->source(), key, "must be an integer");
+      return;
+    }
+    if (*value < min || *value > max) {
+      Error(node->source(), key,
+            std::format("{} is out of range {}..{}", *value, min, max));
+      return;
+    }
+    out = static_cast<T>(*value);
+  }
+
+  void Address(const toml::table& root, std::array<uint8_t, 4>& out) {
+    const toml::node* node = root.get("public_address");
+    if (node == nullptr) {
+      return;
+    }
+    const std::optional<std::string_view> text =
+        node->value_exact<std::string_view>();
+    const std::optional<std::array<uint8_t, 4>> address =
+        text ? ParseIpv4(*text) : std::nullopt;
+    if (!address) {
+      Error(node->source(), "public_address",
+            "must be a dotted IPv4 string, like \"8.31.99.141\"");
+      return;
+    }
+    if (IsUnreachableAddress(*address)) {
+      Error(node->source(), "public_address",
+            std::format("{} is a loopback, private or reserved address, and "
+                        "every client is remote",
+                        *text));
+      return;
+    }
+    if (!std::ranges::equal(std::span(*address).first(3), kRedirectedNetwork)) {
+      Warn(node->source(),
+           std::format("public_address {} is outside 8.31.99.0/24, which is "
+                       "the only range LoneClient redirects",
+                       *text));
+    }
+    out = *address;
+  }
+
+  void Worlds(const toml::table& root, std::vector<world::WorldId>& out) {
+    const toml::node* node = root.get("worlds");
+    if (node == nullptr) {
+      return;
+    }
+    const toml::array* array = node->as_array();
+    if (array == nullptr || array->empty()) {
+      Error(node->source(), "worlds",
+            "must be a list of world names, like [\"Scania\"]");
+      return;
+    }
+    std::vector<world::WorldId> worlds;
+    for (const toml::node& entry : *array) {
+      const std::optional<std::string_view> name =
+          entry.value_exact<std::string_view>();
+      std::optional<world::WorldId> found;
+      for (int64_t id = 0; name && id < kWorldIdCount; ++id) {
+        const auto world_id = static_cast<world::WorldId>(id);
+        if (util::EqualsIgnoreCase(*name, world::WorldName(world_id))) {
+          found = world_id;
+        }
+      }
+      if (!found) {
+        Error(entry.source(), "worlds",
+              "must be a world name from Scania to Renegades");
+      } else if (std::ranges::contains(worlds, *found)) {
+        Error(entry.source(), "worlds",
+              std::format("{} is listed twice", world::WorldName(*found)));
+      } else {
+        worlds.push_back(*found);
+      }
+    }
+    out = std::move(worlds);
+  }
+
+  void Races(const toml::table& races,
+             std::array<bool, kRaceSelectCount>& out) {
+    CheckKeys(races, kRaceKeyNames, "[races]");
+    for (const auto& [key, race] : kRaceKeys) {
+      const toml::node* node = races.get(key);
+      if (node == nullptr) {
+        continue;
+      }
+      if (const std::optional<bool> enabled = node->value_exact<bool>()) {
+        out.at(static_cast<size_t>(race)) = *enabled;
+      } else {
+        Error(node->source(), key, "must be true or false");
+      }
+    }
+  }
+
+  [[nodiscard]] const std::string& path() const { return path_; }
+
+ private:
+  static std::optional<std::array<uint8_t, 4>> ParseIpv4(
+      std::string_view text) {
+    std::array<uint8_t, 4> address{};
+    for (size_t index = 0; index < address.size(); ++index) {
+      if (index > 0) {
+        if (text.empty() || text.front() != '.') {
+          return std::nullopt;
+        }
+        text.remove_prefix(1);
+      }
+      unsigned value = 0;
+      const auto [end, error] =
+          std::from_chars(text.data(), text.data() + text.size(), value);
+      const auto digits = static_cast<size_t>(end - text.data());
+      if (error != std::errc() || digits == 0 || digits > 3 ||
+          value > std::numeric_limits<uint8_t>::max()) {
+        return std::nullopt;
+      }
+      address[index] = static_cast<uint8_t>(value);
+      text.remove_prefix(digits);
+    }
+    if (!text.empty()) {
+      return std::nullopt;
+    }
+    return address;
+  }
+
+  // 0/8, 10/8, 127/8, 169.254/16, 172.16/12, 192.168/16 and 224/3 and up
+  static bool IsUnreachableAddress(const std::array<uint8_t, 4>& address) {
+    const uint8_t first = address[0];
+    const uint8_t second = address[1];
+    return first == 0 || first == 10 || first == 127 || first >= 224 ||
+           (first == 169 && second == 254) ||
+           (first == 172 && second >= 16 && second <= 31) ||
+           (first == 192 && second == 168);
+  }
+
+  std::string path_;
+  ServerSettingsLoadResult& result_;
+};
+
+void CheckPorts(SettingsLoader& loader, const toml::source_region& source,
+                const ServerSettings& settings) {
+  std::vector<std::pair<uint32_t, std::string>> ports;
+  ports.emplace_back(settings.login_port, "login");
+  ports.emplace_back(settings.cash_shop_port, "cash_shop");
+  for (const world::WorldId world_id : settings.worlds) {
+    for (uint8_t channel_id = 0; channel_id < settings.channels_per_world;
+         ++channel_id) {
+      const uint32_t port = settings.channel_port_base +
+                            (uint32_t{static_cast<uint8_t>(world_id)} *
+                             settings.channel_port_world_stride) +
+                            channel_id;
+      ports.emplace_back(
+          port, std::format("{} channel {}", world::WorldName(world_id),
+                            channel_id + 1));
+    }
+  }
+  for (size_t index = 0; index < ports.size(); ++index) {
+    const auto& [port, name] = ports[index];
+    if (port > kMaxPort) {
+      loader.Error(
+          source, "channel_base",
+          std::format("{} gets port {}, above {}", name, port, kMaxPort));
+    }
+    for (size_t other = 0; other < index; ++other) {
+      if (ports[other].first == port) {
+        loader.Error(source, "ports",
+                     std::format("{} and {} both use port {}",
+                                 ports[other].second, name, port));
+      }
+    }
+  }
+}
+
+}  // namespace
+
+std::array<bool, kRaceSelectCount> DefaultEnabledRaces() {
+  std::array<bool, kRaceSelectCount> races{};
+  races.at(static_cast<size_t>(Race::kNormal)) = true;
+  return races;
+}
+
+bool ServerSettings::IsRaceEnabled(const int32_t race) const {
+  return race >= 0 && static_cast<size_t>(race) < enabled_races.size() &&
+         enabled_races.at(static_cast<size_t>(race));
+}
+
+RaceSelectOrder ServerSettings::MakeRaceSelectOrder() const {
+  RaceSelectOrder order;
+  for (size_t race = 0; race < order.races.size(); ++race) {
+    order.races.at(race).enabled = enabled_races.at(race);
+  }
+  return order;
+}
+
+uint16_t ServerSettings::ChannelPort(const world::WorldId world_id,
+                                     const uint8_t channel_id) const {
+  return static_cast<uint16_t>(
+      channel_port_base +
+      (static_cast<uint8_t>(world_id) * channel_port_world_stride) +
+      channel_id);
+}
+
+std::string ServerSettingsLoadError::ToString() const {
+  return key.empty() ? std::format("{}:{}: {}", path, line, message)
+                     : std::format("{}:{}: {}: {}", path, line, key, message);
+}
+
+std::filesystem::path ServerSettingsPathFromEnvironment() {
+  if (const char* file = std::getenv("LONEMS_SERVER_CONFIG");
+      file != nullptr && *file != '\0') {
+    return file;
+  }
+  const char* data = std::getenv("LONEMS_DATA_DIR");
+  const std::filesystem::path root =
+      data != nullptr && *data != '\0' ? data : LONEMS_DATA_DIR;
+  return root / "server.toml";
+}
+
+ServerSettingsLoadResult LoadServerSettings(const std::filesystem::path& path) {
+  ServerSettingsLoadResult result;
+  SettingsLoader loader(path.generic_string(), result);
+  std::error_code error;
+  if (!std::filesystem::is_regular_file(path, error)) {
+    loader.Error(toml::source_region{}, "",
+                 "the server settings file is missing");
+    return result;
+  }
+  toml::parse_result parsed = toml::parse_file(loader.path());
+  if (!parsed) {
+    const toml::parse_error& parse_error = parsed.error();
+    loader.Error(parse_error.source(), "",
+                 std::string(parse_error.description()));
+    return result;
+  }
+  const toml::table& root = parsed.table();
+  ServerSettings settings;
+  loader.CheckKeys(root, kFileKeys, "the file");
+  loader.Address(root, settings.public_address);
+  loader.Worlds(root, settings.worlds);
+  loader.Int(root, "channels_per_world", 1, kMaxChannelsPerWorld,
+             settings.channels_per_world);
+  if (const toml::table* races = loader.Table(root, "races")) {
+    loader.Races(*races, settings.enabled_races);
+  }
+  if (std::ranges::none_of(settings.enabled_races,
+                           [](const bool enabled) { return enabled; })) {
+    loader.Error(toml::source_region{}, "races",
+                 "every race is off, so no character can be created");
+  }
+  if (const toml::table* rates = loader.Table(root, "rates")) {
+    loader.CheckKeys(*rates, kRateKeys, "[rates]");
+    loader.Int(*rates, "exp", 1, kMaxRate, settings.exp_rate);
+    loader.Int(*rates, "meso", 1, kMaxRate, settings.meso_rate);
+    loader.Int(*rates, "drop", 1, kMaxRate, settings.drop_rate);
+  }
+  if (const toml::table* ports = loader.Table(root, "ports")) {
+    loader.CheckKeys(*ports, kPortKeys, "[ports]");
+    loader.Int(*ports, "login", 1, kMaxPort, settings.login_port);
+    loader.Int(*ports, "channel_base", 1, kMaxPort, settings.channel_port_base);
+    loader.Int(*ports, "channel_world_stride", 0, kMaxPort,
+               settings.channel_port_world_stride);
+    loader.Int(*ports, "cash_shop", 1, kMaxPort, settings.cash_shop_port);
+  }
+  CheckPorts(loader, root.source(), settings);
+  if (result.errors.empty()) {
+    result.settings = settings;
+  }
+  return result;
+}
+
+void InitServerSettings() {
+  const std::filesystem::path path = ServerSettingsPathFromEnvironment();
+  const ServerSettingsLoadResult result = LoadServerSettings(path);
+  for (const ServerSettingsLoadError& error : result.errors) {
+    util::LogError("[Settings] {}", error.ToString());
+  }
+  if (!result.settings) {
+    throw std::runtime_error("the server settings failed to load");
+  }
+  for (const std::string& warning : result.warnings) {
+    util::LogWarn("[Settings] {}", warning);
+  }
+  SetServerSettings(*result.settings);
+  const ServerSettings& settings = GetServerSettings();
+  std::string worlds;
+  for (const world::WorldId world_id : settings.worlds) {
+    worlds += worlds.empty() ? "" : ", ";
+    worlds += world::WorldName(world_id);
+  }
+  std::string races;
+  for (const auto& [key, race] : kRaceKeys) {
+    if (settings.enabled_races.at(static_cast<size_t>(race))) {
+      races += races.empty() ? "" : ", ";
+      races += key;
+    }
+  }
+  util::LogInfo(
+      "Settings from {}: worlds {} with {} channels each, public address "
+      "{}.{}.{}.{}, login port {}, channel ports from {}, cash shop port {}, "
+      "rates EXP x{} meso x{} drop x{}, races {}.",
+      path.generic_string(), worlds, settings.channels_per_world,
+      settings.public_address[0], settings.public_address[1],
+      settings.public_address[2], settings.public_address[3],
+      settings.login_port, settings.channel_port_base, settings.cash_shop_port,
+      settings.exp_rate, settings.meso_rate, settings.drop_rate, races);
+}
+
+const ServerSettings& GetServerSettings() { return MutableSettings(); }
+
+void SetServerSettings(const ServerSettings& settings) {
+  MutableSettings() = settings;
+}
+
+}  // namespace lonems::server

@@ -8,10 +8,14 @@
 #include <string_view>
 
 #include "game/combat/combat.h"
+#include "game/mob/mob_stat_flag.h"
 #include "game/skill/skill_id.h"
 #include "game/stat/basic_stat.h"
 
 namespace lonems::game::combat {
+
+class CalcDamageSkillSource;
+struct DamageBranchState;
 
 // CRand32
 class Rand32 {
@@ -124,6 +128,12 @@ struct PsdDamageParam {
   void SetFromWpsd(const stat::PassiveSkillData& psd, int32_t weapon_type);
 };
 
+// One CharacterData mMicroBuffEndTime entry
+struct MicroBuffEndTime {
+  int32_t skill_id = 0;
+  int64_t end_time = 0;
+};
+
 // The attacker values the formula reads from CharacterData, BasicStat,
 // SecondaryStat, TemporaryStats and CUserLocal::ApplyItemOption
 struct CalcDamageUser {
@@ -133,6 +143,9 @@ struct CalcDamageUser {
   // GW_CharacterStat nMHP / nMMP (CharacterData +88 / +112)
   int32_t max_hp = 0;
   int32_t max_mp = 0;
+  // BasicStat nMHP (+96) / nMMP, the max HP / MP with gear and passives
+  int32_t basic_max_hp = 0;
+  int32_t basic_max_mp = 0;
   // BasicStat level, which carries the level bonus skills
   int32_t level = 1;
   int32_t str = 0;
@@ -162,6 +175,35 @@ struct CalcDamageUser {
   PsdDamageParam psd;
   // HasUnsupportedTemporaryStat of the attacker's TemporaryStats
   bool unsupported_temporary_stat = false;
+  // CSkillInfo::GetSkillLevel for every skill the formula looks up
+  const CalcDamageSkillSource* skills = nullptr;
+  // The attacker's CTS, nullptr when it has none
+  const stat::TemporaryStats* temporary_stats = nullptr;
+  int32_t temporary_mad = 0;
+  // CSkillInfo::GetMultilateralBuff 0xCE1670 kDamage, Xenon only
+  int32_t multilateral_damage_r = 0;
+  // ZeroInfo bIsBeta (CharacterData +2963)
+  bool zero_beta = false;
+  int32_t party_id = 0;
+  // CUserLocal nReincarnation, which GetReincarnationDamage reads
+  int32_t reincarnation = 0;
+  // SecondaryStat::IsMechanicVehicle, which skips the bow melee penalty
+  bool mechanic_vehicle = false;
+  // GetTotalAccuracyForStatToDamage 0xD0EFE0, GetBasicPDD and GetBasicMDD
+  int32_t stat_to_damage_acc = 0;
+  int32_t basic_pdd = 0;
+  int32_t basic_mdd = 0;
+  // False until the caller fills the three values above
+  bool stat_to_damage_known = false;
+  // SecondaryStat::GetACC 0xD0EEF0 with CalcBasePacc and the PSD ACCr / ACCx
+  int32_t total_acc = 0;
+  // SecondaryStat::GetPAD 0xD0C610 / GetMAD 0xD0D120 with the PSD values
+  int32_t total_pad = 0;
+  int32_t total_mad = 0;
+  int32_t character_id = 0;
+  // SecondaryStat::GetPDD with the PSD PDDr / PDDx
+  int32_t total_pdd = 0;
+  std::span<const MicroBuffEndTime> micro_buff_end_times;
 };
 
 // The used skill at its level, skill id 0 for a basic attack
@@ -176,6 +218,35 @@ struct CalcDamageSkill {
   int32_t mob_count = 0;
   // MDamageOver, kDefaultDamageOver when Skill.wz leaves it unset
   int32_t damage_over = 0;
+  // The used level's SKILLLEVELDATA, invalid for a basic attack
+  wz::SkillLevelData data;
+  // SKILLENTRY +36, the aDamagedElemAttr index (0 physical)
+  int32_t element = 0;
+  // False when the caller could not read the skill's elemAttr
+  bool element_known = false;
+};
+
+// One MobStat temporary status, n and r as MobStat::DecodeTemporary reads them
+struct CalcDamageMobStatus {
+  mob::MobStatFlag stat = mob::MobStatFlag::kPAD;
+  int32_t value = 0;
+  int32_t reason = 0;
+  // AddDamParty +12 / +20 (MobStat +604 / +612), DeadlyCharge +728 / +732
+  int32_t party_id = 0;
+  int32_t owner_character_id = 0;
+  // The value party members get: Fatality +656, Incizing +816
+  int32_t party_value = 0;
+  // Fatality +652, the cap a Fatality line may reach
+  int32_t damage_over = 0;
+};
+
+// MobStat +764 .. +788, what ScaleOwnedElementModifier 0xD024B0 reads
+struct CalcDamageOwnedElement {
+  int32_t value = 0;
+  int32_t owner_character_id = 0;
+  int32_t party_id = 0;
+  int32_t party_rate = 0;
+  int32_t mode = 0;
 };
 
 // The MobStat and CMobTemplate values the formula reads
@@ -203,6 +274,37 @@ struct CalcDamageMob {
   bool has_element_attribute = false;
   // Any MobStat temporary status, each of which has its own branch
   bool has_temporary_stat = false;
+  // MobStat +100, the percent apply_ignore_mob_def raises MDR by
+  int32_t mdr_rate = 0;
+  // MobStat +4 aDamagedElemAttr: 0 normal, 1 immune, 2 resist, 3 weak
+  std::array<int32_t, 9> damaged_elem_attr{};
+  // CMob +2468, the HP percent of the last MobHPIndicator (p49)
+  int32_t hp_percent = 100;
+  // BasicStat +204 set item mob damage keyed by CMobTemplate +184
+  int32_t set_item_damage_r = 0;
+  // AddBuffStat PDR / MDR (MobStat +1100 / +1104)
+  int32_t add_buff_pdr = 0;
+  int32_t add_buff_mdr = 0;
+  // MobStat +696, which sub_D03CB0 treats like PImmune with no roll
+  bool unknown_immune_696 = false;
+  CalcDamageOwnedElement owned_element;
+  // MobStat +908 percent taken off the damage while +912 is set
+  int32_t damage_reduce_r = 0;
+  bool damage_reduce = false;
+  // The Mob.wz damageModification rule sub_580BC0 finds for the attacker's job
+  bool job_fixed_damage = false;
+  int32_t job_fixed_damage_value = 0;
+  std::span<const CalcDamageMobStatus> statuses;
+
+  [[nodiscard]] const CalcDamageMobStatus* FindStatus(
+      const mob::MobStatFlag stat) const {
+    for (const CalcDamageMobStatus& status : statuses) {
+      if (status.stat == stat) {
+        return &status;
+      }
+    }
+    return nullptr;
+  }
 };
 
 // One call: the weapon, the attack shape and the passive lookups already made
@@ -229,6 +331,26 @@ struct CalcDamageAttack {
   bool next_attack_critical = false;
   // Field type 96, whose soul argument the plain path does not port
   bool soul_dungeon = false;
+  // nAttackCount, the lines before the shadow partner copies
+  int32_t attack_count = 0;
+  bool shadow_partner = false;
+  // tKeyDown, the milliseconds a keydown skill was held
+  int32_t key_down = 0;
+  bool add_attack = false;
+  bool alone = false;
+  bool serial_attack = false;
+  bool invincible = false;
+  // nAttackDistance, -1 when the attack has none
+  int32_t attack_distance = -1;
+  // pCalcDamageInfo +16, the skill the clone repeats
+  int32_t clone_skill_id = 0;
+  int32_t ar01_pad = 0;
+  int32_t dragon_fury = 0;
+  int32_t advanced_charge_damage = 0;
+  // tAttackTime
+  int64_t attack_time = 0;
+  // CalcDamage +256 / +257, kept across calls, owned by the caller per user
+  DamageBranchState* branch_state = nullptr;
 
   // GetStarForceDamageRate 0x880C70 is 1.0 at this class
   static constexpr int32_t kMaxStarForceClass = 5;
@@ -241,6 +363,8 @@ inline constexpr int32_t kDefaultDamageOver = 50000000;
 struct CalcDamageLines {
   std::array<int32_t, kMaxAttackHits> damage{};
   std::array<bool, kMaxAttackHits> critical{};
+  // The bNextAttackCritical out pointer
+  bool next_attack_critical = false;
 };
 
 // Why an attack takes the provisional bound instead of the exact lines
@@ -258,29 +382,119 @@ enum class CalcDamageSupport : uint8_t {
 };
 [[nodiscard]] std::string_view CalcDamageSupportName(CalcDamageSupport support);
 
-// sub_D07290: the stat ACC PDamageForPvM passes GetTotalACC
-[[nodiscard]] int32_t GetStatAcc(const CalcDamageUser& user);
-// sub_D07310: the stat ACC MDamageForPvM passes GetTotalACC
-[[nodiscard]] int32_t GetMagicStatAcc(const CalcDamageUser& user);
-// CalcDamage::GetTotalACC 0xD0EEF0, CTS ACC the only temporary stat
-[[nodiscard]] int32_t GetTotalAcc(const CalcDamageUser& user, int32_t stat_acc);
-// sub_D0C610, CTS PAD the only temporary stat
-[[nodiscard]] int32_t GetTotalPad(const CalcDamageUser& user,
-                                  int32_t bullet_pad,
-                                  int32_t shield_mastery_pad);
-// apply_ignore_mob_def 0xD2EA50, physical, no mob status
-[[nodiscard]] double GetMobDefenseRate(const CalcDamageUser& user,
-                                       const CalcDamageMob& mob);
-// CalcDamage::CalcDamageByWT 0xD05CD0 with no SetBaseDamage
+// apply_ignore_mob_def 0xD2EA50: the defense percent left after every ignore
+[[nodiscard]] double ApplyIgnoreMobDef(bool physical, const CalcDamageUser& user,
+                                       const CalcDamageSkill& skill,
+                                       const CalcDamageMob& mob,
+                                       double charisma_ignore,
+                                       int32_t ignore_defense_a10,
+                                       int32_t magic_ignore_defense,
+                                       int32_t ignore_defense_a12);
+// CalcDamage::CalcDamageByWT 0xD05CD0 without the PvP log and SetBaseDamage
 [[nodiscard]] int32_t CalcDamageByWT(int32_t weapon_type,
                                      const CalcDamageUser& user,
-                                     int32_t total_pad, int32_t skill_id);
+                                     int32_t total_pad, int32_t total_mad,
+                                     int32_t skill_id);
+// calc_hybrid_base_damage 0xD03250 without the PvP branch
+[[nodiscard]] int32_t CalcHybridBaseDamage(int32_t first, int32_t second,
+                                           int32_t third, int32_t fourth,
+                                           int32_t attack, double k);
+// sub_D03D10, the element step on one aDamagedElemAttr value
+[[nodiscard]] double GetElementDamage(double damage, int32_t attribute,
+                                      double element_rate, double element_add,
+                                      int32_t cap, double element_scale,
+                                      double element_reset);
+// BasicStat::GetElemResetByInsight 0xD05480
+[[nodiscard]] double GetElemResetByInsight(int32_t insight);
 
-// CalcDamage::PDamageForPvM 0xD2F180 on the path no branch takes
+// CalcDamage::ScaleOwnedElementModifier 0xD024B0
+[[nodiscard]] double ScaleOwnedElementModifier(
+    int32_t character_id, int32_t party_id,
+    const CalcDamageOwnedElement& element);
+// The two skills whose nX is _GetDamageParam_ForConsumeItemSkill 0xD05A40
+[[nodiscard]] bool IsSkillCastItemSkill(int32_t skill_id);
+// _GetDamageParam_ForConsumeItemSkill 0xD05A40
+[[nodiscard]] int32_t GetDamageParamForConsumeItemSkill(int32_t level,
+                                                        int32_t job);
+// sub_D0AF10, the boss damage percent of a boss without a party bonus
+[[nodiscard]] int32_t GetBossDamageRate(const CalcDamageUser& user);
+
+// CalcDamage::PDamageForPvM 0xD2F180, every branch through damage_branch.h
 void PDamageForPvM(const CalcDamageRandoms& randoms, const CalcDamageUser& user,
                    const CalcDamageSkill& skill, const CalcDamageMob& mob,
                    const CalcDamageAttack& attack, CalcDamageLines& out);
-// CalcDamage::MDamageForPvM 0xD34740, the skill fixdamage path only
+// One CharacterData Additional aSkill entry (+3367)
+struct AdditionalSkill {
+  int32_t skill_id = 0;
+  int32_t level = 0;
+};
+
+// CharacterData +3367 .. +3455, the Additional block MDamageForPvM reads
+inline constexpr size_t kAdditionalTableSize = 9;
+struct CalcDamageAdditional {
+  std::span<const AdditionalSkill> skills;
+  // aMobCategoryDamage, indexed by CMobTemplate +4384
+  std::array<int32_t, kAdditionalTableSize> mob_category_damage{};
+  // aElemBoost, indexed by SKILLENTRY +36
+  std::array<int32_t, kAdditionalTableSize> elem_boost{};
+  int32_t critical_rate = 0;
+  int32_t critical_min = 0;
+  int32_t boss_rate = 0;
+  int32_t boss_damage = 0;
+};
+
+// The MobStat and CMobTemplate members MDamageForPvM reads past CalcDamageMob
+struct MDamageMob {
+  // CMobTemplate +804, the soul dungeon mob type
+  int32_t soul_type = 0;
+  // CMobTemplate +4384
+  int32_t category = 0;
+  // CMobTemplate +640, a flag that makes 112110005 deal no damage
+  bool unknown_640 = false;
+  // CMobTemplate +4380 (sub_AF9210) and CMobZoneMan::IsHaveMobZoneInfo
+  bool has_mob_zone = false;
+  // CMobZoneMan::GetMobZoneInInfo / GetMobZoneOutInfo of the mob zone
+  int32_t mob_zone_in_rate = 0;
+  int32_t mob_zone_out_rate = 0;
+  // MobStat +168, the ice count of the Speed status
+  int32_t freeze_count = 0;
+  // MobStat +692, the Burned count 2121003 reads
+  int32_t burned_count = 0;
+  // MobStat +948, the ElementDarkness member 12121002 reads
+  bool element_darkness_flag = false;
+  // MobStat +1052, the DarkLightning owner, read even while n is 0
+  int32_t dark_lightning_owner_character_id = 0;
+};
+
+// What MDamageForPvM reads that the shared inputs do not carry
+struct MDamageInput {
+  // nWeaponItemID, for the CItemInfo element boost sub_985E60
+  int32_t weapon_item_id = 0;
+  // dwMobID, the template id the mob skills compare
+  int32_t mob_id = 0;
+  // A Phantom skill CharacterData::GetStealSkillBySkill 0x6E8230 finds
+  bool stolen_skill = false;
+  // PassiveSkillData::GetTargetPlus 0x6C0270 of the used skill
+  int32_t target_plus = 0;
+  // The mob zone index the attack hit, 0 for none
+  int32_t mob_zone = 0;
+  // A TouchMe target set holding the mob
+  bool touch_me_target = false;
+  // The GuidedBullet two-state stat and the mob it marks
+  bool guided_bullet = false;
+  int32_t guided_bullet_mob_id = 0;
+  // The u8 flags the sender passes: 1 Larkness lines, 2 the mix rate
+  int32_t larkness_flags = 0;
+  CalcDamageAdditional additional;
+  MDamageMob mob;
+};
+
+// CalcDamage::MDamageForPvM 0xD34740
+void MDamageForPvM(const CalcDamageRandoms& randoms,
+                   const CalcDamageUser& user, const CalcDamageSkill& skill,
+                   const CalcDamageMob& mob, const CalcDamageAttack& attack,
+                   const MDamageInput& magic, CalcDamageLines& out);
+// MDamageForPvM with an empty MDamageInput
 void MDamageForPvM(const CalcDamageRandoms& randoms,
                    const CalcDamageUser& user, const CalcDamageSkill& skill,
                    const CalcDamageMob& mob, const CalcDamageAttack& attack,
@@ -305,33 +519,50 @@ class CalcDamage {
   bool in_step_ = false;
 };
 
-// One learned skill as get_mastery_from_skill 0xCDD8E0 and
-// get_critical_skill_level 0xCDEFC0 read it, level 0 when not learned
+// CSkillInfo::GetSkillLevel 0xCDA730: the level (bonus included) and entry
 struct LearnedSkill {
   int32_t level = 0;
-  int32_t mastery = 0;
-  int32_t prop = 0;
-  int32_t critical_damage_min = 0;
-  int32_t damage = 0;
-  int32_t y = 0;
+  const wz::SkillEntry* entry = nullptr;
+
+  [[nodiscard]] bool learned() const { return level > 0 && entry != nullptr; }
+  // SKILLENTRY::GetLevelData 0xCBE7A0 reads level 1 past the data it holds
+  [[nodiscard]] wz::SkillLevelData data() const {
+    if (!learned()) {
+      return {};
+    }
+    const wz::SkillLevelData level_data = entry->GetLevelData(level);
+    return level_data.valid() ? level_data : entry->GetLevelData(1);
+  }
 };
 // CSkillInfo::GetSkillLevel 0xCDA730 for the passives the formula looks up
 class CalcDamageSkillSource {
  public:
+  CalcDamageSkillSource() = default;
+  CalcDamageSkillSource(const CalcDamageSkillSource&) = default;
+  CalcDamageSkillSource(CalcDamageSkillSource&&) = default;
+  CalcDamageSkillSource& operator=(const CalcDamageSkillSource&) = default;
+  CalcDamageSkillSource& operator=(CalcDamageSkillSource&&) = default;
   virtual ~CalcDamageSkillSource() = default;
   [[nodiscard]] virtual LearnedSkill GetSkill(int32_t skill_id) const = 0;
 };
 
-// get_weapon_mastery_for_wt 0xCDD970, Explorer jobs only
+// get_weapon_mastery_for_wt 0xCDD970
 [[nodiscard]] int32_t GetWeaponMasteryForWT(const CalcDamageSkillSource& skills,
                                             int32_t job, int32_t weapon_type,
                                             int32_t attack_type,
                                             int32_t skill_id,
                                             bool dual_dagger);
-// get_critical_skill_level 0xCDEFC0, Explorer jobs only
+// get_critical_skill_level 0xCDEFC0 outside PvP
 void GetCriticalSkillLevel(const CalcDamageSkillSource& skills, int32_t job,
                            int32_t weapon_type, int32_t attack_type,
-                           bool dual_dagger, int32_t& rate, int32_t& damage);
+                           int32_t skill_id, bool dual_dagger, int32_t& rate,
+                           int32_t& damage);
+// is_stealable_skill 0x6A0C90
+[[nodiscard]] bool IsStealableSkill(int32_t skill_id);
+// is_forceatom_attack_skill
+[[nodiscard]] bool IsForceAtomAttackSkill(int32_t skill_id);
+// is_inflation_skill 0xC6EC00
+[[nodiscard]] bool IsInflationSkill(int32_t skill_id);
 // The y sub_D0C610 adds for 4200010 / 1210001, 0 when it does not apply
 [[nodiscard]] int32_t GetShieldMasteryPad(const CalcDamageSkillSource& skills,
                                           int32_t job, bool shield_equipped,
@@ -373,49 +604,6 @@ class CharacterDataSkillSource final : public CalcDamageSkillSource {
 [[nodiscard]] bool HasUnsupportedTemporaryStat(
     const stat::TemporaryStats& temporary_stats);
 
-// A per-skill CalcDamage path, replacing P/MDamageForPvM for its skill
-using DamageBranchFunction = void (*)(const CalcDamageRandoms& randoms,
-                                      const CalcDamageUser& user,
-                                      const CalcDamageSkill& skill,
-                                      const CalcDamageMob& mob,
-                                      const CalcDamageAttack& attack,
-                                      CalcDamageLines& out);
-// Static init only, before FreezeDamageBranches
-void RegisterDamageBranch(int32_t skill_id, DamageBranchFunction branch);
-// Sorts the table. False on a duplicate or an id Skill.wz lacks
-[[nodiscard]] bool FreezeDamageBranches();
-// nullptr when the skill takes the generic path
-[[nodiscard]] DamageBranchFunction FindDamageBranch(int32_t skill_id);
-
 }  // namespace lonems::game::combat
-
-#define LONEMS_DAMAGE_BRANCH_CONCAT_INNER(a, b) a##b
-#define LONEMS_DAMAGE_BRANCH_CONCAT(a, b) LONEMS_DAMAGE_BRANCH_CONCAT_INNER(a, b)
-#define LONEMS_DAMAGE_BRANCH_IMPL(skill_id, counter)                          \
-  static void LONEMS_DAMAGE_BRANCH_CONCAT(LoneMSDamageBranch, counter)(       \
-      const ::lonems::game::combat::CalcDamageRandoms& randoms,               \
-      const ::lonems::game::combat::CalcDamageUser& user,                     \
-      const ::lonems::game::combat::CalcDamageSkill& skill,                   \
-      const ::lonems::game::combat::CalcDamageMob& mob,                       \
-      const ::lonems::game::combat::CalcDamageAttack& attack,                 \
-      ::lonems::game::combat::CalcDamageLines& out);                          \
-  [[maybe_unused]] static const bool LONEMS_DAMAGE_BRANCH_CONCAT(             \
-      kLoneMSDamageBranchRegistered, counter) = [] {                          \
-    ::lonems::game::combat::RegisterDamageBranch(                             \
-        ::lonems::game::skill::SkillIdValue(skill_id),                        \
-        &LONEMS_DAMAGE_BRANCH_CONCAT(LoneMSDamageBranch, counter));           \
-    return true;                                                              \
-  }();                                                                        \
-  static void LONEMS_DAMAGE_BRANCH_CONCAT(LoneMSDamageBranch, counter)(       \
-      [[maybe_unused]] const ::lonems::game::combat::CalcDamageRandoms&       \
-          randoms,                                                            \
-      [[maybe_unused]] const ::lonems::game::combat::CalcDamageUser& user,    \
-      [[maybe_unused]] const ::lonems::game::combat::CalcDamageSkill& skill,  \
-      [[maybe_unused]] const ::lonems::game::combat::CalcDamageMob& mob,      \
-      [[maybe_unused]] const ::lonems::game::combat::CalcDamageAttack&        \
-          attack,                                                             \
-      [[maybe_unused]] ::lonems::game::combat::CalcDamageLines& out)
-#define LONEMS_DAMAGE_BRANCH(skill_id) \
-  LONEMS_DAMAGE_BRANCH_IMPL(skill_id, __COUNTER__)
 
 #endif  // LONEMS_GAME_COMBAT_CALC_DAMAGE_H_

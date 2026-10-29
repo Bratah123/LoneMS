@@ -1,4 +1,6 @@
+#include <cstddef>
 #include <cstdint>
+#include <vector>
 
 #include "net/client_socket.h"
 #include "net/packet.h"
@@ -85,6 +87,80 @@ LONEMS_PACKET_HANDLER(CashShopServer,
   util::LogInfo("[{}] CP 821 type {} of character {} is not handled.",
                 server.name(), type, client.character_id());
   server.QueryCash(client);
+}
+
+LONEMS_PACKET_HANDLER(CashShopServer, opcode::Client::kCashShopAction) {
+  // Most item ids one search may name, the client sends one per name match
+  constexpr uint32_t kMaxSearchItemIds = 1024;
+  // Most SNs one cart may carry, past the 255 a type 10 list can show back
+  constexpr uint32_t kMaxCartSns = 1024;
+  const uint8_t type = packet.Decode1();
+  switch (static_cast<cs::CashShopActionRequest>(type)) {
+    case cs::CashShopActionRequest::kOpenCategory: {
+      const auto idx = static_cast<int32_t>(packet.Decode4());
+      if (packet.failed() || packet.remaining() != 0) {
+        break;
+      }
+      server.OpenCategory(client, idx);
+      return;
+    }
+    case cs::CashShopActionRequest::kAddFavorite:
+    case cs::CashShopActionRequest::kRemoveFavorite: {
+      packet.Decode1();
+      const auto sn = static_cast<int32_t>(packet.Decode4());
+      if (packet.failed() || packet.remaining() != 0) {
+        break;
+      }
+      server.SetFavorite(client, sn,
+                         static_cast<cs::CashShopActionRequest>(type) ==
+                             cs::CashShopActionRequest::kAddFavorite);
+      return;
+    }
+    case cs::CashShopActionRequest::kSearch: {
+      const uint32_t count = packet.Decode4();
+      if (packet.failed() || count > kMaxSearchItemIds ||
+          packet.remaining() != size_t{count} * sizeof(uint32_t)) {
+        break;
+      }
+      std::vector<int32_t> item_ids(count);
+      for (int32_t& item_id : item_ids) {
+        item_id = static_cast<int32_t>(packet.Decode4());
+      }
+      server.Search(client, item_ids);
+      return;
+    }
+    case cs::CashShopActionRequest::kCart: {
+      const uint32_t count = packet.Decode4();
+      if (packet.failed() || count > kMaxCartSns ||
+          packet.remaining() != size_t{count} * sizeof(uint32_t)) {
+        break;
+      }
+      std::vector<int32_t> sns(count);
+      for (int32_t& sn : sns) {
+        sn = static_cast<int32_t>(packet.Decode4());
+      }
+      server.SaveCart(client, sns);
+      return;
+    }
+    case cs::CashShopActionRequest::kLike:
+    case cs::CashShopActionRequest::kUnlike: {
+      const auto sn = static_cast<int32_t>(packet.Decode4());
+      if (packet.failed() || packet.remaining() != 0) {
+        break;
+      }
+      server.SetLike(client, sn,
+                     static_cast<cs::CashShopActionRequest>(type) ==
+                         cs::CashShopActionRequest::kLike);
+      return;
+    }
+    case cs::CashShopActionRequest::kRandomBoxInfo:
+    case cs::CashShopActionRequest::kUnknown109:
+      util::LogDebug("[{}] CP 827 type {} of character {} is not handled.",
+                     server.name(), type, client.character_id());
+      return;
+  }
+  util::LogWarn("[{}] Malformed or unknown CP 827 type {} from character {}.",
+                server.name(), type, client.character_id());
 }
 
 // 0x5C7E40 after a slot count result. It needs no reply

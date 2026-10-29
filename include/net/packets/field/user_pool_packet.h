@@ -28,6 +28,14 @@ namespace lonems::net::packets::user_pool {
 [[nodiscard]] OutPacket UserEmotion(uint32_t character_id, int32_t emotion,
                                     int32_t duration, bool by_item_option);
 
+// CUserPool::OnUserCommonPacket -> CUser::OnSitResult 0x1411120
+[[nodiscard]] OutPacket UserSitResult(uint32_t character_id,
+                                      int16_t field_seat_id);
+
+// CUserRemote::OnSetActivePortableChair 0x1572C40: chair id and message
+[[nodiscard]] OutPacket UserSetActivePortableChair(
+    const ::lonems::user::User& user);
+
 // CUserPool::OnUserCommonPacket 0x155CF40 -> CUser::OnSetDamageSkin 0x1559230
 [[nodiscard]] OutPacket UserSetDamageSkin(const ::lonems::user::User& user);
 

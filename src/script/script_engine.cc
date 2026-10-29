@@ -8,17 +8,21 @@
 #include <cstdint>
 #include <exception>
 #include <expected>
+#include <format>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <type_traits>
 #include <utility>
 #include <variant>
 
+#include "game/field/field_instance.h"
 #include "net/packet.h"
 #include "net/packets/script/script_man_packet.h"
 #include "script/binding/binding.h"
+#include "script/binding/instance.h"
 #include "script/binding/npc.h"
 #include "script/binding/user.h"
 #include "script/compiled_script.h"
@@ -108,21 +112,8 @@ std::expected<ConversationHandle, StartError> ScriptEngine::Start(
   if (script == nullptr) {
     return std::unexpected(StartError::kScriptNotFound);
   }
-  if (vm_.memory_used() + kStartHeadroom > vm_.memory_limit()) {
-    lua_gc(vm_.state(), LUA_GCCOLLECT, 0);
-  }
-  uint32_t index = 0;
-  if (free_slots_.empty()) {
-    index = static_cast<uint32_t>(conversations_.size());
-    conversations_.emplace_back().index = index;
-  } else {
-    index = free_slots_.back();
-    free_slots_.pop_back();
-  }
-  ++open_count_;
-  Conversation& conversation = conversations_[index];
-  conversation.state = ConversationState::kRunning;
-  const ConversationHandle handle{.index = index,
+  Conversation& conversation = Acquire();
+  const ConversationHandle handle{.index = conversation.index,
                                   .generation = conversation.generation};
   lua_State* state = vm_.state();
   const int main_top = lua_gettop(state);
@@ -161,6 +152,237 @@ std::expected<ConversationHandle, StartError> ScriptEngine::Start(
     return std::unexpected(StartError::kLoadFailed);
   }
   return handle;
+}
+
+Conversation& ScriptEngine::Acquire() {
+  if (vm_.memory_used() + kStartHeadroom > vm_.memory_limit()) {
+    lua_gc(vm_.state(), LUA_GCCOLLECT, 0);
+  }
+  uint32_t index = 0;
+  if (free_slots_.empty()) {
+    index = static_cast<uint32_t>(conversations_.size());
+    conversations_.emplace_back().index = index;
+  } else {
+    index = free_slots_.back();
+    free_slots_.pop_back();
+  }
+  ++open_count_;
+  Conversation& conversation = conversations_[index];
+  conversation.state = ConversationState::kRunning;
+  return conversation;
+}
+
+bool ScriptEngine::RunToEnd(Conversation& conversation,
+                            const int argument_count, const int result_count) {
+  lua_State* thread = conversation.thread;
+  vm_.BeginResume();
+  const int status = lua_resume(thread, nullptr, argument_count);
+  vm_.EndResume();
+  if (status == LUA_OK) {
+    if (lua_gettop(thread) < result_count) {
+      util::LogWarn("[Script] {}: returned {} values, expected {} ({})",
+                    conversation.path, lua_gettop(thread), result_count,
+                    conversation.owner);
+      return false;
+    }
+    return true;
+  }
+  if (status == LUA_YIELD) {
+    util::LogWarn("[Script] {}: an event hook cannot wait ({})",
+                  conversation.path, conversation.owner);
+  } else {
+    const char* error = lua_tostring(thread, -1);
+    const std::string_view message = error != nullptr ? error : "unknown error";
+    if (message.starts_with(conversation.path)) {
+      util::LogWarn("[Script] {} ({})", message, conversation.owner);
+    } else {
+      util::LogWarn("[Script] {}: {} ({})", conversation.path, message,
+                    conversation.owner);
+    }
+    if (status == LUA_ERRMEM) {
+      lua_gc(vm_.state(), LUA_GCCOLLECT, 0);
+    }
+  }
+  return false;
+}
+
+namespace {
+
+std::optional<int32_t> OptionalIntField(lua_State* thread, const int table,
+                                        const char* name) {
+  lua_getfield(thread, table, name);
+  std::optional<int32_t> value;
+  if (lua_isnumber(thread, -1) != 0) {
+    value = static_cast<int32_t>(lua_tointeger(thread, -1));
+  }
+  lua_pop(thread, 1);
+  return value;
+}
+
+constexpr size_t kMaxEventFields = 16;
+
+// Reads the event table's config, or the reason it is not one
+std::optional<std::string> ReadEventConfig(
+    lua_State* thread, const int table,
+    game::field::FieldInstanceConfig& config) {
+  if (lua_istable(thread, table) == 0) {
+    return "an event script must return a table";
+  }
+  lua_getfield(thread, table, "fields");
+  if (lua_istable(thread, -1) == 0) {
+    lua_pop(thread, 1);
+    return "the event table has no fields list";
+  }
+  const int count = lua_objlen(thread, -1);
+  if (count <= 0 || std::cmp_greater(count, kMaxEventFields)) {
+    lua_pop(thread, 1);
+    return "fields must list 1 to 16 field ids";
+  }
+  for (int i = 1; i <= count; ++i) {
+    lua_rawgeti(thread, -1, i);
+    if (lua_isnumber(thread, -1) == 0) {
+      lua_pop(thread, 2);
+      return "fields must hold only field ids";
+    }
+    config.field_ids.push_back(static_cast<int32_t>(lua_tointeger(thread, -1)));
+    lua_pop(thread, 1);
+  }
+  lua_pop(thread, 1);
+  config.return_field = OptionalIntField(thread, table, "returnField");
+  if (const std::optional<int32_t> portal =
+          OptionalIntField(thread, table, "returnPortal")) {
+    if (!std::in_range<uint8_t>(*portal)) {
+      return "returnPortal is out of range";
+    }
+    config.return_portal = static_cast<uint8_t>(*portal);
+  }
+  if (const std::optional<int32_t> limit =
+          OptionalIntField(thread, table, "timeLimit")) {
+    if (*limit <= 0) {
+      return "timeLimit must be above 0 seconds";
+    }
+    config.time_limit = std::chrono::seconds(*limit);
+  }
+  return std::nullopt;
+}
+
+}  // namespace
+
+std::expected<EventScript, StartError> ScriptEngine::LoadEvent(
+    const std::string_view name, std::string owner) {
+  ended_.reset();
+  const CompiledScript* script =
+      snapshot_->Find({.type = ScriptType::kEvent, .name = name});
+  if (script == nullptr) {
+    return std::unexpected(StartError::kScriptNotFound);
+  }
+  Conversation& conversation = Acquire();
+  const ConversationHandle handle{.index = conversation.index,
+                                  .generation = conversation.generation};
+  lua_State* state = vm_.state();
+  const int main_top = lua_gettop(state);
+  try {
+    conversation.path = script->path;
+    conversation.owner = std::move(owner);
+    lua_State* thread = lua_newthread(state);
+    conversation.thread = thread;
+    conversation.thread_ref = lua_ref(state, -1);
+    lua_pop(state, 1);
+    luaL_sandboxthread(thread);
+    lua_setthreaddata(thread, &conversation);
+    if (!PushChunk(thread, *script) || !RunToEnd(conversation, 0, 1)) {
+      Close(conversation);
+      return std::unexpected(StartError::kLoadFailed);
+    }
+    EventScript event;
+    event.path = script->path;
+    event.config.name = std::string(name);
+    if (const std::optional<std::string> error =
+            ReadEventConfig(thread, lua_gettop(thread), event.config)) {
+      util::LogWarn("[Script] {}: {} ({})", script->path, *error,
+                    conversation.owner);
+      Close(conversation);
+      return std::unexpected(StartError::kLoadFailed);
+    }
+    event.hooks_ref = lua_ref(thread, -1);
+    lua_newtable(thread);
+    event.state_ref = lua_ref(thread, -1);
+    Close(conversation);
+    return event;
+  } catch (const std::exception& error) {
+    Recover(handle, error, main_top);
+    return std::unexpected(StartError::kLoadFailed);
+  }
+}
+
+bool ScriptEngine::CallEvent(const EventScript& script,
+                             const std::string_view hook,
+                             game::field::FieldInstance& instance,
+                             user::User* user,
+                             const std::span<const EventValue> args) {
+  if (script.hooks_ref == LUA_NOREF) {
+    return true;
+  }
+  ended_.reset();
+  Conversation& conversation = Acquire();
+  const ConversationHandle handle{.index = conversation.index,
+                                  .generation = conversation.generation};
+  lua_State* state = vm_.state();
+  const int main_top = lua_gettop(state);
+  try {
+    conversation.path = script.path;
+    conversation.owner =
+        std::format("instance {} {}", instance.id(), instance.name());
+    conversation.user = user;
+    conversation.instance = &instance;
+    conversation.event_state_ref = script.state_ref;
+    lua_State* thread = lua_newthread(state);
+    conversation.thread = thread;
+    conversation.thread_ref = lua_ref(state, -1);
+    lua_pop(state, 1);
+    luaL_sandboxthread(thread);
+    lua_setthreaddata(thread, &conversation);
+    lua_getref(thread, script.hooks_ref);
+    lua_getfield(thread, -1, std::string(hook).c_str());
+    lua_remove(thread, -2);
+    if (lua_isfunction(thread, -1) == 0) {
+      Close(conversation);
+      return true;
+    }
+    PushObject(thread, Instance{.instance_id = instance.id()});
+    int argument_count = 1;
+    if (user != nullptr) {
+      PushObject(thread, User{.character_id = user->character_id()});
+      ++argument_count;
+    }
+    for (const EventValue& value : args) {
+      if (const int64_t* number = std::get_if<int64_t>(&value)) {
+        lua_pushnumber(thread, static_cast<double>(*number));
+      } else {
+        const std::string_view text = std::get<std::string_view>(value);
+        lua_pushlstring(thread, text.data(), text.size());
+      }
+      ++argument_count;
+    }
+    const bool ran = RunToEnd(conversation, argument_count, 0);
+    Close(conversation);
+    return ran;
+  } catch (const std::exception& error) {
+    Recover(handle, error, main_top);
+    return false;
+  }
+}
+
+void ScriptEngine::ReleaseEvent(EventScript& script) {
+  lua_State* state = vm_.state();
+  if (script.hooks_ref != LUA_NOREF) {
+    lua_unref(state, script.hooks_ref);
+    script.hooks_ref = LUA_NOREF;
+  }
+  if (script.state_ref != LUA_NOREF) {
+    lua_unref(state, script.state_ref);
+    script.state_ref = LUA_NOREF;
+  }
 }
 
 AnswerResult ScriptEngine::Answer(const ConversationHandle handle,
@@ -259,6 +481,9 @@ int ScriptEngine::Ask(lua_State* thread, const ScriptSpeaker& speaker,
       &conversations_[current->index] != current) {
     luaL_error(thread, "dialogs can only be shown by the conversation itself");
   }
+  if (current->instance != nullptr) {
+    luaL_error(thread, "an event hook cannot show a dialog");
+  }
   Conversation* conversation = &conversations_[current->index];
   const net::OutPacket packet =
       net::packets::script_man::ScriptMessage(speaker, message);
@@ -302,6 +527,9 @@ int ScriptEngine::End(lua_State* thread, EndAction action) {
   if (conversation == nullptr || conversation->index >= conversations_.size() ||
       &conversations_[conversation->index] != conversation) {
     luaL_error(thread, "only the conversation itself can end it");
+  }
+  if (conversation->instance != nullptr) {
+    luaL_error(thread, "an event hook warps with instance:warp");
   }
   conversation->end_action = std::move(action);
   conversation->state = ConversationState::kEnding;

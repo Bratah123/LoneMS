@@ -14,6 +14,7 @@
 #include <utility>
 #include <vector>
 
+#include "util/ascii.h"
 #include "wz/game_data.h"
 #include "wz/wz_package.h"
 
@@ -376,7 +377,190 @@ ItemInfo ItemInfo::Load(const WzPackage& item_wz, const WzPackage& character_wz,
   }
   builder.Finalize();
   info.LoadSetItemInfo(etc_wz.root()["SetItemInfo.img"]);
+  info.LoadEquipAdditions();
   return info;
+}
+
+namespace {
+
+// RegisterEquipItemInfo 0x979D20: pet equips whose image lists the pets
+constexpr int32_t kPetEquipCategory = 180;
+constexpr int32_t kPetEquipSuitIndexLimit = 100;
+constexpr int32_t kPetEquipSuitRangeBase = 1'800'000;
+constexpr int32_t kPetEquipSuitRangeFirst = 2300;
+constexpr int32_t kPetEquipSuitRangeEnd = 3000;
+constexpr int32_t kPetItemCategory = 500;
+// sub_5B2590: the suit bitset holds 19 words
+constexpr int32_t kPetEquipSuitBits = 608;
+
+bool HasPetEquipSuits(const int32_t item_id) {
+  const int32_t offset = item_id - kPetEquipSuitRangeBase;
+  return item_id / 10000 == kPetEquipCategory &&
+         (item_id % 1000 < kPetEquipSuitIndexLimit ||
+          (offset >= kPetEquipSuitRangeFirst &&
+           offset < kPetEquipSuitRangeEnd));
+}
+
+// Util::String2DayOfWeek 0xD93970
+std::optional<int32_t> DayOfWeekFromName(const std::string_view name) {
+  static constexpr std::array<std::pair<std::string_view, std::string_view>, 7>
+      kDays = {{{"Sunday", "sunday"},
+                {"Monday", "monday"},
+                {"Tuesday", "tuesday"},
+                {"Wednesday", "wednesday"},
+                {"Thursday", "thursday"},
+                {"Friday", "friday"},
+                {"Saturday", "saturday"}}};
+  for (size_t day = 0; day < kDays.size(); ++day) {
+    if (name == kDays[day].first || name == kDays[day].second) {
+      return static_cast<int32_t>(day);
+    }
+  }
+  return std::nullopt;
+}
+
+std::string_view IndexName(const int32_t index, std::array<char, 12>& buffer) {
+  const auto [end, error] =
+      std::to_chars(buffer.data(), buffer.data() + buffer.size(), index);
+  return error == std::errc{}
+             ? std::string_view(buffer.data(), static_cast<size_t>(
+                                                   end - buffer.data()))
+             : std::string_view{};
+}
+
+}  // namespace
+
+void ItemInfo::LoadEquipAdditions() {
+  std::vector<std::pair<size_t, size_t>> job_ranges;
+  std::vector<std::optional<size_t>> stat_inc_conditions;
+  for (const ItemTemplate& item : items_) {
+    const WzProperty info_dir = item.info();
+    const WzProperty stat_inc = info_dir["addition"]["statinc"];
+    if (stat_inc.valid()) {
+      StatIncAddition addition;
+      addition.item_id = item.item_id();
+#define LONEMS_STAT_INC_LOAD(accessor, key) \
+  addition.accessor = stat_inc.GetInt(key, 0);
+      LONEMS_STAT_INC_FIELDS(LONEMS_STAT_INC_LOAD)
+#undef LONEMS_STAT_INC_LOAD
+      std::optional<size_t> condition_index;
+      if (const WzProperty con = stat_inc["con"]; con.valid()) {
+        EquipAdditionCondition condition;
+        condition.level = con.GetInt("level", 0);
+        const size_t job_start = addition_jobs_.size();
+        const WzProperty jobs = con["job"];
+        if (const int32_t single = jobs.GetInt(-1); single >= 0) {
+          addition_jobs_.push_back(single);
+        } else if (jobs.valid()) {
+          std::array<char, 12> name{};
+          for (int32_t index = 0;; ++index) {
+            const int32_t job = jobs.GetInt(IndexName(index, name), -1);
+            if (job < 0) {
+              break;
+            }
+            addition_jobs_.push_back(job);
+          }
+        }
+        job_ranges.emplace_back(job_start, addition_jobs_.size() - job_start);
+        const WzProperty week_days = con["weekDay"];
+        std::array<char, 12> name{};
+        for (int32_t index = 0; week_days.valid(); ++index) {
+          const std::string_view day =
+              week_days[IndexName(index, name)].GetString();
+          if (day.empty()) {
+            break;
+          }
+          if (const std::optional<int32_t> number = DayOfWeekFromName(day)) {
+            condition.week_days |= static_cast<uint8_t>(1U << *number);
+          }
+        }
+        condition.str = con.GetInt("STR", 0);
+        condition.dex = con.GetInt("DEX", 0);
+        condition.int_ = con.GetInt("INT", 0);
+        condition.luk = con.GetInt("LUK", 0);
+        condition.craft = con.GetInt("craft", 0);
+        condition.item_quality =
+            con.GetInt("itemQuality", kNoItemQualityCondition);
+        condition_index = addition_conditions_.size();
+        addition_conditions_.push_back(condition);
+      }
+      stat_inc_conditions.push_back(condition_index);
+      stat_inc_additions_.push_back(addition);
+    }
+    if (const WzProperty variable = info_dir["variableStat"];
+        variable.valid()) {
+      VariableStat stat;
+      stat.item_id = item.item_id();
+#define LONEMS_VARIABLE_STAT_LOAD(accessor, key) \
+  stat.accessor = static_cast<float>(variable[key].GetDouble(0));
+      LONEMS_VARIABLE_STAT_FIELDS(LONEMS_VARIABLE_STAT_LOAD)
+#undef LONEMS_VARIABLE_STAT_LOAD
+      variable_stats_.push_back(stat);
+    }
+    if (HasPetEquipSuits(item.item_id())) {
+      for (const WzProperty child : item.property()) {
+        const std::string_view name = child.name();
+        if (util::EqualsIgnoreCase(name, "info") ||
+            util::EqualsIgnoreCase(name, "weekly")) {
+          continue;
+        }
+        const std::optional<int32_t> pet = ParseId(name);
+        if (pet && *pet / 10000 == kPetItemCategory &&
+            *pet % 1000 < kPetEquipSuitBits) {
+          pet_equip_suits_.push_back(
+              {.equip_item_id = item.item_id(), .pet_index = *pet % 1000});
+        }
+      }
+    }
+  }
+  addition_jobs_.shrink_to_fit();
+  addition_conditions_.shrink_to_fit();
+  stat_inc_additions_.shrink_to_fit();
+  variable_stats_.shrink_to_fit();
+  for (size_t i = 0; i < addition_conditions_.size(); ++i) {
+    addition_conditions_[i].jobs = std::span(addition_jobs_)
+                                       .subspan(job_ranges[i].first,
+                                                job_ranges[i].second);
+  }
+  for (size_t i = 0; i < stat_inc_additions_.size(); ++i) {
+    if (const std::optional<size_t> index = stat_inc_conditions[i]) {
+      stat_inc_additions_[i].condition = &addition_conditions_[*index];
+    }
+  }
+  std::ranges::sort(pet_equip_suits_, {}, [](const PetEquipSuit& suit) {
+    return std::pair(suit.equip_item_id, suit.pet_index);
+  });
+  pet_equip_suits_.shrink_to_fit();
+}
+
+const StatIncAddition* ItemInfo::GetStatIncAddition(
+    const int32_t item_id) const {
+  const auto found = std::ranges::lower_bound(stat_inc_additions_, item_id, {},
+                                              &StatIncAddition::item_id);
+  return found != stat_inc_additions_.end() && found->item_id == item_id
+             ? &*found
+             : nullptr;
+}
+
+const VariableStat* ItemInfo::GetVariableStat(const int32_t item_id) const {
+  const auto found = std::ranges::lower_bound(variable_stats_, item_id, {},
+                                              &VariableStat::item_id);
+  return found != variable_stats_.end() && found->item_id == item_id
+             ? &*found
+             : nullptr;
+}
+
+bool ItemInfo::IsItemSuitedForPet(const int32_t equip_item_id,
+                                  const int32_t pet_item_id) const {
+  if (equip_item_id / 10000 != kPetEquipCategory ||
+      pet_item_id / 10000 != kPetItemCategory) {
+    return false;
+  }
+  const std::pair key(equip_item_id, pet_item_id % 1000);
+  return std::ranges::binary_search(
+      pet_equip_suits_, key, {}, [](const PetEquipSuit& suit) {
+        return std::pair(suit.equip_item_id, suit.pet_index);
+      });
 }
 
 void ItemInfo::LoadSetItemInfo(WzProperty set_item_info_img) {

@@ -118,7 +118,7 @@ enum class Client : int32_t {
   kUserMove = 100,
   // CUserLocal::HandleXKeyDown 0x14CF480
   kUserSitRequest = 102,
-  // sub_16A4FE0 0x16A4FE0
+  // CWvsContext::SendSitOnPortableChairRequest 0x16A4FE0
   kUserPortableChairSitRequest = 103,
   // CWvsContext::SendStopDanceRequest 0x167A6A0
   kUserDanceStopRequest = 104,
@@ -2448,7 +2448,7 @@ enum class Server : int32_t {
   kUserSetCustomRiding = 546,
   // CUserRemote::OnShowUpgradeTombEffect 0x1567EC0
   kUserShowUpgradeTombEffect = 547,
-  // sub_1572C40 0x1572C40
+  // CUserRemote::OnSetActivePortableChair 0x1572C40
   kUserSetActivePortableChair = 548,
   // sub_15689A0 0x15689A0
   kUserAvatarModified = 549,
@@ -3408,6 +3408,10 @@ enum class Server : int32_t {
   kCashShopAccountLimitCountIncrement = 1128,
   // CCashShop::OnSpendingGiftResult 0x5DEC90
   kCashShopSpendingGiftResult = 1129,
+  // sub_6114C0 in the ProcessPacket VM (emulated): window lists by type
+  kCashShopInfo = 1130,
+  // sub_611950 in the ProcessPacket VM (emulated): CP 827 answers
+  kCashShopActionResult = 1131,
   // CCashShop::OnSaleTimeReference 0x5D8820
   kCashShopSaleTimeReference = 1133,
   // CCashShop::OnBlackFridayCoinResult 0x5DEEA0

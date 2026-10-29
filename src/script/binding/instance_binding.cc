@@ -1,0 +1,176 @@
+#include <lua.h>
+#include <lualib.h>
+
+#include <chrono>
+#include <cstdint>
+#include <optional>
+#include <utility>
+
+#include "game/field/field.h"
+#include "game/field/field_instance.h"
+#include "game/field/field_manager.h"
+#include "script/binding/binding.h"
+#include "script/binding/instance.h"
+#include "script/binding/spawn.h"
+#include "script/conversation.h"
+
+namespace lonems::script {
+
+namespace {
+
+using game::field::FieldClock;
+
+game::field::FieldInstance& Resolve(const Instance& self,
+                                    const ScriptArgs& args) {
+  const Conversation* conversation = RunningConversation(args.state());
+  if (conversation == nullptr || conversation->instance == nullptr ||
+      conversation->instance->id() != self.instance_id) {
+    luaL_error(args.state(), "instance %u is not running this hook",
+               self.instance_id);
+  }
+  return *conversation->instance;
+}
+
+int32_t CheckInstanceField(const game::field::FieldInstance& instance,
+                           const ScriptArgs& args, const int index) {
+  const int32_t field_id = args.CheckInt(index);
+  if (!instance.Contains(field_id)) {
+    luaL_error(args.state(), "field %d is not in this instance", field_id);
+  }
+  return field_id;
+}
+
+std::optional<uint8_t> OptPortal(const ScriptArgs& args, const int index) {
+  if (args.IsNone(index)) {
+    return std::nullopt;
+  }
+  const int32_t portal = args.CheckInt(index);
+  if (!std::in_range<uint8_t>(portal)) {
+    luaL_argerror(args.state(), index + 1, "portal id out of range");
+  }
+  return static_cast<uint8_t>(portal);
+}
+
+}  // namespace
+
+LONEMS_SCRIPT_PROPERTY(Instance, id, "number") {
+  return args.Return(static_cast<int64_t>(Resolve(self, args).id()));
+}
+
+LONEMS_SCRIPT_PROPERTY(Instance, name, "string") {
+  return args.Return(Resolve(self, args).name());
+}
+
+LONEMS_SCRIPT_PROPERTY(Instance, entryField, "number") {
+  return args.Return(Resolve(self, args).entry_field_id());
+}
+
+LONEMS_SCRIPT_PROPERTY(Instance, returnField, "number") {
+  return args.Return(Resolve(self, args).return_field());
+}
+
+LONEMS_SCRIPT_PROPERTY(Instance, userCount, "number") {
+  return args.Return(static_cast<int64_t>(Resolve(self, args).user_count()));
+}
+
+// The table one instance keeps for its own state across hooks
+LONEMS_SCRIPT_PROPERTY(Instance, state, "{ [string]: any }") {
+  static_cast<void>(Resolve(self, args));
+  lua_getref(args.state(), RunningConversation(args.state())->event_state_ref);
+  return 1;
+}
+
+LONEMS_SCRIPT_METHOD(Instance, members, "(self) -> { number }") {
+  const game::field::FieldInstance& instance = Resolve(self, args);
+  lua_State* state = args.state();
+  lua_createtable(state, static_cast<int>(instance.members().size()), 0);
+  int index = 1;
+  for (const uint32_t member : instance.members()) {
+    lua_pushnumber(state, static_cast<double>(member));
+    lua_rawseti(state, -2, index++);
+  }
+  return 1;
+}
+
+LONEMS_SCRIPT_METHOD(Instance, spawnMobs,
+                     "(self, fieldId: number, mobId: number, x: number, y: "
+                     "number, count: number?) -> { number }") {
+  game::field::FieldInstance& instance = Resolve(self, args);
+  const int32_t field_id = CheckInstanceField(instance, args, 1);
+  game::field::Field* field = instance.GetField(field_id, FieldClock::now());
+  if (field == nullptr) {
+    luaL_error(args.state(), "instance %u is closing", instance.id());
+  }
+  return PushSpawnedMobs(args, *field, args.CheckInt(2), args.CheckInt(3),
+                         args.CheckInt(4), args.OptInt(5, 1), 6);
+}
+
+LONEMS_SCRIPT_METHOD(Instance, mobCount,
+                     "(self, fieldId: number, mobId: number?) -> number") {
+  const game::field::FieldInstance& instance = Resolve(self, args);
+  const int32_t field_id = CheckInstanceField(instance, args, 1);
+  const game::field::Field* field = instance.manager().Find(
+      {.field_id = field_id, .instance = instance.id()});
+  return args.Return(static_cast<int64_t>(
+      field != nullptr ? field->CountMobs(args.OptInt(2, 0)) : 0));
+}
+
+LONEMS_SCRIPT_METHOD(Instance, removeMobs,
+                     "(self, fieldId: number) -> number") {
+  const game::field::FieldInstance& instance = Resolve(self, args);
+  const int32_t field_id = CheckInstanceField(instance, args, 1);
+  game::field::Field* field = instance.manager().Find(
+      {.field_id = field_id, .instance = instance.id()});
+  return args.Return(static_cast<int64_t>(
+      field != nullptr ? field->RemoveMobs(FieldClock::now()) : 0));
+}
+
+LONEMS_SCRIPT_METHOD(Instance, setTimer,
+                     "(self, name: string, seconds: number) -> boolean") {
+  return args.Return(Resolve(self, args)
+                         .SetTimer(args.CheckString(1),
+                                   std::chrono::seconds(args.CheckInt(2)),
+                                   FieldClock::now()));
+}
+
+LONEMS_SCRIPT_METHOD(Instance, cancelTimer, "(self, name: string) -> boolean") {
+  return args.Return(Resolve(self, args).CancelTimer(args.CheckString(1)));
+}
+
+LONEMS_SCRIPT_METHOD(Instance, setTimeLimit, "(self, seconds: number) -> ()") {
+  Resolve(self, args)
+      .SetTimeLimit(std::chrono::seconds(args.CheckInt(1)), FieldClock::now());
+  return ScriptArgs::Return();
+}
+
+LONEMS_SCRIPT_METHOD(Instance, warp,
+                     "(self, characterId: number, fieldId: number, portal: "
+                     "number?) -> ()") {
+  const int64_t character_id = args.CheckInt64(1);
+  if (character_id <= 0 || !std::in_range<uint32_t>(character_id)) {
+    luaL_argerror(args.state(), 2, "character id out of range");
+  }
+  Resolve(self, args)
+      .QueueWarp({.character_id = static_cast<uint32_t>(character_id),
+                  .field_id = args.CheckInt(2),
+                  .portal = OptPortal(args, 3),
+                  .inside = true});
+  return ScriptArgs::Return();
+}
+
+LONEMS_SCRIPT_METHOD(Instance, warpAll,
+                     "(self, fieldId: number, portal: number?) -> ()") {
+  Resolve(self, args)
+      .QueueWarp({.character_id = 0,
+                  .field_id = args.CheckInt(1),
+                  .portal = OptPortal(args, 2),
+                  .inside = true});
+  return ScriptArgs::Return();
+}
+
+LONEMS_SCRIPT_METHOD(Instance, finish, "(self) -> ()") {
+  Resolve(self, args).Finish(game::field::FieldInstanceEndReason::kFinished);
+  return ScriptArgs::Return();
+}
+
+}  // namespace lonems::script

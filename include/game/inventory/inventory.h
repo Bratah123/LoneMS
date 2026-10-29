@@ -39,6 +39,9 @@ inline constexpr int16_t kCashEquipOffset = 100;
 // NonBPEquip::Decode 0x6C4810 ranges: Zero beta parts 1500-1513
 inline constexpr int16_t kZeroPartFirst = 1500;
 inline constexpr int16_t kZeroPartCount = 14;
+// get_bodypart_from_zeropart 0x6A03A0: zero part 1500 + index -> body part
+inline constexpr std::array<int16_t, kZeroPartCount> kZeroPartBodyParts = {
+    3, 1, 2, 4, 9, 5, 8, 11, 6, 7, 12, 13, 17, 65};
 // NonBPEquip::Decode ranges: totems 5000-5002
 inline constexpr int16_t kTotemFirst = 5000;
 // NonBPEquip::Decode table 0x1AD9EB8 / 0x1AD9EDC: [first, end) per array
@@ -141,10 +144,55 @@ class Inventory {
                                      character::Gender gender,
                                      bool zero_sub_weapon);
 
-// CItemInfo::IsAbleToEquip 0x98B420 over CharacterStat, no BasicStat yet
+// CItemInfo::IsAbleToEquip 0x98B420 a19 for a normal body part
+inline constexpr int32_t kNormalEquipCheckPosition = -1;
+
+// What CItemInfo::IsAbleToEquip 0x98B420 checks an equip against
+struct EquipCheck {
+  character::Gender gender = character::Gender::kNone;
+  int32_t level = 0;
+  int32_t job = 0;
+  int32_t sub_job = 0;
+  int32_t str = 0;
+  int32_t dex = 0;
+  int32_t int_ = 0;
+  int32_t luk = 0;
+  int32_t pop = 0;
+  int32_t pvp_grade = 0;
+  // The active pet a pet equip is worn by, nullptr when there is none
+  const item::ItemSlotPet* pet = nullptr;
+  // The items of a16 parts 11, 53 and 54, 0 when empty
+  int32_t weapon_item_id = 0;
+  int32_t android_item_id = 0;
+  int32_t machine_heart_item_id = 0;
+  // a19: the cash body part or NonBP position, else the normal part value
+  int32_t position = kNormalEquipCheckPosition;
+};
+
+// CItemInfo::IsAbleToEquip 0x98B420
+[[nodiscard]] bool IsAbleToEquip(const wz::ItemTemplate& item,
+                                 const item::ItemSlotEquip& equip,
+                                 const EquipCheck& check);
+
+// CharacterData::FindActivePetItemSlotPosition 0x5B5300: the first pet in
+// cash slots 1 to the slot count with nActiveState index + 1
+[[nodiscard]] const item::ItemSlotPet* FindActivePet(
+    const character::CharacterData& character, int32_t index);
+
+// g_anPetWearBodyPart 0x1DFE3C8: parts 14, 30 and 38 for pets 0-2
+[[nodiscard]] bool IsPetWearBodyPart(int16_t part);
+
+// CharacterData::GetActivePetItemSlot_ForPetEquip 0x70AF00: the pet worn
+// at part 14, 30 or 38
+[[nodiscard]] const item::ItemSlotPet* GetActivePetForPetEquip(
+    const character::CharacterData& character, int16_t part);
+
+// IsAbleToEquip over CharacterStat and the equipped items, for an equip
+// moved to part (cash or normal)
 [[nodiscard]] bool CanEquip(const character::CharacterData& character,
                             const wz::ItemTemplate& item,
-                            const item::ItemSlotEquip& equip);
+                            const item::ItemSlotEquip& equip, int16_t part,
+                            bool cash);
 
 }  // namespace lonems::game::inventory
 

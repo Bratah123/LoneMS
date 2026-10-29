@@ -25,6 +25,10 @@ namespace lonems::user {
 class User;
 }  // namespace lonems::user
 
+namespace lonems::game::field {
+class FieldInstance;
+}  // namespace lonems::game::field
+
 namespace lonems::script {
 
 struct ConversationHandle {
@@ -58,7 +62,17 @@ struct NpcTalkAction {
   int32_t npc_template_id = 0;
 };
 
-using EndAction = std::variant<WarpAction, OpenShopAction, NpcTalkAction>;
+// user:startEvent. Creates an instance running scripts/event/<name> and
+// warps the user into it, at field_id or the event's entry field
+struct EventStartAction {
+  std::string name;
+  std::optional<int32_t> field_id;
+  // Party members standing in the user's field enter with it
+  bool with_party = false;
+};
+
+using EndAction =
+    std::variant<WarpAction, OpenShopAction, NpcTalkAction, EventStartAction>;
 
 using ConversationSink = std::move_only_function<void(const net::OutPacket&)>;
 
@@ -96,6 +110,9 @@ struct Conversation {
   size_t page = 0;
   std::chrono::steady_clock::time_point deadline;
   std::optional<EndAction> end_action;
+  // Set while an event hook runs, which shows no dialog and ends nothing
+  game::field::FieldInstance* instance = nullptr;
+  int event_state_ref = LUA_NOREF;
 };
 
 [[nodiscard]] Conversation* RunningConversation(lua_State* thread);

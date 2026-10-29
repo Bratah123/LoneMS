@@ -33,6 +33,7 @@
 #include "server/migration/account_sessions.h"
 #include "server/migration/migration.h"
 #include "server/server_config.h"
+#include "server/server_settings.h"
 #include "user/character_save.h"
 #include "user/user.h"
 #include "util/log.h"
@@ -50,6 +51,22 @@ using game::cash_shop::CashItemFailReason;
 using game::cash_shop::CashLockerItem;
 
 constexpr int64_t kMillisPerDay = int64_t{24} * 60 * 60 * 1000;
+
+// Splits a list into kAppend chunks ended by one kShow, as sub_6114C0 reads
+template <typename Build>
+void SendItemListChunks(const user::User& user,
+                        const std::span<const uint32_t> items,
+                        const Build& build) {
+  constexpr size_t kChunk = game::cash_shop::kMaxCashShopListEntries;
+  size_t sent = 0;
+  while (items.size() - sent > kChunk) {
+    user.socket().SendPacket(
+        build(cs::CashShopListMode::kAppend, items.subspan(sent, kChunk)));
+    sent += kChunk;
+  }
+  user.socket().SendPacket(
+      build(cs::CashShopListMode::kShow, items.subspan(sent)));
+}
 // A purchase takes the locker row's SN and the purchase log's SN
 constexpr size_t kSerialNumbersPerPurchase = 2;
 
@@ -121,6 +138,23 @@ void CashShopServer::Start() {
       tcp_server_.name());
   tcp_server_.Start();
   asio::post(game_context_, [this] { item_sn_allocator_->Prefetch(); });
+  LoadLikeCounts();
+}
+
+void CashShopServer::LoadLikeCounts() {
+  database_.Run(
+      0, game_context_.get_executor(),
+      [](db::Connection& connection) {
+        return db::LoadCashShopLikeCounts(connection);
+      },
+      [this](const db::Result<std::vector<db::CashShopLikeCount>>& counts) {
+        if (!counts) {
+          util::LogError("[{}] Cash shop like counts: {}", name(),
+                         counts.error().message);
+          return;
+        }
+        like_counts_.Assign(*counts);
+      });
 }
 
 void CashShopServer::StopNetwork() { tcp_server_.Stop(); }
@@ -244,7 +278,10 @@ void CashShopServer::EnterCashShop(
                       .closing = nullptr,
                       .return_channel_id = ticket.return_channel_id,
                       .locker = {},
-                      .counts = {}});
+                      .counts = {},
+                      .favorites = {},
+                      .cart = {},
+                      .likes = {}});
 
   const uint32_t account_id = entered.account_id();
   const uint8_t world_id = entered.character_data().world_id();
@@ -295,6 +332,9 @@ void CashShopServer::OnAccountLoaded(user::User& user,
       .character_slot_count = account.character_slots,
       .buy_character_count = static_cast<uint16_t>(account.buy_char_count),
       .character_count = static_cast<uint16_t>(account.character_count)};
+  session->favorites = account.favorites;
+  session->cart = account.cart;
+  session->likes = account.likes;
 
   const net::OutPacket set_cash_shop =
       net::packets::stage::SetCashShop(user.character_data(), *catalog_);
@@ -311,6 +351,7 @@ void CashShopServer::OnAccountLoaded(user::User& user,
   user.socket().SendPacket(set_cash_shop);
   SendLockerAndWish(user, *session);
   user.socket().SendPacket(cs::QueryCashResult(user.account().cash_balance()));
+  SendWindow(user, *session);
   if (FindParty(user) == nullptr) {
     util::LogWarn("[{}] No party service for character {}.", name(),
                   user.character_id());
@@ -324,6 +365,213 @@ void CashShopServer::SendLockerAndWish(const user::User& user,
   user.socket().SendPacket(cs::LoadLockerDone(session.locker, session.counts));
   user.socket().SendPacket(
       cs::LoadWishDone(MakeWishList(user.character_data())));
+}
+
+void CashShopServer::SendWindow(const user::User& user,
+                                const CashShopSession& session) const {
+  using game::cash_shop::CashShopHomeList;
+  const game::cash_shop::CashShopInfo& catalog = *catalog_;
+  user.socket().SendPacket(cs::CashShopCategories(catalog.categories()));
+  const auto send_list = [&](const cs::CashShopInfoType type,
+                             const std::span<const uint32_t> items) {
+    SendItemListChunks(user, items,
+                       [&](const cs::CashShopListMode mode,
+                           const std::span<const uint32_t> chunk) {
+                         return cs::CashShopInfoList(
+                             type, mode, catalog, chunk,
+                             session.Viewer(like_counts_));
+                       });
+  };
+  send_list(cs::CashShopInfoType::kTopSellers,
+            catalog.GetHomeList(CashShopHomeList::kTopSellers));
+  send_list(cs::CashShopInfoType::kSpecialItems,
+            catalog.GetHomeList(CashShopHomeList::kSpecialItems));
+  send_list(cs::CashShopInfoType::kFeaturedItems,
+            catalog.GetHomeList(CashShopHomeList::kFeaturedItems));
+  std::vector<uint32_t> cart;
+  for (const int32_t sn : session.cart) {
+    if (const game::cash_shop::Commodity* commodity = catalog.Find(sn);
+        commodity != nullptr && game::cash_shop::IsWindowListable(*commodity)) {
+      cart.push_back(
+          static_cast<uint32_t>(commodity - catalog.commodities().data()));
+    }
+  }
+  send_list(cs::CashShopInfoType::kCart, cart);
+  send_list(cs::CashShopInfoType::kSpecialSale,
+            catalog.GetHomeList(CashShopHomeList::kSpecialSale));
+  send_list(cs::CashShopInfoType::kBanner,
+            catalog.GetHomeList(CashShopHomeList::kBanner));
+}
+
+void CashShopServer::OpenCategory(user::User& user, const int32_t idx) {
+  const CashShopSession* session = FindSession(user);
+  if (session == nullptr || !session->loaded) {
+    return;
+  }
+  const game::cash_shop::CashShopInfo& catalog = *catalog_;
+  const auto send = [&](const cs::CashShopActionResultType type,
+                        const std::span<const uint32_t> items) {
+    SendItemListChunks(user, items,
+                       [&](const cs::CashShopListMode mode,
+                           const std::span<const uint32_t> chunk) {
+                         return cs::CashShopActionList(
+                             type, mode, catalog, chunk,
+                             session->Viewer(like_counts_));
+                       });
+  };
+  if (idx / game::cash_shop::kCategoryIdxBase ==
+      game::cash_shop::kFavoritesCategoryGroup) {
+    std::vector<uint32_t> items;
+    for (const int32_t sn : session->favorites) {
+      if (const game::cash_shop::Commodity* commodity = catalog.Find(sn)) {
+        items.push_back(
+            static_cast<uint32_t>(commodity - catalog.commodities().data()));
+      }
+    }
+    send(cs::CashShopActionResultType::kFavorites, items);
+    return;
+  }
+  if (idx == game::cash_shop::kHomeCategoryIdx) {
+    send(cs::CashShopActionResultType::kCategoryItems, {});
+    return;
+  }
+  if (!catalog.HasCategory(idx)) {
+    util::LogInfo("[{}] Character {} opened unknown category {}.", name(),
+                  user.character_id(), idx);
+    user.socket().SendPacket(cs::CashShopActionListFailed(
+        cs::CashShopActionResultType::kCategoryItems,
+        cs::CashShopListFailCode::kNoCategory));
+    return;
+  }
+  send(cs::CashShopActionResultType::kCategoryItems,
+       catalog.GetCategoryItems(idx));
+}
+
+void CashShopServer::Search(user::User& user,
+                            const std::span<const int32_t> item_ids) {
+  const CashShopSession* session = FindSession(user);
+  if (session == nullptr || !session->loaded) {
+    return;
+  }
+  const game::cash_shop::CashShopInfo& catalog = *catalog_;
+  std::vector<uint32_t> items;
+  const std::span<const game::cash_shop::Commodity> commodities =
+      catalog.commodities();
+  for (size_t i = 0; i < commodities.size(); ++i) {
+    if (game::cash_shop::IsWindowListable(commodities[i]) &&
+        std::ranges::contains(item_ids, commodities[i].item_id)) {
+      items.push_back(static_cast<uint32_t>(i));
+    }
+  }
+  if (items.empty()) {
+    user.socket().SendPacket(cs::CashShopActionListFailed(
+        cs::CashShopActionResultType::kSearchResult,
+        cs::CashShopListFailCode::kNoSearchResults));
+    return;
+  }
+  SendItemListChunks(user, items,
+                     [&](const cs::CashShopListMode mode,
+                         const std::span<const uint32_t> chunk) {
+                       return cs::CashShopActionList(
+                           cs::CashShopActionResultType::kSearchResult, mode,
+                           catalog, chunk, session->Viewer(like_counts_));
+                     });
+}
+
+void CashShopServer::SetFavorite(user::User& user, const int32_t sn,
+                                 const bool add) {
+  CashShopSession* session = FindSession(user);
+  if (session == nullptr || !session->loaded) {
+    return;
+  }
+  const cs::CashShopActionResultType type =
+      add ? cs::CashShopActionResultType::kFavoriteAdded
+          : cs::CashShopActionResultType::kFavoriteRemoved;
+  const game::cash_shop::Commodity* commodity = catalog_->Find(sn);
+  const auto found = std::ranges::find(session->favorites, sn);
+  const bool held = found != session->favorites.end();
+  if (commodity == nullptr || !game::cash_shop::IsWindowListable(*commodity) ||
+      held == add) {
+    user.socket().SendPacket(
+        cs::FavoriteFailed(type, cs::FavoriteFailCode::kUnknown));
+    return;
+  }
+  if (add && session->favorites.size() >= cs::kMaxCashShopFavorites) {
+    user.socket().SendPacket(
+        cs::FavoriteFailed(type, cs::FavoriteFailCode::kTooMany));
+    return;
+  }
+  if (add) {
+    session->favorites.push_back(sn);
+  } else {
+    session->favorites.erase(found);
+  }
+  database_.Run(user.account_id(),
+                [account_id = user.account_id(),
+                 world_id = user.character_data().world_id(), sn, add,
+                 now = util::NowUnixMillis()](db::Connection& connection) {
+                  return db::SetCashShopFavorite(connection, account_id,
+                                                 world_id, sn, add, now);
+                });
+  user.socket().SendPacket(cs::FavoriteDone(type, sn));
+}
+
+void CashShopServer::SaveCart(user::User& user,
+                              const std::span<const int32_t> sns) {
+  CashShopSession* session = FindSession(user);
+  if (session == nullptr || !session->loaded) {
+    return;
+  }
+  std::vector<int32_t> cart;
+  for (const int32_t sn : sns) {
+    const game::cash_shop::Commodity* commodity = catalog_->Find(sn);
+    if (commodity == nullptr ||
+        !game::cash_shop::IsWindowListable(*commodity) ||
+        cart.size() >= game::cash_shop::kMaxCashShopListEntries) {
+      util::LogInfo("[{}] Character {} cart drops SN {}.", name(),
+                    user.character_id(), sn);
+      continue;
+    }
+    cart.push_back(sn);
+  }
+  if (cart == session->cart) {
+    return;
+  }
+  session->cart = cart;
+  database_.Run(
+      user.account_id(), [account_id = user.account_id(),
+                          world_id = user.character_data().world_id(),
+                          cart = std::move(cart)](db::Connection& connection) {
+        return db::SaveCashShopCart(connection, account_id, world_id, cart);
+      });
+}
+
+void CashShopServer::SetLike(user::User& user, const int32_t sn,
+                             const bool like) {
+  CashShopSession* session = FindSession(user);
+  if (session == nullptr || !session->loaded) {
+    return;
+  }
+  const game::cash_shop::Commodity* commodity = catalog_->Find(sn);
+  const auto found = std::ranges::find(session->likes, sn);
+  const bool held = found != session->likes.end();
+  if (commodity == nullptr || !game::cash_shop::IsWindowListable(*commodity) ||
+      held == like) {
+    util::LogInfo("[{}] Character {} like {} of SN {} refused.", name(),
+                  user.character_id(), like, sn);
+    return;
+  }
+  if (like) {
+    session->likes.push_back(sn);
+    like_counts_.Add(sn);
+  } else {
+    session->likes.erase(found);
+    like_counts_.Remove(sn);
+  }
+  database_.Run(user.account_id(), [account_id = user.account_id(), sn,
+                                    like](db::Connection& connection) {
+    return db::SetCashShopLike(connection, account_id, sn, like);
+  });
 }
 
 void CashShopServer::LeaveCashShop(user::User& user) {
@@ -387,7 +635,7 @@ bool CashShopServer::SendBack(user::User& user) {
                          world::party::PartyMigration::kChannel);
   }
   user.socket().SendPacket(net::packets::client_socket::MigrateCommand(
-      kPublicAddress, channel->port(),
+      GetServerSettings().public_address, channel->port(),
       net::packets::client_socket::DestServerType::kGamePvE));
   util::LogInfo("[{}] Character {} goes back to channel {}.", name(),
                 user.character_id(), channel->name());

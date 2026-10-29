@@ -22,6 +22,7 @@
 #include "game/field/field_manager.h"
 #include "game/field/field_state.h"
 #include "game/field/pool/npc_pool.h"
+#include "game/summoned/summoned.h"
 #include "net/client_socket.h"
 #include "net/io_context_pool.h"
 #include "net/packet.h"
@@ -36,6 +37,7 @@
 #include "server/migration/account_sessions.h"
 #include "server/migration/migration.h"
 #include "server/server_config.h"
+#include "server/server_settings.h"
 #include "user/character_save.h"
 #include "user/user.h"
 #include "util/log.h"
@@ -105,7 +107,8 @@ ChannelServer::ChannelServer(
 }
 
 void ChannelServer::Start() {
-  if (channel_.world_id() == kWorlds.front() && channel_.channel_id() == 0) {
+  if (channel_.world_id() == GetServerSettings().worlds.front() &&
+      channel_.channel_id() == 0) {
     net::PacketHandlerRegistry<ChannelServer>::Instance().LogRegistrations(
         "ChannelServer");
     command::CommandRegistry::Instance().LogRegistrations();
@@ -244,6 +247,7 @@ bool ChannelServer::MigrateUser(user::User& user, MigrationTicket ticket) {
   if (game::field::Field* field = user.field(); field != nullptr) {
     field->RemoveUser(user, game::field::FieldClock::now());
   }
+  user.DropCarriedSummoned(game::summoned::SummonedLeaveType::kLeaveField);
   const bool cash_shop = ticket.target.cash_shop;
   ticket.account_id = user.account_id();
   ticket.character_id = user.character_id();
@@ -297,7 +301,11 @@ TransferChannelResult ChannelServer::TransferChannel(
   }
   game::character::CharacterStat& stat =
       user.mutable_character_data().mutable_character_stat();
-  const int32_t portal = field->NearestStartPoint(user.position(), stat.portal);
+  // An instanced field saves its instance's exit, whose portal is kept
+  const int32_t portal =
+      field->instance() != nullptr
+          ? stat.portal
+          : field->NearestStartPoint(user.position(), stat.portal);
   if (std::cmp_not_equal(stat.portal, portal)) {
     stat.portal = static_cast<uint8_t>(portal);
     user.MarkDirty();
@@ -311,7 +319,7 @@ TransferChannelResult ChannelServer::TransferChannel(
     return TransferChannelResult::kRefused;
   }
   user.socket().SendPacket(net::packets::client_socket::MigrateCommand(
-      kPublicAddress, target->port(),
+      GetServerSettings().public_address, target->port(),
       net::packets::client_socket::DestServerType::kGamePvE));
   util::LogInfo("[{}] Character {} moves to channel {}.", name(),
                 user.character_id(), target->name());
@@ -333,7 +341,11 @@ TransferChannelResult ChannelServer::MigrateToCashShop(
   }
   game::character::CharacterStat& stat =
       user.mutable_character_data().mutable_character_stat();
-  const int32_t portal = field->NearestStartPoint(user.position(), stat.portal);
+  // An instanced field saves its instance's exit, whose portal is kept
+  const int32_t portal =
+      field->instance() != nullptr
+          ? stat.portal
+          : field->NearestStartPoint(user.position(), stat.portal);
   if (std::cmp_not_equal(stat.portal, portal)) {
     stat.portal = static_cast<uint8_t>(portal);
     user.MarkDirty();
@@ -347,7 +359,7 @@ TransferChannelResult ChannelServer::MigrateToCashShop(
     return TransferChannelResult::kRefused;
   }
   user.socket().SendPacket(net::packets::client_socket::MigrateCommand(
-      kPublicAddress, kCashShopPort,
+      GetServerSettings().public_address, GetServerSettings().cash_shop_port,
       net::packets::client_socket::DestServerType::kCashShop));
   util::LogInfo("[{}] Character {} moves to the cash shop.", name(),
                 user.character_id());

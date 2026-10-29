@@ -84,6 +84,7 @@ class MobPool {
   [[nodiscard]] std::span<const mob::Mob> mobs() const {
     return mobs_.objects();
   }
+  [[nodiscard]] std::span<mob::Mob> mutable_mobs() { return mobs_.objects(); }
   [[nodiscard]] std::span<const MobGen> gens() const { return gens_; }
   [[nodiscard]] const MobCapacity& capacity() const { return capacity_; }
 

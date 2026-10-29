@@ -10,6 +10,7 @@
 #include "game/character/character_data.h"
 #include "game/character/job.h"
 #include "game/guild/guild_mark.h"
+#include "game/skill/explorer/dark_knight.h"
 #include "net/opcodes.h"
 #include "net/packet.h"
 #include "user/user.h"
@@ -54,15 +55,20 @@ void EncodeLookEffects(OutPacket& packet, const user::RemoteUserState& remote,
   packet.Encode4(static_cast<uint32_t>(remote.kaiser_tail));
 }
 
-void EncodeChair(OutPacket& packet, const user::RemoteUserState& remote) {
-  packet.Encode4(static_cast<uint32_t>(remote.completed_set_item_id));
-  packet.Encode2(static_cast<uint16_t>(remote.field_seat_id));
+void EncodePortableChair(OutPacket& packet,
+                         const user::RemoteUserState& remote) {
   packet.Encode4(static_cast<uint32_t>(remote.portable_chair_id));
   const bool has_message = !remote.portable_chair_msg.empty();
   packet.Encode4(has_message ? 1 : 0);
   if (has_message) {
     packet.EncodeStr(remote.portable_chair_msg);
   }
+}
+
+void EncodeChair(OutPacket& packet, const user::RemoteUserState& remote) {
+  packet.Encode4(static_cast<uint32_t>(remote.completed_set_item_id));
+  packet.Encode2(static_cast<uint16_t>(remote.field_seat_id));
+  EncodePortableChair(packet, remote);
   packet.Encode4(static_cast<uint32_t>(remote.chair_rand_effect));
 }
 
@@ -161,9 +167,10 @@ void EncodeMarriage(OutPacket& packet,
 }
 
 // CUserRemote::Init 0x1571810 reads the champion time only without rage
-void EncodeEffects(OutPacket& packet, const user::RemoteEffects& effects) {
+void EncodeEffects(OutPacket& packet, const user::RemoteEffects& effects,
+                   const bool reincarnation) {
   uint8_t flags = 0;
-  if (effects.reincarnation_effect) {
+  if (reincarnation) {
     flags |= kEffectReincarnation;
   }
   if (effects.dragon_effect) {
@@ -286,7 +293,8 @@ OutPacket UserEnterField(const ::lonems::user::User& user,
               std::span<const game::character::FriendRecord>(
                   character.records().friend_records));
   EncodeMarriage(packet, character, user.character_id());
-  EncodeEffects(packet, remote.effects);
+  EncodeEffects(packet, remote.effects,
+                game::skill::IsReincarnation(user.temporary_stats()));
   packet.Encode4(static_cast<uint32_t>(remote.evan_dragon_glide_riding));
   if (game::character::IsKaiserJob(stat.job)) {
     EncodeKaiser(packet, remote);
@@ -363,6 +371,25 @@ OutPacket UserEmotion(const uint32_t character_id, const int32_t emotion,
   packet.Encode4(static_cast<uint32_t>(emotion));
   packet.Encode4(static_cast<uint32_t>(duration));
   packet.Encode1(by_item_option ? 1 : 0);
+  return packet;
+}
+
+OutPacket UserSitResult(const uint32_t character_id,
+                        const int16_t field_seat_id) {
+  OutPacket packet(opcode::Server::kUserSitResult);
+  packet.Encode4(character_id);
+  const bool sitting = field_seat_id != user::kNoFieldSeat;
+  packet.Encode1(sitting ? 1 : 0);
+  if (sitting) {
+    packet.Encode2(static_cast<uint16_t>(field_seat_id));
+  }
+  return packet;
+}
+
+OutPacket UserSetActivePortableChair(const ::lonems::user::User& user) {
+  OutPacket packet(opcode::Server::kUserSetActivePortableChair);
+  packet.Encode4(user.character_id());
+  EncodePortableChair(packet, user.remote_state());
   return packet;
 }
 

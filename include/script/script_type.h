@@ -15,11 +15,13 @@ enum class ScriptType : uint8_t {
   kItem,
   kReactor,
   kField,
+  kEvent,
 };
 
 inline constexpr std::array kScriptTypes = {
-    ScriptType::kNpc,  ScriptType::kQuest,   ScriptType::kPortal,
-    ScriptType::kItem, ScriptType::kReactor, ScriptType::kField,
+    ScriptType::kNpc,   ScriptType::kQuest,   ScriptType::kPortal,
+    ScriptType::kItem,  ScriptType::kReactor, ScriptType::kField,
+    ScriptType::kEvent,
 };
 
 [[nodiscard]] constexpr std::string_view ScriptTypeFolder(
@@ -37,6 +39,8 @@ inline constexpr std::array kScriptTypes = {
       return "reactor";
     case ScriptType::kField:
       return "field";
+    case ScriptType::kEvent:
+      return "event";
   }
   return "";
 }

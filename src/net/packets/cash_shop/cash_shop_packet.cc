@@ -1,5 +1,7 @@
 #include "net/packets/cash_shop/cash_shop_packet.h"
 
+#include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <span>
 
@@ -23,6 +25,31 @@ constexpr uint8_t kNoBuyDoneTotalSpent = 0;
 constexpr uint8_t kClearCashShopRequestSent = 1;
 // MoveLtoS_Done u32 count of locker SNs that turn non-refundable
 constexpr uint32_t kNoNonRefundableSns = 0;
+
+// sub_611950 type 14 / 16 first byte
+constexpr uint8_t kFavoriteDone = 1;
+constexpr uint8_t kFavoriteFailed = 0;
+
+template <typename Type>
+OutPacket ItemList(const opcode::Server opcode, const Type type,
+                   const CashShopListMode mode,
+                   const game::cash_shop::CashShopInfo& catalog,
+                   const std::span<const uint32_t> items,
+                   const game::cash_shop::CashShopViewer& viewer) {
+  OutPacket packet(opcode);
+  packet.Encode1(static_cast<uint8_t>(type));
+  packet.Encode1(static_cast<uint8_t>(mode));
+  const size_t count =
+      std::min(items.size(), game::cash_shop::kMaxCashShopListEntries);
+  packet.Encode1(static_cast<uint8_t>(count));
+  const std::span<const game::cash_shop::Commodity> commodities =
+      catalog.commodities();
+  for (const uint32_t index : items.first(count)) {
+    const game::cash_shop::Commodity& commodity = commodities[index];
+    game::cash_shop::EncodeCashShopItem(packet, commodity, viewer);
+  }
+  return packet;
+}
 
 OutPacket CashItemResult(const CashItemResultType type) {
   OutPacket packet(opcode::Server::kCashShopCashItemResult);
@@ -123,6 +150,65 @@ OutPacket MoveLtoSDone(const int16_t position,
 OutPacket MoveStoLDone(const game::cash_shop::CashLockerItem& item) {
   OutPacket packet = CashItemResult(CashItemResultType::kMoveStoLDone);
   item.MakeCashItemInfo().Encode(packet);
+  return packet;
+}
+
+OutPacket CashShopCategories(
+    const std::span<const game::cash_shop::CashShopCategory> categories) {
+  OutPacket packet(opcode::Server::kCashShopInfo);
+  packet.Encode1(static_cast<uint8_t>(CashShopInfoType::kCategories));
+  packet.Encode1(static_cast<uint8_t>(CashShopListMode::kShow));
+  const size_t count =
+      std::min(categories.size(), game::cash_shop::kMaxCashShopListEntries);
+  packet.Encode1(static_cast<uint8_t>(count));
+  for (const game::cash_shop::CashShopCategory& category :
+       categories.first(count)) {
+    category.Encode(packet);
+  }
+  return packet;
+}
+
+OutPacket CashShopInfoList(const CashShopInfoType type,
+                           const CashShopListMode mode,
+                           const game::cash_shop::CashShopInfo& catalog,
+                           const std::span<const uint32_t> items,
+                           const game::cash_shop::CashShopViewer& viewer) {
+  return ItemList(opcode::Server::kCashShopInfo, type, mode, catalog, items,
+                  viewer);
+}
+
+OutPacket CashShopActionList(const CashShopActionResultType type,
+                             const CashShopListMode mode,
+                             const game::cash_shop::CashShopInfo& catalog,
+                             const std::span<const uint32_t> items,
+                             const game::cash_shop::CashShopViewer& viewer) {
+  return ItemList(opcode::Server::kCashShopActionResult, type, mode, catalog,
+                  items, viewer);
+}
+
+OutPacket CashShopActionListFailed(const CashShopActionResultType type,
+                                   const CashShopListFailCode code) {
+  OutPacket packet(opcode::Server::kCashShopActionResult);
+  packet.Encode1(static_cast<uint8_t>(type));
+  packet.Encode1(static_cast<uint8_t>(CashShopListMode::kFailed));
+  packet.Encode1(static_cast<uint8_t>(code));
+  return packet;
+}
+
+OutPacket FavoriteDone(const CashShopActionResultType type, const int32_t sn) {
+  OutPacket packet(opcode::Server::kCashShopActionResult);
+  packet.Encode1(static_cast<uint8_t>(type));
+  packet.Encode1(kFavoriteDone);
+  packet.Encode4(static_cast<uint32_t>(sn));
+  return packet;
+}
+
+OutPacket FavoriteFailed(const CashShopActionResultType type,
+                         const FavoriteFailCode code) {
+  OutPacket packet(opcode::Server::kCashShopActionResult);
+  packet.Encode1(static_cast<uint8_t>(type));
+  packet.Encode1(kFavoriteFailed);
+  packet.Encode1(static_cast<uint8_t>(code));
   return packet;
 }
 

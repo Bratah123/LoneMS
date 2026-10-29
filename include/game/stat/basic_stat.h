@@ -11,15 +11,20 @@
 namespace lonems::game::character {
 class CharacterData;
 }
+namespace lonems::game::skill {
+class SkillValues;
+}
 namespace lonems::wz {
 class ItemOptionLevelData;
 class ItemTemplate;
 class SkillEntry;
+class SkillLevelData;
 struct SetItemInfo;
 }  // namespace lonems::wz
 
 namespace lonems::game::stat {
 
+class SecondaryStat;
 class TemporaryStats;
 
 // Normal and cash body parts 1 to 65, the range BasicStat::SetFrom walks
@@ -99,6 +104,18 @@ struct EquippedSetItems {
                                     int32_t skill_id,
                                     const wz::SkillEntry** entry);
 
+// CSkillInfo::GetSkillLevel 0xCDA730 sets the entry for an unlearned skill too
+struct LearnedSkill {
+  int32_t level = 0;
+  const wz::SkillEntry* entry = nullptr;
+
+  [[nodiscard]] bool learned() const { return level > 0 && entry != nullptr; }
+  // SKILLENTRY::GetLevelData 0xCBE7A0 reads level 1 past the data it holds
+  [[nodiscard]] wz::SkillLevelData data() const;
+};
+[[nodiscard]] LearnedSkill GetLearnedSkill(
+    const character::CharacterData& character, int32_t skill_id);
+
 // is_dslayer_job_born 0x4A8470
 [[nodiscard]] bool IsDSlayerJobBorn(int32_t job);
 
@@ -161,6 +178,22 @@ inline constexpr size_t kMaxAdditionPsds = 48;
 // Distinct psdWT weapon types, 4 in v162
 inline constexpr size_t kMaxWeaponPsds = 8;
 
+// A skill and the level UpdatePassiveSkillData applies it at
+struct ApplySkill {
+  int32_t skill_id = 0;
+  int32_t level = 0;
+};
+
+// What UpdatePassiveSkillData 0x152C360 reads besides the CharacterData
+struct PassiveSkillContext {
+  // GetGuildSkillArray at GetGuildSkillLevel, empty with no guild
+  std::span<const ApplySkill> guild_skills;
+  // Unix millis CUserLocal last built its farm list (SetFarmPassiveSkill)
+  int64_t farm_potential_time = 0;
+  // Per-skill session values the passive skill gates read, nullptr for none
+  const skill::SkillValues* skill_values = nullptr;
+};
+
 // PassiveSkillData (KMST layout): every passive skill's level data summed
 struct PassiveSkillData {
   int32_t mhp_r = 0;
@@ -177,6 +210,7 @@ struct PassiveSkillData {
   int32_t pdd_r = 0;
   int32_t mdd_r = 0;
   int32_t pd_r = 0;
+  int32_t md_r = 0;
   int32_t dip_r = 0;
   int32_t pdam_r = 0;
   int32_t mdam_r = 0;
@@ -201,10 +235,13 @@ struct PassiveSkillData {
   int32_t dex_x = 0;
   int32_t int_x = 0;
   int32_t luk_x = 0;
+  int32_t action_speed = 0;
   int32_t str_fx = 0;
   int32_t dex_fx = 0;
   int32_t int_fx = 0;
   int32_t luk_fx = 0;
+  int32_t pdd2mdd = 0;
+  int32_t mdd2pdd = 0;
   int32_t acc2mp = 0;
   int32_t eva2hp = 0;
   int32_t str2dex = 0;
@@ -233,6 +270,8 @@ struct PassiveSkillData {
   int32_t acc2dam = 0;
   int32_t pdd2dam = 0;
   int32_t mdd2dam = 0;
+  int32_t pdd2mdx = 0;
+  int32_t mdd2pdx = 0;
   int32_t lv2pdam_x = 0;
   int32_t lv2mdam_x = 0;
   int32_t lv2dam_x = 0;
@@ -260,8 +299,10 @@ struct PassiveSkillData {
   // mWeaponPsd of one weapon type, nullptr when no passive lists it
   [[nodiscard]] const AdditionPsd* FindWeaponPsd(int32_t weapon_type) const;
 
-  // CUserLocal::UpdatePassiveSkillData 0x152C360
-  void Update(const character::CharacterData& character);
+  // CUserLocal::UpdatePassiveSkillData 0x152C360 for the form the user is in
+  void Update(const character::CharacterData& character,
+              const TemporaryStats& temporary,
+              const PassiveSkillContext& context);
   // PassiveSkillData::RevisePassiveSkillData 0x6AE190
   void RevisePassiveSkillData();
 };
@@ -361,11 +402,12 @@ struct BasicStat {
   int32_t charm = 0;
   int32_t attack_count_inc_by_equip = 0;
 
-  // BasicStat::SetFrom 0xD22540
+  // BasicStat::SetFrom 0xD22540. previous is the last SecondaryStat pass
   void SetFrom(const character::CharacterData& character,
                const EquippedItems& equipped, const EquippedSetItems& sets,
                const ForcedStat& forced, const TemporaryStats& temporary,
-               const PassiveSkillData& psd, const ItemOptionContext& options);
+               const PassiveSkillData& psd, const SecondaryStat& previous,
+               const ItemOptionContext& options);
   // BasicStat::GetHpUpByWill 0xD05550
   [[nodiscard]] int32_t GetHpUpByWill() const;
   // BasicStat::GetMpUpBySense 0xD05730

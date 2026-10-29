@@ -2,6 +2,7 @@
 #define LONEMS_SERVER_FIELD_CONFIG_H_
 
 #include <chrono>
+#include <cstddef>
 #include <cstdint>
 
 namespace lonems::server {
@@ -22,6 +23,30 @@ inline constexpr std::chrono::milliseconds kDefaultCreateMobInterval{7000};
 // UTC hours that start the day and the night for Map.wz useDay / useNight
 inline constexpr int32_t kDayStartHour = 6;
 inline constexpr int32_t kNightStartHour = 18;
+
+// Live field instances a channel holds at once
+inline constexpr size_t kMaxFieldInstances = 512;
+// Members an instance admits
+inline constexpr size_t kMaxFieldInstanceMembers = 30;
+// How long an instance with no user inside stays open for a re-entry
+inline constexpr std::chrono::seconds kFieldInstanceEmptyGrace{30};
+// No instance lives longer, whatever its script or time limit says
+inline constexpr std::chrono::hours kFieldInstanceMaxLifetime{2};
+// Instances one character may create in a row before it has to wait
+inline constexpr std::chrono::seconds kFieldInstanceCreateInterval{3};
+// Timers one instance holds at once
+inline constexpr size_t kMaxFieldInstanceTimers = 16;
+// A script spawns no mob into a field that already holds this many
+inline constexpr size_t kMaxSpawnedMobsPerField = 200;
+// The most mobs one spawnMobs call places
+inline constexpr int32_t kMaxScriptSpawnMobs = 50;
+// Events an instance hands to its owner in one field tick
+inline constexpr size_t kMaxFieldInstanceEventsPerTick = 256;
+// How far from a reactor a user may stand to hit or click it
+inline constexpr int32_t kReactorReachX = 300;
+inline constexpr int32_t kReactorReachY = 200;
+// Hits one reactor takes at most this often, from any user
+inline constexpr std::chrono::milliseconds kMinReactorHitInterval{200};
 
 static_assert(kMobCapacityMaxFactor >= 1);
 static_assert(kMobCapacityRiseStartPercent >= 0 &&

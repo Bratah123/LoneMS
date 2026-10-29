@@ -18,12 +18,15 @@
 #include "db/database.h"
 #include "game/cash_shop/cash_shop_loader.h"
 #include "game/combat/attack_handler.h"
+#include "game/combat/damage_branch.h"
 #include "game/field/field_data.h"
 #include "game/job/job_event.h"
 #include "game/quest/quest_progress.h"
 #include "game/reward/reward.h"
 #include "game/shop/shop.h"
+#include "game/skill/skill_event.h"
 #include "game/skill/skill_handler.h"
+#include "game/summoned/summoned_handler.h"
 #include "net/client_version.h"
 #include "net/crypto.h"
 #include "net/io_context_pool.h"
@@ -39,6 +42,7 @@
 #include "server/password_hasher.h"
 #include "server/reward_library.h"
 #include "server/server_config.h"
+#include "server/server_settings.h"
 #include "server/shop_library.h"
 #include "util/log.h"
 #include "util/time.h"
@@ -59,6 +63,7 @@ namespace world = lonems::world;
 namespace wz = lonems::wz;
 
 int Run() {
+  server::InitServerSettings();
   const size_t hardware_threads = std::thread::hardware_concurrency();
   net::IoContextPool network_pool("Network",
                                   server::NetworkThreadCount(hardware_threads));
@@ -78,6 +83,9 @@ int Run() {
   lonems::game::quest::LogQuestCoverage(game_data.quest_info());
   if (!lonems::game::skill::FreezeSkillHandlers() ||
       !lonems::game::combat::FreezeAttackHandlers() ||
+      !lonems::game::combat::FreezeDamageBranchHooks() ||
+      !lonems::game::summoned::FreezeSummonedHandlers() ||
+      !lonems::game::skill::FreezeSkillEvents() ||
       !lonems::game::job::FreezeJobEvents()) {
     return 1;
   }
@@ -193,8 +201,7 @@ int Run() {
   login_server.Start();
 
   std::vector<std::unique_ptr<server::ChannelServer>> channel_servers;
-  channel_servers.reserve(size_t{server::kWorldCount} *
-                          server::kChannelsPerWorld);
+  channel_servers.reserve(server::GetServerSettings().channel_count());
   for (const world::World& world : worlds) {
     for (const world::Channel& channel : world.channels()) {
       channel_servers.push_back(std::make_unique<server::ChannelServer>(
@@ -211,7 +218,7 @@ int Run() {
 
   server::CashShopServer cash_shop_server(
       network_pool, game_pool, worlds, sessions, migrations, database, parties,
-      cash_shop_library, server::kCashShopPort);
+      cash_shop_library, server::GetServerSettings().cash_shop_port);
   cash_shop_server.Start();
 
   std::chrono::steady_clock::time_point shutdown_started;

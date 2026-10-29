@@ -63,6 +63,10 @@ inline constexpr int32_t kDamageReplayLostAfter = 4;
 inline constexpr int32_t kDamageReplayConfirmations = 2;
 // A user's damage replay logs at most one line this often
 inline constexpr std::chrono::seconds kDamageReplayLogInterval{1};
+// CalcDamage +0x40 randoms a CP 111 rand search may skip, 512 hits of 8
+inline constexpr size_t kMobHitSearchRandoms = 4096;
+// +0x104 randoms ahead a hit above the formula's damage is searched
+inline constexpr size_t kMobDamageSearchRandoms = 16;
 
 }  // namespace lonems::game::constants
 

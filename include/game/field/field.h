@@ -9,12 +9,16 @@
 #include <string_view>
 
 #include "game/combat/combat.h"
+#include "game/combat/damage_replay.h"
 #include "game/field/field_data.h"
+#include "game/field/field_instance.h"
 #include "game/field/field_state.h"
 #include "game/field/move_path.h"
 #include "game/field/pool/drop_pool.h"
 #include "game/field/pool/mob_pool.h"
 #include "game/field/pool/npc_pool.h"
+#include "game/field/pool/reactor_pool.h"
+#include "game/field/pool/summoned_pool.h"
 #include "game/field/pool/user_pool.h"
 #include "game/reward/reward.h"
 #include "net/packets/field/mob_pool_packet.h"
@@ -87,10 +91,17 @@ struct DeadMob {
 // Client CField
 class Field {
  public:
+  // A null instance is the shared field
   Field(const wz::FieldTemplate& field_template, const FieldChannel& channel,
-        FieldClock::time_point now);
+        FieldInstance* instance, FieldClock::time_point now);
 
   [[nodiscard]] int32_t field_id() const { return field_template_->field_id(); }
+  [[nodiscard]] FieldInstance* instance() const { return instance_; }
+  [[nodiscard]] FieldKey key() const {
+    return {
+        .field_id = field_id(),
+        .instance = instance_ != nullptr ? instance_->id() : kSharedInstance};
+  }
   [[nodiscard]] const wz::FieldTemplate& field_template() const {
     return *field_template_;
   }
@@ -140,10 +151,24 @@ class Field {
   // Checks the targets, clamps lines to the bound, deals it. nullopt: refused
   std::optional<combat::AttackResult> OnUserAttack(
       user::User& user, const combat::AttackRequest& request,
-      const wz::SkillLevelData& skill, FieldClock::time_point now);
+      const wz::SkillLevelData& skill, const combat::AttackDraws& draws,
+      const combat::AttackReplayInput& input, FieldClock::time_point now);
   // Revives, MobLeaveField, EXP by damage share, kill counts and drops
   void OnMobDie(ObjectId mob_id, uint32_t last_hitter,
                 FieldClock::time_point now);
+  // Sets statuses on a live mob and sends LP 768. False: no such mob or none
+  bool SetMobTemporaryStat(ObjectId mob_id,
+                           std::span<const mob::MobTemporaryStatEntry> entries,
+                           FieldClock::time_point now);
+  // Kills a live mob outright (an instant KO), credited to the user
+  bool KillMob(user::User& user, ObjectId mob_id, FieldClock::time_point now);
+  // A mob no MobGen respawns, on the floor at or below (x, y). Its object id
+  [[nodiscard]] std::optional<ObjectId> SpawnMob(int32_t template_id, int32_t x,
+                                                 int32_t y);
+  // Live mobs of one template, or of every template when it is 0
+  [[nodiscard]] size_t CountMobs(int32_t template_id) const;
+  // Removes every live mob with no drop and no EXP. How many left
+  size_t RemoveMobs(FieldClock::time_point now);
   // CP 111: bounds the damage by the mob, then User::OnHit and LP 538
   void OnUserHitByMob(user::User& user, const combat::HitRequest& hit,
                       FieldClock::time_point now);
@@ -157,6 +182,14 @@ class Field {
   size_t DropRewards(const wz::MobTemplate& mob, int16_t x, int16_t y,
                      uint32_t source_id, std::span<const uint32_t> killers,
                      FieldClock::time_point now);
+  // CP 672 / 673. The caller runs the reactor's script when it is destroyed
+  std::optional<ReactorHitResult> OnReactorHit(const user::User& user,
+                                               const ReactorHitRequest& request,
+                                               FieldClock::time_point now);
+  std::optional<ReactorHitResult> OnReactorClick(const user::User& user,
+                                                 ObjectId object_id,
+                                                 FieldClock::time_point now);
+
   // CP 669. Every answer unlocks the client
   void OnDropPickUp(user::User& user, const DropPickUpRequest& request,
                     FieldClock::time_point now);
@@ -166,6 +199,13 @@ class Field {
   [[nodiscard]] const NpcPool& npc_pool() const { return npc_pool_; }
   [[nodiscard]] NpcPool& npc_pool() { return npc_pool_; }
   [[nodiscard]] MobPool& mob_pool() { return mob_pool_; }
+  [[nodiscard]] const ReactorPool& reactor_pool() const {
+    return reactor_pool_;
+  }
+  [[nodiscard]] const SummonedPool& summoned_pool() const {
+    return summoned_pool_;
+  }
+  [[nodiscard]] SummonedPool& summoned_pool() { return summoned_pool_; }
   // The channel's generator, or null when the channel has none
   [[nodiscard]] util::Rng* rng() const { return channel_->rng; }
 
@@ -175,11 +215,14 @@ class Field {
 
   const wz::FieldTemplate* field_template_;
   const FieldChannel* channel_;
+  FieldInstance* instance_;
   FieldStageState stage_state_;
   UserPool user_pool_;
   NpcPool npc_pool_;
   MobPool mob_pool_;
   DropPool drop_pool_;
+  ReactorPool reactor_pool_;
+  SummonedPool summoned_pool_;
   FieldClock::time_point empty_since_;
 };
 

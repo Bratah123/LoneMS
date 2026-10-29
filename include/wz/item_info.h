@@ -767,6 +767,82 @@ struct SetItemInfo {
   WzProperty property;
 };
 
+// Additional::CONDITION::Load 0x95EEC0 itemQuality default, below -1 is no
+// check
+inline constexpr int32_t kNoItemQualityCondition = -2;
+
+// info/addition/<block>/con (Additional::CONDITION). 0 or empty is no check
+struct EquipAdditionCondition {
+  int32_t level = 0;
+  std::span<const int32_t> jobs;
+  // Bit n is SYSTEMTIME wDayOfWeek n (Sunday is 0)
+  uint8_t week_days = 0;
+  int32_t str = 0;
+  int32_t dex = 0;
+  int32_t int_ = 0;
+  int32_t luk = 0;
+  int32_t craft = 0;
+  int32_t item_quality = kNoItemQualityCondition;
+};
+
+// Additional::STAT_INC in the client's member order (Init 0x6C6FA0)
+#define LONEMS_STAT_INC_FIELDS(F) \
+  F(inc_str, "incSTR")            \
+  F(inc_dex, "incDEX")            \
+  F(inc_int, "incINT")            \
+  F(inc_luk, "incLUK")            \
+  F(inc_pad, "incPAD")            \
+  F(inc_mad, "incMAD")            \
+  F(inc_pdd, "incPDD")            \
+  F(inc_mdd, "incMDD")            \
+  F(inc_acc, "incACC")            \
+  F(inc_eva, "incEVA")            \
+  F(inc_speed, "incSpeed")        \
+  F(inc_jump, "incJump")          \
+  F(inc_mhp, "incMHP")            \
+  F(inc_mmp, "incMMP")            \
+  F(inc_mhp_r, "incMHPr")         \
+  F(inc_mmp_r, "incMMPr")
+
+// info/addition/statinc of an equip
+struct StatIncAddition {
+  int32_t item_id = 0;
+#define LONEMS_STAT_INC_DECLARE(accessor, key) int32_t accessor = 0;
+  LONEMS_STAT_INC_FIELDS(LONEMS_STAT_INC_DECLARE)
+#undef LONEMS_STAT_INC_DECLARE
+  // nullptr when the block has no con node, which always passes
+  const EquipAdditionCondition* condition = nullptr;
+};
+
+// EQUIPITEM+1292 in RegisterEquipItemInfo 0x97E068 order
+#define LONEMS_VARIABLE_STAT_FIELDS(F) \
+  F(inc_pad, "incPAD")                 \
+  F(inc_mad, "incMAD")                 \
+  F(inc_pdd, "incPDD")                 \
+  F(inc_mdd, "incMDD")                 \
+  F(inc_acc, "incACC")                 \
+  F(inc_eva, "incEVA")                 \
+  F(inc_str, "incSTR")                 \
+  F(inc_dex, "incDEX")                 \
+  F(inc_luk, "incLUK")                 \
+  F(inc_int, "incINT")                 \
+  F(inc_mhp, "incMHP")                 \
+  F(inc_mmp, "incMMP")
+
+// info/variableStat: stats per character level past the equip's reqLevel
+struct VariableStat {
+  int32_t item_id = 0;
+#define LONEMS_VARIABLE_STAT_DECLARE(accessor, key) float accessor = 0;
+  LONEMS_VARIABLE_STAT_FIELDS(LONEMS_VARIABLE_STAT_DECLARE)
+#undef LONEMS_VARIABLE_STAT_DECLARE
+};
+
+// One pet a pet equip fits: a child of the equip's image named by a pet id
+struct PetEquipSuit {
+  int32_t equip_item_id = 0;
+  int32_t pet_index = 0;
+};
+
 // Every item and equip: Item.wz/<folder>/<bundle>.img/<id>, Item.wz/Pet/<id>
 // .img and Character.wz/<folder>/<id>.img. Strings view the mapped caches
 class ItemInfo {
@@ -788,11 +864,24 @@ class ItemInfo {
   [[nodiscard]] std::span<const SetItemInfo> set_items() const {
     return set_items_;
   }
+  [[nodiscard]] const StatIncAddition* GetStatIncAddition(
+      int32_t item_id) const;
+  [[nodiscard]] std::span<const StatIncAddition> stat_inc_additions() const {
+    return stat_inc_additions_;
+  }
+  [[nodiscard]] const VariableStat* GetVariableStat(int32_t item_id) const;
+  [[nodiscard]] std::span<const VariableStat> variable_stats() const {
+    return variable_stats_;
+  }
+  // CItemInfo::EQUIPITEM::IsItemSuitedForPet 0x5B2C90
+  [[nodiscard]] bool IsItemSuitedForPet(int32_t equip_item_id,
+                                        int32_t pet_item_id) const;
 
  private:
   ItemInfo() = default;
 
   void LoadSetItemInfo(WzProperty set_item_info_img);
+  void LoadEquipAdditions();
 
   class Builder;
 
@@ -808,6 +897,11 @@ class ItemInfo {
   std::vector<SetItemOption> set_item_options_;
   std::vector<SetItemActiveSkill> set_item_active_skills_;
   std::vector<int32_t> set_item_ids_;
+  std::vector<StatIncAddition> stat_inc_additions_;
+  std::vector<EquipAdditionCondition> addition_conditions_;
+  std::vector<int32_t> addition_jobs_;
+  std::vector<VariableStat> variable_stats_;
+  std::vector<PetEquipSuit> pet_equip_suits_;
 };
 
 }  // namespace lonems::wz

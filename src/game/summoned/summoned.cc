@@ -1,0 +1,406 @@
+#include "game/summoned/summoned.h"
+
+#include <algorithm>
+#include <array>
+#include <charconv>
+#include <chrono>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <span>
+#include <string_view>
+#include <system_error>
+#include <vector>
+
+#include "game/constants/summoned_constants.h"
+#include "game/skill/skill_id.h"
+#include "game/summoned/summoned_handler.h"
+#include "net/packet.h"
+#include "wz/game_data.h"
+#include "wz/skill_info.h"
+#include "wz/wz_package.h"
+
+namespace lonems::game::summoned {
+
+namespace {
+
+using skill::SkillId;
+
+// The summons whose LP 747 or requests carry fields not built yet
+constexpr auto kUnsupportedSummonedSkills = std::to_array<SkillId>({
+    SkillId::kDual5MirroredTarget,
+    SkillId::kFlameWizard3CinderMaelstrom,
+    SkillId::kBMageCondemnation,
+    SkillId::kBMage2GrimContract,
+    SkillId::kBMage3GrimContractIi,
+    SkillId::kBMage4GrimContractIii,
+    SkillId::kMechanic3RockNShock,
+    SkillId::kKanna3KishinShoukan,
+});
+static_assert(std::ranges::is_sorted(kUnsupportedSummonedSkills));
+
+// The Wild Hunter jaguars CSummoned::ChangeType switches between ride types
+constexpr int32_t kFirstJaguarSkill =
+    skill::SkillIdValue(SkillId::kWildHunterSummonJaguar1007);
+constexpr int32_t kLastJaguarSkill =
+    skill::SkillIdValue(SkillId::kWildHunterSummonJaguar1015);
+
+// CSummoned::Init 0xD5FE80 sets the first heal and buff this long after
+constexpr std::chrono::milliseconds kFirstSummonedSkillDelay{10'000};
+
+// DoActiveSkill_Summon 0x153DEC0 writes two Tesla ids after a count of 2
+constexpr uint8_t kTeslaCountWithPositions = 2;
+
+// CSummoned::Init(CInPacket) 0xD61960 reads an AvatarLook only after a 1
+constexpr bool kNoAvatarLook = false;
+
+// CSummoned::SendAction / TryDoingHeal put the facing in bit 7
+constexpr uint8_t kLeftBit = 0x80;
+constexpr uint8_t kActionMask = 0x7F;
+// TryDoingJaguarSkill 0xD5E630 packs the hit count into the low nibble
+constexpr uint8_t kCountNibbleBits = 4;
+constexpr uint8_t kCountNibbleMask = 0x0F;
+
+struct SummonedSkillEntry {
+  int32_t skill_id = 0;
+  SummonedType type;
+  SummonedAttackInfo attack;
+};
+
+// summon/attack1/info, attack2/info, ...: the most mobs and the union range
+SummonedAttackInfo AttackInfoFromSummonNode(const wz::WzProperty summon) {
+  SummonedAttackInfo attack;
+  for (const wz::WzProperty action : summon) {
+    if (!action.name().starts_with("attack")) {
+      continue;
+    }
+    const wz::WzProperty info = action["info"];
+    if (!info.valid()) {
+      continue;
+    }
+    attack.mob_count = std::max(attack.mob_count, info.GetInt("mobCount", 0));
+    const wz::WzProperty range = info["range"];
+    if (!range["lt"].valid() || !range["rb"].valid()) {
+      continue;
+    }
+    const wz::WzVector lt = range["lt"].GetVector();
+    const wz::WzVector rb = range["rb"].GetVector();
+    if (!attack.has_range) {
+      attack = SummonedAttackInfo{.mob_count = attack.mob_count,
+                                  .has_range = true,
+                                  .lt_x = lt.x,
+                                  .lt_y = lt.y,
+                                  .rb_x = rb.x,
+                                  .rb_y = rb.y};
+      continue;
+    }
+    attack.lt_x = std::min(attack.lt_x, lt.x);
+    attack.lt_y = std::min(attack.lt_y, lt.y);
+    attack.rb_x = std::max(attack.rb_x, rb.x);
+    attack.rb_y = std::max(attack.rb_y, rb.y);
+  }
+  return attack;
+}
+
+std::optional<int32_t> ParseSkillId(const std::string_view text) {
+  int32_t value = 0;
+  const auto [end, error] =
+      std::from_chars(text.data(), text.data() + text.size(), value);
+  if (error != std::errc{} || end != text.data() + text.size()) {
+    return std::nullopt;
+  }
+  return value;
+}
+
+// The move and assist a summon node's actions point to
+SummonedType TypeFromSummonNode(const wz::WzProperty summon) {
+  SummonedType type;
+  if (summon["fly"].valid()) {
+    type.move_ability = MoveAbility::kFly;
+  } else if (summon["move"].valid()) {
+    type.move_ability = MoveAbility::kWalk;
+  }
+  if (summon["attack1"].valid()) {
+    type.assist_type = AssistType::kAttack;
+  } else if (summon["heal"].valid()) {
+    type.assist_type = AssistType::kHeal;
+  }
+  return type;
+}
+
+std::vector<SummonedSkillEntry> BuildSummonedSkills() {
+  std::vector<SummonedSkillEntry> skills;
+  const wz::WzPackage* package = wz::GameData::Get().package("Skill.wz");
+  if (package == nullptr) {
+    return skills;
+  }
+  for (const wz::WzProperty image : package->root()) {
+    for (const wz::WzProperty skill : image["skill"]) {
+      const wz::WzProperty summon = skill["summon"];
+      if (!summon.valid()) {
+        continue;
+      }
+      if (const std::optional<int32_t> id = ParseSkillId(skill.name())) {
+        skills.push_back(
+            SummonedSkillEntry{.skill_id = *id,
+                               .type = TypeFromSummonNode(summon),
+                               .attack = AttackInfoFromSummonNode(summon)});
+      }
+    }
+  }
+  std::ranges::sort(skills, {}, &SummonedSkillEntry::skill_id);
+  const auto [first, last] =
+      std::ranges::unique(skills, {}, &SummonedSkillEntry::skill_id);
+  skills.erase(first, last);
+  skills.shrink_to_fit();
+  return skills;
+}
+
+const std::vector<SummonedSkillEntry>& SummonedSkills() {
+  static const std::vector<SummonedSkillEntry> skills = BuildSummonedSkills();
+  return skills;
+}
+
+const SummonedSkillEntry* FindSummonedSkill(const int32_t skill_id) {
+  const std::vector<SummonedSkillEntry>& skills = SummonedSkills();
+  const auto found = std::ranges::lower_bound(skills, skill_id, {},
+                                              &SummonedSkillEntry::skill_id);
+  return found != skills.end() && found->skill_id == skill_id ? &*found
+                                                              : nullptr;
+}
+
+bool ReadToEnd(const net::InPacket& packet) {
+  return !packet.failed() && packet.remaining() == 0;
+}
+
+}  // namespace
+
+bool IsSummonedSkill(const int32_t skill_id) {
+  return FindSummonedSkill(skill_id) != nullptr;
+}
+
+const SummonedAttackInfo* GetSummonedAttackInfo(const int32_t skill_id) {
+  const SummonedSkillEntry* entry = FindSummonedSkill(skill_id);
+  return entry != nullptr ? &entry->attack : nullptr;
+}
+
+bool IsSupportedSummonedSkill(const int32_t skill_id) {
+  return IsSummonedSkill(skill_id) &&
+         !std::ranges::binary_search(kUnsupportedSummonedSkills,
+                                     static_cast<SkillId>(skill_id)) &&
+         (skill_id < kFirstJaguarSkill || skill_id > kLastJaguarSkill);
+}
+
+bool IsSummonedHitWithMobId(const int32_t skill_id) {
+  return skill_id == skill::SkillIdValue(SkillId::kCrossbowMasterArrowIllusion);
+}
+
+SummonedType GetDefaultSummonedType(const wz::SkillEntry& skill) {
+  if (const SummonedType* registered = FindSummonedType(skill.skill_id())) {
+    return *registered;
+  }
+  const SummonedSkillEntry* entry = FindSummonedSkill(skill.skill_id());
+  return entry != nullptr ? entry->type : SummonedType{};
+}
+
+void LoadSummonedSkills() { static_cast<void>(SummonedSkills()); }
+
+Summoned::Summoned(const uint32_t owner_id, const int32_t skill_id,
+                   const uint8_t skill_level, const SummonedPosition& position,
+                   const SummonedType type, const SummonedClock::time_point now,
+                   const std::chrono::milliseconds duration)
+    : owner_id_(owner_id),
+      skill_id_(skill_id),
+      skill_level_(skill_level),
+      x_(position.x),
+      y_(position.y),
+      foothold_(position.foothold),
+      move_action_(position.left ? 1 : 0),
+      type_(type),
+      created_(now),
+      expires_(duration.count() > 0),
+      expire_(now + duration) {}
+
+bool Summoned::IsExpired(const SummonedClock::time_point now) const {
+  return expires_ && now >= expire_;
+}
+
+void Summoned::OnMove(const int16_t x, const int16_t y, const uint16_t foothold,
+                      const uint8_t move_action) {
+  x_ = x;
+  y_ = y;
+  foothold_ = foothold;
+  move_action_ = move_action;
+}
+
+void Summoned::ChangeType(const SummonedType type) { type_ = type; }
+
+void Summoned::Reregister(const int16_t x, const int16_t y,
+                          const uint16_t foothold) {
+  x_ = x;
+  y_ = y;
+  foothold_ = foothold;
+}
+
+bool Summoned::TryAttack(const SummonedClock::time_point now) {
+  if (attacked_ && now - last_attack_ < constants::kMinSummonedAttackInterval) {
+    return false;
+  }
+  attacked_ = true;
+  last_attack_ = now;
+  before_first_attack_ = false;
+  return true;
+}
+
+bool Summoned::TryHit(const SummonedClock::time_point now) {
+  if (hit_ && now - last_hit_ < constants::kMinSummonedAttackInterval) {
+    return false;
+  }
+  hit_ = true;
+  last_hit_ = now;
+  return true;
+}
+
+bool Summoned::TryUseSkill(const int32_t skill_id,
+                           const std::chrono::milliseconds interval,
+                           const SummonedClock::time_point now) {
+  const std::span<SkillUse> uses =
+      std::span(skill_uses_).first(skill_use_count_);
+  const auto found = std::ranges::find(uses, skill_id, &SkillUse::skill_id);
+  const SummonedClock::time_point earliest =
+      found != uses.end()
+          ? found->last + interval
+          : created_ + std::min(interval, kFirstSummonedSkillDelay);
+  if (now + constants::kSummonedSkillIntervalSlack < earliest) {
+    return false;
+  }
+  if (found != uses.end()) {
+    found->last = now;
+    return true;
+  }
+  if (skill_use_count_ == skill_uses_.size()) {
+    return false;
+  }
+  skill_uses_[skill_use_count_++] = SkillUse{.skill_id = skill_id, .last = now};
+  return true;
+}
+
+void Summoned::EncodeInitData(net::OutPacket& packet,
+                              const SummonedEnterType enter) const {
+  packet.Encode2(static_cast<uint16_t>(x_));
+  packet.Encode2(static_cast<uint16_t>(y_));
+  packet.Encode1(move_action_);
+  packet.Encode2(foothold_);
+  packet.Encode1(static_cast<uint8_t>(type_.move_ability));
+  packet.Encode1(static_cast<uint8_t>(type_.assist_type));
+  packet.Encode1(static_cast<uint8_t>(enter));
+  packet.Encode4(show_mob_id_);
+  packet.Encode1(fly_mob_ ? 1 : 0);
+  packet.Encode1(before_first_attack_ ? 1 : 0);
+  packet.Encode4(look_id_);
+  packet.Encode4(bullet_id_);
+  packet.Encode1(kNoAvatarLook ? 1 : 0);
+  packet.Encode1(jaguar_active_ ? 1 : 0);
+}
+
+bool SummonedSkillUse::Decode(net::InPacket& packet, const int32_t skill_id) {
+  if (skill_id == skill::SkillIdValue(SkillId::kMechanic3RockNShock)) {
+    const uint8_t tesla_count = packet.Decode1();
+    if (tesla_count == kTeslaCountWithPositions) {
+      [[maybe_unused]] const uint32_t first_tesla = packet.Decode4();
+      [[maybe_unused]] const uint32_t second_tesla = packet.Decode4();
+    }
+  }
+  position.x = static_cast<int16_t>(packet.Decode2());
+  position.y = static_cast<int16_t>(packet.Decode2());
+  position.left = packet.Decode1() != 0;
+  unknown_vec_ctrl = packet.Decode1();
+  [[maybe_unused]] const uint8_t zero = packet.Decode1();
+  if (skill_id == skill::SkillIdValue(SkillId::kFlameWizard3CinderMaelstrom)) {
+    target_mob_id = packet.Decode4();
+  }
+  return ReadToEnd(packet);
+}
+
+int64_t SummonedAttackRequest::TotalDamage(
+    const SummonedAttackTarget& target) const {
+  int64_t total = 0;
+  for (const int32_t damage : std::span(target.damage).first(hit_count)) {
+    total += damage;
+  }
+  return total;
+}
+
+bool SummonedAttackRequest::Decode(net::InPacket& packet) {
+  summoned_id = packet.Decode4();
+  update_time = packet.Decode4();
+  skill_id = static_cast<int32_t>(packet.Decode4());
+  const uint8_t action_byte = packet.Decode1();
+  left = (action_byte & kLeftBit) != 0;
+  action = action_byte & kActionMask;
+  const uint8_t counts = packet.Decode1();
+  hit_count = counts & kCountNibbleMask;
+  target_count = static_cast<uint8_t>(counts >> kCountNibbleBits);
+  user_x = static_cast<int16_t>(packet.Decode2());
+  user_y = static_cast<int16_t>(packet.Decode2());
+  summoned_x = static_cast<int16_t>(packet.Decode2());
+  summoned_y = static_cast<int16_t>(packet.Decode2());
+  unknown_header = packet.Decode4();
+  for (SummonedAttackTarget& target : std::span(targets).first(target_count)) {
+    target.mob_id = packet.Decode4();
+    target.template_id = static_cast<int32_t>(packet.Decode4());
+    target.hit_action = packet.Decode1();
+    target.lifting = packet.Decode1();
+    target.alone = packet.Decode1();
+    target.fore_action = packet.Decode1();
+    target.frame_index = packet.Decode1();
+    target.ref_img_mob_id = packet.Decode4();
+    target.unknown_mob_2124 = packet.Decode1();
+    target.mob_x = static_cast<int16_t>(packet.Decode2());
+    target.mob_y = static_cast<int16_t>(packet.Decode2());
+    target.unknown_mob_x = static_cast<int16_t>(packet.Decode2());
+    target.unknown_mob_y = static_cast<int16_t>(packet.Decode2());
+    target.delay = packet.Decode2();
+    for (int32_t& damage : std::span(target.damage).first(hit_count)) {
+      damage = static_cast<int32_t>(packet.Decode4());
+    }
+    target.up_down_y_range = packet.Decode4();
+  }
+  unknown_skill_value = packet.Decode4();
+  return ReadToEnd(packet);
+}
+
+bool SummonedHitRequest::Decode(net::InPacket& packet) {
+  summoned_id = packet.Decode4();
+  attack_index = static_cast<int8_t>(packet.Decode1());
+  damage = static_cast<int32_t>(packet.Decode4());
+  if (attack_index > kSummonedHitNoMob) {
+    mob_template_id = static_cast<int32_t>(packet.Decode4());
+    left = packet.Decode1() != 0;
+  }
+  has_mob_id = packet.remaining() == sizeof(uint32_t);
+  if (has_mob_id) {
+    mob_id = packet.Decode4();
+  }
+  return ReadToEnd(packet);
+}
+
+bool SummonedSkillRequest::Decode(net::InPacket& packet) {
+  summoned_id = packet.Decode4();
+  skill_id = static_cast<int32_t>(packet.Decode4());
+  const uint8_t action_byte = packet.Decode1();
+  left = (action_byte & kLeftBit) != 0;
+  action = action_byte & kActionMask;
+  tail = packet.DecodeBuffer(packet.remaining());
+  return !packet.failed();
+}
+
+bool SummonedActionRequest::Decode(net::InPacket& packet) {
+  summoned_id = packet.Decode4();
+  const uint8_t action_byte = packet.Decode1();
+  left = (action_byte & kLeftBit) != 0;
+  action = action_byte & kActionMask;
+  return ReadToEnd(packet);
+}
+
+}  // namespace lonems::game::summoned

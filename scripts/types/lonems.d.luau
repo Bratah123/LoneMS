@@ -16,6 +16,27 @@ declare class Field
     name: string
     returnMap: number
     town: boolean
+    function mobCount(self, mobId: number?): number
+    function spawnMobs(self, mobId: number, x: number, y: number, count: number?): { number }
+end
+
+declare class Instance
+    entryField: number
+    id: number
+    name: string
+    returnField: number
+    state: { [string]: any }
+    userCount: number
+    function cancelTimer(self, name: string): boolean
+    function finish(self): ()
+    function members(self): { number }
+    function mobCount(self, fieldId: number, mobId: number?): number
+    function removeMobs(self, fieldId: number): number
+    function setTimeLimit(self, seconds: number): ()
+    function setTimer(self, name: string, seconds: number): boolean
+    function spawnMobs(self, fieldId: number, mobId: number, x: number, y: number, count: number?): { number }
+    function warp(self, characterId: number, fieldId: number, portal: number?): ()
+    function warpAll(self, fieldId: number, portal: number?): ()
 end
 
 declare class Item
@@ -90,6 +111,7 @@ declare class User
     hair: number
     hp: number
     id: number
+    instanceId: number
     int: number
     job: number
     level: number
@@ -104,6 +126,7 @@ declare class User
     str: number
     subJob: number
     function canHold(self, itemId: number, count: number?): boolean
+    function createInstance(self, name: string, fieldId: number?, withParty: boolean?): never
     function exchange(self, items: { [number]: number }, meso: number?): boolean
     function freeSlots(self, inventoryType: number): number
     function gainAp(self, amount: number): boolean
@@ -123,6 +146,7 @@ declare class User
     function hasItem(self, itemId: number, count: number?): boolean
     function itemCount(self, itemId: number): number
     function openNpc(self, templateId: number): never
+    function partyMembers(self, sameField: boolean?): { number }
     function quest(self, questId: number): Quest
     function questEx(self, questId: number, key: string): string
     function questState(self, questId: number): number
