@@ -30,6 +30,7 @@
 #include "game/skill/skill.h"
 #include "game/skill/skill_event.h"
 #include "game/skill/skill_handler.h"
+#include "game/skill/skill_level.h"
 #include "game/stat/secondary_stat.h"
 #include "game/stat/temporary_stat.h"
 #include "game/summoned/summoned.h"
@@ -343,6 +344,10 @@ class User : public std::enable_shared_from_this<User> {
   [[nodiscard]] game::combat::AttackReplayInput MakeAttackReplayInput(
       const game::combat::AttackRequest& request, const wz::SkillEntry* skill,
       const game::combat::CalcDamageSkillSource& skills) const;
+  // CUserLocal::GetTotalCHUC 0x149E280
+  [[nodiscard]] int32_t GetTotalChuc() const;
+  // CUserLocal::GetStarForceClass 0x1488DA0, 5 outside a field
+  [[nodiscard]] int32_t GetStarForceClass() const;
   // Every P/MDamageForMvP input of one CP 111. skills must outlive it
   [[nodiscard]] game::combat::MobHitInput MakeMobHitInput(
       const game::combat::HitRequest& hit,
@@ -351,6 +356,10 @@ class User : public std::enable_shared_from_this<User> {
   [[nodiscard]] game::combat::HitReplay ReplayMobHit(
       const game::combat::HitRequest& hit,
       std::chrono::steady_clock::time_point now);
+  // One LP 614 line a second about a mismatch, more counts the rest
+  void NotifyDamageMismatch(std::string_view what, int32_t client,
+                            int32_t server, uint32_t more,
+                            std::chrono::steady_clock::time_point now);
   // CField+840, from SetField. CP 85 / 100 / 244 / 245 send it back
   [[nodiscard]] uint8_t field_key() const { return field_key_; }
 
@@ -400,6 +409,13 @@ class User : public std::enable_shared_from_this<User> {
       std::chrono::steady_clock::time_point now);
 
   [[nodiscard]] bool party_invitable() const { return party_invitable_; }
+  // A CP 227 whose database work has not answered yet
+  [[nodiscard]] bool link_skill_request_pending() const {
+    return link_skill_request_pending_;
+  }
+  void set_link_skill_request_pending(const bool pending) {
+    link_skill_request_pending_ = pending;
+  }
   void set_party_invitable(const bool invitable) {
     party_invitable_ = invitable;
   }
@@ -568,6 +584,10 @@ class User : public std::enable_shared_from_this<User> {
   void SetTemporaryStat(std::span<const game::stat::TemporaryStatEntry> stats);
   // Ends every stat the skill set: LP 46, and LP 552 to the field
   void ResetTemporaryStat(int32_t reason);
+  // LP 649: the Larkness gauges and stacks, which the next LP 45 resends
+  void SetLarknessState(const game::stat::LarknessState& state);
+  // CP 421's answer: sets or resets MobZoneState when the set changed
+  void SetMobZoneState(uint32_t mob_id, bool in);
   // Field tick: heals Regen, then ends the stats whose time ran out
   void UpdateTemporaryStats(std::chrono::steady_clock::time_point now);
 
@@ -718,8 +738,11 @@ class User : public std::enable_shared_from_this<User> {
   void RefuseQuestAct(const wz::QuestTemplate& quest,
                       game::quest::QuestActError error, bool start);
   void SendItemEffect(std::span<const game::quest::QuestActItemDelta> items);
-  [[nodiscard]] int32_t UsableSkillLevel(const wz::SkillEntry& skill,
-                                         int64_t now_millis) const;
+  // The request rule over GetSkillLevel, logging a mismatch now and then
+  void GrantOriginalLinkedSkill();
+  [[nodiscard]] game::skill::RequestSkillLevel ResolveRequestSkillLevel(
+      int32_t skill_id, int32_t sent,
+      std::chrono::steady_clock::time_point now);
   void SendTemporaryStatReset(
       const game::stat::CharacterTemporaryStatFlag& flag);
   // Copies the stats the caster's party skill set to the members FindParty
@@ -775,6 +798,10 @@ class User : public std::enable_shared_from_this<User> {
   game::stat::BasicStat basic_stat_;
   game::stat::ForcedStat forced_stat_;
   game::stat::PassiveSkillData passive_skill_data_;
+  // Built against the old bonus, then swapped in, so no rebuild allocates
+  game::character::SkillLevelBonus skill_level_bonus_scratch_;
+  std::chrono::steady_clock::time_point last_skill_level_log_;
+  int32_t last_skill_level_log_skill_ = 0;
   // CUserLocal ctor 0x1505A00 call: when SetFarmPassiveSkill read the farm
   int64_t farm_potential_time_ = 0;
   client::ClientEnvironment client_environment_;
@@ -796,6 +823,7 @@ class User : public std::enable_shared_from_this<User> {
   DamageSeeds damage_seeds_{};
   game::combat::DamageReplay damage_replay_;
   game::combat::MobHitReplay mob_hit_replay_;
+  game::combat::ReplayLogLimit damage_notice_;
   uint8_t field_key_ = 0;
   std::optional<script::ConversationHandle> conversation_;
   bool dirty_ = false;
@@ -818,6 +846,7 @@ class User : public std::enable_shared_from_this<User> {
   game::chat::ChatHelper chat_helper_;
   // CConfig m_option.bGameOpt_Party, reported by CP 324 after SetField
   bool party_invitable_ = false;
+  bool link_skill_request_pending_ = false;
   world::party::PartyMembers party_members_;
   std::optional<PassiveSkillInfoUpdate> passive_skill_info_update_;
   game::inventory::ItemSnAllocator* item_sn_allocator_ = nullptr;

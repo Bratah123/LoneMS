@@ -29,6 +29,8 @@ inline constexpr int64_t kMapleTvShowEndMillis = 0;
 inline constexpr bool kLogPackets = true;
 // Movement and other per-tick packets, formatted only when this is on
 inline constexpr bool kLogMovementPackets = false;
+// Tells the attacker in its chat log when the damage replay differs
+inline constexpr bool kNotifyDamageMismatch = true;
 
 inline constexpr std::chrono::minutes kScriptAnswerTimeout{5};
 inline constexpr std::chrono::milliseconds kScriptResumeBudget{50};

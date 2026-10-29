@@ -99,11 +99,6 @@ struct EquippedSetItems {
 [[nodiscard]] EquippedSetItems CheckEquippedSetItem(
     const EquippedItems& equipped);
 
-// CSkillInfo::GetSkillLevel 0xCDA730, 0 when not learned
-[[nodiscard]] int32_t GetSkillLevel(const character::CharacterData& character,
-                                    int32_t skill_id,
-                                    const wz::SkillEntry** entry);
-
 // CSkillInfo::GetSkillLevel 0xCDA730 sets the entry for an unlearned skill too
 struct LearnedSkill {
   int32_t level = 0;
@@ -118,6 +113,12 @@ struct LearnedSkill {
 
 // is_dslayer_job_born 0x4A8470
 [[nodiscard]] bool IsDSlayerJobBorn(int32_t job);
+
+// CUserLocal::GetTotalCHUC 0x149E280 walks equip positions 0 to -65
+inline constexpr int16_t kUserLocalLastChucPosition = -65;
+// The stars of the raw equips at 0 to last_position, an overall twice
+[[nodiscard]] int32_t GetTotalChuc(const character::CharacterData& character,
+                                   int16_t last_position);
 
 // CSkillInfo::GetMultilateralBuff 0xCE1670 a3: the level value it sums
 enum class MultilateralBuff : uint8_t {
@@ -282,6 +283,8 @@ struct PassiveSkillData {
   // nEMCDamr, which v162 loads from mobCountDamR
   int32_t emc_dam_r = 0;
   int32_t dam_absorb_shield_r = 0;
+  // +0x13C, the global part of GetTargetPlus 0x6C0270
+  int32_t target_plus = 0;
   int32_t psd_inc_max_dam = 0;
   std::array<int32_t, kMaxPsdImpr> impr_values{};
   size_t impr_count = 0;
@@ -401,6 +404,10 @@ struct BasicStat {
   int32_t sense = 0;
   int32_t charm = 0;
   int32_t attack_count_inc_by_equip = 0;
+  // A worn item with an Additional or STAT_INC block, which is not applied
+  bool item_addition = false;
+  // BasicStat +204, a worn set's OptionToMob bonus, which is not applied
+  bool set_item_mob_damage = false;
 
   // BasicStat::SetFrom 0xD22540. previous is the last SecondaryStat pass
   void SetFrom(const character::CharacterData& character,

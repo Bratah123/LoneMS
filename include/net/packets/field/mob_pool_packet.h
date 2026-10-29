@@ -37,6 +37,16 @@ inline constexpr uint8_t kMobStatMoveChangeReset = 0;
 // CMob::OnHPIndicator 0xAE90E0 through CMobPool::OnMobPacket 0xAF2080
 [[nodiscard]] OutPacket MobHpIndicator(const game::mob::Mob& mob);
 
+// CMob::OnAffected 0xAB8F60 delay before the affected effect plays
+inline constexpr int16_t kMobAffectedNoDelay = 0;
+
+// CMob::OnAffected 0xAB8F60. A mob skill's affected effect, nothing else
+[[nodiscard]] OutPacket MobAffected(uint32_t object_id, int32_t skill,
+                                    int32_t level);
+
+// CMob::OnDamaged 0xAE9030. A negative amount draws a heal number
+[[nodiscard]] OutPacket MobDamaged(const game::mob::Mob& mob, int32_t amount);
+
 // CMobPool::OnMobChangeController 0xAF66E0. Never sends the option 2 seeds
 [[nodiscard]] OutPacket MobChangeController(
     const game::mob::Mob& mob, game::mob::MobControllerLevel level);

@@ -233,6 +233,11 @@ class SecondaryStat {
 [[nodiscard]] int32_t CalcBasePacc(const BasicStat& basic);
 // BasicStat::CalcBaseMACC 0xD07310: the magic ACC base
 [[nodiscard]] int32_t CalcBaseMacc(const BasicStat& basic);
+// CalcDamage::GetTotalAccuracyForStatToDamage 0xD0EFE0, which acc2dam reads
+[[nodiscard]] int32_t GetTotalAccuracyForStatToDamage(
+    const SecondaryStat& secondary, const character::CharacterData& character,
+    const TemporaryStats& temporary, int32_t acc_r, int32_t acc_x,
+    int32_t base_pacc, int32_t base_macc);
 // BasicStat::CalcBasePEVA 0xD07390
 [[nodiscard]] int32_t CalcBasePeva(const BasicStat& basic);
 // BasicStat::CalcBaseMEVA 0xD07410
@@ -282,6 +287,10 @@ struct StatWindow {
   int32_t jump = 0;
   // get_attack_speed_degree of a plain attack, as CUserLocal reads it
   int32_t attack_speed = 0;
+  // CalcDamage::GetMaxDamage, drawn only when the weapon type is not 0
+  bool damage_shown = false;
+  int32_t damage_min = 0;
+  int32_t damage_max = 0;
 };
 // field is the user's field, nullptr with none
 [[nodiscard]] StatWindow MakeStatWindow(

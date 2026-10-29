@@ -1,8 +1,6 @@
 #include <asio/signal_set.hpp>
 #include <chrono>
 #include <csignal>
-#include <cstddef>
-#include <cstdint>
 #include <cstdlib>
 #include <exception>
 #include <memory>
@@ -21,6 +19,8 @@
 #include "game/combat/damage_branch.h"
 #include "game/field/field_data.h"
 #include "game/job/job_event.h"
+#include "game/mob/mob_behavior.h"
+#include "game/mob/mob_skill.h"
 #include "game/quest/quest_progress.h"
 #include "game/reward/reward.h"
 #include "game/shop/shop.h"
@@ -81,12 +81,14 @@ int Run() {
   const wz::GameData game_data(wz::WzConfig::FromEnvironment());
   std::ignore = lonems::game::quest::QuestIndex::Get();
   lonems::game::quest::LogQuestCoverage(game_data.quest_info());
+  lonems::game::mob::LogMobSkillCoverage(game_data.mob_info());
   if (!lonems::game::skill::FreezeSkillHandlers() ||
       !lonems::game::combat::FreezeAttackHandlers() ||
       !lonems::game::combat::FreezeDamageBranchHooks() ||
       !lonems::game::summoned::FreezeSummonedHandlers() ||
       !lonems::game::skill::FreezeSkillEvents() ||
-      !lonems::game::job::FreezeJobEvents()) {
+      !lonems::game::job::FreezeJobEvents() ||
+      !lonems::game::mob::FreezeMobBehaviors()) {
     return 1;
   }
 

@@ -15,11 +15,12 @@ using ObjectId = uint32_t;
 inline constexpr uint32_t kObjectSlotBits = 16;
 inline constexpr uint32_t kObjectSlotMask = (1U << kObjectSlotBits) - 1;
 inline constexpr uint32_t kObjectSlotCount = kObjectSlotMask + 1;
+// LP 45 MobZoneState ends its id list at an id <= 0, so ids stay positive
 inline constexpr uint32_t kObjectGenerationMask =
-    (1U << (32 - kObjectSlotBits)) - 1;
+    (1U << (31 - kObjectSlotBits)) - 1;
 
 // Dense objects with generational ids, so a stale id misses a reused slot
-// A slot is retired at its last generation, so ids repeat only after 2^32
+// A slot is retired at its last generation, so ids repeat only after 2^31
 template <class T>
 class ObjectSlots {
  public:

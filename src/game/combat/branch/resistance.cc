@@ -1,11 +1,14 @@
 #include <algorithm>
+#include <array>
 #include <cstdint>
 
 #include "game/character/job.h"
 #include "game/combat/calc_damage.h"
+#include "game/combat/calc_damage_pvm.h"
 #include "game/combat/damage_branch.h"
 #include "game/skill/skill_id.h"
 #include "game/stat/character_temporary_stat.h"
+#include "util/numeric.h"
 #include "wz/skill_info.h"
 
 namespace lonems::game::combat {
@@ -98,6 +101,25 @@ LONEMS_DAMAGE_BRANCH_ANY(DamageBranchStep::kPShadowPartner, 0xD3430B) {
         DamageBranchContext::LevelData(context.shadow_partner_entry,
                                        context.shadow_partner_level)
             .y();
+  }
+}
+
+// sub_C6E810: Jaguar Rawr, Dash N Slash, Swipe and Sonic Roar
+constexpr std::array<int32_t, 4> kJaguarBoostSkills = {
+    33101002, skill::SkillIdValue(SkillId::kWildHunter2DashNSlash1215),
+    33111006, 33121002};
+
+// Jaguar Boost 33110000, String.wz only, on the Jaguar attacks
+LONEMS_DAMAGE_BRANCH_ANY(DamageBranchStep::kPBeforeInstantDeath, 0xD3309F) {
+  constexpr int32_t kJaguarBoostSkillId = 33110000;
+  if (!std::ranges::contains(kJaguarBoostSkills, context.skill.skill_id)) {
+    return;
+  }
+  const LearnedSkill boost = LearnedId(context.user, kJaguarBoostSkillId);
+  if (boost.level > 0 && boost.entry != nullptr) {
+    context.damage = static_cast<double>(util::AddWrapped(
+                         LearnedData(boost).damage(), kPercentRate)) *
+                     context.damage / kPercent;
   }
 }
 

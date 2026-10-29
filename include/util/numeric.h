@@ -18,6 +18,10 @@ inline constexpr double kBytesPerMiB = 1024.0 * 1024.0;
   return static_cast<int32_t>(std::clamp<int64_t>(value, INT32_MIN, INT32_MAX));
 }
 
+[[nodiscard]] constexpr uint8_t ClampToUint8(const int32_t value) {
+  return static_cast<uint8_t>(std::clamp<int32_t>(value, 0, UINT8_MAX));
+}
+
 // The client's __ftol2_sse: truncation, INT32_MIN for NaN or out of range
 [[nodiscard]] constexpr int32_t TruncateToInt32(const double value) {
   if (value > -2147483649.0 && value < 2147483648.0) {

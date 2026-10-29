@@ -50,6 +50,9 @@ class GameData {
   [[nodiscard]] const SkillInfo& skill_info() const { return skill_info_; }
   [[nodiscard]] const FieldInfo& field_info() const { return field_info_; }
   [[nodiscard]] const MobInfo& mob_info() const { return mob_info_; }
+  [[nodiscard]] const MobZoneInfo& mob_zone_info() const {
+    return mob_zone_info_;
+  }
   [[nodiscard]] const ItemInfo& item_info() const { return item_info_; }
   [[nodiscard]] const ItemOptionInfo& item_option_info() const {
     return item_option_info_;
@@ -66,6 +69,7 @@ class GameData {
   SkillInfo skill_info_;
   FieldInfo field_info_;
   MobInfo mob_info_;
+  MobZoneInfo mob_zone_info_;
   ItemInfo item_info_;
   ItemOptionInfo item_option_info_;
   StringInfo string_info_;

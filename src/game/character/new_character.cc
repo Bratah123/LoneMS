@@ -16,10 +16,12 @@
 #include "db/character_repository.h"
 #include "game/character/character_data.h"
 #include "game/character/job.h"
+#include "game/constants/skill_constants.h"
 #include "game/inventory/inventory.h"
 #include "game/item/body_part.h"
 #include "game/item/item.h"
 #include "game/item/item_slot.h"
+#include "game/skill/skill_level.h"
 #include "net/packet.h"
 #include "util/ascii.h"
 #include "util/fixed_string.h"
@@ -597,7 +599,13 @@ CharacterData MakeNewCharacter(const NewCharacterPlan& plan,
   row.field_id = GetStartFieldId(plan);
   row.created_at = now_unix_millis;
   row.save_seq = kNewCharacterSaveSeq;
+  row.pvp_mode_level = constants::kPvpModeLevel;
   CharacterData data = CharacterData::FromRows(row, {}, {}, {}, {}, 0);
+  if (const int32_t original = skill::GetMissingOriginalLinkedSkill(data);
+      original != 0) {
+    data.SetSkillRecord(
+        {.skill_id = original, .level = constants::kLinkedOriginalSkillLevel});
+  }
   inventory::Inventory& equipped =
       data.mutable_inventory(inventory::InventoryType::kEquip);
   int64_t sn = first_sn;

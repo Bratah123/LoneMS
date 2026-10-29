@@ -8,6 +8,13 @@
 
 namespace lonems::net::packets::field {
 
+OutPacket ChangeMobZone(const uint32_t mob_id, const int32_t zone) {
+  OutPacket packet(opcode::Server::kChangeMobZone);
+  packet.Encode4(mob_id);
+  packet.Encode4(static_cast<uint32_t>(zone));
+  return packet;
+}
+
 OutPacket SetQuickMoveInfo(const game::field::QuickMoveList& list) {
   OutPacket packet(opcode::Server::kSetQuickMoveInfo);
   packet.Encode1(static_cast<uint8_t>(list.entries().size()));

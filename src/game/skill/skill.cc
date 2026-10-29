@@ -22,6 +22,7 @@
 #include "game/item/item_slot.h"
 #include "game/skill/instance_table.h"
 #include "game/skill/skill_id.h"
+#include "game/skill/skill_level.h"
 #include "game/stat/basic_stat.h"
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
@@ -905,7 +906,8 @@ stat::TemporaryStatEntry MakeSkillTemporaryStat(
       .value = value,
       .reason = skill.skill_id(),
       .duration_ms = duration_ms,
-      .expire = now + std::chrono::milliseconds(duration_ms)};
+      .expire = now + std::chrono::milliseconds(duration_ms),
+      .extra = stat::GetResetTemporaryStatExtra(temporary_stat)};
 }
 
 std::optional<BuffPlan> PlanGenericBuff(
@@ -1063,12 +1065,12 @@ int32_t GetHyperSkillPoint(const character::CharacterData& character,
     return 0;
   }
   int32_t spent = 0;
+  // Inferred: the points spent are the pure levels, with no item bonus
   for (const character::SkillRecord& record : character.skill_records()) {
-    const wz::SkillEntry* entry = nullptr;
-    const int32_t level =
-        stat::GetSkillLevel(character, record.skill_id, &entry);
+    const wz::SkillEntry* entry =
+        wz::SkillInfo::Get().GetSkill(record.skill_id);
     if (entry != nullptr && entry->hyper() == hyper_type) {
-      spent += level;
+      spent += GetPureSkillLevel(character, record.skill_id);
     }
   }
   return std::max(granted - spent, 0);
@@ -1135,10 +1137,12 @@ std::string_view FinalAttackErrorName(const FinalAttackError error) {
 
 std::expected<FinalAttackGrant, FinalAttackError> PlanFinalAttack(
     const character::CharacterData& character,
-    const FinalAttackRequest& request, const bool source_hit, util::Rng& rng) {
-  const wz::SkillEntry* source = nullptr;
-  if (stat::GetSkillLevel(character, request.skill_id, &source) <= 0 ||
-      source == nullptr) {
+    const FinalAttackRequest& request, const bool source_hit,
+    const int64_t now_millis, util::Rng& rng) {
+  const RequestSkillLevel source_level = ResolveRequestSkillLevel(
+      character, request.skill_id, kNoSentSkillLevel, now_millis);
+  const wz::SkillEntry* source = source_level.server.entry;
+  if (source_level.refused() || source == nullptr) {
     return std::unexpected(FinalAttackError::kUnknownSkill);
   }
   if (source->skill_type() == kFinalAttackSkillType) {
@@ -1154,10 +1158,11 @@ std::expected<FinalAttackGrant, FinalAttackError> PlanFinalAttack(
           : character::GetWeaponType(item::Base(weapon->item).item_id));
   FinalAttackError error = FinalAttackError::kNoFinalAttack;
   for (const wz::FinalAttack& final_attack : source->final_attacks()) {
-    const wz::SkillEntry* skill = nullptr;
-    const int32_t level =
-        stat::GetSkillLevel(character, final_attack.skill_id, &skill);
-    if (level <= 0 || skill == nullptr) {
+    const RequestSkillLevel final_level = ResolveRequestSkillLevel(
+        character, final_attack.skill_id, kNoSentSkillLevel, now_millis);
+    const wz::SkillEntry* skill = final_level.server.entry;
+    const int32_t level = final_level.level;
+    if (final_level.refused() || skill == nullptr) {
       continue;
     }
     // The first two need a client state, LP 672 adds a position for the third

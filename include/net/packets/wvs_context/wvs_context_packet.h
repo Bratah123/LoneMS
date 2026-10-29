@@ -5,8 +5,8 @@
 #include <optional>
 #include <string_view>
 
+#include "game/character/character_data.h"
 #include "game/character/character_records.h"
-#include "game/character/character_stat.h"
 #include "game/skill/instance_table.h"
 #include "net/packet.h"
 
@@ -31,9 +31,9 @@ struct StatChangedExtra {
 };
 
 // CWvsContext::OnStatChanged 0x170D6F0, the stats in game::character::cs
-[[nodiscard]] OutPacket StatChanged(const game::character::CharacterStat& stat,
-                                    uint64_t flags,
-                                    const StatChangedExtra& extra);
+[[nodiscard]] OutPacket StatChanged(
+    const game::character::CharacterData& character, uint64_t flags,
+    const StatChangedExtra& extra);
 
 [[nodiscard]] OutPacket ResultInstanceTable(
     std::string_view table, int32_t row, int32_t column,

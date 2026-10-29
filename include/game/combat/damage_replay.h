@@ -45,20 +45,54 @@ struct ReplayTarget {
   // Its place in the packet, which picks its block of randoms
   size_t index = 0;
   CalcDamageMob mob;
+  // The mob's statuses, which mob.statuses views
+  std::array<CalcDamageMobStatus, mob::kMaxMobTemporaryStats> statuses{};
+  // The MDamageInput mob zone members, which differ by mob
+  bool has_mob_zone = false;
+  int32_t mob_zone_in_rate = 0;
+  int32_t mob_zone_out_rate = 0;
+  int32_t mob_zone = 0;
+  bool in_mob_zone_state = false;
+  // Why no attack on this mob is replayed, kExact when one may be
+  CalcDamageSupport support = CalcDamageSupport::kExact;
+
+  ReplayTarget() = default;
+  ReplayTarget(const ReplayTarget&) = delete;
+  ReplayTarget& operator=(const ReplayTarget&) = delete;
+  ReplayTarget(ReplayTarget&&) = delete;
+  ReplayTarget& operator=(ReplayTarget&&) = delete;
+  ~ReplayTarget() = default;
 };
+
+// The client sender of one attack, each passing its own CalcDamage literals
+enum class CalcDamageCallSite : uint8_t {
+  kMeleePhysical,
+  kMeleeMagic,
+  kShootPhysical,
+  // TryDoingShootAttack 0x14F7F6D: star 5, no soul, boss, party or time
+  kShootMagic,
+  kMagic,
+};
+// The sender of an attack of this type, magic when it calls MDamageForPvM
+[[nodiscard]] CalcDamageCallSite GetCalcDamageCallSite(AttackType type,
+                                                       bool magic);
 
 // What P/MDamageForPvM read for one attack, built from the live character
 struct AttackReplayInput {
   uint32_t character_id = 0;
+  std::string_view character_name;
   const AttackRequest* request = nullptr;
   const CalcDamageSkillSource* skills = nullptr;
   // IsMDamageAttack: the sender calls MDamageForPvM
   bool magic = false;
+  CalcDamageCallSite site = CalcDamageCallSite::kMeleePhysical;
   CalcDamageUser user;
   CalcDamageSkill skill;
   CalcDamageAttack attack;
-  // What MDamageForPvM reads past the shared inputs, the mob id set per target
+  // What MDamageForPvM reads past the shared inputs, the mob set per target
   MDamageInput magic_input;
+  // Why no target of this attack is replayed, kExact when they may be
+  CalcDamageSupport support = CalcDamageSupport::kExact;
 };
 
 // The CalcDamageUser of a live character for one skill and weapon type
@@ -67,12 +101,6 @@ struct AttackReplayInput {
     const stat::SecondaryStat& secondary, const stat::PassiveSkillData& psd,
     const stat::TemporaryStats& temporary, int32_t skill_id,
     int32_t weapon_type);
-// The CalcDamageAttack of one attack packet, magic for MDamageForPvM
-[[nodiscard]] CalcDamageAttack MakeCalcDamageAttack(
-    const character::CharacterData& character,
-    const CalcDamageSkillSource& skills, const stat::TemporaryStats& temporary,
-    const AttackRequest& request, const wz::SkillEntry* skill, bool magic,
-    int32_t field_type);
 // What the attacker's session holds for the formula besides its character
 struct ReplaySession {
   uint32_t character_id = 0;
@@ -83,7 +111,15 @@ struct ReplaySession {
   // CUserLocal bNextAttackCritical, the last kept call's output
   bool next_attack_critical = false;
   int32_t field_type = 0;
+  // CUserLocal::GetStarForceClass 0x1488DA0 of the attacker
+  int32_t star_force_class = CalcDamageAttack::kMaxStarForceClass;
 };
+// The CalcDamageAttack one sender passes for an attack packet
+[[nodiscard]] CalcDamageAttack MakeCalcDamageAttack(
+    const character::CharacterData& character,
+    const CalcDamageSkillSource& skills, const stat::TemporaryStats& temporary,
+    const AttackRequest& request, const wz::SkillEntry* skill,
+    CalcDamageCallSite site, const ReplaySession& session);
 
 // Every input of one attack, the user and attack parts included
 [[nodiscard]] AttackReplayInput MakeAttackReplayInput(
@@ -93,16 +129,23 @@ struct ReplaySession {
     const CalcDamageSkillSource& skills, const AttackRequest& request,
     const wz::SkillEntry* skill);
 
-// The CalcDamageMob of a live mob as the attacker's client holds it
-[[nodiscard]] CalcDamageMob MakeLiveCalcDamageMob(const mob::Mob& mob);
+// The CalcDamageMob of a live mob, its statuses written to storage
+[[nodiscard]] CalcDamageMob MakeLiveCalcDamageMob(
+    const mob::Mob& mob, std::span<CalcDamageMobStatus> storage);
+// Fills target in place for the packet target index, whose mob is mob
+void FillReplayTarget(ReplayTarget& target, size_t index, const mob::Mob& mob,
+                      const stat::TemporaryStats& temporary);
 
+// nAttackDistance of one packet target, nullopt when the packet lacks it
+[[nodiscard]] std::optional<int32_t> GetAttackDistance(
+    const AttackReplayInput& input, size_t index);
 // Why one target of an attack has no exact lines, kExact when it has
 [[nodiscard]] CalcDamageSupport GetReplaySupport(const AttackReplayInput& input,
-                                                 const CalcDamageMob& mob);
-// The lines P/MDamageForPvM computes, its branches writing the state
+                                                 const ReplayTarget& target);
+// The lines P/MDamageForPvM computes for one packet target
 void ReplayTargetLines(const AttackReplayInput& input,
                        const CalcDamageRandoms& randoms,
-                       const CalcDamageMob& mob, DamageBranchState& state,
+                       const ReplayTarget& target, DamageBranchState& state,
                        CalcDamageLines& out);
 
 enum class ReplayVerdict : uint8_t {
@@ -117,6 +160,15 @@ enum class ReplayVerdict : uint8_t {
 };
 [[nodiscard]] std::string_view ReplayVerdictName(ReplayVerdict verdict);
 
+// The first line of an attack the replay computed differently
+struct DamageMismatch {
+  uint32_t mob_id = 0;
+  int32_t template_id = 0;
+  uint8_t line = 0;
+  int32_t client = 0;
+  int32_t server = 0;
+};
+
 // What the replay made of one attack, by packet target
 struct AttackReplay {
   ReplayVerdict verdict = ReplayVerdict::kNotReplayed;
@@ -124,6 +176,9 @@ struct AttackReplay {
   std::array<std::array<bool, kMaxAttackHits>, kMaxAttackTargets> critical{};
   // The resync search moved the stream by this many blocks
   int32_t resync_blocks = 0;
+  // Set for kMismatched, with the count of targets whose lines differ
+  std::optional<DamageMismatch> first_mismatch;
+  size_t mismatched_targets = 0;
 
   // The client's lines of this target are the formula's, criticals known
   [[nodiscard]] bool exact(const size_t index) const {
@@ -182,7 +237,7 @@ class DamageReplay {
  private:
   struct Check {
     size_t index = 0;
-    const CalcDamageMob* mob = nullptr;
+    const ReplayTarget* target = nullptr;
   };
   // What one position's calls wrote, committed only for the kept position
   struct Trial {
@@ -206,9 +261,9 @@ class DamageReplay {
   [[nodiscard]] const Rand32& HistoryAt(size_t age) const;
   void Search(const AttackDraws& draws, const AttackReplayInput& input,
               std::span<const Check> checks);
-  void LogMismatch(const AttackDraws& draws, const AttackReplayInput& input,
-                   const Check& check, const CalcDamageLines& lines,
-                   std::chrono::steady_clock::time_point now);
+  // Logs every target whose lines differ at the drawn position
+  void LogMismatches(const AttackDraws& draws, const AttackReplayInput& input,
+                     std::span<const Check> checks, AttackReplay& replay) const;
   void LogNotReplayed(const AttackReplayInput& input,
                       const ReplayTarget& target, CalcDamageSupport support,
                       std::chrono::steady_clock::time_point now);
@@ -237,7 +292,6 @@ class DamageReplay {
   DamageReplayStats stats_;
   DamageBranchState branch_state_;
   bool next_attack_critical_ = false;
-  ReplayLogLimit mismatch_log_;
   ReplayLogLimit support_log_;
 };
 
@@ -258,6 +312,7 @@ enum class HitReplayVerdict : uint8_t {
 // What P/MDamageForMvP read for one CP 111, built from the live user
 struct MobHitInput {
   uint32_t character_id = 0;
+  std::string_view character_name;
   const HitRequest* hit = nullptr;
   // nullptr for a hit by no mob or by a template Mob.wz lacks
   const wz::MobTemplate* mob_template = nullptr;
@@ -270,7 +325,7 @@ struct MobHitInput {
     const stat::BasicStat& basic, const stat::SecondaryStat& secondary,
     const stat::PassiveSkillData& psd, const stat::TemporaryStats& temporary,
     const CalcDamageSkillSource& skills, const skill::SkillValues* skill_values,
-    const HitRequest& hit);
+    int32_t star_force_class, const HitRequest& hit);
 // The MobStat values a hit reads, from the template until mobs have statuses
 [[nodiscard]] MobHitMob MakeMobHitMob(const wz::MobTemplate& mob);
 
@@ -320,8 +375,7 @@ class MobHitReplay {
  private:
   [[nodiscard]] HitReplay Replay(const MobHitInput& input,
                                  std::chrono::steady_clock::time_point now);
-  void LogMismatch(const MobHitInput& input, const HitReplay& replay,
-                   std::chrono::steady_clock::time_point now);
+  void LogMismatch(const MobHitInput& input, const HitReplay& replay) const;
 
   MobHitRand rand_;
   bool seeded_ = false;
@@ -329,7 +383,6 @@ class MobHitReplay {
   std::chrono::steady_clock::time_point last_search_;
   HitReplay last_replay_;
   HitReplayStats stats_;
-  ReplayLogLimit mismatch_log_;
 };
 
 }  // namespace lonems::game::combat

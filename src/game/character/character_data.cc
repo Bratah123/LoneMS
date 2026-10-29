@@ -56,8 +56,6 @@ constexpr int32_t kItemGroupDivisor = 10000;
 constexpr int32_t kItemCategoryDivisor = 100000;
 // ExtendSP blob: (u8 job level, i32 sp) per SPSet, little endian
 constexpr size_t kSpSetBytes = 5;
-// CHARACTERCARD blob: (u32 character id, u8 level, i32 job) per CARD
-constexpr size_t kCardBytes = 9;
 
 int32_t ParseInt(const std::string_view text) {
   int32_t value = 0;
@@ -108,29 +106,6 @@ db::FixedBytes<db::kExtendSpLength> PackExtendSp(const ExtendSp& extend_sp) {
     Store(blob.buffer, (i * kSpSetBytes) + 1, extend_sp.sp_sets[i].sp);
   }
   blob.size = static_cast<db::BindLength>(extend_sp.count * kSpSetBytes);
-  return blob;
-}
-
-CharacterCard UnpackCharacterCard(const std::span<const uint8_t> blob) {
-  CharacterCard card;
-  for (size_t i = 0;
-       i < card.cards.size() && (i + 1) * kCardBytes <= blob.size(); ++i) {
-    card.cards[i] = {.character_id = Load<uint32_t>(blob, i * kCardBytes),
-                     .level = Load<uint8_t>(blob, (i * kCardBytes) + 4),
-                     .job = Load<int32_t>(blob, (i * kCardBytes) + 5)};
-  }
-  return card;
-}
-
-db::FixedBytes<db::kCharacterCardLength> PackCharacterCard(
-    const CharacterCard& card) {
-  db::FixedBytes<db::kCharacterCardLength> blob;
-  for (size_t i = 0; i < card.cards.size(); ++i) {
-    Store(blob.buffer, i * kCardBytes, card.cards[i].character_id);
-    Store(blob.buffer, (i * kCardBytes) + 4, card.cards[i].level);
-    Store(blob.buffer, (i * kCardBytes) + 5, card.cards[i].job);
-  }
-  blob.size = static_cast<db::BindLength>(card.cards.size() * kCardBytes);
   return blob;
 }
 
@@ -434,7 +409,6 @@ CharacterStat StatFromRow(const db::Character& row) {
   stat.alba_start_time = row.alba_start_time;
   stat.alba_duration = row.alba_duration;
   stat.alba_special_reward = row.alba_special_reward != 0;
-  stat.character_card = UnpackCharacterCard(row.character_card.view());
   return stat;
 }
 
@@ -498,7 +472,6 @@ void StatToRow(const CharacterStat& stat, db::Character& row) {
   row.alba_start_time = stat.alba_start_time;
   row.alba_duration = stat.alba_duration;
   row.alba_special_reward = stat.alba_special_reward ? 1 : 0;
-  row.character_card = PackCharacterCard(stat.character_card);
 }
 
 }  // namespace
@@ -555,6 +528,7 @@ CharacterData CharacterData::FromRows(
                                    .master_level = row.master_level,
                                    .date_expire = row.date_expire});
   }
+  std::ranges::sort(data.skill_records_, {}, &SkillRecord::skill_id);
   for (const db::QuestRecord& row : quest_records) {
     if (row.state == static_cast<uint8_t>(QuestState::kCompleted)) {
       data.quest_complete_.push_back(
@@ -789,19 +763,26 @@ std::string_view CharacterData::GetQuestExValue(const uint16_t quest_id) const {
 }
 
 const SkillRecord* CharacterData::GetSkillRecord(const int32_t skill_id) const {
-  const auto found =
-      std::ranges::find(skill_records_, skill_id, &SkillRecord::skill_id);
-  return found != skill_records_.end() ? &*found : nullptr;
+  const auto found = std::ranges::lower_bound(skill_records_, skill_id, {},
+                                              &SkillRecord::skill_id);
+  if (found != skill_records_.end() && found->skill_id == skill_id) {
+    return &*found;
+  }
+  const auto given = std::ranges::lower_bound(account_skills_.records, skill_id,
+                                              {}, &SkillRecord::skill_id);
+  return given != account_skills_.records.end() && given->skill_id == skill_id
+             ? &*given
+             : nullptr;
 }
 
 void CharacterData::SetSkillRecord(const SkillRecord& record) {
-  const auto found = std::ranges::find(skill_records_, record.skill_id,
-                                       &SkillRecord::skill_id);
-  if (found != skill_records_.end()) {
+  const auto found = std::ranges::lower_bound(skill_records_, record.skill_id,
+                                              {}, &SkillRecord::skill_id);
+  if (found != skill_records_.end() && found->skill_id == record.skill_id) {
     *found = record;
     return;
   }
-  skill_records_.push_back(record);
+  skill_records_.insert(found, record);
 }
 
 CharacterData::EquippedItem CharacterData::Equipped(
@@ -967,6 +948,7 @@ AvatarLook CharacterData::MakeAvatarLook() const {
 
 AvatarData CharacterData::MakeAvatarData() const {
   AvatarData data{.character_stat = character_stat_,
+                  .character_card = MakeCharacterCard(),
                   .avatar_look = MakeAvatarLook(),
                   .zero_sub_avatar_look = {}};
   if (IsZeroJob(character_stat_.job)) {
@@ -974,6 +956,30 @@ AvatarData CharacterData::MakeAvatarData() const {
         zero_info_.is_beta ? LoadAlphaLook() : LoadZeroBetaLook();
   }
   return data;
+}
+
+CharacterCard CharacterData::MakeCharacterCard() const {
+  CharacterCard card{.cards = character_card_deck_.cards};
+  for (CharacterCard::Card& slot : card.cards) {
+    if (slot.character_id != 0 && slot.character_id == id()) {
+      slot.level = character_stat_.level;
+      slot.job = character_stat_.job;
+    }
+  }
+  return card;
+}
+
+CharacterCardDeck CharacterCardDeckFromRows(
+    const std::span<const db::CharacterCardSlot> slots) {
+  CharacterCardDeck deck;
+  for (const db::CharacterCardSlot& slot : slots) {
+    if (slot.slot < deck.cards.size()) {
+      deck.cards.at(slot.slot) = {.character_id = slot.character_id,
+                                  .level = slot.level,
+                                  .job = slot.job};
+    }
+  }
+  return deck;
 }
 
 }  // namespace lonems::game::character

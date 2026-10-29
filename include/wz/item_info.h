@@ -742,8 +742,7 @@ struct SetItemActiveSkill {
   int32_t level = 0;
 };
 
-// Effect/<count>: bonuses once `count` parts are worn. OptionToMob is read
-// from `property`
+// Effect/<count>: bonuses once `count` parts are worn
 struct SetItemEffect {
   int32_t count = 0;
 #define LONEMS_SET_ITEM_DECLARE(accessor, key) int32_t accessor = 0;
@@ -751,6 +750,8 @@ struct SetItemEffect {
 #undef LONEMS_SET_ITEM_DECLARE
   std::span<const SetItemOption> options;
   std::span<const SetItemActiveSkill> active_skills;
+  // An OptionToMob block, the BasicStat +204 bonus against listed mobs
+  bool option_to_mob = false;
   WzProperty property;
 };
 
@@ -870,6 +871,8 @@ class ItemInfo {
     return stat_inc_additions_;
   }
   [[nodiscard]] const VariableStat* GetVariableStat(int32_t item_id) const;
+  // An info/addition block ValidateAdditionalItemEffect 0x169E300 applies
+  [[nodiscard]] bool HasDamageAddition(int32_t item_id) const;
   [[nodiscard]] std::span<const VariableStat> variable_stats() const {
     return variable_stats_;
   }
@@ -902,6 +905,7 @@ class ItemInfo {
   std::vector<int32_t> addition_jobs_;
   std::vector<VariableStat> variable_stats_;
   std::vector<PetEquipSuit> pet_equip_suits_;
+  std::vector<int32_t> damage_addition_items_;
 };
 
 }  // namespace lonems::wz

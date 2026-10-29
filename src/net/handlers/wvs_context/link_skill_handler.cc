@@ -1,0 +1,205 @@
+#include <cstdint>
+#include <expected>
+#include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <utility>
+
+#include "db/connection.h"
+#include "db/linked_skill_repository.h"
+#include "game/character/character_data.h"
+#include "game/field/field.h"
+#include "game/quest/quest_demand.h"
+#include "game/skill/skill_level.h"
+#include "net/packet.h"
+#include "net/packet_handler.h"
+#include "net/packets/wvs_context/skill_packet.h"
+#include "server/channel/channel_server.h"
+#include "user/user.h"
+#include "util/log.h"
+#include "util/time.h"
+#include "wz/quest_info.h"
+
+namespace lonems::server {
+
+namespace {
+
+using game::skill::SetSonOfLinkedSkillResult;
+
+struct LinkOutcome {
+  SetSonOfLinkedSkillResult result = SetSonOfLinkedSkillResult::kFailUnknown;
+  std::string target_name;
+  std::string owner_name;
+};
+
+// The target must be another character of the same account and world
+db::Result<LinkOutcome> WriteLink(db::Connection& connection,
+                                  const db::LinkedSkill& link,
+                                  const uint32_t account_id,
+                                  const uint8_t world_id) {
+  return connection.Transaction([&] -> db::Result<LinkOutcome> {
+    db::Result<std::optional<db::LinkTarget>> found =
+        db::FindLinkTarget(connection, link.target_character_id);
+    if (!found) {
+      return std::unexpected(std::move(found.error()));
+    }
+    if (!found->has_value()) {
+      return LinkOutcome{};
+    }
+    const db::LinkTarget& target = **found;
+    if (target.account_id != account_id || target.world_id != world_id ||
+        !game::skill::IsLinkTargetAllowed(
+            target.job, target.sub_job,
+            game::skill::GetDuplicateOfOriginalSkill(link.original_skill_id))) {
+      return LinkOutcome{};
+    }
+    LinkOutcome outcome{.result = SetSonOfLinkedSkillResult::kSuccess,
+                        .target_name = std::string(target.name.view()),
+                        .owner_name = {}};
+    db::Result<std::optional<db::LinkedSkillOwner>> owner =
+        db::FindLinkedSkillOwner(connection, link.target_character_id,
+                                 link.original_skill_id);
+    if (!owner) {
+      return std::unexpected(std::move(owner.error()));
+    }
+    if (const std::optional<db::LinkedSkillOwner>& other = *owner;
+        other.has_value() && other->id != link.owner_character_id) {
+      outcome.result = SetSonOfLinkedSkillResult::kFailParentAlreadyExist;
+      outcome.owner_name = std::string(other->name.view());
+      return outcome;
+    }
+    if (db::Status status = db::SetLinkedSkill(connection, link); !status) {
+      return std::unexpected(std::move(status.error()));
+    }
+    return outcome;
+  });
+}
+
+// The link closes quest 7783's daily gate, so the button greys out until then
+void CompleteChangeLinkTarget(user::User& user,
+                              const wz::QuestTemplate& quest) {
+  const int64_t now = util::NowUnixMillis();
+  const user::QuestRequest request{
+      .npc_template_id = quest.start_demand().npc(), .force = true};
+  if (user.StartQuest(quest, request, now).result !=
+          user::QuestActResult::kDone ||
+      user.CompleteQuest(quest, request, now).result !=
+          user::QuestActResult::kDone) {
+    util::LogWarn("[Link] {} quest {} was not completed", user.character_id(),
+                  quest.quest_id());
+  }
+}
+
+void FinishLink(user::User& user, const db::LinkedSkill& link,
+                const db::Result<LinkOutcome>& outcome) {
+  user.set_link_skill_request_pending(false);
+  if (!outcome) {
+    util::LogError("[Link] {} linking {} to {} failed: {}", user.character_id(),
+                   link.original_skill_id, link.target_character_id,
+                   outcome.error().message);
+    user.socket().SendPacket(
+        net::packets::wvs_context::SetSonOfLinkedSkillFailed(
+            SetSonOfLinkedSkillResult::kFailDbRequestFail,
+            link.original_skill_id));
+    return;
+  }
+  switch (outcome->result) {
+    case SetSonOfLinkedSkillResult::kSuccess:
+      if (const wz::QuestTemplate* quest = wz::QuestInfo::Get().GetQuest(
+              game::skill::kChangeLinkTargetQuestId);
+          quest != nullptr) {
+        CompleteChangeLinkTarget(user, *quest);
+      }
+      util::LogInfo("[Link] {} linked {} to {}", user.character_id(),
+                    link.original_skill_id, link.target_character_id);
+      user.socket().SendPacket(
+          net::packets::wvs_context::SetSonOfLinkedSkillSuccess(
+              link.original_skill_id, link.target_character_id,
+              outcome->target_name));
+      return;
+    case SetSonOfLinkedSkillResult::kFailParentAlreadyExist:
+      user.socket().SendPacket(
+          net::packets::wvs_context::SetSonOfLinkedSkillParentAlreadyExist(
+              link.original_skill_id, outcome->target_name,
+              outcome->owner_name));
+      return;
+    default:
+      util::LogWarn("[Link] {} cannot link {} to {}", user.character_id(),
+                    link.original_skill_id, link.target_character_id);
+      user.socket().SendPacket(
+          net::packets::wvs_context::SetSonOfLinkedSkillFailed(
+              outcome->result, link.original_skill_id));
+      return;
+  }
+}
+
+}  // namespace
+
+// CWvsContext::SendSetSonOfLinkedSkillRequest 0x16E9AD0 sets no exclusive flag
+LONEMS_PACKET_HANDLER(ChannelServer,
+                      opcode::Client::kSetSonOfLinkedSkillRequest) {
+  game::skill::SetSonOfLinkedSkillRequest request;
+  request.Decode(packet);
+  if (packet.failed() || packet.remaining() != 0) {
+    util::LogWarn("[{}] Character {} sent a malformed CP 227", server.name(),
+                  client.character_id());
+    return;
+  }
+  if (client.link_skill_request_pending()) {
+    return;
+  }
+  const auto refuse = [&](const std::string_view reason) {
+    util::LogWarn("[Link] {} linking {} to {} refused: {}",
+                  client.character_id(), request.original_skill_id,
+                  request.target_character_id, reason);
+    client.socket().SendPacket(
+        net::packets::wvs_context::SetSonOfLinkedSkillFailed(
+            SetSonOfLinkedSkillResult::kFailUnknown,
+            request.original_skill_id));
+  };
+  const game::character::CharacterData& character = client.character_data();
+  const game::character::CharacterStat& stat = character.character_stat();
+  if (request.original_skill_id <= 0 ||
+      request.original_skill_id !=
+          game::skill::GetLinkedRaceEffectSkillForJob(stat.job, stat.sub_job) ||
+      character.GetSkillRecord(request.original_skill_id) == nullptr) {
+    refuse("not this job's original");
+    return;
+  }
+  if (request.target_character_id == client.character_id()) {
+    refuse("the target is the owner");
+    return;
+  }
+  const wz::QuestTemplate* quest =
+      wz::QuestInfo::Get().GetQuest(game::skill::kChangeLinkTargetQuestId);
+  if (quest == nullptr ||
+      !game::quest::CheckStartDemand(
+          *quest,
+          {.character = character,
+           .npc_template_id = quest->start_demand().npc(),
+           .field_id =
+               client.field() != nullptr ? client.field()->field_id() : 0,
+           .now = util::NowUnixMillis()})) {
+    refuse("the daily link was used");
+    return;
+  }
+  const db::LinkedSkill link{.owner_character_id = client.character_id(),
+                             .target_character_id = request.target_character_id,
+                             .original_skill_id = request.original_skill_id};
+  client.set_link_skill_request_pending(true);
+  server.database().Run(
+      client.account_id(), server.game_context().get_executor(),
+      [link, account_id = client.account_id(),
+       world_id = character.world_id()](db::Connection& connection) {
+        return WriteLink(connection, link, account_id, world_id);
+      },
+      [&server, weak = client.weak_from_this(),
+       link](db::Result<LinkOutcome> outcome) {
+        net::RunForClient(server.name(), weak, [&](user::User& user) {
+          FinishLink(user, link, outcome);
+        });
+      });
+}
+
+}  // namespace lonems::server

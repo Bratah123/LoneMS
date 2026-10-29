@@ -96,9 +96,9 @@ LONEMS_DAMAGE_BRANCH_SKILL(DamageBranchStep::kPBeforeDarkness, 0xD30EB9,
 
 LONEMS_DAMAGE_BRANCH_SKILL(DamageBranchStep::kPAfterDarkness, 0xD311E5,
                            SkillId::kCommon2FuryOfMars) {
-  // dbl_1B0B070, which turns the HP percent and y into fractions
-  constexpr double kFraction = 0.01;
-  if (!context.mob.boss) {
+  // dbl_1B0B070 is 0.01f widened, which turns the HP percent and y into rates
+  constexpr double kFraction = static_cast<double>(0.01F);
+  if (!context.mob.template_boss) {
     return;
   }
   const int32_t hp = util::TruncateToInt32(

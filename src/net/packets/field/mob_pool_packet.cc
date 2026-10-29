@@ -16,6 +16,11 @@ namespace {
 constexpr game::mob::MobAppearType kControllerAppear =
     game::mob::MobAppearType::kNormal;
 
+// CMob::OnAffected 0xAB8F60 user skill flag, 0 for a mob skill id
+constexpr uint8_t kMobAffectedByMobSkill = 0;
+// CMob::OnDamaged 0xAE9030 type. 2 draws nothing, 0 draws the number
+constexpr uint8_t kMobDamagedShown = 0;
+
 }  // namespace
 
 OutPacket MobEnterField(const game::mob::Mob& mob,
@@ -64,6 +69,29 @@ OutPacket MobHpIndicator(const game::mob::Mob& mob) {
   OutPacket packet(opcode::Server::kMobHPIndicator);
   packet.Encode4(mob.object_id());
   packet.Encode1(mob.hp_percent());
+  return packet;
+}
+
+OutPacket MobAffected(const uint32_t object_id, const int32_t skill,
+                      const int32_t level) {
+  OutPacket packet(opcode::Server::kMobAffected);
+  packet.Encode4(object_id);
+  packet.Encode4(static_cast<uint32_t>(skill));
+  packet.Encode2(static_cast<uint16_t>(kMobAffectedNoDelay));
+  packet.Encode1(kMobAffectedByMobSkill);
+  packet.Encode4(static_cast<uint32_t>(level));
+  return packet;
+}
+
+OutPacket MobDamaged(const game::mob::Mob& mob, const int32_t amount) {
+  OutPacket packet(opcode::Server::kMobDamaged);
+  packet.Encode4(mob.object_id());
+  packet.Encode1(kMobDamagedShown);
+  packet.Encode4(static_cast<uint32_t>(amount));
+  if (mob.mob_template().damaged_by_mob() != 0) {
+    packet.Encode4(static_cast<uint32_t>(mob.client_hp()));
+    packet.Encode4(static_cast<uint32_t>(mob.client_max_hp()));
+  }
   return packet;
 }
 

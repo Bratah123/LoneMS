@@ -22,6 +22,9 @@ using layout::Field;
 using layout::Step;
 using layout::Width;
 
+// DecodeForLocal 0x46952B: an id <= 0 as an int ends the MobZoneState list
+constexpr uint32_t kMobZoneStateListEnd = 0;
+
 // SecondaryStat ctor 0xD2F0F7 sizes the indie list array to IndieStatCount
 constexpr size_t kIndieTempStatCount =
     static_cast<size_t>(Cts::kIndieStatCount);
@@ -115,6 +118,8 @@ int32_t FieldValue(const TemporaryStatEntry& entry, const Field field,
     case Field::kExtra3:
       return entry.extra[static_cast<size_t>(field) -
                          static_cast<size_t>(Field::kExtra0)];
+    case Field::kCustom:
+      return 0;
   }
   return 0;
 }
@@ -130,6 +135,8 @@ void EncodeWidth(net::OutPacket& packet, const Width width,
       return;
     case Width::kU32:
       packet.Encode4(static_cast<uint32_t>(value));
+      return;
+    case Width::kBlock:
       return;
   }
 }
@@ -163,6 +170,84 @@ std::span<const Step> RemoteSteps(const RemotePart part) {
 }
 
 }  // namespace
+
+void LarknessState::EncodeStack(net::OutPacket& packet) const {
+  packet.Encode4(static_cast<uint32_t>(dark_gauge));
+  packet.Encode4(static_cast<uint32_t>(light_gauge));
+  packet.Encode4(static_cast<uint32_t>(dark_stack));
+  packet.Encode4(static_cast<uint32_t>(light_stack));
+  packet.Encode4(static_cast<uint32_t>(unknown_2094));
+}
+
+void LarknessState::Encode(net::OutPacket& packet) const {
+  for (const LarknessInfo& entry : info) {
+    packet.Encode4(static_cast<uint32_t>(entry.reason));
+    packet.Encode4(static_cast<uint32_t>(entry.time));
+  }
+  EncodeStack(packet);
+}
+
+bool MobZoneStateSet::Contains(const uint32_t mob_id) const {
+  return std::ranges::binary_search(ids(), mob_id);
+}
+
+bool MobZoneStateSet::Insert(const uint32_t mob_id) {
+  if (static_cast<int32_t>(mob_id) <= 0 || count_ == ids_.size()) {
+    return false;
+  }
+  const std::span<const uint32_t> held = ids();
+  const auto at = std::ranges::lower_bound(held, mob_id);
+  if (at != held.end() && *at == mob_id) {
+    return false;
+  }
+  const auto index = static_cast<size_t>(at - held.begin());
+  for (size_t moved = count_; moved > index; --moved) {
+    ids_[moved] = ids_[moved - 1];
+  }
+  ids_[index] = mob_id;
+  ++count_;
+  return true;
+}
+
+bool MobZoneStateSet::Erase(const uint32_t mob_id) {
+  const std::span<const uint32_t> held = ids();
+  const auto at = std::ranges::lower_bound(held, mob_id);
+  if (at == held.end() || *at != mob_id) {
+    return false;
+  }
+  for (auto index = static_cast<size_t>(at - held.begin()); index + 1 < count_;
+       ++index) {
+    ids_[index] = ids_[index + 1];
+  }
+  --count_;
+  return true;
+}
+
+void MobZoneStateSet::Encode(net::OutPacket& packet) const {
+  for (const uint32_t mob_id : ids()) {
+    packet.Encode4(mob_id);
+  }
+  packet.Encode4(kMobZoneStateListEnd);
+}
+
+std::array<int32_t, kTemporaryStatExtraCount> GetResetTemporaryStatExtra(
+    const CharacterTemporaryStat stat) {
+  // SecondaryStat reset 0xD12FB0 puts 1 into these extras, 0 into the rest
+  constexpr int32_t kResetExtraValue = 1;
+  std::array<int32_t, kTemporaryStatExtraCount> extra{};
+  switch (stat) {
+    case Cts::kIgnoreMobpdpR:
+    case Cts::kBdR:
+      extra[0] = kResetExtraValue;
+      break;
+    case Cts::kDropRIncrease:
+      extra[1] = kResetExtraValue;
+      break;
+    default:
+      break;
+  }
+  return extra;
+}
 
 bool IsSupportedTemporaryStat(const CharacterTemporaryStat stat) {
   const auto bit = static_cast<size_t>(stat);
@@ -231,7 +316,20 @@ CharacterTemporaryStatFlag TemporaryStats::Erase(auto predicate) {
     flag.Set(entry.stat);
     return true;
   });
+  if (flag.Test(Cts::kMobZoneState)) {
+    mob_zone_state_.Clear();
+  }
   return flag;
+}
+
+CharacterTemporaryStatFlag TemporaryStats::ResetStat(
+    const CharacterTemporaryStat stat) {
+  return Erase(
+      [&](const TemporaryStatEntry& entry) { return entry.stat == stat; });
+}
+
+bool TemporaryStats::SetMobZoneStateMob(const uint32_t mob_id, const bool in) {
+  return in ? mob_zone_state_.Insert(mob_id) : mob_zone_state_.Erase(mob_id);
 }
 
 CharacterTemporaryStatFlag TemporaryStats::ResetByReason(const int32_t reason) {
@@ -318,9 +416,30 @@ void TemporaryStats::EncodeForLocal(
   for (const Step& step : LocalSteps(part)) {
     const TemporaryStatEntry* entry =
         flag.Test(step.stat) ? Get(step.stat) : nullptr;
-    if (entry != nullptr) {
-      EncodeWidth(packet, step.width, FieldValue(*entry, step.field, now));
+    if (entry == nullptr) {
+      continue;
     }
+    if (step.field == Field::kCustom) {
+      EncodeCustomBlock(packet, step.stat);
+      continue;
+    }
+    EncodeWidth(packet, step.width, FieldValue(*entry, step.field, now));
+  }
+}
+
+void TemporaryStats::EncodeCustomBlock(net::OutPacket& packet,
+                                       const CharacterTemporaryStat stat) const {
+  switch (stat) {
+    case Cts::kLarkness:
+      larkness_.Encode(packet);
+      return;
+    case Cts::kMobZoneState:
+      mob_zone_state_.Encode(packet);
+      return;
+    default:
+      util::LogError("[Stat] CTS bit {} has a custom step and no encoder",
+                     static_cast<int>(stat));
+      return;
   }
 }
 

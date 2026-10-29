@@ -8,6 +8,7 @@
 #include <span>
 #include <vector>
 
+#include "game/constants/skill_constants.h"
 #include "game/stat/character_temporary_stat.h"
 #include "net/packet.h"
 
@@ -31,6 +32,61 @@ struct TemporaryStatEntry {
   uint32_t indie_key = 0;
 };
 
+// DecodeForLocal 0x469343 calls LarknessInfo::Decode 0x435FF0 twice
+inline constexpr size_t kLarknessInfoCount = 2;
+
+// SecondaryStat::LarknessInfo, one entry of qLarknessInfo (+0x2580)
+struct LarknessInfo {
+  int32_t reason = 0;
+  int32_t time = 0;
+
+  friend bool operator==(const LarknessInfo&, const LarknessInfo&) = default;
+};
+
+// SecondaryStat +0x207C .. +0x20AC and qLarknessInfo, kept past a reset
+struct LarknessState {
+  // No client code reads the queue. An entry with r 0 is not queued
+  std::array<LarknessInfo, kLarknessInfoCount> info{};
+  // +0x207C KMST dgLarkness, the dark gauge CUILarkness draws
+  int32_t dark_gauge = 0;
+  // +0x2088 KMST lgLarkness, the light gauge
+  int32_t light_gauge = 0;
+  // +0x20A0, the stack sub_16CE6A0 needs above 0 to allow Eclipse 20040217
+  int32_t dark_stack = 0;
+  // +0x20AC, the stack sub_16CE6A0 needs above 0 to allow Sunfire 20040216
+  int32_t light_stack = 0;
+  // +0x2094, which no client code reads
+  int32_t unknown_2094 = 0;
+
+  // LP 649 sub_16D19A0 order: dark gauge, light gauge, dark, light, +0x2094
+  void EncodeStack(net::OutPacket& packet) const;
+  // DecodeForLocal 0x469343: both LarknessInfo, then the EncodeStack order
+  void Encode(net::OutPacket& packet) const;
+
+  friend bool operator==(const LarknessState&,
+                         const LarknessState&) = default;
+};
+
+// SecondaryStat +0x2604 setMobZoneState: zone mob object ids the user is in
+class MobZoneStateSet {
+ public:
+  [[nodiscard]] bool Contains(uint32_t mob_id) const;
+  // Refuses an id the client's list would end at and a full set
+  bool Insert(uint32_t mob_id);
+  bool Erase(uint32_t mob_id);
+  void Clear() { count_ = 0; }
+  [[nodiscard]] bool empty() const { return count_ == 0; }
+  [[nodiscard]] std::span<const uint32_t> ids() const {
+    return std::span(ids_).first(count_);
+  }
+  // DecodeForLocal 0x4694FA: each id, then the u32 0 that ends the list
+  void Encode(net::OutPacket& packet) const;
+
+ private:
+  std::array<uint32_t, constants::kMaxMobZoneStateMobs> ids_{};
+  size_t count_ = 0;
+};
+
 // The parts of SecondaryStat::DecodeForLocal 0x446BB0, in order
 enum class LocalPart : uint8_t {
   kBlocks,
@@ -47,6 +103,9 @@ enum class RemotePart : uint8_t {
   kAfterTwoState,
 };
 
+// The extras SecondaryStat's reset 0xD12FB0 leaves before LP 45 sets them
+[[nodiscard]] std::array<int32_t, kTemporaryStatExtraCount>
+GetResetTemporaryStatExtra(CharacterTemporaryStat stat);
 // A stat whose DecodeForLocal 0x446BB0 block the server writes in full
 [[nodiscard]] bool IsSupportedTemporaryStat(CharacterTemporaryStat stat);
 // SecondaryStat::DecodeIndieTempStat 0xD224F0: a list of entries per stat
@@ -66,6 +125,8 @@ class TemporaryStats {
   [[nodiscard]] CharacterTemporaryStatFlag ResetByReason(int32_t reason);
   [[nodiscard]] CharacterTemporaryStatFlag ResetExpired(
       TemporaryStatClock::time_point now);
+  // Every entry of one stat
+  [[nodiscard]] CharacterTemporaryStatFlag ResetStat(CharacterTemporaryStat stat);
   // The entry of a stat, the first one of an indie stat
   [[nodiscard]] const TemporaryStatEntry* Get(
       CharacterTemporaryStat stat) const;
@@ -80,6 +141,16 @@ class TemporaryStats {
     return entries_;
   }
   [[nodiscard]] CharacterTemporaryStatFlag flag() const;
+
+  // The Larkness gauges and stacks, which a Larkness reset keeps (0x4427D7)
+  [[nodiscard]] const LarknessState& larkness() const { return larkness_; }
+  void SetLarknessState(const LarknessState& state) { larkness_ = state; }
+  // Erasing the MobZoneState entry clears it, as Reset 0x44679D does
+  [[nodiscard]] const MobZoneStateSet& mob_zone_state() const {
+    return mob_zone_state_;
+  }
+  // Adds or removes one zone mob. Returns whether the set changed
+  bool SetMobZoneStateMob(uint32_t mob_id, bool in);
 
   // One part of SecondaryStat::DecodeForLocal 0x446BB0 for the stats in flag
   void EncodeForLocal(net::OutPacket& packet,
@@ -96,9 +167,14 @@ class TemporaryStats {
   void EncodeIndieTempStat(net::OutPacket& packet,
                            const CharacterTemporaryStatFlag& flag,
                            TemporaryStatClock::time_point now) const;
+  // A layout::Field::kCustom step: the stat's struct tail
+  void EncodeCustomBlock(net::OutPacket& packet,
+                         CharacterTemporaryStat stat) const;
 
   std::vector<TemporaryStatEntry> entries_;
   uint32_t last_indie_key_ = 0;
+  LarknessState larkness_;
+  MobZoneStateSet mob_zone_state_;
 };
 
 }  // namespace lonems::game::stat

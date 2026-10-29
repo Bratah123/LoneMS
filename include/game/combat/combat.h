@@ -33,12 +33,14 @@ struct AttackTarget {
   uint32_t mob_id = 0;
   uint8_t hit_action = 0;
   uint8_t foreground_action = 0;
-  uint8_t unknown_157 = 0;
+  // ATTACKINFO +161 bAlone, which PDamageForPvM takes per target
+  uint8_t alone = 0;
   uint8_t force_action = 0;
   uint8_t frame_index = 0;
   int32_t template_id = 0;
   uint8_t calc_damage_stat_index = 0;
   bool doomed = false;
+  // The mob's position in the attacker's view (CMob GetPos, then GetPosPrev)
   int16_t x = 0;
   int16_t y = 0;
   int16_t prev_x = 0;
@@ -93,6 +95,10 @@ struct AttackRequest {
   uint16_t cash_bullet_position = 0;
   uint8_t shoot_range = 0;
   std::array<AttackTarget, kMaxAttackTargets> targets{};
+  // The attacker's GetPos after the targets, absent for a screen center skill
+  bool has_user_position = false;
+  int16_t user_x = 0;
+  int16_t user_y = 0;
 
   [[nodiscard]] std::span<const AttackTarget> target_list() const {
     return std::span(targets).first(target_count);
@@ -193,6 +199,8 @@ struct KeydownHold {
 [[nodiscard]] bool IsRushBombSkill(int32_t skill_id);
 // sub_C6B800: the prepare and remote attack carry a keydown rect move
 [[nodiscard]] bool IsKeydownRectMoveSkill(int32_t skill_id);
+// is_screen_center_attack_skill 0xC6CBB0: the sender writes the screen center
+[[nodiscard]] bool IsScreenCenterAttackSkill(int32_t skill_id);
 
 // Where the generic attack path stops: a layout or rule it cannot check
 enum class AttackSupport : uint8_t {
@@ -200,6 +208,22 @@ enum class AttackSupport : uint8_t {
   kUnknownSkillLayout,
 };
 [[nodiscard]] AttackSupport GetAttackSupport(int32_t skill_id);
+// is_larkness_mix_skill 0xC6DFF0
+[[nodiscard]] bool IsLarknessMixSkill(int32_t skill_id);
+// is_larkness_light_skill 0xC6DF10
+[[nodiscard]] bool IsLarknessLightSkill(int32_t skill_id);
+// is_larkness_dark_skill 0xC6DF80
+[[nodiscard]] bool IsLarknessDarkSkill(int32_t skill_id);
+// is_equilibrium_skill 0xC6E050
+[[nodiscard]] bool IsEquilibriumSkill(int32_t skill_id);
+// is_larkness_multiple 0xC74510: a Luminous skill the mode doubles the lines of
+[[nodiscard]] bool IsLarknessMultiple(int32_t skill_id, int32_t job,
+                                      const stat::TemporaryStats& temporary);
+// TryDoingMagicAttack 0x15001AF: attackCount, twice for IsLarknessMultiple
+[[nodiscard]] size_t GetMaxAttackHits(int32_t skill_id,
+                                      const wz::SkillLevelData& skill,
+                                      int32_t job,
+                                      const stat::TemporaryStats& temporary);
 
 // The stats the damage bound reads, gathered from the character
 struct AttackerStat {

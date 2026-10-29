@@ -159,8 +159,13 @@ constexpr int32_t kEvanMaxJobLevel = 10;
 constexpr int32_t kBeginnerJobLevel = 1;
 constexpr int32_t kFirstJobLevel = 2;
 constexpr int32_t kAdventurerMaxJobLevel = 4;
+// get_job_level_detail 0x63DD40 counts every dual blade step up to 6
+constexpr int32_t kDualMaxJobLevelDetail = 6;
 constexpr int32_t kNoJobLevel = 0;
 
+}  // namespace
+
+// is_making_skill_recipe
 bool IsMakingSkillRecipe(const int32_t skill_id) {
   if (skill_id / kSkillCategoryDivisor == kMakingSkillCategory &&
       skill_id % kSkillJobDivisor == 0) {
@@ -170,8 +175,6 @@ bool IsMakingSkillRecipe(const int32_t skill_id) {
   return book / kSkillCategoryDivisor == kMakingSkillCategory &&
          book % kSkillJobDivisor == 0;
 }
-
-}  // namespace
 
 // is_extendsp_job 0x63DC20: the predicates it chains, in the same order
 bool IsExtendSpJob(const int32_t job) {
@@ -260,6 +263,23 @@ int32_t GetJobLevel(const int32_t job) {
   if (level >= kFirstJobLevel &&
       (level <= kAdventurerMaxJobLevel ||
        (level <= kEvanMaxJobLevel && IsEvanJob(job)))) {
+    return level;
+  }
+  return kNoJobLevel;
+}
+
+// get_job_level_detail 0x63DD40
+int32_t GetJobLevelDetail(const int32_t job) {
+  if (IsBeginnerJob(job) || job % kBranchJobModulo == 0 ||
+      IsJobIn(job, kFirstLevelJobs)) {
+    return kBeginnerJobLevel;
+  }
+  const int32_t level = (job % kAdvancementModulo) + kFirstJobLevel;
+  if (IsDualJob(job) && level <= kDualMaxJobLevelDetail) {
+    return level;
+  }
+  if (level <= kAdventurerMaxJobLevel ||
+      (level <= kEvanMaxJobLevel && IsEvanJob(job))) {
     return level;
   }
   return kNoJobLevel;

@@ -442,6 +442,8 @@ std::vector<game::character::CharacterData> MakeCharacterList(
     const db::CharacterLookRows& looks, const int64_t account_last_logout) {
   std::vector<game::character::CharacterData> characters;
   characters.reserve(looks.characters.size());
+  const game::character::CharacterCardDeck deck =
+      game::character::CharacterCardDeckFromRows(looks.character_card_deck);
   for (const db::Character& character : looks.characters) {
     const auto items = std::ranges::equal_range(looks.items, character.id, {},
                                                 &db::Item::character_id);
@@ -450,6 +452,7 @@ std::vector<game::character::CharacterData> MakeCharacterList(
                                  &db::QuestRecordEx::character_id);
     characters.push_back(game::character::CharacterData::FromRows(
         character, items, {}, {}, quests, account_last_logout));
+    characters.back().set_character_card_deck(deck);
   }
   return characters;
 }
@@ -779,6 +782,12 @@ db::Result<CreatedCharacter> CreateNewCharacter(
     return std::unexpected(std::move(character_id.error()));
   }
   character.mutable_character_stat().character_id = *character_id;
+  auto deck = db::LoadCharacterCardDeck(connection, account_id, world_id);
+  if (!deck) {
+    return std::unexpected(std::move(deck.error()));
+  }
+  character.set_character_card_deck(
+      game::character::CharacterCardDeckFromRows(*deck));
   return CreatedCharacter{.code = login::CreateNewCharacterResultCode::kSuccess,
                           .character = std::move(character)};
 }

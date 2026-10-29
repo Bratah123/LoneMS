@@ -169,7 +169,8 @@ enum class FinalAttackError : uint8_t {
 // The entry SendFinalAttackRequestPacket picks, its weapon and its prop roll
 [[nodiscard]] std::expected<FinalAttackGrant, FinalAttackError> PlanFinalAttack(
     const character::CharacterData& character,
-    const FinalAttackRequest& request, bool source_hit, util::Rng& rng);
+    const FinalAttackRequest& request, bool source_hit, int64_t now_millis,
+    util::Rng& rng);
 
 }  // namespace lonems::game::skill
 

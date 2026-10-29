@@ -4,19 +4,21 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <string_view>
 #include <tuple>
 #include <vector>
 
 #include "db/connection.h"
+#include "db/linked_skill_repository.h"
 #include "game/character/character_records.h"
+#include "game/constants/skill_constants.h"
 #include "user/key_mapped/key_mapped_data.h"
 
 namespace lonems::db {
 
 inline constexpr size_t kCharacterNameLength = 13;
 inline constexpr size_t kExtendSpLength = 50;
-inline constexpr size_t kCharacterCardLength = 81;
 inline constexpr size_t kItemTitleLength = 13;
 inline constexpr size_t kQuestValueLength = 255;
 inline constexpr int64_t kItemSnBlockSize = 1000;
@@ -75,14 +77,13 @@ struct Character {
   int32_t pvp_exp = 0;
   uint8_t pvp_grade = 0;
   int32_t pvp_point = 0;
-  uint8_t pvp_mode_level = 0;
+  uint8_t pvp_mode_level = game::constants::kPvpModeLevel;
   uint8_t pvp_mode_type = 0;
   int32_t event_point = 0;
   uint8_t alba_activity_id = 0;
   int64_t alba_start_time = 0;
   int32_t alba_duration = 0;
   uint8_t alba_special_reward = 0;
-  FixedBytes<kCharacterCardLength> character_card;
   uint8_t equip_slot_count = 24;
   uint8_t consume_slot_count = 24;
   uint8_t install_slot_count = 24;
@@ -121,14 +122,13 @@ struct Character {
         day_limit_sense, day_limit_charm, day_limit_charm_by_cash_pr,
         day_limit_charm_by_cash_pr_at, pvp_exp, pvp_grade, pvp_point,
         pvp_mode_level, pvp_mode_type, event_point, alba_activity_id,
-        alba_start_time, alba_duration, alba_special_reward, character_card,
-        equip_slot_count, consume_slot_count, install_slot_count,
-        etc_slot_count, cash_slot_count, zero_is_beta, zero_link_cash_part,
-        zero_sub_hp, zero_sub_mp, zero_sub_skin, zero_sub_hair, zero_sub_face,
-        zero_sub_max_hp, zero_sub_max_mp, zero_mix_base_hair_color,
-        zero_mix_add_hair_color, zero_mix_hair_base_prob, on_family, tot_rank,
-        tot_rank_gap, world_rank, world_rank_gap, reserved_delete_at,
-        created_at, save_seq);
+        alba_start_time, alba_duration, alba_special_reward, equip_slot_count,
+        consume_slot_count, install_slot_count, etc_slot_count, cash_slot_count,
+        zero_is_beta, zero_link_cash_part, zero_sub_hp, zero_sub_mp,
+        zero_sub_skin, zero_sub_hair, zero_sub_face, zero_sub_max_hp,
+        zero_sub_max_mp, zero_mix_base_hair_color, zero_mix_add_hair_color,
+        zero_mix_hair_base_prob, on_family, tot_rank, tot_rank_gap, world_rank,
+        world_rank_gap, reserved_delete_at, created_at, save_seq);
   }
   [[nodiscard]] auto Columns() const {
     return std::tie(
@@ -142,14 +142,13 @@ struct Character {
         day_limit_sense, day_limit_charm, day_limit_charm_by_cash_pr,
         day_limit_charm_by_cash_pr_at, pvp_exp, pvp_grade, pvp_point,
         pvp_mode_level, pvp_mode_type, event_point, alba_activity_id,
-        alba_start_time, alba_duration, alba_special_reward, character_card,
-        equip_slot_count, consume_slot_count, install_slot_count,
-        etc_slot_count, cash_slot_count, zero_is_beta, zero_link_cash_part,
-        zero_sub_hp, zero_sub_mp, zero_sub_skin, zero_sub_hair, zero_sub_face,
-        zero_sub_max_hp, zero_sub_max_mp, zero_mix_base_hair_color,
-        zero_mix_add_hair_color, zero_mix_hair_base_prob, on_family, tot_rank,
-        tot_rank_gap, world_rank, world_rank_gap, reserved_delete_at,
-        created_at, save_seq);
+        alba_start_time, alba_duration, alba_special_reward, equip_slot_count,
+        consume_slot_count, install_slot_count, etc_slot_count, cash_slot_count,
+        zero_is_beta, zero_link_cash_part, zero_sub_hp, zero_sub_mp,
+        zero_sub_skin, zero_sub_hair, zero_sub_face, zero_sub_max_hp,
+        zero_sub_max_mp, zero_mix_base_hair_color, zero_mix_add_hair_color,
+        zero_mix_hair_base_prob, on_family, tot_rank, tot_rank_gap, world_rank,
+        world_rank_gap, reserved_delete_at, created_at, save_seq);
   }
   [[nodiscard]] auto InsertParams() const {
     return std::tie(
@@ -163,14 +162,13 @@ struct Character {
         day_limit_sense, day_limit_charm, day_limit_charm_by_cash_pr,
         day_limit_charm_by_cash_pr_at, pvp_exp, pvp_grade, pvp_point,
         pvp_mode_level, pvp_mode_type, event_point, alba_activity_id,
-        alba_start_time, alba_duration, alba_special_reward, character_card,
-        equip_slot_count, consume_slot_count, install_slot_count,
-        etc_slot_count, cash_slot_count, zero_is_beta, zero_link_cash_part,
-        zero_sub_hp, zero_sub_mp, zero_sub_skin, zero_sub_hair, zero_sub_face,
-        zero_sub_max_hp, zero_sub_max_mp, zero_mix_base_hair_color,
-        zero_mix_add_hair_color, zero_mix_hair_base_prob, on_family, tot_rank,
-        tot_rank_gap, world_rank, world_rank_gap, reserved_delete_at,
-        created_at, save_seq);
+        alba_start_time, alba_duration, alba_special_reward, equip_slot_count,
+        consume_slot_count, install_slot_count, etc_slot_count, cash_slot_count,
+        zero_is_beta, zero_link_cash_part, zero_sub_hp, zero_sub_mp,
+        zero_sub_skin, zero_sub_hair, zero_sub_face, zero_sub_max_hp,
+        zero_sub_max_mp, zero_mix_base_hair_color, zero_mix_add_hair_color,
+        zero_mix_hair_base_prob, on_family, tot_rank, tot_rank_gap, world_rank,
+        world_rank_gap, reserved_delete_at, created_at, save_seq);
   }
   [[nodiscard]] auto UpdateParams() const {
     return std::tie(
@@ -184,13 +182,13 @@ struct Character {
         day_limit_charm_by_cash_pr, day_limit_charm_by_cash_pr_at, pvp_exp,
         pvp_grade, pvp_point, pvp_mode_level, pvp_mode_type, event_point,
         alba_activity_id, alba_start_time, alba_duration, alba_special_reward,
-        character_card, equip_slot_count, consume_slot_count,
-        install_slot_count, etc_slot_count, cash_slot_count, zero_is_beta,
-        zero_link_cash_part, zero_sub_hp, zero_sub_mp, zero_sub_skin,
-        zero_sub_hair, zero_sub_face, zero_sub_max_hp, zero_sub_max_mp,
-        zero_mix_base_hair_color, zero_mix_add_hair_color,
-        zero_mix_hair_base_prob, on_family, tot_rank, tot_rank_gap, world_rank,
-        world_rank_gap, reserved_delete_at, save_seq, id, save_seq);
+        equip_slot_count, consume_slot_count, install_slot_count,
+        etc_slot_count, cash_slot_count, zero_is_beta, zero_link_cash_part,
+        zero_sub_hp, zero_sub_mp, zero_sub_skin, zero_sub_hair, zero_sub_face,
+        zero_sub_max_hp, zero_sub_max_mp, zero_mix_base_hair_color,
+        zero_mix_add_hair_color, zero_mix_hair_base_prob, on_family, tot_rank,
+        tot_rank_gap, world_rank, world_rank_gap, reserved_delete_at, save_seq,
+        id, save_seq);
   }
 };
 
@@ -355,6 +353,25 @@ struct QuestRecordEx {
   }
 };
 
+// One slot of an account's deck in a world with the carded character's stats
+struct CharacterCardSlot {
+  uint8_t slot = 0;
+  uint32_t character_id = 0;
+  uint8_t level = 0;
+  int16_t job = 0;
+
+  LONEMS_COLUMNS(slot, character_id, level, job)
+};
+
+struct CharacterCardCandidateRow {
+  uint32_t id = 0;
+  uint8_t level = 0;
+  int16_t job = 0;
+
+  LONEMS_COLUMNS(id, level, job)
+};
+
+// SaveCharacter never writes character_card_deck, only CP 61 does
 struct CharacterRows {
   Character character;
   game::character::CharacterDataEx ex;
@@ -364,12 +381,17 @@ struct CharacterRows {
   std::vector<SkillRecord> skill_records;
   std::vector<QuestRecord> quest_records;
   std::vector<QuestRecordEx> quest_records_ex;
+  std::vector<CharacterCardSlot> character_card_deck;
+  // Read at load, never saved: what the account's other characters give
+  std::vector<AccountCharacter> account_characters;
+  std::vector<LinkedSkill> linked_skills;
 };
 
 struct CharacterLookRows {
   std::vector<Character> characters;
   std::vector<Item> items;
   std::vector<QuestRecordEx> quest_records_ex;
+  std::vector<CharacterCardSlot> character_card_deck;
 };
 
 [[nodiscard]] Result<CharacterLookRows> LoadCharacterLooks(
@@ -414,6 +436,18 @@ struct CharacterOwner {
 [[nodiscard]] Result<bool> IsCharacterOwnedBy(Connection& connection,
                                               uint32_t character_id,
                                               CharacterOwner owner);
+
+[[nodiscard]] Result<std::vector<CharacterCardSlot>> LoadCharacterCardDeck(
+    Connection& connection, uint32_t account_id, uint8_t world_id);
+
+[[nodiscard]] Result<std::vector<CharacterCardCandidateRow>>
+LoadCharacterCardCandidates(Connection& connection, uint32_t account_id,
+                            uint8_t world_id);
+
+// Run inside Connection::Transaction, 0 marks an empty slot
+[[nodiscard]] Status ReplaceCharacterCardDeck(
+    Connection& connection, uint32_t account_id, uint8_t world_id,
+    std::span<const uint32_t> character_ids);
 
 }  // namespace lonems::db
 

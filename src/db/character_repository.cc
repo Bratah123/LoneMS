@@ -1,5 +1,6 @@
 #include "db/character_repository.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <expected>
 #include <optional>
@@ -227,6 +228,11 @@ Result<CharacterLookRows> LoadCharacterLooks(Connection& connection,
     return std::unexpected(std::move(quests.error()));
   }
   looks.quest_records_ex = std::move(*quests);
+  auto deck = LoadCharacterCardDeck(connection, account_id, world_id);
+  if (!deck) {
+    return std::unexpected(std::move(deck.error()));
+  }
+  looks.character_card_deck = std::move(*deck);
   return looks;
 }
 
@@ -270,6 +276,24 @@ Result<std::optional<CharacterRows>> LoadCharacter(
       !status) {
     return std::unexpected(std::move(status.error()));
   }
+  auto deck = LoadCharacterCardDeck(connection, rows.character.account_id,
+                                    rows.character.world_id);
+  if (!deck) {
+    return std::unexpected(std::move(deck.error()));
+  }
+  rows.character_card_deck = std::move(*deck);
+  auto account_characters =
+      LoadAccountCharacters(connection, rows.character.account_id,
+                            rows.character.world_id, character_id);
+  if (!account_characters) {
+    return std::unexpected(std::move(account_characters.error()));
+  }
+  rows.account_characters = std::move(*account_characters);
+  auto linked_skills = LoadLinkedSkillsForTarget(connection, character_id);
+  if (!linked_skills) {
+    return std::unexpected(std::move(linked_skills.error()));
+  }
+  rows.linked_skills = std::move(*linked_skills);
   return rows;
 }
 
@@ -399,6 +423,44 @@ Result<bool> IsCharacterOwnedBy(Connection& connection,
   }
   uint32_t id = 0;
   return rows->Next(id);
+}
+
+Result<std::vector<CharacterCardSlot>> LoadCharacterCardDeck(
+    Connection& connection, const uint32_t account_id, const uint8_t world_id) {
+  return QueryRows<CharacterCardSlot>(
+      connection, StatementId::kSelectCharacterCardDeck, account_id, world_id);
+}
+
+Result<std::vector<CharacterCardCandidateRow>> LoadCharacterCardCandidates(
+    Connection& connection, const uint32_t account_id, const uint8_t world_id) {
+  return QueryRows<CharacterCardCandidateRow>(
+      connection, StatementId::kSelectCharacterCardCandidates, account_id,
+      world_id);
+}
+
+Status ReplaceCharacterCardDeck(Connection& connection,
+                                const uint32_t account_id,
+                                const uint8_t world_id,
+                                const std::span<const uint32_t> character_ids) {
+  if (auto status = connection.statement(StatementId::kDeleteCharacterCardDeck)
+                        .Execute(account_id, world_id);
+      !status) {
+    return status;
+  }
+  Statement& insert =
+      connection.statement(StatementId::kInsertCharacterCardSlot);
+  for (size_t slot = 0; slot < character_ids.size(); ++slot) {
+    if (character_ids[slot] == 0) {
+      continue;
+    }
+    if (auto status =
+            insert.Execute(account_id, world_id, static_cast<uint8_t>(slot),
+                           character_ids[slot]);
+        !status) {
+      return status;
+    }
+  }
+  return {};
 }
 
 }  // namespace lonems::db

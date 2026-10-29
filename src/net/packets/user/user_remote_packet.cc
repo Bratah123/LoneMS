@@ -30,17 +30,15 @@ constexpr uint8_t kRemoteAttackNotCritical = 0;
 constexpr uint8_t kRemoteAttackCritical = 1;
 // GetAdvancedBullet / AttackCountHyperSkill 0xC6CDA0 / 0xC6CDD0 ids
 constexpr std::array<int32_t, 62> kRemoteShootHyperCountSkills = {
-    1120017,   1121008,   1221009,   1221011,   2121003,   2121006,
-    2221006,   3121015,   3121020,   3221017,   4121013,   4221007,
-    4331000,   4341009,   5121007,   5121016,   5121017,   5121020,
-    5221016,   5320011,   5321000,   5321004,   5321012,   5721061,
-    5721064,   11121103,  11121203,  12000026,  12100028,  12110028,
-    12120010,  12120011,  13121002,  14121002,  15111022,  15120003,
-    15121002,  21120005,  21120006,  21121013,  22181002,  25121005,
-    31111005,  31121001,  35121016,  41121001,  41121002,  41121009,
-    42121000,  51121007,  51121008,  61121100,  61121201,  65121007,
-    65121008,  65121101,  112101009, 112111004, 112120000, 112120001,
-    112120002, 112120003};
+    1120017,   1121008,   1221009,   1221011,   2121003,   2121006,  2221006,
+    3121015,   3121020,   3221017,   4121013,   4221007,   4331000,  4341009,
+    5121007,   5121016,   5121017,   5121020,   5221016,   5320011,  5321000,
+    5321004,   5321012,   5721061,   5721064,   11121103,  11121203, 12000026,
+    12100028,  12110028,  12120010,  12120011,  13121002,  14121002, 15111022,
+    15120003,  15121002,  21120005,  21120006,  21121013,  22181002, 25121005,
+    31111005,  31121001,  35121016,  41121001,  41121002,  41121009, 42121000,
+    51121007,  51121008,  61121100,  61121201,  65121007,  65121008, 65121101,
+    112101009, 112111004, 112120000, 112120001, 112120002, 112120003};
 // The hyper level LP 532 reads. 0 adds no skill id and no extra projectiles
 constexpr uint8_t kNoRemoteShootHyperLevel = 0;
 // CUserRemote::OnAttack 0x1577640 reads the keydown time for these
@@ -119,7 +117,7 @@ OutPacket UserAttack(const RemoteAttacker& attacker,
     }
     packet.Encode1(target.hit_action);
     packet.Encode1(target.foreground_action != 0 ? 1 : 0);
-    packet.Encode1(target.unknown_157 != 0 ? 1 : 0);
+    packet.Encode1(target.alone != 0 ? 1 : 0);
     packet.Encode2(target.delay);
     for (uint8_t hit = 0; hit < request.hit_count; ++hit) {
       packet.Encode1(target.critical[hit] ? kRemoteAttackCritical

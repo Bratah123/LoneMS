@@ -211,32 +211,26 @@ LONEMS_DAMAGE_BRANCH_ANY(DamageBranchStep::kPBeforeInstantDeath, 0xD33197) {
   }
 }
 
-// The charges against a slowed or stunned mob
+// The charges against a burned, slowed or stunned mob, y added once
 LONEMS_DAMAGE_BRANCH_SKILL(DamageBranchStep::kPDamageRate, 0xD334DF,
+                           SkillId::kPageBlizzardCharge,
                            SkillId::kKnightLightningCharge,
                            SkillId::kPaladinDivineCharge) {
+  const int32_t dots = context.mob.total_dot_count;
   const bool slowed = context.MobStatusValue(MobStatFlag::kSpeed) < 0;
   const bool stunned = context.MobStatusValue(MobStatFlag::kStun) > 0;
-  if (slowed ||
-      (context.UsedSkillIs(SkillId::kPaladinDivineCharge) && stunned)) {
+  bool applies = false;
+  if (context.UsedSkillIs(SkillId::kPageBlizzardCharge)) {
+    applies = dots != 0;
+  } else if (context.UsedSkillIs(SkillId::kKnightLightningCharge)) {
+    applies = slowed;
+  } else {
+    applies = dots > 0 || slowed || stunned;
+  }
+  if (applies) {
     context.damage_rate =
         util::AddWrapped(context.damage_rate, context.skill.data.y());
   }
-}
-
-// 0xD334DF also reads MobStat +692 nTotalDotCount, which the server lacks
-LONEMS_DAMAGE_BRANCH_UNPORTED(0xD334DF, SkillId::kPageBlizzardCharge,
-                              SkillId::kPaladinDivineCharge) {
-  if (mob.FindStatus(MobStatFlag::kBurned) == nullptr) {
-    return false;
-  }
-  if (skill.skill_id == skill::SkillIdValue(SkillId::kPageBlizzardCharge)) {
-    return true;
-  }
-  const CalcDamageMobStatus* speed = mob.FindStatus(MobStatFlag::kSpeed);
-  const CalcDamageMobStatus* stun = mob.FindStatus(MobStatFlag::kStun);
-  return (speed == nullptr || speed->value >= 0) &&
-         (stun == nullptr || stun->value <= 0);
 }
 
 LONEMS_DAMAGE_BRANCH_SKILL(DamageBranchStep::kPAfterPierrot, 0xD343DD,

@@ -7,6 +7,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "wz/wz_package.h"
@@ -399,6 +400,10 @@ class SkillEntry {
   [[nodiscard]] int32_t fix_level() const { return fix_level_; }
   // growthInfo (SKILLENTRY +0x104): GetSkillLevelUpState refuses the skill
   [[nodiscard]] bool growth_info() const { return growth_info_; }
+  // growthInfo/questRecordID_Level, the QuestRecord GetSkillLevel reads
+  [[nodiscard]] uint16_t growth_level_quest() const {
+    return growth_level_quest_;
+  }
   // mobCode (SKILLENTRY +612, CSkillInfo::LoadSkill 0xCCF508)
   [[nodiscard]] int32_t mob_code() const { return mob_code_; }
   // TargetMob children (SKILLENTRY +0xBB8, a set), sorted
@@ -433,6 +438,7 @@ class SkillEntry {
   int32_t fix_level_ = 0;
   int32_t psd_ = 0;
   int32_t mob_code_ = 0;
+  uint16_t growth_level_quest_ = 0;
   bool invisible_ = false;
   bool combat_orders_ = false;
   bool disable_ = false;
@@ -497,7 +503,9 @@ struct SkillInfoStats {
   F(force, "force")                     \
   F(target_type, "targetType")          \
   F(random_target, "randomTarget")      \
-  F(call_skill, "callSkill")
+  F(call_skill, "callSkill")            \
+  F(interval_misspelled, "inteval")     \
+  F(hp_upper_case, "HP")
 
 #define LONEMS_MOB_SKILL_LEVEL_STRINGS(F) \
   F(elem_attr, "elemAttr")                \
@@ -516,6 +524,15 @@ struct MobSkillLevelData {
   WzVector rb;
   std::span<const int32_t> summons;
   WzProperty property;
+
+  // interval in seconds, else the misspelled inteval only skill 132 has
+  [[nodiscard]] int32_t GetInterval() const {
+    return interval != 0 ? interval : interval_misspelled;
+  }
+  // The HP percent at or below which the mob may cast, 0 for always
+  [[nodiscard]] int32_t GetHpBelow() const {
+    return hp != 0 ? hp : hp_upper_case;
+  }
 };
 
 class MobSkillEntry {
@@ -549,6 +566,8 @@ class SkillInfo {
   [[nodiscard]] std::span<const SkillEntry> skills() const { return entries_; }
   // True for a skill some finalAttack list names, so only LP 672 grants it
   [[nodiscard]] bool IsFinalAttackSkill(int32_t skill_id) const;
+  // CSkillInfo::GetExceedSkillParent 0xC7C550, 0 for no exceedInfo entry
+  [[nodiscard]] int32_t GetExceedSkillParent(int32_t skill_id) const;
   [[nodiscard]] const SkillInfoStats& stats() const { return stats_; }
 
   [[nodiscard]] const MobSkillEntry* GetMobSkill(int32_t skill_id) const;
@@ -569,6 +588,8 @@ class SkillInfo {
   std::vector<FinalAttack> final_attacks_;
   std::vector<int32_t> final_attack_weapon_types_;
   std::vector<int32_t> final_attack_skills_;
+  // exceedInfo/list/<i>/skill -> the skill that lists it, sorted
+  std::vector<std::pair<int32_t, int32_t>> exceed_parents_;
   std::vector<AdditionPsdOffset> addition_psds_;
   std::vector<int32_t> target_mobs_;
   SkillInfoStats stats_;

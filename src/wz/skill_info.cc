@@ -240,6 +240,15 @@ SkillInfo SkillInfo::Load(const WzPackage& skill_wz) {
       entry.disable_ = skill.GetInt("disable", 0) != 0;
       entry.fix_level_ = skill.GetInt("fixLevel", 0);
       entry.growth_info_ = skill["growthInfo"].valid();
+      entry.growth_level_quest_ = static_cast<uint16_t>(
+          skill["growthInfo"].GetInt("questRecordID_Level", 0));
+      // CSkillInfo::LoadExceedInfo 0xCA7A50: entry 0 is the skill itself
+      for (const WzProperty exceed : skill["exceedInfo"]["list"]) {
+        const int32_t exceed_skill = exceed.GetInt("skill", 0);
+        if (exceed_skill > 0 && exceed_skill != *skill_id) {
+          info.exceed_parents_.emplace_back(exceed_skill, *skill_id);
+        }
+      }
       entry.mob_code_ = skill.GetInt("mobCode", 0);
       entry.slots_.fill(kNoSkillFieldSlot);
       target_mob_ranges.push_back(
@@ -378,6 +387,8 @@ SkillInfo SkillInfo::Load(const WzPackage& skill_wz) {
   const auto [first, last] = std::ranges::unique(info.final_attack_skills_);
   info.final_attack_skills_.erase(first, last);
   info.final_attack_skills_.shrink_to_fit();
+  std::ranges::sort(info.exceed_parents_);
+  info.exceed_parents_.shrink_to_fit();
   std::ranges::sort(info.entries_, {}, &SkillEntry::skill_id_);
   info.stats_.skills = info.entries_.size();
   info.stats_.values = info.values_.size();
@@ -475,6 +486,14 @@ const SkillEntry* SkillInfo::GetSkill(const int32_t skill_id) const {
 
 bool SkillInfo::IsFinalAttackSkill(const int32_t skill_id) const {
   return std::ranges::binary_search(final_attack_skills_, skill_id);
+}
+
+int32_t SkillInfo::GetExceedSkillParent(const int32_t skill_id) const {
+  const auto found = std::ranges::lower_bound(
+      exceed_parents_, skill_id, {}, &std::pair<int32_t, int32_t>::first);
+  return found != exceed_parents_.end() && found->first == skill_id
+             ? found->second
+             : 0;
 }
 
 const SkillInfo& SkillInfo::Get() { return GameData::Get().skill_info(); }

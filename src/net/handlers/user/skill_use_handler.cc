@@ -86,7 +86,7 @@ void RefuseSkillUse(const ChannelServer& server, const user::User& user,
   util::LogWarn("[{}] {} skill use request (skill {}) refused: {}",
                 server.name(), user.character_id(), skill_id, reason);
   user.socket().SendPacket(net::packets::wvs_context::StatChanged(
-      user.character_data().character_stat(), 0,
+      user.character_data(), 0,
       net::packets::wvs_context::StatChangedExtra{
           .excl_request_sent = true,
           .secondary_stat_changed_point = std::nullopt,
@@ -126,12 +126,11 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserSkillUseRequest) {
     return;
   }
   client.OnSkillUseRequest(
-      game::skill::SkillUseRequest{
-          .skill_id = skill_id,
-          .level = level,
-          .update_time = update_time,
-          .affected_member_bits = affected_member_bits,
-          .summon = summon},
+      game::skill::SkillUseRequest{.skill_id = skill_id,
+                                   .level = level,
+                                   .update_time = update_time,
+                                   .affected_member_bits = affected_member_bits,
+                                   .summon = summon},
       std::chrono::steady_clock::now());
 }
 

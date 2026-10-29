@@ -5,6 +5,7 @@
 #include <string_view>
 
 #include "game/skill/skill.h"
+#include "game/stat/temporary_stat.h"
 #include "net/opcodes.h"
 #include "net/packet.h"
 
@@ -14,6 +15,9 @@ namespace {
 
 // CUserLocal::OnSkillCooltimeSet 0x1499F20 reads this many (skill, s) pairs
 constexpr uint32_t kOneSkillCooltime = 1;
+
+// CUserLocal::OnSeverAckMobZoneStateChange 0x148BEA0 reads this u8, unused
+constexpr uint8_t kMobZoneStateAck = 1;
 
 }  // namespace
 
@@ -97,6 +101,18 @@ OutPacket SkillCooltimeSet(const int32_t skill_id, const int32_t seconds) {
   packet.Encode4(kOneSkillCooltime);
   packet.Encode4(static_cast<uint32_t>(skill_id));
   packet.Encode4(static_cast<uint32_t>(seconds));
+  return packet;
+}
+
+OutPacket ChangeLarknessStack(const game::stat::LarknessState& state) {
+  OutPacket packet(opcode::Server::kChangeLarknessStack);
+  state.EncodeStack(packet);
+  return packet;
+}
+
+OutPacket UserSeverAckMobZoneStateChange() {
+  OutPacket packet(opcode::Server::kUserSeverAckMobZoneStateChange);
+  packet.Encode1(kMobZoneStateAck);
   return packet;
 }
 

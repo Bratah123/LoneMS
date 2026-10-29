@@ -11,6 +11,7 @@
 #include "game/field/object_slots.h"
 #include "game/field/pool/user_pool.h"
 #include "game/mob/mob.h"
+#include "game/mob/mob_behavior.h"
 #include "net/packets/field/mob_pool_packet.h"
 #include "server/field_config.h"
 #include "user/user.h"
@@ -288,6 +289,11 @@ ObjectId MobPool::Insert(mob::Mob mob, const mob::MobAppearType appear,
   const ObjectId id = mobs_.Insert(std::move(mob));
   mob::Mob& inserted = *mobs_.Find(id);
   inserted.set_object_id(id);
+  inserted.set_behavior(mob::CreateMobBehavior(inserted.mob_template()));
+  if (inserted.behavior() != nullptr) {
+    behavior_events_.push_back(
+        MobBehaviorEvent{.type = MobBehaviorEventType::kSpawn, .mob_id = id});
+  }
   CountAlive(inserted.template_id(), 1);
   users.Broadcast(net::packets::mob_pool::MobEnterField(inserted, appear));
   if (!users.empty()) {
@@ -315,6 +321,16 @@ void MobPool::Remove(const ObjectId object_id,
   mobs_.Erase(object_id);
 }
 
+void MobPool::NoteControllerChange(const mob::Mob& mob,
+                                   const uint32_t old_controller) {
+  if (mob.behavior() != nullptr) {
+    behavior_events_.push_back(
+        MobBehaviorEvent{.type = MobBehaviorEventType::kControllerChange,
+                         .mob_id = mob.object_id(),
+                         .old_controller = old_controller});
+  }
+}
+
 void MobPool::CountAlive(const int32_t template_id, const int32_t delta) {
   for (AliveRequirement& requirement : alive_requirements_) {
     if (requirement.template_id == template_id) {
@@ -335,6 +351,7 @@ void MobPool::OnUserEnter(const user::User& user) {
   for (mob::Mob& mob : mobs_.objects()) {
     if (mob.controller() == 0) {
       SetController(mob, &user);
+      NoteControllerChange(mob, 0);
     }
   }
 }
@@ -344,6 +361,7 @@ void MobPool::OnUserLeave(const user::User& user, const UserPool& users) {
   for (mob::Mob& mob : mobs_.objects()) {
     if (mob.controller() == user.character_id()) {
       SetController(mob, next);
+      NoteControllerChange(mob, user.character_id());
     }
   }
 }

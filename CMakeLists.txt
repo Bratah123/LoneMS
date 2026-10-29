@@ -104,6 +104,7 @@ add_library(lonems_core OBJECT
     src/db/connection.cc
     src/db/database.cc
     src/db/party_repository.cc
+    src/db/linked_skill_repository.cc
     src/db/reward_box_repository.cc
     src/db/statements.cc
     src/client/client_dump_log.cc
@@ -112,6 +113,7 @@ add_library(lonems_core OBJECT
     src/game/cash_shop/cash_shop_loader.cc
     src/game/character/avatar_data.cc
     src/game/character/avatar_look.cc
+    src/game/character/character_card.cc
     src/game/character/character_data.cc
     src/game/character/character_data_codec.cc
     src/game/character/character_records.cc
@@ -126,7 +128,9 @@ add_library(lonems_core OBJECT
     src/game/combat/attack_handler.cc
     src/game/combat/calc_damage.cc
     src/game/combat/calc_damage_magic.cc
+    src/game/combat/calc_damage_max.cc
     src/game/combat/calc_damage_mob.cc
+    src/game/combat/calc_damage_physical.cc
     src/game/combat/damage_branch.cc
     src/game/combat/damage_replay.cc
     src/game/combat/combat.cc
@@ -136,6 +140,7 @@ add_library(lonems_core OBJECT
     src/game/field/field_data.cc
     src/game/field/field_instance.cc
     src/game/field/field_manager.cc
+    src/game/field/mob_behavior_context.cc
     src/game/field/pool/mob_pool.cc
     src/game/field/pool/drop_pool.cc
     src/game/field/pool/summoned_pool.cc
@@ -148,6 +153,8 @@ add_library(lonems_core OBJECT
     src/game/item/item_slot.cc
     src/game/item/item_use.cc
     src/game/mob/mob.cc
+    src/game/mob/mob_behavior.cc
+    src/game/mob/mob_skill.cc
     src/game/npc/npc.cc
     src/game/quest/quest_act.cc
     src/game/quest/quest_demand.cc
@@ -162,6 +169,7 @@ add_library(lonems_core OBJECT
     src/game/skill/explorer/warrior.cc
     src/game/skill/instance_table.cc
     src/game/skill/skill.cc
+    src/game/skill/skill_level.cc
     src/game/skill/skill_event.cc
     src/game/skill/skill_handler.cc
     src/game/stat/basic_stat.cc
@@ -175,7 +183,9 @@ add_library(lonems_core OBJECT
     src/net/handlers/field/field_handler.cc
     src/net/handlers/field/chat_handler.cc
     src/net/handlers/user/func_key_mapped_handler.cc
+    src/net/handlers/user/mob_zone_handler.cc
     src/net/handlers/login/login_handler.cc
+    src/net/handlers/login/character_card_handler.cc
     src/net/handlers/client_socket/migrate_in_handler.cc
     src/net/handlers/field/mob_handler.cc
     src/net/handlers/field/npc_handler.cc
@@ -188,6 +198,7 @@ add_library(lonems_core OBJECT
     src/net/handlers/wvs_context/reward_box_handler.cc
     src/net/handlers/wvs_context/inventory_handler.cc
     src/net/handlers/wvs_context/item_use_handler.cc
+    src/net/handlers/wvs_context/link_skill_handler.cc
     src/net/handlers/wvs_context/migrate_to_cash_shop_handler.cc
     src/net/handlers/wvs_context/drop_handler.cc
     src/net/handlers/wvs_context/party_handler.cc
@@ -316,7 +327,13 @@ target_compile_definitions(lonems_core PRIVATE
 # CalcDamage matches the client's x87 doubles only without fused multiply-adds
 set_source_files_properties(src/game/combat/calc_damage.cc PROPERTIES COMPILE_OPTIONS -ffp-contract=off)
 set_source_files_properties(src/game/combat/calc_damage_magic.cc PROPERTIES COMPILE_OPTIONS -ffp-contract=off)
+set_source_files_properties(src/game/combat/calc_damage_max.cc PROPERTIES COMPILE_OPTIONS -ffp-contract=off)
+set_source_files_properties(src/game/combat/calc_damage_physical.cc PROPERTIES COMPILE_OPTIONS -ffp-contract=off)
 set_source_files_properties(src/game/combat/calc_damage_mob.cc PROPERTIES COMPILE_OPTIONS -ffp-contract=off)
+file(GLOB LONEMS_MOB_BEHAVIOR_SOURCES CONFIGURE_DEPENDS src/game/mob/behavior/*.cc)
+if (LONEMS_MOB_BEHAVIOR_SOURCES)
+    target_sources(lonems_core PRIVATE ${LONEMS_MOB_BEHAVIOR_SOURCES})
+endif()
 file(GLOB LONEMS_DAMAGE_BRANCH_SOURCES CONFIGURE_DEPENDS src/game/combat/branch/*.cc)
 if (LONEMS_DAMAGE_BRANCH_SOURCES)
     target_sources(lonems_core PRIVATE ${LONEMS_DAMAGE_BRANCH_SOURCES})
@@ -372,6 +389,12 @@ if (LONEMS_BUILD_E2E AND EXISTS "${CMAKE_SOURCE_DIR}/e2e/handshake_e2e.cc")
         add_executable(LoneMSEventListE2E e2e/event_list_e2e.cc)
         target_link_libraries(LoneMSEventListE2E PRIVATE lonems_core)
         target_compile_definitions(LoneMSEventListE2E PRIVATE LONEMS_SCHEMA_FILE="${CMAKE_SOURCE_DIR}/sql/lonems.sql")
+    endif ()
+
+    if (EXISTS "${CMAKE_SOURCE_DIR}/e2e/character_card_e2e.cc")
+        add_executable(LoneMSCharacterCardE2E e2e/character_card_e2e.cc)
+        target_link_libraries(LoneMSCharacterCardE2E PRIVATE lonems_core)
+        target_compile_definitions(LoneMSCharacterCardE2E PRIVATE LONEMS_SCHEMA_FILE="${CMAKE_SOURCE_DIR}/sql/lonems.sql")
     endif ()
 
     if (EXISTS "${CMAKE_SOURCE_DIR}/e2e/quick_move_e2e.cc")

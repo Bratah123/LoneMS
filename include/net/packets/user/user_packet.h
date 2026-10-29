@@ -11,6 +11,10 @@ namespace lonems::game::skill {
 struct FinalAttackGrant;
 }  // namespace lonems::game::skill
 
+namespace lonems::game::stat {
+struct LarknessState;
+}  // namespace lonems::game::stat
+
 namespace lonems::net::packets::user {
 
 // CHATLOG_ADD types (KMST CHAT_TYPE_*, IDB enum CHAT_TYPE). Each has its own
@@ -250,6 +254,13 @@ struct QuestEffectItem {
 // CUserLocal::OnFinalAttackRequest 0x149CBA0: the final attack to fire
 [[nodiscard]] OutPacket UserFinalAttackRequest(
     const game::skill::FinalAttackGrant& grant);
+
+// sub_148B990 0x148B990: the Larkness gauges and stacks, no LP 45
+[[nodiscard]] OutPacket ChangeLarknessStack(
+    const game::stat::LarknessState& state);
+
+// CUserLocal::OnSeverAckMobZoneStateChange 0x148BEA0 lets CP 421 go again
+[[nodiscard]] OutPacket UserSeverAckMobZoneStateChange();
 
 }  // namespace lonems::net::packets::user
 

@@ -24,6 +24,7 @@
 #include "game/field/field_manager.h"
 #include "game/field/field_state.h"
 #include "game/inventory/inventory_change.h"
+#include "game/mob/mob.h"
 #include "game/reward/reward.h"
 #include "game/reward_box/reward_box.h"
 #include "game/shop/shop.h"
@@ -252,6 +253,46 @@ LONEMS_COMMAND("droptest", kAdmin, "<mob id> [times]",
   }
   context.Reply("Mob {} dropped {} items in {} kills.", *mob_id, dropped,
                 *times);
+}
+
+LONEMS_COMMAND("mobzone", kAdmin, "<zone>",
+               "Shows a zone on the nearest mob with a Mob.wz mobZone.") {
+  const std::optional<int32_t> zone =
+      context.args().size() == 1 ? ParseNumber<int32_t>(context.args()[0])
+                                 : std::nullopt;
+  user::User& user = context.user();
+  game::field::Field* field = user.field();
+  if (!zone || field == nullptr) {
+    context.Reply("Usage: {}mobzone <zone>", kCommandPrefix);
+    return;
+  }
+  const game::mob::Mob* nearest = nullptr;
+  int64_t nearest_distance = 0;
+  for (const game::mob::Mob& mob : field->mob_pool().mobs()) {
+    if (mob.dead() || !mob.mob_template().has_mob_zone()) {
+      continue;
+    }
+    const int64_t dx = mob.x() - user.position().x;
+    const int64_t dy = mob.y() - user.position().y;
+    const int64_t distance = (dx * dx) + (dy * dy);
+    if (nearest == nullptr || distance < nearest_distance) {
+      nearest = &mob;
+      nearest_distance = distance;
+    }
+  }
+  if (nearest == nullptr) {
+    context.Reply("No mob here has a mobZone.");
+    return;
+  }
+  const uint32_t mob_id = nearest->object_id();
+  const int32_t template_id = nearest->template_id();
+  const size_t zones = nearest->mob_template().mob_zones().size();
+  if (!field->SetMobZone(mob_id, *zone)) {
+    context.Reply("Mob {} ({}) has zones 0 to {}.", mob_id, template_id,
+                  zones);
+    return;
+  }
+  context.Reply("Mob {} ({}) shows zone {}.", mob_id, template_id, *zone);
 }
 
 LONEMS_COMMAND("level", kAdmin, "<level>", "Sets your level, EXP to 0.") {

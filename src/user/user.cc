@@ -63,6 +63,7 @@
 #include "net/packets/wvs_context/message_packet.h"
 #include "net/packets/wvs_context/skill_packet.h"
 #include "net/packets/wvs_context/wvs_context_packet.h"
+#include "server/server_config.h"
 #include "user/active_look.h"
 #include "user/key_mapped/key_mapped_data.h"
 #include "util/log.h"
@@ -239,6 +240,12 @@ void User::OnEnterField(game::field::Field& field, const uint32_t field_id,
 
 void User::OnLeaveField() {
   field_ = nullptr;
+  // The ids belong to this field's mobs, and the client keeps its set
+  if (temporary_stats_.IsSet(
+          game::stat::CharacterTemporaryStat::kMobZoneState)) {
+    SendTemporaryStatReset(temporary_stats_.ResetStat(
+        game::stat::CharacterTemporaryStat::kMobZoneState));
+  }
   remote_state_.field_seat_id = kNoFieldSeat;
   remote_state_.portable_chair_id = 0;
   remote_state_.portable_chair_msg.clear();
@@ -560,6 +567,7 @@ bool User::SetJob(const int16_t job) {
   MarkDirty();
   SendStatChanged(flags);
   GrantJobMasterLevels(job);
+  GrantOriginalLinkedSkill();
   socket_->SendPacket(net::packets::user::UserEffectLocal(
       net::packets::user::UserEffectType::kJobChanged));
   if (field_ != nullptr) {
@@ -574,6 +582,23 @@ bool User::SetJob(const int16_t job) {
       *this, game::job::JobEvent::kJobChanged,
       {.level_up = {}, .job_changed = {.old_job = old_job, .new_job = job}});
   return true;
+}
+
+// The client never creates a link skill original, so the server grants it
+void User::GrantOriginalLinkedSkill() {
+  const int32_t original =
+      game::skill::GetMissingOriginalLinkedSkill(*character_data_);
+  if (original == 0) {
+    return;
+  }
+  const game::character::SkillRecord record{
+      .skill_id = original,
+      .level = game::constants::kLinkedOriginalSkillLevel};
+  character_data_->SetSkillRecord(record);
+  MarkDirty();
+  RecalcStats();
+  socket_->SendPacket(net::packets::wvs_context::ChangeSkillRecordResult(
+      std::span(&record, 1), false, false));
 }
 
 // The client sets no master level on a job change, so the server gives them
@@ -704,8 +729,8 @@ void User::OnAbilityMassUpRequest(
   if (!valid) {
     util::LogWarn("[User] {} AP request refused ({} AP)", character_id_,
                   stat.ap);
-    socket_->SendPacket(
-        net::packets::wvs_context::StatChanged(stat, 0, ExclRequestAnswer()));
+    socket_->SendPacket(net::packets::wvs_context::StatChanged(
+        *character_data_, 0, ExclRequestAnswer()));
     return;
   }
   next.ap = static_cast<int16_t>(stat.ap - spent);
@@ -713,7 +738,7 @@ void User::OnAbilityMassUpRequest(
   MarkDirty();
   RecalcStats(game::stat::StatLayer::kBasic);
   socket_->SendPacket(net::packets::wvs_context::StatChanged(
-      stat, flags | cs::kAp, ExclRequestAnswer()));
+      *character_data_, flags | cs::kAp, ExclRequestAnswer()));
   RunStatChangedEvents(flags | cs::kAp);
 }
 
@@ -919,17 +944,39 @@ bool User::TeachSkill(const int32_t skill_id, const int32_t level,
   return true;
 }
 
-// The level CSkillInfo::GetSkillLevel 0xCDA730 gives, bonus included
-int32_t User::UsableSkillLevel(const wz::SkillEntry& skill,
-                               const int64_t now_millis) const {
-  const game::character::SkillRecord* record =
-      character_data_->GetSkillRecord(skill.skill_id());
-  if (record == nullptr || record->level <= 0 ||
-      (record->date_expire != 0 && record->date_expire <= now_millis)) {
-    return 0;
+game::skill::RequestSkillLevel User::ResolveRequestSkillLevel(
+    const int32_t skill_id, const int32_t sent,
+    const std::chrono::steady_clock::time_point now) {
+  game::skill::RequestSkillLevel resolved =
+      game::skill::ResolveRequestSkillLevel(*character_data_, skill_id, sent,
+                                            util::NowUnixMillis());
+  if (!resolved.mismatch ||
+      (skill_id == last_skill_level_log_skill_ &&
+       now - last_skill_level_log_ <
+           game::constants::kSkillLevelMismatchLogInterval)) {
+    return resolved;
   }
-  return std::min(record->level + character_data_->ex().skill_level_bonus,
-                  skill.max_level());
+  last_skill_level_log_skill_ = skill_id;
+  last_skill_level_log_ = now;
+  const game::character::SkillLevelBonus& bonus =
+      character_data_->skill_level_bonus();
+  const std::string_view source =
+      game::skill::SkillLevelSourceName(resolved.server.source);
+  if (resolved.sent > resolved.server.level &&
+      resolved.server.source != game::skill::SkillLevelSource::kUnported) {
+    util::LogWarn(
+        "[SkillLevel] {} skill {} sent {} server {} ({}, bonus {}, combat "
+        "orders {}), bounds use {}",
+        character_id_, skill_id, resolved.sent, resolved.server.level, source,
+        bonus.skill_level_bonus, bonus.combat_orders, resolved.level);
+  } else {
+    util::LogInfo(
+        "[SkillLevel] {} skill {} sent {} server {} ({}, bonus {}, combat "
+        "orders {}), bounds use {}",
+        character_id_, skill_id, resolved.sent, resolved.server.level, source,
+        bonus.skill_level_bonus, bonus.combat_orders, resolved.level);
+  }
+  return resolved;
 }
 
 namespace {
@@ -970,8 +1017,8 @@ void User::OnSkillUseRequest(const game::skill::SkillUseRequest& request,
   const auto refuse = [&](const std::string_view reason) {
     util::LogWarn("[User] {} skill {} level {} refused: {}", character_id_,
                   request.skill_id, request.level, reason);
-    socket_->SendPacket(
-        net::packets::wvs_context::StatChanged(stat, 0, ExclRequestAnswer()));
+    socket_->SendPacket(net::packets::wvs_context::StatChanged(
+        *character_data_, 0, ExclRequestAnswer()));
   };
   const wz::SkillEntry* skill = wz::SkillInfo::Get().GetSkill(request.skill_id);
   if (skill == nullptr) {
@@ -986,11 +1033,13 @@ void User::OnSkillUseRequest(const game::skill::SkillUseRequest& request,
     refuse("not alive in a field");
     return;
   }
-  const int32_t usable = UsableSkillLevel(*skill, util::NowUnixMillis());
-  if (request.level < 1 || request.level > usable) {
-    refuse(usable == 0 ? "not learned" : "above the learned level");
+  const game::skill::RequestSkillLevel resolved =
+      ResolveRequestSkillLevel(request.skill_id, request.level, now);
+  if (resolved.refused()) {
+    refuse(resolved.server.level == 0 ? "not learned" : "no usable level");
     return;
   }
+  const int32_t level = resolved.level;
   const bool summon_skill = game::summoned::IsSummonedSkill(request.skill_id);
   if (summon_skill) {
     if (const std::optional<std::string_view> reason =
@@ -999,12 +1048,12 @@ void User::OnSkillUseRequest(const game::skill::SkillUseRequest& request,
       return;
     }
   }
-  const wz::SkillLevelData data = skill->GetLevelData(request.level);
+  const wz::SkillLevelData data = skill->GetLevelData(level);
   const game::skill::SkillHandlerFunction handler =
       game::skill::FindSkillHandler(request.skill_id);
   const std::optional<game::skill::BuffPlan> buff =
       handler == nullptr && !summon_skill
-          ? game::skill::PlanGenericBuff(*skill, request.level, now)
+          ? game::skill::PlanGenericBuff(*skill, level, now)
           : std::nullopt;
   if (handler == nullptr && !buff && !summon_skill) {
     refuse("no generic effect and no skill handler");
@@ -1019,7 +1068,7 @@ void User::OnSkillUseRequest(const game::skill::SkillUseRequest& request,
     refuse("not enough MP or HP");
     return;
   }
-  if (!TakeSkillCooltime(*skill, request.level, now)) {
+  if (!TakeSkillCooltime(*skill, level, now)) {
     refuse("cooltime");
     return;
   }
@@ -1036,20 +1085,20 @@ void User::OnSkillUseRequest(const game::skill::SkillUseRequest& request,
     MarkDirty();
   }
   if (summon_skill) {
-    static_cast<void>(CreateSummoned(*skill, request.level, request));
+    static_cast<void>(CreateSummoned(*skill, level, request));
   }
   if (buff) {
     SetTemporaryStat(buff->entries());
   } else if (handler != nullptr) {
-    handler(*this, *skill, request.level, request);
+    handler(*this, *skill, level, request);
   }
-  socket_->SendPacket(
-      net::packets::wvs_context::StatChanged(stat, flags, ExclRequestAnswer()));
+  socket_->SendPacket(net::packets::wvs_context::StatChanged(
+      *character_data_, flags, ExclRequestAnswer()));
   RunStatChangedEvents(flags);
   if (request.affected_member_bits &&
       game::skill::IsPartyStatChangeSkill(request.skill_id) &&
       !game::skill::IsPartyReviveSkill(request.skill_id)) {
-    ApplyPartySkill(*skill, request.level, *request.affected_member_bits);
+    ApplyPartySkill(*skill, level, *request.affected_member_bits);
   }
 }
 
@@ -1243,6 +1292,41 @@ void User::ResetTemporaryStat(const int32_t reason) {
   ended.Fire(*this, game::skill::TemporaryStatEndReason::kCancelled);
 }
 
+void User::SetLarknessState(const game::stat::LarknessState& state) {
+  temporary_stats_.SetLarknessState(state);
+  socket_->SendPacket(net::packets::user::ChangeLarknessStack(state));
+}
+
+void User::SetMobZoneState(const uint32_t mob_id, const bool in) {
+  using game::stat::CharacterTemporaryStat;
+  if (!temporary_stats_.SetMobZoneStateMob(mob_id, in)) {
+    return;
+  }
+  if (temporary_stats_.mob_zone_state().empty()) {
+    const game::stat::CharacterTemporaryStatFlag flag =
+        temporary_stats_.ResetStat(CharacterTemporaryStat::kMobZoneState);
+    if (!flag.IsEmpty()) {
+      SendTemporaryStatReset(flag);
+    }
+    return;
+  }
+  if (temporary_stats_.IsSet(CharacterTemporaryStat::kMobZoneState)) {
+    // A changed set needs the whole list again, so resend the same entry
+    const game::stat::TemporaryStatEntry held =
+        *temporary_stats_.Get(CharacterTemporaryStat::kMobZoneState);
+    SetTemporaryStat(std::span(&held, 1));
+    return;
+  }
+  const std::chrono::milliseconds duration{
+      game::constants::kMobZoneStateDurationMs};
+  const game::stat::TemporaryStatEntry entry{
+      .stat = CharacterTemporaryStat::kMobZoneState,
+      .value = game::constants::kMobZoneStateOn,
+      .duration_ms = game::constants::kMobZoneStateDurationMs,
+      .expire = game::stat::TemporaryStatClock::now() + duration};
+  SetTemporaryStat(std::span(&entry, 1));
+}
+
 void User::UpdateTemporaryStats(
     const std::chrono::steady_clock::time_point now) {
   if (temporary_stats_.empty()) {
@@ -1415,17 +1499,23 @@ void User::RecalcStats(const game::stat::StatLayer from) {
     return;
   }
   const game::character::CharacterData& character = *character_data_;
-  if (from == game::stat::StatLayer::kPassiveSkill) {
-    passive_skill_data_.Update(character, temporary_stats_,
-                               {.guild_skills = {},
-                                .farm_potential_time = farm_potential_time_,
-                                .skill_values = &skill_values_});
-  }
   const int64_t now = util::NowUnixMillis();
   const game::stat::EquippedItems equipped =
       game::stat::GetRealEquip(character, now);
   const game::stat::EquippedSetItems sets =
       game::stat::CheckEquippedSetItem(equipped);
+  if (from == game::stat::StatLayer::kPassiveSkill) {
+    // UpdatePassiveSkillData 0x152C360 rebuilds the skill level bonus first
+    game::skill::BuildSkillLevelBonus(character, equipped, sets,
+                                      temporary_stats_,
+                                      skill_level_bonus_scratch_);
+    std::swap(character_data_->mutable_skill_level_bonus(),
+              skill_level_bonus_scratch_);
+    passive_skill_data_.Update(character, temporary_stats_,
+                               {.guild_skills = {},
+                                .farm_potential_time = farm_potential_time_,
+                                .skill_values = &skill_values_});
+  }
   const game::stat::ItemOptionContext options = MakeItemOptionContext(now);
   if (from <= game::stat::StatLayer::kBasic) {
     // ValidateStat 0x16A2CF0 hands BasicStat the SecondaryStat of the last pass
@@ -1455,13 +1545,20 @@ game::stat::ItemOptionContext User::MakeItemOptionContext(
 // CWvsContext::OnStatChanged 0x170D6F0 always reruns ValidateStat
 void User::SendStatChanged(const uint64_t flags) {
   uint64_t sent = flags;
-  if ((flags & kValidateStatFlags) != 0) {
+  // Inferred resend: OnStatChanged 0x17109C0 reloads card skills on kCharCard
+  if ((flags & (cs::kLev | cs::kJob)) != 0 &&
+      character_data_->IsInCharacterCardDeck()) {
+    sent |= cs::kCharCard;
+  }
+  if ((sent & cs::kCharCard) != 0) {
+    RecalcStats(game::stat::StatLayer::kPassiveSkill);
+    sent |= ClampHpMpToMax();
+  } else if ((flags & kValidateStatFlags) != 0) {
     RecalcStats(game::stat::StatLayer::kBasic);
     sent |= ClampHpMpToMax();
   }
   socket_->SendPacket(net::packets::wvs_context::StatChanged(
-      character_data_->character_stat(), sent,
-      net::packets::wvs_context::StatChangedExtra{}));
+      *character_data_, sent, net::packets::wvs_context::StatChangedExtra{}));
   RunStatChangedEvents(sent);
 }
 
@@ -1539,16 +1636,8 @@ constexpr auto kTransferChannelRequestInterval = std::chrono::milliseconds(500);
 
 }  // namespace
 
-bool IsNickItem(const int32_t item_id) {
-  return item_id / kItemCategoryDivisor == kNickItemCategory;
-}
-
 bool IsCustomizeEffectItem(const int32_t item_id) {
   return item_id / kItemCategoryDivisor == kCustomizeEffectItemCategory;
-}
-
-int32_t GetActiveNickItem(const CharacterData& character) {
-  return ParseQuestInt(character.GetQuest(kActiveNickItemQuestId));
 }
 
 int32_t GetDamageSkin(const CharacterData& character) {
@@ -1595,18 +1684,21 @@ ActiveLookChange User::SetActiveNickItem(
   if (Throttled(last_nick_item_change_, now)) {
     return ActiveLookChange::kThrottled;
   }
-  if (item_id != 0 && (!IsNickItem(item_id) ||
+  if (item_id != 0 && (!game::item::IsNickItem(item_id) ||
                        !HasNickItemAt(*character_data_, item_id, position))) {
     return ActiveLookChange::kRejected;
   }
   if (item_id != 0) {
     last_nick_item_change_ = now;
   }
-  if (GetActiveNickItem(*character_data_) == item_id) {
+  if (game::item::GetActiveNickItem(*character_data_) == item_id) {
     return ActiveLookChange::kUnchanged;
   }
-  character_data_->SetQuest(kActiveNickItemQuestId, std::to_string(item_id));
+  character_data_->SetQuest(game::item::kActiveNickItemQuestId,
+                            std::to_string(item_id));
   MarkDirty();
+  // SendActiveNickItemChange 0x16FFFC0 reruns UpdatePassiveSkillData
+  ValidateStat();
   return ActiveLookChange::kChanged;
 }
 
@@ -1753,7 +1845,7 @@ void User::OnPortableChairSitRequest(
   remote_state_.portable_chair_msg = request.message;
   remote_state_.chair_rand_effect = request.rand_effect;
   socket_->SendPacket(net::packets::wvs_context::StatChanged(
-      character_data_->character_stat(), 0, ExclRequestAnswer()));
+      *character_data_, 0, ExclRequestAnswer()));
   field_->user_pool().Broadcast(
       net::packets::user_pool::UserSetActivePortableChair(*this), this);
 }
@@ -2622,7 +2714,8 @@ game::combat::AttackReplayInput User::MakeAttackReplayInput(
       .skill_values = &skill_values_,
       .next_attack_critical = damage_replay_.next_attack_critical(),
       .field_type =
-          field_ == nullptr ? 0 : field_->field_template().field_type()};
+          field_ == nullptr ? 0 : field_->field_template().field_type(),
+      .star_force_class = GetStarForceClass()};
   return game::combat::MakeAttackReplayInput(
       session, *character_data_, basic_stat_, secondary_stat_,
       passive_skill_data_, temporary_stats_, skills, request, skill);
@@ -2633,14 +2726,58 @@ game::combat::MobHitInput User::MakeMobHitInput(
     const game::combat::CalcDamageSkillSource& skills) const {
   return game::combat::MakeMobHitInput(
       character_id_, *character_data_, basic_stat_, secondary_stat_,
-      passive_skill_data_, temporary_stats_, skills, &skill_values_, hit);
+      passive_skill_data_, temporary_stats_, skills, &skill_values_,
+      GetStarForceClass(), hit);
+}
+
+int32_t User::GetTotalChuc() const {
+  return game::stat::GetTotalChuc(*character_data_,
+                                  game::stat::kUserLocalLastChucPosition);
+}
+
+int32_t User::GetStarForceClass() const {
+  if (field_ == nullptr) {
+    return game::combat::CalcDamageAttack::kMaxStarForceClass;
+  }
+  return game::combat::GetStarForceClassByParam(
+      GetTotalChuc(), field_->field_template().barrier());
 }
 
 game::combat::HitReplay User::ReplayMobHit(
     const game::combat::HitRequest& hit,
     const std::chrono::steady_clock::time_point now) {
   const game::combat::CharacterDataSkillSource skills(*character_data_);
-  return mob_hit_replay_.Resolve(MakeMobHitInput(hit, skills), now);
+  const game::combat::HitReplay replay =
+      mob_hit_replay_.Resolve(MakeMobHitInput(hit, skills), now);
+  if (replay.verdict == game::combat::HitReplayVerdict::kMismatched) {
+    NotifyDamageMismatch(std::format("hit by mob {}", hit.template_id),
+                         hit.damage, replay.missed ? 0 : replay.expected, 0,
+                         now);
+  }
+  return replay;
+}
+
+void User::NotifyDamageMismatch(
+    const std::string_view what, const int32_t client, const int32_t server,
+    const uint32_t more, const std::chrono::steady_clock::time_point now) {
+  if (!server::kNotifyDamageMismatch) {
+    return;
+  }
+  if (damage_notice_.last.time_since_epoch().count() != 0 &&
+      now - damage_notice_.last <
+          game::constants::kDamageMismatchNoticeInterval) {
+    damage_notice_.suppressed += 1 + more;
+    return;
+  }
+  std::string text =
+      std::format("[Damage] {}: client {}, server {}", what, client, server);
+  if (damage_notice_.suppressed > 0) {
+    text += std::format(" (+{} more)", damage_notice_.suppressed);
+  }
+  damage_notice_.last = now;
+  damage_notice_.suppressed = more;
+  socket_->SendPacket(net::packets::user::UserChatMsg(
+      net::packets::user::ChatLogType::kSystem, text));
 }
 
 void User::OnAttack(const game::combat::AttackRequest& request,
@@ -2666,19 +2803,21 @@ void User::OnAttack(const game::combat::AttackRequest& request,
   int32_t mp_cost = 0;
   wz::SkillLevelData skill;
   const wz::SkillEntry* entry = nullptr;
+  int32_t skill_level = 0;
   if (request.skill_id != 0) {
-    const game::character::SkillRecord* record =
-        character_data_->GetSkillRecord(request.skill_id);
+    const game::skill::RequestSkillLevel resolved =
+        ResolveRequestSkillLevel(request.skill_id, request.skill_level, now);
     entry = wz::SkillInfo::Get().GetSkill(request.skill_id);
-    if (record == nullptr || entry == nullptr || request.skill_level == 0 ||
-        std::cmp_greater(request.skill_level, record->level)) {
+    if (resolved.refused() || entry == nullptr) {
       util::LogWarn(
           "[User] {} attack with skill {} level {} refused: not "
-          "learned (level {})",
+          "learned (level {}, {})",
           character_id_, request.skill_id, request.skill_level,
-          record == nullptr ? 0 : record->level);
+          resolved.server.level,
+          game::skill::SkillLevelSourceName(resolved.server.source));
       return;
     }
+    skill_level = resolved.level;
     if (wz::SkillInfo::Get().IsFinalAttackSkill(request.skill_id)) {
       const bool permitted =
           final_attack_permit_ &&
@@ -2691,9 +2830,11 @@ void User::OnAttack(const game::combat::AttackRequest& request,
         return;
       }
     }
-    skill = entry->GetLevelData(request.skill_level);
+    skill = entry->GetLevelData(skill_level);
     max_targets = std::max<size_t>(1, static_cast<size_t>(skill.mob_count()));
-    max_hits = std::max<size_t>(1, static_cast<size_t>(skill.attack_count()));
+    max_hits = game::combat::GetMaxAttackHits(
+        request.skill_id, skill, character_data_->character_stat().job,
+        temporary_stats_);
     mp_cost = skill.mp_con();
   }
   if (request.target_count > max_targets || request.hit_count > max_hits) {
@@ -2730,7 +2871,7 @@ void User::OnAttack(const game::combat::AttackRequest& request,
     return;
   }
   if (entry != nullptr && !keydown &&
-      !TakeSkillCooltime(*entry, request.skill_level, now)) {
+      !TakeSkillCooltime(*entry, skill_level, now)) {
     util::LogWarn("[User] {} attack with skill {} refused: cooltime",
                   character_id_, request.skill_id);
     return;
@@ -2790,8 +2931,8 @@ void User::OnFinalAttackRequest(
   }
   const std::expected<game::skill::FinalAttackGrant,
                       game::skill::FinalAttackError>
-      grant = game::skill::PlanFinalAttack(*character_data_, request,
-                                           source->hit, *rng);
+      grant = game::skill::PlanFinalAttack(
+          *character_data_, request, source->hit, util::NowUnixMillis(), *rng);
   if (!grant) {
     const game::skill::FinalAttackError error = grant.error();
     if (error == game::skill::FinalAttackError::kNoProc ||
@@ -2909,32 +3050,33 @@ void User::OnSkillPrepareRequest(
       dead()) {
     return;
   }
-  const game::character::SkillRecord* record =
-      character_data_->GetSkillRecord(request.skill_id);
+  const game::skill::RequestSkillLevel resolved =
+      ResolveRequestSkillLevel(request.skill_id, request.skill_level, now);
   const wz::SkillEntry* entry = wz::SkillInfo::Get().GetSkill(request.skill_id);
-  if (record == nullptr || entry == nullptr || request.skill_level == 0 ||
-      std::cmp_greater(request.skill_level, record->level)) {
+  if (resolved.refused() || entry == nullptr) {
     util::LogWarn("[User] {} keydown {} level {} refused: not learned",
                   character_id_, request.skill_id, request.skill_level);
     return;
   }
-  const int32_t mp_cost = entry->GetLevelData(request.skill_level).mp_con();
+  const int32_t skill_level = resolved.level;
+  const int32_t mp_cost = entry->GetLevelData(skill_level).mp_con();
   if (mp_cost > character_data_->character_stat().mp) {
     util::LogWarn("[User] {} keydown {} refused: {} MP, needs {}",
                   character_id_, request.skill_id,
                   character_data_->character_stat().mp, mp_cost);
     return;
   }
-  if (!TakeSkillCooltime(*entry, request.skill_level, now)) {
+  if (!TakeSkillCooltime(*entry, skill_level, now)) {
     util::LogWarn("[User] {} keydown {} refused: cooltime", character_id_,
                   request.skill_id);
     return;
   }
-  keydown_hold_ = game::combat::KeydownHold{.skill_id = request.skill_id,
-                                            .skill_level = request.skill_level,
-                                            .started = now,
-                                            .last_request = now,
-                                            .attacks = 0};
+  keydown_hold_ =
+      game::combat::KeydownHold{.skill_id = request.skill_id,
+                                .skill_level = util::ClampToUint8(skill_level),
+                                .started = now,
+                                .last_request = now,
+                                .attacks = 0};
   std::ignore = TakeRemoteRelay(now, true);
   field_->user_pool().Broadcast(
       net::packets::user_remote::UserSkillPrepare(character_id_, request),

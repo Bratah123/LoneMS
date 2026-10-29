@@ -21,6 +21,7 @@
 #include "game/item/item_slot.h"
 #include "game/skill/skill_event.h"
 #include "game/skill/skill_id.h"
+#include "game/skill/skill_level.h"
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/secondary_stat.h"
 #include "game/stat/stat_bonus.h"
@@ -215,6 +216,7 @@ void AddPassive(PassiveSkillData& psd, const wz::SkillEntry& entry,
     }
     psd.emc_dam_r += data.mob_count_dam_r();
     psd.dam_absorb_shield_r += data.dam_absorb_shield_r();
+    psd.target_plus += data.target_plus();
   }
   psd.nbdam_r += count * data.nbd_r();
   psd.tower_dam_r += count * data.td_r();
@@ -307,31 +309,18 @@ int32_t TraitHpMp(const int32_t trait_level) {
 
 wz::SkillLevelData LearnedLevelData(const CharacterData& character,
                                     const SkillId skill_id) {
-  const wz::SkillEntry* entry = nullptr;
-  const int32_t level =
-      GetSkillLevel(character, skill::SkillIdValue(skill_id), &entry);
-  if (entry == nullptr || level <= 0) {
+  const skill::SkillLevel level =
+      skill::GetSkillLevel(character, skill::SkillIdValue(skill_id));
+  if (level.entry == nullptr || level.level <= 0) {
     return {};
   }
-  return entry->GetLevelData(level);
+  return level.entry->GetLevelData(level.level);
 }
 
 // 0x5B15E0, named is_kinesis_job in the IDB, tests for Kanna in v162.4
 bool IsKannaJob(const int32_t job) {
   return character::IsJobBranch(job, character::Job::kKanna) ||
          job == character::JobId(character::Job::kKannaJr);
-}
-
-// CSkillInfo::GetSkillLevel 0xCDA730: maxLevel, plus nCombatOrders if flagged
-int32_t CapSkillLevel(const CharacterData& character,
-                      const wz::SkillEntry& skill, const int32_t level) {
-  int32_t max_level = skill.max_level();
-  if (skill.combat_orders()) {
-    max_level += character.ex().combat_orders;
-  }
-  max_level = std::min(max_level, skill.level_count());
-  return std::max(std::min(level + character.ex().skill_level_bonus, max_level),
-                  0);
 }
 
 bool IsPetWearPart(const int16_t part) {
@@ -758,26 +747,6 @@ EquippedSetItems CheckEquippedSetItem(const EquippedItems& equipped) {
   return out;
 }
 
-int32_t GetSkillLevel(const CharacterData& character, const int32_t skill_id,
-                      const wz::SkillEntry** entry) {
-  *entry = nullptr;
-  for (const character::SkillRecord& record : character.skill_records()) {
-    if (record.skill_id != skill_id) {
-      continue;
-    }
-    if (record.level <= 0) {
-      return 0;
-    }
-    const wz::SkillEntry* skill = wz::SkillInfo::Get().GetSkill(skill_id);
-    if (skill == nullptr) {
-      return 0;
-    }
-    *entry = skill;
-    return CapSkillLevel(character, *skill, record.level);
-  }
-  return 0;
-}
-
 wz::SkillLevelData LearnedSkill::data() const {
   if (entry == nullptr) {
     return {};
@@ -788,12 +757,8 @@ wz::SkillLevelData LearnedSkill::data() const {
 
 LearnedSkill GetLearnedSkill(const CharacterData& character,
                              const int32_t skill_id) {
-  LearnedSkill learned;
-  learned.level = GetSkillLevel(character, skill_id, &learned.entry);
-  if (learned.entry == nullptr) {
-    learned.entry = wz::SkillInfo::Get().GetSkill(skill_id);
-  }
-  return learned;
+  const skill::SkillLevel level = skill::GetSkillLevel(character, skill_id);
+  return LearnedSkill{.level = level.level, .entry = level.entry};
 }
 
 bool IsDSlayerJobBorn(const int32_t job) {
@@ -805,6 +770,8 @@ namespace {
 // UpdatePassiveSkillData 0x152C360 passes count -1 for every skill but two,
 // which SetPassiveSkillData 0x151D500 reads as 1
 constexpr int32_t kSinglePassiveCount = 1;
+// UpdatePassiveSkillData 0x152C360 applies a nick item's skill at level 1
+constexpr int32_t kNickItemSkillLevel = 1;
 // UpdatePassiveSkillData 0x152C360 applies only these guild skills
 constexpr auto kGuildPassiveSkillRanges = std::to_array<std::array<SkillId, 2>>(
     {{SkillId::kGuildPointAccrual, SkillId::kGuildFearless},
@@ -995,6 +962,37 @@ void ApplyGuildSkills(PassiveSkillData& psd,
   }
 }
 
+void ApplySkillRecord(PassiveSkillData& psd, const CharacterData& character,
+                      const TemporaryStats& temporary,
+                      const PassiveSkillContext& context,
+                      const wz::SkillInfo& skills, const bool zero,
+                      const bool beta, const int32_t skill_id) {
+  if (zero && !IsMatchSkill(beta, skill_id)) {
+    return;
+  }
+  const wz::SkillEntry* entry = skills.GetSkill(skill_id);
+  if (entry == nullptr || !entry->passive()) {
+    return;
+  }
+  const int32_t level = skill::GetSkillLevel(character, skill_id).level;
+  if (skill_id == skill::SkillIdValue(kRideOnlyPassiveSkill)) {
+    return;
+  }
+  if (skill_id == skill::SkillIdValue(kShieldPassiveSkill) &&
+      !HasShieldForMastery(character)) {
+    return;
+  }
+  if (const skill::PassiveSkillGate gate =
+          skill::FindPassiveSkillGate(skill_id);
+      gate != nullptr && !gate(context.skill_values)) {
+    return;
+  }
+  if (const std::optional<int32_t> count =
+          RecordPassiveCount(skill_id, level, temporary)) {
+    ApplyPassive(psd, *entry, level, *count);
+  }
+}
+
 void ApplySkillRecords(PassiveSkillData& psd, const CharacterData& character,
                        const TemporaryStats& temporary,
                        const PassiveSkillContext& context) {
@@ -1003,32 +1001,11 @@ void ApplySkillRecords(PassiveSkillData& psd, const CharacterData& character,
   // GetPassiveSkillData 0x1492C30: a Zero in beta form reads the beta data
   const bool beta = zero && character.zero_info().is_beta;
   const wz::SkillInfo& skills = wz::SkillInfo::Get();
-  for (const character::SkillRecord& record : character.skill_records()) {
-    const int32_t skill_id = record.skill_id;
-    if (zero && !IsMatchSkill(beta, skill_id)) {
-      continue;
-    }
-    const wz::SkillEntry* entry = skills.GetSkill(skill_id);
-    if (entry == nullptr || !entry->passive()) {
-      continue;
-    }
-    const int32_t level =
-        record.level > 0 ? CapSkillLevel(character, *entry, record.level) : 0;
-    if (skill_id == skill::SkillIdValue(kRideOnlyPassiveSkill)) {
-      continue;
-    }
-    if (skill_id == skill::SkillIdValue(kShieldPassiveSkill) &&
-        !HasShieldForMastery(character)) {
-      continue;
-    }
-    if (const skill::PassiveSkillGate gate =
-            skill::FindPassiveSkillGate(skill_id);
-        gate != nullptr && !gate(context.skill_values)) {
-      continue;
-    }
-    if (const std::optional<int32_t> count =
-            RecordPassiveCount(skill_id, level, temporary)) {
-      ApplyPassive(psd, *entry, level, *count);
+  for (const std::span<const character::SkillRecord> records :
+       {character.skill_records(), character.account_skill_records()}) {
+    for (const character::SkillRecord& record : records) {
+      ApplySkillRecord(psd, character, temporary, context, skills, zero, beta,
+                       record.skill_id);
     }
   }
 }
@@ -1043,12 +1020,25 @@ void ApplyGrowthSkills(PassiveSkillData& psd, const CharacterData& character) {
     if (digit != 0 && digit != kGrowthSkillLastDigit) {
       continue;
     }
-    const wz::SkillEntry* entry = nullptr;
-    const int32_t level = GetSkillLevel(character, skill_id, &entry);
-    if (entry != nullptr) {
-      ApplyPassive(psd, *entry, level, kSinglePassiveCount);
+    const skill::SkillLevel level = skill::GetSkillLevel(character, skill_id);
+    if (level.entry != nullptr) {
+      ApplyPassive(psd, *level.entry, level.level, kSinglePassiveCount);
     }
   }
+}
+
+// UpdatePassiveSkillData 0x152C360: the active nick's nickSkill at level 1
+void ApplyNickItemSkill(PassiveSkillData& psd, const CharacterData& character) {
+  const int32_t nick_item = item::GetActiveNickItem(character);
+  if (!item::IsNickItem(nick_item)) {
+    return;
+  }
+  const wz::ItemTemplate* nick = wz::ItemInfo::Get().GetItem(nick_item);
+  if (nick == nullptr || nick->nick_skill() <= 0) {
+    return;
+  }
+  ApplySkillAtLevel(psd, ApplySkill{.skill_id = nick->nick_skill(),
+                                    .level = kNickItemSkillLevel});
 }
 
 // Inner abilities apply whatever their psd flag, capped at maxLevel only
@@ -1076,11 +1066,11 @@ void PassiveSkillData::Update(const CharacterData& character,
   *this = {};
   ApplyGuildSkills(*this, context.guild_skills);
   ApplySkillRecords(*this, character, temporary, context);
+  ApplyNickItemSkill(*this, character);
   ApplyGrowthSkills(*this, character);
   ApplyInnerAbilities(*this, character);
   for (const ApplySkill& skill :
-       GetCharacterCardApplySkills(character.character_stat().character_card)
-           .view()) {
+       GetCharacterCardApplySkills(character.MakeCharacterCard()).view()) {
     ApplySkillAtLevel(*this, skill);
   }
   for (const ApplySkill& skill :
@@ -1131,12 +1121,17 @@ int32_t BasicStat::GetHpUpByWill() const { return TraitHpMp(will); }
 int32_t BasicStat::GetMpUpBySense() const { return TraitHpMp(sense); }
 
 int32_t BasicStat::GetTotalChuc(const CharacterData& character) {
+  return stat::GetTotalChuc(character, kLastChucPosition);
+}
+
+int32_t GetTotalChuc(const CharacterData& character,
+                     const int16_t last_position) {
   const inventory::Inventory& equips =
       character.inventory(inventory::InventoryType::kEquip);
   const bool zero = character::IsZeroJob(character.character_stat().job);
   const int16_t shield = static_cast<int16_t>(BodyPart::kShield);
   int32_t total = 0;
-  for (int16_t position = 0; position >= kLastChucPosition; --position) {
+  for (int16_t position = 0; position >= last_position; --position) {
     if (zero && position == -shield) {
       continue;
     }
@@ -1161,10 +1156,8 @@ int32_t BasicStat::GetHpUpByStarForce(const CharacterData& character) const {
   if (!std::ranges::contains(kStarForceHpJobs, job, character::JobId)) {
     return 0;
   }
-  const wz::SkillEntry* entry = nullptr;
-  if (GetSkillLevel(character, skill::SkillIdValue(kStarForceHpSkill),
-                    &entry) == 0 ||
-      entry == nullptr) {
+  if (skill::GetSkillLevel(character, skill::SkillIdValue(kStarForceHpSkill))
+          .level == 0) {
     return 0;
   }
   const int32_t total = GetTotalChuc(character);
@@ -1256,6 +1249,25 @@ struct StatToHpMpInput {
   int32_t flat = 0;
 };
 
+bool HasItemAddition(const EquippedItems& equipped) {
+  const auto has = [](const EquippedItem& item) {
+    return item.item != nullptr &&
+           wz::ItemInfo::Get().HasDamageAddition(item.item->item_id());
+  };
+  return std::ranges::any_of(equipped.view(), has) ||
+         std::ranges::any_of(equipped.left_out(), has);
+}
+
+bool HasSetItemMobDamage(const EquippedSetItems& sets) {
+  return std::ranges::any_of(sets.view(), [](const EquippedSetItem& set) {
+    return set.info != nullptr &&
+           std::ranges::any_of(
+               set.info->effects, [&set](const wz::SetItemEffect& effect) {
+                 return effect.option_to_mob && effect.count <= set.count;
+               });
+  });
+}
+
 // The same two functions. previous counts twice, as in the client
 int32_t StatToHpMpTotal(const StatToHpMpInput& in) {
   const int32_t sum =
@@ -1266,6 +1278,19 @@ int32_t StatToHpMpTotal(const StatToHpMpInput& in) {
 
 }  // namespace
 
+int32_t GetTotalAccuracyForStatToDamage(
+    const SecondaryStat& secondary, const CharacterData& character,
+    const TemporaryStats& temporary, const int32_t acc_r, const int32_t acc_x,
+    const int32_t base_pacc, const int32_t base_macc) {
+  return StatToHpMpTotal({.base = std::max(base_pacc, base_macc),
+                          .previous = secondary.acc(),
+                          .inc = secondary.GetIncAcc(character, temporary),
+                          .indie = temporary.GetValue(CTS::kIndieACC),
+                          .bless = GetBlessAcc(temporary),
+                          .rate = acc_r + secondary.item_acc_r(),
+                          .flat = acc_x});
+}
+
 void BasicStat::SetFrom(const CharacterData& character,
                         const EquippedItems& equipped,
                         const EquippedSetItems& sets, const ForcedStat& forced,
@@ -1275,6 +1300,8 @@ void BasicStat::SetFrom(const CharacterData& character,
                         const ItemOptionContext& options) {
   const CharacterStat& stat = character.character_stat();
   gender = stat.gender;
+  item_addition = HasItemAddition(equipped);
+  set_item_mob_damage = HasSetItemMobDamage(sets);
   level = stat.level;
   job = stat.job;
   str = stat.str;
@@ -1438,11 +1465,10 @@ void BasicStat::SetFrom(const CharacterData& character,
   if (spirit_link > 0 &&
       spirit_link_skill != skill::SkillIdValue(kSpiritLinkExcludedReason) &&
       (spirit_link & kSpiritLinkMaxHpMpFlag) != 0) {
-    const wz::SkillEntry* entry = nullptr;
-    const int32_t skill_level =
-        GetSkillLevel(character, spirit_link_skill, &entry);
-    if (entry != nullptr) {
-      spirit_link_rate = entry->GetLevelData(skill_level).x();
+    const skill::SkillLevel level =
+        skill::GetSkillLevel(character, spirit_link_skill);
+    if (level.entry != nullptr) {
+      spirit_link_rate = level.entry->GetLevelData(level.level).x();
     }
   }
 

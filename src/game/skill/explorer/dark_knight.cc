@@ -19,6 +19,7 @@
 #include "game/skill/skill_event.h"
 #include "game/skill/skill_handler.h"
 #include "game/skill/skill_id.h"
+#include "game/skill/skill_level.h"
 #include "game/stat/basic_stat.h"
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
@@ -60,13 +61,12 @@ struct LearnedSkill {
 
 std::optional<LearnedSkill> FindLearned(const user::User& user,
                                         const SkillId id) {
-  const wz::SkillEntry* skill = nullptr;
-  const int32_t level =
-      stat::GetSkillLevel(user.character_data(), SkillIdValue(id), &skill);
-  if (level <= 0 || skill == nullptr) {
+  const SkillLevel level =
+      GetSkillLevel(user.character_data(), SkillIdValue(id));
+  if (level.level <= 0 || level.entry == nullptr) {
     return std::nullopt;
   }
-  return LearnedSkill{.skill = skill, .level = level};
+  return LearnedSkill{.skill = level.entry, .level = level.level};
 }
 
 bool HoldsReason(const user::User& user, const SkillId id) {

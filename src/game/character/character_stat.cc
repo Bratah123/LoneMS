@@ -79,7 +79,8 @@ void CharacterCard::Decode(net::InPacket& packet) {
 }
 
 // ftAlbaStartTime and stAccount_LastLogout are read high dword first
-void CharacterStat::Encode(net::OutPacket& packet) const {
+void CharacterStat::Encode(net::OutPacket& packet,
+                           const CharacterCard& card) const {
   packet.Encode4(character_id);
   packet.EncodeFixedStr(character_name, kCharacterNameLength);
   packet.Encode1(gender);
@@ -138,14 +139,14 @@ void CharacterStat::Encode(net::OutPacket& packet) const {
   packet.Encode4(static_cast<uint32_t>(alba_start));
   packet.Encode4(static_cast<uint32_t>(alba_duration));
   packet.Encode1(alba_special_reward ? 1 : 0);
-  character_card.Encode(packet);
+  card.Encode(packet);
   const auto last_logout =
       static_cast<uint64_t>(util::ToFileTime(account_last_logout));
   packet.Encode4(static_cast<uint32_t>(last_logout >> 32U));
   packet.Encode4(static_cast<uint32_t>(last_logout));
 }
 
-void CharacterStat::Decode(net::InPacket& packet) {
+void CharacterStat::Decode(net::InPacket& packet, CharacterCard& card) {
   character_id = packet.Decode4();
   character_name = std::string(packet.DecodeFixedStr(kCharacterNameLength));
   gender = packet.Decode1();
@@ -205,7 +206,7 @@ void CharacterStat::Decode(net::InPacket& packet) {
       util::FromFileTime(static_cast<int64_t>((alba_high << 32U) | alba_low));
   alba_duration = static_cast<int32_t>(packet.Decode4());
   alba_special_reward = packet.Decode1() != 0;
-  character_card.Decode(packet);
+  card.Decode(packet);
   const uint64_t logout_high = packet.Decode4();
   const uint64_t logout_low = packet.Decode4();
   account_last_logout = util::FromFileTime(
@@ -213,7 +214,8 @@ void CharacterStat::Decode(net::InPacket& packet) {
 }
 
 void CharacterStat::EncodeChangeStat(net::OutPacket& packet,
-                                     const uint64_t flags) const {
+                                     const uint64_t flags,
+                                     const CharacterCard& card) const {
   packet.Encode8(flags);
   if ((flags & cs::kSkin) != 0) {
     packet.Encode1(skin);
@@ -308,7 +310,7 @@ void CharacterStat::EncodeChangeStat(net::OutPacket& packet,
     packet.Encode1(alba_special_reward ? 1 : 0);
   }
   if ((flags & cs::kCharCard) != 0) {
-    character_card.Encode(packet);
+    card.Encode(packet);
   }
   if ((flags & cs::kPvp) != 0) {
     packet.Encode4(static_cast<uint32_t>(pvp_exp));

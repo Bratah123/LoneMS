@@ -169,6 +169,14 @@ MobInfo LoadMobInfo(const WzPackage& package) {
   return info;
 }
 
+MobZoneInfo LoadMobZoneInfo(const WzPackage& package) {
+  const auto start = std::chrono::steady_clock::now();
+  MobZoneInfo info = MobZoneInfo::Load(package);
+  util::LogInfo("[Wz] MobZoneInfo: {} zone mobs in {:.0f} ms.",
+                info.entries().size(), util::MillisSince(start));
+  return info;
+}
+
 NpcInfo LoadNpcInfo(const WzPackage& package) {
   const auto start = std::chrono::steady_clock::now();
   NpcInfo info = NpcInfo::Load(package);
@@ -241,6 +249,7 @@ GameData::GameData(const WzConfig& config)
       skill_info_(LoadSkillInfo(RequirePackage(packages_, "Skill.wz"))),
       field_info_(LoadFieldInfo(RequirePackage(packages_, "Map.wz"))),
       mob_info_(LoadMobInfo(RequirePackage(packages_, "Mob.wz"))),
+      mob_zone_info_(LoadMobZoneInfo(RequirePackage(packages_, "Etc.wz"))),
       item_info_(LoadItemInfo(RequirePackage(packages_, "Item.wz"),
                               RequirePackage(packages_, "Character.wz"),
                               RequirePackage(packages_, "Etc.wz"))),

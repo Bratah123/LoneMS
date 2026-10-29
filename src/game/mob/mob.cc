@@ -6,8 +6,13 @@
 #include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <memory>
 #include <span>
+#include <utility>
 
+#include "game/constants/mob_skill_constants.h"
+#include "game/mob/mob_behavior.h"
+#include "game/mob/mob_skill.h"
 #include "net/packet.h"
 #include "util/log.h"
 #include "util/numeric.h"
@@ -52,11 +57,91 @@ Mob::Mob(const wz::MobTemplate& mob_template, const MobSpawn& spawn,
       hp_(max_hp()),
       mp_(mob_template.max_mp()) {}
 
+Mob::~Mob() = default;
+Mob::Mob(Mob&& other) noexcept = default;
+Mob& Mob::operator=(Mob&& other) noexcept = default;
+
 int32_t Mob::template_id() const { return template_->template_id(); }
 
 void Mob::SetController(const uint32_t character_id) {
   controller_ = character_id;
   ++ctrl_sn_;
+  skill_state_.ClearPending();
+}
+
+void Mob::set_behavior(std::unique_ptr<MobBehavior> behavior) {
+  behavior_ = std::move(behavior);
+}
+
+MobStatClock::time_point Mob::next_deadline() const {
+  MobStatClock::time_point deadline =
+      std::min(next_mp_regen_, skill_state_.pending_deadline());
+  for (const MobTemporaryStatEntry& entry : temporary_stats()) {
+    deadline = std::min(deadline, entry.expire);
+  }
+  if (behavior_ != nullptr) {
+    deadline = std::min(deadline, behavior_->wake_at());
+  }
+  return deadline;
+}
+
+int64_t Mob::Heal(const int64_t amount) {
+  if (dead_ || amount <= 0) {
+    return 0;
+  }
+  const int64_t healed = std::min(amount, max_hp() - hp_);
+  hp_ += std::max<int64_t>(healed, 0);
+  return std::max<int64_t>(healed, 0);
+}
+
+bool Mob::UseMp(const int32_t amount, const MobStatClock::time_point now) {
+  if (amount < 0 || amount > mp_) {
+    return false;
+  }
+  DrainMp(amount, now);
+  return true;
+}
+
+void Mob::DrainMp(const int32_t amount, const MobStatClock::time_point now) {
+  if (amount <= 0) {
+    return;
+  }
+  mp_ = std::max(mp_ - amount, 0);
+  if (mp_ < template_->max_mp() && template_->mp_recovery() > 0 &&
+      next_mp_regen_ == MobStatClock::time_point::max()) {
+    next_mp_regen_ = now + constants::kMobMpRecoveryInterval;
+  }
+}
+
+bool Mob::RegenMp(const MobStatClock::time_point now) {
+  if (now < next_mp_regen_) {
+    return false;
+  }
+  const int32_t before = mp_;
+  mp_ = std::min(mp_ + template_->mp_recovery(), template_->max_mp());
+  next_mp_regen_ = mp_ < template_->max_mp() && template_->mp_recovery() > 0
+                       ? now + constants::kMobMpRecoveryInterval
+                       : MobStatClock::time_point::max();
+  return mp_ != before;
+}
+
+MobStatFlags Mob::ResetTemporaryStat(const MobStatFlags& flags) {
+  MobStatFlags reset;
+  size_t kept = 0;
+  for (size_t index = 0; index < temporary_stat_count_; ++index) {
+    const MobTemporaryStatEntry& entry = temporary_stats_[index];
+    if (flags.Test(entry.stat)) {
+      temporary_flags_.Reset(entry.stat);
+      reset.Set(entry.stat);
+    } else {
+      temporary_stats_[kept++] = entry;
+    }
+  }
+  temporary_stat_count_ = kept;
+  if (!reset.IsEmpty()) {
+    ++calc_damage_stat_index_;
+  }
+  return reset;
 }
 
 int64_t Mob::max_hp() const {
@@ -66,6 +151,16 @@ int64_t Mob::max_hp() const {
 
 int32_t Mob::client_max_hp() const {
   return util::ClampToInt32(template_->max_hp());
+}
+
+int32_t Mob::client_hp() const {
+  // CMob::Init takes hp * 100 / GetMaxHP as the bar, so scale to that max
+  const int64_t scaled =
+      max_hp() > 0
+          ? static_cast<int64_t>(static_cast<double>(hp_) * client_max_hp() /
+                                 static_cast<double>(max_hp()))
+          : 0;
+  return util::ClampToInt32(scaled);
 }
 
 uint8_t Mob::hp_percent() const {
@@ -218,6 +313,38 @@ MobStatFlags Mob::ResetExpiredTemporaryStats(
   return reset;
 }
 
+void Mob::SetElite(const int32_t grade, const std::span<const int32_t> skills,
+                   const EliteType type) {
+  elite_grade_ = std::max(grade, kNotElite);
+  elite_skills_.assign(skills.begin(), skills.end());
+  elite_type_ = type;
+}
+
+bool Mob::IsBossMob() const {
+  return IsBossTemplate(*template_) || elite_type_ > EliteType::kNone;
+}
+
+bool IsBossTemplate(const wz::MobTemplate& mob_template) {
+  return mob_template.boss() != 0 ||
+         mob_template.template_id() == kForcedBossMobId;
+}
+
+bool IsInMobZone(const Mob& mob, const int32_t x, const int32_t y) {
+  const int32_t zone = mob.current_zone_data_type();
+  const std::span<const wz::MobZoneRect> zones =
+      mob.mob_template().mob_zones();
+  if (zone <= 0 || static_cast<size_t>(zone) > zones.size()) {
+    return false;
+  }
+  const wz::MobZoneRect& rect = zones[static_cast<size_t>(zone) - 1];
+  const int32_t left = rect.lt_x + mob.x();
+  const int32_t top = rect.lt_y + mob.y();
+  const int32_t right = rect.rb_x + mob.x();
+  const int32_t bottom = rect.rb_y + mob.y();
+  return left < right && top < bottom && x >= left && x < right && y >= top &&
+         y < bottom;
+}
+
 void Mob::EncodeInitData(net::OutPacket& packet,
                          const MobAppearType appear) const {
   packet.Encode2(static_cast<uint16_t>(x_));
@@ -233,13 +360,7 @@ void Mob::EncodeInitData(net::OutPacket& packet,
     packet.Encode4(static_cast<uint32_t>(appear_option_));
   }
   packet.Encode1(carnival_team_);
-  // CMob::Init takes hp * 100 / GetMaxHP as the bar, so scale to that max
-  const int64_t client_hp =
-      max_hp() > 0
-          ? static_cast<int64_t>(static_cast<double>(hp_) * client_max_hp() /
-                                 static_cast<double>(max_hp()))
-          : 0;
-  packet.Encode4(static_cast<uint32_t>(util::ClampToInt32(client_hp)));
+  packet.Encode4(static_cast<uint32_t>(client_hp()));
   packet.Encode4(static_cast<uint32_t>(effect_item_id_));
   if (const wz::WzProperty patrol = template_->info()["patrol"]) {
     const int32_t range = patrol.GetInt("range", 0);
@@ -262,6 +383,13 @@ void Mob::EncodeInitData(net::OutPacket& packet,
     packet.Encode4(static_cast<uint32_t>(remaining));
   }
   packet.Encode4(static_cast<uint32_t>(elite_grade_));
+  if (elite_grade_ != kNotElite) {
+    packet.Encode4(static_cast<uint32_t>(elite_skills_.size()));
+    for (const int32_t skill : elite_skills_) {
+      packet.Encode4(static_cast<uint32_t>(skill));
+    }
+    packet.Encode4(static_cast<uint32_t>(elite_type_));
+  }
   packet.Encode1(has_shooting_mob_stat_ ? 1 : 0);
   packet.Encode4(static_cast<uint32_t>(unknown_team_1804_));
 }

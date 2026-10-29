@@ -72,7 +72,6 @@ namespace lonems::wz {
   F(only_hitted_by_common_attack, "onlyHittedByCommonAttack") \
   F(not_attack, "notAttack")                                  \
   F(not_chase, "notChase")                                    \
-  F(mob_job_category, "mobJobCategory")                       \
   F(upper_most_layer, "upperMostLayer")                       \
   F(ignore_move_impact, "ignoreMoveImpact")                   \
   F(ignore_movable, "ignoreMovable")                          \
@@ -235,7 +234,18 @@ struct MobBanMap {
   std::string_view portal;
 };
 
+// One Mob.wz info/mobZone/<n> rect, which sub_AA7DE0 offsets by the mob
+struct MobZoneRect {
+  int32_t lt_x = 0;
+  int32_t lt_y = 0;
+  int32_t rb_x = 0;
+  int32_t rb_y = 0;
+};
+
 #undef LONEMS_MOB_DECLARE_INT
+
+// CMobTemplate::RegisterMob 0xB07C67 default when info/mobJobCategory is absent
+inline constexpr int32_t kNoMobJobCategory = -1;
 
 class MobTemplate {
  public:
@@ -290,6 +300,20 @@ class MobTemplate {
     return self_destruction_remove_after_;
   }
 
+  // CMobTemplate +804, the soul dungeon job category
+  [[nodiscard]] int32_t mob_job_category() const { return mob_job_category_; }
+
+  // sub_AF9210: the template has an info/mobZone
+  [[nodiscard]] bool has_mob_zone() const { return has_mob_zone_; }
+  // sub_AFA7E0: zone n is info/mobZone/<n>, so mob_zones()[n - 1]
+  [[nodiscard]] std::span<const MobZoneRect> mob_zones() const {
+    return mob_zones_;
+  }
+  // info/damageModification, the job rules sub_580BC0 reads
+  [[nodiscard]] bool has_damage_modification() const {
+    return has_damage_modification_;
+  }
+
   // The mob's own image, for keys not typed above (animations, buff, ...)
   [[nodiscard]] WzProperty property() const { return property_; }
   [[nodiscard]] WzProperty info() const { return property_["info"]; }
@@ -298,6 +322,7 @@ class MobTemplate {
   friend class MobInfo;
 
   int32_t template_id_ = 0;
+  int32_t mob_job_category_ = kNoMobJobCategory;
 #define LONEMS_MOB_MEMBER(accessor, key) int32_t accessor##_ = 0;
   LONEMS_MOB_INFO_INTS(LONEMS_MOB_MEMBER)
 #undef LONEMS_MOB_MEMBER
@@ -315,6 +340,8 @@ class MobTemplate {
   int32_t ban_msg_type_ = 0;
   std::string_view ban_msg_;
   bool has_self_destruction_ = false;
+  bool has_mob_zone_ = false;
+  bool has_damage_modification_ = false;
   int32_t self_destruction_action_ = 0;
   int32_t self_destruction_hp_ = 0;
   int32_t self_destruction_remove_after_ = 0;
@@ -326,6 +353,7 @@ class MobTemplate {
   std::span<const int32_t> damaged_by_selected_mobs_;
   std::span<const int32_t> damaged_by_selected_skills_;
   std::span<const MobBanMap> ban_maps_;
+  std::span<const MobZoneRect> mob_zones_;
 };
 
 struct MobInfoStats {
@@ -361,7 +389,45 @@ class MobInfo {
   std::vector<MobAttackInfo> attacks_;
   std::vector<int32_t> ids_;
   std::vector<MobBanMap> ban_maps_;
+  std::vector<MobZoneRect> mob_zones_;
   MobInfoStats stats_;
+};
+
+// The in or out values of one Etc.wz MobZoneInfo.img entry
+struct MobZoneRate {
+  int32_t damage = 0;
+  int32_t consume = 0;
+  int32_t auto_dec = 0;
+  int32_t heal_rate = 0;
+};
+
+// Etc.wz/MobZoneInfo.img/<template id>/<key>/{in, out}
+struct MobZoneInfoEntry {
+  int32_t template_id = 0;
+  MobZoneRate in;
+  MobZoneRate out;
+};
+
+// CMobZoneMan: the zone mobs' rates. Only CalcDamage reads damage in v162.4
+class MobZoneInfo {
+ public:
+  [[nodiscard]] static MobZoneInfo Load(const WzPackage& etc_wz);
+  [[nodiscard]] static const MobZoneInfo& Get();
+
+  // CMobZoneMan::IsHaveMobZoneInfo
+  [[nodiscard]] bool IsHaveMobZoneInfo(int32_t template_id) const;
+  // CMobZoneMan::GetMobZoneInInfo 0xB0CC80, all 0 for a mob without info
+  [[nodiscard]] MobZoneRate GetMobZoneInInfo(int32_t template_id) const;
+  // CMobZoneMan::GetMobZoneOutInfo 0xB0CCD0, all 0 for a mob without info
+  [[nodiscard]] MobZoneRate GetMobZoneOutInfo(int32_t template_id) const;
+  [[nodiscard]] std::span<const MobZoneInfoEntry> entries() const {
+    return entries_;
+  }
+
+ private:
+  [[nodiscard]] const MobZoneInfoEntry* Find(int32_t template_id) const;
+
+  std::vector<MobZoneInfoEntry> entries_;
 };
 
 }  // namespace lonems::wz

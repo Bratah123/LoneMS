@@ -1,9 +1,12 @@
 #ifndef LONEMS_NET_PACKETS_WVS_CONTEXT_SKILL_PACKET_H_
 #define LONEMS_NET_PACKETS_WVS_CONTEXT_SKILL_PACKET_H_
 
+#include <cstdint>
 #include <span>
+#include <string_view>
 
 #include "game/character/character_data.h"
+#include "game/skill/skill_level.h"
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/secondary_stat.h"
 #include "game/stat/temporary_stat.h"
@@ -15,6 +18,18 @@ namespace lonems::net::packets::wvs_context {
 [[nodiscard]] OutPacket ChangeSkillRecordResult(
     std::span<const game::character::SkillRecord> skills,
     bool excl_request_sent, bool show_chat_log);
+
+// CWvsContext::OnSetSonOfLinkedSkillResult 0x16E9F20 mode 0
+[[nodiscard]] OutPacket SetSonOfLinkedSkillSuccess(
+    int32_t original_skill_id, uint32_t target_character_id,
+    std::string_view target_name);
+// 0x16E9F20 mode 1: the target already has the copy from another owner
+[[nodiscard]] OutPacket SetSonOfLinkedSkillParentAlreadyExist(
+    int32_t original_skill_id, std::string_view target_name,
+    std::string_view owner_name);
+// 0x16E9F20 modes 2 and 4, which carry nothing more
+[[nodiscard]] OutPacket SetSonOfLinkedSkillFailed(
+    game::skill::SetSonOfLinkedSkillResult result, int32_t original_skill_id);
 
 // CWvsContext::OnTemporaryStatSet 0x16F0B50, the stats in flag
 [[nodiscard]] OutPacket TemporaryStatSet(

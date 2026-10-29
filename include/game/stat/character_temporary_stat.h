@@ -272,7 +272,7 @@ enum class CharacterTemporaryStat : uint16_t {
   kTrinity = 259,
   kIncMaxDamage = 260,
   kGiveMeHeal = 261,
-  kTouchMe = 262,
+  kMobZoneState = 262,
   kContagion = 263,
   kComboUnlimited = 264,
   kSoulExalt = 265,

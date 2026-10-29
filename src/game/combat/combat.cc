@@ -15,6 +15,7 @@
 #include "game/inventory/inventory.h"
 #include "game/item/item_slot.h"
 #include "game/skill/skill.h"
+#include "game/skill/skill_id.h"
 #include "game/stat/basic_stat.h"
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/secondary_stat.h"
@@ -26,6 +27,31 @@
 namespace lonems::game::combat {
 
 namespace {
+
+// TryDoingMagicAttack 0x15001AF var_1BC: lines per attackCount in a mode
+constexpr size_t kLarknessLineMultiplier = 2;
+
+// The Larkness skill kind is the hundreds digit of the id
+constexpr int32_t kLarknessDigitDivisor = 100;
+constexpr int32_t kLarknessDigitModulo = 10;
+// is_larkness_light_skill 0xC6DF10: the hundreds digit of the id is 1
+constexpr int32_t kLarknessLightDigit = 1;
+// is_larkness_dark_skill 0xC6DF80: the hundreds digit of the id is 2
+constexpr int32_t kLarknessDarkDigit = 2;
+// is_larkness_mix_skill 0xC6DFF0: the hundreds digit of the id is 3
+constexpr int32_t kLarknessMixDigit = 3;
+
+// A Luminous skill (root 27xx or 2004) whose hundreds digit is digit
+bool IsLarknessDigitSkill(const int32_t skill_id, const int32_t digit) {
+  const int32_t root = skill::GetSkillRoot(skill_id);
+  return (character::IsJobBranch(root, character::Job::kLuminous) ||
+          root == character::JobId(character::Job::kLuminousJr)) &&
+         skill_id / kLarknessDigitDivisor % kLarknessDigitModulo == digit;
+}
+
+bool IsSkill(const int32_t skill_id, const skill::SkillId id) {
+  return skill_id == skill::SkillIdValue(id);
+}
 
 // is_super_nova_skill 0xC6CB90
 constexpr std::array<int32_t, 2> kSuperNovaSkills = {4221052, 65121052};
@@ -94,7 +120,7 @@ void DecodeTarget(net::InPacket& packet, const uint8_t hit_count,
   target.mob_id = packet.Decode4();
   target.hit_action = packet.Decode1();
   target.foreground_action = packet.Decode1();
-  target.unknown_157 = packet.Decode1();
+  target.alone = packet.Decode1();
   const uint8_t force = packet.Decode1();
   target.doomed = (force & kDoomedBit) != 0;
   target.force_action = force & kLowSevenBits;
@@ -114,6 +140,12 @@ void DecodeTarget(net::InPacket& packet, const uint8_t hit_count,
 }
 
 }  // namespace
+
+bool IsScreenCenterAttackSkill(const int32_t skill_id) {
+  constexpr std::array<int32_t, 6> kScreenCenterSkills = {
+      80001429, 80001431, 100001283, 13121052, 14121052, 15121052};
+  return Contains(kScreenCenterSkills, skill_id);
+}
 
 bool IsSuperNovaSkill(const int32_t skill_id) {
   return Contains(kSuperNovaSkills, skill_id);
@@ -146,6 +178,54 @@ AttackSupport GetAttackSupport(const int32_t skill_id) {
     return AttackSupport::kUnknownSkillLayout;
   }
   return AttackSupport::kSupported;
+}
+
+bool IsLarknessMixSkill(const int32_t skill_id) {
+  return IsLarknessDigitSkill(skill_id, kLarknessMixDigit);
+}
+
+bool IsLarknessLightSkill(const int32_t skill_id) {
+  return !IsSkill(skill_id, skill::SkillId::kLuminousJrSpectralLight) &&
+         IsLarknessDigitSkill(skill_id, kLarknessLightDigit);
+}
+
+bool IsLarknessDarkSkill(const int32_t skill_id) {
+  return !IsSkill(skill_id, skill::SkillId::kLuminousJrFlashBlink) &&
+         IsLarknessDigitSkill(skill_id, kLarknessDarkDigit);
+}
+
+bool IsEquilibriumSkill(const int32_t skill_id) {
+  return IsSkill(skill_id, skill::SkillId::kLuminousJrEquilibrium219) ||
+         IsSkill(skill_id, skill::SkillId::kLuminousJrEquilibrium220);
+}
+
+bool IsLarknessMultiple(const int32_t skill_id, const int32_t job,
+                        const stat::TemporaryStats& temporary) {
+  if (!character::IsJobLine(job, character::Job::kLuminous2)) {
+    return false;
+  }
+  using stat::CharacterTemporaryStat;
+  const int32_t mode = temporary.GetReason(CharacterTemporaryStat::kLarkness);
+  const bool sunfire = IsSkill(mode, skill::SkillId::kLuminousJrSunfire);
+  const bool eclipse = IsSkill(mode, skill::SkillId::kLuminousJrEclipse);
+  const bool equilibrium = IsEquilibriumSkill(mode);
+  if ((!sunfire && !eclipse && !equilibrium) ||
+      temporary.GetValue(CharacterTemporaryStat::kLarkness) == 0) {
+    return false;
+  }
+  return IsLarknessMixSkill(skill_id) ||
+         ((eclipse || equilibrium) && IsLarknessDarkSkill(skill_id)) ||
+         ((sunfire || equilibrium) && IsLarknessLightSkill(skill_id));
+}
+
+size_t GetMaxAttackHits(const int32_t skill_id, const wz::SkillLevelData& skill,
+                        const int32_t job,
+                        const stat::TemporaryStats& temporary) {
+  const auto base = static_cast<size_t>(std::max(1, skill.attack_count()));
+  const size_t multiplier = IsLarknessMultiple(skill_id, job, temporary)
+                                ? kLarknessLineMultiplier
+                                : 1;
+  return std::min(base * multiplier, kMaxAttackHits);
 }
 
 int64_t AttackRequest::TotalDamage(const AttackTarget& target) const {
@@ -229,6 +309,14 @@ AttackDecodeResult AttackRequest::Decode(net::InPacket& packet,
   }
   for (uint8_t index = 0; index < target_count; ++index) {
     DecodeTarget(packet, hit_count, targets[index]);
+  }
+  // The senders write GetPos x / y after the targets (0x15849BB, 0x1580404)
+  constexpr size_t kUserPositionBytes = 4;
+  if (!packet.failed() && !IsScreenCenterAttackSkill(skill_id) &&
+      packet.remaining() >= kUserPositionBytes) {
+    has_user_position = true;
+    user_x = static_cast<int16_t>(packet.Decode2());
+    user_y = static_cast<int16_t>(packet.Decode2());
   }
   return packet.failed() ? AttackDecodeResult::kMalformed
                          : AttackDecodeResult::kDecoded;

@@ -5,16 +5,20 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <span>
 #include <utility>
 #include <vector>
 
 #include "game/constants/combat_constants.h"
+#include "game/mob/mob_skill.h"
 #include "game/mob/mob_stat_flag.h"
 #include "net/packet.h"
 #include "wz/mob_info.h"
 
 namespace lonems::game::mob {
+
+class MobBehavior;
 
 // CMob::Init sub_AE3090 reads the appear type as an i8
 enum class MobAppearType : int8_t {
@@ -48,6 +52,20 @@ enum class MobControllerLevel : uint8_t {
 inline constexpr uint8_t kNoCarnivalTeam = 0xFF;
 // CMob::Init sub_AE3090 elite grade -1 skips the elite block
 inline constexpr int32_t kNotElite = -1;
+
+// CMob +0xC94, KMST ELITE_TYPE_*. CMob::Init reads it after the elite skills
+enum class EliteType : int32_t {
+  kNone = 0,
+  kReinforce = 1,
+  kSpecial = 2,
+  kEvent = 3,
+};
+
+// CMobTemplate::RegisterMob 0xB0625A sets CMobTemplate +272 for this mob
+inline constexpr int32_t kForcedBossMobId = 8610009;
+
+// CMobTemplate +272: Mob.wz boss, or the mob RegisterMob forces
+[[nodiscard]] bool IsBossTemplate(const wz::MobTemplate& mob_template);
 // CMob::SetAfterAttack runs only for an after-attack above -1
 inline constexpr int32_t kNoAfterAttack = -1;
 
@@ -63,8 +81,6 @@ struct DamageResult {
   bool killed = false;
   int64_t hp_after = 0;
 };
-
-using MobStatClock = std::chrono::steady_clock;
 
 // One standard block of MobStat::DecodeTemporary 0xD29020 (n, r, t)
 struct MobTemporaryStatEntry {
@@ -111,6 +127,11 @@ class Mob {
  public:
   Mob(const wz::MobTemplate& mob_template, const MobSpawn& spawn,
       uint32_t gen_index);
+  ~Mob();
+  Mob(const Mob&) = delete;
+  Mob& operator=(const Mob&) = delete;
+  Mob(Mob&& other) noexcept;
+  Mob& operator=(Mob&& other) noexcept;
 
   [[nodiscard]] uint32_t object_id() const { return object_id_; }
   void set_object_id(uint32_t object_id) { object_id_ = object_id; }
@@ -131,6 +152,8 @@ class Mob {
   [[nodiscard]] int64_t max_hp() const;
   // CMob::GetMaxHP 0xAA8850, the 32-bit maxHP the client scales HP against
   [[nodiscard]] int32_t client_max_hp() const;
+  // The HP scaled to client_max_hp, the 32-bit HP the client holds
+  [[nodiscard]] int32_t client_hp() const;
   [[nodiscard]] bool dead() const { return dead_; }
   // CMob::OnHPIndicator 0xAE90E0 reads the remaining HP as a percent
   [[nodiscard]] uint8_t hp_percent() const;
@@ -160,11 +183,54 @@ class Mob {
   [[nodiscard]] uint8_t calc_damage_stat_index() const {
     return calc_damage_stat_index_;
   }
+  // MobStat +692 nTotalDotCount, the last Burned count LP 768 / 769 sent
+  [[nodiscard]] int32_t total_dot_count() const { return total_dot_count_; }
+  // CMob +0xB00, the Mob.wz mobZone index the mob shows (0 none)
+  [[nodiscard]] int32_t current_zone_data_type() const {
+    return current_zone_data_type_;
+  }
+  // Only Field::SetMobZone, which checks the zone and sends LP 407
+  void set_current_zone_data_type(const int32_t zone) {
+    current_zone_data_type_ = zone;
+  }
+  [[nodiscard]] int32_t elite_grade() const { return elite_grade_; }
+  [[nodiscard]] EliteType elite_type() const { return elite_type_; }
+  [[nodiscard]] std::span<const int32_t> elite_skills() const {
+    return elite_skills_;
+  }
+  // The elite block CMob::Init reads. Call before the mob enters the field
+  void SetElite(int32_t grade, std::span<const int32_t> skills, EliteType type);
+  // CMob::IsBossMob 0x4DB9C0, the boss argument every CalcDamage sender passes
+  [[nodiscard]] bool IsBossMob() const;
   void OnMove(int16_t x, int16_t y, uint8_t move_action, int16_t foothold);
 
   [[nodiscard]] uint32_t controller() const { return controller_; }
   [[nodiscard]] uint16_t ctrl_sn() const { return ctrl_sn_; }
+  // Clears the pending skill command, which the new controller never got
   void SetController(uint32_t character_id);
+  // Move action bit 0, which CMob::Init sets for a mob facing left
+  [[nodiscard]] bool facing_left() const { return (move_action_ & 1) != 0; }
+
+  // The registered AI, or null for the WZ default
+  [[nodiscard]] MobBehavior* behavior() const { return behavior_.get(); }
+  // Only MobPool, when the mob is inserted
+  void set_behavior(std::unique_ptr<MobBehavior> behavior);
+  [[nodiscard]] const MobSkillState& skill_state() const {
+    return skill_state_;
+  }
+  [[nodiscard]] MobSkillState& mutable_skill_state() { return skill_state_; }
+  // The earliest status expiry, MP regen, command expiry or behavior wake
+  [[nodiscard]] MobStatClock::time_point next_deadline() const;
+  // The only way HP goes up. Capped at the max. How much it healed
+  int64_t Heal(int64_t amount);
+  // False and nothing taken when the mob has less MP than the amount
+  bool UseMp(int32_t amount, MobStatClock::time_point now);
+  // Takes the amount, down to 0
+  void DrainMp(int32_t amount, MobStatClock::time_point now);
+  // Adds Mob.wz mpRecovery once its interval passed. True when MP rose
+  bool RegenMp(MobStatClock::time_point now);
+  // Removes the flagged statuses. The flags it removed
+  MobStatFlags ResetTemporaryStat(const MobStatFlags& flags);
 
   // CMobPool::OnMobEnterField 0xAF63D0 from the sealed flag on
   void EncodeEnterData(net::OutPacket& packet) const;
@@ -210,6 +276,9 @@ class Mob {
   int32_t after_attack_action_ = 0;
   uint8_t after_attack_left_ = 0;
   int32_t elite_grade_ = kNotElite;
+  std::vector<int32_t> elite_skills_;
+  EliteType elite_type_ = EliteType::kNone;
+  int32_t total_dot_count_ = 0;
   int32_t unknown_team_1804_ = 0;
   uint32_t controller_ = 0;
   uint16_t ctrl_sn_ = 0;
@@ -217,7 +286,13 @@ class Mob {
   std::array<DamageLogEntry, constants::kMaxDamageLogEntries> damage_log_{};
   size_t damage_log_size_ = 0;
   int64_t unlogged_damage_ = 0;
+  MobSkillState skill_state_;
+  MobStatClock::time_point next_mp_regen_ = MobStatClock::time_point::max();
+  std::unique_ptr<MobBehavior> behavior_;
 };
+
+// sub_AA7DE0: the zone's rect, offset by the mob, holds the point
+[[nodiscard]] bool IsInMobZone(const Mob& mob, int32_t x, int32_t y);
 
 }  // namespace lonems::game::mob
 

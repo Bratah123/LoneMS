@@ -19,9 +19,12 @@ enum class Field : uint8_t {
   kExtra1,
   kExtra2,
   kExtra3,
+  // The stat's struct-shaped tail, written by TemporaryStats itself
+  kCustom,
 };
 
-enum class Width : uint8_t { kU8, kU16, kU32 };
+// kBlock: a custom step, whose width the struct decides
+enum class Width : uint8_t { kU8, kU16, kU32, kBlock };
 
 struct Step {
   Cts stat;
@@ -245,7 +248,7 @@ inline constexpr std::array<Cts, 360> kLocalBlocks = {
     Cts::kSoulExalt,
     Cts::kHiddenPieceOn,
     Cts::kGiveMeHeal,
-    Cts::kTouchMe,
+    Cts::kMobZoneState,
     Cts::kContagion,
     Cts::kComboUnlimited,
     Cts::kIgnorePCounter,
@@ -431,10 +434,14 @@ inline constexpr auto kLocalAfterDefense = std::to_array<Step>({
     {.stat = Cts::kAntiMagicShell,
      .field = Field::kExtra0,
      .width = Width::kU8},
+    {.stat = Cts::kLarkness, .field = Field::kCustom, .width = Width::kBlock},
     {.stat = Cts::kIgnoreTargetDEF,
      .field = Field::kExtra0,
      .width = Width::kU32},
     {.stat = Cts::kSmashStack, .field = Field::kExtra0, .width = Width::kU32},
+    {.stat = Cts::kMobZoneState,
+     .field = Field::kCustom,
+     .width = Width::kBlock},
     {.stat = Cts::kSlow, .field = Field::kExtra0, .width = Width::kU8},
     {.stat = Cts::kIceAura, .field = Field::kExtra0, .width = Width::kU8},
     {.stat = Cts::kKnightsAura, .field = Field::kExtra0, .width = Width::kU8},
@@ -672,6 +679,8 @@ inline constexpr auto kRemoteValues = std::to_array<Step>({
     {.stat = Cts::kBlessOfDarkness,
      .field = Field::kValue,
      .width = Width::kU32},
+    {.stat = Cts::kLarkness, .field = Field::kValue, .width = Width::kU16},
+    {.stat = Cts::kLarkness, .field = Field::kReason, .width = Width::kU32},
     {.stat = Cts::kReshuffleSwitch,
      .field = Field::kValue,
      .width = Width::kU16},
@@ -704,6 +713,8 @@ inline constexpr auto kRemoteValues = std::to_array<Step>({
      .width = Width::kU32},
     {.stat = Cts::kSmashStack, .field = Field::kValue, .width = Width::kU16},
     {.stat = Cts::kSmashStack, .field = Field::kReason, .width = Width::kU32},
+    {.stat = Cts::kMobZoneState, .field = Field::kValue, .width = Width::kU16},
+    {.stat = Cts::kMobZoneState, .field = Field::kReason, .width = Width::kU32},
     {.stat = Cts::kContagion, .field = Field::kValue, .width = Width::kU16},
     {.stat = Cts::kContagion, .field = Field::kReason, .width = Width::kU32},
     {.stat = Cts::kComboUnlimited,
@@ -1082,9 +1093,9 @@ inline constexpr std::array<Cts, 33> kMovingAffecting = {Cts::kIndieJump,
                                                          Cts::kRideVehicle};
 
 // Stats whose block holds reads the server does not write yet
-inline constexpr std::array<Cts, 7> kUnsupported = {
-    Cts::kUnknown45, Cts::kDice,     Cts::kLarkness, Cts::kStopForceAtomInfo,
-    Cts::kTouchMe,   Cts::kPoseType, Cts::kEmber};
+inline constexpr std::array<Cts, 5> kUnsupported = {
+    Cts::kUnknown45, Cts::kDice, Cts::kStopForceAtomInfo, Cts::kPoseType,
+    Cts::kEmber};
 
 }  // namespace lonems::game::stat::layout
 

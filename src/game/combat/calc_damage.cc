@@ -11,7 +11,9 @@
 #include <string_view>
 
 #include "game/combat/damage_branch.h"
+#include "game/mob/mob.h"
 #include "game/skill/skill.h"
+#include "game/skill/skill_level.h"
 #include "game/stat/temporary_stat.h"
 #include "util/numeric.h"
 #include "wz/mob_info.h"
@@ -35,10 +37,19 @@ constexpr double kMaxMasteryRate = 0.95;
 
 // GetInsightAccBonus 0xD053C0 dword_1B0A510, indexed by insight level / 5
 constexpr auto kInsightAccBonus = std::to_array<int32_t>(
-    {0, 10, 15, 25, 40, 60, 85, 115, 150, 190, 235, 285, 340, 400, 465, 535,
-     610, 690, 775, 865, 960});
+    {0,   10,  15,  25,  40,  60,  85,  115, 150, 190, 235,
+     285, 340, 400, 465, 535, 610, 690, 775, 865, 960});
 constexpr int32_t kMaxTraitLevel = 100;
 constexpr int32_t kTraitLevelStep = 5;
+
+// calc_base_damage2 0xD031C0 adds a1 / 7 to the main stat
+constexpr int32_t kByHpExtraDivisor = 7;
+// CalcDamageByHP 0xD06420 adds dbl_1B0AD68 to the job constant
+constexpr double kByHpDamageRate = 1.3;
+// GetStarForceClassByParam 0x880C20: the star percent each class starts at
+constexpr auto kStarForceClassPercents =
+    std::to_array<int32_t>({10, 30, 50, 70, 100});
+constexpr int32_t kStarForcePercentScale = 100;
 
 }  // namespace
 
@@ -89,19 +100,17 @@ double GetRand(const uint32_t random, const double a, const double b) {
   }
   const double low = a > b ? b : a;
   const double high = a > b ? a : b;
-  return low +
-         (static_cast<double>(random % kRandModulus) * (high - low) /
-          kRandScale);
+  return low + (static_cast<double>(random % kRandModulus) * (high - low) /
+                kRandScale);
 }
 
 double AdjustRandomDamage(const double base, const uint32_t random,
                           const double mastery_const, const int32_t mastery) {
   double rate = (static_cast<double>(mastery) / 100.0) + mastery_const;
-  if (kMaxMasteryRate <= rate) {
-    rate = kMaxMasteryRate;
-  }
-  return GetRand(random, base,
-                 static_cast<double>(static_cast<int32_t>((rate * base) + 0.5)));
+  rate = std::min(rate, kMaxMasteryRate);
+  return GetRand(
+      random, base,
+      static_cast<double>(util::TruncateToInt32((rate * base) + 0.5)));
 }
 
 double GetMasteryConstByWT(const int32_t weapon_type) {
@@ -167,6 +176,18 @@ double GetStarForceDamageRate(const int32_t star_force_class) {
   }
 }
 
+int32_t GetStarForceClassByParam(const int32_t total_chuc,
+                                 const int32_t barrier) {
+  if (barrier <= 0) {
+    return CalcDamageAttack::kMaxStarForceClass;
+  }
+  const int32_t percent =
+      util::MulWrapped(kStarForcePercentScale, total_chuc) / barrier;
+  return static_cast<int32_t>(std::ranges::count_if(
+      kStarForceClassPercents,
+      [percent](const int32_t start) { return percent >= start; }));
+}
+
 double GetLevelDifferenceRate(const int32_t level_difference) {
   const int32_t clamped = std::clamp(level_difference, -5, 5);
   return (static_cast<double>(clamped + 5) * 0.02) + 1.0;
@@ -175,10 +196,10 @@ double GetLevelDifferenceRate(const int32_t level_difference) {
 int32_t GetHitRate(const int32_t acc, const int32_t mob_eva,
                    const int32_t level, const int32_t mob_level,
                    const int32_t psd_ar, const int32_t temporary_ar) {
-  int32_t rate =
-      static_cast<int32_t>(std::sqrt(static_cast<double>(acc))) +
-      temporary_ar + psd_ar -
-      static_cast<int32_t>(std::sqrt(static_cast<double>(mob_eva))) + 105;
+  int32_t rate = static_cast<int32_t>(std::sqrt(static_cast<double>(acc))) +
+                 temporary_ar + psd_ar -
+                 static_cast<int32_t>(std::sqrt(static_cast<double>(mob_eva))) +
+                 105;
   rate = std::min(rate, 100);
   if (mob_level > level) {
     rate -= std::min(2 * (mob_level - level), rate);
@@ -197,13 +218,14 @@ double GetCharismaIgnoreDefense(const int32_t charisma) {
   if (charisma > kMaxTraitLevel || charisma < 0) {
     return 0.0;
   }
-  return 0.5 * static_cast<double>(charisma / kTraitLevelStep);
+  const int32_t steps = charisma / kTraitLevelStep;
+  return 0.5 * static_cast<double>(steps);
 }
 
 int32_t CalcBaseDamage(const int32_t main, const int32_t second,
                        const int32_t third, const int32_t attack,
                        const double k) {
-  return static_cast<int32_t>(
+  return util::TruncateToInt32(
       (static_cast<double>(third + second + (4 * main)) / 100.0 *
        (static_cast<double>(attack) * k)) +
       0.5);
@@ -264,6 +286,22 @@ std::string_view CalcDamageSupportName(const CalcDamageSupport support) {
       return "attack type";
     case CalcDamageSupport::kOutOfStep:
       return "out of step";
+    case CalcDamageSupport::kAttackDistance:
+      return "attack distance";
+    case CalcDamageSupport::kItemAddition:
+      return "item addition";
+    case CalcDamageSupport::kCloneSkill:
+      return "clone skill";
+    case CalcDamageSupport::kJobFixedDamage:
+      return "job fixed damage";
+    case CalcDamageSupport::kSetItemMobDamage:
+      return "set item mob damage";
+    case CalcDamageSupport::kDragonFury:
+      return "dragon fury";
+    case CalcDamageSupport::kStolenSkill:
+      return "stolen skill";
+    case CalcDamageSupport::kIceCount:
+      return "ice count";
   }
   return "unknown";
 }
@@ -316,19 +354,19 @@ constexpr auto kStealableSkills = std::to_array<int32_t>({
 });
 // is_forceatom_attack_skill
 constexpr auto kForceAtomAttackSkills = std::to_array<int32_t>({
-    2121055, 3100010, 3120017, 4100012, 4120019, 4210014, 12000026, 12100028,
-    12110028, 12120010, 13100022, 13100027, 13110022, 13110027, 13120003,
-    13120010, 13121054, 14000028, 14000029, 24100003, 24120002, 25100010,
-    25120115, 31221014, 35101002, 35110017, 36001005, 36100010, 36110004,
-    36110012, 36120015, 61101002, 61110211, 61120007, 61121217, 65111007,
-    65120011, 80001588,
+    2121055,  3100010,  3120017,  4100012,  4120019,  4210014,  12000026,
+    12100028, 12110028, 12120010, 13100022, 13100027, 13110022, 13110027,
+    13120003, 13120010, 13121054, 14000028, 14000029, 24100003, 24120002,
+    25100010, 25120115, 31221014, 35101002, 35110017, 36001005, 36100010,
+    36110004, 36110012, 36120015, 61101002, 61110211, 61120007, 61121217,
+    65111007, 65120011, 80001588,
 });
 // is_soul_mp_summon_skill
 constexpr auto kSoulMpSummonSkills = std::to_array<int32_t>({
-    80001217, 80001219, 80001262, 80001266, 80001269, 80001270, 80001322,
-    80001323, 80001341, 80001395, 80001396, 80001493, 80001494, 80001495,
-    80001496, 80001497, 80001498, 80001499, 80001500, 80001501, 80001502,
-    80011149, 80011178,
+    80001217, 80001219, 80001262, 80001266, 80001269, 80001270,
+    80001322, 80001323, 80001341, 80001395, 80001396, 80001493,
+    80001494, 80001495, 80001496, 80001497, 80001498, 80001499,
+    80001500, 80001501, 80001502, 80011149, 80011178,
 });
 // sub_C70950, the soul skills the claw mastery gate lets through
 constexpr auto kSoulClawSkills = std::to_array<int32_t>({
@@ -548,7 +586,7 @@ int32_t CalcHybridBaseDamage(const int32_t first, const int32_t second,
                        (static_cast<double>(second) * kHybridStatRate) +
                        (kHybridStatRate * static_cast<double>(third)) +
                        static_cast<double>(fourth);
-  return static_cast<int32_t>(
+  return util::TruncateToInt32(
       (stats / 100.0 * (static_cast<double>(attack) * k)) + 0.5);
 }
 
@@ -573,8 +611,7 @@ int32_t CalcDamageByWT(const int32_t weapon_type, const CalcDamageUser& user,
     case 22:
       return CalcBaseDamage(dex, str, 0, total_pad, job_const + 1.7);
     case 24:
-      return CalcHybridBaseDamage(str, dex, luk, 0, total_pad,
-                                  job_const + 1.5);
+      return CalcHybridBaseDamage(str, dex, luk, 0, total_pad, job_const + 1.5);
     case 25:
       return CalcBaseDamage(int_, luk, 0, total_mad, job_const + 1.34);
     case 30:
@@ -584,10 +621,10 @@ int32_t CalcDamageByWT(const int32_t weapon_type, const CalcDamageUser& user,
     case 33:
       return CalcBaseDamage(luk, dex, str, total_pad, job_const + 1.3);
     case 36:
-      return CalcBaseDamage(
-          luk, dex, 0, total_pad,
-          Contains(kStealableSkills, skill_id) ? job_const + 1.2
-                                               : job_const + 1.3);
+      return CalcBaseDamage(luk, dex, 0, total_pad,
+                            Contains(kStealableSkills, skill_id)
+                                ? job_const + 1.2
+                                : job_const + 1.3);
     case 39:
       return CalcBaseDamage(str, dex, 0, 1, job_const + 1.43);
     case 40:
@@ -622,14 +659,23 @@ int32_t CalcDamageByWT(const int32_t weapon_type, const CalcDamageUser& user,
   }
 }
 
+int32_t CalcDamageByHP(const int32_t life_tidal_extra,
+                       const CalcDamageUser& user, const int32_t total_pad) {
+  const double k = GetJobDamageConst(user.job) + kByHpDamageRate;
+  const int32_t stat = user.str + (life_tidal_extra / kByHpExtraDivisor);
+  return util::TruncateToInt32((static_cast<double>(stat) / 100.0 *
+                                (static_cast<double>(total_pad) * k)) +
+                               0.5);
+}
+
 double GetElementDamage(const double damage, const int32_t attribute,
                         const double element_rate, const double element_add,
                         const int32_t cap, const double element_scale,
                         const double element_reset) {
   switch (attribute) {
     case 1: {
-      const double reduce = std::max(element_rate - (element_reset / 100.0),
-                                     0.0);
+      const double reduce =
+          std::max(element_rate - (element_reset / 100.0), 0.0);
       return std::min(damage, (1.0 - reduce - element_scale) * damage);
     }
     case 2: {
@@ -652,11 +698,31 @@ double GetElemResetByInsight(const int32_t insight) {
   if (insight > kMaxTraitLevel || insight < 0) {
     return 0.0;
   }
-  return static_cast<double>(insight / 10) * 0.5;
+  const int32_t steps = insight / 10;
+  return static_cast<double>(steps) * 0.5;
 }
 
 bool IsStealableSkill(const int32_t skill_id) {
   return Contains(kStealableSkills, skill_id);
+}
+
+bool IsUserCloneSkill(const int32_t skill_id) {
+  using skill::SkillId;
+  constexpr std::array kSkills{
+      SkillId::kNightWalkerLuckySeven1020,
+      SkillId::kNightWalker2TripleThrow1020,
+      SkillId::kNightWalker2TripleThrow1021,
+      SkillId::kNightWalker3QuadStar1020,
+      SkillId::kNightWalker3QuadStar1021,
+      SkillId::kNightWalker3ShadowSpark1022,
+      SkillId::kNightWalker3ShadowSpark1023,
+      SkillId::kNightWalker4QuintupleStarCriticalChance,
+      SkillId::kNightWalker4QuintupleStar1001,
+      SkillId::kNightWalker4QuintupleStar1002,
+  };
+  return std::ranges::any_of(kSkills, [skill_id](const SkillId id) {
+    return skill::SkillIdValue(id) == skill_id;
+  });
 }
 
 bool IsForceAtomAttackSkill(const int32_t skill_id) {
@@ -812,8 +878,8 @@ int32_t GetWeaponMasteryForWT(const CalcDamageSkillSource& skills,
     }
     case 33: {
       if (!inflation && attack_type != 0 && skill_id != 1078 &&
-          !(skill_id == 4321002 && attack_type == 1) &&
-          !(skill_id == 4341052 && attack_type == 3)) {
+          (skill_id != 4321002 || attack_type != 1) &&
+          (skill_id != 4341052 || attack_type != 3)) {
         return 0;
       }
       if (dual_dagger && IsDualJobForDamage(job)) {
@@ -867,8 +933,7 @@ int32_t GetWeaponMasteryForWT(const CalcDamageSkillSource& skills,
           Contains(kSoulMpSummonSkills, skill_id) ||
           Contains(kSoulClawSkills, skill_id) || skill_id == 0 ||
           skill_id / 10000 / 100 == 14;
-      if (!inflation && attack_type != 1 &&
-          (!claw_skill || attack_type != 0)) {
+      if (!inflation && attack_type != 1 && (!claw_skill || attack_type != 0)) {
         return 0;
       }
       return IsCygnusJob(job) ? GetUpgradedMastery(skills, 14100023, 14120005)
@@ -1004,9 +1069,8 @@ int32_t GetBossCriticalRate(const CalcDamageSkillSource& skills) {
 }
 
 LearnedSkill CharacterDataSkillSource::GetSkill(const int32_t skill_id) const {
-  const wz::SkillEntry* entry = nullptr;
-  const int32_t level = stat::GetSkillLevel(*character_, skill_id, &entry);
-  return LearnedSkill{.level = level, .entry = entry};
+  const skill::SkillLevel level = skill::GetSkillLevel(*character_, skill_id);
+  return LearnedSkill{.level = level.level, .entry = level.entry};
 }
 
 namespace {
@@ -1016,7 +1080,8 @@ constexpr int32_t kAttackTypeMelee = 0;
 constexpr int32_t kAttackTypeShoot = 1;
 
 // sub_1494140: these attacks never call P/MDamageForPvM
-constexpr auto kCalcDamageFreeSkills = std::to_array<int32_t>({80011001, 80011003});
+constexpr auto kCalcDamageFreeSkills =
+    std::to_array<int32_t>({80011001, 80011003});
 
 // get_element_attribute 0xAF8890, the CMobTemplate::RegisterMob elemAttr parse
 int32_t MobElementIndex(const char letter) {
@@ -1100,13 +1165,6 @@ CalcDamageSkill MakeCalcDamageSkill(const wz::SkillEntry* entry,
   return skill;
 }
 
-namespace {
-
-// CMobTemplate::RegisterMob 0xB0625A sets CMobTemplate +272 for this mob
-constexpr int32_t kForcedBossMobId = 8610009;
-
-}  // namespace
-
 CalcDamageMob MakeCalcDamageMob(const wz::MobTemplate& mob,
                                 const int64_t max_hp,
                                 const bool has_temporary_stat) {
@@ -1118,7 +1176,8 @@ CalcDamageMob MakeCalcDamageMob(const wz::MobTemplate& mob,
   out.eva = mob.eva();
   out.max_hp = static_cast<int32_t>(
       std::clamp<int64_t>(max_hp, 0, std::numeric_limits<int32_t>::max()));
-  out.boss = mob.boss() != 0 || mob.template_id() == kForcedBossMobId;
+  out.template_boss = mob::IsBossTemplate(mob);
+  out.boss = out.template_boss;
   out.party_bonus_mob = mob.party_bonus_mob() != 0;
   out.minion = mob.minion() != 0;
   out.tower = mob.tower() != 0;
@@ -1163,9 +1222,8 @@ int32_t TemporaryValue(const CalcDamageUser& user,
 
 int32_t TemporaryReason(const CalcDamageUser& user,
                         const CharacterTemporaryStat stat) {
-  return user.temporary_stats != nullptr
-             ? user.temporary_stats->GetReason(stat)
-             : 0;
+  return user.temporary_stats != nullptr ? user.temporary_stats->GetReason(stat)
+                                         : 0;
 }
 
 int32_t TemporaryExtra(const CalcDamageUser& user,
@@ -1208,13 +1266,13 @@ double ApplyIgnoreMobDef(const bool physical, const CalcDamageUser& user,
   const int32_t base_rate = physical ? mob.pdr_rate : mob.mdr_rate;
   double defense = 0.0;
   if (base != 0) {
-    defense = std::clamp(
-        ((static_cast<double>(base_rate) / kPercent) + 1.0) * base, 0.0,
-        kMaxMobDefense);
+    defense =
+        std::clamp(((static_cast<double>(base_rate) / kPercent) + 1.0) * base,
+                   0.0, kMaxMobDefense);
   }
-  defense = std::clamp(
-      defense + (physical ? mob.add_buff_pdr : mob.add_buff_mdr), 0.0,
-      kMaxMobDefense);
+  defense =
+      std::clamp(defense + (physical ? mob.add_buff_pdr : mob.add_buff_mdr),
+                 0.0, kMaxMobDefense);
   const CalcDamageMobStatus* debuff =
       mob.FindStatus(mob::MobStatFlag::kBMageDebuff);
   const int32_t debuff_value = debuff != nullptr ? debuff->value : 0;
@@ -1311,7 +1369,8 @@ double ScaleOwnedElementModifier(const int32_t character_id,
 }
 
 bool IsSkillCastItemSkill(const int32_t skill_id) {
-  return skill_id == skill::SkillIdValue(skill::SkillId::kCommonHalloweenPumpkin) ||
+  return skill_id ==
+             skill::SkillIdValue(skill::SkillId::kCommonHalloweenPumpkin) ||
          skill_id ==
              skill::SkillIdValue(skill::SkillId::kUnknownCommonSkill1128);
 }
@@ -1382,8 +1441,8 @@ int32_t GetBossDamageRate(const CalcDamageUser& user) {
     const wz::SkillEntry* entry = wz::SkillInfo::Get().GetSkill(
         TemporaryReason(user, CharacterTemporaryStat::kPreparation));
     if (entry != nullptr) {
-      rate = util::AddWrapped(
-          rate, DamageBranchContext::LevelData(entry, level).y());
+      rate = util::AddWrapped(rate,
+                              DamageBranchContext::LevelData(entry, level).y());
     }
   }
   const int32_t orbs =
@@ -1403,9 +1462,6 @@ bool HasUnsupportedTemporaryStat(const stat::TemporaryStats& temporary_stats) {
 
 namespace {
 
-// CTS LifeTidal n 3 is the HP mode, whose base damage reads the HP lost
-constexpr int32_t kLifeTidalHpMode = 3;
-
 bool TakesUnportedStatToDamage(const CalcDamageUser& user) {
   return !user.stat_to_damage_known &&
          (user.psd.acc2dam != 0 || user.psd.pdd2dam != 0 ||
@@ -1420,38 +1476,22 @@ CalcDamageSupport GetCalcDamageSupport(const CalcDamageSkillSource& skills,
                                        const CalcDamageSkill& skill,
                                        const CalcDamageMob& mob,
                                        const CalcDamageAttack& attack) {
-  if (IsMDamageAttack(type, user.job, skill.skill_id)) {
-    return CalcDamageSupport::kAttackType;
-  }
+  static_cast<void>(skills);
+  static_cast<void>(type);
   if (TakesUnportedDamageBranch(user, skill, mob, attack)) {
     return CalcDamageSupport::kSkillBranch;
   }
-  if (user.unsupported_temporary_stat ||
-      TemporaryValue(user, CharacterTemporaryStat::kLifeTidal) ==
-          kLifeTidalHpMode) {
+  if (user.unsupported_temporary_stat) {
     return CalcDamageSupport::kTemporaryStat;
   }
-  if (mob.fixed_damage != 0 ||
-      (mob.has_temporary_stat && mob.statuses.empty())) {
+  if (mob.has_temporary_stat && mob.statuses.empty()) {
     return CalcDamageSupport::kMob;
   }
-  if (attack.soul_dungeon || (skill.skill_id != 0 && !skill.element_known) ||
-      user.skills == nullptr || TakesUnportedStatToDamage(user)) {
+  if ((skill.skill_id != 0 && !skill.element_known) || user.skills == nullptr ||
+      TakesUnportedStatToDamage(user)) {
     return CalcDamageSupport::kMissingInput;
   }
-  static_cast<void>(skills);
-  return CalcDamageSupport::kMissingInput;
-}
-
-void PDamageForPvM(const CalcDamageRandoms& randoms, const CalcDamageUser& user,
-                   const CalcDamageSkill& skill, const CalcDamageMob& mob,
-                   const CalcDamageAttack& attack, CalcDamageLines& out) {
-  static_cast<void>(randoms);
-  static_cast<void>(user);
-  static_cast<void>(skill);
-  static_cast<void>(mob);
-  static_cast<void>(attack);
-  out = {};
+  return CalcDamageSupport::kExact;
 }
 
 }  // namespace lonems::game::combat

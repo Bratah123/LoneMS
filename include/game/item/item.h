@@ -16,6 +16,10 @@ namespace lonems::wz {
 class ItemTemplate;
 }  // namespace lonems::wz
 
+namespace lonems::game::character {
+class CharacterData;
+}  // namespace lonems::game::character
+
 namespace lonems::game::item {
 
 // CItemInfo::GetBundleItemInfoData 0x996D5F: slotMax defaults to 100
@@ -286,6 +290,17 @@ enum class ItemCreateError : uint8_t {
 
 // Template stats with each nonzero stat moved by the drop variance
 void ApplyItemVariance(ItemSlotEquipBase& equip, util::Rng& rng);
+
+// CUserLocal::SetActiveNickItemForFirstLocalUserLoading 0x14ABD90 QR 7290
+inline constexpr uint16_t kActiveNickItemQuestId = 7290;
+// is_nick_item 0x6DA0D0: item id / 10000 == 370
+inline constexpr int32_t kNickItemCategory = 370;
+
+[[nodiscard]] bool IsNickItem(int32_t item_id);
+
+// CUser+44488, restored from QR 7290 on first load
+[[nodiscard]] int32_t GetActiveNickItem(
+    const character::CharacterData& character);
 
 }  // namespace lonems::game::item
 

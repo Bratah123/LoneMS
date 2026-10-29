@@ -1,9 +1,9 @@
-#include <algorithm>
 #include <array>
 #include <cstdint>
 
 #include "game/character/job.h"
 #include "game/combat/calc_damage.h"
+#include "game/combat/calc_damage_pvm.h"
 #include "game/combat/damage_branch.h"
 #include "game/skill/skill_id.h"
 #include "game/stat/character_temporary_stat.h"
@@ -35,25 +35,6 @@ double PowInt(double base, const int32_t exponent) {
     }
     base *= base;
   }
-}
-
-// is_userclone 0xD02AF0
-bool IsUserCloneSkill(const int32_t skill_id) {
-  constexpr std::array kSkills{
-      SkillId::kNightWalkerLuckySeven1020,
-      SkillId::kNightWalker2TripleThrow1020,
-      SkillId::kNightWalker2TripleThrow1021,
-      SkillId::kNightWalker3QuadStar1020,
-      SkillId::kNightWalker3QuadStar1021,
-      SkillId::kNightWalker3ShadowSpark1022,
-      SkillId::kNightWalker3ShadowSpark1023,
-      SkillId::kNightWalker4QuintupleStarCriticalChance,
-      SkillId::kNightWalker4QuintupleStar1001,
-      SkillId::kNightWalker4QuintupleStar1002,
-  };
-  return std::ranges::any_of(kSkills, [skill_id](const SkillId id) {
-    return skill::SkillIdValue(id) == skill_id;
-  });
 }
 
 bool IsShadowIllusionClone(const int32_t skill_id) {
@@ -159,6 +140,19 @@ LONEMS_DAMAGE_BRANCH_ANY(DamageBranchStep::kPAfterSoul, 0xD3449C) {
   }
   const int32_t rate = context.SkillData(static_cast<SkillId>(clone)).x();
   context.damage = static_cast<double>(rate) * context.damage / 100.0;
+}
+
+// Vanish 14100005, String.wz only, on every line under DarkSight
+LONEMS_DAMAGE_BRANCH_ANY(DamageBranchStep::kPAfterCritical, 0xD32AC0) {
+  constexpr int32_t kVanishSkillId = 14100005;
+  if (context.TemporaryValue(CharacterTemporaryStat::kDarkSight) <= 0) {
+    return;
+  }
+  const LearnedSkill vanish = LearnedId(context.user, kVanishSkillId);
+  if (vanish.level > 0 && vanish.entry != nullptr) {
+    context.damage = static_cast<double>(LearnedData(vanish).damage()) /
+                     kPercent * context.damage;
+  }
 }
 
 }  // namespace lonems::game::combat

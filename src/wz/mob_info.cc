@@ -8,6 +8,7 @@
 #include <optional>
 #include <span>
 #include <stdexcept>
+#include <string>
 #include <string_view>
 #include <system_error>
 #include <vector>
@@ -41,6 +42,7 @@ struct MobRanges {
   Range selected_mobs;
   Range selected_skills;
   Range ban_maps;
+  Range mob_zones;
 };
 
 template <typename T>
@@ -55,6 +57,28 @@ Range Collect(std::vector<T>& values, WzProperty dir, Add add) {
     add(entry);
   }
   return {.offset = before, .count = values.size() - before};
+}
+
+// info/mobZone/1, 2, ... in order, up to the first missing number
+Range CollectMobZones(std::vector<MobZoneRect>& zones, WzProperty dir) {
+  const size_t before = zones.size();
+  for (int32_t zone = 1;; ++zone) {
+    const WzProperty entry = dir[std::to_string(zone)];
+    if (!entry) {
+      break;
+    }
+    const WzVector lt = entry["lt"].GetVector();
+    const WzVector rb = entry["rb"].GetVector();
+    zones.push_back({.lt_x = lt.x, .lt_y = lt.y, .rb_x = rb.x, .rb_y = rb.y});
+  }
+  return {.offset = before, .count = zones.size() - before};
+}
+
+MobZoneRate LoadMobZoneRate(WzProperty entry, const std::string_view side) {
+  return {.damage = entry["damage"].GetInt(side, 0),
+          .consume = entry["consume"].GetInt(side, 0),
+          .auto_dec = entry["autoDec"].GetInt(side, 0),
+          .heal_rate = entry["healRate"].GetInt(side, 0)};
 }
 
 }  // namespace
@@ -81,6 +105,9 @@ void MobInfo::LoadInfo(MobTemplate& mob, WzProperty info) {
   mob.self_destruction_action_ = destruction.GetInt("action", 0);
   mob.self_destruction_hp_ = destruction.GetInt("hp", 0);
   mob.self_destruction_remove_after_ = destruction.GetInt("removeAfter", 0);
+  mob.mob_job_category_ = info.GetInt("mobJobCategory", kNoMobJobCategory);
+  mob.has_mob_zone_ = info["mobZone"].valid();
+  mob.has_damage_modification_ = info["damageModification"].valid();
 }
 
 MobInfo MobInfo::Load(const WzPackage& mob_wz) {
@@ -130,6 +157,7 @@ MobInfo MobInfo::Load(const WzPackage& mob_wz) {
           info.ban_maps_.push_back({.field = e.GetInt("field", 0),
                                     .portal = e["portal"].GetString()});
         });
+    range.mob_zones = CollectMobZones(info.mob_zones_, mob_info["mobZone"]);
     ranges.push_back(range);
     info.mobs_.push_back(mob);
   }
@@ -139,6 +167,7 @@ MobInfo MobInfo::Load(const WzPackage& mob_wz) {
   info.attacks_.shrink_to_fit();
   info.ids_.shrink_to_fit();
   info.ban_maps_.shrink_to_fit();
+  info.mob_zones_.shrink_to_fit();
   for (size_t i = 0; i < info.mobs_.size(); ++i) {
     MobTemplate& mob = info.mobs_[i];
     const MobRanges& range = ranges[i];
@@ -148,6 +177,7 @@ MobInfo MobInfo::Load(const WzPackage& mob_wz) {
     mob.damaged_by_selected_mobs_ = Slice(info.ids_, range.selected_mobs);
     mob.damaged_by_selected_skills_ = Slice(info.ids_, range.selected_skills);
     mob.ban_maps_ = Slice(info.ban_maps_, range.ban_maps);
+    mob.mob_zones_ = Slice(info.mob_zones_, range.mob_zones);
   }
   std::ranges::sort(info.mobs_, {}, &MobTemplate::template_id_);
   for (size_t i = 0; i + 1 < info.mobs_.size(); ++i) {
@@ -174,5 +204,46 @@ const MobTemplate* MobInfo::GetMobTemplate(const int32_t template_id) const {
 }
 
 const MobInfo& MobInfo::Get() { return GameData::Get().mob_info(); }
+
+MobZoneInfo MobZoneInfo::Load(const WzPackage& etc_wz) {
+  MobZoneInfo info;
+  for (const WzProperty entry : etc_wz.root()["MobZoneInfo.img"]) {
+    const std::optional<int32_t> template_id = ParseId(entry.name());
+    if (!template_id) {
+      continue;
+    }
+    info.entries_.push_back({.template_id = *template_id,
+                             .in = LoadMobZoneRate(entry, "in"),
+                             .out = LoadMobZoneRate(entry, "out")});
+  }
+  info.entries_.shrink_to_fit();
+  std::ranges::sort(info.entries_, {}, &MobZoneInfoEntry::template_id);
+  return info;
+}
+
+const MobZoneInfo& MobZoneInfo::Get() {
+  return GameData::Get().mob_zone_info();
+}
+
+const MobZoneInfoEntry* MobZoneInfo::Find(const int32_t template_id) const {
+  const auto found = std::ranges::lower_bound(entries_, template_id, {},
+                                              &MobZoneInfoEntry::template_id);
+  return found != entries_.end() && found->template_id == template_id ? &*found
+                                                                      : nullptr;
+}
+
+bool MobZoneInfo::IsHaveMobZoneInfo(const int32_t template_id) const {
+  return Find(template_id) != nullptr;
+}
+
+MobZoneRate MobZoneInfo::GetMobZoneInInfo(const int32_t template_id) const {
+  const MobZoneInfoEntry* entry = Find(template_id);
+  return entry != nullptr ? entry->in : MobZoneRate{};
+}
+
+MobZoneRate MobZoneInfo::GetMobZoneOutInfo(const int32_t template_id) const {
+  const MobZoneInfoEntry* entry = Find(template_id);
+  return entry != nullptr ? entry->out : MobZoneRate{};
+}
 
 }  // namespace lonems::wz

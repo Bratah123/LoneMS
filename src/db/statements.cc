@@ -57,7 +57,7 @@ constexpr std::array<StatementDefinition, kStatementCount> kStatements{
           "day_limit_charm_by_cash_pr, day_limit_charm_by_cash_pr_at, pvp_exp, "
           "pvp_grade, pvp_point, pvp_mode_level, pvp_mode_type, event_point, "
           "alba_activity_id, alba_start_time, alba_duration, "
-          "alba_special_reward, character_card, equip_slot_count, "
+          "alba_special_reward, equip_slot_count, "
           "consume_slot_count, install_slot_count, etc_slot_count, "
           "cash_slot_count, zero_is_beta, zero_link_cash_part, zero_sub_hp, "
           "zero_sub_mp, zero_sub_skin, zero_sub_hair, zero_sub_face, "
@@ -106,7 +106,7 @@ constexpr std::array<StatementDefinition, kStatementCount> kStatements{
           "day_limit_charm_by_cash_pr, day_limit_charm_by_cash_pr_at, pvp_exp, "
           "pvp_grade, pvp_point, pvp_mode_level, pvp_mode_type, event_point, "
           "alba_activity_id, alba_start_time, alba_duration, "
-          "alba_special_reward, character_card, equip_slot_count, "
+          "alba_special_reward, equip_slot_count, "
           "consume_slot_count, install_slot_count, etc_slot_count, "
           "cash_slot_count, zero_is_beta, zero_link_cash_part, zero_sub_hp, "
           "zero_sub_mp, zero_sub_skin, zero_sub_hair, zero_sub_face, "
@@ -161,7 +161,6 @@ constexpr std::array<StatementDefinition, kStatementCount> kStatements{
           "day_limit_charm_by_cash_pr_at, pvp_exp, pvp_grade, pvp_point, "
           "pvp_mode_level, pvp_mode_type, event_point, alba_activity_id, "
           "alba_start_time, alba_duration, alba_special_reward, "
-          "character_card, "
           "equip_slot_count, consume_slot_count, install_slot_count, "
           "etc_slot_count, cash_slot_count, zero_is_beta, zero_link_cash_part, "
           "zero_sub_hp, zero_sub_mp, zero_sub_skin, zero_sub_hair, "
@@ -175,7 +174,7 @@ constexpr std::array<StatementDefinition, kStatementCount> kStatements{
           "?, "
           "?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "
           "?, "
-          "?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"},
+          "?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"},
      {.id = StatementId::kUpdateCharacter,
       .sql =
           "UPDATE characters SET name = ?, gender = ?, skin = ?, face = ?, "
@@ -196,7 +195,7 @@ constexpr std::array<StatementDefinition, kStatementCount> kStatements{
           "day_limit_charm_by_cash_pr_at = ?, pvp_exp = ?, pvp_grade = ?, "
           "pvp_point = ?, pvp_mode_level = ?, pvp_mode_type = ?, event_point = "
           "?, alba_activity_id = ?, alba_start_time = ?, alba_duration = ?, "
-          "alba_special_reward = ?, character_card = ?, equip_slot_count = ?, "
+          "alba_special_reward = ?, equip_slot_count = ?, "
           "consume_slot_count = ?, install_slot_count = ?, etc_slot_count = ?, "
           "cash_slot_count = ?, zero_is_beta = ?, zero_link_cash_part = ?, "
           "zero_sub_hp = ?, zero_sub_mp = ?, zero_sub_skin = ?, zero_sub_hair "
@@ -272,8 +271,7 @@ constexpr std::array<StatementDefinition, kStatementCount> kStatements{
              "world_id = ?"},
      {.id = StatementId::kSelectCharacterDataEx,
       .sql =
-          "SELECT friend_max, linked_character, top_cygnus_character, "
-          "parent_character, combat_orders, skill_level_bonus, "
+          "SELECT friend_max, parent_character, "
           "pet_active_skill_cool_time1, pet_active_skill_cool_time2, "
           "pet_active_skill_cool_time3, equip_ext_expire, "
           "monster_book_cover_id, monster_book_selected_set_id, honor_level, "
@@ -323,8 +321,7 @@ constexpr std::array<StatementDefinition, kStatementCount> kStatements{
      {.id = StatementId::kInsertCharacterDataEx,
       .sql =
           "INSERT INTO character_data_ex (character_id, friend_max, "
-          "linked_character, top_cygnus_character, parent_character, "
-          "combat_orders, skill_level_bonus, pet_active_skill_cool_time1, "
+          "parent_character, pet_active_skill_cool_time1, "
           "pet_active_skill_cool_time2, pet_active_skill_cool_time3, "
           "equip_ext_expire, monster_book_cover_id, "
           "monster_book_selected_set_id, honor_level, "
@@ -365,9 +362,7 @@ constexpr std::array<StatementDefinition, kStatementCount> kStatements{
           "core_aura_show_remain_time, "
           "red_leaf_unknown_value0, red_leaf_unknown_value1, red_leaf_count, "
           "red_leaf_unknown_value3, red_leaf_entries, taming_mob_level, "
-          "taming_mob_exp, taming_mob_fatigue) VALUES (?, ?, ?, ?, ?, "
-          "?, ?, ?, "
-          "?, ?, "
+          "taming_mob_exp, taming_mob_fatigue) VALUES (?, ?, ?, ?, ?, ?, "
           "?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "
           "?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "
           "?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "
@@ -395,6 +390,28 @@ constexpr std::array<StatementDefinition, kStatementCount> kStatements{
              "VALUES(slot)"},
      {.id = StatementId::kDeletePartyMember,
       .sql = "DELETE FROM party_members WHERE character_id = ?"},
+     {.id = StatementId::kSelectAccountCharactersForSkills,
+      .sql = "SELECT c.id, c.name, c.job, c.sub_job, c.level, "
+             "IFNULL(s.level, 0) FROM characters c LEFT JOIN skill_records s "
+             "ON s.character_id = c.id AND s.skill_id = ? WHERE "
+             "c.account_id = ? AND c.world_id = ? AND c.id <> ? ORDER BY c.id"},
+     {.id = StatementId::kSelectLinkedSkillsByTarget,
+      .sql = "SELECT owner_character_id, target_character_id, "
+             "original_skill_id FROM linked_skills WHERE "
+             "target_character_id = ? ORDER BY owner_character_id"},
+     {.id = StatementId::kSelectLinkTarget,
+      .sql = "SELECT id, account_id, world_id, job, sub_job, name FROM "
+             "characters WHERE id = ?"},
+     {.id = StatementId::kSelectLinkedSkillOwner,
+      .sql = "SELECT l.owner_character_id, c.name FROM linked_skills l JOIN "
+             "characters c ON c.id = l.owner_character_id WHERE "
+             "l.target_character_id = ? AND l.original_skill_id = ?"},
+     {.id = StatementId::kUpsertLinkedSkill,
+      .sql = "INSERT INTO linked_skills (owner_character_id, "
+             "target_character_id, original_skill_id) VALUES (?, ?, ?) ON "
+             "DUPLICATE KEY UPDATE target_character_id = "
+             "VALUES(target_character_id), original_skill_id = "
+             "VALUES(original_skill_id)"},
      {.id = StatementId::kSelectCashShopAccount,
       .sql = "SELECT nx_credit, maple_point, reward_point, nx_prepaid, "
              "trunk_slot_count, character_slots, buy_char_count FROM accounts "
@@ -498,6 +515,20 @@ constexpr std::array<StatementDefinition, kStatementCount> kStatements{
      {.id = StatementId::kDeleteExpiredRewardBoxItems,
       .sql = "DELETE FROM reward_box_items WHERE character_id = ? AND "
              "date_end <> 0 AND date_end <= ?"},
+     {.id = StatementId::kSelectCharacterCardDeck,
+      .sql = "SELECT d.slot, d.character_id, c.level, c.job FROM "
+             "character_card_decks d JOIN characters c ON c.id = "
+             "d.character_id WHERE d.account_id = ? AND d.world_id = ? ORDER "
+             "BY d.slot"},
+     {.id = StatementId::kSelectCharacterCardCandidates,
+      .sql = "SELECT id, level, job FROM characters WHERE account_id = ? AND "
+             "world_id = ? ORDER BY id"},
+     {.id = StatementId::kDeleteCharacterCardDeck,
+      .sql = "DELETE FROM character_card_decks WHERE account_id = ? AND "
+             "world_id = ?"},
+     {.id = StatementId::kInsertCharacterCardSlot,
+      .sql = "INSERT INTO character_card_decks (account_id, world_id, slot, "
+             "character_id) VALUES (?, ?, ?, ?)"},
 #define LONEMS_RECORD_STATEMENTS(Type, member, table, columns, placeholders)   \
   {.id = StatementId::kSelect##Type##Records,                                  \
    .sql =                                                                      \

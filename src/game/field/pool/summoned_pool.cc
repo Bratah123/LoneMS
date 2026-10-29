@@ -21,6 +21,7 @@
 #include "game/field/pool/user_pool.h"
 #include "game/mob/mob.h"
 #include "game/skill/skill_id.h"
+#include "game/skill/skill_level.h"
 #include "game/stat/basic_stat.h"
 #include "game/summoned/summoned.h"
 #include "game/summoned/summoned_handler.h"
@@ -28,6 +29,7 @@
 #include "net/packets/summoned/summoned_packet.h"
 #include "user/user.h"
 #include "util/log.h"
+#include "util/time.h"
 #include "wz/mob_info.h"
 #include "wz/skill_info.h"
 
@@ -266,8 +268,10 @@ void SummonedPool::OnAttack(Field& field, user::User& owner,
   const wz::SkillEntry* entry = wz::SkillInfo::Get().GetSkill(request.skill_id);
   int32_t level = summoned->skill_level();
   if (request.skill_id != summoned->skill_id()) {
-    level =
-        stat::GetSkillLevel(owner.character_data(), request.skill_id, &entry);
+    level = skill::ResolveRequestSkillLevel(
+                owner.character_data(), request.skill_id,
+                skill::kNoSentSkillLevel, util::NowUnixMillis())
+                .level;
   }
   if (entry == nullptr || level <= 0) {
     refuse("the attack skill is not learned");
@@ -368,23 +372,23 @@ void SummonedPool::OnAttack(Field& field, user::User& owner,
                               &owner);
   combat::AttackResult result;
   for (const summoned::SummonedAttackTarget& target : accepted.target_list()) {
-    mob::Mob* mob = field.mob_pool().Find(target.mob_id);
-    if (mob == nullptr || mob->dead()) {
+    const MobDamageOutcome damage = field.DamageMob(
+        target.mob_id,
+        MobDamageRequest{.attacker = owner.character_id(),
+                         .amount = accepted.TotalDamage(target),
+                         .source = mob::MobDamageSource::kSummonAttack,
+                         .show_hp_to = &owner},
+        now);
+    if (!damage.applied) {
       continue;
     }
-    const mob::DamageResult damage =
-        mob->Damage(owner.character_id(), accepted.TotalDamage(target));
-    owner.socket().SendPacket(net::packets::mob_pool::MobHpIndicator(*mob));
     result.targets[result.target_count++] =
         combat::AttackTargetResult{.mob_id = target.mob_id,
                                    .template_id = target.template_id,
                                    .damage = damage.dealt,
                                    .killed = damage.killed};
-    if (damage.killed) {
-      field.OnMobDie(target.mob_id, owner.character_id(), now);
-      if (owner.field() != &field) {
-        return;
-      }
+    if (damage.killed && owner.field() != &field) {
+      return;
     }
   }
   if (const summoned::SummonedAttackHandlerFunction handler =
@@ -455,10 +459,12 @@ void SummonedPool::OnSkill(const Field& field, user::User& owner,
     refuse("no summon skill handler");
     return;
   }
-  const wz::SkillEntry* entry = nullptr;
-  const int32_t level =
-      stat::GetSkillLevel(owner.character_data(), request.skill_id, &entry);
-  if (entry == nullptr || level <= 0) {
+  const skill::RequestSkillLevel resolved = skill::ResolveRequestSkillLevel(
+      owner.character_data(), request.skill_id, skill::kNoSentSkillLevel,
+      util::NowUnixMillis());
+  const wz::SkillEntry* entry = resolved.server.entry;
+  const int32_t level = resolved.level;
+  if (entry == nullptr || resolved.refused()) {
     refuse("the skill is not learned");
     return;
   }

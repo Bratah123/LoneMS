@@ -33,6 +33,10 @@ inline constexpr int32_t kAttackRangeY = 400;
 inline constexpr int32_t kHitRangeX = 1000;
 inline constexpr int32_t kHitRangeY = 500;
 
+// A CP 421 position this far from the server's is ignored for the server's
+inline constexpr int32_t kMobZonePositionSlackX = 150;
+inline constexpr int32_t kMobZonePositionSlackY = 100;
+
 // One mob remembers at most this many attackers for the EXP share
 inline constexpr size_t kMaxDamageLogEntries = 32;
 
@@ -63,6 +67,8 @@ inline constexpr int32_t kDamageReplayLostAfter = 4;
 inline constexpr int32_t kDamageReplayConfirmations = 2;
 // A user's damage replay logs at most one line this often
 inline constexpr std::chrono::seconds kDamageReplayLogInterval{1};
+// A user sees at most one damage mismatch chat line this often
+inline constexpr std::chrono::seconds kDamageMismatchNoticeInterval{1};
 // CalcDamage +0x40 randoms a CP 111 rand search may skip, 512 hits of 8
 inline constexpr size_t kMobHitSearchRandoms = 4096;
 // +0x104 randoms ahead a hit above the formula's damage is searched

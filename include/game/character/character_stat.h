@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <string>
 
+#include "game/constants/skill_constants.h"
 #include "net/packet.h"
 
 namespace lonems::game::character {
@@ -151,20 +152,21 @@ struct CharacterStat {
   int32_t pvp_exp = 0;
   uint8_t pvp_grade = 0;
   int32_t pvp_point = 0;
-  uint8_t pvp_mode_level = 0;
+  uint8_t pvp_mode_level = constants::kPvpModeLevel;
   uint8_t pvp_mode_type = 0;
   int32_t event_point = 0;
   uint8_t alba_activity_id = 0;
   int64_t alba_start_time = 0;
   int32_t alba_duration = 0;
   bool alba_special_reward = false;
-  CharacterCard character_card;
   int64_t account_last_logout = 0;
 
-  void Encode(net::OutPacket& packet) const;
-  void Decode(net::InPacket& packet);
+  // The card is the account deck, CharacterData::MakeCharacterCard
+  void Encode(net::OutPacket& packet, const CharacterCard& card) const;
+  void Decode(net::InPacket& packet, CharacterCard& card);
   // GW_CharacterStat::DecodeChangeStat 0x6C5650, the fields in cs flags
-  void EncodeChangeStat(net::OutPacket& packet, uint64_t flags) const;
+  void EncodeChangeStat(net::OutPacket& packet, uint64_t flags,
+                        const CharacterCard& card) const;
   // GW_CharacterStat::DecodeChangeMixHairStat 0x6B4970
   void EncodeChangeMixHairStat(net::OutPacket& packet) const;
 };

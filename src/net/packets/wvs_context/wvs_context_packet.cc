@@ -35,11 +35,12 @@ OutPacket SetExclRequestSent() {
 }
 
 // The two tail blocks are KMST SetSecondaryStatChangedPoint and recovery
-OutPacket StatChanged(const game::character::CharacterStat& stat,
+OutPacket StatChanged(const game::character::CharacterData& character,
                       const uint64_t flags, const StatChangedExtra& extra) {
   OutPacket packet(opcode::Server::kStatChanged);
   packet.Encode1(extra.excl_request_sent ? 1 : 0);
-  stat.EncodeChangeStat(packet, flags);
+  const game::character::CharacterStat& stat = character.character_stat();
+  stat.EncodeChangeStat(packet, flags, character.MakeCharacterCard());
   stat.EncodeChangeMixHairStat(packet);
   packet.Encode1(extra.secondary_stat_changed_point ? 1 : 0);
   if (extra.secondary_stat_changed_point) {

@@ -1,6 +1,7 @@
 #include "game/item/item.h"
 
 #include <algorithm>
+#include <charconv>
 #include <cstdint>
 #include <expected>
 #include <optional>
@@ -8,6 +9,7 @@
 #include <string_view>
 #include <variant>
 
+#include "game/character/character_data.h"
 #include "game/constants/item_constants.h"
 #include "game/inventory/inventory.h"
 #include "game/item/item_slot.h"
@@ -291,6 +293,17 @@ PotentialOptionLevels GetItemPotentialOptionLevel(
     levels[line] = level >= 0 && level <= kMaxLevel ? level : 0;
   }
   return levels;
+}
+
+bool IsNickItem(const int32_t item_id) {
+  return item_id / kItemCategoryDivisor == kNickItemCategory;
+}
+
+int32_t GetActiveNickItem(const character::CharacterData& character) {
+  const std::string_view value = character.GetQuest(kActiveNickItemQuestId);
+  int32_t parsed = 0;
+  std::from_chars(value.data(), value.data() + value.size(), parsed);
+  return parsed;
 }
 
 int32_t GetSoulOptionLevel(const wz::ItemTemplate& weapon) {

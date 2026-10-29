@@ -2,6 +2,7 @@
 #define LONEMS_SERVER_LOGIN_LOGIN_CLIENT_H_
 
 #include <array>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -106,6 +107,10 @@ class LoginClient : public std::enable_shared_from_this<LoginClient> {
     select_character_info_ = std::move(info);
   }
 
+  // CP 61 at most once per CUICharacterCard::SaveDeck interval
+  [[nodiscard]] bool TryUpdateCharacterCard(
+      std::chrono::steady_clock::time_point now);
+
   [[nodiscard]] const client::ClientEnvironment& client_environment() const {
     return client_environment_;
   }
@@ -122,6 +127,8 @@ class LoginClient : public std::enable_shared_from_this<LoginClient> {
   CheckPasswordInfo check_password_info_;
   SelectCharacterInfo select_character_info_;
   client::ClientEnvironment client_environment_;
+  std::optional<std::chrono::steady_clock::time_point>
+      last_character_card_update_;
 };
 
 }  // namespace lonems::server

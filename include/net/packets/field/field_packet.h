@@ -8,6 +8,9 @@
 
 namespace lonems::net::packets::field {
 
+// CField::OnChangeMobZone 0x78B180: the zone a zone mob shows (0 none)
+[[nodiscard]] OutPacket ChangeMobZone(uint32_t mob_id, int32_t zone);
+
 // CField::OnSetQuickMoveInfo 0x7A8B10. An empty list hides the button
 [[nodiscard]] OutPacket SetQuickMoveInfo(
     const game::field::QuickMoveList& list);

@@ -8,6 +8,7 @@
 
 #include "game/character/job.h"
 #include "game/combat/calc_damage.h"
+#include "game/combat/calc_damage_pvm.h"
 #include "game/combat/damage_branch.h"
 #include "game/inventory/inventory.h"
 #include "game/item/body_part.h"
@@ -24,705 +25,13 @@
 namespace lonems::game::combat {
 namespace {
 
-using character::Job;
-using character::JobId;
-using mob::MobStatFlag;
-using skill::SkillId;
-using skill::SkillIdValue;
-using stat::CharacterTemporaryStat;
-
-// dbl_1AC7C30, the percent every rate of the formula divides by
-constexpr double kPercent = 100.0;
-constexpr int32_t kPercentRate = 100;
-
-// get_max_mob_count 0xCC8CB0 never names more targets than this
-constexpr int32_t kMaxMobCount = 15;
-// GetFixedDamage 0xD0ACE0 counts a storm arrow skill as this many lines
-constexpr int32_t kStormArrowLines = 6;
-// GetFixedDamage 0xD0ACE0 v19, the rate of each sub_D03630 job level
-constexpr std::array<int32_t, 5> kFixedDamageJobRate = {0, 100, 100, 150, 200};
-// GetFixedDamage 0xD0ACE0 v20, the share of each target count (index 1..19)
-constexpr std::array<int32_t, 20> kFixedDamageMobCountRate = {
-    30, 20, 20, 15, 15, 15, 12, 12, 12, 12,
-    10, 10, 10, 10, 10, 10, 10, 10, 10, 10};
-// GetFixedDamage 0xD0ACE0 rolls the fixed damage in [80, 100] percent
-constexpr double kFixedDamageRollMin = 80.0;
-// GetFixedDamage 0xD0ACE0 dbl_1AC7890, the rounding before the roll
-constexpr double kFixedDamageRound = 0.5;
-// sub_D03630 0xD03630 caps the job level at this
-constexpr int32_t kMaxFixedDamageJobLevel = 4;
-// get_job_category 0x5807A0: job % 1000 / 100, Luminous 2 and Xenon 4
-constexpr int32_t kJobCategoryModulo = 1000;
-constexpr int32_t kJobsPerBranch = 100;
-constexpr int32_t kLuminousJobCategory = 2;
-constexpr int32_t kResHybridJobCategory = 4;
-
-// SKILLENTRY +36, the Skill.wz elemAttr letter P I F L S H as a number
-enum class SkillElement : int32_t {
-  kPhysical = 0,
-  kIce = 1,
-  kFire = 2,
-  kLightning = 3,
-  kPoison = 4,
-  kHoly = 5,
-};
-
-// get_amplification 0xCDF5B0 gives 22150000 to Evan jobs 2215 and up
-constexpr int32_t kEvanAmplificationJobOffset = 5;
-// Snapfreeze Shot, in String.wz only, whose x sub_D03DE0 reads
-constexpr int32_t kSnapfreezeShotSkillId = 3211003;
-// Dark Shock, in String.wz only, split over its lines like 22181002
-constexpr int32_t kDarkShockSkillId = 32111003;
-
-// is_pierrot_mob 0xAF0770
-constexpr std::array<int32_t, 4> kPierrotMobs = {8900001, 8900002, 8900101,
-                                                 8900102};
-// is_match_pirrot_debuff 0xAF0810: the Pierrots each CapDebuff reason matches
-constexpr std::array<int32_t, 2> kPierrotDebuff190Mobs = {8900002, 8900102};
-constexpr std::array<int32_t, 2> kPierrotDebuff189Mobs = {8900001, 8900101};
-constexpr int32_t kPierrotDebuff190 = 190;
-constexpr int32_t kPierrotDebuff189 = 189;
-// SetPierrotMobDamage 0xD06860 reads the low u16 of the CapDebuff reason
-constexpr int32_t kPierrotReasonMask = 0xFFFF;
-// SetPierrotMobDamage 0xD06860 dbl_1AEE508, the rate of a matching debuff
-constexpr double kPierrotMatchRate = 50.0;
-
-// is_larkness_mix_skill 0xC6DFF0: the hundreds digit of the id is 3
-constexpr int32_t kLarknessMixDigitDivisor = 100;
-constexpr int32_t kLarknessMixDigitModulo = 10;
-constexpr int32_t kLarknessMixDigit = 3;
-
-// get_modifed_level 0xD059C0 reads CharacterData +30 as a u8
-constexpr int32_t kLevelMask = 0xFF;
-// get_modifed_level 0xD059C0 adds this while the Empress's Prayer is on
-constexpr int32_t kEmpressPrayerLevel = 40;
-
-// get_soul_dungeon_job_correlation 0xAF08E0 results
-constexpr int32_t kSoulNeutral = 0;
-constexpr int32_t kSoulStrong = 1;
-constexpr int32_t kSoulWeak = 2;
-// get_inc_soul_damage 0xAF0960, the percent of each correlation
-constexpr int32_t kSoulStrongDamage = 200;
-constexpr int32_t kSoulWeakDamage = 30;
-// MDamageForPvM reads CMobTemplate +804 only up to this soul type
-constexpr int32_t kMaxSoulType = 4;
-
-struct SoulCorrelation {
-  int32_t category = 0;
-  int32_t strong_type = 0;
-  int32_t weak_type = 0;
-};
-// get_soul_dungeon_job_correlation 0xAF08E0, one row per job category
-constexpr std::array<SoulCorrelation, 5> kSoulCorrelations = {{
-    {.category = 1, .strong_type = 3, .weak_type = 1},
-    {.category = 2, .strong_type = 0, .weak_type = 4},
-    {.category = 3, .strong_type = 4, .weak_type = 3},
-    {.category = 4, .strong_type = 2, .weak_type = 0},
-    {.category = 5, .strong_type = 1, .weak_type = 2},
-}};
-
-// is_storm_arrow_skill 0xD028F0, sorted
-constexpr std::array kStormArrowSkills = {
-    SkillId::kDragonKnightLaManchaSpear,
-    SkillId::kArchmageThunderColdLightningOrb,
-    SkillId::kHunterCoveringFire,
-    SkillId::kRangerArrowPlatter,
-    SkillId::kBowMasterHurricane1020,
-    SkillId::kJettBlasterBarrage,
-    SkillId::kJettTutorialSkill1010,
-    SkillId::kCaptainRapidFire,
-    SkillId::kCaptainBroadside,
-    SkillId::kJett2VoltBarrage,
-    SkillId::kJett3FallingStars,
-    SkillId::kJett4StarforceSalvo,
-    SkillId::kJett4BackupBeatdown,
-    SkillId::kFlameWizard4DragonBlaze1054,
-    SkillId::kWindBreaker3SentientArrow,
-    SkillId::kWindBreaker4SongOfHeaven,
-    SkillId::kWindBreaker4SpiralingVortex1009,
-    SkillId::kLuminousJrSpectralLight,
-    SkillId::kMercedes4IshtarRing,
-    SkillId::kPhantom4MilleAiguilles,
-    SkillId::kPhantom4Tempest,
-    SkillId::kHidden3SpiritFrenzy,
-    SkillId::kHidden4SpiritIncarnation,
-    SkillId::kLuminous2PressureVoid,
-    SkillId::kLuminous3SpectralLight,
-    SkillId::kResHybridJrBeamDance,
-    SkillId::kDSlayerGrimScythe,
-    SkillId::kDSlayer2SoulEater,
-    SkillId::kDSlayer3CarrionBreath,
-    SkillId::kDAvenger3VitalityVeil,
-    SkillId::kBMage4TwisterSpin,
-    SkillId::kWildHunter4WildArrowBlast1009,
-    SkillId::kWildHunter4WildArrowBlast1114,
-    SkillId::kWildHunter4WildArrowBlast1214,
-    SkillId::kMechanic4HeavySalvoPlus,
-    SkillId::kResHybrid2IonThrust,
-    SkillId::kResHybrid3Triangulation,
-    SkillId::kResHybrid4BeamDance,
-    SkillId::kABursterJrSoulBuster,
-    SkillId::kUnknownABurster2Skill1006,
-    SkillId::kABurster4SoulResonance,
-    SkillId::kCommonAirshipLv1,
-    SkillId::kUnknownCommonSkill1629,
-    SkillId::kEventFlyingBattleChairMount,
-    SkillId::kZero3WheelWind,
-    SkillId::kZero3AdvancedWheelWind,
-    SkillId::kBeastTamerFishySlap,
-    SkillId::kBeastTamer3FormationAttack,
-    SkillId::kBeastTamer3TornadoFlight,
-};
-static_assert(std::ranges::is_sorted(kStormArrowSkills, {}, SkillIdValue));
-
-[[nodiscard]] bool IsSkill(const int32_t skill_id, const SkillId id) {
-  return skill_id == SkillIdValue(id);
-}
-
-[[nodiscard]] bool IsAnySkill(const int32_t skill_id,
-                              const std::initializer_list<SkillId> ids) {
-  return std::ranges::any_of(
-      ids, [skill_id](const SkillId id) { return IsSkill(skill_id, id); });
-}
-
-// is_storm_arrow_skill 0xD028F0
-[[nodiscard]] bool IsStormArrowSkill(const int32_t skill_id) {
-  return std::ranges::binary_search(kStormArrowSkills, skill_id, {},
-                                    SkillIdValue);
-}
-
-// The 0..100 clamp MDamageForPvM gives every critical rate source
-[[nodiscard]] int32_t ClampRate(const int32_t value) {
-  return value <= 0 ? 0 : std::min(value, kPercentRate);
-}
-
-[[nodiscard]] int32_t AtLeastZero(const int32_t value) {
-  return value <= 0 ? 0 : value;
-}
-
-[[nodiscard]] int32_t Temporary(const CalcDamageUser& user,
-                                const CharacterTemporaryStat stat) {
-  return user.temporary_stats != nullptr ? user.temporary_stats->GetValue(stat)
-                                         : 0;
-}
-
-[[nodiscard]] int32_t TemporaryReason(const CalcDamageUser& user,
-                                      const CharacterTemporaryStat stat) {
-  return user.temporary_stats != nullptr ? user.temporary_stats->GetReason(stat)
-                                         : 0;
-}
-
-[[nodiscard]] int32_t TemporaryExtra(const CalcDamageUser& user,
-                                     const CharacterTemporaryStat stat,
-                                     const size_t index) {
-  return user.temporary_stats != nullptr
-             ? user.temporary_stats->GetExtra(stat, index)
-             : 0;
-}
-
-// sub_D07DF0 / sub_D06A00: the n of an indie stat's entry with one reason
-[[nodiscard]] int32_t IndieValueOfReason(const CalcDamageUser& user,
-                                         const CharacterTemporaryStat stat,
-                                         const int32_t reason) {
-  if (user.temporary_stats == nullptr) {
-    return 0;
-  }
-  for (const stat::TemporaryStatEntry& entry :
-       user.temporary_stats->entries()) {
-    if (entry.stat == stat && entry.reason == reason) {
-      return entry.value;
-    }
-  }
-  return 0;
-}
-
-// CSkillInfo::GetSkillLevel 0xCDA730 on the attacker
-[[nodiscard]] LearnedSkill Learned(const CalcDamageUser& user,
-                                   const SkillId id) {
-  return user.skills != nullptr ? user.skills->GetSkill(SkillIdValue(id))
-                                : LearnedSkill{};
-}
-
-[[nodiscard]] LearnedSkill LearnedId(const CalcDamageUser& user,
-                                     const int32_t skill_id) {
-  return user.skills != nullptr ? user.skills->GetSkill(skill_id)
-                                : LearnedSkill{};
-}
-
-// GetLevelData on a learned skill, which is only read when it is learned
-[[nodiscard]] wz::SkillLevelData LearnedData(const LearnedSkill& skill) {
-  return DamageBranchContext::LevelData(skill.entry, skill.level);
-}
-
-// is_flamewizard_job 0x89BB40
-[[nodiscard]] bool IsFlameWizardJob(const int32_t job) {
-  return job == JobId(Job::kFlameWizard) || job == JobId(Job::kFlameWizard2) ||
-         job == JobId(Job::kFlameWizard3) || job == JobId(Job::kFlameWizard4);
-}
-
-[[nodiscard]] bool IsKannaJob(const int32_t job) {
-  return character::IsJobBranch(job, Job::kKanna) ||
-         job == JobId(Job::kKannaJr);
-}
-
-[[nodiscard]] bool IsPhantomJob(const int32_t job) {
-  return character::IsJobBranch(job, Job::kPhantom) ||
-         job == JobId(Job::kPhantomJr);
-}
-
-// get_job_level_detail 0x63DD40
-[[nodiscard]] int32_t GetJobLevelDetail(const int32_t job) {
-  if (character::IsBeginnerJob(job) || job % 100 == 0 ||
-      job == JobId(Job::kCannonShooter) || job == JobId(Job::kDAvenger) ||
-      job == JobId(Job::kJett)) {
-    return 1;
-  }
-  const int32_t detail = (job % 10) + 2;
-  if (character::IsDualJob(job)) {
-    if (detail < 2) {
-      return 0;
-    }
-    if (detail <= 6) {
-      return detail;
-    }
-  }
-  if (detail >= 2 &&
-      (detail <= 4 || (detail <= 10 && character::IsEvanJob(job)))) {
-    return detail;
-  }
-  return 0;
-}
-
-// sub_D03630, the job level GetFixedDamage rates a skill root by
-[[nodiscard]] int32_t GetFixedDamageJobLevel(const int32_t root) {
-  int32_t detail = GetJobLevelDetail(root);
-  if (character::IsJobLine(root, Job::kDual1)) {
-    detail = detail < 6 ? 3 : (root / 10) - 39;
-  } else if (character::IsJobBranch(root, Job::kEvan) ||
-             root == JobId(Job::kEvanJr)) {
-    if (detail >= 9) {
-      detail = 4;
-    } else if (detail >= 6) {
-      detail = 3;
-    } else if (detail >= 2) {
-      detail = 2;
-    } else {
-      return 1;
-    }
-  } else if (detail <= 1) {
-    return 1;
-  }
-  return std::min(detail, kMaxFixedDamageJobLevel);
-}
-
-// get_job_category 0x5807A0
-[[nodiscard]] int32_t GetJobCategory(const int32_t job) {
-  if (character::IsJobBranch(job, Job::kLuminous)) {
-    return kLuminousJobCategory;
-  }
-  if (character::IsJobBranch(job, Job::kResHybrid)) {
-    return kResHybridJobCategory;
-  }
-  return job % kJobCategoryModulo / kJobsPerBranch;
-}
-
-// get_max_mob_count 0xCC8CB0 outside PvP
-[[nodiscard]] int32_t GetMaxMobCount(const wz::SkillEntry& entry,
-                                     const int32_t level,
-                                     const int32_t target_plus) {
-  const int32_t mob_count =
-      DamageBranchContext::LevelData(&entry, level).mob_count();
-  const int32_t skill_id = entry.skill_id();
-  if (IsAnySkill(skill_id,
-                 {SkillId::kKanna4VanquisherCharm, SkillId::kHayato4Shinsoku,
-                  SkillId::kJett4SingularityShock})) {
-    if (mob_count < 1) {
-      return std::min(mob_count, kMaxMobCount);
-    }
-    return std::min(util::AddWrapped(target_plus, mob_count), kMaxMobCount);
-  }
-  if (mob_count > 1 ||
-      (IsSkill(skill_id, SkillId::kBowMasterHurricane1020) && mob_count > 0)) {
-    return std::min(util::AddWrapped(target_plus, mob_count), kMaxMobCount);
-  }
-  return std::min(mob_count, kMaxMobCount);
-}
-
-// CalcDamage::GetFixedDamage 0xD0ACE0: the line a fixed damage mob takes
-[[nodiscard]] int32_t GetFixedDamage(const CalcDamageUser& user,
-                                     const int32_t skill_id,
-                                     const int32_t level,
-                                     const int32_t fixed_damage,
-                                     const uint32_t random,
-                                     const int32_t target_plus) {
-  if (fixed_damage == 0) {
-    return 0;
-  }
-  const wz::SkillEntry* entry = wz::SkillInfo::Get().GetSkill(skill_id);
-  int32_t mob_count = 1;
-  int32_t attack_count = 1;
-  if (entry != nullptr) {
-    mob_count = GetMaxMobCount(*entry, level, target_plus);
-    attack_count = DamageBranchContext::LevelData(entry, level).attack_count();
-  }
-  if (IsStormArrowSkill(skill_id)) {
-    attack_count = kStormArrowLines;
-  }
-  const int32_t job_rate = kFixedDamageJobRate[static_cast<size_t>(
-      GetFixedDamageJobLevel(skill::GetSkillRoot(skill_id)))];
-  const size_t index = mob_count <= 1
-                           ? 1
-                           : std::min(static_cast<size_t>(mob_count),
-                                      kFixedDamageMobCountRate.size() - 1);
-  const int32_t mob_count_rate = kFixedDamageMobCountRate[index];
-  const int32_t indie = util::AddWrapped(
-      Temporary(user, CharacterTemporaryStat::kIndieFixedDamageR),
-      kPercentRate);
-  attack_count = std::max(attack_count, 1);
-  const int32_t roll =
-      util::TruncateToInt32(GetRand(random, kFixedDamageRollMin, kPercent));
-  const int32_t share = util::TruncateToInt32(
-      (static_cast<double>(mob_count_rate) +
-       static_cast<double>(fixed_damage)) /
-          static_cast<double>(attack_count) * static_cast<double>(job_rate) /
-          kPercent * static_cast<double>(indie) / kPercent +
-      kFixedDamageRound);
-  return util::MulWrapped(roll, share) / kPercentRate;
-}
-
-// get_mastery_from_skill 0xCDD8E0
-[[nodiscard]] int32_t GetMasteryFromSkill(const CalcDamageUser& user,
-                                          const SkillId id) {
-  const LearnedSkill learned = Learned(user, id);
-  if (learned.level == 0 || learned.entry == nullptr) {
-    return 0;
-  }
-  return LearnedData(learned).mastery();
-}
-
-// The upgrade's mastery when it has one, else the base skill's
-[[nodiscard]] int32_t GetUpgradedMastery(const CalcDamageUser& user,
-                                         const SkillId base,
-                                         const SkillId upgrade) {
-  const int32_t base_mastery = GetMasteryFromSkill(user, base);
-  const int32_t upgraded = GetMasteryFromSkill(user, upgrade);
-  return upgraded != 0 ? upgraded : base_mastery;
-}
-
-// sub_CDE680 with no out value, the magic mastery passive of the job
-[[nodiscard]] int32_t GetMagicMastery(const CalcDamageUser& user,
-                                      const int32_t weapon_type) {
-  const int32_t job = user.job;
-  if (IsKannaJob(job)) {
-    if (weapon_type != static_cast<int32_t>(item::WeaponType::kFan)) {
-      return 0;
-    }
-    const int32_t mana_font =
-        GetMasteryFromSkill(user, SkillId::kKannaJrManaFont);
-    if (mana_font == 0) {
-      return 0;
-    }
-    const int32_t kasen = GetMasteryFromSkill(user, SkillId::kKanna4Kasen);
-    return kasen != 0 ? kasen : mana_font;
-  }
-  if (character::IsJobLine(job, Job::kEvan) ||
-      character::IsJobLine(job, Job::kEvan2)) {
-    return GetUpgradedMastery(user, SkillId::kEvan4SpellMastery,
-                              SkillId::kEvan9MagicMastery);
-  }
-  if (character::IsJobLine(job, Job::kLuminous) ||
-      character::IsJobLine(job, Job::kLuminous2)) {
-    return GetUpgradedMastery(user, SkillId::kLuminous2SpellMastery,
-                              SkillId::kLuminous4MagicMastery);
-  }
-  if (character::IsJobLine(job, Job::kBMage) ||
-      character::IsJobLine(job, Job::kBMage2)) {
-    return GetUpgradedMastery(user, SkillId::kBMage2StaffMastery,
-                              SkillId::kBMage4StaffExpert);
-  }
-  if (character::IsJobLine(job, Job::kFlameWizard) ||
-      character::IsJobLine(job, Job::kFlameWizard2)) {
-    return GetUpgradedMastery(user, SkillId::kFlameWizard2SpellControl,
-                              SkillId::kFlameWizard4PureMagic);
-  }
-  if (character::IsJobLine(job, Job::kWizardFirePoison)) {
-    const int32_t base =
-        GetMasteryFromSkill(user, SkillId::kWizardFirePoisonSpellMastery);
-    const int32_t ifrit =
-        GetMasteryFromSkill(user, SkillId::kArchmageFirePoisonIfrit);
-    return ifrit <= 0 ? base : ifrit;
-  }
-  if (character::IsJobLine(job, Job::kWizardThunderCold)) {
-    const int32_t base =
-        GetMasteryFromSkill(user, SkillId::kWizardThunderColdSpellMastery);
-    const int32_t elquines =
-        GetMasteryFromSkill(user, SkillId::kArchmageThunderColdElquines);
-    return elquines <= 0 ? base : elquines;
-  }
-  if (character::IsJobLine(job, Job::kCleric)) {
-    return GetUpgradedMastery(user, SkillId::kClericSpellMastery,
-                              SkillId::kPriestHolyFocus);
-  }
-  if (character::IsBeastTamerJob(job)) {
-    return GetMasteryFromSkill(user, SkillId::kBeastTamerJrBeastScepterMastery);
-  }
-  return 0;
-}
-
-// get_amplification 0xCDF5B0 with no skill: the y of the job's amplification
-[[nodiscard]] int32_t GetAmplification(const CalcDamageUser& user) {
-  std::optional<wz::SkillLevelData> data;
-  if (skill::CheckSkillRoot(
-          user.job, SkillIdValue(SkillId::kFlameWizard3LiberatedMagic))) {
-    const LearnedSkill liberated =
-        Learned(user, SkillId::kFlameWizard3LiberatedMagic);
-    if (liberated.level != 0) {
-      data = LearnedData(liberated);
-    }
-  }
-  if (character::IsJobLine(user.job, Job::kEvan2) &&
-      user.job - JobId(Job::kEvan2) >= kEvanAmplificationJobOffset) {
-    const LearnedSkill amplification =
-        Learned(user, SkillId::kEvan7MagicAmplification);
-    if (amplification.level != 0) {
-      data = LearnedData(amplification);
-    }
-  }
-  return data.has_value() ? data->y() : kPercentRate;
-}
-
-// The inputs of sub_D03DE0 besides the damage
-struct SkillElementInput {
-  double element_rate = 1.0;
-  double element_add = 0.0;
-  int32_t inc_max_damage = 0;
-  double element_scale = 0.0;
-  double element_reset = 0.0;
-};
-
-// sub_D03DE0, the element step of the used skill
-[[nodiscard]] double ApplySkillElement(const double damage,
-                                       const wz::SkillEntry* entry,
-                                       const int32_t level,
-                                       const CalcDamageMob& mob,
-                                       const SkillElementInput& input) {
-  if (entry == nullptr || level == 0) {
-    return damage;
-  }
-  const wz::SkillLevelData data = DamageBranchContext::LevelData(entry, level);
-  double element_rate = input.element_rate;
-  if (IsSkill(entry->skill_id(), SkillId::kRangerFlameSurge) ||
-      entry->skill_id() == kSnapfreezeShotSkillId) {
-    element_rate = static_cast<double>(data.x()) / kPercent;
-  }
-  const int32_t cap = util::AddWrapped(
-      input.inc_max_damage, DamageBranchContext::DamageOver(entry, data));
-  const auto element = static_cast<size_t>(entry->element());
-  const int32_t attribute = element < mob.damaged_elem_attr.size()
-                                ? mob.damaged_elem_attr[element]
-                                : 0;
-  return GetElementDamage(damage, attribute, element_rate, input.element_add,
-                          cap, input.element_scale, input.element_reset);
-}
-
-// sub_CE1580, the cap a limit break hyper raises to its own MDamageOver
-[[nodiscard]] double GetLimitBreakDamageOver(const CalcDamageUser& user,
-                                             const int32_t skill_id,
-                                             const double damage_over) {
-  const bool snipe = IsSkill(skill_id, SkillId::kCrossbowMasterSnipe);
-  if (!snipe && !IsAnySkill(skill_id, {SkillId::kShadowerAssassinate1014,
-                                       SkillId::kShadowerAssassinate1016})) {
-    return damage_over;
-  }
-  const SkillId hyper = snipe ? SkillId::kCrossbowMasterSnipeLimitBreak
-                              : SkillId::kShadowerAssassinateLimitBreak;
-  if (LearnedId(user, skill_id).level <= 0) {
-    return damage_over;
-  }
-  const LearnedSkill limit_break = Learned(user, hyper);
-  if (limit_break.entry == nullptr || limit_break.level <= 0) {
-    return damage_over;
-  }
-  const double limit =
-      std::max(static_cast<double>(DamageBranchContext::DamageOver(
-                   limit_break.entry, LearnedData(limit_break))),
-               static_cast<double>(kDefaultDamageOver));
-  return std::max(damage_over, limit);
-}
-
-// sub_D05200, the Kasen damage percent a Kanna fan adds
-[[nodiscard]] int32_t GetKannaFanDamageRate(const CalcDamageUser& user,
-                                            const int32_t weapon_type) {
-  if (weapon_type != static_cast<int32_t>(item::WeaponType::kFan) ||
-      !IsKannaJob(user.job)) {
-    return 0;
-  }
-  const LearnedSkill kasen = Learned(user, SkillId::kKanna4Kasen);
-  if (kasen.level == 0 || kasen.entry == nullptr) {
-    return 0;
-  }
-  return LearnedData(kasen).dam_r();
-}
-
-// sub_985E60, the weapon's incRMA* percent for one skill element
-[[nodiscard]] int32_t GetWeaponElementBoost(const int32_t weapon_item_id,
-                                            const int32_t element) {
-  if (item::GetInventoryType(weapon_item_id) !=
-      inventory::InventoryType::kEquip) {
-    return 0;
-  }
-  const wz::ItemTemplate* weapon = wz::ItemInfo::Get().GetItem(weapon_item_id);
-  if (weapon == nullptr) {
-    return 0;
-  }
-  const wz::ItemInfoInts& values = weapon->info_ints();
-  const int32_t fallback = values.Has(wz::ItemInfoInt::kElemDefault)
-                               ? values.Get(wz::ItemInfoInt::kElemDefault)
-                               : kPercentRate;
-  std::optional<wz::ItemInfoInt> key;
-  switch (static_cast<SkillElement>(element)) {
-    case SkillElement::kIce:
-      key = wz::ItemInfoInt::kIncRmai;
-      break;
-    case SkillElement::kFire:
-      key = wz::ItemInfoInt::kIncRmaf;
-      break;
-    case SkillElement::kLightning:
-      key = wz::ItemInfoInt::kIncRmal;
-      break;
-    case SkillElement::kPoison:
-      key = wz::ItemInfoInt::kIncRmas;
-      break;
-    case SkillElement::kHoly:
-      break;
-    default:
-      return kPercentRate;
-  }
-  const int32_t value =
-      key.has_value() && values.Has(*key) ? values.Get(*key) : fallback;
-  const auto stored = static_cast<int16_t>(value);
-  return stored <= 0 ? 0 : stored;
-}
-
-[[nodiscard]] bool IsPierrotMob(const int32_t template_id) {
-  return std::ranges::contains(kPierrotMobs, template_id);
-}
-
-// is_match_pirrot_debuff 0xAF0810
-[[nodiscard]] bool IsMatchPierrotDebuff(const int32_t template_id,
-                                        const int32_t reason) {
-  return (std::ranges::contains(kPierrotDebuff190Mobs, template_id) &&
-          reason == kPierrotDebuff190) ||
-         (std::ranges::contains(kPierrotDebuff189Mobs, template_id) &&
-          reason == kPierrotDebuff189);
-}
-
-// CalcDamage::SetPierrotMobDamage 0xD06860
-[[nodiscard]] double SetPierrotMobDamage(const CalcDamageUser& user,
-                                         const int32_t template_id,
-                                         const double damage) {
-  const int32_t debuff = Temporary(user, CharacterTemporaryStat::kCapDebuff);
-  if (debuff == 0 || !IsPierrotMob(template_id)) {
-    return damage;
-  }
-  const int32_t reason =
-      TemporaryReason(user, CharacterTemporaryStat::kCapDebuff) &
-      kPierrotReasonMask;
-  if (IsMatchPierrotDebuff(template_id, reason)) {
-    return kPierrotMatchRate * damage / kPercent;
-  }
-  return static_cast<double>(debuff) * damage / kPercent;
-}
-
-// is_larkness_mix_skill 0xC6DFF0
-[[nodiscard]] bool IsLarknessMixSkill(const int32_t skill_id) {
-  const int32_t root = skill::GetSkillRoot(skill_id);
-  return (character::IsJobBranch(root, Job::kLuminous) ||
-          root == JobId(Job::kLuminousJr)) &&
-         skill_id / kLarknessMixDigitDivisor % kLarknessMixDigitModulo ==
-             kLarknessMixDigit;
-}
-
-// FlameWizardSkillInfo::is_flame_orb_attack_skill 0x8AC7F0
-[[nodiscard]] bool IsFlameOrbAttackSkill(const int32_t skill_id) {
-  return IsAnySkill(skill_id, {SkillId::kFlameWizardOrbitalFlame26,
-                               SkillId::kUnknownFlameWizard2Skill28,
-                               SkillId::kUnknownFlameWizard3Skill28,
-                               SkillId::kFlameWizard4FinalOrbitalFlame10});
-}
-
-// get_modifed_level 0xD059C0: the u8 level, raised by the Empress's Prayer
-[[nodiscard]] int32_t GetModifiedLevel(const CalcDamageUser& user) {
-  int32_t level = user.character_level & kLevelMask;
-  if (Temporary(user, CharacterTemporaryStat::kMaxLevelBuff) > 0 &&
-      IsAnySkill(
-          TemporaryReason(user, CharacterTemporaryStat::kMaxLevelBuff),
-          {SkillId::kNoblesseEmpressPrayer, SkillId::kMichael0EmpressPrayer})) {
-    level += kEmpressPrayerLevel;
-  }
-  return level;
-}
-
-// get_soul_dungeon_job_correlation 0xAF08E0: 1 strong, 2 weak, 0 neither
-[[nodiscard]] int32_t GetSoulDungeonJobCorrelation(const int32_t category,
-                                                   const int32_t soul_type) {
-  if (category == 0 || category - 1 == soul_type) {
-    return kSoulNeutral;
-  }
-  for (const SoulCorrelation& row : kSoulCorrelations) {
-    if (row.category == category) {
-      if (row.strong_type == soul_type) {
-        return kSoulStrong;
-      }
-      return row.weak_type == soul_type ? kSoulWeak : kSoulNeutral;
-    }
-  }
-  return kSoulNeutral;
-}
-
-// get_inc_soul_damage 0xAF0960
-[[nodiscard]] int32_t GetIncSoulDamage(const int32_t category,
-                                       const int32_t soul_type) {
-  switch (GetSoulDungeonJobCorrelation(category, soul_type)) {
-    case kSoulStrong:
-      return kSoulStrongDamage;
-    case kSoulWeak:
-      return kSoulWeakDamage;
-    default:
-      return 0;
-  }
-}
-
-// MDamageForPvM v72, the critical rate every magic attack starts at
-constexpr int32_t kBaseCriticalRate = 5;
-// MDamageForPvM v330, the critical damage max every magic attack starts at
-constexpr int32_t kBaseCriticalMax = 50;
-// MDamageForPvM v129, the critical damage min every magic attack starts at
-constexpr int32_t kBaseCriticalMin = 20;
-// SharpEyes n holds the critical rate from bit 8 and the max in the low byte
-constexpr int32_t kSharpEyesRateShift = 8;
-constexpr int32_t kSharpEyesMaxMask = 0xFF;
 // LifeTidal n 1 adds its extra to the damage rate, 2 to the critical rate
 constexpr int32_t kLifeTidalDamageMode = 1;
 constexpr int32_t kLifeTidalCriticalMode = 2;
-// Judgement and FinalJudgement n while their critical bonus is on
-constexpr int32_t kJudgementCriticalMode = 1;
 // MDamageForPvM caps the 2210013 ignore defense at this
 constexpr int32_t kMaxIceIgnoreDefense = 100;
-// MDamageForPvM clamps the mob's EVA to this before the hit rate
-constexpr int32_t kMaxMobEva = 9999;
-// MDamageForPvM dbl_1AC7890, the share of the PSD sudden death rate
-constexpr double kSuddenDeathShare = 0.5;
 // MDamageForPvM dbl_1AEC280, the share of the rune line on a boss
 constexpr double kRuneBossShare = 0.1;
-// MDamageForPvM: an MImmune line deals this
-constexpr int32_t kImmuneLine = 1;
-// MDamageForPvM dbl_1AC7E30 / dbl_1AC8090, the inflation step past 300
-constexpr int32_t kInflationThreshold = 300;
-constexpr double kInflationDivisor = 1000.0;
-constexpr double kInflationScale = 3.0;
-// MDamageForPvM: Lv2MDamX adds 50 times its value per level
-constexpr int32_t kLevelDamageScale = 50;
 // MDamageForPvM: the keydown rate is 10 plus 90 times the held share
 constexpr int32_t kKeyDownBase = 10;
 constexpr int32_t kKeyDownScale = 90;
@@ -733,14 +42,6 @@ constexpr int32_t kLarknessExtraLineRate = 50;
 // MDamageForPvM larkness flags (the u8 its sender passes)
 constexpr int32_t kLarknessFlagLines = 1;
 constexpr int32_t kLarknessFlagMix = 2;
-// MDamageForPvM dbl_1AC7280, the least a line deals before the cap
-constexpr double kMinLineDamage = 1.0;
-// MDamageForPvM dbl_1AC7890, HalfstatByDebuff halves the damage
-constexpr double kHalfstatShare = 0.5;
-// MDamageForPvM: the Enrage n is a damage rate times 100
-constexpr int32_t kEnrageRateScale = 100;
-// MDamageForPvM: a skill of SKILLENTRY +20 type 3 takes FinalAttackDamR
-constexpr int32_t kFinalAttackSkillType = 3;
 // The u16 job MDamageForPvM's Burning / Storm Magic switch reads
 constexpr int32_t kJobMask = 0xFFFF;
 // MDamageForPvM reads a Siphon Vitality reason in this range or 80001634
@@ -841,8 +142,9 @@ void SetUpMagicCritical(DamageBranchContext& context, MDamageLocals& locals) {
   }
   const int32_t sharp_eyes =
       Temporary(user, CharacterTemporaryStat::kSharpEyes);
-  const int32_t sharp_eyes_rate = ClampRate(sharp_eyes >> kSharpEyesRateShift);
-  const int32_t sharp_eyes_max = sharp_eyes & kSharpEyesMaxMask;
+  const int32_t sharp_eyes_rate =
+      ClampRate(sharp_eyes >> kCriticalPackRateShift);
+  const int32_t sharp_eyes_max = sharp_eyes & kCriticalPackMaxMask;
   const int32_t indie_rate = util::AddWrapped(
       util::AddWrapped(sharp_eyes_rate,
                        Temporary(user, CharacterTemporaryStat::kIndieCr)),
@@ -983,11 +285,11 @@ void FinishMagicSetup(DamageBranchContext& context, MDamageLocals& locals) {
       ApplyIgnoreMobDef(false, user, context.skill, mob, charisma_ignore, 0,
                         locals.magic_ignore_defense, 0);
   context.soul_damage_r = 0;
-  const int32_t soul_type = locals.magic.mob.soul_type;
-  if (context.attack.soul_dungeon &&
-      static_cast<uint32_t>(soul_type) <= static_cast<uint32_t>(kMaxSoulType)) {
+  const int32_t mob_job_category = locals.magic.mob.mob_job_category;
+  if (context.attack.soul_dungeon && static_cast<uint32_t>(mob_job_category) <=
+                                         static_cast<uint32_t>(kMaxSoulType)) {
     context.soul_damage_r =
-        GetIncSoulDamage(GetJobCategory(user.job), soul_type);
+        GetIncSoulDamage(GetJobCategory(user.job), mob_job_category);
   }
   context.critical_max = util::AddWrapped(
       context.critical_max,
@@ -997,13 +299,6 @@ void FinishMagicSetup(DamageBranchContext& context, MDamageLocals& locals) {
 }
 
 constexpr int32_t kRandomCount = static_cast<int32_t>(kCalcDamageRandomCount);
-
-// (int)(GetStarForceDamageRate(class) * line), how the fixed lines end
-[[nodiscard]] int32_t StarForceLine(const CalcDamageAttack& attack,
-                                    const int32_t line) {
-  return util::TruncateToInt32(GetStarForceDamageRate(attack.star_force_class) *
-                               static_cast<double>(line));
-}
 
 // MDamageForPvM: a line before the formula. True once the line is done
 [[nodiscard]] bool RunMagicLinePrefix(DamageBranchContext& context,
@@ -1210,14 +505,6 @@ void RollMagicCritical(DamageBranchContext& context, MDamageLocals& locals) {
                    context.damage;
 }
 
-// MobStat Stun, Blind, Freeze or Smite, which the abnormal rates read
-[[nodiscard]] bool HasAbnormalStatus(const DamageBranchContext& context) {
-  return context.MobStatusValue(MobStatFlag::kStun) > 0 ||
-         context.MobStatusValue(MobStatFlag::kBlind) > 0 ||
-         context.MobStatusValue(MobStatFlag::kFreeze) > 0 ||
-         context.MobStatusValue(MobStatFlag::kSmite) > 0;
-}
-
 // MDamageForPvM after the critical: the mob's statuses, kind and keydown
 void ApplyMagicMobBonus(DamageBranchContext& context,
                         const MDamageLocals& locals) {
@@ -1225,7 +512,7 @@ void ApplyMagicMobBonus(DamageBranchContext& context,
   const MDamageMob& magic_mob = locals.magic.mob;
   const CalcDamageAdditional& additional = locals.magic.additional;
   double damage = context.damage;
-  if (magic_mob.burned_count != 0 || HasAbnormalStatus(context) ||
+  if (context.mob.total_dot_count != 0 || HasAbnormalStatus(context) ||
       magic_mob.freeze_count > 0) {
     LearnedSkill element_magic{};
     const int32_t job = user.job & kJobMask;
@@ -1326,7 +613,7 @@ void ApplyMagicLateBonus(DamageBranchContext& context,
             kPercentRate, util::MulWrapped(locals.data.x(), mob_count - 1))) *
         damage / kPercent;
   }
-  const int32_t burned = magic.mob.burned_count;
+  const int32_t burned = context.mob.total_dot_count;
   if (context.UsedSkillIs(SkillId::kArchmageFirePoisonMystEruption) &&
       burned > 0) {
     damage = damage +
@@ -1387,42 +674,6 @@ void ApplyMagicLateBonus(DamageBranchContext& context,
     return true;
   }
   return false;
-}
-
-// MDamageForPvM v235, the rate the mob's kind gives
-[[nodiscard]] int32_t GetMagicMobKindRate(const DamageBranchContext& context) {
-  const CalcDamageUser& user = context.user;
-  const CalcDamageMob& mob = context.mob;
-  int32_t rate = 0;
-  if (!mob.boss || mob.party_bonus_mob) {
-    if (!mob.tower) {
-      rate = user.psd.nbdam_r;
-    }
-  } else if (!mob.tower) {
-    rate = GetBossDamageRate(user);
-  }
-  if (mob.tower) {
-    rate = util::AddWrapped(rate, user.psd.tower_dam_r);
-  }
-  if (HasAbnormalStatus(context)) {
-    rate = util::AddWrapped(rate, user.psd.abnormal_dam_r);
-  }
-  return rate;
-}
-
-// The rate a party-shared mob status gives: its own n or its party value
-[[nodiscard]] int32_t GetOwnedStatusRate(const DamageBranchContext& context,
-                                         const MobStatFlag stat) {
-  const CalcDamageMobStatus* status = context.MobStatus(stat);
-  if (status == nullptr || status->value <= 0) {
-    return 0;
-  }
-  if (status->owner_character_id == context.user.character_id) {
-    return status->value;
-  }
-  const int32_t party_id = context.user.party_id;
-  return party_id != 0 && status->party_id == party_id ? status->party_value
-                                                       : 0;
 }
 
 // MDamageForPvM: the rates from the attacker's temporary stats and job
@@ -1579,10 +830,9 @@ void ApplyMagicLateBonus(DamageBranchContext& context,
 [[nodiscard]] int32_t GetMagicDamageRate(DamageBranchContext& context,
                                          const MDamageLocals& locals) {
   const CalcDamageUser& user = context.user;
-  int32_t rate =
-      util::AddWrapped(util::AddWrapped(user.total_dam_r, user.psd.dip_r),
-                       util::AddWrapped(context.mob.set_item_damage_r,
-                                        GetMagicMobKindRate(context)));
+  int32_t rate = util::AddWrapped(
+      util::AddWrapped(user.total_dam_r, user.psd.dip_r),
+      util::AddWrapped(context.mob.set_item_damage_r, GetMobKindRate(context)));
   rate = util::AddWrapped(rate, GetMagicBuffRate(context, locals));
   rate = util::AddWrapped(Temporary(user, CharacterTemporaryStat::kIndieDamR),
                           rate);
@@ -1624,39 +874,6 @@ void ApplyMagicLarkness(DamageBranchContext& context,
   context.damage = static_cast<double>(rate) * context.damage / kPercent;
 }
 
-// MDamageForPvM: the passive stat to damage adds
-void ApplyMagicStatToDamage(DamageBranchContext& context) {
-  const CalcDamageUser& user = context.user;
-  const PsdDamageParam& psd = user.psd;
-  const auto add = [&context](const int32_t value) {
-    context.damage = static_cast<double>(value) + context.damage;
-  };
-  if (psd.acc2dam > 0) {
-    add(util::MulWrapped(psd.acc2dam, user.stat_to_damage_acc) / kPercentRate);
-  }
-  if (psd.pdd2dam > 0) {
-    add(util::MulWrapped(psd.pdd2dam, user.basic_pdd) / kPercentRate);
-  }
-  if (psd.mdd2dam > 0) {
-    add(util::MulWrapped(psd.mdd2dam, user.basic_mdd) / kPercentRate);
-  }
-  if (psd.lv2dam_x > 0) {
-    add(util::MulWrapped(psd.lv2dam_x, user.level));
-  }
-  if (psd.mhp2dam_x > 0) {
-    add(util::MulWrapped(psd.mhp2dam_x, user.max_hp) / kPercentRate);
-  }
-  if (psd.mmp2dam_x > 0) {
-    add(util::MulWrapped(psd.mmp2dam_x, user.max_mp) / kPercentRate);
-  }
-  const int32_t stance_link =
-      Temporary(user, CharacterTemporaryStat::kMichaelStanceLink);
-  if (stance_link != 0) {
-    context.damage =
-        static_cast<double>(stance_link) / kPercent * context.damage;
-  }
-}
-
 // MDamageForPvM v327, the damage cap of the line
 [[nodiscard]] double GetMagicDamageCap(const DamageBranchContext& context,
                                        const MDamageLocals& locals) {
@@ -1685,13 +902,13 @@ void FinishMagicLine(DamageBranchContext& context,
         context.damage / static_cast<double>(std::max(context.lines, 1));
   }
   ApplyMagicLarkness(context, locals);
-  ApplyMagicStatToDamage(context);
+  ApplyStatToDamage(context);
   context.cap = GetMagicDamageCap(context, locals);
   double damage = context.damage;
   if (magic.mob.has_mob_zone && magic.mob_zone > 0) {
     const bool zone_in =
-        Temporary(user, CharacterTemporaryStat::kTouchMe) > 0 &&
-        magic.touch_me_target;
+        Temporary(user, CharacterTemporaryStat::kMobZoneState) > 0 &&
+        magic.in_mob_zone_state;
     damage = static_cast<double>(zone_in ? magic.mob.mob_zone_in_rate
                                          : magic.mob.mob_zone_out_rate) *
              damage / kPercent;
@@ -1717,7 +934,7 @@ void FinishMagicLine(DamageBranchContext& context,
   line = std::min(line, context.cap);
   int32_t value = util::TruncateToInt32(line);
   if (context.UsedSkillIs(SkillId::kBeastTamer3DefensiveFormation) &&
-      magic.mob.unknown_640) {
+      magic.mob.hp_tag_color != 0) {
     value = 0;
   }
   if ((context.idx - locals.line_idx) % kRandomCount == 0) {

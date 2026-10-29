@@ -20,6 +20,8 @@
 #include "game/field/pool/reactor_pool.h"
 #include "game/field/pool/summoned_pool.h"
 #include "game/field/pool/user_pool.h"
+#include "game/mob/mob_behavior.h"
+#include "game/mob/mob_skill.h"
 #include "game/reward/reward.h"
 #include "net/packets/field/mob_pool_packet.h"
 #include "net/packets/stage/stage_packet.h"
@@ -80,6 +82,31 @@ struct TransferFieldRequest {
   FieldPoint position;
 };
 
+// A CP 421 request (CUserLocal::SendMobZoneStateChangeRequest 0x149CA90)
+struct MobZoneStateRequest {
+  ObjectId mob_id = 0;
+  int32_t x = 0;
+  int32_t y = 0;
+};
+
+// One damage on a mob, from any source
+struct MobDamageRequest {
+  uint32_t attacker = 0;
+  int64_t amount = 0;
+  mob::MobDamageSource source = mob::MobDamageSource::kAttack;
+  // Gets LP 776 for the mob, before its death. Null for nobody
+  const user::User* show_hp_to = nullptr;
+};
+
+struct MobDamageOutcome {
+  // False when no live mob had the id
+  bool applied = false;
+  // The mob's behavior turned the whole amount away
+  bool gated = false;
+  int64_t dealt = 0;
+  bool killed = false;
+};
+
 // A killed mob after it left the pool, for the kill counts and rewards
 struct DeadMob {
   const wz::MobTemplate* mob_template = nullptr;
@@ -134,8 +161,9 @@ class Field {
 
   void OnUserMove(user::User& user, std::span<const uint8_t> raw_path,
                   const MovePath& path) const;
+  // Accepts a commanded cast, picks the next command and answers LP 766
   void OnMobMove(const user::User& controller, const MobMoveRequest& request,
-                 bool next_attack_possible);
+                 bool next_attack_possible, FieldClock::time_point now);
   // Relays LP 820 to every user who sees the NPC, the controller included
   void OnNpcMove(const user::User& controller, const NpcMoveRequest& request);
   // LP 539 to every other user of the field
@@ -153,13 +181,26 @@ class Field {
       user::User& user, const combat::AttackRequest& request,
       const wz::SkillLevelData& skill, const combat::AttackDraws& draws,
       const combat::AttackReplayInput& input, FieldClock::time_point now);
+  // The only way a mob loses HP: its behavior's gate, Mob::Damage, LP 776,
+  // then its death or its damage hooks
+  MobDamageOutcome DamageMob(ObjectId mob_id, const MobDamageRequest& request,
+                             FieldClock::time_point now);
   // Revives, MobLeaveField, EXP by damage share, kill counts and drops
   void OnMobDie(ObjectId mob_id, uint32_t last_hitter,
                 FieldClock::time_point now);
+  // The WZ effect of a cast CP 641 reported, with its packets
+  mob::MobSkillEffectResult OnMobSkill(ObjectId mob_id,
+                                       const mob::MobSkillCast& cast,
+                                       FieldClock::time_point now);
   // Sets statuses on a live mob and sends LP 768. False: no such mob or none
   bool SetMobTemporaryStat(ObjectId mob_id,
                            std::span<const mob::MobTemporaryStatEntry> entries,
                            FieldClock::time_point now);
+  // CP 421: whether the user stands in the mob's zone. The caller sends LP 655
+  void OnUserRequestChangeMobZoneState(user::User& user,
+                                       const MobZoneStateRequest& request);
+  // LP 407: the zone a zone mob shows, 0 for none. False when refused
+  bool SetMobZone(ObjectId mob_id, int32_t zone);
   // Kills a live mob outright (an instant KO), credited to the user
   bool KillMob(user::User& user, ObjectId mob_id, FieldClock::time_point now);
   // A mob no MobGen respawns, on the floor at or below (x, y). Its object id
@@ -216,8 +257,32 @@ class Field {
   [[nodiscard]] util::Rng* rng() const { return channel_->rng; }
 
  private:
+  // Holds the channel's action queue while an entry point runs
+  class MobActionScope;
+
   [[nodiscard]] user::FieldPosition ResolveSpawn(
       const TransferTarget& target) const;
+  void HandleMobDeath(ObjectId mob_id, const mob::MobDeathEvent& death,
+                      FieldClock::time_point now);
+  [[nodiscard]] mob::MobBehaviorContext MakeMobContext(
+      const mob::Mob& mob, FieldClock::time_point now);
+  // Every mob within the cast's rect, the caster first
+  [[nodiscard]] mob::MobSkillTargets FindMobSkillTargets(
+      const mob::Mob& caster, const mob::MobSkillCast& cast,
+      const wz::MobSkillLevelData& data) const;
+  // Heals a live mob: LP 771, LP 772 with the negative amount, LP 776
+  int64_t HealMob(ObjectId mob_id, int64_t amount, int32_t skill,
+                  int32_t level);
+  // OnStatusChanged after a set or reset of one mob's statuses
+  void NotifyMobStatus(ObjectId mob_id, const mob::MobStatFlags& set,
+                       const mob::MobStatFlags& reset,
+                       FieldClock::time_point now);
+  // A due expiry, MP regen, command expiry or behavior wake of one mob
+  void UpdateMob(ObjectId mob_id, FieldClock::time_point now);
+  void ApplyMobAction(const mob::MobAction& action,
+                      FieldClock::time_point now);
+  void DispatchMobBehaviorEvents(FieldClock::time_point now);
+  void DrainMobActions(FieldClock::time_point now);
 
   const wz::FieldTemplate* field_template_;
   const FieldChannel* channel_;
@@ -229,6 +294,8 @@ class Field {
   DropPool drop_pool_;
   ReactorPool reactor_pool_;
   SummonedPool summoned_pool_;
+  // The actions this field's mob behaviors queued, never another field's
+  mob::MobActionQueue mob_actions_;
   FieldClock::time_point empty_since_;
 };
 

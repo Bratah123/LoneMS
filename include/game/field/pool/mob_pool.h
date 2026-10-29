@@ -62,6 +62,18 @@ enum class DayTime : uint8_t {
 // Map.wz useDay / useNight. A life that sets neither spawns at any hour
 [[nodiscard]] bool SpawnsAt(const wz::FieldLife& life, DayTime day_time);
 
+// A behavior hook a pool change owes, run by the Field at its next drain
+enum class MobBehaviorEventType : uint8_t {
+  kSpawn,
+  kControllerChange,
+};
+
+struct MobBehaviorEvent {
+  MobBehaviorEventType type = MobBehaviorEventType::kSpawn;
+  ObjectId mob_id = 0;
+  uint32_t old_controller = 0;
+};
+
 // How many mobs a field keeps alive: min with one user, up to max when full
 struct MobCapacity {
   int32_t min = 1;
@@ -105,6 +117,11 @@ class MobPool {
   void OnUserEnter(const user::User& user);
   void OnUserLeave(const user::User& user, const UserPool& users);
 
+  // Spawns and controller changes of mobs with a behavior, for the drain
+  [[nodiscard]] std::vector<MobBehaviorEvent>& behavior_events() {
+    return behavior_events_;
+  }
+
  private:
   // Live mobs of one Map.wz mobAliveReq template
   struct AliveRequirement {
@@ -122,11 +139,13 @@ class MobPool {
   ObjectId Insert(mob::Mob mob, mob::MobAppearType appear,
                   const UserPool& users);
   void CountAlive(int32_t template_id, int32_t delta);
+  void NoteControllerChange(const mob::Mob& mob, uint32_t old_controller);
 
   ObjectSlots<mob::Mob> mobs_;
   std::vector<MobGen> gens_;
   std::vector<uint32_t> refill_candidates_;
   std::vector<AliveRequirement> alive_requirements_;
+  std::vector<MobBehaviorEvent> behavior_events_;
   MobCapacity capacity_;
   std::chrono::milliseconds create_interval_{};
   FieldClock::time_point next_create_;

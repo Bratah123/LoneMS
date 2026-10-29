@@ -32,8 +32,6 @@
     "?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?")                                \
   T(SkillCooltime, skill_cooltimes, "skill_cooltimes", "skill_id, remain",     \
     "?, ?")                                                                    \
-  T(LinkedSkillLevelUp, linked_skill_level_ups, "linked_skill_level_ups",      \
-    "skill_id, level", "?, ?")                                                 \
   T(QuestRecordString, quest_record_strings, "quest_record_strings",           \
     "record_key, value", "?, ?")                                               \
   T(MiniGameRecord, mini_game_records, "mini_game_records",                    \

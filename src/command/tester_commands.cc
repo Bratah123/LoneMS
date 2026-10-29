@@ -1,6 +1,9 @@
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <format>
+#include <limits>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -9,11 +12,15 @@
 #include "game/character/character_stat.h"
 #include "game/field/field.h"
 #include "game/field/pool/user_pool.h"
+#include "game/mob/mob.h"
+#include "game/mob/mob_behavior.h"
+#include "game/mob/mob_skill.h"
 #include "game/skill/skill_event.h"
 #include "game/stat/basic_stat.h"
 #include "game/stat/secondary_stat.h"
 #include "user/user.h"
 #include "util/ascii.h"
+#include "wz/mob_info.h"
 
 namespace lonems::command {
 
@@ -79,6 +86,11 @@ LONEMS_COMMAND("stats", kTester, "[name]",
   context.Reply("ACC {} / {}  EVA {} / {}  Speed {}%  Jump {}%  Attack {}",
                 window.acc, window.magic_acc, window.eva, window.magic_eva,
                 window.speed, window.jump, window.attack_speed);
+  if (window.damage_shown) {
+    context.Reply("Damage {} ~ {}", window.damage_min, window.damage_max);
+  } else {
+    context.Reply("Damage: none (no weapon type)");
+  }
   context.Reply(
       "Traits: ambition {} insight {} willpower {} diligence {} "
       "empathy {} charm {}",
@@ -125,6 +137,88 @@ LONEMS_COMMAND("skillevents", kTester, "[name]",
   }
   if (events.overflowed()) {
     context.Reply(ReplyStyle::kNote, "Some hooks did not fit and do not run.");
+  }
+}
+
+LONEMS_COMMAND("mobai", kTester, "[object id]",
+               "Shows the AI, pending skill and cooldowns of a mob.") {
+  game::field::Field* field = context.user().field();
+  if (field == nullptr) {
+    return;
+  }
+  const std::span<const std::string_view> args = context.args();
+  const game::mob::Mob* mob = nullptr;
+  if (!args.empty()) {
+    const std::optional<uint32_t> id = ParseNumber<uint32_t>(args[0]);
+    mob = id.has_value() ? field->mob_pool().Find(*id) : nullptr;
+  } else {
+    int64_t best = std::numeric_limits<int64_t>::max();
+    const user::FieldPosition& at = context.user().position();
+    for (const game::mob::Mob& candidate : field->mob_pool().mobs()) {
+      const int64_t dx = int64_t{candidate.x()} - at.x;
+      const int64_t dy = int64_t{candidate.y()} - at.y;
+      if ((dx * dx) + (dy * dy) < best) {
+        best = (dx * dx) + (dy * dy);
+        mob = &candidate;
+      }
+    }
+  }
+  if (mob == nullptr) {
+    context.Reply("No such mob in this field.");
+    return;
+  }
+  const game::mob::MobBehavior* behavior = mob->behavior();
+  const auto now = game::mob::MobStatClock::now();
+  const auto seconds_until = [now](const game::mob::MobStatClock::time_point at) {
+    return std::chrono::duration<double>(at - now).count();
+  };
+  context.Reply(ReplyStyle::kTitle, "Mob {} ({}): {}", mob->object_id(),
+                mob->template_id(),
+                behavior == nullptr ? std::string_view("WZ") : behavior->name());
+  context.Reply("HP {} / {} ({}%), MP {} / {}, controller {}", mob->hp(),
+                mob->max_hp(), mob->hp_percent(), mob->mp(),
+                mob->mob_template().max_mp(), mob->controller());
+  const game::mob::MobSkillState& state = mob->skill_state();
+  if (const std::optional<game::mob::MobSkillCommand>& pending =
+          state.pending();
+      pending.has_value()) {
+    context.Reply("Pending: slot {} skill {} level {}{}{}", pending->slot.index,
+                  pending->slot.skill, pending->slot.level,
+                  pending->forced ? ", forced" : "",
+                  pending->sent ? ", sent" : "");
+  } else {
+    context.Reply("Pending: none");
+  }
+  if (behavior != nullptr) {
+    std::string thresholds;
+    const std::span<const uint8_t> declared = behavior->hp_thresholds();
+    for (size_t index = 0; index < declared.size(); ++index) {
+      thresholds += std::format(" {}{}", declared[index],
+                                state.threshold_passed(index) ? "*" : "");
+    }
+    const bool waking =
+        behavior->wake_at() != game::mob::MobStatClock::time_point::max();
+    context.Reply("Thresholds:{} wake {}", thresholds.empty() ? " none" : thresholds,
+                  waking ? std::format("in {:.1f} s", seconds_until(behavior->wake_at()))
+                         : std::string("none"));
+  }
+  const std::span<const wz::MobSkillInfo> skills = mob->mob_template().skills();
+  for (size_t index = 0; index < skills.size(); ++index) {
+    const std::optional<game::mob::MobSkillSlot> slot =
+        game::mob::MakeMobSkillSlot(mob->mob_template(), index);
+    if (!slot.has_value()) {
+      context.Reply(ReplyStyle::kNote, "Slot {}: {} level {}, not commanded ({})",
+                    index, skills[index].skill, skills[index].level,
+                    game::mob::MobSkillFamilyName(
+                        game::mob::GetMobSkillFamily(skills[index].skill)));
+      continue;
+    }
+    const double cooling = seconds_until(state.next_use(index));
+    context.Reply("Slot {}: {} level {}, {}, used {}", index, slot->skill,
+                  slot->level,
+                  cooling > 0 ? std::format("cooling {:.1f} s", cooling)
+                              : std::string("ready"),
+                  state.uses(index));
   }
 }
 }  // namespace lonems::command

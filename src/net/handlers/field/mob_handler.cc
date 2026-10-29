@@ -63,7 +63,8 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kMobMove) {
   request.rand_times = std::span(rand_times).first(rand_time_count);
   request.path = &path;
   field->OnMobMove(client, request,
-                   (request.flags & kMobMoveNextAttackRequest) != 0);
+                   (request.flags & kMobMoveNextAttackRequest) != 0,
+                   game::field::FieldClock::now());
 }
 
 }  // namespace lonems::server

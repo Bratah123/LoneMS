@@ -11,12 +11,15 @@
 #include "game/character/character_records.h"
 #include "game/character/character_stat.h"
 #include "game/character/job.h"
+#include "game/character/new_character.h"
+#include "game/combat/calc_damage.h"
 #include "game/inventory/inventory.h"
 #include "game/item/body_part.h"
 #include "game/item/item.h"
 #include "game/item/item_slot.h"
 #include "game/skill/skill.h"
 #include "game/skill/skill_id.h"
+#include "game/skill/skill_level.h"
 #include "game/stat/basic_stat.h"
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
@@ -105,13 +108,12 @@ bool IsJettJob(const int32_t job) {
 
 wz::SkillLevelData LearnedLevelData(const character::CharacterData& character,
                                     const SkillId skill_id) {
-  const wz::SkillEntry* entry = nullptr;
-  const int32_t level =
-      GetSkillLevel(character, skill::SkillIdValue(skill_id), &entry);
-  if (entry == nullptr || level <= 0) {
+  const skill::SkillLevel level =
+      skill::GetSkillLevel(character, skill::SkillIdValue(skill_id));
+  if (level.entry == nullptr || level.level <= 0) {
     return {};
   }
-  return entry->GetLevelData(level);
+  return level.entry->GetLevelData(level.level);
 }
 
 // sub_CDF930
@@ -480,17 +482,14 @@ void SecondaryStat::SetFrom(const character::CharacterData& character,
     eva_ += data.eva();
   }
   const int32_t novice_root = skill::GetNoviceSkillRoot(job);
-  const wz::SkillEntry* first_entry = nullptr;
-  const wz::SkillEntry* second_entry = nullptr;
-  const int32_t first = GetSkillLevel(
-      character, novice_root * skill::kSkillsPerRoot + kNoviceStatSkill1,
-      &first_entry);
-  const int32_t second = GetSkillLevel(
-      character, novice_root * skill::kSkillsPerRoot + kNoviceStatSkill2,
-      &second_entry);
-  if (const int32_t novice_level = std::max(first, second); novice_level > 0) {
-    const wz::SkillEntry* entry = first <= second ? second_entry : first_entry;
-    const wz::SkillLevelData data = entry->GetLevelData(novice_level);
+  const skill::SkillLevel first = skill::GetSkillLevel(
+      character, novice_root * skill::kSkillsPerRoot + kNoviceStatSkill1);
+  const skill::SkillLevel second = skill::GetSkillLevel(
+      character, novice_root * skill::kSkillsPerRoot + kNoviceStatSkill2);
+  const skill::SkillLevel& novice =
+      first.level <= second.level ? second : first;
+  if (novice.level > 0 && novice.entry != nullptr) {
+    const wz::SkillLevelData data = novice.entry->GetLevelData(novice.level);
     pad_ += data.x();
     mad_ += data.y();
     acc_ += data.z();
@@ -1706,6 +1705,17 @@ StatWindow MakeStatWindow(const character::CharacterData& character,
   window.attack_speed = GetAttackActionSpeed(
       character, temporary, psd.action_speed, GetWeaponAttackSpeed(character),
       kNoSkill, field_type);
+  // CUIStat::Draw 0x12D2820 draws the range only for a weapon type
+  const combat::MaxDamageArgs range_args = combat::MakeMaxDamageArgs(
+      character, psd, secondary, field_id, field_type);
+  if (character::GetWeaponType(range_args.weapon_item_id) !=
+      item::WeaponType::kNone) {
+    const combat::DamageRange range = combat::GetMaxDamage(
+        character, basic, secondary, psd, temporary, range_args);
+    window.damage_shown = true;
+    window.damage_min = range.min;
+    window.damage_max = range.max;
+  }
   return window;
 }
 

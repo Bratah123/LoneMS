@@ -13,6 +13,7 @@
 #include "db/character_repository.h"
 #include "game/character/avatar_data.h"
 #include "game/character/avatar_look.h"
+#include "game/character/character_card.h"
 #include "game/character/character_records.h"
 #include "game/character/character_stat.h"
 #include "game/inventory/inventory.h"
@@ -162,6 +163,46 @@ struct Rank {
   void Encode(net::OutPacket& packet) const;
 };
 
+// One entry of a bonus map, keyed by skill
+struct SkillLevelValue {
+  int32_t skill_id = 0;
+  int32_t value = 0;
+};
+
+// The members sub_14CF8F0 and sub_1497790 rebuild, never saved
+struct SkillLevelBonus {
+  // mSkillRecordEx +2218, sorted by skill
+  std::vector<SkillLevelValue> record_ex;
+  // mSkillRecordEx2 +2242, sorted by skill
+  std::vector<SkillLevelValue> record_ex2;
+  // The +2538 map GetPassiveSkillLevelUpBonus 0xC77710 sums, sorted by skill
+  std::vector<SkillLevelValue> passive;
+  // +2126 CTS CombatOrders n, raises the cap of combatOrders skills
+  int32_t combat_orders = 0;
+  // +2142 CTS 45 n, added to every skill level
+  int32_t skill_level_bonus = 0;
+
+  void Clear() {
+    record_ex.clear();
+    record_ex2.clear();
+    passive.clear();
+    combat_orders = 0;
+    skill_level_bonus = 0;
+  }
+};
+
+// What the account's other characters give this one, built at load
+struct AccountSkills {
+  // Link copies and the blessings, encoded after the character's own records
+  std::vector<SkillRecord> records;
+  // mLinkedSkillLevelUp, the CharacterData L100 block
+  std::vector<LinkedSkillLevelUp> linked_skill_level_ups;
+  // sLinkedCharacter, the Blessing of the Fairy tooltip name
+  RecordName linked_character;
+  // sTopCygnusCharacter, the Empress's Blessing tooltip name
+  RecordName top_cygnus_character;
+};
+
 class CharacterData {
  public:
   [[nodiscard]] static CharacterData FromRows(
@@ -213,6 +254,12 @@ class CharacterData {
   [[nodiscard]] CharacterDataEx& mutable_ex() { return ex_; }
   [[nodiscard]] const CharacterRecords& records() const { return records_; }
   [[nodiscard]] CharacterRecords& mutable_records() { return records_; }
+  [[nodiscard]] const CharacterCardDeck& character_card_deck() const {
+    return character_card_deck_;
+  }
+  void set_character_card_deck(const CharacterCardDeck& deck) {
+    character_card_deck_ = deck;
+  }
   [[nodiscard]] const Rank& rank() const { return rank_; }
   [[nodiscard]] bool on_family() const { return on_family_; }
   [[nodiscard]] int64_t reserved_delete_at() const {
@@ -236,11 +283,32 @@ class CharacterData {
                                             std::string_view key,
                                             std::string_view value);
   [[nodiscard]] std::string_view GetQuestExValue(uint16_t quest_id) const;
+  // The character's own record, then one the account gives
   [[nodiscard]] const SkillRecord* GetSkillRecord(int32_t skill_id) const;
   void SetSkillRecord(const SkillRecord& record);
+  [[nodiscard]] const SkillLevelBonus& skill_level_bonus() const {
+    return skill_level_bonus_;
+  }
+  [[nodiscard]] SkillLevelBonus& mutable_skill_level_bonus() {
+    return skill_level_bonus_;
+  }
+  [[nodiscard]] const AccountSkills& account_skills() const {
+    return account_skills_;
+  }
+  [[nodiscard]] AccountSkills& mutable_account_skills() {
+    return account_skills_;
+  }
+  [[nodiscard]] std::span<const SkillRecord> account_skill_records() const {
+    return account_skills_.records;
+  }
 
   [[nodiscard]] AvatarLook MakeAvatarLook() const;
   [[nodiscard]] AvatarData MakeAvatarData() const;
+  // The deck with this character's own card at its live level and job
+  [[nodiscard]] CharacterCard MakeCharacterCard() const;
+  [[nodiscard]] bool IsInCharacterCardDeck() const {
+    return character_card_deck_.Contains(id());
+  }
 
  private:
   struct EquippedItem {
@@ -279,12 +347,18 @@ class CharacterData {
   ZeroInfo zero_info_;
   CharacterDataEx ex_;
   CharacterRecords records_;
+  SkillLevelBonus skill_level_bonus_;
+  AccountSkills account_skills_;
+  CharacterCardDeck character_card_deck_;
   Rank rank_;
   bool on_family_ = false;
   int64_t reserved_delete_at_ = 0;
   int64_t created_at_ = 0;
   uint64_t save_seq_ = 0;
 };
+
+[[nodiscard]] CharacterCardDeck CharacterCardDeckFromRows(
+    std::span<const db::CharacterCardSlot> slots);
 
 }  // namespace lonems::game::character
 

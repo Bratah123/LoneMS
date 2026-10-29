@@ -19,12 +19,30 @@ inline constexpr int32_t kPartySkillRangeSlackY = 100;
 // The most stats one party skill hands to each member
 inline constexpr size_t kMaxPartySkillStats = 16;
 
+// Zone mobs one MobZoneState set holds, so LP 45 stays small
+inline constexpr size_t kMaxMobZoneStateMobs = 16;
+// MobZoneState n while the set holds a mob. No client code reads r or t
+inline constexpr int32_t kMobZoneStateOn = 1;
+// MobZoneState t: it lasts until the user leaves the zone or the field
+inline constexpr int32_t kMobZoneStateDurationMs = 2'000'000'000;
+
 // A CP 145 counts only this soon after the attack it follows
 inline constexpr std::chrono::milliseconds kFinalAttackRequestWindow{1000};
 // A longer LP 672 delay is cut to this, so a grant never waits long
 inline constexpr std::chrono::milliseconds kMaxFinalAttackDelay{2000};
 // A granted final attack may arrive this long after the client fires it
 inline constexpr std::chrono::milliseconds kFinalAttackGrantSlack{2000};
+
+// Levels of the account's best character per Blessing of the Fairy level
+inline constexpr int32_t kBlessingOfTheFairyLevelStep = 10;
+// Levels of the best Cygnus or Mihile per Empress's Blessing level
+inline constexpr int32_t kEmpressBlessingLevelStep = 5;
+// nPvPModeLevel: is_able_passive_skill_pvp_mode_level 0xC73E20 passes at 2
+inline constexpr uint8_t kPvpModeLevel = 2;
+// The level of a link skill original the server grants, only presence counts
+inline constexpr int32_t kLinkedOriginalSkillLevel = 1;
+// The least time between two skill level mismatch logs of one user
+inline constexpr std::chrono::seconds kSkillLevelMismatchLogInterval{10};
 
 }  // namespace lonems::game::constants
 

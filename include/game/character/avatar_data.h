@@ -11,6 +11,7 @@ namespace lonems::game::character {
 
 struct AvatarData {
   CharacterStat character_stat;
+  CharacterCard character_card;
   AvatarLook avatar_look;
   std::optional<AvatarLook> zero_sub_avatar_look;
 

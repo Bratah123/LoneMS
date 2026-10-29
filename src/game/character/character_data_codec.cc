@@ -17,7 +17,9 @@
 #include "game/inventory/inventory.h"
 #include "game/item/item_slot.h"
 #include "game/skill/skill_id.h"
+#include "game/skill/skill_level.h"
 #include "net/packet.h"
+#include "util/numeric.h"
 #include "util/time.h"
 
 namespace lonems::game::character {
@@ -257,6 +259,11 @@ CharacterData CharacterData::FromRows(const db::CharacterRows& rows,
                rows.quest_records, rows.quest_records_ex, account_last_logout);
   data.ex_ = rows.ex;
   data.records_ = rows.records;
+  data.character_card_deck_ =
+      CharacterCardDeckFromRows(rows.character_card_deck);
+  data.account_skills_ =
+      skill::MakeAccountSkills(data.character_stat_, data.skill_records_,
+                               rows.account_characters, rows.linked_skills);
   return data;
 }
 
@@ -375,16 +382,28 @@ void CharacterData::DecodeBags(net::InPacket& packet,
 
 void CharacterData::EncodeSkillRecords(net::OutPacket& packet) const {
   packet.Encode1(kFullRecords);
-  packet.Encode2(static_cast<uint16_t>(skill_records_.size()));
-  for (const SkillRecord& skill : skill_records_) {
+  packet.Encode2(static_cast<uint16_t>(skill_records_.size() +
+                                       account_skills_.records.size()));
+  const auto encode = [&packet](const SkillRecord& skill) {
     packet.Encode4(static_cast<uint32_t>(skill.skill_id));
     packet.Encode4(static_cast<uint32_t>(skill.level));
     EncodeTime(packet, skill.date_expire, kPermanentFileTime);
     if (IsSkillNeedMasterLevel(skill.skill_id)) {
       packet.Encode4(static_cast<uint32_t>(skill.master_level));
     }
+  };
+  auto own = skill_records_.begin();
+  auto given = account_skills_.records.begin();
+  while (own != skill_records_.end() ||
+         given != account_skills_.records.end()) {
+    if (given == account_skills_.records.end() ||
+        (own != skill_records_.end() && own->skill_id <= given->skill_id)) {
+      encode(*own++);
+    } else {
+      encode(*given++);
+    }
   }
-  EncodeRecords<uint16_t>(packet, records_.linked_skill_level_ups);
+  EncodeRecords<uint16_t>(packet, account_skills_.linked_skill_level_ups);
 }
 
 void CharacterData::DecodeSkillRecords(net::InPacket& packet) {
@@ -401,7 +420,8 @@ void CharacterData::DecodeSkillRecords(net::InPacket& packet) {
     }
     skill_records_.push_back(skill);
   }
-  DecodeRecords<uint16_t>(packet, records_.linked_skill_level_ups);
+  std::ranges::sort(skill_records_, {}, &SkillRecord::skill_id);
+  DecodeRecords<uint16_t>(packet, account_skills_.linked_skill_level_ups);
 }
 
 void CharacterData::EncodeQuestRecords(net::OutPacket& packet) const {
@@ -432,19 +452,19 @@ void CharacterData::Encode(net::OutPacket& packet, const uint64_t flags) const {
   const auto has = [flags](uint64_t flag) { return (flags & flag) != 0; };
   const CharacterRecords& r = records_;
   packet.Encode8(flags);
-  packet.Encode1(ex_.combat_orders);
+  packet.Encode1(util::ClampToUint8(skill_level_bonus_.combat_orders));
   packet.Encode4(static_cast<uint32_t>(ex_.pet_active_skill_cool_time1));
   packet.Encode4(static_cast<uint32_t>(ex_.pet_active_skill_cool_time2));
   packet.Encode4(static_cast<uint32_t>(ex_.pet_active_skill_cool_time3));
-  packet.Encode1(ex_.skill_level_bonus);
+  packet.Encode1(util::ClampToUint8(skill_level_bonus_.skill_level_bonus));
   EncodeRecords<uint8_t>(packet, r.tours);
   EncodeRecords<uint32_t>(packet, r.cool_time_overs);
   packet.Encode1(kNoBackwardUpdateCashItems);
   if (has(dbchar::kCharacter)) {
-    character_stat_.Encode(packet);
+    character_stat_.Encode(packet, MakeCharacterCard());
     packet.Encode1(ex_.friend_max);
-    EncodeOptionalName(packet, ex_.linked_character);
-    EncodeOptionalName(packet, ex_.top_cygnus_character);
+    EncodeOptionalName(packet, account_skills_.linked_character);
+    EncodeOptionalName(packet, account_skills_.top_cygnus_character);
     EncodeOptionalName(packet, ex_.parent_character);
   }
   if (has(dbchar::kMoney)) {
@@ -762,11 +782,11 @@ void CharacterData::Decode(net::InPacket& packet) {
   const uint64_t flags = packet.Decode8();
   const auto has = [flags](uint64_t flag) { return (flags & flag) != 0; };
   CharacterRecords& r = records_;
-  ex_.combat_orders = packet.Decode1();
+  skill_level_bonus_.combat_orders = packet.Decode1();
   ex_.pet_active_skill_cool_time1 = static_cast<int32_t>(packet.Decode4());
   ex_.pet_active_skill_cool_time2 = static_cast<int32_t>(packet.Decode4());
   ex_.pet_active_skill_cool_time3 = static_cast<int32_t>(packet.Decode4());
-  ex_.skill_level_bonus = packet.Decode1();
+  skill_level_bonus_.skill_level_bonus = packet.Decode1();
   DecodeRecords<uint8_t>(packet, r.tours);
   Renumber(r.tours);
   DecodeRecords<uint32_t>(packet, r.cool_time_overs);
@@ -780,10 +800,12 @@ void CharacterData::Decode(net::InPacket& packet) {
     }
   }
   if (has(dbchar::kCharacter)) {
-    character_stat_.Decode(packet);
+    CharacterCard card;
+    character_stat_.Decode(packet, card);
+    character_card_deck_.cards = card.cards;
     ex_.friend_max = packet.Decode1();
-    DecodeOptionalName(packet, ex_.linked_character);
-    DecodeOptionalName(packet, ex_.top_cygnus_character);
+    DecodeOptionalName(packet, account_skills_.linked_character);
+    DecodeOptionalName(packet, account_skills_.top_cygnus_character);
     DecodeOptionalName(packet, ex_.parent_character);
   }
   if (has(dbchar::kMoney)) {

@@ -15,7 +15,7 @@ CREATE TABLE schema_version (
   CONSTRAINT schema_version_single_row CHECK (id = 1)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
-INSERT INTO schema_version (id, version) VALUES (1, 19);
+INSERT INTO schema_version (id, version) VALUES (1, 21);
 
 CREATE TABLE accounts (
   id INT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -107,14 +107,13 @@ CREATE TABLE characters (
   pvp_exp INT NOT NULL DEFAULT 0,
   pvp_grade TINYINT UNSIGNED NOT NULL DEFAULT 0,
   pvp_point INT NOT NULL DEFAULT 0,
-  pvp_mode_level TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  pvp_mode_level TINYINT UNSIGNED NOT NULL DEFAULT 2,
   pvp_mode_type TINYINT UNSIGNED NOT NULL DEFAULT 0,
   event_point INT NOT NULL DEFAULT 0,
   alba_activity_id TINYINT UNSIGNED NOT NULL DEFAULT 0,
   alba_start_time BIGINT NOT NULL DEFAULT 0,
   alba_duration INT NOT NULL DEFAULT 0,
   alba_special_reward TINYINT UNSIGNED NOT NULL DEFAULT 0,
-  character_card VARBINARY(81) NOT NULL DEFAULT '',
   equip_slot_count TINYINT UNSIGNED NOT NULL DEFAULT 24,
   consume_slot_count TINYINT UNSIGNED NOT NULL DEFAULT 24,
   install_slot_count TINYINT UNSIGNED NOT NULL DEFAULT 24,
@@ -144,6 +143,18 @@ CREATE TABLE characters (
   UNIQUE KEY characters_name (name),
   KEY characters_account_world (account_id, world_id),
   CONSTRAINT characters_account FOREIGN KEY (account_id) REFERENCES accounts (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE character_card_decks (
+  account_id INT UNSIGNED NOT NULL,
+  world_id TINYINT UNSIGNED NOT NULL,
+  slot TINYINT UNSIGNED NOT NULL,
+  character_id INT UNSIGNED NOT NULL,
+  PRIMARY KEY (account_id, world_id, slot),
+  UNIQUE KEY character_card_decks_unique_character (character_id),
+  CONSTRAINT character_card_decks_slot CHECK (slot < 9),
+  CONSTRAINT character_card_decks_owner FOREIGN KEY (account_id) REFERENCES accounts (id) ON DELETE CASCADE,
+  CONSTRAINT character_card_decks_character FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 CREATE SEQUENCE item_sn_sequence START WITH 1 INCREMENT BY 1000 CACHE 0;
@@ -281,11 +292,7 @@ CREATE TABLE quest_records_ex (
 CREATE TABLE character_data_ex (
   character_id INT UNSIGNED NOT NULL,
   friend_max TINYINT UNSIGNED NOT NULL DEFAULT 0,
-  linked_character VARCHAR(13) NOT NULL DEFAULT '',
-  top_cygnus_character VARCHAR(13) NOT NULL DEFAULT '',
   parent_character VARCHAR(13) NOT NULL DEFAULT '',
-  combat_orders TINYINT UNSIGNED NOT NULL DEFAULT 0,
-  skill_level_bonus TINYINT UNSIGNED NOT NULL DEFAULT 0,
   pet_active_skill_cool_time1 INT NOT NULL DEFAULT 0,
   pet_active_skill_cool_time2 INT NOT NULL DEFAULT 0,
   pet_active_skill_cool_time3 INT NOT NULL DEFAULT 0,
@@ -506,12 +513,14 @@ CREATE TABLE skill_cooltimes (
   CONSTRAINT skill_cooltimes_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
-CREATE TABLE linked_skill_level_ups (
-  character_id INT UNSIGNED NOT NULL,
-  skill_id INT NOT NULL DEFAULT 0,
-  level SMALLINT NOT NULL DEFAULT 0,
-  PRIMARY KEY (character_id, skill_id),
-  CONSTRAINT linked_skill_level_ups_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE
+CREATE TABLE linked_skills (
+  owner_character_id INT UNSIGNED NOT NULL,
+  target_character_id INT UNSIGNED NOT NULL,
+  original_skill_id INT NOT NULL,
+  PRIMARY KEY (owner_character_id),
+  UNIQUE KEY linked_skills_target (target_character_id, original_skill_id),
+  CONSTRAINT linked_skills_owner FOREIGN KEY (owner_character_id) REFERENCES characters (id) ON DELETE CASCADE,
+  CONSTRAINT linked_skills_target_owner FOREIGN KEY (target_character_id) REFERENCES characters (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 CREATE TABLE quest_record_strings (

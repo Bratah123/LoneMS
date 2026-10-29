@@ -725,11 +725,7 @@ struct RedLeafFriendshipInfo {
 // Every single-valued CharacterData member not in characters, one row each
 struct CharacterDataEx {
   uint8_t friend_max = 0;
-  RecordName linked_character;
-  RecordName top_cygnus_character;
   RecordName parent_character;
-  uint8_t combat_orders = 0;
-  uint8_t skill_level_bonus = 0;
   int32_t pet_active_skill_cool_time1 = 0;
   int32_t pet_active_skill_cool_time2 = 0;
   int32_t pet_active_skill_cool_time3 = 0;
@@ -760,14 +756,13 @@ struct CharacterDataEx {
 
   auto Columns() {
     return std::tuple_cat(
-        std::tie(friend_max, linked_character, top_cygnus_character,
-                 parent_character, combat_orders, skill_level_bonus,
-                 pet_active_skill_cool_time1, pet_active_skill_cool_time2,
-                 pet_active_skill_cool_time3, equip_ext_expire,
-                 monster_book_cover_id, monster_book_selected_set_id,
-                 honor_level, honor_exp, return_effect_used_item_id,
-                 memorial_cube_item_id, memorial_cube_equip_position,
-                 farm_online, monster_life_invite_reward_grade, unknown_3832,
+        std::tie(friend_max, parent_character, pet_active_skill_cool_time1,
+                 pet_active_skill_cool_time2, pet_active_skill_cool_time3,
+                 equip_ext_expire, monster_book_cover_id,
+                 monster_book_selected_set_id, honor_level, honor_exp,
+                 return_effect_used_item_id, memorial_cube_item_id,
+                 memorial_cube_equip_position, farm_online,
+                 monster_life_invite_reward_grade, unknown_3832,
                  monster_battle_ladder_user),
         wild_hunter_info.Columns(), monster_battle_skill_slot.Columns(),
         monster_battle_ladder_info.Columns(), dress_up_info.Columns(),
@@ -778,14 +773,13 @@ struct CharacterDataEx {
   }
   [[nodiscard]] auto Columns() const {
     return std::tuple_cat(
-        std::tie(friend_max, linked_character, top_cygnus_character,
-                 parent_character, combat_orders, skill_level_bonus,
-                 pet_active_skill_cool_time1, pet_active_skill_cool_time2,
-                 pet_active_skill_cool_time3, equip_ext_expire,
-                 monster_book_cover_id, monster_book_selected_set_id,
-                 honor_level, honor_exp, return_effect_used_item_id,
-                 memorial_cube_item_id, memorial_cube_equip_position,
-                 farm_online, monster_life_invite_reward_grade, unknown_3832,
+        std::tie(friend_max, parent_character, pet_active_skill_cool_time1,
+                 pet_active_skill_cool_time2, pet_active_skill_cool_time3,
+                 equip_ext_expire, monster_book_cover_id,
+                 monster_book_selected_set_id, honor_level, honor_exp,
+                 return_effect_used_item_id, memorial_cube_item_id,
+                 memorial_cube_equip_position, farm_online,
+                 monster_life_invite_reward_grade, unknown_3832,
                  monster_battle_ladder_user),
         wild_hunter_info.Columns(), monster_battle_skill_slot.Columns(),
         monster_battle_ladder_info.Columns(), dress_up_info.Columns(),

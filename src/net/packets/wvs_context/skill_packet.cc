@@ -2,8 +2,10 @@
 
 #include <cstdint>
 #include <span>
+#include <string_view>
 
 #include "game/character/character_data.h"
+#include "game/skill/skill_level.h"
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/secondary_stat.h"
 #include "game/stat/temporary_stat.h"
@@ -53,6 +55,46 @@ OutPacket ChangeSkillRecordResult(
   }
   packet.Encode1(kUnknownSkillSecondaryStatChangedPoint);
   return packet;
+}
+
+namespace {
+
+OutPacket SonOfLinkedSkillHeader(
+    const game::skill::SetSonOfLinkedSkillResult result,
+    const int32_t original_skill_id) {
+  OutPacket packet(opcode::Server::kSetSonOfLinkedSkillResult);
+  packet.Encode4(static_cast<uint32_t>(result));
+  packet.Encode4(static_cast<uint32_t>(original_skill_id));
+  return packet;
+}
+
+}  // namespace
+
+OutPacket SetSonOfLinkedSkillSuccess(const int32_t original_skill_id,
+                                     const uint32_t target_character_id,
+                                     const std::string_view target_name) {
+  OutPacket packet = SonOfLinkedSkillHeader(
+      game::skill::SetSonOfLinkedSkillResult::kSuccess, original_skill_id);
+  packet.Encode4(target_character_id);
+  packet.EncodeStr(target_name);
+  return packet;
+}
+
+OutPacket SetSonOfLinkedSkillParentAlreadyExist(
+    const int32_t original_skill_id, const std::string_view target_name,
+    const std::string_view owner_name) {
+  OutPacket packet = SonOfLinkedSkillHeader(
+      game::skill::SetSonOfLinkedSkillResult::kFailParentAlreadyExist,
+      original_skill_id);
+  packet.EncodeStr(target_name);
+  packet.EncodeStr(owner_name);
+  return packet;
+}
+
+OutPacket SetSonOfLinkedSkillFailed(
+    const game::skill::SetSonOfLinkedSkillResult result,
+    const int32_t original_skill_id) {
+  return SonOfLinkedSkillHeader(result, original_skill_id);
 }
 
 OutPacket TemporaryStatSet(

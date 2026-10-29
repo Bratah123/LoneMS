@@ -101,7 +101,7 @@ LONEMS_DAMAGE_BRANCH_ANY(DamageBranchStep::kPCriticalSetup, 0xD3039E) {
   }
 }
 
-// sub_D07D90: an indie entry of Evasion Boost makes every line critical
+// sub_D07D90: a nonzero indie entry of Evasion Boost makes every line critical
 LONEMS_DAMAGE_BRANCH_ANY(DamageBranchStep::kPLineCount, 0xD30963) {
   if (context.user.temporary_stats == nullptr) {
     return;
@@ -109,7 +109,8 @@ LONEMS_DAMAGE_BRANCH_ANY(DamageBranchStep::kPLineCount, 0xD30963) {
   for (const stat::TemporaryStatEntry& entry :
        context.user.temporary_stats->entries()) {
     if (stat::IsIndieTempStat(entry.stat) &&
-        entry.reason == skill::SkillIdValue(SkillId::kRangerEvasionBoost)) {
+        entry.reason == skill::SkillIdValue(SkillId::kRangerEvasionBoost) &&
+        entry.value != 0) {
       context.next_attack_critical = true;
       return;
     }

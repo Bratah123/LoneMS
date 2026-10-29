@@ -5,6 +5,7 @@
 
 #include "game/character/job.h"
 #include "game/combat/calc_damage.h"
+#include "game/combat/calc_damage_pvm.h"
 #include "game/combat/damage_branch.h"
 #include "game/mob/mob_stat_flag.h"
 #include "game/skill/skill.h"
@@ -13,20 +14,11 @@
 
 namespace lonems::game::combat {
 
-using character::Job;
-using character::JobId;
 using character::JobRace;
 using mob::MobStatFlag;
 using skill::SkillId;
 
 namespace {
-
-bool HasDisablingMobStatus(const DamageBranchContext& context) {
-  return context.MobStatusValue(MobStatFlag::kStun) > 0 ||
-         context.MobStatusValue(MobStatFlag::kBlind) > 0 ||
-         context.MobStatusValue(MobStatFlag::kFreeze) > 0 ||
-         context.MobStatusValue(MobStatFlag::kSmite) > 0;
-}
 
 bool HasDeadlyChargeForMihile(const DamageBranchContext& context) {
   return character::IsMichaelJob(context.user.job) &&
@@ -40,17 +32,9 @@ constexpr std::array kDodgeSkills{
     SkillId::kWindBreaker3SecondWind,
 };
 
-// check_skill_root 0xCD99E0, whose stolen skill case the server version lacks
-bool CheckDodgeSkillRoot(const int32_t job, const SkillId id) {
-  const bool phantom = character::IsJobBranch(job, Job::kPhantom) ||
-                       job == JobId(Job::kPhantomJr);
-  return (phantom && IsStealableSkill(skill::SkillIdValue(id))) ||
-         skill::CheckSkillRoot(job, skill::SkillIdValue(id));
-}
-
 std::optional<SkillId> GetDodgeSkillId(const int32_t job) {
   for (const SkillId id : kDodgeSkills) {
-    if (CheckDodgeSkillRoot(job, id)) {
+    if (CheckSkillRootOrStolen(job, id)) {
       return id;
     }
   }
@@ -74,7 +58,7 @@ std::optional<SkillId> GetDisabledMobPassive(const int32_t job,
 }  // namespace
 
 LONEMS_DAMAGE_BRANCH_ANY(DamageBranchStep::kPCriticalSetup, 0xD3052D) {
-  if (!HasDisablingMobStatus(context) && !HasDeadlyChargeForMihile(context)) {
+  if (!HasAbnormalStatus(context) && !HasDeadlyChargeForMihile(context)) {
     return;
   }
   const std::optional<SkillId> passive =
@@ -200,7 +184,7 @@ LONEMS_DAMAGE_BRANCH_ANY(DamageBranchStep::kPAfterCritical, 0xD32B6C) {
   const bool slowed =
       (character::IsKaiserJob(job) || character::IsDSlayerJob(job)) &&
       context.MobStatusValue(MobStatFlag::kSpeed) < 0;
-  if (!HasDisablingMobStatus(context) && !HasDeadlyChargeForMihile(context) &&
+  if (!HasAbnormalStatus(context) && !HasDeadlyChargeForMihile(context) &&
       !slowed) {
     return;
   }
