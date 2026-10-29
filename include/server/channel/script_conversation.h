@@ -43,7 +43,7 @@ void RunFieldEnterScripts(ChannelServer& server, user::User& user);
 
 // The reactor's Reactor.wz action script, once the user destroyed it
 void RunReactorScript(ChannelServer& server, user::User& user,
-                      const game::field::ReactorHitResult& reactor);
+                      const game::field::ReactorHitResult& hit);
 
 // The item's Item.wz spec/script, spoken by spec/npc. False when none started
 bool RunItemScript(ChannelServer& server, user::User& user, int16_t position,
