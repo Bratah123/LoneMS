@@ -268,6 +268,22 @@ struct QuestEffectItem {
 // set false with a delay releases it that many ms later
 [[nodiscard]] OutPacket SetDirectionMode(bool set, int32_t delay_ms);
 
+// CUserLocal::OnSetInGameDirectionMode 0x1504C60 -> CWvsContext
+// m_bInGameDirectionMode (+0x6024), which CInGameDirectionEvent requires
+[[nodiscard]] OutPacket SetInGameDirectionMode(bool set);
+
+// CInGameDirectionEvent m_nForcedFlip. CUser::OnResolveMoveAction 0x1421AC0
+// faces left below 0 and right above 0, and 0 leaves the facing alone
+enum class InGameForcedFlip : int32_t {
+  kNone = 0,
+  kLeft = -1,
+  kRight = 1,
+};
+
+// CInGameDirectionEvent::OnInGameDirectionEvent 0x8F7FF0 case 16. Ignored
+// while the in-game direction mode is off
+[[nodiscard]] OutPacket InGameDirectionEventForcedFlip(InGameForcedFlip flip);
+
 // CUserLocal::OnChatMsg 0x14CCC70: one line in the local chat log
 [[nodiscard]] OutPacket UserChatMsg(ChatLogType type, std::string_view text);
 

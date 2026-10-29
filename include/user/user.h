@@ -39,6 +39,7 @@
 #include "game/stat/temporary_stat.h"
 #include "game/summoned/summoned.h"
 #include "net/client_socket.h"
+#include "net/packets/user/user_packet.h"
 #include "net/packets/wvs_context/message_packet.h"
 #include "script/conversation.h"
 #include "user/active_look.h"
@@ -568,6 +569,15 @@ class User : public std::enable_shared_from_this<User> {
   // LP 599. Set false with a delay releases the client's lock that much later
   void SetDirectionMode(bool set, int32_t delay_ms);
   [[nodiscard]] bool direction_mode() const { return direction_mode_; }
+  // LP 600. The forced facing only applies while it is on
+  void SetInGameDirectionMode(bool set);
+  [[nodiscard]] bool in_game_direction_mode() const {
+    return in_game_direction_mode_;
+  }
+  // LP 640 ForcedFlip. False while the in-game direction mode is off
+  bool SetForcedFlip(net::packets::user::InGameForcedFlip flip);
+  // Clears the forced facing, then both direction modes
+  void ReleaseDirectionModes();
   // Plays an Effect.wz scene (UserEffect 23) and keeps its type 2 field. False
   // when Effect.wz lacks the scene
   [[nodiscard]] bool ShowReservedEffect(
@@ -1037,6 +1047,9 @@ class User : public std::enable_shared_from_this<User> {
   };
   std::optional<ReservedTransfer> reserved_transfer_;
   bool direction_mode_ = false;
+  bool in_game_direction_mode_ = false;
+  net::packets::user::InGameForcedFlip forced_flip_ =
+      net::packets::user::InGameForcedFlip::kNone;
   std::optional<script::ConversationHandle> conversation_;
   bool dirty_ = false;
   std::optional<int32_t> active_damage_skin_;

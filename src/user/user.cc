@@ -329,6 +329,32 @@ void User::SetDirectionMode(const bool set, const int32_t delay_ms) {
   socket_->SendPacket(net::packets::user::SetDirectionMode(set, delay_ms));
 }
 
+void User::SetInGameDirectionMode(const bool set) {
+  in_game_direction_mode_ = set;
+  socket_->SendPacket(net::packets::user::SetInGameDirectionMode(set));
+}
+
+bool User::SetForcedFlip(const net::packets::user::InGameForcedFlip flip) {
+  if (!in_game_direction_mode_) {
+    return false;
+  }
+  forced_flip_ = flip;
+  socket_->SendPacket(net::packets::user::InGameDirectionEventForcedFlip(flip));
+  return true;
+}
+
+void User::ReleaseDirectionModes() {
+  if (in_game_direction_mode_) {
+    if (forced_flip_ != net::packets::user::InGameForcedFlip::kNone) {
+      SetForcedFlip(net::packets::user::InGameForcedFlip::kNone);
+    }
+    SetInGameDirectionMode(false);
+  }
+  if (direction_mode_) {
+    SetDirectionMode(false, 0);
+  }
+}
+
 bool User::ShowReservedEffect(const std::string_view scene,
                               const std::chrono::steady_clock::time_point now) {
   const std::optional<ReservedScene> found = FindReservedScene(scene);

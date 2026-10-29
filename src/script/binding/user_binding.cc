@@ -21,6 +21,7 @@
 #include "game/inventory/inventory.h"
 #include "game/inventory/inventory_change.h"
 #include "game/item/item_slot.h"
+#include "net/packets/user/user_packet.h"
 #include "script/binding/binding.h"
 #include "script/binding/field.h"
 #include "script/binding/item.h"
@@ -487,6 +488,25 @@ LONEMS_SCRIPT_METHOD(User, setDirectionMode,
   }
   ResolveUser(self, args.state()).SetDirectionMode(set, delay_ms);
   return ScriptArgs::Return();
+}
+
+LONEMS_SCRIPT_METHOD(User, setInGameDirectionMode,
+                     "(self, set: boolean?) -> ()") {
+  ResolveUser(self, args.state()).SetInGameDirectionMode(args.OptBool(1, true));
+  return ScriptArgs::Return();
+}
+
+LONEMS_SCRIPT_METHOD(User, forceFlip, "(self, facing: string) -> boolean") {
+  const std::string_view facing = args.CheckString(1);
+  auto flip = net::packets::user::InGameForcedFlip::kNone;
+  if (facing == "left") {
+    flip = net::packets::user::InGameForcedFlip::kLeft;
+  } else if (facing == "right") {
+    flip = net::packets::user::InGameForcedFlip::kRight;
+  } else if (facing != "none") {
+    luaL_error(args.state(), "forceFlip facing must be left, right or none");
+  }
+  return args.Return(ResolveUser(self, args.state()).SetForcedFlip(flip));
 }
 
 LONEMS_SCRIPT_METHOD(User, showReservedEffect,

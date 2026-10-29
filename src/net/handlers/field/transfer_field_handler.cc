@@ -83,9 +83,7 @@ void TransferAfterReservedEffect(ChannelServer& server, user::User& user,
   game::field::TransferTarget target;
   target.field_id = target_field;
   server.field_manager().TransferUser(user, target, now);
-  if (user.direction_mode()) {
-    user.SetDirectionMode(false, 0);
-  }
+  user.ReleaseDirectionModes();
 }
 
 }  // namespace
