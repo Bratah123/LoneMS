@@ -24,6 +24,7 @@
 #include "game/inventory/inventory_change.h"
 #include "game/inventory/item_sn_allocator.h"
 #include "game/item/item_slot.h"
+#include "game/item/item_use.h"
 #include "game/quest/quest_act.h"
 #include "game/reward_box/reward_box.h"
 #include "game/shop/shop.h"
@@ -31,6 +32,7 @@
 #include "game/skill/skill_event.h"
 #include "game/skill/skill_handler.h"
 #include "game/skill/skill_level.h"
+#include "game/stat/real_equip.h"
 #include "game/stat/secondary_stat.h"
 #include "game/stat/temporary_stat.h"
 #include "game/summoned/summoned.h"
@@ -274,6 +276,15 @@ class User : public std::enable_shared_from_this<User> {
   [[nodiscard]] const game::stat::PassiveSkillData& passive_skill_data() const {
     return passive_skill_data_;
   }
+  // CharacterData +3367 .. +3523 of the client, rebuilt with the stats
+  [[nodiscard]] const game::stat::AdditionalItemEffect& additional_item_effect()
+      const {
+    return additional_item_effect_;
+  }
+  // CharacterData +2010 of the client, rebuilt with the stats
+  [[nodiscard]] const game::stat::EquippedSetItems& equipped_set_items() const {
+    return equipped_set_items_;
+  }
   // Rebuilds the derived stats from this layer down after an input changed
   void RecalcStats(
       game::stat::StatLayer from = game::stat::StatLayer::kPassiveSkill);
@@ -289,6 +300,26 @@ class User : public std::enable_shared_from_this<User> {
   // False when full. A skill's first or last value rebuilds the subscriptions
   bool SetSkillValue(int32_t skill_id, size_t index, int64_t value);
   void ClearSkillValues(int32_t skill_id);
+  // A value a client check keeps in CWvsContext and acknowledges with CP 255
+  // (CheckDragonFury 0x16D5BB0): skill_values() holds it at once, the damage
+  // replay once the client applied it. False when full
+  bool SetClientCalcDamageValue(int32_t skill_id, size_t index, int64_t value);
+  // The skill's whole set at once, which one CP 255 acknowledges
+  bool SetClientCalcDamageValues(int32_t skill_id,
+                                 std::span<const int64_t> values);
+  [[nodiscard]] const game::skill::ClientCalcDamageValues&
+  client_calc_damage_values() const {
+    return client_calc_damage_values_;
+  }
+  [[nodiscard]] game::skill::ClientCalcDamageValues&
+  mutable_client_calc_damage_values() {
+    return client_calc_damage_values_;
+  }
+  // CP 255 kUserCalcDamageStatSetRequest
+  void OnCalcDamageStatSetRequest();
+  // kStatChanged of a SetField with CharacterData (0xCF6E3C), whose checks
+  // the client runs before its first attack in the field
+  void RunSetFieldStatEvents();
 
   [[nodiscard]] const RemoteUserState& remote_state() const {
     return remote_state_;
@@ -584,6 +615,17 @@ class User : public std::enable_shared_from_this<User> {
   void SetTemporaryStat(std::span<const game::stat::TemporaryStatEntry> stats);
   // Ends every stat the skill set: LP 46, and LP 552 to the field
   void ResetTemporaryStat(int32_t reason);
+  // A timed CP 160 item: one entry per stat with reason -item_id, one LP 45
+  void ApplyItemBuff(const game::item::ItemBuffEffect& effect, int32_t item_id,
+                     std::chrono::steady_clock::time_point now);
+  // CP 161: ends the item's buff, which the client asks for with no reply
+  void CancelItemBuff(int32_t item_id);
+  // Dice (155) with its 22 values, which ride in the same LP 45
+  void SetDice(const game::stat::TemporaryStatEntry& entry,
+               const game::stat::DiceInfo& info);
+  // StopForceAtomInfo (254) with its blade state, in the same LP 45 / 551
+  void SetStopForceAtom(const game::stat::TemporaryStatEntry& entry,
+                        const game::stat::StopForceAtom& atom);
   // LP 649: the Larkness gauges and stacks, which the next LP 45 resends
   void SetLarknessState(const game::stat::LarknessState& state);
   // CP 421's answer: sets or resets MobZoneState when the set changed
@@ -729,6 +771,8 @@ class User : public std::enable_shared_from_this<User> {
   void StandUp();
   [[nodiscard]] game::stat::ItemOptionContext MakeItemOptionContext(
       int64_t now) const;
+  // Grants and takes back the set skill records the worn sets decide, LP 49
+  void SyncSetItemSkills();
   [[nodiscard]] bool IncExp(
       int64_t delta,
       const std::optional<net::packets::message::IncExpMessage>& message);
@@ -755,6 +799,29 @@ class User : public std::enable_shared_from_this<User> {
                  std::chrono::steady_clock::time_point now);
   // kStatChanged after an LP 44 with a nonzero mask
   void RunStatChangedEvents(uint64_t flags);
+  // The CWvsContext values the client may still have computed with
+  void AddCalcDamageValuesVariants(
+      game::combat::AttackReplayInput& input) const;
+  // A repeat of each clone summon whose front record is due
+  // (CSummoned::TryDoingCloneSkill 0xD47920)
+  void AddCloneVariants(game::combat::AttackReplayInput& input) const;
+  // The clone summon taken for the attacker before the resolve, 0 for the
+  // user: a due clone whose spot is nearest the trailing x / y, the oldest
+  // record on a tie
+  [[nodiscard]] game::field::ObjectId GuessCloneAttacker(
+      const game::combat::AttackRequest& request) const;
+  // The guess corrected by the replay: a kept clone, or the user's own when
+  // every clone's lines differed
+  [[nodiscard]] static game::field::ObjectId ResolveCloneAttacker(
+      const game::combat::AttackReplayInput& input,
+      const game::combat::AttackResult& result, game::field::ObjectId guess);
+  void ApplyCalcDamageValuesOutcome(
+      const game::combat::AttackReplayInput& input,
+      const game::combat::AttackResult& result);
+  // Pops the clone's fired record, or records the user's own attack on every
+  // clone summon (CUser::SetUserCloneSummonedBehavior 0x1416A00)
+  void FinishCloneAttack(const game::combat::AttackRequest& request,
+                         game::field::ObjectId clone_id);
   // The CharacterData mSkillCooltime record, which SetField sends, and back
   void LoadSkillCooltimes(std::chrono::steady_clock::time_point now);
   void StoreSkillCooltimes(std::chrono::steady_clock::time_point now);
@@ -793,6 +860,9 @@ class User : public std::enable_shared_from_this<User> {
   std::chrono::steady_clock::time_point next_regen_heal_;
   std::vector<SkillCooltime> skill_cooltimes_;
   game::skill::SkillValues skill_values_;
+  game::skill::ClientCalcDamageValues client_calc_damage_values_;
+  // Set while RunSetFieldStatEvents runs its hooks
+  bool in_set_field_stat_events_ = false;
   game::skill::SkillEventSubscriptions skill_events_;
   std::vector<game::summoned::Summoned> carried_summoned_;
   game::stat::BasicStat basic_stat_;
@@ -800,6 +870,12 @@ class User : public std::enable_shared_from_this<User> {
   game::stat::PassiveSkillData passive_skill_data_;
   // Built against the old bonus, then swapped in, so no rebuild allocates
   game::character::SkillLevelBonus skill_level_bonus_scratch_;
+  game::stat::AdditionalItemEffect additional_item_effect_;
+  game::stat::EquippedSetItems equipped_set_items_;
+  // incAllskill of the last real equip, read by the next skill level rebuild
+  int32_t real_equip_all_skill_bonus_ = 0;
+  // Set while SyncSetItemSkills reruns the stats
+  bool syncing_set_item_skills_ = false;
   std::chrono::steady_clock::time_point last_skill_level_log_;
   int32_t last_skill_level_log_skill_ = 0;
   // CUserLocal ctor 0x1505A00 call: when SetFarmPassiveSkill read the farm

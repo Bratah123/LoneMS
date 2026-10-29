@@ -82,13 +82,18 @@ bool IsRedactedClientOpcode(const uint16_t value) {
 enum class PacketDirection : uint8_t { kIn, kOut };
 
 constexpr std::array kQuietClientOpcodes = {
-    opcode::Client::kUserMove, opcode::Client::kMobMove,
-    opcode::Client::kNpcMove, opcode::Client::kUserQuestRequest,
-    opcode::Client::kPassiveskillInfoUpdate};
+    opcode::Client::kUserMove,
+    opcode::Client::kMobMove,
+    opcode::Client::kNpcMove,
+    opcode::Client::kUserQuestRequest,
+    opcode::Client::kPassiveskillInfoUpdate,
+    opcode::Client::kMobApplyCtrl,
+    opcode::Client::kPrivateServerPacket};
 
 constexpr std::array kQuietServerOpcodes = {
     opcode::Server::kUserMove, opcode::Server::kMobMove,
-    opcode::Server::kMobCtrlAck, opcode::Server::kNpcMove};
+    opcode::Server::kMobCtrlAck, opcode::Server::kNpcMove,
+    opcode::Server::kPrivateServerAuth};
 
 bool IsKeepAliveOpcode(PacketDirection direction, const uint16_t value) {
   return direction == PacketDirection::kIn

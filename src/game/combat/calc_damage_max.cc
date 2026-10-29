@@ -78,8 +78,6 @@ constexpr int32_t kLifeTidalDamage = 1;
 constexpr int32_t kShootAttackType = 1;
 constexpr int32_t kMeleeAttackType = 0;
 constexpr int32_t kNoSkill = 0;
-// CWvsContext nDragonFury, whose writer is not traced
-constexpr int32_t kNoDragonFury = 0;
 
 int32_t WeaponTypeOf(const int32_t item_id) {
   return static_cast<int32_t>(character::GetWeaponType(item_id));
@@ -366,7 +364,8 @@ MaxDamageArgs MakeMaxDamageArgs(const character::CharacterData& character,
                                 const stat::PassiveSkillData& psd,
                                 const stat::SecondaryStat& secondary,
                                 const int32_t field_id,
-                                const int32_t field_type) {
+                                const int32_t field_type,
+                                const int32_t dragon_fury) {
   const character::AvatarLook look = character.MakeAvatarLook();
   int32_t weapon = look.hair_equip[character::kWeaponBodyPart];
   if (weapon == 0) {
@@ -383,6 +382,7 @@ MaxDamageArgs MakeMaxDamageArgs(const character::CharacterData& character,
       .item_damage_r = secondary.attack_item_option().total_dam_r,
       .field_id = field_id,
       .field_type = field_type,
+      .dragon_fury = dragon_fury,
   };
 }
 
@@ -405,7 +405,7 @@ DamageRange GetMaxDamage(const character::CharacterData& character,
       character, temporary, FindBullet(character, basic, temporary, args),
       param.pad_x, param.pad_r, param.lv2pad, inc_pad, shield);
   int32_t mad = secondary.GetMad(character, temporary, param.mad_x, param.mad_r,
-                                 param.lv2mad, kNoDragonFury);
+                                 param.lv2mad, args.dragon_fury);
   int32_t mastery = GetWindowMastery(character, skills, weapon_type);
   if (temporary.GetValue(Cts::kIceKnight) != 0) {
     mastery = kIceKnightMastery;

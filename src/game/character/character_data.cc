@@ -785,6 +785,16 @@ void CharacterData::SetSkillRecord(const SkillRecord& record) {
   skill_records_.insert(found, record);
 }
 
+bool CharacterData::RemoveSkillRecord(const int32_t skill_id) {
+  const auto found = std::ranges::lower_bound(skill_records_, skill_id, {},
+                                              &SkillRecord::skill_id);
+  if (found == skill_records_.end() || found->skill_id != skill_id) {
+    return false;
+  }
+  skill_records_.erase(found);
+  return true;
+}
+
 CharacterData::EquippedItem CharacterData::Equipped(
     const int16_t position) const {
   const item::ItemSlot* slot =

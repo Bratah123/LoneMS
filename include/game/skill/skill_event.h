@@ -136,6 +136,81 @@ class SkillValues {
   size_t count_ = 0;
 };
 
+// The most CP 255 acknowledgements the server waits for at once
+inline constexpr size_t kMaxPendingCalcDamageValues = 8;
+
+// CWvsContext nDragonFury +0x705C, which CheckDragonFury 0x16D5BB0 keeps
+inline constexpr SkillId kDragonFurySkill = SkillId::kEvan8DragonFury;
+inline constexpr size_t kDragonFuryValue = 0;
+[[nodiscard]] int32_t GetDragonFury(const SkillValues& values);
+
+// The SkillValues a client packet handler recomputes itself and announces
+// with an empty CP 255 (CheckDragonFury 0x16D5BB0, CheckReincarnation
+// 0x16D56E0), so an attack sent before that CP 255 used the old set
+class ClientCalcDamageValues {
+ public:
+  using Values = std::array<int64_t, kSkillValueCount>;
+
+  // What the client acknowledged or an attack proved, read by the replay
+  [[nodiscard]] const SkillValues& applied() const { return applied_; }
+  // A new set for one skill, one CP 255 expected for it
+  void Push(int32_t skill_id, const Values& values);
+  // SetField with CharacterData: the client applies before any attack. A
+  // set that differs from the old one costs a CP 255, which the marker eats
+  void ApplyAtSetField(int32_t skill_id, const Values& values, bool changed);
+  // SetField with CharacterData: every set sent before it is applied
+  void ClearPending();
+  // CP 255: the oldest set reaches the client
+  void Acknowledge();
+
+  // The sets the client may still be computing with, newest last
+  [[nodiscard]] size_t pending_count() const { return count_; }
+  // applied() with the first depth sets that no attack proved on top
+  void AppliedAt(size_t depth, SkillValues& out) const;
+  // An attack matched the client with the first depth sets applied
+  void Prove(size_t depth);
+  // The acknowledged sets no attack proved yet, applied() without them
+  [[nodiscard]] bool HasUnprovenStep() const { return step_count_ != 0; }
+  void BeforeUnprovenSteps(SkillValues& out) const;
+  // An attack matched the client without them: a CP 255 came for something
+  // else, so they go back in front of the queue
+  void StepBack();
+  // An attack matched applied() and not the step back
+  void ProveSteps() { step_count_ = 0; }
+
+ private:
+  struct PendingValues {
+    int32_t skill_id = 0;
+    Values values{};
+    // An attack already showed the client had it, so applied() holds it
+    bool proven = false;
+    // Takes a CP 255 and nothing else
+    bool marker = false;
+  };
+  struct Step {
+    PendingValues pending;
+    Values previous{};
+  };
+
+  [[nodiscard]] PendingValues& At(size_t index) {
+    return pending_[(head_ + index) % pending_.size()];
+  }
+  [[nodiscard]] const PendingValues& At(size_t index) const {
+    return pending_[(head_ + index) % pending_.size()];
+  }
+  [[nodiscard]] static Values Read(const SkillValues& values, int32_t skill_id);
+  static void Write(SkillValues& values, int32_t skill_id, const Values& set);
+  void PushPending(const PendingValues& pending);
+  void PopFront();
+
+  SkillValues applied_;
+  std::array<PendingValues, kMaxPendingCalcDamageValues> pending_{};
+  size_t head_ = 0;
+  size_t count_ = 0;
+  std::array<Step, kMaxSkillValueSkills> steps_{};
+  size_t step_count_ = 0;
+};
+
 // False makes PassiveSkillData::Update skip the skill's level data
 using PassiveSkillGate = bool (*)(const SkillValues* values);
 
@@ -169,6 +244,8 @@ void RegisterPassiveSkillGate(int32_t skill_id, PassiveSkillGate gate);
 [[nodiscard]] bool FreezeSkillEvents();
 // nullptr when the skill's level data always applies
 [[nodiscard]] PassiveSkillGate FindPassiveSkillGate(int32_t skill_id);
+// Whether a frozen hook exists for the skill and event
+[[nodiscard]] bool HasSkillEvent(int32_t skill_id, SkillEvent event);
 // The skill id and event of one frozen hook, for logs and commands
 [[nodiscard]] int32_t SkillEventHookSkill(uint16_t hook);
 [[nodiscard]] SkillEvent SkillEventHookEvent(uint16_t hook);

@@ -35,6 +35,14 @@ namespace {
 
 // SecondaryStat::SetFrom 0xD1F470 starts speed and jump here
 constexpr int32_t kBaseSpeedJump = 100;
+// SecondaryStat::SetFrom 0xD1F470 NonBP loop: array 8 adds options, the
+// others their stats. It skips arrays 2 and 6, and reads 5 only for a Zero beta
+constexpr uint8_t kStatNonBpArray = 8;
+constexpr uint8_t kAndroidNonBpStatArray = 2;
+constexpr uint8_t kZeroNonBpStatArray = 5;
+constexpr uint8_t kNoStatNonBpArray6 = 6;
+// sub_6DAC00 0x6DAC00: socket_state bit 0x10 << i marks socket i filled
+constexpr int32_t kNonBpFilledSocketFlag = 0x10;
 
 // SecondaryStat::SetFrom 0xD1F470 caps
 constexpr int32_t kMaxIncMaxDamage = 520'000;
@@ -129,6 +137,18 @@ int32_t GetSkillSpeed(const character::CharacterData& character,
   return 0;
 }
 
+// SetFrom 0xD1FB7F: RideVehicle n / 10000 of a taming mob mount
+constexpr int32_t kTamingMobVehicleType = 190;
+// IsRidingSkillVehicle 0x6EE798: the riding skill mount types
+constexpr int32_t kRidingSkillVehicleType = 193;
+constexpr int32_t kRidingSkillVehicleTypeEx = 199;
+// RideVehicle n / this is the item type
+constexpr int32_t kVehicleTypeDivisor = 10000;
+// IsMechanicVehicle 0xC75290: the vehicle the Mechanic rides
+constexpr int32_t kMechanicVehicle = 1932016;
+// IsSSFShootingVehicle 0xD074CF
+constexpr int32_t kSsfShootingVehicle = 1932279;
+
 // Taming mob, saddle and mob equip count only while riding a 190xxxx mount
 bool IsTamingMobPart(const int16_t part) {
   return part == static_cast<int16_t>(item::BodyPart::kTamingMob) ||
@@ -137,16 +157,6 @@ bool IsTamingMobPart(const int16_t part) {
 }
 
 }  // namespace
-
-void StopForceAtom::Encode(net::OutPacket& packet) const {
-  packet.Encode4(static_cast<uint32_t>(idx));
-  packet.Encode4(static_cast<uint32_t>(count));
-  packet.Encode4(static_cast<uint32_t>(weapon_id));
-  packet.Encode4(static_cast<uint32_t>(angle_info.size()));
-  for (const int32_t angle : angle_info) {
-    packet.Encode4(static_cast<uint32_t>(angle));
-  }
-}
 
 void SecondaryStat::EncodeForRemote(net::OutPacket& packet) const {
   EncodeForRemote(packet, TemporaryStats{});
@@ -164,8 +174,9 @@ void SecondaryStat::EncodeForRemote(net::OutPacket& packet,
   packet.Encode1(defense_state_);
   packet.Encode1(pvp_damage_);
   temporary.EncodeForRemote(packet, temporary_flags, RemotePart::kAfterDefense);
-  stop_force_atom_.Encode(packet);
+  temporary.stop_force_atom().Encode(packet);
   packet.Encode4(static_cast<uint32_t>(viper_energy_charge_));
+  temporary.EncodeForRemote(packet, temporary_flags, RemotePart::kTwoState);
   temporary.EncodeForRemote(packet, temporary_flags,
                             RemotePart::kAfterTwoState);
 }
@@ -190,6 +201,7 @@ void SecondaryStat::EncodeForLocal(
   packet.Encode1(pvp_damage_);
   temporary.EncodeForLocal(packet, flag, LocalPart::kAfterDefense, now);
   packet.Encode4(static_cast<uint32_t>(viper_energy_charge_));
+  temporary.EncodeForLocal(packet, flag, LocalPart::kTwoState, now);
   temporary.EncodeForLocal(packet, flag, LocalPart::kIndieTempStat, now);
   temporary.EncodeForLocal(packet, flag, LocalPart::kAfterIndieTempStat, now);
 }
@@ -428,7 +440,9 @@ void SecondaryStat::SetFrom(const character::CharacterData& character,
                             options.dispel_item_option_by_field <= 0 &&
                             options.field_type != kFieldTypePvp;
   for (const EquippedItem& worn : equipped.view()) {
-    if (!worn.cash && IsTamingMobPart(worn.part)) {
+    if (!worn.cash && IsTamingMobPart(worn.part) &&
+        options.ride_vehicle_id / kVehicleTypeDivisor !=
+            kTamingMobVehicleType) {
       continue;
     }
     if (IsNoPotentialFieldtype(worn.item, options.field_type) ||
@@ -465,10 +479,104 @@ void SecondaryStat::SetFrom(const character::CharacterData& character,
       }
     }
   }
+  // The NonBP loop reads the real arrays with BasicStat's filters
+  std::array<const item::ItemSlotEquip*, kMaxStatBodyPart + 1> real_cash{};
+  for (const EquippedItem& worn : equipped.view()) {
+    if (worn.cash) {
+      real_cash[static_cast<size_t>(worn.part)] = worn.equip;
+    }
+  }
+  const auto apply_non_bp = [&](const item::ItemSlotEquip& equip,
+                                const uint8_t array) {
+    if (array != kStatNonBpArray) {
+      pad_ += equip.item.pad;
+      mad_ += equip.item.mad;
+      pdd_ += equip.item.pdd;
+      mdd_ += equip.item.mdd;
+      acc_ += equip.item.acc;
+      eva_ += equip.item.eva;
+      speed_ += equip.item.speed;
+      jump_ += equip.item.jump;
+      if (item_options && equip.base.IsCashItem()) {
+        ApplyCashItemOption(equip.cash_item_option, options.now);
+      }
+      return;
+    }
+    const wz::ItemTemplate* item =
+        wz::ItemInfo::Get().GetItem(equip.base.item_id);
+    if (!item_options || item == nullptr) {
+      return;
+    }
+    for (size_t socket = 0; socket < item::kEquipSocketCount; ++socket) {
+      if ((equip.option.socket_state & (kNonBpFilledSocketFlag << socket)) !=
+          0) {
+        ApplySocketOption(wz::ItemOptionInfo::Get().GetSocketOption(
+                              equip.option.sockets[socket]),
+                          option_rate);
+      }
+    }
+    if (equip.base.IsCashItem()) {
+      ApplyCashItemOption(equip.cash_item_option, options.now);
+    }
+    if (!equip.IsReleased()) {
+      return;
+    }
+    const PotentialOptionLines lines = GetPotentialOptionLines(equip);
+    if (lines.first < lines.last) {
+      const item::PotentialOptionLevels levels =
+          item::GetItemPotentialOptionLevel(equip, item);
+      for (size_t line = lines.first; line < lines.last; ++line) {
+        ApplyItemOption(wz::ItemOptionInfo::Get().GetItemOptionLevelData(
+                            equip.GetPotentialOption(line), levels[line]),
+                        option_rate);
+      }
+    }
+  };
+  std::array<const item::ItemSlotEquip*, inventory::kZeroPartCount>
+      zero_parts{};
+  for (const NonBpEquippedItem& worn : equipped.non_bp()) {
+    if (!worn.real) {
+      continue;
+    }
+    if (worn.array == kZeroNonBpStatArray) {
+      zero_parts[static_cast<size_t>(worn.worn.part -
+                                     inventory::kZeroPartFirst)] =
+          worn.worn.equip;
+      continue;
+    }
+    if (worn.array == kAndroidNonBpStatArray ||
+        worn.array == kNoStatNonBpArray6) {
+      continue;
+    }
+    apply_non_bp(*worn.worn.equip, worn.array);
+  }
+  if (character::IsZeroJob(job) && character.zero_info().is_beta) {
+    for (size_t i = 0; i < zero_parts.size(); ++i) {
+      const item::ItemSlotEquip* equip = zero_parts[i];
+      if (equip == nullptr &&
+          (character.zero_info().zero_link_cash_part & (1U << i)) != 0) {
+        equip = real_cash[static_cast<size_t>(
+            inventory::kZeroPartBodyParts[i])];
+      }
+      if (equip != nullptr) {
+        apply_non_bp(*equip, kZeroNonBpStatArray);
+      }
+    }
+  }
   // SecondaryStat::ApplyCoreAura 0xD0AA50
   const character::CoreAura& aura = character.ex().core_aura;
   pad_ += aura.pad;
   mad_ += aura.mad;
+  // sub_D0A8E0 0xD0A8E0: the Additional STAT_INC block
+  const AdditionalStatInc& inc = equipped.stat_inc;
+  pad_ += inc.pad;
+  mad_ += inc.mad;
+  pdd_ += inc.pdd;
+  mdd_ += inc.mdd;
+  acc_ += inc.acc;
+  eva_ += inc.eva;
+  speed_ += inc.speed;
+  jump_ += inc.jump;
 
   for (const SkillId skill_id : kAccEvaXySkills) {
     const wz::SkillLevelData data = LearnedLevelData(character, skill_id);
@@ -1278,17 +1386,19 @@ int32_t SecondaryStat::GetSpeed(const character::CharacterData& character,
       spirit_link = ClientLevelData(*link.entry, link.level).u();
     }
   }
-  // The Dash_Speed two-state stat is not supported, so it reads 0
+  // 0xD0F4F9: Dash_Speed n when it is above a non-negative speed buff
   const int32_t inc = GetIncSpeed(character, temporary);
-  const int32_t speed_buff = inc < 0 ? inc : std::max(0, inc);
+  const int32_t speed_buff =
+      inc < 0 ? inc : std::max(temporary.GetValue(Cts::kDashSpeed), inc);
   return spirit_link + speed_ + speed_buff +
          temporary.GetValue(Cts::kIndieSpeed) + combo_speed + psd_speed;
 }
 
 int32_t SecondaryStat::GetJump(const TemporaryStats& temporary,
                                const int32_t psd_jump) const {
-  // The Dash_Jump two-state stat is not supported, so it reads 0
-  const int32_t jump_buff = std::max(0, temporary.GetValue(Cts::kJump));
+  // 0x160FAC9: the larger of Dash_Jump n and Jump n
+  const int32_t jump_buff = std::max(temporary.GetValue(Cts::kDashJump),
+                                     temporary.GetValue(Cts::kJump));
   return jump_ + jump_buff + temporary.GetValue(Cts::kIndieJump) + psd_jump;
 }
 
@@ -1311,12 +1421,26 @@ int32_t SecondaryStat::GetDecreasedSpeed(const TemporaryStats& temporary,
                                     kPercentDouble);
     }
   }
-  // IsSSFShootingVehicle 0xD07490 needs RideVehicle, a two-state stat
   if (const int32_t moving = temporary.GetValue(Cts::kKeyDownMoving);
-      moving > 0) {
+      moving > 0 && !IsSsfShootingVehicle(temporary)) {
     return moving;
   }
   return value;
+}
+
+bool IsRidingSkillVehicle(const TemporaryStats& temporary) {
+  const int32_t type =
+      temporary.GetValue(Cts::kRideVehicle) / kVehicleTypeDivisor;
+  return type == kRidingSkillVehicleType || type == kRidingSkillVehicleTypeEx;
+}
+
+bool IsMechanicVehicle(const TemporaryStats& temporary) {
+  return IsRidingSkillVehicle(temporary) &&
+         temporary.GetValue(Cts::kRideVehicle) == kMechanicVehicle;
+}
+
+bool IsSsfShootingVehicle(const TemporaryStats& temporary) {
+  return temporary.GetValue(Cts::kRideVehicle) == kSsfShootingVehicle;
 }
 
 namespace {
@@ -1520,8 +1644,6 @@ int32_t MinSpeed(const int32_t field_id) {
 
 // The stat window's reincarnation PDD rate, no source is tracked yet
 constexpr int32_t kNoReincarnation = 0;
-// GetMAD's Dragon Fury rate (CWvsContext[7191]), not tracked yet
-constexpr int32_t kNoDragonFury = 0;
 // What GetCurStatADMax 0x17013A0 passes when no bullet is chosen
 constexpr int32_t kNoBullet = 0;
 // CUserLocal::GetAttackActionSpeed 0x1530F50: a plain attack has no skill
@@ -1614,13 +1736,12 @@ int32_t GetAttackActionSpeed(const character::CharacterData& character,
                              : temporary.GetValue(Cts::kFrozen);
   const int32_t booster =
       temporary.GetValue(Cts::kBooster) + temporary.GetValue(Cts::kUnknown397);
-  // PartyBooster is a two-state stat and CUser::GetAuraBooster needs auras
-  constexpr int32_t kNoPartyBooster = 0;
+  // CUser::GetAuraBooster needs auras, which are not built
   constexpr int32_t kNoAuraBooster = 0;
-  return GetAttackSpeedDegree(character, psd_action_speed, weapon_attack_speed,
-                              skill_id, booster, kNoPartyBooster,
-                              kNoAuraBooster, frozen,
-                              temporary.GetValue(Cts::kIndieBooster));
+  return GetAttackSpeedDegree(
+      character, psd_action_speed, weapon_attack_speed, skill_id, booster,
+      temporary.GetValue(Cts::kPartyBooster), kNoAuraBooster, frozen,
+      temporary.GetValue(Cts::kIndieBooster));
 }
 
 PhysicsStat CalcPhysicsElements(const character::CharacterData& character,
@@ -1649,6 +1770,7 @@ StatWindow MakeStatWindow(const character::CharacterData& character,
                           const SecondaryStat& secondary,
                           const PassiveSkillData& psd, const ForcedStat& forced,
                           const TemporaryStats& temporary,
+                          const int32_t dragon_fury,
                           const wz::FieldTemplate* field) {
   const int32_t field_id = field != nullptr ? field->field_id() : 0;
   const int32_t field_type = field != nullptr ? field->field_type() : 0;
@@ -1660,7 +1782,7 @@ StatWindow MakeStatWindow(const character::CharacterData& character,
       character, temporary, kNoBullet, psd.pad_x, psd.pad_r, psd.lv2pad,
       temporary.GetValue(Cts::kBlessingArmorIncPAD), shield);
   window.mad = secondary.GetMad(character, temporary, psd.mad_x, psd.mad_r,
-                                psd.lv2mad, kNoDragonFury);
+                                psd.lv2mad, dragon_fury);
   const int32_t mdd_to_pdd =
       psd.mdd2pdd *
       secondary.GetBasicMdd(base_mdd, character, temporary, psd.mdd_r,
@@ -1707,7 +1829,7 @@ StatWindow MakeStatWindow(const character::CharacterData& character,
       kNoSkill, field_type);
   // CUIStat::Draw 0x12D2820 draws the range only for a weapon type
   const combat::MaxDamageArgs range_args = combat::MakeMaxDamageArgs(
-      character, psd, secondary, field_id, field_type);
+      character, psd, secondary, field_id, field_type, dragon_fury);
   if (character::GetWeaponType(range_args.weapon_item_id) !=
       item::WeaponType::kNone) {
     const combat::DamageRange range = combat::GetMaxDamage(

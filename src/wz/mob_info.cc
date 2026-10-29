@@ -13,6 +13,8 @@
 #include <system_error>
 #include <vector>
 
+#include "util/ascii.h"
+#include "util/log.h"
 #include "wz/game_data.h"
 #include "wz/wz_package.h"
 
@@ -43,6 +45,7 @@ struct MobRanges {
   Range selected_skills;
   Range ban_maps;
   Range mob_zones;
+  Range damage_modifications;
 };
 
 template <typename T>
@@ -72,6 +75,48 @@ Range CollectMobZones(std::vector<MobZoneRect>& zones, WzProperty dir) {
     zones.push_back({.lt_x = lt.x, .lt_y = lt.y, .rb_x = rb.x, .rb_y = rb.y});
   }
   return {.offset = before, .count = zones.size() - before};
+}
+
+// A rule before its categories are sliced: the range into job_categories_
+struct DamageModificationRange {
+  Range job_categories;
+  MobDamageModificationType type = MobDamageModificationType::kUnknown;
+  int32_t value = 0;
+};
+
+// sub_581240 matches value/type against "unknown" and "fixed" without case
+MobDamageModificationType ParseDamageModificationType(
+    const std::string_view type) {
+  return util::EqualsIgnoreCase(type, "fixed")
+             ? MobDamageModificationType::kFixed
+             : MobDamageModificationType::kUnknown;
+}
+
+// sub_581400 per child of info/damageModification, false when the client's
+// RegisterMob would fail the template (a rule without cond or value)
+bool CollectDamageModifications(std::vector<DamageModificationRange>& rules,
+                                std::vector<int32_t>& categories,
+                                const WzProperty dir) {
+  for (const WzProperty rule : dir) {
+    if (rule.type() != WzNodeType::kDirectory) {
+      continue;
+    }
+    const WzProperty cond = rule["cond"];
+    const WzProperty value = rule["value"];
+    if (!cond || !value) {
+      return false;
+    }
+    const size_t before = categories.size();
+    for (const WzProperty category : cond["jobCategory"]) {
+      categories.push_back(category.GetInt(0));
+    }
+    rules.push_back(
+        {.job_categories = {.offset = before,
+                            .count = categories.size() - before},
+         .type = ParseDamageModificationType(value["type"].GetString()),
+         .value = value.GetInt("value", 0)});
+  }
+  return true;
 }
 
 MobZoneRate LoadMobZoneRate(WzProperty entry, const std::string_view side) {
@@ -107,12 +152,12 @@ void MobInfo::LoadInfo(MobTemplate& mob, WzProperty info) {
   mob.self_destruction_remove_after_ = destruction.GetInt("removeAfter", 0);
   mob.mob_job_category_ = info.GetInt("mobJobCategory", kNoMobJobCategory);
   mob.has_mob_zone_ = info["mobZone"].valid();
-  mob.has_damage_modification_ = info["damageModification"].valid();
 }
 
 MobInfo MobInfo::Load(const WzPackage& mob_wz) {
   MobInfo info;
   std::vector<MobRanges> ranges;
+  std::vector<DamageModificationRange> rules;
   for (const WzProperty image : mob_wz.root()) {
     std::string_view name = image.name();
     if (!name.ends_with(".img")) {
@@ -158,6 +203,20 @@ MobInfo MobInfo::Load(const WzPackage& mob_wz) {
                                     .portal = e["portal"].GetString()});
         });
     range.mob_zones = CollectMobZones(info.mob_zones_, mob_info["mobZone"]);
+    const size_t rules_before = rules.size();
+    const size_t categories_before = info.job_categories_.size();
+    if (!CollectDamageModifications(rules, info.job_categories_,
+                                    mob_info["damageModification"])) {
+      util::LogWarn(
+          "[WZ] Mob {} dropped: a damageModification rule has no cond or "
+          "value, so the client fails to register it",
+          *template_id);
+      rules.resize(rules_before);
+      info.job_categories_.resize(categories_before);
+      continue;
+    }
+    range.damage_modifications = {.offset = rules_before,
+                                  .count = rules.size() - rules_before};
     ranges.push_back(range);
     info.mobs_.push_back(mob);
   }
@@ -168,6 +227,14 @@ MobInfo MobInfo::Load(const WzPackage& mob_wz) {
   info.ids_.shrink_to_fit();
   info.ban_maps_.shrink_to_fit();
   info.mob_zones_.shrink_to_fit();
+  info.job_categories_.shrink_to_fit();
+  info.damage_modifications_.reserve(rules.size());
+  for (const DamageModificationRange& rule : rules) {
+    info.damage_modifications_.push_back(
+        {.job_categories = Slice(info.job_categories_, rule.job_categories),
+         .type = rule.type,
+         .value = rule.value});
+  }
   for (size_t i = 0; i < info.mobs_.size(); ++i) {
     MobTemplate& mob = info.mobs_[i];
     const MobRanges& range = ranges[i];
@@ -178,6 +245,8 @@ MobInfo MobInfo::Load(const WzPackage& mob_wz) {
     mob.damaged_by_selected_skills_ = Slice(info.ids_, range.selected_skills);
     mob.ban_maps_ = Slice(info.ban_maps_, range.ban_maps);
     mob.mob_zones_ = Slice(info.mob_zones_, range.mob_zones);
+    mob.damage_modifications_ =
+        Slice(info.damage_modifications_, range.damage_modifications);
   }
   std::ranges::sort(info.mobs_, {}, &MobTemplate::template_id_);
   for (size_t i = 0; i + 1 < info.mobs_.size(); ++i) {

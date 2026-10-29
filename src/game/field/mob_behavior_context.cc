@@ -143,17 +143,13 @@ std::optional<MobView> MobBehaviorContext::GetMob(
                  .alive = !mob->dead()};
 }
 
-size_t MobBehaviorContext::CountSummoned([[maybe_unused]] const uint8_t slot)
-    const {
-  return 0;
-}
-
 bool MobBehaviorContext::CommandSkill(const uint8_t slot) {
   return Queue(CommandSkillAction{.slot = slot});
 }
 
 bool MobBehaviorContext::SetMobStats(
-    const uint32_t target, const std::span<const MobTemporaryStatEntry> entries) {
+    const uint32_t target,
+    const std::span<const MobTemporaryStatEntry> entries) {
   SetMobStatsAction action{.target = target};
   if (entries.empty() || entries.size() > action.entries.size()) {
     return false;
@@ -191,8 +187,8 @@ bool MobBehaviorContext::Queue(const MobActionBody& body) {
   if (queue_ == nullptr) {
     return false;
   }
-  if (!queue_->Push(MobAction{
-          .source = mob_id_, .behavior = behavior_, .body = body})) {
+  if (!queue_->Push(
+          MobAction{.source = mob_id_, .behavior = behavior_, .body = body})) {
     queue_->NoteRefused(behavior_);
     return false;
   }

@@ -109,13 +109,4 @@ LONEMS_DAMAGE_BRANCH_SKILL(DamageBranchStep::kPSkillDamageChain, 0xD32367,
   }
 }
 
-// sub_D08120: Parrotargetting on the mob its GuidedBullet marked
-LONEMS_DAMAGE_BRANCH_UNPORTED(0xD32F7C) {
-  return user.skills != nullptr && user.temporary_stats != nullptr &&
-         user.skills
-             ->GetSkill(skill::SkillIdValue(SkillId::kCaptainParrotargetting))
-             .learned() &&
-         user.temporary_stats->IsSet(Cts::kGuidedBullet);
-}
-
 }  // namespace lonems::game::combat

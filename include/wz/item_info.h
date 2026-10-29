@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <string_view>
 #include <vector>
@@ -731,10 +732,20 @@ struct SetItemPart {
   std::string_view represent_name;
 };
 
-// Effect/<n>/Option/<k>: an item option (potential) id and level
+// Effect/<n>/Option/<slot>: an item option id and level, slots 1 .. 10
 struct SetItemOption {
+  int32_t slot = 0;
   int32_t option = 0;
   int32_t level = 0;
+};
+
+inline constexpr int32_t kSetItemOptionSlotFirst = 1;
+inline constexpr int32_t kSetItemOptionSlotLast = 10;
+
+// Effect/<n>/OptionToMob: damR against each listed mob (SETITEMEFFECT +116)
+struct SetItemMobDamage {
+  int32_t mob_id = 0;
+  int32_t damage_r = 0;
 };
 
 struct SetItemActiveSkill {
@@ -742,7 +753,8 @@ struct SetItemActiveSkill {
   int32_t level = 0;
 };
 
-// Effect/<count>: bonuses once `count` parts are worn
+// Effect/<count>: bonuses once `count` parts are worn. SETITEMEFFECT holds
+// the stat fields as shorts, so the loader narrows each to int16
 struct SetItemEffect {
   int32_t count = 0;
 #define LONEMS_SET_ITEM_DECLARE(accessor, key) int32_t accessor = 0;
@@ -750,8 +762,7 @@ struct SetItemEffect {
 #undef LONEMS_SET_ITEM_DECLARE
   std::span<const SetItemOption> options;
   std::span<const SetItemActiveSkill> active_skills;
-  // An OptionToMob block, the BasicStat +204 bonus against listed mobs
-  bool option_to_mob = false;
+  std::span<const SetItemMobDamage> option_to_mob;
   WzProperty property;
 };
 
@@ -807,12 +818,71 @@ struct EquipAdditionCondition {
 
 // info/addition/statinc of an equip
 struct StatIncAddition {
-  int32_t item_id = 0;
 #define LONEMS_STAT_INC_DECLARE(accessor, key) int32_t accessor = 0;
   LONEMS_STAT_INC_FIELDS(LONEMS_STAT_INC_DECLARE)
 #undef LONEMS_STAT_INC_DECLARE
   // nullptr when the block has no con node, which always passes
   const EquipAdditionCondition* condition = nullptr;
+};
+
+// Additional::SKILL Init 0x6C6240: the instant death skill CalcDamage reads
+struct SkillAddition {
+  int32_t skill_id = 0;
+  int32_t level = 0;
+  const EquipAdditionCondition* condition = nullptr;
+};
+
+// Additional::MOBCATEGORY Init 0x6C6390
+struct MobCategoryAddition {
+  int32_t category = 0;
+  int32_t damage = 0;
+  const EquipAdditionCondition* condition = nullptr;
+};
+
+// Additional::ELEMBOOST Init 0x6C64E0 reads elemVol as "%c%d"
+inline constexpr int32_t kNoElemBoostElement = -1;
+inline constexpr int32_t kElemBoostElementCount = 9;
+
+struct ElemBoostAddition {
+  int32_t element = kNoElemBoostElement;
+  int32_t value = 0;
+  const EquipAdditionCondition* condition = nullptr;
+};
+
+// Additional::CRITICAL Init 0x6C6710
+struct CriticalAddition {
+  int32_t prob = 0;
+  int32_t damage = 0;
+  const EquipAdditionCondition* condition = nullptr;
+};
+
+// Additional::BOSS Init 0x6C6860
+struct BossAddition {
+  int32_t prob = 0;
+  int32_t damage = 0;
+  const EquipAdditionCondition* condition = nullptr;
+};
+
+// Additional::KNOCKBACK Init 0x6C7760
+struct KnockbackAddition {
+  int32_t prob = 0;
+  const EquipAdditionCondition* condition = nullptr;
+};
+
+// CItemInfo::EQUIPITEM::ADDITION::Load 0x968D90: the blocks
+// ValidateAdditionalItemEffect 0x169E300 applies
+struct EquipAddition {
+  int32_t item_id = 0;
+  std::optional<SkillAddition> skill;
+  std::optional<MobCategoryAddition> mob_category;
+  std::optional<ElemBoostAddition> elem_boost;
+  std::optional<CriticalAddition> critical;
+  std::optional<BossAddition> boss;
+  std::optional<StatIncAddition> stat_inc;
+  std::optional<KnockbackAddition> knockback;
+  // An elemBoost block: the client asks for elemboost, and whether that
+  // lookup ignores case is not traced
+  bool unread_elem_boost = false;
 };
 
 // EQUIPITEM+1292 in RegisterEquipItemInfo 0x97E068 order
@@ -865,14 +935,15 @@ class ItemInfo {
   [[nodiscard]] std::span<const SetItemInfo> set_items() const {
     return set_items_;
   }
-  [[nodiscard]] const StatIncAddition* GetStatIncAddition(
-      int32_t item_id) const;
-  [[nodiscard]] std::span<const StatIncAddition> stat_inc_additions() const {
-    return stat_inc_additions_;
+  // The sorted, unique ids of every set Effect activeSkill entry
+  [[nodiscard]] std::span<const int32_t> set_item_active_skill_ids() const {
+    return set_item_active_skill_ids_;
+  }
+  [[nodiscard]] const EquipAddition* GetEquipAddition(int32_t item_id) const;
+  [[nodiscard]] std::span<const EquipAddition> equip_additions() const {
+    return equip_additions_;
   }
   [[nodiscard]] const VariableStat* GetVariableStat(int32_t item_id) const;
-  // An info/addition block ValidateAdditionalItemEffect 0x169E300 applies
-  [[nodiscard]] bool HasDamageAddition(int32_t item_id) const;
   [[nodiscard]] std::span<const VariableStat> variable_stats() const {
     return variable_stats_;
   }
@@ -899,13 +970,14 @@ class ItemInfo {
   std::vector<SetItemEffect> set_item_effects_;
   std::vector<SetItemOption> set_item_options_;
   std::vector<SetItemActiveSkill> set_item_active_skills_;
+  std::vector<SetItemMobDamage> set_item_mob_damages_;
+  std::vector<int32_t> set_item_active_skill_ids_;
   std::vector<int32_t> set_item_ids_;
-  std::vector<StatIncAddition> stat_inc_additions_;
+  std::vector<EquipAddition> equip_additions_;
   std::vector<EquipAdditionCondition> addition_conditions_;
   std::vector<int32_t> addition_jobs_;
   std::vector<VariableStat> variable_stats_;
   std::vector<PetEquipSuit> pet_equip_suits_;
-  std::vector<int32_t> damage_addition_items_;
 };
 
 }  // namespace lonems::wz

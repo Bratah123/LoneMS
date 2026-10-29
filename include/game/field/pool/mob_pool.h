@@ -74,6 +74,20 @@ struct MobBehaviorEvent {
   uint32_t old_controller = 0;
 };
 
+// CMob::ApplyControl 0xAB69E0 sends at most once a second per mob (+0x1E4)
+inline constexpr std::chrono::milliseconds kMobApplyControlInterval{1000};
+
+// What a CP 642 did. Only kChanged sends a packet
+enum class MobApplyControlResult : uint8_t {
+  kChanged,
+  kUnknownMob,
+  kDead,
+  kNotApplicable,
+  kAlreadyController,
+  kTooSoon,
+  kNotCloser,
+};
+
 // How many mobs a field keeps alive: min with one user, up to max when full
 struct MobCapacity {
   int32_t min = 1;
@@ -116,6 +130,11 @@ class MobPool {
   void SendEnterField(const user::User& user) const;
   void OnUserEnter(const user::User& user);
   void OnUserLeave(const user::User& user, const UserPool& users);
+  // CP 642: control moves, with aggro, to a requester the server finds closer
+  MobApplyControlResult ApplyControl(ObjectId object_id,
+                                     const user::User& requester,
+                                     const UserPool& users,
+                                     FieldClock::time_point now);
 
   // Spawns and controller changes of mobs with a behavior, for the drain
   [[nodiscard]] std::vector<MobBehaviorEvent>& behavior_events() {

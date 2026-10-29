@@ -188,7 +188,7 @@ std::optional<uint8_t> MobBehavior::RequireSkillSlot(const MobSkillId skill,
   const std::span<const wz::MobSkillInfo> skills = template_->skills();
   for (size_t index = 0; index < skills.size(); ++index) {
     if (skills[index].skill == MobSkillIdValue(skill) &&
-        skills[index].level == level &&
+        std::cmp_equal(skills[index].level, level) &&
         MakeMobSkillSlot(*template_, index).has_value()) {
       return static_cast<uint8_t>(index);
     }
@@ -270,8 +270,8 @@ bool FreezeMobBehaviors() {
       continue;
     }
     if (!probe->thresholds_valid_) {
-      util::LogError("[MobAI] {} declares bad HP thresholds for {}",
-                     entry.name, entry.template_id);
+      util::LogError("[MobAI] {} declares bad HP thresholds for {}", entry.name,
+                     entry.template_id);
       ok = false;
       continue;
     }
@@ -279,8 +279,7 @@ bool FreezeMobBehaviors() {
   }
   registry.entries = std::move(kept);
   registry.sorted = true;
-  util::LogInfo("[MobAI] {} mob behaviors registered",
-                registry.entries.size());
+  util::LogInfo("[MobAI] {} mob behaviors registered", registry.entries.size());
   return ok;
 }
 
@@ -301,18 +300,19 @@ MobBehaviorFactory FindMobBehaviorFactory(const int32_t template_id) {
 std::unique_ptr<MobBehavior> CreateMobBehavior(
     const wz::MobTemplate& mob_template) {
   const Registry& registry = GetRegistry();
-  const auto found = std::ranges::lower_bound(
-      registry.entries, mob_template.template_id(), {},
-      &Registration::template_id);
+  const auto found =
+      std::ranges::lower_bound(registry.entries, mob_template.template_id(), {},
+                               &Registration::template_id);
   if (!registry.sorted || found == registry.entries.end() ||
       found->template_id != mob_template.template_id()) {
     return nullptr;
   }
   std::unique_ptr<MobBehavior> behavior = found->factory(mob_template);
   if (behavior == nullptr || !behavior->valid()) {
-    util::LogError("[MobAI] {} is not valid for {}, the mob runs the WZ "
-                   "default",
-                   found->name, mob_template.template_id());
+    util::LogError(
+        "[MobAI] {} is not valid for {}, the mob runs the WZ "
+        "default",
+        found->name, mob_template.template_id());
     return nullptr;
   }
   behavior->name_ = found->name;

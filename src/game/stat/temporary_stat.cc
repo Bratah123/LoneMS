@@ -5,6 +5,7 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <span>
 
 #include "game/constants/skill_constants.h"
@@ -29,6 +30,13 @@ constexpr uint32_t kMobZoneStateListEnd = 0;
 constexpr size_t kIndieTempStatCount =
     static_cast<size_t>(Cts::kIndieStatCount);
 
+// sub_D06FF0 u8: nonzero puts tLastUpdated that many ms before now
+constexpr uint8_t kRelativeTimePast = 1;
+// OnTemporaryStatReset 0x16D3751 u8 for 313 -> SS+0x2CD0: no pose
+constexpr uint8_t kPoseTypeReset = 0;
+// OnTemporaryStatReset u8 for 417: 0 runs ResetRidingVehicleIDAndHUE
+constexpr uint8_t kRideVehicleDismount = 0;
+
 consteval std::array<bool, kCharacterTemporaryStatCount> MakeSupported() {
   std::array<bool, kCharacterTemporaryStatCount> supported{};
   for (const Cts stat : layout::kLocalBlocks) {
@@ -45,6 +53,9 @@ consteval std::array<bool, kCharacterTemporaryStatCount> MakeSupported() {
   }
   for (size_t bit = 0; bit < kIndieTempStatCount; ++bit) {
     supported[bit] = true;
+  }
+  for (const layout::TwoStateSlot& slot : layout::kTwoStateSlots) {
+    supported[static_cast<size_t>(slot.stat)] = true;
   }
   for (const Cts stat : layout::kUnsupported) {
     supported[static_cast<size_t>(stat)] = false;
@@ -66,6 +77,9 @@ consteval CharacterTemporaryStatFlag MakeRemoteStats() {
   for (const Cts stat : layout::kRemoteFlagOnly) {
     remote.Set(stat);
   }
+  for (const layout::TwoStateSlot& slot : layout::kTwoStateSlots) {
+    remote.Set(slot.stat);
+  }
   return remote;
 }
 constexpr CharacterTemporaryStatFlag kRemoteStats = MakeRemoteStats();
@@ -82,6 +96,31 @@ constexpr CharacterTemporaryStatFlag kMovingAffectingStats =
     MakeFlag(layout::kMovingAffecting);
 constexpr CharacterTemporaryStatFlag kFourByteValueStats =
     MakeFlag(layout::kFourByteValue);
+
+consteval CharacterTemporaryStatFlag MakeTwoStateStats() {
+  CharacterTemporaryStatFlag flag;
+  for (const layout::TwoStateSlot& slot : layout::kTwoStateSlots) {
+    flag.Set(slot.stat);
+  }
+  return flag;
+}
+constexpr CharacterTemporaryStatFlag kTwoStateStats = MakeTwoStateStats();
+
+// sub_D06FF0: u8 past, u32 ms, so tLastUpdated is the entry's start
+void EncodeRelativeTime(net::OutPacket& packet, const TemporaryStatEntry& entry,
+                        const TemporaryStatClock::time_point now) {
+  const auto elapsed =
+      std::chrono::duration_cast<std::chrono::milliseconds>(now - entry.start);
+  packet.Encode1(kRelativeTimePast);
+  packet.Encode4(static_cast<uint32_t>(std::clamp<int64_t>(
+      elapsed.count(), 0, std::numeric_limits<int32_t>::max())));
+}
+
+uint16_t TwoStateTerm(const TemporaryStatEntry& entry) {
+  return static_cast<uint16_t>(
+      std::clamp<int32_t>(entry.duration_ms / kTwoStateTermUnitMs, 0,
+                          std::numeric_limits<uint16_t>::max()));
+}
 
 bool Intersects(const CharacterTemporaryStatFlag& flag,
                 const CharacterTemporaryStatFlag& stats) {
@@ -149,6 +188,7 @@ std::span<const Step> LocalSteps(const LocalPart part) {
       return layout::kLocalAfterBuffedForSpec;
     case LocalPart::kAfterDefense:
       return layout::kLocalAfterDefense;
+    case LocalPart::kTwoState:
     case LocalPart::kIndieTempStat:
       return {};
     case LocalPart::kAfterIndieTempStat:
@@ -163,6 +203,8 @@ std::span<const Step> RemoteSteps(const RemotePart part) {
       return layout::kRemoteValues;
     case RemotePart::kAfterDefense:
       return layout::kRemoteAfterDefense;
+    case RemotePart::kTwoState:
+      return {};
     case RemotePart::kAfterTwoState:
       return layout::kRemoteAfterTwoState;
   }
@@ -185,6 +227,32 @@ void LarknessState::Encode(net::OutPacket& packet) const {
     packet.Encode4(static_cast<uint32_t>(entry.time));
   }
   EncodeStack(packet);
+}
+
+void DiceInfo::Encode(net::OutPacket& packet) const {
+  for (const int32_t value : values) {
+    packet.Encode4(static_cast<uint32_t>(value));
+  }
+}
+
+bool StopForceAtom::SetAngles(const std::span<const int32_t> angles) {
+  if (angles.size() > angle_info.size()) {
+    return false;
+  }
+  std::ranges::copy(angles, angle_info.begin());
+  angle_count = angles.size();
+  return true;
+}
+
+void StopForceAtom::Encode(net::OutPacket& packet) const {
+  packet.Encode4(static_cast<uint32_t>(idx));
+  packet.Encode4(static_cast<uint32_t>(count));
+  packet.Encode4(static_cast<uint32_t>(weapon_id));
+  const std::span<const int32_t> held = angles();
+  packet.Encode4(static_cast<uint32_t>(held.size()));
+  for (const int32_t angle : held) {
+    packet.Encode4(static_cast<uint32_t>(angle));
+  }
 }
 
 bool MobZoneStateSet::Contains(const uint32_t mob_id) const {
@@ -270,6 +338,51 @@ CharacterTemporaryStatFlag RemoteTemporaryStatFlag(
   return remote;
 }
 
+bool IsTwoStateTemporaryStat(const CharacterTemporaryStat stat) {
+  return kTwoStateStats.Test(stat);
+}
+
+void EncodeTemporaryStatResetTrailer(net::OutPacket& packet,
+                                     const CharacterTemporaryStatFlag& flag) {
+  for (const layout::ResetTrailer& trailer : layout::kResetTrailer) {
+    if (!flag.Test(trailer.stat)) {
+      continue;
+    }
+    const uint8_t value = trailer.stat == Cts::kRideVehicle
+                              ? kRideVehicleDismount
+                              : kPoseTypeReset;
+    EncodeWidth(packet, trailer.width, value);
+  }
+}
+
+TemporaryStatEntry MakeTwoStateTemporaryStat(
+    const CharacterTemporaryStat stat, const int32_t value,
+    const int32_t reason, const int32_t duration_ms,
+    const TemporaryStatClock::time_point now) {
+  TemporaryStatEntry entry;
+  entry.stat = stat;
+  entry.value = value;
+  entry.reason = reason;
+  entry.duration_ms = std::max(duration_ms, 0);
+  entry.start = now;
+  entry.expire = entry.duration_ms > 0
+                     ? now + std::chrono::milliseconds(entry.duration_ms)
+                     : TemporaryStatClock::time_point::max();
+  return entry;
+}
+
+TemporaryStatEntry MakeGuidedBullet(const int32_t reason, const uint32_t mob_id,
+                                    const uint32_t character_id,
+                                    const TemporaryStatClock::time_point now) {
+  // sub_D08120 reads the mob id only while n != 0 (not_equal<long, 0>)
+  constexpr int32_t kGuidedBulletActive = 1;
+  TemporaryStatEntry entry = MakeTwoStateTemporaryStat(
+      Cts::kGuidedBullet, kGuidedBulletActive, reason, 0, now);
+  entry.extra[kGuidedBulletMobExtra] = static_cast<int32_t>(mob_id);
+  entry.extra[kGuidedBulletUserExtra] = static_cast<int32_t>(character_id);
+  return entry;
+}
+
 CharacterTemporaryStatFlag TemporaryStats::Set(
     const std::span<const TemporaryStatEntry> entries) {
   CharacterTemporaryStatFlag flag;
@@ -281,10 +394,12 @@ CharacterTemporaryStatFlag TemporaryStats::Set(
       continue;
     }
     const bool indie = IsIndieTempStat(entry.stat);
+    // CTS 45's plain n is what +2142 reads (0x14D0A7A), so it keeps one entry
+    const bool by_reason = indie && entry.stat != Cts::kUnknown45;
     const auto found =
         std::ranges::find_if(entries_, [&](const TemporaryStatEntry& held) {
           return held.stat == entry.stat &&
-                 (!indie || held.reason == entry.reason);
+                 (!by_reason || held.reason == entry.reason);
         });
     TemporaryStatEntry* held = nullptr;
     if (found != entries_.end()) {
@@ -302,6 +417,12 @@ CharacterTemporaryStatFlag TemporaryStats::Set(
     if (indie) {
       held->indie_key = ++last_indie_key_;
     }
+    if (held->start == kUnsetTemporaryStatStart) {
+      held->start =
+          held->duration_ms > 0
+              ? held->expire - std::chrono::milliseconds(held->duration_ms)
+              : TemporaryStatClock::now();
+    }
     flag.Set(entry.stat);
   }
   return flag;
@@ -318,6 +439,12 @@ CharacterTemporaryStatFlag TemporaryStats::Erase(auto predicate) {
   });
   if (flag.Test(Cts::kMobZoneState)) {
     mob_zone_state_.Clear();
+  }
+  if (flag.Test(Cts::kDice)) {
+    dice_info_ = DiceInfo{};
+  }
+  if (flag.Test(Cts::kStopForceAtomInfo)) {
+    stop_force_atom_ = StopForceAtom{};
   }
   return flag;
 }
@@ -339,8 +466,12 @@ CharacterTemporaryStatFlag TemporaryStats::ResetByReason(const int32_t reason) {
 
 CharacterTemporaryStatFlag TemporaryStats::ResetExpired(
     const TemporaryStatClock::time_point now) {
-  return Erase(
-      [&](const TemporaryStatEntry& entry) { return entry.expire <= now; });
+  return Erase([&](const TemporaryStatEntry& entry) {
+    if (entry.duration_ms == 0 && IsTwoStateTemporaryStat(entry.stat)) {
+      return false;
+    }
+    return entry.expire <= now;
+  });
 }
 
 const TemporaryStatEntry* TemporaryStats::Get(
@@ -400,6 +531,10 @@ void TemporaryStats::EncodeForLocal(
     EncodeIndieTempStat(packet, flag, now);
     return;
   }
+  if (part == LocalPart::kTwoState) {
+    EncodeTwoState(packet, flag, now);
+    return;
+  }
   if (part == LocalPart::kBlocks) {
     const Width value_width =
         Intersects(flag, kFourByteValueStats) ? Width::kU32 : Width::kU16;
@@ -427,8 +562,8 @@ void TemporaryStats::EncodeForLocal(
   }
 }
 
-void TemporaryStats::EncodeCustomBlock(net::OutPacket& packet,
-                                       const CharacterTemporaryStat stat) const {
+void TemporaryStats::EncodeCustomBlock(
+    net::OutPacket& packet, const CharacterTemporaryStat stat) const {
   switch (stat) {
     case Cts::kLarkness:
       larkness_.Encode(packet);
@@ -436,10 +571,49 @@ void TemporaryStats::EncodeCustomBlock(net::OutPacket& packet,
     case Cts::kMobZoneState:
       mob_zone_state_.Encode(packet);
       return;
+    case Cts::kDice:
+      dice_info_.Encode(packet);
+      return;
+    case Cts::kStopForceAtomInfo:
+      stop_force_atom_.Encode(packet);
+      return;
     default:
       util::LogError("[Stat] CTS bit {} has a custom step and no encoder",
                      static_cast<int>(stat));
       return;
+  }
+}
+
+// TwoStateTemporaryStat DecodeForClient per slot (0xD07640 and the kinds)
+void TemporaryStats::EncodeTwoState(
+    net::OutPacket& packet, const CharacterTemporaryStatFlag& flag,
+    const TemporaryStatClock::time_point now) const {
+  for (const layout::TwoStateSlot& slot : layout::kTwoStateSlots) {
+    const TemporaryStatEntry* entry =
+        flag.Test(slot.stat) ? Get(slot.stat) : nullptr;
+    if (entry == nullptr) {
+      continue;
+    }
+    packet.Encode4(static_cast<uint32_t>(entry->value));
+    packet.Encode4(static_cast<uint32_t>(entry->reason));
+    EncodeRelativeTime(packet, *entry, now);
+    switch (slot.kind) {
+      case layout::TwoStateKind::kBase:
+        break;
+      case layout::TwoStateKind::kTerm:
+        packet.Encode2(TwoStateTerm(*entry));
+        break;
+      case layout::TwoStateKind::kCurrentTerm:
+        EncodeRelativeTime(packet, *entry, now);
+        packet.Encode2(TwoStateTerm(*entry));
+        break;
+      case layout::TwoStateKind::kGuidedBullet:
+        packet.Encode4(
+            static_cast<uint32_t>(entry->extra[kGuidedBulletMobExtra]));
+        packet.Encode4(
+            static_cast<uint32_t>(entry->extra[kGuidedBulletUserExtra]));
+        break;
+    }
   }
 }
 
@@ -470,6 +644,10 @@ void TemporaryStats::EncodeForRemote(net::OutPacket& packet,
                                      const CharacterTemporaryStatFlag& flag,
                                      const RemotePart part) const {
   const TemporaryStatClock::time_point now = TemporaryStatClock::now();
+  if (part == RemotePart::kTwoState) {
+    EncodeTwoState(packet, flag, now);
+    return;
+  }
   for (const Step& step : RemoteSteps(part)) {
     const TemporaryStatEntry* entry =
         flag.Test(step.stat) ? Get(step.stat) : nullptr;

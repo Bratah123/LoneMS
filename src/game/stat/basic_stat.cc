@@ -26,6 +26,7 @@
 #include "game/stat/secondary_stat.h"
 #include "game/stat/stat_bonus.h"
 #include "game/stat/temporary_stat.h"
+#include "util/log.h"
 #include "wz/item_info.h"
 #include "wz/item_option_info.h"
 #include "wz/skill_info.h"
@@ -74,8 +75,17 @@ constexpr int32_t kMaxBasicHpHighPvpMode = 10'000'000;
 constexpr int32_t kSpiritLinkMaxHpMpFlag = 0x4;
 // BasicStat::SetFrom 0xD22540 never takes SpiritLink's rate from this reason
 constexpr SkillId kSpiritLinkExcludedReason = SkillId::kMercedes2SpiritSurge;
+// BasicStat::SetFrom 0xD22540 NonBP loop: array 8 adds rates and options,
+// the others their stats. It skips arrays 2 and 6, and reads 5 only for a Zero
+// beta
+constexpr uint8_t kStatNonBpArray = 8;
+constexpr uint8_t kAndroidNonBpStatArray = 2;
+constexpr uint8_t kZeroNonBpStatArray = 5;
+constexpr uint8_t kNoStatNonBpArray6 = 6;
 // sub_6DAC00 0x6DAC00: socket_state bit 0x10 << i marks socket i filled
-constexpr int32_t kFilledSocketFlag = 0x10;
+constexpr int32_t kNonBpFilledSocketFlag = 0x10;
+// CUserLocal::ApplyItemOption 0x14DC9A0 reads the soul at raw -11 only
+constexpr int16_t kAttackSoulPosition = -11;
 // UpdatePassiveSkillData 0x152C360 reads mCharacterPotentialSkill keys 1 to 3
 constexpr uint8_t kFirstInnerAbilityPos = 1;
 constexpr uint8_t kLastInnerAbilityPos = 3;
@@ -323,12 +333,6 @@ bool IsKannaJob(const int32_t job) {
          job == character::JobId(character::Job::kKannaJr);
 }
 
-bool IsPetWearPart(const int16_t part) {
-  return part == static_cast<int16_t>(BodyPart::kPetWear) ||
-         part == static_cast<int16_t>(BodyPart::kPetWear2) ||
-         part == static_cast<int16_t>(BodyPart::kPetWear3);
-}
-
 // BasicStatRateOption, what ApplyItemOptionR 0xD09F70 adds the rates to
 struct BasicStatRateOption {
   int32_t str_r = 0;
@@ -558,40 +562,9 @@ void ApplyAttackEquip(AttackItemOption& out, const EquippedItem& worn,
   for (size_t line = lines.first_line; line < lines.last_line; ++line) {
     ApplyAttackItemOption(out, lines.lines[line]);
   }
-  ApplyAttackItemOption(out, lines.soul);
-}
-
-// Line nodes at GetItemPotentialOptionLevel 0x9877E0, the soul on part 11
-EquippedItemOptions FindEquippedItemOptions(const item::ItemSlotEquip& equip,
-                                            const wz::ItemTemplate* item,
-                                            const int16_t part,
-                                            const bool cash) {
-  EquippedItemOptions out;
-  if (item == nullptr) {
-    return out;
+  if (worn.position == kAttackSoulPosition) {
+    ApplyAttackItemOption(out, lines.soul);
   }
-  const PotentialOptionLines lines = GetPotentialOptionLines(equip);
-  out.first_line = static_cast<uint8_t>(lines.first);
-  out.last_line = static_cast<uint8_t>(lines.last);
-  if (lines.first < lines.last) {
-    const item::PotentialOptionLevels levels =
-        item::GetItemPotentialOptionLevel(equip, item);
-    for (size_t line = lines.first; line < lines.last; ++line) {
-      out.lines[line] =
-          FindItemOptionLevel(equip.GetPotentialOption(line), levels[line]);
-    }
-  }
-  if (!cash && part == static_cast<int16_t>(BodyPart::kWeapon)) {
-    out.soul = FindItemOptionLevel(equip.option.soul_option,
-                                   item::GetSoulOptionLevel(*item));
-  }
-  for (size_t socket = 0; socket < out.sockets.size(); ++socket) {
-    if ((equip.option.socket_state & (kFilledSocketFlag << socket)) != 0) {
-      out.sockets[socket] = wz::ItemOptionInfo::Get().GetSocketOption(
-          equip.option.sockets[socket]);
-    }
-  }
-  return out;
 }
 
 }  // namespace
@@ -612,7 +585,7 @@ void AttackItemOption::SetFrom(const EquippedItems& equipped,
       continue;
     }
     for (; next_left_out < left_out.size() &&
-           left_out[next_left_out].part < worn.part;
+           left_out[next_left_out].position > worn.position;
          ++next_left_out) {
       ApplyAttackEquip(*this, left_out[next_left_out], options, item_options);
     }
@@ -649,102 +622,6 @@ PotentialOptionLines GetPotentialOptionLines(const item::ItemSlotEquip& equip) {
     --lines.last;
   }
   return lines;
-}
-
-const EquippedItem* EquippedItems::Find(const int16_t part,
-                                        const bool cash) const {
-  for (const EquippedItem& item : view()) {
-    if (item.part == part && item.cash == cash) {
-      return &item;
-    }
-  }
-  return nullptr;
-}
-
-EquippedItems GetRealEquip(const CharacterData& character, const int64_t now) {
-  EquippedItems out;
-  const inventory::Inventory& equips =
-      character.inventory(inventory::InventoryType::kEquip);
-  const bool zero_beta = character::IsZeroJob(character.character_stat().job) &&
-                         character.zero_info().is_beta;
-  const int16_t android = static_cast<int16_t>(BodyPart::kAndroid);
-  const bool has_android =
-      equips.Find(static_cast<int16_t>(-android)) != nullptr;
-  const int64_t pendant_expire = character.ex().equip_ext_expire;
-  const wz::ItemInfo& items = wz::ItemInfo::Get();
-  for (const bool cash : {false, true}) {
-    for (int16_t part = 1; part <= kMaxStatBodyPart; ++part) {
-      const int16_t position = static_cast<int16_t>(
-          cash ? -(inventory::kCashEquipOffset + part) : -part);
-      const inventory::InventoryItem* slot = equips.Find(position);
-      if (slot == nullptr) {
-        continue;
-      }
-      const auto* equip = std::get_if<item::ItemSlotEquip>(&slot->item);
-      if (equip == nullptr) {
-        continue;
-      }
-      const wz::ItemTemplate* item = items.GetItem(equip->base.item_id);
-      const EquippedItem worn{
-          .equip = equip,
-          .item = item,
-          .part = part,
-          .cash = cash,
-          .zero_beta_hidden = zero_beta && cash && !IsPetWearPart(part),
-          .options = FindEquippedItemOptions(*equip, item, part, cash),
-      };
-      // BasicStat::SetFrom 0xD22540 checks these two on the normal parts only
-      if (!cash && ((part == static_cast<int16_t>(BodyPart::kPendant2) &&
-                     pendant_expire < now) ||
-                    (part == static_cast<int16_t>(BodyPart::kMachineHeart) &&
-                     !has_android))) {
-        out.left_out_items[out.left_out_count++] = worn;
-        continue;
-      }
-      out.items[out.count++] = worn;
-    }
-  }
-  return out;
-}
-
-EquippedSetItems CheckEquippedSetItem(const EquippedItems& equipped) {
-  EquippedSetItems out;
-  // One bit per part of each set already filled, parallel to out.sets
-  std::array<uint64_t, kMaxEquippedSetItems> filled{};
-  const wz::ItemInfo& items = wz::ItemInfo::Get();
-  for (const EquippedItem& worn : equipped.view()) {
-    if (worn.item == nullptr || worn.item->set_item_id() == 0) {
-      continue;
-    }
-    const wz::SetItemInfo* info =
-        items.GetSetItemInfo(worn.item->set_item_id());
-    if (info == nullptr) {
-      continue;
-    }
-    size_t index = 0;
-    while (index < out.count && out.sets[index].info != info) {
-      ++index;
-    }
-    if (index == out.count) {
-      out.sets[out.count++] = EquippedSetItem{.info = info, .count = 0};
-    }
-    const int32_t item_id = worn.equip->base.item_id;
-    size_t part_index = 0;
-    for (; part_index < info->items.size(); ++part_index) {
-      if (std::ranges::contains(info->items[part_index].item_ids, item_id)) {
-        break;
-      }
-    }
-    if (part_index < info->items.size() && part_index < 64) {
-      const uint64_t bit = uint64_t{1} << part_index;
-      if ((filled[index] & bit) != 0) {
-        continue;
-      }
-      filled[index] |= bit;
-    }
-    ++out.sets[index].count;
-  }
-  return out;
 }
 
 wz::SkillLevelData LearnedSkill::data() const {
@@ -1041,6 +918,36 @@ void ApplyNickItemSkill(PassiveSkillData& psd, const CharacterData& character) {
                                     .level = kNickItemSkillLevel});
 }
 
+// UpdatePassiveSkillData 0x152CDC5: a dice face above 1 adds aDiceInfo
+void ApplyDiceInfo(PassiveSkillData& psd, const TemporaryStats& temporary) {
+  constexpr int32_t kDiceNoEffectFace = 1;
+  if (temporary.GetValue(CTS::kDice) <= kDiceNoEffectFace) {
+    return;
+  }
+  const DiceInfo& dice = temporary.dice_info();
+  psd.mhp_r += dice.Get(DiceInfoSlot::kMhpR);
+  psd.mmp_r += dice.Get(DiceInfoSlot::kMmpR);
+  psd.cr += dice.Get(DiceInfoSlot::kCr);
+  psd.cd_min += dice.Get(DiceInfoSlot::kCdMin);
+  psd.eva_r += dice.Get(DiceInfoSlot::kEvaR);
+  psd.ar += dice.Get(DiceInfoSlot::kAr);
+  psd.er += dice.Get(DiceInfoSlot::kEr);
+  psd.pdd_r += dice.Get(DiceInfoSlot::kPddR);
+  psd.mdd_r += dice.Get(DiceInfoSlot::kMddR);
+  psd.pd_r += dice.Get(DiceInfoSlot::kPdR);
+  psd.md_r += dice.Get(DiceInfoSlot::kMdR);
+  psd.dip_r += dice.Get(DiceInfoSlot::kDipR);
+  psd.pdam_r += dice.Get(DiceInfoSlot::kPDamR);
+  psd.mdam_r += dice.Get(DiceInfoSlot::kMDamR);
+  psd.pad_r += dice.Get(DiceInfoSlot::kPadR);
+  psd.mad_r += dice.Get(DiceInfoSlot::kMadR);
+  psd.exp_r += dice.Get(DiceInfoSlot::kExpR);
+  PushImpr(psd.impr_values, psd.impr_count, dice.Get(DiceInfoSlot::kImpR));
+  psd.asr_r += dice.Get(DiceInfoSlot::kAsrR);
+  psd.ter_r += dice.Get(DiceInfoSlot::kTerR);
+  psd.meso_r += dice.Get(DiceInfoSlot::kMesoR);
+}
+
 // Inner abilities apply whatever their psd flag, capped at maxLevel only
 void ApplyInnerAbilities(PassiveSkillData& psd,
                          const CharacterData& character) {
@@ -1068,6 +975,7 @@ void PassiveSkillData::Update(const CharacterData& character,
   ApplySkillRecords(*this, character, temporary, context);
   ApplyNickItemSkill(*this, character);
   ApplyGrowthSkills(*this, character);
+  ApplyDiceInfo(*this, temporary);
   ApplyInnerAbilities(*this, character);
   for (const ApplySkill& skill :
        GetCharacterCardApplySkills(character.MakeCharacterCard()).view()) {
@@ -1114,6 +1022,14 @@ bool ForcedStat::IsForced() const {
   return str > 0 || dex > 0 || int_ > 0 || luk > 0 || pad > 0 || pdd > 0 ||
          mad > 0 || mdd > 0 || acc > 0 || eva > 0 || speed > 0 || jump > 0 ||
          speed_max > 0;
+}
+
+int32_t BasicStat::GetSetItemMobDamR(const int32_t mob_template_id) const {
+  const std::span<const SetItemMobDamR> table =
+      std::span(set_item_mob_dam_r).first(set_item_mob_dam_r_count);
+  const auto found = std::ranges::find(table, mob_template_id,
+                                       &SetItemMobDamR::mob_template_id);
+  return found != table.end() ? found->damage_r : 0;
 }
 
 int32_t BasicStat::GetHpUpByWill() const { return TraitHpMp(will); }
@@ -1249,23 +1165,24 @@ struct StatToHpMpInput {
   int32_t flat = 0;
 };
 
-bool HasItemAddition(const EquippedItems& equipped) {
-  const auto has = [](const EquippedItem& item) {
-    return item.item != nullptr &&
-           wz::ItemInfo::Get().HasDamageAddition(item.item->item_id());
-  };
-  return std::ranges::any_of(equipped.view(), has) ||
-         std::ranges::any_of(equipped.left_out(), has);
-}
-
-bool HasSetItemMobDamage(const EquippedSetItems& sets) {
-  return std::ranges::any_of(sets.view(), [](const EquippedSetItem& set) {
-    return set.info != nullptr &&
-           std::ranges::any_of(
-               set.info->effects, [&set](const wz::SetItemEffect& effect) {
-                 return effect.option_to_mob && effect.count <= set.count;
-               });
-  });
+// BasicStat::SetFrom 0xD22540 adds each OptionToMob pair into +204
+void AddSetItemMobDamR(BasicStat& basic, const int32_t mob_template_id,
+                       const int32_t damage_r) {
+  const std::span<SetItemMobDamR> table =
+      std::span(basic.set_item_mob_dam_r).first(basic.set_item_mob_dam_r_count);
+  if (const auto found = std::ranges::find(table, mob_template_id,
+                                           &SetItemMobDamR::mob_template_id);
+      found != table.end()) {
+    found->damage_r += damage_r;
+    return;
+  }
+  if (basic.set_item_mob_dam_r_count >= basic.set_item_mob_dam_r.size()) {
+    util::LogError("[Stat] set OptionToMob table full, mob {} dropped",
+                   mob_template_id);
+    return;
+  }
+  basic.set_item_mob_dam_r[basic.set_item_mob_dam_r_count++] =
+      SetItemMobDamR{.mob_template_id = mob_template_id, .damage_r = damage_r};
 }
 
 // The same two functions. previous counts twice, as in the client
@@ -1300,8 +1217,8 @@ void BasicStat::SetFrom(const CharacterData& character,
                         const ItemOptionContext& options) {
   const CharacterStat& stat = character.character_stat();
   gender = stat.gender;
-  item_addition = HasItemAddition(equipped);
-  set_item_mob_damage = HasSetItemMobDamage(sets);
+  item_addition = equipped.unread_elem_boost;
+  set_item_mob_dam_r_count = 0;
   level = stat.level;
   job = stat.job;
   str = stat.str;
@@ -1401,6 +1318,104 @@ void BasicStat::SetFrom(const CharacterData& character,
       }
     }
   }
+  // The NonBP loop reads the raw arrays: 2 and 6 never, 5 only for a Zero
+  // beta (with the linked cash parts), 4 only with CheckBitsCase
+  std::array<const item::ItemSlotEquip*, kMaxStatBodyPart + 1> real_cash{};
+  for (const EquippedItem& worn : equipped.view()) {
+    if (worn.cash) {
+      real_cash[static_cast<size_t>(worn.part)] = worn.equip;
+    }
+  }
+  const auto apply_non_bp = [&](const item::ItemSlotEquip& equip,
+                                const uint8_t array) {
+    if (equip.item.durability == 0 || equip.IsVestige()) {
+      return;
+    }
+    if (array != kStatNonBpArray) {
+      str += equip.item.str;
+      int_ += equip.item.int_;
+      dex += equip.item.dex;
+      luk += equip.item.luk;
+      mhp += equip.item.max_hp;
+      if (!no_mana) {
+        mmp += equip.item.max_mp;
+      }
+      if (kanna && equip.item.max_mp > 0) {
+        mhp += equip.item.max_mp;
+      }
+      equip_craft += equip.item.craft;
+      pvp_damage += equip.item.pvp_damage;
+      if (equip.base.IsCashItem()) {
+        ApplyCashItemOption(*this, equip.cash_item_option, options.now);
+      }
+      return;
+    }
+    const wz::ItemTemplate* item =
+        wz::ItemInfo::Get().GetItem(equip.base.item_id);
+    if (item == nullptr) {
+      return;
+    }
+    mhp_rate += item->inc_mh_pr();
+    if (!no_mana) {
+      mmp_rate += item->inc_mm_pr();
+    }
+    if (kanna && item->inc_mm_pr() > 0) {
+      mhp_rate += item->inc_mm_pr();
+    }
+    if (!item_options) {
+      return;
+    }
+    for (size_t socket = 0; socket < item::kEquipSocketCount; ++socket) {
+      if ((equip.option.socket_state & (kNonBpFilledSocketFlag << socket)) !=
+          0) {
+        ApplySocketOption(*this, option_rate,
+                          wz::ItemOptionInfo::Get().GetSocketOption(
+                              equip.option.sockets[socket]),
+                          no_mana, kanna);
+      }
+    }
+    if (equip.base.IsCashItem()) {
+      ApplyCashItemOption(*this, equip.cash_item_option, options.now);
+    }
+    const PotentialOptionLines lines = GetPotentialOptionLines(equip);
+    if (lines.first < lines.last) {
+      const item::PotentialOptionLevels levels =
+          item::GetItemPotentialOptionLevel(equip, item);
+      for (size_t line = lines.first; line < lines.last; ++line) {
+        ApplyItemOption(
+            *this, option_rate,
+            FindItemOptionLevel(equip.GetPotentialOption(line), levels[line]),
+            no_mana, kanna);
+      }
+    }
+  };
+  std::array<const item::ItemSlotEquip*, inventory::kZeroPartCount>
+      zero_parts{};
+  for (const NonBpEquippedItem& worn : equipped.non_bp()) {
+    if (worn.array == kZeroNonBpStatArray) {
+      zero_parts[static_cast<size_t>(
+          worn.worn.part - inventory::kZeroPartFirst)] = worn.worn.equip;
+      continue;
+    }
+    if (worn.array == kAndroidNonBpStatArray ||
+        worn.array == kNoStatNonBpArray6) {
+      continue;
+    }
+    apply_non_bp(*worn.worn.equip, worn.array);
+  }
+  if (character::IsZeroJob(job) && character.zero_info().is_beta) {
+    for (size_t i = 0; i < zero_parts.size(); ++i) {
+      const item::ItemSlotEquip* equip = zero_parts[i];
+      if (equip == nullptr &&
+          (character.zero_info().zero_link_cash_part & (1U << i)) != 0) {
+        equip =
+            real_cash[static_cast<size_t>(inventory::kZeroPartBodyParts[i])];
+      }
+      if (equip != nullptr) {
+        apply_non_bp(*equip, kZeroNonBpStatArray);
+      }
+    }
+  }
   str_rate += option_rate.str_r;
   dex_rate += option_rate.dex_r;
   int_rate += option_rate.int_r;
@@ -1432,6 +1447,9 @@ void BasicStat::SetFrom(const CharacterData& character,
         mhp_rate += effect.inc_mmp_r;
       }
       pvp_damage += effect.inc_pvp_damage;
+      for (const wz::SetItemMobDamage& mob : effect.option_to_mob) {
+        AddSetItemMobDamR(*this, mob.mob_id, mob.damage_r);
+      }
     }
   }
   // BasicStat::ApplyCoreAura 0xD0A320
@@ -1440,6 +1458,21 @@ void BasicStat::SetFrom(const CharacterData& character,
   dex += aura.dex;
   int_ += aura.int_;
   luk += aura.luk;
+  // sub_D0A060 0xD0A060: the Additional STAT_INC block, the HP and MP rates on
+  // the total before the flat add
+  const AdditionalStatInc& inc = equipped.stat_inc;
+  str += inc.str;
+  dex += inc.dex;
+  int_ += inc.int_;
+  luk += inc.luk;
+  const int32_t mhp_before_inc = mhp;
+  mhp += inc.mhp;
+  mhp += Percent(mhp_before_inc, inc.mhp_r);
+  if (!no_mana) {
+    const int32_t mmp_before_inc = mmp;
+    mmp += inc.mmp;
+    mmp += Percent(mmp_before_inc, inc.mmp_r);
+  }
   craft = character::NonCombatStatLevelFromExp(stat.craft_exp + equip_craft +
                                                temporary.GetValue(CTS::kCraft));
 

@@ -192,6 +192,38 @@ constexpr int32_t kSoulLevelStep = 15;
 constexpr SkillId kPureLevelAlias = SkillId::kCaptainBroadside;
 constexpr SkillId kPureLevelAliasTarget = SkillId::kCaptainRapidFire;
 
+// is_useable_notstealable_skill 0x6E7F80 also takes any root 9500 skill
+constexpr auto kUseableNotStealableSkills = std::to_array<SkillId>({
+    SkillId::kUnknownCannonShooter2Skill7,
+    SkillId::kShadowerAssassinate1016,
+    SkillId::kUnknownCaptainSkill23,
+    SkillId::kCannonShooter3MonkeyWave8,
+    SkillId::kUnknownCannonShooter3Skill11,
+});
+// The skill a steal is kept under, for an id that is never stolen itself
+struct StealAlias {
+  SkillId skill;
+  SkillId stolen;
+};
+// CharacterData::GetStealSkillBySkill 0x6E8230
+constexpr auto kStealSkillAliases = std::to_array<StealAlias>({
+    {.skill = SkillId::kUnknownCannonShooter2Skill7,
+     .stolen = SkillId::kCannonShooter2BarrelBomb},
+    {.skill = SkillId::kShadowerAssassinate1016,
+     .stolen = SkillId::kShadowerAssassinate1014},
+    {.skill = SkillId::kUnknownCaptainSkill23,
+     .stolen = SkillId::kCaptainBroadside},
+    {.skill = SkillId::kUnknownEventSkill1000,
+     .stolen = SkillId::kRangerArrowPlatter},
+});
+// CSkillInfo::GetSkillLevelBySteal 0xCDA350 maps the Monkey Waves as well
+constexpr auto kStealLevelAliases = std::to_array<StealAlias>({
+    {.skill = SkillId::kCannonShooter3MonkeyWave8,
+     .stolen = SkillId::kCannonShooter3MonkeyWave1002},
+    {.skill = SkillId::kUnknownCannonShooter3Skill11,
+     .stolen = SkillId::kCannonShooter3MonkeyFury},
+});
+
 // get_linked_skill_levelup 0xC6F210
 constexpr int32_t kLinkedSkillLevelupFirstLevel = 120;
 constexpr int32_t kLinkedSkillLevelupSecondLevel = 210;
@@ -647,12 +679,87 @@ void AddValue(std::vector<SkillLevelValue>& values, const int32_t skill_id,
   return std::min(std::max(level, 0), entry->max_level());
 }
 
+[[nodiscard]] int32_t MapStealAlias(const int32_t skill_id,
+                                    const std::span<const StealAlias> aliases) {
+  for (const StealAlias& alias : aliases) {
+    if (skill_id == SkillIdValue(alias.skill)) {
+      return SkillIdValue(alias.stolen);
+    }
+  }
+  return skill_id;
+}
+
+// CSkillInfo::GetSkillLevelBySteal 0xCDA350 with a5, a6 = 0, 0
+[[nodiscard]] SkillLevelStep GetSkillLevelBySteal(
+    const CharacterData& character, const int32_t skill_id,
+    const wz::SkillEntry** entry_out) {
+  const character::CharacterStat& stat = character.character_stat();
+  if (!IsAblePassiveSkillPvpModeLevel(stat.pvp_mode_level, skill_id)) {
+    return Level(0, SkillLevelSource::kNone);
+  }
+  const wz::SkillEntry* entry = wz::SkillInfo::Get().GetSkill(skill_id);
+  if (entry_out != nullptr && *entry_out == nullptr) {
+    *entry_out = entry;
+  }
+  if (entry == nullptr) {
+    return Level(0, SkillLevelSource::kNone);
+  }
+  if (entry->fix_level() > 0) {
+    if (entry->req_level() > static_cast<int32_t>(stat.level)) {
+      return Level(0, SkillLevelSource::kNone);
+    }
+    for (const wz::SkillRequirement& requirement : entry->requirements()) {
+      if (GetPureSkillLevel(character, requirement.skill_id) <
+          requirement.level) {
+        return Level(0, SkillLevelSource::kNone);
+      }
+    }
+    if (IsSkillOfJobRoot(stat.job, skill_id) ||
+        character::IsBeginnerJob(GetSkillRoot(skill_id))) {
+      return Level(entry->fix_level(), SkillLevelSource::kFixLevel);
+    }
+  }
+  const int32_t stolen = MapStealAlias(
+      MapStealAlias(skill_id, kStealSkillAliases), kStealLevelAliases);
+  const SkillRecord* memory =
+      character.GetSkillRecord(GetStealSkillBySkill(character, stolen));
+  if (memory == nullptr) {
+    return Level(0, SkillLevelSource::kNone);
+  }
+  const SkillRecord* record = character.GetSkillRecord(stolen);
+  const int32_t equipment = GetEquipmentSkillLevel(character, stolen);
+  if (record == nullptr && equipment == 0) {
+    return Level(0, SkillLevelSource::kNone);
+  }
+  int32_t level =
+      std::min(std::max(record != nullptr ? record->level : 0, equipment),
+               memory->level);
+  if (level == 0) {
+    return Level(0, SkillLevelSource::kNone);
+  }
+  const character::SkillLevelBonus& bonus = character.skill_level_bonus();
+  if (const SkillLevelValue* ex = FindValue(bonus.record_ex, stolen);
+      ex != nullptr) {
+    level += ex->value;
+  }
+  const int32_t passive = GetPassiveSkillLevelUpBonus(character, stolen);
+  level += passive + bonus.skill_level_bonus;
+  const int32_t cap = entry->combat_orders()
+                          ? passive + bonus.combat_orders + entry->max_level()
+                          : entry->max_level();
+  return Level(std::max(std::min(level, cap), 0), SkillLevelSource::kSteal);
+}
+
 // One pass of CSkillInfo::GetSkillLevel 0xCDA730 from the PvP mode check on
 [[nodiscard]] SkillLevelStep GetSkillLevelStep(
     const CharacterData& character, const int32_t skill_id,
     const wz::SkillEntry** entry_out) {
   const character::CharacterStat& stat = character.character_stat();
   const int32_t job = stat.job;
+  if (skill_id > 0 && combat::IsPhantomJob(job) &&
+      IsUseableStealedSkill(skill_id)) {
+    return GetSkillLevelBySteal(character, skill_id, entry_out);
+  }
   if (skill_id == 0 ||
       !IsAblePassiveSkillPvpModeLevel(stat.pvp_mode_level, skill_id)) {
     return Level(0, SkillLevelSource::kNone);
@@ -838,6 +945,8 @@ std::string_view SkillLevelSourceName(const SkillLevelSource source) {
       return "quest record";
     case SkillLevelSource::kEquippedItem:
       return "equipped item";
+    case SkillLevelSource::kSteal:
+      return "steal";
     case SkillLevelSource::kUnported:
       return "unported";
   }
@@ -847,24 +956,43 @@ std::string_view SkillLevelSourceName(const SkillLevelSource source) {
 SkillLevel GetSkillLevel(const CharacterData& character,
                          const int32_t skill_id) {
   SkillLevel result;
-  // GetSkillLevelBySteal 0xCDA350 is not ported, so a stolen skill is unknown
-  const bool stolen = skill_id > 0 &&
-                      combat::IsPhantomJob(character.character_stat().job) &&
-                      combat::IsStealableSkill(skill_id);
   int32_t current = skill_id;
   for (int32_t pass = 0; pass < kMaxSkillLevelPasses; ++pass) {
     const SkillLevelStep step = GetSkillLevelStep(
         character, current, pass == 0 ? &result.entry : nullptr);
     if (step.redirect == 0) {
       result.level = step.level;
-      result.source = stolen ? SkillLevelSource::kUnported : step.source;
+      result.source = step.source;
       return result;
     }
     current = step.redirect;
   }
-  result.source =
-      stolen ? SkillLevelSource::kUnported : SkillLevelSource::kNone;
   return result;
+}
+
+bool IsUseableNotStealableSkill(const int32_t skill_id) {
+  return IsFieldAttackObjSkill(skill_id) ||
+         IsAnySkill(skill_id, kUseableNotStealableSkills);
+}
+
+bool IsUseableStealedSkill(const int32_t skill_id) {
+  return IsUseableNotStealableSkill(skill_id) ||
+         combat::IsStealableSkill(skill_id);
+}
+
+// The client walks a hash map, the server the Impeccable Memory order
+int32_t GetStealSkillBySkill(const CharacterData& character,
+                             const int32_t skill_id) {
+  if (!IsUseableStealedSkill(skill_id)) {
+    return 0;
+  }
+  const int32_t stolen = MapStealAlias(skill_id, kStealSkillAliases);
+  for (const character::StealSkill& steal : character.records().steal_skills) {
+    if (steal.stolen_skill_id == stolen) {
+      return steal.skill_id;
+    }
+  }
+  return 0;
 }
 
 int32_t GetPureSkillLevel(const CharacterData& character, int32_t skill_id) {
@@ -1198,17 +1326,11 @@ character::AccountSkills MakeAccountSkills(
   return out;
 }
 
-void BuildSkillLevelBonus(const CharacterData& character,
-                          const stat::EquippedItems& real_equip,
-                          const stat::EquippedSetItems& sets,
-                          const stat::TemporaryStats& temporary,
-                          character::SkillLevelBonus& out) {
-  out.Clear();
+int32_t GetRealEquipAllSkillBonus(const stat::EquippedItems& real_equip) {
   const auto all_skill = [](const wz::ItemOptionLevelData* data) {
     return data != nullptr ? data->inc_allskill() : 0;
   };
-  // Item, set and Combat Orders bonuses share one learned gate, so one pass
-  int32_t learned_bonus = 0;
+  int32_t bonus = 0;
   for (const stat::EquippedItem& worn : real_equip.view()) {
     if (worn.cash || worn.equip == nullptr || worn.item == nullptr ||
         worn.part < kFirstEquipedPart || worn.part > kLastEquipedPart) {
@@ -1216,32 +1338,27 @@ void BuildSkillLevelBonus(const CharacterData& character,
     }
     const stat::EquippedItemOptions& options = worn.options;
     if (worn.equip->IsReleased() || worn.equip->IsAdditionalReleased()) {
-      learned_bonus += all_skill(options.soul);
+      bonus += all_skill(options.soul);
       for (size_t line = options.first_line; line < options.last_line; ++line) {
-        learned_bonus += all_skill(options.lines[line]);
+        bonus += all_skill(options.lines[line]);
       }
     }
     for (const wz::ItemOptionLevelData* socket : options.sockets) {
-      learned_bonus += all_skill(socket);
+      bonus += all_skill(socket);
     }
   }
-  for (const stat::EquippedSetItem& set : sets.view()) {
-    for (const wz::SetItemEffect& effect : set.info->effects) {
-      if (effect.count > set.count) {
-        continue;
-      }
-      for (const wz::SetItemActiveSkill& skill : effect.active_skills) {
-        AddValue(out.record_ex, skill.id, skill.level);
-      }
-      for (const wz::SetItemOption& option : effect.options) {
-        if (option.option != 0) {
-          learned_bonus +=
-              all_skill(wz::ItemOptionInfo::Get().GetItemOptionLevelData(
-                  option.option, option.level));
-        }
-      }
-    }
-  }
+  return bonus;
+}
+
+void BuildSkillLevelBonus(const CharacterData& character,
+                          const int32_t real_equip_all_skill,
+                          const stat::EquippedSetItems& sets,
+                          const stat::TemporaryStats& temporary,
+                          character::SkillLevelBonus& out) {
+  out.Clear();
+  // Item, set and Combat Orders bonuses share one learned gate, so one pass
+  const int32_t learned_bonus =
+      real_equip_all_skill + stat::GetSetItemAllSkillBonus(sets);
   const int32_t combat_orders =
       temporary.GetValue(CharacterTemporaryStat::kCombatOrders);
   const int32_t combat_orders_bonus = std::max(combat_orders, 0);

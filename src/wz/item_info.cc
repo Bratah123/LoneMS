@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "util/ascii.h"
+#include "util/log.h"
 #include "wz/game_data.h"
 #include "wz/wz_package.h"
 
@@ -430,72 +431,162 @@ std::string_view IndexName(const int32_t index, std::array<char, 12>& buffer) {
 
 }  // namespace
 
-void ItemInfo::LoadEquipAdditions() {
-  std::vector<std::pair<size_t, size_t>> job_ranges;
-  std::vector<std::optional<size_t>> stat_inc_conditions;
-  // The info/addition blocks that reach CalcDamage or the stats
-  constexpr std::array<std::string_view, 7> kDamageAdditionBlocks = {
-      "critical",    "boss",  "elemboost", "elemBoost",
-      "mobcategory", "skill", "statinc"};
-  for (const ItemTemplate& item : items_) {
-    const WzProperty info_dir = item.info();
-    for (const WzProperty block : info_dir["addition"]) {
-      if (std::ranges::contains(kDamageAdditionBlocks, block.name())) {
-        damage_addition_items_.push_back(item.item_id());
-        break;
+namespace {
+
+// Additional::ELEMBOOST Init 0x6C64E0: the elemVol letters by element index
+constexpr std::string_view kElemBoostLetters = "PIFLSHDUG";
+
+ElemBoostAddition ParseElemBoost(const std::string_view elem_vol) {
+  ElemBoostAddition boost;
+  if (elem_vol.empty()) {
+    return boost;
+  }
+  const size_t element = kElemBoostLetters.find(elem_vol.front());
+  if (element == std::string_view::npos) {
+    return boost;
+  }
+  boost.element = static_cast<int32_t>(element);
+  const std::string_view digits = elem_vol.substr(1);
+  int32_t value = 0;
+  std::from_chars(digits.data(), digits.data() + digits.size(), value);
+  boost.value = value;
+  return boost;
+}
+
+struct AdditionConditionBuilder {
+  std::vector<EquipAdditionCondition>& conditions;
+  std::vector<int32_t>& jobs;
+  std::vector<std::pair<size_t, size_t>>& job_ranges;
+
+  // Additional::CONDITION::Load 0x95EEC0. It reads level only, never lv
+  std::optional<size_t> Load(const WzProperty block, const int32_t item_id) {
+    const WzProperty con = block["con"];
+    if (!con.valid()) {
+      return std::nullopt;
+    }
+    EquipAdditionCondition condition;
+    condition.level = con.GetInt("level", 0);
+    const size_t job_start = jobs.size();
+    const WzProperty job_list = con["job"];
+    if (const int32_t single = job_list.GetInt(-1); single >= 0) {
+      jobs.push_back(single);
+    } else if (job_list.valid()) {
+      std::array<char, 12> name{};
+      for (int32_t index = 0;; ++index) {
+        const int32_t job = job_list.GetInt(IndexName(index, name), -1);
+        if (job < 0) {
+          break;
+        }
+        jobs.push_back(job);
       }
     }
-    const WzProperty stat_inc = info_dir["addition"]["statinc"];
-    if (stat_inc.valid()) {
-      StatIncAddition addition;
-      addition.item_id = item.item_id();
-#define LONEMS_STAT_INC_LOAD(accessor, key) \
-  addition.accessor = stat_inc.GetInt(key, 0);
-      LONEMS_STAT_INC_FIELDS(LONEMS_STAT_INC_LOAD)
-#undef LONEMS_STAT_INC_LOAD
-      std::optional<size_t> condition_index;
-      if (const WzProperty con = stat_inc["con"]; con.valid()) {
-        EquipAdditionCondition condition;
-        condition.level = con.GetInt("level", 0);
-        const size_t job_start = addition_jobs_.size();
-        const WzProperty jobs = con["job"];
-        if (const int32_t single = jobs.GetInt(-1); single >= 0) {
-          addition_jobs_.push_back(single);
-        } else if (jobs.valid()) {
-          std::array<char, 12> name{};
-          for (int32_t index = 0;; ++index) {
-            const int32_t job = jobs.GetInt(IndexName(index, name), -1);
-            if (job < 0) {
-              break;
-            }
-            addition_jobs_.push_back(job);
-          }
-        }
-        job_ranges.emplace_back(job_start, addition_jobs_.size() - job_start);
-        const WzProperty week_days = con["weekDay"];
-        std::array<char, 12> name{};
-        for (int32_t index = 0; week_days.valid(); ++index) {
-          const std::string_view day =
-              week_days[IndexName(index, name)].GetString();
-          if (day.empty()) {
-            break;
-          }
-          if (const std::optional<int32_t> number = DayOfWeekFromName(day)) {
-            condition.week_days |= static_cast<uint8_t>(1U << *number);
-          }
-        }
-        condition.str = con.GetInt("STR", 0);
-        condition.dex = con.GetInt("DEX", 0);
-        condition.int_ = con.GetInt("INT", 0);
-        condition.luk = con.GetInt("LUK", 0);
-        condition.craft = con.GetInt("craft", 0);
-        condition.item_quality =
-            con.GetInt("itemQuality", kNoItemQualityCondition);
-        condition_index = addition_conditions_.size();
-        addition_conditions_.push_back(condition);
+    job_ranges.emplace_back(job_start, jobs.size() - job_start);
+    const WzProperty week_days = con["weekDay"];
+    std::array<char, 12> name{};
+    for (int32_t index = 0; week_days.valid(); ++index) {
+      const std::string_view day =
+          week_days[IndexName(index, name)].GetString();
+      if (day.empty()) {
+        break;
       }
-      stat_inc_conditions.push_back(condition_index);
-      stat_inc_additions_.push_back(addition);
+      if (const std::optional<int32_t> number = DayOfWeekFromName(day)) {
+        condition.week_days |= static_cast<uint8_t>(1U << *number);
+      }
+    }
+    condition.str = con.GetInt("STR", 0);
+    condition.dex = con.GetInt("DEX", 0);
+    condition.int_ = con.GetInt("INT", 0);
+    condition.luk = con.GetInt("LUK", 0);
+    condition.craft = con.GetInt("craft", 0);
+    condition.item_quality = con.GetInt("itemQuality", kNoItemQualityCondition);
+    if (condition.item_quality >= kNoItemQualityCondition + 1) {
+      util::LogError(
+          "[Item] {} addition/{} has itemQuality {}, which needs "
+          "CItemInfo::CalcEquipItemQuality 0x98D800 (not ported)",
+          item_id, block.name(), condition.item_quality);
+    }
+    conditions.push_back(condition);
+    return conditions.size() - 1;
+  }
+};
+
+// The condition index of each block of one EquipAddition, in member order
+struct EquipAdditionConditions {
+  std::array<std::optional<size_t>, 7> blocks;
+};
+
+}  // namespace
+
+void ItemInfo::LoadEquipAdditions() {
+  std::vector<std::pair<size_t, size_t>> job_ranges;
+  std::vector<EquipAdditionConditions> condition_indices;
+  AdditionConditionBuilder builder{.conditions = addition_conditions_,
+                                   .jobs = addition_jobs_,
+                                   .job_ranges = job_ranges};
+  for (const ItemTemplate& item : items_) {
+    const WzProperty info_dir = item.info();
+    const WzProperty addition_dir = info_dir["addition"];
+    if (addition_dir.valid()) {
+      EquipAddition addition;
+      addition.item_id = item.item_id();
+      EquipAdditionConditions conditions;
+      bool any = false;
+      if (const WzProperty block = addition_dir["skill"]; block.valid()) {
+        addition.skill = SkillAddition{.skill_id = block.GetInt("id", 0),
+                                       .level = block.GetInt("level", 0)};
+        conditions.blocks[0] = builder.Load(block, item.item_id());
+        any = true;
+      }
+      if (const WzProperty block = addition_dir["mobcategory"]; block.valid()) {
+        addition.mob_category =
+            MobCategoryAddition{.category = block.GetInt("category", 0),
+                                .damage = block.GetInt("damage", 0)};
+        conditions.blocks[1] = builder.Load(block, item.item_id());
+        any = true;
+      }
+      if (const WzProperty block = addition_dir["elemboost"]; block.valid()) {
+        addition.elem_boost = ParseElemBoost(block["elemVol"].GetString());
+        conditions.blocks[2] = builder.Load(block, item.item_id());
+        any = true;
+      }
+      if (const WzProperty block = addition_dir["critical"]; block.valid()) {
+        addition.critical =
+            CriticalAddition{.prob = block.GetInt("prob", 0),
+                             .damage = block.GetInt("damage", 0)};
+        conditions.blocks[3] = builder.Load(block, item.item_id());
+        any = true;
+      }
+      if (const WzProperty block = addition_dir["boss"]; block.valid()) {
+        addition.boss = BossAddition{.prob = block.GetInt("prob", 0),
+                                     .damage = block.GetInt("damage", 0)};
+        conditions.blocks[4] = builder.Load(block, item.item_id());
+        any = true;
+      }
+      if (const WzProperty block = addition_dir["statinc"]; block.valid()) {
+        StatIncAddition stat_inc;
+#define LONEMS_STAT_INC_LOAD(accessor, key) \
+  stat_inc.accessor = block.GetInt(key, 0);
+        LONEMS_STAT_INC_FIELDS(LONEMS_STAT_INC_LOAD)
+#undef LONEMS_STAT_INC_LOAD
+        addition.stat_inc = stat_inc;
+        conditions.blocks[5] = builder.Load(block, item.item_id());
+        any = true;
+      }
+      if (const WzProperty block = addition_dir["knockback"]; block.valid()) {
+        addition.knockback = KnockbackAddition{.prob = block.GetInt("prob", 0)};
+        conditions.blocks[6] = builder.Load(block, item.item_id());
+        any = true;
+      }
+      for (const WzProperty block : addition_dir) {
+        if (block.name() == "elemBoost") {
+          addition.unread_elem_boost = true;
+          any = true;
+        }
+      }
+      if (any) {
+        equip_additions_.push_back(addition);
+        condition_indices.push_back(conditions);
+      }
     }
     if (const WzProperty variable = info_dir["variableStat"];
         variable.valid()) {
@@ -525,17 +616,39 @@ void ItemInfo::LoadEquipAdditions() {
   }
   addition_jobs_.shrink_to_fit();
   addition_conditions_.shrink_to_fit();
-  stat_inc_additions_.shrink_to_fit();
+  equip_additions_.shrink_to_fit();
   variable_stats_.shrink_to_fit();
-  damage_addition_items_.shrink_to_fit();
   for (size_t i = 0; i < addition_conditions_.size(); ++i) {
     addition_conditions_[i].jobs =
         std::span(addition_jobs_)
             .subspan(job_ranges[i].first, job_ranges[i].second);
   }
-  for (size_t i = 0; i < stat_inc_additions_.size(); ++i) {
-    if (const std::optional<size_t> index = stat_inc_conditions[i]) {
-      stat_inc_additions_[i].condition = &addition_conditions_[*index];
+  const auto condition_at = [&](const std::optional<size_t> index) {
+    return index ? &addition_conditions_[*index] : nullptr;
+  };
+  for (size_t i = 0; i < equip_additions_.size(); ++i) {
+    EquipAddition& addition = equip_additions_[i];
+    const auto& blocks = condition_indices[i].blocks;
+    if (addition.skill) {
+      addition.skill->condition = condition_at(blocks[0]);
+    }
+    if (addition.mob_category) {
+      addition.mob_category->condition = condition_at(blocks[1]);
+    }
+    if (addition.elem_boost) {
+      addition.elem_boost->condition = condition_at(blocks[2]);
+    }
+    if (addition.critical) {
+      addition.critical->condition = condition_at(blocks[3]);
+    }
+    if (addition.boss) {
+      addition.boss->condition = condition_at(blocks[4]);
+    }
+    if (addition.stat_inc) {
+      addition.stat_inc->condition = condition_at(blocks[5]);
+    }
+    if (addition.knockback) {
+      addition.knockback->condition = condition_at(blocks[6]);
     }
   }
   std::ranges::sort(pet_equip_suits_, {}, [](const PetEquipSuit& suit) {
@@ -544,17 +657,11 @@ void ItemInfo::LoadEquipAdditions() {
   pet_equip_suits_.shrink_to_fit();
 }
 
-const StatIncAddition* ItemInfo::GetStatIncAddition(
-    const int32_t item_id) const {
-  const auto found = std::ranges::lower_bound(stat_inc_additions_, item_id, {},
-                                              &StatIncAddition::item_id);
-  return found != stat_inc_additions_.end() && found->item_id == item_id
-             ? &*found
-             : nullptr;
-}
-
-bool ItemInfo::HasDamageAddition(const int32_t item_id) const {
-  return std::ranges::binary_search(damage_addition_items_, item_id);
+const EquipAddition* ItemInfo::GetEquipAddition(const int32_t item_id) const {
+  const auto found = std::ranges::lower_bound(equip_additions_, item_id, {},
+                                              &EquipAddition::item_id);
+  return found != equip_additions_.end() && found->item_id == item_id ? &*found
+                                                                      : nullptr;
 }
 
 const VariableStat* ItemInfo::GetVariableStat(const int32_t item_id) const {
@@ -577,11 +684,35 @@ bool ItemInfo::IsItemSuitedForPet(const int32_t equip_item_id,
       });
 }
 
+namespace {
+
+// SETITEMEFFECT holds its stat fields as shorts
+int32_t NarrowSetEffectField(const int32_t set_id, const int32_t count,
+                             const std::string_view key,
+                             const WzProperty effect) {
+  const int32_t value = effect.GetInt(key, 0);
+  const auto narrowed = static_cast<int16_t>(value);
+  if (narrowed != value) {
+    util::LogError(
+        "[Item] set {} effect {} {} = {} does not fit the "
+        "client's short, using {}",
+        set_id, count, key, value, narrowed);
+  }
+  return narrowed;
+}
+
+}  // namespace
+
 void ItemInfo::LoadSetItemInfo(WzProperty set_item_info_img) {
   using Range = std::pair<size_t, size_t>;
   std::vector<std::pair<Range, Range>> set_ranges;
   std::vector<Range> part_ranges;
-  std::vector<std::pair<Range, Range>> effect_ranges;
+  struct EffectRanges {
+    Range options;
+    Range skills;
+    Range mob_damages;
+  };
+  std::vector<EffectRanges> effect_ranges;
   for (const WzProperty set : set_item_info_img) {
     const std::optional<int32_t> set_id = ParseId(set.name());
     if (!set_id) {
@@ -619,24 +750,50 @@ void ItemInfo::LoadSetItemInfo(WzProperty set_item_info_img) {
       SetItemEffect effect;
       effect.count = *count;
 #define LONEMS_SET_ITEM_LOAD(accessor, key) \
-  effect.accessor = level.GetInt(key, 0);
+  effect.accessor = NarrowSetEffectField(*set_id, *count, key, level);
       LONEMS_SET_ITEM_EFFECT_INTS(LONEMS_SET_ITEM_LOAD)
 #undef LONEMS_SET_ITEM_LOAD
       effect.property = level;
-      effect.option_to_mob = level["OptionToMob"].valid();
+      const size_t mob_damage_start = set_item_mob_damages_.size();
+      for (const WzProperty to_mob : level["OptionToMob"]) {
+        const int32_t damage_r = to_mob.GetInt("damR", 0);
+        if (damage_r == 0 || to_mob["mobName"].GetString().empty()) {
+          continue;
+        }
+        for (const WzProperty mob : to_mob["mob"]) {
+          if (const int32_t mob_id = mob.GetInt(0); mob_id != 0) {
+            set_item_mob_damages_.push_back(
+                {.mob_id = mob_id, .damage_r = damage_r});
+          }
+        }
+      }
       const size_t option_start = set_item_options_.size();
       for (const WzProperty option : level["Option"]) {
-        set_item_options_.push_back({.option = option.GetInt("option", 0),
+        const std::optional<int32_t> slot = ParseId(option.name());
+        if (!slot || *slot < kSetItemOptionSlotFirst ||
+            *slot > kSetItemOptionSlotLast) {
+          util::LogError(
+              "[Item] set {} effect {} has Option/{}, past the "
+              "slots sub_14CF8F0 reads",
+              *set_id, *count, option.name());
+          continue;
+        }
+        set_item_options_.push_back({.slot = *slot,
+                                     .option = option.GetInt("option", 0),
                                      .level = option.GetInt("level", 0)});
       }
       const size_t skill_start = set_item_active_skills_.size();
       for (const WzProperty skill : level["activeSkill"]) {
         set_item_active_skills_.push_back(
             {.id = skill.GetInt("id", 0), .level = skill.GetInt("level", 0)});
+        set_item_active_skill_ids_.push_back(skill.GetInt("id", 0));
       }
-      effect_ranges.emplace_back(
-          Range{option_start, set_item_options_.size() - option_start},
-          Range{skill_start, set_item_active_skills_.size() - skill_start});
+      effect_ranges.push_back(
+          {.options = {option_start, set_item_options_.size() - option_start},
+           .skills = {skill_start,
+                      set_item_active_skills_.size() - skill_start},
+           .mob_damages = {mob_damage_start,
+                           set_item_mob_damages_.size() - mob_damage_start}});
       set_item_effects_.push_back(effect);
     }
     set_ranges.emplace_back(
@@ -657,13 +814,25 @@ void ItemInfo::LoadSetItemInfo(WzProperty set_item_info_img) {
         std::span(set_item_ids_)
             .subspan(part_ranges[i].first, part_ranges[i].second);
   }
+  set_item_mob_damages_.shrink_to_fit();
   for (size_t i = 0; i < set_item_effects_.size(); ++i) {
-    const auto& [options, skills] = effect_ranges[i];
+    const EffectRanges& ranges = effect_ranges[i];
     set_item_effects_[i].options =
-        std::span(set_item_options_).subspan(options.first, options.second);
+        std::span(set_item_options_)
+            .subspan(ranges.options.first, ranges.options.second);
     set_item_effects_[i].active_skills =
-        std::span(set_item_active_skills_).subspan(skills.first, skills.second);
+        std::span(set_item_active_skills_)
+            .subspan(ranges.skills.first, ranges.skills.second);
+    set_item_effects_[i].option_to_mob =
+        std::span(set_item_mob_damages_)
+            .subspan(ranges.mob_damages.first, ranges.mob_damages.second);
   }
+  std::ranges::sort(set_item_active_skill_ids_);
+  const auto [unique_end, last] =
+      std::ranges::unique(set_item_active_skill_ids_);
+  set_item_active_skill_ids_.erase(unique_end, last);
+  std::erase(set_item_active_skill_ids_, 0);
+  set_item_active_skill_ids_.shrink_to_fit();
   for (size_t i = 0; i < set_items_.size(); ++i) {
     const auto& [parts, effects] = set_ranges[i];
     set_items_[i].items =

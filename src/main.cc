@@ -18,6 +18,7 @@
 #include "game/combat/attack_handler.h"
 #include "game/combat/damage_branch.h"
 #include "game/field/field_data.h"
+#include "game/item/item_use.h"
 #include "game/job/job_event.h"
 #include "game/mob/mob_behavior.h"
 #include "game/mob/mob_skill.h"
@@ -81,6 +82,7 @@ int Run() {
   const wz::GameData game_data(wz::WzConfig::FromEnvironment());
   std::ignore = lonems::game::quest::QuestIndex::Get();
   lonems::game::quest::LogQuestCoverage(game_data.quest_info());
+  lonems::game::item::LogItemBuffCoverage(game_data.item_info());
   lonems::game::mob::LogMobSkillCoverage(game_data.mob_info());
   if (!lonems::game::skill::FreezeSkillHandlers() ||
       !lonems::game::combat::FreezeAttackHandlers() ||

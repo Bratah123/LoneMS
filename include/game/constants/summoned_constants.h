@@ -28,6 +28,9 @@ inline constexpr std::chrono::milliseconds kSummonedSkillIntervalSlack{1000};
 // The longest CP 505 tail after the action, a party mask and a few mob ids
 inline constexpr size_t kMaxSummonedSkillTailBytes = 64;
 
+// The skills a clone summon keeps to repeat, the client's list has no cap
+inline constexpr size_t kMaxCloneSkillHistory = 16;
+
 }  // namespace lonems::game::constants
 
 #endif  // LONEMS_GAME_CONSTANTS_SUMMONED_CONSTANTS_H_

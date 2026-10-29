@@ -1,6 +1,7 @@
 #ifndef LONEMS_GAME_STAT_TEMPORARY_STAT_H_
 #define LONEMS_GAME_STAT_TEMPORARY_STAT_H_
 
+#include <algorithm>
 #include <array>
 #include <chrono>
 #include <cstddef>
@@ -19,6 +20,9 @@ using TemporaryStatClock = std::chrono::steady_clock;
 // The most values a stat's own block reads after n, r and t (ElementalCharge)
 inline constexpr size_t kTemporaryStatExtraCount = 4;
 
+// TemporaryStatEntry::start before Set fills it
+inline constexpr TemporaryStatClock::time_point kUnsetTemporaryStatStart{};
+
 // One temporary stat block of SecondaryStat: n value, r reason, t duration
 struct TemporaryStatEntry {
   CharacterTemporaryStat stat = CharacterTemporaryStat{};
@@ -26,10 +30,93 @@ struct TemporaryStatEntry {
   int32_t reason = 0;
   int32_t duration_ms = 0;
   TemporaryStatClock::time_point expire;
+  // When it was set, the two-state tLastUpdated. Set fills an empty one
+  TemporaryStatClock::time_point start = kUnsetTemporaryStatStart;
   // The values the stat's block reads after n, r and t, in the client's order
   std::array<int32_t, kTemporaryStatExtraCount> extra{};
   // IndieTempStatElem nKey: a new key makes the client restart the timer
   uint32_t indie_key = 0;
+};
+
+// TemporaryStat_GuidedBullet 0xD09060: KMST m_dwMobID, the marked mob object
+inline constexpr size_t kGuidedBulletMobExtra = 0;
+// TemporaryStat_GuidedBullet 0xD09060: KMST m_dwUserID, who marked it
+inline constexpr size_t kGuidedBulletUserExtra = 1;
+// DecodeForLocal 0x4696F8 setter 0x437230 -> SS+0x2CD0, KMST bPoseType
+inline constexpr size_t kPoseTypeExtra = 0;
+// usExpireTerm unit: IsExpiredAt 0xD06D60 compares 1000 * term in ms
+inline constexpr int32_t kTwoStateTermUnitMs = 1000;
+
+// DecodeForLocal 0x469110 reads 22 u32 into SS+0x1514, KMST aDiceInfo
+inline constexpr size_t kDiceInfoCount = 22;
+
+// aDiceInfo slots, named by the PSD member 0x152CDC5 adds each one to
+enum class DiceInfoSlot : uint8_t {
+  kMhpR,
+  kMmpR,
+  kCr,
+  kCdMin,
+  // UpdatePassiveSkillData skips it
+  kUnknown4,
+  kEvaR,
+  kAr,
+  kEr,
+  kPddR,
+  kMddR,
+  kPdR,
+  kMdR,
+  kDipR,
+  kPDamR,
+  kMDamR,
+  kPadR,
+  kMadR,
+  kExpR,
+  // Pushed to the IMPr list
+  kImpR,
+  kAsrR,
+  kTerR,
+  kMesoR,
+};
+
+// SecondaryStat aDiceInfo (+0x1514): what the rolled dice face grants
+struct DiceInfo {
+  std::array<int32_t, kDiceInfoCount> values{};
+
+  [[nodiscard]] int32_t Get(DiceInfoSlot slot) const {
+    return values[static_cast<size_t>(slot)];
+  }
+  void Set(DiceInfoSlot slot, int32_t value) {
+    values[static_cast<size_t>(slot)] = value;
+  }
+  // DecodeForLocal 0x469110: the 22 u32 in slot order
+  void Encode(net::OutPacket& packet) const;
+
+  friend bool operator==(const DiceInfo&, const DiceInfo&) = default;
+};
+
+// SecondaryStat::StopForceAtom (+0x25C4), Kaiser's blade state
+struct StopForceAtom {
+  int32_t idx = 0;
+  int32_t count = 0;
+  int32_t weapon_id = 0;
+  std::array<int32_t, constants::kMaxStopForceAtomAngles> angle_info{};
+  size_t angle_count = 0;
+
+  [[nodiscard]] std::span<const int32_t> angles() const {
+    return std::span(angle_info)
+        .first(std::min(angle_count, angle_info.size()));
+  }
+  // Refuses more angles than the struct keeps
+  bool SetAngles(std::span<const int32_t> angles);
+  // StopForceAtom::Decode 0xD2E730: idx, count, weapon, u32 n, n angles
+  void Encode(net::OutPacket& packet) const;
+
+  friend bool operator==(const StopForceAtom& left,
+                         const StopForceAtom& right) {
+    return left.idx == right.idx && left.count == right.count &&
+           left.weapon_id == right.weapon_id &&
+           std::ranges::equal(left.angles(), right.angles());
+  }
 };
 
 // DecodeForLocal 0x469343 calls LarknessInfo::Decode 0x435FF0 twice
@@ -63,8 +150,7 @@ struct LarknessState {
   // DecodeForLocal 0x469343: both LarknessInfo, then the EncodeStack order
   void Encode(net::OutPacket& packet) const;
 
-  friend bool operator==(const LarknessState&,
-                         const LarknessState&) = default;
+  friend bool operator==(const LarknessState&, const LarknessState&) = default;
 };
 
 // SecondaryStat +0x2604 setMobZoneState: zone mob object ids the user is in
@@ -92,6 +178,8 @@ enum class LocalPart : uint8_t {
   kBlocks,
   kAfterBuffedForSpec,
   kAfterDefense,
+  // The two-state slots after the viper charge (0x469B55)
+  kTwoState,
   kIndieTempStat,
   kAfterIndieTempStat,
 };
@@ -100,6 +188,7 @@ enum class LocalPart : uint8_t {
 enum class RemotePart : uint8_t {
   kValues,
   kAfterDefense,
+  kTwoState,
   kAfterTwoState,
 };
 
@@ -116,17 +205,32 @@ GetResetTemporaryStatExtra(CharacterTemporaryStat stat);
 // The stats SecondaryStat::DecodeForRemote 0x439350 reads
 [[nodiscard]] CharacterTemporaryStatFlag RemoteTemporaryStatFlag(
     const CharacterTemporaryStatFlag& flag);
+// One of the seven TwoStateTemporaryStat slots (get_CTS_from_TSIndex 0x414DB0)
+[[nodiscard]] bool IsTwoStateTemporaryStat(CharacterTemporaryStat stat);
+// The bytes OnTemporaryStatReset 0x16D3660 and sub_1568320 read last
+void EncodeTemporaryStatResetTrailer(net::OutPacket& packet,
+                                     const CharacterTemporaryStatFlag& flag);
+
+// A two-state stat set now. A duration of 0 never expires (NoExpire slots)
+[[nodiscard]] TemporaryStatEntry MakeTwoStateTemporaryStat(
+    CharacterTemporaryStat stat, int32_t value, int32_t reason,
+    int32_t duration_ms, TemporaryStatClock::time_point now);
+// GuidedBullet on a mob object, marked by character_id
+[[nodiscard]] TemporaryStatEntry MakeGuidedBullet(
+    int32_t reason, uint32_t mob_id, uint32_t character_id,
+    TemporaryStatClock::time_point now);
 
 // The temporary stats of one character, set by buffs
 class TemporaryStats {
  public:
-  // Replaces each stat, an indie stat by reason. Returns the stats set
+  // Replaces each stat, an indie stat other than 45 by reason
   CharacterTemporaryStatFlag Set(std::span<const TemporaryStatEntry> entries);
   [[nodiscard]] CharacterTemporaryStatFlag ResetByReason(int32_t reason);
   [[nodiscard]] CharacterTemporaryStatFlag ResetExpired(
       TemporaryStatClock::time_point now);
   // Every entry of one stat
-  [[nodiscard]] CharacterTemporaryStatFlag ResetStat(CharacterTemporaryStat stat);
+  [[nodiscard]] CharacterTemporaryStatFlag ResetStat(
+      CharacterTemporaryStat stat);
   // The entry of a stat, the first one of an indie stat
   [[nodiscard]] const TemporaryStatEntry* Get(
       CharacterTemporaryStat stat) const;
@@ -151,6 +255,14 @@ class TemporaryStats {
   }
   // Adds or removes one zone mob. Returns whether the set changed
   bool SetMobZoneStateMob(uint32_t mob_id, bool in);
+  // Erasing the Dice entry clears it, as ClearSecondaryStat 0xD18052 does
+  [[nodiscard]] const DiceInfo& dice_info() const { return dice_info_; }
+  void SetDiceInfo(const DiceInfo& info) { dice_info_ = info; }
+  // LP 551 writes it every time. Erasing StopForceAtomInfo clears it
+  [[nodiscard]] const StopForceAtom& stop_force_atom() const {
+    return stop_force_atom_;
+  }
+  void SetStopForceAtom(const StopForceAtom& atom) { stop_force_atom_ = atom; }
 
   // One part of SecondaryStat::DecodeForLocal 0x446BB0 for the stats in flag
   void EncodeForLocal(net::OutPacket& packet,
@@ -170,11 +282,17 @@ class TemporaryStats {
   // A layout::Field::kCustom step: the stat's struct tail
   void EncodeCustomBlock(net::OutPacket& packet,
                          CharacterTemporaryStat stat) const;
+  // The TwoStateTemporaryStat DecodeForClient of each slot in flag
+  void EncodeTwoState(net::OutPacket& packet,
+                      const CharacterTemporaryStatFlag& flag,
+                      TemporaryStatClock::time_point now) const;
 
   std::vector<TemporaryStatEntry> entries_;
   uint32_t last_indie_key_ = 0;
   LarknessState larkness_;
   MobZoneStateSet mob_zone_state_;
+  DiceInfo dice_info_;
+  StopForceAtom stop_force_atom_;
 };
 
 }  // namespace lonems::game::stat

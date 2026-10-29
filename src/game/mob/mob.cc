@@ -5,11 +5,13 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <limits>
 #include <memory>
 #include <span>
 #include <utility>
 
+#include "game/combat/calc_damage_pvm.h"
 #include "game/constants/mob_skill_constants.h"
 #include "game/mob/mob_behavior.h"
 #include "game/mob/mob_skill.h"
@@ -42,6 +44,12 @@ constexpr int64_t kMobStatTimeUnitMillis = 500;
 bool HasAppearOption(const MobAppearType appear) {
   return appear == MobAppearType::kRevived || static_cast<int8_t>(appear) >= 0;
 }
+
+// CMob::ApplyControl 0xAB69E0 priority is |dx| / 10 + |dy| / 3
+constexpr int32_t kControlPriorityXDivisor = 10;
+constexpr int32_t kControlPriorityYDivisor = 3;
+// CMob::ApplyControl 0xAB69E0 adds 100 while the user's action is 18 or 19
+constexpr int32_t kControlPriorityDeadPenalty = 100;
 
 }  // namespace
 
@@ -329,6 +337,23 @@ bool IsBossTemplate(const wz::MobTemplate& mob_template) {
          mob_template.template_id() == kForcedBossMobId;
 }
 
+const wz::MobDamageModification* FindDamageModification(
+    const wz::MobTemplate& mob_template, const int32_t job) {
+  return FindDamageModification(mob_template.damage_modifications(), job);
+}
+
+const wz::MobDamageModification* FindDamageModification(
+    const std::span<const wz::MobDamageModification> rules, const int32_t job) {
+  const int32_t category = combat::GetJobCategory(job);
+  for (const wz::MobDamageModification& rule : rules) {
+    if (rule.job_categories.empty() ||
+        std::ranges::contains(rule.job_categories, category)) {
+      return &rule;
+    }
+  }
+  return nullptr;
+}
+
 bool IsInMobZone(const Mob& mob, const int32_t x, const int32_t y) {
   const int32_t zone = mob.current_zone_data_type();
   const std::span<const wz::MobZoneRect> zones =
@@ -343,6 +368,20 @@ bool IsInMobZone(const Mob& mob, const int32_t x, const int32_t y) {
   const int32_t bottom = rect.rb_y + mob.y();
   return left < right && top < bottom && x >= left && x < right && y >= top &&
          y < bottom;
+}
+
+// bFirstAttack or elite type above 0. bPickUpDrop has no v162.4 Mob.wz key
+bool SendsApplyControl(const Mob& mob) {
+  return mob.mob_template().first_attack() != 0 ||
+         static_cast<int32_t>(mob.elite_type()) > 0;
+}
+
+int32_t GetMobControlPriority(const Mob& mob, const int32_t user_x,
+                              const int32_t user_y, const bool user_dead) {
+  const int32_t priority =
+      (std::abs(user_x - mob.x()) / kControlPriorityXDivisor) +
+      (std::abs(user_y - mob.y()) / kControlPriorityYDivisor);
+  return user_dead ? priority + kControlPriorityDeadPenalty : priority;
 }
 
 void Mob::EncodeInitData(net::OutPacket& packet,

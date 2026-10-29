@@ -53,6 +53,8 @@ struct ReplayTarget {
   int32_t mob_zone_out_rate = 0;
   int32_t mob_zone = 0;
   bool in_mob_zone_state = false;
+  // sub_D08120's GuidedBullet mob is this mob's object id
+  bool guided_bullet = false;
   // Why no attack on this mob is replayed, kExact when one may be
   CalcDamageSupport support = CalcDamageSupport::kExact;
 
@@ -77,6 +79,24 @@ enum class CalcDamageCallSite : uint8_t {
 [[nodiscard]] CalcDamageCallSite GetCalcDamageCallSite(AttackType type,
                                                        bool magic);
 
+[[nodiscard]] std::string_view ReplayVariantKindName(ReplayVariantKind kind);
+
+// The inputs one variant changes, absolute values. It runs on the base
+// attack's randoms, since none of these draws one
+struct ReplayVariant {
+  ReplayVariantKind kind = ReplayVariantKind::kBase;
+  int32_t tag = 0;
+  // CUserLocal nReincarnation, which only the melee sender passes
+  int32_t reincarnation = 0;
+  // CWvsContext nDragonFury and the GetMAD total it gives
+  int32_t dragon_fury = 0;
+  int32_t total_mad = 0;
+  // pCalcDamageInfo +16
+  int32_t clone_skill_id = 0;
+  // Also tried when the base matches, to learn whether the two differ
+  bool check_on_match = false;
+};
+
 // What P/MDamageForPvM read for one attack, built from the live character
 struct AttackReplayInput {
   uint32_t character_id = 0;
@@ -91,9 +111,31 @@ struct AttackReplayInput {
   CalcDamageAttack attack;
   // What MDamageForPvM reads past the shared inputs, the mob set per target
   MDamageInput magic_input;
+  // The attacker's BasicStat, for the set OptionToMob table (+204)
+  const stat::BasicStat* basic = nullptr;
   // Why no target of this attack is replayed, kExact when they may be
   CalcDamageSupport support = CalcDamageSupport::kExact;
+  // The other states the client may have computed the attack in, in order
+  std::array<ReplayVariant, constants::kMaxReplayVariants> variants{};
+  size_t variant_count = 0;
+
+  [[nodiscard]] std::span<const ReplayVariant> variant_list() const {
+    return std::span(variants).first(variant_count);
+  }
 };
+
+// The base inputs as a variant of this kind, for a builder to change
+[[nodiscard]] ReplayVariant MakeBaseVariant(const AttackReplayInput& input,
+                                            ReplayVariantKind kind,
+                                            int32_t tag);
+// The inputs with the CWvsContext values the client may have used
+[[nodiscard]] ReplayVariant MakeCalcDamageValuesVariant(
+    const AttackReplayInput& input, const character::CharacterData& character,
+    const stat::SecondaryStat& secondary, const stat::TemporaryStats& temporary,
+    const skill::SkillValues& values, ReplayVariantKind kind, int32_t tag);
+// False when full or when the variant gives the base's or a listed
+// variant's inputs, which the replay could not tell apart
+bool AddReplayVariant(AttackReplayInput& input, const ReplayVariant& variant);
 
 // The CalcDamageUser of a live character for one skill and weapon type
 [[nodiscard]] CalcDamageUser MakeCalcDamageUser(
@@ -113,6 +155,8 @@ struct ReplaySession {
   int32_t field_type = 0;
   // CUserLocal::GetStarForceClass 0x1488DA0 of the attacker
   int32_t star_force_class = CalcDamageAttack::kMaxStarForceClass;
+  // CharacterData +3367 .. +3523 of the attacker, none when null
+  const stat::AdditionalItemEffect* additional = nullptr;
 };
 // The CalcDamageAttack one sender passes for an attack packet
 [[nodiscard]] CalcDamageAttack MakeCalcDamageAttack(
@@ -132,9 +176,10 @@ struct ReplaySession {
 // The CalcDamageMob of a live mob, its statuses written to storage
 [[nodiscard]] CalcDamageMob MakeLiveCalcDamageMob(
     const mob::Mob& mob, std::span<CalcDamageMobStatus> storage);
-// Fills target in place for the packet target index, whose mob is mob
+// Fills target in place for the packet target index, whose mob is mob,
+// against an attacker of job
 void FillReplayTarget(ReplayTarget& target, size_t index, const mob::Mob& mob,
-                      const stat::TemporaryStats& temporary);
+                      const stat::TemporaryStats& temporary, int32_t job);
 
 // nAttackDistance of one packet target, nullopt when the packet lacks it
 [[nodiscard]] std::optional<int32_t> GetAttackDistance(
@@ -179,6 +224,16 @@ struct AttackReplay {
   // Set for kMismatched, with the count of targets whose lines differ
   std::optional<DamageMismatch> first_mismatch;
   size_t mismatched_targets = 0;
+  // 1 + the index of the variant whose lines matched, 0 for the base
+  size_t variant = 0;
+  ReplayVariantKind variant_kind = ReplayVariantKind::kBase;
+  int32_t variant_tag = 0;
+  // Variants tried at the kept position whose lines differ, a bit each
+  uint32_t ruled_out = 0;
+
+  [[nodiscard]] bool RuledOut(const size_t index) const {
+    return (ruled_out >> index & 1U) != 0;
+  }
 
   // The client's lines of this target are the formula's, criticals known
   [[nodiscard]] bool exact(const size_t index) const {
@@ -253,6 +308,13 @@ class DamageReplay {
       const AttackReplayInput& input, std::span<const CalcDamageRandoms> blocks,
       std::span<const Check> checks, std::span<CalcDamageLines> lines,
       Trial& trial);
+  // The base, then each variant in scratch: 0 for the base, 1 + the index
+  // of the first variant that matches, nullopt for none. trial starts the
+  // calls and ends with the kept one's
+  [[nodiscard]] static std::optional<size_t> MatchAny(
+      const AttackReplayInput& input, AttackReplayInput* scratch,
+      std::span<const CalcDamageRandoms> blocks, std::span<const Check> checks,
+      std::span<CalcDamageLines> lines, Trial& trial, uint32_t& ruled_out);
   [[nodiscard]] Trial StartTrial() const {
     return Trial{.branch_state = branch_state_,
                  .next_attack_critical = next_attack_critical_};
@@ -260,7 +322,14 @@ class DamageReplay {
   void DrawBlock(CalcDamageRandoms& randoms);
   [[nodiscard]] const Rand32& HistoryAt(size_t age) const;
   void Search(const AttackDraws& draws, const AttackReplayInput& input,
-              std::span<const Check> checks);
+              AttackReplayInput* scratch, std::span<const Check> checks);
+  // After the base matched, tries every check_on_match variant on its
+  // randoms and marks the ones whose lines differ
+  void CheckVariantsOnMatch(const AttackReplayInput& input,
+                            AttackReplayInput& scratch,
+                            std::span<const CalcDamageRandoms> blocks,
+                            std::span<const Check> checks,
+                            AttackReplay& replay) const;
   // Logs every target whose lines differ at the drawn position
   void LogMismatches(const AttackDraws& draws, const AttackReplayInput& input,
                      std::span<const Check> checks, AttackReplay& replay) const;

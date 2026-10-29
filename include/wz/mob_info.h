@@ -244,6 +244,17 @@ struct MobZoneRect {
 
 #undef LONEMS_MOB_DECLARE_INT
 
+// sub_581240: info/damageModification value/type, matched without case
+enum class MobDamageModificationType : int32_t { kUnknown = 0, kFixed = 1 };
+
+// One info/damageModification rule (sub_581400): no job category matches
+// every job
+struct MobDamageModification {
+  std::span<const int32_t> job_categories;
+  MobDamageModificationType type = MobDamageModificationType::kUnknown;
+  int32_t value = 0;
+};
+
 // CMobTemplate::RegisterMob 0xB07C67 default when info/mobJobCategory is absent
 inline constexpr int32_t kNoMobJobCategory = -1;
 
@@ -309,9 +320,10 @@ class MobTemplate {
   [[nodiscard]] std::span<const MobZoneRect> mob_zones() const {
     return mob_zones_;
   }
-  // info/damageModification, the job rules sub_580BC0 reads
-  [[nodiscard]] bool has_damage_modification() const {
-    return has_damage_modification_;
+  // info/damageModification in WZ order, the job rules sub_580B70 reads
+  [[nodiscard]] std::span<const MobDamageModification> damage_modifications()
+      const {
+    return damage_modifications_;
   }
 
   // The mob's own image, for keys not typed above (animations, buff, ...)
@@ -341,7 +353,6 @@ class MobTemplate {
   std::string_view ban_msg_;
   bool has_self_destruction_ = false;
   bool has_mob_zone_ = false;
-  bool has_damage_modification_ = false;
   int32_t self_destruction_action_ = 0;
   int32_t self_destruction_hp_ = 0;
   int32_t self_destruction_remove_after_ = 0;
@@ -354,6 +365,7 @@ class MobTemplate {
   std::span<const int32_t> damaged_by_selected_skills_;
   std::span<const MobBanMap> ban_maps_;
   std::span<const MobZoneRect> mob_zones_;
+  std::span<const MobDamageModification> damage_modifications_;
 };
 
 struct MobInfoStats {
@@ -390,6 +402,8 @@ class MobInfo {
   std::vector<int32_t> ids_;
   std::vector<MobBanMap> ban_maps_;
   std::vector<MobZoneRect> mob_zones_;
+  std::vector<MobDamageModification> damage_modifications_;
+  std::vector<int32_t> job_categories_;
   MobInfoStats stats_;
 };
 

@@ -173,6 +173,7 @@ add_library(lonems_core OBJECT
     src/game/skill/skill_event.cc
     src/game/skill/skill_handler.cc
     src/game/stat/basic_stat.cc
+    src/game/stat/real_equip.cc
     src/game/stat/secondary_stat.cc
     src/game/stat/stat_bonus.cc
     src/game/stat/temporary_stat.cc
@@ -330,6 +331,7 @@ set_source_files_properties(src/game/combat/calc_damage_magic.cc PROPERTIES COMP
 set_source_files_properties(src/game/combat/calc_damage_max.cc PROPERTIES COMPILE_OPTIONS -ffp-contract=off)
 set_source_files_properties(src/game/combat/calc_damage_physical.cc PROPERTIES COMPILE_OPTIONS -ffp-contract=off)
 set_source_files_properties(src/game/combat/calc_damage_mob.cc PROPERTIES COMPILE_OPTIONS -ffp-contract=off)
+set_source_files_properties(src/game/stat/real_equip.cc PROPERTIES COMPILE_OPTIONS -ffp-contract=off)
 file(GLOB LONEMS_MOB_BEHAVIOR_SOURCES CONFIGURE_DEPENDS src/game/mob/behavior/*.cc)
 if (LONEMS_MOB_BEHAVIOR_SOURCES)
     target_sources(lonems_core PRIVATE ${LONEMS_MOB_BEHAVIOR_SOURCES})

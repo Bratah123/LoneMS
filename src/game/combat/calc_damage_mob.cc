@@ -526,6 +526,8 @@ MobHitBuffs MakeMobHitBuffs(const stat::TemporaryStats& temporary) {
       temporary.GetExtra(CharacterTemporaryStat::kCrossOverChain, 0);
   buffs.spirit_link = temporary.GetValue(CharacterTemporaryStat::kSpiritLink);
   buffs.bmage_death = temporary.GetValue(CharacterTemporaryStat::kBMageDeath);
+  buffs.riding_vehicle_id =
+      temporary.GetValue(CharacterTemporaryStat::kRideVehicle);
   return buffs;
 }
 

@@ -164,6 +164,11 @@ class Field {
   // Accepts a commanded cast, picks the next command and answers LP 766
   void OnMobMove(const user::User& controller, const MobMoveRequest& request,
                  bool next_attack_possible, FieldClock::time_point now);
+  // CP 642. The reported priority is only logged, the server's own decides
+  MobApplyControlResult OnMobApplyControl(const user::User& user,
+                                          ObjectId mob_id,
+                                          int32_t reported_priority,
+                                          FieldClock::time_point now);
   // Relays LP 820 to every user who sees the NPC, the controller included
   void OnNpcMove(const user::User& controller, const NpcMoveRequest& request);
   // LP 539 to every other user of the field
@@ -279,8 +284,7 @@ class Field {
                        FieldClock::time_point now);
   // A due expiry, MP regen, command expiry or behavior wake of one mob
   void UpdateMob(ObjectId mob_id, FieldClock::time_point now);
-  void ApplyMobAction(const mob::MobAction& action,
-                      FieldClock::time_point now);
+  void ApplyMobAction(const mob::MobAction& action, FieldClock::time_point now);
   void DispatchMobBehaviorEvents(FieldClock::time_point now);
   void DrainMobActions(FieldClock::time_point now);
 

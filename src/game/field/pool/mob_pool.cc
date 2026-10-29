@@ -61,6 +61,11 @@ const user::User* FirstOther(const UserPool& users, const user::User& leaving) {
   return nullptr;
 }
 
+int32_t ServerControlPriority(const mob::Mob& mob, const user::User& user) {
+  return mob::GetMobControlPriority(mob, user.position().x, user.position().y,
+                                    user.dead());
+}
+
 void SetController(mob::Mob& mob, const user::User* controller) {
   mob.SetController(controller == nullptr ? 0 : controller->character_id());
   if (controller != nullptr) {
@@ -364,6 +369,45 @@ void MobPool::OnUserLeave(const user::User& user, const UserPool& users) {
       NoteControllerChange(mob, user.character_id());
     }
   }
+}
+
+MobApplyControlResult MobPool::ApplyControl(const ObjectId object_id,
+                                            const user::User& requester,
+                                            const UserPool& users,
+                                            const FieldClock::time_point now) {
+  mob::Mob* mob = mobs_.Find(object_id);
+  if (mob == nullptr) {
+    return MobApplyControlResult::kUnknownMob;
+  }
+  if (mob->dead()) {
+    return MobApplyControlResult::kDead;
+  }
+  if (!mob::SendsApplyControl(*mob)) {
+    return MobApplyControlResult::kNotApplicable;
+  }
+  const uint32_t old_controller = mob->controller();
+  if (old_controller == requester.character_id()) {
+    return MobApplyControlResult::kAlreadyController;
+  }
+  if (now - mob->control_applied_at() < kMobApplyControlInterval) {
+    return MobApplyControlResult::kTooSoon;
+  }
+  const user::User* current =
+      old_controller == 0 ? nullptr : users.Find(old_controller);
+  if (current != nullptr && ServerControlPriority(*mob, *current) <=
+                                ServerControlPriority(*mob, requester)) {
+    return MobApplyControlResult::kNotCloser;
+  }
+  if (current != nullptr) {
+    current->socket().SendPacket(net::packets::mob_pool::MobChangeController(
+        *mob, mob::MobControllerLevel::kNone));
+  }
+  mob->SetController(requester.character_id());
+  mob->set_control_applied_at(now);
+  requester.socket().SendPacket(net::packets::mob_pool::MobChangeController(
+      *mob, mob::MobControllerLevel::kControlAggro));
+  NoteControllerChange(*mob, old_controller);
+  return MobApplyControlResult::kChanged;
 }
 
 }  // namespace lonems::game::field

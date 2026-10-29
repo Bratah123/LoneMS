@@ -25,6 +25,8 @@ inline constexpr size_t kMaxMobZoneStateMobs = 16;
 inline constexpr int32_t kMobZoneStateOn = 1;
 // MobZoneState t: it lasts until the user leaves the zone or the field
 inline constexpr int32_t kMobZoneStateDurationMs = 2'000'000'000;
+// StopForceAtom angles kept, the Tempest Blades bulletCount maximum
+inline constexpr size_t kMaxStopForceAtomAngles = 5;
 
 // A CP 145 counts only this soon after the attack it follows
 inline constexpr std::chrono::milliseconds kFinalAttackRequestWindow{1000};

@@ -162,6 +162,18 @@ struct SkillPrepareRequest {
   [[nodiscard]] bool Decode(net::InPacket& packet);
 };
 
+// The client state the damage replay found an attack was computed in
+enum class ReplayVariantKind : uint8_t {
+  // The server's own inputs, or no replay
+  kBase,
+  // The first tag sets still waiting for their CP 255 were applied
+  kAppliedValues,
+  // The sets the last CP 255s acknowledged were not applied yet
+  kStepBack,
+  // A clone summon repeating the user's attack, tag its object id
+  kCloneOf,
+};
+
 // What one attack did to one live target
 struct AttackTargetResult {
   uint32_t mob_id = 0;
@@ -173,6 +185,14 @@ struct AttackTargetResult {
 struct AttackResult {
   std::array<AttackTargetResult, kMaxAttackTargets> targets{};
   size_t target_count = 0;
+  // Whether the replay matched every target it compared at one position,
+  // and then the variant it kept (1 + its index, 0 for the base) and the
+  // check_on_match variants whose lines differed, a bit each
+  bool replay_matched = false;
+  size_t variant = 0;
+  ReplayVariantKind variant_kind = ReplayVariantKind::kBase;
+  int32_t variant_tag = 0;
+  uint32_t variant_ruled_out = 0;
 
   [[nodiscard]] std::span<const AttackTargetResult> target_list() const {
     return std::span(targets).first(target_count);

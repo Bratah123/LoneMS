@@ -32,6 +32,29 @@ struct Step {
   Width width;
 };
 
+// What a two-state slot reads after u32 n, u32 r, u8 past and u32 ms
+enum class TwoStateKind : uint8_t {
+  // nothing more (0xD08C90, 0xD07730)
+  kBase,
+  // u16 usExpireTerm in seconds (0xD0C220, IsExpiredAt 0xD06D60)
+  kTerm,
+  // u8 past, u32 ms of tCurrentTime, then the u16 term (0xD09120)
+  kCurrentTerm,
+  // u32 mob object id, u32 user id (TemporaryStat_GuidedBullet 0xD09060)
+  kGuidedBullet,
+};
+
+struct TwoStateSlot {
+  Cts stat;
+  TwoStateKind kind;
+};
+
+// A u8 a reset reads for the stat when it is in the reset flag
+struct ResetTrailer {
+  Cts stat;
+  Width width;
+};
+
 // SecondaryStat::DecodeForLocal 0x446BB0 n / r / t blocks, n by EnDecode4Byte
 inline constexpr std::array<Cts, 360> kLocalBlocks = {
     Cts::kSTR,
@@ -414,6 +437,7 @@ inline constexpr auto kLocalAfterBuffedForSpec = std::to_array<Step>({
 
 // DecodeForLocal 0x469178-0x469B2D, before the viper charge
 inline constexpr auto kLocalAfterDefense = std::to_array<Step>({
+    {.stat = Cts::kDice, .field = Field::kCustom, .width = Width::kBlock},
     {.stat = Cts::kKillingPoint, .field = Field::kValue, .width = Width::kU8},
     {.stat = Cts::kJudgement, .field = Field::kExtra0, .width = Width::kU32},
     {.stat = Cts::kStackBuff, .field = Field::kExtra0, .width = Width::kU8},
@@ -438,6 +462,9 @@ inline constexpr auto kLocalAfterDefense = std::to_array<Step>({
     {.stat = Cts::kIgnoreTargetDEF,
      .field = Field::kExtra0,
      .width = Width::kU32},
+    {.stat = Cts::kStopForceAtomInfo,
+     .field = Field::kCustom,
+     .width = Width::kBlock},
     {.stat = Cts::kSmashStack, .field = Field::kExtra0, .width = Width::kU32},
     {.stat = Cts::kMobZoneState,
      .field = Field::kCustom,
@@ -451,6 +478,7 @@ inline constexpr auto kLocalAfterDefense = std::to_array<Step>({
      .field = Field::kExtra0,
      .width = Width::kU32},
     {.stat = Cts::kDropRIncrease, .field = Field::kExtra1, .width = Width::kU8},
+    {.stat = Cts::kPoseType, .field = Field::kExtra0, .width = Width::kU8},
     {.stat = Cts::kBeholder, .field = Field::kExtra0, .width = Width::kU32},
     {.stat = Cts::kBeholder, .field = Field::kExtra1, .width = Width::kU32},
     {.stat = Cts::kCrossOverChain,
@@ -506,7 +534,7 @@ inline constexpr auto kLocalAfterIndie = std::to_array<Step>({
     {.stat = Cts::kNewFlying, .field = Field::kExtra0, .width = Width::kU32},
 });
 
-// SecondaryStat::DecodeForRemote 0x43939F-0x43C455 reads
+// SecondaryStat::DecodeForRemote 0x43939F-0x43C48C reads
 inline constexpr auto kRemoteValues = std::to_array<Step>({
     {.stat = Cts::kSpeed, .field = Field::kValue, .width = Width::kU8},
     {.stat = Cts::kComboCounter, .field = Field::kValue, .width = Width::kU8},
@@ -691,6 +719,12 @@ inline constexpr auto kRemoteValues = std::to_array<Step>({
     {.stat = Cts::kSpecialAction,
      .field = Field::kReason,
      .width = Width::kU32},
+    {.stat = Cts::kStopForceAtomInfo,
+     .field = Field::kValue,
+     .width = Width::kU16},
+    {.stat = Cts::kStopForceAtomInfo,
+     .field = Field::kReason,
+     .width = Width::kU32},
     {.stat = Cts::kSoulGazeCriDamR,
      .field = Field::kValue,
      .width = Width::kU16},
@@ -842,6 +876,8 @@ inline constexpr auto kRemoteValues = std::to_array<Step>({
     {.stat = Cts::kAlbatross, .field = Field::kReason, .width = Width::kU32},
     {.stat = Cts::kTranslucence, .field = Field::kValue, .width = Width::kU16},
     {.stat = Cts::kTranslucence, .field = Field::kReason, .width = Width::kU32},
+    {.stat = Cts::kPoseType, .field = Field::kValue, .width = Width::kU16},
+    {.stat = Cts::kPoseType, .field = Field::kReason, .width = Width::kU32},
     {.stat = Cts::kLightOfSpirit, .field = Field::kValue, .width = Width::kU16},
     {.stat = Cts::kLightOfSpirit,
      .field = Field::kReason,
@@ -1016,6 +1052,7 @@ inline constexpr auto kRemoteValues = std::to_array<Step>({
     {.stat = Cts::kXenonAegisSystem,
      .field = Field::kExtra0,
      .width = Width::kU32},
+    {.stat = Cts::kPoseType, .field = Field::kExtra0, .width = Width::kU8},
 });
 
 // DecodeForRemote 0x43C504-0x43C574, before StopForceAtom::Decode
@@ -1092,10 +1129,27 @@ inline constexpr std::array<Cts, 33> kMovingAffecting = {Cts::kIndieJump,
                                                          Cts::kDashJump,
                                                          Cts::kRideVehicle};
 
+// The SecondaryStat ctor 0xD2EDD0 slots, read after the viper charge by
+// DecodeForLocal 0x469B55 and DecodeForRemote, in slot order
+inline constexpr std::array<TwoStateSlot, 7> kTwoStateSlots = {{
+    {.stat = Cts::kEnergyCharged, .kind = TwoStateKind::kBase},
+    {.stat = Cts::kDashSpeed, .kind = TwoStateKind::kTerm},
+    {.stat = Cts::kDashJump, .kind = TwoStateKind::kTerm},
+    {.stat = Cts::kRideVehicle, .kind = TwoStateKind::kBase},
+    {.stat = Cts::kPartyBooster, .kind = TwoStateKind::kCurrentTerm},
+    {.stat = Cts::kGuidedBullet, .kind = TwoStateKind::kGuidedBullet},
+    {.stat = Cts::kUndead, .kind = TwoStateKind::kTerm},
+}};
+
+// OnTemporaryStatReset 0x16D3660 after the changed point byte and
+// sub_1568320 after the flag
+inline constexpr std::array<ResetTrailer, 2> kResetTrailer = {{
+    {.stat = Cts::kPoseType, .width = Width::kU8},
+    {.stat = Cts::kRideVehicle, .width = Width::kU8},
+}};
+
 // Stats whose block holds reads the server does not write yet
-inline constexpr std::array<Cts, 5> kUnsupported = {
-    Cts::kUnknown45, Cts::kDice, Cts::kStopForceAtomInfo, Cts::kPoseType,
-    Cts::kEmber};
+inline constexpr std::array<Cts, 0> kUnsupported{};
 
 }  // namespace lonems::game::stat::layout
 

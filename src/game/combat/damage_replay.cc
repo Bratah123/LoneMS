@@ -26,6 +26,7 @@
 #include "game/skill/explorer/dark_knight.h"
 #include "game/skill/skill_event.h"
 #include "game/skill/skill_id.h"
+#include "game/skill/skill_level.h"
 #include "game/stat/basic_stat.h"
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/secondary_stat.h"
@@ -69,26 +70,17 @@ bool HasLearned(const CalcDamageSkillSource& skills, const SkillId id) {
 
 // The live inputs the server does not hold for this attack, kExact for none
 CalcDamageSupport GetLiveInputSupport(const stat::BasicStat& basic,
-                                      const CalcDamageSkillSource& skills,
-                                      const AttackRequest& request,
-                                      const bool magic) {
+                                      const CalcDamageSkillSource& skills) {
   const int32_t job = basic.job;
-  const int32_t skill_id = request.skill_id;
   if (basic.item_addition) {
     return CalcDamageSupport::kItemAddition;
   }
-  if (basic.set_item_mob_damage) {
-    return CalcDamageSupport::kSetItemMobDamage;
-  }
-  if (character::IsEvanJob(job)) {
+  // CheckDragonFury 0x16D5BB0 keeps 0 while 22160000 is unlearned
+  if (character::IsEvanJob(job) &&
+      HasLearned(skills, skill::kDragonFurySkill) &&
+      !skill::HasSkillEvent(skill::SkillIdValue(skill::kDragonFurySkill),
+                            skill::SkillEvent::kStatChanged)) {
     return CalcDamageSupport::kDragonFury;
-  }
-  if (IsUserCloneSkill(skill_id) &&
-      HasLearned(skills, SkillId::kNightWalker3DarkServant)) {
-    return CalcDamageSupport::kCloneSkill;
-  }
-  if (magic && IsPhantomJob(job) && IsStealableSkill(skill_id)) {
-    return CalcDamageSupport::kStolenSkill;
   }
   return CalcDamageSupport::kExact;
 }
@@ -199,6 +191,7 @@ MDamageInput MakeMDamageInput(const character::CharacterData& character,
                               const int32_t skill_id) {
   MDamageInput magic;
   magic.weapon_item_id = EquippedItemId(character, item::BodyPart::kWeapon);
+  magic.stolen_skill = skill::GetStealSkillBySkill(character, skill_id) != 0;
   magic.target_plus = psd.target_plus;
   if (const stat::AdditionPsd* addition = psd.FindAdditionPsd(skill_id)) {
     magic.target_plus += addition->target_plus;
@@ -221,34 +214,57 @@ void RunPvM(const AttackReplayInput& input, const CalcDamageAttack& attack,
             const CalcDamageRandoms& randoms, const ReplayTarget& target,
             CalcDamageLines& out) {
   out = {};
-  const CalcDamageMob& mob = target.mob;
+  CalcDamageMob mob = target.mob;
+  // PDamageForPvM 0xD3354B reads BasicStat +204 through sub_D08080
+  if (input.basic != nullptr) {
+    mob.set_item_damage_r = input.basic->GetSetItemMobDamR(mob.template_id);
+  }
   MDamageInput extra = input.magic_input;
   extra.mob_id = mob.template_id;
   extra.mob_zone = target.mob_zone;
   extra.in_mob_zone_state = target.in_mob_zone_state;
+  // PDamageForPvM compares sub_D08120 with dwMobID, the target's object id
+  extra.guided_bullet = target.guided_bullet;
+  extra.guided_bullet_mob_id = extra.mob_id;
   if (const wz::MobTemplate* mob_template =
           wz::MobInfo::Get().GetMobTemplate(mob.template_id);
       mob_template != nullptr) {
     extra.mob.mob_job_category = mob_template->mob_job_category();
-    extra.mob.category = mob_template->category();
+    extra.mob.category = GetMobCategory(*mob_template);
     extra.mob.hp_tag_color = mob_template->hp_tag_color();
   }
   extra.mob.has_mob_zone = target.has_mob_zone;
   extra.mob.mob_zone_in_rate = target.mob_zone_in_rate;
   extra.mob.mob_zone_out_rate = target.mob_zone_out_rate;
   // The shoot M call pushes bBoss 0 whatever the mob
-  if (input.site == CalcDamageCallSite::kShootMagic && mob.boss) {
-    CalcDamageMob literal = mob;
-    literal.boss = false;
-    MDamageForPvM(randoms, input.user, input.skill, literal, attack, extra,
-                  out);
-    return;
+  if (input.site == CalcDamageCallSite::kShootMagic) {
+    mob.boss = false;
   }
   if (input.magic) {
     MDamageForPvM(randoms, input.user, input.skill, mob, attack, extra, out);
     return;
   }
   PDamageForPvM(randoms, input.user, input.skill, mob, attack, extra, out);
+}
+
+// Writes a variant's inputs over a copy of the base input
+void ApplyVariant(AttackReplayInput& scratch, const ReplayVariant& variant) {
+  scratch.user.reincarnation = variant.reincarnation;
+  scratch.user.total_mad = variant.total_mad;
+  scratch.attack.dragon_fury = variant.dragon_fury;
+  scratch.attack.clone_skill_id = variant.clone_skill_id;
+}
+
+void SetKeptVariant(AttackReplay& replay, const AttackReplayInput& input,
+                    const size_t kept) {
+  replay.variant = kept;
+  if (kept == 0 || kept > input.variant_count) {
+    replay.variant_kind = ReplayVariantKind::kBase;
+    replay.variant_tag = 0;
+    return;
+  }
+  replay.variant_kind = input.variants[kept - 1].kind;
+  replay.variant_tag = input.variants[kept - 1].tag;
 }
 
 void FillBlocks(Rand32 rand, std::span<CalcDamageRandoms> blocks) {
@@ -340,6 +356,7 @@ CalcDamageUser MakeCalcDamageUser(const character::CharacterData& character,
   user.boss_dam_r = option.boss_dam_r;
   user.item_ignore_target_def = option.ignore_target_def();
   user.unsupported_temporary_stat = HasUnsupportedTemporaryStat(temporary);
+  user.mechanic_vehicle = stat::IsMechanicVehicle(temporary);
   user.temporary_stats = &temporary;
   user.zero_beta = character.zero_info().is_beta;
   user.multilateral_damage_r =
@@ -440,8 +457,13 @@ AttackReplayInput MakeAttackReplayInput(
       .skill = MakeCalcDamageSkill(skill, request.skill_level),
       .attack = attack,
       .magic_input = MakeMDamageInput(character, psd, request.skill_id),
-      .support = GetLiveInputSupport(basic, skills, request, magic),
+      .support = GetLiveInputSupport(basic, skills),
   };
+  input.basic = &basic;
+  if (session.additional != nullptr) {
+    input.magic_input.additional =
+        MakeCalcDamageAdditional(*session.additional);
+  }
   input.user.skills = &skills;
   input.user.character_id = static_cast<int32_t>(session.character_id);
   input.user.party_id =
@@ -473,12 +495,75 @@ AttackReplayInput MakeAttackReplayInput(
   }
   input.user.stat_to_damage_known = true;
   input.attack.next_attack_critical = session.next_attack_critical;
+  if (session.skill_values != nullptr) {
+    input.attack.dragon_fury = skill::GetDragonFury(*session.skill_values);
+  }
   FillAttackTotals(
       input.user, character, basic, secondary, temporary,
       GetBulletItemId(character, request),
       IsShieldEquipped(EquippedItemId(character, item::BodyPart::kShield)),
       input.attack.dragon_fury);
   return input;
+}
+
+ReplayVariant MakeBaseVariant(const AttackReplayInput& input,
+                              const ReplayVariantKind kind, const int32_t tag) {
+  return ReplayVariant{.kind = kind,
+                       .tag = tag,
+                       .reincarnation = input.user.reincarnation,
+                       .dragon_fury = input.attack.dragon_fury,
+                       .total_mad = input.user.total_mad,
+                       .clone_skill_id = input.attack.clone_skill_id,
+                       .check_on_match = false};
+}
+
+ReplayVariant MakeCalcDamageValuesVariant(
+    const AttackReplayInput& input, const character::CharacterData& character,
+    const stat::SecondaryStat& secondary, const stat::TemporaryStats& temporary,
+    const skill::SkillValues& values, const ReplayVariantKind kind,
+    const int32_t tag) {
+  ReplayVariant variant = MakeBaseVariant(input, kind, tag);
+  // Only the melee sender passes nReincarnation (0x14E5960)
+  if (input.request != nullptr && input.request->type == AttackType::kMelee) {
+    variant.reincarnation = skill::GetReincarnationDamage(values);
+  }
+  variant.dragon_fury = skill::GetDragonFury(values);
+  if (variant.dragon_fury != input.attack.dragon_fury) {
+    variant.total_mad = secondary.GetMad(
+        character, temporary, input.user.psd.mad_x, input.user.psd.mad_r,
+        input.user.psd.lv2mad, variant.dragon_fury);
+  }
+  return variant;
+}
+
+bool AddReplayVariant(AttackReplayInput& input, const ReplayVariant& variant) {
+  const auto same_inputs = [&variant](const ReplayVariant& other) {
+    return other.reincarnation == variant.reincarnation &&
+           other.dragon_fury == variant.dragon_fury &&
+           other.total_mad == variant.total_mad &&
+           other.clone_skill_id == variant.clone_skill_id;
+  };
+  if (input.variant_count == input.variants.size() ||
+      same_inputs(MakeBaseVariant(input, ReplayVariantKind::kBase, 0)) ||
+      std::ranges::any_of(input.variant_list(), same_inputs)) {
+    return false;
+  }
+  input.variants[input.variant_count++] = variant;
+  return true;
+}
+
+std::string_view ReplayVariantKindName(const ReplayVariantKind kind) {
+  switch (kind) {
+    case ReplayVariantKind::kBase:
+      return "base";
+    case ReplayVariantKind::kAppliedValues:
+      return "applied values";
+    case ReplayVariantKind::kStepBack:
+      return "step back";
+    case ReplayVariantKind::kCloneOf:
+      return "clone";
+  }
+  return "unknown";
 }
 
 CalcDamageMob MakeLiveCalcDamageMob(
@@ -507,7 +592,8 @@ CalcDamageMob MakeLiveCalcDamageMob(
 
 void FillReplayTarget(ReplayTarget& target, const size_t index,
                       const mob::Mob& mob,
-                      const stat::TemporaryStats& temporary) {
+                      const stat::TemporaryStats& temporary,
+                      const int32_t job) {
   target.index = index;
   target.mob = MakeLiveCalcDamageMob(mob, target.statuses);
   const wz::MobTemplate& mob_template = mob.mob_template();
@@ -521,10 +607,18 @@ void FillReplayTarget(ReplayTarget& target, const size_t index,
   target.mob_zone = mob.current_zone_data_type();
   target.in_mob_zone_state =
       temporary.mob_zone_state().Contains(mob.object_id());
-  target.support = CalcDamageSupport::kExact;
-  if (mob_template.has_damage_modification()) {
-    target.support = CalcDamageSupport::kJobFixedDamage;
+  target.guided_bullet =
+      temporary.GetValue(stat::CharacterTemporaryStat::kGuidedBullet) != 0 &&
+      static_cast<uint32_t>(
+          temporary.GetExtra(stat::CharacterTemporaryStat::kGuidedBullet,
+                             stat::kGuidedBulletMobExtra)) == mob.object_id();
+  if (const wz::MobDamageModification* rule =
+          mob::FindDamageModification(mob_template, job)) {
+    target.mob.job_fixed_damage =
+        rule->type == wz::MobDamageModificationType::kFixed;
+    target.mob.job_fixed_damage_value = rule->value;
   }
+  target.support = CalcDamageSupport::kExact;
 }
 
 std::optional<int32_t> GetAttackDistance(const AttackReplayInput& input,
@@ -683,8 +777,32 @@ std::optional<size_t> DamageReplay::Match(
   return std::nullopt;
 }
 
+std::optional<size_t> DamageReplay::MatchAny(
+    const AttackReplayInput& input, AttackReplayInput* scratch,
+    std::span<const CalcDamageRandoms> blocks, std::span<const Check> checks,
+    std::span<CalcDamageLines> lines, Trial& trial, uint32_t& ruled_out) {
+  const Trial start = trial;
+  if (!Match(input, blocks, checks, lines, trial)) {
+    return 0;
+  }
+  if (scratch == nullptr) {
+    return std::nullopt;
+  }
+  for (size_t index = 0; index < input.variant_count; ++index) {
+    ApplyVariant(*scratch, input.variants[index]);
+    trial = start;
+    if (!Match(*scratch, blocks, checks, lines, trial)) {
+      return index + 1;
+    }
+    ruled_out |= 1U << index;
+  }
+  trial = start;
+  return std::nullopt;
+}
+
 void DamageReplay::Search(const AttackDraws& draws,
                           const AttackReplayInput& input,
+                          AttackReplayInput* scratch,
                           std::span<const Check> checks) {
   candidate_count_ = 0;
   if (draws.count == 0 || checks.empty()) {
@@ -719,8 +837,9 @@ void DamageReplay::Search(const AttackDraws& draws,
       }
       const auto first = static_cast<size_t>(back + offset);
       Trial trial = StartTrial();
-      if (Match(input, std::span(tape).subspan(first, draws.count), checks,
-                lines, trial)) {
+      uint32_t ignored = 0;
+      if (!MatchAny(input, scratch, std::span(tape).subspan(first, draws.count),
+                    checks, lines, trial, ignored)) {
         continue;
       }
       candidates_[candidate_count_] = starts[first + draws.count];
@@ -782,10 +901,26 @@ AttackReplay DamageReplay::Replay(
   }
   const std::span<const Check> checks =
       std::span(check_storage).first(check_count);
+  // One copy whose variant fields each try overwrites
+  std::optional<AttackReplayInput> scratch_storage;
+  AttackReplayInput* scratch = nullptr;
+  if (input.variant_count != 0) {
+    scratch = &scratch_storage.emplace(input);
+    scratch->variant_count = 0;
+  }
   std::array<CalcDamageLines, kMaxAttackTargets> lines{};
   Trial kept = StartTrial();
-  std::optional<size_t> mismatch =
-      Match(input, draws.blocks(), checks, lines, kept);
+  std::optional<size_t> kept_variant = MatchAny(
+      input, scratch, draws.blocks(), checks, lines, kept, replay.ruled_out);
+  std::optional<size_t> mismatch;
+  if (!kept_variant) {
+    mismatch = 0;
+  } else {
+    SetKeptVariant(replay, input, *kept_variant);
+    if (*kept_variant == 0 && scratch != nullptr) {
+      CheckVariantsOnMatch(input, *scratch, draws.blocks(), checks, replay);
+    }
+  }
   if (!mismatch) {
     branch_state_ = kept.branch_state;
     next_attack_critical_ = kept.next_attack_critical;
@@ -813,9 +948,14 @@ AttackReplay DamageReplay::Replay(
          ++candidate) {
       FillBlocks(draws.candidates_before[candidate], candidate_blocks);
       Trial trial = StartTrial();
-      if (Match(input, candidate_blocks, checks, candidate_lines, trial)) {
+      uint32_t ruled_out = 0;
+      kept_variant = MatchAny(input, scratch, candidate_blocks, checks,
+                              candidate_lines, trial, ruled_out);
+      if (!kept_variant) {
         continue;
       }
+      replay.ruled_out = ruled_out;
+      SetKeptVariant(replay, input, *kept_variant);
       branch_state_ = trial.branch_state;
       next_attack_critical_ = trial.next_attack_critical;
       const int32_t offset = candidate_offsets_[candidate];
@@ -858,7 +998,7 @@ AttackReplay DamageReplay::Replay(
     }
     if (now - last_search_ >= constants::kDamageReplaySearchInterval) {
       last_search_ = now;
-      Search(draws, input, checks);
+      Search(draws, input, scratch, checks);
     }
     return replay;
   }
@@ -870,6 +1010,23 @@ AttackReplay DamageReplay::Replay(
                 replay.critical[index].begin());
   }
   return replay;
+}
+
+void DamageReplay::CheckVariantsOnMatch(
+    const AttackReplayInput& input, AttackReplayInput& scratch,
+    const std::span<const CalcDamageRandoms> blocks,
+    const std::span<const Check> checks, AttackReplay& replay) const {
+  std::array<CalcDamageLines, kMaxAttackTargets> lines{};
+  for (size_t index = 0; index < input.variant_count; ++index) {
+    if (!input.variants[index].check_on_match) {
+      continue;
+    }
+    ApplyVariant(scratch, input.variants[index]);
+    Trial trial = StartTrial();
+    if (Match(scratch, blocks, checks, lines, trial)) {
+      replay.ruled_out |= 1U << index;
+    }
+  }
 }
 
 void DamageReplay::LogMismatches(const AttackDraws& draws,

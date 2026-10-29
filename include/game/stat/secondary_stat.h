@@ -2,7 +2,6 @@
 #define LONEMS_GAME_STAT_SECONDARY_STAT_H_
 
 #include <cstdint>
-#include <vector>
 
 #include "game/stat/basic_stat.h"
 #include "game/stat/character_temporary_stat.h"
@@ -17,16 +16,6 @@ class FieldTemplate;
 }  // namespace lonems::wz
 
 namespace lonems::game::stat {
-
-// SecondaryStat::StopForceAtom::Decode 0xD2E730
-struct StopForceAtom {
-  int32_t idx = 0;
-  int32_t count = 0;
-  int32_t weapon_id = 0;
-  std::vector<int32_t> angle_info;
-
-  void Encode(net::OutPacket& packet) const;
-};
 
 class SecondaryStat {
  public:
@@ -210,9 +199,15 @@ class SecondaryStat {
   uint8_t defense_att_ = 0;
   uint8_t defense_state_ = 0;
   uint8_t pvp_damage_ = 0;
-  StopForceAtom stop_force_atom_;
   int32_t viper_energy_charge_ = 0;
 };
+
+// SecondaryStat::IsRidingSkillVehicle 0x6EE740: a 193xxxx or 199xxxx mount
+[[nodiscard]] bool IsRidingSkillVehicle(const TemporaryStats& temporary);
+// SecondaryStat::IsMechanicVehicle 0xC75250: the Mechanic's Prototype
+[[nodiscard]] bool IsMechanicVehicle(const TemporaryStats& temporary);
+// SecondaryStat::IsSSFShootingVehicle 0xD07490
+[[nodiscard]] bool IsSsfShootingVehicle(const TemporaryStats& temporary);
 
 // sub_D05090: the bless skill's v (GetBlessSkill 0xD04EB0)
 [[nodiscard]] int32_t GetBlessAcc(const TemporaryStats& temporary);
@@ -292,12 +287,13 @@ struct StatWindow {
   int32_t damage_min = 0;
   int32_t damage_max = 0;
 };
-// field is the user's field, nullptr with none
+// field is the user's field, nullptr with none. dragon_fury is the
+// CWvsContext nDragonFury the client applied (CheckDragonFury 0x16D5BB0)
 [[nodiscard]] StatWindow MakeStatWindow(
     const character::CharacterData& character, const BasicStat& basic,
     const SecondaryStat& secondary, const PassiveSkillData& psd,
     const ForcedStat& forced, const TemporaryStats& temporary,
-    const wz::FieldTemplate* field);
+    int32_t dragon_fury, const wz::FieldTemplate* field);
 
 }  // namespace lonems::game::stat
 

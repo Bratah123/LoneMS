@@ -1,15 +1,155 @@
 #include "game/item/item_use.h"
 
 #include <algorithm>
+#include <array>
+#include <cstddef>
 #include <cstdint>
+#include <format>
+#include <optional>
+#include <span>
+#include <string>
+#include <string_view>
+#include <tuple>
+#include <utility>
+#include <vector>
 
+#include "game/item/item.h"
+#include "game/stat/character_temporary_stat.h"
+#include "util/log.h"
+#include "util/numeric.h"
 #include "wz/item_info.h"
+#include "wz/wz_package.h"
 
 namespace lonems::game::item {
 
 namespace {
 
+using Cts = stat::CharacterTemporaryStat;
+using wz::ItemSpecInt;
+
 constexpr int64_t kPercent = 100;
+
+// Where an item buff's n comes from
+enum class ItemBuffValue : uint8_t {
+  // The key's own value
+  kSpec,
+  // The item's spec/prob: the key itself is only a flag (1-4)
+  kProb,
+};
+
+struct ItemBuffKey {
+  ItemSpecInt key = ItemSpecInt{};
+  Cts stat = Cts{};
+  ItemBuffValue value = ItemBuffValue::kSpec;
+};
+
+// Item.wz spec key -> CTS, which the client never maps itself
+constexpr auto kItemBuffKeys = std::to_array<ItemBuffKey>({
+    // SecondaryStat::GetPAD 0xD0C610 and the other window getters
+    {.key = ItemSpecInt::kPad, .stat = Cts::kPAD},
+    {.key = ItemSpecInt::kMad, .stat = Cts::kMAD},
+    {.key = ItemSpecInt::kPdd, .stat = Cts::kPDD},
+    {.key = ItemSpecInt::kMdd, .stat = Cts::kMDD},
+    {.key = ItemSpecInt::kAcc, .stat = Cts::kACC},
+    {.key = ItemSpecInt::kEva, .stat = Cts::kEVA},
+    // GetSpeed 0xD0F300 / GetJump 0x160FAB0
+    {.key = ItemSpecInt::kSpeed, .stat = Cts::kSpeed},
+    {.key = ItemSpecInt::kJump, .stat = Cts::kJump},
+    // get_attack_speed_degree 0xCDEBB0
+    {.key = ItemSpecInt::kBooster, .stat = Cts::kBooster},
+    // BasicStat::SetFrom 0xD22540
+    {.key = ItemSpecInt::kStr, .stat = Cts::kSTR},
+    {.key = ItemSpecInt::kDex, .stat = Cts::kDEX},
+    {.key = ItemSpecInt::kInt, .stat = Cts::kINT},
+    {.key = ItemSpecInt::kLuk, .stat = Cts::kLUK},
+    // The indie bits of the same name, one list entry per item
+    {.key = ItemSpecInt::kIndiePad, .stat = Cts::kIndiePAD},
+    {.key = ItemSpecInt::kIndieMad, .stat = Cts::kIndieMAD},
+    {.key = ItemSpecInt::kIndiePdd, .stat = Cts::kIndiePDD},
+    {.key = ItemSpecInt::kIndieMdd, .stat = Cts::kIndieMDD},
+    {.key = ItemSpecInt::kIndieMhp, .stat = Cts::kIndieMHP},
+    {.key = ItemSpecInt::kIndieMhpR, .stat = Cts::kIndieMHPR},
+    {.key = ItemSpecInt::kIndieMmp, .stat = Cts::kIndieMMP},
+    {.key = ItemSpecInt::kIndieMmpR, .stat = Cts::kIndieMMPR},
+    {.key = ItemSpecInt::kIndieAcc, .stat = Cts::kIndieACC},
+    {.key = ItemSpecInt::kIndieEva, .stat = Cts::kIndieEVA},
+    {.key = ItemSpecInt::kIndieJump, .stat = Cts::kIndieJump},
+    {.key = ItemSpecInt::kIndieSpeed, .stat = Cts::kIndieSpeed},
+    {.key = ItemSpecInt::kIndieAllStat, .stat = Cts::kIndieAllStat},
+    {.key = ItemSpecInt::kIndieExp, .stat = Cts::kIndieEXP},
+    {.key = ItemSpecInt::kIndieBooster, .stat = Cts::kIndieBooster},
+    {.key = ItemSpecInt::kIndieStr, .stat = Cts::kIndieSTR},
+    {.key = ItemSpecInt::kIndieDex, .stat = Cts::kIndieDEX},
+    {.key = ItemSpecInt::kIndieInt, .stat = Cts::kIndieINT},
+    {.key = ItemSpecInt::kIndieLuk, .stat = Cts::kIndieLUK},
+    {.key = ItemSpecInt::kIndieDamR, .stat = Cts::kIndieDamR},
+    {.key = ItemSpecInt::kIndieScriptBuff, .stat = Cts::kIndieScriptBuff},
+    {.key = ItemSpecInt::kIndieBdr, .stat = Cts::kIndieBDR},
+    {.key = ItemSpecInt::kIndieStatR, .stat = Cts::kIndieStatR},
+    {.key = ItemSpecInt::kIndieIgnoreMobpdpR, .stat = Cts::kIndieIgnoreMobpdpR},
+    // sub_14CF8F0 0x14D0A7A copies 45 n to the all-skill bonus +2142
+    {.key = ItemSpecInt::kIndieAllSkill, .stat = Cts::kUnknown45},
+    // CUser::OnTemporaryStatChanged draws n as the Morph.wz id
+    {.key = ItemSpecInt::kMorph, .stat = Cts::kMorph},
+    // MDamageForPvM 0xD35B92 reads member 0x1704 (162) as the size percent
+    {.key = ItemSpecInt::kInflation, .stat = Cts::kUnknown162},
+    // Item-only CTS of that name. The client only shows the rate stats
+    {.key = ItemSpecInt::kMesoupbyitem,
+     .stat = Cts::kMesoUpByItem,
+     .value = ItemBuffValue::kProb},
+    {.key = ItemSpecInt::kItemupbyitem,
+     .stat = Cts::kItemUpByItem,
+     .value = ItemBuffValue::kProb},
+    {.key = ItemSpecInt::kExpBuff, .stat = Cts::kExpBuffRate},
+    {.key = ItemSpecInt::kPlusExpRate, .stat = Cts::kPlusExpRate},
+    {.key = ItemSpecInt::kDropRate, .stat = Cts::kDropRate},
+    {.key = ItemSpecInt::kDropRIncrease, .stat = Cts::kDropRIncrease},
+    {.key = ItemSpecInt::kEventRate, .stat = Cts::kEventRate},
+    // PDamageForPvM / MDamageForPvM add ItemCritical n to the crit rate
+    {.key = ItemSpecInt::kCriticalProb, .stat = Cts::kItemCritical},
+    // CheckPDamageMiss 0xD11130 reads ItemEvade
+    {.key = ItemSpecInt::kEvadeProb, .stat = Cts::kItemEvade},
+    // Both PvM functions multiply the damage by DojangBerserk n / 100
+    {.key = ItemSpecInt::kBerserk, .stat = Cts::kDojangBerserk},
+    // Item-only CTS of that name
+    {.key = ItemSpecInt::kAsrR, .stat = Cts::kAsrRByItem},
+    {.key = ItemSpecInt::kItemInvincible, .stat = Cts::kItemInvincible},
+    {.key = ItemSpecInt::kGhost, .stat = Cts::kGhost},
+    {.key = ItemSpecInt::kBarrier, .stat = Cts::kBarrier},
+    {.key = ItemSpecInt::kRespectPimmune, .stat = Cts::kRespectPImmune},
+    {.key = ItemSpecInt::kRespectMimmune, .stat = Cts::kRespectMImmune},
+    {.key = ItemSpecInt::kDojangshield, .stat = Cts::kDojangShield},
+    {.key = ItemSpecInt::kRepeatEffect, .stat = Cts::kRepeatEffect},
+    {.key = ItemSpecInt::kDojangLuckyBonus, .stat = Cts::kDojangLuckyBonus},
+    {.key = ItemSpecInt::kIncEffectHpPotion, .stat = Cts::kIncEffectHPPotion},
+    {.key = ItemSpecInt::kIncEffectMpPotion, .stat = Cts::kIncEffectMPPotion},
+    {.key = ItemSpecInt::kDebuffTolerance, .stat = Cts::kDebuffTolerance},
+    {.key = ItemSpecInt::kThaw, .stat = Cts::kThaw},
+});
+
+#define LONEMS_ITEM_USE_KEY_NAME(name, accessor, key) std::string_view(key),
+constexpr std::array kSpecIntNames{
+    LONEMS_ITEM_SPEC_INTS(LONEMS_ITEM_USE_KEY_NAME)};
+constexpr std::array kSpecStringNames{
+    LONEMS_ITEM_SPEC_STRINGS(LONEMS_ITEM_USE_KEY_NAME)};
+#undef LONEMS_ITEM_USE_KEY_NAME
+
+std::string_view SpecIntName(const ItemSpecInt key) {
+  return kSpecIntNames[static_cast<size_t>(key)];
+}
+
+std::string_view SpecStringName(const wz::ItemSpecString key) {
+  return kSpecStringNames[static_cast<size_t>(key)];
+}
+
+const ItemBuffKey* FindItemBuffKey(const ItemSpecInt key) {
+  const auto* const found =
+      std::ranges::find(kItemBuffKeys, key, &ItemBuffKey::key);
+  return found != kItemBuffKeys.end() ? &*found : nullptr;
+}
+
+// spec/con type: 0 is a field range (sMap, eMap)
+constexpr int32_t kItemConditionFieldRange = 0;
 
 uint8_t CureBit(const StatChangeCure cure) {
   return static_cast<uint8_t>(cure);
@@ -20,56 +160,163 @@ int32_t Percent(const int32_t max, const int32_t rate) {
       std::clamp<int64_t>(int64_t{max} * rate / kPercent, 0, max));
 }
 
-}  // namespace
+void AddBuffStat(StatChangeEffect& effect, const Cts stat, const int32_t value,
+                 auto& on_unmapped) {
+  ItemBuffEffect& buff = effect.buff;
+  if (buff.count == buff.stats.size()) {
+    on_unmapped(std::string_view("too many stats"));
+    return;
+  }
+  buff.stats[buff.count++] = {.stat = stat, .value = value};
+}
 
-StatChangeEffect GetStatChangeEffect(const wz::ItemTemplate& item) {
+// The spec children that are not single values (con, morphRandom, ...)
+void ReadSpecNodes(const wz::ItemTemplate& item, StatChangeEffect& effect,
+                   auto& on_unmapped) {
+  for (const wz::WzProperty child : item.spec()) {
+    if (child.type() != wz::WzNodeType::kDirectory) {
+      continue;
+    }
+    if (child.name() != "con") {
+      on_unmapped(child.name());
+      continue;
+    }
+    ItemBuffEffect& buff = effect.buff;
+    for (const wz::WzProperty condition : child) {
+      if (condition.GetInt("type", -1) != kItemConditionFieldRange ||
+          buff.field_range_count == buff.field_ranges.size()) {
+        on_unmapped(std::string_view("con"));
+        continue;
+      }
+      const int32_t first = condition.GetInt("sMap", 0);
+      buff.field_ranges[buff.field_range_count++] = {
+          .first = first, .last = condition.GetInt("eMap", first)};
+    }
+  }
+}
+
+StatChangeEffect ReadStatChangeEffect(const wz::ItemTemplate& item,
+                                      auto&& on_unmapped) {
   StatChangeEffect effect;
+  const int32_t prob = item.spec_prob();
   for (const auto& [field, value] : item.spec_ints().all()) {
+    if (const ItemBuffKey* key = FindItemBuffKey(field); key != nullptr) {
+      if (value == 0) {
+        continue;
+      }
+      if (key->value == ItemBuffValue::kProb && prob <= 0) {
+        on_unmapped(SpecIntName(field));
+        continue;
+      }
+      AddBuffStat(effect, key->stat,
+                  key->value == ItemBuffValue::kProb ? prob : value,
+                  on_unmapped);
+      continue;
+    }
     switch (field) {
-      case wz::ItemSpecInt::kHp:
+      case ItemSpecInt::kHp:
         effect.hp = std::max(value, 0);
         break;
-      case wz::ItemSpecInt::kMp:
+      case ItemSpecInt::kMp:
         effect.mp = std::max(value, 0);
         break;
-      case wz::ItemSpecInt::kHpR:
+      case ItemSpecInt::kHpR:
         effect.hp_rate = std::max(value, 0);
         break;
-      case wz::ItemSpecInt::kMpR:
+      case ItemSpecInt::kMpR:
         effect.mp_rate = std::max(value, 0);
         break;
-      case wz::ItemSpecInt::kPoison:
+      case ItemSpecInt::kPoison:
         effect.cures |= value != 0 ? CureBit(StatChangeCure::kPoison) : 0;
         break;
-      case wz::ItemSpecInt::kDarkness:
+      case ItemSpecInt::kDarkness:
         effect.cures |= value != 0 ? CureBit(StatChangeCure::kDarkness) : 0;
         break;
-      case wz::ItemSpecInt::kWeakness:
+      case ItemSpecInt::kWeakness:
         effect.cures |= value != 0 ? CureBit(StatChangeCure::kWeakness) : 0;
         break;
-      case wz::ItemSpecInt::kCurse:
+      case ItemSpecInt::kCurse:
         effect.cures |= value != 0 ? CureBit(StatChangeCure::kCurse) : 0;
         break;
-      case wz::ItemSpecInt::kSeal:
+      case ItemSpecInt::kSeal:
         effect.cures |= value != 0 ? CureBit(StatChangeCure::kSeal) : 0;
         break;
-      case wz::ItemSpecInt::kTime:
-        effect.buff = effect.buff || value > 0;
+      case ItemSpecInt::kTime:
+        effect.buff.duration_ms = std::max(value, 0);
         break;
-      case wz::ItemSpecInt::kAccountSharable:
-      case wz::ItemSpecInt::kTradeBlock:
-      case wz::ItemSpecInt::kNotSale:
-      case wz::ItemSpecInt::kTimeLimited:
-      case wz::ItemSpecInt::kNoTimeLimit:
-      case wz::ItemSpecInt::kConsumeOnPickup:
-      case wz::ItemSpecInt::kNotPickupByPet:
-      case wz::ItemSpecInt::kOnlyPickup:
+      case ItemSpecInt::kProb:
+      case ItemSpecInt::kAccountSharable:
+      case ItemSpecInt::kTradeBlock:
+      case ItemSpecInt::kNotSale:
+      case ItemSpecInt::kTimeLimited:
+      case ItemSpecInt::kNoTimeLimit:
+      case ItemSpecInt::kConsumeOnPickup:
+      case ItemSpecInt::kNotPickupByPet:
+      case ItemSpecInt::kOnlyPickup:
+      case ItemSpecInt::kGrade:
+      case ItemSpecInt::kItemCode:
+      case ItemSpecInt::kItemRange:
+      case ItemSpecInt::kRechargeDrop:
+      case ItemSpecInt::kRechargeDropTime:
         break;
       default:
-        effect.unsupported = effect.unsupported || value != 0;
+        if (value != 0) {
+          on_unmapped(SpecIntName(field));
+        }
         break;
     }
   }
+  for (const auto& [field, value] : item.spec_strings().all()) {
+    switch (field) {
+      case wz::ItemSpecString::kIndieStance:
+        if (const std::optional<int32_t> stance = util::ParseInt32(value);
+            stance.has_value()) {
+          AddBuffStat(effect, Cts::kIndieStance, *stance, on_unmapped);
+        } else {
+          on_unmapped(SpecStringName(field));
+        }
+        break;
+      case wz::ItemSpecString::kDefenseAtt:
+      case wz::ItemSpecString::kDefenseState:
+      case wz::ItemSpecString::kScreenMsg:
+        on_unmapped(SpecStringName(field));
+        break;
+      default:
+        break;
+    }
+  }
+  ReadSpecNodes(item, effect, on_unmapped);
+  if (effect.buff.duration_ms == 0 && !effect.buff.empty()) {
+    on_unmapped(std::string_view("time"));
+  }
+  return effect;
+}
+
+}  // namespace
+
+bool ItemBuffEffect::AllowsField(const int32_t field_id) const {
+  if (field_range_count == 0) {
+    return true;
+  }
+  return std::ranges::any_of(std::span(field_ranges).first(field_range_count),
+                             [&](const ItemFieldRange& range) {
+                               return field_id >= range.first &&
+                                      field_id <= range.last;
+                             });
+}
+
+StatChangeEffect GetStatChangeEffect(const wz::ItemTemplate& item) {
+  bool unsupported = false;
+  std::string_view unsupported_key;
+  StatChangeEffect effect =
+      ReadStatChangeEffect(item, [&](const std::string_view key) {
+        if (!unsupported) {
+          unsupported_key = key;
+        }
+        unsupported = true;
+      });
+  effect.unsupported = unsupported;
+  effect.unsupported_key = unsupported_key;
   return effect;
 }
 
@@ -81,6 +328,41 @@ StatChangeHeal ResolveHeal(const StatChangeEffect& effect, const int32_t max_hp,
       .mp = static_cast<int32_t>(std::min<int64_t>(
           int64_t{effect.mp} + Percent(max_mp, effect.mp_rate), max_mp)),
   };
+}
+
+void LogItemBuffCoverage(const wz::ItemInfo& items) {
+  size_t timed = 0;
+  size_t mapped = 0;
+  std::vector<std::pair<std::string_view, size_t>> unmapped;
+  for (const wz::ItemTemplate& item : items.items()) {
+    if (!IsStateChangeItem(item.item_id()) || item.spec_time() <= 0) {
+      continue;
+    }
+    ++timed;
+    bool complete = true;
+    std::ignore = ReadStatChangeEffect(item, [&](const std::string_view key) {
+      complete = false;
+      const auto found = std::ranges::find(
+          unmapped, key, &std::pair<std::string_view, size_t>::first);
+      if (found != unmapped.end()) {
+        ++found->second;
+      } else {
+        unmapped.emplace_back(key, 1);
+      }
+    });
+    mapped += complete ? 1 : 0;
+  }
+  std::ranges::sort(unmapped, [](const auto& left, const auto& right) {
+    return left.second > right.second;
+  });
+  std::string keys;
+  for (const auto& [key, count] : unmapped) {
+    keys += std::format("{}{} {}", keys.empty() ? "" : ", ", key, count);
+  }
+  util::LogInfo(
+      "[Item] Buff coverage: {} of {} timed CP 160 items fully mapped. "
+      "Unmapped keys: {}",
+      mapped, timed, keys.empty() ? "none" : keys);
 }
 
 }  // namespace lonems::game::item

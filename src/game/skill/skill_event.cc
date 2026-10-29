@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <format>
+#include <iterator>
 #include <limits>
 #include <span>
 #include <string>
@@ -146,6 +147,156 @@ void SkillValues::Clear(const int32_t skill_id) {
       return;
     }
   }
+}
+
+int32_t GetDragonFury(const SkillValues& values) {
+  return static_cast<int32_t>(
+      values.Get(SkillIdValue(kDragonFurySkill), kDragonFuryValue));
+}
+
+ClientCalcDamageValues::Values ClientCalcDamageValues::Read(
+    const SkillValues& values, const int32_t skill_id) {
+  Values set{};
+  for (size_t index = 0; index < set.size(); ++index) {
+    set[index] = values.Get(skill_id, index);
+  }
+  return set;
+}
+
+void ClientCalcDamageValues::Write(SkillValues& values, const int32_t skill_id,
+                                   const Values& set) {
+  if (std::ranges::all_of(set,
+                          [](const int64_t value) { return value == 0; })) {
+    values.Clear(skill_id);
+    return;
+  }
+  for (size_t index = 0; index < set.size(); ++index) {
+    if (!values.Set(skill_id, index, set[index])) {
+      util::LogWarn("[Skill] no room for the client values of skill {}",
+                    skill_id);
+      return;
+    }
+  }
+}
+
+void ClientCalcDamageValues::PushPending(const PendingValues& pending) {
+  if (count_ == pending_.size()) {
+    util::LogWarn(
+        "[Skill] {} CP 255 acknowledgements pending, the oldest (skill {}) "
+        "counts as applied",
+        count_, At(0).skill_id);
+    if (!At(0).marker && !At(0).proven) {
+      Write(applied_, At(0).skill_id, At(0).values);
+    }
+    PopFront();
+  }
+  At(count_) = pending;
+  ++count_;
+}
+
+void ClientCalcDamageValues::PopFront() {
+  At(0) = {};
+  head_ = (head_ + 1) % pending_.size();
+  --count_;
+}
+
+void ClientCalcDamageValues::Push(const int32_t skill_id,
+                                  const Values& values) {
+  PushPending({.skill_id = skill_id, .values = values});
+}
+
+void ClientCalcDamageValues::ApplyAtSetField(const int32_t skill_id,
+                                             const Values& values,
+                                             const bool changed) {
+  Write(applied_, skill_id, values);
+  if (changed) {
+    PushPending({.skill_id = skill_id, .marker = true});
+  }
+}
+
+void ClientCalcDamageValues::ClearPending() {
+  for (size_t index = 0; index < count_; ++index) {
+    const PendingValues& pending = At(index);
+    if (!pending.marker && !pending.proven) {
+      Write(applied_, pending.skill_id, pending.values);
+    }
+  }
+  pending_ = {};
+  head_ = 0;
+  count_ = 0;
+  step_count_ = 0;
+}
+
+void ClientCalcDamageValues::Acknowledge() {
+  if (count_ == 0) {
+    return;
+  }
+  const PendingValues front = At(0);
+  PopFront();
+  if (front.marker || front.proven) {
+    return;
+  }
+  const Values previous = Read(applied_, front.skill_id);
+  if (previous == front.values) {
+    return;
+  }
+  Write(applied_, front.skill_id, front.values);
+  const std::span<Step> steps = std::span(steps_).first(step_count_);
+  const auto same = std::ranges::find_if(steps, [&](const Step& step) {
+    return step.pending.skill_id == front.skill_id;
+  });
+  if (same != steps.end()) {
+    same->pending = front;
+    return;
+  }
+  if (step_count_ == steps_.size()) {
+    std::ranges::rotate(steps_, std::next(steps_.begin()));
+    --step_count_;
+  }
+  steps_[step_count_++] = Step{.pending = front, .previous = previous};
+}
+
+void ClientCalcDamageValues::AppliedAt(const size_t depth,
+                                       SkillValues& out) const {
+  out = applied_;
+  for (size_t index = 0; index < depth && index < count_; ++index) {
+    const PendingValues& pending = At(index);
+    if (!pending.marker && !pending.proven) {
+      Write(out, pending.skill_id, pending.values);
+    }
+  }
+}
+
+void ClientCalcDamageValues::Prove(const size_t depth) {
+  for (size_t index = 0; index < depth && index < count_; ++index) {
+    PendingValues& pending = At(index);
+    if (!pending.marker && !pending.proven) {
+      Write(applied_, pending.skill_id, pending.values);
+      pending.proven = true;
+    }
+  }
+  step_count_ = 0;
+}
+
+void ClientCalcDamageValues::BeforeUnprovenSteps(SkillValues& out) const {
+  out = applied_;
+  for (size_t index = step_count_; index > 0; --index) {
+    const Step& step = steps_[index - 1];
+    Write(out, step.pending.skill_id, step.previous);
+  }
+}
+
+void ClientCalcDamageValues::StepBack() {
+  BeforeUnprovenSteps(applied_);
+  for (size_t index = step_count_; index > 0; --index) {
+    if (count_ == pending_.size()) {
+      break;
+    }
+    head_ = (head_ + pending_.size() - 1) % pending_.size();
+    ++count_;
+    At(0) = steps_[index - 1].pending;
+  }
+  step_count_ = 0;
 }
 
 void SkillEventSubscriptions::Rebuild(const character::CharacterData& character,
@@ -298,6 +449,16 @@ PassiveSkillGate FindPassiveSkillGate(const int32_t skill_id) {
                                               &PassiveSkillGateEntry::skill_id);
   return found != gates.end() && found->skill_id == skill_id ? found->gate
                                                              : nullptr;
+}
+
+bool HasSkillEvent(const int32_t skill_id, const SkillEvent event) {
+  const std::vector<SkillEventEntry>& hooks = SkillEventHooks();
+  const auto found = std::ranges::lower_bound(
+      hooks, std::pair(event, skill_id), {}, [](const SkillEventEntry& entry) {
+        return std::pair(entry.event, entry.skill_id);
+      });
+  return found != hooks.end() && found->event == event &&
+         found->skill_id == skill_id;
 }
 
 int32_t SkillEventHookSkill(const uint16_t hook) {

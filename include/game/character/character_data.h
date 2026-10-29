@@ -286,6 +286,8 @@ class CharacterData {
   // The character's own record, then one the account gives
   [[nodiscard]] const SkillRecord* GetSkillRecord(int32_t skill_id) const;
   void SetSkillRecord(const SkillRecord& record);
+  // False when the character has no own record of the skill
+  bool RemoveSkillRecord(int32_t skill_id);
   [[nodiscard]] const SkillLevelBonus& skill_level_bonus() const {
     return skill_level_bonus_;
   }

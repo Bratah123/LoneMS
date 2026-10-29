@@ -410,6 +410,14 @@ class SkillEntry {
   [[nodiscard]] std::span<const int32_t> target_mobs() const {
     return target_mobs_;
   }
+  // setItemReason (SKILLENTRY +132) and setItemPartsCount (+136): the set
+  // and parts CWvsContext::IsDisabledSetItemSkill 0x16DBB80 asks for
+  [[nodiscard]] int32_t set_item_reason() const { return set_item_reason_; }
+  [[nodiscard]] int32_t set_item_parts_count() const {
+    return set_item_parts_count_;
+  }
+  // petPassive (LoadSkill 0xCD3F1B): is_set_item_passive_skill_id 0xC78590
+  [[nodiscard]] bool pet_passive() const { return pet_passive_; }
   [[nodiscard]] bool Has(SkillField field) const {
     return slots_[static_cast<size_t>(field)] != kNoSkillFieldSlot;
   }
@@ -438,7 +446,10 @@ class SkillEntry {
   int32_t fix_level_ = 0;
   int32_t psd_ = 0;
   int32_t mob_code_ = 0;
+  int32_t set_item_reason_ = 0;
+  int32_t set_item_parts_count_ = 0;
   uint16_t growth_level_quest_ = 0;
+  bool pet_passive_ = false;
   bool invisible_ = false;
   bool combat_orders_ = false;
   bool disable_ = false;

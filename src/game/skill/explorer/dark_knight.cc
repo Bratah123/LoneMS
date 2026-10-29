@@ -151,14 +151,11 @@ LONEMS_SKILL_EVENT(SkillId::kDarkKnightFinalPact16, SkillEvent::kStatChanged) {
       values.Get(kpact_id, kReincarnationPddRValue) == next.pdd_r) {
     return;
   }
-  if (next.damage == 0 && next.pdd_r == 0) {
-    user.ClearSkillValues(kpact_id);
-  } else {
-    std::ignore =
-        user.SetSkillValue(kpact_id, kReincarnationDamageValue, next.damage);
-    std::ignore =
-        user.SetSkillValue(kpact_id, kReincarnationPddRValue, next.pdd_r);
-  }
+  // One CP 255 from the client covers both values
+  std::array<int64_t, kSkillValueCount> pact{};
+  pact[kReincarnationDamageValue] = next.damage;
+  pact[kReincarnationPddRValue] = next.pdd_r;
+  std::ignore = user.SetClientCalcDamageValues(kpact_id, pact);
   user.RecalcStats(stat::StatLayer::kPassiveSkill);
 }
 

@@ -388,18 +388,10 @@ enum class CalcDamageSupport : uint8_t {
   kOutOfStep,
   // A distance skill whose packet lacks the user position
   kAttackDistance,
-  // An equipped item with an Additional or STAT_INC block
+  // A worn item with an elemBoost block, whose element lookup is not traced
   kItemAddition,
-  // A Night Walker clone attack, whose pCalcDamageInfo the server lacks
-  kCloneSkill,
-  // A mob with a Mob.wz damageModification rule
-  kJobFixedDamage,
-  // A worn set with an OptionToMob bonus, BasicStat +204
-  kSetItemMobDamage,
-  // An Evan, whose CWvsContext nDragonFury writer is not traced
+  // An Evan with 22160000 and no hook keeping its CWvsContext nDragonFury
   kDragonFury,
-  // A Phantom using a stolen skill
-  kStolenSkill,
   // A magic skill reading the Speed status ice count MobStat +168
   kIceCount,
 };
@@ -448,14 +440,10 @@ enum class CalcDamageSupport : uint8_t {
 void PDamageForPvM(const CalcDamageRandoms& randoms, const CalcDamageUser& user,
                    const CalcDamageSkill& skill, const CalcDamageMob& mob,
                    const CalcDamageAttack& attack, CalcDamageLines& out);
-// One CharacterData Additional aSkill entry (+3367)
-struct AdditionalSkill {
-  int32_t skill_id = 0;
-  int32_t level = 0;
-};
+using stat::AdditionalSkill;
+using stat::kAdditionalTableSize;
 
 // CharacterData +3367 .. +3455, the Additional block MDamageForPvM reads
-inline constexpr size_t kAdditionalTableSize = 9;
 struct CalcDamageAdditional {
   std::span<const AdditionalSkill> skills;
   // aMobCategoryDamage, indexed by CMobTemplate +4384
@@ -628,6 +616,11 @@ class CharacterDataSkillSource final : public CalcDamageSkillSource {
 [[nodiscard]] CalcDamageMob MakeCalcDamageMob(const wz::MobTemplate& mob,
                                               int64_t max_hp,
                                               bool has_temporary_stat);
+// CMobTemplate +4384 as CMobTemplate::RegisterMob 0xB07AA1 sets it
+[[nodiscard]] int32_t GetMobCategory(const wz::MobTemplate& mob);
+// The Additional block of the attacker's worn items
+[[nodiscard]] CalcDamageAdditional MakeCalcDamageAdditional(
+    const stat::AdditionalItemEffect& additional);
 // True for any set temporary stat the plain path does not read
 [[nodiscard]] bool HasUnsupportedTemporaryStat(
     const stat::TemporaryStats& temporary_stats);
@@ -643,6 +636,8 @@ struct MaxDamageArgs {
   int32_t item_damage_r = 0;
   int32_t field_id = 0;
   int32_t field_type = 0;
+  // CWvsContext nDragonFury, the value the client applied
+  int32_t dragon_fury = 0;
 };
 // The stat window's damage line
 struct DamageRange {
@@ -652,7 +647,7 @@ struct DamageRange {
 [[nodiscard]] MaxDamageArgs MakeMaxDamageArgs(
     const character::CharacterData& character,
     const stat::PassiveSkillData& psd, const stat::SecondaryStat& secondary,
-    int32_t field_id, int32_t field_type);
+    int32_t field_id, int32_t field_type, int32_t dragon_fury);
 // CalcDamage::GetMaxDamage 0xD2CA30 outside PvP
 [[nodiscard]] DamageRange GetMaxDamage(
     const character::CharacterData& character, const stat::BasicStat& basic,

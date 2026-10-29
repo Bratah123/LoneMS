@@ -42,6 +42,8 @@ enum class SkillLevelSource : uint8_t {
   kFixLevel,
   kQuestRecord,
   kEquippedItem,
+  // GetSkillLevelBySteal 0xCDA350, a Phantom's stolen skill
+  kSteal,
   // A step the server cannot evaluate yet, never trusted for a refusal
   kUnported,
 };
@@ -79,6 +81,15 @@ struct RequestSkillLevel {
 [[nodiscard]] RequestSkillLevel ResolveRequestSkillLevel(
     const character::CharacterData& character, int32_t skill_id, int32_t sent,
     int64_t now_millis);
+
+// is_useable_notstealable_skill 0x6E7F80
+[[nodiscard]] bool IsUseableNotStealableSkill(int32_t skill_id);
+// is_useable_stealedskill 0x6E81D0
+[[nodiscard]] bool IsUseableStealedSkill(int32_t skill_id);
+// CharacterData::GetStealSkillBySkill 0x6E8230: the Impeccable Memory skill
+// holding the skill, 0 for none
+[[nodiscard]] int32_t GetStealSkillBySkill(
+    const character::CharacterData& character, int32_t skill_id);
 
 // CSkillInfo::GetPureSkillLevel 0xCD6180, the record with no bonus
 [[nodiscard]] int32_t GetPureSkillLevel(
@@ -144,9 +155,13 @@ enum class SetSonOfLinkedSkillResult : uint32_t {
     std::span<const db::AccountCharacter> account_characters,
     std::span<const db::LinkedSkill> links);
 
-// sub_14CF8F0 0x14CF8F0 and sub_1497790 0x1497790, gated on the old bonus
+// sub_14CF8F0: incAllskill of the real parts' lines, souls and nebulites
+[[nodiscard]] int32_t GetRealEquipAllSkillBonus(
+    const stat::EquippedItems& real_equip);
+
+// sub_14CF8F0 and sub_1497790 on the last ValidateStat's gear and sets
 void BuildSkillLevelBonus(const character::CharacterData& character,
-                          const stat::EquippedItems& real_equip,
+                          int32_t real_equip_all_skill,
                           const stat::EquippedSetItems& sets,
                           const stat::TemporaryStats& temporary,
                           character::SkillLevelBonus& out);

@@ -262,16 +262,15 @@ class MobBehaviorContext {
   [[nodiscard]] bool in_instance() const;
   [[nodiscard]] size_t user_count() const;
   // Character ids in a rect relative to this mob, mirrored by its facing
-  size_t UsersInRect(const MobRect& relative,
-                     std::span<uint32_t> out) const;
+  [[nodiscard]] size_t UsersInRect(const MobRect& relative,
+                                   std::span<uint32_t> out) const;
   [[nodiscard]] std::optional<uint32_t> NearestUser() const;
   [[nodiscard]] std::optional<uint32_t> RandomUser() const;
   [[nodiscard]] size_t CountMobs(int32_t template_id) const;
   [[nodiscard]] size_t CountMobs(std::span<const int32_t> template_ids) const;
-  size_t FindMobs(int32_t template_id, std::span<uint32_t> out) const;
+  [[nodiscard]] size_t FindMobs(int32_t template_id,
+                                std::span<uint32_t> out) const;
   [[nodiscard]] std::optional<MobView> GetMob(uint32_t object_id) const;
-  // The live summons of this mob's slot. Summons are not built yet
-  [[nodiscard]] size_t CountSummoned(uint8_t slot) const;
 
   // A forced pending command on this mob, replacing a live one
   bool CommandSkill(uint8_t slot);
@@ -302,8 +301,9 @@ class MobBehaviorContext {
                              : behavior->PickNextSkill(mob, context, pick);
 }
 
-[[nodiscard]] inline MobSkillEffectMode OnSkillCast(
-    const Mob& mob, MobBehaviorContext& context, const MobSkillCast& cast) {
+[[nodiscard]] inline MobSkillEffectMode OnSkillCast(const Mob& mob,
+                                                    MobBehaviorContext& context,
+                                                    const MobSkillCast& cast) {
   MobBehavior* behavior = mob.behavior();
   return behavior == nullptr ? MobSkillEffectMode::kWz
                              : behavior->OnSkillCast(mob, context, cast);
@@ -354,14 +354,14 @@ void RegisterMobBehavior(int32_t template_id, MobBehaviorFactory factory,
 #define LONEMS_MOB_BEHAVIOR_CONCAT_INNER(a, b) a##b
 #define LONEMS_MOB_BEHAVIOR_CONCAT(a, b) LONEMS_MOB_BEHAVIOR_CONCAT_INNER(a, b)
 
-#define LONEMS_MOB_BEHAVIOR_IMPL(counter, Type, ...)                       \
-  [[maybe_unused]] static const bool LONEMS_MOB_BEHAVIOR_CONCAT(           \
-      kLoneMSMobBehaviorRegistered, counter) = [] {                        \
-    for (const int32_t template_id : {__VA_ARGS__}) {                      \
-      ::lonems::game::mob::RegisterMobBehavior(                            \
+#define LONEMS_MOB_BEHAVIOR_IMPL(counter, Type, ...)                        \
+  [[maybe_unused]] static const bool LONEMS_MOB_BEHAVIOR_CONCAT(            \
+      kLoneMSMobBehaviorRegistered, counter) = [] {                         \
+    for (const int32_t template_id : {__VA_ARGS__}) {                       \
+      ::lonems::game::mob::RegisterMobBehavior(                             \
           template_id, &::lonems::game::mob::MakeMobBehavior<Type>, #Type); \
-    }                                                                      \
-    return true;                                                           \
+    }                                                                       \
+    return true;                                                            \
   }()
 
 #define LONEMS_MOB_BEHAVIOR(Type, ...) \

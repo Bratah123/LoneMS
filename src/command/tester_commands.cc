@@ -72,6 +72,7 @@ LONEMS_COMMAND("stats", kTester, "[name]",
   const game::stat::StatWindow window = game::stat::MakeStatWindow(
       target->character_data(), basic, secondary, psd, target->forced_stat(),
       target->temporary_stats(),
+      game::skill::GetDragonFury(target->client_calc_damage_values().applied()),
       field != nullptr ? &field->field_template() : nullptr);
   context.Reply("{} level {} job {} fame {}", stat.character_name, basic.level,
                 basic.job, basic.pop);
@@ -169,12 +170,14 @@ LONEMS_COMMAND("mobai", kTester, "[object id]",
   }
   const game::mob::MobBehavior* behavior = mob->behavior();
   const auto now = game::mob::MobStatClock::now();
-  const auto seconds_until = [now](const game::mob::MobStatClock::time_point at) {
-    return std::chrono::duration<double>(at - now).count();
-  };
-  context.Reply(ReplyStyle::kTitle, "Mob {} ({}): {}", mob->object_id(),
-                mob->template_id(),
-                behavior == nullptr ? std::string_view("WZ") : behavior->name());
+  const auto seconds_until =
+      [now](const game::mob::MobStatClock::time_point at) {
+        return std::chrono::duration<double>(at - now).count();
+      };
+  context.Reply(
+      ReplyStyle::kTitle, "Mob {} ({}): {}", mob->object_id(),
+      mob->template_id(),
+      behavior == nullptr ? std::string_view("WZ") : behavior->name());
   context.Reply("HP {} / {} ({}%), MP {} / {}, controller {}", mob->hp(),
                 mob->max_hp(), mob->hp_percent(), mob->mp(),
                 mob->mob_template().max_mp(), mob->controller());
@@ -198,17 +201,19 @@ LONEMS_COMMAND("mobai", kTester, "[object id]",
     }
     const bool waking =
         behavior->wake_at() != game::mob::MobStatClock::time_point::max();
-    context.Reply("Thresholds:{} wake {}", thresholds.empty() ? " none" : thresholds,
-                  waking ? std::format("in {:.1f} s", seconds_until(behavior->wake_at()))
-                         : std::string("none"));
+    context.Reply(
+        "Thresholds:{} wake {}", thresholds.empty() ? " none" : thresholds,
+        waking ? std::format("in {:.1f} s", seconds_until(behavior->wake_at()))
+               : std::string("none"));
   }
   const std::span<const wz::MobSkillInfo> skills = mob->mob_template().skills();
   for (size_t index = 0; index < skills.size(); ++index) {
     const std::optional<game::mob::MobSkillSlot> slot =
         game::mob::MakeMobSkillSlot(mob->mob_template(), index);
     if (!slot.has_value()) {
-      context.Reply(ReplyStyle::kNote, "Slot {}: {} level {}, not commanded ({})",
-                    index, skills[index].skill, skills[index].level,
+      context.Reply(ReplyStyle::kNote,
+                    "Slot {}: {} level {}, not commanded ({})", index,
+                    skills[index].skill, skills[index].level,
                     game::mob::MobSkillFamilyName(
                         game::mob::GetMobSkillFamily(skills[index].skill)));
       continue;

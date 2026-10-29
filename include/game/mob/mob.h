@@ -66,6 +66,12 @@ inline constexpr int32_t kForcedBossMobId = 8610009;
 
 // CMobTemplate +272: Mob.wz boss, or the mob RegisterMob forces
 [[nodiscard]] bool IsBossTemplate(const wz::MobTemplate& mob_template);
+// sub_580B70: the first damageModification rule an empty category list or
+// the job's get_job_category matches, nullptr for none
+[[nodiscard]] const wz::MobDamageModification* FindDamageModification(
+    const wz::MobTemplate& mob_template, int32_t job);
+[[nodiscard]] const wz::MobDamageModification* FindDamageModification(
+    std::span<const wz::MobDamageModification> rules, int32_t job);
 // CMob::SetAfterAttack runs only for an after-attack above -1
 inline constexpr int32_t kNoAfterAttack = -1;
 
@@ -208,6 +214,13 @@ class Mob {
   [[nodiscard]] uint16_t ctrl_sn() const { return ctrl_sn_; }
   // Clears the pending skill command, which the new controller never got
   void SetController(uint32_t character_id);
+  // When a CP 642 last moved control, so it moves at most once a second
+  [[nodiscard]] MobStatClock::time_point control_applied_at() const {
+    return control_applied_at_;
+  }
+  void set_control_applied_at(const MobStatClock::time_point at) {
+    control_applied_at_ = at;
+  }
   // Move action bit 0, which CMob::Init sets for a mob facing left
   [[nodiscard]] bool facing_left() const { return (move_action_ & 1) != 0; }
 
@@ -282,6 +295,7 @@ class Mob {
   int32_t unknown_team_1804_ = 0;
   uint32_t controller_ = 0;
   uint16_t ctrl_sn_ = 0;
+  MobStatClock::time_point control_applied_at_;
   bool dead_ = false;
   std::array<DamageLogEntry, constants::kMaxDamageLogEntries> damage_log_{};
   size_t damage_log_size_ = 0;
@@ -293,6 +307,12 @@ class Mob {
 
 // sub_AA7DE0: the zone's rect, offset by the mob, holds the point
 [[nodiscard]] bool IsInMobZone(const Mob& mob, int32_t x, int32_t y);
+
+// sub_AAD0E0: CMob::ApplyControl 0xAB69E0 sends CP 642 only for these mobs
+[[nodiscard]] bool SendsApplyControl(const Mob& mob);
+// CMob::ApplyControl 0xAB69E0 CP 642 priority. Lower is closer
+[[nodiscard]] int32_t GetMobControlPriority(const Mob& mob, int32_t user_x,
+                                            int32_t user_y, bool user_dead);
 
 }  // namespace lonems::game::mob
 

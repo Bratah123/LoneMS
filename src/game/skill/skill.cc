@@ -907,6 +907,7 @@ stat::TemporaryStatEntry MakeSkillTemporaryStat(
       .reason = skill.skill_id(),
       .duration_ms = duration_ms,
       .expire = now + std::chrono::milliseconds(duration_ms),
+      .start = now,
       .extra = stat::GetResetTemporaryStatExtra(temporary_stat)};
 }
 

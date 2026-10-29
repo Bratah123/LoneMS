@@ -290,16 +290,8 @@ std::string_view CalcDamageSupportName(const CalcDamageSupport support) {
       return "attack distance";
     case CalcDamageSupport::kItemAddition:
       return "item addition";
-    case CalcDamageSupport::kCloneSkill:
-      return "clone skill";
-    case CalcDamageSupport::kJobFixedDamage:
-      return "job fixed damage";
-    case CalcDamageSupport::kSetItemMobDamage:
-      return "set item mob damage";
     case CalcDamageSupport::kDragonFury:
       return "dragon fury";
-    case CalcDamageSupport::kStolenSkill:
-      return "stolen skill";
     case CalcDamageSupport::kIceCount:
       return "ice count";
   }
@@ -1201,6 +1193,27 @@ CalcDamageMob MakeCalcDamageMob(const wz::MobTemplate& mob,
   out.has_element_attribute = std::ranges::any_of(
       out.damaged_elem_attr, [](const int32_t value) { return value != 0; });
   return out;
+}
+
+int32_t GetMobCategory(const wz::MobTemplate& mob) {
+  // A boss that gives no party bonus (+780) keeps category 0
+  if (mob::IsBossTemplate(mob) && mob.party_bonus_mob() == 0) {
+    return 0;
+  }
+  return mob.category();
+}
+
+CalcDamageAdditional MakeCalcDamageAdditional(
+    const stat::AdditionalItemEffect& additional) {
+  return CalcDamageAdditional{
+      .skills = additional.skills(),
+      .mob_category_damage = additional.mob_category_damage,
+      .elem_boost = additional.elem_boost,
+      .critical_rate = additional.critical_prob,
+      .critical_min = additional.critical_damage,
+      .boss_rate = additional.boss_prob,
+      .boss_damage = additional.boss_damage,
+  };
 }
 
 namespace {

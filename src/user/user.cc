@@ -95,6 +95,13 @@ using game::character::CharacterStat;
 
 // A GMS AP reset never takes a basic stat below 4
 constexpr int32_t kMinBasicStat = 4;
+// Set skills the worn sets grant at once, and a sync's adds and removes
+constexpr size_t kMaxSetItemSkills = 64;
+constexpr size_t kMaxSetItemSkillChanges = 128;
+// OnChangeSkillRecordResult 0x16FF570 removes a record below level 0
+constexpr int32_t kRemovedSkillRecordLevel = -1;
+// No StringPool 9110 / 9111 chat line for a set skill (0x16FF570 byte 1)
+constexpr bool kShowSetItemSkillChatLog = false;
 // The lowest max HP or MP a character keeps
 constexpr int32_t kMinMaxHpMp = 1;
 // CWvsContext::SendAbilityUpRequest 0x16DA1F0 stats AP can go into
@@ -1040,6 +1047,11 @@ void User::OnSkillUseRequest(const game::skill::SkillUseRequest& request,
     return;
   }
   const int32_t level = resolved.level;
+  // DoActiveSkill_StatChange 0x15473BB never sends a disabled set skill
+  if (game::stat::IsDisabledSetItemSkill(equipped_set_items_, *skill)) {
+    refuse("its set is not worn with enough parts");
+    return;
+  }
   const bool summon_skill = game::summoned::IsSummonedSkill(request.skill_id);
   if (summon_skill) {
     if (const std::optional<std::string_view> reason =
@@ -1168,6 +1180,62 @@ void User::ClearSkillValues(const int32_t skill_id) {
   if (character_data_ != nullptr) {
     skill_events_.Rebuild(*character_data_, temporary_stats_, skill_values_);
   }
+}
+
+bool User::SetClientCalcDamageValue(const int32_t skill_id, const size_t index,
+                                    const int64_t value) {
+  if (index >= game::skill::kSkillValueCount) {
+    return false;
+  }
+  std::array<int64_t, game::skill::kSkillValueCount> values{};
+  for (size_t slot = 0; slot < values.size(); ++slot) {
+    values[slot] = skill_values_.Get(skill_id, slot);
+  }
+  values[index] = value;
+  return SetClientCalcDamageValues(skill_id, values);
+}
+
+bool User::SetClientCalcDamageValues(const int32_t skill_id,
+                                     const std::span<const int64_t> values) {
+  game::skill::ClientCalcDamageValues::Values set{};
+  std::copy_n(values.begin(), std::min(values.size(), set.size()), set.begin());
+  game::skill::ClientCalcDamageValues::Values latest{};
+  for (size_t slot = 0; slot < latest.size(); ++slot) {
+    latest[slot] = skill_values_.Get(skill_id, slot);
+  }
+  const bool changed = set != latest;
+  if (changed) {
+    if (std::ranges::all_of(set,
+                            [](const int64_t value) { return value == 0; })) {
+      ClearSkillValues(skill_id);
+    } else {
+      for (size_t slot = 0; slot < set.size(); ++slot) {
+        if (!SetSkillValue(skill_id, slot, set[slot])) {
+          return false;
+        }
+      }
+    }
+  }
+  if (in_set_field_stat_events_) {
+    client_calc_damage_values_.ApplyAtSetField(skill_id, set, changed);
+  } else if (changed) {
+    client_calc_damage_values_.Push(skill_id, set);
+  }
+  return true;
+}
+
+void User::OnCalcDamageStatSetRequest() {
+  client_calc_damage_values_.Acknowledge();
+}
+
+void User::RunSetFieldStatEvents() {
+  client_calc_damage_values_.ClearPending();
+  in_set_field_stat_events_ = true;
+  game::skill::SkillEventData data;
+  data.stat_changed.set_field = true;
+  game::skill::RunSkillEvents(*this, game::skill::SkillEvent::kStatChanged,
+                              data);
+  in_set_field_stat_events_ = false;
 }
 
 void User::RunStatChangedEvents(const uint64_t flags) {
@@ -1500,14 +1568,10 @@ void User::RecalcStats(const game::stat::StatLayer from) {
   }
   const game::character::CharacterData& character = *character_data_;
   const int64_t now = util::NowUnixMillis();
-  const game::stat::EquippedItems equipped =
-      game::stat::GetRealEquip(character, now);
-  const game::stat::EquippedSetItems sets =
-      game::stat::CheckEquippedSetItem(equipped);
   if (from == game::stat::StatLayer::kPassiveSkill) {
-    // UpdatePassiveSkillData 0x152C360 rebuilds the skill level bonus first
-    game::skill::BuildSkillLevelBonus(character, equipped, sets,
-                                      temporary_stats_,
+    // UpdatePassiveSkillData 0x152C360 reads the last ValidateStat's gear
+    game::skill::BuildSkillLevelBonus(character, real_equip_all_skill_bonus_,
+                                      equipped_set_items_, temporary_stats_,
                                       skill_level_bonus_scratch_);
     std::swap(character_data_->mutable_skill_level_bonus(),
               skill_level_bonus_scratch_);
@@ -1516,16 +1580,116 @@ void User::RecalcStats(const game::stat::StatLayer from) {
                                 .farm_potential_time = farm_potential_time_,
                                 .skill_values = &skill_values_});
   }
+  // ValidateStat 0x16A2CF0: the Additional block, the real equip, the sets
+  additional_item_effect_ =
+      game::stat::ValidateAdditionalItemEffect(character, now);
   const game::stat::ItemOptionContext options = MakeItemOptionContext(now);
+  const game::stat::EquippedItems equipped = game::stat::GetRealEquip(
+      game::stat::RealEquipInput{.character = character,
+                                 .temporary = &temporary_stats_,
+                                 .psd = &passive_skill_data_,
+                                 .additional = &additional_item_effect_,
+                                 .options = options});
+  equipped_set_items_ = game::stat::CheckEquippedSetItem(character, equipped);
+  real_equip_all_skill_bonus_ =
+      game::skill::GetRealEquipAllSkillBonus(equipped);
   if (from <= game::stat::StatLayer::kBasic) {
     // ValidateStat 0x16A2CF0 hands BasicStat the SecondaryStat of the last pass
-    basic_stat_.SetFrom(character, equipped, sets, forced_stat_,
+    basic_stat_.SetFrom(character, equipped, equipped_set_items_, forced_stat_,
                         temporary_stats_, passive_skill_data_, secondary_stat_,
                         options);
   }
-  secondary_stat_.SetFrom(character, basic_stat_, equipped, sets, forced_stat_,
-                          options);
+  secondary_stat_.SetFrom(character, basic_stat_, equipped, equipped_set_items_,
+                          forced_stat_, options);
   skill_events_.Rebuild(character, temporary_stats_, skill_values_);
+  SyncSetItemSkills();
+}
+
+void User::SyncSetItemSkills() {
+  if (syncing_set_item_skills_ || character_data_ == nullptr) {
+    return;
+  }
+  using game::character::SkillRecord;
+  std::array<SkillRecord, kMaxSetItemSkills> desired{};
+  size_t desired_count = 0;
+  game::stat::ForEachActiveSetEffect(
+      equipped_set_items_, [&](const game::stat::EquippedSetItem& set,
+                               const wz::SetItemEffect& effect) {
+        for (const wz::SetItemActiveSkill& skill : effect.active_skills) {
+          const std::span<SkillRecord> wanted =
+              std::span(desired).first(desired_count);
+          if (const auto found =
+                  std::ranges::find(wanted, skill.id, &SkillRecord::skill_id);
+              found != wanted.end()) {
+            found->level = std::max(found->level, skill.level);
+            continue;
+          }
+          if (desired_count == desired.size()) {
+            util::LogError("[User] {} set {} skill {} dropped: too many",
+                           character_id_, set.info->set_item_id, skill.id);
+            continue;
+          }
+          desired[desired_count++] = SkillRecord{.skill_id = skill.id,
+                                                 .level = skill.level,
+                                                 .master_level = 0,
+                                                 .date_expire = 0};
+        }
+      });
+  const std::span<const SkillRecord> wanted =
+      std::span(desired).first(desired_count);
+  const std::span<const int32_t> set_skill_ids =
+      wz::ItemInfo::Get().set_item_active_skill_ids();
+  std::array<SkillRecord, kMaxSetItemSkillChanges> changes{};
+  size_t change_count = 0;
+  const auto add_change = [&](const SkillRecord& change) {
+    if (change_count == changes.size()) {
+      util::LogError("[User] {} set skill {} change dropped: too many",
+                     character_id_, change.skill_id);
+      return;
+    }
+    changes[change_count++] = change;
+  };
+  const std::span<const SkillRecord> records = character_data_->skill_records();
+  for (const SkillRecord& record : records) {
+    if (std::ranges::binary_search(set_skill_ids, record.skill_id) &&
+        !std::ranges::contains(wanted, record.skill_id,
+                               &SkillRecord::skill_id)) {
+      add_change(SkillRecord{.skill_id = record.skill_id,
+                             .level = kRemovedSkillRecordLevel,
+                             .master_level = 0,
+                             .date_expire = 0});
+    }
+  }
+  for (const SkillRecord& skill : wanted) {
+    const auto found = std::ranges::lower_bound(records, skill.skill_id, {},
+                                                &SkillRecord::skill_id);
+    if (found == records.end() || found->skill_id != skill.skill_id ||
+        found->level != skill.level || found->master_level != 0 ||
+        found->date_expire != 0) {
+      add_change(skill);
+    }
+  }
+  if (change_count == 0) {
+    return;
+  }
+  const std::span<const SkillRecord> applied =
+      std::span(changes).first(change_count);
+  for (const SkillRecord& change : applied) {
+    if (change.level == kRemovedSkillRecordLevel) {
+      character_data_->RemoveSkillRecord(change.skill_id);
+    } else {
+      character_data_->SetSkillRecord(change);
+    }
+  }
+  MarkDirty();
+  if (field_ != nullptr && socket_ != nullptr) {
+    socket_->SendPacket(net::packets::wvs_context::ChangeSkillRecordResult(
+        applied, false, kShowSetItemSkillChatLog));
+  }
+  // OnChangeSkillRecordResult 0x16FF570 rebuilds the passives once more
+  syncing_set_item_skills_ = true;
+  RecalcStats(game::stat::StatLayer::kPassiveSkill);
+  syncing_set_item_skills_ = false;
 }
 
 game::stat::ItemOptionContext User::MakeItemOptionContext(
@@ -1539,6 +1703,8 @@ game::stat::ItemOptionContext User::MakeItemOptionContext(
           temporary_stats_.GetValue(CharacterTemporaryStat::kDispelItemOption),
       .dispel_item_option_by_field = temporary_stats_.GetValue(
           CharacterTemporaryStat::kDispelItemOptionByField),
+      .ride_vehicle_id =
+          temporary_stats_.GetValue(CharacterTemporaryStat::kRideVehicle),
   };
 }
 
@@ -2161,15 +2327,14 @@ void User::ApplyInventoryChange(const game::inventory::InventoryChange& change,
                 (operation.type == InventoryOperationType::kMove &&
                  operation.value < 0));
       });
-  uint64_t clamped = 0;
-  if (equip_changed) {
-    RecalcStats(game::stat::StatLayer::kBasic);
-    clamped = ClampHpMpToMax();
-  }
   socket_->SendPacket(net::packets::wvs_context::InventoryOperation(
       change, *character_data_, excl_request_sent));
-  if (clamped != 0) {
-    SendStatChanged(clamped);
+  // After LP 42, so a set skill's LP 49 follows the gear that grants it
+  if (equip_changed) {
+    RecalcStats(game::stat::StatLayer::kBasic);
+    if (const uint64_t clamped = ClampHpMpToMax(); clamped != 0) {
+      SendStatChanged(clamped);
+    }
   }
 }
 
@@ -2300,6 +2465,16 @@ void User::OnStatChangeItemUseRequest(
     refuse("no effect the server applies");
     return;
   }
+  if (effect.RefusedWhole()) {
+    util::LogDebug("[Item] {} item {} buff key {} is not mapped", character_id_,
+                   item_id, effect.unsupported_key);
+    refuse("unmapped buff key");
+    return;
+  }
+  if (!effect.buff.AllowsField(field_ != nullptr ? field_->field_id() : 0)) {
+    refuse("outside the item's spec/con fields");
+    return;
+  }
   const auto change =
       game::inventory::PlanUse(*character_data_, InventoryType::kConsume,
                                position, item_id, 1, util::NowUnixMillis());
@@ -2317,10 +2492,65 @@ void User::OnStatChangeItemUseRequest(
   if (heal.mp > 0) {
     IncMp(heal.mp);
   }
+  if (effect.buff.duration_ms > 0 && !effect.buff.empty()) {
+    ApplyItemBuff(effect.buff, item_id, now);
+  }
   if (effect.Partial()) {
     util::LogDebug("[Item] {} item {} has effects the server does not apply",
                    character_id_, item_id);
   }
+}
+
+void User::ApplyItemBuff(const game::item::ItemBuffEffect& effect,
+                         const int32_t item_id,
+                         const std::chrono::steady_clock::time_point now) {
+  std::array<game::stat::TemporaryStatEntry, game::item::kMaxItemBuffStats>
+      entries{};
+  size_t count = 0;
+  for (const game::item::ItemBuffStat& buff : effect.entries()) {
+    entries[count++] = game::stat::TemporaryStatEntry{
+        .stat = buff.stat,
+        .value = buff.value,
+        .reason = -item_id,
+        .duration_ms = effect.duration_ms,
+        .expire = now + std::chrono::milliseconds(effect.duration_ms),
+        .start = now,
+        .extra = game::stat::GetResetTemporaryStatExtra(buff.stat)};
+  }
+  SetTemporaryStat(std::span(entries).first(count));
+}
+
+void User::CancelItemBuff(const int32_t item_id) {
+  // HandleRButtonClk 0x14DE80A never sends Sheep Transformation's cancel
+  constexpr int32_t kSheepTransformationItem = 2210118;
+  if (item_id == kSheepTransformationItem) {
+    util::LogDebug("[Item] {} CP 161 for item {} refused", character_id_,
+                   item_id);
+    return;
+  }
+  ResetTemporaryStat(-item_id);
+}
+
+void User::SetDice(const game::stat::TemporaryStatEntry& entry,
+                   const game::stat::DiceInfo& info) {
+  if (entry.stat != game::stat::CharacterTemporaryStat::kDice) {
+    util::LogError("[Stat] {} SetDice got CTS bit {}", character_id_,
+                   static_cast<int>(entry.stat));
+    return;
+  }
+  temporary_stats_.SetDiceInfo(info);
+  SetTemporaryStat(std::span(&entry, 1));
+}
+
+void User::SetStopForceAtom(const game::stat::TemporaryStatEntry& entry,
+                            const game::stat::StopForceAtom& atom) {
+  if (entry.stat != game::stat::CharacterTemporaryStat::kStopForceAtomInfo) {
+    util::LogError("[Stat] {} SetStopForceAtom got CTS bit {}", character_id_,
+                   static_cast<int>(entry.stat));
+    return;
+  }
+  temporary_stats_.SetStopForceAtom(atom);
+  SetTemporaryStat(std::span(&entry, 1));
 }
 
 void User::OnChangeSlotPositionRequest(
@@ -2711,14 +2941,185 @@ game::combat::AttackReplayInput User::MakeAttackReplayInput(
   const game::combat::ReplaySession session{
       .character_id = character_id_,
       .party_id = static_cast<int32_t>(party_members_.party_id),
-      .skill_values = &skill_values_,
+      .skill_values = &client_calc_damage_values_.applied(),
       .next_attack_critical = damage_replay_.next_attack_critical(),
       .field_type =
           field_ == nullptr ? 0 : field_->field_template().field_type(),
-      .star_force_class = GetStarForceClass()};
-  return game::combat::MakeAttackReplayInput(
+      .star_force_class = GetStarForceClass(),
+      .additional = &additional_item_effect_};
+  game::combat::AttackReplayInput input = game::combat::MakeAttackReplayInput(
       session, *character_data_, basic_stat_, secondary_stat_,
       passive_skill_data_, temporary_stats_, skills, request, skill);
+  AddCloneVariants(input);
+  AddCalcDamageValuesVariants(input);
+  return input;
+}
+
+void User::AddCalcDamageValuesVariants(
+    game::combat::AttackReplayInput& input) const {
+  if (input.support != game::combat::CalcDamageSupport::kExact) {
+    return;
+  }
+  game::skill::SkillValues values;
+  for (size_t depth = 1; depth <= client_calc_damage_values_.pending_count();
+       ++depth) {
+    client_calc_damage_values_.AppliedAt(depth, values);
+    std::ignore = game::combat::AddReplayVariant(
+        input, game::combat::MakeCalcDamageValuesVariant(
+                   input, *character_data_, secondary_stat_, temporary_stats_,
+                   values, game::combat::ReplayVariantKind::kAppliedValues,
+                   static_cast<int32_t>(depth)));
+  }
+  if (!client_calc_damage_values_.HasUnprovenStep()) {
+    return;
+  }
+  client_calc_damage_values_.BeforeUnprovenSteps(values);
+  game::combat::ReplayVariant step_back =
+      game::combat::MakeCalcDamageValuesVariant(
+          input, *character_data_, secondary_stat_, temporary_stats_, values,
+          game::combat::ReplayVariantKind::kStepBack, 0);
+  step_back.check_on_match = true;
+  std::ignore = game::combat::AddReplayVariant(input, step_back);
+}
+
+void User::AddCloneVariants(game::combat::AttackReplayInput& input) const {
+  const game::combat::AttackRequest& request = *input.request;
+  if (field_ == nullptr ||
+      input.support != game::combat::CalcDamageSupport::kExact ||
+      !game::combat::IsUserCloneSkill(request.skill_id)) {
+    return;
+  }
+  for (const game::summoned::Summoned& summoned :
+       field_->summoned_pool().summoned()) {
+    if (summoned.owner_id() != character_id_ ||
+        !game::summoned::IsUserCloneSummonedSkill(summoned.skill_id()) ||
+        !summoned.IsCloneSkillDue(request.skill_id, request.update_time)) {
+      continue;
+    }
+    game::combat::ReplayVariant clone = game::combat::MakeBaseVariant(
+        input, game::combat::ReplayVariantKind::kCloneOf,
+        static_cast<int32_t>(summoned.id()));
+    clone.clone_skill_id = summoned.skill_id();
+    clone.check_on_match = true;
+    std::ignore = game::combat::AddReplayVariant(input, clone);
+  }
+}
+
+game::field::ObjectId User::GuessCloneAttacker(
+    const game::combat::AttackRequest& request) const {
+  if (field_ == nullptr || !request.has_user_position ||
+      !game::combat::IsUserCloneSkill(request.skill_id)) {
+    return 0;
+  }
+  const auto distance = [&request](const int16_t x, const int16_t y) {
+    const int64_t dx = int64_t{request.user_x} - x;
+    const int64_t dy = int64_t{request.user_y} - y;
+    return (dx * dx) + (dy * dy);
+  };
+  game::field::ObjectId best = 0;
+  int64_t best_distance = distance(position_.x, position_.y);
+  uint32_t best_record_time = 0;
+  for (const game::summoned::Summoned& listed :
+       field_->summoned_pool().summoned()) {
+    if (listed.owner_id() != character_id_ ||
+        !game::summoned::IsUserCloneSummonedSkill(listed.skill_id()) ||
+        !listed.IsCloneSkillDue(request.skill_id, request.update_time)) {
+      continue;
+    }
+    const game::summoned::CloneSkillRecord* front =
+        listed.FrontCloneSkill(request.update_time);
+    const uint32_t record_time = front != nullptr ? front->update_time : 0;
+    const int64_t clone_distance = distance(listed.x(), listed.y());
+    const bool older = best != 0 && clone_distance == best_distance &&
+                       static_cast<int32_t>(record_time - best_record_time) < 0;
+    if (clone_distance < best_distance || older) {
+      best = listed.id();
+      best_distance = clone_distance;
+      best_record_time = record_time;
+    }
+  }
+  return best;
+}
+
+game::field::ObjectId User::ResolveCloneAttacker(
+    const game::combat::AttackReplayInput& input,
+    const game::combat::AttackResult& result,
+    const game::field::ObjectId guess) {
+  if (!result.replay_matched) {
+    return guess;
+  }
+  if (result.variant_kind == game::combat::ReplayVariantKind::kCloneOf) {
+    return static_cast<game::field::ObjectId>(result.variant_tag);
+  }
+  if (result.variant != 0) {
+    return 0;
+  }
+  const std::span<const game::combat::ReplayVariant> variants =
+      input.variant_list();
+  for (size_t index = 0; index < variants.size(); ++index) {
+    if (variants[index].kind == game::combat::ReplayVariantKind::kCloneOf &&
+        (result.variant_ruled_out >> index & 1U) == 0) {
+      return guess;
+    }
+  }
+  return 0;
+}
+
+void User::ApplyCalcDamageValuesOutcome(
+    const game::combat::AttackReplayInput& input,
+    const game::combat::AttackResult& result) {
+  if (!result.replay_matched) {
+    return;
+  }
+  if (result.variant_kind == game::combat::ReplayVariantKind::kAppliedValues) {
+    client_calc_damage_values_.Prove(static_cast<size_t>(result.variant_tag));
+    return;
+  }
+  if (result.variant_kind == game::combat::ReplayVariantKind::kStepBack) {
+    client_calc_damage_values_.StepBack();
+    return;
+  }
+  if (result.variant != 0) {
+    return;
+  }
+  const std::span<const game::combat::ReplayVariant> variants =
+      input.variant_list();
+  for (size_t index = 0; index < variants.size(); ++index) {
+    if (variants[index].kind == game::combat::ReplayVariantKind::kStepBack &&
+        (result.variant_ruled_out >> index & 1U) != 0) {
+      client_calc_damage_values_.ProveSteps();
+      return;
+    }
+  }
+}
+
+void User::FinishCloneAttack(const game::combat::AttackRequest& request,
+                             const game::field::ObjectId clone_id) {
+  if (field_ == nullptr) {
+    return;
+  }
+  const bool record =
+      clone_id == 0 && game::combat::IsUserCloneSkill(request.skill_id);
+  const game::summoned::CloneSkillRecord recorded{
+      .skill_id = request.skill_id,
+      .update_time = request.update_time,
+      .x = request.has_user_position ? request.user_x : position_.x,
+      .y = request.has_user_position ? request.user_y : position_.y};
+  for (const game::summoned::Summoned& listed :
+       field_->summoned_pool().summoned()) {
+    if (listed.owner_id() != character_id_ ||
+        !game::summoned::IsUserCloneSummonedSkill(listed.skill_id())) {
+      continue;
+    }
+    game::summoned::Summoned* clone = field_->summoned_pool().Find(listed.id());
+    if (clone == nullptr) {
+      continue;
+    }
+    clone->PopCloneSkills(request.update_time, clone->id() == clone_id);
+    if (record) {
+      clone->RecordCloneSkill(recorded);
+    }
+  }
 }
 
 game::combat::MobHitInput User::MakeMobHitInput(
@@ -2726,8 +3127,8 @@ game::combat::MobHitInput User::MakeMobHitInput(
     const game::combat::CalcDamageSkillSource& skills) const {
   return game::combat::MakeMobHitInput(
       character_id_, *character_data_, basic_stat_, secondary_stat_,
-      passive_skill_data_, temporary_stats_, skills, &skill_values_,
-      GetStarForceClass(), hit);
+      passive_skill_data_, temporary_stats_, skills,
+      &client_calc_damage_values_.applied(), GetStarForceClass(), hit);
 }
 
 int32_t User::GetTotalChuc() const {
@@ -2864,7 +3265,13 @@ void User::OnAttack(const game::combat::AttackRequest& request,
       return;
     }
   }
-  if (mp_cost > character_data_->character_stat().mp) {
+  // The client computed its lines before the attack's MP was taken
+  const game::combat::CharacterDataSkillSource skills(*character_data_);
+  const game::combat::AttackReplayInput input =
+      MakeAttackReplayInput(request, entry, skills);
+  // CheckConsumeForActiveSkill 0x14C1210 costs a clone's repeat no MP
+  const game::field::ObjectId clone_guess = GuessCloneAttacker(request);
+  if (clone_guess == 0 && mp_cost > character_data_->character_stat().mp) {
     util::LogWarn("[User] {} attack with skill {} refused: {} MP, needs {}",
                   character_id_, request.skill_id,
                   character_data_->character_stat().mp, mp_cost);
@@ -2876,22 +3283,34 @@ void User::OnAttack(const game::combat::AttackRequest& request,
                   character_id_, request.skill_id);
     return;
   }
-  // The client computed its lines before the attack's MP was taken
-  const game::combat::CharacterDataSkillSource skills(*character_data_);
-  const game::combat::AttackReplayInput input =
-      MakeAttackReplayInput(request, entry, skills);
   if (keydown) {
     ++keydown_hold_->attacks;
     keydown_hold_->last_request = now;
   }
-  if (mp_cost > 0) {
+  if (clone_guess == 0 && mp_cost > 0) {
     IncMp(-mp_cost);
   }
   const std::optional<game::combat::AttackResult> result =
       field_->OnUserAttack(*this, request, skill, draws, input, now);
   if (!result) {
+    FinishCloneAttack(request, clone_guess);
     return;
   }
+  ApplyCalcDamageValuesOutcome(input, *result);
+  const game::field::ObjectId clone_id =
+      ResolveCloneAttacker(input, *result, clone_guess);
+  if (clone_id != clone_guess && mp_cost > 0) {
+    util::LogDebug(
+        "[User] {} attack with skill {} was {}, taken for {} before the "
+        "replay",
+        character_id_, request.skill_id,
+        clone_id == 0 ? std::string("the user's")
+                      : std::format("clone {}", clone_id),
+        clone_guess == 0 ? std::string("the user's")
+                         : std::format("clone {}", clone_guess));
+    IncMp(clone_id == 0 ? -mp_cost : mp_cost);
+  }
+  FinishCloneAttack(request, clone_id);
   game::skill::SkillEventData resolved;
   resolved.attack_resolved = {.result = &*result, .skill_id = request.skill_id};
   game::skill::RunSkillEvents(*this, game::skill::SkillEvent::kAttackResolved,

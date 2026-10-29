@@ -7,6 +7,7 @@
 #include <span>
 
 #include "game/item/item_slot.h"
+#include "game/stat/real_equip.h"
 
 namespace lonems::game::character {
 class CharacterData;
@@ -26,78 +27,6 @@ namespace lonems::game::stat {
 
 class SecondaryStat;
 class TemporaryStats;
-
-// Normal and cash body parts 1 to 65, the range BasicStat::SetFrom walks
-inline constexpr int16_t kMaxStatBodyPart = 65;
-inline constexpr size_t kMaxEquippedItems =
-    size_t{2} * static_cast<size_t>(kMaxStatBodyPart);
-// Distinct sets a full equip can wear at once
-inline constexpr size_t kMaxEquippedSetItems = kMaxEquippedItems;
-// get_real_equip drops the pendant slot and the machine heart at most
-inline constexpr size_t kMaxLeftOutEquips = 2;
-
-// The ItemOption.img nodes of an equip's lines and soul, nullptr for none
-struct EquippedItemOptions {
-  std::array<const wz::ItemOptionLevelData*, item::kPotentialOptionCount>
-      lines{};
-  const wz::ItemOptionLevelData* soul = nullptr;
-  // The nebulites of the filled sockets (sub_6DAC00 0x6DAC00 bits 0x10 << i)
-  std::array<const wz::ItemOptionLevelData*, item::kEquipSocketCount> sockets{};
-  // GetPotentialOptionLines of the equip
-  uint8_t first_line = 0;
-  uint8_t last_line = 0;
-};
-
-struct EquippedItem {
-  const item::ItemSlotEquip* equip = nullptr;
-  // nullptr for an item Item.wz does not have
-  const wz::ItemTemplate* item = nullptr;
-  int16_t part = 0;
-  bool cash = false;
-  // A Zero in beta form ignores its cash parts but the pet wear ones
-  bool zero_beta_hidden = false;
-  // Looked up once, every stat pass reads them
-  EquippedItemOptions options;
-};
-
-struct EquippedItems {
-  // The normal parts in part order, then the cash parts in part order
-  std::array<EquippedItem, kMaxEquippedItems> items{};
-  size_t count = 0;
-  // Worn normal parts get_real_equip drops, which the attack scan still reads
-  std::array<EquippedItem, kMaxLeftOutEquips> left_out_items{};
-  size_t left_out_count = 0;
-
-  [[nodiscard]] std::span<const EquippedItem> view() const {
-    return std::span(items).first(count);
-  }
-  [[nodiscard]] std::span<const EquippedItem> left_out() const {
-    return std::span(left_out_items).first(left_out_count);
-  }
-  [[nodiscard]] const EquippedItem* Find(int16_t part, bool cash) const;
-};
-
-// get_real_equip 0xD25840, parts 1 to 65 (65 needs the pendant slot)
-[[nodiscard]] EquippedItems GetRealEquip(
-    const character::CharacterData& character, int64_t now);
-
-struct EquippedSetItem {
-  const wz::SetItemInfo* info = nullptr;
-  int32_t count = 0;
-};
-
-struct EquippedSetItems {
-  std::array<EquippedSetItem, kMaxEquippedSetItems> sets{};
-  size_t count = 0;
-
-  [[nodiscard]] std::span<const EquippedSetItem> view() const {
-    return std::span(sets).first(count);
-  }
-};
-
-// CWvsContext::CheckEquippedSetItem 0x1691E90: each part of a set counts once
-[[nodiscard]] EquippedSetItems CheckEquippedSetItem(
-    const EquippedItems& equipped);
 
 // CSkillInfo::GetSkillLevel 0xCDA730 sets the entry for an unlearned skill too
 struct LearnedSkill {
@@ -330,21 +259,6 @@ struct ForcedStat {
   [[nodiscard]] bool IsForced() const;
 };
 
-// KMST FIELDTYPE_PVP: item options count for nothing in this field type
-inline constexpr int32_t kFieldTypePvp = 36;
-
-// What item options depend on besides the items themselves
-struct ItemOptionContext {
-  // Unix millis, for the cash item option expiry
-  int64_t now = 0;
-  // The user's field type, 0 with no field
-  int32_t field_type = 0;
-  // n of CTS DispelItemOption (SecondaryStat +5820)
-  int32_t dispel_item_option = 0;
-  // n of CTS DispelItemOptionByField (SecondaryStat +5856)
-  int32_t dispel_item_option_by_field = 0;
-};
-
 // EQUIPITEM nNoPotentialFieldtype, -1 unset: the item does nothing there
 [[nodiscard]] bool IsNoPotentialFieldtype(const wz::ItemTemplate* item,
                                           int32_t field_type);
@@ -384,6 +298,14 @@ struct AttackItemOption {
                const ItemOptionContext& options);
 };
 
+// One BasicStat +204 entry (std::map<ulong, long>): a mob and its damR
+struct SetItemMobDamR {
+  int32_t mob_template_id = 0;
+  int32_t damage_r = 0;
+};
+// The +204 entries kept, the data has 2
+inline constexpr size_t kMaxSetItemMobDamR = 16;
+
 // BasicStat (KMST layout): the stat window's totals
 struct BasicStat {
   uint8_t gender = 0;
@@ -404,10 +326,11 @@ struct BasicStat {
   int32_t sense = 0;
   int32_t charm = 0;
   int32_t attack_count_inc_by_equip = 0;
-  // A worn item with an Additional or STAT_INC block, which is not applied
+  // A worn item with an elemBoost block, whose client lookup is not traced
   bool item_addition = false;
-  // BasicStat +204, a worn set's OptionToMob bonus, which is not applied
-  bool set_item_mob_damage = false;
+  // BasicStat +204, every active set effect's OptionToMob damR by mob id
+  std::array<SetItemMobDamR, kMaxSetItemMobDamR> set_item_mob_dam_r{};
+  size_t set_item_mob_dam_r_count = 0;
 
   // BasicStat::SetFrom 0xD22540. previous is the last SecondaryStat pass
   void SetFrom(const character::CharacterData& character,
@@ -415,6 +338,8 @@ struct BasicStat {
                const ForcedStat& forced, const TemporaryStats& temporary,
                const PassiveSkillData& psd, const SecondaryStat& previous,
                const ItemOptionContext& options);
+  // sub_D08080 0xD08080: GetAt(+204, the mob's template id), 0 when absent
+  [[nodiscard]] int32_t GetSetItemMobDamR(int32_t mob_template_id) const;
   // BasicStat::GetHpUpByWill 0xD05550
   [[nodiscard]] int32_t GetHpUpByWill() const;
   // BasicStat::GetMpUpBySense 0xD05730

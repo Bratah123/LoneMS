@@ -10,6 +10,7 @@
 #include "net/packet_handler.h"
 #include "server/channel/channel_server.h"
 #include "user/user.h"
+#include "util/log.h"
 
 namespace lonems::server {
 
@@ -65,6 +66,25 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kMobMove) {
   field->OnMobMove(client, request,
                    (request.flags & kMobMoveNextAttackRequest) != 0,
                    game::field::FieldClock::now());
+}
+
+// CMob::ApplyControl 0xAB69E0
+LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kMobApplyCtrl) {
+  game::field::Field* field = client.field();
+  if (field == nullptr) {
+    return;
+  }
+  const uint32_t mob_id = packet.Decode4();
+  const auto priority = static_cast<int32_t>(packet.Decode4());
+  if (packet.failed()) {
+    return;
+  }
+  const game::field::MobApplyControlResult result = field->OnMobApplyControl(
+      client, mob_id, priority, game::field::FieldClock::now());
+  if (result == game::field::MobApplyControlResult::kNotApplicable) {
+    util::LogDebug("[Field {}] {} asked to control mob {}, which never asks",
+                   field->field_id(), client.character_id(), mob_id);
+  }
 }
 
 }  // namespace lonems::server

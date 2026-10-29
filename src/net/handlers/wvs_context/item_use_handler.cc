@@ -1,5 +1,6 @@
 #include <chrono>
 #include <cstdint>
+#include <limits>
 #include <optional>
 #include <string_view>
 
@@ -20,6 +21,19 @@ LONEMS_PACKET_HANDLER(ChannelServer,
   const auto item_id = static_cast<int32_t>(packet.Decode4());
   client.OnStatChangeItemUseRequest(packet.failed() ? int16_t{0} : position,
                                     item_id, std::chrono::steady_clock::now());
+}
+
+// CWvsContext::SendStatChangeItemCancelRequest 0x16A38E0: u32 reason -item id
+LONEMS_PACKET_HANDLER(ChannelServer,
+                      opcode::Client::kUserStatChangeItemCancelRequest) {
+  const auto reason = static_cast<int32_t>(packet.Decode4());
+  if (packet.failed() || reason >= 0 ||
+      reason == std::numeric_limits<int32_t>::min()) {
+    util::LogDebug("[Item] {} CP 161 reason {} refused", client.character_id(),
+                   reason);
+    return;
+  }
+  client.CancelItemBuff(-reason);
 }
 
 // CWvsContext::SendScriptRunItemRequest 0x16AEBD0: u16 position, u32 item, u32

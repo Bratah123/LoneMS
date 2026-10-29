@@ -33,6 +33,7 @@ OutPacket UserTemporaryStatReset(
   OutPacket packet(opcode::Server::kUserTemporaryStatReset);
   packet.Encode4(character_id);
   flag.Encode(packet);
+  game::stat::EncodeTemporaryStatResetTrailer(packet, flag);
   return packet;
 }
 

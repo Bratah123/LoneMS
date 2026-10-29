@@ -48,6 +48,19 @@ constexpr int32_t kLastJaguarSkill =
 // CSummoned::Init 0xD5FE80 sets the first heal and buff this long after
 constexpr std::chrono::milliseconds kFirstSummonedSkillDelay{10'000};
 
+// is_user_clone_summoned_skill 0x8D7DC0
+constexpr auto kUserCloneSummonedSkills = std::to_array<SkillId>({
+    SkillId::kNightWalker3DarkServant,
+    SkillId::kNightWalker4ShadowIllusion1054,
+    SkillId::kNightWalker4ShadowIllusion1055,
+    SkillId::kNightWalker4ShadowIllusion1056,
+});
+// get_user_clone_summoned_delay_time 0xD439A0
+constexpr uint32_t kDarkServantCloneDelay = 400;
+constexpr uint32_t kShadowIllusion1055CloneDelay = 800;
+constexpr uint32_t kShadowIllusion1056CloneDelay = 1200;
+constexpr uint32_t kDefaultCloneDelay = 1000;
+
 // DoActiveSkill_Summon 0x153DEC0 writes two Tesla ids after a count of 2
 constexpr uint8_t kTeslaCountWithPositions = 2;
 
@@ -205,6 +218,32 @@ SummonedType GetDefaultSummonedType(const wz::SkillEntry& skill) {
 
 void LoadSummonedSkills() { static_cast<void>(SummonedSkills()); }
 
+bool IsUserCloneSummonedSkill(const int32_t skill_id) {
+  return std::ranges::contains(kUserCloneSummonedSkills,
+                               static_cast<SkillId>(skill_id));
+}
+
+uint32_t GetUserCloneSummonedDelayTime(const int32_t skill_id) {
+  switch (static_cast<SkillId>(skill_id)) {
+    case SkillId::kNightWalker3DarkServant:
+      return kDarkServantCloneDelay;
+    case SkillId::kNightWalker4ShadowIllusion1055:
+      return kShadowIllusion1055CloneDelay;
+    case SkillId::kNightWalker4ShadowIllusion1056:
+      return kShadowIllusion1056CloneDelay;
+    default:
+      return kDefaultCloneDelay;
+  }
+}
+
+std::optional<uint32_t> CloneSkillElapsed(const CloneSkillRecord& record,
+                                          const uint32_t update_time) {
+  if (static_cast<int32_t>(update_time - record.update_time) < 0) {
+    return std::nullopt;
+  }
+  return update_time - record.update_time;
+}
+
 Summoned::Summoned(const uint32_t owner_id, const int32_t skill_id,
                    const uint8_t skill_level, const SummonedPosition& position,
                    const SummonedType type, const SummonedClock::time_point now,
@@ -259,6 +298,57 @@ bool Summoned::TryHit(const SummonedClock::time_point now) {
   hit_ = true;
   last_hit_ = now;
   return true;
+}
+
+void Summoned::RecordCloneSkill(const CloneSkillRecord& record) {
+  if (clone_history_count_ == clone_history_.size()) {
+    clone_history_head_ = (clone_history_head_ + 1) % clone_history_.size();
+    --clone_history_count_;
+  }
+  clone_history_[(clone_history_head_ + clone_history_count_) %
+                 clone_history_.size()] = record;
+  ++clone_history_count_;
+}
+
+const CloneSkillRecord* Summoned::FrontCloneSkill(
+    const uint32_t update_time) const {
+  const uint32_t expired_after = 2 * GetUserCloneSummonedDelayTime(skill_id_);
+  for (size_t index = 0; index < clone_history_count_; ++index) {
+    const CloneSkillRecord& record =
+        clone_history_[(clone_history_head_ + index) % clone_history_.size()];
+    const std::optional<uint32_t> elapsed =
+        CloneSkillElapsed(record, update_time);
+    if (!elapsed || *elapsed <= expired_after) {
+      return &record;
+    }
+  }
+  return nullptr;
+}
+
+void Summoned::PopCloneSkills(const uint32_t update_time, const bool fired) {
+  const CloneSkillRecord* front = FrontCloneSkill(update_time);
+  size_t popped = clone_history_count_;
+  for (size_t index = 0; index < clone_history_count_; ++index) {
+    if (&clone_history_[(clone_history_head_ + index) %
+                        clone_history_.size()] == front) {
+      popped = index + (fired ? 1 : 0);
+      break;
+    }
+  }
+  clone_history_head_ = (clone_history_head_ + popped) % clone_history_.size();
+  clone_history_count_ -= popped;
+}
+
+bool Summoned::IsCloneSkillDue(const int32_t skill_id,
+                               const uint32_t update_time) const {
+  const CloneSkillRecord* front = FrontCloneSkill(update_time);
+  if (front == nullptr || front->skill_id != skill_id) {
+    return false;
+  }
+  const std::optional<uint32_t> elapsed =
+      CloneSkillElapsed(*front, update_time);
+  const uint32_t delay = GetUserCloneSummonedDelayTime(skill_id_);
+  return elapsed && *elapsed > delay && *elapsed <= 2 * delay;
 }
 
 bool Summoned::TryUseSkill(const int32_t skill_id,

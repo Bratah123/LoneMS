@@ -239,6 +239,9 @@ SkillInfo SkillInfo::Load(const WzPackage& skill_wz) {
       entry.req_level_ = skill.GetInt("reqLev", 0);
       entry.disable_ = skill.GetInt("disable", 0) != 0;
       entry.fix_level_ = skill.GetInt("fixLevel", 0);
+      entry.set_item_reason_ = skill.GetInt("setItemReason", 0);
+      entry.set_item_parts_count_ = skill.GetInt("setItemPartsCount", 0);
+      entry.pet_passive_ = skill.GetInt("petPassive", 0) != 0;
       entry.growth_info_ = skill["growthInfo"].valid();
       entry.growth_level_quest_ = static_cast<uint16_t>(
           skill["growthInfo"].GetInt("questRecordID_Level", 0));

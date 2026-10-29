@@ -126,6 +126,7 @@ OutPacket TemporaryStatReset(
   if (game::stat::HasMovingAffectingStat(flag)) {
     packet.Encode1(kUnknownSkillSecondaryStatChangedPoint);
   }
+  game::stat::EncodeTemporaryStatResetTrailer(packet, flag);
   return packet;
 }
 

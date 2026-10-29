@@ -1,9 +1,16 @@
 #ifndef LONEMS_GAME_ITEM_ITEM_USE_H_
 #define LONEMS_GAME_ITEM_ITEM_USE_H_
 
+#include <array>
+#include <cstddef>
 #include <cstdint>
+#include <span>
+#include <string_view>
+
+#include "game/stat/character_temporary_stat.h"
 
 namespace lonems::wz {
+class ItemInfo;
 class ItemTemplate;
 }  // namespace lonems::wz
 
@@ -18,6 +25,39 @@ enum class StatChangeCure : uint8_t {
   kSeal = 1U << 4U,
 };
 
+// Temporary stats one item sets, above the largest timed item in Item.wz
+inline constexpr size_t kMaxItemBuffStats = 16;
+// spec/con field ranges one item keeps, above the most any item lists
+inline constexpr size_t kMaxItemBuffFieldRanges = 8;
+
+// One stat an item buff sets: n of the entry whose reason is -item id
+struct ItemBuffStat {
+  stat::CharacterTemporaryStat stat = stat::CharacterTemporaryStat{};
+  int32_t value = 0;
+};
+
+// spec/con type 0: the fields sMap .. eMap the buff may be used in
+struct ItemFieldRange {
+  int32_t first = 0;
+  int32_t last = 0;
+};
+
+// The temporary stats a timed CP 160 item sets (spec time > 0)
+struct ItemBuffEffect {
+  int32_t duration_ms = 0;
+  std::array<ItemBuffStat, kMaxItemBuffStats> stats{};
+  size_t count = 0;
+  std::array<ItemFieldRange, kMaxItemBuffFieldRanges> field_ranges{};
+  size_t field_range_count = 0;
+
+  [[nodiscard]] std::span<const ItemBuffStat> entries() const {
+    return std::span(stats).first(count);
+  }
+  [[nodiscard]] bool empty() const { return count == 0; }
+  // spec/con, which the client never reads: no range allows every field
+  [[nodiscard]] bool AllowsField(int32_t field_id) const;
+};
+
 // What a CP 160 item does, read from its Item.wz spec
 struct StatChangeEffect {
   int32_t hp = 0;
@@ -26,16 +66,23 @@ struct StatChangeEffect {
   int32_t hp_rate = 0;
   int32_t mp_rate = 0;
   uint8_t cures = 0;
-  // spec time > 0: a temporary stat the server cannot apply yet
-  bool buff = false;
-  // A spec key no part of this effect handles yet (exp, morph, ...)
+  ItemBuffEffect buff;
+  // A spec key no part of this effect handles yet (exp, imhp, ...)
   bool unsupported = false;
+  // The first such key, for the refusal log
+  std::string_view unsupported_key;
 
   [[nodiscard]] bool heals() const {
     return hp > 0 || mp > 0 || hp_rate > 0 || mp_rate > 0;
   }
-  [[nodiscard]] bool Applicable() const { return heals() || cures != 0; }
-  [[nodiscard]] bool Partial() const { return buff || unsupported; }
+  [[nodiscard]] bool Applicable() const {
+    return heals() || cures != 0 || !buff.empty();
+  }
+  [[nodiscard]] bool Partial() const { return unsupported; }
+  // A timed item is applied whole or not at all
+  [[nodiscard]] bool RefusedWhole() const {
+    return unsupported && buff.duration_ms > 0;
+  }
 };
 
 struct StatChangeHeal {
@@ -49,6 +96,9 @@ struct StatChangeHeal {
 // The HP and MP the effect restores for a character with these maxima
 [[nodiscard]] StatChangeHeal ResolveHeal(const StatChangeEffect& effect,
                                          int32_t max_hp, int32_t max_mp);
+
+// Startup: how many CP 160 timed items are fully mapped, and the keys left
+void LogItemBuffCoverage(const wz::ItemInfo& items);
 
 }  // namespace lonems::game::item
 

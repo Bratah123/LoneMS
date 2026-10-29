@@ -15,7 +15,7 @@ CREATE TABLE schema_version (
   CONSTRAINT schema_version_single_row CHECK (id = 1)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
-INSERT INTO schema_version (id, version) VALUES (1, 21);
+INSERT INTO schema_version (id, version) VALUES (1, 22);
 
 CREATE TABLE accounts (
   id INT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -868,6 +868,73 @@ CREATE TABLE party_members (
   UNIQUE KEY party_members_slot (world_id, party_id, slot),
   CONSTRAINT party_members_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE,
   CONSTRAINT party_members_party FOREIGN KEY (world_id, party_id) REFERENCES parties (world_id, id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE guilds (
+  world_id TINYINT UNSIGNED NOT NULL,
+  id INT UNSIGNED NOT NULL,
+  name VARBINARY(32) NOT NULL DEFAULT '',
+  grade_name_1 VARBINARY(32) NOT NULL DEFAULT '',
+  grade_name_2 VARBINARY(32) NOT NULL DEFAULT '',
+  grade_name_3 VARBINARY(32) NOT NULL DEFAULT '',
+  grade_name_4 VARBINARY(32) NOT NULL DEFAULT '',
+  grade_name_5 VARBINARY(32) NOT NULL DEFAULT '',
+  max_member_num INT UNSIGNED NOT NULL DEFAULT 0,
+  mark_bg SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+  mark_bg_color TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  mark SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+  mark_color TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  notice VARBINARY(256) NOT NULL DEFAULT '',
+  point INT NOT NULL DEFAULT 0,
+  season_point INT NOT NULL DEFAULT 0,
+  alliance_id INT UNSIGNED NOT NULL DEFAULT 0,
+  level TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  ggp INT NOT NULL DEFAULT 0,
+  battle_sp INT NOT NULL DEFAULT 0,
+  join_setting_set TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  join_setting TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  join_req_level INT UNSIGNED NOT NULL DEFAULT 0,
+  PRIMARY KEY (world_id, id),
+  UNIQUE KEY guilds_name (world_id, name)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE guild_members (
+  character_id INT UNSIGNED NOT NULL,
+  world_id TINYINT UNSIGNED NOT NULL,
+  guild_id INT UNSIGNED NOT NULL,
+  grade TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  alliance_grade INT NOT NULL DEFAULT 0,
+  commitment INT NOT NULL DEFAULT 0,
+  day_commitment INT NOT NULL DEFAULT 0,
+  igp INT NOT NULL DEFAULT 0,
+  commitment_inc_time BIGINT NOT NULL DEFAULT 0,
+  PRIMARY KEY (character_id),
+  KEY guild_members_guild (world_id, guild_id),
+  CONSTRAINT guild_members_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE,
+  CONSTRAINT guild_members_guild FOREIGN KEY (world_id, guild_id) REFERENCES guilds (world_id, id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE guild_join_requests (
+  character_id INT UNSIGNED NOT NULL,
+  world_id TINYINT UNSIGNED NOT NULL,
+  guild_id INT UNSIGNED NOT NULL,
+  requested_at BIGINT NOT NULL DEFAULT 0,
+  PRIMARY KEY (character_id),
+  KEY guild_join_requests_guild (world_id, guild_id),
+  CONSTRAINT guild_join_requests_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE,
+  CONSTRAINT guild_join_requests_guild FOREIGN KEY (world_id, guild_id) REFERENCES guilds (world_id, id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE guild_skills (
+  world_id TINYINT UNSIGNED NOT NULL,
+  guild_id INT UNSIGNED NOT NULL,
+  skill_id INT NOT NULL,
+  level SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+  date_expire BIGINT NOT NULL DEFAULT 0,
+  buyer_name VARBINARY(13) NOT NULL DEFAULT '',
+  extender_name VARBINARY(13) NOT NULL DEFAULT '',
+  PRIMARY KEY (world_id, guild_id, skill_id),
+  CONSTRAINT guild_skills_guild FOREIGN KEY (world_id, guild_id) REFERENCES guilds (world_id, id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 CREATE TABLE cash_locker_items (

@@ -70,6 +70,8 @@ constexpr int64_t kMillisPerMinute = 60'000;
 constexpr uint8_t kMobMoveRelayFlags = 0;
 // CMob::OnMove 0xAE8840 last u8. Its meaning is not traced yet
 constexpr bool kMobMoveRelayUnknownAfterPath = false;
+// A CP 642 priority this far below the server's own is logged as a false claim
+constexpr int32_t kMobControlPrioritySlack = 30;
 
 user::FieldPosition PositionOf(const wz::Portal& portal) {
   return user::FieldPosition{.x = static_cast<int16_t>(portal.x),
@@ -232,7 +234,7 @@ int32_t Field::NearestStartPoint(const user::FieldPosition& position,
 
 void Field::AddUser(user::User& user, TransferTarget target,
                     const FieldClock::time_point now) {
-  MobActionScope scope(*this, now);
+  const MobActionScope scope(*this, now);
   target.field_id = field_id();
   const user::FieldPosition position = ResolveSpawn(target);
   user_pool_.Insert(user);
@@ -257,9 +259,7 @@ void Field::AddUser(user::User& user, TransferTarget target,
   user.set_character_data_sent();
   if (character_data) {
     // CStage::OnSetField 0xCF6E3C, after the CharacterData cooltimes
-    skill::SkillEventData set_field;
-    set_field.stat_changed.set_field = true;
-    skill::RunSkillEvents(user, skill::SkillEvent::kStatChanged, set_field);
+    user.RunSetFieldStatEvents();
   }
 
   const guild::GuildMark no_guild;
@@ -302,7 +302,7 @@ void Field::AddUser(user::User& user, TransferTarget target,
 }
 
 void Field::RemoveUser(user::User& user, const FieldClock::time_point now) {
-  MobActionScope scope(*this, now);
+  const MobActionScope scope(*this, now);
   // The pool drops the pointer first, so a throw below never leaves it behind
   user_pool_.Erase(user);
   if (user_pool_.empty()) {
@@ -333,7 +333,7 @@ void Field::RemoveUser(user::User& user, const FieldClock::time_point now) {
 }
 
 void Field::Update(const FieldClock::time_point now) {
-  MobActionScope scope(*this, now);
+  const MobActionScope scope(*this, now);
   mob_pool_.Update(now, DayTimeAt(util::NowUnixMillis()), user_pool_,
                    channel_->rng);
   // UpdateMob neither spawns nor removes, so the indexes stay valid
@@ -373,7 +373,7 @@ std::optional<combat::AttackResult> Field::OnUserAttack(
     user::User& user, const combat::AttackRequest& request,
     const wz::SkillLevelData& skill, const combat::AttackDraws& draws,
     const combat::AttackReplayInput& input, const FieldClock::time_point now) {
-  MobActionScope scope(*this, now);
+  const MobActionScope scope(*this, now);
   const std::span<const combat::AttackTarget> targets = request.target_list();
   for (size_t index = 0; index < targets.size(); ++index) {
     const combat::AttackTarget& target = targets[index];
@@ -428,8 +428,8 @@ std::optional<combat::AttackResult> Field::OnUserAttack(
           user.position().x, user.position().y, reach.x, reach.y);
       continue;
     }
-    combat::FillReplayTarget(replay_targets[accepted.target_count], index,
-                             *mob, user.temporary_stats());
+    combat::FillReplayTarget(replay_targets[accepted.target_count], index, *mob,
+                             user.temporary_stats(), input.user.job);
     accepted.targets[accepted.target_count++] = target;
   }
 
@@ -452,12 +452,17 @@ std::optional<combat::AttackResult> Field::OnUserAttack(
       kept.critical = replay.critical[index];
       continue;
     }
+    // A fixed damageModification rule gives every line its value
+    const combat::CalcDamageMob& replay_mob = replay_targets[kept_index].mob;
+    const int64_t bound = replay_mob.job_fixed_damage
+                              ? replay_mob.job_fixed_damage_value
+                              : max_damage;
     int32_t highest = 0;
     int32_t clamped = 0;
     for (int32_t& damage : std::span(kept.damage).first(request.hit_count)) {
-      if (damage > max_damage) {
+      if (damage > bound) {
         highest = std::max(highest, damage);
-        damage = static_cast<int32_t>(max_damage);
+        damage = static_cast<int32_t>(bound);
         ++clamped;
       }
     }
@@ -466,7 +471,7 @@ std::optional<combat::AttackResult> Field::OnUserAttack(
           "[Field {}] {} skill {} on mob {}: {} of {} lines above the bound "
           "{} (highest {}), clamped",
           field_id(), user.character_id(), request.skill_id, kept.template_id,
-          clamped, request.hit_count, max_damage, highest);
+          clamped, request.hit_count, bound, highest);
     }
   }
 
@@ -482,6 +487,11 @@ std::optional<combat::AttackResult> Field::OnUserAttack(
         &user);
   }
   combat::AttackResult result;
+  result.replay_matched = replay.verdict == combat::ReplayVerdict::kMatched;
+  result.variant = replay.variant;
+  result.variant_kind = replay.variant_kind;
+  result.variant_tag = replay.variant_tag;
+  result.variant_ruled_out = replay.ruled_out;
   for (const combat::AttackTarget& target : accepted.target_list()) {
     // A kill erases its mob and may spawn revives, which moves the others
     const MobDamageOutcome damage =
@@ -510,7 +520,7 @@ bool Field::SetMobTemporaryStat(
     const ObjectId mob_id,
     const std::span<const mob::MobTemporaryStatEntry> entries,
     const FieldClock::time_point now) {
-  MobActionScope scope(*this, now);
+  const MobActionScope scope(*this, now);
   mob::Mob* mob = mob_pool_.Find(mob_id);
   if (mob == nullptr || mob->dead()) {
     return false;
@@ -562,24 +572,25 @@ bool Field::SetMobZone(const ObjectId mob_id, const int32_t zone) {
 
 bool Field::KillMob(user::User& user, const ObjectId mob_id,
                     const FieldClock::time_point now) {
-  MobActionScope scope(*this, now);
+  const MobActionScope scope(*this, now);
   const mob::Mob* mob = mob_pool_.Find(mob_id);
   if (mob == nullptr || mob->dead()) {
     return false;
   }
-  return DamageMob(mob_id,
-                   MobDamageRequest{.attacker = user.character_id(),
-                                    .amount = mob->hp(),
-                                    .source = mob::MobDamageSource::kInstantKill,
-                                    .show_hp_to = nullptr},
-                   now)
+  return DamageMob(
+             mob_id,
+             MobDamageRequest{.attacker = user.character_id(),
+                              .amount = mob->hp(),
+                              .source = mob::MobDamageSource::kInstantKill,
+                              .show_hp_to = nullptr},
+             now)
       .killed;
 }
 
 MobDamageOutcome Field::DamageMob(const ObjectId mob_id,
                                   const MobDamageRequest& request,
                                   const FieldClock::time_point now) {
-  MobActionScope scope(*this, now);
+  const MobActionScope scope(*this, now);
   mob::Mob* mob = mob_pool_.Find(mob_id);
   if (mob == nullptr || mob->dead()) {
     return {};
@@ -637,7 +648,7 @@ MobDamageOutcome Field::DamageMob(const ObjectId mob_id,
 
 void Field::OnMobDie(const ObjectId mob_id, const uint32_t last_hitter,
                      const FieldClock::time_point now) {
-  MobActionScope scope(*this, now);
+  const MobActionScope scope(*this, now);
   HandleMobDeath(mob_id, mob::MobDeathEvent{.last_hitter = last_hitter}, now);
 }
 
@@ -729,7 +740,7 @@ void Field::HandleMobDeath(const ObjectId mob_id,
 
 std::optional<ObjectId> Field::SpawnMob(const int32_t template_id,
                                         const int32_t x, const int32_t y) {
-  MobActionScope scope(*this, FieldClock::now());
+  const MobActionScope scope(*this, FieldClock::now());
   const wz::MobTemplate* mob_template =
       wz::MobInfo::Get().GetMobTemplate(template_id);
   if (mob_template == nullptr || !std::in_range<int16_t>(x) ||
@@ -778,7 +789,7 @@ size_t Field::RemoveMobs(const FieldClock::time_point now) {
 
 void Field::OnUserHitByMob(user::User& user, const combat::HitRequest& hit,
                            const FieldClock::time_point now) {
-  MobActionScope scope(*this, now);
+  const MobActionScope scope(*this, now);
   // The client drew CalcDamage +0x40 for every CP 111 it sent
   const combat::HitReplay replay = user.ReplayMobHit(hit, now);
   if (user.dead()) {
@@ -1097,7 +1108,7 @@ void Field::OnMobMove(const user::User& controller,
                       const MobMoveRequest& request,
                       const bool next_attack_possible,
                       const FieldClock::time_point now) {
-  MobActionScope scope(*this, now);
+  const MobActionScope scope(*this, now);
   mob::Mob* mob = mob_pool_.Find(request.object_id);
   if (mob == nullptr || mob->controller() != controller.character_id() ||
       request.path == nullptr) {
@@ -1149,34 +1160,36 @@ void Field::OnMobMove(const user::User& controller,
       if (command.has_value() &&
           mob::MakeMobSkillSlot(mob->mob_template(), command->slot.index) ==
               command->slot) {
-        mob->mutable_skill_state().SetPending(
-            mob::MobSkillCommand{.slot = command->slot,
-                                 .issued = now,
-                                 .forced = command->forced});
+        mob->mutable_skill_state().SetPending(mob::MobSkillCommand{
+            .slot = command->slot, .issued = now, .forced = command->forced});
       } else if (command.has_value()) {
-        util::LogWarn("[MobAI] Field {} mob {} ({}): {} picked slot {}, which "
-                      "it cannot command",
-                      field_id(), request.object_id, mob->template_id(),
-                      context.behavior(), command->slot.index);
+        util::LogWarn(
+            "[MobAI] Field {} mob {} ({}): {} picked slot {}, which "
+            "it cannot command",
+            field_id(), request.object_id, mob->template_id(),
+            context.behavior(), command->slot.index);
       }
     }
   }
   const std::optional<mob::MobSkillCommand>& pending =
       mob->skill_state().pending();
-  const bool command_live = mob->skill_state().HasLivePending(now);
+  const mob::MobSkillSlot* live_slot =
+      pending.has_value() && mob->skill_state().HasLivePending(now)
+          ? &pending->slot
+          : nullptr;
   controller.socket().SendPacket(net::packets::mob_pool::MobCtrlAck(
       *mob,
       net::packets::mob_pool::MobCtrlAckInfo{
           .ctrl_sn = request.ctrl_sn,
           .next_attack_possible = next_attack_possible,
-          .skill_command = command_live
-                               ? pending->slot.skill
+          .skill_command = live_slot != nullptr
+                               ? live_slot->skill
                                : net::packets::mob_pool::kNoMobSkillCommand,
-          .skill_level = command_live
-                             ? pending->slot.level
+          .skill_level = live_slot != nullptr
+                             ? live_slot->level
                              : net::packets::mob_pool::kNoMobSkillLevel,
           .forced_attack_index = net::packets::mob_pool::kNoForcedAttack}));
-  if (command_live) {
+  if (live_slot != nullptr) {
     mob->mutable_skill_state().MarkSent(request.ctrl_sn);
   }
   user_pool_.Broadcast(
@@ -1212,15 +1225,14 @@ void Field::OnMobMove(const user::User& controller,
 mob::MobSkillEffectResult Field::OnMobSkill(const ObjectId mob_id,
                                             const mob::MobSkillCast& cast,
                                             const FieldClock::time_point now) {
-  MobActionScope scope(*this, now);
+  const MobActionScope scope(*this, now);
   mob::MobSkillEffectResult result{
       .cast = cast,
       .family = mob::GetMobSkillFamily(cast.slot.skill),
       .applied = false};
   const mob::Mob* caster = mob_pool_.Find(mob_id);
-  const wz::MobSkillLevelData* data =
-      wz::SkillInfo::Get().GetMobSkillLevelData(cast.slot.skill,
-                                                cast.slot.level);
+  const wz::MobSkillLevelData* data = wz::SkillInfo::Get().GetMobSkillLevelData(
+      cast.slot.skill, cast.slot.level);
   if (caster == nullptr || caster->dead() || data == nullptr) {
     return result;
   }
@@ -1246,11 +1258,11 @@ mob::MobSkillEffectResult Field::OnMobSkill(const ObjectId mob_id,
   if (!plan.stat.has_value()) {
     return result;
   }
-  const std::array entry{mob::MobTemporaryStatEntry{
-      .stat = plan.stat->stat,
-      .value = plan.stat->value,
-      .reason = plan.stat->reason,
-      .expire = now + plan.stat->duration}};
+  const std::array entry{
+      mob::MobTemporaryStatEntry{.stat = plan.stat->stat,
+                                 .value = plan.stat->value,
+                                 .reason = plan.stat->reason,
+                                 .expire = now + plan.stat->duration}};
   for (const mob::MobSkillPlanTarget& target : plan.mob_list()) {
     if (SetMobTemporaryStat(target.mob_id, entry, now)) {
       count_mob();
@@ -1261,9 +1273,8 @@ mob::MobSkillEffectResult Field::OnMobSkill(const ObjectId mob_id,
 
 mob::MobBehaviorContext Field::MakeMobContext(
     const mob::Mob& mob, const FieldClock::time_point now) {
-  return mob::MobBehaviorContext(
-      *this, &mob_actions_, mob.object_id(), now,
-      mob.behavior() != nullptr ? mob.behavior()->name() : kWzBehaviorName);
+  return {*this, &mob_actions_, mob.object_id(), now,
+          mob.behavior() != nullptr ? mob.behavior()->name() : kWzBehaviorName};
 }
 
 mob::MobSkillTargets Field::FindMobSkillTargets(
@@ -1313,8 +1324,7 @@ int64_t Field::HealMob(const ObjectId mob_id, const int64_t amount,
   return healed;
 }
 
-void Field::NotifyMobStatus(const ObjectId mob_id,
-                            const mob::MobStatFlags& set,
+void Field::NotifyMobStatus(const ObjectId mob_id, const mob::MobStatFlags& set,
                             const mob::MobStatFlags& reset,
                             const FieldClock::time_point now) {
   const mob::Mob* mob = mob_pool_.Find(mob_id);
@@ -1325,8 +1335,7 @@ void Field::NotifyMobStatus(const ObjectId mob_id,
   mob->behavior()->OnStatusChanged(*mob, context, set, reset);
 }
 
-void Field::UpdateMob(const ObjectId mob_id,
-                      const FieldClock::time_point now) {
+void Field::UpdateMob(const ObjectId mob_id, const FieldClock::time_point now) {
   mob::Mob* mob = mob_pool_.Find(mob_id);
   if (mob == nullptr || mob->dead()) {
     return;
@@ -1357,12 +1366,11 @@ void Field::ApplyMobAction(const mob::MobAction& action,
           std::get_if<mob::CommandSkillAction>(&action.body)) {
     mob::Mob* mob = mob_pool_.Find(action.source);
     const std::optional<mob::MobSkillSlot> slot =
-        mob == nullptr ? std::nullopt
-                       : mob::MakeMobSkillSlot(mob->mob_template(),
-                                               command->slot);
+        mob == nullptr
+            ? std::nullopt
+            : mob::MakeMobSkillSlot(mob->mob_template(), command->slot);
     if (mob == nullptr || mob->dead() || !slot.has_value()) {
-      refuse(std::format("CommandSkill slot {}", command->slot),
-             action.source);
+      refuse(std::format("CommandSkill slot {}", command->slot), action.source);
       return;
     }
     mob->mutable_skill_state().SetPending(
@@ -1374,16 +1382,16 @@ void Field::ApplyMobAction(const mob::MobAction& action,
         std::span(set->entries)
             .first(std::min<size_t>(set->count, set->entries.size()));
     if (entries.empty() ||
-        !std::ranges::all_of(entries, [](const mob::MobTemporaryStatEntry& e) {
-          return mob::IsSupportedMobTemporaryStat(e.stat);
-        }) ||
+        !std::ranges::all_of(entries,
+                             [](const mob::MobTemporaryStatEntry& e) {
+                               return mob::IsSupportedMobTemporaryStat(e.stat);
+                             }) ||
         !SetMobTemporaryStat(set->target, entries, now)) {
       refuse("SetMobStats", set->target);
     }
     return;
   }
-  if (const auto* reset =
-          std::get_if<mob::ResetMobStatsAction>(&action.body)) {
+  if (const auto* reset = std::get_if<mob::ResetMobStatsAction>(&action.body)) {
     mob::Mob* mob = mob_pool_.Find(reset->target);
     if (mob == nullptr || mob->dead()) {
       refuse("ResetMobStats", reset->target);
@@ -1472,6 +1480,23 @@ void Field::DrainMobActions(const FieldClock::time_point now) {
         "from {})",
         field_id(), refused, refused_by);
   }
+}
+
+MobApplyControlResult Field::OnMobApplyControl(
+    const user::User& user, const ObjectId mob_id,
+    const int32_t reported_priority, const FieldClock::time_point now) {
+  const MobActionScope scope(*this, now);
+  if (const mob::Mob* mob = mob_pool_.Find(mob_id); mob != nullptr) {
+    const int32_t server_priority = mob::GetMobControlPriority(
+        *mob, user.position().x, user.position().y, user.dead());
+    if (reported_priority < server_priority - kMobControlPrioritySlack) {
+      util::LogDebug(
+          "[Field {}] {} claims priority {} for mob {}, the server finds {}",
+          field_id(), user.character_id(), reported_priority, mob_id,
+          server_priority);
+    }
+  }
+  return mob_pool_.ApplyControl(mob_id, user, user_pool_, now);
 }
 
 void Field::OnNpcMove(const user::User& controller,

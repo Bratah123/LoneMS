@@ -59,6 +59,8 @@ inline constexpr size_t kDamageReplayBehindBlocks = 32;
 inline constexpr size_t kDamageReplayAheadBlocks = 64;
 // Positions one search keeps for the next attack to confirm
 inline constexpr size_t kMaxDamageReplayCandidates = 16;
+// Other client states one attack is replayed against after the base
+inline constexpr size_t kMaxReplayVariants = 6;
 // A user's stream is searched at most this often
 inline constexpr std::chrono::milliseconds kDamageReplaySearchInterval{500};
 // Mismatched attacks in a row after which the stream counts as lost

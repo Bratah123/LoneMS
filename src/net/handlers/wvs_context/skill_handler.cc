@@ -55,13 +55,16 @@ LONEMS_PACKET_HANDLER(ChannelServer,
       net::packets::wvs_context::ChangeSkillRecordResult({}, true, false));
 }
 
-// Empty, from OnTemporaryStatSet 0x16F0B50 and Reset 0x16D3660. No reply
+// Empty, from CheckDragonFury 0x16D5BB0, CheckReincarnation 0x16D56E0,
+// OnTemporaryStatSet 0x16F0B50 and Reset 0x16D3660. No reply
 LONEMS_PACKET_HANDLER(ChannelServer,
                       opcode::Client::kUserCalcDamageStatSetRequest) {
   if (packet.remaining() != 0) {
     util::LogWarn("[{}] {} sent a calc damage stat request with a body",
                   server.name(), client.character_id());
+    return;
   }
+  client.OnCalcDamageStatSetRequest();
 }
 
 }  // namespace lonems::server

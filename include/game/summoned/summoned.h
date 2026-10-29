@@ -4,8 +4,10 @@
 #include <array>
 #include <chrono>
 #include <cstdint>
+#include <optional>
 #include <span>
 
+#include "game/constants/summoned_constants.h"
 #include "game/field/object_slots.h"
 #include "net/packet.h"
 
@@ -102,6 +104,25 @@ struct SummonedAttackInfo {
 // Builds the Skill.wz table, so the first packet does not
 void LoadSummonedSkills();
 
+// is_user_clone_summoned_skill 0x8D7DC0: Dark Servant and Shadow Illusion
+[[nodiscard]] bool IsUserCloneSummonedSkill(int32_t skill_id);
+// get_user_clone_summoned_delay_time 0xD439A0, in client update time ms
+[[nodiscard]] uint32_t GetUserCloneSummonedDelayTime(int32_t skill_id);
+
+// One SKILL_HISTORY CSummoned::PrepareSkillClone 0xD63810 records
+struct CloneSkillRecord {
+  int32_t skill_id = 0;
+  // The update time of the user's attack packet
+  uint32_t update_time = 0;
+  int16_t x = 0;
+  int16_t y = 0;
+};
+
+// How far the client's update time moved past a record, nullopt when the
+// record is newer
+[[nodiscard]] std::optional<uint32_t> CloneSkillElapsed(
+    const CloneSkillRecord& record, uint32_t update_time);
+
 // Where a new summon goes, from the CP 229 tail
 struct SummonedPosition {
   int16_t x = 0;
@@ -165,6 +186,21 @@ class Summoned {
   // CSummoned::Init(CInPacket) 0xD61960, after the LP 747 header
   void EncodeInitData(net::OutPacket& packet, SummonedEnterType enter) const;
 
+  // CSummoned +5932, the user's skills a clone summon repeats. The oldest
+  // goes when full
+  void RecordCloneSkill(const CloneSkillRecord& record);
+  // The record CSummoned::TryDoingCloneSkill 0xD47920 would look at by
+  // update_time, past the ones it pops as more than 2 * delay old
+  [[nodiscard]] const CloneSkillRecord* FrontCloneSkill(
+      uint32_t update_time) const;
+  // Pops what TryDoingCloneSkill pops by update_time, then the front too
+  // when fired
+  void PopCloneSkills(uint32_t update_time, bool fired);
+  // Whether TryDoingCloneSkill fires skill_id at update_time: the front
+  // record holds it and is more than delay but at most 2 * delay old
+  [[nodiscard]] bool IsCloneSkillDue(int32_t skill_id,
+                                     uint32_t update_time) const;
+
  private:
   struct SkillUse {
     int32_t skill_id = 0;
@@ -201,6 +237,10 @@ class Summoned {
   SummonedClock::time_point last_hit_;
   std::array<SkillUse, kMaxSkillUses> skill_uses_{};
   size_t skill_use_count_ = 0;
+  std::array<CloneSkillRecord, constants::kMaxCloneSkillHistory>
+      clone_history_{};
+  size_t clone_history_head_ = 0;
+  size_t clone_history_count_ = 0;
 };
 
 // The most mobs or hits one summon attack packet can hold (a nibble each)
