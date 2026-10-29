@@ -182,6 +182,12 @@ class Field {
   size_t DropRewards(const wz::MobTemplate& mob, int16_t x, int16_t y,
                      uint32_t source_id, std::span<const uint32_t> killers,
                      FieldClock::time_point now);
+  // A reactor's item on the ground at (x, y), owned by the user who broke it
+  std::optional<ObjectId> DropReactorItem(int32_t item_id, int32_t count,
+                                          int16_t x, int16_t y,
+                                          uint32_t reactor_id,
+                                          uint32_t owner_id,
+                                          FieldClock::time_point now);
   // CP 672 / 673. The caller runs the reactor's script when it is destroyed
   std::optional<ReactorHitResult> OnReactorHit(const user::User& user,
                                                const ReactorHitRequest& request,

@@ -20,6 +20,7 @@
 #include "net/client_socket.h"
 #include "net/packet.h"
 #include "script/binding/field.h"
+#include "script/binding/item.h"
 #include "script/binding/quest.h"
 #include "script/binding/reactor.h"
 #include "script/conversation.h"
@@ -33,6 +34,7 @@
 #include "user/user.h"
 #include "util/log.h"
 #include "wz/field_info.h"
+#include "wz/item_info.h"
 #include "wz/npc_info.h"
 #include "wz/quest_info.h"
 #include "wz/reactor_info.h"
@@ -269,7 +271,8 @@ void RunFieldEnterScripts(ChannelServer& server, user::User& user) {
 }
 
 void RunReactorScript(ChannelServer& server, user::User& user,
-                      const int32_t template_id) {
+                      const game::field::ReactorHitResult& hit) {
+  const int32_t template_id = hit.template_id;
   const wz::ReactorTemplate* reactor =
       wz::ReactorInfo::Get().GetReactorTemplate(template_id);
   if (reactor == nullptr || reactor->action().empty() ||
@@ -279,7 +282,10 @@ void RunReactorScript(ChannelServer& server, user::User& user,
   user.clear_conversation();
   script::ConversationStart start =
       MakeScriptStart(script::ScriptType::kReactor, reactor->action(), user);
-  start.reactor = script::Reactor{.template_id = template_id};
+  start.reactor = script::Reactor{.template_id = template_id,
+                                  .object_id = hit.object_id,
+                                  .x = hit.x,
+                                  .y = hit.y};
   const auto started =
       server.field_manager().script_engine().Start(std::move(start));
   if (!started) {
@@ -292,6 +298,32 @@ void RunReactorScript(ChannelServer& server, user::User& user,
     return;
   }
   FinishScriptStep(server, user, *started);
+}
+
+bool RunItemScript(ChannelServer& server, user::User& user,
+                   const int16_t position, const int32_t item_id) {
+  const wz::ItemTemplate* item = wz::ItemInfo::Get().GetItem(item_id);
+  if (item == nullptr || item->spec_script().empty() ||
+      HasOpenConversation(server, user)) {
+    return false;
+  }
+  user.clear_conversation();
+  script::ConversationStart start =
+      MakeScriptStart(script::ScriptType::kItem, item->spec_script(), user);
+  start.npc = script::ScriptSpeaker{.template_id = item->spec_npc()};
+  start.item = script::Item{.item_id = item_id, .position = position};
+  const auto started =
+      server.field_manager().script_engine().Start(std::move(start));
+  if (!started) {
+    if (started.error() == script::StartError::kScriptNotFound) {
+      util::LogInfo(
+          "[Script] item {} has no script, add scripts/item/{}.luau ({})",
+          item_id, item->spec_script(), ConversationOwner(user));
+    }
+    return false;
+  }
+  FinishScriptStep(server, user, *started);
+  return true;
 }
 
 bool StartQuestScript(ChannelServer& server, user::User& user,

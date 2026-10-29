@@ -214,6 +214,9 @@ ReactorHitResult ReactorPool::Advance(Reactor& reactor,
   reactor.last_hit = now;
   const ReactorHitResult result{
       .template_id = reactor.reactor_template->template_id(),
+      .object_id = reactor.object_id,
+      .x = reactor.x,
+      .y = reactor.y,
       .destroyed =
           FindState(reactor) == nullptr || FindState(reactor)->events.empty()};
   if (!result.destroyed) {

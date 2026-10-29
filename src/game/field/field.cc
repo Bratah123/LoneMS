@@ -778,6 +778,41 @@ size_t Field::DropRewards(const wz::MobTemplate& mob, const int16_t x,
   return dropped;
 }
 
+std::optional<ObjectId> Field::DropReactorItem(
+    const int32_t item_id, const int32_t count, const int16_t x,
+    const int16_t y, const uint32_t reactor_id, const uint32_t owner_id,
+    const FieldClock::time_point now) {
+  if (channel_->rng == nullptr) {
+    return std::nullopt;
+  }
+  std::expected<item::ItemSlot, item::ItemCreateError> created =
+      item::CreateItem(item::ItemGrant{.item_id = item_id,
+                                       .count = count,
+                                       .source = item::ItemSource::kReactorDrop,
+                                       .period_millis = 0,
+                                       .variance = item::ItemVariance::kNormal},
+                       util::NowUnixMillis(), *channel_->rng);
+  if (!created) {
+    util::LogWarn("[Field {}] Reactor {} item {} x{} not created: {}",
+                  field_id(), reactor_id, item_id, count,
+                  item::ItemCreateErrorName(created.error()));
+    return std::nullopt;
+  }
+  Drop drop;
+  drop.item = std::move(*created);
+  drop.owner_id = owner_id;
+  drop.own_type = owner_id != 0 ? DropOwnType::kUser : DropOwnType::kFreeForAll;
+  drop.source_id = reactor_id;
+  drop.x = x;
+  drop.y = y;
+  drop.start_x = x;
+  drop.start_y = y;
+  drop.created = now;
+  drop.expires = now + constants::kDropExpireTime;
+  return drop_pool_.Spawn(std::move(drop), std::chrono::milliseconds::zero(),
+                          user_pool_);
+}
+
 std::optional<ReactorHitResult> Field::OnReactorHit(
     const user::User& user, const ReactorHitRequest& request,
     const FieldClock::time_point now) {

@@ -13,6 +13,10 @@ struct Reactor {
   static constexpr ScriptObjectTag kScriptTag = ScriptObjectTag::kReactor;
 
   int32_t template_id = 0;
+  uint32_t object_id = 0;
+  // Where the reactor stood when it was destroyed, where its drops land
+  int16_t x = 0;
+  int16_t y = 0;
 };
 
 }  // namespace lonems::script

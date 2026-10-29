@@ -12,6 +12,10 @@ namespace lonems::user {
 class User;
 }  // namespace lonems::user
 
+namespace lonems::game::field {
+struct ReactorHitResult;
+}  // namespace lonems::game::field
+
 namespace lonems::server {
 
 class ChannelServer;
@@ -39,7 +43,11 @@ void RunFieldEnterScripts(ChannelServer& server, user::User& user);
 
 // The reactor's Reactor.wz action script, once the user destroyed it
 void RunReactorScript(ChannelServer& server, user::User& user,
-                      int32_t template_id);
+                      const game::field::ReactorHitResult& reactor);
+
+// The item's Item.wz spec/script, spoken by spec/npc. False when none started
+bool RunItemScript(ChannelServer& server, user::User& user, int16_t position,
+                   int32_t item_id);
 
 // Creates an instance running scripts/event/<name> and warps the user in.
 // No field: the event's entry field. with_party also brings the party

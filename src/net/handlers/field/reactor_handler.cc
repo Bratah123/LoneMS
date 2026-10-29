@@ -17,7 +17,7 @@ namespace {
 void OnReactorResult(ChannelServer& server, user::User& user,
                      const std::optional<game::field::ReactorHitResult>& hit) {
   if (hit && hit->destroyed) {
-    RunReactorScript(server, user, hit->template_id);
+    RunReactorScript(server, user, *hit);
   }
 }
 

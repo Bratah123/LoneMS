@@ -717,7 +717,8 @@ void LogUnhandledPacket(const std::string_view server_name,
   const std::span<const uint8_t> dumped =
       payload.first(std::min(payload.size(), kMaxDumpedBytes));
   util::WriteLogLine(
-      PacketLogLevel(PacketDirection::kIn, opcode),
+      IsQuietOpcode(PacketDirection::kIn, opcode) ? util::LogLevel::kDebug
+                                                  : util::LogLevel::kWarn,
       std::format("[{}] [InPacket] Unhandled {} ({} bytes) from {}: {}{}",
                   server_name, DescribeOpcode(PacketDirection::kIn, opcode),
                   payload.size(), socket.address(), util::HexDump(dumped),

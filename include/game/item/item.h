@@ -103,6 +103,11 @@ inline constexpr std::array<int32_t, 11> kStateChangeItemSubTypes = {
   return std::ranges::contains(kStateChangeItemSubTypes, ItemSubType(item_id));
 }
 
+// is_script_run_cash_item 0x6D9750
+[[nodiscard]] constexpr bool IsScriptRunCashItem(const int32_t item_id) {
+  return ItemSubType(item_id) == 568;
+}
+
 // is_hpmp_change_item 0x1486340: potions, food and drinks
 [[nodiscard]] constexpr bool IsHpMpChangeItem(const int32_t item_id) {
   const int32_t sub_type = ItemSubType(item_id);

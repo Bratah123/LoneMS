@@ -1,8 +1,13 @@
 #include <lua.h>
 #include <lualib.h>
 
+#include <cstdint>
+
+#include "game/field/field.h"
 #include "script/binding/binding.h"
 #include "script/binding/reactor.h"
+#include "script/binding/user.h"
+#include "user/user.h"
 #include "wz/reactor_info.h"
 
 namespace lonems::script {
@@ -35,6 +40,26 @@ LONEMS_SCRIPT_PROPERTY(Reactor, action, "string") {
 
 LONEMS_SCRIPT_PROPERTY(Reactor, quest, "number") {
   return args.Return(Resolve(self, args).quest());
+}
+
+// Drops an item where the reactor stood, owned by the user. False: not made
+LONEMS_SCRIPT_METHOD(Reactor, dropItem,
+                     "(self, itemId: number, count: number?) -> boolean") {
+  const int32_t item_id = args.CheckInt(1);
+  const int32_t count = args.OptInt(2, 1);
+  if (count < 1) {
+    luaL_argerror(args.state(), 3, "count must be at least 1");
+  }
+  user::User& user = ConversationUser(args.state());
+  game::field::Field* field = user.field();
+  if (field == nullptr) {
+    luaL_error(args.state(), "the user is not in a field");
+  }
+  return args.Return(field
+                         ->DropReactorItem(item_id, count, self.x, self.y,
+                                           self.object_id, user.character_id(),
+                                           game::field::FieldClock::now())
+                         .has_value());
 }
 
 }  // namespace lonems::script

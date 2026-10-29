@@ -47,6 +47,9 @@ struct ReactorHitRequest {
 // What the user's action did to a reactor. The handler runs the script
 struct ReactorHitResult {
   int32_t template_id = 0;
+  ObjectId object_id = 0;
+  int16_t x = 0;
+  int16_t y = 0;
   // Reached a state with no event: the reactor left and its script runs
   bool destroyed = false;
 };

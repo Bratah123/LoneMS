@@ -629,6 +629,10 @@ class User : public std::enable_shared_from_this<User> {
   // CP 160 potions. Every refusal still answers LP 42 with byte 1
   void OnStatChangeItemUseRequest(int16_t position, int32_t item_id,
                                   std::chrono::steady_clock::time_point now);
+  // CP 166 box items. Why the request is refused, or nullopt to run the script
+  [[nodiscard]] std::optional<std::string_view> CheckScriptItemUse(
+      int16_t position, int32_t item_id,
+      std::chrono::steady_clock::time_point now);
   // CP 155 move, merge, swap, equip or unequip, always answered
   void OnChangeSlotPositionRequest(
       const game::inventory::ChangeSlotPositionRequest& request,
@@ -808,6 +812,7 @@ class User : public std::enable_shared_from_this<User> {
   std::chrono::steady_clock::time_point last_transfer_channel_request_;
   std::chrono::steady_clock::time_point last_portable_chair_request_;
   std::chrono::steady_clock::time_point last_stat_change_item_use_;
+  std::chrono::steady_clock::time_point last_script_item_use_;
   std::chrono::steady_clock::time_point last_change_slot_position_;
   std::chrono::steady_clock::time_point last_consume_item_use_;
   game::chat::ChatHelper chat_helper_;

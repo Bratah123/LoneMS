@@ -2128,8 +2128,38 @@ constexpr auto kStatChangeItemUseInterval = std::chrono::milliseconds(200);
 constexpr auto kChangeSlotPositionInterval = std::chrono::milliseconds(500);
 // KMST FIELDOPT_STATCHANGEITEMCONSUMELIMIT, checked by 0x16ADC50 on CField+860
 constexpr uint32_t kFieldOptStatChangeItemConsumeLimit = 0x400;
+// CWvsContext::SendScriptRunItemRequest 0x16AEBD0: CanSendExclRequest(500)
+constexpr auto kScriptItemUseInterval = std::chrono::milliseconds(500);
 
 }  // namespace
+
+std::optional<std::string_view> User::CheckScriptItemUse(
+    const int16_t position, const int32_t item_id,
+    const std::chrono::steady_clock::time_point now) {
+  if (now - last_script_item_use_ < kScriptItemUseInterval) {
+    return "too fast";
+  }
+  last_script_item_use_ = now;
+  if (character_data_->character_stat().hp <= 0) {
+    return "dead";
+  }
+  if (!game::item::IsScriptRunItem(item_id) &&
+      !game::item::IsScriptRunCashItem(item_id)) {
+    return "not a script run item";
+  }
+  const std::optional<game::inventory::InventoryType> type =
+      game::item::GetInventoryType(item_id);
+  const game::inventory::InventoryItem* slot =
+      type ? character_data_->inventory(*type).Find(position) : nullptr;
+  if (slot == nullptr || game::item::Base(slot->item).item_id != item_id) {
+    return "item not at that position";
+  }
+  const wz::ItemTemplate* item = wz::ItemInfo::Get().GetItem(item_id);
+  if (item == nullptr || item->spec_script().empty()) {
+    return "no Item.wz script";
+  }
+  return std::nullopt;
+}
 
 void User::OnStatChangeItemUseRequest(
     const int16_t position, const int32_t item_id,
