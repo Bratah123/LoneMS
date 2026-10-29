@@ -5,6 +5,7 @@
 #include <chrono>
 #include <cstdint>
 #include <cstdlib>
+#include <optional>
 #include <span>
 #include <string_view>
 #include <variant>
@@ -52,6 +53,101 @@ bool IsSkill(const int32_t skill_id, const skill::SkillId id) {
 
 // is_super_nova_skill 0xC6CB90
 constexpr std::array<int32_t, 2> kSuperNovaSkills = {4221052, 65121052};
+
+// CUser::OnEffect 0x14659E0 case 1 reads a field after the skill level for
+// these (0x1466A48 to 0x1466F96), which no CP 143 sender writes
+constexpr auto kSkillUseExtraFieldSkills = std::to_array<skill::SkillId>({
+    skill::SkillId::kEvan8DragonFury,
+    skill::SkillId::kDarkKnightFinalPact16,
+    skill::SkillId::kDual4ChainsOfHell,
+    skill::SkillId::kSniperHookshot,
+    skill::SkillId::kRangerHookshot,
+    skill::SkillId::kCitizenCallOfTheHunter,
+    skill::SkillId::kCitizenCapture,
+});
+// 0x14659E0 case 1 shows these at 0x1466BC2 before is_unregisterd_skill
+constexpr auto kSkillUseGuildSkills = std::to_array<skill::SkillId>({
+    skill::SkillId::kGuildRiseMinions,
+    skill::SkillId::kGuildMorePartyPlay,
+    skill::SkillId::kGuildISummonThee,
+    skill::SkillId::kGuildGuildMeetUp,
+});
+// get_ropeconnect_skill_id 0xC6EC30, read back at 0x14670C9
+constexpr auto kRopeConnectSkills = std::to_array<skill::SkillId>({
+    skill::SkillId::kKaiserJrVerticalGrapple,
+    skill::SkillId::kABursterJrGrapplingHeart,
+});
+// sub_1532A10's TryRegisterTeleport senders, read back at 0x14670DF
+constexpr auto kBlinkSkills = std::to_array<skill::SkillId>({
+    skill::SkillId::kLuminousJrFlashBlink,
+    skill::SkillId::kStrikerFlash,
+    skill::SkillId::kHiddenJrFoxTrot,
+    skill::SkillId::kJettVortexJump,
+});
+// SendRopeConnectEffectRequest 0x1532B00: the start y, then the rope's x, y
+constexpr size_t kRopeConnectPoints = 3;
+// sub_1532A10: the origin and the destination point
+constexpr size_t kBlinkPoints = 4;
+// DoActiveSkill_RepeatSkill 0x1548436: the repeat point
+constexpr size_t kSuperNovaPoints = 2;
+// is_unregisterd_skill 0xC6E760: root 9xxx, except the event root 9500
+constexpr int32_t kUnregisterdSkillDivisor = 10'000'000;
+constexpr int32_t kUnregisterdSkillDigit = 9;
+constexpr int32_t kEventSkillRoot = 9500;
+
+template <size_t N>
+bool ContainsSkill(const std::array<skill::SkillId, N>& ids,
+                   const int32_t skill_id) {
+  return std::ranges::contains(ids, static_cast<skill::SkillId>(skill_id));
+}
+
+// is_unregisterd_skill 0xC6E760, the client's spelling
+bool IsUnregisterdSkill(const int32_t skill_id) {
+  return (skill_id <= 0 || skill::GetSkillRoot(skill_id) != kEventSkillRoot) &&
+         skill_id / kUnregisterdSkillDivisor == kUnregisterdSkillDigit;
+}
+
+size_t GetSkillEffectPointCount(const SkillEffectLayout layout) {
+  switch (layout) {
+    case SkillEffectLayout::kRopeConnect:
+      return kRopeConnectPoints;
+    case SkillEffectLayout::kBlink:
+    case SkillEffectLayout::kDarkShock:
+      return kBlinkPoints;
+    case SkillEffectLayout::kSuperNova:
+      return kSuperNovaPoints;
+    case SkillEffectLayout::kSkillUse:
+    case SkillEffectLayout::kRadiantDriverRush:
+    case SkillEffectLayout::kUnsupported:
+      return 0;
+  }
+  return 0;
+}
+
+// A skill TryDoingRepeatSkill 0x15565A0 attacks with while a stat's n is set
+struct TemporaryStatRepeat {
+  skill::SkillId skill;
+  stat::CharacterTemporaryStat stat;
+};
+// 0x15565A0 cases, 80010019 left out since Skill.wz lacks it
+constexpr std::array<TemporaryStatRepeat, 5> kTemporaryStatRepeats = {{
+    {.skill = skill::SkillId::kDSlayer4DarkMetamorphosis,
+     .stat = stat::CharacterTemporaryStat::kDevilishPower},
+    {.skill = skill::SkillId::kArchmageFirePoisonInfernoAura,
+     .stat = stat::CharacterTemporaryStat::kFireAura},
+    {.skill = skill::SkillId::kKanna4BlackheartedCurse,
+     .stat = stat::CharacterTemporaryStat::kNautilusFinalAttack},
+    {.skill = skill::SkillId::kUnknownHayatoJrSkill1186,
+     .stat = stat::CharacterTemporaryStat::kHiddenPossession},
+    {.skill = skill::SkillId::kHayato3BattoujutsuSoul,
+     .stat = stat::CharacterTemporaryStat::kHiddenPossession},
+}};
+
+// tSubTime (SKILLLEVELDATA +492), the gap between two repeat attacks
+std::chrono::milliseconds GetRepeatSubTime(const wz::SkillLevelData& level) {
+  return std::chrono::milliseconds{std::max<int64_t>(
+      level.sub_time(), constants::kMinRepeatAttackInterval.count())};
+}
 
 // is_rush_bomb_skill 0xC6B140 compares these (immediates 0xC6B144-0xC6B1A9)
 constexpr std::array<int32_t, 17> kRushBombSkills = {
@@ -187,6 +283,48 @@ bool IsSuperNovaSkill(const int32_t skill_id) {
   return Contains(kSuperNovaSkills, skill_id);
 }
 
+// CUser::OnEffect 0x14659E0 checks these in this order. Dark Shock's sender
+// writes the SkillSpecial body (case 9, 0x1467C4C), not a case 1 one
+SkillEffectLayout GetSkillEffectLayout(const int32_t skill_id) {
+  if (IsSkill(skill_id, skill::SkillId::kMichael2RadiantDriverRush)) {
+    return SkillEffectLayout::kRadiantDriverRush;
+  }
+  if (IsSkill(skill_id, skill::SkillId::kBMage3DarkShock1016)) {
+    return SkillEffectLayout::kDarkShock;
+  }
+  if (ContainsSkill(kSkillUseExtraFieldSkills, skill_id)) {
+    return SkillEffectLayout::kUnsupported;
+  }
+  if (ContainsSkill(kSkillUseGuildSkills, skill_id)) {
+    return SkillEffectLayout::kSkillUse;
+  }
+  if (ContainsSkill(kRopeConnectSkills, skill_id)) {
+    return SkillEffectLayout::kRopeConnect;
+  }
+  if (ContainsSkill(kBlinkSkills, skill_id)) {
+    return SkillEffectLayout::kBlink;
+  }
+  if (IsSuperNovaSkill(skill_id)) {
+    return SkillEffectLayout::kSuperNova;
+  }
+  if (IsUnregisterdSkill(skill_id)) {
+    return SkillEffectLayout::kUnsupported;
+  }
+  return SkillEffectLayout::kSkillUse;
+}
+
+// CUser::TryDoingRush 0x142A2F4 sends 51100006 for Radiant Driver, and
+// TryDoingRocketBoosterEnd 0x1549325 the level of Rocket Booster
+int32_t GetSkillEffectSource(const int32_t skill_id) {
+  if (IsSkill(skill_id, skill::SkillId::kMichael2RadiantDriverRush)) {
+    return skill::SkillIdValue(skill::SkillId::kMichael2RadiantDriver);
+  }
+  if (IsSkill(skill_id, skill::SkillId::kMechanicRocketBoosterLanding)) {
+    return skill::SkillIdValue(skill::SkillId::kMechanicRocketBooster);
+  }
+  return skill_id;
+}
+
 bool IsZeroSkill(const int32_t skill_id) {
   return skill_id != 0 &&
          std::ranges::contains(kZeroSkillJobs, skill_id / kSkillJobDivisor);
@@ -209,16 +347,51 @@ int32_t MaxKeydownAttacks(const KeydownHold& hold,
 
 RepeatSkill MakeRepeatSkill(const int32_t skill_id,
                             const wz::SkillLevelData& level,
-                            const std::chrono::steady_clock::time_point now) {
+                            const std::chrono::steady_clock::time_point now,
+                            const bool at_cast) {
   // TryDoingRepeatSkill attacks while now < start + 1000 * tTime
   const std::chrono::seconds time{std::max(level.time(), 0)};
-  const std::chrono::milliseconds sub_time{std::max<int64_t>(
-      level.sub_time(), constants::kMinRepeatAttackInterval.count())};
+  // DoActiveSkill_RepeatSkill 0x1547CB0 starts it after the effect frames
+  const std::chrono::milliseconds effect{
+      at_cast ? constants::kRepeatCastEffectDelay.count() : 0};
   return RepeatSkill{.skill_id = skill_id,
+                     .stat = std::nullopt,
                      .started = now,
-                     .end = now + time + constants::kRepeatAttackSlack,
-                     .sub_time = sub_time,
-                     .attacks = 1};
+                     .end = now + effect + time + constants::kRepeatAttackSlack,
+                     .sub_time = GetRepeatSubTime(level),
+                     .attacks = at_cast ? 0 : 1,
+                     .effect_relayed = false};
+}
+
+RepeatSkill MakeTemporaryStatRepeat(
+    const int32_t skill_id, const stat::CharacterTemporaryStat stat,
+    const wz::SkillLevelData& level,
+    const std::chrono::steady_clock::time_point started) {
+  return RepeatSkill{.skill_id = skill_id,
+                     .stat = stat,
+                     .started = started,
+                     .end = std::chrono::steady_clock::time_point::max(),
+                     .sub_time = GetRepeatSubTime(level),
+                     .attacks = 0,
+                     .effect_relayed = false};
+}
+
+bool IsTemporaryStatRepeatSkill(const int32_t skill_id) {
+  return std::ranges::any_of(kTemporaryStatRepeats,
+                             [&](const TemporaryStatRepeat& repeat) {
+                               return IsSkill(skill_id, repeat.skill);
+                             });
+}
+
+std::optional<stat::CharacterTemporaryStat> GetRepeatSkillStat(
+    const int32_t skill_id, const stat::TemporaryStats& temporary) {
+  for (const TemporaryStatRepeat& repeat : kTemporaryStatRepeats) {
+    if (IsSkill(skill_id, repeat.skill) &&
+        temporary.GetValue(repeat.stat) != 0) {
+      return repeat.stat;
+    }
+  }
+  return std::nullopt;
 }
 
 int32_t MaxRepeatAttacks(const RepeatSkill& repeat,
@@ -529,6 +702,19 @@ bool SkillPrepareRequest::Decode(net::InPacket& packet) {
     y = static_cast<int16_t>(packet.Decode2());
   }
   return !packet.failed();
+}
+
+bool SkillEffectRequest::Decode(net::InPacket& packet) {
+  skill_id = static_cast<int32_t>(packet.Decode4());
+  skill_level = packet.Decode1();
+  unknown_effect_byte = packet.Decode1();
+  layout = GetSkillEffectLayout(skill_id);
+  point_count = GetSkillEffectPointCount(layout);
+  for (int32_t& point : std::span(points).first(point_count)) {
+    point = static_cast<int32_t>(packet.Decode4());
+  }
+  return !packet.failed() &&
+         (layout == SkillEffectLayout::kUnsupported || packet.remaining() == 0);
 }
 
 AttackerStat MakeAttackerStat(const character::CharacterData& character,

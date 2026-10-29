@@ -49,6 +49,12 @@ inline constexpr std::chrono::seconds kKeydownHoldTimeout{30};
 inline constexpr std::chrono::milliseconds kMinRepeatAttackInterval{90};
 // Network jitter a repeat skill's attacks may arrive early or late by
 inline constexpr std::chrono::seconds kRepeatAttackSlack{1};
+// The longest super nova effect (4221052, 1170 ms of Skill.wz frames). A
+// repeat opened by its cast starts attacking after it
+inline constexpr std::chrono::milliseconds kRepeatCastEffectDelay{1170};
+// How long after the server ends a temporary stat an attack may still count
+// it, since the client sent that attack before LP 46 reached it
+inline constexpr std::chrono::seconds kAttackCountGrace{1};
 
 // HP a character has after the death return to town
 inline constexpr int32_t kDeathReturnHp = 50;

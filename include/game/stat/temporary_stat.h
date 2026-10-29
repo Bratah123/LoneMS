@@ -228,6 +228,12 @@ struct DurationRate {
   int32_t percent = 0;
 };
 
+// An entry a reset erased, and when
+struct EndedTemporaryStat {
+  TemporaryStatEntry entry;
+  TemporaryStatClock::time_point ended;
+};
+
 // The temporary stats of one character, set by buffs
 class TemporaryStats {
  public:
@@ -254,6 +260,12 @@ class TemporaryStats {
     return entries_;
   }
   [[nodiscard]] CharacterTemporaryStatFlag flag() const;
+  // Whether a reset erased an entry at or after since
+  [[nodiscard]] bool HasEndedSince(TemporaryStatClock::time_point since) const;
+  // A copy that also holds the entries a reset erased at or after since and
+  // no entry holds again
+  [[nodiscard]] TemporaryStats WithEndedSince(
+      TemporaryStatClock::time_point since) const;
 
   // The Larkness gauges and stacks, which a Larkness reset keeps (0x4427D7)
   [[nodiscard]] const LarknessState& larkness() const { return larkness_; }
@@ -286,7 +298,8 @@ class TemporaryStats {
                        RemotePart part) const;
 
  private:
-  CharacterTemporaryStatFlag Erase(auto predicate);
+  CharacterTemporaryStatFlag Erase(auto predicate,
+                                   TemporaryStatClock::time_point ended);
   [[nodiscard]] size_t CountEntries(CharacterTemporaryStat stat) const;
   void EncodeIndieTempStat(net::OutPacket& packet,
                            const CharacterTemporaryStatFlag& flag,
@@ -306,6 +319,11 @@ class TemporaryStats {
   DiceInfo dice_info_;
   StopForceAtom stop_force_atom_;
   uint8_t defense_att_ = 0;
+  // The entries resets erased last, the oldest overwritten first
+  std::array<EndedTemporaryStat, constants::kRecentlyEndedTemporaryStats>
+      ended_{};
+  size_t ended_next_ = 0;
+  size_t ended_count_ = 0;
 };
 
 }  // namespace lonems::game::stat

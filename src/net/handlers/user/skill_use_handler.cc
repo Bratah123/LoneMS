@@ -7,6 +7,7 @@
 #include <string_view>
 
 #include "game/character/job.h"
+#include "game/combat/combat.h"
 #include "game/skill/skill.h"
 #include "game/skill/skill_handler.h"
 #include "game/skill/skill_id.h"
@@ -132,6 +133,19 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserSkillUseRequest) {
                                    .affected_member_bits = affected_member_bits,
                                    .summon = summon},
       std::chrono::steady_clock::now());
+}
+
+// CP 143 (KMST CP_UserEffectLocal) from SendSkillEffectRequest 0x1532960,
+// sub_1532A10, SendRopeConnectEffectRequest 0x1532B00 or the super nova
+// repeat. None sets ExclRequestSent, so nothing answers it
+LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserEffectLocal) {
+  game::combat::SkillEffectRequest request;
+  if (!request.Decode(packet)) {
+    util::LogWarn("[{}] {} skill effect request (skill {}) malformed",
+                  server.name(), client.character_id(), request.skill_id);
+    return;
+  }
+  client.OnSkillEffectRequest(request, std::chrono::steady_clock::now());
 }
 
 }  // namespace lonems::server

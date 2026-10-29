@@ -20,6 +20,8 @@ inline constexpr int64_t kMobCapacityRiseStartPercent = 50;
 inline constexpr int64_t kMobCapacityFullPercent = 200;
 // How often a field refills its mobTime 0 lives when Map.wz sets no interval
 inline constexpr std::chrono::milliseconds kDefaultCreateMobInterval{7000};
+// How much earlier than its start an Effect.wz scene's CP 85 is accepted
+inline constexpr std::chrono::milliseconds kReservedTransferSlack{1000};
 // UTC hours that start the day and the night for Map.wz useDay / useNight
 inline constexpr int32_t kDayStartHour = 6;
 inline constexpr int32_t kNightStartHour = 18;

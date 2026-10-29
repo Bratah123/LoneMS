@@ -84,6 +84,9 @@ struct SummonedType {
 // The widest Skill.wz summon/attack*/info of a summon: mobCount and range
 struct SummonedAttackInfo {
   int32_t mob_count = 0;
+  // attackCount, 1 when an info lacks it (LoadAttackInfo 0xD65110), 0 when
+  // the summon has no attack info
+  int32_t attack_count = 0;
   bool has_range = false;
   int32_t lt_x = 0;
   int32_t lt_y = 0;

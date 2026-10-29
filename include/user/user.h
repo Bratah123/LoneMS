@@ -400,6 +400,11 @@ class User : public std::enable_shared_from_this<User> {
       const game::combat::AttackRequest& request, const wz::SkillEntry* skill,
       int32_t skill_level,
       const game::combat::CalcDamageSkillSource& skills) const;
+  // The same under other temporary stats, such as ones that just ended
+  [[nodiscard]] game::combat::AttackCount GetAttackCount(
+      const game::combat::AttackRequest& request, const wz::SkillEntry* skill,
+      int32_t skill_level, const game::combat::CalcDamageSkillSource& skills,
+      const game::stat::TemporaryStats& temporary) const;
   // CUserLocal::GetTotalCHUC 0x149E280
   [[nodiscard]] int32_t GetTotalChuc() const;
   // CUserLocal::GetStarForceClass 0x1488DA0, 5 outside a field
@@ -560,6 +565,17 @@ class User : public std::enable_shared_from_this<User> {
                     const FieldPosition& position);
   void OnLeaveField();
 
+  // LP 599. Set false with a delay releases the client's lock that much later
+  void SetDirectionMode(bool set, int32_t delay_ms);
+  [[nodiscard]] bool direction_mode() const { return direction_mode_; }
+  // Plays an Effect.wz scene (UserEffect 23) and keeps its type 2 field. False
+  // when Effect.wz lacks the scene
+  [[nodiscard]] bool ShowReservedEffect(
+      std::string_view scene, std::chrono::steady_clock::time_point now);
+  // True once for the CP 85 target the last scene sends, after its start
+  [[nodiscard]] bool TakeReservedTransfer(
+      int32_t field_id, std::chrono::steady_clock::time_point now);
+
   void OnMove(const FieldPosition& position) { position_ = position; }
 
   // The one StatChanged path every CharacterStat mutator ends in
@@ -669,6 +685,10 @@ class User : public std::enable_shared_from_this<User> {
   // CP 229 after the handler decoded it. Every answer unlocks the client
   void OnSkillUseRequest(const game::skill::SkillUseRequest& request,
                          std::chrono::steady_clock::time_point now);
+  // CP 143: shows a learned skill's effect to the field as LP 550. A super
+  // nova's opens the repeat when no CP 229 did, once per repeat. No reply
+  void OnSkillEffectRequest(const game::combat::SkillEffectRequest& request,
+                            std::chrono::steady_clock::time_point now);
   // False while the skill cools down, else starts its cooltime with LP 745
   [[nodiscard]] bool TakeSkillCooltime(
       const wz::SkillEntry& skill, int32_t level,
@@ -915,6 +935,11 @@ class User : public std::enable_shared_from_this<User> {
   // clone summon (CUser::SetUserCloneSummonedBehavior 0x1416A00)
   void FinishCloneAttack(const game::combat::AttackRequest& request,
                          game::field::ObjectId clone_id);
+  // The repeat this attack continues or a held stat opens, nullopt when it
+  // is no free repeat (TryDoingRepeatSkill 0x15565A0)
+  [[nodiscard]] std::optional<game::combat::RepeatSkill> FindRepeatAttack(
+      int32_t skill_id, const wz::SkillLevelData& skill,
+      std::chrono::steady_clock::time_point now) const;
   // The CharacterData mSkillCooltime record, which SetField sends, and back
   void LoadSkillCooltimes(std::chrono::steady_clock::time_point now);
   void StoreSkillCooltimes(std::chrono::steady_clock::time_point now);
@@ -1005,6 +1030,13 @@ class User : public std::enable_shared_from_this<User> {
   game::combat::ReplayLogLimit damage_notice_;
   std::chrono::steady_clock::time_point last_poison_tick_;
   uint8_t field_key_ = 0;
+  // The field a played Effect.wz scene sends the client to, and from when
+  struct ReservedTransfer {
+    int32_t field_id = 0;
+    std::chrono::steady_clock::time_point not_before;
+  };
+  std::optional<ReservedTransfer> reserved_transfer_;
+  bool direction_mode_ = false;
   std::optional<script::ConversationHandle> conversation_;
   bool dirty_ = false;
   std::optional<int32_t> active_damage_skin_;

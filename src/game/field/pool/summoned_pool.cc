@@ -13,11 +13,13 @@
 #include <utility>
 #include <vector>
 
+#include "game/combat/attack_post_step.h"
 #include "game/combat/calc_damage.h"
 #include "game/combat/calc_damage_summon.h"
 #include "game/combat/combat.h"
 #include "game/combat/damage_replay.h"
 #include "game/combat/summoned_damage_replay.h"
+#include "game/constants/combat_constants.h"
 #include "game/constants/summoned_constants.h"
 #include "game/field/field.h"
 #include "game/field/field_data.h"
@@ -77,6 +79,44 @@ Summoned* FindOwnedById(ObjectSlots<Summoned>& pool, const user::User& owner,
 bool IsWithin(const int32_t ax, const int32_t ay, const int32_t bx,
               const int32_t by, const int32_t range_x, const int32_t range_y) {
   return std::abs(ax - bx) <= range_x && std::abs(ay - by) <= range_y;
+}
+
+// The summon skill's counts by CSummoned::TryDoingAttack 0xD55C80, an extra
+// attack skill's by its level data
+combat::SummonedAttackCount CountSummonedAttack(
+    const user::User& owner, const Summoned& summoned,
+    const summoned::SummonedAttackRequest& request,
+    const wz::SkillLevelData& data, const summoned::SummonedAttackInfo* info,
+    const combat::CalcDamageSkillSource& skills,
+    const stat::TemporaryStats& temporary) {
+  if (request.skill_id != summoned.skill_id()) {
+    return combat::SummonedAttackCount{
+        .lines = std::max(1, data.attack_count()),
+        .max_targets = std::max(
+            {1, data.mob_count(), info != nullptr ? info->mob_count : 0})};
+  }
+  const stat::PassiveSkillData& psd = owner.passive_skill_data();
+  int32_t target_plus = psd.target_plus;
+  if (const stat::AdditionPsd* addition =
+          psd.FindAdditionPsd(summoned.skill_id())) {
+    target_plus += addition->target_plus;
+  }
+  return combat::GetSummonedAttackCount(combat::SummonedAttackCountInput{
+      .skill_id = summoned.skill_id(),
+      .skill_level = summoned.skill_level(),
+      .level_mob_count = data.mob_count(),
+      .level_attack_count = data.attack_count(),
+      .info_mob_count = info != nullptr ? info->mob_count : 0,
+      .info_attack_count = info != nullptr ? info->attack_count : 0,
+      .target_plus = target_plus,
+      .skills = &skills,
+      .temporary = &temporary});
+}
+
+bool FitsSummonedAttackCount(const summoned::SummonedAttackRequest& request,
+                             const combat::SummonedAttackCount& count) {
+  return std::cmp_less_equal(request.target_count, count.max_targets) &&
+         std::cmp_less_equal(request.hit_count, count.lines);
 }
 
 // CSummoned::Init 0xD5FE80 runs on every LP 747 the owner's client handles
@@ -305,12 +345,28 @@ void SummonedPool::OnAttack(Field& field, user::User& owner,
   const wz::SkillLevelData data = entry->GetLevelData(level);
   const summoned::SummonedAttackInfo* info =
       summoned::GetSummonedAttackInfo(summoned->skill_id());
-  const auto max_targets = static_cast<size_t>(
-      std::max({1, data.mob_count(), info != nullptr ? info->mob_count : 0}));
-  const auto max_hits = static_cast<size_t>(std::max(1, data.attack_count()));
-  if (request.target_count > max_targets || request.hit_count > max_hits) {
-    refuse("more targets or hits than the skill allows");
-    return;
+  const combat::CharacterDataSkillSource skills(owner.character_data());
+  combat::SummonedAttackCount count = CountSummonedAttack(
+      owner, *summoned, request, data, info, skills, owner.temporary_stats());
+  if (!FitsSummonedAttackCount(request, count)) {
+    // The client sent it before the LP 46 that ended a line raising stat
+    const auto since = now - constants::kAttackCountGrace;
+    std::optional<combat::SummonedAttackCount> grace;
+    if (owner.temporary_stats().HasEndedSince(since)) {
+      grace =
+          CountSummonedAttack(owner, *summoned, request, data, info, skills,
+                              owner.temporary_stats().WithEndedSince(since));
+    }
+    if (!grace || !FitsSummonedAttackCount(request, *grace)) {
+      util::LogWarn(
+          "[Summoned] {} summon {} attack (skill {}) refused: {} targets x {} "
+          "lines, at most {} x {}",
+          owner.character_id(), request.summoned_id, request.skill_id,
+          request.target_count, request.hit_count, count.max_targets,
+          count.lines);
+      return;
+    }
+    count = *grace;
   }
   if (!IsWithin(request.user_x, request.user_y, owner.position().x,
                 owner.position().y, constants::kSummonedPositionSlackX,
@@ -389,9 +445,13 @@ void SummonedPool::OnAttack(Field& field, user::User& owner,
   }
 
   // The client's own lines where the replay matched them, else the bound
-  const combat::CharacterDataSkillSource skills(owner.character_data());
-  const combat::SummonedReplayInput input =
+  combat::SummonedReplayInput input =
       owner.MakeSummonedReplayInput(attacker, request, skills);
+  if (request.skill_id == attacker.skill_id() &&
+      std::cmp_not_equal(request.hit_count, count.lines) &&
+      input.support == combat::CalcDamageSupport::kExact) {
+    input.support = combat::CalcDamageSupport::kLineCount;
+  }
   const combat::SummonedAttackReplay replay =
       owner.mutable_summoned_damage_replay().Resolve(
           draws, input, std::span(replay_targets).first(accepted.target_count),

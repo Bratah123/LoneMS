@@ -92,6 +92,8 @@ SummonedAttackInfo AttackInfoFromSummonNode(const wz::WzProperty summon) {
       continue;
     }
     attack.mob_count = std::max(attack.mob_count, info.GetInt("mobCount", 0));
+    attack.attack_count =
+        std::max(attack.attack_count, info.GetInt("attackCount", 1));
     const wz::WzProperty range = info["range"];
     if (!range["lt"].valid() || !range["rb"].valid()) {
       continue;
@@ -100,6 +102,7 @@ SummonedAttackInfo AttackInfoFromSummonNode(const wz::WzProperty summon) {
     const wz::WzVector rb = range["rb"].GetVector();
     if (!attack.has_range) {
       attack = SummonedAttackInfo{.mob_count = attack.mob_count,
+                                  .attack_count = attack.attack_count,
                                   .has_range = true,
                                   .lt_x = lt.x,
                                   .lt_y = lt.y,

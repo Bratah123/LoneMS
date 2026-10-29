@@ -1,6 +1,7 @@
 #include "net/packets/user/user_packet.h"
 
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <string_view>
 
@@ -18,6 +19,9 @@ constexpr uint32_t kOneSkillCooltime = 1;
 
 // CUserLocal::OnSeverAckMobZoneStateChange 0x148BEA0 reads this u8, unused
 constexpr uint8_t kMobZoneStateAck = 1;
+
+// sub_1532A10 writes 0 here (0x1532A8A), and CUser::OnEffect case 9 drops it
+constexpr uint8_t kUnusedSkillSpecialByte = 0;
 
 }  // namespace
 
@@ -79,6 +83,38 @@ OutPacket UserEffectLocalSkillAffected(const int32_t skill_id,
   return packet;
 }
 
+OutPacket UserEffectRemoteSkillUse(const uint32_t character_id,
+                                   const int32_t skill_id,
+                                   const int32_t character_level,
+                                   const std::optional<int32_t> skill_level,
+                                   const std::span<const int32_t> tail) {
+  OutPacket packet = UserEffectRemote(character_id, UserEffectType::kSkillUse);
+  packet.Encode4(static_cast<uint32_t>(skill_id));
+  packet.Encode1(static_cast<uint8_t>(character_level));
+  if (skill_level) {
+    packet.Encode1(static_cast<uint8_t>(*skill_level));
+  }
+  for (const int32_t value : tail) {
+    packet.Encode4(static_cast<uint32_t>(value));
+  }
+  return packet;
+}
+
+OutPacket UserEffectRemoteSkillSpecial(const uint32_t character_id,
+                                       const int32_t skill_id,
+                                       const int32_t skill_level,
+                                       const std::span<const int32_t> tail) {
+  OutPacket packet =
+      UserEffectRemote(character_id, UserEffectType::kSkillSpecial);
+  packet.Encode4(static_cast<uint32_t>(skill_id));
+  packet.Encode1(static_cast<uint8_t>(skill_level));
+  packet.Encode1(kUnusedSkillSpecialByte);
+  for (const int32_t value : tail) {
+    packet.Encode4(static_cast<uint32_t>(value));
+  }
+  return packet;
+}
+
 OutPacket UserEffectRemoteSkillAffected(const uint32_t character_id,
                                         const int32_t skill_id,
                                         const int32_t level) {
@@ -86,6 +122,24 @@ OutPacket UserEffectRemoteSkillAffected(const uint32_t character_id,
       UserEffectRemote(character_id, UserEffectType::kSkillAffected);
   packet.Encode4(static_cast<uint32_t>(skill_id));
   packet.Encode1(static_cast<uint8_t>(level));
+  return packet;
+}
+
+OutPacket UserEffectLocalReserved(const bool screen_coord, const int32_t r_x,
+                                  const int32_t r_y,
+                                  const std::string_view scene) {
+  OutPacket packet = UserEffectLocal(UserEffectType::kReservedEffect);
+  packet.Encode1(screen_coord ? 1 : 0);
+  packet.Encode4(static_cast<uint32_t>(r_x));
+  packet.Encode4(static_cast<uint32_t>(r_y));
+  packet.EncodeStr(scene);
+  return packet;
+}
+
+OutPacket SetDirectionMode(const bool set, const int32_t delay_ms) {
+  OutPacket packet(opcode::Server::kSetDirectionMode);
+  packet.Encode1(set ? 1 : 0);
+  packet.Encode4(static_cast<uint32_t>(delay_ms));
   return packet;
 }
 

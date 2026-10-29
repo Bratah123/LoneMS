@@ -755,6 +755,30 @@ int32_t GetAttackCountLines(const AttackCount& count,
       0, kMaxLines);
 }
 
+SummonedAttackCount GetSummonedAttackCount(
+    const SummonedAttackCountInput& input) {
+  SummonedAttackCount count;
+  // LoadAttackInfo 0xD65110 or is_diff_attack_info_skill_level's nMobCount
+  const int32_t mob_count =
+      std::max({1, input.level_mob_count, input.info_mob_count});
+  count.max_targets =
+      std::clamp(util::AddWrapped(mob_count, std::max(input.target_plus, 0)), 1,
+                 kMaxLines);
+  // A summon with no attack info keeps its level data's attackCount
+  int32_t lines = input.info_attack_count > 0
+                      ? input.info_attack_count
+                      : std::max(input.level_attack_count, 1);
+  if (input.skill_level > 0) {
+    lines = GetAdvancedAttackCountByHyper(*input.skills, input.skill_id, lines);
+  }
+  // 0xD5619F: Rolling Rainbow under BuckShot multiplies its lines
+  if (IsSkill(input.skill_id, SkillId::kCannonShooter4RollingRainbow)) {
+    lines = ApplyBuckShot(*input.skills, *input.temporary, lines);
+  }
+  count.lines = std::clamp(lines, 1, kMaxLines);
+  return count;
+}
+
 bool HasAdvancedCountHyperSkill(const int32_t skill_id) {
   return FindHyperSkill(kAttackCountHyperSkills, skill_id) != nullptr ||
          FindHyperSkill(kBulletCountHyperSkills, skill_id) != nullptr;

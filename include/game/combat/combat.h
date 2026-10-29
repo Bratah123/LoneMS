@@ -5,6 +5,7 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <string_view>
 
@@ -194,6 +195,49 @@ struct SkillPrepareRequest {
   [[nodiscard]] bool Decode(net::InPacket& packet);
 };
 
+// What CUser::OnEffect 0x14659E0 reads for a CP 143 skill after the header,
+// which is also what that skill's sender appends
+enum class SkillEffectLayout : uint8_t {
+  // Case 1 SkillUse, nothing more
+  kSkillUse,
+  // Case 1 with no skill level
+  kRadiantDriverRush,
+  // Case 1, u32 start y, u32 x, u32 y
+  kRopeConnect,
+  // Case 1, the origin and destination points
+  kBlink,
+  // Case 1, the repeat point
+  kSuperNova,
+  // Case 9 SkillSpecial, u8 level, u8, the origin and destination points
+  kDarkShock,
+  // Case 1 reads a field no CP 143 carries
+  kUnsupported,
+};
+[[nodiscard]] SkillEffectLayout GetSkillEffectLayout(int32_t skill_id);
+// The skill whose level the sender of a CP 143 effect reads
+[[nodiscard]] int32_t GetSkillEffectSource(int32_t skill_id);
+
+// The most u32 a CP 143 sender appends (sub_1532A10)
+inline constexpr size_t kMaxSkillEffectPoints = 4;
+
+// A CP 143 from CUserLocal::SendSkillEffectRequest 0x1532960, sub_1532A10,
+// SendRopeConnectEffectRequest 0x1532B00 or DoActiveSkill_RepeatSkill
+struct SkillEffectRequest {
+  int32_t skill_id = 0;
+  uint8_t skill_level = 0;
+  // SendSkillEffectRequest's third argument, 0 or 1, read by no remote
+  uint8_t unknown_effect_byte = 0;
+  SkillEffectLayout layout = SkillEffectLayout::kSkillUse;
+  std::array<int32_t, kMaxSkillEffectPoints> points{};
+  size_t point_count = 0;
+
+  [[nodiscard]] std::span<const int32_t> point_list() const {
+    return std::span(points).first(point_count);
+  }
+  // False for a short packet or bytes past the skill's layout
+  [[nodiscard]] bool Decode(net::InPacket& packet);
+};
+
 // The client state the damage replay found an attack was computed in
 enum class ReplayVariantKind : uint8_t {
   // The server's own inputs, or no replay
@@ -246,18 +290,34 @@ struct KeydownHold {
 // CUserLocal::REPEAT_SKILL: a cast TryDoingRepeatSkill 0x15565A0 repeats
 struct RepeatSkill {
   int32_t skill_id = 0;
+  // The temporary stat it repeats while held, none for a super nova
+  std::optional<stat::CharacterTemporaryStat> stat;
   std::chrono::steady_clock::time_point started;
   std::chrono::steady_clock::time_point end;
   std::chrono::milliseconds sub_time{0};
   int32_t attacks = 0;
+  // CP 143 showed its effect to the field
+  bool effect_relayed = false;
 };
-// The repeat a super nova's first accepted attack opens, that attack counted
+// The super nova repeat a cast opens (CP 229 or CP 143, no attack counted
+// yet) or its first accepted attack opens (that attack counted)
 [[nodiscard]] RepeatSkill MakeRepeatSkill(
     int32_t skill_id, const wz::SkillLevelData& level,
-    std::chrono::steady_clock::time_point now);
+    std::chrono::steady_clock::time_point now, bool at_cast);
+// The repeat a temporary stat drives from its start until it ends
+[[nodiscard]] RepeatSkill MakeTemporaryStatRepeat(
+    int32_t skill_id, stat::CharacterTemporaryStat stat,
+    const wz::SkillLevelData& level,
+    std::chrono::steady_clock::time_point started);
 // The attacks a repeat this old may have sent, the first one included
 [[nodiscard]] int32_t MaxRepeatAttacks(
     const RepeatSkill& repeat, std::chrono::steady_clock::time_point now);
+// TryDoingRepeatSkill 0x15565A0: the stat a held skill repeats under, when
+// temporary holds it for that skill
+[[nodiscard]] std::optional<stat::CharacterTemporaryStat> GetRepeatSkillStat(
+    int32_t skill_id, const stat::TemporaryStats& temporary);
+// Whether TryDoingRepeatSkill repeats skill_id while a temporary stat holds
+[[nodiscard]] bool IsTemporaryStatRepeatSkill(int32_t skill_id);
 
 // is_super_nova_skill 0xC6CB90
 [[nodiscard]] bool IsSuperNovaSkill(int32_t skill_id);

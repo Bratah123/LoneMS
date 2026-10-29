@@ -583,13 +583,17 @@ CharacterTemporaryStatFlag TemporaryStats::Set(
   return flag;
 }
 
-CharacterTemporaryStatFlag TemporaryStats::Erase(auto predicate) {
+CharacterTemporaryStatFlag TemporaryStats::Erase(
+    auto predicate, const TemporaryStatClock::time_point ended) {
   CharacterTemporaryStatFlag flag;
   std::erase_if(entries_, [&](const TemporaryStatEntry& entry) {
     if (!predicate(entry)) {
       return false;
     }
     flag.Set(entry.stat);
+    ended_[ended_next_] = EndedTemporaryStat{.entry = entry, .ended = ended};
+    ended_next_ = (ended_next_ + 1) % ended_.size();
+    ended_count_ = std::min(ended_count_ + 1, ended_.size());
     return true;
   });
   if (flag.Test(Cts::kMobZoneState)) {
@@ -611,7 +615,8 @@ CharacterTemporaryStatFlag TemporaryStats::Erase(auto predicate) {
 CharacterTemporaryStatFlag TemporaryStats::ResetStat(
     const CharacterTemporaryStat stat) {
   return Erase(
-      [&](const TemporaryStatEntry& entry) { return entry.stat == stat; });
+      [&](const TemporaryStatEntry& entry) { return entry.stat == stat; },
+      TemporaryStatClock::now());
 }
 
 bool TemporaryStats::SetMobZoneStateMob(const uint32_t mob_id, const bool in) {
@@ -620,17 +625,51 @@ bool TemporaryStats::SetMobZoneStateMob(const uint32_t mob_id, const bool in) {
 
 CharacterTemporaryStatFlag TemporaryStats::ResetByReason(const int32_t reason) {
   return Erase(
-      [&](const TemporaryStatEntry& entry) { return entry.reason == reason; });
+      [&](const TemporaryStatEntry& entry) { return entry.reason == reason; },
+      TemporaryStatClock::now());
 }
 
 CharacterTemporaryStatFlag TemporaryStats::ResetExpired(
     const TemporaryStatClock::time_point now) {
-  return Erase([&](const TemporaryStatEntry& entry) {
-    if (entry.duration_ms == 0 && IsTwoStateTemporaryStat(entry.stat)) {
-      return false;
+  return Erase(
+      [&](const TemporaryStatEntry& entry) {
+        if (entry.duration_ms == 0 && IsTwoStateTemporaryStat(entry.stat)) {
+          return false;
+        }
+        return entry.expire <= now;
+      },
+      now);
+}
+
+bool TemporaryStats::HasEndedSince(
+    const TemporaryStatClock::time_point since) const {
+  for (size_t i = 0; i < ended_count_; ++i) {
+    if (ended_[i].ended >= since) {
+      return true;
     }
-    return entry.expire <= now;
-  });
+  }
+  return false;
+}
+
+TemporaryStats TemporaryStats::WithEndedSince(
+    const TemporaryStatClock::time_point since) const {
+  TemporaryStats copy = *this;
+  for (size_t i = 0; i < ended_count_; ++i) {
+    const EndedTemporaryStat& ended = ended_[i];
+    if (ended.ended < since) {
+      continue;
+    }
+    const bool by_reason = IsIndieTempStat(ended.entry.stat);
+    const bool held = std::ranges::any_of(
+        copy.entries_, [&](const TemporaryStatEntry& entry) {
+          return entry.stat == ended.entry.stat &&
+                 (!by_reason || entry.reason == ended.entry.reason);
+        });
+    if (!held) {
+      copy.entries_.push_back(ended.entry);
+    }
+  }
+  return copy;
 }
 
 const TemporaryStatEntry* TemporaryStats::Get(

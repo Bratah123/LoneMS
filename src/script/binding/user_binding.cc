@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -475,6 +476,25 @@ LONEMS_SCRIPT_METHOD(User, disbandGuild, "(self) -> boolean") {
 LONEMS_SCRIPT_METHOD(User, openGuildMark, "(self) -> ()") {
   ResolveUser(self, args.state()).OpenGuildMarkInput();
   return ScriptArgs::Return();
+}
+
+LONEMS_SCRIPT_METHOD(User, setDirectionMode,
+                     "(self, set: boolean, delay: number?) -> ()") {
+  const bool set = args.OptBool(1, true);
+  const int32_t delay_ms = args.OptInt(2, 0);
+  if (delay_ms < 0) {
+    luaL_error(args.state(), "setDirectionMode delay must not be negative");
+  }
+  ResolveUser(self, args.state()).SetDirectionMode(set, delay_ms);
+  return ScriptArgs::Return();
+}
+
+LONEMS_SCRIPT_METHOD(User, showReservedEffect,
+                     "(self, scene: string) -> boolean") {
+  const std::string_view scene = args.CheckString(1);
+  return args.Return(
+      ResolveUser(self, args.state())
+          .ShowReservedEffect(scene, std::chrono::steady_clock::now()));
 }
 
 LONEMS_SCRIPT_PROPERTY(User, guildMaxMembers, "number") {

@@ -118,6 +118,31 @@ struct AttackCount {
 // TryDoingShootAttack 0x14F7176: a non-boss first target sends one line
 [[nodiscard]] bool IsSingleLineOnNonBossFirst(AttackType type,
                                               int32_t skill_id);
+// What CSummoned::TryDoingAttack 0xD55C80 reads to count one summon attack
+struct SummonedAttackCountInput {
+  // The summon's skill and level (CSummoned +66)
+  int32_t skill_id = 0;
+  int32_t skill_level = 0;
+  // nMobCount / nAttackCount of the summon's level data
+  int32_t level_mob_count = 0;
+  int32_t level_attack_count = 0;
+  // The summon node's attack info, attack count 0 when it has none
+  int32_t info_mob_count = 0;
+  int32_t info_attack_count = 0;
+  // PassiveSkillData::GetTargetPlus of the summon's skill
+  int32_t target_plus = 0;
+  const CalcDamageSkillSource* skills = nullptr;
+  const stat::TemporaryStats* temporary = nullptr;
+};
+struct SummonedAttackCount {
+  int32_t lines = 1;
+  int32_t max_targets = 1;
+};
+// TryDoingAttack's counts: info mobCount plus the target plus, info
+// attackCount with the hyper and BuckShot, each at most 15
+[[nodiscard]] SummonedAttackCount GetSummonedAttackCount(
+    const SummonedAttackCountInput& input);
+
 // The lines a sender may send: the count's, then Mana Burn's past it
 [[nodiscard]] size_t GetMaxSentAttackHits(const AttackCount& count,
                                           const CalcDamageSkillSource& skills,

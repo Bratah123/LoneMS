@@ -174,12 +174,14 @@ declare class User
     function questState(self, questId: number): number
     function removeItem(self, itemId: number, count: number?): boolean
     function setAllianceNotice(self, notice: string): string
+    function setDirectionMode(self, set: boolean, delay: number?): ()
     function setFace(self, face: number): boolean
     function setHair(self, hair: number): boolean
     function setJob(self, job: number): boolean
     function setLevel(self, level: number): boolean
     function setSkin(self, skin: number): boolean
     function showGuildRanking(self): boolean
+    function showReservedEffect(self, scene: string): boolean
     function skillLevel(self, skillId: number): number
     function teachSkill(self, skill: number, level: number, masterLevel: number?): boolean
     function warp(self, fieldId: number, portal: (number | string)?): never

@@ -2,6 +2,7 @@
 #define LONEMS_NET_PACKETS_USER_USER_PACKET_H_
 
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <string_view>
 
@@ -237,6 +238,18 @@ struct QuestEffectItem {
 [[nodiscard]] OutPacket UserEffectRemoteIncDecHpRegen(uint32_t character_id,
                                                       int32_t amount);
 
+// 0x14659E0 case 1 SkillUse: u32 skill, u8 the user's level, u8 the skill
+// level (none for 51100006, 0x14666A4), then the u32 the skill's branch reads
+[[nodiscard]] OutPacket UserEffectRemoteSkillUse(
+    uint32_t character_id, int32_t skill_id, int32_t character_level,
+    std::optional<int32_t> skill_level, std::span<const int32_t> tail);
+
+// 0x14659E0 case 9 SkillSpecial for Dark Shock (0x1467C4C): u32 skill, two u8
+// it drops, then the origin and destination it keeps at CUser +47208
+[[nodiscard]] OutPacket UserEffectRemoteSkillSpecial(
+    uint32_t character_id, int32_t skill_id, int32_t skill_level,
+    std::span<const int32_t> tail);
+
 // 0x14659E0 case 3: u32 skill, u8 level, the skill's affected animation.
 // Only 31111003 and 25121006 read more, and neither is a party skill
 [[nodiscard]] OutPacket UserEffectLocalSkillAffected(int32_t skill_id,
@@ -244,6 +257,16 @@ struct QuestEffectItem {
 [[nodiscard]] OutPacket UserEffectRemoteSkillAffected(uint32_t character_id,
                                                       int32_t skill_id,
                                                       int32_t level);
+
+// 0x14659E0 case 23 -> CAnimationDisplayer::Effect_Reserved 0x50F280: u8
+// bScreenCoord, u32 rX, u32 rY, str scene (KMST RESERVEDINFO names)
+[[nodiscard]] OutPacket UserEffectLocalReserved(bool screen_coord, int32_t r_x,
+                                                int32_t r_y,
+                                                std::string_view scene);
+
+// CUserLocal::OnSetDirectionMode 0x148B810 -> CWvsContext m_bDirectionMode.
+// set false with a delay releases it that many ms later
+[[nodiscard]] OutPacket SetDirectionMode(bool set, int32_t delay_ms);
 
 // CUserLocal::OnChatMsg 0x14CCC70: one line in the local chat log
 [[nodiscard]] OutPacket UserChatMsg(ChatLogType type, std::string_view text);

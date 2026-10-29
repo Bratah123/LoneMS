@@ -11,6 +11,8 @@ namespace lonems::game::constants {
 inline constexpr std::chrono::seconds kRegenHealInterval{5};
 // Entries one indie stat keeps, so a full LP 45 stays far below 0xFFFF bytes
 inline constexpr size_t kMaxIndieTempStatEntries = 32;
+// Erased temporary stat entries kept for the attack count grace
+inline constexpr size_t kRecentlyEndedTemporaryStats = 16;
 
 // How far past a party skill's lt / rb a member may stand, since the
 // caster's and the member's server positions lag behind their clients

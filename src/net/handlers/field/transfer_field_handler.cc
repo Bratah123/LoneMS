@@ -58,6 +58,36 @@ void ReturnAfterDeath(ChannelServer& server, user::User& user,
                                       game::field::FieldClock::now());
 }
 
+// RESERVEDINFO::Update 0x528D30 case 2 sends the scene's field with no portal
+void TransferAfterReservedEffect(ChannelServer& server, user::User& user,
+                                 const uint8_t field_key,
+                                 const int32_t target_field,
+                                 net::InPacket& packet) {
+  [[maybe_unused]] const uint32_t unknown_after_target = packet.Decode4();
+  const std::string_view portal_name = packet.DecodeStr();
+  if (packet.failed()) {
+    user.socket().Close();
+    return;
+  }
+  const auto now = game::field::FieldClock::now();
+  if (!portal_name.empty() || field_key != user.field_key() || user.dead() ||
+      !user.TakeReservedTransfer(target_field, now)) {
+    util::LogInfo(
+        "[{}] Transfer of character {} to field {} refused: no scene sends "
+        "there (portal '{}', key {}, field key {})",
+        server.name(), user.character_id(), target_field, portal_name,
+        field_key, user.field_key());
+    RefuseTransferField(user);
+    return;
+  }
+  game::field::TransferTarget target;
+  target.field_id = target_field;
+  server.field_manager().TransferUser(user, target, now);
+  if (user.direction_mode()) {
+    user.SetDirectionMode(false, 0);
+  }
+}
+
 }  // namespace
 
 // CField::SendTransferFieldRequest 0x79CAB0 (layout from a live capture)
@@ -74,12 +104,13 @@ LONEMS_PACKET_HANDLER(ChannelServer,
     ReturnAfterDeath(server, client, field_key, packet);
     return;
   }
-  if (field == nullptr || target_field != kTargetFromPortal) {
-    util::LogInfo(
-        "[{}] Transfer of character {} to field {} refused: only portal "
-        "transfers and the death return are handled.",
-        server.name(), client.character_id(), target_field);
+  if (field == nullptr) {
     RefuseTransferField(client);
+    return;
+  }
+  if (target_field != kTargetFromPortal) {
+    TransferAfterReservedEffect(server, client, field_key, target_field,
+                                packet);
     return;
   }
   if (client.dead()) {

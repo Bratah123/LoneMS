@@ -71,6 +71,7 @@
 #include "net/packets/wvs_context/message_packet.h"
 #include "net/packets/wvs_context/skill_packet.h"
 #include "net/packets/wvs_context/wvs_context_packet.h"
+#include "server/field_config.h"
 #include "server/server_config.h"
 #include "user/active_look.h"
 #include "user/character_save.h"
@@ -208,6 +209,9 @@ net::packets::wvs_context::StatChangedExtra ExclRequestAnswer() {
           .battle_recovery_info = std::nullopt};
 }
 
+// CUser::TryDoingRush 0x142A2EB sends this as 51100006's level
+constexpr uint8_t kRadiantDriverRushLevel = 1;
+
 }  // namespace
 
 User::User(std::shared_ptr<net::ClientSocket> socket, const uint64_t session,
@@ -273,7 +277,85 @@ void User::OnLeaveField() {
   open_shop_.reset();
   keydown_hold_.reset();
   repeat_skill_.reset();
+  reserved_transfer_.reset();
   state_ = UserState::kInTransit;
+}
+
+namespace {
+
+// CAnimationDisplayer::RESERVEDINFO::Update 0x528D30 case 2 sends CP 85
+// with the entry's field once its start passes
+constexpr int32_t kReservedInfoTransferField = 2;
+// The packet's bScreenCoord. False places the visuals around the user
+constexpr bool kReservedEffectScreenCoord = false;
+// The packet's rX / rY, copied into RESERVEDINFO +40 / +44
+constexpr int32_t kReservedEffectRx = 0;
+constexpr int32_t kReservedEffectRy = 0;
+
+struct ReservedScene {
+  std::optional<int32_t> transfer_field;
+  int32_t transfer_start_ms = 0;
+};
+
+// Effect_Reserved 0x50F280 reads the numbered children of the scene
+std::optional<ReservedScene> FindReservedScene(const std::string_view scene) {
+  const size_t slash = scene.find('/');
+  if (slash == std::string_view::npos) {
+    return std::nullopt;
+  }
+  const std::string package_name = std::string(scene.substr(0, slash)) + ".wz";
+  const wz::WzPackage* package = wz::GameData::Get().package(package_name);
+  if (package == nullptr) {
+    return std::nullopt;
+  }
+  const wz::WzProperty node = package->root().Resolve(scene.substr(slash + 1));
+  if (!node) {
+    return std::nullopt;
+  }
+  ReservedScene result;
+  for (const wz::WzProperty entry : node) {
+    if (entry.GetInt("type", -1) == kReservedInfoTransferField) {
+      result.transfer_field = entry.GetInt("field", 0);
+      result.transfer_start_ms = entry.GetInt("start", 0);
+    }
+  }
+  return result;
+}
+
+}  // namespace
+
+void User::SetDirectionMode(const bool set, const int32_t delay_ms) {
+  direction_mode_ = set;
+  socket_->SendPacket(net::packets::user::SetDirectionMode(set, delay_ms));
+}
+
+bool User::ShowReservedEffect(const std::string_view scene,
+                              const std::chrono::steady_clock::time_point now) {
+  const std::optional<ReservedScene> found = FindReservedScene(scene);
+  if (!found) {
+    return false;
+  }
+  reserved_transfer_.reset();
+  if (found->transfer_field) {
+    reserved_transfer_ = ReservedTransfer{
+        .field_id = *found->transfer_field,
+        .not_before = now +
+                      std::chrono::milliseconds(found->transfer_start_ms) -
+                      server::kReservedTransferSlack};
+  }
+  socket_->SendPacket(net::packets::user::UserEffectLocalReserved(
+      kReservedEffectScreenCoord, kReservedEffectRx, kReservedEffectRy, scene));
+  return true;
+}
+
+bool User::TakeReservedTransfer(
+    const int32_t field_id, const std::chrono::steady_clock::time_point now) {
+  if (!reserved_transfer_ || reserved_transfer_->field_id != field_id ||
+      now < reserved_transfer_->not_before) {
+    return false;
+  }
+  reserved_transfer_.reset();
+  return true;
 }
 
 // A new key per SetField, skipping 0. The counter itself is inferred
@@ -1224,7 +1306,10 @@ void User::OnSkillUseRequest(const game::skill::SkillUseRequest& request,
       handler == nullptr && !summon_skill
           ? game::skill::PlanGenericBuff(*skill, level, now)
           : std::nullopt;
-  if (handler == nullptr && !buff && !summon_skill) {
+  // DoActiveSkill_RepeatSkill 0x1547CB0 casts a super nova, whose attacks
+  // TryDoingRepeatSkill sends with no cost
+  const bool repeat_cast = game::combat::IsSuperNovaSkill(request.skill_id);
+  if (handler == nullptr && !buff && !summon_skill && !repeat_cast) {
     refuse("no generic effect and no skill handler");
     return;
   }
@@ -1256,6 +1341,10 @@ void User::OnSkillUseRequest(const game::skill::SkillUseRequest& request,
   if (summon_skill) {
     static_cast<void>(CreateSummoned(*skill, level, request));
   }
+  if (repeat_cast) {
+    repeat_skill_ =
+        game::combat::MakeRepeatSkill(request.skill_id, data, now, true);
+  }
   casting_skill_id_ = request.skill_id;
   if (buff) {
     SetTemporaryStat(buff->entries());
@@ -1271,6 +1360,88 @@ void User::OnSkillUseRequest(const game::skill::SkillUseRequest& request,
       !game::skill::IsPartyReviveSkill(request.skill_id)) {
     ApplyPartySkill(*skill, level, *request.affected_member_bits);
   }
+}
+
+// The sender already played the effect, so only the field gets LP 550. A
+// super nova's CP 143 also opens its repeat (65121052 sends no CP 229)
+void User::OnSkillEffectRequest(
+    const game::combat::SkillEffectRequest& request,
+    const std::chrono::steady_clock::time_point now) {
+  using game::combat::SkillEffectLayout;
+  if (field_ == nullptr || dead()) {
+    return;
+  }
+  const int32_t skill_id = request.skill_id;
+  if (request.layout == SkillEffectLayout::kUnsupported) {
+    util::LogWarn(
+        "[User] {} skill effect {} dropped: its remote effect reads a field "
+        "CP 143 does not carry",
+        character_id_, skill_id);
+    return;
+  }
+  const bool rush = request.layout == SkillEffectLayout::kRadiantDriverRush;
+  const int32_t source = game::combat::GetSkillEffectSource(skill_id);
+  const wz::SkillEntry* skill = wz::SkillInfo::Get().GetSkill(source);
+  const game::skill::RequestSkillLevel resolved = ResolveRequestSkillLevel(
+      source, rush ? game::skill::kNoSentSkillLevel : request.skill_level, now);
+  if (skill == nullptr || resolved.refused()) {
+    util::LogWarn("[User] {} skill effect {} level {} dropped: {} not learned",
+                  character_id_, skill_id, request.skill_level, source);
+    return;
+  }
+  if (rush ? request.skill_level != kRadiantDriverRushLevel
+           : resolved.mismatch) {
+    util::LogWarn(
+        "[User] {} skill effect {} dropped: level {}, the server has {}",
+        character_id_, skill_id, request.skill_level, resolved.server.level);
+    return;
+  }
+  if (request.layout == SkillEffectLayout::kSuperNova) {
+    const bool open = repeat_skill_ && repeat_skill_->skill_id == skill_id &&
+                      !repeat_skill_->stat && now <= repeat_skill_->end;
+    if (open && repeat_skill_->effect_relayed) {
+      util::LogDebug("[User] {} super nova effect {} dropped: already shown",
+                     character_id_, skill_id);
+      return;
+    }
+    if (!open) {
+      const wz::SkillLevelData data = skill->GetLevelData(resolved.level);
+      CharacterStat& stat = character_data_->mutable_character_stat();
+      if (data.mp_con() > stat.mp ||
+          (data.hp_con() > 0 && data.hp_con() >= stat.hp) ||
+          !TakeSkillCooltime(*skill, resolved.level, now)) {
+        util::LogWarn(
+            "[User] {} super nova effect {} dropped: cooltime or not enough "
+            "MP or HP",
+            character_id_, skill_id);
+        return;
+      }
+      if (data.mp_con() > 0) {
+        IncMp(-data.mp_con());
+      }
+      if (data.hp_con() > 0) {
+        IncHp(-data.hp_con());
+      }
+      repeat_skill_ = game::combat::MakeRepeatSkill(skill_id, data, now, true);
+    }
+    repeat_skill_->effect_relayed = true;
+  }
+  if (!TakeRemoteRelay(now, false)) {
+    return;
+  }
+  if (request.layout == SkillEffectLayout::kDarkShock) {
+    field_->user_pool().Broadcast(
+        net::packets::user::UserEffectRemoteSkillSpecial(
+            character_id_, skill_id, resolved.level, request.point_list()),
+        this);
+    return;
+  }
+  field_->user_pool().Broadcast(
+      net::packets::user::UserEffectRemoteSkillUse(
+          character_id_, skill_id, character_data_->character_stat().level,
+          rush ? std::nullopt : std::optional<int32_t>(resolved.level),
+          request.point_list()),
+      this);
 }
 
 // The client learns a cooltime only from LP 745 and checks it before it sends
@@ -3158,10 +3329,53 @@ game::combat::AttackCount User::GetAttackCount(
     const game::combat::AttackRequest& request, const wz::SkillEntry* skill,
     const int32_t skill_level,
     const game::combat::CalcDamageSkillSource& skills) const {
+  return GetAttackCount(request, skill, skill_level, skills, temporary_stats_);
+}
+
+game::combat::AttackCount User::GetAttackCount(
+    const game::combat::AttackRequest& request, const wz::SkillEntry* skill,
+    const int32_t skill_level,
+    const game::combat::CalcDamageSkillSource& skills,
+    const game::stat::TemporaryStats& temporary) const {
   return game::combat::GetAttackCount(game::combat::MakeAttackCountInput(
-      *character_data_, basic_stat_, passive_skill_data_, temporary_stats_,
-      skills, request, skill, skill_level,
+      *character_data_, basic_stat_, passive_skill_data_, temporary, skills,
+      request, skill, skill_level,
       field_ == nullptr ? 0 : field_->field_template().field_type()));
+}
+
+std::optional<game::combat::RepeatSkill> User::FindRepeatAttack(
+    const int32_t skill_id, const wz::SkillLevelData& skill,
+    const std::chrono::steady_clock::time_point now) const {
+  if (game::combat::IsSuperNovaSkill(skill_id)) {
+    if (repeat_skill_ && repeat_skill_->skill_id == skill_id &&
+        !repeat_skill_->stat && now <= repeat_skill_->end) {
+      return repeat_skill_;
+    }
+    return std::nullopt;
+  }
+  if (!game::combat::IsTemporaryStatRepeatSkill(skill_id)) {
+    return std::nullopt;
+  }
+  const game::stat::TemporaryStats* stats = &temporary_stats_;
+  std::optional<game::stat::CharacterTemporaryStat> stat =
+      game::combat::GetRepeatSkillStat(skill_id, temporary_stats_);
+  game::stat::TemporaryStats grace;
+  const auto since = now - game::constants::kAttackCountGrace;
+  if (!stat && temporary_stats_.HasEndedSince(since)) {
+    grace = temporary_stats_.WithEndedSince(since);
+    stat = game::combat::GetRepeatSkillStat(skill_id, grace);
+    stats = &grace;
+  }
+  if (!stat) {
+    return std::nullopt;
+  }
+  const game::stat::TemporaryStatEntry* entry = stats->Get(*stat);
+  const auto started = entry != nullptr ? entry->start : now;
+  if (repeat_skill_ && repeat_skill_->skill_id == skill_id &&
+      repeat_skill_->stat == stat && repeat_skill_->started == started) {
+    return repeat_skill_;
+  }
+  return game::combat::MakeTemporaryStatRepeat(skill_id, *stat, skill, started);
 }
 
 game::combat::AttackReplayInput User::MakeAttackReplayInput(
@@ -3576,33 +3790,55 @@ void User::OnAttack(const game::combat::AttackRequest& request,
     skill = entry->GetLevelData(skill_level);
     mp_cost = skill.mp_con();
   }
-  const game::combat::AttackCount count =
+  game::combat::AttackCount count =
       GetAttackCount(request, entry, skill_level, skills);
-  const auto max_targets = static_cast<size_t>(std::max(count.max_targets, 1));
-  const size_t max_hits = game::combat::GetMaxSentAttackHits(
-      count, skills, request.type, request.skill_id,
-      character_data_->character_stat().job);
-  if (request.target_count > max_targets || request.hit_count > max_hits) {
-    util::LogWarn(
-        "[User] {} attack with skill {} refused: {} targets x {} "
-        "lines, at most {} x {}",
+  const int32_t job = character_data_->character_stat().job;
+  const auto fits = [&](const game::combat::AttackCount& allowed) {
+    return std::cmp_less_equal(request.target_count,
+                               std::max(allowed.max_targets, 1)) &&
+           std::cmp_less_equal(
+               request.hit_count,
+               game::combat::GetMaxSentAttackHits(allowed, skills, request.type,
+                                                  request.skill_id, job));
+  };
+  if (!fits(count)) {
+    // The client sent it before the LP 46 that ended a line raising stat
+    const auto since = now - game::constants::kAttackCountGrace;
+    std::optional<game::combat::AttackCount> grace;
+    if (temporary_stats_.HasEndedSince(since)) {
+      grace = GetAttackCount(request, entry, skill_level, skills,
+                             temporary_stats_.WithEndedSince(since));
+    }
+    if (!grace || !fits(*grace)) {
+      util::LogWarn(
+          "[User] {} attack with skill {} refused: {} targets x {} "
+          "lines, at most {} x {}",
+          character_id_, request.skill_id, request.target_count,
+          request.hit_count, std::max(count.max_targets, 1),
+          game::combat::GetMaxSentAttackHits(count, skills, request.type,
+                                             request.skill_id, job));
+      return;
+    }
+    util::LogDebug(
+        "[User] {} attack with skill {} counted with a stat that just ended: "
+        "{} targets x {} lines",
         character_id_, request.skill_id, request.target_count,
-        request.hit_count, max_targets, max_hits);
-    return;
+        request.hit_count);
+    count = *grace;
   }
   // KMST TryDoingBodyAttack 0x19371D0 takes no MP and starts no cooltime
   const bool body = request.type == game::combat::AttackType::kBody;
-  // TryDoingRepeatSkill 0x15565A0 repeats a super nova the first attack paid
-  const bool repeat =
-      game::combat::IsSuperNovaSkill(request.skill_id) && repeat_skill_ &&
-      repeat_skill_->skill_id == request.skill_id && now <= repeat_skill_->end;
-  if (repeat && repeat_skill_->attacks >=
-                    game::combat::MaxRepeatAttacks(*repeat_skill_, now)) {
+  // TryDoingRepeatSkill 0x15565A0 repeats a skill its cast already paid
+  std::optional<game::combat::RepeatSkill> repeat =
+      request.skill_id == 0 ? std::nullopt
+                            : FindRepeatAttack(request.skill_id, skill, now);
+  if (repeat &&
+      repeat->attacks >= game::combat::MaxRepeatAttacks(*repeat, now)) {
     util::LogWarn(
         "[User] {} repeat attack {} refused: {} attacks in a repeat that "
         "allows {}",
-        character_id_, request.skill_id, repeat_skill_->attacks,
-        game::combat::MaxRepeatAttacks(*repeat_skill_, now));
+        character_id_, request.skill_id, repeat->attacks,
+        game::combat::MaxRepeatAttacks(*repeat, now));
     return;
   }
   if (body || repeat) {
@@ -3649,9 +3885,11 @@ void User::OnAttack(const game::combat::AttackRequest& request,
     keydown_hold_->last_request = now;
   }
   if (repeat) {
-    ++repeat_skill_->attacks;
+    ++repeat->attacks;
+    repeat_skill_ = repeat;
   } else if (game::combat::IsSuperNovaSkill(request.skill_id)) {
-    repeat_skill_ = game::combat::MakeRepeatSkill(request.skill_id, skill, now);
+    repeat_skill_ =
+        game::combat::MakeRepeatSkill(request.skill_id, skill, now, false);
   }
   if (clone_guess == 0 && mp_cost > 0) {
     IncMp(-mp_cost);
