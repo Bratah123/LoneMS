@@ -167,7 +167,8 @@ OutPacket SetInGameDirectionMode(const bool set) {
   return packet;
 }
 
-OutPacket InGameDirectionEventForcedFlip(const InGameForcedFlip flip) {
+OutPacket InGameDirectionEventForcedFlip(
+    const ::lonems::user::InGameForcedFlip flip) {
   OutPacket packet(opcode::Server::kInGameDirectionEvent);
   packet.Encode1(static_cast<uint8_t>(InGameDirectionEventType::kForcedFlip));
   packet.Encode4(static_cast<uint32_t>(flip));

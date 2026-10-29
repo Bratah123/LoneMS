@@ -21,7 +21,6 @@
 #include "game/inventory/inventory.h"
 #include "game/inventory/inventory_change.h"
 #include "game/item/item_slot.h"
-#include "net/packets/user/user_packet.h"
 #include "script/binding/binding.h"
 #include "script/binding/field.h"
 #include "script/binding/item.h"
@@ -29,6 +28,7 @@
 #include "script/binding/user.h"
 #include "script/conversation.h"
 #include "script/script_engine.h"
+#include "user/direction_mode.h"
 #include "user/user.h"
 #include "world/alliance/alliance.h"
 #include "world/guild/guild.h"
@@ -498,11 +498,11 @@ LONEMS_SCRIPT_METHOD(User, setInGameDirectionMode,
 
 LONEMS_SCRIPT_METHOD(User, forceFlip, "(self, facing: string) -> boolean") {
   const std::string_view facing = args.CheckString(1);
-  auto flip = net::packets::user::InGameForcedFlip::kNone;
+  auto flip = user::InGameForcedFlip::kNone;
   if (facing == "left") {
-    flip = net::packets::user::InGameForcedFlip::kLeft;
+    flip = user::InGameForcedFlip::kLeft;
   } else if (facing == "right") {
-    flip = net::packets::user::InGameForcedFlip::kRight;
+    flip = user::InGameForcedFlip::kRight;
   } else if (facing != "none") {
     luaL_error(args.state(), "forceFlip facing must be left, right or none");
   }

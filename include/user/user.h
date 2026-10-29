@@ -39,10 +39,10 @@
 #include "game/stat/temporary_stat.h"
 #include "game/summoned/summoned.h"
 #include "net/client_socket.h"
-#include "net/packets/user/user_packet.h"
 #include "net/packets/wvs_context/message_packet.h"
 #include "script/conversation.h"
 #include "user/active_look.h"
+#include "user/direction_mode.h"
 #include "user/key_mapped/key_mapped_data.h"
 #include "user/world_notifier.h"
 #include "util/rng.h"
@@ -575,7 +575,7 @@ class User : public std::enable_shared_from_this<User> {
     return in_game_direction_mode_;
   }
   // LP 640 ForcedFlip. False while the in-game direction mode is off
-  bool SetForcedFlip(net::packets::user::InGameForcedFlip flip);
+  bool SetForcedFlip(InGameForcedFlip flip);
   // Clears the forced facing, then both direction modes
   void ReleaseDirectionModes();
   // Plays an Effect.wz scene (UserEffect 23) and keeps its type 2 field. False
@@ -1048,8 +1048,7 @@ class User : public std::enable_shared_from_this<User> {
   std::optional<ReservedTransfer> reserved_transfer_;
   bool direction_mode_ = false;
   bool in_game_direction_mode_ = false;
-  net::packets::user::InGameForcedFlip forced_flip_ =
-      net::packets::user::InGameForcedFlip::kNone;
+  InGameForcedFlip forced_flip_ = InGameForcedFlip::kNone;
   std::optional<script::ConversationHandle> conversation_;
   bool dirty_ = false;
   std::optional<int32_t> active_damage_skin_;

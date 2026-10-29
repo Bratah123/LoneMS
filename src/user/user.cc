@@ -334,7 +334,7 @@ void User::SetInGameDirectionMode(const bool set) {
   socket_->SendPacket(net::packets::user::SetInGameDirectionMode(set));
 }
 
-bool User::SetForcedFlip(const net::packets::user::InGameForcedFlip flip) {
+bool User::SetForcedFlip(const InGameForcedFlip flip) {
   if (!in_game_direction_mode_) {
     return false;
   }
@@ -345,8 +345,8 @@ bool User::SetForcedFlip(const net::packets::user::InGameForcedFlip flip) {
 
 void User::ReleaseDirectionModes() {
   if (in_game_direction_mode_) {
-    if (forced_flip_ != net::packets::user::InGameForcedFlip::kNone) {
-      SetForcedFlip(net::packets::user::InGameForcedFlip::kNone);
+    if (forced_flip_ != InGameForcedFlip::kNone) {
+      SetForcedFlip(InGameForcedFlip::kNone);
     }
     SetInGameDirectionMode(false);
   }
