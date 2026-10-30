@@ -10,10 +10,10 @@
 #include <tuple>
 
 #include "game/character/character_stat.h"
-#include "game/job/job.h"
 #include "game/combat/attack_handler.h"
 #include "game/combat/combat.h"
 #include "game/field/field.h"
+#include "game/job/job.h"
 #include "game/mob/mob.h"
 #include "game/skill/skill.h"
 #include "game/skill/skill_event.h"

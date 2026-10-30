@@ -7,10 +7,10 @@
 #include <optional>
 #include <span>
 
-#include "game/job/job.h"
 #include "game/combat/calc_damage.h"
 #include "game/combat/calc_damage_pvm.h"
 #include "game/combat/damage_branch.h"
+#include "game/job/job.h"
 #include "game/mob/mob_stat_flag.h"
 #include "game/skill/skill_id.h"
 #include "game/stat/character_temporary_stat.h"
@@ -285,8 +285,7 @@ std::optional<int32_t> GetSummonedAttackDamage(
     const int32_t init_damage, const int32_t attack_skill_id,
     const int32_t target_count) {
   const int32_t looked_up = attack_skill_id != 0 ? attack_skill_id : skill_id;
-  if (job::IsJobBranch(skill::GetSkillRoot(looked_up),
-                             Job::kWildHunter)) {
+  if (job::IsJobBranch(skill::GetSkillRoot(looked_up), Job::kWildHunter)) {
     return std::nullopt;
   }
   if (attack_skill_id <= 0) {

@@ -6,10 +6,10 @@
 #include <optional>
 #include <string_view>
 
-#include "game/job/job.h"
 #include "game/combat/combat.h"
 #include "game/field/field_manager.h"
 #include "game/field/field_state.h"
+#include "game/job/job.h"
 #include "game/skill/skill.h"
 #include "game/skill/skill_handler.h"
 #include "game/skill/skill_id.h"

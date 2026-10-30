@@ -12,8 +12,8 @@
 
 #include "game/character/character_data.h"
 #include "game/character/character_stat.h"
-#include "game/job/job.h"
 #include "game/item/body_part.h"
+#include "game/job/job.h"
 #include "net/packet.h"
 
 namespace lonems::game::character {

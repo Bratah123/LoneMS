@@ -3,10 +3,10 @@
 #include <cstdint>
 #include <optional>
 
-#include "game/job/job.h"
 #include "game/combat/calc_damage.h"
 #include "game/combat/calc_damage_pvm.h"
 #include "game/combat/damage_branch.h"
+#include "game/job/job.h"
 #include "game/mob/mob_stat_flag.h"
 #include "game/skill/skill.h"
 #include "game/skill/skill_id.h"
@@ -181,9 +181,8 @@ LONEMS_DAMAGE_BRANCH_SKILL(DamageBranchStep::kPSkillDamage, 0xD32305,
 
 LONEMS_DAMAGE_BRANCH_ANY(DamageBranchStep::kPAfterCritical, 0xD32B6C) {
   const int32_t job = context.user.job;
-  const bool slowed =
-      (job::IsKaiserJob(job) || job::IsDSlayerJob(job)) &&
-      context.MobStatusValue(MobStatFlag::kSpeed) < 0;
+  const bool slowed = (job::IsKaiserJob(job) || job::IsDSlayerJob(job)) &&
+                      context.MobStatusValue(MobStatFlag::kSpeed) < 0;
   if (!HasAbnormalStatus(context) && !HasDeadlyChargeForMihile(context) &&
       !slowed) {
     return;

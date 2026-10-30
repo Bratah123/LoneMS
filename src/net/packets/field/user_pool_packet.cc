@@ -8,9 +8,9 @@
 
 #include "game/character/avatar_data.h"
 #include "game/character/character_data.h"
-#include "game/job/job.h"
 #include "game/guild/guild_mark.h"
 #include "game/item/item.h"
+#include "game/job/job.h"
 #include "game/skill/explorer/dark_knight.h"
 #include "net/opcodes.h"
 #include "net/packet.h"
@@ -48,8 +48,8 @@ void EncodeLookEffects(OutPacket& packet, const user::RemoteUserState& remote,
   packet.Encode4(static_cast<uint32_t>(remote.carry_item_effect));
   packet.Encode4(static_cast<uint32_t>(remote.active_effect_item));
   packet.Encode4(static_cast<uint32_t>(remote.bling_monkey_item));
-  packet.Encode4(
-      static_cast<uint32_t>(game::item::GetActiveNickItem(user.character_data())));
+  packet.Encode4(static_cast<uint32_t>(
+      game::item::GetActiveNickItem(user.character_data())));
   packet.Encode4(static_cast<uint32_t>(user.active_damage_skin()));
   packet.Encode4(static_cast<uint32_t>(remote.default_wing));
   packet.Encode4(static_cast<uint32_t>(remote.kaiser_wing));
@@ -403,8 +403,8 @@ OutPacket UserSetDamageSkin(const ::lonems::user::User& user) {
 OutPacket UserSetActiveNickItem(const ::lonems::user::User& user) {
   OutPacket packet(opcode::Server::kUserSetActiveNickItem);
   packet.Encode4(user.character_id());
-  packet.Encode4(
-      static_cast<uint32_t>(game::item::GetActiveNickItem(user.character_data())));
+  packet.Encode4(static_cast<uint32_t>(
+      game::item::GetActiveNickItem(user.character_data())));
   return packet;
 }
 

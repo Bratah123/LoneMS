@@ -17,13 +17,13 @@
 #include "command/command.h"
 #include "db/database.h"
 #include "db/pending_money_repository.h"
-#include "game/job/job.h"
 #include "game/constants/guild_constants.h"
 #include "game/field/field.h"
 #include "game/field/field_data.h"
 #include "game/field/field_manager.h"
 #include "game/field/field_state.h"
 #include "game/field/pool/npc_pool.h"
+#include "game/job/job.h"
 #include "game/skill/guild/guild_skill.h"
 #include "game/stat/basic_stat.h"
 #include "game/summoned/summoned.h"
@@ -69,8 +69,8 @@ void SendKeyMappedInit(const user::User& user) {
   const user::FuncKeyMappedMan& func_keys = keys.func_key_mapped_man;
   net::ClientSocket& socket = user.socket();
   socket.SendPacket(net::packets::key_mapped::FuncKeyMappedInit(
-      func_keys, game::job::IsBeastTamerJob(
-                     user.character_data().character_stat().job)));
+      func_keys,
+      game::job::IsBeastTamerJob(user.character_data().character_stat().job)));
   socket.SendPacket(net::packets::key_mapped::PetConsumeItemInit(
       func_keys.pet_consume_item_id));
   socket.SendPacket(net::packets::key_mapped::PetConsumeMpItemInit(

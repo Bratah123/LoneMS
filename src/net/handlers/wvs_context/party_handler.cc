@@ -5,8 +5,8 @@
 #include <utility>
 #include <vector>
 
-#include "game/job/job.h"
 #include "game/field/field.h"
+#include "game/job/job.h"
 #include "net/packet.h"
 #include "net/packet_handler.h"
 #include "net/packets/wvs_context/party_packet.h"
@@ -51,8 +51,7 @@ bool IsPartyBeginner(const user::User& user) {
   const game::character::CharacterStat& stat =
       user.character_data().character_stat();
   return game::job::IsBeginnerJob(stat.job) &&
-         stat.job !=
-             game::job::JobId(game::job::Job::kNorpgShiningStar) &&
+         stat.job != game::job::JobId(game::job::Job::kNorpgShiningStar) &&
          stat.level < kBeginnerPartyLevel;
 }
 

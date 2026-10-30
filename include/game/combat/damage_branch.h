@@ -286,8 +286,8 @@ void RegisterUnportedDamageBranch(uint32_t address,
       counter)(::lonems::game::combat::DamageBranchContext & context);       \
   [[maybe_unused]] static const bool LONEMS_DAMAGE_BRANCH_HOOK_CONCAT(       \
       kLoneMSDamageBranchHookRegistered, counter) = [] {                     \
-    using ::lonems::game::job::Job;                                    \
-    using ::lonems::game::job::JobRace;                                \
+    using ::lonems::game::job::Job;                                          \
+    using ::lonems::game::job::JobRace;                                      \
     using ::lonems::game::combat::DamageBranchStep;                          \
     using ::lonems::game::job::JobScope;                                     \
     using ::lonems::game::skill::SkillId;                                    \

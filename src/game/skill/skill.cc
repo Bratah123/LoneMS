@@ -12,7 +12,6 @@
 
 #include "game/character/character_data.h"
 #include "game/character/character_stat.h"
-#include "game/job/job.h"
 #include "game/character/level.h"
 #include "game/character/new_character.h"
 #include "game/constants/skill_constants.h"
@@ -20,6 +19,7 @@
 #include "game/inventory/inventory.h"
 #include "game/item/body_part.h"
 #include "game/item/item_slot.h"
+#include "game/job/job.h"
 #include "game/skill/instance_table.h"
 #include "game/skill/skill_id.h"
 #include "game/skill/skill_level.h"
@@ -623,10 +623,8 @@ bool HasNoNoviceSkillPoint(const int32_t job) {
          IsBranchOrBeginner(job, Job::kLuminous, Job::kLuminousJr) ||
          job::IsKaiserJob(job) ||
          IsBranchOrBeginner(job, Job::kABurster1, Job::kABursterJr) ||
-         job::IsXenonJob(job) ||
-         job::IsJobRace(job, JobRace::kCygnus) ||
-         job::IsZeroJob(job) ||
-         job::IsJobRace(job, JobRace::kSengoku) ||
+         job::IsXenonJob(job) || job::IsJobRace(job, JobRace::kCygnus) ||
+         job::IsZeroJob(job) || job::IsJobRace(job, JobRace::kSengoku) ||
          job::IsBeastTamerJob(job) ||
          IsBranchOrBeginner(job, Job::kHidden1, Job::kHiddenJr);
 }
@@ -1077,8 +1075,7 @@ std::expected<SkillUpPlan, SkillUpError> PlanSkillUp(
   if (skill.req_user_level().req_amount > 0) {
     return std::unexpected(SkillUpError::kRequiredAmount);
   }
-  if (job::IsSkillNeedMasterLevel(skill_id) &&
-      target > record.master_level) {
+  if (job::IsSkillNeedMasterLevel(skill_id) && target > record.master_level) {
     return std::unexpected(SkillUpError::kMasterLevel);
   }
   SkillUpPlan plan{

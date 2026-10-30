@@ -14,7 +14,6 @@
 #include "game/character/character_data.h"
 #include "game/character/character_records.h"
 #include "game/character/character_stat.h"
-#include "game/job/job.h"
 #include "game/combat/calc_damage.h"
 #include "game/combat/calc_damage_pvm.h"
 #include "game/constants/skill_constants.h"
@@ -22,6 +21,7 @@
 #include "game/item/body_part.h"
 #include "game/item/item_growth.h"
 #include "game/item/item_slot.h"
+#include "game/job/job.h"
 #include "game/skill/skill.h"
 #include "game/skill/skill_id.h"
 #include "game/skill/skill_level_redirect.h"
@@ -38,10 +38,10 @@ namespace lonems::game::skill {
 namespace {
 
 using character::CharacterData;
-using job::Job;
-using job::JobId;
 using character::SkillLevelValue;
 using character::SkillRecord;
+using job::Job;
+using job::JobId;
 using stat::CharacterTemporaryStat;
 
 // A redirect target is never a redirect source, so the passes always finish
@@ -854,8 +854,7 @@ void AddEpicSkills(const wz::ItemTemplate& item, RealEquipSkillBonus& bonus) {
   }
   if (IsAnySkill(skill_id, kLinkedSkillIcons)) {
     set_entry();
-    return Level(job::IsBeginnerJob(job) ? 0 : 1,
-                 SkillLevelSource::kAlways);
+    return Level(job::IsBeginnerJob(job) ? 0 : 1, SkillLevelSource::kAlways);
   }
   if (IsFamilyGated(skill_id) &&
       !PassesFamilyGate(job, GetSkillRoot(skill_id))) {
@@ -865,8 +864,7 @@ void AddEpicSkills(const wz::ItemTemplate& item, RealEquipSkillBonus& bonus) {
   if ((race_effect != 0 && race_effect == skill_id) ||
       GetPvpJobEffectSkillId(job) == skill_id || IsIceKnightSkill(skill_id) ||
       IsAnySkill(skill_id, kEventSkills) ||
-      (job::IsEvanJob(job) &&
-       skill_id == SkillIdValue(kEvanAlwaysOneSkill))) {
+      (job::IsEvanJob(job) && skill_id == SkillIdValue(kEvanAlwaysOneSkill))) {
     set_entry();
     return Level(1, SkillLevelSource::kAlways);
   }
@@ -1116,14 +1114,14 @@ bool IsAblePassiveSkillPvpModeLevel(const int32_t pvp_mode_level,
       return detail < kThirdJobLimitDualDetail;
     }
     return detail < (job::IsEvanJob(root) ? kThirdJobLimitEvanDetail
-                                                : kThirdJobLimitDetail);
+                                          : kThirdJobLimitDetail);
   }
   if (pvp_mode_level == kPvpModeLevelFourthJobLimit) {
     if (job::IsDualJob(root)) {
       return detail < kFourthJobLimitDualDetail;
     }
     return detail < (job::IsEvanJob(root) ? kFourthJobLimitEvanDetail
-                                                : kFourthJobLimitDetail);
+                                          : kFourthJobLimitDetail);
   }
   if (pvp_mode_level == kPvpModeLevelFirstJobLimit &&
       !IsIceKnightSkill(skill_id)) {
@@ -1167,8 +1165,7 @@ int32_t GetEquipmentSkillLevel(const CharacterData& character,
 }
 
 bool IsSkillRecordMeanSkillLevel(const int32_t skill_id) {
-  return !IsMakingSkill(skill_id) &&
-         !job::IsMakingSkillRecipe(skill_id) &&
+  return !IsMakingSkill(skill_id) && !job::IsMakingSkillRecipe(skill_id) &&
          GetDuplicateOfOriginalSkill(skill_id) == 0 &&
          GetOriginalOfLinkedSkill(skill_id) == 0;
 }
@@ -1242,8 +1239,7 @@ int32_t GetLinkedRaceEffectSkillForJob(const int32_t job,
        .original = SkillId::kHiddenJrCloseCall},
       {.matches = job::IsBeastTamerJob(job),
        .original = SkillId::kBeastTamerJrFocusSpirit},
-      {.matches =
-           job::IsJobLine(job, Job::kJett2) || job == JobId(Job::kJett),
+      {.matches = job::IsJobLine(job, Job::kJett2) || job == JobId(Job::kJett),
        .original = SkillId::kNoviceCoreAura},
       {.matches = combat::IsKannaJob(job),
        .original = SkillId::kKannaJrElementalismLinkSkill},

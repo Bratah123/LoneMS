@@ -15,11 +15,11 @@
 #include "game/character/character_data.h"
 #include "game/character/character_records.h"
 #include "game/character/character_stat.h"
-#include "game/job/job.h"
 #include "game/inventory/inventory.h"
 #include "game/item/body_part.h"
 #include "game/item/item.h"
 #include "game/item/item_slot.h"
+#include "game/job/job.h"
 #include "game/skill/skill_id.h"
 #include "game/stat/basic_stat.h"
 #include "game/stat/character_temporary_stat.h"
@@ -1482,8 +1482,8 @@ EquippedSetItems CheckEquippedSetItem(const CharacterData& character,
     }
     ++set->count;
   }
-  const bool mechanic = job::IsJobBranch(character.character_stat().job,
-                                               job::Job::kMechanic);
+  const bool mechanic =
+      job::IsJobBranch(character.character_stat().job, job::Job::kMechanic);
   for (const NonBpEquippedItem& worn : equipped.non_bp()) {
     const int32_t set_item_id = GetSetKeys(worn.worn.item).set_item_id;
     if (!worn.real || set_item_id == 0) {

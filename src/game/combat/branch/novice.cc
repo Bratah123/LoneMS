@@ -1,8 +1,8 @@
 #include <cstdint>
 
-#include "game/job/job.h"
 #include "game/combat/calc_damage.h"
 #include "game/combat/damage_branch.h"
+#include "game/job/job.h"
 #include "game/skill/skill.h"
 #include "game/skill/skill_id.h"
 #include "util/numeric.h"

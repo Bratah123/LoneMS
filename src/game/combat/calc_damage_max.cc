@@ -6,7 +6,6 @@
 
 #include "game/character/avatar_look.h"
 #include "game/character/character_data.h"
-#include "game/job/job.h"
 #include "game/character/new_character.h"
 #include "game/combat/calc_damage.h"
 #include "game/combat/calc_damage_pvm.h"
@@ -14,6 +13,7 @@
 #include "game/item/body_part.h"
 #include "game/item/item.h"
 #include "game/item/item_slot.h"
+#include "game/job/job.h"
 #include "game/skill/skill_id.h"
 #include "game/stat/basic_stat.h"
 #include "game/stat/character_temporary_stat.h"
@@ -267,8 +267,7 @@ int32_t GetWindowDamageRate(const character::CharacterData& character,
           sum);
     }
   }
-  if (character.character_stat().job ==
-          job::JobId(job::Job::kPaladin) &&
+  if (character.character_stat().job == job::JobId(job::Job::kPaladin) &&
       temporary.GetValue(Cts::kChargeBuff) > 0) {
     const LearnedSkill blast =
         skills.GetSkill(skill::SkillIdValue(skill::SkillId::kPaladinBlast));
@@ -277,8 +276,7 @@ int32_t GetWindowDamageRate(const character::CharacterData& character,
                               LevelDataAt(*blast.entry, blast.level).dam_r());
     }
   }
-  if (const int32_t concentration =
-          temporary.GetValue(Cts::kTimeFastBBuff);
+  if (const int32_t concentration = temporary.GetValue(Cts::kTimeFastBBuff);
       concentration > 0) {
     const wz::SkillEntry* combat = wz::SkillInfo::Get().GetSkill(
         skill::SkillIdValue(skill::SkillId::kZeroJrDoubletimeCombat));

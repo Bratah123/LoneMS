@@ -15,12 +15,12 @@
 
 #include "db/character_repository.h"
 #include "game/character/character_data.h"
-#include "game/job/job.h"
 #include "game/constants/skill_constants.h"
 #include "game/inventory/inventory.h"
 #include "game/item/body_part.h"
 #include "game/item/item.h"
 #include "game/item/item_slot.h"
+#include "game/job/job.h"
 #include "game/skill/skill_level.h"
 #include "net/packet.h"
 #include "util/ascii.h"
@@ -46,18 +46,21 @@ constexpr std::string_view kFemaleSelection = "female";
 
 // sub_9CE030: a small value in list 2 is a skin for these races...
 constexpr std::array<job::Race, 12> kSkinInSecondListRaces = {
-    job::Race::kResistance, job::Race::kNormal,   job::Race::kCygnus, job::Race::kPhantom,
-    job::Race::kDual,       job::Race::kLuminous, job::Race::kKaiser, job::Race::kAngelicBurster,
-    job::Race::kCannon,     job::Race::kZero,     job::Race::kHidden, job::Race::kBeastTamer};
+    job::Race::kResistance, job::Race::kNormal,         job::Race::kCygnus,
+    job::Race::kPhantom,    job::Race::kDual,           job::Race::kLuminous,
+    job::Race::kKaiser,     job::Race::kAngelicBurster, job::Race::kCannon,
+    job::Race::kZero,       job::Race::kHidden,         job::Race::kBeastTamer};
 
 // ...and a hair colour (hair = value + 10 * (hair / 10)) for these
 constexpr std::array<job::Race, 4> kHairColourInSecondListRaces = {
-    job::Race::kMichael, job::Race::kXenon, job::Race::kHayato, job::Race::kKanna};
+    job::Race::kMichael, job::Race::kXenon, job::Race::kHayato,
+    job::Race::kKanna};
 
 // sub_9CE030: a small value in list 3 is a skin for these races
 constexpr std::array<job::Race, 8> kSkinInThirdListRaces = {
-    job::Race::kResistance, job::Race::kNormal, job::Race::kAran,   job::Race::kEvan,
-    job::Race::kMichael,    job::Race::kXenon,  job::Race::kHayato, job::Race::kKanna};
+    job::Race::kResistance, job::Race::kNormal,  job::Race::kAran,
+    job::Race::kEvan,       job::Race::kMichael, job::Race::kXenon,
+    job::Race::kHayato,     job::Race::kKanna};
 
 constexpr size_t kSecondList = 2;
 constexpr size_t kThirdList = 3;
@@ -131,14 +134,15 @@ constexpr int16_t kPlainExplorerSubJob = 0;
 constexpr uint64_t kNewCharacterSaveSeq = 1;
 
 uint32_t GetStartFieldId(const NewCharacterPlan& plan) {
-  return plan.job == job::JobId(job::Job::kNovice) && plan.sub_job == kPlainExplorerSubJob
+  return plan.job == job::JobId(job::Job::kNovice) &&
+                 plan.sub_job == kPlainExplorerSubJob
              ? kExplorerStartFieldId
              : kNewCharacterFieldId;
 }
 
 bool RaceIn(const int32_t race, const std::span<const job::Race> races) {
-  return std::ranges::contains(races, race,
-                               [](job::Race r) { return static_cast<int32_t>(r); });
+  return std::ranges::contains(
+      races, race, [](job::Race r) { return static_cast<int32_t>(r); });
 }
 
 bool IsEquipItem(const int32_t item_id) {
@@ -290,7 +294,8 @@ std::optional<AppliedSelection> ApplySelection(
       if (wz::ItemInfo::Get().GetItem(value) == nullptr) {
         return std::nullopt;
       }
-      if (part == item::BodyPart::kFaceAcc && job::HasDefFaceAcc(job::JobId(job))) {
+      if (part == item::BodyPart::kFaceAcc &&
+          job::HasDefFaceAcc(job::JobId(job))) {
         plan.def_face_acc = value;
       } else {
         plan.equips[plan.equip_count++] = {.body_part = part, .item_id = value};

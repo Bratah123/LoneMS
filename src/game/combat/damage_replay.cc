@@ -13,7 +13,6 @@
 #include <variant>
 
 #include "game/character/character_data.h"
-#include "game/job/job.h"
 #include "game/character/new_character.h"
 #include "game/combat/calc_damage.h"
 #include "game/combat/calc_damage_pvm.h"
@@ -22,6 +21,7 @@
 #include "game/inventory/inventory.h"
 #include "game/item/body_part.h"
 #include "game/item/item_slot.h"
+#include "game/job/job.h"
 #include "game/mob/mob.h"
 #include "game/mob/mob_stat_flag.h"
 #include "game/skill/explorer/dark_knight.h"
@@ -300,8 +300,7 @@ CalcDamageSupport GetLiveInputSupport(const stat::BasicStat& basic,
     return CalcDamageSupport::kBeastTamerMode;
   }
   // CheckDragonFury 0x16D5BB0 keeps 0 while 22160000 is unlearned
-  if (job::IsEvanJob(job) &&
-      HasLearned(skills, skill::kDragonFurySkill) &&
+  if (job::IsEvanJob(job) && HasLearned(skills, skill::kDragonFurySkill) &&
       !skill::HasSkillEvent(skill::SkillIdValue(skill::kDragonFurySkill),
                             skill::SkillEvent::kStatChanged)) {
     return CalcDamageSupport::kDragonFury;

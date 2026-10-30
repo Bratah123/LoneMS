@@ -13,7 +13,6 @@
 #include "game/character/character_data.h"
 #include "game/character/character_records.h"
 #include "game/character/character_stat.h"
-#include "game/job/job.h"
 #include "game/character/new_character.h"
 #include "game/combat/calc_damage.h"
 #include "game/combat/calc_damage_pvm.h"
@@ -21,6 +20,7 @@
 #include "game/item/body_part.h"
 #include "game/item/item.h"
 #include "game/item/item_slot.h"
+#include "game/job/job.h"
 #include "game/skill/skill.h"
 #include "game/skill/skill_id.h"
 #include "game/skill/skill_level.h"
@@ -878,9 +878,8 @@ int32_t GetBlessInc(const TemporaryStats& temporary, const LevelField field) {
 }
 
 SkillId GetComboAbilitySkill(const int32_t job) {
-  return job == job::JobId(job::Job::kLegend)
-             ? kLegendComboSkill
-             : SkillId::kAranComboAbility;
+  return job == job::JobId(job::Job::kLegend) ? kLegendComboSkill
+                                              : SkillId::kAranComboAbility;
 }
 
 // min(x, combo / 10) times per_step of a learned combo skill

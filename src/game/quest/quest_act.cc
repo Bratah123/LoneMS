@@ -15,11 +15,11 @@
 #include <utility>
 
 #include "game/character/character_data.h"
-#include "game/job/job.h"
 #include "game/constants/level_constants.h"
 #include "game/inventory/inventory.h"
 #include "game/inventory/inventory_change.h"
 #include "game/item/item.h"
+#include "game/job/job.h"
 #include "server/server_settings.h"
 #include "wz/quest_info.h"
 #include "wz/wz_package.h"
@@ -201,8 +201,8 @@ int64_t GetJobBitflag(const int32_t job) {
   if (job / kJobBranchDivisor == kAngelicBusterBranch) {
     return kAngelicBusterBit;
   }
-  if (std::ranges::contains(kJobsWithoutBit, job) ||
-      job::IsZeroJob(job) || job::IsBeastTamerJob(job)) {
+  if (std::ranges::contains(kJobsWithoutBit, job) || job::IsZeroJob(job) ||
+      job::IsBeastTamerJob(job)) {
     return 0;
   }
   int32_t branch = job / kJobBranchDivisor;

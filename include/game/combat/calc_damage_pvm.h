@@ -8,12 +8,12 @@
 #include <initializer_list>
 #include <optional>
 
-#include "game/job/job.h"
 #include "game/combat/calc_damage.h"
 #include "game/combat/damage_branch.h"
 #include "game/inventory/inventory.h"
 #include "game/item/body_part.h"
 #include "game/item/item.h"
+#include "game/job/job.h"
 #include "game/mob/mob_stat_flag.h"
 #include "game/skill/skill.h"
 #include "game/skill/skill_id.h"
@@ -260,13 +260,11 @@ static_assert(std::ranges::is_sorted(kStormArrowSkills, {}, SkillIdValue));
 }
 
 [[nodiscard]] inline bool IsKannaJob(const int32_t job) {
-  return job::IsJobBranch(job, Job::kKanna) ||
-         job == JobId(Job::kKannaJr);
+  return job::IsJobBranch(job, Job::kKanna) || job == JobId(Job::kKannaJr);
 }
 
 [[nodiscard]] inline bool IsPhantomJob(const int32_t job) {
-  return job::IsJobBranch(job, Job::kPhantom) ||
-         job == JobId(Job::kPhantomJr);
+  return job::IsJobBranch(job, Job::kPhantom) || job == JobId(Job::kPhantomJr);
 }
 
 // get_job_level_detail 0x63DD40
@@ -285,8 +283,7 @@ static_assert(std::ranges::is_sorted(kStormArrowSkills, {}, SkillIdValue));
       return detail;
     }
   }
-  if (detail >= 2 &&
-      (detail <= 4 || (detail <= 10 && job::IsEvanJob(job)))) {
+  if (detail >= 2 && (detail <= 4 || (detail <= 10 && job::IsEvanJob(job)))) {
     return detail;
   }
   return 0;
@@ -445,8 +442,7 @@ static_assert(std::ranges::is_sorted(kStormArrowSkills, {}, SkillIdValue));
     const int32_t kasen = GetMasteryFromSkill(user, SkillId::kKanna4Kasen, mad);
     return kasen != 0 ? kasen : mana_font;
   }
-  if (job::IsJobLine(job, Job::kEvan) ||
-      job::IsJobLine(job, Job::kEvan2)) {
+  if (job::IsJobLine(job, Job::kEvan) || job::IsJobLine(job, Job::kEvan2)) {
     return GetAddedMagicMastery(user, SkillId::kEvan4SpellMastery,
                                 SkillId::kEvan9MagicMastery, mad);
   }
@@ -455,8 +451,7 @@ static_assert(std::ranges::is_sorted(kStormArrowSkills, {}, SkillIdValue));
     return GetAddedMagicMastery(user, SkillId::kLuminous2SpellMastery,
                                 SkillId::kLuminous4MagicMastery, mad);
   }
-  if (job::IsJobLine(job, Job::kBMage) ||
-      job::IsJobLine(job, Job::kBMage2)) {
+  if (job::IsJobLine(job, Job::kBMage) || job::IsJobLine(job, Job::kBMage2)) {
     return GetAddedMagicMastery(user, SkillId::kBMage2StaffMastery,
                                 SkillId::kBMage4StaffExpert, mad);
   }

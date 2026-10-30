@@ -2,10 +2,10 @@
 #include <array>
 #include <cstdint>
 
-#include "game/job/job.h"
 #include "game/combat/calc_damage.h"
 #include "game/combat/calc_damage_pvm.h"
 #include "game/combat/damage_branch.h"
+#include "game/job/job.h"
 #include "game/skill/skill_id.h"
 #include "game/stat/character_temporary_stat.h"
 #include "util/numeric.h"

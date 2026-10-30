@@ -11,11 +11,11 @@
 
 #include "game/character/character_data.h"
 #include "game/character/character_stat.h"
-#include "game/job/job.h"
 #include "game/character/new_character.h"
 #include "game/item/body_part.h"
 #include "game/item/item.h"
 #include "game/item/item_slot.h"
+#include "game/job/job.h"
 #include "wz/item_info.h"
 
 namespace lonems::game::inventory {

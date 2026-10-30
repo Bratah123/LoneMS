@@ -11,10 +11,10 @@
 #include <variant>
 
 #include "game/character/character_data.h"
-#include "game/job/job.h"
 #include "game/constants/combat_constants.h"
 #include "game/inventory/inventory.h"
 #include "game/item/item_slot.h"
+#include "game/job/job.h"
 #include "game/skill/skill.h"
 #include "game/skill/skill_id.h"
 #include "game/stat/basic_stat.h"
@@ -202,10 +202,8 @@ constexpr int32_t kNotUsingShootingWeaponRange2Last = 80011077;
 constexpr int32_t kFieldAttackObjRoot = 9500;
 // sub_C6C400: the Jett jobs Job_GetDummyBulletItemId 0xCDA150 gives a bullet
 constexpr std::array<int32_t, 4> kJettDummyBulletJobs = {
-    job::JobId(job::Job::kJett),
-    job::JobId(job::Job::kJett2),
-    job::JobId(job::Job::kJett3),
-    job::JobId(job::Job::kJett4)};
+    job::JobId(job::Job::kJett), job::JobId(job::Job::kJett2),
+    job::JobId(job::Job::kJett3), job::JobId(job::Job::kJett4)};
 
 // UpdateAboutBodyAttack 0x151EBA0 starts a body attack with these
 constexpr int32_t kBodyPressureSkill =
@@ -217,8 +215,8 @@ constexpr int32_t kGiantRobotSkill =
 
 // is_davenger_job 0x471810
 constexpr std::array<job::Job, 4> kDavengerJobs = {
-    job::Job::kDAvenger, job::Job::kDAvenger2,
-    job::Job::kDAvenger3, job::Job::kDAvenger4};
+    job::Job::kDAvenger, job::Job::kDAvenger2, job::Job::kDAvenger3,
+    job::Job::kDAvenger4};
 
 // The action word keeps the facing in bit 15
 constexpr uint16_t kActionMask = 0x7FFF;
@@ -424,8 +422,8 @@ bool HasDummyBullet(const int32_t job) {
   using job::Job;
   return job::IsJobBranch(job, Job::kMechanic) ||
          job::IsJobLine(job, Job::kCannonShooter2) ||
-         job == job::JobId(Job::kCannonShooter) ||
-         job::IsMercedesJob(job) || job::IsAngelicBursterJob(job) ||
+         job == job::JobId(Job::kCannonShooter) || job::IsMercedesJob(job) ||
+         job::IsAngelicBursterJob(job) ||
          std::ranges::contains(kJettDummyBulletJobs, job);
 }
 
@@ -746,8 +744,8 @@ AttackerStat MakeAttackerStat(const character::CharacterData& character,
         return total;
       };
   const int64_t max_hp = has_basic ? basic.mhp : base.max_hp;
-  const bool davenger = std::ranges::contains(
-      kDavengerJobs, static_cast<job::Job>(base.job));
+  const bool davenger =
+      std::ranges::contains(kDavengerJobs, static_cast<job::Job>(base.job));
   return AttackerStat{
       .level = base.level,
       .str = has_basic ? basic.str : base.str,

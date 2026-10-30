@@ -9,9 +9,9 @@
 #include <utility>
 
 #include "game/character/character_stat.h"
-#include "game/job/job.h"
 #include "game/constants/combat_constants.h"
 #include "game/constants/level_constants.h"
+#include "game/job/job.h"
 
 namespace lonems::game::character {
 
@@ -101,16 +101,18 @@ static_assert(kNextLevelExp[249] == 650'378'595'225);
 static_assert(kNextLevelExp[kMaxLevel] == 0);
 
 // is_no_mana_job 0xD01200 job lines (job / 100)
-constexpr std::array<job::Job, 3> kNoManaBranches = {job::Job::kDSlayer, job::Job::kABurster1,
-                                                job::Job::kKanna};
+constexpr std::array<job::Job, 3> kNoManaBranches = {
+    job::Job::kDSlayer, job::Job::kABurster1, job::Job::kKanna};
 // is_no_mana_job 0xD01200 single jobs
 constexpr std::array<job::Job, 8> kNoManaJobs = {
-    job::Job::kDSlayerJr, job::Job::kABursterJr, job::Job::kZeroJr, job::Job::kZero1,
-    job::Job::kZero2,     job::Job::kZero3,      job::Job::kZero4,  job::Job::kKannaJr};
+    job::Job::kDSlayerJr, job::Job::kABursterJr, job::Job::kZeroJr,
+    job::Job::kZero1,     job::Job::kZero2,      job::Job::kZero3,
+    job::Job::kZero4,     job::Job::kKannaJr};
 
 // CanIncMHPorMMP 0x12C9870: the demon avenger jobs skip the level rule
 constexpr std::array<job::Job, 4> kAlwaysIncMhpJobs = {
-    job::Job::kDAvenger, job::Job::kDAvenger2, job::Job::kDAvenger3, job::Job::kDAvenger4};
+    job::Job::kDAvenger, job::Job::kDAvenger2, job::Job::kDAvenger3,
+    job::Job::kDAvenger4};
 // CanIncMHPorMMP 0x12C9870 level
 constexpr int32_t kIncMhpMinLevel = 20;
 
@@ -126,16 +128,19 @@ enum class JobCategory : int8_t {
   kPirate = 5,
 };
 
-bool IsBranchOrJob(const int32_t job, const job::Job branch, const job::Job junior) {
+bool IsBranchOrJob(const int32_t job, const job::Job branch,
+                   const job::Job junior) {
   return job::IsJobBranch(job, branch) || job == job::JobId(junior);
 }
 
 constants::LevelUpHpMp GetLevelUpHpMp(const int32_t job) {
   if (job::IsJobLine(job, job::Job::kCannonShooter2) ||
-      job == job::JobId(job::Job::kCannonShooter) || job::IsBeastTamerJob(job)) {
+      job == job::JobId(job::Job::kCannonShooter) ||
+      job::IsBeastTamerJob(job)) {
     return constants::kCannonGain;
   }
-  if (job::IsJobLine(job, job::Job::kJett2) || job == job::JobId(job::Job::kJett)) {
+  if (job::IsJobLine(job, job::Job::kJett2) ||
+      job == job::JobId(job::Job::kJett)) {
     return constants::kJettGain;
   }
   if (IsBranchOrJob(job, job::Job::kLuminous, job::Job::kLuminousJr)) {
@@ -274,9 +279,10 @@ int64_t GetExpToLevel(const int32_t level, const int64_t exp,
 }
 
 bool IsNoManaJob(const int32_t job) {
-  return std::ranges::any_of(
-             kNoManaBranches,
-             [job](const job::Job branch) { return job::IsJobBranch(job, branch); }) ||
+  return std::ranges::any_of(kNoManaBranches,
+                             [job](const job::Job branch) {
+                               return job::IsJobBranch(job, branch);
+                             }) ||
          std::ranges::contains(kNoManaJobs, job, job::JobId);
 }
 
@@ -286,7 +292,8 @@ bool CanIncMhpOrMmp(const int32_t job, const int32_t level) {
 }
 
 BeginnerApRule GetBeginnerApRule(const int32_t job, const int32_t level) {
-  if (!job::IsBeginnerJob(job) || job::IsBeastTamerJob(job) || level > kAutoApMaxLevel) {
+  if (!job::IsBeginnerJob(job) || job::IsBeastTamerJob(job) ||
+      level > kAutoApMaxLevel) {
     return BeginnerApRule::kNone;
   }
   // sub_D217D0 0xD217D0 assigns for job % 1000 == 0 and Evan's beginner

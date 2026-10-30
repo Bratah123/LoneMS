@@ -8,10 +8,10 @@
 #include <optional>
 #include <span>
 
-#include "game/job/job.h"
 #include "game/combat/calc_damage.h"
 #include "game/combat/calc_damage_pvm.h"
 #include "game/combat/combat.h"
+#include "game/job/job.h"
 #include "game/skill/skill_id.h"
 #include "game/stat/temporary_stat.h"
 #include "util/numeric.h"
@@ -689,8 +689,8 @@ bool IsFireMagicSkill(const int32_t skill_id) {
 std::optional<ManaBurn> GetManaBurn(const CalcDamageSkillSource& skills,
                                     const AttackType type, const int32_t job,
                                     const int32_t skill_id) {
-  if (type != AttackType::kMagic || !job::IsMage1Job(job) ||
-      skill_id == 0 || !IsFireMagicSkill(skill_id)) {
+  if (type != AttackType::kMagic || !job::IsMage1Job(job) || skill_id == 0 ||
+      !IsFireMagicSkill(skill_id)) {
     return std::nullopt;
   }
   const LearnedSkill burn =

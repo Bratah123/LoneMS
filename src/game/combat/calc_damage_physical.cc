@@ -5,11 +5,11 @@
 #include <optional>
 #include <utility>
 
-#include "game/job/job.h"
 #include "game/combat/calc_damage.h"
 #include "game/combat/calc_damage_pvm.h"
 #include "game/combat/damage_branch.h"
 #include "game/item/body_part.h"
+#include "game/job/job.h"
 #include "game/mob/mob_stat_flag.h"
 #include "game/skill/skill.h"
 #include "game/skill/skill_id.h"
@@ -169,8 +169,8 @@ void SetUpPhysicalCritical(DamageBranchContext& context,
   const int32_t jaguar =
       Temporary(user, CharacterTemporaryStat::kJaguarSummoned);
   if (jaguar > 0) {
-    context.critical_min = util::AddWrapped(
-        context.critical_min, jaguar >> kJaguarCriticalMinShift);
+    context.critical_min = util::AddWrapped(context.critical_min,
+                                            jaguar >> kJaguarCriticalMinShift);
   }
   RunDamageBranches(branches, DamageBranchStep::kPCriticalPassive,
                     kPAfterJaguarSummoned, kPDamageForPvMEnd, context);

@@ -25,7 +25,6 @@
 #include "account/account.h"
 #include "game/character/character_data.h"
 #include "game/character/character_stat.h"
-#include "game/job/job.h"
 #include "game/character/level.h"
 #include "game/character/non_combat_stat.h"
 #include "game/combat/attack_handler.h"
@@ -47,6 +46,7 @@
 #include "game/item/item_growth.h"
 #include "game/item/item_slot.h"
 #include "game/item/item_use.h"
+#include "game/job/job.h"
 #include "game/job/job_event.h"
 #include "game/mob/mob_skill.h"
 #include "game/quest/quest_act.h"
@@ -241,8 +241,7 @@ User::User(std::shared_ptr<net::ClientSocket> socket, const uint64_t session,
 
 // CFuncKeyMappedMan::OnInit 0x8BB230 reads the 5 layouts for a Beast Tamer
 void User::DropUnusedBeastTamerLayouts() {
-  if (!game::job::IsBeastTamerJob(
-          character_data_->character_stat().job)) {
+  if (!game::job::IsBeastTamerJob(character_data_->character_stat().job)) {
     key_mapped_.func_key_mapped_man.beast_tamer_func_key_mapped.Release();
   }
 }

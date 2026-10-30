@@ -14,9 +14,9 @@
 #include "db/character_repository.h"
 #include "game/character/avatar_data.h"
 #include "game/character/avatar_look.h"
-#include "game/job/job.h"
 #include "game/inventory/inventory.h"
 #include "game/item/item_slot.h"
+#include "game/job/job.h"
 #include "net/packet.h"
 
 namespace lonems::game::character {
