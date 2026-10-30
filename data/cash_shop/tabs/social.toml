@@ -33,9 +33,10 @@ commodity = [
 ]
 
 # ------------------------------------------------------------
-# Messenger and Social > Other (0)
+# Messenger and Social > Other (1)
 # ------------------------------------------------------------
 [[sub]]
 name = "Other"
 commodity = [
+  { sn = 30000181, item = 5040004, price = 5000, period = 30, refundable = false },  # Hyper Teleport Rock
 ]
