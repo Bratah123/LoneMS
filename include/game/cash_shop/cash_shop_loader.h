@@ -13,7 +13,12 @@
 
 namespace lonems::game::cash_shop {
 
+// Every SN outside a tab, and any [home] of a test catalog
 inline constexpr std::string_view kCommodityFileName = "commodity.toml";
+// The [home] lists
+inline constexpr std::string_view kHomeFileName = "home.toml";
+// One file per top tab of the window
+inline constexpr std::string_view kTabsDirName = "tabs";
 
 struct CashShopLoadError {
   std::string path;
@@ -35,7 +40,7 @@ struct CashShopLoadResult {
 // LONEMS_CASH_SHOP_DIR, else data/cash_shop under LONEMS_DATA_DIR
 [[nodiscard]] std::filesystem::path CashShopRootFromEnvironment();
 
-// Reads root/commodity.toml and checks it against ItemInfo and Category.img
+// Reads root's files and checks them against ItemInfo and Category.img
 [[nodiscard]] CashShopLoadResult LoadCashShopInfo(
     const std::filesystem::path& root);
 

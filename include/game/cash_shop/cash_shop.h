@@ -8,6 +8,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "db/account_repository.h"
@@ -87,9 +88,7 @@ struct Commodity {
   // Unix millis, 0 leaves that side open
   int64_t sell_start = 0;
   int64_t sell_end = 0;
-  // Line in the catalog file, for errors
-  int32_t line = 0;
-  // The window tree idx GetWindowCategory gives the item, set by CashShopInfo
+  // The sub tab idx that lists the item, set by CashShopInfo
   int32_t window_category = 0;
 
   [[nodiscard]] bool Accepts(CashCurrency currency) const;
@@ -100,44 +99,41 @@ struct Commodity {
   void EncodeModified(net::OutPacket& packet) const;
 };
 
-// sub_644DE0 0x644DE0 builds the window tree from idx alone
-inline constexpr int32_t kCategoryIdxBase = 1000000;
-inline constexpr int32_t kCategoryIdxPerCategory = 10000;
+// CashCategory::GetLevel 0x644DE0: a multiple of this is a top node
+inline constexpr int32_t kCategoryIdxPerTop = 10000;
+inline constexpr int32_t kFirstTopCategoryIdx = 1010000;
+inline constexpr int32_t kLastTopCategoryIdx = 1990000;
+// CCashShopLeftMenu::OnRowClicked 0x6512C0 opens a top node as idx + 100
 inline constexpr int32_t kCategoryIdxPerSub = 100;
-// sub_644DE0: idx / 1000000 == 2 is the favorites node
-inline constexpr int32_t kFavoritesCategoryGroup = 2;
+inline constexpr size_t kMaxCashShopTabSubs = 99;
+// CCashShopLeftMenu::Draw 0x6486E0 stamps its star on row 0, where this node is
+inline constexpr int32_t kFavoritesCategoryIdx = 2000000;
+inline constexpr std::string_view kFavoritesCategoryName = "Favorites";
 // CCashShop::SendOpenCategoryRequest 0x5C8670 sends it for the Home button
 inline constexpr int32_t kHomeCategoryIdx = 4000000;
-// sub_8BBDB0 lists fit in one u8 count
+// CashShopCategory::Decode 0x8BBDB0 lists fit in one u8 count
 inline constexpr size_t kMaxCashShopListEntries = 255;
 
-// CashShopCategory::sub of a top node, which no Category.img row names
-inline constexpr int32_t kTopCategoryNode = -1;
-
-// A window tree node sub_8BBDB0 reads: an Etc/Category.img row as a sub
-// node under its Category's top node
+// A window tree node CashShopCategory::Decode 0x8BBDB0 reads
 struct CashShopCategory {
-  int32_t category = 0;
-  int32_t sub = kTopCategoryNode;
+  int32_t idx = 0;
   std::string name;
 
-  [[nodiscard]] int32_t idx() const;
   void Encode(net::OutPacket& packet) const;
 };
 
-// Category.img sub 0 is a node of its own, so subs start at 100
-[[nodiscard]] constexpr int32_t CategoryIdx(const int32_t category,
-                                            const int32_t sub) {
-  return kCategoryIdxBase + category * kCategoryIdxPerCategory +
-         (sub + 1) * kCategoryIdxPerSub;
-}
+// A sub tab and the SNs it lists, in file order
+struct CashShopSubTab {
+  std::string name;
+  std::vector<int32_t> sns;
+};
 
-[[nodiscard]] constexpr bool IsTopCategoryIdx(const int32_t idx) {
-  return idx % kCategoryIdxPerCategory == 0;
-}
-
-// The Category.img node an item is listed under, picked from its item id
-[[nodiscard]] int32_t GetWindowCategory(int32_t item_id);
+// A top tab of the left menu
+struct CashShopTab {
+  int32_t idx = 0;
+  std::string name;
+  std::vector<CashShopSubTab> subs;
+};
 
 // sub_5BEF70 asks for every listed 5533 item, which is not answered yet
 [[nodiscard]] bool IsWindowListable(const Commodity& commodity);
@@ -153,7 +149,7 @@ enum class CashShopHomeList : uint8_t {
 inline constexpr size_t kCashShopHomeListCount = 5;
 
 struct CashShopWindow {
-  std::vector<CashShopCategory> categories;
+  std::vector<CashShopTab> tabs;
   std::array<std::vector<int32_t>, kCashShopHomeListCount> home_lists;
 };
 
@@ -173,13 +169,12 @@ class CashShopInfo {
   [[nodiscard]] std::span<const uint8_t> modified_commodities() const {
     return modified_commodities_;
   }
-  // The tree nodes that list at least one item, sorted by idx
+  // Tabs with items, subs numbered so idx + 100 always lists, then Favorites
   [[nodiscard]] std::span<const CashShopCategory> categories() const {
     return categories_;
   }
   [[nodiscard]] bool HasCategory(int32_t idx) const;
-  // Indexes into commodities() of the items a category click lists. A top
-  // node lists its own items and those of its subs
+  // Indexes into commodities() of the items a sub tab lists
   [[nodiscard]] std::span<const uint32_t> GetCategoryItems(int32_t idx) const;
   [[nodiscard]] std::span<const uint32_t> GetHomeList(
       CashShopHomeList list) const {

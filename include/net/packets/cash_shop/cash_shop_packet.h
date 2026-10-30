@@ -56,8 +56,8 @@ enum class CashShopActionRequest : uint8_t {
   kUnlike = 0x6A,
   // sub_5BD6D0: u32 n, n x u32 item id
   kSearch = 0x6B,
-  // sub_5BD900, empty
-  kUnknown109 = 0x6D,
+  // CCashShop::SendOpenFavoritesRequest 0x5BD900, empty
+  kOpenFavorites = 0x6D,
   // sub_5BEF70 for each listed 5533 item: u32 SN, u32 item id
   kRandomBoxInfo = 0x6F,
 };

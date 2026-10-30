@@ -1,0 +1,23 @@
+# The Home page of the cash shop window. Each list holds SNs from tabs/
+# or commodity.toml, at most 255, and each SN must be on sale
+
+[home]
+# Big cards at the top of Home, three to a page
+# Baby Angel Wings, Devil Wings, Brown Kitty
+banner = [10000274, 10000275, 10000110]
+
+# TOP SELLERS tab
+# Baby Angel Wings, Devil Wings, Brown Kitty, Brown Puppy, Blue Cowboy Hat, Cardboard Box
+top_sellers = [10000274, 10000275, 10000110, 10000111, 10000025, 10000042]
+
+# SPECIAL ITEM tab
+# Moon & the Stars, Colorful Rainbow, Little Devil, Underwater, Baby Angel, Looking for Love
+special_items = [10000499, 10000558, 10000576, 10000577, 10000615, 10000616]
+
+# FEATURED tab
+# Mini Kargo, Black Kitty, White Bunny, Husky, Red Star Cape, Turtle Shell
+featured = [10000201, 10000211, 10000212, 10000422, 10000276, 10000291]
+
+# Special Sale box on the right
+# Blue Officer Uniform, Yellow Tights, Blue Chinese Undead Costume, Red Swimming Trunk
+special_sale = [10000010, 10000033, 10000052, 10000062]

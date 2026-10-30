@@ -1,0 +1,118 @@
+# Pet tab of the cash shop window
+
+idx = 1080000
+name = "Pet"
+
+# Every commodity below has these unless its line says otherwise
+[defaults]
+count = 1
+priority = 1
+pb_cash = 30
+pb_point = 30
+pb_gift = 30
+gender = "both"
+refundable = true
+on_sale = true
+
+# ------------------------------------------------------------
+# Pet > Pets (19)
+# ------------------------------------------------------------
+[[sub]]
+name = "Pets"
+commodity = [
+  { sn = 10000110, item = 5000000, price = 11700, priority = 3, refundable = false },  # Brown Kitty
+  { sn = 10000111, item = 5000001, price = 9800, priority = 3, refundable = false },  # Brown Puppy
+  { sn = 10000201, item = 5000003, price = 11700, priority = 8, refundable = false },  # Mini Kargo
+  { sn = 10000211, item = 5000004, price = 7500, priority = 8, refundable = false },  # Black Kitty
+  { sn = 10000212, item = 5000005, price = 7500, priority = 8, refundable = false },  # White Bunny
+  { sn = 10000422, item = 5000006, price = 9600, priority = 9, class = 2, refundable = false },  # Husky
+  { sn = 10000433, item = 5000007, price = 6000, priority = 6, class = 2, refundable = false },  # Black Pig
+  { sn = 10000556, item = 5000008, price = 8400, priority = 7, class = 2, refundable = false },  # Panda
+  { sn = 10000620, item = 5000009, price = 10600, priority = 8, class = 0, refundable = false },  # Dino Boy
+  { sn = 10000621, item = 5000010, price = 9800, priority = 8, class = 0, refundable = false },  # Dino Girl
+  { sn = 10000653, item = 5000011, price = 7500, priority = 10, class = 2, refundable = false },  # Monkey
+  { sn = 10000654, item = 5000012, price = 8700, priority = 5, class = 2, refundable = false },  # White Tiger
+  { sn = 10000706, item = 5000015, price = 7500, priority = 95, class = 4, refundable = false },  # Dasher
+  { sn = 10000779, item = 5000018, price = 8400, priority = 9, class = 0, refundable = false },  # Husky
+  { sn = 10000870, item = 5000020, price = 10600, priority = 11, class = 0, refundable = false },  # Mini Yeti
+  { sn = 10001053, item = 5000022, price = 8700, priority = 80, class = 0, refundable = false },  # Turkey
+  { sn = 10001054, item = 5000023, price = 6600, priority = 80, class = 0, refundable = false },  # Penguin
+  { sn = 10001056, item = 5000024, price = 10600, priority = 80, class = 0, refundable = false },  # Jr. Balrog
+  { sn = 10001191, item = 5000026, price = 10600, priority = 80, class = 0, refundable = false },  # Sun Wu Kong
+]
+
+# ------------------------------------------------------------
+# Pet > Pet Appearance (35)
+# ------------------------------------------------------------
+[[sub]]
+name = "Pet Appearance"
+commodity = [
+  { sn = 10000112, item = 1802000, price = 2700, priority = 3 },  # Red Ribbon
+  { sn = 10000126, item = 1802001, price = 7400, priority = 8 },  # Yellow Hat
+  { sn = 10000127, item = 1802002, price = 7400, priority = 8 },  # Red Hat
+  { sn = 10000128, item = 1802004, price = 3700, priority = 8 },  # Pink Laced Cap
+  { sn = 10000129, item = 1802005, price = 5000, priority = 8 },  # Sky Blue Lace Cap
+  { sn = 10000151, item = 1802008, price = 5600, priority = 8 },  # Rudolph's Hat
+  { sn = 10000152, item = 1802009, price = 6300, priority = 8 },  # Tree Hat
+  { sn = 10000617, item = 1802011, price = 4700, priority = 7, class = 0 },  # Red Fur Coat
+  { sn = 10000618, item = 1802010, price = 6300, priority = 9, class = 0 },  # Mushroom Suit
+  { sn = 10000623, item = 1802012, price = 6800, priority = 7, class = 0 },  # Chestnut Cap
+  { sn = 10000635, item = 1802013, price = 3200, priority = 8, class = 0 },  # Red Scarf
+  { sn = 10000636, item = 1802014, price = 7400, priority = 9, class = 0 },  # Mini Kargo Wings
+  { sn = 10000657, item = 1802015, price = 2700, priority = 9, class = 0 },  # Dino King & Queen
+  { sn = 10000658, item = 1802016, price = 3700, priority = 7, class = 0 },  # Husky's Yellow Tights
+  { sn = 10000659, item = 1802017, price = 5000, priority = 48, class = 0 },  # Monkey Sack
+  { sn = 10000660, item = 1802018, price = 7400, priority = 9, class = 0 },  # Panda's Clown Costume
+  { sn = 10000707, item = 1802019, price = 4300, priority = 95, class = 4 },  # Rudolph's Sleigh
+  { sn = 10000724, item = 1802020, price = 4300, priority = 9, class = 0 },  # White Tiger's Thief Suit
+  { sn = 10000778, item = 1802024, price = 5600, priority = 17, class = 0 },  # White Tiger the Wizard
+  { sn = 10000783, item = 1802025, price = 5600, priority = 40, class = 0 },  # Bunny Suit
+  { sn = 10000873, item = 1802026, price = 3200, priority = 80, class = 0 },  # Prince Pepe
+  { sn = 10000952, item = 1802027, price = 6800, priority = 80, class = 0 },  # Husky's Bare Bones
+  { sn = 10000953, item = 1802028, price = 2700, priority = 80, class = 0 },  # Dino Ghosty
+  { sn = 10000954, item = 1802029, price = 5000, priority = 80, class = 0 },  # Panda's Pet-o-Lantern
+  { sn = 10001030, item = 1802031, price = 4700, priority = 80, class = 0 },  # Cowboy Kargo
+  { sn = 10001031, item = 1802032, price = 4300, priority = 80, class = 0 },  # Snowboard Gear
+  { sn = 10001052, item = 1802030, price = 5000, priority = 80, class = 0 },  # Penguin Earmuff Set
+  { sn = 10001057, item = 1802033, price = 2700, priority = 80, class = 0 },  # Crimson Mask
+  { sn = 10001062, item = 1802034, price = 6800, priority = 80, class = 0 },  # White Angel
+  { sn = 10001063, item = 1802035, price = 5600, priority = 80, class = 0 },  # Cute Beggar Overall
+  { sn = 10001143, item = 1802037, price = 5600, priority = 80, class = 0 },  # Husky's Oinker Suit
+  { sn = 10001213, item = 1802038, price = 4300, priority = 80, class = 0 },  # Mini Celestial Wand
+  { sn = 10001214, item = 1802042, price = 6800, priority = 80, class = 0 },  # Baby Turkey Carriage
+  { sn = 10001371, item = 1802045, price = 7400, priority = 80, class = 0 },  # Jr. Reaper's Guitar 
+  { sn = 10001546, item = 1802054, price = 6300, priority = 80, class = 2 },  # Kino's Green Mushroom Hat
+]
+
+# ------------------------------------------------------------
+# Pet > Pet Use (2)
+# ------------------------------------------------------------
+[[sub]]
+name = "Pet Use"
+commodity = [
+  { sn = 10000113, item = 5170000, price = 2700, priority = 3 },  # Pet Name Tag
+  { sn = 10000132, item = 5180000, price = 3700, priority = 8, class = 2 },  # Water of Life
+]
+
+# ------------------------------------------------------------
+# Pet > Pet Food (0)
+# ------------------------------------------------------------
+[[sub]]
+name = "Pet Food"
+commodity = [
+]
+
+# ------------------------------------------------------------
+# Pet > Pet Skills (7)
+# ------------------------------------------------------------
+[[sub]]
+name = "Pet Skills"
+commodity = [
+  { sn = 10000805, item = 5190000, price = 6800, priority = 30, class = 0 },  # Item Pick-up Skill
+  { sn = 10000806, item = 5190001, price = 5000, priority = 71, class = 0 },  # Auto HP Potion Skill
+  { sn = 10000807, item = 5190002, price = 5600, priority = 80, class = 0 },  # Expanded Auto Move Skill
+  { sn = 10000808, item = 5190003, price = 7400, priority = 75, class = 0 },  # Auto Move Skill
+  { sn = 10000809, item = 5190004, price = 3200, priority = 30, class = 2 },  # Expired Pickup Skill
+  { sn = 10001296, item = 5190005, price = 4700, priority = 80, class = 0 },  # Ignore Item Skill 
+  { sn = 10001297, item = 5190006, price = 4300, priority = 80, class = 0 },  # Auto MP Potion Skill
+]

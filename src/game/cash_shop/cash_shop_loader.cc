@@ -17,6 +17,7 @@
 #include <string_view>
 #include <system_error>
 #include <toml++/toml.hpp>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -54,6 +55,22 @@ std::string Path(const std::filesystem::path& path) {
   return path.generic_string();
 }
 
+// A commodity table, with the [defaults] of its file behind it
+struct CommodityRow {
+  const toml::table& table;
+  const toml::table* defaults = nullptr;
+
+  [[nodiscard]] const toml::node* get(const std::string_view key) const {
+    const toml::node* node = table.get(key);
+    return node != nullptr || defaults == nullptr ? node : defaults->get(key);
+  }
+};
+
+struct CategorySnPair {
+  int32_t category = 0;
+  int32_t sub = 0;
+};
+
 class FileLoader {
  public:
   FileLoader(std::string path, std::vector<CashShopLoadError>& errors)
@@ -89,7 +106,7 @@ class FileLoader {
   }
 
   template <typename T>
-  std::optional<T> Int(const toml::table& table, const std::string_view key,
+  std::optional<T> Int(const CommodityRow& table, const std::string_view key,
                        const int64_t min, const int64_t max) {
     const toml::node* node = table.get(key);
     if (node == nullptr) {
@@ -108,7 +125,7 @@ class FileLoader {
     return static_cast<T>(*value);
   }
 
-  std::optional<bool> Bool(const toml::table& table,
+  std::optional<bool> Bool(const CommodityRow& table,
                            const std::string_view key) {
     const toml::node* node = table.get(key);
     if (node == nullptr) {
@@ -121,7 +138,7 @@ class FileLoader {
     return value;
   }
 
-  std::optional<int64_t> Time(const toml::table& table,
+  std::optional<int64_t> Time(const CommodityRow& table,
                               const std::string_view key) {
     const toml::node* node = table.get(key);
     if (node == nullptr) {
@@ -157,34 +174,22 @@ class FileLoader {
   std::vector<CashShopLoadError>& errors_;
 };
 
-// Names of the top nodes over each Category.img Category, which the client
-// files under no name of its own
-constexpr std::array<std::string_view, 8> kTopCategoryNames = {
-    "Event",  "Enhancement", "Convenience", "Equip",
-    "Beauty", "Pet",         "Game",        "Rental"};
-
-std::vector<CashShopCategory> LoadCategories() {
-  std::vector<CashShopCategory> categories;
+std::vector<CategorySnPair> LoadCategoryPairs() {
+  std::vector<CategorySnPair> pairs;
   const wz::WzPackage* etc = wz::GameData::Get().package("Etc.wz");
   if (etc == nullptr) {
-    return categories;
+    return pairs;
   }
   for (const wz::WzProperty entry : etc->root().Resolve("Category.img")) {
-    categories.push_back({.category = entry.GetInt("Category", -1),
-                          .sub = entry.GetInt("CategorySub", -1),
-                          .name = std::string(entry["Name"].GetString())});
+    pairs.push_back({.category = entry.GetInt("Category", -1),
+                     .sub = entry.GetInt("CategorySub", -1)});
   }
-  for (size_t i = 0; i < kTopCategoryNames.size(); ++i) {
-    categories.push_back({.category = static_cast<int32_t>(i + 1),
-                          .sub = kTopCategoryNode,
-                          .name = std::string(kTopCategoryNames[i])});
-  }
-  return categories;
+  return pairs;
 }
 
-bool HasCategoryPair(const std::span<const CashShopCategory> categories,
+bool HasCategoryPair(const std::span<const CategorySnPair> pairs,
                      const int32_t category, const int32_t sub) {
-  return std::ranges::any_of(categories, [&](const CashShopCategory& entry) {
+  return std::ranges::any_of(pairs, [&](const CategorySnPair& entry) {
     return entry.category == category && entry.sub == sub;
   });
 }
@@ -263,23 +268,22 @@ std::optional<CashCurrency> ParseCurrency(const std::string_view text) {
 }
 
 std::optional<Commodity> LoadCommodity(
-    FileLoader& loader, const toml::table& row,
-    const std::span<const CashShopCategory> categories) {
+    FileLoader& loader, const CommodityRow& row,
+    const std::span<const CategorySnPair> categories) {
   constexpr int64_t kMaxU16 = std::numeric_limits<uint16_t>::max();
   constexpr int64_t kMaxU8 = std::numeric_limits<uint8_t>::max();
   constexpr int64_t kMaxI32 = std::numeric_limits<int32_t>::max();
-  const auto line = static_cast<int32_t>(row.source().begin.line);
-  loader.CheckKeys(row);
+  const auto line = static_cast<int32_t>(row.table.source().begin.line);
+  loader.CheckKeys(row.table);
   Commodity commodity;
-  commodity.line = line;
   const std::optional<int32_t> sn = loader.Int<int32_t>(row, "sn", 1, kMaxI32);
   const std::optional<int32_t> item =
       loader.Int<int32_t>(row, "item", 1, kMaxI32);
   const std::optional<int32_t> price =
       loader.Int<int32_t>(row, "price", 1, kMaxI32);
   if (!sn || !item || !price) {
-    if (!row.contains("sn") || !row.contains("item") ||
-        !row.contains("price")) {
+    if (row.get("sn") == nullptr || row.get("item") == nullptr ||
+        row.get("price") == nullptr) {
       loader.Error(line, "", "a commodity needs sn, item and price");
     }
     return std::nullopt;
@@ -387,6 +391,153 @@ std::optional<Commodity> LoadCommodity(
   return commodity;
 }
 
+struct CatalogLoad {
+  std::vector<CategorySnPair> pairs;
+  std::vector<Commodity> commodities;
+  // Where each SN was read, to name both lines of a duplicate
+  std::unordered_map<int32_t, std::string> seen;
+};
+
+std::optional<toml::table> ParseFile(FileLoader& loader) {
+  toml::parse_result parsed = toml::parse_file(loader.path());
+  if (!parsed) {
+    const toml::parse_error& parse_error = parsed.error();
+    loader.Error(static_cast<int32_t>(parse_error.source().begin.line), "",
+                 std::string(parse_error.description()));
+    return std::nullopt;
+  }
+  return std::move(parsed).table();
+}
+
+// Appends each row, and its SN to sns when it belongs to a tab
+void LoadRows(FileLoader& loader, const toml::array& rows,
+              const toml::table* defaults, CatalogLoad& catalog,
+              std::vector<int32_t>* sns) {
+  for (const toml::node& node : rows) {
+    const toml::table* row = node.as_table();
+    if (row == nullptr) {
+      loader.Error(node, "commodity", "each entry must be a table");
+      continue;
+    }
+    std::optional<Commodity> commodity = LoadCommodity(
+        loader, {.table = *row, .defaults = defaults}, catalog.pairs);
+    if (!commodity) {
+      continue;
+    }
+    const auto line = static_cast<int32_t>(row->source().begin.line);
+    const auto [found, inserted] = catalog.seen.try_emplace(
+        commodity->sn, std::format("{}:{}", loader.path(), line));
+    if (!inserted) {
+      loader.Error(
+          line, "sn",
+          std::format("SN {} is also at {}", commodity->sn, found->second));
+      continue;
+    }
+    if (sns != nullptr) {
+      sns->push_back(commodity->sn);
+    }
+    catalog.commodities.push_back(*commodity);
+  }
+}
+
+std::optional<CashShopSubTab> LoadSubTab(FileLoader& loader,
+                                         const toml::table& table,
+                                         const toml::table* defaults,
+                                         CatalogLoad& catalog) {
+  for (auto&& [key, node] : table) {
+    if (key.str() != "name" && key.str() != "commodity") {
+      loader.Error(node, key.str(), "unknown key (valid: name, commodity)");
+    }
+  }
+  CashShopSubTab sub;
+  const toml::node* name = table.get("name");
+  if (name == nullptr || !name->is_string()) {
+    loader.Error(static_cast<int32_t>(table.source().begin.line), "name",
+                 "a sub tab needs a name");
+    return std::nullopt;
+  }
+  sub.name = name->value_or(std::string{});
+  const toml::node* rows = table.get("commodity");
+  if (rows == nullptr || !rows->is_array()) {
+    loader.Error(static_cast<int32_t>(table.source().begin.line), "commodity",
+                 "a sub tab needs a commodity list");
+    return std::nullopt;
+  }
+  LoadRows(loader, *rows->as_array(), defaults, catalog, &sub.sns);
+  return sub;
+}
+
+void LoadTabFile(FileLoader& loader, const toml::table& table,
+                 CatalogLoad& catalog, std::vector<CashShopTab>& tabs) {
+  for (auto&& [key, node] : table) {
+    if (key.str() != "idx" && key.str() != "name" && key.str() != "defaults" &&
+        key.str() != "sub") {
+      loader.Error(node, key.str(),
+                   "unknown key (valid: idx, name, defaults, sub)");
+    }
+  }
+  CashShopTab tab;
+  const std::optional<int64_t> idx = table["idx"].value_exact<int64_t>();
+  if (!idx || *idx < kFirstTopCategoryIdx || *idx > kLastTopCategoryIdx ||
+      *idx % kCategoryIdxPerTop != 0) {
+    loader.Error(
+        1, "idx",
+        std::format("must be a multiple of {} in {}..{}", kCategoryIdxPerTop,
+                    kFirstTopCategoryIdx, kLastTopCategoryIdx));
+    return;
+  }
+  tab.idx = static_cast<int32_t>(*idx);
+  if (std::ranges::contains(tabs, tab.idx, &CashShopTab::idx)) {
+    loader.Error(1, "idx", std::format("{} is used by another tab", tab.idx));
+    return;
+  }
+  const std::optional<std::string> name =
+      table["name"].value_exact<std::string>();
+  if (!name) {
+    loader.Error(1, "name", "a tab needs a name");
+    return;
+  }
+  tab.name = *name;
+  const toml::table* defaults = table["defaults"].as_table();
+  if (defaults != nullptr) {
+    loader.CheckKeys(*defaults);
+  }
+  const toml::array* subs = table["sub"].as_array();
+  if (subs == nullptr || subs->size() > kMaxCashShopTabSubs) {
+    loader.Error(
+        1, "sub",
+        std::format("a tab needs 1..{} [[sub]] tables", kMaxCashShopTabSubs));
+    return;
+  }
+  for (const toml::node& node : *subs) {
+    const toml::table* sub = node.as_table();
+    if (sub == nullptr) {
+      loader.Error(node, "sub", "each entry must be a table");
+      continue;
+    }
+    if (std::optional<CashShopSubTab> loaded =
+            LoadSubTab(loader, *sub, defaults, catalog)) {
+      tab.subs.push_back(std::move(*loaded));
+    }
+  }
+  tabs.push_back(std::move(tab));
+}
+
+// The tab files in name order, so errors repeat from run to run
+std::vector<std::filesystem::path> TabFiles(
+    const std::filesystem::path& directory) {
+  std::vector<std::filesystem::path> files;
+  std::error_code error;
+  for (const std::filesystem::directory_entry& entry :
+       std::filesystem::directory_iterator(directory, error)) {
+    if (entry.path().extension() == ".toml") {
+      files.push_back(entry.path());
+    }
+  }
+  std::ranges::sort(files);
+  return files;
+}
+
 }  // namespace
 
 std::string CashShopLoadError::ToString() const {
@@ -413,58 +564,68 @@ CashShopLoadResult LoadCashShopInfo(const std::filesystem::path& root) {
     loader.Error(0, "", "the commodity file does not exist");
     return result;
   }
-  toml::parse_result parsed = toml::parse_file(Path(file));
-  if (!parsed) {
-    const toml::parse_error& parse_error = parsed.error();
-    loader.Error(static_cast<int32_t>(parse_error.source().begin.line), "",
-                 std::string(parse_error.description()));
+  const std::optional<toml::table> table = ParseFile(loader);
+  if (!table) {
     return result;
   }
-  const toml::table& table = parsed.table();
-  for (auto&& [key, node] : table) {
+  for (auto&& [key, node] : *table) {
     if (key.str() != "commodity" && key.str() != "home") {
       loader.Error(node, key.str(), "unknown key (valid: commodity, home)");
     }
   }
-  const toml::array* rows = table["commodity"].as_array();
+  const toml::array* rows = table->get_as<toml::array>("commodity");
   if (rows == nullptr) {
     loader.Error(1, "commodity", "must be an array of commodities");
     return result;
   }
-  std::vector<CashShopCategory> categories = LoadCategories();
-  std::vector<Commodity> commodities;
-  commodities.reserve(rows->size());
-  for (const toml::node& node : *rows) {
-    const toml::table* row = node.as_table();
-    if (row == nullptr) {
-      loader.Error(node, "commodity", "each entry must be a table");
-      continue;
-    }
-    if (std::optional<Commodity> commodity =
-            LoadCommodity(loader, *row, categories)) {
-      commodities.push_back(*commodity);
-    }
-  }
-  std::ranges::sort(commodities, {}, &Commodity::sn);
-  for (size_t i = 1; i < commodities.size(); ++i) {
-    if (commodities[i].sn == commodities[i - 1].sn) {
-      loader.Error(commodities[i].line, "sn",
-                   std::format("SN {} is also on line {}", commodities[i].sn,
-                               commodities[i - 1].line));
-    }
-  }
+  CatalogLoad catalog{
+      .pairs = LoadCategoryPairs(), .commodities = {}, .seen = {}};
+  catalog.commodities.reserve(rows->size());
+  LoadRows(loader, *rows, nullptr, catalog, nullptr);
   CashShopWindow window;
-  if (const toml::node* home = table.get("home")) {
-    if (const toml::table* home_table = home->as_table()) {
-      LoadHomeLists(loader, *home_table, commodities, window);
-    } else {
-      loader.Error(*home, "home", "must be a table of SN lists");
+  for (const std::filesystem::path& tab_file : TabFiles(root / kTabsDirName)) {
+    FileLoader tab_loader(Path(tab_file), result.errors);
+    if (const std::optional<toml::table> tab = ParseFile(tab_loader)) {
+      LoadTabFile(tab_loader, *tab, catalog, window.tabs);
     }
   }
-  window.categories = std::move(categories);
+  std::ranges::sort(catalog.commodities, {}, &Commodity::sn);
+  const auto load_home = [&](FileLoader& home_loader, const toml::table& from) {
+    if (const toml::node* home = from.get("home")) {
+      if (const toml::table* home_table = home->as_table()) {
+        LoadHomeLists(home_loader, *home_table, catalog.commodities, window);
+      } else {
+        home_loader.Error(*home, "home", "must be a table of SN lists");
+      }
+    }
+  };
+  load_home(loader, *table);
+  const std::filesystem::path home_file = root / kHomeFileName;
+  if (std::filesystem::is_regular_file(home_file, error)) {
+    FileLoader home_loader(Path(home_file), result.errors);
+    if (const std::optional<toml::table> home = ParseFile(home_loader)) {
+      load_home(home_loader, *home);
+    }
+  }
+  size_t untabbed = 0;
+  for (const Commodity& commodity : catalog.commodities) {
+    const bool in_tab =
+        std::ranges::any_of(window.tabs, [&commodity](const CashShopTab& tab) {
+          return std::ranges::any_of(
+              tab.subs, [&commodity](const CashShopSubTab& sub) {
+                return std::ranges::contains(sub.sns, commodity.sn);
+              });
+        });
+    untabbed += commodity.on_sale && !in_tab ? 1 : 0;
+  }
+  if (untabbed != 0) {
+    result.warnings.push_back(std::format(
+        "{} on-sale commodities are in no tab and only show on Home",
+        untabbed));
+  }
   if (result.errors.empty()) {
-    result.info = std::make_shared<const CashShopInfo>(std::move(commodities),
-                                                       std::move(window));
+    result.info = std::make_shared<const CashShopInfo>(
+        std::move(catalog.commodities), std::move(window));
   }
   return result;
 }

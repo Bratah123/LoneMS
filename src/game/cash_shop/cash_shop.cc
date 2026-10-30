@@ -49,8 +49,9 @@ constexpr int64_t kPermanentFileTime = 150842304000000000;
 // 1900-01-01, what sub_8BBE20 gets for a sale window with no start
 constexpr int64_t kOpenSaleStartFileTime = 94354848000000000;
 
-// sub_8BBE20 +28 sub category and +84 parent, no reader traced
-constexpr uint32_t kUnknownCashShopItemSubCategory28 = 0;
+// CCashShopMainPane::ShowList 0x676C50 filters a third level by +28
+constexpr uint32_t kNoThirdLevelCategory28 = 0;
+// sub_8BBE20 +84, no reader traced
 constexpr uint32_t kUnknownCashShopItemParent84 = 0;
 // sub_8BBE20 +139 banner image url, none for a listed item
 constexpr std::string_view kNoBannerUrl;
@@ -78,86 +79,6 @@ constexpr uint32_t kNoPackageContents = 0;
 // sub_5BEF70 sends CP 827 0x6F for each listed item of this id / 1000
 constexpr int32_t kRandomBoxInfoItemGroup = 5533;
 constexpr int32_t kItemGroupDivisor = 1000;
-
-struct CategoryPair {
-  int32_t category = 0;
-  int32_t sub = 0;
-};
-
-// Etc/Category.img rows the window lists items under
-constexpr CategoryPair kEnhancement{.category = 2, .sub = 0};
-constexpr CategoryPair kConvenience{.category = 3, .sub = 0};
-constexpr CategoryPair kShop{.category = 3, .sub = 1};
-constexpr CategoryPair kMessenger{.category = 3, .sub = 2};
-constexpr CategoryPair kWeatherEffect{.category = 3, .sub = 3};
-constexpr CategoryPair kWeapon{.category = 4, .sub = 0};
-constexpr CategoryPair kHat{.category = 4, .sub = 1};
-constexpr CategoryPair kCape{.category = 4, .sub = 2};
-constexpr CategoryPair kOutfit{.category = 4, .sub = 3};
-constexpr CategoryPair kTop{.category = 4, .sub = 4};
-constexpr CategoryPair kBottom{.category = 4, .sub = 5};
-constexpr CategoryPair kShoes{.category = 4, .sub = 6};
-constexpr CategoryPair kGloves{.category = 4, .sub = 7};
-constexpr CategoryPair kAccessory{.category = 4, .sub = 8};
-constexpr CategoryPair kEyewear{.category = 4, .sub = 9};
-constexpr CategoryPair kEffect{.category = 4, .sub = 10};
-constexpr CategoryPair kHair{.category = 5, .sub = 0};
-constexpr CategoryPair kPlasticSurgery{.category = 5, .sub = 1};
-constexpr CategoryPair kSkin{.category = 5, .sub = 2};
-constexpr CategoryPair kExpression{.category = 5, .sub = 3};
-constexpr CategoryPair kPet{.category = 6, .sub = 0};
-constexpr CategoryPair kPetEquipment{.category = 6, .sub = 1};
-constexpr CategoryPair kPetFood{.category = 6, .sub = 2};
-constexpr CategoryPair kPetSkill{.category = 6, .sub = 3};
-constexpr CategoryPair kGame{.category = 7, .sub = 0};
-
-struct ItemTypeCategory {
-  int32_t first = 0;
-  int32_t last = 0;
-  CategoryPair pair;
-};
-
-// Item id / 10000 ranges and the node their items are listed under
-constexpr std::array kItemTypeCategories = {
-    ItemTypeCategory{.first = 100, .last = 100, .pair = kHat},
-    ItemTypeCategory{.first = 101, .last = 101, .pair = kAccessory},
-    ItemTypeCategory{.first = 102, .last = 102, .pair = kEyewear},
-    ItemTypeCategory{.first = 103, .last = 103, .pair = kAccessory},
-    ItemTypeCategory{.first = 104, .last = 104, .pair = kTop},
-    ItemTypeCategory{.first = 105, .last = 105, .pair = kOutfit},
-    ItemTypeCategory{.first = 106, .last = 106, .pair = kBottom},
-    ItemTypeCategory{.first = 107, .last = 107, .pair = kShoes},
-    ItemTypeCategory{.first = 108, .last = 108, .pair = kGloves},
-    ItemTypeCategory{.first = 109, .last = 109, .pair = kWeapon},
-    ItemTypeCategory{.first = 110, .last = 110, .pair = kCape},
-    ItemTypeCategory{.first = 111, .last = 111, .pair = kEffect},
-    ItemTypeCategory{.first = 112, .last = 119, .pair = kAccessory},
-    ItemTypeCategory{.first = 120, .last = 179, .pair = kWeapon},
-    ItemTypeCategory{.first = 180, .last = 181, .pair = kPetEquipment},
-    ItemTypeCategory{.first = 500, .last = 500, .pair = kPet},
-    ItemTypeCategory{.first = 501, .last = 501, .pair = kEffect},
-    ItemTypeCategory{.first = 503, .last = 503, .pair = kShop},
-    ItemTypeCategory{.first = 505, .last = 506, .pair = kEnhancement},
-    ItemTypeCategory{.first = 507, .last = 509, .pair = kMessenger},
-    ItemTypeCategory{.first = 510, .last = 510, .pair = kWeatherEffect},
-    ItemTypeCategory{.first = 512, .last = 512, .pair = kWeatherEffect},
-    ItemTypeCategory{.first = 514, .last = 514, .pair = kShop},
-    ItemTypeCategory{.first = 516, .last = 516, .pair = kExpression},
-    ItemTypeCategory{.first = 517, .last = 518, .pair = kPet},
-    ItemTypeCategory{.first = 519, .last = 519, .pair = kPetSkill},
-    ItemTypeCategory{.first = 522, .last = 522, .pair = kGame},
-    ItemTypeCategory{.first = 524, .last = 524, .pair = kPetFood},
-    ItemTypeCategory{.first = 537, .last = 537, .pair = kMessenger},
-    ItemTypeCategory{.first = 539, .last = 539, .pair = kMessenger},
-    ItemTypeCategory{.first = 553, .last = 553, .pair = kGame},
-    ItemTypeCategory{.first = 557, .last = 557, .pair = kEnhancement},
-};
-
-// 515 coupons by id / 1000: 5152 face and 5153 skin, the rest hair
-constexpr int32_t kCouponItemType = 515;
-constexpr int32_t kFaceCouponGroup = 5152;
-constexpr int32_t kSkinCouponGroup = 5153;
-constexpr int32_t kItemTypeDivisor = 10000;
 
 uint64_t ModifiedFlags(const Commodity& commodity) {
   uint64_t flags =
@@ -237,43 +158,18 @@ void Commodity::EncodeModified(net::OutPacket& packet) const {
   }
 }
 
-int32_t CashShopCategory::idx() const {
-  return sub == kTopCategoryNode
-             ? kCategoryIdxBase + category * kCategoryIdxPerCategory
-             : CategoryIdx(category, sub);
-}
-
 void CashShopCategory::Encode(net::OutPacket& packet) const {
-  // sub_644DE0 builds the tree from idx and never reads the parent
+  // CashCategory::GetLevel 0x644DE0 levels from idx, no reader of parent
   constexpr uint32_t kUnreadParentIdx = 0;
-  // sub_8BBDB0 flag, 0 draws no New or Hot label (inferred)
+  // CCashShopLeftMenu::RebuildRows 0x6543E0 +60: 1 New, 2 Hot icon
   constexpr uint32_t kNoCategoryFlag = 0;
+  // CCashShopLeftMenu::Draw 0x6486E0 +64 of row 0 adds a second star
   constexpr uint32_t kUnknownCategoryStock = 0;
-  packet.Encode4(static_cast<uint32_t>(idx()));
+  packet.Encode4(static_cast<uint32_t>(idx));
   packet.EncodeStr(name);
   packet.Encode4(kUnreadParentIdx);
   packet.Encode4(kNoCategoryFlag);
   packet.Encode4(kUnknownCategoryStock);
-}
-
-int32_t GetWindowCategory(const int32_t item_id) {
-  const int32_t type = item_id / kItemTypeDivisor;
-  if (type == kCouponItemType) {
-    CategoryPair pair = kHair;
-    const int32_t group = item_id / kItemGroupDivisor;
-    if (group == kFaceCouponGroup) {
-      pair = kPlasticSurgery;
-    } else if (group == kSkinCouponGroup) {
-      pair = kSkin;
-    }
-    return CategoryIdx(pair.category, pair.sub);
-  }
-  for (const ItemTypeCategory& entry : kItemTypeCategories) {
-    if (type >= entry.first && type <= entry.last) {
-      return CategoryIdx(entry.pair.category, entry.pair.sub);
-    }
-  }
-  return CategoryIdx(kConvenience.category, kConvenience.sub);
 }
 
 bool IsWindowListable(const Commodity& commodity) {
@@ -321,7 +217,7 @@ void EncodeCashShopItem(net::OutPacket& packet, const Commodity& commodity,
   const uint32_t likes =
       viewer.like_counts != nullptr ? viewer.like_counts->Get(commodity.sn) : 0;
   packet.Encode4(static_cast<uint32_t>(commodity.window_category));
-  packet.Encode4(kUnknownCashShopItemSubCategory28);
+  packet.Encode4(kNoThirdLevelCategory28);
   packet.Encode4(kUnknownCashShopItemParent84);
   packet.EncodeStr(kNoBannerUrl);
   packet.Encode4(static_cast<uint32_t>(commodity.sn));
@@ -368,28 +264,34 @@ CashShopInfo::CashShopInfo(std::vector<Commodity> commodities,
       on_sale_count_(static_cast<size_t>(
           std::ranges::count_if(commodities_, &Commodity::on_sale))) {
   std::ranges::sort(commodities_, {}, &Commodity::sn);
-  for (Commodity& commodity : commodities_) {
-    commodity.window_category = GetWindowCategory(commodity.item_id);
-  }
-  std::ranges::sort(window.categories, {}, &CashShopCategory::idx);
-  for (const CashShopCategory& category : window.categories) {
-    CategoryItems entry{.idx = category.idx(), .items = {}};
-    for (size_t i = 0; i < commodities_.size(); ++i) {
-      const Commodity& commodity = commodities_[i];
-      const bool in_node =
-          commodity.window_category == entry.idx ||
-          (IsTopCategoryIdx(entry.idx) &&
-           commodity.window_category / kCategoryIdxPerCategory ==
-               entry.idx / kCategoryIdxPerCategory);
-      if (in_node && IsWindowListable(commodity)) {
-        entry.items.push_back(static_cast<uint32_t>(i));
+  std::ranges::sort(window.tabs, {}, &CashShopTab::idx);
+  for (const CashShopTab& tab : window.tabs) {
+    const size_t top = categories_.size();
+    categories_.push_back({.idx = tab.idx, .name = tab.name});
+    int32_t idx = tab.idx;
+    for (const CashShopSubTab& sub : tab.subs) {
+      CategoryItems entry{.idx = idx + kCategoryIdxPerSub, .items = {}};
+      for (const int32_t sn : sub.sns) {
+        const Commodity* commodity = Find(sn);
+        if (commodity == nullptr || !IsWindowListable(*commodity)) {
+          continue;
+        }
+        const auto index = static_cast<size_t>(commodity - commodities_.data());
+        commodities_[index].window_category = entry.idx;
+        entry.items.push_back(static_cast<uint32_t>(index));
+      }
+      if (!entry.items.empty()) {
+        idx = entry.idx;
+        categories_.push_back({.idx = idx, .name = sub.name});
+        category_items_.push_back(std::move(entry));
       }
     }
-    if (!entry.items.empty()) {
-      categories_.push_back(category);
-      category_items_.push_back(std::move(entry));
+    if (categories_.size() == top + 1) {
+      categories_.pop_back();
     }
   }
+  categories_.push_back({.idx = kFavoritesCategoryIdx,
+                         .name = std::string(kFavoritesCategoryName)});
   for (size_t list = 0; list < kCashShopHomeListCount; ++list) {
     for (const int32_t sn : window.home_lists[list]) {
       const Commodity* commodity = Find(sn);

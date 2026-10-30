@@ -104,6 +104,12 @@ LONEMS_PACKET_HANDLER(CashShopServer, opcode::Client::kCashShopAction) {
       server.OpenCategory(client, idx);
       return;
     }
+    case cs::CashShopActionRequest::kOpenFavorites:
+      if (packet.remaining() != 0) {
+        break;
+      }
+      server.OpenFavorites(client);
+      return;
     case cs::CashShopActionRequest::kAddFavorite:
     case cs::CashShopActionRequest::kRemoveFavorite: {
       packet.Decode1();
@@ -154,7 +160,6 @@ LONEMS_PACKET_HANDLER(CashShopServer, opcode::Client::kCashShopAction) {
       return;
     }
     case cs::CashShopActionRequest::kRandomBoxInfo:
-    case cs::CashShopActionRequest::kUnknown109:
       util::LogDebug("[{}] CP 827 type {} of character {} is not handled.",
                      server.name(), type, client.character_id());
       return;

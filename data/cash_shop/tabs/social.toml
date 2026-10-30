@@ -1,0 +1,41 @@
+# Messenger and Social tab of the cash shop window
+
+idx = 1090000
+name = "Messenger and Social"
+
+# Every commodity below has these unless its line says otherwise
+[defaults]
+count = 1
+priority = 1
+pb_cash = 30
+pb_point = 30
+pb_gift = 30
+gender = "both"
+refundable = true
+on_sale = true
+
+# ------------------------------------------------------------
+# Messenger and Social > Messengers (0)
+# ------------------------------------------------------------
+[[sub]]
+name = "Messengers"
+commodity = [
+]
+
+# ------------------------------------------------------------
+# Messenger and Social > Weather Effects (2)
+# ------------------------------------------------------------
+[[sub]]
+name = "Weather Effects"
+commodity = [
+  { sn = 10000019, item = 5120000, price = 4300, class = 2 },  # Snowy Snow
+  { sn = 10001091, item = 5120012, price = 4700, priority = 80, class = 0 },  # Holiday Sock
+]
+
+# ------------------------------------------------------------
+# Messenger and Social > Other (0)
+# ------------------------------------------------------------
+[[sub]]
+name = "Other"
+commodity = [
+]

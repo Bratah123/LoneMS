@@ -92,8 +92,9 @@ inline constexpr std::array<SpBand, 4> kDualBladeSpBands = {{
     {.book = 3, .last_level = 100, .sp = kLevelUpSp},
     {.book = 4, .last_level = kOpenBandEnd, .sp = kLevelUpSp},
 }};
+// CSkillInfo::IsSkillVisible 0xCD6350 leaves a dual blade 35 SP in job 400
 inline constexpr std::array<SpStage, 6> kDualBladeSpStages = {{
-    {.job_level_detail = 1, .book = 1, .sp = 70, .ap = 0},
+    {.job_level_detail = 1, .book = 1, .sp = 5, .ap = 0},
     {.job_level_detail = 2, .book = 2, .sp = 15, .ap = 0},
     {.job_level_detail = 3, .book = 2, .sp = 10, .ap = 0},
     {.job_level_detail = 4, .book = 3, .sp = 5, .ap = 0},
@@ -117,9 +118,9 @@ inline constexpr std::array<SpBand, 5> kZeroSpBands = {{
 inline constexpr SpSchedule kZeroSpSchedule = {
     .first_level = 100, .bands = kZeroSpBands, .stages = {}};
 
-// Beast Tamer's four trees share the single SP, filled by level 200
+// Beast Tamer's four trees share the single SP, too little to max them all
 inline constexpr std::array<SpBand, 1> kBeastTamerSpBands = {{
-    {.book = kSingleSpBook, .last_level = kOpenBandEnd, .sp = 6},
+    {.book = kSingleSpBook, .last_level = kOpenBandEnd, .sp = kLevelUpSp},
 }};
 inline constexpr std::array<SpStage, 4> kBeastTamerSpStages = {{
     {.job_level_detail = 1, .book = kSingleSpBook, .sp = 5, .ap = 0},

@@ -1,0 +1,102 @@
+# Appearance tab of the cash shop window
+
+idx = 1070000
+name = "Appearance"
+
+# Every commodity below has these unless its line says otherwise
+[defaults]
+count = 1
+priority = 1
+pb_cash = 30
+pb_point = 30
+pb_gift = 30
+gender = "both"
+refundable = true
+on_sale = true
+
+# ------------------------------------------------------------
+# Appearance > Hair (0)
+# ------------------------------------------------------------
+[[sub]]
+name = "Hair"
+commodity = [
+]
+
+# ------------------------------------------------------------
+# Appearance > Face (0)
+# ------------------------------------------------------------
+[[sub]]
+name = "Face"
+commodity = [
+]
+
+# ------------------------------------------------------------
+# Appearance > Skin (0)
+# ------------------------------------------------------------
+[[sub]]
+name = "Skin"
+commodity = [
+]
+
+# ------------------------------------------------------------
+# Appearance > Facial Expressions (10)
+# ------------------------------------------------------------
+[[sub]]
+name = "Facial Expressions"
+commodity = [
+  { sn = 10000007, item = 5160000, price = 3700, class = 2 },  # Queasy
+  { sn = 10000029, item = 5160001, price = 6300 },  # Panicky
+  { sn = 10000278, item = 5160002, price = 5000, priority = 8 },  # Sweetness
+  { sn = 10000279, item = 5160003, price = 2700, priority = 8 },  # Smoochies
+  { sn = 10000280, item = 5160004, price = 6300, priority = 8 },  # Wink
+  { sn = 10000888, item = 5160009, price = 2700, priority = 80, class = 0 },  # Goo Goo
+  { sn = 10000945, item = 5160013, price = 3200, priority = 80, class = 0 },  # Dragon Breath
+  { sn = 10001034, item = 5160011, price = 3700, priority = 80, class = 0 },  # Constant Sigh
+  { sn = 10001035, item = 5160012, price = 5600, priority = 80, class = 0 },  # Drool
+  { sn = 10001122, item = 5160014, price = 3200, priority = 80, class = 0 },  # Bleh
+]
+
+# ------------------------------------------------------------
+# Appearance > Effect (37)
+# ------------------------------------------------------------
+[[sub]]
+name = "Effect"
+commodity = [
+  { sn = 10000499, item = 5010001, price = 2700, priority = 3, class = 2 },  # Moon & the Stars
+  { sn = 10000558, item = 5010002, price = 2700, priority = 7, class = 0 },  # Colorful Rainbow
+  { sn = 10000576, item = 5010003, price = 4700, priority = 7, class = 2 },  # Little Devil
+  { sn = 10000577, item = 5010004, price = 3200, priority = 9, class = 0 },  # Underwater
+  { sn = 10000615, item = 5010006, price = 4700, priority = 8, class = 0 },  # Baby Angel
+  { sn = 10000616, item = 5010005, price = 3700, priority = 6, class = 2 },  # Looking for Love
+  { sn = 10000661, item = 5010014, price = 4700, priority = 9, class = 0 },  # Stormy Cloud
+  { sn = 10000704, item = 5010010, price = 2700, priority = 9, class = 0 },  # Play with Me
+  { sn = 10000705, item = 5010011, price = 2700, priority = 9, class = 0 },  # Loner
+  { sn = 10000755, item = 5010016, price = 2700, priority = 88, class = 0 },  # Siren
+  { sn = 10000756, item = 5010017, price = 3700, priority = 9, class = 0 },  # Twinkling Star
+  { sn = 10000757, item = 5010018, price = 3700, priority = 87, class = 0 },  # Smile
+  { sn = 10000758, item = 5010019, price = 6300, priority = 26, class = 0 },  # Heart
+  { sn = 10000844, item = 5010020, price = 6300, priority = 60, class = 0 },  # Go! Korea!
+  { sn = 10000845, item = 5010007, price = 7400, priority = 75, class = 0 },  # Fugitive
+  { sn = 10000866, item = 5010021, price = 4300, priority = 90, class = 0 },  # Skeleton of Horror
+  { sn = 10000894, item = 5010022, price = 2700, priority = 80, class = 0 },  # Star Trail
+  { sn = 10000895, item = 5010023, price = 4700, priority = 80, class = 0 },  # Pumping Heart
+  { sn = 10000929, item = 5010024, price = 4300, priority = 80, class = 0 },  # The Flocking Ducks
+  { sn = 10000956, item = 5010025, price = 4700, priority = 80, class = 0 },  # Silent Spectre
+  { sn = 10000982, item = 5010027, price = 3200, priority = 80, class = 0 },  # Hot Head
+  { sn = 10001036, item = 5010031, price = 5000, priority = 80, class = 0 },  # My Boyfriend
+  { sn = 10001037, item = 5010032, price = 4300, priority = 80, class = 0 },  # My Girlfriend
+  { sn = 10001058, item = 5010033, price = 5600, priority = 80, class = 0 },  # Sheer Fear
+  { sn = 10001067, item = 5010034, price = 5600, priority = 80, class = 0 },  # Christmas Tree
+  { sn = 10001068, item = 5010035, price = 5000, priority = 80, class = 0 },  # Snowman
+  { sn = 10001170, item = 5010038, price = 6800, priority = 80, class = 0 },  # Shower Power
+  { sn = 10001171, item = 5010039, price = 5000, priority = 80, class = 0 },  # Spotlight
+  { sn = 10001179, item = 5010041, price = 3700, priority = 80, class = 0 },  # Super Symphony
+  { sn = 10001253, item = 5010043, price = 4700, priority = 80, class = 0 },  # Eyelighter
+  { sn = 10001295, item = 5010044, price = 2700, priority = 80, class = 0 },  # Shadow Style
+  { sn = 10001317, item = 5010045, price = 4300, priority = 80, class = 0 },  # Struck by Lightning
+  { sn = 10001448, item = 5010051, price = 7400, priority = 80, class = 0 },  # O Maplemas Tree
+  { sn = 10001449, item = 5010052, price = 3700, priority = 80, class = 0 },  # Santa Sled
+  { sn = 10001450, item = 5010053, price = 6300, priority = 80, class = 0 },  # Mistletoe
+  { sn = 10001451, item = 5010054, price = 4700, priority = 80, class = 0 },  # Jingling Santa
+  { sn = 10001499, item = 5010057, price = 6800, priority = 80, class = 0 },  # Flower Fairy
+]

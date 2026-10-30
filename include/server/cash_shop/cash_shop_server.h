@@ -113,6 +113,7 @@ class CashShopServer : public net::PacketHandler {
                const net::packets::cash_shop::WishList& wishes);
   // CP 827. Answers LP 1131, never touches the CP 821 request flag
   void OpenCategory(user::User& user, int32_t idx);
+  void OpenFavorites(user::User& user);
   void Search(user::User& user, std::span<const int32_t> item_ids);
   void SetFavorite(user::User& user, int32_t sn, bool add);
   // CP 827 0x66 on exit: the cart replaces the stored one

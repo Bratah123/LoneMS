@@ -418,30 +418,15 @@ void CashShopServer::OpenCategory(user::User& user, const int32_t idx) {
     return;
   }
   const game::cash_shop::CashShopInfo& catalog = *catalog_;
-  const auto send = [&](const cs::CashShopActionResultType type,
-                        const std::span<const uint32_t> items) {
-    SendItemListChunks(user, items,
-                       [&](const cs::CashShopListMode mode,
-                           const std::span<const uint32_t> chunk) {
-                         return cs::CashShopActionList(
-                             type, mode, catalog, chunk,
-                             session->Viewer(like_counts_));
-                       });
-  };
-  if (idx / game::cash_shop::kCategoryIdxBase ==
-      game::cash_shop::kFavoritesCategoryGroup) {
-    std::vector<uint32_t> items;
-    for (const int32_t sn : session->favorites) {
-      if (const game::cash_shop::Commodity* commodity = catalog.Find(sn)) {
-        items.push_back(
-            static_cast<uint32_t>(commodity - catalog.commodities().data()));
-      }
-    }
-    send(cs::CashShopActionResultType::kFavorites, items);
-    return;
-  }
   if (idx == game::cash_shop::kHomeCategoryIdx) {
-    send(cs::CashShopActionResultType::kCategoryItems, {});
+    SendItemListChunks(
+        user, catalog.GetHomeList(game::cash_shop::CashShopHomeList::kBanner),
+        [&](const cs::CashShopListMode mode,
+            const std::span<const uint32_t> chunk) {
+          return cs::CashShopInfoList(cs::CashShopInfoType::kBanner, mode,
+                                      catalog, chunk,
+                                      session->Viewer(like_counts_));
+        });
     return;
   }
   if (!catalog.HasCategory(idx)) {
@@ -452,8 +437,35 @@ void CashShopServer::OpenCategory(user::User& user, const int32_t idx) {
         cs::CashShopListFailCode::kNoCategory));
     return;
   }
-  send(cs::CashShopActionResultType::kCategoryItems,
-       catalog.GetCategoryItems(idx));
+  SendItemListChunks(user, catalog.GetCategoryItems(idx),
+                     [&](const cs::CashShopListMode mode,
+                         const std::span<const uint32_t> chunk) {
+                       return cs::CashShopActionList(
+                           cs::CashShopActionResultType::kCategoryItems, mode,
+                           catalog, chunk, session->Viewer(like_counts_));
+                     });
+}
+
+void CashShopServer::OpenFavorites(user::User& user) {
+  const CashShopSession* session = FindSession(user);
+  if (session == nullptr || !session->loaded) {
+    return;
+  }
+  const game::cash_shop::CashShopInfo& catalog = *catalog_;
+  std::vector<uint32_t> items;
+  for (const int32_t sn : session->favorites) {
+    if (const game::cash_shop::Commodity* commodity = catalog.Find(sn)) {
+      items.push_back(
+          static_cast<uint32_t>(commodity - catalog.commodities().data()));
+    }
+  }
+  SendItemListChunks(user, items,
+                     [&](const cs::CashShopListMode mode,
+                         const std::span<const uint32_t> chunk) {
+                       return cs::CashShopActionList(
+                           cs::CashShopActionResultType::kFavorites, mode,
+                           catalog, chunk, session->Viewer(like_counts_));
+                     });
 }
 
 void CashShopServer::Search(user::User& user,

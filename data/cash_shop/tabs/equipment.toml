@@ -1,0 +1,1210 @@
+# Equipment tab of the cash shop window
+
+idx = 1060000
+name = "Equipment"
+
+# Every commodity below has these unless its line says otherwise
+[defaults]
+count = 1
+priority = 1
+pb_cash = 30
+pb_point = 30
+pb_gift = 30
+gender = "both"
+refundable = true
+on_sale = true
+
+# ------------------------------------------------------------
+# Equipment > Weapon (135)
+# ------------------------------------------------------------
+[[sub]]
+name = "Weapon"
+commodity = [
+  { sn = 10000388, item = 1702000, price = 4700, priority = 8 },  # Dual Plasma Blade
+  { sn = 10000389, item = 1702001, price = 5600, priority = 8 },  # Bouquet
+  { sn = 10000390, item = 1702002, price = 3700, priority = 8 },  # Wooden Slingshot
+  { sn = 10000391, item = 1702003, price = 4300, priority = 8 },  # Plastic Slingshot
+  { sn = 10000406, item = 1702004, price = 7400, priority = 8, class = 2 },  # Angel Wand
+  { sn = 10000407, item = 1702005, price = 6800, priority = 8 },  # Yellow Candy Cane
+  { sn = 10000408, item = 1702006, price = 2700, priority = 8 },  # Red Candy Cane
+  { sn = 10000409, item = 1702007, price = 5600, priority = 8 },  # Green Candy Cane
+  { sn = 10000410, item = 1702008, price = 5600, priority = 91, class = 2 },  # Santa Sack
+  { sn = 10000418, item = 1702009, price = 4700, priority = 9, class = 2 },  # Tiger Paw
+  { sn = 10000419, item = 1702010, price = 6800, priority = 9 },  # Orange Toy Hammer
+  { sn = 10000420, item = 1702011, price = 4700, priority = 9 },  # Pink Toy Hammer
+  { sn = 10000421, item = 1702012, price = 6300, priority = 9 },  # Yellow Spatula
+  { sn = 10000431, item = 1702014, price = 5600, priority = 9, class = 0 },  # Toy RIfle
+  { sn = 10000432, item = 1702013, price = 4700, priority = 9, class = 2 },  # Teddy Bear
+  { sn = 10000434, item = 1702015, price = 6300, priority = 9 },  # Bug Net
+  { sn = 10000435, item = 1702016, price = 2700, priority = 9 },  # Picnic Basket
+  { sn = 10000452, item = 1702017, price = 5000, priority = 9, class = 0 },  # Pink Rabbit Puppet
+  { sn = 10000460, item = 1702018, price = 6300, priority = 7, class = 2 },  # Vanilla Ice Cream
+  { sn = 10000461, item = 1702019, price = 4300, priority = 9, class = 0 },  # Pillow
+  { sn = 10000494, item = 1702020, price = 2700, priority = 5, class = 2 },  # Lollipop
+  { sn = 10000516, item = 1702024, price = 4300, priority = 6, class = 0 },  # Cupid's Bow
+  { sn = 10000517, item = 1702025, price = 2700, priority = 6, class = 0 },  # Cherub's Bow
+  { sn = 10000542, item = 1702026, price = 4300, priority = 9, class = 0 },  # Cupid's Crossbow
+  { sn = 10000548, item = 1702027, price = 6800, priority = 6, class = 2 },  # Blazing Sword
+  { sn = 10000551, item = 1702028, price = 5000, priority = 9, class = 0 },  # Donut
+  { sn = 10000573, item = 1702029, price = 6300, priority = 8, class = 0 },  # White Rabbit's Foot
+  { sn = 10000598, item = 1702030, price = 7400, priority = 6, class = 2 },  # Diao Chan Sword
+  { sn = 10000599, item = 1702031, price = 3700, priority = 5, class = 2 },  # Liu Bei Sword
+  { sn = 10000600, item = 1702032, price = 4700, priority = 6, class = 2 },  # Zhu-Ge-Liang Wand
+  { sn = 10000601, item = 1702033, price = 3700, priority = 5, class = 2 },  # Sun Quan Staff
+  { sn = 10000602, item = 1702034, price = 5000, priority = 4, class = 2 },  # Guan Yu Spear
+  { sn = 10000603, item = 1702035, price = 4700, priority = 5, class = 2 },  # Cao Cao Bow
+  { sn = 10000613, item = 1702036, price = 2700, priority = 8, class = 0 },  # Witch's Broomstick
+  { sn = 10000625, item = 1702042, price = 6800, priority = 20, class = 0 },  # Microphone
+  { sn = 10000626, item = 1702043, price = 3200, priority = 6, class = 0 },  # Poo Stick
+  { sn = 10000627, item = 1702044, price = 6800, priority = 8, class = 0 },  # Toy Machine Gun
+  { sn = 10000628, item = 1702045, price = 4700, priority = 6, class = 0 },  # Sunflower Stalk
+  { sn = 10000638, item = 1702037, price = 7400, priority = 8, class = 0 },  # Coffee Pot
+  { sn = 10000651, item = 1702047, price = 4300, priority = 3, class = 2 },  # Snowflake Staff
+  { sn = 10000652, item = 1702048, price = 5600, priority = 9, class = 0 },  # Green Wash Cloth
+  { sn = 10000697, item = 1702038, price = 2700, priority = 5, class = 2 },  # Horoscope Claw
+  { sn = 10000698, item = 1702039, price = 3700, priority = 7, class = 0 },  # Horoscope Net
+  { sn = 10000699, item = 1702040, price = 4700, priority = 7, class = 0 },  # Horoscope Bow
+  { sn = 10000700, item = 1702041, price = 6300, priority = 7, class = 0 },  # Horoscope Sword
+  { sn = 10000701, item = 1702046, price = 6300, priority = 9, class = 0 },  # Horoscope Crossbow
+  { sn = 10000747, item = 1702060, price = 3700, priority = 16, class = 2 },  # Shiner
+  { sn = 10000748, item = 1702061, price = 6800, priority = 7, class = 0 },  # Red Fist of Fury
+  { sn = 10000749, item = 1702062, price = 6800, priority = 7, class = 2 },  # Blue Fist of Fury
+  { sn = 10000750, item = 1702063, price = 4700, priority = 9, class = 0 },  # Scissor Stick
+  { sn = 10000751, item = 1702064, price = 3700, priority = 9, class = 0 },  # Rock Stick
+  { sn = 10000752, item = 1702065, price = 4300, priority = 9, class = 0 },  # Paper Stick
+  { sn = 10000796, item = 1702066, price = 6300, priority = 50, class = 0 },  # Canvas Tote Bag
+  { sn = 10000798, item = 1702070, price = 5000, priority = 53, class = 0 },  # Sporty Band
+  { sn = 10000843, item = 1702072, price = 4700, priority = 81, class = 0 },  # Laser Sword
+  { sn = 10000855, item = 1702073, price = 7400, priority = 50, class = 0 },  # Blue Shiner Crossbow
+  { sn = 10000856, item = 1702074, price = 3200, priority = 50, class = 0 },  # Pink Shiner Crossbow
+  { sn = 10000857, item = 1702078, price = 3200, priority = 90, class = 0 },  # Fairy Fan
+  { sn = 10000875, item = 1702082, price = 7400, priority = 80, class = 0 },  # Harp
+  { sn = 10000883, item = 1702084, price = 5000, priority = 80, class = 0 },  # Toy Pinwheel
+  { sn = 10000896, item = 1702085, price = 3700, priority = 80, class = 0 },  # Frog Claw
+  { sn = 10000897, item = 1702086, price = 4300, priority = 80, class = 0 },  # Chicken Smackaroo
+  { sn = 10000911, item = 1702055, price = 7400, priority = 80, class = 0 },  # Ancient Korean Bow
+  { sn = 10000912, item = 1702049, price = 3200, priority = 80, class = 0 },  # Snowman Claw
+  { sn = 10000927, item = 1702087, price = 6800, priority = 80, class = 0 },  # Red Pencil
+  { sn = 10000946, item = 1702088, price = 6300, priority = 80, class = 0 },  # Super Scrubber
+  { sn = 10000957, item = 1702092, price = 7400, priority = 80, class = 2 },  # Glowing Pumpkin Basket
+  { sn = 10000958, item = 1702093, price = 5000, priority = 80, class = 0 },  # Okie Donkie
+  { sn = 10001020, item = 1702090, price = 7400, priority = 80, class = 0 },  # Feather Scimitar
+  { sn = 10001021, item = 1702091, price = 7400, priority = 80, class = 0 },  # Tennis Racquet
+  { sn = 10001022, item = 1702079, price = 3700, priority = 80, class = 0 },  # Blue Blazing Sword
+  { sn = 10001023, item = 1702080, price = 4300, priority = 80, class = 0 },  # Green Blazing Sword
+  { sn = 10001024, item = 1702081, price = 5000, priority = 80, class = 0 },  # Purple Blazing Sword
+  { sn = 10001025, item = 1702056, price = 3200, priority = 80, class = 0 },  # Guitar
+  { sn = 10001026, item = 1702057, price = 3200, priority = 80, class = 0 },  # Blue Guitar
+  { sn = 10001027, item = 1702058, price = 4300, priority = 80, class = 0 },  # Big Hand
+  { sn = 10001028, item = 1702059, price = 4300, priority = 80, class = 0 },  # Cactus
+  { sn = 10001055, item = 1702099, price = 4700, priority = 80, class = 0 },  # Transparent Claw
+  { sn = 10001061, item = 1702096, price = 3200, priority = 80, class = 0 },  # Pizza Pan
+  { sn = 10001095, item = 1702100, price = 7400, priority = 80, class = 2 },  # Christmas Bell
+  { sn = 10001111, item = 1702103, price = 6300, priority = 80, class = 0 },  # Pink Ribbon Umbrella
+  { sn = 10001131, item = 1702098, price = 5000, priority = 80, class = 0 },  # Violin
+  { sn = 10001132, item = 1702108, price = 5000, priority = 80, class = 0 },  # Giant Lollipop
+  { sn = 10001133, item = 1702106, price = 3200, priority = 80, class = 0 },  # Melting Chocolate
+  { sn = 10001164, item = 1702107, price = 4300, priority = 80, class = 0 },  # Chocolate
+  { sn = 10001165, item = 1702114, price = 5000, priority = 80, class = 0 },  # Wonky's Leaf
+  { sn = 10001166, item = 1702115, price = 7400, priority = 80, class = 0 },  # Red Rose
+  { sn = 10001167, item = 1702112, price = 3200, priority = 80, class = 0 },  # Celestial Wand
+  { sn = 10001215, item = 1702118, price = 3200, priority = 80, class = 0 },  # Janus Sword
+  { sn = 10001216, item = 1702119, price = 5000, priority = 80, class = 0 },  # Sachiel Sword
+  { sn = 10001217, item = 1702120, price = 3700, priority = 80, class = 0 },  # Veamoth Sword
+  { sn = 10001218, item = 1702121, price = 3700, priority = 80, class = 0 },  # Seal Pillow
+  { sn = 10001219, item = 1702122, price = 5600, priority = 80, class = 0 },  # Dragon's Fury
+  { sn = 10001290, item = 1702123, price = 7400, priority = 80, class = 0 },  # Forked Pork
+  { sn = 10001291, item = 1702124, price = 2700, priority = 80, class = 0 },  # Kitty
+  { sn = 10001292, item = 1702125, price = 4700, priority = 80, class = 0 },  # Heart Cane
+  { sn = 10001293, item = 1702127, price = 2700, priority = 80, class = 0 },  # Water Gun
+  { sn = 10001294, item = 1702136, price = 5000, priority = 80, class = 2 },  # Ice Flower
+  { sn = 10001315, item = 1702141, price = 7400, priority = 80, class = 0 },  # My Buddy Max
+  { sn = 10001316, item = 1702142, price = 5000, priority = 80, class = 0 },  # Pink Angel Stick
+  { sn = 10001337, item = 1702133, price = 4700, priority = 80, class = 0 },  # Smackdown Fist 
+  { sn = 10001338, item = 1702134, price = 4300, priority = 80, class = 0 },  # Serpent Staff 
+  { sn = 10001339, item = 1702144, price = 4300, priority = 80, class = 0 },  # Broken Sword
+  { sn = 10001340, item = 1702149, price = 2700, priority = 80, class = 0 },  # Tania Sword
+  { sn = 10001341, item = 1702150, price = 3200, priority = 80, class = 0 },  # Mercury Sword
+  { sn = 10001367, item = 1702145, price = 5600, priority = 80, class = 0 },  # Bionic Claw
+  { sn = 10001368, item = 1702146, price = 4300, priority = 80, class = 0 },  # Skull Staff
+  { sn = 10001369, item = 1702147, price = 6800, priority = 80, class = 0 },  # Skull Axe
+  { sn = 10001370, item = 1702151, price = 3700, priority = 80, class = 0 },  # Royal Oaken Staff
+  { sn = 10001417, item = 1702154, price = 6300, priority = 80, class = 0 },  # Plasma Saber
+  { sn = 10001418, item = 1702158, price = 6300, priority = 80, class = 0 },  # The Jackal
+  { sn = 10001419, item = 1702159, price = 2700, priority = 80, class = 0 },  # Blackbeard's Knuckle
+  { sn = 10001420, item = 1702160, price = 6300, priority = 80, class = 0 },  # Tiger Paw Knuckle
+  { sn = 10001443, item = 1702162, price = 6800, priority = 80, class = 0 },  # Koala Doll
+  { sn = 10001444, item = 1702165, price = 3700, priority = 80, class = 0 },  # My Buddy DJ
+  { sn = 10001445, item = 1702167, price = 3200, priority = 80, class = 0 },  # Glow Fingers
+  { sn = 10001446, item = 1702168, price = 3200, priority = 80, class = 2 },  # Holiday Tree Ring
+  { sn = 10001447, item = 1702169, price = 4300, priority = 80, class = 0 },  # My Buddy Tina
+  { sn = 10001455, item = 1702166, price = 6800, priority = 80, class = 2 },  # Holiday Candy Cane
+  { sn = 10001476, item = 1702155, price = 5600, priority = 80, class = 0 },  # Shooting Star
+  { sn = 10001477, item = 1702173, price = 3700, priority = 80, class = 0 },  # Hessonite Saber
+  { sn = 10001478, item = 1702174, price = 7400, priority = 80, class = 0 },  # Butterfly Staff
+  { sn = 10001482, item = 1702170, price = 3700, priority = 80, class = 0 },  # Electric Knuckle
+  { sn = 10001497, item = 1702177, price = 6800, priority = 80, class = 0 },  # Power Pesticide
+  { sn = 10001498, item = 1702179, price = 6300, priority = 80, class = 0 },  # Cloud 9 Pillow
+  { sn = 10001501, item = 1702180, price = 7400, priority = 80, class = 0 },  # Dark Seraphim
+  { sn = 10001544, item = 1702181, price = 6300, priority = 80, class = 0 },  # Picky Ducky
+  { sn = 10001545, item = 1702182, price = 6300, priority = 80, class = 0 },  # Giant Pop with a Swirl
+  { sn = 10001582, item = 1702190, price = 5600, priority = 80, class = 0 },  # Transparent Knuckle
+  { sn = 10001606, item = 1702195, price = 5000, priority = 80, class = 0 },  # MapleGirl Wand
+  { sn = 10001607, item = 1702196, price = 4300, priority = 80, class = 0 },  # Fly Blue Bird
+  { sn = 10001628, item = 1702191, price = 6300, priority = 80, class = 0 },  # Rainbow Sabre
+  { sn = 10001641, item = 1702202, price = 7400, priority = 80, class = 0 },  # Baby Ellie
+  { sn = 10001642, item = 1702203, price = 3700, priority = 80, class = 0 },  # Halloween Teddy
+  { sn = 10001661, item = 1702207, price = 2700, priority = 80, class = 0 },  # Musical Violin
+]
+
+# ------------------------------------------------------------
+# Equipment > Hat (245)
+# ------------------------------------------------------------
+[[sub]]
+name = "Hat"
+commodity = [
+  { sn = 10000015, item = 1000000, price = 4700, class = 2 },  # Blue Beanie
+  { sn = 10000025, item = 1002187, price = 4700, class = 2 },  # Blue Cowboy Hat
+  { sn = 10000026, item = 1002188, price = 3700, class = 2 },  # Red Cowboy Hat
+  { sn = 10000030, item = 1002032, price = 6300 },  # Puffy Brown Hat
+  { sn = 10000031, item = 1002079, price = 4700 },  # Pink Camping Hat
+  { sn = 10000034, item = 1002190, price = 4700 },  # Blue Pre-School Hat
+  { sn = 10000035, item = 1002191, price = 6800 },  # Red Pre-School Hat
+  { sn = 10000041, item = 1002189, price = 5000 },  # Dark Cowboy Hat
+  { sn = 10000050, item = 1002192, price = 3200, priority = 2 },  # Blue Chinese Undead Hat
+  { sn = 10000051, item = 1002193, price = 6800, priority = 2 },  # Maroon Chinese Undead Hat
+  { sn = 10000058, item = 1002078, price = 6800, priority = 2 },  # Sky Blue Camping Hat
+  { sn = 10000060, item = 1002194, price = 5600, priority = 2 },  # Rosy Swimming Cap
+  { sn = 10000061, item = 1002195, price = 5000, priority = 2 },  # Flowery Swimming Cap
+  { sn = 10000094, item = 1000002, price = 3200, priority = 3 },  # Fine Blue Hanbok Hat
+  { sn = 10000095, item = 1001001, price = 4700, priority = 3 },  # Hanbok Jobawi
+  { sn = 10000096, item = 1002203, price = 3700, priority = 3 },  # Yellow Rain Cap
+  { sn = 10000097, item = 1002205, price = 2700, priority = 3 },  # Sky Blue Rain Cap
+  { sn = 10000137, item = 1002202, price = 6800, priority = 8 },  # Orange Visor
+  { sn = 10000138, item = 1000003, price = 3700, priority = 8 },  # Scream Mask
+  { sn = 10000139, item = 1001002, price = 3700, priority = 8 },  # Witch Hat
+  { sn = 10000140, item = 1002220, price = 4300, priority = 8 },  # Black Slanted Visor
+  { sn = 10000141, item = 1002222, price = 4300, priority = 8 },  # Red Upside-Down Visor
+  { sn = 10000142, item = 1002219, price = 5000, priority = 8 },  # Destreza Hat
+  { sn = 10000143, item = 1002224, price = 5000, priority = 8 },  # Tiger Mask
+  { sn = 10000158, item = 1002225, price = 7400, priority = 8 },  # Santa Hat
+  { sn = 10000172, item = 1002229, price = 2700, priority = 8 },  # Goggled Red Cap
+  { sn = 10000173, item = 1002230, price = 2700, priority = 8 },  # Goggled Black Cap
+  { sn = 10000174, item = 1002231, price = 4700, priority = 8 },  # Goggled Blue Cap
+  { sn = 10000175, item = 1002232, price = 2700, priority = 8 },  # Starry Red Beanie
+  { sn = 10000176, item = 1002233, price = 6300, priority = 8 },  # Starry Pink Beanie
+  { sn = 10000177, item = 1002234, price = 6300, priority = 8 },  # Starry Sky Blue Beanie
+  { sn = 10000178, item = 1002235, price = 4300, priority = 8 },  # Sky Blue Goggled Beanie
+  { sn = 10000179, item = 1002236, price = 7400, priority = 8 },  # Khaki Goggled Beanie
+  { sn = 10000185, item = 1002186, price = 7400, priority = 8 },  # Transparent Hat
+  { sn = 10000198, item = 1002251, price = 4700, priority = 8 },  # The Graduation Hat
+  { sn = 10000199, item = 1000004, price = 7400, priority = 8 },  # Old School Uniform Hat
+  { sn = 10000202, item = 1002264, price = 6300, priority = 8 },  # Hardhat
+  { sn = 10000219, item = 1002262, price = 2700, priority = 8 },  # Red Trucker Hat
+  { sn = 10000220, item = 1002263, price = 5000, priority = 8 },  # Green Trucker Hat
+  { sn = 10000221, item = 1002280, price = 4700, priority = 8 },  # Ducky Hat
+  { sn = 10000222, item = 1002279, price = 4700, priority = 8 },  # Bunny Hat
+  { sn = 10000261, item = 1002292, price = 5000, priority = 8 },  # Pink Frill Pajama Hat
+  { sn = 10000262, item = 1002293, price = 6300, priority = 8 },  # Blue Pajama Hat
+  { sn = 10000263, item = 1002294, price = 6800, priority = 8 },  # Red Frill Pajama Hat
+  { sn = 10000281, item = 1002297, price = 3200, priority = 8 },  # Brown Bucket Hat
+  { sn = 10000282, item = 1002298, price = 5000, priority = 8 },  # Blue Bucket Hat
+  { sn = 10000283, item = 1002299, price = 2700, priority = 8 },  # Cubic Newsie Hat
+  { sn = 10000284, item = 1002300, price = 7400, priority = 8 },  # Green Picnic Hat
+  { sn = 10000285, item = 1002301, price = 2700, priority = 8 },  # Yellow Picnic Hat
+  { sn = 10000286, item = 1002302, price = 6300, priority = 8 },  # Pink Picnic Hat
+  { sn = 10000287, item = 1002303, price = 5000, priority = 8 },  # Blue Picnic Hat
+  { sn = 10000301, item = 1002309, price = 6300, priority = 8 },  # Watermelon Hat
+  { sn = 10000302, item = 1002310, price = 6800, priority = 8 },  # Flower Crown
+  { sn = 10000329, item = 1000008, price = 6300, priority = 8 },  # Detective Hat
+  { sn = 10000330, item = 1001013, price = 2700, priority = 8 },  # Beret
+  { sn = 10000336, item = 1000009, price = 4300, priority = 8 },  # Mesoranger Red Helmet
+  { sn = 10000337, item = 1000010, price = 3700, priority = 8 },  # Mesoranger Blue Helmet
+  { sn = 10000338, item = 1000011, price = 6300, priority = 8 },  # Mesoranger Green Helmet
+  { sn = 10000339, item = 1000012, price = 3700, priority = 8 },  # Mesoranger Black Helmet
+  { sn = 10000340, item = 1001014, price = 2700, priority = 8 },  # Mesoranger Pink Helmet
+  { sn = 10000341, item = 1001015, price = 2700, priority = 8 },  # Mesoranger Yellow Helmet
+  { sn = 10000342, item = 1001016, price = 4300, priority = 8 },  # Mesoranger Black Helmet
+  { sn = 10000351, item = 1002341, price = 6300, priority = 8 },  # Starry Olive Beanie
+  { sn = 10000352, item = 1002342, price = 6300, priority = 8 },  # Olive Beanie
+  { sn = 10000353, item = 1002343, price = 3200, priority = 8 },  # White Beanie
+  { sn = 10000355, item = 1002344, price = 2700, priority = 8 },  # Woodsman Hat
+  { sn = 10000360, item = 1002250, price = 5000, priority = 8 },  # Headphone Bandana
+  { sn = 10000369, item = 1002255, price = 4300, priority = 8 },  # Circus Cowboy Hat
+  { sn = 10000370, item = 1002291, price = 6300, priority = 8 },  # Starred Hunting Hat
+  { sn = 10000371, item = 1002315, price = 5000, priority = 9 },  # Red Straw Hat
+  { sn = 10000372, item = 1002316, price = 5600, priority = 9 },  # Blue Straw Hat
+  { sn = 10000396, item = 1002361, price = 3200, priority = 8 },  # Red Festive Gumball
+  { sn = 10000397, item = 1002362, price = 5600, priority = 8 },  # White Festive Gumball
+  { sn = 10000398, item = 1002367, price = 2700, priority = 8 },  # Angel Halo
+  { sn = 10000399, item = 1002368, price = 7400, priority = 8 },  # Reindeer Hat
+  { sn = 10000424, item = 1002384, price = 3700, priority = 9 },  # Casual Cowboy Hat
+  { sn = 10000438, item = 1002396, price = 5000, priority = 9, class = 0 },  # Hawaiian Flower
+  { sn = 10000439, item = 1002397, price = 4300, priority = 9, class = 2 },  # Sunflower Petal
+  { sn = 10000446, item = 1000018, price = 7400, priority = 9 },  # Kuniragi Hat
+  { sn = 10000447, item = 1001023, price = 6300, priority = 9 },  # Picnic Hat
+  { sn = 10000453, item = 1002413, price = 4700, priority = 9, class = 0 },  # Octopus Hat
+  { sn = 10000454, item = 1002414, price = 4300, priority = 9, class = 0 },  # Orange Mushroom Hat
+  { sn = 10000455, item = 1002415, price = 6300, priority = 9, class = 0 },  # Zombie Mushroom Hat
+  { sn = 10000456, item = 1002416, price = 6300, priority = 9, class = 0 },  # Slime Hat
+  { sn = 10000457, item = 1002417, price = 2700, priority = 8, class = 0 },  # Drake Hat
+  { sn = 10000477, item = 1002420, price = 2700, priority = 8, class = 0 },  # Biker Bandana
+  { sn = 10000478, item = 1002421, price = 6800, priority = 9, class = 0 },  # Pink Knitted Beanie
+  { sn = 10000479, item = 1002422, price = 5000, priority = 9, class = 0 },  # Blue Knitted Beanie
+  { sn = 10000480, item = 1002423, price = 3700, priority = 8, class = 0 },  # Yellow Knitted Beanie
+  { sn = 10000500, item = 1000020, price = 3700, priority = 8, class = 0 },  # Chief Hat
+  { sn = 10000501, item = 1000021, price = 7400, priority = 9, class = 0 },  # General's Wig
+  { sn = 10000502, item = 1000022, price = 5000, priority = 9, class = 0 },  # General's Wig
+  { sn = 10000503, item = 1001026, price = 4700, priority = 9, class = 0 },  # Red-Feathered Bandana
+  { sn = 10000504, item = 1001027, price = 6300, priority = 9, class = 0 },  # Blue-Feathered Bandana
+  { sn = 10000505, item = 1001028, price = 3700, priority = 9, class = 0 },  # Jami Wig
+  { sn = 10000506, item = 1002429, price = 3700, priority = 7, class = 0 },  # Meshcap
+  { sn = 10000507, item = 1002428, price = 5000, priority = 7, class = 2 },  # Beige Checkered Hat
+  { sn = 10000523, item = 1002435, price = 3200, priority = 9, class = 0 },  # Korean Flower Petal
+  { sn = 10000524, item = 1002439, price = 6800, priority = 9, class = 0 },  # Blue Jelly Cap
+  { sn = 10000525, item = 1002440, price = 6300, priority = 9, class = 0 },  # Pink Jelly Cap
+  { sn = 10000526, item = 1001029, price = 3200, priority = 9, class = 0 },  # Yellow Bride's Veil
+  { sn = 10000527, item = 1000023, price = 6800, priority = 8, class = 0 },  # Race Ace Cap
+  { sn = 10000549, item = 1002442, price = 5600, priority = 9, class = 0 },  # Rainbow Afro Wig
+  { sn = 10000559, item = 1002443, price = 3200, priority = 9, class = 0 },  # Patissier Hat
+  { sn = 10000579, item = 1002437, price = 6300, priority = 9, class = 0 },  # Guan Yu Headpiece
+  { sn = 10000583, item = 1001030, price = 4700, priority = 9, class = 0 },  # Diao Chan Headpiece
+  { sn = 10000586, item = 1002438, price = 3700, priority = 9, class = 0 },  # Zhu-Ge-Liang Hat
+  { sn = 10000589, item = 1002444, price = 6300, priority = 9, class = 0 },  # Liu Bei Headpiece
+  { sn = 10000590, item = 1002445, price = 3200, priority = 9, class = 0 },  # Cao Cao Headpiece
+  { sn = 10000591, item = 1002446, price = 3200, priority = 9, class = 0 },  # Sun Quan Headpiece
+  { sn = 10000609, item = 1002447, price = 4300, priority = 6, class = 0 },  # Rolled Towel
+  { sn = 10000610, item = 1002449, price = 6800, priority = 5, class = 2 },  # Winged Cap
+  { sn = 10000611, item = 1002450, price = 2700, priority = 9, class = 0 },  # Conch Cap
+  { sn = 10000612, item = 1002451, price = 2700, priority = 80, class = 0 },  # Starfish
+  { sn = 10000641, item = 1001033, price = 3700, priority = 9, class = 0 },  # Maid Hat
+  { sn = 10000646, item = 1001036, price = 3700, priority = 9, class = 0 },  # Santa Girl Hat
+  { sn = 10000664, item = 1002456, price = 7400, priority = 9, class = 0 },  # Horoscope Hat (Aquarius)
+  { sn = 10000665, item = 1002457, price = 5600, priority = 9, class = 0 },  # Horoscope Hat (Pisces)
+  { sn = 10000666, item = 1002458, price = 7400, priority = 9, class = 0 },  # Horoscope Hat (Aries)
+  { sn = 10000667, item = 1002459, price = 3700, priority = 9, class = 0 },  # Horoscope Hat (Taurus)
+  { sn = 10000668, item = 1002460, price = 3700, priority = 9, class = 0 },  # Horoscope Hat (Gemini)
+  { sn = 10000669, item = 1002461, price = 6300, priority = 9, class = 0 },  # Horoscope Hat (Cancer)
+  { sn = 10000670, item = 1002462, price = 7400, priority = 9, class = 0 },  # Horoscope Hat (Leo)
+  { sn = 10000671, item = 1002463, price = 5600, priority = 9, class = 0 },  # Horoscope Hat (Virgo)
+  { sn = 10000672, item = 1002464, price = 3700, priority = 9, class = 0 },  # Horoscope Hat (Libra)
+  { sn = 10000673, item = 1002465, price = 4700, priority = 9, class = 0 },  # Horoscope Hat (Scorpius)
+  { sn = 10000674, item = 1002466, price = 4700, priority = 9, class = 0 },  # Horoscope Hat (Sagittarius)
+  { sn = 10000675, item = 1002467, price = 5600, priority = 9, class = 0 },  # Horoscope Hat (Capricorn)
+  { sn = 10000676, item = 1000026, price = 3700, priority = 9, class = 0 },  # Santa Boy Hat
+  { sn = 10000678, item = 1002479, price = 6300, priority = 9, class = 0 },  # Snowman Mask
+  { sn = 10000679, item = 1002481, price = 7400, priority = 9, class = 0 },  # Black Snowboard Helmet
+  { sn = 10000680, item = 1002482, price = 6800, priority = 9, class = 0 },  # Red Snowboard Helmet
+  { sn = 10000681, item = 1001037, price = 6800, priority = 9, class = 0 },  # Leopard Print Hat
+  { sn = 10000682, item = 1001038, price = 3700, priority = 7, class = 0 },  # Korean Dress Wig
+  { sn = 10000708, item = 1002484, price = 4300, priority = 80, class = 0 },  # Polar Bear Hat
+  { sn = 10000709, item = 1002485, price = 4700, priority = 8, class = 0 },  # Grey Visor Beanie
+  { sn = 10000710, item = 1002486, price = 5000, priority = 7, class = 0 },  # Green Visor Beanie
+  { sn = 10000711, item = 1002487, price = 4300, priority = 8, class = 0 },  # Rainbow Visor Beanie
+  { sn = 10000712, item = 1002488, price = 7400, priority = 10, class = 0 },  # Military Fur Hat
+  { sn = 10000733, item = 1002495, price = 5000, priority = 19, class = 0 },  # Angora Hat
+  { sn = 10000734, item = 1002496, price = 7400, priority = 87, class = 0 },  # Black Skull Bandana
+  { sn = 10000735, item = 1002497, price = 3700, priority = 9, class = 0 },  # Hunting Cap
+  { sn = 10000736, item = 1002498, price = 5000, priority = 10, class = 0 },  # Bald Wig
+  { sn = 10000760, item = 1002499, price = 4300, priority = 50, class = 0 },  # White Tiger Hat
+  { sn = 10000761, item = 1002477, price = 7400, priority = 12, class = 0 },  # Slime Hair Pin
+  { sn = 10000762, item = 1002478, price = 6300, priority = 12, class = 0 },  # Mushroom Hair Pin
+  { sn = 10000764, item = 1002500, price = 4300, priority = 9, class = 0 },  # Korean Flag Bandana
+  { sn = 10000766, item = 1002501, price = 2700, priority = 88, class = 0 },  # Reggae Hat
+  { sn = 10000767, item = 1002502, price = 7400, priority = 50, class = 0 },  # Vintage Denim Hat
+  { sn = 10000768, item = 1002503, price = 3700, priority = 50, class = 0 },  # Vintage Pink Hat
+  { sn = 10000769, item = 1002504, price = 3200, priority = 87, class = 0 },  # Old Fisherman Hat
+  { sn = 10000784, item = 1002505, price = 3700, priority = 88, class = 0 },  # Sergeant Hat
+  { sn = 10000785, item = 1002506, price = 2700, priority = 59, class = 0 },  # Flower Crown
+  { sn = 10000786, item = 1002507, price = 6800, priority = 30, class = 0 },  # Soccer Ball Hat
+  { sn = 10000787, item = 1002512, price = 2700, priority = 90, class = 0 },  # Red Spirit Bandana
+  { sn = 10000788, item = 1002513, price = 6800, priority = 99, class = 3 },  # Maple Party Hat
+  { sn = 10000789, item = 1002337, price = 4700, priority = 30, class = 0 },  # Laurel Crown
+  { sn = 10000790, item = 1002369, price = 5600, priority = 30, class = 0 },  # Antenna Hairband
+  { sn = 10000791, item = 1002476, price = 3200, priority = 87, class = 0 },  # Rough Hat
+  { sn = 10000835, item = 1002519, price = 4700, priority = 70, class = 0 },  # White Felt Hat
+  { sn = 10000836, item = 1002520, price = 2700, priority = 86, class = 0 },  # Red Rose
+  { sn = 10000837, item = 1002521, price = 5000, priority = 35, class = 0 },  # White Hairband
+  { sn = 10000838, item = 1002522, price = 4700, priority = 35, class = 0 },  # Pink-Dotted Hairband
+  { sn = 10000839, item = 1002523, price = 3200, priority = 86, class = 0 },  # Paper Boat Hat
+  { sn = 10000858, item = 1002525, price = 4700, priority = 94, class = 2 },  # Mummy Hat
+  { sn = 10000859, item = 1002526, price = 3700, priority = 93, class = 2 },  # Skull Hat
+  { sn = 10000889, item = 1002534, price = 6300, priority = 80, class = 0 },  # White Puppy Hat
+  { sn = 10000906, item = 1002426, price = 7400, priority = 80, class = 0 },  # Beige Goya Beret
+  { sn = 10000907, item = 1002427, price = 2700, priority = 80, class = 0 },  # Green Goya Beret
+  { sn = 10000908, item = 1002431, price = 5000, priority = 80, class = 0 },  # Bull's Horn
+  { sn = 10000909, item = 1002434, price = 5000, priority = 80, class = 0 },  # Autumn Hat
+  { sn = 10000910, item = 1002409, price = 5000, priority = 80, class = 0 },  # Tin Bucket
+  { sn = 10000921, item = 1002552, price = 2700, priority = 80, class = 0 },  # Moon Bunny Headgear
+  { sn = 10000949, item = 1002558, price = 6800, priority = 80, class = 0 },  # Werebeast
+  { sn = 10000950, item = 1002556, price = 2700, priority = 80, class = 0 },  # Maple-Stein Head
+  { sn = 10000959, item = 1002559, price = 2700, priority = 80, class = 0 },  # Nordic Knitted Beanie
+  { sn = 10000963, item = 1002560, price = 3200, priority = 80, class = 0 },  # Striped Knitted Beanie
+  { sn = 10001016, item = 1002493, price = 2700, priority = 80, class = 0 },  # Teddy Bear Headgear
+  { sn = 10001039, item = 1002557, price = 2700, priority = 80, class = 0 },  # Jr. Lioner Hat
+  { sn = 10001040, item = 1002568, price = 5600, priority = 80, class = 0 },  # Tweed Headband
+  { sn = 10001065, item = 1002468, price = 7400, priority = 80, class = 0 },  # Golden Bulldog Hat
+  { sn = 10001093, item = 1002569, price = 6300, priority = 80, class = 0 },  # Candlelight hat
+  { sn = 10001094, item = 1002566, price = 4700, priority = 80, class = 0 },  # Skull Beanie
+  { sn = 10001128, item = 1002575, price = 5000, priority = 80, class = 0 },  # Angel Headband
+  { sn = 10001129, item = 1002576, price = 3200, priority = 80, class = 0 },  # Fallen Angel Headband
+  { sn = 10001130, item = 1002590, price = 7400, priority = 80, class = 0 },  # Star Baseball Cap
+  { sn = 10001160, item = 1002591, price = 3700, priority = 80, class = 0 },  # Leatty Hat
+  { sn = 10001161, item = 1002597, price = 5000, priority = 80, class = 0 },  # Husky Hat
+  { sn = 10001162, item = 1002598, price = 6300, priority = 80, class = 0 },  # Rabbit Ear
+  { sn = 10001163, item = 1002592, price = 6800, priority = 80, class = 0 },  # Sun Wu Kong Hat
+  { sn = 10001192, item = 1000030, price = 6800, priority = 80, class = 0 },  # Sachiel Wig (M)
+  { sn = 10001193, item = 1000031, price = 2700, priority = 80, class = 0 },  # Veamoth Wig (M)
+  { sn = 10001194, item = 1000032, price = 6300, priority = 80, class = 0 },  # Janus Wig (M)
+  { sn = 10001195, item = 1001045, price = 5600, priority = 80, class = 0 },  # Sachiel Wig (F)
+  { sn = 10001196, item = 1001046, price = 3700, priority = 80, class = 0 },  # Veamoth Wig (F)
+  { sn = 10001197, item = 1001047, price = 3200, priority = 80, class = 0 },  # Janus Wig (F)
+  { sn = 10001198, item = 1002599, price = 3700, priority = 80, class = 0 },  # Golden Trench Helmet
+  { sn = 10001240, item = 1002608, price = 5000, priority = 80, class = 0 },  # Superstar Cap
+  { sn = 10001241, item = 1002650, price = 3200, priority = 80, class = 0 },  # Vintage Grey Cap
+  { sn = 10001262, item = 1001042, price = 4300, priority = 80, class = 0 },  # Purple Bride's Veil
+  { sn = 10001263, item = 1001043, price = 3200, priority = 80, class = 0 },  # Royal Tiara
+  { sn = 10001264, item = 1001044, price = 6300, priority = 80, class = 0 },  # Green Bride's Veil
+  { sn = 10001265, item = 1002607, price = 6300, priority = 80, class = 0 },  # Zhu Ba Jie Hat
+  { sn = 10001266, item = 1002660, price = 5000, priority = 80, class = 0 },  # Orange Cap with Shades
+  { sn = 10001267, item = 1002661, price = 4300, priority = 80, class = 0 },  # Bird Nest
+  { sn = 10001305, item = 1002666, price = 4700, priority = 80, class = 0 },  # White Basic Cap
+  { sn = 10001306, item = 1002667, price = 7400, priority = 80, class = 0 },  # Star Hair Pin
+  { sn = 10001346, item = 1001048, price = 4700, priority = 80, class = 2 },  # Gothic Mini Hat
+  { sn = 10001347, item = 1001049, price = 2700, priority = 80, class = 2 },  # Gothic Headband
+  { sn = 10001348, item = 1002536, price = 6300, priority = 80, class = 0 },  # Brown Paperbag Mask
+  { sn = 10001349, item = 1002691, price = 6800, priority = 80, class = 0 },  # Centaurus Horns
+  { sn = 10001350, item = 1002698, price = 5600, priority = 80, class = 0 },  # Vintage Khaki Cap
+  { sn = 10001351, item = 1002708, price = 4700, priority = 80, class = 0 },  # Red Vintage Bandana
+  { sn = 10001352, item = 1002709, price = 2700, priority = 80, class = 0 },  # Snowy Knitted Hat
+  { sn = 10001393, item = 1002710, price = 6800, priority = 80, class = 0 },  # Pink Kitty Hat
+  { sn = 10001394, item = 1002711, price = 6800, priority = 80, class = 0 },  # White Kitty Ears
+  { sn = 10001395, item = 1002712, price = 4300, priority = 80, class = 0 },  # Black Kitty Ears
+  { sn = 10001396, item = 1002713, price = 6800, priority = 80, class = 0 },  # Black Bubble Beanie
+  { sn = 10001397, item = 1002714, price = 3200, priority = 80, class = 0 },  # Christmas Tree Hat
+  { sn = 10001398, item = 1002715, price = 3700, priority = 80, class = 0 },  # Military Beanie
+  { sn = 10001431, item = 1002721, price = 2700, priority = 80, class = 0 },  # Raccoon Earmuffs
+  { sn = 10001432, item = 1002722, price = 4700, priority = 80, class = 0 },  # Teddy Earmuffs
+  { sn = 10001458, item = 1002724, price = 3200, priority = 80, class = 0 },  # Cat Hat
+  { sn = 10001459, item = 1002735, price = 2700, priority = 80, class = 0 },  # Glowy Smile Cap
+  { sn = 10001460, item = 1002736, price = 5000, priority = 80, class = 0 },  # Glowy Patterned Cap
+  { sn = 10001461, item = 1002738, price = 6300, priority = 80, class = 0 },  # Bunny Earmuffs
+  { sn = 10001488, item = 1002747, price = 6300, priority = 80, class = 0 },  # Superstar Headphones
+  { sn = 10001489, item = 1002748, price = 7400, priority = 80, class = 0 },  # Apple-Green Hood
+  { sn = 10001517, item = 1002753, price = 6800, priority = 80, class = 0 },  # Stylish Pink Cotton Cap
+  { sn = 10001553, item = 1002770, price = 4700, priority = 80, class = 0 },  # Cone Ears
+  { sn = 10001554, item = 1002771, price = 3200, priority = 80, class = 0 },  # Tiger Cub Hat
+  { sn = 10001556, item = 1002774, price = 6800, priority = 80, class = 0 },  # Victory Hairpin
+  { sn = 10001557, item = 1002784, price = 6300, priority = 80, class = 0 },  # "A" Cap
+  { sn = 10001565, item = 1002785, price = 5000, priority = 80, class = 0 },  # Prismatic Sun Cap
+  { sn = 10001567, item = 1002796, price = 3700, priority = 80, class = 0 },  # Cutie Birk Hat
+  { sn = 10001594, item = 1002804, price = 4700, priority = 80, class = 0 },  # Brown Felt Hat
+  { sn = 10001609, item = 1002803, price = 3200, priority = 80, class = 0 },  # Mrs. Octopus
+  { sn = 10001610, item = 1002820, price = 3200, priority = 80, class = 2 },  # Inferno Horns
+  { sn = 10001611, item = 1002821, price = 2700, priority = 80, class = 0 },  # Violet Heart Beanie
+  { sn = 10001612, item = 1002822, price = 4700, priority = 80, class = 0 },  # Bird Nest
+  { sn = 10001630, item = 1002839, price = 3200, priority = 80, class = 0 },  # Pumpkin Hat
+  { sn = 10001631, item = 1002840, price = 7400, priority = 80, class = 2 },  # Hatched Bird Cap
+  { sn = 10001649, item = 1002849, price = 6800, priority = 80, class = 0 },  # Panda Hat
+  { sn = 10001650, item = 1002863, price = 3700, priority = 80, class = 0 },  # Bear Tassel Hat
+  { sn = 10001669, item = 1002878, price = 3700, priority = 80, class = 0 },  # Snow Flake Hat
+]
+
+# ------------------------------------------------------------
+# Equipment > Face (47)
+# ------------------------------------------------------------
+[[sub]]
+name = "Face"
+commodity = [
+  { sn = 10000016, item = 1010001, price = 4300, class = 2 },  # Goatee
+  { sn = 10000072, item = 1012003, price = 4300, priority = 2 },  # Rouge
+  { sn = 10000073, item = 1012004, price = 2700, priority = 2 },  # Camo Face Paint
+  { sn = 10000080, item = 1012005, price = 3200, priority = 2 },  # Bruise
+  { sn = 10000081, item = 1012006, price = 3700, priority = 2 },  # Rose
+  { sn = 10000159, item = 1012007, price = 5000, priority = 8 },  # Santa Beard
+  { sn = 10000440, item = 1012024, price = 6300, priority = 9 },  # Gentleman's Mustache
+  { sn = 10000441, item = 1012021, price = 5000, priority = 9, class = 0 },  # White Kabuki Mask
+  { sn = 10000442, item = 1012022, price = 7400, priority = 9, class = 0 },  # Red Kabuki Mask
+  { sn = 10000443, item = 1012023, price = 6300, priority = 9 },  # Yellow Kabuki Mask
+  { sn = 10000481, item = 1012025, price = 4700, priority = 6, req_level = 5, class = 1 },  # War Paint
+  { sn = 10000508, item = 1010004, price = 5600, priority = 9, class = 0 },  # General's Mustache (1)
+  { sn = 10000509, item = 1010005, price = 4300, priority = 9, class = 0 },  # General's Mustache (2)
+  { sn = 10000528, item = 1012027, price = 6800, priority = 8, class = 0 },  # Bandage Strip
+  { sn = 10000580, item = 1012026, price = 2700, priority = 9, class = 0 },  # Guan Yu Beard
+  { sn = 10000643, item = 1012028, price = 4700, priority = 4, class = 2 },  # Blush
+  { sn = 10000781, item = 1012030, price = 5000, priority = 31, class = 0 },  # Eye Scar
+  { sn = 10000815, item = 1012031, price = 7400, priority = 75, class = 0 },  # Leaf
+  { sn = 10000816, item = 1012032, price = 4300, priority = 30, class = 0 },  # White Bread
+  { sn = 10000817, item = 1012033, price = 6800, priority = 30, class = 0 },  # England Face Painting
+  { sn = 10000818, item = 1012034, price = 6300, priority = 30, class = 0 },  # Tri-color Paint (France)
+  { sn = 10000819, item = 1012035, price = 4700, priority = 30, class = 0 },  # Brazillian Paint (Brazil)
+  { sn = 10000820, item = 1012036, price = 2700, priority = 30, class = 0 },  # Bundes Paint (Germany)
+  { sn = 10000821, item = 1012037, price = 5600, priority = 30, class = 0 },  # Armillary Shield Paint (Portugal)
+  { sn = 10000822, item = 1012039, price = 5000, priority = 50, class = 0 },  # Taegeuk Paint (Korea)
+  { sn = 10000823, item = 1012040, price = 7400, priority = 89, class = 0 },  # Heart Face Painting
+  { sn = 10000860, item = 1012044, price = 6300, priority = 94, class = 2 },  # Mummy Mask
+  { sn = 10000951, item = 1012050, price = 6300, priority = 80, class = 0 },  # Maple-Stein Face
+  { sn = 10000961, item = 1012053, price = 3700, priority = 80, class = 0 },  # Unmanaged Anger
+  { sn = 10000962, item = 1012054, price = 7400, priority = 80, class = 0 },  # Purple Rage
+  { sn = 10001004, item = 1012009, price = 2700, priority = 80, class = 0 },  # Kiss Mark
+  { sn = 10001005, item = 1012047, price = 2700, priority = 80, class = 0 },  # Fu Manchu
+  { sn = 10001006, item = 1012048, price = 7400, priority = 80, class = 0 },  # Dark Jack's Scar
+  { sn = 10001007, item = 1012052, price = 5000, priority = 80, class = 0 },  # Tongue Twister Scroll
+  { sn = 10001169, item = 1012055, price = 4300, priority = 80, class = 0 },  # Allergic Reaction
+  { sn = 10001199, item = 1012062, price = 5000, priority = 80, class = 0 },  # Mild Pink Lipstick
+  { sn = 10001200, item = 1012063, price = 4700, priority = 80, class = 0 },  # Kitty Paint
+  { sn = 10001268, item = 1012074, price = 3700, priority = 80, class = 0 },  # Mocking Laughter
+  { sn = 10001269, item = 1012075, price = 6800, priority = 80, class = 0 },  # Cold Sweat
+  { sn = 10001353, item = 1012080, price = 3200, priority = 80, class = 0 },  # Fat Lips
+  { sn = 10001399, item = 1012082, price = 3700, priority = 80, class = 0 },  # Ice Cold Red
+  { sn = 10001400, item = 1012083, price = 5600, priority = 80, class = 0 },  # Dollish Pink
+  { sn = 10001462, item = 1012085, price = 6800, priority = 80, class = 0 },  # Cherry Bubblegum
+  { sn = 10001518, item = 1012096, price = 6300, priority = 80, class = 2 },  # Apple Bubble Gum
+  { sn = 10001519, item = 1012097, price = 4700, priority = 80, class = 0 },  # Purple Noisemaker
+  { sn = 10001558, item = 1012105, price = 7400, priority = 80, class = 0 },  # Super Sucker
+  { sn = 10001670, item = 1012137, price = 4300, priority = 80, class = 0 },  # Star Face Painting
+]
+
+# ------------------------------------------------------------
+# Equipment > Eye (53)
+# ------------------------------------------------------------
+[[sub]]
+name = "Eye"
+commodity = [
+  { sn = 10000032, item = 1022004, price = 3700 },  # Black Sunglasses
+  { sn = 10000070, item = 1022008, price = 4700, priority = 2 },  # Orange Hard-Rimmed Glasses
+  { sn = 10000071, item = 1022006, price = 7400, priority = 2 },  # Blue Hard-Rimmed Glasses
+  { sn = 10000124, item = 1022007, price = 4300, priority = 3 },  # Green Hard-Rimmed Glasses
+  { sn = 10000125, item = 1022009, price = 6800, priority = 8 },  # Dark Shades
+  { sn = 10000144, item = 1022010, price = 3700, priority = 8 },  # Blue & Red Eye Guard
+  { sn = 10000145, item = 1022013, price = 5000, priority = 8 },  # Black Eye Guard
+  { sn = 10000203, item = 1022014, price = 5000, priority = 8 },  # Brown Aviator Shades
+  { sn = 10000204, item = 1022015, price = 7400, priority = 8 },  # Black Aviator Shades
+  { sn = 10000217, item = 1022016, price = 3700, priority = 8 },  # Blue Aviator Shades
+  { sn = 10000218, item = 1022017, price = 4300, priority = 8 },  # Purple Aviator Shades
+  { sn = 10000228, item = 1022024, price = 4300, priority = 8 },  # Skull Patch
+  { sn = 10000251, item = 1022023, price = 3200, priority = 8 },  # Crested Eye Patch
+  { sn = 10000252, item = 1022025, price = 5000, priority = 8 },  # Red Hearted Eye Patch
+  { sn = 10000334, item = 1022031, price = 7400, priority = 8 },  # White Toy Shades
+  { sn = 10000335, item = 1022032, price = 6800, priority = 8 },  # Yellow Toy Shades
+  { sn = 10000373, item = 1022030, price = 6300, priority = 8 },  # Hot Teacher Glasses
+  { sn = 10000462, item = 1022035, price = 3700, priority = 5, class = 0 },  # Orange Sports Goggle
+  { sn = 10000463, item = 1022036, price = 5600, priority = 9, class = 0 },  # Green Sports Goggle
+  { sn = 10000482, item = 1022037, price = 6800, priority = 7, class = 0 },  # Frameless Glasses
+  { sn = 10000552, item = 1022038, price = 7400, priority = 9, class = 0 },  # Purple Round Shades
+  { sn = 10000553, item = 1022039, price = 6800, priority = 9, class = 0 },  # Orange Round Shades
+  { sn = 10000554, item = 1022040, price = 7400, priority = 9, class = 0 },  # Lead Monocle
+  { sn = 10000560, item = 1022041, price = 5600, priority = 9, class = 0 },  # Cyclist Shades
+  { sn = 10000607, item = 1022042, price = 5600, priority = 6, class = 0 },  # Scouter
+  { sn = 10000640, item = 1022043, price = 3200, priority = 8, class = 0 },  # Head Bandage
+  { sn = 10000782, item = 1022044, price = 4300, priority = 40, class = 0 },  # Nerdy Glasses
+  { sn = 10000824, item = 1022018, price = 6800, priority = 80, class = 0 },  # Classic Masquerade Mask
+  { sn = 10000825, item = 1022019, price = 4300, priority = 50, class = 0 },  # Old-School Glasses
+  { sn = 10000902, item = 1022022, price = 5600, priority = 80, class = 0 },  # Blue Head-Spinning Glasses
+  { sn = 10000903, item = 1022033, price = 4700, priority = 80, class = 0 },  # Politician Glasses
+  { sn = 10000904, item = 1022020, price = 3700, priority = 80, class = 0 },  # Metal Shades
+  { sn = 10000905, item = 1022021, price = 3200, priority = 80, class = 0 },  # Red Head-Spinning Glasses
+  { sn = 10001123, item = 1022049, price = 3700, priority = 80, class = 0 },  # Green-Rimmed Glasses
+  { sn = 10001124, item = 1022050, price = 5600, priority = 80, class = 0 },  # Vintage Glasses
+  { sn = 10001125, item = 1022051, price = 4700, priority = 80, class = 0 },  # Red Half-Rim Glasses
+  { sn = 10001157, item = 1022052, price = 7400, priority = 80, class = 0 },  # Future Vision Shades
+  { sn = 10001201, item = 1022054, price = 7400, priority = 80, class = 0 },  # Round Shield Shades
+  { sn = 10001270, item = 1022055, price = 2700, priority = 80, class = 0 },  # Pink Sunglasses
+  { sn = 10001307, item = 1022056, price = 3200, priority = 80, class = 0 },  # Pink Aviator Sunglasses
+  { sn = 10001318, item = 1022053, price = 5000, priority = 80, class = 0 },  # Futuristic Shades
+  { sn = 10001354, item = 1022045, price = 3700, priority = 80, class = 0 },  # Red Bushido Bandana
+  { sn = 10001355, item = 1022059, price = 2700, priority = 80, class = 0 },  # Black Shades
+  { sn = 10001401, item = 1022061, price = 6300, priority = 80, class = 0 },  # Redbeard's Pirate Eye Patch
+  { sn = 10001402, item = 1022062, price = 7400, priority = 80, class = 0 },  # Black Skull Eye Patch
+  { sn = 10001456, item = 1022063, price = 3200, priority = 80, class = 0 },  # Flat Mini Glasses
+  { sn = 10001457, item = 1022064, price = 3200, priority = 80, class = 0 },  # Big Red Glasses
+  { sn = 10001568, item = 1022068, price = 6300, priority = 80, class = 0 },  # White Shades
+  { sn = 10001569, item = 1022069, price = 5600, priority = 80, class = 0 },  # Orange Shutter Shades
+  { sn = 10001571, item = 1022070, price = 4300, priority = 80, class = 0 },  # Green Shutter Shades
+  { sn = 10001572, item = 1022071, price = 3200, priority = 80, class = 0 },  # Red Shutter Shades
+  { sn = 10001573, item = 1022072, price = 3700, priority = 80, class = 0 },  # Yellow Shutter Shades
+  { sn = 10001613, item = 1022074, price = 4300, priority = 80, class = 0 },  # Gaga Glasses
+]
+
+# ------------------------------------------------------------
+# Equipment > Accessory (0)
+# ------------------------------------------------------------
+[[sub]]
+name = "Accessory"
+commodity = [
+]
+
+# ------------------------------------------------------------
+# Equipment > Earrings (8)
+# ------------------------------------------------------------
+[[sub]]
+name = "Earrings"
+commodity = [
+  { sn = 10000550, item = 1032024, price = 5600, priority = 9, class = 0 },  # Transparent Earrings
+  { sn = 10000557, item = 1032029, price = 5600, priority = 7, class = 2 },  # Silver Earrings
+  { sn = 10000900, item = 1032036, price = 5600, priority = 80, class = 0 },  # Beaded Cross Earrings
+  { sn = 10001108, item = 1032038, price = 6800, priority = 80, class = 0 },  # Snow Earrings
+  { sn = 10001403, item = 1032051, price = 2700, priority = 80, class = 0 },  # Diamond Earrings
+  { sn = 10001404, item = 1032052, price = 5000, priority = 80, class = 0 },  # Slime Earrings
+  { sn = 10001433, item = 1032053, price = 2700, priority = 80, class = 0 },  # Clover Earrings
+  { sn = 10001434, item = 1032054, price = 4300, priority = 80, class = 0 },  # Rainbow Earrings
+]
+
+# ------------------------------------------------------------
+# Equipment > Overall (135)
+# ------------------------------------------------------------
+[[sub]]
+name = "Overall"
+commodity = [
+  { sn = 10000010, item = 1050004, price = 5600, class = 2 },  # Blue Officer Uniform
+  { sn = 10000033, item = 1050017, price = 7400 },  # Yellow Tights
+  { sn = 10000042, item = 1052002, price = 6300, priority = 2 },  # Cardboard Box
+  { sn = 10000052, item = 1052003, price = 4300, priority = 2 },  # Blue Chinese Undead Costume
+  { sn = 10000053, item = 1052004, price = 2700, priority = 2 },  # Maroon Chinese Undead Costume
+  { sn = 10000062, item = 1050040, price = 4700, priority = 2 },  # Red Swimming Trunk
+  { sn = 10000063, item = 1050041, price = 2700, priority = 2 },  # Blue Swimming Trunk
+  { sn = 10000064, item = 1051028, price = 5000, priority = 2 },  # White Swimming Suit
+  { sn = 10000065, item = 1051029, price = 2700, priority = 2 },  # Red Swimming Suit
+  { sn = 10000090, item = 1050044, price = 7400, priority = 3 },  # Fine Blue Hanbok
+  { sn = 10000091, item = 1051035, price = 5000, priority = 3 },  # Fine Red Hanbok
+  { sn = 10000092, item = 1052005, price = 7400, priority = 3 },  # Yellow Raincoat
+  { sn = 10000093, item = 1052006, price = 6300, priority = 3 },  # Sky Blue Raincoat
+  { sn = 10000114, item = 1050050, price = 3200, priority = 3 },  # Dark Suit
+  { sn = 10000115, item = 1051040, price = 7400, priority = 3 },  # Dark Enamel Suit
+  { sn = 10000133, item = 1052009, price = 5000, priority = 8 },  # Orange Overall
+  { sn = 10000134, item = 1052011, price = 4700, priority = 8 },  # Blue Overall
+  { sn = 10000135, item = 1050057, price = 7400, priority = 8 },  # Ghost Uniform
+  { sn = 10000136, item = 1051048, price = 4300, priority = 8 },  # Witch Clothes
+  { sn = 10000156, item = 1050019, price = 3200, priority = 8 },  # Santa Costume
+  { sn = 10000157, item = 1051049, price = 7400, priority = 8 },  # Mrs. Claus Costume
+  { sn = 10000197, item = 1052013, price = 5000, priority = 8 },  # Graduation Gown
+  { sn = 10000223, item = 1052014, price = 5600, priority = 8 },  # Ducky Costume
+  { sn = 10000224, item = 1051070, price = 3700, priority = 8 },  # Bunny Costume
+  { sn = 10000321, item = 1051086, price = 7400, priority = 8 },  # Ragged Hanbok
+  { sn = 10000331, item = 1052029, price = 5600, priority = 8 },  # Premium Trenchcoat
+  { sn = 10000343, item = 1050084, price = 5600, priority = 8 },  # Red Mesoranger
+  { sn = 10000344, item = 1050085, price = 5000, priority = 8 },  # Blue Mesoranger
+  { sn = 10000345, item = 1050086, price = 2700, priority = 8 },  # Green Mesoranger
+  { sn = 10000346, item = 1050087, price = 5000, priority = 8 },  # Black Mesoranger
+  { sn = 10000347, item = 1051087, price = 7400, priority = 8 },  # Pink Mesoranger
+  { sn = 10000348, item = 1051088, price = 5600, priority = 8 },  # Yellow Mesoranger
+  { sn = 10000349, item = 1051089, price = 4700, priority = 8 },  # Black Mesoranger
+  { sn = 10000361, item = 1052025, price = 2700, priority = 8 },  # Denim Overall
+  { sn = 10000400, item = 1052030, price = 5600, priority = 8 },  # Toga
+  { sn = 10000401, item = 1052031, price = 2700, priority = 8 },  # Reindeer Suit
+  { sn = 10000425, item = 1051100, price = 7400, priority = 9 },  # Western Cowgirl
+  { sn = 10000427, item = 1050101, price = 2700, priority = 9 },  # Western Cowboy
+  { sn = 10000448, item = 1050109, price = 3200, priority = 9, class = 0 },  # Green Picnicwear
+  { sn = 10000449, item = 1050110, price = 4700, priority = 9 },  # Sky Blue Picnicwear
+  { sn = 10000450, item = 1051108, price = 5600, priority = 9, class = 0 },  # Pink Picnic Dress
+  { sn = 10000451, item = 1051109, price = 6300, priority = 9 },  # Yellow Picnic Dress
+  { sn = 10000467, item = 1051110, price = 6800, priority = 6, class = 2 },  # Purple Frill One Piece
+  { sn = 10000468, item = 1051111, price = 5000, priority = 5, class = 0 },  # Blue Frill One Piece
+  { sn = 10000469, item = 1051112, price = 4700, priority = 9, class = 0 },  # Boxing Gear
+  { sn = 10000470, item = 1050111, price = 6800, priority = 9, class = 0 },  # Boxing Trunks
+  { sn = 10000483, item = 1050113, price = 3700, priority = 7, class = 2 },  # Wedding Tuxedo
+  { sn = 10000484, item = 1051114, price = 4300, priority = 7, class = 2 },  # Wedding Dress
+  { sn = 10000510, item = 1050114, price = 7400, priority = 9, class = 0 },  # Poseidon Armor
+  { sn = 10000511, item = 1050115, price = 5600, priority = 9, class = 0 },  # Sea Hermit Robe
+  { sn = 10000512, item = 1051115, price = 3200, priority = 9, class = 0 },  # Sea Queen Dress
+  { sn = 10000529, item = 1050117, price = 3700, priority = 9, class = 0 },  # Tiny Blue Swimshorts
+  { sn = 10000530, item = 1050118, price = 5000, priority = 8, class = 0 },  # Tiny Black Swimshorts
+  { sn = 10000531, item = 1050116, price = 4300, priority = 9, class = 0 },  # Race Ace Suit
+  { sn = 10000532, item = 1051118, price = 6300, priority = 8, class = 0 },  # Pink Strapless Bikini
+  { sn = 10000533, item = 1051119, price = 6800, priority = 9, class = 0 },  # Blue Strapless Bikini
+  { sn = 10000534, item = 1051116, price = 3700, priority = 9, class = 0 },  # Race Queen Uniform
+  { sn = 10000543, item = 1051120, price = 5600, priority = 9, class = 0 },  # Flight Attendant Uniform
+  { sn = 10000544, item = 1051121, price = 6800, priority = 8, class = 0 },  # Tropical Dress
+  { sn = 10000561, item = 1052037, price = 7400, priority = 9, class = 0 },  # Patissier Uniform
+  { sn = 10000563, item = 1051123, price = 3700, priority = 9, class = 0 },  # Violet Strapless Dress
+  { sn = 10000581, item = 1052035, price = 4300, priority = 9, class = 0 },  # Guan Yu Armor
+  { sn = 10000584, item = 1051117, price = 7400, priority = 9, class = 0 },  # Diao Chan Dress
+  { sn = 10000587, item = 1052036, price = 6300, priority = 9, class = 0 },  # Zhu-Ge-Liang Gown
+  { sn = 10000592, item = 1052039, price = 6800, priority = 9, class = 0 },  # Liu Bei Robe
+  { sn = 10000593, item = 1052040, price = 7400, priority = 9, class = 0 },  # Cao Cao Robe
+  { sn = 10000594, item = 1052041, price = 5000, priority = 9, class = 0 },  # Sun Quan Robe
+  { sn = 10000619, item = 1052044, price = 6300, priority = 9, class = 0 },  # Scuba Diving Suit
+  { sn = 10000629, item = 1051127, price = 5000, priority = 9, class = 0 },  # Maid Uniform
+  { sn = 10000655, item = 1051131, price = 4300, priority = 9, class = 0 },  # Santa Girl Overall
+  { sn = 10000683, item = 1050120, price = 4300, priority = 9, class = 0 },  # Horoscope Overall
+  { sn = 10000684, item = 1051128, price = 5000, priority = 9, class = 0 },  # Horoscope Overall
+  { sn = 10000685, item = 1050119, price = 2700, priority = 9, class = 0 },  # Santa Boy Overall
+  { sn = 10000686, item = 1052046, price = 7400, priority = 9, class = 0 },  # Snowman Costume
+  { sn = 10000687, item = 1052047, price = 3700, priority = 9, class = 0 },  # Black Snowboard Overall
+  { sn = 10000688, item = 1052048, price = 3700, priority = 9, class = 0 },  # Brown Snowboard Overall
+  { sn = 10000689, item = 1051134, price = 2700, priority = 9, class = 0 },  # Leopard Print Coat
+  { sn = 10000690, item = 1050123, price = 7400, priority = 7, class = 0 },  # Royal Hanbok
+  { sn = 10000691, item = 1051136, price = 4700, priority = 7, class = 0 },  # Royal Palace Hanbok
+  { sn = 10000713, item = 1050125, price = 6300, priority = 8, class = 0 },  # Brown Casual Look
+  { sn = 10000714, item = 1051137, price = 4700, priority = 8, class = 0 },  # Rabbit Fur Dress
+  { sn = 10000737, item = 1051139, price = 3200, priority = 11, class = 0 },  # White Ribboned Sailor Dress
+  { sn = 10000738, item = 1050126, price = 4300, priority = 11, class = 0 },  # Imperial Uniform
+  { sn = 10000792, item = 1050128, price = 5600, priority = 51, class = 0 },  # Go! Korea!
+  { sn = 10000793, item = 1051143, price = 5600, priority = 51, class = 0 },  # Race Queen Tank Top & Skirt
+  { sn = 10000794, item = 1052056, price = 5000, priority = 15, class = 0 },  # Soccer Uniform
+  { sn = 10000861, item = 1052067, price = 3700, priority = 94, class = 2 },  # Mummy Suit
+  { sn = 10000862, item = 1052068, price = 4300, priority = 93, class = 2 },  # Skull Suit
+  { sn = 10000919, item = 1051149, price = 6300, priority = 80, class = 0 },  # Princess Dress
+  { sn = 10000925, item = 1052077, price = 7400, priority = 80, class = 0 },  # Moon Bunny Costume
+  { sn = 10000942, item = 1052078, price = 6800, priority = 80, class = 0 },  # Soap Bubble Bonanza
+  { sn = 10001013, item = 1052050, price = 5000, priority = 80, class = 0 },  # Red Hip Hop
+  { sn = 10001014, item = 1052051, price = 3700, priority = 80, class = 0 },  # Blue Hip Hop
+  { sn = 10001015, item = 1052053, price = 2700, priority = 80, class = 0 },  # Teddy Bear Costume
+  { sn = 10001047, item = 1050136, price = 4300, priority = 80, class = 0 },  # Black Male Fur Coat
+  { sn = 10001048, item = 1050137, price = 6800, priority = 80, class = 0 },  # White Male Fur Coat
+  { sn = 10001049, item = 1051156, price = 3200, priority = 80, class = 0 },  # Black Female Fur Coat
+  { sn = 10001050, item = 1051157, price = 7400, priority = 80, class = 0 },  # White Female Fur Coat
+  { sn = 10001139, item = 1051158, price = 3200, priority = 80, class = 0 },  # School Uniform with Hoody Jumper
+  { sn = 10001140, item = 1051159, price = 5000, priority = 80, class = 0 },  # Girls Uniform
+  { sn = 10001141, item = 1050138, price = 6300, priority = 80, class = 0 },  # School Uniform with Hoody Jumper
+  { sn = 10001142, item = 1050139, price = 2700, priority = 80, class = 0 },  # Boys Uniform
+  { sn = 10001172, item = 1051160, price = 2700, priority = 80, class = 0 },  # Pink-Striped Dress
+  { sn = 10001173, item = 1052083, price = 7400, priority = 80, class = 0 },  # Sun Wukong Robe
+  { sn = 10001202, item = 1052084, price = 3700, priority = 80, class = 0 },  # Golden Armor
+  { sn = 10001203, item = 1052091, price = 5600, priority = 80, class = 0 },  # Sachiel Armor
+  { sn = 10001204, item = 1052092, price = 7400, priority = 80, class = 0 },  # Veamoth Armor
+  { sn = 10001205, item = 1052093, price = 3200, priority = 80, class = 0 },  # Janus Armor
+  { sn = 10001276, item = 1050135, price = 5000, priority = 80, class = 0 },  # Beau Tuxedo
+  { sn = 10001277, item = 1051154, price = 3200, priority = 80, class = 0 },  # Princess Isis
+  { sn = 10001278, item = 1051155, price = 7400, priority = 80, class = 0 },  # Queen Mary
+  { sn = 10001279, item = 1052094, price = 3200, priority = 80, class = 0 },  # Zhu Ba Jie Overall
+  { sn = 10001323, item = 1052087, price = 6800, priority = 80, class = 0 },  # Dark Blue Kimono
+  { sn = 10001324, item = 1052090, price = 2700, priority = 80, class = 0 },  # Rompers
+  { sn = 10001358, item = 1051162, price = 6800, priority = 80, class = 0 },  # Cute Sailor Dress
+  { sn = 10001359, item = 1051163, price = 5000, priority = 80, class = 2 },  # Gothic Overall
+  { sn = 10001360, item = 1052142, price = 2700, priority = 80, class = 0 },  # Shorts with Suspenders
+  { sn = 10001406, item = 1050141, price = 4300, priority = 80, class = 0 },  # Blue Kitty Hood
+  { sn = 10001407, item = 1051164, price = 6800, priority = 80, class = 0 },  # Kitty Hoodie
+  { sn = 10001408, item = 1052143, price = 6800, priority = 80, class = 0 },  # Sky Blue Padded Coat
+  { sn = 10001428, item = 1052144, price = 5000, priority = 80, class = 0 },  # Luxurious Padded Coat
+  { sn = 10001435, item = 1052145, price = 4300, priority = 80, class = 0 },  # Christmas Party Suit
+  { sn = 10001468, item = 1050142, price = 5000, priority = 80, class = 0 },  # Hooded Korean Traditional Costume
+  { sn = 10001469, item = 1051166, price = 3700, priority = 80, class = 0 },  # Dressu Korean Traditional Costume
+  { sn = 10001492, item = 1051167, price = 6300, priority = 80, class = 0 },  # Black Rockabilly Dress
+  { sn = 10001523, item = 1050146, price = 4300, priority = 80, class = 0 },  # Buddy Overall Jeans
+  { sn = 10001524, item = 1051170, price = 7400, priority = 80, class = 0 },  # Buddy Overall Jeans
+  { sn = 10001561, item = 1052154, price = 3700, priority = 80, class = 0 },  # Tiger Cub Outfit
+  { sn = 10001576, item = 1052168, price = 3200, priority = 80, class = 0 },  # Cutie Birk Outfit
+  { sn = 10001618, item = 1052169, price = 7400, priority = 80, class = 0 },  # Gaga Suit
+  { sn = 10001634, item = 1052171, price = 3700, priority = 80, class = 2 },  # Baby Chick Apron
+  { sn = 10001635, item = 1052172, price = 5000, priority = 80, class = 0 },  # Pumpkin Suit
+  { sn = 10001653, item = 1051173, price = 3200, priority = 80, class = 0 },  # Purple Dorothy Dress
+  { sn = 10001654, item = 1052175, price = 5600, priority = 80, class = 0 },  # Coastal Winter Wear
+  { sn = 10001655, item = 1052176, price = 3200, priority = 80, class = 0 },  # Fashionable Checkerwear
+]
+
+# ------------------------------------------------------------
+# Equipment > Top (166)
+# ------------------------------------------------------------
+[[sub]]
+name = "Top"
+commodity = [
+  { sn = 10000000, item = 1041001, price = 7400, req_level = 10, class = 2 },  # Blue Sailor Shirt
+  { sn = 10000003, item = 1040001, price = 7400, class = 2 },  # Black Blazer
+  { sn = 10000011, item = 1040056, price = 4300, class = 2 },  # Original Disco Shirt
+  { sn = 10000013, item = 1041005, price = 5600, class = 2 },  # Pink Mimi Blouse
+  { sn = 10000020, item = 1040077, price = 2700, class = 2 },  # Cowboy Top
+  { sn = 10000021, item = 1041072, price = 4300, class = 2 },  # Cowboy Top
+  { sn = 10000036, item = 1040078, price = 4700 },  # Pre-School Uniform Top
+  { sn = 10000037, item = 1041073, price = 5600 },  # Pre-School Uniform Top
+  { sn = 10000043, item = 1042004, price = 3700, priority = 2 },  # Pink Hooded Vest
+  { sn = 10000044, item = 1042000, price = 4300, priority = 2 },  # Orange Hooded Vest
+  { sn = 10000045, item = 1040054, price = 5000, priority = 2 },  # Green Disco Shirt
+  { sn = 10000054, item = 1040055, price = 4700, priority = 2 },  # Orange Disco Shirt
+  { sn = 10000055, item = 1042002, price = 5600, priority = 2 },  # Red Hooded Vest
+  { sn = 10000066, item = 1042005, price = 6800, priority = 2 },  # Pink Camping Shirt
+  { sn = 10000082, item = 1042001, price = 7400, priority = 2 },  # Black Hooded Vest
+  { sn = 10000083, item = 1042007, price = 4300, priority = 2 },  # Blue Camping Shirt
+  { sn = 10000116, item = 1040101, price = 4300, priority = 3 },  # Skull T-Shirt
+  { sn = 10000117, item = 1041090, price = 6300, priority = 3 },  # Pink Top
+  { sn = 10000120, item = 1042009, price = 4700, priority = 3 },  # Baseball Shirt (Home)
+  { sn = 10000121, item = 1042010, price = 3200, priority = 3 },  # Baseball Shirt (Away)
+  { sn = 10000146, item = 1042014, price = 4700, priority = 8 },  # Yellow Layered Combo
+  { sn = 10000147, item = 1042017, price = 3700, priority = 8 },  # Sky Blue Snowboard Top
+  { sn = 10000188, item = 1042018, price = 4300, priority = 8 },  # Red T-Shirt w/ Heart
+  { sn = 10000195, item = 1040027, price = 3200, priority = 8 },  # Old School Blazer
+  { sn = 10000196, item = 1041104, price = 3700, priority = 8 },  # Old School Uniform Top
+  { sn = 10000205, item = 1042020, price = 5000, priority = 8 },  # Old Military Uniform
+  { sn = 10000209, item = 1040051, price = 7400, priority = 8 },  # Blue Striped Trainer
+  { sn = 10000214, item = 1040053, price = 3700, priority = 8 },  # Orange Striped Trainer
+  { sn = 10000264, item = 1041109, price = 4300, priority = 8 },  # Red Trainer Jacket
+  { sn = 10000265, item = 1041110, price = 7400, priority = 8 },  # Sky Blue Trainer Jacket
+  { sn = 10000268, item = 1042023, price = 4700, priority = 8 },  # Blue Polka-Dot Pajama Top
+  { sn = 10000269, item = 1042024, price = 3700, priority = 8 },  # Red Polka-Dot Pajama Top
+  { sn = 10000270, item = 1041113, price = 3200, priority = 8 },  # Pink Frill Pajama Top
+  { sn = 10000288, item = 1042026, price = 3200, priority = 8 },  # Flowery Dress Shirt
+  { sn = 10000296, item = 1042022, price = 4300, priority = 8 },  # Camouflaged Uniform
+  { sn = 10000309, item = 1040114, price = 6300, priority = 8 },  # Hawaiian Shirt
+  { sn = 10000310, item = 1041114, price = 4700, priority = 8 },  # Hawaiian Shirt
+  { sn = 10000322, item = 1040119, price = 6800, priority = 8 },  # Ragged Top
+  { sn = 10000323, item = 1042031, price = 2700, priority = 8 },  # Orange Mushroom T-Shirt
+  { sn = 10000354, item = 1042032, price = 5000, priority = 8 },  # Beetle Longsleeve
+  { sn = 10000356, item = 1042033, price = 5600, priority = 8 },  # Beige Double-Coat
+  { sn = 10000357, item = 1042034, price = 4700, priority = 8 },  # Green Double-Coat
+  { sn = 10000358, item = 1042035, price = 3700, priority = 8 },  # Red Double-Coat
+  { sn = 10000375, item = 1042029, price = 4300, priority = 8 },  # Octopus T-Shirt
+  { sn = 10000402, item = 1042036, price = 3200, priority = 8 },  # Christmas Padded Jacket
+  { sn = 10000403, item = 1042037, price = 4700, priority = 8 },  # Snowman Padded Jacket
+  { sn = 10000429, item = 1042038, price = 5000, priority = 9, class = 0 },  # Red Sweater
+  { sn = 10000444, item = 1041125, price = 7400, priority = 9 },  # Rainbow Knit
+  { sn = 10000458, item = 1040124, price = 4700, priority = 9, class = 0 },  # Crusader T-Shirt
+  { sn = 10000471, item = 1042039, price = 4300, priority = 9, class = 0 },  # Sky Blue Allstar
+  { sn = 10000472, item = 1042040, price = 6800, priority = 9, class = 0 },  # Pink Allstar
+  { sn = 10000473, item = 1042041, price = 6300, priority = 9, class = 0 },  # Black Allstar
+  { sn = 10000474, item = 1040125, price = 6300, priority = 9, class = 0 },  # Military Cargo Jacket
+  { sn = 10000485, item = 1040127, price = 6800, priority = 7, class = 0 },  # Blue Heart Tanktop
+  { sn = 10000486, item = 1040128, price = 5600, priority = 9, class = 0 },  # Blue Line Tanktop
+  { sn = 10000487, item = 1041127, price = 2700, priority = 7, class = 0 },  # Heart Sleeveless
+  { sn = 10000488, item = 1041128, price = 7400, priority = 9, class = 0 },  # Cross Sleeveless
+  { sn = 10000489, item = 1040129, price = 5600, priority = 4, class = 2 },  # Red Casual Suit
+  { sn = 10000490, item = 1040130, price = 7400, priority = 7, class = 0 },  # Green Tie Casual Suit
+  { sn = 10000491, item = 1040131, price = 4300, priority = 30, class = 0 },  # Pink Tie Casual Suit
+  { sn = 10000535, item = 1042042, price = 7400, priority = 7, class = 0 },  # White Hooded Vest
+  { sn = 10000536, item = 1042043, price = 5600, priority = 9, class = 0 },  # Green Striped Rugby Tee
+  { sn = 10000537, item = 1042044, price = 3700, priority = 9, class = 0 },  # Pink Striped Rugby Tee
+  { sn = 10000545, item = 1040132, price = 3200, priority = 8, class = 0 },  # Palm Tree Tanktop
+  { sn = 10000546, item = 1042045, price = 3200, priority = 7, class = 0 },  # Bowling Shirt
+  { sn = 10000564, item = 1041129, price = 3200, priority = 8, class = 0 },  # Yellow Frill Camisole
+  { sn = 10000565, item = 1041130, price = 5600, priority = 89, class = 0 },  # Blue Frill Camisole
+  { sn = 10000566, item = 1041131, price = 2700, priority = 9, class = 0 },  # Pink Ribboned Janie
+  { sn = 10000567, item = 1042046, price = 3700, priority = 6, class = 0 },  # White Casual Suit
+  { sn = 10000606, item = 1042051, price = 3700, priority = 7, class = 0 },  # Bomber Jacket
+  { sn = 10000630, item = 1041134, price = 2700, priority = 9, class = 0 },  # Angora Mustang
+  { sn = 10000631, item = 1042053, price = 2700, priority = 6, class = 2 },  # Blue Wool Jacket
+  { sn = 10000632, item = 1042054, price = 4700, priority = 8, class = 0 },  # Pink Wool Jacket
+  { sn = 10000644, item = 1042052, price = 6800, priority = 6, class = 2 },  # Blue Down Parka
+  { sn = 10000645, item = 1042055, price = 3200, priority = 9, class = 0 },  # Pink Down Parka
+  { sn = 10000715, item = 1042062, price = 5000, priority = 9, class = 0 },  # Stitched Leather Jacket
+  { sn = 10000716, item = 1042063, price = 5600, priority = 8, class = 0 },  # Red Turtleneck Sweater
+  { sn = 10000739, item = 1042066, price = 4700, priority = 29, class = 0 },  # Orange Hooded Shirt
+  { sn = 10000740, item = 1042067, price = 4300, priority = 89, class = 0 },  # Orange Hooded Zip-Up
+  { sn = 10000741, item = 1042071, price = 6800, priority = 11, class = 0 },  # Pastel Layered Hooded Shirt
+  { sn = 10000742, item = 1042072, price = 5600, priority = 11, class = 0 },  # Red Layered Hooded Shirt
+  { sn = 10000743, item = 1040135, price = 4300, priority = 11, class = 0 },  # Muscle Man T
+  { sn = 10000770, item = 1041136, price = 3700, priority = 51, class = 0 },  # Pink Vest Blouse
+  { sn = 10000771, item = 1042073, price = 4700, priority = 51, class = 0 },  # Navy Blue Dress Shirt
+  { sn = 10000795, item = 1042074, price = 6800, priority = 25, class = 0 },  # White Longsleeve With Star
+  { sn = 10000826, item = 1041137, price = 4700, priority = 40, class = 0 },  # Pink-Dotted Top
+  { sn = 10000827, item = 1042059, price = 5600, priority = 50, class = 0 },  # Preppy Red and White
+  { sn = 10000828, item = 1042061, price = 3700, priority = 87, class = 0 },  # Ball Zone Jumper
+  { sn = 10000840, item = 1042075, price = 5000, priority = 70, class = 0 },  # Pink Pluto T
+  { sn = 10000841, item = 1042076, price = 3200, priority = 69, class = 0 },  # Dotted Disco Shirt
+  { sn = 10000879, item = 1042077, price = 6300, priority = 80, class = 0 },  # Rainbow T
+  { sn = 10000881, item = 1042078, price = 2700, priority = 80, class = 0 },  # White & Blue Sailor Top
+  { sn = 10000890, item = 1042080, price = 6300, priority = 80, class = 0 },  # Red Hot Racer T
+  { sn = 10000891, item = 1042081, price = 5600, priority = 80, class = 0 },  # Cherry Layered T
+  { sn = 10000922, item = 1042082, price = 7400, priority = 80, class = 0 },  # Black Cardigan Set
+  { sn = 10000928, item = 1042083, price = 6800, priority = 80, class = 0 },  # Rainbow Hooded Pancho
+  { sn = 10000991, item = 1042084, price = 6800, priority = 80, class = 0 },  # Army General Hoodie
+  { sn = 10001008, item = 1042068, price = 2700, priority = 80, class = 0 },  # Drill Muffler
+  { sn = 10001009, item = 1042069, price = 5000, priority = 80, class = 0 },  # Pink Big-Belt Shirt
+  { sn = 10001010, item = 1042070, price = 4300, priority = 80, class = 0 },  # Sky Blue Big-Belt Shirt
+  { sn = 10001011, item = 1041132, price = 5600, priority = 80, class = 0 },  # Pink Frill Camisole
+  { sn = 10001012, item = 1041133, price = 3200, priority = 80, class = 0 },  # Grey Cardigan
+  { sn = 10001029, item = 1042086, price = 6300, priority = 80, class = 0 },  # Tourist T
+  { sn = 10001041, item = 1042085, price = 6300, priority = 80, class = 0 },  # Canary Heart T
+  { sn = 10001042, item = 1042087, price = 6300, priority = 80, class = 0 },  # Skull Shirt
+  { sn = 10001043, item = 1042088, price = 5600, priority = 80, class = 0 },  # Black Skull Hooded Vest
+  { sn = 10001044, item = 1042089, price = 6300, priority = 80, class = 0 },  # Blue Skull Hooded Vest
+  { sn = 10001045, item = 1042090, price = 2700, priority = 80, class = 0 },  # Red Skull Hooded Vest
+  { sn = 10001046, item = 1042091, price = 5000, priority = 80, class = 0 },  # Pink Skull Hooded Vest
+  { sn = 10001066, item = 1042092, price = 4300, priority = 80, class = 0 },  # Pelvis Hoodie
+  { sn = 10001109, item = 1042093, price = 6300, priority = 80, class = 0 },  # Pointed Double Coat
+  { sn = 10001110, item = 1042094, price = 3200, priority = 80, class = 0 },  # Orange Snowflake Sweater
+  { sn = 10001135, item = 1042095, price = 4700, priority = 80, class = 0 },  # Vintage Hooded Shirt
+  { sn = 10001136, item = 1042096, price = 6300, priority = 80, class = 0 },  # M Shirt
+  { sn = 10001137, item = 1042097, price = 5600, priority = 80, class = 0 },  # Print Layered Hoody
+  { sn = 10001168, item = 1042098, price = 5000, priority = 80, class = 0 },  # Camo Hooded Jacket
+  { sn = 10001242, item = 1042102, price = 3700, priority = 80, class = 0 },  # Aqua Road T
+  { sn = 10001243, item = 1042103, price = 7400, priority = 80, class = 0 },  # White Outlaw Shirt
+  { sn = 10001244, item = 1042104, price = 2700, priority = 80, class = 0 },  # Lime Green Sleeveless
+  { sn = 10001245, item = 1042105, price = 3200, priority = 80, class = 0 },  # Crown Hooded T
+  { sn = 10001246, item = 1042106, price = 5000, priority = 80, class = 0 },  # Rainbow-Striped Hoodie
+  { sn = 10001271, item = 1042099, price = 4700, priority = 80, class = 0 },  # Striped Hooded Shirt
+  { sn = 10001272, item = 1042100, price = 2700, priority = 80, class = 0 },  # Checkered Casual Suit
+  { sn = 10001273, item = 1042101, price = 2700, priority = 80, class = 0 },  # Blanc Rose Top
+  { sn = 10001274, item = 1042107, price = 3200, priority = 80, class = 0 },  # Pink Flower T-shirt
+  { sn = 10001275, item = 1042108, price = 6800, priority = 80, class = 0 },  # Purple Tank
+  { sn = 10001308, item = 1042109, price = 3200, priority = 80, class = 0 },  # Yellow & Red-Striped Jacket
+  { sn = 10001309, item = 1042110, price = 2700, priority = 80, class = 0 },  # Red Hooded Coat
+  { sn = 10001319, item = 1040137, price = 7400, priority = 80, class = 0 },  # Tania Tailored Jacket
+  { sn = 10001320, item = 1040138, price = 4300, priority = 80, class = 0 },  # Mercury Leather Jacket (M)
+  { sn = 10001321, item = 1041138, price = 3700, priority = 80, class = 0 },  # Tania Bolero
+  { sn = 10001322, item = 1041139, price = 4700, priority = 80, class = 0 },  # Mercury Leather Jacket (F)
+  { sn = 10001356, item = 1042116, price = 4300, priority = 80, class = 0 },  # Orange Pea Coat
+  { sn = 10001357, item = 1042117, price = 3700, priority = 80, class = 0 },  # Green Baseball Jacket
+  { sn = 10001405, item = 1042119, price = 7400, priority = 80, class = 0 },  # Vintage Muffler Jacket
+  { sn = 10001425, item = 1042120, price = 4700, priority = 80, class = 0 },  # Celeste Blue Double Coat
+  { sn = 10001426, item = 1042121, price = 6800, priority = 80, class = 0 },  # Opera Pink Double Coat
+  { sn = 10001427, item = 1042122, price = 6300, priority = 80, class = 0 },  # Bowtie Jacket
+  { sn = 10001463, item = 1041142, price = 7400, priority = 80, class = 0 },  # Ribbon Frilled top
+  { sn = 10001464, item = 1042118, price = 5600, priority = 80, class = 0 },  # Red Checkered Shirt
+  { sn = 10001465, item = 1042125, price = 7400, priority = 80, class = 0 },  # Yellow Longsleeve with Bunny Bag
+  { sn = 10001466, item = 1042126, price = 3200, priority = 80, class = 0 },  # Red and Black Blazer
+  { sn = 10001467, item = 1042127, price = 7400, priority = 80, class = 0 },  # Green Suspenders
+  { sn = 10001490, item = 1042128, price = 2700, priority = 80, class = 0 },  # Apple-Green Sweater
+  { sn = 10001491, item = 1042129, price = 5000, priority = 80, class = 0 },  # "Black Tie Affair" Dress Shirt
+  { sn = 10001520, item = 1042130, price = 2700, priority = 80, class = 0 },  # Gold Chainz
+  { sn = 10001521, item = 1042131, price = 3200, priority = 80, class = 0 },  # Preppy Black Vest
+  { sn = 10001522, item = 1042132, price = 5600, priority = 80, class = 0 },  # Aqua Green Star
+  { sn = 10001534, item = 1040144, price = 2700, priority = 80, class = 0 },  # Bulletproof Vest
+  { sn = 10001536, item = 1042134, price = 5600, priority = 80, class = 0 },  # Yellow Shirt with Pads
+  { sn = 10001559, item = 1042138, price = 4700, priority = 80, class = 0 },  # The White Tee
+  { sn = 10001560, item = 1042140, price = 4700, priority = 80, class = 0 },  # Slick Agent Top
+  { sn = 10001574, item = 1042141, price = 5000, priority = 80, class = 0 },  # Pink Star Glow
+  { sn = 10001575, item = 1042142, price = 6800, priority = 80, class = 0 },  # Rainbow Top
+  { sn = 10001595, item = 1042143, price = 3700, priority = 80, class = 0 },  # Disco Tank Top
+  { sn = 10001596, item = 1042144, price = 4700, priority = 80, class = 0 },  # Checkered Resort Shirt
+  { sn = 10001597, item = 1042145, price = 6800, priority = 80, class = 0 },  # Layered Duckie T
+  { sn = 10001614, item = 1042146, price = 4700, priority = 80, class = 0 },  # Superstar Hoodie
+  { sn = 10001615, item = 1042147, price = 6300, priority = 80, class = 0 },  # Preppy Knit Vest
+  { sn = 10001616, item = 1042149, price = 6800, priority = 80, class = 0 },  # 80's Knit Pullover
+  { sn = 10001617, item = 1042150, price = 6300, priority = 80, class = 0 },  # Black "Hit Me" Shirt
+  { sn = 10001629, item = 1042152, price = 4700, priority = 80, class = 0 },  # Rainbow Knitted Top
+  { sn = 10001632, item = 1042151, price = 6300, priority = 80, class = 0 },  # Brown Argyle Sweater
+  { sn = 10001633, item = 1042153, price = 3700, priority = 80, class = 0 },  # Red Plaid Duffle Coat
+  { sn = 10001651, item = 1042154, price = 4300, priority = 80, class = 0 },  # Bohemian Hooded Jacket
+  { sn = 10001652, item = 1042155, price = 2700, priority = 80, class = 0 },  # Sky Rider Jacket
+]
+
+# ------------------------------------------------------------
+# Equipment > Bottom (121)
+# ------------------------------------------------------------
+[[sub]]
+name = "Bottom"
+commodity = [
+  { sn = 10000001, item = 1061001, price = 3700, class = 2 },  # Blue Sailor Skirt
+  { sn = 10000004, item = 1060001, price = 6800, class = 2 },  # Black Suit Pants
+  { sn = 10000012, item = 1060047, price = 3200, class = 2 },  # Original Disco Pants
+  { sn = 10000014, item = 1061004, price = 5000, class = 2 },  # Pink Miniskirt
+  { sn = 10000022, item = 1060066, price = 3200, class = 2 },  # Cowboy Pants
+  { sn = 10000023, item = 1061067, price = 4700, class = 2 },  # Cowboy Pants
+  { sn = 10000038, item = 1060067, price = 3200 },  # Pre-School Pants
+  { sn = 10000039, item = 1061068, price = 5000 },  # Pre-School Uniform Skirt
+  { sn = 10000046, item = 1061073, price = 7400, priority = 2 },  # Sky Blue Trainer Pants
+  { sn = 10000047, item = 1061074, price = 3700, priority = 2 },  # Pink Trainer Pants
+  { sn = 10000048, item = 1060049, price = 6300, priority = 2 },  # Blue Disco Pants
+  { sn = 10000056, item = 1060048, price = 4700, priority = 2 },  # Green Disco Pants
+  { sn = 10000057, item = 1061072, price = 5600, priority = 2 },  # Red Trainer Pants
+  { sn = 10000067, item = 1062008, price = 5600, priority = 2 },  # Pink Camping Shorts
+  { sn = 10000084, item = 1062005, price = 4300, priority = 2 },  # Lined Hip-Hop Pants
+  { sn = 10000085, item = 1061075, price = 5600, priority = 2 },  # Black Trainer Pants
+  { sn = 10000086, item = 1062010, price = 6300, priority = 2 },  # Blue Camping Shorts
+  { sn = 10000118, item = 1062015, price = 7400, priority = 3, class = 2 },  # Ripped Jeans
+  { sn = 10000119, item = 1061089, price = 7400, priority = 3 },  # Blue Skirt
+  { sn = 10000122, item = 1062012, price = 3200, priority = 3 },  # Baseball Pants (Home)
+  { sn = 10000123, item = 1062013, price = 3200, priority = 3 },  # Baseball Pants (Away)
+  { sn = 10000148, item = 1062018, price = 2700, priority = 8 },  # Bell-Bottomed Faded Jeans
+  { sn = 10000149, item = 1062020, price = 4300, priority = 8 },  # Sky Blue Snowboard Pants
+  { sn = 10000193, item = 1060096, price = 5600, priority = 8 },  # Old School Uniform Pants
+  { sn = 10000194, item = 1061103, price = 6300, priority = 8 },  # Old School Uniform (Skirt)
+  { sn = 10000206, item = 1062022, price = 6300, priority = 8 },  # Old Army Pants
+  { sn = 10000210, item = 1060040, price = 5600, priority = 8 },  # Blue Trainer Pants
+  { sn = 10000216, item = 1060042, price = 3200, priority = 8 },  # Orange Trainer Pants
+  { sn = 10000266, item = 1061108, price = 2700, priority = 8 },  # Red Training Shorts
+  { sn = 10000267, item = 1061109, price = 7400, priority = 8 },  # Sky Blue Training Shorts
+  { sn = 10000271, item = 1062025, price = 2700, priority = 8 },  # Blue Polka-Dot Pajama Pants
+  { sn = 10000272, item = 1062026, price = 3700, priority = 8 },  # Red Polka-Dot Pajama Pants
+  { sn = 10000273, item = 1061112, price = 5600, priority = 8 },  # Pink Frill Pajama Bottom
+  { sn = 10000289, item = 1062028, price = 4700, priority = 8 },  # Picnic Jean Shorts
+  { sn = 10000298, item = 1062024, price = 6800, priority = 8 },  # Camouflaged Army Pants
+  { sn = 10000311, item = 1060103, price = 7400, priority = 8 },  # Hawaiian Skirt
+  { sn = 10000312, item = 1061113, price = 7400, priority = 8 },  # Hawaiian Skirt
+  { sn = 10000324, item = 1060108, price = 4300, priority = 8 },  # Torn-Up Jeans
+  { sn = 10000333, item = 1062031, price = 3200, priority = 8 },  # Checkered Shorts
+  { sn = 10000376, item = 1062023, price = 6300, priority = 8 },  # Baggy Jeans
+  { sn = 10000404, item = 1062033, price = 5600, priority = 8 },  # Red Checkered Pants
+  { sn = 10000405, item = 1062034, price = 5600, priority = 8 },  # White Checkered Pants
+  { sn = 10000430, item = 1062038, price = 5600, priority = 9 },  # Hip Hop Jeans
+  { sn = 10000445, item = 1061124, price = 5000, priority = 9 },  # Red Leggings
+  { sn = 10000459, item = 1060113, price = 3200, priority = 9, class = 0 },  # Blue Leggings
+  { sn = 10000475, item = 1060114, price = 5000, priority = 9, class = 0 },  # Washed Jeans
+  { sn = 10000513, item = 1060116, price = 6300, priority = 9, class = 0 },  # Military Cargo Shorts
+  { sn = 10000514, item = 1061126, price = 4300, priority = 9, class = 0 },  # Plitz Skirt
+  { sn = 10000538, item = 1062039, price = 7400, priority = 9, class = 0 },  # White Jeans
+  { sn = 10000539, item = 1062040, price = 3700, priority = 7, class = 0 },  # Washed Denim Cargos
+  { sn = 10000540, item = 1062041, price = 3700, priority = 29, class = 0 },  # Denim Cargos
+  { sn = 10000547, item = 1060117, price = 5000, priority = 8, class = 0 },  # Tropical Shorts
+  { sn = 10000568, item = 1061127, price = 6300, priority = 9, class = 0 },  # Blue Diamond Bootcuts
+  { sn = 10000569, item = 1061128, price = 2700, priority = 87, class = 0 },  # Pink Diamond Bootcuts
+  { sn = 10000570, item = 1061129, price = 6800, priority = 9, class = 0 },  # Butterfly Skirt
+  { sn = 10000622, item = 1062035, price = 4700, priority = 9, class = 0 },  # Bone Buckled Slacks
+  { sn = 10000633, item = 1061134, price = 2700, priority = 9, class = 0 },  # Denim Miniskirt
+  { sn = 10000634, item = 1062045, price = 3200, priority = 9, class = 0 },  # Patched Denim Jeans
+  { sn = 10000647, item = 1061135, price = 5000, priority = 50, class = 0 },  # Pink Layered Skirt
+  { sn = 10000648, item = 1062046, price = 6300, priority = 6, class = 2 },  # Vintage Pocket Pants
+  { sn = 10000717, item = 1062048, price = 4700, priority = 8, class = 0 },  # Brown Checkered Pants
+  { sn = 10000744, item = 1062051, price = 2700, priority = 52, class = 0 },  # All-Star Blue Jeans
+  { sn = 10000745, item = 1062052, price = 3200, priority = 10, class = 0 },  # White Faded Jeans
+  { sn = 10000772, item = 1061138, price = 3700, priority = 70, class = 0 },  # Pink Heart Hot Pants
+  { sn = 10000773, item = 1062053, price = 3200, priority = 50, class = 0 },  # Pink-Lined Shorts
+  { sn = 10000829, item = 1061131, price = 4700, priority = 87, class = 0 },  # Blue Slit Skirt
+  { sn = 10000830, item = 1061137, price = 5600, priority = 40, class = 0 },  # Dark Denim Skirt
+  { sn = 10000831, item = 1062042, price = 3200, priority = 87, class = 0 },  # Jeans with Chain
+  { sn = 10000832, item = 1062044, price = 4300, priority = 86, class = 0 },  # Red Starrium
+  { sn = 10000880, item = 1062054, price = 6300, priority = 80, class = 0 },  # Busy Bee Shorts
+  { sn = 10000882, item = 1062055, price = 5000, priority = 80, class = 0 },  # Jailbird Shorts
+  { sn = 10000920, item = 1062056, price = 4700, priority = 80, class = 0 },  # Military Cargo Pants
+  { sn = 10000930, item = 1062057, price = 2700, priority = 80, class = 0 },  # Scottish Pants
+  { sn = 10000948, item = 1062058, price = 6800, priority = 80, class = 0 },  # Inferno Jeans
+  { sn = 10001032, item = 1062059, price = 4300, priority = 80, class = 0 },  # Vintage Black Jeans
+  { sn = 10001100, item = 1062060, price = 3700, priority = 80, class = 0 },  # Blue Skinny Jeans
+  { sn = 10001101, item = 1062061, price = 7400, priority = 80, class = 0 },  # Olive Skinny Jeans
+  { sn = 10001102, item = 1062062, price = 3200, priority = 80, class = 0 },  # Red Wine Skinny Jeans
+  { sn = 10001105, item = 1062063, price = 5000, priority = 80, class = 0 },  # Dark Rocker Jeans
+  { sn = 10001144, item = 1062064, price = 5000, priority = 80, class = 0 },  # Checks Point Pants
+  { sn = 10001174, item = 1062065, price = 3700, priority = 80, class = 0 },  # White-Striped Trainer Shorts
+  { sn = 10001247, item = 1062066, price = 5000, priority = 80, class = 0 },  # Vintage Sky Blue Jeans
+  { sn = 10001248, item = 1062067, price = 2700, priority = 80, class = 0 },  # Summer Capris
+  { sn = 10001280, item = 1061140, price = 3700, priority = 80, class = 0 },  # Denim Skirt & Striped Sox
+  { sn = 10001281, item = 1062068, price = 6800, priority = 80, class = 0 },  # Rainbow Shorts
+  { sn = 10001310, item = 1062069, price = 5000, priority = 80, class = 0 },  # Brown Chained Pants
+  { sn = 10001311, item = 1062070, price = 5600, priority = 80, class = 0 },  # Painted Blue Jeans
+  { sn = 10001325, item = 1060120, price = 3700, priority = 80, class = 0 },  # Tania Tartan Pants
+  { sn = 10001326, item = 1060121, price = 3700, priority = 80, class = 0 },  # Mercury Washed Jeans
+  { sn = 10001327, item = 1061141, price = 7400, priority = 80, class = 0 },  # Tania Tartan Skirt
+  { sn = 10001328, item = 1061142, price = 5600, priority = 80, class = 0 },  # Mercury Jean Skirt
+  { sn = 10001361, item = 1062071, price = 3200, priority = 80, class = 0 },  # Low-Rise Ripped Jeans
+  { sn = 10001362, item = 1062072, price = 7400, priority = 80, class = 0 },  # Relaxed Fit Jeans
+  { sn = 10001409, item = 1062073, price = 7400, priority = 80, class = 0 },  # Olive Pumpkin Pants
+  { sn = 10001410, item = 1062074, price = 3200, priority = 80, class = 0 },  # Brown Pumpkin Pants
+  { sn = 10001411, item = 1062075, price = 4300, priority = 80, class = 0 },  # Vintage Black Pants
+  { sn = 10001412, item = 1062076, price = 3700, priority = 80, class = 0 },  # Light Blue Ripped Jeans
+  { sn = 10001429, item = 1062077, price = 6300, priority = 80, class = 0 },  # Brown Bubble Jeans
+  { sn = 10001436, item = 1062080, price = 7400, priority = 80, class = 0 },  # Amorian Pink Skirt
+  { sn = 10001437, item = 1062081, price = 2700, priority = 80, class = 0 },  # Bunny-Padded Snowboard Pants
+  { sn = 10001470, item = 1062082, price = 6800, priority = 80, class = 0 },  # Red and Black Warm-ups
+  { sn = 10001471, item = 1062083, price = 3700, priority = 80, class = 0 },  # Brown Pocket Shorts
+  { sn = 10001493, item = 1062084, price = 4300, priority = 80, class = 0 },  # Jewel Chain Jeans
+  { sn = 10001494, item = 1062085, price = 5000, priority = 80, class = 0 },  # "Black Tie Affair" Dress Pants
+  { sn = 10001537, item = 1060126, price = 3200, priority = 80, class = 0 },  # Black Wakeboard Pants
+  { sn = 10001538, item = 1061148, price = 2700, priority = 80, class = 0 },  # Pink Frill Swim Skirt
+  { sn = 10001562, item = 1062089, price = 6300, priority = 80, class = 0 },  # Pink Heart Boxers
+  { sn = 10001564, item = 1062091, price = 6800, priority = 80, class = 0 },  # Black Checkered Shorts
+  { sn = 10001577, item = 1062092, price = 5600, priority = 80, class = 0 },  # Pink 80s Slacks
+  { sn = 10001579, item = 1062093, price = 2700, priority = 80, class = 0 },  # Moss Green Pants
+  { sn = 10001598, item = 1062095, price = 5600, priority = 80, class = 0 },  # Milan Jeans
+  { sn = 10001599, item = 1062096, price = 4700, priority = 80, class = 0 },  # Practical Linen Trousers
+  { sn = 10001600, item = 1062097, price = 4300, priority = 80, class = 0 },  # Ella Blue Denim
+  { sn = 10001619, item = 1062098, price = 2700, priority = 80, class = 0 },  # Aqua Jeans
+  { sn = 10001620, item = 1062100, price = 3700, priority = 80, class = 0 },  # Rolled-Up Baggy Jeans
+  { sn = 10001621, item = 1062101, price = 7400, priority = 80, class = 0 },  # Rolled-Up Skinny Jeans
+  { sn = 10001636, item = 1062102, price = 5600, priority = 80, class = 0 },  # Twinkle Star Blue Jeans
+  { sn = 10001637, item = 1062103, price = 6800, priority = 80, class = 0 },  # Baggy Glow-in-the-Dark Pants
+  { sn = 10001638, item = 1062104, price = 6800, priority = 80, class = 0 },  # Dark Purple Jeans
+  { sn = 10001656, item = 1062105, price = 5600, priority = 80, class = 0 },  # Plaid Roll-Up Jeans
+  { sn = 10001657, item = 1062106, price = 4300, priority = 80, class = 0 },  # Bunny Frill Pants
+]
+
+# ------------------------------------------------------------
+# Equipment > Shoes (87)
+# ------------------------------------------------------------
+[[sub]]
+name = "Shoes"
+commodity = [
+  { sn = 10000002, item = 1071000, price = 2700, class = 2 },  # Blue Loose Sox
+  { sn = 10000005, item = 1072010, price = 6800, class = 2 },  # Black Dress Shoes
+  { sn = 10000017, item = 1072014, price = 4300, class = 2 },  # Camping Boots
+  { sn = 10000024, item = 1072088, price = 6800, class = 2 },  # Cowboy Boots
+  { sn = 10000068, item = 1072092, price = 6800, priority = 2 },  # Yellow Flippers
+  { sn = 10000069, item = 1072093, price = 3200, priority = 2 },  # Blue Flippers
+  { sn = 10000098, item = 1072094, price = 6300, priority = 3 },  # Yellow Rain Boots
+  { sn = 10000099, item = 1072095, price = 5600, priority = 3 },  # Sky Blue Rain Boots
+  { sn = 10000153, item = 1070001, price = 4300, priority = 8 },  # Black Santa Boots
+  { sn = 10000154, item = 1071003, price = 5000, priority = 8 },  # Red Santa Boots
+  { sn = 10000186, item = 1072153, price = 4700, priority = 8 },  # Transparent Shoes
+  { sn = 10000207, item = 1072176, price = 5600, priority = 8 },  # Military Boots
+  { sn = 10000225, item = 1072180, price = 4300, priority = 8 },  # Flipper Boots
+  { sn = 10000226, item = 1071007, price = 4300, priority = 8 },  # Bunny Boots
+  { sn = 10000325, item = 1072199, price = 7400, priority = 8 },  # Ragged Gomushin
+  { sn = 10000332, item = 1072200, price = 5000, priority = 8 },  # Brown Dress Shoes
+  { sn = 10000350, item = 1072202, price = 4700, priority = 8 },  # Mesoranger Boots
+  { sn = 10000377, item = 1072181, price = 5600, priority = 8 },  # Green Ting Slippers
+  { sn = 10000378, item = 1072201, price = 5600, priority = 8 },  # Red Leather Boots
+  { sn = 10000393, item = 1072217, price = 4700, priority = 8 },  # Beige Golashes
+  { sn = 10000394, item = 1072218, price = 4300, priority = 8 },  # Sky Blue Golashes
+  { sn = 10000395, item = 1072219, price = 5000, priority = 8 },  # Pink Golashes
+  { sn = 10000426, item = 1071009, price = 4700, priority = 9 },  # Blue Western Walkers
+  { sn = 10000428, item = 1070004, price = 3200, priority = 9 },  # Blue Western Walkers
+  { sn = 10000464, item = 1072230, price = 7400, priority = 9, class = 0 },  # Black Boxing Shoes
+  { sn = 10000465, item = 1072231, price = 3200, priority = 9, class = 0 },  # Blue Boxing Shoes
+  { sn = 10000466, item = 1072232, price = 6300, priority = 9, class = 0 },  # Red Boxing Shoes
+  { sn = 10000492, item = 1072233, price = 6800, priority = 4, class = 0 },  # Bear Shoes
+  { sn = 10000515, item = 1071010, price = 3200, priority = 9, class = 0 },  # Sea Queen Sandals
+  { sn = 10000521, item = 1072234, price = 2700, priority = 9, class = 0 },  # Bubbling Slippers
+  { sn = 10000522, item = 1072235, price = 4700, priority = 9, class = 0 },  # Slime Slippers
+  { sn = 10000541, item = 1071011, price = 7400, priority = 8, class = 0 },  # Race Queen Boots
+  { sn = 10000562, item = 1072240, price = 5000, priority = 9, class = 0 },  # Big Rabbit Feet
+  { sn = 10000582, item = 1072236, price = 7400, priority = 9, class = 0 },  # Guan Yu Shoes
+  { sn = 10000585, item = 1071012, price = 6800, priority = 9, class = 0 },  # Diao Chan Shoes
+  { sn = 10000588, item = 1072237, price = 6800, priority = 9, class = 0 },  # Zhu-Ge-Liang Shoes
+  { sn = 10000595, item = 1072241, price = 2700, priority = 9, class = 0 },  # Liu Bei Shoes
+  { sn = 10000596, item = 1072242, price = 6300, priority = 9, class = 0 },  # Cao Cao Shoes
+  { sn = 10000597, item = 1072243, price = 6300, priority = 9, class = 0 },  # Sun Quan Shoes
+  { sn = 10000642, item = 1071015, price = 6800, priority = 9, class = 0 },  # Maid Shoes
+  { sn = 10000649, item = 1072251, price = 6300, priority = 9, class = 0 },  # Pro-Cat Sticker
+  { sn = 10000650, item = 1071016, price = 7400, priority = 9, class = 0 },  # Santa Girl Boots
+  { sn = 10000692, item = 1072250, price = 6300, priority = 9, class = 0 },  # Horoscope Shoes
+  { sn = 10000694, item = 1070005, price = 5600, priority = 9, class = 0 },  # Santa Boy Boots
+  { sn = 10000695, item = 1072252, price = 5600, priority = 9, class = 0 },  # Snowboard Boots
+  { sn = 10000746, item = 1072257, price = 4300, priority = 8, class = 0 },  # Puppy Slippers
+  { sn = 10000774, item = 1072258, price = 6300, priority = 80, class = 0 },  # Gray Kitty Slippers
+  { sn = 10000775, item = 1072259, price = 6800, priority = 20, class = 0 },  # Chick Slippers
+  { sn = 10000776, item = 1072260, price = 5600, priority = 20, class = 0 },  # Penguin Slippers
+  { sn = 10000926, item = 1072274, price = 3200, priority = 80, class = 0 },  # Moon Bunny Paws
+  { sn = 10000992, item = 1072276, price = 4300, priority = 80, class = 0 },  # Booster Shoes
+  { sn = 10001017, item = 1072256, price = 6800, priority = 80, class = 0 },  # Teddy Bear Shoes
+  { sn = 10001096, item = 1072278, price = 6800, priority = 80, class = 0 },  # Rudolph Slippers
+  { sn = 10001138, item = 1072279, price = 5000, priority = 80, class = 0 },  # Super Booster Shoes
+  { sn = 10001206, item = 1072280, price = 4300, priority = 80, class = 0 },  # Golden Shoes
+  { sn = 10001207, item = 1072281, price = 5600, priority = 80, class = 0 },  # Sachiel Shoes
+  { sn = 10001208, item = 1072282, price = 5000, priority = 80, class = 0 },  # Veamoth Shoes
+  { sn = 10001209, item = 1072283, price = 6300, priority = 80, class = 0 },  # Janus Shoes
+  { sn = 10001282, item = 1070009, price = 2700, priority = 80, class = 0 },  # Paris Wingtips
+  { sn = 10001283, item = 1071020, price = 4300, priority = 80, class = 0 },  # Veras Heels
+  { sn = 10001284, item = 1072322, price = 6300, priority = 80, class = 0 },  # Rollerskates
+  { sn = 10001285, item = 1072323, price = 5600, priority = 80, class = 0 },  # Starry Slippers
+  { sn = 10001286, item = 1072324, price = 7400, priority = 80, class = 0 },  # Piggy Slippers
+  { sn = 10001287, item = 1072284, price = 6800, priority = 80, class = 0 },  # Zhu Ba Jie Shoes
+  { sn = 10001329, item = 1072327, price = 3700, priority = 80, class = 0 },  # Tania En Fuego
+  { sn = 10001330, item = 1072328, price = 2700, priority = 80, class = 0 },  # Mercury Lightning
+  { sn = 10001331, item = 1072325, price = 4700, priority = 80, class = 0 },  # Red Slime Slippers
+  { sn = 10001332, item = 1072326, price = 2700, priority = 80, class = 0 },  # Yellow Slime Slippers
+  { sn = 10001363, item = 1072329, price = 6300, priority = 80, class = 0 },  # Flipped Blue High Top
+  { sn = 10001364, item = 1072330, price = 4300, priority = 80, class = 0 },  # Black Classic Sneakers
+  { sn = 10001365, item = 1072331, price = 4300, priority = 80, class = 0 },  # Velcro High Tops
+  { sn = 10001366, item = 1072332, price = 5000, priority = 80, class = 0 },  # Black Enamel Shoes
+  { sn = 10001375, item = 1071021, price = 5600, priority = 80, class = 2 },  # Gothic Boots
+  { sn = 10001413, item = 1072333, price = 3200, priority = 80, class = 0 },  # Green Classic Sneakers
+  { sn = 10001414, item = 1072334, price = 4700, priority = 80, class = 0 },  # Red Checkered Sneakers
+  { sn = 10001438, item = 1072335, price = 4300, priority = 80, class = 0 },  # Natural Golashes
+  { sn = 10001439, item = 1072337, price = 5000, priority = 80, class = 0 },  # Fluffy Slippers
+  { sn = 10001472, item = 1072341, price = 2700, priority = 80, class = 0 },  # Orange Sneakz
+  { sn = 10001495, item = 1072347, price = 4300, priority = 80, class = 0 },  # Olive Green Kicks
+  { sn = 10001525, item = 1072349, price = 2700, priority = 80, class = 0 },  # Green Sneakz
+  { sn = 10001539, item = 1070016, price = 3200, priority = 80, class = 0 },  # Dandy Silver Sneaks
+  { sn = 10001540, item = 1071026, price = 4700, priority = 80, class = 0 },  # White High Top
+  { sn = 10001580, item = 1072367, price = 5600, priority = 80, class = 0 },  # Cutie Birk Shoes
+  { sn = 10001622, item = 1072336, price = 6300, priority = 80, class = 0 },  # Soccer Cleats
+  { sn = 10001623, item = 1072370, price = 2700, priority = 80, class = 0 },  # Gaga Shoes
+  { sn = 10001639, item = 1072371, price = 3200, priority = 80, class = 0 },  # Custom Blue High Tops
+  { sn = 10001658, item = 1072373, price = 4700, priority = 80, class = 0 },  # Purple Rainbow Sneaks
+]
+
+# ------------------------------------------------------------
+# Equipment > Glove (22)
+# ------------------------------------------------------------
+[[sub]]
+name = "Glove"
+commodity = [
+  { sn = 10000087, item = 1082057, price = 3700, priority = 3 },  # Brown Baseball Glove
+  { sn = 10000155, item = 1082101, price = 6300, priority = 8 },  # Santa Gloves
+  { sn = 10000171, item = 1082102, price = 3700, priority = 8 },  # Transparent Gloves
+  { sn = 10000493, item = 1081002, price = 4700, priority = 9, class = 0 },  # Wedding Gloves
+  { sn = 10000696, item = 1082155, price = 7400, priority = 9, class = 0 },  # Snowman Gloves
+  { sn = 10000863, item = 1082157, price = 2700, priority = 90, class = 0 },  # Skull Gloves
+  { sn = 10000892, item = 1082161, price = 3200, priority = 80, class = 0 },  # Star Gloves
+  { sn = 10000893, item = 1082162, price = 4700, priority = 80, class = 0 },  # Love Gloves
+  { sn = 10000924, item = 1082169, price = 3200, priority = 80, class = 0 },  # Moon Bunny Gloves
+  { sn = 10000960, item = 1082172, price = 3700, priority = 80, class = 0 },  # Snowflake Gloves
+  { sn = 10001018, item = 1082156, price = 7400, priority = 80, class = 0 },  # Teddy Bear Gloves
+  { sn = 10001059, item = 1082170, price = 5600, priority = 80, class = 0 },  # Rose Crystal Watch
+  { sn = 10001060, item = 1082171, price = 3700, priority = 80, class = 0 },  # Blue Watch
+  { sn = 10001121, item = 1082173, price = 6800, priority = 80, class = 0 },  # Lightning Gloves
+  { sn = 10001333, item = 1082224, price = 6300, priority = 80, class = 0 },  # Tania Gloves
+  { sn = 10001334, item = 1082225, price = 5000, priority = 80, class = 0 },  # Mercury Gloves
+  { sn = 10001473, item = 1082227, price = 4700, priority = 80, class = 0 },  # Skull Tattoo
+  { sn = 10001474, item = 1082229, price = 4300, priority = 80, class = 0 },  # Heart Ribbon Glove
+  { sn = 10001496, item = 1082231, price = 4300, priority = 80, class = 0 },  # Luxury Wristwatch
+  { sn = 10001526, item = 1082233, price = 7400, priority = 80, class = 0 },  # Moomoo Gloves
+  { sn = 10001581, item = 1082247, price = 3700, priority = 80, class = 0 },  # Cutie Birk Gloves
+  { sn = 10001624, item = 1082249, price = 3200, priority = 80, class = 0 },  # Neon Amulet
+]
+
+# ------------------------------------------------------------
+# Equipment > Ring (9)
+# ------------------------------------------------------------
+[[sub]]
+name = "Ring"
+commodity = [
+  { sn = 10000180, item = 1112101, price = 3200, priority = 8 },  # Blue Label Ring
+  { sn = 10000181, item = 1112102, price = 6800, priority = 8 },  # Blue Label Ring 2
+  { sn = 10000208, item = 1112001, price = 2700, priority = 8 },  # Crush Ring
+  { sn = 10000253, item = 1112107, price = 5000, priority = 8 },  # Skull Label Ring
+  { sn = 10000254, item = 1112108, price = 5600, priority = 8 },  # Butterfly Label Ring
+  { sn = 10000255, item = 1112204, price = 6800, priority = 8 },  # Pink-Flowered Quote Ring
+  { sn = 10000256, item = 1112205, price = 7400, priority = 8 },  # Blue-Flowered Quote Ring
+  { sn = 10000257, item = 1112208, price = 3700, priority = 8 },  # Skull Quote Ring
+  { sn = 10000258, item = 1112209, price = 3700, priority = 8 },  # Blue-Hearted Quote Ring
+]
+
+# ------------------------------------------------------------
+# Equipment > Cape (63)
+# ------------------------------------------------------------
+[[sub]]
+name = "Cape"
+commodity = [
+  { sn = 10000274, item = 1102005, price = 5000, priority = 5, class = 2 },  # Baby Angel Wings
+  { sn = 10000275, item = 1102006, price = 5000, priority = 8 },  # Devil Wings
+  { sn = 10000276, item = 1102009, price = 6300, priority = 8 },  # Red Star Cape
+  { sn = 10000277, item = 1102010, price = 3200, priority = 8 },  # Black Star Cape
+  { sn = 10000290, item = 1102019, price = 7400, priority = 8 },  # Korean-Flagged Cape
+  { sn = 10000291, item = 1102020, price = 5600, priority = 8 },  # Turtle Shell
+  { sn = 10000381, item = 1102025, price = 6300, priority = 8 },  # Red Hood
+  { sn = 10000423, item = 1102039, price = 5000, priority = 9 },  # Transparent Cape
+  { sn = 10000436, item = 1102044, price = 3700, priority = 9 },  # Red G-Wing Jetpack
+  { sn = 10000437, item = 1102045, price = 5600, priority = 9 },  # Blue G-Wing Jetpack
+  { sn = 10000495, item = 1102049, price = 6800, priority = 9, class = 0 },  # Blue Nymph Wing
+  { sn = 10000496, item = 1102050, price = 4700, priority = 9, class = 0 },  # Green Nymph Wing
+  { sn = 10000497, item = 1102051, price = 6300, priority = 7, class = 0 },  # Yellow Nymph Wing
+  { sn = 10000498, item = 1102052, price = 6800, priority = 6, class = 0 },  # Pink Nymph Wing
+  { sn = 10000574, item = 1102058, price = 6300, priority = 7, class = 2 },  # Gargoyle Wings
+  { sn = 10000575, item = 1102059, price = 5600, priority = 6, class = 2 },  # Michael Wings
+  { sn = 10000608, item = 1102060, price = 4700, priority = 6, class = 0 },  # Pink Ribbon
+  { sn = 10000656, item = 1102063, price = 6800, priority = 5, class = 2 },  # Fallen Angel Wings
+  { sn = 10000702, item = 1102065, price = 6300, priority = 9, class = 0 },  # Christmas Cape
+  { sn = 10000722, item = 1102066, price = 3700, priority = 8, class = 0 },  # Dracula Cloak
+  { sn = 10000723, item = 1102067, price = 5000, priority = 18, class = 0 },  # Tiger Tail
+  { sn = 10000759, item = 1102068, price = 5000, priority = 89, class = 0 },  # Harpie Cape
+  { sn = 10000777, item = 1102069, price = 7400, priority = 20, class = 0 },  # Pink Wings
+  { sn = 10000842, item = 1102070, price = 4700, priority = 30, class = 2 },  # Blue Book Bag
+  { sn = 10000898, item = 1102072, price = 2700, priority = 80, class = 0 },  # Yellow-Green Backpack
+  { sn = 10000899, item = 1102073, price = 5000, priority = 80, class = 0 },  # Hot Pink Backpack
+  { sn = 10000923, item = 1102074, price = 7400, priority = 80, class = 0 },  # Dragonfly Wings
+  { sn = 10000947, item = 1102076, price = 5000, priority = 80, class = 0 },  # Newspaper Cape
+  { sn = 10001019, item = 1102075, price = 6300, priority = 80, class = 0 },  # Bat's Bane
+  { sn = 10001107, item = 1102077, price = 4300, priority = 80, class = 0 },  # Cotton Blanket
+  { sn = 10001126, item = 1102091, price = 5600, priority = 80, class = 0 },  # Summer Kite
+  { sn = 10001127, item = 1102092, price = 4300, priority = 80, class = 0 },  # Cuddle Bear
+  { sn = 10001158, item = 1102093, price = 4300, priority = 80, class = 0 },  # Heart Balloon
+  { sn = 10001159, item = 1102094, price = 3200, priority = 80, class = 0 },  # Sun Wu Kong Tail
+  { sn = 10001210, item = 1102095, price = 6300, priority = 80, class = 0 },  # Veamoth Wings
+  { sn = 10001211, item = 1102096, price = 2700, priority = 80, class = 0 },  # Sachiel Wings
+  { sn = 10001212, item = 1102097, price = 3700, priority = 80, class = 0 },  # Janus Wings
+  { sn = 10001249, item = 1102107, price = 6300, priority = 80, class = 0 },  # Rocket Booster
+  { sn = 10001250, item = 1102108, price = 4700, priority = 80, class = 0 },  # Fallen Angel Tail
+  { sn = 10001251, item = 1102110, price = 6800, priority = 80, class = 0 },  # Chipmunk Tail
+  { sn = 10001252, item = 1102111, price = 4300, priority = 80, class = 0 },  # Elephant Balloon
+  { sn = 10001288, item = 1102112, price = 5600, priority = 80, class = 0 },  # Bunny Doll
+  { sn = 10001289, item = 1102137, price = 3700, priority = 80, class = 0 },  # Orange Mushroom Balloon
+  { sn = 10001312, item = 1102138, price = 5000, priority = 80, class = 0 },  # Pink Wing Bag
+  { sn = 10001313, item = 1102141, price = 4700, priority = 80, class = 0 },  # Pepe Balloon
+  { sn = 10001314, item = 1102142, price = 5000, priority = 80, class = 0 },  # The Flaming Cape
+  { sn = 10001335, item = 1102148, price = 5600, priority = 80, class = 0 },  # Tania Cloak
+  { sn = 10001336, item = 1102149, price = 6300, priority = 80, class = 0 },  # Mercury Cloak
+  { sn = 10001415, item = 1102151, price = 3200, priority = 80, class = 0 },  # Lost Kitty
+  { sn = 10001416, item = 1102152, price = 4300, priority = 80, class = 0 },  # Pirate Emblem Flag
+  { sn = 10001440, item = 1102153, price = 2700, priority = 80, class = 0 },  # Sunfire Wings
+  { sn = 10001441, item = 1102154, price = 3200, priority = 80, class = 0 },  # Zakum Arms
+  { sn = 10001442, item = 1102155, price = 2700, priority = 80, class = 0 },  # My Buddy Rex
+  { sn = 10001475, item = 1102158, price = 6300, priority = 80, class = 0 },  # Peacock Feather Cape
+  { sn = 10001512, item = 1102160, price = 3700, priority = 80, class = 0 },  # Baby Lupin Cape
+  { sn = 10001527, item = 1102164, price = 5600, priority = 80, class = 0 },  # Maple MSX Guitar
+  { sn = 10001541, item = 1102169, price = 2700, priority = 80, class = 0 },  # Blue Wing Bag
+  { sn = 10001583, item = 1102175, price = 5000, priority = 80, class = 0 },  # Cutie Birk Wings
+  { sn = 10001603, item = 1102184, price = 3200, priority = 80, class = 0 },  # Aurora Happy Wing
+  { sn = 10001625, item = 1102159, price = 7400, priority = 80, class = 0 },  # White Monkey Balloon
+  { sn = 10001626, item = 1102185, price = 6800, priority = 80, class = 0 },  # Rainbow Scarf
+  { sn = 10001640, item = 1102186, price = 6300, priority = 80, class = 0 },  # Kitty Parachute
+  { sn = 10001659, item = 1102196, price = 3700, priority = 80, class = 0 },  # Snowflake Scarf
+]
