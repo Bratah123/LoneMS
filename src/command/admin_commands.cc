@@ -18,7 +18,10 @@
 #include "db/connection.h"
 #include "game/cash_shop/cash_shop.h"
 #include "game/cash_shop/cash_shop_loader.h"
+#include "game/character/character_data.h"
 #include "game/character/character_stat.h"
+#include "game/character/job.h"
+#include "game/character/level.h"
 #include "game/field/field.h"
 #include "game/field/field_data.h"
 #include "game/field/field_instance.h"
@@ -37,6 +40,7 @@
 #include "server/reward_library.h"
 #include "server/shop_library.h"
 #include "user/user.h"
+#include "util/ascii.h"
 #include "util/log.h"
 #include "util/time.h"
 #include "wz/field_info.h"
@@ -761,16 +765,235 @@ LONEMS_COMMAND("guild", kAdmin, "<gp|ggp|igp|battlesp> <amount> | resetbattle",
   context.Reply("Added {} {} to your guild.", *amount, args[0]);
 }
 
-LONEMS_COMMAND("job", kAdmin, "<job id>", "Changes your job.") {
-  const std::optional<int16_t> job =
-      context.args().size() == 1 ? ParseNumber<int16_t>(context.args()[0])
-                                 : std::nullopt;
-  if (!job || !context.user().SetJob(*job)) {
-    context.Reply("Usage: {}job <job id> (a job String.wz names)",
-                  kCommandPrefix);
+namespace {
+
+using game::character::Job;
+
+using JobName = std::pair<std::string_view, Job>;
+using JobClass = std::pair<std::string_view, std::array<Job, 4>>;
+
+constexpr auto kJobNames = std::to_array<JobName>({
+    {"beginner", Job::kNovice},
+    {"warrior", Job::kSwordman},
+    {"fighter", Job::kFighter},
+    {"crusader", Job::kCrusader},
+    {"hero", Job::kHero},
+    {"page", Job::kPage},
+    {"whiteknight", Job::kKnight},
+    {"paladin", Job::kPaladin},
+    {"spearman", Job::kSpearman},
+    {"dragonknight", Job::kDragonKnight},
+    {"darkknight", Job::kDarkKnight},
+    {"magician", Job::kMagician},
+    {"wizardfp", Job::kWizardFirePoison},
+    {"wizardfirepoison", Job::kWizardFirePoison},
+    {"magefp", Job::kMageFirePoison},
+    {"magefirepoison", Job::kMageFirePoison},
+    {"archmagefp", Job::kArchmageFirePoison},
+    {"archmagefirepoison", Job::kArchmageFirePoison},
+    {"firepoison", Job::kArchmageFirePoison},
+    {"wizardil", Job::kWizardThunderCold},
+    {"wizardicelightning", Job::kWizardThunderCold},
+    {"mageil", Job::kMageThunderCold},
+    {"mageicelightning", Job::kMageThunderCold},
+    {"archmageil", Job::kArchmageThunderCold},
+    {"archmageicelightning", Job::kArchmageThunderCold},
+    {"icelightning", Job::kArchmageThunderCold},
+    {"cleric", Job::kCleric},
+    {"priest", Job::kPriest},
+    {"bishop", Job::kBishop},
+    {"archer", Job::kArcher},
+    {"hunter", Job::kHunter},
+    {"ranger", Job::kRanger},
+    {"bowmaster", Job::kBowMaster},
+    {"crossbowman", Job::kCrossbowman},
+    {"sniper", Job::kSniper},
+    {"marksman", Job::kCrossbowMaster},
+    {"thief", Job::kRogue},
+    {"assassin", Job::kAssassin},
+    {"hermit", Job::kHermit},
+    {"nightlord", Job::kNightLord},
+    {"bandit", Job::kThief},
+    {"chiefbandit", Job::kThiefMaster},
+    {"shadower", Job::kShadower},
+    {"bladerecruit", Job::kDual1},
+    {"bladeacolyte", Job::kDual2},
+    {"bladespecialist", Job::kDual3},
+    {"bladelord", Job::kDual4},
+    {"blademaster", Job::kDual5},
+    {"dualblade", Job::kDual5},
+    {"pirate", Job::kPirate},
+    {"brawler", Job::kInfighter},
+    {"marauder", Job::kBuccaneer},
+    {"buccaneer", Job::kViper},
+    {"gunslinger", Job::kGunslinger},
+    {"outlaw", Job::kValkyrie},
+    {"corsair", Job::kCaptain},
+    {"gm", Job::kAdmin},
+    {"noblesse", Job::kNoblesse},
+    {"legend", Job::kLegend},
+    {"citizen", Job::kCitizen},
+    {"evan", Job::kEvan10},
+    {"evan1", Job::kEvan},
+    {"evan2", Job::kEvan2},
+    {"evan3", Job::kEvan3},
+    {"evan4", Job::kEvan4},
+    {"evan5", Job::kEvan5},
+    {"evan6", Job::kEvan6},
+    {"evan7", Job::kEvan7},
+    {"evan8", Job::kEvan8},
+    {"evan9", Job::kEvan9},
+    {"evan10", Job::kEvan10},
+    {"evanbeginner", Job::kEvanJr},
+    {"mercedesbeginner", Job::kMercedesJr},
+    {"phantombeginner", Job::kPhantomJr},
+    {"luminousbeginner", Job::kLuminousJr},
+    {"shadebeginner", Job::kHiddenJr},
+    {"demonbeginner", Job::kDSlayerJr},
+    {"xenonbeginner", Job::kResHybridJr},
+    {"mihilebeginner", Job::kMichael0},
+    {"kaiserbeginner", Job::kKaiserJr},
+    {"angelicbusterbeginner", Job::kABursterJr},
+    {"zerobeginner", Job::kZeroJr},
+    {"hayatobeginner", Job::kHayatoJr},
+    {"kannabeginner", Job::kKannaJr},
+    {"beasttamerbeginner", Job::kBeastTamerJr},
+});
+
+constexpr auto kJobClasses = std::to_array<JobClass>({
+    {"cannoneer",
+     {Job::kCannonShooter, Job::kCannonShooter2, Job::kCannonShooter3,
+      Job::kCannonShooter4}},
+    {"jett", {Job::kJett, Job::kJett2, Job::kJett3, Job::kJett4}},
+    {"dawnwarrior",
+     {Job::kSoulFighter, Job::kSoulFighter2, Job::kSoulFighter3,
+      Job::kSoulFighter4}},
+    {"blazewizard",
+     {Job::kFlameWizard, Job::kFlameWizard2, Job::kFlameWizard3,
+      Job::kFlameWizard4}},
+    {"windarcher",
+     {Job::kWindBreaker, Job::kWindBreaker2, Job::kWindBreaker3,
+      Job::kWindBreaker4}},
+    {"nightwalker",
+     {Job::kNightWalker, Job::kNightWalker2, Job::kNightWalker3,
+      Job::kNightWalker4}},
+    {"thunderbreaker",
+     {Job::kStriker, Job::kStriker2, Job::kStriker3, Job::kStriker4}},
+    {"aran", {Job::kAran, Job::kAran2, Job::kAran3, Job::kAran4}},
+    {"mercedes",
+     {Job::kMercedes, Job::kMercedes2, Job::kMercedes3, Job::kMercedes4}},
+    {"phantom",
+     {Job::kPhantom, Job::kPhantom2, Job::kPhantom3, Job::kPhantom4}},
+    {"luminous",
+     {Job::kLuminous, Job::kLuminous2, Job::kLuminous3, Job::kLuminous4}},
+    {"shade", {Job::kHidden1, Job::kHidden2, Job::kHidden3, Job::kHidden4}},
+    {"demonslayer",
+     {Job::kDSlayer, Job::kDSlayer2, Job::kDSlayer3, Job::kDSlayer4}},
+    {"demonavenger",
+     {Job::kDAvenger, Job::kDAvenger2, Job::kDAvenger3, Job::kDAvenger4}},
+    {"battlemage", {Job::kBMage, Job::kBMage2, Job::kBMage3, Job::kBMage4}},
+    {"wildhunter",
+     {Job::kWildHunter, Job::kWildHunter2, Job::kWildHunter3,
+      Job::kWildHunter4}},
+    {"mechanic",
+     {Job::kMechanic, Job::kMechanic2, Job::kMechanic3, Job::kMechanic4}},
+    {"xenon",
+     {Job::kResHybrid, Job::kResHybrid2, Job::kResHybrid3, Job::kResHybrid4}},
+    {"mihile",
+     {Job::kMichael1, Job::kMichael2, Job::kMichael3, Job::kMichael4}},
+    {"kaiser", {Job::kKaiser1, Job::kKaiser2, Job::kKaiser3, Job::kKaiser4}},
+    {"angelicbuster",
+     {Job::kABurster1, Job::kABurster2, Job::kABurster3, Job::kABurster4}},
+    {"zero", {Job::kZero1, Job::kZero2, Job::kZero3, Job::kZero4}},
+    {"hayato", {Job::kHayato, Job::kHayato2, Job::kHayato3, Job::kHayato4}},
+    {"kanna", {Job::kKanna, Job::kKanna2, Job::kKanna3, Job::kKanna4}},
+    {"beasttamer",
+     {Job::kBeastTamer, Job::kBeastTamer2, Job::kBeastTamer3,
+      Job::kBeastTamer4}},
+});
+
+std::string NormalizeJobName(const std::span<const std::string_view> words) {
+  std::string name;
+  for (const std::string_view word : words) {
+    for (const char c : word) {
+      if (util::IsAlnumAscii(c)) {
+        name.push_back(util::ToLowerAscii(c));
+      }
+    }
+  }
+  return name;
+}
+
+std::optional<int16_t> FindJobByName(const std::string_view name) {
+  for (const auto& [entry_name, job] : kJobNames) {
+    if (entry_name == name) {
+      return static_cast<int16_t>(job);
+    }
+  }
+  for (const auto& [class_name, advancements] : kJobClasses) {
+    if (!name.starts_with(class_name)) {
+      continue;
+    }
+    const std::string_view rest = name.substr(class_name.size());
+    if (rest.empty()) {
+      return static_cast<int16_t>(advancements.back());
+    }
+    const std::optional<size_t> advancement = ParseNumber<size_t>(rest);
+    if (advancement && *advancement >= 1 &&
+        *advancement <= advancements.size()) {
+      return static_cast<int16_t>(advancements[*advancement - 1]);
+    }
+  }
+  return std::nullopt;
+}
+
+}  // namespace
+
+LONEMS_COMMAND("job", kAdmin, "<job id | class name>",
+               "Changes your job. A class name alone is its fourth job.") {
+  const std::span<const std::string_view> args = context.args();
+  std::optional<int16_t> job =
+      args.size() == 1 ? ParseNumber<int16_t>(args[0]) : std::nullopt;
+  if (!job && !args.empty()) {
+    job = FindJobByName(NormalizeJobName(args));
+  }
+  if (!job) {
+    context.Reply(
+        "Usage: {}job <job id | class name> (hero, night lord, aran 2, ...)",
+        kCommandPrefix);
+    return;
+  }
+  if (!context.user().SetJob(*job)) {
+    context.Reply("Job {} is your job already or String.wz does not name it.",
+                  *job);
     return;
   }
   context.Reply("Job set to {}.", *job);
+}
+
+LONEMS_COMMAND("leveluntil", kAdmin, "<level>",
+               "Levels up one level at a time, as EXP would, to a level.") {
+  const std::optional<uint8_t> target =
+      context.args().size() == 1 ? ParseNumber<uint8_t>(context.args()[0])
+                                 : std::nullopt;
+  user::User& user = context.user();
+  const uint8_t start = user.character_data().character_stat().level;
+  if (!target || *target <= start || *target > game::character::kMaxLevel) {
+    context.Reply("Usage: {}leveluntil <{}-{}>", kCommandPrefix, start + 1,
+                  game::character::kMaxLevel);
+    return;
+  }
+  while (user.character_data().character_stat().level < *target) {
+    const game::character::CharacterStat& stat =
+        user.character_data().character_stat();
+    const int64_t missing =
+        game::character::GetNextLevelExp(stat.level) - stat.exp;
+    if (missing <= 0 || !user.IncExp(missing, false)) {
+      break;
+    }
+  }
+  context.Reply("Levelled from {} to {}.", start,
+                user.character_data().character_stat().level);
 }
 
 LONEMS_COMMAND("exp", kAdmin, "<amount>", "Gains EXP, levelling up.") {

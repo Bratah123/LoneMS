@@ -11,6 +11,11 @@ namespace lonems::util {
   return c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c;
 }
 
+[[nodiscard]] constexpr bool IsAlnumAscii(const char c) {
+  return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') ||
+         (c >= 'A' && c <= 'Z');
+}
+
 [[nodiscard]] constexpr bool EqualsIgnoreCase(const char left,
                                               const char right) {
   return ToLowerAscii(left) == ToLowerAscii(right);
