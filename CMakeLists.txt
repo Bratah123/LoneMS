@@ -123,7 +123,6 @@ add_library(lonems_core OBJECT
     src/game/inventory/inventory.cc
     src/game/inventory/inventory_change.cc
     src/game/inventory/item_sn_allocator.cc
-    src/game/character/job.cc
     src/game/character/level.cc
     src/game/character/new_character.cc
     src/game/chat/chat.cc
@@ -169,6 +168,7 @@ add_library(lonems_core OBJECT
     src/game/quest/quest_progress.cc
     src/game/shop/shop.cc
     src/game/reward/reward.cc
+    src/game/job/job.cc
     src/game/job/job_event.cc
     src/game/skill/explorer/beginner.cc
     src/game/skill/explorer/dark_knight.cc

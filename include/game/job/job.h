@@ -1,9 +1,9 @@
-#ifndef LONEMS_GAME_CHARACTER_JOB_H_
-#define LONEMS_GAME_CHARACTER_JOB_H_
+#ifndef LONEMS_GAME_JOB_JOB_H_
+#define LONEMS_GAME_JOB_JOB_H_
 
 #include <cstdint>
 
-namespace lonems::game::character {
+namespace lonems::game::job {
 
 enum class Job : int16_t {
   kNovice = 0,
@@ -270,6 +270,6 @@ enum class Race : int32_t {
 [[nodiscard]] bool IsSkillNeedMasterLevel(int32_t skill_id);
 [[nodiscard]] bool IsMakingSkillRecipe(int32_t skill_id);
 
-}  // namespace lonems::game::character
+}  // namespace lonems::game::job
 
-#endif  // LONEMS_GAME_CHARACTER_JOB_H_
+#endif  // LONEMS_GAME_JOB_JOB_H_

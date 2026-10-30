@@ -8,7 +8,7 @@
 #include <string_view>
 
 #include "game/character/character_stat.h"
-#include "game/character/job.h"
+#include "game/job/job.h"
 #include "game/stat/stat_bonus.h"
 #include "net/packet.h"
 
@@ -58,8 +58,8 @@ bool IsCharacterCardCandidate(const int32_t level, const int32_t job) {
   if (stat::GetCharacterCardRank(level, job) <= 0) {
     return false;
   }
-  const int32_t job_level = GetJobLevelDetail(job);
-  const int32_t needed = IsEvanJob(job) || IsDualJob(job)
+  const int32_t job_level = job::GetJobLevelDetail(job);
+  const int32_t needed = job::IsEvanJob(job) || job::IsDualJob(job)
                              ? kMinLateCandidateJobLevel
                              : kMinCandidateJobLevel;
   return job_level >= needed;

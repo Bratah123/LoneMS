@@ -8,7 +8,7 @@
 #include <initializer_list>
 #include <optional>
 
-#include "game/character/job.h"
+#include "game/job/job.h"
 #include "game/combat/calc_damage.h"
 #include "game/combat/damage_branch.h"
 #include "game/inventory/inventory.h"
@@ -25,8 +25,8 @@
 
 namespace lonems::game::combat {
 
-using character::Job;
-using character::JobId;
+using job::Job;
+using job::JobId;
 using mob::MobStatFlag;
 using skill::SkillId;
 using skill::SkillIdValue;
@@ -260,24 +260,24 @@ static_assert(std::ranges::is_sorted(kStormArrowSkills, {}, SkillIdValue));
 }
 
 [[nodiscard]] inline bool IsKannaJob(const int32_t job) {
-  return character::IsJobBranch(job, Job::kKanna) ||
+  return job::IsJobBranch(job, Job::kKanna) ||
          job == JobId(Job::kKannaJr);
 }
 
 [[nodiscard]] inline bool IsPhantomJob(const int32_t job) {
-  return character::IsJobBranch(job, Job::kPhantom) ||
+  return job::IsJobBranch(job, Job::kPhantom) ||
          job == JobId(Job::kPhantomJr);
 }
 
 // get_job_level_detail 0x63DD40
 [[nodiscard]] inline int32_t GetJobLevelDetail(const int32_t job) {
-  if (character::IsBeginnerJob(job) || job % 100 == 0 ||
+  if (job::IsBeginnerJob(job) || job % 100 == 0 ||
       job == JobId(Job::kCannonShooter) || job == JobId(Job::kDAvenger) ||
       job == JobId(Job::kJett)) {
     return 1;
   }
   const int32_t detail = (job % 10) + 2;
-  if (character::IsDualJob(job)) {
+  if (job::IsDualJob(job)) {
     if (detail < 2) {
       return 0;
     }
@@ -286,7 +286,7 @@ static_assert(std::ranges::is_sorted(kStormArrowSkills, {}, SkillIdValue));
     }
   }
   if (detail >= 2 &&
-      (detail <= 4 || (detail <= 10 && character::IsEvanJob(job)))) {
+      (detail <= 4 || (detail <= 10 && job::IsEvanJob(job)))) {
     return detail;
   }
   return 0;
@@ -295,9 +295,9 @@ static_assert(std::ranges::is_sorted(kStormArrowSkills, {}, SkillIdValue));
 // sub_D03630, the job level GetFixedDamage rates a skill root by
 [[nodiscard]] inline int32_t GetFixedDamageJobLevel(const int32_t root) {
   int32_t detail = GetJobLevelDetail(root);
-  if (character::IsJobLine(root, Job::kDual1)) {
+  if (job::IsJobLine(root, Job::kDual1)) {
     detail = detail < 6 ? 3 : (root / 10) - 39;
-  } else if (character::IsJobBranch(root, Job::kEvan) ||
+  } else if (job::IsJobBranch(root, Job::kEvan) ||
              root == JobId(Job::kEvanJr)) {
     if (detail >= 9) {
       detail = 4;
@@ -316,10 +316,10 @@ static_assert(std::ranges::is_sorted(kStormArrowSkills, {}, SkillIdValue));
 
 // get_job_category 0x5807A0
 [[nodiscard]] inline int32_t GetJobCategory(const int32_t job) {
-  if (character::IsJobBranch(job, Job::kLuminous)) {
+  if (job::IsJobBranch(job, Job::kLuminous)) {
     return kLuminousJobCategory;
   }
-  if (character::IsJobBranch(job, Job::kResHybrid)) {
+  if (job::IsJobBranch(job, Job::kResHybrid)) {
     return kResHybridJobCategory;
   }
   return job % kJobCategoryModulo / kJobsPerBranch;
@@ -445,45 +445,45 @@ static_assert(std::ranges::is_sorted(kStormArrowSkills, {}, SkillIdValue));
     const int32_t kasen = GetMasteryFromSkill(user, SkillId::kKanna4Kasen, mad);
     return kasen != 0 ? kasen : mana_font;
   }
-  if (character::IsJobLine(job, Job::kEvan) ||
-      character::IsJobLine(job, Job::kEvan2)) {
+  if (job::IsJobLine(job, Job::kEvan) ||
+      job::IsJobLine(job, Job::kEvan2)) {
     return GetAddedMagicMastery(user, SkillId::kEvan4SpellMastery,
                                 SkillId::kEvan9MagicMastery, mad);
   }
-  if (character::IsJobLine(job, Job::kLuminous) ||
-      character::IsJobLine(job, Job::kLuminous2)) {
+  if (job::IsJobLine(job, Job::kLuminous) ||
+      job::IsJobLine(job, Job::kLuminous2)) {
     return GetAddedMagicMastery(user, SkillId::kLuminous2SpellMastery,
                                 SkillId::kLuminous4MagicMastery, mad);
   }
-  if (character::IsJobLine(job, Job::kBMage) ||
-      character::IsJobLine(job, Job::kBMage2)) {
+  if (job::IsJobLine(job, Job::kBMage) ||
+      job::IsJobLine(job, Job::kBMage2)) {
     return GetAddedMagicMastery(user, SkillId::kBMage2StaffMastery,
                                 SkillId::kBMage4StaffExpert, mad);
   }
-  if (character::IsJobLine(job, Job::kFlameWizard) ||
-      character::IsJobLine(job, Job::kFlameWizard2)) {
+  if (job::IsJobLine(job, Job::kFlameWizard) ||
+      job::IsJobLine(job, Job::kFlameWizard2)) {
     return GetAddedMagicMastery(user, SkillId::kFlameWizard2SpellControl,
                                 SkillId::kFlameWizard4PureMagic, mad);
   }
-  if (character::IsJobLine(job, Job::kWizardFirePoison)) {
+  if (job::IsJobLine(job, Job::kWizardFirePoison)) {
     const int32_t base =
         GetMasteryFromSkill(user, SkillId::kWizardFirePoisonSpellMastery, mad);
     const int32_t ifrit =
         GetMasteryFromSkill(user, SkillId::kArchmageFirePoisonIfrit);
     return ifrit <= 0 ? base : ifrit;
   }
-  if (character::IsJobLine(job, Job::kWizardThunderCold)) {
+  if (job::IsJobLine(job, Job::kWizardThunderCold)) {
     const int32_t base =
         GetMasteryFromSkill(user, SkillId::kWizardThunderColdSpellMastery, mad);
     const int32_t elquines =
         GetMasteryFromSkill(user, SkillId::kArchmageThunderColdElquines);
     return elquines <= 0 ? base : elquines;
   }
-  if (character::IsJobLine(job, Job::kCleric)) {
+  if (job::IsJobLine(job, Job::kCleric)) {
     return GetUpgradedMastery(user, SkillId::kClericSpellMastery,
                               SkillId::kPriestHolyFocus, mad);
   }
-  if (character::IsBeastTamerJob(job)) {
+  if (job::IsBeastTamerJob(job)) {
     return GetMasteryFromSkill(user, SkillId::kBeastTamerJrBeastScepterMastery,
                                mad);
   }
@@ -501,7 +501,7 @@ static_assert(std::ranges::is_sorted(kStormArrowSkills, {}, SkillIdValue));
       data = LearnedData(liberated);
     }
   }
-  if (character::IsJobLine(user.job, Job::kEvan2) &&
+  if (job::IsJobLine(user.job, Job::kEvan2) &&
       user.job - JobId(Job::kEvan2) >= kEvanAmplificationJobOffset) {
     const LearnedSkill amplification =
         Learned(user, SkillId::kEvan7MagicAmplification);

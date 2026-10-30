@@ -21,7 +21,7 @@
 #include "db/connection.h"
 #include "db/guild_repository.h"
 #include "game/character/character_data.h"
-#include "game/character/job.h"
+#include "game/job/job.h"
 #include "game/character/new_character.h"
 #include "net/client_socket.h"
 #include "net/packet.h"
@@ -799,7 +799,7 @@ db::Result<CreatedCharacter> CreateNewCharacter(
   db::CharacterRows rows = character.ToRows(1);
   rows.key_mapped = user::KeyMappedData::Default(
                         user::ToKeySettingType(plan.key_setting_type))
-                        .ToRecords(game::character::IsBeastTamerJob(plan.job));
+                        .ToRecords(game::job::IsBeastTamerJob(plan.job));
   auto character_id = db::CreateCharacter(connection, std::move(rows));
   if (!character_id) {
     if (character_id.error().IsDuplicateKey()) {

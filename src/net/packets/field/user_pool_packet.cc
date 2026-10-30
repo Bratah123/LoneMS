@@ -8,7 +8,7 @@
 
 #include "game/character/avatar_data.h"
 #include "game/character/character_data.h"
-#include "game/character/job.h"
+#include "game/job/job.h"
 #include "game/guild/guild_mark.h"
 #include "game/item/item.h"
 #include "game/skill/explorer/dark_knight.h"
@@ -256,7 +256,7 @@ OutPacket UserEnterField(const ::lonems::user::User& user) {
   packet.Encode4(static_cast<uint32_t>(remote.total_chuc));
   const game::character::AvatarData avatar = character.MakeAvatarData();
   avatar.avatar_look.Encode(packet);
-  if (game::character::IsZeroJob(stat.job) && avatar.zero_sub_avatar_look) {
+  if (game::job::IsZeroJob(stat.job) && avatar.zero_sub_avatar_look) {
     avatar.zero_sub_avatar_look->Encode(packet);
   }
   packet.Encode4(remote.driver_id);
@@ -296,7 +296,7 @@ OutPacket UserEnterField(const ::lonems::user::User& user) {
   EncodeEffects(packet, remote.effects,
                 game::skill::IsReincarnation(user.temporary_stats()));
   packet.Encode4(static_cast<uint32_t>(remote.evan_dragon_glide_riding));
-  if (game::character::IsKaiserJob(stat.job)) {
+  if (game::job::IsKaiserJob(stat.job)) {
     EncodeKaiser(packet, remote);
   }
   packet.Encode1(remote.meister_effect_on ? 1 : 0);
@@ -428,7 +428,7 @@ OutPacket UserAvatarModified(const ::lonems::user::User& user) {
   const user::RemoteUserState& remote = user.remote_state();
   const game::character::AvatarData avatar = character.MakeAvatarData();
   const bool has_sub_look =
-      game::character::IsZeroJob(character.character_stat().job) &&
+      game::job::IsZeroJob(character.character_stat().job) &&
       avatar.zero_sub_avatar_look.has_value();
   OutPacket packet(opcode::Server::kUserAvatarModified);
   packet.Encode4(user.character_id());

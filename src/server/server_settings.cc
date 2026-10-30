@@ -19,7 +19,7 @@
 #include <utility>
 #include <vector>
 
-#include "game/character/job.h"
+#include "game/job/job.h"
 #include "server/server_config.h"
 #include "util/ascii.h"
 #include "util/log.h"
@@ -47,7 +47,7 @@ constexpr std::array<std::string_view, 6> kFileKeys = {
     "public_address", "worlds", "channels_per_world",
     "rates",          "ports",  "races"};
 
-using game::character::Race;
+using game::job::Race;
 
 using RaceKey = std::pair<std::string_view, Race>;
 

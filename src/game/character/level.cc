@@ -9,7 +9,7 @@
 #include <utility>
 
 #include "game/character/character_stat.h"
-#include "game/character/job.h"
+#include "game/job/job.h"
 #include "game/constants/combat_constants.h"
 #include "game/constants/level_constants.h"
 
@@ -101,16 +101,16 @@ static_assert(kNextLevelExp[249] == 650'378'595'225);
 static_assert(kNextLevelExp[kMaxLevel] == 0);
 
 // is_no_mana_job 0xD01200 job lines (job / 100)
-constexpr std::array<Job, 3> kNoManaBranches = {Job::kDSlayer, Job::kABurster1,
-                                                Job::kKanna};
+constexpr std::array<job::Job, 3> kNoManaBranches = {job::Job::kDSlayer, job::Job::kABurster1,
+                                                job::Job::kKanna};
 // is_no_mana_job 0xD01200 single jobs
-constexpr std::array<Job, 8> kNoManaJobs = {
-    Job::kDSlayerJr, Job::kABursterJr, Job::kZeroJr, Job::kZero1,
-    Job::kZero2,     Job::kZero3,      Job::kZero4,  Job::kKannaJr};
+constexpr std::array<job::Job, 8> kNoManaJobs = {
+    job::Job::kDSlayerJr, job::Job::kABursterJr, job::Job::kZeroJr, job::Job::kZero1,
+    job::Job::kZero2,     job::Job::kZero3,      job::Job::kZero4,  job::Job::kKannaJr};
 
 // CanIncMHPorMMP 0x12C9870: the demon avenger jobs skip the level rule
-constexpr std::array<Job, 4> kAlwaysIncMhpJobs = {
-    Job::kDAvenger, Job::kDAvenger2, Job::kDAvenger3, Job::kDAvenger4};
+constexpr std::array<job::Job, 4> kAlwaysIncMhpJobs = {
+    job::Job::kDAvenger, job::Job::kDAvenger2, job::Job::kDAvenger3, job::Job::kDAvenger4};
 // CanIncMHPorMMP 0x12C9870 level
 constexpr int32_t kIncMhpMinLevel = 20;
 
@@ -126,54 +126,54 @@ enum class JobCategory : int8_t {
   kPirate = 5,
 };
 
-bool IsBranchOrJob(const int32_t job, const Job branch, const Job junior) {
-  return IsJobBranch(job, branch) || job == JobId(junior);
+bool IsBranchOrJob(const int32_t job, const job::Job branch, const job::Job junior) {
+  return job::IsJobBranch(job, branch) || job == job::JobId(junior);
 }
 
 constants::LevelUpHpMp GetLevelUpHpMp(const int32_t job) {
-  if (IsJobLine(job, Job::kCannonShooter2) ||
-      job == JobId(Job::kCannonShooter) || IsBeastTamerJob(job)) {
+  if (job::IsJobLine(job, job::Job::kCannonShooter2) ||
+      job == job::JobId(job::Job::kCannonShooter) || job::IsBeastTamerJob(job)) {
     return constants::kCannonGain;
   }
-  if (IsJobLine(job, Job::kJett2) || job == JobId(Job::kJett)) {
+  if (job::IsJobLine(job, job::Job::kJett2) || job == job::JobId(job::Job::kJett)) {
     return constants::kJettGain;
   }
-  if (IsBranchOrJob(job, Job::kLuminous, Job::kLuminousJr)) {
+  if (IsBranchOrJob(job, job::Job::kLuminous, job::Job::kLuminousJr)) {
     return constants::kLuminousGain;
   }
-  if (IsBranchOrJob(job, Job::kAran, Job::kLegend)) {
+  if (IsBranchOrJob(job, job::Job::kAran, job::Job::kLegend)) {
     return constants::kAranGain;
   }
-  if (IsEvanJob(job)) {
+  if (job::IsEvanJob(job)) {
     return constants::kEvanGain;
   }
-  if (IsMercedesJob(job) ||
-      IsBranchOrJob(job, Job::kPhantom, Job::kPhantomJr) ||
-      IsJobBranch(job, Job::kWildHunter) || IsXenonJob(job)) {
+  if (job::IsMercedesJob(job) ||
+      IsBranchOrJob(job, job::Job::kPhantom, job::Job::kPhantomJr) ||
+      job::IsJobBranch(job, job::Job::kWildHunter) || job::IsXenonJob(job)) {
     return constants::kArcherThiefGain;
   }
-  if (IsJobBranch(job, Job::kBMage)) {
+  if (job::IsJobBranch(job, job::Job::kBMage)) {
     return constants::kBattleMageGain;
   }
-  if (IsJobBranch(job, Job::kMechanic)) {
+  if (job::IsJobBranch(job, job::Job::kMechanic)) {
     return constants::kPirateGain;
   }
-  if (std::ranges::contains(kAlwaysIncMhpJobs, job, JobId)) {
+  if (std::ranges::contains(kAlwaysIncMhpJobs, job, job::JobId)) {
     return constants::kDemonAvengerGain;
   }
-  if (IsDemonJob(job)) {
+  if (job::IsDemonJob(job)) {
     return constants::kDemonSlayerGain;
   }
-  if (IsBranchOrJob(job, Job::kABurster1, Job::kABursterJr)) {
+  if (IsBranchOrJob(job, job::Job::kABurster1, job::Job::kABursterJr)) {
     return constants::kAngelicBusterGain;
   }
-  if (IsZeroJob(job)) {
+  if (job::IsZeroJob(job)) {
     return constants::kZeroGain;
   }
-  if (IsBranchOrJob(job, Job::kHayato, Job::kHayatoJr)) {
+  if (IsBranchOrJob(job, job::Job::kHayato, job::Job::kHayatoJr)) {
     return constants::kHayatoGain;
   }
-  if (IsBranchOrJob(job, Job::kKanna, Job::kKannaJr)) {
+  if (IsBranchOrJob(job, job::Job::kKanna, job::Job::kKannaJr)) {
     return constants::kKannaGain;
   }
   switch (static_cast<JobCategory>(job % kRaceModulo / kBranchDivisor)) {
@@ -196,25 +196,25 @@ using constants::kSingleSpBook;
 constexpr int32_t kFirstSpBook = 1;
 
 struct BeginnerMainStatJob {
-  Job job = Job::kNovice;
+  job::Job job = job::Job::kNovice;
   constants::BeginnerMainStats stats;
 };
 
 constexpr std::array<BeginnerMainStatJob, 9> kBeginnerMainStatJobs = {{
-    {.job = Job::kMercedesJr, .stats = constants::kDexMainStat},
-    {.job = Job::kPhantomJr, .stats = constants::kLukMainStat},
-    {.job = Job::kLuminousJr, .stats = constants::kIntMainStat},
-    {.job = Job::kHiddenJr, .stats = constants::kStrMainStat},
-    {.job = Job::kDSlayerJr, .stats = constants::kStrMainStat},
-    {.job = Job::kResHybridJr, .stats = constants::kXenonMainStats},
-    {.job = Job::kHayatoJr, .stats = constants::kStrMainStat},
-    {.job = Job::kKannaJr, .stats = constants::kIntMainStat},
-    {.job = Job::kABursterJr, .stats = constants::kDexMainStat},
+    {.job = job::Job::kMercedesJr, .stats = constants::kDexMainStat},
+    {.job = job::Job::kPhantomJr, .stats = constants::kLukMainStat},
+    {.job = job::Job::kLuminousJr, .stats = constants::kIntMainStat},
+    {.job = job::Job::kHiddenJr, .stats = constants::kStrMainStat},
+    {.job = job::Job::kDSlayerJr, .stats = constants::kStrMainStat},
+    {.job = job::Job::kResHybridJr, .stats = constants::kXenonMainStats},
+    {.job = job::Job::kHayatoJr, .stats = constants::kStrMainStat},
+    {.job = job::Job::kKannaJr, .stats = constants::kIntMainStat},
+    {.job = job::Job::kABursterJr, .stats = constants::kDexMainStat},
 }};
 
 // The job level detail a job advancement reaches, 0 for a beginner
 int32_t GetAdvancementStage(const int32_t job) {
-  return IsBeginnerJob(job) ? 0 : GetJobLevelDetail(job);
+  return job::IsBeginnerJob(job) ? 0 : job::GetJobLevelDetail(job);
 }
 
 // The band level falls in, the last one past every band
@@ -276,21 +276,21 @@ int64_t GetExpToLevel(const int32_t level, const int64_t exp,
 bool IsNoManaJob(const int32_t job) {
   return std::ranges::any_of(
              kNoManaBranches,
-             [job](const Job branch) { return IsJobBranch(job, branch); }) ||
-         std::ranges::contains(kNoManaJobs, job, JobId);
+             [job](const job::Job branch) { return job::IsJobBranch(job, branch); }) ||
+         std::ranges::contains(kNoManaJobs, job, job::JobId);
 }
 
 bool CanIncMhpOrMmp(const int32_t job, const int32_t level) {
-  return std::ranges::contains(kAlwaysIncMhpJobs, job, JobId) ||
+  return std::ranges::contains(kAlwaysIncMhpJobs, job, job::JobId) ||
          level >= kIncMhpMinLevel;
 }
 
 BeginnerApRule GetBeginnerApRule(const int32_t job, const int32_t level) {
-  if (!IsBeginnerJob(job) || IsBeastTamerJob(job) || level > kAutoApMaxLevel) {
+  if (!job::IsBeginnerJob(job) || job::IsBeastTamerJob(job) || level > kAutoApMaxLevel) {
     return BeginnerApRule::kNone;
   }
   // sub_D217D0 0xD217D0 assigns for job % 1000 == 0 and Evan's beginner
-  if (job % kRaceModulo == 0 || job == JobId(Job::kEvanJr)) {
+  if (job % kRaceModulo == 0 || job == job::JobId(job::Job::kEvanJr)) {
     return BeginnerApRule::kStrThenDex;
   }
   return BeginnerApRule::kLowestMainStat;
@@ -299,7 +299,7 @@ BeginnerApRule GetBeginnerApRule(const int32_t job, const int32_t level) {
 uint64_t GetBeginnerMainStats(const int32_t job) {
   const auto* const found = std::ranges::find(
       kBeginnerMainStatJobs, job,
-      [](const BeginnerMainStatJob& entry) { return JobId(entry.job); });
+      [](const BeginnerMainStatJob& entry) { return job::JobId(entry.job); });
   if (found == kBeginnerMainStatJobs.end()) {
     return 0;
   }
@@ -318,27 +318,27 @@ LevelUpGain GetLevelUpGain(const int32_t job) {
 }
 
 uint8_t GetSpBook(const int32_t job) {
-  if (!IsExtendSpJob(job)) {
+  if (!job::IsExtendSpJob(job)) {
     return kSingleSpBook;
   }
-  return static_cast<uint8_t>(std::max(GetJobLevel(job), kFirstSpBook));
+  return static_cast<uint8_t>(std::max(job::GetJobLevel(job), kFirstSpBook));
 }
 
 const constants::SpSchedule& GetSpSchedule(const int32_t job,
                                            const int32_t sub_job) {
-  if (IsEvanJob(job)) {
+  if (job::IsEvanJob(job)) {
     return constants::kEvanSpSchedule;
   }
-  if (IsDualJob(job) || IsDualJobBorn(job, sub_job)) {
+  if (job::IsDualJob(job) || job::IsDualJobBorn(job, sub_job)) {
     return constants::kDualBladeSpSchedule;
   }
-  if (IsZeroJob(job)) {
+  if (job::IsZeroJob(job)) {
     return constants::kZeroSpSchedule;
   }
-  if (IsBeastTamerJob(job)) {
+  if (job::IsBeastTamerJob(job)) {
     return constants::kBeastTamerSpSchedule;
   }
-  if (!IsExtendSpJob(job)) {
+  if (!job::IsExtendSpJob(job)) {
     return constants::kSingleSpSchedule;
   }
   return constants::kStandardSpSchedule;
@@ -346,7 +346,7 @@ const constants::SpSchedule& GetSpSchedule(const int32_t job,
 
 LevelUpSp GetLevelUpSp(const int32_t job, const int32_t sub_job,
                        const int32_t level) {
-  if (IsBeginnerJob(job)) {
+  if (job::IsBeginnerJob(job)) {
     return {};
   }
   const constants::SpBand& band =
@@ -413,7 +413,7 @@ JobAdvanceGrants GetJobAdvanceGrants(const int32_t old_job,
       AddGrant(result, stage.book, stage.sp, stage.ap);
     }
   }
-  if (!IsBeginnerJob(old_job)) {
+  if (!job::IsBeginnerJob(old_job)) {
     return result;
   }
   int32_t below = schedule.first_level;

@@ -4,7 +4,7 @@
 #include <span>
 #include <string>
 
-#include "game/character/job.h"
+#include "game/job/job.h"
 #include "net/packet.h"
 #include "util/time.h"
 
@@ -101,7 +101,7 @@ void CharacterStat::Encode(net::OutPacket& packet,
   packet.Encode4(static_cast<uint32_t>(mp));
   packet.Encode4(static_cast<uint32_t>(max_mp));
   packet.Encode2(static_cast<uint16_t>(ap));
-  if (IsExtendSpJob(job)) {
+  if (job::IsExtendSpJob(job)) {
     extend_sp.Encode(packet);
   } else {
     packet.Encode2(static_cast<uint16_t>(sp));
@@ -114,7 +114,7 @@ void CharacterStat::Encode(net::OutPacket& packet,
   packet.Encode1(portal);
   packet.Encode4(static_cast<uint32_t>(unknown_258));
   packet.Encode2(static_cast<uint16_t>(sub_job));
-  if (HasDefFaceAcc(job)) {
+  if (job::HasDefFaceAcc(job)) {
     packet.Encode4(static_cast<uint32_t>(def_face_acc));
   }
   packet.Encode1(fatigue);
@@ -167,7 +167,7 @@ void CharacterStat::Decode(net::InPacket& packet, CharacterCard& card) {
   mp = static_cast<int32_t>(packet.Decode4());
   max_mp = static_cast<int32_t>(packet.Decode4());
   ap = static_cast<int16_t>(packet.Decode2());
-  if (IsExtendSpJob(job)) {
+  if (job::IsExtendSpJob(job)) {
     sp = 0;
     extend_sp.Decode(packet);
   } else {
@@ -183,7 +183,7 @@ void CharacterStat::Decode(net::InPacket& packet, CharacterCard& card) {
   unknown_258 = static_cast<int32_t>(packet.Decode4());
   sub_job = static_cast<int16_t>(packet.Decode2());
   def_face_acc =
-      HasDefFaceAcc(job) ? static_cast<int32_t>(packet.Decode4()) : 0;
+      job::HasDefFaceAcc(job) ? static_cast<int32_t>(packet.Decode4()) : 0;
   fatigue = packet.Decode1();
   last_fatigue_update_time = static_cast<int32_t>(packet.Decode4());
   charisma_exp = static_cast<int32_t>(packet.Decode4());
@@ -261,7 +261,7 @@ void CharacterStat::EncodeChangeStat(net::OutPacket& packet,
     packet.Encode2(static_cast<uint16_t>(ap));
   }
   if ((flags & cs::kSp) != 0) {
-    if (IsExtendSpJob(job)) {
+    if (job::IsExtendSpJob(job)) {
       extend_sp.Encode(packet);
     } else {
       packet.Encode2(static_cast<uint16_t>(sp));

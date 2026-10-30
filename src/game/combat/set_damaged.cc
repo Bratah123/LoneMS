@@ -10,7 +10,7 @@
 #include <span>
 #include <string_view>
 
-#include "game/character/job.h"
+#include "game/job/job.h"
 #include "game/combat/calc_damage.h"
 #include "game/combat/calc_damage_mob.h"
 #include "game/combat/calc_damage_pvm.h"
@@ -30,9 +30,9 @@
 namespace lonems::game::combat {
 namespace {
 
-using character::IsJobBranch;
-using character::Job;
-using character::JobId;
+using job::IsJobBranch;
+using job::Job;
+using job::JobId;
 using skill::SkillId;
 using skill::SkillIdValue;
 using stat::CharacterTemporaryStat;
@@ -596,7 +596,7 @@ int32_t GetAddEvasionBySkill(const SetDamagedUser& user, int32_t& skill_id,
         evasion = prop;
       }
     }
-  } else if (character::IsXenonJob(job)) {
+  } else if (job::IsXenonJob(job)) {
     int32_t value = 0;
     if (Value(temporary, CharacterTemporaryStat::kStackBuff) <= 0 ||
         temporary->GetExtra(CharacterTemporaryStat::kStackBuff, 0) <= 0) {
@@ -620,7 +620,7 @@ int32_t GetAddEvasionBySkill(const SetDamagedUser& user, int32_t& skill_id,
     if (!limited) {
       evasion = guard.data().prop();
     }
-  } else if (character::IsMercedesJob(job)) {
+  } else if (job::IsMercedesJob(job)) {
     int32_t prop = 0;
     const LearnedSkill roar = Skill(user, SkillId::kMercedes3IgnisRoar);
     if (roar.learned()) {

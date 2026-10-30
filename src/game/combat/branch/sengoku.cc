@@ -1,6 +1,6 @@
 #include <cstdint>
 
-#include "game/character/job.h"
+#include "game/job/job.h"
 #include "game/combat/calc_damage.h"
 #include "game/combat/damage_branch.h"
 #include "game/item/body_part.h"
@@ -9,8 +9,8 @@
 
 namespace lonems::game::combat {
 
-using character::Job;
-using character::JobId;
+using job::Job;
+using job::JobId;
 using skill::SkillId;
 using stat::CharacterTemporaryStat;
 
@@ -30,7 +30,7 @@ LONEMS_DAMAGE_BRANCH_SKILL(DamageBranchStep::kPAfterDarkness, 0xD31121,
 // sub_D2ADA0, Shimada Heart scaling the line by the total PDD
 LONEMS_DAMAGE_BRANCH_ANY(DamageBranchStep::kPBeforeCritical, 0xD328FB) {
   const int32_t job = context.user.job;
-  if (!character::IsJobBranch(job, Job::kHayato) &&
+  if (!job::IsJobBranch(job, Job::kHayato) &&
       job != JobId(Job::kHayatoJr)) {
     return;
   }
@@ -49,7 +49,7 @@ LONEMS_DAMAGE_BRANCH_ANY(DamageBranchStep::kPDamageRate, 0xD33688) {
   const int32_t job = context.user.job;
   if (context.attack.weapon_type !=
           static_cast<int32_t>(item::WeaponType::kFan) ||
-      (!character::IsJobBranch(job, Job::kKanna) &&
+      (!job::IsJobBranch(job, Job::kKanna) &&
        job != JobId(Job::kKannaJr))) {
     return;
   }

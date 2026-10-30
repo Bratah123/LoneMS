@@ -7,7 +7,7 @@
 #include <string_view>
 #include <vector>
 
-#include "game/character/job.h"
+#include "game/job/job.h"
 #include "user/user.h"
 #include "util/log.h"
 
@@ -53,11 +53,11 @@ std::string_view JobEventName(const JobEvent event) {
 bool JobScope::Matches(const int32_t job) const {
   switch (kind_) {
     case Kind::kRace:
-      return character::IsJobRace(job, static_cast<character::JobRace>(job_));
+      return job::IsJobRace(job, static_cast<job::JobRace>(job_));
     case Kind::kBranch:
-      return character::IsJobBranch(job, static_cast<character::Job>(job_));
+      return job::IsJobBranch(job, static_cast<job::Job>(job_));
     case Kind::kLine:
-      return character::IsJobLine(job, static_cast<character::Job>(job_));
+      return job::IsJobLine(job, static_cast<job::Job>(job_));
     case Kind::kExact:
       return job == job_;
     case Kind::kPredicate:

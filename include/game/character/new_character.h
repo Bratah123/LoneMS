@@ -12,7 +12,7 @@
 
 #include "game/character/character_data.h"
 #include "game/character/character_stat.h"
-#include "game/character/job.h"
+#include "game/job/job.h"
 #include "game/item/body_part.h"
 #include "net/packet.h"
 
@@ -76,7 +76,7 @@ struct NewCharacterPlan {
 [[nodiscard]] bool IsValidCharacterName(std::string_view name);
 
 // get_beginner_job_from_race 0x9CD260, nullopt for an unknown race
-[[nodiscard]] std::optional<Job> GetBeginnerJobFromRace(int32_t race);
+[[nodiscard]] std::optional<job::Job> GetBeginnerJobFromRace(int32_t race);
 // get_weapon_type 0x581EA0, kNone when the item is not a weapon
 [[nodiscard]] item::WeaponType GetWeaponType(int32_t item_id);
 // get_gender_from_id 0x581F00

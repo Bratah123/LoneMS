@@ -13,7 +13,7 @@
 #include "db/character_repository.h"
 #include "game/character/character_data.h"
 #include "game/character/character_records.h"
-#include "game/character/job.h"
+#include "game/job/job.h"
 #include "game/inventory/inventory.h"
 #include "game/item/item_slot.h"
 #include "game/skill/skill_id.h"
@@ -388,7 +388,7 @@ void CharacterData::EncodeSkillRecords(net::OutPacket& packet) const {
     packet.Encode4(static_cast<uint32_t>(skill.skill_id));
     packet.Encode4(static_cast<uint32_t>(skill.level));
     EncodeTime(packet, skill.date_expire, kPermanentFileTime);
-    if (IsSkillNeedMasterLevel(skill.skill_id)) {
+    if (job::IsSkillNeedMasterLevel(skill.skill_id)) {
       packet.Encode4(static_cast<uint32_t>(skill.master_level));
     }
   };
@@ -415,7 +415,7 @@ void CharacterData::DecodeSkillRecords(net::InPacket& packet) {
     skill.skill_id = static_cast<int32_t>(packet.Decode4());
     skill.level = static_cast<int32_t>(packet.Decode4());
     skill.date_expire = DecodeTime(packet, kPermanentFileTime);
-    if (IsSkillNeedMasterLevel(skill.skill_id)) {
+    if (job::IsSkillNeedMasterLevel(skill.skill_id)) {
       skill.master_level = static_cast<int32_t>(packet.Decode4());
     }
     skill_records_.push_back(skill);
@@ -627,7 +627,7 @@ void CharacterData::Encode(net::OutPacket& packet, const uint64_t flags) const {
       character_stat_.job / 100 == kWildHunterJobGroup) {
     ex_.wild_hunter_info.Encode(packet);
   }
-  if (has(dbchar::kZeroInfo) && IsZeroJob(character_stat_.job)) {
+  if (has(dbchar::kZeroInfo) && job::IsZeroJob(character_stat_.job)) {
     zero_info_.Encode(packet);
   }
   if (has(dbchar::kSupplementalQuestComplete)) {
@@ -983,7 +983,7 @@ void CharacterData::Decode(net::InPacket& packet) {
       character_stat_.job / 100 == kWildHunterJobGroup) {
     ex_.wild_hunter_info.Decode(packet);
   }
-  if (has(dbchar::kZeroInfo) && IsZeroJob(character_stat_.job)) {
+  if (has(dbchar::kZeroInfo) && job::IsZeroJob(character_stat_.job)) {
     zero_info_.Decode(packet);
   }
   if (has(dbchar::kSupplementalQuestComplete)) {

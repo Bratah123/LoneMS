@@ -5,7 +5,7 @@
 #include <utility>
 #include <vector>
 
-#include "game/character/job.h"
+#include "game/job/job.h"
 #include "game/field/field.h"
 #include "net/packet.h"
 #include "net/packet_handler.h"
@@ -50,9 +50,9 @@ constexpr int32_t kBeginnerPartyLevel = 10;
 bool IsPartyBeginner(const user::User& user) {
   const game::character::CharacterStat& stat =
       user.character_data().character_stat();
-  return game::character::IsBeginnerJob(stat.job) &&
+  return game::job::IsBeginnerJob(stat.job) &&
          stat.job !=
-             game::character::JobId(game::character::Job::kNorpgShiningStar) &&
+             game::job::JobId(game::job::Job::kNorpgShiningStar) &&
          stat.level < kBeginnerPartyLevel;
 }
 

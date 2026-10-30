@@ -1,7 +1,7 @@
 #include <array>
 #include <cstdint>
 
-#include "game/character/job.h"
+#include "game/job/job.h"
 #include "game/combat/calc_damage.h"
 #include "game/combat/calc_damage_pvm.h"
 #include "game/combat/damage_branch.h"
@@ -12,7 +12,7 @@
 
 namespace lonems::game::combat {
 
-using character::Job;
+using job::Job;
 using skill::SkillId;
 using stat::CharacterTemporaryStat;
 
@@ -96,7 +96,7 @@ LONEMS_DAMAGE_BRANCH_SKILL(DamageBranchStep::kPDamageRate, 0xD339F5,
 }
 
 LONEMS_DAMAGE_BRANCH_ANY(DamageBranchStep::kPDamageRateBonus, 0xD33AD2) {
-  if (!character::IsJobBranch(context.user.job, Job::kStriker) ||
+  if (!job::IsJobBranch(context.user.job, Job::kStriker) ||
       !context.attack.add_attack) {
     return;
   }

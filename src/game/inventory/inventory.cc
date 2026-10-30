@@ -11,7 +11,7 @@
 
 #include "game/character/character_data.h"
 #include "game/character/character_stat.h"
-#include "game/character/job.h"
+#include "game/job/job.h"
 #include "game/character/new_character.h"
 #include "game/item/body_part.h"
 #include "game/item/item.h"
@@ -190,12 +190,12 @@ constexpr int32_t kDemonShieldGroup = 1099;
 // is_hybrid_secondary: 13530xx is the Xenon controller
 constexpr int32_t kXenonSecondaryGroup = 13530;
 
-using character::IsDualJobBorn;
-using character::IsJobBranch;
-using character::IsJobLine;
-using character::IsJobRace;
-using character::Job;
-using character::JobId;
+using job::IsDualJobBorn;
+using job::IsJobBranch;
+using job::IsJobLine;
+using job::IsJobRace;
+using job::Job;
+using job::JobId;
 
 bool OneOf(const int16_t part, const std::initializer_list<BodyPart> parts) {
   return std::ranges::contains(parts, static_cast<BodyPart>(part));
@@ -367,13 +367,13 @@ constexpr std::array<JobSecondary, 18> kJobSecondaries = {{
      .fits =
          [](const int32_t job) {
            return IsBranchOrJr(job, Job::kAran, Job::kLegend) ||
-                  character::IsBeginnerJob(job);
+                  job::IsBeginnerJob(job);
          }},
     {.group = 135294,
      .fits =
          [](const int32_t job) {
            return IsBranchOrJr(job, Job::kEvan, Job::kEvanJr) ||
-                  character::IsBeginnerJob(job);
+                  job::IsBeginnerJob(job);
          }},
     {.group = 135295,
      .fits = [](const int32_t job) { return IsJobBranch(job, Job::kBMage); }},
@@ -383,8 +383,8 @@ constexpr std::array<JobSecondary, 18> kJobSecondaries = {{
     {.group = 135297,
      .fits =
          [](const int32_t job) {
-           return IsJobRace(job, character::JobRace::kCygnus) ||
-                  character::IsBeginnerJob(job);
+           return IsJobRace(job, job::JobRace::kCygnus) ||
+                  job::IsBeginnerJob(job);
          }},
 }};
 
@@ -434,10 +434,10 @@ bool IsAbleToEquipSubWeapon(const int32_t item_id, const int32_t weapon_id,
     return secondary->fits(job) || gm;
   }
   if (item_id / 10000 == kZeroSubWeaponCategory) {
-    return character::IsZeroJob(job) || gm;
+    return job::IsZeroJob(job) || gm;
   }
   if (IsSecondaryInRange(item_id, 2810, 2820)) {
-    return character::IsBeastTamerJob(job) || gm;
+    return job::IsBeastTamerJob(job) || gm;
   }
   if (IsSecondaryInRange(item_id, 2300, 2400)) {
     return IsJettJob(job) || gm;
@@ -493,14 +493,14 @@ bool IsAbleToEquipSpecialJob(const int32_t job, const int32_t item_id) {
   }
   const int32_t category = item_id / 10000;
   if ((category == kZeroSubWeaponCategory || category == kZeroWeaponCategory) &&
-      !character::IsZeroJob(job)) {
+      !job::IsZeroJob(job)) {
     return false;
   }
   if (IsJettJob(job) && armed && type != kGun &&
       !IsSecondaryInRange(item_id, 2820, 2830)) {
     return false;
   }
-  return type != kScepter || character::IsBeastTamerJob(job);
+  return type != kScepter || job::IsBeastTamerJob(job);
 }
 
 }  // namespace
@@ -717,7 +717,7 @@ bool IsAbleToEquip(const wz::EquipItem& item, const item::ItemSlotEquip& equip,
   if (!IsAbleToEquipStat(item, equip, checked)) {
     return false;
   }
-  if (character::IsZeroJob(check.job) &&
+  if (job::IsZeroJob(check.job) &&
       character::GetGenderFromId(item_id) != character::Gender::kNone &&
       !item.cash) {
     return false;

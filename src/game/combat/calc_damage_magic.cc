@@ -6,7 +6,7 @@
 #include <optional>
 #include <span>
 
-#include "game/character/job.h"
+#include "game/job/job.h"
 #include "game/combat/calc_damage.h"
 #include "game/combat/calc_damage_pvm.h"
 #include "game/combat/damage_branch.h"
@@ -130,7 +130,7 @@ void SetUpMagicCritical(DamageBranchContext& context, MDamageLocals& locals) {
   const CalcDamageAdditional& additional = locals.magic.additional;
   int32_t evan_rate = kBaseCriticalRate;
   int32_t evan_damage = 0;
-  if (character::IsJobBranch(user.job, Job::kEvan) ||
+  if (job::IsJobBranch(user.job, Job::kEvan) ||
       user.job == JobId(Job::kEvanJr)) {
     const LearnedSkill critical_magic =
         Learned(user, SkillId::kEvan6CriticalMagic);
@@ -672,7 +672,7 @@ void ApplyMagicLateBonus(DamageBranchContext& context,
     add(dam_r);
   }
   const int32_t stack = Temporary(user, CharacterTemporaryStat::kStackBuff);
-  if (stack > 0 && (character::IsJobBranch(user.job, Job::kLuminous) ||
+  if (stack > 0 && (job::IsJobBranch(user.job, Job::kLuminous) ||
                     user.job == JobId(Job::kLuminousJr))) {
     add(stack);
   }
@@ -692,7 +692,7 @@ void ApplyMagicLateBonus(DamageBranchContext& context,
                               SkillId::kABurster4Trinity3Hits})) {
     add(trinity);
   }
-  if (character::IsJobBranch(user.job, Job::kResHybrid) ||
+  if (job::IsJobBranch(user.job, Job::kResHybrid) ||
       user.job == JobId(Job::kResHybridJr)) {
     add(user.multilateral_damage_r);
   }
@@ -889,7 +889,7 @@ void FinishMagicLine(DamageBranchContext& context,
   damage = GetStarForceDamageRate(context.attack.star_force_class) * damage;
   context.damage = damage;
   double line = damage <= kMinLineDamage ? kMinLineDamage : damage;
-  if (character::IsJobBranch(user.job, Job::kBMage) &&
+  if (job::IsJobBranch(user.job, Job::kBMage) &&
       context.UsedSkillIs(SkillId::kBMage3DarkShock20) &&
       context.MobStatusValue(MobStatFlag::kDarkLightning) <= 0 &&
       magic.mob.dark_lightning_owner_character_id != user.character_id) {

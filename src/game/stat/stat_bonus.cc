@@ -14,7 +14,7 @@
 #include "game/character/character_data.h"
 #include "game/character/character_records.h"
 #include "game/character/character_stat.h"
-#include "game/character/job.h"
+#include "game/job/job.h"
 #include "game/item/body_part.h"
 #include "game/item/item_slot.h"
 #include "game/skill/skill_id.h"
@@ -257,7 +257,7 @@ void ApplySkillList::Push(const ApplySkill skill) {
 }
 
 int32_t GetCharacterCardRank(const int32_t level, const int32_t job) {
-  if (character::IsZeroJob(job)) {
+  if (job::IsZeroJob(job)) {
     return RankByLevel(kZeroCardRankLevels, level);
   }
   return RankByLevel(kCardRankLevels, level);

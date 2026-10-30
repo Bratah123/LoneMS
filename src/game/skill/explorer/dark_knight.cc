@@ -10,7 +10,7 @@
 #include <tuple>
 
 #include "game/character/character_stat.h"
-#include "game/character/job.h"
+#include "game/job/job.h"
 #include "game/combat/attack_handler.h"
 #include "game/combat/combat.h"
 #include "game/field/field.h"
@@ -141,7 +141,7 @@ LONEMS_SKILL_EVENT(SkillId::kDarkKnightFinalPact16, SkillEvent::kStatChanged) {
   constexpr int32_t kpact_id = SkillIdValue(SkillId::kDarkKnightFinalPact16);
   Reincarnation next;
   if (user.character_data().character_stat().job ==
-          character::JobId(character::Job::kDarkKnight) &&
+          job::JobId(job::Job::kDarkKnight) &&
       level > 0) {
     next = ComputeReincarnation(user,
                                 LearnedSkill{.skill = &skill, .level = level});

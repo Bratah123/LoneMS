@@ -13,7 +13,7 @@
 #include "game/character/character_data.h"
 #include "game/character/character_records.h"
 #include "game/character/character_stat.h"
-#include "game/character/job.h"
+#include "game/job/job.h"
 #include "game/character/new_character.h"
 #include "game/combat/calc_damage.h"
 #include "game/combat/calc_damage_pvm.h"
@@ -575,7 +575,7 @@ void SecondaryStat::SetFrom(const character::CharacterData& character,
     }
     apply_non_bp(*worn.worn.equip, worn.array);
   }
-  if (character::IsZeroJob(job) && character.zero_info().is_beta) {
+  if (job::IsZeroJob(job) && character.zero_info().is_beta) {
     for (size_t i = 0; i < zero_parts.size(); ++i) {
       const item::ItemSlotEquip* equip = zero_parts[i];
       if (equip == nullptr &&
@@ -878,7 +878,7 @@ int32_t GetBlessInc(const TemporaryStats& temporary, const LevelField field) {
 }
 
 SkillId GetComboAbilitySkill(const int32_t job) {
-  return job == character::JobId(character::Job::kLegend)
+  return job == job::JobId(job::Job::kLegend)
              ? kLegendComboSkill
              : SkillId::kAranComboAbility;
 }

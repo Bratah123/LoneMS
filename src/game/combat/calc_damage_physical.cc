@@ -5,7 +5,7 @@
 #include <optional>
 #include <utility>
 
-#include "game/character/job.h"
+#include "game/job/job.h"
 #include "game/combat/calc_damage.h"
 #include "game/combat/calc_damage_pvm.h"
 #include "game/combat/damage_branch.h"
@@ -301,7 +301,7 @@ constexpr std::array<Job, 7> kBowPenaltyFreeArcherRoots = {
 [[nodiscard]] bool IsExceptBowPenaltySkill(const int32_t skill_id) {
   const int32_t root = skill::GetSkillRoot(skill_id);
   return std::ranges::contains(kBowPenaltyFreeWindBreakerRoots, root, JobId) ||
-         character::IsJobBranch(root, Job::kWildHunter) ||
+         job::IsJobBranch(root, Job::kWildHunter) ||
          std::ranges::contains(kBowPenaltyFreeArcherRoots, root, JobId);
 }
 
@@ -860,7 +860,7 @@ constexpr uint32_t kPFatalityCapAddress = 0xD3410E;
   if (elemental_charge > 0) {
     add(elemental_charge);
   }
-  if (character::IsJobBranch(user.job, Job::kResHybrid) ||
+  if (job::IsJobBranch(user.job, Job::kResHybrid) ||
       user.job == JobId(Job::kResHybridJr)) {
     add(user.multilateral_damage_r);
   }

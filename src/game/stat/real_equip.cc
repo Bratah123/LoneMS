@@ -15,7 +15,7 @@
 #include "game/character/character_data.h"
 #include "game/character/character_records.h"
 #include "game/character/character_stat.h"
-#include "game/character/job.h"
+#include "game/job/job.h"
 #include "game/inventory/inventory.h"
 #include "game/item/body_part.h"
 #include "game/item/item.h"
@@ -224,7 +224,7 @@ SetKeys GetSetKeys(const wz::ItemTemplate* item) {
 }
 
 bool IsZeroBeta(const CharacterData& character) {
-  return character::IsZeroJob(character.character_stat().job) &&
+  return job::IsZeroJob(character.character_stat().job) &&
          character.zero_info().is_beta;
 }
 
@@ -1236,7 +1236,7 @@ EquippedItems GetRealEquip(const RealEquipInput& input) {
   const inventory::Inventory& equips =
       character.inventory(inventory::InventoryType::kEquip);
   RealEquipState state{.character = character, .stat = stat};
-  state.zero_job = character::IsZeroJob(stat.job);
+  state.zero_job = job::IsZeroJob(stat.job);
   state.zero_beta = IsZeroBeta(character);
   state.field_type = input.options.field_type;
   state.item_options = input.options.field_type != kFieldTypePvp &&
@@ -1482,8 +1482,8 @@ EquippedSetItems CheckEquippedSetItem(const CharacterData& character,
     }
     ++set->count;
   }
-  const bool mechanic = character::IsJobBranch(character.character_stat().job,
-                                               character::Job::kMechanic);
+  const bool mechanic = job::IsJobBranch(character.character_stat().job,
+                                               job::Job::kMechanic);
   for (const NonBpEquippedItem& worn : equipped.non_bp()) {
     const int32_t set_item_id = GetSetKeys(worn.worn.item).set_item_id;
     if (!worn.real || set_item_id == 0) {

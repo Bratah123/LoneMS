@@ -11,7 +11,7 @@
 #include <variant>
 
 #include "game/character/character_data.h"
-#include "game/character/job.h"
+#include "game/job/job.h"
 #include "game/constants/combat_constants.h"
 #include "game/inventory/inventory.h"
 #include "game/item/item_slot.h"
@@ -42,8 +42,8 @@ constexpr int32_t kLarknessMixDigit = 3;
 // A Luminous skill (root 27xx or 2004) whose hundreds digit is digit
 bool IsLarknessDigitSkill(const int32_t skill_id, const int32_t digit) {
   const int32_t root = skill::GetSkillRoot(skill_id);
-  return (character::IsJobBranch(root, character::Job::kLuminous) ||
-          root == character::JobId(character::Job::kLuminousJr)) &&
+  return (job::IsJobBranch(root, job::Job::kLuminous) ||
+          root == job::JobId(job::Job::kLuminousJr)) &&
          skill_id / kLarknessDigitDivisor % kLarknessDigitModulo == digit;
 }
 
@@ -202,10 +202,10 @@ constexpr int32_t kNotUsingShootingWeaponRange2Last = 80011077;
 constexpr int32_t kFieldAttackObjRoot = 9500;
 // sub_C6C400: the Jett jobs Job_GetDummyBulletItemId 0xCDA150 gives a bullet
 constexpr std::array<int32_t, 4> kJettDummyBulletJobs = {
-    character::JobId(character::Job::kJett),
-    character::JobId(character::Job::kJett2),
-    character::JobId(character::Job::kJett3),
-    character::JobId(character::Job::kJett4)};
+    job::JobId(job::Job::kJett),
+    job::JobId(job::Job::kJett2),
+    job::JobId(job::Job::kJett3),
+    job::JobId(job::Job::kJett4)};
 
 // UpdateAboutBodyAttack 0x151EBA0 starts a body attack with these
 constexpr int32_t kBodyPressureSkill =
@@ -216,9 +216,9 @@ constexpr int32_t kGiantRobotSkill =
     skill::SkillIdValue(skill::SkillId::kMechanic4GiantRobotSg88);
 
 // is_davenger_job 0x471810
-constexpr std::array<character::Job, 4> kDavengerJobs = {
-    character::Job::kDAvenger, character::Job::kDAvenger2,
-    character::Job::kDAvenger3, character::Job::kDAvenger4};
+constexpr std::array<job::Job, 4> kDavengerJobs = {
+    job::Job::kDAvenger, job::Job::kDAvenger2,
+    job::Job::kDAvenger3, job::Job::kDAvenger4};
 
 // The action word keeps the facing in bit 15
 constexpr uint16_t kActionMask = 0x7FFF;
@@ -421,11 +421,11 @@ namespace {
 
 // Job_GetDummyBulletItemId 0xCDA150 above 0, with a2 and a3 at 0
 bool HasDummyBullet(const int32_t job) {
-  using character::Job;
-  return character::IsJobBranch(job, Job::kMechanic) ||
-         character::IsJobLine(job, Job::kCannonShooter2) ||
-         job == character::JobId(Job::kCannonShooter) ||
-         character::IsMercedesJob(job) || character::IsAngelicBursterJob(job) ||
+  using job::Job;
+  return job::IsJobBranch(job, Job::kMechanic) ||
+         job::IsJobLine(job, Job::kCannonShooter2) ||
+         job == job::JobId(Job::kCannonShooter) ||
+         job::IsMercedesJob(job) || job::IsAngelicBursterJob(job) ||
          std::ranges::contains(kJettDummyBulletJobs, job);
 }
 
@@ -490,7 +490,7 @@ bool IsEquilibriumSkill(const int32_t skill_id) {
 
 bool IsLarknessMultiple(const int32_t skill_id, const int32_t job,
                         const stat::TemporaryStats& temporary) {
-  if (!character::IsJobLine(job, character::Job::kLuminous2)) {
+  if (!job::IsJobLine(job, job::Job::kLuminous2)) {
     return false;
   }
   using stat::CharacterTemporaryStat;
@@ -747,7 +747,7 @@ AttackerStat MakeAttackerStat(const character::CharacterData& character,
       };
   const int64_t max_hp = has_basic ? basic.mhp : base.max_hp;
   const bool davenger = std::ranges::contains(
-      kDavengerJobs, static_cast<character::Job>(base.job));
+      kDavengerJobs, static_cast<job::Job>(base.job));
   return AttackerStat{
       .level = base.level,
       .str = has_basic ? basic.str : base.str,

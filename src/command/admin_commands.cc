@@ -20,7 +20,7 @@
 #include "game/cash_shop/cash_shop_loader.h"
 #include "game/character/character_data.h"
 #include "game/character/character_stat.h"
-#include "game/character/job.h"
+#include "game/job/job.h"
 #include "game/character/level.h"
 #include "game/field/field.h"
 #include "game/field/field_data.h"
@@ -767,7 +767,7 @@ LONEMS_COMMAND("guild", kAdmin, "<gp|ggp|igp|battlesp> <amount> | resetbattle",
 
 namespace {
 
-using game::character::Job;
+using game::job::Job;
 
 using JobName = std::pair<std::string_view, Job>;
 using JobClass = std::pair<std::string_view, std::array<Job, 4>>;

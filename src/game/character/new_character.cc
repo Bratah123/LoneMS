@@ -15,7 +15,7 @@
 
 #include "db/character_repository.h"
 #include "game/character/character_data.h"
-#include "game/character/job.h"
+#include "game/job/job.h"
 #include "game/constants/skill_constants.h"
 #include "game/inventory/inventory.h"
 #include "game/item/body_part.h"
@@ -45,19 +45,19 @@ constexpr std::string_view kMaleSelection = "male";
 constexpr std::string_view kFemaleSelection = "female";
 
 // sub_9CE030: a small value in list 2 is a skin for these races...
-constexpr std::array<Race, 12> kSkinInSecondListRaces = {
-    Race::kResistance, Race::kNormal,   Race::kCygnus, Race::kPhantom,
-    Race::kDual,       Race::kLuminous, Race::kKaiser, Race::kAngelicBurster,
-    Race::kCannon,     Race::kZero,     Race::kHidden, Race::kBeastTamer};
+constexpr std::array<job::Race, 12> kSkinInSecondListRaces = {
+    job::Race::kResistance, job::Race::kNormal,   job::Race::kCygnus, job::Race::kPhantom,
+    job::Race::kDual,       job::Race::kLuminous, job::Race::kKaiser, job::Race::kAngelicBurster,
+    job::Race::kCannon,     job::Race::kZero,     job::Race::kHidden, job::Race::kBeastTamer};
 
 // ...and a hair colour (hair = value + 10 * (hair / 10)) for these
-constexpr std::array<Race, 4> kHairColourInSecondListRaces = {
-    Race::kMichael, Race::kXenon, Race::kHayato, Race::kKanna};
+constexpr std::array<job::Race, 4> kHairColourInSecondListRaces = {
+    job::Race::kMichael, job::Race::kXenon, job::Race::kHayato, job::Race::kKanna};
 
 // sub_9CE030: a small value in list 3 is a skin for these races
-constexpr std::array<Race, 8> kSkinInThirdListRaces = {
-    Race::kResistance, Race::kNormal, Race::kAran,   Race::kEvan,
-    Race::kMichael,    Race::kXenon,  Race::kHayato, Race::kKanna};
+constexpr std::array<job::Race, 8> kSkinInThirdListRaces = {
+    job::Race::kResistance, job::Race::kNormal, job::Race::kAran,   job::Race::kEvan,
+    job::Race::kMichael,    job::Race::kXenon,  job::Race::kHayato, job::Race::kKanna};
 
 constexpr size_t kSecondList = 2;
 constexpr size_t kThirdList = 3;
@@ -131,14 +131,14 @@ constexpr int16_t kPlainExplorerSubJob = 0;
 constexpr uint64_t kNewCharacterSaveSeq = 1;
 
 uint32_t GetStartFieldId(const NewCharacterPlan& plan) {
-  return plan.job == JobId(Job::kNovice) && plan.sub_job == kPlainExplorerSubJob
+  return plan.job == job::JobId(job::Job::kNovice) && plan.sub_job == kPlainExplorerSubJob
              ? kExplorerStartFieldId
              : kNewCharacterFieldId;
 }
 
-bool RaceIn(const int32_t race, const std::span<const Race> races) {
+bool RaceIn(const int32_t race, const std::span<const job::Race> races) {
   return std::ranges::contains(races, race,
-                               [](Race r) { return static_cast<int32_t>(r); });
+                               [](job::Race r) { return static_cast<int32_t>(r); });
 }
 
 bool IsEquipItem(const int32_t item_id) {
@@ -147,23 +147,23 @@ bool IsEquipItem(const int32_t item_id) {
 }
 
 int16_t SubJobForRace(const int32_t race) {
-  switch (static_cast<Race>(race)) {
-    case Race::kDual:
+  switch (static_cast<job::Race>(race)) {
+    case job::Race::kDual:
       return kSubJobDualBlade;
-    case Race::kCannon:
+    case job::Race::kCannon:
       return kSubJobCannoneer;
-    case Race::kJett:
+    case job::Race::kJett:
       return kSubJobJett;
     default:
       return kSubJobNone;
   }
 }
 
-std::string MakeCharKey(const int32_t race, const Job job) {
-  if (static_cast<Race>(race) == Race::kDual) {
+std::string MakeCharKey(const int32_t race, const job::Job job) {
+  if (static_cast<job::Race>(race) == job::Race::kDual) {
     return std::string(kDualBladeMakeCharKey);
   }
-  return std::format("{:03}", JobId(job));
+  return std::format("{:03}", job::JobId(job));
 }
 
 // MakeCharInfo/3002 has male0 / male1 presets, the rest just male / female
@@ -270,7 +270,7 @@ struct AppliedSelection {
 
 std::optional<AppliedSelection> ApplySelection(
     const NewCharacterRequest& request, wz::WzProperty selection,
-    const Job job) {
+    const job::Job job) {
   const std::span<const int32_t> values = request.selected();
   const size_t category_count = CategoryCount(selection);
   if (values.empty() || values.size() > category_count ||
@@ -290,7 +290,7 @@ std::optional<AppliedSelection> ApplySelection(
       if (wz::ItemInfo::Get().GetItem(value) == nullptr) {
         return std::nullopt;
       }
-      if (part == item::BodyPart::kFaceAcc && HasDefFaceAcc(JobId(job))) {
+      if (part == item::BodyPart::kFaceAcc && job::HasDefFaceAcc(job::JobId(job))) {
         plan.def_face_acc = value;
       } else {
         plan.equips[plan.equip_count++] = {.body_part = part, .item_id = value};
@@ -363,50 +363,50 @@ bool IsValidCharacterName(const std::string_view name) {
          !IsForbiddenName(name);
 }
 
-std::optional<Job> GetBeginnerJobFromRace(const int32_t race) {
-  switch (static_cast<Race>(race)) {
-    case Race::kShiningStar:
-      return Job::kNorpgShiningStar;
-    case Race::kResistance:
-      return Job::kCitizen;
-    case Race::kNormal:
-    case Race::kDual:
-    case Race::kCannon:
-      return Job::kNovice;
-    case Race::kCygnus:
-      return Job::kNoblesse;
-    case Race::kAran:
-      return Job::kLegend;
-    case Race::kEvan:
-      return Job::kEvanJr;
-    case Race::kMercedes:
-      return Job::kMercedesJr;
-    case Race::kDSlayer:
-      return Job::kDSlayerJr;
-    case Race::kPhantom:
-      return Job::kPhantomJr;
-    case Race::kMichael:
-      return Job::kMichael0;
-    case Race::kLuminous:
-      return Job::kLuminousJr;
-    case Race::kKaiser:
-      return Job::kKaiserJr;
-    case Race::kAngelicBurster:
-      return Job::kABursterJr;
-    case Race::kXenon:
-      return Job::kResHybridJr;
-    case Race::kZero:
-      return Job::kZero4;
-    case Race::kHidden:
-      return Job::kHiddenJr;
-    case Race::kJett:
-      return Job::kJett;
-    case Race::kHayato:
-      return Job::kHayatoJr;
-    case Race::kKanna:
-      return Job::kKannaJr;
-    case Race::kBeastTamer:
-      return Job::kBeastTamerJr;
+std::optional<job::Job> GetBeginnerJobFromRace(const int32_t race) {
+  switch (static_cast<job::Race>(race)) {
+    case job::Race::kShiningStar:
+      return job::Job::kNorpgShiningStar;
+    case job::Race::kResistance:
+      return job::Job::kCitizen;
+    case job::Race::kNormal:
+    case job::Race::kDual:
+    case job::Race::kCannon:
+      return job::Job::kNovice;
+    case job::Race::kCygnus:
+      return job::Job::kNoblesse;
+    case job::Race::kAran:
+      return job::Job::kLegend;
+    case job::Race::kEvan:
+      return job::Job::kEvanJr;
+    case job::Race::kMercedes:
+      return job::Job::kMercedesJr;
+    case job::Race::kDSlayer:
+      return job::Job::kDSlayerJr;
+    case job::Race::kPhantom:
+      return job::Job::kPhantomJr;
+    case job::Race::kMichael:
+      return job::Job::kMichael0;
+    case job::Race::kLuminous:
+      return job::Job::kLuminousJr;
+    case job::Race::kKaiser:
+      return job::Job::kKaiserJr;
+    case job::Race::kAngelicBurster:
+      return job::Job::kABursterJr;
+    case job::Race::kXenon:
+      return job::Job::kResHybridJr;
+    case job::Race::kZero:
+      return job::Job::kZero4;
+    case job::Race::kHidden:
+      return job::Job::kHiddenJr;
+    case job::Race::kJett:
+      return job::Job::kJett;
+    case job::Race::kHayato:
+      return job::Job::kHayatoJr;
+    case job::Race::kKanna:
+      return job::Job::kKannaJr;
+    case job::Race::kBeastTamer:
+      return job::Job::kBeastTamerJr;
   }
   return std::nullopt;
 }
@@ -544,7 +544,7 @@ item::BodyPart GetBodyPartFromItem(const int32_t item_id, const Gender gender) {
 
 std::expected<NewCharacterPlan, NewCharacterError> ValidateNewCharacter(
     const NewCharacterRequest& request, const uint8_t account_gender) {
-  const std::optional<Job> job = GetBeginnerJobFromRace(request.race);
+  const std::optional<job::Job> job = GetBeginnerJobFromRace(request.race);
   if (!job) {
     return std::unexpected(NewCharacterError::kInvalidRace);
   }
@@ -581,7 +581,7 @@ std::expected<NewCharacterPlan, NewCharacterError> ValidateNewCharacter(
   NewCharacterPlan& plan = applied->plan;
   plan.name = request.name;
   plan.key_setting_type = request.key_setting_type;
-  plan.job = static_cast<int16_t>(JobId(*job));
+  plan.job = static_cast<int16_t>(job::JobId(*job));
   plan.sub_job = request.sub_job;
   plan.gender = request.gender;
   plan.skin = request.skin;

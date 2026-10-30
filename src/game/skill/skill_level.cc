@@ -14,7 +14,7 @@
 #include "game/character/character_data.h"
 #include "game/character/character_records.h"
 #include "game/character/character_stat.h"
-#include "game/character/job.h"
+#include "game/job/job.h"
 #include "game/combat/calc_damage.h"
 #include "game/combat/calc_damage_pvm.h"
 #include "game/constants/skill_constants.h"
@@ -38,8 +38,8 @@ namespace lonems::game::skill {
 namespace {
 
 using character::CharacterData;
-using character::Job;
-using character::JobId;
+using job::Job;
+using job::JobId;
 using character::SkillLevelValue;
 using character::SkillRecord;
 using stat::CharacterTemporaryStat;
@@ -69,7 +69,7 @@ struct SkillRange {
 
 [[nodiscard]] bool IsBranchOrJunior(const int32_t job, const Job branch,
                                     const Job junior) {
-  return character::IsJobBranch(job, branch) || job == JobId(junior);
+  return job::IsJobBranch(job, branch) || job == JobId(junior);
 }
 
 // GetSkillLevel 0xCDA730 returns 1 for these get_novice_skill_from_race ids
@@ -504,7 +504,7 @@ void AddEpicSkills(const wz::ItemTemplate& item, RealEquipSkillBonus& bonus) {
 
 // is_cannonshooter_job 0x63DAF0
 [[nodiscard]] bool IsCannonShooterJob(const int32_t job) {
-  return character::IsJobLine(job, Job::kCannonShooter2) ||
+  return job::IsJobLine(job, Job::kCannonShooter2) ||
          job == JobId(Job::kCannonShooter);
 }
 
@@ -541,13 +541,13 @@ void AddEpicSkills(const wz::ItemTemplate& item, RealEquipSkillBonus& bonus) {
 
 // The family gate of GetSkillLevel: a skill of these roots needs the family
 [[nodiscard]] bool PassesFamilyGate(const int32_t job, const int32_t root) {
-  if (character::IsDSlayerJob(root) && !character::IsDSlayerJob(job)) {
+  if (job::IsDSlayerJob(root) && !job::IsDSlayerJob(job)) {
     return root == JobId(Job::kDSlayerJr) && IsDAvengerJob(job);
   }
   if (IsDAvengerJob(root) && !IsDAvengerJob(job)) {
     return false;
   }
-  if (character::IsMercedesJob(root) && !character::IsMercedesJob(job)) {
+  if (job::IsMercedesJob(root) && !job::IsMercedesJob(job)) {
     return false;
   }
   if (IsCannonShooterJob(root) && !IsCannonShooterJob(job)) {
@@ -781,7 +781,7 @@ void AddEpicSkills(const wz::ItemTemplate& item, RealEquipSkillBonus& bonus) {
       }
     }
     if (IsSkillOfJobRoot(stat.job, skill_id) ||
-        character::IsBeginnerJob(GetSkillRoot(skill_id))) {
+        job::IsBeginnerJob(GetSkillRoot(skill_id))) {
       return Level(entry->fix_level(), SkillLevelSource::kFixLevel);
     }
   }
@@ -854,7 +854,7 @@ void AddEpicSkills(const wz::ItemTemplate& item, RealEquipSkillBonus& bonus) {
   }
   if (IsAnySkill(skill_id, kLinkedSkillIcons)) {
     set_entry();
-    return Level(character::IsBeginnerJob(job) ? 0 : 1,
+    return Level(job::IsBeginnerJob(job) ? 0 : 1,
                  SkillLevelSource::kAlways);
   }
   if (IsFamilyGated(skill_id) &&
@@ -865,7 +865,7 @@ void AddEpicSkills(const wz::ItemTemplate& item, RealEquipSkillBonus& bonus) {
   if ((race_effect != 0 && race_effect == skill_id) ||
       GetPvpJobEffectSkillId(job) == skill_id || IsIceKnightSkill(skill_id) ||
       IsAnySkill(skill_id, kEventSkills) ||
-      (character::IsEvanJob(job) &&
+      (job::IsEvanJob(job) &&
        skill_id == SkillIdValue(kEvanAlwaysOneSkill))) {
     set_entry();
     return Level(1, SkillLevelSource::kAlways);
@@ -913,7 +913,7 @@ void AddEpicSkills(const wz::ItemTemplate& item, RealEquipSkillBonus& bonus) {
       }
     }
     if (!IsSkillOfJobRoot(job, skill_id) &&
-        !character::IsBeginnerJob(GetSkillRoot(skill_id))) {
+        !job::IsBeginnerJob(GetSkillRoot(skill_id))) {
       return Level(0, SkillLevelSource::kNone);
     }
     return Level(entry->fix_level(), SkillLevelSource::kFixLevel);
@@ -999,7 +999,7 @@ void AddEpicSkills(const wz::ItemTemplate& item, RealEquipSkillBonus& bonus) {
 [[nodiscard]] bool IsEmpressBlessingGiver(
     const db::AccountCharacter& character) {
   return character.job / kJobsPerRace == kCygnusRace ||
-         character::IsMichaelJob(character.job);
+         job::IsMichaelJob(character.job);
 }
 
 }  // namespace
@@ -1110,19 +1110,19 @@ bool IsAblePassiveSkillPvpModeLevel(const int32_t pvp_mode_level,
     return true;
   }
   const int32_t root = GetSkillRoot(skill_id);
-  const int32_t detail = character::GetJobLevelDetail(root);
+  const int32_t detail = job::GetJobLevelDetail(root);
   if (pvp_mode_level == kPvpModeLevelThirdJobLimit) {
-    if (character::IsDualJob(root)) {
+    if (job::IsDualJob(root)) {
       return detail < kThirdJobLimitDualDetail;
     }
-    return detail < (character::IsEvanJob(root) ? kThirdJobLimitEvanDetail
+    return detail < (job::IsEvanJob(root) ? kThirdJobLimitEvanDetail
                                                 : kThirdJobLimitDetail);
   }
   if (pvp_mode_level == kPvpModeLevelFourthJobLimit) {
-    if (character::IsDualJob(root)) {
+    if (job::IsDualJob(root)) {
       return detail < kFourthJobLimitDualDetail;
     }
-    return detail < (character::IsEvanJob(root) ? kFourthJobLimitEvanDetail
+    return detail < (job::IsEvanJob(root) ? kFourthJobLimitEvanDetail
                                                 : kFourthJobLimitDetail);
   }
   if (pvp_mode_level == kPvpModeLevelFirstJobLimit &&
@@ -1148,7 +1148,7 @@ int32_t GetPassiveSkillLevelUpBonus(const CharacterData& character,
       IsAnySkill(skill_id, kNoPassiveBonusSkills) ||
       (thousands != kPassiveThousandsDigit &&
        thousands != kHyperPassiveThousandsDigit) ||
-      character::IsBeginnerJob(GetSkillRoot(skill_id))) {
+      job::IsBeginnerJob(GetSkillRoot(skill_id))) {
     return 0;
   }
   return bonus;
@@ -1168,7 +1168,7 @@ int32_t GetEquipmentSkillLevel(const CharacterData& character,
 
 bool IsSkillRecordMeanSkillLevel(const int32_t skill_id) {
   return !IsMakingSkill(skill_id) &&
-         !character::IsMakingSkillRecipe(skill_id) &&
+         !job::IsMakingSkillRecipe(skill_id) &&
          GetDuplicateOfOriginalSkill(skill_id) == 0 &&
          GetOriginalOfLinkedSkill(skill_id) == 0;
 }
@@ -1201,7 +1201,7 @@ int32_t GetLinkedRaceEffectSkillForJob(const int32_t job,
     SkillId original;
   };
   const auto originals = std::to_array<JobOriginal>({
-      {.matches = character::IsMercedesJob(job),
+      {.matches = job::IsMercedesJob(job),
        .original = SkillId::kMercedesJrElvenBlessing},
       {.matches =
            IsAnyJob(job, std::to_array<Job>({Job::kDSlayer, Job::kDSlayer2,
@@ -1210,15 +1210,15 @@ int32_t GetLinkedRaceEffectSkillForJob(const int32_t job,
       {.matches = IsDAvengerJob(job), .original = SkillId::kDSlayerJrWildRage},
       {.matches = combat::IsPhantomJob(job),
        .original = SkillId::kPhantomJrPhantomInstinct},
-      {.matches = character::IsMichaelJob(job),
+      {.matches = job::IsMichaelJob(job),
        .original = SkillId::kMichael0KnightWatch},
       {.matches = IsBranchOrJunior(job, Job::kLuminous, Job::kLuminousJr),
        .original = SkillId::kLuminousJrLightWash},
-      {.matches = character::IsKaiserJob(job),
+      {.matches = job::IsKaiserJob(job),
        .original = SkillId::kKaiserJrIronWill},
-      {.matches = character::IsAngelicBursterJob(job),
+      {.matches = job::IsAngelicBursterJob(job),
        .original = SkillId::kABursterJrTermsAndConditions},
-      {.matches = character::IsXenonJob(job),
+      {.matches = job::IsXenonJob(job),
        .original = SkillId::kResHybridJrHybridLogic},
       {.matches = IsAnyJob(job, kPoseJobs),
        .original = SkillId::kNoblesseCygnusBlessingWarrior},
@@ -1236,14 +1236,14 @@ int32_t GetLinkedRaceEffectSkillForJob(const int32_t job,
            IsAnyJob(job, std::to_array<Job>({Job::kStriker, Job::kStriker2,
                                              Job::kStriker3, Job::kStriker4})),
        .original = SkillId::kNoblesseCygnusBlessingPirate},
-      {.matches = character::IsZeroJob(job),
+      {.matches = job::IsZeroJob(job),
        .original = SkillId::kZeroJrRhinneBlessing},
       {.matches = IsBranchOrJunior(job, Job::kHidden1, Job::kHiddenJr),
        .original = SkillId::kHiddenJrCloseCall},
-      {.matches = character::IsBeastTamerJob(job),
+      {.matches = job::IsBeastTamerJob(job),
        .original = SkillId::kBeastTamerJrFocusSpirit},
       {.matches =
-           character::IsJobLine(job, Job::kJett2) || job == JobId(Job::kJett),
+           job::IsJobLine(job, Job::kJett2) || job == JobId(Job::kJett),
        .original = SkillId::kNoviceCoreAura},
       {.matches = combat::IsKannaJob(job),
        .original = SkillId::kKannaJrElementalismLinkSkill},
@@ -1465,7 +1465,7 @@ void BuildSkillLevelBonus(const CharacterData& character,
       for (const SkillRecord& record : records) {
         const int32_t skill_id = record.skill_id;
         if (!IsSkillRecordMeanSkillLevel(skill_id) ||
-            character::IsBeginnerJob(GetSkillRoot(skill_id))) {
+            job::IsBeginnerJob(GetSkillRoot(skill_id))) {
           continue;
         }
         const SkillLevel level = GetSkillLevel(character, skill_id);

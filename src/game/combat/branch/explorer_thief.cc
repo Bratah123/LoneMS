@@ -1,6 +1,6 @@
 #include <cstdint>
 
-#include "game/character/job.h"
+#include "game/job/job.h"
 #include "game/combat/calc_damage.h"
 #include "game/combat/damage_branch.h"
 #include "game/mob/mob_stat_flag.h"
@@ -82,7 +82,7 @@ LONEMS_DAMAGE_BRANCH_SKILL(DamageBranchStep::kPSkillDamageBonus, 0xD32702,
 
 // Advanced Dark Sight raises the damage while hidden
 LONEMS_DAMAGE_BRANCH_JOB(DamageBranchStep::kPAfterCritical, 0xD32B2B,
-                         JobScope::Predicate(&character::IsDualJob)) {
+                         JobScope::Predicate(&job::IsDualJob)) {
   if (context.TemporaryValue(Cts::kDarkSight) <= 0) {
     return;
   }

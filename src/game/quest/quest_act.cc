@@ -15,7 +15,7 @@
 #include <utility>
 
 #include "game/character/character_data.h"
-#include "game/character/job.h"
+#include "game/job/job.h"
 #include "game/constants/level_constants.h"
 #include "game/inventory/inventory.h"
 #include "game/inventory/inventory_change.h"
@@ -202,7 +202,7 @@ int64_t GetJobBitflag(const int32_t job) {
     return kAngelicBusterBit;
   }
   if (std::ranges::contains(kJobsWithoutBit, job) ||
-      character::IsZeroJob(job) || character::IsBeastTamerJob(job)) {
+      job::IsZeroJob(job) || job::IsBeastTamerJob(job)) {
     return 0;
   }
   int32_t branch = job / kJobBranchDivisor;

@@ -1,4 +1,4 @@
-#include "game/character/job.h"
+#include "game/job/job.h"
 
 #include <algorithm>
 #include <array>
@@ -7,7 +7,7 @@
 
 #include "game/skill/skill_id.h"
 
-namespace lonems::game::character {
+namespace lonems::game::job {
 
 namespace {
 
@@ -330,4 +330,4 @@ bool IsSkillNeedMasterLevel(const int32_t skill_id) {
          (job_level == kFourthJobLevel && !IsZeroJob(job));
 }
 
-}  // namespace lonems::game::character
+}  // namespace lonems::game::job

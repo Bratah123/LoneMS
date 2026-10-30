@@ -7,7 +7,7 @@
 #include "db/character_repository.h"
 #include "db/connection.h"
 #include "db/database.h"
-#include "game/character/job.h"
+#include "game/job/job.h"
 #include "util/log.h"
 
 namespace lonems::user {
@@ -15,7 +15,7 @@ namespace lonems::user {
 db::CharacterRows ToRows(const CharacterSnapshot& snapshot) {
   db::CharacterRows rows = snapshot.character->ToRows(snapshot.save_seq);
   rows.key_mapped =
-      snapshot.key_mapped.ToRecords(game::character::IsBeastTamerJob(
+      snapshot.key_mapped.ToRecords(game::job::IsBeastTamerJob(
           snapshot.character->character_stat().job));
   return rows;
 }

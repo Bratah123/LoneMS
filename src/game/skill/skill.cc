@@ -12,7 +12,7 @@
 
 #include "game/character/character_data.h"
 #include "game/character/character_stat.h"
-#include "game/character/job.h"
+#include "game/job/job.h"
 #include "game/character/level.h"
 #include "game/character/new_character.h"
 #include "game/constants/skill_constants.h"
@@ -35,9 +35,9 @@ namespace lonems::game::skill {
 
 namespace {
 
-using character::Job;
-using character::JobId;
-using character::JobRace;
+using job::Job;
+using job::JobId;
+using job::JobRace;
 
 // is_keydown_skill 0x6E7D20 compares against exactly these ids
 constexpr auto kKeydownSkills = std::to_array<SkillId>({
@@ -603,16 +603,16 @@ bool IsJob(const int32_t job, const Job value) { return job == JobId(value); }
 
 bool IsBranchOrBeginner(const int32_t job, const Job branch,
                         const Job beginner) {
-  return character::IsJobBranch(job, branch) || IsJob(job, beginner);
+  return job::IsJobBranch(job, branch) || IsJob(job, beginner);
 }
 
 bool IsCannonShooterJob(const int32_t job) {
-  return character::IsJobLine(job, Job::kCannonShooter2) ||
+  return job::IsJobLine(job, Job::kCannonShooter2) ||
          IsJob(job, Job::kCannonShooter);
 }
 
 bool IsJettJob(const int32_t job) {
-  return character::IsJobLine(job, Job::kJett2) || IsJob(job, Job::kJett);
+  return job::IsJobLine(job, Job::kJett2) || IsJob(job, Job::kJett);
 }
 
 // get_novice_skill_point 0xC77820: jobs whose beginner skills cost nothing
@@ -621,13 +621,13 @@ bool HasNoNoviceSkillPoint(const int32_t job) {
          IsBranchOrBeginner(job, Job::kDSlayer, Job::kDSlayerJr) ||
          IsBranchOrBeginner(job, Job::kPhantom, Job::kPhantomJr) ||
          IsBranchOrBeginner(job, Job::kLuminous, Job::kLuminousJr) ||
-         character::IsKaiserJob(job) ||
+         job::IsKaiserJob(job) ||
          IsBranchOrBeginner(job, Job::kABurster1, Job::kABursterJr) ||
-         character::IsXenonJob(job) ||
-         character::IsJobRace(job, JobRace::kCygnus) ||
-         character::IsZeroJob(job) ||
-         character::IsJobRace(job, JobRace::kSengoku) ||
-         character::IsBeastTamerJob(job) ||
+         job::IsXenonJob(job) ||
+         job::IsJobRace(job, JobRace::kCygnus) ||
+         job::IsZeroJob(job) ||
+         job::IsJobRace(job, JobRace::kSengoku) ||
+         job::IsBeastTamerJob(job) ||
          IsBranchOrBeginner(job, Job::kHidden1, Job::kHiddenJr);
 }
 
@@ -846,7 +846,7 @@ int32_t GetNoviceSkillFromRace(const int32_t skill_id) {
        skill_id <= SkillIdValue(kNoviceSkillFromRaceKeptLast))) {
     return skill_id;
   }
-  if (!character::IsBeginnerJob(root)) {
+  if (!job::IsBeginnerJob(root)) {
     return skill_id;
   }
   return skill_id - (root * kSkillsPerRoot);
@@ -886,7 +886,7 @@ bool CheckSkillRoot(const int32_t job, const int32_t skill_id) {
     return IsCannonShooterJob(job);
   }
   if (root == JobId(Job::kZeroJr)) {
-    return character::IsZeroJob(job);
+    return job::IsZeroJob(job);
   }
   if (root == JobId(Job::kJett)) {
     return IsJettJob(job);
@@ -920,14 +920,14 @@ int32_t GetNoviceSkillPoint(const character::CharacterData& character) {
       spent += record->level;
     }
   }
-  const int32_t cap = character::IsJobRace(stat.job, JobRace::kResistance)
+  const int32_t cap = job::IsJobRace(stat.job, JobRace::kResistance)
                           ? kResistanceNoviceLevelCap
                           : kNoviceLevelCap;
   return std::min<int32_t>(stat.level, cap) - spent - 1;
 }
 
 uint8_t GetSkillSpBook(const int32_t job, const int32_t skill_id) {
-  if (!character::IsExtendSpJob(job)) {
+  if (!job::IsExtendSpJob(job)) {
     return character::GetSpBook(job);
   }
   return character::GetSpBook(GetSkillRoot(skill_id));
@@ -1039,7 +1039,7 @@ std::expected<SkillUpPlan, SkillUpError> PlanSkillUp(
     return std::unexpected(SkillUpError::kHyperSkill);
   }
   const int32_t root = GetSkillRoot(skill_id);
-  const bool novice = character::IsBeginnerJob(root);
+  const bool novice = job::IsBeginnerJob(root);
   if (novice ? root != GetNoviceSkillRoot(stat.job)
              : !CheckSkillRoot(stat.job, skill_id)) {
     return std::unexpected(SkillUpError::kWrongJob);
@@ -1077,7 +1077,7 @@ std::expected<SkillUpPlan, SkillUpError> PlanSkillUp(
   if (skill.req_user_level().req_amount > 0) {
     return std::unexpected(SkillUpError::kRequiredAmount);
   }
-  if (character::IsSkillNeedMasterLevel(skill_id) &&
+  if (job::IsSkillNeedMasterLevel(skill_id) &&
       target > record.master_level) {
     return std::unexpected(SkillUpError::kMasterLevel);
   }
@@ -1098,22 +1098,22 @@ std::expected<SkillUpPlan, SkillUpError> PlanSkillUp(
 }
 
 bool IsUsableHyperSkillJob(const int32_t job) {
-  const int32_t job_level = character::GetJobLevel(job);
+  const int32_t job_level = job::GetJobLevel(job);
   const bool evan =
-      character::IsJobBranch(job, Job::kEvan) || IsJob(job, Job::kEvanJr);
+      job::IsJobBranch(job, Job::kEvan) || IsJob(job, Job::kEvanJr);
   if ((evan && job_level < kEvanHyperSkillJobLevel) ||
       job_level < kHyperSkillJobLevel) {
     return false;
   }
   const auto in_branch = [job](const Job branch) {
-    return character::IsJobBranch(job, branch);
+    return job::IsJobBranch(job, branch);
   };
   const auto in_line = [job](const Job line) {
-    return character::IsJobLine(job, line);
+    return job::IsJobLine(job, line);
   };
   const auto is_job = [job](const Job value) { return IsJob(job, value); };
-  return character::IsJobRace(job, JobRace::kCygnus) ||
-         character::IsJobRace(job, JobRace::kDragonborn) ||
+  return job::IsJobRace(job, JobRace::kCygnus) ||
+         job::IsJobRace(job, JobRace::kDragonborn) ||
          std::ranges::any_of(kHyperSkillBranches, in_branch) ||
          std::ranges::any_of(kHyperSkillLines, in_line) ||
          std::ranges::any_of(kHyperSkillBeginners, is_job);
@@ -1131,7 +1131,7 @@ int32_t GetHyperSkillPoint(const character::CharacterData& character,
     return 0;
   }
   const std::string_view table =
-      character::IsBeastTamerJob(stat.job) ? kHyperShamanTable : kHyperTable;
+      job::IsBeastTamerJob(stat.job) ? kHyperShamanTable : kHyperTable;
   int32_t granted = 0;
   for (int32_t level = kHyperSkillStartLevel; level <= character_level;
        level += kHyperSkillLevelInterval) {

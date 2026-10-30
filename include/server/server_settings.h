@@ -9,13 +9,13 @@
 #include <string>
 #include <vector>
 
-#include "game/character/job.h"
+#include "game/job/job.h"
 #include "server/server_config.h"
 #include "world/world_id.h"
 
 namespace lonems::server {
 
-// Indexed by game::character::Race. Only explorers are on by default
+// Indexed by game::job::Race. Only explorers are on by default
 [[nodiscard]] std::array<bool, kRaceSelectCount> DefaultEnabledRaces();
 
 // The values data/server.toml sets. The defaults are what a missing key gets

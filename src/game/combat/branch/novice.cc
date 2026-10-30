@@ -1,6 +1,6 @@
 #include <cstdint>
 
-#include "game/character/job.h"
+#include "game/job/job.h"
 #include "game/combat/calc_damage.h"
 #include "game/combat/damage_branch.h"
 #include "game/skill/skill.h"
@@ -32,7 +32,7 @@ LONEMS_DAMAGE_BRANCH_ANY(DamageBranchStep::kPLineBegin, 0xD30C76) {
   const int32_t id = context.skill.skill_id;
   const int32_t root = id / skill::kSkillsPerRoot;
   if (root == kCommonSkillRoot || root == kCommon2SkillRoot ||
-      !character::IsBeginnerJob(root) ||
+      !job::IsBeginnerJob(root) ||
       id % skill::kSkillsPerRoot !=
           skill::SkillIdValue(SkillId::kNoviceBambooRain)) {
     return;

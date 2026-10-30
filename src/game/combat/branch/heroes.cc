@@ -1,7 +1,7 @@
 #include <algorithm>
 #include <cstdint>
 
-#include "game/character/job.h"
+#include "game/job/job.h"
 #include "game/combat/calc_damage.h"
 #include "game/combat/damage_branch.h"
 #include "game/mob/mob_stat_flag.h"
@@ -11,8 +11,8 @@
 
 namespace lonems::game::combat {
 
-using character::Job;
-using character::JobId;
+using job::Job;
+using job::JobId;
 using mob::MobStatFlag;
 using skill::SkillId;
 using stat::CharacterTemporaryStat;

@@ -6,7 +6,7 @@
 #include <optional>
 #include <string_view>
 
-#include "game/character/job.h"
+#include "game/job/job.h"
 #include "game/combat/combat.h"
 #include "game/field/field_manager.h"
 #include "game/field/field_state.h"
@@ -103,7 +103,7 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserSkillUseRequest) {
   const uint32_t update_time = packet.Decode4();
   const auto skill_id = static_cast<int32_t>(packet.Decode4());
   // is_zero_skill 0xC6D5E0: the sender writes a literal 0 before the level
-  if (game::character::IsZeroJob(game::skill::GetSkillRoot(skill_id))) {
+  if (game::job::IsZeroJob(game::skill::GetSkillRoot(skill_id))) {
     [[maybe_unused]] const uint8_t unknown_zero_byte = packet.Decode1();
   }
   const uint8_t level = packet.Decode1();

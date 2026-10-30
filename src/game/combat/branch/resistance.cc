@@ -2,7 +2,7 @@
 #include <array>
 #include <cstdint>
 
-#include "game/character/job.h"
+#include "game/job/job.h"
 #include "game/combat/calc_damage.h"
 #include "game/combat/calc_damage_pvm.h"
 #include "game/combat/damage_branch.h"
@@ -83,7 +83,7 @@ LONEMS_DAMAGE_BRANCH_SKILL(
 }
 
 LONEMS_DAMAGE_BRANCH_ANY(DamageBranchStep::kPCap, 0xD34140) {
-  if (!character::IsDSlayerJob(context.user.job)) {
+  if (!job::IsDSlayerJob(context.user.job)) {
     return;
   }
   const LearnedSkill blue_blood = context.Skill(SkillId::kDSlayer4BlueBlood);

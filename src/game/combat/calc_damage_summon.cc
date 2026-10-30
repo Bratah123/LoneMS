@@ -7,7 +7,7 @@
 #include <optional>
 #include <span>
 
-#include "game/character/job.h"
+#include "game/job/job.h"
 #include "game/combat/calc_damage.h"
 #include "game/combat/calc_damage_pvm.h"
 #include "game/combat/damage_branch.h"
@@ -21,7 +21,7 @@ namespace lonems::game::combat {
 
 namespace {
 
-using character::Job;
+using job::Job;
 using mob::MobStatFlag;
 using skill::SkillId;
 using stat::CharacterTemporaryStat;
@@ -98,10 +98,10 @@ int32_t MobStatusValue(const CalcDamageMob& mob, const MobStatFlag stat) {
 
 // is_nightlord_job, is_captain_job and is_cannonshooter_job
 bool IsMasteryAttackTypeJob(const int32_t job) {
-  return character::IsJobLine(job, Job::kAssassin) ||
-         character::IsJobLine(job, Job::kGunslinger) ||
-         character::IsJobLine(job, Job::kCannonShooter2) ||
-         job == character::JobId(Job::kCannonShooter);
+  return job::IsJobLine(job, Job::kAssassin) ||
+         job::IsJobLine(job, Job::kGunslinger) ||
+         job::IsJobLine(job, Job::kCannonShooter2) ||
+         job == job::JobId(Job::kCannonShooter);
 }
 
 // The SvM prefix: fixDamage, the hit and the immunities. A value is the line
@@ -285,7 +285,7 @@ std::optional<int32_t> GetSummonedAttackDamage(
     const int32_t init_damage, const int32_t attack_skill_id,
     const int32_t target_count) {
   const int32_t looked_up = attack_skill_id != 0 ? attack_skill_id : skill_id;
-  if (character::IsJobBranch(skill::GetSkillRoot(looked_up),
+  if (job::IsJobBranch(skill::GetSkillRoot(looked_up),
                              Job::kWildHunter)) {
     return std::nullopt;
   }

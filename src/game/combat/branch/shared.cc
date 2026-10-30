@@ -3,7 +3,7 @@
 #include <cstdint>
 #include <optional>
 
-#include "game/character/job.h"
+#include "game/job/job.h"
 #include "game/combat/calc_damage.h"
 #include "game/combat/calc_damage_pvm.h"
 #include "game/combat/damage_branch.h"
@@ -14,14 +14,14 @@
 
 namespace lonems::game::combat {
 
-using character::JobRace;
+using job::JobRace;
 using mob::MobStatFlag;
 using skill::SkillId;
 
 namespace {
 
 bool HasDeadlyChargeForMihile(const DamageBranchContext& context) {
-  return character::IsMichaelJob(context.user.job) &&
+  return job::IsMichaelJob(context.user.job) &&
          context.MobStatusValue(MobStatFlag::kDeadlyCharge) > 0;
 }
 
@@ -43,13 +43,13 @@ std::optional<SkillId> GetDodgeSkillId(const int32_t job) {
 
 std::optional<SkillId> GetDisabledMobPassive(const int32_t job,
                                              const bool with_kaiser) {
-  if (character::IsDSlayerJob(job)) {
+  if (job::IsDSlayerJob(job)) {
     return SkillId::kDSlayer3InsultToInjury;
   }
-  if (character::IsMichaelJob(job)) {
+  if (job::IsMichaelJob(job)) {
     return SkillId::kMichael3RighteousIndignation;
   }
-  if (with_kaiser && character::IsKaiserJob(job)) {
+  if (with_kaiser && job::IsKaiserJob(job)) {
     return SkillId::kKaiser3AdvancedInnerBlaze;
   }
   return std::nullopt;
@@ -158,8 +158,8 @@ LONEMS_DAMAGE_BRANCH_SKILL(
 }
 
 LONEMS_DAMAGE_BRANCH_ANY(DamageBranchStep::kPElement, 0xD31C54) {
-  const bool cygnus = character::IsJobRace(context.user.job, JobRace::kCygnus);
-  if (!cygnus && !character::IsMercedesJob(context.user.job)) {
+  const bool cygnus = job::IsJobRace(context.user.job, JobRace::kCygnus);
+  if (!cygnus && !job::IsMercedesJob(context.user.job)) {
     return;
   }
   const LearnedSkill learned =
@@ -182,7 +182,7 @@ LONEMS_DAMAGE_BRANCH_SKILL(DamageBranchStep::kPSkillDamage, 0xD32305,
 LONEMS_DAMAGE_BRANCH_ANY(DamageBranchStep::kPAfterCritical, 0xD32B6C) {
   const int32_t job = context.user.job;
   const bool slowed =
-      (character::IsKaiserJob(job) || character::IsDSlayerJob(job)) &&
+      (job::IsKaiserJob(job) || job::IsDSlayerJob(job)) &&
       context.MobStatusValue(MobStatFlag::kSpeed) < 0;
   if (!HasAbnormalStatus(context) && !HasDeadlyChargeForMihile(context) &&
       !slowed) {
@@ -207,9 +207,9 @@ LONEMS_DAMAGE_BRANCH_SKILL(DamageBranchStep::kPAfterCritical, 0xD32CD8,
     return;
   }
   const int32_t job = context.user.job;
-  if ((character::IsAngelicBursterJob(job) &&
+  if ((job::IsAngelicBursterJob(job) &&
        context.UsedSkillIs(SkillId::kABurster3ShiningStarBurst)) ||
-      (character::IsXenonJob(job) &&
+      (job::IsXenonJob(job) &&
        context.UsedSkillIs(SkillId::kResHybrid3CombatSwitchAirWhip))) {
     context.damage = context.damage + context.damage;
   }

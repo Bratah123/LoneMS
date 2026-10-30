@@ -25,7 +25,7 @@
 #include "account/account.h"
 #include "game/character/character_data.h"
 #include "game/character/character_stat.h"
-#include "game/character/job.h"
+#include "game/job/job.h"
 #include "game/character/level.h"
 #include "game/character/non_combat_stat.h"
 #include "game/combat/attack_handler.h"
@@ -241,7 +241,7 @@ User::User(std::shared_ptr<net::ClientSocket> socket, const uint64_t session,
 
 // CFuncKeyMappedMan::OnInit 0x8BB230 reads the 5 layouts for a Beast Tamer
 void User::DropUnusedBeastTamerLayouts() {
-  if (!game::character::IsBeastTamerJob(
+  if (!game::job::IsBeastTamerJob(
           character_data_->character_stat().job)) {
     key_mapped_.func_key_mapped_man.beast_tamer_func_key_mapped.Release();
   }
@@ -813,7 +813,7 @@ bool User::SetJob(const int16_t job) {
   stat.job = job;
   DropUnusedBeastTamerLayouts();
   uint64_t flags = cs::kJob;
-  if (game::character::IsExtendSpJob(job)) {
+  if (game::job::IsExtendSpJob(job)) {
     flags |= cs::kSp;
   }
   if (game::character::IsNoManaJob(job) && (stat.mp != 0 || stat.max_mp != 0)) {
@@ -894,7 +894,7 @@ void User::GrantJobMasterLevels(const int16_t job) {
   for (const wz::SkillEntry& skill : wz::SkillInfo::Get().skills()) {
     if (game::skill::GetSkillRoot(skill.skill_id()) != job ||
         skill.master_level() <= 0 || skill.invisible() || skill.hyper() != 0 ||
-        !game::character::IsSkillNeedMasterLevel(skill.skill_id())) {
+        !game::job::IsSkillNeedMasterLevel(skill.skill_id())) {
       continue;
     }
     const game::character::SkillRecord* current =

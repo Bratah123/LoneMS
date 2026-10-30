@@ -13,7 +13,7 @@
 #include <variant>
 
 #include "game/character/character_data.h"
-#include "game/character/job.h"
+#include "game/job/job.h"
 #include "game/character/new_character.h"
 #include "game/combat/calc_damage.h"
 #include "game/combat/calc_damage_pvm.h"
@@ -61,8 +61,8 @@ constexpr int32_t kEquipCategoryDivisor = 10'000;
 
 // is_crossbow_job 0x4A1030
 bool IsCrossbowJob(const int32_t job) {
-  return job >= character::JobId(character::Job::kCrossbowman) &&
-         job <= character::JobId(character::Job::kCrossbowMaster);
+  return job >= job::JobId(job::Job::kCrossbowman) &&
+         job <= job::JobId(job::Job::kCrossbowMaster);
 }
 
 // TryDoingMeleeAttack 0x14E5874: is_admin_job or sub_D43920 sets bInvincible
@@ -95,8 +95,8 @@ constexpr int32_t kTotalPddMddToPdd = 0;
 
 // PDamageForPvM reads total_pdd only in its Hayato block (0xD328FB)
 bool ReadsTotalPdd(const int32_t job) {
-  return character::IsJobBranch(job, character::Job::kHayato) ||
-         job == character::JobId(character::Job::kHayatoJr);
+  return job::IsJobBranch(job, job::Job::kHayato) ||
+         job == job::JobId(job::Job::kHayatoJr);
 }
 
 // sub_D2ADA0: GetPDD with a param built by SetFromPSD and SetFromAPSD only
@@ -300,7 +300,7 @@ CalcDamageSupport GetLiveInputSupport(const stat::BasicStat& basic,
     return CalcDamageSupport::kBeastTamerMode;
   }
   // CheckDragonFury 0x16D5BB0 keeps 0 while 22160000 is unlearned
-  if (character::IsEvanJob(job) &&
+  if (job::IsEvanJob(job) &&
       HasLearned(skills, skill::kDragonFurySkill) &&
       !skill::HasSkillEvent(skill::SkillIdValue(skill::kDragonFurySkill),
                             skill::SkillEvent::kStatChanged)) {

@@ -4,7 +4,7 @@
 #include <cstdint>
 #include <string_view>
 
-#include "game/character/job.h"
+#include "game/job/job.h"
 
 namespace lonems::user {
 class User;
@@ -47,17 +47,17 @@ class JobScope {
  public:
   enum class Kind : uint8_t { kRace, kBranch, kLine, kExact, kPredicate };
 
-  [[nodiscard]] static constexpr JobScope Race(const character::JobRace race) {
+  [[nodiscard]] static constexpr JobScope Race(const job::JobRace race) {
     return {Kind::kRace, static_cast<int32_t>(race), nullptr};
   }
-  [[nodiscard]] static constexpr JobScope Branch(const character::Job job) {
-    return {Kind::kBranch, character::JobId(job), nullptr};
+  [[nodiscard]] static constexpr JobScope Branch(const job::Job job) {
+    return {Kind::kBranch, job::JobId(job), nullptr};
   }
-  [[nodiscard]] static constexpr JobScope Line(const character::Job job) {
-    return {Kind::kLine, character::JobId(job), nullptr};
+  [[nodiscard]] static constexpr JobScope Line(const job::Job job) {
+    return {Kind::kLine, job::JobId(job), nullptr};
   }
-  [[nodiscard]] static constexpr JobScope Exact(const character::Job job) {
-    return {Kind::kExact, character::JobId(job), nullptr};
+  [[nodiscard]] static constexpr JobScope Exact(const job::Job job) {
+    return {Kind::kExact, job::JobId(job), nullptr};
   }
   [[nodiscard]] static constexpr JobScope Predicate(
       const JobPredicate predicate) {

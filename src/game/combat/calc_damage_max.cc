@@ -6,7 +6,7 @@
 
 #include "game/character/avatar_look.h"
 #include "game/character/character_data.h"
-#include "game/character/job.h"
+#include "game/job/job.h"
 #include "game/character/new_character.h"
 #include "game/combat/calc_damage.h"
 #include "game/combat/calc_damage_pvm.h"
@@ -95,24 +95,24 @@ int32_t ItemId(const inventory::InventoryItem& found) {
 }
 
 bool IsJettJob(const int32_t job) {
-  return character::IsJobLine(job, character::Job::kJett2) ||
-         job == character::JobId(character::Job::kJett);
+  return job::IsJobLine(job, job::Job::kJett2) ||
+         job == job::JobId(job::Job::kJett);
 }
 
 bool IsLuminousJob(const int32_t job) {
-  return character::IsJobBranch(job, character::Job::kLuminous) ||
-         job == character::JobId(character::Job::kLuminousJr);
+  return job::IsJobBranch(job, job::Job::kLuminous) ||
+         job == job::JobId(job::Job::kLuminousJr);
 }
 
 bool IsHayatoJob(const int32_t job) {
-  return character::IsJobBranch(job, character::Job::kHayato) ||
-         job == character::JobId(character::Job::kHayatoJr);
+  return job::IsJobBranch(job, job::Job::kHayato) ||
+         job == job::JobId(job::Job::kHayatoJr);
 }
 
 bool IsBishopLineJob(const int32_t job) {
-  return job == character::JobId(character::Job::kCleric) ||
-         job == character::JobId(character::Job::kPriest) ||
-         job == character::JobId(character::Job::kBishop);
+  return job == job::JobId(job::Job::kCleric) ||
+         job == job::JobId(job::Job::kPriest) ||
+         job == job::JobId(job::Job::kBishop);
 }
 
 // is_correct_bullet_item 0xD026F0
@@ -159,7 +159,7 @@ int32_t FindBullet(const character::CharacterData& character,
                    const MaxDamageArgs& args) {
   if (!std::ranges::contains(kBulletWeaponTypes,
                              character::GetWeaponType(args.weapon_item_id)) ||
-      character::IsJobBranch(basic.job, character::Job::kMechanic) ||
+      job::IsJobBranch(basic.job, job::Job::kMechanic) ||
       temporary.GetValue(Cts::kSoulArrow) != 0 || IsJettJob(basic.job)) {
     return 0;
   }
@@ -268,7 +268,7 @@ int32_t GetWindowDamageRate(const character::CharacterData& character,
     }
   }
   if (character.character_stat().job ==
-          character::JobId(character::Job::kPaladin) &&
+          job::JobId(job::Job::kPaladin) &&
       temporary.GetValue(Cts::kChargeBuff) > 0) {
     const LearnedSkill blast =
         skills.GetSkill(skill::SkillIdValue(skill::SkillId::kPaladinBlast));
@@ -370,7 +370,7 @@ MaxDamageArgs MakeMaxDamageArgs(const character::CharacterData& character,
   if (weapon == 0) {
     weapon = kBareHandItemId;
   }
-  if (character::IsAngelicBursterJob(look.job) && look.weapon_id != 0) {
+  if (job::IsAngelicBursterJob(look.job) && look.weapon_id != 0) {
     weapon = look.weapon_id;
   }
   return {
@@ -442,7 +442,7 @@ DamageRange GetMaxDamage(const character::CharacterData& character,
                              static_cast<double>(max)) +
                             kMinDamageRound);
   int32_t psd_damage_r = args.psd_damage_r;
-  if (character::IsXenonJob(basic.job)) {
+  if (job::IsXenonJob(basic.job)) {
     psd_damage_r = util::AddWrapped(
         psd_damage_r,
         stat::GetMultilateralBuff(character, stat::MultilateralBuff::kDamage));

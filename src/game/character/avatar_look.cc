@@ -3,7 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 
-#include "game/character/job.h"
+#include "game/job/job.h"
 #include "net/packet.h"
 
 namespace lonems::game::character {
@@ -55,13 +55,13 @@ void AvatarLook::Encode(net::OutPacket& packet) const {
   for (const int32_t pet_id : pet_ids) {
     packet.Encode4(static_cast<uint32_t>(pet_id));
   }
-  if (IsDemonJob(job)) {
+  if (job::IsDemonJob(job)) {
     packet.Encode4(static_cast<uint32_t>(demon_slayer_def_face_acc));
-  } else if (IsXenonJob(job)) {
+  } else if (job::IsXenonJob(job)) {
     packet.Encode4(static_cast<uint32_t>(xenon_def_face_acc));
-  } else if (IsZeroJob(job)) {
+  } else if (job::IsZeroJob(job)) {
     packet.Encode1(is_zero_beta_look ? 1 : 0);
-  } else if (IsBeastTamerJob(job)) {
+  } else if (job::IsBeastTamerJob(job)) {
     packet.Encode4(static_cast<uint32_t>(beast_tamer_def_face_acc));
     packet.Encode1(beast_tamer_has_ear ? 1 : 0);
     packet.Encode4(static_cast<uint32_t>(beast_tamer_ear_id));
@@ -90,13 +90,13 @@ void AvatarLook::Decode(net::InPacket& packet) {
   for (int32_t& pet_id : pet_ids) {
     pet_id = static_cast<int32_t>(packet.Decode4());
   }
-  if (IsDemonJob(job)) {
+  if (job::IsDemonJob(job)) {
     demon_slayer_def_face_acc = static_cast<int32_t>(packet.Decode4());
-  } else if (IsXenonJob(job)) {
+  } else if (job::IsXenonJob(job)) {
     xenon_def_face_acc = static_cast<int32_t>(packet.Decode4());
-  } else if (IsZeroJob(job)) {
+  } else if (job::IsZeroJob(job)) {
     is_zero_beta_look = packet.Decode1() != 0;
-  } else if (IsBeastTamerJob(job)) {
+  } else if (job::IsBeastTamerJob(job)) {
     beast_tamer_def_face_acc = static_cast<int32_t>(packet.Decode4());
     beast_tamer_has_ear = packet.Decode1() != 0;
     beast_tamer_ear_id = static_cast<int32_t>(packet.Decode4());

@@ -8,7 +8,7 @@
 #include <optional>
 #include <span>
 
-#include "game/character/job.h"
+#include "game/job/job.h"
 #include "game/combat/calc_damage.h"
 #include "game/combat/calc_damage_pvm.h"
 #include "game/combat/combat.h"
@@ -357,7 +357,7 @@ int32_t GetBulletCount(const CalcDamageSkillSource& skills,
 // The Crossbow Master Bolt Surplus step of all three senders (0x14E4A99)
 int32_t AddBoltSurplus(const CalcDamageSkillSource& skills, const int32_t job,
                        const int32_t count) {
-  if (job != character::JobId(character::Job::kCrossbowMaster) || count <= 1) {
+  if (job != job::JobId(job::Job::kCrossbowMaster) || count <= 1) {
     return count;
   }
   const LearnedSkill surplus =
@@ -399,7 +399,7 @@ int32_t AddShieldAttack(const AttackCountInput& input, const int32_t count) {
   const stat::TemporaryStats& temporary = *input.temporary;
   const int32_t shield =
       temporary.GetValue(CharacterTemporaryStat::kShieldAttack);
-  if (!character::IsJobBranch(input.job, character::Job::kBMage) ||
+  if (!job::IsJobBranch(input.job, job::Job::kBMage) ||
       !HasSkill(kShieldAttackSkills, input.skill_id) || shield <= 0 ||
       !IsSkill(temporary.GetReason(CharacterTemporaryStat::kAttackCountX),
                SkillId::kBMage4BattleMaster)) {
@@ -526,7 +526,7 @@ int32_t GetMaxTargets(const AttackCountInput& input) {
   if (input.entry == nullptr) {
     // TryDoingMeleeAttack 0x14E2904: only an Aran polearm basic attack
     if (input.type != AttackType::kShoot && input.type != AttackType::kMagic &&
-        character::IsAranJob(input.job) &&
+        job::IsAranJob(input.job) &&
         input.weapon_type == static_cast<int32_t>(item::WeaponType::kPolearm)) {
       return std::min(
           input.level / kAranBasicAttackLevelStep + kAranBasicAttackTargets,
@@ -612,11 +612,11 @@ bool IsMeleeDamageDecRateByTarget(const int32_t skill_id,
   }
   return skill_type == kDecRateByTargetSkillType &&
          (HasSkill(kDecRateByTargetSources, final_attack_source_skill) ||
-          character::IsMichaelJob(job) || character::IsDualJob(job));
+          job::IsMichaelJob(job) || job::IsDualJob(job));
 }
 
 bool IsDamageSharedSkillForAran(const int32_t skill_id, const int32_t job) {
-  return skill_id == 0 && !character::IsAranJob(job);
+  return skill_id == 0 && !job::IsAranJob(job);
 }
 
 double GetSharedDamageRate(const int32_t level, const int32_t target_count,
@@ -689,7 +689,7 @@ bool IsFireMagicSkill(const int32_t skill_id) {
 std::optional<ManaBurn> GetManaBurn(const CalcDamageSkillSource& skills,
                                     const AttackType type, const int32_t job,
                                     const int32_t skill_id) {
-  if (type != AttackType::kMagic || !character::IsMage1Job(job) ||
+  if (type != AttackType::kMagic || !job::IsMage1Job(job) ||
       skill_id == 0 || !IsFireMagicSkill(skill_id)) {
     return std::nullopt;
   }

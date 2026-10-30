@@ -14,7 +14,7 @@
 #include "db/character_repository.h"
 #include "game/character/avatar_data.h"
 #include "game/character/avatar_look.h"
-#include "game/character/job.h"
+#include "game/job/job.h"
 #include "game/inventory/inventory.h"
 #include "game/item/item_slot.h"
 #include "net/packet.h"
@@ -862,12 +862,12 @@ AvatarLook CharacterData::LoadLook(const BodyPartItems& cash,
   look.weapon_id = normal[kWeaponBodyPart].item_id;
   look.sub_weapon_id = normal[kSubWeaponBodyPart].item_id;
   const bool elf_ear = ParseInt(GetQuestEx(kElfEarQuestId, kElfEarKey)) != 0;
-  look.draw_elf_ear = IsMercedesJob(look.job) ? !elf_ear : elf_ear;
-  if (IsDemonJob(look.job)) {
+  look.draw_elf_ear = job::IsMercedesJob(look.job) ? !elf_ear : elf_ear;
+  if (job::IsDemonJob(look.job)) {
     look.demon_slayer_def_face_acc = stat.def_face_acc;
-  } else if (IsXenonJob(look.job)) {
+  } else if (job::IsXenonJob(look.job)) {
     look.xenon_def_face_acc = stat.def_face_acc;
-  } else if (IsZeroJob(look.job)) {
+  } else if (job::IsZeroJob(look.job)) {
     const bool beta_weapon =
         look.hair_equip[kWeaponBodyPart] / kItemGroupDivisor ==
             kZeroBetaWeaponGroup ||
@@ -887,7 +887,7 @@ AvatarLook CharacterData::LoadLook(const BodyPartItems& cash,
     look.hair_equip[kSubWeaponBodyPart] = 0;
     look.unseen_equip[kSubWeaponBodyPart] = 0;
     look.sub_weapon_id = 0;
-  } else if (IsBeastTamerJob(look.job)) {
+  } else if (job::IsBeastTamerJob(look.job)) {
     look.beast_tamer_def_face_acc = stat.def_face_acc;
   }
   return look;
@@ -895,7 +895,7 @@ AvatarLook CharacterData::LoadLook(const BodyPartItems& cash,
 
 // sub_6CF820: ear and tail come from QuestEx 59300 (normal look only)
 void CharacterData::ApplyBeastTamerLook(AvatarLook& look) const {
-  if (!IsBeastTamerJob(look.job)) {
+  if (!job::IsBeastTamerJob(look.job)) {
     return;
   }
   look.beast_tamer_has_ear =
@@ -964,7 +964,7 @@ AvatarLook CharacterData::LoadZeroBetaLook() const {
 
 // AvatarLook::LoadFromCharacterData 0x6D0A60: beta when ZeroInfo::bIsBeta
 AvatarLook CharacterData::MakeAvatarLook() const {
-  return IsZeroJob(character_stat_.job) && zero_info_.is_beta
+  return job::IsZeroJob(character_stat_.job) && zero_info_.is_beta
              ? LoadZeroBetaLook()
              : LoadAlphaLook();
 }
@@ -974,7 +974,7 @@ AvatarData CharacterData::MakeAvatarData() const {
                   .character_card = MakeCharacterCard(),
                   .avatar_look = MakeAvatarLook(),
                   .zero_sub_avatar_look = {}};
-  if (IsZeroJob(character_stat_.job)) {
+  if (job::IsZeroJob(character_stat_.job)) {
     data.zero_sub_avatar_look =
         zero_info_.is_beta ? LoadAlphaLook() : LoadZeroBetaLook();
   }

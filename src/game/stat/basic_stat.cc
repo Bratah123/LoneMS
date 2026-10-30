@@ -12,7 +12,7 @@
 #include "game/character/character_data.h"
 #include "game/character/character_records.h"
 #include "game/character/character_stat.h"
-#include "game/character/job.h"
+#include "game/job/job.h"
 #include "game/character/level.h"
 #include "game/character/non_combat_stat.h"
 #include "game/combat/calc_damage.h"
@@ -96,11 +96,11 @@ constexpr uint8_t kFirstInnerAbilityPos = 1;
 constexpr uint8_t kLastInnerAbilityPos = 3;
 
 // BasicStat::GetHpUpByStarForce 0xD1EA90 jobs
-constexpr auto kStarForceHpJobs = std::to_array<character::Job>({
-    character::Job::kDAvenger,
-    character::Job::kDAvenger2,
-    character::Job::kDAvenger3,
-    character::Job::kDAvenger4,
+constexpr auto kStarForceHpJobs = std::to_array<job::Job>({
+    job::Job::kDAvenger,
+    job::Job::kDAvenger2,
+    job::Job::kDAvenger3,
+    job::Job::kDAvenger4,
 });
 // GetHpUpByStarForce needs this skill learned
 constexpr SkillId kStarForceHpSkill = SkillId::kDSlayerJrStarForceConversion;
@@ -337,8 +337,8 @@ wz::SkillLevelData LearnedLevelData(const CharacterData& character,
 
 // 0x5B15E0, named is_kinesis_job in the IDB, tests for Kanna in v162.4
 bool IsKannaJob(const int32_t job) {
-  return character::IsJobBranch(job, character::Job::kKanna) ||
-         job == character::JobId(character::Job::kKannaJr);
+  return job::IsJobBranch(job, job::Job::kKanna) ||
+         job == job::JobId(job::Job::kKannaJr);
 }
 
 // BasicStatRateOption, what ApplyItemOptionR 0xD09F70 adds the rates to
@@ -720,11 +720,11 @@ constexpr int32_t kZeroBetaDigit = 1;
 // is_match_skill 0xC6D710 lets this root through for both forms
 constexpr int32_t kBothZeroFormsSkillRoot = 9500;
 // sub_12530D0: skill roots 11200, 11210, 11211 and 11212 are families 1 to 4
-constexpr auto kBeastTamerFamilyRoots = std::to_array<character::Job>({
-    character::Job::kBeastTamer,
-    character::Job::kBeastTamer2,
-    character::Job::kBeastTamer3,
-    character::Job::kBeastTamer4,
+constexpr auto kBeastTamerFamilyRoots = std::to_array<job::Job>({
+    job::Job::kBeastTamer,
+    job::Job::kBeastTamer2,
+    job::Job::kBeastTamer3,
+    job::Job::kBeastTamer4,
 });
 
 bool IsAnyOf(const std::span<const SkillId> skills, const int32_t skill_id) {
@@ -733,14 +733,14 @@ bool IsAnyOf(const std::span<const SkillId> skills, const int32_t skill_id) {
 
 bool IsZeroFormSkill(const int32_t skill_id, const int32_t digit) {
   const int32_t root = skill::GetSkillRoot(skill_id);
-  return character::IsZeroJob(root) && !character::IsBeginnerJob(root) &&
+  return job::IsZeroJob(root) && !job::IsBeginnerJob(root) &&
          skill_id % kZeroFormDigitModulo / kZeroFormDigitDivisor == digit;
 }
 
 // is_match_skill 0xC6D710: whether a skill counts in this Zero form
 bool IsMatchSkill(const bool beta, const int32_t skill_id) {
   const int32_t root = skill::GetSkillRoot(skill_id);
-  if (character::IsBeginnerJob(root) ||
+  if (job::IsBeginnerJob(root) ||
       (skill_id > 0 && root == kBothZeroFormsSkillRoot)) {
     return true;
   }
@@ -775,7 +775,7 @@ bool IsStolenPassiveWithoutOwnPsd(const int32_t job,
 int32_t GetBeastTamerFamily(const int32_t skill_id) {
   const int32_t root = skill::GetSkillRoot(skill_id);
   for (size_t family = 0; family < kBeastTamerFamilyRoots.size(); ++family) {
-    if (root == character::JobId(kBeastTamerFamilyRoots[family])) {
+    if (root == job::JobId(kBeastTamerFamilyRoots[family])) {
       return static_cast<int32_t>(family) + 1;
     }
   }
@@ -784,7 +784,7 @@ int32_t GetBeastTamerFamily(const int32_t skill_id) {
 
 // sub_1488410: a Beast Tamer's non-hyper family skill needs that family's mode
 bool IsBeastTamerFamilyGated(const int32_t job, const wz::SkillEntry& entry) {
-  return character::IsBeastTamerJob(job) && entry.hyper() == 0 &&
+  return job::IsBeastTamerJob(job) && entry.hyper() == 0 &&
          GetBeastTamerFamily(entry.skill_id()) != 0;
 }
 
@@ -937,7 +937,7 @@ void ApplySkillRecords(PassiveSkillData& psd, const CharacterData& character,
                        const TemporaryStats& temporary,
                        const PassiveSkillContext& context) {
   const int32_t job = character.character_stat().job;
-  const bool zero = character::IsZeroJob(job);
+  const bool zero = job::IsZeroJob(job);
   // GetPassiveSkillData 0x1492C30: a Zero in beta form reads the beta data
   const bool beta = zero && character.zero_info().is_beta;
   const wz::SkillInfo& skills = wz::SkillInfo::Get();
@@ -1109,7 +1109,7 @@ int32_t GetTotalChuc(const CharacterData& character,
                      const int16_t last_position) {
   const inventory::Inventory& equips =
       character.inventory(inventory::InventoryType::kEquip);
-  const bool zero = character::IsZeroJob(character.character_stat().job);
+  const bool zero = job::IsZeroJob(character.character_stat().job);
   const int16_t shield = static_cast<int16_t>(BodyPart::kShield);
   int32_t total = 0;
   for (int16_t position = 0; position >= last_position; --position) {
@@ -1134,7 +1134,7 @@ int32_t GetTotalChuc(const CharacterData& character,
 }
 
 int32_t BasicStat::GetHpUpByStarForce(const CharacterData& character) const {
-  if (!std::ranges::contains(kStarForceHpJobs, job, character::JobId)) {
+  if (!std::ranges::contains(kStarForceHpJobs, job, job::JobId)) {
     return 0;
   }
   if (skill::GetSkillLevel(character, skill::SkillIdValue(kStarForceHpSkill))
@@ -1154,7 +1154,7 @@ int32_t BasicStat::GetHpUpByStarForce(const CharacterData& character) const {
 int32_t GetMultilateralBuff(const CharacterData& character,
                             const MultilateralBuff buff) {
   const CharacterStat& stat = character.character_stat();
-  if (!character::IsXenonJob(stat.job)) {
+  if (!job::IsXenonJob(stat.job)) {
     return 0;
   }
   std::array<int32_t, kMultilateralSkills.size()> thresholds{};
@@ -1474,7 +1474,7 @@ void BasicStat::SetFrom(const CharacterData& character,
     }
     apply_non_bp(*worn.worn.equip, worn.array);
   }
-  if (character::IsZeroJob(job) && character.zero_info().is_beta) {
+  if (job::IsZeroJob(job) && character.zero_info().is_beta) {
     for (size_t i = 0; i < zero_parts.size(); ++i) {
       const item::ItemSlotEquip* equip = zero_parts[i];
       if (equip == nullptr &&
@@ -1690,7 +1690,7 @@ void BasicStat::SetFrom(const CharacterData& character,
     mmp += Percent(mmp, multilateral);
     mmp -= Percent(mmp, temporary.GetValue(CTS::kMMPCutR));
   }
-  if (IsDSlayerJobBorn(job) || character::IsZeroJob(job)) {
+  if (IsDSlayerJobBorn(job) || job::IsZeroJob(job)) {
     mmp += psd.mdf + temporary.GetValue(CTS::kIndieMDF);
   }
   if (const int32_t mp_limit = temporary.GetValue(CTS::kLimitMP);
