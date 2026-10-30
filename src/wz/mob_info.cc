@@ -126,6 +126,71 @@ MobZoneRate LoadMobZoneRate(WzProperty entry, const std::string_view side) {
           .heal_rate = entry["healRate"].GetInt(side, 0)};
 }
 
+// LoadMobActionWithLock 0x48F23C: frame +0x80 tDelay when the canvas has none
+constexpr int32_t kDefaultMobFrameDelay = 120;
+// LoadMobActionWithLock 0x48F2C6 / 0x48F373: frame a0 +0x84 and a1 +0x88 unset
+constexpr int32_t kUnsetFrameAlpha = -1;
+// PrepareActionLayer 0xADF8C0 hands a0 / a1 to InsertCanvas, 255 is opaque
+constexpr int32_t kOpaqueFrameAlpha = 255;
+// A uol that names another uol is followed at most this many times
+constexpr int32_t kMaxUolHops = 8;
+// An info/link or action link chain is followed at most this many mobs deep
+constexpr int32_t kMaxLinkHops = 8;
+
+// The die1 an image holds itself, before any link is followed
+struct OwnDie1 {
+  int32_t template_id = 0;
+  bool present = false;
+  int32_t action_link = 0;
+  int32_t info_link = 0;
+  int32_t fade_start = 0;
+};
+
+// A uol's path is relative to the directory that holds it
+WzProperty ResolveUol(WzProperty node) {
+  for (int32_t hop = 0;
+       hop < kMaxUolHops && node.valid() && node.type() == WzNodeType::kUol;
+       ++hop) {
+    node = node.parent().Resolve(node.GetString());
+  }
+  return node;
+}
+
+bool IsTranslucentAlpha(const int32_t alpha) {
+  return alpha >= 0 && alpha < kOpaqueFrameAlpha;
+}
+
+// LoadMobActionWithLock 0x48EBC0 takes every canvas child in order
+int32_t GetFadeStart(const WzProperty action) {
+  int32_t elapsed = 0;
+  for (const WzProperty child : action) {
+    const WzProperty frame = ResolveUol(child);
+    if (!frame.valid() || frame.type() != WzNodeType::kCanvas) {
+      continue;
+    }
+    if (IsTranslucentAlpha(frame.GetInt("a0", kUnsetFrameAlpha)) ||
+        IsTranslucentAlpha(frame.GetInt("a1", kUnsetFrameAlpha))) {
+      return elapsed;
+    }
+    elapsed += frame.GetInt("delay", kDefaultMobFrameDelay);
+  }
+  return elapsed;
+}
+
+OwnDie1 LoadOwnDie1(const int32_t template_id, const WzProperty image,
+                    const int32_t info_link) {
+  const WzProperty die1 = ResolveUol(image["die1"]);
+  if (!die1.valid()) {
+    return {.template_id = template_id, .info_link = info_link};
+  }
+  // LoadMobActionWithLock 0x48EE0F: an action's link names the image to use
+  return {.template_id = template_id,
+          .present = true,
+          .action_link = die1.GetInt("link", 0),
+          .info_link = info_link,
+          .fade_start = GetFadeStart(die1)};
+}
+
 }  // namespace
 
 void MobInfo::LoadInfo(MobTemplate& mob, WzProperty info) {
@@ -158,6 +223,7 @@ MobInfo MobInfo::Load(const WzPackage& mob_wz) {
   MobInfo info;
   std::vector<MobRanges> ranges;
   std::vector<DamageModificationRange> rules;
+  std::vector<OwnDie1> own_die1;
   for (const WzProperty image : mob_wz.root()) {
     std::string_view name = image.name();
     if (!name.ends_with(".img")) {
@@ -173,6 +239,7 @@ MobInfo MobInfo::Load(const WzPackage& mob_wz) {
     mob.property_ = image;
     const WzProperty mob_info = image["info"];
     LoadInfo(mob, mob_info);
+    own_die1.push_back(LoadOwnDie1(*template_id, image, mob.link_));
 
     MobRanges range;
     range.skills = Collect(info.skills_, mob_info["skill"], [&](WzProperty e) {
@@ -253,6 +320,27 @@ MobInfo MobInfo::Load(const WzPackage& mob_wz) {
     if (info.mobs_[i].template_id_ == info.mobs_[i + 1].template_id_) {
       throw std::runtime_error(std::format("Mob.wz mob {} appears twice",
                                            info.mobs_[i].template_id_));
+    }
+  }
+  std::ranges::sort(own_die1, {}, &OwnDie1::template_id);
+  const auto find_own_die1 = [&own_die1](const int32_t id) -> const OwnDie1* {
+    if (id == 0) {
+      return nullptr;
+    }
+    const auto it =
+        std::ranges::lower_bound(own_die1, id, {}, &OwnDie1::template_id);
+    return it != own_die1.end() && it->template_id == id ? &*it : nullptr;
+  };
+  // GetMobImgEntry 0x48E200 fills the actions an image lacks from info/link
+  for (MobTemplate& mob : info.mobs_) {
+    const OwnDie1* image = find_own_die1(mob.template_id_);
+    for (int32_t hop = 0; hop <= kMaxLinkHops && image != nullptr; ++hop) {
+      if (image->present && image->action_link == 0) {
+        mob.die1_fade_start_ = image->fade_start;
+        break;
+      }
+      image =
+          find_own_die1(image->present ? image->action_link : image->info_link);
     }
   }
   info.stats_.mobs = info.mobs_.size();

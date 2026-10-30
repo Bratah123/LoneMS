@@ -154,7 +154,8 @@ add_library(lonems_core OBJECT
     src/game/field/pool/npc_pool.cc
     src/game/field/pool/reactor_pool.cc
     src/game/field/pool/user_pool.cc
-    src/game/field/quick_move.cc
+    src/game/field/growth_helper/growth_helper.cc
+    src/game/field/quick_move/quick_move.cc
     src/game/item/item.cc
     src/game/item/item_growth.cc
     src/game/item/item_slot.cc
@@ -200,6 +201,7 @@ add_library(lonems_core OBJECT
     src/net/handlers/field/mob_handler.cc
     src/net/handlers/field/npc_handler.cc
     src/net/handlers/field/reactor_handler.cc
+    src/net/handlers/field/growth_helper_handler.cc
     src/net/handlers/field/quick_move_handler.cc
     src/net/handlers/field/transfer_channel_handler.cc
     src/net/handlers/field/transfer_field_handler.cc
@@ -546,6 +548,12 @@ if (LONEMS_BUILD_E2E AND EXISTS "${CMAKE_SOURCE_DIR}/e2e/handshake_e2e.cc")
         add_executable(LoneMSSampler e2e/sampler.cc)
         target_link_libraries(LoneMSSampler PRIVATE dbghelp)
     endif ()
+    get_directory_property(lonems_targets BUILDSYSTEM_TARGETS)
+    foreach (lonems_target IN LISTS lonems_targets)
+        if (lonems_target MATCHES "^LoneMS.+E2E$")
+            target_sources(${lonems_target} PRIVATE e2e/loopback_listen.cc)
+        endif ()
+    endforeach ()
 endif ()
 
 if (MINGW)

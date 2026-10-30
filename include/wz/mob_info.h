@@ -315,6 +315,8 @@ class MobTemplate {
 
   // CMobTemplate +804, the soul dungeon job category
   [[nodiscard]] int32_t mob_job_category() const { return mob_job_category_; }
+  // Milliseconds from the start of die1 until its first translucent frame
+  [[nodiscard]] int32_t die1_fade_start() const { return die1_fade_start_; }
 
   // sub_AF9210: the template has an info/mobZone
   [[nodiscard]] bool has_mob_zone() const { return has_mob_zone_; }
@@ -337,6 +339,7 @@ class MobTemplate {
 
   int32_t template_id_ = 0;
   int32_t mob_job_category_ = kNoMobJobCategory;
+  int32_t die1_fade_start_ = 0;
 #define LONEMS_MOB_MEMBER(accessor, key) int32_t accessor##_ = 0;
   LONEMS_MOB_INFO_INTS(LONEMS_MOB_MEMBER)
 #undef LONEMS_MOB_MEMBER

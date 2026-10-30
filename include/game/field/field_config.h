@@ -1,11 +1,11 @@
-#ifndef LONEMS_SERVER_FIELD_CONFIG_H_
-#define LONEMS_SERVER_FIELD_CONFIG_H_
+#ifndef LONEMS_GAME_FIELD_FIELD_CONFIG_H_
+#define LONEMS_GAME_FIELD_FIELD_CONFIG_H_
 
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
 
-namespace lonems::server {
+namespace lonems::game::field {
 
 // A field's foothold area counts as at least this wide and high for capacity
 inline constexpr int64_t kMinMobCapacityWidth = 800;
@@ -57,6 +57,6 @@ static_assert(kDefaultCreateMobInterval.count() > 0);
 static_assert(0 <= kDayStartHour && kDayStartHour < kNightStartHour &&
               kNightStartHour <= 24);
 
-}  // namespace lonems::server
+}  // namespace lonems::game::field
 
-#endif  // LONEMS_SERVER_FIELD_CONFIG_H_
+#endif  // LONEMS_GAME_FIELD_FIELD_CONFIG_H_

@@ -7,7 +7,7 @@
 
 namespace lonems::server {
 
-// LP 279 then LP 213 from server::kEventList. Must arrive before SetField
+// LP 279 then LP 213 from game::event::kEventList. Must arrive before SetField
 void SendEventList(net::ClientSocket& socket, int64_t now_unix_millis);
 
 }  // namespace lonems::server

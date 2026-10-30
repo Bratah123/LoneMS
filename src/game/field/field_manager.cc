@@ -17,16 +17,16 @@
 #include <system_error>
 #include <utility>
 
+#include "game/constants/mob_skill_constants.h"
 #include "game/field/field.h"
+#include "game/field/field_config.h"
 #include "game/field/field_data.h"
 #include "game/field/field_instance.h"
 #include "game/field/field_state.h"
-#include "game/constants/mob_skill_constants.h"
 #include "game/field/pool/npc_pool.h"
 #include "game/field/pool/user_pool.h"
 #include "script/script_engine.h"
 #include "script/script_library.h"
-#include "server/field_config.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "wz/field_info.h"
@@ -270,11 +270,11 @@ InstanceId FieldManager::NextInstanceId() {
 std::expected<FieldInstance*, InstanceCreateError> FieldManager::CreateInstance(
     FieldInstanceConfig config, std::unique_ptr<FieldInstanceOwner> owner,
     const uint32_t creator_character_id, const FieldClock::time_point now) {
-  if (instances_.size() >= server::kMaxFieldInstances) {
+  if (instances_.size() >= kMaxFieldInstances) {
     return std::unexpected(InstanceCreateError::kTooMany);
   }
   std::erase_if(recent_creations_, [now](const InstanceCreation& creation) {
-    return now - creation.at >= server::kFieldInstanceCreateInterval;
+    return now - creation.at >= kFieldInstanceCreateInterval;
   });
   if (creator_character_id != 0 &&
       std::ranges::any_of(recent_creations_,

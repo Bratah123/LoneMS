@@ -5,6 +5,8 @@ local island = {}
 island.kNotStarted = 0
 island.kStarted = 1
 island.kCompleted = 2
+-- The level Quest.wz 1401-1405, the Lith Harbor instructor quests, ask for
+island.kJobAdvancementLevel = 10
 
 island.quest = {
 	birth = 32200,

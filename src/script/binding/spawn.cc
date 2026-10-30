@@ -7,9 +7,9 @@
 #include <optional>
 
 #include "game/field/field.h"
+#include "game/field/field_config.h"
 #include "game/field/object_slots.h"
 #include "script/binding/binding.h"
-#include "server/field_config.h"
 #include "wz/mob_info.h"
 
 namespace lonems::script {
@@ -21,7 +21,7 @@ int PushSpawnedMobs(const ScriptArgs& args, game::field::Field& field,
   if (wz::MobInfo::Get().GetMobTemplate(mob_id) == nullptr) {
     luaL_error(state, "mob %d does not exist", mob_id);
   }
-  if (count < 1 || count > server::kMaxScriptSpawnMobs) {
+  if (count < 1 || count > game::field::kMaxScriptSpawnMobs) {
     luaL_argerror(state, count_arg, "count out of range");
   }
   lua_createtable(state, count, 0);

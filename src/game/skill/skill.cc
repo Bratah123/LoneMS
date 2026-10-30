@@ -28,6 +28,7 @@
 #include "game/stat/temporary_stat.h"
 #include "util/numeric.h"
 #include "util/rng.h"
+#include "wz/field_info.h"
 #include "wz/skill_info.h"
 
 namespace lonems::game::skill {
@@ -442,6 +443,28 @@ constexpr auto kPartyReviveSkills = std::to_array<SkillId>({
 });
 static_assert(std::ranges::is_sorted(kPartyReviveSkills));
 
+// CUserLocal::DoActiveSkill 0x154B2B0 tests these at 0x154FD05 .. 0x1553A68
+constexpr auto kFieldTransferSkills = std::to_array<SkillId>({
+    SkillId::kNoviceReturnToSpaceship,
+    SkillId::kNoviceMapleReturn,
+    SkillId::kNoblesseImperialRecall,
+    SkillId::kMercedesJrElvenBlessing,
+    SkillId::kPhantomJrToTheSkies,
+    SkillId::kCitizenSecretAssembly,
+    SkillId::kResHybridJrPromessaEscape,
+    SkillId::kABursterJrDayDreamer,
+    SkillId::kCommonElvenBlessing,
+    SkillId::kZeroJrTempleRecall,
+    SkillId::kBeastTamerJrHomewardBound,
+});
+static_assert(std::ranges::is_sorted(kFieldTransferSkills));
+// DoActiveSkill_FieldTransfer 0x1536F42: KMST FIELDOPT_PORTALSCROLLLIMIT
+constexpr uint32_t kFieldOptPortalScrollLimit = 0x20;
+// 0x1536F8F: KMST FIELDOPT_SPECIFICPORTALSCROLLLIMIT, for a named field
+constexpr uint32_t kFieldOptSpecificPortalScrollLimit = 0x100;
+// 0x1536F82: an x of 999999999 names no field and skips the 0x100 gate
+constexpr int32_t kNoFieldTransferTarget = 999999999;
+
 // get_novice_skill_point 0xC77820 adds the levels of these skills
 constexpr auto kNoviceSkillPointSkills = std::to_array<SkillId>({
     SkillId::kNoviceThreeSnails,    SkillId::kNoviceRecovery,
@@ -744,6 +767,40 @@ bool IsPartyStatChangeSkill(const int32_t skill_id) {
 bool IsPartyReviveSkill(const int32_t skill_id) {
   return std::ranges::binary_search(kPartyReviveSkills,
                                     static_cast<SkillId>(skill_id));
+}
+
+bool IsFieldTransferSkill(const int32_t skill_id) {
+  return std::ranges::binary_search(kFieldTransferSkills,
+                                    static_cast<SkillId>(skill_id));
+}
+
+std::string_view FieldTransferErrorName(const FieldTransferError error) {
+  switch (error) {
+    case FieldTransferError::kPortalScrollLimit:
+      return "the field blocks portal scrolls";
+    case FieldTransferError::kSpecificPortalScrollLimit:
+      return "the field blocks scrolls to a named field";
+    case FieldTransferError::kNoDestination:
+      return "x names no field";
+  }
+  return "unknown";
+}
+
+std::expected<int32_t, FieldTransferError> PlanFieldTransfer(
+    const int32_t field_limit, const wz::SkillLevelData& data) {
+  const auto option = static_cast<uint32_t>(field_limit);
+  if ((option & kFieldOptPortalScrollLimit) != 0) {
+    return std::unexpected(FieldTransferError::kPortalScrollLimit);
+  }
+  const int32_t destination = data.x();
+  if (destination != kNoFieldTransferTarget &&
+      (option & kFieldOptSpecificPortalScrollLimit) != 0) {
+    return std::unexpected(FieldTransferError::kSpecificPortalScrollLimit);
+  }
+  if (wz::FieldInfo::Get().GetField(destination) == nullptr) {
+    return std::unexpected(FieldTransferError::kNoDestination);
+  }
+  return destination;
 }
 
 bool IsInPartySkillRange(const wz::SkillLevelData& data,

@@ -9,12 +9,12 @@
 #include <string_view>
 #include <utility>
 
+#include "game/field/field_config.h"
 #include "game/field/object_slots.h"
 #include "game/field/pool/user_pool.h"
 #include "game/mob/mob.h"
 #include "game/mob/mob_behavior.h"
 #include "net/packets/field/mob_pool_packet.h"
-#include "server/field_config.h"
 #include "user/user.h"
 #include "util/rng.h"
 #include "wz/field_info.h"
@@ -81,9 +81,8 @@ DayTime DayTimeAt(const int64_t unix_millis) {
   const int64_t hour =
       ((unix_millis / kMillisPerHour % kHoursPerDay) + kHoursPerDay) %
       kHoursPerDay;
-  return hour >= server::kDayStartHour && hour < server::kNightStartHour
-             ? DayTime::kDay
-             : DayTime::kNight;
+  return hour >= kDayStartHour && hour < kNightStartHour ? DayTime::kDay
+                                                         : DayTime::kNight;
 }
 
 bool IsMobGenLife(const wz::FieldLife& life) {
@@ -120,17 +119,16 @@ MobCapacity GetMobCapacity(const wz::FieldTemplate& field) {
   const int64_t width = left <= right ? int64_t{right} - left : 0;
   const int64_t height = top <= bottom ? int64_t{bottom} - top : 0;
   const double area =
-      static_cast<double>(std::max(width, server::kMinMobCapacityWidth) *
-                          std::max(height, server::kMinMobCapacityHeight));
+      static_cast<double>(std::max(width, kMinMobCapacityWidth) *
+                          std::max(height, kMinMobCapacityHeight));
   const double rate = field.mob_rate() > 0 ? field.mob_rate() : 1.0;
   constexpr int32_t kLargestMin =
-      std::numeric_limits<int32_t>::max() / server::kMobCapacityMaxFactor;
+      std::numeric_limits<int32_t>::max() / kMobCapacityMaxFactor;
   const auto min = static_cast<int32_t>(
-      std::clamp(area * rate / static_cast<double>(server::kMobCapacityArea),
-                 1.0, static_cast<double>(kLargestMin)));
-  return MobCapacity{.min = min,
-                     .max = min * server::kMobCapacityMaxFactor,
-                     .unlimited = false};
+      std::clamp(area * rate / static_cast<double>(kMobCapacityArea), 1.0,
+                 static_cast<double>(kLargestMin)));
+  return MobCapacity{
+      .min = min, .max = min * kMobCapacityMaxFactor, .unlimited = false};
 }
 
 // Rises from min to max between the two field_config user percents
@@ -142,15 +140,15 @@ int32_t MobCapacityFor(const MobCapacity& capacity, const size_t user_count) {
       std::min<size_t>(user_count, std::numeric_limits<int32_t>::max()));
   const int64_t min = capacity.min;
   const int64_t user_percent = users * 100;
-  const int64_t rise_start = min * server::kMobCapacityRiseStartPercent;
+  const int64_t rise_start = min * kMobCapacityRiseStartPercent;
   if (user_percent <= rise_start) {
     return capacity.min;
   }
-  if (user_percent >= min * server::kMobCapacityFullPercent) {
+  if (user_percent >= min * kMobCapacityFullPercent) {
     return capacity.max;
   }
-  const int64_t rise_span = min * (server::kMobCapacityFullPercent -
-                                   server::kMobCapacityRiseStartPercent);
+  const int64_t rise_span =
+      min * (kMobCapacityFullPercent - kMobCapacityRiseStartPercent);
   const int64_t raised =
       min + ((capacity.max - min) * (user_percent - rise_start) / rise_span);
   return static_cast<int32_t>(std::clamp<int64_t>(raised, min, capacity.max));
@@ -194,7 +192,7 @@ void MobPool::BuildGens(const wz::FieldTemplate& field_template) {
   create_interval_ =
       field_template.create_mob_interval() > 0
           ? std::chrono::milliseconds(field_template.create_mob_interval())
-          : server::kDefaultCreateMobInterval;
+          : kDefaultCreateMobInterval;
 }
 
 void MobPool::SpawnInitial(const FieldClock::time_point now,

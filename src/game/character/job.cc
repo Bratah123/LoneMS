@@ -162,6 +162,8 @@ constexpr int32_t kAdventurerMaxJobLevel = 4;
 // get_job_level_detail 0x63DD40 counts every dual blade step up to 6
 constexpr int32_t kDualMaxJobLevelDetail = 6;
 constexpr int32_t kNoJobLevel = 0;
+// is_dual_job_born 0x5B1520 sub job
+constexpr int32_t kDualBladeSubJob = 1;
 
 }  // namespace
 
@@ -250,6 +252,11 @@ bool IsEvanJob(const int32_t job) {
 }
 
 bool IsDualJob(const int32_t job) { return IsJobLine(job, Job::kDual1); }
+
+// is_dual_job_born 0x5B1520: an explorer with sub job 1
+bool IsDualJobBorn(const int32_t job, const int32_t sub_job) {
+  return IsJobRace(job, JobRace::kNormal) && sub_job == kDualBladeSubJob;
+}
 
 // is_aran_job 0x63DA70
 bool IsAranJob(const int32_t job) {

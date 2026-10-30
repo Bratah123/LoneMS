@@ -45,6 +45,21 @@ namespace lonems::game::skill {
                                        bool caster_facing_left,
                                        field::FieldPoint member);
 
+// CUserLocal::DoActiveSkill 0x154B2B0 runs these as DoActiveSkill_FieldTransfer
+[[nodiscard]] bool IsFieldTransferSkill(int32_t skill_id);
+
+enum class FieldTransferError : uint8_t {
+  kPortalScrollLimit,
+  kSpecificPortalScrollLimit,
+  kNoDestination,
+};
+
+[[nodiscard]] std::string_view FieldTransferErrorName(FieldTransferError error);
+
+// DoActiveSkill_FieldTransfer 0x1536E40: the level's x field, after its gates
+[[nodiscard]] std::expected<int32_t, FieldTransferError> PlanFieldTransfer(
+    int32_t field_limit, const wz::SkillLevelData& data);
+
 // get_novice_skill_root 0x8BC8E0: the beginner skill root of a job
 [[nodiscard]] int32_t GetNoviceSkillRoot(int32_t job);
 

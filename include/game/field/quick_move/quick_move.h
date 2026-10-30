@@ -1,5 +1,5 @@
-#ifndef LONEMS_GAME_FIELD_QUICK_MOVE_H_
-#define LONEMS_GAME_FIELD_QUICK_MOVE_H_
+#ifndef LONEMS_GAME_FIELD_QUICK_MOVE_QUICK_MOVE_H_
+#define LONEMS_GAME_FIELD_QUICK_MOVE_QUICK_MOVE_H_
 
 #include <array>
 #include <cstddef>
@@ -81,4 +81,4 @@ class QuickMoveList {
 
 }  // namespace lonems::game::field
 
-#endif  // LONEMS_GAME_FIELD_QUICK_MOVE_H_
+#endif  // LONEMS_GAME_FIELD_QUICK_MOVE_QUICK_MOVE_H_

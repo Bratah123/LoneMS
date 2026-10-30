@@ -26,6 +26,16 @@ inline constexpr int32_t kExpBuffRateWhole = 100;
 inline constexpr size_t kMaxRewardsPerKill = 128;
 // The gap between two drops of one kill, in pixels
 inline constexpr int32_t kDropSpacing = 25;
+// A drop lands on a floor up to this far above where it starts, in pixels
+inline constexpr int32_t kDropFloorSearchRise = 40;
+// A drop spread past the end of its platform stays this far inside it
+inline constexpr int32_t kDropPlatformEdgeMargin = 10;
+// The most connected footholds a spread drop walks along its platform
+inline constexpr int32_t kMaxDropFootholdSteps = 64;
+// A kill's drops wait at most this long for the killing hit to show
+inline constexpr std::chrono::milliseconds kMaxDropHitDelay{1500};
+// A kill's drops appear at most this long after the kill
+inline constexpr std::chrono::milliseconds kMaxMobDropDelay{5000};
 
 // A drop leaves the field this long after it appeared
 inline constexpr std::chrono::seconds kDropExpireTime{180};

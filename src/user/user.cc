@@ -38,6 +38,7 @@
 #include "game/constants/skill_constants.h"
 #include "game/constants/summoned_constants.h"
 #include "game/field/field.h"
+#include "game/field/field_config.h"
 #include "game/field/pool/summoned_pool.h"
 #include "game/inventory/inventory.h"
 #include "game/inventory/inventory_change.h"
@@ -71,7 +72,6 @@
 #include "net/packets/wvs_context/message_packet.h"
 #include "net/packets/wvs_context/skill_packet.h"
 #include "net/packets/wvs_context/wvs_context_packet.h"
-#include "server/field_config.h"
 #include "server/server_config.h"
 #include "user/active_look.h"
 #include "user/character_save.h"
@@ -367,7 +367,7 @@ bool User::ShowReservedEffect(const std::string_view scene,
         .field_id = *found->transfer_field,
         .not_before = now +
                       std::chrono::milliseconds(found->transfer_start_ms) -
-                      server::kReservedTransferSlack};
+                      game::field::kReservedTransferSlack};
   }
   socket_->SendPacket(net::packets::user::UserEffectLocalReserved(
       kReservedEffectScreenCoord, kReservedEffectRx, kReservedEffectRy, scene));
@@ -427,9 +427,9 @@ uint64_t User::OnLevelUp() {
         stat.ap + gain.ap, std::numeric_limits<int16_t>::max()));
     flags |= cs::kAp;
   }
-  if (gain.sp != 0 &&
-      game::character::IncSp(stat, game::character::GetSpBook(stat.job),
-                             gain.sp)) {
+  const game::character::LevelUpSp sp =
+      game::character::GetLevelUpSp(stat.job, stat.sub_job, stat.level);
+  if (sp.sp != 0 && game::character::IncSp(stat, sp.book, sp.sp)) {
     flags |= cs::kSp;
   }
   if (gain.max_hp != 0) {
@@ -820,6 +820,7 @@ bool User::SetJob(const int16_t job) {
     stat.mp = 0;
     flags |= cs::kMp;
   }
+  flags |= GrantJobAdvance(old_job);
   MarkDirty();
   SendStatChanged(flags);
   GrantJobMasterLevels(job);
@@ -858,6 +859,33 @@ void User::GrantOriginalLinkedSkill() {
   RecalcStats();
   socket_->SendPacket(net::packets::wvs_context::ChangeSkillRecordResult(
       std::span(&record, 1), false, false));
+}
+
+// The client grants no SP or AP on a job change, so the server gives them
+uint64_t User::GrantJobAdvance(const int32_t old_job) {
+  CharacterStat& stat = character_data_->mutable_character_stat();
+  const game::character::JobAdvanceGrants grants =
+      game::character::GetJobAdvanceGrants(old_job, stat.job, stat.sub_job,
+                                           stat.level);
+  uint64_t flags = 0;
+  int32_t shown_sp = 0;
+  for (const game::character::JobAdvanceGrant& grant : grants.view()) {
+    if (grant.sp > 0 && game::character::IncSp(stat, grant.book, grant.sp)) {
+      shown_sp += grant.sp;
+      flags |= cs::kSp;
+    }
+    const int32_t ap = int32_t{stat.ap} + grant.ap;
+    if (grant.ap > 0 && ap <= std::numeric_limits<int16_t>::max()) {
+      stat.ap = static_cast<int16_t>(ap);
+      flags |= cs::kAp;
+    }
+  }
+  if (shown_sp > 0) {
+    socket_->SendPacket(net::packets::message::IncSp(
+        stat.job, static_cast<uint8_t>(std::min<int32_t>(
+                      shown_sp, std::numeric_limits<uint8_t>::max()))));
+  }
+  return flags;
 }
 
 // The client sets no master level on a job change, so the server gives them
@@ -1267,30 +1295,32 @@ std::optional<std::string_view> CheckSummonedSkillUse(
   return std::nullopt;
 }
 
+// DoActiveSkill_FieldTransfer 0x1536ECA: CanSendExclRequest(500)
+constexpr auto kFieldTransferSkillInterval = std::chrono::milliseconds(500);
+
 }  // namespace
 
 // CUserLocal::SendSkillUseRequest 0x153FCF0 waits for an exclusive answer
-void User::OnSkillUseRequest(const game::skill::SkillUseRequest& request,
-                             const std::chrono::steady_clock::time_point now) {
+std::optional<game::field::TransferTarget> User::OnSkillUseRequest(
+    const game::skill::SkillUseRequest& request,
+    const std::chrono::steady_clock::time_point now) {
   CharacterStat& stat = character_data_->mutable_character_stat();
   const auto refuse = [&](const std::string_view reason) {
     util::LogWarn("[User] {} skill {} level {} refused: {}", character_id_,
                   request.skill_id, request.level, reason);
     socket_->SendPacket(net::packets::wvs_context::StatChanged(
         *character_data_, 0, ExclRequestAnswer()));
+    return std::nullopt;
   };
   const wz::SkillEntry* skill = wz::SkillInfo::Get().GetSkill(request.skill_id);
   if (skill == nullptr) {
-    refuse("unknown skill");
-    return;
+    return refuse("unknown skill");
   }
   if (game::skill::IsKeydownSkill(request.skill_id)) {
-    refuse("a keydown skill, which the attack path takes");
-    return;
+    return refuse("a keydown skill, which the attack path takes");
   }
   if (field_ == nullptr || stat.hp <= 0) {
-    refuse("not alive in a field");
-    return;
+    return refuse("not alive in a field");
   }
   // The client sends no skill while sealed or stunned
   for (const game::stat::CharacterTemporaryStat disease :
@@ -1302,55 +1332,67 @@ void User::OnSkillUseRequest(const game::skill::SkillUseRequest& request,
                      static_cast<int32_t>(disease));
       socket_->SendPacket(net::packets::wvs_context::StatChanged(
           *character_data_, 0, ExclRequestAnswer()));
-      return;
+      return std::nullopt;
     }
   }
   const game::skill::RequestSkillLevel resolved =
       ResolveRequestSkillLevel(request.skill_id, request.level, now);
   if (resolved.refused()) {
-    refuse(resolved.server.level == 0 ? "not learned" : "no usable level");
-    return;
+    return refuse(resolved.server.level == 0 ? "not learned"
+                                             : "no usable level");
   }
   const int32_t level = resolved.level;
   // DoActiveSkill_StatChange 0x15473BB never sends a disabled set skill
   if (game::stat::IsDisabledSetItemSkill(equipped_set_items_, *skill)) {
-    refuse("its set is not worn with enough parts");
-    return;
+    return refuse("its set is not worn with enough parts");
   }
   const bool summon_skill = game::summoned::IsSummonedSkill(request.skill_id);
   if (summon_skill) {
     if (const std::optional<std::string_view> reason =
             CheckSummonedSkillUse(*this, *field_, request)) {
-      refuse(*reason);
-      return;
+      return refuse(*reason);
     }
   }
   const wz::SkillLevelData data = skill->GetLevelData(level);
+  std::optional<game::field::TransferTarget> transfer;
+  if (game::skill::IsFieldTransferSkill(request.skill_id)) {
+    if (now - last_field_transfer_skill_ < kFieldTransferSkillInterval) {
+      return refuse("a field transfer within 500 ms of the last one");
+    }
+    const std::expected<int32_t, game::skill::FieldTransferError> destination =
+        game::skill::PlanFieldTransfer(field_->field_template().field_limit(),
+                                       data);
+    if (!destination) {
+      return refuse(game::skill::FieldTransferErrorName(destination.error()));
+    }
+    transfer.emplace();
+    transfer->field_id = *destination;
+  }
   const game::skill::SkillHandlerFunction handler =
       game::skill::FindSkillHandler(request.skill_id);
   const std::optional<game::skill::BuffPlan> buff =
-      handler == nullptr && !summon_skill
+      handler == nullptr && !summon_skill && !transfer
           ? game::skill::PlanGenericBuff(*skill, level, now)
           : std::nullopt;
   // DoActiveSkill_RepeatSkill 0x1547CB0 casts a super nova, whose attacks
   // TryDoingRepeatSkill sends with no cost
   const bool repeat_cast = game::combat::IsSuperNovaSkill(request.skill_id);
-  if (handler == nullptr && !buff && !summon_skill && !repeat_cast) {
-    refuse("no generic effect and no skill handler");
-    return;
+  if (handler == nullptr && !buff && !summon_skill && !repeat_cast &&
+      !transfer) {
+    return refuse("no generic effect and no skill handler");
   }
   if (IsSkillCoolingDown(request.skill_id, now)) {
-    refuse("cooltime");
-    return;
+    return refuse("cooltime");
   }
   if (data.mp_con() > stat.mp ||
       (data.hp_con() > 0 && data.hp_con() >= stat.hp)) {
-    refuse("not enough MP or HP");
-    return;
+    return refuse("not enough MP or HP");
   }
   if (!TakeSkillCooltime(*skill, level, now)) {
-    refuse("cooltime");
-    return;
+    return refuse("cooltime");
+  }
+  if (transfer) {
+    last_field_transfer_skill_ = now;
   }
   uint64_t flags = 0;
   if (data.mp_con() > 0) {
@@ -1386,6 +1428,7 @@ void User::OnSkillUseRequest(const game::skill::SkillUseRequest& request,
       !game::skill::IsPartyReviveSkill(request.skill_id)) {
     ApplyPartySkill(*skill, level, *request.affected_member_bits);
   }
+  return transfer;
 }
 
 // The sender already played the effect, so only the field gets LP 550. A

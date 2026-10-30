@@ -10,12 +10,12 @@
 #include <string_view>
 #include <utility>
 
+#include "game/field/field_config.h"
 #include "game/field/object_slots.h"
 #include "game/field/pool/user_pool.h"
 #include "game/inventory/inventory.h"
 #include "game/quest/quest_demand.h"
 #include "net/packets/field/reactor_pool_packet.h"
-#include "server/field_config.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "wz/field_info.h"
@@ -43,8 +43,8 @@ const wz::ReactorState* FindState(const Reactor& reactor) {
 
 bool InReach(const user::User& user, const Reactor& reactor) {
   const user::FieldPosition& position = user.position();
-  return std::abs(position.x - reactor.x) <= server::kReactorReachX &&
-         std::abs(position.y - reactor.y) <= server::kReactorReachY;
+  return std::abs(position.x - reactor.x) <= kReactorReachX &&
+         std::abs(position.y - reactor.y) <= kReactorReachY;
 }
 
 // Every (item id, count) pair the click event needs is held
@@ -147,7 +147,7 @@ std::optional<ReactorHitResult> ReactorPool::OnHit(
     LogRefused(user, request.object_id, "out of reach");
     return std::nullopt;
   }
-  if (now - reactor->last_hit < server::kMinReactorHitInterval) {
+  if (now - reactor->last_hit < kMinReactorHitInterval) {
     return std::nullopt;
   }
   const wz::ReactorState* state = FindState(*reactor);
@@ -182,7 +182,7 @@ std::optional<ReactorHitResult> ReactorPool::OnClick(
     LogRefused(user, object_id, "out of reach");
     return std::nullopt;
   }
-  if (now - reactor->last_hit < server::kMinReactorHitInterval) {
+  if (now - reactor->last_hit < kMinReactorHitInterval) {
     return std::nullopt;
   }
   const wz::ReactorState* state = FindState(*reactor);

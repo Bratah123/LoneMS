@@ -219,6 +219,12 @@ LONEMS_SCRIPT_METHOD(User, gainExp,
                          .IncExp(args.CheckInt64(1), args.OptBool(2, true)));
 }
 
+LONEMS_SCRIPT_METHOD(User, expToLevel, "(self, level: number) -> number") {
+  const CharacterStat& stat = Stat(self, args);
+  return args.Return(
+      game::character::GetExpToLevel(stat.level, stat.exp, args.CheckInt(1)));
+}
+
 LONEMS_SCRIPT_METHOD(User, gainFame,
                      "(self, amount: number, showMessage: boolean?) -> "
                      "boolean") {

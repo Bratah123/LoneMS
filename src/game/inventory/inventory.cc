@@ -190,6 +190,7 @@ constexpr int32_t kDemonShieldGroup = 1099;
 // is_hybrid_secondary: 13530xx is the Xenon controller
 constexpr int32_t kXenonSecondaryGroup = 13530;
 
+using character::IsDualJobBorn;
 using character::IsJobBranch;
 using character::IsJobLine;
 using character::IsJobRace;
@@ -306,14 +307,6 @@ bool IsAbleToEquipStat(const wz::EquipItem& item,
          (req_job2 == check.job / 100 || req_job2 == 0 ||
           (req_job2 == kKinesisReqJob2 && IsKinesisJob(check.job))) &&
          IsJobAllowed(check.job, item);
-}
-
-// is_dual_job_born 0x5B1520: an explorer with sub job 1
-constexpr int32_t kDualBladeSubJob = 1;
-
-bool IsDualJobBorn(const int32_t job, const int32_t sub_job) {
-  return IsJobRace(job, character::JobRace::kNormal) &&
-         sub_job == kDualBladeSubJob;
 }
 
 // is_orb 0x560A00, is_dragon_soul 0x560A40 and the other 1350000 + offset

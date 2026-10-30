@@ -8,6 +8,8 @@
 
 #include "game/character/job.h"
 #include "game/combat/combat.h"
+#include "game/field/field_manager.h"
+#include "game/field/field_state.h"
 #include "game/skill/skill.h"
 #include "game/skill/skill_handler.h"
 #include "game/skill/skill_id.h"
@@ -119,6 +121,12 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserSkillUseRequest) {
       return;
     }
     summon = use;
+  } else if (game::skill::IsFieldTransferSkill(skill_id)) {
+    // DoActiveSkill_FieldTransfer 0x1536E40 writes nothing after the level
+    if (packet.remaining() != 0) {
+      RefuseSkillUse(server, client, skill_id, "malformed tail");
+      return;
+    }
   } else {
     affected_member_bits = DecodeAffectedMemberBits(packet, skill_id);
   }
@@ -126,13 +134,34 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserSkillUseRequest) {
     RefuseSkillUse(server, client, skill_id, "malformed tail");
     return;
   }
-  client.OnSkillUseRequest(
-      game::skill::SkillUseRequest{.skill_id = skill_id,
-                                   .level = level,
-                                   .update_time = update_time,
-                                   .affected_member_bits = affected_member_bits,
-                                   .summon = summon},
-      std::chrono::steady_clock::now());
+  const std::chrono::steady_clock::time_point now =
+      std::chrono::steady_clock::now();
+  const std::optional<game::field::TransferTarget> transfer =
+      client.OnSkillUseRequest(
+          game::skill::SkillUseRequest{
+              .skill_id = skill_id,
+              .level = level,
+              .update_time = update_time,
+              .affected_member_bits = affected_member_bits,
+              .summon = summon},
+          now);
+  if (transfer) {
+    server.field_manager().TransferUser(client, *transfer, now);
+  }
+}
+
+// DoActiveSkill_FieldTransfer 0x153734B: u32 skill, u8 1, in the next field
+LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserSpecialEffectLocal) {
+  const auto skill_id = static_cast<int32_t>(packet.Decode4());
+  [[maybe_unused]] const uint8_t unknown_flag = packet.Decode1();
+  if (packet.failed() || packet.remaining() != 0 ||
+      !game::skill::IsFieldTransferSkill(skill_id)) {
+    util::LogWarn("[{}] {} special effect request (skill {}) malformed",
+                  server.name(), client.character_id(), skill_id);
+    return;
+  }
+  util::LogDebug("[{}] {} arrived by field transfer skill {}", server.name(),
+                 client.character_id(), skill_id);
 }
 
 // CP 143 (KMST CP_UserEffectLocal) from SendSkillEffectRequest 0x1532960,

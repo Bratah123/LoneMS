@@ -2,7 +2,7 @@
 #include <optional>
 
 #include "game/field/field.h"
-#include "game/field/quick_move.h"
+#include "game/field/quick_move/quick_move.h"
 #include "net/packet.h"
 #include "net/packet_handler.h"
 #include "server/channel/channel_server.h"

@@ -2,7 +2,6 @@
 #define LONEMS_GAME_SKILL_EXPLORER_SPEARMAN_H_
 
 #include <chrono>
-#include <cstddef>
 #include <cstdint>
 
 #include "game/combat/combat.h"

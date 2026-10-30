@@ -16,6 +16,11 @@ namespace lonems::user {
 class User;
 }  // namespace lonems::user
 
+namespace lonems::wz {
+class FieldTemplate;
+class MobTemplate;
+}  // namespace lonems::wz
+
 namespace lonems::game::field {
 
 using DropClock = std::chrono::steady_clock;
@@ -27,7 +32,7 @@ enum class DropType : uint8_t {
   kNo = 2,
 };
 
-// CDropPool::OnDropEnterField 0x6F83A0 nEnterType, KMST DropEnter_*
+// OnDropEnterField 0x6F83A0 nEnterType. Only 1 and 2 are pickable (bReal)
 enum class DropEnterType : uint8_t {
   kJustShowing = 0,
   kCreate = 1,
@@ -57,6 +62,8 @@ enum class DropLeaveType : uint8_t {
 
 // A quest drop is shown to at most a full party of killers
 inline constexpr size_t kMaxDropViewers = 6;
+// OnDropEnterField 0x6F83A0 starts the arc at a live mob with the source id
+inline constexpr uint32_t kNoDropSource = 0;
 
 // One drop on the ground (client DROP)
 struct Drop {
@@ -74,10 +81,13 @@ struct Drop {
   uint32_t source_id = 0;
   // Nonzero for a character's drop: its pickup is an ownership move
   uint32_t dropper_character_id = 0;
+  // Where it lands, on a foothold whenever the field has one under it
   int16_t x = 0;
   int16_t y = 0;
+  // Where its arc starts: the mob, the reactor or the dropping character
   int16_t start_x = 0;
   int16_t start_y = 0;
+  // DROP +80 tCreateTime: the enter time plus the delay, when it shows
   DropClock::time_point created;
   DropClock::time_point expires;
 
@@ -85,11 +95,27 @@ struct Drop {
   [[nodiscard]] int32_t item_id() const;
   // The u32 nInfo the client shows: the item id or the meso amount
   [[nodiscard]] int32_t info() const;
+  [[nodiscard]] bool IsShown(DropClock::time_point now) const {
+    return now >= created;
+  }
   [[nodiscard]] bool IsVisibleTo(uint32_t character_id) const;
   [[nodiscard]] bool IsOwnershipOver(DropClock::time_point now) const;
   [[nodiscard]] bool CanPickUp(uint32_t character_id,
                                DropClock::time_point now) const;
 };
+
+struct DropPoint {
+  int16_t x = 0;
+  int16_t y = 0;
+};
+
+// Where a drop aimed at target_x lands along the floor under its source
+[[nodiscard]] DropPoint GetDropEndPoint(const wz::FieldTemplate& field,
+                                        int32_t source_x, int32_t source_y,
+                                        int32_t target_x);
+// How long a kill's drops wait: the killing hit, then die1 until it fades
+[[nodiscard]] std::chrono::milliseconds GetMobDropDelay(
+    const wz::MobTemplate& mob, std::chrono::milliseconds hit_delay);
 
 // A CP 669 request, decoded by the handler
 struct DropPickUpRequest {
@@ -104,9 +130,8 @@ struct DropPickUpRequest {
 // Client CDropPool
 class DropPool {
  public:
-  // Sends LP 840 kCreate to every user who may see it
-  ObjectId Spawn(Drop drop, std::chrono::milliseconds delay,
-                 const UserPool& users);
+  // LP 840 kCreate to every user who may see it, delayed until created
+  ObjectId Spawn(Drop drop, DropClock::time_point now, const UserPool& users);
   // Removes the drop and sends LP 842 to everyone who could see it
   void Remove(ObjectId id, DropLeaveType type, uint32_t picker_id,
               const UserPool& users);
@@ -115,8 +140,8 @@ class DropPool {
   [[nodiscard]] std::span<const Drop> drops() const { return drops_.objects(); }
   [[nodiscard]] size_t size() const { return drops_.size(); }
 
-  // LP 840 kJustShowing for every drop the user may see
-  void SendEnterField(const user::User& user) const;
+  // LP 840 per visible drop: landed once shown, else kCreate with its delay
+  void SendEnterField(const user::User& user, DropClock::time_point now) const;
   // Removes every expired drop with LP 842 kByTimeOut
   void Update(DropClock::time_point now, const UserPool& users);
 

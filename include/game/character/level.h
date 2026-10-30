@@ -1,7 +1,10 @@
 #ifndef LONEMS_GAME_CHARACTER_LEVEL_H_
 #define LONEMS_GAME_CHARACTER_LEVEL_H_
 
+#include <array>
+#include <cstddef>
 #include <cstdint>
+#include <span>
 
 #include "game/character/character_stat.h"
 #include "game/constants/level_constants.h"
@@ -15,6 +18,8 @@ inline constexpr int64_t kNoNextLevelExp = -1;
 [[nodiscard]] int64_t GetNextLevelExp(int32_t level);
 // The EXP a death takes at this level, 0 at the max level
 [[nodiscard]] int64_t GetDeathExpLoss(int32_t level);
+// The EXP that takes level and exp to target, 0 when already there
+[[nodiscard]] int64_t GetExpToLevel(int32_t level, int64_t exp, int32_t target);
 
 // is_no_mana_job 0xD01200
 [[nodiscard]] bool IsNoManaJob(int32_t job);
@@ -35,7 +40,6 @@ enum class BeginnerApRule : uint8_t { kNone, kStrThenDex, kLowestMainStat };
 // What one level up adds. Server data, not in the client
 struct LevelUpGain {
   int16_t ap = 0;
-  int32_t sp = 0;
   int32_t max_hp = 0;
   int32_t max_mp = 0;
 };
@@ -45,8 +49,43 @@ struct LevelUpGain {
 // The ExtendSP book SP goes to, 0 when the job uses the single u16 SP
 [[nodiscard]] uint8_t GetSpBook(int32_t job);
 [[nodiscard]] int32_t GetSp(const CharacterStat& stat, uint8_t book);
+// The books of the class a job belongs to
+[[nodiscard]] const constants::SpSchedule& GetSpSchedule(int32_t job,
+                                                         int32_t sub_job);
+
+struct LevelUpSp {
+  uint8_t book = 0;
+  int32_t sp = 0;
+};
+
+// The SP reaching level adds and its band's book, none for a beginner
+[[nodiscard]] LevelUpSp GetLevelUpSp(int32_t job, int32_t sub_job,
+                                     int32_t level);
 // False when the book would go negative or ExtendSP has no free set
 [[nodiscard]] bool IncSp(CharacterStat& stat, uint8_t book, int32_t delta);
+
+// What reaching one job level gives. Server data, not in the client
+struct JobAdvanceGrant {
+  uint8_t book = 0;
+  int32_t sp = 0;
+  int16_t ap = 0;
+};
+
+struct JobAdvanceGrants {
+  std::array<JobAdvanceGrant, kMaxSpSets> grants{};
+  size_t count = 0;
+
+  [[nodiscard]] std::span<const JobAdvanceGrant> view() const {
+    return std::span(grants).first(count);
+  }
+};
+
+// One grant per book: the SP and AP of each job level detail reached, plus
+// the band SP of the levels a beginner earned none of
+[[nodiscard]] JobAdvanceGrants GetJobAdvanceGrants(int32_t old_job,
+                                                   int32_t new_job,
+                                                   int32_t sub_job,
+                                                   int32_t level);
 
 }  // namespace lonems::game::character
 

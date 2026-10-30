@@ -692,9 +692,10 @@ class User : public std::enable_shared_from_this<User> {
   void OnFinalAttackRequest(const game::skill::FinalAttackRequest& request,
                             std::chrono::steady_clock::time_point now);
 
-  // CP 229 after the handler decoded it. Every answer unlocks the client
-  void OnSkillUseRequest(const game::skill::SkillUseRequest& request,
-                         std::chrono::steady_clock::time_point now);
+  // CP 229, always answered. A field transfer returns where the caller sends it
+  [[nodiscard]] std::optional<game::field::TransferTarget> OnSkillUseRequest(
+      const game::skill::SkillUseRequest& request,
+      std::chrono::steady_clock::time_point now);
   // CP 143: shows a learned skill's effect to the field as LP 550. A super
   // nova's opens the repeat when no CP 229 did, once per repeat. No reply
   void OnSkillEffectRequest(const game::combat::SkillEffectRequest& request,
@@ -884,6 +885,8 @@ class User : public std::enable_shared_from_this<User> {
 
   void AdvanceFieldKey();
   void DropUnusedBeastTamerLayouts();
+  // Gives the SP and AP of every job level a job change reaches, LP 58
+  [[nodiscard]] uint64_t GrantJobAdvance(int32_t old_job);
   // Gives the job's master-level skills their Skill.wz masterLevel, LP 49
   void GrantJobMasterLevels(int16_t job);
   // Leaves a chair or seat. LP 481 also unlocks the user's client
@@ -1062,6 +1065,7 @@ class User : public std::enable_shared_from_this<User> {
   std::chrono::steady_clock::time_point last_emotion_change_;
   std::chrono::steady_clock::time_point last_damage_skin_change_;
   std::chrono::steady_clock::time_point last_transfer_channel_request_;
+  std::chrono::steady_clock::time_point last_field_transfer_skill_;
   std::chrono::steady_clock::time_point last_portable_chair_request_;
   std::chrono::steady_clock::time_point last_stat_change_item_use_;
   std::chrono::steady_clock::time_point last_script_item_use_;

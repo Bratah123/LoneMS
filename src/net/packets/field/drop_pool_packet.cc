@@ -23,8 +23,8 @@ constexpr uint32_t kNoDropRand = 0;
 constexpr bool kNotExplosiveDrop = false;
 // DROP +152 bByPet
 constexpr bool kNotByPet = false;
-// OnDropEnterField 0x6F83A0: nonzero puts the layer in front. Meaning unknown
-constexpr uint8_t kUnknownFrontLayer = 0;
+// OnDropEnterField 0x6F83A0: nonzero Putz -1073471723, above every page
+constexpr bool kNotTopLayer = false;
 // DROP +156 nFallingVY. 0 lets the client pick the vertical speed
 constexpr uint16_t kDefaultFallingVy = 0;
 // DROP +161 bFadeInEffect
@@ -58,6 +58,7 @@ uint8_t ItemAuraGrade(const game::field::Drop& drop) {
   return grade <= kLegendaryAura ? grade : kNoItemAura;
 }
 
+// 0x6F83A0 reads the start and the delay for enter types 0, 1, 3 and 4
 bool ReadsStartPosition(const game::field::DropEnterType type) {
   return type != game::field::DropEnterType::kOnTheFoothold;
 }
@@ -92,7 +93,7 @@ OutPacket DropEnterField(const game::field::Drop& drop,
         game::item::Base(*drop.item).date_expire, kPermanentFileTime)));
   }
   packet.Encode1(kNotByPet ? 1 : 0);
-  packet.Encode1(kUnknownFrontLayer);
+  packet.Encode1(kNotTopLayer ? 1 : 0);
   packet.Encode2(kDefaultFallingVy);
   packet.Encode1(kNoFadeIn ? 1 : 0);
   packet.Encode1(kNormalMakeType);

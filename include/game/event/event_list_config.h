@@ -1,15 +1,15 @@
-#ifndef LONEMS_SERVER_EVENT_LIST_CONFIG_H_
-#define LONEMS_SERVER_EVENT_LIST_CONFIG_H_
+#ifndef LONEMS_GAME_EVENT_EVENT_LIST_CONFIG_H_
+#define LONEMS_GAME_EVENT_EVENT_LIST_CONFIG_H_
 
 #include <array>
 #include <optional>
 
 #include "game/event/event_list.h"
 
-namespace lonems::server {
+namespace lonems::game::event {
 
 inline constexpr std::array kEventNotifies = {
-    game::event::EventNotify{
+    EventNotify{
         .key = 0,
         .text = "Welcome to LoneMS! Check the events running right now.",
     },
@@ -18,7 +18,7 @@ inline constexpr std::array kEventNotifies = {
 // The events LP 279 lists. Event ids must be unique
 inline constexpr std::array kEventInfos = {
     // Scripts/npc/victoria_taxi.luau charges no fare
-    game::event::EventInfo{
+    EventInfo{
         .event_id = 1,
         .name = "Free Regular Cab Rides",
         .collect_tip = "Every Regular Cab in Victoria Island takes you to any "
@@ -32,13 +32,13 @@ inline constexpr std::array kEventInfos = {
     },
 };
 
-inline constexpr game::event::EventList kEventList{
+inline constexpr EventList kEventList{
     .main = "LoneMS Events",
     .max_count = std::nullopt,
     .notify = kEventNotifies,
     .events = kEventInfos,
 };
 
-}  // namespace lonems::server
+}  // namespace lonems::game::event
 
-#endif  // LONEMS_SERVER_EVENT_LIST_CONFIG_H_
+#endif  // LONEMS_GAME_EVENT_EVENT_LIST_CONFIG_H_

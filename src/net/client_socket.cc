@@ -17,6 +17,7 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <cstring>
 #include <exception>
 #include <format>
@@ -25,6 +26,7 @@
 #include <optional>
 #include <random>
 #include <span>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <tuple>
@@ -217,6 +219,20 @@ bool InvokeHandler(const std::string_view server_name,
                    stage, address, DescribeException(std::current_exception()));
     return false;
   }
+}
+
+asio::ip::address ListenAddress() {
+  const char* value = std::getenv("LONEMS_BIND_ADDRESS");
+  if (value == nullptr || *value == '\0') {
+    return asio::ip::address_v4::any();
+  }
+  asio::error_code error;
+  const asio::ip::address address = asio::ip::make_address(value, error);
+  if (error) {
+    throw std::runtime_error(
+        std::format("LONEMS_BIND_ADDRESS '{}' is not an IP address", value));
+  }
+  return address;
 }
 
 }  // namespace
@@ -715,12 +731,13 @@ TcpServer::TcpServer(std::string name, IoContextPool& network_pool,
       acceptor_(network_pool.Main()) {}
 
 void TcpServer::Start() {
-  const asio::ip::tcp::endpoint endpoint(asio::ip::tcp::v4(), port_);
+  const asio::ip::tcp::endpoint endpoint(ListenAddress(), port_);
   acceptor_.open(endpoint.protocol());
   acceptor_.set_option(asio::ip::tcp::acceptor::reuse_address(true));
   acceptor_.bind(endpoint);
   acceptor_.listen();
-  util::LogInfo("[{}] Listening on port {}.", name_, port_);
+  util::LogInfo("[{}] Listening on {}:{}.", name_,
+                endpoint.address().to_string(), port_);
   asio::co_spawn(acceptor_.get_executor(), AcceptLoop(), asio::detached);
 }
 

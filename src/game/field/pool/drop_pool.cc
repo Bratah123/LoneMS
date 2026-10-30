@@ -4,23 +4,24 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <utility>
 
 #include "game/constants/reward_constants.h"
+#include "game/field/field_data.h"
 #include "game/field/object_slots.h"
 #include "game/field/pool/user_pool.h"
 #include "game/item/item_slot.h"
 #include "net/packet.h"
 #include "net/packets/field/drop_pool_packet.h"
 #include "user/user.h"
+#include "wz/field_info.h"
+#include "wz/mob_info.h"
 
 namespace lonems::game::field {
 
 namespace {
-
-// A drop the client already shows needs no fall delay
-constexpr int32_t kNoEnterDelay = 0;
 
 void SendToViewers(const Drop& drop, const net::OutPacket& packet,
                    const UserPool& users) {
@@ -34,6 +35,25 @@ void SendToViewers(const Drop& drop, const net::OutPacket& packet,
       user->socket().SendPacket(packet);
     }
   }
+}
+
+int32_t RemainingDelay(const Drop& drop, const DropClock::time_point now) {
+  if (drop.IsShown(now)) {
+    return 0;
+  }
+  return static_cast<int32_t>(
+      std::chrono::ceil<std::chrono::milliseconds>(drop.created - now).count());
+}
+
+// The floor's y at x, truncated like GetFootholdUnderneath
+int32_t FootholdYAt(const wz::StaticFoothold& foothold, const int32_t x) {
+  const int64_t rise = int64_t{foothold.y2} - foothold.y1;
+  const int64_t run = int64_t{foothold.x2} - foothold.x1;
+  return static_cast<int32_t>(foothold.y1 + (rise * (x - foothold.x1)) / run);
+}
+
+bool IsWall(const wz::StaticFoothold& foothold) {
+  return foothold.x1 == foothold.x2;
 }
 
 }  // namespace
@@ -61,7 +81,55 @@ bool Drop::CanPickUp(const uint32_t character_id,
          (owner_id == character_id || IsOwnershipOver(now));
 }
 
-ObjectId DropPool::Spawn(Drop drop, const std::chrono::milliseconds delay,
+DropPoint GetDropEndPoint(const wz::FieldTemplate& field,
+                          const int32_t source_x, const int32_t source_y,
+                          const int32_t target_x) {
+  const std::optional<FootholdPoint> floor = GetFootholdUnderneath(
+      field, source_x, source_y - constants::kDropFloorSearchRise);
+  const wz::StaticFoothold* foothold =
+      floor ? field.GetFoothold(floor->foothold) : nullptr;
+  if (foothold == nullptr) {
+    return {.x = static_cast<int16_t>(target_x),
+            .y = static_cast<int16_t>(source_y)};
+  }
+  int32_t x = target_x;
+  for (int32_t step = 0;; ++step) {
+    const int32_t left = std::min(foothold->x1, foothold->x2);
+    const int32_t right = std::max(foothold->x1, foothold->x2);
+    if (x >= left && x <= right) {
+      break;
+    }
+    const bool rightward = x > right;
+    // The neighbour on the side of x: next continues from x2, prev from x1
+    const int16_t neighbour_sn = rightward == (foothold->x2 > foothold->x1)
+                                     ? foothold->next
+                                     : foothold->prev;
+    const wz::StaticFoothold* neighbour =
+        neighbour_sn != 0 ? field.GetFoothold(neighbour_sn) : nullptr;
+    if (neighbour == nullptr || IsWall(*neighbour) ||
+        step == constants::kMaxDropFootholdSteps) {
+      x = rightward
+              ? std::max(left, right - constants::kDropPlatformEdgeMargin)
+              : std::min(right, left + constants::kDropPlatformEdgeMargin);
+      break;
+    }
+    foothold = neighbour;
+  }
+  return {.x = static_cast<int16_t>(x),
+          .y = static_cast<int16_t>(FootholdYAt(*foothold, x))};
+}
+
+std::chrono::milliseconds GetMobDropDelay(
+    const wz::MobTemplate& mob, const std::chrono::milliseconds hit_delay) {
+  const std::chrono::milliseconds fade_start{
+      std::max(mob.die1_fade_start(), 0)};
+  return std::min(std::clamp(hit_delay, std::chrono::milliseconds::zero(),
+                             constants::kMaxDropHitDelay) +
+                      fade_start,
+                  constants::kMaxMobDropDelay);
+}
+
+ObjectId DropPool::Spawn(Drop drop, const DropClock::time_point now,
                          const UserPool& users) {
   if (drops_.size() >= constants::kMaxDropsPerField) {
     const auto oldest =
@@ -73,8 +141,8 @@ ObjectId DropPool::Spawn(Drop drop, const std::chrono::milliseconds delay,
   stored.id = id;
   SendToViewers(
       stored,
-      net::packets::drop_pool::DropEnterField(
-          stored, DropEnterType::kCreate, static_cast<int32_t>(delay.count())),
+      net::packets::drop_pool::DropEnterField(stored, DropEnterType::kCreate,
+                                              RemainingDelay(stored, now)),
       users);
   return id;
 }
@@ -91,12 +159,17 @@ void DropPool::Remove(const ObjectId id, const DropLeaveType type,
   drops_.Erase(id);
 }
 
-void DropPool::SendEnterField(const user::User& user) const {
+void DropPool::SendEnterField(const user::User& user,
+                              const DropClock::time_point now) const {
   for (const Drop& drop : drops_.objects()) {
-    if (drop.IsVisibleTo(user.character_id())) {
-      user.socket().SendPacket(net::packets::drop_pool::DropEnterField(
-          drop, DropEnterType::kJustShowing, kNoEnterDelay));
+    if (!drop.IsVisibleTo(user.character_id())) {
+      continue;
     }
+    // A shown drop enters landed and pickable, one still waiting falls later
+    const DropEnterType type = drop.IsShown(now) ? DropEnterType::kOnTheFoothold
+                                                 : DropEnterType::kCreate;
+    user.socket().SendPacket(net::packets::drop_pool::DropEnterField(
+        drop, type, RemainingDelay(drop, now)));
   }
 }
 

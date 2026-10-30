@@ -1,14 +1,143 @@
 #ifndef LONEMS_GAME_CONSTANTS_LEVEL_CONSTANTS_H_
 #define LONEMS_GAME_CONSTANTS_LEVEL_CONSTANTS_H_
 
+#include <array>
 #include <cstdint>
+#include <limits>
+#include <span>
 
 namespace lonems::game::constants {
 
 // AP every level up gives
 inline constexpr int16_t kLevelUpAp = 5;
-// SP a level up adds to the current job level
+// SP a level up adds to the book of its level band
 inline constexpr int32_t kLevelUpSp = 3;
+
+// The level ups above the band before it up to last_level each add sp to
+// book, whatever job the character holds then
+struct SpBand {
+  uint8_t book = 0;
+  int32_t last_level = 0;
+  int32_t sp = 0;
+};
+
+// What an advancement to a job level detail adds to book
+struct SpStage {
+  int32_t job_level_detail = 0;
+  uint8_t book = 0;
+  int32_t sp = 0;
+  int16_t ap = 0;
+};
+
+// One class's books. Level ups up to first_level are a beginner's and earn
+// nothing until the first advancement adds their band SP
+struct SpSchedule {
+  int32_t first_level = 0;
+  std::span<const SpBand> bands;
+  std::span<const SpStage> stages;
+};
+
+inline constexpr int32_t kOpenBandEnd = std::numeric_limits<int32_t>::max();
+inline constexpr uint8_t kSingleSpBook = 0;
+
+// Job levels 1 to 4 taken at 10, 30, 60 and 100
+inline constexpr std::array<SpBand, 4> kStandardSpBands = {{
+    {.book = 1, .last_level = 30, .sp = kLevelUpSp},
+    {.book = 2, .last_level = 60, .sp = kLevelUpSp},
+    {.book = 3, .last_level = 100, .sp = kLevelUpSp},
+    {.book = 4, .last_level = kOpenBandEnd, .sp = kLevelUpSp},
+}};
+inline constexpr std::array<SpStage, 4> kStandardSpStages = {{
+    {.job_level_detail = 1, .book = 1, .sp = 5, .ap = 0},
+    {.job_level_detail = 2, .book = 2, .sp = 5, .ap = 0},
+    {.job_level_detail = 3, .book = 3, .sp = 10, .ap = 5},
+    {.job_level_detail = 4, .book = 4, .sp = 3, .ap = 5},
+}};
+inline constexpr SpSchedule kStandardSpSchedule = {
+    .first_level = 10, .bands = kStandardSpBands, .stages = kStandardSpStages};
+
+// Evan's ten job levels taken at 10, 20, 30, 40, 50, 60, 80, 100, 120, 160
+inline constexpr std::array<SpBand, 10> kEvanSpBands = {{
+    {.book = 1, .last_level = 20, .sp = kLevelUpSp},
+    {.book = 2, .last_level = 30, .sp = kLevelUpSp},
+    {.book = 3, .last_level = 40, .sp = kLevelUpSp},
+    {.book = 4, .last_level = 50, .sp = kLevelUpSp},
+    {.book = 5, .last_level = 60, .sp = kLevelUpSp},
+    {.book = 6, .last_level = 80, .sp = kLevelUpSp},
+    {.book = 7, .last_level = 100, .sp = kLevelUpSp},
+    {.book = 8, .last_level = 120, .sp = kLevelUpSp},
+    {.book = 9, .last_level = 160, .sp = kLevelUpSp},
+    {.book = 10, .last_level = kOpenBandEnd, .sp = kLevelUpSp},
+}};
+inline constexpr std::array<SpStage, 10> kEvanSpStages = {{
+    {.job_level_detail = 1, .book = 1, .sp = 10, .ap = 0},
+    {.job_level_detail = 2, .book = 2, .sp = 10, .ap = 0},
+    {.job_level_detail = 3, .book = 3, .sp = 10, .ap = 0},
+    {.job_level_detail = 4, .book = 4, .sp = 10, .ap = 0},
+    {.job_level_detail = 5, .book = 5, .sp = 10, .ap = 0},
+    {.job_level_detail = 6, .book = 6, .sp = 5, .ap = 5},
+    {.job_level_detail = 7, .book = 7, .sp = 5, .ap = 0},
+    {.job_level_detail = 8, .book = 8, .sp = 5, .ap = 5},
+    {.job_level_detail = 9, .book = 9, .sp = 3, .ap = 0},
+    {.job_level_detail = 10, .book = 10, .sp = 3, .ap = 0},
+}};
+inline constexpr SpSchedule kEvanSpSchedule = {
+    .first_level = 10, .bands = kEvanSpBands, .stages = kEvanSpStages};
+
+// Dual Blade's six job levels taken at 10, 20, 30, 45, 60 and 100 fill four
+// books, two job levels each for books 2 and 3
+inline constexpr std::array<SpBand, 4> kDualBladeSpBands = {{
+    {.book = 1, .last_level = 20, .sp = kLevelUpSp},
+    {.book = 2, .last_level = 45, .sp = kLevelUpSp},
+    {.book = 3, .last_level = 100, .sp = kLevelUpSp},
+    {.book = 4, .last_level = kOpenBandEnd, .sp = kLevelUpSp},
+}};
+inline constexpr std::array<SpStage, 6> kDualBladeSpStages = {{
+    {.job_level_detail = 1, .book = 1, .sp = 70, .ap = 0},
+    {.job_level_detail = 2, .book = 2, .sp = 15, .ap = 0},
+    {.job_level_detail = 3, .book = 2, .sp = 10, .ap = 0},
+    {.job_level_detail = 4, .book = 3, .sp = 5, .ap = 0},
+    {.job_level_detail = 5, .book = 3, .sp = 5, .ap = 5},
+    {.job_level_detail = 6, .book = 4, .sp = 3, .ap = 5},
+}};
+inline constexpr SpSchedule kDualBladeSpSchedule = {
+    .first_level = 10,
+    .bands = kDualBladeSpBands,
+    .stages = kDualBladeSpStages};
+
+// Zero starts at level 100 as job 10112 with all four books and never
+// advances, so each book's band pays its skills by levels 110, 130, 160, 200
+inline constexpr std::array<SpBand, 5> kZeroSpBands = {{
+    {.book = 1, .last_level = 100, .sp = kLevelUpSp},
+    {.book = 1, .last_level = 110, .sp = 9},
+    {.book = 2, .last_level = 130, .sp = 6},
+    {.book = 3, .last_level = 160, .sp = 7},
+    {.book = 4, .last_level = kOpenBandEnd, .sp = 5},
+}};
+inline constexpr SpSchedule kZeroSpSchedule = {
+    .first_level = 100, .bands = kZeroSpBands, .stages = {}};
+
+// Beast Tamer's four trees share the single SP, filled by level 200
+inline constexpr std::array<SpBand, 1> kBeastTamerSpBands = {{
+    {.book = kSingleSpBook, .last_level = kOpenBandEnd, .sp = 6},
+}};
+inline constexpr std::array<SpStage, 4> kBeastTamerSpStages = {{
+    {.job_level_detail = 1, .book = kSingleSpBook, .sp = 5, .ap = 0},
+    {.job_level_detail = 2, .book = kSingleSpBook, .sp = 5, .ap = 0},
+    {.job_level_detail = 3, .book = kSingleSpBook, .sp = 10, .ap = 5},
+    {.job_level_detail = 4, .book = kSingleSpBook, .sp = 3, .ap = 5},
+}};
+inline constexpr SpSchedule kBeastTamerSpSchedule = {
+    .first_level = 10,
+    .bands = kBeastTamerSpBands,
+    .stages = kBeastTamerSpStages};
+
+// GM jobs keep the single SP and get nothing on a job change
+inline constexpr std::array<SpBand, 1> kSingleSpBands = {{
+    {.book = kSingleSpBook, .last_level = kOpenBandEnd, .sp = kLevelUpSp},
+}};
+inline constexpr SpSchedule kSingleSpSchedule = {
+    .first_level = 10, .bands = kSingleSpBands, .stages = {}};
 // Max HP or MP one AP adds
 inline constexpr int32_t kApMaxHpMpGain = 20;
 // Mesos a character can hold

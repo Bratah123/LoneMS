@@ -18,12 +18,12 @@
 #include "game/constants/mob_skill_constants.h"
 #include "game/field/encounter/encounter.h"
 #include "game/field/field.h"
+#include "game/field/field_config.h"
 #include "game/field/field_manager.h"
 #include "game/field/field_state.h"
 #include "game/mob/mob.h"
 #include "game/mob/mob_behavior.h"
 #include "net/packets/field/field_packet.h"
-#include "server/field_config.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "wz/field_info.h"
@@ -106,7 +106,7 @@ bool FieldInstance::AddMember(const uint32_t character_id) {
   if (IsMember(character_id)) {
     return true;
   }
-  if (members_.size() >= server::kMaxFieldInstanceMembers) {
+  if (members_.size() >= kMaxFieldInstanceMembers) {
     return false;
   }
   members_.push_back(character_id);
@@ -441,7 +441,7 @@ bool FieldInstance::SetTimer(const std::string_view name,
       return true;
     }
   }
-  if (timers_.size() >= server::kMaxFieldInstanceTimers) {
+  if (timers_.size() >= kMaxFieldInstanceTimers) {
     return false;
   }
   timers_.push_back({.name = std::string(name), .due = due});
@@ -456,8 +456,8 @@ bool FieldInstance::CancelTimer(const std::string_view name) {
 
 void FieldInstance::SetTimeLimit(const std::chrono::seconds limit,
                                  const FieldClock::time_point now) {
-  deadline_ = std::min(now + std::max(limit, {}),
-                       created_ + server::kFieldInstanceMaxLifetime);
+  deadline_ =
+      std::min(now + std::max(limit, {}), created_ + kFieldInstanceMaxLifetime);
 }
 
 void FieldInstance::QueueWarp(const InstanceWarp& warp) {
@@ -506,10 +506,10 @@ void FieldInstance::Update(const FieldClock::time_point now) {
 void FieldInstance::CheckDeadlines(const FieldClock::time_point now) {
   if (deadline_ && now >= *deadline_) {
     Finish(FieldInstanceEndReason::kTimeLimit);
-  } else if (now >= created_ + server::kFieldInstanceMaxLifetime) {
+  } else if (now >= created_ + kFieldInstanceMaxLifetime) {
     Finish(FieldInstanceEndReason::kMaxLifetime);
   } else if (user_count_ == 0 &&
-             now - empty_since_ >= server::kFieldInstanceEmptyGrace) {
+             now - empty_since_ >= kFieldInstanceEmptyGrace) {
     Finish(FieldInstanceEndReason::kEmpty);
   }
 }
@@ -526,8 +526,8 @@ void FieldInstance::FireTimers(const FieldClock::time_point now) {
 }
 
 void FieldInstance::DrainEvents(const FieldClock::time_point now) {
-  for (size_t handled = 0; handled < server::kMaxFieldInstanceEventsPerTick &&
-                           !events_.empty() && open();
+  for (size_t handled = 0;
+       handled < kMaxFieldInstanceEventsPerTick && !events_.empty() && open();
        ++handled) {
     const FieldInstanceEvent event = std::move(events_.front());
     events_.pop_front();

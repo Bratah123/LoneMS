@@ -4,7 +4,7 @@
 #include <cstdint>
 #include <string_view>
 
-#include "game/field/quick_move.h"
+#include "game/field/quick_move/quick_move.h"
 #include "net/packet.h"
 
 namespace lonems::net::packets::field {

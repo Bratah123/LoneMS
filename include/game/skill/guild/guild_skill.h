@@ -2,7 +2,6 @@
 #define LONEMS_GAME_SKILL_GUILD_GUILD_SKILL_H_
 
 #include <chrono>
-#include <cstdint>
 #include <optional>
 
 #include "net/packets/wvs_context/guild_packet.h"

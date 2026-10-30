@@ -23,12 +23,13 @@
 #include "game/combat/combat.h"
 #include "game/constants/combat_constants.h"
 #include "game/constants/reward_constants.h"
+#include "game/field/field_config.h"
 #include "game/field/field_data.h"
 #include "game/field/field_state.h"
 #include "game/field/move_path.h"
 #include "game/field/pool/drop_pool.h"
 #include "game/field/pool/summoned_pool.h"
-#include "game/field/quick_move.h"
+#include "game/field/quick_move/quick_move.h"
 #include "game/inventory/inventory_change.h"
 #include "game/item/item.h"
 #include "game/item/item_slot.h"
@@ -47,7 +48,6 @@
 #include "net/packets/stage/stage_packet.h"
 #include "net/packets/user/user_remote_packet.h"
 #include "net/packets/wvs_context/message_packet.h"
-#include "server/field_config.h"
 #include "server/server_settings.h"
 #include "user/user.h"
 #include "util/log.h"
@@ -282,7 +282,7 @@ void Field::AddUser(user::User& user, TransferTarget target,
   user.socket().SendPacket(net::packets::field::SetQuickMoveInfo(
       QuickMoveInfosFor(*field_template_, util::NowUnixMillis())));
   mob_pool_.SendEnterField(user);
-  drop_pool_.SendEnterField(user);
+  drop_pool_.SendEnterField(user, now);
   reactor_pool_.SendEnterField(user);
   user_pool_.Broadcast(net::packets::user_pool::UserEnterField(user), &user);
   summoned_pool_.SendEnterField(user, user_pool_);
@@ -396,8 +396,9 @@ void Field::OnMobDead(const DeadMob& mob,
       user->OnMobKilled(mob.mob_template->template_id(), 1);
     }
   }
-  static_cast<void>(DropRewards(*mob.mob_template, mob.x, mob.y, mob.object_id,
-                                killers, now));
+  static_cast<void>(
+      DropRewards(*mob.mob_template, mob.x, mob.y, mob.object_id, killers,
+                  GetMobDropDelay(*mob.mob_template, mob.hit_delay), now));
 }
 
 std::optional<combat::AttackResult> Field::OnUserAttack(
@@ -538,13 +539,14 @@ std::optional<combat::AttackResult> Field::OnUserAttack(
   result.variant_ruled_out = replay.ruled_out;
   for (const combat::AttackTarget& target : accepted.target_list()) {
     // A kill erases its mob and may spawn revives, which moves the others
-    const MobDamageOutcome damage =
-        DamageMob(target.mob_id,
-                  MobDamageRequest{.attacker = user.character_id(),
-                                   .amount = accepted.TotalDamage(target),
-                                   .source = mob::MobDamageSource::kAttack,
-                                   .show_hp_to = &user},
-                  now);
+    const MobDamageOutcome damage = DamageMob(
+        target.mob_id,
+        MobDamageRequest{.attacker = user.character_id(),
+                         .amount = accepted.TotalDamage(target),
+                         .source = mob::MobDamageSource::kAttack,
+                         .show_hp_to = &user,
+                         .hit_delay = std::chrono::milliseconds{target.delay}},
+        now);
     if (!damage.applied) {
       continue;
     }
@@ -759,7 +761,7 @@ MobDamageOutcome Field::DamageMob(const ObjectId mob_id,
                    mob::MobDeathEvent{.last_hitter = request.attacker,
                                       .source = request.source,
                                       .dealt = damage.dealt},
-                   now);
+                   now, true, request.hit_delay);
     return outcome;
   }
   if (damage.dealt <= 0) {
@@ -800,8 +802,8 @@ void Field::OnMobDie(const ObjectId mob_id, const uint32_t last_hitter,
 
 void Field::HandleMobDeath(const ObjectId mob_id,
                            const mob::MobDeathEvent& death,
-                           const FieldClock::time_point now,
-                           const bool reward) {
+                           const FieldClock::time_point now, const bool reward,
+                           const std::chrono::milliseconds hit_delay) {
   const uint32_t last_hitter = death.last_hitter;
   mob::Mob* mob = mob_pool_.Find(mob_id);
   if (mob == nullptr) {
@@ -824,7 +826,8 @@ void Field::HandleMobDeath(const ObjectId mob_id,
   const DeadMob dead{.mob_template = &mob->mob_template(),
                      .object_id = mob_id,
                      .x = mob->x(),
-                     .y = mob->y()};
+                     .y = mob->y(),
+                     .hit_delay = hit_delay};
   const mob::MobSpawn spawn{
       .x = mob->x(), .y = mob->y(), .foothold = mob->foothold(), .flip = false};
   std::array<mob::DamageLogEntry, constants::kMaxDamageLogEntries> log{};
@@ -925,7 +928,7 @@ std::optional<ObjectId> Field::SpawnMob(const int32_t template_id,
   }
   const std::optional<FootholdPoint> floor =
       GetFootholdUnderneath(*field_template_, x, y);
-  if (!floor || mob_pool_.size() >= server::kMaxSpawnedMobsPerField) {
+  if (!floor || mob_pool_.size() >= kMaxSpawnedMobsPerField) {
     return std::nullopt;
   }
   const ObjectId id = mob_pool_.SpawnAt(
@@ -953,7 +956,7 @@ size_t Field::SpawnSummons(const ObjectId caster,
     const wz::MobTemplate* summon_template =
         wz::MobInfo::Get().GetMobTemplate(summon.template_id);
     if (summon_template == nullptr ||
-        mob_pool_.size() >= server::kMaxSpawnedMobsPerField ||
+        mob_pool_.size() >= kMaxSpawnedMobsPerField ||
         !std::in_range<int16_t>(summon.x) ||
         !std::in_range<int16_t>(summon.y)) {
       continue;
@@ -1468,6 +1471,7 @@ TransferTarget Field::DeathReturnTarget(const user::User& user) const {
 size_t Field::DropRewards(const wz::MobTemplate& mob, const int16_t x,
                           const int16_t y, const uint32_t source_id,
                           const std::span<const uint32_t> killers,
+                          const std::chrono::milliseconds delay,
                           const FieldClock::time_point now) {
   const std::shared_ptr<const reward::RewardInfo> rewards = channel_->rewards;
   if (rewards == nullptr || channel_->rng == nullptr) {
@@ -1553,15 +1557,16 @@ size_t Field::DropRewards(const wz::MobTemplate& mob, const int16_t x,
       }
     }
     drop.source_id = source_id;
-    drop.x = static_cast<int16_t>(
+    const DropPoint end = GetDropEndPoint(
+        *field_template_, x, y,
         x + ((2 * i - (count - 1)) * constants::kDropSpacing / 2));
-    drop.y = y;
+    drop.x = end.x;
+    drop.y = end.y;
     drop.start_x = x;
     drop.start_y = y;
-    drop.created = now;
-    drop.expires = now + constants::kDropExpireTime;
-    drop_pool_.Spawn(std::move(drop), std::chrono::milliseconds::zero(),
-                     user_pool_);
+    drop.created = now + delay;
+    drop.expires = drop.created + constants::kDropExpireTime;
+    drop_pool_.Spawn(std::move(drop), now, user_pool_);
     ++dropped;
   }
   return dropped;
@@ -1591,15 +1596,15 @@ std::optional<ObjectId> Field::DropReactorItem(
   drop.item = std::move(*created);
   drop.owner_id = owner_id;
   drop.own_type = owner_id != 0 ? DropOwnType::kUser : DropOwnType::kFreeForAll;
-  drop.source_id = reactor_id;
-  drop.x = x;
-  drop.y = y;
+  drop.source_id = kNoDropSource;
+  const DropPoint end = GetDropEndPoint(*field_template_, x, y, x);
+  drop.x = end.x;
+  drop.y = end.y;
   drop.start_x = x;
   drop.start_y = y;
   drop.created = now;
   drop.expires = now + constants::kDropExpireTime;
-  return drop_pool_.Spawn(std::move(drop), std::chrono::milliseconds::zero(),
-                          user_pool_);
+  return drop_pool_.Spawn(std::move(drop), now, user_pool_);
 }
 
 std::optional<ReactorHitResult> Field::OnReactorHit(
@@ -1625,6 +1630,10 @@ void Field::OnDropPickUp(user::User& user, const DropPickUpRequest& request,
     refusal = "stale field key";
   } else if (drop == nullptr || !drop->IsVisibleTo(user.character_id())) {
     refusal = "no such drop";
+    message = DropPickUpMessageType::kUnavailable;
+  } else if (!drop->IsShown(now)) {
+    // The pickup loop 0x6F0907 needs nState 3, landed after the delay and arc
+    refusal = "the drop has not appeared yet";
     message = DropPickUpMessageType::kUnavailable;
   } else if (!drop->CanPickUp(user.character_id(), now)) {
     refusal = "the drop belongs to another character";

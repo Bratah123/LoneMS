@@ -2,6 +2,7 @@
 #define LONEMS_GAME_FIELD_FIELD_H_
 
 #include <array>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -98,6 +99,8 @@ struct MobDamageRequest {
   mob::MobDamageSource source = mob::MobDamageSource::kAttack;
   // Gets LP 776 for the mob, before its death. Null for nobody
   const user::User* show_hp_to = nullptr;
+  // The attack's ATTACKINFO tDelay: the attacker's client shows the hit then
+  std::chrono::milliseconds hit_delay{};
 };
 
 struct MobDamageOutcome {
@@ -121,6 +124,7 @@ struct DeadMob {
   ObjectId object_id = 0;
   int16_t x = 0;
   int16_t y = 0;
+  std::chrono::milliseconds hit_delay{};
 };
 
 // Client CField
@@ -263,11 +267,12 @@ class Field {
   // A kill: quest kill counts for the killers, then the mob's rewards
   void OnMobDead(const DeadMob& mob, std::span<const uint32_t> killers,
                  FieldClock::time_point now);
-  // Rolls a mob's rewards at a point, owned by the first killer
+  // Rolls a mob's rewards from a point for the first killer, shown after delay
   size_t DropRewards(const wz::MobTemplate& mob, int16_t x, int16_t y,
                      uint32_t source_id, std::span<const uint32_t> killers,
+                     std::chrono::milliseconds delay,
                      FieldClock::time_point now);
-  // A reactor's item on the ground at (x, y), owned by the user who broke it
+  // A reactor's item from (x, y) to the floor, owned by the user who broke it
   std::optional<ObjectId> DropReactorItem(int32_t item_id, int32_t count,
                                           int16_t x, int16_t y,
                                           uint32_t reactor_id,
@@ -308,7 +313,8 @@ class Field {
       const TransferTarget& target) const;
   // Revives, then EXP and drops only when reward is set
   void HandleMobDeath(ObjectId mob_id, const mob::MobDeathEvent& death,
-                      FieldClock::time_point now, bool reward = true);
+                      FieldClock::time_point now, bool reward = true,
+                      std::chrono::milliseconds hit_delay = {});
   // The instance's encounter while it runs, else null
   [[nodiscard]] Encounter* running_encounter() const;
   // The plan's summons on the floor under each point. How many entered

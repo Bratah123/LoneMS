@@ -1,9 +1,9 @@
-#include "game/field/quick_move.h"
+#include "game/field/quick_move/quick_move.h"
 
 #include <cstdint>
 
+#include "game/field/quick_move/quick_move_config.h"
 #include "net/packet.h"
-#include "server/quick_move_config.h"
 #include "util/time.h"
 #include "wz/field_info.h"
 
@@ -16,7 +16,7 @@ constexpr int64_t kOpenStartFileTime = 0;
 // The client's permanent FILETIME (2079-01-01), the open end of the window
 constexpr int64_t kOpenEndFileTime = 150842304000000000;
 
-static_assert(server::kQuickMoveInfos.size() <= kMaxQuickMoveInfos);
+static_assert(kQuickMoveInfos.size() <= kMaxQuickMoveInfos);
 
 }  // namespace
 
@@ -66,7 +66,7 @@ QuickMoveList QuickMoveInfosFor(const wz::FieldTemplate& field_template,
                                 const int64_t now_unix_millis) {
   QuickMoveList list;
   const bool town = field_template.town() != 0;
-  for (const QuickMoveInfo& info : server::kQuickMoveInfos) {
+  for (const QuickMoveInfo& info : kQuickMoveInfos) {
     if ((town || !info.town_only) && info.IsOpen(now_unix_millis)) {
       list.Add(info);
     }

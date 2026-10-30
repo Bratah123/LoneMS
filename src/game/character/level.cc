@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <span>
 #include <utility>
 
 #include "game/character/character_stat.h"
@@ -191,7 +192,7 @@ constants::LevelUpHpMp GetLevelUpHpMp(const int32_t job) {
   return constants::kBeginnerGain;
 }
 
-constexpr uint8_t kSingleSpBook = 0;
+using constants::kSingleSpBook;
 constexpr int32_t kFirstSpBook = 1;
 
 struct BeginnerMainStatJob {
@@ -211,6 +212,40 @@ constexpr std::array<BeginnerMainStatJob, 9> kBeginnerMainStatJobs = {{
     {.job = Job::kABursterJr, .stats = constants::kDexMainStat},
 }};
 
+// The job level detail a job advancement reaches, 0 for a beginner
+int32_t GetAdvancementStage(const int32_t job) {
+  return IsBeginnerJob(job) ? 0 : GetJobLevelDetail(job);
+}
+
+// The band level falls in, the last one past every band
+const constants::SpBand& FindSpBand(const constants::SpSchedule& schedule,
+                                    const int32_t level) {
+  for (const constants::SpBand& band : schedule.bands) {
+    if (level <= band.last_level) {
+      return band;
+    }
+  }
+  return schedule.bands.back();
+}
+
+void AddGrant(JobAdvanceGrants& result, const uint8_t book, const int32_t sp,
+              const int16_t ap) {
+  if (sp <= 0 && ap <= 0) {
+    return;
+  }
+  for (JobAdvanceGrant& grant : std::span(result.grants).first(result.count)) {
+    if (grant.book == book) {
+      grant.sp += sp;
+      grant.ap = static_cast<int16_t>(grant.ap + ap);
+      return;
+    }
+  }
+  if (result.count < result.grants.size()) {
+    result.grants.at(result.count++) =
+        JobAdvanceGrant{.book = book, .sp = sp, .ap = ap};
+  }
+}
+
 }  // namespace
 
 int64_t GetNextLevelExp(const int32_t level) {
@@ -226,6 +261,16 @@ int64_t GetDeathExpLoss(const int32_t level) {
     return 0;
   }
   return next * constants::kDeathExpLossPercent / 100;
+}
+
+int64_t GetExpToLevel(const int32_t level, const int64_t exp,
+                      const int32_t target) {
+  const int32_t last = std::min<int32_t>(target, kMaxLevel);
+  int64_t needed = 0;
+  for (int32_t current = std::max(level, 1); current < last; ++current) {
+    needed += GetNextLevelExp(current);
+  }
+  return std::max<int64_t>(needed - exp, 0);
 }
 
 bool IsNoManaJob(const int32_t job) {
@@ -267,7 +312,6 @@ LevelUpGain GetLevelUpGain(const int32_t job) {
   const constants::LevelUpHpMp hp_mp = GetLevelUpHpMp(job);
   return LevelUpGain{
       .ap = constants::kLevelUpAp,
-      .sp = IsBeginnerJob(job) ? 0 : constants::kLevelUpSp,
       .max_hp = hp_mp.max_hp,
       .max_mp = IsNoManaJob(job) ? 0 : hp_mp.max_mp,
   };
@@ -278,6 +322,36 @@ uint8_t GetSpBook(const int32_t job) {
     return kSingleSpBook;
   }
   return static_cast<uint8_t>(std::max(GetJobLevel(job), kFirstSpBook));
+}
+
+const constants::SpSchedule& GetSpSchedule(const int32_t job,
+                                           const int32_t sub_job) {
+  if (IsEvanJob(job)) {
+    return constants::kEvanSpSchedule;
+  }
+  if (IsDualJob(job) || IsDualJobBorn(job, sub_job)) {
+    return constants::kDualBladeSpSchedule;
+  }
+  if (IsZeroJob(job)) {
+    return constants::kZeroSpSchedule;
+  }
+  if (IsBeastTamerJob(job)) {
+    return constants::kBeastTamerSpSchedule;
+  }
+  if (!IsExtendSpJob(job)) {
+    return constants::kSingleSpSchedule;
+  }
+  return constants::kStandardSpSchedule;
+}
+
+LevelUpSp GetLevelUpSp(const int32_t job, const int32_t sub_job,
+                       const int32_t level) {
+  if (IsBeginnerJob(job)) {
+    return {};
+  }
+  const constants::SpBand& band =
+      FindSpBand(GetSpSchedule(job, sub_job), level);
+  return LevelUpSp{.book = band.book, .sp = band.sp};
 }
 
 int32_t GetSp(const CharacterStat& stat, const uint8_t book) {
@@ -321,6 +395,36 @@ bool IncSp(CharacterStat& stat, const uint8_t book, const int32_t delta) {
   extend.sp_sets[extend.count] = SpSet{.job_level = book, .sp = delta};
   ++extend.count;
   return true;
+}
+
+JobAdvanceGrants GetJobAdvanceGrants(const int32_t old_job,
+                                     const int32_t new_job,
+                                     const int32_t sub_job,
+                                     const int32_t level) {
+  JobAdvanceGrants result;
+  const int32_t to = GetAdvancementStage(new_job);
+  if (to <= 0) {
+    return result;
+  }
+  const constants::SpSchedule& schedule = GetSpSchedule(new_job, sub_job);
+  const int32_t from = GetAdvancementStage(old_job);
+  for (const constants::SpStage& stage : schedule.stages) {
+    if (stage.job_level_detail > from && stage.job_level_detail <= to) {
+      AddGrant(result, stage.book, stage.sp, stage.ap);
+    }
+  }
+  if (!IsBeginnerJob(old_job)) {
+    return result;
+  }
+  int32_t below = schedule.first_level;
+  for (const constants::SpBand& band : schedule.bands) {
+    const int32_t levels = std::min(level, band.last_level) - below;
+    if (levels > 0) {
+      AddGrant(result, band.book, levels * band.sp, 0);
+    }
+    below = std::max(below, band.last_level);
+  }
+  return result;
 }
 
 }  // namespace lonems::game::character

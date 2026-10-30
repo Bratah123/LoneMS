@@ -146,6 +146,8 @@ declare class User
     function disbandAlliance(self): string
     function disbandGuild(self): boolean
     function exchange(self, items: { [number]: number }, meso: number?): boolean
+    function expToLevel(self, level: number): number
+    function forceFlip(self, facing: string): boolean
     function freeSlots(self, inventoryType: number): number
     function gainAp(self, amount: number): boolean
     function gainDex(self, amount: number): boolean
@@ -177,6 +179,7 @@ declare class User
     function setDirectionMode(self, set: boolean, delay: number?): ()
     function setFace(self, face: number): boolean
     function setHair(self, hair: number): boolean
+    function setInGameDirectionMode(self, set: boolean?): ()
     function setJob(self, job: number): boolean
     function setLevel(self, level: number): boolean
     function setSkin(self, skin: number): boolean

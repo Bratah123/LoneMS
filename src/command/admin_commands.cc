@@ -1,4 +1,5 @@
 #include <array>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <expected>
@@ -247,9 +248,10 @@ LONEMS_COMMAND("droptest", kAdmin, "<mob id> [times]",
   const std::array<uint32_t, 1> killers = {player.character_id()};
   size_t dropped = 0;
   for (int32_t i = 0; i < *times; ++i) {
-    dropped += field->DropRewards(*mob, player.position().x,
-                                  player.position().y, player.character_id(),
-                                  killers, game::field::FieldClock::now());
+    dropped += field->DropRewards(
+        *mob, player.position().x, player.position().y,
+        game::field::kNoDropSource, killers, std::chrono::milliseconds::zero(),
+        game::field::FieldClock::now());
   }
   context.Reply("Mob {} dropped {} items in {} kills.", *mob_id, dropped,
                 *times);
