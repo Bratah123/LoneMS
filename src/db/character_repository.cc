@@ -13,12 +13,16 @@
 #include "db/connection.h"
 #include "db/pending_money_repository.h"
 #include "db/statements.h"
+#include "db/trunk_repository.h"
 #include "game/character/character_records.h"
 #include "user/key_mapped/key_mapped_data.h"
 
 namespace lonems::db {
 
 namespace {
+
+// Not a server code. Fails the transaction, so neither owner is half written
+constexpr uint32_t kErrorStaleTrunk = 101;
 
 template <typename Row, typename... Params>
 Result<std::vector<Row>> QueryRows(Connection& connection, const StatementId id,
@@ -323,8 +327,28 @@ Result<bool> SaveCharacter(Connection& connection, const CharacterRows& rows) {
   if (update.affected_rows() == 0) {
     return false;
   }
+  // A Get moves a serial out of the trunk, so its row must go first
+  if (rows.trunk) {
+    auto updated = UpdateTrunk(connection, *rows.trunk);
+    if (!updated) {
+      return std::unexpected(std::move(updated.error()));
+    }
+    if (!*updated) {
+      return std::unexpected(DbError{.code = kErrorStaleTrunk,
+                                     .message = "the trunk row is newer"});
+    }
+    if (auto status = DeleteTrunkItems(connection, *rows.trunk); !status) {
+      return std::unexpected(std::move(status.error()));
+    }
+  }
   if (auto status = ReplaceChildRows(connection, rows); !status) {
     return std::unexpected(std::move(status.error()));
+  }
+  // A Put moves a serial into the trunk, so the character's row is gone by now
+  if (rows.trunk) {
+    if (auto status = InsertTrunkItems(connection, *rows.trunk); !status) {
+      return std::unexpected(std::move(status.error()));
+    }
   }
   for (const uint64_t request_id : rows.claimed_pending_money) {
     if (auto status =

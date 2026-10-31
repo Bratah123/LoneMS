@@ -71,6 +71,15 @@ LONEMS_PACKET_HANDLER(CashShopServer,
       server.SetWish(client, wishes);
       return;
     }
+    case cs::CashItemRequestType::kIncTrunkCount: {
+      cs::IncTrunkCountRequest request;
+      if (!DecodeRequest(packet, request)) {
+        client.socket().Close();
+        return;
+      }
+      server.IncTrunkCount(client, request);
+      return;
+    }
     case cs::CashItemRequestType::kMoveLtoS: {
       cs::MoveLtoSRequest request;
       if (!DecodeRequest(packet, request)) {

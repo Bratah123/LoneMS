@@ -479,6 +479,16 @@ void StatToRow(const CharacterStat& stat, db::Character& row) {
 
 }  // namespace
 
+db::Item MakeItemRow(const uint32_t character_id,
+                     const inventory::InventoryType type,
+                     const inventory::InventoryItem& entry) {
+  return ItemToRow(character_id, type, entry);
+}
+
+inventory::InventoryItem MakeInventoryItem(const db::Item& row) {
+  return {.position = row.position, .sn = row.sn, .item = ItemFromRow(row)};
+}
+
 void Rank::Encode(net::OutPacket& packet) const {
   packet.Encode4(static_cast<uint32_t>(tot_rank));
   packet.Encode4(static_cast<uint32_t>(tot_rank_gap));

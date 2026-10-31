@@ -17,6 +17,31 @@ namespace lonems::net::packets::wvs_context {
 
 [[nodiscard]] OutPacket SetExclRequestSent();
 
+// CWvsContext::OnMapTransferResult 0x16DFAA0 modes
+enum class MapTransferResultType : uint8_t {
+  kDeleted = 2,
+  kRegistered = 3,
+  // StringPool 3709 "You cannot go to that place."
+  kCannotGo = 5,
+  // StringPool 3671 / 3672, the target user is out of reach
+  kTargetNotFound = 6,
+  // StringPool 3678 "It's the map you're currently on."
+  kCurrentField = 9,
+  // StringPool 3675 "This map is not available to enter for the list."
+  kNotAvailableForList = 10,
+  // StringPool 3679 "Users below level 7 are not allowed "
+  kLevelTooLow = 11,
+  // StringPool 11900 "You need to meet the requirements to enter this area."
+  kRequirementsNotMet = 12,
+};
+
+// The refusal modes: u8 mode, u8 list, which the client ignores
+[[nodiscard]] OutPacket MapTransferResult(MapTransferResultType type);
+// kDeleted and kRegistered: every slot of the list, as UpdateFieldList reads
+[[nodiscard]] OutPacket MapTransferListResult(
+    MapTransferResultType type, uint8_t client_type, uint8_t list,
+    const game::character::CharacterRecords& records);
+
 // CBattleRecordMan::SetBattleRecoveryInfo values (KMST OnStatChanged)
 struct BattleRecoveryInfo {
   int32_t hp_recovery = 0;

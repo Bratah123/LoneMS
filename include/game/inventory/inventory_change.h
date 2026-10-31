@@ -156,6 +156,10 @@ struct ChangeSlotPositionRequest {
     const character::CharacterData& character, InventoryType tab,
     int16_t position, int32_t item_id, int32_t count, int64_t now);
 
+// Puts a whole item in the lowest empty main slot, so it keeps all its data
+[[nodiscard]] std::expected<InventoryChange, InventoryError> PlanPlace(
+    const character::CharacterData& character, const item::ItemSlot& item);
+
 // Refills the rechargeable stack at a consume slot to number
 [[nodiscard]] std::expected<InventoryChange, InventoryError> PlanRecharge(
     const character::CharacterData& character, int16_t position,

@@ -13,6 +13,7 @@
 #include "db/character_repository.h"
 #include "game/character/character_data.h"
 #include "game/character/character_records.h"
+#include "game/constants/map_transfer_constants.h"
 #include "game/inventory/inventory.h"
 #include "game/item/item_slot.h"
 #include "game/job/job.h"
@@ -26,6 +27,9 @@ namespace lonems::game::character {
 
 namespace {
 
+using constants::kEmptyMapTransfer;
+using constants::kMapTransferListCount;
+using constants::kMapTransferSizes;
 using skill::SkillId;
 
 // CharacterData::Decode: a nonzero first byte drops the backward-update SNs
@@ -40,12 +44,6 @@ constexpr uint8_t kMonsterBookCardList = 0;
 constexpr uint32_t kBagSlotEnd = 0xFFFFFFFF;
 // GW_ItemSlotBase dateExpire: 2079-01-01, also used for skill expiry
 constexpr int64_t kPermanentFileTime = 150842304000000000;
-// CUIMapTransfer::UpdateFieldList 0x1087C7A: 999999999 is an empty slot
-constexpr uint32_t kEmptyMapTransfer = 999999999;
-// adwMapTransfer[5], Ex[10], Premium[13] and Hyper Teleport Rock [13]
-constexpr std::array<uint8_t, 4> kMapTransferSizes = {5, 10, 13, 13};
-constexpr auto kMapTransferListCount =
-    static_cast<uint8_t>(kMapTransferSizes.size());
 // Job / 100 == 33 decodes GW_WildHunterInfo (L200000)
 constexpr int32_t kWildHunterJobGroup = 33;
 // sub_6ACAF0: steal memory slots for job levels 1-4

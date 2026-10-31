@@ -367,6 +367,12 @@ class CharacterData {
 [[nodiscard]] CharacterCardDeck CharacterCardDeckFromRows(
     std::span<const db::CharacterCardSlot> slots);
 
+// One items row. The trunk keeps its items in the same table
+[[nodiscard]] db::Item MakeItemRow(uint32_t character_id,
+                                   inventory::InventoryType type,
+                                   const inventory::InventoryItem& entry);
+[[nodiscard]] inventory::InventoryItem MakeInventoryItem(const db::Item& row);
+
 }  // namespace lonems::game::character
 
 #endif  // LONEMS_GAME_CHARACTER_CHARACTER_DATA_H_

@@ -294,6 +294,8 @@ class FieldInfo {
     return fields_;
   }
   [[nodiscard]] const FieldInfoStats& stats() const { return stats_; }
+  // True for a field a Map.wz WorldMap spot lists under mapNo
+  [[nodiscard]] bool IsWorldMapField(int32_t field_id) const;
 
  private:
   FieldInfo() = default;
@@ -301,6 +303,7 @@ class FieldInfo {
   static void LoadInfo(FieldTemplate& field, WzProperty info);
 
   std::vector<FieldTemplate> fields_;
+  std::vector<int32_t> world_map_fields_;
   std::vector<StaticFoothold> footholds_;
   std::vector<LadderOrRope> ladder_ropes_;
   std::vector<Portal> portals_;

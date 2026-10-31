@@ -113,6 +113,21 @@ enum class BuyCashItemOutcome : uint8_t {
     Connection& connection, const CashPurchaseRow& purchase,
     const CashLockerRow& locker_row, size_t locker_max);
 
+enum class IncTrunkCountOutcome : uint8_t {
+  kCommitted,
+  // purchase_sn was written by an earlier attempt that committed
+  kAlreadyCommitted,
+  // The balance is no longer balance_before, nothing was written
+  kBalanceChanged,
+  // slot_count is no longer count_before, nothing was written
+  kCountChanged,
+};
+
+// One transaction: the purchase log, the debit and the conditional count
+[[nodiscard]] Result<IncTrunkCountOutcome> IncTrunkCount(
+    Connection& connection, const CashPurchaseRow& purchase, uint8_t world_id,
+    uint8_t count_before, uint8_t count_after);
+
 enum class CashMoveOutcome : uint8_t {
   kMoved,
   // An earlier attempt committed the same move

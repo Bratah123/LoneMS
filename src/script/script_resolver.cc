@@ -3,6 +3,7 @@
 #include <chrono>
 #include <cstdint>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "wz/npc_info.h"
@@ -14,6 +15,7 @@ namespace {
 // Npc.wz info/script/<n>/start and end are YYYYMMDD numbers
 constexpr int32_t kYearScale = 10000;
 constexpr int32_t kMonthScale = 100;
+constexpr std::string_view kStorageScript = "storage";
 
 bool InWindow(const wz::NpcScript& script, const int32_t today) {
   const bool after_start = script.start == 0 || today >= script.start;
@@ -45,6 +47,9 @@ std::vector<std::string> NpcScriptNames(const int32_t template_id,
     }
   }
   names.push_back(std::to_string(template_id));
+  if (npc != nullptr && npc->trunk_put() != 0) {
+    names.emplace_back(kStorageScript);
+  }
   return names;
 }
 

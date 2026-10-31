@@ -18,6 +18,7 @@
 #include "db/character_repository.h"
 #include "db/connection.h"
 #include "db/database.h"
+#include "db/trunk_repository.h"
 #include "game/job/job.h"
 #include "util/log.h"
 
@@ -68,14 +69,27 @@ struct InlineIoExecutor {
 [[nodiscard]] db::Result<bool> ExecuteSaveCharacter(
     db::Connection& connection, const CharacterSnapshot& snapshot) {
   const db::CharacterRows rows = ToRows(snapshot);
-  return connection.Transaction(
-      [&] { return db::SaveCharacter(connection, rows); });
+  return connection.Transaction([&] -> db::Result<bool> {
+    auto saved = db::SaveCharacter(connection, rows);
+    // A retry after a lost commit matches no row, which is not a stale save
+    if (saved && !*saved && rows.trunk) {
+      return db::IsTrunkSaved(connection, *rows.trunk);
+    }
+    return saved;
+  });
 }
 
 struct LogoutSaveState {
   CharacterSnapshot snapshot;
   size_t retry = 0;
+  SaveQueueDrained drained = nullptr;
 };
+
+void Finish(LogoutSaveState& state) {
+  if (state.drained) {
+    state.drained();
+  }
+}
 
 void SubmitLogoutSave(db::Database& database,
                       std::shared_ptr<LogoutSaveState> state) {
@@ -107,12 +121,14 @@ void SubmitLogoutSave(db::Database& database,
           util::LogError(
               "[Database] Background save {} of character {} failed: {} ({})",
               save_seq, id, saved.error().message, saved.error().code);
+          Finish(*state);
           return;
         }
         if (!*saved) {
           util::LogWarn("[Database] Save {} of character {} was stale.",
                         save_seq, id);
         }
+        Finish(*state);
       });
 }
 
@@ -122,12 +138,22 @@ db::CharacterRows ToRows(const CharacterSnapshot& snapshot) {
   db::CharacterRows rows = snapshot.character->ToRows(snapshot.save_seq);
   rows.key_mapped = snapshot.key_mapped.ToRecords(
       game::job::IsBeastTamerJob(snapshot.character->character_stat().job));
+  if (snapshot.trunk) {
+    rows.trunk = world::trunk::ToRows(*snapshot.trunk);
+  }
   return rows;
 }
 
 void SaveCharacter(db::Database& database, CharacterSnapshot snapshot) {
+  SaveCharacter(database, std::move(snapshot), nullptr);
+}
+
+void SaveCharacter(db::Database& database, CharacterSnapshot snapshot,
+                   SaveQueueDrained drained) {
   SubmitLogoutSave(database, std::make_shared<LogoutSaveState>(LogoutSaveState{
-                                 .snapshot = std::move(snapshot), .retry = 0}));
+                                 .snapshot = std::move(snapshot),
+                                 .retry = 0,
+                                 .drained = std::move(drained)}));
 }
 
 void SaveCharacter(db::Database& database, asio::any_io_executor reply_to,
@@ -139,8 +165,8 @@ void SaveCharacter(db::Database& database, asio::any_io_executor reply_to,
       [snapshot = std::move(snapshot)](db::Connection& connection) {
         return ExecuteSaveCharacter(connection, snapshot);
       },
-      [character_id, save_seq, on_done = std::move(on_done)](
-          const db::Result<bool>& saved) mutable {
+      [character_id, save_seq,
+       on_done = std::move(on_done)](const db::Result<bool>& saved) mutable {
         bool committed = false;
         if (!saved) {
           util::LogError("[Database] Save {} of character {} failed: {} ({})",
@@ -156,6 +182,14 @@ void SaveCharacter(db::Database& database, asio::any_io_executor reply_to,
           on_done(committed);
         }
       });
+}
+
+void AfterCharacterSaves(db::Database& database, const uint32_t character_id,
+                         SaveQueueDrained drained) {
+  database.Run(
+      character_id, asio::any_io_executor{InlineIoExecutor{}},
+      [](db::Connection&) -> db::Status { return {}; },
+      [drained = std::move(drained)](const db::Status&) mutable { drained(); });
 }
 
 }  // namespace lonems::user

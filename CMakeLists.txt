@@ -110,6 +110,7 @@ add_library(lonems_core OBJECT
     src/db/linked_skill_repository.cc
     src/db/reward_box_repository.cc
     src/db/statements.cc
+    src/db/trunk_repository.cc
     src/client/client_dump_log.cc
     src/client/client_environment.cc
     src/game/cash_shop/cash_shop.cc
@@ -238,6 +239,7 @@ add_library(lonems_core OBJECT
     src/net/handlers/client_socket/private_server_handler.cc
     src/net/handlers/script/script_handler.cc
     src/net/handlers/shop_dlg/shop_handler.cc
+    src/net/handlers/trunk_dlg/trunk_handler.cc
     src/net/handlers/familiar/familiar_handler.cc
     src/net/handlers/summoned/summoned_handler.cc
     src/net/handlers/wvs_context/familiar_handler.cc
@@ -273,6 +275,7 @@ add_library(lonems_core OBJECT
     src/net/packets/user/quest_packet.cc
     src/net/packets/script/script_man_packet.cc
     src/net/packets/shop_dlg/shop_dlg_packet.cc
+    src/net/packets/trunk_dlg/trunk_packet.cc
     src/net/packets/wvs_context/buy_limit_packet.cc
     src/net/packets/stage/stage_packet.cc
     src/net/packets/familiar/familiar_packet.cc
@@ -291,6 +294,7 @@ add_library(lonems_core OBJECT
     src/world/guild/guild_service.cc
     src/world/party/party.cc
     src/world/party/party_service.cc
+    src/world/trunk/trunk.cc
     src/script/binding/binding.cc
     src/script/binding/declarations.cc
     src/script/binding/field_binding.cc
@@ -315,6 +319,7 @@ add_library(lonems_core OBJECT
     src/server/channel/channel_server.cc
     src/server/channel/event_list.cc
     src/server/channel/npc_shop.cc
+    src/server/channel/trunk.cc
     src/server/channel/reward_box.cc
     src/server/channel/script_conversation.cc
     src/server/chat/chat_server.cc

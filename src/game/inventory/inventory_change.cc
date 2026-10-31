@@ -613,6 +613,34 @@ std::expected<InventoryChange, InventoryError> PlanRemoveAt(
   return change;
 }
 
+std::expected<InventoryChange, InventoryError> PlanPlace(
+    const character::CharacterData& character, const item::ItemSlot& item) {
+  const item::ItemSlotBase& base = item::Base(item);
+  const std::optional<InventoryType> tab = item::GetInventoryType(base.item_id);
+  if (!tab) {
+    return Fail(InventoryError::kUnknownItem);
+  }
+  const Inventory& inventory = character.inventory(*tab);
+  const auto* bundle = std::get_if<item::ItemSlotBundle>(&item);
+  for (int16_t position = 1;
+       std::cmp_less_equal(position, inventory.slot_count()); ++position) {
+    if (inventory.Find(position) != nullptr) {
+      continue;
+    }
+    InventoryChange change;
+    if (!change.Push({.type = InventoryOperationType::kAdd,
+                      .tab = *tab,
+                      .position = position,
+                      .value = bundle != nullptr ? bundle->number : 1,
+                      .item_id = base.item_id,
+                      .date_expire = base.date_expire})) {
+      return Fail(InventoryError::kTooManyOperations);
+    }
+    return change;
+  }
+  return Fail(InventoryError::kInventoryFull);
+}
+
 std::expected<InventoryChange, InventoryError> PlanRecharge(
     const character::CharacterData& character, const int16_t position,
     const int32_t item_id, const int32_t number, const int64_t now) {

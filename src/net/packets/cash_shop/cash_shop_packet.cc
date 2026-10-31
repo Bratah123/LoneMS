@@ -23,6 +23,8 @@ constexpr uint32_t kNoBuyDoneTime = 0;
 constexpr uint8_t kNoBuyDoneTotalSpent = 0;
 // MoveLtoS_Done 0x5DA0A0 u8 nonzero clears CCashShop+28, the request flag
 constexpr uint8_t kClearCashShopRequestSent = 1;
+// sub_5DC040 u8 after the count: nonzero reads a u32 for StringPool 713
+constexpr uint8_t kNoIncTrunkCountExpiry = 0;
 // MoveLtoS_Done u32 count of locker SNs that turn non-refundable
 constexpr uint32_t kNoNonRefundableSns = 0;
 
@@ -75,6 +77,16 @@ void BuyRequest::Decode(InPacket& packet) {
   unknown_1876 = packet.Decode4();
   unknown_1880 = packet.Decode4();
   unknown_last = packet.Decode4();
+}
+
+void IncTrunkCountRequest::Decode(InPacket& packet) {
+  pay_is_maple_point = packet.Decode1();
+  pay_type = packet.Decode4();
+  use_mileage = packet.Decode1();
+  by_item = packet.Decode1() != 0;
+  if (by_item) {
+    commodity_sn = static_cast<int32_t>(packet.Decode4());
+  }
 }
 
 void MoveLtoSRequest::Decode(InPacket& packet) {
@@ -209,6 +221,13 @@ OutPacket FavoriteFailed(const CashShopActionResultType type,
   packet.Encode1(static_cast<uint8_t>(type));
   packet.Encode1(kFavoriteFailed);
   packet.Encode1(static_cast<uint8_t>(code));
+  return packet;
+}
+
+OutPacket IncTrunkCountDone(const uint16_t trunk_slot_count) {
+  OutPacket packet = CashItemResult(CashItemResultType::kIncTrunkCountDone);
+  packet.Encode2(trunk_slot_count);
+  packet.Encode1(kNoIncTrunkCountExpiry);
   return packet;
 }
 

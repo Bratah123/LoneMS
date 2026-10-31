@@ -95,6 +95,24 @@ inline constexpr int32_t kItemGroupDivisor = 1'000;
   return ItemSubType(item_id) == 233;
 }
 
+// is_bundle_treat_singly_item 0x4A8690
+inline constexpr std::array<int32_t, 11> kBundleTreatSinglyItems = {
+    2711003, 2711004, 2711005, 2711006, 2531005, 2711007,
+    2710002, 2710003, 2710005, 2048716, 2048717};
+
+// is_treat_singly 0x4A8760: a stack the client always moves whole
+[[nodiscard]] constexpr bool IsTreatSingly(const int32_t item_id) {
+  const int32_t sub_type = ItemSubType(item_id);
+  return sub_type == 287 || sub_type == 288 || sub_type == 289 ||
+         !IsBundleItem(item_id) || sub_type == 207 || sub_type == 233 ||
+         std::ranges::contains(kBundleTreatSinglyItems, item_id);
+}
+
+// is_trunkcount_inc_item: the commodities that buy trunk slots
+[[nodiscard]] constexpr bool IsTrunkCountIncItem(const int32_t item_id) {
+  return item_id / kItemGroupDivisor == 9110;
+}
+
 // is_bag_item 0x559F80
 [[nodiscard]] constexpr bool IsBagItem(const int32_t item_id) {
   return ItemSubType(item_id) == 308 || ItemSubType(item_id) == 433;

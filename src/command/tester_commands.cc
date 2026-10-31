@@ -27,6 +27,7 @@
 #include "user/user.h"
 #include "util/ascii.h"
 #include "world/friends/friend_service.h"
+#include "world/trunk/trunk.h"
 #include "wz/mob_info.h"
 #include "wz/monster_book_info.h"
 
@@ -110,6 +111,19 @@ LONEMS_COMMAND("familiars", kTester, "",
                   record->name.view(), record->vitality, record->fatigue,
                   record->date_expire);
   }
+}
+
+LONEMS_COMMAND("trunk", kTester, "", "Shows your open trunk's state.") {
+  const user::User& user = context.user();
+  const world::trunk::Trunk* trunk = user.trunk();
+  if (trunk == nullptr) {
+    context.Reply("No trunk is loaded. Open one at a storage NPC.");
+    return;
+  }
+  context.Reply("Trunk: {} items, {} mesos, {} slots, open {}, dirty {}, {}",
+                trunk->item_count(), trunk->money(), trunk->slot_count(),
+                user.trunk_open(), user.trunk_dirty(),
+                user.trunk_move_in_flight() ? "move in flight" : "no move");
 }
 
 LONEMS_COMMAND("codex", kTester, "", "Shows your Crusader Codex state.") {

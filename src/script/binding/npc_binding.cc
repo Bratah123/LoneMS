@@ -203,4 +203,10 @@ LONEMS_SCRIPT_METHOD(Npc, openShop, "(self, shopId: number?) -> ()") {
   return ScriptEngine::From(args.state()).End(args.state(), action);
 }
 
+LONEMS_SCRIPT_METHOD(Npc, openTrunk, "(self) -> ()") {
+  return ScriptEngine::From(args.state())
+      .End(args.state(),
+           OpenTrunkAction{.npc_template_id = self.speaker.template_id});
+}
+
 }  // namespace lonems::script

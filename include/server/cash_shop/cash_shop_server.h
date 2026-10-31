@@ -116,6 +116,9 @@ class CashShopServer : public net::PacketHandler {
   // CP 821. Each answers exactly one LP 1107
   void Buy(user::User& user,
            const net::packets::cash_shop::BuyRequest& request);
+  void IncTrunkCount(
+      user::User& user,
+      const net::packets::cash_shop::IncTrunkCountRequest& request);
   void MoveLtoS(user::User& user,
                 const net::packets::cash_shop::MoveLtoSRequest& request);
   void MoveStoL(user::User& user,

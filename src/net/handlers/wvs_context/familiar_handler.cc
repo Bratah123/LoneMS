@@ -47,12 +47,4 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kFamiliarRenameRequest) {
                                  std::chrono::steady_clock::now());
 }
 
-// CWvsContext::SendFamiliarBoosterPackRequest 0x16769E0, exclusive
-LONEMS_PACKET_HANDLER(ChannelServer,
-                      opcode::Client::kUserConsumeCashItemUseRequest) {
-  util::LogDebug("[Familiar] {} CP 172 refused: no cash item use",
-                 client.character_id());
-  client.socket().SendPacket(net::packets::wvs_context::SetExclRequestSent());
-}
-
 }  // namespace lonems::server

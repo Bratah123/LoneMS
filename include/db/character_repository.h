@@ -371,6 +371,16 @@ struct CharacterCardCandidateRow {
   LONEMS_COLUMNS(id, level, job)
 };
 
+// A save never writes slot_count, so it cannot undo a cash shop purchase
+struct TrunkRows {
+  uint32_t account_id = 0;
+  uint8_t world_id = 0;
+  uint8_t slot_count = 0;
+  int64_t money = 0;
+  uint64_t save_seq = 0;
+  std::vector<Item> items;
+};
+
 // SaveCharacter never writes character_card_deck, only CP 61 does
 struct CharacterRows {
   Character character;
@@ -386,6 +396,8 @@ struct CharacterRows {
   std::vector<AccountCharacter> account_characters;
   std::vector<LinkedSkill> linked_skills;
   std::vector<uint64_t> claimed_pending_money;
+  // Set while a trunk move is unsaved, so both owners write together
+  std::optional<TrunkRows> trunk;
 };
 
 struct CharacterLookRows {

@@ -119,6 +119,8 @@ class ChannelServer : public net::PacketHandler,
   [[nodiscard]] world::party::PartyCharacter MakePartyCharacter(
       const user::User& user) const;
   [[nodiscard]] user::User* FindUser(uint32_t character_id) const;
+  // Walks the channel's users, so only for rate limited requests
+  [[nodiscard]] user::User* FindUserByName(std::string_view name) const;
   // nullptr when guilds are off for this channel
   [[nodiscard]] world::guild::GuildService* guild_service() const {
     return guild_service_;

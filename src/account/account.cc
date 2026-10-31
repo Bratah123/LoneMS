@@ -34,7 +34,6 @@ Account::Account(const db::Account& row)
       chat_unblock_at_(row.chat_unblock_at),
       last_login_at_(row.last_login_at),
       last_logout_at_(row.last_logout_at),
-      created_at_(row.created_at),
-      trunk_slot_count_(row.trunk_slot_count) {}
+      created_at_(row.created_at) {}
 
 }  // namespace lonems::account

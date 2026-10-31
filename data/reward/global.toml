@@ -1,2 +1,18 @@
 # Drops from every mob whose level is in [min_level, max_level]
 # Each entry is a [[global]] table with item, min_level, max_level, min, max, prob
+
+[[global]]
+item = 4001126  # Maple Leaf
+min_level = 1
+max_level = 300
+min = 1
+max = 1
+prob = 400000
+
+[[global]]
+item = 4001832  # Spell Trace
+min_level = 1
+max_level = 300
+min = 1
+max = 1
+prob = 200000

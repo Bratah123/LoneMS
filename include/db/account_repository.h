@@ -88,7 +88,6 @@ struct Account {
   int64_t last_login_at = 0;
   int64_t last_logout_at = 0;
   int64_t created_at = 0;
-  uint8_t trunk_slot_count = 0;
 
   auto Columns() {
     return std::tie(id, name, password_hash, pic_hash, pin_hash, gender,
@@ -96,9 +95,8 @@ struct Account {
                     purchase_exp, reg_stat_id, use_day, is_begining_user,
                     character_slots, buy_char_count, rename_count, nx_credit,
                     nx_prepaid, maple_point, reward_point, block_reason,
-                    block_expire,
-                    chat_block_reason, chat_unblock_at, last_login_at,
-                    last_logout_at, created_at, trunk_slot_count);
+                    block_expire, chat_block_reason, chat_unblock_at,
+                    last_login_at, last_logout_at, created_at);
   }
 };
 

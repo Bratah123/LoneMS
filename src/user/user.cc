@@ -6,9 +6,6 @@
 #include <cassert>
 #include <charconv>
 #include <chrono>
-#include <cstddef>
-#include <cstdint>
-#include <cstdlib>
 #include <expected>
 #include <format>
 #include <limits>
@@ -37,6 +34,7 @@
 #include "game/constants/friend_constants.h"
 #include "game/constants/guild_constants.h"
 #include "game/constants/level_constants.h"
+#include "game/constants/map_transfer_constants.h"
 #include "game/constants/monster_book_constants.h"
 #include "game/constants/skill_constants.h"
 #include "game/constants/summoned_constants.h"
@@ -69,6 +67,7 @@
 #include "net/packets/familiar/familiar_packet.h"
 #include "net/packets/field/user_pool_packet.h"
 #include "net/packets/shop_dlg/shop_dlg_packet.h"
+#include "net/packets/trunk_dlg/trunk_packet.h"
 #include "net/packets/user/quest_packet.h"
 #include "net/packets/user/temporary_stat_packet.h"
 #include "net/packets/user/user_packet.h"
@@ -289,6 +288,9 @@ void User::OnLeaveField() {
   remote_state_.portable_chair_msg.clear();
   remote_state_.chair_rand_effect = 0;
   open_shop_.reset();
+  open_trunk_.reset();
+  loading_trunk_.reset();
+  ReleaseIdleTrunk();
   keydown_hold_.reset();
   repeat_skill_.reset();
   reserved_transfer_.reset();
@@ -418,7 +420,15 @@ CharacterSnapshot User::SnapshotCharacterData(
   StoreSkillCooltimesTo(copy->mutable_records().skill_cooltimes, now);
   return CharacterSnapshot{.character = std::move(copy),
                            .key_mapped = key_mapped_,
-                           .save_seq = save_seq};
+                           .save_seq = save_seq,
+                           .trunk = SnapshotDirtyTrunk()};
+}
+
+std::optional<world::trunk::TrunkSnapshot> User::SnapshotDirtyTrunk() {
+  if (!trunk_dirty_ || trunk_ == nullptr) {
+    return std::nullopt;
+  }
+  return trunk_->Snapshot();
 }
 
 std::unique_ptr<game::character::CharacterData> User::ReleaseCharacterData() {
@@ -2421,27 +2431,43 @@ bool User::TryEmotionChange(const std::chrono::steady_clock::time_point now) {
   return true;
 }
 
-bool User::TryFriendRequest(const std::chrono::steady_clock::time_point now) {
-  constexpr auto kRefill =
+namespace {
+
+struct RequestBudget {
+  int64_t burst = 0;
+  int64_t refill_per_second = 0;
+};
+
+// Refills by whole requests, then spends one
+bool TakeRequestBudget(const RequestBudget& rule, int64_t& budget,
+                       std::chrono::steady_clock::time_point& refilled,
+                       const std::chrono::steady_clock::time_point now) {
+  const auto refill =
       std::chrono::duration_cast<std::chrono::steady_clock::duration>(
           std::chrono::seconds(1)) /
-      game::constants::kFriendRequestRefillPerSecond;
-  if (now > friend_request_refilled_) {
-    const auto elapsed = now - friend_request_refilled_;
-    const int64_t refills = elapsed / kRefill;
+      rule.refill_per_second;
+  if (now > refilled) {
+    const auto elapsed = now - refilled;
+    const int64_t refills = elapsed / refill;
     if (refills > 0) {
-      friend_request_budget_ =
-          std::min(game::constants::kFriendRequestBurst,
-                   friend_request_budget_ +
-                       std::min(refills, game::constants::kFriendRequestBurst));
-      friend_request_refilled_ += refills * kRefill;
+      budget = std::min(rule.burst, budget + std::min(refills, rule.burst));
+      refilled += refills * refill;
     }
   }
-  if (friend_request_budget_ <= 0) {
+  if (budget <= 0) {
     return false;
   }
-  --friend_request_budget_;
+  --budget;
   return true;
+}
+
+}  // namespace
+
+bool User::TryFriendRequest(const std::chrono::steady_clock::time_point now) {
+  return TakeRequestBudget(
+      {.burst = game::constants::kFriendRequestBurst,
+       .refill_per_second = game::constants::kFriendRequestRefillPerSecond},
+      friend_request_budget_, friend_request_refilled_, now);
 }
 
 bool User::IncFriendMax() {
@@ -2812,9 +2838,10 @@ std::optional<int64_t> User::TakeSerialNumber() {
   return item_sn_allocator_->Take();
 }
 
-void User::ApplyInventoryChange(const game::inventory::InventoryChange& change,
-                                const bool excl_request_sent,
-                                const game::item::ItemSlot* placed) {
+void User::ApplyInventoryChange(
+    const game::inventory::InventoryChange& change,
+    const bool excl_request_sent, const game::item::ItemSlot* placed,
+    const game::inventory::InventoryItem* restored) {
   using game::inventory::InventoryOperationType;
   for (const game::inventory::InventoryOperation& operation :
        change.operations()) {
@@ -2822,6 +2849,18 @@ void User::ApplyInventoryChange(const game::inventory::InventoryChange& change,
         character_data_->mutable_inventory(operation.tab);
     switch (operation.type) {
       case InventoryOperationType::kAdd: {
+        if (restored != nullptr &&
+            game::item::Base(restored->item).item_id == operation.item_id) {
+          game::inventory::InventoryItem item = *restored;
+          item.position = operation.position;
+          if (auto* bundle =
+                  std::get_if<game::item::ItemSlotBundle>(&item.item)) {
+            bundle->number = static_cast<uint16_t>(operation.value);
+          }
+          inventory.Put(std::move(item));
+          restored = nullptr;
+          break;
+        }
         const wz::ItemTemplate* source =
             wz::ItemInfo::Get().GetItem(operation.item_id);
         if (source == nullptr || available_item_sns() == 0) {
@@ -3031,6 +3070,128 @@ void User::OnMonsterBookTutorialShown(const uint32_t mode) {
       game::constants::kMonsterBookTutorialShown) {
     SetQuestRecord(quest_id, game::constants::kMonsterBookTutorialShown);
   }
+}
+
+void User::OnMapTransferRequest(
+    const bool add, const uint8_t client_type, const int32_t field_id,
+    const std::chrono::steady_clock::time_point now) {
+  using net::packets::wvs_context::MapTransferListResult;
+  using net::packets::wvs_context::MapTransferResult;
+  using net::packets::wvs_context::MapTransferResultType;
+  namespace constants = game::constants;
+  if (now - last_map_transfer_request_ <
+      constants::kMapTransferRequestInterval) {
+    return;
+  }
+  last_map_transfer_request_ = now;
+  const std::optional<uint8_t> list = constants::MapTransferList(client_type);
+  if (!list || field_ == nullptr) {
+    return;
+  }
+  std::vector<game::character::MapTransfer>& maps =
+      character_data_->mutable_records().map_transfers;
+  const auto in_list = [&](const game::character::MapTransfer& map) {
+    return map.list == *list;
+  };
+  if (add) {
+    const auto current = static_cast<uint32_t>(field_->field_id());
+    if (field_->instance() != nullptr ||
+        (field_->field_template().field_limit() &
+         constants::kMapTransferLimitedFieldOptions) != 0) {
+      socket_->SendPacket(
+          MapTransferResult(MapTransferResultType::kNotAvailableForList));
+      return;
+    }
+    const auto count = std::ranges::count_if(maps, in_list);
+    if (std::cmp_greater_equal(count, constants::kMapTransferSizes[*list]) ||
+        std::ranges::any_of(maps, [&](const auto& map) {
+          return in_list(map) && map.field_id == current;
+        })) {
+      return;
+    }
+    maps.push_back({.list = *list,
+                    .slot = static_cast<uint8_t>(count),
+                    .field_id = current});
+  } else {
+    const auto found = std::ranges::find_if(maps, [&](const auto& map) {
+      return in_list(map) && std::cmp_equal(map.field_id, field_id);
+    });
+    if (found == maps.end()) {
+      return;
+    }
+    const uint8_t removed = found->slot;
+    maps.erase(found);
+    for (game::character::MapTransfer& map : maps) {
+      if (in_list(map) && map.slot > removed) {
+        --map.slot;
+      }
+    }
+  }
+  MarkDirty();
+  socket_->SendPacket(
+      MapTransferListResult(add ? MapTransferResultType::kRegistered
+                                : MapTransferResultType::kDeleted,
+                            client_type, *list, character_data_->records()));
+}
+
+std::optional<int32_t> User::OnHyperTeleportRockUse(
+    const int16_t position, const std::optional<int32_t> target_field,
+    const bool by_name, const std::chrono::steady_clock::time_point now) {
+  using net::packets::wvs_context::MapTransferResult;
+  using net::packets::wvs_context::MapTransferResultType;
+  namespace constants = game::constants;
+  if (now - last_map_transfer_request_ <
+      constants::kMapTransferRequestInterval) {
+    return std::nullopt;
+  }
+  last_map_transfer_request_ = now;
+  const auto refuse = [this](const MapTransferResultType type) {
+    socket_->SendPacket(MapTransferResult(type));
+    return std::nullopt;
+  };
+  const game::character::CharacterStat& stat =
+      character_data_->character_stat();
+  if (!target_field) {
+    return refuse(MapTransferResultType::kTargetNotFound);
+  }
+  const game::inventory::InventoryItem* slot =
+      character_data_->inventory(game::inventory::InventoryType::kCash)
+          .Find(position);
+  if (slot == nullptr || field_ == nullptr || stat.hp <= 0 ||
+      field_->instance() != nullptr ||
+      (field_->field_template().field_limit() &
+       constants::kMapTransferLimitedFieldOptions) != 0) {
+    return refuse(MapTransferResultType::kCannotGo);
+  }
+  const game::item::ItemSlotBase& rock = game::item::Base(slot->item);
+  if (rock.item_id != constants::kHyperTeleportRockItemId ||
+      (rock.date_expire != 0 && rock.date_expire <= util::NowUnixMillis())) {
+    return refuse(MapTransferResultType::kCannotGo);
+  }
+  if (stat.level < constants::kMapTransferMinLevel) {
+    return refuse(MapTransferResultType::kLevelTooLow);
+  }
+  if (*target_field == field_->field_id()) {
+    return refuse(MapTransferResultType::kCurrentField);
+  }
+  const wz::FieldTemplate* target =
+      wz::FieldInfo::Get().GetField(*target_field);
+  const auto saved = std::ranges::any_of(
+      character_data_->records().map_transfers, [&](const auto& map) {
+        return map.list == constants::kHyperTeleportRockList &&
+               std::cmp_equal(map.field_id, *target_field);
+      });
+  if (target == nullptr ||
+      (!by_name && !saved &&
+       !wz::FieldInfo::Get().IsWorldMapField(*target_field)) ||
+      (target->field_limit() & constants::kMapTransferLimitedFieldOptions) !=
+          0) {
+    return refuse(MapTransferResultType::kCannotGo);
+  }
+  if (stat.level < target->lv_limit()) {
+    return refuse(MapTransferResultType::kRequirementsNotMet);
+  }
+  return target_field;
 }
 
 void User::SyncMonsterBook(const std::chrono::steady_clock::time_point now) {
@@ -3306,8 +3467,8 @@ void User::ApplyItemBuff(const game::item::ItemBuffEffect& effect,
 
 void User::CancelItemBuff(const int32_t item_id) {
   // HandleRButtonClk 0x14DE80A never sends Sheep Transformation's cancel
-  constexpr int32_t kSheepTransformationItem = 2210118;
-  if (item_id == kSheepTransformationItem) {
+  if (constexpr int32_t kSheepTransformationItem = 2210118;
+      item_id == kSheepTransformationItem) {
     util::LogDebug("[Item] {} CP 161 for item {} refused", character_id_,
                    item_id);
     return;
@@ -5083,7 +5244,7 @@ bool User::OpenShop(std::shared_ptr<const game::shop::ShopInfo> snapshot,
                     const game::shop::NpcShop& shop,
                     const int32_t npc_template_id,
                     const std::optional<uint32_t> npc_object_id) {
-  if (open_shop_ || field_ == nullptr) {
+  if (open_shop_ || open_trunk_ || field_ == nullptr) {
     return false;
   }
   ResetExpiredBuyLimits(shop, npc_template_id, util::NowUnixMillis());
@@ -5262,6 +5423,228 @@ void User::ShopRecharge(const int16_t position) {
   }
   socket_->SendPacket(net::packets::shop_dlg::ShopResult(
       game::shop::ShopResultCode::kRechargeSuccess, std::nullopt));
+}
+
+// Trunk (CTrunkDlg)
+
+std::optional<uint64_t> User::BeginTrunkLoad(const OpenTrunkSession& session) {
+  // A move in flight would answer into the new dialog, which disconnects it
+  if (open_trunk_ || loading_trunk_ || open_shop_ || trunk_dirty_ ||
+      trunk_move_in_flight_ || state_ != UserState::kInField) {
+    util::LogDebug("[Trunk] {} cannot open a trunk now", character_id_);
+    return std::nullopt;
+  }
+  loading_trunk_ = session;
+  return ++trunk_load_seq_;
+}
+
+void User::FinishTrunkLoad(const uint64_t load, const db::TrunkRows* rows) {
+  if (!loading_trunk_ || load != trunk_load_seq_) {
+    return;
+  }
+  const OpenTrunkSession session = *loading_trunk_;
+  loading_trunk_.reset();
+  if (rows == nullptr) {
+    socket_->SendPacket(net::packets::user::UserChatMsg(
+        net::packets::user::ChatLogType::kSystem,
+        "The storage could not be opened. Please try again later."));
+    return;
+  }
+  if (open_shop_ || state_ != UserState::kInField || field_ == nullptr ||
+      field_->npc_pool().Find(session.npc_object_id) == nullptr) {
+    return;
+  }
+  trunk_ = std::make_unique<world::trunk::Trunk>(*rows);
+  open_trunk_ = session;
+  socket_->SendPacket(
+      net::packets::trunk_dlg::OpenTrunkDlg(session.npc_template_id, *trunk_));
+  util::LogDebug("[Trunk] {} opened the trunk at npc {}", character_id_,
+                 session.npc_template_id);
+}
+
+void User::ReleaseIdleTrunk() {
+  if (!open_trunk_ && !trunk_dirty_ && !trunk_move_in_flight_) {
+    trunk_.reset();
+  }
+}
+
+void User::RefuseTrunkRequest(const world::trunk::TrunkRefusal& refusal) {
+  util::LogDebug("[Trunk] {} refused ({}): {}", character_id_,
+                 static_cast<int>(refusal.result), refusal.reason);
+  // CTrunkDlg::OnPacket 0xDA2E90 result 15 always reads the body
+  if (refusal.result == game::constants::TrunkResult::kSortItem) {
+    socket_->SendPacket(net::packets::trunk_dlg::TrunkItems(
+        refusal.result, *trunk_, game::constants::kTrunkFlagAll));
+    return;
+  }
+  socket_->SendPacket(net::packets::trunk_dlg::TrunkRefused(refusal.result));
+}
+
+const OpenTrunkSession* User::CheckTrunkRequest(
+    const game::constants::TrunkResult refusal,
+    const std::chrono::steady_clock::time_point now) {
+  // An unasked result disconnects, so these two answer with nothing
+  if (!open_trunk_ || trunk_move_in_flight_) {
+    util::LogDebug("[Trunk] {} sent a request with no dialog free",
+                   character_id_);
+    return nullptr;
+  }
+  if (state_ != UserState::kInField || field_ == nullptr ||
+      field_->npc_pool().Find(open_trunk_->npc_object_id) == nullptr) {
+    RefuseTrunkRequest({.result = refusal, .reason = "the npc left the field"});
+    return nullptr;
+  }
+  if (!TakeRequestBudget(
+          {.burst = game::constants::kTrunkRequestBurst,
+           .refill_per_second = game::constants::kTrunkRequestRefillPerSecond},
+          trunk_request_budget_, trunk_request_refilled_, now)) {
+    RefuseTrunkRequest({.result = refusal, .reason = "too many requests"});
+    return nullptr;
+  }
+  return &*open_trunk_;
+}
+
+std::optional<TrunkReply> User::OnTrunkGet(
+    const uint8_t type, const uint8_t index,
+    const std::chrono::steady_clock::time_point now) {
+  using game::constants::TrunkResult;
+  const OpenTrunkSession* session =
+      CheckTrunkRequest(TrunkResult::kGetUnknown, now);
+  if (session == nullptr) {
+    return std::nullopt;
+  }
+  auto plan = world::trunk::PlanTrunkGet(
+      *character_data_, *trunk_, type, index, session->cost_get,
+      available_item_sns(), util::NowUnixMillis());
+  if (!plan) {
+    RefuseTrunkRequest(plan.error());
+    return std::nullopt;
+  }
+  trunk_->Remove(type, index);
+  ApplyInventoryChange(plan->change, false, nullptr, &plan->item);
+  if (plan->cost != 0 && !IncMoney(-plan->cost, false)) {
+    util::LogError("[Trunk] {} money change {} failed after the get",
+                   character_id_, -plan->cost);
+  }
+  util::LogDebug("[Item] trunk get char={} item={} cost={}", character_id_,
+                 game::item::Base(plan->item.item).item_id, plan->cost);
+  return TrunkReply{.result = TrunkResult::kGetSuccess,
+                    .flags = game::constants::kTrunkFlagTypes[type - 1U]};
+}
+
+std::optional<TrunkReply> User::OnTrunkPut(
+    const world::trunk::TrunkPutRequest& request,
+    const std::chrono::steady_clock::time_point now) {
+  using game::constants::TrunkResult;
+  const OpenTrunkSession* session =
+      CheckTrunkRequest(TrunkResult::kPutIncorrectRequest, now);
+  if (session == nullptr) {
+    return std::nullopt;
+  }
+  const int32_t cost = session->cost_put;
+  auto plan =
+      world::trunk::PlanTrunkPut(*character_data_, *trunk_, request, cost,
+                                 available_item_sns(), util::NowUnixMillis());
+  if (!plan) {
+    RefuseTrunkRequest(plan.error());
+    return std::nullopt;
+  }
+  if (plan->split) {
+    plan->item.sn = item_sn_allocator_->Take();
+    if (auto* bundle =
+            std::get_if<game::item::ItemSlotBundle>(&plan->item.item)) {
+      bundle->sn = plan->item.sn;
+    }
+  }
+  ApplyInventoryChange(plan->change, false);
+  if (cost != 0 && !IncMoney(-int64_t{cost}, false)) {
+    util::LogError("[Trunk] {} money change {} failed after the put",
+                   character_id_, -cost);
+  }
+  trunk_->Add(plan->type, std::move(plan->item));
+  util::LogDebug("[Item] trunk put char={} item={} cost={}", character_id_,
+                 request.item_id, cost);
+  return TrunkReply{
+      .result = TrunkResult::kPutSuccess,
+      .flags = game::constants::kTrunkFlagTypes[plan->type - size_t{1}]};
+}
+
+std::optional<TrunkReply> User::OnTrunkSort(
+    const std::chrono::steady_clock::time_point now) {
+  using game::constants::TrunkResult;
+  if (CheckTrunkRequest(TrunkResult::kSortItem, now) == nullptr) {
+    return std::nullopt;
+  }
+  // Within the interval the list is sent again unsorted, to answer the request
+  if (now - last_trunk_sort_ < game::constants::kTrunkSortInterval) {
+    socket_->SendPacket(net::packets::trunk_dlg::TrunkItems(
+        TrunkResult::kSortItem, *trunk_, game::constants::kTrunkFlagAll));
+    return std::nullopt;
+  }
+  last_trunk_sort_ = now;
+  trunk_->Sort();
+  MarkDirty();
+  return TrunkReply{.result = TrunkResult::kSortItem,
+                    .flags = game::constants::kTrunkFlagAll};
+}
+
+std::optional<TrunkReply> User::OnTrunkMoney(
+    const int64_t amount, const std::chrono::steady_clock::time_point now) {
+  using game::constants::TrunkResult;
+  if (CheckTrunkRequest(TrunkResult::kMoneyUnknown, now) == nullptr) {
+    return std::nullopt;
+  }
+  const auto delta = world::trunk::PlanTrunkMoney(
+      character_data_->character_stat().money, trunk_->money(), amount);
+  if (!delta) {
+    RefuseTrunkRequest(delta.error());
+    return std::nullopt;
+  }
+  if (!IncMoney(*delta, false)) {
+    RefuseTrunkRequest({.result = TrunkResult::kMoneyUnknown,
+                        .reason = "the money change failed"});
+    return std::nullopt;
+  }
+  trunk_->AddMoney(-*delta);
+  util::LogDebug("[Item] trunk money char={} delta={}", character_id_, *delta);
+  return TrunkReply{.result = TrunkResult::kMoneySuccess,
+                    .flags = game::constants::kTrunkFlagMoney};
+}
+
+void User::CloseTrunk() {
+  open_trunk_.reset();
+  ReleaseIdleTrunk();
+}
+
+uint64_t User::BeginTrunkSave() {
+  trunk_dirty_ = true;
+  trunk_move_in_flight_ = true;
+  const uint64_t edit_seq = edit_seq_;
+  in_flight_save_edit_seq_ = edit_seq;
+  return edit_seq;
+}
+
+void User::FinishTrunkSave(const TrunkReply& reply, const uint64_t edit_seq,
+                           const bool committed) {
+  trunk_move_in_flight_ = false;
+  if (in_flight_save_edit_seq_ == edit_seq) {
+    in_flight_save_edit_seq_ = 0;
+  }
+  if (committed) {
+    MarkSaved(edit_seq);
+    trunk_dirty_ = false;
+  }
+  if (open_trunk_ && trunk_ != nullptr) {
+    socket_->SendPacket(net::packets::trunk_dlg::TrunkItems(
+        reply.result, *trunk_, reply.flags));
+  }
+  if (!committed) {
+    util::LogError("[Trunk] {} lost a save, closing so logout carries it",
+                   character_id_);
+    socket_->Close();
+    return;
+  }
+  ReleaseIdleTrunk();
 }
 
 void User::OpenGuildNameInput() {

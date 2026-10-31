@@ -5,11 +5,13 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <optional>
 
 #include "db/character_repository.h"
 #include "db/database.h"
 #include "game/character/character_data.h"
 #include "user/key_mapped/key_mapped_data.h"
+#include "world/trunk/trunk.h"
 
 namespace lonems::user {
 
@@ -17,16 +19,25 @@ struct CharacterSnapshot {
   std::unique_ptr<game::character::CharacterData> character;
   KeyMappedData key_mapped;
   uint64_t save_seq = 0;
+  // Set while a trunk move is unsaved, so both owners write together
+  std::optional<world::trunk::TrunkSnapshot> trunk = std::nullopt;
 };
 
 using SaveCharacterDone = std::move_only_function<void(bool committed)>;
+using SaveQueueDrained = std::move_only_function<void()>;
 
 // The rows a save writes, for a transaction that saves with other rows
 [[nodiscard]] db::CharacterRows ToRows(const CharacterSnapshot& snapshot);
 
 void SaveCharacter(db::Database& database, CharacterSnapshot snapshot);
+// A logout save. drained runs once it ended, committed or not
+void SaveCharacter(db::Database& database, CharacterSnapshot snapshot,
+                   SaveQueueDrained drained);
 void SaveCharacter(db::Database& database, asio::any_io_executor reply_to,
                    CharacterSnapshot snapshot, SaveCharacterDone on_done);
+// Runs drained after everything queued so far for this character
+void AfterCharacterSaves(db::Database& database, uint32_t character_id,
+                         SaveQueueDrained drained);
 
 }  // namespace lonems::user
 

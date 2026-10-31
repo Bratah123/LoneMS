@@ -26,6 +26,7 @@
 #include "game/combat/set_damaged.h"
 #include "game/combat/summoned_damage_replay.h"
 #include "game/constants/friend_constants.h"
+#include "game/constants/trunk_constants.h"
 #include "game/familiar/familiar.h"
 #include "game/inventory/inventory_change.h"
 #include "game/inventory/item_sn_allocator.h"
@@ -53,6 +54,7 @@
 #include "world/alliance/alliance.h"
 #include "world/guild/guild.h"
 #include "world/party/party.h"
+#include "world/trunk/trunk.h"
 
 namespace lonems::game::field {
 class Field;
@@ -227,6 +229,21 @@ struct OpenShopSession {
   const game::shop::NpcShop* shop = nullptr;
   int32_t npc_template_id = 0;
   std::optional<uint32_t> npc_object_id;
+};
+
+// An open CTrunkDlg: the NPC it opened at and that NPC's Npc.wz costs
+struct OpenTrunkSession {
+  int32_t npc_template_id = 0;
+  uint32_t npc_object_id = 0;
+  int32_t cost_get = 0;
+  int32_t cost_put = 0;
+};
+
+// The guarded LP 1087 a move answers with once it is saved
+struct TrunkReply {
+  game::constants::TrunkResult result =
+      game::constants::TrunkResult::kGetSuccess;
+  uint64_t flags = 0;
 };
 
 // CalcDamage::SetSeed takes three seeds from SetField
@@ -819,6 +836,13 @@ class User : public std::enable_shared_from_this<User> {
   void OnFamiliarSummonRequest(
       const game::familiar::FamiliarSummonRequest& request,
       std::chrono::steady_clock::time_point now);
+  // CP 247. LP 61 with the list on a change
+  void OnMapTransferRequest(bool add, uint8_t client_type, int32_t field_id,
+                            std::chrono::steady_clock::time_point now);
+  // CP 172. The field to warp to, or nullopt after the LP 61 refusal
+  [[nodiscard]] std::optional<int32_t> OnHyperTeleportRockUse(
+      int16_t position, std::optional<int32_t> target_field, bool by_name,
+      std::chrono::steady_clock::time_point now);
   // CP 241. LP 631 and LP 517, or LP 632
   void OnFamiliarRenameRequest(uint32_t familiar_id, std::string_view name,
                                std::chrono::steady_clock::time_point now);
@@ -853,10 +877,11 @@ class User : public std::enable_shared_from_this<User> {
     item_sn_allocator_ = allocator;
   }
   [[nodiscard]] size_t available_item_sns() const;
-  // The only inventory writer, one LP 42. An added equip of placed's id is it
-  void ApplyInventoryChange(const game::inventory::InventoryChange& change,
-                            bool excl_request_sent,
-                            const game::item::ItemSlot* placed = nullptr);
+  // The only inventory writer, one LP 42. An add of placed's id uses it
+  void ApplyInventoryChange(
+      const game::inventory::InventoryChange& change, bool excl_request_sent,
+      const game::item::ItemSlot* placed = nullptr,
+      const game::inventory::InventoryItem* restored = nullptr);
   // CP 669: where a picked up item would go, nothing changed yet
   [[nodiscard]] std::expected<game::inventory::InventoryChange,
                               game::inventory::InventoryError>
@@ -943,6 +968,40 @@ class User : public std::enable_shared_from_this<User> {
   // CP 137 mode 3, answered with nothing
   void CloseShop() { open_shop_.reset(); }
 
+  // Trunk (CTrunkDlg). Loaded per dialog and never carried past it
+  [[nodiscard]] const world::trunk::Trunk* trunk() const {
+    return trunk_.get();
+  }
+  [[nodiscard]] bool trunk_open() const { return open_trunk_.has_value(); }
+  [[nodiscard]] bool trunk_dirty() const { return trunk_dirty_; }
+  [[nodiscard]] bool trunk_move_in_flight() const {
+    return trunk_move_in_flight_;
+  }
+  // The load ticket, nullopt when the client must not get another LP 22
+  [[nodiscard]] std::optional<uint64_t> BeginTrunkLoad(
+      const OpenTrunkSession& session);
+  // No rows means the load failed. Sends LP 22 if the ticket is still current
+  void FinishTrunkLoad(uint64_t load, const db::TrunkRows* rows);
+  // CP 139 modes 4-7. A value starts a save, whose reply is that value
+  [[nodiscard]] std::optional<TrunkReply> OnTrunkGet(
+      uint8_t type, uint8_t index, std::chrono::steady_clock::time_point now);
+  [[nodiscard]] std::optional<TrunkReply> OnTrunkPut(
+      const world::trunk::TrunkPutRequest& request,
+      std::chrono::steady_clock::time_point now);
+  [[nodiscard]] std::optional<TrunkReply> OnTrunkSort(
+      std::chrono::steady_clock::time_point now);
+  [[nodiscard]] std::optional<TrunkReply> OnTrunkMoney(
+      int64_t amount, std::chrono::steady_clock::time_point now);
+  // CP 139 mode 8, answered with nothing
+  void CloseTrunk();
+  // The edit_seq the save covers
+  [[nodiscard]] uint64_t BeginTrunkSave();
+  // A failure still answers the client, then closes the socket
+  void FinishTrunkSave(const TrunkReply& reply, uint64_t edit_seq,
+                       bool committed);
+  // The trunk for a save that must carry it, nullopt once both owners match
+  [[nodiscard]] std::optional<world::trunk::TrunkSnapshot> SnapshotDirtyTrunk();
+
   // The CWvsContext+31840 reward box list, loaded on entering a channel
   [[nodiscard]] const game::reward_box::RewardBox& reward_box() const {
     return reward_box_;
@@ -961,6 +1020,12 @@ class User : public std::enable_shared_from_this<User> {
  private:
   void RestoreCarriedFamiliar(std::chrono::steady_clock::time_point now);
   [[nodiscard]] std::optional<game::shop::ShopRefusal> CheckShopSession() const;
+  // The open session if a CP 139 may run, else the refusal is already sent
+  [[nodiscard]] const OpenTrunkSession* CheckTrunkRequest(
+      game::constants::TrunkResult refusal,
+      std::chrono::steady_clock::time_point now);
+  void RefuseTrunkRequest(const world::trunk::TrunkRefusal& refusal);
+  void ReleaseIdleTrunk();
   void RefuseShopRequest(std::string_view mode,
                          const game::shop::ShopRefusal& refusal);
   void RecordShopBuyLimit(int32_t npc_template_id,
@@ -1174,6 +1239,7 @@ class User : public std::enable_shared_from_this<User> {
   std::chrono::steady_clock::time_point last_consume_item_use_;
   std::chrono::steady_clock::time_point last_monster_book_request_;
   std::chrono::steady_clock::time_point last_monster_book_mob_info_;
+  std::chrono::steady_clock::time_point last_map_transfer_request_;
   game::chat::ChatHelper chat_helper_;
   // CConfig m_option.bGameOpt_Party, reported by CP 324 after SetField
   bool party_invitable_ = false;
@@ -1186,6 +1252,16 @@ class User : public std::enable_shared_from_this<User> {
   std::optional<PassiveSkillInfoUpdate> passive_skill_info_update_;
   game::inventory::ItemSnAllocator* item_sn_allocator_ = nullptr;
   std::optional<OpenShopSession> open_shop_;
+  std::unique_ptr<world::trunk::Trunk> trunk_;
+  std::optional<OpenTrunkSession> open_trunk_;
+  std::optional<OpenTrunkSession> loading_trunk_;
+  uint64_t trunk_load_seq_ = 0;
+  // Applied in memory and not known saved: every snapshot carries the trunk
+  bool trunk_dirty_ = false;
+  bool trunk_move_in_flight_ = false;
+  int64_t trunk_request_budget_ = game::constants::kTrunkRequestBurst;
+  std::chrono::steady_clock::time_point trunk_request_refilled_;
+  std::chrono::steady_clock::time_point last_trunk_sort_;
   game::reward_box::RewardBox reward_box_;
   game::reward_box::RewardBoxGiver* reward_box_giver_ = nullptr;
   uint32_t selected_npc_object_id_ = 0;

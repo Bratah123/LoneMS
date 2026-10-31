@@ -23,6 +23,7 @@
 #include "db/database.h"
 #include "game/cash_shop/cash_shop.h"
 #include "game/character/character_data.h"
+#include "game/constants/trunk_constants.h"
 #include "game/inventory/inventory.h"
 #include "game/item/item.h"
 #include "game/item/item_slot.h"
@@ -777,12 +778,22 @@ void CashShopServer::LeaveGame(user::User& user) {
   world::friends::FriendService* friends =
       friends_ == nullptr ? nullptr
                           : friends_->Find(user.character_data().world_id());
+  // A second character must not read a trunk with this one's move still queued
+  auto release = [&sessions = sessions_, account_id = user.account_id(),
+                  session_id = user.session()] {
+    sessions.Release(account_id, session_id);
+  };
   if (user.dirty() && (session == nullptr || !session->move_in_flight)) {
     const uint64_t save_seq = user.mutable_character_data().TakeSaveSeq();
-    user::SaveCharacter(database_, user::CharacterSnapshot{
-                                       .character = user.ReleaseCharacterData(),
-                                       .key_mapped = user.key_mapped(),
-                                       .save_seq = save_seq});
+    user::SaveCharacter(
+        database_,
+        user::CharacterSnapshot{.character = user.ReleaseCharacterData(),
+                                .key_mapped = user.key_mapped(),
+                                .save_seq = save_seq},
+        std::move(release));
+  } else {
+    user::AfterCharacterSaves(database_, user.character_id(),
+                              std::move(release));
   }
   if (party != nullptr) {
     party->OnUserLeave(user.character_id());
@@ -796,7 +807,6 @@ void CashShopServer::LeaveGame(user::User& user) {
   if (chat_server_ != nullptr) {
     chat_server_->OnUserLeave(user.character_id(), user.session());
   }
-  sessions_.Release(user.account_id(), user.session());
   user.set_state(user::UserState::kDetached);
 }
 
@@ -991,6 +1001,109 @@ void CashShopServer::Buy(user::User& user, const cs::BuyRequest& request) {
                 fail(CashItemFailReason::kTooManyCashItems);
                 break;
             }
+          }
+          FinishRequest(user, *session);
+        });
+      });
+}
+
+void CashShopServer::IncTrunkCount(user::User& user,
+                                   const cs::IncTrunkCountRequest& request) {
+  CashShopSession* session = FindSession(user);
+  const auto refuse = [&user](const CashItemFailReason reason) {
+    user.socket().SendPacket(cs::CashItemFailed(
+        cs::CashItemResultType::kIncTrunkCountFailed, reason));
+  };
+  if (session == nullptr || session->request_pending ||
+      request.pay_type > std::numeric_limits<uint8_t>::max() ||
+      !db::IsCashCurrency(static_cast<uint8_t>(request.pay_type))) {
+    refuse(CashItemFailReason::kUnableToPurchase);
+    return;
+  }
+  const auto currency = static_cast<db::CashCurrency>(request.pay_type);
+  const int64_t now = util::NowUnixMillis();
+  int32_t price = game::constants::kTrunkSlotIncrementPrice;
+  int32_t commodity_sn = 0;
+  if (request.by_item) {
+    const game::cash_shop::Commodity* commodity =
+        catalog_->Find(request.commodity_sn);
+    if (commodity == nullptr || !commodity->on_sale ||
+        !commodity->InSellWindow(now) ||
+        !game::item::IsTrunkCountIncItem(commodity->item_id) ||
+        !commodity->Accepts(currency)) {
+      refuse(CashItemFailReason::kNotOnSale);
+      return;
+    }
+    price = commodity->price;
+    commodity_sn = commodity->sn;
+  }
+  const uint16_t count_before = session->counts.trunk_slot_count;
+  const int32_t count_after =
+      count_before + game::constants::kTrunkSlotIncrement;
+  if (std::cmp_greater(count_after, game::constants::kTrunkMaxSlotCount)) {
+    refuse(CashItemFailReason::kUnableToPurchase);
+    return;
+  }
+  const db::CashBalance balance = user.account().cash_balance();
+  if (db::BalanceOf(balance, currency) < price) {
+    refuse(CashItemFailReason::kNotEnoughCash);
+    return;
+  }
+  if (item_sn_allocator_->available() == 0) {
+    item_sn_allocator_->Prefetch();
+    refuse(CashItemFailReason::kUnableToPurchase);
+    return;
+  }
+  const db::CashPurchaseRow purchase{
+      .purchase_sn = item_sn_allocator_->Take(),
+      .account_id = user.account_id(),
+      .character_id = user.character_id(),
+      .gift_to_account = 0,
+      .commodity_sn = commodity_sn,
+      .currency = currency,
+      .price = price,
+      .balance_before = db::BalanceOf(balance, currency),
+      .created_at = now};
+  session->request_pending = true;
+  database_.Run(
+      user.account_id(), game_context_.get_executor(),
+      [purchase, world_id = user.character_data().world_id(),
+       before = static_cast<uint8_t>(count_before),
+       after = static_cast<uint8_t>(count_after)](db::Connection& connection) {
+        return db::IncTrunkCount(connection, purchase, world_id, before, after);
+      },
+      [this, weak = user.weak_from_this(), purchase,
+       count_after](const db::Result<db::IncTrunkCountOutcome>& result) {
+        net::RunForClient(name(), weak, [&](user::User& user) {
+          CashShopSession* session = FindSession(user);
+          if (session == nullptr) {
+            return;
+          }
+          const bool committed =
+              result &&
+              (*result == db::IncTrunkCountOutcome::kCommitted ||
+               *result == db::IncTrunkCountOutcome::kAlreadyCommitted);
+          if (committed) {
+            db::CashBalance balance = user.account().cash_balance();
+            db::BalanceOf(balance, purchase.currency) =
+                purchase.balance_before - purchase.price;
+            user.mutable_account().set_cash_balance(balance);
+            session->counts.trunk_slot_count =
+                static_cast<uint16_t>(count_after);
+            user.socket().SendPacket(
+                cs::IncTrunkCountDone(session->counts.trunk_slot_count));
+            user.socket().SendPacket(cs::QueryCashResult(balance));
+            util::LogInfo("[{}] Character {} raised its trunk to {} slots.",
+                          name(), user.character_id(), count_after);
+          } else {
+            if (!result) {
+              util::LogError("[{}] Trunk purchase {} of account {}: {}", name(),
+                             purchase.purchase_sn, purchase.account_id,
+                             result.error().message);
+            }
+            user.socket().SendPacket(
+                cs::CashItemFailed(cs::CashItemResultType::kIncTrunkCountFailed,
+                                   CashItemFailReason::kUnableToPurchase));
           }
           FinishRequest(user, *session);
         });

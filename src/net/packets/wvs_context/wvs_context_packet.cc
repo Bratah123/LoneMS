@@ -1,10 +1,12 @@
 #include "net/packets/wvs_context/wvs_context_packet.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <string_view>
 
 #include "game/character/character_records.h"
 #include "game/character/character_stat.h"
+#include "game/constants/map_transfer_constants.h"
 #include "game/skill/instance_table.h"
 #include "net/opcodes.h"
 #include "net/packet.h"
@@ -32,6 +34,33 @@ OutPacket EventNameTag(const game::character::CharacterRecords& records) {
 // CWvsContext::OnPacket 0x16C6B90 case 240 calls SetExclRequestSent(0)
 OutPacket SetExclRequestSent() {
   return OutPacket(opcode::Server::kSetExclRequestSent);
+}
+
+OutPacket MapTransferResult(const MapTransferResultType type) {
+  // OnMapTransferResult 0x16DFAE2 reads the list byte and shows no use for it
+  constexpr uint8_t kNoMapTransferList = 0;
+  OutPacket packet(opcode::Server::kMapTransferResult);
+  packet.Encode1(static_cast<uint8_t>(type));
+  packet.Encode1(kNoMapTransferList);
+  return packet;
+}
+
+OutPacket MapTransferListResult(
+    const MapTransferResultType type, const uint8_t client_type,
+    const uint8_t list, const game::character::CharacterRecords& records) {
+  OutPacket packet(opcode::Server::kMapTransferResult);
+  packet.Encode1(static_cast<uint8_t>(type));
+  packet.Encode1(client_type);
+  for (uint8_t slot = 0; slot < game::constants::kMapTransferSizes[list];
+       ++slot) {
+    const auto found = std::ranges::find_if(
+        records.map_transfers,
+        [&](const auto& map) { return map.list == list && map.slot == slot; });
+    packet.Encode4(found != records.map_transfers.end()
+                       ? found->field_id
+                       : game::constants::kEmptyMapTransfer);
+  }
+  return packet;
 }
 
 // The two tail blocks are KMST SetSecondaryStatChangedPoint and recovery

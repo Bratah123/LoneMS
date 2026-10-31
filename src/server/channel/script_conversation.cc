@@ -33,6 +33,7 @@
 #include "script/script_type.h"
 #include "server/channel/channel_server.h"
 #include "server/channel/npc_shop.h"
+#include "server/channel/trunk.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "wz/field_info.h"
@@ -183,6 +184,9 @@ std::string DescribeEndAction(const script::EndAction& action) {
     }
     return std::format("openShop(npc={})", shop->npc_template_id);
   }
+  if (const auto* trunk = std::get_if<script::OpenTrunkAction>(&action)) {
+    return std::format("openTrunk(npc={})", trunk->npc_template_id);
+  }
   if (const auto* talk = std::get_if<script::NpcTalkAction>(&action)) {
     return std::format("openNpc({})", talk->npc_template_id);
   }
@@ -196,8 +200,7 @@ std::expected<script::ConversationHandle, script::StartError>
 StartTrackedScript(ChannelServer& server, script::ConversationStart start) {
   std::string label =
       std::format("{}:{}", script::ScriptTypeFolder(start.type), start.name);
-  auto started =
-      server.field_manager().script_engine().Start(std::move(start));
+  auto started = server.field_manager().script_engine().Start(std::move(start));
   if (started) {
     GetTrampoline(server).last_script = std::move(label);
   }
@@ -239,6 +242,9 @@ void RunEndAction(ChannelServer& server, user::User& user,
   } else if (const auto* shop = std::get_if<script::OpenShopAction>(&action)) {
     std::ignore =
         OpenNpcShop(server, user, shop->npc_template_id, shop->shop_id);
+  } else if (const auto* trunk =
+                 std::get_if<script::OpenTrunkAction>(&action)) {
+    OpenTrunk(server, user, trunk->npc_template_id);
   } else if (const auto* talk = std::get_if<script::NpcTalkAction>(&action)) {
     StartNpcConversation(server, user, talk->npc_template_id);
   } else if (const auto* event =
@@ -367,10 +373,11 @@ void FinishScriptStep(ChannelServer& server, user::User& user,
   if (!action) {
     return;
   }
-  EnqueueContinuation(trampoline, ScriptTrampoline::PendingEndAction{
-                                      .user = CaptureUser(user),
-                                      .action = std::move(*action),
-                                      .source_script = std::move(source_script)});
+  EnqueueContinuation(trampoline,
+                      ScriptTrampoline::PendingEndAction{
+                          .user = CaptureUser(user),
+                          .action = std::move(*action),
+                          .source_script = std::move(source_script)});
   if (!trampoline.active) {
     const TrampolineScope scope(trampoline);
     DrainQueue(server, trampoline);

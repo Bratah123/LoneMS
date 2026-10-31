@@ -60,7 +60,6 @@ class Account {
   [[nodiscard]] int64_t last_login_at() const { return last_login_at_; }
   [[nodiscard]] int64_t last_logout_at() const { return last_logout_at_; }
   [[nodiscard]] int64_t created_at() const { return created_at_; }
-  [[nodiscard]] uint8_t trunk_slot_count() const { return trunk_slot_count_; }
 
   [[nodiscard]] bool has_gender() const { return gender_ != kGenderUnset; }
   [[nodiscard]] bool has_pin() const { return !pin_hash_.empty(); }
@@ -118,7 +117,6 @@ class Account {
   int64_t last_login_at_;
   int64_t last_logout_at_;
   int64_t created_at_;
-  uint8_t trunk_slot_count_;
 };
 
 }  // namespace lonems::account

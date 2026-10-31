@@ -24,6 +24,8 @@ enum class CashItemRequestType : uint8_t {
   kGift = 3,
   // No sender found. KMST SetWish 5 minus 1 like Buy and Gift, inferred
   kSetWish = 4,
+  // sub_5C04A0 by balance, 0x5D5690 by a 9110xxx commodity
+  kIncTrunkCount = 7,
   // sub_5BCDF0
   kMoveLtoS = 14,
   // sub_5BD250
@@ -41,6 +43,10 @@ enum class CashItemResultType : uint8_t {
   kUseCouponFailed = 18,
   // sub_5E2E70 moves to the next gift and turns the window back on
   kGiftFailed = 21,
+  // sub_5DC040. A count not above the client's, or above 96, disconnects it
+  kIncTrunkCountDone = 26,
+  // sub_5E1990: u8 reason, and 0, 1 or 2 leave the shop
+  kIncTrunkCountFailed = 27,
   kMoveLtoSDone = 34,
   kMoveLtoSFailed = 35,
   kMoveStoLDone = 36,
@@ -153,6 +159,17 @@ struct MoveStoLRequest {
   void Decode(InPacket& packet);
 };
 
+// CP 821 type 7. The client's fields past commodity_sn are never trusted
+struct IncTrunkCountRequest {
+  uint8_t pay_is_maple_point = 0;
+  uint32_t pay_type = 0;
+  uint8_t use_mileage = 0;
+  bool by_item = false;
+  int32_t commodity_sn = 0;
+
+  void Decode(InPacket& packet);
+};
+
 // LoadLocker_Done 0x5DF380 counters after the items
 struct LockerCounts {
   uint16_t trunk_slot_count = 0;
@@ -172,6 +189,8 @@ struct LockerCounts {
 [[nodiscard]] OutPacket SetWishDone(const WishList& wishes);
 
 [[nodiscard]] OutPacket BuyDone(const game::cash_shop::CashLockerItem& item);
+
+[[nodiscard]] OutPacket IncTrunkCountDone(uint16_t trunk_slot_count);
 
 [[nodiscard]] OutPacket MoveLtoSDone(int16_t position,
                                      const game::item::ItemSlot& item);

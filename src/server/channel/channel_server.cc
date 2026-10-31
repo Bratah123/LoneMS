@@ -51,6 +51,7 @@
 #include "server/server_settings.h"
 #include "user/character_save.h"
 #include "user/user.h"
+#include "util/ascii.h"
 #include "util/log.h"
 #include "util/time.h"
 #include "world/channel.h"
@@ -75,7 +76,7 @@ bool CanMigrateFromField(const user::User& user,
          (field->field_template().field_limit() & kFieldOptMigrateLimit) == 0 &&
          user.character_data().character_stat().hp > 0 &&
          !user.conversation().has_value() && !user.open_shop().has_value() &&
-         !user.link_skill_request_pending() &&
+         !user.trunk_move_in_flight() && !user.link_skill_request_pending() &&
          !user.reward_box().pending_claim().has_value() &&
          !user.direction_mode() && !user.in_game_direction_mode();
 }
@@ -522,12 +523,25 @@ void ChannelServer::LeaveGame(user::User& user) {
                    name(), user.character_id(), error.what());
   }
   FlushGuildCommitment(user);
+  // A second character must not read a trunk with this one's move still queued
+  auto release = [&sessions = sessions_, account_id = user.account_id(),
+                  session = user.session()] {
+    sessions.Release(account_id, session);
+  };
   if (user.dirty()) {
     const uint64_t save_seq = user.mutable_character_data().TakeSaveSeq();
-    user::SaveCharacter(database_, user::CharacterSnapshot{
-                                       .character = user.ReleaseCharacterData(),
-                                       .key_mapped = user.key_mapped(),
-                                       .save_seq = save_seq});
+    std::optional<world::trunk::TrunkSnapshot> trunk =
+        user.SnapshotDirtyTrunk();
+    user::SaveCharacter(
+        database_,
+        user::CharacterSnapshot{.character = user.ReleaseCharacterData(),
+                                .key_mapped = user.key_mapped(),
+                                .save_seq = save_seq,
+                                .trunk = std::move(trunk)},
+        std::move(release));
+  } else {
+    user::AfterCharacterSaves(database_, user.character_id(),
+                              std::move(release));
   }
   party_service_.OnUserLeave(user.character_id());
   if (guild_service_ != nullptr) {
@@ -539,7 +553,6 @@ void ChannelServer::LeaveGame(user::User& user) {
   if (chat_server_ != nullptr) {
     chat_server_->OnUserLeave(user.character_id(), user.session());
   }
-  sessions_.Release(user.account_id(), user.session());
   user.set_state(user::UserState::kDetached);
 }
 
@@ -609,6 +622,16 @@ void ChannelServer::set_field_data_library(FieldDataLibrary& library) {
 user::User* ChannelServer::FindUser(const uint32_t character_id) const {
   const auto found = users_by_character_.find(character_id);
   return found == users_by_character_.end() ? nullptr : found->second;
+}
+
+user::User* ChannelServer::FindUserByName(const std::string_view name) const {
+  for (const auto& [character_id, user] : users_by_character_) {
+    if (util::EqualsIgnoreCase(
+            user->character_data().character_stat().character_name, name)) {
+      return user;
+    }
+  }
+  return nullptr;
 }
 
 void ChannelServer::Post(world::party::PartyDelivery delivery) {

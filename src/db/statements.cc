@@ -26,7 +26,7 @@ constexpr std::array<StatementDefinition, kStatementCount> kStatements{
              "character_slots, buy_char_count, rename_count, nx_credit, "
              "nx_prepaid, maple_point, reward_point, block_reason, "
              "block_expire, chat_block_reason, chat_unblock_at, last_login_at, "
-             "last_logout_at, created_at, trunk_slot_count FROM accounts WHERE "
+             "last_logout_at, created_at FROM accounts WHERE "
              "name = "
              "?"},
      {.id = StatementId::kInsertAccount,
@@ -587,7 +587,7 @@ constexpr std::array<StatementDefinition, kStatementCount> kStatements{
              "VALUES(original_skill_id)"},
      {.id = StatementId::kSelectCashShopAccount,
       .sql = "SELECT nx_credit, maple_point, reward_point, nx_prepaid, "
-             "trunk_slot_count, character_slots, buy_char_count FROM accounts "
+             "character_slots, buy_char_count FROM accounts "
              "WHERE id = ? FOR UPDATE"},
      {.id = StatementId::kUpdateAccountCashBalance,
       .sql = "UPDATE accounts SET nx_credit = ?, maple_point = ?, "
@@ -809,6 +809,64 @@ constexpr std::array<StatementDefinition, kStatementCount> kStatements{
      {.id = StatementId::kRepointAccountFriend,
       .sql = "UPDATE account_friends SET friend_id = ?, converted = 0 WHERE "
              "world_id = ? AND friend_account_id = ?"},
+     {.id = StatementId::kInsertTrunkIfMissing,
+      .sql = "INSERT IGNORE INTO trunks (account_id, world_id) VALUES (?, ?)"},
+     {.id = StatementId::kSelectTrunk,
+      .sql = "SELECT slot_count, money, save_seq FROM trunks WHERE account_id "
+             "= ? AND world_id = ?"},
+     {.id = StatementId::kSelectTrunkSaveSeq,
+      .sql = "SELECT save_seq FROM trunks WHERE account_id = ? AND world_id = "
+             "?"},
+     {.id = StatementId::kSelectTrunkSlotCount,
+      .sql = "SELECT slot_count FROM trunks WHERE account_id = ? AND world_id "
+             "= ? FOR UPDATE"},
+     {.id = StatementId::kSelectTrunkItems,
+      .sql =
+          "SELECT sn, COALESCE(character_id, 0), inventory_type, position, it"
+          "em_slot_type, item_id, cash_item_sn, date_expire, bag_index, title"
+          ", number, attribute, equipped_at, prev_bonus_exp_rate, ruc, cuc, s"
+          "tr, dex, int_, luk, max_hp, max_mp, pad, mad, pdd, mdd, acc, eva, "
+          "craft, speed, jump, level_up_type, level, exp, durability, iuc, pv"
+          "p_damage, reduce_req, special_attribute, durability_max, inc_req, "
+          "growth_enchant, ps_enchant, bdr, imdr, dam_r, stat_r, cuttable, ex"
+          "_grade_option, item_state, grade, chuc, option1, option2, option3,"
+          " option4, option5, option6, option7, socket_state, socket1, socket"
+          "2, socket3, soul_option_id, soul_socket_id, soul_option, cash_opti"
+          "on_sn, cash_option_expire, cash_option_grade, cash_option1, cash_o"
+          "ption2, cash_option3, pet_name, pet_level, tameness, repleteness, "
+          "date_dead, pet_attribute, pet_skill, remain_life, active_state, au"
+          "to_buff_skill, pet_hue, giant_rate FROM items WHERE trunk_account_"
+          "id = ? AND trunk_world_id = ? ORDER BY inventory_type, position"},
+     {.id = StatementId::kUpdateTrunk,
+      .sql = "UPDATE trunks SET money = ?, save_seq = ? WHERE account_id = ? "
+             "AND world_id = ? AND save_seq < ?"},
+     {.id = StatementId::kDeleteTrunkItems,
+      .sql = "DELETE FROM items WHERE trunk_account_id = ? AND trunk_world_id "
+             "= ?"},
+     {.id = StatementId::kInsertTrunkItem,
+      .sql =
+          "INSERT INTO items (sn, character_id, inventory_type, position, ite"
+          "m_slot_type, item_id, cash_item_sn, date_expire, bag_index, title,"
+          " number, attribute, equipped_at, prev_bonus_exp_rate, ruc, cuc, st"
+          "r, dex, int_, luk, max_hp, max_mp, pad, mad, pdd, mdd, acc, eva, c"
+          "raft, speed, jump, level_up_type, level, exp, durability, iuc, pvp"
+          "_damage, reduce_req, special_attribute, durability_max, inc_req, g"
+          "rowth_enchant, ps_enchant, bdr, imdr, dam_r, stat_r, cuttable, ex_"
+          "grade_option, item_state, grade, chuc, option1, option2, option3, "
+          "option4, option5, option6, option7, socket_state, socket1, socket2"
+          ", socket3, soul_option_id, soul_socket_id, soul_option, cash_optio"
+          "n_sn, cash_option_expire, cash_option_grade, cash_option1, cash_op"
+          "tion2, cash_option3, pet_name, pet_level, tameness, repleteness, d"
+          "ate_dead, pet_attribute, pet_skill, remain_life, active_state, aut"
+          "o_buff_skill, pet_hue, giant_rate, trunk_account_id, trunk_world_i"
+          "d) VALUES (?, NULLIF(?, 0), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,"
+          " ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,"
+          " ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,"
+          " ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,"
+          " ?, ?, ?, ?, ?)"},
+     {.id = StatementId::kUpdateTrunkSlotCountIf,
+      .sql = "UPDATE trunks SET slot_count = ? WHERE account_id = ? AND "
+             "world_id = ? AND slot_count = ?"},
 #define LONEMS_RECORD_STATEMENTS(Type, member, table, columns, placeholders)   \
   {.id = StatementId::kSelect##Type##Records,                                  \
    .sql =                                                                      \

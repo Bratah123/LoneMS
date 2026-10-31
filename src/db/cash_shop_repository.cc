@@ -14,6 +14,7 @@
 #include "db/character_repository.h"
 #include "db/connection.h"
 #include "db/statements.h"
+#include "db/trunk_repository.h"
 #include "util/log.h"
 
 namespace lonems::db {
@@ -33,7 +34,6 @@ bool IsCashRollback(const DbError& error) {
 
 struct AccountCash {
   CashBalance balance;
-  uint8_t trunk_slot_count = 0;
   uint8_t character_slots = 0;
   int32_t buy_char_count = 0;
 };
@@ -48,8 +48,7 @@ Result<AccountCash> SelectAccountCash(Connection& connection,
   AccountCash cash;
   auto found = rows->Next(cash.balance.nx_credit, cash.balance.maple_point,
                           cash.balance.reward_point, cash.balance.nx_prepaid,
-                          cash.trunk_slot_count, cash.character_slots,
-                          cash.buy_char_count);
+                          cash.character_slots, cash.buy_char_count);
   if (!found) {
     return std::unexpected(std::move(found.error()));
   }
@@ -224,8 +223,13 @@ Result<CashShopAccountRows> LoadCashShopAccount(Connection& connection,
         !status) {
       return std::unexpected(std::move(status.error()));
     }
+    auto trunk_slot_count =
+        LoadTrunkSlotCount(connection, account_id, world_id);
+    if (!trunk_slot_count) {
+      return std::unexpected(std::move(trunk_slot_count.error()));
+    }
     CashShopAccountRows result{.balance = cash->balance,
-                               .trunk_slot_count = cash->trunk_slot_count,
+                               .trunk_slot_count = *trunk_slot_count,
                                .character_slots = cash->character_slots,
                                .buy_char_count = cash->buy_char_count,
                                .character_count = 0,
@@ -417,6 +421,62 @@ Result<BuyCashItemOutcome> BuyCashItem(Connection& connection,
       return std::unexpected(CashRollback());
     }
     return InsertLockerRow(connection, locker_row);
+  });
+  if (!result && !IsCashRollback(result.error())) {
+    return std::unexpected(std::move(result.error()));
+  }
+  return outcome;
+}
+
+Result<IncTrunkCountOutcome> IncTrunkCount(Connection& connection,
+                                           const CashPurchaseRow& purchase,
+                                           const uint8_t world_id,
+                                           const uint8_t count_before,
+                                           const uint8_t count_after) {
+  IncTrunkCountOutcome outcome = IncTrunkCountOutcome::kCommitted;
+  auto result = connection.Transaction([&] -> Status {
+    const int32_t balance_after = purchase.balance_before - purchase.price;
+    if (auto inserted =
+            connection.statement(StatementId::kInsertCashPurchase)
+                .Execute(purchase.purchase_sn, purchase.account_id,
+                         purchase.character_id, purchase.gift_to_account,
+                         purchase.commodity_sn,
+                         static_cast<uint8_t>(purchase.currency),
+                         purchase.price, balance_after, purchase.created_at);
+        !inserted) {
+      if (inserted.error().IsDuplicateKey()) {
+        outcome = IncTrunkCountOutcome::kAlreadyCommitted;
+        return {};
+      }
+      return inserted;
+    }
+    Statement& debit = connection.statement(DebitStatement(purchase.currency));
+    if (auto status = debit.Execute(balance_after, purchase.account_id,
+                                    purchase.balance_before);
+        !status) {
+      return status;
+    }
+    if (debit.affected_rows() != 1) {
+      outcome = IncTrunkCountOutcome::kBalanceChanged;
+      return std::unexpected(CashRollback());
+    }
+    if (auto status = connection.statement(StatementId::kInsertTrunkIfMissing)
+                          .Execute(purchase.account_id, world_id);
+        !status) {
+      return status;
+    }
+    Statement& update =
+        connection.statement(StatementId::kUpdateTrunkSlotCountIf);
+    if (auto status = update.Execute(count_after, purchase.account_id, world_id,
+                                     count_before);
+        !status) {
+      return status;
+    }
+    if (update.affected_rows() != 1) {
+      outcome = IncTrunkCountOutcome::kCountChanged;
+      return std::unexpected(CashRollback());
+    }
+    return {};
   });
   if (!result && !IsCashRollback(result.error())) {
     return std::unexpected(std::move(result.error()));

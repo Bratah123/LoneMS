@@ -8,6 +8,8 @@ local star = advancement.item.heroicStar
 
 -- The 3rd jobs whose 4th job is built
 local fourthJobs: { [number]: boolean } = {
+	[111] = true, -- Crusader to Hero
+	[121] = true, -- White Knight to Paladin
 	[131] = true, -- Berserker to Dark Knight
 }
 

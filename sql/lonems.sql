@@ -15,7 +15,7 @@ CREATE TABLE schema_version (
   CONSTRAINT schema_version_single_row CHECK (id = 1)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
-INSERT INTO schema_version (id, version) VALUES (1, 25);
+INSERT INTO schema_version (id, version) VALUES (1, 26);
 
 CREATE TABLE accounts (
   id INT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -35,7 +35,6 @@ CREATE TABLE accounts (
   character_slots TINYINT UNSIGNED NOT NULL DEFAULT 4,
   buy_char_count INT NOT NULL DEFAULT 0,
   rename_count TINYINT UNSIGNED NOT NULL DEFAULT 0,
-  trunk_slot_count TINYINT UNSIGNED NOT NULL DEFAULT 4,
   nx_credit INT NOT NULL DEFAULT 0,
   nx_prepaid INT NOT NULL DEFAULT 0,
   maple_point INT NOT NULL DEFAULT 0,
@@ -159,9 +158,21 @@ CREATE TABLE character_card_decks (
 
 CREATE SEQUENCE item_sn_sequence START WITH 1 INCREMENT BY 1000 CACHE 0;
 
+CREATE TABLE trunks (
+  account_id INT UNSIGNED NOT NULL,
+  world_id TINYINT UNSIGNED NOT NULL,
+  slot_count TINYINT UNSIGNED NOT NULL DEFAULT 4,
+  money BIGINT NOT NULL DEFAULT 0,
+  save_seq BIGINT UNSIGNED NOT NULL DEFAULT 0,
+  PRIMARY KEY (account_id, world_id),
+  CONSTRAINT trunks_account FOREIGN KEY (account_id) REFERENCES accounts (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
 CREATE TABLE items (
   sn BIGINT NOT NULL,
-  character_id INT UNSIGNED NOT NULL,
+  character_id INT UNSIGNED NULL,
+  trunk_account_id INT UNSIGNED NULL,
+  trunk_world_id TINYINT UNSIGNED NULL,
   inventory_type TINYINT UNSIGNED NOT NULL,
   position SMALLINT NOT NULL,
   item_slot_type TINYINT UNSIGNED NOT NULL,
@@ -246,7 +257,10 @@ CREATE TABLE items (
   giant_rate SMALLINT NOT NULL DEFAULT 0,
   PRIMARY KEY (sn),
   KEY items_character (character_id, inventory_type, position),
-  CONSTRAINT items_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE
+  KEY items_trunk (trunk_account_id, trunk_world_id, inventory_type, position),
+  CONSTRAINT items_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE,
+  CONSTRAINT items_trunk_owner FOREIGN KEY (trunk_account_id, trunk_world_id) REFERENCES trunks (account_id, world_id) ON DELETE CASCADE,
+  CONSTRAINT items_one_owner CHECK ((character_id IS NULL) <> (trunk_account_id IS NULL) AND (trunk_account_id IS NULL) = (trunk_world_id IS NULL))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 CREATE TABLE skill_records (

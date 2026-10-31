@@ -57,6 +57,7 @@ declare class Npc
     function askText(self, text: string, defaultText: string, minLength: number, maxLength: number): string
     function askYesNo(self, text: string, options: DialogOptions?): boolean
     function openShop(self, shopId: number?): ()
+    function openTrunk(self): ()
     function sayNext(self, text: string, options: DialogOptions?): ()
     function sayNextPrev(self, text: string, options: DialogOptions?): ()
     function sayOk(self, text: string, options: DialogOptions?): ()

@@ -466,7 +466,23 @@ FieldInfo FieldInfo::Load(const WzPackage& map_wz) {
   info.stats_.reactors = info.reactors_.size();
   info.stats_.areas = info.areas_.size();
   info.stats_.seats = info.seats_.size();
+
+  for (const WzProperty world_map : map_wz.root()["WorldMap"]) {
+    for (const WzProperty spot : world_map["MapList"]) {
+      for (const WzProperty field : spot["mapNo"]) {
+        info.world_map_fields_.push_back(field.GetInt());
+      }
+    }
+  }
+  std::ranges::sort(info.world_map_fields_);
+  const auto duplicates = std::ranges::unique(info.world_map_fields_);
+  info.world_map_fields_.erase(duplicates.begin(), duplicates.end());
+  info.world_map_fields_.shrink_to_fit();
   return info;
+}
+
+bool FieldInfo::IsWorldMapField(const int32_t field_id) const {
+  return std::ranges::binary_search(world_map_fields_, field_id);
 }
 
 const FieldTemplate* FieldInfo::GetField(const int32_t field_id) const {
