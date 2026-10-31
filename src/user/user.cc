@@ -1811,6 +1811,10 @@ void User::SetTemporaryStat(
         this);
   }
   ValidateStat();
+  game::skill::SkillEventData data;
+  data.temporary_stat_set.flag = flag;
+  game::skill::RunSkillEvents(*this, game::skill::SkillEvent::kTemporaryStatSet,
+                              data);
 }
 
 // The end of CWvsContext::OnTemporaryStatSet 0x16F0B50 and Reset 0x16D3660
@@ -4578,11 +4582,10 @@ void User::OnAttack(const game::combat::AttackRequest& request,
   if (keydown) {
     const bool expired =
         keydown_hold_ &&
-        (keydown_hold_->released
-             ? now - *keydown_hold_->released >
-                   game::constants::kKeydownEndAttackWindow
-             : now - keydown_hold_->last_request >
-                   game::constants::kKeydownHoldTimeout);
+        (keydown_hold_->released ? now - *keydown_hold_->released >
+                                       game::constants::kKeydownEndAttackWindow
+                                 : now - keydown_hold_->last_request >
+                                       game::constants::kKeydownHoldTimeout);
     if (!keydown_hold_ || keydown_hold_->skill_id != request.skill_id ||
         expired) {
       util::LogWarn("[User] {} keydown attack {} refused: no active hold",

@@ -85,6 +85,8 @@ std::string_view SkillEventName(const SkillEvent event) {
       return "kHit";
     case SkillEvent::kTemporaryStatEnded:
       return "kTemporaryStatEnded";
+    case SkillEvent::kTemporaryStatSet:
+      return "kTemporaryStatSet";
     case SkillEvent::kEnterField:
       return "kEnterField";
     case SkillEvent::kDeath:

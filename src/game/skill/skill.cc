@@ -767,6 +767,18 @@ bool IsPartyReviveSkill(const int32_t skill_id) {
                                     static_cast<SkillId>(skill_id));
 }
 
+bool IsMagicCrashSkill(const int32_t skill_id) {
+  switch (static_cast<SkillId>(skill_id)) {
+    case SkillId::kHeroMagicCrash:
+    case SkillId::kPaladinMagicCrash:
+    case SkillId::kDarkKnightMagicCrash:
+    case SkillId::kMichael3MagicCrash:
+      return true;
+    default:
+      return false;
+  }
+}
+
 bool IsFieldTransferSkill(const int32_t skill_id) {
   return std::ranges::binary_search(kFieldTransferSkills,
                                     static_cast<SkillId>(skill_id));

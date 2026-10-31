@@ -44,6 +44,7 @@
 #include "server/migration/migration.h"
 #include "server/password_hasher.h"
 #include "server/reward_library.h"
+#include "server/script_reloader.h"
 #include "server/server_config.h"
 #include "server/server_settings.h"
 #include "server/shop_library.h"
@@ -112,6 +113,7 @@ int Run() {
                 scripts.snapshot->scripts.size(),
                 scripts.snapshot->modules.size(),
                 script_library.root().generic_string());
+  server::ScriptReloader script_reloader(script_library);
 
   server::ShopLibrary shop_library(
       lonems::game::shop::ShopRootFromEnvironment());
@@ -246,6 +248,7 @@ int Run() {
       channel_servers.back()->set_reward_library(reward_library);
       channel_servers.back()->set_field_data_library(field_data_library);
       channel_servers.back()->set_cash_shop_library(cash_shop_library);
+      channel_servers.back()->set_script_reloader(script_reloader);
       channel_servers.back()->set_guild_service(
           *guilds.Find(static_cast<uint8_t>(world.world_id())));
       channel_servers.back()->set_friend_service(

@@ -225,6 +225,9 @@ class Field {
   bool SetMobTemporaryStat(ObjectId mob_id,
                            std::span<const mob::MobTemporaryStatEntry> entries,
                            FieldClock::time_point now);
+  // Clears the statuses a live mob has of flags. False: no such mob
+  bool ResetMobTemporaryStat(ObjectId mob_id, const mob::MobStatFlags& flags,
+                             FieldClock::time_point now);
   // Adds a burn to a live mob and sends LP 768 Burned. False: no such mob
   // or a full list
   bool SetMobBurned(ObjectId mob_id, const mob::BurnedInfo& burn,

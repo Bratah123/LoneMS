@@ -127,6 +127,12 @@ enum class MobSkillFamily : uint8_t {
 
 [[nodiscard]] MobSkillFamily GetMobSkillFamily(int32_t skill);
 [[nodiscard]] std::string_view MobSkillFamilyName(MobSkillFamily family);
+// The families that buff mobs, which MagicCrash stops
+[[nodiscard]] constexpr bool IsMobBuffSkillFamily(const MobSkillFamily family) {
+  return family == MobSkillFamily::kMobStat ||
+         family == MobSkillFamily::kMobStatArea ||
+         family == MobSkillFamily::kCounter;
+}
 // The MobStat a self or area buff sets, nullopt for any other skill
 [[nodiscard]] std::optional<MobStatFlag> GetMobSkillStat(int32_t skill);
 // A supported family whose level the server can apply

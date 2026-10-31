@@ -669,6 +669,23 @@ bool Field::SetMobTemporaryStat(
   return true;
 }
 
+bool Field::ResetMobTemporaryStat(const ObjectId mob_id,
+                                  const mob::MobStatFlags& flags,
+                                  const FieldClock::time_point now) {
+  const MobActionScope scope(*this, now);
+  mob::Mob* mob = mob_pool_.Find(mob_id);
+  if (mob == nullptr || mob->dead()) {
+    return false;
+  }
+  if (const mob::MobStatFlags removed = mob->ResetTemporaryStat(flags);
+      !removed.IsEmpty()) {
+    user_pool_.Broadcast(net::packets::mob_pool::MobStatReset(*mob, removed),
+                         nullptr);
+    NotifyMobStatus(mob_id, {}, removed, now);
+  }
+  return true;
+}
+
 bool Field::SetMobBurned(const ObjectId mob_id, const mob::BurnedInfo& burn,
                          const FieldClock::time_point now) {
   const MobActionScope scope(*this, now);
@@ -1891,6 +1908,10 @@ mob::MobSkillEffectResult Field::OnMobSkill(const ObjectId mob_id,
   if (caster == nullptr || caster->dead() || data == nullptr) {
     return result;
   }
+  if (caster->temporary_flags().Test(mob::MobStatFlag::kMagicCrash) &&
+      mob::IsMobBuffSkillFamily(result.family)) {
+    return result;
+  }
   const mob::MobSkillPlan plan = mob::PlanMobSkill(
       *caster, cast, FindMobSkillTargets(*caster, cast, *data), rng());
   result.applied = true;
@@ -2103,16 +2124,8 @@ void Field::ApplyMobAction(const mob::MobAction& action,
     return;
   }
   if (const auto* reset = std::get_if<mob::ResetMobStatsAction>(&action.body)) {
-    mob::Mob* mob = mob_pool_.Find(reset->target);
-    if (mob == nullptr || mob->dead()) {
+    if (!ResetMobTemporaryStat(reset->target, reset->flags, now)) {
       refuse("ResetMobStats", reset->target);
-      return;
-    }
-    if (const mob::MobStatFlags removed = mob->ResetTemporaryStat(reset->flags);
-        !removed.IsEmpty()) {
-      user_pool_.Broadcast(net::packets::mob_pool::MobStatReset(*mob, removed),
-                           nullptr);
-      NotifyMobStatus(reset->target, {}, removed, now);
     }
     return;
   }

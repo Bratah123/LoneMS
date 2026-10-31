@@ -155,6 +155,20 @@ LONEMS_SKILL_HANDLER(SkillId::kDragonKnightEvilEyeOfDomination) {
       UpdateBeholder(user, free_attack ? skill.skill_id() : kevil_eye, shock);
 }
 
+// CTemporaryStatView::SetTemporary 0xD73970 drops this icon for any new one
+LONEMS_SKILL_EVENT(SkillId::kDragonKnightEvilEyeOfDomination,
+                   SkillEvent::kTemporaryStatSet) {
+  const stat::TemporaryStatEntry* beholder =
+      FindBeholder(user.temporary_stats());
+  if (beholder == nullptr ||
+      event.temporary_stat_set.flag.Test(CharacterTemporaryStat::kBeholder) ||
+      beholder->extra[kBeholderModeExtra] != skill.skill_id()) {
+    return;
+  }
+  std::ignore = UpdateBeholder(user, skill.skill_id(),
+                               beholder->extra[kBeholderShockExtra]);
+}
+
 // ssBeholder 1311014 makes the next CSummoned::TryDoingHeal 0xD5CE60 attack
 LONEMS_SKILL_HANDLER(SkillId::kDragonKnightEvilEyeShock) {
   const stat::TemporaryStatEntry* beholder =

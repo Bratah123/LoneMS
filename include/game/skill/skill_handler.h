@@ -1,8 +1,11 @@
 #ifndef LONEMS_GAME_SKILL_SKILL_HANDLER_H_
 #define LONEMS_GAME_SKILL_SKILL_HANDLER_H_
 
+#include <array>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <span>
 
 #include "game/skill/skill_id.h"
 #include "game/summoned/summoned.h"
@@ -17,6 +20,18 @@ namespace lonems::game::skill {
 // CUserLocal::FindParty 0x1531470 answers this when the caster has no party
 inline constexpr uint8_t kNoPartyMemberBits = 0x80;
 
+// DoActiveSkill_StatChange 0x1547090 collects at most this many mobs
+inline constexpr size_t kMaxSkillTargetMobs = 15;
+
+struct SkillTargetMobs {
+  std::array<uint32_t, kMaxSkillTargetMobs> ids{};
+  size_t count = 0;
+
+  [[nodiscard]] std::span<const uint32_t> list() const {
+    return std::span(ids).first(count);
+  }
+};
+
 // What a validated CP 229 skill use carries into a handler
 struct SkillUseRequest {
   int32_t skill_id = 0;
@@ -26,6 +41,8 @@ struct SkillUseRequest {
   std::optional<uint8_t> affected_member_bits;
   // Where a summon skill puts its summon
   std::optional<summoned::SummonedSkillUse> summon;
+  // The mobs the client found for a skill that lists them
+  SkillTargetMobs target_mobs;
 };
 
 using SkillHandlerFunction = void (*)(user::User& user,

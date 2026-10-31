@@ -39,6 +39,7 @@
 #include "server/channel/script_conversation.h"
 #include "server/field_data_library.h"
 #include "server/reward_library.h"
+#include "server/script_reloader.h"
 #include "server/shop_library.h"
 #include "user/user.h"
 #include "util/ascii.h"
@@ -76,6 +77,44 @@ std::string_view InventoryErrorReason(
 
 // The most kills one !droptest rolls
 constexpr int32_t kMaxDropTestKills = 100;
+
+void ReloadScriptsCommand(const CommandContext& context) {
+  server::ScriptReloader* reloader = context.server().script_reloader();
+  if (reloader == nullptr) {
+    context.Reply("This channel has no script reloader.");
+    return;
+  }
+  context.Reply("Reloading scripts from {}.",
+                reloader->root().generic_string());
+  reloader->Reload(
+      context.server().game_context(),
+      [weak = context.user().weak_from_this()](
+          const script::ScriptLoadResult& result) {
+        for (const script::ScriptLoadError& error : result.errors) {
+          util::LogError("[Script] {}: {}", error.path, error.message);
+        }
+        const std::shared_ptr<user::User> user = weak.lock();
+        if (user == nullptr || user->state() == user::UserState::kDetached) {
+          return;
+        }
+        const auto reply = [&](const std::string& text) {
+          user->socket().SendPacket(net::packets::user::UserChatMsg(
+              net::packets::user::ChatLogType::kSystem, text));
+        };
+        if (!result.errors.empty()) {
+          reply(std::format("Scripts not reloaded: {} errors.",
+                            result.errors.size()));
+          for (size_t i = 0; i < result.errors.size() && i < 5; ++i) {
+            reply(std::format("{}: {}", result.errors[i].path,
+                              result.errors[i].message));
+          }
+          return;
+        }
+        reply(std::format("Reloaded {} scripts and {} modules, {} recompiled.",
+                          result.snapshot->scripts.size(),
+                          result.snapshot->modules.size(), result.compiled));
+      });
+}
 
 void ReloadRewardsCommand(const CommandContext& context) {
   server::RewardLibrary* library = context.server().reward_library();
@@ -852,8 +891,13 @@ LONEMS_COMMAND("nx", kAdmin, "<credit|prepaid|maple|reward> <amount> [name]",
       });
 }
 
-LONEMS_COMMAND("reload", kAdmin, "shops | rewards | fields | cashshop",
+LONEMS_COMMAND("reload", kAdmin,
+               "shops | rewards | fields | cashshop | scripts",
                "Reloads data files without a restart.") {
+  if (context.args().size() == 1 && context.args()[0] == "scripts") {
+    ReloadScriptsCommand(context);
+    return;
+  }
   if (context.args().size() == 1 && context.args()[0] == "rewards") {
     ReloadRewardsCommand(context);
     return;
@@ -867,8 +911,9 @@ LONEMS_COMMAND("reload", kAdmin, "shops | rewards | fields | cashshop",
     return;
   }
   if (context.args().size() != 1 || context.args()[0] != "shops") {
-    context.Reply("Usage: {}reload shops | rewards | fields | cashshop",
-                  kCommandPrefix);
+    context.Reply(
+        "Usage: {}reload shops | rewards | fields | cashshop | scripts",
+        kCommandPrefix);
     return;
   }
   server::ShopLibrary* library = context.server().shop_library();

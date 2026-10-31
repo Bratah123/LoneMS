@@ -84,6 +84,21 @@ std::optional<uint8_t> DecodeAffectedMemberBits(net::InPacket& packet,
   return packet.Decode1();
 }
 
+// SendSkillUseRequest 0x153FCF0: u8 count, then u32 ids, then the trailer
+[[nodiscard]] bool DecodeTargetMobs(net::InPacket& packet,
+                                    game::skill::SkillTargetMobs& mobs) {
+  const size_t count = packet.Decode1();
+  if (packet.failed() || count > mobs.ids.size() ||
+      packet.remaining() != count * sizeof(uint32_t) + kSkillUseTrailerBytes) {
+    return false;
+  }
+  for (size_t index = 0; index < count; ++index) {
+    mobs.ids[index] = packet.Decode4();
+  }
+  mobs.count = count;
+  return !packet.failed();
+}
+
 void RefuseSkillUse(const ChannelServer& server, const user::User& user,
                     const int32_t skill_id, const std::string_view reason) {
   util::LogWarn("[{}] {} skill use request (skill {}) refused: {}",
@@ -130,7 +145,9 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserSkillUseRequest) {
   } else {
     affected_member_bits = DecodeAffectedMemberBits(packet, skill_id);
   }
-  if (packet.failed()) {
+  game::skill::SkillTargetMobs target_mobs;
+  if (packet.failed() || (game::skill::IsMagicCrashSkill(skill_id) &&
+                          !DecodeTargetMobs(packet, target_mobs))) {
     RefuseSkillUse(server, client, skill_id, "malformed tail");
     return;
   }
@@ -143,7 +160,8 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserSkillUseRequest) {
               .level = level,
               .update_time = update_time,
               .affected_member_bits = affected_member_bits,
-              .summon = summon},
+              .summon = summon,
+              .target_mobs = target_mobs},
           now);
   if (transfer) {
     server.field_manager().TransferUser(client, *transfer, now);

@@ -43,6 +43,8 @@ enum class SkillEvent : uint8_t {
   kHit,
   // The temporary stats of one reason ended, after their LP 46
   kTemporaryStatEnded,
+  // After an LP 45 and ValidateStat
+  kTemporaryStatSet,
   // The end of Field::AddUser, after every enter packet
   kEnterField,
   // HP fell to 0, after the death EXP loss
@@ -91,6 +93,10 @@ struct SkillEventData {
     std::span<const stat::TemporaryStatEntry> entries;
     TemporaryStatEndReason reason = TemporaryStatEndReason::kCancelled;
   };
+  struct TemporaryStatSet {
+    // The stats the LP 45 carried
+    stat::CharacterTemporaryStatFlag flag;
+  };
   struct SummonedRemoved {
     // Already gone from the pool
     const summoned::Summoned* summoned = nullptr;
@@ -103,6 +109,7 @@ struct SkillEventData {
   AttackResolved attack_resolved;
   Hit hit;
   TemporaryStatEnded temporary_stat_ended;
+  TemporaryStatSet temporary_stat_set;
   SummonedRemoved summoned_removed;
 };
 

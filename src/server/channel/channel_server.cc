@@ -619,6 +619,15 @@ void ChannelServer::set_field_data_library(FieldDataLibrary& library) {
       });
 }
 
+void ChannelServer::set_script_reloader(ScriptReloader& reloader) {
+  script_reloader_ = &reloader;
+  reloader.Subscribe(
+      game_context_,
+      [this](std::shared_ptr<const script::ScriptSnapshot> snapshot) {
+        field_manager_.script_engine().SetSnapshot(std::move(snapshot));
+      });
+}
+
 user::User* ChannelServer::FindUser(const uint32_t character_id) const {
   const auto found = users_by_character_.find(character_id);
   return found == users_by_character_.end() ? nullptr : found->second;

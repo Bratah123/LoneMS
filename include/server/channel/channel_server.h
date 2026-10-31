@@ -25,6 +25,7 @@
 #include "server/migration/account_sessions.h"
 #include "server/migration/migration.h"
 #include "server/reward_library.h"
+#include "server/script_reloader.h"
 #include "server/server_config.h"
 #include "server/shop_library.h"
 #include "user/character_save.h"
@@ -165,6 +166,10 @@ class ChannelServer : public net::PacketHandler,
   void set_cash_shop_library(CashShopLibrary& library) {
     cash_shop_library_ = &library;
   }
+  [[nodiscard]] ScriptReloader* script_reloader() const {
+    return script_reloader_;
+  }
+  void set_script_reloader(ScriptReloader& reloader);
   [[nodiscard]] db::Database& database() { return database_; }
 
   // Builds the User from a loaded ticket and puts it in its field
@@ -221,6 +226,7 @@ class ChannelServer : public net::PacketHandler,
   RewardLibrary* reward_library_ = nullptr;
   FieldDataLibrary* field_data_library_ = nullptr;
   CashShopLibrary* cash_shop_library_ = nullptr;
+  ScriptReloader* script_reloader_ = nullptr;
   world::guild::GuildService* guild_service_ = nullptr;
   world::friends::FriendService* friend_service_ = nullptr;
   ChatServer* chat_server_ = nullptr;

@@ -329,6 +329,7 @@ add_library(lonems_core OBJECT
     src/server/migration/account_sessions.cc
     src/server/migration/migration.cc
     src/server/password_hasher.cc
+    src/server/script_reloader.cc
     src/server/shop_library.cc
     src/server/reward_library.cc
     src/server/field_data_library.cc
