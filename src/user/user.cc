@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <bit>
+#include <cassert>
 #include <charconv>
 #include <chrono>
 #include <cstddef>
@@ -230,7 +231,10 @@ User::User(std::shared_ptr<net::ClientSocket> socket, const uint64_t session,
   damage_replay_.Seed(damage_seeds_);
   mob_hit_replay_.Seed(damage_seeds_);
   summoned_damage_replay_.Seed(damage_seeds_);
-  LoadSkillCooltimes(std::chrono::steady_clock::now());
+  const std::chrono::steady_clock::time_point now =
+      std::chrono::steady_clock::now();
+  last_snapshot_at_ = now;
+  LoadSkillCooltimes(now);
   DropUnusedBeastTamerLayouts();
   if (AutoAssignBeginnerAp() != 0) {
     MarkDirty();
@@ -277,6 +281,7 @@ void User::OnLeaveField() {
   keydown_hold_.reset();
   repeat_skill_.reset();
   reserved_transfer_.reset();
+  ReleaseDirectionModes();
   state_ = UserState::kInTransit;
 }
 
@@ -349,6 +354,7 @@ void User::ReleaseDirectionModes() {
     }
     SetInGameDirectionMode(false);
   }
+  forced_flip_ = InGameForcedFlip::kNone;
   if (direction_mode_) {
     SetDirectionMode(false, 0);
   }
@@ -389,6 +395,19 @@ void User::AdvanceFieldKey() {
   if (field_key_ == 0) {
     field_key_ = 1;
   }
+}
+
+CharacterSnapshot User::SnapshotCharacterData(
+    const std::chrono::steady_clock::time_point now) {
+  assert(character_data_ != nullptr);
+  last_snapshot_at_ = now;
+  const uint64_t save_seq = character_data_->TakeSaveSeq();
+  auto copy =
+      std::make_unique<game::character::CharacterData>(*character_data_);
+  StoreSkillCooltimesTo(copy->mutable_records().skill_cooltimes, now);
+  return CharacterSnapshot{.character = std::move(copy),
+                           .key_mapped = key_mapped_,
+                           .save_seq = save_seq};
 }
 
 std::unique_ptr<game::character::CharacterData> User::ReleaseCharacterData() {
@@ -584,7 +603,7 @@ void User::GainEquipExp(const int64_t exp, util::Rng& rng) {
   socket_->SendPacket(net::packets::user::UserEffectLocal(
       net::packets::user::UserEffectType::kItemLevelUp));
   if (field_ != nullptr) {
-    field_->user_pool().Broadcast(
+    field_->user_pool().BroadcastCoalesced(
         net::packets::user::UserEffectRemote(
             character_id_, net::packets::user::UserEffectType::kItemLevelUp),
         this);
@@ -642,7 +661,7 @@ bool User::IncExp(
     socket_->SendPacket(net::packets::user::UserEffectLocal(
         net::packets::user::UserEffectType::kLevelUp));
     if (field_ != nullptr) {
-      field_->user_pool().Broadcast(
+      field_->user_pool().BroadcastCoalesced(
           net::packets::user::UserEffectRemote(
               character_id_, net::packets::user::UserEffectType::kLevelUp),
           this);
@@ -830,11 +849,11 @@ bool User::SetJob(const int16_t job) {
   socket_->SendPacket(net::packets::user::UserEffectLocal(
       net::packets::user::UserEffectType::kJobChanged));
   if (field_ != nullptr) {
-    field_->user_pool().Broadcast(
+    field_->user_pool().BroadcastCoalesced(
         net::packets::user::UserEffectRemote(
             character_id_, net::packets::user::UserEffectType::kJobChanged),
         this);
-    field_->user_pool().Broadcast(
+    field_->user_pool().BroadcastCoalesced(
         net::packets::user_pool::UserAvatarModified(*this), this);
   }
   game::job::RunJobEvent(
@@ -929,7 +948,7 @@ bool User::SetSkin(const uint8_t skin) {
   MarkDirty();
   SendStatChanged(cs::kSkin);
   if (field_ != nullptr) {
-    field_->user_pool().Broadcast(
+    field_->user_pool().BroadcastCoalesced(
         net::packets::user_pool::UserAvatarModified(*this), this);
   }
   return true;
@@ -945,7 +964,7 @@ bool User::SetFace(const int32_t face) {
   MarkDirty();
   SendStatChanged(cs::kFace);
   if (field_ != nullptr) {
-    field_->user_pool().Broadcast(
+    field_->user_pool().BroadcastCoalesced(
         net::packets::user_pool::UserAvatarModified(*this), this);
   }
   return true;
@@ -961,7 +980,7 @@ bool User::SetHair(const int32_t hair) {
   MarkDirty();
   SendStatChanged(cs::kHair);
   if (field_ != nullptr) {
-    field_->user_pool().Broadcast(
+    field_->user_pool().BroadcastCoalesced(
         net::packets::user_pool::UserAvatarModified(*this), this);
   }
   return true;
@@ -1498,13 +1517,13 @@ void User::OnSkillEffectRequest(
     return;
   }
   if (request.layout == SkillEffectLayout::kDarkShock) {
-    field_->user_pool().Broadcast(
+    field_->user_pool().BroadcastCoalesced(
         net::packets::user::UserEffectRemoteSkillSpecial(
             character_id_, skill_id, resolved.level, request.point_list()),
         this);
     return;
   }
-  field_->user_pool().Broadcast(
+  field_->user_pool().BroadcastCoalesced(
       net::packets::user::UserEffectRemoteSkillUse(
           character_id_, skill_id, character_data_->character_stat().level,
           rush ? std::nullopt : std::optional<int32_t>(resolved.level),
@@ -1697,7 +1716,7 @@ void User::ApplyPartySkill(const wz::SkillEntry& skill, const int32_t level,
     member->socket().SendPacket(
         net::packets::user::UserEffectLocalSkillAffected(skill.skill_id(),
                                                          level));
-    field_->user_pool().Broadcast(
+    field_->user_pool().BroadcastCoalesced(
         net::packets::user::UserEffectRemoteSkillAffected(
             member_id, skill.skill_id(), level),
         member);
@@ -1721,7 +1740,7 @@ void User::SetTemporaryStat(
   ExpectCalcDamageStatSet(flag);
   if (field_ != nullptr &&
       !game::stat::RemoteTemporaryStatFlag(flag).IsEmpty()) {
-    field_->user_pool().Broadcast(
+    field_->user_pool().BroadcastCoalesced(
         net::packets::user_remote::UserTemporaryStatSet(
             character_id_, secondary_stat_, temporary_stats_),
         this);
@@ -1745,7 +1764,7 @@ void User::SendTemporaryStatReset(
   const game::stat::CharacterTemporaryStatFlag remote =
       game::stat::RemoteTemporaryStatFlag(flag);
   if (field_ != nullptr && !remote.IsEmpty()) {
-    field_->user_pool().Broadcast(
+    field_->user_pool().BroadcastCoalesced(
         net::packets::user_remote::UserTemporaryStatReset(character_id_,
                                                           remote),
         this);
@@ -1964,7 +1983,7 @@ void User::HealRegen(const game::stat::TemporaryStatEntry& regen,
   }
   socket_->SendPacket(net::packets::user::UserEffectLocalIncDecHpRegen(healed));
   if (field_ != nullptr) {
-    field_->user_pool().Broadcast(
+    field_->user_pool().BroadcastCoalesced(
         net::packets::user::UserEffectRemoteIncDecHpRegen(character_id_,
                                                           healed),
         this);
@@ -1986,8 +2005,13 @@ void User::LoadSkillCooltimes(const std::chrono::steady_clock::time_point now) {
 
 void User::StoreSkillCooltimes(
     const std::chrono::steady_clock::time_point now) {
-  std::vector<game::character::SkillCooltime>& stored =
-      character_data_->mutable_records().skill_cooltimes;
+  StoreSkillCooltimesTo(character_data_->mutable_records().skill_cooltimes,
+                        now);
+}
+
+void User::StoreSkillCooltimesTo(
+    std::vector<game::character::SkillCooltime>& stored,
+    const std::chrono::steady_clock::time_point now) const {
   stored.clear();
   for (const SkillCooltime& cooltime : skill_cooltimes_) {
     if (cooltime.ready <= now) {
@@ -2188,7 +2212,7 @@ bool User::SetLevel(const uint8_t level) {
     world_notifier_->OnLevelOrJobChanged(*this);
   }
   if (level > old_level && field_ != nullptr) {
-    field_->user_pool().Broadcast(
+    field_->user_pool().BroadcastCoalesced(
         net::packets::user::UserEffectRemote(
             character_id_, net::packets::user::UserEffectType::kLevelUp),
         this);
@@ -2442,8 +2466,17 @@ std::string_view PortableChairRefusal(const CharacterData& character,
 void User::OnPortableChairSitRequest(
     const PortableChairSitRequest& request,
     const std::chrono::steady_clock::time_point now) {
-  if (field_ == nullptr ||
-      now - last_portable_chair_request_ < kPortableChairRequestInterval) {
+  if (field_ == nullptr) {
+    return;
+  }
+  if (now - last_portable_chair_request_ < kPortableChairRequestInterval) {
+    if (remote_state_.field_seat_id != kNoFieldSeat ||
+        remote_state_.portable_chair_id != 0) {
+      StandUp();
+    } else {
+      socket_->SendPacket(
+          net::packets::user_pool::UserSitResult(character_id_, kNoFieldSeat));
+    }
     return;
   }
   last_portable_chair_request_ = now;
@@ -2461,7 +2494,7 @@ void User::OnPortableChairSitRequest(
   remote_state_.chair_rand_effect = request.rand_effect;
   socket_->SendPacket(net::packets::wvs_context::StatChanged(
       *character_data_, 0, ExclRequestAnswer()));
-  field_->user_pool().Broadcast(
+  field_->user_pool().BroadcastCoalesced(
       net::packets::user_pool::UserSetActivePortableChair(*this), this);
 }
 
@@ -2488,7 +2521,7 @@ void User::OnSitRequest(const int16_t field_seat_id) {
     remote_state_.portable_chair_id = 0;
     remote_state_.portable_chair_msg.clear();
     remote_state_.chair_rand_effect = 0;
-    field_->user_pool().Broadcast(
+    field_->user_pool().BroadcastCoalesced(
         net::packets::user_pool::UserSetActivePortableChair(*this), this);
   }
   remote_state_.field_seat_id = field_seat_id;
@@ -2505,7 +2538,7 @@ void User::StandUp() {
   field_->user_pool().Broadcast(
       net::packets::user_pool::UserSitResult(character_id_, kNoFieldSeat));
   if (had_chair) {
-    field_->user_pool().Broadcast(
+    field_->user_pool().BroadcastCoalesced(
         net::packets::user_pool::UserSetActivePortableChair(*this), this);
   }
 }
@@ -2617,7 +2650,11 @@ bool User::IncTraitExp(const uint64_t flag, const int32_t delta) {
 }
 
 size_t User::available_item_sns() const {
-  return item_sn_allocator_ != nullptr ? item_sn_allocator_->available() : 0;
+  if (item_sn_allocator_ == nullptr) {
+    return 0;
+  }
+  item_sn_allocator_->Prefetch();
+  return item_sn_allocator_->available();
 }
 
 std::optional<std::string_view> User::GiveRewardBox(
@@ -2634,8 +2671,7 @@ std::optional<int64_t> User::PlaceCashItem(
   game::inventory::Inventory& inventory =
       character_data_->mutable_inventory(tab);
   if (position < 1 || std::cmp_greater(position, inventory.slot_count()) ||
-      inventory.Find(position) != nullptr || item_sn_allocator_ == nullptr ||
-      item_sn_allocator_->available() == 0) {
+      inventory.Find(position) != nullptr || available_item_sns() == 0) {
     return std::nullopt;
   }
   const int64_t sn = item_sn_allocator_->Take();
@@ -2674,7 +2710,7 @@ void User::RestoreCashItem(const game::inventory::InventoryType tab,
 }
 
 std::optional<int64_t> User::TakeSerialNumber() {
-  if (item_sn_allocator_ == nullptr || item_sn_allocator_->available() == 0) {
+  if (available_item_sns() == 0) {
     return std::nullopt;
   }
   return item_sn_allocator_->Take();
@@ -2692,8 +2728,7 @@ void User::ApplyInventoryChange(const game::inventory::InventoryChange& change,
       case InventoryOperationType::kAdd: {
         const wz::ItemTemplate* source =
             wz::ItemInfo::Get().GetItem(operation.item_id);
-        if (source == nullptr || item_sn_allocator_ == nullptr ||
-            item_sn_allocator_->available() == 0) {
+        if (source == nullptr || available_item_sns() == 0) {
           util::LogError("[Inventory] {} cannot create item {}", character_id_,
                          operation.item_id);
           continue;
@@ -3040,7 +3075,7 @@ void User::OnChangeSlotPositionRequest(
                      static_cast<int16_t>(operation.value))));
       });
   if (look_changed && field_ != nullptr) {
-    field_->user_pool().Broadcast(
+    field_->user_pool().BroadcastCoalesced(
         net::packets::user_pool::UserAvatarModified(*this), this);
   }
 }
@@ -4129,22 +4164,79 @@ constexpr int64_t kRemoteFloodGuardLimit = 50;
 static_assert(game::constants::kRemoteRelayBurst +
                   game::constants::kRemoteRelaysPerSecond <
               kRemoteFloodGuardLimit);
+static_assert(game::constants::kMinRemoteRelayBurst > 0 &&
+              game::constants::kMinRemoteRelayBurst <=
+                  game::constants::kRemoteRelayBurst);
+static_assert(game::constants::kMinRemoteRelaysPerSecond > 0 &&
+              game::constants::kMinRemoteRelaysPerSecond <=
+                  game::constants::kRemoteRelaysPerSecond);
+static_assert(game::constants::EffectiveRemoteRelaysPerSecond(1) ==
+              game::constants::kRemoteRelaysPerSecond);
+static_assert(game::constants::EffectiveRemoteRelaysPerSecond(
+                  game::constants::kRemoteRelayDensityPivot) ==
+              game::constants::kRemoteRelaysPerSecond);
+static_assert(game::constants::EffectiveRemoteRelaysPerSecond(50) <
+              game::constants::EffectiveRemoteRelaysPerSecond(
+                  game::constants::kRemoteRelayDensityPivot));
+static_assert(game::constants::EffectiveRemoteRelaysPerSecond(100) <
+              game::constants::EffectiveRemoteRelaysPerSecond(50));
+static_assert(game::constants::EffectiveRemoteRelaysPerSecond(1000) ==
+              game::constants::kMinRemoteRelaysPerSecond);
+static_assert(game::constants::EffectiveRemoteRelayBurst(1) ==
+              game::constants::kRemoteRelayBurst);
+static_assert(game::constants::EffectiveRemoteRelayBurst(
+                  game::constants::kRemoteRelayDensityPivot) ==
+              game::constants::kRemoteRelayBurst);
+static_assert(game::constants::EffectiveRemoteRelayBurst(50) <
+              game::constants::EffectiveRemoteRelayBurst(
+                  game::constants::kRemoteRelayDensityPivot));
+static_assert(game::constants::EffectiveRemoteRelayBurst(100) <
+              game::constants::EffectiveRemoteRelayBurst(50));
+static_assert(game::constants::EffectiveRemoteRelayBurst(1000) ==
+              game::constants::kMinRemoteRelayBurst);
 // The budget counts thousandths of a packet, so a millisecond refills rate
 constexpr int64_t kRelayCost = 1000;
+// Bounds idle refill duration so multi-hour gaps never overflow int64_t
+constexpr int64_t kMaxRelayRefillElapsedMs = 60'000;
+
+int64_t CappedRelayRefillMs(
+    const std::chrono::steady_clock::time_point last,
+    const std::chrono::steady_clock::time_point now) noexcept {
+  if (now <= last) {
+    return 0;
+  }
+  constexpr auto kMaxWindow =
+      std::chrono::duration_cast<std::chrono::steady_clock::duration>(
+          std::chrono::milliseconds{kMaxRelayRefillElapsedMs});
+  if (last <= std::chrono::steady_clock::time_point::max() - kMaxWindow &&
+      now >= last + kMaxWindow) {
+    return kMaxRelayRefillElapsedMs;
+  }
+  return std::chrono::duration_cast<std::chrono::milliseconds>(now - last)
+      .count();
+}
 
 }  // namespace
 
 bool User::TakeRemoteRelay(const std::chrono::steady_clock::time_point now,
                            const bool essential) {
-  const int64_t elapsed = std::max<int64_t>(
-      0, std::chrono::duration_cast<std::chrono::milliseconds>(
-             now - remote_relay_refilled_)
-             .count());
+  const size_t field_users =
+      field_ != nullptr ? field_->user_pool().users().size() : 0;
+  return TakeRemoteRelay(now, essential, field_users);
+}
+
+bool User::TakeRemoteRelay(const std::chrono::steady_clock::time_point now,
+                           const bool essential, const size_t field_users) {
+  const int64_t capped_elapsed =
+      CappedRelayRefillMs(remote_relay_refilled_, now);
   remote_relay_refilled_ = now;
-  const int64_t full = game::constants::kRemoteRelayBurst * kRelayCost;
-  remote_relay_budget_ =
-      std::min(full, remote_relay_budget_ +
-                         (elapsed * game::constants::kRemoteRelaysPerSecond));
+  const int64_t rate =
+      game::constants::EffectiveRemoteRelaysPerSecond(field_users);
+  const int64_t full =
+      int64_t{game::constants::EffectiveRemoteRelayBurst(field_users)} *
+      kRelayCost;
+  remote_relay_budget_ = std::min(
+      full, std::max(-full, remote_relay_budget_) + capped_elapsed * rate);
   if (remote_relay_budget_ < kRelayCost && !essential) {
     return false;
   }
@@ -4187,7 +4279,7 @@ void User::OnSkillPrepareRequest(
                                 .last_request = now,
                                 .attacks = 0};
   std::ignore = TakeRemoteRelay(now, true);
-  field_->user_pool().Broadcast(
+  field_->user_pool().BroadcastCoalesced(
       net::packets::user_remote::UserSkillPrepare(character_id_, request),
       this);
 }
@@ -4204,7 +4296,7 @@ void User::OnSkillCancelRequest(const int32_t skill_id) {
   keydown_hold_.reset();
   if (field_ != nullptr) {
     std::ignore = TakeRemoteRelay(std::chrono::steady_clock::now(), true);
-    field_->user_pool().Broadcast(
+    field_->user_pool().BroadcastCoalesced(
         net::packets::user_remote::UserSkillCancel(character_id_, skill_id),
         this);
   }
@@ -4427,14 +4519,9 @@ namespace {
 using world::alliance::AllianceRefusal;
 
 // The fee is in the snapshot, so it is saved with what it paid for
-std::shared_ptr<CharacterSnapshot> MakePaidSnapshot(
-    game::character::CharacterData& character,
-    const KeyMappedData& key_mapped) {
-  const uint64_t save_seq = character.TakeSaveSeq();
-  return std::make_shared<CharacterSnapshot>(CharacterSnapshot{
-      .character = std::make_unique<game::character::CharacterData>(character),
-      .key_mapped = key_mapped,
-      .save_seq = save_seq});
+std::shared_ptr<CharacterSnapshot> MakePaidSnapshot(User& user) {
+  return std::make_shared<CharacterSnapshot>(
+      user.SnapshotCharacterData(std::chrono::steady_clock::now()));
 }
 
 bool IsAllianceMaster(const world::guild::GuildMembership& membership) {
@@ -4496,8 +4583,7 @@ AllianceRefusal User::CreateAlliance(const std::string_view name) {
     return AllianceRefusal::kNotEnoughMoney;
   }
   world_notifier_->OnAllianceCreateRequested(
-      *this, partner_id, std::string(name),
-      MakePaidSnapshot(*character_data_, key_mapped_));
+      *this, partner_id, std::string(name), MakePaidSnapshot(*this));
   return AllianceRefusal::kNone;
 }
 
@@ -4528,8 +4614,7 @@ AllianceRefusal User::IncreaseAllianceCapacity() {
                 false)) {
     return AllianceRefusal::kNotEnoughMoney;
   }
-  world_notifier_->OnAllianceCapacityRequested(
-      *this, MakePaidSnapshot(*character_data_, key_mapped_));
+  world_notifier_->OnAllianceCapacityRequested(*this, MakePaidSnapshot(*this));
   return AllianceRefusal::kNone;
 }
 
@@ -4595,8 +4680,7 @@ world::guild::GuildRefusal User::IncreaseGuildCapacity() {
                 false)) {
     return GuildRefusal::kNotEnoughMoney;
   }
-  world_notifier_->OnGuildCapacityRequested(
-      *this, MakePaidSnapshot(*character_data_, key_mapped_));
+  world_notifier_->OnGuildCapacityRequested(*this, MakePaidSnapshot(*this));
   return GuildRefusal::kNone;
 }
 

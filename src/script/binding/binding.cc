@@ -254,7 +254,7 @@ int ScriptArgs::Return(const int64_t value) const {
 }
 
 int ScriptArgs::Return(const std::string_view value) const {
-  lua_pushlstring(state_, value.data(), value.size());
+  lua_pushlstring(state_, value.empty() ? "" : value.data(), value.size());
   return 1;
 }
 

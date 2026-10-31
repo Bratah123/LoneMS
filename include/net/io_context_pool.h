@@ -32,6 +32,11 @@ class IoContextPool {
   void Stop();
   void Join();
   void Drain();
+  // Waits two post hops on each running context; must not run on this pool
+  void Fence();
+  [[nodiscard]] bool started() const noexcept {
+    return started_.load(std::memory_order_acquire);
+  }
 
  private:
   void RunUntilStopped(asio::io_context& context) const;
@@ -42,6 +47,7 @@ class IoContextPool {
   std::vector<std::unique_ptr<asio::io_context>> contexts_;
   std::vector<WorkGuard> work_guards_;
   std::vector<std::jthread> threads_;
+  std::atomic<bool> started_ = false;
   std::atomic<size_t> next_ = 0;
 };
 

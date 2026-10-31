@@ -10,6 +10,7 @@
 
 #include "db/character_repository.h"
 #include "db/connection.h"
+#include "db/pending_money_repository.h"
 #include "db/statements.h"
 
 namespace lonems::db {
@@ -113,15 +114,15 @@ Result<std::optional<GuildPaidState>> FindGuildPaidState(
   return *found ? std::optional(state) : std::nullopt;
 }
 
-bool IsPaidChangeStored(const GuildPaidState& stored, const GuildRow& guild,
-                        const GuildPaidChange change) {
-  switch (change) {
+bool IsPaidChangeStored(const GuildPaidState& stored,
+                        const GuildPaidRow& paid) {
+  switch (paid.change) {
     case GuildPaidChange::kMaxMemberNum:
-      return stored.max_member_num >= guild.max_member_num;
+      return stored.max_member_num >= paid.max_member_num;
     case GuildPaidChange::kMark:
-      return stored.mark_bg == guild.mark_bg &&
-             stored.mark_bg_color == guild.mark_bg_color &&
-             stored.mark == guild.mark && stored.mark_color == guild.mark_color;
+      return stored.mark_bg == paid.mark_bg &&
+             stored.mark_bg_color == paid.mark_bg_color &&
+             stored.mark == paid.mark && stored.mark_color == paid.mark_color;
   }
   return false;
 }
@@ -186,6 +187,23 @@ Status SaveGuild(Connection& connection, const uint8_t world_id,
       .ExecuteTuple(GuildParams(world_id, guild));
 }
 
+Status SaveGuildState(Connection& connection, const uint8_t world_id,
+                      const GuildRow& guild) {
+  return connection.statement(StatementId::kUpdateGuildState)
+      .Execute(guild.name, guild.grade_name_1, guild.grade_name_2,
+               guild.grade_name_3, guild.grade_name_4, guild.grade_name_5,
+               guild.notice, guild.point, guild.point_inc_time,
+               guild.season_point, guild.level, guild.ggp, guild.battle_sp,
+               guild.join_setting_set, guild.join_setting, guild.join_req_level,
+               world_id, guild.id);
+}
+
+Status SaveGuildAlliance(Connection& connection, const uint8_t world_id,
+                         const GuildAllianceRow& guild) {
+  return connection.statement(StatementId::kUpdateGuildAlliance)
+      .Execute(guild.alliance_id, guild.alliance_seq, world_id, guild.guild_id);
+}
+
 Status DeleteGuild(Connection& connection, const uint8_t world_id,
                    const uint32_t guild_id) {
   return connection.statement(StatementId::kDeleteGuild)
@@ -237,7 +255,8 @@ Result<GuildCreateOutcome> CreateGuild(Connection& connection,
                                        const uint8_t world_id,
                                        const GuildRow& guild,
                                        const GuildMemberRow& master,
-                                       const CharacterRows& creator) {
+                                       const CharacterRows& creator,
+                                       const PendingMoneyRow& refund) {
   GuildCreateOutcome outcome = GuildCreateOutcome::kCreated;
   auto result = connection.Transaction([&] -> Status {
     auto saved = SaveCharacter(connection, creator);
@@ -257,6 +276,11 @@ Result<GuildCreateOutcome> CreateGuild(Connection& connection,
       return std::unexpected(DbError{.code = kErrorGuildRollback,
                                      .message = "guild create rollback"});
     }
+    if (auto status = DeletePendingMoney(connection, refund.character_id,
+                                         refund.request_id);
+        !status) {
+      return status;
+    }
     if (auto status = connection.statement(StatementId::kInsertGuild)
                           .ExecuteTuple(GuildParams(world_id, guild));
         !status) {
@@ -272,6 +296,11 @@ Result<GuildCreateOutcome> CreateGuild(Connection& connection,
   if (!result && result.error().code != kErrorGuildRollback) {
     return std::unexpected(std::move(result.error()));
   }
+  if (outcome != GuildCreateOutcome::kCreated) {
+    if (auto status = InsertPendingMoney(connection, refund); !status) {
+      return std::unexpected(std::move(status.error()));
+    }
+  }
   return outcome;
 }
 
@@ -279,6 +308,14 @@ Status SaveAlliance(Connection& connection, const uint8_t world_id,
                     const AllianceRow& alliance) {
   return connection.statement(StatementId::kUpsertAlliance)
       .ExecuteTuple(AllianceParams(world_id, alliance));
+}
+
+Status SaveAllianceState(Connection& connection, const uint8_t world_id,
+                         const AllianceRow& alliance) {
+  return connection.statement(StatementId::kUpdateAllianceState)
+      .Execute(alliance.name, alliance.grade_name_1, alliance.grade_name_2,
+               alliance.grade_name_3, alliance.grade_name_4,
+               alliance.grade_name_5, alliance.notice, world_id, alliance.id);
 }
 
 Status DeleteAlliance(Connection& connection, const uint8_t world_id,
@@ -290,9 +327,9 @@ Status DeleteAlliance(Connection& connection, const uint8_t world_id,
 // A rerun after a lost COMMIT ack finds its own save, then its alliance
 Result<AlliancePaidOutcome> CreateAlliance(
     Connection& connection, const uint8_t world_id, const AllianceRow& alliance,
-    const std::span<const GuildRow> guilds,
-    const std::span<const GuildMemberRow> members,
-    const CharacterRows& creator) {
+    const std::span<const GuildAllianceRow> guilds,
+    const std::span<const GuildMemberAllianceRow> members,
+    const CharacterRows& creator, const PendingMoneyRow& refund) {
   AlliancePaidOutcome outcome = AlliancePaidOutcome::kSaved;
   auto result = connection.Transaction([&] -> Status {
     auto saved = SaveCharacter(connection, creator);
@@ -309,6 +346,11 @@ Result<AlliancePaidOutcome> CreateAlliance(
       return std::unexpected(DbError{.code = kErrorGuildRollback,
                                      .message = "alliance create rollback"});
     }
+    if (auto status = DeletePendingMoney(connection, refund.character_id,
+                                         refund.request_id);
+        !status) {
+      return status;
+    }
     if (auto status = connection.statement(StatementId::kInsertAlliance)
                           .ExecuteTuple(AllianceParams(world_id, alliance));
         !status) {
@@ -319,13 +361,33 @@ Result<AlliancePaidOutcome> CreateAlliance(
       }
       return status;
     }
-    for (const GuildRow& guild : guilds) {
-      if (auto status = SaveGuild(connection, world_id, guild); !status) {
+    Statement& update_guild =
+        connection.statement(StatementId::kUpdateGuildAlliance);
+    for (const GuildAllianceRow& guild : guilds) {
+      if (auto status = update_guild.Execute(
+              guild.alliance_id, guild.alliance_seq, world_id, guild.guild_id);
+          !status) {
         return status;
       }
+      if (update_guild.affected_rows() == 0) {
+        auto state = FindGuildPaidState(connection, world_id, guild.guild_id);
+        if (!state) {
+          return std::unexpected(std::move(state.error()));
+        }
+        if (!state->has_value()) {
+          outcome = AlliancePaidOutcome::kMissingGuild;
+          return std::unexpected(DbError{.code = kErrorGuildRollback,
+                                         .message = "alliance guild missing"});
+        }
+      }
     }
-    for (const GuildMemberRow& member : members) {
-      if (auto status = InsertMember(connection, world_id, member); !status) {
+    Statement& update_member =
+        connection.statement(StatementId::kUpdateGuildMemberAllianceGrade);
+    for (const GuildMemberAllianceRow& member : members) {
+      if (auto status =
+              update_member.Execute(member.alliance_grade, member.character_id,
+                                    world_id, member.guild_id);
+          !status) {
         return status;
       }
     }
@@ -334,14 +396,19 @@ Result<AlliancePaidOutcome> CreateAlliance(
   if (!result && result.error().code != kErrorGuildRollback) {
     return std::unexpected(std::move(result.error()));
   }
+  if (outcome != AlliancePaidOutcome::kSaved) {
+    if (auto status = InsertPendingMoney(connection, refund); !status) {
+      return std::unexpected(std::move(status.error()));
+    }
+  }
   return outcome;
 }
 
 // A rerun after a lost COMMIT ack finds its own save and the raised capacity
-Result<AlliancePaidOutcome> SaveAllianceCapacity(Connection& connection,
-                                                 const uint8_t world_id,
-                                                 const AllianceRow& alliance,
-                                                 const CharacterRows& payer) {
+Result<AlliancePaidOutcome> SaveAllianceCapacity(
+    Connection& connection, const uint8_t world_id, const uint32_t alliance_id,
+    const uint32_t max_member_num, const CharacterRows& payer,
+    const PendingMoneyRow& refund) {
   AlliancePaidOutcome outcome = AlliancePaidOutcome::kSaved;
   auto result = connection.Transaction([&] -> Status {
     auto saved = SaveCharacter(connection, payer);
@@ -349,31 +416,57 @@ Result<AlliancePaidOutcome> SaveAllianceCapacity(Connection& connection,
       return std::unexpected(std::move(saved.error()));
     }
     if (!*saved) {
-      auto stored = FindAllianceMaxMemberNum(connection, world_id, alliance.id);
+      auto stored = FindAllianceMaxMemberNum(connection, world_id, alliance_id);
       if (!stored) {
         return std::unexpected(std::move(stored.error()));
       }
-      const std::optional<uint32_t>& max_member_num = *stored;
-      outcome = max_member_num.has_value() &&
-                        *max_member_num >= alliance.max_member_num
+      outcome = stored->has_value() && **stored >= max_member_num
                     ? AlliancePaidOutcome::kSaved
                     : AlliancePaidOutcome::kStaleCharacter;
       return std::unexpected(DbError{.code = kErrorGuildRollback,
                                      .message = "alliance capacity rollback"});
     }
-    return SaveAlliance(connection, world_id, alliance);
+    if (auto status = DeletePendingMoney(connection, refund.character_id,
+                                         refund.request_id);
+        !status) {
+      return status;
+    }
+    Statement& update =
+        connection.statement(StatementId::kUpdateAllianceMaxMemberNum);
+    if (auto status =
+            update.Execute(max_member_num, world_id, alliance_id, max_member_num);
+        !status) {
+      return status;
+    }
+    if (update.affected_rows() == 0) {
+      auto stored = FindAllianceMaxMemberNum(connection, world_id, alliance_id);
+      if (!stored) {
+        return std::unexpected(std::move(stored.error()));
+      }
+      if (!stored->has_value()) {
+        outcome = AlliancePaidOutcome::kMissingAlliance;
+        return std::unexpected(DbError{.code = kErrorGuildRollback,
+                                       .message = "alliance missing"});
+      }
+    }
+    return {};
   });
   if (!result && result.error().code != kErrorGuildRollback) {
     return std::unexpected(std::move(result.error()));
+  }
+  if (outcome != AlliancePaidOutcome::kSaved) {
+    if (auto status = InsertPendingMoney(connection, refund); !status) {
+      return std::unexpected(std::move(status.error()));
+    }
   }
   return outcome;
 }
 
 Result<AlliancePaidOutcome> SaveGuildPaid(Connection& connection,
                                           const uint8_t world_id,
-                                          const GuildRow& guild,
-                                          const GuildPaidChange change,
-                                          const CharacterRows& payer) {
+                                          const GuildPaidRow& paid,
+                                          const CharacterRows& payer,
+                                          const PendingMoneyRow& refund) {
   AlliancePaidOutcome outcome = AlliancePaidOutcome::kSaved;
   auto result = connection.Transaction([&] -> Status {
     auto saved = SaveCharacter(connection, payer);
@@ -381,21 +474,67 @@ Result<AlliancePaidOutcome> SaveGuildPaid(Connection& connection,
       return std::unexpected(std::move(saved.error()));
     }
     if (!*saved) {
-      auto stored = FindGuildPaidState(connection, world_id, guild.id);
+      auto stored = FindGuildPaidState(connection, world_id, paid.guild_id);
       if (!stored) {
         return std::unexpected(std::move(stored.error()));
       }
       const std::optional<GuildPaidState>& state = *stored;
-      outcome = state.has_value() && IsPaidChangeStored(*state, guild, change)
+      outcome = state.has_value() && IsPaidChangeStored(*state, paid)
                     ? AlliancePaidOutcome::kSaved
                     : AlliancePaidOutcome::kStaleCharacter;
       return std::unexpected(DbError{.code = kErrorGuildRollback,
                                      .message = "guild paid rollback"});
     }
-    return SaveGuild(connection, world_id, guild);
+    if (auto status = DeletePendingMoney(connection, refund.character_id,
+                                         refund.request_id);
+        !status) {
+      return status;
+    }
+    uint64_t affected = 0;
+    switch (paid.change) {
+      case GuildPaidChange::kMaxMemberNum: {
+        Statement& update =
+            connection.statement(StatementId::kUpdateGuildMaxMemberNum);
+        if (auto status = update.Execute(paid.max_member_num, world_id,
+                                         paid.guild_id, paid.max_member_num);
+            !status) {
+          return status;
+        }
+        affected = update.affected_rows();
+        break;
+      }
+      case GuildPaidChange::kMark: {
+        Statement& update = connection.statement(StatementId::kUpdateGuildMark);
+        if (auto status =
+                update.Execute(paid.mark_bg, paid.mark_bg_color, paid.mark,
+                               paid.mark_color, world_id, paid.guild_id);
+            !status) {
+          return status;
+        }
+        affected = update.affected_rows();
+        break;
+      }
+    }
+    if (affected == 0) {
+      auto stored = FindGuildPaidState(connection, world_id, paid.guild_id);
+      if (!stored) {
+        return std::unexpected(std::move(stored.error()));
+      }
+      if (!stored->has_value()) {
+        outcome = AlliancePaidOutcome::kMissingGuild;
+        return std::unexpected(
+            DbError{.code = kErrorGuildRollback, .message = "guild missing"});
+      }
+    }
+    return {};
   });
   if (!result && result.error().code != kErrorGuildRollback) {
     return std::unexpected(std::move(result.error()));
+  }
+  if (outcome != AlliancePaidOutcome::kSaved) {
+    if (auto status = InsertPendingMoney(connection, refund); !status) {
+      return std::unexpected(std::move(status.error()));
+    }
   }
   return outcome;
 }

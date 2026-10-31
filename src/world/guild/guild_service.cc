@@ -632,7 +632,7 @@ void GuildService::Refund(const uint32_t character_id,
         return db::InsertPendingMoney(connection, row);
       },
       [this, character_id, request_id, money,
-       packet = std::move(packet)](const db::Status status) {
+       packet = std::move(packet)](const db::Status status) mutable {
         if (!status) {
           util::LogError(
               "[Guild] {} mesos owed to character {} (request {}) were not "
@@ -641,43 +641,56 @@ void GuildService::Refund(const uint32_t character_id,
           Send(character_id, packet);
           return;
         }
-        Deliver(GuildDelivery{.character_id = character_id,
-                              .packet = packet,
-                              .membership = std::nullopt,
-                              .remote_view_changed = false,
-                              .action = GuildDeliveryAction::kRefundMoney,
-                              .skill_id = 0,
-                              .skill_level = 0,
-                              .money = money,
-                              .refund_request_id = request_id,
-                              .move_to_character_id = 0});
+        DeliverRefund(character_id, request_id, money, std::move(packet));
       });
 }
 
+void GuildService::DeliverRefund(const uint32_t character_id,
+                                 const uint64_t request_id, const int32_t money,
+                                 std::shared_ptr<const net::OutPacket> packet) {
+  Deliver(GuildDelivery{.character_id = character_id,
+                        .packet = std::move(packet),
+                        .membership = std::nullopt,
+                        .remote_view_changed = false,
+                        .action = GuildDeliveryAction::kRefundMoney,
+                        .skill_id = 0,
+                        .skill_level = 0,
+                        .money = money,
+                        .refund_request_id = request_id,
+                        .move_to_character_id = 0});
+}
+
 void GuildService::SavePaidGuild(
-    const uint32_t character_id, const Guild& guild, const db::GuildRow& row,
-    const db::GuildPaidChange change,
+    const uint32_t character_id, const db::GuildPaidRow& paid,
     std::shared_ptr<user::CharacterSnapshot> snapshot,
     const db::PendingMoneySource source, const int32_t money,
     std::shared_ptr<const net::OutPacket> failed,
     std::function<void(Guild*)> finish) {
   const uint64_t request_id = snapshot->save_seq;
+  const db::PendingMoneyRow refund{.character_id = character_id,
+                                   .request_id = request_id,
+                                   .source = source,
+                                   .money = money,
+                                   .created_at = util::NowUnixMillis()};
   database_.Run(
       character_id, context_.get_executor(),
-      [world_id = world_id_, row, change,
-       snapshot = std::move(snapshot)](db::Connection& connection) {
-        return db::SaveGuildPaid(connection, world_id, row, change,
-                                 user::ToRows(*snapshot));
+      [world_id = world_id_, paid, snapshot = std::move(snapshot),
+       refund](db::Connection& connection) {
+        return db::SaveGuildPaid(connection, world_id, paid,
+                                 user::ToRows(*snapshot), refund);
       },
-      [this, character_id, guild_id = guild.id, request_id, source, money,
+      [this, character_id, guild_id = paid.guild_id, request_id, source, money,
        failed = std::move(failed), finish = std::move(finish)](
           const db::Result<db::AlliancePaidOutcome> outcome) {
-        if (!outcome || *outcome != db::AlliancePaidOutcome::kSaved) {
-          if (!outcome) {
-            util::LogError("[Guild] Paid change of guild {} failed: {}",
-                           guild_id, outcome.error().message);
-          }
+        if (!outcome) {
+          util::LogError("[Guild] Paid change of guild {} failed: {}", guild_id,
+                         outcome.error().message);
           Refund(character_id, request_id, source, money, failed);
+          finish(nullptr);
+          return;
+        }
+        if (*outcome != db::AlliancePaidOutcome::kSaved) {
+          DeliverRefund(character_id, request_id, money, failed);
           finish(nullptr);
           return;
         }
@@ -686,13 +699,11 @@ void GuildService::SavePaidGuild(
           util::LogWarn(
               "[Guild] Guild {} was disbanded while character {} paid for it.",
               guild_id, character_id);
-          PersistGuildRemoved(guild_id);
           Refund(character_id, request_id, source, money, failed);
           finish(nullptr);
           return;
         }
         finish(stored);
-        PersistGuild(*stored);
       });
 }
 
@@ -733,7 +744,7 @@ void GuildService::AddCommitment(Guild& guild, GuildMemberState& member,
 void GuildService::PersistGuild(const Guild& guild) {
   database_.Run(world_id_, [world_id = world_id_, row = MakeGuildRow(guild)](
                                db::Connection& connection) {
-    return db::SaveGuild(connection, world_id, row);
+    return db::SaveGuildState(connection, world_id, row);
   });
 }
 
@@ -1019,39 +1030,50 @@ void GuildService::CreateGuild(
     guild->max_member_num = constants::kGuildInitialMaxMembers;
     guild->level = constants::kGuildInitialLevel;
     guild->AddMember(MakeMemberState(*character, GuildGrade::kMaster));
+    const db::PendingMoneyRow refund{
+        .character_id = character_id,
+        .request_id = request_id,
+        .source = db::PendingMoneySource::kGuildCreate,
+        .money = constants::kGuildCreateMoney,
+        .created_at = util::NowUnixMillis()};
     database_.Run(
         character_id, context_.get_executor(),
         [world_id = world_id_, row = MakeGuildRow(*guild),
          master = MakeGuildMemberRow(guild->id, guild->members.front()),
-         snapshot](db::Connection& connection) {
+         snapshot, refund](db::Connection& connection) {
           return db::CreateGuild(connection, world_id, row, master,
-                                 user::ToRows(*snapshot));
+                                 user::ToRows(*snapshot), refund);
         },
         [this, character_id, request_id,
          guild](const db::Result<db::GuildCreateOutcome> outcome) {
           std::erase_if(creates_, [character_id](const PendingCreate& create) {
             return create.character_id == character_id;
           });
-          const auto refund = [this, character_id,
-                               request_id](const GuildResultType type) {
+          if (!outcome) {
+            util::LogError("[Guild] Guild {} of {} was not created: {}",
+                           guild->name, character_id, outcome.error().message);
             Refund(character_id, request_id,
                    db::PendingMoneySource::kGuildCreate,
                    constants::kGuildCreateMoney,
                    std::make_shared<const net::OutPacket>(
-                       packets::GuildResultMessage(type)));
-          };
-          if (!outcome) {
-            util::LogError("[Guild] Guild {} of {} was not created: {}",
-                           guild->name, character_id, outcome.error().message);
-            refund(GuildResultType::kCreateNewGuildUnknown);
+                       packets::GuildResultMessage(
+                           GuildResultType::kCreateNewGuildUnknown)));
             return;
           }
           if (*outcome == db::GuildCreateOutcome::kNameUsed) {
-            refund(GuildResultType::kCreateNewGuildNameAlreadyExist);
+            DeliverRefund(
+                character_id, request_id, constants::kGuildCreateMoney,
+                std::make_shared<const net::OutPacket>(
+                    packets::GuildResultMessage(
+                        GuildResultType::kCreateNewGuildNameAlreadyExist)));
             return;
           }
           if (*outcome == db::GuildCreateOutcome::kStaleCharacter) {
-            refund(GuildResultType::kCreateNewGuildUnknown);
+            DeliverRefund(character_id, request_id,
+                          constants::kGuildCreateMoney,
+                          std::make_shared<const net::OutPacket>(
+                              packets::GuildResultMessage(
+                                  GuildResultType::kCreateNewGuildUnknown)));
             return;
           }
           const Guild& created =
@@ -1317,26 +1339,28 @@ void GuildService::SetMark(const uint32_t character_id, const uint16_t mark_bg,
              std::move(failed));
       return;
     }
-    db::GuildRow row = MakeGuildRow(*guild);
-    row.mark_bg = mark_bg;
-    row.mark_bg_color = mark_bg_color;
-    row.mark = mark;
-    row.mark_color = mark_color;
+    const db::GuildPaidRow paid{.guild_id = guild->id,
+                                .change = db::GuildPaidChange::kMark,
+                                .max_member_num = 0,
+                                .mark_bg = mark_bg,
+                                .mark_bg_color = mark_bg_color,
+                                .mark = mark,
+                                .mark_color = mark_color};
     SavePaidGuild(
-        character_id, *guild, row, db::GuildPaidChange::kMark,
-        std::move(snapshot), db::PendingMoneySource::kGuildMark,
-        constants::kGuildMarkMoney, std::move(failed),
-        [this, mark_bg, mark_bg_color, mark, mark_color](Guild* paid) {
-          if (paid == nullptr) {
+        character_id, paid, std::move(snapshot),
+        db::PendingMoneySource::kGuildMark, constants::kGuildMarkMoney,
+        std::move(failed),
+        [this, mark_bg, mark_bg_color, mark, mark_color](Guild* stored) {
+          if (stored == nullptr) {
             return;
           }
-          paid->mark_bg = mark_bg;
-          paid->mark_bg_color = mark_bg_color;
-          paid->mark = mark;
-          paid->mark_color = mark_color;
-          Broadcast(*paid, packets::SetMarkDone(*paid));
-          SyncMemberships(*paid, true);
-          alliances_.OnGuildChanged(*paid);
+          stored->mark_bg = mark_bg;
+          stored->mark_bg_color = mark_bg_color;
+          stored->mark = mark;
+          stored->mark_color = mark_color;
+          Broadcast(*stored, packets::SetMarkDone(*stored));
+          SyncMemberships(*stored, true);
+          alliances_.OnGuildChanged(*stored);
         });
   });
 }
@@ -1900,26 +1924,30 @@ void GuildService::IncreaseMaxMembers(
              constants::kGuildIncreaseMaxMembersMoney, std::move(failed));
       return;
     }
-    db::GuildRow row = MakeGuildRow(*guild);
-    row.max_member_num += constants::kGuildMaxMembersStep;
+    const uint32_t max_member_num =
+        guild->max_member_num + constants::kGuildMaxMembersStep;
+    const db::GuildPaidRow paid{.guild_id = guild->id,
+                                .change = db::GuildPaidChange::kMaxMemberNum,
+                                .max_member_num = max_member_num};
     guild->max_member_raise_pending = true;
-    SavePaidGuild(character_id, *guild, row, db::GuildPaidChange::kMaxMemberNum,
-                  std::move(snapshot), db::PendingMoneySource::kGuildMaxMembers,
-                  constants::kGuildIncreaseMaxMembersMoney, std::move(failed),
-                  [this, guild_id = guild->id,
-                   max_member_num = row.max_member_num](Guild* paid) {
-                    if (Guild* raised = FindGuild(guild_id)) {
-                      raised->max_member_raise_pending = false;
-                    }
-                    if (paid == nullptr) {
-                      return;
-                    }
-                    paid->max_member_num = max_member_num;
-                    util::LogInfo("[Guild] Guild {} now holds {} members.",
-                                  paid->id, paid->max_member_num);
-                    Broadcast(*paid, packets::IncMaxMemberNumDone(*paid));
-                    SyncMemberships(*paid, false);
-                  });
+    SavePaidGuild(
+        character_id, paid, std::move(snapshot),
+        db::PendingMoneySource::kGuildMaxMembers,
+        constants::kGuildIncreaseMaxMembersMoney, std::move(failed),
+        [this, guild_id = guild->id, max_member_num](Guild* stored) {
+          if (Guild* raised = FindGuild(guild_id)) {
+            raised->max_member_raise_pending = false;
+          }
+          if (stored == nullptr) {
+            return;
+          }
+          stored->max_member_num =
+              std::max(stored->max_member_num, max_member_num);
+          util::LogInfo("[Guild] Guild {} now holds {} members.", stored->id,
+                        stored->max_member_num);
+          Broadcast(*stored, packets::IncMaxMemberNumDone(*stored));
+          SyncMemberships(*stored, false);
+        });
   });
 }
 

@@ -94,27 +94,58 @@ size_t FieldManager::field_count() const {
   return count;
 }
 
-void FieldManager::Start() { ScheduleTick(); }
+void FieldManager::Start() {
+  stopped_ = false;
+  sub_tick_ = 0;
+  last_full_tick_ = FieldClock::now();
+  ScheduleTick();
+}
 
 void FieldManager::Stop() {
+  FlushBroadcasts();
   stopped_ = true;
   tick_timer_.cancel();
 }
 
 void FieldManager::ScheduleTick() {
-  tick_timer_.expires_after(kFieldTickInterval);
+  tick_timer_.expires_after(kFieldBroadcastFlushInterval);
   tick_timer_.async_wait([this](const std::error_code error) {
     if (error == asio::error::operation_aborted || stopped_) {
       return;
     }
     try {
-      Update(FieldClock::now());
+      const FieldClock::time_point now = FieldClock::now();
+      ++sub_tick_;
+      if (sub_tick_ >= kSubTicksPerFieldTick ||
+          now - last_full_tick_ >= kFieldTickInterval) {
+        sub_tick_ = 0;
+        last_full_tick_ = now;
+        Update(now);
+      } else {
+        FlushBroadcasts();
+      }
     } catch (const std::exception& exception) {
       util::LogError("[Field] Channel {} tick threw: {}", channel_.channel_id,
                      exception.what());
+      FlushBroadcasts();
     }
     ScheduleTick();
   });
+}
+
+void FieldManager::FlushBroadcasts() {
+  for (const std::unique_ptr<Field>& field : fields_) {
+    if (field->user_pool().has_pending_broadcasts()) {
+      field->user_pool().FlushBroadcasts();
+    }
+  }
+  for (const std::unique_ptr<FieldInstance>& instance : instances_) {
+    for (const std::unique_ptr<Field>& field : instance->fields()) {
+      if (field->user_pool().has_pending_broadcasts()) {
+        field->user_pool().FlushBroadcasts();
+      }
+    }
+  }
 }
 
 Field* FieldManager::Find(const FieldKey key) const {
@@ -203,7 +234,7 @@ void FieldManager::TransferUser(user::User& user, const TransferTarget& target,
   resolved.field_id = destination->field_id();
   resolved.instance = destination->key().instance;
   destination->AddUser(user, resolved, now);
-  if (on_user_transferred_) {
+  if (user.field() != nullptr && on_user_transferred_) {
     on_user_transferred_(user);
   }
 }
@@ -211,8 +242,9 @@ void FieldManager::TransferUser(user::User& user, const TransferTarget& target,
 void FieldManager::RunPendingWarps(const FieldClock::time_point now) {
   std::array<PendingFieldWarp, constants::kMaxPendingFieldWarps> warps{};
   // By index: a warp may create its field, so a field is at worst seen twice
-  for (size_t index = 0; index < fields_.size(); ++index) {
-    Field& field = *fields_[index];
+  size_t index = 0;
+  while (index < fields_.size()) {
+    Field& field = *fields_[index++];
     const size_t count = field.TakePendingWarps(warps);
     for (const PendingFieldWarp& warp : std::span(warps).first(count)) {
       user::User* user = field.user_pool().Find(warp.character_id);
@@ -232,6 +264,7 @@ void FieldManager::Update(const FieldClock::time_point now) {
   }
   RunPendingWarps(now);
   UpdateInstances(now);
+  FlushBroadcasts();
   std::erase_if(fields_, [now](const std::unique_ptr<Field>& field) {
     return field->empty() && field->empty_since() + kFieldExpireTime < now;
   });

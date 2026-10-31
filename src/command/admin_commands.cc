@@ -554,6 +554,30 @@ std::optional<db::CashCurrency> ParseCashCurrency(const std::string_view text) {
 // cash_charges.source of a charge this command writes
 constexpr std::string_view kCommandChargeSource = "command";
 
+struct NxLookupOutcome {
+  uint32_t account_id = 0;
+  std::optional<db::CashBalance> balance;
+};
+
+void SendNxChargeReply(const std::weak_ptr<user::User>& weak,
+                       const std::string_view name,
+                       const db::Result<db::CashBalance>& result) {
+  const std::shared_ptr<user::User> user = weak.lock();
+  if (user == nullptr || user->state() == user::UserState::kDetached) {
+    return;
+  }
+  const std::string text =
+      result ? std::format(
+                   "Cash of {} is now NX Credit {}, Maple Points "
+                   "{}, reward points {}, NX Prepaid {}.",
+                   name.empty() ? "your account" : name, result->nx_credit,
+                   result->maple_point, result->reward_point,
+                   result->nx_prepaid)
+             : std::format("Charge failed: {}.", result.error().message);
+  user->socket().SendPacket(net::packets::user::UserChatMsg(
+      net::packets::user::ChatLogType::kSystem, text));
+}
+
 }  // namespace
 
 LONEMS_COMMAND("nx", kAdmin, "<credit|prepaid|maple|reward> <amount> [name]",
@@ -581,11 +605,13 @@ LONEMS_COMMAND("nx", kAdmin, "<credit|prepaid|maple|reward> <amount> [name]",
                 context.user().character_id(), *amount,
                 static_cast<int>(*currency),
                 name.empty() ? "its own account" : name);
-  context.server().database().Run(
+  db::Database& database = context.server().database();
+  const size_t connection_count = database.connection_count();
+  database.Run(
       own_account, context.server().game_context().get_executor(),
-      [name, own_account, currency = *currency, amount = *amount,
-       request_id = *request_id](
-          db::Connection& connection) -> db::Result<db::CashBalance> {
+      [name, own_account, connection_count, currency = *currency,
+       amount = *amount, request_id = *request_id](
+          db::Connection& connection) -> db::Result<NxLookupOutcome> {
         uint32_t account_id = own_account;
         if (!name.empty()) {
           auto found = db::FindCharacterAccountByName(connection, name);
@@ -596,33 +622,53 @@ LONEMS_COMMAND("nx", kAdmin, "<credit|prepaid|maple|reward> <amount> [name]",
             return std::unexpected(
                 db::DbError{.code = 0, .message = "no such character"});
           }
-          const db::CharacterAccount& character = **found;
-          account_id = character.account_id;
+          const db::CharacterAccount& target = **found;
+          account_id = target.account_id;
+          if (account_id % connection_count != own_account % connection_count) {
+            return NxLookupOutcome{.account_id = account_id,
+                                   .balance = std::nullopt};
+          }
         }
-        return db::ChargeCash(connection,
-                              {.account_id = account_id,
-                               .currency = currency,
-                               .amount = amount,
-                               .source = kCommandChargeSource,
-                               .request_id = request_id},
-                              util::NowUnixMillis());
+        auto charged = db::ChargeCash(connection,
+                                      {.account_id = account_id,
+                                       .currency = currency,
+                                       .amount = amount,
+                                       .source = kCommandChargeSource,
+                                       .request_id = request_id},
+                                      util::NowUnixMillis());
+        if (!charged) {
+          return std::unexpected(std::move(charged.error()));
+        }
+        return NxLookupOutcome{.account_id = account_id, .balance = *charged};
       },
-      [weak = context.user().weak_from_this(),
-       name](const db::Result<db::CashBalance>& result) {
-        const std::shared_ptr<user::User> user = weak.lock();
-        if (user == nullptr || user->state() == user::UserState::kDetached) {
+      [&server = context.server(), weak = context.user().weak_from_this(), name,
+       currency = *currency, amount = *amount,
+       request_id = *request_id](db::Result<NxLookupOutcome> outcome) {
+        if (!outcome) {
+          SendNxChargeReply(weak, name,
+                            std::unexpected(std::move(outcome.error())));
           return;
         }
-        const std::string text =
-            result ? std::format(
-                         "Cash of {} is now NX Credit {}, Maple Points "
-                         "{}, reward points {}, NX Prepaid {}.",
-                         name.empty() ? "your account" : name,
-                         result->nx_credit, result->maple_point,
-                         result->reward_point, result->nx_prepaid)
-                   : std::format("Charge failed: {}.", result.error().message);
-        user->socket().SendPacket(net::packets::user::UserChatMsg(
-            net::packets::user::ChatLogType::kSystem, text));
+        if (outcome->balance) {
+          SendNxChargeReply(weak, name, *outcome->balance);
+          return;
+        }
+        const uint32_t target_account = outcome->account_id;
+        server.database().Run(
+            target_account, server.game_context().get_executor(),
+            [target_account, currency, amount,
+             request_id](db::Connection& connection) {
+              return db::ChargeCash(connection,
+                                    {.account_id = target_account,
+                                     .currency = currency,
+                                     .amount = amount,
+                                     .source = kCommandChargeSource,
+                                     .request_id = request_id},
+                                    util::NowUnixMillis());
+            },
+            [weak, name](const db::Result<db::CashBalance>& result) {
+              SendNxChargeReply(weak, name, result);
+            });
       });
 }
 

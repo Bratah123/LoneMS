@@ -1,6 +1,7 @@
 #ifndef LONEMS_GAME_CONSTANTS_COMBAT_CONSTANTS_H_
 #define LONEMS_GAME_CONSTANTS_COMBAT_CONSTANTS_H_
 
+#include <algorithm>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -64,6 +65,32 @@ inline constexpr int64_t kDeathExpLossPercent = 10;
 // Remote packets relayed for one user at once, then at the rate below
 inline constexpr int32_t kRemoteRelayBurst = 10;
 inline constexpr int32_t kRemoteRelaysPerSecond = 20;
+// Field population past which non-essential cosmetic relays scale down as 1/N
+inline constexpr size_t kRemoteRelayDensityPivot = 25;
+inline constexpr int32_t kMinRemoteRelayBurst = 2;
+inline constexpr int32_t kMinRemoteRelaysPerSecond = 2;
+
+[[nodiscard]] constexpr int32_t EffectiveRemoteRelaysPerSecond(
+    const size_t field_users) noexcept {
+  if (field_users <= kRemoteRelayDensityPivot) {
+    return kRemoteRelaysPerSecond;
+  }
+  const size_t scaled = static_cast<size_t>(kRemoteRelaysPerSecond) *
+                        kRemoteRelayDensityPivot / field_users;
+  return std::clamp<int32_t>(static_cast<int32_t>(scaled),
+                             kMinRemoteRelaysPerSecond, kRemoteRelaysPerSecond);
+}
+
+[[nodiscard]] constexpr int32_t EffectiveRemoteRelayBurst(
+    const size_t field_users) noexcept {
+  if (field_users <= kRemoteRelayDensityPivot) {
+    return kRemoteRelayBurst;
+  }
+  const size_t scaled = static_cast<size_t>(kRemoteRelayBurst) *
+                        kRemoteRelayDensityPivot / field_users;
+  return std::clamp<int32_t>(static_cast<int32_t>(scaled), kMinRemoteRelayBurst,
+                             kRemoteRelayBurst);
+}
 
 // How far a damage resync search looks behind and ahead, in 11-draw blocks
 inline constexpr size_t kDamageReplayBehindBlocks = 32;

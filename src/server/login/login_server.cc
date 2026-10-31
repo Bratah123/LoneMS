@@ -1,11 +1,16 @@
 #include "server/login/login_server.h"
 
 #include <asio/error_code.hpp>
+#include <asio/post.hpp>
+#include <cstddef>
 #include <cstdint>
+#include <exception>
+#include <future>
 #include <memory>
 #include <optional>
 #include <span>
 #include <variant>
+#include <vector>
 
 #include "account/account.h"
 #include "db/database.h"
@@ -30,7 +35,8 @@ LoginServer::LoginServer(net::IoContextPool& network_pool,
                          AccountSessions& sessions,
                          MigrationRegistry& migrations,
                          world::party::PartyServices& parties)
-    : game_context_(game_pool.Next()),
+    : game_pool_(game_pool),
+      game_context_(game_pool.Next()),
       database_(database),
       password_hasher_(password_hasher),
       worlds_(worlds),
@@ -55,10 +61,46 @@ void LoginServer::Start() {
 
 void LoginServer::StopNetwork() { tcp_server_.Stop(); }
 
+size_t LoginServer::Shutdown() {
+  const auto shutdown_now = [this] -> size_t {
+    stopped_ = true;
+    sweep_timer_.cancel();
+    std::vector<std::shared_ptr<net::ClientSocket>> sockets;
+    sockets.reserve(clients_.size());
+    clients_.ForEach([&sockets](const LoginClient& client) {
+      sockets.push_back(client.socket().shared_from_this());
+    });
+    for (const std::shared_ptr<net::ClientSocket>& socket : sockets) {
+      try {
+        OnClose(*socket);
+      } catch (const std::exception& error) {
+        util::LogError("[{}] Closing {} at shutdown threw: {}",
+                       tcp_server_.name(), socket->address(), error.what());
+      } catch (...) {
+        util::LogError("[{}] Closing {} at shutdown threw.",
+                       tcp_server_.name(), socket->address());
+      }
+      socket->Close();
+    }
+    return sockets.size();
+  };
+  if (game_context_.get_executor().running_in_this_thread() ||
+      !game_pool_.started() || game_context_.stopped()) {
+    return shutdown_now();
+  }
+  std::promise<size_t> done;
+  asio::post(game_context_,
+             [&shutdown_now, &done] { done.set_value(shutdown_now()); });
+  return done.get_future().get();
+}
+
 void LoginServer::ScheduleSweep() {
+  if (stopped_) {
+    return;
+  }
   sweep_timer_.expires_after(kMigrationSweepInterval);
   sweep_timer_.async_wait([this](const asio::error_code& error) {
-    if (error) {
+    if (error || stopped_) {
       return;
     }
     migrations_.Sweep(MigrationClock::now());
@@ -86,12 +128,19 @@ void LoginServer::ReleaseAccount(LoginClient& client) {
 }
 
 void LoginServer::OnConnect(net::ClientSocket& socket) {
+  if (stopped_) {
+    socket.Close();
+    return;
+  }
   clients_.Attach(socket,
                   std::make_shared<LoginClient>(socket.shared_from_this()));
   util::LogInfo("[{}] {} connected.", tcp_server_.name(), socket.address());
 }
 
 void LoginServer::OnPacket(net::ClientSocket& socket, net::InPacket& packet) {
+  if (stopped_) {
+    return;
+  }
   net::DispatchPacket(*this, tcp_server_.name(), socket, packet);
 }
 

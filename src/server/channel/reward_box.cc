@@ -2,6 +2,7 @@
 
 #include <asio/any_io_executor.hpp>
 #include <asio/post.hpp>
+#include <chrono>
 #include <cstdint>
 #include <expected>
 #include <functional>
@@ -78,14 +79,23 @@ bool CanReceive(const user::User& user) {
 
 // A claim saves at once, so a crash never keeps the grant without the delete
 void SaveNow(ChannelServer& server, user::User& user) {
-  const uint64_t save_seq = user.mutable_character_data().TakeSaveSeq();
+  const uint64_t edit_seq = user.edit_seq();
+  user.set_in_flight_save_edit_seq(edit_seq);
   user::SaveCharacter(
-      server.database(),
-      user::CharacterSnapshot{
-          .character = std::make_unique<game::character::CharacterData>(
-              user.character_data()),
-          .key_mapped = user.key_mapped(),
-          .save_seq = save_seq});
+      server.database(), server.game_context().get_executor(),
+      user.SnapshotCharacterData(std::chrono::steady_clock::now()),
+      [weak = user.weak_from_this(), edit_seq](const bool committed) {
+        const std::shared_ptr<user::User> locked = weak.lock();
+        if (locked == nullptr) {
+          return;
+        }
+        if (locked->in_flight_save_edit_seq() == edit_seq) {
+          locked->set_in_flight_save_edit_seq(0);
+        }
+        if (committed) {
+          locked->MarkSaved(edit_seq);
+        }
+      });
 }
 
 void Restore(ChannelServer& server, const db::RewardBoxRow& row) {

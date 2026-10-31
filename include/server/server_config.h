@@ -40,6 +40,10 @@ inline constexpr std::chrono::seconds kAliveInterval{30};
 inline constexpr std::chrono::seconds kIdleTimeout{90};
 // How often the log file gets a line of send counters
 inline constexpr std::chrono::seconds kSendStatsLogInterval{10};
+inline constexpr std::chrono::minutes kAutoSaveInterval{3};
+inline constexpr std::chrono::seconds kAutoSaveSweepInterval{5};
+inline constexpr size_t kMinAutoSavesPerSweep = 32;
+inline constexpr size_t kAutoSaveMaxDbQueue = 256;
 inline constexpr bool kAutoRegister = true;
 inline constexpr bool kEnablePin = false;
 inline constexpr bool kEnablePic = true;
@@ -97,6 +101,35 @@ constexpr size_t GameThreadCount(size_t hardware_threads) {
   const size_t network_threads = NetworkThreadCount(hardware_threads);
   return hardware_threads > network_threads ? hardware_threads - network_threads
                                             : 1;
+}
+
+constexpr size_t AutoSaveSweepLimit(const size_t active_users,
+                                    const size_t candidate_count,
+                                    const size_t db_queued) noexcept {
+  if (candidate_count == 0 || db_queued >= kAutoSaveMaxDbQueue) {
+    return 0;
+  }
+  constexpr auto kSweepsPerInterval = static_cast<size_t>(
+      std::chrono::duration_cast<std::chrono::milliseconds>(kAutoSaveInterval)
+          .count() /
+      std::chrono::duration_cast<std::chrono::milliseconds>(
+          kAutoSaveSweepInterval)
+          .count());
+  static_assert(kSweepsPerInterval > 0);
+  const size_t population = std::max(active_users, candidate_count);
+  const size_t scaled =
+      (population + kSweepsPerInterval - 1) / kSweepsPerInterval;
+  const size_t target = std::max(kMinAutoSavesPerSweep, scaled);
+  const size_t db_budget = kAutoSaveMaxDbQueue - db_queued;
+  return std::min({candidate_count, target, db_budget});
+}
+
+constexpr std::chrono::milliseconds AutoSaveInitialDelay(
+    const uint8_t channel_id, const size_t channel_count) noexcept {
+  const size_t channels = std::max<size_t>(1, channel_count);
+  const auto sweep = std::chrono::duration_cast<std::chrono::milliseconds>(
+      kAutoSaveSweepInterval);
+  return sweep * (channel_id % channels) / channels;
 }
 
 }  // namespace lonems::server

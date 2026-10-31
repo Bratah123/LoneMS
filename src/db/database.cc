@@ -2,6 +2,7 @@
 
 #include <mysql.h>
 
+#include <algorithm>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -20,8 +21,10 @@ namespace lonems::db {
 
 namespace {
 
-constexpr std::chrono::milliseconds kDrainPollInterval{50};
+constexpr std::chrono::milliseconds kDrainPollInterval{10};
 constexpr std::chrono::seconds kDrainReportInterval{1};
+constexpr int64_t kRetryBackoffFactor = 4;
+constexpr int64_t kMaxRetryDelayMs = 1000;
 
 struct ClientLibrary {
   ClientLibrary() { mysql_library_init(0, nullptr, nullptr); }
@@ -88,6 +91,23 @@ void Database::Start() {
   pool_.Start();
 }
 
+void Database::WaitUntilIdle() const {
+  if (in_flight() == 0 && queued() == 0) {
+    return;
+  }
+  const auto started = std::chrono::steady_clock::now();
+  auto next_report = started + kDrainReportInterval;
+  while (in_flight() > 0 || queued() > 0) {
+    std::this_thread::sleep_for(kDrainPollInterval);
+    if (const auto now = std::chrono::steady_clock::now();
+        now >= next_report && (in_flight() > 0 || queued() > 0)) {
+      util::LogInfo("[Database] Waiting for {} in-flight requests ({} queued).",
+                    in_flight(), queued());
+      next_report = now + kDrainReportInterval;
+    }
+  }
+}
+
 void Database::Shutdown() {
   if (!started_) {
     pool_.Drain();
@@ -95,18 +115,24 @@ void Database::Shutdown() {
   }
   started_ = false;
   const auto started = std::chrono::steady_clock::now();
-  util::LogInfo("[Database] Finishing {} queued requests.", queued());
-  auto next_report = started + kDrainReportInterval;
-  while (queued() > 0) {
-    std::this_thread::sleep_for(kDrainPollInterval);
-    if (const auto now = std::chrono::steady_clock::now(); now >= next_report) {
-      util::LogInfo("[Database] {} queued requests left.", queued());
-      next_report = now + kDrainReportInterval;
-    }
-  }
+  util::LogInfo("[Database] Finishing {} in-flight requests ({} queued).",
+                in_flight(), queued());
+  WaitUntilIdle();
   pool_.Drain();
   util::LogInfo("[Database] Finished in {:.0f} ms.",
                 util::MillisSince(started));
+}
+
+void Database::SleepBeforeRetry(const int attempt) const {
+  int64_t delay_ms = retry_base_delay_ms_.load(std::memory_order_relaxed);
+  if (delay_ms <= 0) {
+    return;
+  }
+  for (int step = 1; step < attempt && delay_ms < kMaxRetryDelayMs; ++step) {
+    delay_ms = std::min(delay_ms * kRetryBackoffFactor, kMaxRetryDelayMs);
+  }
+  delay_ms = std::min(delay_ms, kMaxRetryDelayMs);
+  std::this_thread::sleep_for(std::chrono::milliseconds(delay_ms));
 }
 
 }  // namespace lonems::db

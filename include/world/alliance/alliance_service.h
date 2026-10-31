@@ -117,6 +117,8 @@ class AllianceService {
   void Refund(uint32_t character_id, uint64_t request_id,
               db::PendingMoneySource source, int32_t money,
               net::OutPacket packet);
+  void DeliverRefund(uint32_t character_id, uint64_t request_id, int32_t money,
+                     net::OutPacket packet);
 
   void RemoveGuild(Alliance& alliance, guild::Guild& guild, bool kicked);
   void DestroyAlliance(Alliance& alliance);

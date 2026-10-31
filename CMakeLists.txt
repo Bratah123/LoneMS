@@ -380,6 +380,16 @@ if (MINGW)
     target_compile_options(lonems_core PUBLIC -Wa,-mbig-obj)
 endif()
 
+option(LONEMS_SANITIZE "Build with AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
+if (LONEMS_SANITIZE)
+    target_compile_options(lonems_core PUBLIC
+        $<$<CXX_COMPILER_ID:GNU,Clang>:-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all>
+    )
+    target_link_options(lonems_core PUBLIC
+        $<$<CXX_COMPILER_ID:GNU,Clang>:-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all>
+    )
+endif ()
+
 add_executable(LoneMS src/main.cc)
 target_link_libraries(LoneMS PRIVATE lonems_core)
 

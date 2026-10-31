@@ -495,19 +495,6 @@ db::Result<std::optional<db::Account>> RegisterAccount(
   return db::FindAccountByName(connection, name);
 }
 
-db::Result<PasswordCheck> UpdateLastLogin(db::Connection& connection,
-                                          db::Account row,
-                                          const std::string& ip) {
-  const int64_t now = util::NowUnixMillis();
-  if (auto status = db::UpdateAccountLastLogin(connection, row.id, ip, now);
-      !status) {
-    return std::unexpected(std::move(status.error()));
-  }
-  row.last_login_at = now;
-  return PasswordCheck{.code = login::CheckPasswordResultCode::kSuccess,
-                       .account = row};
-}
-
 struct PasswordLogin {
   uint64_t shard_key = 0;
   std::string name;
@@ -516,28 +503,18 @@ struct PasswordLogin {
 };
 
 void OnPasswordChecked(LoginServer& server, LoginClient& client,
-                       db::Result<PasswordCheck> result);
+                       db::Result<PasswordCheck> result, std::string ip = {});
 
 void FinishPasswordLogin(LoginServer& server, LoginClient& client,
                          PasswordLogin request, const db::Account& row) {
-  if (row.block_reason != 0 && row.block_expire > util::NowUnixMillis()) {
-    OnPasswordChecked(
-        server, client,
-        PasswordCheck{.code = login::CheckPasswordResultCode::kBlocked,
-                      .account = row});
-    return;
-  }
-  server.database().Run(
-      request.shard_key, server.game_context().get_executor(),
-      [row, ip = std::move(request.ip)](db::Connection& connection) {
-        return UpdateLastLogin(connection, row, ip);
-      },
-      [&server,
-       weak = client.weak_from_this()](db::Result<PasswordCheck> result) {
-        net::RunForClient(kServerName, weak, [&](LoginClient& locked) {
-          OnPasswordChecked(server, locked, std::move(result));
-        });
-      });
+  const bool blocked =
+      row.block_reason != 0 && row.block_expire > util::NowUnixMillis();
+  OnPasswordChecked(
+      server, client,
+      PasswordCheck{.code = blocked ? login::CheckPasswordResultCode::kBlocked
+                                    : login::CheckPasswordResultCode::kSuccess,
+                    .account = row},
+      std::move(request.ip));
 }
 
 void VerifyAccountPassword(LoginServer& server, LoginClient& client,
@@ -656,7 +633,7 @@ void SendCheckPasswordResultSuccess(LoginClient& client,
 }
 
 void OnPasswordChecked(LoginServer& server, LoginClient& client,
-                       db::Result<PasswordCheck> result) {
+                       db::Result<PasswordCheck> result, std::string ip) {
   net::ClientSocket& socket = client.socket();
   client.set_request_pending(false);
   if (!result) {
@@ -671,16 +648,25 @@ void OnPasswordChecked(LoginServer& server, LoginClient& client,
     socket.SendPacket(login::CheckPasswordResult(result->code));
     return;
   }
-  account::Account account(*result->account);
   if (result->code == login::CheckPasswordResultCode::kBlocked) {
-    socket.SendPacket(login::CheckPasswordResultBlocked(account));
+    const account::Account blocked(*result->account);
+    socket.SendPacket(login::CheckPasswordResultBlocked(blocked));
     return;
   }
-  if (!server.TryClaimAccount(client, account.id())) {
+  if (!server.TryClaimAccount(client, result->account->id)) {
     socket.SendPacket(login::CheckPasswordResult(
         login::CheckPasswordResultCode::kAlreadyConnected));
     return;
   }
+  const int64_t now = util::NowUnixMillis();
+  result->account->last_login_at = now;
+  account::Account account(*result->account);
+  const uint32_t account_id = account.id();
+  server.database().Run(
+      account_id,
+      [account_id, ip = std::move(ip), now](db::Connection& connection) {
+        return db::UpdateAccountLastLogin(connection, account_id, ip, now);
+      });
   if (kEnablePin) {
     client.state() = LoginAuthenticated{.account = std::move(account)};
   } else {

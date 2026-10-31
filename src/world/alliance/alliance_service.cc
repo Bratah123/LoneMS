@@ -15,6 +15,7 @@
 #include "db/connection.h"
 #include "db/database.h"
 #include "db/guild_repository.h"
+#include "db/pending_money_repository.h"
 #include "game/constants/guild_constants.h"
 #include "net/packet.h"
 #include "net/packets/field/field_packet.h"
@@ -23,6 +24,7 @@
 #include "user/character_save.h"
 #include "util/ascii.h"
 #include "util/log.h"
+#include "util/time.h"
 #include "world/alliance/alliance.h"
 #include "world/guild/guild.h"
 #include "world/guild/guild_service.h"
@@ -288,6 +290,15 @@ void AllianceService::Refund(const uint32_t character_id,
                  std::make_shared<const net::OutPacket>(std::move(packet)));
 }
 
+void AllianceService::DeliverRefund(const uint32_t character_id,
+                                    const uint64_t request_id,
+                                    const int32_t money,
+                                    net::OutPacket packet) {
+  guilds_.DeliverRefund(
+      character_id, request_id, money,
+      std::make_shared<const net::OutPacket>(std::move(packet)));
+}
+
 void AllianceService::RemoveGuild(Alliance& alliance, Guild& guild,
                                   const bool kicked) {
   const uint32_t guild_id = guild.id;
@@ -352,7 +363,7 @@ void AllianceService::PersistAlliance(const Alliance& alliance) {
   guilds_.database_.Run(guilds_.world_id_, [world_id = guilds_.world_id_,
                                             row = MakeAllianceRow(alliance)](
                                                db::Connection& connection) {
-    return db::SaveAlliance(connection, world_id, row);
+    return db::SaveAllianceState(connection, world_id, row);
   });
 }
 
@@ -365,7 +376,14 @@ void AllianceService::PersistAllianceRemoved(const uint32_t alliance_id) {
 }
 
 void AllianceService::PersistGuildAndMembers(const Guild& guild) {
-  guilds_.PersistGuild(guild);
+  const db::GuildAllianceRow row{.guild_id = guild.id,
+                                 .alliance_id = guild.alliance_id,
+                                 .alliance_seq = guild.alliance_seq};
+  guilds_.database_.Run(
+      guilds_.world_id_,
+      [world_id = guilds_.world_id_, row](db::Connection& connection) {
+        return db::SaveGuildAlliance(connection, world_id, row);
+      });
   for (const GuildMemberState& member : guild.members) {
     guilds_.PersistMember(guild, member);
   }
@@ -858,28 +876,47 @@ void AllianceService::Create(
     alliance.guild_ids = {creator_guild->id, partner_guild->id};
     alliance.max_member_num = constants::kAllianceInitialMaxMembers;
     alliance.creating = true;
-    Guild creator_copy = *creator_guild;
-    Guild partner_copy = *partner_guild;
-    SetGuildGrades(creator_copy, alliance.id, 1, AllianceGrade::kMaster);
-    SetGuildGrades(partner_copy, alliance.id, 2, AllianceGrade::kSubMaster);
-    std::vector<db::GuildRow> guild_rows = {MakeGuildRow(creator_copy),
-                                            MakeGuildRow(partner_copy)};
-    std::vector<db::GuildMemberRow> member_rows;
-    member_rows.reserve(creator_copy.members.size() +
-                        partner_copy.members.size());
-    for (const Guild* copy : {&creator_copy, &partner_copy}) {
-      for (const GuildMemberState& member : copy->members) {
-        member_rows.push_back(MakeGuildMemberRow(copy->id, member));
+    std::array<db::GuildAllianceRow, 2> guild_rows = {
+        db::GuildAllianceRow{.guild_id = creator_guild->id,
+                             .alliance_id = alliance.id,
+                             .alliance_seq = 1},
+        db::GuildAllianceRow{.guild_id = partner_guild->id,
+                             .alliance_id = alliance.id,
+                             .alliance_seq = 2},
+    };
+    std::ranges::sort(guild_rows, {}, &db::GuildAllianceRow::guild_id);
+    std::vector<db::GuildMemberAllianceRow> member_rows;
+    member_rows.reserve(creator_guild->members.size() +
+                        partner_guild->members.size());
+    const auto add_members = [&](const Guild& guild,
+                                 const AllianceGrade master_grade) {
+      for (const GuildMemberState& member : guild.members) {
+        member_rows.push_back(db::GuildMemberAllianceRow{
+            .character_id = member.character_id,
+            .guild_id = guild.id,
+            .alliance_grade = static_cast<int32_t>(
+                member.grade == GuildGrade::kMaster ? master_grade
+                                                    : AllianceGrade::kMember1)});
       }
-    }
+    };
+    add_members(*creator_guild, AllianceGrade::kMaster);
+    add_members(*partner_guild, AllianceGrade::kSubMaster);
+    std::ranges::sort(member_rows, {},
+                      &db::GuildMemberAllianceRow::character_id);
+    const db::PendingMoneyRow refund{
+        .character_id = character_id,
+        .request_id = request_id,
+        .source = db::PendingMoneySource::kAllianceCreate,
+        .money = constants::kAllianceCreateMoney,
+        .created_at = util::NowUnixMillis()};
     guilds_.database_.Run(
-        guilds_.world_id_, guilds_.context_.get_executor(),
+        character_id, guilds_.context_.get_executor(),
         [world_id = guilds_.world_id_, row = MakeAllianceRow(alliance),
-         guild_rows = std::move(guild_rows),
-         member_rows = std::move(member_rows),
-         snapshot](db::Connection& connection) {
+         guild_rows, member_rows = std::move(member_rows), snapshot,
+         refund](db::Connection& connection) {
           return db::CreateAlliance(connection, world_id, row, guild_rows,
-                                    member_rows, user::ToRows(*snapshot));
+                                    member_rows, user::ToRows(*snapshot),
+                                    refund);
         },
         [this, character_id, request_id, alliance_id = alliance.id](
             const db::Result<db::AlliancePaidOutcome> outcome) {
@@ -902,11 +939,9 @@ void AllianceService::OnCreated(
                     return entry->id == alliance_id;
                   });
   };
-  if (!outcome || *outcome == db::AlliancePaidOutcome::kStaleCharacter) {
-    util::LogError(
-        "[Alliance] Alliance {} of {} was not created: {}", alliance->name,
-        character_id,
-        outcome ? "a newer save is stored" : outcome.error().message);
+  if (!outcome) {
+    util::LogError("[Alliance] Alliance {} of {} was not created: {}",
+                   alliance->name, character_id, outcome.error().message);
     drop();
     Refund(character_id, request_id, db::PendingMoneySource::kAllianceCreate,
            constants::kAllianceCreateMoney,
@@ -915,9 +950,21 @@ void AllianceService::OnCreated(
   }
   if (*outcome == db::AlliancePaidOutcome::kNameUsed) {
     drop();
-    Refund(character_id, request_id, db::PendingMoneySource::kAllianceCreate,
-           constants::kAllianceCreateMoney,
-           packets::AllianceChangeNameFailed());
+    DeliverRefund(character_id, request_id, constants::kAllianceCreateMoney,
+                  packets::AllianceChangeNameFailed());
+    return;
+  }
+  if (*outcome != db::AlliancePaidOutcome::kSaved) {
+    util::LogError(
+        "[Alliance] Alliance {} of {} was not created: {}", alliance->name,
+        character_id,
+        *outcome == db::AlliancePaidOutcome::kStaleCharacter
+            ? "a newer save is stored"
+            : "a guild was disbanded");
+    drop();
+    DeliverRefund(
+        character_id, request_id, constants::kAllianceCreateMoney,
+        SystemLine("The alliance could not be formed. Please try again."));
     return;
   }
   alliance->creating = false;
@@ -937,6 +984,9 @@ void AllianceService::OnCreated(
   alliance->guild_ids = std::move(present);
   if (alliance->guild_ids.empty()) {
     DestroyAlliance(*alliance);
+    Refund(character_id, request_id, db::PendingMoneySource::kAllianceCreate,
+           constants::kAllianceCreateMoney,
+           SystemLine("The alliance could not be formed. Please try again."));
     return;
   }
   util::LogInfo("[Alliance] {} formed alliance {} ({}).", character_id,
@@ -967,24 +1017,49 @@ void AllianceService::IncreaseCapacity(
       return;
     }
     alliance->raising = true;
-    db::AllianceRow row = MakeAllianceRow(*alliance);
-    ++row.max_member_num;
+    const uint32_t alliance_id = alliance->id;
+    const uint32_t max_member_num = alliance->max_member_num + 1;
+    const db::PendingMoneyRow refund{
+        .character_id = character_id,
+        .request_id = request_id,
+        .source = db::PendingMoneySource::kAllianceMaxMembers,
+        .money = constants::kAllianceIncreaseMaxMembersMoney,
+        .created_at = util::NowUnixMillis()};
     guilds_.database_.Run(
-        guilds_.world_id_, guilds_.context_.get_executor(),
-        [world_id = guilds_.world_id_, row,
-         snapshot](db::Connection& connection) {
-          return db::SaveAllianceCapacity(connection, world_id, row,
-                                          user::ToRows(*snapshot));
+        character_id, guilds_.context_.get_executor(),
+        [world_id = guilds_.world_id_, alliance_id, max_member_num, snapshot,
+         refund](db::Connection& connection) {
+          return db::SaveAllianceCapacity(connection, world_id, alliance_id,
+                                          max_member_num,
+                                          user::ToRows(*snapshot), refund);
         },
-        [this, character_id, request_id, alliance_id = alliance->id,
-         max_member_num = row.max_member_num](
-            const db::Result<db::AlliancePaidOutcome>& outcome) {
+        [this, character_id, request_id, alliance_id,
+         max_member_num](const db::Result<db::AlliancePaidOutcome>& outcome) {
           Alliance* raised = Find(alliance_id);
           if (raised != nullptr) {
             raised->raising = false;
           }
-          if (!outcome || *outcome != db::AlliancePaidOutcome::kSaved ||
-              raised == nullptr) {
+          if (!outcome) {
+            util::LogError("[Alliance] Alliance {} capacity was not raised: {}",
+                           alliance_id, outcome.error().message);
+            Refund(character_id, request_id,
+                   db::PendingMoneySource::kAllianceMaxMembers,
+                   constants::kAllianceIncreaseMaxMembersMoney,
+                   SystemLine("The guild slot could not be added. Please try "
+                              "again."));
+            return;
+          }
+          if (*outcome != db::AlliancePaidOutcome::kSaved) {
+            util::LogError("[Alliance] Alliance {} capacity was not raised.",
+                           alliance_id);
+            DeliverRefund(
+                character_id, request_id,
+                constants::kAllianceIncreaseMaxMembersMoney,
+                SystemLine("The guild slot could not be added. Please try "
+                           "again."));
+            return;
+          }
+          if (raised == nullptr) {
             util::LogError("[Alliance] Alliance {} capacity was not raised.",
                            alliance_id);
             Refund(character_id, request_id,
