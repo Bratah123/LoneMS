@@ -19,8 +19,8 @@ namespace lonems::game::skill {
 namespace {
 
 constexpr int32_t kPercent = 100;
-// MagicCrash n. Not traced in the client, only its presence is used here
-constexpr int32_t kUnknownMagicCrashValue = 1;
+// DecodeTemporary 0xD297CF -> MobStat+512, which the client never reads
+constexpr int32_t kMagicCrashValue = 1;
 
 constexpr std::array kCrashedStats{
     mob::MobStatFlag::kPowerUp,  mob::MobStatFlag::kMagicUp,
@@ -56,7 +56,7 @@ void CrashTargetMobs(const user::User& user, const wz::SkillEntry& skill,
   const field::FieldClock::time_point now = field::FieldClock::now();
   const mob::MobTemporaryStatEntry crash{
       .stat = mob::MobStatFlag::kMagicCrash,
-      .value = kUnknownMagicCrashValue,
+      .value = kMagicCrashValue,
       .reason = request.skill_id,
       .expire = now + std::chrono::seconds(data.time())};
   const user::FieldPosition& caster = user.position();
