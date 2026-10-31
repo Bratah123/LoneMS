@@ -640,6 +640,8 @@ class User : public std::enable_shared_from_this<User> {
   // Sets a skill's level, and its master level when given, then LP 49
   [[nodiscard]] bool TeachSkill(int32_t skill_id, int32_t level,
                                 std::optional<int32_t> master_level);
+  // Every owned skill to its WZ max level, then one LP 49. Returns the count
+  size_t MaxOwnedSkills();
 
   // CP 253 and the quest bindings. Each answers the client itself
   [[nodiscard]] QuestActOutcome StartQuest(const wz::QuestTemplate& quest,

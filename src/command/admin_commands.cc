@@ -1058,6 +1058,11 @@ LONEMS_COMMAND("skill", kAdmin, "<skill id> <level> [master level]",
   context.Reply("Skill {} set to level {}.", *skill_id, *level);
 }
 
+LONEMS_COMMAND("maxskills", kAdmin, "",
+               "Maxes every skill you own, and its master level.") {
+  context.Reply("Maxed {} skills.", context.user().MaxOwnedSkills());
+}
+
 namespace {
 
 game::field::TransferTarget SameSpot(const user::User& user,

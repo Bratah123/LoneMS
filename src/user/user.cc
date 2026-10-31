@@ -1241,6 +1241,34 @@ bool User::TeachSkill(const int32_t skill_id, const int32_t level,
   return true;
 }
 
+size_t User::MaxOwnedSkills() {
+  std::vector<game::character::SkillRecord> maxed;
+  maxed.reserve(character_data_->skill_records().size());
+  for (game::character::SkillRecord record : character_data_->skill_records()) {
+    const wz::SkillEntry* skill =
+        wz::SkillInfo::Get().GetSkill(record.skill_id);
+    if (skill == nullptr) {
+      continue;
+    }
+    record.level = skill->max_level();
+    if (game::job::IsSkillNeedMasterLevel(record.skill_id)) {
+      record.master_level = skill->max_level();
+    }
+    maxed.push_back(record);
+  }
+  if (maxed.empty()) {
+    return 0;
+  }
+  for (const game::character::SkillRecord& record : maxed) {
+    character_data_->SetSkillRecord(record);
+  }
+  MarkDirty();
+  RecalcStats();
+  socket_->SendPacket(
+      net::packets::wvs_context::ChangeSkillRecordResult(maxed, false, false));
+  return maxed.size();
+}
+
 game::skill::RequestSkillLevel User::ResolveRequestSkillLevel(
     const int32_t skill_id, const int32_t sent,
     const std::chrono::steady_clock::time_point now) {
