@@ -29,6 +29,9 @@
 namespace lonems::game::field {
 
 inline constexpr std::chrono::milliseconds kFieldTickInterval{100};
+inline constexpr std::chrono::milliseconds kFieldBroadcastFlushInterval{25};
+static_assert(kFieldTickInterval % kFieldBroadcastFlushInterval ==
+              std::chrono::milliseconds::zero());
 inline constexpr std::chrono::minutes kFieldExpireTime{5};
 // Henesys, where a user goes when neither the field nor its return map exists
 inline constexpr int32_t kSafeFallbackField = 100000000;
@@ -71,6 +74,7 @@ class FieldManager {
   // The warps mob skills queued in shared fields, after the packet or tick
   void RunPendingWarps(FieldClock::time_point now);
   void Update(FieldClock::time_point now);
+  void FlushBroadcasts();
 
   // A new open instance with the next id. Its owner's OnStart has run
   [[nodiscard]] std::expected<FieldInstance*, InstanceCreateError>
@@ -114,6 +118,9 @@ class FieldManager {
   [[nodiscard]] size_t field_count() const;
 
  private:
+  static constexpr uint32_t kSubTicksPerFieldTick =
+      static_cast<uint32_t>(kFieldTickInterval / kFieldBroadcastFlushInterval);
+
   struct InstanceCreation {
     uint32_t character_id = 0;
     FieldClock::time_point at;
@@ -134,6 +141,8 @@ class FieldManager {
   std::vector<std::unique_ptr<FieldInstance>> instances_;
   InstanceId next_instance_id_ = kSharedInstance + 1;
   std::vector<InstanceCreation> recent_creations_;
+  FieldClock::time_point last_full_tick_;
+  uint32_t sub_tick_ = 0;
   bool stopped_ = false;
   std::function<void(user::User&)> on_user_transferred_;
 };

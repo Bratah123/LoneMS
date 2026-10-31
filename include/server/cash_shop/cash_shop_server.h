@@ -2,6 +2,8 @@
 #define LONEMS_SERVER_CASH_SHOP_CASH_SHOP_SERVER_H_
 
 #include <asio/io_context.hpp>
+#include <asio/steady_timer.hpp>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -23,6 +25,7 @@
 #include "server/client_table.h"
 #include "server/migration/account_sessions.h"
 #include "server/migration/migration.h"
+#include "server/server_config.h"
 #include "user/user.h"
 #include "world/friends/friend_service.h"
 #include "world/guild/guild_service.h"
@@ -72,6 +75,10 @@ class CashShopServer : public net::PacketHandler {
   void StopNetwork();
   // Saves and releases every user on the game context, returns how many
   size_t Shutdown();
+  // Snapshots oldest dirty cash shop users up to AutoSaveSweepLimit
+  size_t RunAutoSave(
+      std::chrono::steady_clock::time_point now,
+      std::chrono::steady_clock::duration min_age = kAutoSaveInterval);
 
   void OnConnect(net::ClientSocket& socket) override;
   void OnPacket(net::ClientSocket& socket, net::InPacket& packet) override;
@@ -141,8 +148,12 @@ class CashShopServer : public net::PacketHandler {
   // LP 1130: the tree, the Home lists and an empty cart, Home last
   void SendWindow(const user::User& user, const CashShopSession& session) const;
   void LoadLikeCounts();
+  void ScheduleAutoSave();
+  size_t AutoSaveNow(std::chrono::steady_clock::time_point now,
+                     std::chrono::steady_clock::duration min_age);
 
   std::span<const world::World> worlds_;
+  net::IoContextPool& game_pool_;
   asio::io_context& game_context_;
   AccountSessions& sessions_;
   MigrationRegistry& migrations_;
@@ -154,6 +165,7 @@ class CashShopServer : public net::PacketHandler {
   CashShopLibrary& library_;
   std::shared_ptr<const game::cash_shop::CashShopInfo> catalog_;
   std::shared_ptr<game::inventory::ItemSnAllocator> item_sn_allocator_;
+  asio::steady_timer auto_save_timer_;
   ClientTable<user::User> users_;
   std::unordered_map<uint32_t, CashShopSession> sessions_by_character_;
   game::cash_shop::CashShopLikeCounts like_counts_;

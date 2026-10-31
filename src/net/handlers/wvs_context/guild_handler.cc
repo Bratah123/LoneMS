@@ -99,12 +99,8 @@ std::shared_ptr<user::CharacterSnapshot> TakeFee(user::User& client,
       !client.IncMoney(-int64_t{money}, false)) {
     return nullptr;
   }
-  game::character::CharacterData& character = client.mutable_character_data();
-  const uint64_t save_seq = character.TakeSaveSeq();
-  return std::make_shared<user::CharacterSnapshot>(user::CharacterSnapshot{
-      .character = std::make_unique<game::character::CharacterData>(character),
-      .key_mapped = client.key_mapped(),
-      .save_seq = save_seq});
+  return std::make_shared<user::CharacterSnapshot>(
+      client.SnapshotCharacterData(std::chrono::steady_clock::now()));
 }
 
 void OnCreateGuildAgree(user::User& client, GuildService& guilds,

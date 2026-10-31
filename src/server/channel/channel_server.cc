@@ -1,5 +1,7 @@
 #include "server/channel/channel_server.h"
 
+#include <algorithm>
+#include <asio/error_code.hpp>
 #include <asio/post.hpp>
 #include <chrono>
 #include <cstddef>
@@ -24,6 +26,7 @@
 #include "game/field/field_state.h"
 #include "game/field/pool/npc_pool.h"
 #include "game/job/job.h"
+#include "game/reward_box/reward_box.h"
 #include "game/skill/guild/guild_skill.h"
 #include "game/stat/basic_stat.h"
 #include "game/summoned/summoned.h"
@@ -66,6 +69,17 @@ namespace {
 // KMST FIELDOPT_MIGRATELIMIT. SendTransferChannelRequest 0x78F6BE CField+860
 constexpr int32_t kFieldOptMigrateLimit = 0x10;
 
+bool CanMigrateFromField(const user::User& user,
+                         const game::field::Field* field) {
+  return field != nullptr && user.state() == user::UserState::kInField &&
+         (field->field_template().field_limit() & kFieldOptMigrateLimit) == 0 &&
+         user.character_data().character_stat().hp > 0 &&
+         !user.conversation().has_value() && !user.open_shop().has_value() &&
+         !user.link_skill_request_pending() &&
+         !user.reward_box().pending_claim().has_value() &&
+         !user.direction_mode() && !user.in_game_direction_mode();
+}
+
 void SendKeyMappedInit(const user::User& user) {
   const user::KeyMappedData& keys = user.key_mapped();
   const user::FuncKeyMappedMan& func_keys = keys.func_key_mapped_man;
@@ -95,6 +109,7 @@ ChannelServer::ChannelServer(
     std::shared_ptr<const script::ScriptSnapshot> scripts)
     : world_(world),
       channel_(channel),
+      game_pool_(game_pool),
       game_context_(game_pool.Next()),
       sessions_(sessions),
       migrations_(migrations),
@@ -103,6 +118,7 @@ ChannelServer::ChannelServer(
       field_manager_(game_context_, channel.channel_id(), std::move(scripts)),
       item_sn_allocator_(std::make_shared<game::inventory::ItemSnAllocator>(
           &database, game_context_.get_executor())),
+      auto_save_timer_(game_context_),
       tcp_server_(
           std::format("ChannelServer {}", channel.name()), network_pool,
           game_context_, channel.port(), *this,
@@ -129,15 +145,17 @@ void ChannelServer::Start() {
   asio::post(game_context_, [this] {
     field_manager_.Start();
     item_sn_allocator_->Prefetch();
+    ScheduleAutoSave(
+        AutoSaveInitialDelay(channel_.channel_id(), world_.channels().size()));
   });
 }
 
 void ChannelServer::StopNetwork() { tcp_server_.Stop(); }
 
 size_t ChannelServer::Shutdown() {
-  std::promise<size_t> done;
-  asio::post(game_context_, [this, &done] {
+  const auto shutdown_now = [this] -> size_t {
     stopped_ = true;
+    auto_save_timer_.cancel();
     std::vector<std::shared_ptr<net::ClientSocket>> sockets;
     sockets.reserve(users_.size());
     users_.ForEach([&sockets](const user::User& user) {
@@ -156,9 +174,101 @@ size_t ChannelServer::Shutdown() {
       socket->Close();
     }
     field_manager_.Stop();
-    done.set_value(sockets.size());
+    return sockets.size();
+  };
+  if (game_context_.get_executor().running_in_this_thread() ||
+      !game_pool_.started() || game_context_.stopped()) {
+    return shutdown_now();
+  }
+  std::promise<size_t> done;
+  asio::post(game_context_,
+             [&shutdown_now, &done] { done.set_value(shutdown_now()); });
+  return done.get_future().get();
+}
+
+void ChannelServer::ScheduleAutoSave(
+    const std::chrono::steady_clock::duration delay) {
+  if (stopped_) {
+    return;
+  }
+  auto_save_timer_.expires_after(delay);
+  auto_save_timer_.async_wait([this](const asio::error_code& error) {
+    if (error || stopped_) {
+      return;
+    }
+    AutoSaveNow(std::chrono::steady_clock::now(), kAutoSaveInterval);
+    ScheduleAutoSave();
+  });
+}
+
+size_t ChannelServer::RunAutoSave(
+    const std::chrono::steady_clock::time_point now,
+    const std::chrono::steady_clock::duration min_age) {
+  if (game_context_.get_executor().running_in_this_thread() ||
+      !game_pool_.started() || game_context_.stopped()) {
+    return AutoSaveNow(now, min_age);
+  }
+  std::promise<size_t> done;
+  asio::post(game_context_, [this, now, min_age, &done] {
+    done.set_value(AutoSaveNow(now, min_age));
   });
   return done.get_future().get();
+}
+
+size_t ChannelServer::AutoSaveNow(
+    const std::chrono::steady_clock::time_point now,
+    const std::chrono::steady_clock::duration min_age) {
+  if (stopped_) {
+    return 0;
+  }
+  const size_t db_queued = database_.queued();
+  if (db_queued >= kAutoSaveMaxDbQueue) {
+    return 0;
+  }
+  std::vector<user::User*> candidates;
+  users_.ForEach([&](user::User& user) {
+    if (user.state() != user::UserState::kInField || !user.dirty() ||
+        user.in_flight_save_edit_seq() != 0) {
+      return;
+    }
+    if (min_age > std::chrono::steady_clock::duration::zero() &&
+        (now < user.last_snapshot_at() ||
+         now - user.last_snapshot_at() < min_age)) {
+      return;
+    }
+    candidates.push_back(&user);
+  });
+  const size_t limit =
+      AutoSaveSweepLimit(users_.size(), candidates.size(), db_queued);
+  if (limit == 0) {
+    return 0;
+  }
+  std::ranges::partial_sort(
+      candidates, candidates.begin() + static_cast<ptrdiff_t>(limit),
+      [](const user::User* a, const user::User* b) {
+        return std::tuple(a->last_snapshot_at(), a->character_id()) <
+               std::tuple(b->last_snapshot_at(), b->character_id());
+      });
+  for (size_t i = 0; i < limit; ++i) {
+    user::User& user = *candidates[i];
+    const uint64_t edit_seq = user.edit_seq();
+    user.set_in_flight_save_edit_seq(edit_seq);
+    user::SaveCharacter(
+        database_, game_context_.get_executor(), user.SnapshotCharacterData(now),
+        [weak = user.weak_from_this(), edit_seq](const bool committed) {
+          const std::shared_ptr<user::User> locked = weak.lock();
+          if (locked == nullptr) {
+            return;
+          }
+          if (locked->in_flight_save_edit_seq() == edit_seq) {
+            locked->set_in_flight_save_edit_seq(0);
+          }
+          if (committed) {
+            locked->MarkSaved(edit_seq);
+          }
+        });
+  }
+  return limit;
 }
 
 MigrationTarget ChannelServer::migration_target() const {
@@ -173,8 +283,7 @@ void ChannelServer::OnConnect(net::ClientSocket& socket) {
 
 void ChannelServer::OnPacket(net::ClientSocket& socket, net::InPacket& packet) {
   if (const user::User* user = socket.context<user::User>();
-      user != nullptr && (user->state() == user::UserState::kMigrated ||
-                          user->state() == user::UserState::kDetached)) {
+      user != nullptr && user->state() != user::UserState::kInField) {
     return;
   }
   net::DispatchPacket(*this, tcp_server_.name(), socket, packet);
@@ -244,6 +353,9 @@ void ChannelServer::EnterGame(const std::shared_ptr<net::ClientSocket>& socket,
                                              .white_fade_in_out = false,
                                              .overlap_screen = false},
                  now);
+  if (entered.state() != user::UserState::kInField) {
+    return;
+  }
   SendKeyMappedInit(entered);
   party_service_.OnUserEnter(MakePartyCharacter(entered));
   if (guild_service_ != nullptr) {
@@ -326,11 +438,9 @@ TransferChannelResult ChannelServer::TransferChannel(
   }
   const game::field::Field* field = user.field();
   const world::Channel* target = world_.GetChannel(channel_id);
-  if (stopped_ || field == nullptr ||
-      user.state() != user::UserState::kInField || target == nullptr ||
+  if (stopped_ || target == nullptr ||
       target->channel_id() == channel_.channel_id() ||
-      (field->field_template().field_limit() & kFieldOptMigrateLimit) != 0 ||
-      user.character_data().character_stat().hp <= 0) {
+      !CanMigrateFromField(user, field)) {
     return TransferChannelResult::kRefused;
   }
   game::character::CharacterStat& stat =
@@ -366,11 +476,7 @@ TransferChannelResult ChannelServer::MigrateToCashShop(
     return TransferChannelResult::kThrottled;
   }
   const game::field::Field* field = user.field();
-  if (stopped_ || field == nullptr ||
-      user.state() != user::UserState::kInField ||
-      (field->field_template().field_limit() & kFieldOptMigrateLimit) != 0 ||
-      user.character_data().character_stat().hp <= 0 ||
-      user.conversation().has_value() || user.open_shop().has_value()) {
+  if (stopped_ || !CanMigrateFromField(user, field)) {
     return TransferChannelResult::kRefused;
   }
   game::character::CharacterStat& stat =

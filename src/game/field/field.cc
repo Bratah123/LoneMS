@@ -43,6 +43,7 @@
 #include "game/quest/quest_demand.h"
 #include "game/reward/reward.h"
 #include "game/skill/skill_event.h"
+#include "net/packet.h"
 #include "net/packets/familiar/familiar_packet.h"
 #include "net/packets/field/field_packet.h"
 #include "net/packets/field/mob_pool_packet.h"
@@ -252,26 +253,46 @@ void Field::AddUser(user::User& user, TransferTarget target,
   const MobActionScope scope(*this, now);
   target.field_id = field_id();
   const user::FieldPosition position = ResolveSpawn(target);
-  user_pool_.Insert(user);
   user.OnEnterField(*this, static_cast<uint32_t>(field_id()), position);
   user.PlaceFamiliar(now);
   character::CharacterStat& stat =
       user.mutable_character_data().mutable_character_stat();
+  const uint32_t previous_pos_map = stat.pos_map;
+  const uint8_t previous_portal = stat.portal;
   // The saved position is never an instanced field
   const int32_t saved_field =
       instance_ != nullptr ? instance_->return_field() : field_id();
   const uint8_t saved_portal =
       instance_ != nullptr ? instance_->return_portal() : target.portal;
-  if (std::cmp_not_equal(stat.pos_map, saved_field) ||
-      std::cmp_not_equal(stat.portal, saved_portal)) {
+  const bool saved_position_changed =
+      std::cmp_not_equal(stat.pos_map, saved_field) ||
+      std::cmp_not_equal(stat.portal, saved_portal);
+  if (saved_position_changed) {
     stat.pos_map = static_cast<uint32_t>(saved_field);
     stat.portal = saved_portal;
-    user.MarkDirty();
   }
 
   const bool character_data = !user.character_data_sent();
-  user.socket().SendPacket(net::packets::stage::SetField(
-      user, channel_->channel_id, *channel_->notifier, stage_state_, target));
+  const net::OutPacket set_field = net::packets::stage::SetField(
+      user, channel_->channel_id, *channel_->notifier, stage_state_, target);
+  if (set_field.size() > net::kMaxPacketSize) {
+    if (saved_position_changed) {
+      stat.pos_map = previous_pos_map;
+      stat.portal = previous_portal;
+    }
+    user.OnLeaveField();
+    util::LogError(
+        "[Field {}] SetField of character {} is {} bytes (max {}), "
+        "disconnecting.",
+        field_id(), user.character_id(), set_field.size(), net::kMaxPacketSize);
+    user.socket().Close();
+    return;
+  }
+  if (saved_position_changed) {
+    user.MarkDirty();
+  }
+  user_pool_.Insert(user);
+  user.socket().SendPacket(set_field);
   user.set_character_data_sent();
   if (character_data) {
     // CStage::OnSetField 0xCF6E3C, after the CharacterData cooltimes
@@ -363,36 +384,41 @@ Encounter* Field::running_encounter() const {
 }
 
 void Field::Update(const FieldClock::time_point now) {
-  const MobActionScope scope(*this, now);
-  mob_pool_.Update(now, DayTimeAt(util::NowUnixMillis()), user_pool_,
-                   channel_->rng);
-  // UpdateMob neither spawns nor removes, so the indexes stay valid. The
-  // removals it finds due run after the walk
-  std::array<ObjectId, constants::kMaxMobRemovalsPerTick> removals{};
-  size_t removal_count = 0;
-  for (size_t index = 0; index < mob_pool_.size(); ++index) {
-    const mob::Mob& mob = mob_pool_.mobs()[index];
-    if (mob.next_deadline() <= now && UpdateMob(mob.object_id(), now) &&
-        removal_count < removals.size()) {
-      removals[removal_count++] = mob.object_id();
+  {
+    const MobActionScope scope(*this, now);
+    mob_pool_.Update(now, DayTimeAt(util::NowUnixMillis()), user_pool_,
+                     channel_->rng);
+    // UpdateMob neither spawns nor removes, so the indexes stay valid. The
+    // removals it finds due run after the walk
+    std::array<ObjectId, constants::kMaxMobRemovalsPerTick> removals{};
+    size_t removal_count = 0;
+    for (size_t index = 0; index < mob_pool_.size(); ++index) {
+      const mob::Mob& mob = mob_pool_.mobs()[index];
+      if (mob.next_deadline() <= now && UpdateMob(mob.object_id(), now) &&
+          removal_count < removals.size()) {
+        removals[removal_count++] = mob.object_id();
+      }
+    }
+    for (const ObjectId id : std::span(removals).first(removal_count)) {
+      ExpireMob(id, now);
+    }
+    drop_pool_.Update(now, user_pool_);
+    reactor_pool_.Update(now, user_pool_);
+    RemovedSummonedList expired;
+    const size_t expired_count =
+        summoned_pool_.Update(now, user_pool_, expired);
+    for (const RemovedSummoned& left :
+         std::span(expired).first(expired_count)) {
+      if (user::User* owner = user_pool_.Find(left.summoned.owner_id())) {
+        owner->OnSummonedRemoved(left.summoned, left.leave);
+      }
+    }
+    for (user::User* user : user_pool_.users()) {
+      user->UpdateTemporaryStats(now);
+      user->UpdateFamiliar(now);
     }
   }
-  for (const ObjectId id : std::span(removals).first(removal_count)) {
-    ExpireMob(id, now);
-  }
-  drop_pool_.Update(now, user_pool_);
-  reactor_pool_.Update(now, user_pool_);
-  RemovedSummonedList expired;
-  const size_t expired_count = summoned_pool_.Update(now, user_pool_, expired);
-  for (const RemovedSummoned& left : std::span(expired).first(expired_count)) {
-    if (user::User* owner = user_pool_.Find(left.summoned.owner_id())) {
-      owner->OnSummonedRemoved(left.summoned, left.leave);
-    }
-  }
-  for (user::User* user : user_pool_.users()) {
-    user->UpdateTemporaryStats(now);
-    user->UpdateFamiliar(now);
-  }
+  user_pool_.FlushBroadcasts();
 }
 
 void Field::OnMobDead(const DeadMob& mob,
@@ -526,7 +552,7 @@ std::optional<combat::AttackResult> Field::OnUserAttack(
   }
 
   if (user.TakeRemoteRelay(now, false)) {
-    user_pool_.Broadcast(
+    user_pool_.BroadcastCoalesced(
         net::packets::user_remote::UserAttack(
             net::packets::user_remote::RemoteAttacker{
                 .character_id = user.character_id(),
@@ -1151,9 +1177,9 @@ void Field::OnUserHitByMob(user::User& user, const combat::HitRequest& hit,
   if (hit.damage <= 0) {
     if (hit.attack_index != combat::kHitBySkillObject &&
         user.TakeRemoteRelay(now, false)) {
-      user_pool_.Broadcast(net::packets::user_remote::UserHit(
-                               user.character_id(), hit, hit.damage),
-                           &user);
+      user_pool_.BroadcastCoalesced(net::packets::user_remote::UserHit(
+                                        user.character_id(), hit, hit.damage),
+                                    &user);
     }
     return;
   }
@@ -1199,7 +1225,7 @@ void Field::OnUserHitByMob(user::User& user, const combat::HitRequest& hit,
     user.OnHit(hit.damage);
   }
   if (relay && user.TakeRemoteRelay(now, false)) {
-    user_pool_.Broadcast(
+    user_pool_.BroadcastCoalesced(
         net::packets::user_remote::UserHit(user.character_id(), hit,
                                            replay.RelayDamage(hit.damage)),
         &user);
@@ -1705,7 +1731,7 @@ void Field::OnUserMove(user::User& user,
                                     .move_action = last->move_action});
   }
   static_cast<void>(user.TakeRemoteRelay(FieldClock::now(), true));
-  user_pool_.Broadcast(
+  user_pool_.BroadcastCoalesced(
       net::packets::user_pool::UserMove(user.character_id(), raw_path), &user);
 }
 
@@ -2317,7 +2343,7 @@ void Field::OnFamiliarMove(user::User& user, const uint8_t slot,
     summoned->foothold = last->fh;
     summoned->move_action = last->move_action;
   }
-  user_pool_.Broadcast(
+  user_pool_.BroadcastCoalesced(
       net::packets::familiar::FamiliarMove(user.character_id(), raw_path),
       &user);
 }
@@ -2474,14 +2500,14 @@ void Field::OnFamiliarAttack(user::User& user,
 void Field::OnUserEmotion(const user::User& user, const int32_t emotion,
                           const int32_t duration,
                           const bool by_item_option) const {
-  user_pool_.Broadcast(
+  user_pool_.BroadcastCoalesced(
       net::packets::user_pool::UserEmotion(user.character_id(), emotion,
                                            duration, by_item_option),
       &user);
 }
 
 bool Field::OnUserPortalTeleport(user::User& user,
-                                 const PortalTeleportRequest& request) {
+                                 const PortalTeleportRequest& request) const {
   const wz::Portal* portal =
       field_template_->GetPortalByName(request.portal_name);
   const wz::Portal* target =

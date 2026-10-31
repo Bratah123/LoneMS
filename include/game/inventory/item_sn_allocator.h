@@ -3,9 +3,14 @@
 
 #include <array>
 #include <asio/any_io_executor.hpp>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <expected>
+#include <functional>
 #include <memory>
+#include <string>
+#include <string_view>
 
 namespace lonems::db {
 class Database;
@@ -13,11 +18,17 @@ class Database;
 
 namespace lonems::game::inventory {
 
+// Cooldown after a failed block allocation before asking the database again
+inline constexpr auto kItemSnPrefetchRetryDelay = std::chrono::seconds(1);
+
 // Item SNs for one game context, the next block prefetched in the background
 class ItemSnAllocator : public std::enable_shared_from_this<ItemSnAllocator> {
  public:
+  using BlockFetcher = std::function<std::expected<int64_t, std::string>()>;
+
   // Without a database the allocator only holds blocks given to AddBlock
   ItemSnAllocator(db::Database* database, asio::any_io_executor executor);
+  ItemSnAllocator(asio::any_io_executor executor, BlockFetcher fetcher);
 
   [[nodiscard]] size_t available() const;
   // Precondition: available() > 0
@@ -32,10 +43,15 @@ class ItemSnAllocator : public std::enable_shared_from_this<ItemSnAllocator> {
     int64_t end = 0;
   };
 
-  db::Database* database_;
+  void CompletePrefetch(int64_t first);
+  void FailPrefetch(std::string_view message);
+
+  db::Database* database_ = nullptr;
   asio::any_io_executor executor_;
+  BlockFetcher fetcher_;
   std::array<Block, 2> blocks_{};
   bool fetching_ = false;
+  std::chrono::steady_clock::time_point retry_not_before_;
 };
 
 }  // namespace lonems::game::inventory

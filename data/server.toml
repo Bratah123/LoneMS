@@ -11,9 +11,9 @@ channels_per_world = 3
 
 # Multipliers for mob and quest EXP, mesos and drop chances, 1 to 1000
 [rates]
-exp = 1
-meso = 1
-drop = 1
+exp = 100
+meso = 10
+drop = 10
 
 # A channel listens on channel_base + world id * channel_world_stride + channel
 [ports]

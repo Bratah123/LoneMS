@@ -276,30 +276,6 @@ int Run() {
          channel_servers) {
       channel_server->StopNetwork();
     }
-    size_t channel_users = 0;
-    for (const std::unique_ptr<server::ChannelServer>& channel_server :
-         channel_servers) {
-      channel_users += channel_server->Shutdown();
-    }
-    util::LogInfo("[Shutdown] {} users left {} channels after {:.0f} ms.",
-                  channel_users, channel_servers.size(),
-                  util::MillisSince(shutdown_started));
-    const size_t cash_shop_users = cash_shop_server.Shutdown();
-    util::LogInfo("[Shutdown] {} users left the cash shop after {:.0f} ms.",
-                  cash_shop_users, util::MillisSince(shutdown_started));
-    const size_t chat_sessions = chat_server.Shutdown();
-    util::LogInfo("[Shutdown] {} chat connections closed after {:.0f} ms.",
-                  chat_sessions, util::MillisSince(shutdown_started));
-    migrations.ExpireAll();
-    parties.Drain();
-    guilds.Drain();
-    friends.Drain();
-    util::LogInfo(
-        "[Shutdown] Tickets expired, parties and guilds drained after {:.0f} "
-        "ms, stopping the threads.",
-        util::MillisSince(shutdown_started));
-    game_pool.Stop();
-    password_hasher.Stop();
     network_pool.Stop();
   });
 
@@ -312,8 +288,48 @@ int Run() {
   game_pool.Start();
   network_pool.Start();
   network_pool.Join();
-  game_pool.Join();
+
+  password_hasher.Stop();
   password_hasher.Join();
+  game_pool.Fence();
+
+  const size_t login_clients = login_server.Shutdown();
+  util::LogInfo("[Shutdown] {} login connections closed after {:.0f} ms.",
+                login_clients, util::MillisSince(shutdown_started));
+  size_t channel_users = 0;
+  for (const std::unique_ptr<server::ChannelServer>& channel_server :
+       channel_servers) {
+    channel_users += channel_server->Shutdown();
+  }
+  util::LogInfo("[Shutdown] {} users left {} channels after {:.0f} ms.",
+                channel_users, channel_servers.size(),
+                util::MillisSince(shutdown_started));
+  const size_t cash_shop_users = cash_shop_server.Shutdown();
+  util::LogInfo("[Shutdown] {} users left the cash shop after {:.0f} ms.",
+                cash_shop_users, util::MillisSince(shutdown_started));
+  const size_t chat_sessions = chat_server.Shutdown();
+  util::LogInfo("[Shutdown] {} chat connections closed after {:.0f} ms.",
+                chat_sessions, util::MillisSince(shutdown_started));
+
+  do {
+    parties.Drain();
+    guilds.Drain();
+    friends.Drain();
+    game_pool.Fence();
+    migrations.ExpireAll();
+    database.WaitUntilIdle();
+    game_pool.Fence();
+    parties.Drain();
+    guilds.Drain();
+    friends.Drain();
+  } while (database.in_flight() > 0);
+  util::LogInfo(
+      "[Shutdown] Tickets expired, parties, guilds and callbacks drained after "
+      "{:.0f} ms, stopping the threads.",
+      util::MillisSince(shutdown_started));
+
+  game_pool.Stop();
+  game_pool.Join();
   util::LogInfo("[Shutdown] Threads stopped after {:.0f} ms.",
                 util::MillisSince(shutdown_started));
   migrations.ExpireAll();

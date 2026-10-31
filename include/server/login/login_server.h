@@ -3,6 +3,7 @@
 
 #include <asio/io_context.hpp>
 #include <asio/steady_timer.hpp>
+#include <cstddef>
 #include <cstdint>
 #include <span>
 
@@ -34,6 +35,8 @@ class LoginServer : public net::PacketHandler {
 
   void Start();
   void StopNetwork();
+  // Cancels the sweep timer and closes remaining clients on the game context
+  size_t Shutdown();
 
   [[nodiscard]] db::Database& database() { return database_; }
   [[nodiscard]] PasswordHasher& password_hasher() { return password_hasher_; }
@@ -68,6 +71,7 @@ class LoginServer : public net::PacketHandler {
   void OnClose(net::ClientSocket& socket) override;
 
  private:
+  net::IoContextPool& game_pool_;
   asio::io_context& game_context_;
   db::Database& database_;
   PasswordHasher& password_hasher_;
@@ -79,6 +83,7 @@ class LoginServer : public net::PacketHandler {
   world::friends::FriendServices* friends_ = nullptr;
   ClientTable<LoginClient> clients_;
   asio::steady_timer sweep_timer_;
+  bool stopped_ = false;
   net::TcpServer tcp_server_;
 
   void ScheduleSweep();

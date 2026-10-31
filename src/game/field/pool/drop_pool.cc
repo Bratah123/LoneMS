@@ -29,6 +29,7 @@ void SendToViewers(const Drop& drop, const net::OutPacket& packet,
     users.Broadcast(packet);
     return;
   }
+  users.FlushBroadcasts();
   for (const uint32_t character_id :
        std::span(drop.visible_to).first(drop.visible_count)) {
     if (const user::User* user = users.Find(character_id); user != nullptr) {

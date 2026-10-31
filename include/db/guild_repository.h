@@ -8,6 +8,7 @@
 
 #include "db/character_repository.h"
 #include "db/connection.h"
+#include "db/pending_money_repository.h"
 #include "util/fixed_string.h"
 
 namespace lonems::db {
@@ -145,6 +146,18 @@ struct GuildRows {
   std::vector<GuildBbsReplyRow> bbs_replies;
 };
 
+struct GuildAllianceRow {
+  uint32_t guild_id = 0;
+  uint32_t alliance_id = 0;
+  uint32_t alliance_seq = 0;
+};
+
+struct GuildMemberAllianceRow {
+  uint32_t character_id = 0;
+  uint32_t guild_id = 0;
+  int32_t alliance_grade = 0;
+};
+
 enum class GuildCreateOutcome : uint8_t {
   kCreated,
   kNameUsed,
@@ -156,6 +169,11 @@ enum class GuildCreateOutcome : uint8_t {
                                            uint8_t world_id);
 [[nodiscard]] Status SaveGuild(Connection& connection, uint8_t world_id,
                                const GuildRow& guild);
+// Non-paid, non-alliance guild fields written on the world shard
+[[nodiscard]] Status SaveGuildState(Connection& connection, uint8_t world_id,
+                                    const GuildRow& guild);
+[[nodiscard]] Status SaveGuildAlliance(Connection& connection, uint8_t world_id,
+                                       const GuildAllianceRow& guild);
 [[nodiscard]] Status DeleteGuild(Connection& connection, uint8_t world_id,
                                  uint32_t guild_id);
 [[nodiscard]] Status SaveGuildMember(Connection& connection, uint8_t world_id,
@@ -172,42 +190,63 @@ enum class GuildCreateOutcome : uint8_t {
 // True when the character is a guild's master (grade 1)
 [[nodiscard]] Result<bool> IsGuildMaster(Connection& connection,
                                          uint32_t character_id);
-// One transaction: the guild, its master and the creator's save with the fee
+// One transaction: the guild, its master and the creator's save with the fee.
+// A refused attempt records refund in pending_money on the same connection
 [[nodiscard]] Result<GuildCreateOutcome> CreateGuild(
     Connection& connection, uint8_t world_id, const GuildRow& guild,
-    const GuildMemberRow& master, const CharacterRows& creator);
+    const GuildMemberRow& master, const CharacterRows& creator,
+    const PendingMoneyRow& refund);
 
 enum class AlliancePaidOutcome : uint8_t {
   kSaved,
   kNameUsed,
   // A newer save of the payer is stored, so its meso fee was not saved
   kStaleCharacter,
+  kMissingGuild,
+  kMissingAlliance,
 };
 
 [[nodiscard]] Status SaveAlliance(Connection& connection, uint8_t world_id,
                                   const AllianceRow& alliance);
+// Non-paid alliance fields written on the world shard
+[[nodiscard]] Status SaveAllianceState(Connection& connection, uint8_t world_id,
+                                       const AllianceRow& alliance);
 [[nodiscard]] Status DeleteAlliance(Connection& connection, uint8_t world_id,
                                     uint32_t alliance_id);
-// One transaction: the alliance, its guilds and members, and the creator's
-// save with the fee
+// One transaction: the alliance, its guilds' and members' alliance fields, and
+// the creator's save with the fee. A refused attempt records refund in
+// pending_money on the same connection
 [[nodiscard]] Result<AlliancePaidOutcome> CreateAlliance(
     Connection& connection, uint8_t world_id, const AllianceRow& alliance,
-    std::span<const GuildRow> guilds, std::span<const GuildMemberRow> members,
-    const CharacterRows& creator);
-// One transaction: the raised capacity and the payer's save with the fee
+    std::span<const GuildAllianceRow> guilds,
+    std::span<const GuildMemberAllianceRow> members,
+    const CharacterRows& creator, const PendingMoneyRow& refund);
+// One transaction: the raised capacity and the payer's save with the fee. A
+// refused attempt records refund in pending_money on the same connection
 [[nodiscard]] Result<AlliancePaidOutcome> SaveAllianceCapacity(
-    Connection& connection, uint8_t world_id, const AllianceRow& alliance,
-    const CharacterRows& payer);
+    Connection& connection, uint8_t world_id, uint32_t alliance_id,
+    uint32_t max_member_num, const CharacterRows& payer,
+    const PendingMoneyRow& refund);
 
 // What a paid guild change bought, so a rerun can tell it was applied
 enum class GuildPaidChange : uint8_t {
   kMaxMemberNum,
   kMark,
 };
-// One transaction: the guild row and the payer's save with the fee
+struct GuildPaidRow {
+  uint32_t guild_id = 0;
+  GuildPaidChange change = GuildPaidChange::kMaxMemberNum;
+  uint32_t max_member_num = 0;
+  uint16_t mark_bg = 0;
+  uint8_t mark_bg_color = 0;
+  uint16_t mark = 0;
+  uint8_t mark_color = 0;
+};
+// One transaction: the paid guild column(s) and the payer's save with the fee.
+// A refused attempt records refund in pending_money on the same connection
 [[nodiscard]] Result<AlliancePaidOutcome> SaveGuildPaid(
-    Connection& connection, uint8_t world_id, const GuildRow& guild,
-    GuildPaidChange change, const CharacterRows& payer);
+    Connection& connection, uint8_t world_id, const GuildPaidRow& paid,
+    const CharacterRows& payer, const PendingMoneyRow& refund);
 
 [[nodiscard]] Status SaveGuildBbsRecord(Connection& connection,
                                         uint8_t world_id,

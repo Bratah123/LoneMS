@@ -200,7 +200,7 @@ class Field {
                      bool by_item_option) const;
   // CP 245: moves the user to the target portal. False when refused
   [[nodiscard]] bool OnUserPortalTeleport(user::User& user,
-                                          const PortalTeleportRequest& request);
+                                          const PortalTeleportRequest& request) const;
   // CP 85 through a portal: where the portal leads, or nullopt when refused
   [[nodiscard]] std::optional<TransferTarget> OnUserTransferFieldRequest(
       const user::User& user, const TransferFieldRequest& request) const;

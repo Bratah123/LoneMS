@@ -1,7 +1,9 @@
 #include "server/channel/script_conversation.h"
 
 #include <chrono>
+#include <cstddef>
 #include <cstdint>
+#include <deque>
 #include <expected>
 #include <format>
 #include <memory>
@@ -41,14 +43,165 @@
 
 namespace lonems::server {
 
+struct ScriptTrampoline {
+  struct TrackedUser {
+    user::User* raw = nullptr;
+    std::weak_ptr<user::User> weak;
+    bool managed = false;
+
+    [[nodiscard]] user::User* Resolve(std::shared_ptr<user::User>& keep) const {
+      if (!managed) {
+        return raw;
+      }
+      keep = weak.lock();
+      return keep.get();
+    }
+  };
+
+  struct PendingEndAction {
+    TrackedUser user;
+    script::EndAction action;
+    std::string source_script;
+  };
+
+  struct PendingFieldScript {
+    TrackedUser user;
+    game::field::FieldKey field_key{};
+    uint8_t user_field_key = 0;
+    std::string name;
+  };
+
+  using Continuation = std::variant<PendingEndAction, PendingFieldScript>;
+
+  bool active = false;
+  bool staging = false;
+  size_t chained_steps = 0;
+  std::string last_script;
+  std::vector<Continuation> staged;
+  std::deque<Continuation> queue;
+};
+
 namespace {
 
 constexpr std::string_view kNpcFallbackScript = "fallback";
+constexpr size_t kMaxChainedScriptSteps = 16;
 
 std::string ConversationOwner(const user::User& user) {
   return std::format("{} {}",
                      user.character_data().character_stat().character_name,
                      user.character_id());
+}
+
+ScriptTrampoline& GetTrampoline(ChannelServer& server) {
+  std::shared_ptr<ScriptTrampoline>& slot = server.script_trampoline();
+  if (slot == nullptr) {
+    slot = std::make_shared<ScriptTrampoline>();
+  }
+  return *slot;
+}
+
+ScriptTrampoline::TrackedUser CaptureUser(user::User& user) {
+  const std::weak_ptr<user::User> empty;
+  std::weak_ptr<user::User> weak = user.weak_from_this();
+  const bool managed = weak.owner_before(empty) || empty.owner_before(weak);
+  return {.raw = &user, .weak = std::move(weak), .managed = managed};
+}
+
+bool IsUserUnavailable(const user::User* user) {
+  return user == nullptr || user->state() == user::UserState::kMigrated ||
+         user->state() == user::UserState::kDetached ||
+         user->socket().handler_closed();
+}
+
+class TrampolineScope {
+ public:
+  explicit TrampolineScope(ScriptTrampoline& trampoline)
+      : trampoline_(trampoline) {
+    trampoline_.active = true;
+    trampoline_.staging = false;
+    trampoline_.chained_steps = 0;
+    trampoline_.staged.clear();
+  }
+  ~TrampolineScope() {
+    trampoline_.active = false;
+    trampoline_.staging = false;
+    trampoline_.chained_steps = 0;
+    trampoline_.last_script.clear();
+    trampoline_.staged.clear();
+    trampoline_.queue.clear();
+  }
+  TrampolineScope(const TrampolineScope&) = delete;
+  TrampolineScope& operator=(const TrampolineScope&) = delete;
+  TrampolineScope(TrampolineScope&&) = delete;
+  TrampolineScope& operator=(TrampolineScope&&) = delete;
+
+ private:
+  ScriptTrampoline& trampoline_;
+};
+
+class StageScope {
+ public:
+  explicit StageScope(ScriptTrampoline& trampoline) : trampoline_(trampoline) {
+    trampoline_.staging = true;
+    trampoline_.staged.clear();
+  }
+  ~StageScope() { trampoline_.staging = false; }
+  StageScope(const StageScope&) = delete;
+  StageScope& operator=(const StageScope&) = delete;
+  StageScope(StageScope&&) = delete;
+  StageScope& operator=(StageScope&&) = delete;
+
+ private:
+  ScriptTrampoline& trampoline_;
+};
+
+void EnqueueContinuation(ScriptTrampoline& trampoline,
+                         ScriptTrampoline::Continuation task) {
+  if (trampoline.staging) {
+    trampoline.staged.push_back(std::move(task));
+  } else {
+    trampoline.queue.push_back(std::move(task));
+  }
+}
+
+void PrependStaged(ScriptTrampoline& trampoline) {
+  for (auto it = trampoline.staged.rbegin(); it != trampoline.staged.rend();
+       ++it) {
+    trampoline.queue.push_front(std::move(*it));
+  }
+  trampoline.staged.clear();
+}
+
+std::string DescribeEndAction(const script::EndAction& action) {
+  if (const auto* warp = std::get_if<script::WarpAction>(&action)) {
+    return std::format("warp({})", warp->field_id);
+  }
+  if (const auto* shop = std::get_if<script::OpenShopAction>(&action)) {
+    if (shop->shop_id) {
+      return std::format("openShop(npc={}, shop={})", shop->npc_template_id,
+                         *shop->shop_id);
+    }
+    return std::format("openShop(npc={})", shop->npc_template_id);
+  }
+  if (const auto* talk = std::get_if<script::NpcTalkAction>(&action)) {
+    return std::format("openNpc({})", talk->npc_template_id);
+  }
+  if (const auto* event = std::get_if<script::EventStartAction>(&action)) {
+    return std::format("startEvent({})", event->name);
+  }
+  return "unknown";
+}
+
+std::expected<script::ConversationHandle, script::StartError>
+StartTrackedScript(ChannelServer& server, script::ConversationStart start) {
+  std::string label =
+      std::format("{}:{}", script::ScriptTypeFolder(start.type), start.name);
+  auto started =
+      server.field_manager().script_engine().Start(std::move(start));
+  if (started) {
+    GetTrampoline(server).last_script = std::move(label);
+  }
+  return started;
 }
 
 void Warp(ChannelServer& server, user::User& user,
@@ -77,6 +230,98 @@ void Warp(ChannelServer& server, user::User& user,
   }
   server.field_manager().TransferUser(user, target,
                                       game::field::FieldClock::now());
+}
+
+void RunEndAction(ChannelServer& server, user::User& user,
+                  const script::EndAction& action) {
+  if (const auto* warp = std::get_if<script::WarpAction>(&action)) {
+    Warp(server, user, *warp);
+  } else if (const auto* shop = std::get_if<script::OpenShopAction>(&action)) {
+    std::ignore =
+        OpenNpcShop(server, user, shop->npc_template_id, shop->shop_id);
+  } else if (const auto* talk = std::get_if<script::NpcTalkAction>(&action)) {
+    StartNpcConversation(server, user, talk->npc_template_id);
+  } else if (const auto* event =
+                 std::get_if<script::EventStartAction>(&action)) {
+    std::ignore = StartEvent(server, user, event->name, event->field_id,
+                             event->with_party);
+  }
+}
+
+void StartFieldEnterScript(ChannelServer& server, user::User& user,
+                           const game::field::Field& field,
+                           const std::string_view name) {
+  if (name.empty()) {
+    return;
+  }
+  user.clear_conversation();
+  script::ConversationStart start =
+      MakeScriptStart(script::ScriptType::kField, name, user);
+  start.field = script::Field{.field_id = field.field_id()};
+  const auto started = StartTrackedScript(server, std::move(start));
+  if (!started) {
+    if (started.error() == script::StartError::kScriptNotFound) {
+      util::LogInfo(
+          "[Script] field {} has no script, add scripts/field/{}.luau ({})",
+          field.field_id(), name, ConversationOwner(user));
+    }
+    return;
+  }
+  FinishScriptStep(server, user, *started);
+}
+
+void DrainQueue(ChannelServer& server, ScriptTrampoline& trampoline) {
+  while (!trampoline.queue.empty()) {
+    ScriptTrampoline::Continuation task = std::move(trampoline.queue.front());
+    trampoline.queue.pop_front();
+
+    if (const auto* end =
+            std::get_if<ScriptTrampoline::PendingEndAction>(&task)) {
+      std::shared_ptr<user::User> keep;
+      user::User* resolved = end->user.Resolve(keep);
+      if (IsUserUnavailable(resolved)) {
+        continue;
+      }
+      if (trampoline.chained_steps >= kMaxChainedScriptSteps) {
+        const int32_t current_field_id =
+            resolved->field() != nullptr ? resolved->field()->field_id() : -1;
+        util::LogError(
+            "[Script] aborting script chain after {} steps for {} in field "
+            "{} (from {} -> {})",
+            trampoline.chained_steps, ConversationOwner(*resolved),
+            current_field_id,
+            end->source_script.empty() ? "conversation" : end->source_script,
+            DescribeEndAction(end->action));
+        break;
+      }
+      ++trampoline.chained_steps;
+      {
+        const StageScope stage(trampoline);
+        RunEndAction(server, *resolved, end->action);
+      }
+      PrependStaged(trampoline);
+      continue;
+    }
+
+    const auto& field_script =
+        std::get<ScriptTrampoline::PendingFieldScript>(task);
+    std::shared_ptr<user::User> keep;
+    user::User* resolved = field_script.user.Resolve(keep);
+    if (IsUserUnavailable(resolved)) {
+      continue;
+    }
+    const game::field::Field* field = resolved->field();
+    if (field == nullptr || field->key() != field_script.field_key ||
+        resolved->field_key() != field_script.user_field_key ||
+        HasOpenConversation(server, *resolved)) {
+      continue;
+    }
+    {
+      const StageScope stage(trampoline);
+      StartFieldEnterScript(server, *resolved, *field, field_script.name);
+    }
+    PrependStaged(trampoline);
+  }
 }
 
 std::string_view QuestScriptName(const wz::QuestTemplate& quest,
@@ -110,27 +355,25 @@ script::ConversationStart MakeScriptStart(const script::ScriptType type,
 
 void FinishScriptStep(ChannelServer& server, user::User& user,
                       const script::ConversationHandle handle) {
+  ScriptTrampoline& trampoline = GetTrampoline(server);
+  std::string source_script = std::exchange(trampoline.last_script, {});
   script::ScriptEngine& engine = server.field_manager().script_engine();
   if (engine.IsOpen(handle)) {
     user.set_conversation(handle);
   } else {
     user.clear_conversation();
   }
-  const std::optional<script::EndAction> action = engine.TakeEndAction(handle);
+  std::optional<script::EndAction> action = engine.TakeEndAction(handle);
   if (!action) {
     return;
   }
-  if (const auto* warp = std::get_if<script::WarpAction>(&*action)) {
-    Warp(server, user, *warp);
-  } else if (const auto* shop = std::get_if<script::OpenShopAction>(&*action)) {
-    std::ignore =
-        OpenNpcShop(server, user, shop->npc_template_id, shop->shop_id);
-  } else if (const auto* talk = std::get_if<script::NpcTalkAction>(&*action)) {
-    StartNpcConversation(server, user, talk->npc_template_id);
-  } else if (const auto* event =
-                 std::get_if<script::EventStartAction>(&*action)) {
-    std::ignore = StartEvent(server, user, event->name, event->field_id,
-                             event->with_party);
+  EnqueueContinuation(trampoline, ScriptTrampoline::PendingEndAction{
+                                      .user = CaptureUser(user),
+                                      .action = std::move(*action),
+                                      .source_script = std::move(source_script)});
+  if (!trampoline.active) {
+    const TrampolineScope scope(trampoline);
+    DrainQueue(server, trampoline);
   }
 }
 
@@ -176,6 +419,11 @@ bool StartEvent(ChannelServer& server, user::User& user,
       }
     }
   }
+  ScriptTrampoline& trampoline = GetTrampoline(server);
+  std::optional<TrampolineScope> scope;
+  if (!trampoline.active) {
+    scope.emplace(trampoline);
+  }
   if (!manager.EnterInstance(user, instance, field_id, now)) {
     util::LogWarn(
         "[Script] event {} (instance {}): {} could not enter field "
@@ -196,12 +444,14 @@ bool StartEvent(ChannelServer& server, user::User& user,
           name, instance.id(), member->character_id());
     }
   }
+  if (scope) {
+    DrainQueue(server, trampoline);
+  }
   return true;
 }
 
 void StartNpcConversation(ChannelServer& server, user::User& user,
                           const int32_t template_id) {
-  script::ScriptEngine& engine = server.field_manager().script_engine();
   const std::vector<std::string> names = script::NpcScriptNames(
       template_id, wz::NpcInfo::Get().GetNpcTemplate(template_id),
       script::ScriptDate(std::chrono::system_clock::now()));
@@ -209,7 +459,7 @@ void StartNpcConversation(ChannelServer& server, user::User& user,
     script::ConversationStart start =
         MakeScriptStart(script::ScriptType::kNpc, name, user);
     start.npc = script::ScriptSpeaker{.template_id = template_id};
-    const auto started = engine.Start(std::move(start));
+    const auto started = StartTrackedScript(server, std::move(start));
     if (!started && started.error() == script::StartError::kScriptNotFound) {
       continue;
     }
@@ -223,39 +473,10 @@ void StartNpcConversation(ChannelServer& server, user::User& user,
   script::ConversationStart fallback =
       MakeScriptStart(script::ScriptType::kNpc, kNpcFallbackScript, user);
   fallback.npc = script::ScriptSpeaker{.template_id = template_id};
-  if (const auto started = engine.Start(std::move(fallback))) {
+  if (const auto started = StartTrackedScript(server, std::move(fallback))) {
     FinishScriptStep(server, user, *started);
   }
 }
-
-namespace {
-
-// False when the user left the field or a dialog is still open
-bool RunFieldEnterScript(ChannelServer& server, user::User& user,
-                         const game::field::Field& field,
-                         const std::string_view name) {
-  if (name.empty()) {
-    return true;
-  }
-  user.clear_conversation();
-  script::ConversationStart start =
-      MakeScriptStart(script::ScriptType::kField, name, user);
-  start.field = script::Field{.field_id = field.field_id()};
-  const auto started =
-      server.field_manager().script_engine().Start(std::move(start));
-  if (!started) {
-    if (started.error() == script::StartError::kScriptNotFound) {
-      util::LogInfo(
-          "[Script] field {} has no script, add scripts/field/{}.luau ({})",
-          field.field_id(), name, ConversationOwner(user));
-    }
-    return true;
-  }
-  FinishScriptStep(server, user, *started);
-  return user.field() == &field && !HasOpenConversation(server, user);
-}
-
-}  // namespace
 
 void RunFieldEnterScripts(ChannelServer& server, user::User& user) {
   const game::field::Field* field = user.field();
@@ -263,11 +484,36 @@ void RunFieldEnterScripts(ChannelServer& server, user::User& user) {
     return;
   }
   const wz::FieldTemplate& data = field->field_template();
-  if (field->user_pool().users().size() == 1 &&
-      !RunFieldEnterScript(server, user, *field, data.on_first_user_enter())) {
+  const bool run_first = field->user_pool().users().size() == 1 &&
+                         !data.on_first_user_enter().empty();
+  const bool run_enter = !data.on_user_enter().empty();
+  if (!run_first && !run_enter) {
     return;
   }
-  std::ignore = RunFieldEnterScript(server, user, *field, data.on_user_enter());
+  ScriptTrampoline& trampoline = GetTrampoline(server);
+  const ScriptTrampoline::TrackedUser tracked = CaptureUser(user);
+  const game::field::FieldKey field_key = field->key();
+  const uint8_t user_field_key = user.field_key();
+  if (run_first) {
+    EnqueueContinuation(trampoline,
+                        ScriptTrampoline::PendingFieldScript{
+                            .user = tracked,
+                            .field_key = field_key,
+                            .user_field_key = user_field_key,
+                            .name = std::string(data.on_first_user_enter())});
+  }
+  if (run_enter) {
+    EnqueueContinuation(trampoline,
+                        ScriptTrampoline::PendingFieldScript{
+                            .user = tracked,
+                            .field_key = field_key,
+                            .user_field_key = user_field_key,
+                            .name = std::string(data.on_user_enter())});
+  }
+  if (!trampoline.active) {
+    const TrampolineScope scope(trampoline);
+    DrainQueue(server, trampoline);
+  }
 }
 
 void RunReactorScript(ChannelServer& server, user::User& user,
@@ -286,8 +532,7 @@ void RunReactorScript(ChannelServer& server, user::User& user,
                                   .object_id = hit.object_id,
                                   .x = hit.x,
                                   .y = hit.y};
-  const auto started =
-      server.field_manager().script_engine().Start(std::move(start));
+  const auto started = StartTrackedScript(server, std::move(start));
   if (!started) {
     if (started.error() == script::StartError::kScriptNotFound) {
       util::LogInfo(
@@ -312,8 +557,7 @@ bool RunItemScript(ChannelServer& server, user::User& user,
       MakeScriptStart(script::ScriptType::kItem, item->spec_script(), user);
   start.npc = script::ScriptSpeaker{.template_id = item->spec_npc()};
   start.item = script::Item{.item_id = item_id, .position = position};
-  const auto started =
-      server.field_manager().script_engine().Start(std::move(start));
+  const auto started = StartTrackedScript(server, std::move(start));
   if (!started) {
     if (started.error() == script::StartError::kScriptNotFound) {
       util::LogInfo(
@@ -346,8 +590,7 @@ bool StartQuestScript(ChannelServer& server, user::User& user,
       MakeScriptStart(script::ScriptType::kQuest, name, user);
   start.npc = script::ScriptSpeaker{.template_id = npc_template_id};
   start.quest = script::Quest{.quest_id = static_cast<uint16_t>(quest_id)};
-  const auto started =
-      server.field_manager().script_engine().Start(std::move(start));
+  const auto started = StartTrackedScript(server, std::move(start));
   if (!started) {
     if (started.error() == script::StartError::kScriptNotFound) {
       util::LogInfo(

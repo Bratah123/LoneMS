@@ -1,7 +1,9 @@
 #ifndef LONEMS_USER_USER_H_
 #define LONEMS_USER_USER_H_
 
+#include <algorithm>
 #include <array>
+#include <cassert>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -61,6 +63,8 @@ class QuestTemplate;
 }  // namespace lonems::wz
 
 namespace lonems::user {
+
+struct CharacterSnapshot;
 
 enum class UserState : uint8_t {
   kEntering,
@@ -252,9 +256,11 @@ class User : public std::enable_shared_from_this<User> {
   void set_state(UserState state) { state_ = state; }
 
   [[nodiscard]] const game::character::CharacterData& character_data() const {
+    assert(character_data_ != nullptr);
     return *character_data_;
   }
   [[nodiscard]] game::character::CharacterData& mutable_character_data() {
+    assert(character_data_ != nullptr);
     return *character_data_;
   }
   [[nodiscard]] const KeyMappedData& key_mapped() const { return key_mapped_; }
@@ -423,8 +429,21 @@ class User : public std::enable_shared_from_this<User> {
   }
   void clear_conversation() { conversation_.reset(); }
 
-  [[nodiscard]] bool dirty() const { return dirty_; }
-  void MarkDirty() { dirty_ = true; }
+  [[nodiscard]] bool dirty() const { return edit_seq_ > saved_edit_seq_; }
+  void MarkDirty() { ++edit_seq_; }
+  [[nodiscard]] uint64_t edit_seq() const { return edit_seq_; }
+  void MarkSaved(const uint64_t seq) {
+    saved_edit_seq_ = std::max(saved_edit_seq_, seq);
+  }
+  [[nodiscard]] uint64_t in_flight_save_edit_seq() const {
+    return in_flight_save_edit_seq_;
+  }
+  void set_in_flight_save_edit_seq(const uint64_t seq) {
+    in_flight_save_edit_seq_ = seq;
+  }
+  [[nodiscard]] std::chrono::steady_clock::time_point last_snapshot_at() const {
+    return last_snapshot_at_;
+  }
 
   // CUser::SetActiveNickItem 0x1448B40 for CP 119, kept in QR 7290
   [[nodiscard]] ActiveLookChange SetActiveNickItem(
@@ -672,9 +691,12 @@ class User : public std::enable_shared_from_this<User> {
   [[nodiscard]] bool dead() const;
   // The death return (CP 85 target 0): HP back, the hold and buffs cleared
   void Revive();
-  // One LP 529-575 relay of this user. An essential one is never refused
+  // One LP 529-575 relay of this user, scaled down past the crowd pivot. An
+  // essential one is never refused
   [[nodiscard]] bool TakeRemoteRelay(std::chrono::steady_clock::time_point now,
                                      bool essential);
+  [[nodiscard]] bool TakeRemoteRelay(std::chrono::steady_clock::time_point now,
+                                     bool essential, size_t field_users);
   // CP 231 / 230 / 927: the keydown hold the attack packets are checked by
   void OnSkillPrepareRequest(const game::combat::SkillPrepareRequest& request,
                              std::chrono::steady_clock::time_point now);
@@ -874,6 +896,9 @@ class User : public std::enable_shared_from_this<User> {
                        game::inventory::InventoryItem item);
   // A unique serial number for a row written before the reply, such as a charge
   [[nodiscard]] std::optional<int64_t> TakeSerialNumber();
+  // Copies the character and live cooltimes for an online save
+  [[nodiscard]] CharacterSnapshot SnapshotCharacterData(
+      std::chrono::steady_clock::time_point now);
   // Moves the character out for a save or a migration ticket
   [[nodiscard]] std::unique_ptr<game::character::CharacterData>
   ReleaseCharacterData();
@@ -1001,6 +1026,9 @@ class User : public std::enable_shared_from_this<User> {
   // The CharacterData mSkillCooltime record, which SetField sends, and back
   void LoadSkillCooltimes(std::chrono::steady_clock::time_point now);
   void StoreSkillCooltimes(std::chrono::steady_clock::time_point now);
+  void StoreSkillCooltimesTo(
+      std::vector<game::character::SkillCooltime>& stored,
+      std::chrono::steady_clock::time_point now) const;
 
   // A running skill cooltime. The record holds it while the user is away
   struct SkillCooltime {
@@ -1105,7 +1133,10 @@ class User : public std::enable_shared_from_this<User> {
   bool in_game_direction_mode_ = false;
   InGameForcedFlip forced_flip_ = InGameForcedFlip::kNone;
   std::optional<script::ConversationHandle> conversation_;
-  bool dirty_ = false;
+  uint64_t edit_seq_ = 0;
+  uint64_t saved_edit_seq_ = 0;
+  uint64_t in_flight_save_edit_seq_ = 0;
+  std::chrono::steady_clock::time_point last_snapshot_at_;
   std::optional<int32_t> active_damage_skin_;
   std::chrono::steady_clock::time_point last_nick_item_change_;
   std::chrono::steady_clock::time_point last_customize_effect_change_;

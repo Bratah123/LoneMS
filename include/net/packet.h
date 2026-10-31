@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <limits>
 #include <span>
 #include <string_view>
 #include <utility>
@@ -125,11 +126,13 @@ class OutPacket {
   void Encode8(uint64_t value) { EncodeRaw(value); }
 
   void EncodeStr(std::string_view value) {
-    Reserve(sizeof(uint16_t) + value.size());
-    const auto length = static_cast<uint16_t>(value.size());
-    std::memcpy(buffer_.data() + size_, &length, sizeof(length));
-    size_ += sizeof(length);
-    Write(value.data(), value.size());
+    const size_t length =
+        std::min<size_t>(value.size(), std::numeric_limits<uint16_t>::max());
+    Reserve(sizeof(uint16_t) + length);
+    const auto prefix = static_cast<uint16_t>(length);
+    std::memcpy(buffer_.data() + size_, &prefix, sizeof(prefix));
+    size_ += sizeof(prefix);
+    Write(value.data(), length);
   }
 
   void EncodeFixedStr(std::string_view value, size_t size) {

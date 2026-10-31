@@ -86,6 +86,8 @@ class ClientSocket : public std::enable_shared_from_this<ClientSocket> {
   // A broadcast logs one line for all its recipients, so each send skips its
   // own
   void SendBroadcastPacket(const OutPacket& packet);
+  // Appends pre-framed [uint16_t length][payload] spans under one lock/flush.
+  void SendFramedBatch(std::span<const std::span<const uint8_t>> framed_spans);
   void LogBroadcast(const OutPacket& packet, size_t recipients) const;
   void Close();
 
@@ -104,6 +106,11 @@ class ClientSocket : public std::enable_shared_from_this<ClientSocket> {
   // True once the TcpServer stopped. Packets are then dropped undispatched
   [[nodiscard]] bool dispatch_stopped() const {
     return stopped_ != nullptr && stopped_->load(std::memory_order_acquire);
+  }
+
+  // True once closing has started on any thread
+  [[nodiscard]] bool closing() const noexcept {
+    return closing_.load(std::memory_order_acquire);
   }
 
   // True once OnClose has run. Read it only on the handler context
@@ -153,6 +160,7 @@ class ClientSocket : public std::enable_shared_from_this<ClientSocket> {
   std::shared_ptr<const std::atomic<bool>> stopped_;
   std::string address_;
   void* context_ = nullptr;
+  std::atomic<bool> closing_{false};
   bool handler_closed_ = false;
   Iv send_iv_;
   Iv recv_iv_;

@@ -435,6 +435,22 @@ constexpr std::array<StatementDefinition, kStatementCount> kStatements{
           "ggp = VALUES(ggp), battle_sp = VALUES(battle_sp), "
           "join_setting_set = VALUES(join_setting_set), join_setting = "
           "VALUES(join_setting), join_req_level = VALUES(join_req_level)"},
+     {.id = StatementId::kUpdateGuildState,
+      .sql =
+          "UPDATE guilds SET name = ?, grade_name_1 = ?, grade_name_2 = ?, "
+          "grade_name_3 = ?, grade_name_4 = ?, grade_name_5 = ?, notice = ?, "
+          "point = ?, point_inc_time = ?, season_point = ?, level = ?, "
+          "ggp = ?, battle_sp = ?, join_setting_set = ?, join_setting = ?, "
+          "join_req_level = ? WHERE world_id = ? AND id = ?"},
+     {.id = StatementId::kUpdateGuildMaxMemberNum,
+      .sql = "UPDATE guilds SET max_member_num = ? WHERE world_id = ? AND "
+             "id = ? AND max_member_num < ?"},
+     {.id = StatementId::kUpdateGuildMark,
+      .sql = "UPDATE guilds SET mark_bg = ?, mark_bg_color = ?, mark = ?, "
+             "mark_color = ? WHERE world_id = ? AND id = ?"},
+     {.id = StatementId::kUpdateGuildAlliance,
+      .sql = "UPDATE guilds SET alliance_id = ?, alliance_seq = ? WHERE "
+             "world_id = ? AND id = ?"},
      {.id = StatementId::kInsertGuild,
       .sql = "INSERT INTO guilds (world_id, id, name, grade_name_1, "
              "grade_name_2, grade_name_3, grade_name_4, grade_name_5, "
@@ -454,6 +470,9 @@ constexpr std::array<StatementDefinition, kStatementCount> kStatements{
              "VALUES(alliance_grade), commitment = VALUES(commitment), "
              "day_commitment = VALUES(day_commitment), igp = VALUES(igp), "
              "commitment_inc_time = VALUES(commitment_inc_time)"},
+     {.id = StatementId::kUpdateGuildMemberAllianceGrade,
+      .sql = "UPDATE guild_members SET alliance_grade = ? WHERE "
+             "character_id = ? AND world_id = ? AND guild_id = ?"},
      {.id = StatementId::kDeleteGuildMember,
       .sql = "DELETE FROM guild_members WHERE character_id = ?"},
      {.id = StatementId::kUpsertGuildJoinRequest,
@@ -490,6 +509,13 @@ constexpr std::array<StatementDefinition, kStatementCount> kStatements{
              "VALUES(grade_name_4), grade_name_5 = VALUES(grade_name_5), "
              "max_member_num = VALUES(max_member_num), notice = "
              "VALUES(notice)"},
+     {.id = StatementId::kUpdateAllianceState,
+      .sql = "UPDATE alliances SET name = ?, grade_name_1 = ?, "
+             "grade_name_2 = ?, grade_name_3 = ?, grade_name_4 = ?, "
+             "grade_name_5 = ?, notice = ? WHERE world_id = ? AND id = ?"},
+     {.id = StatementId::kUpdateAllianceMaxMemberNum,
+      .sql = "UPDATE alliances SET max_member_num = ? WHERE world_id = ? AND "
+             "id = ? AND max_member_num < ?"},
      {.id = StatementId::kDeleteAlliance,
       .sql = "DELETE FROM alliances WHERE world_id = ? AND id = ?"},
      {.id = StatementId::kSelectAllianceMaxMemberNum,

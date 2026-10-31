@@ -280,6 +280,8 @@ class GuildService {
   void Refund(uint32_t character_id, uint64_t request_id,
               db::PendingMoneySource source, int32_t money,
               std::shared_ptr<const net::OutPacket> packet);
+  void DeliverRefund(uint32_t character_id, uint64_t request_id, int32_t money,
+                     std::shared_ptr<const net::OutPacket> packet);
   // Guild cooldown of 91001018 / 19, the SKILLENTRY FILETIME
   [[nodiscard]] static bool IsMasterSkillCoolingDown(const Guild& guild,
                                                      int32_t skill_id,
@@ -298,8 +300,7 @@ class GuildService {
   void UpdateRank(Guild& guild);
   // finish gets the guild once the fee and the change are saved, nullptr
   // when the fee went back
-  void SavePaidGuild(uint32_t character_id, const Guild& guild,
-                     const db::GuildRow& row, db::GuildPaidChange change,
+  void SavePaidGuild(uint32_t character_id, const db::GuildPaidRow& paid,
                      std::shared_ptr<user::CharacterSnapshot> snapshot,
                      db::PendingMoneySource source, int32_t money,
                      std::shared_ptr<const net::OutPacket> failed,

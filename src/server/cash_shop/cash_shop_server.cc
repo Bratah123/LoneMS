@@ -1,7 +1,9 @@
 #include "server/cash_shop/cash_shop_server.h"
 
 #include <algorithm>
+#include <asio/error_code.hpp>
 #include <asio/post.hpp>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <exception>
@@ -11,6 +13,7 @@
 #include <memory>
 #include <optional>
 #include <span>
+#include <tuple>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -81,12 +84,7 @@ constexpr size_t kSerialNumbersPerPurchase = 2;
 }
 
 [[nodiscard]] user::CharacterSnapshot TakeSnapshot(user::User& user) {
-  const uint64_t save_seq = user.mutable_character_data().TakeSaveSeq();
-  return user::CharacterSnapshot{
-      .character = std::make_unique<game::character::CharacterData>(
-          user.character_data()),
-      .key_mapped = user.key_mapped(),
-      .save_seq = save_seq};
+  return user.SnapshotCharacterData(std::chrono::steady_clock::now());
 }
 
 [[nodiscard]] cs::WishList MakeWishList(
@@ -111,6 +109,7 @@ CashShopServer::CashShopServer(net::IoContextPool& network_pool,
                                world::party::PartyServices& parties,
                                CashShopLibrary& library, const uint16_t port)
     : worlds_(worlds),
+      game_pool_(game_pool),
       game_context_(game_pool.Next()),
       sessions_(sessions),
       migrations_(migrations),
@@ -120,6 +119,7 @@ CashShopServer::CashShopServer(net::IoContextPool& network_pool,
       catalog_(library.current()),
       item_sn_allocator_(std::make_shared<game::inventory::ItemSnAllocator>(
           &database, game_context_.get_executor())),
+      auto_save_timer_(game_context_),
       tcp_server_(
           "CashShopServer", network_pool, game_context_, port, *this,
           net::SocketOptions{.idle_timeout = kIdleTimeout,
@@ -137,7 +137,10 @@ void CashShopServer::Start() {
   net::PacketHandlerRegistry<CashShopServer>::Instance().LogRegistrations(
       tcp_server_.name());
   tcp_server_.Start();
-  asio::post(game_context_, [this] { item_sn_allocator_->Prefetch(); });
+  asio::post(game_context_, [this] {
+    item_sn_allocator_->Prefetch();
+    ScheduleAutoSave();
+  });
   LoadLikeCounts();
 }
 
@@ -160,9 +163,15 @@ void CashShopServer::LoadLikeCounts() {
 void CashShopServer::StopNetwork() { tcp_server_.Stop(); }
 
 size_t CashShopServer::Shutdown() {
-  std::promise<size_t> done;
-  asio::post(game_context_, [this, &done] {
+  const auto shutdown_now = [this] -> size_t {
     stopped_ = true;
+    auto_save_timer_.cancel();
+    size_t already_closing = 0;
+    for (const auto& [character_id, session] : sessions_by_character_) {
+      if (session.closing != nullptr) {
+        ++already_closing;
+      }
+    }
     std::vector<std::shared_ptr<net::ClientSocket>> sockets;
     sockets.reserve(users_.size());
     users_.ForEach([&sockets](const user::User& user) {
@@ -180,17 +189,106 @@ size_t CashShopServer::Shutdown() {
       }
       socket->Close();
     }
-    size_t closed = sockets.size();
-    for (auto& [character_id, session] : sessions_by_character_) {
-      if (session.closing != nullptr) {
-        LeaveGame(*session.closing);
-        ++closed;
-      }
+    return already_closing + sockets.size();
+  };
+  if (game_context_.get_executor().running_in_this_thread() ||
+      !game_pool_.started() || game_context_.stopped()) {
+    return shutdown_now();
+  }
+  std::promise<size_t> done;
+  asio::post(game_context_,
+             [&shutdown_now, &done] { done.set_value(shutdown_now()); });
+  return done.get_future().get();
+}
+
+void CashShopServer::ScheduleAutoSave() {
+  if (stopped_) {
+    return;
+  }
+  auto_save_timer_.expires_after(kAutoSaveSweepInterval);
+  auto_save_timer_.async_wait([this](const asio::error_code& error) {
+    if (error || stopped_) {
+      return;
     }
-    sessions_by_character_.clear();
-    done.set_value(closed);
+    AutoSaveNow(std::chrono::steady_clock::now(), kAutoSaveInterval);
+    ScheduleAutoSave();
+  });
+}
+
+size_t CashShopServer::RunAutoSave(
+    const std::chrono::steady_clock::time_point now,
+    const std::chrono::steady_clock::duration min_age) {
+  if (game_context_.get_executor().running_in_this_thread() ||
+      !game_pool_.started() || game_context_.stopped()) {
+    return AutoSaveNow(now, min_age);
+  }
+  std::promise<size_t> done;
+  asio::post(game_context_, [this, now, min_age, &done] {
+    done.set_value(AutoSaveNow(now, min_age));
   });
   return done.get_future().get();
+}
+
+size_t CashShopServer::AutoSaveNow(
+    const std::chrono::steady_clock::time_point now,
+    const std::chrono::steady_clock::duration min_age) {
+  if (stopped_) {
+    return 0;
+  }
+  const size_t db_queued = database_.queued();
+  if (db_queued >= kAutoSaveMaxDbQueue) {
+    return 0;
+  }
+  std::vector<user::User*> candidates;
+  users_.ForEach([&](user::User& user) {
+    if (user.state() != user::UserState::kInCashShop || !user.dirty() ||
+        user.in_flight_save_edit_seq() != 0) {
+      return;
+    }
+    const CashShopSession* session = FindSession(user);
+    if (session == nullptr || !session->loaded || session->closing != nullptr ||
+        session->move_in_flight) {
+      return;
+    }
+    if (min_age > std::chrono::steady_clock::duration::zero() &&
+        (now < user.last_snapshot_at() ||
+         now - user.last_snapshot_at() < min_age)) {
+      return;
+    }
+    candidates.push_back(&user);
+  });
+  const size_t limit =
+      AutoSaveSweepLimit(users_.size(), candidates.size(), db_queued);
+  if (limit == 0) {
+    return 0;
+  }
+  std::ranges::partial_sort(
+      candidates, candidates.begin() + static_cast<ptrdiff_t>(limit),
+      [](const user::User* a, const user::User* b) {
+        return std::tuple(a->last_snapshot_at(), a->character_id()) <
+               std::tuple(b->last_snapshot_at(), b->character_id());
+      });
+  for (size_t i = 0; i < limit; ++i) {
+    user::User& user = *candidates[i];
+    const uint64_t edit_seq = user.edit_seq();
+    user.set_in_flight_save_edit_seq(edit_seq);
+    user::SaveCharacter(
+        database_, game_context_.get_executor(),
+        user.SnapshotCharacterData(now),
+        [weak = user.weak_from_this(), edit_seq](const bool committed) {
+          const std::shared_ptr<user::User> locked = weak.lock();
+          if (locked == nullptr) {
+            return;
+          }
+          if (locked->in_flight_save_edit_seq() == edit_seq) {
+            locked->set_in_flight_save_edit_seq(0);
+          }
+          if (committed) {
+            locked->MarkSaved(edit_seq);
+          }
+        });
+  }
+  return limit;
 }
 
 std::optional<MigrationTarget> CashShopServer::migration_target(
@@ -708,7 +806,7 @@ void CashShopServer::OnClose(net::ClientSocket& socket) {
       migrations_.OnIssuerClosed(user->character_id(), user->session());
     }
     CashShopSession* session = FindSession(*user);
-    if (session != nullptr && session->request_pending && !stopped_) {
+    if (session != nullptr && session->request_pending) {
       session->closing = user;
       session->leave_requested = true;
     } else {
@@ -884,7 +982,8 @@ void CashShopServer::Buy(user::User& user, const cs::BuyRequest& request) {
               }
               case db::BuyCashItemOutcome::kBalanceChanged:
                 fail(CashItemFailReason::kItemChanged);
-                if (user.state() == user::UserState::kInCashShop) {
+                if (user.state() == user::UserState::kInCashShop &&
+                    !session->leave_requested) {
                   QueryCash(user);
                 }
                 break;
@@ -933,6 +1032,8 @@ void CashShopServer::MoveLtoS(user::User& user,
   session->move_in_flight = true;
   const uint32_t account_id = user.account_id();
   const int64_t cash_item_sn = moved.cash_item_sn;
+  const uint64_t edit_seq = user.edit_seq();
+  user.set_in_flight_save_edit_seq(edit_seq);
   database_.Run(
       user.character_id(), game_context_.get_executor(),
       [account_id, cash_item_sn,
@@ -941,7 +1042,7 @@ void CashShopServer::MoveLtoS(user::User& user,
                                          user::ToRows(snapshot));
       },
       [this, weak = user.weak_from_this(), tab, position = request.position,
-       moved = std::move(moved)](
+       edit_seq, moved = std::move(moved)](
           const db::Result<db::CashMoveOutcome>& result) mutable {
         net::RunForClient(name(), weak, [&](user::User& user) {
           CashShopSession* session = FindSession(user);
@@ -949,12 +1050,16 @@ void CashShopServer::MoveLtoS(user::User& user,
               user.state() != user::UserState::kInCashShop) {
             return;
           }
+          if (user.in_flight_save_edit_seq() == edit_seq) {
+            user.set_in_flight_save_edit_seq(0);
+          }
           const bool moved_ok =
               result && (*result == db::CashMoveOutcome::kMoved ||
                          *result == db::CashMoveOutcome::kAlreadyMoved);
           const game::inventory::InventoryItem* placed =
               user.character_data().inventory(tab).Find(position);
           if (moved_ok && placed != nullptr) {
+            user.MarkSaved(edit_seq);
             user.socket().SendPacket(cs::MoveLtoSDone(position, placed->item));
           } else {
             if (!result) {
@@ -1020,6 +1125,8 @@ void CashShopServer::MoveStoL(user::User& user,
   }
   session->request_pending = true;
   session->move_in_flight = true;
+  const uint64_t edit_seq = user.edit_seq();
+  user.set_in_flight_save_edit_seq(edit_seq);
   database_.Run(
       user.character_id(), game_context_.get_executor(),
       [locker_row = *row,
@@ -1027,8 +1134,8 @@ void CashShopServer::MoveStoL(user::User& user,
         return db::MoveCharacterToLocker(connection, locker_row,
                                          user::ToRows(snapshot));
       },
-      [this, weak = user.weak_from_this(), tab, taken = std::move(*taken),
-       stored = std::move(stored)](
+      [this, weak = user.weak_from_this(), tab, edit_seq,
+       taken = std::move(*taken), stored = std::move(stored)](
           const db::Result<db::CashMoveOutcome>& result) mutable {
         net::RunForClient(name(), weak, [&](user::User& user) {
           CashShopSession* session = FindSession(user);
@@ -1036,8 +1143,12 @@ void CashShopServer::MoveStoL(user::User& user,
               user.state() != user::UserState::kInCashShop) {
             return;
           }
+          if (user.in_flight_save_edit_seq() == edit_seq) {
+            user.set_in_flight_save_edit_seq(0);
+          }
           if (result && (*result == db::CashMoveOutcome::kMoved ||
                          *result == db::CashMoveOutcome::kAlreadyMoved)) {
+            user.MarkSaved(edit_seq);
             user.socket().SendPacket(cs::MoveStoLDone(stored));
             session->locker.push_back(std::move(stored));
           } else {

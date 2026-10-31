@@ -2,6 +2,7 @@
 #define LONEMS_SERVER_CHANNEL_CHANNEL_SERVER_H_
 
 #include <asio/io_context.hpp>
+#include <asio/steady_timer.hpp>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -24,6 +25,7 @@
 #include "server/migration/account_sessions.h"
 #include "server/migration/migration.h"
 #include "server/reward_library.h"
+#include "server/server_config.h"
 #include "server/shop_library.h"
 #include "user/character_save.h"
 #include "user/user.h"
@@ -36,6 +38,8 @@
 #include "world/world.h"
 
 namespace lonems::server {
+
+struct ScriptTrampoline;
 
 enum class TransferChannelResult : uint8_t {
   kMigrated,
@@ -63,6 +67,10 @@ class ChannelServer : public net::PacketHandler,
   void StopNetwork();
   // Saves and releases every user, stops the tick, returns the user count
   size_t Shutdown();
+  // Snapshots oldest dirty in-field users up to AutoSaveSweepLimit
+  size_t RunAutoSave(
+      std::chrono::steady_clock::time_point now,
+      std::chrono::steady_clock::duration min_age = kAutoSaveInterval);
 
   void OnConnect(net::ClientSocket& socket) override;
   void OnPacket(net::ClientSocket& socket, net::InPacket& packet) override;
@@ -99,6 +107,9 @@ class ChannelServer : public net::PacketHandler,
   [[nodiscard]] MigrationRegistry& migrations() { return migrations_; }
   [[nodiscard]] game::field::FieldManager& field_manager() {
     return field_manager_;
+  }
+  [[nodiscard]] std::shared_ptr<ScriptTrampoline>& script_trampoline() {
+    return script_trampoline_;
   }
   [[nodiscard]] MigrationTarget migration_target() const;
   [[nodiscard]] world::party::PartyService& party_service() {
@@ -172,6 +183,10 @@ class ChannelServer : public net::PacketHandler,
       user::User& user, std::chrono::steady_clock::time_point now);
 
  private:
+  void ScheduleAutoSave(
+      std::chrono::steady_clock::duration delay = kAutoSaveSweepInterval);
+  size_t AutoSaveNow(std::chrono::steady_clock::time_point now,
+                     std::chrono::steady_clock::duration min_age);
   void LeaveGame(user::User& user);
   void Deliver(const world::party::PartyDelivery& delivery) const;
   void Deliver(const world::guild::GuildDelivery& delivery);
@@ -184,14 +199,17 @@ class ChannelServer : public net::PacketHandler,
 
   const world::World& world_;
   const world::Channel& channel_;
+  net::IoContextPool& game_pool_;
   asio::io_context& game_context_;
   AccountSessions& sessions_;
   MigrationRegistry& migrations_;
   db::Database& database_;
   world::party::PartyService& party_service_;
   game::field::FieldManager field_manager_;
+  std::shared_ptr<ScriptTrampoline> script_trampoline_;
   std::shared_ptr<game::inventory::ItemSnAllocator> item_sn_allocator_;
   ChannelRewardBoxGiver reward_box_giver_{*this};
+  asio::steady_timer auto_save_timer_;
   ClientTable<user::User> users_;
   std::unordered_map<uint32_t, user::User*> users_by_character_;
   bool stopped_ = false;
