@@ -26,12 +26,18 @@ using SummonedAttackHandlerFunction = void (*)(
     const SummonedAttackRequest& request, const wz::SkillLevelData& skill,
     const combat::AttackResult& result);
 
+// The skill behind a CP 503 sent with kOwnAttackSkillId
+using SummonedOwnAttackFunction = int32_t (*)(const user::User& user,
+                                              const Summoned& summoned);
+
 // Static init only, before FreezeSummonedHandlers
 void RegisterSummonedSkillHandler(int32_t summoned_skill_id, int32_t skill_id,
                                   SummonedSkillHandlerFunction handler);
 void RegisterSummonedAttackHandler(int32_t summoned_skill_id,
                                    int32_t attack_skill_id,
                                    SummonedAttackHandlerFunction handler);
+void RegisterSummonedOwnAttack(int32_t summoned_skill_id,
+                               SummonedOwnAttackFunction resolve);
 void RegisterSummonedType(int32_t summoned_skill_id, SummonedType type);
 // Sorts every table and builds the Skill.wz summon table. False on a
 // duplicate, an id Skill.wz lacks or a summon skill with no summon node
@@ -46,6 +52,9 @@ void RegisterSummonedType(int32_t summoned_skill_id, SummonedType type);
 // nullptr when the attack needs nothing past the generic path
 [[nodiscard]] SummonedAttackHandlerFunction FindSummonedAttackHandler(
     int32_t summoned_skill_id, int32_t attack_skill_id);
+// The registered choice, else the summon's own skill
+[[nodiscard]] int32_t ResolveSummonedOwnAttack(const user::User& user,
+                                               const Summoned& summoned);
 // nullptr when the type comes from the Skill.wz summon node
 [[nodiscard]] const SummonedType* FindSummonedType(int32_t summoned_skill_id);
 
@@ -109,6 +118,25 @@ void RegisterSummonedType(int32_t summoned_skill_id, SummonedType type);
 #define LONEMS_SUMMONED_ATTACK_HANDLER(summoned_skill_id, attack_skill_id) \
   LONEMS_SUMMONED_ATTACK_HANDLER_IMPL(summoned_skill_id, attack_skill_id,  \
                                       __COUNTER__)
+
+#define LONEMS_SUMMONED_OWN_ATTACK_IMPL(summoned_skill_id, counter)         \
+  static int32_t LONEMS_SUMMONED_HANDLER_CONCAT(LoneMSSummonedOwnAttack,    \
+                                                counter)(                   \
+      const ::lonems::user::User& user,                                     \
+      const ::lonems::game::summoned::Summoned& summoned);                  \
+  [[maybe_unused]] static const bool LONEMS_SUMMONED_HANDLER_CONCAT(        \
+      kLoneMSSummonedOwnAttackRegistered, counter) = [] {                   \
+    ::lonems::game::summoned::RegisterSummonedOwnAttack(                    \
+        ::lonems::game::skill::SkillIdValue(summoned_skill_id),             \
+        &LONEMS_SUMMONED_HANDLER_CONCAT(LoneMSSummonedOwnAttack, counter)); \
+    return true;                                                            \
+  }();                                                                      \
+  static int32_t LONEMS_SUMMONED_HANDLER_CONCAT(LoneMSSummonedOwnAttack,    \
+                                                counter)(                   \
+      [[maybe_unused]] const ::lonems::user::User& user,                    \
+      [[maybe_unused]] const ::lonems::game::summoned::Summoned& summoned)
+#define LONEMS_SUMMONED_OWN_ATTACK(summoned_skill_id) \
+  LONEMS_SUMMONED_OWN_ATTACK_IMPL(summoned_skill_id, __COUNTER__)
 
 #define LONEMS_SUMMONED_TYPE_IMPL(summoned_skill_id, summoned_move,  \
                                   summoned_assist, counter)          \

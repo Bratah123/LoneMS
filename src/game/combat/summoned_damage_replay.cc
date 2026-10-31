@@ -43,21 +43,6 @@ constexpr int32_t kNoMasterySkill = 0;
 // sub_D0C610 gets bShieldEquiped 0 from PDamageForSvM 0xD2B272
 constexpr bool kSummonedShieldEquipped = false;
 
-// TryDoingHeal 0xD5CEED: an Evil Eye under ssBeholder 1311014 attacks with it
-int32_t GetShockAttackSkill(const summoned::Summoned& summoned,
-                            const stat::TemporaryStats& temporary) {
-  if (!IsSkill(summoned.skill_id(), SkillId::kSpearmanEvilEye)) {
-    return 0;
-  }
-  const stat::TemporaryStatEntry* beholder = skill::FindBeholder(temporary);
-  if (beholder == nullptr ||
-      !IsSkill(beholder->extra[skill::kBeholderShockExtra],
-               SkillId::kDragonKnightEvilEyeShock)) {
-    return 0;
-  }
-  return beholder->extra[skill::kBeholderShockExtra];
-}
-
 // The attacks whose sender is TryDoingAttack with no unported input
 bool IsReplayedSummonedAttack(const summoned::Summoned& summoned,
                               const int32_t shock_skill) {
@@ -164,7 +149,8 @@ SummonedReplayInput MakeSummonedReplayInput(
     input.equip_upgrade = &session.additional->equip_upgrade;
   }
   input.support = GetLiveInputSupport(basic, psd, skills);
-  const int32_t shock_skill = GetShockAttackSkill(summoned, temporary);
+  const int32_t shock_skill =
+      skill::GetEvilEyeShockSkill(summoned.skill_id(), temporary);
   const std::optional<int32_t> rate =
       GetSummonedAttackDamage(skills, skill_id, summoned.attack_damage(),
                               shock_skill, request.target_count);

@@ -32,7 +32,7 @@ using summoned::AssistType;
 
 constexpr int32_t kPercent = 100;
 // Spear Sweep has no prop or time, its description stuns for a moment
-constexpr std::chrono::milliseconds kSpearSweepStun{1000};
+constexpr std::chrono::milliseconds kSpearSweepStun{2000};
 // MobStat Stun n, which CMob only tests for nonzero
 constexpr int32_t kStunValue = 1;
 
@@ -125,6 +125,20 @@ const stat::TemporaryStatEntry* FindBeholder(
     return nullptr;
   }
   return beholder;
+}
+
+int32_t GetEvilEyeShockSkill(const int32_t summoned_skill_id,
+                             const stat::TemporaryStats& temporary) {
+  if (summoned_skill_id != SkillIdValue(SkillId::kSpearmanEvilEye)) {
+    return 0;
+  }
+  const stat::TemporaryStatEntry* beholder = FindBeholder(temporary);
+  if (beholder == nullptr ||
+      beholder->extra[kBeholderShockExtra] !=
+          SkillIdValue(SkillId::kDragonKnightEvilEyeShock)) {
+    return 0;
+  }
+  return beholder->extra[kBeholderShockExtra];
 }
 
 bool UpdateBeholder(user::User& user, const int32_t mode_skill_id,

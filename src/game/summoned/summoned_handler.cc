@@ -39,6 +39,11 @@ SummonedTable<SummonedAttackHandlerFunction>& AttackHandlers() {
   return handlers;
 }
 
+SummonedTable<SummonedOwnAttackFunction>& OwnAttacks() {
+  static SummonedTable<SummonedOwnAttackFunction> handlers;
+  return handlers;
+}
+
 SummonedTable<SummonedType>& Types() {
   static SummonedTable<SummonedType> types;
   return types;
@@ -106,6 +111,13 @@ void RegisterSummonedAttackHandler(
                               .value = handler});
 }
 
+void RegisterSummonedOwnAttack(const int32_t summoned_skill_id,
+                               const SummonedOwnAttackFunction resolve) {
+  OwnAttacks().push_back({.summoned_skill_id = summoned_skill_id,
+                          .skill_id = summoned_skill_id,
+                          .value = resolve});
+}
+
 void RegisterSummonedType(const int32_t summoned_skill_id,
                           const SummonedType type) {
   Types().push_back({.summoned_skill_id = summoned_skill_id,
@@ -117,8 +129,9 @@ bool FreezeSummonedHandlers() {
   LoadSummonedSkills();
   const bool skills = FreezeTable(SkillHandlers(), "summon skill handlers");
   const bool attacks = FreezeTable(AttackHandlers(), "summon attack handlers");
+  const bool own_attacks = FreezeTable(OwnAttacks(), "summon own attacks");
   const bool types = FreezeTable(Types(), "summon types");
-  return skills && attacks && types;
+  return skills && attacks && own_attacks && types;
 }
 
 SummonedSkillHandlerFunction FindSummonedSkillHandler(
@@ -136,6 +149,13 @@ bool IsSummonedAttackSkill(const int32_t summoned_skill_id,
 SummonedAttackHandlerFunction FindSummonedAttackHandler(
     const int32_t summoned_skill_id, const int32_t attack_skill_id) {
   return FindFunction(AttackHandlers(), summoned_skill_id, attack_skill_id);
+}
+
+int32_t ResolveSummonedOwnAttack(const user::User& user,
+                                 const Summoned& summoned) {
+  const SummonedOwnAttackFunction resolve =
+      FindFunction(OwnAttacks(), summoned.skill_id(), summoned.skill_id());
+  return resolve != nullptr ? resolve(user, summoned) : summoned.skill_id();
 }
 
 const SummonedType* FindSummonedType(const int32_t summoned_skill_id) {

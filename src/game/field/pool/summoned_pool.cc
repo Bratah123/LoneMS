@@ -326,7 +326,7 @@ void SummonedPool::OnAttack(Field& field, user::User& owner,
     return;
   }
   if (request.skill_id == summoned::kOwnAttackSkillId) {
-    request.skill_id = summoned->skill_id();
+    request.skill_id = summoned::ResolveSummonedOwnAttack(owner, *summoned);
   }
   if (!summoned::IsSummonedAttackSkill(summoned->skill_id(),
                                        request.skill_id)) {

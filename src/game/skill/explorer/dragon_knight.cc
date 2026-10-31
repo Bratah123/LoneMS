@@ -67,6 +67,13 @@ void EndEvilEyeShock(user::User& user) {
   std::ignore = UpdateBeholder(user, beholder->extra[kBeholderModeExtra], 0);
 }
 
+void StunShockTargets(user::User& user, const combat::AttackResult& result,
+                      const wz::SkillLevelData& shock) {
+  StunAttackTargets(user, result,
+                    SkillIdValue(SkillId::kDragonKnightEvilEyeShock),
+                    shock.prop(), std::chrono::seconds(shock.time()));
+}
+
 // Heals up to the room left below max HP, and never more than cap
 void DrainHp(user::User& user, const int64_t amount, const int64_t cap) {
   const int64_t room = int64_t{user.basic_stat().mhp} -
@@ -161,18 +168,32 @@ LONEMS_SKILL_HANDLER(SkillId::kDragonKnightEvilEyeShock) {
                                skill.skill_id());
 }
 
+// CSummoned::TryDoingHeal 0xD5CE60 is the heal mode's only attack, sending 0
+LONEMS_SUMMONED_OWN_ATTACK(SkillId::kSpearmanEvilEye) {
+  const int32_t shock =
+      GetEvilEyeShockSkill(summoned.skill_id(), user.temporary_stats());
+  return shock != 0 && summoned.type().assist_type == AssistType::kHeal
+             ? shock
+             : summoned.skill_id();
+}
+
 // The shock is one attack. The client keeps screaming while ssBeholder holds
 LONEMS_SUMMONED_ATTACK_HANDLER(SkillId::kSpearmanEvilEye,
                                SkillId::kDragonKnightEvilEyeShock) {
   EndEvilEyeShock(user);
-  StunAttackTargets(user, result,
-                    SkillIdValue(SkillId::kDragonKnightEvilEyeShock),
-                    skill.prop(), std::chrono::seconds(skill.time()));
+  StunShockTargets(user, result, skill);
 }
 
+// In free attack mode the client screams on its next normal attack
 LONEMS_SUMMONED_ATTACK_HANDLER(SkillId::kSpearmanEvilEye,
                                SkillId::kSpearmanEvilEye) {
+  const int32_t shock =
+      GetEvilEyeShockSkill(summoned.skill_id(), user.temporary_stats());
   EndEvilEyeShock(user);
+  if (const stat::LearnedSkill learned = user.GetLearnedSkill(shock);
+      shock != 0 && learned.learned()) {
+    StunShockTargets(user, result, learned.data());
+  }
 }
 
 // Free attack mode attacks with this skill's damage
