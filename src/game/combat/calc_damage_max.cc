@@ -363,17 +363,41 @@ MaxDamageArgs MakeMaxDamageArgs(const character::CharacterData& character,
                                 const int32_t field_id,
                                 const int32_t field_type,
                                 const int32_t dragon_fury) {
-  const character::AvatarLook look = character.MakeAvatarLook();
-  int32_t weapon = look.hair_equip[character::kWeaponBodyPart];
-  if (weapon == 0) {
-    weapon = kBareHandItemId;
-  }
-  if (job::IsAngelicBursterJob(look.job) && look.weapon_id != 0) {
-    weapon = look.weapon_id;
+  const int32_t job = character.character_stat().job;
+  int32_t weapon = kBareHandItemId;
+  int32_t sub_weapon_id = 0;
+  if (job::IsZeroJob(job)) {
+    const character::AvatarLook look = character.MakeAvatarLook();
+    weapon = look.hair_equip[character::kWeaponBodyPart];
+    if (weapon == 0) {
+      weapon = kBareHandItemId;
+    }
+    sub_weapon_id = look.sub_weapon_id;
+  } else {
+    const inventory::Inventory& equip_inv =
+        character.inventory(inventory::InventoryType::kEquip);
+    int32_t weapon_id = 0;
+    int32_t weapon_look_id = 0;
+    if (const inventory::InventoryItem* slot = equip_inv.Find(
+            static_cast<int16_t>(
+                -static_cast<int16_t>(character::kWeaponBodyPart)))) {
+      weapon_id = item::Base(slot->item).item_id;
+      const auto* equip = item::GetEquip(slot->item);
+      weapon_look_id = equip != nullptr ? equip->LookItemId() : weapon_id;
+    }
+    if (const inventory::InventoryItem* sub = equip_inv.Find(
+            static_cast<int16_t>(
+                -static_cast<int16_t>(character::kSubWeaponBodyPart)))) {
+      sub_weapon_id = item::Base(sub->item).item_id;
+    }
+    weapon = weapon_look_id != 0 ? weapon_look_id : kBareHandItemId;
+    if (job::IsAngelicBursterJob(job) && weapon_id != 0) {
+      weapon = weapon_id;
+    }
   }
   return {
       .weapon_item_id = weapon,
-      .sub_weapon_item_id = look.sub_weapon_id,
+      .sub_weapon_item_id = sub_weapon_id,
       .psd_damage_r =
           util::AddWrapped(util::AddWrapped(psd.dip_r, psd.pdam_r), psd.mdam_r),
       .item_damage_r = secondary.attack_item_option().total_dam_r,

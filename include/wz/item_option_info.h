@@ -116,7 +116,7 @@ class ItemOptionLevelData {
   friend class ItemOptionInfo;
 
   ItemOptionValues values_;
-  std::string_view face_;
+  WzInternedString face_;
 };
 
 // The client's ItemOptionInfo, renamed to keep it apart from CItemOptionInfo
@@ -134,14 +134,17 @@ class ItemOptionEntry {
 #undef LONEMS_ITEM_OPTION_GETTER
 
   // aLevelData: index 0 is WZ level "1"
-  [[nodiscard]] std::span<const ItemOptionLevelData> levels() const {
+  [[nodiscard]] std::span<const ItemOptionLevelData> levels() const noexcept {
     return levels_;
   }
   // The client indexes aLevelData unchecked, the server returns nullptr
-  [[nodiscard]] const ItemOptionLevelData* GetLevelData(int32_t level) const;
-
-  [[nodiscard]] WzProperty property() const { return property_; }
-  [[nodiscard]] WzProperty info() const { return property_["info"]; }
+  [[nodiscard]] const ItemOptionLevelData* GetLevelData(
+      int32_t level) const noexcept {
+    if (level < 0 || static_cast<size_t>(level) >= levels_.size()) {
+      return nullptr;
+    }
+    return &levels_[static_cast<size_t>(level)];
+  }
 
  private:
   friend class ItemOptionInfo;
@@ -150,26 +153,13 @@ class ItemOptionEntry {
 #define LONEMS_ITEM_OPTION_MEMBER(accessor, key) int32_t accessor##_ = 0;
   LONEMS_ITEM_OPTION_INFO_INTS(LONEMS_ITEM_OPTION_MEMBER)
 #undef LONEMS_ITEM_OPTION_MEMBER
-#define LONEMS_ITEM_OPTION_MEMBER(accessor, key) std::string_view accessor##_;
+#define LONEMS_ITEM_OPTION_MEMBER(accessor, key) WzInternedString accessor##_;
   LONEMS_ITEM_OPTION_INFO_STRINGS(LONEMS_ITEM_OPTION_MEMBER)
 #undef LONEMS_ITEM_OPTION_MEMBER
   std::span<const ItemOptionLevelData> levels_;
-  WzProperty property_;
 };
 
-// CItemInfo::EQUIPITEM fixedOption: info/option/<i> of an equip
-struct ItemFixedOption {
-  int32_t option = 0;
-  int32_t level = 0;
-};
-
-// EQUIPITEM fields GetItemPotentialOptionLevel 0x9877E0 reads, if any is set
-struct EquipFixedOptions {
-  int32_t item_id = 0;
-  // nFixedOptionLevel, info/fixedOptionLevel
-  int32_t fixed_option_level = 0;
-  std::span<const ItemFixedOption> fixed_options;
-};
+static_assert(sizeof(ItemOptionEntry) == 48);
 
 // Install/0306.img/<id>/socket/option, read by sub_96A760 0x96A760
 // Each optionString is an ItemOption level key and its level is the value
@@ -207,44 +197,90 @@ class ItemOptionInfo {
   ~ItemOptionInfo() = default;
 
   // CItemOptionInfo::GetItemOption
-  [[nodiscard]] const ItemOptionEntry* GetItemOption(int32_t option_id) const;
+  [[nodiscard]] const ItemOptionEntry* GetItemOption(
+      int32_t option_id) const noexcept {
+    if (option_hash_mask_ == 0) [[unlikely]] {
+      return nullptr;
+    }
+    size_t slot =
+        (static_cast<uint32_t>(option_id) * 0x9E3779B1U) >> option_hash_shift_;
+    for (;;) {
+      const uint16_t entry = option_hash_[slot];
+      if (entry == 0) {
+        return nullptr;
+      }
+      const ItemOptionEntry& option = options_[entry - 1U];
+      if (option.option_id_ == option_id) {
+        return &option;
+      }
+      slot = (slot + 1U) & option_hash_mask_;
+    }
+  }
   // nullptr for an unknown option or a level past its aLevelData
   [[nodiscard]] const ItemOptionLevelData* GetItemOptionLevelData(
-      int32_t option_id, int32_t level) const;
-  [[nodiscard]] std::span<const ItemOptionEntry> options() const {
+      int32_t option_id, int32_t level) const noexcept {
+    const ItemOptionEntry* option = GetItemOption(option_id);
+    return option != nullptr ? option->GetLevelData(level) : nullptr;
+  }
+  [[nodiscard]] std::span<const ItemOptionEntry> options() const noexcept {
     return options_;
   }
   [[nodiscard]] const EquipFixedOptions* GetEquipFixedOptions(
-      int32_t item_id) const;
-  [[nodiscard]] std::span<const EquipFixedOptions> equip_fixed_options() const {
+      int32_t item_id) const noexcept {
+    if (fixed_option_hash_mask_ == 0) [[unlikely]] {
+      return nullptr;
+    }
+    size_t slot = (static_cast<uint32_t>(item_id) * 0x9E3779B1U) >>
+                  fixed_option_hash_shift_;
+    for (;;) {
+      const uint16_t entry = fixed_option_hash_[slot];
+      if (entry == 0) [[likely]] {
+        return nullptr;
+      }
+      const EquipFixedOptions& fixed = equip_fixed_options_[entry - 1U];
+      if (fixed.item_id == item_id) {
+        return &fixed;
+      }
+      slot = (slot + 1U) & fixed_option_hash_mask_;
+    }
+  }
+  [[nodiscard]] std::span<const EquipFixedOptions> equip_fixed_options()
+      const noexcept {
     return equip_fixed_options_;
   }
   // The nebulite of an equip socket value, nullptr for an unknown one
   [[nodiscard]] const ItemOptionLevelData* GetSocketOption(
       int32_t socket) const;
-  [[nodiscard]] std::span<const SocketOption> socket_options() const {
+  [[nodiscard]] std::span<const SocketOption> socket_options() const noexcept {
     return socket_options_;
   }
   // CItemOptionInfo::GetItemSkillOption 0x937A20, nullptr outside 1..500
   [[nodiscard]] const ItemSkillOption* GetItemSkillOption(
       int32_t option_id) const;
-  [[nodiscard]] std::span<const ItemSkillOption> skill_options() const {
+  [[nodiscard]] std::span<const ItemSkillOption> skill_options() const noexcept {
     return skill_options_;
   }
-  [[nodiscard]] const ItemOptionInfoStats& stats() const { return stats_; }
+  [[nodiscard]] const ItemOptionInfoStats& stats() const noexcept {
+    return stats_;
+  }
 
  private:
   ItemOptionInfo() = default;
 
   void LoadEquipFixedOptions(const ItemInfo& items);
-  void LoadSocketOptions(const ItemInfo& items);
+  void LoadSocketOptions(const WzPackage& item_wz, const ItemInfo& items);
   void LoadSkillOptions(const WzPackage& item_wz);
 
   std::vector<ItemOptionEntry> options_;
-  std::vector<int32_t> option_ids_;
+  std::vector<uint16_t> option_hash_;
+  size_t option_hash_mask_ = 0;
+  uint8_t option_hash_shift_ = 0;
   std::vector<ItemOptionLevelData> levels_;
   std::vector<ItemOptionValue> values_;
   std::vector<EquipFixedOptions> equip_fixed_options_;
+  std::vector<uint16_t> fixed_option_hash_;
+  size_t fixed_option_hash_mask_ = 0;
+  uint8_t fixed_option_hash_shift_ = 0;
   std::vector<ItemFixedOption> fixed_options_;
   std::vector<SocketOption> socket_options_;
   std::vector<ItemOptionValue> socket_values_;

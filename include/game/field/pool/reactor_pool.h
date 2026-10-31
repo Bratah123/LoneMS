@@ -66,6 +66,9 @@ class ReactorPool {
   [[nodiscard]] std::span<const Reactor> reactors() const {
     return reactors_.objects();
   }
+  [[nodiscard]] bool has_pending_respawns() const noexcept {
+    return !respawns_.empty();
+  }
 
   // Sends every reactor to a user who just entered
   void SendEnterField(const user::User& user) const;

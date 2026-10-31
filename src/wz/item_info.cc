@@ -6,10 +6,11 @@
 #include <cstddef>
 #include <cstdint>
 #include <format>
+#include <limits>
+#include <memory>
 #include <optional>
 #include <span>
 #include <stdexcept>
-#include <string>
 #include <string_view>
 #include <system_error>
 #include <utility>
@@ -42,395 +43,129 @@ std::optional<int32_t> ParseImageId(std::string_view name) {
   return ParseId(name);
 }
 
+constexpr uint8_t kCatNone = 0;
+constexpr uint8_t kCatConsume = 1;
+constexpr uint8_t kCatInstall = 2;
+constexpr uint8_t kCatEtc = 3;
+constexpr uint8_t kCatCash = 4;
+constexpr uint8_t kCatSpecial = 5;
+constexpr uint8_t kCatPet = 6;
+constexpr uint8_t kCatFace = 7;
+constexpr uint8_t kCatHair = 8;
+constexpr uint8_t kCatFamiliar = 9;
+constexpr uint8_t kCatCap = 10;
+constexpr uint8_t kCatAccessory = 11;
+constexpr uint8_t kCatCoat = 12;
+constexpr uint8_t kCatLongcoat = 13;
+constexpr uint8_t kCatPants = 14;
+constexpr uint8_t kCatShoes = 15;
+constexpr uint8_t kCatGlove = 16;
+constexpr uint8_t kCatShield = 17;
+constexpr uint8_t kCatCape = 18;
+constexpr uint8_t kCatRing = 19;
+constexpr uint8_t kCatMonsterBook = 20;
+constexpr uint8_t kCatTotem = 21;
+constexpr uint8_t kCatBits = 22;
+constexpr uint8_t kCatMechanic = 23;
+constexpr uint8_t kCatAndroid = 24;
+constexpr uint8_t kCatWeapon = 25;
+constexpr uint8_t kCatPetEquip = 26;
+constexpr uint8_t kCatMonsterBattle = 27;
+constexpr uint8_t kCatDragon = 28;
+constexpr uint8_t kCatTamingMob = 29;
+
+static_assert(detail::kItemCategoryNames[kCatConsume] == "Consume");
+static_assert(detail::kItemCategoryNames[kCatPet] == "Pet");
+static_assert(detail::kItemCategoryNames[kCatWeapon] == "Weapon");
+static_assert(detail::kItemCategoryNames[kCatTamingMob] == "TamingMob");
+
 // The client reads bundled items from Item/<folder>/<id / 10000>.img/<id>,
 // picking the folder from the item type (id / 1000000)
-std::string_view BundleFolder(const int32_t item_id) {
+uint8_t BundleCategory(const int32_t item_id) {
   switch (item_id / 1000000) {
     case 2:
-      return "Consume";
+      return kCatConsume;
     case 3:
-      return "Install";
+      return kCatInstall;
     case 4:
-      return "Etc";
+      return kCatEtc;
     case 5:
-      return "Cash";
+      return kCatCash;
     case 9:
-      return "Special";
+      return kCatSpecial;
     default:
-      return {};
+      return kCatNone;
   }
 }
 
 // The Character.wz folder the client reads an equip from, by id / 10000
-std::string_view EquipFolder(const int32_t item_id) {
+uint8_t EquipCategory(const int32_t item_id) {
   const int32_t prefix = item_id / 10000;
   if (prefix == 2) {
-    return "Face";
+    return kCatFace;
   }
   if (prefix == 3) {
-    return "Hair";
+    return kCatHair;
   }
   if (prefix == 996) {
-    return "Familiar";
+    return kCatFamiliar;
   }
   if (prefix == 100) {
-    return "Cap";
+    return kCatCap;
   }
   if ((prefix >= 101 && prefix <= 103) ||
       (prefix >= 112 && prefix <= 119 && prefix != 117)) {
-    return "Accessory";
+    return kCatAccessory;
   }
   switch (prefix) {
     case 104:
-      return "Coat";
+      return kCatCoat;
     case 105:
-      return "Longcoat";
+      return kCatLongcoat;
     case 106:
-      return "Pants";
+      return kCatPants;
     case 107:
-      return "Shoes";
+      return kCatShoes;
     case 108:
-      return "Glove";
+      return kCatGlove;
     case 109:
-      return "Shield";
+      return kCatShield;
     case 110:
-      return "Cape";
+      return kCatCape;
     case 111:
-      return "Ring";
+      return kCatRing;
     case 117:
-      return "MonsterBook";
+      return kCatMonsterBook;
     case 120:
-      return "Totem";
+      return kCatTotem;
     case 168:
-      return "Bits";
+      return kCatBits;
     default:
       break;
   }
   if (prefix >= 161 && prefix <= 165) {
-    return "Mechanic";
+    return kCatMechanic;
   }
   if (prefix == 166 || prefix == 167) {
-    return "Android";
+    return kCatAndroid;
   }
   if (prefix >= 121 && prefix <= 170) {
-    return "Weapon";
+    return kCatWeapon;
   }
   if (prefix >= 180 && prefix <= 183) {
-    return "PetEquip";
+    return kCatPetEquip;
   }
   if (prefix >= 184 && prefix <= 189) {
-    return "MonsterBattle";
+    return kCatMonsterBattle;
   }
   if (prefix >= 194 && prefix <= 197) {
-    return "Dragon";
+    return kCatDragon;
   }
   if (prefix >= 190 && prefix <= 199) {
-    return "TamingMob";
+    return kCatTamingMob;
   }
-  return {};
+  return kCatNone;
 }
-
-template <typename Field>
-class KeyTable {
- public:
-  template <size_t N>
-  explicit KeyTable(
-      const std::array<std::pair<std::string_view, Field>, N>& keys)
-      : keys_(keys.begin(), keys.end()) {
-    std::ranges::sort(keys_, {}, &std::pair<std::string_view, Field>::first);
-  }
-
-  [[nodiscard]] std::optional<Field> Find(const std::string_view key) const {
-    const auto found = std::ranges::lower_bound(
-        keys_, key, {}, &std::pair<std::string_view, Field>::first);
-    if (found == keys_.end() || found->first != key) {
-      return std::nullopt;
-    }
-    return found->second;
-  }
-
- private:
-  std::vector<std::pair<std::string_view, Field>> keys_;
-};
-
-#define LONEMS_ITEM_KEY_ENTRY(name, accessor, key) \
-  std::pair<std::string_view, Field>{key, Field::name},
-
-template <typename Field>
-using Keys = KeyTable<Field>;
-
-const Keys<ItemInfoInt>& InfoIntKeys() {
-  using Field = ItemInfoInt;
-  static const Keys<Field> keys(
-      std::array{LONEMS_ITEM_INFO_INTS(LONEMS_ITEM_KEY_ENTRY)});
-  return keys;
-}
-
-const Keys<ItemInfoDouble>& InfoDoubleKeys() {
-  using Field = ItemInfoDouble;
-  static const Keys<Field> keys(
-      std::array{LONEMS_ITEM_INFO_DOUBLES(LONEMS_ITEM_KEY_ENTRY)});
-  return keys;
-}
-
-const Keys<ItemInfoString>& InfoStringKeys() {
-  using Field = ItemInfoString;
-  static const Keys<Field> keys(
-      std::array{LONEMS_ITEM_INFO_STRINGS(LONEMS_ITEM_KEY_ENTRY)});
-  return keys;
-}
-
-const Keys<ItemSpecInt>& SpecIntKeys() {
-  using Field = ItemSpecInt;
-  static const Keys<Field> keys(
-      std::array{LONEMS_ITEM_SPEC_INTS(LONEMS_ITEM_KEY_ENTRY)});
-  return keys;
-}
-
-const Keys<ItemSpecString>& SpecStringKeys() {
-  using Field = ItemSpecString;
-  static const Keys<Field> keys(
-      std::array{LONEMS_ITEM_SPEC_STRINGS(LONEMS_ITEM_KEY_ENTRY)});
-  return keys;
-}
-
-#undef LONEMS_ITEM_KEY_ENTRY
-
-bool IsNumberNode(WzProperty node) {
-  const WzNodeType type = node.type();
-  return type == WzNodeType::kInt || type == WzNodeType::kDouble ||
-         type == WzNodeType::kString;
-}
-
-bool IsStringNode(WzProperty node) {
-  const WzNodeType type = node.type();
-  return type == WzNodeType::kString || type == WzNodeType::kUol;
-}
-
-struct Range {
-  size_t offset = 0;
-  size_t count = 0;
-};
-
-// Sorts one item's values by field. Duplicate names read the same node
-template <typename Field, typename Value>
-Range Finish(std::vector<ItemValue<Field, Value>>& values, const size_t first) {
-  auto slice = std::span(values).subspan(first);
-  std::ranges::stable_sort(slice, {}, &ItemValue<Field, Value>::field);
-  const auto [new_end, old_end] =
-      std::ranges::unique(slice, {}, &ItemValue<Field, Value>::field);
-  const std::ptrdiff_t kept = new_end - slice.begin();
-  values.erase(values.begin() + static_cast<std::ptrdiff_t>(first) + kept,
-               values.end());
-  return {.offset = first, .count = values.size() - first};
-}
-
-template <typename Field, typename Value>
-ItemValues<Field, Value> Slice(
-    const std::vector<ItemValue<Field, Value>>& values, const Range& range) {
-  return ItemValues<Field, Value>(
-      std::span(values).subspan(range.offset, range.count));
-}
-
-struct ItemRanges {
-  Range info_ints;
-  Range info_doubles;
-  Range info_strings;
-  Range spec_ints;
-  Range spec_strings;
-};
-
-// An item's type is id / 1000000, and 1 is an equip
-constexpr int32_t kItemTypeDivisor = 1'000'000;
-constexpr int32_t kEquipItemType = 1;
-
-}  // namespace
-
-EquipItem MakeEquipItem(const ItemTemplate& item) {
-  return {
-      .item_id = item.item_id(),
-      .req_level = item.req_level(),
-      .req_str = item.req_str(),
-      .req_dex = item.req_dex(),
-      .req_int = item.req_int(),
-      .req_luk = item.req_luk(),
-      .req_pop = item.req_pop(),
-      .req_job = item.req_job(),
-      .req_job2 = item.req_job2(),
-      .req_spec_job = item.req_spec_job(),
-      .req_race = item.req_race(),
-      .durability = item.durability(),
-      .grade = item.grade(),
-      .android_key = item.android_key(),
-      .set_item_id = item.set_item_id(),
-      .joker_to_set_item = item.joker_to_set_item(),
-      .no_potential_fieldtype = item.no_potential_fieldtype(),
-      .cash = item.cash() != 0,
-      .has_no_potential_fieldtype =
-          item.info_ints().Has(ItemInfoInt::kNoPotentialFieldtype),
-  };
-}
-
-class ItemInfo::Builder {
- public:
-  explicit Builder(ItemInfo& info) : info_(info) {}
-
-  void Add(const int32_t item_id, const std::string_view category,
-           WzProperty node) {
-    ItemTemplate item;
-    item.item_id_ = item_id;
-    item.category_ = category;
-    item.property_ = node;
-    ItemRanges range;
-    const size_t info_int = info_.info_ints_.size();
-    const size_t info_double = info_.info_doubles_.size();
-    const size_t info_string = info_.info_strings_.size();
-    const WzProperty info_dir = node["info"];
-    for (const WzProperty raw : info_dir) {
-      const std::string_view key = raw.name();
-      const WzProperty value = info_dir[key];
-      if (const auto field = InfoIntKeys().Find(key)) {
-        if (IsNumberNode(value)) {
-          info_.info_ints_.push_back(
-              {.field = *field, .value = value.GetInt(0)});
-        }
-      } else if (const auto field = InfoDoubleKeys().Find(key)) {
-        if (IsNumberNode(value)) {
-          info_.info_doubles_.push_back(
-              {.field = *field, .value = value.GetDouble(0)});
-        }
-      } else if (const auto field = InfoStringKeys().Find(key)) {
-        if (IsStringNode(value)) {
-          info_.info_strings_.push_back(
-              {.field = *field, .value = value.GetString()});
-        }
-      }
-    }
-    // CItemInfo::GetSlotIncDelta 0x953C40 reads it beside info, not in it
-    if (const WzProperty delta = node["delta"]; IsNumberNode(delta)) {
-      info_.info_ints_.push_back(
-          {.field = ItemInfoInt::kDelta, .value = delta.GetInt(0)});
-    }
-    const size_t spec_int = info_.spec_ints_.size();
-    const size_t spec_string = info_.spec_strings_.size();
-    const WzProperty spec_dir = node["spec"];
-    for (const WzProperty raw : spec_dir) {
-      const std::string_view key = raw.name();
-      const WzProperty value = spec_dir[key];
-      if (const auto field = SpecIntKeys().Find(key)) {
-        if (IsNumberNode(value)) {
-          info_.spec_ints_.push_back(
-              {.field = *field, .value = value.GetInt(0)});
-        }
-      } else if (const auto field = SpecStringKeys().Find(key)) {
-        if (IsStringNode(value)) {
-          info_.spec_strings_.push_back(
-              {.field = *field, .value = value.GetString()});
-        }
-      }
-    }
-    range.info_ints = Finish(info_.info_ints_, info_int);
-    range.info_doubles = Finish(info_.info_doubles_, info_double);
-    range.info_strings = Finish(info_.info_strings_, info_string);
-    range.spec_ints = Finish(info_.spec_ints_, spec_int);
-    range.spec_strings = Finish(info_.spec_strings_, spec_string);
-    ranges_.push_back(range);
-    info_.items_.push_back(item);
-  }
-
-  void Finalize() {
-    info_.items_.shrink_to_fit();
-    info_.info_ints_.shrink_to_fit();
-    info_.info_doubles_.shrink_to_fit();
-    info_.info_strings_.shrink_to_fit();
-    info_.spec_ints_.shrink_to_fit();
-    info_.spec_strings_.shrink_to_fit();
-    for (size_t i = 0; i < info_.items_.size(); ++i) {
-      ItemTemplate& item = info_.items_[i];
-      const ItemRanges& range = ranges_[i];
-      item.info_ints_ = Slice(info_.info_ints_, range.info_ints);
-      item.info_doubles_ = Slice(info_.info_doubles_, range.info_doubles);
-      item.info_strings_ = Slice(info_.info_strings_, range.info_strings);
-      item.spec_ints_ = Slice(info_.spec_ints_, range.spec_ints);
-      item.spec_strings_ = Slice(info_.spec_strings_, range.spec_strings);
-    }
-    std::ranges::sort(info_.items_, {}, &ItemTemplate::item_id_);
-    for (size_t i = 0; i + 1 < info_.items_.size(); ++i) {
-      if (info_.items_[i].item_id_ == info_.items_[i + 1].item_id_) {
-        throw std::runtime_error(std::format(
-            "item {} appears in both {} and {}", info_.items_[i].item_id_,
-            info_.items_[i].category_, info_.items_[i + 1].category_));
-      }
-    }
-    const auto is_equip = [](const ItemTemplate& item) {
-      return item.item_id_ / kItemTypeDivisor == kEquipItemType;
-    };
-    info_.equip_items_.reserve(
-        static_cast<size_t>(std::ranges::count_if(info_.items_, is_equip)));
-    for (ItemTemplate& item : info_.items_) {
-      if (is_equip(item)) {
-        item.equip_index_ = static_cast<uint32_t>(info_.equip_items_.size());
-        info_.equip_items_.push_back(MakeEquipItem(item));
-      }
-    }
-  }
-
- private:
-  ItemInfo& info_;
-  std::vector<ItemRanges> ranges_;
-};
-
-ItemInfo ItemInfo::Load(const WzPackage& item_wz, const WzPackage& character_wz,
-                        const WzPackage& etc_wz) {
-  ItemInfo info;
-  Builder builder(info);
-  for (const WzProperty folder : item_wz.root()) {
-    if (folder.type() != WzNodeType::kDirectory ||
-        folder.name().ends_with(".img")) {
-      continue;
-    }
-    const bool pet = folder.name() == "Pet";
-    for (const WzProperty image : folder) {
-      if (pet) {
-        if (const std::optional<int32_t> id = ParseImageId(image.name())) {
-          builder.Add(*id, folder.name(), image);
-        }
-        continue;
-      }
-      const std::optional<int32_t> bundle = ParseImageId(image.name());
-      if (!bundle) {
-        continue;
-      }
-      for (const WzProperty item : image) {
-        const std::optional<int32_t> id = ParseId(item.name());
-        if (id && *id / 10000 == *bundle &&
-            BundleFolder(*id) == folder.name()) {
-          builder.Add(*id, folder.name(), item);
-        }
-      }
-    }
-  }
-  for (const WzProperty folder : character_wz.root()) {
-    if (folder.type() != WzNodeType::kDirectory ||
-        folder.name().ends_with(".img")) {
-      continue;
-    }
-    for (const WzProperty image : folder) {
-      const std::optional<int32_t> id = ParseImageId(image.name());
-      if (id && EquipFolder(*id) == folder.name()) {
-        builder.Add(*id, folder.name(), image);
-      }
-    }
-  }
-  builder.Finalize();
-  info.LoadSetItemInfo(etc_wz.root()["SetItemInfo.img"]);
-  info.LoadEquipAdditions();
-  info.LoadGrowthOptions();
-  info.LoadDamageByEquipUpgrade(etc_wz.root()["DamageByEquipUpgrade.img"]);
-  return info;
-}
-
-namespace {
 
 // RegisterEquipItemInfo 0x979D20: pet equips whose image lists the pets
 constexpr int32_t kPetEquipCategory = 180;
@@ -441,6 +176,12 @@ constexpr int32_t kPetEquipSuitRangeEnd = 3000;
 constexpr int32_t kPetItemCategory = 500;
 // sub_5B2590: the suit bitset holds 19 words
 constexpr int32_t kPetEquipSuitBits = 608;
+// CItemInfo::RegisterEquipItemInfo 0x979D20 reads at most 3 info/option nodes
+constexpr uint32_t kMaxFixedOptions = 3;
+// spec/con type: 0 is a field range (sMap, eMap)
+constexpr int32_t kSpecConditionFieldRange = 0;
+// spec/reward/type 1 gives meso, type 0 has no traced effect
+constexpr int32_t kFamiliarRewardMeso = 1;
 
 bool HasPetEquipSuits(const int32_t item_id) {
   const int32_t offset = item_id - kPetEquipSuitRangeBase;
@@ -477,7 +218,758 @@ std::string_view IndexName(const int32_t index, std::array<char, 12>& buffer) {
              : std::string_view{};
 }
 
+enum class InfoKind : uint8_t {
+  kInt,
+  kDouble,
+  kString,
+  kLevelIntAndDir,
+  kRandEffect,
+  kEpic,
+  kOption,
+  kFixedOptionLevel,
+  kAddition,
+  kVariableStat,
+};
+
+struct InfoDispatch {
+  std::string_view key;
+  uint16_t field = 0;
+  uint16_t bit = 0;
+  InfoKind kind = InfoKind::kInt;
+};
+
+enum class SpecKind : uint8_t {
+  kInt,
+  kString,
+  kReward,
+  kFamiliar,
+};
+
+struct SpecDispatch {
+  std::string_view key;
+  uint16_t field = 0;
+  uint16_t bit = 0;
+  SpecKind kind = SpecKind::kInt;
+};
+
+template <typename Entry, size_t N>
+consteval std::array<Entry, N> SortDispatch(std::array<Entry, N> entries) {
+  for (size_t i = 1; i < N; ++i) {
+    const Entry current = entries[i];
+    size_t j = i;
+    while (j > 0 && current.key < entries[j - 1].key) {
+      entries[j] = entries[j - 1];
+      --j;
+    }
+    entries[j] = current;
+  }
+  for (size_t i = 0; i < N; ++i) {
+    entries[i].bit = static_cast<uint16_t>(i);
+    if (i > 0 && entries[i - 1].key == entries[i].key) {
+      throw std::logic_error("duplicate item dispatch key");
+    }
+  }
+  return entries;
+}
+
+#define LONEMS_INFO_INT_ENTRY(name, accessor, key_str)                         \
+  InfoDispatch{                                                                \
+      .key = key_str,                                                          \
+      .field = static_cast<uint16_t>(ItemInfoInt::name),                       \
+      .kind = ItemInfoInt::name == ItemInfoInt::kLevel                         \
+                  ? InfoKind::kLevelIntAndDir                                  \
+                  : InfoKind::kInt,                                            \
+  },
+#define LONEMS_INFO_DOUBLE_ENTRY(name, accessor, key_str)                      \
+  InfoDispatch{                                                                \
+      .key = key_str,                                                          \
+      .field = static_cast<uint16_t>(ItemInfoDouble::name),                    \
+      .kind = InfoKind::kDouble,                                               \
+  },
+#define LONEMS_INFO_STRING_ENTRY(name, accessor, key_str)                      \
+  InfoDispatch{                                                                \
+      .key = key_str,                                                          \
+      .field = static_cast<uint16_t>(ItemInfoString::name),                    \
+      .kind = InfoKind::kString,                                               \
+  },
+
+constexpr auto kInfoDispatch = SortDispatch(std::to_array<InfoDispatch>({
+    LONEMS_ITEM_INFO_INTS(LONEMS_INFO_INT_ENTRY)
+    LONEMS_ITEM_INFO_DOUBLES(LONEMS_INFO_DOUBLE_ENTRY)
+    LONEMS_ITEM_INFO_STRINGS(LONEMS_INFO_STRING_ENTRY)
+    {.key = "randEffect", .kind = InfoKind::kRandEffect},
+    {.key = "epic", .kind = InfoKind::kEpic},
+    {.key = "option", .kind = InfoKind::kOption},
+    {.key = "fixedOptionLevel", .kind = InfoKind::kFixedOptionLevel},
+    {.key = "addition", .kind = InfoKind::kAddition},
+    {.key = "variableStat", .kind = InfoKind::kVariableStat},
+}));
+constexpr size_t kInfoSeenWords = (kInfoDispatch.size() + 63U) / 64U;
+
+#undef LONEMS_INFO_INT_ENTRY
+#undef LONEMS_INFO_DOUBLE_ENTRY
+#undef LONEMS_INFO_STRING_ENTRY
+
+#define LONEMS_SPEC_INT_ENTRY(name, accessor, key_str)                         \
+  SpecDispatch{                                                                \
+      .key = key_str,                                                          \
+      .field = static_cast<uint16_t>(ItemSpecInt::name),                       \
+      .kind = SpecKind::kInt,                                                  \
+  },
+#define LONEMS_SPEC_STRING_ENTRY(name, accessor, key_str)                      \
+  SpecDispatch{                                                                \
+      .key = key_str,                                                          \
+      .field = static_cast<uint16_t>(ItemSpecString::name),                    \
+      .kind = SpecKind::kString,                                               \
+  },
+
+constexpr auto kSpecDispatch = SortDispatch(std::to_array<SpecDispatch>({
+    LONEMS_ITEM_SPEC_INTS(LONEMS_SPEC_INT_ENTRY)
+    LONEMS_ITEM_SPEC_STRINGS(LONEMS_SPEC_STRING_ENTRY)
+    {.key = "reward", .kind = SpecKind::kReward},
+    {.key = "familiar", .kind = SpecKind::kFamiliar},
+}));
+constexpr size_t kSpecSeenWords = (kSpecDispatch.size() + 63U) / 64U;
+
+#undef LONEMS_SPEC_INT_ENTRY
+#undef LONEMS_SPEC_STRING_ENTRY
+
+template <typename Entry, size_t N>
+const Entry* FindDispatch(const std::array<Entry, N>& table,
+                          const std::string_view key) noexcept {
+  size_t lo = 0;
+  size_t hi = N;
+  while (lo < hi) {
+    const size_t mid = lo + ((hi - lo) >> 1U);
+    if (table[mid].key < key) {
+      lo = mid + 1U;
+    } else {
+      hi = mid;
+    }
+  }
+  return lo < N && table[lo].key == key ? &table[lo] : nullptr;
+}
+
+bool IsNumberNode(WzProperty node) {
+  const WzNodeType type = node.type();
+  return type == WzNodeType::kInt || type == WzNodeType::kDouble ||
+         type == WzNodeType::kString;
+}
+
+bool IsStringNode(WzProperty node) {
+  const WzNodeType type = node.type();
+  return type == WzNodeType::kString || type == WzNodeType::kUol;
+}
+
+// Sorts one item's sparse values by field
+template <typename Field, typename Value>
+void SortSlice(std::vector<Field>& keys, std::vector<Value>& values,
+               const size_t first) {
+  for (size_t i = first + 1; i < keys.size(); ++i) {
+    const Field key = keys[i];
+    const Value value = values[i];
+    size_t j = i;
+    while (j > first && key < keys[j - 1]) {
+      keys[j] = keys[j - 1];
+      values[j] = values[j - 1];
+      --j;
+    }
+    keys[j] = key;
+    values[j] = value;
+  }
+}
+
+template <typename T>
+std::span<const T> FindSpanRange(
+    const std::span<const detail::ItemSpanRange> ranges,
+    const std::span<const T> values, const int32_t item_id) noexcept {
+  const auto found = std::ranges::lower_bound(
+      ranges, item_id, {}, &detail::ItemSpanRange::item_id);
+  if (found == ranges.end() || found->item_id != item_id) {
+    return {};
+  }
+  return values.subspan(found->offset, found->count);
+}
+
+// An item's type is id / 1000000, and 1 is an equip
+constexpr int32_t kItemTypeDivisor = 1'000'000;
+constexpr int32_t kEquipItemType = 1;
+
+template <typename To, typename From>
+To CheckedNarrow(const From value, const char* what) {
+  if (!std::in_range<To>(value)) {
+    throw std::runtime_error(
+        std::format("ItemInfo {} overflowed narrowed width ({})", what, value));
+  }
+  return static_cast<To>(value);
+}
+
+template <typename Entry>
+void BuildIdHash(const std::span<const Entry> entries,
+                 std::vector<uint16_t>& table, size_t& mask, uint8_t& shift,
+                 const char* what) {
+  if (entries.empty()) {
+    return;
+  }
+  if (entries.size() >= std::numeric_limits<uint16_t>::max()) {
+    throw std::runtime_error(
+        std::format("ItemInfo {} count overflowed uint16 hash index", what));
+  }
+  size_t cap = 16;
+  uint8_t log2_cap = 4;
+  while (cap < entries.size() * 4) {
+    cap <<= 1;
+    ++log2_cap;
+  }
+  table.assign(cap, 0);
+  mask = cap - 1;
+  shift = static_cast<uint8_t>(32U - log2_cap);
+  for (size_t i = 0; i < entries.size(); ++i) {
+    size_t slot =
+        (static_cast<uint32_t>(entries[i].item_id) * 0x9E3779B1U) >> shift;
+    while (table[slot] != 0) {
+      slot = (slot + 1U) & mask;
+    }
+    table[slot] = static_cast<uint16_t>(i + 1U);
+  }
+}
+
 }  // namespace
+
+struct ItemInfo::PendingAdditionNodes {
+  int32_t item_id = 0;
+  WzProperty item_node;
+  WzProperty addition_dir;
+  WzProperty variable_dir;
+};
+
+struct ItemInfo::PendingGrowthNode {
+  int32_t item_id = 0;
+  WzProperty level_dir;
+};
+
+std::span<const ItemEpicSkill> ItemTemplate::epic_skills() const noexcept {
+  if (storage_ == nullptr) {
+    return {};
+  }
+  return FindSpanRange<ItemEpicSkill>(storage_->epic_skill_ranges,
+                                      storage_->epic_skills, item_id_);
+}
+
+std::span<const ItemSpecCondition> ItemTemplate::spec_conditions()
+    const noexcept {
+  if (storage_ == nullptr) {
+    return {};
+  }
+  return FindSpanRange<ItemSpecCondition>(storage_->spec_condition_ranges,
+                                          storage_->spec_conditions, item_id_);
+}
+
+const ItemFamiliarPassiveSpec* ItemInfo::GetFamiliarPassiveSpec(
+    const int32_t item_id) const noexcept {
+  if (storage_ == nullptr) {
+    return nullptr;
+  }
+  const auto& specs = storage_->familiar_passive_specs;
+  const auto found = std::ranges::lower_bound(
+      specs, item_id, {}, &ItemFamiliarPassiveSpec::item_id);
+  return found != specs.end() && found->item_id == item_id ? &*found : nullptr;
+}
+
+EquipItem MakeEquipItem(const ItemTemplate& item) {
+  return {
+      .item_id = item.item_id(),
+      .durability = item.durability(),
+      .android_key = item.android_key(),
+      .req_level = CheckedNarrow<int16_t>(item.req_level(), "req_level"),
+      .req_str = CheckedNarrow<int16_t>(item.req_str(), "req_str"),
+      .req_dex = CheckedNarrow<int16_t>(item.req_dex(), "req_dex"),
+      .req_int = CheckedNarrow<int16_t>(item.req_int(), "req_int"),
+      .req_luk = CheckedNarrow<int16_t>(item.req_luk(), "req_luk"),
+      .req_pop = CheckedNarrow<int16_t>(item.req_pop(), "req_pop"),
+      .req_job = CheckedNarrow<int16_t>(item.req_job(), "req_job"),
+      .req_job2 = CheckedNarrow<int16_t>(item.req_job2(), "req_job2"),
+      .req_spec_job =
+          CheckedNarrow<int16_t>(item.req_spec_job(), "req_spec_job"),
+      .set_item_id = CheckedNarrow<int16_t>(item.set_item_id(), "set_item_id"),
+      .req_race = CheckedNarrow<uint8_t>(item.req_race(), "req_race"),
+      .reduce_req = CheckedNarrow<uint8_t>(item.reduce_req(), "reduce_req"),
+      .cube_ex_base_option_level = CheckedNarrow<uint8_t>(
+          item.cube_ex_base_option_level(), "cube_ex_base_option_level"),
+      .grade = CheckedNarrow<int8_t>(item.grade(), "grade"),
+      .joker_to_set_item =
+          CheckedNarrow<int8_t>(item.joker_to_set_item(), "joker_to_set_item"),
+      .no_potential_fieldtype = CheckedNarrow<int8_t>(
+          item.no_potential_fieldtype(), "no_potential_fieldtype"),
+      .inc_mh_pr = CheckedNarrow<int8_t>(item.inc_mh_pr(), "inc_mh_pr"),
+      .inc_mm_pr = CheckedNarrow<int8_t>(item.inc_mm_pr(), "inc_mm_pr"),
+      .cash = item.cash() != 0,
+      .has_no_potential_fieldtype =
+          item.info_ints().Has(ItemInfoInt::kNoPotentialFieldtype),
+  };
+}
+
+class ItemInfo::Builder {
+ public:
+  explicit Builder(ItemInfo& info)
+      : info_(info), storage_(*info.storage_) {}
+
+  void Add(const int32_t item_id, const uint8_t category, WzProperty node) {
+    ItemTemplate item;
+    item.storage_ = &storage_;
+    item.item_id_ = item_id;
+    item.category_ = category;
+
+    const bool is_equip = item_id / kItemTypeDivisor == kEquipItemType;
+    const size_t info_int = storage_.info_int_keys.size();
+    const size_t info_double = storage_.info_double_keys.size();
+    const size_t info_string = storage_.info_string_keys.size();
+
+    WzProperty addition_dir;
+    WzProperty variable_dir;
+    WzProperty level_dir;
+    WzProperty option_dir;
+    int32_t fixed_option_level = 0;
+
+    std::array<uint64_t, kInfoSeenWords> seen_info{};
+    const WzProperty info_dir = node["info"];
+    for (const WzProperty raw : info_dir) {
+      const InfoDispatch* d = FindDispatch(kInfoDispatch, raw.name());
+      if (d == nullptr) {
+        continue;
+      }
+      const uint64_t mask = uint64_t{1} << (d->bit & 63U);
+      uint64_t& word = seen_info[d->bit >> 6U];
+      if ((word & mask) != 0U) {
+        continue;
+      }
+      word |= mask;
+
+      switch (d->kind) {
+        case InfoKind::kLevelIntAndDir:
+          level_dir = raw;
+          [[fallthrough]];
+        case InfoKind::kInt:
+          if (IsNumberNode(raw)) {
+            const auto field = static_cast<ItemInfoInt>(d->field);
+            const int32_t value = raw.GetInt(0);
+            storage_.info_int_keys.push_back(field);
+            storage_.info_int_values.push_back(value);
+            if (field == ItemInfoInt::kSlotMax) {
+              item.slot_max_ = CheckedNarrow<int16_t>(value, "slot_max");
+            } else if (field == ItemInfoInt::kPrice) {
+              item.price_ = value;
+            }
+          }
+          break;
+        case InfoKind::kDouble:
+          if (IsNumberNode(raw)) {
+            storage_.info_double_keys.push_back(
+                static_cast<ItemInfoDouble>(d->field));
+            storage_.info_double_values.push_back(raw.GetDouble(0));
+          }
+          break;
+        case InfoKind::kString:
+          if (IsStringNode(raw)) {
+            storage_.info_string_keys.push_back(
+                static_cast<ItemInfoString>(d->field));
+            storage_.info_string_values.push_back(
+                WzInternedString::FromPackageString(raw.GetString()));
+          }
+          break;
+        case InfoKind::kRandEffect: {
+          int32_t count = 0;
+          std::array<char, 12> name{};
+          while (raw[IndexName(count, name)]) {
+            ++count;
+          }
+          item.rand_effect_count_ =
+              CheckedNarrow<uint8_t>(count, "rand_effect_count");
+          break;
+        }
+        case InfoKind::kEpic: {
+          const size_t first = storage_.epic_skills.size();
+          for (const WzProperty skill : raw["Skill"]) {
+            storage_.epic_skills.push_back({.skill_id = skill.GetInt("id", 0),
+                                            .level = skill.GetInt("level", 0)});
+          }
+          if (storage_.epic_skills.size() > first) {
+            storage_.epic_skill_ranges.push_back(
+                {.item_id = item_id,
+                 .offset = static_cast<uint32_t>(first),
+                 .count =
+                     static_cast<uint32_t>(storage_.epic_skills.size() - first)});
+          }
+          break;
+        }
+        case InfoKind::kOption:
+          option_dir = raw;
+          break;
+        case InfoKind::kFixedOptionLevel:
+          fixed_option_level = raw.GetInt(0);
+          break;
+        case InfoKind::kAddition:
+          addition_dir = raw;
+          break;
+        case InfoKind::kVariableStat:
+          variable_dir = raw;
+          break;
+      }
+    }
+    // CItemInfo::GetSlotIncDelta 0x953C40 reads it beside info, not in it
+    if (const WzProperty delta = node["delta"];
+        IsNumberNode(delta) &&
+        !std::ranges::contains(
+            std::span(storage_.info_int_keys).subspan(info_int),
+            ItemInfoInt::kDelta)) {
+      storage_.info_int_keys.push_back(ItemInfoInt::kDelta);
+      storage_.info_int_values.push_back(delta.GetInt(0));
+    }
+
+    const size_t spec_int = storage_.spec_int_keys.size();
+    const size_t spec_string = storage_.spec_string_keys.size();
+    const size_t spec_cond_first = storage_.spec_conditions.size();
+    WzProperty reward_dir;
+    WzProperty familiar_dir;
+
+    std::array<uint64_t, kSpecSeenWords> seen_spec{};
+    const WzProperty spec_dir = node["spec"];
+    for (const WzProperty raw : spec_dir) {
+      if (raw.type() == WzNodeType::kDirectory) {
+        if (raw.name() != "con") {
+          storage_.spec_conditions.push_back(
+              {.unmapped_key = raw.name(), .first_field = 0, .last_field = 0});
+        } else {
+          for (const WzProperty condition : raw) {
+            if (condition.GetInt("type", -1) != kSpecConditionFieldRange) {
+              storage_.spec_conditions.push_back(
+                  {.unmapped_key = "con", .first_field = 0, .last_field = 0});
+            } else {
+              const int32_t first = condition.GetInt("sMap", 0);
+              storage_.spec_conditions.push_back(
+                  {.unmapped_key = {},
+                   .first_field = first,
+                   .last_field = condition.GetInt("eMap", first)});
+            }
+          }
+        }
+      }
+      const SpecDispatch* d = FindDispatch(kSpecDispatch, raw.name());
+      if (d == nullptr) {
+        continue;
+      }
+      const uint64_t mask = uint64_t{1} << (d->bit & 63U);
+      uint64_t& word = seen_spec[d->bit >> 6U];
+      if ((word & mask) != 0U) {
+        continue;
+      }
+      word |= mask;
+
+      switch (d->kind) {
+        case SpecKind::kInt:
+          if (IsNumberNode(raw)) {
+            storage_.spec_int_keys.push_back(static_cast<ItemSpecInt>(d->field));
+            storage_.spec_int_values.push_back(raw.GetInt(0));
+          }
+          break;
+        case SpecKind::kString:
+          if (IsStringNode(raw)) {
+            storage_.spec_string_keys.push_back(
+                static_cast<ItemSpecString>(d->field));
+            storage_.spec_string_values.push_back(
+                WzInternedString::FromPackageString(raw.GetString()));
+          }
+          break;
+        case SpecKind::kReward:
+          reward_dir = raw;
+          break;
+        case SpecKind::kFamiliar:
+          familiar_dir = raw;
+          break;
+      }
+    }
+    if (storage_.spec_conditions.size() > spec_cond_first) {
+      storage_.spec_condition_ranges.push_back(
+          {.item_id = item_id,
+           .offset = static_cast<uint32_t>(spec_cond_first),
+           .count = static_cast<uint32_t>(storage_.spec_conditions.size() -
+                                          spec_cond_first)});
+    }
+    if (reward_dir.valid() || familiar_dir.valid()) {
+      const size_t target_first = storage_.familiar_fatigue_targets.size();
+      for (const WzProperty target : familiar_dir["targetList"]) {
+        storage_.familiar_fatigue_targets.push_back(
+            static_cast<uint32_t>(target.GetInt(0)));
+      }
+      pending_familiar_passives_.push_back(
+          {.item_id = item_id,
+           .reward_meso = reward_dir.GetInt("type", 0) == kFamiliarRewardMeso
+                              ? reward_dir.GetInt("meso", 0)
+                              : 0,
+           .dec_fatigue = familiar_dir.GetInt("decFatigue", 0),
+           .target_offset = static_cast<uint32_t>(target_first),
+           .target_count = static_cast<uint32_t>(
+               storage_.familiar_fatigue_targets.size() - target_first)});
+    }
+    if (is_equip && (option_dir.valid() || fixed_option_level != 0)) {
+      PendingFixedOption pending{.item_id = item_id,
+                                 .fixed_option_level = fixed_option_level};
+      pending.count = std::min(option_dir.child_count(), kMaxFixedOptions);
+      std::array<char, 12> name{};
+      for (uint32_t i = 0; i < pending.count; ++i) {
+        const WzProperty fixed =
+            option_dir[IndexName(static_cast<int32_t>(i), name)];
+        pending.options[i] = {.option = fixed.GetInt("option", 0),
+                              .level = fixed.GetInt("level", 0)};
+      }
+      pending_fixed_options_.push_back(pending);
+    }
+    const bool has_suits = HasPetEquipSuits(item_id);
+    if (addition_dir.valid() || variable_dir.valid() || has_suits) {
+      pending_additions_.push_back(
+          {.item_id = item_id,
+           .item_node = has_suits ? node : WzProperty{},
+           .addition_dir = addition_dir,
+           .variable_dir = variable_dir});
+    }
+    if (is_equip && level_dir.valid()) {
+      pending_growth_.push_back({.item_id = item_id, .level_dir = level_dir});
+    }
+
+    SortSlice(storage_.info_int_keys, storage_.info_int_values, info_int);
+    SortSlice(storage_.info_double_keys, storage_.info_double_values,
+              info_double);
+    SortSlice(storage_.info_string_keys, storage_.info_string_values,
+              info_string);
+    SortSlice(storage_.spec_int_keys, storage_.spec_int_values, spec_int);
+    SortSlice(storage_.spec_string_keys, storage_.spec_string_values,
+              spec_string);
+
+    item.info_int_offset_ = CheckedNarrow<uint32_t>(info_int, "info_int_off");
+    item.info_int_count_ = CheckedNarrow<uint8_t>(
+        storage_.info_int_keys.size() - info_int, "info_int_count");
+    item.info_double_offset_ =
+        CheckedNarrow<uint16_t>(info_double, "info_double_off");
+    item.info_double_count_ = CheckedNarrow<uint8_t>(
+        storage_.info_double_keys.size() - info_double, "info_double_count");
+    item.info_string_offset_ =
+        CheckedNarrow<uint16_t>(info_string, "info_string_off");
+    item.info_string_count_ = CheckedNarrow<uint8_t>(
+        storage_.info_string_keys.size() - info_string, "info_string_count");
+    item.spec_int_offset_ = CheckedNarrow<uint16_t>(spec_int, "spec_int_off");
+    item.spec_int_count_ = CheckedNarrow<uint8_t>(
+        storage_.spec_int_keys.size() - spec_int, "spec_int_count");
+    item.spec_string_offset_ =
+        CheckedNarrow<uint16_t>(spec_string, "spec_string_off");
+    item.spec_string_count_ = CheckedNarrow<uint8_t>(
+        storage_.spec_string_keys.size() - spec_string, "spec_string_count");
+
+    info_.items_.push_back(item);
+  }
+
+  void Finalize() {
+    info_.items_.shrink_to_fit();
+    storage_.info_int_keys.shrink_to_fit();
+    storage_.info_int_values.shrink_to_fit();
+    storage_.info_double_keys.shrink_to_fit();
+    storage_.info_double_values.shrink_to_fit();
+    storage_.info_string_keys.shrink_to_fit();
+    storage_.info_string_values.shrink_to_fit();
+    storage_.spec_int_keys.shrink_to_fit();
+    storage_.spec_int_values.shrink_to_fit();
+    storage_.spec_string_keys.shrink_to_fit();
+    storage_.spec_string_values.shrink_to_fit();
+
+    std::ranges::sort(storage_.epic_skill_ranges, {},
+                      &detail::ItemSpanRange::item_id);
+    storage_.epic_skills.shrink_to_fit();
+    storage_.epic_skill_ranges.shrink_to_fit();
+
+    std::ranges::sort(storage_.spec_condition_ranges, {},
+                      &detail::ItemSpanRange::item_id);
+    storage_.spec_conditions.shrink_to_fit();
+    storage_.spec_condition_ranges.shrink_to_fit();
+
+    storage_.familiar_fatigue_targets.shrink_to_fit();
+    std::ranges::sort(pending_familiar_passives_, {},
+                      &PendingFamiliarPassive::item_id);
+    storage_.familiar_passive_specs.reserve(pending_familiar_passives_.size());
+    for (const PendingFamiliarPassive& passive : pending_familiar_passives_) {
+      storage_.familiar_passive_specs.push_back(
+          {.item_id = passive.item_id,
+           .reward_meso = passive.reward_meso,
+           .dec_fatigue = passive.dec_fatigue,
+           .fatigue_targets =
+               std::span(storage_.familiar_fatigue_targets)
+                   .subspan(passive.target_offset, passive.target_count)});
+    }
+    storage_.familiar_passive_specs.shrink_to_fit();
+
+    std::ranges::sort(pending_fixed_options_, {}, &PendingFixedOption::item_id);
+    size_t total_fixed = 0;
+    for (const PendingFixedOption& entry : pending_fixed_options_) {
+      total_fixed += entry.count;
+    }
+    storage_.fixed_options.reserve(total_fixed);
+    storage_.equip_fixed_options.reserve(pending_fixed_options_.size());
+    for (const PendingFixedOption& entry : pending_fixed_options_) {
+      const size_t first = storage_.fixed_options.size();
+      for (uint32_t i = 0; i < entry.count; ++i) {
+        storage_.fixed_options.push_back(entry.options[i]);
+      }
+      storage_.equip_fixed_options.push_back(
+          {.item_id = entry.item_id,
+           .fixed_option_level = entry.fixed_option_level,
+           .fixed_options =
+               std::span(storage_.fixed_options).subspan(first, entry.count)});
+    }
+
+    std::ranges::sort(info_.items_, {}, &ItemTemplate::item_id_);
+    for (size_t i = 0; i + 1 < info_.items_.size(); ++i) {
+      if (info_.items_[i].item_id_ == info_.items_[i + 1].item_id_) {
+        throw std::runtime_error(std::format(
+            "item {} appears in both {} and {}", info_.items_[i].item_id_,
+            info_.items_[i].category(), info_.items_[i + 1].category()));
+      }
+    }
+    if (!info_.items_.empty()) {
+      if (info_.items_.size() >= kEmptyHashSlot) {
+        throw std::runtime_error(
+            "ItemInfo item count overflowed uint16 hash index");
+      }
+      size_t cap = 16;
+      uint8_t log2_cap = 4;
+      while (cap < info_.items_.size() * 2) {
+        cap <<= 1;
+        ++log2_cap;
+      }
+      info_.item_hash_.assign(cap, kEmptyHashSlot);
+      info_.item_hash_mask_ = cap - 1;
+      info_.item_hash_shift_ = static_cast<uint8_t>(32U - log2_cap);
+      for (size_t i = 0; i < info_.items_.size(); ++i) {
+        size_t slot = (static_cast<uint32_t>(info_.items_[i].item_id_) *
+                       0x9E3779B1U) >>
+                      info_.item_hash_shift_;
+        while (info_.item_hash_[slot] != kEmptyHashSlot) {
+          slot = (slot + 1) & info_.item_hash_mask_;
+        }
+        info_.item_hash_[slot] = static_cast<uint16_t>(i);
+      }
+    }
+
+    const auto is_equip = [](const ItemTemplate& item) {
+      return item.item_id_ / kItemTypeDivisor == kEquipItemType;
+    };
+    const auto equip_count =
+        static_cast<size_t>(std::ranges::count_if(info_.items_, is_equip));
+    if (equip_count >= detail::kNoEquipIndex) {
+      throw std::runtime_error(
+          "ItemInfo equip count overflowed uint16 equip_index");
+    }
+    storage_.equip_items.reserve(equip_count);
+    for (ItemTemplate& item : info_.items_) {
+      if (is_equip(item)) {
+        storage_.equip_items.push_back(MakeEquipItem(item));
+        item.equip_index_ =
+            static_cast<uint16_t>(storage_.equip_items.size() - 1);
+      }
+    }
+    storage_.equip_items.shrink_to_fit();
+
+    std::ranges::sort(pending_additions_, {}, &PendingAdditionNodes::item_id);
+    std::ranges::sort(pending_growth_, {}, &PendingGrowthNode::item_id);
+  }
+
+  [[nodiscard]] std::span<const PendingAdditionNodes> pending_additions()
+      const noexcept {
+    return pending_additions_;
+  }
+  [[nodiscard]] std::span<const PendingGrowthNode> pending_growth()
+      const noexcept {
+    return pending_growth_;
+  }
+
+ private:
+  struct PendingFixedOption {
+    int32_t item_id = 0;
+    int32_t fixed_option_level = 0;
+    uint32_t count = 0;
+    std::array<ItemFixedOption, kMaxFixedOptions> options{};
+  };
+
+  struct PendingFamiliarPassive {
+    int32_t item_id = 0;
+    int32_t reward_meso = 0;
+    int32_t dec_fatigue = 0;
+    uint32_t target_offset = 0;
+    uint32_t target_count = 0;
+  };
+
+  ItemInfo& info_;
+  detail::ItemStorage& storage_;
+  std::vector<PendingFixedOption> pending_fixed_options_;
+  std::vector<PendingFamiliarPassive> pending_familiar_passives_;
+  std::vector<PendingAdditionNodes> pending_additions_;
+  std::vector<PendingGrowthNode> pending_growth_;
+};
+
+ItemInfo ItemInfo::Load(const WzPackage& item_wz, const WzPackage& character_wz,
+                        const WzPackage& etc_wz) {
+  ItemInfo info;
+  info.storage_ = std::make_unique<detail::ItemStorage>();
+  Builder builder(info);
+  for (const WzProperty folder : item_wz.root()) {
+    if (folder.type() != WzNodeType::kDirectory ||
+        folder.name().ends_with(".img")) {
+      continue;
+    }
+    const bool pet = folder.name() == "Pet";
+    for (const WzProperty image : folder) {
+      if (pet) {
+        if (const std::optional<int32_t> id = ParseImageId(image.name())) {
+          builder.Add(*id, kCatPet, image);
+        }
+        continue;
+      }
+      const std::optional<int32_t> bundle = ParseImageId(image.name());
+      if (!bundle) {
+        continue;
+      }
+      for (const WzProperty item : image) {
+        const std::optional<int32_t> id = ParseId(item.name());
+        if (!id || *id / 10000 != *bundle) {
+          continue;
+        }
+        const uint8_t cat = BundleCategory(*id);
+        if (cat != kCatNone && detail::kItemCategoryNames[cat] == folder.name()) {
+          builder.Add(*id, cat, item);
+        }
+      }
+    }
+  }
+  for (const WzProperty folder : character_wz.root()) {
+    if (folder.type() != WzNodeType::kDirectory ||
+        folder.name().ends_with(".img")) {
+      continue;
+    }
+    for (const WzProperty image : folder) {
+      const std::optional<int32_t> id = ParseImageId(image.name());
+      if (!id) {
+        continue;
+      }
+      const uint8_t cat = EquipCategory(*id);
+      if (cat != kCatNone && detail::kItemCategoryNames[cat] == folder.name()) {
+        builder.Add(*id, cat, image);
+      }
+    }
+  }
+  builder.Finalize();
+  info.LoadSetItemInfo(etc_wz.root()["SetItemInfo.img"]);
+  info.LoadEquipAdditions(builder.pending_additions());
+  info.LoadGrowthOptions(builder.pending_growth());
+  info.LoadDamageByEquipUpgrade(etc_wz.root()["DamageByEquipUpgrade.img"]);
+  return info;
+}
 
 namespace {
 
@@ -565,49 +1057,50 @@ struct EquipAdditionConditions {
 
 }  // namespace
 
-void ItemInfo::LoadEquipAdditions() {
+void ItemInfo::LoadEquipAdditions(
+    const std::span<const PendingAdditionNodes> nodes) {
   std::vector<std::pair<size_t, size_t>> job_ranges;
   std::vector<EquipAdditionConditions> condition_indices;
   AdditionConditionBuilder builder{.conditions = addition_conditions_,
                                    .jobs = addition_jobs_,
                                    .job_ranges = job_ranges};
-  for (const ItemTemplate& item : items_) {
-    const WzProperty info_dir = item.info();
-    const WzProperty addition_dir = info_dir["addition"];
+  for (const PendingAdditionNodes& pending : nodes) {
+    const int32_t item_id = pending.item_id;
+    const WzProperty addition_dir = pending.addition_dir;
     if (addition_dir.valid()) {
       EquipAddition addition;
-      addition.item_id = item.item_id();
+      addition.item_id = item_id;
       EquipAdditionConditions conditions;
       bool any = false;
       if (const WzProperty block = addition_dir["skill"]; block.valid()) {
         addition.skill = SkillAddition{.skill_id = block.GetInt("id", 0),
                                        .level = block.GetInt("level", 0)};
-        conditions.blocks[0] = builder.Load(block, item.item_id());
+        conditions.blocks[0] = builder.Load(block, item_id);
         any = true;
       }
       if (const WzProperty block = addition_dir["mobcategory"]; block.valid()) {
         addition.mob_category =
             MobCategoryAddition{.category = block.GetInt("category", 0),
                                 .damage = block.GetInt("damage", 0)};
-        conditions.blocks[1] = builder.Load(block, item.item_id());
+        conditions.blocks[1] = builder.Load(block, item_id);
         any = true;
       }
       if (const WzProperty block = addition_dir["elemboost"]; block.valid()) {
         addition.elem_boost = ParseElemBoost(block["elemVol"].GetString());
-        conditions.blocks[2] = builder.Load(block, item.item_id());
+        conditions.blocks[2] = builder.Load(block, item_id);
         any = true;
       }
       if (const WzProperty block = addition_dir["critical"]; block.valid()) {
         addition.critical =
             CriticalAddition{.prob = block.GetInt("prob", 0),
                              .damage = block.GetInt("damage", 0)};
-        conditions.blocks[3] = builder.Load(block, item.item_id());
+        conditions.blocks[3] = builder.Load(block, item_id);
         any = true;
       }
       if (const WzProperty block = addition_dir["boss"]; block.valid()) {
         addition.boss = BossAddition{.prob = block.GetInt("prob", 0),
                                      .damage = block.GetInt("damage", 0)};
-        conditions.blocks[4] = builder.Load(block, item.item_id());
+        conditions.blocks[4] = builder.Load(block, item_id);
         any = true;
       }
       if (const WzProperty block = addition_dir["statinc"]; block.valid()) {
@@ -617,12 +1110,12 @@ void ItemInfo::LoadEquipAdditions() {
         LONEMS_STAT_INC_FIELDS(LONEMS_STAT_INC_LOAD)
 #undef LONEMS_STAT_INC_LOAD
         addition.stat_inc = stat_inc;
-        conditions.blocks[5] = builder.Load(block, item.item_id());
+        conditions.blocks[5] = builder.Load(block, item_id);
         any = true;
       }
       if (const WzProperty block = addition_dir["knockback"]; block.valid()) {
         addition.knockback = KnockbackAddition{.prob = block.GetInt("prob", 0)};
-        conditions.blocks[6] = builder.Load(block, item.item_id());
+        conditions.blocks[6] = builder.Load(block, item_id);
         any = true;
       }
       for (const WzProperty block : addition_dir) {
@@ -636,18 +1129,17 @@ void ItemInfo::LoadEquipAdditions() {
         condition_indices.push_back(conditions);
       }
     }
-    if (const WzProperty variable = info_dir["variableStat"];
-        variable.valid()) {
+    if (const WzProperty variable = pending.variable_dir; variable.valid()) {
       VariableStat stat;
-      stat.item_id = item.item_id();
+      stat.item_id = item_id;
 #define LONEMS_VARIABLE_STAT_LOAD(accessor, key) \
   stat.accessor = static_cast<float>(variable[key].GetDouble(0));
       LONEMS_VARIABLE_STAT_FIELDS(LONEMS_VARIABLE_STAT_LOAD)
 #undef LONEMS_VARIABLE_STAT_LOAD
       variable_stats_.push_back(stat);
     }
-    if (HasPetEquipSuits(item.item_id())) {
-      for (const WzProperty child : item.property()) {
+    if (pending.item_node.valid()) {
+      for (const WzProperty child : pending.item_node) {
         const std::string_view name = child.name();
         if (util::EqualsIgnoreCase(name, "info") ||
             util::EqualsIgnoreCase(name, "weekly")) {
@@ -657,7 +1149,7 @@ void ItemInfo::LoadEquipAdditions() {
         if (pet && *pet / 10000 == kPetItemCategory &&
             *pet % 1000 < kPetEquipSuitBits) {
           pet_equip_suits_.push_back(
-              {.equip_item_id = item.item_id(), .pet_index = *pet % 1000});
+              {.equip_item_id = item_id, .pet_index = *pet % 1000});
         }
       }
     }
@@ -703,14 +1195,36 @@ void ItemInfo::LoadEquipAdditions() {
     return std::pair(suit.equip_item_id, suit.pet_index);
   });
   pet_equip_suits_.shrink_to_fit();
+  BuildIdHash<EquipAddition>(equip_additions_, equip_addition_hash_,
+                             equip_addition_hash_mask_,
+                             equip_addition_hash_shift_, "EquipAddition");
+  BuildIdHash<VariableStat>(variable_stats_, variable_stat_hash_,
+                            variable_stat_hash_mask_, variable_stat_hash_shift_,
+                            "VariableStat");
 }
 
 namespace {
 
 // RegisterGrowthOption 0x976DB0: inc<key>, inc<key>Min, inc<key>Max
-constexpr std::array<std::string_view, 18> kGrowthStatKeys = {
-    "MHP", "MMP", "STR", "DEX", "INT",   "LUK",   "PAD",  "PDD", "MAD",
-    "MDD", "AD",  "ACC", "EVA", "Craft", "Speed", "Jump", "BDR", "IMDR"};
+struct GrowthStatNames {
+  std::string_view key;
+  std::string_view min_key;
+  std::string_view max_key;
+};
+
+#define LONEMS_GROWTH_KEY(stat) {"inc" stat, "inc" stat "Min", "inc" stat "Max"}
+constexpr std::array<GrowthStatNames, 18> kGrowthStatKeys = {{
+    LONEMS_GROWTH_KEY("MHP"),   LONEMS_GROWTH_KEY("MMP"),
+    LONEMS_GROWTH_KEY("STR"),   LONEMS_GROWTH_KEY("DEX"),
+    LONEMS_GROWTH_KEY("INT"),   LONEMS_GROWTH_KEY("LUK"),
+    LONEMS_GROWTH_KEY("PAD"),   LONEMS_GROWTH_KEY("PDD"),
+    LONEMS_GROWTH_KEY("MAD"),   LONEMS_GROWTH_KEY("MDD"),
+    LONEMS_GROWTH_KEY("AD"),    LONEMS_GROWTH_KEY("ACC"),
+    LONEMS_GROWTH_KEY("EVA"),   LONEMS_GROWTH_KEY("Craft"),
+    LONEMS_GROWTH_KEY("Speed"), LONEMS_GROWTH_KEY("Jump"),
+    LONEMS_GROWTH_KEY("BDR"),   LONEMS_GROWTH_KEY("IMDR"),
+}};
+#undef LONEMS_GROWTH_KEY
 // 0x976F59 reads type with this default
 constexpr int32_t kDefaultGrowthType = 1;
 // 0x977318: a level with a point makes the option this type
@@ -762,22 +1276,18 @@ GrowthRange LoadGrowthSkills(const WzProperty list,
 
 }  // namespace
 
-void ItemInfo::LoadGrowthOptions() {
+void ItemInfo::LoadGrowthOptions(
+    const std::span<const PendingGrowthNode> nodes) {
   std::vector<GrowthOptionRanges> option_ranges;
   std::vector<GrowthLevelRanges> level_ranges;
   std::vector<GrowthAbilityRanges> ability_ranges;
   std::vector<PendingGrowthAbility> pending;
   std::array<char, 12> name{};
-  for (const ItemTemplate& item : items_) {
-    if (item.item_id() / 1'000'000 != 1) {
-      continue;
-    }
-    const WzProperty level_dir = item.info()["level"];
-    if (!level_dir.valid()) {
-      continue;
-    }
+  for (const PendingGrowthNode& growth_node : nodes) {
+    const int32_t item_id = growth_node.item_id;
+    const WzProperty level_dir = growth_node.level_dir;
     GrowthOption option;
-    option.item_id = item.item_id();
+    option.item_id = item_id;
     option.fix_level = level_dir.GetInt("fixLevel", 0) != 0;
     option.type = level_dir.GetInt("type", kDefaultGrowthType);
     GrowthOptionRanges ranges;
@@ -799,12 +1309,10 @@ void ItemInfo::LoadGrowthOptions() {
       GrowthLevelRanges level_range;
       level_range.inc_stats.offset = growth_inc_stats_.size();
       for (size_t stat = 0; stat < kGrowthStatKeys.size(); ++stat) {
-        const std::string key = std::format("inc{}", kGrowthStatKeys[stat]);
-        const int32_t fixed = row.GetInt(key, kUnsetGrowthStat);
-        const int32_t min =
-            row.GetInt(std::format("{}Min", key), kUnsetGrowthStat);
-        const int32_t max =
-            row.GetInt(std::format("{}Max", key), kUnsetGrowthStat);
+        const GrowthStatNames& names = kGrowthStatKeys[stat];
+        const int32_t fixed = row.GetInt(names.key, kUnsetGrowthStat);
+        const int32_t min = row.GetInt(names.min_key, kUnsetGrowthStat);
+        const int32_t max = row.GetInt(names.max_key, kUnsetGrowthStat);
         GrowthIncStat inc{.stat = static_cast<GrowthStat>(stat)};
         if (fixed >= 0) {
           inc.min = fixed;
@@ -813,7 +1321,7 @@ void ItemInfo::LoadGrowthOptions() {
           if (max < min) {
             util::LogError(
                 "[Item] {} info/level/info/{} {} max {} below min {}",
-                item.item_id(), level, key, max, min);
+                item_id, level, names.key, max, min);
             continue;
           }
           inc.min = min;
@@ -915,20 +1423,6 @@ const GrowthOption* ItemInfo::GetGrowthOption(const int32_t item_id) const {
                                                                      : nullptr;
 }
 
-const EquipAddition* ItemInfo::GetEquipAddition(const int32_t item_id) const {
-  const auto found = std::ranges::lower_bound(equip_additions_, item_id, {},
-                                              &EquipAddition::item_id);
-  return found != equip_additions_.end() && found->item_id == item_id ? &*found
-                                                                      : nullptr;
-}
-
-const VariableStat* ItemInfo::GetVariableStat(const int32_t item_id) const {
-  const auto found = std::ranges::lower_bound(variable_stats_, item_id, {},
-                                              &VariableStat::item_id);
-  return found != variable_stats_.end() && found->item_id == item_id ? &*found
-                                                                     : nullptr;
-}
-
 bool ItemInfo::IsItemSuitedForPet(const int32_t equip_item_id,
                                   const int32_t pet_item_id) const {
   if (equip_item_id / 10000 != kPetEquipCategory ||
@@ -1012,6 +1506,44 @@ void ItemInfo::LoadDamageByEquipUpgrade(
   damage_by_equip_upgrades_.shrink_to_fit();
   equip_upgrade_items_.shrink_to_fit();
   equip_upgrade_mobs_.shrink_to_fit();
+
+  size_t upgrade_runs = 0;
+  for (size_t i = 0; i < equip_upgrade_items_.size();) {
+    const int32_t item_id = equip_upgrade_items_[i].item_id;
+    while (i < equip_upgrade_items_.size() &&
+           equip_upgrade_items_[i].item_id == item_id) {
+      ++i;
+    }
+    ++upgrade_runs;
+  }
+  if (upgrade_runs > 0) {
+    size_t cap = 16;
+    uint8_t log2_cap = 4;
+    while (cap < upgrade_runs * 4) {
+      cap <<= 1;
+      ++log2_cap;
+    }
+    equip_upgrade_hash_.assign(cap, {});
+    equip_upgrade_hash_mask_ = cap - 1;
+    equip_upgrade_hash_shift_ = static_cast<uint8_t>(32U - log2_cap);
+    for (size_t i = 0; i < equip_upgrade_items_.size();) {
+      const int32_t item_id = equip_upgrade_items_[i].item_id;
+      size_t j = i + 1;
+      while (j < equip_upgrade_items_.size() &&
+             equip_upgrade_items_[j].item_id == item_id) {
+        ++j;
+      }
+      size_t slot = (static_cast<uint32_t>(item_id) * 0x9E3779B1U) >>
+                    equip_upgrade_hash_shift_;
+      while (equip_upgrade_hash_[slot].count != 0) {
+        slot = (slot + 1U) & equip_upgrade_hash_mask_;
+      }
+      equip_upgrade_hash_[slot] = {
+          .offset = CheckedNarrow<uint16_t>(i, "equip_upgrade offset"),
+          .count = CheckedNarrow<uint16_t>(j - i, "equip_upgrade count")};
+      i = j;
+    }
+  }
 }
 
 std::optional<uint8_t> ItemInfo::FindDamageByEquipUpgrade(
@@ -1022,13 +1554,6 @@ std::optional<uint8_t> ItemInfo::FindDamageByEquipUpgrade(
     return std::nullopt;
   }
   return found->group;
-}
-
-std::span<const EquipUpgradeItem> ItemInfo::GetEquipUpgradeItems(
-    const int32_t item_id) const {
-  const auto [first, last] = std::ranges::equal_range(
-      equip_upgrade_items_, item_id, {}, &EquipUpgradeItem::item_id);
-  return {first, last};
 }
 
 namespace {
@@ -1100,7 +1625,6 @@ void ItemInfo::LoadSetItemInfo(WzProperty set_item_info_img) {
   effect.accessor = NarrowSetEffectField(*set_id, *count, key, level);
       LONEMS_SET_ITEM_EFFECT_INTS(LONEMS_SET_ITEM_LOAD)
 #undef LONEMS_SET_ITEM_LOAD
-      effect.property = level;
       const size_t mob_damage_start = set_item_mob_damages_.size();
       for (const WzProperty to_mob : level["OptionToMob"]) {
         const int32_t damage_r = to_mob.GetInt("damR", 0);
@@ -1131,9 +1655,10 @@ void ItemInfo::LoadSetItemInfo(WzProperty set_item_info_img) {
       }
       const size_t skill_start = set_item_active_skills_.size();
       for (const WzProperty skill : level["activeSkill"]) {
+        const int32_t skill_id = skill.GetInt("id", 0);
         set_item_active_skills_.push_back(
-            {.id = skill.GetInt("id", 0), .level = skill.GetInt("level", 0)});
-        set_item_active_skill_ids_.push_back(skill.GetInt("id", 0));
+            {.id = skill_id, .level = skill.GetInt("level", 0)});
+        set_item_active_skill_ids_.push_back(skill_id);
       }
       effect_ranges.push_back(
           {.options = {option_start, set_item_options_.size() - option_start},
@@ -1153,15 +1678,20 @@ void ItemInfo::LoadSetItemInfo(WzProperty set_item_info_img) {
                           .expand_tool_tip = set.GetInt("expandToolTip", 0),
                           .effect_link = set["effectLink"].GetString(),
                           .items = {},
-                          .effects = {},
-                          .property = set});
+                          .effects = {}});
   }
+  set_item_ids_.shrink_to_fit();
+  set_item_parts_.shrink_to_fit();
+  set_item_options_.shrink_to_fit();
+  set_item_active_skills_.shrink_to_fit();
+  set_item_mob_damages_.shrink_to_fit();
+  set_item_effects_.shrink_to_fit();
+  set_items_.shrink_to_fit();
   for (size_t i = 0; i < set_item_parts_.size(); ++i) {
     set_item_parts_[i].item_ids =
         std::span(set_item_ids_)
             .subspan(part_ranges[i].first, part_ranges[i].second);
   }
-  set_item_mob_damages_.shrink_to_fit();
   for (size_t i = 0; i < set_item_effects_.size(); ++i) {
     const EffectRanges& ranges = effect_ranges[i];
     set_item_effects_[i].options =
@@ -1196,13 +1726,6 @@ const SetItemInfo* ItemInfo::GetSetItemInfo(const int32_t set_item_id) const {
   return found != set_items_.end() && found->set_item_id == set_item_id
              ? &*found
              : nullptr;
-}
-
-const ItemTemplate* ItemInfo::GetItem(const int32_t item_id) const {
-  const auto found =
-      std::ranges::lower_bound(items_, item_id, {}, &ItemTemplate::item_id_);
-  return found != items_.end() && found->item_id_ == item_id ? &*found
-                                                             : nullptr;
 }
 
 const ItemInfo& ItemInfo::Get() { return GameData::Get().item_info(); }

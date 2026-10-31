@@ -302,14 +302,18 @@ LearnedSkill GetSkill(const CalcDamageSkillSource& skills, const SkillId id) {
 }
 
 // sub_CD7A90 0xCD7A90: the used skill takes BasicStat incAttackCount
-bool TakesIncAttackCount(const int32_t skill_id) {
+bool TakesIncAttackCount(const int32_t skill_id,
+                         const wz::SkillEntry* cached_entry) {
   if (HasSkill(kNoIncAttackCountSkills, skill_id)) {
     return false;
   }
   if (skill_id == 0) {
     return true;
   }
-  const wz::SkillEntry* entry = wz::SkillInfo::Get().GetSkill(skill_id);
+  const wz::SkillEntry* entry =
+      (cached_entry != nullptr && cached_entry->skill_id() == skill_id)
+          ? cached_entry
+          : wz::SkillInfo::Get().GetSkill(skill_id);
   return entry == nullptr || entry->skill_type() != kFinalAttackSkillType;
 }
 
@@ -729,7 +733,10 @@ AttackCount GetAttackCount(const AttackCountInput& input) {
   count.shadow_partner = HasShadowPartner(input);
   count.copies = GetCopies(input, count.shadow_partner);
   count.inc_attack_count =
-      TakesIncAttackCount(input.skill_id) ? input.inc_attack_count : 0;
+      input.inc_attack_count != 0 &&
+              TakesIncAttackCount(input.skill_id, input.entry)
+          ? input.inc_attack_count
+          : 0;
   switch (input.type) {
     case AttackType::kShoot:
       count.attack_count = util::MulWrapped(

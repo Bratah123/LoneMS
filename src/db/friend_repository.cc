@@ -35,17 +35,7 @@ constexpr int64_t kConvertedPairRows = 2;
 
 template <typename Row>
 Status ReadAll(Rows& rows, std::vector<Row>& out) {
-  for (;;) {
-    Row row;
-    auto found = rows.NextRow(row);
-    if (!found) {
-      return std::unexpected(std::move(found.error()));
-    }
-    if (!*found) {
-      return {};
-    }
-    out.push_back(row);
-  }
+  return rows.ReadAll(out);
 }
 
 struct StoredFriend {

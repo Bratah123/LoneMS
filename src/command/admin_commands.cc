@@ -508,8 +508,8 @@ LONEMS_COMMAND("find", kAdmin, "<item|mob|npc|map|skill|quest|job> <name>",
   };
   const auto search = [&](const wz::StringTable& table, const bool with_place) {
     for (const wz::StringEntry& entry : table.entries()) {
-      check(entry.id, entry.text,
-            with_place ? entry.detail : std::string_view());
+      check(entry.id, table.Text(entry),
+            with_place ? table.Detail(entry) : std::string_view());
     }
   };
 

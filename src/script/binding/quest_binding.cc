@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <string_view>
+#include <utility>
 
 #include "game/character/character_data.h"
 #include "game/field/field.h"
@@ -31,12 +32,11 @@ const CharacterData& Character(const ScriptArgs& args) {
 
 QuestState GetQuestState(const CharacterData& character,
                          const uint16_t quest_id) {
-  if (std::ranges::contains(character.quest_complete(), quest_id,
-                            &game::character::QuestComplete::quest_id)) {
+  if (character.HasQuestCompleted(quest_id)) {
     return QuestState::kCompleted;
   }
-  if (std::ranges::contains(character.quest_records(), quest_id,
-                            &game::character::QuestRecord::quest_id)) {
+  if (game::character::FindSorted(character.quest_records(), quest_id) !=
+      nullptr) {
     return QuestState::kStarted;
   }
   return QuestState::kNotStarted;
@@ -52,16 +52,12 @@ LONEMS_SCRIPT_PROPERTY(Quest, name, "string") {
 }
 
 LONEMS_SCRIPT_PROPERTY(Quest, state, "number") {
-  return args.Return(
-      static_cast<int32_t>(GetQuestState(Character(args), self.quest_id)));
+  return args.Return(static_cast<int32_t>(
+      std::to_underlying(GetQuestState(Character(args), self.quest_id))));
 }
 
 LONEMS_SCRIPT_PROPERTY(Quest, record, "string") {
-  const auto records = Character(args).quest_records();
-  const auto found = std::ranges::find(records, self.quest_id,
-                                       &game::character::QuestRecord::quest_id);
-  return args.Return(found != records.end() ? std::string_view(found->value)
-                                            : std::string_view{});
+  return args.Return(Character(args).GetQuest(self.quest_id));
 }
 
 LONEMS_SCRIPT_METHOD(Quest, getEx, "(self, key: string) -> string") {

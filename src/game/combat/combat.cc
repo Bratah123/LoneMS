@@ -583,8 +583,17 @@ AttackDecodeResult AttackRequest::Decode(net::InPacket& packet,
       no_consume_bullet_item_id = static_cast<int32_t>(packet.Decode4());
     }
   }
+  targets.clear();
   for (uint8_t index = 0; index < target_count; ++index) {
-    DecodeTarget(packet, hit_count, targets[index]);
+    if (packet.failed()) {
+      return AttackDecodeResult::kMalformed;
+    }
+    AttackTarget target{};
+    DecodeTarget(packet, hit_count, target);
+    if (packet.failed()) {
+      return AttackDecodeResult::kMalformed;
+    }
+    static_cast<void>(targets.try_push_back(target));
   }
   // Every sender writes a point after the targets (0x157F4D1, 0x15849BB)
   point_x = static_cast<int16_t>(packet.Decode2());
@@ -728,7 +737,7 @@ AttackerStat MakeAttackerStat(const character::CharacterData& character,
         if (entry.position >= 0) {
           return;
         }
-        if (const auto* equip = std::get_if<item::ItemSlotEquip>(&entry.item)) {
+        if (const auto* equip = item::GetEquip(entry.item)) {
           item_pad += equip->item.pad;
           item_mad += equip->item.mad;
         }

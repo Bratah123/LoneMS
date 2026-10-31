@@ -93,19 +93,19 @@ void ApplyEquipTemplate(const wz::ItemTemplate& source,
 ItemSlot MakeItem(const wz::ItemTemplate& source, const int32_t item_id,
                   const int32_t number, const int64_t sn,
                   const int64_t date_expire) {
-  const ItemSlotBase base{.item_id = item_id,
-                          .cash_item_sn = 0,
+  const ItemSlotBase base{.cash_item_sn = 0,
                           .date_expire = date_expire,
+                          .item_id = item_id,
                           .bag_index = 0};
   if (GetItemSlotType(item_id) != ItemSlotType::kBundle) {
     util::Rng unused_rng(static_cast<uint64_t>(sn));
     auto made = CreateItem(source, {.item_id = item_id, .count = 1},
                            util::NowUnixMillis(), unused_rng);
     if (made) {
-      if (auto* equip = std::get_if<ItemSlotEquip>(&*made)) {
+      if (auto* equip = GetMutableEquip(*made)) {
         equip->base = base;
         equip->sn = sn;
-      } else if (auto* pet = std::get_if<ItemSlotPet>(&*made)) {
+      } else if (auto* pet = GetMutablePet(*made)) {
         pet->base = base;
       }
       return *std::move(made);
@@ -171,7 +171,7 @@ std::expected<ItemSlotPet, ItemCreateError> CreatePet(
     return std::unexpected(ItemCreateError::kNoPetData);
   }
   ItemSlotPet pet;
-  pet.pet_name = std::string(wz::StringInfo::Get().GetItemName(item.item_id()));
+  pet.pet_name.assign(wz::StringInfo::Get().GetItemName(item.item_id()));
   pet.level = constants::kNewPetLevel;
   pet.tameness = constants::kNewPetTameness;
   pet.repleteness = constants::kNewPetRepleteness;
@@ -222,9 +222,9 @@ std::expected<ItemSlot, ItemCreateError> CreateItem(
     return std::unexpected(ItemCreateError::kInvalidCount);
   }
   const ItemSlotBase base{
-      .item_id = item.item_id(),
       .cash_item_sn = 0,
       .date_expire = grant.period_millis > 0 ? now + grant.period_millis : 0,
+      .item_id = item.item_id(),
       .bag_index = 0};
   switch (type) {
     case ItemSlotType::kEquip: {
@@ -269,30 +269,44 @@ PotentialOptionLevels GetItemPotentialOptionLevel(
   constexpr int32_t kLevelsPerTier = 10;
   constexpr int32_t kMaxCubeLevel = 19;
   constexpr int32_t kMaxLevel = 20;
-  const int32_t base_level = std::max(
-      0, (item->req_level() + equip.item.inc_req - 1) / kLevelsPerTier);
   const wz::EquipFixedOptions* fixed =
       wz::ItemOptionInfo::Get().GetEquipFixedOptions(equip.base.item_id);
   const int32_t fixed_option_level =
       fixed != nullptr ? fixed->fixed_option_level : 0;
+  if (fixed_option_level != 0) {
+    const int32_t fixed_level =
+        std::max(0, (fixed_option_level - 1) / kLevelsPerTier);
+    levels.fill(fixed_level <= kMaxLevel ? fixed_level : 0);
+    return levels;
+  }
+  const int32_t base_level = std::max(
+      0, (item->req_level() + equip.item.inc_req - 1) / kLevelsPerTier);
   const size_t fixed_count = fixed != nullptr ? fixed->fixed_options.size() : 0;
   const int32_t cube_ex_base = item->cube_ex_base_option_level();
-  const bool cube_ex =
-      cube_ex_base != 0 && ((Is9thEventItemLv79(equip.base.item_id) &&
-                             equip.base.item_id != k9thEventRingLv79) ||
-                            equip.GetCubeExOptLv() != 0);
-  for (size_t line = 0; line < levels.size(); ++line) {
-    int32_t level = base_level;
-    if (fixed_option_level != 0) {
-      level = std::max(0, (fixed_option_level - 1) / kLevelsPerTier);
-    } else if (line < kMainPotentialOptionCount && cube_ex) {
-      level = std::clamp(
-          (cube_ex_base - 1) / kLevelsPerTier + equip.GetCubeExOptLv(), 0,
+  bool cube_ex = false;
+  int32_t cube_ex_level = 0;
+  if (cube_ex_base != 0) {
+    const int32_t cube_ex_opt_lv = equip.GetCubeExOptLv();
+    cube_ex = (Is9thEventItemLv79(equip.base.item_id) &&
+               equip.base.item_id != k9thEventRingLv79) ||
+              cube_ex_opt_lv != 0;
+    if (cube_ex) {
+      cube_ex_level = std::clamp(
+          (cube_ex_base - 1) / kLevelsPerTier + cube_ex_opt_lv, 0,
           kMaxCubeLevel);
-    } else if (line < fixed_count && fixed->fixed_options[line].level > 0) {
-      level = fixed->fixed_options[line].level - 1;
     }
-    levels[line] = level >= 0 && level <= kMaxLevel ? level : 0;
+  }
+  levels.fill(base_level <= kMaxLevel ? base_level : 0);
+  if (!cube_ex && fixed_count == 0) {
+    return levels;
+  }
+  for (size_t line = 0; line < levels.size(); ++line) {
+    if (line < kMainPotentialOptionCount && cube_ex) {
+      levels[line] = cube_ex_level;
+    } else if (line < fixed_count && fixed->fixed_options[line].level > 0) {
+      const int32_t level = fixed->fixed_options[line].level - 1;
+      levels[line] = level <= kMaxLevel ? level : 0;
+    }
   }
   return levels;
 }

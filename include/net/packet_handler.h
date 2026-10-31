@@ -8,6 +8,7 @@
 #include <memory>
 #include <string>
 #include <string_view>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -67,7 +68,8 @@ class PacketHandlerRegistry {
   }
 
   [[nodiscard]] const Entry& Find(uint16_t opcode) const {
-    return entries_[opcode];
+    static constexpr Entry kEmpty{};
+    return opcode < kOpcodeSpace ? entries_[opcode] : kEmpty;
   }
 
   void LogRegistrations(std::string_view server_name) const {
@@ -78,17 +80,35 @@ class PacketHandlerRegistry {
           "[{}] Handlers registered for an opcode that already has one: {}",
           server_name, Join(duplicates_));
     }
+    if (!out_of_range_.empty()) {
+      util::LogError(
+          "[{}] Handlers registered past the dispatch table ceiling ({}): {}",
+          server_name, kOpcodeSpace, Join(out_of_range_));
+    }
   }
 
  private:
-  static constexpr size_t kOpcodeSpace = 0x10000;
+  static constexpr size_t kOpcodeSpace =
+      std::is_same_v<Opcode, opcode::ChatClient> ? 32 : 1024;
+  static_assert(!std::is_same_v<Opcode, opcode::Client> ||
+                static_cast<size_t>(opcode::Client::kArcadeMapTimeout) <
+                    kOpcodeSpace);
+  static_assert(
+      !std::is_same_v<Opcode, opcode::ChatClient> ||
+      static_cast<size_t>(opcode::ChatClient::kUpdateLastReadDateRequest) <
+          kOpcodeSpace);
 
   Entry* Claim(Opcode opcode, std::string_view name) {
     if (!IsKnown(opcode)) {
       ++pending_count_;
       return nullptr;
     }
-    Entry& entry = entries_[static_cast<uint16_t>(opcode)];
+    const auto index = static_cast<uint16_t>(opcode);
+    if (index >= kOpcodeSpace) {
+      out_of_range_.push_back(name);
+      return nullptr;
+    }
+    Entry& entry = entries_[index];
     if (entry.socket_handler != nullptr || entry.client_handler != nullptr) {
       duplicates_.push_back(name);
       return nullptr;
@@ -110,6 +130,7 @@ class PacketHandlerRegistry {
 
   std::array<Entry, kOpcodeSpace> entries_{};
   std::vector<std::string_view> duplicates_;
+  std::vector<std::string_view> out_of_range_;
   size_t registered_count_ = 0;
   size_t pending_count_ = 0;
 };

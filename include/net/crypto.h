@@ -9,9 +9,19 @@ namespace lonems::net {
 
 using Iv = std::array<uint8_t, 4>;
 
+struct AesBatchFrame {
+  const uint8_t* src;
+  uint8_t* dst;
+  uint32_t length;
+  Iv iv;
+};
+
 class AesCipher {
  public:
   static void Crypt(std::span<uint8_t> data, const Iv& iv);
+  static void CryptCopy(std::span<const uint8_t> src, uint8_t* dst,
+                        const Iv& iv);
+  static void CryptBatch(std::span<const AesBatchFrame> frames);
   static bool UsesAesNi();
 };
 

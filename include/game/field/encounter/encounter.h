@@ -120,10 +120,12 @@ class EncounterActionQueue {
   [[nodiscard]] size_t TakeRefused();
 
  private:
-  std::array<EncounterActionBody, constants::kMaxQueuedEncounterActions>
-      actions_{};
-  size_t head_ = 0;
-  size_t size_ = 0;
+  using ActionRing =
+      std::array<EncounterActionBody, constants::kMaxQueuedEncounterActions>;
+
+  std::unique_ptr<ActionRing> actions_;
+  uint16_t head_ = 0;
+  uint16_t size_ = 0;
   size_t refused_ = 0;
 };
 

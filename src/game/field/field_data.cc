@@ -328,12 +328,12 @@ wz::FieldLife FieldNpcPlacement::MakeLife() const {
   wz::FieldLife life;
   life.type = wz::LifeType::kNpc;
   life.id = template_id;
-  life.x = x;
-  life.y = y;
-  life.cy = cy;
-  life.fh = foothold;
-  life.rx0 = rx0;
-  life.rx1 = rx1;
+  life.x = static_cast<int16_t>(x);
+  life.y = static_cast<int16_t>(y);
+  life.cy = static_cast<int16_t>(cy);
+  life.fh = static_cast<int16_t>(foothold);
+  life.rx0 = static_cast<int16_t>(rx0);
+  life.rx1 = static_cast<int16_t>(rx1);
   life.flip = flip;
   return life;
 }
@@ -345,13 +345,20 @@ bool FieldData::IsNpcHidden(const int32_t template_id) const {
 FieldDataInfo::FieldDataInfo(std::vector<FieldData> fields)
     : fields_(std::move(fields)) {
   std::ranges::sort(fields_, {}, &FieldData::field_id);
+  fields_.shrink_to_fit();
+  field_ids_.resize(fields_.size());
+  for (size_t i = 0; i < fields_.size(); ++i) {
+    field_ids_[i] = fields_[i].field_id;
+  }
+  field_ids_.shrink_to_fit();
 }
 
 const FieldData* FieldDataInfo::GetField(const int32_t field_id) const {
-  const auto found =
-      std::ranges::lower_bound(fields_, field_id, {}, &FieldData::field_id);
-  return found != fields_.end() && found->field_id == field_id ? &*found
-                                                               : nullptr;
+  const auto found = std::ranges::lower_bound(field_ids_, field_id);
+  if (found == field_ids_.end() || *found != field_id) {
+    return nullptr;
+  }
+  return &fields_[static_cast<size_t>(found - field_ids_.begin())];
 }
 
 size_t FieldDataInfo::npc_count() const {
@@ -368,24 +375,46 @@ std::string FieldDataLoadError::ToString() const {
 
 std::optional<FootholdPoint> GetFootholdUnderneath(
     const wz::FieldTemplate& field_template, const int32_t x, const int32_t y) {
-  std::optional<FootholdPoint> best;
-  for (const wz::StaticFoothold& foothold : field_template.footholds()) {
-    if (foothold.x1 == foothold.x2 || x < std::min(foothold.x1, foothold.x2) ||
-        x > std::max(foothold.x1, foothold.x2)) {
+  const std::span<const uint16_t> candidates =
+      field_template.FootholdCandidatesAtX(x);
+  if (candidates.empty()) {
+    return std::nullopt;
+  }
+  const wz::StaticFoothold* const footholds = field_template.footholds().data();
+  bool has_best = false;
+  int32_t best_fh = 0;
+  int32_t best_y = 0;
+  for (const uint16_t index : candidates) {
+    const wz::StaticFoothold& foothold = footholds[index];
+    const auto [left, right] = std::minmax(foothold.x1, foothold.x2);
+    if (x < left || x > right) {
       continue;
     }
-    const int64_t rise = int64_t{foothold.y2} - foothold.y1;
-    const int64_t run = int64_t{foothold.x2} - foothold.x1;
-    const auto ground =
-        static_cast<int32_t>(foothold.y1 + (rise * (x - foothold.x1)) / run);
+    int32_t ground = foothold.y1;
+    if (foothold.y1 != foothold.y2) {
+      const auto [min_y, max_y] = std::minmax(foothold.y1, foothold.y2);
+      if (int64_t{max_y} + kOnFootholdTolerance < y ||
+          (has_best && min_y >= best_y)) {
+        continue;
+      }
+      const int64_t rise = int64_t{foothold.y2} - foothold.y1;
+      const int64_t run = int64_t{foothold.x2} - foothold.x1;
+      ground =
+          static_cast<int32_t>(foothold.y1 + (rise * (x - foothold.x1)) / run);
+    }
     if (ground + kOnFootholdTolerance < y) {
       continue;
     }
-    if (!best || ground < best->y) {
-      best = FootholdPoint{.foothold = foothold.sn, .y = ground};
+    if (!has_best || ground < best_y) {
+      has_best = true;
+      best_fh = foothold.sn;
+      best_y = ground;
     }
   }
-  return best;
+  if (!has_best) {
+    return std::nullopt;
+  }
+  return FootholdPoint{.foothold = best_fh, .y = best_y};
 }
 
 std::vector<wz::FieldLife> PlacedNpcs(const wz::FieldTemplate& field_template,

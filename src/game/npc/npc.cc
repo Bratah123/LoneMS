@@ -28,30 +28,27 @@ NpcSpawn NpcSpawn::FromLife(const wz::FieldLife& life) {
 
 Npc::Npc(const wz::FieldLife& life, const bool moves)
     : spawn_(NpcSpawn::FromLife(life)),
-      template_id_(life.id),
-      moves_(moves),
       x_(static_cast<int16_t>(life.x)),
       y_(static_cast<int16_t>(life.cy)),
-      move_action_(MoveActionFromLife(life)),
       foothold_(static_cast<int16_t>(life.fh)),
-      rx0_(static_cast<int16_t>(life.rx0)),
-      rx1_(static_cast<int16_t>(life.rx1)) {}
+      move_action_(MoveActionFromLife(life)),
+      moves_(moves) {}
 
 void Npc::EncodeInitData(net::OutPacket& packet) const {
   packet.Encode2(static_cast<uint16_t>(x_));
   packet.Encode2(static_cast<uint16_t>(y_));
   packet.Encode1(move_action_);
   packet.Encode2(static_cast<uint16_t>(foothold_));
-  packet.Encode2(static_cast<uint16_t>(rx0_));
-  packet.Encode2(static_cast<uint16_t>(rx1_));
-  packet.Encode1(enabled_ ? 1 : 0);
-  packet.Encode4(static_cast<uint32_t>(present_item_id_));
-  packet.Encode1(present_time_state_);
-  packet.Encode4(static_cast<uint32_t>(present_time_));
-  packet.Encode4(static_cast<uint32_t>(fade_in_time_));
-  packet.Encode4(static_cast<uint32_t>(unknown_visibility_type_732_));
-  packet.EncodeStr(local_repeat_effect_);
-  packet.Encode1(has_screen_info_ ? 1 : 0);
+  packet.Encode2(static_cast<uint16_t>(static_cast<int16_t>(spawn_.rx0)));
+  packet.Encode2(static_cast<uint16_t>(static_cast<int16_t>(spawn_.rx1)));
+  packet.Encode1(1);   // enabled
+  packet.Encode4(0);   // present_item_id
+  packet.Encode1(0);   // present_time_state
+  packet.Encode4(0);   // present_time
+  packet.Encode4(0);   // fade_in_time
+  packet.Encode4(0);   // unknown_visibility_type_732
+  packet.EncodeStr("");
+  packet.Encode1(0);   // has_screen_info
 }
 
 }  // namespace lonems::game::npc

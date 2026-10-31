@@ -22,7 +22,6 @@
 #include "game/job/job.h"
 #include "server/server_settings.h"
 #include "wz/quest_info.h"
-#include "wz/wz_package.h"
 
 namespace lonems::game::quest {
 
@@ -65,15 +64,6 @@ constexpr int64_t kMillisPerMinute = 60'000;
 constexpr size_t kResignItemSns = 0;
 constexpr int32_t kLowDwordBits = 32;
 constexpr int64_t kLowDwordMask = 0xFFFFFFFF;
-
-constexpr auto kSupportedActKeys = std::to_array<std::string_view>({
-    "exp",           "money",      "pop",         "item",
-    "skill",         "sp",         "nextQuest",   "npc",
-    "npcAct",        "order",      "quest",       "setEx",
-    "info",          "infoNumber", "charismaEXP", "insightEXP",
-    "willEXP",       "craftEXP",   "senseEXP",    "charmEXP",
-    "transferField", "portalName",
-});
 
 // Act.img dateExpire is YYYYMMDDHH (UTC), sometimes with minutes
 std::optional<int64_t> ParseDateExpire(const std::string_view text) {
@@ -140,8 +130,9 @@ QuestActError FromInventoryError(const inventory::InventoryError error) {
 // Which positive prop > 0 item the roll lands on, or nullopt for none
 std::optional<size_t> PickRandomItem(const PlanActInput& input,
                                      const int32_t job, const uint8_t gender) {
+  const std::span<const wz::QuestActItem> act_items = input.act.items();
   int64_t total = 0;
-  for (const wz::QuestActItem& item : input.act.items) {
+  for (const wz::QuestActItem& item : act_items) {
     if (item.prop > 0 && item.count > 0 &&
         IsActItemForCharacter(item, job, gender)) {
       total += item.prop;
@@ -151,8 +142,8 @@ std::optional<size_t> PickRandomItem(const PlanActInput& input,
     return std::nullopt;
   }
   int64_t roll = input.random % total;
-  for (size_t index = 0; index < input.act.items.size(); ++index) {
-    const wz::QuestActItem& item = input.act.items[index];
+  for (size_t index = 0; index < act_items.size(); ++index) {
+    const wz::QuestActItem& item = act_items[index];
     if (item.prop <= 0 || item.count <= 0 ||
         !IsActItemForCharacter(item, job, gender)) {
       continue;
@@ -168,9 +159,10 @@ std::optional<size_t> PickRandomItem(const PlanActInput& input,
 // The selection counts the prop -1 items the character may pick, in order
 std::optional<size_t> SelectedItem(const PlanActInput& input, const int32_t job,
                                    const uint8_t gender) {
+  const std::span<const wz::QuestActItem> act_items = input.act.items();
   int32_t seen = 0;
-  for (size_t index = 0; index < input.act.items.size(); ++index) {
-    const wz::QuestActItem& item = input.act.items[index];
+  for (size_t index = 0; index < act_items.size(); ++index) {
+    const wz::QuestActItem& item = act_items[index];
     if (item.prop != kSelectableProp || item.count <= 0 ||
         !IsActItemForCharacter(item, job, gender)) {
       continue;
@@ -184,9 +176,9 @@ std::optional<size_t> SelectedItem(const PlanActInput& input, const int32_t job,
 
 bool HasSelectableItem(const wz::QuestAct& act, const int32_t job,
                        const uint8_t gender) {
-  return std::ranges::any_of(act.items, [&](const wz::QuestActItem& item) {
+  return std::ranges::any_of(act.items(), [&](const wz::QuestActItem& item) {
     return item.prop == kSelectableProp && item.count > 0 &&
-           IsActItemForCharacter(item, job, gender);
+            IsActItemForCharacter(item, job, gender);
   });
 }
 
@@ -231,17 +223,10 @@ bool IsActItemForCharacter(const wz::QuestActItem& item, const int32_t job,
 }
 
 std::span<const std::string_view> SupportedActKeys() {
-  return kSupportedActKeys;
+  return wz::kSupportedActKeys;
 }
 
-bool IsActSupported(const wz::QuestAct& act) {
-  bool supported = true;
-  for (const wz::WzProperty child : act.property) {
-    supported =
-        supported && std::ranges::contains(kSupportedActKeys, child.name());
-  }
-  return supported;
-}
+bool IsActSupported(const wz::QuestAct& act) { return act.supported; }
 
 std::expected<QuestActPlan, QuestActError> PlanAct(const PlanActInput& input) {
   const wz::QuestAct& act = input.act;
@@ -266,12 +251,12 @@ std::expected<QuestActPlan, QuestActError> PlanAct(const PlanActInput& input) {
   }
   plan.trait_exp = {act.charisma_exp(), act.insight_exp(), act.will_exp(),
                     act.craft_exp(),    act.sense_exp(),   act.charm_exp()};
-  for (const wz::QuestActSp& sp : act.sp) {
+  for (const wz::QuestActSp& sp : act.sp()) {
     if (JobListed(sp.jobs, job)) {
       plan.sp += sp.sp_value;
     }
   }
-  for (const wz::QuestActSkill& skill : act.skills) {
+  for (const wz::QuestActSkill& skill : act.skills()) {
     if (!JobListed(skill.jobs, job)) {
       continue;
     }
@@ -297,8 +282,9 @@ std::expected<QuestActPlan, QuestActError> PlanAct(const PlanActInput& input) {
     return std::unexpected(QuestActError::kUnknown);
   }
   inventory::PlanBuilder builder(input.character);
-  for (size_t index = 0; index < act.items.size(); ++index) {
-    const wz::QuestActItem& item = act.items[index];
+  const std::span<const wz::QuestActItem> act_items = act.items();
+  for (size_t index = 0; index < act_items.size(); ++index) {
+    const wz::QuestActItem& item = act_items[index];
     if (item.count == 0 || !IsActItemForCharacter(item, job, gender)) {
       continue;
     }
@@ -322,9 +308,9 @@ std::expected<QuestActPlan, QuestActError> PlanAct(const PlanActInput& input) {
   }
   plan.inventory = *change;
 
-  plan.set_ex = act.set_ex;
-  plan.quests = act.quests;
-  if (act.property["info"].valid()) {
+  plan.set_ex = act.set_ex();
+  plan.quests = act.quests();
+  if (act.has_info) {
     plan.has_info = true;
     plan.info = act.info();
     const int32_t target =
@@ -344,7 +330,7 @@ std::expected<QuestActPlan, QuestActError> PlanAct(const PlanActInput& input) {
 std::expected<inventory::InventoryChange, QuestActError> PlanResign(
     const wz::QuestTemplate& quest, const character::CharacterData& character) {
   const wz::QuestAct& act = quest.start_act();
-  if (act.exp() > 0 || act.money() > 0 || act.pop() > 0 || !act.sp.empty() ||
+  if (act.exp() > 0 || act.money() > 0 || act.pop() > 0 || !act.sp().empty() ||
       act.charisma_exp() > 0 || act.insight_exp() > 0 || act.will_exp() > 0 ||
       act.craft_exp() > 0 || act.sense_exp() > 0 || act.charm_exp() > 0) {
     return std::unexpected(QuestActError::kUnknown);
@@ -353,7 +339,7 @@ std::expected<inventory::InventoryChange, QuestActError> PlanResign(
   inventory::PlanBuilder builder(character);
   std::array<QuestActItemDelta, inventory::kMaxPlanRequests> taken{};
   size_t taken_count = 0;
-  for (const wz::QuestActItem& item : act.items) {
+  for (const wz::QuestActItem& item : act.items()) {
     if (item.count <= 0 ||
         !IsActItemForCharacter(item, stat.job, stat.gender)) {
       continue;

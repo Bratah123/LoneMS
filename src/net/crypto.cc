@@ -5,6 +5,7 @@
 #include <bit>
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 #include <span>
 
 #include "net/client_version.h"
@@ -187,70 +188,514 @@ std::array<uint8_t, kBlockSize> ExpandIv(const Iv& iv) {
   return block;
 }
 
+inline void XorTail(const uint8_t* src, uint8_t* dst, const uint8_t* ks,
+                    const size_t rem) {
+  size_t pos = 0;
+  if ((rem & 8U) != 0) {
+    uint64_t p = 0;
+    uint64_t k = 0;
+    std::memcpy(&p, src + pos, sizeof(p));
+    std::memcpy(&k, ks + pos, sizeof(k));
+    p ^= k;
+    std::memcpy(dst + pos, &p, sizeof(p));
+    pos += sizeof(p);
+  }
+  if ((rem & 4U) != 0) {
+    uint32_t p = 0;
+    uint32_t k = 0;
+    std::memcpy(&p, src + pos, sizeof(p));
+    std::memcpy(&k, ks + pos, sizeof(k));
+    p ^= k;
+    std::memcpy(dst + pos, &p, sizeof(p));
+    pos += sizeof(p);
+  }
+  if ((rem & 2U) != 0) {
+    uint16_t p = 0;
+    uint16_t k = 0;
+    std::memcpy(&p, src + pos, sizeof(p));
+    std::memcpy(&k, ks + pos, sizeof(k));
+    p ^= k;
+    std::memcpy(dst + pos, &p, sizeof(p));
+    pos += sizeof(p);
+  }
+  if ((rem & 1U) != 0) {
+    dst[pos] = src[pos] ^ ks[pos];
+  }
+}
+
+void XorKeystreamPortable(const uint8_t* src, uint8_t* dst, const uint8_t* ks,
+                          const size_t size) {
+  size_t i = 0;
+  for (; i + sizeof(uint64_t) <= size; i += sizeof(uint64_t)) {
+    uint64_t p = 0;
+    uint64_t k = 0;
+    std::memcpy(&p, src + i, sizeof(p));
+    std::memcpy(&k, ks + i, sizeof(k));
+    p ^= k;
+    std::memcpy(dst + i, &p, sizeof(p));
+  }
+  if (i < size) {
+    XorTail(src + i, dst + i, ks + i, size - i);
+  }
+}
+
+constexpr size_t kMaxSegmentBlocks =
+    (kSegment + kBlockSize - 1) / kBlockSize;  // 92 blocks = 1472 bytes
+
 // Wizet restarts OFB from the IV every 0x5B0 (then 0x5B4) bytes
-template <typename SegmentCrypt>
-void CryptSegments(const std::span<uint8_t> data, const Iv& iv,
-                   SegmentCrypt segment_crypt) {
-  size_t segment =
-      data.size() > kLargePacket ? kFirstSegmentLarge : kFirstSegment;
+void CryptCopyPortable(const std::span<const uint8_t> src, uint8_t* dst,
+                       const Iv& iv) {
+  if (src.empty()) {
+    return;
+  }
+  const size_t total = src.size();
+  const size_t first_segment =
+      total > kLargePacket ? kFirstSegmentLarge : kFirstSegment;
+  std::array<uint8_t, kBlockSize> block = ExpandIv(iv);
+  if (total <= first_segment) {
+    size_t i = 0;
+    for (; i + kBlockSize <= total; i += kBlockSize) {
+      EncryptBlockPortable(block);
+      XorKeystreamPortable(src.data() + i, dst + i, block.data(), kBlockSize);
+    }
+    if (i < total) {
+      EncryptBlockPortable(block);
+      XorTail(src.data() + i, dst + i, block.data(), total - i);
+    }
+    return;
+  }
+
+  const size_t max_segment =
+      std::max(first_segment, std::min(kSegment, total - first_segment));
+  const size_t blocks_needed = (max_segment + kBlockSize - 1) / kBlockSize;
+  alignas(8) std::array<uint8_t, kMaxSegmentBlocks * kBlockSize> ks;
+  for (size_t b = 0; b < blocks_needed; ++b) {
+    EncryptBlockPortable(block);
+    std::memcpy(ks.data() + b * kBlockSize, block.data(), kBlockSize);
+  }
+
+  size_t segment = first_segment;
   size_t offset = 0;
-  while (offset < data.size()) {
-    segment = std::min(segment, data.size() - offset);
-    segment_crypt(data.subspan(offset, segment), iv);
+  while (offset < total) {
+    segment = std::min(segment, total - offset);
+    XorKeystreamPortable(src.data() + offset, dst + offset, ks.data(), segment);
     offset += segment;
     segment = kSegment;
   }
 }
 
-void CryptSegmentPortable(const std::span<uint8_t> segment, const Iv& iv) {
-  std::array<uint8_t, kBlockSize> block = ExpandIv(iv);
-  for (size_t i = 0; i < segment.size(); ++i) {
-    if (i % kBlockSize == 0) {
-      EncryptBlockPortable(block);
-    }
-    segment[i] ^= block[i % kBlockSize];
+void CryptBatchPortable(const std::span<const AesBatchFrame> frames) {
+  for (const AesBatchFrame& frame : frames) {
+    CryptCopyPortable({frame.src, frame.length}, frame.dst, frame.iv);
   }
-}
-
-void CryptPortable(const std::span<uint8_t> data, const Iv& iv) {
-  CryptSegments(data, iv, CryptSegmentPortable);
 }
 
 #ifdef LONEMS_HAS_AES_NI
 
-__attribute__((target("aes,sse2"))) void CryptSegmentAesNi(
-    const std::span<uint8_t> segment, const Iv& iv) {
-  const auto* keys = reinterpret_cast<const __m128i*>(kRoundKeyBytes.data());
-  const std::array<uint8_t, kBlockSize> expanded = ExpandIv(iv);
-  __m128i state =
-      _mm_loadu_si128(reinterpret_cast<const __m128i*>(expanded.data()));
+__attribute__((target("aes,sse2"))) inline __m128i ExpandIvAesNi(const Iv& iv) {
+  int32_t word = 0;
+  std::memcpy(&word, iv.data(), sizeof(word));
+  return _mm_set1_epi32(word);
+}
+
+__attribute__((target("aes,sse2"))) inline void XorKeystreamAesNi(
+    const uint8_t* src, uint8_t* dst, const uint8_t* ks, const size_t size) {
   size_t i = 0;
-  while (i < segment.size()) {
-    state = _mm_xor_si128(state, _mm_load_si128(&keys[0]));
-    for (int round = 1; round < 14; ++round) {
-      state = _mm_aesenc_si128(state, _mm_load_si128(&keys[round]));
-    }
-    state = _mm_aesenclast_si128(state, _mm_load_si128(&keys[14]));
-    const size_t chunk = std::min(kBlockSize, segment.size() - i);
-    uint8_t* target = segment.data() + i;
-    if (chunk == kBlockSize) {
-      const __m128i plain =
-          _mm_loadu_si128(reinterpret_cast<const __m128i*>(target));
-      _mm_storeu_si128(reinterpret_cast<__m128i*>(target),
-                       _mm_xor_si128(plain, state));
-    } else {
-      alignas(16) std::array<uint8_t, kBlockSize> keystream;
-      _mm_store_si128(reinterpret_cast<__m128i*>(keystream.data()), state);
-      for (size_t j = 0; j < chunk; ++j) {
-        target[j] ^= keystream[j];
-      }
-    }
-    i += chunk;
+  for (; i + 64 <= size; i += 64) {
+    const __m128i p0 =
+        _mm_loadu_si128(reinterpret_cast<const __m128i*>(src + i));
+    const __m128i p1 =
+        _mm_loadu_si128(reinterpret_cast<const __m128i*>(src + i + 16));
+    const __m128i p2 =
+        _mm_loadu_si128(reinterpret_cast<const __m128i*>(src + i + 32));
+    const __m128i p3 =
+        _mm_loadu_si128(reinterpret_cast<const __m128i*>(src + i + 48));
+    const __m128i k0 =
+        _mm_load_si128(reinterpret_cast<const __m128i*>(ks + i));
+    const __m128i k1 =
+        _mm_load_si128(reinterpret_cast<const __m128i*>(ks + i + 16));
+    const __m128i k2 =
+        _mm_load_si128(reinterpret_cast<const __m128i*>(ks + i + 32));
+    const __m128i k3 =
+        _mm_load_si128(reinterpret_cast<const __m128i*>(ks + i + 48));
+    _mm_storeu_si128(reinterpret_cast<__m128i*>(dst + i),
+                     _mm_xor_si128(p0, k0));
+    _mm_storeu_si128(reinterpret_cast<__m128i*>(dst + i + 16),
+                     _mm_xor_si128(p1, k1));
+    _mm_storeu_si128(reinterpret_cast<__m128i*>(dst + i + 32),
+                     _mm_xor_si128(p2, k2));
+    _mm_storeu_si128(reinterpret_cast<__m128i*>(dst + i + 48),
+                     _mm_xor_si128(p3, k3));
+  }
+  for (; i + kBlockSize <= size; i += kBlockSize) {
+    const __m128i p =
+        _mm_loadu_si128(reinterpret_cast<const __m128i*>(src + i));
+    const __m128i k =
+        _mm_load_si128(reinterpret_cast<const __m128i*>(ks + i));
+    _mm_storeu_si128(reinterpret_cast<__m128i*>(dst + i), _mm_xor_si128(p, k));
+  }
+  if (i < size) {
+    XorTail(src + i, dst + i, ks + i, size - i);
   }
 }
 
-void CryptAesNi(const std::span<uint8_t> data, const Iv& iv) {
-  CryptSegments(data, iv, CryptSegmentAesNi);
+__attribute__((target("aes,sse2"))) inline void XorStateTailAesNi(
+    const uint8_t* src, uint8_t* dst, const __m128i state, const size_t rem) {
+  uint64_t ks = static_cast<uint64_t>(_mm_cvtsi128_si64(state));
+  size_t pos = 0;
+  if ((rem & 8U) != 0) {
+    uint64_t p = 0;
+    std::memcpy(&p, src, sizeof(p));
+    p ^= ks;
+    std::memcpy(dst, &p, sizeof(p));
+    pos = 8;
+    ks = static_cast<uint64_t>(_mm_cvtsi128_si64(_mm_srli_si128(state, 8)));
+  }
+  if ((rem & 4U) != 0) {
+    uint32_t p = 0;
+    std::memcpy(&p, src + pos, sizeof(p));
+    p ^= static_cast<uint32_t>(ks);
+    std::memcpy(dst + pos, &p, sizeof(p));
+    pos += 4;
+    ks >>= 32U;
+  }
+  if ((rem & 2U) != 0) {
+    uint16_t p = 0;
+    std::memcpy(&p, src + pos, sizeof(p));
+    p ^= static_cast<uint16_t>(ks);
+    std::memcpy(dst + pos, &p, sizeof(p));
+    pos += 2;
+    ks >>= 16U;
+  }
+  if ((rem & 1U) != 0) {
+    dst[pos] = src[pos] ^ static_cast<uint8_t>(ks);
+  }
+}
+
+__attribute__((target("aes,sse2"))) inline __m128i StepOfbMemAesNi(
+    __m128i s, const __m128i* keys) {
+  s = _mm_xor_si128(s, _mm_load_si128(&keys[0]));
+  s = _mm_aesenc_si128(s, _mm_load_si128(&keys[1]));
+  s = _mm_aesenc_si128(s, _mm_load_si128(&keys[2]));
+  s = _mm_aesenc_si128(s, _mm_load_si128(&keys[3]));
+  s = _mm_aesenc_si128(s, _mm_load_si128(&keys[4]));
+  s = _mm_aesenc_si128(s, _mm_load_si128(&keys[5]));
+  s = _mm_aesenc_si128(s, _mm_load_si128(&keys[6]));
+  s = _mm_aesenc_si128(s, _mm_load_si128(&keys[7]));
+  s = _mm_aesenc_si128(s, _mm_load_si128(&keys[8]));
+  s = _mm_aesenc_si128(s, _mm_load_si128(&keys[9]));
+  s = _mm_aesenc_si128(s, _mm_load_si128(&keys[10]));
+  s = _mm_aesenc_si128(s, _mm_load_si128(&keys[11]));
+  s = _mm_aesenc_si128(s, _mm_load_si128(&keys[12]));
+  s = _mm_aesenc_si128(s, _mm_load_si128(&keys[13]));
+  return _mm_aesenclast_si128(s, _mm_load_si128(&keys[14]));
+}
+
+// Subsequent segments restart OFB from the same IV, so one 1472B keystream
+// pass covers the entire packet across arbitrarily many segments. Kept noinline
+// so single-segment packets (<= 1456B) run in a zero-stack-frame leaf function.
+__attribute__((noinline, target("aes,sse2"))) void CryptCopyMultiSegmentAesNi(
+    const uint8_t* in, uint8_t* dst, const size_t total,
+    const size_t first_segment, __m128i state) {
+  const auto* keys = reinterpret_cast<const __m128i*>(kRoundKeyBytes.data());
+  const __m128i k1 = _mm_load_si128(&keys[1]);
+  const __m128i k2 = _mm_load_si128(&keys[2]);
+  const __m128i k3 = _mm_load_si128(&keys[3]);
+  const __m128i k4 = _mm_load_si128(&keys[4]);
+  const __m128i k5 = _mm_load_si128(&keys[5]);
+  const __m128i k6 = _mm_load_si128(&keys[6]);
+  const __m128i k7 = _mm_load_si128(&keys[7]);
+  const __m128i k8 = _mm_load_si128(&keys[8]);
+  const __m128i k9 = _mm_load_si128(&keys[9]);
+  const __m128i k10 = _mm_load_si128(&keys[10]);
+  const __m128i k11 = _mm_load_si128(&keys[11]);
+  const __m128i k12 = _mm_load_si128(&keys[12]);
+  const __m128i k13 = _mm_load_si128(&keys[13]);
+  const __m128i k14 = _mm_load_si128(&keys[14]);
+
+  const size_t max_segment =
+      std::max(first_segment, std::min(kSegment, total - first_segment));
+  const size_t blocks_needed = (max_segment + kBlockSize - 1) / kBlockSize;
+  alignas(16) std::array<uint8_t, kMaxSegmentBlocks * kBlockSize> ks;
+  for (size_t b = 0; b < blocks_needed; ++b) {
+    state = _mm_xor_si128(state, _mm_load_si128(&keys[0]));
+    state = _mm_aesenc_si128(state, k1);
+    state = _mm_aesenc_si128(state, k2);
+    state = _mm_aesenc_si128(state, k3);
+    state = _mm_aesenc_si128(state, k4);
+    state = _mm_aesenc_si128(state, k5);
+    state = _mm_aesenc_si128(state, k6);
+    state = _mm_aesenc_si128(state, k7);
+    state = _mm_aesenc_si128(state, k8);
+    state = _mm_aesenc_si128(state, k9);
+    state = _mm_aesenc_si128(state, k10);
+    state = _mm_aesenc_si128(state, k11);
+    state = _mm_aesenc_si128(state, k12);
+    state = _mm_aesenc_si128(state, k13);
+    state = _mm_aesenclast_si128(state, k14);
+    _mm_store_si128(reinterpret_cast<__m128i*>(ks.data() + b * kBlockSize),
+                    state);
+  }
+
+  size_t segment = first_segment;
+  size_t offset = 0;
+  while (offset < total) {
+    segment = std::min(segment, total - offset);
+    XorKeystreamAesNi(in + offset, dst + offset, ks.data(), segment);
+    offset += segment;
+    segment = kSegment;
+  }
+}
+
+__attribute__((target("aes,sse2"))) void CryptCopyAesNi(
+    const std::span<const uint8_t> src, uint8_t* dst, const Iv& iv) {
+  const size_t total = src.size();
+  if (total == 0) {
+    return;
+  }
+  const auto* keys = reinterpret_cast<const __m128i*>(kRoundKeyBytes.data());
+  __m128i state = ExpandIvAesNi(iv);
+  const uint8_t* in = src.data();
+
+  // Tiny packet fast path (1..3 AES blocks, e.g. 24B movement/ack packets):
+  // zero hoisted-register setup, zero stack frame, GPR-direct tail XOR.
+  if (total < 64) {
+    size_t i = 0;
+    for (; i + kBlockSize <= total; i += kBlockSize) {
+      state = StepOfbMemAesNi(state, keys);
+      const __m128i plain =
+          _mm_loadu_si128(reinterpret_cast<const __m128i*>(in + i));
+      _mm_storeu_si128(reinterpret_cast<__m128i*>(dst + i),
+                       _mm_xor_si128(plain, state));
+    }
+    if (i < total) {
+      state = StepOfbMemAesNi(state, keys);
+      XorStateTailAesNi(in + i, dst + i, state, total - i);
+    }
+    return;
+  }
+
+  const size_t first_segment =
+      total > kLargePacket ? kFirstSegmentLarge : kFirstSegment;
+  if (total > first_segment) {
+    CryptCopyMultiSegmentAesNi(in, dst, total, first_segment, state);
+    return;
+  }
+
+  // Medium single-segment packet (64..1456B): hoist k1..k14 into 14 XMM regs,
+  // leaving 2 XMM regs free for state + plaintext with zero stack spills.
+  const __m128i k1 = _mm_load_si128(&keys[1]);
+  const __m128i k2 = _mm_load_si128(&keys[2]);
+  const __m128i k3 = _mm_load_si128(&keys[3]);
+  const __m128i k4 = _mm_load_si128(&keys[4]);
+  const __m128i k5 = _mm_load_si128(&keys[5]);
+  const __m128i k6 = _mm_load_si128(&keys[6]);
+  const __m128i k7 = _mm_load_si128(&keys[7]);
+  const __m128i k8 = _mm_load_si128(&keys[8]);
+  const __m128i k9 = _mm_load_si128(&keys[9]);
+  const __m128i k10 = _mm_load_si128(&keys[10]);
+  const __m128i k11 = _mm_load_si128(&keys[11]);
+  const __m128i k12 = _mm_load_si128(&keys[12]);
+  const __m128i k13 = _mm_load_si128(&keys[13]);
+  const __m128i k14 = _mm_load_si128(&keys[14]);
+
+  const auto step_hoisted = [&](__m128i s)
+      __attribute__((always_inline, target("aes,sse2"))) -> __m128i {
+    s = _mm_xor_si128(s, _mm_load_si128(&keys[0]));
+    s = _mm_aesenc_si128(s, k1);
+    s = _mm_aesenc_si128(s, k2);
+    s = _mm_aesenc_si128(s, k3);
+    s = _mm_aesenc_si128(s, k4);
+    s = _mm_aesenc_si128(s, k5);
+    s = _mm_aesenc_si128(s, k6);
+    s = _mm_aesenc_si128(s, k7);
+    s = _mm_aesenc_si128(s, k8);
+    s = _mm_aesenc_si128(s, k9);
+    s = _mm_aesenc_si128(s, k10);
+    s = _mm_aesenc_si128(s, k11);
+    s = _mm_aesenc_si128(s, k12);
+    s = _mm_aesenc_si128(s, k13);
+    return _mm_aesenclast_si128(s, k14);
+  };
+
+  size_t i = 0;
+  for (; i + kBlockSize <= total; i += kBlockSize) {
+    state = step_hoisted(state);
+    const __m128i plain =
+        _mm_loadu_si128(reinterpret_cast<const __m128i*>(in + i));
+    _mm_storeu_si128(reinterpret_cast<__m128i*>(dst + i),
+                     _mm_xor_si128(plain, state));
+  }
+  if (i < total) {
+    state = step_hoisted(state);
+    XorStateTailAesNi(in + i, dst + i, state, total - i);
+  }
+}
+
+struct Block128 {
+  __m128i v;
+};
+
+template <size_t kLanes>
+__attribute__((always_inline, target("aes,sse2"))) inline void
+AesEncRoundInterleaved(std::array<Block128, kLanes>& s, const __m128i rk) {
+  for (size_t l = 0; l < kLanes; ++l) {
+    s[l].v = _mm_aesenc_si128(s[l].v, rk);
+  }
+}
+
+// Steps kLanes independent OFB chains in parallel so 14-round aesenc latency
+// overlaps across packets. Round keys stream from L1 so 8 XMM lanes fit in the
+// 16 architectural registers without stack spills.
+template <size_t kLanes>
+__attribute__((always_inline, target("aes,sse2"))) inline void
+StepInterleavedAesNi(std::array<Block128, kLanes>& s, const __m128i* keys) {
+  const __m128i k0 = _mm_load_si128(&keys[0]);
+  for (size_t l = 0; l < kLanes; ++l) {
+    s[l].v = _mm_xor_si128(s[l].v, k0);
+  }
+  AesEncRoundInterleaved<kLanes>(s, _mm_load_si128(&keys[1]));
+  AesEncRoundInterleaved<kLanes>(s, _mm_load_si128(&keys[2]));
+  AesEncRoundInterleaved<kLanes>(s, _mm_load_si128(&keys[3]));
+  AesEncRoundInterleaved<kLanes>(s, _mm_load_si128(&keys[4]));
+  AesEncRoundInterleaved<kLanes>(s, _mm_load_si128(&keys[5]));
+  AesEncRoundInterleaved<kLanes>(s, _mm_load_si128(&keys[6]));
+  AesEncRoundInterleaved<kLanes>(s, _mm_load_si128(&keys[7]));
+  AesEncRoundInterleaved<kLanes>(s, _mm_load_si128(&keys[8]));
+  AesEncRoundInterleaved<kLanes>(s, _mm_load_si128(&keys[9]));
+  AesEncRoundInterleaved<kLanes>(s, _mm_load_si128(&keys[10]));
+  AesEncRoundInterleaved<kLanes>(s, _mm_load_si128(&keys[11]));
+  AesEncRoundInterleaved<kLanes>(s, _mm_load_si128(&keys[12]));
+  AesEncRoundInterleaved<kLanes>(s, _mm_load_si128(&keys[13]));
+  const __m128i k14 = _mm_load_si128(&keys[14]);
+  for (size_t l = 0; l < kLanes; ++l) {
+    s[l].v = _mm_aesenclast_si128(s[l].v, k14);
+  }
+}
+
+template <size_t kLanes>
+__attribute__((noinline, target("aes,sse2"))) void CryptBatchSingleSegAesNi(
+    const AesBatchFrame* frames) {
+  const auto* keys = reinterpret_cast<const __m128i*>(kRoundKeyBytes.data());
+  std::array<Block128, kLanes> s{};
+  size_t min_len = frames[0].length;
+  size_t max_len = frames[0].length;
+  for (size_t l = 0; l < kLanes; ++l) {
+    s[l].v = ExpandIvAesNi(frames[l].iv);
+    min_len = std::min<size_t>(min_len, frames[l].length);
+    max_len = std::max<size_t>(max_len, frames[l].length);
+  }
+
+  size_t off = 0;
+  for (; off + kBlockSize <= min_len; off += kBlockSize) {
+    StepInterleavedAesNi<kLanes>(s, keys);
+    for (size_t l = 0; l < kLanes; ++l) {
+      const __m128i p = _mm_loadu_si128(
+          reinterpret_cast<const __m128i*>(frames[l].src + off));
+      _mm_storeu_si128(reinterpret_cast<__m128i*>(frames[l].dst + off),
+                       _mm_xor_si128(p, s[l].v));
+    }
+  }
+
+  for (; off < max_len; off += kBlockSize) {
+    StepInterleavedAesNi<kLanes>(s, keys);
+    for (size_t l = 0; l < kLanes; ++l) {
+      const size_t len = frames[l].length;
+      if (off >= len) {
+        continue;
+      }
+      const size_t rem = len - off;
+      if (rem >= kBlockSize) {
+        const __m128i p = _mm_loadu_si128(
+            reinterpret_cast<const __m128i*>(frames[l].src + off));
+        _mm_storeu_si128(reinterpret_cast<__m128i*>(frames[l].dst + off),
+                         _mm_xor_si128(p, s[l].v));
+      } else {
+        XorStateTailAesNi(frames[l].src + off, frames[l].dst + off, s[l].v,
+                          rem);
+      }
+    }
+  }
+}
+
+template <size_t kLanes>
+__attribute__((noinline, target("aes,sse2"))) void CryptBatchMultiSegAesNi(
+    const AesBatchFrame* frames) {
+  const auto* keys = reinterpret_cast<const __m128i*>(kRoundKeyBytes.data());
+  std::array<Block128, kLanes> s{};
+  std::array<size_t, kLanes> first_segments{};
+  size_t max_blocks = 0;
+  for (size_t l = 0; l < kLanes; ++l) {
+    s[l].v = ExpandIvAesNi(frames[l].iv);
+    const size_t total = frames[l].length;
+    const size_t first_segment =
+        total > kLargePacket ? kFirstSegmentLarge : kFirstSegment;
+    first_segments[l] = first_segment;
+    const size_t max_segment =
+        total <= first_segment
+            ? total
+            : std::max(first_segment, std::min(kSegment, total - first_segment));
+    max_blocks =
+        std::max(max_blocks, (max_segment + kBlockSize - 1) / kBlockSize);
+  }
+
+  alignas(16) std::array<std::array<uint8_t, kMaxSegmentBlocks * kBlockSize>,
+                         kLanes>
+      ks;
+  for (size_t b = 0; b < max_blocks; ++b) {
+    StepInterleavedAesNi<kLanes>(s, keys);
+    for (size_t l = 0; l < kLanes; ++l) {
+      _mm_store_si128(
+          reinterpret_cast<__m128i*>(ks[l].data() + b * kBlockSize), s[l].v);
+    }
+  }
+
+  for (size_t l = 0; l < kLanes; ++l) {
+    const size_t total = frames[l].length;
+    size_t segment = first_segments[l];
+    size_t offset = 0;
+    while (offset < total) {
+      segment = std::min(segment, total - offset);
+      XorKeystreamAesNi(frames[l].src + offset, frames[l].dst + offset,
+                        ks[l].data(), segment);
+      offset += segment;
+      segment = kSegment;
+    }
+  }
+}
+
+template <size_t kLanes>
+__attribute__((always_inline, target("aes,sse2"))) inline void
+CryptBatchGroupAesNi(const AesBatchFrame* frames) {
+  size_t max_len = 0;
+  for (size_t l = 0; l < kLanes; ++l) {
+    max_len = std::max<size_t>(max_len, frames[l].length);
+  }
+  if (max_len == 0) {
+    return;
+  }
+  if (max_len <= kFirstSegment) {
+    CryptBatchSingleSegAesNi<kLanes>(frames);
+  } else {
+    CryptBatchMultiSegAesNi<kLanes>(frames);
+  }
+}
+
+__attribute__((target("aes,sse2"))) void CryptBatchAesNi(
+    const std::span<const AesBatchFrame> frames) {
+  const size_t count = frames.size();
+  size_t i = 0;
+  for (; i + 8 <= count; i += 8) {
+    CryptBatchGroupAesNi<8>(frames.data() + i);
+  }
+  if (i + 4 <= count) {
+    CryptBatchGroupAesNi<4>(frames.data() + i);
+    i += 4;
+  }
+  for (; i < count; ++i) {
+    const AesBatchFrame& frame = frames[i];
+    CryptCopyAesNi({frame.src, frame.length}, frame.dst, frame.iv);
+  }
 }
 
 bool DetectAesNi() noexcept {
@@ -263,8 +708,13 @@ bool DetectAesNi() noexcept {
 
 #else
 
-void CryptAesNi(const std::span<uint8_t> data, const Iv& iv) {
-  CryptPortable(data, iv);
+void CryptCopyAesNi(const std::span<const uint8_t> src, uint8_t* dst,
+                    const Iv& iv) {
+  CryptCopyPortable(src, dst, iv);
+}
+
+void CryptBatchAesNi(const std::span<const AesBatchFrame> frames) {
+  CryptBatchPortable(frames);
 }
 
 bool DetectAesNi() noexcept { return false; }
@@ -301,31 +751,49 @@ constexpr std::array<uint8_t, 256> kShuffle = {
 }  // namespace
 
 void AesCipher::Crypt(const std::span<uint8_t> data, const Iv& iv) {
+  CryptCopy(data, data.data(), iv);
+}
+
+void AesCipher::CryptCopy(const std::span<const uint8_t> src, uint8_t* dst,
+                          const Iv& iv) {
   if (kUseAesNi) {
-    CryptAesNi(data, iv);
+    CryptCopyAesNi(src, dst, iv);
   } else {
-    CryptPortable(data, iv);
+    CryptCopyPortable(src, dst, iv);
+  }
+}
+
+void AesCipher::CryptBatch(const std::span<const AesBatchFrame> frames) {
+  if (kUseAesNi) {
+    CryptBatchAesNi(frames);
+  } else {
+    CryptBatchPortable(frames);
   }
 }
 
 bool AesCipher::UsesAesNi() { return kUseAesNi; }
 
 void IgCipher::InnoHash(Iv& iv) {
-  std::array<uint8_t, 4> key = {0xF2, 0x53, 0x50, 0xC6};
+  uint8_t k0 = 0xF2;
+  uint8_t k1 = 0x53;
+  uint8_t k2 = 0x50;
+  uint8_t k3 = 0xC6;
   for (const uint8_t input : iv) {
-    key[0] = static_cast<uint8_t>(key[0] + kShuffle[key[1]] - input);
-    key[1] = static_cast<uint8_t>(key[1] - (key[2] ^ kShuffle[input]));
-    key[2] = static_cast<uint8_t>(key[2] ^ (kShuffle[key[3]] + input));
-    key[3] = static_cast<uint8_t>(key[3] - (key[0] - kShuffle[input]));
-    const uint32_t packed = uint32_t{key[0]} | (uint32_t{key[1]} << 8) |
-                            (uint32_t{key[2]} << 16) | (uint32_t{key[3]} << 24);
-    const uint32_t rotated = std::rotl(packed, 3);
-    key[0] = static_cast<uint8_t>(rotated);
-    key[1] = static_cast<uint8_t>(rotated >> 8);
-    key[2] = static_cast<uint8_t>(rotated >> 16);
-    key[3] = static_cast<uint8_t>(rotated >> 24);
+    const uint8_t shuffled = kShuffle[input];
+    k0 = static_cast<uint8_t>(k0 + kShuffle[k1] - input);
+    k1 = static_cast<uint8_t>(k1 - (k2 ^ shuffled));
+    k2 = static_cast<uint8_t>(k2 ^ (kShuffle[k3] + input));
+    k3 = static_cast<uint8_t>(k3 - (k0 - shuffled));
+    const uint32_t rotated = std::rotl(
+        uint32_t{k0} | (uint32_t{k1} << 8) | (uint32_t{k2} << 16) |
+            (uint32_t{k3} << 24),
+        3);
+    k0 = static_cast<uint8_t>(rotated);
+    k1 = static_cast<uint8_t>(rotated >> 8);
+    k2 = static_cast<uint8_t>(rotated >> 16);
+    k3 = static_cast<uint8_t>(rotated >> 24);
   }
-  iv = key;
+  iv = {k0, k1, k2, k3};
 }
 
 }  // namespace lonems::net

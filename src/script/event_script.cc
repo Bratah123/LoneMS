@@ -18,7 +18,7 @@ EventScriptOwner::EventScriptOwner(ScriptEngine& engine, EventScript script)
 EventScriptOwner::~EventScriptOwner() { engine_->ReleaseEvent(script_); }
 
 void EventScriptOwner::Call(game::field::FieldInstance& instance,
-                            const std::string_view hook, user::User* user,
+                            const EventHook hook, user::User* user,
                             const std::span<const EventValue> args) {
   if (!engine_->CallEvent(script_, hook, instance, user, args)) {
     instance.Finish(game::field::FieldInstanceEndReason::kScriptError);
@@ -26,13 +26,13 @@ void EventScriptOwner::Call(game::field::FieldInstance& instance,
 }
 
 void EventScriptOwner::OnStart(game::field::FieldInstance& instance) {
-  Call(instance, "onStart", nullptr, {});
+  Call(instance, EventHook::kStart, nullptr, {});
 }
 
 void EventScriptOwner::OnEnter(game::field::FieldInstance& instance,
                                user::User& user, const int32_t field_id) {
   const std::array<EventValue, 1> args{int64_t{field_id}};
-  Call(instance, "onEnter", &user, args);
+  Call(instance, EventHook::kEnter, &user, args);
 }
 
 void EventScriptOwner::OnLeave(game::field::FieldInstance& instance,
@@ -40,7 +40,7 @@ void EventScriptOwner::OnLeave(game::field::FieldInstance& instance,
                                const int32_t field_id) {
   const std::array<EventValue, 2> args{int64_t{character_id},
                                        int64_t{field_id}};
-  Call(instance, "onLeave", nullptr, args);
+  Call(instance, EventHook::kLeave, nullptr, args);
 }
 
 void EventScriptOwner::OnMobDie(game::field::FieldInstance& instance,
@@ -48,20 +48,20 @@ void EventScriptOwner::OnMobDie(game::field::FieldInstance& instance,
   const std::array<EventValue, 4> args{
       int64_t{mob.template_id}, int64_t{mob.field_id}, int64_t{mob.killer},
       int64_t{mob.mob_id}};
-  Call(instance, "onMobDie", nullptr, args);
+  Call(instance, EventHook::kMobDie, nullptr, args);
 }
 
 void EventScriptOwner::OnTimer(game::field::FieldInstance& instance,
                                const std::string_view name) {
   const std::array<EventValue, 1> args{name};
-  Call(instance, "onTimer", nullptr, args);
+  Call(instance, EventHook::kTimer, nullptr, args);
 }
 
 void EventScriptOwner::OnEnd(game::field::FieldInstance& instance,
                              const game::field::FieldInstanceEndReason reason) {
   const std::array<EventValue, 1> args{
       game::field::FieldInstanceEndReasonName(reason)};
-  Call(instance, "onEnd", nullptr, args);
+  Call(instance, EventHook::kEnd, nullptr, args);
 }
 
 void EventScriptOwner::OnEncounterEnd(
@@ -69,7 +69,7 @@ void EventScriptOwner::OnEncounterEnd(
     const game::field::EncounterResult result) {
   const std::array<EventValue, 1> args{
       game::field::EncounterResultName(result)};
-  Call(instance, "onEncounterEnd", nullptr, args);
+  Call(instance, EventHook::kEncounterEnd, nullptr, args);
 }
 
 }  // namespace lonems::script

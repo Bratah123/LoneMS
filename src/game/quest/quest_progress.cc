@@ -7,7 +7,6 @@
 #include <cstdint>
 #include <format>
 #include <limits>
-#include <map>
 #include <optional>
 #include <span>
 #include <string>
@@ -20,7 +19,6 @@
 #include "game/quest/quest_demand.h"
 #include "util/log.h"
 #include "wz/quest_info.h"
-#include "wz/wz_package.h"
 
 namespace lonems::game::quest {
 
@@ -30,10 +28,6 @@ namespace {
 constexpr size_t kMobCountDigits = 3;
 constexpr int32_t kMaxMobCount = 999;
 constexpr int32_t kDecimalBase = 10;
-// Act.img item keys PlanAct reads, the rest are reported
-constexpr auto kSupportedActItemKeys = std::to_array<std::string_view>(
-    {"id", "count", "prop", "job", "jobEx", "gender", "period", "dateExpire",
-     "order", "potentialGrade"});
 
 using KeyPairs = std::vector<std::pair<int32_t, uint16_t>>;
 
@@ -53,21 +47,11 @@ void Flatten(KeyPairs& pairs, std::vector<Range>& ranges,
   }
 }
 
-void CountUnsupported(const wz::WzProperty node,
-                      const std::span<const std::string_view> supported,
-                      std::map<std::string, int32_t>& counts) {
-  for (const wz::WzProperty child : node) {
-    if (!std::ranges::contains(supported, child.name())) {
-      ++counts[std::string(child.name())];
-    }
-  }
-}
-
-std::string Describe(const std::map<std::string, int32_t>& counts) {
+std::string Describe(const std::span<const wz::QuestKeyCount> counts) {
   std::vector<std::pair<int32_t, std::string_view>> sorted;
   sorted.reserve(counts.size());
-  for (const auto& [key, count] : counts) {
-    sorted.emplace_back(count, key);
+  for (const wz::QuestKeyCount& entry : counts) {
+    sorted.emplace_back(entry.count, entry.key);
   }
   std::ranges::sort(sorted, std::greater{});
   std::string text;
@@ -85,10 +69,10 @@ QuestIndex QuestIndex::Build(const wz::QuestInfo& quests) {
   KeyPairs items;
   for (const wz::QuestTemplate& quest : quests.quests()) {
     const auto quest_id = static_cast<uint16_t>(quest.quest_id());
-    for (const wz::QuestMobDemand& mob : quest.complete_demand().mobs) {
+    for (const wz::QuestMobDemand& mob : quest.complete_demand().mobs()) {
       mobs.emplace_back(mob.id, quest_id);
     }
-    for (const wz::QuestItemDemand& item : quest.complete_demand().items) {
+    for (const wz::QuestItemDemand& item : quest.complete_demand().items()) {
       if (item.count > 0) {
         items.emplace_back(item.id, quest_id);
       }
@@ -100,6 +84,11 @@ QuestIndex QuestIndex::Build(const wz::QuestInfo& quests) {
   }
   Flatten(mobs, index.mob_ranges_, index.mob_quests_);
   Flatten(items, index.item_ranges_, index.item_quests_);
+  index.auto_start_.shrink_to_fit();
+  index.mob_ranges_.shrink_to_fit();
+  index.mob_quests_.shrink_to_fit();
+  index.item_ranges_.shrink_to_fit();
+  index.item_quests_.shrink_to_fit();
   return index;
 }
 
@@ -129,7 +118,7 @@ std::span<const uint16_t> QuestIndex::QuestsByItem(
 
 std::string InitialMobRecord(const wz::QuestDemand& demand) {
   std::string record;
-  record.assign(demand.mobs.size() * kMobCountDigits, '0');
+  record.assign(demand.mobs().size() * kMobCountDigits, '0');
   return record;
 }
 
@@ -140,13 +129,14 @@ std::optional<std::string> AddMobKill(const std::string_view record,
   if (count <= 0) {
     return std::nullopt;
   }
+  const std::span<const wz::QuestMobDemand> mobs = demand.mobs();
   std::string next(record);
-  if (next.size() < demand.mobs.size() * kMobCountDigits) {
-    next.resize(demand.mobs.size() * kMobCountDigits, '0');
+  if (next.size() < mobs.size() * kMobCountDigits) {
+    next.resize(mobs.size() * kMobCountDigits, '0');
   }
   bool changed = false;
-  for (size_t index = 0; index < demand.mobs.size(); ++index) {
-    const wz::QuestMobDemand& mob = demand.mobs[index];
+  for (size_t index = 0; index < mobs.size(); ++index) {
+    const wz::QuestMobDemand& mob = mobs[index];
     if (mob.id != mob_id) {
       continue;
     }
@@ -168,24 +158,9 @@ std::optional<std::string> AddMobKill(const std::string_view record,
 }
 
 void LogQuestCoverage(const wz::QuestInfo& quests) {
-  std::map<std::string, int32_t> start_demand;
-  std::map<std::string, int32_t> complete_demand;
-  std::map<std::string, int32_t> acts;
-  std::map<std::string, int32_t> act_items;
   int32_t refused_start = 0;
   int32_t refused_complete = 0;
   for (const wz::QuestTemplate& quest : quests.quests()) {
-    CountUnsupported(quest.start_demand().property, SupportedDemandKeys(true),
-                     start_demand);
-    CountUnsupported(quest.complete_demand().property,
-                     SupportedDemandKeys(false), complete_demand);
-    for (const wz::QuestAct* act :
-         {&quest.start_act(), &quest.complete_act()}) {
-      CountUnsupported(act->property, SupportedActKeys(), acts);
-      for (const wz::WzProperty item : act->property["item"]) {
-        CountUnsupported(item, kSupportedActItemKeys, act_items);
-      }
-    }
     if (!IsDemandSupported(quest, true) || !IsActSupported(quest.start_act()) ||
         quest.time_limit() != 0 || quest.time_limit2() != 0) {
       ++refused_start;
@@ -195,16 +170,18 @@ void LogQuestCoverage(const wz::QuestInfo& quests) {
       ++refused_complete;
     }
   }
+  const wz::QuestCoverageStats& cov = quests.coverage();
   util::LogInfo(
       "[Quest] Coverage: {} quests, {} cannot start and {} cannot complete",
       quests.quests().size(), refused_start, refused_complete);
   util::LogInfo("[Quest] Unsupported start demand keys: {}",
-                Describe(start_demand));
+                Describe(cov.unsupported_start_demand));
   util::LogInfo("[Quest] Unsupported complete demand keys: {}",
-                Describe(complete_demand));
-  util::LogInfo("[Quest] Unsupported act keys: {}", Describe(acts));
+                Describe(cov.unsupported_complete_demand));
+  util::LogInfo("[Quest] Unsupported act keys: {}",
+                Describe(cov.unsupported_act));
   util::LogInfo("[Quest] Act item keys read as plain items: {}",
-                Describe(act_items));
+                Describe(cov.unsupported_act_item));
 }
 
 }  // namespace lonems::game::quest

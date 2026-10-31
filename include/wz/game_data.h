@@ -72,7 +72,12 @@ class GameData {
     return monster_book_info_;
   }
 
+  void ReleaseColdPages() const noexcept;
+
  private:
+  struct LoadedData;
+  explicit GameData(LoadedData loaded);
+
   std::vector<std::unique_ptr<WzPackage>> packages_;
   SkillInfo skill_info_;
   FieldInfo field_info_;

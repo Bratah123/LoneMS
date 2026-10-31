@@ -113,11 +113,55 @@ struct Conversation {
   std::optional<ScriptMessage> pending;
   std::vector<SayPage> pages;
   size_t page = 0;
+  size_t page_count = 0;
+  std::string dialog_scratch;
   std::chrono::steady_clock::time_point deadline;
   std::optional<EndAction> end_action;
   // Set while an event hook runs, which shows no dialog and ends nothing
   game::field::FieldInstance* instance = nullptr;
   int event_state_ref = LUA_NOREF;
+
+  void Reset() {
+    static constexpr size_t kMaxRetainedTextCapacity = 1024;
+    state = ConversationState::kClosed;
+    thread = nullptr;
+    thread_ref = LUA_NOREF;
+    if (path.capacity() > kMaxRetainedTextCapacity) {
+      path = {};
+    } else {
+      path.clear();
+    }
+    if (owner.capacity() > kMaxRetainedTextCapacity) {
+      owner = {};
+    } else {
+      owner.clear();
+    }
+    user = nullptr;
+    sink = {};
+    pending.reset();
+    for (size_t i = 0; i < page_count; ++i) {
+      SayPage& entry = pages[i];
+      entry.speaker = {};
+      entry.say.prev = false;
+      entry.say.next = false;
+      if (entry.say.text.capacity() > kMaxRetainedTextCapacity) {
+        entry.say.text = {};
+      } else {
+        entry.say.text.clear();
+      }
+    }
+    page = 0;
+    page_count = 0;
+    if (dialog_scratch.capacity() > kMaxRetainedTextCapacity) {
+      dialog_scratch = {};
+    } else {
+      dialog_scratch.clear();
+    }
+    deadline = {};
+    end_action.reset();
+    instance = nullptr;
+    event_state_ref = LUA_NOREF;
+  }
 };
 
 [[nodiscard]] Conversation* RunningConversation(lua_State* thread);

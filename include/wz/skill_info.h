@@ -4,6 +4,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <span>
 #include <string>
 #include <string_view>
@@ -292,11 +293,18 @@ class SkillEntry;
 class SkillLevelData {
  public:
   SkillLevelData() = default;
-  SkillLevelData(const SkillEntry* entry, const int32_t* row)
-      : entry_(entry), row_(row) {}
+  SkillLevelData(const SkillEntry* entry, const int32_t* row);
+  SkillLevelData(const uint8_t* slots, const int32_t* row)
+      : slots_(slots), row_(row) {}
 
-  [[nodiscard]] bool valid() const { return entry_ != nullptr; }
-  [[nodiscard]] int32_t Get(SkillField field) const;
+  [[nodiscard]] bool valid() const { return slots_ != nullptr; }
+  [[nodiscard]] int32_t Get(SkillField field) const {
+    if (slots_ == nullptr) {
+      return 0;
+    }
+    const uint8_t slot = slots_[static_cast<size_t>(field)];
+    return slot == kNoSkillFieldSlot ? 0 : row_[slot];
+  }
 
 #define LONEMS_SKILL_FIELD_ACCESSOR(name, accessor, key) \
   [[nodiscard]] int32_t accessor() const { return Get(SkillField::name); }
@@ -306,7 +314,7 @@ class SkillLevelData {
   [[nodiscard]] double t() const { return t_milli() / 1000.0; }
 
  private:
-  const SkillEntry* entry_ = nullptr;
+  const uint8_t* slots_ = nullptr;
   const int32_t* row_ = nullptr;
 };
 
@@ -360,25 +368,60 @@ struct AdditionPsdOffset {
 #undef LONEMS_ADDITION_PSD_MEMBER
 };
 
+namespace detail {
+
+using SkillSlotTable = std::array<uint8_t, kSkillFieldCount>;
+
+struct SkillRare {
+  ReqUserLevel req_user_level;
+  int32_t mob_code = 0;
+  int32_t vehicle_id = 0;
+  int32_t set_item_reason = 0;
+  int32_t set_item_parts_count = 0;
+  std::span<const SkillRequirement> requirements;
+  std::span<const FinalAttack> final_attacks;
+  std::span<const AdditionPsdOffset> addition_psd;
+  std::span<const AdditionPsdOffset> addition_weapon_psd;
+  std::span<const int32_t> target_mobs;
+};
+
+struct SkillStorage {
+  std::vector<SkillSlotTable> slot_tables;
+  std::vector<int32_t> values;
+  // Index 0 holds a default empty entry for skills without rare metadata
+  std::vector<SkillRare> rare;
+  std::vector<SkillRequirement> requirements;
+  std::vector<FinalAttack> final_attacks;
+  std::vector<int32_t> final_attack_weapon_types;
+  std::vector<AdditionPsdOffset> addition_psds;
+  std::vector<int32_t> target_mobs;
+};
+
+}  // namespace detail
+
 class SkillEntry {
  public:
   [[nodiscard]] int32_t skill_id() const { return skill_id_; }
   [[nodiscard]] int32_t max_level() const { return max_level_; }
   // Levels with data: max_level, plus 4 for combatOrders formula skills
   [[nodiscard]] int32_t level_count() const { return level_count_; }
-  [[nodiscard]] bool combat_orders() const { return combat_orders_; }
+  [[nodiscard]] bool combat_orders() const {
+    return (flags_ & kFlagCombatOrders) != 0;
+  }
   [[nodiscard]] int32_t master_level() const { return master_level_; }
-  [[nodiscard]] bool invisible() const { return invisible_; }
+  [[nodiscard]] bool invisible() const {
+    return (flags_ & kFlagInvisible) != 0;
+  }
   [[nodiscard]] bool passive() const { return psd_ != 0; }
   // psd (KMST nPsdSkill): 2 keeps the listed skills' values global too
   [[nodiscard]] int32_t psd() const { return psd_; }
   // psdSkill: what this passive adds to each listed skill only
   [[nodiscard]] std::span<const AdditionPsdOffset> addition_psd() const {
-    return addition_psd_;
+    return rare().addition_psd;
   }
   // psdWT: what it adds while a listed weapon type is held
   [[nodiscard]] std::span<const AdditionPsdOffset> addition_weapon_psd() const {
-    return addition_weapon_psd_;
+    return rare().addition_weapon_psd;
   }
   [[nodiscard]] int32_t hyper() const { return hyper_; }
   [[nodiscard]] int32_t skill_type() const { return skill_type_; }
@@ -388,97 +431,109 @@ class SkillEntry {
   [[nodiscard]] int32_t req_level() const { return req_level_; }
   // req/level, req/nextLevel and req/reqAmount
   [[nodiscard]] const ReqUserLevel& req_user_level() const {
-    return req_user_level_;
+    return rare().req_user_level;
   }
   [[nodiscard]] std::span<const SkillRequirement> requirements() const {
-    return requirements_;
+    return rare().requirements;
   }
   [[nodiscard]] std::span<const FinalAttack> final_attacks() const {
-    return final_attacks_;
+    return rare().final_attacks;
   }
   // disable: CUISkillPointEx::OnSkillLevelUp 0x120F4E0 refuses the skill
-  [[nodiscard]] bool disable() const { return disable_; }
+  [[nodiscard]] bool disable() const { return (flags_ & kFlagDisable) != 0; }
   // fixLevel: the same function refuses a skill whose level is fixed
   [[nodiscard]] int32_t fix_level() const { return fix_level_; }
   // growthInfo (SKILLENTRY +0x104): GetSkillLevelUpState refuses the skill
-  [[nodiscard]] bool growth_info() const { return growth_info_; }
+  [[nodiscard]] bool growth_info() const {
+    return (flags_ & kFlagGrowthInfo) != 0;
+  }
   // growthInfo/questRecordID_Level, the QuestRecord GetSkillLevel reads
   [[nodiscard]] uint16_t growth_level_quest() const {
     return growth_level_quest_;
   }
   // mobCode (SKILLENTRY +612, CSkillInfo::LoadSkill 0xCCF508)
-  [[nodiscard]] int32_t mob_code() const { return mob_code_; }
+  [[nodiscard]] int32_t mob_code() const { return rare().mob_code; }
   // vehicleID (SKILLENTRY +0x9C, CSkillInfo::LoadSkill 0xCCA9F3): the mount
-  [[nodiscard]] int32_t vehicle_id() const { return vehicle_id_; }
+  [[nodiscard]] int32_t vehicle_id() const { return rare().vehicle_id; }
   // TargetMob children (SKILLENTRY +0xBB8, a set), sorted
   [[nodiscard]] std::span<const int32_t> target_mobs() const {
-    return target_mobs_;
+    return rare().target_mobs;
   }
   // setItemReason (SKILLENTRY +132) and setItemPartsCount (+136): the set
   // and parts CWvsContext::IsDisabledSetItemSkill 0x16DBB80 asks for
-  [[nodiscard]] int32_t set_item_reason() const { return set_item_reason_; }
+  [[nodiscard]] int32_t set_item_reason() const {
+    return rare().set_item_reason;
+  }
   [[nodiscard]] int32_t set_item_parts_count() const {
-    return set_item_parts_count_;
+    return rare().set_item_parts_count;
   }
   // petPassive (LoadSkill 0xCD3F1B): is_set_item_passive_skill_id 0xC78590
-  [[nodiscard]] bool pet_passive() const { return pet_passive_; }
+  [[nodiscard]] bool pet_passive() const {
+    return (flags_ & kFlagPetPassive) != 0;
+  }
   // info2/ignoreCounter (KMST bIgnoreCounter), is_ignore_counter_skill 0xC6CC50
-  [[nodiscard]] bool ignore_counter() const { return ignore_counter_; }
+  [[nodiscard]] bool ignore_counter() const {
+    return (flags_ & kFlagIgnoreCounter) != 0;
+  }
   [[nodiscard]] bool Has(SkillField field) const {
-    return slots_[static_cast<size_t>(field)] != kNoSkillFieldSlot;
+    return storage_ != nullptr &&
+           storage_
+                   ->slot_tables[slot_table_index_][static_cast<size_t>(field)] !=
+               kNoSkillFieldSlot;
   }
 
   // Invalid (all fields 0) outside 1..level_count
   [[nodiscard]] SkillLevelData GetLevelData(int32_t level) const {
-    if (level < 1 || level > level_count_) {
+    if (storage_ == nullptr || level < 1 || level > level_count_) {
       return {};
     }
-    return {this, values_ + (static_cast<size_t>(level - 1) * stride_)};
+    const int32_t* base = storage_->values.data() + value_offset_;
+    return {storage_->slot_tables[slot_table_index_].data(),
+            base + (static_cast<size_t>(level - 1) * stride_)};
   }
 
  private:
   friend class SkillLevelData;
   friend class SkillInfo;
 
+  static constexpr uint8_t kFlagPetPassive = 1U << 0;
+  static constexpr uint8_t kFlagIgnoreCounter = 1U << 1;
+  static constexpr uint8_t kFlagInvisible = 1U << 2;
+  static constexpr uint8_t kFlagCombatOrders = 1U << 3;
+  static constexpr uint8_t kFlagDisable = 1U << 4;
+  static constexpr uint8_t kFlagGrowthInfo = 1U << 5;
+
+  [[nodiscard]] const detail::SkillRare& rare() const {
+    static constexpr detail::SkillRare kEmpty{};
+    return storage_ != nullptr ? storage_->rare[rare_index_] : kEmpty;
+  }
+
+  const detail::SkillStorage* storage_ = nullptr;
   int32_t skill_id_ = 0;
+  uint32_t value_offset_ = 0;
   int32_t max_level_ = 0;
   int32_t level_count_ = 0;
   int32_t master_level_ = 0;
+  int32_t psd_ = 0;
   int32_t hyper_ = 0;
   int32_t skill_type_ = 0;
-  int32_t element_ = 0;
   int32_t req_level_ = 0;
-  ReqUserLevel req_user_level_;
   int32_t fix_level_ = 0;
-  int32_t psd_ = 0;
-  int32_t mob_code_ = 0;
-  int32_t vehicle_id_ = 0;
-  int32_t set_item_reason_ = 0;
-  int32_t set_item_parts_count_ = 0;
+  uint16_t slot_table_index_ = 0;
+  uint16_t rare_index_ = 0;
   uint16_t growth_level_quest_ = 0;
-  bool pet_passive_ = false;
-  bool ignore_counter_ = false;
-  bool invisible_ = false;
-  bool combat_orders_ = false;
-  bool disable_ = false;
-  bool growth_info_ = false;
+  uint8_t element_ = 0;
   uint8_t stride_ = 0;
-  std::array<uint8_t, kSkillFieldCount> slots_{};
-  const int32_t* values_ = nullptr;
-  std::span<const SkillRequirement> requirements_;
-  std::span<const FinalAttack> final_attacks_;
-  std::span<const AdditionPsdOffset> addition_psd_;
-  std::span<const AdditionPsdOffset> addition_weapon_psd_;
-  std::span<const int32_t> target_mobs_;
+  uint8_t flags_ = 0;
 };
+static_assert(sizeof(SkillEntry) == 64);
 
-inline int32_t SkillLevelData::Get(SkillField field) const {
-  if (entry_ == nullptr) {
-    return 0;
-  }
-  const uint8_t slot = entry_->slots_[static_cast<size_t>(field)];
-  return slot == kNoSkillFieldSlot ? 0 : row_[slot];
-}
+inline SkillLevelData::SkillLevelData(const SkillEntry* entry,
+                                      const int32_t* row)
+    : slots_(entry != nullptr && entry->storage_ != nullptr
+                 ? entry->storage_->slot_tables[entry->slot_table_index_].data()
+                 : nullptr),
+      row_(row) {}
 
 struct SkillInfoStats {
   size_t skills = 0;
@@ -531,20 +586,21 @@ struct SkillInfoStats {
   F(info, "info")
 
 // Skill.wz/MobSkill.img/<id>/level/<n>. `summons` are the numbered int
-// children (mob ids). Rarer boss keys are read from `property`
+// children (mob ids)
 struct MobSkillLevelData {
 #define LONEMS_MOB_SKILL_DECLARE(accessor, key) int32_t accessor = 0;
   LONEMS_MOB_SKILL_LEVEL_INTS(LONEMS_MOB_SKILL_DECLARE)
 #undef LONEMS_MOB_SKILL_DECLARE
+  WzVector lt;
+  WzVector rb;
+  bool has_field_script = false;
+  bool has_summon_effect = false;
 #define LONEMS_MOB_SKILL_DECLARE(accessor, key) std::string_view accessor;
   LONEMS_MOB_SKILL_LEVEL_STRINGS(LONEMS_MOB_SKILL_DECLARE)
 #undef LONEMS_MOB_SKILL_DECLARE
-  WzVector lt;
-  WzVector rb;
   std::span<const int32_t> summons;
   // addDam/<n>: 800 level 1 is the percent DamageForMvP adds at CTS 385 n
   std::span<const int32_t> add_dam;
-  WzProperty property;
 
   // interval in seconds, else the misspelled inteval only skill 132 has
   [[nodiscard]] int32_t GetInterval() const {
@@ -555,12 +611,17 @@ struct MobSkillLevelData {
     return hp != 0 ? hp : hp_upper_case;
   }
 };
+static_assert(sizeof(MobSkillLevelData) == 224);
 
 class MobSkillEntry {
  public:
   [[nodiscard]] int32_t skill_id() const { return skill_id_; }
   // Levels start at 1. Returns nullptr past the last one
-  [[nodiscard]] const MobSkillLevelData* GetLevelData(int32_t level) const;
+  [[nodiscard]] const MobSkillLevelData* GetLevelData(int32_t level) const {
+    return level >= 1 && static_cast<size_t>(level) <= levels_.size()
+               ? &levels_[static_cast<size_t>(level) - 1]
+               : nullptr;
+  }
   [[nodiscard]] std::span<const MobSkillLevelData> levels() const {
     return levels_;
   }
@@ -583,7 +644,24 @@ class SkillInfo {
   SkillInfo& operator=(SkillInfo&&) noexcept = default;
   ~SkillInfo() = default;
 
-  [[nodiscard]] const SkillEntry* GetSkill(int32_t skill_id) const;
+  [[nodiscard]] const SkillEntry* GetSkill(int32_t skill_id) const noexcept {
+    if (skill_hash_mask_ == 0) {
+      return nullptr;
+    }
+    size_t slot =
+        (static_cast<uint32_t>(skill_id) * 0x9E3779B1U) >> skill_hash_shift_;
+    for (;;) {
+      const uint16_t index = skill_hash_[slot];
+      if (index == kEmptySkillHashSlot) {
+        return nullptr;
+      }
+      const SkillEntry& entry = entries_[index];
+      if (entry.skill_id_ == skill_id) {
+        return &entry;
+      }
+      slot = (slot + 1) & skill_hash_mask_;
+    }
+  }
   [[nodiscard]] std::span<const SkillEntry> skills() const { return entries_; }
   // True for a skill some finalAttack list names, so only LP 672 grants it
   [[nodiscard]] bool IsFinalAttackSkill(int32_t skill_id) const;
@@ -591,9 +669,24 @@ class SkillInfo {
   [[nodiscard]] int32_t GetExceedSkillParent(int32_t skill_id) const;
   [[nodiscard]] const SkillInfoStats& stats() const { return stats_; }
 
-  [[nodiscard]] const MobSkillEntry* GetMobSkill(int32_t skill_id) const;
+  [[nodiscard]] const MobSkillEntry* GetMobSkill(int32_t skill_id) const {
+    const int32_t* base = mob_skill_ids_.data();
+    size_t n = mob_skill_ids_.size();
+    while (n > 1) {
+      const size_t half = n >> 1;
+      base = base[half - 1] < skill_id ? base + half : base;
+      n -= half;
+    }
+    if (n == 0 || *base != skill_id) {
+      return nullptr;
+    }
+    return &mob_skills_[static_cast<size_t>(base - mob_skill_ids_.data())];
+  }
   [[nodiscard]] const MobSkillLevelData* GetMobSkillLevelData(
-      int32_t skill_id, int32_t level) const;
+      int32_t skill_id, int32_t level) const {
+    const MobSkillEntry* entry = GetMobSkill(skill_id);
+    return entry != nullptr ? entry->GetLevelData(level) : nullptr;
+  }
   [[nodiscard]] std::span<const MobSkillEntry> mob_skills() const {
     return mob_skills_;
   }
@@ -603,17 +696,18 @@ class SkillInfo {
 
   void LoadMobSkill(WzProperty mob_skill_img);
 
+  static constexpr uint16_t kEmptySkillHashSlot = 0xFFFF;
+
+  std::unique_ptr<detail::SkillStorage> storage_;
+  std::vector<uint16_t> skill_hash_;
+  size_t skill_hash_mask_ = 0;
+  uint8_t skill_hash_shift_ = 0;
   std::vector<SkillEntry> entries_;
-  std::vector<int32_t> values_;
-  std::vector<SkillRequirement> requirements_;
-  std::vector<FinalAttack> final_attacks_;
-  std::vector<int32_t> final_attack_weapon_types_;
   std::vector<int32_t> final_attack_skills_;
   // exceedInfo/list/<i>/skill -> the skill that lists it, sorted
   std::vector<std::pair<int32_t, int32_t>> exceed_parents_;
-  std::vector<AdditionPsdOffset> addition_psds_;
-  std::vector<int32_t> target_mobs_;
   SkillInfoStats stats_;
+  std::vector<int32_t> mob_skill_ids_;
   std::vector<MobSkillEntry> mob_skills_;
   std::vector<MobSkillLevelData> mob_skill_levels_;
   std::vector<int32_t> mob_skill_summons_;

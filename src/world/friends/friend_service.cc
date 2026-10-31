@@ -43,9 +43,23 @@ constexpr int64_t kFriendRequestTimeoutMillis =
         constants::kFriendRequestTimeout)
         .count();
 
-std::string MakeNameKey(const std::string_view name) {
-  std::string key(name);
-  std::ranges::transform(key, key.begin(), util::ToLowerAscii);
+// characters.name is ascii_general_ci, so names match case-insensitively
+constexpr size_t kNameKeyCapacity = 32;
+
+struct NameKey {
+  std::array<char, kNameKeyCapacity> text{};
+  size_t size = 0;
+
+  [[nodiscard]] std::string_view view() const { return {text.data(), size}; }
+};
+
+std::optional<NameKey> MakeNameKey(const std::string_view name) {
+  if (name.size() > kNameKeyCapacity) {
+    return std::nullopt;
+  }
+  NameKey key;
+  key.size = name.size();
+  std::ranges::transform(name, key.text.begin(), util::ToLowerAscii);
   return key;
 }
 
@@ -254,7 +268,11 @@ FriendService::FriendOnline* FriendService::SideOf(const bool is_account,
 
 FriendService::FriendOnline* FriendService::OnlineByName(
     const std::string_view name) {
-  const auto named = online_by_name_.find(MakeNameKey(name));
+  const std::optional<NameKey> key = MakeNameKey(name);
+  if (!key) {
+    return nullptr;
+  }
+  const auto named = online_by_name_.find(key->view());
   return named == online_by_name_.end() ? nullptr : Online(named->second);
 }
 
@@ -291,9 +309,11 @@ void FriendService::EraseOnline(const uint32_t character_id) {
       account != online_by_account_.end() && account->second == character_id) {
     online_by_account_.erase(account);
   }
-  if (const auto named = online_by_name_.find(MakeNameKey(found->second.name));
-      named != online_by_name_.end() && named->second == character_id) {
-    online_by_name_.erase(named);
+  if (const std::optional<NameKey> key = MakeNameKey(found->second.name)) {
+    if (const auto named = online_by_name_.find(key->view());
+        named != online_by_name_.end() && named->second == character_id) {
+      online_by_name_.erase(named);
+    }
   }
   online_.erase(found);
 }
@@ -409,8 +429,10 @@ void FriendService::OnUserEnter(FriendCharacter character) {
     entry.friend_max = character.friend_max;
     online_by_account_.insert_or_assign(character.account_id,
                                         character.character_id);
-    online_by_name_.insert_or_assign(MakeNameKey(character.name),
-                                     character.character_id);
+    if (const std::optional<NameKey> key = MakeNameKey(character.name)) {
+      online_by_name_.insert_or_assign(std::string(key->view()),
+                                       character.character_id);
+    }
     BeginLoad(online_.insert_or_assign(character.character_id, std::move(entry))
                   .first->second);
   });
@@ -738,11 +760,13 @@ void FriendService::NewRequest(FriendOnline& online,
       .requested_at = util::NowUnixMillis(),
       .online_target_id = 0,
       .online_target_max = 0};
-  if (const auto named = online_by_name_.find(MakeNameKey(request.name));
-      named != online_by_name_.end()) {
-    if (const FriendOnline* target = Online(named->second)) {
-      write.online_target_id = target->character_id;
-      write.online_target_max = target->friend_max;
+  if (const std::optional<NameKey> key = MakeNameKey(request.name)) {
+    if (const auto named = online_by_name_.find(key->view());
+        named != online_by_name_.end()) {
+      if (const FriendOnline* target = Online(named->second)) {
+        write.online_target_id = target->character_id;
+        write.online_target_max = target->friend_max;
+      }
     }
   }
   database_.Run(

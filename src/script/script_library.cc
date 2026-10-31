@@ -1,12 +1,12 @@
 #include "script/script_library.h"
 
 #include <algorithm>
+#include <bit>
 #include <cstdint>
 #include <cstdlib>
 #include <expected>
 #include <filesystem>
 #include <fstream>
-#include <iterator>
 #include <memory>
 #include <optional>
 #include <string>
@@ -33,12 +33,39 @@ struct SourceFile {
 };
 
 std::optional<std::string> ReadFile(const fs::path& path) {
-  std::ifstream file(path, std::ios::binary);
+  std::ifstream file(path, std::ios::binary | std::ios::ate);
   if (!file) {
     return std::nullopt;
   }
-  return std::string(std::istreambuf_iterator<char>(file),
-                     std::istreambuf_iterator<char>());
+  const std::streampos end = file.tellg();
+  if (end < 0) {
+    return std::nullopt;
+  }
+  const auto size = static_cast<size_t>(end);
+  std::string content;
+  content.resize_and_overwrite(size, [&](char* buffer, const size_t count) {
+    if (count == 0) {
+      return size_t{0};
+    }
+    file.seekg(0, std::ios::beg);
+    file.read(buffer, static_cast<std::streamsize>(count));
+    return static_cast<size_t>(file.gcount());
+  });
+  if (file.bad() || content.size() != size) {
+    return std::nullopt;
+  }
+  return content;
+}
+
+uint64_t HashScriptKey(const ScriptType type, const std::string_view name) {
+  uint64_t hash = 14695981039346656037ULL ^ std::to_underlying(type);
+  hash *= 1099511628211ULL;
+  for (const char byte : name) {
+    hash ^= static_cast<uint8_t>(byte);
+    hash *= 1099511628211ULL;
+  }
+  hash ^= hash >> 33U;
+  return hash;
 }
 
 bool IsScriptFile(const fs::directory_entry& entry) {
@@ -98,6 +125,26 @@ const CompiledScript* FindPrevious(const std::vector<CompiledScript>& scripts,
 }  // namespace
 
 const CompiledScript* ScriptSnapshot::Find(const ScriptKey key) const {
+  if (scripts.empty()) {
+    return nullptr;
+  }
+  if (!script_index.empty()) {
+    const uint64_t hash = HashScriptKey(key.type, key.name);
+    const size_t mask = script_index.size() - 1;
+    for (size_t pos = static_cast<size_t>(hash) & mask;;
+         pos = (pos + 1) & mask) {
+      const IndexSlot& slot = script_index[pos];
+      if (slot.occupied == 0) {
+        return nullptr;
+      }
+      if (slot.hash == hash) {
+        const CompiledScript& candidate = scripts[slot.index];
+        if (candidate.type == key.type && candidate.name == key.name) {
+          return &candidate;
+        }
+      }
+    }
+  }
   const auto found = std::ranges::lower_bound(
       scripts, std::tie(key.type, key.name), {},
       [](const CompiledScript& script) {
@@ -187,6 +234,28 @@ ScriptLoadResult ScriptLibrary::Load() {
   std::ranges::sort(next->modules, {}, &CompiledScript::name);
   next->scripts.shrink_to_fit();
   next->modules.shrink_to_fit();
+  for (size_t i = 0; i < next->scripts.size(); ++i) {
+    next->scripts[i].id = static_cast<uint32_t>(i);
+  }
+  for (size_t i = 0; i < next->modules.size(); ++i) {
+    next->modules[i].id = static_cast<uint32_t>(i);
+  }
+  if (!next->scripts.empty()) {
+    const size_t cap = std::bit_ceil(std::max<size_t>(16, next->scripts.size() * 2));
+    next->script_index.resize(cap);
+    const size_t mask = cap - 1;
+    for (size_t i = 0; i < next->scripts.size(); ++i) {
+      const CompiledScript& script = next->scripts[i];
+      const uint64_t hash = HashScriptKey(script.type, script.name);
+      size_t pos = static_cast<size_t>(hash) & mask;
+      while (next->script_index[pos].occupied != 0) {
+        pos = (pos + 1) & mask;
+      }
+      next->script_index[pos] = {.hash = hash,
+                                 .index = static_cast<uint32_t>(i),
+                                 .occupied = 1};
+    }
+  }
 
   snapshot_ = std::move(next);
   result.snapshot = snapshot_;

@@ -24,6 +24,7 @@
 #include "game/stat/secondary_stat.h"
 #include "game/stat/temporary_stat.h"
 #include "game/summoned/summoned.h"
+#include "util/inplace_vector.h"
 #include "util/log.h"
 #include "wz/item_info.h"
 #include "wz/mob_info.h"
@@ -188,8 +189,31 @@ void ReplaySummonedTargetLines(const SummonedReplayInput& input,
   CalcDamageMob mob;
   MDamageInput extra;
   MakeReplayTargetInputs(target, input.magic_input, input.basic, mob, extra);
-  const wz::MobTemplate* mob_template =
-      wz::MobInfo::Get().GetMobTemplate(mob.template_id);
+  bool has_template = false;
+  int32_t fixed = 0;
+  bool vulnerable = true;
+  if (target.template_cached && target.cached_template_id == mob.template_id) {
+    has_template = target.has_wz_mob_template;
+    if (has_template) {
+      fixed = GetMobTemplateFixedDamage(
+          target.template_fixed_damage, target.template_fixed_damage_r,
+          mob.max_hp);
+      if (target.only_normal_attack && input.summoned_skill_id > 0) {
+        vulnerable = false;
+      } else if (target.has_damaged_by_selected_skills) {
+        const wz::MobTemplate* wz_mob =
+            wz::MobInfo::Get().GetMobTemplate(mob.template_id);
+        vulnerable = wz_mob == nullptr ||
+                     IsVulnerableTo(*wz_mob, input.summoned_skill_id);
+      }
+    }
+  } else if (const wz::MobTemplate* mob_template =
+                 wz::MobInfo::Get().GetMobTemplate(mob.template_id);
+             mob_template != nullptr) {
+    has_template = true;
+    fixed = GetMobFixedDamage(*mob_template, mob.max_hp);
+    vulnerable = IsVulnerableTo(*mob_template, input.summoned_skill_id);
+  }
   for (size_t line = 0; line < out.size(); ++line) {
     int32_t damage = 0;
     if (input.direct_line) {
@@ -201,15 +225,22 @@ void ReplaySummonedTargetLines(const SummonedReplayInput& input,
                    : PDamageForSvM(blocks[line], input.user, input.skill, mob,
                                    input.attack, extra, input.summoned);
     }
-    out[line] = mob_template == nullptr
-                    ? damage
-                    : ApplySummonedMobRules(*mob_template, mob.max_hp,
-                                            input.summoned_skill_id, damage);
+    if (has_template) {
+      if (fixed > 0 && damage > 0) {
+        damage = fixed;
+      }
+      if (!vulnerable) {
+        damage = 0;
+      }
+    }
+    out[line] = damage;
   }
   // 0xD580C2: sub_95C9F0 on line 0 each pass, a no-op after the first
   const wz::ItemInfo& items = wz::ItemInfo::Get();
   const std::optional<uint8_t> group =
-      items.FindDamageByEquipUpgrade(mob.template_id);
+      (target.template_cached && target.cached_template_id == mob.template_id)
+          ? target.equip_upgrade_group
+          : items.FindDamageByEquipUpgrade(mob.template_id);
   if (out.empty() || !group) {
     return;
   }
@@ -231,23 +262,49 @@ void GetSummonedFallbackLineBounds(const SummonedReplayInput& input,
                             ? target.mob.job_fixed_damage_value
                             : max_damage;
   std::ranges::fill(bounds, bound);
-  const wz::MobTemplate* mob_template =
-      wz::MobInfo::Get().GetMobTemplate(target.mob.template_id);
-  if (mob_template == nullptr || bounds.empty()) {
+  if (bounds.empty()) {
     return;
   }
   AttackPostStep step;
-  step.fixed_damage = GetMobFixedDamage(*mob_template, target.mob.max_hp);
-  step.vulnerable = IsVulnerableTo(*mob_template, input.summoned_skill_id);
+  std::optional<uint8_t> group;
+  if (target.template_cached &&
+      target.cached_template_id == target.mob.template_id) {
+    if (!target.has_wz_mob_template) {
+      return;
+    }
+    step.fixed_damage =
+        GetMobTemplateFixedDamage(target.template_fixed_damage,
+                                  target.template_fixed_damage_r,
+                                  target.mob.max_hp);
+    if (target.only_normal_attack && input.summoned_skill_id > 0) {
+      step.vulnerable = false;
+    } else if (target.has_damaged_by_selected_skills) {
+      const wz::MobTemplate* wz_mob =
+          wz::MobInfo::Get().GetMobTemplate(target.mob.template_id);
+      step.vulnerable = wz_mob == nullptr ||
+                        IsVulnerableTo(*wz_mob, input.summoned_skill_id);
+    } else {
+      step.vulnerable = true;
+    }
+    group = target.equip_upgrade_group;
+  } else {
+    const wz::MobTemplate* mob_template =
+        wz::MobInfo::Get().GetMobTemplate(target.mob.template_id);
+    if (mob_template == nullptr) {
+      return;
+    }
+    step.fixed_damage = GetMobFixedDamage(*mob_template, target.mob.max_hp);
+    step.vulnerable = IsVulnerableTo(*mob_template, input.summoned_skill_id);
+    group =
+        wz::ItemInfo::Get().FindDamageByEquipUpgrade(target.mob.template_id);
+  }
   std::ranges::fill(bounds,
                     std::max<int64_t>(bound, GetForcedAttackLine(step)));
   // 0xD580C2 upgrades line 0 alone
-  const wz::ItemInfo& items = wz::ItemInfo::Get();
-  const std::optional<uint8_t> group =
-      items.FindDamageByEquipUpgrade(target.mob.template_id);
   if (!group) {
     return;
   }
+  const wz::ItemInfo& items = wz::ItemInfo::Get();
   step.equip_upgrade = items.damage_by_equip_upgrades()[*group].attack;
   if (input.equip_upgrade != nullptr) {
     step.equip_upgrade_count = input.equip_upgrade->Find(*group);
@@ -284,11 +341,13 @@ const Rand32& SummonedDamageReplay::HistoryAt(const size_t age) const {
 void SummonedDamageReplay::Draw(const summoned::SummonedAttackRequest& request,
                                 const bool draws_calc,
                                 SummonedAttackDraws& out) {
+  out.randoms.clear();
   out.count = 0;
   out.lines = request.hit_count;
   out.before = calc_damage_.rand();
   out.first_block = block_;
   out.candidate_count = candidate_count_;
+  out.candidates_before.resize(candidate_count_);
   std::copy_n(candidates_.begin(), candidate_count_,
               out.candidates_before.begin());
   if (!seeded_ || !draws_calc) {
@@ -297,6 +356,7 @@ void SummonedDamageReplay::Draw(const summoned::SummonedAttackRequest& request,
   out.count = std::min<size_t>(
       static_cast<size_t>(request.target_count) * request.hit_count,
       kMaxSummonedReplayBlocks);
+  out.randoms.resize(out.count);
   for (size_t index = 0; index < out.count; ++index) {
     DrawBlock(out.randoms[index]);
   }
@@ -403,12 +463,11 @@ SummonedAttackReplay SummonedDamageReplay::Replay(
     const std::span<const ReplayTarget> targets,
     const std::chrono::steady_clock::time_point now) {
   SummonedAttackReplay replay;
-  std::array<const ReplayTarget*, summoned::kMaxSummonedAttackTargets>
-      check_storage{};
-  size_t check_count = 0;
+  util::InplaceVector<const ReplayTarget*, summoned::kMaxSummonedAttackTargets>
+      check_storage;
   const bool drawn = draws.count != 0 || input.direct_line.has_value();
   for (const ReplayTarget& target : targets) {
-    if (!drawn || check_count >= check_storage.size()) {
+    if (!drawn || check_storage.full()) {
       continue;
     }
     const CalcDamageSupport support = GetSummonedReplaySupport(input, target);
@@ -416,13 +475,12 @@ SummonedAttackReplay SummonedDamageReplay::Replay(
       LogNotReplayed(input, target, support, now);
       continue;
     }
-    check_storage[check_count++] = &target;
+    check_storage.push_back(&target);
   }
-  if (check_count == 0) {
+  if (check_storage.empty()) {
     return replay;
   }
-  const std::span<const ReplayTarget* const> checks =
-      std::span(check_storage).first(check_count);
+  const std::span<const ReplayTarget* const> checks = check_storage;
   bool matched = Match(input, draws.blocks(), draws.lines, checks);
   // A summon with no CalcDamage call leaves the stream where it is
   if (input.direct_line) {
@@ -447,9 +505,9 @@ SummonedAttackReplay SummonedDamageReplay::Replay(
       calc_damage_.set_in_step(true);
     }
   } else {
-    std::array<CalcDamageRandoms, kMaxSummonedReplayBlocks> blocks{};
-    const std::span<CalcDamageRandoms> candidate_blocks =
-        std::span(blocks).first(draws.count);
+    util::InplaceVector<CalcDamageRandoms, kMaxSummonedReplayBlocks>
+        candidate_blocks;
+    candidate_blocks.resize(draws.count);
     for (size_t candidate = 0;
          candidate < draws.candidate_count && candidate < candidate_count_;
          ++candidate) {

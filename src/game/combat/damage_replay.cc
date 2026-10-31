@@ -32,6 +32,7 @@
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/secondary_stat.h"
 #include "game/stat/temporary_stat.h"
+#include "util/inplace_vector.h"
 #include "util/log.h"
 #include "wz/item_info.h"
 #include "wz/mob_info.h"
@@ -184,7 +185,6 @@ CalcDamageAttack TargetAttack(const AttackReplayInput& input,
 void RunPvM(const AttackReplayInput& input, const CalcDamageAttack& attack,
             const CalcDamageRandoms& randoms, const ReplayTarget& target,
             CalcDamageLines& out) {
-  out = {};
   CalcDamageMob mob;
   MDamageInput extra;
   MakeReplayTargetInputs(target, input.magic_input, input.basic, mob, extra);
@@ -319,21 +319,18 @@ EquippedWeapon GetEquippedWeapon(const character::CharacterData& character) {
   return equipped;
 }
 
-int32_t GetAttackActionType(const character::CharacterData& character) {
-  const inventory::InventoryItem* weapon =
-      character.inventory(inventory::InventoryType::kEquip)
-          .Find(static_cast<int16_t>(
-              -static_cast<int16_t>(item::BodyPart::kWeapon)));
+namespace {
+
+int32_t AttackActionTypeFromEquipped(const inventory::InventoryItem* weapon,
+                                     const int32_t sub_weapon_id) {
   // AvatarLook aEquipped[11] is the weapon's look, never a cash cover
   int32_t weapon_id = kDefaultAvatarWeapon;
   if (weapon != nullptr) {
-    const auto* equip = std::get_if<item::ItemSlotEquip>(&weapon->item);
+    const auto* equip = item::GetEquip(weapon->item);
     weapon_id = equip != nullptr ? equip->LookItemId()
                                  : item::Base(weapon->item).item_id;
   }
   int32_t action_item = weapon_id;
-  const int32_t sub_weapon_id =
-      EquippedItemId(character, item::BodyPart::kShield);
   const int32_t sub_type = WeaponTypeOf(sub_weapon_id);
   // 0x576FE0 skips the secondary items, every one of them 135xxxx
   if (sub_type != 0 &&
@@ -348,6 +345,20 @@ int32_t GetAttackActionType(const character::CharacterData& character) {
   return entry == nullptr ? 0 : entry->attack();
 }
 
+}  // namespace
+
+int32_t GetAttackActionType(const character::CharacterData& character) {
+  const inventory::Inventory& equip_inv =
+      character.inventory(inventory::InventoryType::kEquip);
+  const inventory::InventoryItem* weapon = equip_inv.Find(
+      static_cast<int16_t>(-static_cast<int16_t>(item::BodyPart::kWeapon)));
+  const inventory::InventoryItem* shield = equip_inv.Find(
+      static_cast<int16_t>(-static_cast<int16_t>(item::BodyPart::kShield)));
+  const int32_t sub_weapon_id =
+      shield == nullptr ? 0 : item::Base(shield->item).item_id;
+  return AttackActionTypeFromEquipped(weapon, sub_weapon_id);
+}
+
 AttackCountInput MakeAttackCountInput(
     const character::CharacterData& character, const stat::BasicStat& basic,
     const stat::PassiveSkillData& psd, const stat::TemporaryStats& temporary,
@@ -355,6 +366,16 @@ AttackCountInput MakeAttackCountInput(
     const wz::SkillEntry* skill, const int32_t skill_level,
     const int32_t field_type) {
   const character::CharacterStat& stat = character.character_stat();
+  const inventory::Inventory& equip_inv =
+      character.inventory(inventory::InventoryType::kEquip);
+  const inventory::InventoryItem* weapon = equip_inv.Find(
+      static_cast<int16_t>(-static_cast<int16_t>(item::BodyPart::kWeapon)));
+  const inventory::InventoryItem* shield = equip_inv.Find(
+      static_cast<int16_t>(-static_cast<int16_t>(item::BodyPart::kShield)));
+  const int32_t weapon_id =
+      weapon == nullptr ? 0 : item::Base(weapon->item).item_id;
+  const int32_t sub_weapon_id =
+      shield == nullptr ? 0 : item::Base(shield->item).item_id;
   AttackCountInput input{
       .type = request.type,
       .skill_id = request.skill_id,
@@ -363,9 +384,8 @@ AttackCountInput MakeAttackCountInput(
       .job = stat.job,
       .level = stat.level,
       .field_type = field_type,
-      .weapon_type =
-          WeaponTypeOf(EquippedItemId(character, item::BodyPart::kWeapon)),
-      .attack_action_type = GetAttackActionType(character),
+      .weapon_type = WeaponTypeOf(weapon_id),
+      .attack_action_type = AttackActionTypeFromEquipped(weapon, sub_weapon_id),
       .inc_attack_count = basic.attack_count_inc_by_equip,
       .target_plus = psd.target_plus,
       .skills = &skills,
@@ -417,17 +437,30 @@ void FillStatToDamage(CalcDamageUser& user,
   user.stat_to_damage_known = true;
 }
 
-MDamageInput MakeMDamageInput(const character::CharacterData& character,
-                              const stat::PassiveSkillData& psd,
-                              const int32_t skill_id) {
+namespace {
+
+MDamageInput MakeMDamageInputWithWeapon(
+    const character::CharacterData& character, const stat::PassiveSkillData& psd,
+    const int32_t skill_id, const int32_t weapon_id) {
   MDamageInput magic;
-  magic.weapon_item_id = EquippedItemId(character, item::BodyPart::kWeapon);
-  magic.stolen_skill = skill::GetStealSkillBySkill(character, skill_id) != 0;
+  magic.weapon_item_id = weapon_id;
+  magic.stolen_skill =
+      skill_id != 0 && skill::GetStealSkillBySkill(character, skill_id) != 0;
   magic.target_plus = psd.target_plus;
   if (const stat::AdditionPsd* addition = psd.FindAdditionPsd(skill_id)) {
     magic.target_plus += addition->target_plus;
   }
   return magic;
+}
+
+}  // namespace
+
+MDamageInput MakeMDamageInput(const character::CharacterData& character,
+                              const stat::PassiveSkillData& psd,
+                              const int32_t skill_id) {
+  return MakeMDamageInputWithWeapon(
+      character, psd, skill_id,
+      EquippedItemId(character, item::BodyPart::kWeapon));
 }
 
 CalcDamageUser MakeCalcDamageUser(const character::CharacterData& character,
@@ -498,18 +531,19 @@ CalcDamageCallSite GetCalcDamageCallSite(const AttackType type,
   return CalcDamageCallSite::kMeleePhysical;
 }
 
-CalcDamageAttack MakeCalcDamageAttack(
+namespace {
+
+CalcDamageAttack MakeCalcDamageAttackWithWeapon(
     const character::CharacterData& character,
     const CalcDamageSkillSource& skills, const stat::TemporaryStats& temporary,
-    const AttackRequest& request, [[maybe_unused]] const wz::SkillEntry* skill,
-    const CalcDamageCallSite site, const ReplaySession& session) {
+    const AttackRequest& request, const CalcDamageCallSite site,
+    const ReplaySession& session, const int32_t weapon_id,
+    const int32_t shield_id) {
   const bool magic = site == CalcDamageCallSite::kMeleeMagic ||
                      site == CalcDamageCallSite::kShootMagic ||
                      site == CalcDamageCallSite::kMagic;
   const bool literal_site = site == CalcDamageCallSite::kShootMagic;
   const int32_t job = character.character_stat().job;
-  const int32_t weapon_id = EquippedItemId(character, item::BodyPart::kWeapon);
-  const int32_t shield_id = EquippedItemId(character, item::BodyPart::kShield);
   const int32_t weapon_type = WeaponTypeOf(weapon_id);
   const int32_t attack_type = GetCalcDamageAttackType(request.type);
   const bool dual_dagger = IsEquippedDualDagger(weapon_id, shield_id);
@@ -550,6 +584,19 @@ CalcDamageAttack MakeCalcDamageAttack(
   return attack;
 }
 
+}  // namespace
+
+CalcDamageAttack MakeCalcDamageAttack(
+    const character::CharacterData& character,
+    const CalcDamageSkillSource& skills, const stat::TemporaryStats& temporary,
+    const AttackRequest& request, [[maybe_unused]] const wz::SkillEntry* skill,
+    const CalcDamageCallSite site, const ReplaySession& session) {
+  return MakeCalcDamageAttackWithWeapon(
+      character, skills, temporary, request, site, session,
+      EquippedItemId(character, item::BodyPart::kWeapon),
+      EquippedItemId(character, item::BodyPart::kShield));
+}
+
 AttackReplayInput MakeAttackReplayInput(
     const ReplaySession& session, const character::CharacterData& character,
     const stat::BasicStat& basic, const stat::SecondaryStat& secondary,
@@ -559,8 +606,11 @@ AttackReplayInput MakeAttackReplayInput(
   const bool magic = IsMDamageAttack(
       request.type, character.character_stat().job, request.skill_id);
   const CalcDamageCallSite site = GetCalcDamageCallSite(request.type, magic);
-  const CalcDamageAttack attack = MakeCalcDamageAttack(
-      character, skills, temporary, request, skill, site, session);
+  const int32_t weapon_id = EquippedItemId(character, item::BodyPart::kWeapon);
+  const int32_t shield_id = EquippedItemId(character, item::BodyPart::kShield);
+  const CalcDamageAttack attack = MakeCalcDamageAttackWithWeapon(
+      character, skills, temporary, request, site, session, weapon_id,
+      shield_id);
   AttackReplayInput input{
       .character_id = session.character_id,
       .character_name = character.character_stat().character_name,
@@ -572,8 +622,10 @@ AttackReplayInput MakeAttackReplayInput(
                                  request.skill_id, attack.weapon_type),
       .skill = MakeCalcDamageSkill(skill, request.skill_level),
       .attack = attack,
-      .magic_input = MakeMDamageInput(character, psd, request.skill_id),
+      .magic_input =
+          MakeMDamageInputWithWeapon(character, psd, request.skill_id, weapon_id),
       .support = GetLiveInputSupport(basic, psd, skills),
+      .variants = {},
   };
   if (request.type == AttackType::kBody) {
     input.support = CalcDamageSupport::kBodyAttack;
@@ -606,11 +658,9 @@ AttackReplayInput MakeAttackReplayInput(
   if (session.skill_values != nullptr) {
     input.attack.dragon_fury = skill::GetDragonFury(*session.skill_values);
   }
-  FillAttackTotals(
-      input.user, character, basic, secondary, temporary,
-      GetBulletItemId(character, request),
-      IsShieldEquipped(EquippedItemId(character, item::BodyPart::kShield)),
-      input.attack.dragon_fury);
+  FillAttackTotals(input.user, character, basic, secondary, temporary,
+                   GetBulletItemId(character, request),
+                   IsShieldEquipped(shield_id), input.attack.dragon_fury);
   input.count = count;
   input.final_attack_source_skill = session.final_attack_source_skill;
   input.attack.shadow_partner = count.shadow_partner;
@@ -673,7 +723,7 @@ bool AddReplayVariant(AttackReplayInput& input, const ReplayVariant& variant) {
            other.total_mad == variant.total_mad &&
            other.clone_skill_id == variant.clone_skill_id;
   };
-  if (input.variant_count == input.variants.size() ||
+  if (input.variant_count == constants::kMaxReplayVariants ||
       same_inputs(MakeBaseVariant(input, ReplayVariantKind::kBase, 0)) ||
       std::ranges::any_of(input.variant_list(), same_inputs)) {
     return false;
@@ -749,7 +799,11 @@ void FillReplayTarget(ReplayTarget& target, const size_t index,
                       const stat::TemporaryStats& temporary, const int32_t job,
                       const uint32_t attacker_id) {
   target.index = index;
+  target.statuses.clear();
+  target.statuses.resize(
+      std::min(mob.temporary_stats().size(), mob::kMaxMobTemporaryStats));
   target.mob = MakeLiveCalcDamageMob(mob, target.statuses);
+  target.statuses.resize(target.mob.statuses.size());
   const wz::MobTemplate& mob_template = mob.mob_template();
   const wz::MobZoneInfo& zone_info = wz::MobZoneInfo::Get();
   target.has_mob_zone = mob_template.has_mob_zone() &&
@@ -779,6 +833,25 @@ void FillReplayTarget(ReplayTarget& target, const size_t index,
   target.calc_damage_stat_index = mob.calc_damage_stat_index();
   target.client_mp = mob.GetClientMp(attacker_id);
   target.support = CalcDamageSupport::kExact;
+  target.cached_template_id = target.mob.template_id;
+  const wz::MobTemplate* wz_mob =
+      wz::MobInfo::Get().GetMobTemplate(target.mob.template_id);
+  target.has_wz_mob_template = wz_mob != nullptr;
+  if (wz_mob != nullptr) {
+    target.mob_job_category = wz_mob->mob_job_category();
+    target.mob_category = GetMobCategory(*wz_mob);
+    target.hp_tag_color = wz_mob->hp_tag_color();
+    target.template_max_mp = wz_mob->max_mp();
+    target.template_weapon = wz_mob->weapon();
+    target.template_fixed_damage = wz_mob->fixed_damage();
+    target.template_fixed_damage_r = wz_mob->fixed_damage_r();
+    target.only_normal_attack = wz_mob->only_normal_attack() != 0;
+    target.has_damaged_by_selected_skills =
+        !wz_mob->damaged_by_selected_skills().empty();
+  }
+  target.equip_upgrade_group =
+      wz::ItemInfo::Get().FindDamageByEquipUpgrade(target.mob.template_id);
+  target.template_cached = true;
 }
 
 void MakeReplayTargetInputs(const ReplayTarget& target,
@@ -796,9 +869,15 @@ void MakeReplayTargetInputs(const ReplayTarget& target,
   // PDamageForPvM compares sub_D08120 with dwMobID, the target's object id
   extra.guided_bullet = target.guided_bullet;
   extra.guided_bullet_mob_id = mob.mob_id;
-  if (const wz::MobTemplate* mob_template =
-          wz::MobInfo::Get().GetMobTemplate(mob.template_id);
-      mob_template != nullptr) {
+  if (target.template_cached && target.cached_template_id == mob.template_id) {
+    if (target.has_wz_mob_template) {
+      extra.mob.mob_job_category = target.mob_job_category;
+      extra.mob.category = target.mob_category;
+      extra.mob.hp_tag_color = target.hp_tag_color;
+    }
+  } else if (const wz::MobTemplate* mob_template =
+                 wz::MobInfo::Get().GetMobTemplate(mob.template_id);
+             mob_template != nullptr) {
     extra.mob.mob_job_category = mob_template->mob_job_category();
     extra.mob.category = GetMobCategory(*mob_template);
     extra.mob.hp_tag_color = mob_template->hp_tag_color();
@@ -912,6 +991,47 @@ AttackPostStep MakeAttackPostStep(const AttackReplayInput& input,
     step.shared_lines = static_cast<size_t>(
         std::max(GetTargetAttackCount(input, target.mob.boss), 0));
   }
+  if (target.template_cached &&
+      target.cached_template_id == target.mob.template_id) {
+    if (!target.has_wz_mob_template) {
+      return step;
+    }
+    if (input.mana_burn) {
+      step.mana_burn_line = true;
+      // sub_1488090 reads CMobTemplate +0x30, the Mob.wz maxMP
+      step.mana_burn_damage =
+          GetManaBurnLine(*input.mana_burn, target.client_mp.value_or(0),
+                          target.template_max_mp)
+              .value_or(0);
+    }
+    step.fixed_damage =
+        GetMobTemplateFixedDamage(target.template_fixed_damage,
+                                  target.template_fixed_damage_r,
+                                  target.mob.max_hp);
+    if (target.only_normal_attack && request.skill_id > 0) {
+      step.vulnerable = false;
+    } else if (target.has_damaged_by_selected_skills) {
+      const wz::MobTemplate* wz_mob =
+          wz::MobInfo::Get().GetMobTemplate(target.mob.template_id);
+      step.vulnerable =
+          wz_mob == nullptr || IsVulnerableTo(*wz_mob, request.skill_id);
+    } else {
+      step.vulnerable = true;
+    }
+    // The shoot sender never calls sub_95C9F0
+    if (!shoot && target.equip_upgrade_group) {
+      const wz::ItemInfo& items = wz::ItemInfo::Get();
+      const uint8_t group = *target.equip_upgrade_group;
+      step.equip_upgrade = items.damage_by_equip_upgrades()[group].attack;
+      if (input.equip_upgrade != nullptr) {
+        step.equip_upgrade_count = input.equip_upgrade->Find(group);
+      }
+    }
+    step.weapon_refused = target.template_weapon != 0 &&
+                          target.template_weapon !=
+                              input.magic_input.weapon_item_id;
+    return step;
+  }
   const wz::MobTemplate* mob =
       wz::MobInfo::Get().GetMobTemplate(target.mob.template_id);
   if (mob == nullptr) {
@@ -1011,12 +1131,14 @@ AttackDraws DamageReplay::Draw(const AttackRequest& request) {
   draws.before = calc_damage_.rand();
   draws.first_block = block_;
   draws.candidate_count = candidate_count_;
+  draws.candidates_before.resize(candidate_count_);
   std::copy_n(candidates_.begin(), candidate_count_,
               draws.candidates_before.begin());
   if (!seeded_ || IsCalcDamageFreeSkill(request.skill_id)) {
     return draws;
   }
   draws.count = std::min<size_t>(request.target_count, kMaxAttackTargets);
+  draws.randoms.resize(draws.count);
   for (size_t index = 0; index < draws.count; ++index) {
     DrawBlock(draws.randoms[index]);
   }
@@ -1114,7 +1236,8 @@ void DamageReplay::Search(const AttackDraws& draws,
     stream.Draw(tape[block]);
   }
   starts[tape_size] = stream.rand();
-  std::array<CalcDamageLines, kMaxAttackTargets> lines{};
+  util::InplaceVector<CalcDamageLines, kMaxAttackTargets> lines;
+  lines.resize(checks.size());
   const auto ahead = static_cast<int64_t>(constants::kDamageReplayAheadBlocks);
   const auto back = static_cast<int64_t>(behind);
   for (int64_t step = 1;
@@ -1172,10 +1295,9 @@ AttackReplay DamageReplay::Replay(
     std::span<const ReplayTarget> targets,
     const std::chrono::steady_clock::time_point now) {
   AttackReplay replay;
-  std::array<Check, kMaxAttackTargets> check_storage{};
-  size_t check_count = 0;
+  util::InplaceVector<Check, kMaxAttackTargets> check_storage;
   for (const ReplayTarget& target : targets) {
-    if (target.index >= draws.count || check_count >= check_storage.size()) {
+    if (target.index >= draws.count || check_storage.full()) {
       continue;
     }
     const CalcDamageSupport support = GetReplaySupport(input, target);
@@ -1183,22 +1305,22 @@ AttackReplay DamageReplay::Replay(
       LogNotReplayed(input, target, support, now);
       continue;
     }
-    check_storage[check_count++] =
-        Check{.index = target.index, .target = &target};
+    check_storage.push_back(Check{.index = target.index, .target = &target});
   }
-  if (check_count == 0) {
+  if (check_storage.empty()) {
     return replay;
   }
-  const std::span<const Check> checks =
-      std::span(check_storage).first(check_count);
+  const std::span<const Check> checks = check_storage;
   // One copy whose variant fields each try overwrites
   std::optional<AttackReplayInput> scratch_storage;
   AttackReplayInput* scratch = nullptr;
   if (input.variant_count != 0) {
     scratch = &scratch_storage.emplace(input);
+    scratch->variants.clear();
     scratch->variant_count = 0;
   }
-  std::array<CalcDamageLines, kMaxAttackTargets> lines{};
+  util::InplaceVector<CalcDamageLines, kMaxAttackTargets> lines;
+  lines.resize(checks.size());
   Trial kept = StartTrial();
   std::optional<size_t> kept_variant = MatchAny(
       input, scratch, draws.blocks(), checks, lines, kept, replay.ruled_out);
@@ -1229,10 +1351,10 @@ AttackReplay DamageReplay::Replay(
       calc_damage_.set_in_step(true);
     }
   } else {
-    std::array<CalcDamageRandoms, kMaxAttackTargets> blocks{};
-    const std::span<CalcDamageRandoms> candidate_blocks =
-        std::span(blocks).first(draws.count);
-    std::array<CalcDamageLines, kMaxAttackTargets> candidate_lines{};
+    util::InplaceVector<CalcDamageRandoms, kMaxAttackTargets> candidate_blocks;
+    candidate_blocks.resize(draws.count);
+    util::InplaceVector<CalcDamageLines, kMaxAttackTargets> candidate_lines;
+    candidate_lines.resize(checks.size());
     for (size_t candidate = 0;
          candidate < draws.candidate_count && candidate < candidate_count_;
          ++candidate) {
@@ -1306,7 +1428,8 @@ void DamageReplay::CheckVariantsOnMatch(
     const AttackReplayInput& input, AttackReplayInput& scratch,
     const std::span<const CalcDamageRandoms> blocks,
     const std::span<const Check> checks, AttackReplay& replay) const {
-  std::array<CalcDamageLines, kMaxAttackTargets> lines{};
+  util::InplaceVector<CalcDamageLines, kMaxAttackTargets> lines;
+  lines.resize(checks.size());
   for (size_t index = 0; index < input.variant_count; ++index) {
     if (!input.variants[index].check_on_match) {
       continue;

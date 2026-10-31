@@ -3,6 +3,7 @@
 
 #include <lua.h>
 
+#include <array>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -33,6 +34,12 @@ class ScriptVm {
   [[nodiscard]] static ScriptVm& From(lua_State* state);
 
  private:
+  struct CachedPage {
+    void* block = nullptr;
+    size_t size = 0;
+  };
+  static constexpr size_t kMaxCachedPages = 8;
+
   static void* Allocate(void* user_data, void* block, size_t old_size,
                         size_t new_size);
   static void Interrupt(lua_State* state, int gc);
@@ -43,6 +50,10 @@ class ScriptVm {
   std::chrono::steady_clock::time_point resume_deadline_ =
       std::chrono::steady_clock::time_point::max();
   uint32_t interrupt_count_ = 0;
+  uint8_t cached_page_count_ = 0;
+  bool deadline_armed_ = false;
+  bool closing_ = false;
+  std::array<CachedPage, kMaxCachedPages> cached_pages_{};
   void* host_ = nullptr;
   lua_State* state_ = nullptr;
 };

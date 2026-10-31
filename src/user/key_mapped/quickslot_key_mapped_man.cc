@@ -12,7 +12,7 @@ namespace lonems::user {
 namespace {
 
 // Table 0x1E01AC8: the key codes of the 28 slots for each key setting
-constexpr std::array<QuickslotKeyMap, 2> kDefaultQuickslotKeyMaps = {{
+constexpr std::array<QuickslotKeyMap::Array, 2> kDefaultQuickslotKeyMaps = {{
     {42, 82, 71, 73, 29, 83, 79, 81, 2,  3,  4,  5,  16, 17,
      18, 19, 6,  7,  8,  9,  20, 30, 31, 32, 10, 11, 33, 34},
     {16, 17, 18, 19, 30, 31, 32, 33, 2,  3,  4,  5,  29, 56,
@@ -22,7 +22,13 @@ constexpr std::array<QuickslotKeyMap, 2> kDefaultQuickslotKeyMaps = {{
 }  // namespace
 
 const QuickslotKeyMap& DefaultQuickslotKeyMap(const KeySettingType type) {
-  return kDefaultQuickslotKeyMaps[static_cast<size_t>(type)];
+  static const std::array<QuickslotKeyMap, 2> kSharedDefaults = {
+      QuickslotKeyMap(
+          util::CowPtr<QuickslotKeyMap::Array>::Make(kDefaultQuickslotKeyMaps[0])),
+      QuickslotKeyMap(
+          util::CowPtr<QuickslotKeyMap::Array>::Make(kDefaultQuickslotKeyMaps[1])),
+  };
+  return kSharedDefaults[static_cast<size_t>(type)];
 }
 
 QuickslotKeyMappedMan QuickslotKeyMappedMan::Default(

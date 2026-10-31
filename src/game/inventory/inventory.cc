@@ -21,80 +21,117 @@
 namespace lonems::game::inventory {
 
 const InventoryItem* Inventory::Find(const int16_t position) const {
-  const std::optional<size_t> index = IndexOf(position);
-  return index ? &items_[*index] : nullptr;
+  if (!storage_) {
+    return nullptr;
+  }
+  const std::optional<size_t> index = IndexOf(*storage_, position);
+  return index ? &storage_->items[*index] : nullptr;
 }
 
 void Inventory::set_slot_count(const uint8_t slot_count) {
-  slot_count_ = slot_count;
-  bag_.assign(size_t{slot_count} + 1, kEmptySlot);
-  sparse_.clear();
-  for (size_t index = 0; index < items_.size(); ++index) {
-    Link(items_[index].position, index);
+  if (slot_count_ == slot_count) {
+    return;
   }
+  slot_count_ = slot_count;
+  if (!storage_ || storage_->items.empty()) {
+    return;
+  }
+  Storage& storage = storage_.mutable_get();
+  storage.bag.clear();
+  storage.sparse.clear();
+  for (size_t index = 0; index < storage.items.size(); ++index) {
+    Link(storage, storage.items[index].position, index);
+  }
+}
+
+void Inventory::Reserve(const size_t count) {
+  if (count == 0) {
+    return;
+  }
+  if (storage_ && storage_->items.capacity() >= count) {
+    return;
+  }
+  storage_.GetOrCreate().items.reserve(count);
 }
 
 void Inventory::Put(InventoryItem item) {
-  if (const std::optional<size_t> index = IndexOf(item.position)) {
-    items_[*index] = std::move(item);
+  Storage& storage = storage_.GetOrCreate();
+  if (const std::optional<size_t> index = IndexOf(storage, item.position)) {
+    storage.items[*index] = std::move(item);
     return;
   }
   const int16_t position = item.position;
-  items_.push_back(std::move(item));
-  Link(position, items_.size() - 1);
+  storage.items.push_back(std::move(item));
+  Link(storage, position, storage.items.size() - 1);
 }
 
 bool Inventory::Remove(const int16_t position) {
-  const std::optional<size_t> index = IndexOf(position);
+  if (!storage_) {
+    return false;
+  }
+  const std::optional<size_t> index = IndexOf(*storage_, position);
   if (!index) {
     return false;
   }
-  Unlink(position);
-  const size_t last = items_.size() - 1;
+  Storage& storage = storage_.mutable_get();
+  Unlink(storage, position);
+  const size_t last = storage.items.size() - 1;
   if (*index != last) {
-    items_[*index] = std::move(items_[last]);
-    Link(items_[*index].position, *index);
+    storage.items[*index] = std::move(storage.items[last]);
+    Link(storage, storage.items[*index].position, *index);
   }
-  items_.pop_back();
+  storage.items.pop_back();
   return true;
 }
 
-std::optional<size_t> Inventory::IndexOf(const int16_t position) const {
+std::optional<size_t> Inventory::IndexOf(const Storage& storage,
+                                         const int16_t position) const {
   if (InBag(position)) {
-    const uint16_t slot = bag_[static_cast<size_t>(position)];
+    if (static_cast<size_t>(position) >= storage.bag.size()) {
+      return std::nullopt;
+    }
+    const uint16_t slot = storage.bag[static_cast<size_t>(position)];
     return slot != kEmptySlot ? std::optional<size_t>(slot - 1) : std::nullopt;
   }
-  const auto found =
-      std::ranges::lower_bound(sparse_, position, {}, &SparseSlot::position);
-  return found != sparse_.end() && found->position == position
+  const auto found = std::ranges::lower_bound(storage.sparse, position, {},
+                                              &SparseSlot::position);
+  return found != storage.sparse.end() && found->position == position
              ? std::optional<size_t>(found->index)
              : std::nullopt;
 }
 
-void Inventory::Link(const int16_t position, const size_t index) {
+void Inventory::Link(Storage& storage, const int16_t position,
+                     const size_t index) {
   if (InBag(position)) {
-    bag_[static_cast<size_t>(position)] = static_cast<uint16_t>(index + 1);
+    const size_t needed = size_t{slot_count_} + 1;
+    if (storage.bag.size() < needed) {
+      storage.bag.resize(needed, kEmptySlot);
+    }
+    storage.bag[static_cast<size_t>(position)] =
+        static_cast<uint16_t>(index + 1);
     return;
   }
-  const auto found =
-      std::ranges::lower_bound(sparse_, position, {}, &SparseSlot::position);
-  if (found != sparse_.end() && found->position == position) {
+  const auto found = std::ranges::lower_bound(storage.sparse, position, {},
+                                              &SparseSlot::position);
+  if (found != storage.sparse.end() && found->position == position) {
     found->index = static_cast<uint16_t>(index);
     return;
   }
-  sparse_.insert(found,
-                 {.position = position, .index = static_cast<uint16_t>(index)});
+  storage.sparse.insert(
+      found, {.position = position, .index = static_cast<uint16_t>(index)});
 }
 
-void Inventory::Unlink(const int16_t position) {
+void Inventory::Unlink(Storage& storage, const int16_t position) {
   if (InBag(position)) {
-    bag_[static_cast<size_t>(position)] = kEmptySlot;
+    if (static_cast<size_t>(position) < storage.bag.size()) {
+      storage.bag[static_cast<size_t>(position)] = kEmptySlot;
+    }
     return;
   }
-  const auto found =
-      std::ranges::lower_bound(sparse_, position, {}, &SparseSlot::position);
-  if (found != sparse_.end() && found->position == position) {
-    sparse_.erase(found);
+  const auto found = std::ranges::lower_bound(storage.sparse, position, {},
+                                              &SparseSlot::position);
+  if (found != storage.sparse.end() && found->position == position) {
+    storage.sparse.erase(found);
   }
 }
 
@@ -735,16 +772,19 @@ bool ChecksEquipStats(const int32_t job) {
 const item::ItemSlotPet* FindActivePet(
     const character::CharacterData& character, const int32_t index) {
   const Inventory& cash = character.inventory(InventoryType::kCash);
-  for (int16_t position = 1; std::cmp_less_equal(position, cash.slot_count());
-       ++position) {
-    const InventoryItem* slot = cash.Find(position);
-    const auto* pet =
-        slot != nullptr ? std::get_if<item::ItemSlotPet>(&slot->item) : nullptr;
-    if (pet != nullptr && pet->active_state == index + 1) {
-      return pet;
+  const uint8_t slot_count = cash.slot_count();
+  const item::ItemSlotPet* active = nullptr;
+  cash.ForEachItem([&](const InventoryItem& slot) {
+    if (active != nullptr || slot.position < 1 ||
+        std::cmp_greater(slot.position, slot_count)) {
+      return;
     }
-  }
-  return nullptr;
+    const auto* pet = item::GetPet(slot.item);
+    if (pet != nullptr && pet->active_state == index + 1) {
+      active = pet;
+    }
+  });
+  return active;
 }
 
 namespace {

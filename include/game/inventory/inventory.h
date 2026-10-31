@@ -10,6 +10,7 @@
 
 #include "game/character/character_stat.h"
 #include "game/item/item_slot.h"
+#include "util/cow_ptr.h"
 
 namespace lonems::game::character {
 class CharacterData;
@@ -79,30 +80,38 @@ struct InventoryItem {
   item::ItemSlot item;
 };
 
+static_assert(sizeof(InventoryItem) == 72);
+
 class Inventory {
  public:
-  [[nodiscard]] uint8_t slot_count() const { return slot_count_; }
-  [[nodiscard]] size_t size() const { return items_.size(); }
+  [[nodiscard]] uint8_t slot_count() const noexcept { return slot_count_; }
+  [[nodiscard]] size_t size() const noexcept {
+    return storage_ ? storage_->items.size() : 0;
+  }
   [[nodiscard]] const InventoryItem* Find(int16_t position) const;
 
   void set_slot_count(uint8_t slot_count);
-  void Reserve(size_t count) { items_.reserve(count); }
+  void Reserve(size_t count);
   void Put(InventoryItem item);
   bool Remove(int16_t position);
 
   template <typename Visit>
   void ForEachItem(const Visit& visit) const {
-    auto sparse = sparse_.begin();
-    for (; sparse != sparse_.end() && sparse->position < 1; ++sparse) {
-      visit(items_[sparse->index]);
+    if (!storage_) {
+      return;
     }
-    for (size_t position = 1; position < bag_.size(); ++position) {
-      if (bag_[position] != kEmptySlot) {
-        visit(items_[bag_[position] - 1]);
+    const Storage& s = *storage_;
+    auto sparse = s.sparse.begin();
+    for (; sparse != s.sparse.end() && sparse->position < 1; ++sparse) {
+      visit(s.items[sparse->index]);
+    }
+    for (size_t position = 1; position < s.bag.size(); ++position) {
+      if (s.bag[position] != kEmptySlot) {
+        visit(s.items[s.bag[position] - 1]);
       }
     }
-    for (; sparse != sparse_.end(); ++sparse) {
-      visit(items_[sparse->index]);
+    for (; sparse != s.sparse.end(); ++sparse) {
+      visit(s.items[sparse->index]);
     }
   }
 
@@ -112,20 +121,27 @@ class Inventory {
     uint16_t index = 0;
   };
 
+  struct Storage {
+    std::vector<InventoryItem> items;
+    std::vector<uint16_t> bag;
+    std::vector<SparseSlot> sparse;
+  };
+
   static constexpr uint16_t kEmptySlot = 0;
 
-  [[nodiscard]] bool InBag(int16_t position) const {
+  [[nodiscard]] bool InBag(int16_t position) const noexcept {
     return position >= 1 && std::cmp_less_equal(position, slot_count_);
   }
-  [[nodiscard]] std::optional<size_t> IndexOf(int16_t position) const;
-  void Link(int16_t position, size_t index);
-  void Unlink(int16_t position);
+  [[nodiscard]] std::optional<size_t> IndexOf(const Storage& storage,
+                                              int16_t position) const;
+  void Link(Storage& storage, int16_t position, size_t index);
+  void Unlink(Storage& storage, int16_t position);
 
+  util::CowPtr<Storage> storage_;
   uint8_t slot_count_ = 0;
-  std::vector<InventoryItem> items_;
-  std::vector<uint16_t> bag_ = std::vector<uint16_t>(1, kEmptySlot);
-  std::vector<SparseSlot> sparse_;
 };
+
+static_assert(sizeof(Inventory) == 16);
 
 // CQuestMan::CheckStartDemand 0xBFA120: every copy in the tab, worn included
 [[nodiscard]] int32_t GetItemCount(const character::CharacterData& character,

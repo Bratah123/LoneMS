@@ -118,12 +118,13 @@ struct PsdDamageParam {
   int32_t minion_death_prop = 0;
   int32_t abnormal_dam_r = 0;
   int32_t sudden_death_r = 0;
-  std::array<int32_t, kMaxPsdDamageImpr> impr_values{};
+  CombatInplaceVector<int32_t, kMaxPsdDamageImpr> impr_values;
   size_t impr_count = 0;
 
   // anIMPr: the global list, then the skill's, then the weapon type's
   [[nodiscard]] std::span<const int32_t> impr() const {
-    return std::span(impr_values).first(impr_count);
+    return {impr_values.data(),
+            std::min<size_t>(impr_count, impr_values.size())};
   }
   // CalcDamage::PSD_DAMAGE_PARAM::SetFromPSD 0xD2A850
   void SetFromPsd(const stat::PassiveSkillData& psd);
@@ -176,7 +177,7 @@ struct CalcDamageUser {
   int32_t critical_damage = 0;
   int32_t total_dam_r = 0;
   int32_t boss_dam_r = 0;
-  std::span<const int32_t> item_ignore_target_def;
+  std::span<const int16_t> item_ignore_target_def;
   PsdDamageParam psd;
   // HasUnsupportedTemporaryStat of the attacker's TemporaryStats
   bool unsupported_temporary_stat = false;
@@ -225,6 +226,8 @@ struct CalcDamageSkill {
   int32_t damage_over = 0;
   // The used level's SKILLLEVELDATA, invalid for a basic attack
   wz::SkillLevelData data;
+  // Cached SKILLENTRY when known (MakeCalcDamageSkill), null otherwise
+  const wz::SkillEntry* entry = nullptr;
   // SKILLENTRY +36, the aDamagedElemAttr index (0 physical)
   int32_t element = 0;
   // False when the caller could not read the skill's elemAttr
@@ -636,11 +639,17 @@ void GetCriticalSkillLevel(const CalcDamageSkillSource& skills, int32_t job,
 class CharacterDataSkillSource final : public CalcDamageSkillSource {
  public:
   explicit CharacterDataSkillSource(const character::CharacterData& character)
-      : character_(&character) {}
+      : character_(&character) {
+    cache_keys_.fill(-1);
+  }
   [[nodiscard]] LearnedSkill GetSkill(int32_t skill_id) const override;
 
  private:
+  static constexpr size_t kCacheSize = 32;
   const character::CharacterData* character_;
+  mutable std::array<int32_t, kCacheSize> cache_keys_;
+  mutable std::array<int32_t, kCacheSize> cache_levels_;
+  mutable std::array<const wz::SkillEntry*, kCacheSize> cache_entries_;
 };
 // The Skill.wz values of the used skill, nullptr for a basic attack
 [[nodiscard]] CalcDamageSkill MakeCalcDamageSkill(const wz::SkillEntry* entry,

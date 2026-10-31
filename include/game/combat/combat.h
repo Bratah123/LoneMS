@@ -1,23 +1,80 @@
 #ifndef LONEMS_GAME_COMBAT_COMBAT_H_
 #define LONEMS_GAME_COMBAT_COMBAT_H_
 
+#include <algorithm>
 #include <array>
+#include <cassert>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <span>
 #include <string_view>
+#include <utility>
 
 #include "game/character/character_data.h"
 #include "game/stat/basic_stat.h"
 #include "game/stat/secondary_stat.h"
 #include "game/stat/temporary_stat.h"
 #include "net/packet.h"
+#include "util/inplace_vector.h"
 #include "wz/mob_info.h"
 #include "wz/skill_info.h"
 
 namespace lonems::game::combat {
+
+// Fixed-capacity inline storage that grows progressively without zeroing unused
+// slots on construction, while preserving operator[] auto-growth for callers.
+template <typename T, size_t Capacity>
+class CombatInplaceVector {
+ public:
+  using value_type = T;
+  using size_type = size_t;
+  using iterator = T*;
+  using const_iterator = const T*;
+
+  // User-provided so even value-initialization (`{}`) leaves unused storage
+  // untouched rather than pre-zeroing sizeof(T) * Capacity bytes.
+  CombatInplaceVector() noexcept {}  // NOLINT(modernize-use-equals-default)
+
+  [[nodiscard]] T* data() noexcept { return vec_.data(); }
+  [[nodiscard]] const T* data() const noexcept { return vec_.data(); }
+  [[nodiscard]] size_t size() const noexcept { return vec_.size(); }
+  [[nodiscard]] static constexpr size_t max_size() noexcept { return Capacity; }
+  [[nodiscard]] bool empty() const noexcept { return vec_.empty(); }
+  [[nodiscard]] T* begin() noexcept { return vec_.begin(); }
+  [[nodiscard]] const T* begin() const noexcept { return vec_.begin(); }
+  [[nodiscard]] T* end() noexcept { return vec_.end(); }
+  [[nodiscard]] const T* end() const noexcept { return vec_.end(); }
+
+  void clear() noexcept { vec_.clear(); }
+  void resize(const size_t new_size) { vec_.resize(new_size); }
+  T* try_push_back(const T& value) { return vec_.try_push_back(value); }
+  T* try_push_back(T&& value) { return vec_.try_push_back(std::move(value)); }
+  template <typename... Args>
+  T& emplace_back(Args&&... args) {
+    return vec_.emplace_back(std::forward<Args>(args)...);
+  }
+
+  [[nodiscard]] const T& operator[](const size_t index) const noexcept {
+    assert(index < Capacity);
+    if (index < vec_.size()) {
+      return vec_[index];
+    }
+    static const T kEmpty{};
+    return kEmpty;
+  }
+  [[nodiscard]] T& operator[](const size_t index) {
+    assert(index < Capacity);
+    if (index >= vec_.size()) {
+      vec_.resize(index + 1);
+    }
+    return vec_[index];
+  }
+
+ private:
+  util::InplaceVector<T, Capacity> vec_;
+};
 
 // The attack mask byte is hits | (mobs << 4), so each count fits 4 bits
 inline constexpr size_t kMaxAttackTargets = 15;
@@ -99,7 +156,7 @@ struct AttackRequest {
   uint8_t shoot_range = 0;
   // The bullet a NoBulletConsume shoot shows (0x154A8D6), 0 when not sent
   int32_t no_consume_bullet_item_id = 0;
-  std::array<AttackTarget, kMaxAttackTargets> targets{};
+  CombatInplaceVector<AttackTarget, kMaxAttackTargets> targets;
   // Screen center, super nova or 101000102 point, else the attacker's GetPos
   bool has_attack_point = false;
   int16_t point_x = 0;
@@ -113,7 +170,7 @@ struct AttackRequest {
   int16_t rect_move_y = 0;
 
   [[nodiscard]] std::span<const AttackTarget> target_list() const {
-    return std::span(targets).first(target_count);
+    return {targets.data(), std::min<size_t>(target_count, targets.size())};
   }
   [[nodiscard]] int64_t TotalDamage(const AttackTarget& target) const;
 
@@ -259,7 +316,7 @@ struct AttackTargetResult {
 };
 // The targets an accepted attack damaged, late hits left out
 struct AttackResult {
-  std::array<AttackTargetResult, kMaxAttackTargets> targets{};
+  CombatInplaceVector<AttackTargetResult, kMaxAttackTargets> targets;
   size_t target_count = 0;
   // Whether the replay matched every target it compared at one position,
   // and then the variant it kept (1 + its index, 0 for the base) and the
@@ -271,7 +328,7 @@ struct AttackResult {
   uint32_t variant_ruled_out = 0;
 
   [[nodiscard]] std::span<const AttackTargetResult> target_list() const {
-    return std::span(targets).first(target_count);
+    return {targets.data(), std::min<size_t>(target_count, targets.size())};
   }
 };
 

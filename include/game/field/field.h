@@ -1,7 +1,6 @@
 #ifndef LONEMS_GAME_FIELD_FIELD_H_
 #define LONEMS_GAME_FIELD_FIELD_H_
 
-#include <array>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -30,6 +29,7 @@
 #include "net/packets/stage/stage_packet.h"
 #include "script/script_engine.h"
 #include "user/user.h"
+#include "util/inplace_vector.h"
 #include "util/rng.h"
 #include "wz/field_info.h"
 #include "wz/mob_info.h"
@@ -47,6 +47,7 @@ struct FieldChannel {
   // Swapped by !reload fields, then every loaded field reloads its NPCs
   std::shared_ptr<const FieldDataInfo> field_data;
   util::Rng* rng = nullptr;
+  FieldManager* manager = nullptr;
 };
 
 // A CP 641 MobMove request, decoded by the handler
@@ -133,6 +134,11 @@ class Field {
   // A null instance is the shared field
   Field(const wz::FieldTemplate& field_template, const FieldChannel& channel,
         FieldInstance* instance, FieldClock::time_point now);
+  ~Field();
+  Field(const Field&) = delete;
+  Field& operator=(const Field&) = delete;
+  Field(Field&&) = delete;
+  Field& operator=(Field&&) = delete;
 
   [[nodiscard]] int32_t field_id() const { return field_template_->field_id(); }
   [[nodiscard]] FieldInstance* instance() const { return instance_; }
@@ -170,6 +176,29 @@ class Field {
 
   // Client CField::Update
   void Update(FieldClock::time_point now);
+  void Update(FieldClock::time_point now, DayTime day_time);
+
+  [[nodiscard]] bool NeedsTick() const noexcept {
+    return !user_pool_.empty() || !drop_pool_.empty() ||
+           reactor_pool_.has_pending_respawns() || !mob_actions_.empty();
+  }
+  [[nodiscard]] bool NotePendingBroadcast();
+  [[nodiscard]] bool broadcast_registered() const noexcept {
+    return user_pool_.broadcast_registered();
+  }
+  void ClearBroadcastRegistration() noexcept {
+    user_pool_.ClearBroadcastRegistration();
+  }
+  [[nodiscard]] bool active_registered() const noexcept {
+    return active_registered_;
+  }
+  void ClearActiveRegistration() noexcept { active_registered_ = false; }
+  [[nodiscard]] bool pending_warps_registered() const noexcept {
+    return pending_warps_registered_;
+  }
+  void ClearPendingWarpRegistration() noexcept {
+    pending_warps_registered_ = false;
+  }
 
   void OnUserMove(user::User& user, std::span<const uint8_t> raw_path,
                   const MovePath& path) const;
@@ -383,6 +412,10 @@ class Field {
   void ApplyCounterDamage(user::User& user,
                           const combat::AttackRequest& request,
                           std::span<const combat::CounterMob> mobs, bool clone);
+  void EnsureActiveRegistered();
+
+  using PendingWarpList =
+      util::InplaceVector<PendingFieldWarp, constants::kMaxPendingFieldWarps>;
 
   const wz::FieldTemplate* field_template_;
   const FieldChannel* channel_;
@@ -396,11 +429,11 @@ class Field {
   SummonedPool summoned_pool_;
   // The actions this field's mob behaviors queued, never another field's
   mob::MobActionQueue mob_actions_;
-  std::array<PendingFieldWarp, constants::kMaxPendingFieldWarps>
-      pending_warps_{};
-  size_t pending_warp_count_ = 0;
+  std::unique_ptr<PendingWarpList> pending_warps_;
   FieldClock::time_point empty_since_;
   std::optional<FieldClock::time_point> clock_end_;
+  bool active_registered_ = false;
+  bool pending_warps_registered_ = false;
 };
 
 }  // namespace lonems::game::field

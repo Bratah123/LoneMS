@@ -7,6 +7,7 @@
 #include <span>
 
 #include "game/item/item_slot.h"
+#include "util/inplace_vector.h"
 #include "wz/item_info.h"
 
 namespace lonems::game::character {
@@ -27,7 +28,7 @@ inline constexpr int16_t kMaxStatBodyPart = 65;
 inline constexpr size_t kMaxEquippedItems =
     size_t{2} * static_cast<size_t>(kMaxStatBodyPart);
 // Distinct sets a full equip can wear at once
-inline constexpr size_t kMaxEquippedSetItems = kMaxEquippedItems;
+inline constexpr size_t kMaxEquippedSetItems = 48;
 // The NonBPEquip arrays get_real_equip writes (CWvsContext +26340)
 inline constexpr size_t kNonBpEquipArrayCount = 9;
 // 4 + 5 + 7 + 5 + 25 + 14 + 6 + 3 + 1 slots
@@ -134,8 +135,7 @@ struct EquipUpgradeCounts {
 
 // CharacterData +3367 .. +3527, rebuilt by ValidateAdditionalItemEffect
 struct AdditionalItemEffect {
-  std::array<AdditionalSkill, kMaxStatBodyPart> skill_entries{};
-  size_t skill_count = 0;
+  util::InplaceVector<AdditionalSkill, kMaxStatBodyPart> skill_entries;
   // +3371, indexed by the mob's category (1 .. 8 written)
   std::array<int32_t, kAdditionalTableSize> mob_category_damage{};
   // +3407, indexed by the element
@@ -152,7 +152,7 @@ struct AdditionalItemEffect {
   EquipUpgradeCounts equip_upgrade;
 
   [[nodiscard]] std::span<const AdditionalSkill> skills() const {
-    return std::span(skill_entries).first(skill_count);
+    return skill_entries;
   }
 };
 
@@ -162,14 +162,11 @@ struct AdditionalItemEffect {
 
 struct EquippedItems {
   // The real normal parts in part order, then the real cash parts
-  std::array<EquippedItem, kMaxEquippedItems> items{};
-  size_t count = 0;
+  util::InplaceVector<EquippedItem, kMaxEquippedItems> items;
   // The worn normal parts not in items, which the attack scan still reads
-  std::array<EquippedItem, kMaxStatBodyPart> left_out_items{};
-  size_t left_out_count = 0;
+  util::InplaceVector<EquippedItem, kMaxStatBodyPart> left_out_items;
   // The raw NonBP items in array and slot order
-  std::array<NonBpEquippedItem, kMaxNonBpEquippedItems> non_bp_items{};
-  size_t non_bp_count = 0;
+  util::InplaceVector<NonBpEquippedItem, kMaxNonBpEquippedItems> non_bp_items;
   // CharacterData::CheckBitsCase 0x6CFAE0
   bool bits_case = false;
   // The part 65 slot expiry (CharacterData +1759) has passed
@@ -180,14 +177,12 @@ struct EquippedItems {
   bool unread_elem_boost = false;
   const character::CharacterData* character = nullptr;
 
-  [[nodiscard]] std::span<const EquippedItem> view() const {
-    return std::span(items).first(count);
-  }
+  [[nodiscard]] std::span<const EquippedItem> view() const { return items; }
   [[nodiscard]] std::span<const EquippedItem> left_out() const {
-    return std::span(left_out_items).first(left_out_count);
+    return left_out_items;
   }
   [[nodiscard]] std::span<const NonBpEquippedItem> non_bp() const {
-    return std::span(non_bp_items).first(non_bp_count);
+    return non_bp_items;
   }
   [[nodiscard]] const EquippedItem* Find(int16_t part, bool cash) const;
 };
@@ -219,12 +214,9 @@ struct EquippedSetItem {
 };
 
 struct EquippedSetItems {
-  std::array<EquippedSetItem, kMaxEquippedSetItems> sets{};
-  size_t count = 0;
+  util::InplaceVector<EquippedSetItem, kMaxEquippedSetItems> sets;
 
-  [[nodiscard]] std::span<const EquippedSetItem> view() const {
-    return std::span(sets).first(count);
-  }
+  [[nodiscard]] std::span<const EquippedSetItem> view() const { return sets; }
   [[nodiscard]] const EquippedSetItem* Find(int32_t set_item_id) const;
 };
 

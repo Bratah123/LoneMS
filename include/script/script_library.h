@@ -14,9 +14,16 @@
 namespace lonems::script {
 
 struct ScriptSnapshot {
+  struct IndexSlot {
+    uint64_t hash = 0;
+    uint32_t index = 0;
+    uint32_t occupied = 0;
+  };
+
   uint32_t version = 0;
   std::vector<CompiledScript> scripts;
   std::vector<CompiledScript> modules;
+  std::vector<IndexSlot> script_index;
 
   [[nodiscard]] const CompiledScript* Find(ScriptKey key) const;
   [[nodiscard]] const CompiledScript* FindModule(std::string_view name) const;

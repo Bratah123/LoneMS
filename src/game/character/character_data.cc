@@ -122,9 +122,9 @@ db::FixedString<N> ToFixed(const std::string_view text) {
 }
 
 item::ItemSlotBase BaseFromRow(const db::Item& row) {
-  return {.item_id = row.item_id,
-          .cash_item_sn = row.cash_item_sn,
+  return {.cash_item_sn = row.cash_item_sn,
           .date_expire = row.date_expire,
+          .item_id = row.item_id,
           .bag_index = row.bag_index};
 }
 
@@ -132,7 +132,7 @@ item::ItemSlotEquip EquipFromRow(const db::Item& row) {
   item::ItemSlotEquip equip;
   equip.base = BaseFromRow(row);
   equip.sn = row.sn;
-  equip.title = std::string(row.title.view());
+  equip.title = row.title;
   equip.equipped_at = row.equipped_at;
   equip.prev_bonus_exp_rate = row.prev_bonus_exp_rate;
   item::ItemSlotEquipBase& stats = equip.item;
@@ -183,37 +183,41 @@ item::ItemSlotEquip EquipFromRow(const db::Item& row) {
   option.soul_option_id = row.soul_option_id;
   option.soul_socket_id = row.soul_socket_id;
   option.soul_option = row.soul_option;
-  equip.cash_item_option = {
+  equip.set_cash_item_option({
       .cash_item_sn = row.cash_option_sn,
       .expire_date = row.cash_option_expire,
       .grade = row.cash_option_grade,
-      .options = {row.cash_option1, row.cash_option2, row.cash_option3}};
+      .options = {row.cash_option1, row.cash_option2, row.cash_option3}});
   return equip;
 }
 
 item::ItemSlotBundle BundleFromRow(const db::Item& row) {
-  return {.base = BaseFromRow(row),
-          .number = row.number,
-          .title = std::string(row.title.view()),
-          .attribute = row.attribute,
-          .sn = row.sn};
+  item::ItemSlotBundle bundle;
+  bundle.base = BaseFromRow(row);
+  bundle.sn = row.sn;
+  bundle.title.assign(row.title.view());
+  bundle.number = row.number;
+  bundle.attribute = row.attribute;
+  return bundle;
 }
 
 item::ItemSlotPet PetFromRow(const db::Item& row) {
-  return {.base = BaseFromRow(row),
-          .pet_name = std::string(row.pet_name.view()),
-          .level = row.pet_level,
-          .tameness = row.tameness,
-          .repleteness = row.repleteness,
-          .date_dead = row.date_dead,
-          .pet_attribute = row.pet_attribute,
-          .pet_skill = row.pet_skill,
-          .remain_life = row.remain_life,
-          .attribute = row.attribute,
-          .active_state = row.active_state,
-          .auto_buff_skill = row.auto_buff_skill,
-          .pet_hue = row.pet_hue,
-          .giant_rate = row.giant_rate};
+  item::ItemSlotPet pet;
+  pet.base = BaseFromRow(row);
+  pet.pet_name = row.pet_name;
+  pet.level = row.pet_level;
+  pet.tameness = row.tameness;
+  pet.repleteness = row.repleteness;
+  pet.date_dead = row.date_dead;
+  pet.pet_attribute = row.pet_attribute;
+  pet.pet_skill = row.pet_skill;
+  pet.remain_life = row.remain_life;
+  pet.attribute = row.attribute;
+  pet.active_state = row.active_state;
+  pet.auto_buff_skill = row.auto_buff_skill;
+  pet.pet_hue = row.pet_hue;
+  pet.giant_rate = row.giant_rate;
+  return pet;
 }
 
 item::ItemSlot ItemFromRow(const db::Item& row) {
@@ -237,7 +241,7 @@ void BaseToRow(const item::ItemSlotBase& base, db::Item& row) {
 
 void EquipToRow(const item::ItemSlotEquip& equip, db::Item& row) {
   BaseToRow(equip.base, row);
-  row.title = ToFixed<db::kItemTitleLength>(equip.title);
+  row.title = equip.title;
   row.equipped_at = equip.equipped_at;
   row.prev_bonus_exp_rate = equip.prev_bonus_exp_rate;
   const item::ItemSlotEquipBase& stats = equip.item;
@@ -295,24 +299,25 @@ void EquipToRow(const item::ItemSlotEquip& equip, db::Item& row) {
   row.soul_option_id = option.soul_option_id;
   row.soul_socket_id = option.soul_socket_id;
   row.soul_option = option.soul_option;
-  row.cash_option_sn = equip.cash_item_option.cash_item_sn;
-  row.cash_option_expire = equip.cash_item_option.expire_date;
-  row.cash_option_grade = equip.cash_item_option.grade;
-  row.cash_option1 = equip.cash_item_option.options[0];
-  row.cash_option2 = equip.cash_item_option.options[1];
-  row.cash_option3 = equip.cash_item_option.options[2];
+  const item::CashItemOption& cash_option = equip.cash_item_option();
+  row.cash_option_sn = cash_option.cash_item_sn;
+  row.cash_option_expire = cash_option.expire_date;
+  row.cash_option_grade = cash_option.grade;
+  row.cash_option1 = cash_option.options[0];
+  row.cash_option2 = cash_option.options[1];
+  row.cash_option3 = cash_option.options[2];
 }
 
 void BundleToRow(const item::ItemSlotBundle& bundle, db::Item& row) {
   BaseToRow(bundle.base, row);
   row.number = bundle.number;
-  row.title = ToFixed<db::kItemTitleLength>(bundle.title);
+  row.title = ToFixed<db::kItemTitleLength>(bundle.title.view());
   row.attribute = bundle.attribute;
 }
 
 void PetToRow(const item::ItemSlotPet& pet, db::Item& row) {
   BaseToRow(pet.base, row);
-  row.pet_name = ToFixed<db::kItemTitleLength>(pet.pet_name);
+  row.pet_name = pet.pet_name;
   row.pet_level = pet.level;
   row.tameness = pet.tameness;
   row.repleteness = pet.repleteness;
@@ -336,18 +341,13 @@ db::Item ItemToRow(const uint32_t character_id,
   row.inventory_type = static_cast<uint8_t>(type);
   row.position = entry.position;
   row.item_slot_type = static_cast<uint8_t>(item::Type(entry.item));
-  std::visit(
-      [&row](const auto& slot) {
-        using Slot = std::decay_t<decltype(slot)>;
-        if constexpr (std::is_same_v<Slot, item::ItemSlotEquip>) {
-          EquipToRow(slot, row);
-        } else if constexpr (std::is_same_v<Slot, item::ItemSlotBundle>) {
-          BundleToRow(slot, row);
-        } else {
-          PetToRow(slot, row);
-        }
-      },
-      entry.item);
+  if (const auto* equip = item::GetEquip(entry.item)) {
+    EquipToRow(*equip, row);
+  } else if (const auto* bundle = item::GetBundle(entry.item)) {
+    BundleToRow(*bundle, row);
+  } else {
+    PetToRow(*item::GetPet(entry.item), row);
+  }
   return row;
 }
 
@@ -526,7 +526,18 @@ CharacterData CharacterData::FromRows(
   for (size_t type = 0; type < inventory::kInventoryTypeCount; ++type) {
     data.inventories_[type].Reserve(item_counts[type]);
   }
+  size_t quest_started_count = 0;
+  size_t quest_complete_count = 0;
+  for (const db::QuestRecord& row : quest_records) {
+    if (row.state == static_cast<uint8_t>(QuestState::kCompleted)) {
+      ++quest_complete_count;
+    } else {
+      ++quest_started_count;
+    }
+  }
   data.skill_records_.reserve(skill_records.size());
+  data.quest_records_.reserve(quest_started_count);
+  data.quest_complete_.reserve(quest_complete_count);
   data.quest_records_ex_.reserve(quest_records_ex.size());
   for (const db::Item& row : items) {
     if (row.inventory_type >= inventory::kInventoryTypeCount) {
@@ -544,31 +555,33 @@ CharacterData CharacterData::FromRows(
   std::ranges::sort(data.skill_records_, {}, &SkillRecord::skill_id);
   for (const db::QuestRecord& row : quest_records) {
     if (row.state == static_cast<uint8_t>(QuestState::kCompleted)) {
-      data.quest_complete_.push_back(
-          {.quest_id = row.quest_id, .completed_at = row.date_complete});
+      UpsertSorted(
+          data.quest_complete_,
+          QuestComplete{.quest_id = row.quest_id,
+                        .completed_at = row.date_complete});
     } else {
       UpsertSorted(data.quest_records_,
                    QuestRecord{.quest_id = row.quest_id,
-                               .value = std::string(row.value.view())});
+                               .value = row.value.view()});
     }
   }
   for (const db::QuestRecordEx& row : quest_records_ex) {
     UpsertSorted(data.quest_records_ex_,
                  QuestRecordEx{.quest_id = row.quest_id,
-                               .value = std::string(row.value.view())});
+                               .value = row.value.view()});
   }
-  data.zero_info_ = {.is_beta = character.zero_is_beta != 0,
-                     .zero_link_cash_part = character.zero_link_cash_part,
-                     .sub_hp = character.zero_sub_hp,
-                     .sub_mp = character.zero_sub_mp,
-                     .sub_skin = character.zero_sub_skin,
-                     .sub_hair = character.zero_sub_hair,
-                     .sub_face = character.zero_sub_face,
-                     .sub_max_hp = character.zero_sub_max_hp,
-                     .sub_max_mp = character.zero_sub_max_mp,
-                     .mix_base_hair_color = character.zero_mix_base_hair_color,
-                     .mix_add_hair_color = character.zero_mix_add_hair_color,
-                     .mix_hair_base_prob = character.zero_mix_hair_base_prob};
+  data.SetZeroInfo({.is_beta = character.zero_is_beta != 0,
+                    .zero_link_cash_part = character.zero_link_cash_part,
+                    .sub_hp = character.zero_sub_hp,
+                    .sub_mp = character.zero_sub_mp,
+                    .sub_skin = character.zero_sub_skin,
+                    .sub_hair = character.zero_sub_hair,
+                    .sub_face = character.zero_sub_face,
+                    .sub_max_hp = character.zero_sub_max_hp,
+                    .sub_max_mp = character.zero_sub_max_mp,
+                    .mix_base_hair_color = character.zero_mix_base_hair_color,
+                    .mix_add_hair_color = character.zero_mix_add_hair_color,
+                    .mix_hair_base_prob = character.zero_mix_hair_base_prob});
   data.rank_ = {.tot_rank = character.tot_rank,
                 .tot_rank_gap = character.tot_rank_gap,
                 .world_rank = character.world_rank,
@@ -594,18 +607,19 @@ db::CharacterRows CharacterData::ToRows(const uint64_t save_seq) const {
       inventory(inventory::InventoryType::kInstall).slot_count();
   row.etc_slot_count = inventory(inventory::InventoryType::kEtc).slot_count();
   row.cash_slot_count = inventory(inventory::InventoryType::kCash).slot_count();
-  row.zero_is_beta = zero_info_.is_beta ? 1 : 0;
-  row.zero_link_cash_part = zero_info_.zero_link_cash_part;
-  row.zero_sub_hp = zero_info_.sub_hp;
-  row.zero_sub_mp = zero_info_.sub_mp;
-  row.zero_sub_skin = zero_info_.sub_skin;
-  row.zero_sub_hair = zero_info_.sub_hair;
-  row.zero_sub_face = zero_info_.sub_face;
-  row.zero_sub_max_hp = zero_info_.sub_max_hp;
-  row.zero_sub_max_mp = zero_info_.sub_max_mp;
-  row.zero_mix_base_hair_color = zero_info_.mix_base_hair_color;
-  row.zero_mix_add_hair_color = zero_info_.mix_add_hair_color;
-  row.zero_mix_hair_base_prob = zero_info_.mix_hair_base_prob;
+  const ZeroInfo& zero = zero_info();
+  row.zero_is_beta = zero.is_beta ? 1 : 0;
+  row.zero_link_cash_part = zero.zero_link_cash_part;
+  row.zero_sub_hp = zero.sub_hp;
+  row.zero_sub_mp = zero.sub_mp;
+  row.zero_sub_skin = zero.sub_skin;
+  row.zero_sub_hair = zero.sub_hair;
+  row.zero_sub_face = zero.sub_face;
+  row.zero_sub_max_hp = zero.sub_max_hp;
+  row.zero_sub_max_mp = zero.sub_max_mp;
+  row.zero_mix_base_hair_color = zero.mix_base_hair_color;
+  row.zero_mix_add_hair_color = zero.mix_add_hair_color;
+  row.zero_mix_hair_base_prob = zero.mix_hair_base_prob;
   row.on_family = on_family_ ? 1 : 0;
   row.tot_rank = rank_.tot_rank;
   row.tot_rank_gap = rank_.tot_rank_gap;
@@ -657,11 +671,127 @@ db::CharacterRows CharacterData::ToRows(const uint64_t save_seq) const {
          .quest_id = quest.quest_id,
          .value = ToFixed<db::kQuestValueLength>(quest.value)});
   }
-  rows.ex = ex_;
-  rows.records = records_;
-  RenumberRecords(rows.records);
-  rows.claimed_pending_money = pending_money_claims_;
+  if (ex_) {
+    rows.ex = *ex_;
+  }
+  if (records_) {
+    rows.records = *records_;
+    RenumberRecords(rows.records);
+  }
+  rows.claimed_pending_money.assign(pending_money_claims_.begin(),
+                                    pending_money_claims_.end());
+  rows.db_populated_mask = db_populated_mask_ | ComputeDbPopulatedMask();
   return rows;
+}
+
+const ZeroInfo& CharacterData::zero_info() const {
+  if (zero_info_) {
+    return *zero_info_;
+  }
+  static constexpr ZeroInfo kDefaultZeroInfo{};
+  static constexpr ZeroInfo kZeroedZeroInfo{.sub_hair = 0, .sub_face = 0};
+  return zero_info_zeroed_ ? kZeroedZeroInfo : kDefaultZeroInfo;
+}
+
+ZeroInfo& CharacterData::mutable_zero_info() {
+  if (!zero_info_) {
+    zero_info_ = zero_info_zeroed_ ? ZeroInfo{.sub_hair = 0, .sub_face = 0}
+                                   : ZeroInfo{};
+    zero_info_zeroed_ = false;
+  }
+  return zero_info_.GetOrCreate();
+}
+
+void CharacterData::SetZeroInfo(const ZeroInfo& info) {
+  static constexpr ZeroInfo kDefaultZeroInfo{};
+  static constexpr ZeroInfo kZeroedZeroInfo{.sub_hair = 0, .sub_face = 0};
+  if (info == kDefaultZeroInfo) {
+    zero_info_.reset();
+    zero_info_zeroed_ = false;
+    return;
+  }
+  if (info == kZeroedZeroInfo) {
+    zero_info_.reset();
+    zero_info_zeroed_ = true;
+    return;
+  }
+  zero_info_zeroed_ = false;
+  zero_info_ = info;
+}
+
+const CharacterDataEx& CharacterData::ex() const {
+  static const CharacterDataEx kEmpty{};
+  return ex_ ? *ex_ : kEmpty;
+}
+
+const CharacterRecords& CharacterData::records() const {
+  static const CharacterRecords kEmpty{};
+  return records_ ? *records_ : kEmpty;
+}
+
+const CharacterCardDeck& CharacterData::character_card_deck() const {
+  static constexpr CharacterCardDeck kEmpty{};
+  return character_card_deck_ ? *character_card_deck_ : kEmpty;
+}
+
+void CharacterData::set_character_card_deck(const CharacterCardDeck& deck) {
+  const bool any = std::ranges::any_of(deck.cards, [](const auto& card) {
+    return card.character_id != 0 || card.level != 0 || card.job != 0;
+  });
+  if (!any) {
+    character_card_deck_.reset();
+    return;
+  }
+  character_card_deck_ = deck;
+}
+
+const SkillLevelBonus& CharacterData::skill_level_bonus() const {
+  static const SkillLevelBonus kEmpty{};
+  return skill_level_bonus_ ? *skill_level_bonus_ : kEmpty;
+}
+
+const AccountSkills& CharacterData::account_skills() const {
+  static const AccountSkills kEmpty{};
+  return account_skills_ ? *account_skills_ : kEmpty;
+}
+
+void CharacterData::set_account_skills(AccountSkills skills) {
+  if (skills.Empty()) {
+    account_skills_.reset();
+    return;
+  }
+  account_skills_ = std::move(skills);
+}
+
+uint64_t CharacterData::ComputeDbPopulatedMask() const noexcept {
+  using db::populated_bit::Bit;
+  using db::populated_bit::Index;
+  uint64_t mask = 0;
+  for (const inventory::Inventory& inventory : inventories_) {
+    if (inventory.size() != 0) {
+      mask |= Bit(Index::kItems);
+      break;
+    }
+  }
+  if (!skill_records_.empty()) {
+    mask |= Bit(Index::kSkillRecords);
+  }
+  if (!quest_records_.empty() || !quest_complete_.empty()) {
+    mask |= Bit(Index::kQuestRecords);
+  }
+  if (!quest_records_ex_.empty()) {
+    mask |= Bit(Index::kQuestRecordsEx);
+  }
+  if (records_) {
+    const CharacterRecords& rec = *records_;
+#define LONEMS_RECORD_POPULATED_BIT(Type, member, ...) \
+  if (!rec.member.empty()) {                           \
+    mask |= Bit(Index::k##Type);                       \
+  }
+    LONEMS_CHARACTER_RECORD_TABLES(LONEMS_RECORD_POPULATED_BIT)
+#undef LONEMS_RECORD_POPULATED_BIT
+  }
+  return mask;
 }
 
 bool CharacterData::AddPendingMoneyClaim(const uint64_t request_id) {
@@ -709,34 +839,48 @@ std::string_view CharacterData::GetQuest(const uint16_t quest_id) const {
 void CharacterData::SetQuest(const uint16_t quest_id,
                              const std::string_view value) {
   RemoveQuestComplete(quest_id);
-  UpsertSorted(quest_records_,
-               QuestRecord{.quest_id = quest_id, .value = std::string(value)});
+  UpsertSorted(quest_records_, QuestRecord{.quest_id = quest_id, .value = value});
 }
 
 bool CharacterData::RemoveQuest(const uint16_t quest_id) {
-  return std::erase_if(quest_records_, [quest_id](const QuestRecord& quest) {
-           return quest.quest_id == quest_id;
-         }) != 0;
+  const std::span<const QuestRecord> view = quest_records_.span();
+  const auto found =
+      std::ranges::lower_bound(view, quest_id, {}, &QuestRecord::quest_id);
+  if (found == view.end() || found->quest_id != quest_id) {
+    return false;
+  }
+  const ptrdiff_t offset = found - view.begin();
+  quest_records_.erase(std::as_const(quest_records_).begin() + offset);
+  return true;
+}
+
+const QuestComplete* CharacterData::GetQuestComplete(
+    const uint16_t quest_id) const {
+  return FindSorted(quest_complete_, quest_id);
+}
+
+bool CharacterData::HasQuestCompleted(const uint16_t quest_id) const {
+  return GetQuestComplete(quest_id) != nullptr;
 }
 
 // sub_6CFC60 keeps one completion time per quest
 void CharacterData::SetQuestComplete(const uint16_t quest_id,
                                      const int64_t completed_at) {
   RemoveQuest(quest_id);
-  const auto found =
-      std::ranges::find(quest_complete_, quest_id, &QuestComplete::quest_id);
-  if (found != quest_complete_.end()) {
-    found->completed_at = completed_at;
-    return;
-  }
-  quest_complete_.push_back(
-      QuestComplete{.quest_id = quest_id, .completed_at = completed_at});
+  UpsertSorted(quest_complete_,
+               QuestComplete{.quest_id = quest_id, .completed_at = completed_at});
 }
 
 bool CharacterData::RemoveQuestComplete(const uint16_t quest_id) {
-  return std::erase_if(quest_complete_, [quest_id](const QuestComplete& quest) {
-           return quest.quest_id == quest_id;
-         }) != 0;
+  const std::span<const QuestComplete> view = quest_complete_.span();
+  const auto found =
+      std::ranges::lower_bound(view, quest_id, {}, &QuestComplete::quest_id);
+  if (found == view.end() || found->quest_id != quest_id) {
+    return false;
+  }
+  const ptrdiff_t offset = found - view.begin();
+  quest_complete_.erase(std::as_const(quest_complete_).begin() + offset);
+  return true;
 }
 
 std::string_view CharacterData::SetQuestEx(const uint16_t quest_id,
@@ -776,7 +920,8 @@ std::string_view CharacterData::SetQuestEx(const uint16_t quest_id,
     next.append(key).append("=").append(value);
   }
   UpsertSorted(quest_records_ex_,
-               QuestRecordEx{.quest_id = quest_id, .value = std::move(next)});
+               QuestRecordEx{.quest_id = quest_id,
+                             .value = std::string_view(next)});
   return FindSorted(quest_records_ex_, quest_id)->value;
 }
 
@@ -786,35 +931,43 @@ std::string_view CharacterData::GetQuestExValue(const uint16_t quest_id) const {
 }
 
 const SkillRecord* CharacterData::GetSkillRecord(const int32_t skill_id) const {
-  const auto found = std::ranges::lower_bound(skill_records_, skill_id, {},
-                                              &SkillRecord::skill_id);
+  const auto* const found = std::ranges::lower_bound(skill_records_, skill_id,
+                                                     {}, &SkillRecord::skill_id);
   if (found != skill_records_.end() && found->skill_id == skill_id) {
-    return &*found;
+    return found;
   }
-  const auto given = std::ranges::lower_bound(account_skills_.records, skill_id,
-                                              {}, &SkillRecord::skill_id);
-  return given != account_skills_.records.end() && given->skill_id == skill_id
-             ? &*given
-             : nullptr;
+  const std::span<const SkillRecord> given_records = account_skill_records();
+  const auto given = std::ranges::lower_bound(given_records, skill_id, {},
+                                              &SkillRecord::skill_id);
+  return given != given_records.end() && given->skill_id == skill_id ? &*given
+                                                                     : nullptr;
 }
 
 void CharacterData::SetSkillRecord(const SkillRecord& record) {
-  const auto found = std::ranges::lower_bound(skill_records_, record.skill_id,
-                                              {}, &SkillRecord::skill_id);
-  if (found != skill_records_.end() && found->skill_id == record.skill_id) {
-    *found = record;
+  const std::span<const SkillRecord> view = skill_records_.span();
+  if (view.empty() || view.back().skill_id < record.skill_id) {
+    skill_records_.push_back(record);
     return;
   }
-  skill_records_.insert(found, record);
+  const auto found = std::ranges::lower_bound(view, record.skill_id, {},
+                                              &SkillRecord::skill_id);
+  const auto index = static_cast<size_t>(found - view.begin());
+  if (index < view.size() && view[index].skill_id == record.skill_id) {
+    skill_records_[index] = record;
+    return;
+  }
+  skill_records_.insert(std::as_const(skill_records_).begin() + index, record);
 }
 
 bool CharacterData::RemoveSkillRecord(const int32_t skill_id) {
-  const auto found = std::ranges::lower_bound(skill_records_, skill_id, {},
-                                              &SkillRecord::skill_id);
-  if (found == skill_records_.end() || found->skill_id != skill_id) {
+  const std::span<const SkillRecord> view = skill_records_.span();
+  const auto found =
+      std::ranges::lower_bound(view, skill_id, {}, &SkillRecord::skill_id);
+  if (found == view.end() || found->skill_id != skill_id) {
     return false;
   }
-  skill_records_.erase(found);
+  const ptrdiff_t offset = found - view.begin();
+  skill_records_.erase(std::as_const(skill_records_).begin() + offset);
   return true;
 }
 
@@ -825,7 +978,7 @@ CharacterData::EquippedItem CharacterData::Equipped(
   if (slot == nullptr) {
     return {};
   }
-  const auto* equip = std::get_if<item::ItemSlotEquip>(slot);
+  const auto* equip = item::GetEquip(*slot);
   const int32_t item_id = item::Base(*slot).item_id;
   return {.item_id = item_id,
           .look_item_id = equip != nullptr ? equip->LookItemId() : item_id};
@@ -922,7 +1075,7 @@ void CharacterData::ApplyBeastTamerLook(AvatarLook& look) const {
 void CharacterData::ApplyActivePets(AvatarLook& look) const {
   inventory(inventory::InventoryType::kCash)
       .ForEachItem([&](const inventory::InventoryItem& entry) {
-        const auto* pet = std::get_if<item::ItemSlotPet>(&entry.item);
+        const auto* pet = item::GetPet(entry.item);
         if (pet != nullptr && pet->active_state >= 1 &&
             pet->active_state <= kAvatarPetCount) {
           look.pet_ids[pet->active_state - 1] = pet->base.item_id;
@@ -952,29 +1105,30 @@ AvatarLook CharacterData::LoadZeroBetaLook() const {
       beta_cash[part] = alpha_cash[part];
     }
   }
+  const ZeroInfo& zero = zero_info();
   for (size_t i = 0; i < inventory::kZeroPartBodyParts.size(); ++i) {
     const auto part = static_cast<size_t>(inventory::kZeroPartBodyParts[i]);
     const EquippedItem zero_part =
         Equipped(static_cast<int16_t>(-(inventory::kZeroPartFirst + i)));
-    const bool linked = (zero_info_.zero_link_cash_part & (1U << i)) != 0;
+    const bool linked = (zero.zero_link_cash_part & (1U << i)) != 0;
     beta_cash[part] =
         zero_part.item_id == 0 && linked ? alpha_cash[part] : zero_part;
   }
   AvatarLook look = LoadLook(beta_cash, true);
-  look.skin = zero_info_.sub_skin;
-  look.face = zero_info_.sub_face;
+  look.skin = zero.sub_skin;
+  look.face = zero.sub_face;
   look.gender = kZeroBetaGender;
-  look.hair_equip[0] = zero_info_.sub_hair;
-  ApplyMixHair(look, static_cast<uint32_t>(zero_info_.mix_base_hair_color),
-               static_cast<uint32_t>(zero_info_.mix_add_hair_color),
-               static_cast<uint32_t>(zero_info_.mix_hair_base_prob));
+  look.hair_equip[0] = zero.sub_hair;
+  ApplyMixHair(look, static_cast<uint32_t>(zero.mix_base_hair_color),
+               static_cast<uint32_t>(zero.mix_add_hair_color),
+               static_cast<uint32_t>(zero.mix_hair_base_prob));
   ApplyActivePets(look);
   return look;
 }
 
 // AvatarLook::LoadFromCharacterData 0x6D0A60: beta when ZeroInfo::bIsBeta
 AvatarLook CharacterData::MakeAvatarLook() const {
-  return job::IsZeroJob(character_stat_.job) && zero_info_.is_beta
+  return job::IsZeroJob(character_stat_.job) && zero_info().is_beta
              ? LoadZeroBetaLook()
              : LoadAlphaLook();
 }
@@ -986,13 +1140,13 @@ AvatarData CharacterData::MakeAvatarData() const {
                   .zero_sub_avatar_look = {}};
   if (job::IsZeroJob(character_stat_.job)) {
     data.zero_sub_avatar_look =
-        zero_info_.is_beta ? LoadAlphaLook() : LoadZeroBetaLook();
+        zero_info().is_beta ? LoadAlphaLook() : LoadZeroBetaLook();
   }
   return data;
 }
 
 CharacterCard CharacterData::MakeCharacterCard() const {
-  CharacterCard card{.cards = character_card_deck_.cards};
+  CharacterCard card{.cards = character_card_deck().cards};
   for (CharacterCard::Card& slot : card.cards) {
     if (slot.character_id != 0 && slot.character_id == id()) {
       slot.level = character_stat_.level;

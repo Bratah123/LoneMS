@@ -2,6 +2,7 @@
 #define LONEMS_SCRIPT_SCRIPT_MESSAGE_TYPE_H_
 
 #include <cstdint>
+#include <utility>
 
 namespace lonems::script {
 
@@ -26,8 +27,8 @@ enum class DialogParam : uint8_t {
 
 [[nodiscard]] constexpr DialogParam operator|(const DialogParam left,
                                               const DialogParam right) {
-  return static_cast<DialogParam>(static_cast<uint8_t>(left) |
-                                  static_cast<uint8_t>(right));
+  return static_cast<DialogParam>(std::to_underlying(left) |
+                                  std::to_underlying(right));
 }
 
 }  // namespace lonems::script

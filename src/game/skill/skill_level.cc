@@ -126,10 +126,6 @@ constexpr std::string_view kSoulSkillKey = "skillid";
 constexpr std::string_view kSoulSkillSecondKey = "skillidH";
 // What the chosen soul skill gains in mSkillRecordEx
 constexpr int32_t kSoulSkillLevelBonus = 1;
-// EQUIPITEM +1196, the skill levels an epic item (IsEpicItem 0x985EF0) gives
-constexpr std::string_view kEpicSkillPath = "epic/Skill";
-constexpr std::string_view kEpicSkillIdKey = "id";
-constexpr std::string_view kEpicSkillLevelKey = "level";
 
 // GetSkillLevel gives an Evan this skill at level 1
 constexpr SkillId kEvanAlwaysOneSkill = SkillId::kEvanJrDragonFlight;
@@ -482,17 +478,17 @@ void AddGrowthAbility(
   return array == 2 || array == 5 || array == 8;
 }
 
+// EQUIPITEM +1196, the skill levels an epic item (IsEpicItem 0x985EF0) gives
 void AddEpicSkills(const wz::ItemTemplate& item, RealEquipSkillBonus& bonus) {
   if (item.epic_item() == 0) {
     return;
   }
-  for (const wz::WzProperty skill : item.info().Resolve(kEpicSkillPath)) {
+  for (const wz::ItemEpicSkill& skill : item.epic_skills()) {
     if (bonus.epic_skill_count == bonus.epic_skills.size()) {
       return;
     }
     bonus.epic_skills.at(bonus.epic_skill_count++) = {
-        .skill_id = skill.GetInt(kEpicSkillIdKey, 0),
-        .level = skill.GetInt(kEpicSkillLevelKey, 0)};
+        .skill_id = skill.skill_id, .level = skill.level};
   }
 }
 
@@ -1291,7 +1287,7 @@ RequestSkillLevel ResolveRequestSkillLevel(const CharacterData& character,
   }
   if (server.source == SkillLevelSource::kRecord) {
     const SkillRecord* record = character.GetSkillRecord(skill_id);
-    if (record != nullptr && record->date_expire != 0 &&
+    if (record != nullptr && record->date_expire != int64_t{0} &&
         record->date_expire <= now_millis) {
       return result;
     }

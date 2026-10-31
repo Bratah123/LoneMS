@@ -13,6 +13,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace lonems::script {
@@ -113,7 +114,8 @@ int16_t ScriptAtom(const char* text, const size_t length) {
 void* CheckObjectStorage(lua_State* state, const int index,
                          const ScriptObjectTag tag,
                          const std::string_view class_name) {
-  void* storage = lua_touserdatatagged(state, index, static_cast<int>(tag));
+  void* storage =
+      lua_touserdatatagged(state, index, std::to_underlying(tag));
   if (storage == nullptr) {
     luaL_typeerror(state, index, std::string(class_name).c_str());
   }

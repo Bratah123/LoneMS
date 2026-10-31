@@ -82,7 +82,7 @@ template <typename Visit>
 void ForEachActivePet(const gc::CharacterData& character, const Visit& visit) {
   character.inventory(game::inventory::InventoryType::kCash)
       .ForEachItem([&](const game::inventory::InventoryItem& entry) {
-        const auto* pet = std::get_if<gi::ItemSlotPet>(&entry.item);
+        const auto* pet = gi::GetPet(entry.item);
         if (pet != nullptr && pet->active_state >= 1 &&
             pet->active_state <= gc::kAvatarPetCount) {
           visit(static_cast<size_t>(pet->active_state - 1), *pet);
@@ -99,7 +99,7 @@ void EncodePets(OutPacket& packet, const gc::CharacterData& character,
         packet.Encode1(kPetFollows);
         packet.Encode4(static_cast<uint32_t>(slot));
         packet.Encode4(static_cast<uint32_t>(pet.base.item_id));
-        packet.EncodeStr(pet.pet_name);
+        packet.EncodeStr(pet.pet_name.view());
         packet.Encode1(pet.level);
         packet.Encode2(static_cast<uint16_t>(pet.tameness));
         packet.Encode1(pet.repleteness);

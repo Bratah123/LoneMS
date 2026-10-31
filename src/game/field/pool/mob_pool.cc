@@ -41,9 +41,10 @@ MobRegen RegenOf(const wz::FieldLife& life) {
 
 // The next wave of a scheduled gen after now, on its mobTime grid
 void AdvanceSchedule(MobGen& gen, const FieldClock::time_point now) {
+  const auto delay = gen.regen_delay();
   const FieldClock::duration behind = now - gen.next_regen;
-  const int64_t missed = behind / gen.regen_delay;
-  gen.next_regen += gen.regen_delay * (missed + 1);
+  const int64_t missed = behind / delay;
+  gen.next_regen += delay * (missed + 1);
 }
 
 mob::MobSpawn SpawnOf(const wz::FieldLife& life) {
@@ -157,6 +158,15 @@ int32_t MobCapacityFor(const MobCapacity& capacity, const size_t user_count) {
 void MobPool::BuildGens(const wz::FieldTemplate& field_template) {
   gens_.clear();
   alive_requirements_.clear();
+  has_non_capacity_gens_ = false;
+  size_t gen_count = 0;
+  for (const wz::FieldLife& life : field_template.lives()) {
+    if (IsMobGenLife(life) &&
+        wz::MobInfo::Get().GetMobTemplate(life.id) != nullptr) {
+      ++gen_count;
+    }
+  }
+  gens_.reserve(gen_count);
   for (const wz::FieldLife& life : field_template.lives()) {
     if (!IsMobGenLife(life) ||
         wz::MobInfo::Get().GetMobTemplate(life.id) == nullptr) {
@@ -174,20 +184,18 @@ void MobPool::BuildGens(const wz::FieldTemplate& field_template) {
             AliveRequirement{.template_id = life.mob_alive_req, .alive = 0});
       }
     }
-    gens_.push_back(MobGen{
-        .life = &life,
-        .regen = RegenOf(life),
-        .regen_delay = std::chrono::seconds(std::max(life.mob_time, 0)),
-        .regen_start = std::chrono::seconds(std::max(life.regen_start, 0)),
-        .next_regen = {},
-        .alive = 0,
-        .alive_requirement = alive_requirement,
-        .spawned = false});
+    const MobRegen regen = RegenOf(life);
+    if (regen != MobRegen::kCapacity) {
+      has_non_capacity_gens_ = true;
+    }
+    gens_.push_back(MobGen{.life = &life,
+                           .next_regen = {},
+                           .alive = 0,
+                           .alive_requirement = alive_requirement,
+                           .regen = regen,
+                           .spawned = false});
   }
-  gens_.shrink_to_fit();
   alive_requirements_.shrink_to_fit();
-  refill_candidates_.reserve(gens_.size());
-  mobs_.Reserve(gens_.size());
   capacity_ = GetMobCapacity(field_template);
   create_interval_ =
       field_template.create_mob_interval() > 0
@@ -200,11 +208,14 @@ void MobPool::SpawnInitial(const FieldClock::time_point now,
                            util::Rng* rng) {
   if (!started_) {
     started_ = true;
+    mobs_.Reserve(gens_.size());
     for (MobGen& gen : gens_) {
-      gen.next_regen = now + gen.regen_start;
+      gen.next_regen = now + gen.regen_start();
     }
   }
-  SpawnDue(now, day_time, users);
+  if (has_non_capacity_gens_) {
+    SpawnDue(now, day_time, users);
+  }
   Refill(now, day_time, users, rng);
   next_create_ = now + create_interval_;
 }
@@ -214,7 +225,9 @@ void MobPool::Update(const FieldClock::time_point now, const DayTime day_time,
   if (users.empty()) {
     return;
   }
-  SpawnDue(now, day_time, users);
+  if (has_non_capacity_gens_) {
+    SpawnDue(now, day_time, users);
+  }
   if (now >= next_create_) {
     next_create_ = now + create_interval_;
     Refill(now, day_time, users, rng);
@@ -250,6 +263,9 @@ void MobPool::Refill(const FieldClock::time_point now, const DayTime day_time,
                      const UserPool& users, util::Rng* rng) {
   const int32_t capacity = MobCapacityFor(capacity_, users.users().size());
   refill_candidates_.clear();
+  if (refill_candidates_.capacity() < gens_.size()) {
+    refill_candidates_.reserve(gens_.size());
+  }
   for (uint32_t index = 0; index < gens_.size(); ++index) {
     const MobGen& gen = gens_[index];
     if (gen.alive == 0 && gen.regen == MobRegen::kCapacity &&
@@ -352,7 +368,7 @@ void MobPool::Remove(const ObjectId object_id,
     MobGen& gen = gens_[mob->gen_index()];
     gen.alive = 0;
     if (gen.regen != MobRegen::kScheduled) {
-      gen.next_regen = now + gen.regen_delay;
+      gen.next_regen = now + gen.regen_delay();
     }
   }
   CountAlive(mob->template_id(), -1);

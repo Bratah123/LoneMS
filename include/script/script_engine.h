@@ -14,7 +14,6 @@
 #include <span>
 #include <string>
 #include <string_view>
-#include <unordered_map>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -42,11 +41,26 @@ enum class StartError : uint8_t {
   kLoadFailed,
 };
 
+enum class EventHook : uint8_t {
+  kStart = 0,
+  kEnter = 1,
+  kLeave = 2,
+  kMobDie = 3,
+  kTimer = 4,
+  kEnd = 5,
+  kEncounterEnd = 6,
+};
+
+[[nodiscard]] constexpr uint8_t EventHookBit(const EventHook hook) {
+  return static_cast<uint8_t>(uint8_t{1} << std::to_underlying(hook));
+}
+
 // A loaded scripts/event module: its table of hooks and one state table
 struct EventScript {
   std::string path;
   int hooks_ref = LUA_NOREF;
   int state_ref = LUA_NOREF;
+  uint8_t hook_mask = 0xFF;
   game::field::FieldInstanceConfig config;
 };
 
@@ -94,6 +108,9 @@ class ScriptEngine {
   bool CallEvent(const EventScript& script, std::string_view hook,
                  game::field::FieldInstance& instance, user::User* user,
                  std::span<const EventValue> args);
+  bool CallEvent(const EventScript& script, EventHook hook,
+                 game::field::FieldInstance& instance, user::User* user,
+                 std::span<const EventValue> args);
   void ReleaseEvent(EventScript& script);
 
   [[nodiscard]] static ScriptEngine& From(lua_State* state);
@@ -110,6 +127,11 @@ class ScriptEngine {
   };
 
   Conversation& Acquire();
+  lua_State* PrepareThread(Conversation& conversation, int expected_globals);
+  void FinishThreadSandbox(lua_State* thread) const;
+  bool CallEventImpl(const EventScript& script, const char* hook_name,
+                     game::field::FieldInstance& instance, user::User* user,
+                     std::span<const EventValue> args);
   // Runs the function and its arguments on top of the thread to the end. A
   // yield is an error. On success the results are left on the thread
   [[nodiscard]] bool RunToEnd(Conversation& conversation, int argument_count,
@@ -117,7 +139,7 @@ class ScriptEngine {
   Conversation* Find(ConversationHandle handle);
   [[nodiscard]] bool PushChunk(lua_State* thread, const CompiledScript& script);
   void Resume(Conversation& conversation, int argument_count);
-  void Close(Conversation& conversation);
+  void Close(Conversation& conversation, bool allow_recycle = true);
   void Recover(ConversationHandle handle, const std::exception& error,
                int main_top);
   void ResetChunks();
@@ -128,8 +150,9 @@ class ScriptEngine {
   std::shared_ptr<const ScriptSnapshot> snapshot_;
   std::deque<Conversation> conversations_;
   std::vector<uint32_t> free_slots_;
-  std::unordered_map<std::string, LoadedChunk> chunks_;
+  std::vector<LoadedChunk> chunks_;
   int modules_ref_ = LUA_NOREF;
+  int sandbox_metatable_ref_ = LUA_NOREF;
   size_t open_count_ = 0;
   std::optional<std::pair<ConversationHandle, EndAction>> ended_;
 };

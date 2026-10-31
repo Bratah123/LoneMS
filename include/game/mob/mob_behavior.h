@@ -251,9 +251,11 @@ class MobActionQueue {
   [[nodiscard]] size_t TakeRefused(std::string_view& behavior);
 
  private:
-  std::array<MobAction, constants::kMaxQueuedMobActions> actions_{};
-  size_t head_ = 0;
-  size_t size_ = 0;
+  using ActionRing = std::array<MobAction, constants::kMaxQueuedMobActions>;
+
+  std::unique_ptr<ActionRing> actions_;
+  uint16_t head_ = 0;
+  uint16_t size_ = 0;
   int32_t depth_ = 0;
   size_t refused_ = 0;
   std::string_view refused_by_;

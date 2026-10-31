@@ -90,11 +90,11 @@ class OutPacket {
   }
   explicit OutPacket(opcode::Server opcode) : OutPacket() {
     known_opcode_ = IsKnown(opcode);
-    Encode2(static_cast<uint16_t>(opcode));
+    Encode2(static_cast<uint16_t>(std::to_underlying(opcode)));
   }
   explicit OutPacket(opcode::ChatServer opcode) : OutPacket() {
     known_opcode_ = IsKnown(opcode);
-    Encode2(static_cast<uint16_t>(opcode));
+    Encode2(static_cast<uint16_t>(std::to_underlying(opcode)));
   }
   ~OutPacket() { util::BufferPool::Release(std::move(buffer_)); }
 
@@ -163,6 +163,9 @@ class OutPacket {
     }
   }
 
+#if defined(__GNUC__) || defined(__clang__)
+  __attribute__((noinline))
+#endif
   void Grow(size_t bytes) {
     buffer_.resize(std::max(buffer_.size() * 2, size_ + bytes));
   }

@@ -20,10 +20,9 @@
 namespace lonems::game::inventory {
 
 bool InventoryChange::Push(const InventoryOperation& operation) {
-  if (count_ == operations_.size()) {
+  if (operations_.try_push_back(operation) == nullptr) {
     return false;
   }
-  operations_[count_++] = operation;
   if (operation.type == InventoryOperationType::kAdd) {
     ++new_item_count_;
   }
@@ -43,12 +42,10 @@ void PlanBuilder::Remove(const int32_t item_id, const int32_t count) {
     error_ = error_.value_or(InventoryError::kInvalidCount);
     return;
   }
-  if (remove_count_ == removes_.size()) {
+  if (removes_.try_push_back(
+          {.item_id = item_id, .count = count, .date_expire = 0}) == nullptr) {
     error_ = error_.value_or(InventoryError::kTooManyOperations);
-    return;
   }
-  removes_[remove_count_++] = {
-      .item_id = item_id, .count = count, .date_expire = 0};
 }
 
 void PlanBuilder::Add(const int32_t item_id, const int32_t count,
@@ -57,20 +54,19 @@ void PlanBuilder::Add(const int32_t item_id, const int32_t count,
     error_ = error_.value_or(InventoryError::kInvalidCount);
     return;
   }
-  if (add_count_ == adds_.size()) {
+  if (adds_.try_push_back({.item_id = item_id,
+                           .count = count,
+                           .date_expire = date_expire}) == nullptr) {
     error_ = error_.value_or(InventoryError::kTooManyOperations);
-    return;
   }
-  adds_[add_count_++] = {
-      .item_id = item_id, .count = count, .date_expire = date_expire};
 }
 
 std::expected<InventoryChange, InventoryError> PlanBuilder::Finish(
     const size_t sns_available) {
-  for (size_t i = 0; i < remove_count_ && !error_; ++i) {
+  for (size_t i = 0; i < removes_.size() && !error_; ++i) {
     error_ = PlanRemove(removes_[i]);
   }
-  for (size_t i = 0; i < add_count_ && !error_; ++i) {
+  for (size_t i = 0; i < adds_.size() && !error_; ++i) {
     error_ = PlanAdd(adds_[i]);
   }
   if (!error_ && change_.new_item_count() > sns_available) {
@@ -84,12 +80,12 @@ std::expected<InventoryChange, InventoryError> PlanBuilder::Finish(
 
 PlanBuilder::SlotState PlanBuilder::Current(const InventoryType tab,
                                             const int16_t position) const {
-  for (size_t i = 0; i < touched_count_; ++i) {
-    if (touched_[i].tab == tab && touched_[i].position == position) {
-      return touched_[i];
+  for (const SlotState& entry : touched_) {
+    if (entry.tab == tab && entry.position == position) {
+      return entry;
     }
   }
-  SlotState state{.tab = tab, .position = position};
+  SlotState state{.position = position, .tab = tab};
   const InventoryItem* slot = character_.inventory(tab).Find(position);
   if (slot == nullptr) {
     return state;
@@ -108,18 +104,13 @@ PlanBuilder::SlotState PlanBuilder::Current(const InventoryType tab,
 }
 
 bool PlanBuilder::Store(const SlotState& state) {
-  for (size_t i = 0; i < touched_count_; ++i) {
-    if (touched_[i].tab == state.tab &&
-        touched_[i].position == state.position) {
-      touched_[i] = state;
+  for (SlotState& entry : touched_) {
+    if (entry.tab == state.tab && entry.position == state.position) {
+      entry = state;
       return true;
     }
   }
-  if (touched_count_ == touched_.size()) {
-    return false;
-  }
-  touched_[touched_count_++] = state;
-  return true;
+  return touched_.try_push_back(state) != nullptr;
 }
 
 std::optional<InventoryError> PlanBuilder::PlanRemove(const Request& request) {
@@ -147,7 +138,7 @@ std::optional<InventoryError> PlanBuilder::PlanRemove(const Request& request) {
       operation.type = InventoryOperationType::kUpdateQuantity;
       operation.value = state.number;
     } else {
-      state = SlotState{.tab = tab, .position = position};
+      state = SlotState{.position = position, .tab = tab};
     }
     if (!Store(state) || !change_.Push(operation)) {
       return InventoryError::kTooManyOperations;
@@ -232,12 +223,12 @@ std::optional<InventoryError> PlanBuilder::PlanAdd(const Request& request) {
     }
     const int32_t give = std::min(slot_max, remaining);
     remaining -= give;
-    const SlotState state{.tab = tab,
-                          .position = position,
-                          .occupied = true,
+    const SlotState state{.date_expire = request.date_expire,
                           .item_id = request.item_id,
                           .number = give,
-                          .date_expire = request.date_expire,
+                          .position = position,
+                          .tab = tab,
+                          .occupied = true,
                           .plain_bundle = stacks};
     if (!Store(state) || !change_.Push({.type = InventoryOperationType::kAdd,
                                         .tab = tab,
@@ -312,7 +303,7 @@ std::optional<int16_t> FindFreeSlot(const Inventory& inventory,
 std::optional<InventoryError> CheckEquip(
     const character::CharacterData& character, const InventoryItem& slot,
     const EquipTarget& target, const int64_t now) {
-  const auto* equip = std::get_if<item::ItemSlotEquip>(&slot.item);
+  const auto* equip = item::GetEquip(slot.item);
   if (equip == nullptr) {
     return InventoryError::kCannotEquip;
   }
@@ -621,7 +612,7 @@ std::expected<InventoryChange, InventoryError> PlanPlace(
     return Fail(InventoryError::kUnknownItem);
   }
   const Inventory& inventory = character.inventory(*tab);
-  const auto* bundle = std::get_if<item::ItemSlotBundle>(&item);
+  const auto* bundle = item::GetBundle(item);
   for (int16_t position = 1;
        std::cmp_less_equal(position, inventory.slot_count()); ++position) {
     if (inventory.Find(position) != nullptr) {

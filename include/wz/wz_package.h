@@ -127,6 +127,10 @@ class WzPackage {
   }
   [[nodiscard]] std::string_view string(uint32_t offset) const;
 
+  // Drops clean file-backed node pages (and string pages when requested) from
+  // the working set while keeping the mapping readable on later page faults
+  void ReleaseColdPages(bool include_strings = false) const noexcept;
+
  private:
   WzPackage() = default;
 

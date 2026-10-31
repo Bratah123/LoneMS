@@ -51,6 +51,11 @@ class FieldManager {
  public:
   FieldManager(asio::io_context& game_context, uint8_t channel_id,
                std::shared_ptr<const script::ScriptSnapshot> scripts);
+  ~FieldManager();
+  FieldManager(const FieldManager&) = delete;
+  FieldManager& operator=(const FieldManager&) = delete;
+  FieldManager(FieldManager&&) = delete;
+  FieldManager& operator=(FieldManager&&) = delete;
 
   void Start();
   void Stop();
@@ -121,6 +126,12 @@ class FieldManager {
   // Shared fields and every instance's copies
   [[nodiscard]] size_t field_count() const;
 
+  void NoteDirtyBroadcast(Field& field);
+  void NotePendingWarp(Field& field);
+  void NoteActiveField(Field& field);
+  void NoteFieldEmptySince(FieldClock::time_point empty_since) noexcept;
+  void OnFieldDestroyed(Field& field) noexcept;
+
  private:
   static constexpr uint32_t kSubTicksPerFieldTick =
       static_cast<uint32_t>(kFieldTickInterval / kFieldBroadcastFlushInterval);
@@ -131,7 +142,8 @@ class FieldManager {
   };
 
   void ScheduleTick();
-  void UpdateInstances(FieldClock::time_point now);
+  void UpdateInstances(FieldClock::time_point now, DayTime day_time);
+  void MergePendingActiveFields();
   [[nodiscard]] InstanceId NextInstanceId();
 
   asio::steady_timer tick_timer_;
@@ -139,6 +151,15 @@ class FieldManager {
   std::unique_ptr<script::ScriptEngine> script_engine_;
   util::Rng rng_;
   FieldChannel channel_;
+  // Non-owning registries declared before fields_/instances_ so ~Field runs
+  // while these vectors are still alive
+  std::vector<Field*> dirty_broadcast_fields_;
+  std::vector<Field*> pending_warp_fields_;
+  std::vector<Field*> warp_drain_scratch_;
+  std::vector<Field*> active_fields_;
+  std::vector<Field*> pending_active_fields_;
+  FieldClock::time_point next_field_expire_ = FieldClock::time_point::max();
+  bool updating_active_ = false;
   // The shared fields, sorted by id. An instance owns its own copies
   std::vector<std::unique_ptr<Field>> fields_;
   // Sorted by id. Declared after fields_, so instances go first

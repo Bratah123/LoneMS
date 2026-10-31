@@ -219,13 +219,11 @@ LONEMS_PACKET_HANDLER(ChannelServer,
     refuse("the daily link was used");
     return;
   }
-  const auto completes = character.quest_complete();
-  const auto prev =
-      std::ranges::find(completes, kChangeLinkTargetQuest,
-                        &game::character::QuestComplete::quest_id);
+  const game::character::QuestComplete* prev =
+      character.GetQuestComplete(kChangeLinkTargetQuest);
   const std::optional<int64_t> prev_completed_at =
-      prev != completes.end() ? std::optional<int64_t>(prev->completed_at)
-                              : std::nullopt;
+      prev != nullptr ? std::optional<int64_t>(prev->completed_at)
+                      : std::nullopt;
   const uint32_t account_id = client.account_id();
   const uint8_t world_id = character.world_id();
   const db::LinkedSkill link{.owner_character_id = client.character_id(),

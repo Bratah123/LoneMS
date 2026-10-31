@@ -21,6 +21,7 @@
 #include <vector>
 
 #include "account/account.h"
+#include "db/character_repository.h"
 #include "game/character/character_data.h"
 #include "game/character/character_stat.h"
 #include "game/character/level.h"
@@ -239,9 +240,6 @@ User::User(std::shared_ptr<net::ClientSocket> socket, const uint64_t session,
       temporary_stats_(std::move(temporary_stats)),
       farm_potential_time_(util::NowUnixMillis()),
       damage_seeds_(MakeDamageSeeds()) {
-  damage_replay_.Seed(damage_seeds_);
-  mob_hit_replay_.Seed(damage_seeds_);
-  summoned_damage_replay_.Seed(damage_seeds_);
   const std::chrono::steady_clock::time_point now =
       std::chrono::steady_clock::now();
   last_snapshot_at_ = now;
@@ -252,6 +250,132 @@ User::User(std::shared_ptr<net::ClientSocket> socket, const uint64_t session,
   }
   RecalcStats();
   std::ignore = ClampHpMpToMax();
+}
+
+User::ColdState& User::EnsureCold() {
+  if (cold_ == nullptr) {
+    cold_ = std::make_unique<ColdState>();
+  }
+  return *cold_;
+}
+
+RemoteUserState& User::EnsureRemoteState() {
+  if (remote_state_ == nullptr) {
+    remote_state_ = std::make_unique<RemoteUserState>();
+  }
+  return *remote_state_;
+}
+
+game::skill::ClientCalcDamageValues& User::EnsureClientCalcDamageValues() {
+  if (client_calc_damage_values_ == nullptr) {
+    client_calc_damage_values_ =
+        std::make_unique<game::skill::ClientCalcDamageValues>();
+  }
+  return *client_calc_damage_values_;
+}
+
+game::combat::DamageReplay& User::EnsureDamageReplay() {
+  if (damage_replay_ == nullptr) {
+    damage_replay_ = std::make_unique<game::combat::DamageReplay>();
+    damage_replay_->Seed(damage_seeds_);
+  }
+  return *damage_replay_;
+}
+
+game::combat::MobHitReplay& User::EnsureMobHitReplay() {
+  if (mob_hit_replay_ == nullptr) {
+    mob_hit_replay_ = std::make_unique<game::combat::MobHitReplay>();
+    mob_hit_replay_->Seed(damage_seeds_);
+  }
+  return *mob_hit_replay_;
+}
+
+game::combat::SummonedDamageReplay& User::EnsureSummonedDamageReplay() {
+  if (summoned_damage_replay_ == nullptr) {
+    summoned_damage_replay_ =
+        std::make_unique<game::combat::SummonedDamageReplay>();
+    summoned_damage_replay_->Seed(damage_seeds_);
+  }
+  return *summoned_damage_replay_;
+}
+
+const game::skill::ClientCalcDamageValues&
+User::EmptyClientCalcDamageValues() {
+  static const game::skill::ClientCalcDamageValues kEmpty{};
+  return kEmpty;
+}
+
+const RemoteUserState& User::EmptyRemoteUserState() {
+  static const RemoteUserState kEmpty{};
+  return kEmpty;
+}
+
+const std::vector<std::pair<uint32_t, uint32_t>>& User::EmptyClientOptions() {
+  static const std::vector<std::pair<uint32_t, uint32_t>> kEmpty{};
+  return kEmpty;
+}
+
+const std::vector<std::pair<int32_t, std::string>>& User::EmptyTextEquipInfo() {
+  static const std::vector<std::pair<int32_t, std::string>> kEmpty{};
+  return kEmpty;
+}
+
+const std::optional<UnknownUserState31472>& User::EmptyUnknown31472() {
+  static const std::optional<UnknownUserState31472> kEmpty{};
+  return kEmpty;
+}
+
+const game::combat::DamageReplay& User::EmptyDamageReplay() {
+  static const game::combat::DamageReplay kEmpty{};
+  return kEmpty;
+}
+
+const game::combat::MobHitReplay& User::EmptyMobHitReplay() {
+  static const game::combat::MobHitReplay kEmpty{};
+  return kEmpty;
+}
+
+const game::combat::SummonedDamageReplay& User::EmptySummonedDamageReplay() {
+  static const game::combat::SummonedDamageReplay kEmpty{};
+  return kEmpty;
+}
+
+const world::guild::GuildMembership& User::EmptyGuildMembership() {
+  static const world::guild::GuildMembership kEmpty{};
+  return kEmpty;
+}
+
+const client::ClientEnvironment& User::EmptyClientEnvironment() {
+  static const client::ClientEnvironment kEmpty{};
+  return kEmpty;
+}
+
+const std::optional<game::familiar::Familiar>& User::EmptyFamiliar() {
+  static const std::optional<game::familiar::Familiar> kEmpty{};
+  return kEmpty;
+}
+
+const std::optional<OpenShopSession>& User::EmptyOpenShop() {
+  static const std::optional<OpenShopSession> kEmpty{};
+  return kEmpty;
+}
+
+void User::set_guild_membership(
+    const world::guild::GuildMembership& membership) {
+  if (membership.guild_id == 0) {
+    guild_membership_.reset();
+    return;
+  }
+  if (guild_membership_ == nullptr) {
+    guild_membership_ =
+        std::make_unique<world::guild::GuildMembership>(membership);
+  } else {
+    *guild_membership_ = membership;
+  }
+}
+
+void User::set_client_environment(client::ClientEnvironment environment) {
+  EnsureCold().client_environment = std::move(environment);
 }
 
 // CFuncKeyMappedMan::OnInit 0x8BB230 reads the 5 layouts for a Beast Tamer
@@ -284,17 +408,21 @@ void User::OnLeaveField() {
     SendTemporaryStatReset(temporary_stats_.ResetStat(
         game::stat::CharacterTemporaryStat::kMobZoneState));
   }
-  remote_state_.field_seat_id = kNoFieldSeat;
-  remote_state_.portable_chair_id = 0;
-  remote_state_.portable_chair_msg.clear();
-  remote_state_.chair_rand_effect = 0;
-  open_shop_.reset();
-  open_trunk_.reset();
-  loading_trunk_.reset();
-  ReleaseIdleTrunk();
+  if (remote_state_ != nullptr) {
+    remote_state_->field_seat_id = kNoFieldSeat;
+    remote_state_->portable_chair_id = 0;
+    remote_state_->portable_chair_msg.clear();
+    remote_state_->chair_rand_effect = 0;
+  }
+  if (cold_ != nullptr) {
+    cold_->open_shop.reset();
+    cold_->reserved_transfer.reset();
+    cold_->open_trunk.reset();
+    cold_->loading_trunk.reset();
+    ReleaseIdleTrunk();
+  }
   keydown_hold_.reset();
   repeat_skill_.reset();
-  reserved_transfer_.reset();
   ReleaseDirectionModes();
   state_ = UserState::kInTransit;
 }
@@ -380,9 +508,11 @@ bool User::ShowReservedEffect(const std::string_view scene,
   if (!found) {
     return false;
   }
-  reserved_transfer_.reset();
+  if (cold_ != nullptr) {
+    cold_->reserved_transfer.reset();
+  }
   if (found->transfer_field) {
-    reserved_transfer_ = ReservedTransfer{
+    EnsureCold().reserved_transfer = ReservedTransfer{
         .field_id = *found->transfer_field,
         .not_before = now +
                       std::chrono::milliseconds(found->transfer_start_ms) -
@@ -395,11 +525,12 @@ bool User::ShowReservedEffect(const std::string_view scene,
 
 bool User::TakeReservedTransfer(
     const int32_t field_id, const std::chrono::steady_clock::time_point now) {
-  if (!reserved_transfer_ || reserved_transfer_->field_id != field_id ||
-      now < reserved_transfer_->not_before) {
+  if (cold_ == nullptr || !cold_->reserved_transfer ||
+      cold_->reserved_transfer->field_id != field_id ||
+      now < cold_->reserved_transfer->not_before) {
     return false;
   }
-  reserved_transfer_.reset();
+  cold_->reserved_transfer.reset();
   return true;
 }
 
@@ -415,10 +546,25 @@ CharacterSnapshot User::SnapshotCharacterData(
     const std::chrono::steady_clock::time_point now) {
   assert(character_data_ != nullptr);
   last_snapshot_at_ = now;
+  const uint64_t key_mapped_mask = db::ComputeKeyMappedPopulatedMask(
+      key_mapped_,
+      game::job::IsBeastTamerJob(character_data_->character_stat().job));
+  if (key_mapped_mask != 0) {
+    character_data_->AddDbPopulatedMask(key_mapped_mask);
+  }
   const uint64_t save_seq = character_data_->TakeSaveSeq();
   auto copy =
       std::make_unique<game::character::CharacterData>(*character_data_);
-  StoreSkillCooltimesTo(copy->mutable_records().skill_cooltimes, now);
+  if (!skill_cooltimes_.empty() ||
+      (copy->has_records() && !copy->records().skill_cooltimes.empty())) {
+    StoreSkillCooltimesTo(copy->mutable_records().skill_cooltimes, now);
+    if (!copy->records().skill_cooltimes.empty()) {
+      constexpr uint64_t kCooltimeBit =
+          db::populated_bit::Bit(db::populated_bit::Index::kSkillCooltime);
+      character_data_->AddDbPopulatedMask(kCooltimeBit);
+      copy->AddDbPopulatedMask(kCooltimeBit);
+    }
+  }
   return CharacterSnapshot{.character = std::move(copy),
                            .key_mapped = key_mapped_,
                            .save_seq = save_seq,
@@ -426,15 +572,20 @@ CharacterSnapshot User::SnapshotCharacterData(
 }
 
 std::optional<world::trunk::TrunkSnapshot> User::SnapshotDirtyTrunk() {
-  if (!trunk_dirty_ || trunk_ == nullptr) {
+  if (cold_ == nullptr || !cold_->trunk_dirty || cold_->trunk == nullptr) {
     return std::nullopt;
   }
-  return trunk_->Snapshot();
+  return cold_->trunk->Snapshot();
 }
 
 std::unique_ptr<game::character::CharacterData> User::ReleaseCharacterData() {
   if (character_data_ != nullptr) {
     StoreSkillCooltimes(std::chrono::steady_clock::now());
+    character_data_->AddDbPopulatedMask(
+        character_data_->ComputeDbPopulatedMask() |
+        db::ComputeKeyMappedPopulatedMask(
+            key_mapped_,
+            game::job::IsBeastTamerJob(character_data_->character_stat().job)));
   }
   return std::move(character_data_);
 }
@@ -566,7 +717,7 @@ void User::GainEquipExp(const int64_t exp, util::Rng& rng) {
   std::array<int16_t, game::stat::kMaxStatBodyPart> positions{};
   size_t count = 0;
   equips.ForEachItem([&](const game::inventory::InventoryItem& slot) {
-    const auto* equip = std::get_if<game::item::ItemSlotEquip>(&slot.item);
+    const auto* equip = game::item::GetEquip(slot.item);
     if (slot.position < 0 && slot.position >= -game::stat::kMaxStatBodyPart &&
         equip != nullptr && game::item::IsGrowthItem(*equip) &&
         count < positions.size()) {
@@ -581,7 +732,11 @@ void User::GainEquipExp(const int64_t exp, util::Rng& rng) {
       continue;
     }
     game::inventory::InventoryItem updated = *found;
-    auto& equip = std::get<game::item::ItemSlotEquip>(updated.item);
+    auto* updated_equip = game::item::GetMutableEquip(updated.item);
+    if (updated_equip == nullptr) {
+      continue;
+    }
+    auto& equip = *updated_equip;
     // An item made before growth was built has level 0, which no level holds
     const bool repaired = equip.item.level == 0;
     if (repaired) {
@@ -704,7 +859,7 @@ bool User::IncExp(
 
 // A guild counts EXP as commitment, reported in batches
 void User::ReportExpGained(const int64_t exp) {
-  if (guild_membership_.guild_id == 0) {
+  if (guild_membership().guild_id == 0) {
     return;
   }
   pending_guild_commitment_ =
@@ -946,7 +1101,8 @@ void User::GrantJobMasterLevels(const int16_t job) {
         {.skill_id = skill.skill_id(),
          .level = current != nullptr ? current->level : 0,
          .master_level = skill.master_level(),
-         .date_expire = current != nullptr ? current->date_expire : 0});
+         .date_expire =
+             current != nullptr ? current->date_expire.value() : 0});
   }
   if (records.empty()) {
     return;
@@ -1105,8 +1261,9 @@ struct RecoveryAmount {
 double RecoveryRate(const game::field::Field& field,
                     const game::character::CharacterData& character,
                     const bool sitting) {
-  double rate = field.field_template().info()["recovery"].GetDouble(
-      kDefaultFieldRecovery);
+  double rate = field.field_template().has_recovery()
+                    ? field.field_template().recovery()
+                    : kDefaultFieldRecovery;
   if (rate > kDefaultFieldRecovery) {
     const game::item::ItemSlot* top = character.GetItem(
         game::inventory::InventoryType::kEquip,
@@ -1170,7 +1327,7 @@ void User::OnStatChangeRequest(
     return;
   }
   const RecoveryAmount max = MaxRecovery(
-      *field_, *character_data_, remote_state_.portable_chair_id, sitting);
+      *field_, *character_data_, remote_state().portable_chair_id, sitting);
   if (hp > max.hp || mp > max.mp ||
       (mp > 0 && game::character::IsNoManaJob(stat.job))) {
     util::LogWarn("[User] {} asked to recover {} HP {} MP, at most {} / {}",
@@ -1266,7 +1423,7 @@ bool User::TeachSkill(const int32_t skill_id, const int32_t level,
       .level = level,
       .master_level =
           master_level.value_or(current != nullptr ? current->master_level : 0),
-      .date_expire = current != nullptr ? current->date_expire : 0};
+      .date_expire = current != nullptr ? current->date_expire.value() : 0};
   character_data_->SetSkillRecord(record);
   MarkDirty();
   RecalcStats();
@@ -1309,14 +1466,17 @@ game::skill::RequestSkillLevel User::ResolveRequestSkillLevel(
   game::skill::RequestSkillLevel resolved =
       game::skill::ResolveRequestSkillLevel(*character_data_, skill_id, sent,
                                             util::NowUnixMillis());
-  if (!resolved.mismatch ||
-      (skill_id == last_skill_level_log_skill_ &&
-       now - last_skill_level_log_ <
-           game::constants::kSkillLevelMismatchLogInterval)) {
+  if (!resolved.mismatch) {
     return resolved;
   }
-  last_skill_level_log_skill_ = skill_id;
-  last_skill_level_log_ = now;
+  ColdState& cold = EnsureCold();
+  if (skill_id == cold.last_skill_level_log_skill &&
+      now - cold.last_skill_level_log <
+          game::constants::kSkillLevelMismatchLogInterval) {
+    return resolved;
+  }
+  cold.last_skill_level_log_skill = skill_id;
+  cold.last_skill_level_log = now;
   const game::character::SkillLevelBonus& bonus =
       character_data_->skill_level_bonus();
   const std::string_view source =
@@ -1685,10 +1845,11 @@ bool User::SetClientCalcDamageValues(const int32_t skill_id,
   for (size_t slot = 0; slot < latest.size(); ++slot) {
     latest[slot] = skill_values_.Get(skill_id, slot);
   }
+  const bool all_zero =
+      std::ranges::all_of(set, [](const int64_t value) { return value == 0; });
   const bool changed = set != latest;
   if (changed) {
-    if (std::ranges::all_of(set,
-                            [](const int64_t value) { return value == 0; })) {
+    if (all_zero) {
       ClearSkillValues(skill_id);
     } else {
       for (size_t slot = 0; slot < set.size(); ++slot) {
@@ -1699,19 +1860,25 @@ bool User::SetClientCalcDamageValues(const int32_t skill_id,
     }
   }
   if (in_set_field_stat_events_) {
-    client_calc_damage_values_.ApplyAtSetField(skill_id, set, changed);
+    if (changed || !all_zero || client_calc_damage_values_ != nullptr) {
+      EnsureClientCalcDamageValues().ApplyAtSetField(skill_id, set, changed);
+    }
   } else if (changed) {
-    client_calc_damage_values_.Push(skill_id, set);
+    EnsureClientCalcDamageValues().Push(skill_id, set);
   }
   return true;
 }
 
 void User::OnCalcDamageStatSetRequest() {
-  client_calc_damage_values_.Acknowledge();
+  if (client_calc_damage_values_ != nullptr) {
+    client_calc_damage_values_->Acknowledge();
+  }
 }
 
 void User::RunSetFieldStatEvents() {
-  client_calc_damage_values_.ClearPending();
+  if (client_calc_damage_values_ != nullptr) {
+    client_calc_damage_values_->ClearPending();
+  }
   in_set_field_stat_events_ = true;
   game::skill::SkillEventData data;
   data.stat_changed.set_field = true;
@@ -1845,7 +2012,7 @@ void User::SendTemporaryStatReset(
 void User::ExpectCalcDamageStatSet(
     const game::stat::CharacterTemporaryStatFlag& flag) {
   if (character_data_sent_ && game::stat::IsCalcDamageStat(flag)) {
-    client_calc_damage_values_.ExpectAcknowledgement();
+    EnsureClientCalcDamageValues().ExpectAcknowledgement();
   }
 }
 
@@ -2060,6 +2227,9 @@ void User::HealRegen(const game::stat::TemporaryStatEntry& regen,
 }
 
 void User::LoadSkillCooltimes(const std::chrono::steady_clock::time_point now) {
+  if (!character_data_->has_records()) {
+    return;
+  }
   for (const game::character::SkillCooltime& stored :
        character_data_->records().skill_cooltimes) {
     if (stored.remain > 0) {
@@ -2074,12 +2244,17 @@ void User::LoadSkillCooltimes(const std::chrono::steady_clock::time_point now) {
 
 void User::StoreSkillCooltimes(
     const std::chrono::steady_clock::time_point now) {
+  if (skill_cooltimes_.empty() &&
+      (!character_data_->has_records() ||
+       character_data_->records().skill_cooltimes.empty())) {
+    return;
+  }
   StoreSkillCooltimesTo(character_data_->mutable_records().skill_cooltimes,
                         now);
 }
 
 void User::StoreSkillCooltimesTo(
-    std::vector<game::character::SkillCooltime>& stored,
+    game::character::CompactVec<game::character::SkillCooltime>& stored,
     const std::chrono::steady_clock::time_point now) const {
   stored.clear();
   for (const SkillCooltime& cooltime : skill_cooltimes_) {
@@ -2107,11 +2282,14 @@ void User::RecalcStats(const game::stat::StatLayer from) {
     game::skill::BuildSkillLevelBonus(character, real_equip_skill_bonus_,
                                       equipped_set_items_, temporary_stats_,
                                       skill_level_bonus_scratch_);
-    std::swap(character_data_->mutable_skill_level_bonus(),
-              skill_level_bonus_scratch_);
+    if (!skill_level_bonus_scratch_.IsDefault() ||
+        character_data_->has_skill_level_bonus()) {
+      std::swap(character_data_->mutable_skill_level_bonus(),
+                skill_level_bonus_scratch_);
+    }
     passive_skill_data_.Update(
         character, temporary_stats_,
-        {.guild_skills = guild_membership_.skill_view(),
+        {.guild_skills = guild_membership().skill_view(),
          .farm_potential_time = farm_potential_time_,
          .skill_values = &skill_values_,
          .ps_enchant_skill = real_equip_ps_enchant_skill_,
@@ -2389,7 +2567,8 @@ bool HasCustomizeEffectItemAt(const CharacterData& character,
 ActiveLookChange User::SetActiveNickItem(
     const int32_t item_id, const int32_t position,
     const std::chrono::steady_clock::time_point now) {
-  if (Throttled(last_nick_item_change_, now)) {
+  ColdState& cold = EnsureCold();
+  if (Throttled(cold.last_nick_item_change, now)) {
     return ActiveLookChange::kThrottled;
   }
   if (item_id != 0 && (!game::item::IsNickItem(item_id) ||
@@ -2397,7 +2576,7 @@ ActiveLookChange User::SetActiveNickItem(
     return ActiveLookChange::kRejected;
   }
   if (item_id != 0) {
-    last_nick_item_change_ = now;
+    cold.last_nick_item_change = now;
   }
   if (game::item::GetActiveNickItem(*character_data_) == item_id) {
     return ActiveLookChange::kUnchanged;
@@ -2416,23 +2595,25 @@ ActiveLookChange User::SetActiveDamageSkin(
     return ActiveLookChange::kRejected;
   }
   const int32_t shown = active_damage_skin();
+  ColdState& cold = EnsureCold();
   if (shown == skin) {
-    active_damage_skin_ = skin;
+    cold.active_damage_skin = skin;
     return ActiveLookChange::kUnchanged;
   }
-  if (Throttled(last_damage_skin_change_, now)) {
+  if (Throttled(cold.last_damage_skin_change, now)) {
     return ActiveLookChange::kThrottled;
   }
-  last_damage_skin_change_ = now;
-  active_damage_skin_ = skin;
+  cold.last_damage_skin_change = now;
+  cold.active_damage_skin = skin;
   return ActiveLookChange::kChanged;
 }
 
 bool User::TryEmotionChange(const std::chrono::steady_clock::time_point now) {
-  if (now - last_emotion_change_ < kEmotionChangeInterval) {
+  ColdState& cold = EnsureCold();
+  if (now - cold.last_emotion_change < kEmotionChangeInterval) {
     return false;
   }
-  last_emotion_change_ = now;
+  cold.last_emotion_change = now;
   return true;
 }
 
@@ -2469,10 +2650,11 @@ bool TakeRequestBudget(const RequestBudget& rule, int64_t& budget,
 }  // namespace
 
 bool User::TryFriendRequest(const std::chrono::steady_clock::time_point now) {
+  ColdState& cold = EnsureCold();
   return TakeRequestBudget(
       {.burst = game::constants::kFriendRequestBurst,
        .refill_per_second = game::constants::kFriendRequestRefillPerSecond},
-      friend_request_budget_, friend_request_refilled_, now);
+      cold.friend_request_budget, cold.friend_request_refilled, now);
 }
 
 bool User::IncFriendMax() {
@@ -2538,16 +2720,6 @@ const game::item::ItemSlot* FindChair(const CharacterData& character,
   return character.GetItem(*type, static_cast<int16_t>(request.position));
 }
 
-// The client stops at the first missing randEffect child and sends its index
-int32_t CountRandEffects(const wz::ItemTemplate& chair) {
-  const wz::WzProperty effects = chair.info()["randEffect"];
-  int32_t count = 0;
-  while (effects && effects[std::to_string(count)]) {
-    ++count;
-  }
-  return count;
-}
-
 std::string_view PortableChairRefusal(const CharacterData& character,
                                       const game::field::Field& field,
                                       const PortableChairSitRequest& request) {
@@ -2582,7 +2754,7 @@ std::string_view PortableChairRefusal(const CharacterData& character,
     return "bad message";
   }
   if (request.rand_effect < 0 ||
-      request.rand_effect > CountRandEffects(*chair)) {
+      request.rand_effect > chair->rand_effect_count()) {
     return "bad random effect";
   }
   return {};
@@ -2596,9 +2768,10 @@ void User::OnPortableChairSitRequest(
   if (field_ == nullptr) {
     return;
   }
-  if (now - last_portable_chair_request_ < kPortableChairRequestInterval) {
-    if (remote_state_.field_seat_id != kNoFieldSeat ||
-        remote_state_.portable_chair_id != 0) {
+  ColdState& cold = EnsureCold();
+  if (now - cold.last_portable_chair_request < kPortableChairRequestInterval) {
+    if (remote_state().field_seat_id != kNoFieldSeat ||
+        remote_state().portable_chair_id != 0) {
       StandUp();
     } else {
       socket_->SendPacket(
@@ -2606,7 +2779,7 @@ void User::OnPortableChairSitRequest(
     }
     return;
   }
-  last_portable_chair_request_ = now;
+  cold.last_portable_chair_request = now;
   const std::string_view refusal =
       PortableChairRefusal(*character_data_, *field_, request);
   if (!refusal.empty()) {
@@ -2615,10 +2788,11 @@ void User::OnPortableChairSitRequest(
     StandUp();
     return;
   }
-  remote_state_.field_seat_id = kNoFieldSeat;
-  remote_state_.portable_chair_id = request.item_id;
-  remote_state_.portable_chair_msg = request.message;
-  remote_state_.chair_rand_effect = request.rand_effect;
+  RemoteUserState& remote = EnsureRemoteState();
+  remote.field_seat_id = kNoFieldSeat;
+  remote.portable_chair_id = request.item_id;
+  remote.portable_chair_msg = request.message;
+  remote.chair_rand_effect = request.rand_effect;
   socket_->SendPacket(net::packets::wvs_context::StatChanged(
       *character_data_, 0, ExclRequestAnswer()));
   field_->user_pool().BroadcastCoalesced(
@@ -2644,24 +2818,27 @@ void User::OnSitRequest(const int16_t field_seat_id) {
     StandUp();
     return;
   }
-  if (remote_state_.portable_chair_id != 0) {
-    remote_state_.portable_chair_id = 0;
-    remote_state_.portable_chair_msg.clear();
-    remote_state_.chair_rand_effect = 0;
+  RemoteUserState& remote = EnsureRemoteState();
+  if (remote.portable_chair_id != 0) {
+    remote.portable_chair_id = 0;
+    remote.portable_chair_msg.clear();
+    remote.chair_rand_effect = 0;
     field_->user_pool().BroadcastCoalesced(
         net::packets::user_pool::UserSetActivePortableChair(*this), this);
   }
-  remote_state_.field_seat_id = field_seat_id;
+  remote.field_seat_id = field_seat_id;
   field_->user_pool().Broadcast(
       net::packets::user_pool::UserSitResult(character_id_, field_seat_id));
 }
 
 void User::StandUp() {
-  const bool had_chair = remote_state_.portable_chair_id != 0;
-  remote_state_.field_seat_id = kNoFieldSeat;
-  remote_state_.portable_chair_id = 0;
-  remote_state_.portable_chair_msg.clear();
-  remote_state_.chair_rand_effect = 0;
+  const bool had_chair = remote_state().portable_chair_id != 0;
+  if (remote_state_ != nullptr) {
+    remote_state_->field_seat_id = kNoFieldSeat;
+    remote_state_->portable_chair_id = 0;
+    remote_state_->portable_chair_msg.clear();
+    remote_state_->chair_rand_effect = 0;
+  }
   field_->user_pool().Broadcast(
       net::packets::user_pool::UserSitResult(character_id_, kNoFieldSeat));
   if (had_chair) {
@@ -2672,21 +2849,27 @@ void User::StandUp() {
 
 bool User::TryTransferChannelRequest(
     const std::chrono::steady_clock::time_point now) {
-  if (now - last_transfer_channel_request_ < kTransferChannelRequestInterval) {
+  ColdState& cold = EnsureCold();
+  if (now - cold.last_transfer_channel_request <
+      kTransferChannelRequestInterval) {
     return false;
   }
-  last_transfer_channel_request_ = now;
+  cold.last_transfer_channel_request = now;
   return true;
 }
 
 int32_t User::active_damage_skin() const {
-  return active_damage_skin_.value_or(GetDamageSkin(*character_data_));
+  if (cold_ != nullptr && cold_->active_damage_skin) {
+    return *cold_->active_damage_skin;
+  }
+  return GetDamageSkin(*character_data_);
 }
 
 ActiveLookChange User::SetCustomizeEffect(
     const int32_t item_id, const int32_t position,
     const std::chrono::steady_clock::time_point now) {
-  if (Throttled(last_customize_effect_change_, now)) {
+  ColdState& cold = EnsureCold();
+  if (Throttled(cold.last_customize_effect_change, now)) {
     return ActiveLookChange::kThrottled;
   }
   if (item_id != 0 &&
@@ -2695,7 +2878,7 @@ ActiveLookChange User::SetCustomizeEffect(
     return ActiveLookChange::kRejected;
   }
   if (item_id != 0) {
-    last_customize_effect_change_ = now;
+    cold.last_customize_effect_change = now;
   }
   if (GetCustomizeEffect(*character_data_).item_id == item_id) {
     return ActiveLookChange::kUnchanged;
@@ -2802,7 +2985,7 @@ std::optional<int64_t> User::PlaceCashItem(
     return std::nullopt;
   }
   const int64_t sn = item_sn_allocator_->Take();
-  if (auto* equip = std::get_if<game::item::ItemSlotEquip>(&item)) {
+  if (auto* equip = game::item::GetMutableEquip(item)) {
     equip->sn = sn;
   } else if (auto* bundle = std::get_if<game::item::ItemSlotBundle>(&item)) {
     bundle->sn = sn;
@@ -2915,9 +3098,7 @@ void User::ApplyInventoryChange(
           continue;
         }
         const int64_t sn = item_sn_allocator_->Take();
-        const auto* placed_equip =
-            placed == nullptr ? nullptr
-                              : std::get_if<game::item::ItemSlotEquip>(placed);
+        const auto* placed_equip = game::item::GetEquip(placed);
         if (placed_equip != nullptr &&
             placed_equip->base.item_id == operation.item_id) {
           game::item::ItemSlotEquip equip = *placed_equip;
@@ -3084,11 +3265,12 @@ bool User::PickUpMonsterCard(const int32_t item_id) {
 
 void User::SelectMonsterBookSet(
     const int32_t set_id, const std::chrono::steady_clock::time_point now) {
-  if (now - last_monster_book_request_ <
+  ColdState& cold = EnsureCold();
+  if (now - cold.last_monster_book_request <
       game::constants::kMonsterBookRequestInterval) {
     return;
   }
-  last_monster_book_request_ = now;
+  cold.last_monster_book_request = now;
   game::character::CharacterDataEx& ex = character_data_->mutable_ex();
   if (set_id == ex.monster_book_selected_set_id ||
       !game::monster_book::CanSelectCompletedSet(*character_data_, set_id)) {
@@ -3125,17 +3307,17 @@ void User::OnMapTransferRequest(
   using net::packets::wvs_context::MapTransferResult;
   using net::packets::wvs_context::MapTransferResultType;
   namespace constants = game::constants;
-  if (now - last_map_transfer_request_ <
+  ColdState& cold = EnsureCold();
+  if (now - cold.last_map_transfer_request <
       constants::kMapTransferRequestInterval) {
     return;
   }
-  last_map_transfer_request_ = now;
+  cold.last_map_transfer_request = now;
   const std::optional<uint8_t> list = constants::MapTransferList(client_type);
   if (!list || field_ == nullptr) {
     return;
   }
-  std::vector<game::character::MapTransfer>& maps =
-      character_data_->mutable_records().map_transfers;
+  auto& maps = character_data_->mutable_records().map_transfers;
   const auto in_list = [&](const game::character::MapTransfer& map) {
     return map.list == *list;
   };
@@ -3186,11 +3368,12 @@ std::optional<int32_t> User::OnHyperTeleportRockUse(
   using net::packets::wvs_context::MapTransferResult;
   using net::packets::wvs_context::MapTransferResultType;
   namespace constants = game::constants;
-  if (now - last_map_transfer_request_ <
+  ColdState& cold = EnsureCold();
+  if (now - cold.last_map_transfer_request <
       constants::kMapTransferRequestInterval) {
     return std::nullopt;
   }
-  last_map_transfer_request_ = now;
+  cold.last_map_transfer_request = now;
   const auto refuse = [this](const MapTransferResultType type) {
     socket_->SendPacket(MapTransferResult(type));
     return std::nullopt;
@@ -3241,11 +3424,12 @@ std::optional<int32_t> User::OnHyperTeleportRockUse(
 }
 
 void User::SyncMonsterBook(const std::chrono::steady_clock::time_point now) {
-  if (now - last_monster_book_request_ <
+  ColdState& cold = EnsureCold();
+  if (now - cold.last_monster_book_request <
       game::constants::kMonsterBookRequestInterval) {
     return;
   }
-  last_monster_book_request_ = now;
+  cold.last_monster_book_request = now;
   using game::inventory::InventoryError;
   const int32_t score =
       game::monster_book::CalculateCompletedSetScore(*character_data_);
@@ -3283,11 +3467,12 @@ void User::SyncMonsterBook(const std::chrono::steady_clock::time_point now) {
 
 bool User::TakeMonsterBookMobInfoRequest(
     const std::chrono::steady_clock::time_point now) {
-  if (now - last_monster_book_mob_info_ <
+  ColdState& cold = EnsureCold();
+  if (now - cold.last_monster_book_mob_info <
       game::constants::kMonsterBookMobInfoInterval) {
     return false;
   }
-  last_monster_book_mob_info_ = now;
+  cold.last_monster_book_mob_info = now;
   return true;
 }
 
@@ -3322,8 +3507,7 @@ void User::RefreshCodexEquip(const bool send) {
   const game::inventory::InventoryItem* slot =
       equips.Find(game::constants::kCodexPosition);
   const auto* current =
-      slot != nullptr ? std::get_if<game::item::ItemSlotEquip>(&slot->item)
-                      : nullptr;
+      slot != nullptr ? game::item::GetEquip(slot->item) : nullptr;
   // LP 137 cannot fill an empty slot, so a late equip waits for the next enter
   if (current == nullptr && send) {
     return;
@@ -3375,10 +3559,11 @@ constexpr auto kScriptItemUseInterval = std::chrono::milliseconds(500);
 std::optional<std::string_view> User::CheckScriptItemUse(
     const int16_t position, const int32_t item_id,
     const std::chrono::steady_clock::time_point now) {
-  if (now - last_script_item_use_ < kScriptItemUseInterval) {
+  ColdState& cold = EnsureCold();
+  if (now - cold.last_script_item_use < kScriptItemUseInterval) {
     return "too fast";
   }
-  last_script_item_use_ = now;
+  cold.last_script_item_use = now;
   if (character_data_->character_stat().hp <= 0) {
     return "dead";
   }
@@ -3628,10 +3813,11 @@ void User::OnGivePopularityRequest(
   using net::packets::wvs_context::GivePopularityFailed;
   using net::packets::wvs_context::GivePopularityFailType;
   namespace constants = game::constants;
-  if (now - last_give_popularity_ < kGivePopularityInterval) {
+  ColdState& cold = EnsureCold();
+  if (now - cold.last_give_popularity < kGivePopularityInterval) {
     return;
   }
-  last_give_popularity_ = now;
+  cold.last_give_popularity = now;
   if (target == nullptr || target == this) {
     socket_->SendPacket(GivePopularityFailed(GivePopularityFailType::kNoUser));
     return;
@@ -3642,9 +3828,8 @@ void User::OnGivePopularityRequest(
     return;
   }
   const int64_t millis = util::NowUnixMillis();
-  std::vector<game::character::FameRecord>& records =
-      character_data_->mutable_records().fame_records;
-  std::erase_if(records, [&](const game::character::FameRecord& record) {
+  auto& records = character_data_->mutable_records().fame_records;
+  records.EraseIf([&](const game::character::FameRecord& record) {
     return millis - record.given_at >= constants::kGivePopularityMonthMillis;
   });
   if (std::ranges::any_of(records, [&](const auto& record) {
@@ -3899,11 +4084,9 @@ void User::ApplyQuestAct(const wz::QuestTemplate& quest,
         quest_id, character_data_->GetQuest(quest_id)));
   } else {
     character_data_->SetQuestComplete(quest_id, now);
-    const auto completes = character_data_->quest_complete();
-    const auto done = std::ranges::find(
-        completes, quest_id, &game::character::QuestComplete::quest_id);
+    const auto* const done = character_data_->GetQuestComplete(quest_id);
     socket_->SendPacket(net::packets::quest::QuestRecordMessageComplete(
-        quest_id, done->completed_at));
+        quest_id, done != nullptr ? done->completed_at.value() : now));
   }
   if (plan.has_info && plan.info_quest != quest_id) {
     character_data_->SetQuest(plan.info_quest, plan.info);
@@ -4119,8 +4302,10 @@ game::combat::AttackReplayInput User::MakeAttackReplayInput(
   const game::combat::ReplaySession session{
       .character_id = character_id_,
       .party_id = static_cast<int32_t>(party_members_.party_id),
-      .skill_values = &client_calc_damage_values_.applied(),
-      .next_attack_critical = damage_replay_.next_attack_critical(),
+      .skill_values = &client_calc_damage_values().applied(),
+      .next_attack_critical = damage_replay_ != nullptr
+                                  ? damage_replay_->next_attack_critical()
+                                  : false,
       .field_type =
           field_ == nullptr ? 0 : field_->field_template().field_type(),
       .star_force_class = GetStarForceClass(),
@@ -4136,26 +4321,28 @@ game::combat::AttackReplayInput User::MakeAttackReplayInput(
 
 void User::AddCalcDamageValuesVariants(
     game::combat::AttackReplayInput& input) const {
-  if (input.support != game::combat::CalcDamageSupport::kExact) {
+  if (client_calc_damage_values_ == nullptr ||
+      input.support != game::combat::CalcDamageSupport::kExact) {
     return;
   }
+  const game::skill::ClientCalcDamageValues& calc_values =
+      *client_calc_damage_values_;
   game::skill::SkillValues values;
-  for (size_t depth = 1; depth <= client_calc_damage_values_.pending_count();
-       ++depth) {
-    if (!client_calc_damage_values_.HoldsValuesAt(depth - 1)) {
+  for (size_t depth = 1; depth <= calc_values.pending_count(); ++depth) {
+    if (!calc_values.HoldsValuesAt(depth - 1)) {
       continue;
     }
-    client_calc_damage_values_.AppliedAt(depth, values);
+    calc_values.AppliedAt(depth, values);
     std::ignore = game::combat::AddReplayVariant(
         input, game::combat::MakeCalcDamageValuesVariant(
                    input, *character_data_, secondary_stat_, temporary_stats_,
                    values, game::combat::ReplayVariantKind::kAppliedValues,
                    static_cast<int32_t>(depth)));
   }
-  if (!client_calc_damage_values_.HasUnprovenStep()) {
+  if (!calc_values.HasUnprovenStep()) {
     return;
   }
-  client_calc_damage_values_.BeforeUnprovenSteps(values);
+  calc_values.BeforeUnprovenSteps(values);
   game::combat::ReplayVariant step_back =
       game::combat::MakeCalcDamageValuesVariant(
           input, *character_data_, secondary_stat_, temporary_stats_, values,
@@ -4256,15 +4443,15 @@ game::field::ObjectId User::ResolveCloneAttacker(
 void User::ApplyCalcDamageValuesOutcome(
     const game::combat::AttackReplayInput& input,
     const game::combat::AttackResult& result) {
-  if (!result.replay_matched) {
+  if (!result.replay_matched || client_calc_damage_values_ == nullptr) {
     return;
   }
   if (result.variant_kind == game::combat::ReplayVariantKind::kAppliedValues) {
-    client_calc_damage_values_.Prove(static_cast<size_t>(result.variant_tag));
+    client_calc_damage_values_->Prove(static_cast<size_t>(result.variant_tag));
     return;
   }
   if (result.variant_kind == game::combat::ReplayVariantKind::kStepBack) {
-    client_calc_damage_values_.StepBack();
+    client_calc_damage_values_->StepBack();
     return;
   }
   if (result.variant != 0) {
@@ -4275,7 +4462,7 @@ void User::ApplyCalcDamageValuesOutcome(
   for (size_t index = 0; index < variants.size(); ++index) {
     if (variants[index].kind == game::combat::ReplayVariantKind::kStepBack &&
         (result.variant_ruled_out >> index & 1U) != 0) {
-      client_calc_damage_values_.ProveSteps();
+      client_calc_damage_values_->ProveSteps();
       return;
     }
   }
@@ -4317,7 +4504,7 @@ game::combat::SummonedReplayInput User::MakeSummonedReplayInput(
   const game::combat::ReplaySession session{
       .character_id = character_id_,
       .party_id = static_cast<int32_t>(party_members_.party_id),
-      .skill_values = &client_calc_damage_values_.applied(),
+      .skill_values = &client_calc_damage_values().applied(),
       .field_type =
           field_ == nullptr ? 0 : field_->field_template().field_type(),
       .star_force_class = GetStarForceClass(),
@@ -4333,7 +4520,7 @@ game::combat::MobHitInput User::MakeMobHitInput(
   return game::combat::MakeMobHitInput(
       character_id_, *character_data_, basic_stat_, secondary_stat_,
       passive_skill_data_, temporary_stats_, skills,
-      &client_calc_damage_values_.applied(), GetStarForceClass(), hit);
+      &client_calc_damage_values().applied(), GetStarForceClass(), hit);
 }
 
 int32_t User::GetTotalChuc() const {
@@ -4407,7 +4594,7 @@ game::combat::HitReplay User::ReplayMobHit(
       input.set_damaged_mob.blind = blind->value;
     }
   }
-  game::combat::HitReplay replay = mob_hit_replay_.Resolve(input, now);
+  game::combat::HitReplay replay = EnsureMobHitReplay().Resolve(input, now);
   if (replay.verdict == game::combat::HitReplayVerdict::kMismatched) {
     NotifyDamageMismatch(std::format("hit by mob {}", hit.template_id),
                          hit.damage, replay.missed ? 0 : replay.expected, 0,
@@ -4859,18 +5046,21 @@ int64_t CappedRelayRefillMs(
 
 const game::character::FamiliarRecord* User::FindFamiliarRecord(
     const uint32_t familiar_id) const {
-  const std::vector<game::character::FamiliarRecord>& records =
-      character_data_->records().familiars;
-  const auto found = std::ranges::find(
+  if (!character_data_->has_records()) {
+    return nullptr;
+  }
+  const auto& records = character_data_->records().familiars;
+  const auto* const found = std::ranges::find(
       records, familiar_id, &game::character::FamiliarRecord::familiar_id);
-  return found != records.end() ? &*found : nullptr;
+  return found != records.end() ? found : nullptr;
 }
 
 game::familiar::Familiar* User::FindActiveFamiliar(const uint8_t slot,
                                                    const uint32_t familiar_id,
                                                    const uint8_t field_key) {
-  if (!familiar_ || slot != game::familiar::kFamiliarSlot ||
-      familiar_->familiar_id != familiar_id || field_key != field_key_ ||
+  if (cold_ == nullptr || !cold_->familiar ||
+      slot != game::familiar::kFamiliarSlot ||
+      cold_->familiar->familiar_id != familiar_id || field_key != field_key_ ||
       dead()) {
     return nullptr;
   }
@@ -4879,7 +5069,7 @@ game::familiar::Familiar* User::FindActiveFamiliar(const uint8_t slot,
   return record != nullptr &&
                  record->fatigue <
                      game::familiar::GetFamiliarTotalVitality(*record)
-             ? &*familiar_
+             ? &*cold_->familiar
              : nullptr;
 }
 
@@ -4925,12 +5115,13 @@ void User::OnFamiliarRegisterRequest(
                    character_id_, item_id, position, why);
     ApplyInventoryChange({}, true);
   };
-  if (now - last_familiar_register_ <
+  ColdState& cold = EnsureCold();
+  if (now - cold.last_familiar_register <
       game::familiar::kFamiliarRegisterInterval) {
     refuse("too fast");
     return;
   }
-  last_familiar_register_ = now;
+  cold.last_familiar_register = now;
   const wz::FamiliarInfo& familiars = wz::FamiliarInfo::Get();
   const wz::FamiliarTemplate* familiar_template =
       familiars.GetFamiliarByCard(item_id);
@@ -4941,9 +5132,8 @@ void User::OnFamiliarRegisterRequest(
   const auto familiar_id =
       static_cast<uint32_t>(familiar_template->familiar_id);
   const int64_t now_millis = util::NowUnixMillis();
-  std::vector<game::character::FamiliarRecord>& records =
-      character_data_->mutable_records().familiars;
-  const auto found = std::ranges::find(
+  auto& records = character_data_->mutable_records().familiars;
+  auto* const found = std::ranges::find(
       records, familiar_id, &game::character::FamiliarRecord::familiar_id);
   const bool known = found != records.end();
   const bool expired =
@@ -4988,7 +5178,8 @@ void User::OnFamiliarSummonRequest(
     return;
   }
   if (request.mode != game::familiar::kFamiliarSummonMode) {
-    if (familiar_ && familiar_->familiar_id == request.familiar_id) {
+    if (cold_ != nullptr && cold_->familiar &&
+        cold_->familiar->familiar_id == request.familiar_id) {
       DismissFamiliar(false);
     }
     return;
@@ -4997,7 +5188,9 @@ void User::OnFamiliarSummonRequest(
     util::LogDebug("[Familiar] {} summon of {} refused: {}", character_id_,
                    request.familiar_id, why);
   };
-  if (now - last_familiar_summon_ < game::familiar::kFamiliarSummonInterval) {
+  ColdState& cold = EnsureCold();
+  if (now - cold.last_familiar_summon <
+      game::familiar::kFamiliarSummonInterval) {
     refuse("too fast");
     return;
   }
@@ -5035,38 +5228,40 @@ void User::OnFamiliarSummonRequest(
     refuse("tired");
     return;
   }
-  if (familiar_) {
+  if (cold.familiar) {
     DismissFamiliar(false);
   }
-  last_familiar_summon_ = now;
-  familiar_ = MakeFamiliar(request.familiar_id, position_, now);
+  cold.last_familiar_summon = now;
+  cold.familiar = MakeFamiliar(request.familiar_id, position_, now);
   field_->user_pool().Broadcast(net::packets::familiar::FamiliarEnterField(
-      character_id_, *familiar_, *record));
+      character_id_, *cold.familiar, *record));
 }
 
 void User::OnFamiliarRenameRequest(
     const uint32_t familiar_id, const std::string_view name,
     const std::chrono::steady_clock::time_point now) {
-  const std::vector<game::character::FamiliarRecord>& records =
-      character_data_->records().familiars;
-  const auto found = std::ranges::find(
+  ColdState& cold = EnsureCold();
+  const auto& records = character_data_->records().familiars;
+  const auto* const found = std::ranges::find(
       records, familiar_id, &game::character::FamiliarRecord::familiar_id);
-  if (now - last_familiar_rename_ < game::constants::kFamiliarRenameInterval ||
+  if (now - cold.last_familiar_rename <
+          game::constants::kFamiliarRenameInterval ||
       found == records.end() || found->unknown_flag_21 != 0 ||
       found->name.view() == name ||
       !game::familiar::IsValidFamiliarName(name)) {
     socket_->SendPacket(net::packets::familiar::FamiliarInvalidName());
     return;
   }
-  last_familiar_rename_ = now;
+  cold.last_familiar_rename = now;
+  const auto index = static_cast<size_t>(found - records.begin());
   game::character::FamiliarRecord& record =
-      character_data_->mutable_records()
-          .familiars[static_cast<size_t>(found - records.begin())];
+      character_data_->mutable_records().familiars[index];
   record.name.assign(name);
   MarkDirty();
   socket_->SendPacket(
       net::packets::familiar::FamiliarRegisterResult(record, true));
-  if (familiar_ && familiar_->familiar_id == familiar_id && field_ != nullptr) {
+  if (cold.familiar && cold.familiar->familiar_id == familiar_id &&
+      field_ != nullptr) {
     field_->user_pool().Broadcast(net::packets::familiar::FamiliarRename(
         character_id_, familiar_id, record.name.view()));
   }
@@ -5075,13 +5270,13 @@ void User::OnFamiliarRenameRequest(
 void User::OnFamiliarSkillRequest(
     const game::familiar::FamiliarSkillRequest& request,
     const std::chrono::steady_clock::time_point now) {
-  if (field_ == nullptr || !familiar_ ||
+  if (field_ == nullptr || cold_ == nullptr || !cold_->familiar ||
       request.slot != game::familiar::kFamiliarSlot ||
-      request.familiar_id != familiar_->familiar_id ||
+      request.familiar_id != cold_->familiar->familiar_id ||
       request.field_key != field_key_ || dead()) {
     return;
   }
-  game::familiar::Familiar& summoned = *familiar_;
+  game::familiar::Familiar& summoned = *cold_->familiar;
   const int32_t passive_item = SummonedPassiveItem(summoned);
   const wz::FamiliarPassive* passive =
       wz::FamiliarInfo::Get().GetPassive(passive_item);
@@ -5167,12 +5362,12 @@ void User::OnFamiliarSkillRequest(
 }
 
 void User::DismissFamiliar(const bool escaped) {
-  if (!familiar_) {
+  if (cold_ == nullptr || !cold_->familiar) {
     return;
   }
-  ResetTemporaryStat(-SummonedPassiveItem(*familiar_));
-  familiar_.reset();
-  familiar_fatigue_pending_ = false;
+  ResetTemporaryStat(-SummonedPassiveItem(*cold_->familiar));
+  cold_->familiar.reset();
+  cold_->familiar_fatigue_pending = false;
   if (field_ != nullptr) {
     field_->user_pool().Broadcast(
         net::packets::familiar::FamiliarLeaveField(character_id_));
@@ -5191,19 +5386,20 @@ void User::DismissFamiliar(const bool escaped) {
 }
 
 void User::IncFamiliarFatigue(const uint32_t delta) {
-  if (!familiar_ || delta == 0) {
+  if (cold_ == nullptr || !cold_->familiar || delta == 0 ||
+      !character_data_->has_records()) {
     return;
   }
   for (game::character::FamiliarRecord& record :
        character_data_->mutable_records().familiars) {
-    if (record.familiar_id != familiar_->familiar_id) {
+    if (record.familiar_id != cold_->familiar->familiar_id) {
       continue;
     }
     const uint32_t total = game::familiar::GetFamiliarTotalVitality(record);
     record.fatigue = std::min(total, record.fatigue + delta);
     record.last_inc_date = util::NowUnixMillis();
     MarkDirty();
-    familiar_fatigue_pending_ = true;
+    cold_->familiar_fatigue_pending = true;
     if (record.fatigue >= total) {
       socket_->SendPacket(
           net::packets::familiar::FamiliarFatigueUpdate(character_id_, record));
@@ -5215,6 +5411,10 @@ void User::IncFamiliarFatigue(const uint32_t delta) {
 
 bool User::SetFamiliarFatigue(const uint32_t familiar_id,
                               const uint32_t fatigue) {
+  if (!character_data_->has_records() ||
+      character_data_->records().familiars.empty()) {
+    return false;
+  }
   for (game::character::FamiliarRecord& record :
        character_data_->mutable_records().familiars) {
     if (record.familiar_id == familiar_id) {
@@ -5230,7 +5430,10 @@ bool User::SetFamiliarFatigue(const uint32_t familiar_id,
 }
 
 void User::RefreshFamiliarFatigue(const uint32_t familiar_id) {
-  if (familiar_ && familiar_->familiar_id == familiar_id) {
+  if ((cold_ != nullptr && cold_->familiar &&
+       cold_->familiar->familiar_id == familiar_id) ||
+      !character_data_->has_records() ||
+      character_data_->records().familiars.empty()) {
     return;
   }
   for (game::character::FamiliarRecord& record :
@@ -5245,53 +5448,60 @@ void User::RefreshFamiliarFatigue(const uint32_t familiar_id) {
 }
 
 void User::UpdateFamiliar(const std::chrono::steady_clock::time_point now) {
-  if (!familiar_) {
+  if (cold_ == nullptr || !cold_->familiar) {
     return;
   }
   const game::character::FamiliarRecord* record =
-      FindFamiliarRecord(familiar_->familiar_id);
+      FindFamiliarRecord(cold_->familiar->familiar_id);
   if (record == nullptr ||
       (record->date_expire != 0 &&
        game::familiar::IsFamiliarExpired(*record, util::NowUnixMillis()))) {
     DismissFamiliar(false);
     return;
   }
-  if (familiar_fatigue_pending_ &&
-      now - last_familiar_fatigue_send_ >=
+  if (cold_->familiar_fatigue_pending &&
+      now - cold_->last_familiar_fatigue_send >=
           game::constants::kFamiliarFatigueSendInterval) {
-    familiar_fatigue_pending_ = false;
-    last_familiar_fatigue_send_ = now;
+    cold_->familiar_fatigue_pending = false;
+    cold_->last_familiar_fatigue_send = now;
     socket_->SendPacket(
         net::packets::familiar::FamiliarFatigueUpdate(character_id_, *record));
   }
 }
 
 void User::PlaceFamiliar(const std::chrono::steady_clock::time_point now) {
-  if (familiar_) {
-    familiar_->x = position_.x;
-    familiar_->y = position_.y;
-    familiar_->foothold = position_.foothold;
-    familiar_->move_action = position_.move_action;
-    familiar_->passive_buffs_pending = true;
+  if (cold_ == nullptr) {
+    return;
+  }
+  if (cold_->familiar) {
+    cold_->familiar->x = position_.x;
+    cold_->familiar->y = position_.y;
+    cold_->familiar->foothold = position_.foothold;
+    cold_->familiar->move_action = position_.move_action;
+    cold_->familiar->passive_buffs_pending = true;
   } else {
     RestoreCarriedFamiliar(now);
   }
-  if (!familiar_ || field_ == nullptr) {
+  if (!cold_->familiar || field_ == nullptr) {
     return;
   }
   // 0x73CDEC resolves the foothold. A spawn position has none
   if (const auto floor = game::field::GetFootholdUnderneath(
-          field_->field_template(), familiar_->x, familiar_->y)) {
-    familiar_->foothold = static_cast<uint16_t>(floor->foothold);
-    familiar_->y = static_cast<int16_t>(floor->y);
-    familiar_->move_action = static_cast<uint8_t>(
-        game::constants::kFamiliarStandAction | (familiar_->move_action & 1));
+          field_->field_template(), cold_->familiar->x, cold_->familiar->y)) {
+    cold_->familiar->foothold = static_cast<uint16_t>(floor->foothold);
+    cold_->familiar->y = static_cast<int16_t>(floor->y);
+    cold_->familiar->move_action = static_cast<uint8_t>(
+        game::constants::kFamiliarStandAction |
+        (cold_->familiar->move_action & 1));
   }
 }
 
 void User::RestoreCarriedFamiliar(
     const std::chrono::steady_clock::time_point now) {
-  const uint32_t carried = std::exchange(carried_familiar_id_, 0);
+  if (cold_ == nullptr || cold_->carried_familiar_id == 0) {
+    return;
+  }
+  const uint32_t carried = std::exchange(cold_->carried_familiar_id, 0);
   const game::character::FamiliarRecord* record =
       carried != 0 ? FindFamiliarRecord(carried) : nullptr;
   if (record != nullptr &&
@@ -5299,23 +5509,23 @@ void User::RestoreCarriedFamiliar(
           nullptr &&
       !game::familiar::IsFamiliarExpired(*record, util::NowUnixMillis()) &&
       record->fatigue < game::familiar::GetFamiliarTotalVitality(*record)) {
-    familiar_ = MakeFamiliar(carried, position_, now);
+    cold_->familiar = MakeFamiliar(carried, position_, now);
   }
 }
 
 void User::OnFamiliarEnteredField() {
-  if (!familiar_) {
+  if (cold_ == nullptr || !cold_->familiar) {
     return;
   }
   const game::character::FamiliarRecord* record =
-      FindFamiliarRecord(familiar_->familiar_id);
+      FindFamiliarRecord(cold_->familiar->familiar_id);
   if (record == nullptr) {
-    familiar_.reset();
+    cold_->familiar.reset();
     return;
   }
   socket_->SendPacket(net::packets::familiar::FamiliarTransferField(
-      character_id_, *familiar_, *record));
-  const int32_t passive_item = SummonedPassiveItem(*familiar_);
+      character_id_, *cold_->familiar, *record));
+  const int32_t passive_item = SummonedPassiveItem(*cold_->familiar);
   const wz::ItemTemplate* item = wz::ItemInfo::Get().GetItem(passive_item);
   if (item != nullptr && field_ != nullptr &&
       !game::item::GetFamiliarPassiveEffect(*item).buff.AllowsField(
@@ -5325,13 +5535,13 @@ void User::OnFamiliarEnteredField() {
 }
 
 uint32_t User::TakeFamiliarForMigration() {
-  if (!familiar_) {
+  if (cold_ == nullptr || !cold_->familiar) {
     return 0;
   }
-  const uint32_t familiar_id = familiar_->familiar_id;
-  ResetTemporaryStat(-SummonedPassiveItem(*familiar_));
-  familiar_.reset();
-  familiar_fatigue_pending_ = false;
+  const uint32_t familiar_id = cold_->familiar->familiar_id;
+  ResetTemporaryStat(-SummonedPassiveItem(*cold_->familiar));
+  cold_->familiar.reset();
+  cold_->familiar_fatigue_pending = false;
   return familiar_id;
 }
 
@@ -5434,14 +5644,15 @@ bool User::OpenShop(std::shared_ptr<const game::shop::ShopInfo> snapshot,
                     const game::shop::NpcShop& shop,
                     const int32_t npc_template_id,
                     const std::optional<uint32_t> npc_object_id) {
-  if (open_shop_ || open_trunk_ || field_ == nullptr) {
+  if ((cold_ != nullptr && (cold_->open_shop || cold_->open_trunk)) ||
+      field_ == nullptr) {
     return false;
   }
   ResetExpiredBuyLimits(shop, npc_template_id, util::NowUnixMillis());
-  open_shop_ = OpenShopSession{.snapshot = std::move(snapshot),
-                               .shop = &shop,
-                               .npc_template_id = npc_template_id,
-                               .npc_object_id = npc_object_id};
+  EnsureCold().open_shop = OpenShopSession{.snapshot = std::move(snapshot),
+                                           .shop = &shop,
+                                           .npc_template_id = npc_template_id,
+                                           .npc_object_id = npc_object_id};
   socket_->SendPacket(
       net::packets::shop_dlg::OpenShopDlg(shop, npc_template_id));
   return true;
@@ -5450,9 +5661,10 @@ bool User::OpenShop(std::shared_ptr<const game::shop::ShopInfo> snapshot,
 std::optional<game::shop::ShopRefusal> User::CheckShopSession() const {
   using game::shop::ShopRefusal;
   using game::shop::ShopResultCode;
-  if (open_shop_ && open_shop_->npc_object_id &&
+  if (cold_ != nullptr && cold_->open_shop &&
+      cold_->open_shop->npc_object_id &&
       (field_ == nullptr ||
-       field_->npc_pool().Find(*open_shop_->npc_object_id) == nullptr)) {
+       field_->npc_pool().Find(*cold_->open_shop->npc_object_id) == nullptr)) {
     return ShopRefusal{.code = ShopResultCode::kSellIncorrectRequest,
                        .value = std::nullopt,
                        .reason = "the npc left the field"};
@@ -5471,13 +5683,14 @@ void User::RefuseShopRequest(const std::string_view mode,
 void User::ResetExpiredBuyLimits(const game::shop::NpcShop& shop,
                                  const int32_t npc_template_id,
                                  const int64_t now) {
-  if (!std::ranges::contains(shop.npcs, npc_template_id)) {
+  if (!character_data_->has_records() ||
+      character_data_->records().npc_shop_buy_limits.empty() ||
+      !std::ranges::contains(shop.npcs, npc_template_id)) {
     return;
   }
-  std::vector<game::character::BuyLimitData>& limits =
-      character_data_->mutable_records().npc_shop_buy_limits;
+  auto& limits = character_data_->mutable_records().npc_shop_buy_limits;
   std::vector<uint16_t> reset;
-  std::erase_if(limits, [&](const game::character::BuyLimitData& limit) {
+  limits.EraseIf([&](const game::character::BuyLimitData& limit) {
     if (std::cmp_not_equal(limit.npc_id, npc_template_id) ||
         limit.item_index >= shop.buy_item_count) {
       return false;
@@ -5501,9 +5714,8 @@ void User::RecordShopBuyLimit(const int32_t npc_template_id,
                               const game::shop::ShopItem& item,
                               const uint16_t count, const int64_t now) {
   const auto npc_id = static_cast<uint32_t>(npc_template_id);
-  std::vector<game::character::BuyLimitData>& limits =
-      character_data_->mutable_records().npc_shop_buy_limits;
-  auto found =
+  auto& limits = character_data_->mutable_records().npc_shop_buy_limits;
+  auto* found =
       std::ranges::find_if(limits, [&](const game::character::BuyLimitData& l) {
         return l.npc_id == npc_id && std::cmp_equal(l.item_index, item.index);
       });
@@ -5523,12 +5735,12 @@ void User::RecordShopBuyLimit(const int32_t npc_template_id,
 }
 
 void User::ShopBuy(const game::shop::ShopBuyRequest& request) {
-  if (!open_shop_) {
+  if (cold_ == nullptr || !cold_->open_shop) {
     util::LogDebug("[Shop] {} sent a {} request with no shop open",
                    character_id_, "buy");
     return;
   }
-  const OpenShopSession& session = *open_shop_;
+  const OpenShopSession& session = *cold_->open_shop;
   if (const auto refusal = CheckShopSession()) {
     RefuseShopRequest("buy", *refusal);
     return;
@@ -5562,12 +5774,12 @@ void User::ShopBuy(const game::shop::ShopBuyRequest& request) {
 }
 
 void User::ShopSell(const game::shop::ShopSellRequest& request) {
-  if (!open_shop_) {
+  if (cold_ == nullptr || !cold_->open_shop) {
     util::LogDebug("[Shop] {} sent a {} request with no shop open",
                    character_id_, "sell");
     return;
   }
-  const OpenShopSession& session = *open_shop_;
+  const OpenShopSession& session = *cold_->open_shop;
   if (const auto refusal = CheckShopSession()) {
     RefuseShopRequest("sell", *refusal);
     return;
@@ -5590,12 +5802,12 @@ void User::ShopSell(const game::shop::ShopSellRequest& request) {
 }
 
 void User::ShopRecharge(const int16_t position) {
-  if (!open_shop_) {
+  if (cold_ == nullptr || !cold_->open_shop) {
     util::LogDebug("[Shop] {} sent a {} request with no shop open",
                    character_id_, "recharge");
     return;
   }
-  const OpenShopSession& session = *open_shop_;
+  const OpenShopSession& session = *cold_->open_shop;
   if (const auto refusal = CheckShopSession()) {
     RefuseShopRequest("recharge", *refusal);
     return;
@@ -5618,43 +5830,47 @@ void User::ShopRecharge(const int16_t position) {
 // Trunk (CTrunkDlg)
 
 std::optional<uint64_t> User::BeginTrunkLoad(const OpenTrunkSession& session) {
+  ColdState& cold = EnsureCold();
   // A move in flight would answer into the new dialog, which disconnects it
-  if (open_trunk_ || loading_trunk_ || open_shop_ || trunk_dirty_ ||
-      trunk_move_in_flight_ || state_ != UserState::kInField) {
+  if (cold.open_trunk || cold.loading_trunk || cold.open_shop ||
+      cold.trunk_dirty || cold.trunk_move_in_flight ||
+      state_ != UserState::kInField) {
     util::LogDebug("[Trunk] {} cannot open a trunk now", character_id_);
     return std::nullopt;
   }
-  loading_trunk_ = session;
-  return ++trunk_load_seq_;
+  cold.loading_trunk = session;
+  return ++cold.trunk_load_seq;
 }
 
 void User::FinishTrunkLoad(const uint64_t load, const db::TrunkRows* rows) {
-  if (!loading_trunk_ || load != trunk_load_seq_) {
+  if (cold_ == nullptr || !cold_->loading_trunk ||
+      load != cold_->trunk_load_seq) {
     return;
   }
-  const OpenTrunkSession session = *loading_trunk_;
-  loading_trunk_.reset();
+  const OpenTrunkSession session = *cold_->loading_trunk;
+  cold_->loading_trunk.reset();
   if (rows == nullptr) {
     socket_->SendPacket(net::packets::user::UserChatMsg(
         net::packets::user::ChatLogType::kSystem,
         "The storage could not be opened. Please try again later."));
     return;
   }
-  if (open_shop_ || state_ != UserState::kInField || field_ == nullptr ||
+  if (cold_->open_shop || state_ != UserState::kInField || field_ == nullptr ||
       field_->npc_pool().Find(session.npc_object_id) == nullptr) {
     return;
   }
-  trunk_ = std::make_unique<world::trunk::Trunk>(*rows);
-  open_trunk_ = session;
-  socket_->SendPacket(
-      net::packets::trunk_dlg::OpenTrunkDlg(session.npc_template_id, *trunk_));
+  cold_->trunk = std::make_unique<world::trunk::Trunk>(*rows);
+  cold_->open_trunk = session;
+  socket_->SendPacket(net::packets::trunk_dlg::OpenTrunkDlg(
+      session.npc_template_id, *cold_->trunk));
   util::LogDebug("[Trunk] {} opened the trunk at npc {}", character_id_,
                  session.npc_template_id);
 }
 
 void User::ReleaseIdleTrunk() {
-  if (!open_trunk_ && !trunk_dirty_ && !trunk_move_in_flight_) {
-    trunk_.reset();
+  if (cold_ != nullptr && !cold_->open_trunk && !cold_->trunk_dirty &&
+      !cold_->trunk_move_in_flight) {
+    cold_->trunk.reset();
   }
 }
 
@@ -5664,7 +5880,7 @@ void User::RefuseTrunkRequest(const world::trunk::TrunkRefusal& refusal) {
   // CTrunkDlg::OnPacket 0xDA2E90 result 15 always reads the body
   if (refusal.result == game::constants::TrunkResult::kSortItem) {
     socket_->SendPacket(net::packets::trunk_dlg::TrunkItems(
-        refusal.result, *trunk_, game::constants::kTrunkFlagAll));
+        refusal.result, *cold_->trunk, game::constants::kTrunkFlagAll));
     return;
   }
   socket_->SendPacket(net::packets::trunk_dlg::TrunkRefused(refusal.result));
@@ -5674,24 +5890,24 @@ const OpenTrunkSession* User::CheckTrunkRequest(
     const game::constants::TrunkResult refusal,
     const std::chrono::steady_clock::time_point now) {
   // An unasked result disconnects, so these two answer with nothing
-  if (!open_trunk_ || trunk_move_in_flight_) {
+  if (cold_ == nullptr || !cold_->open_trunk || cold_->trunk_move_in_flight) {
     util::LogDebug("[Trunk] {} sent a request with no dialog free",
                    character_id_);
     return nullptr;
   }
   if (state_ != UserState::kInField || field_ == nullptr ||
-      field_->npc_pool().Find(open_trunk_->npc_object_id) == nullptr) {
+      field_->npc_pool().Find(cold_->open_trunk->npc_object_id) == nullptr) {
     RefuseTrunkRequest({.result = refusal, .reason = "the npc left the field"});
     return nullptr;
   }
   if (!TakeRequestBudget(
           {.burst = game::constants::kTrunkRequestBurst,
            .refill_per_second = game::constants::kTrunkRequestRefillPerSecond},
-          trunk_request_budget_, trunk_request_refilled_, now)) {
+          cold_->trunk_request_budget, cold_->trunk_request_refilled, now)) {
     RefuseTrunkRequest({.result = refusal, .reason = "too many requests"});
     return nullptr;
   }
-  return &*open_trunk_;
+  return &*cold_->open_trunk;
 }
 
 std::optional<TrunkReply> User::OnTrunkGet(
@@ -5704,13 +5920,13 @@ std::optional<TrunkReply> User::OnTrunkGet(
     return std::nullopt;
   }
   auto plan = world::trunk::PlanTrunkGet(
-      *character_data_, *trunk_, type, index, session->cost_get,
+      *character_data_, *cold_->trunk, type, index, session->cost_get,
       available_item_sns(), util::NowUnixMillis());
   if (!plan) {
     RefuseTrunkRequest(plan.error());
     return std::nullopt;
   }
-  trunk_->Remove(type, index);
+  cold_->trunk->Remove(type, index);
   ApplyInventoryChange(plan->change, false, nullptr, &plan->item);
   if (plan->cost != 0 && !IncMoney(-plan->cost, false)) {
     util::LogError("[Trunk] {} money change {} failed after the get",
@@ -5732,9 +5948,9 @@ std::optional<TrunkReply> User::OnTrunkPut(
     return std::nullopt;
   }
   const int32_t cost = session->cost_put;
-  auto plan =
-      world::trunk::PlanTrunkPut(*character_data_, *trunk_, request, cost,
-                                 available_item_sns(), util::NowUnixMillis());
+  auto plan = world::trunk::PlanTrunkPut(*character_data_, *cold_->trunk,
+                                         request, cost, available_item_sns(),
+                                         util::NowUnixMillis());
   if (!plan) {
     RefuseTrunkRequest(plan.error());
     return std::nullopt;
@@ -5751,7 +5967,7 @@ std::optional<TrunkReply> User::OnTrunkPut(
     util::LogError("[Trunk] {} money change {} failed after the put",
                    character_id_, -cost);
   }
-  trunk_->Add(plan->type, std::move(plan->item));
+  cold_->trunk->Add(plan->type, std::move(plan->item));
   util::LogDebug("[Item] trunk put char={} item={} cost={}", character_id_,
                  request.item_id, cost);
   return TrunkReply{
@@ -5766,13 +5982,13 @@ std::optional<TrunkReply> User::OnTrunkSort(
     return std::nullopt;
   }
   // Within the interval the list is sent again unsorted, to answer the request
-  if (now - last_trunk_sort_ < game::constants::kTrunkSortInterval) {
+  if (now - cold_->last_trunk_sort < game::constants::kTrunkSortInterval) {
     socket_->SendPacket(net::packets::trunk_dlg::TrunkItems(
-        TrunkResult::kSortItem, *trunk_, game::constants::kTrunkFlagAll));
+        TrunkResult::kSortItem, *cold_->trunk, game::constants::kTrunkFlagAll));
     return std::nullopt;
   }
-  last_trunk_sort_ = now;
-  trunk_->Sort();
+  cold_->last_trunk_sort = now;
+  cold_->trunk->Sort();
   MarkDirty();
   return TrunkReply{.result = TrunkResult::kSortItem,
                     .flags = game::constants::kTrunkFlagAll};
@@ -5785,7 +6001,7 @@ std::optional<TrunkReply> User::OnTrunkMoney(
     return std::nullopt;
   }
   const auto delta = world::trunk::PlanTrunkMoney(
-      character_data_->character_stat().money, trunk_->money(), amount);
+      character_data_->character_stat().money, cold_->trunk->money(), amount);
   if (!delta) {
     RefuseTrunkRequest(delta.error());
     return std::nullopt;
@@ -5795,20 +6011,24 @@ std::optional<TrunkReply> User::OnTrunkMoney(
                         .reason = "the money change failed"});
     return std::nullopt;
   }
-  trunk_->AddMoney(-*delta);
+  cold_->trunk->AddMoney(-*delta);
   util::LogDebug("[Item] trunk money char={} delta={}", character_id_, *delta);
   return TrunkReply{.result = TrunkResult::kMoneySuccess,
                     .flags = game::constants::kTrunkFlagMoney};
 }
 
 void User::CloseTrunk() {
-  open_trunk_.reset();
+  if (cold_ == nullptr) {
+    return;
+  }
+  cold_->open_trunk.reset();
   ReleaseIdleTrunk();
 }
 
 uint64_t User::BeginTrunkSave() {
-  trunk_dirty_ = true;
-  trunk_move_in_flight_ = true;
+  ColdState& cold = EnsureCold();
+  cold.trunk_dirty = true;
+  cold.trunk_move_in_flight = true;
   const uint64_t edit_seq = edit_seq_;
   in_flight_save_edit_seq_ = edit_seq;
   return edit_seq;
@@ -5816,17 +6036,18 @@ uint64_t User::BeginTrunkSave() {
 
 void User::FinishTrunkSave(const TrunkReply& reply, const uint64_t edit_seq,
                            const bool committed) {
-  trunk_move_in_flight_ = false;
+  ColdState& cold = EnsureCold();
+  cold.trunk_move_in_flight = false;
   if (in_flight_save_edit_seq_ == edit_seq) {
     in_flight_save_edit_seq_ = 0;
   }
   if (committed) {
     MarkSaved(edit_seq);
-    trunk_dirty_ = false;
+    cold.trunk_dirty = false;
   }
-  if (open_trunk_ && trunk_ != nullptr) {
+  if (cold.open_trunk && cold.trunk != nullptr) {
     socket_->SendPacket(net::packets::trunk_dlg::TrunkItems(
-        reply.result, *trunk_, reply.flags));
+        reply.result, *cold.trunk, reply.flags));
   }
   if (!committed) {
     util::LogError("[Trunk] {} lost a save, closing so logout carries it",
@@ -5844,7 +6065,7 @@ void User::OpenGuildNameInput() {
 
 bool User::DisbandGuild() const {
   if (world_notifier_ == nullptr ||
-      guild_membership_.grade != world::guild::GuildGrade::kMaster) {
+      guild_membership().grade != world::guild::GuildGrade::kMaster) {
     return false;
   }
   world_notifier_->OnGuildDisbandRequested(*this);
@@ -5877,10 +6098,11 @@ AllianceRefusal User::CheckAllianceCreate(uint32_t* partner_id) const {
   if (world_notifier_ == nullptr || field_ == nullptr) {
     return AllianceRefusal::kUnavailable;
   }
-  if (guild_membership_.grade != world::guild::GuildGrade::kMaster) {
+  const world::guild::GuildMembership& membership = guild_membership();
+  if (membership.grade != world::guild::GuildGrade::kMaster) {
     return AllianceRefusal::kNotGuildMaster;
   }
-  if (guild_membership_.alliance_id != 0) {
+  if (membership.alliance_id != 0) {
     return AllianceRefusal::kInAlliance;
   }
   const auto& members = party_members_.character_ids;
@@ -5896,7 +6118,7 @@ AllianceRefusal User::CheckAllianceCreate(uint32_t* partner_id) const {
       other != members.end() ? field_->user_pool().Find(*other) : nullptr;
   if (partner == nullptr ||
       partner->guild_membership().grade != world::guild::GuildGrade::kMaster ||
-      partner->guild_membership().guild_id == guild_membership_.guild_id) {
+      partner->guild_membership().guild_id == membership.guild_id) {
     return AllianceRefusal::kNeedPartner;
   }
   if (partner->guild_membership().alliance_id != 0) {
@@ -5933,10 +6155,11 @@ AllianceRefusal User::CheckAllianceCapacityRaise() const {
   if (world_notifier_ == nullptr) {
     return AllianceRefusal::kUnavailable;
   }
-  if (!IsAllianceMaster(guild_membership_)) {
+  const world::guild::GuildMembership& membership = guild_membership();
+  if (!IsAllianceMaster(membership)) {
     return AllianceRefusal::kNotAllianceMaster;
   }
-  if (guild_membership_.alliance_max_member_num >=
+  if (membership.alliance_max_member_num >=
       game::constants::kAllianceMaxMembers) {
     return AllianceRefusal::kAllianceFull;
   }
@@ -5964,7 +6187,7 @@ AllianceRefusal User::ChangeAllianceName(const std::string_view name) const {
   if (world_notifier_ == nullptr) {
     return AllianceRefusal::kUnavailable;
   }
-  if (!IsAllianceMaster(guild_membership_)) {
+  if (!IsAllianceMaster(guild_membership())) {
     return AllianceRefusal::kNotAllianceMaster;
   }
   if (!world::alliance::IsValidAllianceName(name)) {
@@ -5978,10 +6201,11 @@ AllianceRefusal User::SetAllianceNotice(const std::string_view notice) const {
   if (world_notifier_ == nullptr) {
     return AllianceRefusal::kUnavailable;
   }
-  const world::guild::AllianceGrade grade = guild_membership_.alliance_grade;
-  if (guild_membership_.alliance_id == 0 ||
+  const world::guild::GuildMembership& membership = guild_membership();
+  const world::guild::AllianceGrade grade = membership.alliance_grade;
+  if (membership.alliance_id == 0 ||
       (grade != world::guild::AllianceGrade::kMaster &&
-       grade != world::guild::AllianceGrade::kSubMaster)) {
+      grade != world::guild::AllianceGrade::kSubMaster)) {
     return AllianceRefusal::kNotAllianceMaster;
   }
   if (!util::IsPrintableAscii(notice,
@@ -5997,11 +6221,12 @@ world::guild::GuildRefusal User::CheckGuildCapacityRaise() const {
   if (world_notifier_ == nullptr) {
     return GuildRefusal::kUnavailable;
   }
-  if (guild_membership_.guild_id == 0 ||
-      guild_membership_.grade != world::guild::GuildGrade::kMaster) {
+  const world::guild::GuildMembership& membership = guild_membership();
+  if (membership.guild_id == 0 ||
+      membership.grade != world::guild::GuildGrade::kMaster) {
     return GuildRefusal::kNotGuildMaster;
   }
-  if (guild_membership_.max_member_num + game::constants::kGuildMaxMembersStep >
+  if (membership.max_member_num + game::constants::kGuildMaxMembersStep >
       game::constants::kGuildMaxMembers) {
     return GuildRefusal::kGuildFull;
   }
@@ -6032,8 +6257,9 @@ world::guild::GuildRefusal User::ChangeGuildName(
   if (world_notifier_ == nullptr) {
     return GuildRefusal::kUnavailable;
   }
-  if (guild_membership_.guild_id == 0 ||
-      guild_membership_.grade != world::guild::GuildGrade::kMaster) {
+  const world::guild::GuildMembership& membership = guild_membership();
+  if (membership.guild_id == 0 ||
+      membership.grade != world::guild::GuildGrade::kMaster) {
     return GuildRefusal::kNotGuildMaster;
   }
   if (!world::guild::IsValidGuildName(name)) {
@@ -6064,7 +6290,7 @@ AllianceRefusal User::DisbandAlliance() const {
   if (world_notifier_ == nullptr) {
     return AllianceRefusal::kUnavailable;
   }
-  if (!IsAllianceMaster(guild_membership_)) {
+  if (!IsAllianceMaster(guild_membership())) {
     return AllianceRefusal::kNotAllianceMaster;
   }
   world_notifier_->OnAllianceDestroyRequested(*this);

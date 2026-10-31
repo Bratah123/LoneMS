@@ -6,11 +6,11 @@
 #include <cstddef>
 #include <cstdint>
 #include <format>
+#include <limits>
 #include <optional>
 #include <ranges>
 #include <span>
 #include <stdexcept>
-#include <string>
 #include <string_view>
 #include <system_error>
 #include <utility>
@@ -26,13 +26,10 @@ namespace {
 
 // CItemOptionInfo::IterateItemOption 0x9717C0 reads Item/ItemOption.img
 constexpr std::string_view kItemOptionImage = "ItemOption.img";
-// CItemInfo::RegisterEquipItemInfo 0x979D20 reads at most 3 info/option nodes
-constexpr uint32_t kMaxFixedOptions = 3;
-constexpr int32_t kEquipItemType = 1;
-constexpr int32_t kItemTypeDivisor = 1'000'000;
 // sub_D1E560 0xD1E560 looks a socket value up as nebulite 3060000 + value
 constexpr int32_t kNebuliteItemIdBase = 3'060'000;
 // Install/0306.img holds every nebulite
+constexpr std::string_view kNebuliteImagePath = "Install/0306.img";
 constexpr int32_t kNebuliteItemCategory = 306;
 constexpr int32_t kItemCategoryDivisor = 10'000;
 constexpr std::string_view kSocketKey = "socket";
@@ -53,6 +50,15 @@ std::optional<int32_t> ParseId(const std::string_view text) {
     return std::nullopt;
   }
   return value;
+}
+
+std::string_view IndexName(const uint32_t index, std::array<char, 12>& buffer) {
+  const auto [end, error] =
+      std::to_chars(buffer.data(), buffer.data() + buffer.size(), index);
+  return error == std::errc{}
+             ? std::string_view(buffer.data(),
+                                static_cast<size_t>(end - buffer.data()))
+             : std::string_view{};
 }
 
 using LevelKey = std::pair<std::string_view, ItemOptionLevelInt>;
@@ -86,14 +92,6 @@ struct Range {
 
 }  // namespace
 
-const ItemOptionLevelData* ItemOptionEntry::GetLevelData(
-    const int32_t level) const {
-  if (level < 0 || static_cast<size_t>(level) >= levels_.size()) {
-    return nullptr;
-  }
-  return &levels_[static_cast<size_t>(level)];
-}
-
 ItemOptionInfo ItemOptionInfo::Load(const WzPackage& item_wz,
                                     const ItemInfo& items) {
   ItemOptionInfo info;
@@ -103,6 +101,7 @@ ItemOptionInfo ItemOptionInfo::Load(const WzPackage& item_wz,
   }
   std::vector<Range> level_ranges;
   std::vector<Range> value_ranges;
+  std::array<char, 12> name{};
   for (const WzProperty node : image) {
     const std::optional<int32_t> option_id = ParseId(node.name());
     if (!option_id) {
@@ -110,16 +109,36 @@ ItemOptionInfo ItemOptionInfo::Load(const WzPackage& item_wz,
     }
     ItemOptionEntry entry;
     entry.option_id_ = *option_id;
-    entry.property_ = node;
-    const WzProperty option_info = node["info"];
-#define LONEMS_ITEM_OPTION_LOAD(accessor, key) \
-  entry.accessor##_ = option_info.GetInt(key, 0);
-    LONEMS_ITEM_OPTION_INFO_INTS(LONEMS_ITEM_OPTION_LOAD)
-#undef LONEMS_ITEM_OPTION_LOAD
-#define LONEMS_ITEM_OPTION_LOAD(accessor, key) \
-  entry.accessor##_ = option_info[key].GetString();
-    LONEMS_ITEM_OPTION_INFO_STRINGS(LONEMS_ITEM_OPTION_LOAD)
-#undef LONEMS_ITEM_OPTION_LOAD
+    uint32_t seen_info = 0;
+    for (const WzProperty child : node["info"]) {
+      const std::string_view key = child.name();
+      if (key == "reqLevel") {
+        if ((seen_info & 1U) == 0U) {
+          seen_info |= 1U;
+          entry.req_level_ = child.GetInt(0);
+        }
+      } else if (key == "optionType") {
+        if ((seen_info & 2U) == 0U) {
+          seen_info |= 2U;
+          entry.option_type_ = child.GetInt(0);
+        }
+      } else if (key == "weight") {
+        if ((seen_info & 4U) == 0U) {
+          seen_info |= 4U;
+          entry.weight_ = child.GetInt(0);
+        }
+      } else if (key == "optionBlock") {
+        if ((seen_info & 8U) == 0U) {
+          seen_info |= 8U;
+          entry.option_block_ = child.GetInt(0);
+        }
+      } else if (key == "string") {
+        if ((seen_info & 16U) == 0U) {
+          seen_info |= 16U;
+          entry.string_ = WzInternedString::FromPackageString(child.GetString());
+        }
+      }
+    }
 
     // LoadItemOptionLevelData 0x95BB30 fills aLevelData[k - 1] from child k
     const WzProperty level_root = node["level"];
@@ -127,12 +146,12 @@ ItemOptionInfo ItemOptionInfo::Load(const WzPackage& item_wz,
     level_ranges.push_back(
         {.offset = info.levels_.size(), .count = level_count});
     for (uint32_t k = 1; k <= level_count; ++k) {
-      const WzProperty level = level_root[std::to_string(k)];
+      const WzProperty level = level_root[IndexName(k, name)];
       ItemOptionLevelData data;
       const size_t first = info.values_.size();
       for (const WzProperty key : level) {
         if (key.name() == kFaceKey) {
-          data.face_ = key.GetString();
+          data.face_ = WzInternedString::FromPackageString(key.GetString());
           continue;
         }
         const std::optional<ItemOptionLevelInt> field =
@@ -177,15 +196,35 @@ ItemOptionInfo ItemOptionInfo::Load(const WzPackage& item_wz,
                                            info.options_[i].option_id_));
     }
   }
-  info.option_ids_.reserve(info.options_.size());
-  for (const ItemOptionEntry& option : info.options_) {
-    info.option_ids_.push_back(option.option_id_);
+  if (!info.options_.empty()) {
+    if (info.options_.size() >= std::numeric_limits<uint16_t>::max()) {
+      throw std::runtime_error(
+          "ItemOptionInfo count overflowed uint16 hash index");
+    }
+    size_t cap = 16;
+    uint8_t log2_cap = 4;
+    while (cap < info.options_.size() * 3) {
+      cap <<= 1;
+      ++log2_cap;
+    }
+    info.option_hash_.assign(cap, 0);
+    info.option_hash_mask_ = cap - 1;
+    info.option_hash_shift_ = static_cast<uint8_t>(32U - log2_cap);
+    for (size_t i = 0; i < info.options_.size(); ++i) {
+      size_t slot = (static_cast<uint32_t>(info.options_[i].option_id_) *
+                     0x9E3779B1U) >>
+                    info.option_hash_shift_;
+      while (info.option_hash_[slot] != 0) {
+        slot = (slot + 1U) & info.option_hash_mask_;
+      }
+      info.option_hash_[slot] = static_cast<uint16_t>(i + 1U);
+    }
   }
   info.stats_.options = info.options_.size();
   info.stats_.levels = info.levels_.size();
   info.stats_.values = info.values_.size();
   info.LoadEquipFixedOptions(items);
-  info.LoadSocketOptions(items);
+  info.LoadSocketOptions(item_wz, items);
   info.LoadSkillOptions(item_wz);
   return info;
 }
@@ -217,21 +256,35 @@ const ItemSkillOption* ItemOptionInfo::GetItemSkillOption(
              : nullptr;
 }
 
-void ItemOptionInfo::LoadSocketOptions(const ItemInfo& items) {
-  std::vector<Range> ranges;
-  for (const ItemTemplate& item : items.items()) {
-    if (item.item_id() / kItemCategoryDivisor != kNebuliteItemCategory) {
+void ItemOptionInfo::LoadSocketOptions(const WzPackage& item_wz,
+                                       const ItemInfo& items) {
+  struct NebuliteNode {
+    int32_t item_id = 0;
+    WzProperty node;
+  };
+  std::vector<NebuliteNode> nebulites;
+  for (const WzProperty node : item_wz.root().Resolve(kNebuliteImagePath)) {
+    const std::optional<int32_t> item_id = ParseId(node.name());
+    if (!item_id || *item_id / kItemCategoryDivisor != kNebuliteItemCategory ||
+        items.GetItem(*item_id) == nullptr) {
       continue;
     }
+    nebulites.push_back({.item_id = *item_id, .node = node});
+  }
+  std::ranges::sort(nebulites, {}, &NebuliteNode::item_id);
+
+  std::vector<Range> ranges;
+  std::array<char, 12> name{};
+  for (const NebuliteNode& nebulite : nebulites) {
     const WzProperty option_root =
-        item.property()[kSocketKey][kSocketOptionKey];
+        nebulite.node[kSocketKey][kSocketOptionKey];
     if (!option_root) {
       continue;
     }
     const size_t first = socket_values_.size();
     const uint32_t count = option_root.child_count();
     for (uint32_t i = 0; i < count; ++i) {
-      const WzProperty option = option_root[std::to_string(i)];
+      const WzProperty option = option_root[IndexName(i, name)];
       const std::optional<ItemOptionLevelInt> field =
           FindLevelKey(option[kSocketOptionStringKey].GetString());
       if (!field) {
@@ -249,7 +302,7 @@ void ItemOptionInfo::LoadSocketOptions(const ItemInfo& items) {
         std::ranges::unique(slice, {}, &ItemOptionValue::field);
     socket_values_.erase(removed.begin(), removed.end());
     ranges.push_back({.offset = first, .count = socket_values_.size() - first});
-    socket_options_.push_back({.item_id = item.item_id(), .data = {}});
+    socket_options_.push_back({.item_id = nebulite.item_id, .data = {}});
   }
   socket_values_.shrink_to_fit();
   socket_options_.shrink_to_fit();
@@ -271,59 +324,50 @@ const ItemOptionLevelData* ItemOptionInfo::GetSocketOption(
 }
 
 void ItemOptionInfo::LoadEquipFixedOptions(const ItemInfo& items) {
-  std::vector<Range> ranges;
-  for (const ItemTemplate& item : items.items()) {
-    if (item.item_id() / kItemTypeDivisor != kEquipItemType) {
-      continue;
-    }
-    const WzProperty item_info = item.info();
-    const WzProperty option = item_info["option"];
-    const int32_t fixed_option_level = item_info.GetInt("fixedOptionLevel", 0);
-    if (!option && fixed_option_level == 0) {
-      continue;
-    }
+  const std::span<const EquipFixedOptions> source = items.equip_fixed_options();
+  size_t total_fixed = 0;
+  for (const EquipFixedOptions& entry : source) {
+    total_fixed += entry.fixed_options.size();
+  }
+  fixed_options_.reserve(total_fixed);
+  equip_fixed_options_.reserve(source.size());
+  for (const EquipFixedOptions& entry : source) {
     const size_t first = fixed_options_.size();
-    const uint32_t count = std::min(option.child_count(), kMaxFixedOptions);
-    for (uint32_t i = 0; i < count; ++i) {
-      const WzProperty fixed = option[std::to_string(i)];
-      fixed_options_.push_back({.option = fixed.GetInt("option", 0),
-                                .level = fixed.GetInt("level", 0)});
-    }
-    ranges.push_back({.offset = first, .count = count});
-    equip_fixed_options_.push_back({.item_id = item.item_id(),
-                                    .fixed_option_level = fixed_option_level,
-                                    .fixed_options = {}});
+    fixed_options_.insert(fixed_options_.end(), entry.fixed_options.begin(),
+                          entry.fixed_options.end());
+    equip_fixed_options_.push_back(
+        {.item_id = entry.item_id,
+         .fixed_option_level = entry.fixed_option_level,
+         .fixed_options =
+             std::span(fixed_options_)
+                 .subspan(first, entry.fixed_options.size())});
   }
   fixed_options_.shrink_to_fit();
   equip_fixed_options_.shrink_to_fit();
-  for (size_t i = 0; i < equip_fixed_options_.size(); ++i) {
-    equip_fixed_options_[i].fixed_options =
-        std::span(fixed_options_).subspan(ranges[i].offset, ranges[i].count);
+  if (!equip_fixed_options_.empty()) {
+    if (equip_fixed_options_.size() >= std::numeric_limits<uint16_t>::max()) {
+      throw std::runtime_error(
+          "ItemOptionInfo fixed option count overflowed uint16 hash index");
+    }
+    size_t cap = 16;
+    uint8_t log2_cap = 4;
+    while (cap < equip_fixed_options_.size() * 4) {
+      cap <<= 1;
+      ++log2_cap;
+    }
+    fixed_option_hash_.assign(cap, 0);
+    fixed_option_hash_mask_ = cap - 1;
+    fixed_option_hash_shift_ = static_cast<uint8_t>(32U - log2_cap);
+    for (size_t i = 0; i < equip_fixed_options_.size(); ++i) {
+      size_t slot = (static_cast<uint32_t>(equip_fixed_options_[i].item_id) *
+                     0x9E3779B1U) >>
+                    fixed_option_hash_shift_;
+      while (fixed_option_hash_[slot] != 0) {
+        slot = (slot + 1U) & fixed_option_hash_mask_;
+      }
+      fixed_option_hash_[slot] = static_cast<uint16_t>(i + 1U);
+    }
   }
-}
-
-const ItemOptionEntry* ItemOptionInfo::GetItemOption(
-    const int32_t option_id) const {
-  const auto found = std::ranges::lower_bound(option_ids_, option_id);
-  if (found == option_ids_.end() || *found != option_id) {
-    return nullptr;
-  }
-  return &options_[static_cast<size_t>(found - option_ids_.begin())];
-}
-
-const ItemOptionLevelData* ItemOptionInfo::GetItemOptionLevelData(
-    const int32_t option_id, const int32_t level) const {
-  const ItemOptionEntry* option = GetItemOption(option_id);
-  return option != nullptr ? option->GetLevelData(level) : nullptr;
-}
-
-const EquipFixedOptions* ItemOptionInfo::GetEquipFixedOptions(
-    const int32_t item_id) const {
-  const auto found = std::ranges::lower_bound(equip_fixed_options_, item_id, {},
-                                              &EquipFixedOptions::item_id);
-  return found != equip_fixed_options_.end() && found->item_id == item_id
-             ? &*found
-             : nullptr;
 }
 
 const ItemOptionInfo& ItemOptionInfo::Get() {

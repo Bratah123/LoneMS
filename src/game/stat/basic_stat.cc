@@ -4,6 +4,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <optional>
 #include <span>
 #include <variant>
@@ -128,25 +129,37 @@ constexpr int32_t kMultilateralUnlearnedThreshold = 4999;
 // psd 2 keeps a psdSkill passive's values on every skill as well
 constexpr int32_t kPsdEverySkill = 2;
 
-void PushImpr(std::span<int32_t> values, size_t& count, const int32_t value) {
+void PushImpr(std::span<int32_t> values, uint8_t& count, const int32_t value) {
   if (count < values.size()) {
     values[count++] = value;
   }
 }
 
+void PushImpr(std::vector<int32_t>& values, const int32_t value) {
+  if (values.size() < kMaxPsdImpr) {
+    if (values.capacity() == 0) {
+      values.reserve(8);
+    }
+    values.push_back(value);
+  }
+}
+
 // The entry for key, added when missing, nullptr when the list is full
-AdditionPsd* FindOrAddPsd(std::span<KeyedAdditionPsd> entries, size_t& count,
-                          const int32_t key) {
-  for (KeyedAdditionPsd& entry : entries.first(count)) {
+AdditionPsd* FindOrAddPsd(std::vector<KeyedAdditionPsd>& entries,
+                          const size_t max_entries, const int32_t key) {
+  for (KeyedAdditionPsd& entry : entries) {
     if (entry.key == key) {
       return &entry.psd;
     }
   }
-  if (count == entries.size()) {
+  if (entries.size() >= max_entries) {
     return nullptr;
   }
-  entries[count] = KeyedAdditionPsd{.key = key, .psd = {}};
-  return &entries[count++].psd;
+  if (entries.capacity() == 0) {
+    entries.reserve(std::min<size_t>(max_entries, 8));
+  }
+  entries.push_back(KeyedAdditionPsd{.key = key, .psd = {}});
+  return &entries.back().psd;
 }
 
 // SetPassiveSkillData adds level value plus offset, never below 0
@@ -159,7 +172,7 @@ void AddAdditionPsd(PassiveSkillData& psd, const wz::SkillEntry& entry,
                     const wz::SkillLevelData& data) {
   for (const wz::AdditionPsdOffset& offset : entry.addition_psd()) {
     AdditionPsd* target =
-        FindOrAddPsd(psd.addition_psds, psd.addition_psd_count, offset.key);
+        FindOrAddPsd(psd.addition_psds, kMaxAdditionPsds, offset.key);
     if (target == nullptr) {
       continue;
     }
@@ -192,7 +205,7 @@ void AddAdditionPsd(PassiveSkillData& psd, const wz::SkillEntry& entry,
 void AddWeaponPsd(PassiveSkillData& psd, const wz::SkillEntry& entry) {
   for (const wz::AdditionPsdOffset& offset : entry.addition_weapon_psd()) {
     AdditionPsd* target =
-        FindOrAddPsd(psd.weapon_psds, psd.weapon_psd_count, offset.key);
+        FindOrAddPsd(psd.weapon_psds, kMaxWeaponPsds, offset.key);
     if (target == nullptr) {
       continue;
     }
@@ -227,7 +240,7 @@ void AddPassive(PassiveSkillData& psd, const wz::SkillEntry& entry,
     psd.bdam_r += data.bd_r();
     psd.bpdam_r += data.bpd_r();
     if (data.ignore_mobpdp_r() > 0) {
-      PushImpr(psd.impr_values, psd.impr_count, data.ignore_mobpdp_r());
+      PushImpr(psd.impr_values, data.ignore_mobpdp_r());
     }
     psd.emc_dam_r += data.mob_count_dam_r();
     psd.dam_absorb_shield_r += data.dam_absorb_shield_r();
@@ -354,12 +367,27 @@ struct BasicStatRateOption {
 // BasicStat::ApplyItemOption 0xD09C60: level * incSTRlv / 10, truncated
 constexpr int32_t kLevelsPerStatPoint = 10;
 
-const wz::ItemOptionLevelData* FindItemOptionLevel(const int32_t option,
-                                                   const int32_t level) {
+const wz::ItemOptionLevelData* FindItemOptionLevel(
+    const wz::ItemOptionInfo& option_info, const int32_t option,
+    const int32_t level) {
   if (option == 0) {
     return nullptr;
   }
-  return wz::ItemOptionInfo::Get().GetItemOptionLevelData(option, level);
+  return option_info.GetItemOptionLevelData(option, level);
+}
+
+bool HasNoPotentialFieldtype(const wz::ItemInfo& items,
+                             const wz::ItemTemplate* item,
+                             const int32_t field_type) {
+  if (item == nullptr) {
+    return false;
+  }
+  if (const wz::EquipItem* equip = items.GetEquipItem(*item)) {
+    return equip->has_no_potential_fieldtype &&
+           equip->no_potential_fieldtype == field_type;
+  }
+  return item->info_ints().Has(wz::ItemInfoInt::kNoPotentialFieldtype) &&
+         item->no_potential_fieldtype() == field_type;
 }
 
 // BasicStat::ApplyItemOption 0xD09C60 and ApplyItemOptionR 0xD09F70
@@ -468,25 +496,57 @@ void ApplySocketOption(BasicStat& basic, BasicStatRateOption& rate,
   if (data == nullptr) {
     return;
   }
-  basic.str += data->inc_str();
-  basic.dex += data->inc_dex();
-  basic.int_ += data->inc_int();
-  basic.luk += data->inc_luk();
-  basic.mhp += data->inc_mhp();
-  if (!no_mana) {
-    basic.mmp += data->inc_mmp();
-  }
-  // sub_D1E560 adds a Kanna's incMHP a second time, not its incMMP
-  if (kanna) {
-    basic.mhp += data->inc_mhp();
-  }
-  rate.str_r += data->inc_str_r();
-  rate.dex_r += data->inc_dex_r();
-  rate.int_r += data->inc_int_r();
-  rate.luk_r += data->inc_luk_r();
-  rate.mhp_r += data->inc_mhp_r();
-  if (!no_mana) {
-    rate.mmp_r += data->inc_mmp_r();
+  using wz::ItemOptionLevelInt;
+  for (const wz::ItemOptionValue& entry : data->values().all()) {
+    const int32_t value = entry.value;
+    switch (entry.field) {
+      case ItemOptionLevelInt::kIncStr:
+        basic.str += value;
+        break;
+      case ItemOptionLevelInt::kIncDex:
+        basic.dex += value;
+        break;
+      case ItemOptionLevelInt::kIncInt:
+        basic.int_ += value;
+        break;
+      case ItemOptionLevelInt::kIncLuk:
+        basic.luk += value;
+        break;
+      case ItemOptionLevelInt::kIncMhp:
+        basic.mhp += value;
+        // sub_D1E560 adds a Kanna's incMHP a second time, not its incMMP
+        if (kanna) {
+          basic.mhp += value;
+        }
+        break;
+      case ItemOptionLevelInt::kIncMmp:
+        if (!no_mana) {
+          basic.mmp += value;
+        }
+        break;
+      case ItemOptionLevelInt::kIncStrR:
+        rate.str_r += value;
+        break;
+      case ItemOptionLevelInt::kIncDexR:
+        rate.dex_r += value;
+        break;
+      case ItemOptionLevelInt::kIncIntR:
+        rate.int_r += value;
+        break;
+      case ItemOptionLevelInt::kIncLukR:
+        rate.luk_r += value;
+        break;
+      case ItemOptionLevelInt::kIncMhpR:
+        rate.mhp_r += value;
+        break;
+      case ItemOptionLevelInt::kIncMmpR:
+        if (!no_mana) {
+          rate.mmp_r += value;
+        }
+        break;
+      default:
+        break;
+    }
   }
 }
 
@@ -494,30 +554,22 @@ void ApplySocketOption(BasicStat& basic, BasicStatRateOption& rate,
 
 bool IsNoPotentialFieldtype(const wz::ItemTemplate* item,
                             const int32_t field_type) {
-  if (item == nullptr) {
-    return false;
-  }
-  if (const wz::EquipItem* equip = wz::ItemInfo::Get().GetEquipItem(*item)) {
-    return equip->has_no_potential_fieldtype &&
-           equip->no_potential_fieldtype == field_type;
-  }
-  return item->info_ints().Has(wz::ItemInfoInt::kNoPotentialFieldtype) &&
-         item->no_potential_fieldtype() == field_type;
+  return HasNoPotentialFieldtype(wz::ItemInfo::Get(), item, field_type);
 }
 
 namespace {
 
 void PushIgnoreTargetDef(AttackItemOption& out, const int32_t value) {
-  if (out.item_ignore_target_def_count < out.item_ignore_target_def.size()) {
-    out.item_ignore_target_def[out.item_ignore_target_def_count++] = value;
-  }
+  const auto clamped = static_cast<int16_t>(
+      std::clamp<int32_t>(value, std::numeric_limits<int16_t>::min(),
+                          std::numeric_limits<int16_t>::max()));
+  std::ignore = out.item_ignore_target_def.try_push_back(clamped);
 }
 
 // sub_14D6D80: a boss line's incDAMr counts against bosses, any sign
-void AddItemOptionDamR(AttackItemOption& out,
-                       const wz::ItemOptionLevelData& data) {
-  const int32_t dam_r = data.inc_dam_r();
-  if (data.boss() > 0) {
+void AddItemOptionDamR(AttackItemOption& out, const int32_t dam_r,
+                       const int32_t boss) {
+  if (boss > 0) {
     out.boss_dam_r += dam_r;
   } else if (dam_r > 0) {
     out.total_dam_r += dam_r;
@@ -530,33 +582,79 @@ void ApplyAttackItemOption(AttackItemOption& out,
   if (data == nullptr) {
     return;
   }
-  if (data->inc_cr() > 0) {
-    out.critical_prob += data->inc_cr();
+  using wz::ItemOptionLevelInt;
+  int32_t dam_r = 0;
+  int32_t boss = 0;
+  int32_t ignore_target_def = 0;
+  for (const wz::ItemOptionValue& entry : data->values().all()) {
+    const int32_t value = entry.value;
+    switch (entry.field) {
+      case ItemOptionLevelInt::kIncCr:
+        if (value > 0) {
+          out.critical_prob += value;
+        }
+        break;
+      case ItemOptionLevelInt::kIncCdR:
+        if (value > 0) {
+          out.critical_damage = value;
+        }
+        break;
+      case ItemOptionLevelInt::kIncDamR:
+        dam_r = value;
+        break;
+      case ItemOptionLevelInt::kBoss:
+        boss = value;
+        break;
+      case ItemOptionLevelInt::kIgnoreTargetDef:
+        ignore_target_def = value;
+        break;
+      default:
+        break;
+    }
   }
-  if (data->inc_cd_r() > 0) {
-    out.critical_damage = data->inc_cd_r();
-  }
-  AddItemOptionDamR(out, *data);
-  if (data->ignore_target_def() > 0) {
-    PushIgnoreTargetDef(out, data->ignore_target_def());
+  AddItemOptionDamR(out, dam_r, boss);
+  if (ignore_target_def > 0) {
+    PushIgnoreTargetDef(out, ignore_target_def);
   }
 }
 
 // CUserLocal::ApplySetItemOption 0x14D6C10, the level indexes aLevelData raw
-void ApplySetItemOption(AttackItemOption& out, const int32_t option,
-                        const int32_t level) {
-  const wz::ItemOptionLevelData* data = FindItemOptionLevel(option, level);
+void ApplySetItemOption(AttackItemOption& out,
+                        const wz::ItemOptionInfo& option_info,
+                        const int32_t option, const int32_t level) {
+  const wz::ItemOptionLevelData* data =
+      FindItemOptionLevel(option_info, option, level);
   if (data == nullptr) {
     return;
   }
-  if (data->ignore_target_def() > 0) {
-    PushIgnoreTargetDef(out, data->ignore_target_def());
+  using wz::ItemOptionLevelInt;
+  int32_t dam_r = 0;
+  int32_t boss = 0;
+  int32_t ignore_target_def = 0;
+  for (const wz::ItemOptionValue& entry : data->values().all()) {
+    switch (entry.field) {
+      case ItemOptionLevelInt::kIgnoreTargetDef:
+        ignore_target_def = entry.value;
+        break;
+      case ItemOptionLevelInt::kIncDamR:
+        dam_r = entry.value;
+        break;
+      case ItemOptionLevelInt::kBoss:
+        boss = entry.value;
+        break;
+      default:
+        break;
+    }
   }
-  AddItemOptionDamR(out, *data);
+  if (ignore_target_def > 0) {
+    PushIgnoreTargetDef(out, ignore_target_def);
+  }
+  AddItemOptionDamR(out, dam_r, boss);
 }
 
 // One raw part -1 to -65 of CUserLocal::ApplyItemOption 0x14DC9A0
-void ApplyAttackEquip(AttackItemOption& out, const EquippedItem& worn,
+void ApplyAttackEquip(AttackItemOption& out, const wz::ItemInfo& items,
+                      const EquippedItem& worn,
                       const ItemOptionContext& options,
                       const bool item_options) {
   const item::ItemSlotEquip& equip = *worn.equip;
@@ -569,7 +667,8 @@ void ApplyAttackEquip(AttackItemOption& out, const EquippedItem& worn,
     return;
   }
   if (worn.item == nullptr ||
-      IsNoPotentialFieldtype(worn.item, options.field_type) || !item_options) {
+      HasNoPotentialFieldtype(items, worn.item, options.field_type) ||
+      !item_options) {
     return;
   }
   const EquippedItemOptions& lines = worn.options;
@@ -586,10 +685,16 @@ void ApplyAttackEquip(AttackItemOption& out, const EquippedItem& worn,
 void AttackItemOption::SetFrom(const EquippedItems& equipped,
                                const EquippedSetItems& sets,
                                const ItemOptionContext& options) {
-  *this = {};
+  critical_prob = 0;
+  critical_damage = 0;
+  total_dam_r = 0;
+  boss_dam_r = 0;
+  item_ignore_target_def.clear();
   if (options.field_type == kFieldTypePvp) {
     return;
   }
+  const wz::ItemInfo& items = wz::ItemInfo::Get();
+  const wz::ItemOptionInfo& option_info = wz::ItemOptionInfo::Get();
   const bool item_options = options.dispel_item_option <= 0 &&
                             options.dispel_item_option_by_field <= 0;
   const std::span<const EquippedItem> left_out = equipped.left_out();
@@ -601,12 +706,14 @@ void AttackItemOption::SetFrom(const EquippedItems& equipped,
     for (; next_left_out < left_out.size() &&
            left_out[next_left_out].position > worn.position;
          ++next_left_out) {
-      ApplyAttackEquip(*this, left_out[next_left_out], options, item_options);
+      ApplyAttackEquip(*this, items, left_out[next_left_out], options,
+                       item_options);
     }
-    ApplyAttackEquip(*this, worn, options, item_options);
+    ApplyAttackEquip(*this, items, worn, options, item_options);
   }
   for (; next_left_out < left_out.size(); ++next_left_out) {
-    ApplyAttackEquip(*this, left_out[next_left_out], options, item_options);
+    ApplyAttackEquip(*this, items, left_out[next_left_out], options,
+                     item_options);
   }
   for (const EquippedSetItem& set : sets.view()) {
     for (const wz::SetItemEffect& effect : set.info->effects) {
@@ -614,7 +721,7 @@ void AttackItemOption::SetFrom(const EquippedItems& equipped,
         continue;
       }
       for (const wz::SetItemOption& option : effect.options) {
-        ApplySetItemOption(*this, option.option, option.level);
+        ApplySetItemOption(*this, option_info, option.option, option.level);
       }
     }
   }
@@ -812,11 +919,12 @@ void ApplyPassive(PassiveSkillData& psd, const wz::SkillEntry& entry,
 }
 
 // The card and farm loops: the level capped at maxLevel, no psd check
-void ApplySkillAtLevel(PassiveSkillData& psd, const ApplySkill skill) {
+void ApplySkillAtLevel(PassiveSkillData& psd, const wz::SkillInfo& skills,
+                       const ApplySkill skill) {
   if (skill.skill_id <= 0 || skill.level <= 0) {
     return;
   }
-  const wz::SkillEntry* entry = wz::SkillInfo::Get().GetSkill(skill.skill_id);
+  const wz::SkillEntry* entry = skills.GetSkill(skill.skill_id);
   if (entry == nullptr) {
     return;
   }
@@ -861,14 +969,24 @@ std::optional<int32_t> RecordPassiveCount(const int32_t skill_id,
   return kSinglePassiveCount;
 }
 
-// CSkillInfo+3656, the skills with growthInfo, in id order
+// CSkillInfo+3656, the applicable growthInfo skills, in id order
 std::span<const int32_t> GrowthInfoSkills() {
   static const std::vector<int32_t> skills = [] {
     std::vector<int32_t> ids;
     for (const wz::SkillEntry& entry : wz::SkillInfo::Get().skills()) {
-      if (entry.growth_info()) {
-        ids.push_back(entry.skill_id());
+      if (!entry.growth_info()) {
+        continue;
       }
+      const int32_t skill_id = entry.skill_id();
+      if (IsAnyOf(kExcludedGrowthSkills, skill_id)) {
+        continue;
+      }
+      const int32_t digit =
+          skill_id / kGrowthSkillDigitDivisor % kGrowthSkillDigitModulo;
+      if (digit != 0 && digit != kGrowthSkillLastDigit) {
+        continue;
+      }
+      ids.push_back(skill_id);
     }
     std::ranges::sort(ids);
     return ids;
@@ -876,7 +994,7 @@ std::span<const int32_t> GrowthInfoSkills() {
   return skills;
 }
 
-void ApplyGuildSkills(PassiveSkillData& psd,
+void ApplyGuildSkills(PassiveSkillData& psd, const wz::SkillInfo& skills,
                       const std::span<const ApplySkill> guild_skills) {
   for (const ApplySkill& skill : guild_skills) {
     const bool listed = std::ranges::any_of(
@@ -885,7 +1003,7 @@ void ApplyGuildSkills(PassiveSkillData& psd,
                  skill.skill_id <= skill::SkillIdValue(range[1]);
         });
     const wz::SkillEntry* entry =
-        listed ? wz::SkillInfo::Get().GetSkill(skill.skill_id) : nullptr;
+        listed ? skills.GetSkill(skill.skill_id) : nullptr;
     if (entry != nullptr) {
       ApplyPassive(psd, *entry, skill.level, kSinglePassiveCount);
     }
@@ -935,12 +1053,12 @@ void ApplySkillRecord(PassiveSkillData& psd, const CharacterData& character,
 
 void ApplySkillRecords(PassiveSkillData& psd, const CharacterData& character,
                        const TemporaryStats& temporary,
-                       const PassiveSkillContext& context) {
+                       const PassiveSkillContext& context,
+                       const wz::SkillInfo& skills) {
   const int32_t job = character.character_stat().job;
   const bool zero = job::IsZeroJob(job);
   // GetPassiveSkillData 0x1492C30: a Zero in beta form reads the beta data
   const bool beta = zero && character.zero_info().is_beta;
-  const wz::SkillInfo& skills = wz::SkillInfo::Get();
   for (const std::span<const character::SkillRecord> records :
        {character.skill_records(), character.account_skill_records()}) {
     for (const character::SkillRecord& record : records) {
@@ -952,14 +1070,6 @@ void ApplySkillRecords(PassiveSkillData& psd, const CharacterData& character,
 
 void ApplyGrowthSkills(PassiveSkillData& psd, const CharacterData& character) {
   for (const int32_t skill_id : GrowthInfoSkills()) {
-    if (IsAnyOf(kExcludedGrowthSkills, skill_id)) {
-      continue;
-    }
-    const int32_t digit =
-        skill_id / kGrowthSkillDigitDivisor % kGrowthSkillDigitModulo;
-    if (digit != 0 && digit != kGrowthSkillLastDigit) {
-      continue;
-    }
     const skill::SkillLevel level = skill::GetSkillLevel(character, skill_id);
     if (level.entry != nullptr) {
       ApplyPassive(psd, *level.entry, level.level, kSinglePassiveCount);
@@ -968,7 +1078,8 @@ void ApplyGrowthSkills(PassiveSkillData& psd, const CharacterData& character) {
 }
 
 // UpdatePassiveSkillData 0x152C360: the active nick's nickSkill at level 1
-void ApplyNickItemSkill(PassiveSkillData& psd, const CharacterData& character) {
+void ApplyNickItemSkill(PassiveSkillData& psd, const CharacterData& character,
+                        const wz::SkillInfo& skills) {
   const int32_t nick_item = item::GetActiveNickItem(character);
   if (!item::IsNickItem(nick_item)) {
     return;
@@ -977,8 +1088,9 @@ void ApplyNickItemSkill(PassiveSkillData& psd, const CharacterData& character) {
   if (nick == nullptr || nick->nick_skill() <= 0) {
     return;
   }
-  ApplySkillAtLevel(psd, ApplySkill{.skill_id = nick->nick_skill(),
-                                    .level = kNickItemSkillLevel});
+  ApplySkillAtLevel(psd, skills,
+                    ApplySkill{.skill_id = nick->nick_skill(),
+                               .level = kNickItemSkillLevel});
 }
 
 // UpdatePassiveSkillData 0x152CDC5: a dice face above 1 adds aDiceInfo
@@ -1005,15 +1117,15 @@ void ApplyDiceInfo(PassiveSkillData& psd, const TemporaryStats& temporary) {
   psd.pad_r += dice.Get(DiceInfoSlot::kPadR);
   psd.mad_r += dice.Get(DiceInfoSlot::kMadR);
   psd.exp_r += dice.Get(DiceInfoSlot::kExpR);
-  PushImpr(psd.impr_values, psd.impr_count, dice.Get(DiceInfoSlot::kImpR));
+  PushImpr(psd.impr_values, dice.Get(DiceInfoSlot::kImpR));
   psd.asr_r += dice.Get(DiceInfoSlot::kAsrR);
   psd.ter_r += dice.Get(DiceInfoSlot::kTerR);
   psd.meso_r += dice.Get(DiceInfoSlot::kMesoR);
 }
 
 // Inner abilities apply whatever their psd flag, capped at maxLevel only
-void ApplyInnerAbilities(PassiveSkillData& psd,
-                         const CharacterData& character) {
+void ApplyInnerAbilities(PassiveSkillData& psd, const CharacterData& character,
+                         const wz::SkillInfo& skills) {
   const std::span<const character::CharacterPotentialSkill> abilities =
       character.records().character_potential_skills;
   for (uint8_t pos = kFirstInnerAbilityPos; pos <= kLastInnerAbilityPos;
@@ -1023,35 +1135,135 @@ void ApplyInnerAbilities(PassiveSkillData& psd,
     if (ability == abilities.end()) {
       continue;
     }
-    ApplySkillAtLevel(psd, {.skill_id = ability->skill_id,
-                            .level = int32_t{ability->skill_level}});
+    ApplySkillAtLevel(psd, skills,
+                      {.skill_id = ability->skill_id,
+                       .level = int32_t{ability->skill_level}});
   }
 }
 
 }  // namespace
 
+void PassiveSkillData::Reset() {
+  mhp_r = 0;
+  mmp_r = 0;
+  mhp_x = 0;
+  mmp_x = 0;
+  cr = 0;
+  cd_min = 0;
+  cd_max = 0;
+  acc_r = 0;
+  eva_r = 0;
+  ar = 0;
+  er = 0;
+  pdd_r = 0;
+  mdd_r = 0;
+  pd_r = 0;
+  md_r = 0;
+  dip_r = 0;
+  pdam_r = 0;
+  mdam_r = 0;
+  bdam_r = 0;
+  pad_r = 0;
+  mad_r = 0;
+  asr_r = 0;
+  ter_r = 0;
+  meso_r = 0;
+  exp_r = 0;
+  pad_x = 0;
+  mad_x = 0;
+  imd_r = 0;
+  psd_jump = 0;
+  psd_speed = 0;
+  psd_speed_max = 0;
+  pdd_x = 0;
+  mdd_x = 0;
+  acc_x = 0;
+  eva_x = 0;
+  str_x = 0;
+  dex_x = 0;
+  int_x = 0;
+  luk_x = 0;
+  action_speed = 0;
+  str_fx = 0;
+  dex_fx = 0;
+  int_fx = 0;
+  luk_fx = 0;
+  pdd2mdd = 0;
+  mdd2pdd = 0;
+  acc2mp = 0;
+  eva2hp = 0;
+  str2dex = 0;
+  dex2str = 0;
+  int2luk = 0;
+  luk2dex = 0;
+  lv2pad = 0;
+  lv2mad = 0;
+  str_r = 0;
+  dex_r = 0;
+  luk_r = 0;
+  int_r = 0;
+  mdf = 0;
+  lv2str = 0;
+  lv2dex = 0;
+  lv2int = 0;
+  lv2luk = 0;
+  stance_prop = 0;
+  lv2mmp = 0;
+  lv2mhp = 0;
+  bpdam_r = 0;
+  nbdam_r = 0;
+  tower_dam_r = 0;
+  minion_death_prop = 0;
+  dis_count_r = 0;
+  pq_point_r = 0;
+  buff_time_r = 0;
+  abnormal_dam_r = 0;
+  acc2dam = 0;
+  pdd2dam = 0;
+  mdd2dam = 0;
+  pdd2mdx = 0;
+  mdd2pdx = 0;
+  lv2pdam_x = 0;
+  lv2mdam_x = 0;
+  lv2dam_x = 0;
+  sudden_death_r = 0;
+  mhp2dam_x = 0;
+  mmp2dam_x = 0;
+  final_attack_dam_r = 0;
+  emc_dam_r = 0;
+  dam_absorb_shield_r = 0;
+  target_plus = 0;
+  psd_inc_max_dam = 0;
+  beast_tamer_mode_gated = false;
+  impr_values.clear();
+  addition_psds.clear();
+  weapon_psds.clear();
+}
+
 void PassiveSkillData::Update(const CharacterData& character,
                               const TemporaryStats& temporary,
                               const PassiveSkillContext& context) {
-  *this = {};
-  ApplyGuildSkills(*this, context.guild_skills);
-  ApplySkillRecords(*this, character, temporary, context);
-  ApplyNickItemSkill(*this, character);
-  ApplySkillAtLevel(*this, GetEventNameTagApplySkill(character, context.now));
-  ApplySkillAtLevel(*this, context.ps_enchant_skill);
+  Reset();
+  const wz::SkillInfo& skills = wz::SkillInfo::Get();
+  ApplyGuildSkills(*this, skills, context.guild_skills);
+  ApplySkillRecords(*this, character, temporary, context, skills);
+  ApplyNickItemSkill(*this, character, skills);
+  ApplySkillAtLevel(*this, skills,
+                    GetEventNameTagApplySkill(character, context.now));
+  ApplySkillAtLevel(*this, skills, context.ps_enchant_skill);
   ApplyGrowthSkills(*this, character);
   ApplyDiceInfo(*this, temporary);
-  ApplyInnerAbilities(*this, character);
+  ApplyInnerAbilities(*this, character, skills);
   for (const ApplySkill& skill :
        GetCharacterCardApplySkills(character.MakeCharacterCard()).view()) {
-    ApplySkillAtLevel(*this, skill);
+    ApplySkillAtLevel(*this, skills, skill);
   }
   for (const ApplySkill& skill :
        GetFarmApplySkills(character.records().farm_monsters,
                           context.farm_potential_time)
            .view()) {
     if (!IsAnyOf(kExcludedFarmSkills, skill.skill_id)) {
-      ApplySkillAtLevel(*this, skill);
+      ApplySkillAtLevel(*this, skills, skill);
     }
   }
   RevisePassiveSkillData();
@@ -1059,8 +1271,7 @@ void PassiveSkillData::Update(const CharacterData& character,
 
 const AdditionPsd* PassiveSkillData::FindAdditionPsd(
     const int32_t skill_id) const {
-  for (const KeyedAdditionPsd& entry :
-       std::span(addition_psds).first(addition_psd_count)) {
+  for (const KeyedAdditionPsd& entry : addition_psds) {
     if (entry.key == skill_id) {
       return &entry.psd;
     }
@@ -1070,8 +1281,7 @@ const AdditionPsd* PassiveSkillData::FindAdditionPsd(
 
 const AdditionPsd* PassiveSkillData::FindWeaponPsd(
     const int32_t weapon_type) const {
-  for (const KeyedAdditionPsd& entry :
-       std::span(weapon_psds).first(weapon_psd_count)) {
+  for (const KeyedAdditionPsd& entry : weapon_psds) {
     if (entry.key == weapon_type) {
       return &entry.psd;
     }
@@ -1090,11 +1300,9 @@ bool ForcedStat::IsForced() const {
 }
 
 int32_t BasicStat::GetSetItemMobDamR(const int32_t mob_template_id) const {
-  const std::span<const SetItemMobDamR> table =
-      std::span(set_item_mob_dam_r).first(set_item_mob_dam_r_count);
-  const auto found = std::ranges::find(table, mob_template_id,
-                                       &SetItemMobDamR::mob_template_id);
-  return found != table.end() ? found->damage_r : 0;
+  const auto* const found = std::ranges::find(
+      set_item_mob_dam_r, mob_template_id, &SetItemMobDamR::mob_template_id);
+  return found != set_item_mob_dam_r.end() ? found->damage_r : 0;
 }
 
 int32_t BasicStat::GetHpUpByWill() const { return TraitHpMp(will); }
@@ -1112,24 +1320,23 @@ int32_t GetTotalChuc(const CharacterData& character,
   const bool zero = job::IsZeroJob(character.character_stat().job);
   const int16_t shield = static_cast<int16_t>(BodyPart::kShield);
   int32_t total = 0;
-  for (int16_t position = 0; position >= last_position; --position) {
-    if (zero && position == -shield) {
-      continue;
+  equips.ForEachItem([&](const inventory::InventoryItem& slot) {
+    if (slot.position > 0 || slot.position < last_position) {
+      return;
     }
-    const inventory::InventoryItem* slot = equips.Find(position);
-    if (slot == nullptr) {
-      continue;
+    if (zero && slot.position == -shield) {
+      return;
     }
-    const auto* equip = std::get_if<item::ItemSlotEquip>(&slot->item);
+    const auto* equip = item::GetEquip(slot.item);
     if (equip == nullptr) {
-      continue;
+      return;
     }
     const int32_t category = equip->base.item_id / kEquipCategoryDivisor;
     const int32_t times =
         category == static_cast<int32_t>(item::EquipCategory::kLongcoat) ? 2
                                                                          : 1;
     total += times * equip->option.chuc;
-  }
+  });
   return total;
 }
 
@@ -1233,21 +1440,19 @@ struct StatToHpMpInput {
 // BasicStat::SetFrom 0xD22540 adds each OptionToMob pair into +204
 void AddSetItemMobDamR(BasicStat& basic, const int32_t mob_template_id,
                        const int32_t damage_r) {
-  const std::span<SetItemMobDamR> table =
-      std::span(basic.set_item_mob_dam_r).first(basic.set_item_mob_dam_r_count);
-  if (const auto found = std::ranges::find(table, mob_template_id,
-                                           &SetItemMobDamR::mob_template_id);
-      found != table.end()) {
+  if (auto* const found = std::ranges::find(basic.set_item_mob_dam_r,
+                                            mob_template_id,
+                                            &SetItemMobDamR::mob_template_id);
+      found != basic.set_item_mob_dam_r.end()) {
     found->damage_r += damage_r;
     return;
   }
-  if (basic.set_item_mob_dam_r_count >= basic.set_item_mob_dam_r.size()) {
+  if (basic.set_item_mob_dam_r.try_push_back(SetItemMobDamR{
+          .mob_template_id = mob_template_id, .damage_r = damage_r}) ==
+      nullptr) {
     util::LogError("[Stat] set OptionToMob table full, mob {} dropped",
                    mob_template_id);
-    return;
   }
-  basic.set_item_mob_dam_r[basic.set_item_mob_dam_r_count++] =
-      SetItemMobDamR{.mob_template_id = mob_template_id, .damage_r = damage_r};
 }
 
 // The same two functions. previous counts twice, as in the client
@@ -1283,7 +1488,7 @@ void BasicStat::SetFrom(const CharacterData& character,
   const CharacterStat& stat = character.character_stat();
   gender = stat.gender;
   item_addition = equipped.unread_elem_boost;
-  set_item_mob_dam_r_count = 0;
+  set_item_mob_dam_r.clear();
   level = stat.level;
   job = stat.job;
   str = stat.str;
@@ -1301,8 +1506,12 @@ void BasicStat::SetFrom(const CharacterData& character,
   pvp_damage = 0;
   attack_count_inc_by_equip = 0;
 
+  const wz::ItemInfo& items = wz::ItemInfo::Get();
+  const wz::ItemOptionInfo& option_info = wz::ItemOptionInfo::Get();
   const bool no_mana = character::IsNoManaJob(job);
   const bool kanna = IsKannaJob(job);
+  const bool dslayer_born = IsDSlayerJobBorn(job);
+  const bool has_temp = !temporary.empty();
   int32_t mhp_rate = 0;
   int32_t mmp_rate = 0;
   for (const SkillId skill_id : kMhpMmpRateSkills) {
@@ -1329,7 +1538,7 @@ void BasicStat::SetFrom(const CharacterData& character,
     dex_rate += equip.stat_r;
     int_rate += equip.stat_r;
     luk_rate += equip.stat_r;
-    if (IsNoPotentialFieldtype(worn.item, options.field_type) ||
+    if (HasNoPotentialFieldtype(items, worn.item, options.field_type) ||
         equip.durability == 0 || worn.equip->IsVestige() ||
         worn.zero_beta_hidden) {
       continue;
@@ -1340,8 +1549,8 @@ void BasicStat::SetFrom(const CharacterData& character,
     luk += equip.luk;
     mhp += equip.max_hp;
     const bool demon_shield =
-        worn.equip->base.item_id / kItemIdThousands == kDemonShieldPrefix &&
-        IsDSlayerJobBorn(job);
+        dslayer_born &&
+        worn.equip->base.item_id / kItemIdThousands == kDemonShieldPrefix;
     if (!no_mana || demon_shield) {
       mmp += equip.max_mp;
     }
@@ -1352,23 +1561,29 @@ void BasicStat::SetFrom(const CharacterData& character,
     equip_craft += equip.craft;
     pvp_damage += equip.pvp_damage;
     if (worn.equip->base.IsCashItem()) {
-      ApplyCashItemOption(*this, worn.equip->cash_item_option, options.now);
+      ApplyCashItemOption(*this, worn.equip->cash_item_option(), options.now);
     }
     if (worn.item == nullptr) {
       continue;
     }
     // 0xD22E10: Item.wz incAttackCount, at most one line in all
-    attack_count_inc_by_equip = std::min(
-        util::AddWrapped(
-            attack_count_inc_by_equip,
-            util::ParseInt32(worn.item->inc_attack_count()).value_or(0)),
-        kMaxAttackCountIncByEquip);
-    mhp_rate += worn.item->inc_mh_pr();
-    if (!no_mana) {
-      mmp_rate += worn.item->inc_mm_pr();
+    if (const std::string_view inc_attack_count =
+            worn.item->inc_attack_count();
+        !inc_attack_count.empty()) {
+      attack_count_inc_by_equip = std::min(
+          util::AddWrapped(attack_count_inc_by_equip,
+                           util::ParseInt32(inc_attack_count).value_or(0)),
+          kMaxAttackCountIncByEquip);
     }
-    if (kanna && worn.item->inc_mm_pr() > 0) {
-      mhp_rate += worn.item->inc_mm_pr();
+    mhp_rate += worn.item->inc_mh_pr();
+    if (!no_mana || kanna) {
+      const int32_t inc_mm_pr = worn.item->inc_mm_pr();
+      if (!no_mana) {
+        mmp_rate += inc_mm_pr;
+      }
+      if (kanna && inc_mm_pr > 0) {
+        mhp_rate += inc_mm_pr;
+      }
     }
     if (!item_options) {
       continue;
@@ -1391,12 +1606,6 @@ void BasicStat::SetFrom(const CharacterData& character,
   }
   // The NonBP loop reads the raw arrays: 2 and 6 never, 5 only for a Zero
   // beta (with the linked cash parts), 4 only with CheckBitsCase
-  std::array<const item::ItemSlotEquip*, kMaxStatBodyPart + 1> real_cash{};
-  for (const EquippedItem& worn : equipped.view()) {
-    if (worn.cash) {
-      real_cash[static_cast<size_t>(worn.part)] = worn.equip;
-    }
-  }
   const auto apply_non_bp = [&](const item::ItemSlotEquip& equip,
                                 const uint8_t array) {
     if (equip.item.durability == 0 || equip.IsVestige()) {
@@ -1417,21 +1626,23 @@ void BasicStat::SetFrom(const CharacterData& character,
       equip_craft += equip.item.craft;
       pvp_damage += equip.item.pvp_damage;
       if (equip.base.IsCashItem()) {
-        ApplyCashItemOption(*this, equip.cash_item_option, options.now);
+        ApplyCashItemOption(*this, equip.cash_item_option(), options.now);
       }
       return;
     }
-    const wz::ItemTemplate* item =
-        wz::ItemInfo::Get().GetItem(equip.base.item_id);
+    const wz::ItemTemplate* item = items.GetItem(equip.base.item_id);
     if (item == nullptr) {
       return;
     }
     mhp_rate += item->inc_mh_pr();
-    if (!no_mana) {
-      mmp_rate += item->inc_mm_pr();
-    }
-    if (kanna && item->inc_mm_pr() > 0) {
-      mhp_rate += item->inc_mm_pr();
+    if (!no_mana || kanna) {
+      const int32_t inc_mm_pr = item->inc_mm_pr();
+      if (!no_mana) {
+        mmp_rate += inc_mm_pr;
+      }
+      if (kanna && inc_mm_pr > 0) {
+        mhp_rate += inc_mm_pr;
+      }
     }
     if (!item_options) {
       return;
@@ -1440,23 +1651,24 @@ void BasicStat::SetFrom(const CharacterData& character,
       if ((equip.option.socket_state & (kNonBpFilledSocketFlag << socket)) !=
           0) {
         ApplySocketOption(*this, option_rate,
-                          wz::ItemOptionInfo::Get().GetSocketOption(
+                          option_info.GetSocketOption(
                               equip.option.sockets[socket]),
                           no_mana, kanna);
       }
     }
     if (equip.base.IsCashItem()) {
-      ApplyCashItemOption(*this, equip.cash_item_option, options.now);
+      ApplyCashItemOption(*this, equip.cash_item_option(), options.now);
     }
     const PotentialOptionLines lines = GetPotentialOptionLines(equip);
     if (lines.first < lines.last) {
       const item::PotentialOptionLevels levels =
           item::GetItemPotentialOptionLevel(equip, item);
       for (size_t line = lines.first; line < lines.last; ++line) {
-        ApplyItemOption(
-            *this, option_rate,
-            FindItemOptionLevel(equip.GetPotentialOption(line), levels[line]),
-            no_mana, kanna);
+        ApplyItemOption(*this, option_rate,
+                        FindItemOptionLevel(option_info,
+                                            equip.GetPotentialOption(line),
+                                            levels[line]),
+                        no_mana, kanna);
       }
     }
   };
@@ -1475,6 +1687,12 @@ void BasicStat::SetFrom(const CharacterData& character,
     apply_non_bp(*worn.worn.equip, worn.array);
   }
   if (job::IsZeroJob(job) && character.zero_info().is_beta) {
+    std::array<const item::ItemSlotEquip*, kMaxStatBodyPart + 1> real_cash{};
+    for (const EquippedItem& worn : equipped.view()) {
+      if (worn.cash) {
+        real_cash[static_cast<size_t>(worn.part)] = worn.equip;
+      }
+    }
     for (size_t i = 0; i < zero_parts.size(); ++i) {
       const item::ItemSlotEquip* equip = zero_parts[i];
       if (equip == nullptr &&
@@ -1544,8 +1762,9 @@ void BasicStat::SetFrom(const CharacterData& character,
     mmp += inc.mmp;
     mmp += Percent(mmp_before_inc, inc.mmp_r);
   }
-  craft = character::NonCombatStatLevelFromExp(stat.craft_exp + equip_craft +
-                                               temporary.GetValue(CTS::kCraft));
+  craft = character::NonCombatStatLevelFromExp(
+      stat.craft_exp + equip_craft +
+      (has_temp ? temporary.GetValue(CTS::kCraft) : 0));
 
   const int32_t stat_level = stat.level;
   str += psd.str_x + Percent(psd.lv2str, stat_level);
@@ -1553,45 +1772,47 @@ void BasicStat::SetFrom(const CharacterData& character,
   int_ += psd.int_x + Percent(psd.lv2int, stat_level);
   luk += psd.luk_x + Percent(psd.lv2luk, stat_level);
 
-  if (const int32_t dex_r = temporary.GetValue(CTS::kDEXR); dex_r > 0) {
-    dex += Percent(stat.dex, dex_r);
-  }
-  const int32_t stat_up = temporary.GetValue(CTS::kBasicStatUp);
-  str += Percent(stat.str, stat_up);
-  int_ += Percent(stat.int_, stat_up);
-  dex += Percent(stat.dex, stat_up);
-  luk += Percent(stat.luk, stat_up);
-
-  // SpiritLink's rate is the x of the reason skill at this character's level
   int32_t spirit_link_rate = 0;
-  const int32_t spirit_link = temporary.GetValue(CTS::kSpiritLink);
-  const int32_t spirit_link_skill = temporary.GetReason(CTS::kSpiritLink);
-  if (spirit_link > 0 &&
-      spirit_link_skill != skill::SkillIdValue(kSpiritLinkExcludedReason) &&
-      (spirit_link & kSpiritLinkMaxHpMpFlag) != 0) {
-    const skill::SkillLevel level =
-        skill::GetSkillLevel(character, spirit_link_skill);
-    if (level.entry != nullptr) {
-      spirit_link_rate = level.entry->GetLevelData(level.level).x();
+  if (has_temp) {
+    if (const int32_t dex_r = temporary.GetValue(CTS::kDEXR); dex_r > 0) {
+      dex += Percent(stat.dex, dex_r);
     }
-  }
+    const int32_t stat_up = temporary.GetValue(CTS::kBasicStatUp);
+    str += Percent(stat.str, stat_up);
+    int_ += Percent(stat.int_, stat_up);
+    dex += Percent(stat.dex, stat_up);
+    luk += Percent(stat.luk, stat_up);
 
-  if (const int32_t all = temporary.GetValue(CTS::kIndieAllStat); all > 0) {
-    str += all;
-    dex += all;
-    int_ += all;
-    luk += all;
+    // SpiritLink's rate is the x of the reason skill at this character's level
+    const int32_t spirit_link = temporary.GetValue(CTS::kSpiritLink);
+    const int32_t spirit_link_skill = temporary.GetReason(CTS::kSpiritLink);
+    if (spirit_link > 0 &&
+        spirit_link_skill != skill::SkillIdValue(kSpiritLinkExcludedReason) &&
+        (spirit_link & kSpiritLinkMaxHpMpFlag) != 0) {
+      const skill::SkillLevel link_level =
+          skill::GetSkillLevel(character, spirit_link_skill);
+      if (link_level.entry != nullptr) {
+        spirit_link_rate = link_level.entry->GetLevelData(link_level.level).x();
+      }
+    }
+
+    if (const int32_t all = temporary.GetValue(CTS::kIndieAllStat); all > 0) {
+      str += all;
+      dex += all;
+      int_ += all;
+      luk += all;
+    }
+    str += std::max(temporary.GetValue(CTS::kIndieSTR), 0);
+    dex += std::max(temporary.GetValue(CTS::kIndieDEX), 0);
+    int_ += std::max(temporary.GetValue(CTS::kIndieINT), 0);
+    luk += std::max(temporary.GetValue(CTS::kIndieLUK), 0);
+    str += temporary.GetValue(CTS::kSTR);
+    int_ += temporary.GetValue(CTS::kINT);
+    dex += temporary.GetValue(CTS::kDEX);
+    luk += temporary.GetValue(CTS::kLUK);
+    pvp_damage += temporary.GetValue(CTS::kPVPDamage);
+    pvp_damage += temporary.GetValue(CTS::kPVPDamageSkill);
   }
-  str += std::max(temporary.GetValue(CTS::kIndieSTR), 0);
-  dex += std::max(temporary.GetValue(CTS::kIndieDEX), 0);
-  int_ += std::max(temporary.GetValue(CTS::kIndieINT), 0);
-  luk += std::max(temporary.GetValue(CTS::kIndieLUK), 0);
-  str += temporary.GetValue(CTS::kSTR);
-  int_ += temporary.GetValue(CTS::kINT);
-  dex += temporary.GetValue(CTS::kDEX);
-  luk += temporary.GetValue(CTS::kLUK);
-  pvp_damage += temporary.GetValue(CTS::kPVPDamage);
-  pvp_damage += temporary.GetValue(CTS::kPVPDamageSkill);
 
   if (forced.str > 0) {
     str = forced.str;
@@ -1606,11 +1827,14 @@ void BasicStat::SetFrom(const CharacterData& character,
     luk = forced.luk;
   }
 
-  if (const int32_t stat_r = temporary.GetValue(CTS::kIndieStatR); stat_r > 0) {
-    str_rate += stat_r;
-    dex_rate += stat_r;
-    int_rate += stat_r;
-    luk_rate += stat_r;
+  if (has_temp) {
+    if (const int32_t stat_r = temporary.GetValue(CTS::kIndieStatR);
+        stat_r > 0) {
+      str_rate += stat_r;
+      dex_rate += stat_r;
+      int_rate += stat_r;
+      luk_rate += stat_r;
+    }
   }
   str_rate += psd.str_r;
   dex_rate += psd.dex_r;
@@ -1639,63 +1863,90 @@ void BasicStat::SetFrom(const CharacterData& character,
   const int32_t multilateral =
       GetMultilateralBuff(character, MultilateralBuff::kMaxHpMp);
   mhp += psd.mhp_x;
-  mhp += temporary.GetValue(CTS::kEMHP);
-  mhp += temporary.GetValue(CTS::kIncMaxHP);
+  if (has_temp) {
+    mhp += temporary.GetValue(CTS::kEMHP);
+    mhp += temporary.GetValue(CTS::kIncMaxHP);
+  }
   mhp += GetHpUpByWill();
-  mhp += temporary.GetValue(CTS::kIndieMHP);
+  if (has_temp) {
+    mhp += temporary.GetValue(CTS::kIndieMHP);
+  }
   mhp += psd.lv2mhp * stat_level;
   mhp += GetHpUpByStarForce(character);
-  const int32_t max_hp_buff_rate = std::max(
-      {temporary.GetValue(CTS::kMaxHP), temporary.GetValue(CTS::kConversion),
-       temporary.GetValue(CTS::kBeastFormMaxHP)});
-  mhp += Percent(mhp, temporary.GetValue(CTS::kBattlePvPHelenaMark) +
-                          spirit_link_rate + psd.mhp_r +
-                          temporary.GetValue(CTS::kIndieMHPR) +
-                          max_hp_buff_rate + mhp_rate);
+  int32_t mhp_total_rate = psd.mhp_r + mhp_rate;
+  if (has_temp) {
+    const int32_t max_hp_buff_rate = std::max(
+        {temporary.GetValue(CTS::kMaxHP), temporary.GetValue(CTS::kConversion),
+         temporary.GetValue(CTS::kBeastFormMaxHP)});
+    mhp_total_rate = temporary.GetValue(CTS::kBattlePvPHelenaMark) +
+                     spirit_link_rate + psd.mhp_r +
+                     temporary.GetValue(CTS::kIndieMHPR) + max_hp_buff_rate +
+                     mhp_rate;
+  }
+  mhp += Percent(mhp, mhp_total_rate);
   mhp += Percent(mhp, multilateral);
-  mhp +=
-      Percent(StatToHpMpTotal(
-                  {.base = std::max(CalcBasePeva(*this), CalcBaseMeva(*this)),
-                   .previous = previous.eva(),
-                   .inc = previous.GetIncEva(character, temporary),
-                   .indie = temporary.GetValue(CTS::kIndieEVA),
-                   .bless = GetBlessEva(temporary),
-                   .rate = psd.eva_r + previous.item_eva_r(),
-                   .flat = psd.eva_x}),
-              psd.eva2hp);
-  mhp -= Percent(mhp, temporary.GetValue(CTS::kMHPCutR));
+  if (psd.eva2hp != 0) {
+    mhp +=
+        Percent(StatToHpMpTotal(
+                    {.base = std::max(CalcBasePeva(*this), CalcBaseMeva(*this)),
+                     .previous = previous.eva(),
+                     .inc = previous.GetIncEva(character, temporary),
+                     .indie = temporary.GetValue(CTS::kIndieEVA),
+                     .bless = GetBlessEva(temporary),
+                     .rate = psd.eva_r + previous.item_eva_r(),
+                     .flat = psd.eva_x}),
+                psd.eva2hp);
+  }
+  if (has_temp) {
+    mhp -= Percent(mhp, temporary.GetValue(CTS::kMHPCutR));
+  }
 
   if (!no_mana) {
-    mmp += temporary.GetValue(CTS::kEMMP);
-    mmp += temporary.GetValue(CTS::kIncMaxMP);
+    if (has_temp) {
+      mmp += temporary.GetValue(CTS::kEMMP);
+      mmp += temporary.GetValue(CTS::kIncMaxMP);
+    }
     mmp += GetMpUpBySense();
-    mmp += temporary.GetValue(CTS::kIndieMMP);
+    if (has_temp) {
+      mmp += temporary.GetValue(CTS::kIndieMMP);
+    }
     mmp += psd.mmp_x;
-    mmp += Percent(mmp, temporary.GetValue(CTS::kBattlePvPHelenaWindSpirit) +
-                            psd.mmp_r + temporary.GetValue(CTS::kIndieMMPR) +
-                            spirit_link_rate +
-                            temporary.GetValue(CTS::kHowlingMaxMP) +
-                            temporary.GetValue(CTS::kMaxMP) + mmp_rate);
-    mmp +=
-        Percent(StatToHpMpTotal(
-                    {.base = std::max(CalcBasePacc(*this), CalcBaseMacc(*this)),
-                     .previous = previous.acc(),
-                     .inc = previous.GetIncAcc(character, temporary),
-                     .indie = temporary.GetValue(CTS::kIndieACC),
-                     .bless = GetBlessAcc(temporary),
-                     .rate = psd.acc_r + previous.item_acc_r(),
-                     .flat = psd.acc_x}),
-                psd.acc2mp);
+    int32_t mmp_total_rate = psd.mmp_r + mmp_rate;
+    if (has_temp) {
+      mmp_total_rate = temporary.GetValue(CTS::kBattlePvPHelenaWindSpirit) +
+                       psd.mmp_r + temporary.GetValue(CTS::kIndieMMPR) +
+                       spirit_link_rate +
+                       temporary.GetValue(CTS::kHowlingMaxMP) +
+                       temporary.GetValue(CTS::kMaxMP) + mmp_rate;
+    }
+    mmp += Percent(mmp, mmp_total_rate);
+    if (psd.acc2mp != 0) {
+      mmp +=
+          Percent(StatToHpMpTotal(
+                      {.base =
+                           std::max(CalcBasePacc(*this), CalcBaseMacc(*this)),
+                       .previous = previous.acc(),
+                       .inc = previous.GetIncAcc(character, temporary),
+                       .indie = temporary.GetValue(CTS::kIndieACC),
+                       .bless = GetBlessAcc(temporary),
+                       .rate = psd.acc_r + previous.item_acc_r(),
+                       .flat = psd.acc_x}),
+                  psd.acc2mp);
+    }
     mmp += psd.lv2mmp * stat_level;
     mmp += Percent(mmp, multilateral);
-    mmp -= Percent(mmp, temporary.GetValue(CTS::kMMPCutR));
+    if (has_temp) {
+      mmp -= Percent(mmp, temporary.GetValue(CTS::kMMPCutR));
+    }
   }
-  if (IsDSlayerJobBorn(job) || job::IsZeroJob(job)) {
-    mmp += psd.mdf + temporary.GetValue(CTS::kIndieMDF);
+  if (dslayer_born || job::IsZeroJob(job)) {
+    mmp += psd.mdf + (has_temp ? temporary.GetValue(CTS::kIndieMDF) : 0);
   }
-  if (const int32_t mp_limit = temporary.GetValue(CTS::kLimitMP);
-      !no_mana && mp_limit > 0 && mp_limit < mmp) {
-    mmp = mp_limit;
+  if (has_temp && !no_mana) {
+    if (const int32_t mp_limit = temporary.GetValue(CTS::kLimitMP);
+        mp_limit > 0 && mp_limit < mmp) {
+      mmp = mp_limit;
+    }
   }
   mhp = std::min(mhp, stat.pvp_mode_type == kHighMaxHpPvpModeType
                           ? kMaxBasicHpHighPvpMode

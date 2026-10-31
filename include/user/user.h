@@ -327,11 +327,15 @@ class User : public std::enable_shared_from_this<User> {
                                  std::span<const int64_t> values);
   [[nodiscard]] const game::skill::ClientCalcDamageValues&
   client_calc_damage_values() const {
-    return client_calc_damage_values_;
+    return client_calc_damage_values_ != nullptr
+               ? *client_calc_damage_values_
+               : EmptyClientCalcDamageValues();
   }
   [[nodiscard]] game::skill::ClientCalcDamageValues&
   mutable_client_calc_damage_values() {
-    return client_calc_damage_values_;
+    return client_calc_damage_values_ != nullptr
+               ? *client_calc_damage_values_
+               : EnsureClientCalcDamageValues();
   }
   // CP 255 kUserCalcDamageStatSetRequest
   void OnCalcDamageStatSetRequest();
@@ -340,12 +344,12 @@ class User : public std::enable_shared_from_this<User> {
   void RunSetFieldStatEvents();
 
   [[nodiscard]] const RemoteUserState& remote_state() const {
-    return remote_state_;
+    return remote_state_ != nullptr ? *remote_state_ : EmptyRemoteUserState();
   }
 
   [[nodiscard]] const std::vector<std::pair<uint32_t, uint32_t>>&
   client_options() const {
-    return client_options_;
+    return cold_ != nullptr ? cold_->client_options : EmptyClientOptions();
   }
   [[nodiscard]] bool dev() const { return dev_; }
   [[nodiscard]] uint32_t old_driver_id() const { return old_driver_id_; }
@@ -354,12 +358,12 @@ class User : public std::enable_shared_from_this<User> {
   }
   [[nodiscard]] const std::vector<std::pair<int32_t, std::string>>&
   text_equip_info() const {
-    return text_equip_info_;
+    return cold_ != nullptr ? cold_->text_equip_info : EmptyTextEquipInfo();
   }
 
   [[nodiscard]] const std::optional<UnknownUserState31472>& unknown_31472()
       const {
-    return unknown_31472_;
+    return cold_ != nullptr ? cold_->unknown_31472 : EmptyUnknown31472();
   }
 
   [[nodiscard]] game::field::Field* field() const { return field_; }
@@ -377,26 +381,28 @@ class User : public std::enable_shared_from_this<User> {
   }
   // CalcDamage +0, seeded with damage_seeds() as the client seeds it
   [[nodiscard]] const game::combat::DamageReplay& damage_replay() const {
-    return damage_replay_;
+    return damage_replay_ != nullptr ? *damage_replay_ : EmptyDamageReplay();
   }
   [[nodiscard]] game::combat::DamageReplay& mutable_damage_replay() {
-    return damage_replay_;
+    return damage_replay_ != nullptr ? *damage_replay_ : EnsureDamageReplay();
   }
   // CalcDamage +0x40 and +0x104, which CP 111 draws
   [[nodiscard]] const game::combat::MobHitReplay& mob_hit_replay() const {
-    return mob_hit_replay_;
+    return mob_hit_replay_ != nullptr ? *mob_hit_replay_ : EmptyMobHitReplay();
   }
   [[nodiscard]] game::combat::MobHitReplay& mutable_mob_hit_replay() {
-    return mob_hit_replay_;
+    return mob_hit_replay_ != nullptr ? *mob_hit_replay_ : EnsureMobHitReplay();
   }
   // CalcDamage +0xA0, which CP 503 summon attacks draw
   [[nodiscard]] const game::combat::SummonedDamageReplay&
   summoned_damage_replay() const {
-    return summoned_damage_replay_;
+    return summoned_damage_replay_ != nullptr ? *summoned_damage_replay_
+                                              : EmptySummonedDamageReplay();
   }
   [[nodiscard]] game::combat::SummonedDamageReplay&
   mutable_summoned_damage_replay() {
-    return summoned_damage_replay_;
+    return summoned_damage_replay_ != nullptr ? *summoned_damage_replay_
+                                              : EnsureSummonedDamageReplay();
   }
   // Every P/MDamageForSvM input of one CP 503. skills must outlive it
   [[nodiscard]] game::combat::SummonedReplayInput MakeSummonedReplayInput(
@@ -477,19 +483,21 @@ class User : public std::enable_shared_from_this<User> {
 
   [[nodiscard]] std::chrono::steady_clock::time_point
   last_character_info_request() const {
-    return last_character_info_request_;
+    return cold_ != nullptr ? cold_->last_character_info_request
+                            : std::chrono::steady_clock::time_point{};
   }
   void set_last_character_info_request(
       const std::chrono::steady_clock::time_point now) {
-    last_character_info_request_ = now;
+    EnsureCold().last_character_info_request = now;
   }
   // CP 700 member search and CP 701 party search, for the server cooldown
   [[nodiscard]] std::chrono::steady_clock::time_point& last_party_search(
       const bool members) {
-    return members ? last_party_member_search_ : last_party_search_;
+    ColdState& cold = EnsureCold();
+    return members ? cold.last_party_member_search : cold.last_party_search;
   }
   [[nodiscard]] game::chat::ChatHelper& mutable_chat_helper() {
-    return chat_helper_;
+    return EnsureCold().chat_helper;
   }
   // CWvsContext::SendEmotionChange 0x16FFA80 gate. True takes the slot
   [[nodiscard]] bool TryEmotionChange(
@@ -520,11 +528,10 @@ class User : public std::enable_shared_from_this<User> {
   }
   // The GuildService's view of this user's guild, guild id 0 for none
   [[nodiscard]] const world::guild::GuildMembership& guild_membership() const {
-    return guild_membership_;
+    return guild_membership_ != nullptr ? *guild_membership_
+                                        : EmptyGuildMembership();
   }
-  void set_guild_membership(const world::guild::GuildMembership& membership) {
-    guild_membership_ = membership;
-  }
+  void set_guild_membership(const world::guild::GuildMembership& membership);
   // LP 105 InputGuildName: the client's name input for a new guild
   void OpenGuildNameInput();
   // LP 105 InputMark: the client's guild mark dialog
@@ -585,11 +592,10 @@ class User : public std::enable_shared_from_this<User> {
       std::chrono::steady_clock::time_point now);
 
   [[nodiscard]] const client::ClientEnvironment& client_environment() const {
-    return client_environment_;
+    return cold_ != nullptr ? cold_->client_environment
+                            : EmptyClientEnvironment();
   }
-  void set_client_environment(client::ClientEnvironment environment) {
-    client_environment_ = std::move(environment);
-  }
+  void set_client_environment(client::ClientEnvironment environment);
 
   // Only Field::AddUser and Field::RemoveUser call these two
   void OnEnterField(game::field::Field& field, uint32_t field_id,
@@ -820,10 +826,10 @@ class User : public std::enable_shared_from_this<User> {
   // Client CUser +0xBB30, the one summoned familiar
   [[nodiscard]] const std::optional<game::familiar::Familiar>&
   summoned_familiar() const {
-    return familiar_;
+    return cold_ != nullptr ? cold_->familiar : EmptyFamiliar();
   }
   [[nodiscard]] game::familiar::Familiar* mutable_summoned_familiar() {
-    return familiar_ ? &*familiar_ : nullptr;
+    return cold_ != nullptr && cold_->familiar ? &*cold_->familiar : nullptr;
   }
   [[nodiscard]] const game::character::FamiliarRecord* FindFamiliarRecord(
       uint32_t familiar_id) const;
@@ -866,10 +872,12 @@ class User : public std::enable_shared_from_this<User> {
   // Ends its buffs and drops it, and the id comes back on arrival
   [[nodiscard]] uint32_t TakeFamiliarForMigration();
   [[nodiscard]] uint32_t carried_familiar_id() const {
-    return carried_familiar_id_;
+    return cold_ != nullptr ? cold_->carried_familiar_id : 0;
   }
   void set_carried_familiar_id(const uint32_t familiar_id) {
-    carried_familiar_id_ = familiar_id;
+    if (familiar_id != 0 || cold_ != nullptr) {
+      EnsureCold().carried_familiar_id = familiar_id;
+    }
   }
 
   // Sets the allocator new items take their serial numbers from
@@ -967,7 +975,7 @@ class User : public std::enable_shared_from_this<User> {
 
   // NPC shop (CShopDlg). The session keeps the snapshot it opened with
   [[nodiscard]] const std::optional<OpenShopSession>& open_shop() const {
-    return open_shop_;
+    return cold_ != nullptr ? cold_->open_shop : EmptyOpenShop();
   }
   // The last NPC object CP 134 talked to, for a script's npc:openShop
   [[nodiscard]] uint32_t selected_npc_object_id() const {
@@ -987,16 +995,24 @@ class User : public std::enable_shared_from_this<User> {
   void ShopSell(const game::shop::ShopSellRequest& request);
   void ShopRecharge(int16_t position);
   // CP 137 mode 3, answered with nothing
-  void CloseShop() { open_shop_.reset(); }
+  void CloseShop() {
+    if (cold_ != nullptr) {
+      cold_->open_shop.reset();
+    }
+  }
 
   // Trunk (CTrunkDlg). Loaded per dialog and never carried past it
   [[nodiscard]] const world::trunk::Trunk* trunk() const {
-    return trunk_.get();
+    return cold_ != nullptr ? cold_->trunk.get() : nullptr;
   }
-  [[nodiscard]] bool trunk_open() const { return open_trunk_.has_value(); }
-  [[nodiscard]] bool trunk_dirty() const { return trunk_dirty_; }
+  [[nodiscard]] bool trunk_open() const {
+    return cold_ != nullptr && cold_->open_trunk.has_value();
+  }
+  [[nodiscard]] bool trunk_dirty() const {
+    return cold_ != nullptr && cold_->trunk_dirty;
+  }
   [[nodiscard]] bool trunk_move_in_flight() const {
-    return trunk_move_in_flight_;
+    return cold_ != nullptr && cold_->trunk_move_in_flight;
   }
   // The load ticket, nullopt when the client must not get another LP 22
   [[nodiscard]] std::optional<uint64_t> BeginTrunkLoad(
@@ -1129,7 +1145,7 @@ class User : public std::enable_shared_from_this<User> {
   void LoadSkillCooltimes(std::chrono::steady_clock::time_point now);
   void StoreSkillCooltimes(std::chrono::steady_clock::time_point now);
   void StoreSkillCooltimesTo(
-      std::vector<game::character::SkillCooltime>& stored,
+      game::character::CompactVec<game::character::SkillCooltime>& stored,
       std::chrono::steady_clock::time_point now) const;
 
   // A running skill cooltime. The record holds it while the user is away
@@ -1148,6 +1164,78 @@ class User : public std::enable_shared_from_this<User> {
     int32_t skill_id = 0;
     std::chrono::steady_clock::time_point expire;
   };
+  // The field a played Effect.wz scene sends the client to, and from when
+  struct ReservedTransfer {
+    int32_t field_id = 0;
+    std::chrono::steady_clock::time_point not_before;
+  };
+  struct ColdState {
+    game::chat::ChatHelper chat_helper;
+    std::optional<game::familiar::Familiar> familiar;
+    std::optional<OpenShopSession> open_shop;
+    std::unique_ptr<world::trunk::Trunk> trunk;
+    std::optional<OpenTrunkSession> open_trunk;
+    std::optional<OpenTrunkSession> loading_trunk;
+    uint64_t trunk_load_seq = 0;
+    client::ClientEnvironment client_environment;
+    std::vector<std::pair<uint32_t, uint32_t>> client_options;
+    std::vector<std::pair<int32_t, std::string>> text_equip_info;
+    std::optional<UnknownUserState31472> unknown_31472;
+    std::optional<ReservedTransfer> reserved_transfer;
+    std::optional<int32_t> active_damage_skin;
+    std::chrono::steady_clock::time_point last_skill_level_log;
+    std::chrono::steady_clock::time_point last_familiar_register;
+    std::chrono::steady_clock::time_point last_familiar_summon;
+    std::chrono::steady_clock::time_point last_familiar_rename;
+    std::chrono::steady_clock::time_point last_familiar_fatigue_send;
+    std::chrono::steady_clock::time_point last_nick_item_change;
+    std::chrono::steady_clock::time_point last_customize_effect_change;
+    std::chrono::steady_clock::time_point last_character_info_request;
+    std::chrono::steady_clock::time_point last_party_member_search;
+    std::chrono::steady_clock::time_point last_party_search;
+    std::chrono::steady_clock::time_point last_emotion_change;
+    int64_t friend_request_budget = game::constants::kFriendRequestBurst;
+    std::chrono::steady_clock::time_point friend_request_refilled;
+    int64_t trunk_request_budget = game::constants::kTrunkRequestBurst;
+    std::chrono::steady_clock::time_point trunk_request_refilled;
+    std::chrono::steady_clock::time_point last_trunk_sort;
+    std::chrono::steady_clock::time_point last_damage_skin_change;
+    std::chrono::steady_clock::time_point last_transfer_channel_request;
+    std::chrono::steady_clock::time_point last_portable_chair_request;
+    std::chrono::steady_clock::time_point last_script_item_use;
+    std::chrono::steady_clock::time_point last_monster_book_request;
+    std::chrono::steady_clock::time_point last_monster_book_mob_info;
+    std::chrono::steady_clock::time_point last_map_transfer_request;
+    std::chrono::steady_clock::time_point last_give_popularity;
+    int32_t last_skill_level_log_skill = 0;
+    uint32_t carried_familiar_id = 0;
+    bool familiar_fatigue_pending = false;
+    // Applied in memory and not known saved: every snapshot carries the trunk
+    bool trunk_dirty = false;
+    bool trunk_move_in_flight = false;
+  };
+
+  ColdState& EnsureCold();
+  RemoteUserState& EnsureRemoteState();
+  game::skill::ClientCalcDamageValues& EnsureClientCalcDamageValues();
+  game::combat::DamageReplay& EnsureDamageReplay();
+  game::combat::MobHitReplay& EnsureMobHitReplay();
+  game::combat::SummonedDamageReplay& EnsureSummonedDamageReplay();
+
+  static const game::skill::ClientCalcDamageValues&
+  EmptyClientCalcDamageValues();
+  static const RemoteUserState& EmptyRemoteUserState();
+  static const std::vector<std::pair<uint32_t, uint32_t>>& EmptyClientOptions();
+  static const std::vector<std::pair<int32_t, std::string>>&
+  EmptyTextEquipInfo();
+  static const std::optional<UnknownUserState31472>& EmptyUnknown31472();
+  static const game::combat::DamageReplay& EmptyDamageReplay();
+  static const game::combat::MobHitReplay& EmptyMobHitReplay();
+  static const game::combat::SummonedDamageReplay& EmptySummonedDamageReplay();
+  static const world::guild::GuildMembership& EmptyGuildMembership();
+  static const client::ClientEnvironment& EmptyClientEnvironment();
+  static const std::optional<game::familiar::Familiar>& EmptyFamiliar();
+  static const std::optional<OpenShopSession>& EmptyOpenShop();
 
   std::shared_ptr<net::ClientSocket> socket_;
   uint64_t session_;
@@ -1171,7 +1259,8 @@ class User : public std::enable_shared_from_this<User> {
   // The CP 229 skill being applied, whose entries take nBuffTimeR
   int32_t casting_skill_id_ = 0;
   game::skill::SkillValues skill_values_;
-  game::skill::ClientCalcDamageValues client_calc_damage_values_;
+  std::unique_ptr<game::skill::ClientCalcDamageValues>
+      client_calc_damage_values_;
   // Set while RunSetFieldStatEvents runs its hooks
   bool in_set_field_stat_events_ = false;
   game::skill::SkillEventSubscriptions skill_events_;
@@ -1191,46 +1280,27 @@ class User : public std::enable_shared_from_this<User> {
   game::combat::DefenseOptions defense_options_;
   // Set while SyncSetItemSkills reruns the stats
   bool syncing_set_item_skills_ = false;
-  std::chrono::steady_clock::time_point last_skill_level_log_;
-  int32_t last_skill_level_log_skill_ = 0;
   // CUserLocal ctor 0x1505A00 call: when SetFarmPassiveSkill read the farm
   int64_t farm_potential_time_ = 0;
-  client::ClientEnvironment client_environment_;
   client::ClientIdentity client_identity_;
   UserState state_ = UserState::kEntering;
 
-  RemoteUserState remote_state_;
-  std::vector<std::pair<uint32_t, uint32_t>> client_options_;
+  std::unique_ptr<RemoteUserState> remote_state_;
   bool dev_ = false;
   uint32_t old_driver_id_ = 0;
   bool can_notify_announced_quest_ = true;
-  std::vector<std::pair<int32_t, std::string>> text_equip_info_;
-  std::optional<UnknownUserState31472> unknown_31472_;
 
   game::field::Field* field_ = nullptr;
   FieldPosition position_;
   uint32_t last_shared_field_ = 0;
   bool character_data_sent_ = false;
   DamageSeeds damage_seeds_{};
-  game::combat::DamageReplay damage_replay_;
-  game::combat::MobHitReplay mob_hit_replay_;
-  game::combat::SummonedDamageReplay summoned_damage_replay_;
+  std::unique_ptr<game::combat::DamageReplay> damage_replay_;
+  std::unique_ptr<game::combat::MobHitReplay> mob_hit_replay_;
+  std::unique_ptr<game::combat::SummonedDamageReplay> summoned_damage_replay_;
   game::combat::ReplayLogLimit damage_notice_;
   std::chrono::steady_clock::time_point last_poison_tick_;
-  std::optional<game::familiar::Familiar> familiar_;
-  uint32_t carried_familiar_id_ = 0;
-  std::chrono::steady_clock::time_point last_familiar_register_;
-  std::chrono::steady_clock::time_point last_familiar_summon_;
-  std::chrono::steady_clock::time_point last_familiar_rename_;
-  std::chrono::steady_clock::time_point last_familiar_fatigue_send_;
-  bool familiar_fatigue_pending_ = false;
   uint8_t field_key_ = 0;
-  // The field a played Effect.wz scene sends the client to, and from when
-  struct ReservedTransfer {
-    int32_t field_id = 0;
-    std::chrono::steady_clock::time_point not_before;
-  };
-  std::optional<ReservedTransfer> reserved_transfer_;
   bool direction_mode_ = false;
   bool in_game_direction_mode_ = false;
   InGameForcedFlip forced_flip_ = InGameForcedFlip::kNone;
@@ -1239,51 +1309,23 @@ class User : public std::enable_shared_from_this<User> {
   uint64_t saved_edit_seq_ = 0;
   uint64_t in_flight_save_edit_seq_ = 0;
   std::chrono::steady_clock::time_point last_snapshot_at_;
-  std::optional<int32_t> active_damage_skin_;
-  std::chrono::steady_clock::time_point last_nick_item_change_;
-  std::chrono::steady_clock::time_point last_customize_effect_change_;
-  std::chrono::steady_clock::time_point last_character_info_request_;
-  std::chrono::steady_clock::time_point last_party_member_search_;
-  std::chrono::steady_clock::time_point last_party_search_;
   std::chrono::steady_clock::time_point hp_recovery_ready_;
   std::chrono::steady_clock::time_point mp_recovery_ready_;
-  std::chrono::steady_clock::time_point last_emotion_change_;
-  int64_t friend_request_budget_ = game::constants::kFriendRequestBurst;
-  std::chrono::steady_clock::time_point friend_request_refilled_;
-  std::chrono::steady_clock::time_point last_damage_skin_change_;
-  std::chrono::steady_clock::time_point last_transfer_channel_request_;
   std::chrono::steady_clock::time_point last_field_transfer_skill_;
-  std::chrono::steady_clock::time_point last_portable_chair_request_;
   std::chrono::steady_clock::time_point last_stat_change_item_use_;
-  std::chrono::steady_clock::time_point last_script_item_use_;
   std::chrono::steady_clock::time_point last_change_slot_position_;
   std::chrono::steady_clock::time_point last_consume_item_use_;
-  std::chrono::steady_clock::time_point last_monster_book_request_;
-  std::chrono::steady_clock::time_point last_monster_book_mob_info_;
-  std::chrono::steady_clock::time_point last_map_transfer_request_;
-  std::chrono::steady_clock::time_point last_give_popularity_;
-  game::chat::ChatHelper chat_helper_;
   // CConfig m_option.bGameOpt_Party, reported by CP 324 after SetField
   bool party_invitable_ = false;
   bool link_skill_request_pending_ = false;
   world::party::PartyMembers party_members_;
-  world::guild::GuildMembership guild_membership_;
+  std::unique_ptr<world::guild::GuildMembership> guild_membership_;
   WorldNotifier* world_notifier_ = nullptr;
   int64_t pending_guild_commitment_ = 0;
   int64_t last_guild_commitment_report_ = 0;
   std::optional<PassiveSkillInfoUpdate> passive_skill_info_update_;
   game::inventory::ItemSnAllocator* item_sn_allocator_ = nullptr;
-  std::optional<OpenShopSession> open_shop_;
-  std::unique_ptr<world::trunk::Trunk> trunk_;
-  std::optional<OpenTrunkSession> open_trunk_;
-  std::optional<OpenTrunkSession> loading_trunk_;
-  uint64_t trunk_load_seq_ = 0;
-  // Applied in memory and not known saved: every snapshot carries the trunk
-  bool trunk_dirty_ = false;
-  bool trunk_move_in_flight_ = false;
-  int64_t trunk_request_budget_ = game::constants::kTrunkRequestBurst;
-  std::chrono::steady_clock::time_point trunk_request_refilled_;
-  std::chrono::steady_clock::time_point last_trunk_sort_;
+  std::unique_ptr<ColdState> cold_;
   game::reward_box::RewardBox reward_box_;
   game::reward_box::RewardBoxGiver* reward_box_giver_ = nullptr;
   uint32_t selected_npc_object_id_ = 0;

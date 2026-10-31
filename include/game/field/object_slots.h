@@ -27,6 +27,7 @@ class ObjectSlots {
   void Reserve(const size_t count) {
     objects_.reserve(count);
     ids_.reserve(count);
+    slots_.reserve(count < kObjectSlotCount ? count : kObjectSlotCount);
   }
 
   ObjectId Insert(T object) {

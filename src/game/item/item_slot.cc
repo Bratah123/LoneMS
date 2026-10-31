@@ -5,7 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
-#include <string>
+#include <string_view>
 #include <type_traits>
 #include <variant>
 
@@ -56,9 +56,8 @@ T DecodeValue(net::InPacket& packet) {
   }
 }
 
-std::string DecodeTitle(net::InPacket& packet) {
-  const std::string_view title = packet.DecodeStr();
-  return std::string(title.substr(0, kItemTitleLength - 1));
+std::string_view DecodeTitle(net::InPacket& packet) {
+  return packet.DecodeStr().substr(0, kItemTitleLength - 1);
 }
 
 // GW_ItemSlotEquipBase::Decode 0x6B8D70: bit n of the first mask is field n
@@ -199,7 +198,7 @@ void CashItemOption::Decode(net::InPacket& packet) {
 void ItemSlotEquip::RawEncode(net::OutPacket& packet) const {
   base.RawEncode(packet);
   item.Encode(packet);
-  packet.EncodeStr(title);
+  packet.EncodeStr(title.view());
   packet.Encode1(option.grade);
   packet.Encode1(option.chuc);
   for (const uint16_t value : option.options) {
@@ -215,7 +214,7 @@ void ItemSlotEquip::RawEncode(net::OutPacket& packet) const {
   packet.Encode8(static_cast<uint64_t>(
       util::ToFileTime(equipped_at, kUnsetEquipFileTime)));
   packet.Encode4(static_cast<uint32_t>(prev_bonus_exp_rate));
-  cash_item_option.Encode(packet);
+  cash_item_option().Encode(packet);
   packet.Encode2(static_cast<uint16_t>(option.soul_option_id));
   packet.Encode2(static_cast<uint16_t>(option.soul_socket_id));
   packet.Encode2(option.soul_option);
@@ -224,7 +223,7 @@ void ItemSlotEquip::RawEncode(net::OutPacket& packet) const {
 void ItemSlotEquip::RawDecode(net::InPacket& packet) {
   base.RawDecode(packet);
   item.Decode(packet);
-  title = DecodeTitle(packet);
+  title.assign(DecodeTitle(packet));
   option.grade = packet.Decode1();
   option.chuc = packet.Decode1();
   for (uint16_t& value : option.options) {
@@ -238,7 +237,9 @@ void ItemSlotEquip::RawDecode(net::InPacket& packet) {
   equipped_at = util::FromFileTime(static_cast<int64_t>(packet.Decode8()),
                                    kUnsetEquipFileTime);
   prev_bonus_exp_rate = static_cast<int32_t>(packet.Decode4());
-  cash_item_option.Decode(packet);
+  CashItemOption cash_option;
+  cash_option.Decode(packet);
+  set_cash_item_option(cash_option);
   option.soul_option_id = static_cast<int16_t>(packet.Decode2());
   option.soul_socket_id = static_cast<int16_t>(packet.Decode2());
   option.soul_option = packet.Decode2();
@@ -260,7 +261,7 @@ bool ItemSlotBundle::HasSerialNumber() const {
 void ItemSlotBundle::RawEncode(net::OutPacket& packet) const {
   base.RawEncode(packet);
   packet.Encode2(number);
-  packet.EncodeStr(title);
+  packet.EncodeStr(title.view());
   packet.Encode2(static_cast<uint16_t>(attribute));
   if (HasSerialNumber()) {
     packet.Encode8(static_cast<uint64_t>(sn));
@@ -270,14 +271,14 @@ void ItemSlotBundle::RawEncode(net::OutPacket& packet) const {
 void ItemSlotBundle::RawDecode(net::InPacket& packet) {
   base.RawDecode(packet);
   number = packet.Decode2();
-  title = DecodeTitle(packet);
+  title.assign(DecodeTitle(packet));
   attribute = static_cast<int16_t>(packet.Decode2());
   sn = HasSerialNumber() ? static_cast<int64_t>(packet.Decode8()) : 0;
 }
 
 void ItemSlotPet::RawEncode(net::OutPacket& packet) const {
   base.RawEncode(packet);
-  packet.EncodeFixedStr(pet_name, kItemTitleLength);
+  packet.EncodeFixedStr(pet_name.view(), kItemTitleLength);
   packet.Encode1(level);
   packet.Encode2(static_cast<uint16_t>(tameness));
   packet.Encode1(repleteness);
@@ -295,7 +296,7 @@ void ItemSlotPet::RawEncode(net::OutPacket& packet) const {
 
 void ItemSlotPet::RawDecode(net::InPacket& packet) {
   base.RawDecode(packet);
-  pet_name = std::string(packet.DecodeFixedStr(kItemTitleLength));
+  pet_name.assign(packet.DecodeFixedStr(kItemTitleLength));
   level = packet.Decode1();
   tameness = static_cast<int16_t>(packet.Decode2());
   repleteness = packet.Decode1();
@@ -311,22 +312,15 @@ void ItemSlotPet::RawDecode(net::InPacket& packet) {
   giant_rate = static_cast<int16_t>(packet.Decode2());
 }
 
-const ItemSlotBase& Base(const ItemSlot& item) {
-  return std::visit(
-      [](const auto& slot) -> const ItemSlotBase& { return slot.base; }, item);
-}
-
-ItemSlotType Type(const ItemSlot& item) {
-  if (std::holds_alternative<ItemSlotEquip>(item)) {
-    return ItemSlotType::kEquip;
-  }
-  return std::holds_alternative<ItemSlotBundle>(item) ? ItemSlotType::kBundle
-                                                      : ItemSlotType::kPet;
-}
-
 void Encode(net::OutPacket& packet, const ItemSlot& item) {
   packet.Encode1(static_cast<uint8_t>(Type(item)));
-  std::visit([&packet](const auto& slot) { slot.RawEncode(packet); }, item);
+  if (const auto* equip = GetEquip(item)) {
+    equip->RawEncode(packet);
+  } else if (const auto* bundle = GetBundle(item)) {
+    bundle->RawEncode(packet);
+  } else {
+    GetPet(item)->RawEncode(packet);
+  }
 }
 
 std::optional<ItemSlot> Decode(net::InPacket& packet) {

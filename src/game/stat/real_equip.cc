@@ -7,6 +7,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <optional>
 #include <span>
 #include <string_view>
 #include <utility>
@@ -40,6 +41,8 @@ using CTS = CharacterTemporaryStat;
 constexpr int32_t kPercent = 100;
 // sub_6DAC00 0x6DAC00: socket i is filled when state bit 0x10 << i is set
 constexpr int32_t kFilledSocketFlag = 0x10;
+constexpr int32_t kAllFilledSocketsMask =
+    kFilledSocketFlag | (kFilledSocketFlag << 1) | (kFilledSocketFlag << 2);
 constexpr int64_t kMillisPerDay = 86'400'000;
 // 1970-01-01 was a Thursday, SYSTEMTIME wDayOfWeek 4
 constexpr int64_t kEpochDayOfWeek = 4;
@@ -137,57 +140,139 @@ bool IsPetWearPart(const int16_t part) {
          part == static_cast<int16_t>(BodyPart::kPetWear3);
 }
 
-const wz::ItemOptionLevelData* FindItemOptionLevel(const int32_t option,
-                                                   const int32_t level) {
+using ActivePets = std::array<const item::ItemSlotPet*, kActivePetCount>;
+
+const item::ItemSlotPet* ActivePetForPart(const ActivePets& pets,
+                                          const int16_t part) {
+  switch (static_cast<BodyPart>(part)) {
+    case BodyPart::kPetWear:
+      return pets[0];
+    case BodyPart::kPetWear2:
+      return pets[1];
+    case BodyPart::kPetWear3:
+      return pets[2];
+    default:
+      return nullptr;
+  }
+}
+
+ActivePets ResolveActivePets(const CharacterData& character) {
+  ActivePets active{};
+  const inventory::Inventory& cash =
+      character.inventory(inventory::InventoryType::kCash);
+  const uint8_t slot_count = cash.slot_count();
+  int32_t found = 0;
+  cash.ForEachItem([&](const inventory::InventoryItem& slot) {
+    if (found == kActivePetCount || slot.position < 1 ||
+        std::cmp_greater(slot.position, slot_count)) {
+      return;
+    }
+    const auto* pet = item::GetPet(slot.item);
+    if (pet != nullptr && pet->active_state >= 1 &&
+        pet->active_state <= kActivePetCount) {
+      const auto index = static_cast<size_t>(pet->active_state - 1);
+      if (active[index] == nullptr) {
+        active[index] = pet;
+        ++found;
+      }
+    }
+  });
+  return active;
+}
+
+bool HasNoPotentialFieldtype(const wz::ItemInfo& items,
+                             const wz::ItemTemplate* item,
+                             const int32_t field_type) {
+  if (item == nullptr) {
+    return false;
+  }
+  if (const wz::EquipItem* equip = items.GetEquipItem(*item)) {
+    return equip->has_no_potential_fieldtype &&
+           equip->no_potential_fieldtype == field_type;
+  }
+  return item->info_ints().Has(wz::ItemInfoInt::kNoPotentialFieldtype) &&
+         item->no_potential_fieldtype() == field_type;
+}
+
+PotentialOptionLines ResolvePotentialOptionLines(
+    const item::ItemSlotEquip& equip) {
+  const bool released = equip.IsReleased();
+  const bool additional = equip.IsAdditionalReleased();
+  if (!released && !additional) {
+    return {.first = item::kMainPotentialOptionCount,
+            .last = item::kMainPotentialOptionCount};
+  }
+  PotentialOptionLines lines{
+      .first = released ? 0 : item::kMainPotentialOptionCount,
+      .last = additional ? item::kPotentialOptionCount
+                         : item::kMainPotentialOptionCount,
+  };
+  while (lines.first < lines.last &&
+         equip.GetPotentialOption(lines.first) == 0) {
+    ++lines.first;
+  }
+  while (lines.last > lines.first &&
+         equip.GetPotentialOption(lines.last - 1) == 0) {
+    --lines.last;
+  }
+  return lines;
+}
+
+const wz::ItemOptionLevelData* FindItemOptionLevel(
+    const wz::ItemOptionInfo& option_info, const int32_t option,
+    const int32_t level) {
   if (option == 0) {
     return nullptr;
   }
-  return wz::ItemOptionInfo::Get().GetItemOptionLevelData(option, level);
+  return option_info.GetItemOptionLevelData(option, level);
 }
 
 // Line nodes at GetItemPotentialOptionLevel 0x9877E0, the soul on part 11
-EquippedItemOptions FindEquippedItemOptions(const item::ItemSlotEquip& equip,
-                                            const wz::ItemTemplate* item,
-                                            const int16_t part,
-                                            const bool cash) {
+EquippedItemOptions FindEquippedItemOptions(
+    const item::ItemSlotEquip& equip, const wz::ItemTemplate* item,
+    const wz::ItemOptionInfo& option_info, const int16_t part,
+    const bool cash) {
   EquippedItemOptions out;
   if (item == nullptr) {
     return out;
   }
-  const PotentialOptionLines lines = GetPotentialOptionLines(equip);
+  const PotentialOptionLines lines = ResolvePotentialOptionLines(equip);
   out.first_line = static_cast<uint8_t>(lines.first);
   out.last_line = static_cast<uint8_t>(lines.last);
   if (lines.first < lines.last) {
     const item::PotentialOptionLevels levels =
         item::GetItemPotentialOptionLevel(equip, item);
     for (size_t line = lines.first; line < lines.last; ++line) {
-      out.lines[line] =
-          FindItemOptionLevel(equip.GetPotentialOption(line), levels[line]);
+      out.lines[line] = FindItemOptionLevel(
+          option_info, equip.GetPotentialOption(line), levels[line]);
     }
   }
-  if (!cash && part == static_cast<int16_t>(BodyPart::kWeapon)) {
-    out.soul = FindItemOptionLevel(equip.option.soul_option,
-                                   item::GetSoulOptionLevel(*item));
+  if (!cash && part == static_cast<int16_t>(BodyPart::kWeapon) &&
+      equip.option.soul_option != 0) {
+    out.soul = option_info.GetItemOptionLevelData(
+        equip.option.soul_option, item::GetSoulOptionLevel(*item));
   }
-  for (size_t socket = 0; socket < out.sockets.size(); ++socket) {
-    if ((equip.option.socket_state & (kFilledSocketFlag << socket)) != 0) {
-      out.sockets[socket] = wz::ItemOptionInfo::Get().GetSocketOption(
-          equip.option.sockets[socket]);
+  if ((equip.option.socket_state & kAllFilledSocketsMask) != 0) {
+    for (size_t socket = 0; socket < out.sockets.size(); ++socket) {
+      if ((equip.option.socket_state & (kFilledSocketFlag << socket)) != 0) {
+        out.sockets[socket] =
+            option_info.GetSocketOption(equip.option.sockets[socket]);
+      }
     }
   }
   return out;
 }
 
-const item::ItemSlotEquip* EquipAt(const inventory::Inventory& equips,
-                                   const int16_t position) {
-  const inventory::InventoryItem* slot = equips.Find(position);
-  return slot != nullptr ? std::get_if<item::ItemSlotEquip>(&slot->item)
-                         : nullptr;
-}
+struct RawNonBpSlot {
+  int16_t pos = 0;
+  const item::ItemSlotEquip* equip = nullptr;
+};
 
-EquippedItem MakeEquipped(const item::ItemSlotEquip& equip,
-                          const wz::ItemTemplate* item, const int16_t part,
-                          const int16_t position, const bool cash) {
+EquippedItem MakeEquippedWithOptions(const item::ItemSlotEquip& equip,
+                                     const wz::ItemTemplate* item,
+                                     const int16_t part, const int16_t position,
+                                     const bool cash,
+                                     const EquippedItemOptions& options) {
   return EquippedItem{
       .equip = &equip,
       .item = item,
@@ -195,13 +280,26 @@ EquippedItem MakeEquipped(const item::ItemSlotEquip& equip,
       .position = position,
       .cash = cash,
       .zero_beta_hidden = false,
-      .options = FindEquippedItemOptions(equip, item, part, cash),
+      .options = options,
   };
 }
 
-EquippedItem MakeEquipped(const item::ItemSlotEquip& equip, const int16_t part,
-                          const int16_t position, const bool cash) {
-  return MakeEquipped(equip, wz::ItemInfo::Get().GetItem(equip.base.item_id),
+EquippedItem MakeEquipped(const item::ItemSlotEquip& equip,
+                          const wz::ItemTemplate* item,
+                          const wz::ItemOptionInfo& option_info,
+                          const int16_t part, const int16_t position,
+                          const bool cash) {
+  return MakeEquippedWithOptions(
+      equip, item, part, position, cash,
+      FindEquippedItemOptions(equip, item, option_info, part, cash));
+}
+
+EquippedItem MakeEquipped(const item::ItemSlotEquip& equip,
+                          const wz::ItemInfo& items,
+                          const wz::ItemOptionInfo& option_info,
+                          const int16_t part, const int16_t position,
+                          const bool cash) {
+  return MakeEquipped(equip, items.GetItem(equip.base.item_id), option_info,
                       part, position, cash);
 }
 
@@ -211,11 +309,11 @@ struct SetKeys {
   int32_t joker_to_set_item = 0;
 };
 
-SetKeys GetSetKeys(const wz::ItemTemplate* item) {
+SetKeys GetSetKeys(const wz::ItemInfo& items, const wz::ItemTemplate* item) {
   if (item == nullptr) {
     return {};
   }
-  if (const wz::EquipItem* equip = wz::ItemInfo::Get().GetEquipItem(*item)) {
+  if (const wz::EquipItem* equip = items.GetEquipItem(*item)) {
     return {.set_item_id = equip->set_item_id,
             .joker_to_set_item = equip->joker_to_set_item};
   }
@@ -362,6 +460,14 @@ int32_t FindEqpLevMinus(const CharacterData& character, const int32_t part,
   return minus;
 }
 
+bool HasAnyEqpLevMinus(const CharacterData& character) {
+  const std::span<const character::QuestRecordEx> records =
+      character.quest_records_ex();
+  const auto record = std::ranges::lower_bound(
+      records, kEqpLevMinusQuestFirst, {}, &character::QuestRecordEx::quest_id);
+  return record != records.end() && record->quest_id <= kEqpLevMinusQuestLast;
+}
+
 // The flats and rates one item moves in get_real_equip
 struct ItemStats {
   Quad flat;
@@ -373,14 +479,38 @@ void AddOption(ItemStats& out, const wz::ItemOptionLevelData* data) {
   if (data == nullptr) {
     return;
   }
-  out.flat += {.str = data->inc_str(),
-               .dex = data->inc_dex(),
-               .int_ = data->inc_int(),
-               .luk = data->inc_luk()};
-  out.rate += {.str = data->inc_str_r(),
-               .dex = data->inc_dex_r(),
-               .int_ = data->inc_int_r(),
-               .luk = data->inc_luk_r()};
+  using wz::ItemOptionLevelInt;
+  for (const wz::ItemOptionValue& entry : data->values().all()) {
+    const int32_t value = entry.value;
+    switch (entry.field) {
+      case ItemOptionLevelInt::kIncStr:
+        out.flat.str += value;
+        break;
+      case ItemOptionLevelInt::kIncDex:
+        out.flat.dex += value;
+        break;
+      case ItemOptionLevelInt::kIncInt:
+        out.flat.int_ += value;
+        break;
+      case ItemOptionLevelInt::kIncLuk:
+        out.flat.luk += value;
+        break;
+      case ItemOptionLevelInt::kIncStrR:
+        out.rate.str += value;
+        break;
+      case ItemOptionLevelInt::kIncDexR:
+        out.rate.dex += value;
+        break;
+      case ItemOptionLevelInt::kIncIntR:
+        out.rate.int_ += value;
+        break;
+      case ItemOptionLevelInt::kIncLukR:
+        out.rate.luk += value;
+        break;
+      default:
+        break;
+    }
+  }
 }
 
 // get_real_equip passes the soul to ApplyItemOptionR with the flats too
@@ -388,10 +518,30 @@ void AddSoul(ItemStats& out, const wz::ItemOptionLevelData* data) {
   if (data == nullptr) {
     return;
   }
-  out.flat += {.str = data->inc_str() + data->inc_str_r(),
-               .dex = data->inc_dex() + data->inc_dex_r(),
-               .int_ = data->inc_int() + data->inc_int_r(),
-               .luk = data->inc_luk() + data->inc_luk_r()};
+  using wz::ItemOptionLevelInt;
+  for (const wz::ItemOptionValue& entry : data->values().all()) {
+    const int32_t value = entry.value;
+    switch (entry.field) {
+      case ItemOptionLevelInt::kIncStr:
+      case ItemOptionLevelInt::kIncStrR:
+        out.flat.str += value;
+        break;
+      case ItemOptionLevelInt::kIncDex:
+      case ItemOptionLevelInt::kIncDexR:
+        out.flat.dex += value;
+        break;
+      case ItemOptionLevelInt::kIncInt:
+      case ItemOptionLevelInt::kIncIntR:
+        out.flat.int_ += value;
+        break;
+      case ItemOptionLevelInt::kIncLuk:
+      case ItemOptionLevelInt::kIncLukR:
+        out.flat.luk += value;
+        break;
+      default:
+        break;
+    }
+  }
 }
 
 // IsAbleToEquip 0x98B420 of one worn item, split so a pass only compares stats
@@ -406,10 +556,20 @@ struct EquipVerdict {
 };
 
 struct RealEquipState {
+  RealEquipState(const CharacterData& c, const CharacterStat& s,
+                 const wz::ItemInfo& item_info,
+                 const wz::ItemOptionInfo& opt_info)
+      : character(c), stat(s), items(item_info), option_info(opt_info) {
+    normal_options_idx.fill(-1);
+  }
+
   const CharacterData& character;
   const CharacterStat& stat;
+  const wz::ItemInfo& items;
+  const wz::ItemOptionInfo& option_info;
   bool zero_job = false;
   bool zero_beta = false;
+  bool has_eqp_lev_minus = false;
   int32_t level = 0;
   int32_t level_base = 0;
   // Field type 36 and the two dispel stats turn every option off
@@ -417,21 +577,26 @@ struct RealEquipState {
   int32_t field_type = 0;
   // The part 65 slot expiry (CharacterData +1759) has passed
   bool pendant_expired = false;
+  ActivePets active_pets{};
   // Indexed by part 1 .. 65
   std::array<const item::ItemSlotEquip*, kMaxStatBodyPart + 1> normal{};
   std::array<const item::ItemSlotEquip*, kMaxStatBodyPart + 1> cash{};
   // Their templates, looked up once per rebuild
   std::array<const wz::ItemTemplate*, kMaxStatBodyPart + 1> normal_item{};
   std::array<const wz::ItemTemplate*, kMaxStatBodyPart + 1> cash_item{};
+  // Cached normal item options resolved during NormalItemStats
+  util::InplaceVector<EquippedItemOptions, kMaxStatBodyPart>
+      normal_options_pool;
+  std::array<int8_t, kMaxStatBodyPart + 1> normal_options_idx;
   // The raw NonBP array 5 slots 1500 .. 1513
   std::array<const item::ItemSlotEquip*, inventory::kZeroPartCount>
       zero_parts{};
-  std::array<NonBpEquippedItem, kMaxNonBpEquippedItems> non_bp{};
-  size_t non_bp_count = 0;
+  util::InplaceVector<NonBpEquippedItem, kMaxNonBpEquippedItems> non_bp;
   // The fixpoint's checks of normal[], cash[] and non_bp[]
-  std::array<EquipVerdict, kMaxStatBodyPart + 1> normal_verdict{};
-  std::array<EquipVerdict, kMaxStatBodyPart + 1> cash_verdict{};
-  std::array<EquipVerdict, kMaxNonBpEquippedItems> non_bp_verdict{};
+  util::InplaceVector<EquipVerdict, kMaxEquippedItems> bp_verdict_pool;
+  std::array<uint8_t, kMaxStatBodyPart + 1> normal_verdict_idx{};
+  std::array<uint8_t, kMaxStatBodyPart + 1> cash_verdict_idx{};
+  util::InplaceVector<EquipVerdict, kMaxNonBpEquippedItems> non_bp_verdict;
   Quad base{};
   Quad flat{};
   Quad rate{};
@@ -439,7 +604,8 @@ struct RealEquipState {
 };
 
 bool OptionsApply(const RealEquipState& state, const wz::ItemTemplate* item) {
-  return item != nullptr && !IsNoPotentialFieldtype(item, state.field_type) &&
+  return item != nullptr &&
+         !HasNoPotentialFieldtype(state.items, item, state.field_type) &&
          state.item_options;
 }
 
@@ -448,7 +614,7 @@ bool IsCountedEquip(const item::ItemSlotEquip& equip) {
 }
 
 // The normal loop of get_real_equip for one counted part
-ItemStats NormalItemStats(const RealEquipState& state,
+ItemStats NormalItemStats(RealEquipState& state,
                           const item::ItemSlotEquip& equip,
                           const wz::ItemTemplate* item, const int16_t part) {
   ItemStats out;
@@ -464,7 +630,10 @@ ItemStats NormalItemStats(const RealEquipState& state,
     return out;
   }
   const EquippedItemOptions options =
-      FindEquippedItemOptions(equip, item, part, false);
+      FindEquippedItemOptions(equip, item, state.option_info, part, false);
+  state.normal_options_idx[static_cast<size_t>(part)] =
+      static_cast<int8_t>(state.normal_options_pool.size());
+  state.normal_options_pool.push_back(options);
   const bool zero_weapon = part == static_cast<int16_t>(BodyPart::kWeapon) &&
                            item::IsZeroWeaponItem(equip.base.item_id);
   for (size_t line = options.first_line; line < options.last_line; ++line) {
@@ -489,7 +658,7 @@ ItemStats RemovedItemStats(const RealEquipState& state,
   out.flat = EquipFlat(equip.item);
   if (OptionsApply(state, item)) {
     const EquippedItemOptions options =
-        FindEquippedItemOptions(equip, item, part, true);
+        FindEquippedItemOptions(equip, item, state.option_info, part, true);
     for (size_t line = options.first_line; line < options.last_line; ++line) {
       AddOption(out, options.lines[line]);
     }
@@ -505,16 +674,17 @@ ItemStats RemovedItemStats(const RealEquipState& state,
       out.flat += flats.flat;
       if ((equip.option.socket_state & (kFilledSocketFlag << socket)) != 0) {
         ItemStats quirk;
-        AddOption(quirk, wz::ItemOptionInfo::Get().GetSocketOption(
+        AddOption(quirk, state.option_info.GetSocketOption(
                              equip.GetPotentialOption(kQuirkSocket)));
         out.rate += quirk.rate;
       }
     }
   }
   if (!cash && item != nullptr &&
-      part == static_cast<int16_t>(BodyPart::kWeapon)) {
-    AddSoul(out, FindItemOptionLevel(equip.option.soul_option,
-                                     item::GetSoulOptionLevel(*item)));
+      part == static_cast<int16_t>(BodyPart::kWeapon) &&
+      equip.option.soul_option != 0) {
+    AddSoul(out, state.option_info.GetItemOptionLevelData(
+                     equip.option.soul_option, item::GetSoulOptionLevel(*item)));
   }
   return out;
 }
@@ -543,9 +713,9 @@ bool IsZeroJokerCategory(const int32_t item_id) {
 
 // sub_98B970: the joker's set, the highest reqLevel one. False for none
 std::pair<int32_t, bool> FindJokerSet(const CharacterData& character,
+                                      const wz::ItemInfo& items,
                                       const int32_t joker_id,
                                       std::span<const EquippedSetItem> sets) {
-  const wz::ItemInfo& items = wz::ItemInfo::Get();
   const int32_t category = joker_id / kCategoryDivisor;
   int32_t best_level = -1;
   int32_t best_set = 0;
@@ -596,21 +766,21 @@ std::pair<int32_t, bool> FindJokerSet(const CharacterData& character,
 
 class SetCounter {
  public:
-  explicit SetCounter(EquippedSetItems& out) : out_(out) {}
+  SetCounter(EquippedSetItems& out, const wz::ItemInfo& items)
+      : out_(out), items_(items) {}
 
   // ZMap GetAt, made on first use. A set with no SETITEMINFO is left out
   EquippedSetItem* Get(const int32_t set_id) {
-    for (size_t i = 0; i < out_.count; ++i) {
-      if (out_.sets[i].info->set_item_id == set_id) {
-        return &out_.sets[i];
+    for (EquippedSetItem& set : out_.sets) {
+      if (set.info->set_item_id == set_id) {
+        return &set;
       }
     }
-    const wz::SetItemInfo* info = wz::ItemInfo::Get().GetSetItemInfo(set_id);
-    if (info == nullptr || out_.count >= out_.sets.size()) {
+    const wz::SetItemInfo* info = items_.GetSetItemInfo(set_id);
+    if (info == nullptr) {
       return nullptr;
     }
-    out_.sets[out_.count] = EquippedSetItem{.info = info, .count = 0};
-    return &out_.sets[out_.count++];
+    return out_.sets.try_push_back(EquippedSetItem{.info = info, .count = 0});
   }
 
   // The head of the first parts list holding item_id, 0 for none
@@ -633,12 +803,10 @@ class SetCounter {
     if (head == 0) {
       return true;
     }
-    if (std::ranges::contains(std::span(heads_).first(head_count_), head)) {
+    if (std::ranges::contains(heads_, head)) {
       return false;
     }
-    if (head_count_ < heads_.size()) {
-      heads_[head_count_++] = head;
-    }
+    std::ignore = heads_.try_push_back(head);
     return true;
   }
 
@@ -657,7 +825,8 @@ class SetCounter {
   void AddJokers(const CharacterData& character,
                  const std::span<const int32_t> jokers) {
     for (const int32_t joker : jokers) {
-      const auto [set_id, found] = FindJokerSet(character, joker, out_.view());
+      const auto [set_id, found] =
+          FindJokerSet(character, items_, joker, out_.view());
       if (!found) {
         continue;
       }
@@ -669,31 +838,26 @@ class SetCounter {
 
  private:
   EquippedSetItems& out_;
-  std::array<int32_t, kMaxEquippedItems + kMaxNonBpEquippedItems> heads_{};
-  size_t head_count_ = 0;
+  const wz::ItemInfo& items_;
+  util::InplaceVector<int32_t, kMaxEquippedItems + kMaxNonBpEquippedItems>
+      heads_;
 };
 
 // The jokers one set pass collects, then hands to sub_98B970
 struct JokerList {
-  std::array<int32_t, kMaxEquippedItems + kMaxNonBpEquippedItems> ids{};
-  size_t count = 0;
+  util::InplaceVector<int32_t, kMaxEquippedItems + kMaxNonBpEquippedItems> ids;
 
-  void Add(const int32_t item_id) {
-    if (count < ids.size()) {
-      ids[count++] = item_id;
-    }
-  }
-  [[nodiscard]] std::span<const int32_t> view() const {
-    return std::span(ids).first(count);
-  }
+  void Add(const int32_t item_id) { std::ignore = ids.try_push_back(item_id); }
+  [[nodiscard]] std::span<const int32_t> view() const { return ids; }
 };
 
 // One item of a set pass. Only CheckEquippedSetItem reads QR 41907 jokers
-void CountSetItem(const CharacterData& character, SetCounter& counter,
-                  JokerList& jokers, const item::ItemSlotEquip& equip,
+void CountSetItem(const CharacterData& character, const wz::ItemInfo& items,
+                  SetCounter& counter, JokerList& jokers,
+                  const item::ItemSlotEquip& equip,
                   const wz::ItemTemplate* item, const bool check_pass) {
   const int32_t item_id = equip.base.item_id;
-  const SetKeys keys = GetSetKeys(item);
+  const SetKeys keys = GetSetKeys(items, item);
   if (keys.set_item_id != 0) {
     counter.Add(keys.set_item_id, item_id, check_pass);
     return;
@@ -709,8 +873,9 @@ void CountSetItem(const CharacterData& character, SetCounter& counter,
   }
 }
 
-const wz::ItemTemplate* PetTemplate(const item::ItemSlotPet& pet) {
-  return wz::ItemInfo::Get().GetItem(pet.base.item_id);
+const wz::ItemTemplate* PetTemplate(const wz::ItemInfo& items,
+                                    const item::ItemSlotPet& pet) {
+  return items.GetItem(pet.base.item_id);
 }
 
 // get_real_equip's NonBP array 5 slot, or the linked alpha cash part
@@ -731,12 +896,12 @@ const item::ItemSlotEquip* ZeroBetaPart(
 // get_real_equip's set map: no head rule, normal and cash jokers, pets once
 EquippedSetItems CountRealEquipSets(const RealEquipState& state) {
   EquippedSetItems out;
-  SetCounter counter(out);
+  const wz::ItemInfo& items = state.items;
+  SetCounter counter(out, items);
   JokerList jokers;
-  const wz::ItemInfo& items = wz::ItemInfo::Get();
   for (int16_t part = 1; part <= kMaxStatBodyPart; ++part) {
     if (const item::ItemSlotEquip* equip = state.normal[part]) {
-      CountSetItem(state.character, counter, jokers, *equip,
+      CountSetItem(state.character, items, counter, jokers, *equip,
                    state.normal_item[part], false);
     }
   }
@@ -744,14 +909,14 @@ EquippedSetItems CountRealEquipSets(const RealEquipState& state) {
     for (size_t i = 0; i < state.zero_parts.size(); ++i) {
       if (const item::ItemSlotEquip* equip =
               ZeroBetaPart(state.character, state.zero_parts, state.cash, i)) {
-        CountSetItem(state.character, counter, jokers, *equip,
+        CountSetItem(state.character, items, counter, jokers, *equip,
                      items.GetItem(equip->base.item_id), false);
       }
     }
   } else {
     for (int16_t part = 1; part <= kMaxStatBodyPart; ++part) {
       if (const item::ItemSlotEquip* equip = state.cash[part]) {
-        CountSetItem(state.character, counter, jokers, *equip,
+        CountSetItem(state.character, items, counter, jokers, *equip,
                      state.cash_item[part], false);
       }
     }
@@ -759,13 +924,11 @@ EquippedSetItems CountRealEquipSets(const RealEquipState& state) {
   counter.AddJokers(state.character, jokers.view());
   std::array<int32_t, kActivePetCount> pet_ids{};
   size_t pet_count = 0;
-  for (int32_t index = 0; index < kActivePetCount; ++index) {
-    const item::ItemSlotPet* pet =
-        inventory::FindActivePet(state.character, index);
+  for (const item::ItemSlotPet* pet : state.active_pets) {
     if (pet == nullptr) {
       continue;
     }
-    const wz::ItemTemplate* item = PetTemplate(*pet);
+    const wz::ItemTemplate* item = PetTemplate(items, *pet);
     if (item == nullptr || item->set_item_id() == 0 ||
         std::ranges::contains(std::span(pet_ids).first(pet_count),
                               pet->base.item_id)) {
@@ -779,7 +942,7 @@ EquippedSetItems CountRealEquipSets(const RealEquipState& state) {
 
 Quad CashItemOptionBase(const item::ItemSlotEquip& equip) {
   Quad out;
-  for (const int32_t option : equip.cash_item_option.options) {
+  for (const int32_t option : equip.cash_item_option().options) {
     const int32_t value = item::CashItemOption::GetCashItemOptionValue(option);
     switch (item::CashItemOption::GetCashItemOptionType(option)) {
       case item::CashItemOptionType::kInt:
@@ -801,27 +964,52 @@ Quad CashItemOptionBase(const item::ItemSlotEquip& equip) {
   return out;
 }
 
-int32_t GetEquipLevelBonus(const CharacterData& character) {
-  int32_t best = 0;
-  const wz::ItemInfo& items = wz::ItemInfo::Get();
-  character.inventory(inventory::InventoryType::kCash)
-      .ForEachItem([&](const inventory::InventoryItem& slot) {
-        if (slot.position < 1) {
-          return;
+struct CashEquipScan {
+  int32_t equip_level_bonus = 0;
+  ActivePets active_pets{};
+};
+
+CashEquipScan ScanCashInventory(const CharacterData& character,
+                                const wz::ItemInfo& items) {
+  CashEquipScan out;
+  const inventory::Inventory& cash =
+      character.inventory(inventory::InventoryType::kCash);
+  const uint8_t slot_count = cash.slot_count();
+  cash.ForEachItem([&](const inventory::InventoryItem& slot) {
+    if (slot.position < 1) {
+      return;
+    }
+    if (std::cmp_less_equal(slot.position, slot_count)) {
+      const auto* pet = item::GetPet(slot.item);
+      if (pet != nullptr && pet->active_state >= 1 &&
+          pet->active_state <= kActivePetCount) {
+        const auto index = static_cast<size_t>(pet->active_state - 1);
+        if (out.active_pets[index] == nullptr) {
+          out.active_pets[index] = pet;
         }
-        const int32_t item_id = item::Base(slot.item).item_id;
-        if (item_id / kCategoryDivisor != kEquipLevelItemCategory) {
-          return;
-        }
-        if (const wz::ItemTemplate* item = items.GetItem(item_id)) {
-          best = std::max(best, item->inc_lev());
-        }
-      });
-  return best;
+      }
+    }
+    const int32_t item_id = item::Base(slot.item).item_id;
+    if (item_id / kCategoryDivisor != kEquipLevelItemCategory) {
+      return;
+    }
+    if (const wz::ItemTemplate* item = items.GetItem(item_id)) {
+      out.equip_level_bonus = std::max(out.equip_level_bonus, item->inc_lev());
+    }
+  });
+  return out;
 }
+
+struct PairedPartIds {
+  int32_t weapon = 0;
+  int32_t android = 0;
+  int32_t machine_heart = 0;
+};
 
 // IsAbleToEquip 0x98B420 with every reqSTR .. reqLUK met, and those needs
 EquipVerdict CheckAllButStats(const RealEquipState& state,
+                              const PairedPartIds& paired,
+                              const bool checks_stats,
                               const item::ItemSlotEquip& equip,
                               const wz::ItemTemplate* item,
                               const int32_t check_part,
@@ -834,19 +1022,19 @@ EquipVerdict CheckAllButStats(const RealEquipState& state,
     return out;
   }
   const CharacterStat& stat = state.stat;
-  const wz::EquipItem* found = wz::ItemInfo::Get().GetEquipItem(*item);
-  const wz::EquipItem made =
-      found != nullptr ? wz::EquipItem{} : wz::MakeEquipItem(*item);
-  const wz::EquipItem& entry = found != nullptr ? *found : made;
-  const auto part_id = [&state](const BodyPart part) {
-    const item::ItemSlotEquip* worn = state.normal[static_cast<size_t>(part)];
-    return worn != nullptr ? worn->base.item_id : 0;
-  };
-  const int32_t level =
-      std::max(state.level + GetEqpLevMinus(state.character,
-                                            static_cast<int16_t>(check_part),
-                                            equip.base.item_id),
-               state.level_base);
+  const wz::EquipItem* found = state.items.GetEquipItem(*item);
+  const bool has_equip_entry = found != nullptr;
+  std::optional<wz::EquipItem> fallback_entry;
+  if (!has_equip_entry) {
+    found = &fallback_entry.emplace(wz::MakeEquipItem(*item));
+  }
+  const wz::EquipItem& entry = *found;
+  const int32_t minus =
+      state.has_eqp_lev_minus
+          ? GetEqpLevMinus(state.character, static_cast<int16_t>(check_part),
+                           equip.base.item_id)
+          : 0;
+  const int32_t level = std::max(state.level + minus, state.level_base);
   constexpr int32_t kAnyStat = std::numeric_limits<int32_t>::max();
   out.able = inventory::IsAbleToEquip(
       entry, equip,
@@ -862,12 +1050,18 @@ EquipVerdict CheckAllButStats(const RealEquipState& state,
           .pop = stat.pop,
           .pvp_grade = stat.pvp_grade,
           .pet = pet,
-          .weapon_item_id = part_id(BodyPart::kWeapon),
-          .android_item_id = part_id(BodyPart::kAndroid),
-          .machine_heart_item_id = part_id(BodyPart::kMachineHeart),
+          .weapon_item_id = paired.weapon,
+          .android_item_id = paired.android,
+          .machine_heart_item_id = paired.machine_heart,
           .position = position,
       });
-  out.compares_stats = inventory::ChecksEquipStats(stat.job);
+  out.compares_stats = checks_stats;
+  out.no_potential_field =
+      has_equip_entry
+          ? (entry.has_no_potential_fieldtype &&
+             entry.no_potential_fieldtype == state.field_type)
+          : (item->info_ints().Has(wz::ItemInfoInt::kNoPotentialFieldtype) &&
+             item->no_potential_fieldtype() == state.field_type);
   out.need = {.str = entry.req_str,
               .dex = entry.req_dex,
               .int_ = entry.req_int,
@@ -905,33 +1099,48 @@ character::Gender NonBpGender(const RealEquipState& state,
 // Every check a pass repeats depends on the weapon, android and heart worn
 void CheckWornItems(RealEquipState& state) {
   const auto gender = static_cast<character::Gender>(state.stat.gender);
+  const auto part_id = [&state](const BodyPart part) {
+    const item::ItemSlotEquip* worn = state.normal[static_cast<size_t>(part)];
+    return worn != nullptr ? worn->base.item_id : 0;
+  };
+  const PairedPartIds paired{
+      .weapon = part_id(BodyPart::kWeapon),
+      .android = part_id(BodyPart::kAndroid),
+      .machine_heart = part_id(BodyPart::kMachineHeart),
+  };
+  const bool checks_stats = inventory::ChecksEquipStats(state.stat.job);
+  state.bp_verdict_pool.clear();
   for (int16_t part = 1; part <= kMaxStatBodyPart; ++part) {
     const item::ItemSlotEquip* normal = state.normal[part];
     const item::ItemSlotEquip* cash = state.cash[part];
     if (normal == nullptr && cash == nullptr) {
       continue;
     }
-    const item::ItemSlotPet* pet =
-        inventory::GetActivePetForPetEquip(state.character, part);
+    const item::ItemSlotPet* pet = ActivePetForPart(state.active_pets, part);
     if (normal != nullptr) {
-      const wz::ItemTemplate* item = state.normal_item[part];
-      EquipVerdict& verdict = state.normal_verdict[part];
-      verdict = CheckAllButStats(state, *normal, item, part, gender, pet,
-                                 inventory::kNormalEquipCheckPosition);
-      verdict.no_potential_field =
-          IsNoPotentialFieldtype(item, state.field_type);
+      state.normal_verdict_idx[static_cast<size_t>(part)] =
+          static_cast<uint8_t>(state.bp_verdict_pool.size());
+      state.bp_verdict_pool.push_back(
+          CheckAllButStats(state, paired, checks_stats, *normal,
+                           state.normal_item[part], part, gender, pet,
+                           inventory::kNormalEquipCheckPosition));
     }
     if (cash != nullptr) {
-      state.cash_verdict[part] = CheckAllButStats(
-          state, *cash, state.cash_item[part], part, gender, pet, part);
+      state.cash_verdict_idx[static_cast<size_t>(part)] =
+          static_cast<uint8_t>(state.bp_verdict_pool.size());
+      state.bp_verdict_pool.push_back(
+          CheckAllButStats(state, paired, checks_stats, *cash,
+                           state.cash_item[part], part, gender, pet, part));
     }
   }
-  for (size_t i = 0; i < state.non_bp_count; ++i) {
+  state.non_bp_verdict.resize(state.non_bp.size());
+  for (size_t i = 0; i < state.non_bp.size(); ++i) {
     const NonBpEquippedItem& worn = state.non_bp[i];
     if (worn.real) {
       state.non_bp_verdict[i] = CheckAllButStats(
-          state, *worn.worn.equip, worn.worn.item, worn.worn.part,
-          NonBpGender(state, worn.array), nullptr, worn.worn.part);
+          state, paired, checks_stats, *worn.worn.equip, worn.worn.item,
+          worn.worn.part, NonBpGender(state, worn.array), nullptr,
+          worn.worn.part);
     }
   }
 }
@@ -965,7 +1174,8 @@ void TakeBack(RealEquipState& state, const item::ItemSlotEquip& equip,
 bool RemoveOneBodyPartItem(RealEquipState& state) {
   for (int16_t part = 1; part <= kMaxStatBodyPart; ++part) {
     if (const item::ItemSlotEquip* equip = state.normal[part]) {
-      const EquipVerdict& verdict = state.normal_verdict[part];
+      const EquipVerdict& verdict =
+          state.bp_verdict_pool[state.normal_verdict_idx[part]];
       if (verdict.no_potential_field || !PassesNow(state, verdict)) {
         TakeBack(state, *equip, state.normal_item[part], part, false);
         state.normal[part] = nullptr;
@@ -977,7 +1187,9 @@ bool RemoveOneBodyPartItem(RealEquipState& state) {
     }
     if (const item::ItemSlotEquip* equip = state.cash[part]) {
       const wz::ItemTemplate* item = state.cash_item[part];
-      bool refused = !PassesNow(state, state.cash_verdict[part]);
+      const EquipVerdict& verdict =
+          state.bp_verdict_pool[state.cash_verdict_idx[part]];
+      bool refused = !PassesNow(state, verdict);
       const int32_t item_id = equip->base.item_id;
       if (part == static_cast<int16_t>(BodyPart::kWeapon) &&
           item_id / kCashWeaponDivisor == kCashWeaponPrefix &&
@@ -1000,9 +1212,12 @@ bool RemoveOneBodyPartItem(RealEquipState& state) {
 
 // The NonBP pass: at most one removal per array, no new amounts
 bool RemoveNonBpItems(RealEquipState& state) {
+  if (state.non_bp.empty()) {
+    return false;
+  }
   bool removed = false;
   std::array<bool, kNonBpEquipArrayCount> array_done{};
-  for (size_t i = 0; i < state.non_bp_count; ++i) {
+  for (size_t i = 0; i < state.non_bp.size(); ++i) {
     NonBpEquippedItem& worn = state.non_bp[i];
     if (!worn.real || array_done[worn.array] ||
         PassesNow(state, state.non_bp_verdict[i])) {
@@ -1028,7 +1243,7 @@ Quad BaseStats(const RealEquipInput& input, const CharacterStat& stat) {
              .int_ = psd.int_x + Percent(psd.lv2int, stat.level),
              .luk = psd.luk_x + Percent(psd.lv2luk, stat.level)};
   }
-  if (input.temporary != nullptr) {
+  if (input.temporary != nullptr && !input.temporary->empty()) {
     const TemporaryStats& temporary = *input.temporary;
     base += {.str = temporary.GetValue(CTS::kSTR),
              .dex = temporary.GetValue(CTS::kDEX),
@@ -1055,8 +1270,20 @@ Quad BaseStats(const RealEquipInput& input, const CharacterStat& stat) {
 }
 
 // The NonBP loop: every slot is real (array 4 only with CheckBitsCase)
-void LoadNonBp(RealEquipState& state, const inventory::Inventory& equips,
+void LoadNonBp(RealEquipState& state,
+               const std::span<const RawNonBpSlot> raw_non_bp,
                const bool bits_case) {
+  if (raw_non_bp.empty() && !state.zero_beta) {
+    return;
+  }
+  const auto find_raw = [&](const int16_t pos) -> const item::ItemSlotEquip* {
+    for (const RawNonBpSlot& slot : raw_non_bp) {
+      if (slot.pos == pos) {
+        return slot.equip;
+      }
+    }
+    return nullptr;
+  };
   for (size_t array = 0; array < kNonBpEquipArrayCount; ++array) {
     const auto array_index = static_cast<uint8_t>(array);
     if (array_index == kBitsNonBpArray && !bits_case) {
@@ -1065,18 +1292,18 @@ void LoadNonBp(RealEquipState& state, const inventory::Inventory& equips,
     const bool adds_flat = NonBpAddsFlat(array_index, state.zero_beta);
     for (int16_t position = inventory::kNonBpEquipFirst[array];
          position < inventory::kNonBpEquipEnd[array]; ++position) {
-      const item::ItemSlotEquip* equip =
-          EquipAt(equips, static_cast<int16_t>(-position));
+      const item::ItemSlotEquip* equip = find_raw(position);
       if (array_index == kZeroNonBpArray) {
         state.zero_parts[static_cast<size_t>(
             position - inventory::kZeroPartFirst)] = equip;
       }
-      if (equip != nullptr && state.non_bp_count < state.non_bp.size()) {
-        state.non_bp[state.non_bp_count++] = NonBpEquippedItem{
-            .worn = MakeEquipped(*equip, position,
-                                 static_cast<int16_t>(-position), false),
+      if (equip != nullptr) {
+        std::ignore = state.non_bp.try_push_back(NonBpEquippedItem{
+            .worn = MakeEquipped(*equip, state.items, state.option_info,
+                                 position, static_cast<int16_t>(-position),
+                                 false),
             .array = array_index,
-            .real = true};
+            .real = true});
       }
       if (!adds_flat) {
         continue;
@@ -1102,11 +1329,17 @@ AdditionalItemEffect ValidateAdditionalItemEffect(
   const CharacterStat& stat = character.character_stat();
   const inventory::Inventory& equips =
       character.inventory(inventory::InventoryType::kEquip);
+  std::array<const item::ItemSlotEquip*, kMaxStatBodyPart + 1> raw_normal{};
+  equips.ForEachItem([&](const inventory::InventoryItem& slot) {
+    if (slot.position <= -1 && slot.position >= -kMaxStatBodyPart) {
+      raw_normal[static_cast<size_t>(-slot.position)] =
+          item::GetEquip(slot.item);
+    }
+  });
   const wz::ItemInfo& items = wz::ItemInfo::Get();
   const int32_t day = DayOfWeek(now);
   for (int16_t part = 1; part <= kMaxStatBodyPart; ++part) {
-    const item::ItemSlotEquip* equip =
-        EquipAt(equips, static_cast<int16_t>(-part));
+    const item::ItemSlotEquip* equip = raw_normal[static_cast<size_t>(part)];
     if (equip == nullptr || !IsCountedEquip(*equip)) {
       continue;
     }
@@ -1133,11 +1366,10 @@ AdditionalItemEffect ValidateAdditionalItemEffect(
     out.unread_elem_boost =
         out.unread_elem_boost || addition->unread_elem_boost;
     if (addition->skill &&
-        CheckCondition(addition->skill->condition, stat, day) &&
-        out.skill_count < out.skill_entries.size()) {
-      out.skill_entries[out.skill_count++] =
+        CheckCondition(addition->skill->condition, stat, day)) {
+      std::ignore = out.skill_entries.try_push_back(
           AdditionalSkill{.skill_id = addition->skill->skill_id,
-                          .level = addition->skill->level};
+                          .level = addition->skill->level});
     }
     if (addition->mob_category &&
         CheckCondition(addition->mob_category->condition, stat, day)) {
@@ -1235,9 +1467,12 @@ EquippedItems GetRealEquip(const RealEquipInput& input) {
   const CharacterStat& stat = character.character_stat();
   const inventory::Inventory& equips =
       character.inventory(inventory::InventoryType::kEquip);
-  RealEquipState state{.character = character, .stat = stat};
+  const wz::ItemInfo& items = wz::ItemInfo::Get();
+  const wz::ItemOptionInfo& option_info = wz::ItemOptionInfo::Get();
+  RealEquipState state(character, stat, items, option_info);
   state.zero_job = job::IsZeroJob(stat.job);
   state.zero_beta = IsZeroBeta(character);
+  state.has_eqp_lev_minus = HasAnyEqpLevMinus(character);
   state.field_type = input.options.field_type;
   state.item_options = input.options.field_type != kFieldTypePvp &&
                        input.options.dispel_item_option == 0 &&
@@ -1252,10 +1487,40 @@ EquippedItems GetRealEquip(const RealEquipInput& input) {
       empress_might += learned.data().x();
     }
   }
-  state.level_base = stat.level + GetEquipLevelBonus(character) + empress_might;
+  const CashEquipScan cash_scan = ScanCashInventory(character, items);
+  state.active_pets = cash_scan.active_pets;
+  state.level_base = stat.level + cash_scan.equip_level_bonus + empress_might;
   state.base = BaseStats(input, stat);
 
-  const wz::ItemInfo& items = wz::ItemInfo::Get();
+  std::array<const item::ItemSlotEquip*, kMaxStatBodyPart + 1> raw_normal{};
+  util::InplaceVector<RawNonBpSlot, kMaxNonBpEquippedItems> raw_non_bp;
+  equips.ForEachItem([&](const inventory::InventoryItem& slot) {
+    if (slot.position >= 0) {
+      return;
+    }
+    const int32_t pos = -static_cast<int32_t>(slot.position);
+    if (pos >= 1 && pos <= kMaxStatBodyPart) {
+      raw_normal[static_cast<size_t>(pos)] = item::GetEquip(slot.item);
+      return;
+    }
+    if (pos > inventory::kCashEquipOffset &&
+        pos <= inventory::kCashEquipOffset + kMaxStatBodyPart) {
+      state.cash[static_cast<size_t>(pos - inventory::kCashEquipOffset)] =
+          item::GetEquip(slot.item);
+      return;
+    }
+    for (size_t array = 0; array < kNonBpEquipArrayCount; ++array) {
+      if (pos >= inventory::kNonBpEquipFirst[array] &&
+          pos < inventory::kNonBpEquipEnd[array]) {
+        if (const item::ItemSlotEquip* equip = item::GetEquip(slot.item)) {
+          std::ignore = raw_non_bp.try_push_back(
+              RawNonBpSlot{.pos = static_cast<int16_t>(pos), .equip = equip});
+        }
+        return;
+      }
+    }
+  });
+
   const auto shield = static_cast<int16_t>(BodyPart::kShield);
   const auto weapon = static_cast<int16_t>(BodyPart::kWeapon);
   const auto pendant = static_cast<int16_t>(BodyPart::kPendant2);
@@ -1265,7 +1530,7 @@ EquippedItems GetRealEquip(const RealEquipInput& input) {
     }
     const int16_t raw_part = state.zero_beta && part == weapon ? shield : part;
     const item::ItemSlotEquip* equip =
-        EquipAt(equips, static_cast<int16_t>(-raw_part));
+        raw_normal[static_cast<size_t>(raw_part)];
     if (equip == nullptr) {
       continue;
     }
@@ -1277,12 +1542,10 @@ EquippedItems GetRealEquip(const RealEquipInput& input) {
     state.rate += stats.rate;
   }
   for (int16_t part = 1; part <= kMaxStatBodyPart; ++part) {
-    const item::ItemSlotEquip* equip = EquipAt(
-        equips, static_cast<int16_t>(-(inventory::kCashEquipOffset + part)));
+    const item::ItemSlotEquip* equip = state.cash[part];
     if (equip == nullptr) {
       continue;
     }
-    state.cash[part] = equip;
     state.cash_item[part] = items.GetItem(equip->base.item_id);
     if ((part == pendant && state.pendant_expired) || state.zero_beta ||
         !IsCountedEquip(*equip)) {
@@ -1291,7 +1554,7 @@ EquippedItems GetRealEquip(const RealEquipInput& input) {
     state.flat += EquipFlat(equip->item);
   }
   const bool bits_case = CheckBitsCase(character);
-  LoadNonBp(state, equips, bits_case);
+  LoadNonBp(state, raw_non_bp, bits_case);
 
   ForEachActiveSetEffect(
       CountRealEquipSets(state),
@@ -1368,30 +1631,46 @@ EquippedItems GetRealEquip(const RealEquipInput& input) {
     }
     const int16_t raw_part = state.zero_beta && part == weapon ? shield : part;
     raw_used[static_cast<size_t>(raw_part)] = true;
-    out.items[out.count++] =
-        MakeEquipped(*real, state.normal_item[part], part,
-                     static_cast<int16_t>(-raw_part), false);
+    const int8_t opt_idx = state.normal_options_idx[static_cast<size_t>(part)];
+    const EquippedItem worn =
+        opt_idx >= 0
+            ? MakeEquippedWithOptions(
+                  *real, state.normal_item[part], part,
+                  static_cast<int16_t>(-raw_part), false,
+                  state.normal_options_pool[static_cast<size_t>(opt_idx)])
+            : MakeEquipped(*real, state.normal_item[part], option_info, part,
+                           static_cast<int16_t>(-raw_part), false);
+    std::ignore = out.items.try_push_back(worn);
   }
   for (int16_t part = 1; part <= kMaxStatBodyPart; ++part) {
-    const item::ItemSlotEquip* raw =
-        EquipAt(equips, static_cast<int16_t>(-part));
+    const item::ItemSlotEquip* raw = raw_normal[static_cast<size_t>(part)];
     if (raw != nullptr && !raw_used[static_cast<size_t>(part)]) {
-      out.left_out_items[out.left_out_count++] =
-          MakeEquipped(*raw, part, static_cast<int16_t>(-part), false);
+      const wz::ItemTemplate* item =
+          !state.zero_job ? state.normal_item[part]
+                          : items.GetItem(raw->base.item_id);
+      const int8_t opt_idx =
+          !state.zero_job ? state.normal_options_idx[static_cast<size_t>(part)]
+                          : int8_t{-1};
+      const EquippedItem worn =
+          opt_idx >= 0
+              ? MakeEquippedWithOptions(
+                    *raw, item, part, static_cast<int16_t>(-part), false,
+                    state.normal_options_pool[static_cast<size_t>(opt_idx)])
+              : MakeEquipped(*raw, item, option_info, part,
+                             static_cast<int16_t>(-part), false);
+      std::ignore = out.left_out_items.try_push_back(worn);
     }
   }
   for (int16_t part = 1; part <= kMaxStatBodyPart; ++part) {
     if (const item::ItemSlotEquip* real = state.cash[part]) {
       EquippedItem worn = MakeEquipped(
-          *real, state.cash_item[part], part,
+          *real, state.cash_item[part], option_info, part,
           static_cast<int16_t>(-(inventory::kCashEquipOffset + part)), true);
       worn.zero_beta_hidden = state.zero_beta && !IsPetWearPart(part);
-      out.items[out.count++] = worn;
+      std::ignore = out.items.try_push_back(worn);
     }
   }
-  for (size_t i = 0; i < state.non_bp_count; ++i) {
-    out.non_bp_items[out.non_bp_count++] = state.non_bp[i];
-  }
+  out.non_bp_items = state.non_bp;
   return out;
 }
 
@@ -1406,12 +1685,14 @@ EquippedItems GetRealEquip(const CharacterData& character, const int64_t now) {
 EquippedSetItems CheckEquippedSetItem(const CharacterData& character,
                                       const EquippedItems& equipped) {
   EquippedSetItems out;
-  SetCounter counter(out);
+  const wz::ItemInfo& items = wz::ItemInfo::Get();
+  SetCounter counter(out, items);
   JokerList jokers;
   const auto pendant = static_cast<int16_t>(BodyPart::kPendant2);
   for (const EquippedItem& worn : equipped.view()) {
     if (!worn.cash) {
-      CountSetItem(character, counter, jokers, *worn.equip, worn.item, true);
+      CountSetItem(character, items, counter, jokers, *worn.equip, worn.item,
+                   true);
     }
   }
   if (IsZeroBeta(character)) {
@@ -1429,11 +1710,10 @@ EquippedSetItems CheckEquippedSetItem(const CharacterData& character,
         cash[static_cast<size_t>(worn.part)] = worn.equip;
       }
     }
-    const wz::ItemInfo& items = wz::ItemInfo::Get();
     for (size_t i = 0; i < zero_parts.size(); ++i) {
       if (const item::ItemSlotEquip* equip =
               ZeroBetaPart(character, zero_parts, cash, i)) {
-        CountSetItem(character, counter, jokers, *equip,
+        CountSetItem(character, items, counter, jokers, *equip,
                      items.GetItem(equip->base.item_id), true);
       }
     }
@@ -1442,19 +1722,20 @@ EquippedSetItems CheckEquippedSetItem(const CharacterData& character,
       const bool expired_pendant =
           worn.part == pendant && equipped.pendant_expired;
       if (worn.cash && !expired_pendant) {
-        CountSetItem(character, counter, jokers, *worn.equip, worn.item, true);
+        CountSetItem(character, items, counter, jokers, *worn.equip, worn.item,
+                     true);
       }
     }
   }
   counter.AddJokers(character, jokers.view());
+  const ActivePets active_pets = ResolveActivePets(character);
   std::array<int32_t, kActivePetCount> pet_keys{};
   size_t pet_key_count = 0;
-  for (int32_t index = 0; index < kActivePetCount; ++index) {
-    const item::ItemSlotPet* pet = inventory::FindActivePet(character, index);
+  for (const item::ItemSlotPet* pet : active_pets) {
     if (pet == nullptr) {
       continue;
     }
-    const wz::ItemTemplate* item = PetTemplate(*pet);
+    const wz::ItemTemplate* item = PetTemplate(items, *pet);
     if (item == nullptr || item->set_item_id() == 0) {
       continue;
     }
@@ -1485,7 +1766,7 @@ EquippedSetItems CheckEquippedSetItem(const CharacterData& character,
   const bool mechanic =
       job::IsJobBranch(character.character_stat().job, job::Job::kMechanic);
   for (const NonBpEquippedItem& worn : equipped.non_bp()) {
-    const int32_t set_item_id = GetSetKeys(worn.worn.item).set_item_id;
+    const int32_t set_item_id = GetSetKeys(items, worn.worn.item).set_item_id;
     if (!worn.real || set_item_id == 0) {
       continue;
     }
@@ -1495,12 +1776,12 @@ EquippedSetItems CheckEquippedSetItem(const CharacterData& character,
     }
   }
   size_t kept = 0;
-  for (size_t i = 0; i < out.count; ++i) {
+  for (size_t i = 0; i < out.sets.size(); ++i) {
     if (out.sets[i].count > 0) {
       out.sets[kept++] = out.sets[i];
     }
   }
-  out.count = kept;
+  out.sets.resize(kept);
   return out;
 }
 
@@ -1512,12 +1793,18 @@ EquippedSetItems CheckEquippedSetItem(const EquippedItems& equipped) {
 }
 
 int32_t GetSetItemAllSkillBonus(const EquippedSetItems& sets) {
+  if (sets.view().empty()) {
+    return 0;
+  }
+  const wz::ItemOptionInfo& option_info = wz::ItemOptionInfo::Get();
   int32_t total = 0;
   ForEachActiveSetEffect(
-      sets, [&total](const EquippedSetItem&, const wz::SetItemEffect& effect) {
+      sets,
+      [&total, &option_info](const EquippedSetItem&,
+                             const wz::SetItemEffect& effect) {
         for (const wz::SetItemOption& option : effect.options) {
-          if (const wz::ItemOptionLevelData* data =
-                  FindItemOptionLevel(option.option, option.level)) {
+          if (const wz::ItemOptionLevelData* data = FindItemOptionLevel(
+                  option_info, option.option, option.level)) {
             total += data->inc_allskill();
           }
         }

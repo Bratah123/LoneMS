@@ -1591,7 +1591,7 @@ void CashShopServer::SetWish(user::User& user, const cs::WishList& wishes) {
                            CashItemFailReason::kNotOnSale));
     return;
   }
-  std::vector<game::character::WishItem>& records =
+  game::character::CompactVec<game::character::WishItem>& records =
       user.mutable_character_data().mutable_records().wish_items;
   records.clear();
   for (size_t slot = 0; slot < wishes.size(); ++slot) {

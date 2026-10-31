@@ -16,6 +16,7 @@
 #include "game/skill/skill.h"
 #include "game/skill/skill_level.h"
 #include "game/stat/temporary_stat.h"
+#include "util/inplace_vector.h"
 #include "util/numeric.h"
 #include "wz/mob_info.h"
 #include "wz/skill_info.h"
@@ -504,7 +505,7 @@ template <size_t kCount>
 
 void AppendImpr(PsdDamageParam& param, const std::span<const int32_t> impr) {
   for (const int32_t value : impr) {
-    if (param.impr_count == param.impr_values.size()) {
+    if (param.impr_count == kMaxPsdDamageImpr) {
       return;
     }
     param.impr_values[param.impr_count++] = value;
@@ -573,6 +574,7 @@ void PsdDamageParam::SetFromPsd(const stat::PassiveSkillData& psd) {
   minion_death_prop = psd.minion_death_prop;
   abnormal_dam_r = psd.abnormal_dam_r;
   sudden_death_r = psd.sudden_death_r;
+  impr_values.clear();
   impr_count = 0;
   AppendImpr(*this, psd.impr());
 }
@@ -1124,6 +1126,29 @@ int32_t GetBossCriticalRate(const CalcDamageSkillSource& skills) {
 }
 
 LearnedSkill CharacterDataSkillSource::GetSkill(const int32_t skill_id) const {
+  if (skill_id >= 0) {
+    constexpr uint32_t kHashMul = 2654435761U;
+    constexpr int kHashShift = 27;
+    const size_t primary =
+        (static_cast<uint32_t>(skill_id) * kHashMul) >> kHashShift;
+    if (cache_keys_[primary] == skill_id) {
+      return LearnedSkill{.level = cache_levels_[primary],
+                          .entry = cache_entries_[primary]};
+    }
+    const size_t secondary = (primary + 1) & (kCacheSize - 1);
+    if (cache_keys_[secondary] == skill_id) {
+      return LearnedSkill{.level = cache_levels_[secondary],
+                          .entry = cache_entries_[secondary]};
+    }
+    const skill::SkillLevel level = skill::GetSkillLevel(*character_, skill_id);
+    const size_t slot =
+        cache_keys_[primary] < 0 || cache_keys_[secondary] >= 0 ? primary
+                                                                : secondary;
+    cache_keys_[slot] = skill_id;
+    cache_levels_[slot] = level.level;
+    cache_entries_[slot] = level.entry;
+    return LearnedSkill{.level = level.level, .entry = level.entry};
+  }
   const skill::SkillLevel level = skill::GetSkillLevel(*character_, skill_id);
   return LearnedSkill{.level = level.level, .entry = level.entry};
 }
@@ -1215,6 +1240,7 @@ CalcDamageSkill MakeCalcDamageSkill(const wz::SkillEntry* entry,
                           ? data.m_damage_over()
                           : kDefaultDamageOver;
   skill.data = data;
+  skill.entry = entry;
   skill.element = entry->element();
   skill.element_known = true;
   return skill;
@@ -1312,23 +1338,20 @@ int32_t TemporaryExtra(const CalcDamageUser& user,
 
 class IgnoreDefenseList {
  public:
-  void Push(const int32_t value) {
-    if (count_ < values_.size()) {
-      values_[count_++] = value;
+  void Push(const int32_t value) { static_cast<void>(values_.try_push_back(value)); }
+  template <typename Int>
+  void PushAll(const std::span<const Int> values) {
+    for (const Int value : values) {
+      if (values_.full()) {
+        break;
+      }
+      values_.push_back(static_cast<int32_t>(value));
     }
   }
-  void PushAll(const std::span<const int32_t> values) {
-    for (const int32_t value : values) {
-      Push(value);
-    }
-  }
-  [[nodiscard]] std::span<const int32_t> values() const {
-    return std::span(values_).first(count_);
-  }
+  [[nodiscard]] std::span<const int32_t> values() const { return values_; }
 
  private:
-  std::array<int32_t, kMaxIgnoreDefenseValues> values_{};
-  size_t count_ = 0;
+  util::InplaceVector<int32_t, kMaxIgnoreDefenseValues> values_;
 };
 
 }  // namespace
@@ -1531,10 +1554,17 @@ int32_t GetBossDamageRate(const CalcDamageUser& user) {
 }
 
 bool HasUnsupportedTemporaryStat(const stat::TemporaryStats& temporary_stats) {
-  return std::ranges::any_of(
-      temporary_stats.entries(), [](const stat::TemporaryStatEntry& entry) {
-        return !stat::IsSupportedTemporaryStat(entry.stat);
-      });
+  static const stat::CharacterTemporaryStatFlag kUnsupportedMask = [] {
+    stat::CharacterTemporaryStatFlag mask;
+    for (size_t bit = 0; bit < stat::kCharacterTemporaryStatFlagBits; ++bit) {
+      const auto stat = static_cast<stat::CharacterTemporaryStat>(bit);
+      if (!stat::IsSupportedTemporaryStat(stat)) {
+        mask.Set(stat);
+      }
+    }
+    return mask;
+  }();
+  return temporary_stats.flag().Intersects(kUnsupportedMask);
 }
 
 namespace {

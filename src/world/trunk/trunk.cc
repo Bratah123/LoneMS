@@ -47,7 +47,7 @@ constexpr int16_t kTradeBlockSocketState = 0x800;
 [[nodiscard]] size_t TypeIndex(const uint8_t type) { return type - size_t{1}; }
 
 [[nodiscard]] bool IsBinded(const game::item::ItemSlot& item) {
-  if (const auto* equip = std::get_if<game::item::ItemSlotEquip>(&item)) {
+  if (const auto* equip = game::item::GetEquip(item)) {
     return (equip->item.attribute & kBindedEquipAttribute) != 0 ||
            (equip->option.socket_state & kTradeBlockSocketState) != 0;
   }
@@ -62,7 +62,7 @@ constexpr int16_t kTradeBlockSocketState = 0x800;
 
 // vtable +24 needs a plain item, or an equip with a cash serial
 [[nodiscard]] bool IsStorable(const game::item::ItemSlot& item) {
-  if (const auto* equip = std::get_if<game::item::ItemSlotEquip>(&item)) {
+  if (const auto* equip = game::item::GetEquip(item)) {
     return (equip->item.attribute & kStorableEquipAttribute) != 0;
   }
   if (const auto* bundle = std::get_if<game::item::ItemSlotBundle>(&item)) {
@@ -73,7 +73,7 @@ constexpr int16_t kTradeBlockSocketState = 0x800;
 }
 
 void SetStorable(game::item::ItemSlot& item, const bool storable) {
-  if (auto* equip = std::get_if<game::item::ItemSlotEquip>(&item)) {
+  if (auto* equip = game::item::GetMutableEquip(item)) {
     equip->item.attribute = static_cast<int16_t>(
         storable ? equip->item.attribute | kStorableEquipAttribute
                  : equip->item.attribute & ~kStorableEquipAttribute);

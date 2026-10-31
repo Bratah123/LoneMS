@@ -7,6 +7,12 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
 
+option(LONEMS_SANITIZE "Build with AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
+if (NOT LONEMS_SANITIZE)
+    set(CMAKE_INTERPROCEDURAL_OPTIMIZATION_RELEASE ON)
+    set(CMAKE_INTERPROCEDURAL_OPTIMIZATION_RELWITHDEBINFO ON)
+endif ()
+
 include(FetchContent)
 FetchContent_Declare(
     asio
@@ -130,17 +136,9 @@ add_library(lonems_core OBJECT
     src/game/character/new_character.cc
     src/game/chat/chat.cc
     src/game/combat/attack_handler.cc
-    src/game/combat/attack_post_step.cc
-    src/game/combat/calc_damage.cc
-    src/game/combat/calc_damage_magic.cc
-    src/game/combat/calc_damage_max.cc
-    src/game/combat/calc_damage_mob.cc
-    src/game/combat/calc_damage_physical.cc
-    src/game/combat/calc_damage_summon.cc
     src/game/combat/damage_branch.cc
     src/game/combat/damage_replay.cc
     src/game/combat/set_damaged.cc
-    src/game/combat/summoned_damage_replay.cc
     src/game/combat/combat.cc
     src/game/event/event_list.cc
     src/game/reward_box/reward_box.cc
@@ -187,7 +185,6 @@ add_library(lonems_core OBJECT
     src/game/skill/skill_event.cc
     src/game/skill/skill_handler.cc
     src/game/stat/basic_stat.cc
-    src/game/stat/real_equip.cc
     src/game/stat/secondary_stat.cc
     src/game/stat/stat_bonus.cc
     src/game/stat/temporary_stat.cc
@@ -372,27 +369,46 @@ target_compile_definitions(lonems_core PRIVATE
     LONEMS_DATA_DIR="${CMAKE_SOURCE_DIR}/data"
     LONEMS_LOG_DIR="${CMAKE_SOURCE_DIR}/logs"
 )
-# CalcDamage matches the client's x87 doubles only without fused multiply-adds
-set_source_files_properties(src/game/combat/attack_post_step.cc PROPERTIES COMPILE_OPTIONS -ffp-contract=off)
-set_source_files_properties(src/game/combat/calc_damage.cc PROPERTIES COMPILE_OPTIONS -ffp-contract=off)
-set_source_files_properties(src/game/combat/calc_damage_magic.cc PROPERTIES COMPILE_OPTIONS -ffp-contract=off)
-set_source_files_properties(src/game/combat/calc_damage_max.cc PROPERTIES COMPILE_OPTIONS -ffp-contract=off)
-set_source_files_properties(src/game/combat/calc_damage_physical.cc PROPERTIES COMPILE_OPTIONS -ffp-contract=off)
-set_source_files_properties(src/game/combat/calc_damage_mob.cc PROPERTIES COMPILE_OPTIONS -ffp-contract=off)
-set_source_files_properties(src/game/combat/calc_damage_summon.cc PROPERTIES COMPILE_OPTIONS -ffp-contract=off)
-set_source_files_properties(src/game/combat/summoned_damage_replay.cc PROPERTIES COMPILE_OPTIONS -ffp-contract=off)
-set_source_files_properties(src/game/stat/real_equip.cc PROPERTIES COMPILE_OPTIONS -ffp-contract=off)
+# CalcDamage matches the client's x87 doubles only without fused multiply-adds.
+# Isolate all strict-FP compilation units in a non-LTO object library so release
+# LTO merges cannot drop -ffp-contract=off across translation units.
+add_library(lonems_fp_strict OBJECT
+    src/game/combat/attack_post_step.cc
+    src/game/combat/calc_damage.cc
+    src/game/combat/calc_damage_magic.cc
+    src/game/combat/calc_damage_max.cc
+    src/game/combat/calc_damage_physical.cc
+    src/game/combat/calc_damage_mob.cc
+    src/game/combat/calc_damage_summon.cc
+    src/game/combat/summoned_damage_replay.cc
+    src/game/stat/real_equip.cc
+)
+file(GLOB LONEMS_DAMAGE_BRANCH_SOURCES CONFIGURE_DEPENDS src/game/combat/branch/*.cc)
+if (LONEMS_DAMAGE_BRANCH_SOURCES)
+    target_sources(lonems_fp_strict PRIVATE ${LONEMS_DAMAGE_BRANCH_SOURCES})
+endif()
+set_target_properties(lonems_fp_strict PROPERTIES
+    INTERPROCEDURAL_OPTIMIZATION OFF
+    INTERPROCEDURAL_OPTIMIZATION_RELEASE OFF
+    INTERPROCEDURAL_OPTIMIZATION_RELWITHDEBINFO OFF
+)
+target_include_directories(lonems_fp_strict PRIVATE include)
+target_link_libraries(lonems_fp_strict PRIVATE asio mariadb argon2 Luau.VM Luau.Compiler tomlplusplus)
+target_compile_options(lonems_fp_strict PRIVATE
+    $<$<CXX_COMPILER_ID:GNU,Clang>:-Wall -Wextra -Wpedantic -ffp-contract=off -fno-lto>
+    $<$<CXX_COMPILER_ID:MSVC>:/W4 /fp:precise>
+)
+if (MINGW)
+    target_compile_options(lonems_fp_strict PRIVATE -Wa,-mbig-obj)
+endif()
+
 file(GLOB LONEMS_MOB_BEHAVIOR_SOURCES CONFIGURE_DEPENDS src/game/mob/behavior/*.cc)
 if (LONEMS_MOB_BEHAVIOR_SOURCES)
     target_sources(lonems_core PRIVATE ${LONEMS_MOB_BEHAVIOR_SOURCES})
 endif()
 file(GLOB LONEMS_ENCOUNTER_SOURCES CONFIGURE_DEPENDS src/game/field/encounter/*.cc)
 target_sources(lonems_core PRIVATE ${LONEMS_ENCOUNTER_SOURCES})
-file(GLOB LONEMS_DAMAGE_BRANCH_SOURCES CONFIGURE_DEPENDS src/game/combat/branch/*.cc)
-if (LONEMS_DAMAGE_BRANCH_SOURCES)
-    target_sources(lonems_core PRIVATE ${LONEMS_DAMAGE_BRANCH_SOURCES})
-    set_source_files_properties(${LONEMS_DAMAGE_BRANCH_SOURCES} PROPERTIES COMPILE_OPTIONS -ffp-contract=off)
-endif()
+target_sources(lonems_core INTERFACE $<TARGET_OBJECTS:lonems_fp_strict>)
 target_compile_options(lonems_core PUBLIC
     $<$<CXX_COMPILER_ID:GNU,Clang>:-Wall -Wextra -Wpedantic>
     $<$<CXX_COMPILER_ID:MSVC>:/W4>
@@ -401,8 +417,10 @@ if (MINGW)
     target_compile_options(lonems_core PUBLIC -Wa,-mbig-obj)
 endif()
 
-option(LONEMS_SANITIZE "Build with AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
 if (LONEMS_SANITIZE)
+    target_compile_options(lonems_fp_strict PRIVATE
+        $<$<CXX_COMPILER_ID:GNU,Clang>:-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all>
+    )
     target_compile_options(lonems_core PUBLIC
         $<$<CXX_COMPILER_ID:GNU,Clang>:-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all>
     )

@@ -22,17 +22,10 @@ Result<std::vector<Row>> QueryRows(Connection& connection, const StatementId id,
     return std::unexpected(std::move(rows.error()));
   }
   std::vector<Row> result;
-  while (true) {
-    Row row;
-    auto found = rows->NextRow(row);
-    if (!found) {
-      return std::unexpected(std::move(found.error()));
-    }
-    if (!*found) {
-      return result;
-    }
-    result.push_back(std::move(row));
+  if (auto status = rows->ReadAll(result); !status) {
+    return std::unexpected(std::move(status.error()));
   }
+  return result;
 }
 
 template <typename Row, typename... Params>

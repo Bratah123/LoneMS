@@ -3,6 +3,7 @@
 
 #include <cstdint>
 #include <optional>
+#include <utility>
 #include <variant>
 
 #include "game/character/character_data.h"
@@ -41,8 +42,8 @@ const InventoryItem& Resolve(const Item& self, const ScriptArgs& args) {
 
 std::optional<InventoryType> ItemInventoryType(const int32_t item_id) {
   const int32_t type = item_id / kItemTypeDivisor;
-  if (type < static_cast<int32_t>(InventoryType::kEquip) ||
-      type > static_cast<int32_t>(InventoryType::kCash)) {
+  if (std::cmp_less(type, std::to_underlying(InventoryType::kEquip)) ||
+      std::cmp_greater(type, std::to_underlying(InventoryType::kCash))) {
     return std::nullopt;
   }
   return static_cast<InventoryType>(type);

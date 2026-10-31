@@ -2,13 +2,16 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cstddef>
 #include <cstdint>
-#include <cstring>
 #include <exception>
+#include <iterator>
 #include <span>
+#include <tuple>
 #include <vector>
 
+#include "game/field/field.h"
 #include "net/packet.h"
 #include "user/user.h"
 #include "util/log.h"
@@ -18,21 +21,138 @@ namespace lonems::game::field {
 void UserPool::Insert(user::User& user) {
   FlushBroadcasts();
   users_.push_back(&user);
+  const auto new_idx = static_cast<uint32_t>(users_.size() - 1);
+  if (!by_id_.empty()) {
+    const IdEntry entry{.character_id = user.character_id(), .index = new_idx};
+    const auto less = [](const IdEntry& a, const IdEntry& b) {
+      return std::tie(a.character_id, a.index) <
+             std::tie(b.character_id, b.index);
+    };
+    const auto pos = std::ranges::lower_bound(by_id_, entry, less);
+    by_id_.insert(pos, entry);
+  } else if (users_.size() >= kCrowdedThreshold) {
+    RebuildIndex();
+  }
+  last_user_ = &user;
+  last_index_ = new_idx;
 }
 
 void UserPool::Erase(const user::User& user) noexcept {
   FlushBroadcasts();
-  const auto found = std::ranges::find(users_, &user);
-  if (found != users_.end()) {
-    *found = users_.back();
-    users_.pop_back();
+  const size_t idx = IndexOf(&user);
+  if (idx == users_.size()) {
+    return;
+  }
+  const size_t last = users_.size() - 1;
+  const user::User* const moved = users_[last];
+  users_[idx] = users_[last];
+  users_.pop_back();
+  last_user_ = nullptr;
+  last_index_ = 0;
+
+  if (!by_id_.empty()) {
+    if (users_.size() < kCrowdedKeepThreshold) {
+      by_id_.clear();
+      return;
+    }
+    const auto less = [](const IdEntry& a, const IdEntry& b) {
+      return std::tie(a.character_id, a.index) <
+             std::tie(b.character_id, b.index);
+    };
+    const IdEntry erased{.character_id = user.character_id(),
+                         .index = static_cast<uint32_t>(idx)};
+    const auto it_erased = std::ranges::lower_bound(by_id_, erased, less);
+    if (it_erased == by_id_.end() ||
+        it_erased->character_id != erased.character_id ||
+        it_erased->index != erased.index) {
+      RebuildIndexInPlace();
+      return;
+    }
+    by_id_.erase(it_erased);
+    if (idx != last) {
+      const IdEntry old_moved{.character_id = moved->character_id(),
+                              .index = static_cast<uint32_t>(last)};
+      auto it_moved = std::ranges::lower_bound(by_id_, old_moved, less);
+      if (it_moved == by_id_.end() ||
+          it_moved->character_id != old_moved.character_id ||
+          it_moved->index != old_moved.index) {
+        RebuildIndexInPlace();
+        return;
+      }
+      it_moved->index = static_cast<uint32_t>(idx);
+      while (it_moved != by_id_.begin()) {
+        const auto prev = std::prev(it_moved);
+        if (!less(*it_moved, *prev)) {
+          break;
+        }
+        std::iter_swap(prev, it_moved);
+        it_moved = prev;
+      }
+    }
   }
 }
 
 user::User* UserPool::Find(const uint32_t character_id) const {
+  if (!by_id_.empty()) {
+    const auto it =
+        std::ranges::lower_bound(by_id_, character_id, {},
+                                 &IdEntry::character_id);
+    if (it != by_id_.end() && it->character_id == character_id &&
+        it->index < users_.size() &&
+        users_[it->index]->character_id() == character_id) {
+      return users_[it->index];
+    }
+  }
   const auto found =
       std::ranges::find(users_, character_id, &user::User::character_id);
   return found == users_.end() ? nullptr : *found;
+}
+
+size_t UserPool::IndexOf(const user::User* const user) const noexcept {
+  if (user == nullptr) {
+    return users_.size();
+  }
+  if (last_user_ == user && last_index_ < users_.size() &&
+      users_[last_index_] == user) {
+    return last_index_;
+  }
+  if (!by_id_.empty()) {
+    const uint32_t id = user->character_id();
+    for (auto it =
+             std::ranges::lower_bound(by_id_, id, {}, &IdEntry::character_id);
+         it != by_id_.end() && it->character_id == id; ++it) {
+      if (it->index < users_.size() && users_[it->index] == user) {
+        last_user_ = user;
+        last_index_ = it->index;
+        return it->index;
+      }
+    }
+  }
+  const auto found = std::ranges::find(users_, user);
+  if (found == users_.end()) {
+    return users_.size();
+  }
+  const auto index = static_cast<size_t>(found - users_.begin());
+  last_user_ = user;
+  last_index_ = static_cast<uint32_t>(index);
+  return index;
+}
+
+void UserPool::RebuildIndex() {
+  by_id_.resize(users_.size());
+  RebuildIndexInPlace();
+}
+
+void UserPool::RebuildIndexInPlace() noexcept {
+  by_id_.resize(users_.size());
+  for (size_t index = 0; index < users_.size(); ++index) {
+    by_id_[index] = IdEntry{.character_id = users_[index]->character_id(),
+                            .index = static_cast<uint32_t>(index)};
+  }
+  std::ranges::sort(by_id_, [](const IdEntry& a, const IdEntry& b) {
+    return std::tie(a.character_id, a.index) <
+           std::tie(b.character_id, b.index);
+  });
 }
 
 void UserPool::Broadcast(const net::OutPacket& packet,
@@ -72,9 +192,8 @@ void UserPool::BroadcastCoalesced(const net::OutPacket& packet,
     return;
   }
 
-  const auto sender =
-      except != nullptr ? std::ranges::find(users_, except) : users_.end();
-  const bool except_in_pool = sender != users_.end();
+  const size_t sender_index = IndexOf(except);
+  const bool except_in_pool = sender_index != users_.size();
   const size_t recipients = users_.size() - (except_in_pool ? 1 : 0);
   if (recipients == 0) {
     return;
@@ -96,7 +215,7 @@ void UserPool::BroadcastCoalesced(const net::OutPacket& packet,
     if (sender_chains_.empty()) {
       sender_chains_.resize(users_.size());
     }
-    chain = &sender_chains_[static_cast<size_t>(sender - users_.begin())];
+    chain = &sender_chains_[sender_index];
     extend_tail =
         chain->tail != kNoCutout &&
         cutouts_[chain->tail].offset + cutouts_[chain->tail].framed_len ==
@@ -115,13 +234,11 @@ void UserPool::BroadcastCoalesced(const net::OutPacket& packet,
         std::max({slab_bytes_.capacity() * 2, slab_bytes_.size() + framed_size,
                   kInitialSlabCapacity})));
   }
-  slab_bytes_.resize(offset + framed_size);
-  const auto length = static_cast<uint16_t>(data.size());
-  std::memcpy(slab_bytes_.data() + offset, &length, kLengthPrefixSize);
-  if (!data.empty()) {
-    std::memcpy(slab_bytes_.data() + offset + kLengthPrefixSize, data.data(),
-                data.size());
-  }
+  const auto prefix =
+      std::bit_cast<std::array<uint8_t, kLengthPrefixSize>>(
+          static_cast<uint16_t>(data.size()));
+  slab_bytes_.insert(slab_bytes_.end(), prefix.begin(), prefix.end());
+  slab_bytes_.insert(slab_bytes_.end(), data.begin(), data.end());
 
   if (chain != nullptr) {
     if (extend_tail) {
@@ -137,6 +254,11 @@ void UserPool::BroadcastCoalesced(const net::OutPacket& packet,
       }
       chain->tail = idx;
     }
+  }
+
+  if (!broadcast_registered_ && owner_ != nullptr &&
+      owner_->NotePendingBroadcast()) {
+    broadcast_registered_ = true;
   }
 
   first->socket().LogBroadcast(packet, recipients);

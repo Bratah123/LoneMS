@@ -36,7 +36,7 @@ class EventScriptOwner final : public game::field::FieldInstanceOwner {
                       game::field::EncounterResult result) override;
 
  private:
-  void Call(game::field::FieldInstance& instance, std::string_view hook,
+  void Call(game::field::FieldInstance& instance, EventHook hook,
             user::User* user, std::span<const EventValue> args);
 
   ScriptEngine* engine_;

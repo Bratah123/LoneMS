@@ -9,6 +9,7 @@
 #include <string_view>
 
 #include "game/combat/calc_damage_mob.h"
+#include "util/inplace_vector.h"
 
 namespace lonems::game::stat {
 class TemporaryStats;
@@ -40,17 +41,17 @@ struct DefenseOptionEntry {
 // The ZMap ApplyDefenseOption 0x149B1C0 fills: prop -> summed amount
 class DefenseOptionMap {
  public:
+  DefenseOptionMap() noexcept {}  // NOLINT(modernize-use-equals-default)
   // ZMap::Insert 0x5B5A20 adds to an existing prop in place
   void Add(int32_t prop, int32_t value);
   // GetNext 0x6AAAC0 order: bucket ror(prop, 5) % 31, newest key first
   [[nodiscard]] size_t Ordered(
       std::span<DefenseOptionEntry, kMaxDefenseOptionEntries> out) const;
-  [[nodiscard]] size_t size() const { return count_; }
+  [[nodiscard]] size_t size() const { return entries_.size(); }
   [[nodiscard]] bool overflow() const { return overflow_; }
 
  private:
-  std::array<DefenseOptionEntry, kMaxDefenseOptionEntries> entries_{};
-  size_t count_ = 0;
+  util::InplaceVector<DefenseOptionEntry, kMaxDefenseOptionEntries> entries_;
   bool overflow_ = false;
 };
 

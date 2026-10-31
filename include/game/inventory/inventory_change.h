@@ -1,7 +1,6 @@
 #ifndef LONEMS_GAME_INVENTORY_INVENTORY_CHANGE_H_
 #define LONEMS_GAME_INVENTORY_INVENTORY_CHANGE_H_
 
-#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <expected>
@@ -10,6 +9,7 @@
 
 #include "game/character/character_data.h"
 #include "game/inventory/inventory.h"
+#include "util/inplace_vector.h"
 
 namespace lonems::game::inventory {
 
@@ -61,9 +61,9 @@ enum class InventoryError : uint8_t {
 class InventoryChange {
  public:
   [[nodiscard]] std::span<const InventoryOperation> operations() const {
-    return std::span(operations_).first(count_);
+    return operations_;
   }
-  [[nodiscard]] bool empty() const { return count_ == 0; }
+  [[nodiscard]] bool empty() const { return operations_.empty(); }
   [[nodiscard]] size_t new_item_count() const { return new_item_count_; }
   // An equipped item moved or went, so LP 42 ends with the extra byte
   [[nodiscard]] bool touches_equipped() const { return touches_equipped_; }
@@ -71,9 +71,8 @@ class InventoryChange {
   [[nodiscard]] bool Push(const InventoryOperation& operation);
 
  private:
-  std::array<InventoryOperation, kMaxInventoryOperations> operations_{};
-  size_t count_ = 0;
-  size_t new_item_count_ = 0;
+  util::InplaceVector<InventoryOperation, kMaxInventoryOperations> operations_;
+  uint16_t new_item_count_ = 0;
   bool touches_equipped_ = false;
 };
 
@@ -103,12 +102,12 @@ class PlanBuilder {
   };
 
   struct SlotState {
-    InventoryType tab = InventoryType::kEquip;
-    int16_t position = 0;
-    bool occupied = false;
+    int64_t date_expire = 0;
     int32_t item_id = 0;
     int32_t number = 0;
-    int64_t date_expire = 0;
+    int16_t position = 0;
+    InventoryType tab = InventoryType::kEquip;
+    bool occupied = false;
     bool plain_bundle = false;
   };
 
@@ -120,13 +119,10 @@ class PlanBuilder {
   [[nodiscard]] int32_t CountAfterPlan(int32_t item_id) const;
 
   const character::CharacterData& character_;
-  std::array<Request, kMaxPlanRequests> removes_{};
-  std::array<Request, kMaxPlanRequests> adds_{};
-  size_t remove_count_ = 0;
-  size_t add_count_ = 0;
+  util::InplaceVector<Request, kMaxPlanRequests> removes_;
+  util::InplaceVector<Request, kMaxPlanRequests> adds_;
   std::optional<InventoryError> error_;
-  std::array<SlotState, kMaxInventoryOperations> touched_{};
-  size_t touched_count_ = 0;
+  util::InplaceVector<SlotState, kMaxInventoryOperations> touched_;
   InventoryChange change_;
 };
 

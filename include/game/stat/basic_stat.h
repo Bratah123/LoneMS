@@ -5,9 +5,11 @@
 #include <cstddef>
 #include <cstdint>
 #include <span>
+#include <vector>
 
 #include "game/item/item_slot.h"
 #include "game/stat/real_equip.h"
+#include "util/inplace_vector.h"
 
 namespace lonems::game::character {
 class CharacterData;
@@ -83,13 +85,13 @@ struct AdditionPsd {
   int32_t bdam_r = 0;
   int32_t bpdam_r = 0;
   std::array<int32_t, kMaxAdditionPsdImpr> impr_values{};
-  size_t impr_count = 0;
   int32_t cool_time_r = 0;
   int32_t target_plus = 0;
   int32_t reduce_force_r = 0;
   int32_t cost_mp_r = 0;
   // nEMCDamr, which v162 loads from mobCountDamR
   int32_t emc_dam_r = 0;
+  uint8_t impr_count = 0;
 
   // aIMPr, ignoreMobpdpR in the order the passives added it
   [[nodiscard]] std::span<const int32_t> impr() const {
@@ -225,19 +227,17 @@ struct PassiveSkillData {
   // +0x13C, the global part of GetTargetPlus 0x6C0270
   int32_t target_plus = 0;
   int32_t psd_inc_max_dam = 0;
-  std::array<int32_t, kMaxPsdImpr> impr_values{};
-  size_t impr_count = 0;
-  std::array<KeyedAdditionPsd, kMaxAdditionPsds> addition_psds{};
-  size_t addition_psd_count = 0;
-  std::array<KeyedAdditionPsd, kMaxWeaponPsds> weapon_psds{};
-  size_t weapon_psd_count = 0;
   // sub_1488410 decided a learned family passive by the untraced mode
   bool beast_tamer_mode_gated = false;
+  std::vector<int32_t> impr_values;
+  std::vector<KeyedAdditionPsd> addition_psds;
+  std::vector<KeyedAdditionPsd> weapon_psds;
+
+  // Resets all scalar fields and clears vectors without releasing capacity
+  void Reset();
 
   // anIMPr, ignoreMobpdpR of the passives that apply to every skill
-  [[nodiscard]] std::span<const int32_t> impr() const {
-    return std::span(impr_values).first(impr_count);
-  }
+  [[nodiscard]] std::span<const int32_t> impr() const { return impr_values; }
   // mAdditionPsd of one skill, nullptr when no passive lists it
   [[nodiscard]] const AdditionPsd* FindAdditionPsd(int32_t skill_id) const;
   // mWeaponPsd of one weapon type, nullptr when no passive lists it
@@ -298,13 +298,11 @@ struct AttackItemOption {
   int32_t total_dam_r = 0;
   // nBossDAMr, equip nBDR and boss incDAMr
   int32_t boss_dam_r = 0;
-  std::array<int32_t, kMaxItemIgnoreTargetDef> item_ignore_target_def{};
-  size_t item_ignore_target_def_count = 0;
+  util::InplaceVector<int16_t, kMaxItemIgnoreTargetDef> item_ignore_target_def;
 
   // anItemIgnoreTargetDEF, equip nIMDR and ignoreTargetDEF, in client order
-  [[nodiscard]] std::span<const int32_t> ignore_target_def() const {
-    return std::span(item_ignore_target_def)
-        .first(item_ignore_target_def_count);
+  [[nodiscard]] std::span<const int16_t> ignore_target_def() const {
+    return item_ignore_target_def;
   }
   void SetFrom(const EquippedItems& equipped, const EquippedSetItems& sets,
                const ItemOptionContext& options);
@@ -341,8 +339,7 @@ struct BasicStat {
   // A worn item with an elemBoost block, whose client lookup is not traced
   bool item_addition = false;
   // BasicStat +204, every active set effect's OptionToMob damR by mob id
-  std::array<SetItemMobDamR, kMaxSetItemMobDamR> set_item_mob_dam_r{};
-  size_t set_item_mob_dam_r_count = 0;
+  util::InplaceVector<SetItemMobDamR, kMaxSetItemMobDamR> set_item_mob_dam_r;
 
   // BasicStat::SetFrom 0xD22540. previous is the last SecondaryStat pass
   void SetFrom(const character::CharacterData& character,

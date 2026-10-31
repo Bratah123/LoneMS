@@ -87,6 +87,7 @@ struct AskNumber {
 struct AskMenu {
   std::string text;
   std::vector<int32_t> selections;
+  int32_t sequential_count = 0;
 
   void Encode(net::OutPacket& packet) const;
   [[nodiscard]] std::expected<ScriptAnswer, AnswerReject> Validate(

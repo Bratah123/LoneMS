@@ -16,6 +16,7 @@
 #include <string_view>
 #include <system_error>
 #include <utility>
+#include <vector>
 
 #include "game/constants/mob_skill_constants.h"
 #include "game/field/field.h"
@@ -23,12 +24,14 @@
 #include "game/field/field_data.h"
 #include "game/field/field_instance.h"
 #include "game/field/field_state.h"
+#include "game/field/pool/mob_pool.h"
 #include "game/field/pool/npc_pool.h"
 #include "game/field/pool/user_pool.h"
 #include "script/script_engine.h"
 #include "script/script_library.h"
 #include "user/user.h"
 #include "util/log.h"
+#include "util/time.h"
 #include "wz/field_info.h"
 
 namespace lonems::game::field {
@@ -37,6 +40,22 @@ namespace {
 
 // Map.wz info/forcedReturn and returnMap hold this when there is none
 constexpr int32_t kNoReturnField = 999999999;
+
+FieldClock::time_point SaturatingExpireAt(
+    const FieldClock::time_point empty_since) noexcept {
+  if (empty_since > FieldClock::time_point::max() - kFieldExpireTime) {
+    return FieldClock::time_point::max();
+  }
+  return empty_since + kFieldExpireTime;
+}
+
+void InsertSortedUniqueByFieldId(std::vector<Field*>& list, Field& field) {
+  const auto pos =
+      std::ranges::lower_bound(list, field.field_id(), {}, &Field::field_id);
+  if (pos == list.end() || *pos != &field) {
+    list.insert(pos, &field);
+  }
+}
 
 }  // namespace
 
@@ -68,7 +87,77 @@ FieldManager::FieldManager(
                .script_engine = script_engine_.get(),
                .rewards = nullptr,
                .field_data = nullptr,
-               .rng = &rng_} {}
+               .rng = &rng_,
+               .manager = this} {}
+
+FieldManager::~FieldManager() {
+  channel_.manager = nullptr;
+  dirty_broadcast_fields_.clear();
+  pending_warp_fields_.clear();
+  warp_drain_scratch_.clear();
+  active_fields_.clear();
+  pending_active_fields_.clear();
+}
+
+void FieldManager::NoteDirtyBroadcast(Field& field) {
+  dirty_broadcast_fields_.push_back(&field);
+}
+
+void FieldManager::NotePendingWarp(Field& field) {
+  InsertSortedUniqueByFieldId(pending_warp_fields_, field);
+}
+
+void FieldManager::NoteActiveField(Field& field) {
+  if (updating_active_) {
+    pending_active_fields_.push_back(&field);
+    return;
+  }
+  InsertSortedUniqueByFieldId(active_fields_, field);
+}
+
+void FieldManager::MergePendingActiveFields() {
+  if (pending_active_fields_.empty()) {
+    return;
+  }
+  for (Field* field : pending_active_fields_) {
+    if (field == nullptr) {
+      continue;
+    }
+    if (!field->NeedsTick()) {
+      field->ClearActiveRegistration();
+      continue;
+    }
+    InsertSortedUniqueByFieldId(active_fields_, *field);
+  }
+  pending_active_fields_.clear();
+}
+
+void FieldManager::NoteFieldEmptySince(
+    const FieldClock::time_point empty_since) noexcept {
+  next_field_expire_ =
+      std::min(next_field_expire_, SaturatingExpireAt(empty_since));
+}
+
+void FieldManager::OnFieldDestroyed(Field& field) noexcept {
+  if (field.broadcast_registered()) {
+    std::erase(dirty_broadcast_fields_, &field);
+    field.ClearBroadcastRegistration();
+  }
+  if (field.pending_warps_registered()) {
+    std::erase(pending_warp_fields_, &field);
+    std::ranges::replace(warp_drain_scratch_, &field, nullptr);
+    field.ClearPendingWarpRegistration();
+  }
+  if (field.active_registered()) {
+    if (updating_active_) {
+      std::ranges::replace(active_fields_, &field, nullptr);
+      std::erase(pending_active_fields_, &field);
+    } else {
+      std::erase(active_fields_, &field);
+    }
+    field.ClearActiveRegistration();
+  }
+}
 
 NpcReloadCount FieldManager::set_field_data(
     std::shared_ptr<const FieldDataInfo> field_data) {
@@ -134,18 +223,18 @@ void FieldManager::ScheduleTick() {
 }
 
 void FieldManager::FlushBroadcasts() {
-  for (const std::unique_ptr<Field>& field : fields_) {
-    if (field->user_pool().has_pending_broadcasts()) {
-      field->user_pool().FlushBroadcasts();
-    }
+  if (dirty_broadcast_fields_.empty()) {
+    return;
   }
-  for (const std::unique_ptr<FieldInstance>& instance : instances_) {
-    for (const std::unique_ptr<Field>& field : instance->fields()) {
+  for (Field* field : dirty_broadcast_fields_) {
+    if (field != nullptr) {
+      field->ClearBroadcastRegistration();
       if (field->user_pool().has_pending_broadcasts()) {
         field->user_pool().FlushBroadcasts();
       }
     }
   }
+  dirty_broadcast_fields_.clear();
 }
 
 Field* FieldManager::Find(const FieldKey key) const {
@@ -183,6 +272,7 @@ Field* FieldManager::GetOrCreate(const int32_t field_id,
   }
   const auto inserted = fields_.insert(
       found, std::make_unique<Field>(*field_template, channel_, nullptr, now));
+  NoteFieldEmptySince(now);
   return inserted->get();
 }
 
@@ -240,41 +330,96 @@ void FieldManager::TransferUser(user::User& user, const TransferTarget& target,
 }
 
 void FieldManager::RunPendingWarps(const FieldClock::time_point now) {
+  if (pending_warp_fields_.empty()) {
+    return;
+  }
   std::array<PendingFieldWarp, constants::kMaxPendingFieldWarps> warps{};
-  // By index: a warp may create its field, so a field is at worst seen twice
-  size_t index = 0;
-  while (index < fields_.size()) {
-    Field& field = *fields_[index++];
-    const size_t count = field.TakePendingWarps(warps);
-    for (const PendingFieldWarp& warp : std::span(warps).first(count)) {
-      user::User* user = field.user_pool().Find(warp.character_id);
-      if (user != nullptr && user->field() == &field) {
-        TransferUser(*user, warp.target, now);
+  // At most two passes: a warp may create its field, so a field is at worst
+  // seen twice without risking an infinite bounce cycle
+  for (int pass = 0; pass < 2 && !pending_warp_fields_.empty(); ++pass) {
+    warp_drain_scratch_.clear();
+    warp_drain_scratch_.swap(pending_warp_fields_);
+    for (Field*& entry : warp_drain_scratch_) {
+      if (entry == nullptr) {
+        continue;
+      }
+      Field& field = *entry;
+      entry = nullptr;
+      field.ClearPendingWarpRegistration();
+      const size_t count = field.TakePendingWarps(warps);
+      for (const PendingFieldWarp& warp : std::span(warps).first(count)) {
+        user::User* user = field.user_pool().Find(warp.character_id);
+        if (user != nullptr && user->field() == &field) {
+          TransferUser(*user, warp.target, now);
+        }
       }
     }
+    warp_drain_scratch_.clear();
   }
 }
 
 void FieldManager::Update(const FieldClock::time_point now) {
+  const DayTime day_time = DayTimeAt(util::NowUnixMillis());
   script_engine_->Tick(now);
-  for (const std::unique_ptr<Field>& field : fields_) {
-    if (!field->empty()) {
-      field->Update(now);
+  if (!active_fields_.empty()) {
+    struct ActiveUpdateGuard {
+      explicit ActiveUpdateGuard(FieldManager& manager) noexcept
+          : self(manager) {}
+      ~ActiveUpdateGuard() {
+        std::erase(self.active_fields_, nullptr);
+        self.updating_active_ = false;
+        self.MergePendingActiveFields();
+      }
+      ActiveUpdateGuard(const ActiveUpdateGuard&) = delete;
+      ActiveUpdateGuard& operator=(const ActiveUpdateGuard&) = delete;
+      ActiveUpdateGuard(ActiveUpdateGuard&&) = delete;
+      ActiveUpdateGuard& operator=(ActiveUpdateGuard&&) = delete;
+
+      FieldManager& self;
+    } const guard(*this);
+    updating_active_ = true;
+    for (Field*& field : active_fields_) {
+      if (field == nullptr) {
+        continue;
+      }
+      if (!field->NeedsTick()) {
+        field->ClearActiveRegistration();
+        field = nullptr;
+        continue;
+      }
+      field->Update(now, day_time);
+      if (field != nullptr && !field->NeedsTick()) {
+        field->ClearActiveRegistration();
+        field = nullptr;
+      }
     }
   }
   RunPendingWarps(now);
-  UpdateInstances(now);
+  UpdateInstances(now, day_time);
   FlushBroadcasts();
-  std::erase_if(fields_, [now](const std::unique_ptr<Field>& field) {
-    return field->empty() && field->empty_since() + kFieldExpireTime < now;
-  });
+  if (!fields_.empty() && next_field_expire_ < now) {
+    next_field_expire_ = FieldClock::time_point::max();
+    std::erase_if(fields_, [this, now](const std::unique_ptr<Field>& field) {
+      if (!field->empty()) {
+        return false;
+      }
+      const FieldClock::time_point expire_at =
+          SaturatingExpireAt(field->empty_since());
+      if (expire_at < now) {
+        return true;
+      }
+      next_field_expire_ = std::min(next_field_expire_, expire_at);
+      return false;
+    });
+  }
 }
 
-void FieldManager::UpdateInstances(const FieldClock::time_point now) {
+void FieldManager::UpdateInstances(const FieldClock::time_point now,
+                                   const DayTime day_time) {
   // By index: a hook may create an instance, which goes to the end
   size_t index = 0;
   while (index < instances_.size()) {
-    instances_[index++]->Update(now);
+    instances_[index++]->Update(now, day_time);
   }
   for (auto it = instances_.begin(); it != instances_.end();) {
     FieldInstance* instance = it->get();
@@ -414,7 +559,7 @@ void FieldManager::CloseInstances(const FieldInstanceEndReason reason,
   for (const std::unique_ptr<FieldInstance>& instance : instances_) {
     instance->Finish(reason);
   }
-  UpdateInstances(now);
+  UpdateInstances(now, DayTimeAt(util::NowUnixMillis()));
 }
 
 }  // namespace lonems::game::field

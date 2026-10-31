@@ -27,19 +27,20 @@ inline constexpr size_t kMaxSummonedReplayBlocks =
 
 // The randoms one CP 503 drew from CalcDamage +0xA0, a block per target line
 struct SummonedAttackDraws {
-  std::array<CalcDamageRandoms, kMaxSummonedReplayBlocks> randoms{};
+  CombatInplaceVector<CalcDamageRandoms, kMaxSummonedReplayBlocks> randoms;
   size_t count = 0;
   // Blocks per target, the packet's hit count
   size_t lines = 0;
   // The stream and every resync candidate before these draws
   Rand32 before;
-  std::array<Rand32, constants::kMaxDamageReplayCandidates> candidates_before{};
+  CombatInplaceVector<Rand32, constants::kMaxDamageReplayCandidates>
+      candidates_before;
   size_t candidate_count = 0;
   // Blocks drawn since the seed before this packet
   uint64_t first_block = 0;
 
   [[nodiscard]] std::span<const CalcDamageRandoms> blocks() const {
-    return std::span(randoms).first(count);
+    return {randoms.data(), std::min<size_t>(count, randoms.size())};
   }
 };
 

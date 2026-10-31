@@ -10,7 +10,6 @@
 #include <utility>
 #include <vector>
 
-#include "db/character_repository.h"
 #include "game/character/avatar_data.h"
 #include "game/character/avatar_look.h"
 #include "game/character/character_card.h"
@@ -19,6 +18,17 @@
 #include "game/inventory/inventory.h"
 #include "game/item/item_slot.h"
 #include "net/packet.h"
+#include "util/cow_ptr.h"
+
+namespace lonems::db {
+struct Character;
+struct CharacterCardSlot;
+struct CharacterRows;
+struct Item;
+struct QuestRecord;
+struct QuestRecordEx;
+struct SkillRecord;
+}  // namespace lonems::db
 
 namespace lonems::game::character {
 
@@ -26,27 +36,35 @@ struct SkillRecord {
   int32_t skill_id = 0;
   int32_t level = 0;
   int32_t master_level = 0;
-  int64_t date_expire = 0;
+  CompactUnixMillis date_expire = 0;
 };
+
+static_assert(sizeof(SkillRecord) == 16);
 
 struct QuestRecord {
   uint16_t quest_id = 0;
-  std::string value;
+  CompactString<9> value;
 };
+
+static_assert(sizeof(QuestRecord) == 12);
 
 struct QuestComplete {
   uint16_t quest_id = 0;
-  int64_t completed_at = 0;
+  CompactUnixMillis completed_at = 0;
 };
+
+static_assert(sizeof(QuestComplete) == 6);
 
 struct QuestRecordEx {
   uint16_t quest_id = 0;
-  std::string value;
+  CompactString<17> value;
 };
+
+static_assert(sizeof(QuestRecordEx) == 20);
 
 // Quest records stay sorted by quest id, like the client's ZMap
 template <class Record>
-[[nodiscard]] const Record* FindSorted(const std::vector<Record>& records,
+[[nodiscard]] const Record* FindSorted(std::span<const Record> records,
                                        const uint16_t quest_id) {
   const auto found =
       std::ranges::lower_bound(records, quest_id, {}, &Record::quest_id);
@@ -54,20 +72,34 @@ template <class Record>
                                                                : nullptr;
 }
 
-// A record that is already there is replaced, as ZMap::Insert does
 template <class Record>
-void UpsertSorted(std::vector<Record>& records, Record record) {
-  if (records.empty() || records.back().quest_id < record.quest_id) {
+[[nodiscard]] const Record* FindSorted(const CompactVec<Record>& records,
+                                       const uint16_t quest_id) {
+  return FindSorted(records.span(), quest_id);
+}
+
+template <class Record>
+[[nodiscard]] const Record* FindSorted(const std::vector<Record>& records,
+                                       const uint16_t quest_id) {
+  return FindSorted(std::span<const Record>(records), quest_id);
+}
+
+// A record that is already there is replaced, as ZMap::Insert does
+template <class Record, class Container>
+void UpsertSorted(Container& records, Record record) {
+  const std::span<const Record> view(records.data(), records.size());
+  if (view.empty() || view.back().quest_id < record.quest_id) {
     records.push_back(std::move(record));
     return;
   }
   const auto found =
-      std::ranges::lower_bound(records, record.quest_id, {}, &Record::quest_id);
-  if (found != records.end() && found->quest_id == record.quest_id) {
-    *found = std::move(record);
+      std::ranges::lower_bound(view, record.quest_id, {}, &Record::quest_id);
+  const auto index = static_cast<size_t>(found - view.begin());
+  if (index < view.size() && view[index].quest_id == record.quest_id) {
+    records[index] = std::move(record);
     return;
   }
-  records.insert(found, std::move(record));
+  records.insert(std::as_const(records).begin() + index, std::move(record));
 }
 
 // sub_6BF4B0 (Zero beta look): nSubFace / nSubHair without a ZeroInfo
@@ -148,6 +180,7 @@ struct ZeroInfo {
   int32_t mix_add_hair_color = 0;
   int32_t mix_hair_base_prob = 0;
 
+  friend bool operator==(const ZeroInfo&, const ZeroInfo&) = default;
   void Encode(net::OutPacket& packet) const;
   void Decode(net::InPacket& packet);
 };
@@ -189,6 +222,10 @@ struct SkillLevelBonus {
     combat_orders = 0;
     skill_level_bonus = 0;
   }
+  [[nodiscard]] bool IsDefault() const noexcept {
+    return record_ex.empty() && record_ex2.empty() && passive.empty() &&
+           combat_orders == 0 && skill_level_bonus == 0;
+  }
 };
 
 // What the account's other characters give this one, built at load
@@ -201,6 +238,11 @@ struct AccountSkills {
   RecordName linked_character;
   // sTopCygnusCharacter, the Empress's Blessing tooltip name
   RecordName top_cygnus_character;
+
+  [[nodiscard]] bool Empty() const noexcept {
+    return records.empty() && linked_skill_level_ups.empty() &&
+           linked_character.empty() && top_cygnus_character.empty();
+  }
 };
 
 class CharacterData {
@@ -249,17 +291,20 @@ class CharacterData {
   [[nodiscard]] std::span<const QuestRecordEx> quest_records_ex() const {
     return quest_records_ex_;
   }
-  [[nodiscard]] const ZeroInfo& zero_info() const { return zero_info_; }
-  [[nodiscard]] const CharacterDataEx& ex() const { return ex_; }
-  [[nodiscard]] CharacterDataEx& mutable_ex() { return ex_; }
-  [[nodiscard]] const CharacterRecords& records() const { return records_; }
-  [[nodiscard]] CharacterRecords& mutable_records() { return records_; }
-  [[nodiscard]] const CharacterCardDeck& character_card_deck() const {
-    return character_card_deck_;
+  [[nodiscard]] const ZeroInfo& zero_info() const;
+  [[nodiscard]] ZeroInfo& mutable_zero_info();
+  [[nodiscard]] bool has_ex() const noexcept { return static_cast<bool>(ex_); }
+  [[nodiscard]] const CharacterDataEx& ex() const;
+  [[nodiscard]] CharacterDataEx& mutable_ex() { return ex_.GetOrCreate(); }
+  [[nodiscard]] bool has_records() const noexcept {
+    return static_cast<bool>(records_);
   }
-  void set_character_card_deck(const CharacterCardDeck& deck) {
-    character_card_deck_ = deck;
+  [[nodiscard]] const CharacterRecords& records() const;
+  [[nodiscard]] CharacterRecords& mutable_records() {
+    return records_.GetOrCreate();
   }
+  [[nodiscard]] const CharacterCardDeck& character_card_deck() const;
+  void set_character_card_deck(const CharacterCardDeck& deck);
   [[nodiscard]] const Rank& rank() const { return rank_; }
   [[nodiscard]] bool on_family() const { return on_family_; }
   [[nodiscard]] int64_t reserved_delete_at() const {
@@ -267,7 +312,20 @@ class CharacterData {
   }
   [[nodiscard]] int64_t created_at() const { return created_at_; }
   [[nodiscard]] uint64_t save_seq() const { return save_seq_; }
-  [[nodiscard]] uint64_t TakeSaveSeq() { return ++save_seq_; }
+  [[nodiscard]] uint64_t TakeSaveSeq() {
+    db_populated_mask_ |= ComputeDbPopulatedMask();
+    return ++save_seq_;
+  }
+  [[nodiscard]] uint64_t db_populated_mask() const noexcept {
+    return db_populated_mask_;
+  }
+  void set_db_populated_mask(uint64_t mask) noexcept {
+    db_populated_mask_ = mask;
+  }
+  void AddDbPopulatedMask(uint64_t mask) noexcept {
+    db_populated_mask_ |= mask;
+  }
+  [[nodiscard]] uint64_t ComputeDbPopulatedMask() const noexcept;
   [[nodiscard]] bool AddPendingMoneyClaim(uint64_t request_id);
   [[nodiscard]] std::span<const uint64_t> pending_money_claims() const {
     return pending_money_claims_;
@@ -280,6 +338,8 @@ class CharacterData {
   [[nodiscard]] std::string_view GetQuest(uint16_t quest_id) const;
   void SetQuest(uint16_t quest_id, std::string_view value);
   bool RemoveQuest(uint16_t quest_id);
+  [[nodiscard]] const QuestComplete* GetQuestComplete(uint16_t quest_id) const;
+  [[nodiscard]] bool HasQuestCompleted(uint16_t quest_id) const;
   void SetQuestComplete(uint16_t quest_id, int64_t completed_at);
   bool RemoveQuestComplete(uint16_t quest_id);
   // Replaces or appends key=value and returns the whole QuestEx record
@@ -292,20 +352,23 @@ class CharacterData {
   void SetSkillRecord(const SkillRecord& record);
   // False when the character has no own record of the skill
   bool RemoveSkillRecord(int32_t skill_id);
-  [[nodiscard]] const SkillLevelBonus& skill_level_bonus() const {
-    return skill_level_bonus_;
+  [[nodiscard]] bool has_skill_level_bonus() const noexcept {
+    return static_cast<bool>(skill_level_bonus_);
   }
+  void clear_skill_level_bonus() noexcept { skill_level_bonus_.reset(); }
+  [[nodiscard]] const SkillLevelBonus& skill_level_bonus() const;
   [[nodiscard]] SkillLevelBonus& mutable_skill_level_bonus() {
-    return skill_level_bonus_;
+    return skill_level_bonus_.GetOrCreate();
   }
-  [[nodiscard]] const AccountSkills& account_skills() const {
-    return account_skills_;
-  }
+  [[nodiscard]] const AccountSkills& account_skills() const;
   [[nodiscard]] AccountSkills& mutable_account_skills() {
-    return account_skills_;
+    return account_skills_.GetOrCreate();
   }
+  void set_account_skills(AccountSkills skills);
   [[nodiscard]] std::span<const SkillRecord> account_skill_records() const {
-    return account_skills_.records;
+    return account_skills_
+               ? std::span<const SkillRecord>(account_skills_->records)
+               : std::span<const SkillRecord>{};
   }
 
   [[nodiscard]] AvatarLook MakeAvatarLook() const;
@@ -313,7 +376,7 @@ class CharacterData {
   // The deck with this character's own card at its live level and job
   [[nodiscard]] CharacterCard MakeCharacterCard() const;
   [[nodiscard]] bool IsInCharacterCardDeck() const {
-    return character_card_deck_.Contains(id());
+    return character_card_deck_ && character_card_deck_->Contains(id());
   }
 
  private:
@@ -323,6 +386,7 @@ class CharacterData {
   };
   using BodyPartItems = std::array<EquippedItem, kBodyPartCount>;
 
+  void SetZeroInfo(const ZeroInfo& info);
   [[nodiscard]] EquippedItem Equipped(int16_t position) const;
   [[nodiscard]] BodyPartItems EquippedBodyParts(int16_t offset) const;
   [[nodiscard]] AvatarLook LoadLook(const BodyPartItems& cash,
@@ -345,23 +409,25 @@ class CharacterData {
   CharacterStat character_stat_;
   uint32_t account_id_ = 0;
   uint8_t world_id_ = 0;
-  std::array<inventory::Inventory, inventory::kInventoryTypeCount> inventories_;
-  std::vector<SkillRecord> skill_records_;
-  std::vector<QuestRecord> quest_records_;
-  std::vector<QuestComplete> quest_complete_;
-  std::vector<QuestRecordEx> quest_records_ex_;
-  ZeroInfo zero_info_;
-  CharacterDataEx ex_;
-  CharacterRecords records_;
-  SkillLevelBonus skill_level_bonus_;
-  AccountSkills account_skills_;
-  CharacterCardDeck character_card_deck_;
-  Rank rank_;
   bool on_family_ = false;
+  bool zero_info_zeroed_ = false;
+  std::array<inventory::Inventory, inventory::kInventoryTypeCount> inventories_;
+  CompactVec<SkillRecord> skill_records_;
+  CompactVec<QuestRecord> quest_records_;
+  CompactVec<QuestComplete> quest_complete_;
+  CompactVec<QuestRecordEx> quest_records_ex_;
+  util::CowPtr<ZeroInfo> zero_info_;
+  util::CowPtr<CharacterDataEx> ex_;
+  util::CowPtr<CharacterRecords> records_;
+  util::CowPtr<SkillLevelBonus> skill_level_bonus_;
+  util::CowPtr<AccountSkills> account_skills_;
+  util::CowPtr<CharacterCardDeck> character_card_deck_;
+  Rank rank_;
   int64_t reserved_delete_at_ = 0;
   int64_t created_at_ = 0;
   uint64_t save_seq_ = 0;
-  std::vector<uint64_t> pending_money_claims_;
+  uint64_t db_populated_mask_ = ~uint64_t{0};
+  CompactVec<uint64_t> pending_money_claims_;
 };
 
 [[nodiscard]] CharacterCardDeck CharacterCardDeckFromRows(

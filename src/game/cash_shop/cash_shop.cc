@@ -378,7 +378,7 @@ void CashItemInfo::Decode(net::InPacket& packet) {
 CashItemInfo CashLockerItem::MakeCashItemInfo() const {
   const item::ItemSlotBase& base = item::Base(item);
   const auto* bundle = std::get_if<item::ItemSlotBundle>(&item);
-  const auto* equip = std::get_if<item::ItemSlotEquip>(&item);
+  const auto* equip = item::GetEquip(item);
   return CashItemInfo{
       .sn = cash_item_sn,
       .account_id = account_id,
@@ -394,8 +394,8 @@ CashItemInfo CashLockerItem::MakeCashItemInfo() const {
       .product_no = product_no,
       .refundable = refundable,
       .source_flag = source_flag,
-      .option =
-          equip != nullptr ? equip->cash_item_option : item::CashItemOption{}};
+      .option = equip != nullptr ? equip->cash_item_option()
+                                 : item::CashItemOption{}};
 }
 
 std::optional<db::CashLockerRow> CashLockerItem::ToRow(
@@ -433,7 +433,7 @@ std::optional<CashLockerItem> CashLockerItem::FromRow(
       item::Base(*item).item_id != row.item_id) {
     return std::nullopt;
   }
-  MutableBase(*item).cash_item_sn = row.cash_item_sn;
+  item::MutableBase(*item).cash_item_sn = row.cash_item_sn;
   return CashLockerItem{
       .cash_item_sn = row.cash_item_sn,
       .account_id = row.account_id,
@@ -479,8 +479,7 @@ std::expected<void, CashItemFailReason> CheckBuy(const BuyCheck& check) {
 }
 
 item::ItemSlotBase& MutableBase(item::ItemSlot& item) {
-  return std::visit([](auto& slot) -> item::ItemSlotBase& { return slot.base; },
-                    item);
+  return item::MutableBase(item);
 }
 
 CashLockerItem MakePurchasedItem(const Commodity& commodity,
@@ -489,7 +488,7 @@ CashLockerItem MakePurchasedItem(const Commodity& commodity,
                                  const int64_t purchase_sn,
                                  const uint32_t account_id,
                                  const uint32_t character_id) {
-  MutableBase(item).cash_item_sn = cash_item_sn;
+  item::MutableBase(item).cash_item_sn = cash_item_sn;
   return CashLockerItem{
       .cash_item_sn = cash_item_sn,
       .account_id = account_id,

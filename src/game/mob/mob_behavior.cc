@@ -50,10 +50,14 @@ std::atomic<size_t>& LiveBehaviors() {
 }  // namespace
 
 bool MobActionQueue::Push(const MobAction& action) {
-  if (size_ == actions_.size()) {
+  if (size_ == constants::kMaxQueuedMobActions) {
     return false;
   }
-  actions_[(head_ + size_) % actions_.size()] = action;
+  if (actions_ == nullptr) {
+    actions_ = std::make_unique<ActionRing>();
+  }
+  ActionRing& ring = *actions_;
+  ring[(head_ + size_) % ring.size()] = action;
   ++size_;
   return true;
 }
@@ -62,8 +66,9 @@ std::optional<MobAction> MobActionQueue::Pop() {
   if (size_ == 0) {
     return std::nullopt;
   }
-  const MobAction action = actions_[head_];
-  head_ = (head_ + 1) % actions_.size();
+  const ActionRing& ring = *actions_;
+  const MobAction action = ring[head_];
+  head_ = static_cast<uint16_t>((head_ + 1) % ring.size());
   --size_;
   return action;
 }

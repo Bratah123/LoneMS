@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <limits>
 #include <span>
+#include <utility>
 
 #include "game/constants/skill_constants.h"
 #include "game/stat/character_temporary_stat.h"
@@ -266,9 +267,7 @@ uint16_t TwoStateTerm(const TemporaryStatEntry& entry) {
 
 bool Intersects(const CharacterTemporaryStatFlag& flag,
                 const CharacterTemporaryStatFlag& stats) {
-  CharacterTemporaryStatFlag both = flag;
-  both &= stats;
-  return !both.IsEmpty();
+  return flag.Intersects(stats);
 }
 
 int32_t RemainingMillis(const TemporaryStatEntry& entry,
@@ -529,6 +528,38 @@ TemporaryStatEntry MakeGuidedBullet(const int32_t reason, const uint32_t mob_id,
   return entry;
 }
 
+TemporaryStats::TemporaryStats(TemporaryStats&& other) noexcept
+    : entries_(std::move(other.entries_)),
+      active_flags_(other.active_flags_),
+      last_indie_key_(std::exchange(other.last_indie_key_, 0)),
+      larkness_(std::exchange(other.larkness_, LarknessState{})),
+      mob_zone_state_(std::move(other.mob_zone_state_)),
+      dice_info_(std::move(other.dice_info_)),
+      stop_force_atom_(std::move(other.stop_force_atom_)),
+      ended_(std::move(other.ended_)),
+      defense_att_(std::exchange(other.defense_att_, 0)),
+      ended_next_(std::exchange(other.ended_next_, 0)) {
+  other.active_flags_.Clear();
+}
+
+TemporaryStats& TemporaryStats::operator=(TemporaryStats&& other) noexcept {
+  if (this == &other) {
+    return *this;
+  }
+  entries_ = std::move(other.entries_);
+  active_flags_ = other.active_flags_;
+  other.active_flags_.Clear();
+  last_indie_key_ = std::exchange(other.last_indie_key_, 0);
+  larkness_ = std::exchange(other.larkness_, LarknessState{});
+  mob_zone_state_ = std::move(other.mob_zone_state_);
+  dice_info_ = std::move(other.dice_info_);
+  stop_force_atom_ = std::move(other.stop_force_atom_);
+  ended_ = std::move(other.ended_);
+  defense_att_ = std::exchange(other.defense_att_, 0);
+  ended_next_ = std::exchange(other.ended_next_, 0);
+  return *this;
+}
+
 CharacterTemporaryStatFlag TemporaryStats::Set(
     const std::span<const TemporaryStatEntry> entries,
     const DurationRate rate) {
@@ -543,23 +574,28 @@ CharacterTemporaryStatFlag TemporaryStats::Set(
     const bool indie = IsIndieTempStat(entry.stat);
     // CTS 45's plain n is what +2142 reads (0x14D0A7A), so it keeps one entry
     const bool by_reason = indie && entry.stat != Cts::kIndieAllSkill;
-    const auto found =
-        std::ranges::find_if(entries_, [&](const TemporaryStatEntry& held) {
-          return held.stat == entry.stat &&
-                 (!by_reason || held.reason == entry.reason);
-        });
     TemporaryStatEntry* held = nullptr;
-    if (found != entries_.end()) {
-      *found = entry;
-      held = &*found;
-    } else if (indie && CountEntries(entry.stat) >=
-                            constants::kMaxIndieTempStatEntries) {
-      util::LogWarn("[Stat] indie CTS bit {} holds {} entries, {} not set",
-                    static_cast<int>(entry.stat),
-                    constants::kMaxIndieTempStatEntries, entry.reason);
-      continue;
-    } else {
+    if (active_flags_.Test(entry.stat)) {
+      const auto found =
+          std::ranges::find_if(entries_, [&](const TemporaryStatEntry& cur) {
+            return cur.stat == entry.stat &&
+                   (!by_reason || cur.reason == entry.reason);
+          });
+      if (found != entries_.end()) {
+        *found = entry;
+        held = &*found;
+      }
+    }
+    if (held == nullptr) {
+      if (indie && CountEntries(entry.stat) >=
+                       constants::kMaxIndieTempStatEntries) {
+        util::LogWarn("[Stat] indie CTS bit {} holds {} entries, {} not set",
+                      static_cast<int>(entry.stat),
+                      constants::kMaxIndieTempStatEntries, entry.reason);
+        continue;
+      }
       held = &entries_.emplace_back(entry);
+      active_flags_.Set(entry.stat);
     }
     if (indie) {
       held->indie_key = ++last_indie_key_;
@@ -591,19 +627,30 @@ CharacterTemporaryStatFlag TemporaryStats::Erase(
       return false;
     }
     flag.Set(entry.stat);
-    ended_[ended_next_] = EndedTemporaryStat{.entry = entry, .ended = ended};
-    ended_next_ = (ended_next_ + 1) % ended_.size();
-    ended_count_ = std::min(ended_count_ + 1, ended_.size());
+    const EndedTemporaryStat record{.entry = entry, .ended = ended};
+    if (!ended_.full()) {
+      ended_.push_back(record);
+    } else {
+      ended_[ended_next_] = record;
+    }
+    ended_next_ = static_cast<uint8_t>(
+        (ended_next_ + 1) % constants::kRecentlyEndedTemporaryStats);
     return true;
   });
+  if (!flag.IsEmpty()) {
+    active_flags_.Clear();
+    for (const TemporaryStatEntry& entry : entries_) {
+      active_flags_.Set(entry.stat);
+    }
+  }
   if (flag.Test(Cts::kMobZoneState)) {
-    mob_zone_state_.Clear();
+    mob_zone_state_.reset();
   }
   if (flag.Test(Cts::kDice)) {
-    dice_info_ = DiceInfo{};
+    dice_info_.reset();
   }
   if (flag.Test(Cts::kStopForceAtomInfo)) {
-    stop_force_atom_ = StopForceAtom{};
+    stop_force_atom_.reset();
   }
   // ClearSecondaryStat 0xD16BF4 clears the letter with the 104 block
   if (flag.Test(Cts::kDefenseAtt)) {
@@ -614,16 +661,63 @@ CharacterTemporaryStatFlag TemporaryStats::Erase(
 
 CharacterTemporaryStatFlag TemporaryStats::ResetStat(
     const CharacterTemporaryStat stat) {
+  if (!active_flags_.Test(stat)) {
+    return {};
+  }
   return Erase(
       [&](const TemporaryStatEntry& entry) { return entry.stat == stat; },
       TemporaryStatClock::now());
 }
 
+const MobZoneStateSet& TemporaryStats::mob_zone_state() const {
+  static const MobZoneStateSet kEmpty{};
+  return mob_zone_state_ ? *mob_zone_state_ : kEmpty;
+}
+
 bool TemporaryStats::SetMobZoneStateMob(const uint32_t mob_id, const bool in) {
-  return in ? mob_zone_state_.Insert(mob_id) : mob_zone_state_.Erase(mob_id);
+  if (in) {
+    return mob_zone_state_.GetOrCreate().Insert(mob_id);
+  }
+  if (!mob_zone_state_) {
+    return false;
+  }
+  const bool erased = mob_zone_state_.mutable_get().Erase(mob_id);
+  if (mob_zone_state_->empty()) {
+    mob_zone_state_.reset();
+  }
+  return erased;
+}
+
+const DiceInfo& TemporaryStats::dice_info() const {
+  static const DiceInfo kEmpty{};
+  return dice_info_ ? *dice_info_ : kEmpty;
+}
+
+void TemporaryStats::SetDiceInfo(const DiceInfo& info) {
+  if (info == DiceInfo{}) {
+    dice_info_.reset();
+    return;
+  }
+  dice_info_.GetOrCreate() = info;
+}
+
+const StopForceAtom& TemporaryStats::stop_force_atom() const {
+  static const StopForceAtom kEmpty{};
+  return stop_force_atom_ ? *stop_force_atom_ : kEmpty;
+}
+
+void TemporaryStats::SetStopForceAtom(const StopForceAtom& atom) {
+  if (atom == StopForceAtom{}) {
+    stop_force_atom_.reset();
+    return;
+  }
+  stop_force_atom_.GetOrCreate() = atom;
 }
 
 CharacterTemporaryStatFlag TemporaryStats::ResetByReason(const int32_t reason) {
+  if (entries_.empty()) {
+    return {};
+  }
   return Erase(
       [&](const TemporaryStatEntry& entry) { return entry.reason == reason; },
       TemporaryStatClock::now());
@@ -631,6 +725,9 @@ CharacterTemporaryStatFlag TemporaryStats::ResetByReason(const int32_t reason) {
 
 CharacterTemporaryStatFlag TemporaryStats::ResetExpired(
     const TemporaryStatClock::time_point now) {
+  if (entries_.empty()) {
+    return {};
+  }
   return Erase(
       [&](const TemporaryStatEntry& entry) {
         if (entry.duration_ms == 0 && IsTwoStateTemporaryStat(entry.stat)) {
@@ -643,49 +740,44 @@ CharacterTemporaryStatFlag TemporaryStats::ResetExpired(
 
 bool TemporaryStats::HasEndedSince(
     const TemporaryStatClock::time_point since) const {
-  for (size_t i = 0; i < ended_count_; ++i) {
-    if (ended_[i].ended >= since) {
-      return true;
-    }
-  }
-  return false;
+  return std::ranges::any_of(ended_, [since](const EndedTemporaryStat& ended) {
+    return ended.ended >= since;
+  });
 }
 
 TemporaryStats TemporaryStats::WithEndedSince(
     const TemporaryStatClock::time_point since) const {
   TemporaryStats copy = *this;
-  for (size_t i = 0; i < ended_count_; ++i) {
-    const EndedTemporaryStat& ended = ended_[i];
+  for (const EndedTemporaryStat& ended : ended_) {
     if (ended.ended < since) {
       continue;
     }
     const bool by_reason = IsIndieTempStat(ended.entry.stat);
-    const bool held = std::ranges::any_of(
-        copy.entries_, [&](const TemporaryStatEntry& entry) {
+    const bool held =
+        copy.active_flags_.Test(ended.entry.stat) &&
+        std::ranges::any_of(copy.entries_, [&](const TemporaryStatEntry& entry) {
           return entry.stat == ended.entry.stat &&
                  (!by_reason || entry.reason == ended.entry.reason);
         });
     if (!held) {
       copy.entries_.push_back(ended.entry);
+      copy.active_flags_.Set(ended.entry.stat);
     }
   }
   return copy;
 }
 
-const TemporaryStatEntry* TemporaryStats::Get(
+const TemporaryStatEntry* TemporaryStats::GetPresent(
     const CharacterTemporaryStat stat) const {
   const auto found =
       std::ranges::find(entries_, stat, &TemporaryStatEntry::stat);
   return found != entries_.end() ? &*found : nullptr;
 }
 
-bool TemporaryStats::IsSet(const CharacterTemporaryStat stat) const {
-  return Get(stat) != nullptr;
-}
-
-int32_t TemporaryStats::GetValue(const CharacterTemporaryStat stat) const {
+int32_t TemporaryStats::GetPresentValue(
+    const CharacterTemporaryStat stat) const {
   if (!IsIndieTempStat(stat)) {
-    const TemporaryStatEntry* entry = Get(stat);
+    const TemporaryStatEntry* entry = GetPresent(stat);
     return entry != nullptr ? entry->value : 0;
   }
   int32_t sum = 0;
@@ -697,27 +789,10 @@ int32_t TemporaryStats::GetValue(const CharacterTemporaryStat stat) const {
   return sum;
 }
 
-int32_t TemporaryStats::GetReason(const CharacterTemporaryStat stat) const {
-  const TemporaryStatEntry* entry = Get(stat);
-  return entry != nullptr ? entry->reason : 0;
-}
-
-int32_t TemporaryStats::GetExtra(const CharacterTemporaryStat stat,
-                                 const size_t index) const {
-  const TemporaryStatEntry* entry = Get(stat);
-  return entry != nullptr && index < entry->extra.size() ? entry->extra[index]
-                                                         : 0;
-}
-
-CharacterTemporaryStatFlag TemporaryStats::flag() const {
-  CharacterTemporaryStatFlag flag;
-  for (const TemporaryStatEntry& entry : entries_) {
-    flag.Set(entry.stat);
-  }
-  return flag;
-}
-
 size_t TemporaryStats::CountEntries(const CharacterTemporaryStat stat) const {
+  if (!active_flags_.Test(stat)) {
+    return 0;
+  }
   return static_cast<size_t>(
       std::ranges::count(entries_, stat, &TemporaryStatEntry::stat));
 }
@@ -767,13 +842,13 @@ void TemporaryStats::EncodeCustomBlock(
       larkness_.Encode(packet);
       return;
     case Cts::kMobZoneState:
-      mob_zone_state_.Encode(packet);
+      mob_zone_state().Encode(packet);
       return;
     case Cts::kDice:
-      dice_info_.Encode(packet);
+      dice_info().Encode(packet);
       return;
     case Cts::kStopForceAtomInfo:
-      stop_force_atom_.Encode(packet);
+      stop_force_atom().Encode(packet);
       return;
     default:
       util::LogError("[Stat] CTS bit {} has a custom step and no encoder",

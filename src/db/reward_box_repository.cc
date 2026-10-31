@@ -47,17 +47,10 @@ Result<std::vector<RewardBoxRow>> LoadRewardBox(Connection& connection,
     return std::unexpected(std::move(rows.error()));
   }
   std::vector<RewardBoxRow> result;
-  for (;;) {
-    RewardBoxRow row;
-    auto found = rows->NextRow(row);
-    if (!found) {
-      return std::unexpected(std::move(found.error()));
-    }
-    if (!*found) {
-      return result;
-    }
-    result.push_back(row);
+  if (auto status = rows->ReadAll(result); !status) {
+    return std::unexpected(std::move(status.error()));
   }
+  return result;
 }
 
 Result<uint32_t> InsertRewardBoxItem(Connection& connection,

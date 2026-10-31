@@ -18,7 +18,6 @@
 #include "util/log.h"
 #include "util/numeric.h"
 #include "wz/item_info.h"
-#include "wz/wz_package.h"
 
 namespace lonems::game::item {
 
@@ -163,9 +162,6 @@ bool IsDefenseAttLetter(const std::string_view value) {
   return value.size() == 1 && std::string_view("IFLS").contains(value.front());
 }
 
-// spec/con type: 0 is a field range (sMap, eMap)
-constexpr int32_t kItemConditionFieldRange = 0;
-
 uint8_t CureBit(const StatChangeCure cure) {
   return static_cast<uint8_t>(cure);
 }
@@ -188,25 +184,18 @@ void AddBuffStat(StatChangeEffect& effect, const Cts stat, const int32_t value,
 // The spec children that are not single values (con, morphRandom, ...)
 void ReadSpecNodes(const wz::ItemTemplate& item, StatChangeEffect& effect,
                    auto& on_unmapped) {
-  for (const wz::WzProperty child : item.spec()) {
-    if (child.type() != wz::WzNodeType::kDirectory) {
+  ItemBuffEffect& buff = effect.buff;
+  for (const wz::ItemSpecCondition& condition : item.spec_conditions()) {
+    if (!condition.unmapped_key.empty()) {
+      on_unmapped(condition.unmapped_key);
       continue;
     }
-    if (child.name() != "con") {
-      on_unmapped(child.name());
+    if (buff.field_range_count == buff.field_ranges.size()) {
+      on_unmapped(std::string_view("con"));
       continue;
     }
-    ItemBuffEffect& buff = effect.buff;
-    for (const wz::WzProperty condition : child) {
-      if (condition.GetInt("type", -1) != kItemConditionFieldRange ||
-          buff.field_range_count == buff.field_ranges.size()) {
-        on_unmapped(std::string_view("con"));
-        continue;
-      }
-      const int32_t first = condition.GetInt("sMap", 0);
-      buff.field_ranges[buff.field_range_count++] = {
-          .first = first, .last = condition.GetInt("eMap", first)};
-    }
+    buff.field_ranges[buff.field_range_count++] = {
+        .first = condition.first_field, .last = condition.last_field};
   }
 }
 

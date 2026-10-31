@@ -85,10 +85,6 @@ int Run() {
       net::AesCipher::UsesAesNi() ? "on" : "off");
 
   const wz::GameData game_data(wz::WzConfig::FromEnvironment());
-  std::ignore = lonems::game::quest::QuestIndex::Get();
-  lonems::game::quest::LogQuestCoverage(game_data.quest_info());
-  lonems::game::item::LogItemBuffCoverage(game_data.item_info());
-  lonems::game::mob::LogMobSkillCoverage(game_data.mob_info());
   if (!lonems::game::skill::FreezeSkillHandlers() ||
       !lonems::game::combat::FreezeAttackHandlers() ||
       !lonems::game::combat::FreezeDamageBranchHooks() ||
@@ -102,7 +98,55 @@ int Run() {
 
   script::ScriptLibrary script_library(
       script::ScriptLibrary::RootFromEnvironment());
-  const script::ScriptLoadResult scripts = script_library.Load();
+  server::ShopLibrary shop_library(
+      lonems::game::shop::ShopRootFromEnvironment());
+  server::RewardLibrary reward_library(
+      lonems::game::reward::RewardRootFromEnvironment());
+  server::FieldDataLibrary field_data_library(
+      lonems::game::field::FieldDataRootFromEnvironment());
+  server::CashShopLibrary cash_shop_library(
+      lonems::game::cash_shop::CashShopRootFromEnvironment());
+
+  script::ScriptLoadResult scripts;
+  lonems::game::shop::ShopLoadResult shops;
+  lonems::game::reward::RewardLoadResult rewards;
+  lonems::game::field::FieldDataLoadResult field_data;
+  lonems::game::cash_shop::CashShopLoadResult catalog;
+  {
+    std::vector<std::exception_ptr> load_errors(6);
+    {
+      std::vector<std::jthread> loaders;
+      loaders.reserve(5);
+      const auto spawn = [&](const size_t slot, auto fn) {
+        loaders.emplace_back([&, slot, fn = std::move(fn)] {
+          try {
+            fn();
+          } catch (...) {
+            load_errors[slot] = std::current_exception();
+          }
+        });
+      };
+      spawn(1, [&] { scripts = script_library.Load(); });
+      spawn(2, [&] { shops = shop_library.Load(); });
+      spawn(3, [&] { rewards = reward_library.Load(); });
+      spawn(4, [&] { field_data = field_data_library.Load(); });
+      spawn(5, [&] { catalog = cash_shop_library.Load(); });
+      try {
+        std::ignore = lonems::game::quest::QuestIndex::Get();
+        lonems::game::quest::LogQuestCoverage(game_data.quest_info());
+        lonems::game::item::LogItemBuffCoverage(game_data.item_info());
+        lonems::game::mob::LogMobSkillCoverage(game_data.mob_info());
+      } catch (...) {
+        load_errors[0] = std::current_exception();
+      }
+    }
+    for (const std::exception_ptr& error : load_errors) {
+      if (error) {
+        std::rethrow_exception(error);
+      }
+    }
+  }
+
   for (const script::ScriptLoadError& error : scripts.errors) {
     util::LogError("[Script] {}: {}", error.path, error.message);
   }
@@ -115,9 +159,6 @@ int Run() {
                 script_library.root().generic_string());
   server::ScriptReloader script_reloader(script_library);
 
-  server::ShopLibrary shop_library(
-      lonems::game::shop::ShopRootFromEnvironment());
-  const lonems::game::shop::ShopLoadResult shops = shop_library.Load();
   for (const lonems::game::shop::ShopLoadError& error : shops.errors) {
     util::LogError("[Shop] {}", error.ToString());
   }
@@ -131,9 +172,6 @@ int Run() {
                 shop_library.root().generic_string());
   lonems::game::shop::LogShopCoverage(*shops.info);
 
-  server::RewardLibrary reward_library(
-      lonems::game::reward::RewardRootFromEnvironment());
-  const lonems::game::reward::RewardLoadResult rewards = reward_library.Load();
   for (const lonems::game::reward::RewardLoadError& error : rewards.errors) {
     util::LogError("[Reward] {}", error.ToString());
   }
@@ -148,10 +186,6 @@ int Run() {
                 rewards.info->globals().size(),
                 reward_library.root().generic_string());
 
-  server::FieldDataLibrary field_data_library(
-      lonems::game::field::FieldDataRootFromEnvironment());
-  const lonems::game::field::FieldDataLoadResult field_data =
-      field_data_library.Load();
   for (const lonems::game::field::FieldDataLoadError& error :
        field_data.errors) {
     util::LogError("[Field] {}", error.ToString());
@@ -166,10 +200,6 @@ int Run() {
                 field_data.info->fields().size(), field_data.info->npc_count(),
                 field_data_library.root().generic_string());
 
-  server::CashShopLibrary cash_shop_library(
-      lonems::game::cash_shop::CashShopRootFromEnvironment());
-  const lonems::game::cash_shop::CashShopLoadResult catalog =
-      cash_shop_library.Load();
   for (const lonems::game::cash_shop::CashShopLoadError& error :
        catalog.errors) {
     util::LogError("[CashShop] {}", error.ToString());
@@ -185,6 +215,8 @@ int Run() {
       "CharacterData, from {}.",
       catalog.info->commodities().size(), catalog.info->on_sale_count(),
       catalog.set_cash_shop_bytes, cash_shop_library.root().generic_string());
+
+  game_data.ReleaseColdPages();
 
   db::Database database(db::DbConfig::FromEnvironment(),
                         server::kDatabaseConnectionCount);

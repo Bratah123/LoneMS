@@ -90,18 +90,20 @@ size_t DecodeCount(net::InPacket& packet) {
   }
 }
 
-template <typename Count, typename Record>
-void EncodeRecords(net::OutPacket& packet, const std::vector<Record>& records) {
+template <typename Count, typename Container>
+void EncodeRecords(net::OutPacket& packet, const Container& records) {
   EncodeCount<Count>(packet, records.size());
-  for (const Record& record : records) {
+  for (const auto& record : records) {
     record.Encode(packet);
   }
 }
 
-template <typename Count, typename Record>
-void DecodeRecords(net::InPacket& packet, std::vector<Record>& records) {
+template <typename Count, typename Container>
+void DecodeRecords(net::InPacket& packet, Container& records) {
   const size_t count = DecodeCount<Count>(packet);
   records.clear();
+  records.reserve(std::min<size_t>(count, 4096));
+  using Record = Container::value_type;
   for (size_t i = 0; i < count && !packet.failed(); ++i) {
     Record record;
     record.Decode(packet);
@@ -109,8 +111,8 @@ void DecodeRecords(net::InPacket& packet, std::vector<Record>& records) {
   }
 }
 
-template <typename Record>
-void Renumber(std::vector<Record>& records) {
+template <typename Container>
+void Renumber(Container& records) {
   for (size_t i = 0; i < records.size(); ++i) {
     records[i].seq = static_cast<uint16_t>(i);
   }
@@ -255,13 +257,18 @@ CharacterData CharacterData::FromRows(const db::CharacterRows& rows,
   CharacterData data =
       FromRows(rows.character, rows.items, rows.skill_records,
                rows.quest_records, rows.quest_records_ex, account_last_logout);
-  data.ex_ = rows.ex;
-  data.records_ = rows.records;
-  data.character_card_deck_ =
-      CharacterCardDeckFromRows(rows.character_card_deck);
-  data.account_skills_ =
+  if (rows.ex != CharacterDataEx{}) {
+    data.ex_ = rows.ex;
+  }
+  if (!rows.records.Empty()) {
+    data.records_ = rows.records;
+  }
+  data.set_character_card_deck(
+      CharacterCardDeckFromRows(rows.character_card_deck));
+  data.set_account_skills(
       skill::MakeAccountSkills(data.character_stat_, data.skill_records_,
-                               rows.account_characters, rows.linked_skills);
+                               rows.account_characters, rows.linked_skills));
+  data.db_populated_mask_ = rows.db_populated_mask;
   return data;
 }
 
@@ -328,7 +335,8 @@ void CharacterData::DecodeEquipBlock(net::InPacket& packet) {
 void CharacterData::EncodeBags(net::OutPacket& packet,
                                const inventory::InventoryType type) const {
   const inventory::Inventory& items = inventory(type);
-  auto bags = records_.item_bags | std::views::filter([&](const ItemBag& bag) {
+  const CharacterRecords& r = records();
+  auto bags = r.item_bags | std::views::filter([&](const ItemBag& bag) {
                 return bag.inventory_type == static_cast<uint8_t>(type);
               });
   packet.Encode4(static_cast<uint32_t>(std::ranges::distance(bags)));
@@ -358,7 +366,7 @@ void CharacterData::DecodeBags(net::InPacket& packet,
     const auto bag_item_id = static_cast<int32_t>(packet.Decode4());
     const bool valid = bag_index < bag_count;
     if (valid) {
-      records_.item_bags.push_back(
+      mutable_records().item_bags.push_back(
           {.inventory_type = static_cast<uint8_t>(type),
            .bag_index = static_cast<uint8_t>(bag_index),
            .bag_item_id = bag_item_id});
@@ -379,9 +387,10 @@ void CharacterData::DecodeBags(net::InPacket& packet,
 }
 
 void CharacterData::EncodeSkillRecords(net::OutPacket& packet) const {
+  const AccountSkills& acc = account_skills();
   packet.Encode1(kFullRecords);
-  packet.Encode2(static_cast<uint16_t>(skill_records_.size() +
-                                       account_skills_.records.size()));
+  packet.Encode2(
+      static_cast<uint16_t>(skill_records_.size() + acc.records.size()));
   const auto encode = [&packet](const SkillRecord& skill) {
     packet.Encode4(static_cast<uint32_t>(skill.skill_id));
     packet.Encode4(static_cast<uint32_t>(skill.level));
@@ -390,24 +399,24 @@ void CharacterData::EncodeSkillRecords(net::OutPacket& packet) const {
       packet.Encode4(static_cast<uint32_t>(skill.master_level));
     }
   };
-  auto own = skill_records_.begin();
-  auto given = account_skills_.records.begin();
-  while (own != skill_records_.end() ||
-         given != account_skills_.records.end()) {
-    if (given == account_skills_.records.end() ||
+  const SkillRecord* own = skill_records_.begin();
+  auto given = acc.records.begin();
+  while (own != skill_records_.end() || given != acc.records.end()) {
+    if (given == acc.records.end() ||
         (own != skill_records_.end() && own->skill_id <= given->skill_id)) {
       encode(*own++);
     } else {
       encode(*given++);
     }
   }
-  EncodeRecords<uint16_t>(packet, account_skills_.linked_skill_level_ups);
+  EncodeRecords<uint16_t>(packet, acc.linked_skill_level_ups);
 }
 
 void CharacterData::DecodeSkillRecords(net::InPacket& packet) {
   packet.Decode1();
   const size_t count = DecodeCount<uint16_t>(packet);
   skill_records_.clear();
+  skill_records_.reserve(std::min<size_t>(count, 4096));
   for (size_t i = 0; i < count && !packet.failed(); ++i) {
     SkillRecord skill;
     skill.skill_id = static_cast<int32_t>(packet.Decode4());
@@ -419,7 +428,18 @@ void CharacterData::DecodeSkillRecords(net::InPacket& packet) {
     skill_records_.push_back(skill);
   }
   std::ranges::sort(skill_records_, {}, &SkillRecord::skill_id);
-  DecodeRecords<uint16_t>(packet, account_skills_.linked_skill_level_ups);
+  const size_t link_count = DecodeCount<uint16_t>(packet);
+  if (link_count != 0 || account_skills_) {
+    AccountSkills& acc = mutable_account_skills();
+    acc.records.clear();
+    acc.linked_skill_level_ups.clear();
+    acc.linked_skill_level_ups.reserve(std::min<size_t>(link_count, 4096));
+    for (size_t i = 0; i < link_count && !packet.failed(); ++i) {
+      LinkedSkillLevelUp rec;
+      rec.Decode(packet);
+      acc.linked_skill_level_ups.push_back(rec);
+    }
+  }
 }
 
 void CharacterData::EncodeQuestRecords(net::OutPacket& packet) const {
@@ -429,41 +449,55 @@ void CharacterData::EncodeQuestRecords(net::OutPacket& packet) const {
     packet.Encode2(quest.quest_id);
     packet.EncodeStr(quest.value);
   }
-  EncodeRecords<uint16_t>(packet, records_.quest_record_strings);
+  EncodeRecords<uint16_t>(packet, records().quest_record_strings);
 }
 
 void CharacterData::DecodeQuestRecords(net::InPacket& packet) {
   packet.Decode1();
   const size_t count = DecodeCount<uint16_t>(packet);
   quest_records_.clear();
+  quest_records_.reserve(std::min<size_t>(count, 4096));
   for (size_t i = 0; i < count && !packet.failed(); ++i) {
-    QuestRecord quest;
-    quest.quest_id = packet.Decode2();
-    quest.value = std::string(packet.DecodeStr());
-    UpsertSorted(quest_records_, std::move(quest));
+    const uint16_t quest_id = packet.Decode2();
+    const std::string_view value = packet.DecodeStr();
+    UpsertSorted(quest_records_,
+                 QuestRecord{.quest_id = quest_id, .value = value});
   }
-  DecodeRecords<uint16_t>(packet, records_.quest_record_strings);
+  const size_t str_count = DecodeCount<uint16_t>(packet);
+  if (str_count != 0 || records_) {
+    auto& strs = mutable_records().quest_record_strings;
+    strs.clear();
+    strs.reserve(std::min<size_t>(str_count, 4096));
+    for (size_t i = 0; i < str_count && !packet.failed(); ++i) {
+      QuestRecordString rec;
+      rec.Decode(packet);
+      strs.push_back(rec);
+    }
+  }
 }
 
 // CharacterData::Decode 0x6D0CF0, block for block
 void CharacterData::Encode(net::OutPacket& packet, const uint64_t flags) const {
   const auto has = [flags](uint64_t flag) { return (flags & flag) != 0; };
-  const CharacterRecords& r = records_;
+  const CharacterRecords& r = records();
+  const CharacterDataEx& ex_val = ex();
+  const SkillLevelBonus& bonus = skill_level_bonus();
+  const AccountSkills& acc = account_skills();
   packet.Encode8(flags);
-  packet.Encode1(util::ClampToUint8(skill_level_bonus_.combat_orders));
-  packet.Encode4(static_cast<uint32_t>(ex_.pet_active_skill_cool_time1));
-  packet.Encode4(static_cast<uint32_t>(ex_.pet_active_skill_cool_time2));
-  packet.Encode4(static_cast<uint32_t>(ex_.pet_active_skill_cool_time3));
-  packet.Encode1(util::ClampToUint8(skill_level_bonus_.skill_level_bonus));
+  packet.Encode1(util::ClampToUint8(bonus.combat_orders));
+  packet.Encode4(static_cast<uint32_t>(ex_val.pet_active_skill_cool_time1));
+  packet.Encode4(static_cast<uint32_t>(ex_val.pet_active_skill_cool_time2));
+  packet.Encode4(static_cast<uint32_t>(ex_val.pet_active_skill_cool_time3));
+  packet.Encode1(util::ClampToUint8(bonus.skill_level_bonus));
   EncodeRecords<uint8_t>(packet, r.tours);
   EncodeRecords<uint32_t>(packet, r.cool_time_overs);
   packet.Encode1(kNoBackwardUpdateCashItems);
   if (has(dbchar::kCharacter)) {
     character_stat_.Encode(packet, MakeCharacterCard());
-    packet.Encode1(ex_.friend_max);
-    EncodeOptionalName(packet, account_skills_.linked_character);
-    EncodeOptionalName(packet, account_skills_.top_cygnus_character);
-    EncodeOptionalName(packet, ex_.parent_character);
+    packet.Encode1(ex_val.friend_max);
+    EncodeOptionalName(packet, acc.linked_character);
+    EncodeOptionalName(packet, acc.top_cygnus_character);
+    EncodeOptionalName(packet, ex_val.parent_character);
   }
   if (has(dbchar::kMoney)) {
     packet.Encode8(static_cast<uint64_t>(character_stat_.money));
@@ -476,14 +510,14 @@ void CharacterData::Encode(net::OutPacket& packet, const uint64_t flags) const {
   }
   if (has(dbchar::kMonsterBattle)) {
     EncodeRecords<uint32_t>(packet, r.monster_battle_mobs);
-    ex_.monster_battle_skill_slot.Encode(packet);
+    ex_val.monster_battle_skill_slot.Encode(packet);
     packet.Encode4(static_cast<uint32_t>(r.monster_battle_skills.size()));
     for (const MonsterBattleSkill& skill : r.monster_battle_skills) {
       packet.Encode4(static_cast<uint32_t>(skill.skill_id));
     }
-    packet.Encode1(ex_.monster_battle_ladder_user);
-    if (ex_.monster_battle_ladder_user != 0) {
-      ex_.monster_battle_ladder_info.Encode(packet);
+    packet.Encode1(ex_val.monster_battle_ladder_user);
+    if (ex_val.monster_battle_ladder_user != 0) {
+      ex_val.monster_battle_ladder_info.Encode(packet);
     }
     packet.Encode1(kMonsterBattleRankingCount);
     packet.Encode1(kMonsterBattleRankingCount);
@@ -498,7 +532,7 @@ void CharacterData::Encode(net::OutPacket& packet, const uint64_t flags) const {
   }
   if (has(dbchar::kEquipExt)) {
     const auto expire =
-        static_cast<uint64_t>(util::ToFileTime(ex_.equip_ext_expire));
+        static_cast<uint64_t>(util::ToFileTime(ex_val.equip_ext_expire));
     packet.Encode4(static_cast<uint32_t>(expire));
     packet.Encode4(static_cast<uint32_t>(expire >> 32U));
   }
@@ -580,7 +614,7 @@ void CharacterData::Encode(net::OutPacket& packet, const uint64_t flags) const {
   if (has(dbchar::kMapTransfer)) {
     for (uint8_t list = 0; list < kMapTransferListCount; ++list) {
       for (uint8_t slot = 0; slot < kMapTransferSizes[list]; ++slot) {
-        const auto found =
+        const auto* const found =
             std::ranges::find_if(r.map_transfers, [&](const MapTransfer& map) {
               return map.list == list && map.slot == slot;
             });
@@ -590,14 +624,14 @@ void CharacterData::Encode(net::OutPacket& packet, const uint64_t flags) const {
     }
   }
   if (has(dbchar::kMonsterBookCover)) {
-    packet.Encode4(static_cast<uint32_t>(ex_.monster_book_cover_id));
+    packet.Encode4(static_cast<uint32_t>(ex_val.monster_book_cover_id));
   }
   if (has(dbchar::kMonsterBookCard)) {
     packet.Encode1(kMonsterBookCardList);
     EncodeRecords<uint16_t>(packet, r.monster_book_cards);
   }
   if (has(dbchar::kValue3003)) {
-    packet.Encode4(static_cast<uint32_t>(ex_.monster_book_selected_set_id));
+    packet.Encode4(static_cast<uint32_t>(ex_val.monster_book_selected_set_id));
   }
   if (has(dbchar::kMonsterBookSetActivation)) {
     EncodeRecords<uint16_t>(packet, r.monster_book_activated_sets);
@@ -623,10 +657,10 @@ void CharacterData::Encode(net::OutPacket& packet, const uint64_t flags) const {
   }
   if (has(dbchar::kWildHunterInfo) &&
       character_stat_.job / 100 == kWildHunterJobGroup) {
-    ex_.wild_hunter_info.Encode(packet);
+    ex_val.wild_hunter_info.Encode(packet);
   }
   if (has(dbchar::kZeroInfo) && job::IsZeroJob(character_stat_.job)) {
-    zero_info_.Encode(packet);
+    zero_info().Encode(packet);
   }
   if (has(dbchar::kSupplementalQuestComplete)) {
     EncodeRecords<uint16_t>(packet, r.supplemental_quest_completes);
@@ -655,7 +689,7 @@ void CharacterData::Encode(net::OutPacket& packet, const uint64_t flags) const {
     for (uint8_t job_level = 1; job_level <= kStealMemoryJobLevels;
          ++job_level) {
       for (uint8_t slot = 0; slot < kStealMemorySlots[job_level - 1]; ++slot) {
-        const auto found = std::ranges::find_if(
+        const auto* const found = std::ranges::find_if(
             r.steal_memories, [&](const StealMemory& memory) {
               return memory.job_level == job_level && memory.slot == slot;
             });
@@ -666,7 +700,7 @@ void CharacterData::Encode(net::OutPacket& packet, const uint64_t flags) const {
   }
   if (has(dbchar::kStealSkill)) {
     for (const SkillId skill_id : kStealSkillIds) {
-      const auto found = std::ranges::find(
+      const auto* const found = std::ranges::find(
           r.steal_skills, skill::SkillIdValue(skill_id), &StealSkill::skill_id);
       packet.Encode4(static_cast<uint32_t>(
           found != r.steal_skills.end() ? found->stolen_skill_id : 0));
@@ -679,10 +713,10 @@ void CharacterData::Encode(net::OutPacket& packet, const uint64_t flags) const {
     EncodeRecords<uint16_t>(packet, r.soul_collections);
   }
   EncodeRecords<uint32_t>(packet, r.monster_life_invites);
-  packet.Encode1(ex_.monster_life_invite_reward_grade);
+  packet.Encode1(ex_val.monster_life_invite_reward_grade);
   if (has(dbchar::kHonor)) {
-    packet.Encode4(static_cast<uint32_t>(ex_.honor_level));
-    packet.Encode4(static_cast<uint32_t>(ex_.honor_exp));
+    packet.Encode4(static_cast<uint32_t>(ex_val.honor_level));
+    packet.Encode4(static_cast<uint32_t>(ex_val.honor_exp));
   }
   if (has(dbchar::kEntryRecord)) {
     packet.Encode1(kFullRecords);
@@ -710,14 +744,14 @@ void CharacterData::Encode(net::OutPacket& packet, const uint64_t flags) const {
     EncodeHeldItem(packet, inventory::kReturnEffectItemPosition);
     if (GetItem(inventory::InventoryType::kHeld,
                 inventory::kReturnEffectItemPosition) != nullptr) {
-      packet.Encode4(static_cast<uint32_t>(ex_.return_effect_used_item_id));
+      packet.Encode4(static_cast<uint32_t>(ex_val.return_effect_used_item_id));
     }
   }
   if (has(dbchar::kDressUpInfo)) {
-    ex_.dress_up_info.Encode(packet);
+    ex_val.dress_up_info.Encode(packet);
   }
   if (has(dbchar::kRecord3672)) {
-    ex_.basic_eff_damage_skin.Encode(packet);
+    ex_val.basic_eff_damage_skin.Encode(packet);
   }
   if (has(dbchar::kCoreInfo)) {
     for (const uint8_t slot_type : {kCoreCircuit, kCoreInventory}) {
@@ -736,42 +770,43 @@ void CharacterData::Encode(net::OutPacket& packet, const uint64_t flags) const {
     EncodeRecords<uint32_t>(packet, r.farm_monsters);
   }
   if (has(dbchar::kFarmUserInfo)) {
-    ex_.farm_user_info.Encode(packet);
-    ex_.farm_sub_info.Encode(packet);
+    ex_val.farm_user_info.Encode(packet);
+    ex_val.farm_sub_info.Encode(packet);
   }
   if (has(dbchar::kMemorialCubeInfo)) {
     EncodeHeldItem(packet, inventory::kMemorialCubeItemPosition);
     if (GetItem(inventory::InventoryType::kHeld,
                 inventory::kMemorialCubeItemPosition) != nullptr) {
-      packet.Encode4(static_cast<uint32_t>(ex_.memorial_cube_item_id));
-      packet.Encode4(static_cast<uint32_t>(ex_.memorial_cube_equip_position));
+      packet.Encode4(static_cast<uint32_t>(ex_val.memorial_cube_item_id));
+      packet.Encode4(
+          static_cast<uint32_t>(ex_val.memorial_cube_equip_position));
     }
   }
   if (has(dbchar::kLikePoint)) {
-    ex_.like_point.Encode(packet);
+    ex_val.like_point.Encode(packet);
   }
-  packet.Encode1(ex_.farm_online);
+  packet.Encode1(ex_val.farm_online);
   EncodeRecords<uint32_t>(packet, r.text_equip_infos);
   if (has(dbchar::kVoyage)) {
-    ex_.voyage_vessel.Encode(packet);
+    ex_val.voyage_vessel.Encode(packet);
     EncodeRecords<uint16_t>(packet, r.voyage_licenses);
     EncodeRecords<uint16_t>(packet, r.voyage_records);
   }
   if (has(dbchar::kValue3832)) {
-    packet.Encode1(ex_.unknown_3832);
+    packet.Encode1(ex_val.unknown_3832);
   }
   if (has(dbchar::kLevelUpPresent)) {
     EncodeRecords<uint32_t>(packet, r.level_up_present_coins);
     EncodeRecords<uint32_t>(packet, r.level_up_present_gifts);
   }
   if (has(dbchar::kCoreAura)) {
-    ex_.core_aura.Encode(packet);
+    ex_val.core_aura.Encode(packet);
   }
   if (has(dbchar::kShortRecord3551)) {
     EncodeRecords<uint16_t>(packet, r.unknown_short_map_3551);
   }
   if (has(dbchar::kRedLeafInfo)) {
-    ex_.red_leaf_friendship.Encode(packet);
+    ex_val.red_leaf_friendship.Encode(packet);
   }
 }
 
@@ -779,12 +814,18 @@ void CharacterData::Encode(net::OutPacket& packet, const uint64_t flags) const {
 void CharacterData::Decode(net::InPacket& packet) {
   const uint64_t flags = packet.Decode8();
   const auto has = [flags](uint64_t flag) { return (flags & flag) != 0; };
-  CharacterRecords& r = records_;
-  skill_level_bonus_.combat_orders = packet.Decode1();
-  ex_.pet_active_skill_cool_time1 = static_cast<int32_t>(packet.Decode4());
-  ex_.pet_active_skill_cool_time2 = static_cast<int32_t>(packet.Decode4());
-  ex_.pet_active_skill_cool_time3 = static_cast<int32_t>(packet.Decode4());
-  skill_level_bonus_.skill_level_bonus = packet.Decode1();
+  CharacterRecords stack_records;
+  CharacterDataEx stack_ex;
+  SkillLevelBonus stack_bonus;
+  CharacterRecords& r = records_ ? mutable_records() : stack_records;
+  CharacterDataEx& ex_val = ex_ ? mutable_ex() : stack_ex;
+  SkillLevelBonus& bonus =
+      skill_level_bonus_ ? mutable_skill_level_bonus() : stack_bonus;
+  bonus.combat_orders = packet.Decode1();
+  ex_val.pet_active_skill_cool_time1 = static_cast<int32_t>(packet.Decode4());
+  ex_val.pet_active_skill_cool_time2 = static_cast<int32_t>(packet.Decode4());
+  ex_val.pet_active_skill_cool_time3 = static_cast<int32_t>(packet.Decode4());
+  bonus.skill_level_bonus = packet.Decode1();
   DecodeRecords<uint8_t>(packet, r.tours);
   Renumber(r.tours);
   DecodeRecords<uint32_t>(packet, r.cool_time_overs);
@@ -800,11 +841,18 @@ void CharacterData::Decode(net::InPacket& packet) {
   if (has(dbchar::kCharacter)) {
     CharacterCard card;
     character_stat_.Decode(packet, card);
-    character_card_deck_.cards = card.cards;
-    ex_.friend_max = packet.Decode1();
-    DecodeOptionalName(packet, account_skills_.linked_character);
-    DecodeOptionalName(packet, account_skills_.top_cygnus_character);
-    DecodeOptionalName(packet, ex_.parent_character);
+    set_character_card_deck({.cards = card.cards});
+    ex_val.friend_max = packet.Decode1();
+    RecordName linked_char;
+    RecordName top_cygnus_char;
+    DecodeOptionalName(packet, linked_char);
+    DecodeOptionalName(packet, top_cygnus_char);
+    if (!linked_char.empty() || !top_cygnus_char.empty() || account_skills_) {
+      AccountSkills& acc = mutable_account_skills();
+      acc.linked_character = linked_char;
+      acc.top_cygnus_character = top_cygnus_char;
+    }
+    DecodeOptionalName(packet, ex_val.parent_character);
   }
   if (has(dbchar::kMoney)) {
     character_stat_.money = static_cast<int64_t>(packet.Decode8());
@@ -818,17 +866,18 @@ void CharacterData::Decode(net::InPacket& packet) {
   if (has(dbchar::kMonsterBattle)) {
     DecodeRecords<uint32_t>(packet, r.monster_battle_mobs);
     Renumber(r.monster_battle_mobs);
-    ex_.monster_battle_skill_slot.Decode(packet);
+    ex_val.monster_battle_skill_slot.Decode(packet);
+    const size_t mb_skill_count = DecodeCount<uint32_t>(packet);
     r.monster_battle_skills.clear();
-    for (size_t i = DecodeCount<uint32_t>(packet); i > 0 && !packet.failed();
-         --i) {
+    r.monster_battle_skills.reserve(std::min<size_t>(mb_skill_count, 4096));
+    for (size_t i = mb_skill_count; i > 0 && !packet.failed(); --i) {
       r.monster_battle_skills.push_back(
           {.seq = static_cast<uint16_t>(r.monster_battle_skills.size()),
            .skill_id = static_cast<int32_t>(packet.Decode4())});
     }
-    ex_.monster_battle_ladder_user = packet.Decode1();
-    if (ex_.monster_battle_ladder_user != 0) {
-      ex_.monster_battle_ladder_info.Decode(packet);
+    ex_val.monster_battle_ladder_user = packet.Decode1();
+    if (ex_val.monster_battle_ladder_user != 0) {
+      ex_val.monster_battle_ladder_info.Decode(packet);
     }
     packet.Decode1();
     packet.Decode1();
@@ -844,7 +893,7 @@ void CharacterData::Decode(net::InPacket& packet) {
   if (has(dbchar::kEquipExt)) {
     const uint64_t low = packet.Decode4();
     const uint64_t high = packet.Decode4();
-    ex_.equip_ext_expire =
+    ex_val.equip_ext_expire =
         util::FromFileTime(static_cast<int64_t>((high << 32U) | low));
   }
   if (has(dbchar::kItemSlotEquip)) {
@@ -912,13 +961,14 @@ void CharacterData::Decode(net::InPacket& packet) {
   }
   if (has(dbchar::kQuestComplete)) {
     packet.Decode1();
+    const size_t count = DecodeCount<uint16_t>(packet);
     quest_complete_.clear();
-    for (size_t i = DecodeCount<uint16_t>(packet); i > 0 && !packet.failed();
-         --i) {
+    quest_complete_.reserve(std::min<size_t>(count, 4096));
+    for (size_t i = count; i > 0 && !packet.failed(); --i) {
       QuestComplete quest;
       quest.quest_id = packet.Decode2();
       quest.completed_at = DecodeQuestDate(packet.Decode4());
-      quest_complete_.push_back(quest);
+      UpsertSorted(quest_complete_, quest);
     }
   }
   if (has(dbchar::kMiniGameRecord)) {
@@ -942,14 +992,15 @@ void CharacterData::Decode(net::InPacket& packet) {
     }
   }
   if (has(dbchar::kMonsterBookCover)) {
-    ex_.monster_book_cover_id = static_cast<int32_t>(packet.Decode4());
+    ex_val.monster_book_cover_id = static_cast<int32_t>(packet.Decode4());
   }
   if (has(dbchar::kMonsterBookCard)) {
     packet.Decode1();
     DecodeRecords<uint16_t>(packet, r.monster_book_cards);
   }
   if (has(dbchar::kValue3003)) {
-    ex_.monster_book_selected_set_id = static_cast<int32_t>(packet.Decode4());
+    ex_val.monster_book_selected_set_id =
+        static_cast<int32_t>(packet.Decode4());
   }
   if (has(dbchar::kMonsterBookSetActivation)) {
     DecodeRecords<uint16_t>(packet, r.monster_book_activated_sets);
@@ -962,13 +1013,14 @@ void CharacterData::Decode(net::InPacket& packet) {
     Renumber(r.new_year_card_records);
   }
   if (has(dbchar::kQuestRecordEx)) {
+    const size_t count = DecodeCount<uint16_t>(packet);
     quest_records_ex_.clear();
-    for (size_t i = DecodeCount<uint16_t>(packet); i > 0 && !packet.failed();
-         --i) {
-      QuestRecordEx quest;
-      quest.quest_id = packet.Decode2();
-      quest.value = std::string(packet.DecodeStr());
-      UpsertSorted(quest_records_ex_, std::move(quest));
+    quest_records_ex_.reserve(std::min<size_t>(count, 4096));
+    for (size_t i = count; i > 0 && !packet.failed(); --i) {
+      const uint16_t quest_id = packet.Decode2();
+      const std::string_view value = packet.DecodeStr();
+      UpsertSorted(quest_records_ex_,
+                   QuestRecordEx{.quest_id = quest_id, .value = value});
     }
   }
   if (has(dbchar::kJournalAvatar)) {
@@ -979,10 +1031,10 @@ void CharacterData::Decode(net::InPacket& packet) {
   }
   if (has(dbchar::kWildHunterInfo) &&
       character_stat_.job / 100 == kWildHunterJobGroup) {
-    ex_.wild_hunter_info.Decode(packet);
+    ex_val.wild_hunter_info.Decode(packet);
   }
   if (has(dbchar::kZeroInfo) && job::IsZeroJob(character_stat_.job)) {
-    zero_info_.Decode(packet);
+    mutable_zero_info().Decode(packet);
   }
   if (has(dbchar::kSupplementalQuestComplete)) {
     DecodeRecords<uint16_t>(packet, r.supplemental_quest_completes);
@@ -1033,10 +1085,10 @@ void CharacterData::Decode(net::InPacket& packet) {
     DecodeRecords<uint16_t>(packet, r.soul_collections);
   }
   DecodeRecords<uint32_t>(packet, r.monster_life_invites);
-  ex_.monster_life_invite_reward_grade = packet.Decode1();
+  ex_val.monster_life_invite_reward_grade = packet.Decode1();
   if (has(dbchar::kHonor)) {
-    ex_.honor_level = static_cast<int32_t>(packet.Decode4());
-    ex_.honor_exp = static_cast<int32_t>(packet.Decode4());
+    ex_val.honor_level = static_cast<int32_t>(packet.Decode4());
+    ex_val.honor_exp = static_cast<int32_t>(packet.Decode4());
   }
   if (has(dbchar::kEntryRecord)) {
     packet.Decode1();
@@ -1055,13 +1107,13 @@ void CharacterData::Decode(net::InPacket& packet) {
   }
   if (has(dbchar::kReturnEffectInfo) &&
       DecodeHeldItem(packet, inventory::kReturnEffectItemPosition)) {
-    ex_.return_effect_used_item_id = static_cast<int32_t>(packet.Decode4());
+    ex_val.return_effect_used_item_id = static_cast<int32_t>(packet.Decode4());
   }
   if (has(dbchar::kDressUpInfo)) {
-    ex_.dress_up_info.Decode(packet);
+    ex_val.dress_up_info.Decode(packet);
   }
   if (has(dbchar::kRecord3672)) {
-    ex_.basic_eff_damage_skin.Decode(packet);
+    ex_val.basic_eff_damage_skin.Decode(packet);
   }
   if (has(dbchar::kCoreInfo)) {
     r.cores.clear();
@@ -1082,41 +1134,75 @@ void CharacterData::Decode(net::InPacket& packet) {
     Renumber(r.farm_monsters);
   }
   if (has(dbchar::kFarmUserInfo)) {
-    ex_.farm_user_info.Decode(packet);
-    ex_.farm_sub_info.Decode(packet);
+    ex_val.farm_user_info.Decode(packet);
+    ex_val.farm_sub_info.Decode(packet);
   }
   if (has(dbchar::kMemorialCubeInfo) &&
       DecodeHeldItem(packet, inventory::kMemorialCubeItemPosition)) {
-    ex_.memorial_cube_item_id = static_cast<int32_t>(packet.Decode4());
-    ex_.memorial_cube_equip_position = static_cast<int32_t>(packet.Decode4());
+    ex_val.memorial_cube_item_id = static_cast<int32_t>(packet.Decode4());
+    ex_val.memorial_cube_equip_position =
+        static_cast<int32_t>(packet.Decode4());
   }
   if (has(dbchar::kLikePoint)) {
-    ex_.like_point.Decode(packet);
+    ex_val.like_point.Decode(packet);
   }
-  ex_.farm_online = packet.Decode1();
+  ex_val.farm_online = packet.Decode1();
   DecodeRecords<uint32_t>(packet, r.text_equip_infos);
   if (has(dbchar::kVoyage)) {
-    ex_.voyage_vessel.Decode(packet);
+    ex_val.voyage_vessel.Decode(packet);
     DecodeRecords<uint16_t>(packet, r.voyage_licenses);
     Renumber(r.voyage_licenses);
     DecodeRecords<uint16_t>(packet, r.voyage_records);
     Renumber(r.voyage_records);
   }
   if (has(dbchar::kValue3832)) {
-    ex_.unknown_3832 = packet.Decode1();
+    ex_val.unknown_3832 = packet.Decode1();
   }
   if (has(dbchar::kLevelUpPresent)) {
     DecodeRecords<uint32_t>(packet, r.level_up_present_coins);
     DecodeRecords<uint32_t>(packet, r.level_up_present_gifts);
   }
   if (has(dbchar::kCoreAura)) {
-    ex_.core_aura.Decode(packet);
+    ex_val.core_aura.Decode(packet);
   }
   if (has(dbchar::kShortRecord3551)) {
     DecodeRecords<uint16_t>(packet, r.unknown_short_map_3551);
   }
   if (has(dbchar::kRedLeafInfo)) {
-    ex_.red_leaf_friendship.Decode(packet);
+    ex_val.red_leaf_friendship.Decode(packet);
+  }
+  if (zero_info_) {
+    SetZeroInfo(*zero_info_);
+  }
+  if (!ex_) {
+    if (stack_ex != CharacterDataEx{}) {
+      mutable_ex() = std::move(stack_ex);
+    }
+  } else if (*ex_ == CharacterDataEx{}) {
+    ex_.reset();
+  }
+  if (&r == &stack_records) {
+    if (records_) {
+      stack_records.item_bags = records().item_bags;
+      stack_records.quest_record_strings = records().quest_record_strings;
+    }
+    if (!stack_records.Empty()) {
+      mutable_records() = std::move(stack_records);
+    } else if (records_) {
+      records_.reset();
+    }
+  } else if (records_ && records_->Empty()) {
+    records_.reset();
+  }
+  if (!skill_level_bonus_) {
+    if (!stack_bonus.IsDefault()) {
+      mutable_skill_level_bonus() = std::move(stack_bonus);
+    }
+  } else if (skill_level_bonus_->IsDefault()) {
+    skill_level_bonus_.reset();
+  }
+  if (account_skills_ && account_skills_->Empty()) {
+    account_skills_.reset();
   }
 }
 

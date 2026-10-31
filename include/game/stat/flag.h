@@ -17,12 +17,34 @@ class Flag {
   static_assert(kBits % 32 == 0);
   static constexpr size_t kWordCount = kBits / 32;
 
-  constexpr void Set(const Stat stat) { Word(stat) |= Mask(stat); }
-  constexpr void Reset(const Stat stat) { Word(stat) &= ~Mask(stat); }
+  constexpr void Set(const Stat stat) {
+    if (Index(stat) < kBits) {
+      Word(stat) |= Mask(stat);
+    }
+  }
+  constexpr void Reset(const Stat stat) {
+    if (Index(stat) < kBits) {
+      Word(stat) &= ~Mask(stat);
+    }
+  }
+  constexpr void Clear() { words_.fill(0); }
 
   [[nodiscard]] constexpr bool Test(const Stat stat) const {
-    const uint32_t bits = words_[Index(stat) >> 5] & Mask(stat);
+    const size_t index = Index(stat);
+    if (index >= kBits) {
+      return false;
+    }
+    const uint32_t bits = words_[index >> 5] & Mask(stat);
     return bits != 0;
+  }
+
+  [[nodiscard]] constexpr bool Intersects(const Flag& other) const {
+    for (size_t i = 0; i < kWordCount; ++i) {
+      if ((words_[i] & other.words_[i]) != 0) {
+        return true;
+      }
+    }
+    return false;
   }
 
   [[nodiscard]] constexpr bool IsEmpty() const {

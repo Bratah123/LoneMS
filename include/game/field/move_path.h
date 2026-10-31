@@ -1,12 +1,12 @@
 #ifndef LONEMS_GAME_FIELD_MOVE_PATH_H_
 #define LONEMS_GAME_FIELD_MOVE_PATH_H_
 
-#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <span>
 
 #include "net/packet.h"
+#include "util/inplace_vector.h"
 
 namespace lonems::game::field {
 
@@ -104,7 +104,7 @@ class MovePath {
   void Encode(net::OutPacket& packet, bool with_trailer) const;
 
   [[nodiscard]] std::span<const MovePathElem> elems() const {
-    return std::span(elems_).first(elem_count_);
+    return elems_;
   }
   [[nodiscard]] int16_t start_x() const { return start_x_; }
   [[nodiscard]] int16_t start_y() const { return start_y_; }
@@ -117,11 +117,10 @@ class MovePath {
   int16_t start_y_ = 0;
   int16_t start_vx_ = 0;
   int16_t start_vy_ = 0;
-  size_t elem_count_ = 0;
-  std::array<MovePathElem, kMaxMovePathElems> elems_{};
-  size_t key_pad_state_count_ = 0;
-  std::array<uint8_t, (kMaxKeyPadStates + 1) / 2> key_pad_states_{};
   MovePathRect rect_;
+  uint8_t key_pad_state_count_ = 0;
+  util::InplaceVector<MovePathElem, kMaxMovePathElems> elems_;
+  util::InplaceVector<uint8_t, (kMaxKeyPadStates + 1) / 2> key_pad_states_;
 };
 
 }  // namespace lonems::game::field

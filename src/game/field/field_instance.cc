@@ -21,11 +21,13 @@
 #include "game/field/field_config.h"
 #include "game/field/field_manager.h"
 #include "game/field/field_state.h"
+#include "game/field/pool/mob_pool.h"
 #include "game/mob/mob.h"
 #include "game/mob/mob_behavior.h"
 #include "net/packets/field/field_packet.h"
 #include "user/user.h"
 #include "util/log.h"
+#include "util/time.h"
 #include "wz/field_info.h"
 
 namespace lonems::game::field {
@@ -403,7 +405,7 @@ void FieldInstance::OnUserEntered(const user::User& user,
                                   const int32_t field_id) {
   ++user_count_;
   if (events_.size() >= kMaxQueuedInstanceEvents) {
-    events_.pop_front();
+    events_.erase(events_.begin());
   }
   events_.emplace_back(InstanceUserEntered{.character_id = user.character_id(),
                                            .field_id = field_id});
@@ -418,7 +420,7 @@ void FieldInstance::OnUserLeft(const user::User& user, const int32_t field_id,
     empty_since_ = now;
   }
   if (events_.size() >= kMaxQueuedInstanceEvents) {
-    events_.pop_front();
+    events_.erase(events_.begin());
   }
   events_.emplace_back(InstanceUserLeft{.character_id = user.character_id(),
                                         .field_id = field_id});
@@ -426,7 +428,7 @@ void FieldInstance::OnUserLeft(const user::User& user, const int32_t field_id,
 
 void FieldInstance::OnMobDied(const InstanceMobDied& mob) {
   if (events_.size() >= kMaxQueuedInstanceEvents) {
-    events_.pop_front();
+    events_.erase(events_.begin());
   }
   events_.emplace_back(mob);
 }
@@ -480,9 +482,14 @@ void FieldInstance::Finish(const FieldInstanceEndReason reason) {
 }
 
 void FieldInstance::Update(const FieldClock::time_point now) {
+  Update(now, DayTimeAt(util::NowUnixMillis()));
+}
+
+void FieldInstance::Update(const FieldClock::time_point now,
+                           const DayTime day_time) {
   for (const std::unique_ptr<Field>& field : fields_) {
-    if (!field->empty()) {
-      field->Update(now);
+    if (field->NeedsTick()) {
+      field->Update(now, day_time);
     }
   }
   if (open()) {
@@ -530,7 +537,7 @@ void FieldInstance::DrainEvents(const FieldClock::time_point now) {
        handled < kMaxFieldInstanceEventsPerTick && !events_.empty() && open();
        ++handled) {
     const FieldInstanceEvent event = std::move(events_.front());
-    events_.pop_front();
+    events_.erase(events_.begin());
     if (owner_ != nullptr) {
       try {
         std::visit(

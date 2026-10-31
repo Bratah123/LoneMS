@@ -201,7 +201,11 @@ std::expected<ScriptAnswer, AnswerReject> AskMenu::Validate(
   if (packet.failed()) {
     return std::unexpected(AnswerReject::kMalformed);
   }
-  if (!std::ranges::contains(selections, selection)) {
+  const bool offered =
+      sequential_count > 0
+          ? (selection >= 0 && selection < sequential_count)
+          : std::ranges::contains(selections, selection);
+  if (!offered) {
     return std::unexpected(AnswerReject::kSelectionNotOffered);
   }
   return Finish(packet, selection);

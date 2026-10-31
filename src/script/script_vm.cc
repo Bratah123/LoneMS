@@ -10,6 +10,7 @@
 #include <cstring>
 #include <new>
 #include <string>
+#include <utility>
 
 #include "script/binding/binding.h"
 
@@ -17,7 +18,10 @@ namespace lonems::script {
 
 namespace {
 
+constexpr uint32_t kInterruptArmStep = 16;
 constexpr uint32_t kInterruptClockStride = 64;
+constexpr size_t kMinCachedPageSize = 4096;
+constexpr size_t kMaxCachedPageSize = 32768;
 
 int Namecall(lua_State* state) {
   const auto* script_class = static_cast<const ScriptClass*>(
@@ -68,7 +72,7 @@ void RegisterClassMetatables(lua_State* state) {
     lua_pushstring(state, name.c_str());
     lua_setfield(state, -2, "__metatable");
     lua_setreadonly(state, -1, 1);
-    lua_setuserdatametatable(state, static_cast<int>(script_class->tag));
+    lua_setuserdatametatable(state, std::to_underlying(script_class->tag));
   }
 }
 
@@ -103,19 +107,30 @@ ScriptVm::ScriptVm(const size_t memory_limit,
 }
 
 ScriptVm::~ScriptVm() {
+  closing_ = true;
   if (state_ != nullptr) {
     lua_close(state_);
   }
+  for (size_t i = 0; i < cached_page_count_; ++i) {
+    ::operator delete(cached_pages_[i].block);
+  }
+  cached_page_count_ = 0;
 }
 
 void ScriptVm::Sandbox() { luaL_sandbox(state_); }
 
 void ScriptVm::BeginResume() {
   interrupt_count_ = 0;
-  resume_deadline_ = std::chrono::steady_clock::now() + resume_budget_;
+  if (resume_budget_ < std::chrono::milliseconds(1)) {
+    deadline_armed_ = true;
+    resume_deadline_ = std::chrono::steady_clock::now() + resume_budget_;
+  } else {
+    deadline_armed_ = false;
+  }
 }
 
 void ScriptVm::EndResume() {
+  deadline_armed_ = false;
   resume_deadline_ = std::chrono::steady_clock::time_point::max();
 }
 
@@ -127,21 +142,60 @@ void* ScriptVm::Allocate(void* user_data, void* block, const size_t old_size,
                          const size_t new_size) {
   auto* vm = static_cast<ScriptVm*>(user_data);
   if (new_size == 0) {
-    ::operator delete(block);
-    vm->memory_used_ -= old_size;
+    if (block != nullptr) {
+#ifndef __SANITIZE_ADDRESS__
+      if (!vm->closing_ && old_size >= kMinCachedPageSize &&
+          old_size <= kMaxCachedPageSize &&
+          vm->cached_page_count_ < kMaxCachedPages) {
+        vm->cached_pages_[vm->cached_page_count_++] = {.block = block,
+                                                       .size = old_size};
+      } else
+#endif
+      {
+        ::operator delete(block);
+      }
+      vm->memory_used_ -= old_size;
+    }
     return nullptr;
+  }
+  if (block != nullptr && new_size <= old_size && new_size >= old_size / 2) {
+    vm->memory_used_ = vm->memory_used_ - old_size + new_size;
+    return block;
   }
   if (new_size > old_size &&
       vm->memory_used_ - old_size + new_size > vm->memory_limit_) {
     return nullptr;
   }
+#ifndef __SANITIZE_ADDRESS__
+  if (block == nullptr && new_size >= kMinCachedPageSize &&
+      new_size <= kMaxCachedPageSize) {
+    for (size_t i = vm->cached_page_count_; i > 0; --i) {
+      if (vm->cached_pages_[i - 1].size == new_size) {
+        void* reused = vm->cached_pages_[i - 1].block;
+        vm->cached_pages_[i - 1] = vm->cached_pages_[--vm->cached_page_count_];
+        vm->memory_used_ += new_size;
+        return reused;
+      }
+    }
+  }
+#endif
   void* resized = ::operator new(new_size, std::nothrow);
   if (resized == nullptr) {
     return nullptr;
   }
   if (block != nullptr) {
     std::memcpy(resized, block, std::min(old_size, new_size));
-    ::operator delete(block);
+#ifndef __SANITIZE_ADDRESS__
+    if (!vm->closing_ && old_size >= kMinCachedPageSize &&
+        old_size <= kMaxCachedPageSize &&
+        vm->cached_page_count_ < kMaxCachedPages) {
+      vm->cached_pages_[vm->cached_page_count_++] = {.block = block,
+                                                     .size = old_size};
+    } else
+#endif
+    {
+      ::operator delete(block);
+    }
   }
   vm->memory_used_ = vm->memory_used_ - old_size + new_size;
   return resized;
@@ -153,7 +207,16 @@ void ScriptVm::Interrupt(lua_State* state, const int gc) {
     return;
   }
   ScriptVm& vm = From(state);
-  if (++vm.interrupt_count_ % kInterruptClockStride != 0 ||
+  const uint32_t count = ++vm.interrupt_count_;
+  if (!vm.deadline_armed_) {
+    if (count == kInterruptArmStep) {
+      vm.deadline_armed_ = true;
+      vm.resume_deadline_ =
+          std::chrono::steady_clock::now() + vm.resume_budget_;
+    }
+    return;
+  }
+  if (count % kInterruptClockStride != 0 ||
       std::chrono::steady_clock::now() < vm.resume_deadline_) {
     return;
   }

@@ -51,6 +51,7 @@ class FieldDataInfo {
   [[nodiscard]] size_t npc_count() const;
 
  private:
+  std::vector<int32_t> field_ids_;
   std::vector<FieldData> fields_;
 };
 

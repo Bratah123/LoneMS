@@ -8,9 +8,7 @@
 #include <memory>
 #include <optional>
 #include <span>
-#include <string>
 #include <string_view>
-#include <utility>
 #include <vector>
 
 #include "game/constants/combat_constants.h"
@@ -19,6 +17,7 @@
 #include "game/mob/mob_stat_flag.h"
 #include "game/mob/mob_stat_layout.h"
 #include "net/packet.h"
+#include "util/inplace_vector.h"
 #include "wz/mob_info.h"
 
 namespace lonems::game::mob {
@@ -184,19 +183,24 @@ class Mob {
   // The only way HP goes down. Clamps, logs the attacker and kills once
   DamageResult Damage(uint32_t attacker, int64_t amount);
   [[nodiscard]] std::span<const DamageLogEntry> damage_log() const {
-    return std::span(damage_log_).first(damage_log_size_);
+    return overflow_damage_log_ != nullptr
+               ? std::span<const DamageLogEntry>(*overflow_damage_log_)
+               : std::span<const DamageLogEntry>(inline_damage_log_);
   }
   // Damage past the log's capacity, which earns no EXP
   [[nodiscard]] int64_t unlogged_damage() const { return unlogged_damage_; }
   // Any MobStat temporary status, each of which takes its own CalcDamage path
   [[nodiscard]] bool has_temporary_stat() const {
-    return !temporary_flags_.IsEmpty();
+    return status_ != nullptr && !status_->temporary_flags.IsEmpty();
   }
   [[nodiscard]] const MobStatFlags& temporary_flags() const {
-    return temporary_flags_;
+    static constexpr MobStatFlags kEmpty{};
+    return status_ != nullptr ? status_->temporary_flags : kEmpty;
   }
   [[nodiscard]] std::span<const MobTemporaryStatEntry> temporary_stats() const {
-    return std::span(temporary_stats_).first(temporary_stat_count_);
+    return status_ != nullptr
+               ? std::span<const MobTemporaryStatEntry>(status_->temporary_stats)
+               : std::span<const MobTemporaryStatEntry>{};
   }
   [[nodiscard]] const MobTemporaryStatEntry* GetTemporaryStat(
       MobStatFlag stat) const;
@@ -208,22 +212,32 @@ class Mob {
     return calc_damage_stat_index_;
   }
   // MobStat +692 nTotalDotCount, the last Burned count LP 768 / 769 sent
-  [[nodiscard]] int32_t total_dot_count() const { return total_dot_count_; }
+  [[nodiscard]] int32_t total_dot_count() const {
+    return status_ != nullptr ? status_->total_dot_count : 0;
+  }
   // MobStat +1144, the burns LP 768 sends for Burned
   [[nodiscard]] std::span<const BurnedInfo> burned_infos() const {
-    return std::span(burned_infos_).first(burned_info_count_);
+    return status_ != nullptr ? std::span<const BurnedInfo>(status_->burned_infos)
+                              : std::span<const BurnedInfo>{};
   }
   // Adds the burn or replaces its character's burn of that skill, and keeps
   // Burned until the last one ends. Empty flags when the list is full
   MobStatFlags SetBurned(const BurnedInfo& burn);
   // MobStat +0x2EC, the string LP 768 sends for LinkTeam
-  [[nodiscard]] std::string_view link_team() const { return link_team_; }
+  [[nodiscard]] std::string_view link_team() const {
+    return status_ != nullptr ? status_->link_team : std::string_view{};
+  }
   // Set before the LinkTeam status. Its reset clears it
-  void set_link_team(std::string_view team) { link_team_ = team; }
+  void set_link_team(std::string_view team);
   // MobStat +464 nCounterProb_, sent once for either counter status
-  [[nodiscard]] int32_t counter_prob() const { return counter_prob_; }
+  [[nodiscard]] int32_t counter_prob() const {
+    return status_ != nullptr ? status_->counter_prob
+                              : constants::kMobCounterProb;
+  }
   // MobStat +468 nAggroRank_. GetCounterDamageForClient returns 0 when nonzero
-  [[nodiscard]] int32_t aggro_rank() const { return aggro_rank_; }
+  [[nodiscard]] int32_t aggro_rank() const {
+    return status_ != nullptr ? status_->aggro_rank : constants::kMobAggroRank;
+  }
   // CMob +0xB00, the Mob.wz mobZone index the mob shows (0 none)
   [[nodiscard]] int32_t current_zone_data_type() const {
     return current_zone_data_type_;
@@ -232,10 +246,15 @@ class Mob {
   void set_current_zone_data_type(const int32_t zone) {
     current_zone_data_type_ = zone;
   }
-  [[nodiscard]] int32_t elite_grade() const { return elite_grade_; }
-  [[nodiscard]] EliteType elite_type() const { return elite_type_; }
+  [[nodiscard]] int32_t elite_grade() const {
+    return combat_ != nullptr ? combat_->elite_grade : kNotElite;
+  }
+  [[nodiscard]] EliteType elite_type() const {
+    return combat_ != nullptr ? combat_->elite_type : EliteType::kNone;
+  }
   [[nodiscard]] std::span<const int32_t> elite_skills() const {
-    return elite_skills_;
+    return combat_ != nullptr ? std::span<const int32_t>(combat_->elite_skills)
+                              : std::span<const int32_t>{};
   }
   // The elite block CMob::Init reads. Call before the mob enters the field
   void SetElite(int32_t grade, std::span<const int32_t> skills, EliteType type);
@@ -285,10 +304,8 @@ class Mob {
   }
   // kDie for removeAfter (revives follow), kSelfDestruct for selfDestruction
   [[nodiscard]] MobLeaveType remove_leave() const { return remove_leave_; }
-  [[nodiscard]] const MobSkillState& skill_state() const {
-    return skill_state_;
-  }
-  [[nodiscard]] MobSkillState& mutable_skill_state() { return skill_state_; }
+  [[nodiscard]] const MobSkillState& skill_state() const;
+  [[nodiscard]] MobSkillState& mutable_skill_state();
   // The earliest status expiry, MP regen, command expiry or behavior wake
   [[nodiscard]] MobStatClock::time_point next_deadline() const;
   // The only way HP goes up. Capped at the max. How much it healed
@@ -315,72 +332,74 @@ class Mob {
   void EncodeInitData(net::OutPacket& packet, MobAppearType appear) const;
 
  private:
+  static constexpr size_t kInlineDamageLogEntries = 2;
+  static_assert(constants::kMaxDamageLogEntries > kInlineDamageLogEntries);
+  static_assert(kMaxMobClientMps > 1);
+  using OverflowDamageLog =
+      util::InplaceVector<DamageLogEntry, constants::kMaxDamageLogEntries>;
+
   struct ClientMp {
     uint32_t character_id = 0;
     int32_t mp = 0;
   };
 
+  struct MobStatusBox {
+    MobStatFlags temporary_flags;
+    util::InplaceVector<MobTemporaryStatEntry, kMaxMobTemporaryStats>
+        temporary_stats;
+    util::InplaceVector<BurnedInfo, kMaxBurnedInfos> burned_infos;
+    std::string_view link_team;
+    int32_t total_dot_count = 0;
+    int32_t counter_prob = constants::kMobCounterProb;
+    int32_t aggro_rank = constants::kMobAggroRank;
+  };
+
+  struct MobCombatBox {
+    MobSkillState skill_state;
+    util::InplaceVector<ClientMp, kMaxMobClientMps - 1> client_mps;
+    std::vector<int32_t> elite_skills;
+    int32_t elite_grade = kNotElite;
+    EliteType elite_type = EliteType::kNone;
+    // A character went unrecorded, so a missing one may hold an acked MP
+    bool client_mp_overflow = false;
+  };
+
+  MobStatusBox& EnsureStatus();
+  MobCombatBox& EnsureCombat();
   // What a reset status leaves behind besides its entry
   void ClearTrailerData(MobStatFlag stat);
 
   const wz::MobTemplate* template_;
+  int64_t hp_;
+  int64_t unlogged_damage_ = 0;
+  MobStatClock::time_point control_applied_at_;
+  MobStatClock::time_point next_mp_regen_ = MobStatClock::time_point::max();
+  MobStatClock::time_point remove_at_ = MobStatClock::time_point::max();
+  std::unique_ptr<MobBehavior> behavior_;
+  std::unique_ptr<MobStatusBox> status_;
+  std::unique_ptr<MobCombatBox> combat_;
+  std::unique_ptr<OverflowDamageLog> overflow_damage_log_;
+  util::InplaceVector<DamageLogEntry, kInlineDamageLogEntries>
+      inline_damage_log_;
+  ClientMp inline_client_mp_{};
   uint32_t object_id_ = 0;
   uint32_t gen_index_;
-  int16_t x_;
-  int16_t y_;
-  uint8_t move_action_;
-  int16_t foothold_;
-  int16_t home_foothold_;
-  int64_t hp_;
   int32_t mp_;
-  bool sealed_instead_of_dead_ = false;
-  bool has_forced_stat_ = false;
-  uint8_t unknown_extra_move_action_ = 0;
   int32_t appear_option_ = 0;
-  bool has_life_release_owner_ = false;
-  std::vector<std::pair<int32_t, int32_t>> unknown_timed_values_;
-  bool has_shooting_mob_stat_ = false;
-  uint8_t calc_damage_stat_index_ = 0;
-  MobStatFlags temporary_flags_;
-  std::array<MobTemporaryStatEntry, kMaxMobTemporaryStats> temporary_stats_{};
-  size_t temporary_stat_count_ = 0;
-  uint8_t carnival_team_ = kNoCarnivalTeam;
-  int32_t effect_item_id_ = 0;
-  int32_t phase_ = 0;
   int32_t current_zone_data_type_ = 0;
-  int32_t ref_image_mob_id_ = 0;
-  int32_t wander_left_ = 0;
-  int32_t after_attack_ = kNoAfterAttack;
-  int32_t after_attack_action_ = 0;
-  uint8_t after_attack_left_ = 0;
-  int32_t elite_grade_ = kNotElite;
-  std::vector<int32_t> elite_skills_;
-  EliteType elite_type_ = EliteType::kNone;
-  int32_t total_dot_count_ = 0;
-  std::array<BurnedInfo, kMaxBurnedInfos> burned_infos_{};
-  size_t burned_info_count_ = 0;
-  std::string link_team_;
-  int32_t counter_prob_ = constants::kMobCounterProb;
-  int32_t aggro_rank_ = constants::kMobAggroRank;
-  int32_t unknown_team_1804_ = 0;
   uint32_t controller_ = 0;
-  uint16_t ctrl_sn_ = 0;
-  std::array<ClientMp, kMaxMobClientMps> client_mps_{};
-  size_t client_mp_count_ = 0;
-  // A character went unrecorded, so a missing one may hold an acked MP
-  bool client_mp_overflow_ = false;
-  MobStatClock::time_point control_applied_at_;
-  bool dead_ = false;
-  std::array<DamageLogEntry, constants::kMaxDamageLogEntries> damage_log_{};
-  size_t damage_log_size_ = 0;
-  int64_t unlogged_damage_ = 0;
-  MobSkillState skill_state_;
-  MobStatClock::time_point next_mp_regen_ = MobStatClock::time_point::max();
   uint32_t summoner_ = 0;
   uint32_t link_hp_target_ = 0;
-  MobStatClock::time_point remove_at_ = MobStatClock::time_point::max();
+  int16_t x_;
+  int16_t y_;
+  int16_t foothold_;
+  int16_t home_foothold_;
+  uint16_t ctrl_sn_ = 0;
+  uint8_t move_action_;
+  uint8_t calc_damage_stat_index_ = 0;
   MobLeaveType remove_leave_ = MobLeaveType::kDie;
-  std::unique_ptr<MobBehavior> behavior_;
+  bool dead_ = false;
+  bool has_inline_client_mp_ = false;
 };
 
 // sub_AA7DE0: the zone's rect, offset by the mob, holds the point

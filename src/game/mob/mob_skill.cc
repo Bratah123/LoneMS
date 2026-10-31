@@ -311,8 +311,12 @@ struct Candidate {
     return false;
   }
   if (entry.pre_skill_count > 0) {
-    const auto pre = static_cast<size_t>(entry.pre_skill_index);
-    if (entry.pre_skill_index < 0 || pre >= constants::kMaxMobSkillSlots ||
+    if (entry.pre_skill_index < 0) {
+      return false;
+    }
+    const auto pre =
+        static_cast<size_t>(static_cast<uint8_t>(entry.pre_skill_index));
+    if (pre >= constants::kMaxMobSkillSlots ||
         std::cmp_less(state.uses(pre), entry.pre_skill_count)) {
       return false;
     }
@@ -423,7 +427,7 @@ bool IsMobSkillLevelUsable(const int32_t skill,
   }
   // A 129 level with fieldScript runs a field script, which is not traced
   if (family == MobSkillFamily::kBanMap) {
-    return data.property["fieldScript"].GetInt(0) == 0;
+    return !data.has_field_script;
   }
   if (family == MobSkillFamily::kSummon) {
     return !data.summons.empty();
@@ -438,7 +442,7 @@ int32_t GetMobSummonLimit(const wz::MobSkillLevelData& data) {
 }
 
 int32_t GetMobSummonEffect(const wz::MobSkillLevelData& data) {
-  return data.property["summonEffect"].GetInt(kNoSummonEffect);
+  return data.has_summon_effect ? data.summon_effect : kNoSummonEffect;
 }
 
 const wz::MobSkillLevelData* GetCommandableLevel(

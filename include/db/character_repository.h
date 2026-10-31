@@ -9,7 +9,9 @@
 #include <tuple>
 #include <vector>
 
+#include "db/character_record_tables.h"
 #include "db/connection.h"
+#include "db/key_mapped_tables.h"
 #include "db/linked_skill_repository.h"
 #include "game/character/character_records.h"
 #include "game/constants/skill_constants.h"
@@ -22,6 +24,31 @@ inline constexpr size_t kExtendSpLength = 50;
 inline constexpr size_t kItemTitleLength = 13;
 inline constexpr size_t kQuestValueLength = 255;
 inline constexpr int64_t kItemSnBlockSize = 1000;
+
+namespace populated_bit {
+
+enum class Index : uint8_t {
+  kItems = 0,
+  kSkillRecords,
+  kQuestRecords,
+  kQuestRecordsEx,
+#define LONEMS_POPULATED_BIT_INDEX(Type, ...) k##Type,
+  LONEMS_CHARACTER_RECORD_TABLES(LONEMS_POPULATED_BIT_INDEX)
+      LONEMS_KEY_MAPPED_TABLES(LONEMS_POPULATED_BIT_INDEX)
+#undef LONEMS_POPULATED_BIT_INDEX
+          kCount,
+};
+
+static_assert(static_cast<size_t>(Index::kCount) == 50);
+static_assert(static_cast<size_t>(Index::kCount) < 64);
+
+constexpr uint64_t Bit(const Index index) noexcept {
+  return uint64_t{1} << static_cast<uint8_t>(index);
+}
+
+inline constexpr uint64_t kAll = ~uint64_t{0};
+
+}  // namespace populated_bit
 
 struct Character {
   uint32_t id = 0;
@@ -398,7 +425,16 @@ struct CharacterRows {
   std::vector<uint64_t> claimed_pending_money;
   // Set while a trunk move is unsaved, so both owners write together
   std::optional<TrunkRows> trunk;
+  // Child tables that had rows at load or during this character's lifetime.
+  // Defaults to kAll so standalone callers without tracked history clear every
+  // table safely.
+  uint64_t db_populated_mask = populated_bit::kAll;
 };
+
+[[nodiscard]] uint64_t ComputeKeyMappedPopulatedMask(
+    const user::KeyMappedRecords& records) noexcept;
+[[nodiscard]] uint64_t ComputeKeyMappedPopulatedMask(
+    const user::KeyMappedData& key_mapped, bool beast_tamer) noexcept;
 
 struct CharacterLookRows {
   std::vector<Character> characters;

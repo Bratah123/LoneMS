@@ -423,24 +423,24 @@ struct AchillesSkill {
 }  // namespace
 
 void DefenseOptionMap::Add(const int32_t prop, const int32_t value) {
-  for (size_t i = 0; i < count_; ++i) {
-    if (entries_[i].prop == prop) {
-      entries_[i].value = util::AddWrapped(entries_[i].value, value);
+  for (DefenseOptionEntry& entry : entries_) {
+    if (entry.prop == prop) {
+      entry.value = util::AddWrapped(entry.value, value);
       return;
     }
   }
-  if (count_ == entries_.size()) {
+  if (entries_.full()) {
     overflow_ = true;
     return;
   }
-  entries_[count_++] = DefenseOptionEntry{.prop = prop, .value = value};
+  entries_.push_back(DefenseOptionEntry{.prop = prop, .value = value});
 }
 
 size_t DefenseOptionMap::Ordered(
     const std::span<DefenseOptionEntry, kMaxDefenseOptionEntries> out) const {
   size_t written = 0;
   for (uint32_t bucket = 0; bucket < kDefenseOptionBuckets; ++bucket) {
-    for (size_t i = count_; i > 0; --i) {
+    for (size_t i = entries_.size(); i > 0; --i) {
       if (DefenseOptionBucket(entries_[i - 1].prop) == bucket) {
         out[written++] = entries_[i - 1];
       }
@@ -474,21 +474,21 @@ DefenseOptions MakeDefenseOptions(const stat::EquippedItems& equipped,
       rate.Add(data->prop(), data->ignore_dam_r());
     }
   };
-  for (const int16_t part : kDefenseOptionParts) {
-    const stat::EquippedItem* worn = equipped.Find(part, false);
+  std::array<const stat::EquippedItem*, kDefenseOptionParts.size()> worn_parts{};
+  for (size_t i = 0; i < kDefenseOptionParts.size(); ++i) {
+    const stat::EquippedItem* worn = equipped.Find(kDefenseOptionParts[i], false);
     if (worn == nullptr || worn->item == nullptr ||
         stat::IsNoPotentialFieldtype(worn->item, field_type)) {
       continue;
     }
+    worn_parts[i] = worn;
     for (size_t line = worn->options.first_line; line < worn->options.last_line;
          ++line) {
       add(worn->options.lines[line], options.line_flat, options.line_rate);
     }
   }
-  for (const int16_t part : kDefenseOptionParts) {
-    const stat::EquippedItem* worn = equipped.Find(part, false);
-    if (worn == nullptr || worn->item == nullptr ||
-        stat::IsNoPotentialFieldtype(worn->item, field_type)) {
+  for (const stat::EquippedItem* worn : worn_parts) {
+    if (worn == nullptr) {
       continue;
     }
     for (const wz::ItemOptionLevelData* socket : worn->options.sockets) {

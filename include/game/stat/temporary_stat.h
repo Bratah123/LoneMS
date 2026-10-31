@@ -7,11 +7,14 @@
 #include <cstddef>
 #include <cstdint>
 #include <span>
+#include <utility>
 #include <vector>
 
 #include "game/constants/skill_constants.h"
 #include "game/stat/character_temporary_stat.h"
 #include "net/packet.h"
+#include "util/cow_ptr.h"
+#include "util/inplace_vector.h"
 
 namespace lonems::game::stat {
 
@@ -237,6 +240,13 @@ struct EndedTemporaryStat {
 // The temporary stats of one character, set by buffs
 class TemporaryStats {
  public:
+  TemporaryStats() noexcept {}  // NOLINT(modernize-use-equals-default)
+  TemporaryStats(const TemporaryStats&) = default;
+  TemporaryStats& operator=(const TemporaryStats&) = default;
+  TemporaryStats(TemporaryStats&& other) noexcept;
+  TemporaryStats& operator=(TemporaryStats&& other) noexcept;
+  ~TemporaryStats() = default;
+
   // Replaces each stat, an indie stat other than 45 by reason
   CharacterTemporaryStatFlag Set(std::span<const TemporaryStatEntry> entries,
                                  DurationRate rate = {});
@@ -248,18 +258,34 @@ class TemporaryStats {
       CharacterTemporaryStat stat);
   // The entry of a stat, the first one of an indie stat
   [[nodiscard]] const TemporaryStatEntry* Get(
-      CharacterTemporaryStat stat) const;
-  [[nodiscard]] bool IsSet(CharacterTemporaryStat stat) const;
+      CharacterTemporaryStat stat) const {
+    return active_flags_.Test(stat) ? GetPresent(stat) : nullptr;
+  }
+  [[nodiscard]] bool IsSet(CharacterTemporaryStat stat) const {
+    return active_flags_.Test(stat);
+  }
   // n, or the sum of an indie stat's entries (GetIndieTempStatSum 0xD094A0)
-  [[nodiscard]] int32_t GetValue(CharacterTemporaryStat stat) const;
-  [[nodiscard]] int32_t GetReason(CharacterTemporaryStat stat) const;
+  [[nodiscard]] int32_t GetValue(CharacterTemporaryStat stat) const {
+    return active_flags_.Test(stat) ? GetPresentValue(stat) : 0;
+  }
+  [[nodiscard]] int32_t GetReason(CharacterTemporaryStat stat) const {
+    const TemporaryStatEntry* entry = Get(stat);
+    return entry != nullptr ? entry->reason : 0;
+  }
   [[nodiscard]] int32_t GetExtra(CharacterTemporaryStat stat,
-                                 size_t index) const;
+                                 size_t index) const {
+    const TemporaryStatEntry* entry = Get(stat);
+    return entry != nullptr && index < entry->extra.size()
+               ? entry->extra[index]
+               : 0;
+  }
   [[nodiscard]] bool empty() const { return entries_.empty(); }
   [[nodiscard]] std::span<const TemporaryStatEntry> entries() const {
     return entries_;
   }
-  [[nodiscard]] CharacterTemporaryStatFlag flag() const;
+  [[nodiscard]] const CharacterTemporaryStatFlag& flag() const {
+    return active_flags_;
+  }
   // Whether a reset erased an entry at or after since
   [[nodiscard]] bool HasEndedSince(TemporaryStatClock::time_point since) const;
   // A copy that also holds the entries a reset erased at or after since and
@@ -271,19 +297,15 @@ class TemporaryStats {
   [[nodiscard]] const LarknessState& larkness() const { return larkness_; }
   void SetLarknessState(const LarknessState& state) { larkness_ = state; }
   // Erasing the MobZoneState entry clears it, as Reset 0x44679D does
-  [[nodiscard]] const MobZoneStateSet& mob_zone_state() const {
-    return mob_zone_state_;
-  }
+  [[nodiscard]] const MobZoneStateSet& mob_zone_state() const;
   // Adds or removes one zone mob. Returns whether the set changed
   bool SetMobZoneStateMob(uint32_t mob_id, bool in);
   // Erasing the Dice entry clears it, as ClearSecondaryStat 0xD18052 does
-  [[nodiscard]] const DiceInfo& dice_info() const { return dice_info_; }
-  void SetDiceInfo(const DiceInfo& info) { dice_info_ = info; }
+  [[nodiscard]] const DiceInfo& dice_info() const;
+  void SetDiceInfo(const DiceInfo& info);
   // LP 551 writes it every time. Erasing StopForceAtomInfo clears it
-  [[nodiscard]] const StopForceAtom& stop_force_atom() const {
-    return stop_force_atom_;
-  }
-  void SetStopForceAtom(const StopForceAtom& atom) { stop_force_atom_ = atom; }
+  [[nodiscard]] const StopForceAtom& stop_force_atom() const;
+  void SetStopForceAtom(const StopForceAtom& atom);
   // CalcBuffDefenseAttr 0x14884F0 letter (I, F, L, S). Erasing 104 clears it
   [[nodiscard]] uint8_t defense_att() const { return defense_att_; }
   void SetDefenseAtt(const uint8_t letter) { defense_att_ = letter; }
@@ -298,6 +320,9 @@ class TemporaryStats {
                        RemotePart part) const;
 
  private:
+  [[nodiscard]] const TemporaryStatEntry* GetPresent(
+      CharacterTemporaryStat stat) const;
+  [[nodiscard]] int32_t GetPresentValue(CharacterTemporaryStat stat) const;
   CharacterTemporaryStatFlag Erase(auto predicate,
                                    TemporaryStatClock::time_point ended);
   [[nodiscard]] size_t CountEntries(CharacterTemporaryStat stat) const;
@@ -313,17 +338,17 @@ class TemporaryStats {
                       TemporaryStatClock::time_point now) const;
 
   std::vector<TemporaryStatEntry> entries_;
+  CharacterTemporaryStatFlag active_flags_{};
   uint32_t last_indie_key_ = 0;
   LarknessState larkness_;
-  MobZoneStateSet mob_zone_state_;
-  DiceInfo dice_info_;
-  StopForceAtom stop_force_atom_;
-  uint8_t defense_att_ = 0;
+  util::CowPtr<MobZoneStateSet> mob_zone_state_;
+  util::CowPtr<DiceInfo> dice_info_;
+  util::CowPtr<StopForceAtom> stop_force_atom_;
   // The entries resets erased last, the oldest overwritten first
-  std::array<EndedTemporaryStat, constants::kRecentlyEndedTemporaryStats>
-      ended_{};
-  size_t ended_next_ = 0;
-  size_t ended_count_ = 0;
+  util::InplaceVector<EndedTemporaryStat, constants::kRecentlyEndedTemporaryStats>
+      ended_;
+  uint8_t defense_att_ = 0;
+  uint8_t ended_next_ = 0;
 };
 
 }  // namespace lonems::game::stat

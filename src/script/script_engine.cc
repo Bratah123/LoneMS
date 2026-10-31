@@ -3,12 +3,16 @@
 #include <lua.h>
 #include <lualib.h>
 
+#include <algorithm>
+#include <array>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 #include <exception>
 #include <expected>
 #include <format>
+#include <iterator>
 #include <memory>
 #include <optional>
 #include <span>
@@ -39,6 +43,8 @@ namespace {
 
 constexpr size_t kMaxSayPages = 32;
 constexpr size_t kStartHeadroom = size_t{64} << 10U;
+constexpr uint32_t kMaxPooledThreads = 64;
+constexpr size_t kMaxRetainedDialogText = 1024;
 
 void SendMessage(Conversation& conversation, const ScriptSpeaker& speaker,
                  const ScriptMessage& message) {
@@ -49,12 +55,94 @@ void SendMessage(Conversation& conversation, const ScriptSpeaker& speaker,
 }
 
 template <ScriptObject T>
-void SetGlobal(lua_State* thread, const char* name,
-               const std::optional<T>& value) {
+void SetEnvField(lua_State* thread, const char* name,
+                 const std::optional<T>& value) {
   if (value) {
     PushObject(thread, *value);
-    lua_setglobal(thread, name);
+    lua_rawsetfield(thread, 1, name);
   }
+}
+
+void AssignRetaining(std::string& dst, std::string&& src) {
+  if (src.size() <= dst.capacity()) {
+    dst.assign(src);
+  } else {
+    dst = std::move(src);
+  }
+}
+
+constexpr const char* EventHookName(const EventHook hook) {
+  switch (hook) {
+    case EventHook::kStart:
+      return "onStart";
+    case EventHook::kEnter:
+      return "onEnter";
+    case EventHook::kLeave:
+      return "onLeave";
+    case EventHook::kMobDie:
+      return "onMobDie";
+    case EventHook::kTimer:
+      return "onTimer";
+    case EventHook::kEnd:
+      return "onEnd";
+    case EventHook::kEncounterEnd:
+      return "onEncounterEnd";
+  }
+  return "";
+}
+
+std::optional<EventHook> ParseEventHook(const std::string_view hook) {
+  switch (hook.size()) {
+    case 5:
+      if (hook == "onEnd") {
+        return EventHook::kEnd;
+      }
+      break;
+    case 7:
+      if (hook == "onStart") {
+        return EventHook::kStart;
+      }
+      if (hook == "onEnter") {
+        return EventHook::kEnter;
+      }
+      if (hook == "onLeave") {
+        return EventHook::kLeave;
+      }
+      if (hook == "onTimer") {
+        return EventHook::kTimer;
+      }
+      break;
+    case 8:
+      if (hook == "onMobDie") {
+        return EventHook::kMobDie;
+      }
+      break;
+    case 14:
+      if (hook == "onEncounterEnd") {
+        return EventHook::kEncounterEnd;
+      }
+      break;
+    default:
+      break;
+  }
+  return std::nullopt;
+}
+
+uint8_t ProbeEventHookMask(lua_State* thread, const int table) {
+  static constexpr std::array kHooks = {
+      EventHook::kStart,   EventHook::kEnter, EventHook::kLeave,
+      EventHook::kMobDie,  EventHook::kTimer, EventHook::kEnd,
+      EventHook::kEncounterEnd,
+  };
+  uint8_t mask = 0;
+  for (const EventHook hook : kHooks) {
+    lua_getfield(thread, table, EventHookName(hook));
+    if (lua_isfunction(thread, -1) != 0) {
+      mask |= EventHookBit(hook);
+    }
+    lua_pop(thread, 1);
+  }
+  return mask;
 }
 
 }  // namespace
@@ -89,6 +177,12 @@ ScriptEngine::ScriptEngine(std::shared_ptr<const ScriptSnapshot> snapshot,
       "require");
   lua_setglobal(state, "require");
   vm_.Sandbox();
+  lua_createtable(state, 0, 1);
+  lua_pushvalue(state, LUA_GLOBALSINDEX);
+  lua_rawsetfield(state, -2, "__index");
+  lua_setreadonly(state, -1, 1);
+  sandbox_metatable_ref_ = lua_ref(state, -1);
+  lua_pop(state, 1);
   ResetModules();
 }
 
@@ -118,31 +212,34 @@ std::expected<ConversationHandle, StartError> ScriptEngine::Start(
   lua_State* state = vm_.state();
   const int main_top = lua_gettop(state);
   try {
-    conversation.path = script->path;
-    conversation.owner = std::move(start.owner);
+    conversation.path.assign(script->path);
+    AssignRetaining(conversation.owner, std::move(start.owner));
     conversation.sink = std::move(start.sink);
     conversation.user = start.user;
-    lua_State* thread = lua_newthread(state);
-    conversation.thread = thread;
-    conversation.thread_ref = lua_ref(state, -1);
-    lua_pop(state, 1);
-    luaL_sandboxthread(thread);
-    lua_setthreaddata(thread, &conversation);
+    const int global_count = static_cast<int>(start.npc.has_value()) +
+                             static_cast<int>(start.user != nullptr) +
+                             static_cast<int>(start.quest.has_value()) +
+                             static_cast<int>(start.portal.has_value()) +
+                             static_cast<int>(start.item.has_value()) +
+                             static_cast<int>(start.reactor.has_value()) +
+                             static_cast<int>(start.field.has_value());
+    lua_State* thread = PrepareThread(conversation, global_count);
     if (start.npc) {
       PushObject(thread, Npc{.speaker = *start.npc});
-      lua_setglobal(thread, "npc");
+      lua_rawsetfield(thread, 1, "npc");
     }
     if (start.user != nullptr) {
       PushObject(thread, User{.character_id = start.user->character_id()});
-      lua_setglobal(thread, "user");
+      lua_rawsetfield(thread, 1, "user");
     }
-    SetGlobal(thread, "quest", start.quest);
-    SetGlobal(thread, "portal", start.portal);
-    SetGlobal(thread, "item", start.item);
-    SetGlobal(thread, "reactor", start.reactor);
-    SetGlobal(thread, "field", start.field);
+    SetEnvField(thread, "quest", start.quest);
+    SetEnvField(thread, "portal", start.portal);
+    SetEnvField(thread, "item", start.item);
+    SetEnvField(thread, "reactor", start.reactor);
+    SetEnvField(thread, "field", start.field);
+    FinishThreadSandbox(thread);
     if (!PushChunk(thread, *script)) {
-      Close(conversation);
+      Close(conversation, false);
       lua_gc(state, LUA_GCCOLLECT, 0);
       return std::unexpected(StartError::kLoadFailed);
     }
@@ -170,6 +267,28 @@ Conversation& ScriptEngine::Acquire() {
   Conversation& conversation = conversations_[index];
   conversation.state = ConversationState::kRunning;
   return conversation;
+}
+
+lua_State* ScriptEngine::PrepareThread(Conversation& conversation,
+                                       const int expected_globals) {
+  lua_State* thread = conversation.thread;
+  if (thread == nullptr) {
+    lua_State* state = vm_.state();
+    thread = lua_newthread(state);
+    conversation.thread = thread;
+    conversation.thread_ref = lua_ref(state, -1);
+    lua_pop(state, 1);
+  }
+  lua_setthreaddata(thread, &conversation);
+  lua_createtable(thread, 0, expected_globals);
+  return thread;
+}
+
+void ScriptEngine::FinishThreadSandbox(lua_State* thread) const {
+  lua_getref(thread, sandbox_metatable_ref_);
+  lua_setmetatable(thread, 1);
+  lua_setsafeenv(thread, 1, 1);
+  lua_replace(thread, LUA_GLOBALSINDEX);
 }
 
 bool ScriptEngine::RunToEnd(Conversation& conversation,
@@ -282,14 +401,10 @@ std::expected<EventScript, StartError> ScriptEngine::LoadEvent(
   lua_State* state = vm_.state();
   const int main_top = lua_gettop(state);
   try {
-    conversation.path = script->path;
-    conversation.owner = std::move(owner);
-    lua_State* thread = lua_newthread(state);
-    conversation.thread = thread;
-    conversation.thread_ref = lua_ref(state, -1);
-    lua_pop(state, 1);
-    luaL_sandboxthread(thread);
-    lua_setthreaddata(thread, &conversation);
+    conversation.path.assign(script->path);
+    AssignRetaining(conversation.owner, std::move(owner));
+    lua_State* thread = PrepareThread(conversation, 0);
+    FinishThreadSandbox(thread);
     if (!PushChunk(thread, *script) || !RunToEnd(conversation, 0, 1)) {
       Close(conversation);
       return std::unexpected(StartError::kLoadFailed);
@@ -297,13 +412,15 @@ std::expected<EventScript, StartError> ScriptEngine::LoadEvent(
     EventScript event;
     event.path = script->path;
     event.config.name = std::string(name);
+    const int table = lua_gettop(thread);
     if (const std::optional<std::string> error =
-            ReadEventConfig(thread, lua_gettop(thread), event.config)) {
+            ReadEventConfig(thread, table, event.config)) {
       util::LogWarn("[Script] {}: {} ({})", script->path, *error,
                     conversation.owner);
       Close(conversation);
       return std::unexpected(StartError::kLoadFailed);
     }
+    event.hook_mask = ProbeEventHookMask(thread, table);
     event.hooks_ref = lua_ref(thread, -1);
     lua_newtable(thread);
     event.state_ref = lua_ref(thread, -1);
@@ -315,6 +432,17 @@ std::expected<EventScript, StartError> ScriptEngine::LoadEvent(
   }
 }
 
+bool ScriptEngine::CallEvent(const EventScript& script, const EventHook hook,
+                             game::field::FieldInstance& instance,
+                             user::User* user,
+                             const std::span<const EventValue> args) {
+  if (script.hooks_ref == LUA_NOREF ||
+      (script.hook_mask & EventHookBit(hook)) == 0) {
+    return true;
+  }
+  return CallEventImpl(script, EventHookName(hook), instance, user, args);
+}
+
 bool ScriptEngine::CallEvent(const EventScript& script,
                              const std::string_view hook,
                              game::field::FieldInstance& instance,
@@ -323,6 +451,24 @@ bool ScriptEngine::CallEvent(const EventScript& script,
   if (script.hooks_ref == LUA_NOREF) {
     return true;
   }
+  if (const std::optional<EventHook> known = ParseEventHook(hook)) {
+    return CallEvent(script, *known, instance, user, args);
+  }
+  if (hook.size() < 64) {
+    std::array<char, 64> hook_buf{};
+    std::memcpy(hook_buf.data(), hook.data(), hook.size());
+    hook_buf[hook.size()] = '\0';
+    return CallEventImpl(script, hook_buf.data(), instance, user, args);
+  }
+  const std::string hook_copy(hook);
+  return CallEventImpl(script, hook_copy.c_str(), instance, user, args);
+}
+
+bool ScriptEngine::CallEventImpl(const EventScript& script,
+                                 const char* hook_name,
+                                 game::field::FieldInstance& instance,
+                                 user::User* user,
+                                 const std::span<const EventValue> args) {
   ended_.reset();
   Conversation& conversation = Acquire();
   const ConversationHandle handle{.index = conversation.index,
@@ -330,20 +476,17 @@ bool ScriptEngine::CallEvent(const EventScript& script,
   lua_State* state = vm_.state();
   const int main_top = lua_gettop(state);
   try {
-    conversation.path = script.path;
-    conversation.owner =
-        std::format("instance {} {}", instance.id(), instance.name());
+    conversation.path.assign(script.path);
+    conversation.owner.clear();
+    std::format_to(std::back_inserter(conversation.owner), "instance {} {}",
+                   instance.id(), instance.name());
     conversation.user = user;
     conversation.instance = &instance;
     conversation.event_state_ref = script.state_ref;
-    lua_State* thread = lua_newthread(state);
-    conversation.thread = thread;
-    conversation.thread_ref = lua_ref(state, -1);
-    lua_pop(state, 1);
-    luaL_sandboxthread(thread);
-    lua_setthreaddata(thread, &conversation);
+    lua_State* thread = PrepareThread(conversation, 0);
+    FinishThreadSandbox(thread);
     lua_getref(thread, script.hooks_ref);
-    lua_getfield(thread, -1, std::string(hook).c_str());
+    lua_getfield(thread, -1, hook_name);
     lua_remove(thread, -2);
     if (lua_isfunction(thread, -1) == 0) {
       Close(conversation);
@@ -360,7 +503,7 @@ bool ScriptEngine::CallEvent(const EventScript& script,
         lua_pushnumber(thread, static_cast<double>(*number));
       } else {
         const std::string_view text = std::get<std::string_view>(value);
-        lua_pushlstring(thread, text.data(), text.size());
+        lua_pushlstring(thread, text.empty() ? "" : text.data(), text.size());
       }
       ++argument_count;
     }
@@ -383,6 +526,7 @@ void ScriptEngine::ReleaseEvent(EventScript& script) {
     lua_unref(state, script.state_ref);
     script.state_ref = LUA_NOREF;
   }
+  script.hook_mask = 0;
 }
 
 AnswerResult ScriptEngine::Answer(const ConversationHandle handle,
@@ -415,7 +559,7 @@ AnswerResult ScriptEngine::Answer(const ConversationHandle handle,
           } else if constexpr (std::is_same_v<T, SayPrev> ||
                                std::is_same_v<T, SayNext>) {
             const bool forward = std::is_same_v<T, SayNext>;
-            if (forward && open.page + 1 >= open.pages.size()) {
+            if (forward && open.page + 1 >= open.page_count) {
               open.pending.reset();
               Resume(open, 0);
               return AnswerResult::kAccepted;
@@ -426,10 +570,11 @@ AnswerResult ScriptEngine::Answer(const ConversationHandle handle,
               --open.page;
             }
             const SayPage& page = open.pages[open.page];
-            open.pending = page.say;
+            SendMessage(open, page.speaker, page.say);
+            open.pending =
+                Say{.text = {}, .prev = page.say.prev, .next = page.say.next};
             open.deadline =
                 std::chrono::steady_clock::now() + config_.answer_timeout;
-            SendMessage(open, page.speaker, *open.pending);
             return AnswerResult::kAccepted;
           } else {
             if constexpr (std::is_same_v<T, bool>) {
@@ -458,6 +603,9 @@ void ScriptEngine::Cancel(const ConversationHandle handle) {
 }
 
 void ScriptEngine::Tick(const std::chrono::steady_clock::time_point now) {
+  if (open_count_ == 0) {
+    return;
+  }
   for (Conversation& conversation : conversations_) {
     if (conversation.state == ConversationState::kAwaitingAnswer &&
         conversation.deadline < now) {
@@ -493,18 +641,43 @@ int ScriptEngine::Ask(lua_State* thread, const ScriptSpeaker& speaker,
                static_cast<int>(net::kMaxPacketSize));
   }
   if (const Say* say = std::get_if<Say>(&message)) {
-    conversation->pages.push_back({.speaker = speaker, .say = *say});
-    if (conversation->pages.size() > kMaxSayPages) {
-      conversation->pages.erase(conversation->pages.begin());
+    if (conversation->page_count < kMaxSayPages) {
+      if (conversation->page_count == conversation->pages.size()) {
+        conversation->pages.push_back({.speaker = speaker, .say = {}});
+      }
+      SayPage& slot = conversation->pages[conversation->page_count];
+      slot.speaker = speaker;
+      slot.say.text.assign(say->text);
+      slot.say.prev = say->prev;
+      slot.say.next = say->next;
+      conversation->page = conversation->page_count++;
+    } else {
+      std::rotate(conversation->pages.begin(), conversation->pages.begin() + 1,
+                  conversation->pages.begin() + kMaxSayPages);
+      SayPage& slot = conversation->pages[kMaxSayPages - 1];
+      slot.speaker = speaker;
+      slot.say.text.assign(say->text);
+      slot.say.prev = say->prev;
+      slot.say.next = say->next;
+      conversation->page = kMaxSayPages - 1;
     }
-    conversation->page = conversation->pages.size() - 1;
   } else {
-    conversation->pages.clear();
+    conversation->page_count = 0;
     conversation->page = 0;
   }
   if (conversation->sink) {
     conversation->sink(packet);
   }
+  std::visit(
+      [&](auto& value) {
+        if (value.text.capacity() > conversation->dialog_scratch.capacity() &&
+            value.text.capacity() <= kMaxRetainedDialogText) {
+          conversation->dialog_scratch = std::move(value.text);
+          conversation->dialog_scratch.clear();
+        }
+        value.text.clear();
+      },
+      message);
   conversation->pending = std::move(message);
   conversation->state = ConversationState::kAwaitingAnswer;
   conversation->deadline =
@@ -582,7 +755,15 @@ Conversation* ScriptEngine::Find(const ConversationHandle handle) {
 
 bool ScriptEngine::PushChunk(lua_State* thread, const CompiledScript& script) {
   lua_State* state = vm_.state();
-  LoadedChunk& chunk = chunks_[script.chunk_name];
+  const std::span<const CompiledScript> scripts = snapshot_->scripts;
+  size_t id = script.id;
+  if (id >= scripts.size() || &scripts[id] != &script) {
+    id = static_cast<size_t>(&script - scripts.data());
+  }
+  if (id >= chunks_.size()) {
+    chunks_.resize(std::max(scripts.size(), id + 1));
+  }
+  LoadedChunk& chunk = chunks_[id];
   if (chunk.ref == LUA_NOREF || chunk.version != script.version) {
     if (chunk.ref != LUA_NOREF) {
       lua_unref(state, chunk.ref);
@@ -632,25 +813,44 @@ void ScriptEngine::Resume(Conversation& conversation,
                     conversation.owner);
     }
   }
-  Close(conversation);
+  Close(conversation, status != LUA_ERRMEM);
   if (status == LUA_ERRMEM) {
     lua_gc(vm_.state(), LUA_GCCOLLECT, 0);
   }
 }
 
-void ScriptEngine::Close(Conversation& conversation) {
+void ScriptEngine::Close(Conversation& conversation, const bool allow_recycle) {
+  lua_State* main_state = vm_.state();
+  lua_State* reused_thread = nullptr;
+  int reused_ref = LUA_NOREF;
   if (conversation.thread != nullptr) {
     lua_setthreaddata(conversation.thread, nullptr);
+    const int costatus =
+        conversation.thread_ref != LUA_NOREF
+            ? lua_costatus(main_state, conversation.thread)
+            : LUA_CORUN;
+    if (allow_recycle && conversation.index < kMaxPooledThreads &&
+        (costatus == LUA_COFIN || costatus == LUA_COSUS ||
+         costatus == LUA_COERR) &&
+        vm_.memory_used() + kStartHeadroom <= vm_.memory_limit()) {
+      lua_resetthread(conversation.thread);
+      lua_pushvalue(main_state, LUA_GLOBALSINDEX);
+      lua_xmove(main_state, conversation.thread, 1);
+      lua_replace(conversation.thread, LUA_GLOBALSINDEX);
+      reused_thread = conversation.thread;
+      reused_ref = conversation.thread_ref;
+      conversation.thread = nullptr;
+      conversation.thread_ref = LUA_NOREF;
+    }
   }
   if (conversation.thread_ref != LUA_NOREF) {
-    lua_unref(vm_.state(), conversation.thread_ref);
+    lua_unref(main_state, conversation.thread_ref);
   }
-  const uint32_t index = conversation.index;
-  const uint32_t generation = conversation.generation + 1;
-  conversation = Conversation{};
-  conversation.index = index;
-  conversation.generation = generation;
-  free_slots_.push_back(index);
+  ++conversation.generation;
+  conversation.Reset();
+  conversation.thread = reused_thread;
+  conversation.thread_ref = reused_ref;
+  free_slots_.push_back(conversation.index);
   --open_count_;
 }
 
@@ -660,7 +860,7 @@ void ScriptEngine::Recover(const ConversationHandle handle,
   if (Conversation* conversation = Find(handle)) {
     util::LogError("[Script] {}: {} ({})", conversation->path, error.what(),
                    conversation->owner);
-    Close(*conversation);
+    Close(*conversation, false);
   } else {
     util::LogError("[Script] {}", error.what());
   }
@@ -669,7 +869,7 @@ void ScriptEngine::Recover(const ConversationHandle handle,
 }
 
 void ScriptEngine::ResetChunks() {
-  for (const auto& [name, chunk] : chunks_) {
+  for (const LoadedChunk& chunk : chunks_) {
     if (chunk.ref != LUA_NOREF) {
       lua_unref(vm_.state(), chunk.ref);
     }

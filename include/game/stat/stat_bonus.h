@@ -7,6 +7,7 @@
 #include <span>
 
 #include "game/stat/basic_stat.h"
+#include "util/inplace_vector.h"
 
 namespace lonems::game::character {
 class CharacterData;
@@ -23,15 +24,10 @@ inline constexpr size_t kMaxApplySkills = 64;
 
 // ZArray<APPLYCARDSKILL> and ZArray<APPLY_FARM_PSD>: skill id and level
 struct ApplySkillList {
-  std::array<ApplySkill, kMaxApplySkills> skills{};
-  size_t count = 0;
+  util::InplaceVector<ApplySkill, kMaxApplySkills> skills;
 
-  [[nodiscard]] std::span<const ApplySkill> view() const {
-    return std::span(skills).first(count);
-  }
-  [[nodiscard]] std::span<ApplySkill> mutable_view() {
-    return std::span(skills).first(count);
-  }
+  [[nodiscard]] std::span<const ApplySkill> view() const { return skills; }
+  [[nodiscard]] std::span<ApplySkill> mutable_view() { return skills; }
   // Drops the skill once the list is full
   void Push(ApplySkill skill);
 };

@@ -38,11 +38,30 @@ user::User* FirstOther(const UserPool& users, const user::User& leaving) {
 
 void NpcPool::Spawn(const wz::FieldTemplate& field_template,
                     const FieldData* data) {
-  const std::vector<wz::FieldLife> lives = PlacedNpcs(field_template, data);
-  npcs_.Reserve(lives.size());
-  for (const wz::FieldLife& life : lives) {
-    const ObjectId id = npcs_.Insert(npc::Npc(life, TemplateMoves(life.id)));
-    npcs_.Find(id)->set_object_id(id);
+  size_t count = 0;
+  for (const wz::FieldLife& life : field_template.lives()) {
+    if (life.type == wz::LifeType::kNpc && !life.hide &&
+        (data == nullptr || !data->IsNpcHidden(life.id))) {
+      ++count;
+    }
+  }
+  if (data != nullptr) {
+    count += data->npcs.size();
+  }
+  npcs_.Reserve(count);
+  for (const wz::FieldLife& life : field_template.lives()) {
+    if (life.type == wz::LifeType::kNpc && !life.hide &&
+        (data == nullptr || !data->IsNpcHidden(life.id))) {
+      const ObjectId id = npcs_.Insert(npc::Npc(life, TemplateMoves(life.id)));
+      npcs_.Find(id)->set_object_id(id);
+    }
+  }
+  if (data != nullptr) {
+    for (const FieldNpcPlacement& placement : data->npcs) {
+      const wz::FieldLife life = placement.MakeLife();
+      const ObjectId id = npcs_.Insert(npc::Npc(life, TemplateMoves(life.id)));
+      npcs_.Find(id)->set_object_id(id);
+    }
   }
 }
 

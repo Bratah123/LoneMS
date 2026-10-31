@@ -129,15 +129,18 @@ class ClientSocket : public std::enable_shared_from_this<ClientSocket> {
  private:
   static constexpr size_t kHeaderSize = 4;
   static constexpr size_t kLengthPrefixSize = 2;
-  static constexpr size_t kReadChunkSize = 8192;
-  static constexpr size_t kRetainedBufferSize = size_t{64} * 1024;
+  static constexpr size_t kReadChunkSize = size_t{32} * 1024;
+  static constexpr size_t kMaxReadDrainBytes = size_t{32} * 1024;
+  static constexpr size_t kMaxSmallReadTail = 4096;
+  static constexpr size_t kRetainedBufferSize = size_t{32} * 1024 + 64;
 
   static asio::awaitable<void> ReadLoop(std::shared_ptr<ClientSocket> self);
   static asio::awaitable<void> IdleLoop(std::shared_ptr<ClientSocket> self);
   static asio::awaitable<void> WaitForHandler(
       std::shared_ptr<ClientSocket> self);
 
-  std::optional<size_t> DecodeReceived(std::span<const uint8_t> received);
+  std::optional<size_t> DecodeReceived(std::span<const uint8_t> received,
+                                       util::Buffer& batch);
   void DispatchBatch(util::Buffer batch);
   void OnBatchHandled(size_t bytes);
   void OnReadLoopFailed(const std::exception_ptr& exception);
@@ -147,7 +150,7 @@ class ClientSocket : public std::enable_shared_from_this<ClientSocket> {
   void ScheduleFlush();
   void Flush();
   void OnWriteDone();
-  size_t EncodePending();
+  size_t EncodePending(const util::Buffer& flushing);
   void CloseNow();
 
   static inline std::atomic<size_t> live_count_ = 0;
@@ -164,7 +167,7 @@ class ClientSocket : public std::enable_shared_from_this<ClientSocket> {
   bool handler_closed_ = false;
   Iv send_iv_;
   Iv recv_iv_;
-  std::vector<uint8_t> read_buffer_;
+  util::Buffer read_buffer_;
   asio::steady_timer idle_timer_;
   std::chrono::steady_clock::time_point last_receive_;
   asio::steady_timer resume_timer_;
@@ -176,7 +179,6 @@ class ClientSocket : public std::enable_shared_from_this<ClientSocket> {
   bool flush_scheduled_ = false;
   bool send_closed_ = false;
 
-  util::Buffer flushing_;
   util::Buffer write_buffer_;
   bool closed_ = false;
 };

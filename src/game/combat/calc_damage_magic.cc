@@ -970,7 +970,12 @@ void MDamageForPvM(const CalcDamageRandoms& randoms, const CalcDamageUser& user,
                    const CalcDamageAttack& attack, const MDamageInput& magic,
                    CalcDamageLines& out) {
   out = CalcDamageLines{};
-  const wz::SkillEntry* entry = wz::SkillInfo::Get().GetSkill(skill.skill_id);
+  const wz::SkillEntry* entry = nullptr;
+  if (skill.skill_id != 0) {
+    entry = (skill.entry != nullptr && skill.entry->skill_id() == skill.skill_id)
+                ? skill.entry
+                : wz::SkillInfo::Get().GetSkill(skill.skill_id);
+  }
   if (entry == nullptr) {
     return;
   }

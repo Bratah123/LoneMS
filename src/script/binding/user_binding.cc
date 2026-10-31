@@ -73,8 +73,8 @@ uint16_t CheckQuestId(const ScriptArgs& args, const int index) {
 
 InventoryType CheckInventoryType(const ScriptArgs& args, const int index) {
   const int32_t type = args.CheckInt(index);
-  if (type < static_cast<int32_t>(InventoryType::kEquip) ||
-      type > static_cast<int32_t>(InventoryType::kCash)) {
+  if (std::cmp_less(type, std::to_underlying(InventoryType::kEquip)) ||
+      std::cmp_greater(type, std::to_underlying(InventoryType::kCash))) {
     luaL_argerror(args.state(), index + 1, "inventory type is 1-5");
   }
   return static_cast<InventoryType>(type);
@@ -445,17 +445,17 @@ LONEMS_SCRIPT_METHOD(User, freeSlots,
 
 LONEMS_SCRIPT_METHOD(User, skillLevel, "(self, skillId: number) -> number") {
   const int32_t skill_id = args.CheckInt(1);
-  const auto skills =
-      ResolveUser(self, args.state()).character_data().skill_records();
-  const auto found = std::ranges::find(skills, skill_id,
-                                       &game::character::SkillRecord::skill_id);
-  return args.Return(found != skills.end() ? found->level : 0);
+  const game::character::SkillRecord* record =
+      ResolveUser(self, args.state())
+          .character_data()
+          .GetSkillRecord(skill_id);
+  return args.Return(record != nullptr ? record->level : 0);
 }
 
 LONEMS_SCRIPT_METHOD(User, questState, "(self, questId: number) -> number") {
-  return args.Return(static_cast<int32_t>(
+  return args.Return(static_cast<int32_t>(std::to_underlying(
       GetQuestState(ResolveUser(self, args.state()).character_data(),
-                    CheckQuestId(args, 1))));
+                    CheckQuestId(args, 1)))));
 }
 
 LONEMS_SCRIPT_METHOD(User, quest, "(self, questId: number) -> Quest") {
@@ -495,7 +495,7 @@ LONEMS_SCRIPT_PROPERTY(User, guildId, "number") {
 
 LONEMS_SCRIPT_PROPERTY(User, guildGrade, "number") {
   return args.Return(static_cast<int64_t>(
-      ResolveUser(self, args.state()).guild_membership().grade));
+      std::to_underlying(ResolveUser(self, args.state()).guild_membership().grade)));
 }
 
 LONEMS_SCRIPT_METHOD(User, openGuildCreate, "(self) -> ()") {
@@ -580,8 +580,8 @@ LONEMS_SCRIPT_PROPERTY(User, allianceId, "number") {
 }
 
 LONEMS_SCRIPT_PROPERTY(User, allianceGrade, "number") {
-  return args.Return(static_cast<int64_t>(
-      ResolveUser(self, args.state()).guild_membership().alliance_grade));
+  return args.Return(static_cast<int64_t>(std::to_underlying(
+      ResolveUser(self, args.state()).guild_membership().alliance_grade)));
 }
 
 LONEMS_SCRIPT_PROPERTY(User, allianceName, "string") {

@@ -5,10 +5,13 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
-#include <string>
+#include <string_view>
+#include <utility>
 #include <variant>
 
 #include "net/packet.h"
+#include "util/cow_ptr.h"
+#include "util/fixed_string.h"
 
 namespace lonems::game::item {
 
@@ -32,9 +35,9 @@ inline constexpr size_t kMainPotentialOptionCount = 3;
 inline constexpr size_t kCashItemOptionCount = 3;
 
 struct ItemSlotBase {
-  int32_t item_id = 0;
   int64_t cash_item_sn = 0;
   int64_t date_expire = 0;
+  int32_t item_id = 0;
   int32_t bag_index = 0;
 
   [[nodiscard]] bool IsCashItem() const { return cash_item_sn != 0; }
@@ -43,9 +46,15 @@ struct ItemSlotBase {
   void RawDecode(net::InPacket& packet);
 };
 
+static_assert(sizeof(ItemSlotBase) == 24);
+
 struct ItemSlotEquipBase {
-  uint8_t ruc = 0;
-  uint8_t cuc = 0;
+  int64_t exp = 0;
+  int64_t ex_grade_option = 0;
+  int32_t durability = -1;
+  int32_t iuc = 0;
+  int32_t durability_max = -1;
+  int32_t item_state = 0;
   int16_t str = 0;
   int16_t dex = 0;
   int16_t int_ = 0;
@@ -62,15 +71,13 @@ struct ItemSlotEquipBase {
   int16_t speed = 0;
   int16_t jump = 0;
   int16_t attribute = 0;
+  int16_t pvp_damage = 0;
+  int16_t special_attribute = 0;
+  uint8_t ruc = 0;
+  uint8_t cuc = 0;
   uint8_t level_up_type = 0;
   uint8_t level = 0;
-  int64_t exp = 0;
-  int32_t durability = -1;
-  int32_t iuc = 0;
-  int16_t pvp_damage = 0;
   uint8_t reduce_req = 0;
-  int16_t special_attribute = 0;
-  int32_t durability_max = -1;
   uint8_t inc_req = 0;
   uint8_t growth_enchant = 0;
   uint8_t ps_enchant = 0;
@@ -79,12 +86,12 @@ struct ItemSlotEquipBase {
   uint8_t dam_r = 0;
   uint8_t stat_r = 0;
   uint8_t cuttable = 0;
-  int64_t ex_grade_option = 0;
-  int32_t item_state = 0;
 
   void Encode(net::OutPacket& packet) const;
   void Decode(net::InPacket& packet);
 };
+
+static_assert(sizeof(ItemSlotEquipBase) == 88);
 
 struct ItemSlotEquipOpt {
   uint8_t grade = 0;
@@ -134,6 +141,10 @@ struct CashItemOption {
   [[nodiscard]] bool IsActive(const int64_t now) const {
     return expire_date > now;
   }
+  [[nodiscard]] bool IsDefault() const noexcept {
+    return cash_item_sn == 0 && expire_date == 0 && grade == 0 &&
+           options[0] == 0 && options[1] == 0 && options[2] == 0;
+  }
 
   void Encode(net::OutPacket& packet) const;
   void Decode(net::InPacket& packet);
@@ -156,12 +167,24 @@ inline constexpr int32_t kPsEnchantByteWrap = 100;
 struct ItemSlotEquip {
   ItemSlotBase base;
   int64_t sn = 0;
-  std::string title;
   int64_t equipped_at = 0;
-  int32_t prev_bonus_exp_rate = -1;
+  util::FixedString<kItemTitleLength> title;
+  util::CowPtr<CashItemOption> cash_option_;
   ItemSlotEquipBase item;
+  int32_t prev_bonus_exp_rate = -1;
   ItemSlotEquipOpt option;
-  CashItemOption cash_item_option;
+
+  [[nodiscard]] const CashItemOption& cash_item_option() const noexcept {
+    static const CashItemOption kDefault{};
+    return cash_option_ ? *cash_option_ : kDefault;
+  }
+  void set_cash_item_option(const CashItemOption& opt) {
+    if (opt.IsDefault()) {
+      cash_option_.reset();
+    } else {
+      cash_option_ = opt;
+    }
+  }
 
   [[nodiscard]] int32_t LookItemId() const;
 
@@ -203,12 +226,39 @@ struct ItemSlotEquip {
   void RawDecode(net::InPacket& packet);
 };
 
+// Bundle crafter signatures are almost always empty; CoW-box when non-empty so
+// ItemSlotBundle stays 48 B with zero heap allocations on ordinary stacks.
+class BundleTitle {
+ public:
+  [[nodiscard]] bool empty() const noexcept {
+    return !text_ || text_->empty();
+  }
+  [[nodiscard]] std::string_view view() const noexcept {
+    return text_ ? text_->view() : std::string_view{};
+  }
+  void assign(std::string_view value) {
+    if (value.empty()) {
+      text_.reset();
+      return;
+    }
+    text_.GetOrCreate().assign(value);
+  }
+
+  friend bool operator==(const BundleTitle& a,
+                         const BundleTitle& b) noexcept {
+    return a.view() == b.view();
+  }
+
+ private:
+  util::CowPtr<util::FixedString<kItemTitleLength>> text_;
+};
+
 struct ItemSlotBundle {
   ItemSlotBase base;
-  uint16_t number = 1;
-  std::string title;
-  int16_t attribute = 0;
   int64_t sn = 0;
+  BundleTitle title;
+  uint16_t number = 1;
+  int16_t attribute = 0;
 
   [[nodiscard]] bool HasSerialNumber() const;
 
@@ -216,30 +266,138 @@ struct ItemSlotBundle {
   void RawDecode(net::InPacket& packet);
 };
 
+static_assert(sizeof(ItemSlotBundle) == 48);
+
 struct ItemSlotPet {
   ItemSlotBase base;
-  std::string pet_name;
-  uint8_t level = 1;
-  int16_t tameness = 0;
-  uint8_t repleteness = 0;
   int64_t date_dead = 0;
-  int16_t pet_attribute = 0;
-  uint16_t pet_skill = 0;
+  util::FixedString<kItemTitleLength> pet_name;
   int32_t remain_life = 0;
-  int16_t attribute = 0;
-  uint8_t active_state = 0;
   int32_t auto_buff_skill = 0;
   int32_t pet_hue = 0;
+  int16_t tameness = 0;
+  int16_t pet_attribute = 0;
+  uint16_t pet_skill = 0;
+  int16_t attribute = 0;
   int16_t giant_rate = 0;
+  uint8_t level = 1;
+  uint8_t repleteness = 0;
+  uint8_t active_state = 0;
 
   void RawEncode(net::OutPacket& packet) const;
   void RawDecode(net::InPacket& packet);
 };
 
-using ItemSlot = std::variant<ItemSlotEquip, ItemSlotBundle, ItemSlotPet>;
+static_assert(sizeof(ItemSlotPet) == 88);
 
-[[nodiscard]] const ItemSlotBase& Base(const ItemSlot& item);
-[[nodiscard]] ItemSlotType Type(const ItemSlot& item);
+// Value-semantic CoW handle keeping ItemSlotEquip and ItemSlotPet off the
+// inline ItemSlot variant while supporting zero-allocation copies.
+template <typename T>
+class BoxedItemSlot {
+ public:
+  constexpr BoxedItemSlot() noexcept = default;
+  // NOLINTNEXTLINE(google-explicit-constructor)
+  BoxedItemSlot(const T& value) : ptr_(value) {}
+  // NOLINTNEXTLINE(google-explicit-constructor)
+  BoxedItemSlot(T&& value) : ptr_(std::move(value)) {}
+
+  [[nodiscard]] const T& get() const noexcept {
+    static const T kDefault{};
+    return ptr_ ? *ptr_ : kDefault;
+  }
+  [[nodiscard]] const T& operator*() const noexcept { return get(); }
+  [[nodiscard]] const T* operator->() const noexcept { return &get(); }
+
+  [[nodiscard]] T& mutable_get() { return ptr_.GetOrCreate(); }
+
+ private:
+  util::CowPtr<T> ptr_;
+};
+
+using BoxedEquip = BoxedItemSlot<ItemSlotEquip>;
+using BoxedPet = BoxedItemSlot<ItemSlotPet>;
+
+using ItemSlot = std::variant<BoxedEquip, ItemSlotBundle, BoxedPet>;
+
+static_assert(sizeof(ItemSlot) == 56);
+
+[[nodiscard]] inline const ItemSlotEquip* GetEquip(
+    const ItemSlot& item) noexcept {
+  const auto* box = std::get_if<BoxedEquip>(&item);
+  return box != nullptr ? &box->get() : nullptr;
+}
+[[nodiscard]] inline const ItemSlotEquip* GetEquip(
+    const ItemSlot* item) noexcept {
+  return item != nullptr ? GetEquip(*item) : nullptr;
+}
+[[nodiscard]] inline ItemSlotEquip* GetMutableEquip(ItemSlot& item) {
+  auto* box = std::get_if<BoxedEquip>(&item);
+  return box != nullptr ? &box->mutable_get() : nullptr;
+}
+[[nodiscard]] inline ItemSlotEquip* GetMutableEquip(ItemSlot* item) {
+  return item != nullptr ? GetMutableEquip(*item) : nullptr;
+}
+
+[[nodiscard]] inline const ItemSlotBundle* GetBundle(
+    const ItemSlot& item) noexcept {
+  return std::get_if<ItemSlotBundle>(&item);
+}
+[[nodiscard]] inline const ItemSlotBundle* GetBundle(
+    const ItemSlot* item) noexcept {
+  return item != nullptr ? std::get_if<ItemSlotBundle>(item) : nullptr;
+}
+[[nodiscard]] inline ItemSlotBundle* GetMutableBundle(ItemSlot& item) noexcept {
+  return std::get_if<ItemSlotBundle>(&item);
+}
+[[nodiscard]] inline ItemSlotBundle* GetMutableBundle(ItemSlot* item) noexcept {
+  return item != nullptr ? std::get_if<ItemSlotBundle>(item) : nullptr;
+}
+
+[[nodiscard]] inline const ItemSlotPet* GetPet(const ItemSlot& item) noexcept {
+  const auto* box = std::get_if<BoxedPet>(&item);
+  return box != nullptr ? &box->get() : nullptr;
+}
+[[nodiscard]] inline const ItemSlotPet* GetPet(const ItemSlot* item) noexcept {
+  return item != nullptr ? GetPet(*item) : nullptr;
+}
+[[nodiscard]] inline ItemSlotPet* GetMutablePet(ItemSlot& item) {
+  auto* box = std::get_if<BoxedPet>(&item);
+  return box != nullptr ? &box->mutable_get() : nullptr;
+}
+[[nodiscard]] inline ItemSlotPet* GetMutablePet(ItemSlot* item) {
+  return item != nullptr ? GetMutablePet(*item) : nullptr;
+}
+
+[[nodiscard]] inline const ItemSlotBase& Base(const ItemSlot& item) noexcept {
+  if (const auto* box = std::get_if<BoxedEquip>(&item)) {
+    return box->get().base;
+  }
+  if (const auto* bundle = std::get_if<ItemSlotBundle>(&item)) {
+    return bundle->base;
+  }
+  return std::get<BoxedPet>(item)->base;
+}
+[[nodiscard]] inline const ItemSlotBase& GetSlotBase(
+    const ItemSlot& item) noexcept {
+  return Base(item);
+}
+[[nodiscard]] inline ItemSlotBase& MutableBase(ItemSlot& item) {
+  if (auto* box = std::get_if<BoxedEquip>(&item)) {
+    return box->mutable_get().base;
+  }
+  if (auto* bundle = std::get_if<ItemSlotBundle>(&item)) {
+    return bundle->base;
+  }
+  return std::get<BoxedPet>(item).mutable_get().base;
+}
+
+[[nodiscard]] inline ItemSlotType Type(const ItemSlot& item) noexcept {
+  if (std::holds_alternative<BoxedEquip>(item)) {
+    return ItemSlotType::kEquip;
+  }
+  return std::holds_alternative<ItemSlotBundle>(item) ? ItemSlotType::kBundle
+                                                      : ItemSlotType::kPet;
+}
 
 // GW_ItemSlotBase::Decode 0x6C1670: type byte, then the type's RawDecode
 void Encode(net::OutPacket& packet, const ItemSlot& item);

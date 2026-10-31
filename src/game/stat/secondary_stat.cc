@@ -182,10 +182,25 @@ bool IsTamingMobPart(const int16_t part) {
          part == static_cast<int16_t>(item::BodyPart::kMobEquip);
 }
 
+bool HasNoPotentialFieldtype(const wz::ItemInfo& items,
+                             const wz::ItemTemplate* item,
+                             const int32_t field_type) {
+  if (item == nullptr) {
+    return false;
+  }
+  if (const wz::EquipItem* equip = items.GetEquipItem(*item)) {
+    return equip->has_no_potential_fieldtype &&
+           equip->no_potential_fieldtype == field_type;
+  }
+  return item->info_ints().Has(wz::ItemInfoInt::kNoPotentialFieldtype) &&
+         item->no_potential_fieldtype() == field_type;
+}
+
 }  // namespace
 
 void SecondaryStat::EncodeForRemote(net::OutPacket& packet) const {
-  EncodeForRemote(packet, TemporaryStats{});
+  static const TemporaryStats kEmpty{};
+  EncodeForRemote(packet, kEmpty);
 }
 
 void SecondaryStat::EncodeForRemote(net::OutPacket& packet,
@@ -336,29 +351,83 @@ void SecondaryStat::ApplySocketOption(const wz::ItemOptionLevelData* data,
   if (data == nullptr) {
     return;
   }
-  acc_ += data->inc_acc();
-  eva_ += data->inc_eva();
-  pad_ += data->inc_pad();
-  mad_ += data->inc_mad();
-  pdd_ += data->inc_pdd();
-  mdd_ += data->inc_mdd();
-  speed_ += data->inc_speed();
-  jump_ += data->inc_jump();
-  inc_critical_dam_min_ += data->inc_criticaldamage_min();
-  inc_critical_dam_max_ += data->inc_criticaldamage_max();
-  inc_ter_r_ += data->inc_ter_r();
-  inc_asr_r_ += data->inc_asr_r();
-  reduce_cool_time_ += data->reduce_cooltime();
-  mp_con_reduce_ += data->mpcon_reduce();
-  meso_up_by_item_ += data->inc_meso_prop();
-  item_up_by_item_ += data->inc_reward_prop();
-  dam_reflect_ += data->dam_reflect();
-  rate.acc_r += data->inc_acc_r();
-  rate.eva_r += data->inc_eva_r();
-  rate.pad_r += data->inc_pad_r();
-  rate.mad_r += data->inc_mad_r();
-  rate.pdd_r += data->inc_pdd_r();
-  rate.mdd_r += data->inc_mdd_r();
+  using wz::ItemOptionLevelInt;
+  for (const wz::ItemOptionValue& entry : data->values().all()) {
+    const int32_t value = entry.value;
+    switch (entry.field) {
+      case ItemOptionLevelInt::kIncAcc:
+        acc_ += value;
+        break;
+      case ItemOptionLevelInt::kIncEva:
+        eva_ += value;
+        break;
+      case ItemOptionLevelInt::kIncPad:
+        pad_ += value;
+        break;
+      case ItemOptionLevelInt::kIncMad:
+        mad_ += value;
+        break;
+      case ItemOptionLevelInt::kIncPdd:
+        pdd_ += value;
+        break;
+      case ItemOptionLevelInt::kIncMdd:
+        mdd_ += value;
+        break;
+      case ItemOptionLevelInt::kIncSpeed:
+        speed_ += value;
+        break;
+      case ItemOptionLevelInt::kIncJump:
+        jump_ += value;
+        break;
+      case ItemOptionLevelInt::kIncCriticaldamageMin:
+        inc_critical_dam_min_ += value;
+        break;
+      case ItemOptionLevelInt::kIncCriticaldamageMax:
+        inc_critical_dam_max_ += value;
+        break;
+      case ItemOptionLevelInt::kIncTerR:
+        inc_ter_r_ += value;
+        break;
+      case ItemOptionLevelInt::kIncAsrR:
+        inc_asr_r_ += value;
+        break;
+      case ItemOptionLevelInt::kReduceCooltime:
+        reduce_cool_time_ += value;
+        break;
+      case ItemOptionLevelInt::kMpconReduce:
+        mp_con_reduce_ += value;
+        break;
+      case ItemOptionLevelInt::kIncMesoProp:
+        meso_up_by_item_ += value;
+        break;
+      case ItemOptionLevelInt::kIncRewardProp:
+        item_up_by_item_ += value;
+        break;
+      case ItemOptionLevelInt::kDamReflect:
+        dam_reflect_ += value;
+        break;
+      case ItemOptionLevelInt::kIncAccR:
+        rate.acc_r += value;
+        break;
+      case ItemOptionLevelInt::kIncEvaR:
+        rate.eva_r += value;
+        break;
+      case ItemOptionLevelInt::kIncPadR:
+        rate.pad_r += value;
+        break;
+      case ItemOptionLevelInt::kIncMadR:
+        rate.mad_r += value;
+        break;
+      case ItemOptionLevelInt::kIncPddR:
+        rate.pdd_r += value;
+        break;
+      case ItemOptionLevelInt::kIncMddR:
+        rate.mdd_r += value;
+        break;
+      default:
+        break;
+    }
+  }
 }
 
 void SecondaryStat::ApplyCashItemOption(const item::CashItemOption& cash,
@@ -452,10 +521,13 @@ void SecondaryStat::SetFrom(const character::CharacterData& character,
   }
 
   // 0xD1F470 reads job and level (Empress Might included) from BasicStat
+  const wz::ItemInfo& items = wz::ItemInfo::Get();
+  const wz::ItemOptionInfo& option_info = wz::ItemOptionInfo::Get();
   const int32_t job = basic.job;
   const int32_t level = basic.level;
   const int16_t weapon = static_cast<int16_t>(item::BodyPart::kWeapon);
-  if (equipped.Find(weapon, false) == nullptr && IsPirateJob(job)) {
+  const EquippedItem* const worn_weapon = equipped.Find(weapon, false);
+  if (worn_weapon == nullptr && IsPirateJob(job)) {
     pad_ += level > kPirateBarehandMaxLevel
                 ? kPirateBarehandPad
                 : static_cast<int32_t>(level * kPirateBarehandPadPerLevel +
@@ -465,13 +537,13 @@ void SecondaryStat::SetFrom(const character::CharacterData& character,
   const bool item_options = options.dispel_item_option <= 0 &&
                             options.dispel_item_option_by_field <= 0 &&
                             options.field_type != kFieldTypePvp;
+  const bool riding_taming_mob =
+      options.ride_vehicle_id / kVehicleTypeDivisor == kTamingMobVehicleType;
   for (const EquippedItem& worn : equipped.view()) {
-    if (!worn.cash && IsTamingMobPart(worn.part) &&
-        options.ride_vehicle_id / kVehicleTypeDivisor !=
-            kTamingMobVehicleType) {
+    if (!worn.cash && IsTamingMobPart(worn.part) && !riding_taming_mob) {
       continue;
     }
-    if (IsNoPotentialFieldtype(worn.item, options.field_type) ||
+    if (HasNoPotentialFieldtype(items, worn.item, options.field_type) ||
         worn.zero_beta_hidden) {
       continue;
     }
@@ -488,7 +560,7 @@ void SecondaryStat::SetFrom(const character::CharacterData& character,
       continue;
     }
     if (worn.equip->base.IsCashItem()) {
-      ApplyCashItemOption(worn.equip->cash_item_option, options.now);
+      ApplyCashItemOption(worn.equip->cash_item_option(), options.now);
     }
     const EquippedItemOptions& lines = worn.options;
     ApplyItemOption(lines.soul, option_rate);
@@ -506,12 +578,6 @@ void SecondaryStat::SetFrom(const character::CharacterData& character,
     }
   }
   // The NonBP loop reads the real arrays with BasicStat's filters
-  std::array<const item::ItemSlotEquip*, kMaxStatBodyPart + 1> real_cash{};
-  for (const EquippedItem& worn : equipped.view()) {
-    if (worn.cash) {
-      real_cash[static_cast<size_t>(worn.part)] = worn.equip;
-    }
-  }
   const auto apply_non_bp = [&](const item::ItemSlotEquip& equip,
                                 const uint8_t array) {
     if (array != kStatNonBpArray) {
@@ -524,25 +590,24 @@ void SecondaryStat::SetFrom(const character::CharacterData& character,
       speed_ += equip.item.speed;
       jump_ += equip.item.jump;
       if (item_options && equip.base.IsCashItem()) {
-        ApplyCashItemOption(equip.cash_item_option, options.now);
+        ApplyCashItemOption(equip.cash_item_option(), options.now);
       }
       return;
     }
-    const wz::ItemTemplate* item =
-        wz::ItemInfo::Get().GetItem(equip.base.item_id);
+    const wz::ItemTemplate* item = items.GetItem(equip.base.item_id);
     if (!item_options || item == nullptr) {
       return;
     }
     for (size_t socket = 0; socket < item::kEquipSocketCount; ++socket) {
       if ((equip.option.socket_state & (kNonBpFilledSocketFlag << socket)) !=
           0) {
-        ApplySocketOption(wz::ItemOptionInfo::Get().GetSocketOption(
-                              equip.option.sockets[socket]),
-                          option_rate);
+        ApplySocketOption(
+            option_info.GetSocketOption(equip.option.sockets[socket]),
+            option_rate);
       }
     }
     if (equip.base.IsCashItem()) {
-      ApplyCashItemOption(equip.cash_item_option, options.now);
+      ApplyCashItemOption(equip.cash_item_option(), options.now);
     }
     if (!equip.IsReleased()) {
       return;
@@ -552,7 +617,7 @@ void SecondaryStat::SetFrom(const character::CharacterData& character,
       const item::PotentialOptionLevels levels =
           item::GetItemPotentialOptionLevel(equip, item);
       for (size_t line = lines.first; line < lines.last; ++line) {
-        ApplyItemOption(wz::ItemOptionInfo::Get().GetItemOptionLevelData(
+        ApplyItemOption(option_info.GetItemOptionLevelData(
                             equip.GetPotentialOption(line), levels[line]),
                         option_rate);
       }
@@ -576,6 +641,12 @@ void SecondaryStat::SetFrom(const character::CharacterData& character,
     apply_non_bp(*worn.worn.equip, worn.array);
   }
   if (job::IsZeroJob(job) && character.zero_info().is_beta) {
+    std::array<const item::ItemSlotEquip*, kMaxStatBodyPart + 1> real_cash{};
+    for (const EquippedItem& worn : equipped.view()) {
+      if (worn.cash) {
+        real_cash[static_cast<size_t>(worn.part)] = worn.equip;
+      }
+    }
     for (size_t i = 0; i < zero_parts.size(); ++i) {
       const item::ItemSlotEquip* equip = zero_parts[i];
       if (equip == nullptr &&
@@ -629,7 +700,6 @@ void SecondaryStat::SetFrom(const character::CharacterData& character,
     eva_ += data.z();
   }
   // 0xD210B4: the mastery skills' x values, only when a mastery applies
-  const EquippedItem* worn_weapon = equipped.Find(weapon, false);
   const int32_t weapon_type = static_cast<int32_t>(character::GetWeaponType(
       worn_weapon != nullptr ? worn_weapon->equip->base.item_id : 0));
   const int32_t character_job = character.character_stat().job;
@@ -1676,7 +1746,7 @@ const item::ItemSlotEquip* GetEquip(const character::CharacterData& character,
                                     const item::BodyPart part,
                                     const bool cash) {
   const item::ItemSlot* slot = GetEquippedItem(character, part, cash);
-  return slot != nullptr ? std::get_if<item::ItemSlotEquip>(slot) : nullptr;
+  return item::GetEquip(slot);
 }
 
 // CVecCtrlUser::CalcPhysicsElements 0x1610FB0 on foot (case 0, no PvP)

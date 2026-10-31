@@ -46,8 +46,7 @@ constexpr uint16_t kNoExplodeDelay = 0;
 constexpr uint32_t kFirstPetIndex = 0;
 
 uint8_t ItemAuraGrade(const game::field::Drop& drop) {
-  const auto* equip =
-      drop.item ? std::get_if<game::item::ItemSlotEquip>(&*drop.item) : nullptr;
+  const auto* equip = drop.item ? game::item::GetEquip(*drop.item) : nullptr;
   if (equip == nullptr) {
     return kNoItemAura;
   }

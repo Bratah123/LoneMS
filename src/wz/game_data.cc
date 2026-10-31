@@ -1,6 +1,7 @@
 #include "wz/game_data.h"
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cstddef>
 #include <cstdlib>
@@ -8,7 +9,7 @@
 #include <filesystem>
 #include <format>
 #include <memory>
-#include <set>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -37,6 +38,19 @@ namespace {
 
 const GameData* g_game_data = nullptr;
 
+template <typename T>
+T TakeLoaded(std::optional<T>& slot) {
+  if (!slot.has_value()) {
+    throw std::logic_error("WZ table was not loaded");
+  }
+  return *std::move(slot);
+}
+
+bool IsUnusedRuntimePackage(const std::string_view name) noexcept {
+  return name == "Base.wz" || name == "Morph.wz" || name == "Sound.wz" ||
+         name == "UI.wz";
+}
+
 std::filesystem::path EnvironmentPathOr(const char* name,
                                         const std::string_view fallback) {
   const char* value = std::getenv(name);
@@ -45,22 +59,26 @@ std::filesystem::path EnvironmentPathOr(const char* name,
 }
 
 std::vector<std::string> PackageNames(const WzConfig& config) {
-  std::set<std::string> names;
+  std::vector<std::string> names;
+  names.reserve(20);
   std::error_code error;
   for (const auto& entry :
        std::filesystem::directory_iterator(config.source_dir, error)) {
     if (entry.is_directory() && entry.path().extension() == ".wz") {
-      names.insert(entry.path().filename().string());
+      names.push_back(entry.path().filename().string());
     }
   }
   for (const auto& entry :
        std::filesystem::directory_iterator(config.cache_dir, error)) {
     const std::string file = entry.path().filename().string();
     if (entry.is_regular_file() && file.ends_with(".wz.bin")) {
-      names.insert(file.substr(0, file.size() - 4));
+      names.push_back(file.substr(0, file.size() - 4));
     }
   }
-  return {names.begin(), names.end()};
+  std::ranges::sort(names);
+  const auto [first, last] = std::ranges::unique(names);
+  names.erase(first, last);
+  return names;
 }
 
 WzPackage OpenPackage(const WzConfig& config, const std::string_view name) {
@@ -131,9 +149,9 @@ const WzPackage& RequirePackage(
   return **found;
 }
 
-SkillInfo LoadSkillInfo(const WzPackage& package) {
+void LoadSkillInfo(std::optional<SkillInfo>& out, const WzPackage& package) {
   const auto start = std::chrono::steady_clock::now();
-  SkillInfo info = SkillInfo::Load(package);
+  const SkillInfo& info = out.emplace(SkillInfo::Load(package));
   const SkillInfoStats& stats = info.stats();
   util::LogInfo(
       "[Wz] SkillInfo: {} skills, {} levels, {} values, {} mob skills in "
@@ -143,12 +161,12 @@ SkillInfo LoadSkillInfo(const WzPackage& package) {
   for (const std::string& sample : stats.formula_error_samples) {
     util::LogWarn("[Wz] SkillInfo: unparsed formula {}", sample);
   }
-  return info;
 }
 
-FieldInfo LoadFieldInfo(const WzPackage& package) {
+void LoadFieldInfo(std::optional<FieldInfo>& out, const WzPackage& package) {
   const auto start = std::chrono::steady_clock::now();
-  FieldInfo info = FieldInfo::Load(package);
+  const FieldInfo& info = out.emplace(FieldInfo::Load(package));
+  package.ReleaseColdPages();
   const FieldInfoStats& stats = info.stats();
   util::LogInfo(
       "[Wz] FieldInfo: {} fields ({} linked), {} footholds, {} ladders/ropes, "
@@ -156,113 +174,213 @@ FieldInfo LoadFieldInfo(const WzPackage& package) {
       stats.fields, stats.linked_fields, stats.footholds, stats.ladder_ropes,
       stats.portals, stats.lives, stats.reactors, stats.areas, stats.seats,
       util::MillisSince(start));
-  return info;
 }
 
-MobInfo LoadMobInfo(const WzPackage& package) {
+void LoadMobInfo(std::optional<MobInfo>& out, const WzPackage& package) {
   const auto start = std::chrono::steady_clock::now();
-  MobInfo info = MobInfo::Load(package);
+  const MobInfo& info = out.emplace(MobInfo::Load(package));
+  package.ReleaseColdPages();
   const MobInfoStats& stats = info.stats();
   util::LogInfo(
       "[Wz] MobInfo: {} mobs, {} skills, {} attacks, {} revives in {:.0f} ms.",
       stats.mobs, stats.skills, stats.attacks, stats.revives,
       util::MillisSince(start));
-  return info;
 }
 
-MobZoneInfo LoadMobZoneInfo(const WzPackage& package) {
+void LoadMobZoneInfo(std::optional<MobZoneInfo>& out,
+                     const WzPackage& package) {
   const auto start = std::chrono::steady_clock::now();
-  MobZoneInfo info = MobZoneInfo::Load(package);
+  const MobZoneInfo& info = out.emplace(MobZoneInfo::Load(package));
   util::LogInfo("[Wz] MobZoneInfo: {} zone mobs in {:.0f} ms.",
                 info.entries().size(), util::MillisSince(start));
-  return info;
 }
 
-NpcInfo LoadNpcInfo(const WzPackage& package) {
+void LoadNpcInfo(std::optional<NpcInfo>& out, const WzPackage& package) {
   const auto start = std::chrono::steady_clock::now();
-  NpcInfo info = NpcInfo::Load(package);
+  const NpcInfo& info = out.emplace(NpcInfo::Load(package));
+  package.ReleaseColdPages();
   util::LogInfo("[Wz] NpcInfo: {} npcs in {:.0f} ms.", info.npcs().size(),
                 util::MillisSince(start));
-  return info;
 }
 
-ReactorInfo LoadReactorInfo(const WzPackage& package) {
+void LoadReactorInfo(std::optional<ReactorInfo>& out,
+                     const WzPackage& package) {
   const auto start = std::chrono::steady_clock::now();
-  ReactorInfo info = ReactorInfo::Load(package);
+  const ReactorInfo& info = out.emplace(ReactorInfo::Load(package));
+  package.ReleaseColdPages();
   util::LogInfo("[Wz] ReactorInfo: {} reactors in {:.0f} ms.",
                 info.reactors().size(), util::MillisSince(start));
-  return info;
 }
 
-FamiliarInfo LoadFamiliarInfo(const WzPackage& character_wz,
-                              const WzPackage& etc_wz,
-                              const WzPackage& skill_wz, const MobInfo& mobs,
-                              const ItemInfo& items) {
+void LoadFamiliarInfo(std::optional<FamiliarInfo>& out,
+                      const WzPackage& character_wz, const WzPackage& etc_wz,
+                      const WzPackage& skill_wz, const MobInfo& mobs,
+                      const ItemInfo& items) {
   const auto start = std::chrono::steady_clock::now();
-  FamiliarInfo info =
-      FamiliarInfo::Load(character_wz, etc_wz, skill_wz, mobs, items);
+  const FamiliarInfo& info = out.emplace(
+      FamiliarInfo::Load(character_wz, etc_wz, skill_wz, mobs, items));
   util::LogInfo("[Wz] FamiliarInfo: {} familiars, {} skills in {:.0f} ms.",
                 info.familiars().size(), info.skills().size(),
                 util::MillisSince(start));
-  return info;
 }
 
-MonsterBookInfo LoadMonsterBookInfo(const WzPackage& etc_wz,
-                                    const ItemInfo& items) {
+void LoadMonsterBookInfo(std::optional<MonsterBookInfo>& out,
+                         const WzPackage& etc_wz, const ItemInfo& items) {
   const auto start = std::chrono::steady_clock::now();
-  MonsterBookInfo info = MonsterBookInfo::Load(etc_wz, items);
+  const MonsterBookInfo& info =
+      out.emplace(MonsterBookInfo::Load(etc_wz, items));
   util::LogInfo(
       "[Wz] MonsterBookInfo: {} cards, {} sets, {} tiers, {} medals in {:.0f} "
       "ms.",
       info.cards().size(), info.sets().size(), info.general_stats().size(),
       info.medals().size(), util::MillisSince(start));
-  return info;
 }
 
-QuestInfo LoadQuestInfo(const WzPackage& package) {
+void LoadQuestInfo(std::optional<QuestInfo>& out, const WzPackage& package) {
   const auto start = std::chrono::steady_clock::now();
-  QuestInfo info = QuestInfo::Load(package);
-  util::LogInfo("[Wz] QuestInfo: {} quests in {:.0f} ms.", info.quests().size(),
-                util::MillisSince(start));
-  return info;
+  const QuestInfo& info = out.emplace(QuestInfo::Load(package));
+  package.ReleaseColdPages();
+  util::LogInfo("[Wz] QuestInfo: {} quests in {:.0f} ms.",
+                info.quests().size(), util::MillisSince(start));
 }
 
-ItemInfo LoadItemInfo(const WzPackage& item_wz, const WzPackage& character_wz,
-                      const WzPackage& etc_wz) {
+void LoadItemInfo(std::optional<ItemInfo>& out, const WzPackage& item_wz,
+                  const WzPackage& character_wz, const WzPackage& etc_wz) {
   const auto start = std::chrono::steady_clock::now();
-  ItemInfo info = ItemInfo::Load(item_wz, character_wz, etc_wz);
+  const ItemInfo& info =
+      out.emplace(ItemInfo::Load(item_wz, character_wz, etc_wz));
   util::LogInfo(
       "[Wz] ItemInfo: {} items and equips, {} set items in {:.0f} ms.",
       info.items().size(), info.set_items().size(), util::MillisSince(start));
-  return info;
 }
 
-ItemOptionInfo LoadItemOptionInfo(const WzPackage& item_wz,
-                                  const ItemInfo& items) {
+void LoadItemOptionInfo(std::optional<ItemOptionInfo>& out,
+                        const WzPackage& item_wz, const ItemInfo& items) {
   const auto start = std::chrono::steady_clock::now();
-  ItemOptionInfo info = ItemOptionInfo::Load(item_wz, items);
+  const ItemOptionInfo& info =
+      out.emplace(ItemOptionInfo::Load(item_wz, items));
   util::LogInfo(
       "[Wz] ItemOptionInfo: {} options, {} levels, {} equips with fixed "
       "options, {} nebulites in {:.0f} ms.",
       info.options().size(), info.stats().levels,
       info.equip_fixed_options().size(), info.stats().socket_options,
       util::MillisSince(start));
-  return info;
 }
 
-StringInfo LoadStringInfo(const WzPackage& package) {
+void LoadStringInfo(std::optional<StringInfo>& out, const WzPackage& package) {
   const auto start = std::chrono::steady_clock::now();
-  StringInfo info = StringInfo::Load(package);
+  const StringInfo& info = out.emplace(StringInfo::Load(package));
+  package.ReleaseColdPages();
   util::LogInfo(
       "[Wz] StringInfo: {} item, {} mob, {} npc, {} map, {} skill names in "
       "{:.0f} ms.",
       info.items().entries().size(), info.mobs().entries().size(),
       info.npcs().entries().size(), info.maps().entries().size(),
       info.skills().entries().size(), util::MillisSince(start));
-  return info;
 }
 
 }  // namespace
+
+struct GameData::LoadedData {
+  std::vector<std::unique_ptr<WzPackage>> packages;
+  std::optional<SkillInfo> skill_info;
+  std::optional<FieldInfo> field_info;
+  std::optional<MobInfo> mob_info;
+  std::optional<MobZoneInfo> mob_zone_info;
+  std::optional<ItemInfo> item_info;
+  std::optional<ItemOptionInfo> item_option_info;
+  std::optional<StringInfo> string_info;
+  std::optional<NpcInfo> npc_info;
+  std::optional<ReactorInfo> reactor_info;
+  std::optional<QuestInfo> quest_info;
+  std::optional<FamiliarInfo> familiar_info;
+  std::optional<MonsterBookInfo> monster_book_info;
+
+  static LoadedData Load(const WzConfig& config) {
+    LoadedData data;
+    data.packages = OpenAllPackages(config);
+    const WzPackage& skill_wz = RequirePackage(data.packages, "Skill.wz");
+    const WzPackage& map_wz = RequirePackage(data.packages, "Map.wz");
+    const WzPackage& mob_wz = RequirePackage(data.packages, "Mob.wz");
+    const WzPackage& etc_wz = RequirePackage(data.packages, "Etc.wz");
+    const WzPackage& item_wz = RequirePackage(data.packages, "Item.wz");
+    const WzPackage& character_wz =
+        RequirePackage(data.packages, "Character.wz");
+    const WzPackage& string_wz = RequirePackage(data.packages, "String.wz");
+    const WzPackage& npc_wz = RequirePackage(data.packages, "Npc.wz");
+    const WzPackage& reactor_wz = RequirePackage(data.packages, "Reactor.wz");
+    const WzPackage& quest_wz = RequirePackage(data.packages, "Quest.wz");
+
+    // Evict cold interior pages on unused runtime packages upfront.
+    for (const auto& package : data.packages) {
+      if (IsUnusedRuntimePackage(package->name())) {
+        package->ReleaseColdPages(true);
+      }
+    }
+
+    constexpr size_t kWorkerCount = 7;
+    std::vector<std::exception_ptr> errors(kWorkerCount);
+    std::atomic<int> familiar_deps{2};
+    {
+      std::vector<std::jthread> threads;
+      threads.reserve(kWorkerCount - 1);
+      const auto spawn = [&](const size_t slot, auto fn) {
+        threads.emplace_back([&, slot, fn = std::move(fn)] {
+          try {
+            fn();
+          } catch (...) {
+            errors[slot] = std::current_exception();
+          }
+        });
+      };
+
+      // Wave DAG: independent providers run concurrently; ItemOptionInfo and
+      // MonsterBookInfo chain immediately after ItemInfo, and FamiliarInfo runs
+      // on whichever of the ItemInfo / MobInfo workers finishes second
+      // (acquire-release synced)
+      spawn(1, [&] {
+        LoadItemInfo(data.item_info, item_wz, character_wz, etc_wz);
+        const bool run_familiar =
+            familiar_deps.fetch_sub(1, std::memory_order_acq_rel) == 1;
+        LoadItemOptionInfo(data.item_option_info, item_wz,
+                           data.item_info.value());
+        LoadMonsterBookInfo(data.monster_book_info, etc_wz,
+                            data.item_info.value());
+        if (run_familiar) {
+          LoadFamiliarInfo(data.familiar_info, character_wz, etc_wz, skill_wz,
+                           data.mob_info.value(), data.item_info.value());
+        }
+      });
+      spawn(2, [&] {
+        LoadMobInfo(data.mob_info, mob_wz);
+        if (familiar_deps.fetch_sub(1, std::memory_order_acq_rel) == 1) {
+          LoadFamiliarInfo(data.familiar_info, character_wz, etc_wz, skill_wz,
+                           data.mob_info.value(), data.item_info.value());
+        }
+        LoadMobZoneInfo(data.mob_zone_info, etc_wz);
+      });
+      spawn(3, [&] { LoadQuestInfo(data.quest_info, quest_wz); });
+      spawn(4, [&] { LoadSkillInfo(data.skill_info, skill_wz); });
+      spawn(5, [&] {
+        LoadNpcInfo(data.npc_info, npc_wz);
+        LoadReactorInfo(data.reactor_info, reactor_wz);
+      });
+      spawn(6, [&] { LoadStringInfo(data.string_info, string_wz); });
+
+      try {
+        LoadFieldInfo(data.field_info, map_wz);
+      } catch (...) {
+        errors[0] = std::current_exception();
+      }
+    }
+    for (const std::exception_ptr& error : errors) {
+      if (error) {
+        std::rethrow_exception(error);
+      }
+    }
+    return data;
+  }
+};
 
 WzConfig WzConfig::FromEnvironment() {
   return {.source_dir = EnvironmentPathOr("LONEMS_WZ_DIR", LONEMS_WZ_DIR),
@@ -270,28 +388,31 @@ WzConfig WzConfig::FromEnvironment() {
               EnvironmentPathOr("LONEMS_WZ_CACHE_DIR", LONEMS_WZ_CACHE_DIR)};
 }
 
-GameData::GameData(const WzConfig& config)
-    : packages_(OpenAllPackages(config)),
-      skill_info_(LoadSkillInfo(RequirePackage(packages_, "Skill.wz"))),
-      field_info_(LoadFieldInfo(RequirePackage(packages_, "Map.wz"))),
-      mob_info_(LoadMobInfo(RequirePackage(packages_, "Mob.wz"))),
-      mob_zone_info_(LoadMobZoneInfo(RequirePackage(packages_, "Etc.wz"))),
-      item_info_(LoadItemInfo(RequirePackage(packages_, "Item.wz"),
-                              RequirePackage(packages_, "Character.wz"),
-                              RequirePackage(packages_, "Etc.wz"))),
-      item_option_info_(
-          LoadItemOptionInfo(RequirePackage(packages_, "Item.wz"), item_info_)),
-      string_info_(LoadStringInfo(RequirePackage(packages_, "String.wz"))),
-      npc_info_(LoadNpcInfo(RequirePackage(packages_, "Npc.wz"))),
-      reactor_info_(LoadReactorInfo(RequirePackage(packages_, "Reactor.wz"))),
-      quest_info_(LoadQuestInfo(RequirePackage(packages_, "Quest.wz"))),
-      familiar_info_(LoadFamiliarInfo(RequirePackage(packages_, "Character.wz"),
-                                      RequirePackage(packages_, "Etc.wz"),
-                                      RequirePackage(packages_, "Skill.wz"),
-                                      mob_info_, item_info_)),
-      monster_book_info_(LoadMonsterBookInfo(
-          RequirePackage(packages_, "Etc.wz"), item_info_)) {
+GameData::GameData(LoadedData loaded)
+    : packages_(std::move(loaded.packages)),
+      skill_info_(TakeLoaded(loaded.skill_info)),
+      field_info_(TakeLoaded(loaded.field_info)),
+      mob_info_(TakeLoaded(loaded.mob_info)),
+      mob_zone_info_(TakeLoaded(loaded.mob_zone_info)),
+      item_info_(TakeLoaded(loaded.item_info)),
+      item_option_info_(TakeLoaded(loaded.item_option_info)),
+      string_info_(TakeLoaded(loaded.string_info)),
+      npc_info_(TakeLoaded(loaded.npc_info)),
+      reactor_info_(TakeLoaded(loaded.reactor_info)),
+      quest_info_(TakeLoaded(loaded.quest_info)),
+      familiar_info_(TakeLoaded(loaded.familiar_info)),
+      monster_book_info_(TakeLoaded(loaded.monster_book_info)) {
+  ReleaseColdPages();
   g_game_data = this;
+}
+
+GameData::GameData(const WzConfig& config)
+    : GameData(LoadedData::Load(config)) {}
+
+void GameData::ReleaseColdPages() const noexcept {
+  for (const auto& package : packages_) {
+    package->ReleaseColdPages(IsUnusedRuntimePackage(package->name()));
+  }
 }
 
 const WzPackage* GameData::package(const std::string_view name) const {

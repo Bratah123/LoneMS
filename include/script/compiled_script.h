@@ -16,6 +16,7 @@ struct CompiledScript {
   std::string bytecode;
   uint64_t source_hash = 0;
   uint32_t version = 0;
+  uint32_t id = 0;
 
   [[nodiscard]] ScriptKey key() const { return {.type = type, .name = name}; }
 };

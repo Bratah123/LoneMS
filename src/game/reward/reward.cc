@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <charconv>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
@@ -337,42 +338,74 @@ const toml::array* TableArray(FileLoader& loader, const toml::table& file,
 void CompareWithMonsterBook(const RewardInfo& info,
                             std::vector<std::string>& warnings) {
   const wz::WzPackage* strings = wz::GameData::Get().package("String.wz");
-  if (strings == nullptr) {
+  if (strings == nullptr || info.mobs().empty()) {
     return;
   }
   const wz::WzProperty book = strings->root()["MonsterBook.img"];
-  for (const MobReward& mob : info.mobs()) {
-    const wz::WzProperty rewards = book[std::to_string(mob.mob_id)]["reward"];
+  struct MatchedBookMob {
+    int32_t mob_id = 0;
+    const MobReward* mob = nullptr;
+    wz::WzProperty node;
+  };
+  std::vector<MatchedBookMob> matched;
+  for (const wz::WzProperty mob_node : book) {
+    const std::string_view text = mob_node.name();
+    if (text.empty() || text.front() < '1' || text.front() > '9') {
+      continue;
+    }
+    int32_t mob_id = 0;
+    const auto [end, parse_err] =
+        std::from_chars(text.data(), text.data() + text.size(), mob_id);
+    if (parse_err != std::errc{} || end != text.data() + text.size()) {
+      continue;
+    }
+    if (const MobReward* mob = info.GetMob(mob_id); mob != nullptr) {
+      matched.push_back({.mob_id = mob_id, .mob = mob, .node = mob_node});
+    }
+  }
+  std::ranges::stable_sort(matched, {}, &MatchedBookMob::mob_id);
+
+  const wz::ItemInfo& item_info = wz::ItemInfo::Get();
+  const wz::FamiliarInfo& familiar_info = wz::FamiliarInfo::Get();
+  std::vector<int32_t> book_items;
+  std::vector<int32_t> missing;
+  std::vector<int32_t> extra;
+  int32_t prev_mob_id = -1;
+  for (const MatchedBookMob& match : matched) {
+    if (match.mob_id == prev_mob_id) {
+      continue;
+    }
+    prev_mob_id = match.mob_id;
+    const wz::WzProperty rewards = match.node["reward"];
     if (!rewards.valid()) {
       continue;
     }
-    std::vector<int32_t> missing;
+    const std::span<const RewardEntry> mob_entries = info.entries(*match.mob);
+    book_items.clear();
+    missing.clear();
     for (const wz::WzProperty reward : rewards) {
       const int32_t item_id = reward.GetInt();
-      if (wz::ItemInfo::Get().GetItem(item_id) == nullptr) {
+      book_items.push_back(item_id);
+      if (item_info.GetItem(item_id) == nullptr) {
         continue;
       }
-      if (!std::ranges::contains(info.entries(mob), item_id,
-                                 &RewardEntry::item_id)) {
+      if (!std::ranges::contains(mob_entries, item_id, &RewardEntry::item_id)) {
         missing.push_back(item_id);
       }
     }
-    std::vector<int32_t> extra;
-    for (const RewardEntry& entry : info.entries(mob)) {
-      bool listed = false;
-      for (const wz::WzProperty reward : rewards) {
-        listed = listed || reward.GetInt() == entry.item_id;
-      }
+    extra.clear();
+    for (const RewardEntry& entry : mob_entries) {
+      const bool listed = std::ranges::contains(book_items, entry.item_id);
       // MonsterBook.img lists no familiar card and almost no monster card
       if (!listed && !item::IsMonsterCard(entry.item_id) &&
-          wz::FamiliarInfo::Get().GetFamiliarByCard(entry.item_id) == nullptr) {
+          familiar_info.GetFamiliarByCard(entry.item_id) == nullptr) {
         extra.push_back(entry.item_id);
       }
     }
     if (!missing.empty() || !extra.empty()) {
       warnings.push_back(std::format(
           "mob {} differs from MonsterBook.img: book only {}, table only {}",
-          mob.mob_id, missing, extra));
+          match.mob_id, missing, extra));
     }
   }
 }
@@ -386,6 +419,9 @@ RewardInfo::RewardInfo(std::vector<MobReward> mobs,
       entries_(std::move(entries)),
       globals_(std::move(globals)) {
   std::ranges::sort(mobs_, {}, &MobReward::mob_id);
+  mobs_.shrink_to_fit();
+  entries_.shrink_to_fit();
+  globals_.shrink_to_fit();
 }
 
 const MobReward* RewardInfo::GetMob(const int32_t mob_id) const {
@@ -544,13 +580,21 @@ RewardLoadResult LoadRewardInfo(const std::filesystem::path& root) {
   }
   std::ranges::sort(files);
 
+  struct SeenMob {
+    int32_t mob_id = 0;
+    uint32_t path_index = 0;
+    int32_t line = 0;
+  };
   std::vector<MobReward> mobs;
   std::vector<RewardEntry> entries;
   std::vector<GlobalReward> globals;
-  std::vector<std::pair<int32_t, std::string>> seen;
+  std::vector<std::string> file_paths;
+  file_paths.reserve(files.size());
+  std::vector<SeenMob> seen;
+  std::vector<int32_t> lines;
   for (const std::filesystem::path& file : files) {
     FileLoader loader(Path(file), result.errors);
-    toml::parse_result parsed = toml::parse_file(Path(file));
+    toml::parse_result parsed = toml::parse_file(loader.path());
     if (!parsed) {
       loader.Error(parsed.error().source(), "",
                    std::string(parsed.error().description()));
@@ -561,25 +605,39 @@ RewardLoadResult LoadRewardInfo(const std::filesystem::path& root) {
     if (tables == nullptr) {
       continue;
     }
-    std::vector<int32_t> lines;
+    const auto path_index = static_cast<uint32_t>(file_paths.size());
+    file_paths.push_back(loader.path());
+    lines.clear();
     const size_t first = mobs.size();
     for (const toml::node& node : *tables) {
       LoadMob(loader, *node.as_table(), mobs, entries, lines);
     }
     for (size_t i = first; i < mobs.size(); ++i) {
-      seen.emplace_back(mobs[i].mob_id,
-                        std::format("{}:{}", loader.path(), lines[i - first]));
+      seen.push_back({.mob_id = mobs[i].mob_id,
+                      .path_index = path_index,
+                      .line = lines[i - first]});
     }
   }
-  std::ranges::sort(seen);
+  const auto format_loc = [&](const SeenMob& item) {
+    return std::format("{}:{}", file_paths[item.path_index], item.line);
+  };
+  std::ranges::sort(seen, [&](const SeenMob& a, const SeenMob& b) {
+    if (a.mob_id != b.mob_id) {
+      return a.mob_id < b.mob_id;
+    }
+    if (a.path_index == b.path_index && a.line == b.line) {
+      return false;
+    }
+    return format_loc(a) < format_loc(b);
+  });
   for (size_t i = 1; i < seen.size(); ++i) {
-    if (seen[i].first == seen[i - 1].first) {
+    if (seen[i].mob_id == seen[i - 1].mob_id) {
       result.errors.push_back(
-          {.path = seen[i].second,
+          {.path = format_loc(seen[i]),
            .line = 0,
            .key = "id",
            .message = std::format("mob {} is already listed at {}",
-                                  seen[i].first, seen[i - 1].second)});
+                                  seen[i].mob_id, format_loc(seen[i - 1]))});
     }
   }
 

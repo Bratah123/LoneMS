@@ -9,8 +9,8 @@ namespace lonems::util {
 namespace {
 
 constexpr size_t kInitialCapacity = 256;
-constexpr size_t kMaxPooledCapacity = 16 * 1024 + 64;
-constexpr size_t kLocalLimit = 32;
+constexpr size_t kMaxPooledCapacity = size_t{32} * 1024 + 64;
+constexpr size_t kLocalLimit = 64;
 constexpr size_t kTransferBatch = kLocalLimit / 2;
 constexpr size_t kSharedByteLimit = size_t{32} * 1024 * 1024;
 

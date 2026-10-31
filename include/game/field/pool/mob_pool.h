@@ -40,15 +40,24 @@ enum class MobRegen : uint8_t {
 // One Map.wz life entry of type mob and the mob it keeps alive
 struct MobGen {
   const wz::FieldLife* life = nullptr;
-  MobRegen regen = MobRegen::kCapacity;
-  std::chrono::milliseconds regen_delay{};
-  // Map.wz regenStart: the first spawn waits this long after spawning starts
-  std::chrono::milliseconds regen_start{};
   FieldClock::time_point next_regen;
   ObjectId alive = 0;
   // Index of its Map.wz mobAliveReq template in the pool's alive counts
   uint32_t alive_requirement = kNoAliveRequirement;
+  MobRegen regen = MobRegen::kCapacity;
   bool spawned = false;
+
+  [[nodiscard]] std::chrono::milliseconds regen_delay() const {
+    return std::chrono::seconds(life != nullptr && life->mob_time > 0
+                                    ? life->mob_time
+                                    : 0);
+  }
+  // Map.wz regenStart: the first spawn waits this long after spawning starts
+  [[nodiscard]] std::chrono::milliseconds regen_start() const {
+    return std::chrono::seconds(life != nullptr && life->regen_start > 0
+                                    ? life->regen_start
+                                    : 0);
+  }
 };
 
 // The time of day Map.wz useDay and useNight select, by the field_config hours
@@ -185,6 +194,7 @@ class MobPool {
   FieldClock::time_point next_create_;
   bool started_ = false;
   bool report_all_spawns_ = false;
+  bool has_non_capacity_gens_ = false;
 };
 
 }  // namespace lonems::game::field

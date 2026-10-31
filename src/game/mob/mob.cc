@@ -21,7 +21,6 @@
 #include "util/log.h"
 #include "util/numeric.h"
 #include "wz/mob_info.h"
-#include "wz/wz_package.h"
 
 namespace lonems::game::mob {
 
@@ -91,63 +90,120 @@ void EncodeTrailerValue(net::OutPacket& packet, const layout::Width width,
 Mob::Mob(const wz::MobTemplate& mob_template, const MobSpawn& spawn,
          const uint32_t gen_index)
     : template_(&mob_template),
+      hp_(max_hp()),
       gen_index_(gen_index),
+      mp_(mob_template.max_mp()),
       x_(spawn.x),
       y_(spawn.y),
-      move_action_(StandMoveAction(spawn.flip)),
       foothold_(spawn.foothold),
       home_foothold_(spawn.foothold),
-      hp_(max_hp()),
-      mp_(mob_template.max_mp()) {}
+      move_action_(StandMoveAction(spawn.flip)) {}
 
 Mob::~Mob() = default;
 Mob::Mob(Mob&& other) noexcept = default;
 Mob& Mob::operator=(Mob&& other) noexcept = default;
 
+Mob::MobStatusBox& Mob::EnsureStatus() {
+  if (status_ == nullptr) {
+    status_ = std::make_unique<MobStatusBox>();
+  }
+  return *status_;
+}
+
+Mob::MobCombatBox& Mob::EnsureCombat() {
+  if (combat_ == nullptr) {
+    combat_ = std::make_unique<MobCombatBox>();
+  }
+  return *combat_;
+}
+
 int32_t Mob::template_id() const { return template_->template_id(); }
+
+void Mob::set_link_team(const std::string_view team) {
+  if (status_ == nullptr && team.empty()) {
+    return;
+  }
+  EnsureStatus().link_team = team;
+}
+
+const MobSkillState& Mob::skill_state() const {
+  static const MobSkillState kEmpty{};
+  return combat_ != nullptr ? combat_->skill_state : kEmpty;
+}
+
+MobSkillState& Mob::mutable_skill_state() {
+  return EnsureCombat().skill_state;
+}
 
 void Mob::SetController(const uint32_t character_id) {
   controller_ = character_id;
   ++ctrl_sn_;
-  skill_state_.ClearPending();
+  if (combat_ != nullptr) {
+    combat_->skill_state.ClearPending();
+  }
 }
 
 std::optional<int32_t> Mob::GetClientMp(const uint32_t character_id) const {
-  const auto kept = std::span(client_mps_).first(client_mp_count_);
-  if (const auto found =
-          std::ranges::find(kept, character_id, &ClientMp::character_id);
-      found != kept.end()) {
-    return found->mp;
+  if (has_inline_client_mp_ && inline_client_mp_.character_id == character_id) {
+    return inline_client_mp_.mp;
+  }
+  if (combat_ != nullptr) {
+    if (const auto* const found = std::ranges::find(
+            combat_->client_mps, character_id, &ClientMp::character_id);
+        found != combat_->client_mps.end()) {
+      return found->mp;
+    }
+    if (combat_->client_mp_overflow) {
+      return std::nullopt;
+    }
   }
   // CMob::Init 0xAE4762 starts every viewer's copy at 0
-  if (client_mp_overflow_) {
-    return std::nullopt;
-  }
   return 0;
 }
 
 void Mob::SetClientMp(const uint32_t character_id, const int32_t mp) {
-  const auto kept = std::span(client_mps_).first(client_mp_count_);
-  if (const auto found =
-          std::ranges::find(kept, character_id, &ClientMp::character_id);
-      found != kept.end()) {
-    found->mp = mp;
+  if (has_inline_client_mp_ && inline_client_mp_.character_id == character_id) {
+    inline_client_mp_.mp = mp;
     return;
   }
-  if (client_mp_count_ == client_mps_.size()) {
-    client_mp_overflow_ = true;
+  if (combat_ != nullptr) {
+    if (auto* const found = std::ranges::find(combat_->client_mps, character_id,
+                                              &ClientMp::character_id);
+        found != combat_->client_mps.end()) {
+      found->mp = mp;
+      return;
+    }
+  }
+  if (!has_inline_client_mp_) {
+    inline_client_mp_ = ClientMp{.character_id = character_id, .mp = mp};
+    has_inline_client_mp_ = true;
     return;
   }
-  client_mps_[client_mp_count_++] =
-      ClientMp{.character_id = character_id, .mp = mp};
+  MobCombatBox& combat = EnsureCombat();
+  if (combat.client_mps.try_push_back(
+          ClientMp{.character_id = character_id, .mp = mp}) == nullptr) {
+    combat.client_mp_overflow = true;
+  }
 }
 
 void Mob::ForgetClientMp(const uint32_t character_id) {
-  const auto kept = std::span(client_mps_).first(client_mp_count_);
-  if (const auto found =
-          std::ranges::find(kept, character_id, &ClientMp::character_id);
-      found != kept.end()) {
-    *found = client_mps_[--client_mp_count_];
+  if (has_inline_client_mp_ && inline_client_mp_.character_id == character_id) {
+    if (combat_ != nullptr && !combat_->client_mps.empty()) {
+      inline_client_mp_ = combat_->client_mps.back();
+      combat_->client_mps.pop_back();
+    } else {
+      has_inline_client_mp_ = false;
+    }
+    return;
+  }
+  if (combat_ == nullptr) {
+    return;
+  }
+  if (auto* const found = std::ranges::find(combat_->client_mps, character_id,
+                                            &ClientMp::character_id);
+      found != combat_->client_mps.end()) {
+    *found = combat_->client_mps.back();
+    combat_->client_mps.pop_back();
   }
 }
 
@@ -178,10 +234,14 @@ void Mob::StartRemoveTimer(const MobStatClock::time_point spawned) {
 }
 
 MobStatClock::time_point Mob::next_deadline() const {
-  MobStatClock::time_point deadline =
-      std::min({next_mp_regen_, skill_state_.pending_deadline(), remove_at_});
-  for (const MobTemporaryStatEntry& entry : temporary_stats()) {
-    deadline = std::min(deadline, entry.expire);
+  MobStatClock::time_point deadline = std::min(next_mp_regen_, remove_at_);
+  if (combat_ != nullptr) {
+    deadline = std::min(deadline, combat_->skill_state.pending_deadline());
+  }
+  if (status_ != nullptr) {
+    for (const MobTemporaryStatEntry& entry : status_->temporary_stats) {
+      deadline = std::min(deadline, entry.expire);
+    }
   }
   if (behavior_ != nullptr) {
     deadline = std::min(deadline, behavior_->wake_at());
@@ -230,19 +290,25 @@ bool Mob::RegenMp(const MobStatClock::time_point now) {
 }
 
 MobStatFlags Mob::ResetTemporaryStat(const MobStatFlags& flags) {
+  if (status_ == nullptr) {
+    return {};
+  }
   MobStatFlags reset;
   size_t kept = 0;
-  for (size_t index = 0; index < temporary_stat_count_; ++index) {
-    const MobTemporaryStatEntry& entry = temporary_stats_[index];
+  for (size_t index = 0; index < status_->temporary_stats.size(); ++index) {
+    const MobTemporaryStatEntry& entry = status_->temporary_stats[index];
     if (flags.Test(entry.stat)) {
-      temporary_flags_.Reset(entry.stat);
+      status_->temporary_flags.Reset(entry.stat);
       reset.Set(entry.stat);
       ClearTrailerData(entry.stat);
     } else {
-      temporary_stats_[kept++] = entry;
+      if (kept != index) {
+        status_->temporary_stats[kept] = entry;
+      }
+      ++kept;
     }
   }
-  temporary_stat_count_ = kept;
+  status_->temporary_stats.resize(kept);
   if (!reset.IsEmpty()) {
     ++calc_damage_stat_index_;
   }
@@ -283,17 +349,30 @@ DamageResult Mob::Damage(const uint32_t attacker, const int64_t amount) {
   }
   const int64_t dealt = std::min(amount, hp_);
   hp_ -= dealt;
-  const std::span<DamageLogEntry> log =
-      std::span(damage_log_).first(damage_log_size_);
-  const auto entry =
-      std::ranges::find(log, attacker, &DamageLogEntry::character_id);
-  if (entry != log.end()) {
-    entry->damage += dealt;
-  } else if (damage_log_size_ < damage_log_.size()) {
-    damage_log_[damage_log_size_++] =
-        DamageLogEntry{.character_id = attacker, .damage = dealt};
+  if (overflow_damage_log_ != nullptr) {
+    auto* const entry = std::ranges::find(*overflow_damage_log_, attacker,
+                                          &DamageLogEntry::character_id);
+    if (entry != overflow_damage_log_->end()) {
+      entry->damage += dealt;
+    } else if (overflow_damage_log_->try_push_back(DamageLogEntry{
+                   .character_id = attacker, .damage = dealt}) == nullptr) {
+      unlogged_damage_ += dealt;
+    }
   } else {
-    unlogged_damage_ += dealt;
+    auto* const entry = std::ranges::find(inline_damage_log_, attacker,
+                                          &DamageLogEntry::character_id);
+    if (entry != inline_damage_log_.end()) {
+      entry->damage += dealt;
+    } else if (inline_damage_log_.try_push_back(DamageLogEntry{
+                   .character_id = attacker, .damage = dealt}) == nullptr) {
+      overflow_damage_log_ = std::make_unique<OverflowDamageLog>();
+      for (const DamageLogEntry& existing : inline_damage_log_) {
+        overflow_damage_log_->push_back(existing);
+      }
+      inline_damage_log_.clear();
+      overflow_damage_log_->push_back(
+          DamageLogEntry{.character_id = attacker, .damage = dealt});
+    }
   }
   const bool killed = hp_ == 0;
   dead_ = killed;
@@ -309,7 +388,7 @@ void Mob::OnMove(const int16_t x, const int16_t y, const uint8_t move_action,
 }
 
 void Mob::EncodeEnterData(net::OutPacket& packet) const {
-  packet.Encode1(sealed_instead_of_dead_ ? 1 : 0);
+  packet.Encode1(0);  // sealed_instead_of_dead
   packet.Encode4(object_id_);
   EncodeStatData(packet);
 }
@@ -317,17 +396,24 @@ void Mob::EncodeEnterData(net::OutPacket& packet) const {
 void Mob::EncodeStatData(net::OutPacket& packet) const {
   packet.Encode1(calc_damage_stat_index_);
   packet.Encode4(static_cast<uint32_t>(template_id()));
-  packet.Encode1(has_forced_stat_ ? 1 : 0);
+  packet.Encode1(0);  // has_forced_stat
   EncodeTemporary(packet);
 }
 
 void Mob::EncodeTemporary(net::OutPacket& packet) const {
-  EncodeTemporary(packet, temporary_flags_, MobStatClock::now());
+  if (!has_temporary_stat()) {
+    MobStatFlags{}.Encode(packet);
+    return;
+  }
+  EncodeTemporary(packet, status_->temporary_flags, MobStatClock::now());
 }
 
 void Mob::EncodeTemporary(net::OutPacket& packet, const MobStatFlags& flags,
                           const MobStatClock::time_point now) const {
   flags.Encode(packet);
+  if (flags.IsEmpty()) {
+    return;
+  }
   for (size_t bit = 0; bit < static_cast<size_t>(layout::kFirstTrailerOnly);
        ++bit) {
     const auto stat = static_cast<MobStatFlag>(bit);
@@ -364,8 +450,8 @@ void Mob::EncodeTemporary(net::OutPacket& packet, const MobStatFlags& flags,
         }
         break;
       case layout::TrailerKind::kCounter:
-        packet.Encode4(static_cast<uint32_t>(counter_prob_));
-        packet.Encode4(static_cast<uint32_t>(aggro_rank_));
+        packet.Encode4(static_cast<uint32_t>(counter_prob()));
+        packet.Encode4(static_cast<uint32_t>(aggro_rank()));
         break;
       case layout::TrailerKind::kFlaggedExtras: {
         const bool set = std::ranges::any_of(
@@ -376,15 +462,17 @@ void Mob::EncodeTemporary(net::OutPacket& packet, const MobStatFlags& flags,
         }
         break;
       }
-      case layout::TrailerKind::kBurned:
+      case layout::TrailerKind::kBurned: {
         // DecodeTemporary 0xD2A14A stores the count as MobStat +692
-        packet.Encode1(static_cast<uint8_t>(burned_info_count_));
-        for (const BurnedInfo& burn : burned_infos()) {
+        const std::span<const BurnedInfo> burns = burned_infos();
+        packet.Encode1(static_cast<uint8_t>(burns.size()));
+        for (const BurnedInfo& burn : burns) {
           EncodeBurnedInfo(packet, burn, now);
         }
         break;
+      }
       case layout::TrailerKind::kString:
-        packet.EncodeStr(link_team_);
+        packet.EncodeStr(link_team());
         break;
     }
   }
@@ -418,19 +506,15 @@ MobStatFlags Mob::SetTemporaryStat(
                     static_cast<int>(entry.stat));
       continue;
     }
-    size_t index = 0;
-    while (index < temporary_stat_count_ &&
-           temporary_stats_[index].stat != entry.stat) {
-      ++index;
+    MobStatusBox& status = EnsureStatus();
+    auto* const found = std::ranges::find(status.temporary_stats, entry.stat,
+                                          &MobTemporaryStatEntry::stat);
+    if (found != status.temporary_stats.end()) {
+      *found = entry;
+    } else if (status.temporary_stats.try_push_back(entry) == nullptr) {
+      continue;
     }
-    if (index == temporary_stat_count_) {
-      if (temporary_stat_count_ == temporary_stats_.size()) {
-        continue;
-      }
-      ++temporary_stat_count_;
-    }
-    temporary_stats_[index] = entry;
-    temporary_flags_.Set(entry.stat);
+    status.temporary_flags.Set(entry.stat);
     changed.Set(entry.stat);
   }
   if (!changed.IsEmpty()) {
@@ -441,19 +525,25 @@ MobStatFlags Mob::SetTemporaryStat(
 
 MobStatFlags Mob::ResetExpiredTemporaryStats(
     const MobStatClock::time_point now) {
+  if (status_ == nullptr) {
+    return {};
+  }
   MobStatFlags reset;
   size_t kept = 0;
-  for (size_t index = 0; index < temporary_stat_count_; ++index) {
-    const MobTemporaryStatEntry& entry = temporary_stats_[index];
+  for (size_t index = 0; index < status_->temporary_stats.size(); ++index) {
+    const MobTemporaryStatEntry& entry = status_->temporary_stats[index];
     if (entry.expire <= now) {
-      temporary_flags_.Reset(entry.stat);
+      status_->temporary_flags.Reset(entry.stat);
       reset.Set(entry.stat);
       ClearTrailerData(entry.stat);
     } else {
-      temporary_stats_[kept++] = entry;
+      if (kept != index) {
+        status_->temporary_stats[kept] = entry;
+      }
+      ++kept;
     }
   }
-  temporary_stat_count_ = kept;
+  status_->temporary_stats.resize(kept);
   if (!reset.IsEmpty()) {
     ++calc_damage_stat_index_;
   }
@@ -461,49 +551,56 @@ MobStatFlags Mob::ResetExpiredTemporaryStats(
 }
 
 MobStatFlags Mob::SetBurned(const BurnedInfo& burn) {
-  const std::span<BurnedInfo> held =
-      std::span(burned_infos_).first(burned_info_count_);
-  const auto same = std::ranges::find_if(held, [&burn](const BurnedInfo& info) {
-    return info.character_id == burn.character_id &&
-           info.skill_id == burn.skill_id;
-  });
-  if (same != held.end()) {
+  MobStatusBox& status = EnsureStatus();
+  auto* const same = std::ranges::find_if(
+      status.burned_infos, [&burn](const BurnedInfo& info) {
+        return info.character_id == burn.character_id &&
+               info.skill_id == burn.skill_id;
+      });
+  if (same != status.burned_infos.end()) {
     *same = burn;
-  } else if (burned_info_count_ < burned_infos_.size()) {
-    burned_infos_[burned_info_count_++] = burn;
-  } else {
+  } else if (status.burned_infos.try_push_back(burn) == nullptr) {
     return {};
   }
-  total_dot_count_ = static_cast<int32_t>(burned_info_count_);
+  status.total_dot_count = static_cast<int32_t>(status.burned_infos.size());
   MobTemporaryStatEntry entry{.stat = MobStatFlag::kBurned,
                               .value = 0,
                               .reason = 0,
                               .expire = burn.end,
                               .extra = {}};
-  for (const BurnedInfo& info : burned_infos()) {
+  for (const BurnedInfo& info : status.burned_infos) {
     entry.expire = std::max(entry.expire, info.end);
   }
   return SetTemporaryStat(std::span(&entry, 1));
 }
 
 void Mob::ClearTrailerData(const MobStatFlag stat) {
+  if (status_ == nullptr) {
+    return;
+  }
   if (stat == MobStatFlag::kBurned) {
-    burned_info_count_ = 0;
-    total_dot_count_ = 0;
+    status_->burned_infos.clear();
+    status_->total_dot_count = 0;
   } else if (stat == MobStatFlag::kLinkTeam) {
-    link_team_.clear();
+    status_->link_team = {};
   }
 }
 
 void Mob::SetElite(const int32_t grade, const std::span<const int32_t> skills,
                    const EliteType type) {
-  elite_grade_ = std::max(grade, kNotElite);
-  elite_skills_.assign(skills.begin(), skills.end());
-  elite_type_ = type;
+  const int32_t clamped = std::max(grade, kNotElite);
+  if (combat_ == nullptr && clamped == kNotElite && skills.empty() &&
+      type == EliteType::kNone) {
+    return;
+  }
+  MobCombatBox& combat = EnsureCombat();
+  combat.elite_grade = clamped;
+  combat.elite_skills.assign(skills.begin(), skills.end());
+  combat.elite_type = type;
 }
 
 bool Mob::IsBossMob() const {
-  return IsBossTemplate(*template_) || elite_type_ > EliteType::kNone;
+  return IsBossTemplate(*template_) || elite_type() > EliteType::kNone;
 }
 
 bool IsBossTemplate(const wz::MobTemplate& mob_template) {
@@ -563,7 +660,7 @@ void Mob::EncodeInitData(net::OutPacket& packet,
   packet.Encode2(static_cast<uint16_t>(y_));
   packet.Encode1(move_action_);
   if (std::ranges::contains(kExtraMoveActionTemplates, template_id())) {
-    packet.Encode1(unknown_extra_move_action_);
+    packet.Encode1(0);  // unknown_extra_move_action
   }
   packet.Encode2(static_cast<uint16_t>(foothold_));
   packet.Encode2(static_cast<uint16_t>(home_foothold_));
@@ -571,39 +668,37 @@ void Mob::EncodeInitData(net::OutPacket& packet,
   if (HasAppearOption(appear)) {
     packet.Encode4(static_cast<uint32_t>(appear_option_));
   }
-  packet.Encode1(carnival_team_);
+  packet.Encode1(kNoCarnivalTeam);
   packet.Encode4(static_cast<uint32_t>(client_hp()));
-  packet.Encode4(static_cast<uint32_t>(effect_item_id_));
-  if (const wz::WzProperty patrol = template_->info()["patrol"]) {
-    const int32_t range = patrol.GetInt("range", 0);
+  packet.Encode4(0);  // effect_item_id
+  if (template_->has_patrol()) {
+    const int32_t range = template_->patrol_scope();
     packet.Encode4(static_cast<uint32_t>(x_ - range));
     packet.Encode4(static_cast<uint32_t>(x_ + range));
-    packet.Encode4(static_cast<uint32_t>(patrol.GetInt("detectX", 0)));
-    packet.Encode4(static_cast<uint32_t>(patrol.GetInt("senseX", 0)));
+    packet.Encode4(static_cast<uint32_t>(template_->patrol_detect_x()));
+    packet.Encode4(static_cast<uint32_t>(template_->patrol_sense_x()));
   }
-  packet.Encode4(static_cast<uint32_t>(phase_));
+  packet.Encode4(0);  // phase
   packet.Encode4(static_cast<uint32_t>(current_zone_data_type_));
-  packet.Encode4(static_cast<uint32_t>(ref_image_mob_id_));
-  packet.Encode4(static_cast<uint32_t>(wander_left_));
-  packet.Encode1(has_life_release_owner_ ? 1 : 0);
-  packet.Encode4(static_cast<uint32_t>(after_attack_));
-  packet.Encode4(static_cast<uint32_t>(after_attack_action_));
-  packet.Encode1(after_attack_left_);
-  packet.Encode4(static_cast<uint32_t>(unknown_timed_values_.size()));
-  for (const auto& [key, remaining] : unknown_timed_values_) {
-    packet.Encode4(static_cast<uint32_t>(key));
-    packet.Encode4(static_cast<uint32_t>(remaining));
-  }
-  packet.Encode4(static_cast<uint32_t>(elite_grade_));
-  if (elite_grade_ != kNotElite) {
-    packet.Encode4(static_cast<uint32_t>(elite_skills_.size()));
-    for (const int32_t skill : elite_skills_) {
+  packet.Encode4(0);  // ref_image_mob_id
+  packet.Encode4(0);  // wander_left
+  packet.Encode1(0);  // has_life_release_owner
+  packet.Encode4(static_cast<uint32_t>(kNoAfterAttack));
+  packet.Encode4(0);  // after_attack_action
+  packet.Encode1(0);  // after_attack_left
+  packet.Encode4(0);  // unknown_timed_values count
+  const int32_t grade = elite_grade();
+  packet.Encode4(static_cast<uint32_t>(grade));
+  if (grade != kNotElite) {
+    const std::span<const int32_t> skills = elite_skills();
+    packet.Encode4(static_cast<uint32_t>(skills.size()));
+    for (const int32_t skill : skills) {
       packet.Encode4(static_cast<uint32_t>(skill));
     }
-    packet.Encode4(static_cast<uint32_t>(elite_type_));
+    packet.Encode4(static_cast<uint32_t>(elite_type()));
   }
-  packet.Encode1(has_shooting_mob_stat_ ? 1 : 0);
-  packet.Encode4(static_cast<uint32_t>(unknown_team_1804_));
+  packet.Encode1(0);  // has_shooting_mob_stat
+  packet.Encode4(0);  // unknown_team_1804
 }
 
 }  // namespace lonems::game::mob

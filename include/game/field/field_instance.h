@@ -4,7 +4,6 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
-#include <deque>
 #include <memory>
 #include <optional>
 #include <span>
@@ -26,6 +25,7 @@ namespace lonems::game::field {
 
 using FieldClock = std::chrono::steady_clock;
 
+enum class DayTime : uint8_t;
 class Field;
 struct FieldChannel;
 class FieldInstance;
@@ -230,6 +230,7 @@ class FieldInstance {
   // The manager's tick: its fields, timers, deadlines, owner events, warps
   // and closing
   void Update(FieldClock::time_point now);
+  void Update(FieldClock::time_point now, DayTime day_time);
   [[nodiscard]] bool closed() const {
     return state_ == FieldInstanceState::kClosed;
   }
@@ -270,7 +271,7 @@ class FieldInstance {
   size_t user_count_ = 0;
   std::vector<uint32_t> members_;
   std::vector<Timer> timers_;
-  std::deque<FieldInstanceEvent> events_;
+  std::vector<FieldInstanceEvent> events_;
   std::vector<InstanceWarp> warps_;
   std::unique_ptr<Encounter> encounter_;
   EncounterActionQueue encounter_actions_;

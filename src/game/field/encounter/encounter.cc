@@ -65,11 +65,15 @@ std::string_view EncounterResultName(const EncounterResult result) {
 }
 
 bool EncounterActionQueue::Push(const EncounterActionBody& action) {
-  if (size_ == actions_.size()) {
+  if (size_ == constants::kMaxQueuedEncounterActions) {
     ++refused_;
     return false;
   }
-  actions_[(head_ + size_) % actions_.size()] = action;
+  if (actions_ == nullptr) {
+    actions_ = std::make_unique<ActionRing>();
+  }
+  ActionRing& ring = *actions_;
+  ring[(head_ + size_) % ring.size()] = action;
   ++size_;
   return true;
 }
@@ -78,8 +82,9 @@ std::optional<EncounterActionBody> EncounterActionQueue::Pop() {
   if (size_ == 0) {
     return std::nullopt;
   }
-  const EncounterActionBody action = actions_[head_];
-  head_ = (head_ + 1) % actions_.size();
+  const ActionRing& ring = *actions_;
+  const EncounterActionBody action = ring[head_];
+  head_ = static_cast<uint16_t>((head_ + 1) % ring.size());
   --size_;
   return action;
 }

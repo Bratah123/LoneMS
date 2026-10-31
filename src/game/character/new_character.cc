@@ -617,6 +617,7 @@ CharacterData MakeNewCharacter(const NewCharacterPlan& plan,
   row.save_seq = kNewCharacterSaveSeq;
   row.pvp_mode_level = constants::kPvpModeLevel;
   CharacterData data = CharacterData::FromRows(row, {}, {}, {}, {}, 0);
+  data.set_db_populated_mask(0);
   data.mutable_ex().friend_max = constants::kDefaultFriendMax;
   if (const int32_t original = skill::GetMissingOriginalLinkedSkill(data);
       original != 0) {

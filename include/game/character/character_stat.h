@@ -8,6 +8,7 @@
 
 #include "game/constants/skill_constants.h"
 #include "net/packet.h"
+#include "util/cow_ptr.h"
 
 namespace lonems::game::character {
 
@@ -68,10 +69,50 @@ enum class Gender : uint8_t {
 struct SpSet {
   uint8_t job_level = 0;
   int32_t sp = 0;
+
+  friend bool operator==(const SpSet&, const SpSet&) = default;
 };
 
+class ExtendSpArray {
+ public:
+  using Array = std::array<SpSet, kMaxSpSets>;
+
+  ExtendSpArray() = default;
+
+  [[nodiscard]] static constexpr size_t size() noexcept { return kMaxSpSets; }
+  [[nodiscard]] const SpSet* data() const noexcept {
+    static constexpr Array kEmpty{};
+    return slab_ ? slab_->data() : kEmpty.data();
+  }
+  [[nodiscard]] const SpSet* begin() const noexcept { return data(); }
+  [[nodiscard]] const SpSet* end() const noexcept {
+    return data() + kMaxSpSets;
+  }
+  [[nodiscard]] const SpSet& operator[](size_t index) const noexcept {
+    return data()[index];
+  }
+  [[nodiscard]] SpSet& operator[](size_t index) {
+    return slab_.GetOrCreate()[index];
+  }
+
+  friend bool operator==(const ExtendSpArray& a,
+                         const ExtendSpArray& b) noexcept {
+    for (size_t i = 0; i < kMaxSpSets; ++i) {
+      if (a[i] != b[i]) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+ private:
+  util::CowPtr<Array> slab_;
+};
+
+static_assert(sizeof(ExtendSpArray) == sizeof(void*));
+
 struct ExtendSp {
-  std::array<SpSet, kMaxSpSets> sp_sets{};
+  ExtendSpArray sp_sets;
   uint8_t count = 0;
 
   [[nodiscard]] int32_t total_sp() const;

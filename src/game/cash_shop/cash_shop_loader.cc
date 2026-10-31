@@ -391,11 +391,17 @@ std::optional<Commodity> LoadCommodity(
   return commodity;
 }
 
+struct SourceLocation {
+  uint32_t path_index = 0;
+  int32_t line = 0;
+};
+
 struct CatalogLoad {
   std::vector<CategorySnPair> pairs;
   std::vector<Commodity> commodities;
+  std::vector<std::string> paths;
   // Where each SN was read, to name both lines of a duplicate
-  std::unordered_map<int32_t, std::string> seen;
+  std::unordered_map<int32_t, SourceLocation> seen;
 };
 
 std::optional<toml::table> ParseFile(FileLoader& loader) {
@@ -410,9 +416,9 @@ std::optional<toml::table> ParseFile(FileLoader& loader) {
 }
 
 // Appends each row, and its SN to sns when it belongs to a tab
-void LoadRows(FileLoader& loader, const toml::array& rows,
-              const toml::table* defaults, CatalogLoad& catalog,
-              std::vector<int32_t>* sns) {
+void LoadRows(FileLoader& loader, const uint32_t path_index,
+              const toml::array& rows, const toml::table* defaults,
+              CatalogLoad& catalog, std::vector<int32_t>* sns) {
   for (const toml::node& node : rows) {
     const toml::table* row = node.as_table();
     if (row == nullptr) {
@@ -426,11 +432,12 @@ void LoadRows(FileLoader& loader, const toml::array& rows,
     }
     const auto line = static_cast<int32_t>(row->source().begin.line);
     const auto [found, inserted] = catalog.seen.try_emplace(
-        commodity->sn, std::format("{}:{}", loader.path(), line));
+        commodity->sn, SourceLocation{.path_index = path_index, .line = line});
     if (!inserted) {
-      loader.Error(
-          line, "sn",
-          std::format("SN {} is also at {}", commodity->sn, found->second));
+      loader.Error(line, "sn",
+                   std::format("SN {} is also at {}:{}", commodity->sn,
+                               catalog.paths[found->second.path_index],
+                               found->second.line));
       continue;
     }
     if (sns != nullptr) {
@@ -441,6 +448,7 @@ void LoadRows(FileLoader& loader, const toml::array& rows,
 }
 
 std::optional<CashShopSubTab> LoadSubTab(FileLoader& loader,
+                                         const uint32_t path_index,
                                          const toml::table& table,
                                          const toml::table* defaults,
                                          CatalogLoad& catalog) {
@@ -463,12 +471,14 @@ std::optional<CashShopSubTab> LoadSubTab(FileLoader& loader,
                  "a sub tab needs a commodity list");
     return std::nullopt;
   }
-  LoadRows(loader, *rows->as_array(), defaults, catalog, &sub.sns);
+  LoadRows(loader, path_index, *rows->as_array(), defaults, catalog, &sub.sns);
+  sub.sns.shrink_to_fit();
   return sub;
 }
 
-void LoadTabFile(FileLoader& loader, const toml::table& table,
-                 CatalogLoad& catalog, std::vector<CashShopTab>& tabs) {
+void LoadTabFile(FileLoader& loader, const uint32_t path_index,
+                 const toml::table& table, CatalogLoad& catalog,
+                 std::vector<CashShopTab>& tabs) {
   for (auto&& [key, node] : table) {
     if (key.str() != "idx" && key.str() != "name" && key.str() != "defaults" &&
         key.str() != "sub") {
@@ -516,10 +526,11 @@ void LoadTabFile(FileLoader& loader, const toml::table& table,
       continue;
     }
     if (std::optional<CashShopSubTab> loaded =
-            LoadSubTab(loader, *sub, defaults, catalog)) {
+            LoadSubTab(loader, path_index, *sub, defaults, catalog)) {
       tab.subs.push_back(std::move(*loaded));
     }
   }
+  tab.subs.shrink_to_fit();
   tabs.push_back(std::move(tab));
 }
 
@@ -579,17 +590,23 @@ CashShopLoadResult LoadCashShopInfo(const std::filesystem::path& root) {
     return result;
   }
   CatalogLoad catalog{
-      .pairs = LoadCategoryPairs(), .commodities = {}, .seen = {}};
+      .pairs = LoadCategoryPairs(), .commodities = {}, .paths = {}, .seen = {}};
   catalog.commodities.reserve(rows->size());
-  LoadRows(loader, *rows, nullptr, catalog, nullptr);
+  catalog.seen.reserve(rows->size());
+  catalog.paths.push_back(loader.path());
+  LoadRows(loader, 0, *rows, nullptr, catalog, nullptr);
   CashShopWindow window;
   for (const std::filesystem::path& tab_file : TabFiles(root / kTabsDirName)) {
     FileLoader tab_loader(Path(tab_file), result.errors);
     if (const std::optional<toml::table> tab = ParseFile(tab_loader)) {
-      LoadTabFile(tab_loader, *tab, catalog, window.tabs);
+      const auto path_index = static_cast<uint32_t>(catalog.paths.size());
+      catalog.paths.push_back(tab_loader.path());
+      LoadTabFile(tab_loader, path_index, *tab, catalog, window.tabs);
     }
   }
   std::ranges::sort(catalog.commodities, {}, &Commodity::sn);
+  catalog.commodities.shrink_to_fit();
+  window.tabs.shrink_to_fit();
   const auto load_home = [&](FileLoader& home_loader, const toml::table& from) {
     if (const toml::node* home = from.get("home")) {
       if (const toml::table* home_table = home->as_table()) {
@@ -607,16 +624,30 @@ CashShopLoadResult LoadCashShopInfo(const std::filesystem::path& root) {
       load_home(home_loader, *home);
     }
   }
+  for (std::vector<int32_t>& list : window.home_lists) {
+    list.shrink_to_fit();
+  }
+  size_t total_tabbed = 0;
+  for (const CashShopTab& tab : window.tabs) {
+    for (const CashShopSubTab& sub : tab.subs) {
+      total_tabbed += sub.sns.size();
+    }
+  }
+  std::vector<int32_t> tabbed_sns;
+  tabbed_sns.reserve(total_tabbed);
+  for (const CashShopTab& tab : window.tabs) {
+    for (const CashShopSubTab& sub : tab.subs) {
+      tabbed_sns.insert(tabbed_sns.end(), sub.sns.begin(), sub.sns.end());
+    }
+  }
+  std::ranges::sort(tabbed_sns);
+
   size_t untabbed = 0;
   for (const Commodity& commodity : catalog.commodities) {
-    const bool in_tab =
-        std::ranges::any_of(window.tabs, [&commodity](const CashShopTab& tab) {
-          return std::ranges::any_of(
-              tab.subs, [&commodity](const CashShopSubTab& sub) {
-                return std::ranges::contains(sub.sns, commodity.sn);
-              });
-        });
-    untabbed += commodity.on_sale && !in_tab ? 1 : 0;
+    untabbed += commodity.on_sale &&
+                        !std::ranges::binary_search(tabbed_sns, commodity.sn)
+                    ? 1
+                    : 0;
   }
   if (untabbed != 0) {
     result.warnings.push_back(std::format(

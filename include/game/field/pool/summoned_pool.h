@@ -79,6 +79,7 @@ class SummonedPool {
   [[nodiscard]] std::span<const summoned::Summoned> summoned() const {
     return summoned_.objects();
   }
+  [[nodiscard]] bool empty() const noexcept { return summoned_.empty(); }
 
   // LP 747 kDefault for every summon already in the field
   void SendEnterField(const user::User& user, const UserPool& users) const;

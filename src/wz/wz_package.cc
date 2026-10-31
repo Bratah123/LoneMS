@@ -2,20 +2,27 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <bit>
+#include <cerrno>
 #include <charconv>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <exception>
 #include <filesystem>
 #include <format>
 #include <fstream>
+#include <limits>
 #include <optional>
 #include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
 #include <system_error>
+#include <thread>
+#include <type_traits>
 #include <unordered_map>
 #include <utility>
 #include <vector>
@@ -24,6 +31,12 @@
 
 #ifdef _WIN32
 #include <windows.h>
+#else
+#include <dirent.h>
+#include <fcntl.h>
+#include <sys/mman.h>
+#include <sys/stat.h>
+#include <unistd.h>
 #endif
 
 namespace lonems::wz {
@@ -56,7 +69,7 @@ static_assert(sizeof(CacheHeader) == 32);
 constexpr uint32_t PackChildCountAndType(const uint32_t count,
                                          const WzNodeType type) {
   return (count & kChildCountMask) |
-         (static_cast<uint32_t>(type) << kTypeShift);
+         (uint32_t{std::to_underlying(type)} << kTypeShift);
 }
 
 constexpr int64_t PackVector(const int32_t x, const int32_t y) {
@@ -83,11 +96,20 @@ class Fnv1a {
   uint64_t hash_ = 0xCBF29CE484222325ULL;
 };
 
-struct SourceFile {
-  fs::path path;
-  std::string relative;
+struct SourceEntry {
+  uint32_t offset = 0;
+  uint32_t length = 0;
   uint64_t size = 0;
   uint64_t write_time = 0;
+};
+
+struct SourceListing {
+  std::string paths;
+  std::vector<SourceEntry> files;
+
+  [[nodiscard]] std::string_view Relative(const SourceEntry& file) const {
+    return {paths.data() + file.offset, file.length};
+  }
 };
 
 std::string Utf8(const fs::path& path) {
@@ -95,10 +117,27 @@ std::string Utf8(const fs::path& path) {
   return {reinterpret_cast<const char*>(text.data()), text.size()};
 }
 
+void AppendSourceEntry(SourceListing& out, const std::string_view prefix,
+                       const std::string_view name, const uint64_t size,
+                       const uint64_t write_time) {
+  const size_t entry_len = prefix.size() + name.size();
+  if (entry_len > std::numeric_limits<uint32_t>::max() ||
+      out.paths.size() > std::numeric_limits<uint32_t>::max() - entry_len) {
+    throw std::runtime_error("WZ source listing exceeded 4 GiB of path text");
+  }
+  const auto offset = static_cast<uint32_t>(out.paths.size());
+  out.paths.append(prefix);
+  out.paths.append(name);
+  out.files.push_back({.offset = offset,
+                       .length = static_cast<uint32_t>(entry_len),
+                       .size = size,
+                       .write_time = write_time});
+}
+
 #ifdef _WIN32
 // One FindFirstFileExW pass: per-file stat took seconds on Character.wz
 void Walk(const fs::path& directory, const std::string& prefix,
-          std::vector<SourceFile>& files) {
+          SourceListing& out) {
   WIN32_FIND_DATAW data{};
   HANDLE find = FindFirstFileExW((directory / L"*").c_str(), FindExInfoBasic,
                                  &data, FindExSearchNameMatch, nullptr,
@@ -111,49 +150,306 @@ void Walk(const fs::path& directory, const std::string& prefix,
     if (name == L"." || name == L"..") {
       continue;
     }
-    const fs::path path = directory / name;
-    const std::string relative = prefix + Utf8(fs::path(name));
+    const std::string utf8_name = Utf8(fs::path(name));
     if ((data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0) {
-      Walk(path, relative + "/", files);
+      Walk(directory / name, prefix + utf8_name + "/", out);
     } else if (name.ends_with(L".xml")) {
-      files.push_back(
-          {.path = path,
-           .relative = relative,
-           .size = (uint64_t{data.nFileSizeHigh} << 32) | data.nFileSizeLow,
-           .write_time = (uint64_t{data.ftLastWriteTime.dwHighDateTime} << 32) |
-                         data.ftLastWriteTime.dwLowDateTime});
+      AppendSourceEntry(
+          out, prefix, utf8_name,
+          (uint64_t{data.nFileSizeHigh} << 32) | data.nFileSizeLow,
+          (uint64_t{data.ftLastWriteTime.dwHighDateTime} << 32) |
+              data.ftLastWriteTime.dwLowDateTime);
     }
   } while (FindNextFileW(find, &data) != 0);
   FindClose(find);
 }
+#else
+class DirCloser {
+ public:
+  explicit DirCloser(DIR* dir) : dir_(dir) {}
+  DirCloser(const DirCloser&) = delete;
+  DirCloser& operator=(const DirCloser&) = delete;
+  DirCloser(DirCloser&&) = delete;
+  DirCloser& operator=(DirCloser&&) = delete;
+  ~DirCloser() {
+    if (dir_ != nullptr) {
+      closedir(dir_);
+    }
+  }
+
+ private:
+  DIR* dir_ = nullptr;
+};
+
+class FdCloser {
+ public:
+  explicit FdCloser(const int fd) : fd_(fd) {}
+  FdCloser(const FdCloser&) = delete;
+  FdCloser& operator=(const FdCloser&) = delete;
+  FdCloser(FdCloser&&) = delete;
+  FdCloser& operator=(FdCloser&&) = delete;
+  ~FdCloser() {
+    if (fd_ >= 0) {
+      close(fd_);
+    }
+  }
+
+ private:
+  int fd_ = -1;
+};
+
+uint64_t StatWriteTime(const struct stat& status, const uint64_t epoch_offset) {
+#ifdef __APPLE__
+  const auto sec = status.st_mtimespec.tv_sec;
+  const auto nsec = status.st_mtimespec.tv_nsec;
+#else
+  const auto sec = status.st_mtim.tv_sec;
+  const auto nsec = status.st_mtim.tv_nsec;
+#endif
+  using FileDuration = fs::file_time_type::duration;
+  if constexpr (std::is_same_v<FileDuration, std::chrono::nanoseconds>) {
+    return static_cast<uint64_t>(sec) * 1'000'000'000ULL +
+           static_cast<uint64_t>(nsec) + epoch_offset;
+  } else {
+    const auto sys_time =
+        std::chrono::sys_seconds{std::chrono::seconds{sec}} +
+        std::chrono::nanoseconds{nsec};
+    return static_cast<uint64_t>(
+        std::chrono::duration_cast<FileDuration>(
+            std::chrono::clock_cast<std::chrono::file_clock>(sys_time)
+                .time_since_epoch())
+            .count());
+  }
+}
+
+void RecordXmlIfRegular(const int fd, const char* entry_name,
+                        const std::string_view name, const unsigned char dtype,
+                        const bool statted, struct stat& status,
+                        const std::string_view prefix, SourceListing& out,
+                        const uint64_t epoch_offset) {
+  if (!name.ends_with(".xml")) {
+    return;
+  }
+  if (!statted || dtype == DT_LNK) {
+    const int flags = dtype == DT_LNK ? 0 : AT_SYMLINK_NOFOLLOW;
+    if (fstatat(fd, entry_name, &status, flags) != 0) {
+      if (dtype == DT_LNK) {
+        return;
+      }
+      throw std::runtime_error(
+          std::format("cannot stat {}{}", prefix, name));
+    }
+    if (!S_ISREG(status.st_mode)) {
+      return;
+    }
+  }
+  AppendSourceEntry(out, prefix, name, static_cast<uint64_t>(status.st_size),
+                    StatWriteTime(status, epoch_offset));
+}
+
+int OpenDirAt(const int base_fd, const char* path) noexcept {
+  // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg)
+  return openat(base_fd, path, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+}
+
+void WalkPosix(const int fd, std::string& prefix, SourceListing& out,
+               const uint64_t epoch_offset,
+               std::vector<std::string>* deferred_subdirs = nullptr) {
+  DIR* raw_dir = fdopendir(fd);
+  if (raw_dir == nullptr) {
+    close(fd);
+    throw std::runtime_error(std::format("cannot list {}", prefix));
+  }
+  const DirCloser closer{raw_dir};
+  while (true) {
+    errno = 0;
+    const dirent* entry = readdir(raw_dir);
+    if (entry == nullptr) {
+      if (errno != 0) {
+        throw std::runtime_error(std::format("cannot read {}", prefix));
+      }
+      break;
+    }
+    const char* const entry_name = std::data(entry->d_name);
+    const std::string_view name(entry_name);
+    if (name == "." || name == "..") {
+      continue;
+    }
+    unsigned char dtype = entry->d_type;
+    struct stat status{};
+    bool statted = false;
+    if (dtype == DT_UNKNOWN) {
+      if (fstatat(fd, entry_name, &status, AT_SYMLINK_NOFOLLOW) != 0) {
+        throw std::runtime_error(
+            std::format("cannot stat {}{}", prefix, name));
+      }
+      statted = true;
+      if (S_ISDIR(status.st_mode)) {
+        dtype = DT_DIR;
+      } else if (S_ISREG(status.st_mode)) {
+        dtype = DT_REG;
+      } else if (S_ISLNK(status.st_mode)) {
+        dtype = DT_LNK;
+      }
+    }
+    if (dtype == DT_DIR) {
+      if (deferred_subdirs != nullptr) {
+        deferred_subdirs->emplace_back(prefix).append(name);
+        continue;
+      }
+      const int sub_fd = OpenDirAt(fd, entry_name);
+      if (sub_fd < 0) {
+        throw std::runtime_error(
+            std::format("cannot open {}{}", prefix, name));
+      }
+      const size_t saved = prefix.size();
+      prefix.append(name);
+      prefix.push_back('/');
+      WalkPosix(sub_fd, prefix, out, epoch_offset);
+      prefix.resize(saved);
+    } else if (dtype == DT_REG || dtype == DT_LNK) {
+      RecordXmlIfRegular(fd, entry_name, name, dtype, statted, status, prefix,
+                         out, epoch_offset);
+    }
+  }
+}
 #endif
 
-std::vector<SourceFile> ListSourceFiles(const fs::path& source_dir) {
-  std::vector<SourceFile> files;
+SourceListing ListSourceFiles(const fs::path& source_dir) {
+  SourceListing out;
 #ifdef _WIN32
-  Walk(source_dir, "", files);
+  Walk(source_dir, "", out);
 #else
-  for (const fs::directory_entry& entry :
-       fs::recursive_directory_iterator(source_dir)) {
-    if (entry.is_regular_file() && entry.path().extension() == ".xml") {
-      files.push_back(
-          {.path = entry.path(),
-           .relative = Utf8(fs::relative(entry.path(), source_dir)),
-           .size = static_cast<uint64_t>(entry.file_size()),
-           .write_time = static_cast<uint64_t>(
-               entry.last_write_time().time_since_epoch().count())});
+  static const auto kEpochOffset = static_cast<uint64_t>(
+      std::chrono::duration_cast<fs::file_time_type::duration>(
+          std::chrono::clock_cast<std::chrono::file_clock>(
+              std::chrono::sys_seconds{})
+              .time_since_epoch())
+          .count());
+  const int root_fd = OpenDirAt(AT_FDCWD, source_dir.c_str());
+  if (root_fd < 0) {
+    throw std::runtime_error(std::format("cannot list {}", Utf8(source_dir)));
+  }
+  out.paths.reserve(4096);
+  out.files.reserve(128);
+  std::string prefix;
+  prefix.reserve(256);
+  std::vector<std::string> subdirs;
+  WalkPosix(root_fd, prefix, out, kEpochOffset, &subdirs);
+
+  if (!subdirs.empty()) {
+    const int base_fd = OpenDirAt(AT_FDCWD, source_dir.c_str());
+    if (base_fd < 0) {
+      throw std::runtime_error(
+          std::format("cannot reopen {}", Utf8(source_dir)));
+    }
+    const FdCloser guard{base_fd};
+
+    // Expand nested directory layers (e.g. Map.wz/Map/Map0..Map9) while keeping
+    // packages with many top-level folders (e.g. Character.wz) directly sharded
+    std::vector<std::string> work;
+    if (subdirs.size() <= 16) {
+      work.reserve(subdirs.size() * 2);
+      for (const std::string& sub : subdirs) {
+        const int sub_fd = OpenDirAt(base_fd, sub.c_str());
+        if (sub_fd < 0) {
+          throw std::runtime_error(
+              std::format("cannot open {}/{}", Utf8(source_dir), sub));
+        }
+        prefix = sub;
+        prefix.push_back('/');
+        WalkPosix(sub_fd, prefix, out, kEpochOffset, &work);
+      }
+    } else {
+      work = std::move(subdirs);
+    }
+
+    if (work.size() < 8) {
+      for (const std::string& dir : work) {
+        const int dir_fd = OpenDirAt(base_fd, dir.c_str());
+        if (dir_fd < 0) {
+          throw std::runtime_error(
+              std::format("cannot open {}/{}", Utf8(source_dir), dir));
+        }
+        prefix = dir;
+        prefix.push_back('/');
+        WalkPosix(dir_fd, prefix, out, kEpochOffset);
+      }
+    } else {
+      const size_t worker_count = std::min<size_t>(work.size(), 8);
+      std::vector<SourceListing> locals(worker_count);
+      std::vector<std::exception_ptr> errors(worker_count);
+      std::atomic<size_t> next{0};
+      {
+        std::vector<std::jthread> pool;
+        pool.reserve(worker_count - 1);
+        const auto run_worker = [&](const size_t slot) {
+          try {
+            std::string local_prefix;
+            local_prefix.reserve(256);
+            while (true) {
+              const size_t idx = next.fetch_add(1, std::memory_order_relaxed);
+              if (idx >= work.size()) {
+                break;
+              }
+              const int dir_fd = OpenDirAt(base_fd, work[idx].c_str());
+              if (dir_fd < 0) {
+                throw std::runtime_error(std::format(
+                    "cannot open {}/{}", Utf8(source_dir), work[idx]));
+              }
+              local_prefix = work[idx];
+              local_prefix.push_back('/');
+              WalkPosix(dir_fd, local_prefix, locals[slot], kEpochOffset);
+            }
+          } catch (...) {
+            errors[slot] = std::current_exception();
+          }
+        };
+        for (size_t slot = 1; slot < worker_count; ++slot) {
+          pool.emplace_back(run_worker, slot);
+        }
+        run_worker(0);
+      }
+      for (const std::exception_ptr& error : errors) {
+        if (error) {
+          std::rethrow_exception(error);
+        }
+      }
+      size_t added_path_bytes = 0;
+      size_t added_files = 0;
+      for (const SourceListing& local : locals) {
+        added_path_bytes += local.paths.size();
+        added_files += local.files.size();
+      }
+      if (out.paths.size() + added_path_bytes >
+          std::numeric_limits<uint32_t>::max()) {
+        throw std::runtime_error(
+            "WZ source listing exceeded 4 GiB of path text");
+      }
+      out.paths.reserve(out.paths.size() + added_path_bytes);
+      out.files.reserve(out.files.size() + added_files);
+      for (const SourceListing& local : locals) {
+        const auto base_offset = static_cast<uint32_t>(out.paths.size());
+        out.paths.append(local.paths);
+        for (SourceEntry entry : local.files) {
+          entry.offset += base_offset;
+          out.files.push_back(entry);
+        }
+      }
     }
   }
 #endif
-  std::ranges::sort(files, {}, &SourceFile::relative);
-  return files;
+  std::ranges::sort(out.files, [&](const SourceEntry& a, const SourceEntry& b) {
+    return out.Relative(a) < out.Relative(b);
+  });
+  return out;
 }
 
-uint64_t Fingerprint(const std::vector<SourceFile>& files) {
+uint64_t Fingerprint(const SourceListing& listing) {
   Fnv1a hash;
   hash.Add(uint64_t{kFormatVersion});
-  for (const SourceFile& file : files) {
-    hash.Add(file.relative);
+  for (const SourceEntry& file : listing.files) {
+    hash.Add(listing.Relative(file));
     hash.Add(file.size);
     hash.Add(file.write_time);
   }
@@ -258,13 +554,18 @@ class Baker {
     directories_.emplace("", 0);
   }
 
-  void AddFile(const SourceFile& file) {
-    const std::string contents = ReadFile(file.path);
-    const size_t slash = file.relative.rfind('/');
+  void AddFile(const fs::path& source_dir, const std::string_view relative) {
+    const fs::path path =
+        source_dir / std::u8string_view(
+                         reinterpret_cast<const char8_t*>(relative.data()),
+                         relative.size());
+    const std::string contents = ReadFile(path);
+    const size_t slash = relative.rfind('/');
     const uint32_t directory =
-        Directory(slash == std::string::npos ? std::string()
-                                             : file.relative.substr(0, slash));
-    Parse(contents, directory, file.path);
+        Directory(slash == std::string_view::npos
+                      ? std::string()
+                      : std::string(relative.substr(0, slash)));
+    Parse(contents, directory, path);
   }
 
   [[nodiscard]] std::vector<uint64_t> Serialize(
@@ -387,7 +688,7 @@ class Baker {
       throw std::runtime_error(std::format("{} at byte {} of {}", why,
                                            cursor - xml.data(), path.string()));
     };
-    auto skip_past = [&](std::string_view terminator) {
+    const auto skip_past = [&](std::string_view terminator) {
       const std::string_view rest(cursor, end - cursor);
       const size_t found = rest.find(terminator);
       if (found == std::string_view::npos) {
@@ -571,8 +872,42 @@ class Baker {
 
 class WzPackageLoader {
  public:
+  static bool ValidString(const char* strings, const uint32_t string_bytes,
+                          const uint64_t offset) {
+    if (offset + 4 > string_bytes) {
+      return false;
+    }
+    uint32_t length = 0;
+    std::memcpy(&length, strings + offset, sizeof(length));
+    return offset + 4 + length <= string_bytes;
+  }
+
+  static bool ValidateAllNodes(const WzRawNode* nodes,
+                               const uint32_t node_count, const char* strings,
+                               const uint32_t string_bytes) {
+    for (uint32_t i = 0; i < node_count; ++i) {
+      const WzRawNode& node = nodes[i];
+      const uint32_t count = node.child_count_and_type & kChildCountMask;
+      const auto type =
+          static_cast<WzNodeType>(node.child_count_and_type >> kTypeShift);
+      if (!ValidString(strings, string_bytes, node.name) ||
+          std::to_underlying(type) >
+              std::to_underlying(WzNodeType::kExtended) ||
+          (count > 0 && (node.first_child <= i ||
+                         size_t{node.first_child} + count > node_count)) ||
+          (i == 0 ? node.parent != kNoNode : node.parent >= i) ||
+          ((type == WzNodeType::kString || type == WzNodeType::kUol) &&
+           (node.value < 0 ||
+            !ValidString(strings, string_bytes,
+                         static_cast<uint64_t>(node.value))))) {
+        return false;
+      }
+    }
+    return true;
+  }
+
   static bool Adopt(WzPackage& package, util::MappedFile mapping,
-                    uint64_t* fingerprint) {
+                    uint64_t* fingerprint, const bool validate_all) {
     const std::span<const std::byte> bytes = mapping.bytes();
     if (bytes.size() < sizeof(CacheHeader)) {
       return false;
@@ -581,41 +916,35 @@ class WzPackageLoader {
     CacheHeader header{};
     std::memcpy(&header, base, sizeof(header));
     if (header.magic != kMagic || header.format_version != kFormatVersion ||
-        header.node_count == 0 ||
-        bytes.size() != sizeof(header) +
-                            size_t{header.node_count} * sizeof(WzRawNode) +
-                            header.string_bytes) {
+        header.reserved != 0 || header.node_count == 0 ||
+        header.string_bytes < 4 ||
+        header.node_count >
+            (bytes.size() - sizeof(header)) / sizeof(WzRawNode) ||
+        bytes.size() - sizeof(header) -
+                size_t{header.node_count} * sizeof(WzRawNode) !=
+            header.string_bytes) {
       return false;
     }
     const auto* nodes =
         reinterpret_cast<const WzRawNode*>(base + sizeof(header));
     const char* strings =
         base + sizeof(header) + size_t{header.node_count} * sizeof(WzRawNode);
-    auto valid_string = [&](uint64_t offset) {
-      if (offset + 4 > header.string_bytes) {
-        return false;
-      }
-      uint32_t length = 0;
-      std::memcpy(&length, strings + offset, sizeof(length));
-      return offset + 4 + length <= header.string_bytes;
-    };
-    for (uint32_t i = 0; i < header.node_count; ++i) {
-      const WzRawNode& node = nodes[i];
-      const uint32_t count = node.child_count_and_type & kChildCountMask;
-      const auto type =
-          static_cast<WzNodeType>(node.child_count_and_type >> kTypeShift);
-      if (!valid_string(node.name) ||
-          static_cast<uint8_t>(type) >
-              static_cast<uint8_t>(WzNodeType::kExtended) ||
-          (count > 0 &&
-           (node.first_child <= i ||
-            size_t{node.first_child} + count > header.node_count)) ||
-          (i > 0 && node.parent >= i) ||
-          ((type == WzNodeType::kString || type == WzNodeType::kUol) &&
-           (node.value < 0 ||
-            !valid_string(static_cast<uint64_t>(node.value))))) {
-        return false;
-      }
+    const WzRawNode& root = nodes[0];
+    const uint32_t root_count = root.child_count_and_type & kChildCountMask;
+    const auto root_type =
+        static_cast<WzNodeType>(root.child_count_and_type >> kTypeShift);
+    if (!ValidString(strings, header.string_bytes, 0) ||
+        !ValidString(strings, header.string_bytes, root.name) ||
+        root_type != WzNodeType::kDirectory || root.parent != kNoNode ||
+        root.value != 0 ||
+        (root_count > 0 &&
+         (root.first_child != 1 ||
+          size_t{root.first_child} + root_count > header.node_count))) {
+      return false;
+    }
+    if (validate_all && !ValidateAllNodes(nodes, header.node_count, strings,
+                                          header.string_bytes)) {
+      return false;
     }
     package.byte_size_ = bytes.size();
     package.nodes_ = nodes;
@@ -628,9 +957,10 @@ class WzPackageLoader {
   }
 
   static bool LoadCache(WzPackage& package, const fs::path& path,
-                        uint64_t* fingerprint) {
+                        uint64_t* fingerprint, const bool validate_all) {
     std::optional<util::MappedFile> mapping = util::MappedFile::Open(path);
-    return mapping && Adopt(package, std::move(*mapping), fingerprint);
+    return mapping &&
+           Adopt(package, std::move(*mapping), fingerprint, validate_all);
   }
 
   // Written to .tmp and renamed, so a crash never leaves a partial cache
@@ -666,14 +996,14 @@ class WzPackageLoader {
     fs::path cache = cache_dir / name;
     cache += ".bin";
     const bool has_source = fs::is_directory(source);
-    std::vector<SourceFile> files;
+    SourceListing listing;
     uint64_t expected = 0;
     if (has_source) {
-      files = ListSourceFiles(source);
-      expected = Fingerprint(files);
+      listing = ListSourceFiles(source);
+      expected = Fingerprint(listing);
     }
     uint64_t cached = 0;
-    if (LoadCache(package, cache, &cached) &&
+    if (LoadCache(package, cache, &cached, false) &&
         (!has_source || cached == expected)) {
       package.cache_result_ = WzCacheResult::kLoaded;
       return package;
@@ -686,13 +1016,13 @@ class WzPackageLoader {
     }
     {
       Baker baker(name);
-      for (const SourceFile& file : files) {
-        baker.AddFile(file);
+      for (const SourceEntry& file : listing.files) {
+        baker.AddFile(source, listing.Relative(file));
       }
       const std::vector<uint64_t> storage = baker.Serialize(expected);
       WriteCache(cache, storage, Baker::SerializedSize(storage));
     }
-    if (!LoadCache(package, cache, &cached) || cached != expected) {
+    if (!LoadCache(package, cache, &cached, true) || cached != expected) {
       throw std::runtime_error(std::format("baked {} failed validation", name));
     }
     package.cache_result_ = WzCacheResult::kBaked;
@@ -709,6 +1039,46 @@ std::string_view WzPackage::string(const uint32_t offset) const {
   uint32_t length = 0;
   std::memcpy(&length, strings_ + offset, sizeof(length));
   return {strings_ + offset + sizeof(length), length};
+}
+
+void WzPackage::ReleaseColdPages(const bool include_strings) const noexcept {
+#ifdef _WIN32
+  (void)include_strings;
+#else
+  if (!mapping_.has_value() || node_count_ == 0 || nodes_ == nullptr ||
+      strings_ == nullptr) {
+    return;
+  }
+  static const size_t page_size = [] noexcept -> size_t {
+    const auto configured = sysconf(_SC_PAGESIZE);
+    if (configured <= 0) {
+      return 0;
+    }
+    const auto size = static_cast<size_t>(configured);
+    return (size & (size - 1U)) == 0U ? size : 0;
+  }();
+  if (page_size == 0) {
+    return;
+  }
+  const auto* raw_begin_ptr = reinterpret_cast<const char*>(nodes_ + 1);
+  const char* raw_end_ptr =
+      include_strings ? strings_ + string_bytes_
+                      : reinterpret_cast<const char*>(nodes_ + node_count_);
+  const auto raw_begin = reinterpret_cast<uintptr_t>(raw_begin_ptr);
+  const auto raw_end = reinterpret_cast<uintptr_t>(raw_end_ptr);
+  if (raw_begin >= raw_end ||
+      raw_begin > std::numeric_limits<uintptr_t>::max() - (page_size - 1U)) {
+    return;
+  }
+  const uintptr_t aligned_begin =
+      (raw_begin + page_size - 1U) & ~(uintptr_t{page_size} - 1U);
+  const uintptr_t aligned_end = raw_end & ~(uintptr_t{page_size} - 1U);
+  if (aligned_begin < aligned_end) {
+    const char* release_begin = raw_begin_ptr + (aligned_begin - raw_begin);
+    static_cast<void>(madvise(const_cast<char*>(release_begin),
+                              aligned_end - aligned_begin, MADV_DONTNEED));
+  }
+#endif
 }
 
 const WzRawNode& WzProperty::raw() const { return package_->node(index_); }

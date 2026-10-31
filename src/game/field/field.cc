@@ -27,6 +27,7 @@
 #include "game/familiar/familiar.h"
 #include "game/field/field_config.h"
 #include "game/field/field_data.h"
+#include "game/field/field_manager.h"
 #include "game/field/field_state.h"
 #include "game/field/move_path.h"
 #include "game/field/pool/drop_pool.h"
@@ -192,9 +193,33 @@ Field::Field(const wz::FieldTemplate& field_template,
       channel_(&channel),
       instance_(instance),
       empty_since_(now) {
+  user_pool_.SetOwner(this);
   npc_pool_.Spawn(field_template, field_data());
   mob_pool_.BuildGens(field_template);
   reactor_pool_.Spawn(field_template);
+}
+
+Field::~Field() {
+  user_pool_.FlushBroadcasts();
+  if (channel_->manager != nullptr) {
+    channel_->manager->OnFieldDestroyed(*this);
+  }
+}
+
+bool Field::NotePendingBroadcast() {
+  if (channel_->manager == nullptr) {
+    return false;
+  }
+  channel_->manager->NoteDirtyBroadcast(*this);
+  return true;
+}
+
+void Field::EnsureActiveRegistered() {
+  if (!active_registered_ && instance_ == nullptr &&
+      channel_->manager != nullptr) {
+    channel_->manager->NoteActiveField(*this);
+    active_registered_ = true;
+  }
 }
 
 const FieldData* Field::field_data() const {
@@ -292,6 +317,7 @@ void Field::AddUser(user::User& user, TransferTarget target,
     user.MarkDirty();
   }
   user_pool_.Insert(user);
+  EnsureActiveRegistered();
   user.socket().SendPacket(set_field);
   user.set_character_data_sent();
   if (character_data) {
@@ -350,6 +376,9 @@ void Field::RemoveUser(user::User& user, const FieldClock::time_point now) {
   user_pool_.Erase(user);
   if (user_pool_.empty()) {
     empty_since_ = now;
+    if (instance_ == nullptr && channel_->manager != nullptr) {
+      channel_->manager->NoteFieldEmptySince(now);
+    }
   }
   for (const mob::Mob& mob : mob_pool_.mobs()) {
     if (mob.behavior() != nullptr && !mob.dead()) {
@@ -384,33 +413,42 @@ Encounter* Field::running_encounter() const {
 }
 
 void Field::Update(const FieldClock::time_point now) {
+  Update(now, DayTimeAt(util::NowUnixMillis()));
+}
+
+void Field::Update(const FieldClock::time_point now, const DayTime day_time) {
   {
     const MobActionScope scope(*this, now);
-    mob_pool_.Update(now, DayTimeAt(util::NowUnixMillis()), user_pool_,
-                     channel_->rng);
-    // UpdateMob neither spawns nor removes, so the indexes stay valid. The
-    // removals it finds due run after the walk
-    std::array<ObjectId, constants::kMaxMobRemovalsPerTick> removals{};
-    size_t removal_count = 0;
-    for (size_t index = 0; index < mob_pool_.size(); ++index) {
-      const mob::Mob& mob = mob_pool_.mobs()[index];
-      if (mob.next_deadline() <= now && UpdateMob(mob.object_id(), now) &&
-          removal_count < removals.size()) {
-        removals[removal_count++] = mob.object_id();
+    if (!user_pool_.empty()) {
+      mob_pool_.Update(now, day_time, user_pool_, channel_->rng);
+      // UpdateMob neither spawns nor removes, so the indexes stay valid. The
+      // removals it finds due run after the walk
+      util::InplaceVector<ObjectId, constants::kMaxMobRemovalsPerTick> removals;
+      for (size_t index = 0; index < mob_pool_.size(); ++index) {
+        const mob::Mob& mob = mob_pool_.mobs()[index];
+        if (mob.next_deadline() <= now && UpdateMob(mob.object_id(), now)) {
+          static_cast<void>(removals.try_push_back(mob.object_id()));
+        }
+      }
+      for (const ObjectId id : removals) {
+        ExpireMob(id, now);
       }
     }
-    for (const ObjectId id : std::span(removals).first(removal_count)) {
-      ExpireMob(id, now);
+    if (!drop_pool_.empty()) {
+      drop_pool_.Update(now, user_pool_);
     }
-    drop_pool_.Update(now, user_pool_);
-    reactor_pool_.Update(now, user_pool_);
-    RemovedSummonedList expired;
-    const size_t expired_count =
-        summoned_pool_.Update(now, user_pool_, expired);
-    for (const RemovedSummoned& left :
-         std::span(expired).first(expired_count)) {
-      if (user::User* owner = user_pool_.Find(left.summoned.owner_id())) {
-        owner->OnSummonedRemoved(left.summoned, left.leave);
+    if (reactor_pool_.has_pending_respawns()) {
+      reactor_pool_.Update(now, user_pool_);
+    }
+    if (!summoned_pool_.empty()) {
+      RemovedSummonedList expired;
+      const size_t expired_count =
+          summoned_pool_.Update(now, user_pool_, expired);
+      for (const RemovedSummoned& left :
+           std::span(expired).first(expired_count)) {
+        if (user::User* owner = user_pool_.Find(left.summoned.owner_id())) {
+          owner->OnSummonedRemoved(left.summoned, left.leave);
+        }
       }
     }
     for (user::User* user : user_pool_.users()) {
@@ -418,7 +456,9 @@ void Field::Update(const FieldClock::time_point now) {
       user->UpdateFamiliar(now);
     }
   }
-  user_pool_.FlushBroadcasts();
+  if (user_pool_.has_pending_broadcasts()) {
+    user_pool_.FlushBroadcasts();
+  }
 }
 
 void Field::OnMobDead(const DeadMob& mob,
@@ -1397,21 +1437,30 @@ void Field::QueueUserWarp(const uint32_t character_id,
                                       .inside = true});
     return;
   }
-  if (pending_warp_count_ == pending_warps_.size()) {
+  if (!pending_warps_) {
+    pending_warps_ = std::make_unique<PendingWarpList>();
+  }
+  if (pending_warps_->try_push_back(PendingFieldWarp{
+          .character_id = character_id, .target = target}) == nullptr) {
     util::LogWarn("[Field {}] warp of {} to {} dropped, {} already queued",
                   field_id(), character_id, target.field_id,
-                  pending_warps_.size());
+                  pending_warps_->size());
     return;
   }
-  pending_warps_[pending_warp_count_++] =
-      PendingFieldWarp{.character_id = character_id, .target = target};
+  if (!pending_warps_registered_ && channel_->manager != nullptr) {
+    channel_->manager->NotePendingWarp(*this);
+    pending_warps_registered_ = true;
+  }
 }
 
 size_t Field::TakePendingWarps(
     const std::span<PendingFieldWarp, constants::kMaxPendingFieldWarps> out) {
-  const size_t count = pending_warp_count_;
-  std::copy_n(pending_warps_.begin(), count, out.begin());
-  pending_warp_count_ = 0;
+  if (!pending_warps_ || pending_warps_->empty()) {
+    return 0;
+  }
+  const size_t count = pending_warps_->size();
+  std::copy_n(pending_warps_->begin(), count, out.begin());
+  pending_warps_->clear();
   return count;
 }
 
@@ -1619,6 +1668,9 @@ size_t Field::DropRewards(const wz::MobTemplate& mob, const int16_t x,
     drop_pool_.Spawn(std::move(drop), now, user_pool_);
     ++dropped;
   }
+  if (dropped > 0) {
+    EnsureActiveRegistered();
+  }
   return dropped;
 }
 
@@ -1672,19 +1724,31 @@ std::optional<ObjectId> Field::DropReactorItem(
   drop.start_y = y;
   drop.created = now;
   drop.expires = now + constants::kDropExpireTime;
-  return drop_pool_.Spawn(std::move(drop), now, user_pool_);
+  const ObjectId id = drop_pool_.Spawn(std::move(drop), now, user_pool_);
+  EnsureActiveRegistered();
+  return id;
 }
 
 std::optional<ReactorHitResult> Field::OnReactorHit(
     const user::User& user, const ReactorHitRequest& request,
     const FieldClock::time_point now) {
-  return reactor_pool_.OnHit(user, request, now, user_pool_);
+  const std::optional<ReactorHitResult> result =
+      reactor_pool_.OnHit(user, request, now, user_pool_);
+  if (reactor_pool_.has_pending_respawns()) {
+    EnsureActiveRegistered();
+  }
+  return result;
 }
 
 std::optional<ReactorHitResult> Field::OnReactorClick(
     const user::User& user, const ObjectId object_id,
     const FieldClock::time_point now) {
-  return reactor_pool_.OnClick(user, object_id, now, user_pool_);
+  const std::optional<ReactorHitResult> result =
+      reactor_pool_.OnClick(user, object_id, now, user_pool_);
+  if (reactor_pool_.has_pending_respawns()) {
+    EnsureActiveRegistered();
+  }
+  return result;
 }
 
 void Field::OnDropPickUp(user::User& user, const DropPickUpRequest& request,
@@ -1742,13 +1806,9 @@ void Field::OnDropPickUp(user::User& user, const DropPickUpRequest& request,
   }
   item::ItemSlot item = *drop->item;
   if (drop->period_minutes != 0) {
-    std::visit(
-        [&](auto& slot) {
-          slot.base.date_expire =
-              util::NowUnixMillis() +
-              (int64_t{drop->period_minutes} * kMillisPerMinute);
-        },
-        item);
+    item::MutableBase(item).date_expire =
+        util::NowUnixMillis() +
+        (int64_t{drop->period_minutes} * kMillisPerMinute);
   }
   std::expected<inventory::InventoryChange, inventory::InventoryError> plan =
       user.PlanPickUp(item);
@@ -1823,7 +1883,9 @@ void Field::OnMobMove(const user::User& controller,
     }
   }
   if (next_attack_possible) {
-    static_cast<void>(mob->mutable_skill_state().ExpirePending(now));
+    if (mob->skill_state().pending().has_value()) {
+      static_cast<void>(mob->mutable_skill_state().ExpirePending(now));
+    }
     if (!mob->skill_state().pending().has_value()) {
       mob::MobBehaviorContext context = MakeMobContext(*mob, now);
       const std::optional<mob::MobSkillCommand> command = mob::PickNextSkill(
@@ -2080,7 +2142,9 @@ bool Field::UpdateMob(const ObjectId mob_id, const FieldClock::time_point now) {
     }
   }
   static_cast<void>(mob->RegenMp(now));
-  static_cast<void>(mob->mutable_skill_state().ExpirePending(now));
+  if (mob->skill_state().pending().has_value()) {
+    static_cast<void>(mob->mutable_skill_state().ExpirePending(now));
+  }
   if (mob->behavior() != nullptr && mob->behavior()->wake_at() <= now) {
     mob::MobBehaviorContext context = MakeMobContext(*mob, now);
     mob->behavior()->Wake(*mob, context);

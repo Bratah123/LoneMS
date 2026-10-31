@@ -137,6 +137,7 @@ class DropPool {
   [[nodiscard]] const Drop* Find(ObjectId id) const { return drops_.Find(id); }
   [[nodiscard]] std::span<const Drop> drops() const { return drops_.objects(); }
   [[nodiscard]] size_t size() const { return drops_.size(); }
+  [[nodiscard]] bool empty() const noexcept { return drops_.empty(); }
 
   // LP 840 per visible drop: landed once shown, else kCreate with its delay
   void SendEnterField(const user::User& user, DropClock::time_point now) const;

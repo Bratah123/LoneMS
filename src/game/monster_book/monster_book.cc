@@ -113,7 +113,7 @@ item::ItemSlotEquip BuildCodexEquip(const CharacterData& character,
   const wz::MonsterBookInfo& book = wz::MonsterBookInfo::Get();
   item::ItemSlot made =
       item::MakeItem(source, constants::kCodexItemId, 1, sn, 0);
-  item::ItemSlotEquip equip = std::get<item::ItemSlotEquip>(std::move(made));
+  item::ItemSlotEquip equip = std::move(*item::GetMutableEquip(made));
   if (const wz::MonsterBookGeneralStats* stats =
           book.GetGeneralStats(CalculateCompletedSetScore(character))) {
     equip.item.str = stats->inc_str;

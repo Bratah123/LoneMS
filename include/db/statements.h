@@ -48,6 +48,8 @@ enum class StatementId : uint16_t {
   kSelectCharacterDataEx,
   kDeleteCharacterDataEx,
   kInsertCharacterDataEx,
+  kUpsertCharacterDataEx,
+  kSelectCharacterChildMask,
   kSelectPartiesByWorld,
   kSelectPartyMembersByWorld,
   kUpsertParty,

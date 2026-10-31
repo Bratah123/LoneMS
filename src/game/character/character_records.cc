@@ -1,9 +1,14 @@
 #include "game/character/character_records.h"
 
 #include <algorithm>
+#include <array>
+#include <atomic>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
+#include <mutex>
+#include <new>
 #include <span>
 #include <string_view>
 #include <vector>
@@ -14,6 +19,93 @@
 #include "util/time.h"
 
 namespace lonems::game::character {
+
+namespace {
+
+constexpr size_t kMillisChunkBits = 8;
+constexpr size_t kMillisChunkSize = size_t{1} << kMillisChunkBits;
+constexpr size_t kMillisMaxChunks = 16384;
+constexpr uint32_t kMillisNoFree = 0xFFFFFFFFU;
+
+struct MillisCell {
+  std::atomic<uint32_t> refs{0};
+  uint32_t next_free = kMillisNoFree;
+  int64_t value = 0;
+};
+
+struct MillisPool {
+  std::mutex mutex;
+  std::array<std::atomic<MillisCell*>, kMillisMaxChunks> chunks{};
+  uint32_t allocated = 0;
+  uint32_t free_head = kMillisNoFree;
+
+  [[nodiscard]] MillisCell& CellAt(uint32_t index) noexcept {
+    MillisCell* chunk = chunks[index >> kMillisChunkBits].load(
+        std::memory_order_acquire);
+    return chunk[index & (kMillisChunkSize - 1U)];
+  }
+};
+
+MillisPool& GetMillisPool() noexcept {
+  // NOLINTNEXTLINE(cppcoreguidelines-owning-memory,bugprone-unhandled-exception-at-new)
+  static auto* const pool = new MillisPool();
+  return *pool;
+}
+
+}  // namespace
+
+uint32_t CompactUnixMillis::AllocPool(const int64_t ms) {
+  MillisPool& pool = GetMillisPool();
+  const std::scoped_lock lock(pool.mutex);
+  uint32_t index = kMillisNoFree;
+  if (pool.free_head != kMillisNoFree) {
+    index = pool.free_head;
+    MillisCell& cell = pool.CellAt(index);
+    pool.free_head = cell.next_free;
+    cell.value = ms;
+    cell.refs.store(1, std::memory_order_release);
+    return index;
+  }
+  index = pool.allocated;
+  const uint32_t chunk_id = index >> kMillisChunkBits;
+  if (chunk_id >= kMillisMaxChunks) [[unlikely]] {
+    throw std::bad_alloc();
+  }
+  const uint32_t offset = index & (kMillisChunkSize - 1U);
+  if (offset == 0) {
+    // NOLINTNEXTLINE(cppcoreguidelines-owning-memory)
+    auto* chunk = new MillisCell[kMillisChunkSize];
+    chunk[0].value = ms;
+    chunk[0].refs.store(1, std::memory_order_relaxed);
+    pool.chunks[chunk_id].store(chunk, std::memory_order_release);
+    pool.allocated = index + 1U;
+    return index;
+  }
+  MillisCell& cell = pool.CellAt(index);
+  cell.value = ms;
+  cell.refs.store(1, std::memory_order_release);
+  pool.allocated = index + 1U;
+  return index;
+}
+
+void CompactUnixMillis::RetainPool(const uint32_t index) noexcept {
+  GetMillisPool().CellAt(index).refs.fetch_add(1, std::memory_order_relaxed);
+}
+
+void CompactUnixMillis::ReleasePool(const uint32_t index) noexcept {
+  MillisPool& pool = GetMillisPool();
+  MillisCell& cell = pool.CellAt(index);
+  if (cell.refs.fetch_sub(1, std::memory_order_acq_rel) != 1) {
+    return;
+  }
+  const std::scoped_lock lock(pool.mutex);
+  cell.next_free = pool.free_head;
+  pool.free_head = index;
+}
+
+int64_t CompactUnixMillis::ReadPool(const uint32_t index) noexcept {
+  return GetMillisPool().CellAt(index).value;
+}
 
 namespace {
 
@@ -46,14 +138,26 @@ void DecodeText(net::InPacket& packet, util::FixedString<N>& text) {
   text.assign(packet.DecodeStr());
 }
 
+template <size_t N>
+void DecodeCompactText(net::InPacket& packet, CompactString<N>& text,
+                       const size_t max_len) {
+  const std::string_view decoded = packet.DecodeStr();
+  text.assign(decoded.substr(0, std::min(decoded.size(), max_len)));
+}
+
 }  // namespace
 
 namespace {
 
 template <typename Record>
-void Renumber(std::vector<Record>& records) {
-  for (size_t i = 0; i < records.size(); ++i) {
-    records[i].seq = static_cast<uint16_t>(i);
+void Renumber(CompactVec<Record>& records) {
+  if (records.empty()) {
+    return;
+  }
+  Record* data = records.data();
+  const size_t n = records.size();
+  for (size_t i = 0; i < n; ++i) {
+    data[i].seq = static_cast<uint16_t>(i);
   }
 }
 
@@ -685,7 +789,7 @@ void BasicEffDamageSkin::Decode(net::InPacket& packet) {
   effect_on = static_cast<int32_t>(packet.Decode4());
   effect_serial = static_cast<int32_t>(packet.Decode4());
   unknown_effect_time = DecodeTime(packet);
-  DecodeText(packet, effect_name);
+  DecodeCompactText(packet, effect_name, kRecordTextLength);
   damage_skin_id = static_cast<int32_t>(packet.Decode4());
 }
 
@@ -800,7 +904,13 @@ void RedLeafFriendshipInfo::Decode(net::InPacket& packet) {
   unknown_value1 = static_cast<int32_t>(packet.Decode4());
   count = static_cast<int32_t>(packet.Decode4());
   unknown_value3 = static_cast<int32_t>(packet.Decode4());
-  entries.assign(packet.DecodeBuffer(kRedLeafFriendshipEntriesLength));
+  const std::span<const uint8_t> raw =
+      packet.DecodeBuffer(kRedLeafFriendshipEntriesLength);
+  if (std::ranges::any_of(raw, [](uint8_t b) { return b != 0; })) {
+    entries.assign(raw);
+  } else {
+    entries = {};
+  }
 }
 
 void EventNameTag::Encode(net::OutPacket& packet) const {
@@ -810,8 +920,8 @@ void EventNameTag::Encode(net::OutPacket& packet) const {
 
 EventNameTag GetEventNameTag(const CharacterRecords& records,
                              const uint8_t category) {
-  const auto found = std::ranges::find(records.event_name_tags, category,
-                                       &EventNameTag::category);
+  const auto* const found = std::ranges::find(records.event_name_tags, category,
+                                              &EventNameTag::category);
   if (found == records.event_name_tags.end()) {
     EventNameTag none;
     none.category = category;

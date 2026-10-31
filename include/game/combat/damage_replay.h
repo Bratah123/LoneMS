@@ -29,17 +29,18 @@ namespace lonems::game::combat {
 
 // The randoms one attack packet drew from CalcDamage +0, a block per target
 struct AttackDraws {
-  std::array<CalcDamageRandoms, kMaxAttackTargets> randoms{};
+  CombatInplaceVector<CalcDamageRandoms, kMaxAttackTargets> randoms;
   size_t count = 0;
   // The stream and every resync candidate before these draws
   Rand32 before;
-  std::array<Rand32, constants::kMaxDamageReplayCandidates> candidates_before{};
+  CombatInplaceVector<Rand32, constants::kMaxDamageReplayCandidates>
+      candidates_before;
   size_t candidate_count = 0;
   // Blocks drawn since the seed before this packet
   uint64_t first_block = 0;
 
   [[nodiscard]] std::span<const CalcDamageRandoms> blocks() const {
-    return std::span(randoms).first(count);
+    return {randoms.data(), std::min<size_t>(count, randoms.size())};
   }
 };
 
@@ -49,7 +50,7 @@ struct ReplayTarget {
   size_t index = 0;
   CalcDamageMob mob;
   // The mob's statuses, which mob.statuses views
-  std::array<CalcDamageMobStatus, mob::kMaxMobTemporaryStats> statuses{};
+  util::InplaceVector<CalcDamageMobStatus, mob::kMaxMobTemporaryStats> statuses;
   // The MDamageInput mob zone members, which differ by mob
   bool has_mob_zone = false;
   int32_t mob_zone_in_rate = 0;
@@ -62,12 +63,27 @@ struct ReplayTarget {
   int32_t freeze_count = 0;
   // CMob +2124, which the attack's target byte must equal
   uint8_t calc_damage_stat_index = 0;
-  // The MP the attacker's CMob holds (sub_148AC50), nullopt when not known
-  std::optional<int32_t> client_mp;
   // Why no attack on this mob is replayed, kExact when one may be
   CalcDamageSupport support = CalcDamageSupport::kExact;
+  // The MP the attacker's CMob holds (sub_148AC50), nullopt when not known
+  std::optional<int32_t> client_mp;
+  // Cached WZ lookups populated by FillReplayTarget so multi-candidate
+  // DamageReplay::Resolve avoids repeated MobInfo/ItemInfo binary searches
+  int32_t cached_template_id = 0;
+  int32_t mob_job_category = -1;
+  int32_t mob_category = 0;
+  int32_t hp_tag_color = 0;
+  int32_t template_max_mp = 0;
+  int32_t template_weapon = 0;
+  int32_t template_fixed_damage = 0;
+  int32_t template_fixed_damage_r = 0;
+  std::optional<uint8_t> equip_upgrade_group;
+  bool template_cached = false;
+  bool has_wz_mob_template = false;
+  bool only_normal_attack = false;
+  bool has_damaged_by_selected_skills = false;
 
-  ReplayTarget() = default;
+  ReplayTarget() noexcept {}  // NOLINT(modernize-use-equals-default)
   ReplayTarget(const ReplayTarget&) = delete;
   ReplayTarget& operator=(const ReplayTarget&) = delete;
   ReplayTarget(ReplayTarget&&) = delete;
@@ -133,11 +149,11 @@ struct AttackReplayInput {
   // Why no target of this attack is replayed, kExact when they may be
   CalcDamageSupport support = CalcDamageSupport::kExact;
   // The other states the client may have computed the attack in, in order
-  std::array<ReplayVariant, constants::kMaxReplayVariants> variants{};
+  CombatInplaceVector<ReplayVariant, constants::kMaxReplayVariants> variants;
   size_t variant_count = 0;
 
   [[nodiscard]] std::span<const ReplayVariant> variant_list() const {
-    return std::span(variants).first(variant_count);
+    return {variants.data(), std::min<size_t>(variant_count, variants.size())};
   }
 };
 

@@ -179,7 +179,7 @@ void HandleLostItem(const user::User& user, net::InPacket& packet) {
   const uint32_t count = packet.Decode4();
   const wz::QuestTemplate* quest = FindQuest(quest_id);
   if (packet.failed() || quest == nullptr ||
-      count > quest->start_act().items.size() ||
+      count > quest->start_act().items().size() ||
       packet.remaining() != count * sizeof(uint32_t)) {
     return;
   }

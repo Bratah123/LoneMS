@@ -250,22 +250,36 @@ void MovePath::Decode(net::InPacket& packet, const bool with_trailer) {
   start_y_ = DecodeI16(packet);
   start_vx_ = DecodeI16(packet);
   start_vy_ = DecodeI16(packet);
-  elem_count_ = packet.Decode1();
-  const MovePathElem start{.x = start_x_, .y = start_y_};
-  for (size_t index = 0; index < elem_count_ && !packet.failed(); ++index) {
-    elems_[index] = MovePathElem{};
-    DecodeElem(packet, elems_[index], index == 0 ? start : elems_[index - 1]);
-  }
+  elems_.clear();
   key_pad_state_count_ = 0;
+  key_pad_states_.clear();
   rect_ = MovePathRect{};
-  if (!with_trailer) {
+  const size_t elem_count = packet.Decode1();
+  const MovePathElem start{.x = start_x_, .y = start_y_};
+  for (size_t index = 0; index < elem_count && !packet.failed(); ++index) {
+    MovePathElem elem{};
+    DecodeElem(packet, elem, index == 0 ? start : elems_[index - 1]);
+    if (!packet.failed()) {
+      elems_.push_back(elem);
+    }
+  }
+  if (!with_trailer || packet.failed()) {
     return;
   }
-  key_pad_state_count_ = packet.Decode1();
-  const size_t key_pad_bytes = (key_pad_state_count_ + 1) / 2;
-  for (size_t index = 0; index < key_pad_bytes; ++index) {
-    key_pad_states_[index] = packet.Decode1();
+  const uint8_t key_pad_state_count = packet.Decode1();
+  const size_t key_pad_bytes =
+      (static_cast<size_t>(key_pad_state_count) + 1) / 2;
+  for (size_t index = 0; index < key_pad_bytes && !packet.failed(); ++index) {
+    const uint8_t byte = packet.Decode1();
+    if (!packet.failed()) {
+      key_pad_states_.push_back(byte);
+    }
   }
+  if (packet.failed()) {
+    key_pad_states_.clear();
+    return;
+  }
+  key_pad_state_count_ = key_pad_state_count;
   rect_.left = DecodeI16(packet);
   rect_.top = DecodeI16(packet);
   rect_.right = DecodeI16(packet);
@@ -278,17 +292,16 @@ void MovePath::Encode(net::OutPacket& packet, const bool with_trailer) const {
   EncodeI16(packet, start_y_);
   EncodeI16(packet, start_vx_);
   EncodeI16(packet, start_vy_);
-  packet.Encode1(static_cast<uint8_t>(elem_count_));
+  packet.Encode1(static_cast<uint8_t>(elems_.size()));
   for (const MovePathElem& elem : elems()) {
     EncodeElem(packet, elem);
   }
   if (!with_trailer) {
     return;
   }
-  packet.Encode1(static_cast<uint8_t>(key_pad_state_count_));
-  const size_t key_pad_bytes = (key_pad_state_count_ + 1) / 2;
-  for (size_t index = 0; index < key_pad_bytes; ++index) {
-    packet.Encode1(key_pad_states_[index]);
+  packet.Encode1(key_pad_state_count_);
+  for (const uint8_t state : key_pad_states_) {
+    packet.Encode1(state);
   }
   EncodeI16(packet, rect_.left);
   EncodeI16(packet, rect_.top);

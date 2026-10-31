@@ -2,8 +2,11 @@
 #define LONEMS_WZ_ITEM_INFO_H_
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
+#include <memory>
 #include <optional>
 #include <span>
 #include <string_view>
@@ -12,6 +15,55 @@
 #include "wz/wz_package.h"
 
 namespace lonems::wz {
+
+#ifndef LONEMS_WZ_INTERNED_STRING_DEFINED_
+#define LONEMS_WZ_INTERNED_STRING_DEFINED_
+// Compact 8-byte view over an interned WzPackage string pool entry (whose
+// 4-byte little-endian byte length immediately precedes data_ in WzPackage).
+class WzInternedString {
+ public:
+  constexpr WzInternedString() noexcept = default;
+
+  [[nodiscard]] static constexpr WzInternedString FromPackageString(
+      std::string_view s) noexcept {
+    return WzInternedString(s.empty() ? nullptr : s.data());
+  }
+
+  [[nodiscard]] std::string_view view() const noexcept {
+    if (data_ == nullptr) {
+      return {};
+    }
+    uint32_t length = 0;
+    std::memcpy(&length, data_ - sizeof(uint32_t), sizeof(length));
+    return {data_, length};
+  }
+
+  // NOLINTNEXTLINE(google-explicit-constructor)
+  [[nodiscard]] operator std::string_view() const noexcept { return view(); }
+
+  [[nodiscard]] constexpr bool empty() const noexcept {
+    return data_ == nullptr;
+  }
+  [[nodiscard]] size_t size() const noexcept { return view().size(); }
+  [[nodiscard]] constexpr const char* data() const noexcept { return data_; }
+
+  [[nodiscard]] friend bool operator==(WzInternedString lhs,
+                                       WzInternedString rhs) noexcept {
+    return lhs.data_ == rhs.data_ || lhs.view() == rhs.view();
+  }
+  [[nodiscard]] friend bool operator==(WzInternedString lhs,
+                                       std::string_view rhs) noexcept {
+    return lhs.view() == rhs;
+  }
+
+ private:
+  constexpr explicit WzInternedString(const char* data) noexcept
+      : data_(data) {}
+
+  const char* data_ = nullptr;
+};
+static_assert(sizeof(WzInternedString) == sizeof(const char*));
+#endif  // LONEMS_WZ_INTERNED_STRING_DEFINED_
 
 #define LONEMS_ITEM_INFO_INTS(F)                                               \
   F(kAcc, acc, "acc")                                                          \
@@ -586,14 +638,14 @@ namespace lonems::wz {
 
 #define LONEMS_ITEM_ENUM(name, accessor, key) name,
 enum class ItemInfoInt : uint16_t { LONEMS_ITEM_INFO_INTS(LONEMS_ITEM_ENUM) };
-enum class ItemInfoDouble : uint16_t {
+enum class ItemInfoDouble : uint8_t {
   LONEMS_ITEM_INFO_DOUBLES(LONEMS_ITEM_ENUM)
 };
-enum class ItemInfoString : uint16_t {
+enum class ItemInfoString : uint8_t {
   LONEMS_ITEM_INFO_STRINGS(LONEMS_ITEM_ENUM)
 };
-enum class ItemSpecInt : uint16_t { LONEMS_ITEM_SPEC_INTS(LONEMS_ITEM_ENUM) };
-enum class ItemSpecString : uint16_t {
+enum class ItemSpecInt : uint8_t { LONEMS_ITEM_SPEC_INTS(LONEMS_ITEM_ENUM) };
+enum class ItemSpecString : uint8_t {
   LONEMS_ITEM_SPEC_STRINGS(LONEMS_ITEM_ENUM)
 };
 #undef LONEMS_ITEM_ENUM
@@ -613,6 +665,14 @@ class ItemValues {
       : values_(values) {}
 
   [[nodiscard]] const ItemValue<Field, Value>* Find(Field field) const {
+    if (values_.size() <= 8) {
+      for (const ItemValue<Field, Value>& entry : values_) {
+        if (entry.field == field) {
+          return &entry;
+        }
+      }
+      return nullptr;
+    }
     const auto found = std::ranges::lower_bound(
         values_, field, {}, &ItemValue<Field, Value>::field);
     return found != values_.end() && found->field == field ? &*found : nullptr;
@@ -630,35 +690,210 @@ class ItemValues {
   std::span<const ItemValue<Field, Value>> values_;
 };
 
-using ItemInfoInts = ItemValues<ItemInfoInt, int32_t>;
-using ItemInfoDoubles = ItemValues<ItemInfoDouble, double>;
-using ItemInfoStrings = ItemValues<ItemInfoString, std::string_view>;
-using ItemSpecInts = ItemValues<ItemSpecInt, int32_t>;
-using ItemSpecStrings = ItemValues<ItemSpecString, std::string_view>;
+// Parallel field/value slices so string_view/double/int values pay no padding
+template <typename Field, typename Value, typename Stored = Value>
+class CompactItemValues {
+ public:
+  class AllView {
+   public:
+    class Iterator {
+     public:
+      Iterator(const Field* fields, const Stored* values, size_t index) noexcept
+          : fields_(fields), values_(values), index_(index) {}
 
-// KMST CItemInfo::EQUIPITEM: the keys IsAbleToEquip 0x98B420 and the set
-// passes read, flat so get_real_equip does no sparse lookup
+      [[nodiscard]] ItemValue<Field, Value> operator*() const noexcept {
+        return {.field = fields_[index_],
+                .value = static_cast<Value>(values_[index_])};
+      }
+      Iterator& operator++() noexcept {
+        ++index_;
+        return *this;
+      }
+      [[nodiscard]] bool operator==(const Iterator& other) const noexcept {
+        return index_ == other.index_;
+      }
+
+     private:
+      const Field* fields_ = nullptr;
+      const Stored* values_ = nullptr;
+      size_t index_ = 0;
+    };
+
+    AllView(const Field* fields, const Stored* values, size_t size) noexcept
+        : fields_(fields), values_(values), size_(size) {}
+
+    [[nodiscard]] Iterator begin() const noexcept {
+      return {fields_, values_, 0};
+    }
+    [[nodiscard]] Iterator end() const noexcept {
+      return {fields_, values_, size_};
+    }
+    [[nodiscard]] size_t size() const noexcept { return size_; }
+    [[nodiscard]] bool empty() const noexcept { return size_ == 0; }
+
+   private:
+    const Field* fields_ = nullptr;
+    const Stored* values_ = nullptr;
+    size_t size_ = 0;
+  };
+
+  CompactItemValues() = default;
+  CompactItemValues(const Field* fields, const Stored* values,
+                    size_t size) noexcept
+      : fields_(fields), values_(values), size_(size) {}
+
+  [[nodiscard]] bool Has(Field field) const noexcept {
+    return FindIndex(field) != kMissing;
+  }
+  [[nodiscard]] Value Get(Field field) const noexcept {
+    const size_t index = FindIndex(field);
+    return index != kMissing ? static_cast<Value>(values_[index]) : Value{};
+  }
+  [[nodiscard]] AllView all() const noexcept {
+    return {fields_, values_, size_};
+  }
+  [[nodiscard]] size_t size() const noexcept { return size_; }
+  [[nodiscard]] bool empty() const noexcept { return size_ == 0; }
+
+ private:
+  static constexpr size_t kMissing = static_cast<size_t>(-1);
+
+  [[nodiscard]] size_t FindIndex(Field field) const noexcept {
+    if (size_ <= 12) {
+      for (size_t i = 0; i < size_; ++i) {
+        if (fields_[i] == field) {
+          return i;
+        }
+      }
+      return kMissing;
+    }
+    const Field* begin = fields_;
+    const Field* end = fields_ + size_;
+    const Field* found = std::lower_bound(begin, end, field);
+    return found != end && *found == field ? static_cast<size_t>(found - begin)
+                                           : kMissing;
+  }
+
+  const Field* fields_ = nullptr;
+  const Stored* values_ = nullptr;
+  size_t size_ = 0;
+};
+
+using ItemInfoInts = CompactItemValues<ItemInfoInt, int32_t>;
+using ItemInfoDoubles = CompactItemValues<ItemInfoDouble, double>;
+using ItemInfoStrings =
+    CompactItemValues<ItemInfoString, std::string_view, WzInternedString>;
+using ItemSpecInts = CompactItemValues<ItemSpecInt, int32_t>;
+using ItemSpecStrings =
+    CompactItemValues<ItemSpecString, std::string_view, WzInternedString>;
+
+// info/epic/Skill/<n>, read for equips with epicItem != 0
+struct ItemEpicSkill {
+  int32_t skill_id = 0;
+  int32_t level = 0;
+};
+
+// Directory child of spec (con field range or unmapped node key)
+struct ItemSpecCondition {
+  std::string_view unmapped_key;
+  int32_t first_field = 0;
+  int32_t last_field = 0;
+};
+
+// CItemInfo::EQUIPITEM fixedOption: info/option/<i> of an equip
+struct ItemFixedOption {
+  int32_t option = 0;
+  int32_t level = 0;
+};
+
+// EQUIPITEM fields GetItemPotentialOptionLevel 0x9877E0 reads, if any is set
+struct EquipFixedOptions {
+  int32_t item_id = 0;
+  // nFixedOptionLevel, info/fixedOptionLevel
+  int32_t fixed_option_level = 0;
+  std::span<const ItemFixedOption> fixed_options;
+};
+
+// Pre-parsed spec/reward and spec/familiar child nodes for FamiliarInfo::Load
+struct ItemFamiliarPassiveSpec {
+  int32_t item_id = 0;
+  int32_t reward_meso = 0;
+  int32_t dec_fatigue = 0;
+  std::span<const uint32_t> fatigue_targets;
+};
+
+// KMST CItemInfo::EQUIPITEM: the keys IsAbleToEquip 0x98B420 and the set /
+// RecalcStats passes read, flat so get_real_equip and BasicStat do no sparse
+// lookup
 struct EquipItem {
   int32_t item_id = 0;
-  int32_t req_level = 0;
-  int32_t req_str = 0;
-  int32_t req_dex = 0;
-  int32_t req_int = 0;
-  int32_t req_luk = 0;
-  int32_t req_pop = 0;
-  int32_t req_job = 0;
-  int32_t req_job2 = 0;
-  int32_t req_spec_job = 0;
-  int32_t req_race = 0;
   int32_t durability = 0;
-  int32_t grade = 0;
   int32_t android_key = 0;
-  int32_t set_item_id = 0;
-  int32_t joker_to_set_item = 0;
-  int32_t no_potential_fieldtype = 0;
+  int16_t req_level = 0;
+  int16_t req_str = 0;
+  int16_t req_dex = 0;
+  int16_t req_int = 0;
+  int16_t req_luk = 0;
+  int16_t req_pop = 0;
+  int16_t req_job = 0;
+  int16_t req_job2 = 0;
+  int16_t req_spec_job = 0;
+  int16_t set_item_id = 0;
+  uint8_t req_race = 0;
+  uint8_t reduce_req = 0;
+  uint8_t cube_ex_base_option_level = 0;
+  int8_t grade = 0;
+  int8_t joker_to_set_item = 0;
+  int8_t no_potential_fieldtype = 0;
+  int8_t inc_mh_pr = 0;
+  int8_t inc_mm_pr = 0;
   bool cash = false;
   bool has_no_potential_fieldtype = false;
 };
+static_assert(sizeof(EquipItem) == 44);
+
+namespace detail {
+
+inline constexpr uint16_t kNoEquipIndex = 0xFFFF;
+
+struct ItemSpanRange {
+  int32_t item_id = 0;
+  uint32_t offset = 0;
+  uint32_t count = 0;
+};
+
+struct ItemStorage {
+  std::vector<EquipItem> equip_items;
+  std::vector<ItemInfoInt> info_int_keys;
+  std::vector<int32_t> info_int_values;
+  std::vector<ItemInfoDouble> info_double_keys;
+  std::vector<double> info_double_values;
+  std::vector<ItemInfoString> info_string_keys;
+  std::vector<WzInternedString> info_string_values;
+  std::vector<ItemSpecInt> spec_int_keys;
+  std::vector<int32_t> spec_int_values;
+  std::vector<ItemSpecString> spec_string_keys;
+  std::vector<WzInternedString> spec_string_values;
+  std::vector<ItemSpanRange> epic_skill_ranges;
+  std::vector<ItemEpicSkill> epic_skills;
+  std::vector<ItemSpanRange> spec_condition_ranges;
+  std::vector<ItemSpecCondition> spec_conditions;
+  std::vector<EquipFixedOptions> equip_fixed_options;
+  std::vector<ItemFixedOption> fixed_options;
+  std::vector<ItemFamiliarPassiveSpec> familiar_passive_specs;
+  std::vector<uint32_t> familiar_fatigue_targets;
+};
+
+inline constexpr std::array<std::string_view, 30> kItemCategoryNames = {
+    "",          "Consume",       "Install",   "Etc",       "Cash",
+    "Special",   "Pet",           "Face",      "Hair",      "Familiar",
+    "Cap",       "Accessory",     "Coat",      "Longcoat",  "Pants",
+    "Shoes",     "Glove",         "Shield",    "Cape",      "Ring",
+    "MonsterBook", "Totem",       "Bits",      "Mechanic",  "Android",
+    "Weapon",    "PetEquip",      "MonsterBattle", "Dragon", "TamingMob",
+};
+
+}  // namespace detail
 
 class ItemTemplate;
 
@@ -667,72 +902,176 @@ class ItemTemplate;
 
 class ItemTemplate {
  public:
-  [[nodiscard]] int32_t item_id() const { return item_id_; }
+  [[nodiscard]] int32_t item_id() const noexcept { return item_id_; }
   // The Item.wz or Character.wz folder it came from ("Consume", "Weapon")
-  [[nodiscard]] std::string_view category() const { return category_; }
-
-  [[nodiscard]] const ItemInfoInts& info_ints() const { return info_ints_; }
-  [[nodiscard]] const ItemInfoDoubles& info_doubles() const {
-    return info_doubles_;
-  }
-  [[nodiscard]] const ItemInfoStrings& info_strings() const {
-    return info_strings_;
-  }
-  [[nodiscard]] const ItemSpecInts& spec_ints() const { return spec_ints_; }
-  [[nodiscard]] const ItemSpecStrings& spec_strings() const {
-    return spec_strings_;
+  [[nodiscard]] std::string_view category() const noexcept {
+    return detail::kItemCategoryNames[category_];
   }
 
-#define LONEMS_ITEM_GETTER(name, accessor, key) \
-  [[nodiscard]] int32_t accessor() const {      \
-    return info_ints_.Get(ItemInfoInt::name);   \
+  [[nodiscard]] ItemInfoInts info_ints() const noexcept {
+    if (storage_ == nullptr || info_int_count_ == 0) {
+      return {};
+    }
+    return {storage_->info_int_keys.data() + info_int_offset_,
+            storage_->info_int_values.data() + info_int_offset_,
+            info_int_count_};
+  }
+  [[nodiscard]] ItemInfoDoubles info_doubles() const noexcept {
+    if (storage_ == nullptr || info_double_count_ == 0) {
+      return {};
+    }
+    return {storage_->info_double_keys.data() + info_double_offset_,
+            storage_->info_double_values.data() + info_double_offset_,
+            info_double_count_};
+  }
+  [[nodiscard]] ItemInfoStrings info_strings() const noexcept {
+    if (storage_ == nullptr || info_string_count_ == 0) {
+      return {};
+    }
+    return {storage_->info_string_keys.data() + info_string_offset_,
+            storage_->info_string_values.data() + info_string_offset_,
+            info_string_count_};
+  }
+  [[nodiscard]] ItemSpecInts spec_ints() const noexcept {
+    if (storage_ == nullptr || spec_int_count_ == 0) {
+      return {};
+    }
+    return {storage_->spec_int_keys.data() + spec_int_offset_,
+            storage_->spec_int_values.data() + spec_int_offset_,
+            spec_int_count_};
+  }
+  [[nodiscard]] ItemSpecStrings spec_strings() const noexcept {
+    if (storage_ == nullptr || spec_string_count_ == 0) {
+      return {};
+    }
+    return {storage_->spec_string_keys.data() + spec_string_offset_,
+            storage_->spec_string_values.data() + spec_string_offset_,
+            spec_string_count_};
+  }
+
+#define LONEMS_ITEM_GETTER(name, accessor, key)                                \
+  [[nodiscard]] int32_t accessor() const noexcept {                            \
+    if constexpr (ItemInfoInt::name == ItemInfoInt::kSlotMax) {                \
+      return slot_max_;                                                        \
+    } else if constexpr (ItemInfoInt::name == ItemInfoInt::kPrice) {           \
+      return price_;                                                           \
+    } else if constexpr (ItemInfoInt::name == ItemInfoInt::kReqLevel) {        \
+      return CachedEquipInt(&EquipItem::req_level, ItemInfoInt::name);         \
+    } else if constexpr (ItemInfoInt::name == ItemInfoInt::kReqStr) {          \
+      return CachedEquipInt(&EquipItem::req_str, ItemInfoInt::name);           \
+    } else if constexpr (ItemInfoInt::name == ItemInfoInt::kReqDex) {          \
+      return CachedEquipInt(&EquipItem::req_dex, ItemInfoInt::name);           \
+    } else if constexpr (ItemInfoInt::name == ItemInfoInt::kReqInt) {          \
+      return CachedEquipInt(&EquipItem::req_int, ItemInfoInt::name);           \
+    } else if constexpr (ItemInfoInt::name == ItemInfoInt::kReqLuk) {          \
+      return CachedEquipInt(&EquipItem::req_luk, ItemInfoInt::name);           \
+    } else if constexpr (ItemInfoInt::name == ItemInfoInt::kReqPop) {          \
+      return CachedEquipInt(&EquipItem::req_pop, ItemInfoInt::name);           \
+    } else if constexpr (ItemInfoInt::name == ItemInfoInt::kReqJob) {          \
+      return CachedEquipInt(&EquipItem::req_job, ItemInfoInt::name);           \
+    } else if constexpr (ItemInfoInt::name == ItemInfoInt::kReqJob2) {         \
+      return CachedEquipInt(&EquipItem::req_job2, ItemInfoInt::name);          \
+    } else if constexpr (ItemInfoInt::name == ItemInfoInt::kReqSpecJob) {      \
+      return CachedEquipInt(&EquipItem::req_spec_job, ItemInfoInt::name);      \
+    } else if constexpr (ItemInfoInt::name == ItemInfoInt::kReqRace) {         \
+      return CachedEquipInt(&EquipItem::req_race, ItemInfoInt::name);          \
+    } else if constexpr (ItemInfoInt::name == ItemInfoInt::kDurability) {      \
+      return CachedEquipInt(&EquipItem::durability, ItemInfoInt::name);        \
+    } else if constexpr (ItemInfoInt::name == ItemInfoInt::kGrade) {           \
+      return CachedEquipInt(&EquipItem::grade, ItemInfoInt::name);             \
+    } else if constexpr (ItemInfoInt::name == ItemInfoInt::kAndroidKey) {      \
+      return CachedEquipInt(&EquipItem::android_key, ItemInfoInt::name);       \
+    } else if constexpr (ItemInfoInt::name == ItemInfoInt::kSetItemId) {       \
+      return CachedEquipInt(&EquipItem::set_item_id, ItemInfoInt::name);       \
+    } else if constexpr (ItemInfoInt::name == ItemInfoInt::kJokerToSetItem) {  \
+      return CachedEquipInt(&EquipItem::joker_to_set_item, ItemInfoInt::name); \
+    } else if constexpr (ItemInfoInt::name ==                                  \
+                         ItemInfoInt::kNoPotentialFieldtype) {                 \
+      return CachedEquipInt(&EquipItem::no_potential_fieldtype,                \
+                            ItemInfoInt::name);                                \
+    } else if constexpr (ItemInfoInt::name == ItemInfoInt::kReduceReq) {       \
+      return CachedEquipInt(&EquipItem::reduce_req, ItemInfoInt::name);        \
+    } else if constexpr (ItemInfoInt::name ==                                  \
+                         ItemInfoInt::kCubeExBaseOptionLevel) {                \
+      return CachedEquipInt(&EquipItem::cube_ex_base_option_level,             \
+                            ItemInfoInt::name);                                \
+    } else if constexpr (ItemInfoInt::name == ItemInfoInt::kIncMhPr) {         \
+      return CachedEquipInt(&EquipItem::inc_mh_pr, ItemInfoInt::name);         \
+    } else if constexpr (ItemInfoInt::name == ItemInfoInt::kIncMmPr) {         \
+      return CachedEquipInt(&EquipItem::inc_mm_pr, ItemInfoInt::name);         \
+    } else {                                                                   \
+      return info_ints().Get(ItemInfoInt::name);                               \
+    }                                                                          \
   }
   LONEMS_ITEM_INFO_INTS(LONEMS_ITEM_GETTER)
 #undef LONEMS_ITEM_GETTER
-#define LONEMS_ITEM_GETTER(name, accessor, key)     \
-  [[nodiscard]] double accessor() const {           \
-    return info_doubles_.Get(ItemInfoDouble::name); \
+#define LONEMS_ITEM_GETTER(name, accessor, key)              \
+  [[nodiscard]] double accessor() const noexcept {           \
+    return info_doubles().Get(ItemInfoDouble::name);         \
   }
   LONEMS_ITEM_INFO_DOUBLES(LONEMS_ITEM_GETTER)
 #undef LONEMS_ITEM_GETTER
-#define LONEMS_ITEM_GETTER(name, accessor, key)     \
-  [[nodiscard]] std::string_view accessor() const { \
-    return info_strings_.Get(ItemInfoString::name); \
+#define LONEMS_ITEM_GETTER(name, accessor, key)              \
+  [[nodiscard]] std::string_view accessor() const noexcept { \
+    return info_strings().Get(ItemInfoString::name);         \
   }
   LONEMS_ITEM_INFO_STRINGS(LONEMS_ITEM_GETTER)
 #undef LONEMS_ITEM_GETTER
-#define LONEMS_ITEM_GETTER(name, accessor, key)   \
-  [[nodiscard]] int32_t spec_##accessor() const { \
-    return spec_ints_.Get(ItemSpecInt::name);     \
+#define LONEMS_ITEM_GETTER(name, accessor, key)            \
+  [[nodiscard]] int32_t spec_##accessor() const noexcept { \
+    return spec_ints().Get(ItemSpecInt::name);             \
   }
   LONEMS_ITEM_SPEC_INTS(LONEMS_ITEM_GETTER)
 #undef LONEMS_ITEM_GETTER
-#define LONEMS_ITEM_GETTER(name, accessor, key)            \
-  [[nodiscard]] std::string_view spec_##accessor() const { \
-    return spec_strings_.Get(ItemSpecString::name);        \
+#define LONEMS_ITEM_GETTER(name, accessor, key)                     \
+  [[nodiscard]] std::string_view spec_##accessor() const noexcept { \
+    return spec_strings().Get(ItemSpecString::name);                \
   }
   LONEMS_ITEM_SPEC_STRINGS(LONEMS_ITEM_GETTER)
 #undef LONEMS_ITEM_GETTER
 
-  // The item's own node, for keys not typed above (icons, skill lists, ...)
-  [[nodiscard]] WzProperty property() const { return property_; }
-  [[nodiscard]] WzProperty info() const { return property_["info"]; }
-  [[nodiscard]] WzProperty spec() const { return property_["spec"]; }
+  // Consecutive info/randEffect/<0..count-1> nodes pre-counted at load time
+  [[nodiscard]] int32_t rand_effect_count() const noexcept {
+    return rand_effect_count_;
+  }
+  [[nodiscard]] std::span<const ItemEpicSkill> epic_skills() const noexcept;
+  [[nodiscard]] std::span<const ItemSpecCondition> spec_conditions()
+      const noexcept;
 
  private:
   friend class ItemInfo;
 
+  template <typename Member>
+  [[nodiscard]] int32_t CachedEquipInt(Member EquipItem::* member,
+                                       ItemInfoInt field) const noexcept {
+    if (equip_index_ != detail::kNoEquipIndex && storage_ != nullptr)
+        [[likely]] {
+      return storage_->equip_items[equip_index_].*member;
+    }
+    return info_ints().Get(field);
+  }
+
+  const detail::ItemStorage* storage_ = nullptr;
   int32_t item_id_ = 0;
-  // Index into ItemInfo's EquipItem table, past its end for a non-equip
-  uint32_t equip_index_ = UINT32_MAX;
-  std::string_view category_;
-  WzProperty property_;
-  ItemInfoInts info_ints_;
-  ItemInfoDoubles info_doubles_;
-  ItemInfoStrings info_strings_;
-  ItemSpecInts spec_ints_;
-  ItemSpecStrings spec_strings_;
+  int32_t price_ = 0;
+  uint32_t info_int_offset_ = 0;
+  // Index into ItemStorage's EquipItem table, kNoEquipIndex for a non-equip
+  uint16_t equip_index_ = detail::kNoEquipIndex;
+  int16_t slot_max_ = 0;
+  uint16_t info_string_offset_ = 0;
+  uint16_t info_double_offset_ = 0;
+  uint16_t spec_int_offset_ = 0;
+  uint16_t spec_string_offset_ = 0;
+  uint8_t rand_effect_count_ = 0;
+  uint8_t info_int_count_ = 0;
+  uint8_t info_double_count_ = 0;
+  uint8_t info_string_count_ = 0;
+  uint8_t spec_int_count_ = 0;
+  uint8_t spec_string_count_ = 0;
+  uint8_t category_ = 0;
 };
+
+static_assert(sizeof(ItemTemplate) == 40);
 
 #define LONEMS_SET_ITEM_EFFECT_INTS(F) \
   F(inc_str, "incSTR")                 \
@@ -795,7 +1134,6 @@ struct SetItemEffect {
   std::span<const SetItemOption> options;
   std::span<const SetItemActiveSkill> active_skills;
   std::span<const SetItemMobDamage> option_to_mob;
-  WzProperty property;
 };
 
 // Etc.wz/SetItemInfo.img/<id>
@@ -808,7 +1146,6 @@ struct SetItemInfo {
   std::string_view effect_link;
   std::span<const SetItemPart> items;
   std::span<const SetItemEffect> effects;
-  WzProperty property;
 };
 
 // Additional::CONDITION::Load 0x95EEC0 itemQuality default, below -1 is no
@@ -1060,16 +1397,44 @@ class ItemInfo {
   ItemInfo& operator=(ItemInfo&&) noexcept = default;
   ~ItemInfo() = default;
 
-  [[nodiscard]] const ItemTemplate* GetItem(int32_t item_id) const;
-  [[nodiscard]] std::span<const ItemTemplate> items() const { return items_; }
-  // The EquipItem of an equip (id / 1000000 == 1), nullptr for anything else
-  [[nodiscard]] const EquipItem* GetEquipItem(const ItemTemplate& item) const {
-    if (item.equip_index_ >= equip_items_.size()) {
+  [[nodiscard]] const ItemTemplate* GetItem(int32_t item_id) const noexcept {
+    if (item_hash_mask_ == 0) {
       return nullptr;
     }
-    const EquipItem& equip = equip_items_[item.equip_index_];
+    size_t slot =
+        (static_cast<uint32_t>(item_id) * 0x9E3779B1U) >> item_hash_shift_;
+    for (;;) {
+      const uint16_t index = item_hash_[slot];
+      if (index == kEmptyHashSlot) {
+        return nullptr;
+      }
+      const ItemTemplate& item = items_[index];
+      if (item.item_id_ == item_id) {
+        return &item;
+      }
+      slot = (slot + 1) & item_hash_mask_;
+    }
+  }
+  [[nodiscard]] std::span<const ItemTemplate> items() const noexcept {
+    return items_;
+  }
+  // The EquipItem of an equip (id / 1000000 == 1), nullptr for anything else
+  [[nodiscard]] const EquipItem* GetEquipItem(
+      const ItemTemplate& item) const noexcept {
+    if (!storage_ || item.equip_index_ >= storage_->equip_items.size()) {
+      return nullptr;
+    }
+    const EquipItem& equip = storage_->equip_items[item.equip_index_];
     return equip.item_id == item.item_id_ ? &equip : nullptr;
   }
+  [[nodiscard]] std::span<const EquipFixedOptions> equip_fixed_options()
+      const noexcept {
+    return storage_ != nullptr
+               ? std::span<const EquipFixedOptions>(storage_->equip_fixed_options)
+               : std::span<const EquipFixedOptions>{};
+  }
+  [[nodiscard]] const ItemFamiliarPassiveSpec* GetFamiliarPassiveSpec(
+      int32_t item_id) const noexcept;
   [[nodiscard]] const SetItemInfo* GetSetItemInfo(int32_t set_item_id) const;
   [[nodiscard]] std::span<const SetItemInfo> set_items() const {
     return set_items_;
@@ -1078,11 +1443,47 @@ class ItemInfo {
   [[nodiscard]] std::span<const int32_t> set_item_active_skill_ids() const {
     return set_item_active_skill_ids_;
   }
-  [[nodiscard]] const EquipAddition* GetEquipAddition(int32_t item_id) const;
+  [[nodiscard]] const EquipAddition* GetEquipAddition(
+      int32_t item_id) const noexcept {
+    if (equip_addition_hash_mask_ == 0) [[unlikely]] {
+      return nullptr;
+    }
+    size_t slot = (static_cast<uint32_t>(item_id) * 0x9E3779B1U) >>
+                  equip_addition_hash_shift_;
+    for (;;) {
+      const uint16_t entry = equip_addition_hash_[slot];
+      if (entry == 0) [[likely]] {
+        return nullptr;
+      }
+      const EquipAddition& addition = equip_additions_[entry - 1U];
+      if (addition.item_id == item_id) {
+        return &addition;
+      }
+      slot = (slot + 1U) & equip_addition_hash_mask_;
+    }
+  }
   [[nodiscard]] std::span<const EquipAddition> equip_additions() const {
     return equip_additions_;
   }
-  [[nodiscard]] const VariableStat* GetVariableStat(int32_t item_id) const;
+  [[nodiscard]] const VariableStat* GetVariableStat(
+      int32_t item_id) const noexcept {
+    if (variable_stat_hash_mask_ == 0) [[unlikely]] {
+      return nullptr;
+    }
+    size_t slot = (static_cast<uint32_t>(item_id) * 0x9E3779B1U) >>
+                  variable_stat_hash_shift_;
+    for (;;) {
+      const uint16_t entry = variable_stat_hash_[slot];
+      if (entry == 0) [[likely]] {
+        return nullptr;
+      }
+      const VariableStat& stat = variable_stats_[entry - 1U];
+      if (stat.item_id == item_id) {
+        return &stat;
+      }
+      slot = (slot + 1U) & variable_stat_hash_mask_;
+    }
+  }
   [[nodiscard]] std::span<const VariableStat> variable_stats() const {
     return variable_stats_;
   }
@@ -1103,25 +1504,49 @@ class ItemInfo {
       int32_t mob_id) const;
   // sub_166DBF0: the groups whose equip list has the item
   [[nodiscard]] std::span<const EquipUpgradeItem> GetEquipUpgradeItems(
-      int32_t item_id) const;
+      int32_t item_id) const noexcept {
+    if (equip_upgrade_hash_mask_ == 0) [[unlikely]] {
+      return {};
+    }
+    size_t slot = (static_cast<uint32_t>(item_id) * 0x9E3779B1U) >>
+                  equip_upgrade_hash_shift_;
+    for (;;) {
+      const EquipUpgradeHashSlot entry = equip_upgrade_hash_[slot];
+      if (entry.count == 0) [[likely]] {
+        return {};
+      }
+      if (equip_upgrade_items_[entry.offset].item_id == item_id) {
+        return std::span(equip_upgrade_items_)
+            .subspan(entry.offset, entry.count);
+      }
+      slot = (slot + 1U) & equip_upgrade_hash_mask_;
+    }
+  }
 
  private:
   ItemInfo() = default;
 
+  struct PendingAdditionNodes;
+  struct PendingGrowthNode;
+  struct EquipUpgradeHashSlot {
+    uint16_t offset = 0;
+    uint16_t count = 0;
+  };
+
   void LoadSetItemInfo(WzProperty set_item_info_img);
-  void LoadEquipAdditions();
-  void LoadGrowthOptions();
+  void LoadEquipAdditions(std::span<const PendingAdditionNodes> nodes);
+  void LoadGrowthOptions(std::span<const PendingGrowthNode> nodes);
   void LoadDamageByEquipUpgrade(WzProperty damage_by_equip_upgrade_img);
 
   class Builder;
 
+  static constexpr uint16_t kEmptyHashSlot = 0xFFFF;
+
+  std::unique_ptr<detail::ItemStorage> storage_;
   std::vector<ItemTemplate> items_;
-  std::vector<EquipItem> equip_items_;
-  std::vector<ItemValue<ItemInfoInt, int32_t>> info_ints_;
-  std::vector<ItemValue<ItemInfoDouble, double>> info_doubles_;
-  std::vector<ItemValue<ItemInfoString, std::string_view>> info_strings_;
-  std::vector<ItemValue<ItemSpecInt, int32_t>> spec_ints_;
-  std::vector<ItemValue<ItemSpecString, std::string_view>> spec_strings_;
+  std::vector<uint16_t> item_hash_;
+  size_t item_hash_mask_ = 0;
+  uint8_t item_hash_shift_ = 0;
   std::vector<SetItemInfo> set_items_;
   std::vector<SetItemPart> set_item_parts_;
   std::vector<SetItemEffect> set_item_effects_;
@@ -1131,9 +1556,15 @@ class ItemInfo {
   std::vector<int32_t> set_item_active_skill_ids_;
   std::vector<int32_t> set_item_ids_;
   std::vector<EquipAddition> equip_additions_;
+  std::vector<uint16_t> equip_addition_hash_;
+  size_t equip_addition_hash_mask_ = 0;
+  uint8_t equip_addition_hash_shift_ = 0;
   std::vector<EquipAdditionCondition> addition_conditions_;
   std::vector<int32_t> addition_jobs_;
   std::vector<VariableStat> variable_stats_;
+  std::vector<uint16_t> variable_stat_hash_;
+  size_t variable_stat_hash_mask_ = 0;
+  uint8_t variable_stat_hash_shift_ = 0;
   std::vector<PetEquipSuit> pet_equip_suits_;
   // Sorted by item id
   std::vector<GrowthOption> growth_options_;
@@ -1145,6 +1576,9 @@ class ItemInfo {
   std::vector<DamageByEquipUpgrade> damage_by_equip_upgrades_;
   // Sorted by item id, then by group
   std::vector<EquipUpgradeItem> equip_upgrade_items_;
+  std::vector<EquipUpgradeHashSlot> equip_upgrade_hash_;
+  size_t equip_upgrade_hash_mask_ = 0;
+  uint8_t equip_upgrade_hash_shift_ = 0;
   // Sorted by mob id
   std::vector<EquipUpgradeMob> equip_upgrade_mobs_;
 };

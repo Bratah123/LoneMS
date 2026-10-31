@@ -217,6 +217,49 @@ class Rows {
                       row.Columns());
   }
 
+  template <HasColumns Row, typename Sink>
+  // NOLINTNEXTLINE(cppcoreguidelines-missing-std-forward)
+  [[nodiscard]] Status ForEachRow(Row& scratch, Sink&& sink) {
+    return std::apply(
+        [&](auto&... columns) -> Status {
+          const size_t field_count = mysql_stmt_field_count(statement_);
+          if (field_count != sizeof...(columns)) {
+            return std::unexpected(
+                internal::BindMismatch(field_count, sizeof...(columns)));
+          }
+          std::array<MYSQL_BIND, sizeof...(columns)> binds{};
+          size_t index = 0;
+          (internal::BindOutput(binds[index++], columns), ...);
+          if (mysql_stmt_bind_result(statement_, binds.data()) != 0) {
+            return std::unexpected(internal::StatementError(statement_));
+          }
+          while (true) {
+            switch (mysql_stmt_fetch(statement_)) {
+              case 0:
+                sink(std::as_const(scratch));
+                scratch = Row{};
+                break;
+              case MYSQL_NO_DATA:
+                return {};
+              case MYSQL_DATA_TRUNCATED:
+                return std::unexpected(
+                    DbError{.code = kErrorTruncated,
+                            .message = "a column did not fit its buffer"});
+              default:
+                return std::unexpected(internal::StatementError(statement_));
+            }
+          }
+        },
+        scratch.Columns());
+  }
+
+  template <typename Container>
+    requires HasColumns<typename Container::value_type>
+  [[nodiscard]] Status ReadAll(Container& out) {
+    typename Container::value_type scratch{};
+    return ForEachRow(scratch, [&](const auto& row) { out.push_back(row); });
+  }
+
  private:
   MYSQL_STMT* statement_;
 };

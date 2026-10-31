@@ -1,4 +1,3 @@
-#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -11,6 +10,7 @@
 #include "net/packet_handler.h"
 #include "server/channel/channel_server.h"
 #include "user/user.h"
+#include "util/inplace_vector.h"
 #include "util/log.h"
 
 namespace lonems::server {
@@ -38,16 +38,22 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kMobMove) {
   request.action = packet.Decode1();
   request.target_info = packet.Decode4();
 
-  std::array<std::pair<int16_t, int16_t>, kMaxMobMoveList> multi_target{};
+  util::InplaceVector<std::pair<int16_t, int16_t>, kMaxMobMoveList> multi_target;
   const size_t target_count = packet.Decode1();
-  for (size_t index = 0; index < target_count; ++index) {
-    multi_target[index] = {static_cast<int16_t>(packet.Decode2()),
-                           static_cast<int16_t>(packet.Decode2())};
+  for (size_t index = 0; index < target_count && !packet.failed(); ++index) {
+    const auto x = static_cast<int16_t>(packet.Decode2());
+    const auto y = static_cast<int16_t>(packet.Decode2());
+    if (!packet.failed()) {
+      multi_target.emplace_back(x, y);
+    }
   }
-  std::array<int16_t, kMaxMobMoveList> rand_times{};
+  util::InplaceVector<int16_t, kMaxMobMoveList> rand_times;
   const size_t rand_time_count = packet.Decode1();
-  for (size_t index = 0; index < rand_time_count; ++index) {
-    rand_times[index] = static_cast<int16_t>(packet.Decode2());
+  for (size_t index = 0; index < rand_time_count && !packet.failed(); ++index) {
+    const auto rand_time = static_cast<int16_t>(packet.Decode2());
+    if (!packet.failed()) {
+      rand_times.push_back(rand_time);
+    }
   }
   [[maybe_unused]] const uint8_t mask = packet.Decode1();
   [[maybe_unused]] const uint32_t hacked_code = packet.Decode4();
@@ -61,8 +67,8 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kMobMove) {
   if (packet.failed()) {
     return;
   }
-  request.multi_target = std::span(multi_target).first(target_count);
-  request.rand_times = std::span(rand_times).first(rand_time_count);
+  request.multi_target = multi_target;
+  request.rand_times = rand_times;
   request.path = &path;
   const game::field::FieldClock::time_point now =
       game::field::FieldClock::now();

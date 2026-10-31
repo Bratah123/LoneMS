@@ -251,9 +251,7 @@ void MergeUnique(ApplySkillList& list, const int32_t skill_id,
 }  // namespace
 
 void ApplySkillList::Push(const ApplySkill skill) {
-  if (count < skills.size()) {
-    skills[count++] = skill;
-  }
+  std::ignore = skills.try_push_back(skill);
 }
 
 int32_t GetCharacterCardRank(const int32_t level, const int32_t job) {
@@ -319,6 +317,9 @@ ApplySkillList GetCharacterCardApplySkills(
 
 ApplySkillList GetFarmApplySkills(
     const std::span<const character::FarmMonster> monsters, const int64_t now) {
+  if (monsters.empty()) {
+    return {};
+  }
   struct FarmGroup {
     int32_t group = 0;
     ApplySkill skill;
@@ -326,8 +327,7 @@ ApplySkillList GetFarmApplySkills(
   const FarmTables& tables = GetFarmTables();
   const std::span<const FarmPotentialSkill> skills = tables.skills;
   const std::span<const FarmMonsterTemplate> templates = tables.templates;
-  std::array<FarmGroup, kMaxApplySkills> groups{};
-  size_t group_count = 0;
+  util::InplaceVector<FarmGroup, kMaxApplySkills> groups;
   for (const character::FarmMonster& monster : monsters) {
     if (now > monster.potential_expire) {
       continue;
@@ -348,24 +348,21 @@ ApplySkillList GetFarmApplySkills(
       group =
           farm_template->category != 0 ? farm_template->category : monster_id;
     }
-    const std::span<FarmGroup> used = std::span(groups).first(group_count);
-    const auto existing = std::ranges::find(used, group, &FarmGroup::group);
-    FarmGroup* found = existing != used.end() ? &*existing : nullptr;
+    auto* const existing = std::ranges::find(groups, group, &FarmGroup::group);
+    FarmGroup* found = existing != groups.end() ? &*existing : nullptr;
     if (found == nullptr) {
-      if (group_count == groups.size()) {
+      found = groups.try_push_back({.group = group, .skill = {}});
+      if (found == nullptr) {
         continue;
       }
-      found = &groups[group_count++];
-      *found = {.group = group, .skill = {}};
     }
     if (found->skill.level <= 0 || found->skill.level < grade) {
       found->skill = {.skill_id = skill_id, .level = grade};
     }
   }
-  const std::span<FarmGroup> used = std::span(groups).first(group_count);
-  std::ranges::sort(used, {}, &FarmGroup::group);
+  std::ranges::sort(groups, {}, &FarmGroup::group);
   ApplySkillList list;
-  for (const FarmGroup& group : used) {
+  for (const FarmGroup& group : groups) {
     if (group.skill.skill_id > 0 && group.skill.level > 0) {
       list.Push(group.skill);
     }
@@ -429,12 +426,6 @@ ApplySkill GetPsEnchantApplySkill(const EquippedItems& real_equip) {
 
 ApplySkill GetEventNameTagApplySkill(const character::CharacterData& character,
                                      const int64_t now) {
-  // sub_1426720 clears every worn tag once QuestEx 14489 date is not ahead
-  const std::optional<int64_t> expiry = util::ParseDateHour(
-      character.GetQuestEx(kEventNameTagExpiryQuest, kEventNameTagExpiryKey));
-  if (expiry.has_value() && *expiry <= now) {
-    return {};
-  }
   int32_t worn = 0;
   for (uint8_t category = 0; category < character::kEventNameTagCategoryCount;
        ++category) {
@@ -444,6 +435,12 @@ ApplySkill GetEventNameTagApplySkill(const character::CharacterData& character,
     }
   }
   if (worn == 0) {
+    return {};
+  }
+  // sub_1426720 clears every worn tag once QuestEx 14489 date is not ahead
+  const std::optional<int64_t> expiry = util::ParseDateHour(
+      character.GetQuestEx(kEventNameTagExpiryQuest, kEventNameTagExpiryKey));
+  if (expiry.has_value() && *expiry <= now) {
     return {};
   }
   return {

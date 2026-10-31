@@ -1,9 +1,11 @@
 #include "user/key_mapped/func_key_mapped_man.h"
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <memory>
+#include <cstring>
+#include <new>
 #include <span>
 
 #include "net/packet.h"
@@ -113,19 +115,261 @@ constexpr std::array<DefaultFuncKey, 41> kSecondaryFuncKeys = {{
     {.key = 83, .type = FuncKeyType::kMenu, .id = 18},
 }};
 
-constexpr FuncKeyMap MakeFuncKeyMap(
+using DenseFuncKeyMap = std::array<FuncKeyMapped, kShortcutNo>;
+
+constexpr DenseFuncKeyMap MakeDenseFuncKeyMap(
     const std::span<const DefaultFuncKey> keys) {
-  FuncKeyMap map{};
+  DenseFuncKeyMap map{};
   for (const DefaultFuncKey& key : keys) {
     map[key.key] = {.type = key.type, .id = key.id};
   }
   return map;
 }
 
-constexpr std::array<FuncKeyMap, 2> kDefaultFuncKeyMaps = {
-    MakeFuncKeyMap(kBasicFuncKeys), MakeFuncKeyMap(kSecondaryFuncKeys)};
+constexpr DenseFuncKeyMap kEmptyDenseMap{};
+constexpr DenseFuncKeyMap kBasicDenseMap = MakeDenseFuncKeyMap(kBasicFuncKeys);
+constexpr DenseFuncKeyMap kSecondaryDenseMap =
+    MakeDenseFuncKeyMap(kSecondaryFuncKeys);
+
+uint16_t GrowCap(const uint16_t current, const uint16_t min_needed) {
+  const uint16_t next =
+      current == 0 ? 4 : static_cast<uint16_t>(current + (current >> 1));
+  return std::clamp<uint16_t>(next, min_needed,
+                              static_cast<uint16_t>(kShortcutNo));
+}
 
 }  // namespace
+
+const std::array<FuncKeyMapped, kShortcutNo>& FuncKeyMap::BaseArray(
+    const Base base) noexcept {
+  switch (base) {
+    case Base::kBasic:
+      return kBasicDenseMap;
+    case Base::kSecondary:
+      return kSecondaryDenseMap;
+    case Base::kEmpty:
+      break;
+  }
+  return kEmptyDenseMap;
+}
+
+FuncKeyMap::Slab* FuncKeyMap::AllocateSlab(const uint16_t cap) {
+  const size_t bytes = sizeof(Slab) + static_cast<size_t>(cap) * sizeof(Entry);
+  void* raw = ::operator new(bytes, std::align_val_t{alignof(Slab)});
+  // NOLINTNEXTLINE(cppcoreguidelines-owning-memory)
+  auto* slab = ::new (raw) Slab{};
+  slab->cap = cap;
+  return slab;
+}
+
+void FuncKeyMap::DestroySlab(Slab* slab) noexcept {
+  slab->~Slab();
+  ::operator delete(slab, std::align_val_t{alignof(Slab)});
+}
+
+FuncKeyMapped FuncKeyMap::Get(const size_t key) const noexcept {
+  if (key >= kShortcutNo) {
+    return {};
+  }
+  if (slab_ != nullptr && slab_->size != 0) {
+    const Entry* begin = slab_->entries();
+    const Entry* end = begin + slab_->size;
+    const auto k = static_cast<uint8_t>(key);
+    const Entry* it = std::lower_bound(
+        begin, end, k,
+        [](const Entry& e, const uint8_t target) { return e.key < target; });
+    if (it != end && it->key == k) {
+      return {.type = it->type, .id = it->id};
+    }
+  }
+  return BaseArray(base_)[key];
+}
+
+void FuncKeyMap::ReserveOverrides(const size_t capacity) {
+  const auto want = static_cast<uint16_t>(
+      std::min<size_t>(capacity, kShortcutNo));
+  if (want == 0) {
+    return;
+  }
+  if (slab_ != nullptr &&
+      slab_->refs.load(std::memory_order_acquire) == 1 &&
+      slab_->cap >= want) {
+    return;
+  }
+  const uint16_t cur_size = slab_ != nullptr ? slab_->size : 0;
+  Slab* next = AllocateSlab(std::max(want, cur_size));
+  next->size = cur_size;
+  if (cur_size != 0) {
+    std::memcpy(next->entries(), slab_->entries(),
+                static_cast<size_t>(cur_size) * sizeof(Entry));
+  }
+  Release();
+  slab_ = next;
+}
+
+void FuncKeyMap::Set(const size_t key, const FuncKeyMapped& mapped) {
+  if (key >= kShortcutNo) {
+    return;
+  }
+  const auto k = static_cast<uint8_t>(key);
+  const bool matches_base = BaseArray(base_)[key] == mapped;
+  const uint16_t cur_size = slab_ != nullptr ? slab_->size : 0;
+  const Entry* cur_entries = slab_ != nullptr ? slab_->entries() : nullptr;
+
+  size_t pos = 0;
+  bool found = false;
+  if (cur_size != 0) {
+    const Entry* it = std::lower_bound(
+        cur_entries, cur_entries + cur_size, k,
+        [](const Entry& e, const uint8_t target) { return e.key < target; });
+    pos = static_cast<size_t>(it - cur_entries);
+    if (it != cur_entries + cur_size && it->key == k) {
+      found = true;
+      if (it->type == mapped.type && it->id == mapped.id) {
+        return;
+      }
+    }
+  }
+  if (!found && matches_base) {
+    return;
+  }
+
+  if (matches_base) {
+    // Erase existing override at `pos`.
+    if (cur_size == 1) {
+      Release();
+      return;
+    }
+    if (slab_->refs.load(std::memory_order_acquire) == 1) {
+      Entry* dst = slab_->entries();
+      std::memmove(dst + pos, dst + pos + 1,
+                   (cur_size - pos - 1) * sizeof(Entry));
+      --slab_->size;
+      return;
+    }
+    Slab* next = AllocateSlab(static_cast<uint16_t>(cur_size - 1));
+    next->size = static_cast<uint16_t>(cur_size - 1);
+    std::memcpy(next->entries(), cur_entries, pos * sizeof(Entry));
+    std::memcpy(next->entries() + pos, cur_entries + pos + 1,
+                (cur_size - pos - 1) * sizeof(Entry));
+    Release();
+    slab_ = next;
+    return;
+  }
+
+  const Entry entry{.key = k, .type = mapped.type, .id = mapped.id};
+  if (found) {
+    if (slab_->refs.load(std::memory_order_acquire) == 1) {
+      slab_->entries()[pos] = entry;
+      return;
+    }
+    Slab* next = AllocateSlab(cur_size);
+    next->size = cur_size;
+    std::memcpy(next->entries(), cur_entries, cur_size * sizeof(Entry));
+    next->entries()[pos] = entry;
+    Release();
+    slab_ = next;
+    return;
+  }
+
+  // Insert new override at `pos`.
+  if (slab_ != nullptr && slab_->refs.load(std::memory_order_acquire) == 1 &&
+      cur_size < slab_->cap) {
+    Entry* dst = slab_->entries();
+    std::memmove(dst + pos + 1, dst + pos, (cur_size - pos) * sizeof(Entry));
+    dst[pos] = entry;
+    ++slab_->size;
+    return;
+  }
+  const uint16_t new_cap = GrowCap(slab_ != nullptr ? slab_->cap : 0,
+                                   static_cast<uint16_t>(cur_size + 1));
+  Slab* next = AllocateSlab(new_cap);
+  next->size = static_cast<uint16_t>(cur_size + 1);
+  if (pos != 0) {
+    std::memcpy(next->entries(), cur_entries, pos * sizeof(Entry));
+  }
+  next->entries()[pos] = entry;
+  if (pos < cur_size) {
+    std::memcpy(next->entries() + pos + 1, cur_entries + pos,
+                (cur_size - pos) * sizeof(Entry));
+  }
+  Release();
+  slab_ = next;
+}
+
+void FuncKeyMap::EncodeAll(net::OutPacket& packet) const {
+  const auto& base_arr = BaseArray(base_);
+  const Entry* ov = slab_ != nullptr ? slab_->entries() : nullptr;
+  const size_t ov_size = slab_ != nullptr ? slab_->size : 0;
+  size_t idx = 0;
+  for (size_t key = 0; key < kShortcutNo; ++key) {
+    FuncKeyMapped val = base_arr[key];
+    if (idx < ov_size && ov[idx].key == key) {
+      val = {.type = ov[idx].type, .id = ov[idx].id};
+      ++idx;
+    }
+    val.Encode(packet);
+  }
+}
+
+size_t FuncKeyMap::CountNonEmpty() const noexcept {
+  const auto& base_arr = BaseArray(base_);
+  const Entry* ov = slab_ != nullptr ? slab_->entries() : nullptr;
+  const size_t ov_size = slab_ != nullptr ? slab_->size : 0;
+  size_t idx = 0;
+  size_t count = 0;
+  for (size_t key = 0; key < kShortcutNo; ++key) {
+    FuncKeyMapped val = base_arr[key];
+    if (idx < ov_size && ov[idx].key == key) {
+      val = {.type = ov[idx].type, .id = ov[idx].id};
+      ++idx;
+    }
+    count += (val != FuncKeyMapped{}) ? 1 : 0;
+  }
+  return count;
+}
+
+bool operator==(const FuncKeyMap& left, const FuncKeyMap& right) noexcept {
+  if (left.base_ == right.base_) {
+    if (left.slab_ == right.slab_) {
+      return true;
+    }
+    const uint16_t ls = left.slab_ != nullptr ? left.slab_->size : 0;
+    const uint16_t rs = right.slab_ != nullptr ? right.slab_->size : 0;
+    if (ls != rs) {
+      return false;
+    }
+    return ls == 0 ||
+           std::equal(left.slab_->entries(), left.slab_->entries() + ls,
+                      right.slab_->entries());
+  }
+  const auto& lb = FuncKeyMap::BaseArray(left.base_);
+  const auto& rb = FuncKeyMap::BaseArray(right.base_);
+  const FuncKeyMap::Entry* lo =
+      left.slab_ != nullptr ? left.slab_->entries() : nullptr;
+  const FuncKeyMap::Entry* ro =
+      right.slab_ != nullptr ? right.slab_->entries() : nullptr;
+  const size_t ls = left.slab_ != nullptr ? left.slab_->size : 0;
+  const size_t rs = right.slab_ != nullptr ? right.slab_->size : 0;
+  size_t li = 0;
+  size_t ri = 0;
+  for (size_t key = 0; key < kShortcutNo; ++key) {
+    FuncKeyMapped lv = lb[key];
+    if (li < ls && lo[li].key == key) {
+      lv = {.type = lo[li].type, .id = lo[li].id};
+      ++li;
+    }
+    FuncKeyMapped rv = rb[key];
+    if (ri < rs && ro[ri].key == key) {
+      rv = {.type = ro[ri].type, .id = ro[ri].id};
+      ++ri;
+    }
+    if (lv != rv) {
+      return false;
+    }
+  }
+  return true;
+}
 
 // CFuncKeyMappedMan::DefaultFuncKeyMap 0x8BA790 treats values from 2 as 0
 KeySettingType ToKeySettingType(const int32_t value) {
@@ -147,52 +391,51 @@ void FuncKeyMapped::Decode(net::InPacket& packet) {
 }
 
 const FuncKeyMap& DefaultFuncKeyMap(const KeySettingType type) {
-  return kDefaultFuncKeyMaps[static_cast<size_t>(type)];
+  static const std::array<FuncKeyMap, 2> kDefaults = {
+      FuncKeyMap(FuncKeyMap::Base::kBasic),
+      FuncKeyMap(FuncKeyMap::Base::kSecondary),
+  };
+  return kDefaults[static_cast<size_t>(type)];
 }
 
-BeastTamerFuncKeyLayouts::BeastTamerFuncKeyLayouts(
-    const BeastTamerFuncKeyLayouts& other)
-    : layouts_(other.layouts_ != nullptr
-                   ? std::make_unique<Layouts>(*other.layouts_)
-                   : nullptr) {}
-
-BeastTamerFuncKeyLayouts& BeastTamerFuncKeyLayouts::operator=(
-    const BeastTamerFuncKeyLayouts& other) {
-  if (this != &other) {
-    layouts_ = other.layouts_ != nullptr
-                   ? std::make_unique<Layouts>(*other.layouts_)
-                   : nullptr;
-  }
-  return *this;
+BeastTamerFuncKeyLayouts BeastTamerFuncKeyLayouts::Default(
+    const KeySettingType type) {
+  static const auto make_shared = [](const KeySettingType setting) {
+    Layouts filled{};
+    filled.fill(DefaultFuncKeyMap(setting));
+    return util::CowPtr<Layouts>::Make(std::move(filled));
+  };
+  static const std::array<util::CowPtr<Layouts>, 2> kSharedDefaults = {
+      make_shared(KeySettingType::kBasic),
+      make_shared(KeySettingType::kSecondary),
+  };
+  return BeastTamerFuncKeyLayouts(
+      kSharedDefaults[static_cast<size_t>(type)]);
 }
 
 const FuncKeyMap& BeastTamerFuncKeyLayouts::operator[](
     const size_t layout) const {
-  static constexpr FuncKeyMap kEmptyLayout{};
-  if (layouts_ == nullptr) {
+  static const FuncKeyMap kEmptyLayout{};
+  if (!layouts_) {
     return kEmptyLayout;
   }
-  const Layouts& layouts = *layouts_;
-  return layouts[layout];
+  const Layouts& arr = *layouts_;
+  return arr[layout];
 }
 
 FuncKeyMap& BeastTamerFuncKeyLayouts::operator[](const size_t layout) {
-  return Allocate()[layout];
+  return layouts_.GetOrCreate()[layout];
 }
 
 void BeastTamerFuncKeyLayouts::Fill(const FuncKeyMap& map) {
-  Allocate().fill(map);
-}
-
-BeastTamerFuncKeyLayouts::Layouts& BeastTamerFuncKeyLayouts::Allocate() {
-  if (layouts_ == nullptr) {
-    layouts_ = std::make_unique<Layouts>();
-  }
-  return *layouts_;
+  layouts_.GetOrCreate().fill(map);
 }
 
 bool operator==(const BeastTamerFuncKeyLayouts& left,
                 const BeastTamerFuncKeyLayouts& right) {
+  if (left.layouts_.get() == right.layouts_.get()) {
+    return true;
+  }
   for (size_t layout = 0; layout < kBeastTamerFuncKeyLayoutCount; ++layout) {
     if (left[layout] != right[layout]) {
       return false;
@@ -202,10 +445,10 @@ bool operator==(const BeastTamerFuncKeyLayouts& left,
 }
 
 FuncKeyMappedMan FuncKeyMappedMan::Default(const KeySettingType type) {
-  FuncKeyMappedMan man;
-  man.func_key_mapped = DefaultFuncKeyMap(type);
-  man.beast_tamer_func_key_mapped.Fill(man.func_key_mapped);
-  return man;
+  return {
+      .func_key_mapped = DefaultFuncKeyMap(type),
+      .beast_tamer_func_key_mapped = BeastTamerFuncKeyLayouts::Default(type),
+  };
 }
 
 bool IsKnownFuncKeyType(const uint8_t type) {
@@ -231,7 +474,9 @@ void FuncKeyMappedMan::SetFuncKeyMapped(const size_t key,
         (is_shared(old.type) && mapped.type == FuncKeyType::kNone)) {
       layout[key] = mapped;
     } else if (is_shared(old.type)) {
-      layout[key].type = FuncKeyType::kNone;
+      FuncKeyMapped cur = layout[key];
+      cur.type = FuncKeyType::kNone;
+      layout[key] = cur;
     }
   }
 }
@@ -257,16 +502,12 @@ bool FuncKeyMappedMan::SetPetConsumeItemId(const FuncKeyMappedModifiedType type,
 void FuncKeyMappedMan::EncodeFuncKeyMapped(net::OutPacket& packet,
                                            const bool beast_tamer) const {
   if (!beast_tamer) {
-    for (const FuncKeyMapped& key : func_key_mapped) {
-      key.Encode(packet);
-    }
+    func_key_mapped.EncodeAll(packet);
     return;
   }
   const BeastTamerFuncKeyLayouts& layouts = beast_tamer_func_key_mapped;
   for (size_t layout = 0; layout < kBeastTamerFuncKeyLayoutCount; ++layout) {
-    for (const FuncKeyMapped& key : layouts[layout]) {
-      key.Encode(packet);
-    }
+    layouts[layout].EncodeAll(packet);
   }
 }
 
