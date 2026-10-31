@@ -25,6 +25,7 @@ entries = [
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 1452006, min = 1, max = 1, prob = 4000 },  # Red Viper
   { item = 2870061, min = 1, max = 1, prob = 1000 },  # Sentinel Familiar
+  { item = 2382122, min = 1, max = 1, prob = 10000 },  # Sentinel Card
 ]
 
 [[mob]]
@@ -52,6 +53,7 @@ entries = [
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 1312016, min = 1, max = 1, prob = 4000 },  # Contra Axe
   { item = 2870079, min = 1, max = 1, prob = 1000 },  # Jr. Cellion Familiar
+  { item = 2382011, min = 1, max = 1, prob = 10000 },  # Jr. Cellion Card
 ]
 
 [[mob]]
@@ -79,6 +81,7 @@ entries = [
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 1382019, min = 1, max = 1, prob = 4000 },  # Hall Staff
   { item = 2870080, min = 1, max = 1, prob = 1000 },  # Jr. Lioner Familiar
+  { item = 2382012, min = 1, max = 1, prob = 10000 },  # Jr. Lioner Card
 ]
 
 [[mob]]
@@ -106,6 +109,7 @@ entries = [
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 1332014, min = 1, max = 1, prob = 4000 },  # Gephart
   { item = 2870081, min = 1, max = 1, prob = 1000 },  # Jr. Grupin Familiar
+  { item = 2382013, min = 1, max = 1, prob = 10000 },  # Jr. Grupin Card
 ]
 
 [[mob]]
@@ -129,6 +133,7 @@ entries = [
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 1432006, min = 1, max = 1, prob = 4000 },  # Holy Spear
   { item = 2870088, min = 1, max = 1, prob = 1000 },  # Scuba Pepe Familiar
+  { item = 2384074, min = 1, max = 1, prob = 10000 },  # Scuba Pepe Card
 ]
 
 [[mob]]
@@ -155,6 +160,7 @@ entries = [
   { item = 1482005, min = 1, max = 1, prob = 4000 },  # Silver Maiden
   { item = 2870097, min = 1, max = 1, prob = 1000 },  # Star Pixie Familiar
   { item = 2872041, min = 1, max = 1, prob = 1000 },  # Star Pixie Familiar
+  { item = 2382020, min = 1, max = 1, prob = 10000 },  # Star Pixie Card
 ]
 
 [[mob]]
@@ -177,6 +183,7 @@ entries = [
   { item = 2041006, min = 1, max = 1, prob = 3000 },  # Scroll for Cape for HP 100%
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 1462006, min = 1, max = 1, prob = 4000 },  # Silver Crow
+  { item = 2382127, min = 1, max = 1, prob = 10000 },  # Dark Nependeath Card
 ]
 
 [[mob]]
@@ -199,6 +206,7 @@ entries = [
   { item = 2040617, min = 1, max = 1, prob = 3000 },  # Scroll for Bottomwear for Jump 100%
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 1302008, min = 1, max = 1, prob = 4000 },  # Gladius
+  { item = 2382052, min = 1, max = 1, prob = 10000 },  # Nependeath Card
 ]
 
 [[mob]]
@@ -224,6 +232,7 @@ entries = [
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 1482007, min = 1, max = 1, prob = 4000 },  # Fury Claw
   { item = 2870136, min = 1, max = 1, prob = 1000 },  # Lunar Pixie Familiar
+  { item = 2382064, min = 1, max = 1, prob = 10000 },  # Lunar Pixie Card
 ]
 
 [[mob]]
@@ -248,6 +257,7 @@ entries = [
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 2070001, min = 1, max = 1, prob = 10000 },  # Wolbi Throwing-Stars
   { item = 2870191, min = 1, max = 1, prob = 1000 },  # Luster Pixie Familiar
+  { item = 2382131, min = 1, max = 1, prob = 10000 },  # Luster Pixie Card
 ]
 
 [[mob]]
@@ -273,6 +283,7 @@ entries = [
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 1452008, min = 1, max = 1, prob = 4000 },  # Olympus
   { item = 2870192, min = 1, max = 1, prob = 1000 },  # Cellion Familiar
+  { item = 2383021, min = 1, max = 1, prob = 10000 },  # Cellion Card
 ]
 
 [[mob]]
@@ -296,6 +307,7 @@ entries = [
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 1472021, min = 1, max = 1, prob = 4000 },  # Dark Slain
   { item = 2870193, min = 1, max = 1, prob = 1000 },  # Lioner Familiar
+  { item = 2383022, min = 1, max = 1, prob = 10000 },  # Lioner Card
 ]
 
 [[mob]]
@@ -323,6 +335,7 @@ entries = [
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 1332016, min = 1, max = 1, prob = 4000 },  # Sai
   { item = 2870194, min = 1, max = 1, prob = 1000 },  # Grupin Familiar
+  { item = 2383023, min = 1, max = 1, prob = 10000 },  # Grupin Card
 ]
 
 [[mob]]
@@ -345,6 +358,7 @@ entries = [
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 1452007, min = 1, max = 1, prob = 4000 },  # Vaulter 2000
   { item = 2870214, min = 1, max = 1, prob = 1000 },  # Jr. Sentinel Familiar
+  { item = 2382117, min = 1, max = 1, prob = 10000 },  # Jr. Sentinel Card
 ]
 
 [[mob]]
@@ -369,6 +383,7 @@ entries = [
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 1432003, min = 1, max = 1, prob = 4000 },  # Nakamaki
   { item = 2870215, min = 1, max = 1, prob = 1000 },  # Ice Sentinel Familiar
+  { item = 2382124, min = 1, max = 1, prob = 10000 },  # Ice Sentinel Card
 ]
 
 [[mob]]
@@ -393,6 +408,7 @@ entries = [
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 1372000, min = 1, max = 1, prob = 4000 },  # Fairy Wand
   { item = 2870216, min = 1, max = 1, prob = 1000 },  # Fire Sentinel Familiar
+  { item = 2382125, min = 1, max = 1, prob = 10000 },  # Fire Sentinel Card
 ]
 
 [[mob]]
@@ -420,6 +436,7 @@ entries = [
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 1312006, min = 1, max = 1, prob = 4000 },  # Dankke
   { item = 2870224, min = 1, max = 1, prob = 1000 },  # Leatty Familiar
+  { item = 2382006, min = 1, max = 1, prob = 10000 },  # Leatty Card
 ]
 
 [[mob]]
@@ -445,6 +462,7 @@ entries = [
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 1382001, min = 1, max = 1, prob = 4000 },  # Arc Staff
   { item = 2870225, min = 1, max = 1, prob = 1000 },  # Dark Leatty Familiar
+  { item = 2382014, min = 1, max = 1, prob = 10000 },  # Dark Leatty Card
 ]
 
 [[mob]]
@@ -470,6 +488,7 @@ entries = [
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 1372012, min = 1, max = 1, prob = 4000 },  # Crystal Wand
   { item = 2870227, min = 1, max = 1, prob = 1000 },  # Jr. Pepe Familiar
+  { item = 2382023, min = 1, max = 1, prob = 10000 },  # Jr. Pepe Card
 ]
 
 [[mob]]
@@ -485,6 +504,7 @@ entries = [
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 1332003, min = 1, max = 1, prob = 4000 },  # Shinkita
   { item = 2870254, min = 1, max = 1, prob = 1000 },  # Jr. Lucida Familiar
+  { item = 2383082, min = 1, max = 1, prob = 10000 },  # Jr. Lucida Card
 ]
 
 [[mob]]
@@ -510,6 +530,7 @@ entries = [
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 1422009, min = 1, max = 1, prob = 4000 },  # The Blessing
   { item = 2870272, min = 1, max = 1, prob = 1000 },  # Lucida Familiar
+  { item = 2383090, min = 1, max = 1, prob = 10000 },  # Lucida Card
 ]
 
 [[mob]]
@@ -556,6 +577,7 @@ entries = [
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
   { item = 2870335, min = 1, max = 1, prob = 5000 },  # Crimson Balrog Familiar
+  { item = 2388017, min = 1, max = 1, prob = 10000 },  # Crimson Balrog Card
 ]
 
 [[mob]]
@@ -618,6 +640,7 @@ entries = [
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
   { item = 2870363, min = 1, max = 1, prob = 5000 },  # Eliza Familiar
+  { item = 2388015, min = 1, max = 1, prob = 10000 },  # Elliza Card
 ]
 
 [[mob]]
@@ -626,6 +649,7 @@ entries = [
   { item = 4001054, min = 1, max = 1, prob = 400000 },  # Even Stranger Seed
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
   { item = 2870406, min = 1, max = 1, prob = 5000 },  # Papa Pixie Familiar
+  { item = 2388097, min = 1, max = 1, prob = 10000 },  # Papa Pixie Card
 ]
 
 [[mob]]
@@ -657,4 +681,5 @@ entries = [
   { item = 2061000, min = 1, max = 1, prob = 10000 },  # Arrow for Crossbow
   { item = 2041010, min = 1, max = 1, prob = 3000 },  # Scroll for Cape for MP 60%
   { item = 2871085, min = 1, max = 1, prob = 5000 },  # Pixiemom Familiar
+  { item = 2388137, min = 1, max = 1, prob = 10000 },  # Pixiemom Card 
 ]

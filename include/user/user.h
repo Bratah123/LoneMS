@@ -869,6 +869,22 @@ class User : public std::enable_shared_from_this<User> {
   // Unlocks the client, with the LP 58 refusal line when one is given
   void RefusePickUp(
       std::optional<net::packets::message::DropPickUpMessageType> message);
+  // False when already recorded, which leaves the drop. Unlocks either way
+  [[nodiscard]] bool PickUpMonsterCard(int32_t item_id);
+  // CP 129. A set the client's own check would refuse is dropped silently
+  void SelectMonsterBookSet(int32_t set_id,
+                            std::chrono::steady_clock::time_point now);
+  // CP 130: stores the record that stops that tutorial opening again
+  void OnMonsterBookTutorialShown(uint32_t mode);
+  // CP 131: grants every medal the score reaches, LP 138 when one has no slot
+  void SyncMonsterBook(std::chrono::steady_clock::time_point now);
+  // CP 132's budget. Over it the request is still answered, with an empty list
+  [[nodiscard]] bool TakeMonsterBookMobInfoRequest(
+      std::chrono::steady_clock::time_point now);
+  // Stores a deactivated set as activated, LP 140, false if it cannot be
+  [[nodiscard]] bool ActivateMonsterBookSet(int32_t set_id);
+  // Without send it only writes memory, which SetField then carries
+  void RefreshCodexEquip(bool send);
   // Plans and applies item gains (count > 0) and losses as one change
   [[nodiscard]] std::optional<game::inventory::InventoryError> ExchangeItems(
       std::span<const ItemDelta> items, int64_t money, bool show_effect);
@@ -1156,6 +1172,8 @@ class User : public std::enable_shared_from_this<User> {
   std::chrono::steady_clock::time_point last_script_item_use_;
   std::chrono::steady_clock::time_point last_change_slot_position_;
   std::chrono::steady_clock::time_point last_consume_item_use_;
+  std::chrono::steady_clock::time_point last_monster_book_request_;
+  std::chrono::steady_clock::time_point last_monster_book_mob_info_;
   game::chat::ChatHelper chat_helper_;
   // CConfig m_option.bGameOpt_Party, reported by CP 324 after SetField
   bool party_invitable_ = false;

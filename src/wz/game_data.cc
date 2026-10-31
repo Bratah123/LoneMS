@@ -23,6 +23,7 @@
 #include "wz/item_info.h"
 #include "wz/item_option_info.h"
 #include "wz/mob_info.h"
+#include "wz/monster_book_info.h"
 #include "wz/npc_info.h"
 #include "wz/quest_info.h"
 #include "wz/reactor_info.h"
@@ -206,6 +207,18 @@ FamiliarInfo LoadFamiliarInfo(const WzPackage& character_wz,
   return info;
 }
 
+MonsterBookInfo LoadMonsterBookInfo(const WzPackage& etc_wz,
+                                    const ItemInfo& items) {
+  const auto start = std::chrono::steady_clock::now();
+  MonsterBookInfo info = MonsterBookInfo::Load(etc_wz, items);
+  util::LogInfo(
+      "[Wz] MonsterBookInfo: {} cards, {} sets, {} tiers, {} medals in {:.0f} "
+      "ms.",
+      info.cards().size(), info.sets().size(), info.general_stats().size(),
+      info.medals().size(), util::MillisSince(start));
+  return info;
+}
+
 QuestInfo LoadQuestInfo(const WzPackage& package) {
   const auto start = std::chrono::steady_clock::now();
   QuestInfo info = QuestInfo::Load(package);
@@ -275,7 +288,9 @@ GameData::GameData(const WzConfig& config)
       familiar_info_(LoadFamiliarInfo(RequirePackage(packages_, "Character.wz"),
                                       RequirePackage(packages_, "Etc.wz"),
                                       RequirePackage(packages_, "Skill.wz"),
-                                      mob_info_, item_info_)) {
+                                      mob_info_, item_info_)),
+      monster_book_info_(LoadMonsterBookInfo(
+          RequirePackage(packages_, "Etc.wz"), item_info_)) {
   g_game_data = this;
 }
 

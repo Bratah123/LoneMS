@@ -27,6 +27,7 @@ entries = [
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
   { item = 2430033, min = 1, max = 1, prob = 10000 },  # Christmas Gift Box
   { item = 2870005, min = 1, max = 1, prob = 1000 },  # Potted Sprout Familiar
+  { item = 2380021, min = 1, max = 1, prob = 10000 },  # Potted Sprout Card
 ]
 
 [[mob]]
@@ -53,6 +54,7 @@ entries = [
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
   { item = 2430033, min = 1, max = 1, prob = 10000 },  # Christmas Gift Box
   { item = 2870006, min = 1, max = 1, prob = 1000 },  # Potted Morning Glory Familiar
+  { item = 2380022, min = 1, max = 1, prob = 10000 },  # Potted Morning Glory Card
 ]
 
 [[mob]]
@@ -76,6 +78,7 @@ entries = [
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
   { item = 2430033, min = 1, max = 1, prob = 10000 },  # Christmas Gift Box
   { item = 2870007, min = 1, max = 1, prob = 1000 },  # Grape Juice Bottle Familiar
+  { item = 2380026, min = 1, max = 1, prob = 10000 },  # Grape Juice Bottle Card
 ]
 
 [[mob]]
@@ -103,6 +106,7 @@ entries = [
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
   { item = 2430033, min = 1, max = 1, prob = 10000 },  # Christmas Gift Box
   { item = 2870016, min = 1, max = 1, prob = 1000 },  # Patrol Robot Familiar
+  { item = 2380039, min = 1, max = 1, prob = 10000 },  # Patrol Robot Card
 ]
 
 [[mob]]
@@ -130,6 +134,7 @@ entries = [
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
   { item = 2430033, min = 1, max = 1, prob = 10000 },  # Christmas Gift Box
   { item = 2870017, min = 1, max = 1, prob = 1000 },  # Strange Sign Familiar
+  { item = 2381086, min = 1, max = 1, prob = 10000 },  # Strange Sign Card
 ]
 
 [[mob]]
@@ -157,6 +162,7 @@ entries = [
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
   { item = 2430033, min = 1, max = 1, prob = 10000 },  # Christmas Gift Box
   { item = 2870018, min = 1, max = 1, prob = 1000 },  # Serpent Familiar
+  { item = 2381087, min = 1, max = 1, prob = 10000 },  # Serpent Card
 ]
 
 [[mob]]
@@ -186,6 +192,7 @@ entries = [
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
   { item = 2430033, min = 1, max = 1, prob = 10000 },  # Christmas Gift Box
   { item = 2870038, min = 1, max = 1, prob = 1000 },  # Water Thief Monster Familiar
+  { item = 2381090, min = 1, max = 1, prob = 10000 },  # Water Thief Monster Card
 ]
 
 [[mob]]
@@ -216,6 +223,7 @@ entries = [
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
   { item = 2430033, min = 1, max = 1, prob = 10000 },  # Christmas Gift Box
   { item = 2870039, min = 1, max = 1, prob = 1000 },  # Dust Box Familiar
+  { item = 2381095, min = 1, max = 1, prob = 10000 },  # Dust Box Card
 ]
 
 [[mob]]
@@ -245,6 +253,7 @@ entries = [
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
   { item = 2430033, min = 1, max = 1, prob = 10000 },  # Christmas Gift Box
   { item = 2870040, min = 1, max = 1, prob = 1000 },  # Streetlight Familiar
+  { item = 2381100, min = 1, max = 1, prob = 10000 },  # Streetlight Card
 ]
 
 [[mob]]
@@ -275,6 +284,7 @@ entries = [
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
   { item = 2430033, min = 1, max = 1, prob = 10000 },  # Christmas Gift Box
   { item = 2870041, min = 1, max = 1, prob = 1000 },  # Patrol Robot S Familiar
+  { item = 2381107, min = 1, max = 1, prob = 10000 },  # Patrol Robot S Card
 ]
 
 [[mob]]
@@ -306,6 +316,7 @@ entries = [
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
   { item = 2430033, min = 1, max = 1, prob = 10000 },  # Christmas Gift Box
   { item = 2870075, min = 1, max = 1, prob = 1000 },  # Safety First Familiar
+  { item = 2382114, min = 1, max = 1, prob = 10000 },  # Safety First Card
 ]
 
 [[mob]]
@@ -338,6 +349,7 @@ entries = [
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
   { item = 2430033, min = 1, max = 1, prob = 10000 },  # Christmas Gift Box
   { item = 2870076, min = 1, max = 1, prob = 1000 },  # Baby Boulder Muncher Familiar
+  { item = 2382115, min = 1, max = 1, prob = 10000 },  # Baby Boulder Muncher Card
 ]
 
 [[mob]]
@@ -370,6 +382,7 @@ entries = [
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
   { item = 2430033, min = 1, max = 1, prob = 10000 },  # Christmas Gift Box
   { item = 2870077, min = 1, max = 1, prob = 1000 },  # Big Boulder Muncher Familiar
+  { item = 2382119, min = 1, max = 1, prob = 10000 },  # Big Boulder Muncher Card
 ]
 
 [[mob]]
@@ -412,6 +425,7 @@ entries = [
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
   { item = 2430033, min = 1, max = 1, prob = 10000 },  # Christmas Gift Box
   { item = 2870246, min = 1, max = 1, prob = 1000 },  # Guard Robot Familiar
+  { item = 2384078, min = 1, max = 1, prob = 10000 },  # Guard Robot Card
 ]
 
 [[mob]]
@@ -445,6 +459,7 @@ entries = [
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
   { item = 2430033, min = 1, max = 1, prob = 10000 },  # Christmas Gift Box
   { item = 2870294, min = 1, max = 1, prob = 1000 },  # Racoco Familiar
+  { item = 2384089, min = 1, max = 1, prob = 10000 },  # Racoco Card
 ]
 
 [[mob]]
@@ -478,6 +493,7 @@ entries = [
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
   { item = 2430033, min = 1, max = 1, prob = 10000 },  # Christmas Gift Box
   { item = 2870295, min = 1, max = 1, prob = 1000 },  # Big Spider Familiar
+  { item = 2384094, min = 1, max = 1, prob = 10000 },  # Big Spider Card
 ]
 
 [[mob]]
@@ -510,6 +526,7 @@ entries = [
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
   { item = 2430033, min = 1, max = 1, prob = 10000 },  # Christmas Gift Box
   { item = 2870296, min = 1, max = 1, prob = 1000 },  # Cart Bear Familiar
+  { item = 2384099, min = 1, max = 1, prob = 10000 },  # Cart Bear Card
 ]
 
 [[mob]]
@@ -542,6 +559,7 @@ entries = [
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
   { item = 2430033, min = 1, max = 1, prob = 10000 },  # Christmas Gift Box
   { item = 2870297, min = 1, max = 1, prob = 1000 },  # Racaroni Familiar
+  { item = 2385049, min = 1, max = 1, prob = 10000 },  # Racaroni Card
 ]
 
 [[mob]]
@@ -574,6 +592,7 @@ entries = [
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
   { item = 2430033, min = 1, max = 1, prob = 10000 },  # Christmas Gift Box
   { item = 2870298, min = 1, max = 1, prob = 1000 },  # Guard Robot L Familiar
+  { item = 2385058, min = 1, max = 1, prob = 10000 },  # Guard Robot L Card
 ]
 
 [[mob]]
@@ -604,6 +623,7 @@ entries = [
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
   { item = 2430033, min = 1, max = 1, prob = 10000 },  # Christmas Gift Box
   { item = 2870304, min = 1, max = 1, prob = 1000 },  # Raco Familiar
+  { item = 2385067, min = 1, max = 1, prob = 10000 },  # Raco Card
 ]
 
 [[mob]]
@@ -638,6 +658,7 @@ entries = [
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
   { item = 2430033, min = 1, max = 1, prob = 10000 },  # Christmas Gift Box
   { item = 2870305, min = 1, max = 1, prob = 1000 },  # Security System Familiar
+  { item = 2385078, min = 1, max = 1, prob = 10000 },  # Security System Card
 ]
 
 [[mob]]
@@ -672,6 +693,7 @@ entries = [
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
   { item = 2430033, min = 1, max = 1, prob = 10000 },  # Christmas Gift Box
   { item = 2870306, min = 1, max = 1, prob = 1000 },  # Enhanced Security System Familiar
+  { item = 2385084, min = 1, max = 1, prob = 10000 },  # Enhanced Security System Card
 ]
 
 [[mob]]
@@ -712,6 +734,7 @@ entries = [
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
   { item = 2430033, min = 1, max = 1, prob = 10000 },  # Christmas Gift Box
   { item = 2870307, min = 1, max = 1, prob = 1000 },  # AF Android Familiar
+  { item = 2386041, min = 1, max = 1, prob = 10000 },  # AF Android Card
 ]
 
 [[mob]]
@@ -753,6 +776,7 @@ entries = [
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
   { item = 2430033, min = 1, max = 1, prob = 10000 },  # Christmas Gift Box
   { item = 2870308, min = 1, max = 1, prob = 1000 },  # Broken DF Android Familiar
+  { item = 2386048, min = 1, max = 1, prob = 10000 },  # Broken DF Android Card
 ]
 
 [[mob]]
@@ -792,4 +816,5 @@ entries = [
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
   { item = 2430033, min = 1, max = 1, prob = 10000 },  # Christmas Gift Box
   { item = 2870309, min = 1, max = 1, prob = 1000 },  # Ore Muncher Familiar
+  { item = 2386057, min = 1, max = 1, prob = 10000 },  # Ore Muncher Card
 ]

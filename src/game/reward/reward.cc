@@ -363,8 +363,8 @@ void CompareWithMonsterBook(const RewardInfo& info,
       for (const wz::WzProperty reward : rewards) {
         listed = listed || reward.GetInt() == entry.item_id;
       }
-      // MonsterBook.img lists no familiar card
-      if (!listed &&
+      // MonsterBook.img lists no familiar card and almost no monster card
+      if (!listed && !item::IsMonsterCard(entry.item_id) &&
           wz::FamiliarInfo::Get().GetFamiliarByCard(entry.item_id) == nullptr) {
         extra.push_back(entry.item_id);
       }

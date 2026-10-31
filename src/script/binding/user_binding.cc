@@ -415,6 +415,19 @@ LONEMS_SCRIPT_METHOD(User, familiarCount, "(self) -> number") {
                                               .familiars.size()));
 }
 
+LONEMS_SCRIPT_METHOD(User, monsterCardCount, "(self) -> number") {
+  return args.Return(static_cast<int32_t>(ResolveUser(self, args.state())
+                                              .character_data()
+                                              .records()
+                                              .monster_book_cards.size()));
+}
+
+LONEMS_SCRIPT_METHOD(User, activateMonsterBookSet,
+                     "(self, setId: number) -> boolean") {
+  return args.Return(
+      ResolveUser(self, args.state()).ActivateMonsterBookSet(args.CheckInt(1)));
+}
+
 LONEMS_SCRIPT_METHOD(User, freeSlots,
                      "(self, inventoryType: number) -> number") {
   const Inventory& inventory = ResolveUser(self, args.state())

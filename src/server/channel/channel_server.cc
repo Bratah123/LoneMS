@@ -254,7 +254,8 @@ size_t ChannelServer::AutoSaveNow(
     const uint64_t edit_seq = user.edit_seq();
     user.set_in_flight_save_edit_seq(edit_seq);
     user::SaveCharacter(
-        database_, game_context_.get_executor(), user.SnapshotCharacterData(now),
+        database_, game_context_.get_executor(),
+        user.SnapshotCharacterData(now),
         [weak = user.weak_from_this(), edit_seq](const bool committed) {
           const std::shared_ptr<user::User> locked = weak.lock();
           if (locked == nullptr) {
@@ -331,6 +332,7 @@ void ChannelServer::EnterGame(const std::shared_ptr<net::ClientSocket>& socket,
   }
   sessions_.Move(entered.account_id(), entered.session(),
                  AccountLocation::kChannel);
+  entered.RefreshCodexEquip(false);
 
   const game::field::FieldClock::time_point now =
       game::field::FieldClock::now();

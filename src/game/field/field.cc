@@ -1700,6 +1700,15 @@ void Field::OnDropPickUp(user::User& user, const DropPickUpRequest& request,
                       user_pool_);
     return;
   }
+  // A card is recorded, never carried, so a full bag can still collect it
+  if (const int32_t item_id = item::Base(*drop->item).item_id;
+      item::IsMonsterCard(item_id)) {
+    if (user.PickUpMonsterCard(item_id)) {
+      drop_pool_.Remove(id, DropLeaveType::kPickedUpByUser, user.character_id(),
+                        user_pool_);
+    }
+    return;
+  }
   item::ItemSlot item = *drop->item;
   if (drop->period_minutes != 0) {
     std::visit(

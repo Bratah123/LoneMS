@@ -42,6 +42,7 @@ entries = [
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 2430182, min = 1, max = 1, prob = 10000 },  # Special Beauty Coupon
   { item = 2870371, min = 1, max = 1, prob = 5000 },  # Snack Bar Familiar
+  { item = 2388054, min = 1, max = 1, prob = 10000 },  # Snack Bar Card
 ]
 
 [[mob]]
@@ -75,6 +76,7 @@ entries = [
   # { item = 4280004 },  # (no name): not in v162.4 Item.wz
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
   { item = 2871000, min = 1, max = 1, prob = 1000 },  # Crow Familiar
+  { item = 2381039, min = 1, max = 1, prob = 10000 },  # Crow Card
 ]
 
 [[mob]]
@@ -111,6 +113,7 @@ entries = [
   # { item = 4280004 },  # (no name): not in v162.4 Item.wz
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
   { item = 2871001, min = 1, max = 1, prob = 1000 },  # Fire Raccoon Familiar
+  { item = 2381040, min = 1, max = 1, prob = 10000 },  # Fire Raccoon Card
 ]
 
 [[mob]]
@@ -146,6 +149,7 @@ entries = [
   # { item = 4280004 },  # (no name): not in v162.4 Item.wz
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
   { item = 2871002, min = 1, max = 1, prob = 1000 },  # Cloud Fox Familiar
+  { item = 2381041, min = 1, max = 1, prob = 10000 },  # Cloud Fox Card
 ]
 
 [[mob]]
@@ -181,6 +185,7 @@ entries = [
   # { item = 4280004 },  # (no name): not in v162.4 Item.wz
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
   { item = 2871003, min = 1, max = 1, prob = 1000 },  # Nightghost Familiar
+  { item = 2383050, min = 1, max = 1, prob = 10000 },  # Nightghost Card
 ]
 
 [[mob]]
@@ -213,6 +218,7 @@ entries = [
   # { item = 4280004 },  # (no name): not in v162.4 Item.wz
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
   { item = 2871004, min = 1, max = 1, prob = 1000 },  # Big Cloud Fox Familiar
+  { item = 2382073, min = 1, max = 1, prob = 10000 },  # Big Cloud Fox Card
 ]
 
 [[mob]]
@@ -246,6 +252,7 @@ entries = [
   # { item = 4280004 },  # (no name): not in v162.4 Item.wz
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
   { item = 2871009, min = 1, max = 1, prob = 1000 },  # Paper Lantern Ghost Familiar
+  { item = 2382074, min = 1, max = 1, prob = 10000 },  # Paper Lantern Ghost Card
 ]
 
 [[mob]]
@@ -276,6 +283,7 @@ entries = [
   # { item = 4280004 },  # (no name): not in v162.4 Item.wz
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
   { item = 2871010, min = 1, max = 1, prob = 1000 },  # Water Goblin Familiar
+  { item = 2383051, min = 1, max = 1, prob = 10000 },  # Water Goblin Card
 ]
 
 [[mob]]
@@ -305,6 +313,7 @@ entries = [
   # { item = 4280004 },  # (no name): not in v162.4 Item.wz
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
   { item = 2871011, min = 1, max = 1, prob = 1000 },  # Dreamy Ghost Familiar
+  { item = 2386018, min = 1, max = 1, prob = 10000 },  # Dreamy Ghost Card
 ]
 
 [[mob]]
@@ -333,6 +342,7 @@ entries = [
   # { item = 4280004 },  # (no name): not in v162.4 Item.wz
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
   { item = 2871012, min = 1, max = 1, prob = 5000 },  # Black Crow Familiar
+  { item = 2388035, min = 1, max = 1, prob = 10000 },  # Black Crow Card
 ]
 
 [[mob]]
@@ -363,6 +373,7 @@ entries = [
   # { item = 4280004 },  # (no name): not in v162.4 Item.wz
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
   { item = 2871013, min = 1, max = 1, prob = 1000 },  # Extra A Familiar
+  { item = 2382075, min = 1, max = 1, prob = 10000 },  # Extra A Card
 ]
 
 [[mob]]
@@ -393,6 +404,7 @@ entries = [
   # { item = 4280004 },  # (no name): not in v162.4 Item.wz
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
   { item = 2871014, min = 1, max = 1, prob = 1000 },  # Extra B Familiar
+  { item = 2383052, min = 1, max = 1, prob = 10000 },  # Extra B Card
 ]
 
 [[mob]]
@@ -421,6 +433,7 @@ entries = [
   # { item = 4280004 },  # (no name): not in v162.4 Item.wz
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
   { item = 2871015, min = 1, max = 1, prob = 1000 },  # Extra C Familiar
+  { item = 2383053, min = 1, max = 1, prob = 10000 },  # Extra C Card
 ]
 
 [[mob]]
@@ -455,6 +468,7 @@ entries = [
   # { item = 4280004 },  # (no name): not in v162.4 Item.wz
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
   { item = 2871016, min = 1, max = 1, prob = 1000 },  # Extra D Familiar
+  { item = 2384041, min = 1, max = 1, prob = 10000 },  # Extra D Card
 ]
 
 [[mob]]
@@ -490,6 +504,7 @@ entries = [
   # { item = 4280004 },  # (no name): not in v162.4 Item.wz
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
   { item = 2871017, min = 1, max = 1, prob = 1000 },  # Leader A Familiar
+  { item = 2384042, min = 1, max = 1, prob = 10000 },  # Leader A Card
 ]
 
 [[mob]]
@@ -522,18 +537,21 @@ entries = [
   # { item = 4280004 },  # (no name): not in v162.4 Item.wz
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
   { item = 2871018, min = 1, max = 1, prob = 1000 },  # Leader B Familiar
+  { item = 2384043, min = 1, max = 1, prob = 10000 },  # Leader B Card
 ]
 
 [[mob]]
 id = 9400112  # Bodyguard A, level 152
 entries = [
   { item = 2871019, min = 1, max = 1, prob = 5000 },  # Bodyguard A Familiar
+  { item = 2388153, min = 1, max = 1, prob = 10000 },  # Bodyguard A Card 
 ]
 
 [[mob]]
 id = 9400113  # Bodyguard B, level 155
 entries = [
   { item = 2871020, min = 1, max = 1, prob = 5000 },  # Bodyguard B Familiar
+  { item = 2388154, min = 1, max = 1, prob = 10000 },  # Bodyguard B Card 
 ]
 
 [[mob]]
@@ -567,6 +585,7 @@ entries = [
   # { item = 4280004 },  # (no name): not in v162.4 Item.wz
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
   { item = 2871021, min = 1, max = 1, prob = 5000 },  # Male Boss A Familiar
+  { item = 2386019, min = 1, max = 1, prob = 10000 },  # Male Boss A Card
 ]
 
 [[mob]]
@@ -600,6 +619,7 @@ entries = [
   # { item = 3994109 },  # (no name): not in v162.4 Item.wz
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
   { item = 2871022, min = 1, max = 1, prob = 5000 },  # Female Boss Familiar
+  { item = 2388036, min = 1, max = 1, prob = 10000 },  # Female Boss Card
 ]
 
 [[mob]]
@@ -626,6 +646,7 @@ entries = [
   { item = 1422012, min = 1, max = 1, prob = 4000 },  # The Morningstar
   { item = 1302026, min = 1, max = 1, prob = 4000 },  # Black Umbrella
   { item = 2430182, min = 1, max = 1, prob = 10000 },  # Special Beauty Coupon
+  { item = 2388056, min = 1, max = 1, prob = 10000 },  # Male Boss B Card
 ]
 
 [[mob]]
@@ -652,6 +673,7 @@ entries = [
   { item = 1452025, min = 1, max = 1, prob = 4000 },  # Blue Metus
   { item = 1462022, min = 1, max = 1, prob = 4000 },  # Yellow Crow
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2388034, min = 1, max = 1, prob = 10000 },  # Blue Mushmom Card
 ]
 
 [[mob]]
@@ -683,6 +705,7 @@ entries = [
   { item = 2044902, min = 1, max = 1, prob = 3000 },  # Scroll for Gun for ATT 10%
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
   { item = 2871043, min = 1, max = 1, prob = 5000 },  # The Boss Familiar
+  { item = 2388037, min = 1, max = 1, prob = 10000 },  # The Boss Card
 ]
 
 [[mob]]
@@ -841,6 +864,7 @@ entries = [
   # { item = 4280004 },  # (no name): not in v162.4 Item.wz
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
   { item = 2871048, min = 1, max = 1, prob = 1000 },  # Ashigaru Familiar
+  { item = 2381043, min = 1, max = 1, prob = 10000 },  # Ashigaru Card
 ]
 
 [[mob]]
@@ -896,6 +920,7 @@ entries = [
   # { item = 4280004 },  # (no name): not in v162.4 Item.wz
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
   { item = 2871050, min = 1, max = 1, prob = 1000 },  # Kunoichi Familiar
+  { item = 2383055, min = 1, max = 1, prob = 10000 },  # Kunoichi Card
 ]
 
 [[mob]]

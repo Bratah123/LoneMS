@@ -2,6 +2,7 @@
 #include <cstdint>
 #include <vector>
 
+#include "game/cash_shop/cash_shop.h"
 #include "net/client_socket.h"
 #include "net/packet.h"
 #include "net/packet_handler.h"
@@ -53,6 +54,11 @@ LONEMS_PACKET_HANDLER(CashShopServer,
       server.Buy(client, request);
       return;
     }
+    case cs::CashItemRequestType::kGift:
+      client.socket().SendPacket(cs::CashItemFailed(
+          cs::CashItemResultType::kGiftFailed,
+          game::cash_shop::CashItemFailReason::kUnableToPurchase));
+      return;
     case cs::CashItemRequestType::kSetWish: {
       cs::WishList wishes{};
       for (int32_t& sn : wishes) {
@@ -87,6 +93,14 @@ LONEMS_PACKET_HANDLER(CashShopServer,
   util::LogInfo("[{}] CP 821 type {} of character {} is not handled.",
                 server.name(), type, client.character_id());
   server.QueryCash(client);
+}
+
+// CCashShop::OnStatusCoupon 0x5C8110 sets CCashShop+28, so it needs an answer
+LONEMS_PACKET_HANDLER(CashShopServer,
+                      opcode::Client::kCashShopCheckCouponRequest) {
+  client.socket().SendPacket(cs::CashItemFailed(
+      cs::CashItemResultType::kUseCouponFailed,
+      game::cash_shop::CashItemFailReason::kInvalidCouponNumber));
 }
 
 LONEMS_PACKET_HANDLER(CashShopServer, opcode::Client::kCashShopAction) {

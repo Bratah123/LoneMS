@@ -187,6 +187,11 @@ inline constexpr int32_t kUnableDropConsumeItem = 2430559;
   return ItemSubType(item_id) == 910;
 }
 
+// CMonsterBookMan loads every Consume/0238.img entry as a card, 0xB188D0
+[[nodiscard]] constexpr bool IsMonsterCard(const int32_t item_id) {
+  return ItemSubType(item_id) == 238;
+}
+
 // is_zero_weapon_item 0x6A05E0: Lapis (156) and Lazuli (157)
 [[nodiscard]] constexpr bool IsZeroWeaponItem(const int32_t item_id) {
   const int32_t sub_type = ItemSubType(item_id);

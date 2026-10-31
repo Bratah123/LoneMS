@@ -12,6 +12,7 @@
 #include "wz/item_info.h"
 #include "wz/item_option_info.h"
 #include "wz/mob_info.h"
+#include "wz/monster_book_info.h"
 #include "wz/npc_info.h"
 #include "wz/quest_info.h"
 #include "wz/reactor_info.h"
@@ -67,6 +68,9 @@ class GameData {
   [[nodiscard]] const FamiliarInfo& familiar_info() const {
     return familiar_info_;
   }
+  [[nodiscard]] const MonsterBookInfo& monster_book_info() const {
+    return monster_book_info_;
+  }
 
  private:
   std::vector<std::unique_ptr<WzPackage>> packages_;
@@ -81,6 +85,7 @@ class GameData {
   ReactorInfo reactor_info_;
   QuestInfo quest_info_;
   FamiliarInfo familiar_info_;
+  MonsterBookInfo monster_book_info_;
 };
 
 }  // namespace lonems::wz

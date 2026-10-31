@@ -20,6 +20,8 @@ using WishList = std::array<int32_t, game::character::kWishListCount>;
 enum class CashItemRequestType : uint8_t {
   // CCashShop::SendBuyRequest 0x5C9770
   kBuy = 2,
+  // sub_5C7E40
+  kGift = 3,
   // No sender found. KMST SetWish 5 minus 1 like Buy and Gift, inferred
   kSetWish = 4,
   // sub_5BCDF0
@@ -36,6 +38,9 @@ enum class CashItemResultType : uint8_t {
   kSetWishFailed = 12,
   kBuyDone = 13,
   kBuyFailed = 14,
+  kUseCouponFailed = 18,
+  // sub_5E2E70 moves to the next gift and turns the window back on
+  kGiftFailed = 21,
   kMoveLtoSDone = 34,
   kMoveLtoSFailed = 35,
   kMoveStoLDone = 36,

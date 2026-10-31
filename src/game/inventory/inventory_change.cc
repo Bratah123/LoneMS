@@ -10,6 +10,7 @@
 
 #include "game/character/character_data.h"
 #include "game/character/character_stat.h"
+#include "game/constants/monster_book_constants.h"
 #include "game/inventory/inventory.h"
 #include "game/item/body_part.h"
 #include "game/item/item.h"
@@ -515,6 +516,11 @@ std::expected<InventoryChange, InventoryError> PlanMove(
   if ((request.from < 0 || request.to < 0) &&
       request.tab != InventoryType::kEquip) {
     return Fail(InventoryError::kInvalidPosition);
+  }
+  // Body part 55 has no equip window slot, so only a forged move names it
+  if (request.from == constants::kCodexPosition ||
+      request.to == constants::kCodexPosition) {
+    return Fail(InventoryError::kNotSupported);
   }
   const Inventory& inventory = character.inventory(request.tab);
   if (std::cmp_greater(request.from, inventory.slot_count())) {

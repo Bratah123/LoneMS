@@ -54,6 +54,8 @@ enum class CashItemFailReason : uint8_t {
   kGenderRestricted = 8,
   // StringPool 12910 "You have too many Cash Items."
   kTooManyCashItems = 10,
+  // StringPool 739 "Please check and see if the coupon number is right."
+  kInvalidCouponNumber = 14,
   // StringPool 12794 "Please check if your inventory is full or not."
   kInventoryFull = 25,
   // StringPool 8249 "That item is not being sold."

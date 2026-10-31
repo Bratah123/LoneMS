@@ -18,6 +18,7 @@
 #include "game/mob/mob.h"
 #include "game/mob/mob_behavior.h"
 #include "game/mob/mob_skill.h"
+#include "game/monster_book/monster_book.h"
 #include "game/skill/skill_event.h"
 #include "game/stat/basic_stat.h"
 #include "game/stat/secondary_stat.h"
@@ -27,6 +28,7 @@
 #include "util/ascii.h"
 #include "world/friends/friend_service.h"
 #include "wz/mob_info.h"
+#include "wz/monster_book_info.h"
 
 namespace lonems::command {
 
@@ -108,6 +110,26 @@ LONEMS_COMMAND("familiars", kTester, "",
                   record->name.view(), record->vitality, record->fatigue,
                   record->date_expire);
   }
+}
+
+LONEMS_COMMAND("codex", kTester, "", "Shows your Crusader Codex state.") {
+  const game::character::CharacterData& character =
+      context.user().character_data();
+  const wz::MonsterBookInfo& book = wz::MonsterBookInfo::Get();
+  const int32_t score =
+      game::monster_book::CalculateCompletedSetScore(character);
+  const wz::MonsterBookGeneralStats* tier = book.GetGeneralStats(score);
+  size_t completed = 0;
+  for (const wz::MonsterBookSet& set : book.sets()) {
+    completed += game::monster_book::IsSetComplete(character, set) ? 1 : 0;
+  }
+  context.Reply("{} of {} cards, {} of {} sets, score {}.",
+                character.records().monster_book_cards.size(),
+                book.cards().size(), completed, book.sets().size(), score);
+  context.Reply("Tier +{}, selected set {}, medal bits {}.",
+                tier != nullptr ? tier->inc_str : 0,
+                character.ex().monster_book_selected_set_id,
+                game::monster_book::GetGrantedMedalBits(character));
 }
 
 LONEMS_COMMAND("stats", kTester, "[name]",

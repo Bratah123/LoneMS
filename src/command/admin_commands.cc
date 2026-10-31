@@ -29,6 +29,7 @@
 #include "game/inventory/inventory_change.h"
 #include "game/job/job.h"
 #include "game/mob/mob.h"
+#include "game/monster_book/monster_book.h"
 #include "game/reward/reward.h"
 #include "game/reward_box/reward_box.h"
 #include "game/shop/shop.h"
@@ -47,6 +48,7 @@
 #include "wz/field_info.h"
 #include "wz/item_info.h"
 #include "wz/mob_info.h"
+#include "wz/monster_book_info.h"
 #include "wz/npc_info.h"
 #include "wz/quest_info.h"
 
@@ -420,6 +422,52 @@ LONEMS_COMMAND("item", kAdmin, "<item id> [count]",
   context.Reply("Gave {} x {}.", *count, *item_id);
 }
 
+LONEMS_COMMAND("card", kAdmin, "<card item id>",
+               "Records a monster card as if you picked it up.") {
+  const std::span<const std::string_view> args = context.args();
+  const std::optional<int32_t> item_id =
+      args.size() == 1 ? ParseNumber<int32_t>(args[0]) : std::nullopt;
+  if (!item_id) {
+    context.Reply("Usage: {}card <card item id>", kCommandPrefix);
+    return;
+  }
+  if (wz::MonsterBookInfo::Get().GetCard(*item_id) == nullptr) {
+    context.Reply("Item {} is not a monster card.", *item_id);
+    return;
+  }
+  if (context.user().PickUpMonsterCard(*item_id)) {
+    context.Reply("Recorded card {}.", *item_id);
+  } else {
+    context.Reply("Card {} is already recorded.", *item_id);
+  }
+}
+
+LONEMS_COMMAND("cardset", kAdmin, "<set id>",
+               "Records every card of a monster set.") {
+  const std::span<const std::string_view> args = context.args();
+  const std::optional<int32_t> set_id =
+      args.size() == 1 ? ParseNumber<int32_t>(args[0]) : std::nullopt;
+  if (!set_id) {
+    context.Reply("Usage: {}cardset <set id>", kCommandPrefix);
+    return;
+  }
+  const wz::MonsterBookSet* set = wz::MonsterBookInfo::Get().GetSet(*set_id);
+  if (set == nullptr) {
+    context.Reply("Set {} does not exist.", *set_id);
+    return;
+  }
+  user::User& user = context.user();
+  size_t recorded = 0;
+  for (const int32_t item_id : set->cards) {
+    if (game::monster_book::GetCount(user.character_data(), item_id) == 0 &&
+        user.PickUpMonsterCard(item_id)) {
+      ++recorded;
+    }
+  }
+  context.Reply("Recorded {} cards of {} of set {}.", recorded,
+                set->cards.size(), *set_id);
+}
+
 LONEMS_COMMAND("familiar", kAdmin, "<card item id> | fatigue <id> <value>",
                "Gives a familiar card, or sets a familiar's fatigue.") {
   const std::span<const std::string_view> args = context.args();
@@ -599,13 +647,13 @@ void SendNxChargeReply(const std::weak_ptr<user::User>& weak,
     return;
   }
   const std::string text =
-      result ? std::format(
-                   "Cash of {} is now NX Credit {}, Maple Points "
-                   "{}, reward points {}, NX Prepaid {}.",
-                   name.empty() ? "your account" : name, result->nx_credit,
-                   result->maple_point, result->reward_point,
-                   result->nx_prepaid)
-             : std::format("Charge failed: {}.", result.error().message);
+      result
+          ? std::format(
+                "Cash of {} is now NX Credit {}, Maple Points "
+                "{}, reward points {}, NX Prepaid {}.",
+                name.empty() ? "your account" : name, result->nx_credit,
+                result->maple_point, result->reward_point, result->nx_prepaid)
+          : std::format("Charge failed: {}.", result.error().message);
   user->socket().SendPacket(net::packets::user::UserChatMsg(
       net::packets::user::ChatLogType::kSystem, text));
 }

@@ -37,6 +37,7 @@
 #include "game/constants/friend_constants.h"
 #include "game/constants/guild_constants.h"
 #include "game/constants/level_constants.h"
+#include "game/constants/monster_book_constants.h"
 #include "game/constants/skill_constants.h"
 #include "game/constants/summoned_constants.h"
 #include "game/field/field.h"
@@ -53,6 +54,7 @@
 #include "game/job/job.h"
 #include "game/job/job_event.h"
 #include "game/mob/mob_skill.h"
+#include "game/monster_book/monster_book.h"
 #include "game/quest/quest_act.h"
 #include "game/quest/quest_demand.h"
 #include "game/quest/quest_progress.h"
@@ -76,6 +78,7 @@
 #include "net/packets/wvs_context/guild_packet.h"
 #include "net/packets/wvs_context/inventory_packet.h"
 #include "net/packets/wvs_context/message_packet.h"
+#include "net/packets/wvs_context/monster_book_packet.h"
 #include "net/packets/wvs_context/skill_packet.h"
 #include "net/packets/wvs_context/wvs_context_packet.h"
 #include "server/server_config.h"
@@ -91,6 +94,7 @@
 #include "wz/field_info.h"
 #include "wz/game_data.h"
 #include "wz/item_info.h"
+#include "wz/monster_book_info.h"
 #include "wz/quest_info.h"
 #include "wz/skill_info.h"
 #include "wz/string_info.h"
@@ -2423,7 +2427,8 @@ bool User::TryFriendRequest(const std::chrono::steady_clock::time_point now) {
           std::chrono::seconds(1)) /
       game::constants::kFriendRequestRefillPerSecond;
   if (now > friend_request_refilled_) {
-    const int64_t refills = (now - friend_request_refilled_) / kRefill;
+    const auto elapsed = now - friend_request_refilled_;
+    const int64_t refills = elapsed / kRefill;
     if (refills > 0) {
       friend_request_budget_ =
           std::min(game::constants::kFriendRequestBurst,
@@ -2443,7 +2448,7 @@ bool User::IncFriendMax() {
   game::character::CharacterDataEx& ex = character_data_->mutable_ex();
   const int32_t raised =
       int32_t{ex.friend_max} + game::constants::kFriendMaxIncrease;
-  if (raised > game::constants::kFriendMaxLimit ||
+  if (std::cmp_greater(raised, game::constants::kFriendMaxLimit) ||
       character_data_->character_stat().money <
           game::constants::kFriendMaxIncreaseCost ||
       !IncMoney(-int64_t{game::constants::kFriendMaxIncreaseCost}, false)) {
@@ -2950,6 +2955,199 @@ void User::RefusePickUp(
     socket_->SendPacket(net::packets::message::DropPickUpRefused(*message));
   }
   ApplyInventoryChange({}, true);
+}
+
+bool User::PickUpMonsterCard(const int32_t item_id) {
+  const wz::MonsterBookInfo& book = wz::MonsterBookInfo::Get();
+  const wz::MonsterCard* card = book.GetCard(item_id);
+  if (card == nullptr) {
+    util::LogWarn("[MonsterBook] {} picked up {}, which is not a card.",
+                  character_id_, item_id);
+    ApplyInventoryChange({}, true);
+    return false;
+  }
+  if (game::monster_book::GetCount(*character_data_, item_id) >=
+      game::constants::kMonsterCardMaxCount) {
+    socket_->SendPacket(net::packets::wvs_context::MonsterBookSetCardRefused());
+    ApplyInventoryChange({}, true);
+    return false;
+  }
+  character_data_->mutable_records().monster_book_cards.push_back(
+      {.card_id =
+           static_cast<uint16_t>(item_id - game::constants::kMonsterCardIdBase),
+       .count = game::constants::kMonsterCardMaxCount});
+  MarkDirty();
+  socket_->SendPacket(net::packets::wvs_context::MonsterBookSetCard(
+      item_id, game::constants::kMonsterCardMaxCount));
+  ApplyInventoryChange({}, true);
+
+  int64_t exp = 0;
+  bool completed = false;
+  for (const uint16_t set_index : card->sets) {
+    const wz::MonsterBookSet& set = book.sets()[set_index];
+    if (game::monster_book::IsSetComplete(*character_data_, set)) {
+      exp += set.exp;
+      completed = true;
+    }
+  }
+  if (completed) {
+    static_cast<void>(IncExp(exp, true));
+    RefreshCodexEquip(true);
+  }
+  return true;
+}
+
+void User::SelectMonsterBookSet(
+    const int32_t set_id, const std::chrono::steady_clock::time_point now) {
+  if (now - last_monster_book_request_ <
+      game::constants::kMonsterBookRequestInterval) {
+    return;
+  }
+  last_monster_book_request_ = now;
+  game::character::CharacterDataEx& ex = character_data_->mutable_ex();
+  if (set_id == ex.monster_book_selected_set_id ||
+      !game::monster_book::CanSelectCompletedSet(*character_data_, set_id)) {
+    util::LogDebug("[MonsterBook] {} cannot select set {}.", character_id_,
+                   set_id);
+    return;
+  }
+  ex.monster_book_selected_set_id = set_id;
+  MarkDirty();
+  socket_->SendPacket(
+      net::packets::wvs_context::MonsterBookSelectSetResult(set_id));
+  RefreshCodexEquip(true);
+}
+
+void User::OnMonsterBookTutorialShown(const uint32_t mode) {
+  if (mode != game::constants::kMonsterCardTutorialMode &&
+      mode != game::constants::kMonsterBookSetTutorialMode) {
+    return;
+  }
+  const uint16_t quest_id =
+      mode == game::constants::kMonsterCardTutorialMode
+          ? game::constants::kMonsterCardTutorialQuestId
+          : game::constants::kMonsterBookSetTutorialQuestId;
+  if (character_data_->GetQuest(quest_id) !=
+      game::constants::kMonsterBookTutorialShown) {
+    SetQuestRecord(quest_id, game::constants::kMonsterBookTutorialShown);
+  }
+}
+
+void User::SyncMonsterBook(const std::chrono::steady_clock::time_point now) {
+  if (now - last_monster_book_request_ <
+      game::constants::kMonsterBookRequestInterval) {
+    return;
+  }
+  last_monster_book_request_ = now;
+  using game::inventory::InventoryError;
+  const int32_t score =
+      game::monster_book::CalculateCompletedSetScore(*character_data_);
+  const uint32_t granted =
+      game::monster_book::GetGrantedMedalBits(*character_data_);
+  uint32_t bits = granted;
+  for (const wz::MonsterBookMedal& medal :
+       wz::MonsterBookInfo::Get().medals()) {
+    if (medal.min_score > score) {
+      break;
+    }
+    if ((bits & medal.bit) != 0) {
+      continue;
+    }
+    const std::array<ItemDelta, 1> gain{
+        ItemDelta{.item_id = medal.item_id, .count = 1}};
+    const std::optional<InventoryError> error = ExchangeItems(gain, 0, true);
+    if (error == InventoryError::kInventoryFull) {
+      socket_->SendPacket(
+          net::packets::wvs_context::MonsterBookMedalInventoryFull());
+      break;
+    }
+    if (error && error != InventoryError::kOnlyItem) {
+      util::LogWarn("[MonsterBook] {} medal {} refused: {}.", character_id_,
+                    medal.item_id, static_cast<int>(*error));
+      break;
+    }
+    bits |= medal.bit;
+  }
+  if (bits != granted) {
+    SetQuestRecord(game::constants::kMonsterBookMedalQuestId,
+                   std::to_string(bits));
+  }
+}
+
+bool User::TakeMonsterBookMobInfoRequest(
+    const std::chrono::steady_clock::time_point now) {
+  if (now - last_monster_book_mob_info_ <
+      game::constants::kMonsterBookMobInfoInterval) {
+    return false;
+  }
+  last_monster_book_mob_info_ = now;
+  return true;
+}
+
+bool User::ActivateMonsterBookSet(const int32_t set_id) {
+  const wz::MonsterBookSet* set = wz::MonsterBookInfo::Get().GetSet(set_id);
+  if (set == nullptr || !set->deactivated) {
+    return false;
+  }
+  auto& activated =
+      character_data_->mutable_records().monster_book_activated_sets;
+  const auto id = static_cast<uint16_t>(set_id);
+  if (std::ranges::contains(
+          activated, id, &game::character::MonsterBookSetActivation::set_id)) {
+    return false;
+  }
+  activated.push_back({.set_id = id});
+  MarkDirty();
+  socket_->SendPacket(
+      net::packets::wvs_context::MonsterBookSetActivationResult(set_id));
+  RefreshCodexEquip(true);
+  return true;
+}
+
+void User::RefreshCodexEquip(const bool send) {
+  const wz::ItemTemplate* source =
+      wz::ItemInfo::Get().GetItem(game::constants::kCodexItemId);
+  if (source == nullptr) {
+    return;
+  }
+  game::inventory::Inventory& equips = character_data_->mutable_inventory(
+      game::inventory::InventoryType::kEquip);
+  const game::inventory::InventoryItem* slot =
+      equips.Find(game::constants::kCodexPosition);
+  const auto* current =
+      slot != nullptr ? std::get_if<game::item::ItemSlotEquip>(&slot->item)
+                      : nullptr;
+  // LP 137 cannot fill an empty slot, so a late equip waits for the next enter
+  if (current == nullptr && send) {
+    return;
+  }
+  const std::optional<int64_t> sn =
+      current != nullptr ? std::optional(current->sn) : TakeSerialNumber();
+  if (!sn) {
+    util::LogWarn("[MonsterBook] {} has no Codex: no item serial left.",
+                  character_id_);
+    return;
+  }
+  game::item::ItemSlotEquip codex =
+      game::monster_book::BuildCodexEquip(*character_data_, *source, *sn);
+  if (current != nullptr &&
+      game::monster_book::IsSameCodexEquip(*current, codex)) {
+    return;
+  }
+  equips.Put({.position = game::constants::kCodexPosition,
+              .sn = *sn,
+              .item = std::move(codex)});
+  MarkDirty();
+  if (!send) {
+    return;
+  }
+  socket_->SendPacket(net::packets::wvs_context::MonsterBookCodexEquipUpdate(
+      game::constants::kCodexPosition,
+      equips.Find(game::constants::kCodexPosition)->item));
+  RecalcStats(game::stat::StatLayer::kBasic);
+  if (const uint64_t clamped = ClampHpMpToMax(); clamped != 0) {
+    SendStatChanged(clamped);
+  }
 }
 
 namespace {
@@ -4738,6 +4936,8 @@ void User::PlaceFamiliar(const std::chrono::steady_clock::time_point now) {
           field_->field_template(), familiar_->x, familiar_->y)) {
     familiar_->foothold = static_cast<uint16_t>(floor->foothold);
     familiar_->y = static_cast<int16_t>(floor->y);
+    familiar_->move_action = static_cast<uint8_t>(
+        game::constants::kFamiliarStandAction | (familiar_->move_action & 1));
   }
 }
 

@@ -71,12 +71,14 @@ entries = [
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
   { item = 2870042, min = 1, max = 1, prob = 5000 },  # Mano Familiar
+  { item = 2388085, min = 1, max = 1, prob = 10000 },  # Mano Card
 ]
 
 [[mob]]
 id = 8210002  # Blood Reindeer, level 120
 entries = [
   { item = 2870445, min = 1, max = 1, prob = 1000 },  # Blood Reindeer Familiar
+  { item = 2387084, min = 1, max = 1, prob = 10000 },  # Blood Reindeer Card 
 ]
 
 [[mob]]
@@ -85,6 +87,7 @@ entries = [
   { item = 4001023, min = 1, max = 1, prob = 400000 },  # Key of Dimension
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
   { item = 2870394, min = 1, max = 1, prob = 5000 },  # Alishar Familiar
+  { item = 2388094, min = 1, max = 1, prob = 10000 },  # Alishar Card
 ]
 
 [[mob]]
@@ -251,12 +254,14 @@ entries = [
 id = 1110130  # Dejected Green Mushroom, level 11
 entries = [
   { item = 2870011, min = 1, max = 1, prob = 1000 },  # Dejected Green Mushroom Familiar
+  { item = 2380014, min = 1, max = 1, prob = 10000 },  # Dejected Green Mushroom Card
 ]
 
 [[mob]]
 id = 1210111  # Strange Pig, level 11
 entries = [
   { item = 2870024, min = 1, max = 1, prob = 1000 },  # Strange Pig Familiar
+  { item = 2380020, min = 1, max = 1, prob = 10000 },  # Strange Pig Card
 ]
 
 [[mob]]
@@ -527,6 +532,7 @@ entries = [
 id = 9300028  # Ergoth, level 115
 entries = [
   { item = 2870404, min = 1, max = 1, prob = 5000 },  # Ergoth Familiar
+  { item = 2388021, min = 1, max = 1, prob = 10000 },  # Ergoth Card
 ]
 
 [[mob]]
@@ -1433,6 +1439,7 @@ entries = [
 id = 9500317  # Kid Snowman, level 10
 entries = [
   { item = 2872024, min = 1, max = 1, prob = 5000 },  # Kid Snowman Familiar
+  { item = 2388028, min = 1, max = 1, prob = 10000 },  # Kid Snowman Card
 ]
 
 [[mob]]
@@ -1451,6 +1458,7 @@ entries = [
 id = 9500320  # Lost Rudolph, level 10
 entries = [
   { item = 2872027, min = 1, max = 1, prob = 1000 },  # Lost Rudolph Familiar
+  { item = 2388027, min = 1, max = 1, prob = 10000 },  # Rudolph Card
 ]
 
 [[mob]]
@@ -1505,6 +1513,7 @@ entries = [
 id = 9500390  # Ravana, level 60
 entries = [
   { item = 2872036, min = 1, max = 1, prob = 5000 },  # Ravana Familiar
+  { item = 2388083, min = 1, max = 1, prob = 10000 },  # Ravana Card
 ]
 
 [[mob]]
@@ -1553,4 +1562,856 @@ entries = [
 id = 9600008  # Black Sheep, level 57
 entries = [
   { item = 2871135, min = 1, max = 1, prob = 1000 },  # Black Sheep Familiar
+]
+
+[[mob]]
+id = 2400000  # Sleepy Grobbler, level 13
+entries = [
+  { item = 2380044, min = 1, max = 1, prob = 10000 },  # Card 2380044
+]
+
+[[mob]]
+id = 2400001  # Alert Grobbler, level 20
+entries = [
+  { item = 2381111, min = 1, max = 1, prob = 10000 },  # Card 2381111
+]
+
+[[mob]]
+id = 2400002  # Grumpy Grobbler, level 23
+entries = [
+  { item = 2381114, min = 1, max = 1, prob = 10000 },  # Card 2381114
+]
+
+[[mob]]
+id = 2400003  # Limestone Tokka, level 15
+entries = [
+  { item = 2380045, min = 1, max = 1, prob = 10000 },  # Card 2380045
+]
+
+[[mob]]
+id = 2400004  # Amethyst Tokka, level 22
+entries = [
+  { item = 2381113, min = 1, max = 1, prob = 10000 },  # Card 2381113
+]
+
+[[mob]]
+id = 2400005  # Laloong, level 21
+entries = [
+  { item = 2381112, min = 1, max = 1, prob = 10000 },  # Card 2381112
+]
+
+[[mob]]
+id = 2400006  # Kaloong, level 24
+entries = [
+  { item = 2381115, min = 1, max = 1, prob = 10000 },  # Card 2381115
+]
+
+[[mob]]
+id = 2400013  # Onyx Stonegar, level 40
+entries = [
+  { item = 2382134, min = 1, max = 1, prob = 10000 },  # Card 2382134
+]
+
+[[mob]]
+id = 2400014  # Gravi Stonegar, level 41
+entries = [
+  { item = 2382135, min = 1, max = 1, prob = 10000 },  # Card 2382135
+]
+
+[[mob]]
+id = 2400100  # Blue Speeyor, level 95
+entries = [
+  { item = 2386070, min = 1, max = 1, prob = 10000 },  # Card 2386070
+]
+
+[[mob]]
+id = 2400101  # Red Speeyor, level 96
+entries = [
+  { item = 2386072, min = 1, max = 1, prob = 10000 },  # Card 2386072
+]
+
+[[mob]]
+id = 2400102  # Yellow Speeyor, level 98
+entries = [
+  { item = 2386077, min = 1, max = 1, prob = 10000 },  # Card 2386077
+]
+
+[[mob]]
+id = 2400103  # Dinogoth, level 96
+entries = [
+  { item = 2386073, min = 1, max = 1, prob = 10000 },  # Card 2386073
+]
+
+[[mob]]
+id = 2400104  # Dinoram, level 97
+entries = [
+  { item = 2386075, min = 1, max = 1, prob = 10000 },  # Card 2386075
+]
+
+[[mob]]
+id = 2400105  # Dinodon, level 99
+entries = [
+  { item = 2386078, min = 1, max = 1, prob = 10000 },  # Card 2386078
+]
+
+[[mob]]
+id = 2400106  # Specter Battle Hound, level 95
+entries = [
+  { item = 2386071, min = 1, max = 1, prob = 10000 },  # Card 2386071
+]
+
+[[mob]]
+id = 2400107  # Specter Tamer, level 100
+entries = [
+  { item = 2386079, min = 1, max = 1, prob = 10000 },  # Card 2386079
+]
+
+[[mob]]
+id = 2400108  # Specter Miner, level 97
+entries = [
+  { item = 2386076, min = 1, max = 1, prob = 10000 },  # Card 2386076
+]
+
+[[mob]]
+id = 2400109  # Specter Shieldbearer, level 96
+entries = [
+  { item = 2386074, min = 1, max = 1, prob = 10000 },  # Card 2386074
+]
+
+[[mob]]
+id = 2400110  # Guerrilla Specter, level 101
+entries = [
+  { item = 2386080, min = 1, max = 1, prob = 10000 },  # Card 2386080
+]
+
+[[mob]]
+id = 2400111  # Power Specter, level 103
+entries = [
+  { item = 2386082, min = 1, max = 1, prob = 10000 },  # Card 2386082
+]
+
+[[mob]]
+id = 2400112  # Specter Engineer, level 102
+entries = [
+  { item = 2386081, min = 1, max = 1, prob = 10000 },  # Card 2386081
+]
+
+[[mob]]
+id = 2400113  # Warrior Specter, level 104
+entries = [
+  { item = 2386083, min = 1, max = 1, prob = 10000 },  # Card 2386083
+]
+
+[[mob]]
+id = 2400114  # Magician Specter, level 105
+entries = [
+  { item = 2386084, min = 1, max = 1, prob = 10000 },  # Card 2386084
+]
+
+[[mob]]
+id = 2400115  # Reaper Specter, level 115
+entries = [
+  { item = 2387117, min = 1, max = 1, prob = 10000 },  # Card 2387117
+]
+
+[[mob]]
+id = 2400116  # Red Totem Staff, level 106
+entries = [
+  { item = 2387113, min = 1, max = 1, prob = 10000 },  # Card 2387113
+]
+
+[[mob]]
+id = 2400117  # Blue Totem Staff, level 107
+entries = [
+  { item = 2387114, min = 1, max = 1, prob = 10000 },  # Card 2387114
+]
+
+[[mob]]
+id = 2400118  # Purple Reagent Rock, level 106
+entries = [
+  { item = 2387115, min = 1, max = 1, prob = 10000 },  # Card 2387115
+]
+
+[[mob]]
+id = 2400119  # Red Reagent Rock, level 107
+entries = [
+  { item = 2387116, min = 1, max = 1, prob = 10000 },  # Card 2387116
+]
+
+[[mob]]
+id = 3401000  # Palm Tree Slime, level 35
+entries = [
+  { item = 2383106, min = 1, max = 1, prob = 10000 },  # Card 2383106
+]
+
+[[mob]]
+id = 3401001  # Coconut Slime, level 35
+entries = [
+  { item = 2383107, min = 1, max = 1, prob = 10000 },  # Card 2383107
+]
+
+[[mob]]
+id = 3401002  # Emerald Clam Slime, level 36
+entries = [
+  { item = 2383108, min = 1, max = 1, prob = 10000 },  # Card 2383108
+]
+
+[[mob]]
+id = 3401003  # Violet Clam Slime, level 36
+entries = [
+  { item = 2383109, min = 1, max = 1, prob = 10000 },  # Card 2383109
+]
+
+[[mob]]
+id = 3401004  # Seagull Slime, level 37
+entries = [
+  { item = 2383110, min = 1, max = 1, prob = 10000 },  # Card 2383110
+]
+
+[[mob]]
+id = 3401005  # Red Tube Slime, level 38
+entries = [
+  { item = 2383111, min = 1, max = 1, prob = 10000 },  # Card 2383111
+]
+
+[[mob]]
+id = 3401006  # Blue Tube Slime, level 38
+entries = [
+  { item = 2383112, min = 1, max = 1, prob = 10000 },  # Card 2383112
+]
+
+[[mob]]
+id = 3401007  # Shrimp Slime, level 39
+entries = [
+  { item = 2383113, min = 1, max = 1, prob = 10000 },  # Card 2383113
+]
+
+[[mob]]
+id = 3401008  # Flying Fish Slime, level 40
+entries = [
+  { item = 2383114, min = 1, max = 1, prob = 10000 },  # Card 2383114
+]
+
+[[mob]]
+id = 3401009  # Starfish Octopus Slime, level 41
+entries = [
+  { item = 2383115, min = 1, max = 1, prob = 10000 },  # Card 2383115
+]
+
+[[mob]]
+id = 3401010  # Seashell Octopus Slime, level 42
+entries = [
+  { item = 2383116, min = 1, max = 1, prob = 10000 },  # Card 2383116
+]
+
+[[mob]]
+id = 3401011  # Captain Darkgoo, level 45
+entries = [
+  { item = 2388155, min = 1, max = 1, prob = 10000 },  # Card 2388155
+]
+
+[[mob]]
+id = 5160000  # Rabbit, level 55
+entries = [
+  { item = 2383117, min = 1, max = 1, prob = 10000 },  # Rabbit Card 
+]
+
+[[mob]]
+id = 5160001  # Golden Rabbit, level 56
+entries = [
+  { item = 2383118, min = 1, max = 1, prob = 10000 },  # Golden Rabbit Card 
+]
+
+[[mob]]
+id = 5160002  # Scorpie, level 57
+entries = [
+  { item = 2383119, min = 1, max = 1, prob = 10000 },  # Scorpie Card 
+]
+
+[[mob]]
+id = 5160003  # Golden Scorpie, level 58
+entries = [
+  { item = 2383120, min = 1, max = 1, prob = 10000 },  # Golden Scorpie Card 
+]
+
+[[mob]]
+id = 5160004  # Ferret, level 59
+entries = [
+  { item = 2383121, min = 1, max = 1, prob = 10000 },  # Ferret Card 
+]
+
+[[mob]]
+id = 5220004  # Giant Centipede, level 132
+entries = [
+  { item = 2388052, min = 1, max = 1, prob = 10000 },  # Giant Centipede Card
+]
+
+[[mob]]
+id = 5250004  # Chao, level 100
+entries = [
+  { item = 2388156, min = 1, max = 1, prob = 10000 },  # Card 2388156
+]
+
+[[mob]]
+id = 5250005  # Ancient Fairy, level 100
+entries = [
+  { item = 2387111, min = 1, max = 1, prob = 10000 },  # Card 2387111
+]
+
+[[mob]]
+id = 5250006  # Shining Fairy, level 100
+entries = [
+  { item = 2387112, min = 1, max = 1, prob = 10000 },  # Card 2387112
+]
+
+[[mob]]
+id = 5250007  # Ephenia, level 102
+entries = [
+  { item = 2388157, min = 1, max = 1, prob = 10000 },  # Card 2388157
+]
+
+[[mob]]
+id = 6160000  # Golden Ferret, level 60
+entries = [
+  { item = 2383122, min = 1, max = 1, prob = 10000 },  # Golden Ferret Card 
+]
+
+[[mob]]
+id = 6160001  # Mammoth, level 61
+entries = [
+  { item = 2384102, min = 1, max = 1, prob = 10000 },  # Mammoth Card 
+]
+
+[[mob]]
+id = 6160002  # Golden Mammoth, level 62
+entries = [
+  { item = 2384103, min = 1, max = 1, prob = 10000 },  # Card 2384103
+]
+
+[[mob]]
+id = 6160003  # Xerxes, level 63
+entries = [
+  { item = 2388158, min = 1, max = 1, prob = 10000 },  # Card 2388158
+]
+
+[[mob]]
+id = 6500000  # Thief Crow, level 72
+entries = [
+  { item = 2384104, min = 1, max = 1, prob = 10000 },  # Card 2384104
+]
+
+[[mob]]
+id = 6500001  # Sakura Kappa, level 73
+entries = [
+  { item = 2384105, min = 1, max = 1, prob = 10000 },  # Card 2384105
+]
+
+[[mob]]
+id = 7120103  # Red Slime, level 120
+entries = [
+  { item = 2384058, min = 1, max = 1, prob = 10000 },  # Red Slime Card
+]
+
+[[mob]]
+id = 7120104  # Silver Slime, level 120
+entries = [
+  { item = 2384059, min = 1, max = 1, prob = 10000 },  # Silver Slime Card
+]
+
+[[mob]]
+id = 7120105  # Gold Slime, level 120
+entries = [
+  { item = 2384060, min = 1, max = 1, prob = 10000 },  # Gold Slime Card
+]
+
+[[mob]]
+id = 7120106  # Overlord A, level 127
+entries = [
+  { item = 2384061, min = 1, max = 1, prob = 10000 },  # Overlord A Card
+]
+
+[[mob]]
+id = 7120107  # Overlord B, level 129
+entries = [
+  { item = 2384062, min = 1, max = 1, prob = 10000 },  # Overlord B Card
+]
+
+[[mob]]
+id = 7120108  # Robby, level 130
+entries = [
+  { item = 2385038, min = 1, max = 1, prob = 10000 },  # Robby Card
+]
+
+[[mob]]
+id = 7120109  # Iruvata, level 131
+entries = [
+  { item = 2385039, min = 1, max = 1, prob = 10000 },  # Iruvata Card 
+]
+
+[[mob]]
+id = 8120102  # Afterlord, level 132
+entries = [
+  { item = 2385043, min = 1, max = 1, prob = 10000 },  # Afterlord Card 
+]
+
+[[mob]]
+id = 8120103  # Prototype Lord, level 133
+entries = [
+  { item = 2385044, min = 1, max = 1, prob = 10000 },  # Prototype Lord Card 
+]
+
+[[mob]]
+id = 8120104  # Maverick Type A, level 134
+entries = [
+  { item = 2385040, min = 1, max = 1, prob = 10000 },  # Maverick Type A Card 
+]
+
+[[mob]]
+id = 8120105  # Maverick Type S, level 135
+entries = [
+  { item = 2385041, min = 1, max = 1, prob = 10000 },  # Maverick Type S Card
+]
+
+[[mob]]
+id = 8120106  # Maverick Type D, level 136
+entries = [
+  { item = 2385042, min = 1, max = 1, prob = 10000 },  # Maverick Type D Card
+]
+
+[[mob]]
+id = 8140511  # Imperial Guard, level 137
+entries = [
+  { item = 2386033, min = 1, max = 1, prob = 10000 },  # Imperial Guard Card
+]
+
+[[mob]]
+id = 8140512  # Royal Guard, level 139
+entries = [
+  { item = 2386034, min = 1, max = 1, prob = 10000 },  # Royal Guard Card
+]
+
+[[mob]]
+id = 8144000  # Wild Monkey, level 118
+entries = [
+  { item = 2387118, min = 1, max = 1, prob = 10000 },  # Card 2387118
+]
+
+[[mob]]
+id = 8144001  # Mama Monkey, level 119
+entries = [
+  { item = 2387119, min = 1, max = 1, prob = 10000 },  # Card 2387119
+]
+
+[[mob]]
+id = 8144002  # Teeny White Monkey, level 120
+entries = [
+  { item = 2387120, min = 1, max = 1, prob = 10000 },  # Card 2387120
+]
+
+[[mob]]
+id = 8144003  # Mean Mama Monkey, level 121
+entries = [
+  { item = 2387121, min = 1, max = 1, prob = 10000 },  # Card 2387121
+]
+
+[[mob]]
+id = 8144004  # Blue Goblin, level 123
+entries = [
+  { item = 2387122, min = 1, max = 1, prob = 10000 },  # Card 2387122
+]
+
+[[mob]]
+id = 8144005  # Red Goblin, level 124
+entries = [
+  { item = 2387123, min = 1, max = 1, prob = 10000 },  # Card 2387123
+]
+
+[[mob]]
+id = 8144006  # Stone Goblin, level 125
+entries = [
+  { item = 2387124, min = 1, max = 1, prob = 10000 },  # Card 2387124
+]
+
+[[mob]]
+id = 8144007  # Strong Stone Goblin, level 126
+entries = [
+  { item = 2387125, min = 1, max = 1, prob = 10000 },  # Card 2387125
+]
+
+[[mob]]
+id = 8144008  # Ganapati, level 128
+entries = [
+  { item = 2387126, min = 1, max = 1, prob = 10000 },  # Card 2387126
+]
+
+[[mob]]
+id = 8145000  # Creeper Scarlion, level 121
+entries = [
+  { item = 2387127, min = 1, max = 1, prob = 10000 },  # Card 2387127
+]
+
+[[mob]]
+id = 8145001  # Ratacula, level 121
+entries = [
+  { item = 2387128, min = 1, max = 1, prob = 10000 },  # Card 2387128
+]
+
+[[mob]]
+id = 8145002  # Ghost, level 121
+entries = [
+  { item = 2387129, min = 1, max = 1, prob = 10000 },  # Card 2387129
+]
+
+[[mob]]
+id = 8145003  # Canterbear, level 122
+entries = [
+  { item = 2387130, min = 1, max = 1, prob = 10000 },  # Card 2387130
+]
+
+[[mob]]
+id = 8145004  # Clowning Scarlion, level 122
+entries = [
+  { item = 2387131, min = 1, max = 1, prob = 10000 },  # Card 2387131
+]
+
+[[mob]]
+id = 8145005  # Colabear, level 122
+entries = [
+  { item = 2387132, min = 1, max = 1, prob = 10000 },  # Card 2387132
+]
+
+[[mob]]
+id = 8145006  # Soaring Scarlion, level 123
+entries = [
+  { item = 2387133, min = 1, max = 1, prob = 10000 },  # Card 2387133
+]
+
+[[mob]]
+id = 8145007  # Jellybus, level 123
+entries = [
+  { item = 2387134, min = 1, max = 1, prob = 10000 },  # Card 2387134
+]
+
+[[mob]]
+id = 8145008  # Bearic the White, level 123
+entries = [
+  { item = 2387135, min = 1, max = 1, prob = 10000 },  # Card 2387135
+]
+
+[[mob]]
+id = 8145100  # Targa, level 125
+entries = [
+  { item = 2388160, min = 1, max = 1, prob = 10000 },  # Card 2388160
+]
+
+[[mob]]
+id = 8145200  # Scarboss, level 125
+entries = [
+  { item = 2388161, min = 1, max = 1, prob = 10000 },  # Card 2388161
+]
+
+[[mob]]
+id = 8220010  # Dunas, level 132
+entries = [
+  { item = 2388077, min = 1, max = 1, prob = 10000 },  # Dunas Card 
+]
+
+[[mob]]
+id = 8220011  # Aufheben, level 134
+entries = [
+  { item = 2388078, min = 1, max = 1, prob = 10000 },  # Aufheben Card
+]
+
+[[mob]]
+id = 8220012  # Oberon, level 137
+entries = [
+  { item = 2388079, min = 1, max = 1, prob = 10000 },  # Oberon Card 
+]
+
+[[mob]]
+id = 8620000  # Swollen Stump, level 190
+entries = [
+  { item = 2387136, min = 1, max = 1, prob = 10000 },  # Card 2387136
+]
+
+[[mob]]
+id = 8620001  # Swollen Dark Stump, level 191
+entries = [
+  { item = 2387137, min = 1, max = 1, prob = 10000 },  # Card 2387137
+]
+
+[[mob]]
+id = 8620002  # Swollen Axe Stump, level 192
+entries = [
+  { item = 2387138, min = 1, max = 1, prob = 10000 },  # Card 2387138
+]
+
+[[mob]]
+id = 8620003  # Pillaging Wild Boar, level 192
+entries = [
+  { item = 2387139, min = 1, max = 1, prob = 10000 },  # Card 2387139
+]
+
+[[mob]]
+id = 8620004  # Pillaging Iron Boar, level 193
+entries = [
+  { item = 2387140, min = 1, max = 1, prob = 10000 },  # Card 2387140
+]
+
+[[mob]]
+id = 8620005  # Pillaging Fire Boars, level 194
+entries = [
+  { item = 2387141, min = 1, max = 1, prob = 10000 },  # Card 2387141
+]
+
+[[mob]]
+id = 8620006  # Sinister Wooden Mask, level 194
+entries = [
+  { item = 2387142, min = 1, max = 1, prob = 10000 },  # Card 2387142
+]
+
+[[mob]]
+id = 8620007  # Sinister Rocky Mask, level 195
+entries = [
+  { item = 2387143, min = 1, max = 1, prob = 10000 },  # Card 2387143
+]
+
+[[mob]]
+id = 8620008  # Sinister Steel Mask, level 196
+entries = [
+  { item = 2387144, min = 1, max = 1, prob = 10000 },  # Card 2387144
+]
+
+[[mob]]
+id = 8620009  # Ancient Golem, level 196
+entries = [
+  { item = 2387145, min = 1, max = 1, prob = 10000 },  # Card 2387145
+]
+
+[[mob]]
+id = 8620010  # Ancient Dark Golem, level 197
+entries = [
+  { item = 2387146, min = 1, max = 1, prob = 10000 },  # Card 2387146
+]
+
+[[mob]]
+id = 8620011  # Ancient Mixed Golem, level 198
+entries = [
+  { item = 2387147, min = 1, max = 1, prob = 10000 },  # Card 2387147
+]
+
+[[mob]]
+id = 8620012  # Ghostwood Stumpy, level 200
+entries = [
+  { item = 2388162, min = 1, max = 1, prob = 10000 },  # Card 2388162
+]
+
+[[mob]]
+id = 8860000  # Arkarium, level 170
+entries = [
+  { item = 2388163, min = 1, max = 1, prob = 10000 },  # Card 2388163
+]
+
+[[mob]]
+id = 8870000  # Hilla, level 120
+entries = [
+  { item = 2388164, min = 1, max = 1, prob = 10000 },  # Card 2388164
+]
+
+[[mob]]
+id = 8880002  # Magnus, level 130
+entries = [
+  { item = 2388165, min = 1, max = 1, prob = 10000 },  # Card 2388165
+]
+
+[[mob]]
+id = 8880004  # Velderoth, level 128
+entries = [
+  { item = 2388166, min = 1, max = 1, prob = 10000 },  # Card 2388166
+]
+
+[[mob]]
+id = 8880006  # Victor, level 124
+entries = [
+  { item = 2388167, min = 1, max = 1, prob = 10000 },  # Card 2388167
+]
+
+[[mob]]
+id = 8880008  # Treglow, level 120
+entries = [
+  { item = 2388168, min = 1, max = 1, prob = 10000 },  # Card 2388168
+]
+
+[[mob]]
+id = 8900100  # Pierre, level 120
+entries = [
+  { item = 2388169, min = 1, max = 1, prob = 10000 },  # Card 2388169
+]
+
+[[mob]]
+id = 8910100  # Von Bon, level 120
+entries = [
+  { item = 2388170, min = 1, max = 1, prob = 10000 },  # Card 2388170
+]
+
+[[mob]]
+id = 9300471  # Lord Skeleton, level 90
+entries = [
+  { item = 2388173, min = 1, max = 1, prob = 10000 },  # Card 2388173
+]
+
+[[mob]]
+id = 9300472  # Pixiemom, level 49
+entries = [
+  { item = 2388174, min = 1, max = 1, prob = 10000 },  # Card 2388174
+]
+
+[[mob]]
+id = 9300473  # Toy Black Knight, level 60
+entries = [
+  { item = 2388175, min = 1, max = 1, prob = 10000 },  # Card 2388175
+]
+
+[[mob]]
+id = 9300474  # Coco, level 90
+entries = [
+  { item = 2388145, min = 1, max = 1, prob = 10000 },  # Coco Card 
+]
+
+[[mob]]
+id = 9300475  # Over Timer, level 120
+entries = [
+  { item = 2388176, min = 1, max = 1, prob = 10000 },  # Card 2388176
+]
+
+[[mob]]
+id = 9300476  # Zeno Eclipse, level 78
+entries = [
+  { item = 2388177, min = 1, max = 1, prob = 10000 },  # Card 2388177
+]
+
+[[mob]]
+id = 9300477  # Deo Ghameq, level 90
+entries = [
+  { item = 2388178, min = 1, max = 1, prob = 10000 },  # Card 2388178
+]
+
+[[mob]]
+id = 9300478  # King Centipede, level 132
+entries = [
+  { item = 2388179, min = 1, max = 1, prob = 10000 },  # Card 2388179
+]
+
+[[mob]]
+id = 9300479  # Master Hoblin, level 106
+entries = [
+  { item = 2388180, min = 1, max = 1, prob = 10000 },  # Card 2388180
+]
+
+[[mob]]
+id = 9300480  # Master Harp, level 113
+entries = [
+  { item = 2388181, min = 1, max = 1, prob = 10000 },  # Card 2388181
+]
+
+[[mob]]
+id = 9300481  # Master Birk, level 117
+entries = [
+  { item = 2388182, min = 1, max = 1, prob = 10000 },  # Card 2388182
+]
+
+[[mob]]
+id = 9300482  # Kentaurus King, level 119
+entries = [
+  { item = 2388183, min = 1, max = 1, prob = 10000 },  # Card 2388183
+]
+
+[[mob]]
+id = 9300483  # Queen Pepe, level 50
+entries = [
+  { item = 2388184, min = 1, max = 1, prob = 10000 },  # Card 2388184
+]
+
+[[mob]]
+id = 9390300  # Lord Balrog, level 1
+entries = [
+  { item = 2388055, min = 1, max = 1, prob = 10000 },  # Balrog Card
+]
+
+[[mob]]
+id = 9390301  # Zakum, level 1
+entries = [
+  { item = 2388023, min = 1, max = 1, prob = 10000 },  # Zakum Card
+]
+
+[[mob]]
+id = 9390302  # Horntail, level 1
+entries = [
+  { item = 2388024, min = 1, max = 1, prob = 10000 },  # Horned Tail Card
+]
+
+[[mob]]
+id = 9390303  # Pianus, level 1
+entries = [
+  { item = 2388020, min = 1, max = 1, prob = 10000 },  # Pianus Card
+]
+
+[[mob]]
+id = 9390304  # Bergamot, level 1
+entries = [
+  { item = 2388076, min = 1, max = 1, prob = 10000 },  # Bergamot Card
+]
+
+[[mob]]
+id = 9390305  # Nibelung, level 1
+entries = [
+  { item = 2388080, min = 1, max = 1, prob = 10000 },  # Nibelung Card
+]
+
+[[mob]]
+id = 9390306  # Chaos Crimson Queen, level 1
+entries = [
+  { item = 2388171, min = 1, max = 1, prob = 10000 },  # Card 2388171
+]
+
+[[mob]]
+id = 9390307  # Vellum, level 1
+entries = [
+  { item = 2388172, min = 1, max = 1, prob = 10000 },  # Card 2388172
+]
+
+[[mob]]
+id = 9390500  # Leonardo the Lion, level 150
+entries = [
+  { item = 2388185, min = 1, max = 1, prob = 10000 },  # Card 2388185
+]
+
+[[mob]]
+id = 9390501  # Raphael, level 150
+entries = [
+  { item = 2388186, min = 1, max = 1, prob = 10000 },  # Card 2388186
+]
+
+[[mob]]
+id = 9420542  # Targa, level 150
+entries = [
+  { item = 2388061, min = 1, max = 1, prob = 10000 },  # Card 2388061
+]
+
+[[mob]]
+id = 9420543  # Angry Targa, level 150
+entries = [
+  { item = 2388062, min = 1, max = 1, prob = 10000 },  # Card 2388062
+]
+
+[[mob]]
+id = 9420547  # Scarlion Boss, level 150
+entries = [
+  { item = 2388064, min = 1, max = 1, prob = 10000 },  # Card 2388064
+]
+
+[[mob]]
+id = 9420548  # Angry Scarlion Boss, level 150
+entries = [
+  { item = 2388065, min = 1, max = 1, prob = 10000 },  # Card 2388065
 ]

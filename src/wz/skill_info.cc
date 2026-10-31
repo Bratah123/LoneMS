@@ -1,6 +1,7 @@
 #include "wz/skill_info.h"
 
 #include <algorithm>
+#include <array>
 #include <charconv>
 #include <cmath>
 #include <cstddef>
@@ -122,6 +123,9 @@ std::pair<size_t, size_t> LoadTargetMobs(const WzProperty list,
   return {start, out.size() - start};
 }
 
+constexpr std::array<std::string_view, 6> kNonStatSkillKeys = {
+    "action", "ball", "hit", "hs", "maxLevel", "mob"};
+
 struct FieldSource {
   SkillField field;
   std::string key;
@@ -190,7 +194,7 @@ class EntryBuilder {
            const int component) {
     const std::optional<SkillField> found = FindField(lookup_key);
     if (!found) {
-      if (lookup_key != "maxLevel") {
+      if (!std::ranges::contains(kNonStatSkillKeys, lookup_key)) {
         ignored_.insert(lookup_key);
       }
       return;
@@ -242,8 +246,7 @@ SkillInfo SkillInfo::Load(const WzPackage& skill_wz) {
       entry.set_item_reason_ = skill.GetInt("setItemReason", 0);
       entry.set_item_parts_count_ = skill.GetInt("setItemPartsCount", 0);
       entry.pet_passive_ = skill.GetInt("petPassive", 0) != 0;
-      entry.ignore_counter_ =
-          skill["info2"].GetInt("ignoreCounter", 0) != 0;
+      entry.ignore_counter_ = skill["info2"].GetInt("ignoreCounter", 0) != 0;
       entry.growth_info_ = skill["growthInfo"].valid();
       entry.growth_level_quest_ = static_cast<uint16_t>(
           skill["growthInfo"].GetInt("questRecordID_Level", 0));

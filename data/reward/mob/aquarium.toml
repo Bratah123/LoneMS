@@ -24,6 +24,7 @@ entries = [
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 2070001, min = 1, max = 1, prob = 10000 },  # Wolbi Throwing-Stars, dump
   { item = 2870048, min = 1, max = 1, prob = 1000 },  # Seacle Familiar
+  { item = 2383087, min = 1, max = 1, prob = 10000 },  # Seacle Card
 ]
 
 [[mob]]
@@ -43,6 +44,7 @@ entries = [
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 1482008, min = 1, max = 1, prob = 4000 },  # Seraphims
   { item = 2870049, min = 1, max = 1, prob = 1000 },  # Cico Familiar
+  { item = 2383097, min = 1, max = 1, prob = 10000 },  # Cico Card
 ]
 
 [[mob]]
@@ -63,6 +65,7 @@ entries = [
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 2070008, min = 1, max = 1, prob = 10000 },  # Snowball, dump
   { item = 2870050, min = 1, max = 1, prob = 1000 },  # Krappy Familiar
+  { item = 2383092, min = 1, max = 1, prob = 10000 },  # Krappy Card
 ]
 
 [[mob]]
@@ -84,6 +87,7 @@ entries = [
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 1322018, min = 1, max = 1, prob = 4000 },  # Tamus
   { item = 2870051, min = 1, max = 1, prob = 1000 },  # Pinboom Familiar
+  { item = 2383084, min = 1, max = 1, prob = 10000 },  # Pinboom Card
 ]
 
 [[mob]]
@@ -106,6 +110,7 @@ entries = [
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 1332016, min = 1, max = 1, prob = 4000 },  # Sai
   { item = 2870052, min = 1, max = 1, prob = 1000 },  # Bubble Fish Familiar
+  { item = 2383100, min = 1, max = 1, prob = 10000 },  # Bubble Fish Card
 ]
 
 [[mob]]
@@ -127,6 +132,7 @@ entries = [
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 2070002, min = 1, max = 1, prob = 10000 },  # Mokbi Throwing-Stars, dump
   { item = 2870059, min = 1, max = 1, prob = 1000 },  # Flower Fish Familiar
+  { item = 2384063, min = 1, max = 1, prob = 10000 },  # Flower Fish Card
 ]
 
 [[mob]]
@@ -149,6 +155,7 @@ entries = [
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 2070009, min = 1, max = 1, prob = 10000 },  # Wooden Top
   { item = 2870064, min = 1, max = 1, prob = 1000 },  # Krip Familiar
+  { item = 2384066, min = 1, max = 1, prob = 10000 },  # Krip Card
 ]
 
 [[mob]]
@@ -170,6 +177,7 @@ entries = [
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 1412007, min = 1, max = 1, prob = 4000 },  # The Shining
   { item = 2870096, min = 1, max = 1, prob = 1000 },  # Mask Fish Familiar
+  { item = 2384070, min = 1, max = 1, prob = 10000 },  # Mask Fish Card
 ]
 
 [[mob]]
@@ -194,6 +202,7 @@ entries = [
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 1472029, min = 1, max = 1, prob = 4000 },  # Black Scarab
   { item = 2870107, min = 1, max = 1, prob = 1000 },  # Jr. Seal Familiar
+  { item = 2384081, min = 1, max = 1, prob = 10000 },  # Jr. Seal Card
 ]
 
 [[mob]]
@@ -241,6 +250,7 @@ entries = [
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
   { item = 2870130, min = 1, max = 1, prob = 5000 },  # Seruf Familiar
+  { item = 2388098, min = 1, max = 1, prob = 10000 },  # Seruf Card
 ]
 
 [[mob]]
@@ -264,6 +274,7 @@ entries = [
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 1422010, min = 1, max = 1, prob = 4000 },  # Gigantic Sledge
   { item = 2870152, min = 1, max = 1, prob = 1000 },  # Sparker Familiar
+  { item = 2384097, min = 1, max = 1, prob = 10000 },  # Sparker Card
 ]
 
 [[mob]]
@@ -286,6 +297,7 @@ entries = [
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 2330002, min = 1, max = 1, prob = 10000 },  # Mighty Bullet
   { item = 2870153, min = 1, max = 1, prob = 1000 },  # Freezer Familiar
+  { item = 2384093, min = 1, max = 1, prob = 10000 },  # Freezer Card
 ]
 
 [[mob]]
@@ -309,6 +321,7 @@ entries = [
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 1312009, min = 1, max = 1, prob = 4000 },  # Hawkhead
   { item = 2870156, min = 1, max = 1, prob = 1000 },  # Poopa Familiar
+  { item = 2384086, min = 1, max = 1, prob = 10000 },  # Poopa Card
 ]
 
 [[mob]]
@@ -334,36 +347,49 @@ entries = [
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 1472023, min = 1, max = 1, prob = 4000 },  # Blood Gigantic
   { item = 2870157, min = 1, max = 1, prob = 1000 },  # Poison Poopa Familiar
+  { item = 2384087, min = 1, max = 1, prob = 10000 },  # Poison Poopa Card
 ]
 
 [[mob]]
 id = 6500002  # Sakura Genin, level 74
 entries = [
+  { item = 2381042, min = 1, max = 1, prob = 10000 },  # Genin Card
+  { item = 2384106, min = 1, max = 1, prob = 10000 },  # Card 2384106
 ]
 
 [[mob]]
 id = 6500003  # Sakura Chunin, level 75
 entries = [
+  { item = 2383054, min = 1, max = 1, prob = 10000 },  # Chunin Card
+  { item = 2384107, min = 1, max = 1, prob = 10000 },  # Card 2384107
 ]
 
 [[mob]]
 id = 6500004  # Sakura Jonin, level 76
 entries = [
+  { item = 2385024, min = 1, max = 1, prob = 10000 },  # Sakura Jonin Card
+  { item = 2385090, min = 1, max = 1, prob = 10000 },  # Card 2385090
 ]
 
 [[mob]]
 id = 6500005  # Sakura Ninto, level 77
 entries = [
+  { item = 2385091, min = 1, max = 1, prob = 10000 },  # Card 2385091
+  { item = 2386020, min = 1, max = 1, prob = 10000 },  # Sakura Ninto Card
 ]
 
 [[mob]]
 id = 6500006  # Sakura Samurai, level 78
 entries = [
+  { item = 2385092, min = 1, max = 1, prob = 10000 },  # Card 2385092
+  { item = 2387005, min = 1, max = 1, prob = 10000 },  # Samurai Armor Card
 ]
 
 [[mob]]
 id = 6500011  # Daimyo Toad, level 80
 entries = [
+  { item = 2388038, min = 1, max = 1, prob = 10000 },  # Daimyo Card
+  { item = 2388159, min = 1, max = 1, prob = 10000 },  # Card 2388159
 ]
 
 [[mob]]
@@ -390,6 +416,7 @@ entries = [
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 1452021, min = 1, max = 1, prob = 4000 },  # Dark Nisrock
   { item = 2870278, min = 1, max = 1, prob = 1000 },  # Goby Familiar
+  { item = 2386036, min = 1, max = 1, prob = 10000 },  # Goby Card
 ]
 
 [[mob]]
@@ -415,6 +442,7 @@ entries = [
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 1372009, min = 1, max = 1, prob = 4000 },  # Magicodar
   { item = 2870324, min = 1, max = 1, prob = 1000 },  # Bone Fish Familiar
+  { item = 2386000, min = 1, max = 1, prob = 10000 },  # Bone Fish Card
 ]
 
 [[mob]]
@@ -439,6 +467,7 @@ entries = [
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 1462016, min = 1, max = 1, prob = 4000 },  # Golden Neschere
   { item = 2870331, min = 1, max = 1, prob = 1000 },  # Squid Familiar
+  { item = 2386003, min = 1, max = 1, prob = 10000 },  # Squid Card
 ]
 
 [[mob]]
@@ -467,6 +496,7 @@ entries = [
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 2070010, min = 1, max = 1, prob = 10000 },  # Icicle
   { item = 2870333, min = 1, max = 1, prob = 1000 },  # Risell Squid Familiar
+  { item = 2386007, min = 1, max = 1, prob = 10000 },  # Risell Squid Card
 ]
 
 [[mob]]
@@ -495,6 +525,7 @@ entries = [
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 2330004, min = 1, max = 1, prob = 10000 },  # Shiny Bullet
   { item = 2870336, min = 1, max = 1, prob = 1000 },  # Shark Familiar
+  { item = 2386012, min = 1, max = 1, prob = 10000 },  # Shark Card
 ]
 
 [[mob]]
@@ -524,6 +555,7 @@ entries = [
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 1472033, min = 1, max = 1, prob = 4000 },  # Casters
   { item = 2870337, min = 1, max = 1, prob = 1000 },  # Cold Shark Familiar
+  { item = 2387035, min = 1, max = 1, prob = 10000 },  # Cold Shark Card
 ]
 
 [[mob]]

@@ -135,6 +135,7 @@ declare class User
     sp: number
     str: number
     subJob: number
+    function activateMonsterBookSet(self, setId: number): boolean
     function canHold(self, itemId: number, count: number?): boolean
     function changeAllianceName(self, name: string): string
     function changeGuildName(self, name: string): string
@@ -169,6 +170,7 @@ declare class User
     function increaseAllianceCapacity(self): string
     function increaseGuildCapacity(self): string
     function itemCount(self, itemId: number): number
+    function monsterCardCount(self): number
     function openGuildCreate(self): ()
     function openGuildMark(self): ()
     function openNpc(self, templateId: number): never

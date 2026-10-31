@@ -31,8 +31,8 @@ constexpr int32_t kBanbanFieldGroupB = 10520051;
 constexpr int32_t kBanbanBossField = 105200519;
 constexpr int32_t kBanbanGroupDivisor = 10;
 
-// CCashShop::LoadData 0x5D11D0 u8 -> CCashShop+80
-constexpr uint8_t kUnknownCashShop80 = 0;
+// CCashShop::LoadData 0x5D11D0 -> +80. 0 makes every request pop reason 34
+constexpr uint8_t kCashShopAvailable = 1;
 // LoadData: u32 count of SNs to drop from the Commodity.img list
 constexpr uint32_t kNoRemovedCommodity = 0;
 // LoadData: u32 count of random box contents (ids 5533xxxx)
@@ -71,7 +71,7 @@ constexpr uint8_t kNoTotalSpentDate = 0;
 void EncodeCashShopBody(OutPacket& packet,
                         const game::cash_shop::CashShopInfo& catalog) {
   static constexpr std::array<uint8_t, kBestBytes> kNoBest{};
-  packet.Encode1(kUnknownCashShop80);
+  packet.Encode1(kCashShopAvailable);
   packet.Encode4(kNoRemovedCommodity);
   packet.EncodeBuffer(catalog.modified_commodities());
   packet.Encode4(kNoRandomBox);

@@ -6,6 +6,8 @@
 
 namespace lonems::game::constants {
 
+// sub_7381B0 action >> 1 == 2 picks the stand animation, bit 0 is facing
+inline constexpr uint8_t kFamiliarStandAction = 4;
 // Fatigue one accepted CP 525 / 526 adds
 inline constexpr uint32_t kFamiliarFatiguePerAttack = 1;
 // LP 519 goes out at most this often while fatigue rises

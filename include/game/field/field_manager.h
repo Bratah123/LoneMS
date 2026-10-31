@@ -105,6 +105,10 @@ class FieldManager {
   void set_rewards(std::shared_ptr<const reward::RewardInfo> rewards) {
     channel_.rewards = std::move(rewards);
   }
+  [[nodiscard]] const std::shared_ptr<const reward::RewardInfo>& rewards()
+      const {
+    return channel_.rewards;
+  }
   // The field files. Every loaded field adds and removes its changed NPCs
   NpcReloadCount set_field_data(
       std::shared_ptr<const FieldDataInfo> field_data);

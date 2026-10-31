@@ -162,6 +162,7 @@ add_library(lonems_core OBJECT
     src/game/item/item_slot.cc
     src/game/item/item_use.cc
     src/game/mob/mob.cc
+    src/game/monster_book/monster_book.cc
     src/game/mob/mob_behavior.cc
     src/game/mob/mob_skill.cc
     src/game/npc/npc.cc
@@ -214,6 +215,7 @@ add_library(lonems_core OBJECT
     src/net/handlers/wvs_context/item_use_handler.cc
     src/net/handlers/wvs_context/link_skill_handler.cc
     src/net/handlers/wvs_context/migrate_to_cash_shop_handler.cc
+    src/net/handlers/wvs_context/monster_book_handler.cc
     src/net/handlers/wvs_context/drop_handler.cc
     src/net/handlers/wvs_context/alliance_handler.cc
     src/net/handlers/wvs_context/friend_handler.cc
@@ -258,6 +260,7 @@ add_library(lonems_core OBJECT
     src/net/packets/login/login_packet.cc
     src/net/packets/wvs_context/inventory_packet.cc
     src/net/packets/wvs_context/message_packet.cc
+    src/net/packets/wvs_context/monster_book_packet.cc
     src/net/packets/wvs_context/skill_packet.cc
     src/net/packets/field/mob_pool_packet.cc
     src/net/packets/field/drop_pool_packet.cc
@@ -342,6 +345,7 @@ add_library(lonems_core OBJECT
     src/wz/item_info.cc
     src/wz/item_option_info.cc
     src/wz/mob_info.cc
+    src/wz/monster_book_info.cc
     src/wz/npc_info.cc
     src/wz/quest_info.cc
     src/wz/familiar_info.cc

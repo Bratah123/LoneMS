@@ -25,6 +25,7 @@ entries = [
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 1462011, min = 1, max = 1, prob = 4000 },  # Fire Raven
   { item = 2870160, min = 1, max = 1, prob = 1000 },  # Chipmunk Familiar
+  { item = 2385047, min = 1, max = 1, prob = 10000 },  # Chipmunk Card
 ]
 
 [[mob]]
@@ -50,6 +51,7 @@ entries = [
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 1452010, min = 1, max = 1, prob = 4000 },  # Blue Hinkel
   { item = 2870161, min = 1, max = 1, prob = 1000 },  # Red Porky Familiar
+  { item = 2385052, min = 1, max = 1, prob = 10000 },  # Red Porky Card
 ]
 
 [[mob]]
@@ -72,6 +74,7 @@ entries = [
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 1472031, min = 1, max = 1, prob = 4000 },  # Black Mamba
   { item = 2870162, min = 1, max = 1, prob = 1000 },  # Black Porky Familiar
+  { item = 2385057, min = 1, max = 1, prob = 10000 },  # Black Porky Card
 ]
 
 [[mob]]
@@ -96,6 +99,7 @@ entries = [
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 1472033, min = 1, max = 1, prob = 4000 },  # Casters
   { item = 2870163, min = 1, max = 1, prob = 1000 },  # Blue Flower Serpent Familiar
+  { item = 2385062, min = 1, max = 1, prob = 10000 },  # Blue Flower Serpent Card
 ]
 
 [[mob]]
@@ -118,6 +122,7 @@ entries = [
   { item = 2049401, min = 1, max = 1, prob = 10000 },  # Potential Scroll, dump
   { item = 2070004, min = 1, max = 1, prob = 10000 },  # Tobi Throwing-Stars
   { item = 2870164, min = 1, max = 1, prob = 1000 },  # Red Flower Serpent Familiar
+  { item = 2385063, min = 1, max = 1, prob = 10000 },  # Red Flower Serpent Card
 ]
 
 [[mob]]
@@ -142,6 +147,7 @@ entries = [
   { item = 2049401, min = 1, max = 1, prob = 10000 },  # Potential Scroll, dump
   { item = 2070003, min = 1, max = 1, prob = 10000 },  # Kumbi Throwing-Stars
   { item = 2870165, min = 1, max = 1, prob = 1000 },  # Jar Familiar
+  { item = 2386035, min = 1, max = 1, prob = 10000 },  # Jar Card
 ]
 
 [[mob]]
@@ -165,6 +171,7 @@ entries = [
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 2070009, min = 1, max = 1, prob = 10000 },  # Wooden Top
   { item = 2870166, min = 1, max = 1, prob = 1000 },  # Ginseng Jar Familiar
+  { item = 2386040, min = 1, max = 1, prob = 10000 },  # Ginseng Jar Card
 ]
 
 [[mob]]
@@ -173,6 +180,7 @@ entries = [
   { item = 4000412, min = 1, max = 1, prob = 10000 },  # Proof of Training, dump
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
   { item = 2870183, min = 1, max = 1, prob = 5000 },  # Master Dummy Familiar
+  { item = 2388107, min = 1, max = 1, prob = 10000 },  # Master Dummy Card
 ]
 
 [[mob]]
@@ -198,6 +206,7 @@ entries = [
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 1442019, min = 1, max = 1, prob = 4000 },  # Eclipse
   { item = 2870196, min = 1, max = 1, prob = 1000 },  # Grizzly Familiar
+  { item = 2385075, min = 1, max = 1, prob = 10000 },  # Grizzly  Card
 ]
 
 [[mob]]
@@ -222,6 +231,7 @@ entries = [
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 1382008, min = 1, max = 1, prob = 4000 },  # Kage
   { item = 2870197, min = 1, max = 1, prob = 1000 },  # Bellflower Root Familiar
+  { item = 2386042, min = 1, max = 1, prob = 10000 },  # Bellflower Root Card
 ]
 
 [[mob]]
@@ -245,6 +255,7 @@ entries = [
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 1442020, min = 1, max = 1, prob = 4000 },  # Hellslayer
   { item = 2870198, min = 1, max = 1, prob = 1000 },  # Sr. Bellflower Root Familiar
+  { item = 2386046, min = 1, max = 1, prob = 10000 },  # Sr. Bellflower Root Card
 ]
 
 [[mob]]
@@ -266,6 +277,7 @@ entries = [
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 2070010, min = 1, max = 1, prob = 10000 },  # Icicle
   { item = 2870199, min = 1, max = 1, prob = 1000 },  # Straw Target Dummy Familiar
+  { item = 2385065, min = 1, max = 1, prob = 10000 },  # Straw Target Dummy Card
 ]
 
 [[mob]]
@@ -290,6 +302,7 @@ entries = [
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 1452014, min = 1, max = 1, prob = 4000 },  # Golden Arund
   { item = 2870200, min = 1, max = 1, prob = 1000 },  # Wooden Target Dummy Familiar
+  { item = 2385069, min = 1, max = 1, prob = 10000 },  # Wooden Target Dummy Card
 ]
 
 [[mob]]
@@ -311,6 +324,7 @@ entries = [
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 1462012, min = 1, max = 1, prob = 4000 },  # Golden Raven
   { item = 2870201, min = 1, max = 1, prob = 1000 },  # Reindeer Familiar
+  { item = 2385081, min = 1, max = 1, prob = 10000 },  # Reindeer Card
 ]
 
 [[mob]]
@@ -332,6 +346,7 @@ entries = [
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 2070003, min = 1, max = 1, prob = 10000 },  # Kumbi Throwing-Stars, dump
   { item = 2870202, min = 1, max = 1, prob = 1000 },  # The Book Ghost Familiar
+  { item = 2385073, min = 1, max = 1, prob = 10000 },  # The Book Ghost Card
 ]
 
 [[mob]]
@@ -357,6 +372,7 @@ entries = [
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 2070005, min = 1, max = 1, prob = 10000 },  # Steely Throwing-Knives
   { item = 2870241, min = 1, max = 1, prob = 1000 },  # Panda Familiar
+  { item = 2385083, min = 1, max = 1, prob = 10000 },  # Panda Card
 ]
 
 [[mob]]
@@ -382,6 +398,7 @@ entries = [
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 2070005, min = 1, max = 1, prob = 10000 },  # Steely Throwing-Knives
   { item = 2870242, min = 1, max = 1, prob = 1000 },  # Mr. Alli Familiar
+  { item = 2386053, min = 1, max = 1, prob = 10000 },  # Mr. Alli Card
 ]
 
 [[mob]]
@@ -407,6 +424,7 @@ entries = [
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 1342007, min = 1, max = 1, prob = 4000 },  # Bloodsoaked Katara
   { item = 2870243, min = 1, max = 1, prob = 1000 },  # Peach Monkey Familiar
+  { item = 2386038, min = 1, max = 1, prob = 10000 },  # Peach Monkey Card
 ]
 
 [[mob]]
@@ -431,6 +449,7 @@ entries = [
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 1402016, min = 1, max = 1, prob = 4000 },  # Devil's Sunrise
   { item = 2870244, min = 1, max = 1, prob = 1000 },  # Kru Familiar
+  { item = 2386059, min = 1, max = 1, prob = 10000 },  # Kru Card
 ]
 
 [[mob]]
@@ -457,6 +476,7 @@ entries = [
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 1452017, min = 1, max = 1, prob = 4000 },  # Metus
   { item = 2870245, min = 1, max = 1, prob = 1000 },  # Sage Cat Familiar
+  { item = 2386045, min = 1, max = 1, prob = 10000 },  # Sage Cat Card
 ]
 
 [[mob]]
@@ -483,6 +503,7 @@ entries = [
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 2070009, min = 1, max = 1, prob = 10000 },  # Wooden Top
   { item = 2870283, min = 1, max = 1, prob = 1000 },  # Captain Familiar
+  { item = 2386062, min = 1, max = 1, prob = 10000 },  # Captain Card
 ]
 
 [[mob]]
@@ -545,6 +566,7 @@ entries = [
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
   { item = 2870300, min = 1, max = 1, prob = 5000 },  # Tae Roon Familiar
+  { item = 2388109, min = 1, max = 1, prob = 10000 },  # Tae Roon Card
 ]
 
 [[mob]]
@@ -601,6 +623,7 @@ entries = [
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 2430182, min = 1, max = 1, prob = 10000 },  # Special Beauty Coupon
   { item = 2870302, min = 1, max = 1, prob = 5000 },  # King Sage Cat Familiar
+  { item = 2388111, min = 1, max = 1, prob = 10000 },  # King Sage Cat Card
 ]
 
 [[mob]]
@@ -623,6 +646,7 @@ entries = [
   { item = 2040801, min = 1, max = 1, prob = 3000 },  # Scroll for Gloves for DEX 60%
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
   { item = 2870409, min = 1, max = 1, prob = 5000 },  # Lord Pirate Familiar
+  { item = 2388011, min = 1, max = 1, prob = 10000 },  # Lord Pirate Card
 ]
 
 [[mob]]
@@ -639,6 +663,7 @@ entries = [
   { item = 2022421, min = 1, max = 1, prob = 10000 },  # Increases Max MP
   { item = 2022429, min = 1, max = 1, prob = 10000 },  # Protective Shield
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2388046, min = 1, max = 1, prob = 10000 },  # Mu Gong Card
 ]
 
 [[mob]]
@@ -682,4 +707,5 @@ entries = [
   { item = 4000293, min = 1, max = 1, prob = 400000 },  # Bellflower
   { item = 4000294, min = 1, max = 1, prob = 400000 },  # 100-Year-Old Bellflower
   { item = 2871088, min = 1, max = 1, prob = 5000 },  # King Centipede Familiar
+  { item = 2388140, min = 1, max = 1, prob = 10000 },  # King Centipede Card 
 ]
