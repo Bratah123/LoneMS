@@ -51,6 +51,7 @@
 #include "wz/monster_book_info.h"
 #include "wz/npc_info.h"
 #include "wz/quest_info.h"
+#include "wz/string_info.h"
 
 namespace lonems::command {
 
@@ -420,6 +421,105 @@ LONEMS_COMMAND("item", kAdmin, "<item id> [count]",
     return;
   }
   context.Reply("Gave {} x {}.", *count, *item_id);
+}
+
+namespace {
+
+constexpr size_t kMaxFindResults = 25;
+
+// One plain weapon of each class weapon type
+constexpr auto kBasicClassWeapons = std::to_array<int32_t>({
+    1212000, 1222000, 1232000, 1242001, 1252001, 1302000, 1312004, 1322005,
+    1332005, 1342000, 1362001, 1372005, 1382000, 1402001, 1412001, 1422000,
+    1432000, 1442000, 1452002, 1462001, 1472000, 1482000, 1492000, 1522000,
+    1532000, 1542000, 1552000, 1562000, 1572000,
+});
+
+}  // namespace
+
+LONEMS_COMMAND("find", kAdmin, "<item|mob|npc|map|skill|quest|job> <name>",
+               "Lists the ids whose name contains the text.") {
+  const std::span<const std::string_view> args = context.args();
+  if (args.size() < 2) {
+    context.Reply("Usage: {}find <item|mob|npc|map|skill|quest|job> <name>",
+                  kCommandPrefix);
+    return;
+  }
+  std::string query(args[1]);
+  for (const std::string_view word : args.subspan(2)) {
+    query += ' ';
+    query += word;
+  }
+
+  size_t found = 0;
+  const auto check = [&](const int32_t id, const std::string_view name,
+                         const std::string_view place) {
+    if (!util::ContainsIgnoreCase(name, query) &&
+        !util::ContainsIgnoreCase(place, query)) {
+      return;
+    }
+    if (++found > kMaxFindResults) {
+      return;
+    }
+    if (place.empty()) {
+      context.Reply("{} - {}", id, name);
+    } else {
+      context.Reply("{} - {} ({})", id, name, place);
+    }
+  };
+  const auto search = [&](const wz::StringTable& table, const bool with_place) {
+    for (const wz::StringEntry& entry : table.entries()) {
+      check(entry.id, entry.text,
+            with_place ? entry.detail : std::string_view());
+    }
+  };
+
+  const wz::StringInfo& strings = wz::StringInfo::Get();
+  const std::string_view type = args[0];
+  if (util::EqualsIgnoreCase(type, "item")) {
+    search(strings.items(), false);
+  } else if (util::EqualsIgnoreCase(type, "mob")) {
+    search(strings.mobs(), false);
+  } else if (util::EqualsIgnoreCase(type, "npc")) {
+    search(strings.npcs(), false);
+  } else if (util::EqualsIgnoreCase(type, "map")) {
+    search(strings.maps(), true);
+  } else if (util::EqualsIgnoreCase(type, "skill")) {
+    search(strings.skills(), false);
+  } else if (util::EqualsIgnoreCase(type, "job")) {
+    search(strings.jobs(), false);
+  } else if (util::EqualsIgnoreCase(type, "quest")) {
+    for (const wz::QuestTemplate& quest : wz::QuestInfo::Get().quests()) {
+      check(quest.quest_id(), quest.name(), std::string_view());
+    }
+  } else {
+    context.Reply("Usage: {}find <item|mob|npc|map|skill|quest|job> <name>",
+                  kCommandPrefix);
+    return;
+  }
+  if (found == 0) {
+    context.Reply("No {} matches '{}'.", type, query);
+  } else if (found > kMaxFindResults) {
+    context.Reply(ReplyStyle::kNote, "Showing {} of {} matches.",
+                  kMaxFindResults, found);
+  }
+}
+
+LONEMS_COMMAND("allequips", kAdmin, "",
+               "Gives you one basic weapon for every class.") {
+  size_t given = 0;
+  for (const int32_t item_id : kBasicClassWeapons) {
+    const user::ItemDelta delta{.item_id = item_id, .count = 1};
+    const std::optional<game::inventory::InventoryError> error =
+        context.user().ExchangeItems(std::span(&delta, 1), 0, false);
+    if (error) {
+      context.Reply("Stopped at {}: {}.", item_id,
+                    InventoryErrorReason(*error));
+      break;
+    }
+    ++given;
+  }
+  context.Reply("Gave {} of {} weapons.", given, kBasicClassWeapons.size());
 }
 
 LONEMS_COMMAND("card", kAdmin, "<card item id>",
