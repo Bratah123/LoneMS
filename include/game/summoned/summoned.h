@@ -282,6 +282,9 @@ struct SummonedAttackTarget {
   uint32_t up_down_y_range = 0;
 };
 
+// CP 503 skill of TryDoingAttack 0xD55C80: the summon's own attack
+inline constexpr int32_t kOwnAttackSkillId = 0;
+
 // CP 503 kSummonedAttack, read as CSummoned::TryDoingJaguarSkill 0xD5E630
 // writes it (TryDoingAttack is virtualized)
 struct SummonedAttackRequest {

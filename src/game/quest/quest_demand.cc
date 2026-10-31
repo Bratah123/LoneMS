@@ -369,11 +369,15 @@ bool CheckStartDemand(const wz::QuestTemplate& quest,
       !CanStartAgain(quest, context.character, context.now)) {
     return false;
   }
-  const bool auto_start = quest.auto_start() != 0 ||
-                          demand.normal_auto_start() != 0 ||
-                          quest.auto_accept() != 0;
-  return CheckCommonDemand(demand, context, quest_id,
-                           auto_start && context.npc_template_id == 0);
+  return CheckCommonDemand(
+      demand, context, quest_id,
+      IsAutoStartQuest(quest) && context.npc_template_id == 0);
+}
+
+bool IsAutoStartQuest(const wz::QuestTemplate& quest) {
+  return quest.auto_start() != 0 ||
+         quest.start_demand().normal_auto_start() != 0 ||
+         quest.auto_accept() != 0;
 }
 
 bool CheckCompleteDemand(const wz::QuestTemplate& quest,

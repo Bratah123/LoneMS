@@ -45,6 +45,8 @@ inline constexpr size_t kMaxDamageLogEntries = 32;
 inline constexpr std::chrono::milliseconds kMinKeydownAttackInterval{90};
 // A hold with no attack or end request for this long is over
 inline constexpr std::chrono::seconds kKeydownHoldTimeout{30};
+// OnKeyDownSkillEnd 0x1503BB0 sends the end attack right beside CP 927 and 230
+inline constexpr std::chrono::milliseconds kKeydownEndAttackWindow{500};
 
 // A repeat skill with no Skill.wz subTime attacks at most this often
 inline constexpr std::chrono::milliseconds kMinRepeatAttackInterval{90};

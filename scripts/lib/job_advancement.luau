@@ -17,6 +17,7 @@ advancement.field = {
 	leafre = 240000000,
 	manonsForest = 240020401,
 	griffeysForest = 240020101,
+	holyGround = 211040401,
 	warriorTestSite = 910230000,
 }
 
@@ -102,6 +103,93 @@ function advancement.hasThirdJobQuest(user: User): boolean
 		end
 	end
 	return false
+end
+
+-- Level 60 is the Quest.wz start demand of the Chiefs of El Nath quests
+advancement.thirdJobLevel = 60
+
+export type ThirdJobPath = {
+	quest: number,
+	job: number,
+	nextJob: number,
+	name: string,
+}
+
+-- End script of a 3rd job quest: the Black Charm buys the job
+function advancement.finishThirdJob(npc: Npc, user: User, quest: Quest, path: ThirdJobPath)
+	local charm = advancement.item.blackCharm
+	local medal = advancement.item.veteranMedal
+	if user.job ~= path.job then
+		npc:sayOk(`You cannot become a #b{path.name}#k.`)
+		return
+	end
+	if not user:hasItem(charm) then
+		npc:sayOk(`You do not have the #b#t{charm}##k yet. Touch the Holy Stone, defeat the enemy in the other dimension and bring it to me.`)
+		return
+	end
+	npc:sayNext("So you defeated your own shadow. You have proven that you are strong enough for Ossyria.")
+	if not user:canHold(medal) then
+		npc:sayOk("Make room in your Equip inventory first. I have something for you.")
+		return
+	end
+	if not quest:complete() then
+		return
+	end
+	user:removeItem(charm)
+	user:setJob(path.nextJob)
+	user:gainItem(medal)
+	npc:sayOk(`From now on, you are a #b{path.name}#k. Train hard.`)
+end
+
+-- A 3rd job instructor at the Chief's Residence. Finishes the class's Chiefs
+-- of El Nath quest, then starts or ends the quest of the user's own job
+function advancement.thirdJobInstructor(npc: Npc, user: User, className: string, chiefQuest: number, paths: { ThirdJobPath })
+	local path: ThirdJobPath? = nil
+	for _, candidate in paths do
+		if user.job == candidate.nextJob then
+			npc:sayOk(`You are already a #b{candidate.name}#k. Keep training.`)
+			return
+		end
+		if user.job == candidate.job then
+			path = candidate
+		end
+	end
+	if path == nil then
+		npc:sayOk(`I only guide #b{className}s#k who have finished their 2nd job advancement.`)
+		return
+	end
+	if user.level < advancement.thirdJobLevel then
+		npc:sayOk(`Come back when you reach level #b{advancement.thirdJobLevel}#k.`)
+		return
+	end
+	if user:questState(chiefQuest) ~= 2 then
+		local chief = user:quest(chiefQuest)
+		if user:questState(chiefQuest) == 0 then
+			chief:forceStart(npc.id)
+		end
+		chief:forceComplete(npc.id)
+	end
+	local quest = user:quest(path.quest)
+	local state = user:questState(path.quest)
+	if state == 1 then
+		if user:hasItem(advancement.item.blackCharm) then
+			advancement.finishThirdJob(npc, user, quest, path)
+			return
+		end
+		if npc:askYesNo("You still need the Black Charm. Shall I send you to the Holy Ground?") then
+			user:warp(advancement.field.holyGround)
+		end
+		return
+	end
+	npc:sayNext(`You wish to become a #b{path.name}#k? You must touch the Holy Stone at the Holy Ground, enter the other dimension and defeat your own shadow.`)
+	if not npc:askYesNo("Are you ready? I will send you to the Holy Ground.") then
+		npc:sayOk("Come back when you are ready.")
+		return
+	end
+	if quest:start(npc.id) then
+		user:warp(advancement.field.holyGround)
+	end
+	npc:sayOk("You cannot begin this test right now.")
 end
 
 return advancement

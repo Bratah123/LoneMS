@@ -282,6 +282,8 @@ struct KeydownHold {
   std::chrono::steady_clock::time_point started;
   std::chrono::steady_clock::time_point last_request;
   int32_t attacks = 0;
+  // CP 927 or 230 arrived. One end attack may still follow, in either order
+  std::optional<std::chrono::steady_clock::time_point> released;
 };
 // The attack packets a hold this old may have sent, the first one included
 [[nodiscard]] int32_t MaxKeydownAttacks(

@@ -91,9 +91,9 @@ class SummonedPool {
   void OnMove(const user::User& owner, ObjectId id,
               std::span<const uint8_t> raw_path, const MovePath& path,
               const UserPool& users);
-  // CP 503: validated, relayed as LP 750 and dealt to the mobs
+  // CP 503: relayed as LP 750 and dealt. It fills in an own attack's skill
   void OnAttack(Field& field, user::User& owner,
-                const summoned::SummonedAttackRequest& request,
+                summoned::SummonedAttackRequest& request,
                 summoned::SummonedClock::time_point now);
   // CP 504: relayed as LP 760
   void OnHit(const Field& field, const user::User& owner,

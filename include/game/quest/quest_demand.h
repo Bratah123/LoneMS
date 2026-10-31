@@ -31,6 +31,9 @@ struct QuestDemandContext {
 [[nodiscard]] bool CheckStartDemand(const wz::QuestTemplate& quest,
                                     const QuestDemandContext& context);
 
+// autoStart, normalAutoStart or autoAccept: the client asks, no NPC is near
+[[nodiscard]] bool IsAutoStartQuest(const wz::QuestTemplate& quest);
+
 // CQuestMan::CheckCompleteDemand 0xC059B0. An unchecked key fails it
 [[nodiscard]] bool CheckCompleteDemand(const wz::QuestTemplate& quest,
                                        const QuestDemandContext& context);

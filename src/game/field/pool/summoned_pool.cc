@@ -299,7 +299,7 @@ void SummonedPool::OnMove(const user::User& owner, const ObjectId id,
 }
 
 void SummonedPool::OnAttack(Field& field, user::User& owner,
-                            const summoned::SummonedAttackRequest& request,
+                            summoned::SummonedAttackRequest& request,
                             const SummonedClock::time_point now) {
   const auto refuse = [&](const std::string_view reason) {
     util::LogWarn("[Summoned] {} summon {} attack (skill {}) refused: {}",
@@ -324,6 +324,9 @@ void SummonedPool::OnAttack(Field& field, user::User& owner,
       FindOwnedById(summoned_, owner, request.summoned_id, "attack");
   if (summoned == nullptr) {
     return;
+  }
+  if (request.skill_id == summoned::kOwnAttackSkillId) {
+    request.skill_id = summoned->skill_id();
   }
   if (!summoned::IsSummonedAttackSkill(summoned->skill_id(),
                                        request.skill_id)) {

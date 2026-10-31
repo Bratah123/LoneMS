@@ -3786,6 +3786,9 @@ void User::RefuseQuestAct(const wz::QuestTemplate& quest,
                           const bool start) {
   using net::packets::quest::QuestResultType;
   const auto quest_id = static_cast<uint16_t>(quest.quest_id());
+  util::LogInfo("[Quest] {} quest {} {} act refused: error {}", character_id_,
+                quest_id, start ? "start" : "complete",
+                static_cast<int32_t>(error));
   switch (error) {
     case game::quest::QuestActError::kInventoryFull:
       socket_->SendPacket(
@@ -4573,15 +4576,22 @@ void User::OnAttack(const game::combat::AttackRequest& request,
   }
   const bool keydown = game::skill::IsKeydownSkill(request.skill_id);
   if (keydown) {
+    const bool expired =
+        keydown_hold_ &&
+        (keydown_hold_->released
+             ? now - *keydown_hold_->released >
+                   game::constants::kKeydownEndAttackWindow
+             : now - keydown_hold_->last_request >
+                   game::constants::kKeydownHoldTimeout);
     if (!keydown_hold_ || keydown_hold_->skill_id != request.skill_id ||
-        now - keydown_hold_->last_request >
-            game::constants::kKeydownHoldTimeout) {
+        expired) {
       util::LogWarn("[User] {} keydown attack {} refused: no active hold",
                     character_id_, request.skill_id);
       return;
     }
-    if (keydown_hold_->attacks >=
-        game::combat::MaxKeydownAttacks(*keydown_hold_, now)) {
+    if (!keydown_hold_->released &&
+        keydown_hold_->attacks >=
+            game::combat::MaxKeydownAttacks(*keydown_hold_, now)) {
       util::LogWarn(
           "[User] {} keydown attack {} refused: {} attacks in a "
           "hold that allows {}",
@@ -4607,7 +4617,9 @@ void User::OnAttack(const game::combat::AttackRequest& request,
                   character_id_, request.skill_id);
     return;
   }
-  if (keydown) {
+  if (keydown && keydown_hold_->released) {
+    keydown_hold_.reset();
+  } else if (keydown) {
     ++keydown_hold_->attacks;
     keydown_hold_->last_request = now;
   }
@@ -5379,7 +5391,8 @@ void User::OnSkillPrepareRequest(
                                 .skill_level = util::ClampToUint8(skill_level),
                                 .started = now,
                                 .last_request = now,
-                                .attacks = 0};
+                                .attacks = 0,
+                                .released = std::nullopt};
   std::ignore = TakeRemoteRelay(now, true);
   field_->user_pool().BroadcastCoalesced(
       net::packets::user_remote::UserSkillPrepare(character_id_, request),
@@ -5391,13 +5404,15 @@ void User::OnSkillCancelRequest(const int32_t skill_id) {
     static_cast<void>(
         RemoveSummoned(skill_id, game::summoned::SummonedLeaveType::kDefault));
   }
-  if (!keydown_hold_ || keydown_hold_->skill_id != skill_id) {
+  if (!keydown_hold_ || keydown_hold_->skill_id != skill_id ||
+      keydown_hold_->released) {
     ResetTemporaryStat(skill_id);
     return;
   }
-  keydown_hold_.reset();
+  const auto now = std::chrono::steady_clock::now();
+  keydown_hold_->released = now;
   if (field_ != nullptr) {
-    std::ignore = TakeRemoteRelay(std::chrono::steady_clock::now(), true);
+    std::ignore = TakeRemoteRelay(now, true);
     field_->user_pool().BroadcastCoalesced(
         net::packets::user_remote::UserSkillCancel(character_id_, skill_id),
         this);
@@ -5405,7 +5420,7 @@ void User::OnSkillCancelRequest(const int32_t skill_id) {
 }
 
 void User::OnSkillPrepareEnd() {
-  if (keydown_hold_) {
+  if (keydown_hold_ && !keydown_hold_->released) {
     OnSkillCancelRequest(keydown_hold_->skill_id);
   }
 }

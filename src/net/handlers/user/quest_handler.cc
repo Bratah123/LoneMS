@@ -69,12 +69,13 @@ void TransferAfterAct(ChannelServer& server, user::User& user,
                                       game::field::FieldClock::now());
 }
 
-// A demand NPC must stand in the user's field. Auto quests send NPC 0
+// A demand NPC must stand in the user's field. An auto start needs no NPC
 bool IsDemandNpcHere(const user::User& user, const wz::QuestTemplate& quest,
                      const int32_t npc_template_id, const bool complete) {
   const wz::QuestDemand& demand =
       complete ? quest.complete_demand() : quest.start_demand();
-  if (demand.npc() == 0 || npc_template_id == 0) {
+  if (demand.npc() == 0 || npc_template_id == 0 ||
+      (!complete && game::quest::IsAutoStartQuest(quest))) {
     return true;
   }
   return user.field() != nullptr &&
@@ -98,14 +99,27 @@ void RunQuestAct(ChannelServer& server, user::User& user,
                  const wz::QuestTemplate& quest, const int32_t npc_template_id,
                  const int32_t selection, const bool complete) {
   const int64_t now = util::NowUnixMillis();
+  const int32_t field_id =
+      user.field() != nullptr ? user.field()->field_id() : 0;
   if (!IsDemandNpcHere(user, quest, npc_template_id, complete)) {
+    util::LogInfo("[Quest] {} quest {} {} refused: npc {} is not in field {}",
+                  user.character_id(), quest.quest_id(),
+                  complete ? "complete" : "start", npc_template_id, field_id);
     if (quest.auto_start() == 0) {
       user.socket().SendPacket(
           net::packets::quest::UserQuestResultActFailedUnknown());
     }
     return;
   }
-  if (PassesDemand(user, quest, npc_template_id, complete, now) &&
+  const bool passes = PassesDemand(user, quest, npc_template_id, complete, now);
+  if (!passes) {
+    util::LogInfo(
+        "[Quest] {} quest {} {} refused: demand failed (npc {}, "
+        "field {})",
+        user.character_id(), quest.quest_id(), complete ? "complete" : "start",
+        npc_template_id, field_id);
+  }
+  if (passes &&
       StartQuestScript(
           server, user, npc_template_id, quest.quest_id(),
           complete ? QuestScriptPhase::kEnd : QuestScriptPhase::kStart)) {
