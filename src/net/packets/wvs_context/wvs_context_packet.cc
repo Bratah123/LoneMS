@@ -36,6 +36,35 @@ OutPacket SetExclRequestSent() {
   return OutPacket(opcode::Server::kSetExclRequestSent);
 }
 
+OutPacket GivePopularityFailed(const GivePopularityFailType type) {
+  OutPacket packet(opcode::Server::kGivePopularityResult);
+  packet.Encode1(static_cast<uint8_t>(type));
+  return packet;
+}
+
+OutPacket GivePopularityDone(const std::string_view target_name,
+                             const bool raise, const int32_t target_pop) {
+  // OnGivePopularityResult 0x16F4A50: str target, u8 raised, u32 its fame
+  constexpr uint8_t kGivePopularityDone = 0;
+  OutPacket packet(opcode::Server::kGivePopularityResult);
+  packet.Encode1(kGivePopularityDone);
+  packet.EncodeStr(target_name);
+  packet.Encode1(raise ? 1 : 0);
+  packet.Encode4(static_cast<uint32_t>(target_pop));
+  return packet;
+}
+
+OutPacket GivePopularityNotice(const std::string_view giver_name,
+                               const bool raise) {
+  // OnGivePopularityResult 0x16F4A50: str giver, u8 raised
+  constexpr uint8_t kGivePopularityNotice = 5;
+  OutPacket packet(opcode::Server::kGivePopularityResult);
+  packet.Encode1(kGivePopularityNotice);
+  packet.EncodeStr(giver_name);
+  packet.Encode1(raise ? 1 : 0);
+  return packet;
+}
+
 OutPacket MapTransferResult(const MapTransferResultType type) {
   // OnMapTransferResult 0x16DFAE2 reads the list byte and shows no use for it
   constexpr uint8_t kNoMapTransferList = 0;

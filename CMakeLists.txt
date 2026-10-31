@@ -320,6 +320,7 @@ add_library(lonems_core OBJECT
     src/server/channel/event_list.cc
     src/server/channel/npc_shop.cc
     src/server/channel/trunk.cc
+    src/server/channel/user_drop.cc
     src/server/channel/reward_box.cc
     src/server/channel/script_conversation.cc
     src/server/chat/chat_server.cc

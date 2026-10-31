@@ -168,6 +168,7 @@ declare class User
     function gainStr(self, amount: number): boolean
     function hasFamiliar(self, familiarId: number): boolean
     function hasItem(self, itemId: number, count: number?): boolean
+    function incInventorySlots(self, inventoryType: number, count: number): boolean
     function increaseAllianceCapacity(self): string
     function increaseGuildCapacity(self): string
     function itemCount(self, itemId: number): number

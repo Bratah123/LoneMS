@@ -12,6 +12,22 @@ namespace lonems::net::packets::wvs_context {
     const game::inventory::InventoryChange& change,
     const game::character::CharacterData& character, bool excl_request_sent);
 
+// CWvsContext::OnInventoryGrow 0x16DD6E0 resizes the tab and redraws CUIItem
+[[nodiscard]] OutPacket InventoryGrow(game::inventory::InventoryType tab,
+                                      uint8_t slot_count);
+
+// CWvsContext::OnCharSlotIncResult 0x16D98B0 u32 result
+enum class CharSlotIncResult : int32_t {
+  // StringPool 9263
+  kAlreadyExpanded = -1,
+  // StringPool 9264
+  kFailed = 0,
+  // StringPool 9267, and the client adds one to CWvsContext+8708
+  kSuccess = 1,
+};
+
+[[nodiscard]] OutPacket CharSlotIncResultPacket(CharSlotIncResult result);
+
 }  // namespace lonems::net::packets::wvs_context
 
 #endif  // LONEMS_NET_PACKETS_WVS_CONTEXT_INVENTORY_PACKET_H_

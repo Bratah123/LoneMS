@@ -80,7 +80,7 @@ class Account {
   void set_gender(uint8_t gender) { gender_ = gender; }
   void set_pin_hash(std::string pin_hash) { pin_hash_ = std::move(pin_hash); }
   void set_pic_hash(std::string pic_hash) { pic_hash_ = std::move(pic_hash); }
-  // Only from a committed database balance
+  void set_character_slots(const uint8_t count) { character_slots_ = count; }
   void set_cash_balance(const CashBalance& balance) {
     nx_credit_ = balance.nx_credit;
     maple_point_ = balance.maple_point;

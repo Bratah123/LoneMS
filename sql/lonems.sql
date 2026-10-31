@@ -15,7 +15,7 @@ CREATE TABLE schema_version (
   CONSTRAINT schema_version_single_row CHECK (id = 1)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
-INSERT INTO schema_version (id, version) VALUES (1, 26);
+INSERT INTO schema_version (id, version) VALUES (1, 27);
 
 CREATE TABLE accounts (
   id INT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -589,6 +589,14 @@ CREATE TABLE marriage_records (
   bride_name VARCHAR(13) NOT NULL DEFAULT '',
   PRIMARY KEY (character_id, marriage_no),
   CONSTRAINT marriage_records_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE fame_records (
+  character_id INT UNSIGNED NOT NULL,
+  target_id INT UNSIGNED NOT NULL DEFAULT 0,
+  given_at BIGINT NOT NULL DEFAULT 0,
+  PRIMARY KEY (character_id, target_id),
+  CONSTRAINT fame_records_character FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 CREATE TABLE map_transfers (

@@ -70,4 +70,21 @@ OutPacket InventoryOperation(const game::inventory::InventoryChange& change,
   return packet;
 }
 
+OutPacket InventoryGrow(const game::inventory::InventoryType tab,
+                        const uint8_t slot_count) {
+  OutPacket packet(opcode::Server::kInventoryGrow);
+  packet.Encode1(static_cast<uint8_t>(tab));
+  packet.Encode1(slot_count);
+  return packet;
+}
+
+OutPacket CharSlotIncResultPacket(const CharSlotIncResult result) {
+  // OnCharSlotIncResult 0x16D98B0 u8: nonzero hides the result notice
+  constexpr uint8_t kShowCharSlotIncNotice = 0;
+  OutPacket packet(opcode::Server::kCharSlotIncResult);
+  packet.Encode4(static_cast<uint32_t>(result));
+  packet.Encode1(kShowCharSlotIncNotice);
+  return packet;
+}
+
 }  // namespace lonems::net::packets::wvs_context

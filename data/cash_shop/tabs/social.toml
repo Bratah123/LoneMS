@@ -3,6 +3,21 @@
 idx = 1090000
 name = "Messenger and Social"
 
+# Sub-tabs the client's Etc/Category.img names under Convenience. Sub-tab names
+# are free text: to use one, add a [[sub]] with that name below
+#   Shop
+#   Messenger
+#   Weather Effect
+#   Monster Life
+#   Add Slot
+#
+# Main tabs Category.img names that have no file in tabs/ yet, with their
+# sub-tabs. A new file with its own idx adds one to the window
+#   Event: Bargain, Limited, Maple Rewards Shop
+#   Enhancement: Scroll
+#   Game: Cody, Pet
+#   Cafe Weapon Rental
+
 # Every commodity below has these unless its line says otherwise
 [defaults]
 count = 1
@@ -39,4 +54,28 @@ commodity = [
 name = "Other"
 commodity = [
   { sn = 30000181, item = 5040004, price = 5000, period = 30, refundable = false },  # Hyper Teleport Rock
+]
+
+# ------------------------------------------------------------
+# Messenger and Social > Slot Expansion (2)
+# ------------------------------------------------------------
+[[sub]]
+name = "Slot Expansion"
+commodity = [
+  { sn = 10000993, item = 9110000, price = 5000, priority = 0, pb_cash = 0, pb_point = 0, pb_gift = 0, refundable = false },  # Add Storage Slots
+  { sn = 10090001, item = 9110001, price = 20000, priority = 0, pb_cash = 0, pb_point = 0, pb_gift = 0, refundable = false },  # Max Storage Slots
+  { sn = 10000994, item = 9111000, price = 5000, priority = 0, pb_cash = 0, pb_point = 0, pb_gift = 0, refundable = false },  # Add Equip Slots
+  { sn = 10000995, item = 9112000, price = 5000, priority = 0, pb_cash = 0, pb_point = 0, pb_gift = 0, refundable = false },  # Add Use Slots
+  { sn = 10000996, item = 9113000, price = 5000, priority = 0, pb_cash = 0, pb_point = 0, pb_gift = 0, refundable = false },  # Add Set-up Slots
+  { sn = 10000997, item = 9114000, price = 5000, priority = 0, pb_cash = 0, pb_point = 0, pb_gift = 0, refundable = false },  # Add ETC Slots
+  { sn = 10090002, item = 9111002, price = 20000, priority = 0, pb_cash = 0, pb_point = 0, pb_gift = 0, refundable = false },  # Max Equip Slots
+  { sn = 10090003, item = 9112002, price = 20000, priority = 0, pb_cash = 0, pb_point = 0, pb_gift = 0, refundable = false },  # Max Use Slots
+  { sn = 10090004, item = 9113001, price = 20000, priority = 0, pb_cash = 0, pb_point = 0, pb_gift = 0, refundable = false },  # Max Set-up Slots
+  { sn = 10090005, item = 9114002, price = 20000, priority = 0, pb_cash = 0, pb_point = 0, pb_gift = 0, refundable = false },  # Max ETC Slots
+  { sn = 10090006, item = 9116000, price = 15000, priority = 0, pb_cash = 0, pb_point = 0, pb_gift = 0, refundable = false },  # Max Inventory Slots
+  { sn = 10001454, item = 5430000, price = 6900, priority = 0, pb_cash = 0, pb_point = 0, pb_gift = 0, refundable = false },  # Extra Character Slot Coupon
+  { sn = 10090007, item = 5550001, price = 700, priority = 0, pb_cash = 0, pb_point = 0, pb_gift = 0, refundable = false },  # Add Pendant Slots: 7 Days
+  { sn = 10001729, item = 5550000, price = 2900, priority = 0, pb_cash = 0, pb_point = 0, pb_gift = 0, refundable = false },  # Additional Pendant Slot (30 days)
+  { sn = 10090008, item = 5550003, price = 6900, priority = 0, pb_cash = 0, pb_point = 0, pb_gift = 0, refundable = false },  # Add Pendant Slots: 90 Days
+  { sn = 10090009, item = 5550002, price = 9900, priority = 0, pb_cash = 0, pb_point = 0, pb_gift = 0, refundable = false },  # Additional Pendant Slot (permanent)
 ]

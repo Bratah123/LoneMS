@@ -3,6 +3,13 @@
 idx = 1070000
 name = "Appearance"
 
+# Sub-tabs the client's Etc/Category.img names under Hair. Sub-tab names
+# are free text: to use one, add a [[sub]] with that name below
+#   Hair
+#   Plastic Surgery
+#   Skin
+#   Expression
+
 # Every commodity below has these unless its line says otherwise
 [defaults]
 count = 1

@@ -79,8 +79,6 @@ struct Drop {
   uint8_t visible_count = 0;
   // The mob object id or the dropping character id
   uint32_t source_id = 0;
-  // Nonzero for a character's drop: its pickup is an ownership move
-  uint32_t dropper_character_id = 0;
   // Where it lands, on a foothold whenever the field has one under it
   int16_t x = 0;
   int16_t y = 0;

@@ -33,6 +33,7 @@
 #include "game/constants/familiar_constants.h"
 #include "game/constants/friend_constants.h"
 #include "game/constants/guild_constants.h"
+#include "game/constants/item_constants.h"
 #include "game/constants/level_constants.h"
 #include "game/constants/map_transfer_constants.h"
 #include "game/constants/monster_book_constants.h"
@@ -2825,6 +2826,47 @@ std::optional<game::inventory::InventoryItem> User::TakeCashItem(
   return taken;
 }
 
+void User::SetInventorySlotCount(const game::inventory::InventoryType tab,
+                                 const uint8_t count) {
+  character_data_->mutable_inventory(tab).set_slot_count(count);
+  MarkDirty();
+}
+
+bool User::IncInventorySlotCount(const game::inventory::InventoryType tab,
+                                 const int32_t delta) {
+  const int32_t before = character_data_->inventory(tab).slot_count();
+  const int32_t after = std::min<int32_t>(
+      before + delta, game::constants::kInventoryMaxSlotCount);
+  if (delta <= 0 || after <= before) {
+    return false;
+  }
+  SetInventorySlotCount(tab, static_cast<uint8_t>(after));
+  socket().SendPacket(net::packets::wvs_context::InventoryGrow(
+      tab, static_cast<uint8_t>(after)));
+  return true;
+}
+
+void User::SetEquipExtExpire(const int64_t expire) {
+  character_data_->mutable_ex().equip_ext_expire = expire;
+  MarkDirty();
+}
+
+std::optional<std::string_view> User::CheckCharSlotIncItemUse(
+    const int16_t position, const int32_t item_id) const {
+  if (!game::item::IsCharSlotIncItem(item_id)) {
+    return "not a character slot coupon";
+  }
+  const game::item::ItemSlot* slot =
+      character_data_->GetItem(InventoryType::kConsume, position);
+  if (slot == nullptr || game::item::Base(*slot).item_id != item_id) {
+    return "item not at that position";
+  }
+  if (account().character_slots() >= game::constants::kCharacterMaxSlotCount) {
+    return "at the slot cap";
+  }
+  return std::nullopt;
+}
+
 void User::RestoreCashItem(const game::inventory::InventoryType tab,
                            game::inventory::InventoryItem item) {
   character_data_->mutable_inventory(tab).Put(std::move(item));
@@ -3317,6 +3359,8 @@ namespace {
 constexpr auto kStatChangeItemUseInterval = std::chrono::milliseconds(200);
 // CWvsContext::SendChangeSlotPositionRequest 0x16A3360: CanSendExclRequest(500)
 constexpr auto kChangeSlotPositionInterval = std::chrono::milliseconds(500);
+// Caps a flood of CP 233, the client itself waits 5 minutes between gives
+constexpr auto kGivePopularityInterval = std::chrono::milliseconds(500);
 // KMST FIELDOPT_STATCHANGEITEMCONSUMELIMIT, checked by 0x16ADC50 on CField+860
 constexpr uint32_t kFieldOptStatChangeItemConsumeLimit = 0x400;
 // CWvsContext::SendScriptRunItemRequest 0x16AEBD0: CanSendExclRequest(500)
@@ -3496,6 +3540,134 @@ void User::SetStopForceAtom(const game::stat::TemporaryStatEntry& entry,
   }
   temporary_stats_.SetStopForceAtom(atom);
   SetTemporaryStat(std::span(&entry, 1));
+}
+
+std::optional<game::item::ItemSlot> User::TakeItemToDrop(
+    const game::inventory::ChangeSlotPositionRequest& request,
+    const std::chrono::steady_clock::time_point now) {
+  const auto refuse = [&](const std::string_view reason) {
+    util::LogDebug("[Item] {} CP 155 drop tab {} slot {} refused: {}",
+                   character_id_, static_cast<int>(request.tab), request.from,
+                   reason);
+    ApplyInventoryChange({}, true);
+    return std::nullopt;
+  };
+  if (now - last_change_slot_position_ < kChangeSlotPositionInterval) {
+    return refuse("too fast");
+  }
+  last_change_slot_position_ = now;
+  if (field_ == nullptr || character_data_->character_stat().hp <= 0 ||
+      request.from <= 0 || request.count <= 0 ||
+      request.tab < InventoryType::kEquip ||
+      request.tab >= InventoryType::kCash) {
+    return refuse("invalid");
+  }
+  const game::inventory::InventoryItem* slot =
+      character_data_->inventory(request.tab).Find(request.from);
+  if (slot == nullptr) {
+    return refuse("empty slot");
+  }
+  const int32_t item_id = game::item::Base(slot->item).item_id;
+  const wz::ItemTemplate* item = wz::ItemInfo::Get().GetItem(item_id);
+  if (item == nullptr || item->trade_block() != 0 || item->quest() != 0 ||
+      item->cash() != 0) {
+    return refuse("not droppable");
+  }
+  game::item::ItemSlot dropped = slot->item;
+  if (auto* bundle = std::get_if<game::item::ItemSlotBundle>(&dropped)) {
+    bundle->number = static_cast<uint16_t>(request.count);
+  }
+  const auto change = game::inventory::PlanRemoveAt(
+      *character_data_, request.tab, request.from, item_id, request.count,
+      util::NowUnixMillis());
+  if (!change) {
+    return refuse("count");
+  }
+  ApplyInventoryChange(*change, true);
+  return dropped;
+}
+
+bool User::TakeMoneyToDrop(const int32_t amount,
+                           const std::chrono::steady_clock::time_point now) {
+  socket_->SendPacket(net::packets::wvs_context::SetExclRequestSent());
+  if (now - last_change_slot_position_ < kChangeSlotPositionInterval ||
+      field_ == nullptr || character_data_->character_stat().hp <= 0 ||
+      amount < game::constants::kMinDropMoney ||
+      amount > game::constants::kMaxDropMoney) {
+    return false;
+  }
+  last_change_slot_position_ = now;
+  return IncMoney(-int64_t{amount}, false);
+}
+
+void User::ReturnFailedDrop(const std::optional<game::item::ItemSlot>& item,
+                            const int32_t meso) {
+  if (!item) {
+    if (!IncMoney(meso, false)) {
+      util::LogError("[Drop] {} lost {} mesos it could not get back",
+                     character_id_, meso);
+    }
+    return;
+  }
+  const auto change = game::inventory::PlanPlace(*character_data_, *item);
+  if (!change) {
+    util::LogError("[Drop] {} lost item {}, no room to give it back",
+                   character_id_, game::item::Base(*item).item_id);
+    return;
+  }
+  ApplyInventoryChange(*change, false, &*item);
+}
+
+void User::OnGivePopularityRequest(
+    User* target, const bool raise,
+    const std::chrono::steady_clock::time_point now) {
+  using net::packets::wvs_context::GivePopularityFailed;
+  using net::packets::wvs_context::GivePopularityFailType;
+  namespace constants = game::constants;
+  if (now - last_give_popularity_ < kGivePopularityInterval) {
+    return;
+  }
+  last_give_popularity_ = now;
+  if (target == nullptr || target == this) {
+    socket_->SendPacket(GivePopularityFailed(GivePopularityFailType::kNoUser));
+    return;
+  }
+  if (character_data_->character_stat().level <
+      constants::kMinGivePopularityLevel) {
+    socket_->SendPacket(GivePopularityFailed(GivePopularityFailType::kLevel));
+    return;
+  }
+  const int64_t millis = util::NowUnixMillis();
+  std::vector<game::character::FameRecord>& records =
+      character_data_->mutable_records().fame_records;
+  std::erase_if(records, [&](const game::character::FameRecord& record) {
+    return millis - record.given_at >= constants::kGivePopularityMonthMillis;
+  });
+  if (std::ranges::any_of(records, [&](const auto& record) {
+        return millis - record.given_at < constants::kGivePopularityDayMillis;
+      })) {
+    socket_->SendPacket(GivePopularityFailed(GivePopularityFailType::kToday));
+    return;
+  }
+  const uint32_t target_id = target->character_id();
+  if (std::ranges::any_of(records, [&](const auto& record) {
+        return record.target_id == target_id;
+      })) {
+    socket_->SendPacket(
+        GivePopularityFailed(GivePopularityFailType::kThisMonth));
+    return;
+  }
+  if (!target->IncPop(raise ? 1 : -1, false)) {
+    socket_->SendPacket(GivePopularityFailed(GivePopularityFailType::kError));
+    return;
+  }
+  records.push_back({.target_id = target_id, .given_at = millis});
+  MarkDirty();
+  const auto& target_stat = target->character_data().character_stat();
+  socket_->SendPacket(net::packets::wvs_context::GivePopularityDone(
+      target_stat.character_name, raise, target_stat.pop));
+  target->socket().SendPacket(net::packets::wvs_context::GivePopularityNotice(
+      character_data_->character_stat().character_name, raise));
 }
 
 void User::OnChangeSlotPositionRequest(

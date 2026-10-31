@@ -71,6 +71,33 @@ LONEMS_PACKET_HANDLER(CashShopServer,
       server.SetWish(client, wishes);
       return;
     }
+    case cs::CashItemRequestType::kIncSlotCount: {
+      cs::IncSlotCountRequest request;
+      if (!DecodeRequest(packet, request)) {
+        client.socket().Close();
+        return;
+      }
+      server.IncSlotCount(client, request);
+      return;
+    }
+    case cs::CashItemRequestType::kIncAllSlotCount:
+    case cs::CashItemRequestType::kIncCharSlotCount:
+    case cs::CashItemRequestType::kEnableEquipSlotExt: {
+      cs::CommodityCountRequest request;
+      if (!DecodeRequest(packet, request)) {
+        client.socket().Close();
+        return;
+      }
+      const auto request_type = static_cast<cs::CashItemRequestType>(type);
+      if (request_type == cs::CashItemRequestType::kIncAllSlotCount) {
+        server.IncAllSlotCount(client, request);
+      } else if (request_type == cs::CashItemRequestType::kIncCharSlotCount) {
+        server.IncCharSlotCount(client, request);
+      } else {
+        server.EnableEquipSlotExt(client, request);
+      }
+      return;
+    }
     case cs::CashItemRequestType::kIncTrunkCount: {
       cs::IncTrunkCountRequest request;
       if (!DecodeRequest(packet, request)) {

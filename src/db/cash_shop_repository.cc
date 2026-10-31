@@ -428,12 +428,14 @@ Result<BuyCashItemOutcome> BuyCashItem(Connection& connection,
   return outcome;
 }
 
-Result<IncTrunkCountOutcome> IncTrunkCount(Connection& connection,
-                                           const CashPurchaseRow& purchase,
-                                           const uint8_t world_id,
-                                           const uint8_t count_before,
-                                           const uint8_t count_after) {
-  IncTrunkCountOutcome outcome = IncTrunkCountOutcome::kCommitted;
+namespace {
+
+// The purchase log, the debit and apply, which is false when the count moved
+template <typename Apply>
+Result<IncCountOutcome> CommitCountPurchase(Connection& connection,
+                                            const CashPurchaseRow& purchase,
+                                            const Apply& apply) {
+  IncCountOutcome outcome = IncCountOutcome::kCommitted;
   auto result = connection.Transaction([&] -> Status {
     const int32_t balance_after = purchase.balance_before - purchase.price;
     if (auto inserted =
@@ -445,7 +447,7 @@ Result<IncTrunkCountOutcome> IncTrunkCount(Connection& connection,
                          purchase.price, balance_after, purchase.created_at);
         !inserted) {
       if (inserted.error().IsDuplicateKey()) {
-        outcome = IncTrunkCountOutcome::kAlreadyCommitted;
+        outcome = IncCountOutcome::kAlreadyCommitted;
         return {};
       }
       return inserted;
@@ -457,23 +459,15 @@ Result<IncTrunkCountOutcome> IncTrunkCount(Connection& connection,
       return status;
     }
     if (debit.affected_rows() != 1) {
-      outcome = IncTrunkCountOutcome::kBalanceChanged;
+      outcome = IncCountOutcome::kBalanceChanged;
       return std::unexpected(CashRollback());
     }
-    if (auto status = connection.statement(StatementId::kInsertTrunkIfMissing)
-                          .Execute(purchase.account_id, world_id);
-        !status) {
-      return status;
+    Result<bool> applied = apply();
+    if (!applied) {
+      return std::unexpected(std::move(applied.error()));
     }
-    Statement& update =
-        connection.statement(StatementId::kUpdateTrunkSlotCountIf);
-    if (auto status = update.Execute(count_after, purchase.account_id, world_id,
-                                     count_before);
-        !status) {
-      return status;
-    }
-    if (update.affected_rows() != 1) {
-      outcome = IncTrunkCountOutcome::kCountChanged;
+    if (!*applied) {
+      outcome = IncCountOutcome::kCountChanged;
       return std::unexpected(CashRollback());
     }
     return {};
@@ -482,6 +476,82 @@ Result<IncTrunkCountOutcome> IncTrunkCount(Connection& connection,
     return std::unexpected(std::move(result.error()));
   }
   return outcome;
+}
+
+template <typename... Args>
+Result<bool> UpdateOneRow(Connection& connection, const StatementId id,
+                          const Args&... args) {
+  Statement& update = connection.statement(id);
+  if (auto status = update.Execute(args...); !status) {
+    return std::unexpected(std::move(status.error()));
+  }
+  return update.affected_rows() == 1;
+}
+
+}  // namespace
+
+Result<IncCountOutcome> IncTrunkCount(Connection& connection,
+                                      const CashPurchaseRow& purchase,
+                                      const uint8_t world_id,
+                                      const uint8_t count_before,
+                                      const uint8_t count_after) {
+  return CommitCountPurchase(connection, purchase, [&] -> Result<bool> {
+    if (auto status = connection.statement(StatementId::kInsertTrunkIfMissing)
+                          .Execute(purchase.account_id, world_id);
+        !status) {
+      return std::unexpected(std::move(status.error()));
+    }
+    return UpdateOneRow(connection, StatementId::kUpdateTrunkSlotCountIf,
+                        count_after, purchase.account_id, world_id,
+                        count_before);
+  });
+}
+
+Result<IncCountOutcome> IncInventorySlotCounts(
+    Connection& connection, const CashPurchaseRow& purchase,
+    const uint32_t character_id, const InventorySlotCounts& after) {
+  return CommitCountPurchase(connection, purchase, [&] -> Result<bool> {
+    if (auto status =
+            connection.statement(StatementId::kUpdateInventorySlotCounts)
+                .Execute(after.equip, after.consume, after.install, after.etc,
+                         character_id);
+        !status) {
+      return std::unexpected(std::move(status.error()));
+    }
+    return true;
+  });
+}
+
+Result<IncCountOutcome> IncCharacterSlotCount(Connection& connection,
+                                              const CashPurchaseRow& purchase,
+                                              const uint8_t count_before,
+                                              const uint8_t count_after) {
+  return CommitCountPurchase(connection, purchase, [&] {
+    return UpdateOneRow(connection, StatementId::kUpdateAccountCharacterSlotsIf,
+                        count_after, purchase.account_id, count_before);
+  });
+}
+
+Result<IncCountOutcome> EnableEquipSlotExt(Connection& connection,
+                                           const CashPurchaseRow& purchase,
+                                           const uint32_t character_id,
+                                           const int64_t expire_after) {
+  return CommitCountPurchase(connection, purchase, [&] -> Result<bool> {
+    if (auto status = connection.statement(StatementId::kUpdateEquipExtExpire)
+                          .Execute(expire_after, character_id);
+        !status) {
+      return std::unexpected(std::move(status.error()));
+    }
+    return true;
+  });
+}
+
+Result<bool> UpdateCharacterSlotCount(Connection& connection,
+                                      const uint32_t account_id,
+                                      const uint8_t count_before,
+                                      const uint8_t count_after) {
+  return UpdateOneRow(connection, StatementId::kUpdateAccountCharacterSlotsIf,
+                      count_after, account_id, count_before);
 }
 
 Result<CashMoveOutcome> MoveLockerToCharacter(Connection& connection,

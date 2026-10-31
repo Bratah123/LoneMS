@@ -66,6 +66,7 @@ namespace lonems::wz {
   F(kCuttable, cuttable, "cuttable")                                           \
   F(kCuttableCount, cuttable_count, "CuttableCount")                           \
   F(kDamR, dam_r, "damR")                                                      \
+  F(kDelta, delta, "delta")                                                    \
   F(kDirection, direction, "direction")                                        \
   F(kDistanceX, distance_x, "distanceX")                                       \
   F(kDistanceY, distance_y, "distanceY")                                       \

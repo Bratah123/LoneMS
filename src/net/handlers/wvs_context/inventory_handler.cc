@@ -1,11 +1,15 @@
 #include <chrono>
 #include <cstdint>
+#include <optional>
+#include <utility>
 
 #include "game/inventory/inventory.h"
 #include "game/inventory/inventory_change.h"
+#include "game/item/item_slot.h"
 #include "net/packet.h"
 #include "net/packet_handler.h"
 #include "server/channel/channel_server.h"
+#include "server/channel/user_drop.h"
 #include "user/user.h"
 
 namespace lonems::server {
@@ -22,7 +26,15 @@ LONEMS_PACKET_HANDLER(ChannelServer,
   if (packet.failed()) {
     request = {};
   }
-  client.OnChangeSlotPositionRequest(request, std::chrono::steady_clock::now());
+  const auto now = std::chrono::steady_clock::now();
+  if (request.to == 0 && request.from != 0) {
+    if (std::optional<game::item::ItemSlot> item =
+            client.TakeItemToDrop(request, now)) {
+      DropAfterSave(server, client, std::move(item), 0);
+    }
+    return;
+  }
+  client.OnChangeSlotPositionRequest(request, now);
 }
 
 }  // namespace lonems::server

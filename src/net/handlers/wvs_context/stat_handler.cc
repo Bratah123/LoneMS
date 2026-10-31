@@ -6,6 +6,8 @@
 #include <utility>
 
 #include "game/character/character_stat.h"
+#include "game/field/field.h"
+#include "game/field/pool/user_pool.h"
 #include "net/packet.h"
 #include "net/packet_handler.h"
 #include "server/channel/channel_server.h"
@@ -64,6 +66,19 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserChangeStatRequest) {
     return;
   }
   client.OnStatChangeRequest(hp, mp, option, std::chrono::steady_clock::now());
+}
+
+// CWvsContext::SendGivePopularityRequest 0x16F6F00: u32 target, u8 raise
+LONEMS_PACKET_HANDLER(ChannelServer,
+                      opcode::Client::kUserGivePopularityRequest) {
+  const uint32_t target_id = packet.Decode4();
+  const bool raise = packet.Decode1() != 0;
+  game::field::Field* field = client.field();
+  if (packet.failed() || field == nullptr) {
+    return;
+  }
+  client.OnGivePopularityRequest(field->user_pool().Find(target_id), raise,
+                                 std::chrono::steady_clock::now());
 }
 
 }  // namespace lonems::server

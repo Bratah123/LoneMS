@@ -306,6 +306,11 @@ class ItemInfo::Builder {
         }
       }
     }
+    // CItemInfo::GetSlotIncDelta 0x953C40 reads it beside info, not in it
+    if (const WzProperty delta = node["delta"]; IsNumberNode(delta)) {
+      info_.info_ints_.push_back(
+          {.field = ItemInfoInt::kDelta, .value = delta.GetInt(0)});
+    }
     const size_t spec_int = info_.spec_ints_.size();
     const size_t spec_string = info_.spec_strings_.size();
     const WzProperty spec_dir = node["spec"];

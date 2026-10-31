@@ -138,7 +138,7 @@ struct ChangeSlotPositionRequest {
   int16_t count = 0;
 };
 
-// Move, merge, swap, equip or unequip. A drop (to == 0) is kNotSupported
+// Move, merge, swap, equip or unequip. User::TakeItemToDrop handles to == 0
 [[nodiscard]] std::expected<InventoryChange, InventoryError> PlanMove(
     const character::CharacterData& character,
     const ChangeSlotPositionRequest& request, int64_t now);

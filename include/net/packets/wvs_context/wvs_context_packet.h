@@ -17,6 +17,28 @@ namespace lonems::net::packets::wvs_context {
 
 [[nodiscard]] OutPacket SetExclRequestSent();
 
+// CWvsContext::OnGivePopularityResult 0x16F4A50 refusal modes
+enum class GivePopularityFailType : uint8_t {
+  // StringPool 350, the name is wrong
+  kNoUser = 1,
+  // StringPool 351, under kMinGivePopularityLevel
+  kLevel = 2,
+  // StringPool 352, already gave today
+  kToday = 3,
+  // StringPool 353, already gave this character this month
+  kThisMonth = 4,
+  // StringPool 356, any mode past 5 is an unexpected error
+  kError = 6,
+};
+
+[[nodiscard]] OutPacket GivePopularityFailed(GivePopularityFailType type);
+// Mode 0, to the giver
+[[nodiscard]] OutPacket GivePopularityDone(std::string_view target_name,
+                                           bool raise, int32_t target_pop);
+// Mode 5, to the target
+[[nodiscard]] OutPacket GivePopularityNotice(std::string_view giver_name,
+                                             bool raise);
+
 // CWvsContext::OnMapTransferResult 0x16DFAA0 modes
 enum class MapTransferResultType : uint8_t {
   kDeleted = 2,

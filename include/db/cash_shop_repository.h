@@ -113,20 +113,47 @@ enum class BuyCashItemOutcome : uint8_t {
     Connection& connection, const CashPurchaseRow& purchase,
     const CashLockerRow& locker_row, size_t locker_max);
 
-enum class IncTrunkCountOutcome : uint8_t {
+enum class IncCountOutcome : uint8_t {
   kCommitted,
   // purchase_sn was written by an earlier attempt that committed
   kAlreadyCommitted,
   // The balance is no longer balance_before, nothing was written
   kBalanceChanged,
-  // slot_count is no longer count_before, nothing was written
+  // The count is no longer its before value, nothing was written
   kCountChanged,
 };
 
 // One transaction: the purchase log, the debit and the conditional count
-[[nodiscard]] Result<IncTrunkCountOutcome> IncTrunkCount(
+[[nodiscard]] Result<IncCountOutcome> IncTrunkCount(
     Connection& connection, const CashPurchaseRow& purchase, uint8_t world_id,
     uint8_t count_before, uint8_t count_after);
+
+// The four tabs a slot purchase can grow, in characters column order
+struct InventorySlotCounts {
+  uint8_t equip = 0;
+  uint8_t consume = 0;
+  uint8_t install = 0;
+  uint8_t etc = 0;
+};
+
+// Unguarded: memory owns these, so an unsaved coupon must not refuse a purchase
+[[nodiscard]] Result<IncCountOutcome> IncInventorySlotCounts(
+    Connection& connection, const CashPurchaseRow& purchase,
+    uint32_t character_id, const InventorySlotCounts& after);
+
+[[nodiscard]] Result<IncCountOutcome> IncCharacterSlotCount(
+    Connection& connection, const CashPurchaseRow& purchase,
+    uint8_t count_before, uint8_t count_after);
+
+[[nodiscard]] Result<IncCountOutcome> EnableEquipSlotExt(
+    Connection& connection, const CashPurchaseRow& purchase,
+    uint32_t character_id, int64_t expire_after);
+
+// Raises accounts.character_slots from count_before, false if it moved
+[[nodiscard]] Result<bool> UpdateCharacterSlotCount(Connection& connection,
+                                                    uint32_t account_id,
+                                                    uint8_t count_before,
+                                                    uint8_t count_after);
 
 enum class CashMoveOutcome : uint8_t {
   kMoved,

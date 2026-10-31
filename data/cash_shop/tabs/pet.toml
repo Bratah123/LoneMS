@@ -3,6 +3,13 @@
 idx = 1080000
 name = "Pet"
 
+# Sub-tabs the client's Etc/Category.img names under Pet. Sub-tab names
+# are free text: to use one, add a [[sub]] with that name below
+#   Pet
+#   Pet Equipment
+#   Pet Food
+#   Pet Skill
+
 # Every commodity below has these unless its line says otherwise
 [defaults]
 count = 1

@@ -3,6 +3,20 @@
 idx = 1060000
 name = "Equipment"
 
+# Sub-tabs the client's Etc/Category.img names under Weapon. Sub-tab names
+# are free text: to use one, add a [[sub]] with that name below
+#   Weapon
+#   Hat
+#   Cape
+#   Outfit
+#   Top
+#   Bottom
+#   Shoes
+#   Gloves
+#   Accessory
+#   Eyewear
+#   Effect
+
 # Every commodity below has these unless its line says otherwise
 [defaults]
 count = 1

@@ -23,6 +23,7 @@
 #include "db/database.h"
 #include "game/cash_shop/cash_shop.h"
 #include "game/character/character_data.h"
+#include "game/constants/item_constants.h"
 #include "game/constants/trunk_constants.h"
 #include "game/inventory/inventory.h"
 #include "game/item/item.h"
@@ -45,6 +46,7 @@
 #include "util/time.h"
 #include "world/party/party_service.h"
 #include "world/world.h"
+#include "wz/item_info.h"
 
 namespace lonems::server {
 
@@ -55,6 +57,71 @@ using game::cash_shop::CashItemFailReason;
 using game::cash_shop::CashLockerItem;
 
 constexpr int64_t kMillisPerDay = int64_t{24} * 60 * 60 * 1000;
+// sub_5DC620 0x5DC620 index 0 is body part 65, the second pendant
+constexpr uint16_t kPendantExtSlotIndex = 0;
+
+[[nodiscard]] std::optional<db::CashCurrency> ToCurrency(
+    const uint32_t pay_type) {
+  if (pay_type > std::numeric_limits<uint8_t>::max() ||
+      !db::IsCashCurrency(static_cast<uint8_t>(pay_type))) {
+    return std::nullopt;
+  }
+  return static_cast<db::CashCurrency>(pay_type);
+}
+
+[[nodiscard]] const game::cash_shop::Commodity* FindSellable(
+    const game::cash_shop::CashShopInfo& catalog, const int32_t sn,
+    const db::CashCurrency currency, const int64_t now) {
+  const game::cash_shop::Commodity* commodity = catalog.Find(sn);
+  if (commodity == nullptr || !commodity->on_sale ||
+      !commodity->InSellWindow(now) || !commodity->Accepts(currency)) {
+    return nullptr;
+  }
+  return commodity;
+}
+
+// CItemInfo::GetSlotIncDelta 0x953C40
+[[nodiscard]] int32_t SlotIncDelta(const int32_t item_id) {
+  const wz::ItemTemplate* item = wz::ItemInfo::Get().GetItem(item_id);
+  return item == nullptr ? 0 : item->delta();
+}
+
+[[nodiscard]] db::InventorySlotCounts SlotCountsOf(
+    const game::character::CharacterData& character) {
+  using game::inventory::InventoryType;
+  return {.equip = character.inventory(InventoryType::kEquip).slot_count(),
+          .consume = character.inventory(InventoryType::kConsume).slot_count(),
+          .install = character.inventory(InventoryType::kInstall).slot_count(),
+          .etc = character.inventory(InventoryType::kEtc).slot_count()};
+}
+
+[[nodiscard]] uint8_t* TabCount(db::InventorySlotCounts& counts,
+                                const int32_t inventory_type) {
+  using game::inventory::InventoryType;
+  switch (static_cast<InventoryType>(inventory_type)) {
+    case InventoryType::kEquip:
+      return &counts.equip;
+    case InventoryType::kConsume:
+      return &counts.consume;
+    case InventoryType::kInstall:
+      return &counts.install;
+    case InventoryType::kEtc:
+      return &counts.etc;
+    default:
+      return nullptr;
+  }
+}
+
+// False when the count is already at the 96 every slot result caps at
+[[nodiscard]] bool GrowSlotCount(uint8_t& count, const int32_t delta) {
+  const int32_t grown =
+      std::min<int32_t>(count + delta, game::constants::kInventoryMaxSlotCount);
+  if (std::cmp_less_equal(grown, count)) {
+    return false;
+  }
+  count = static_cast<uint8_t>(grown);
+  return true;
+}
 
 // Splits a list into kAppend chunks ended by one kShow, as sub_6114C0 reads
 template <typename Build>
@@ -1007,106 +1074,339 @@ void CashShopServer::Buy(user::User& user, const cs::BuyRequest& request) {
       });
 }
 
-void CashShopServer::IncTrunkCount(user::User& user,
-                                   const cs::IncTrunkCountRequest& request) {
-  CashShopSession* session = FindSession(user);
-  const auto refuse = [&user](const CashItemFailReason reason) {
-    user.socket().SendPacket(cs::CashItemFailed(
-        cs::CashItemResultType::kIncTrunkCountFailed, reason));
+std::optional<db::CashPurchaseRow> CashShopServer::BeginCountPurchase(
+    const user::User& user, const db::CashCurrency currency,
+    const CountPurchasePrice& price, const cs::CashItemResultType failed) {
+  const auto refuse = [&](const CashItemFailReason reason) {
+    user.socket().SendPacket(cs::CashItemFailed(failed, reason));
   };
-  if (session == nullptr || session->request_pending ||
-      request.pay_type > std::numeric_limits<uint8_t>::max() ||
-      !db::IsCashCurrency(static_cast<uint8_t>(request.pay_type))) {
-    refuse(CashItemFailReason::kUnableToPurchase);
-    return;
-  }
-  const auto currency = static_cast<db::CashCurrency>(request.pay_type);
-  const int64_t now = util::NowUnixMillis();
-  int32_t price = game::constants::kTrunkSlotIncrementPrice;
-  int32_t commodity_sn = 0;
-  if (request.by_item) {
-    const game::cash_shop::Commodity* commodity =
-        catalog_->Find(request.commodity_sn);
-    if (commodity == nullptr || !commodity->on_sale ||
-        !commodity->InSellWindow(now) ||
-        !game::item::IsTrunkCountIncItem(commodity->item_id) ||
-        !commodity->Accepts(currency)) {
-      refuse(CashItemFailReason::kNotOnSale);
-      return;
-    }
-    price = commodity->price;
-    commodity_sn = commodity->sn;
-  }
-  const uint16_t count_before = session->counts.trunk_slot_count;
-  const int32_t count_after =
-      count_before + game::constants::kTrunkSlotIncrement;
-  if (std::cmp_greater(count_after, game::constants::kTrunkMaxSlotCount)) {
-    refuse(CashItemFailReason::kUnableToPurchase);
-    return;
-  }
   const db::CashBalance balance = user.account().cash_balance();
-  if (db::BalanceOf(balance, currency) < price) {
+  if (db::BalanceOf(balance, currency) < price.price) {
     refuse(CashItemFailReason::kNotEnoughCash);
-    return;
+    return std::nullopt;
   }
   if (item_sn_allocator_->available() == 0) {
     item_sn_allocator_->Prefetch();
     refuse(CashItemFailReason::kUnableToPurchase);
-    return;
+    return std::nullopt;
   }
-  const db::CashPurchaseRow purchase{
-      .purchase_sn = item_sn_allocator_->Take(),
-      .account_id = user.account_id(),
-      .character_id = user.character_id(),
-      .gift_to_account = 0,
-      .commodity_sn = commodity_sn,
-      .currency = currency,
-      .price = price,
-      .balance_before = db::BalanceOf(balance, currency),
-      .created_at = now};
-  session->request_pending = true;
+  return db::CashPurchaseRow{.purchase_sn = item_sn_allocator_->Take(),
+                             .account_id = user.account_id(),
+                             .character_id = user.character_id(),
+                             .gift_to_account = 0,
+                             .commodity_sn = price.commodity_sn,
+                             .currency = currency,
+                             .price = price.price,
+                             .balance_before = db::BalanceOf(balance, currency),
+                             .created_at = util::NowUnixMillis()};
+}
+
+template <typename Work, typename Apply>
+void CashShopServer::RunCountPurchase(user::User& user,
+                                      CashShopSession& session,
+                                      const uint32_t shard_key,
+                                      const db::CashPurchaseRow& purchase,
+                                      const cs::CashItemResultType failed,
+                                      Work work, Apply apply) {
+  session.request_pending = true;
   database_.Run(
-      user.account_id(), game_context_.get_executor(),
-      [purchase, world_id = user.character_data().world_id(),
-       before = static_cast<uint8_t>(count_before),
-       after = static_cast<uint8_t>(count_after)](db::Connection& connection) {
-        return db::IncTrunkCount(connection, purchase, world_id, before, after);
+      shard_key, game_context_.get_executor(),
+      [purchase, work = std::move(work)](db::Connection& connection) {
+        return work(connection, purchase);
       },
-      [this, weak = user.weak_from_this(), purchase,
-       count_after](const db::Result<db::IncTrunkCountOutcome>& result) {
+      [this, weak = user.weak_from_this(), purchase, failed,
+       apply =
+           std::move(apply)](const db::Result<db::IncCountOutcome>& result) {
         net::RunForClient(name(), weak, [&](user::User& user) {
           CashShopSession* session = FindSession(user);
           if (session == nullptr) {
             return;
           }
           const bool committed =
-              result &&
-              (*result == db::IncTrunkCountOutcome::kCommitted ||
-               *result == db::IncTrunkCountOutcome::kAlreadyCommitted);
+              result && (*result == db::IncCountOutcome::kCommitted ||
+                         *result == db::IncCountOutcome::kAlreadyCommitted);
           if (committed) {
             db::CashBalance balance = user.account().cash_balance();
             db::BalanceOf(balance, purchase.currency) =
                 purchase.balance_before - purchase.price;
             user.mutable_account().set_cash_balance(balance);
-            session->counts.trunk_slot_count =
-                static_cast<uint16_t>(count_after);
-            user.socket().SendPacket(
-                cs::IncTrunkCountDone(session->counts.trunk_slot_count));
+            apply(user, *session);
             user.socket().SendPacket(cs::QueryCashResult(balance));
-            util::LogInfo("[{}] Character {} raised its trunk to {} slots.",
-                          name(), user.character_id(), count_after);
           } else {
             if (!result) {
-              util::LogError("[{}] Trunk purchase {} of account {}: {}", name(),
+              util::LogError("[{}] Count purchase {} of account {}: {}", name(),
                              purchase.purchase_sn, purchase.account_id,
                              result.error().message);
             }
-            user.socket().SendPacket(
-                cs::CashItemFailed(cs::CashItemResultType::kIncTrunkCountFailed,
-                                   CashItemFailReason::kUnableToPurchase));
+            user.socket().SendPacket(cs::CashItemFailed(
+                failed, CashItemFailReason::kUnableToPurchase));
           }
           FinishRequest(user, *session);
         });
+      });
+}
+
+void CashShopServer::IncSlotCount(user::User& user,
+                                  const cs::IncSlotCountRequest& request) {
+  constexpr auto kFailed = cs::CashItemResultType::kIncSlotCountFailed;
+  CashShopSession* session = FindSession(user);
+  const std::optional<db::CashCurrency> currency = ToCurrency(request.pay_type);
+  if (session == nullptr || session->request_pending || !currency) {
+    user.socket().SendPacket(
+        cs::CashItemFailed(kFailed, CashItemFailReason::kUnableToPurchase));
+    return;
+  }
+  int32_t inventory_type = request.inventory_type;
+  int32_t delta = game::constants::kInventorySlotIncrement;
+  CountPurchasePrice price{.price =
+                               game::constants::kInventorySlotIncrementPrice};
+  if (request.by_item) {
+    const game::cash_shop::Commodity* commodity = FindSellable(
+        *catalog_, request.commodity_sn, *currency, util::NowUnixMillis());
+    if (commodity == nullptr ||
+        !game::item::IsSlotIncItem(commodity->item_id)) {
+      user.socket().SendPacket(
+          cs::CashItemFailed(kFailed, CashItemFailReason::kNotOnSale));
+      return;
+    }
+    inventory_type = game::item::SlotIncInventoryType(commodity->item_id);
+    delta = SlotIncDelta(commodity->item_id);
+    price = {.price = commodity->price, .commodity_sn = commodity->sn};
+  }
+  db::InventorySlotCounts after = SlotCountsOf(user.character_data());
+  uint8_t* slot_count = TabCount(after, inventory_type);
+  if (slot_count == nullptr || !GrowSlotCount(*slot_count, delta)) {
+    user.socket().SendPacket(
+        cs::CashItemFailed(kFailed, CashItemFailReason::kUnableToPurchase));
+    return;
+  }
+  const std::optional<db::CashPurchaseRow> purchase =
+      BeginCountPurchase(user, *currency, price, kFailed);
+  if (!purchase) {
+    return;
+  }
+  RunCountPurchase(
+      user, *session, user.character_id(), *purchase, kFailed,
+      [character_id = user.character_id(), after](
+          db::Connection& connection, const db::CashPurchaseRow& row) {
+        return db::IncInventorySlotCounts(connection, row, character_id, after);
+      },
+      [this, inventory_type, count = *slot_count](user::User& user,
+                                                  CashShopSession&) {
+        const auto tab =
+            static_cast<game::inventory::InventoryType>(inventory_type);
+        user.SetInventorySlotCount(tab, count);
+        user.socket().SendPacket(
+            cs::IncSlotCountDone(static_cast<uint8_t>(inventory_type), count));
+        util::LogInfo("[{}] Character {} raised tab {} to {} slots.", name(),
+                      user.character_id(), inventory_type, count);
+      });
+}
+
+void CashShopServer::IncAllSlotCount(user::User& user,
+                                     const cs::CommodityCountRequest& request) {
+  constexpr auto kFailed = cs::CashItemResultType::kIncAllSlotCountFailed;
+  CashShopSession* session = FindSession(user);
+  const std::optional<db::CashCurrency> currency = ToCurrency(request.pay_type);
+  if (session == nullptr || session->request_pending || !currency) {
+    user.socket().SendPacket(
+        cs::CashItemFailed(kFailed, CashItemFailReason::kUnableToPurchase));
+    return;
+  }
+  const game::cash_shop::Commodity* commodity = FindSellable(
+      *catalog_, request.commodity_sn, *currency, util::NowUnixMillis());
+  if (commodity == nullptr ||
+      commodity->item_id != game::constants::kAllTabsSlotIncItemId) {
+    user.socket().SendPacket(
+        cs::CashItemFailed(kFailed, CashItemFailReason::kNotOnSale));
+    return;
+  }
+  const int32_t delta = SlotIncDelta(commodity->item_id);
+  db::InventorySlotCounts after = SlotCountsOf(user.character_data());
+  bool grew = false;
+  for (uint8_t* count :
+       {&after.equip, &after.consume, &after.install, &after.etc}) {
+    grew = GrowSlotCount(*count, delta) || grew;
+  }
+  if (!grew) {
+    user.socket().SendPacket(
+        cs::CashItemFailed(kFailed, CashItemFailReason::kUnableToPurchase));
+    return;
+  }
+  const std::optional<db::CashPurchaseRow> purchase = BeginCountPurchase(
+      user, *currency,
+      {.price = commodity->price, .commodity_sn = commodity->sn}, kFailed);
+  if (!purchase) {
+    return;
+  }
+  RunCountPurchase(
+      user, *session, user.character_id(), *purchase, kFailed,
+      [character_id = user.character_id(), after](
+          db::Connection& connection, const db::CashPurchaseRow& row) {
+        return db::IncInventorySlotCounts(connection, row, character_id, after);
+      },
+      [this, after](user::User& user, CashShopSession&) {
+        using game::inventory::InventoryType;
+        user.SetInventorySlotCount(InventoryType::kEquip, after.equip);
+        user.SetInventorySlotCount(InventoryType::kConsume, after.consume);
+        user.SetInventorySlotCount(InventoryType::kInstall, after.install);
+        user.SetInventorySlotCount(InventoryType::kEtc, after.etc);
+        user.socket().SendPacket(cs::IncAllSlotCountDone(after));
+        util::LogInfo("[{}] Character {} raised every tab.", name(),
+                      user.character_id());
+      });
+}
+
+void CashShopServer::IncTrunkCount(user::User& user,
+                                   const cs::IncTrunkCountRequest& request) {
+  constexpr auto kFailed = cs::CashItemResultType::kIncTrunkCountFailed;
+  CashShopSession* session = FindSession(user);
+  const std::optional<db::CashCurrency> currency = ToCurrency(request.pay_type);
+  if (session == nullptr || session->request_pending || !currency) {
+    user.socket().SendPacket(
+        cs::CashItemFailed(kFailed, CashItemFailReason::kUnableToPurchase));
+    return;
+  }
+  int32_t delta = game::constants::kTrunkSlotIncrement;
+  CountPurchasePrice price{.price = game::constants::kTrunkSlotIncrementPrice};
+  if (request.by_item) {
+    const game::cash_shop::Commodity* commodity = FindSellable(
+        *catalog_, request.commodity_sn, *currency, util::NowUnixMillis());
+    if (commodity == nullptr ||
+        !game::item::IsTrunkCountIncItem(commodity->item_id)) {
+      user.socket().SendPacket(
+          cs::CashItemFailed(kFailed, CashItemFailReason::kNotOnSale));
+      return;
+    }
+    delta = SlotIncDelta(commodity->item_id);
+    price = {.price = commodity->price, .commodity_sn = commodity->sn};
+  }
+  const auto before = static_cast<uint8_t>(session->counts.trunk_slot_count);
+  uint8_t after = before;
+  if (!GrowSlotCount(after, delta)) {
+    user.socket().SendPacket(
+        cs::CashItemFailed(kFailed, CashItemFailReason::kUnableToPurchase));
+    return;
+  }
+  const std::optional<db::CashPurchaseRow> purchase =
+      BeginCountPurchase(user, *currency, price, kFailed);
+  if (!purchase) {
+    return;
+  }
+  RunCountPurchase(
+      user, *session, user.account_id(), *purchase, kFailed,
+      [world_id = user.character_data().world_id(), before, after](
+          db::Connection& connection, const db::CashPurchaseRow& row) {
+        return db::IncTrunkCount(connection, row, world_id, before, after);
+      },
+      [this, after](user::User& user, CashShopSession& session) {
+        session.counts.trunk_slot_count = after;
+        user.socket().SendPacket(cs::IncTrunkCountDone(after));
+        util::LogInfo("[{}] Character {} raised its trunk to {} slots.", name(),
+                      user.character_id(), after);
+      });
+}
+
+void CashShopServer::IncCharSlotCount(
+    user::User& user, const cs::CommodityCountRequest& request) {
+  constexpr auto kFailed = cs::CashItemResultType::kIncCharSlotCountFailed;
+  CashShopSession* session = FindSession(user);
+  const std::optional<db::CashCurrency> currency = ToCurrency(request.pay_type);
+  if (session == nullptr || session->request_pending || !currency) {
+    user.socket().SendPacket(
+        cs::CashItemFailed(kFailed, CashItemFailReason::kUnableToPurchase));
+    return;
+  }
+  const game::cash_shop::Commodity* commodity = FindSellable(
+      *catalog_, request.commodity_sn, *currency, util::NowUnixMillis());
+  if (commodity == nullptr ||
+      !game::item::IsCharSlotIncCashItem(commodity->item_id)) {
+    user.socket().SendPacket(
+        cs::CashItemFailed(kFailed, CashItemFailReason::kNotOnSale));
+    return;
+  }
+  const auto before =
+      static_cast<uint8_t>(session->counts.character_slot_count);
+  if (before >= game::constants::kCharacterMaxSlotCount) {
+    user.socket().SendPacket(
+        cs::CashItemFailed(kFailed, CashItemFailReason::kUnableToPurchase));
+    return;
+  }
+  const auto after =
+      static_cast<uint8_t>(before + game::constants::kCharacterSlotIncrement);
+  const std::optional<db::CashPurchaseRow> purchase = BeginCountPurchase(
+      user, *currency,
+      {.price = commodity->price, .commodity_sn = commodity->sn}, kFailed);
+  if (!purchase) {
+    return;
+  }
+  RunCountPurchase(
+      user, *session, user.account_id(), *purchase, kFailed,
+      [before, after](db::Connection& connection,
+                      const db::CashPurchaseRow& row) {
+        return db::IncCharacterSlotCount(connection, row, before, after);
+      },
+      [this, after](user::User& user, CashShopSession& session) {
+        session.counts.character_slot_count = after;
+        user.mutable_account().set_character_slots(after);
+        user.socket().SendPacket(cs::IncCharSlotCountDone(after));
+        util::LogInfo("[{}] Account {} raised its character slots to {}.",
+                      name(), user.account_id(), after);
+      });
+}
+
+void CashShopServer::EnableEquipSlotExt(
+    user::User& user, const cs::CommodityCountRequest& request) {
+  constexpr auto kFailed = cs::CashItemResultType::kEnableEquipSlotExtFailed;
+  CashShopSession* session = FindSession(user);
+  const std::optional<db::CashCurrency> currency = ToCurrency(request.pay_type);
+  if (session == nullptr || session->request_pending || !currency) {
+    user.socket().SendPacket(
+        cs::CashItemFailed(kFailed, CashItemFailReason::kUnableToPurchase));
+    return;
+  }
+  const int64_t now = util::NowUnixMillis();
+  const game::cash_shop::Commodity* commodity =
+      FindSellable(*catalog_, request.commodity_sn, *currency, now);
+  if (commodity == nullptr ||
+      !game::item::IsEquipSlotExtItem(commodity->item_id)) {
+    user.socket().SendPacket(
+        cs::CashItemFailed(kFailed, CashItemFailReason::kNotOnSale));
+    return;
+  }
+  const wz::ItemTemplate* item =
+      wz::ItemInfo::Get().GetItem(commodity->item_id);
+  const int64_t before = user.character_data().ex().equip_ext_expire;
+  const int64_t permanent =
+      util::FileTimeToUnixMillis(game::constants::kEquipExtPermanentFileTime);
+  // sub_5CAFC0 0x5CAFC0 refuses a nonzero slotIndex or a permanent slot
+  if (item == nullptr || item->slot_index() != 0 || before >= permanent) {
+    user.socket().SendPacket(
+        cs::CashItemFailed(kFailed, CashItemFailReason::kUnableToPurchase));
+    return;
+  }
+  const auto add_days = static_cast<uint16_t>(item->add_day());
+  const int64_t after =
+      add_days == 0 ? permanent
+                    : std::max(before, now) + (add_days * kMillisPerDay);
+  const std::optional<db::CashPurchaseRow> purchase = BeginCountPurchase(
+      user, *currency,
+      {.price = commodity->price, .commodity_sn = commodity->sn}, kFailed);
+  if (!purchase) {
+    return;
+  }
+  RunCountPurchase(
+      user, *session, user.character_id(), *purchase, kFailed,
+      [character_id = user.character_id(), after](
+          db::Connection& connection, const db::CashPurchaseRow& row) {
+        return db::EnableEquipSlotExt(connection, row, character_id, after);
+      },
+      [this, after, add_days](user::User& user, CashShopSession&) {
+        user.SetEquipExtExpire(after);
+        user.socket().SendPacket(
+            cs::EnableEquipSlotExtDone(kPendantExtSlotIndex, add_days));
+        util::LogInfo("[{}] Character {} extended its pendant slot.", name(),
+                      user.character_id());
       });
 }
 

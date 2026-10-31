@@ -150,6 +150,16 @@ inline constexpr int32_t kMaxHpMp = 500'000;
 // GMS fame stays within -30,000 and 30,000
 inline constexpr int32_t kMinPop = -30'000;
 inline constexpr int32_t kMaxPop = 30'000;
+// CWvsContext::OnGivePopularityResult 0x16F4A50 mode 2, StringPool 351
+inline constexpr int32_t kMinGivePopularityLevel = 15;
+// OnGivePopularityResult mode 3: one give a day
+inline constexpr int64_t kGivePopularityDayMillis = 86'400'000;
+// OnGivePopularityResult mode 4: one give per target a month
+inline constexpr int64_t kGivePopularityMonthMillis = 2'592'000'000;
+// The smallest pile a character may throw out
+inline constexpr int32_t kMinDropMoney = 10;
+// CUIItem::OnDropMoney 0x10108E0 offers up to this many mesos
+inline constexpr int32_t kMaxDropMoney = 50'000;
 
 // Max HP and MP one level up adds
 struct LevelUpHpMp {

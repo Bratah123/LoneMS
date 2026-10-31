@@ -246,6 +246,14 @@ struct MapTransfer {
   LONEMS_COLUMNS(list, slot, field_id)
 };
 
+// The last fame this character gave a target, the client keeps none of it
+struct FameRecord {
+  uint32_t target_id = 0;
+  int64_t given_at = 0;
+
+  LONEMS_COLUMNS(target_id, given_at)
+};
+
 // GW_MonsterBookCard. The client adds 2380000 to card_id
 struct MonsterBookCard {
   uint16_t card_id = 0;

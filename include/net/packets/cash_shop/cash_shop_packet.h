@@ -7,6 +7,7 @@
 #include <span>
 
 #include "db/account_repository.h"
+#include "db/cash_shop_repository.h"
 #include "game/cash_shop/cash_shop.h"
 #include "game/character/character_records.h"
 #include "game/item/item_slot.h"
@@ -24,8 +25,16 @@ enum class CashItemRequestType : uint8_t {
   kGift = 3,
   // No sender found. KMST SetWish 5 minus 1 like Buy and Gift, inferred
   kSetWish = 4,
+  // sub_5C00A0 by balance, 0x5D5690 by a 911xxxx commodity
+  kIncSlotCount = 5,
+  // sub_5D6140, the 9116000 commodity
+  kIncAllSlotCount = 6,
   // sub_5C04A0 by balance, 0x5D5690 by a 9110xxx commodity
   kIncTrunkCount = 7,
+  // sub_5CA580, a 5430xxx commodity
+  kIncCharSlotCount = 8,
+  // sub_5CAFC0, a 5550xxx commodity
+  kEnableEquipSlotExt = 10,
   // sub_5BCDF0
   kMoveLtoS = 14,
   // sub_5BD250
@@ -43,10 +52,22 @@ enum class CashItemResultType : uint8_t {
   kUseCouponFailed = 18,
   // sub_5E2E70 moves to the next gift and turns the window back on
   kGiftFailed = 21,
+  // sub_5DB920. A count below the client's, or above 96, disconnects it
+  kIncSlotCountDone = 22,
+  kIncSlotCountFailed = 23,
+  // sub_5DBC30: the same check per tab, equal is allowed
+  kIncAllSlotCountDone = 24,
+  kIncAllSlotCountFailed = 25,
   // sub_5DC040. A count not above the client's, or above 96, disconnects it
   kIncTrunkCountDone = 26,
   // sub_5E1990: u8 reason, and 0, 1 or 2 leave the shop
   kIncTrunkCountFailed = 27,
+  // sub_5DC240. A count not above the client's, or above 32, disconnects it
+  kIncCharSlotCountDone = 28,
+  kIncCharSlotCountFailed = 29,
+  // sub_5DC620
+  kEnableEquipSlotExtDone = 32,
+  kEnableEquipSlotExtFailed = 33,
   kMoveLtoSDone = 34,
   kMoveLtoSFailed = 35,
   kMoveStoLDone = 36,
@@ -170,6 +191,28 @@ struct IncTrunkCountRequest {
   void Decode(InPacket& packet);
 };
 
+// CP 821 type 5: a tab by balance, or a commodity by item
+struct IncSlotCountRequest {
+  uint8_t pay_is_maple_point = 0;
+  uint32_t pay_type = 0;
+  uint8_t use_mileage = 0;
+  bool by_item = false;
+  int32_t commodity_sn = 0;
+  uint8_t inventory_type = 0;
+
+  void Decode(InPacket& packet);
+};
+
+// CP 821 types 6, 8 and 10. Their fields past commodity_sn are never trusted
+struct CommodityCountRequest {
+  uint8_t pay_is_maple_point = 0;
+  uint32_t pay_type = 0;
+  uint8_t use_mileage = 0;
+  int32_t commodity_sn = 0;
+
+  void Decode(InPacket& packet);
+};
+
 // LoadLocker_Done 0x5DF380 counters after the items
 struct LockerCounts {
   uint16_t trunk_slot_count = 0;
@@ -226,6 +269,14 @@ struct LockerCounts {
                                        FavoriteFailCode code);
 
 // Any _Failed code: u8 reason (CCashShop::NoticeFailReason 0x5DD720)
+[[nodiscard]] OutPacket IncSlotCountDone(uint8_t inventory_type,
+                                         uint16_t slot_count);
+[[nodiscard]] OutPacket IncAllSlotCountDone(
+    const db::InventorySlotCounts& counts);
+[[nodiscard]] OutPacket IncCharSlotCountDone(uint16_t character_slot_count);
+// add_days 0 makes the slot permanent
+[[nodiscard]] OutPacket EnableEquipSlotExtDone(uint16_t slot_index,
+                                               uint16_t add_days);
 [[nodiscard]] OutPacket CashItemFailed(
     CashItemResultType type, game::cash_shop::CashItemFailReason reason);
 

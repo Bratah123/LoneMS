@@ -7,10 +7,21 @@
 #include "net/packet.h"
 #include "net/packet_handler.h"
 #include "server/channel/channel_server.h"
+#include "server/channel/user_drop.h"
 #include "user/user.h"
 #include "util/log.h"
 
 namespace lonems::server {
+
+// CWvsContext::SendDropMoneyRequest 0x16F6D40: u32 time, u32 amount, exclusive
+LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserDropMoneyRequest) {
+  static_cast<void>(packet.Decode4());
+  const auto amount = static_cast<int32_t>(packet.Decode4());
+  if (client.TakeMoneyToDrop(packet.failed() ? 0 : amount,
+                             std::chrono::steady_clock::now())) {
+    DropAfterSave(server, client, std::nullopt, amount);
+  }
+}
 
 // KMST CWvsContext::SendDropPickUpRequest, the window check trailer is unread
 LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kDropPickUpRequest) {

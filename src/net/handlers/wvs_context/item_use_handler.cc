@@ -2,13 +2,18 @@
 #include <cstdint>
 #include <limits>
 #include <optional>
+#include <span>
 #include <string_view>
 
+#include "db/cash_shop_repository.h"
+#include "db/database.h"
+#include "game/constants/item_constants.h"
 #include "game/constants/map_transfer_constants.h"
 #include "game/field/field.h"
 #include "game/field/field_manager.h"
 #include "net/packet.h"
 #include "net/packet_handler.h"
+#include "net/packets/wvs_context/inventory_packet.h"
 #include "net/packets/wvs_context/wvs_context_packet.h"
 #include "server/channel/channel_server.h"
 #include "server/channel/script_conversation.h"
@@ -63,6 +68,53 @@ LONEMS_PACKET_HANDLER(ChannelServer,
     server.field_manager().TransferUser(client, target,
                                         game::field::FieldClock::now());
   }
+}
+
+// CWvsContext::SendCharSlotIncItemUseRequest 0x1686AB0, exclusive
+LONEMS_PACKET_HANDLER(ChannelServer,
+                      opcode::Client::kUserCharSlotIncItemUseRequest) {
+  using net::packets::wvs_context::CharSlotIncResult;
+  using net::packets::wvs_context::CharSlotIncResultPacket;
+  const auto position = static_cast<int16_t>(packet.Decode2());
+  const auto item_id = static_cast<int32_t>(packet.Decode4());
+  const std::optional<std::string_view> refused =
+      packet.failed() ? "truncated"
+                      : client.CheckCharSlotIncItemUse(position, item_id);
+  if (refused) {
+    util::LogDebug("[Item] {} CP 194 item {} at {} refused: {}",
+                   client.character_id(), item_id, position, *refused);
+    client.socket().SendPacket(
+        CharSlotIncResultPacket(CharSlotIncResult::kFailed));
+    return;
+  }
+  const uint8_t before = client.account().character_slots();
+  const auto after =
+      static_cast<uint8_t>(before + game::constants::kCharacterSlotIncrement);
+  server.database().Run(
+      client.character_id(), server.game_context().get_executor(),
+      [account_id = client.account_id(), before,
+       after](db::Connection& connection) {
+        return db::UpdateCharacterSlotCount(connection, account_id, before,
+                                            after);
+      },
+      [&server, weak = client.weak_from_this(), item_id,
+       after](const db::Result<bool>& result) {
+        net::RunForClient(server.name(), weak, [&](user::User& user) {
+          if (!result || !*result) {
+            user.socket().SendPacket(
+                CharSlotIncResultPacket(CharSlotIncResult::kFailed));
+            return;
+          }
+          user.mutable_account().set_character_slots(after);
+          const user::ItemDelta used{.item_id = item_id, .count = -1};
+          if (user.ExchangeItems(std::span(&used, 1), 0, false)) {
+            util::LogError("[Item] {} kept coupon {} after the slot raise",
+                           user.character_id(), item_id);
+          }
+          user.socket().SendPacket(
+              CharSlotIncResultPacket(CharSlotIncResult::kSuccess));
+        });
+      });
 }
 
 // CWvsContext::SendMapTransferRequest 0x16DB950

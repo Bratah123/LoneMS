@@ -23,7 +23,7 @@ constexpr uint32_t kNoBuyDoneTime = 0;
 constexpr uint8_t kNoBuyDoneTotalSpent = 0;
 // MoveLtoS_Done 0x5DA0A0 u8 nonzero clears CCashShop+28, the request flag
 constexpr uint8_t kClearCashShopRequestSent = 1;
-// sub_5DC040 u8 after the count: nonzero reads a u32 for StringPool 713
+// Slot count Done u8 after the count: nonzero reads a u32 for StringPool 713
 constexpr uint8_t kNoIncTrunkCountExpiry = 0;
 // MoveLtoS_Done u32 count of locker SNs that turn non-refundable
 constexpr uint32_t kNoNonRefundableSns = 0;
@@ -87,6 +87,25 @@ void IncTrunkCountRequest::Decode(InPacket& packet) {
   if (by_item) {
     commodity_sn = static_cast<int32_t>(packet.Decode4());
   }
+}
+
+void IncSlotCountRequest::Decode(InPacket& packet) {
+  pay_is_maple_point = packet.Decode1();
+  pay_type = packet.Decode4();
+  use_mileage = packet.Decode1();
+  by_item = packet.Decode1() != 0;
+  if (by_item) {
+    commodity_sn = static_cast<int32_t>(packet.Decode4());
+  } else {
+    inventory_type = packet.Decode1();
+  }
+}
+
+void CommodityCountRequest::Decode(InPacket& packet) {
+  pay_is_maple_point = packet.Decode1();
+  pay_type = packet.Decode4();
+  use_mileage = packet.Decode1();
+  commodity_sn = static_cast<int32_t>(packet.Decode4());
 }
 
 void MoveLtoSRequest::Decode(InPacket& packet) {
@@ -227,6 +246,42 @@ OutPacket FavoriteFailed(const CashShopActionResultType type,
 OutPacket IncTrunkCountDone(const uint16_t trunk_slot_count) {
   OutPacket packet = CashItemResult(CashItemResultType::kIncTrunkCountDone);
   packet.Encode2(trunk_slot_count);
+  packet.Encode1(kNoIncTrunkCountExpiry);
+  return packet;
+}
+
+OutPacket IncSlotCountDone(const uint8_t inventory_type,
+                           const uint16_t slot_count) {
+  OutPacket packet = CashItemResult(CashItemResultType::kIncSlotCountDone);
+  packet.Encode1(inventory_type);
+  packet.Encode2(slot_count);
+  packet.Encode1(kNoIncTrunkCountExpiry);
+  return packet;
+}
+
+OutPacket IncAllSlotCountDone(const db::InventorySlotCounts& counts) {
+  OutPacket packet = CashItemResult(CashItemResultType::kIncAllSlotCountDone);
+  packet.Encode2(counts.equip);
+  packet.Encode2(counts.consume);
+  packet.Encode2(counts.install);
+  packet.Encode2(counts.etc);
+  packet.Encode1(kNoIncTrunkCountExpiry);
+  return packet;
+}
+
+OutPacket IncCharSlotCountDone(const uint16_t character_slot_count) {
+  OutPacket packet = CashItemResult(CashItemResultType::kIncCharSlotCountDone);
+  packet.Encode2(character_slot_count);
+  packet.Encode1(kNoIncTrunkCountExpiry);
+  return packet;
+}
+
+OutPacket EnableEquipSlotExtDone(const uint16_t slot_index,
+                                 const uint16_t add_days) {
+  OutPacket packet =
+      CashItemResult(CashItemResultType::kEnableEquipSlotExtDone);
+  packet.Encode2(slot_index);
+  packet.Encode2(add_days);
   packet.Encode1(kNoIncTrunkCountExpiry);
   return packet;
 }

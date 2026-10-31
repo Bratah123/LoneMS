@@ -34,6 +34,12 @@
 
 namespace lonems::server {
 
+// A slot purchase's cost. Sn 0 means the balance button, no commodity
+struct CountPurchasePrice {
+  int32_t price = 0;
+  int32_t commodity_sn = 0;
+};
+
 // What the shop keeps per user besides the User: the account's locker
 struct CashShopSession {
   bool loaded = false;
@@ -116,9 +122,21 @@ class CashShopServer : public net::PacketHandler {
   // CP 821. Each answers exactly one LP 1107
   void Buy(user::User& user,
            const net::packets::cash_shop::BuyRequest& request);
+  void IncSlotCount(
+      user::User& user,
+      const net::packets::cash_shop::IncSlotCountRequest& request);
+  void IncAllSlotCount(
+      user::User& user,
+      const net::packets::cash_shop::CommodityCountRequest& request);
   void IncTrunkCount(
       user::User& user,
       const net::packets::cash_shop::IncTrunkCountRequest& request);
+  void IncCharSlotCount(
+      user::User& user,
+      const net::packets::cash_shop::CommodityCountRequest& request);
+  void EnableEquipSlotExt(
+      user::User& user,
+      const net::packets::cash_shop::CommodityCountRequest& request);
   void MoveLtoS(user::User& user,
                 const net::packets::cash_shop::MoveLtoSRequest& request);
   void MoveStoL(user::User& user,
@@ -146,6 +164,17 @@ class CashShopServer : public net::PacketHandler {
   void LeaveGame(user::User& user);
   // Clears request_pending, then runs a leave or close that waited on it
   void FinishRequest(user::User& user, CashShopSession& session);
+  // Answers the refusal itself when the balance or the serials fall short
+  [[nodiscard]] std::optional<db::CashPurchaseRow> BeginCountPurchase(
+      const user::User& user, db::CashCurrency currency,
+      const CountPurchasePrice& price,
+      net::packets::cash_shop::CashItemResultType failed);
+  // Debits and writes the count, then apply answers on the game thread
+  template <typename Work, typename Apply>
+  void RunCountPurchase(user::User& user, CashShopSession& session,
+                        uint32_t shard_key, const db::CashPurchaseRow& purchase,
+                        net::packets::cash_shop::CashItemResultType failed,
+                        Work work, Apply apply);
   static void SendLockerAndWish(const user::User& user,
                                 const CashShopSession& session);
   // LP 1130: the tree, the Home lists and an empty cart, Home last

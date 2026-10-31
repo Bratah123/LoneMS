@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "db/cash_shop_repository.h"
+#include "game/item/item.h"
 #include "game/item/item_slot.h"
 #include "net/packet.h"
 #include "util/time.h"
@@ -455,7 +456,10 @@ std::expected<void, CashItemFailReason> CheckBuy(const BuyCheck& check) {
       !commodity->InSellWindow(check.now)) {
     return std::unexpected(CashItemFailReason::kNotOnSale);
   }
-  if (!commodity->Accepts(check.currency)) {
+  if (!commodity->Accepts(check.currency) ||
+      item::IsSlotIncItem(commodity->item_id) ||
+      item::IsCharSlotIncCashItem(commodity->item_id) ||
+      item::IsEquipSlotExtItem(commodity->item_id)) {
     return std::unexpected(CashItemFailReason::kUnableToPurchase);
   }
   if (!commodity->FitsGender(check.character_gender)) {

@@ -1,0 +1,20 @@
+#ifndef LONEMS_SERVER_CHANNEL_USER_DROP_H_
+#define LONEMS_SERVER_CHANNEL_USER_DROP_H_
+
+#include <cstdint>
+#include <optional>
+
+#include "game/item/item_slot.h"
+#include "user/user.h"
+
+namespace lonems::server {
+
+class ChannelServer;
+
+// Spawns only once the loss is saved, so a crash can never duplicate it
+void DropAfterSave(ChannelServer& server, user::User& user,
+                   std::optional<game::item::ItemSlot> item, int32_t meso);
+
+}  // namespace lonems::server
+
+#endif  // LONEMS_SERVER_CHANNEL_USER_DROP_H_

@@ -680,6 +680,22 @@ LONEMS_SCRIPT_METHOD(User, canHold,
                           .has_value());
 }
 
+LONEMS_SCRIPT_METHOD(
+    User, incInventorySlots,
+    "(self, inventoryType: number, count: number) -> boolean") {
+  const int32_t type = args.CheckInt(1);
+  const int32_t count = args.CheckInt(2);
+  if (type < static_cast<int32_t>(game::inventory::InventoryType::kEquip) ||
+      type > static_cast<int32_t>(game::inventory::InventoryType::kEtc)) {
+    luaL_argerror(args.state(), args.stack_index(1),
+                  "expected an inventory type from 1 to 4");
+  }
+  return args.Return(
+      ResolveUser(self, args.state())
+          .IncInventorySlotCount(
+              static_cast<game::inventory::InventoryType>(type), count));
+}
+
 LONEMS_SCRIPT_METHOD(User, exchange,
                      "(self, items: { [number]: number }, meso: number?) -> "
                      "boolean") {

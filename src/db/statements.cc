@@ -867,6 +867,15 @@ constexpr std::array<StatementDefinition, kStatementCount> kStatements{
      {.id = StatementId::kUpdateTrunkSlotCountIf,
       .sql = "UPDATE trunks SET slot_count = ? WHERE account_id = ? AND "
              "world_id = ? AND slot_count = ?"},
+     {.id = StatementId::kUpdateInventorySlotCounts,
+      .sql = "UPDATE characters SET equip_slot_count = ?, consume_slot_count = "
+             "?, install_slot_count = ?, etc_slot_count = ? WHERE id = ?"},
+     {.id = StatementId::kUpdateAccountCharacterSlotsIf,
+      .sql = "UPDATE accounts SET character_slots = ? WHERE id = ? AND "
+             "character_slots = ?"},
+     {.id = StatementId::kUpdateEquipExtExpire,
+      .sql = "UPDATE character_data_ex SET equip_ext_expire = ? WHERE "
+             "character_id = ?"},
 #define LONEMS_RECORD_STATEMENTS(Type, member, table, columns, placeholders)   \
   {.id = StatementId::kSelect##Type##Records,                                  \
    .sql =                                                                      \

@@ -915,6 +915,15 @@ class User : public std::enable_shared_from_this<User> {
       std::span<const ItemDelta> items, int64_t money, bool show_effect);
   [[nodiscard]] std::optional<game::inventory::InventoryError> CanExchangeItems(
       std::span<const ItemDelta> items) const;
+  // For a count the database already has, the client learns it from LP 1107
+  void SetInventorySlotCount(game::inventory::InventoryType tab, uint8_t count);
+  // Grows a tab up to 96 and sends LP 43, false if it is already full
+  [[nodiscard]] bool IncInventorySlotCount(game::inventory::InventoryType tab,
+                                           int32_t delta);
+  void SetEquipExtExpire(int64_t expire);
+  // CP 194's refusal, nullopt when the coupon may raise the character slots
+  [[nodiscard]] std::optional<std::string_view> CheckCharSlotIncItemUse(
+      int16_t position, int32_t item_id) const;
   // CP 160 potions. Every refusal still answers LP 42 with byte 1
   void OnStatChangeItemUseRequest(int16_t position, int32_t item_id,
                                   std::chrono::steady_clock::time_point now);
@@ -922,6 +931,18 @@ class User : public std::enable_shared_from_this<User> {
   [[nodiscard]] std::optional<std::string_view> CheckScriptItemUse(
       int16_t position, int32_t item_id,
       std::chrono::steady_clock::time_point now);
+  // CP 155 with to == 0, always answered. The items taken, or nullopt
+  [[nodiscard]] std::optional<game::item::ItemSlot> TakeItemToDrop(
+      const game::inventory::ChangeSlotPositionRequest& request,
+      std::chrono::steady_clock::time_point now);
+  // CP 232, always answered. Whether the mesos were taken
+  [[nodiscard]] bool TakeMoneyToDrop(int32_t amount,
+                                     std::chrono::steady_clock::time_point now);
+  void ReturnFailedDrop(const std::optional<game::item::ItemSlot>& item,
+                        int32_t meso);
+  // CP 233. Null target: not in this field. Answers with LP 57
+  void OnGivePopularityRequest(User* target, bool raise,
+                               std::chrono::steady_clock::time_point now);
   // CP 155 move, merge, swap, equip or unequip, always answered
   void OnChangeSlotPositionRequest(
       const game::inventory::ChangeSlotPositionRequest& request,
@@ -1240,6 +1261,7 @@ class User : public std::enable_shared_from_this<User> {
   std::chrono::steady_clock::time_point last_monster_book_request_;
   std::chrono::steady_clock::time_point last_monster_book_mob_info_;
   std::chrono::steady_clock::time_point last_map_transfer_request_;
+  std::chrono::steady_clock::time_point last_give_popularity_;
   game::chat::ChatHelper chat_helper_;
   // CConfig m_option.bGameOpt_Party, reported by CP 324 after SetField
   bool party_invitable_ = false;

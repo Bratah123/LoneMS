@@ -359,7 +359,7 @@ std::optional<Commodity> LoadCommodity(
                  std::format("item {} is not in Item.wz", commodity.item_id));
     return std::nullopt;
   }
-  if (item_template->cash() == 0) {
+  if (item_template->cash() == 0 && !item::IsSlotIncItem(commodity.item_id)) {
     loader.Error(line, "item",
                  std::format("item {} is not a cash item", commodity.item_id));
   }

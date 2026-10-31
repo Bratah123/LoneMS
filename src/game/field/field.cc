@@ -1605,6 +1605,24 @@ size_t Field::DropRewards(const wz::MobTemplate& mob, const int16_t x,
   return dropped;
 }
 
+std::optional<ObjectId> Field::DropFromCharacter(
+    std::optional<item::ItemSlot> item, const int32_t meso,
+    const uint32_t character_id, const int16_t x, const int16_t y,
+    const FieldClock::time_point now) {
+  Drop drop;
+  drop.item = std::move(item);
+  drop.meso = meso;
+  drop.source_id = character_id;
+  const DropPoint end = GetDropEndPoint(*field_template_, x, y, x);
+  drop.x = end.x;
+  drop.y = end.y;
+  drop.start_x = x;
+  drop.start_y = y;
+  drop.created = now;
+  drop.expires = now + constants::kDropExpireTime;
+  return drop_pool_.Spawn(std::move(drop), now, user_pool_);
+}
+
 std::optional<ObjectId> Field::DropReactorItem(
     const int32_t item_id, const int32_t count, const int16_t x,
     const int16_t y, const uint32_t reactor_id, const uint32_t owner_id,
@@ -1676,10 +1694,6 @@ void Field::OnDropPickUp(user::User& user, const DropPickUpRequest& request,
              std::abs(known.x - drop->x) > constants::kDropPickUpRangeX ||
              std::abs(known.y - drop->y) > constants::kDropPickUpRangeY) {
     refusal = "user is not at the drop";
-  } else if (drop->dropper_character_id != 0 &&
-             drop->dropper_character_id != user.character_id()) {
-    refusal = "picking up another character's drop is not built yet";
-    message = DropPickUpMessageType::kUnavailable;
   }
   if (refusal != nullptr) {
     util::LogWarn(

@@ -199,8 +199,8 @@ class Field {
   void OnUserEmotion(const user::User& user, int32_t emotion, int32_t duration,
                      bool by_item_option) const;
   // CP 245: moves the user to the target portal. False when refused
-  [[nodiscard]] bool OnUserPortalTeleport(user::User& user,
-                                          const PortalTeleportRequest& request) const;
+  [[nodiscard]] bool OnUserPortalTeleport(
+      user::User& user, const PortalTeleportRequest& request) const;
   // CP 85 through a portal: where the portal leads, or nullopt when refused
   [[nodiscard]] std::optional<TransferTarget> OnUserTransferFieldRequest(
       const user::User& user, const TransferFieldRequest& request) const;
@@ -284,6 +284,11 @@ class Field {
                      uint32_t source_id, std::span<const uint32_t> killers,
                      std::chrono::milliseconds delay,
                      FieldClock::time_point now);
+  // What a character threw out at (x, y), free for anyone to pick up
+  std::optional<ObjectId> DropFromCharacter(std::optional<item::ItemSlot> item,
+                                            int32_t meso, uint32_t character_id,
+                                            int16_t x, int16_t y,
+                                            FieldClock::time_point now);
   // A reactor's item from (x, y) to the floor, owned by the user who broke it
   std::optional<ObjectId> DropReactorItem(int32_t item_id, int32_t count,
                                           int16_t x, int16_t y,

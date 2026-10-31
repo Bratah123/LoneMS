@@ -113,6 +113,31 @@ inline constexpr std::array<int32_t, 11> kBundleTreatSinglyItems = {
   return item_id / kItemGroupDivisor == 9110;
 }
 
+// is_slot_inc_item 0x547C40, its Special.wz half
+[[nodiscard]] constexpr bool IsSlotIncItem(const int32_t item_id) {
+  return ItemSubType(item_id) == 911;
+}
+
+// is_charslot_inc_cash_item 0x547B80
+[[nodiscard]] constexpr bool IsCharSlotIncCashItem(const int32_t item_id) {
+  return item_id / kItemGroupDivisor == 5430;
+}
+
+// is_equipslot_ext_item 0x547BE0
+[[nodiscard]] constexpr bool IsEquipSlotExtItem(const int32_t item_id) {
+  return item_id / kItemGroupDivisor == 5550;
+}
+
+// is_charslot_inc_item 0x6DA120
+[[nodiscard]] constexpr bool IsCharSlotIncItem(const int32_t item_id) {
+  return item_id == 2350000 || item_id == 2350001 || item_id == 2350003;
+}
+
+// sub_5D5690 0x5D5690: thousands digit 1 to 4 names the inventory tab
+[[nodiscard]] constexpr int32_t SlotIncInventoryType(const int32_t item_id) {
+  return item_id / kItemGroupDivisor % 10;
+}
+
 // is_bag_item 0x559F80
 [[nodiscard]] constexpr bool IsBagItem(const int32_t item_id) {
   return ItemSubType(item_id) == 308 || ItemSubType(item_id) == 433;
