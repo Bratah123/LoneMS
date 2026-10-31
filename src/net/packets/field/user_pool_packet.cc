@@ -350,12 +350,11 @@ OutPacket UserLeaveField(const uint32_t character_id) {
 }
 
 OutPacket UserReceiveHP(const ::lonems::user::User& user) {
-  const game::character::CharacterStat& stat =
-      user.character_data().character_stat();
   OutPacket packet(opcode::Server::kUserReceiveHP);
   packet.Encode4(user.character_id());
-  packet.Encode4(static_cast<uint32_t>(stat.hp));
-  packet.Encode4(static_cast<uint32_t>(stat.max_hp));
+  packet.Encode4(
+      static_cast<uint32_t>(user.character_data().character_stat().hp));
+  packet.Encode4(static_cast<uint32_t>(user.basic_stat().mhp));
   return packet;
 }
 

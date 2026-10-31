@@ -94,12 +94,14 @@ constexpr std::array kQuietClientOpcodes = {
     opcode::Client::kUserMove,         opcode::Client::kMobMove,
     opcode::Client::kNpcMove,          opcode::Client::kFamiliarMove,
     opcode::Client::kUserQuestRequest, opcode::Client::kPassiveskillInfoUpdate,
-    opcode::Client::kMobApplyCtrl,     opcode::Client::kPrivateServerPacket};
+    opcode::Client::kMobApplyCtrl,     opcode::Client::kPrivateServerPacket,
+    opcode::Client::kSummonedMove,     opcode::Client::kMobLiftingEnd};
 
 constexpr std::array kQuietServerOpcodes = {
     opcode::Server::kUserMove,     opcode::Server::kMobMove,
     opcode::Server::kMobCtrlAck,   opcode::Server::kNpcMove,
-    opcode::Server::kFamiliarMove, opcode::Server::kPrivateServerAuth};
+    opcode::Server::kFamiliarMove, opcode::Server::kPrivateServerAuth,
+    opcode::Server::kSummonedMove};
 
 bool IsKeepAliveOpcode(const SocketProtocol protocol,
                        const PacketDirection direction, const uint16_t value) {

@@ -17,6 +17,7 @@
 #include "game/inventory/inventory.h"
 #include "game/item/item_slot.h"
 #include "util/ascii.h"
+#include "wz/field_info.h"
 #include "wz/quest_info.h"
 #include "wz/wz_package.h"
 
@@ -54,7 +55,7 @@ constexpr auto kStartDemandKeys = std::to_array<std::string_view>({
     "end_t",         "startscript",
     "subJobFlags",   "infoex",
     "QuestOrOption", "QuestRecordAndOption",
-    "ItemOrOption",
+    "ItemOrOption",  "notInTeleportItemLimitedField",
 });
 
 constexpr auto kCompleteDemandKeys = std::to_array<std::string_view>({
@@ -76,6 +77,8 @@ constexpr auto kCompleteDemandKeys = std::to_array<std::string_view>({
     "ItemOrOption",
 });
 
+// FIELDOPT_TELEPORTITEMLIMIT, the CField+860 bit the key names
+constexpr int32_t kFieldOptTeleportItemLimit = 0x40;
 // get_job_category: job % 1000 / 100 is 9 for the GM jobs
 constexpr int32_t kGmJobCategory = 9;
 constexpr int32_t kJobRaceDivisor = 1000;
@@ -271,6 +274,14 @@ bool CheckCommonDemand(const wz::QuestDemand& demand,
       std::ranges::find(demand.field_enter, context.field_id) ==
           demand.field_enter.end()) {
     return false;
+  }
+  if (demand.property["notInTeleportItemLimitedField"].GetInt() != 0) {
+    const wz::FieldTemplate* field =
+        wz::FieldInfo::Get().GetField(context.field_id);
+    if (field == nullptr ||
+        (field->field_limit() & kFieldOptTeleportItemLimit) != 0) {
+      return false;
+    }
   }
   if (!InDateWindow(demand, context.now)) {
     return false;
