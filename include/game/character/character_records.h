@@ -265,8 +265,11 @@ struct MonsterBookSetActivation {
   void Decode(net::InPacket& packet);
 };
 
+// dword_1ADCFBC: record +44 of a familiar that never expires, in 2079
+inline constexpr int64_t kFamiliarNoExpire = 150842304000000000;
+
 // CharacterData +3031 (GMS only): 54-byte familiars (0x6B9590), by familiar id
-struct Familiar {
+struct FamiliarRecord {
   uint32_t unknown_value0 = 0;
   uint32_t familiar_id = 0;
   RecordName name;

@@ -147,6 +147,7 @@ declare class User
     function disbandGuild(self): boolean
     function exchange(self, items: { [number]: number }, meso: number?): boolean
     function expToLevel(self, level: number): number
+    function familiarCount(self): number
     function forceFlip(self, facing: string): boolean
     function freeSlots(self, inventoryType: number): number
     function gainAp(self, amount: number): boolean
@@ -163,6 +164,7 @@ declare class User
     function gainMp(self, amount: number): ()
     function gainSp(self, amount: number, showMessage: boolean?): boolean
     function gainStr(self, amount: number): boolean
+    function hasFamiliar(self, familiarId: number): boolean
     function hasItem(self, itemId: number, count: number?): boolean
     function increaseAllianceCapacity(self): string
     function increaseGuildCapacity(self): string

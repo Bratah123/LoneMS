@@ -10,7 +10,7 @@
 
 namespace lonems::db {
 
-inline constexpr uint32_t kSchemaVersion = 24;
+inline constexpr uint32_t kSchemaVersion = 25;
 
 enum class StatementId : uint16_t {
   kSelectSchemaVersion,
@@ -125,6 +125,33 @@ enum class StatementId : uint16_t {
   kSelectCharacterCardCandidates,
   kDeleteCharacterCardDeck,
   kInsertCharacterCardSlot,
+  kSelectFriends,
+  kSelectAccountFriends,
+  kSelectMessengerMode,
+  kUpsertMessengerMode,
+  kSelectFriendTarget,
+  kSelectFriendRow,
+  kSelectAccountFriendRow,
+  kCountFriendsBetweenAccounts,
+  kSelectFriendCapacities,
+  kCountAccountFriendEntries,
+  kUpsertFriend,
+  kUpdateFriendFlag,
+  kDeleteFriendPair,
+  kUpdateFriendGroup,
+  kUpdateFriendMemo,
+  kUpsertAccountFriend,
+  kUpdateAccountFriendFlag,
+  kDeleteAccountFriendPair,
+  kUpdateAccountFriendGroup,
+  kUpdateAccountFriendNickMemo,
+  kUpdateAccountFriendMemo,
+  kUpdateAccountFriendShown,
+  kSelectExpiredFriends,
+  kSelectExpiredAccountFriends,
+  kSelectAccountFriendsShowing,
+  kSelectFirstCharacterOfAccount,
+  kRepointAccountFriend,
 #define LONEMS_RECORD_STATEMENT_IDS(Type, ...) \
   kSelect##Type##Records, kDelete##Type##Records, kInsert##Type##Records,
   LONEMS_CHARACTER_RECORD_TABLES(LONEMS_RECORD_STATEMENT_IDS)

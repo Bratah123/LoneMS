@@ -51,6 +51,8 @@
 #include "util/log.h"
 #include "util/time.h"
 #include "world/channel.h"
+#include "world/friends/friend.h"
+#include "world/friends/friend_service.h"
 #include "world/guild/guild.h"
 #include "world/guild/guild_service.h"
 #include "world/party/party.h"
@@ -209,6 +211,7 @@ void ChannelServer::EnterGame(const std::shared_ptr<net::ClientSocket>& socket,
       socket, ticket.session, std::move(load->account),
       std::move(load->character), load->key_mapped,
       std::move(load->temporary_stats));
+  user->set_carried_familiar_id(load->summoned_familiar_id);
   user->set_client_identity(ticket.identity);
   user->set_item_sn_allocator(item_sn_allocator_.get());
   user->set_reward_box_giver(&reward_box_giver_);
@@ -251,6 +254,9 @@ void ChannelServer::EnterGame(const std::shared_ptr<net::ClientSocket>& socket,
     socket->SendPacket(
         net::packets::field::ChatLetClientConnect(entered.character_id()));
   }
+  if (friend_service_ != nullptr) {
+    friend_service_->OnUserEnter(MakeFriendCharacter(entered));
+  }
   socket->SendPacket(net::packets::wvs_context::EventNameTag(
       entered.character_data().records()));
   LoadRewardBox(*this, entered);
@@ -263,6 +269,7 @@ bool ChannelServer::MigrateUser(user::User& user, MigrationTicket ticket) {
   if (stopped_ || user.state() != user::UserState::kInField) {
     return false;
   }
+  const uint32_t familiar_id = user.TakeFamiliarForMigration();
   if (game::field::Field* field = user.field(); field != nullptr) {
     field->RemoveUser(user, game::field::FieldClock::now());
   }
@@ -282,7 +289,8 @@ bool ChannelServer::MigrateUser(user::User& user, MigrationTicket ticket) {
   ticket.load = CharacterLoad{.character = user.ReleaseCharacterData(),
                               .key_mapped = user.key_mapped(),
                               .account = user.account(),
-                              .temporary_stats = user.TakeTemporaryStats()};
+                              .temporary_stats = user.TakeTemporaryStats(),
+                              .summoned_familiar_id = familiar_id};
   user.set_state(user::UserState::kMigrated);
   if (!migrations_.Issue(ticket)) {
     util::LogError("[{}] No migration ticket left for character {}.", name(),
@@ -303,6 +311,9 @@ bool ChannelServer::MigrateUser(user::User& user, MigrationTicket ticket) {
                                      : world::party::PartyMigration::kChannel);
   if (guild_service_ != nullptr) {
     guild_service_->OnUserMigrate(user.character_id(), cash_shop);
+  }
+  if (friend_service_ != nullptr) {
+    friend_service_->OnUserMigrate(user.character_id(), cash_shop);
   }
   return true;
 }
@@ -414,6 +425,9 @@ void ChannelServer::LeaveGame(user::User& user) {
   if (guild_service_ != nullptr) {
     guild_service_->OnUserLeave(user.character_id());
   }
+  if (friend_service_ != nullptr) {
+    friend_service_->OnUserLeave(user.character_id());
+  }
   if (chat_server_ != nullptr) {
     chat_server_->OnUserLeave(user.character_id(), user.session());
   }
@@ -523,6 +537,51 @@ void ChannelServer::Deliver(const world::party::PartyDelivery& delivery) const {
 void ChannelServer::set_guild_service(world::guild::GuildService& service) {
   guild_service_ = &service;
   service.RegisterChannel(channel_.channel_id(), *this);
+}
+
+void ChannelServer::set_friend_service(world::friends::FriendService& service) {
+  friend_service_ = &service;
+  service.RegisterChannel(channel_.channel_id(), *this);
+}
+
+world::friends::FriendCharacter ChannelServer::MakeFriendCharacter(
+    const user::User& user) const {
+  return world::friends::FriendCharacter{
+      .character_id = user.character_id(),
+      .account_id = user.account_id(),
+      .name = user.character_data().character_stat().character_name,
+      .channel_id = channel_.channel_id(),
+      .friend_max = user.character_data().ex().friend_max};
+}
+
+void ChannelServer::Post(world::friends::FriendFind find) {
+  asio::post(game_context_, [this, find = std::move(find)] {
+    const user::User* requester = FindUser(find.requester_id);
+    if (requester == nullptr ||
+        requester->state() != user::UserState::kInField) {
+      return;
+    }
+    const user::User* target = FindUser(find.target_id);
+    if (target == nullptr || target->state() != user::UserState::kInField ||
+        target->field() == nullptr) {
+      requester->socket().SendPacket(net::packets::field::WhisperFound(
+          find.reply, find.target_name,
+          net::packets::field::WhisperFindResult::kNotFound));
+      return;
+    }
+    requester->socket().SendPacket(net::packets::field::WhisperFindInField(
+        find.reply, find.target_name, target->field()->field_id(),
+        target->position().x, target->position().y));
+  });
+}
+
+void ChannelServer::Post(world::friends::FriendDelivery delivery) {
+  asio::post(game_context_, [this, delivery = std::move(delivery)] {
+    const user::User* user = FindUser(delivery.character_id);
+    if (user != nullptr && user->state() == user::UserState::kInField) {
+      user->socket().SendPacket(*delivery.packet);
+    }
+  });
 }
 
 ChatCharacter ChannelServer::MakeChatCharacter(const user::User& user) {

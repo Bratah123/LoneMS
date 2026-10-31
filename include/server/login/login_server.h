@@ -15,6 +15,7 @@
 #include "server/migration/account_sessions.h"
 #include "server/migration/migration.h"
 #include "server/password_hasher.h"
+#include "world/friends/friend_service.h"
 #include "world/guild/guild_service.h"
 #include "world/party/party_service.h"
 #include "world/world.h"
@@ -50,6 +51,14 @@ class LoginServer : public net::PacketHandler {
       uint8_t world_id) const {
     return guilds_ == nullptr ? nullptr : guilds_->Find(world_id);
   }
+  // Before Start. Without it a deleted character stays in online friend lists
+  void set_friend_services(world::friends::FriendServices& friends) {
+    friends_ = &friends;
+  }
+  [[nodiscard]] world::friends::FriendService* FindFriendService(
+      uint8_t world_id) const {
+    return friends_ == nullptr ? nullptr : friends_->Find(world_id);
+  }
 
   [[nodiscard]] bool TryClaimAccount(LoginClient& client, uint32_t account_id);
   void ReleaseAccount(LoginClient& client);
@@ -67,6 +76,7 @@ class LoginServer : public net::PacketHandler {
   MigrationRegistry& migrations_;
   world::party::PartyServices& parties_;
   world::guild::GuildServices* guilds_ = nullptr;
+  world::friends::FriendServices* friends_ = nullptr;
   ClientTable<LoginClient> clients_;
   asio::steady_timer sweep_timer_;
   net::TcpServer tcp_server_;

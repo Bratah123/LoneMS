@@ -173,6 +173,18 @@ class Field {
 
   void OnUserMove(user::User& user, std::span<const uint8_t> raw_path,
                   const MovePath& path) const;
+  // CP 524: stores the position and relays LP 514. Refused with no reply
+  void OnFamiliarMove(user::User& user, uint8_t slot, uint32_t familiar_id,
+                      std::span<const uint8_t> raw_path,
+                      const MovePath& path) const;
+  // CP 525 / 526: clamps to the exact bound, relays, deals, adds fatigue
+  void OnFamiliarSingleTargetAttack(
+      user::User& user,
+      const familiar::FamiliarSingleTargetAttackRequest& request,
+      FieldClock::time_point now);
+  void OnFamiliarAttack(user::User& user,
+                        const familiar::FamiliarAttackRequest& request,
+                        FieldClock::time_point now);
   // Accepts a commanded cast, picks the next command and answers LP 766
   void OnMobMove(const user::User& controller, const MobMoveRequest& request,
                  bool next_attack_possible, FieldClock::time_point now);

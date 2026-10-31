@@ -19,6 +19,8 @@
 #include "net/packet.h"
 #include "server/client_table.h"
 #include "server/migration/account_sessions.h"
+#include "world/friends/friend.h"
+#include "world/friends/friend_service.h"
 #include "world/guild/guild_service.h"
 
 namespace lonems::server {
@@ -129,6 +131,10 @@ class ChatServer : public net::PacketHandler {
   void set_guild_services(world::guild::GuildServices& guilds) {
     guilds_ = &guilds;
   }
+  // Before Start. Without it friend chat is dropped
+  void set_friend_services(world::friends::FriendServices& friends) {
+    friends_ = &friends;
+  }
   void Start();
   void StopNetwork();
   // Closes every chat session and refuses new logins, returns the count
@@ -164,10 +170,15 @@ class ChatServer : public net::PacketHandler {
   void DeliverGuildChat(uint32_t speaker_id, uint32_t speaker_account_id,
                         uint8_t world_id, const std::string& text,
                         const std::vector<uint32_t>& member_ids);
+  void DeliverFriendChat(
+      uint32_t speaker_id, uint32_t speaker_account_id, uint8_t world_id,
+      const std::string& text,
+      const world::friends::FriendChatRecipients& recipients);
   void CloseSession(uint32_t character_id);
 
   asio::io_context& game_context_;
   world::guild::GuildServices* guilds_ = nullptr;
+  world::friends::FriendServices* friends_ = nullptr;
   ClientTable<ChatSession> sessions_;
   std::unordered_map<uint32_t, ChatCharacter> characters_;
   std::unordered_map<uint32_t, ChatSession*> sessions_by_character_;

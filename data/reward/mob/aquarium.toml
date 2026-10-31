@@ -23,6 +23,7 @@ entries = [
   { item = 2040620, min = 1, max = 1, prob = 3000 },  # Scroll for Bottomwear for HP 100%
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 2070001, min = 1, max = 1, prob = 10000 },  # Wolbi Throwing-Stars, dump
+  { item = 2870048, min = 1, max = 1, prob = 1000 },  # Seacle Familiar
 ]
 
 [[mob]]
@@ -41,6 +42,7 @@ entries = [
   { item = 2040514, min = 1, max = 1, prob = 3000 },  # Scroll for Overall Armor for INT 10%
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 1482008, min = 1, max = 1, prob = 4000 },  # Seraphims
+  { item = 2870049, min = 1, max = 1, prob = 1000 },  # Cico Familiar
 ]
 
 [[mob]]
@@ -60,6 +62,7 @@ entries = [
   { item = 2040326, min = 1, max = 1, prob = 3000 },  # Scroll for Earring for HP 60%
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 2070008, min = 1, max = 1, prob = 10000 },  # Snowball, dump
+  { item = 2870050, min = 1, max = 1, prob = 1000 },  # Krappy Familiar
 ]
 
 [[mob]]
@@ -80,6 +83,7 @@ entries = [
   { item = 2043017, min = 1, max = 1, prob = 3000 },  # Scroll for One-Handed Sword for Accuracy 60%
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 1322018, min = 1, max = 1, prob = 4000 },  # Tamus
+  { item = 2870051, min = 1, max = 1, prob = 1000 },  # Pinboom Familiar
 ]
 
 [[mob]]
@@ -101,6 +105,7 @@ entries = [
   { item = 2040902, min = 1, max = 1, prob = 3000 },  # Scroll for Shield for DEF 10%
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 1332016, min = 1, max = 1, prob = 4000 },  # Sai
+  { item = 2870052, min = 1, max = 1, prob = 1000 },  # Bubble Fish Familiar
 ]
 
 [[mob]]
@@ -121,6 +126,7 @@ entries = [
   { item = 2043212, min = 1, max = 1, prob = 3000 },  # Scroll for One-Handed BW for Accuracy 60%
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 2070002, min = 1, max = 1, prob = 10000 },  # Mokbi Throwing-Stars, dump
+  { item = 2870059, min = 1, max = 1, prob = 1000 },  # Flower Fish Familiar
 ]
 
 [[mob]]
@@ -142,6 +148,7 @@ entries = [
   { item = 2040901, min = 1, max = 1, prob = 3000 },  # Scroll for Shield for DEF 60%
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 2070009, min = 1, max = 1, prob = 10000 },  # Wooden Top
+  { item = 2870064, min = 1, max = 1, prob = 1000 },  # Krip Familiar
 ]
 
 [[mob]]
@@ -162,6 +169,7 @@ entries = [
   { item = 2040801, min = 1, max = 1, prob = 3000 },  # Scroll for Gloves for DEX 60%
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 1412007, min = 1, max = 1, prob = 4000 },  # The Shining
+  { item = 2870096, min = 1, max = 1, prob = 1000 },  # Mask Fish Familiar
 ]
 
 [[mob]]
@@ -185,6 +193,7 @@ entries = [
   { item = 2040421, min = 1, max = 1, prob = 3000 },  # Scroll for Topwear for HP 60%
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 1472029, min = 1, max = 1, prob = 4000 },  # Black Scarab
+  { item = 2870107, min = 1, max = 1, prob = 1000 },  # Jr. Seal Familiar
 ]
 
 [[mob]]
@@ -231,6 +240,7 @@ entries = [
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2870130, min = 1, max = 1, prob = 5000 },  # Seruf Familiar
 ]
 
 [[mob]]
@@ -253,6 +263,7 @@ entries = [
   { item = 2044201, min = 1, max = 1, prob = 3000 },  # Scroll for Two-handed BW for ATT 60%
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 1422010, min = 1, max = 1, prob = 4000 },  # Gigantic Sledge
+  { item = 2870152, min = 1, max = 1, prob = 1000 },  # Sparker Familiar
 ]
 
 [[mob]]
@@ -274,6 +285,7 @@ entries = [
   { item = 2043101, min = 1, max = 1, prob = 3000 },  # Scroll for One-Handed Axe for ATT 60%
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 2330002, min = 1, max = 1, prob = 10000 },  # Mighty Bullet
+  { item = 2870153, min = 1, max = 1, prob = 1000 },  # Freezer Familiar
 ]
 
 [[mob]]
@@ -296,6 +308,7 @@ entries = [
   { item = 2040401, min = 1, max = 1, prob = 3000 },  # Scroll for Topwear for DEF 60%
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 1312009, min = 1, max = 1, prob = 4000 },  # Hawkhead
+  { item = 2870156, min = 1, max = 1, prob = 1000 },  # Poopa Familiar
 ]
 
 [[mob]]
@@ -320,6 +333,7 @@ entries = [
   { item = 2044212, min = 1, max = 1, prob = 3000 },  # Scroll for Two-Handed BW for Accuracy 60%
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 1472023, min = 1, max = 1, prob = 4000 },  # Blood Gigantic
+  { item = 2870157, min = 1, max = 1, prob = 1000 },  # Poison Poopa Familiar
 ]
 
 [[mob]]
@@ -375,6 +389,7 @@ entries = [
   { item = 2290014, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Guardian
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 1452021, min = 1, max = 1, prob = 4000 },  # Dark Nisrock
+  { item = 2870278, min = 1, max = 1, prob = 1000 },  # Goby Familiar
 ]
 
 [[mob]]
@@ -399,6 +414,7 @@ entries = [
   { item = 2290135, min = 1, max = 1, prob = 10000 },  # [Mastery Book] High Defense 30
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 1372009, min = 1, max = 1, prob = 4000 },  # Magicodar
+  { item = 2870324, min = 1, max = 1, prob = 1000 },  # Bone Fish Familiar
 ]
 
 [[mob]]
@@ -422,6 +438,7 @@ entries = [
   { item = 2290007, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Power Stance
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 1462016, min = 1, max = 1, prob = 4000 },  # Golden Neschere
+  { item = 2870331, min = 1, max = 1, prob = 1000 },  # Squid Familiar
 ]
 
 [[mob]]
@@ -449,6 +466,7 @@ entries = [
   { item = 2290023, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Berserk
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 2070010, min = 1, max = 1, prob = 10000 },  # Icicle
+  { item = 2870333, min = 1, max = 1, prob = 1000 },  # Risell Squid Familiar
 ]
 
 [[mob]]
@@ -476,6 +494,7 @@ entries = [
   { item = 2290006, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Power Stance
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 2330004, min = 1, max = 1, prob = 10000 },  # Shiny Bullet
+  { item = 2870336, min = 1, max = 1, prob = 1000 },  # Shark Familiar
 ]
 
 [[mob]]
@@ -504,6 +523,7 @@ entries = [
   { item = 2290135, min = 1, max = 1, prob = 10000 },  # [Mastery Book] High Defense 30
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 1472033, min = 1, max = 1, prob = 4000 },  # Casters
+  { item = 2870337, min = 1, max = 1, prob = 1000 },  # Cold Shark Familiar
 ]
 
 [[mob]]

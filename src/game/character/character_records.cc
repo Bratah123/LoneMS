@@ -352,7 +352,7 @@ void MonsterBookSetActivation::Decode(net::InPacket& packet) {
   set_id = packet.Decode2();
 }
 
-void Familiar::Encode(net::OutPacket& packet) const {
+void FamiliarRecord::Encode(net::OutPacket& packet) const {
   packet.Encode4(unknown_value0);
   packet.Encode4(familiar_id);
   EncodeName(packet, name);
@@ -361,11 +361,12 @@ void Familiar::Encode(net::OutPacket& packet) const {
   packet.Encode4(fatigue);
   EncodeTime(packet, last_inc_date);
   EncodeTime(packet, unknown_date_36);
-  EncodeTime(packet, date_expire);
+  packet.Encode8(
+      static_cast<uint64_t>(util::ToFileTime(date_expire, kFamiliarNoExpire)));
   packet.Encode2(vitality);
 }
 
-void Familiar::Decode(net::InPacket& packet) {
+void FamiliarRecord::Decode(net::InPacket& packet) {
   unknown_value0 = packet.Decode4();
   familiar_id = packet.Decode4();
   DecodeName(packet, name);
@@ -374,7 +375,8 @@ void Familiar::Decode(net::InPacket& packet) {
   fatigue = packet.Decode4();
   last_inc_date = DecodeTime(packet);
   unknown_date_36 = DecodeTime(packet);
-  date_expire = DecodeTime(packet);
+  date_expire = util::FromFileTime(static_cast<int64_t>(packet.Decode8()),
+                                   kFamiliarNoExpire);
   vitality = packet.Decode2();
 }
 

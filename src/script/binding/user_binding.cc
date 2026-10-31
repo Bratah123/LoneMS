@@ -401,6 +401,20 @@ LONEMS_SCRIPT_METHOD(User, hasItem,
                                args.CheckInt(1)) >= count);
 }
 
+LONEMS_SCRIPT_METHOD(User, hasFamiliar,
+                     "(self, familiarId: number) -> boolean") {
+  return args.Return(ResolveUser(self, args.state())
+                         .FindFamiliarRecord(static_cast<uint32_t>(
+                             args.CheckInt(1))) != nullptr);
+}
+
+LONEMS_SCRIPT_METHOD(User, familiarCount, "(self) -> number") {
+  return args.Return(static_cast<int32_t>(ResolveUser(self, args.state())
+                                              .character_data()
+                                              .records()
+                                              .familiars.size()));
+}
+
 LONEMS_SCRIPT_METHOD(User, freeSlots,
                      "(self, inventoryType: number) -> number") {
   const Inventory& inventory = ResolveUser(self, args.state())

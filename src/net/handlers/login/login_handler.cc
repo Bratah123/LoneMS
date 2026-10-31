@@ -38,6 +38,7 @@
 #include "util/log.h"
 #include "util/password_hash.h"
 #include "util/time.h"
+#include "world/friends/friend_service.h"
 #include "world/guild/guild_service.h"
 #include "world/world.h"
 
@@ -1299,6 +1300,8 @@ LONEMS_PACKET_HANDLER(LoginServer, opcode::Client::kDeleteCharacter) {
       [parties = server.parties().Find(
            static_cast<uint8_t>(selection->world.world_id)),
        guilds = server.FindGuildService(
+           static_cast<uint8_t>(selection->world.world_id)),
+       friends = server.FindFriendService(
            static_cast<uint8_t>(selection->world.world_id))](
           uint32_t id, const db::Result<DeleteOutcome>& outcome) {
         const login::DeleteCharacterResultCode code =
@@ -1310,6 +1313,9 @@ LONEMS_PACKET_HANDLER(LoginServer, opcode::Client::kDeleteCharacter) {
           }
           if (guilds != nullptr) {
             guilds->OnCharacterDeleted(id);
+          }
+          if (friends != nullptr) {
+            friends->OnCharacterDeleted(id);
           }
         }
         return login::DeleteCharacterResult(id, code);
@@ -1336,6 +1342,8 @@ LONEMS_PACKET_HANDLER(LoginServer,
       [parties = server.parties().Find(
            static_cast<uint8_t>(selection->world.world_id)),
        guilds = server.FindGuildService(
+           static_cast<uint8_t>(selection->world.world_id)),
+       friends = server.FindFriendService(
            static_cast<uint8_t>(selection->world.world_id))](
           uint32_t id, const db::Result<DeleteOutcome>& outcome) {
         const login::DeleteCharacterResultCode code =
@@ -1347,6 +1355,9 @@ LONEMS_PACKET_HANDLER(LoginServer,
           }
           if (guilds != nullptr) {
             guilds->OnCharacterDeleted(id);
+          }
+          if (friends != nullptr) {
+            friends->OnCharacterDeleted(id);
           }
         }
         return login::DeleteCharacterResult(id, code);

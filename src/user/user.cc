@@ -32,12 +32,15 @@
 #include "game/combat/calc_damage_summon.h"
 #include "game/combat/combat.h"
 #include "game/constants/combat_constants.h"
+#include "game/constants/familiar_constants.h"
+#include "game/constants/friend_constants.h"
 #include "game/constants/guild_constants.h"
 #include "game/constants/level_constants.h"
 #include "game/constants/skill_constants.h"
 #include "game/constants/summoned_constants.h"
 #include "game/field/field.h"
 #include "game/field/field_config.h"
+#include "game/field/field_data.h"
 #include "game/field/pool/summoned_pool.h"
 #include "game/inventory/inventory.h"
 #include "game/inventory/inventory_change.h"
@@ -60,6 +63,7 @@
 #include "game/summoned/summoned.h"
 #include "game/summoned/summoned_handler.h"
 #include "net/client_socket.h"
+#include "net/packets/familiar/familiar_packet.h"
 #include "net/packets/field/user_pool_packet.h"
 #include "net/packets/shop_dlg/shop_dlg_packet.h"
 #include "net/packets/user/quest_packet.h"
@@ -67,6 +71,7 @@
 #include "net/packets/user/user_packet.h"
 #include "net/packets/user/user_remote_packet.h"
 #include "net/packets/wvs_context/buy_limit_packet.h"
+#include "net/packets/wvs_context/friend_packet.h"
 #include "net/packets/wvs_context/guild_packet.h"
 #include "net/packets/wvs_context/inventory_packet.h"
 #include "net/packets/wvs_context/message_packet.h"
@@ -80,6 +85,8 @@
 #include "util/log.h"
 #include "util/numeric.h"
 #include "util/time.h"
+#include "world/friends/friend.h"
+#include "wz/familiar_info.h"
 #include "wz/field_info.h"
 #include "wz/game_data.h"
 #include "wz/item_info.h"
@@ -987,11 +994,15 @@ void User::OnAbilityMassUpRequest(
     }
     spent += amount;
     if (std::popcount(flag) != 1 || (flag & kAbilityUpFlags) == 0 ||
-        amount <= 0 || spent > stat.ap ||
+        amount < 0 || spent > stat.ap ||
         ((flag & (cs::kMhp | cs::kMmp)) != 0 &&
          !game::character::CanIncMhpOrMmp(stat.job, stat.level))) {
       valid = false;
       break;
+    }
+    // sub_D21CF0 zeroes every pair, then gives all the AP to the last one
+    if (amount == 0) {
+      continue;
     }
     if (int16_t* value = BasicStat(next, flag); value != nullptr) {
       const int32_t raised = *value + amount;
@@ -1426,6 +1437,17 @@ std::optional<game::field::TransferTarget> User::OnSkillUseRequest(
       game::skill::IsPartyStatChangeSkill(request.skill_id) &&
       !game::skill::IsPartyReviveSkill(request.skill_id)) {
     ApplyPartySkill(*skill, level, *request.affected_member_bits);
+  }
+  // A summon, a transfer and a repeat show through their own packets
+  if (field_ != nullptr && !summon_skill && !transfer && !repeat_cast &&
+      game::combat::GetSkillEffectLayout(request.skill_id) ==
+          game::combat::SkillEffectLayout::kSkillUse &&
+      TakeRemoteRelay(now, false)) {
+    field_->user_pool().Broadcast(
+        net::packets::user::UserEffectRemoteSkillUse(
+            character_id_, request.skill_id,
+            character_data_->character_stat().level, level, {}),
+        this);
   }
   return transfer;
 }
@@ -2343,6 +2365,47 @@ bool User::TryEmotionChange(const std::chrono::steady_clock::time_point now) {
   return true;
 }
 
+bool User::TryFriendRequest(const std::chrono::steady_clock::time_point now) {
+  constexpr auto kRefill =
+      std::chrono::duration_cast<std::chrono::steady_clock::duration>(
+          std::chrono::seconds(1)) /
+      game::constants::kFriendRequestRefillPerSecond;
+  if (now > friend_request_refilled_) {
+    const int64_t refills = (now - friend_request_refilled_) / kRefill;
+    if (refills > 0) {
+      friend_request_budget_ =
+          std::min(game::constants::kFriendRequestBurst,
+                   friend_request_budget_ +
+                       std::min(refills, game::constants::kFriendRequestBurst));
+      friend_request_refilled_ += refills * kRefill;
+    }
+  }
+  if (friend_request_budget_ <= 0) {
+    return false;
+  }
+  --friend_request_budget_;
+  return true;
+}
+
+bool User::IncFriendMax() {
+  game::character::CharacterDataEx& ex = character_data_->mutable_ex();
+  const int32_t raised =
+      int32_t{ex.friend_max} + game::constants::kFriendMaxIncrease;
+  if (raised > game::constants::kFriendMaxLimit ||
+      character_data_->character_stat().money <
+          game::constants::kFriendMaxIncreaseCost ||
+      !IncMoney(-int64_t{game::constants::kFriendMaxIncreaseCost}, false)) {
+    socket_->SendPacket(net::packets::wvs_context::FriendResultUnknown(
+        world::friends::FriendResult::kIncMaxCountUnknown));
+    return false;
+  }
+  ex.friend_max = static_cast<uint8_t>(raised);
+  MarkDirty();
+  socket_->SendPacket(
+      net::packets::wvs_context::IncMaxCountDone(ex.friend_max));
+  return true;
+}
+
 namespace {
 
 // SendSitOnPortableChairRequest 0x16A51D1 refuses a chair in field type 61
@@ -2968,7 +3031,9 @@ void User::ApplyItemBuff(const game::item::ItemBuffEffect& effect,
         .value = buff.value,
         .reason = -item_id,
         .duration_ms = effect.duration_ms,
-        .expire = now + std::chrono::milliseconds(effect.duration_ms),
+        .expire = effect.duration_ms > 0
+                      ? now + std::chrono::milliseconds(effect.duration_ms)
+                      : game::stat::TemporaryStatClock::time_point::max(),
         .start = now,
         .extra = game::stat::GetResetTemporaryStatExtra(buff.stat)};
   }
@@ -4133,6 +4198,482 @@ static_assert(game::constants::kRemoteRelayBurst +
 constexpr int64_t kRelayCost = 1000;
 
 }  // namespace
+
+const game::character::FamiliarRecord* User::FindFamiliarRecord(
+    const uint32_t familiar_id) const {
+  const std::vector<game::character::FamiliarRecord>& records =
+      character_data_->records().familiars;
+  const auto found = std::ranges::find(
+      records, familiar_id, &game::character::FamiliarRecord::familiar_id);
+  return found != records.end() ? &*found : nullptr;
+}
+
+game::familiar::Familiar* User::FindActiveFamiliar(const uint8_t slot,
+                                                   const uint32_t familiar_id,
+                                                   const uint8_t field_key) {
+  if (!familiar_ || slot != game::familiar::kFamiliarSlot ||
+      familiar_->familiar_id != familiar_id || field_key != field_key_ ||
+      dead()) {
+    return nullptr;
+  }
+  const game::character::FamiliarRecord* record =
+      FindFamiliarRecord(familiar_id);
+  return record != nullptr &&
+                 record->fatigue <
+                     game::familiar::GetFamiliarTotalVitality(*record)
+             ? &*familiar_
+             : nullptr;
+}
+
+namespace {
+
+game::familiar::Familiar MakeFamiliar(
+    const uint32_t familiar_id, const FieldPosition& position,
+    const std::chrono::steady_clock::time_point now) {
+  game::familiar::Familiar familiar;
+  familiar.familiar_id = familiar_id;
+  familiar.x = position.x;
+  familiar.y = position.y;
+  familiar.move_action = position.move_action;
+  familiar.foothold = position.foothold;
+  const wz::FamiliarInfo& familiars = wz::FamiliarInfo::Get();
+  const wz::FamiliarTemplate* familiar_template =
+      familiars.GetFamiliar(static_cast<int32_t>(familiar_id));
+  const wz::FamiliarPassive* passive =
+      familiar_template != nullptr
+          ? familiars.GetPassive(familiar_template->passive_item_id)
+          : nullptr;
+  familiar.next_passive_at =
+      now +
+      std::chrono::milliseconds(passive != nullptr ? passive->start_time : 0) -
+      game::constants::kFamiliarPassiveSlack;
+  return familiar;
+}
+
+int32_t SummonedPassiveItem(const game::familiar::Familiar& familiar) {
+  const wz::FamiliarTemplate* familiar_template =
+      wz::FamiliarInfo::Get().GetFamiliar(
+          static_cast<int32_t>(familiar.familiar_id));
+  return familiar_template != nullptr ? familiar_template->passive_item_id : 0;
+}
+
+}  // namespace
+
+void User::OnFamiliarRegisterRequest(
+    const int16_t position, const int32_t item_id,
+    const std::chrono::steady_clock::time_point now) {
+  const auto refuse = [&](const std::string_view why) {
+    util::LogDebug("[Familiar] {} CP 239 card {} at {} refused: {}",
+                   character_id_, item_id, position, why);
+    ApplyInventoryChange({}, true);
+  };
+  if (now - last_familiar_register_ <
+      game::familiar::kFamiliarRegisterInterval) {
+    refuse("too fast");
+    return;
+  }
+  last_familiar_register_ = now;
+  const wz::FamiliarInfo& familiars = wz::FamiliarInfo::Get();
+  const wz::FamiliarTemplate* familiar_template =
+      familiars.GetFamiliarByCard(item_id);
+  if (familiar_template == nullptr) {
+    refuse("no familiar for the card");
+    return;
+  }
+  const auto familiar_id =
+      static_cast<uint32_t>(familiar_template->familiar_id);
+  const int64_t now_millis = util::NowUnixMillis();
+  std::vector<game::character::FamiliarRecord>& records =
+      character_data_->mutable_records().familiars;
+  const auto found = std::ranges::find(
+      records, familiar_id, &game::character::FamiliarRecord::familiar_id);
+  const bool known = found != records.end();
+  const bool expired =
+      known && game::familiar::IsFamiliarExpired(*found, now_millis);
+  if (known && !expired &&
+      found->vitality >= game::familiar::kMaxFamiliarVitality) {
+    refuse("every vitality orb is filled");
+    return;
+  }
+  if (!known && records.size() >= familiars.familiars().size()) {
+    refuse("the list is full");
+    return;
+  }
+  const auto change = game::inventory::PlanUse(
+      *character_data_, InventoryType::kConsume, position, item_id,
+      game::familiar::kFamiliarCardCount, now_millis);
+  if (!change) {
+    refuse("no such card at the position");
+    return;
+  }
+  ApplyInventoryChange(*change, true);
+  game::character::FamiliarRecord* record = known ? &*found : nullptr;
+  if (record == nullptr) {
+    record = &records.emplace_back();
+  }
+  if (!known || expired) {
+    game::familiar::ResetFamiliarRecord(*record, familiar_id, now_millis);
+  } else {
+    static_cast<void>(game::familiar::HealFamiliarFatigue(*record, now_millis));
+    ++record->vitality;
+    ++record->max_vitality;
+  }
+  MarkDirty();
+  socket_->SendPacket(
+      net::packets::familiar::FamiliarRegisterResult(*record, false));
+}
+
+void User::OnFamiliarSummonRequest(
+    const game::familiar::FamiliarSummonRequest& request,
+    const std::chrono::steady_clock::time_point now) {
+  if (field_ == nullptr) {
+    return;
+  }
+  if (request.mode != game::familiar::kFamiliarSummonMode) {
+    if (familiar_ && familiar_->familiar_id == request.familiar_id) {
+      DismissFamiliar(false);
+    }
+    return;
+  }
+  const auto refuse = [&](const std::string_view why) {
+    util::LogDebug("[Familiar] {} summon of {} refused: {}", character_id_,
+                   request.familiar_id, why);
+  };
+  if (now - last_familiar_summon_ < game::familiar::kFamiliarSummonInterval) {
+    refuse("too fast");
+    return;
+  }
+  if (dead()) {
+    refuse("dead");
+    return;
+  }
+  const wz::FamiliarInfo& familiars = wz::FamiliarInfo::Get();
+  const wz::FamiliarTemplate* familiar_template =
+      familiars.GetFamiliar(static_cast<int32_t>(request.familiar_id));
+  if (familiar_template == nullptr) {
+    refuse("no template");
+    return;
+  }
+  if (field_->field_template().field_type() ==
+          game::familiar::kFamiliarBlockedFieldType ||
+      familiars.IsBlockedField(field_->field_id())) {
+    refuse("a blocked field");
+    return;
+  }
+  if (std::cmp_less(character_data_->character_stat().level,
+                    familiar_template->level)) {
+    refuse("level below the template");
+    return;
+  }
+  RefreshFamiliarFatigue(request.familiar_id);
+  const game::character::FamiliarRecord* record =
+      FindFamiliarRecord(request.familiar_id);
+  if (record == nullptr ||
+      game::familiar::IsFamiliarExpired(*record, util::NowUnixMillis())) {
+    refuse("not registered or expired");
+    return;
+  }
+  if (record->fatigue != 0) {
+    refuse("tired");
+    return;
+  }
+  if (familiar_) {
+    DismissFamiliar(false);
+  }
+  last_familiar_summon_ = now;
+  familiar_ = MakeFamiliar(request.familiar_id, position_, now);
+  field_->user_pool().Broadcast(net::packets::familiar::FamiliarEnterField(
+      character_id_, *familiar_, *record));
+}
+
+void User::OnFamiliarRenameRequest(
+    const uint32_t familiar_id, const std::string_view name,
+    const std::chrono::steady_clock::time_point now) {
+  const std::vector<game::character::FamiliarRecord>& records =
+      character_data_->records().familiars;
+  const auto found = std::ranges::find(
+      records, familiar_id, &game::character::FamiliarRecord::familiar_id);
+  if (now - last_familiar_rename_ < game::constants::kFamiliarRenameInterval ||
+      found == records.end() || found->unknown_flag_21 != 0 ||
+      found->name.view() == name ||
+      !game::familiar::IsValidFamiliarName(name)) {
+    socket_->SendPacket(net::packets::familiar::FamiliarInvalidName());
+    return;
+  }
+  last_familiar_rename_ = now;
+  game::character::FamiliarRecord& record =
+      character_data_->mutable_records()
+          .familiars[static_cast<size_t>(found - records.begin())];
+  record.name.assign(name);
+  MarkDirty();
+  socket_->SendPacket(
+      net::packets::familiar::FamiliarRegisterResult(record, true));
+  if (familiar_ && familiar_->familiar_id == familiar_id && field_ != nullptr) {
+    field_->user_pool().Broadcast(net::packets::familiar::FamiliarRename(
+        character_id_, familiar_id, record.name.view()));
+  }
+}
+
+void User::OnFamiliarSkillRequest(
+    const game::familiar::FamiliarSkillRequest& request,
+    const std::chrono::steady_clock::time_point now) {
+  if (field_ == nullptr || !familiar_ ||
+      request.slot != game::familiar::kFamiliarSlot ||
+      request.familiar_id != familiar_->familiar_id ||
+      request.field_key != field_key_ || dead()) {
+    return;
+  }
+  game::familiar::Familiar& summoned = *familiar_;
+  const int32_t passive_item = SummonedPassiveItem(summoned);
+  const wz::FamiliarPassive* passive =
+      wz::FamiliarInfo::Get().GetPassive(passive_item);
+  const wz::ItemTemplate* item = wz::ItemInfo::Get().GetItem(passive_item);
+  if (passive == nullptr || item == nullptr) {
+    return;
+  }
+  const bool due = now >= summoned.next_passive_at;
+  if (!due && !summoned.passive_buffs_pending) {
+    util::LogDebug("[Familiar] {} CP 527 before the passive's interval",
+                   character_id_);
+    return;
+  }
+  summoned.passive_buffs_pending = false;
+  const game::item::StatChangeEffect effect =
+      game::item::GetFamiliarPassiveEffect(*item);
+  if (!effect.buff.AllowsField(field_->field_id())) {
+    ResetTemporaryStat(-passive_item);
+    return;
+  }
+  if (!effect.buff.empty()) {
+    ApplyItemBuff(effect.buff, passive_item, now);
+  }
+  if (!due) {
+    return;
+  }
+  summoned.next_passive_at = now +
+                             std::chrono::milliseconds(passive->interval) -
+                             game::constants::kFamiliarPassiveSlack;
+  if (effect.heals()) {
+    const auto heal = [&](User& target) {
+      const game::item::StatChangeHeal healed = game::item::ResolveHeal(
+          effect, target.basic_stat().mhp, target.basic_stat().mmp);
+      target.IncHp(healed.hp);
+      target.IncMp(healed.mp);
+    };
+    heal(*this);
+    if (passive->party_target) {
+      for (const uint32_t member : party_members_.character_ids) {
+        User* target = member != 0 && member != character_id_
+                           ? field_->user_pool().Find(member)
+                           : nullptr;
+        if (target != nullptr && !target->dead()) {
+          heal(*target);
+        }
+      }
+    }
+  }
+  game::character::FamiliarRecord* record = nullptr;
+  for (game::character::FamiliarRecord& held :
+       character_data_->mutable_records().familiars) {
+    if (held.familiar_id == summoned.familiar_id) {
+      record = &held;
+    }
+  }
+  if (record == nullptr) {
+    return;
+  }
+  if (passive->dec_fatigue > 0) {
+    for (game::character::FamiliarRecord& held :
+         character_data_->mutable_records().familiars) {
+      const bool targeted =
+          passive->fatigue_targets.empty()
+              ? held.familiar_id == summoned.familiar_id
+              : std::ranges::contains(passive->fatigue_targets,
+                                      held.familiar_id);
+      if (!targeted || held.fatigue == 0) {
+        continue;
+      }
+      held.fatigue = static_cast<uint32_t>(
+          std::max<int64_t>(int64_t{held.fatigue} - passive->dec_fatigue, 0));
+      MarkDirty();
+      socket_->SendPacket(
+          net::packets::familiar::FamiliarFatigueUpdate(character_id_, held));
+    }
+  }
+  if (passive->reward_meso > 0 &&
+      record->fatigue + static_cast<uint32_t>(passive->inc_fatigue) <=
+          game::familiar::GetFamiliarTotalVitality(*record) &&
+      IncMoney(passive->reward_meso, true)) {
+    IncFamiliarFatigue(static_cast<uint32_t>(passive->inc_fatigue));
+  }
+}
+
+void User::DismissFamiliar(const bool escaped) {
+  if (!familiar_) {
+    return;
+  }
+  ResetTemporaryStat(-SummonedPassiveItem(*familiar_));
+  familiar_.reset();
+  familiar_fatigue_pending_ = false;
+  if (field_ != nullptr) {
+    field_->user_pool().Broadcast(
+        net::packets::familiar::FamiliarLeaveField(character_id_));
+  }
+  if (escaped) {
+    socket_->SendPacket(net::packets::user::UserEffectLocal(
+        net::packets::user::UserEffectType::kFamiliarEscape));
+    if (field_ != nullptr) {
+      field_->user_pool().Broadcast(
+          net::packets::user::UserEffectRemote(
+              character_id_,
+              net::packets::user::UserEffectType::kFamiliarEscape),
+          this);
+    }
+  }
+}
+
+void User::IncFamiliarFatigue(const uint32_t delta) {
+  if (!familiar_ || delta == 0) {
+    return;
+  }
+  for (game::character::FamiliarRecord& record :
+       character_data_->mutable_records().familiars) {
+    if (record.familiar_id != familiar_->familiar_id) {
+      continue;
+    }
+    const uint32_t total = game::familiar::GetFamiliarTotalVitality(record);
+    record.fatigue = std::min(total, record.fatigue + delta);
+    record.last_inc_date = util::NowUnixMillis();
+    MarkDirty();
+    familiar_fatigue_pending_ = true;
+    if (record.fatigue >= total) {
+      socket_->SendPacket(
+          net::packets::familiar::FamiliarFatigueUpdate(character_id_, record));
+      DismissFamiliar(true);
+    }
+    return;
+  }
+}
+
+bool User::SetFamiliarFatigue(const uint32_t familiar_id,
+                              const uint32_t fatigue) {
+  for (game::character::FamiliarRecord& record :
+       character_data_->mutable_records().familiars) {
+    if (record.familiar_id == familiar_id) {
+      record.fatigue = fatigue;
+      record.last_inc_date = util::NowUnixMillis();
+      MarkDirty();
+      socket_->SendPacket(
+          net::packets::familiar::FamiliarFatigueUpdate(character_id_, record));
+      return true;
+    }
+  }
+  return false;
+}
+
+void User::RefreshFamiliarFatigue(const uint32_t familiar_id) {
+  if (familiar_ && familiar_->familiar_id == familiar_id) {
+    return;
+  }
+  for (game::character::FamiliarRecord& record :
+       character_data_->mutable_records().familiars) {
+    if (record.familiar_id == familiar_id &&
+        game::familiar::HealFamiliarFatigue(record, util::NowUnixMillis())) {
+      MarkDirty();
+      socket_->SendPacket(
+          net::packets::familiar::FamiliarFatigueUpdate(character_id_, record));
+    }
+  }
+}
+
+void User::UpdateFamiliar(const std::chrono::steady_clock::time_point now) {
+  if (!familiar_) {
+    return;
+  }
+  const game::character::FamiliarRecord* record =
+      FindFamiliarRecord(familiar_->familiar_id);
+  if (record == nullptr ||
+      (record->date_expire != 0 &&
+       game::familiar::IsFamiliarExpired(*record, util::NowUnixMillis()))) {
+    DismissFamiliar(false);
+    return;
+  }
+  if (familiar_fatigue_pending_ &&
+      now - last_familiar_fatigue_send_ >=
+          game::constants::kFamiliarFatigueSendInterval) {
+    familiar_fatigue_pending_ = false;
+    last_familiar_fatigue_send_ = now;
+    socket_->SendPacket(
+        net::packets::familiar::FamiliarFatigueUpdate(character_id_, *record));
+  }
+}
+
+void User::PlaceFamiliar(const std::chrono::steady_clock::time_point now) {
+  if (familiar_) {
+    familiar_->x = position_.x;
+    familiar_->y = position_.y;
+    familiar_->foothold = position_.foothold;
+    familiar_->move_action = position_.move_action;
+    familiar_->passive_buffs_pending = true;
+  } else {
+    RestoreCarriedFamiliar(now);
+  }
+  if (!familiar_ || field_ == nullptr) {
+    return;
+  }
+  // 0x73CDEC resolves the foothold. A spawn position has none
+  if (const auto floor = game::field::GetFootholdUnderneath(
+          field_->field_template(), familiar_->x, familiar_->y)) {
+    familiar_->foothold = static_cast<uint16_t>(floor->foothold);
+    familiar_->y = static_cast<int16_t>(floor->y);
+  }
+}
+
+void User::RestoreCarriedFamiliar(
+    const std::chrono::steady_clock::time_point now) {
+  const uint32_t carried = std::exchange(carried_familiar_id_, 0);
+  const game::character::FamiliarRecord* record =
+      carried != 0 ? FindFamiliarRecord(carried) : nullptr;
+  if (record != nullptr &&
+      wz::FamiliarInfo::Get().GetFamiliar(static_cast<int32_t>(carried)) !=
+          nullptr &&
+      !game::familiar::IsFamiliarExpired(*record, util::NowUnixMillis()) &&
+      record->fatigue < game::familiar::GetFamiliarTotalVitality(*record)) {
+    familiar_ = MakeFamiliar(carried, position_, now);
+  }
+}
+
+void User::OnFamiliarEnteredField() {
+  if (!familiar_) {
+    return;
+  }
+  const game::character::FamiliarRecord* record =
+      FindFamiliarRecord(familiar_->familiar_id);
+  if (record == nullptr) {
+    familiar_.reset();
+    return;
+  }
+  socket_->SendPacket(net::packets::familiar::FamiliarTransferField(
+      character_id_, *familiar_, *record));
+  const int32_t passive_item = SummonedPassiveItem(*familiar_);
+  const wz::ItemTemplate* item = wz::ItemInfo::Get().GetItem(passive_item);
+  if (item != nullptr && field_ != nullptr &&
+      !game::item::GetFamiliarPassiveEffect(*item).buff.AllowsField(
+          field_->field_id())) {
+    ResetTemporaryStat(-passive_item);
+  }
+}
+
+uint32_t User::TakeFamiliarForMigration() {
+  if (!familiar_) {
+    return 0;
+  }
+  const uint32_t familiar_id = familiar_->familiar_id;
+  ResetTemporaryStat(-SummonedPassiveItem(*familiar_));
+  familiar_.reset();
+  familiar_fatigue_pending_ = false;
+  return familiar_id;
+}
 
 bool User::TakeRemoteRelay(const std::chrono::steady_clock::time_point now,
                            const bool essential) {

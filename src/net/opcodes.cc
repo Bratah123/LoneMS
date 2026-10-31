@@ -1463,7 +1463,7 @@ struct ServerOpcodeName {
   std::string_view name;
 };
 
-constexpr std::array<ServerOpcodeName, 1116> kServerOpcodeNames = {{
+constexpr std::array<ServerOpcodeName, 1119> kServerOpcodeNames = {{
     ServerOpcodeName{.opcode = opcode::Server::kCheckPasswordResult,
                      .name = "kCheckPasswordResult"},
     ServerOpcodeName{.opcode = opcode::Server::kGuestIDLoginResult,
@@ -2419,6 +2419,8 @@ constexpr std::array<ServerOpcodeName, 1116> kServerOpcodeNames = {{
                      .name = "kFoxManShowChangeEffect"},
     ServerOpcodeName{.opcode = opcode::Server::kFoxManModified,
                      .name = "kFoxManModified"},
+    ServerOpcodeName{.opcode = opcode::Server::kFamiliarEnterField,
+                     .name = "kFamiliarEnterField"},
     ServerOpcodeName{.opcode = opcode::Server::kFamiliarMove,
                      .name = "kFamiliarMove"},
     ServerOpcodeName{.opcode = opcode::Server::kFamiliarHit,
@@ -2427,6 +2429,10 @@ constexpr std::array<ServerOpcodeName, 1116> kServerOpcodeNames = {{
                      .name = "kFamiliarAttack"},
     ServerOpcodeName{.opcode = opcode::Server::kFamiliarRename,
                      .name = "kFamiliarRename"},
+    ServerOpcodeName{.opcode = opcode::Server::kFamiliarTransferField,
+                     .name = "kFamiliarTransferField"},
+    ServerOpcodeName{.opcode = opcode::Server::kFamiliarFatigueUpdate,
+                     .name = "kFamiliarFatigueUpdate"},
     ServerOpcodeName{.opcode = opcode::Server::kSkillPetMove,
                      .name = "kSkillPetMove"},
     ServerOpcodeName{.opcode = opcode::Server::kSkillPetAction,

@@ -58,6 +58,8 @@ struct CharacterLoad {
   account::Account account;
   // The buffs the client still shows, carried by a channel or shop move
   game::stat::TemporaryStats temporary_stats;
+  // The familiar a channel or shop move keeps out, 0 for none
+  uint32_t summoned_familiar_id = 0;
 };
 
 struct CharacterLoading {};

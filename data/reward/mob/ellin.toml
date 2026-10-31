@@ -22,6 +22,7 @@ entries = [
   { item = 2044112, min = 1, max = 1, prob = 3000 },  # Scroll for Two-Handed Axe for Accuracy 60%
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 1322028, min = 1, max = 1, prob = 4000 },  # Heaven's Justice
+  { item = 2870169, min = 1, max = 1, prob = 1000 },  # Mossy Snail Familiar
 ]
 
 [[mob]]
@@ -41,6 +42,7 @@ entries = [
   { item = 2043801, min = 1, max = 1, prob = 3000 },  # Scroll for Staff for Magic Attack 60%
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 2070008, min = 1, max = 1, prob = 10000 },  # Snowball
+  { item = 2870170, min = 1, max = 1, prob = 1000 },  # Tree Rod Familiar
 ]
 
 [[mob]]
@@ -61,6 +63,7 @@ entries = [
   { item = 2040924, min = 1, max = 1, prob = 3000 },  # Scroll for Shield for LUK 60%
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 1342006, min = 1, max = 1, prob = 4000 },  # Blazing Dragon Katara
+  { item = 2870221, min = 1, max = 1, prob = 1000 },  # Mossy Mushroom Familiar
 ]
 
 [[mob]]
@@ -79,6 +82,7 @@ entries = [
   { item = 2040601, min = 1, max = 1, prob = 3000 },  # Scroll for Bottomwear for DEF 60%
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 1452013, min = 1, max = 1, prob = 4000 },  # Fire Arund
+  { item = 2870222, min = 1, max = 1, prob = 1000 },  # Stone Bug Familiar
 ]
 
 [[mob]]
@@ -99,6 +103,7 @@ entries = [
   { item = 2040901, min = 1, max = 1, prob = 3000 },  # Scroll for Shield for DEF 60%
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 1422012, min = 1, max = 1, prob = 4000 },  # The Morningstar
+  { item = 2870223, min = 1, max = 1, prob = 1000 },  # Primitive Boar Familiar
 ]
 
 [[mob]]
@@ -123,4 +128,5 @@ entries = [
   { item = 2044701, min = 1, max = 1, prob = 3000 },  # Scroll for Claw for ATT 60%
   { item = 2049000, min = 1, max = 1, prob = 3000 },  # Clean Slate Scroll 1%
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2870419, min = 1, max = 1, prob = 5000 },  # Super-Charged Poison Golem Familiar
 ]

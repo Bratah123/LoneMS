@@ -24,6 +24,7 @@
 #include "server/migration/account_sessions.h"
 #include "server/migration/migration.h"
 #include "user/user.h"
+#include "world/friends/friend_service.h"
 #include "world/guild/guild_service.h"
 #include "world/party/party_service.h"
 #include "world/world.h"
@@ -83,6 +84,9 @@ class CashShopServer : public net::PacketHandler {
   // Before Start. Without it a user leaving the shop is not seen by guilds
   void set_guild_services(world::guild::GuildServices& guilds) {
     guilds_ = &guilds;
+  }
+  void set_friend_services(world::friends::FriendServices& friends) {
+    friends_ = &friends;
   }
   // Before Start. Without it a chat login cannot name a user in the shop
   void set_chat_server(ChatServer& chat) { chat_server_ = &chat; }
@@ -145,6 +149,7 @@ class CashShopServer : public net::PacketHandler {
   db::Database& database_;
   world::party::PartyServices& parties_;
   world::guild::GuildServices* guilds_ = nullptr;
+  world::friends::FriendServices* friends_ = nullptr;
   ChatServer* chat_server_ = nullptr;
   CashShopLibrary& library_;
   std::shared_ptr<const game::cash_shop::CashShopInfo> catalog_;

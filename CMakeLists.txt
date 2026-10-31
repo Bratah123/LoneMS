@@ -103,6 +103,7 @@ add_library(lonems_core OBJECT
     src/db/character_repository.cc
     src/db/connection.cc
     src/db/database.cc
+    src/db/friend_repository.cc
     src/db/guild_repository.cc
     src/db/pending_money_repository.cc
     src/db/party_repository.cc
@@ -120,6 +121,7 @@ add_library(lonems_core OBJECT
     src/game/character/character_data_codec.cc
     src/game/character/character_records.cc
     src/game/character/character_stat.cc
+    src/game/familiar/familiar.cc
     src/game/inventory/inventory.cc
     src/game/inventory/inventory_change.cc
     src/game/inventory/item_sn_allocator.cc
@@ -214,6 +216,7 @@ add_library(lonems_core OBJECT
     src/net/handlers/wvs_context/migrate_to_cash_shop_handler.cc
     src/net/handlers/wvs_context/drop_handler.cc
     src/net/handlers/wvs_context/alliance_handler.cc
+    src/net/handlers/wvs_context/friend_handler.cc
     src/net/handlers/wvs_context/guild_handler.cc
     src/net/handlers/wvs_context/party_handler.cc
     src/net/handlers/wvs_context/skill_handler.cc
@@ -233,7 +236,9 @@ add_library(lonems_core OBJECT
     src/net/handlers/client_socket/private_server_handler.cc
     src/net/handlers/script/script_handler.cc
     src/net/handlers/shop_dlg/shop_handler.cc
+    src/net/handlers/familiar/familiar_handler.cc
     src/net/handlers/summoned/summoned_handler.cc
+    src/net/handlers/wvs_context/familiar_handler.cc
     src/net/handlers/wvs_app/wvs_app_handler.cc
     src/net/handlers/chat_socket/chat_room_handler.cc
     src/net/handlers/chat_socket/group_chat_handler.cc
@@ -259,6 +264,7 @@ add_library(lonems_core OBJECT
     src/net/packets/field/npc_pool_packet.cc
     src/net/packets/field/reactor_pool_packet.cc
     src/net/packets/wvs_context/alliance_packet.cc
+    src/net/packets/wvs_context/friend_packet.cc
     src/net/packets/wvs_context/guild_packet.cc
     src/net/packets/wvs_context/party_packet.cc
     src/net/packets/user/quest_packet.cc
@@ -266,6 +272,7 @@ add_library(lonems_core OBJECT
     src/net/packets/shop_dlg/shop_dlg_packet.cc
     src/net/packets/wvs_context/buy_limit_packet.cc
     src/net/packets/stage/stage_packet.cc
+    src/net/packets/familiar/familiar_packet.cc
     src/net/packets/summoned/summoned_packet.cc
     src/net/packets/field/user_pool_packet.cc
     src/net/packets/user/temporary_stat_packet.cc
@@ -276,6 +283,8 @@ add_library(lonems_core OBJECT
     src/world/alliance/alliance_service.cc
     src/world/guild/guild.cc
     src/world/guild/guild_bbs.cc
+    src/world/friends/friend.cc
+    src/world/friends/friend_service.cc
     src/world/guild/guild_service.cc
     src/world/party/party.cc
     src/world/party/party_service.cc
@@ -335,6 +344,7 @@ add_library(lonems_core OBJECT
     src/wz/mob_info.cc
     src/wz/npc_info.cc
     src/wz/quest_info.cc
+    src/wz/familiar_info.cc
     src/wz/reactor_info.cc
     src/wz/skill_formula.cc
     src/wz/skill_info.cc

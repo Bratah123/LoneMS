@@ -20,6 +20,7 @@ entries = [
   { item = 2000003, min = 1, max = 1, prob = 10000 },  # Blue Potion
   { item = 1092005, min = 1, max = 1, prob = 4000 },  # Wooden Buckler
   { item = 1412001, min = 1, max = 1, prob = 4000 },  # Metal Axe
+  { item = 2870000, min = 1, max = 1, prob = 1000 },  # Snail Familiar
 ]
 
 [[mob]]
@@ -37,6 +38,7 @@ entries = [
   { item = 2000000, min = 1, max = 1, prob = 10000 },  # Red Potion
   { item = 1060007, min = 1, max = 1, prob = 4000 },  # Jean Capris
   { item = 1422002, min = 1, max = 1, prob = 4000 },  # Heavy Mace
+  { item = 2870001, min = 1, max = 1, prob = 1000 },  # Blue Snail Familiar
 ]
 
 [[mob]]
@@ -54,6 +56,7 @@ entries = [
   { item = 2000001, min = 1, max = 1, prob = 10000 },  # Orange Potion
   { item = 1060028, min = 1, max = 1, prob = 4000 },  # Blue Lolico Pants
   { item = 1312000, min = 1, max = 1, prob = 4000 },  # Double Axe
+  { item = 2870002, min = 1, max = 1, prob = 1000 },  # Shroom Familiar
 ]
 
 [[mob]]
@@ -72,6 +75,7 @@ entries = [
   { item = 2061000, min = 1, max = 1, prob = 10000 },  # Arrow for Crossbow
   { item = 1041004, min = 1, max = 1, prob = 4000 },  # Pink Starry Shirt
   { item = 1492001, min = 1, max = 1, prob = 4000 },  # Dellinger Special
+  { item = 2870003, min = 1, max = 1, prob = 1000 },  # Stump Familiar
 ]
 
 [[mob]]
@@ -91,6 +95,8 @@ entries = [
   { item = 2061000, min = 1, max = 1, prob = 10000 },  # Arrow for Crossbow, dump
   { item = 1061031, min = 1, max = 1, prob = 4000 },  # Black Cloth Pants
   { item = 1372006, min = 1, max = 1, prob = 4000 },  # Hardwood Wand
+  { item = 2870004, min = 1, max = 1, prob = 1000 },  # Red Snail Familiar
+  { item = 2872037, min = 1, max = 1, prob = 1000 },  # Red Snail Familiar
 ]
 
 [[mob]]
@@ -111,6 +117,8 @@ entries = [
   { item = 2000003, min = 1, max = 1, prob = 10000 },  # Blue Potion, dump
   { item = 1041061, min = 1, max = 1, prob = 4000 },  # Yellow Avelin
   { item = 1472000, min = 1, max = 1, prob = 4000 },  # Garnier
+  { item = 2870008, min = 1, max = 1, prob = 1000 },  # Slime Familiar
+  { item = 2872038, min = 1, max = 1, prob = 1000 },  # Slime Familiar
 ]
 
 [[mob]]
@@ -134,6 +142,7 @@ entries = [
   { item = 2060000, min = 1, max = 1, prob = 10000 },  # Arrow for Bow, dump
   { item = 1060004, min = 1, max = 1, prob = 4000 },  # Grey Thick Sweat Pants
   { item = 1472002, min = 1, max = 1, prob = 4000 },  # Mithril Titans
+  { item = 2870009, min = 1, max = 1, prob = 1000 },  # Green Mushroom Familiar
 ]
 
 [[mob]]
@@ -152,6 +161,7 @@ entries = [
   { item = 2000000, min = 1, max = 1, prob = 10000 },  # Red Potion, dump
   { item = 1040038, min = 1, max = 1, prob = 4000 },  # Blue Lolico Armor
   { item = 1462001, min = 1, max = 1, prob = 4000 },  # Crossbow
+  { item = 2870010, min = 1, max = 1, prob = 1000 },  # Dark Stump Familiar
 ]
 
 [[mob]]
@@ -171,6 +181,7 @@ entries = [
   { item = 2000001, min = 1, max = 1, prob = 10000 },  # Orange Potion
   { item = 1041064, min = 1, max = 1, prob = 4000 },  # Blueberry Lolica Armor
   { item = 1472001, min = 1, max = 1, prob = 4000 },  # Steel Titans
+  { item = 2870012, min = 1, max = 1, prob = 1000 },  # Octopus Familiar
 ]
 
 [[mob]]
@@ -191,6 +202,7 @@ entries = [
   { item = 1040019, min = 1, max = 1, prob = 4000 },  # Orange Split Piece
   { item = 2044000, min = 1, max = 1, prob = 3000 },  # Scroll for Two-handed Sword for ATT 100%
   { item = 1482003, min = 1, max = 1, prob = 4000 },  # Norman Grip
+  { item = 2870013, min = 1, max = 1, prob = 1000 },  # Axe Stump Familiar
 ]
 
 [[mob]]
@@ -210,6 +222,7 @@ entries = [
   { item = 1002007, min = 1, max = 1, prob = 4000 },  # Steel Full Helm
   { item = 2040823, min = 1, max = 1, prob = 3000 },  # Scroll for Gloves for HP 100%
   { item = 1322002, min = 1, max = 1, prob = 4000 },  # Iron Mace
+  { item = 2870014, min = 1, max = 1, prob = 1000 },  # Ghost Stump Familiar
 ]
 
 [[mob]]
@@ -225,6 +238,7 @@ entries = [
   { item = 1082021, min = 1, max = 1, prob = 4000 },  # Green Morrican
   { item = 2044200, min = 1, max = 1, prob = 3000 },  # Scroll for Two-handed BW for ATT 100%
   { item = 1422002, min = 1, max = 1, prob = 4000 },  # Heavy Mace
+  { item = 2870015, min = 1, max = 1, prob = 1000 },  # Smirking Ghost Stump Familiar
 ]
 
 [[mob]]
@@ -243,6 +257,7 @@ entries = [
   { item = 2060000, min = 1, max = 1, prob = 10000 },  # Arrow for Bow, dump
   { item = 1040004, min = 1, max = 1, prob = 4000 },  # Blue Training Shirt
   { item = 1442006, min = 1, max = 1, prob = 4000 },  # Iron Ball
+  { item = 2870019, min = 1, max = 1, prob = 1000 },  # Pig Familiar
 ]
 
 [[mob]]
@@ -262,6 +277,8 @@ entries = [
   { item = 2000003, min = 1, max = 1, prob = 10000 },  # Blue Potion, dump
   { item = 1002125, min = 1, max = 1, prob = 4000 },  # Black Ghetto Beanie
   { item = 1472003, min = 1, max = 1, prob = 4000 },  # Gold Titans
+  { item = 2870020, min = 1, max = 1, prob = 1000 },  # Ribbon Pig Familiar
+  { item = 2872039, min = 1, max = 1, prob = 1000 },  # Ribbon Pig Familiar
 ]
 
 [[mob]]
@@ -282,6 +299,8 @@ entries = [
   { item = 2000001, min = 1, max = 1, prob = 10000 },  # Orange Potion, dump
   { item = 1061023, min = 1, max = 1, prob = 4000 },  # Sophia Pants
   { item = 1432000, min = 1, max = 1, prob = 4000 },  # Spear
+  { item = 2870021, min = 1, max = 1, prob = 1000 },  # Orange Mushroom Familiar
+  { item = 2870220, min = 1, max = 1, prob = 1000 },  # Orange Mushroom Familiar
 ]
 
 [[mob]]
@@ -301,6 +320,7 @@ entries = [
   { item = 2000000, min = 1, max = 1, prob = 10000 },  # Red Potion, dump
   { item = 1061010, min = 1, max = 1, prob = 4000 },  # Black Armine Skirt
   { item = 1452002, min = 1, max = 1, prob = 4000 },  # War Bow
+  { item = 2870022, min = 1, max = 1, prob = 1000 },  # Bubbling Familiar
 ]
 
 [[mob]]
@@ -324,6 +344,7 @@ entries = [
   { item = 2000003, min = 1, max = 1, prob = 10000 },  # Blue Potion, dump
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
   { item = 2430033, min = 1, max = 1, prob = 10000 },  # Christmas Gift Box
+  { item = 2870023, min = 1, max = 1, prob = 1000 },  # Blue Ribbon Pig Familiar
 ]
 
 [[mob]]
@@ -343,6 +364,7 @@ entries = [
   { item = 1060009, min = 1, max = 1, prob = 4000 },  # Steel Corporal Pants
   { item = 2040929, min = 1, max = 1, prob = 3000 },  # Scroll for Shield for STR 100%
   { item = 1332006, min = 1, max = 1, prob = 4000 },  # Field Dagger
+  { item = 2870034, min = 1, max = 1, prob = 1000 },  # Horny Mushroom Familiar
 ]
 
 [[mob]]
@@ -365,6 +387,7 @@ entries = [
   { item = 1082031, min = 1, max = 1, prob = 4000 },  # Black Duo
   { item = 2040420, min = 1, max = 1, prob = 3000 },  # Scroll for Topwear for HP 100%
   { item = 1482001, min = 1, max = 1, prob = 4000 },  # Leather Arms
+  { item = 2870036, min = 1, max = 1, prob = 1000 },  # Dark Axe Stump Familiar
 ]
 
 [[mob]]
@@ -384,6 +407,7 @@ entries = [
   { item = 1002055, min = 1, max = 1, prob = 4000 },  # Bronze Football Helmet
   { item = 2040000, min = 1, max = 1, prob = 3000 },  # Scroll for Helmet for DEF 100%
   { item = 1382003, min = 1, max = 1, prob = 4000 },  # Sapphire Staff
+  { item = 2870037, min = 1, max = 1, prob = 1000 },  # Jr. Necki Familiar
 ]
 
 [[mob]]
@@ -403,6 +427,7 @@ entries = [
   { item = 2061000, min = 1, max = 1, prob = 10000 },  # Arrow for Crossbow, dump
   { item = 1041016, min = 1, max = 1, prob = 4000 },  # Green Armine
   { item = 1472003, min = 1, max = 1, prob = 4000 },  # Gold Titans
+  { item = 2870043, min = 1, max = 1, prob = 1000 },  # Blue Mushroom Familiar
 ]
 
 [[mob]]
@@ -428,6 +453,7 @@ entries = [
   { item = 1041020, min = 1, max = 1, prob = 4000 },  # Green Lamelle
   { item = 2040400, min = 1, max = 1, prob = 3000 },  # Scroll for Topwear for DEF
   { item = 2070008, min = 1, max = 1, prob = 10000 },  # Snowball, dump
+  { item = 2870044, min = 1, max = 1, prob = 1000 },  # Crying Blue Mushroom Familiar
 ]
 
 [[mob]]
@@ -448,6 +474,7 @@ entries = [
   { item = 1041063, min = 1, max = 1, prob = 4000 },  # Grey Able Armor
   { item = 2048000, min = 1, max = 1, prob = 3000 },  # Scroll for Pet Equip. for Speed 100%
   { item = 1492001, min = 1, max = 1, prob = 4000 },  # Dellinger Special
+  { item = 2870045, min = 1, max = 1, prob = 1000 },  # Evil Eye Familiar
 ]
 
 [[mob]]
@@ -468,6 +495,8 @@ entries = [
   { item = 1051003, min = 1, max = 1, prob = 4000 },  # Brown Doroness Robe
   { item = 2044210, min = 1, max = 1, prob = 3000 },  # Scroll for Two-Handed BW for Accuracy 100%
   { item = 1472001, min = 1, max = 1, prob = 4000 },  # Steel Titans
+  { item = 2870046, min = 1, max = 1, prob = 1000 },  # Zombie Mushroom Familiar
+  { item = 2872040, min = 1, max = 1, prob = 1000 },  # Zombie Mushroom Familiar
 ]
 
 [[mob]]
@@ -488,6 +517,7 @@ entries = [
   { item = 1002109, min = 1, max = 1, prob = 4000 },  # Green Thief Hood
   { item = 2044310, min = 1, max = 1, prob = 3000 },  # Scroll for Spear for Accuracy 100%
   { item = 1442007, min = 1, max = 1, prob = 4000 },  # Studded Polearm
+  { item = 2870047, min = 1, max = 1, prob = 1000 },  # Wild Boar Familiar
 ]
 
 [[mob]]
@@ -507,6 +537,7 @@ entries = [
   { item = 2044010, min = 1, max = 1, prob = 3000 },  # Scroll for Two-Handed Sword for Accuracy 100%
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 1462000, min = 1, max = 1, prob = 4000 },  # Mountain Crossbow
+  { item = 2870053, min = 1, max = 1, prob = 1000 },  # Wooden Mask Familiar
 ]
 
 [[mob]]
@@ -528,6 +559,7 @@ entries = [
   { item = 2040530, min = 1, max = 1, prob = 3000 },  # Scroll for Overall for STR 100%
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 1382003, min = 1, max = 1, prob = 4000 },  # Sapphire Staff
+  { item = 2870054, min = 1, max = 1, prob = 1000 },  # Rocky Mask Familiar
 ]
 
 [[mob]]
@@ -554,6 +586,7 @@ entries = [
   { item = 1002016, min = 1, max = 1, prob = 4000 },  # Green Wizardry Hat
   { item = 2044700, min = 1, max = 1, prob = 3000 },  # Scroll for Claw for ATT 100%
   { item = 1492003, min = 1, max = 1, prob = 4000 },  # Golden Hook
+  { item = 2870055, min = 1, max = 1, prob = 1000 },  # Terrified Wild Boar Familiar
 ]
 
 [[mob]]
@@ -592,6 +625,7 @@ entries = [
   { item = 1002149, min = 1, max = 1, prob = 4000 },  # Brown Tiberian
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
   { item = 2430033, min = 1, max = 1, prob = 10000 },  # Christmas Gift Box
+  { item = 2870056, min = 1, max = 1, prob = 1000 },  # Surgeon Eye Familiar
 ]
 
 [[mob]]
@@ -630,6 +664,7 @@ entries = [
   { item = 2000003, min = 1, max = 1, prob = 10000 },  # Blue Potion, dump
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
   { item = 2430033, min = 1, max = 1, prob = 10000 },  # Christmas Gift Box
+  { item = 2870057, min = 1, max = 1, prob = 1000 },  # Muddy Swamp Monster Familiar
 ]
 
 [[mob]]
@@ -655,6 +690,7 @@ entries = [
   { item = 1002009, min = 1, max = 1, prob = 4000 },  # Steel Football Helmet
   { item = 2040500, min = 1, max = 1, prob = 3000 },  # Scroll for Overall Armor for DEX 100%
   { item = 1382004, min = 1, max = 1, prob = 4000 },  # Old Wooden Staff
+  { item = 2870058, min = 1, max = 1, prob = 1000 },  # Annoyed Zombie Mushroom Familiar
 ]
 
 [[mob]]
@@ -676,6 +712,7 @@ entries = [
   { item = 1002616, min = 1, max = 1, prob = 4000 },  # Brown Double Marine
   { item = 2044110, min = 1, max = 1, prob = 3000 },  # Scroll for Two-Handed Axe for Accuracy 100%
   { item = 1472002, min = 1, max = 1, prob = 4000 },  # Mithril Titans
+  { item = 2870060, min = 1, max = 1, prob = 1000 },  # Stirge Familiar
 ]
 
 [[mob]]
@@ -697,6 +734,7 @@ entries = [
   { item = 1040020, min = 1, max = 1, prob = 4000 },  # Blue Split Piece
   { item = 2040503, min = 1, max = 1, prob = 3000 },  # Scroll for Overall Armor for DEF 100%
   { item = 1472004, min = 1, max = 1, prob = 4000 },  # Bronze Igor
+  { item = 2870062, min = 1, max = 1, prob = 1000 },  # Fairy Familiar
 ]
 
 [[mob]]
@@ -720,6 +758,7 @@ entries = [
   { item = 2000003, min = 1, max = 1, prob = 10000 },  # Blue Potion
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
   { item = 2430033, min = 1, max = 1, prob = 10000 },  # Christmas Gift Box
+  { item = 2870065, min = 1, max = 1, prob = 1000 },  # Royal Fairy Familiar
 ]
 
 [[mob]]
@@ -743,6 +782,7 @@ entries = [
   { item = 2044210, min = 1, max = 1, prob = 3000 },  # Scroll for Two-Handed BW for Accuracy 100%
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 1492003, min = 1, max = 1, prob = 4000 },  # Golden Hook
+  { item = 2870068, min = 1, max = 1, prob = 1000 },  # Ligator Familiar
 ]
 
 [[mob]]
@@ -767,6 +807,7 @@ entries = [
   { item = 2044200, min = 1, max = 1, prob = 3000 },  # Scroll for Two-handed BW for ATT 100%
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 1332008, min = 1, max = 1, prob = 4000 },  # Coconut Knife
+  { item = 2870078, min = 1, max = 1, prob = 1000 },  # Fire Boar Familiar
 ]
 
 [[mob]]
@@ -791,6 +832,7 @@ entries = [
   { item = 2044500, min = 1, max = 1, prob = 3000 },  # Scroll for Bow for ATT 100%
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 1382017, min = 1, max = 1, prob = 4000 },  # Circle-Winded Staff
+  { item = 2870089, min = 1, max = 1, prob = 1000 },  # Lupin Familiar
 ]
 
 [[mob]]
@@ -855,6 +897,7 @@ entries = [
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2870090, min = 1, max = 1, prob = 5000 },  # Stumpy Familiar
 ]
 
 [[mob]]
@@ -877,6 +920,7 @@ entries = [
   { item = 1060024, min = 1, max = 1, prob = 4000 },  # Dark Nightshift Pants
   { item = 2040700, min = 1, max = 1, prob = 3000 },  # Scroll for Shoes for Avoidability 100%
   { item = 1452003, min = 1, max = 1, prob = 4000 },  # Composite Bow
+  { item = 2870092, min = 1, max = 1, prob = 1000 },  # Curse Eye Familiar
 ]
 
 [[mob]]
@@ -897,6 +941,7 @@ entries = [
   { item = 1002113, min = 1, max = 1, prob = 4000 },  # Blue Feather Hat
   { item = 2043300, min = 1, max = 1, prob = 3000 },  # Scroll for Dagger for ATT 100%
   { item = 1332002, min = 1, max = 1, prob = 4000 },  # Triple-Tipped Zamadar
+  { item = 2870093, min = 1, max = 1, prob = 1000 },  # Jr. Wraith Familiar
 ]
 
 [[mob]]
@@ -923,6 +968,7 @@ entries = [
   { item = 2041006, min = 1, max = 1, prob = 3000 },  # Scroll for Cape for HP 100%
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 1422007, min = 1, max = 1, prob = 4000 },  # Titan
+  { item = 2870094, min = 1, max = 1, prob = 1000 },  # Lorang Familiar
 ]
 
 [[mob]]
@@ -943,6 +989,7 @@ entries = [
   { item = 2000001, min = 1, max = 1, prob = 10000 },  # Orange Potion
   { item = 1002132, min = 1, max = 1, prob = 4000 },  # Black Swimming Cap
   { item = 1482001, min = 1, max = 1, prob = 4000 },  # Leather Arms
+  { item = 2870098, min = 1, max = 1, prob = 1000 },  # Jr. Boogie Familiar
 ]
 
 [[mob]]
@@ -962,6 +1009,7 @@ entries = [
   { item = 2040400, min = 1, max = 1, prob = 3000 },  # Scroll for Topwear for DEF
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 1422006, min = 1, max = 1, prob = 4000 },  # Pickaxe
+  { item = 2870108, min = 1, max = 1, prob = 1000 },  # Renegade Spores Familiar
 ]
 
 [[mob]]
@@ -984,6 +1032,7 @@ entries = [
   { item = 2048001, min = 1, max = 1, prob = 3000 },  # Scroll for Pet Equip. for Speed 60%
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 1332011, min = 1, max = 1, prob = 4000 },  # Bazlud
+  { item = 2870109, min = 1, max = 1, prob = 1000 },  # Poison Mushroom Familiar
 ]
 
 [[mob]]
@@ -1003,6 +1052,7 @@ entries = [
   { item = 2044312, min = 1, max = 1, prob = 3000 },  # Scroll for Spear for Accuracy 60%
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 1492005, min = 1, max = 1, prob = 4000 },  # Shooting Star
+  { item = 2870110, min = 1, max = 1, prob = 1000 },  # Intoxicated Pig Familiar
 ]
 
 [[mob]]
@@ -1024,6 +1074,7 @@ entries = [
   { item = 2043110, min = 1, max = 1, prob = 3000 },  # Scroll for One-Handed Axe for Accuracy 100%
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 1482004, min = 1, max = 1, prob = 4000 },  # Prime Hands
+  { item = 2870111, min = 1, max = 1, prob = 1000 },  # Helmet Pepe Familiar
 ]
 
 [[mob]]
@@ -1045,6 +1096,7 @@ entries = [
   { item = 2044401, min = 1, max = 1, prob = 3000 },  # Scroll for Pole Arm for ATT 60%
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 1332031, min = 1, max = 1, prob = 4000 },  # Dragon Toenail
+  { item = 2870112, min = 1, max = 1, prob = 1000 },  # Royal Guard Pepe Familiar
 ]
 
 [[mob]]
@@ -1091,6 +1143,7 @@ entries = [
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2870113, min = 1, max = 1, prob = 5000 },  # Grey Yeti and King Pepe Familiar
 ]
 
 [[mob]]
@@ -1164,6 +1217,7 @@ entries = [
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2870114, min = 1, max = 1, prob = 5000 },  # Gold Yeti and King Pepe Familiar
 ]
 
 [[mob]]
@@ -1244,6 +1298,7 @@ entries = [
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2870115, min = 1, max = 1, prob = 5000 },  # White Yeti and King Pepe Familiar
 ]
 
 [[mob]]
@@ -1307,6 +1362,7 @@ entries = [
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2870116, min = 1, max = 1, prob = 5000 },  # Prime Minister Familiar
 ]
 
 [[mob]]
@@ -1354,6 +1410,7 @@ entries = [
 [[mob]]
 id = 3400003  # Yeti Doll Claw Game, level 40
 entries = [
+  { item = 2870120, min = 1, max = 1, prob = 1000 },  # Yeti Doll Claw Game Familiar
 ]
 
 [[mob]]
@@ -1378,11 +1435,13 @@ entries = [
   { item = 1082069, min = 1, max = 1, prob = 4000 },  # Mithril Scaler
   { item = 1061071, min = 1, max = 1, prob = 4000 },  # Dark Shadow Pants
   { item = 2000003, min = 1, max = 1, prob = 10000 },  # Blue Potion
+  { item = 2870121, min = 1, max = 1, prob = 1000 },  # Jr. Pepe Doll Claw Game Familiar
 ]
 
 [[mob]]
 id = 3400007  # Transformed Doll Claw Game, level 41
 entries = [
+  { item = 2870122, min = 1, max = 1, prob = 1000 },  # Transformed Doll Claw Game Familiar
 ]
 
 [[mob]]
@@ -1397,6 +1456,7 @@ entries = [
   { item = 2041000, min = 1, max = 1, prob = 3000 },  # Scroll for Cape for Magic DEF 100%
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 1402002, min = 1, max = 1, prob = 4000 },  # Scimitar
+  { item = 2870123, min = 1, max = 1, prob = 1000 },  # Transformed Doll Claw Game Familiar
 ]
 
 [[mob]]
@@ -1421,6 +1481,7 @@ entries = [
   { item = 2040824, min = 1, max = 1, prob = 3000 },  # Scroll for Gloves for HP 60%
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 2070009, min = 1, max = 1, prob = 10000 },  # Wooden Top, dump
+  { item = 2870127, min = 1, max = 1, prob = 1000 },  # Copper Drake Familiar
 ]
 
 [[mob]]
@@ -1442,6 +1503,7 @@ entries = [
   { item = 2040319, min = 1, max = 1, prob = 3000 },  # Scroll for Earring for LUK 100%
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 1342002, min = 1, max = 1, prob = 4000 },  # Justice Katara
+  { item = 2870128, min = 1, max = 1, prob = 1000 },  # Tortie Familiar
 ]
 
 [[mob]]
@@ -1461,6 +1523,7 @@ entries = [
   { item = 2043800, min = 1, max = 1, prob = 3000 },  # Scroll for Staff for Magic Attack 100%
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 1312005, min = 1, max = 1, prob = 4000 },  # Fireman's Axe
+  { item = 2870131, min = 1, max = 1, prob = 1000 },  # Cold Eye Familiar
 ]
 
 [[mob]]
@@ -1484,6 +1547,7 @@ entries = [
   { item = 2044410, min = 1, max = 1, prob = 3000 },  # Scroll for Pole-Arm for Accuracy 100%
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 1312003, min = 1, max = 1, prob = 4000 },  # Mithril Axe
+  { item = 2870132, min = 1, max = 1, prob = 1000 },  # Zombie Lupin Familiar
 ]
 
 [[mob]]
@@ -1507,6 +1571,7 @@ entries = [
   { item = 1002121, min = 1, max = 1, prob = 4000 },  # Brown Robin Hat
   { item = 2040600, min = 1, max = 1, prob = 3000 },  # Scroll for Bottomwear for DEF 100%
   { item = 1462003, min = 1, max = 1, prob = 4000 },  # Balanche
+  { item = 2870133, min = 1, max = 1, prob = 1000 },  # Wraith Familiar
 ]
 
 [[mob]]
@@ -1527,6 +1592,7 @@ entries = [
   { item = 2044805, min = 1, max = 1, prob = 3000 },  # Scroll for Knuckle for Accuracy 100%
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 1322014, min = 1, max = 1, prob = 4000 },  # War Hammer
+  { item = 2870134, min = 1, max = 1, prob = 1000 },  # Iron Hog Familiar
 ]
 
 [[mob]]
@@ -1547,6 +1613,7 @@ entries = [
   { item = 2040621, min = 1, max = 1, prob = 3000 },  # Scroll for Bottomwear for HP 60%
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 1372012, min = 1, max = 1, prob = 4000 },  # Crystal Wand
+  { item = 2870135, min = 1, max = 1, prob = 1000 },  # Clang Familiar
 ]
 
 [[mob]]
@@ -1567,6 +1634,7 @@ entries = [
   { item = 2043210, min = 1, max = 1, prob = 3000 },  # Scroll for One-Handed BW for Accuracy 100%
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 1312005, min = 1, max = 1, prob = 4000 },  # Fireman's Axe
+  { item = 2870154, min = 1, max = 1, prob = 1000 },  # Skeledog Familiar
 ]
 
 [[mob]]
@@ -1590,6 +1658,7 @@ entries = [
   { item = 2044212, min = 1, max = 1, prob = 3000 },  # Scroll for Two-Handed BW for Accuracy 60%
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 1322015, min = 1, max = 1, prob = 4000 },  # Heavy Hammer
+  { item = 2870155, min = 1, max = 1, prob = 1000 },  # Mummydog Familiar
 ]
 
 [[mob]]
@@ -1610,6 +1679,7 @@ entries = [
   { item = 2040003, min = 1, max = 1, prob = 3000 },  # Scroll for Helmet for HP 100%
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 2070008, min = 1, max = 1, prob = 10000 },  # Snowball
+  { item = 2870159, min = 1, max = 1, prob = 1000 },  # Iron Boar Familiar
 ]
 
 [[mob]]
@@ -1628,6 +1698,7 @@ entries = [
   { item = 2040625, min = 1, max = 1, prob = 3000 },  # Scroll for Bottomwear for DEX 60%
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 2070008, min = 1, max = 1, prob = 10000 },  # Snowball
+  { item = 2870171, min = 1, max = 1, prob = 1000 },  # Blue Perfume Familiar
 ]
 
 [[mob]]
@@ -1646,6 +1717,7 @@ entries = [
   { item = 2041018, min = 1, max = 1, prob = 3000 },  # Scroll for Cape for DEX 100%
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 1322016, min = 1, max = 1, prob = 4000 },  # Jacker
+  { item = 2870172, min = 1, max = 1, prob = 1000 },  # Yellow Perfume Familiar
 ]
 
 [[mob]]
@@ -1664,6 +1736,7 @@ entries = [
   { item = 2041021, min = 1, max = 1, prob = 3000 },  # Scroll for Cape for LUK 100%
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 1462004, min = 1, max = 1, prob = 4000 },  # Eagle Crow
+  { item = 2870173, min = 1, max = 1, prob = 1000 },  # Pink Perfume Familiar
 ]
 
 [[mob]]
@@ -1682,6 +1755,7 @@ entries = [
   { item = 2041003, min = 1, max = 1, prob = 3000 },  # Scroll for Cape for Weapon DEF 100%
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 2330001, min = 1, max = 1, prob = 10000 },  # Split Bullet
+  { item = 2870174, min = 1, max = 1, prob = 1000 },  # Kid Mannequin Familiar
 ]
 
 [[mob]]
@@ -1700,6 +1774,7 @@ entries = [
   { item = 2041009, min = 1, max = 1, prob = 3000 },  # Scroll for Cape for MP 100%
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 1462005, min = 1, max = 1, prob = 4000 },  # Heckler
+  { item = 2870175, min = 1, max = 1, prob = 1000 },  # Female Mannequin Familiar
 ]
 
 [[mob]]
@@ -1718,6 +1793,7 @@ entries = [
   { item = 2044012, min = 1, max = 1, prob = 3000 },  # Scroll for Two-Handed Sword for Accuracy 60%
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 2070003, min = 1, max = 1, prob = 10000 },  # Kumbi Throwing-Stars
+  { item = 2870176, min = 1, max = 1, prob = 1000 },  # Male Mannequin Familiar
 ]
 
 [[mob]]
@@ -1736,6 +1812,7 @@ entries = [
   { item = 2040902, min = 1, max = 1, prob = 3000 },  # Scroll for Shield for DEF 10%
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 1472018, min = 1, max = 1, prob = 4000 },  # Steel Slain
+  { item = 2870177, min = 1, max = 1, prob = 1000 },  # Latest Hits Compilation Familiar
 ]
 
 [[mob]]
@@ -1754,6 +1831,7 @@ entries = [
   { item = 2040621, min = 1, max = 1, prob = 3000 },  # Scroll for Bottomwear for HP 60%
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 1442005, min = 1, max = 1, prob = 4000 },  # The Nine Dragons
+  { item = 2870178, min = 1, max = 1, prob = 1000 },  # Greatest Oldies Familiar
 ]
 
 [[mob]]
@@ -1772,6 +1850,7 @@ entries = [
   { item = 2043201, min = 1, max = 1, prob = 3000 },  # Scroll for One-Handed BW for ATT 60%
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 1342002, min = 1, max = 1, prob = 4000 },  # Justice Katara
+  { item = 2870179, min = 1, max = 1, prob = 1000 },  # Cheap Amplifier Familiar
 ]
 
 [[mob]]
@@ -1790,6 +1869,7 @@ entries = [
   { item = 2040700, min = 1, max = 1, prob = 3000 },  # Scroll for Shoes for Avoidability 100%
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 1412003, min = 1, max = 1, prob = 4000 },  # The Rising
+  { item = 2870180, min = 1, max = 1, prob = 1000 },  # Fancy Amplifier Familiar
 ]
 
 [[mob]]
@@ -1836,6 +1916,7 @@ entries = [
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2870181, min = 1, max = 1, prob = 5000 },  # Spirit of Rock Familiar
 ]
 
 [[mob]]
@@ -1843,6 +1924,7 @@ id = 5090000  # Shade, level 45
 entries = [
   { item = 4000413, min = 1, max = 1, prob = 400000 },  # Someone's Hat
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2870182, min = 1, max = 1, prob = 1000 },  # Shade Familiar
 ]
 
 [[mob]]
@@ -1866,6 +1948,7 @@ entries = [
   { item = 2041007, min = 1, max = 1, prob = 3000 },  # Scroll for Cape for HP 60%
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 1342003, min = 1, max = 1, prob = 4000 },  # Majestic Katara
+  { item = 2870203, min = 1, max = 1, prob = 1000 },  # Drake Familiar
 ]
 
 [[mob]]
@@ -1882,6 +1965,7 @@ entries = [
   { item = 1032003, min = 1, max = 1, prob = 4000 },  # Amethyst Earrings
   { item = 2040900, min = 1, max = 1, prob = 3000 },  # Scroll for Shield for DEF 100%
   { item = 1372002, min = 1, max = 1, prob = 4000 },  # Metal Wand
+  { item = 2870204, min = 1, max = 1, prob = 1000 },  # Stone Golem Familiar
 ]
 
 [[mob]]
@@ -1906,6 +1990,7 @@ entries = [
   { item = 2044310, min = 1, max = 1, prob = 3000 },  # Scroll for Spear for Accuracy 100%
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 1432002, min = 1, max = 1, prob = 4000 },  # Forked Spear
+  { item = 2870205, min = 1, max = 1, prob = 1000 },  # Dark Stone Golem Familiar
 ]
 
 [[mob]]
@@ -1928,6 +2013,7 @@ entries = [
   { item = 2040900, min = 1, max = 1, prob = 3000 },  # Scroll for Shield for DEF 100%
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 1452003, min = 1, max = 1, prob = 4000 },  # Composite Bow
+  { item = 2870206, min = 1, max = 1, prob = 1000 },  # Croco Familiar
 ]
 
 [[mob]]
@@ -1946,6 +2032,7 @@ entries = [
   { item = 2040926, min = 1, max = 1, prob = 3000 },  # Scroll for Shield for HP 100%
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 1302003, min = 1, max = 1, prob = 4000 },  # Eloon
+  { item = 2870212, min = 1, max = 1, prob = 1000 },  # Mixed Golem Familiar
 ]
 
 [[mob]]
@@ -1965,6 +2052,7 @@ entries = [
   { item = 2040300, min = 1, max = 1, prob = 3000 },  # Scroll for Earring for INT 100%
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 1442009, min = 1, max = 1, prob = 4000 },  # Crescent Polearm
+  { item = 2870213, min = 1, max = 1, prob = 1000 },  # Skeleton Soldier Familiar
 ]
 
 [[mob]]
@@ -2022,6 +2110,7 @@ entries = [
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2870217, min = 1, max = 1, prob = 5000 },  # King Clang Familiar
 ]
 
 [[mob]]
@@ -2075,6 +2164,7 @@ entries = [
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2870218, min = 1, max = 1, prob = 5000 },  # Faust Familiar
 ]
 
 [[mob]]
@@ -2096,6 +2186,7 @@ entries = [
   { item = 2044600, min = 1, max = 1, prob = 3000 },  # Scroll for Crossbow for ATT 100%
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 1412002, min = 1, max = 1, prob = 4000 },  # Steel Axe
+  { item = 2870226, min = 1, max = 1, prob = 1000 },  # Malady Familiar
 ]
 
 [[mob]]
@@ -2121,6 +2212,7 @@ entries = [
   { item = 2044212, min = 1, max = 1, prob = 3000 },  # Scroll for Two-Handed BW for Accuracy 60%
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 1372014, min = 1, max = 1, prob = 4000 },  # Evil Tale
+  { item = 2870235, min = 1, max = 1, prob = 1000 },  # Red Drake Familiar
 ]
 
 [[mob]]
@@ -2158,6 +2250,7 @@ entries = [
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2870236, min = 1, max = 1, prob = 5000 },  # Mushmom Familiar
 ]
 
 [[mob]]
@@ -2209,6 +2302,7 @@ entries = [
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2870247, min = 1, max = 1, prob = 5000 },  # Dyle Familiar
 ]
 
 [[mob]]
@@ -2230,6 +2324,7 @@ entries = [
   { item = 2040927, min = 1, max = 1, prob = 3000 },  # Scroll for Shield for HP 60%
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 2070005, min = 1, max = 1, prob = 10000 },  # Steely Throwing-Knives
+  { item = 2870249, min = 1, max = 1, prob = 1000 },  # Wild Kargo Familiar
 ]
 
 [[mob]]
@@ -2257,6 +2352,7 @@ entries = [
   { item = 2040702, min = 1, max = 1, prob = 3000 },  # Scroll for Shoes for Avoidability 10%
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 2070003, min = 1, max = 1, prob = 10000 },  # Kumbi Throwing-Stars, dump
+  { item = 2870256, min = 1, max = 1, prob = 1000 },  # Ice Drake Familiar
 ]
 
 [[mob]]
@@ -2281,6 +2377,7 @@ entries = [
   { item = 2043301, min = 1, max = 1, prob = 3000 },  # Scroll for Dagger for ATT 60%
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 1312009, min = 1, max = 1, prob = 4000 },  # Hawkhead
+  { item = 2870257, min = 1, max = 1, prob = 1000 },  # Dark Drake Familiar
 ]
 
 [[mob]]
@@ -2301,6 +2398,7 @@ entries = [
   { item = 2040513, min = 1, max = 1, prob = 3000 },  # Scroll for Overall Armor for INT 60%
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 1472013, min = 1, max = 1, prob = 4000 },  # Dark Guardian
+  { item = 2870258, min = 1, max = 1, prob = 1000 },  # Officer Skeleton Familiar
 ]
 
 [[mob]]
@@ -2337,6 +2435,7 @@ entries = [
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2870262, min = 1, max = 1, prob = 5000 },  # Zombie Mushmom Familiar
 ]
 
 [[mob]]
@@ -2358,6 +2457,7 @@ entries = [
   { item = 2040421, min = 1, max = 1, prob = 3000 },  # Scroll for Topwear for HP 60%
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 1492008, min = 1, max = 1, prob = 4000 },  # Burning Hell
+  { item = 2870279, min = 1, max = 1, prob = 1000 },  # Tauromacis Familiar
 ]
 
 [[mob]]
@@ -2380,6 +2480,7 @@ entries = [
   { item = 2048001, min = 1, max = 1, prob = 3000 },  # Scroll for Pet Equip. for Speed 60%
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 1472025, min = 1, max = 1, prob = 4000 },  # Dark Gigantic
+  { item = 2870280, min = 1, max = 1, prob = 1000 },  # Taurospear Familiar
 ]
 
 [[mob]]
@@ -2400,6 +2501,7 @@ entries = [
   { item = 2041015, min = 1, max = 1, prob = 3000 },  # Scroll for Cape for INT 100%
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 1412004, min = 1, max = 1, prob = 4000 },  # Niam
+  { item = 2870282, min = 1, max = 1, prob = 1000 },  # Commander Skeleton Familiar
 ]
 
 [[mob]]
@@ -2446,6 +2548,7 @@ entries = [
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2870311, min = 1, max = 1, prob = 5000 },  # Jr. Balrog Familiar
 ]
 
 [[mob]]
@@ -2475,6 +2578,7 @@ entries = [
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 2430182, min = 1, max = 1, prob = 10000 },  # Special Beauty Coupon
+  { item = 2870370, min = 1, max = 1, prob = 5000 },  # Blue Mushmom Familiar
 ]
 
 [[mob]]
@@ -2562,6 +2666,7 @@ entries = [
   { item = 4001008, min = 1, max = 1, prob = 400000 },  # Pass
   { item = 1072369, min = 1, max = 1, prob = 4000 },  # Squishy Shoes
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2870392, min = 1, max = 1, prob = 5000 },  # King Slime Familiar
 ]
 
 [[mob]]
@@ -2584,6 +2689,7 @@ entries = [
   { item = 1052095, min = 1, max = 1, prob = 4000 },  # Brown Rocky Suit
   { item = 2330000, min = 1, max = 1, prob = 10000 },  # Bullet
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2870421, min = 1, max = 1, prob = 1000 },  # Cynical Orange Mushroom Familiar
 ]
 
 [[mob]]
@@ -2614,4 +2720,5 @@ entries = [
   { item = 2040901, min = 1, max = 1, prob = 3000 },  # Scroll for Shield for DEF 60%
   { item = 2041001, min = 1, max = 1, prob = 3000 },  # Scroll for Cape for Magic DEF 60%
   { item = 2040402, min = 1, max = 1, prob = 3000 },  # Scroll for Topwear for DEF 10%
+  { item = 2871084, min = 1, max = 1, prob = 5000 },  # Lord Skeleton Familiar
 ]

@@ -26,6 +26,7 @@ entries = [
   { item = 2060000, min = 1, max = 1, prob = 10000 },  # Arrow for Bow, dump
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
   { item = 2430033, min = 1, max = 1, prob = 10000 },  # Christmas Gift Box
+  { item = 2870005, min = 1, max = 1, prob = 1000 },  # Potted Sprout Familiar
 ]
 
 [[mob]]
@@ -51,6 +52,7 @@ entries = [
   { item = 4020005, min = 1, max = 1, prob = 10000 },  # Sapphire Ore, dump
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
   { item = 2430033, min = 1, max = 1, prob = 10000 },  # Christmas Gift Box
+  { item = 2870006, min = 1, max = 1, prob = 1000 },  # Potted Morning Glory Familiar
 ]
 
 [[mob]]
@@ -73,6 +75,7 @@ entries = [
   { item = 4011004, min = 1, max = 1, prob = 10000 },  # Silver Plate, dump
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
   { item = 2430033, min = 1, max = 1, prob = 10000 },  # Christmas Gift Box
+  { item = 2870007, min = 1, max = 1, prob = 1000 },  # Grape Juice Bottle Familiar
 ]
 
 [[mob]]
@@ -99,6 +102,7 @@ entries = [
   { item = 2061000, min = 1, max = 1, prob = 10000 },  # Arrow for Crossbow, dump
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
   { item = 2430033, min = 1, max = 1, prob = 10000 },  # Christmas Gift Box
+  { item = 2870016, min = 1, max = 1, prob = 1000 },  # Patrol Robot Familiar
 ]
 
 [[mob]]
@@ -125,6 +129,7 @@ entries = [
   { item = 2061000, min = 1, max = 1, prob = 10000 },  # Arrow for Crossbow, dump
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
   { item = 2430033, min = 1, max = 1, prob = 10000 },  # Christmas Gift Box
+  { item = 2870017, min = 1, max = 1, prob = 1000 },  # Strange Sign Familiar
 ]
 
 [[mob]]
@@ -151,6 +156,7 @@ entries = [
   { item = 2061000, min = 1, max = 1, prob = 10000 },  # Arrow for Crossbow, dump
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
   { item = 2430033, min = 1, max = 1, prob = 10000 },  # Christmas Gift Box
+  { item = 2870018, min = 1, max = 1, prob = 1000 },  # Serpent Familiar
 ]
 
 [[mob]]
@@ -179,6 +185,7 @@ entries = [
   { item = 2061000, min = 1, max = 1, prob = 10000 },  # Arrow for Crossbow, dump
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
   { item = 2430033, min = 1, max = 1, prob = 10000 },  # Christmas Gift Box
+  { item = 2870038, min = 1, max = 1, prob = 1000 },  # Water Thief Monster Familiar
 ]
 
 [[mob]]
@@ -208,6 +215,7 @@ entries = [
   { item = 2061000, min = 1, max = 1, prob = 10000 },  # Arrow for Crossbow, dump
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
   { item = 2430033, min = 1, max = 1, prob = 10000 },  # Christmas Gift Box
+  { item = 2870039, min = 1, max = 1, prob = 1000 },  # Dust Box Familiar
 ]
 
 [[mob]]
@@ -236,6 +244,7 @@ entries = [
   { item = 2061000, min = 1, max = 1, prob = 10000 },  # Arrow for Crossbow, dump
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
   { item = 2430033, min = 1, max = 1, prob = 10000 },  # Christmas Gift Box
+  { item = 2870040, min = 1, max = 1, prob = 1000 },  # Streetlight Familiar
 ]
 
 [[mob]]
@@ -265,6 +274,7 @@ entries = [
   { item = 2061000, min = 1, max = 1, prob = 10000 },  # Arrow for Crossbow, dump
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
   { item = 2430033, min = 1, max = 1, prob = 10000 },  # Christmas Gift Box
+  { item = 2870041, min = 1, max = 1, prob = 1000 },  # Patrol Robot S Familiar
 ]
 
 [[mob]]
@@ -295,6 +305,7 @@ entries = [
   { item = 2061000, min = 1, max = 1, prob = 10000 },  # Arrow for Crossbow
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
   { item = 2430033, min = 1, max = 1, prob = 10000 },  # Christmas Gift Box
+  { item = 2870075, min = 1, max = 1, prob = 1000 },  # Safety First Familiar
 ]
 
 [[mob]]
@@ -326,6 +337,7 @@ entries = [
   { item = 2061000, min = 1, max = 1, prob = 10000 },  # Arrow for Crossbow
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
   { item = 2430033, min = 1, max = 1, prob = 10000 },  # Christmas Gift Box
+  { item = 2870076, min = 1, max = 1, prob = 1000 },  # Baby Boulder Muncher Familiar
 ]
 
 [[mob]]
@@ -357,6 +369,7 @@ entries = [
   { item = 2061000, min = 1, max = 1, prob = 10000 },  # Arrow for Crossbow
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
   { item = 2430033, min = 1, max = 1, prob = 10000 },  # Christmas Gift Box
+  { item = 2870077, min = 1, max = 1, prob = 1000 },  # Big Boulder Muncher Familiar
 ]
 
 [[mob]]
@@ -398,6 +411,7 @@ entries = [
   { item = 2061000, min = 1, max = 1, prob = 10000 },  # Arrow for Crossbow
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
   { item = 2430033, min = 1, max = 1, prob = 10000 },  # Christmas Gift Box
+  { item = 2870246, min = 1, max = 1, prob = 1000 },  # Guard Robot Familiar
 ]
 
 [[mob]]
@@ -430,6 +444,7 @@ entries = [
   { item = 2061000, min = 1, max = 1, prob = 10000 },  # Arrow for Crossbow
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
   { item = 2430033, min = 1, max = 1, prob = 10000 },  # Christmas Gift Box
+  { item = 2870294, min = 1, max = 1, prob = 1000 },  # Racoco Familiar
 ]
 
 [[mob]]
@@ -462,6 +477,7 @@ entries = [
   { item = 2061000, min = 1, max = 1, prob = 10000 },  # Arrow for Crossbow
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
   { item = 2430033, min = 1, max = 1, prob = 10000 },  # Christmas Gift Box
+  { item = 2870295, min = 1, max = 1, prob = 1000 },  # Big Spider Familiar
 ]
 
 [[mob]]
@@ -493,6 +509,7 @@ entries = [
   { item = 2061000, min = 1, max = 1, prob = 10000 },  # Arrow for Crossbow
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
   { item = 2430033, min = 1, max = 1, prob = 10000 },  # Christmas Gift Box
+  { item = 2870296, min = 1, max = 1, prob = 1000 },  # Cart Bear Familiar
 ]
 
 [[mob]]
@@ -524,6 +541,7 @@ entries = [
   { item = 2061000, min = 1, max = 1, prob = 10000 },  # Arrow for Crossbow
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
   { item = 2430033, min = 1, max = 1, prob = 10000 },  # Christmas Gift Box
+  { item = 2870297, min = 1, max = 1, prob = 1000 },  # Racaroni Familiar
 ]
 
 [[mob]]
@@ -555,6 +573,7 @@ entries = [
   { item = 2061000, min = 1, max = 1, prob = 10000 },  # Arrow for Crossbow
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
   { item = 2430033, min = 1, max = 1, prob = 10000 },  # Christmas Gift Box
+  { item = 2870298, min = 1, max = 1, prob = 1000 },  # Guard Robot L Familiar
 ]
 
 [[mob]]
@@ -584,6 +603,7 @@ entries = [
   { item = 1492010, min = 1, max = 1, prob = 4000 },  # Infinity's Wrath
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
   { item = 2430033, min = 1, max = 1, prob = 10000 },  # Christmas Gift Box
+  { item = 2870304, min = 1, max = 1, prob = 1000 },  # Raco Familiar
 ]
 
 [[mob]]
@@ -617,6 +637,7 @@ entries = [
   { item = 1492011, min = 1, max = 1, prob = 4000 },  # The Peacemaker
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
   { item = 2430033, min = 1, max = 1, prob = 10000 },  # Christmas Gift Box
+  { item = 2870305, min = 1, max = 1, prob = 1000 },  # Security System Familiar
 ]
 
 [[mob]]
@@ -650,6 +671,7 @@ entries = [
   { item = 1452017, min = 1, max = 1, prob = 4000 },  # Metus
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
   { item = 2430033, min = 1, max = 1, prob = 10000 },  # Christmas Gift Box
+  { item = 2870306, min = 1, max = 1, prob = 1000 },  # Enhanced Security System Familiar
 ]
 
 [[mob]]
@@ -689,6 +711,7 @@ entries = [
   { item = 1442020, min = 1, max = 1, prob = 4000 },  # Hellslayer
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
   { item = 2430033, min = 1, max = 1, prob = 10000 },  # Christmas Gift Box
+  { item = 2870307, min = 1, max = 1, prob = 1000 },  # AF Android Familiar
 ]
 
 [[mob]]
@@ -729,6 +752,7 @@ entries = [
   { item = 1402016, min = 1, max = 1, prob = 4000 },  # Devil's Sunrise
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
   { item = 2430033, min = 1, max = 1, prob = 10000 },  # Christmas Gift Box
+  { item = 2870308, min = 1, max = 1, prob = 1000 },  # Broken DF Android Familiar
 ]
 
 [[mob]]
@@ -767,4 +791,5 @@ entries = [
   { item = 1302056, min = 1, max = 1, prob = 4000 },  # Sparta
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
   { item = 2430033, min = 1, max = 1, prob = 10000 },  # Christmas Gift Box
+  { item = 2870309, min = 1, max = 1, prob = 1000 },  # Ore Muncher Familiar
 ]

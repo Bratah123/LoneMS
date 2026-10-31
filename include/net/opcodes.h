@@ -2394,6 +2394,8 @@ enum class Server : int32_t {
   kFoxManShowChangeEffect = 510,
   // CFoxMan::OnModified 0x8B68F0
   kFoxManModified = 511,
+  // CUser::OnFamiliarPacket 0x14185A0 case 513
+  kFamiliarEnterField = 513,
   // CFamiliar::OnMove 0x738400
   kFamiliarMove = 514,
   // CFamiliar::OnHit 0x73D680
@@ -2402,6 +2404,10 @@ enum class Server : int32_t {
   kFamiliarAttack = 516,
   // CFamiliar::OnRename 0x73D5E0
   kFamiliarRename = 517,
+  // CUser::OnFamiliarPacket 0x14185A0 case 518
+  kFamiliarTransferField = 518,
+  // CUser::OnFamiliarPacket 0x14185A0 case 519
+  kFamiliarFatigueUpdate = 519,
   // CUser::OnSkillPetPacket 0x1418790
   kSkillPetMove = 521,
   // CSkillPet::OnAction 0x60BE00

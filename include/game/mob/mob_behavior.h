@@ -43,6 +43,7 @@ enum class MobReviveChoice : uint8_t {
 enum class MobDamageSource : uint8_t {
   kAttack,
   kSummonAttack,
+  kFamiliarAttack,
   kInstantKill,
   kBehavior,
   // An encounter's DamageMob, such as a damage sink

@@ -26,6 +26,8 @@
 #include "server/server_config.h"
 #include "util/log.h"
 #include "util/time.h"
+#include "world/friends/friend.h"
+#include "world/friends/friend_service.h"
 #include "world/guild/guild_service.h"
 
 namespace lonems::server {
@@ -300,26 +302,31 @@ void ChatServer::SendGuildChat(ChatSession& session, const uint32_t guild_id,
 
 void ChatServer::SendFriendChat(ChatSession& session,
                                 const std::string_view text) {
-  if (!session.logged_in()) {
+  if (!session.logged_in() || friends_ == nullptr) {
     return;
   }
   const uint32_t speaker_id = session.character_id();
   const uint32_t speaker_account_id = session.account_id();
-  CheckLine(
-      session, text,
-      [this, speaker_id, speaker_account_id](const std::string& line) {
-        ChatSession* speaker = FindSession(speaker_id);
-        if (speaker == nullptr) {
-          return;
-        }
-        speaker->socket().SendPacket(
-            net::packets::chat_socket::FriendChatMessage(
-                speaker_account_id, speaker_id, util::NowUnixMillis(), line));
-        util::LogDebug(
-            "[{}] Friend chat from {} goes to no friend: there is no "
-            "friend list.",
-            name(), speaker_id);
-      });
+  const uint8_t world_id = session.world_id();
+  CheckLine(session, text,
+            [this, speaker_id, speaker_account_id, world_id](std::string line) {
+              world::friends::FriendService* friends = friends_->Find(world_id);
+              if (friends == nullptr) {
+                return;
+              }
+              friends->GetFriendChatRecipients(
+                  speaker_id,
+                  [this, speaker_id, speaker_account_id, world_id,
+                   line = std::move(line)](
+                      const world::friends::FriendChatRecipients& recipients) {
+                    asio::post(
+                        game_context_, [this, speaker_id, speaker_account_id,
+                                        world_id, line, recipients] {
+                          DeliverFriendChat(speaker_id, speaker_account_id,
+                                            world_id, line, recipients);
+                        });
+                  });
+            });
 }
 
 world::guild::GuildService* ChatServer::GuildServiceOf(
@@ -417,6 +424,44 @@ void ChatServer::DeliverGuildChat(const uint32_t speaker_id,
     if (world::guild::GuildService* guilds = guilds_->Find(world_id);
         guilds != nullptr) {
       guilds->SendGuildChat(speaker_id, std::move(missed), text);
+    }
+  }
+}
+
+void ChatServer::DeliverFriendChat(
+    const uint32_t speaker_id, const uint32_t speaker_account_id,
+    const uint8_t world_id, const std::string& text,
+    const world::friends::FriendChatRecipients& recipients) {
+  if (stopped_) {
+    return;
+  }
+  const net::OutPacket packet = net::packets::chat_socket::FriendChatMessage(
+      speaker_account_id, speaker_id, util::NowUnixMillis(), text);
+  world::friends::FriendChatRecipients missed;
+  size_t sent = 0;
+  const ChatSession* logged = nullptr;
+  for (const uint32_t recipient :
+       std::span(recipients.ids).first(recipients.count)) {
+    if (ChatSession* session = FindSession(recipient);
+        session != nullptr && session->world_id() == world_id) {
+      session->socket().SendBroadcastPacket(packet);
+      ++sent;
+      logged = session;
+    } else {
+      missed.Add(recipient);
+    }
+  }
+  if (ChatSession* speaker = FindSession(speaker_id)) {
+    speaker->socket().SendBroadcastPacket(packet);
+    ++sent;
+    logged = speaker;
+  }
+  if (logged != nullptr) {
+    logged->socket().LogBroadcast(packet, sent);
+  }
+  if (missed.count != 0) {
+    if (world::friends::FriendService* friends = friends_->Find(world_id)) {
+      friends->SendFriendChat(speaker_id, missed, text);
     }
   }
 }

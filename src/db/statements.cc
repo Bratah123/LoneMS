@@ -676,6 +676,113 @@ constexpr std::array<StatementDefinition, kStatementCount> kStatements{
      {.id = StatementId::kInsertCharacterCardSlot,
       .sql = "INSERT INTO character_card_decks (account_id, world_id, slot, "
              "character_id) VALUES (?, ?, ?, ?)"},
+     {.id = StatementId::kSelectFriends,
+      .sql = "SELECT f.friend_id, c.account_id, c.name, f.flag, "
+             "f.requested_at, f.friend_group, f.friend_memo FROM friends f "
+             "JOIN characters c ON c.id = f.friend_id WHERE f.character_id = "
+             "?"},
+     {.id = StatementId::kSelectAccountFriends,
+      .sql = "SELECT af.friend_account_id, af.friend_id, COALESCE(c.name, ''), "
+             "af.flag, af.requested_at, af.friend_group, af.friend_nick, "
+             "af.friend_memo, af.converted FROM account_friends af LEFT JOIN "
+             "characters c ON c.id = af.friend_id AND c.account_id = "
+             "af.friend_account_id WHERE af.account_id = ? AND af.world_id = "
+             "?"},
+     {.id = StatementId::kSelectMessengerMode,
+      .sql = "SELECT messenger_mode FROM friend_settings WHERE character_id = "
+             "?"},
+     {.id = StatementId::kUpsertMessengerMode,
+      .sql = "INSERT INTO friend_settings (character_id, messenger_mode) "
+             "VALUES (?, ?) ON DUPLICATE KEY UPDATE messenger_mode = "
+             "VALUES(messenger_mode)"},
+     {.id = StatementId::kSelectFriendTarget,
+      .sql = "SELECT c.id, c.account_id, c.world_id, c.name, a.grade_code FROM "
+             "characters c JOIN accounts a ON a.id = c.account_id WHERE c.name "
+             "= ?"},
+     {.id = StatementId::kSelectFriendRow,
+      .sql = "SELECT flag, requested_at, friend_group, friend_memo FROM "
+             "friends WHERE character_id = ? AND friend_id = ?"},
+     {.id = StatementId::kSelectAccountFriendRow,
+      .sql = "SELECT friend_id, flag, requested_at, friend_group, friend_memo, "
+             "converted FROM account_friends WHERE account_id = ? AND world_id "
+             "= ? AND friend_account_id = ?"},
+     {.id = StatementId::kCountFriendsBetweenAccounts,
+      .sql = "SELECT COUNT(*) FROM friends f JOIN characters o ON o.id = "
+             "f.character_id JOIN characters t ON t.id = f.friend_id WHERE "
+             "o.account_id = ? AND o.world_id = ? AND t.account_id = ?"},
+     {.id = StatementId::kSelectFriendCapacities,
+      .sql = "SELECT c.id, e.friend_max, (SELECT COUNT(*) FROM friends f WHERE "
+             "f.character_id = c.id AND f.flag <> 1), (SELECT COUNT(*) FROM "
+             "friends f WHERE f.character_id = c.id AND f.flag = 1) FROM "
+             "characters c JOIN character_data_ex e ON e.character_id = c.id "
+             "WHERE c.account_id = ? AND c.world_id = ?"},
+     {.id = StatementId::kCountAccountFriendEntries,
+      .sql = "SELECT COUNT(*), CAST(COALESCE(SUM(flag = 6), 0) AS SIGNED) FROM "
+             "account_friends WHERE account_id = ? AND world_id = ?"},
+     {.id = StatementId::kUpsertFriend,
+      .sql = "INSERT INTO friends (character_id, friend_id, flag, "
+             "requested_at, friend_group, friend_memo) VALUES (?, ?, ?, ?, ?, "
+             "?) ON DUPLICATE KEY UPDATE flag = VALUES(flag), requested_at = "
+             "VALUES(requested_at), friend_group = VALUES(friend_group), "
+             "friend_memo = VALUES(friend_memo)"},
+     {.id = StatementId::kUpdateFriendFlag,
+      .sql = "UPDATE friends SET flag = ?, requested_at = 0 WHERE character_id "
+             "= ? AND friend_id = ?"},
+     {.id = StatementId::kDeleteFriendPair,
+      .sql = "DELETE FROM friends WHERE (character_id = ? AND friend_id = ?) "
+             "OR (character_id = ? AND friend_id = ?)"},
+     {.id = StatementId::kUpdateFriendGroup,
+      .sql = "UPDATE friends SET friend_group = ? WHERE character_id = ? AND "
+             "friend_id = ?"},
+     {.id = StatementId::kUpdateFriendMemo,
+      .sql = "UPDATE friends SET friend_memo = ? WHERE character_id = ? AND "
+             "friend_id = ?"},
+     {.id = StatementId::kUpsertAccountFriend,
+      .sql =
+          "INSERT INTO account_friends (account_id, world_id, "
+          "friend_account_id, friend_id, flag, friend_group, friend_nick, "
+          "friend_memo, converted, requested_at) VALUES (?, ?, ?, ?, ?, ?, "
+          "?, ?, ?, ?) ON DUPLICATE KEY UPDATE friend_id = "
+          "VALUES(friend_id), flag = VALUES(flag), friend_group = "
+          "VALUES(friend_group), friend_nick = VALUES(friend_nick), "
+          "friend_memo = VALUES(friend_memo), converted = VALUES(converted), "
+          "requested_at = VALUES(requested_at)"},
+     {.id = StatementId::kUpdateAccountFriendFlag,
+      .sql = "UPDATE account_friends SET flag = ?, requested_at = 0, converted "
+             "= 0 WHERE account_id = ? AND world_id = ? AND friend_account_id "
+             "= ?"},
+     {.id = StatementId::kDeleteAccountFriendPair,
+      .sql = "DELETE FROM account_friends WHERE world_id = ? AND ((account_id "
+             "= ? AND friend_account_id = ?) OR (account_id = ? AND "
+             "friend_account_id = ?))"},
+     {.id = StatementId::kUpdateAccountFriendGroup,
+      .sql = "UPDATE account_friends SET friend_group = ? WHERE account_id = ? "
+             "AND world_id = ? AND friend_account_id = ?"},
+     {.id = StatementId::kUpdateAccountFriendNickMemo,
+      .sql = "UPDATE account_friends SET friend_nick = ?, friend_memo = ? "
+             "WHERE account_id = ? AND world_id = ? AND friend_account_id = ?"},
+     {.id = StatementId::kUpdateAccountFriendMemo,
+      .sql = "UPDATE account_friends SET friend_memo = ? WHERE account_id = ? "
+             "AND world_id = ? AND friend_account_id = ?"},
+     {.id = StatementId::kUpdateAccountFriendShown,
+      .sql = "UPDATE account_friends SET friend_id = ? WHERE world_id = ? AND "
+             "friend_account_id = ? AND converted = 0"},
+     {.id = StatementId::kSelectExpiredFriends,
+      .sql = "SELECT friend_id, requested_at FROM friends WHERE character_id = "
+             "? AND requested_at <> 0 AND requested_at <= ?"},
+     {.id = StatementId::kSelectExpiredAccountFriends,
+      .sql = "SELECT friend_account_id, requested_at FROM account_friends "
+             "WHERE account_id = ? AND world_id = ? AND requested_at <> 0 AND "
+             "requested_at <= ?"},
+     {.id = StatementId::kSelectAccountFriendsShowing,
+      .sql = "SELECT account_id, friend_account_id FROM account_friends WHERE "
+             "world_id = ? AND friend_id = ?"},
+     {.id = StatementId::kSelectFirstCharacterOfAccount,
+      .sql = "SELECT id, name FROM characters WHERE account_id = ? AND "
+             "world_id = ? ORDER BY id LIMIT 1"},
+     {.id = StatementId::kRepointAccountFriend,
+      .sql = "UPDATE account_friends SET friend_id = ?, converted = 0 WHERE "
+             "world_id = ? AND friend_account_id = ?"},
 #define LONEMS_RECORD_STATEMENTS(Type, member, table, columns, placeholders)   \
   {.id = StatementId::kSelect##Type##Records,                                  \
    .sql =                                                                      \

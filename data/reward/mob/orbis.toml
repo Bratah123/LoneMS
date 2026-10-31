@@ -24,6 +24,7 @@ entries = [
   { item = 2040516, min = 1, max = 1, prob = 3000 },  # Scroll for Overall Armor for LUK 60%
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 1452006, min = 1, max = 1, prob = 4000 },  # Red Viper
+  { item = 2870061, min = 1, max = 1, prob = 1000 },  # Sentinel Familiar
 ]
 
 [[mob]]
@@ -50,6 +51,7 @@ entries = [
   { item = 2044301, min = 1, max = 1, prob = 3000 },  # Scroll for Spear for ATT 60%
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 1312016, min = 1, max = 1, prob = 4000 },  # Contra Axe
+  { item = 2870079, min = 1, max = 1, prob = 1000 },  # Jr. Cellion Familiar
 ]
 
 [[mob]]
@@ -76,6 +78,7 @@ entries = [
   { item = 2040316, min = 1, max = 1, prob = 3000 },  # Scroll for Earring for DEX 100%
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 1382019, min = 1, max = 1, prob = 4000 },  # Hall Staff
+  { item = 2870080, min = 1, max = 1, prob = 1000 },  # Jr. Lioner Familiar
 ]
 
 [[mob]]
@@ -102,6 +105,7 @@ entries = [
   { item = 2044501, min = 1, max = 1, prob = 3000 },  # Scroll for Bow for ATT 60%
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 1332014, min = 1, max = 1, prob = 4000 },  # Gephart
+  { item = 2870081, min = 1, max = 1, prob = 1000 },  # Jr. Grupin Familiar
 ]
 
 [[mob]]
@@ -124,6 +128,7 @@ entries = [
   { item = 2048001, min = 1, max = 1, prob = 3000 },  # Scroll for Pet Equip. for Speed 60%
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 1432006, min = 1, max = 1, prob = 4000 },  # Holy Spear
+  { item = 2870088, min = 1, max = 1, prob = 1000 },  # Scuba Pepe Familiar
 ]
 
 [[mob]]
@@ -148,6 +153,8 @@ entries = [
   { item = 2040703, min = 1, max = 1, prob = 3000 },  # Scroll for Shoes for Jump 100%
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 1482005, min = 1, max = 1, prob = 4000 },  # Silver Maiden
+  { item = 2870097, min = 1, max = 1, prob = 1000 },  # Star Pixie Familiar
+  { item = 2872041, min = 1, max = 1, prob = 1000 },  # Star Pixie Familiar
 ]
 
 [[mob]]
@@ -216,6 +223,7 @@ entries = [
   { item = 2043001, min = 1, max = 1, prob = 3000 },  # Scroll for One-Handed Sword for ATT 60%
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 1482007, min = 1, max = 1, prob = 4000 },  # Fury Claw
+  { item = 2870136, min = 1, max = 1, prob = 1000 },  # Lunar Pixie Familiar
 ]
 
 [[mob]]
@@ -239,6 +247,7 @@ entries = [
   { item = 2041001, min = 1, max = 1, prob = 3000 },  # Scroll for Cape for Magic DEF 60%
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 2070001, min = 1, max = 1, prob = 10000 },  # Wolbi Throwing-Stars
+  { item = 2870191, min = 1, max = 1, prob = 1000 },  # Luster Pixie Familiar
 ]
 
 [[mob]]
@@ -263,6 +272,7 @@ entries = [
   { item = 2043017, min = 1, max = 1, prob = 3000 },  # Scroll for One-Handed Sword for Accuracy 60%
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 1452008, min = 1, max = 1, prob = 4000 },  # Olympus
+  { item = 2870192, min = 1, max = 1, prob = 1000 },  # Cellion Familiar
 ]
 
 [[mob]]
@@ -285,6 +295,7 @@ entries = [
   { item = 2043701, min = 1, max = 1, prob = 3000 },  # Scroll for Wand for Magic Attack 60%
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 1472021, min = 1, max = 1, prob = 4000 },  # Dark Slain
+  { item = 2870193, min = 1, max = 1, prob = 1000 },  # Lioner Familiar
 ]
 
 [[mob]]
@@ -311,6 +322,7 @@ entries = [
   { item = 2040602, min = 1, max = 1, prob = 3000 },  # Scroll for Bottomwear for DEF 10%
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 1332016, min = 1, max = 1, prob = 4000 },  # Sai
+  { item = 2870194, min = 1, max = 1, prob = 1000 },  # Grupin Familiar
 ]
 
 [[mob]]
@@ -332,6 +344,7 @@ entries = [
   { item = 2040421, min = 1, max = 1, prob = 3000 },  # Scroll for Topwear for HP 60%
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 1452007, min = 1, max = 1, prob = 4000 },  # Vaulter 2000
+  { item = 2870214, min = 1, max = 1, prob = 1000 },  # Jr. Sentinel Familiar
 ]
 
 [[mob]]
@@ -355,6 +368,7 @@ entries = [
   { item = 2040324, min = 1, max = 1, prob = 3000 },  # Scroll for Earring for HP 100%
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 1432003, min = 1, max = 1, prob = 4000 },  # Nakamaki
+  { item = 2870215, min = 1, max = 1, prob = 1000 },  # Ice Sentinel Familiar
 ]
 
 [[mob]]
@@ -378,6 +392,7 @@ entries = [
   { item = 2044805, min = 1, max = 1, prob = 3000 },  # Scroll for Knuckle for Accuracy 100%
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 1372000, min = 1, max = 1, prob = 4000 },  # Fairy Wand
+  { item = 2870216, min = 1, max = 1, prob = 1000 },  # Fire Sentinel Familiar
 ]
 
 [[mob]]
@@ -404,6 +419,7 @@ entries = [
   { item = 2048004, min = 1, max = 1, prob = 3000 },  # Scroll for Pet Equip. for Jump 60%
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 1312006, min = 1, max = 1, prob = 4000 },  # Dankke
+  { item = 2870224, min = 1, max = 1, prob = 1000 },  # Leatty Familiar
 ]
 
 [[mob]]
@@ -428,6 +444,7 @@ entries = [
   { item = 2040301, min = 1, max = 1, prob = 3000 },  # Scroll for Earring for INT 60%
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 1382001, min = 1, max = 1, prob = 4000 },  # Arc Staff
+  { item = 2870225, min = 1, max = 1, prob = 1000 },  # Dark Leatty Familiar
 ]
 
 [[mob]]
@@ -452,6 +469,7 @@ entries = [
   { item = 2040620, min = 1, max = 1, prob = 3000 },  # Scroll for Bottomwear for HP 100%
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 1372012, min = 1, max = 1, prob = 4000 },  # Crystal Wand
+  { item = 2870227, min = 1, max = 1, prob = 1000 },  # Jr. Pepe Familiar
 ]
 
 [[mob]]
@@ -466,6 +484,7 @@ entries = [
   { item = 2041000, min = 1, max = 1, prob = 3000 },  # Scroll for Cape for Magic DEF 100%
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 1332003, min = 1, max = 1, prob = 4000 },  # Shinkita
+  { item = 2870254, min = 1, max = 1, prob = 1000 },  # Jr. Lucida Familiar
 ]
 
 [[mob]]
@@ -490,6 +509,7 @@ entries = [
   { item = 2040418, min = 1, max = 1, prob = 3000 },  # Scroll for Topwear for STR 60%
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 1422009, min = 1, max = 1, prob = 4000 },  # The Blessing
+  { item = 2870272, min = 1, max = 1, prob = 1000 },  # Lucida Familiar
 ]
 
 [[mob]]
@@ -535,6 +555,7 @@ entries = [
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2870335, min = 1, max = 1, prob = 5000 },  # Crimson Balrog Familiar
 ]
 
 [[mob]]
@@ -596,6 +617,7 @@ entries = [
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2870363, min = 1, max = 1, prob = 5000 },  # Eliza Familiar
 ]
 
 [[mob]]
@@ -603,6 +625,7 @@ id = 9300039  # Papa Pixie, level 58
 entries = [
   { item = 4001054, min = 1, max = 1, prob = 400000 },  # Even Stranger Seed
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2870406, min = 1, max = 1, prob = 5000 },  # Papa Pixie Familiar
 ]
 
 [[mob]]
@@ -633,4 +656,5 @@ entries = [
   { item = 2041004, min = 1, max = 1, prob = 3000 },  # Scroll for Cape for Weapon DEF 60%
   { item = 2061000, min = 1, max = 1, prob = 10000 },  # Arrow for Crossbow
   { item = 2041010, min = 1, max = 1, prob = 3000 },  # Scroll for Cape for MP 60%
+  { item = 2871085, min = 1, max = 1, prob = 5000 },  # Pixiemom Familiar
 ]

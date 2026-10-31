@@ -15,6 +15,7 @@
 
 #include "db/character_repository.h"
 #include "game/character/character_data.h"
+#include "game/constants/friend_constants.h"
 #include "game/constants/skill_constants.h"
 #include "game/inventory/inventory.h"
 #include "game/item/body_part.h"
@@ -197,8 +198,7 @@ wz::WzProperty EtcImage(const std::string_view image) {
   return etc_wz != nullptr ? etc_wz->root()[image] : wz::WzProperty();
 }
 
-// Etc/ForbiddenName.img, read by CCurseProcess::LoadForbiddenName
-bool IsForbiddenName(const std::string_view name) {
+bool ContainsForbiddenWord(const std::string_view name) {
   const wz::WzProperty words = EtcImage("ForbiddenName.img");
   for (uint32_t index = 0; index < words.child_count(); ++index) {
     const std::string_view word = words.child(index).GetString();
@@ -355,6 +355,10 @@ std::string_view NewCharacterErrorName(const NewCharacterError error) {
       return "invalid skin";
   }
   return "unknown";
+}
+
+bool IsForbiddenName(const std::string_view name) {
+  return ContainsForbiddenWord(name);
 }
 
 bool IsValidCharacterName(const std::string_view name) {
@@ -613,6 +617,7 @@ CharacterData MakeNewCharacter(const NewCharacterPlan& plan,
   row.save_seq = kNewCharacterSaveSeq;
   row.pvp_mode_level = constants::kPvpModeLevel;
   CharacterData data = CharacterData::FromRows(row, {}, {}, {}, {}, 0);
+  data.mutable_ex().friend_max = constants::kDefaultFriendMax;
   if (const int32_t original = skill::GetMissingOriginalLinkedSkill(data);
       original != 0) {
     data.SetSkillRecord(

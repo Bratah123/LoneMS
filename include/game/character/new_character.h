@@ -74,6 +74,8 @@ struct NewCharacterPlan {
 
 // sub_D3F460: 4 to 12 ASCII letters and digits, no ForbiddenName.img word
 [[nodiscard]] bool IsValidCharacterName(std::string_view name);
+// Etc/ForbiddenName.img, read by CCurseProcess::LoadForbiddenName
+[[nodiscard]] bool IsForbiddenName(std::string_view name);
 
 // get_beginner_job_from_race 0x9CD260, nullopt for an unknown race
 [[nodiscard]] std::optional<job::Job> GetBeginnerJobFromRace(int32_t race);

@@ -76,4 +76,61 @@ OutPacket GroupMessage(const GroupMessageType type, const std::string_view name,
   return packet;
 }
 
+OutPacket WhisperFindInField(const WhisperType type,
+                             const std::string_view name,
+                             const uint32_t field_id, const int32_t x,
+                             const int32_t y) {
+  OutPacket packet(opcode::Server::kWhisper);
+  packet.Encode1(static_cast<uint8_t>(type));
+  packet.EncodeStr(name);
+  packet.Encode1(static_cast<uint8_t>(WhisperFindResult::kField));
+  packet.Encode4(field_id);
+  if (type == WhisperType::kFindResult) {
+    packet.Encode4(static_cast<uint32_t>(x));
+    packet.Encode4(static_cast<uint32_t>(y));
+  }
+  return packet;
+}
+
+OutPacket WhisperFound(const WhisperType type, const std::string_view name,
+                       const WhisperFindResult result, const uint32_t value) {
+  OutPacket packet(opcode::Server::kWhisper);
+  packet.Encode1(static_cast<uint8_t>(type));
+  packet.EncodeStr(name);
+  packet.Encode1(static_cast<uint8_t>(result));
+  packet.Encode4(value);
+  return packet;
+}
+
+OutPacket WhisperResult(const WhisperType type, const std::string_view target,
+                        const bool delivered) {
+  OutPacket packet(opcode::Server::kWhisper);
+  packet.Encode1(static_cast<uint8_t>(type));
+  packet.EncodeStr(target);
+  packet.Encode1(delivered ? 1 : 0);
+  return packet;
+}
+
+OutPacket WhisperMessage(const std::string_view sender,
+                         const uint8_t channel_id, const bool is_admin,
+                         const std::string_view text) {
+  OutPacket packet(opcode::Server::kWhisper);
+  packet.Encode1(static_cast<uint8_t>(WhisperType::kWhisper));
+  packet.EncodeStr(sender);
+  packet.Encode1(channel_id);
+  packet.Encode1(is_admin ? 1 : 0);
+  packet.EncodeStr(text);
+  return packet;
+}
+
+OutPacket WhisperBlocked(const std::string_view name) {
+  // CField::OnWhisper 0x7B3855: nonzero prints 170, zero prints 177
+  constexpr uint8_t kWhispersDisabled = 0;
+  OutPacket packet(opcode::Server::kWhisper);
+  packet.Encode1(static_cast<uint8_t>(WhisperType::kBlocked));
+  packet.EncodeStr(name);
+  packet.Encode1(kWhispersDisabled);
+  return packet;
+}
+
 }  // namespace lonems::net::packets::field

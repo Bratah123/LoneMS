@@ -11,6 +11,7 @@ namespace lonems::net::packets::field {
 
 // CField::OnGroupMessage nType, the same value CP 316 sends
 enum class GroupMessageType : uint8_t {
+  kFriend = 0,
   kGuild = 2,
   kAlliance = 3,
 };
@@ -19,6 +20,53 @@ enum class GroupMessageType : uint8_t {
 [[nodiscard]] OutPacket GroupMessage(GroupMessageType type,
                                      std::string_view name,
                                      std::string_view text);
+
+// CP 318 u8 flag. CField::SendChatMsgWhisper 0x7AAEB0 and its senders
+enum class WhisperRequest : uint8_t {
+  kFind = 5,
+  kWhisper = 6,
+  // The target is in the set at dword_1E27BB4 + 92, the client name is unknown
+  kWhisperListed = 7,
+  kBlocked = 0x22,
+  // CTabFriend::OnClick 0x13E1D59, CField::SendLocationWhisper 0x7AB9A0
+  kFindLocation = 0x44,
+  // The StringPool 3872-3877 and 12821 names, the client name is unknown
+  kWhisperReserved = 0x86,
+};
+
+// CField::OnWhisper 0x7B2450 u8 type
+enum class WhisperType : uint8_t {
+  kFindResult = 9,
+  kWhisperResult = 10,
+  kWhisper = 0x12,
+  kBlocked = 0x22,
+  kFindLocationResult = 0x48,
+  kReservedResult = 0x8A,
+};
+
+// CField::OnWhisper 0x7B2BB7 find result
+enum class WhisperFindResult : uint8_t {
+  kField = 1,
+  kCashShop = 2,
+  kChannel = 3,
+  kNotFound = 4,
+};
+
+// CField::OnWhisper 0x7B2450: the x and y go only with kFindResult
+[[nodiscard]] OutPacket WhisperFindInField(WhisperType type,
+                                           std::string_view name,
+                                           uint32_t field_id, int32_t x,
+                                           int32_t y);
+// The value is the channel for kChannel, nothing reads it otherwise
+[[nodiscard]] OutPacket WhisperFound(WhisperType type, std::string_view name,
+                                     WhisperFindResult result,
+                                     uint32_t value = 0);
+[[nodiscard]] OutPacket WhisperResult(WhisperType type, std::string_view target,
+                                      bool delivered);
+[[nodiscard]] OutPacket WhisperMessage(std::string_view sender,
+                                       uint8_t channel_id, bool is_admin,
+                                       std::string_view text);
+[[nodiscard]] OutPacket WhisperBlocked(std::string_view name);
 
 // CField::OnChatLetClientConnect 0x788790 connects the chat socket only when
 // the id is CWvsContext+8724, the local character

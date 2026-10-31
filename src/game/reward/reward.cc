@@ -26,6 +26,7 @@
 #include "game/stat/temporary_stat.h"
 #include "util/numeric.h"
 #include "util/rng.h"
+#include "wz/familiar_info.h"
 #include "wz/game_data.h"
 #include "wz/item_info.h"
 #include "wz/mob_info.h"
@@ -362,7 +363,9 @@ void CompareWithMonsterBook(const RewardInfo& info,
       for (const wz::WzProperty reward : rewards) {
         listed = listed || reward.GetInt() == entry.item_id;
       }
-      if (!listed) {
+      // MonsterBook.img lists no familiar card
+      if (!listed &&
+          wz::FamiliarInfo::Get().GetFamiliarByCard(entry.item_id) == nullptr) {
         extra.push_back(entry.item_id);
       }
     }

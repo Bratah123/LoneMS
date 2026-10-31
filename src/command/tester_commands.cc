@@ -1,3 +1,4 @@
+#include <asio/post.hpp>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -7,6 +8,8 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 #include "command/command.h"
 #include "game/character/character_stat.h"
@@ -18,8 +21,11 @@
 #include "game/skill/skill_event.h"
 #include "game/stat/basic_stat.h"
 #include "game/stat/secondary_stat.h"
+#include "net/packets/user/user_packet.h"
+#include "server/channel/channel_server.h"
 #include "user/user.h"
 #include "util/ascii.h"
+#include "world/friends/friend_service.h"
 #include "wz/mob_info.h"
 
 namespace lonems::command {
@@ -43,6 +49,38 @@ const user::User* FindInField(const user::User& self,
 
 }  // namespace
 
+LONEMS_COMMAND("friends", kTester, "[name]",
+               "Lists what the friend service holds for you or a character.") {
+  world::friends::FriendService* friends = context.server().friend_service();
+  if (friends == nullptr) {
+    context.Reply("Friends are off on this channel.");
+    return;
+  }
+  const std::span<const std::string_view> args = context.args();
+  friends->Describe(
+      context.user().character_id(),
+      args.empty() ? std::string() : std::string(args[0]),
+      [&context = context.server().game_context(),
+       weak = context.user().weak_from_this()](std::vector<std::string> lines) {
+        asio::post(context, [weak, lines = std::move(lines)] {
+          const std::shared_ptr<user::User> user = weak.lock();
+          if (user == nullptr || user->state() == user::UserState::kDetached) {
+            return;
+          }
+          const auto reply = [&](const std::string_view text) {
+            user->socket().SendPacket(net::packets::user::UserChatMsg(
+                net::packets::user::ChatLogType::kSystem, text));
+          };
+          if (lines.empty()) {
+            reply("No such online character.");
+          }
+          for (const std::string& line : lines) {
+            reply(line);
+          }
+        });
+      });
+}
+
 LONEMS_COMMAND("pos", kTester, "", "Shows your field and position.") {
   const user::User& user = context.user();
   const user::FieldPosition& position = user.position();
@@ -50,6 +88,26 @@ LONEMS_COMMAND("pos", kTester, "", "Shows your field and position.") {
   context.Reply("Field {} at ({}, {}), foothold {}.",
                 field == nullptr ? 0 : field->field_id(), position.x,
                 position.y, position.foothold);
+}
+
+LONEMS_COMMAND("familiars", kTester, "",
+               "Lists your familiars, with fatigue after the heal.") {
+  user::User& user = context.user();
+  const std::optional<game::familiar::Familiar>& summoned =
+      user.summoned_familiar();
+  context.Reply("{} familiars, summoned {}.",
+                user.character_data().records().familiars.size(),
+                summoned ? summoned->familiar_id : 0);
+  const size_t count = user.character_data().records().familiars.size();
+  for (size_t index = 0; index < count; ++index) {
+    const uint32_t id =
+        user.character_data().records().familiars[index].familiar_id;
+    user.RefreshFamiliarFatigue(id);
+    const game::character::FamiliarRecord* record = user.FindFamiliarRecord(id);
+    context.Reply("{} '{}' orbs {} fatigue {} expires {}", id,
+                  record->name.view(), record->vitality, record->fatigue,
+                  record->date_expire);
+  }
 }
 
 LONEMS_COMMAND("stats", kTester, "[name]",

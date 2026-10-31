@@ -29,6 +29,8 @@
 #include "user/user.h"
 #include "user/world_notifier.h"
 #include "world/channel.h"
+#include "world/friends/friend.h"
+#include "world/friends/friend_service.h"
 #include "world/guild/guild_service.h"
 #include "world/party/party_service.h"
 #include "world/world.h"
@@ -44,6 +46,7 @@ enum class TransferChannelResult : uint8_t {
 class ChannelServer : public net::PacketHandler,
                       public world::party::PartyMailbox,
                       public world::guild::GuildMailbox,
+                      public world::friends::FriendMailbox,
                       public ChatHome,
                       public user::WorldNotifier {
  public:
@@ -66,6 +69,8 @@ class ChannelServer : public net::PacketHandler,
   void OnClose(net::ClientSocket& socket) override;
   void Post(world::party::PartyDelivery delivery) override;
   void Post(world::guild::GuildDelivery delivery) override;
+  void Post(world::friends::FriendDelivery delivery) override;
+  void Post(world::friends::FriendFind find) override;
   void OnLevelOrJobChanged(const user::User& user) override;
   void OnExpGained(const user::User& user, int64_t exp) override;
   void OnGuildDisbandRequested(const user::User& user) override;
@@ -110,6 +115,14 @@ class ChannelServer : public net::PacketHandler,
   // Before Start. Without it the channel has no guilds
   void set_guild_service(world::guild::GuildService& service);
   [[nodiscard]] world::guild::GuildCharacter MakeGuildCharacter(
+      const user::User& user) const;
+  // nullptr when friends are off for this channel
+  [[nodiscard]] world::friends::FriendService* friend_service() const {
+    return friend_service_;
+  }
+  // Before Start. Without it the channel has no friend lists
+  void set_friend_service(world::friends::FriendService& service);
+  [[nodiscard]] world::friends::FriendCharacter MakeFriendCharacter(
       const user::User& user) const;
   // Before Start. Without it no chat login names this channel's users
   void set_chat_server(ChatServer& chat) { chat_server_ = &chat; }
@@ -189,6 +202,7 @@ class ChannelServer : public net::PacketHandler,
   FieldDataLibrary* field_data_library_ = nullptr;
   CashShopLibrary* cash_shop_library_ = nullptr;
   world::guild::GuildService* guild_service_ = nullptr;
+  world::friends::FriendService* friend_service_ = nullptr;
   ChatServer* chat_server_ = nullptr;
   net::TcpServer tcp_server_;
 };

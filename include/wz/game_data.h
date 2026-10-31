@@ -7,6 +7,7 @@
 #include <string_view>
 #include <vector>
 
+#include "wz/familiar_info.h"
 #include "wz/field_info.h"
 #include "wz/item_info.h"
 #include "wz/item_option_info.h"
@@ -63,6 +64,9 @@ class GameData {
     return reactor_info_;
   }
   [[nodiscard]] const QuestInfo& quest_info() const { return quest_info_; }
+  [[nodiscard]] const FamiliarInfo& familiar_info() const {
+    return familiar_info_;
+  }
 
  private:
   std::vector<std::unique_ptr<WzPackage>> packages_;
@@ -76,6 +80,7 @@ class GameData {
   NpcInfo npc_info_;
   ReactorInfo reactor_info_;
   QuestInfo quest_info_;
+  FamiliarInfo familiar_info_;
 };
 
 }  // namespace lonems::wz

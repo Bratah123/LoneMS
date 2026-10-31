@@ -41,6 +41,7 @@ entries = [
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 2430182, min = 1, max = 1, prob = 10000 },  # Special Beauty Coupon
+  { item = 2870371, min = 1, max = 1, prob = 5000 },  # Snack Bar Familiar
 ]
 
 [[mob]]
@@ -73,6 +74,7 @@ entries = [
   { item = 2044902, min = 1, max = 1, prob = 3000 },  # Scroll for Gun for ATT 10%
   # { item = 4280004 },  # (no name): not in v162.4 Item.wz
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2871000, min = 1, max = 1, prob = 1000 },  # Crow Familiar
 ]
 
 [[mob]]
@@ -108,6 +110,7 @@ entries = [
   { item = 2022055, min = 1, max = 1, prob = 400000, quest = 9330 },  # Persimmon
   # { item = 4280004 },  # (no name): not in v162.4 Item.wz
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2871001, min = 1, max = 1, prob = 1000 },  # Fire Raccoon Familiar
 ]
 
 [[mob]]
@@ -142,6 +145,7 @@ entries = [
   { item = 2022055, min = 1, max = 1, prob = 400000, quest = 9330 },  # Persimmon
   # { item = 4280004 },  # (no name): not in v162.4 Item.wz
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2871002, min = 1, max = 1, prob = 1000 },  # Cloud Fox Familiar
 ]
 
 [[mob]]
@@ -176,6 +180,7 @@ entries = [
   { item = 4007005, min = 1, max = 1, prob = 400000 },  # Magic Powder (Purple)
   # { item = 4280004 },  # (no name): not in v162.4 Item.wz
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2871003, min = 1, max = 1, prob = 1000 },  # Nightghost Familiar
 ]
 
 [[mob]]
@@ -207,6 +212,7 @@ entries = [
   { item = 4007007, min = 1, max = 1, prob = 400000 },  # Magic Powder (Black)
   # { item = 4280004 },  # (no name): not in v162.4 Item.wz
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2871004, min = 1, max = 1, prob = 1000 },  # Big Cloud Fox Familiar
 ]
 
 [[mob]]
@@ -239,6 +245,7 @@ entries = [
   { item = 4007002, min = 1, max = 1, prob = 400000 },  # Magic Powder (Blue)
   # { item = 4280004 },  # (no name): not in v162.4 Item.wz
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2871009, min = 1, max = 1, prob = 1000 },  # Paper Lantern Ghost Familiar
 ]
 
 [[mob]]
@@ -268,6 +275,7 @@ entries = [
   # { item = 1302104 },  # (no name): not in v162.4 Item.wz
   # { item = 4280004 },  # (no name): not in v162.4 Item.wz
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2871010, min = 1, max = 1, prob = 1000 },  # Water Goblin Familiar
 ]
 
 [[mob]]
@@ -296,6 +304,7 @@ entries = [
   # { item = 1302104 },  # (no name): not in v162.4 Item.wz
   # { item = 4280004 },  # (no name): not in v162.4 Item.wz
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2871011, min = 1, max = 1, prob = 1000 },  # Dreamy Ghost Familiar
 ]
 
 [[mob]]
@@ -323,6 +332,7 @@ entries = [
   # { item = 1302104 },  # (no name): not in v162.4 Item.wz
   # { item = 4280004 },  # (no name): not in v162.4 Item.wz
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2871012, min = 1, max = 1, prob = 5000 },  # Black Crow Familiar
 ]
 
 [[mob]]
@@ -352,6 +362,7 @@ entries = [
   { item = 3994106, min = 1, max = 1, prob = 1000 },  # 5th Anniversary Maple Leaf of Journey 
   # { item = 4280004 },  # (no name): not in v162.4 Item.wz
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2871013, min = 1, max = 1, prob = 1000 },  # Extra A Familiar
 ]
 
 [[mob]]
@@ -381,6 +392,7 @@ entries = [
   # { item = 3994108 },  # (no name): not in v162.4 Item.wz
   # { item = 4280004 },  # (no name): not in v162.4 Item.wz
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2871014, min = 1, max = 1, prob = 1000 },  # Extra B Familiar
 ]
 
 [[mob]]
@@ -408,6 +420,7 @@ entries = [
   # { item = 3994112 },  # (no name): not in v162.4 Item.wz
   # { item = 4280004 },  # (no name): not in v162.4 Item.wz
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2871015, min = 1, max = 1, prob = 1000 },  # Extra C Familiar
 ]
 
 [[mob]]
@@ -441,6 +454,7 @@ entries = [
   # { item = 3994111 },  # (no name): not in v162.4 Item.wz
   # { item = 4280004 },  # (no name): not in v162.4 Item.wz
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2871016, min = 1, max = 1, prob = 1000 },  # Extra D Familiar
 ]
 
 [[mob]]
@@ -475,6 +489,7 @@ entries = [
   # { item = 3994113 },  # (no name): not in v162.4 Item.wz
   # { item = 4280004 },  # (no name): not in v162.4 Item.wz
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2871017, min = 1, max = 1, prob = 1000 },  # Leader A Familiar
 ]
 
 [[mob]]
@@ -506,16 +521,19 @@ entries = [
   # { item = 3994107 },  # (no name): not in v162.4 Item.wz
   # { item = 4280004 },  # (no name): not in v162.4 Item.wz
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2871018, min = 1, max = 1, prob = 1000 },  # Leader B Familiar
 ]
 
 [[mob]]
 id = 9400112  # Bodyguard A, level 152
 entries = [
+  { item = 2871019, min = 1, max = 1, prob = 5000 },  # Bodyguard A Familiar
 ]
 
 [[mob]]
 id = 9400113  # Bodyguard B, level 155
 entries = [
+  { item = 2871020, min = 1, max = 1, prob = 5000 },  # Bodyguard B Familiar
 ]
 
 [[mob]]
@@ -548,6 +566,7 @@ entries = [
   # { item = 3994110 },  # (no name): not in v162.4 Item.wz
   # { item = 4280004 },  # (no name): not in v162.4 Item.wz
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2871021, min = 1, max = 1, prob = 5000 },  # Male Boss A Familiar
 ]
 
 [[mob]]
@@ -580,6 +599,7 @@ entries = [
   # { item = 1302104 },  # (no name): not in v162.4 Item.wz
   # { item = 3994109 },  # (no name): not in v162.4 Item.wz
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2871022, min = 1, max = 1, prob = 5000 },  # Female Boss Familiar
 ]
 
 [[mob]]
@@ -662,6 +682,7 @@ entries = [
   { item = 2044504, min = 1, max = 1, prob = 3000 },  # Dark scroll for Bow for ATT 70%
   { item = 2044902, min = 1, max = 1, prob = 3000 },  # Scroll for Gun for ATT 10%
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2871043, min = 1, max = 1, prob = 5000 },  # The Boss Familiar
 ]
 
 [[mob]]
@@ -694,6 +715,7 @@ entries = [
   { item = 2022055, min = 1, max = 1, prob = 400000, quest = 9330 },  # Persimmon
   # { item = 4280004 },  # (no name): not in v162.4 Item.wz
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2871044, min = 1, max = 1, prob = 1000 },  # Genin Familiar
 ]
 
 [[mob]]
@@ -723,6 +745,7 @@ entries = [
   { item = 2022057, min = 1, max = 1, prob = 400000, quest = 9332 },  # Tofu
   # { item = 4280004 },  # (no name): not in v162.4 Item.wz
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2871045, min = 1, max = 1, prob = 1000 },  # Chunin Familiar
 ]
 
 [[mob]]
@@ -754,6 +777,7 @@ entries = [
   { item = 2022057, min = 1, max = 1, prob = 400000, quest = 9332 },  # Tofu
   # { item = 4280004 },  # (no name): not in v162.4 Item.wz
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2871046, min = 1, max = 1, prob = 1000 },  # Jonin Familiar
 ]
 
 [[mob]]
@@ -783,6 +807,7 @@ entries = [
   { item = 2022057, min = 1, max = 1, prob = 400000, quest = 9332 },  # Tofu
   # { item = 4280004 },  # (no name): not in v162.4 Item.wz
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2871047, min = 1, max = 1, prob = 1000 },  # Ninto Familiar
 ]
 
 [[mob]]
@@ -815,6 +840,7 @@ entries = [
   { item = 2022055, min = 1, max = 1, prob = 400000, quest = 9330 },  # Persimmon
   # { item = 4280004 },  # (no name): not in v162.4 Item.wz
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2871048, min = 1, max = 1, prob = 1000 },  # Ashigaru Familiar
 ]
 
 [[mob]]
@@ -841,6 +867,7 @@ entries = [
   { item = 2022057, min = 1, max = 1, prob = 400000, quest = 9332 },  # Tofu
   # { item = 4280004 },  # (no name): not in v162.4 Item.wz
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2871049, min = 1, max = 1, prob = 5000 },  # Kacchuu Musha Familiar
 ]
 
 [[mob]]
@@ -868,6 +895,7 @@ entries = [
   { item = 2022057, min = 1, max = 1, prob = 400000, quest = 9332 },  # Tofu
   # { item = 4280004 },  # (no name): not in v162.4 Item.wz
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2871050, min = 1, max = 1, prob = 1000 },  # Kunoichi Familiar
 ]
 
 [[mob]]
@@ -876,4 +904,5 @@ entries = [
   { item = 4000345, min = 1, max = 1, prob = 400000 },  # Castellan's Stolen Armrest
   { item = 2022057, min = 1, max = 1, prob = 400000, quest = 9332 },  # Tofu
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2871052, min = 1, max = 1, prob = 5000 },  # Daimyo Familiar
 ]

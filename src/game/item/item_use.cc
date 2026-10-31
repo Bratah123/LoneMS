@@ -352,6 +352,13 @@ StatChangeEffect GetStatChangeEffect(const wz::ItemTemplate& item) {
   return effect;
 }
 
+StatChangeEffect GetFamiliarPassiveEffect(const wz::ItemTemplate& item) {
+  StatChangeEffect effect =
+      ReadStatChangeEffect(item, [](const std::string_view) {});
+  effect.buff.duration_ms = 0;
+  return effect;
+}
+
 StatChangeHeal ResolveHeal(const StatChangeEffect& effect, const int32_t max_hp,
                            const int32_t max_mp) {
   return {

@@ -24,6 +24,7 @@ entries = [
   { item = 2048005, min = 1, max = 1, prob = 3000 },  # Scroll for Pet Equip. for Jump 10%
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 1462011, min = 1, max = 1, prob = 4000 },  # Fire Raven
+  { item = 2870160, min = 1, max = 1, prob = 1000 },  # Chipmunk Familiar
 ]
 
 [[mob]]
@@ -48,6 +49,7 @@ entries = [
   { item = 2040621, min = 1, max = 1, prob = 3000 },  # Scroll for Bottomwear for HP 60%
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 1452010, min = 1, max = 1, prob = 4000 },  # Blue Hinkel
+  { item = 2870161, min = 1, max = 1, prob = 1000 },  # Red Porky Familiar
 ]
 
 [[mob]]
@@ -69,6 +71,7 @@ entries = [
   { item = 2044601, min = 1, max = 1, prob = 3000 },  # Scroll for Crossbow for ATT 60%
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 1472031, min = 1, max = 1, prob = 4000 },  # Black Mamba
+  { item = 2870162, min = 1, max = 1, prob = 1000 },  # Black Porky Familiar
 ]
 
 [[mob]]
@@ -92,6 +95,7 @@ entries = [
   { item = 2048002, min = 1, max = 1, prob = 3000 },  # Scroll for Pet Equip. for Speed 10%
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 1472033, min = 1, max = 1, prob = 4000 },  # Casters
+  { item = 2870163, min = 1, max = 1, prob = 1000 },  # Blue Flower Serpent Familiar
 ]
 
 [[mob]]
@@ -113,6 +117,7 @@ entries = [
   { item = 2044901, min = 1, max = 1, prob = 3000 },  # Scroll for Gun for Attack 60%
   { item = 2049401, min = 1, max = 1, prob = 10000 },  # Potential Scroll, dump
   { item = 2070004, min = 1, max = 1, prob = 10000 },  # Tobi Throwing-Stars
+  { item = 2870164, min = 1, max = 1, prob = 1000 },  # Red Flower Serpent Familiar
 ]
 
 [[mob]]
@@ -136,6 +141,7 @@ entries = [
   { item = 2290009, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Advanced Combo Attack
   { item = 2049401, min = 1, max = 1, prob = 10000 },  # Potential Scroll, dump
   { item = 2070003, min = 1, max = 1, prob = 10000 },  # Kumbi Throwing-Stars
+  { item = 2870165, min = 1, max = 1, prob = 1000 },  # Jar Familiar
 ]
 
 [[mob]]
@@ -158,6 +164,7 @@ entries = [
   { item = 2290008, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Advanced Combo Attack
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 2070009, min = 1, max = 1, prob = 10000 },  # Wooden Top
+  { item = 2870166, min = 1, max = 1, prob = 1000 },  # Ginseng Jar Familiar
 ]
 
 [[mob]]
@@ -165,6 +172,7 @@ id = 5090001  # Master Dummy, level 128
 entries = [
   { item = 4000412, min = 1, max = 1, prob = 10000 },  # Proof of Training, dump
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2870183, min = 1, max = 1, prob = 5000 },  # Master Dummy Familiar
 ]
 
 [[mob]]
@@ -189,6 +197,7 @@ entries = [
   { item = 2043001, min = 1, max = 1, prob = 3000 },  # Scroll for One-Handed Sword for ATT 60%
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 1442019, min = 1, max = 1, prob = 4000 },  # Eclipse
+  { item = 2870196, min = 1, max = 1, prob = 1000 },  # Grizzly Familiar
 ]
 
 [[mob]]
@@ -212,6 +221,7 @@ entries = [
   { item = 2290012, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Blast
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 1382008, min = 1, max = 1, prob = 4000 },  # Kage
+  { item = 2870197, min = 1, max = 1, prob = 1000 },  # Bellflower Root Familiar
 ]
 
 [[mob]]
@@ -234,6 +244,7 @@ entries = [
   { item = 2290090, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Boomerang Step
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 1442020, min = 1, max = 1, prob = 4000 },  # Hellslayer
+  { item = 2870198, min = 1, max = 1, prob = 1000 },  # Sr. Bellflower Root Familiar
 ]
 
 [[mob]]
@@ -254,6 +265,7 @@ entries = [
   { item = 2040801, min = 1, max = 1, prob = 3000 },  # Scroll for Gloves for DEX 60%
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 2070010, min = 1, max = 1, prob = 10000 },  # Icicle
+  { item = 2870199, min = 1, max = 1, prob = 1000 },  # Straw Target Dummy Familiar
 ]
 
 [[mob]]
@@ -277,6 +289,7 @@ entries = [
   { item = 2043301, min = 1, max = 1, prob = 3000 },  # Scroll for Dagger for ATT 60%
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 1452014, min = 1, max = 1, prob = 4000 },  # Golden Arund
+  { item = 2870200, min = 1, max = 1, prob = 1000 },  # Wooden Target Dummy Familiar
 ]
 
 [[mob]]
@@ -297,6 +310,7 @@ entries = [
   { item = 2043017, min = 1, max = 1, prob = 3000 },  # Scroll for One-Handed Sword for Accuracy 60%
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 1462012, min = 1, max = 1, prob = 4000 },  # Golden Raven
+  { item = 2870201, min = 1, max = 1, prob = 1000 },  # Reindeer Familiar
 ]
 
 [[mob]]
@@ -317,6 +331,7 @@ entries = [
   { item = 2040601, min = 1, max = 1, prob = 3000 },  # Scroll for Bottomwear for DEF 60%
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 2070003, min = 1, max = 1, prob = 10000 },  # Kumbi Throwing-Stars, dump
+  { item = 2870202, min = 1, max = 1, prob = 1000 },  # The Book Ghost Familiar
 ]
 
 [[mob]]
@@ -341,6 +356,7 @@ entries = [
   { item = 2044301, min = 1, max = 1, prob = 3000 },  # Scroll for Spear for ATT 60%
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 2070005, min = 1, max = 1, prob = 10000 },  # Steely Throwing-Knives
+  { item = 2870241, min = 1, max = 1, prob = 1000 },  # Panda Familiar
 ]
 
 [[mob]]
@@ -365,6 +381,7 @@ entries = [
   { item = 2290039, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Ifrit
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 2070005, min = 1, max = 1, prob = 10000 },  # Steely Throwing-Knives
+  { item = 2870242, min = 1, max = 1, prob = 1000 },  # Mr. Alli Familiar
 ]
 
 [[mob]]
@@ -389,6 +406,7 @@ entries = [
   { item = 2290207, min = 1, max = 1, prob = 10000 },  # [Mastery Book]Bahamut 30
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 1342007, min = 1, max = 1, prob = 4000 },  # Bloodsoaked Katara
+  { item = 2870243, min = 1, max = 1, prob = 1000 },  # Peach Monkey Familiar
 ]
 
 [[mob]]
@@ -412,6 +430,7 @@ entries = [
   { item = 2290073, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Spirit Link: Frostprey 30
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 1402016, min = 1, max = 1, prob = 4000 },  # Devil's Sunrise
+  { item = 2870244, min = 1, max = 1, prob = 1000 },  # Kru Familiar
 ]
 
 [[mob]]
@@ -437,6 +456,7 @@ entries = [
   { item = 2290146, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Blaze 20
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 1452017, min = 1, max = 1, prob = 4000 },  # Metus
+  { item = 2870245, min = 1, max = 1, prob = 1000 },  # Sage Cat Familiar
 ]
 
 [[mob]]
@@ -462,6 +482,7 @@ entries = [
   { item = 2290139, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Combo Barrier 30
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 2070009, min = 1, max = 1, prob = 10000 },  # Wooden Top
+  { item = 2870283, min = 1, max = 1, prob = 1000 },  # Captain Familiar
 ]
 
 [[mob]]
@@ -523,6 +544,7 @@ entries = [
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2870300, min = 1, max = 1, prob = 5000 },  # Tae Roon Familiar
 ]
 
 [[mob]]
@@ -578,6 +600,7 @@ entries = [
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 2430182, min = 1, max = 1, prob = 10000 },  # Special Beauty Coupon
+  { item = 2870302, min = 1, max = 1, prob = 5000 },  # King Sage Cat Familiar
 ]
 
 [[mob]]
@@ -599,6 +622,7 @@ entries = [
   { item = 2043101, min = 1, max = 1, prob = 3000 },  # Scroll for One-Handed Axe for ATT 60%
   { item = 2040801, min = 1, max = 1, prob = 3000 },  # Scroll for Gloves for DEX 60%
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2870409, min = 1, max = 1, prob = 5000 },  # Lord Pirate Familiar
 ]
 
 [[mob]]
@@ -657,4 +681,5 @@ entries = [
   { item = 4020007, min = 1, max = 1, prob = 3000 },  # Diamond Ore
   { item = 4000293, min = 1, max = 1, prob = 400000 },  # Bellflower
   { item = 4000294, min = 1, max = 1, prob = 400000 },  # 100-Year-Old Bellflower
+  { item = 2871088, min = 1, max = 1, prob = 5000 },  # King Centipede Familiar
 ]

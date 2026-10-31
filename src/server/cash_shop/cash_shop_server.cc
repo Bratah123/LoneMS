@@ -261,6 +261,7 @@ void CashShopServer::EnterCashShop(
       socket, ticket.session, std::move(load->account),
       std::move(load->character), load->key_mapped,
       std::move(load->temporary_stats));
+  user->set_carried_familiar_id(load->summoned_familiar_id);
   user->set_client_identity(ticket.identity);
   user->set_item_sn_allocator(item_sn_allocator_.get());
   user->set_state(user::UserState::kInCashShop);
@@ -634,10 +635,12 @@ bool CashShopServer::SendBack(user::User& user) {
       user.dirty() ? user.mutable_character_data().TakeSaveSeq() : 0;
   ticket.source = MigrationSource::kGame;
   ticket.issuer_connected = true;
-  ticket.load = CharacterLoad{.character = user.ReleaseCharacterData(),
-                              .key_mapped = user.key_mapped(),
-                              .account = user.account(),
-                              .temporary_stats = user.TakeTemporaryStats()};
+  ticket.load =
+      CharacterLoad{.character = user.ReleaseCharacterData(),
+                    .key_mapped = user.key_mapped(),
+                    .account = user.account(),
+                    .temporary_stats = user.TakeTemporaryStats(),
+                    .summoned_familiar_id = user.carried_familiar_id()};
   user.set_state(user::UserState::kMigrated);
   sessions_by_character_.erase(user.character_id());
   if (!migrations_.Issue(ticket)) {
@@ -669,6 +672,13 @@ void CashShopServer::LeaveGame(user::User& user) {
     return;
   }
   const CashShopSession* session = FindSession(user);
+  world::party::PartyService* party = FindParty(user);
+  world::guild::GuildService* guild =
+      guilds_ == nullptr ? nullptr
+                         : guilds_->Find(user.character_data().world_id());
+  world::friends::FriendService* friends =
+      friends_ == nullptr ? nullptr
+                          : friends_->Find(user.character_data().world_id());
   if (user.dirty() && (session == nullptr || !session->move_in_flight)) {
     const uint64_t save_seq = user.mutable_character_data().TakeSaveSeq();
     user::SaveCharacter(database_, user::CharacterSnapshot{
@@ -676,14 +686,14 @@ void CashShopServer::LeaveGame(user::User& user) {
                                        .key_mapped = user.key_mapped(),
                                        .save_seq = save_seq});
   }
-  if (world::party::PartyService* party = FindParty(user)) {
+  if (party != nullptr) {
     party->OnUserLeave(user.character_id());
   }
-  if (guilds_ != nullptr) {
-    if (world::guild::GuildService* guild =
-            guilds_->Find(user.character_data().world_id())) {
-      guild->OnUserLeave(user.character_id());
-    }
+  if (guild != nullptr) {
+    guild->OnUserLeave(user.character_id());
+  }
+  if (friends != nullptr) {
+    friends->OnUserLeave(user.character_id());
   }
   if (chat_server_ != nullptr) {
     chat_server_->OnUserLeave(user.character_id(), user.session());

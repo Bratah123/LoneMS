@@ -15,7 +15,7 @@ CREATE TABLE schema_version (
   CONSTRAINT schema_version_single_row CHECK (id = 1)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
-INSERT INTO schema_version (id, version) VALUES (1, 24);
+INSERT INTO schema_version (id, version) VALUES (1, 25);
 
 CREATE TABLE accounts (
   id INT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -291,7 +291,7 @@ CREATE TABLE quest_records_ex (
 
 CREATE TABLE character_data_ex (
   character_id INT UNSIGNED NOT NULL,
-  friend_max TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  friend_max TINYINT UNSIGNED NOT NULL DEFAULT 30,
   parent_character VARCHAR(13) NOT NULL DEFAULT '',
   pet_active_skill_cool_time1 INT NOT NULL DEFAULT 0,
   pet_active_skill_cool_time2 INT NOT NULL DEFAULT 0,
@@ -1064,6 +1064,45 @@ CREATE TABLE cash_shop_likes (
   PRIMARY KEY (account_id, commodity_sn),
   KEY cash_shop_likes_commodity (commodity_sn),
   CONSTRAINT cash_shop_likes_owner FOREIGN KEY (account_id) REFERENCES accounts (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE friends (
+  character_id INT UNSIGNED NOT NULL,
+  friend_id INT UNSIGNED NOT NULL,
+  flag TINYINT UNSIGNED NOT NULL DEFAULT 2,
+  requested_at BIGINT NOT NULL DEFAULT 0,
+  friend_group VARBINARY(16) NOT NULL DEFAULT '',
+  friend_memo VARBINARY(255) NOT NULL DEFAULT '',
+  PRIMARY KEY (character_id, friend_id),
+  KEY friends_friend (friend_id),
+  CONSTRAINT friends_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE,
+  CONSTRAINT friends_friend FOREIGN KEY (friend_id) REFERENCES characters (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE account_friends (
+  account_id INT UNSIGNED NOT NULL,
+  world_id TINYINT UNSIGNED NOT NULL,
+  friend_account_id INT UNSIGNED NOT NULL,
+  friend_id INT UNSIGNED NOT NULL DEFAULT 0,
+  flag TINYINT UNSIGNED NOT NULL DEFAULT 5,
+  friend_group VARBINARY(16) NOT NULL DEFAULT '',
+  friend_nick VARBINARY(12) NOT NULL DEFAULT '',
+  friend_memo VARBINARY(255) NOT NULL DEFAULT '',
+  converted TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  requested_at BIGINT NOT NULL DEFAULT 0,
+  PRIMARY KEY (account_id, world_id, friend_account_id),
+  KEY account_friends_friend (friend_account_id),
+  KEY account_friends_world_friend (world_id, friend_account_id),
+  KEY account_friends_shown (friend_id),
+  CONSTRAINT account_friends_owner FOREIGN KEY (account_id) REFERENCES accounts (id) ON DELETE CASCADE,
+  CONSTRAINT account_friends_friend FOREIGN KEY (friend_account_id) REFERENCES accounts (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE friend_settings (
+  character_id INT UNSIGNED NOT NULL,
+  messenger_mode TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  PRIMARY KEY (character_id),
+  CONSTRAINT friend_settings_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 CREATE TABLE reward_box_items (

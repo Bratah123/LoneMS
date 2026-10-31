@@ -193,6 +193,19 @@ ReactorInfo LoadReactorInfo(const WzPackage& package) {
   return info;
 }
 
+FamiliarInfo LoadFamiliarInfo(const WzPackage& character_wz,
+                              const WzPackage& etc_wz,
+                              const WzPackage& skill_wz, const MobInfo& mobs,
+                              const ItemInfo& items) {
+  const auto start = std::chrono::steady_clock::now();
+  FamiliarInfo info =
+      FamiliarInfo::Load(character_wz, etc_wz, skill_wz, mobs, items);
+  util::LogInfo("[Wz] FamiliarInfo: {} familiars, {} skills in {:.0f} ms.",
+                info.familiars().size(), info.skills().size(),
+                util::MillisSince(start));
+  return info;
+}
+
 QuestInfo LoadQuestInfo(const WzPackage& package) {
   const auto start = std::chrono::steady_clock::now();
   QuestInfo info = QuestInfo::Load(package);
@@ -258,7 +271,11 @@ GameData::GameData(const WzConfig& config)
       string_info_(LoadStringInfo(RequirePackage(packages_, "String.wz"))),
       npc_info_(LoadNpcInfo(RequirePackage(packages_, "Npc.wz"))),
       reactor_info_(LoadReactorInfo(RequirePackage(packages_, "Reactor.wz"))),
-      quest_info_(LoadQuestInfo(RequirePackage(packages_, "Quest.wz"))) {
+      quest_info_(LoadQuestInfo(RequirePackage(packages_, "Quest.wz"))),
+      familiar_info_(LoadFamiliarInfo(RequirePackage(packages_, "Character.wz"),
+                                      RequirePackage(packages_, "Etc.wz"),
+                                      RequirePackage(packages_, "Skill.wz"),
+                                      mob_info_, item_info_)) {
   g_game_data = this;
 }
 

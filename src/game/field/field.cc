@@ -22,7 +22,9 @@
 #include "game/character/character_stat.h"
 #include "game/combat/combat.h"
 #include "game/constants/combat_constants.h"
+#include "game/constants/familiar_constants.h"
 #include "game/constants/reward_constants.h"
+#include "game/familiar/familiar.h"
 #include "game/field/field_config.h"
 #include "game/field/field_data.h"
 #include "game/field/field_state.h"
@@ -41,6 +43,7 @@
 #include "game/quest/quest_demand.h"
 #include "game/reward/reward.h"
 #include "game/skill/skill_event.h"
+#include "net/packets/familiar/familiar_packet.h"
 #include "net/packets/field/field_packet.h"
 #include "net/packets/field/mob_pool_packet.h"
 #include "net/packets/field/npc_pool_packet.h"
@@ -54,6 +57,7 @@
 #include "util/numeric.h"
 #include "util/rng.h"
 #include "util/time.h"
+#include "wz/familiar_info.h"
 #include "wz/field_info.h"
 #include "wz/mob_info.h"
 #include "wz/skill_info.h"
@@ -250,6 +254,7 @@ void Field::AddUser(user::User& user, TransferTarget target,
   const user::FieldPosition position = ResolveSpawn(target);
   user_pool_.Insert(user);
   user.OnEnterField(*this, static_cast<uint32_t>(field_id()), position);
+  user.PlaceFamiliar(now);
   character::CharacterStat& stat =
       user.mutable_character_data().mutable_character_stat();
   // The saved position is never an instanced field
@@ -287,6 +292,7 @@ void Field::AddUser(user::User& user, TransferTarget target,
   user_pool_.Broadcast(net::packets::user_pool::UserEnterField(user), &user);
   summoned_pool_.SendEnterField(user, user_pool_);
   summoned_pool_.ReregisterCarried(user, user_pool_, now);
+  user.OnFamiliarEnteredField();
 
   const bool first_user = user_pool_.users().size() == 1;
   npc_pool_.OnUserEnter(user);
@@ -385,6 +391,7 @@ void Field::Update(const FieldClock::time_point now) {
   }
   for (user::User* user : user_pool_.users()) {
     user->UpdateTemporaryStats(now);
+    user->UpdateFamiliar(now);
   }
 }
 
@@ -396,9 +403,9 @@ void Field::OnMobDead(const DeadMob& mob,
       user->OnMobKilled(mob.mob_template->template_id(), 1);
     }
   }
-  static_cast<void>(
-      DropRewards(*mob.mob_template, mob.x, mob.y, mob.object_id, killers,
-                  GetMobDropDelay(*mob.mob_template, mob.hit_delay), now));
+  static_cast<void>(DropRewards(*mob.mob_template, mob.x, mob.y, mob.object_id,
+                                killers, std::chrono::milliseconds::zero(),
+                                now));
 }
 
 std::optional<combat::AttackResult> Field::OnUserAttack(
@@ -2284,6 +2291,184 @@ void Field::OnNpcMove(const user::User& controller,
   const net::OutPacket packet = net::packets::npc_pool::NpcMove(
       *npc, request.action, request.chat, request.duration, path);
   user_pool_.Broadcast(packet);
+}
+
+void Field::OnFamiliarMove(user::User& user, const uint8_t slot,
+                           const uint32_t familiar_id,
+                           const std::span<const uint8_t> raw_path,
+                           const MovePath& path) const {
+  familiar::Familiar* summoned = user.mutable_summoned_familiar();
+  if (slot != familiar::kFamiliarSlot || summoned == nullptr ||
+      summoned->familiar_id != familiar_id) {
+    return;
+  }
+  const MovePathElem* last = path.LastPositioned();
+  if (last != nullptr) {
+    if (std::abs(last->x - user.position().x) >
+            constants::kFamiliarMaxOwnerDistanceX ||
+        std::abs(last->y - user.position().y) >
+            constants::kFamiliarMaxOwnerDistanceY) {
+      util::LogDebug("[Familiar] {} move to ({}, {}) refused: far from owner",
+                     user.character_id(), last->x, last->y);
+      return;
+    }
+    summoned->x = last->x;
+    summoned->y = last->y;
+    summoned->foothold = last->fh;
+    summoned->move_action = last->move_action;
+  }
+  user_pool_.Broadcast(
+      net::packets::familiar::FamiliarMove(user.character_id(), raw_path),
+      &user);
+}
+
+void Field::OnFamiliarSingleTargetAttack(
+    user::User& user,
+    const familiar::FamiliarSingleTargetAttackRequest& request,
+    const FieldClock::time_point now) {
+  familiar::Familiar* summoned = user.FindActiveFamiliar(
+      request.slot, request.familiar_id, request.field_key);
+  if (summoned == nullptr || now - summoned->last_single_attack <
+                                 constants::kMinFamiliarSingleAttackInterval) {
+    return;
+  }
+  const wz::FamiliarTemplate* familiar_template =
+      wz::FamiliarInfo::Get().GetFamiliar(
+          static_cast<int32_t>(summoned->familiar_id));
+  const mob::Mob* mob = mob_pool_.Find(request.mob_id);
+  if (familiar_template == nullptr || mob == nullptr || mob->dead()) {
+    return;
+  }
+  if (std::abs(mob->x() - summoned->x) >
+          (familiar_template->range / 2) +
+              constants::kFamiliarAttackReachSlackX ||
+      std::abs(mob->y() - summoned->y) >
+          familiar::kFamiliarSearchRangeY +
+              constants::kFamiliarAttackReachSlackY) {
+    util::LogDebug("[Familiar] {} attack on mob {} skipped: out of reach",
+                   user.character_id(), request.mob_id);
+    return;
+  }
+  summoned->last_single_attack = now;
+  familiar::FamiliarSingleTargetAttackRequest accepted = request;
+  const int64_t max_damage = familiar::GetFamiliarMaxDamage(
+      *familiar_template, *mob, user.character_data().character_stat().job,
+      true);
+  if (std::cmp_greater(accepted.damage, max_damage)) {
+    util::LogWarn("[Familiar] {} line {} above the bound {}, clamped",
+                  user.character_id(), accepted.damage, max_damage);
+    accepted.damage = static_cast<uint32_t>(max_damage);
+  }
+  if (user.TakeRemoteRelay(now, false)) {
+    user_pool_.Broadcast(
+        net::packets::familiar::FamiliarHit(user.character_id(), accepted),
+        &user);
+  }
+  static_cast<void>(DamageMob(
+      accepted.mob_id,
+      MobDamageRequest{.attacker = user.character_id(),
+                       .amount = accepted.damage,
+                       .source = mob::MobDamageSource::kFamiliarAttack,
+                       .show_hp_to = &user},
+      now));
+  user.IncFamiliarFatigue(constants::kFamiliarFatiguePerAttack);
+}
+
+void Field::OnFamiliarAttack(user::User& user,
+                             const familiar::FamiliarAttackRequest& request,
+                             const FieldClock::time_point now) {
+  familiar::Familiar* summoned = user.FindActiveFamiliar(
+      request.slot, request.familiar_id, request.field_key);
+  if (summoned == nullptr) {
+    return;
+  }
+  const wz::FamiliarInfo& familiars = wz::FamiliarInfo::Get();
+  const wz::FamiliarTemplate* familiar_template =
+      familiars.GetFamiliar(static_cast<int32_t>(summoned->familiar_id));
+  const wz::FamiliarSkill* skill =
+      familiar_template != nullptr
+          ? familiars.GetSkill(familiar_template->skill_id)
+          : nullptr;
+  if (skill == nullptr ||
+      std::cmp_not_equal(request.skill_id, skill->skill_id) ||
+      std::cmp_greater(request.target_count, skill->target_count) ||
+      (request.target_count > 0 &&
+       std::cmp_not_equal(request.line_count, skill->attack_count)) ||
+      now - summoned->last_skill_attack <
+          std::chrono::seconds(skill->interval) -
+              constants::kFamiliarSkillIntervalSlack) {
+    util::LogDebug("[Familiar] {} attack with skill {} refused",
+                   user.character_id(), request.skill_id);
+    return;
+  }
+  const std::span<const familiar::FamiliarAttackTarget> targets =
+      request.target_list();
+  for (size_t index = 0; index < targets.size(); ++index) {
+    if (std::ranges::contains(targets.first(index), targets[index].mob_id,
+                              &familiar::FamiliarAttackTarget::mob_id)) {
+      util::LogDebug("[Familiar] {} attack lists mob {} twice",
+                     user.character_id(), targets[index].mob_id);
+      return;
+    }
+  }
+  if (const uint32_t crc = familiar::GetFamiliarSkillCrc(*skill);
+      crc != request.skill_crc) {
+    util::LogDebug("[Familiar] skill {} CRC {:#x}, the client sent {:#x}",
+                   skill->skill_id, crc, request.skill_crc);
+  }
+  summoned->last_skill_attack = now;
+  const int32_t reach_x =
+      std::max(std::abs(skill->lt.x), std::abs(skill->rb.x)) +
+      constants::kFamiliarAttackReachSlackX;
+  const int32_t reach_y =
+      std::max(std::abs(skill->lt.y), std::abs(skill->rb.y)) +
+      constants::kFamiliarAttackReachSlackY;
+  const int32_t job = user.character_data().character_stat().job;
+  familiar::FamiliarAttackRequest accepted = request;
+  accepted.target_count = 0;
+  for (const familiar::FamiliarAttackTarget& target : targets) {
+    const mob::Mob* mob = mob_pool_.Find(target.mob_id);
+    if (mob == nullptr || mob->dead() ||
+        std::abs(mob->x() - summoned->x) > reach_x ||
+        std::abs(mob->y() - summoned->y) > reach_y) {
+      continue;
+    }
+    const int64_t max_damage =
+        familiar::GetFamiliarMaxDamage(*familiar_template, *mob, job, false);
+    familiar::FamiliarAttackTarget& kept =
+        accepted.targets[accepted.target_count++];
+    kept = target;
+    for (uint32_t& damage : std::span(kept.damage).first(request.line_count)) {
+      if (std::cmp_greater(damage, max_damage)) {
+        util::LogWarn("[Familiar] {} line {} above the bound {}, clamped",
+                      user.character_id(), damage, max_damage);
+        damage = static_cast<uint32_t>(max_damage);
+      }
+    }
+  }
+  if (accepted.target_count == 0) {
+    return;
+  }
+  if (user.TakeRemoteRelay(now, false)) {
+    user_pool_.Broadcast(
+        net::packets::familiar::FamiliarAttack(user.character_id(), accepted),
+        &user);
+  }
+  for (const familiar::FamiliarAttackTarget& target : accepted.target_list()) {
+    int64_t total = 0;
+    for (const uint32_t damage :
+         std::span(target.damage).first(accepted.line_count)) {
+      total += damage;
+    }
+    static_cast<void>(DamageMob(
+        target.mob_id,
+        MobDamageRequest{.attacker = user.character_id(),
+                         .amount = total,
+                         .source = mob::MobDamageSource::kFamiliarAttack,
+                         .show_hp_to = &user},
+        now));
+  }
+  user.IncFamiliarFatigue(constants::kFamiliarFatiguePerAttack);
 }
 
 void Field::OnUserEmotion(const user::User& user, const int32_t emotion,

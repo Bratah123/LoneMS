@@ -50,6 +50,7 @@
 #include "util/log.h"
 #include "util/time.h"
 #include "world/channel.h"
+#include "world/friends/friend_service.h"
 #include "world/guild/guild_service.h"
 #include "world/party/party_service.h"
 #include "world/world.h"
@@ -200,12 +201,19 @@ int Run() {
     static_cast<void>(guilds.Add(game_pool.Next(), database,
                                  static_cast<uint8_t>(world.world_id())));
   }
+  world::friends::FriendServices friends;
+  for (const world::World& world : worlds) {
+    static_cast<void>(friends.Add(game_pool.Next(), database,
+                                  static_cast<uint8_t>(world.world_id())));
+  }
   server::ChatServer chat_server(network_pool, game_pool,
                                  server::GetServerSettings().chat_port);
   chat_server.set_guild_services(guilds);
+  chat_server.set_friend_services(friends);
   chat_server.Start();
   migrations.set_on_game_ticket_abandoned(
-      [&parties, &guilds, &chat_server](const server::MigrationTicket& ticket) {
+      [&parties, &guilds, &friends,
+       &chat_server](const server::MigrationTicket& ticket) {
         chat_server.OnUserLeave(ticket.character_id, ticket.session);
         const auto world_id = static_cast<uint8_t>(ticket.target.world_id);
         if (party::PartyService* service = parties.Find(world_id)) {
@@ -214,12 +222,16 @@ int Run() {
         if (world::guild::GuildService* service = guilds.Find(world_id)) {
           service->OnUserLeave(ticket.character_id);
         }
+        if (world::friends::FriendService* service = friends.Find(world_id)) {
+          service->OnUserLeave(ticket.character_id);
+        }
       });
 
   server::LoginServer login_server(network_pool, game_pool, database,
                                    password_hasher, worlds, sessions,
                                    migrations, parties);
   login_server.set_guild_services(guilds);
+  login_server.set_friend_services(friends);
   login_server.Start();
 
   std::vector<std::unique_ptr<server::ChannelServer>> channel_servers;
@@ -236,6 +248,8 @@ int Run() {
       channel_servers.back()->set_cash_shop_library(cash_shop_library);
       channel_servers.back()->set_guild_service(
           *guilds.Find(static_cast<uint8_t>(world.world_id())));
+      channel_servers.back()->set_friend_service(
+          *friends.Find(static_cast<uint8_t>(world.world_id())));
       channel_servers.back()->set_chat_server(chat_server);
       channel_servers.back()->Start();
     }
@@ -245,6 +259,7 @@ int Run() {
       network_pool, game_pool, worlds, sessions, migrations, database, parties,
       cash_shop_library, server::GetServerSettings().cash_shop_port);
   cash_shop_server.set_guild_services(guilds);
+  cash_shop_server.set_friend_services(friends);
   cash_shop_server.set_chat_server(chat_server);
   cash_shop_server.Start();
 
@@ -278,6 +293,7 @@ int Run() {
     migrations.ExpireAll();
     parties.Drain();
     guilds.Drain();
+    friends.Drain();
     util::LogInfo(
         "[Shutdown] Tickets expired, parties and guilds drained after {:.0f} "
         "ms, stopping the threads.",
@@ -290,6 +306,7 @@ int Run() {
   net::StartSendStatsLog(network_pool.Main(), server::kSendStatsLogInterval);
   parties.Start();
   guilds.Start();
+  friends.Start();
   database.Start();
   password_hasher.Start();
   game_pool.Start();

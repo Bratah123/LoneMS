@@ -91,18 +91,15 @@ bool IsRedactedClientOpcode(const SocketProtocol protocol,
 enum class PacketDirection : uint8_t { kIn, kOut };
 
 constexpr std::array kQuietClientOpcodes = {
-    opcode::Client::kUserMove,
-    opcode::Client::kMobMove,
-    opcode::Client::kNpcMove,
-    opcode::Client::kUserQuestRequest,
-    opcode::Client::kPassiveskillInfoUpdate,
-    opcode::Client::kMobApplyCtrl,
-    opcode::Client::kPrivateServerPacket};
+    opcode::Client::kUserMove,         opcode::Client::kMobMove,
+    opcode::Client::kNpcMove,          opcode::Client::kFamiliarMove,
+    opcode::Client::kUserQuestRequest, opcode::Client::kPassiveskillInfoUpdate,
+    opcode::Client::kMobApplyCtrl,     opcode::Client::kPrivateServerPacket};
 
 constexpr std::array kQuietServerOpcodes = {
-    opcode::Server::kUserMove, opcode::Server::kMobMove,
-    opcode::Server::kMobCtrlAck, opcode::Server::kNpcMove,
-    opcode::Server::kPrivateServerAuth};
+    opcode::Server::kUserMove,     opcode::Server::kMobMove,
+    opcode::Server::kMobCtrlAck,   opcode::Server::kNpcMove,
+    opcode::Server::kFamiliarMove, opcode::Server::kPrivateServerAuth};
 
 bool IsKeepAliveOpcode(const SocketProtocol protocol,
                        const PacketDirection direction, const uint16_t value) {

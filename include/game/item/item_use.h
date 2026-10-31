@@ -95,6 +95,10 @@ struct StatChangeHeal {
 [[nodiscard]] StatChangeEffect GetStatChangeEffect(
     const wz::ItemTemplate& item);
 
+// A familiar passive's 0286 spec: no time, so its buffs last until reset
+[[nodiscard]] StatChangeEffect GetFamiliarPassiveEffect(
+    const wz::ItemTemplate& item);
+
 // The HP and MP the effect restores for a character with these maxima
 [[nodiscard]] StatChangeHeal ResolveHeal(const StatChangeEffect& effect,
                                          int32_t max_hp, int32_t max_mp);

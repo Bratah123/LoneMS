@@ -43,6 +43,7 @@
 #include "util/ascii.h"
 #include "util/log.h"
 #include "util/time.h"
+#include "wz/familiar_info.h"
 #include "wz/field_info.h"
 #include "wz/item_info.h"
 #include "wz/mob_info.h"
@@ -417,6 +418,37 @@ LONEMS_COMMAND("item", kAdmin, "<item id> [count]",
     return;
   }
   context.Reply("Gave {} x {}.", *count, *item_id);
+}
+
+LONEMS_COMMAND("familiar", kAdmin, "<card item id> | fatigue <id> <value>",
+               "Gives a familiar card, or sets a familiar's fatigue.") {
+  const std::span<const std::string_view> args = context.args();
+  if (args.size() == 3 && args[0] == "fatigue") {
+    const std::optional<uint32_t> id = ParseNumber<uint32_t>(args[1]);
+    const std::optional<uint32_t> fatigue = ParseNumber<uint32_t>(args[2]);
+    if (!id || !fatigue || !context.user().SetFamiliarFatigue(*id, *fatigue)) {
+      context.Reply("No familiar {} is registered.", args[1]);
+      return;
+    }
+    context.Reply("Familiar {} fatigue is {}.", *id, *fatigue);
+    return;
+  }
+  const std::optional<int32_t> item_id =
+      args.size() == 1 ? ParseNumber<int32_t>(args[0]) : std::nullopt;
+  if (!item_id ||
+      wz::FamiliarInfo::Get().GetFamiliarByCard(*item_id) == nullptr) {
+    context.Reply("Usage: {}familiar <card item id> | fatigue <id> <value>",
+                  kCommandPrefix);
+    return;
+  }
+  const user::ItemDelta delta{.item_id = *item_id, .count = 1};
+  if (const std::optional<game::inventory::InventoryError> error =
+          context.user().ExchangeItems(std::span(&delta, 1), 0, false)) {
+    context.Reply("Could not give card {}: {}.", *item_id,
+                  InventoryErrorReason(*error));
+    return;
+  }
+  context.Reply("Gave familiar card {}.", *item_id);
 }
 
 // NPC shops

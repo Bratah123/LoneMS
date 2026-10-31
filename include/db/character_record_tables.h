@@ -51,7 +51,7 @@
     "card_id, count", "?, ?")                                                  \
   T(MonsterBookSetActivation, monster_book_activated_sets,                     \
     "monster_book_activated_sets", "set_id", "?")                              \
-  T(Familiar, familiars, "familiars",                                          \
+  T(FamiliarRecord, familiars, "familiars",                                          \
     "unknown_value0, familiar_id, name, unknown_flag_21, max_vitality, "       \
     "fatigue, last_inc_date, unknown_date_36, "                                \
     "date_expire, vitality",                                                   \

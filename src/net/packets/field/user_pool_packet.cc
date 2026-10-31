@@ -14,6 +14,7 @@
 #include "game/skill/explorer/dark_knight.h"
 #include "net/opcodes.h"
 #include "net/packet.h"
+#include "net/packets/familiar/familiar_packet.h"
 #include "user/user.h"
 
 namespace lonems::net::packets::user_pool {
@@ -24,6 +25,9 @@ namespace {
 constexpr uint8_t kRemoteListEnd = 0;
 // CUserRemote::Init 0x1571810 parent name, empty for every live character
 constexpr std::string_view kNoParentName;
+// CUserRemote::Init 0x1571810 u8 slot count at +0xF794, 0 skips the slots
+constexpr uint8_t kNoFamiliar = 0;
+constexpr uint8_t kFamiliarSlotCount = 1;
 // CUserRemote::Init 0x1571810 reads a familiar slot only when its u8 is set
 constexpr uint8_t kPresent = 1;
 // CUserRemote::Init 0x1571810 mini room type 0 means no balloon follows
@@ -81,19 +85,18 @@ void EncodePosition(OutPacket& packet, const ::lonems::user::User& user) {
   packet.Encode2(position.foothold);
 }
 
-void EncodeFamiliars(OutPacket& packet, const user::RemoteUserState& remote) {
-  packet.Encode1(static_cast<uint8_t>(remote.familiars.size()));
-  for (const user::RemoteFamiliar& familiar : remote.familiars) {
-    packet.Encode1(kPresent);
-    packet.Encode4(static_cast<uint32_t>(familiar.familiar_id));
-    packet.Encode4(static_cast<uint32_t>(familiar.unknown_4));
-    packet.Encode4(static_cast<uint32_t>(familiar.unknown_8));
-    packet.EncodeStr(familiar.name);
-    packet.Encode2(static_cast<uint16_t>(familiar.x));
-    packet.Encode2(static_cast<uint16_t>(familiar.y));
-    packet.Encode1(familiar.move_action);
-    packet.Encode2(familiar.foothold);
+void EncodeFamiliars(OutPacket& packet, const ::lonems::user::User& user) {
+  const std::optional<game::familiar::Familiar>& familiar =
+      user.summoned_familiar();
+  const game::character::FamiliarRecord* record =
+      familiar ? user.FindFamiliarRecord(familiar->familiar_id) : nullptr;
+  if (!familiar || record == nullptr) {
+    packet.Encode1(kNoFamiliar);
+    return;
   }
+  packet.Encode1(kFamiliarSlotCount);
+  packet.Encode1(kPresent);
+  familiar::EncodeFamiliarInit(packet, *familiar, *record);
 }
 
 void EncodeMiniRoom(OutPacket& packet, const user::RemoteUserState& remote) {
@@ -274,7 +277,7 @@ OutPacket UserEnterField(const ::lonems::user::User& user) {
   packet.Encode1(remote.gm_effect ? 1 : 0);
   packet.Encode1(kRemoteListEnd);
   packet.Encode1(kRemoteListEnd);
-  EncodeFamiliars(packet, remote);
+  EncodeFamiliars(packet, user);
   const game::character::TamingMobInfo& taming_mob =
       character.ex().taming_mob_info;
   packet.Encode4(static_cast<uint32_t>(taming_mob.level));

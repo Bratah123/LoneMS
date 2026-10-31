@@ -29,6 +29,7 @@ entries = [
   { item = 2290087, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Ninja Storm
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 2330002, min = 1, max = 1, prob = 10000 },  # Mighty Bullet
+  { item = 2870137, min = 1, max = 1, prob = 1000 },  # Flyeye Familiar
 ]
 
 [[mob]]
@@ -53,6 +54,7 @@ entries = [
   { item = 2290002, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Achilles
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 1472033, min = 1, max = 1, prob = 4000 },  # Casters
+  { item = 2870138, min = 1, max = 1, prob = 1000 },  # Jr. Cerebes Familiar
 ]
 
 [[mob]]
@@ -76,6 +78,7 @@ entries = [
   { item = 2044901, min = 1, max = 1, prob = 3000 },  # Scroll for Gun for Attack 60%
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 2330000, min = 1, max = 1, prob = 10000 },  # Bullet
+  { item = 2870184, min = 1, max = 1, prob = 1000 },  # Jr. Yeti Familiar
 ]
 
 [[mob]]
@@ -119,6 +122,7 @@ entries = [
   { item = 2041013, min = 1, max = 1, prob = 3000 },  # Scroll for Cape for STR 60%
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 2330002, min = 1, max = 1, prob = 10000 },  # Mighty Bullet
+  { item = 2870207, min = 1, max = 1, prob = 1000 },  # Hector Familiar
 ]
 
 [[mob]]
@@ -144,6 +148,7 @@ entries = [
   { item = 2043212, min = 1, max = 1, prob = 3000 },  # Scroll for One-Handed BW for Accuracy 60%
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 1422005, min = 1, max = 1, prob = 4000 },  # Golden Mole
+  { item = 2870208, min = 1, max = 1, prob = 1000 },  # Dark Jr. Yeti Familiar
 ]
 
 [[mob]]
@@ -169,6 +174,7 @@ entries = [
   { item = 2290158, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Monster Bomb 30
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 2070010, min = 1, max = 1, prob = 10000 },  # Icicle
+  { item = 2870209, min = 1, max = 1, prob = 1000 },  # Coolie Zombie Familiar
 ]
 
 [[mob]]
@@ -196,6 +202,7 @@ entries = [
   { item = 2290143, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Flame Wheel 30
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 1432011, min = 1, max = 1, prob = 4000 },  # Fairfrozen
+  { item = 2870210, min = 1, max = 1, prob = 1000 },  # Miner Zombie Familiar
 ]
 
 [[mob]]
@@ -224,6 +231,7 @@ entries = [
   { item = 2040627, min = 1, max = 1, prob = 3000 },  # Scroll for Bottomwear for DEX 10%
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 1322017, min = 1, max = 1, prob = 4000 },  # Knuckle Mace
+  { item = 2870211, min = 1, max = 1, prob = 1000 },  # White Fang Familiar
 ]
 
 [[mob]]
@@ -235,6 +243,7 @@ entries = [
   # { item = 2290218 },  # (no name): not in v162.4 Item.wz
   # { item = 2290224 },  # (no name): not in v162.4 Item.wz
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2870228, min = 1, max = 1, prob = 5000 },  # Riche Familiar
 ]
 
 [[mob]]
@@ -243,6 +252,7 @@ entries = [
   { item = 4000415, min = 1, max = 1, prob = 10000 },  # Ice Tear, dump
   # { item = 4280004 },  # (no name): not in v162.4 Item.wz
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2870229, min = 1, max = 1, prob = 5000 },  # Snow Witch Familiar
 ]
 
 [[mob]]
@@ -286,6 +296,7 @@ entries = [
   { item = 2040928, min = 1, max = 1, prob = 3000 },  # Scroll for Shield for HP 10%
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 1372007, min = 1, max = 1, prob = 4000 },  # Cromi
+  { item = 2870251, min = 1, max = 1, prob = 1000 },  # Dark Pepe Familiar
 ]
 
 [[mob]]
@@ -313,6 +324,7 @@ entries = [
   { item = 2290161, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Thorns 30
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 2070005, min = 1, max = 1, prob = 10000 },  # Steely Throwing-Knives
+  { item = 2870259, min = 1, max = 1, prob = 1000 },  # Yeti Familiar
 ]
 
 [[mob]]
@@ -338,6 +350,7 @@ entries = [
   { item = 2290205, min = 1, max = 1, prob = 10000 },  # [Mastery Book]Hex of the Beholden 20
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 1462017, min = 1, max = 1, prob = 4000 },  # Dark Neschere
+  { item = 2870264, min = 1, max = 1, prob = 1000 },  # Dark Yeti Familiar
 ]
 
 [[mob]]
@@ -361,6 +374,7 @@ entries = [
   { item = 2290093, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Assassinate
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 1462018, min = 1, max = 1, prob = 4000 },  # Casa Crow
+  { item = 2870273, min = 1, max = 1, prob = 1000 },  # Cerebes Familiar
 ]
 
 [[mob]]
@@ -429,6 +443,7 @@ entries = [
   { item = 4007003, min = 1, max = 1, prob = 400000 },  # Magic Powder (Green)
   { item = 4007007, min = 1, max = 1, prob = 400000 },  # Magic Powder (Black)
   { item = 4130019, min = 1, max = 1, prob = 10000 },  # Topwear Production Stimulator
+  { item = 2870281, min = 1, max = 1, prob = 1000 },  # Yeti and Pepe Familiar
 ]
 
 [[mob]]
@@ -454,6 +469,7 @@ entries = [
   { item = 2290045, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Elquines
   { item = 2049401, min = 1, max = 1, prob = 10000 },  # Potential Scroll, dump
   { item = 2070003, min = 1, max = 1, prob = 10000 },  # Kumbi Throwing-Stars
+  { item = 2870284, min = 1, max = 1, prob = 1000 },  # Werewolf Familiar
 ]
 
 [[mob]]
@@ -486,6 +502,7 @@ entries = [
   { item = 2290068, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Illusion Step 20
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 2070010, min = 1, max = 1, prob = 10000 },  # Icicle
+  { item = 2870312, min = 1, max = 1, prob = 1000 },  # Lycanthrope Familiar
 ]
 
 [[mob]]
@@ -525,6 +542,7 @@ entries = [
   { item = 2070002, min = 1, max = 1, prob = 10000 },  # Mokbi Throwing-Stars
   { item = 1032020, min = 1, max = 1, prob = 4000 },  # Gold Drop Earrings
   { item = 4004003, min = 1, max = 1, prob = 3000 },  # LUK Crystal Ore
+  { item = 2870315, min = 1, max = 1, prob = 1000 },  # Dark Yeti and Pepe Familiar
 ]
 
 [[mob]]
@@ -548,31 +566,37 @@ entries = [
   { item = 2290044, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Elquines
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 1452020, min = 1, max = 1, prob = 4000 },  # Golden Nisrock
+  { item = 2870323, min = 1, max = 1, prob = 1000 },  # Bain Familiar
 ]
 
 [[mob]]
 id = 8210000  # Crocky the Gatekeeper, level 115
 entries = [
+  { item = 2870443, min = 1, max = 1, prob = 1000 },  # Crocky the Gatekeeper Familiar
 ]
 
 [[mob]]
 id = 8210001  # Reindeer, level 118
 entries = [
+  { item = 2870444, min = 1, max = 1, prob = 1000 },  # Reindeer Familiar
 ]
 
 [[mob]]
 id = 8210003  # Bearwolf, level 122
 entries = [
+  { item = 2870446, min = 1, max = 1, prob = 1000 },  # Bearwolf Familiar
 ]
 
 [[mob]]
 id = 8210004  # Grey Vulture, level 125
 entries = [
+  { item = 2870447, min = 1, max = 1, prob = 1000 },  # Grey Vulture Familiar
 ]
 
 [[mob]]
 id = 8210005  # Castle Golem, level 127
 entries = [
+  { item = 2870448, min = 1, max = 1, prob = 1000 },  # Castle Golem Familiar
 ]
 
 [[mob]]
@@ -633,6 +657,7 @@ entries = [
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2870364, min = 1, max = 1, prob = 5000 },  # Snowman Familiar
 ]
 
 [[mob]]
@@ -732,6 +757,7 @@ entries = [
   { item = 4020005, min = 1, max = 1, prob = 3000 },  # Sapphire Ore
   { item = 4006000, min = 1, max = 1, prob = 400000 },  # The Magic Rock
   { item = 2060000, min = 1, max = 1, prob = 10000 },  # Arrow for Bow
+  { item = 2871086, min = 1, max = 1, prob = 5000 },  # Queen Pepe Familiar
 ]
 
 [[mob]]
@@ -740,4 +766,5 @@ entries = [
   { item = 4031059, min = 1, max = 1, prob = 1000000, quest = 1431 },  # Black Charm
   { item = 4031059, min = 1, max = 1, prob = 1000000, quest = 1432 },  # Black Charm
   { item = 4031059, min = 1, max = 1, prob = 1000000, quest = 1433 },  # Black Charm
+  { item = 2870381, min = 1, max = 1, prob = 5000 },  # Dances with Balrog's Clone Familiar
 ]

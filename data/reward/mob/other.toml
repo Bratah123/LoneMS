@@ -70,11 +70,13 @@ entries = [
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2870042, min = 1, max = 1, prob = 5000 },  # Mano Familiar
 ]
 
 [[mob]]
 id = 8210002  # Blood Reindeer, level 120
 entries = [
+  { item = 2870445, min = 1, max = 1, prob = 1000 },  # Blood Reindeer Familiar
 ]
 
 [[mob]]
@@ -82,6 +84,7 @@ id = 9300012  # Alishar, level 38
 entries = [
   { item = 4001023, min = 1, max = 1, prob = 400000 },  # Key of Dimension
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2870394, min = 1, max = 1, prob = 5000 },  # Alishar Familiar
 ]
 
 [[mob]]
@@ -106,6 +109,7 @@ entries = [
   { item = 2061000, min = 1, max = 1, prob = 10000 },  # Arrow for Crossbow
   { item = 2041019, min = 1, max = 1, prob = 3000 },  # Scroll for Cape for DEX 60%
   { item = 2385085, min = 1, max = 1, prob = 10000 },  # Hoblin Hector Card
+  { item = 2870422, min = 1, max = 1, prob = 1000 },  # Hoblin Hector Familiar
 ]
 
 [[mob]]
@@ -132,6 +136,7 @@ entries = [
   { item = 2047306, min = 1, max = 1, prob = 3000 },  # Tablet for Accessory for Accuracy
   { item = 4000580, min = 1, max = 1, prob = 400000 },  # Elite Hoblin Outfit
   { item = 2385086, min = 1, max = 1, prob = 10000 },  # Elite Hoblin Card
+  { item = 2870423, min = 1, max = 1, prob = 1000 },  # Elite Hoblin Familiar
 ]
 
 [[mob]]
@@ -157,6 +162,7 @@ entries = [
   { item = 4032647, min = 1, max = 1, prob = 400000, quest = 3130 },  # Old Dagger
   { item = 2000006, min = 1, max = 1, prob = 10000 },  # Mana Elixir
   { item = 2385087, min = 1, max = 1, prob = 10000 },  # Elite Green Hoblin Card
+  { item = 2870424, min = 1, max = 1, prob = 1000 },  # Elite Green Hoblin Familiar
 ]
 
 [[mob]]
@@ -180,6 +186,7 @@ entries = [
   { item = 2047300, min = 1, max = 1, prob = 3000 },  # Tablet for Accessory for STR
   { item = 4020005, min = 1, max = 1, prob = 3000 },  # Sapphire Ore
   { item = 2385088, min = 1, max = 1, prob = 10000 },  # Combat Hoblin
+  { item = 2870425, min = 1, max = 1, prob = 1000 },  # Combat Hoblin Familiar
 ]
 
 [[mob]]
@@ -198,6 +205,7 @@ entries = [
   { item = 2047301, min = 1, max = 1, prob = 3000 },  # Tablet for Accessory for INT
   { item = 2040931, min = 1, max = 1, prob = 3000 },  # Scroll for Shield for STR 60%
   { item = 2385089, min = 1, max = 1, prob = 10000 },  # Ferocious Hoblin
+  { item = 2870426, min = 1, max = 1, prob = 1000 },  # Ferocious Hoblin Familiar
 ]
 
 [[mob]]
@@ -236,4 +244,1313 @@ entries = [
   { item = 2290156, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Flying Assaulter 20
   { item = 2290154, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Tornado Spin 20
   { item = 2388084, min = 1, max = 1, prob = 10000 },  # Rex Summoning Sack
+  { item = 2870427, min = 1, max = 1, prob = 5000 },  # Rex Familiar
+]
+
+[[mob]]
+id = 1110130  # Dejected Green Mushroom, level 11
+entries = [
+  { item = 2870011, min = 1, max = 1, prob = 1000 },  # Dejected Green Mushroom Familiar
+]
+
+[[mob]]
+id = 1210111  # Strange Pig, level 11
+entries = [
+  { item = 2870024, min = 1, max = 1, prob = 1000 },  # Strange Pig Familiar
+]
+
+[[mob]]
+id = 6090002  # Bamboo Warrior, level 130
+entries = [
+  { item = 2870230, min = 1, max = 1, prob = 5000 },  # Bamboo Warrior Familiar
+]
+
+[[mob]]
+id = 6130102  # Separated Pepe, level 120
+entries = [
+  { item = 2870237, min = 1, max = 1, prob = 1000 },  # Separated Pepe Familiar
+]
+
+[[mob]]
+id = 6130104  # Boogie, level 70
+entries = [
+  { item = 2870238, min = 1, max = 1, prob = 5000 },  # Boogie Familiar
+]
+
+[[mob]]
+id = 6230101  # Puco, level 73
+entries = [
+  { item = 2870250, min = 1, max = 1, prob = 5000 },  # Puco Familiar
+]
+
+[[mob]]
+id = 6300003  # Punco, level 76
+entries = [
+  { item = 2870260, min = 1, max = 1, prob = 5000 },  # Punco Familiar
+]
+
+[[mob]]
+id = 6300004  # Pachu, level 66
+entries = [
+  { item = 2870261, min = 1, max = 1, prob = 5000 },  # Pachu Familiar
+]
+
+[[mob]]
+id = 6400003  # Cuzco, level 69
+entries = [
+  { item = 2870265, min = 1, max = 1, prob = 1000 },  # Cuzco Familiar
+]
+
+[[mob]]
+id = 6400004  # Opachu, level 85
+entries = [
+  { item = 2870266, min = 1, max = 1, prob = 5000 },  # Opachu Familiar
+]
+
+[[mob]]
+id = 6400007  # Baby Balrog, level 48
+entries = [
+  { item = 2870267, min = 1, max = 1, prob = 5000 },  # Baby Balrog Familiar
+]
+
+[[mob]]
+id = 8210006  # Prison Guard Boar, level 117
+entries = [
+  { item = 2870449, min = 1, max = 1, prob = 5000 },  # Prison Guard Boar Familiar
+]
+
+[[mob]]
+id = 8210007  # Prison Guard Rhino, level 117
+entries = [
+  { item = 2870450, min = 1, max = 1, prob = 5000 },  # Prison Guard Rhino Familiar
+]
+
+[[mob]]
+id = 8210013  # Prison Guard Ani, level 120
+entries = [
+  { item = 2870451, min = 1, max = 1, prob = 5000 },  # Prison Guard Ani Familiar
+]
+
+[[mob]]
+id = 8300000  # Soaring Hawk , level 103
+entries = [
+  { item = 2870372, min = 1, max = 1, prob = 1000 },  # Soaring Hawk Familiar
+]
+
+[[mob]]
+id = 8300001  # Soaring Eagle, level 103
+entries = [
+  { item = 2870373, min = 1, max = 1, prob = 1000 },  # Soaring Eagle Familiar
+]
+
+[[mob]]
+id = 8500001  # [*]Papulatus Clock, level 125
+entries = [
+  { item = 2870376, min = 1, max = 1, prob = 5000 },  # Papulatus Clock Familiar
+]
+
+[[mob]]
+id = 8510100  # Bloody Boom, level 75
+entries = [
+  { item = 2870378, min = 1, max = 1, prob = 5000 },  # Bloody Boom Familiar
+]
+
+[[mob]]
+id = 8820001  # Pink Bean, level 180
+entries = [
+  { item = 2870379, min = 1, max = 1, prob = 5000 },  # Pink Bean Familiar
+]
+
+[[mob]]
+id = 8820007  # Mini Bean, level 150
+entries = [
+  { item = 2870380, min = 1, max = 1, prob = 5000 },  # Mini Bean Familiar
+]
+
+[[mob]]
+id = 8840001  # Demon Gargoyle, level 125
+entries = [
+  { item = 2870474, min = 1, max = 1, prob = 1000 },  # Demon Gargoyle Familiar
+]
+
+[[mob]]
+id = 8840002  # Red Crocky, level 115
+entries = [
+  { item = 2870475, min = 1, max = 1, prob = 5000 },  # Red Crocky Familliar
+]
+
+[[mob]]
+id = 8840003  # Prison Guard Boar, level 127
+entries = [
+  { item = 2870476, min = 1, max = 1, prob = 5000 },  # Prison Guard Boar Familiar
+]
+
+[[mob]]
+id = 8840004  # Prison Guard Rhino, level 127
+entries = [
+  { item = 2870477, min = 1, max = 1, prob = 5000 },  # Prison Guard Rhino Familiar
+]
+
+[[mob]]
+id = 8840005  # Mini Castle Golem, level 123
+entries = [
+  { item = 2870478, min = 1, max = 1, prob = 5000 },  # Mini Castle Golem Familiar
+]
+
+[[mob]]
+id = 8850010  # Shinsoo, level 190
+entries = [
+  { item = 2870484, min = 1, max = 1, prob = 5000 },  # Shinsoo Familiar
+]
+
+[[mob]]
+id = 9001001  # Grendel the Really Old's Clone, level 70
+entries = [
+  { item = 2870382, min = 1, max = 1, prob = 5000 },  # Grendel the Really Old's Clone Familiar
+]
+
+[[mob]]
+id = 9001002  # Athena Pierce's Clone, level 70
+entries = [
+  { item = 2870383, min = 1, max = 1, prob = 5000 },  # Athena Pierce's Clone Familiar
+]
+
+[[mob]]
+id = 9001003  # Dark Lord's Clone, level 70
+entries = [
+  { item = 2870384, min = 1, max = 1, prob = 5000 },  # Dark Lord's Clone Familiar
+]
+
+[[mob]]
+id = 9001004  # Shadow Kyrin, level 70
+entries = [
+  { item = 2870385, min = 1, max = 1, prob = 5000 },  # Shadow Kyrin Familiar
+]
+
+[[mob]]
+id = 9001009  # Master of Disguise, level 80
+entries = [
+  { item = 2870386, min = 1, max = 1, prob = 5000 },  # Master of Disguise Familiar
+]
+
+[[mob]]
+id = 9001010  # Black Witch, level 120
+entries = [
+  { item = 2870387, min = 1, max = 1, prob = 5000 },  # Black Witch Familiar
+]
+
+[[mob]]
+id = 9001012  # Scarred Bear, level 35
+entries = [
+  { item = 2870388, min = 1, max = 1, prob = 1000 },  # Scarred Bear Familiar
+]
+
+[[mob]]
+id = 9001013  # Thief Crow, level 70
+entries = [
+  { item = 2870389, min = 1, max = 1, prob = 5000 },  # Thief Crow Familiar
+]
+
+[[mob]]
+id = 9001024  # Primitive Thief Boar, level 57
+entries = [
+  { item = 2870390, min = 1, max = 1, prob = 1000 },  # Primitive Thief Boar Familiar
+]
+
+[[mob]]
+id = 9001031  # Schiller, level 30
+entries = [
+  { item = 2870391, min = 1, max = 1, prob = 5000 },  # Schiller Familiar
+]
+
+[[mob]]
+id = 9300004  # Mimic, level 54
+entries = [
+  { item = 2870393, min = 1, max = 1, prob = 1000 },  # Mimic Familiar
+]
+
+[[mob]]
+id = 9300019  # Master Muscle Stone, level 65
+entries = [
+  { item = 2870395, min = 1, max = 1, prob = 1000 },  # Master Muscle Stone Familiar
+]
+
+[[mob]]
+id = 9300020  # Muscle Stone, level 63
+entries = [
+  { item = 2870396, min = 1, max = 1, prob = 1000 },  # Muscle Stone Familiar
+]
+
+[[mob]]
+id = 9300021  # Dark Muscle Stone, level 200
+entries = [
+  { item = 2870397, min = 1, max = 1, prob = 1000 },  # Dark Muscle Stone Familiar
+]
+
+[[mob]]
+id = 9300022  # Black Knight, level 66
+entries = [
+  { item = 2870398, min = 1, max = 1, prob = 1000 },  # Black Knight Familiar
+]
+
+[[mob]]
+id = 9300023  # Myst Knight, level 66
+entries = [
+  { item = 2870399, min = 1, max = 1, prob = 1000 },  # Myst Knight Familiar
+]
+
+[[mob]]
+id = 9300024  # Puppet Golem, level 67
+entries = [
+  { item = 2870400, min = 1, max = 1, prob = 1000 },  # Puppet Golem Familiar
+]
+
+[[mob]]
+id = 9300025  # Gargoyle, level 68
+entries = [
+  { item = 2870401, min = 1, max = 1, prob = 1000 },  # Gargoyle Familiar
+]
+
+[[mob]]
+id = 9300026  # Jr. Gargoyle, level 62
+entries = [
+  { item = 2870402, min = 1, max = 1, prob = 1000 },  # Jr. Gargoyle Familiar
+]
+
+[[mob]]
+id = 9300027  # Devil Slime, level 23
+entries = [
+  { item = 2870403, min = 1, max = 1, prob = 1000 },  # Devil Slime Familiar
+]
+
+[[mob]]
+id = 9300028  # Ergoth, level 115
+entries = [
+  { item = 2870404, min = 1, max = 1, prob = 5000 },  # Ergoth Familiar
+]
+
+[[mob]]
+id = 9300038  # Ghost Pixie, level 48
+entries = [
+  { item = 2870405, min = 1, max = 1, prob = 1000 },  # Ghost Pixie Familiar
+]
+
+[[mob]]
+id = 9300089  # Phoenix, level 120
+entries = [
+  { item = 2870407, min = 1, max = 1, prob = 5000 },  # Phoenix Familiar
+]
+
+[[mob]]
+id = 9300090  # Freezer, level 120
+entries = [
+  { item = 2870408, min = 1, max = 1, prob = 5000 },  # Freezer Familiar
+]
+
+[[mob]]
+id = 9300140  # Angry Frankenroid, level 80
+entries = [
+  { item = 2870411, min = 1, max = 1, prob = 5000 },  # Angry Frankenroid Familiar
+]
+
+[[mob]]
+id = 9300162  # Willi, level 55
+entries = [
+  { item = 2870412, min = 1, max = 1, prob = 1000 },  # Willi Familiar
+]
+
+[[mob]]
+id = 9300172  # Poisoned Lord Tree, level 43
+entries = [
+  { item = 2870413, min = 1, max = 1, prob = 1000 },  # Poisoned Lord Tree Familiar
+]
+
+[[mob]]
+id = 9300173  # Poisoned Stone Bug, level 43
+entries = [
+  { item = 2870414, min = 1, max = 1, prob = 1000 },  # Poisoned Stone Bug Familiar
+]
+
+[[mob]]
+id = 9300175  # Poisoned Spright, level 43
+entries = [
+  { item = 2870415, min = 1, max = 1, prob = 1000 },  # Poisoned Spright Familiar
+]
+
+[[mob]]
+id = 9300176  # Poison Golem, level 43
+entries = [
+  { item = 2870416, min = 1, max = 1, prob = 1000 },  # Poison Golem Familiar
+]
+
+[[mob]]
+id = 9300180  # Poison Golem, level 45
+entries = [
+  { item = 2870417, min = 1, max = 1, prob = 5000 },  # Poison Golem Familiar
+]
+
+[[mob]]
+id = 9300181  # Charged Poison Golem, level 46
+entries = [
+  { item = 2870418, min = 1, max = 1, prob = 5000 },  # Charged Poison Golem Familiar
+]
+
+[[mob]]
+id = 9300270  # Mingu, level 80
+entries = [
+  { item = 2870420, min = 1, max = 1, prob = 1000 },  # Mingu Familiar
+]
+
+[[mob]]
+id = 9300282  # Shammos, level 62
+entries = [
+  { item = 2870428, min = 1, max = 1, prob = 5000 },  # Shammos Familiar
+]
+
+[[mob]]
+id = 9300295  # Ifia, level 110
+entries = [
+  { item = 2870429, min = 1, max = 1, prob = 1000 },  # Ifia Familiar
+]
+
+[[mob]]
+id = 9300354  # Wolf Underling, level 150
+entries = [
+  { item = 2870430, min = 1, max = 1, prob = 1000 },  # Wolf Underling Familiar
+]
+
+[[mob]]
+id = 9300385  # Treacherous Fox, level 7
+entries = [
+  { item = 2870431, min = 1, max = 1, prob = 1000 },  # Treacherous Fox Familiar
+]
+
+[[mob]]
+id = 9300386  # Trainee Spore, level 12
+entries = [
+  { item = 2870432, min = 1, max = 1, prob = 1000 },  # Trainee Spore Familiar
+]
+
+[[mob]]
+id = 9300387  # Enraged Golem, level 20
+entries = [
+  { item = 2870433, min = 1, max = 1, prob = 1000 },  # Enraged Golem Familiar
+]
+
+[[mob]]
+id = 9300389  # Safe Guard, level 12
+entries = [
+  { item = 2870434, min = 1, max = 1, prob = 1000 },  # Safe Guard Familiar
+]
+
+[[mob]]
+id = 9300390  # Door Block, level 68
+entries = [
+  { item = 2870435, min = 1, max = 1, prob = 5000 },  # Door Block Familiar
+]
+
+[[mob]]
+id = 9300392  # Black Wing Henchman, level 70
+entries = [
+  { item = 2870436, min = 1, max = 1, prob = 1000 },  # Black Wing Henchman Familiar
+]
+
+[[mob]]
+id = 9300393  # Gentleman, level 70
+entries = [
+  { item = 2870437, min = 1, max = 1, prob = 5000 },  # Gentleman Familiar
+]
+
+[[mob]]
+id = 9300408  # Gold Captain, level 60
+entries = [
+  { item = 2870438, min = 1, max = 1, prob = 1000 },  # Gold Captain Familiar
+]
+
+[[mob]]
+id = 9300414  # Suspicious Thief, level 23
+entries = [
+  { item = 2870439, min = 1, max = 1, prob = 1000 },  # Suspicious Thief Familiar
+]
+
+[[mob]]
+id = 9300416  # Rowdy Puppet, level 66
+entries = [
+  { item = 2870440, min = 1, max = 1, prob = 1000 },  # Rowdy Puppet Familiar
+]
+
+[[mob]]
+id = 9300417  # Eleanor's Cockatrice, level 80
+entries = [
+  { item = 2870441, min = 1, max = 1, prob = 5000 },  # Eleanor's Cockatrice Familiar
+]
+
+[[mob]]
+id = 9300418  # Fabio's Firebomb, level 30
+entries = [
+  { item = 2870442, min = 1, max = 1, prob = 1000 },  # Fabio's Firebomb Familiar
+]
+
+[[mob]]
+id = 9302011  # Lupin Pig, level 32
+entries = [
+  { item = 2872000, min = 1, max = 1, prob = 1000 },  # Lupin Pig Familiar
+]
+
+[[mob]]
+id = 9400005  # Red Boogie, level 15
+entries = [
+  { item = 2871005, min = 1, max = 1, prob = 1000 },  # Red Boogie Familiar
+]
+
+[[mob]]
+id = 9400006  # Blue Boogie, level 30
+entries = [
+  { item = 2871006, min = 1, max = 1, prob = 1000 },  # Blue Boogie Familiar
+]
+
+[[mob]]
+id = 9400007  # Green Boogie, level 45
+entries = [
+  { item = 2871007, min = 1, max = 1, prob = 1000 },  # Green Boogie Familiar
+]
+
+[[mob]]
+id = 9400008  # Black Boogie, level 65
+entries = [
+  { item = 2871008, min = 1, max = 1, prob = 1000 },  # Black Boogie Familiar
+]
+
+[[mob]]
+id = 9400202  # Golden Slime, level 1
+entries = [
+  { item = 2871023, min = 1, max = 1, prob = 1000 },  # Golden Slime Familiar
+]
+
+[[mob]]
+id = 9400203  # Silver Slime, level 40
+entries = [
+  { item = 2871024, min = 1, max = 1, prob = 1000 },  # Silver Slime Familiar
+]
+
+[[mob]]
+id = 9400204  # Red Slime, level 55
+entries = [
+  { item = 2871025, min = 1, max = 1, prob = 1000 },  # Red Slime Familiar
+]
+
+[[mob]]
+id = 9400407  # Kaede Toad, level 170
+entries = [
+  { item = 2871051, min = 1, max = 1, prob = 1000 },  # Toad Familiar
+]
+
+[[mob]]
+id = 9400506  # Candle Monster, level 10
+entries = [
+  { item = 2871060, min = 1, max = 1, prob = 1000 },  # Candle Monster Familiar
+]
+
+[[mob]]
+id = 9400507  # 1st Anniversary Cake Monster, level 30
+entries = [
+  { item = 2871061, min = 1, max = 1, prob = 1000 },  # 1st Anniversary Cake Monster Familiar
+]
+
+[[mob]]
+id = 9400513  # Deluxe Candle Monster, level 10
+entries = [
+  { item = 2871062, min = 1, max = 1, prob = 1000 },  # Deluxe Candle Monster Familiar
+]
+
+[[mob]]
+id = 9400549  # Headless Horseman, level 120
+entries = [
+  { item = 2871063, min = 1, max = 1, prob = 5000 },  # Headless Horseman Familiar
+]
+
+[[mob]]
+id = 9400574  # Typhon, level 118
+entries = [
+  { item = 2871064, min = 1, max = 1, prob = 1000 },  # Typhon Familiar
+]
+
+[[mob]]
+id = 9400575  # Bigfoot, level 120
+entries = [
+  { item = 2871065, min = 1, max = 1, prob = 5000 },  # Bigfoot Familiar
+]
+
+[[mob]]
+id = 9400576  # Windraider, level 115
+entries = [
+  { item = 2871066, min = 1, max = 1, prob = 1000 },  # Windraider Familiar
+]
+
+[[mob]]
+id = 9400577  # Firebrand, level 117
+entries = [
+  { item = 2871067, min = 1, max = 1, prob = 1000 },  # Firebrand Familiar
+]
+
+[[mob]]
+id = 9400578  # Firebrand, level 117
+entries = [
+  { item = 2871068, min = 1, max = 1, prob = 1000 },  # Firebrand Familiar
+]
+
+[[mob]]
+id = 9400579  # Nightshadow, level 117
+entries = [
+  { item = 2871069, min = 1, max = 1, prob = 1000 },  # Nightshadow Familiar
+]
+
+[[mob]]
+id = 9400580  # Elderwraith, level 113
+entries = [
+  { item = 2871070, min = 1, max = 1, prob = 1000 },  # Elderwraith Familiar
+]
+
+[[mob]]
+id = 9400581  # Stormbreaker, level 115
+entries = [
+  { item = 2871071, min = 1, max = 1, prob = 1000 },  # Stormbreaker Familiar
+]
+
+[[mob]]
+id = 9400582  # Crimson Guardian, level 120
+entries = [
+  { item = 2871072, min = 1, max = 1, prob = 1000 },  # Crimson Guardian Familiar
+]
+
+[[mob]]
+id = 9400583  # Leprechaun, level 108
+entries = [
+  { item = 2871073, min = 1, max = 1, prob = 1000 },  # Leprechaun Familiar
+]
+
+[[mob]]
+id = 9400589  # Nagrom, level 120
+entries = [
+  { item = 2871074, min = 1, max = 1, prob = 5000 },  # Nagrom Familiar
+]
+
+[[mob]]
+id = 9400590  # Margana, level 120
+entries = [
+  { item = 2871075, min = 1, max = 1, prob = 5000 },  # Margana Familiar
+]
+
+[[mob]]
+id = 9400591  # Red Nirg, level 120
+entries = [
+  { item = 2871076, min = 1, max = 1, prob = 5000 },  # Red Nirg Familiar
+]
+
+[[mob]]
+id = 9400592  # Rellik, level 120
+entries = [
+  { item = 2871077, min = 1, max = 1, prob = 5000 },  # Rellik Familiar
+]
+
+[[mob]]
+id = 9400593  # Hsalf, level 120
+entries = [
+  { item = 2871078, min = 1, max = 1, prob = 5000 },  # Hsalf Familiar
+]
+
+[[mob]]
+id = 9400594  # Master Guardian, level 120
+entries = [
+  { item = 2871079, min = 1, max = 1, prob = 1000 },  # Master Guardian Familiar
+]
+
+[[mob]]
+id = 9400595  # Blood Stirge, level 20
+entries = [
+  { item = 2871080, min = 1, max = 1, prob = 1000 },  # Blood Stirge Familiar
+]
+
+[[mob]]
+id = 9400596  # Scarlet Phoenix, level 120
+entries = [
+  { item = 2871081, min = 1, max = 1, prob = 5000 },  # Scarlet Phoenix Familiar
+]
+
+[[mob]]
+id = 9400597  # Azure Ocelot, level 120
+entries = [
+  { item = 2871082, min = 1, max = 1, prob = 5000 },  # Azure Ocelot Familiar
+]
+
+[[mob]]
+id = 9400599  # Black Bird, level 120
+entries = [
+  { item = 2871083, min = 1, max = 1, prob = 5000 },  # Black Bird Familiar
+]
+
+[[mob]]
+id = 9400735  # Starling, level 50
+entries = [
+  { item = 2871094, min = 1, max = 1, prob = 5000 },  # Starling Familiar
+]
+
+[[mob]]
+id = 9400738  # Crow, level 50
+entries = [
+  { item = 2871095, min = 1, max = 1, prob = 5000 },  # Crow Familiar
+]
+
+[[mob]]
+id = 9400741  # Coco, level 110
+entries = [
+  { item = 2871096, min = 1, max = 1, prob = 5000 },  # Coco Familiar
+]
+
+[[mob]]
+id = 9401011  # The Gleam Eyes, level 100
+entries = [
+  { item = 2870583, min = 1, max = 1, prob = 5000 },  # The Gleam Eyes Familiar
+]
+
+[[mob]]
+id = 9401012  # The Skull Reaper, level 100
+entries = [
+  { item = 2870584, min = 1, max = 1, prob = 5000 },  # The Skull Reaper Familiar
+]
+
+[[mob]]
+id = 9401013  # The Fatal Scythe, level 100
+entries = [
+  { item = 2870585, min = 1, max = 1, prob = 5000 },  # The Fatal Scythe Familiar
+]
+
+[[mob]]
+id = 9410000  # Stray Dog, level 23
+entries = [
+  { item = 2871097, min = 1, max = 1, prob = 1000 },  # Stray Dog Familiar
+]
+
+[[mob]]
+id = 9410001  # Stylish Stray Dog, level 25
+entries = [
+  { item = 2871098, min = 1, max = 1, prob = 1000 },  # Stylish Stray Dog Familiar
+]
+
+[[mob]]
+id = 9410002  # Angry Stray Dog, level 42
+entries = [
+  { item = 2871099, min = 1, max = 1, prob = 1000 },  # Angry Stray Dog Familiar
+]
+
+[[mob]]
+id = 9410003  # Clown Monkey, level 40
+entries = [
+  { item = 2871100, min = 1, max = 1, prob = 1000 },  # Clown Monkey Familiar
+]
+
+[[mob]]
+id = 9410004  # Biker Monkey, level 47
+entries = [
+  { item = 2871101, min = 1, max = 1, prob = 1000 },  # Biker Monkey Familiar
+]
+
+[[mob]]
+id = 9410005  # Red Bubble Tea, level 38
+entries = [
+  { item = 2870117, min = 1, max = 1, prob = 1000 },  # Cherry Bubble Tea Familiar
+]
+
+[[mob]]
+id = 9410006  # Yellow Bubble Tea, level 38
+entries = [
+  { item = 2870118, min = 1, max = 1, prob = 1000 },  # Mango Bubble Tea Familiar
+]
+
+[[mob]]
+id = 9410007  # Green Bubble Tea, level 38
+entries = [
+  { item = 2870119, min = 1, max = 1, prob = 1000 },  # Melon Bubble Tea Familiar
+]
+
+[[mob]]
+id = 9420000  # Toad, level 28
+entries = [
+  { item = 2871102, min = 1, max = 1, prob = 1000 },  # Toad Familiar
+]
+
+[[mob]]
+id = 9420001  # Frog, level 8
+entries = [
+  { item = 2871103, min = 1, max = 1, prob = 1000 },  # Frog Familiar
+]
+
+[[mob]]
+id = 9420002  # Python, level 60
+entries = [
+  { item = 2871104, min = 1, max = 1, prob = 1000 },  # Python Familiar
+]
+
+[[mob]]
+id = 9420003  # Red Lizard, level 40
+entries = [
+  { item = 2871105, min = 1, max = 1, prob = 1000 },  # Red Lizard Familiar
+]
+
+[[mob]]
+id = 9420004  # Yellow Lizard, level 25
+entries = [
+  { item = 2871106, min = 1, max = 1, prob = 1000 },  # Yellow Lizard Familiar
+]
+
+[[mob]]
+id = 9420005  # White Rooster, level 15
+entries = [
+  { item = 2871107, min = 1, max = 1, prob = 1000 },  # White Rooster Familiar
+]
+
+[[mob]]
+id = 9420015  # NooNoo, level 15
+entries = [
+  { item = 2871108, min = 1, max = 1, prob = 5000 },  # NooNoo Familiar
+]
+
+[[mob]]
+id = 9420018  # Unidentified Alien, level 10
+entries = [
+  { item = 2871109, min = 1, max = 1, prob = 1000 },  # Axe Visitor Familiar
+]
+
+[[mob]]
+id = 9420019  # Unidentified Alien, level 10
+entries = [
+  { item = 2871110, min = 1, max = 1, prob = 1000 },  # Cleric Visitor Familiar
+]
+
+[[mob]]
+id = 9420020  # Unidentified Alien, level 10
+entries = [
+  { item = 2871111, min = 1, max = 1, prob = 1000 },  # Sniper Visitor Familiar
+]
+
+[[mob]]
+id = 9420021  # Unidentified Alien, level 10
+entries = [
+  { item = 2871112, min = 1, max = 1, prob = 1000 },  # Gunner Visitor Familiar
+]
+
+[[mob]]
+id = 9420022  # Unidentified Alien, level 10
+entries = [
+  { item = 2871113, min = 1, max = 1, prob = 1000 },  # Assassin Visitor Familiar
+]
+
+[[mob]]
+id = 9420035  # Spirit Visitor, level 60
+entries = [
+  { item = 2871114, min = 1, max = 1, prob = 1000 },  # Spirit Visitor Familiar
+]
+
+[[mob]]
+id = 9420042  # Bully Visitor, level 30
+entries = [
+  { item = 2871115, min = 1, max = 1, prob = 5000 },  # Bully Visitor Familiar
+]
+
+[[mob]]
+id = 9420051  # Unjust Visitor, level 30
+entries = [
+  { item = 2871116, min = 1, max = 1, prob = 5000 },  # Unjust Visitor Familiar
+]
+
+[[mob]]
+id = 9420054  # Speedy Visitor, level 30
+entries = [
+  { item = 2871117, min = 1, max = 1, prob = 1000 },  # Speedy Visitor Familiar
+]
+
+[[mob]]
+id = 9420059  # Destroyer, level 120
+entries = [
+  { item = 2871118, min = 1, max = 1, prob = 5000 },  # Destroyer Familiar
+]
+
+[[mob]]
+id = 9420062  # Commander, level 120
+entries = [
+  { item = 2871119, min = 1, max = 1, prob = 5000 },  # Commander Familiar
+]
+
+[[mob]]
+id = 9420065  # Ultimate Visitor, level 30
+entries = [
+  { item = 2871120, min = 1, max = 1, prob = 5000 },  # Ultimate Visitor Familiar
+]
+
+[[mob]]
+id = 9420069  # OS3D Diver, level 30
+entries = [
+  { item = 2871121, min = 1, max = 1, prob = 1000 },  # OS3D Diver Familiar
+]
+
+[[mob]]
+id = 9420070  # OS3M Miner, level 30
+entries = [
+  { item = 2871122, min = 1, max = 1, prob = 1000 },  # OS3M Miner Familiar
+]
+
+[[mob]]
+id = 9420071  # OS3A Machine, level 30
+entries = [
+  { item = 2871123, min = 1, max = 1, prob = 1000 },  # OS3A Machine Familiar
+]
+
+[[mob]]
+id = 9420072  # OS4 Shuttle, level 30
+entries = [
+  { item = 2871124, min = 1, max = 1, prob = 1000 },  # OS4 Shuttle Familiar
+]
+
+[[mob]]
+id = 9420073  # OS4 Delivery Ship, level 30
+entries = [
+  { item = 2871125, min = 1, max = 1, prob = 1000 },  # OS4 Delivery Ship Familiar
+]
+
+[[mob]]
+id = 9420074  # Randall Machine, level 30
+entries = [
+  { item = 2871126, min = 1, max = 1, prob = 1000 },  # Randall Machine Familiar
+]
+
+[[mob]]
+id = 9420075  # Researcher H, level 10
+entries = [
+  { item = 2871127, min = 1, max = 1, prob = 5000 },  # Researcher H Familiar
+]
+
+[[mob]]
+id = 9421508  # Floateye, level 13
+entries = [
+  { item = 2870535, min = 1, max = 1, prob = 1000 },  # Floateye Familiar
+]
+
+[[mob]]
+id = 9421509  # Onieye, level 14
+entries = [
+  { item = 2870536, min = 1, max = 1, prob = 1000 },  # Onieye Familiar
+]
+
+[[mob]]
+id = 9421510  # Conjureye, level 15
+entries = [
+  { item = 2870533, min = 1, max = 1, prob = 1000 },  # Conjureye Familiar
+]
+
+[[mob]]
+id = 9421511  # Oda Scout, level 17
+entries = [
+  { item = 2870537, min = 1, max = 1, prob = 1000 },  # Oda Scout Familiar
+]
+
+[[mob]]
+id = 9421512  # Oda Advanced Scout, level 19
+entries = [
+  { item = 2870532, min = 1, max = 1, prob = 1000 },  # Oda Advanced Scout Familiar
+]
+
+[[mob]]
+id = 9421513  # Oda Guardsman, level 20
+entries = [
+  { item = 2870538, min = 1, max = 1, prob = 1000 },  # Oda Guardsman Familiar
+]
+
+[[mob]]
+id = 9421514  # Oda Warrior, level 21
+entries = [
+  { item = 2870531, min = 1, max = 1, prob = 1000 },  # Oda Warrior Familiar
+]
+
+[[mob]]
+id = 9421562  # Takigawa Kazumasu, level 160
+entries = [
+  { item = 2870529, min = 1, max = 1, prob = 5000 },  # Takigawa Kazumasu Familiar
+]
+
+[[mob]]
+id = 9421563  # Oda Samurai Captain, level 157
+entries = [
+  { item = 2870530, min = 1, max = 1, prob = 1000 },  # Oda Samurai Captain Familiar
+]
+
+[[mob]]
+id = 9421565  # Oda Onmyouji, level 26
+entries = [
+  { item = 2870534, min = 1, max = 1, prob = 1000 },  # Oda Onmyouji
+]
+
+[[mob]]
+id = 9421581  # Mori Ranmaru, level 129
+entries = [
+  { item = 2870528, min = 1, max = 1, prob = 5000 },  # Ranmaru Familiar
+]
+
+[[mob]]
+id = 9450004  # Mikagami, level 160
+entries = [
+  { item = 2870779, min = 1, max = 1, prob = 5000 },  # Mikagami Familiar
+]
+
+[[mob]]
+id = 9450005  # Oda Swordsman, level 150
+entries = [
+  { item = 2870781, min = 1, max = 1, prob = 1000 },  # Oda Swordsman Familiar
+]
+
+[[mob]]
+id = 9450006  # Oda Swordsman, level 150
+entries = [
+  { item = 2870782, min = 1, max = 1, prob = 1000 },  # Oda Swordsman Familiar
+]
+
+[[mob]]
+id = 9450007  # Oda Swordsman, level 150
+entries = [
+  { item = 2870783, min = 1, max = 1, prob = 1000 },  # Oda Swordsman Familiar
+]
+
+[[mob]]
+id = 9450008  # Oda Swordsman, level 150
+entries = [
+  { item = 2870784, min = 1, max = 1, prob = 1000 },  # Oda Swordsman Familiar
+]
+
+[[mob]]
+id = 9450009  # Oda Swordsman, level 150
+entries = [
+  { item = 2870785, min = 1, max = 1, prob = 1000 },  # Oda Swordsman Familiar
+]
+
+[[mob]]
+id = 9450010  # Renka, level 160
+entries = [
+  { item = 2870778, min = 1, max = 1, prob = 5000 },  # Renka Familiar
+]
+
+[[mob]]
+id = 9450014  # Oura Shogun, level 160
+entries = [
+  { item = 2870777, min = 1, max = 1, prob = 5000 },  # Oura Shogun Familiar
+]
+
+[[mob]]
+id = 9450020  # Miroku, level 160
+entries = [
+  { item = 2870780, min = 1, max = 1, prob = 5000 },  # Miroku Familiar
+]
+
+[[mob]]
+id = 9450021  # Oda Spirit Walker, level 150
+entries = [
+  { item = 2870786, min = 1, max = 1, prob = 1000 },  # Oda Spirit Walker Familiar
+]
+
+[[mob]]
+id = 9450022  # Princess No, level 160
+entries = [
+  { item = 2870776, min = 1, max = 1, prob = 5000 },  # Princess No Familiar
+]
+
+[[mob]]
+id = 9450047  # Oda Spirit Walker, level 150
+entries = [
+  { item = 2870787, min = 1, max = 1, prob = 1000 },  # Oda Spirit Walker Familiar
+]
+
+[[mob]]
+id = 9450048  # Oda Spirit Walker, level 150
+entries = [
+  { item = 2870788, min = 1, max = 1, prob = 1000 },  # Oda Spirit Walker Familiar
+]
+
+[[mob]]
+id = 9450049  # Oda Spirit Walker, level 150
+entries = [
+  { item = 2870789, min = 1, max = 1, prob = 1000 },  # Oda Spirit Walker Familiar
+]
+
+[[mob]]
+id = 9450050  # Oda Spirit Walker, level 150
+entries = [
+  { item = 2870790, min = 1, max = 1, prob = 1000 },  # Oda Spirit Walker Familiar
+]
+
+[[mob]]
+id = 9500143  # Coke Pig, level 35
+entries = [
+  { item = 2872001, min = 1, max = 1, prob = 1000 },  # Coke Pig Familiar
+]
+
+[[mob]]
+id = 9500144  # Coke Snail, level 10
+entries = [
+  { item = 2872002, min = 1, max = 1, prob = 1000 },  # Coke Snail Familiar
+]
+
+[[mob]]
+id = 9500145  # Coke Seal, level 38
+entries = [
+  { item = 2872003, min = 1, max = 1, prob = 1000 },  # Coke Seal Familiar
+]
+
+[[mob]]
+id = 9500146  # Play Seal, level 42
+entries = [
+  { item = 2872004, min = 1, max = 1, prob = 1000 },  # Play Seal Familiar
+]
+
+[[mob]]
+id = 9500147  # Yeti and Coketump, level 70
+entries = [
+  { item = 2872005, min = 1, max = 1, prob = 1000 },  # Yeti and Coketump Familiar
+]
+
+[[mob]]
+id = 9500148  # Igloo Turtle, level 45
+entries = [
+  { item = 2872006, min = 1, max = 1, prob = 1000 },  # Igloo Turtle Familiar
+]
+
+[[mob]]
+id = 9500149  # Coke Golem, level 50
+entries = [
+  { item = 2872007, min = 1, max = 1, prob = 1000 },  # Coke Golem Familiar
+]
+
+[[mob]]
+id = 9500150  # Ice Golem, level 60
+entries = [
+  { item = 2872008, min = 1, max = 1, prob = 1000 },  # Ice Golem Familiar
+]
+
+[[mob]]
+id = 9500151  # Coke Slime, level 15
+entries = [
+  { item = 2872009, min = 1, max = 1, prob = 1000 },  # Coke Slime Familiar
+]
+
+[[mob]]
+id = 9500152  # Coke Mushroom, level 20
+entries = [
+  { item = 2872010, min = 1, max = 1, prob = 1000 },  # Coke Mushroom Familiar
+]
+
+[[mob]]
+id = 9500153  # Coketump, level 25
+entries = [
+  { item = 2872011, min = 1, max = 1, prob = 1000 },  # Coketump Familiar
+]
+
+[[mob]]
+id = 9500154  # Coketump Lite, level 30
+entries = [
+  { item = 2872012, min = 1, max = 1, prob = 1000 },  # Coketump Lite Familiar
+]
+
+[[mob]]
+id = 9500167  # Golden Pig, level 10
+entries = [
+  { item = 2872013, min = 1, max = 1, prob = 1000 },  # Golden Pig Familiar
+  { item = 2872042, min = 1, max = 1, prob = 1000 },  # Golden Pig Familiar
+  { item = 2872043, min = 1, max = 1, prob = 1000 },  # Golden Pig Familiar
+  { item = 2872044, min = 1, max = 1, prob = 1000 },  # Golden Pig Familiar
+  { item = 2872045, min = 1, max = 1, prob = 1000 },  # Golden Pig Familiar
+  { item = 2872046, min = 1, max = 1, prob = 1000 },  # Golden Pig Familiar
+  { item = 2872047, min = 1, max = 1, prob = 1000 },  # Golden Pig Familiar
+]
+
+[[mob]]
+id = 9500184  # Rideword P, level 13
+entries = [
+  { item = 2872014, min = 1, max = 1, prob = 1000 },  # Rideword P Familiar
+]
+
+[[mob]]
+id = 9500185  # Rideword Y, level 13
+entries = [
+  { item = 2872015, min = 1, max = 1, prob = 1000 },  # Rideword Y Familiar
+]
+
+[[mob]]
+id = 9500186  # Rideword B, level 13
+entries = [
+  { item = 2872016, min = 1, max = 1, prob = 1000 },  # Rideword B Familiar
+]
+
+[[mob]]
+id = 9500190  # Toy Clown, level 16
+entries = [
+  { item = 2872017, min = 1, max = 1, prob = 1000 },  # Toy Clown Familiar
+]
+
+[[mob]]
+id = 9500191  # Green Phantom, level 13
+entries = [
+  { item = 2872018, min = 1, max = 1, prob = 1000 },  # Green Phantom Familiar
+]
+
+[[mob]]
+id = 9500193  # Fire Steed, level 17
+entries = [
+  { item = 2872019, min = 1, max = 1, prob = 1000 },  # Fire Steed Familiar
+]
+
+[[mob]]
+id = 9500195  # Jack-o-Lantern, level 15
+entries = [
+  { item = 2872020, min = 1, max = 1, prob = 1000 },  # Jack-o-Lantern Familiar
+]
+
+[[mob]]
+id = 9500196  # Ghost, level 14
+entries = [
+  { item = 2872021, min = 1, max = 1, prob = 1000 },  # Ghost Familiar
+]
+
+[[mob]]
+id = 9500300  # Busted Doll, level 14
+entries = [
+  { item = 2872022, min = 1, max = 1, prob = 1000 },  # Busted Doll Familiar
+]
+
+[[mob]]
+id = 9500301  # Destroyed Doll, level 15
+entries = [
+  { item = 2872023, min = 1, max = 1, prob = 1000 },  # Destroyed Doll Familiar
+]
+
+[[mob]]
+id = 9500317  # Kid Snowman, level 10
+entries = [
+  { item = 2872024, min = 1, max = 1, prob = 5000 },  # Kid Snowman Familiar
+]
+
+[[mob]]
+id = 9500318  # Angry Snowman, level 40
+entries = [
+  { item = 2872025, min = 1, max = 1, prob = 5000 },  # Angry Snowman Familiar
+]
+
+[[mob]]
+id = 9500319  # Giant Snowman, level 70
+entries = [
+  { item = 2872026, min = 1, max = 1, prob = 5000 },  # Giant Snowman Familiar
+]
+
+[[mob]]
+id = 9500320  # Lost Rudolph, level 10
+entries = [
+  { item = 2872027, min = 1, max = 1, prob = 1000 },  # Lost Rudolph Familiar
+]
+
+[[mob]]
+id = 9500323  # Kitty from Cheese Storage, level 70
+entries = [
+  { item = 2872028, min = 1, max = 1, prob = 5000 },  # Kitty from Cheese Storage Familiar
+]
+
+[[mob]]
+id = 9500383  # Wild Monkey, level 15
+entries = [
+  { item = 2872029, min = 1, max = 1, prob = 1000 },  # Wild Monkey Familiar
+]
+
+[[mob]]
+id = 9500384  # Mama Monkey, level 21
+entries = [
+  { item = 2872030, min = 1, max = 1, prob = 1000 },  # Mama Monkey Familiar
+]
+
+[[mob]]
+id = 9500385  # White Baby Monkey, level 20
+entries = [
+  { item = 2872031, min = 1, max = 1, prob = 1000 },  # White Baby Monkey Familiar
+]
+
+[[mob]]
+id = 9500386  # White Mama Monkey, level 34
+entries = [
+  { item = 2872032, min = 1, max = 1, prob = 1000 },  # White Mama Monkey Familiar
+]
+
+[[mob]]
+id = 9500387  # Blue Goblin, level 43
+entries = [
+  { item = 2872033, min = 1, max = 1, prob = 1000 },  # Blue Goblin Familiar
+]
+
+[[mob]]
+id = 9500388  # Red Goblin, level 54
+entries = [
+  { item = 2872034, min = 1, max = 1, prob = 1000 },  # Red Goblin Familiar
+]
+
+[[mob]]
+id = 9500389  # Strong Stone Goblin, level 66
+entries = [
+  { item = 2872035, min = 1, max = 1, prob = 1000 },  # Strong Stone Goblin Familiar
+]
+
+[[mob]]
+id = 9500390  # Ravana, level 60
+entries = [
+  { item = 2872036, min = 1, max = 1, prob = 5000 },  # Ravana Familiar
+]
+
+[[mob]]
+id = 9600001  # Rooster, level 40
+entries = [
+  { item = 2871128, min = 1, max = 1, prob = 1000 },  # Rooster Familiar
+]
+
+[[mob]]
+id = 9600002  # Duck, level 42
+entries = [
+  { item = 2871129, min = 1, max = 1, prob = 1000 },  # Duck Familiar
+]
+
+[[mob]]
+id = 9600003  # Sheep, level 45
+entries = [
+  { item = 2871130, min = 1, max = 1, prob = 1000 },  # Sheep Familiar
+]
+
+[[mob]]
+id = 9600004  # Goat, level 50
+entries = [
+  { item = 2871131, min = 1, max = 1, prob = 1000 },  # Goat Familiar
+]
+
+[[mob]]
+id = 9600005  # Black Goat, level 55
+entries = [
+  { item = 2871132, min = 1, max = 1, prob = 1000 },  # Black Goat Familiar
+]
+
+[[mob]]
+id = 9600006  # Cow, level 53
+entries = [
+  { item = 2871133, min = 1, max = 1, prob = 1000 },  # Cow Familiar
+]
+
+[[mob]]
+id = 9600007  # Plow Ox, level 58
+entries = [
+  { item = 2871134, min = 1, max = 1, prob = 1000 },  # Plow Ox Familiar
+]
+
+[[mob]]
+id = 9600008  # Black Sheep, level 57
+entries = [
+  { item = 2871135, min = 1, max = 1, prob = 1000 },  # Black Sheep Familiar
 ]

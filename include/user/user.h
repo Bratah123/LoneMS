@@ -23,6 +23,8 @@
 #include "game/combat/damage_replay.h"
 #include "game/combat/set_damaged.h"
 #include "game/combat/summoned_damage_replay.h"
+#include "game/constants/friend_constants.h"
+#include "game/familiar/familiar.h"
 #include "game/inventory/inventory_change.h"
 #include "game/inventory/item_sn_allocator.h"
 #include "game/item/item_slot.h"
@@ -75,18 +77,6 @@ struct FieldPosition {
   int16_t y = 0;
   uint16_t foothold = 0;
   uint8_t move_action = 0;
-};
-
-// CFamiliar_InitFromPacket 0x73C830, one summoned familiar of a remote user
-struct RemoteFamiliar {
-  int32_t familiar_id = 0;
-  int32_t unknown_4 = 0;
-  int32_t unknown_8 = 0;
-  std::string name;
-  int16_t x = 0;
-  int16_t y = 0;
-  uint8_t move_action = 0;
-  uint16_t foothold = 0;
 };
 
 // CUserRemote::Init 0x1571810 mini room balloon (CUser+0x8C68)
@@ -170,7 +160,6 @@ struct RemoteUserState {
   std::string portable_chair_msg;
   int32_t chair_rand_effect = 0;
   bool gm_effect = false;
-  std::vector<RemoteFamiliar> familiars;
   std::optional<MiniRoomBalloon> mini_room;
   std::string ad_board;
   RemoteEffects effects;
@@ -469,6 +458,11 @@ class User : public std::enable_shared_from_this<User> {
   // CWvsContext::SendEmotionChange 0x16FFA80 gate. True takes the slot
   [[nodiscard]] bool TryEmotionChange(
       std::chrono::steady_clock::time_point now);
+  // One CP 337 or CP 340 from the budget. False drops it
+  [[nodiscard]] bool TryFriendRequest(
+      std::chrono::steady_clock::time_point now);
+  // CP 337 10. LP 101 43 raises the cap, LP 101 44 refuses it
+  [[nodiscard]] bool IncFriendMax();
 
   [[nodiscard]] bool party_invitable() const { return party_invitable_; }
   // A CP 227 whose database work has not answered yet
@@ -782,6 +776,54 @@ class User : public std::enable_shared_from_this<User> {
   // Drops the carried summons for a migration, which takes none along
   void DropCarriedSummoned(game::summoned::SummonedLeaveType leave);
 
+  // Client CUser +0xBB30, the one summoned familiar
+  [[nodiscard]] const std::optional<game::familiar::Familiar>&
+  summoned_familiar() const {
+    return familiar_;
+  }
+  [[nodiscard]] game::familiar::Familiar* mutable_summoned_familiar() {
+    return familiar_ ? &*familiar_ : nullptr;
+  }
+  [[nodiscard]] const game::character::FamiliarRecord* FindFamiliarRecord(
+      uint32_t familiar_id) const;
+  // The summoned familiar when a CP 525 / 526 from it may attack, else null
+  [[nodiscard]] game::familiar::Familiar* FindActiveFamiliar(
+      uint8_t slot, uint32_t familiar_id, uint8_t field_key);
+  // CP 239, always answered by LP 42. CP 240 and CP 527 refuse with no reply
+  void OnFamiliarRegisterRequest(int16_t position, int32_t item_id,
+                                 std::chrono::steady_clock::time_point now);
+  void OnFamiliarSummonRequest(
+      const game::familiar::FamiliarSummonRequest& request,
+      std::chrono::steady_clock::time_point now);
+  // CP 241. LP 631 and LP 517, or LP 632
+  void OnFamiliarRenameRequest(uint32_t familiar_id, std::string_view name,
+                               std::chrono::steady_clock::time_point now);
+  void OnFamiliarSkillRequest(
+      const game::familiar::FamiliarSkillRequest& request,
+      std::chrono::steady_clock::time_point now);
+  // LP 513 off to the field, and effect 69 when it left tired
+  void DismissFamiliar(bool escaped);
+  // Dismisses it at full fatigue
+  void IncFamiliarFatigue(uint32_t delta);
+  // !familiar fatigue: sets the record's fatigue and sends LP 519
+  [[nodiscard]] bool SetFamiliarFatigue(uint32_t familiar_id, uint32_t fatigue);
+  // The heal of a familiar that is not summoned, with LP 519 when it changed
+  void RefreshFamiliarFatigue(uint32_t familiar_id);
+  // Field tick: expiry and the batched LP 519
+  void UpdateFamiliar(std::chrono::steady_clock::time_point now);
+  // Field::AddUser: moves it to the user or restores the one a move carried
+  void PlaceFamiliar(std::chrono::steady_clock::time_point now);
+  // Field::AddUser, after the enter packets: LP 518 to the owner
+  void OnFamiliarEnteredField();
+  // Ends its buffs and drops it, and the id comes back on arrival
+  [[nodiscard]] uint32_t TakeFamiliarForMigration();
+  [[nodiscard]] uint32_t carried_familiar_id() const {
+    return carried_familiar_id_;
+  }
+  void set_carried_familiar_id(const uint32_t familiar_id) {
+    carried_familiar_id_ = familiar_id;
+  }
+
   // Sets the allocator new items take their serial numbers from
   void set_item_sn_allocator(game::inventory::ItemSnAllocator* allocator) {
     item_sn_allocator_ = allocator;
@@ -874,6 +916,7 @@ class User : public std::enable_shared_from_this<User> {
       game::reward_box::RewardBoxItem item);
 
  private:
+  void RestoreCarriedFamiliar(std::chrono::steady_clock::time_point now);
   [[nodiscard]] std::optional<game::shop::ShopRefusal> CheckShopSession() const;
   void RefuseShopRequest(std::string_view mode,
                          const game::shop::ShopRefusal& refusal);
@@ -1042,6 +1085,13 @@ class User : public std::enable_shared_from_this<User> {
   game::combat::SummonedDamageReplay summoned_damage_replay_;
   game::combat::ReplayLogLimit damage_notice_;
   std::chrono::steady_clock::time_point last_poison_tick_;
+  std::optional<game::familiar::Familiar> familiar_;
+  uint32_t carried_familiar_id_ = 0;
+  std::chrono::steady_clock::time_point last_familiar_register_;
+  std::chrono::steady_clock::time_point last_familiar_summon_;
+  std::chrono::steady_clock::time_point last_familiar_rename_;
+  std::chrono::steady_clock::time_point last_familiar_fatigue_send_;
+  bool familiar_fatigue_pending_ = false;
   uint8_t field_key_ = 0;
   // The field a played Effect.wz scene sends the client to, and from when
   struct ReservedTransfer {
@@ -1063,6 +1113,8 @@ class User : public std::enable_shared_from_this<User> {
   std::chrono::steady_clock::time_point hp_recovery_ready_;
   std::chrono::steady_clock::time_point mp_recovery_ready_;
   std::chrono::steady_clock::time_point last_emotion_change_;
+  int64_t friend_request_budget_ = game::constants::kFriendRequestBurst;
+  std::chrono::steady_clock::time_point friend_request_refilled_;
   std::chrono::steady_clock::time_point last_damage_skin_change_;
   std::chrono::steady_clock::time_point last_transfer_channel_request_;
   std::chrono::steady_clock::time_point last_field_transfer_skill_;

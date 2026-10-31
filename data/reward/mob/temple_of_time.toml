@@ -30,6 +30,7 @@ entries = [
   { item = 2290097, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Dragon Strike
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 1462018, min = 1, max = 1, prob = 4000 },  # Casa Crow
+  { item = 2870350, min = 1, max = 1, prob = 1000 },  # Eye of Time Familiar
 ]
 
 [[mob]]
@@ -59,6 +60,7 @@ entries = [
   { item = 2290121, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Battleship Torpedo
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 1322029, min = 1, max = 1, prob = 4000 },  # Ruin Hammer
+  { item = 2870351, min = 1, max = 1, prob = 1000 },  # Memory Monk Familiar
 ]
 
 [[mob]]
@@ -88,6 +90,7 @@ entries = [
   { item = 2290138, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Combo Barrier 20
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 1422013, min = 1, max = 1, prob = 4000 },  # Leomite
+  { item = 2870352, min = 1, max = 1, prob = 1000 },  # Memory Monk Trainee Familiar
 ]
 
 [[mob]]
@@ -117,6 +120,7 @@ entries = [
   { item = 2290062, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Spirit Link: Phoenix 20
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 2070009, min = 1, max = 1, prob = 10000 },  # Wooden Top
+  { item = 2870353, min = 1, max = 1, prob = 1000 },  # Memory Guardian Familiar
 ]
 
 [[mob]]
@@ -147,6 +151,7 @@ entries = [
   { item = 2290152, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Blessing of the Onyx 25
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 2330002, min = 1, max = 1, prob = 10000 },  # Mighty Bullet
+  { item = 2870354, min = 1, max = 1, prob = 1000 },  # Chief Memory Guardian Familiar
 ]
 
 [[mob]]
@@ -174,6 +179,7 @@ entries = [
   { item = 2290064, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Advanced Final Attack 20
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 1452020, min = 1, max = 1, prob = 4000 },  # Golden Nisrock
+  { item = 2870355, min = 1, max = 1, prob = 1000 },  # Qualm Monk Familiar
 ]
 
 [[mob]]
@@ -203,6 +209,7 @@ entries = [
   { item = 2290082, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Ninja Ambush
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 1492011, min = 1, max = 1, prob = 4000 },  # The Peacemaker
+  { item = 2870356, min = 1, max = 1, prob = 1000 },  # Qualm Monk Trainee Familiar
 ]
 
 [[mob]]
@@ -230,6 +237,7 @@ entries = [
   { item = 2290004, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Rush
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 1332026, min = 1, max = 1, prob = 4000 },  # Cursayer
+  { item = 2870357, min = 1, max = 1, prob = 1000 },  # Qualm Guardian Familiar
 ]
 
 [[mob]]
@@ -260,6 +268,7 @@ entries = [
   { item = 2290025, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Arcane Aim 30
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 2330003, min = 1, max = 1, prob = 10000 },  # Vital Bullet
+  { item = 2870358, min = 1, max = 1, prob = 1000 },  # Chief Qualm Guardian Familiar
 ]
 
 [[mob]]
@@ -289,6 +298,7 @@ entries = [
   { item = 2290090, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Boomerang Step
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 2070003, min = 1, max = 1, prob = 10000 },  # Kumbi Throwing-Stars
+  { item = 2870359, min = 1, max = 1, prob = 1000 },  # Oblivion Monk Familiar
 ]
 
 [[mob]]
@@ -316,6 +326,7 @@ entries = [
   { item = 2290091, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Boomerang Step
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 1312015, min = 1, max = 1, prob = 4000 },  # Vifennis
+  { item = 2870360, min = 1, max = 1, prob = 1000 },  # Oblivion Monk Trainee Familiar
 ]
 
 [[mob]]
@@ -346,6 +357,7 @@ entries = [
   { item = 2290000, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Monster Magnet
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 2070010, min = 1, max = 1, prob = 10000 },  # Icicle
+  { item = 2870361, min = 1, max = 1, prob = 1000 },  # Oblivion Guardian Familiar
 ]
 
 [[mob]]
@@ -374,6 +386,7 @@ entries = [
   { item = 2290160, min = 1, max = 1, prob = 10000 },  # [Mastery Book] Mirrored Target 30
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 1382008, min = 1, max = 1, prob = 4000 },  # Kage
+  { item = 2870362, min = 1, max = 1, prob = 1000 },  # Chief Oblivion Guardian Familiar
 ]
 
 [[mob]]
@@ -419,6 +432,7 @@ entries = [
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2870367, min = 1, max = 1, prob = 5000 },  # Dodo Familiar
 ]
 
 [[mob]]
@@ -459,6 +473,7 @@ entries = [
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2870368, min = 1, max = 1, prob = 5000 },  # Lilynouch Familiar
 ]
 
 [[mob]]
@@ -502,116 +517,139 @@ entries = [
   { item = 2049301, min = 1, max = 1, prob = 3000 },  # Equip Enhancement Scroll
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
+  { item = 2870369, min = 1, max = 1, prob = 5000 },  # Lyka Familiar
 ]
 
 [[mob]]
 id = 8600000  # Mutant Snail, level 162
 entries = [
+  { item = 2870452, min = 1, max = 1, prob = 1000 },  # Mutant Snail Familiar
 ]
 
 [[mob]]
 id = 8600001  # Mutant Orange Mushroom, level 164
 entries = [
+  { item = 2870453, min = 1, max = 1, prob = 1000 },  # Mutant Orange Mushroom Familiar
 ]
 
 [[mob]]
 id = 8600002  # Mutant Slime, level 166
 entries = [
+  { item = 2870454, min = 1, max = 1, prob = 1000 },  # Mutant Slime Familiar
 ]
 
 [[mob]]
 id = 8600003  # Mutant Ribbon Pig, level 168
 entries = [
+  { item = 2870455, min = 1, max = 1, prob = 1000 },  # Mutant Ribbon Pig Familiar
 ]
 
 [[mob]]
 id = 8600004  # Mutant Tino, level 163
 entries = [
+  { item = 2870456, min = 1, max = 1, prob = 1000 },  # Mutant Tino Familiar
 ]
 
 [[mob]]
 id = 8600005  # Mutant Tiru, level 165
 entries = [
+  { item = 2870457, min = 1, max = 1, prob = 1000 },  # Mutant Tiru Familiar
 ]
 
 [[mob]]
 id = 8600006  # Mutant Tiguru, level 167
 entries = [
+  { item = 2870458, min = 1, max = 1, prob = 1000 },  # Mutant Tiguru Familiar
 ]
 
 [[mob]]
 id = 8610000  # Dawn, level 169
 entries = [
+  { item = 2870459, min = 1, max = 1, prob = 1000 },  # Soul Familiar
 ]
 
 [[mob]]
 id = 8610001  # Blaze, level 171
 entries = [
+  { item = 2870460, min = 1, max = 1, prob = 1000 },  # Flame Familiar
 ]
 
 [[mob]]
 id = 8610002  # Wind, level 173
 entries = [
+  { item = 2870461, min = 1, max = 1, prob = 1000 },  # Storm Familiar
 ]
 
 [[mob]]
 id = 8610003  # Night, level 175
 entries = [
+  { item = 2870462, min = 1, max = 1, prob = 1000 },  # Darkness Familiar
 ]
 
 [[mob]]
 id = 8610004  # Thunder, level 177
 entries = [
+  { item = 2870463, min = 1, max = 1, prob = 1000 },  # Lightning Familiar
 ]
 
 [[mob]]
 id = 8610005  # Official Knight A, level 168
 entries = [
+  { item = 2870464, min = 1, max = 1, prob = 5000 },  # Official Knight A Familiar
 ]
 
 [[mob]]
 id = 8610006  # Official Knight B, level 170
 entries = [
+  { item = 2870465, min = 1, max = 1, prob = 5000 },  # Official Knight B Familiar
 ]
 
 [[mob]]
 id = 8610007  # Official Knight C, level 172
 entries = [
+  { item = 2870466, min = 1, max = 1, prob = 5000 },  # Official Knight C Familiar
 ]
 
 [[mob]]
 id = 8610008  # Official Knight D, level 174
 entries = [
+  { item = 2870467, min = 1, max = 1, prob = 5000 },  # Official Knight D Familiar
 ]
 
 [[mob]]
 id = 8610009  # Official Knight E, level 176
 entries = [
+  { item = 2870468, min = 1, max = 1, prob = 5000 },  # Official Knight E Familiar
 ]
 
 [[mob]]
 id = 8610010  # Advanced Knight A, level 177
 entries = [
+  { item = 2870469, min = 1, max = 1, prob = 1000 },  # Advanced Knight A Familiar
 ]
 
 [[mob]]
 id = 8610011  # Advanced Knight B, level 179
 entries = [
+  { item = 2870470, min = 1, max = 1, prob = 1000 },  # Advanced Knight B Familiar
 ]
 
 [[mob]]
 id = 8610012  # Advanced Knight C, level 180
 entries = [
+  { item = 2870471, min = 1, max = 1, prob = 1000 },  # Advanced Knight C Familiar
 ]
 
 [[mob]]
 id = 8610013  # Advanced Knight D, level 182
 entries = [
+  { item = 2870472, min = 1, max = 1, prob = 1000 },  # Advanced Knight D Familiar
 ]
 
 [[mob]]
 id = 8610014  # Advanced Knight E, level 184
 entries = [
+  { item = 2870473, min = 1, max = 1, prob = 1000 },  # Advanced Knight E Familiar
 ]
 
 [[mob]]
@@ -628,29 +666,35 @@ entries = [
 [[mob]]
 id = 8850005  # Mihile, level 188
 entries = [
+  { item = 2870479, min = 1, max = 1, prob = 5000 },  # Mihile Familiar
 ]
 
 [[mob]]
 id = 8850006  # Oz, level 188
 entries = [
+  { item = 2870480, min = 1, max = 1, prob = 5000 },  # Oz Familiar
 ]
 
 [[mob]]
 id = 8850007  # Irena, level 188
 entries = [
+  { item = 2870481, min = 1, max = 1, prob = 5000 },  # Irena Familiar
 ]
 
 [[mob]]
 id = 8850008  # Eckhart, level 188
 entries = [
+  { item = 2870482, min = 1, max = 1, prob = 5000 },  # Eckhart Familiar
 ]
 
 [[mob]]
 id = 8850009  # Hawkeye, level 188
 entries = [
+  { item = 2870483, min = 1, max = 1, prob = 5000 },  # Hawkeye Familiar
 ]
 
 [[mob]]
 id = 8850011  # Cygnus, level 190
 entries = [
+  { item = 2870485, min = 1, max = 1, prob = 5000 },  # Cygnus Familiar
 ]
