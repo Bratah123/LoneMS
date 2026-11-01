@@ -102,6 +102,8 @@ struct SummonedAttackInfo {
 [[nodiscard]] bool IsSupportedSummonedSkill(int32_t skill_id);
 // CSummoned::SetDamaged 0xD50560 adds the mob object id only for these
 [[nodiscard]] bool IsSummonedHitWithMobId(int32_t skill_id);
+// sub_C69540: the decoys whose HP CSummoned::Init 0xD602F0 sets from x
+[[nodiscard]] bool IsHpDecoySkill(int32_t skill_id);
 // The type a new summon starts with: LONEMS_SUMMONED_TYPE, else the summon node
 [[nodiscard]] SummonedType GetDefaultSummonedType(const wz::SkillEntry& skill);
 // Builds the Skill.wz table, so the first packet does not
@@ -176,6 +178,12 @@ class Summoned {
   // CSummoned +0x128, which CSummoned::Init 0xD5FE80 sets for the attacks
   [[nodiscard]] int32_t attack_damage() const { return attack_damage_; }
   void set_attack_damage(const int32_t damage) { attack_damage_ = damage; }
+  // CSummoned::Init 0xD602F0 sets both from x for an HP decoy, 0 for none
+  [[nodiscard]] int32_t hp() const { return hp_; }
+  [[nodiscard]] int32_t max_hp() const { return max_hp_; }
+  void SetMaxHp(int32_t max_hp);
+  // Takes damage clamped to the HP left. What it took
+  int32_t TakeDamage(int32_t damage);
 
   [[nodiscard]] bool IsExpired(SummonedClock::time_point now) const;
   void OnMove(int16_t x, int16_t y, uint16_t foothold, uint8_t move_action);
@@ -238,6 +246,8 @@ class Summoned {
   int32_t look_id_ = 0;
   int32_t bullet_id_ = 0;
   int32_t attack_damage_ = 0;
+  int32_t hp_ = 0;
+  int32_t max_hp_ = 0;
   // CSummoned+0xD8, KMST m_bJaguarActive at that offset (inferred)
   bool jaguar_active_ = true;
   bool attacked_ = false;

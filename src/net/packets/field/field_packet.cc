@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <string_view>
 
+#include "game/combat/combat.h"
 #include "game/field/quick_move/quick_move.h"
 #include "net/opcodes.h"
 #include "net/packet.h"
@@ -130,6 +131,30 @@ OutPacket WhisperBlocked(const std::string_view name) {
   packet.Encode1(static_cast<uint8_t>(WhisperType::kBlocked));
   packet.EncodeStr(name);
   packet.Encode1(kWhispersDisabled);
+  return packet;
+}
+
+OutPacket CreateForceAtom(const uint32_t character_id,
+                          const game::combat::ForceAtomType type,
+                          const uint32_t target_mob_id, const int32_t skill_id,
+                          const game::combat::ForceAtomInfo& atom) {
+  // 0x7B456F: nonzero adds the u32 of the mob that fires the atoms
+  constexpr uint8_t kNotFromMob = 0;
+  // 0x7B45F3 -> CField::CreateForceAtom a7: the atoms fly at mobs
+  constexpr uint8_t kToMob = 1;
+  // 0x7B46CE: each atom follows a nonzero u8, a zero one ends the list
+  constexpr uint8_t kMoreAtoms = 1;
+  constexpr uint8_t kAtomsEnd = 0;
+  OutPacket packet(opcode::Server::kCreateForceAtom);
+  packet.Encode1(kNotFromMob);
+  packet.Encode4(character_id);
+  packet.Encode4(static_cast<uint32_t>(type));
+  packet.Encode1(kToMob);
+  packet.Encode4(target_mob_id);
+  packet.Encode4(static_cast<uint32_t>(skill_id));
+  packet.Encode1(kMoreAtoms);
+  atom.Encode(packet);
+  packet.Encode1(kAtomsEnd);
   return packet;
 }
 

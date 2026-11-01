@@ -10,6 +10,10 @@ namespace lonems::game::constants {
 // Summons one character may have out at once, every skill together
 inline constexpr size_t kMaxSummonedPerUser = 8;
 
+// How far from an HP decoy the mob a CP 504 names may stand to be reflected
+inline constexpr int32_t kDecoyHitMobRangeX = 600;
+inline constexpr int32_t kDecoyHitMobRangeY = 400;
+
 // How far from its owner a CP 229 may place a new summon. DoActiveSkill_Summon
 // moves some summons up to 350 px ahead and clamps to the field
 inline constexpr int32_t kSummonedCreateRangeX = 600;

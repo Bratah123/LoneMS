@@ -993,7 +993,8 @@ MobHitLoss GetMobHitLoss(const SetDamagedUser& user, const SetDamagedMob& mob,
         const auto share =
             static_cast<int32_t>(static_cast<double>(transfer.data().x()) *
                                  (static_cast<double>(base) / kPercentDouble));
-        reduced += std::max(share, 1);
+        loss.power_transfer = std::max(share, 1);
+        reduced += loss.power_transfer;
       }
     }
   }
@@ -1049,6 +1050,7 @@ MobHitLoss GetMobHitLoss(const SetDamagedUser& user, const SetDamagedMob& mob,
       input.element, base, user.defense_att,
       Value(temporary, CharacterTemporaryStat::kDefenseAtt));
   loss.reduced = std::min(reduced, after_attr);
+  loss.power_transfer = std::min(loss.power_transfer, loss.reduced);
   const int32_t left = std::max(after_attr - loss.reduced, 0);
   if (const int32_t guard =
           Value(temporary, CharacterTemporaryStat::kMagicGuard);

@@ -36,6 +36,7 @@
 #include "game/inventory/inventory_change.h"
 #include "game/item/item.h"
 #include "game/item/item_slot.h"
+#include "game/job/job.h"
 #include "game/job/job_event.h"
 #include "game/mob/mob.h"
 #include "game/mob/mob_behavior.h"
@@ -45,6 +46,10 @@
 #include "game/quest/quest_demand.h"
 #include "game/reward/reward.h"
 #include "game/skill/skill_event.h"
+#include "game/skill/skill_id.h"
+#include "game/stat/basic_stat.h"
+#include "game/stat/character_temporary_stat.h"
+#include "game/stat/temporary_stat.h"
 #include "net/packet.h"
 #include "net/packets/familiar/familiar_packet.h"
 #include "net/packets/field/field_packet.h"
@@ -149,6 +154,22 @@ int64_t ExpShare(const int64_t mob_exp, const int64_t damage,
                                           static_cast<double>(damage) /
                                           static_cast<double>(max_hp));
   return std::clamp<int64_t>(share, 1, mob_exp);
+}
+
+// sub_D0B070 adds 3110012 x per BowMasterConcentration stack for 310-312
+int32_t GetConcentrationAsrR(const user::User& user) {
+  const int32_t stacks = user.temporary_stats().GetValue(
+      stat::CharacterTemporaryStat::kBowMasterConcentration);
+  if (stacks <= 0 || !job::IsJobLine(user.character_data().character_stat().job,
+                                     job::Job::kHunter)) {
+    return 0;
+  }
+  const stat::LearnedSkill focused = user.GetLearnedSkill(
+      skill::SkillIdValue(skill::SkillId::kRangerFocusedFury));
+  if (!focused.learned()) {
+    return 0;
+  }
+  return std::clamp(focused.data().x() * stacks, 0, kPercent);
 }
 
 }  // namespace
@@ -314,6 +335,7 @@ void Field::AddUser(user::User& user, TransferTarget target,
   mob_pool_.SendEnterField(user);
   drop_pool_.SendEnterField(user, now);
   reactor_pool_.SendEnterField(user);
+  field_attack_obj_pool_.SendEnterField(user);
   user_pool_.Broadcast(net::packets::user_pool::UserEnterField(user), &user);
   summoned_pool_.SendEnterField(user, user_pool_);
   summoned_pool_.ReregisterCarried(user, user_pool_, now);
@@ -373,6 +395,7 @@ void Field::RemoveUser(user::User& user, const FieldClock::time_point now) {
   npc_pool_.OnUserLeave(user, user_pool_);
   summoned_pool_.TakeOwned(user.character_id(), user_pool_,
                            user.carried_summoned());
+  field_attack_obj_pool_.RemoveOwned(user.character_id(), user_pool_);
   user_pool_.Broadcast(
       net::packets::user_pool::UserLeaveField(user.character_id()));
   if (instance_ != nullptr) {
@@ -409,6 +432,7 @@ void Field::Update(const FieldClock::time_point now) {
     }
     drop_pool_.Update(now, user_pool_);
     reactor_pool_.Update(now, user_pool_);
+    field_attack_obj_pool_.Update(now, user_pool_);
     RemovedSummonedList expired;
     const size_t expired_count =
         summoned_pool_.Update(now, user_pool_, expired);
@@ -472,6 +496,13 @@ std::optional<combat::AttackResult> Field::OnUserAttack(
                                user.secondary_stat(), user.temporary_stats());
   const int64_t max_damage = combat::GetProvisionalMaxDamage(attacker, skill);
   const combat::AttackReach reach = combat::GetAttackReach(skill);
+  // A field attack object's bodies fly from the object, not from its owner
+  const FieldAttackObj* attack_obj =
+      field_attack_obj_pool_.FindOwned(user.character_id(), request.skill_id);
+  const int32_t origin_x =
+      attack_obj != nullptr ? attack_obj->x : user.position().x;
+  const int32_t origin_y =
+      attack_obj != nullptr ? attack_obj->y : user.position().y;
   // The live targets in reach, relayed and dealt
   combat::AttackRequest accepted = request;
   accepted.target_count = 0;
@@ -497,13 +528,13 @@ std::optional<combat::AttackResult> Field::OnUserAttack(
         mob->GetTemporaryStat(mob::MobStatFlag::kMCounter) != nullptr) {
       counters[counter_count++] = combat::MakeCounterMob(*mob, now);
     }
-    if (std::abs(mob->x() - user.position().x) > reach.x ||
-        std::abs(mob->y() - user.position().y) > reach.y) {
+    if (std::abs(mob->x() - origin_x) > reach.x ||
+        std::abs(mob->y() - origin_y) > reach.y) {
       util::LogWarn(
-          "[Field {}] {} attack on mob {} skipped: mob at ({}, {}), user at "
-          "({}, {}), reach ({}, {})",
+          "[Field {}] {} attack on mob {} skipped: mob at ({}, {}), attack "
+          "from ({}, {}), reach ({}, {})",
           field_id(), user.character_id(), target.mob_id, mob->x(), mob->y(),
-          user.position().x, user.position().y, reach.x, reach.y);
+          origin_x, origin_y, reach.x, reach.y);
       continue;
     }
     combat::FillReplayTarget(replay_targets[accepted.target_count], index, *mob,
@@ -1206,7 +1237,8 @@ void Field::OnUserHitByMob(user::User& user, const combat::HitRequest& hit,
       missed.mob_hit_missed = {.mob_id = hit.mob_id,
                                .damage = hit.damage,
                                .page_guard = hit.page_guard,
-                               .guard = hit.guard};
+                               .guard = hit.guard,
+                               .update_time = hit.update_time};
       game::skill::RunSkillEvents(user, game::skill::SkillEvent::kMobHitMissed,
                                   missed);
     }
@@ -1341,13 +1373,21 @@ bool Field::ApplyMobDisease(user::User& user, const int32_t skill,
     return false;
   }
   // The client rolls no disease, so this status resistance roll is inferred
-  const int32_t resist = user.passive_skill_data().asr_r +
-                         user.secondary_stat().inc_asr_r() +
-                         user.temporary_stats().GetExtra(
-                             stat::CharacterTemporaryStat::kElementalCharge,
-                             stat::kElementalChargeAsrExtra);
+  const stat::TemporaryStats& temporary = user.temporary_stats();
+  const int32_t resist =
+      user.passive_skill_data().asr_r + user.secondary_stat().inc_asr_r() +
+      temporary.GetExtra(stat::CharacterTemporaryStat::kElementalCharge,
+                         stat::kElementalChargeAsrExtra) +
+      temporary.GetValue(stat::CharacterTemporaryStat::kAsrR) +
+      temporary.GetValue(stat::CharacterTemporaryStat::kIndieAsrR) +
+      GetConcentrationAsrR(user);
   if (data->ignore_resist == 0 && resist > 0 &&
       (rng() == nullptr || rng()->NextInt(0, kPercent - 1) < resist)) {
+    game::skill::SkillEventData resisted;
+    resisted.disease_resisted = {.mob_skill_id = skill,
+                                 .mob_skill_level = level};
+    game::skill::RunSkillEvents(user, game::skill::SkillEvent::kDiseaseResisted,
+                                resisted);
     return false;
   }
   const std::optional<stat::TemporaryStatEntry> entry =

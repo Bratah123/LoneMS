@@ -71,7 +71,7 @@ enum class MultilateralBuff : uint8_t {
 inline constexpr size_t kMaxPsdImpr = 32;
 inline constexpr size_t kMaxAdditionPsdImpr = 4;
 
-// AdditionPsd (KMST layout, v162 has no nNBDamr and no stored nCostHPR)
+// AdditionPsd (KMST layout, v162 has no nNBDamr)
 struct AdditionPsd {
   int32_t cr = 0;
   int32_t cd_min = 0;
@@ -87,6 +87,8 @@ struct AdditionPsd {
   int32_t cool_time_r = 0;
   int32_t target_plus = 0;
   int32_t reduce_force_r = 0;
+  // +64, which PassiveSkillData::GetCostHPR 0x6C03D0 adds
+  int32_t cost_hp_r = 0;
   int32_t cost_mp_r = 0;
   // nEMCDamr, which v162 loads from mobCountDamR
   int32_t emc_dam_r = 0;
@@ -228,6 +230,11 @@ struct PassiveSkillData {
   int32_t dam_absorb_shield_r = 0;
   // +0x13C, the global part of GetTargetPlus 0x6C0270
   int32_t target_plus = 0;
+  // +396, which CheckConsumeForActiveSkill 0x14C1210 cuts a demon's force by
+  int32_t reduce_force_r = 0;
+  // +432 and +436, the global parts of GetCostMPR 0x6C0320 and GetCostHPR
+  int32_t cost_mp_r = 0;
+  int32_t cost_hp_r = 0;
   int32_t psd_inc_max_dam = 0;
   std::array<int32_t, kMaxPsdImpr> impr_values{};
   size_t impr_count = 0;

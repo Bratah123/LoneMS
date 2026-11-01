@@ -5,6 +5,7 @@
 #include <span>
 #include <string_view>
 
+#include "game/field/pool/field_attack_obj_pool.h"
 #include "game/skill/skill.h"
 #include "game/stat/temporary_stat.h"
 #include "net/opcodes.h"
@@ -29,6 +30,11 @@ constexpr uint8_t kInGameDirectionNoBlackFrame = 0;
 constexpr uint8_t kInGameDirectionBlackFrameOption = 0;
 // 0x1504CAB reads this u8 and drops it
 constexpr uint8_t kUnknownInGameDirectionMode3 = 0;
+
+// CUserLocal::OnB2BodyResult 0x14DAEB5: the u16 body count, 0 returns
+constexpr uint16_t kOneB2Body = 1;
+// OnB2BodyResult 0x14DAF29 reads this u8 per type 4 body and drops it
+constexpr uint8_t kUnknownB2BodyResultFlag = 0;
 
 // CInGameDirectionEvent::OnInGameDirectionEvent 0x8F7FF0 switch value
 enum class InGameDirectionEventType : uint8_t {
@@ -244,6 +250,10 @@ OutPacket UserSeverAckMobZoneStateChange() {
   return packet;
 }
 
+OutPacket DodgeSkillReady() {
+  return OutPacket(opcode::Server::kDodgeSkillReady);
+}
+
 OutPacket UserFinalAttackRequest(const game::skill::FinalAttackGrant& grant) {
   OutPacket packet(opcode::Server::kUserFinalAttackRequest);
   packet.Encode4(static_cast<uint32_t>(grant.source_skill_id));
@@ -262,6 +272,29 @@ OutPacket UserFinalAttackRequest(const game::skill::FinalAttackGrant& grant) {
 OutPacket UserOpenUI(const uint16_t ui_type) {
   OutPacket packet(opcode::Server::kUserOpenUI);
   packet.Encode2(ui_type);
+  return packet;
+}
+
+OutPacket UserB2BodyResult(const uint32_t owner_id, const int32_t field_id,
+                           const game::field::B2BodyRequest& body,
+                           const int32_t life_ms) {
+  OutPacket packet(opcode::Server::kUserB2BodyResult);
+  packet.Encode2(static_cast<uint16_t>(body.type));
+  packet.Encode4(owner_id);
+  packet.Encode4(static_cast<uint32_t>(field_id));
+  packet.Encode2(kOneB2Body);
+  packet.Encode1(kUnknownB2BodyResultFlag);
+  packet.Encode2(static_cast<uint16_t>(body.x));
+  packet.Encode2(static_cast<uint16_t>(body.y));
+  packet.Encode4(static_cast<uint32_t>(life_ms));
+  packet.Encode2(body.density);
+  packet.Encode2(body.friction);
+  packet.Encode2(body.restitution);
+  packet.Encode4(static_cast<uint32_t>(body.skill_id));
+  packet.Encode1(body.left ? 1 : 0);
+  // 0x14DB872 sets vx as sent, where the owner's 0x8788DD signs it by facing
+  packet.Encode4(static_cast<uint32_t>(body.left ? -body.vx : body.vx));
+  packet.Encode4(static_cast<uint32_t>(body.vy));
   return packet;
 }
 

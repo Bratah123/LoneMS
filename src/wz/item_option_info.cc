@@ -40,6 +40,11 @@ constexpr std::string_view kSocketKey = "socket";
 constexpr std::string_view kSocketOptionKey = "option";
 constexpr std::string_view kSocketOptionStringKey = "optionString";
 constexpr std::string_view kSocketOptionLevelKey = "level";
+constexpr std::string_view kSocketOptionTypeKey = "optionType";
+constexpr std::string_view kSocketStringKey = "string";
+// sub_6DA9A0 0x6DA9A0: id / 1000 - 3060 is the grade
+constexpr int32_t kNebuliteGradeBase = 3060;
+constexpr int32_t kNebuliteGradeDivisor = 1000;
 constexpr std::string_view kSkillOptionPath = "SkillOption.img/skill";
 constexpr std::string_view kSkillOptionSkillKey = "skillId";
 // GetItemSkillOption 0x937A20 returns nothing for an id outside 1..500
@@ -358,8 +363,8 @@ void ItemOptionInfo::LoadSocketOptions(const ItemInfo& items) {
     if (item.item_id() / kItemCategoryDivisor != kNebuliteItemCategory) {
       continue;
     }
-    const WzProperty option_root =
-        item.property()[kSocketKey][kSocketOptionKey];
+    const WzProperty socket = item.property()[kSocketKey];
+    const WzProperty option_root = socket[kSocketOptionKey];
     if (!option_root) {
       continue;
     }
@@ -384,25 +389,53 @@ void ItemOptionInfo::LoadSocketOptions(const ItemInfo& items) {
         std::ranges::unique(slice, {}, &ItemOptionValue::field);
     socket_values_.erase(removed.begin(), removed.end());
     ranges.push_back({.offset = first, .count = socket_values_.size() - first});
-    socket_options_.push_back({.item_id = item.item_id(), .data = {}});
+    socket_options_.push_back(
+        {.item_id = item.item_id(),
+         .option_type = socket.GetInt(kSocketOptionTypeKey, 0),
+         .string = socket[kSocketStringKey].GetString(),
+         .data = {}});
   }
   socket_values_.shrink_to_fit();
   socket_options_.shrink_to_fit();
+  nebulite_ids_.reserve(socket_options_.size());
   for (size_t i = 0; i < socket_options_.size(); ++i) {
     socket_options_[i].data.values_ = ItemOptionValues(
         std::span(socket_values_).subspan(ranges[i].offset, ranges[i].count));
+    const int32_t grade =
+        socket_options_[i].item_id / kNebuliteGradeDivisor - kNebuliteGradeBase;
+    if (grade < 0 || grade >= kNebuliteGradeCount) {
+      continue;
+    }
+    CandidateRange& range = nebulite_grades_[static_cast<size_t>(grade)];
+    if (range.count == 0) {
+      range.offset = static_cast<uint32_t>(nebulite_ids_.size());
+    }
+    ++range.count;
+    nebulite_ids_.push_back(socket_options_[i].item_id);
   }
   stats_.socket_options = socket_options_.size();
 }
 
-const ItemOptionLevelData* ItemOptionInfo::GetSocketOption(
-    const int32_t socket) const {
-  const int32_t item_id = kNebuliteItemIdBase + socket;
+const SocketOption* ItemOptionInfo::GetNebulite(const int32_t item_id) const {
   const auto found = std::ranges::lower_bound(socket_options_, item_id, {},
                                               &SocketOption::item_id);
-  return found != socket_options_.end() && found->item_id == item_id
-             ? &found->data
-             : nullptr;
+  return found != socket_options_.end() && found->item_id == item_id ? &*found
+                                                                     : nullptr;
+}
+
+std::span<const int32_t> ItemOptionInfo::GetNebulites(
+    const int32_t grade) const {
+  if (grade < 0 || grade >= kNebuliteGradeCount) {
+    return {};
+  }
+  const CandidateRange& range = nebulite_grades_[static_cast<size_t>(grade)];
+  return std::span(nebulite_ids_).subspan(range.offset, range.count);
+}
+
+const ItemOptionLevelData* ItemOptionInfo::GetSocketOption(
+    const int32_t socket) const {
+  const SocketOption* found = GetNebulite(kNebuliteItemIdBase + socket);
+  return found != nullptr ? &found->data : nullptr;
 }
 
 void ItemOptionInfo::LoadEquipFixedOptions(const ItemInfo& items) {

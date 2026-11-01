@@ -4,6 +4,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <vector>
 
@@ -37,6 +38,16 @@ struct RemovedSummoned {
 // Every summon one owner can have out at once
 using RemovedSummonedList =
     std::array<RemovedSummoned, constants::kMaxSummonedPerUser>;
+
+// What one CP 504 did to a summon with HP, for its owner's skill code
+struct SummonedDecoyHit {
+  ObjectId summoned_id = 0;
+  int32_t skill_id = 0;
+  // The mob CP 504 names, 0 when it names none
+  uint32_t mob_id = 0;
+  int32_t taken = 0;
+  bool dead = false;
+};
 
 // Client CSummonedPool
 class SummonedPool {
@@ -95,9 +106,10 @@ class SummonedPool {
   void OnAttack(Field& field, user::User& owner,
                 summoned::SummonedAttackRequest& request,
                 summoned::SummonedClock::time_point now);
-  // CP 504: relayed as LP 760
-  void OnHit(const Field& field, const user::User& owner,
-             const summoned::SummonedHitRequest& hit);
+  // CP 504: relayed as LP 760. An HP decoy loses HP and shows LP 755
+  [[nodiscard]] std::optional<SummonedDecoyHit> OnHit(
+      const Field& field, const user::User& owner,
+      const summoned::SummonedHitRequest& hit);
   // CP 505: the summon skill's handler, then LP 753 to the others
   void OnSkill(const Field& field, user::User& owner,
                const summoned::SummonedSkillRequest& request,

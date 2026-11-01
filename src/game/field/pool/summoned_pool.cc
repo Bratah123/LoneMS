@@ -151,6 +151,9 @@ const Summoned* SummonedPool::Create(
   Summoned created(owner.character_id(), skill.skill_id(), skill_level, placed,
                    type, now, std::chrono::seconds(std::max(seconds, 0)));
   created.set_attack_damage(GetInitAttackDamage(owner, created));
+  if (summoned::IsHpDecoySkill(skill.skill_id())) {
+    created.SetMaxHp(skill.GetLevelData(skill_level).x());
+  }
   const ObjectId id = summoned_.Insert(created);
   Summoned* inserted = summoned_.Find(id);
   inserted->set_id(id);
@@ -518,11 +521,12 @@ void SummonedPool::OnAttack(Field& field, user::User& owner,
   }
 }
 
-void SummonedPool::OnHit(const Field& field, const user::User& owner,
-                         const summoned::SummonedHitRequest& hit) {
+std::optional<SummonedDecoyHit> SummonedPool::OnHit(
+    const Field& field, const user::User& owner,
+    const summoned::SummonedHitRequest& hit) {
   Summoned* summoned = FindOwnedById(summoned_, owner, hit.summoned_id, "hit");
   if (summoned == nullptr) {
-    return;
+    return std::nullopt;
   }
   const bool names_mob = summoned::IsSummonedHitWithMobId(summoned->skill_id());
   int64_t max_damage = 0;
@@ -532,7 +536,7 @@ void SummonedPool::OnHit(const Field& field, const user::User& owner,
     if (mob == nullptr) {
       util::LogWarn("[Summoned] {} summon {} hit refused: unknown mob {}",
                     owner.character_id(), summoned->id(), hit.mob_template_id);
-      return;
+      return std::nullopt;
     }
     max_damage = combat::GetMaxMobDamage(*mob, hit.attack_index);
   }
@@ -542,13 +546,41 @@ void SummonedPool::OnHit(const Field& field, const user::User& owner,
     util::LogWarn("[Summoned] {} summon {} hit refused: damage {} index {}",
                   owner.character_id(), summoned->id(), hit.damage,
                   hit.attack_index);
-    return;
+    return std::nullopt;
   }
-  if (!summoned->TryHit(SummonedClock::now())) {
-    return;
+  std::optional<SummonedDecoyHit> decoy;
+  if (summoned->max_hp() > 0) {
+    const mob::Mob* attacker =
+        hit.has_mob_id ? field.mob_pool().Find(hit.mob_id) : nullptr;
+    const bool attacker_near = attacker != nullptr && !attacker->dead() &&
+                               attacker->template_id() == hit.mob_template_id &&
+                               std::abs(attacker->x() - summoned->x()) <=
+                                   constants::kDecoyHitMobRangeX &&
+                               std::abs(attacker->y() - summoned->y()) <=
+                                   constants::kDecoyHitMobRangeY;
+    if (hit.has_mob_id && !attacker_near) {
+      util::LogDebug(
+          "[Summoned] {} summon {} hit names mob {} that is gone, far or not "
+          "template {}",
+          owner.character_id(), summoned->id(), hit.mob_id,
+          hit.mob_template_id);
+    }
+    const int32_t taken = summoned->TakeDamage(hit.damage);
+    decoy = SummonedDecoyHit{.summoned_id = summoned->id(),
+                             .skill_id = summoned->skill_id(),
+                             .mob_id = attacker_near ? hit.mob_id : 0,
+                             .taken = taken,
+                             .dead = summoned->hp() <= 0};
+    if (taken > 0) {
+      field.user_pool().Broadcast(
+          net::packets::summoned::SummonedHPTagUpdate(*summoned), nullptr);
+    }
   }
-  field.user_pool().Broadcast(
-      net::packets::summoned::SummonedHit(*summoned, hit), &owner);
+  if (summoned->TryHit(SummonedClock::now())) {
+    field.user_pool().Broadcast(
+        net::packets::summoned::SummonedHit(*summoned, hit), &owner);
+  }
+  return decoy;
 }
 
 void SummonedPool::OnSkill(const Field& field, user::User& owner,

@@ -198,6 +198,8 @@ struct MobHitLoss {
   MobHitLossSupport support = MobHitLossSupport::kExact;
   // v247, what the guards and shields take before any HP or MP
   int32_t reduced = 0;
+  // The PowerTransferGauge share inside reduced (0x150D0B4)
+  int32_t power_transfer = 0;
   // HIDWORD(v330), the MP Magic Guard (or 27000003 / 12000024) takes
   int32_t mp = 0;
   // What is left of the CP 111 damage after v247 and the MP

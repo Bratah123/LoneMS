@@ -14,6 +14,7 @@
 #include "game/character/character_stat.h"
 #include "game/character/level.h"
 #include "game/character/new_character.h"
+#include "game/combat/calc_damage/calc_damage.h"
 #include "game/constants/skill_constants.h"
 #include "game/field/field_state.h"
 #include "game/inventory/inventory.h"
@@ -66,17 +67,97 @@ constexpr auto kExplorerPartySkills = std::to_array<SkillId>({
     SkillId::kJett4EpicAdventure,
 });
 
+// DoActiveSkill 0x154D7C0 lets these past Seal and Stun beside Hero's Will
+constexpr std::array kSealExemptSkills = {SkillId::kSniperPainKiller,
+                                          SkillId::kCommonCleansingRing};
+
+// is_able_notweapon_skill 0xC6E600 compares against these ids
+constexpr auto kNotWeaponSkills =
+    std::to_array<int32_t>({4321002, 80001242, 80001279, 80001332, 80001387,
+                            80001408, 80001587, 80001629});
+// is_able_notweapon_skill 0xC6E600 also takes every skill of this root
+constexpr int32_t kNotWeaponSkillRoot = 9500;
+
+constexpr uint64_t WeaponBit(const item::WeaponType type) {
+  return uint64_t{1} << static_cast<uint32_t>(type);
+}
+constexpr uint64_t kWandOrStaff =
+    WeaponBit(item::WeaponType::kWand) | WeaponBit(item::WeaponType::kStaff);
+constexpr uint64_t kWarriorWeapons =
+    WeaponBit(item::WeaponType::kOhSword) |
+    WeaponBit(item::WeaponType::kOhAxe) | WeaponBit(item::WeaponType::kOhMace) |
+    WeaponBit(item::WeaponType::kThSword) |
+    WeaponBit(item::WeaponType::kThAxe) | WeaponBit(item::WeaponType::kThMace) |
+    WeaponBit(item::WeaponType::kSpear) | WeaponBit(item::WeaponType::kPolearm);
+constexpr uint64_t kGunBit = WeaponBit(item::WeaponType::kGun);
+constexpr uint64_t kBowBit = WeaponBit(item::WeaponType::kBow);
+constexpr uint64_t kThrowingGloveBit =
+    WeaponBit(item::WeaponType::kThrowingGlove);
+constexpr uint64_t kKnuckleBit = WeaponBit(item::WeaponType::kKnuckle);
+constexpr uint64_t kPolearmBit = WeaponBit(item::WeaponType::kPolearm);
+constexpr uint64_t kStaffBit = WeaponBit(item::WeaponType::kStaff);
+constexpr uint64_t kKatanaBit = WeaponBit(item::WeaponType::kKatana);
+constexpr uint64_t kFanBit = WeaponBit(item::WeaponType::kFan);
+// A weapon type id past the mask's width is never a skill's weapon
+constexpr int32_t kWeaponBitCount = 64;
+
+// One id range IsCorrectWeaponType 0xCD9680 checks before the Skill.wz list
+struct SkillWeaponRule {
+  int32_t first;
+  int32_t last;
+  uint64_t weapons;
+};
+constexpr auto kSkillWeaponRules = std::to_array<SkillWeaponRule>({
+    {.first = 1075, .last = 1075, .weapons = kWarriorWeapons},
+    {.first = 1076, .last = 1076, .weapons = kWandOrStaff},
+    {.first = 5081023, .last = 5081023, .weapons = kGunBit},
+    {.first = 12101004, .last = 12101006, .weapons = kWandOrStaff},
+    {.first = 12111005, .last = 12111006, .weapons = kWandOrStaff},
+    {.first = 13101023, .last = 13101023, .weapons = kBowBit},
+    {.first = 14101002, .last = 14101002, .weapons = kThrowingGloveBit},
+    {.first = 14101022, .last = 14101022, .weapons = kThrowingGloveBit},
+    {.first = 15101022, .last = 15101022, .weapons = kKnuckleBit},
+    {.first = 21001003, .last = 21001003, .weapons = kPolearmBit},
+    {.first = 22001001, .last = 22001001, .weapons = kWandOrStaff},
+    {.first = 22101000, .last = 22101000, .weapons = kWandOrStaff},
+    {.first = 22111000, .last = 22111000, .weapons = kWandOrStaff},
+    {.first = 22121000, .last = 22121000, .weapons = kWandOrStaff},
+    {.first = 22131000, .last = 22131002, .weapons = kWandOrStaff},
+    {.first = 22141001, .last = 22141002, .weapons = kWandOrStaff},
+    {.first = 22150004, .last = 22150004, .weapons = kWandOrStaff},
+    {.first = 22151001, .last = 22151003, .weapons = kWandOrStaff},
+    {.first = 22161001, .last = 22161003, .weapons = kWandOrStaff},
+    {.first = 22171000, .last = 22171000, .weapons = kWandOrStaff},
+    {.first = 22171002, .last = 22171003, .weapons = kWandOrStaff},
+    {.first = 22181000, .last = 22181003, .weapons = kWandOrStaff},
+    {.first = 32101005, .last = 32101005, .weapons = kStaffBit},
+    {.first = 35101006, .last = 35101006, .weapons = kGunBit},
+    {.first = 40021186, .last = 40021186, .weapons = kFanBit},
+    {.first = 41101005, .last = 41101005, .weapons = kKatanaBit},
+    {.first = 42001001, .last = 42001001, .weapons = kFanBit},
+    {.first = 42101000, .last = 42101000, .weapons = kFanBit},
+    {.first = 42101003, .last = 42101003, .weapons = kFanBit},
+    {.first = 42111001, .last = 42111001, .weapons = kFanBit},
+    {.first = 42120003, .last = 42120003, .weapons = kFanBit},
+    {.first = 42121000, .last = 42121002, .weapons = kFanBit},
+    {.first = 42121004, .last = 42121004, .weapons = kFanBit},
+});
+
 // The list entry, the skill that replaces it once learned, and its prop hyper
 struct FinalAttackUpgrade {
   SkillId skill;
   SkillId upgrade;
-  SkillId prop_hyper;
+  std::optional<SkillId> prop_hyper;
 };
 constexpr std::array kFinalAttackUpgrades = {
     FinalAttackUpgrade{
         .skill = SkillId::kFighterFinalAttack,
         .upgrade = SkillId::kHeroAdvancedFinalAttack,
         .prop_hyper = SkillId::kHeroAdvancedFinalAttackOpportunity},
+    // 0x14F4370 compares 3120008 with 3100001, Skill.wz gives it no hyper
+    FinalAttackUpgrade{.skill = SkillId::kHunterFinalAttackBow,
+                       .upgrade = SkillId::kBowMasterAdvancedFinalAttack,
+                       .prop_hyper = std::nullopt},
 };
 
 // is_keydown_skill 0x6E7D20 compares against exactly these ids
@@ -1316,8 +1397,11 @@ std::expected<FinalAttackGrant, FinalAttackError> PlanFinalAttack(
       final_skill_id = SkillIdValue(upgrade.upgrade);
       skill = learned.entry;
       level = learned.level;
+      if (!upgrade.prop_hyper) {
+        break;
+      }
       if (const SkillLevel hyper =
-              GetSkillLevel(character, SkillIdValue(upgrade.prop_hyper));
+              GetSkillLevel(character, SkillIdValue(*upgrade.prop_hyper));
           hyper.entry != nullptr && hyper.level > 0) {
         prop_bonus = hyper.entry->GetLevelData(hyper.level).prop();
       }
@@ -1370,6 +1454,67 @@ bool IsFinalAttackUpgrade(const int32_t skill_id) {
 
 bool IsHeroWillSkill(const int32_t skill_id) {
   return std::ranges::contains(kHeroWillSkills, skill_id);
+}
+
+bool IsSealExemptSkill(const int32_t skill_id) {
+  return IsHeroWillSkill(skill_id) ||
+         std::ranges::contains(kSealExemptSkills,
+                               static_cast<SkillId>(skill_id));
+}
+
+bool IsCorrectWeaponType(const wz::SkillEntry& skill, const int32_t weapon_type,
+                         const int32_t sub_weapon_type) {
+  const int32_t skill_id = skill.skill_id();
+  if (weapon_type == static_cast<int32_t>(item::WeaponType::kCane) &&
+      combat::IsStealableSkill(skill_id)) {
+    return sub_weapon_type ==
+           static_cast<int32_t>(item::WeaponType::kMagicArrowAndCarte);
+  }
+  if (std::ranges::contains(kNotWeaponSkills, skill_id) ||
+      (skill_id > 0 && GetSkillRoot(skill_id) == kNotWeaponSkillRoot)) {
+    return true;
+  }
+  for (const SkillWeaponRule& rule : kSkillWeaponRules) {
+    if (skill_id >= rule.first && skill_id <= rule.last) {
+      return weapon_type >= 0 && weapon_type < kWeaponBitCount &&
+             (rule.weapons & (uint64_t{1} << weapon_type)) != 0;
+    }
+  }
+  const bool listed = std::ranges::contains(skill.weapons(), weapon_type);
+  if (skill.sub_weapon() != 0) {
+    return listed && sub_weapon_type == skill.sub_weapon();
+  }
+  return skill.weapons().empty() || listed;
+}
+
+bool IsEquippedCorrectWeaponForSkill(const character::CharacterData& character,
+                                     const wz::SkillEntry& skill) {
+  const auto weapon = static_cast<int32_t>(
+      GetWornWeaponType(character, item::BodyPart::kWeapon));
+  const auto sub_weapon = static_cast<int32_t>(
+      GetWornWeaponType(character, item::BodyPart::kShield));
+  const int32_t job = character.character_stat().job;
+  // The a3 flag of 0x1530950 checks Zero's other weapon, never traced
+  if (job::IsZeroJob(job)) {
+    return IsCorrectWeaponType(skill, weapon, 0) ||
+           IsCorrectWeaponType(skill, sub_weapon, 0);
+  }
+  const bool phantom =
+      job::IsJobBranch(job, Job::kPhantom) || job == JobId(Job::kPhantomJr);
+  if (weapon == static_cast<int32_t>(item::WeaponType::kCane) && !phantom) {
+    return false;
+  }
+  return IsCorrectWeaponType(skill, weapon, sub_weapon);
+}
+
+item::WeaponType GetWornWeaponType(const character::CharacterData& character,
+                                   const item::BodyPart part) {
+  const inventory::InventoryItem* worn =
+      character.inventory(inventory::InventoryType::kEquip)
+          .Find(static_cast<int16_t>(-static_cast<int16_t>(part)));
+  return worn == nullptr
+             ? item::WeaponType::kNone
+             : character::GetWeaponType(item::Base(worn->item).item_id);
 }
 
 bool CanReceivePartySkill(const int32_t skill_id, const int32_t member_job) {

@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "game/character/character_data.h"
+#include "game/skill/skill_level.h"
 #include "game/stat/basic_stat.h"
 #include "game/stat/temporary_stat.h"
 #include "user/user.h"
@@ -54,6 +55,12 @@ constexpr size_t kMaxSubscribedSkills = 32;
 
 // The skill ids that have a hook, sorted, filled by FreezeSkillEvents
 std::vector<int32_t>& HookSkills() {
+  static std::vector<int32_t> skills;
+  return skills;
+}
+
+// The hook skills with a Skill.wz fixLevel, which no skill record holds
+std::vector<int32_t>& FixLevelHookSkills() {
   static std::vector<int32_t> skills;
   return skills;
 }
@@ -99,6 +106,10 @@ std::string_view SkillEventName(const SkillEvent event) {
       return "kMobHitReflected";
     case SkillEvent::kMobHitMissed:
       return "kMobHitMissed";
+    case SkillEvent::kDiseaseResisted:
+      return "kDiseaseResisted";
+    case SkillEvent::kSummonedHit:
+      return "kSummonedHit";
     case SkillEvent::kCount:
       break;
   }
@@ -381,6 +392,11 @@ void SkillEventSubscriptions::Rebuild(const character::CharacterData& character,
       add(record.skill_id);
     }
   }
+  for (const int32_t skill_id : FixLevelHookSkills()) {
+    if (GetSkillLevel(character, skill_id).level > 0) {
+      add(skill_id);
+    }
+  }
   for (const stat::TemporaryStatEntry& entry : temporary.entries()) {
     add(entry.reason);
   }
@@ -471,6 +487,15 @@ bool FreezeSkillEvents() {
   const auto [first, last] = std::ranges::unique(skills);
   skills.erase(first, last);
   skills.shrink_to_fit();
+  std::vector<int32_t>& fix_level_skills = FixLevelHookSkills();
+  fix_level_skills.clear();
+  for (const int32_t skill_id : skills) {
+    const wz::SkillEntry* entry = wz::SkillInfo::Get().GetSkill(skill_id);
+    if (entry != nullptr && entry->fix_level() > 0) {
+      fix_level_skills.push_back(skill_id);
+    }
+  }
+  fix_level_skills.shrink_to_fit();
   std::string counts;
   for (size_t index = 0; index < kSkillEventCount; ++index) {
     counts += std::format("{}{} {}", index == 0 ? "" : ", ",

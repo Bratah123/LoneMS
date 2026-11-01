@@ -7,6 +7,11 @@
 #include "game/field/quick_move/quick_move.h"
 #include "net/packet.h"
 
+namespace lonems::game::combat {
+enum class ForceAtomType : int32_t;
+struct ForceAtomInfo;
+}  // namespace lonems::game::combat
+
 namespace lonems::net::packets::field {
 
 // CField::OnGroupMessage nType, the same value CP 316 sends
@@ -132,6 +137,12 @@ enum class ClosingNoticeKind : uint8_t {
 // 0x7B1380, OnZakumTimer's layout with the Horntail's Cave lines
 [[nodiscard]] OutPacket HorntailCaveClosureNotice(ClosingNoticeKind kind,
                                                   int32_t minutes);
+
+// CField::OnCreateForceAtom 0x7B4520 (LP 411): a user's atom at one mob
+[[nodiscard]] OutPacket CreateForceAtom(
+    uint32_t character_id, game::combat::ForceAtomType type,
+    uint32_t target_mob_id, int32_t skill_id,
+    const game::combat::ForceAtomInfo& atom);
 
 }  // namespace lonems::net::packets::field
 

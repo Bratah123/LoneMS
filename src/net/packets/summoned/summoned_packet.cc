@@ -117,4 +117,11 @@ OutPacket ForceSummonedRemove(const Summoned& summoned) {
   return packet;
 }
 
+OutPacket SummonedHPTagUpdate(const Summoned& summoned) {
+  OutPacket packet(opcode::Server::kSummonedHPTagUpdate);
+  EncodeHeader(packet, summoned);
+  packet.Encode4(static_cast<uint32_t>(summoned.hp()));
+  return packet;
+}
+
 }  // namespace lonems::net::packets::summoned

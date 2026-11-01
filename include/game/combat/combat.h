@@ -5,11 +5,13 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <expected>
 #include <optional>
 #include <span>
 #include <string_view>
 
 #include "game/character/character_data.h"
+#include "game/constants/skill_constants.h"
 #include "game/stat/basic_stat.h"
 #include "game/stat/secondary_stat.h"
 #include "game/stat/temporary_stat.h"
@@ -124,6 +126,78 @@ struct AttackRequest {
 // The consume slot's bullet, else the NoBulletConsume item the user holds
 [[nodiscard]] int32_t GetBulletItemId(const character::CharacterData& character,
                                       const AttackRequest& request);
+
+// is_correct_bullet_item 0xD026F0: the bullet fits the worn weapon
+[[nodiscard]] bool IsCorrectBulletItem(int32_t weapon_item_id,
+                                       int32_t bullet_item_id);
+
+// The bullets one shoot takes from the Consume slot it names
+struct BulletConsume {
+  int16_t position = 0;
+  int32_t item_id = 0;
+  int32_t count = 0;
+};
+enum class BulletError : uint8_t {
+  kNoBullet,
+  kWrongBullet,
+  kNotEnough,
+};
+[[nodiscard]] std::string_view BulletErrorName(BulletError error);
+// GetProperBulletPosition 0x1495FC0 on the named slot, nullopt spends none
+[[nodiscard]] std::expected<std::optional<BulletConsume>, BulletError>
+PlanBulletConsume(const character::CharacterData& character,
+                  const stat::TemporaryStats& temporary,
+                  const AttackRequest& request,
+                  const wz::SkillLevelData& skill);
+
+// LP 411 type, the Effect.wz CharacterEff.img/forceAtom child it draws
+enum class ForceAtomType : int32_t {
+  // forceAtom/10, randomSpray quiverCartridge
+  kQuiverCartridge = 10,
+};
+
+// FORCE_ATOM_INFO, the 10 u32 CField::OnCreateForceAtom 0x7B46DD reads
+struct ForceAtomInfo {
+  uint32_t key = 0;
+  int32_t inc = 0;
+  int32_t first_impact = 0;
+  int32_t second_impact = 0;
+  int32_t angle = 0;
+  int32_t start_delay = 0;
+  int32_t start_x = 0;
+  int32_t start_y = 0;
+  // CForceAtom+196, which CForceAtomMan::Update 0x8AF140 compares
+  uint32_t create_time = 0;
+  // CForceAtom+228, the hits CForceAtom_NonTargetAttack::Update allows
+  int32_t max_hit_count = 0;
+
+  void Encode(net::OutPacket& packet) const;
+};
+
+// The force atom attacks whose LP 411 only the server sends
+[[nodiscard]] bool IsServerForceAtomSkill(int32_t skill_id);
+
+// The force atoms LP 411 gave the client, each good for one attack
+class ForceAtomPermits {
+ public:
+  // The oldest permit makes room when all are held
+  void Issue(int32_t skill_id, uint32_t target,
+             std::chrono::steady_clock::time_point expire);
+  // Takes a live permit of the skill, one for a listed target first
+  [[nodiscard]] bool Take(int32_t skill_id,
+                          std::span<const AttackTarget> targets,
+                          std::chrono::steady_clock::time_point now);
+  void Clear() { count_ = 0; }
+
+ private:
+  struct Permit {
+    int32_t skill_id = 0;
+    uint32_t target = 0;
+    std::chrono::steady_clock::time_point expire;
+  };
+  std::array<Permit, constants::kMaxForceAtomPermits> permits_{};
+  size_t count_ = 0;
+};
 
 // The mob index CUserLocal::SetDamaged 0x150A9F0 sends for a hit by no mob
 inline constexpr int8_t kHitByObstacle = -2;
@@ -294,7 +368,12 @@ struct KeydownHold {
   int32_t attacks = 0;
   // CP 927 or 230 arrived. One end attack may still follow, in either order
   std::optional<std::chrono::steady_clock::time_point> released;
+  // GetKeydownAttackInterval at the start of the hold
+  std::chrono::milliseconds interval{0};
 };
+// get_interval_storm_arrow_skill 0xCE0CC0, 0 for a skill it does not list
+[[nodiscard]] std::chrono::milliseconds GetKeydownAttackInterval(
+    int32_t skill_id, const wz::SkillLevelData& level);
 // The attack packets a hold this old may have sent, the first one included
 [[nodiscard]] int32_t MaxKeydownAttacks(
     const KeydownHold& hold, std::chrono::steady_clock::time_point now);

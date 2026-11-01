@@ -37,4 +37,26 @@ LONEMS_PACKET_HANDLER(ChannelServer,
   client.OnChangeSlotPositionRequest(request, now);
 }
 
+// CWvsContext::SendGatherItemRequest 0x1678430: update time, tab
+LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserGatherItemRequest) {
+  static_cast<void>(packet.Decode4());
+  auto tab = static_cast<game::inventory::InventoryType>(packet.Decode1());
+  if (packet.failed()) {
+    tab = game::inventory::InventoryType::kHeld;
+  }
+  client.OnArrangeItemRequest(tab, game::inventory::ArrangeOrder::kGather,
+                              std::chrono::steady_clock::now());
+}
+
+// CWvsContext::SendSortItemRequest 0x1678500: update time, tab
+LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserSortItemRequest) {
+  static_cast<void>(packet.Decode4());
+  auto tab = static_cast<game::inventory::InventoryType>(packet.Decode1());
+  if (packet.failed()) {
+    tab = game::inventory::InventoryType::kHeld;
+  }
+  client.OnArrangeItemRequest(tab, game::inventory::ArrangeOrder::kSort,
+                              std::chrono::steady_clock::now());
+}
+
 }  // namespace lonems::server

@@ -183,6 +183,7 @@ void AddAdditionPsd(PassiveSkillData& psd, const wz::SkillEntry& entry,
                    data.target_plus() + offset.target_plus);
     AddAtLeastZero(target->reduce_force_r,
                    data.reduce_force_r() + offset.reduce_force_r);
+    AddAtLeastZero(target->cost_hp_r, data.costhp_r() + offset.cost_hp_r);
     AddAtLeastZero(target->cost_mp_r, data.costmp_r() + offset.cost_mp_r);
     AddAtLeastZero(target->emc_dam_r,
                    data.mob_count_dam_r() + offset.emc_dam_r);
@@ -233,6 +234,9 @@ void AddPassive(PassiveSkillData& psd, const wz::SkillEntry& entry,
     psd.emc_dam_r += data.mob_count_dam_r();
     psd.dam_absorb_shield_r += data.dam_absorb_shield_r();
     psd.target_plus += data.target_plus();
+    psd.reduce_force_r += data.reduce_force_r();
+    psd.cost_mp_r += data.costmp_r();
+    psd.cost_hp_r += data.costhp_r();
   }
   psd.nbdam_r += count * data.nbd_r();
   psd.tower_dam_r += count * data.td_r();

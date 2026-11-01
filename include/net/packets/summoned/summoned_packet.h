@@ -37,6 +37,9 @@ namespace lonems::net::packets::summoned {
 // LP 691, CUserLocal::OnForceSummonedRemove 0x1493A80: no leave animation
 [[nodiscard]] OutPacket ForceSummonedRemove(
     const game::summoned::Summoned& summoned);
+// LP 755, CSummoned::OnUpdateHPTag 0xD4E680: a 3 s bar of 100 * hp / max
+[[nodiscard]] OutPacket SummonedHPTagUpdate(
+    const game::summoned::Summoned& summoned);
 
 }  // namespace lonems::net::packets::summoned
 

@@ -33,6 +33,7 @@
 #include "game/item/item_slot.h"
 #include "game/item/item_upgrade.h"
 #include "game/item/item_use.h"
+#include "game/item/nebulite.h"
 #include "game/pet/pet.h"
 #include "game/quest/quest_act.h"
 #include "game/reward_box/reward_box.h"
@@ -60,6 +61,7 @@
 
 namespace lonems::game::field {
 class Field;
+struct SummonedDecoyHit;
 }  // namespace lonems::game::field
 
 namespace lonems::wz {
@@ -664,6 +666,8 @@ class User : public std::enable_shared_from_this<User> {
   [[nodiscard]] bool IncSp(int32_t delta, bool show_message);
   // flag is one of cs::kStr, kDex, kInt and kLuk
   [[nodiscard]] bool IncBasicStat(uint64_t flag, int32_t delta);
+  // Moves the other basic stats above 4 into flag. False when none moves
+  [[nodiscard]] bool ResetAp(uint64_t flag);
   [[nodiscard]] bool SetJob(int16_t job);
   [[nodiscard]] bool SetSkin(uint8_t skin);
   [[nodiscard]] bool SetFace(int32_t face);
@@ -717,7 +721,7 @@ class User : public std::enable_shared_from_this<User> {
                 const game::combat::AttackDraws& draws,
                 std::chrono::steady_clock::time_point now);
   // CP 111 after Field::OnUserHitByMob bounded it: HP, 0 is death
-  void OnHit(int32_t damage);
+  void OnHit(int32_t damage, int32_t power_transfer = 0);
   // A mob's CP 111 hit after its guards: the MP, the Meso Guard mesos, the HP
   void OnMobHit(const game::combat::MobHitLoss& loss);
   // A mob counter's HP after BlessOfDarkness (0 for an admin). What it took
@@ -745,6 +749,16 @@ class User : public std::enable_shared_from_this<User> {
   // CP 145 after an accepted skill attack: LP 672 when the final attack procs
   void OnFinalAttackRequest(const game::skill::FinalAttackRequest& request,
                             std::chrono::steady_clock::time_point now);
+  // LP 411 to the field with a new key, and the permit its attack needs
+  void IssueForceAtom(int32_t skill_id, game::combat::ForceAtomType type,
+                      uint32_t target_mob_id, game::combat::ForceAtomInfo atom,
+                      std::chrono::steady_clock::time_point now);
+  // LP 642 for a hit the dodge skill evaded, at most once per its time
+  void SendDodgeSkillReady(int32_t skill_id, uint32_t update_time,
+                           std::chrono::steady_clock::time_point now);
+  // CP 392: the end time the client stored for the last LP 642
+  void OnMicroBuffEndTime(int32_t skill_id, uint32_t end_time,
+                          std::chrono::steady_clock::time_point now);
 
   // CP 229, always answered. A field transfer returns where the caller sends it
   [[nodiscard]] std::optional<game::field::TransferTarget> OnSkillUseRequest(
@@ -829,6 +843,8 @@ class User : public std::enable_shared_from_this<User> {
   // Runs the summon skill's kSummonedRemoved hooks for a summon that left
   void OnSummonedRemoved(const game::summoned::Summoned& summoned,
                          game::summoned::SummonedLeaveType leave);
+  // CP 504 on an HP decoy: kSummonedHit hooks, then LP 748 at 0 HP
+  void OnSummonedDecoyHit(const game::field::SummonedDecoyHit& hit);
   // The summons Field::RemoveUser took out and Field::AddUser puts back
   [[nodiscard]] std::vector<game::summoned::Summoned>& carried_summoned() {
     return carried_summoned_;
@@ -1022,6 +1038,10 @@ class User : public std::enable_shared_from_this<User> {
   void OnChangeSlotPositionRequest(
       const game::inventory::ChangeSlotPositionRequest& request,
       std::chrono::steady_clock::time_point now);
+  // CP 153 gather and CP 154 sort, always answered with LP 42 and LP 82 / 83
+  void OnArrangeItemRequest(game::inventory::InventoryType tab,
+                            game::inventory::ArrangeOrder order,
+                            std::chrono::steady_clock::time_point now);
 
   // Locker moves the client applies itself, so no LP 42. Returns the new SN
   [[nodiscard]] std::optional<int64_t> PlaceCashItem(
@@ -1166,6 +1186,28 @@ class User : public std::enable_shared_from_this<User> {
                                  std::chrono::steady_clock::time_point now);
   // CP 849 after the gauge: LP 1233 mode 163 with the stored roll
   void OnViciousHammerComplete();
+  // CP 169: LP 42 for the creator used, then LP 1223, refusals included
+  void OnSocketCreateRequest(int16_t creator_position, int32_t creator_id,
+                             int32_t equip_position,
+                             std::chrono::steady_clock::time_point now);
+  // CP 170 after the creator's gauge: LP 1223 with the stored roll
+  void OnSocketCreateResultAck();
+  // CP 168: LP 42 with the unlock on every path, LP 458
+  void OnNebuliteMountRequest(int16_t nebulite_position, int32_t nebulite_id,
+                              int32_t equip_position, uint32_t socket,
+                              std::chrono::steady_clock::time_point now);
+  // CP 172 type 134: LP 42 with the unlock on every path, LP 458
+  void OnAlienCubeUse(int16_t cube_position, int32_t nebulite_position,
+                      std::chrono::steady_clock::time_point now);
+  // CP 172 type 135: LP 42 with the unlock on every path, LP 458
+  void OnNebuliteDiffuserUse(int16_t diffuser_position, int32_t equip_position,
+                             uint32_t socket,
+                             std::chrono::steady_clock::time_point now);
+  // CP 171, not exclusive: LP 459 on every path, LP 460 on success
+  void OnNebuliteFusionRequest(const game::item::NebuliteFusionRequest& request,
+                               std::chrono::steady_clock::time_point now);
+  // A Nebulite Box roll on the field's RNG, 0 outside a field
+  [[nodiscard]] int32_t RollNebuliteBox();
   // CP 214 0x32 / 0x33: the Spell Trace tiers and the fever flag
   void OnScrollUpgradeDisplayRequest(int32_t equip_position);
   void OnScrollUpgradeRefreshRequest();
@@ -1222,6 +1264,14 @@ class User : public std::enable_shared_from_this<User> {
                   bool inventory_full);
   // LP 450, 452 or 453 by the cube. Success shows to the field
   void ShowCubeEffect(int32_t cube_id, bool success);
+  // CheckUpgradeRequest and the senders' field type 36 refusal
+  [[nodiscard]] std::optional<std::string_view> CheckNebuliteRequest(
+      std::chrono::steady_clock::time_point now);
+  // An Equip tab slot, or the Zero weapon UI position for a Zero
+  [[nodiscard]] std::expected<game::item::UpgradeTarget, std::string_view>
+  FindSocketTarget(int32_t position) const;
+  // LP 458: success to the field, a refusal to the user only
+  void ShowNebuliteEffect(bool success, std::string_view chat_line);
   // The reveal fee by Insight, what the Red and Black Cube charge too
   [[nodiscard]] int64_t GetItemReleaseFee(
       const game::item::UpgradeTarget& target) const;
@@ -1283,6 +1333,7 @@ class User : public std::enable_shared_from_this<User> {
   // The request rule over GetSkillLevel, logging a mismatch now and then
   void ReportExpGained(int64_t exp);
   void GrantOriginalLinkedSkill();
+  void GrantNebuliteFusionSkill();
   [[nodiscard]] game::skill::RequestSkillLevel ResolveRequestSkillLevel(
       int32_t skill_id, int32_t sent,
       std::chrono::steady_clock::time_point now);
@@ -1354,6 +1405,13 @@ class User : public std::enable_shared_from_this<User> {
     int32_t skill_id = 0;
     std::chrono::steady_clock::time_point expire;
   };
+  // An LP 642 whose CP 392 has not come yet
+  struct PendingDodgeReady {
+    int32_t skill_id = 0;
+    // The CP 111 update time of the evaded hit, the client clock at the send
+    uint32_t update_time = 0;
+    std::chrono::steady_clock::time_point sent;
+  };
 
   std::shared_ptr<net::ClientSocket> socket_;
   uint64_t session_;
@@ -1368,6 +1426,15 @@ class User : public std::enable_shared_from_this<User> {
   std::optional<FinalAttackPermit> final_attack_permit_;
   // CUserLocal +0xBC38: the source skill of the last LP 672, 0 since SetField
   int32_t final_attack_source_skill_ = 0;
+  game::combat::ForceAtomPermits force_atom_permits_;
+  uint32_t next_force_atom_key_ = 0;
+  // CUserLocal::CMicroBuff +0xD5B4, empty in every new field like the client's
+  std::array<game::combat::MicroBuffEndTime, game::constants::kMaxMicroBuffs>
+      micro_buffs_{};
+  size_t micro_buff_count_ = 0;
+  std::optional<PendingDodgeReady> pending_dodge_ready_;
+  // The last LP 642, so a dodge skill sends at most one per its time
+  std::chrono::steady_clock::time_point last_dodge_ready_;
   // The remote flood guard budget, in thousandths of a packet
   int64_t remote_relay_budget_ = 0;
   std::chrono::steady_clock::time_point remote_relay_refilled_;
@@ -1471,6 +1538,7 @@ class User : public std::enable_shared_from_this<User> {
   std::chrono::steady_clock::time_point last_stat_change_item_use_;
   std::chrono::steady_clock::time_point last_script_item_use_;
   std::chrono::steady_clock::time_point last_change_slot_position_;
+  std::chrono::steady_clock::time_point last_arrange_item_;
   std::chrono::steady_clock::time_point last_consume_item_use_;
   std::chrono::steady_clock::time_point last_monster_book_request_;
   std::chrono::steady_clock::time_point last_monster_book_mob_info_;
@@ -1485,6 +1553,8 @@ class User : public std::enable_shared_from_this<User> {
     // A hammer roll waiting for the CP 848 or 849 that ends its gauge
     std::optional<bool> gold_hammer_success;
     std::optional<bool> vicious_hammer_success;
+    // A socket creator roll waiting for the CP 170 that ends its gauge
+    std::optional<bool> socket_create_success;
   };
   EquipmentEnchantSession enchant_session_;
   game::chat::ChatHelper chat_helper_;

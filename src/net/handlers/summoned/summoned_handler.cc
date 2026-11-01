@@ -1,5 +1,6 @@
 #include <chrono>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <string_view>
 
@@ -72,7 +73,10 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kSummonedHit) {
   if (field == nullptr) {
     return;
   }
-  field->summoned_pool().OnHit(*field, client, hit);
+  if (const std::optional<game::field::SummonedDecoyHit> decoy =
+          field->summoned_pool().OnHit(*field, client, hit)) {
+    client.OnSummonedDecoyHit(*decoy);
+  }
 }
 
 // CSummoned::TryDoingHeal 0xD5CE60, TryDoingGiveBuff 0xD5D050

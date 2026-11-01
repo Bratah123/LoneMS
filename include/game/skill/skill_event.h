@@ -23,6 +23,7 @@ class CharacterData;
 }  // namespace lonems::game::character
 
 namespace lonems::game::combat {
+struct AttackRequest;
 struct AttackResult;
 enum class PageGuard : uint8_t;
 }  // namespace lonems::game::combat
@@ -58,6 +59,10 @@ enum class SkillEvent : uint8_t {
   kMobHitReflected,
   // A CP 111 hit by a mob that took no HP, before its relay
   kMobHitMissed,
+  // The server's ASR roll kept a mob disease off the user
+  kDiseaseResisted,
+  // A CP 504 hit on a summon, after its HP loss and LP 755
+  kSummonedHit,
   kCount,
 };
 
@@ -88,12 +93,15 @@ struct SkillEventData {
   struct AttackResolved {
     const combat::AttackResult* result = nullptr;
     int32_t skill_id = 0;
+    const combat::AttackRequest* request = nullptr;
   };
   struct Hit {
     int32_t damage = 0;
     bool lethal = false;
     // Set by a hook that kept the user alive: no damage, no later hooks
     bool prevented = false;
+    // The part of the hit the PowerTransferGauge share took (MobHitLoss)
+    int32_t power_transfer = 0;
   };
   struct TemporaryStatEnded {
     // A copy of every entry of the reason that ended
@@ -123,6 +131,19 @@ struct SkillEventData {
     combat::PageGuard page_guard{};
     // The Parashock member guard of CheckMissByGuardSkill 0x1498740
     uint8_t guard = 0;
+    // The CP 111 update time, the client clock the hit was sent at
+    uint32_t update_time = 0;
+  };
+  struct DiseaseResisted {
+    int32_t mob_skill_id = 0;
+    int32_t mob_skill_level = 0;
+  };
+  struct SummonedHit {
+    const summoned::Summoned* summoned = nullptr;
+    // The mob CP 504 names, 0 when the packet names none
+    uint32_t mob_id = 0;
+    // The HP the hit took, after the clamp to what the summon had
+    int32_t damage = 0;
   };
 
   // Nonzero runs only that skill's hooks: the reason that ended, the summon
@@ -135,6 +156,8 @@ struct SkillEventData {
   SummonedRemoved summoned_removed;
   MobHitReflected mob_hit_reflected;
   MobHitMissed mob_hit_missed;
+  DiseaseResisted disease_resisted;
+  SummonedHit summoned_hit;
 };
 
 // The learned level, 0 for a buff or value held without the skill

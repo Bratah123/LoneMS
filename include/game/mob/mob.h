@@ -127,6 +127,8 @@ struct BurnedInfo {
   int32_t unknown_burned_44 = 0;
   // When the next tick lands, Field::SetMobBurned sets it
   MobStatClock::time_point next_tick = MobStatClock::time_point::min();
+  // Above 0, a repeat of a running burn stacks super_pos up to it
+  int32_t max_super_pos = 0;
 };
 
 // One tick of a burn that came due

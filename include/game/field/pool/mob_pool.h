@@ -106,6 +106,9 @@ class MobPool {
   [[nodiscard]] mob::Mob* Find(ObjectId object_id) {
     return mobs_.Find(object_id);
   }
+  [[nodiscard]] const mob::Mob* Find(ObjectId object_id) const {
+    return mobs_.Find(object_id);
+  }
   [[nodiscard]] size_t size() const { return mobs_.size(); }
   [[nodiscard]] std::span<const mob::Mob> mobs() const {
     return mobs_.objects();

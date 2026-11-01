@@ -211,6 +211,25 @@ bool IsSummonedHitWithMobId(const int32_t skill_id) {
   return skill_id == skill::SkillIdValue(SkillId::kCrossbowMasterArrowIllusion);
 }
 
+bool IsHpDecoySkill(const int32_t skill_id) {
+  constexpr std::array kHpDecoySkills = {
+      SkillId::kCrossbowMasterArrowIllusion, SkillId::kDual5MirroredTarget,
+      SkillId::kWindBreaker3EmeraldFlower, SkillId::kWindBreaker4EmeraldDust,
+      SkillId::kWildHunterWildLure};
+  return std::ranges::contains(kHpDecoySkills, static_cast<SkillId>(skill_id));
+}
+
+void Summoned::SetMaxHp(const int32_t max_hp) {
+  max_hp_ = std::max(max_hp, 0);
+  hp_ = max_hp_;
+}
+
+int32_t Summoned::TakeDamage(const int32_t damage) {
+  const int32_t taken = std::clamp(damage, 0, hp_);
+  hp_ -= taken;
+  return taken;
+}
+
 SummonedType GetDefaultSummonedType(const wz::SkillEntry& skill) {
   if (const SummonedType* registered = FindSummonedType(skill.skill_id())) {
     return *registered;

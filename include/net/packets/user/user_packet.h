@@ -9,6 +9,10 @@
 #include "net/packet.h"
 #include "user/direction_mode.h"
 
+namespace lonems::game::field {
+struct B2BodyRequest;
+}  // namespace lonems::game::field
+
 namespace lonems::game::pet {
 enum class PetEffect : uint8_t;
 }  // namespace lonems::game::pet
@@ -314,11 +318,19 @@ struct QuestEffectItem {
 [[nodiscard]] OutPacket ChangeLarknessStack(
     const game::stat::LarknessState& state);
 
+// CUserLocal::OnDodgeSkillReady 0x1533CA0 (LP 642) reads no payload
+[[nodiscard]] OutPacket DodgeSkillReady();
+
 // CUserLocal::OnSeverAckMobZoneStateChange 0x148BEA0 lets CP 421 go again
 [[nodiscard]] OutPacket UserSeverAckMobZoneStateChange();
 
 // CUserLocal::OnOpenUI 0x148B910: u16 type into CWvsContext::UI_Open
 [[nodiscard]] OutPacket UserOpenUI(uint16_t ui_type);
+
+// CUserLocal::OnB2BodyResult 0x14DADB0 case 4: one body of a remote owner
+[[nodiscard]] OutPacket UserB2BodyResult(uint32_t owner_id, int32_t field_id,
+                                         const game::field::B2BodyRequest& body,
+                                         int32_t life_ms);
 
 }  // namespace lonems::net::packets::user
 

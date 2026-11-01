@@ -270,6 +270,37 @@ bool IsMage1Job(const int32_t job) {
          IsJob(job, Job::kArchmageFirePoison);
 }
 
+// is_davenger_job 0x471810
+bool IsDAvengerJob(const int32_t job) {
+  constexpr std::array kDAvengerJobs{Job::kDAvenger, Job::kDAvenger2,
+                                     Job::kDAvenger3, Job::kDAvenger4};
+  return IsJobIn(job, kDAvengerJobs);
+}
+
+// is_viper_job 0x63DA10: the three brawler advancements
+bool IsViperJob(const int32_t job) {
+  constexpr std::array kViperJobs{Job::kInfighter, Job::kBuccaneer,
+                                  Job::kViper};
+  return IsJobIn(job, kViperJobs);
+}
+
+// is_kinesis_job 0x5B15E0, which v162 asks of the 42xx line
+bool IsKinesisJob(const int32_t job) {
+  return IsJobBranch(job, Job::kKanna) || IsJob(job, Job::kKannaJr);
+}
+
+// is_luminous_job 0x471860
+bool IsLuminousJob(const int32_t job) {
+  return IsJobBranch(job, Job::kLuminous) || IsJob(job, Job::kLuminousJr);
+}
+
+// is_flamewizard_job 0x89BB40
+bool IsFlameWizardJob(const int32_t job) {
+  constexpr std::array kFlameWizardJobs{Job::kFlameWizard, Job::kFlameWizard2,
+                                        Job::kFlameWizard3, Job::kFlameWizard4};
+  return IsJobIn(job, kFlameWizardJobs);
+}
+
 // sub_4718E0 (get_job_level by role): 1 for beginners, else 2 + grade
 int32_t GetJobLevel(const int32_t job) {
   if (IsBeginnerJob(job) || job % kBranchJobModulo == 0 ||

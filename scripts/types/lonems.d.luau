@@ -140,6 +140,7 @@ declare class User
     str: number
     subJob: number
     function activateMonsterBookSet(self, setId: number): boolean
+    function canExchange(self, items: { [number]: number }): boolean
     function canHold(self, itemId: number, count: number?): boolean
     function changeAllianceName(self, name: string): string
     function changeGuildName(self, name: string): string
@@ -188,7 +189,9 @@ declare class User
     function questEx(self, questId: number, key: string): string
     function questState(self, questId: number): number
     function removeItem(self, itemId: number, count: number?): boolean
+    function resetAp(self, stat: string): boolean
     function revivePet(self, sn: string, lifeItemId: number): boolean
+    function rollNebuliteBox(self): number
     function setAllianceNotice(self, notice: string): string
     function setDirectionMode(self, set: boolean, delay: number?): ()
     function setFace(self, face: number): boolean

@@ -26,8 +26,10 @@
 #include "game/character/level.h"
 #include "game/character/new_character.h"
 #include "game/character/non_combat_stat.h"
+#include "game/combat/active_skill_consume.h"
 #include "game/combat/attack_handler.h"
 #include "game/combat/calc_damage/attack_post_step.h"
+#include "game/combat/calc_damage/calc_damage.h"
 #include "game/combat/calc_damage/calc_damage_summon.h"
 #include "game/combat/combat.h"
 #include "game/constants/combat_constants.h"
@@ -39,6 +41,7 @@
 #include "game/constants/level_constants.h"
 #include "game/constants/map_transfer_constants.h"
 #include "game/constants/monster_book_constants.h"
+#include "game/constants/nebulite_constants.h"
 #include "game/constants/skill_constants.h"
 #include "game/constants/summoned_constants.h"
 #include "game/field/field.h"
@@ -54,6 +57,7 @@
 #include "game/item/item_slot.h"
 #include "game/item/item_upgrade.h"
 #include "game/item/item_use.h"
+#include "game/item/nebulite.h"
 #include "game/item/potential.h"
 #include "game/job/job.h"
 #include "game/job/job_event.h"
@@ -72,12 +76,14 @@
 #include "net/client_socket.h"
 #include "net/packets/equipment_enchant/equipment_enchant_packet.h"
 #include "net/packets/familiar/familiar_packet.h"
+#include "net/packets/field/field_packet.h"
 #include "net/packets/field/user_pool_packet.h"
 #include "net/packets/gold_hammer/gold_hammer_packet.h"
 #include "net/packets/pet/pet_packet.h"
 #include "net/packets/shop_dlg/shop_dlg_packet.h"
 #include "net/packets/trunk_dlg/trunk_packet.h"
 #include "net/packets/user/item_upgrade_packet.h"
+#include "net/packets/user/nebulite_packet.h"
 #include "net/packets/user/quest_packet.h"
 #include "net/packets/user/temporary_stat_packet.h"
 #include "net/packets/user/user_packet.h"
@@ -104,6 +110,7 @@
 #include "wz/field_info.h"
 #include "wz/game_data.h"
 #include "wz/item_info.h"
+#include "wz/item_option_info.h"
 #include "wz/monster_book_info.h"
 #include "wz/pet_info.h"
 #include "wz/quest_info.h"
@@ -129,6 +136,7 @@ using game::character::CharacterStat;
 
 // A GMS AP reset never takes a basic stat below 4
 constexpr int32_t kMinBasicStat = 4;
+constexpr int32_t kPercent = 100;
 // Set skills the worn sets grant at once, and a sync's adds and removes
 constexpr size_t kMaxSetItemSkills = 64;
 constexpr size_t kMaxSetItemSkillChanges = 128;
@@ -257,6 +265,7 @@ User::User(std::shared_ptr<net::ClientSocket> socket, const uint64_t session,
       std::chrono::steady_clock::now();
   last_snapshot_at_ = now;
   LoadSkillCooltimes(now);
+  GrantNebuliteFusionSkill();
   DropUnusedBeastTamerLayouts();
   if (AutoAssignBeginnerAp() != 0) {
     MarkDirty();
@@ -283,6 +292,10 @@ void User::OnEnterField(game::field::Field& field, const uint32_t field_id,
   farm_potential_time_ = util::NowUnixMillis();
   // The CUserLocal ctor 0x152FB97 clears +0xBC38
   final_attack_source_skill_ = 0;
+  // The new CUserLocal has an empty CMicroBuff and no force atoms
+  micro_buff_count_ = 0;
+  pending_dodge_ready_.reset();
+  force_atom_permits_.Clear();
   // CField::Init reruns ValidateStat, and item options depend on the field
   RecalcStats(game::stat::StatLayer::kPassiveSkill);
 }
@@ -854,6 +867,35 @@ bool User::IncBasicStat(const uint64_t flag, const int32_t delta) {
   return true;
 }
 
+bool User::ResetAp(const uint64_t flag) {
+  CharacterStat& stat = character_data_->mutable_character_stat();
+  int16_t* target = BasicStat(stat, flag);
+  if (target == nullptr) {
+    return false;
+  }
+  int32_t moved = 0;
+  uint64_t flags = 0;
+  for (const uint64_t other : {cs::kStr, cs::kDex, cs::kInt, cs::kLuk}) {
+    const int16_t value = *BasicStat(stat, other);
+    if (other != flag && value > kMinBasicStat) {
+      moved += value - kMinBasicStat;
+      flags |= other;
+    }
+  }
+  if (moved == 0 || *target + moved > game::constants::kMaxBasicStat) {
+    return false;
+  }
+  for (const uint64_t other : {cs::kStr, cs::kDex, cs::kInt, cs::kLuk}) {
+    if ((flags & other) != 0) {
+      *BasicStat(stat, other) = static_cast<int16_t>(kMinBasicStat);
+    }
+  }
+  *target = static_cast<int16_t>(*target + moved);
+  MarkDirty();
+  SendStatChanged(flags | flag);
+  return true;
+}
+
 bool User::SetJob(const int16_t job) {
   CharacterStat& stat = character_data_->mutable_character_stat();
   if (job == stat.job || job < 0 ||
@@ -893,6 +935,21 @@ bool User::SetJob(const int16_t job) {
       *this, game::job::JobEvent::kJobChanged,
       {.level_up = {}, .job_changed = {.old_job = old_job, .new_job = job}});
   return true;
+}
+
+// sub_15337C0 opens the fusion dialog only from a learned 80001152
+void User::GrantNebuliteFusionSkill() {
+  const int32_t skill_id =
+      game::skill::SkillIdValue(game::skill::SkillId::kCommonNebuliteFusion);
+  if (character_data_->GetSkillRecord(skill_id) != nullptr) {
+    return;
+  }
+  character_data_->SetSkillRecord(
+      {.skill_id = skill_id,
+       .level = game::constants::kNebuliteFusionSkillLevel,
+       .master_level = 0,
+       .date_expire = 0});
+  MarkDirty();
 }
 
 // The client never creates a link skill original, so the server grants it
@@ -1385,6 +1442,51 @@ std::optional<std::string_view> CheckSummonedSkillUse(
 // DoActiveSkill_FieldTransfer 0x1536ECA: CanSendExclRequest(500)
 constexpr auto kFieldTransferSkillInterval = std::chrono::milliseconds(500);
 
+// The spirits whose v CheckConsumeForActiveSkill 0x14C1210 scales MP by
+constexpr auto kFlameSpiritSummons = std::to_array<game::skill::SkillId>({
+    game::skill::SkillId::kFlameWizard4FiresOfCreation13,
+    game::skill::SkillId::kFlameWizard4FiresOfCreation14,
+});
+
+// CheckConsumeForActiveSkill 0x14C1210 on the state User keeps
+game::combat::ActiveSkillConsume CheckActiveSkillConsume(
+    const User& user, const int32_t skill_id, const int32_t level,
+    const std::chrono::steady_clock::time_point now,
+    const bool zero_keydown_mp) {
+  game::combat::ConsumeContext context;
+  context.zero_keydown_mp = zero_keydown_mp;
+  context.now = now;
+  for (const game::skill::SkillId spirit : kFlameSpiritSummons) {
+    if (user.FindSummoned(game::skill::SkillIdValue(spirit)) != nullptr) {
+      context.flame_spirit_summon_skill_id = game::skill::SkillIdValue(spirit);
+      break;
+    }
+  }
+  return game::combat::CheckConsumeForActiveSkill(
+      user.character_data(), user.basic_stat(), user.secondary_stat(),
+      user.temporary_stats(), user.passive_skill_data(), skill_id, level,
+      context);
+}
+
+// The itemCon copies a cost takes, nullopt for a cost with none
+std::expected<std::optional<game::inventory::InventoryChange>,
+              game::inventory::InventoryError>
+PlanSkillItemCost(const User& user,
+                  const game::combat::ActiveSkillConsume& consume) {
+  if (consume.item_count <= 0) {
+    return std::nullopt;
+  }
+  game::inventory::PlanBuilder builder(user.character_data());
+  builder.Remove(consume.item_id, consume.item_count);
+  std::expected<game::inventory::InventoryChange,
+                game::inventory::InventoryError>
+      change = builder.Finish(user.available_item_sns());
+  if (!change) {
+    return std::unexpected(change.error());
+  }
+  return std::optional(*change);
+}
+
 }  // namespace
 
 // CUserLocal::SendSkillUseRequest 0x153FCF0 waits for an exclusive answer
@@ -1413,7 +1515,7 @@ std::optional<game::field::TransferTarget> User::OnSkillUseRequest(
   for (const game::stat::CharacterTemporaryStat disease :
        {game::stat::CharacterTemporaryStat::kSeal,
         game::stat::CharacterTemporaryStat::kStun}) {
-    if (!game::skill::IsHeroWillSkill(request.skill_id) &&
+    if (!game::skill::IsSealExemptSkill(request.skill_id) &&
         game::mob::IsMobDiseaseActive(temporary_stats_, disease, now)) {
       util::LogDebug("[User] {} skill {} refused: disease CTS {}",
                      character_id_, request.skill_id,
@@ -1433,6 +1535,9 @@ std::optional<game::field::TransferTarget> User::OnSkillUseRequest(
   // DoActiveSkill_StatChange 0x15473BB never sends a disabled set skill
   if (game::stat::IsDisabledSetItemSkill(equipped_set_items_, *skill)) {
     return refuse("its set is not worn with enough parts");
+  }
+  if (!game::skill::IsEquippedCorrectWeaponForSkill(*character_data_, *skill)) {
+    return refuse("the worn weapon does not fit the skill");
   }
   const bool summon_skill = game::summoned::IsSummonedSkill(request.skill_id);
   if (summon_skill) {
@@ -1472,9 +1577,16 @@ std::optional<game::field::TransferTarget> User::OnSkillUseRequest(
   if (IsSkillCoolingDown(request.skill_id, now)) {
     return refuse("cooltime");
   }
-  if (data.mp_con() > stat.mp ||
-      (data.hp_con() > 0 && data.hp_con() >= stat.hp)) {
-    return refuse("not enough MP or HP");
+  const game::combat::ActiveSkillConsume consume =
+      CheckActiveSkillConsume(*this, request.skill_id, level, now, true);
+  if (!consume.ok()) {
+    return refuse(std::format("cost check code {}: {}",
+                              static_cast<int32_t>(consume.result),
+                              game::combat::ConsumeResultName(consume.result)));
+  }
+  const auto item_cost = PlanSkillItemCost(*this, consume);
+  if (!item_cost) {
+    return refuse("its itemCon cannot be taken");
   }
   if (!TakeSkillCooltime(*skill, level, now)) {
     return refuse("cooltime");
@@ -1483,16 +1595,19 @@ std::optional<game::field::TransferTarget> User::OnSkillUseRequest(
     last_field_transfer_skill_ = now;
   }
   uint64_t flags = 0;
-  if (data.mp_con() > 0) {
-    stat.mp -= data.mp_con();
+  if (consume.mp > 0) {
+    stat.mp -= consume.mp;
     flags |= cs::kMp;
   }
-  if (data.hp_con() > 0) {
-    stat.hp -= data.hp_con();
+  if (consume.hp > 0) {
+    stat.hp -= consume.hp;
     flags |= cs::kHp;
   }
   if (flags != 0) {
     MarkDirty();
+  }
+  if (item_cost->has_value()) {
+    ApplyInventoryChange(**item_cost, false);
   }
   if (summon_skill) {
     static_cast<void>(CreateSummoned(*skill, level, request));
@@ -1574,21 +1689,25 @@ void User::OnSkillEffectRequest(
     }
     if (!open) {
       const wz::SkillLevelData data = skill->GetLevelData(resolved.level);
-      CharacterStat& stat = character_data_->mutable_character_stat();
-      if (data.mp_con() > stat.mp ||
-          (data.hp_con() > 0 && data.hp_con() >= stat.hp) ||
-          !TakeSkillCooltime(*skill, resolved.level, now)) {
+      const game::combat::ActiveSkillConsume consume =
+          CheckActiveSkillConsume(*this, source, resolved.level, now, true);
+      if (!consume.ok()) {
         util::LogWarn(
-            "[User] {} super nova effect {} dropped: cooltime or not enough "
-            "MP or HP",
-            character_id_, skill_id);
+            "[User] {} super nova effect {} dropped: cost check code {}: {}",
+            character_id_, skill_id, static_cast<int32_t>(consume.result),
+            game::combat::ConsumeResultName(consume.result));
         return;
       }
-      if (data.mp_con() > 0) {
-        IncMp(-data.mp_con());
+      if (!TakeSkillCooltime(*skill, resolved.level, now)) {
+        util::LogWarn("[User] {} super nova effect {} dropped: cooltime",
+                      character_id_, skill_id);
+        return;
       }
-      if (data.hp_con() > 0) {
-        IncHp(-data.hp_con());
+      if (consume.mp > 0) {
+        IncMp(-consume.mp);
+      }
+      if (consume.hp > 0) {
+        IncHp(-consume.hp);
       }
       repeat_skill_ = game::combat::MakeRepeatSkill(skill_id, data, now, true);
     }
@@ -1620,9 +1739,16 @@ bool User::TakeSkillCooltime(const wz::SkillEntry& skill, const int32_t level,
   }
   const game::skill::SkillCooltimeFunction rule =
       game::skill::FindSkillCooltime(skill.skill_id());
-  const int32_t seconds = rule != nullptr
-                              ? rule(*this, skill, level)
-                              : skill.GetLevelData(level).cooltime();
+  int32_t seconds = rule != nullptr ? rule(*this, skill, level)
+                                    : skill.GetLevelData(level).cooltime();
+  // No client code reads a psdSkill coolTimeR, so its text is the rule
+  if (const game::stat::AdditionPsd* addition =
+          passive_skill_data_.FindAdditionPsd(skill.skill_id());
+      seconds > 0 && addition != nullptr && addition->cool_time_r > 0) {
+    seconds = static_cast<int32_t>(
+        int64_t{seconds} * std::max(kPercent - addition->cool_time_r, 0) /
+        kPercent);
+  }
   if (seconds > 0) {
     SetSkillCooltime(skill.skill_id(), seconds, now);
   }
@@ -2089,6 +2215,26 @@ void User::OnSummonedRemoved(const game::summoned::Summoned& summoned,
   data.summoned_removed = {.summoned = &summoned, .leave = leave};
   game::skill::RunSkillEvents(*this, game::skill::SkillEvent::kSummonedRemoved,
                               data);
+}
+
+void User::OnSummonedDecoyHit(const game::field::SummonedDecoyHit& hit) {
+  if (field_ == nullptr) {
+    return;
+  }
+  const game::summoned::Summoned* summoned = FindSummoned(hit.skill_id);
+  if (hit.taken > 0 && summoned != nullptr &&
+      summoned->id() == hit.summoned_id) {
+    game::skill::SkillEventData data;
+    data.subject_skill_id = hit.skill_id;
+    data.summoned_hit = {
+        .summoned = summoned, .mob_id = hit.mob_id, .damage = hit.taken};
+    game::skill::RunSkillEvents(*this, game::skill::SkillEvent::kSummonedHit,
+                                data);
+  }
+  if (hit.dead) {
+    std::ignore = RemoveSummoned(
+        hit.skill_id, game::summoned::SummonedLeaveType::kSummonedDead);
+  }
 }
 
 void User::DropCarriedSummoned(const game::summoned::SummonedLeaveType leave) {
@@ -3471,6 +3617,8 @@ namespace {
 constexpr auto kStatChangeItemUseInterval = std::chrono::milliseconds(200);
 // CWvsContext::SendChangeSlotPositionRequest 0x16A3360: CanSendExclRequest(500)
 constexpr auto kChangeSlotPositionInterval = std::chrono::milliseconds(500);
+// SendGatherItemRequest 0x1678430 and SendSortItemRequest 0x1678500: 500 ms
+constexpr auto kArrangeItemInterval = std::chrono::milliseconds(500);
 // Caps a flood of CP 233, the client itself waits 5 minutes between gives
 constexpr auto kGivePopularityInterval = std::chrono::milliseconds(500);
 // KMST FIELDOPT_STATCHANGEITEMCONSUMELIMIT, checked by 0x16ADC50 on CField+860
@@ -3790,8 +3938,12 @@ void User::OnChangeSlotPositionRequest(
     return;
   }
   last_change_slot_position_ = now;
-  const auto change = game::inventory::PlanMove(*character_data_, request,
-                                                util::NowUnixMillis());
+  const auto change = game::inventory::PlanMove(*character_data_,
+                                                {.str = basic_stat_.str,
+                                                 .dex = basic_stat_.dex,
+                                                 .int_ = basic_stat_.int_,
+                                                 .luk = basic_stat_.luk},
+                                                request, util::NowUnixMillis());
   if (!change) {
     util::LogDebug("[Item] {} CP 155 tab {} {} -> {} refused ({})",
                    character_id_, static_cast<int>(request.tab), request.from,
@@ -3814,6 +3966,37 @@ void User::OnChangeSlotPositionRequest(
     field_->user_pool().BroadcastCoalesced(
         net::packets::user_pool::UserAvatarModified(*this), this);
   }
+}
+
+void User::OnArrangeItemRequest(
+    const InventoryType tab, const game::inventory::ArrangeOrder order,
+    const std::chrono::steady_clock::time_point now) {
+  const auto send_result = [&] {
+    socket_->SendPacket(order == game::inventory::ArrangeOrder::kGather
+                            ? net::packets::wvs_context::GatherItemResult(tab)
+                            : net::packets::wvs_context::SortItemResult(tab));
+  };
+  if (now - last_arrange_item_ < kArrangeItemInterval) {
+    ApplyInventoryChange({}, true);
+    send_result();
+    return;
+  }
+  last_arrange_item_ = now;
+  const auto change =
+      game::inventory::PlanArrangeItem(*character_data_, tab, order);
+  if (!change) {
+    util::LogDebug("[Item] {} arrange tab {} order {} refused ({})",
+                   character_id_, static_cast<int>(tab),
+                   static_cast<int>(order), static_cast<int>(change.error()));
+    ApplyInventoryChange({}, true);
+    send_result();
+    return;
+  }
+  if (!change->merge.empty()) {
+    ApplyInventoryChange(change->merge, false);
+  }
+  ApplyInventoryChange(change->move, true);
+  send_result();
 }
 
 std::optional<game::inventory::InventoryError> User::CanExchangeItems(
@@ -4237,6 +4420,8 @@ game::combat::AttackReplayInput User::MakeAttackReplayInput(
   game::combat::AttackReplayInput input = game::combat::MakeAttackReplayInput(
       session, *character_data_, basic_stat_, secondary_stat_,
       passive_skill_data_, temporary_stats_, skills, request, skill, count);
+  input.user.micro_buff_end_times =
+      std::span(micro_buffs_).first(micro_buff_count_);
   AddCloneVariants(input);
   AddCalcDamageValuesVariants(input);
   return input;
@@ -4553,7 +4738,7 @@ void User::OnMobHit(const game::combat::MobHitLoss& loss) {
         -std::min(loss.meso_cost, character_data_->character_stat().money),
         false);
   }
-  OnHit(loss.hp);
+  OnHit(loss.hp, loss.power_transfer);
 }
 
 void User::NotifyDamageMismatch(
@@ -4598,10 +4783,11 @@ void User::OnAttack(const game::combat::AttackRequest& request,
                    character_id_);
     return;
   }
-  int32_t mp_cost = 0;
   wz::SkillLevelData skill;
   const wz::SkillEntry* entry = nullptr;
   int32_t skill_level = 0;
+  // A final attack or a server force atom follows a cast that paid already
+  bool triggered = false;
   const game::combat::CharacterDataSkillSource skills(*character_data_);
   if (request.skill_id != 0) {
     const game::skill::RequestSkillLevel resolved =
@@ -4617,8 +4803,10 @@ void User::OnAttack(const game::combat::AttackRequest& request,
       return;
     }
     skill_level = resolved.level;
-    if (wz::SkillInfo::Get().IsFinalAttackSkill(request.skill_id) ||
-        game::skill::IsFinalAttackUpgrade(request.skill_id)) {
+    const bool final_attack =
+        wz::SkillInfo::Get().IsFinalAttackSkill(request.skill_id) ||
+        game::skill::IsFinalAttackUpgrade(request.skill_id);
+    if (final_attack) {
       const bool permitted =
           final_attack_permit_ &&
           final_attack_permit_->skill_id == request.skill_id &&
@@ -4630,8 +4818,38 @@ void User::OnAttack(const game::combat::AttackRequest& request,
         return;
       }
     }
+    if (game::combat::IsServerForceAtomSkill(request.skill_id) &&
+        !force_atom_permits_.Take(request.skill_id, request.target_list(),
+                                  now)) {
+      util::LogWarn(
+          "[User] {} force atom attack {} refused: no LP 411 issued it",
+          character_id_, request.skill_id);
+      return;
+    }
+    // A final attack has its own weapon list, a force atom fires on its own
+    if (!final_attack && request.type != game::combat::AttackType::kBody &&
+        !game::combat::IsForceAtomAttackSkill(request.skill_id) &&
+        !game::skill::IsEquippedCorrectWeaponForSkill(*character_data_,
+                                                      *entry)) {
+      util::LogWarn(
+          "[User] {} attack with skill {} refused: the worn weapon does not "
+          "fit the skill",
+          character_id_, request.skill_id);
+      return;
+    }
     skill = entry->GetLevelData(skill_level);
-    mp_cost = skill.mp_con();
+    triggered =
+        final_attack || game::combat::IsServerForceAtomSkill(request.skill_id);
+  }
+  const bool field_attack_obj =
+      game::field::IsPlacedFieldAttackObjSkill(request.skill_id);
+  if (field_attack_obj && field_->field_attack_obj_pool().FindOwned(
+                              character_id_, request.skill_id) == nullptr) {
+    util::LogWarn(
+        "[User] {} attack with skill {} refused: no field attack object of "
+        "its own casts it",
+        character_id_, request.skill_id);
+    return;
   }
   game::combat::AttackCount count =
       GetAttackCount(request, entry, skill_level, skills);
@@ -4684,9 +4902,9 @@ void User::OnAttack(const game::combat::AttackRequest& request,
         game::combat::MaxRepeatAttacks(*repeat, now));
     return;
   }
-  if (body || repeat) {
-    mp_cost = 0;
-  }
+  // TryDoingBox2DAttack 0x1549670 sends an object's attack with no MP check
+  const bool costless =
+      request.skill_id == 0 || triggered || body || repeat || field_attack_obj;
   const bool keydown = game::skill::IsKeydownSkill(request.skill_id);
   if (keydown) {
     const bool expired =
@@ -4717,11 +4935,55 @@ void User::OnAttack(const game::combat::AttackRequest& request,
       MakeAttackReplayInput(request, entry, skills, count);
   // CheckConsumeForActiveSkill 0x14C1210 costs a clone's repeat no MP
   const game::field::ObjectId clone_guess = GuessCloneAttacker(request);
-  if (clone_guess == 0 && mp_cost > character_data_->character_stat().mp) {
-    util::LogWarn("[User] {} attack with skill {} refused: {} MP, needs {}",
+  int32_t mp_cost = 0;
+  int32_t hp_cost = 0;
+  if (!costless) {
+    // A keydown attack pays on every packet, not once at its CP 231
+    const game::combat::ActiveSkillConsume consume = CheckActiveSkillConsume(
+        *this, request.skill_id, skill_level, now, false);
+    if (!consume.ok() && clone_guess == 0) {
+      util::LogWarn(
+          "[User] {} attack with skill {} refused: cost check code {}: {} "
+          "({} HP, {} MP)",
+          character_id_, request.skill_id, static_cast<int32_t>(consume.result),
+          game::combat::ConsumeResultName(consume.result),
+          character_data_->character_stat().hp,
+          character_data_->character_stat().mp);
+      return;
+    }
+    mp_cost = consume.mp;
+    hp_cost = consume.hp;
+  }
+  // The client never lowers its bullet stack, the server spends it (LP 42)
+  std::optional<game::inventory::InventoryChange> bullet_change;
+  const std::expected<std::optional<game::combat::BulletConsume>,
+                      game::combat::BulletError>
+      bullets = game::combat::PlanBulletConsume(
+          *character_data_, temporary_stats_, request, skill);
+  if (!bullets) {
+    util::LogWarn("[User] {} shoot with skill {} refused: {} (slot {})",
                   character_id_, request.skill_id,
-                  character_data_->character_stat().mp, mp_cost);
+                  game::combat::BulletErrorName(bullets.error()),
+                  request.bullet_position);
     return;
+  }
+  if (bullets->has_value()) {
+    const game::combat::BulletConsume& consume = bullets->value();
+    const std::expected<game::inventory::InventoryChange,
+                        game::inventory::InventoryError>
+        change = game::inventory::PlanUse(
+            *character_data_, game::inventory::InventoryType::kConsume,
+            consume.position, consume.item_id, consume.count,
+            util::NowUnixMillis());
+    if (!change) {
+      util::LogWarn(
+          "[User] {} shoot with skill {} refused: {} bullets in slot {} "
+          "cannot be used",
+          character_id_, request.skill_id, consume.count,
+          request.bullet_position);
+      return;
+    }
+    bullet_change = *change;
   }
   if (entry != nullptr && !keydown && !body && !repeat &&
       !TakeSkillCooltime(*entry, skill_level, now)) {
@@ -4745,11 +5007,17 @@ void User::OnAttack(const game::combat::AttackRequest& request,
   if (clone_guess == 0 && mp_cost > 0) {
     IncMp(-mp_cost);
   }
+  if (clone_guess == 0 && hp_cost > 0) {
+    IncHp(-hp_cost);
+  }
   const std::optional<game::combat::AttackResult> result =
       field_->OnUserAttack(*this, request, skill, draws, input, now);
   if (!result) {
     FinishCloneAttack(request, clone_guess);
     return;
+  }
+  if (bullet_change) {
+    ApplyInventoryChange(*bullet_change, false);
   }
   ApplyCalcDamageValuesOutcome(input, *result);
   const game::field::ObjectId clone_id =
@@ -4769,7 +5037,8 @@ void User::OnAttack(const game::combat::AttackRequest& request,
   }
   FinishCloneAttack(request, clone_id);
   game::skill::SkillEventData resolved;
-  resolved.attack_resolved = {.result = &*result, .skill_id = request.skill_id};
+  resolved.attack_resolved = {
+      .result = &*result, .skill_id = request.skill_id, .request = &request};
   game::skill::RunSkillEvents(*this, game::skill::SkillEvent::kAttackResolved,
                               resolved);
   if (request.skill_id == 0) {
@@ -4834,6 +5103,80 @@ void User::OnFinalAttackRequest(
   socket_->SendPacket(net::packets::user::UserFinalAttackRequest(*grant));
 }
 
+void User::IssueForceAtom(const int32_t skill_id,
+                          const game::combat::ForceAtomType type,
+                          const uint32_t target_mob_id,
+                          game::combat::ForceAtomInfo atom,
+                          const std::chrono::steady_clock::time_point now) {
+  if (field_ == nullptr || dead()) {
+    return;
+  }
+  next_force_atom_key_ = std::max(next_force_atom_key_ + 1, uint32_t{1});
+  atom.key = next_force_atom_key_;
+  atom.create_time = static_cast<uint32_t>(util::NowSteadyMillis());
+  force_atom_permits_.Issue(skill_id, target_mob_id,
+                            now + game::constants::kForceAtomPermitTime);
+  field_->user_pool().Broadcast(
+      net::packets::field::CreateForceAtom(character_id_, type, target_mob_id,
+                                           skill_id, atom),
+      nullptr);
+}
+
+void User::SendDodgeSkillReady(
+    const int32_t skill_id, const uint32_t update_time,
+    const std::chrono::steady_clock::time_point now) {
+  if (field_ == nullptr || dead() ||
+      now - last_dodge_ready_ < game::constants::kMinDodgeReadyInterval) {
+    return;
+  }
+  last_dodge_ready_ = now;
+  pending_dodge_ready_ = PendingDodgeReady{
+      .skill_id = skill_id, .update_time = update_time, .sent = now};
+  socket_->SendPacket(net::packets::user::DodgeSkillReady());
+}
+
+// The client's CP 392 end is its update time plus 1000 * time at the LP 642
+void User::OnMicroBuffEndTime(const int32_t skill_id, const uint32_t end_time,
+                              const std::chrono::steady_clock::time_point now) {
+  const std::optional<PendingDodgeReady> pending = pending_dodge_ready_;
+  pending_dodge_ready_.reset();
+  const game::stat::LearnedSkill dodge = GetLearnedSkill(skill_id);
+  if (!pending || pending->skill_id != skill_id || !dodge.learned()) {
+    util::LogWarn("[User] {} micro buff {} end {} dropped: no LP 642 for it",
+                  character_id_, skill_id, end_time);
+    return;
+  }
+  const int64_t elapsed =
+      std::chrono::duration_cast<std::chrono::milliseconds>(now - pending->sent)
+          .count();
+  const auto duration = static_cast<uint32_t>(
+      std::chrono::duration_cast<std::chrono::milliseconds>(
+          std::chrono::seconds(std::max(dodge.data().time(), 0)))
+          .count());
+  // The client's update times are 32-bit, so the difference wraps
+  const int64_t start =
+      static_cast<int32_t>(end_time - duration - pending->update_time);
+  if (start < 0 ||
+      start > elapsed + game::constants::kMicroBuffEndSlack.count()) {
+    util::LogWarn(
+        "[User] {} micro buff {} end {} dropped: starts {} ms after the hit "
+        "of {}",
+        character_id_, skill_id, end_time, start, pending->update_time);
+    return;
+  }
+  size_t index = 0;
+  while (index < micro_buff_count_ &&
+         micro_buffs_[index].skill_id != skill_id) {
+    ++index;
+  }
+  if (index == micro_buffs_.size()) {
+    return;
+  }
+  micro_buff_count_ = std::max(micro_buff_count_, index + 1);
+  micro_buffs_[index] = game::combat::MicroBuffEndTime{
+      .skill_id = skill_id, .end_time = int64_t{end_time}};
+}
+
 namespace {
 
 // KMST FIELDOPT_NOEXPDECREASE, a Map.wz fieldLimit bit the client never reads
@@ -4841,16 +5184,17 @@ constexpr uint32_t kFieldOptNoExpDecrease = 0x80000;
 
 }  // namespace
 
-void User::OnHit(const int32_t damage) {
-  if (damage <= 0 || dead()) {
+void User::OnHit(const int32_t damage, const int32_t power_transfer) {
+  if ((damage <= 0 && power_transfer <= 0) || dead()) {
     return;
   }
   game::skill::SkillEventData hit;
-  hit.hit = {.damage = damage,
+  hit.hit = {.damage = std::max(damage, 0),
              .lethal = damage >= character_data_->character_stat().hp,
-             .prevented = false};
+             .prevented = false,
+             .power_transfer = std::max(power_transfer, 0)};
   game::skill::RunSkillEvents(*this, game::skill::SkillEvent::kHit, hit);
-  if (hit.hit.prevented) {
+  if (hit.hit.prevented || damage <= 0) {
     return;
   }
   IncHp(-damage);
@@ -4871,6 +5215,10 @@ void User::OnHit(const int32_t damage) {
     std::ignore = IncExp(-exp_loss, false);
   }
   RemoveAllSummoned(game::summoned::SummonedLeaveType::kUserDead);
+  if (field_ != nullptr) {
+    field_->field_attack_obj_pool().RemoveOwned(character_id_,
+                                                field_->user_pool());
+  }
   util::LogInfo("[User] {} died in field {} and lost {} EXP", character_id_,
                 stat.pos_map, exp_loss);
   game::job::RunJobEvent(*this, game::job::JobEvent::kDeath, {});
@@ -6426,11 +6774,26 @@ void User::OnSkillPrepareRequest(
     return;
   }
   const int32_t skill_level = resolved.level;
-  const int32_t mp_cost = entry->GetLevelData(skill_level).mp_con();
-  if (mp_cost > character_data_->character_stat().mp) {
-    util::LogWarn("[User] {} keydown {} refused: {} MP, needs {}",
+  if (!game::skill::IsEquippedCorrectWeaponForSkill(*character_data_, *entry)) {
+    util::LogWarn("[User] {} keydown {} refused: the worn weapon does not fit",
+                  character_id_, request.skill_id);
+    return;
+  }
+  const wz::SkillLevelData data = entry->GetLevelData(skill_level);
+  // The cast costs a keydown skill no MP, each of its attacks pays
+  const game::combat::ActiveSkillConsume consume =
+      CheckActiveSkillConsume(*this, request.skill_id, skill_level, now, true);
+  if (!consume.ok()) {
+    util::LogWarn("[User] {} keydown {} refused: cost check code {}: {}",
                   character_id_, request.skill_id,
-                  character_data_->character_stat().mp, mp_cost);
+                  static_cast<int32_t>(consume.result),
+                  game::combat::ConsumeResultName(consume.result));
+    return;
+  }
+  const auto item_cost = PlanSkillItemCost(*this, consume);
+  if (!item_cost) {
+    util::LogWarn("[User] {} keydown {} refused: its itemCon cannot be taken",
+                  character_id_, request.skill_id);
     return;
   }
   if (!TakeSkillCooltime(*entry, skill_level, now)) {
@@ -6438,13 +6801,24 @@ void User::OnSkillPrepareRequest(
                   request.skill_id);
     return;
   }
-  keydown_hold_ =
-      game::combat::KeydownHold{.skill_id = request.skill_id,
-                                .skill_level = util::ClampToUint8(skill_level),
-                                .started = now,
-                                .last_request = now,
-                                .attacks = 0,
-                                .released = std::nullopt};
+  if (consume.mp > 0) {
+    IncMp(-consume.mp);
+  }
+  if (consume.hp > 0) {
+    IncHp(-consume.hp);
+  }
+  if (item_cost->has_value()) {
+    ApplyInventoryChange(**item_cost, false);
+  }
+  keydown_hold_ = game::combat::KeydownHold{
+      .skill_id = request.skill_id,
+      .skill_level = util::ClampToUint8(skill_level),
+      .started = now,
+      .last_request = now,
+      .attacks = 0,
+      .released = std::nullopt,
+      .interval =
+          game::combat::GetKeydownAttackInterval(request.skill_id, data)};
   std::ignore = TakeRemoteRelay(now, true);
   field_->user_pool().BroadcastCoalesced(
       net::packets::user_remote::UserSkillPrepare(character_id_, request),
@@ -8106,6 +8480,397 @@ void User::OnViciousHammerComplete() {
   socket_->SendPacket(hammer_packet::ViciousHammerDone(
       *enchant_session_.vicious_hammer_success));
   enchant_session_.vicious_hammer_success.reset();
+}
+
+std::optional<std::string_view> User::CheckNebuliteRequest(
+    const std::chrono::steady_clock::time_point now) {
+  if (const auto refused = CheckUpgradeRequest(now)) {
+    return refused;
+  }
+  if (field_->field_template().field_type() == game::stat::kFieldTypePvp) {
+    return "battle mode field";
+  }
+  return std::nullopt;
+}
+
+std::expected<UpgradeTarget, std::string_view> User::FindSocketTarget(
+    const int32_t position) const {
+  if (position == game::constants::kZeroEgoEquipPosition) {
+    if (!game::job::IsZeroJob(character_data_->character_stat().job)) {
+      return std::unexpected("Zero weapon position for a non Zero");
+    }
+  } else if (position <= 0) {
+    return std::unexpected("worn equip");
+  }
+  return FindUpgradeTarget(position);
+}
+
+void User::ShowNebuliteEffect(const bool success,
+                              const std::string_view chat_line) {
+  const net::OutPacket packet = net::packets::user::UserShowNebuliteEffect(
+      character_id_, success, chat_line);
+  if (!success || field_ == nullptr) {
+    socket_->SendPacket(packet);
+    return;
+  }
+  field_->user_pool().Broadcast(packet);
+}
+
+void User::OnSocketCreateRequest(
+    const int16_t creator_position, const int32_t creator_id,
+    const int32_t equip_position,
+    const std::chrono::steady_clock::time_point now) {
+  using game::constants::SocketAddResult;
+  const auto refuse = [&](const std::string_view why) {
+    util::LogDebug("[Item] {} socket creator {} on {} refused: {}",
+                   character_id_, creator_id, equip_position, why);
+    enchant_session_.socket_create_success.reset();
+    socket_->SendPacket(
+        net::packets::user::SocketAddResult(SocketAddResult::kFailure));
+  };
+  if (const auto refused = CheckNebuliteRequest(now)) {
+    refuse(*refused);
+    return;
+  }
+  const wz::ItemTemplate* creator = wz::ItemInfo::Get().GetItem(creator_id);
+  if (!game::item::IsSocketCreatorItem(creator_id) || creator == nullptr) {
+    refuse("not a socket creator");
+    return;
+  }
+  const auto used = game::inventory::PlanUse(
+      *character_data_, InventoryType::kConsume, creator_position, creator_id,
+      1, util::NowUnixMillis());
+  if (!used) {
+    refuse("creator not at the position");
+    return;
+  }
+  const auto target = FindSocketTarget(equip_position);
+  if (!target) {
+    refuse(target.error());
+    return;
+  }
+  const auto gender = static_cast<game::character::Gender>(
+      character_data_->character_stat().gender);
+  if (const auto refused = game::item::CheckSocketCreate(*target, gender)) {
+    refuse(*refused);
+    return;
+  }
+  const bool success = game::item::RollSocketCreate(*creator, *field_->rng());
+  util::LogDebug("[Item] {} socket creator {} on {}: {}", character_id_,
+                 creator_id, equip_position, success ? "added" : "failed");
+  if (success) {
+    game::item::ItemSlotEquip updated = target->equip;
+    game::item::AddSocket(updated);
+    ApplyEquipUpgrade(*used, static_cast<int16_t>(equip_position), &updated,
+                      false);
+  } else {
+    ApplyInventoryChange(*used, false);
+  }
+  if (equip_position == game::constants::kZeroEgoEquipPosition) {
+    enchant_session_.socket_create_success.reset();
+  } else {
+    enchant_session_.socket_create_success = success;
+  }
+  socket_->SendPacket(net::packets::user::SocketAddResult(
+      success ? SocketAddResult::kRolledSuccess
+              : SocketAddResult::kRolledFailure));
+}
+
+void User::OnSocketCreateResultAck() {
+  using game::constants::SocketAddResult;
+  if (!enchant_session_.socket_create_success) {
+    util::LogDebug("[Item] {} CP 170 with no socket roll", character_id_);
+    return;
+  }
+  socket_->SendPacket(net::packets::user::SocketAddResult(
+      *enchant_session_.socket_create_success ? SocketAddResult::kSuccess
+                                              : SocketAddResult::kFailure));
+  enchant_session_.socket_create_success.reset();
+}
+
+void User::OnNebuliteMountRequest(
+    const int16_t nebulite_position, const int32_t nebulite_id,
+    const int32_t equip_position, const uint32_t socket,
+    const std::chrono::steady_clock::time_point now) {
+  namespace nc = game::constants;
+  const auto refuse = [&](const std::string_view why) {
+    util::LogDebug("[Item] {} nebulite {} mount on {} refused: {}",
+                   character_id_, nebulite_id, equip_position, why);
+    ApplyInventoryChange({}, true);
+    ShowNebuliteEffect(false, nc::kNebuliteMountFailureText);
+  };
+  if (const auto refused = CheckNebuliteRequest(now)) {
+    refuse(*refused);
+    return;
+  }
+  if (socket != nc::kMountableSocketIndex) {
+    refuse("socket index is not 0");
+    return;
+  }
+  if (!game::item::IsNebuliteItem(nebulite_id) ||
+      wz::ItemOptionInfo::Get().GetNebulite(nebulite_id) == nullptr) {
+    refuse("not a nebulite");
+    return;
+  }
+  const auto used = game::inventory::PlanRemoveAt(
+      *character_data_, InventoryType::kInstall, nebulite_position, nebulite_id,
+      1, util::NowUnixMillis());
+  if (!used) {
+    refuse("nebulite not at the position");
+    return;
+  }
+  const auto target = FindSocketTarget(equip_position);
+  if (!target) {
+    refuse(target.error());
+    return;
+  }
+  const auto gender = static_cast<game::character::Gender>(
+      character_data_->character_stat().gender);
+  if (const auto refused =
+          game::item::CheckNebuliteMount(*target, gender, nebulite_id)) {
+    refuse(*refused);
+    return;
+  }
+  game::item::ItemSlotEquip updated = target->equip;
+  game::item::MountNebulite(updated, nebulite_id);
+  util::LogDebug("[Item] {} nebulite {} mounted on {}", character_id_,
+                 nebulite_id, equip_position);
+  ApplyEquipUpgrade(*used, static_cast<int16_t>(equip_position), &updated,
+                    true);
+  ShowNebuliteEffect(true, nc::kNebuliteMountSuccessText);
+}
+
+void User::OnAlienCubeUse(const int16_t cube_position,
+                          const int32_t nebulite_position,
+                          const std::chrono::steady_clock::time_point now) {
+  namespace nc = game::constants;
+  const auto refuse = [&](const std::string_view why,
+                          const bool inventory_full = false) {
+    util::LogDebug("[Item] {} Alien Cube on {} refused: {}", character_id_,
+                   nebulite_position, why);
+    ApplyInventoryChange({}, true);
+    if (inventory_full) {
+      ShowNebuliteEffect(false, nc::kNebuliteInventoryFullText);
+    }
+  };
+  if (const auto refused = CheckNebuliteRequest(now)) {
+    refuse(*refused);
+    return;
+  }
+  if (nebulite_position <= 0 ||
+      nebulite_position > std::numeric_limits<int16_t>::max()) {
+    refuse("bad nebulite position");
+    return;
+  }
+  const auto position = static_cast<int16_t>(nebulite_position);
+  const game::item::ItemSlot* nebulite =
+      character_data_->GetItem(InventoryType::kInstall, position);
+  if (nebulite == nullptr) {
+    refuse("no nebulite at the position");
+    return;
+  }
+  if (const auto refused = game::item::CheckRerollableNebulite(*nebulite)) {
+    refuse(*refused);
+    return;
+  }
+  const int32_t nebulite_id = game::item::Base(*nebulite).item_id;
+  const int32_t rolled = game::item::RollAlienCube(nebulite_id, *field_->rng());
+  if (rolled == 0) {
+    refuse("no nebulite of the grade");
+    return;
+  }
+  const int64_t now_millis = util::NowUnixMillis();
+  const int64_t nebulite_expire = game::item::Base(*nebulite).date_expire;
+  if ((nebulite_expire != 0 && nebulite_expire <= now_millis) ||
+      !game::inventory::PlanRemoveAt(*character_data_, InventoryType::kCash,
+                                     cube_position, nc::kAlienCubeItemId, 1,
+                                     now_millis)) {
+    refuse("cube missing or an item expired");
+    return;
+  }
+  game::inventory::PlanBuilder builder(*character_data_);
+  builder.RemoveAt(InventoryType::kCash, cube_position, nc::kAlienCubeItemId,
+                   1);
+  builder.RemoveAt(InventoryType::kInstall, position, nebulite_id, 1);
+  builder.Add(rolled, 1, 0);
+  const auto change = builder.Finish(available_item_sns());
+  if (!change) {
+    refuse("cube or nebulite does not fit",
+           change.error() == game::inventory::InventoryError::kInventoryFull);
+    return;
+  }
+  util::LogDebug("[Item] {} Alien Cube: nebulite {} -> {}", character_id_,
+                 nebulite_id, rolled);
+  ApplyInventoryChange(*change, true);
+  const wz::SocketOption* option =
+      wz::ItemOptionInfo::Get().GetNebulite(rolled);
+  ShowNebuliteEffect(true,
+                     std::format(nc::kAlienCubeResultFormat,
+                                 wz::StringInfo::Get().GetItemName(rolled),
+                                 option != nullptr ? option->string : ""));
+}
+
+void User::OnNebuliteDiffuserUse(
+    const int16_t diffuser_position, const int32_t equip_position,
+    const uint32_t socket, const std::chrono::steady_clock::time_point now) {
+  namespace nc = game::constants;
+  const auto refuse = [&](const std::string_view why) {
+    util::LogDebug("[Item] {} Nebulite Diffuser on {} refused: {}",
+                   character_id_, equip_position, why);
+    ApplyInventoryChange({}, true);
+    ShowNebuliteEffect(false, nc::kNebuliteDiffuseFailureText);
+  };
+  if (const auto refused = CheckNebuliteRequest(now)) {
+    refuse(*refused);
+    return;
+  }
+  if (socket != nc::kMountableSocketIndex) {
+    refuse("socket index is not 0");
+    return;
+  }
+  const auto used = game::inventory::PlanRemoveAt(
+      *character_data_, InventoryType::kCash, diffuser_position,
+      nc::kNebuliteDiffuserItemId, 1, util::NowUnixMillis());
+  if (!used) {
+    refuse("diffuser not at the position");
+    return;
+  }
+  const auto target = FindSocketTarget(equip_position);
+  if (!target) {
+    refuse(target.error());
+    return;
+  }
+  const auto gender = static_cast<game::character::Gender>(
+      character_data_->character_stat().gender);
+  if (const auto refused = game::item::CheckNebuliteDiffuse(*target, gender)) {
+    refuse(*refused);
+    return;
+  }
+  game::item::ItemSlotEquip updated = target->equip;
+  util::LogDebug("[Item] {} Nebulite Diffuser on {} destroyed socket {}",
+                 character_id_, equip_position, updated.option.sockets[0]);
+  game::item::EmptySocket(updated);
+  ApplyEquipUpgrade(*used, static_cast<int16_t>(equip_position), &updated,
+                    true);
+  ShowNebuliteEffect(true, nc::kNebuliteDiffuseSuccessText);
+}
+
+void User::OnNebuliteFusionRequest(
+    const game::item::NebuliteFusionRequest& request,
+    const std::chrono::steady_clock::time_point now) {
+  namespace nc = game::constants;
+  const auto refuse = [&](const std::string_view why) {
+    util::LogDebug("[Item] {} nebulite fusion {} + {} refused: {}",
+                   character_id_, request.first_id, request.second_id, why);
+    socket_->SendPacket(net::packets::user::UserNebuliteFusionResult(
+        character_id_, false, nc::kNoFusionResultItemId));
+  };
+  if (const auto refused = CheckNebuliteRequest(now)) {
+    refuse(*refused);
+    return;
+  }
+  const game::character::SkillRecord* skill = character_data_->GetSkillRecord(
+      game::skill::SkillIdValue(game::skill::SkillId::kCommonNebuliteFusion));
+  if (skill == nullptr || skill->level < 1) {
+    refuse("no Nebulite Fusion skill");
+    return;
+  }
+  const auto input = [&](const int16_t position, const int32_t item_id)
+      -> std::expected<const game::item::ItemSlot*, std::string_view> {
+    const game::item::ItemSlot* item =
+        position > 0
+            ? character_data_->GetItem(InventoryType::kInstall, position)
+            : nullptr;
+    if (item == nullptr || game::item::Base(*item).item_id != item_id) {
+      return std::unexpected("nebulite not at the position");
+    }
+    if (const auto refused = game::item::CheckRerollableNebulite(*item)) {
+      return std::unexpected(*refused);
+    }
+    if (game::item::Base(*item).IsCashItem()) {
+      return std::unexpected("cash nebulite");
+    }
+    const int64_t expire = game::item::Base(*item).date_expire;
+    if (expire != 0 && expire <= util::NowUnixMillis()) {
+      return std::unexpected("expired nebulite");
+    }
+    return item;
+  };
+  const auto first = input(request.first_position, request.first_id);
+  const auto second = input(request.second_position, request.second_id);
+  if (!first || !second) {
+    refuse(!first ? first.error() : second.error());
+    return;
+  }
+  const bool one_stack = request.first_position == request.second_position;
+  if (one_stack) {
+    const auto* bundle = std::get_if<game::item::ItemSlotBundle>(*first);
+    if (bundle == nullptr || bundle->number < 2) {
+      refuse("one nebulite used twice");
+      return;
+    }
+  }
+  const std::optional<game::item::FusionFee> fee = game::item::GetFusionFee(
+      std::max(game::item::GetNebuliteGrade(request.first_id),
+               game::item::GetNebuliteGrade(request.second_id)));
+  if (!fee) {
+    refuse("no fee for the grade");
+    return;
+  }
+  if (fee->money != request.money || fee->tickets != request.tickets) {
+    util::LogDebug("[Item] {} fusion fee {} / {} differs from client {} / {}",
+                   character_id_, fee->money, fee->tickets, request.money,
+                   request.tickets);
+  }
+  if (character_data_->character_stat().money < fee->money) {
+    refuse("not enough mesos");
+    return;
+  }
+  const int32_t rolled = game::item::RollNebuliteFusion(
+      request.first_id, request.second_id, *field_->rng());
+  if (rolled == 0) {
+    refuse("no nebulite of the grade");
+    return;
+  }
+  game::inventory::PlanBuilder builder(*character_data_);
+  if (one_stack) {
+    builder.RemoveAt(InventoryType::kInstall, request.first_position,
+                     request.first_id, 2);
+  } else {
+    builder.RemoveAt(InventoryType::kInstall, request.first_position,
+                     request.first_id, 1);
+    builder.RemoveAt(InventoryType::kInstall, request.second_position,
+                     request.second_id, 1);
+  }
+  if (fee->tickets > 0) {
+    builder.Remove(nc::kPremiumFusionTicketItemId, fee->tickets);
+  }
+  builder.Add(rolled, 1, 0);
+  const auto change = builder.Finish(available_item_sns());
+  if (!change) {
+    refuse("tickets missing or no free Install slot");
+    return;
+  }
+  util::LogDebug("[Item] {} nebulite fusion {} + {} -> {}", character_id_,
+                 request.first_id, request.second_id, rolled);
+  ApplyInventoryChange(*change, false);
+  if (fee->money > 0 && !IncMoney(-fee->money, false)) {
+    util::LogError("[Item] {} fusion fee {} not charged", character_id_,
+                   fee->money);
+  }
+  socket_->SendPacket(net::packets::user::UserNebuliteFusionResult(
+      character_id_, true, rolled));
+  if (field_ != nullptr) {
+    field_->user_pool().Broadcast(
+        net::packets::user::UserShowFusionEffect(character_id_));
+  }
+}
+
+int32_t User::RollNebuliteBox() {
+  if (field_ == nullptr || field_->rng() == nullptr) {
+    return 0;
+  }
+  return game::item::RollNebuliteBox(*field_->rng());
 }
 
 void User::RefuseEquipmentEnchant(const std::string_view request,

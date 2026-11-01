@@ -1,6 +1,5 @@
 #include "game/skill/explorer/warrior.h"
 
-#include <algorithm>
 #include <array>
 #include <chrono>
 #include <span>
@@ -8,7 +7,6 @@
 
 #include "game/field/field.h"
 #include "game/mob/mob.h"
-#include "game/mob/mob_skill.h"
 #include "game/mob/mob_stat_flag.h"
 #include "game/skill/skill.h"
 #include "game/skill/skill_handler.h"
@@ -79,39 +77,6 @@ mob::MobStatFlags GetMobBuffStats(const mob::Mob& mob) {
     }
   }
   return flags;
-}
-
-void ApplyMapleWarrior(user::User& user, const wz::SkillEntry& skill,
-                       const int32_t level) {
-  const stat::TemporaryStatEntry warrior = MakeSkillTemporaryStat(
-      stat::CharacterTemporaryStat::kBasicStatUp, skill.GetLevelData(level).x(),
-      skill, level, stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&warrior, 1));
-}
-
-void ApplyEpicAdventure(user::User& user, const wz::SkillEntry& skill,
-                        const int32_t level) {
-  const wz::SkillLevelData data = skill.GetLevelData(level);
-  const stat::TemporaryStatClock::time_point now =
-      stat::TemporaryStatClock::now();
-  const std::array entries = {
-      MakeSkillTemporaryStat(stat::CharacterTemporaryStat::kIndieDamR,
-                             data.indie_dam_r(), skill, level, now),
-      MakeSkillTemporaryStat(stat::CharacterTemporaryStat::kIndieMaxDamageOver,
-                             data.indie_max_damage_over(), skill, level, now),
-  };
-  user.SetTemporaryStat(entries);
-}
-
-void CureMobDiseases(user::User& user) {
-  while (true) {
-    const auto entries = user.temporary_stats().entries();
-    const auto disease = std::ranges::find_if(entries, mob::IsMobDiseaseEntry);
-    if (disease == entries.end()) {
-      return;
-    }
-    user.ResetTemporaryStat(disease->reason);
-  }
 }
 
 // The x% hit reduction near the attacker is passive, CUserLocal::SetDamaged

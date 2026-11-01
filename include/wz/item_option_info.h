@@ -176,8 +176,15 @@ struct EquipFixedOptions {
 // Each optionString is an ItemOption level key and its level is the value
 struct SocketOption {
   int32_t item_id = 0;
+  // socket/optionType at +4 of the record sub_98A4D0 reads, 0 when absent
+  int32_t option_type = 0;
+  // socket/string, the tooltip line
+  std::string_view string;
   ItemOptionLevelData data;
 };
+
+// sub_6DA9A0 0x6DA9A0: nebulite id / 1000 - 3060, D (0) to S (4)
+inline constexpr int32_t kNebuliteGradeCount = 5;
 
 // SkillOption.img/skill/<id>, the ItemSkillOptionInfo of a soul's option id
 struct ItemSkillOption {
@@ -259,6 +266,10 @@ class ItemOptionInfo {
   [[nodiscard]] std::span<const SocketOption> socket_options() const {
     return socket_options_;
   }
+  // The socket record of a nebulite item id, nullptr when it has none
+  [[nodiscard]] const SocketOption* GetNebulite(int32_t item_id) const;
+  // The nebulite ids of one grade, sorted, empty outside 0 to 4
+  [[nodiscard]] std::span<const int32_t> GetNebulites(int32_t grade) const;
   // CItemOptionInfo::GetItemSkillOption 0x937A20, nullptr outside 1..500
   [[nodiscard]] const ItemSkillOption* GetItemSkillOption(
       int32_t option_id) const;
@@ -293,6 +304,8 @@ class ItemOptionInfo {
   std::vector<ItemFixedOption> fixed_options_;
   std::vector<SocketOption> socket_options_;
   std::vector<ItemOptionValue> socket_values_;
+  std::vector<int32_t> nebulite_ids_;
+  std::array<CandidateRange, kNebuliteGradeCount> nebulite_grades_{};
   std::vector<ItemSkillOption> skill_options_;
   std::vector<PotentialOptionCandidate> potential_candidates_;
   std::array<CandidateRange, kPotentialBucketCount> potential_buckets_{};

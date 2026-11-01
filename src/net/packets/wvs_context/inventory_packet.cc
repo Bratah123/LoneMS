@@ -20,6 +20,8 @@ using game::inventory::InventoryOperationType;
 constexpr uint8_t kUnknownInventoryOperationFlag = 0;
 // 0x1708820 trailer -> CUserLocal::SetSecondaryStatChangedPoint, not traced
 constexpr uint8_t kUnknownSecondaryStatChangedPoint = 0;
+// 0x16CF1F0 and 0x16CF220 read the first u8 and drop it
+constexpr uint8_t kUnknownArrangeItemResultByte = 0;
 
 }  // namespace
 
@@ -75,6 +77,20 @@ OutPacket InventoryGrow(const game::inventory::InventoryType tab,
   OutPacket packet(opcode::Server::kInventoryGrow);
   packet.Encode1(static_cast<uint8_t>(tab));
   packet.Encode1(slot_count);
+  return packet;
+}
+
+OutPacket GatherItemResult(const game::inventory::InventoryType tab) {
+  OutPacket packet(opcode::Server::kGatherItemResult);
+  packet.Encode1(kUnknownArrangeItemResultByte);
+  packet.Encode1(static_cast<uint8_t>(tab));
+  return packet;
+}
+
+OutPacket SortItemResult(const game::inventory::InventoryType tab) {
+  OutPacket packet(opcode::Server::kSortItemResult);
+  packet.Encode1(kUnknownArrangeItemResultByte);
+  packet.Encode1(static_cast<uint8_t>(tab));
   return packet;
 }
 

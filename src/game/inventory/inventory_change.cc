@@ -1,10 +1,14 @@
 #include "game/inventory/inventory_change.h"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <expected>
+#include <limits>
 #include <optional>
+#include <span>
+#include <tuple>
 #include <utility>
 #include <variant>
 
@@ -49,6 +53,18 @@ void PlanBuilder::Remove(const int32_t item_id, const int32_t count) {
   }
   removes_[remove_count_++] = {
       .item_id = item_id, .count = count, .date_expire = 0};
+}
+
+void PlanBuilder::RemoveAt(const InventoryType tab, const int16_t position,
+                           const int32_t item_id, const int32_t count) {
+  if (item::GetInventoryType(item_id) != tab || position < 1) {
+    error_ = error_.value_or(InventoryError::kInvalidPosition);
+    return;
+  }
+  Remove(item_id, count);
+  if (!error_) {
+    removes_[remove_count_ - 1].position = position;
+  }
 }
 
 void PlanBuilder::Add(const int32_t item_id, const int32_t count,
@@ -130,9 +146,15 @@ std::optional<InventoryError> PlanBuilder::PlanRemove(const Request& request) {
   }
   const InventoryType tab = *found_tab;
   const uint8_t slot_count = character_.inventory(tab).slot_count();
+  if (std::cmp_greater(request.position, slot_count)) {
+    return InventoryError::kInvalidPosition;
+  }
+  const int16_t first = request.position != 0 ? request.position : int16_t{1};
+  const int16_t last =
+      request.position != 0 ? request.position : int16_t{slot_count};
   int32_t remaining = request.count;
-  for (int16_t position = 1;
-       std::cmp_less_equal(position, slot_count) && remaining > 0; ++position) {
+  for (int16_t position = first; position <= last && remaining > 0;
+       ++position) {
     SlotState state = Current(tab, position);
     if (!state.occupied || state.item_id != request.item_id) {
       continue;
@@ -310,8 +332,8 @@ std::optional<int16_t> FindFreeSlot(const Inventory& inventory,
 
 // Whether equip may sit at target: the right part, cash slots for cash items
 std::optional<InventoryError> CheckEquip(
-    const character::CharacterData& character, const InventoryItem& slot,
-    const EquipTarget& target, const int64_t now) {
+    const character::CharacterData& character, const EquipStatTotals& stats,
+    const InventoryItem& slot, const EquipTarget& target, const int64_t now) {
   const auto* equip = std::get_if<item::ItemSlotEquip>(&slot.item);
   if (equip == nullptr) {
     return InventoryError::kCannotEquip;
@@ -328,7 +350,7 @@ std::optional<InventoryError> CheckEquip(
       static_cast<character::Gender>(character.character_stat().gender);
   if ((source->cash() != 0) != target.cash ||
       !IsCorrectBodyPart(equip->base.item_id, target.part, gender, false) ||
-      !CanEquip(character, *source, *equip, target.part, target.cash)) {
+      !CanEquip(character, stats, *source, *equip, target.part, target.cash)) {
     return InventoryError::kCannotEquip;
   }
   return std::nullopt;
@@ -381,14 +403,14 @@ std::optional<int16_t> DisplacedBy(const Inventory& equipped,
 }
 
 std::expected<InventoryChange, InventoryError> PlanEquip(
-    const character::CharacterData& character,
+    const character::CharacterData& character, const EquipStatTotals& stats,
     const ChangeSlotPositionRequest& request, const InventoryItem& slot,
     const int64_t now) {
   const std::optional<EquipTarget> target = ToEquipTarget(request.to);
   if (!target) {
     return Fail(InventoryError::kNotSupported);
   }
-  if (const auto error = CheckEquip(character, slot, *target, now)) {
+  if (const auto error = CheckEquip(character, stats, slot, *target, now)) {
     return Fail(*error);
   }
   const Inventory& equipped = character.inventory(InventoryType::kEquip);
@@ -420,7 +442,7 @@ std::expected<InventoryChange, InventoryError> PlanEquip(
 }
 
 std::expected<InventoryChange, InventoryError> PlanUnequip(
-    const character::CharacterData& character,
+    const character::CharacterData& character, const EquipStatTotals& stats,
     const ChangeSlotPositionRequest& request, const int64_t now) {
   const Inventory& equipped = character.inventory(InventoryType::kEquip);
   if (std::cmp_greater(request.to, equipped.slot_count())) {
@@ -432,7 +454,8 @@ std::expected<InventoryChange, InventoryError> PlanUnequip(
     if (!target) {
       return Fail(InventoryError::kNotSupported);
     }
-    if (const auto error = CheckEquip(character, *incoming, *target, now)) {
+    if (const auto error =
+            CheckEquip(character, stats, *incoming, *target, now)) {
       return Fail(*error);
     }
     if (DisplacedBy(equipped, item::Base(incoming->item).item_id, *target)) {
@@ -503,7 +526,7 @@ std::expected<InventoryChange, InventoryError> PlanSlotMove(
 }  // namespace
 
 std::expected<InventoryChange, InventoryError> PlanMove(
-    const character::CharacterData& character,
+    const character::CharacterData& character, const EquipStatTotals& stats,
     const ChangeSlotPositionRequest& request, const int64_t now) {
   if (request.tab < InventoryType::kEquip ||
       request.tab > InventoryType::kCash || request.from == request.to ||
@@ -534,10 +557,10 @@ std::expected<InventoryChange, InventoryError> PlanMove(
     return Fail(InventoryError::kNotSupported);
   }
   if (request.to < 0) {
-    return PlanEquip(character, request, *slot, now);
+    return PlanEquip(character, stats, request, *slot, now);
   }
   if (request.from < 0) {
-    return PlanUnequip(character, request, now);
+    return PlanUnequip(character, stats, request, now);
   }
   return PlanSlotMove(character, request, *slot);
 }
@@ -669,6 +692,176 @@ std::expected<InventoryChange, InventoryError> PlanRecharge(
                     .position = position,
                     .value = number})) {
     return Fail(InventoryError::kTooManyOperations);
+  }
+  return change;
+}
+
+namespace {
+
+constexpr size_t kMaxArrangeSlots = std::numeric_limits<uint8_t>::max() + 1;
+constexpr uint8_t kNoArrangeSlot = std::numeric_limits<uint8_t>::max();
+
+struct ArrangeSlot {
+  int32_t item_id = 0;
+  int32_t number = 0;
+  int64_t date_expire = 0;
+  int16_t position = 0;
+  bool mergeable = false;
+  bool removed = false;
+};
+
+// A group whose stack is already past slotMax keeps its counts
+std::optional<InventoryError> PlanArrangeMerge(const InventoryType tab,
+                                               std::span<ArrangeSlot> slots,
+                                               InventoryChange& change) {
+  std::array<uint8_t, kMaxArrangeSlots> stacks{};
+  size_t stack_count = 0;
+  for (size_t i = 0; i < slots.size(); ++i) {
+    if (slots[i].mergeable) {
+      stacks[stack_count++] = static_cast<uint8_t>(i);
+    }
+  }
+  const std::span<uint8_t> order = std::span(stacks).first(stack_count);
+  std::ranges::sort(order, {}, [&](const uint8_t index) {
+    const ArrangeSlot& slot = slots[index];
+    return std::tuple(slot.item_id, slot.date_expire, -slot.number,
+                      slot.position);
+  });
+  for (size_t first = 0; first < order.size();) {
+    const ArrangeSlot& head = slots[order[first]];
+    size_t last = first + 1;
+    while (last < order.size() && slots[order[last]].item_id == head.item_id &&
+           slots[order[last]].date_expire == head.date_expire) {
+      ++last;
+    }
+    const std::span<uint8_t> group = order.subspan(first, last - first);
+    first = last;
+    if (group.size() < 2) {
+      continue;
+    }
+    const wz::ItemTemplate* source = wz::ItemInfo::Get().GetItem(head.item_id);
+    if (source == nullptr) {
+      continue;
+    }
+    const int32_t slot_max = item::GetSlotMax(*source);
+    int32_t total = 0;
+    bool over_max = false;
+    for (const uint8_t index : group) {
+      total += slots[index].number;
+      over_max = over_max || slots[index].number > slot_max;
+    }
+    if (over_max) {
+      continue;
+    }
+    const auto kept = static_cast<size_t>((total + slot_max - 1) / slot_max);
+    for (size_t rank = 0; rank < group.size(); ++rank) {
+      ArrangeSlot& slot = slots[group[rank]];
+      int32_t number = 0;
+      if (rank + 1 < kept) {
+        number = slot_max;
+      } else if (rank + 1 == kept) {
+        number = total - (static_cast<int32_t>(rank) * slot_max);
+      }
+      if (number == slot.number) {
+        continue;
+      }
+      slot.number = number;
+      slot.removed = number == 0;
+      if (!change.Push({.type = slot.removed
+                                    ? InventoryOperationType::kRemove
+                                    : InventoryOperationType::kUpdateQuantity,
+                        .tab = tab,
+                        .position = slot.position,
+                        .value = number})) {
+        return InventoryError::kTooManyOperations;
+      }
+    }
+  }
+  return std::nullopt;
+}
+
+// Swaps each item into place once, so a cycle of n items costs n - 1 moves
+std::optional<InventoryError> PlanArrangeMove(
+    const InventoryType tab, const ArrangeOrder arrange_order,
+    std::span<const ArrangeSlot> slots, InventoryChange& change) {
+  std::array<uint8_t, kMaxArrangeSlots> items{};
+  size_t item_count = 0;
+  std::array<uint8_t, kMaxArrangeSlots> at{};
+  at.fill(kNoArrangeSlot);
+  std::array<int16_t, kMaxArrangeSlots> where{};
+  for (size_t i = 0; i < slots.size(); ++i) {
+    if (!slots[i].removed) {
+      items[item_count++] = static_cast<uint8_t>(i);
+      at[slots[i].position] = static_cast<uint8_t>(i);
+      where[i] = slots[i].position;
+    }
+  }
+  const std::span<uint8_t> order = std::span(items).first(item_count);
+  if (arrange_order == ArrangeOrder::kSort) {
+    std::ranges::sort(order, {}, [&](const uint8_t index) {
+      return std::pair(slots[index].item_id, slots[index].position);
+    });
+  }
+  for (size_t rank = 0; rank < order.size(); ++rank) {
+    const uint8_t index = order[rank];
+    const auto target = static_cast<int16_t>(rank + 1);
+    const int16_t source = where[index];
+    if (source == target) {
+      continue;
+    }
+    if (!change.Push({.type = InventoryOperationType::kMove,
+                      .tab = tab,
+                      .position = source,
+                      .value = target})) {
+      return InventoryError::kTooManyOperations;
+    }
+    const uint8_t displaced = at[target];
+    at[source] = displaced;
+    if (displaced != kNoArrangeSlot) {
+      where[displaced] = source;
+    }
+    at[target] = index;
+    where[index] = target;
+  }
+  return std::nullopt;
+}
+
+}  // namespace
+
+std::expected<ArrangeChange, InventoryError> PlanArrangeItem(
+    const character::CharacterData& character, const InventoryType tab,
+    const ArrangeOrder order) {
+  if (tab <= InventoryType::kHeld || tab > InventoryType::kCash) {
+    return Fail(InventoryError::kInvalidPosition);
+  }
+  const Inventory& inventory = character.inventory(tab);
+  std::array<ArrangeSlot, kMaxArrangeSlots> snapshot{};
+  size_t count = 0;
+  for (int16_t position = 1;
+       std::cmp_less_equal(position, inventory.slot_count()); ++position) {
+    const InventoryItem* slot = inventory.Find(position);
+    if (slot == nullptr) {
+      continue;
+    }
+    const item::ItemSlotBase& base = item::Base(slot->item);
+    ArrangeSlot& entry = snapshot[count++];
+    entry = {.item_id = base.item_id,
+             .number = 1,
+             .date_expire = base.date_expire,
+             .position = position};
+    if (const auto* bundle = std::get_if<item::ItemSlotBundle>(&slot->item)) {
+      entry.number = bundle->number;
+      entry.mergeable =
+          item::CanMergeBundle(*bundle, base.item_id, base.date_expire);
+    }
+  }
+  const std::span<ArrangeSlot> slots = std::span(snapshot).first(count);
+  ArrangeChange change;
+  if (const auto error = PlanArrangeMerge(tab, slots, change.merge)) {
+    return Fail(*error);
+  }
+  if (const auto error = PlanArrangeMove(tab, order, slots, change.move)) {
+    return Fail(*error);
   }
   return change;
 }

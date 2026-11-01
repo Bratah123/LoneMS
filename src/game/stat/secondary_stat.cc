@@ -1415,6 +1415,10 @@ int32_t GetBlessEva(const TemporaryStats& temporary) {
   return GetBlessInc(temporary, &wz::SkillLevelData::w);
 }
 
+int32_t GetBlessMpConReduce(const TemporaryStats& temporary) {
+  return GetBlessInc(temporary, &wz::SkillLevelData::mp_con_reduce);
+}
+
 int32_t SecondaryStat::GetSpeed(const character::CharacterData& character,
                                 const TemporaryStats& temporary,
                                 const int32_t psd_speed) const {

@@ -43,6 +43,8 @@ inline constexpr size_t kMaxDamageLogEntries = 32;
 
 // A keydown attack packet arrives at most this often during a hold
 inline constexpr std::chrono::milliseconds kMinKeydownAttackInterval{90};
+// Jitter a hold with a client interval may send its attacks early by
+inline constexpr std::chrono::milliseconds kKeydownAttackSlack{300};
 // A hold with no attack or end request for this long is over
 inline constexpr std::chrono::seconds kKeydownHoldTimeout{30};
 // OnKeyDownSkillEnd 0x1503BB0 sends the end attack right beside CP 927 and 230

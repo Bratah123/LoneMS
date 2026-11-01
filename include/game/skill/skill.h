@@ -11,6 +11,7 @@
 
 #include "game/character/character_data.h"
 #include "game/field/field_state.h"
+#include "game/item/body_part.h"
 #include "game/stat/temporary_stat.h"
 #include "util/rng.h"
 #include "wz/skill_info.h"
@@ -47,6 +48,18 @@ namespace lonems::game::skill {
 
 // is_heros_will_skill 0xC69590: castable through a Seal or a Stun
 [[nodiscard]] bool IsHeroWillSkill(int32_t skill_id);
+// DoActiveSkill 0x154D7C0 lets these through a Seal or a Stun as well
+[[nodiscard]] bool IsSealExemptSkill(int32_t skill_id);
+
+// SKILLENTRY::IsCorrectWeaponType 0xCD9680 with both weapons always named
+[[nodiscard]] bool IsCorrectWeaponType(const wz::SkillEntry& skill,
+                                       int32_t weapon_type,
+                                       int32_t sub_weapon_type);
+// CUserLocal::IsEquippedCorrectWeaponForSkill 0x1530950 on the worn weapons
+[[nodiscard]] bool IsEquippedCorrectWeaponForSkill(
+    const character::CharacterData& character, const wz::SkillEntry& skill);
+[[nodiscard]] item::WeaponType GetWornWeaponType(
+    const character::CharacterData& character, item::BodyPart part);
 
 // False keeps a member's job out of the party copy of the skill
 [[nodiscard]] bool CanReceivePartySkill(int32_t skill_id, int32_t member_job);

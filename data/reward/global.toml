@@ -16,3 +16,19 @@ max_level = 300
 min = 1
 max = 1
 prob = 200000
+
+[[global]]
+item = 2430692  # Nebulite Box
+min_level = 1
+max_level = 300
+min = 1
+max = 1
+prob = 20000
+
+[[global]]
+item = 2430691  # Nebulite Diffuser Fragment
+min_level = 1
+max_level = 300
+min = 1
+max = 1
+prob = 10000

@@ -468,7 +468,12 @@ MobStatFlags Mob::SetBurned(const BurnedInfo& burn) {
            info.skill_id == burn.skill_id;
   });
   if (same != held.end()) {
-    *same = burn;
+    BurnedInfo next = burn;
+    if (burn.max_super_pos > 0 && same->next_tick <= same->end) {
+      next.super_pos = std::min(same->super_pos + 1, burn.max_super_pos);
+      next.next_tick = same->next_tick;
+    }
+    *same = next;
   } else if (burned_info_count_ < burned_infos_.size()) {
     burned_infos_[burned_info_count_++] = burn;
   } else {
@@ -494,7 +499,10 @@ std::optional<BurnTick> Mob::TakeDueBurnTick(
       continue;
     }
     burn.next_tick += std::chrono::milliseconds(burn.interval);
-    return BurnTick{.character_id = burn.character_id, .damage = burn.damage};
+    const int64_t stacks =
+        burn.max_super_pos > 0 ? std::max(burn.super_pos, 1) : 1;
+    return BurnTick{.character_id = burn.character_id,
+                    .damage = util::ClampToInt32(burn.damage * stacks)};
   }
   return std::nullopt;
 }

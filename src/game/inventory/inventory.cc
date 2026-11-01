@@ -769,8 +769,9 @@ const item::ItemSlotPet* GetActivePetForPetEquip(
 }
 
 bool CanEquip(const character::CharacterData& character,
-              const wz::ItemTemplate& item, const item::ItemSlotEquip& equip,
-              const int16_t part, const bool cash) {
+              const EquipStatTotals& stats, const wz::ItemTemplate& item,
+              const item::ItemSlotEquip& equip, const int16_t part,
+              const bool cash) {
   const character::CharacterStat& stat = character.character_stat();
   const Inventory& equipped = character.inventory(InventoryType::kEquip);
   const auto equipped_id = [&](const BodyPart body_part) {
@@ -783,10 +784,10 @@ bool CanEquip(const character::CharacterData& character,
       .level = stat.level,
       .job = stat.job,
       .sub_job = stat.sub_job,
-      .str = stat.str,
-      .dex = stat.dex,
-      .int_ = stat.int_,
-      .luk = stat.luk,
+      .str = stats.str,
+      .dex = stats.dex,
+      .int_ = stats.int_,
+      .luk = stats.luk,
       .pop = stat.pop,
       .pvp_grade = stat.pvp_grade,
       .pet = GetActivePetForPetEquip(character, part),

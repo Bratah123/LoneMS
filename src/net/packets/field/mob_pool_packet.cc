@@ -148,4 +148,16 @@ OutPacket MobMove(const uint32_t object_id, const MobMoveInfo& move,
   return packet;
 }
 
+OutPacket MobSpecialEffectBySkill(const uint32_t object_id,
+                                  const int32_t skill_id,
+                                  const uint32_t character_id,
+                                  const uint16_t delay) {
+  OutPacket packet(opcode::Server::kMobSpecialEffectBySkill);
+  packet.Encode4(object_id);
+  packet.Encode4(static_cast<uint32_t>(skill_id));
+  packet.Encode4(character_id);
+  packet.Encode2(delay);
+  return packet;
+}
+
 }  // namespace lonems::net::packets::mob_pool

@@ -227,6 +227,16 @@ MonsterBookInfo LoadMonsterBookInfo(const WzPackage& etc_wz,
   return info;
 }
 
+FieldAttackObjInfo LoadFieldAttackObjInfo(const WzPackage& etc_wz) {
+  const auto start = std::chrono::steady_clock::now();
+  FieldAttackObjInfo info = FieldAttackObjInfo::Load(etc_wz);
+  util::LogInfo(
+      "[Wz] FieldAttackObjInfo: {} templates, {} attacks in {:.0f} ms.",
+      info.templates().size(), info.attack_infos().size(),
+      util::MillisSince(start));
+  return info;
+}
+
 QuestInfo LoadQuestInfo(const WzPackage& package) {
   const auto start = std::chrono::steady_clock::now();
   QuestInfo info = QuestInfo::Load(package);
@@ -251,10 +261,12 @@ ItemOptionInfo LoadItemOptionInfo(const WzPackage& item_wz,
   ItemOptionInfo info = ItemOptionInfo::Load(item_wz, items);
   util::LogInfo(
       "[Wz] ItemOptionInfo: {} options, {} levels, {} equips with fixed "
-      "options, {} nebulites in {:.0f} ms.",
+      "options, {} nebulites (D {} C {} B {} A {} S {}) in {:.0f} ms.",
       info.options().size(), info.stats().levels,
       info.equip_fixed_options().size(), info.stats().socket_options,
-      util::MillisSince(start));
+      info.GetNebulites(0).size(), info.GetNebulites(1).size(),
+      info.GetNebulites(2).size(), info.GetNebulites(3).size(),
+      info.GetNebulites(4).size(), util::MillisSince(start));
   return info;
 }
 
@@ -298,8 +310,10 @@ GameData::GameData(const WzConfig& config)
                                       RequirePackage(packages_, "Skill.wz"),
                                       mob_info_, item_info_)),
       pet_info_(LoadPetInfo(item_info_)),
-      monster_book_info_(LoadMonsterBookInfo(
-          RequirePackage(packages_, "Etc.wz"), item_info_)) {
+      monster_book_info_(
+          LoadMonsterBookInfo(RequirePackage(packages_, "Etc.wz"), item_info_)),
+      field_attack_obj_info_(
+          LoadFieldAttackObjInfo(RequirePackage(packages_, "Etc.wz"))) {
   g_game_data = this;
 }
 

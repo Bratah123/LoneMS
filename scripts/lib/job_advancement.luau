@@ -1,7 +1,12 @@
 --!strict
--- Shared ids of the explorer 2nd, 3rd and 4th job advancement
+-- Shared ids and flows of the explorer job advancement, 1st to 4th job
+local island = require("lib/maple_island")
 
 local advancement = {}
+
+local beginner = 0
+-- CharacterStat sub_job of an explorer that is neither a Dual Blade nor a Cannoneer
+local explorerSubJob = 0
 
 advancement.item = {
 	blackCharm = 4031059,
@@ -20,6 +25,134 @@ advancement.field = {
 
 -- The Quest.wz 1411-1413 end demand
 advancement.darkMarbleCount = 30
+
+-- The Quest.wz lvmin of the 2nd job talk quests (1410, 1418, ...)
+advancement.secondJobLevel = 30
+-- Level 60 is the Quest.wz start demand of the Chiefs of El Nath quests
+advancement.thirdJobLevel = 60
+-- The Quest.wz lvmin of The Pinnacle of Strength quests (1450-1458)
+advancement.fourthJobLevel = 100
+
+export type FirstJobPath = {
+	name: string,
+	instructor: string,
+	field: number,
+}
+
+-- The explorer paths in QR 1406 order (1 to 5) and their instructors
+advancement.firstJobPaths = {
+	{ name = "Warrior", instructor = "Dances with Balrog", field = 102000003 },
+	{ name = "Magician", instructor = "Grendel the Really Old", field = 101000003 },
+	{ name = "Bowman", instructor = "Athena Pierce", field = 100000201 },
+	{ name = "Thief", instructor = "the Dark Lord", field = 103000003 },
+	{ name = "Pirate", instructor = "Kyrin", field = 120000101 },
+} :: { FirstJobPath }
+
+export type FirstJob = {
+	path: number,
+	job: number,
+	stat: string?,
+	gifts: { [number]: number },
+	room: string,
+}
+
+-- The Quest.wz 1st job quests: the QR 1406 path, the job, the AP stat and the gift
+advancement.firstJobs = {
+	[1401] = { path = 1, job = 100, gifts = { [1302182] = 1 }, room = "Equip inventory" },
+	[1403] = {
+		path = 3,
+		job = 300,
+		stat = "dex",
+		gifts = { [1452051] = 1, [2060000] = 500, [2061000] = 500 },
+		room = "Equip and Use inventories",
+	},
+} :: { [number]: FirstJob }
+
+export type FirstJobDialog = {
+	offer: string,
+	otherPaths: string,
+	farewell: (path: FirstJobPath) -> string,
+}
+
+-- Start script of a 1st job quest: accepting warps to the instructor, refusing rewrites QR 1406
+function advancement.startFirstJob(npc: Npc, user: User, quest: Quest, dialog: FirstJobDialog)
+	local first = advancement.firstJobs[quest.id]
+	if npc:askAccept(dialog.offer) then
+		if quest:start() then
+			user:warp(advancement.firstJobPaths[first.path].field)
+		end
+		npc:sayOk("You cannot begin this path right now.")
+		return
+	end
+	local choices: { number } = {}
+	local names: { string } = {}
+	for choice, path in advancement.firstJobPaths do
+		if choice ~= first.path then
+			table.insert(choices, choice)
+			table.insert(names, path.name)
+		end
+	end
+	local choice = choices[npc:askMenu(dialog.otherPaths, names) + 1]
+	local path = advancement.firstJobPaths[choice]
+	npc:sayNext(dialog.farewell(path))
+	user:quest(island.quest.jobChoice):setRecord(tostring(choice))
+	user:warp(path.field)
+end
+
+-- End script of a 1st job quest. An instructor also starts it, or repairs a Beginner it completed
+function advancement.finishFirstJob(npc: Npc, user: User, quest: Quest)
+	local first = advancement.firstJobs[quest.id]
+	local name = advancement.firstJobPaths[first.path].name
+	if user.job ~= beginner then
+		npc:sayOk("You have already chosen your path.")
+		return
+	end
+	if not npc:askYesNo(`So you want to become a {name}?`) then
+		npc:sayOk("Come back when you have made up your mind.")
+		return
+	end
+	if not user:canExchange(first.gifts) then
+		npc:sayOk(`Make room in your {first.room} first. I have something for you.`)
+		return
+	end
+	if quest.state == island.kNotStarted then
+		local choice = user:quest(island.quest.jobChoice)
+		if choice.record ~= tostring(first.path) then
+			choice:setRecord(tostring(first.path))
+		end
+		if not quest:start() then
+			npc:sayOk("You cannot begin your training right now.")
+			return
+		end
+	end
+	if quest.state == island.kStarted and not quest:complete() then
+		return
+	end
+	user:setJob(first.job)
+	if first.stat ~= nil then
+		user:resetAp(first.stat)
+	end
+	user:exchange(first.gifts)
+	npc:sayOk(`You are now a #b{name}#k. Train hard, and come back to me when you are stronger.`)
+end
+
+-- A 1st job instructor for a Beginner, with no quest bulb needed
+function advancement.firstJobInstructor(npc: Npc, user: User, questId: number)
+	local first = advancement.firstJobs[questId]
+	local name = advancement.firstJobPaths[first.path].name
+	local quest = user:quest(questId)
+	if quest.state == island.kNotStarted then
+		if user.subJob ~= explorerSubJob then
+			npc:sayOk(`Your path lies elsewhere. I only train Explorers who wish to become a {name}.`)
+			return
+		end
+		if user.level < island.kJobAdvancementLevel then
+			npc:sayOk(`You wish to become a {name}? Come back when you reach level #b{island.kJobAdvancementLevel}#k.`)
+			return
+		end
+	end
+	advancement.finishFirstJob(npc, user, quest)
+end
 
 -- The test site of each 1st job, 501 is the Cannoneer path
 advancement.secondJobSites = {
@@ -74,6 +207,18 @@ function advancement.dimensionField(job: number): number?
 	return advancement.field.dimensionEntrance + branch * 100
 end
 
+-- A quest the bulb would start and end with no script: the instructor does both
+function advancement.completeTalkQuest(user: User, questId: number, npcId: number)
+	local quest = user:quest(questId)
+	if quest.state == island.kCompleted then
+		return
+	end
+	if quest.state == island.kNotStarted then
+		quest:forceStart(npcId)
+	end
+	quest:forceComplete(npcId)
+end
+
 function advancement.hasFourthJobQuest(user: User): boolean
 	for id in advancement.fourthJobTests do
 		if user:questState(id) == 1 then
@@ -104,7 +249,9 @@ function advancement.startFourthJobTest(npc: Npc, quest: Quest)
 	end
 	if quest:start() then
 		npc:sayOk("I will be waiting for you here.")
+		return
 	end
+	npc:sayOk("You cannot begin this test right now.")
 end
 
 -- End script of A True Explorer: the two tokens buy the 4th job
@@ -126,6 +273,24 @@ function advancement.finishFourthJobTest(npc: Npc, user: User, quest: Quest)
 	user:removeItem(test.star)
 	user:setJob(user.job + 1)
 	npc:sayOk("You are a true Explorer now. Maple World is waiting for its hero.")
+end
+
+-- A priest in Leafre without the bulb: ends The Pinnacle of Strength, then runs A True Explorer
+function advancement.fourthJobPriest(npc: Npc, user: User, priestQuest: number, testQuest: number)
+	local test = advancement.fourthJobTests[testQuest]
+	if table.find(test.jobs, user.job) and user.level >= advancement.fourthJobLevel then
+		local quest = user:quest(testQuest)
+		if quest.state == island.kNotStarted then
+			advancement.completeTalkQuest(user, priestQuest, npc.id)
+			advancement.startFourthJobTest(npc, quest)
+			return
+		end
+		if quest.state == island.kStarted and user:hasItem(test.pentagon) and user:hasItem(test.star) then
+			advancement.finishFourthJobTest(npc, user, quest)
+			return
+		end
+	end
+	advancement.offerForest(npc, user, testQuest)
 end
 
 -- Portal into a guardian's forest: private during the test, else the open field
@@ -161,6 +326,7 @@ function advancement.startSecondJobTest(npc: Npc, user: User, quest: Quest)
 	if quest:start() then
 		user:warp(site.field)
 	end
+	npc:sayOk("You cannot begin this test right now.")
 end
 
 -- End script of a 2nd job quest: the Dark Marbles buy the job
@@ -203,6 +369,77 @@ function advancement.secondJobInstructor(npc: Npc, user: User, greeting: string)
 	end
 end
 
+export type InstructorLine = {
+	greeting: string,
+	firstJobQuest: number,
+	secondJobQuest: number,
+	secondJobTests: { number },
+	thirdJobQuest: number,
+	thirdJobInstructor: number,
+}
+
+-- Finishes the class's 2nd job talk quest and starts the test the user picks
+function advancement.offerSecondJob(npc: Npc, user: User, line: InstructorLine)
+	if user.level < advancement.secondJobLevel then
+		npc:sayOk(`{line.greeting} Come back when you reach level #b{advancement.secondJobLevel}#k.`)
+		return
+	end
+	advancement.completeTalkQuest(user, line.secondJobQuest, npc.id)
+	local names: { string } = {}
+	for _, id in line.secondJobTests do
+		table.insert(names, advancement.secondJobTests[id].name)
+	end
+	local choice = npc:askMenu("You have grown strong enough for your 2nd job advancement. Which path will you walk?", names)
+	advancement.startSecondJobTest(npc, user, user:quest(line.secondJobTests[choice + 1]))
+end
+
+-- Starts the class's Chiefs of El Nath quest and applies its transferField
+function advancement.sendToThirdJobInstructor(npc: Npc, user: User, line: InstructorLine)
+	local chief = line.thirdJobInstructor
+	if user.level < advancement.thirdJobLevel then
+		npc:sayOk(line.greeting)
+		return
+	end
+	local quest = user:quest(line.thirdJobQuest)
+	if quest.state == island.kCompleted then
+		npc:sayOk(`#b#p{chief}##k at the Chief's Residence in El Nath will guide you to your 3rd job.`)
+		return
+	end
+	npc:sayNext(`You have grown strong. #b#p{chief}##k at the Chief's Residence in El Nath can make you stronger still.`)
+	if not npc:askYesNo("Shall I send you to the Chief's Residence?") then
+		npc:sayOk("Come back when you are ready.")
+		return
+	end
+	if quest.state == island.kNotStarted and not quest:forceStart(npc.id) then
+		npc:sayOk("You cannot begin this journey right now.")
+		return
+	end
+	user:warp(advancement.field.chiefsResidence)
+end
+
+-- An explorer instructor that moves every stage of its class along without the bulb
+function advancement.jobInstructor(npc: Npc, user: User, line: InstructorLine)
+	if user.job == beginner then
+		advancement.firstJobInstructor(npc, user, line.firstJobQuest)
+		return
+	end
+	if advancement.activeSecondJobTest(user) ~= nil then
+		advancement.secondJobInstructor(npc, user, line.greeting)
+		return
+	end
+	if user.job == advancement.firstJobs[line.firstJobQuest].job then
+		advancement.offerSecondJob(npc, user, line)
+		return
+	end
+	for _, id in line.secondJobTests do
+		if user.job == advancement.secondJobTests[id].nextJob then
+			advancement.sendToThirdJobInstructor(npc, user, line)
+			return
+		end
+	end
+	npc:sayOk(line.greeting)
+end
+
 function advancement.hasThirdJobQuest(user: User): boolean
 	for _, id in advancement.thirdJobQuests do
 		if user:questState(id) == 1 then
@@ -212,14 +449,16 @@ function advancement.hasThirdJobQuest(user: User): boolean
 	return false
 end
 
--- Level 60 is the Quest.wz start demand of the Chiefs of El Nath quests
-advancement.thirdJobLevel = 60
-
 export type ThirdJobPath = {
 	quest: number,
 	job: number,
 	nextJob: number,
 	name: string,
+}
+
+export type FourthJobIntro = {
+	quest: number,
+	priest: number,
 }
 
 -- End script of a 3rd job quest: the Black Charm buys the job
@@ -248,12 +487,25 @@ function advancement.finishThirdJob(npc: Npc, user: User, quest: Quest, path: Th
 	npc:sayOk(`From now on, you are a #b{path.name}#k. Train hard.`)
 end
 
+-- Starts The Pinnacle of Strength of a 3rd job and names the priest who ends it
+function advancement.sendToPriest(npc: Npc, user: User, fourthJob: FourthJobIntro)
+	local quest = user:quest(fourthJob.quest)
+	if quest.state == island.kNotStarted then
+		quest:forceStart(npc.id)
+	end
+	npc:sayOk(`You have reached the pinnacle of strength. Find #b#p{fourthJob.priest}##k in the Forest of the Priest in #bLeafre#k, and your 4th job advancement awaits.`)
+end
+
 -- A 3rd job instructor at the Chief's Residence. Finishes the class's Chiefs
 -- of El Nath quest, then starts or ends the quest of the user's own job
-function advancement.thirdJobInstructor(npc: Npc, user: User, className: string, chiefQuest: number, paths: { ThirdJobPath })
+function advancement.thirdJobInstructor(npc: Npc, user: User, className: string, chiefQuest: number, paths: { ThirdJobPath }, fourthJob: FourthJobIntro?)
 	local path: ThirdJobPath? = nil
 	for _, candidate in paths do
 		if user.job == candidate.nextJob then
+			if fourthJob ~= nil and user.level >= advancement.fourthJobLevel then
+				advancement.sendToPriest(npc, user, fourthJob)
+				return
+			end
 			npc:sayOk(`You are already a #b{candidate.name}#k. Keep training.`)
 			return
 		end
@@ -269,13 +521,7 @@ function advancement.thirdJobInstructor(npc: Npc, user: User, className: string,
 		npc:sayOk(`Come back when you reach level #b{advancement.thirdJobLevel}#k.`)
 		return
 	end
-	if user:questState(chiefQuest) ~= 2 then
-		local chief = user:quest(chiefQuest)
-		if user:questState(chiefQuest) == 0 then
-			chief:forceStart(npc.id)
-		end
-		chief:forceComplete(npc.id)
-	end
+	advancement.completeTalkQuest(user, chiefQuest, npc.id)
 	local quest = user:quest(path.quest)
 	local state = user:questState(path.quest)
 	if state == 1 then

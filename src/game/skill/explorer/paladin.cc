@@ -11,6 +11,7 @@
 #include "game/field/field.h"
 #include "game/mob/mob.h"
 #include "game/mob/mob_stat_flag.h"
+#include "game/skill/explorer/explorer.h"
 #include "game/skill/explorer/page.h"
 #include "game/skill/explorer/warrior.h"
 #include "game/skill/skill.h"
@@ -157,17 +158,6 @@ LONEMS_ATTACK_HANDLER(SkillId::kPaladinHeavenHammer) {
                                 .show_hp_to = &user},
         now);
   }
-}
-
-// 1220051's coolTimeR has no traced client reader, so the server cuts it
-LONEMS_SKILL_COOLTIME(SkillId::kPaladinHeavenHammer) {
-  const int32_t cooltime = skill.GetLevelData(level).cooltime();
-  const stat::LearnedSkill cutter = user.GetLearnedSkill(
-      SkillIdValue(SkillId::kPaladinHeavenHammerCooldownCutter));
-  if (!cutter.learned()) {
-    return cooltime;
-  }
-  return cooltime * (kPercent - cutter.data().cool_time_r()) / kPercent;
 }
 
 // Every buff of each live target ends, then a non-boss is stunned for time

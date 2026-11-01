@@ -193,9 +193,17 @@ struct EquipCheck {
 [[nodiscard]] const item::ItemSlotPet* GetActivePetForPetEquip(
     const character::CharacterData& character, int16_t part);
 
-// IsAbleToEquip over CharacterStat and the equipped items, for an equip
-// moved to part (cash or normal)
+// EquipHelper::WearEquipItem 0x713670 checks the BasicStat totals, not the AP
+struct EquipStatTotals {
+  int32_t str = 0;
+  int32_t dex = 0;
+  int32_t int_ = 0;
+  int32_t luk = 0;
+};
+
+// IsAbleToEquip for an equip moved to part (cash or normal)
 [[nodiscard]] bool CanEquip(const character::CharacterData& character,
+                            const EquipStatTotals& stats,
                             const wz::ItemTemplate& item,
                             const item::ItemSlotEquip& equip, int16_t part,
                             bool cash);

@@ -90,6 +90,9 @@ class PlanBuilder {
 
   // Takes count copies from the main slots, lowest position first
   void Remove(int32_t item_id, int32_t count);
+  // Takes count from the stack at a main slot, which must hold item_id
+  void RemoveAt(InventoryType tab, int16_t position, int32_t item_id,
+                int32_t count);
   // Fills matching stacks to slotMax, then the lowest empty slots
   void Add(int32_t item_id, int32_t count, int64_t date_expire);
 
@@ -102,6 +105,8 @@ class PlanBuilder {
     int32_t item_id = 0;
     int32_t count = 0;
     int64_t date_expire = 0;
+    // A RemoveAt slot, 0 for any slot
+    int16_t position = 0;
   };
 
   struct SlotState {
@@ -142,7 +147,7 @@ struct ChangeSlotPositionRequest {
 
 // Move, merge, swap, equip or unequip. User::TakeItemToDrop handles to == 0
 [[nodiscard]] std::expected<InventoryChange, InventoryError> PlanMove(
-    const character::CharacterData& character,
+    const character::CharacterData& character, const EquipStatTotals& stats,
     const ChangeSlotPositionRequest& request, int64_t now);
 
 // Takes count from the stack at position, which must hold item_id unexpired
@@ -166,6 +171,23 @@ struct ChangeSlotPositionRequest {
 [[nodiscard]] std::expected<InventoryChange, InventoryError> PlanRecharge(
     const character::CharacterData& character, int16_t position,
     int32_t item_id, int32_t number, int64_t now);
+
+// CP 153 keeps the slot order, CP 154 orders the tab by item id
+enum class ArrangeOrder : uint8_t {
+  kGather,
+  kSort,
+};
+
+// Each change fits one LP 42, so a full tab never passes the op cap
+struct ArrangeChange {
+  InventoryChange merge;
+  InventoryChange move;
+};
+
+// Merges stacks to slotMax, then packs the main slots from 1 with swaps
+[[nodiscard]] std::expected<ArrangeChange, InventoryError> PlanArrangeItem(
+    const character::CharacterData& character, InventoryType tab,
+    ArrangeOrder order);
 
 }  // namespace lonems::game::inventory
 

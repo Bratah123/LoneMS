@@ -85,6 +85,12 @@ struct MobMoveInfo {
 [[nodiscard]] OutPacket MobMove(uint32_t object_id, const MobMoveInfo& move,
                                 const game::field::MovePath& path);
 
+// CMob::OnSpecialEffectBySkill 0xAD56F0 (LP 773): the skill's special UOL
+[[nodiscard]] OutPacket MobSpecialEffectBySkill(uint32_t object_id,
+                                                int32_t skill_id,
+                                                uint32_t character_id,
+                                                uint16_t delay);
+
 }  // namespace lonems::net::packets::mob_pool
 
 #endif  // LONEMS_NET_PACKETS_FIELD_MOB_POOL_PACKET_H_

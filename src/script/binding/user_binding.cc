@@ -311,6 +311,33 @@ LONEMS_SCRIPT_METHOD(User, gainLuk, "(self, amount: number) -> boolean") {
           .IncBasicStat(game::character::cs::kLuk, args.CheckInt(1)));
 }
 
+namespace {
+
+struct BasicStatName {
+  std::string_view name;
+  uint64_t flag;
+};
+
+constexpr std::array kBasicStatNames = {
+    BasicStatName{.name = "str", .flag = game::character::cs::kStr},
+    BasicStatName{.name = "dex", .flag = game::character::cs::kDex},
+    BasicStatName{.name = "int", .flag = game::character::cs::kInt},
+    BasicStatName{.name = "luk", .flag = game::character::cs::kLuk},
+};
+
+}  // namespace
+
+LONEMS_SCRIPT_METHOD(User, resetAp, "(self, stat: string) -> boolean") {
+  const std::string_view name = args.CheckString(1);
+  for (const BasicStatName& stat : kBasicStatNames) {
+    if (stat.name == name) {
+      return args.Return(ResolveUser(self, args.state()).ResetAp(stat.flag));
+    }
+  }
+  luaL_argerror(args.state(), args.stack_index(1),
+                "expected str, dex, int or luk");
+}
+
 LONEMS_SCRIPT_METHOD(User, setLevel, "(self, level: number) -> boolean") {
   const int32_t level = args.CheckInt(1);
   if (!std::in_range<uint8_t>(level)) {
@@ -416,6 +443,10 @@ LONEMS_SCRIPT_METHOD(User, partyMembers,
 LONEMS_SCRIPT_METHOD(User, itemCount, "(self, itemId: number) -> number") {
   return args.Return(CountItem(ResolveUser(self, args.state()).character_data(),
                                args.CheckInt(1)));
+}
+
+LONEMS_SCRIPT_METHOD(User, rollNebuliteBox, "(self) -> number") {
+  return args.Return(ResolveUser(self, args.state()).RollNebuliteBox());
 }
 
 LONEMS_SCRIPT_METHOD(User, hasItem,
@@ -741,6 +772,31 @@ int32_t CheckItemCount(const ScriptArgs& args, const int index) {
   return count;
 }
 
+using ItemDeltas = std::array<user::ItemDelta, kMaxExchangeItems>;
+
+std::span<const user::ItemDelta> CheckItemDeltas(const ScriptArgs& args,
+                                                 const int index,
+                                                 ItemDeltas& items) {
+  lua_State* state = args.state();
+  const int table = args.stack_index(index);
+  luaL_checktype(state, table, LUA_TTABLE);
+  size_t count = 0;
+  lua_pushnil(state);
+  while (lua_next(state, table) != 0) {
+    int is_key = 0;
+    int is_value = 0;
+    const int key = lua_tointegerx(state, -2, &is_key);
+    const int value = lua_tointegerx(state, -1, &is_value);
+    lua_pop(state, 1);
+    if (is_key == 0 || is_value == 0 || count == items.size()) {
+      lua_pop(state, 1);
+      luaL_argerror(state, table, "expected at most 32 [itemId] = count pairs");
+    }
+    items[count++] = {.item_id = key, .count = value};
+  }
+  return std::span(items).first(count);
+}
+
 }  // namespace
 
 LONEMS_SCRIPT_METHOD(User, gainItem,
@@ -789,29 +845,22 @@ LONEMS_SCRIPT_METHOD(
 LONEMS_SCRIPT_METHOD(User, exchange,
                      "(self, items: { [number]: number }, meso: number?) -> "
                      "boolean") {
-  lua_State* state = args.state();
-  const int table = args.stack_index(1);
-  luaL_checktype(state, table, LUA_TTABLE);
-  std::array<user::ItemDelta, kMaxExchangeItems> items{};
-  size_t count = 0;
-  lua_pushnil(state);
-  while (lua_next(state, table) != 0) {
-    int is_key = 0;
-    int is_value = 0;
-    const int key = lua_tointegerx(state, -2, &is_key);
-    const int value = lua_tointegerx(state, -1, &is_value);
-    lua_pop(state, 1);
-    if (is_key == 0 || is_value == 0 || count == items.size()) {
-      lua_pop(state, 1);
-      luaL_argerror(state, table, "expected at most 32 [itemId] = count pairs");
-    }
-    items[count++] = {.item_id = key, .count = value};
-  }
+  ItemDeltas items{};
+  const std::span<const user::ItemDelta> deltas =
+      CheckItemDeltas(args, 1, items);
   const int64_t meso = args.IsNone(2) ? 0 : args.CheckInt64(2);
+  return args.Return(!ResolveUser(self, args.state())
+                          .ExchangeItems(deltas, meso, true)
+                          .has_value());
+}
+
+LONEMS_SCRIPT_METHOD(User, canExchange,
+                     "(self, items: { [number]: number }) -> boolean") {
+  ItemDeltas items{};
+  const std::span<const user::ItemDelta> deltas =
+      CheckItemDeltas(args, 1, items);
   return args.Return(
-      !ResolveUser(self, state)
-           .ExchangeItems(std::span(items).first(count), meso, true)
-           .has_value());
+      !ResolveUser(self, args.state()).CanExchangeItems(deltas).has_value());
 }
 
 }  // namespace lonems::script

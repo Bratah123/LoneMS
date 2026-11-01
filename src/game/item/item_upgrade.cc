@@ -321,6 +321,17 @@ bool IsNewSubWeapon(const int32_t item_id) {
          (group >= 135290 && group <= 135297) || item_id / 100 == 13531;
 }
 
+bool IsSubWeapon(const int32_t item_id) {
+  const int32_t sub_type = ItemSubType(item_id);
+  const int32_t offset = item_id - 1'350'000;
+  const int32_t group = item_id / kItemGroupDivisor;
+  return sub_type == 134 ||
+         (sub_type == 135 &&
+          (offset < 2200 || (offset >= 2300 && offset < 2830))) ||
+         group == 1098 || group == 1099 || IsNewSubWeapon(item_id) ||
+         sub_type == 109 || item_id / 100 == 13530;
+}
+
 bool IsTucIgnoreItem(const int32_t item_id) {
   static constexpr std::array<int32_t, 20> kTucIgnoreItems = {
       1099004, 1098003, 1352703, 1352707, 1352503, 1352604, 1353004,

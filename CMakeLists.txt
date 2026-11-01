@@ -130,6 +130,7 @@ add_library(lonems_core OBJECT
     src/game/character/level.cc
     src/game/character/new_character.cc
     src/game/chat/chat.cc
+    src/game/combat/active_skill_consume.cc
     src/game/combat/attack_handler.cc
     src/game/combat/calc_damage/attack_post_step.cc
     src/game/combat/calc_damage/calc_damage.cc
@@ -153,6 +154,7 @@ add_library(lonems_core OBJECT
     src/game/field/pool/mob_pool.cc
     src/game/field/pool/drop_pool.cc
     src/game/field/pool/summoned_pool.cc
+    src/game/field/pool/field_attack_obj_pool.cc
     src/game/field/move_path.cc
     src/game/field/pool/npc_pool.cc
     src/game/field/pool/reactor_pool.cc
@@ -163,6 +165,7 @@ add_library(lonems_core OBJECT
     src/game/item/equipment_enchant.cc
     src/game/item/item_upgrade.cc
     src/game/item/potential.cc
+    src/game/item/nebulite.cc
     src/game/item/item_growth.cc
     src/game/item/item_slot.cc
     src/game/item/item_use.cc
@@ -178,15 +181,23 @@ add_library(lonems_core OBJECT
     src/game/reward/reward.cc
     src/game/job/job.cc
     src/game/job/job_event.cc
+    src/game/skill/explorer/archer.cc
     src/game/skill/explorer/beginner.cc
+    src/game/skill/explorer/bowmaster.cc
+    src/game/skill/explorer/crossbowman.cc
     src/game/skill/explorer/crusader.cc
     src/game/skill/explorer/dark_knight.cc
     src/game/skill/explorer/dragon_knight.cc
+    src/game/skill/explorer/explorer.cc
     src/game/skill/explorer/fighter.cc
     src/game/skill/explorer/hero.cc
+    src/game/skill/explorer/hunter.cc
     src/game/skill/explorer/knight.cc
+    src/game/skill/explorer/marksman.cc
     src/game/skill/explorer/page.cc
     src/game/skill/explorer/paladin.cc
+    src/game/skill/explorer/ranger.cc
+    src/game/skill/explorer/sniper.cc
     src/game/skill/explorer/spearman.cc
     src/game/skill/guild/guild_skill.cc
     src/game/skill/explorer/warrior.cc
@@ -206,6 +217,7 @@ add_library(lonems_core OBJECT
     src/net/handlers/cash_shop/cash_shop_handler.cc
     src/net/handlers/client_socket/alive_handler.cc
     src/net/handlers/field/field_handler.cc
+    src/net/handlers/field/field_attack_obj_handler.cc
     src/net/handlers/field/chat_handler.cc
     src/net/handlers/user/func_key_mapped_handler.cc
     src/net/handlers/user/mob_zone_handler.cc
@@ -226,6 +238,7 @@ add_library(lonems_core OBJECT
     src/net/handlers/wvs_context/item_use_handler.cc
     src/net/handlers/wvs_context/item_upgrade_handler.cc
     src/net/handlers/wvs_context/potential_handler.cc
+    src/net/handlers/wvs_context/nebulite_handler.cc
     src/net/handlers/equipment_enchant/equipment_enchant_handler.cc
     src/net/handlers/gold_hammer/gold_hammer_handler.cc
     src/net/handlers/wvs_context/link_skill_handler.cc
@@ -283,6 +296,7 @@ add_library(lonems_core OBJECT
     src/net/packets/wvs_context/skill_packet.cc
     src/net/packets/field/mob_pool_packet.cc
     src/net/packets/field/drop_pool_packet.cc
+    src/net/packets/field/field_attack_obj_packet.cc
     src/net/packets/field/npc_pool_packet.cc
     src/net/packets/field/reactor_pool_packet.cc
     src/net/packets/wvs_context/alliance_packet.cc
@@ -302,6 +316,7 @@ add_library(lonems_core OBJECT
     src/net/packets/user/temporary_stat_packet.cc
     src/net/packets/user/user_packet.cc
     src/net/packets/user/item_upgrade_packet.cc
+    src/net/packets/user/nebulite_packet.cc
     src/net/packets/equipment_enchant/equipment_enchant_packet.cc
     src/net/packets/gold_hammer/gold_hammer_packet.cc
     src/net/packets/user/user_remote_packet.cc
@@ -368,6 +383,7 @@ add_library(lonems_core OBJECT
     src/world/channel.cc
     src/world/world.cc
     src/world/world_information.cc
+    src/wz/field_attack_obj_info.cc
     src/wz/field_info.cc
     src/wz/game_data.cc
     src/wz/item_info.cc

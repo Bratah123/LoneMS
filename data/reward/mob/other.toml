@@ -455,6 +455,8 @@ entries = [
 [[mob]]
 id = 9001002  # Athena Pierce's Clone, level 70
 entries = [
+  { item = 4031059, min = 1, max = 1, prob = 1000000, quest = 1439 },  # Black Charm
+  { item = 4031059, min = 1, max = 1, prob = 1000000, quest = 1440 },  # Black Charm
   { item = 2870383, min = 1, max = 1, prob = 5000 },  # Athena Pierce's Clone Familiar
 ]
 

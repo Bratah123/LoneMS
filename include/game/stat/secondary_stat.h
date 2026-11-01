@@ -214,6 +214,8 @@ class SecondaryStat {
 [[nodiscard]] int32_t GetBlessAcc(const TemporaryStats& temporary);
 // sub_D050D0: the bless skill's w (GetBlessSkill 0xD04EB0)
 [[nodiscard]] int32_t GetBlessEva(const TemporaryStats& temporary);
+// SecondaryStat::GetBlessMPConReduce 0xD05110: the bless skill's mpConReduce
+[[nodiscard]] int32_t GetBlessMpConReduce(const TemporaryStats& temporary);
 
 // BasicStat::GetAccUpByInsight 0xD053C0
 [[nodiscard]] int32_t GetAccUpByInsight(const BasicStat& basic);

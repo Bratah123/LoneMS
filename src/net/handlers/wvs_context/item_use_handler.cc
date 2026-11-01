@@ -9,6 +9,7 @@
 #include "db/database.h"
 #include "game/constants/item_constants.h"
 #include "game/constants/map_transfer_constants.h"
+#include "game/constants/nebulite_constants.h"
 #include "game/field/field.h"
 #include "game/field/field_manager.h"
 #include "game/inventory/inventory.h"
@@ -99,6 +100,26 @@ bool UseCubeCashItem(user::User& client, net::InPacket& packet,
   return true;
 }
 
+// CP 172 types 134 (sub_DC82D0) and 135 (sub_DC89E0). False when not one
+bool UseNebuliteCashItem(user::User& client, net::InPacket& packet,
+                         const int16_t position, const int32_t item_id) {
+  const auto now = std::chrono::steady_clock::now();
+  if (item_id == game::constants::kAlienCubeItemId) {
+    const auto nebulite_position = static_cast<int32_t>(packet.Decode4());
+    client.OnAlienCubeUse(position, packet.failed() ? 0 : nebulite_position,
+                          now);
+    return true;
+  }
+  if (item_id != game::constants::kNebuliteDiffuserItemId) {
+    return false;
+  }
+  const auto equip_position = static_cast<int32_t>(packet.Decode4());
+  const uint32_t socket = packet.Decode4();
+  client.OnNebuliteDiffuserUse(position, packet.failed() ? 0 : equip_position,
+                               socket, now);
+  return true;
+}
+
 }  // namespace
 
 // CWvsContext::SendConsumeCashItemUseRequest 0x16B4700 case 95, exclusive
@@ -108,7 +129,8 @@ LONEMS_PACKET_HANDLER(ChannelServer,
   const auto position = static_cast<int16_t>(packet.Decode2());
   const auto item_id = static_cast<int32_t>(packet.Decode4());
   if (UseUpgradeCashItem(client, packet, position, item_id) ||
-      UseCubeCashItem(client, packet, position, item_id)) {
+      UseCubeCashItem(client, packet, position, item_id) ||
+      UseNebuliteCashItem(client, packet, position, item_id)) {
     return;
   }
   client.socket().SendPacket(net::packets::wvs_context::SetExclRequestSent());

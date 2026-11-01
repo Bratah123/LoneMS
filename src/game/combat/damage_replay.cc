@@ -33,6 +33,7 @@
 #include "game/stat/secondary_stat.h"
 #include "game/stat/temporary_stat.h"
 #include "util/log.h"
+#include "util/numeric.h"
 #include "wz/item_info.h"
 #include "wz/mob_info.h"
 #include "wz/skill_info.h"
@@ -65,6 +66,17 @@ bool IsCrossbowJob(const int32_t job) {
          job <= job::JobId(job::Job::kCrossbowMaster);
 }
 
+// sub_C691A0: 0xD31381 makes their first line on a normal mob its max HP
+constexpr std::array kInstantKillSkills = {
+    SkillId::kKaiser4DragonBarrage,
+    SkillId::kKaiser4DragonBarrageTransfiguration,
+    SkillId::kZero4AdvancedEarthBreak,
+    SkillId::kZero4AdvancedStormBreak,
+    SkillId::kMercedes3AerialBarrage,
+    SkillId::kCrossbowMasterSnipe,
+    SkillId::kCaptainBrainScrambler,
+};
+
 // TryDoingMeleeAttack 0x14E5874: is_admin_job or sub_D43920 sets bInvincible
 bool IsInvincibleAttacker(const int32_t job) {
   return GetJobCategory(job) == kAdminJobCategory ||
@@ -73,6 +85,14 @@ bool IsInvincibleAttacker(const int32_t job) {
 
 bool HasLearned(const CalcDamageSkillSource& skills, const SkillId id) {
   return skills.GetSkill(skill::SkillIdValue(id)).learned();
+}
+
+// Job 322, one target, 3220016 learned: 0x14F6FB2 sets bAlone only then
+bool MayAttackAlone(const AttackRequest& request,
+                    const CalcDamageSkillSource& skills, const int32_t job) {
+  return job == job::JobId(job::Job::kCrossbowMaster) &&
+         request.target_count == 1 &&
+         HasLearned(skills, SkillId::kCrossbowMasterLastManStanding);
 }
 
 // AddBuffStat extras 2 / 3 into MobStat +1100 / +1104 (0xD2A072)
@@ -177,7 +197,9 @@ CalcDamageAttack TargetAttack(const AttackReplayInput& input,
   attack.attack_distance =
       GetAttackDistance(input, index).value_or(kNoAttackDistance);
   attack.alone = !input.magic && index < input.request->targets.size() &&
-                 input.request->targets[index].alone != 0;
+                 input.request->targets[index].alone != 0 &&
+                 input.skills != nullptr &&
+                 MayAttackAlone(*input.request, *input.skills, input.user.job);
   return attack;
 }
 
@@ -958,6 +980,14 @@ void GetFallbackLineBounds(const AttackReplayInput& input,
   const AttackPostStep step = MakeAttackPostStep(input, target);
   std::ranges::fill(bounds,
                     std::max<int64_t>(bound, GetForcedAttackLine(step)));
+  if (!target.mob.boss &&
+      std::ranges::contains(kInstantKillSkills,
+                            static_cast<SkillId>(input.request->skill_id))) {
+    bounds[0] = std::max<int64_t>(
+        bounds[0], util::TruncateToInt32(
+                       GetStarForceDamageRate(input.attack.star_force_class) *
+                       static_cast<double>(target.mob.max_hp)));
+  }
   const size_t hit_count = std::min(step.hit_count, kMaxAttackHits);
   if (!step.mana_burn_line || !target.client_mp || hit_count == 0) {
     return;

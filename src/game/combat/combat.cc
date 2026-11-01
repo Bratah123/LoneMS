@@ -5,6 +5,7 @@
 #include <chrono>
 #include <cstdint>
 #include <cstdlib>
+#include <expected>
 #include <optional>
 #include <span>
 #include <string_view>
@@ -12,13 +13,16 @@
 #include <variant>
 
 #include "game/character/character_data.h"
+#include "game/character/new_character.h"
 #include "game/constants/combat_constants.h"
 #include "game/inventory/inventory.h"
+#include "game/item/body_part.h"
 #include "game/item/equipment_enchant.h"
 #include "game/item/item_slot.h"
 #include "game/job/job.h"
 #include "game/skill/skill.h"
 #include "game/skill/skill_id.h"
+#include "game/skill/skill_level.h"
 #include "game/stat/basic_stat.h"
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/secondary_stat.h"
@@ -180,6 +184,22 @@ constexpr int32_t kPreparePositionSkill = 14121004;
 // Shoot option bit 6 is CTS NoBulletConsume (0x154A87B, 0x15840F3)
 constexpr uint8_t kOptionNoBulletConsume = 0x40;
 
+// is_correct_bullet_item 0xD026F0: arrows 2060xxx, bolts 2061xxx
+constexpr int32_t kBulletGroupDivisor = 1000;
+constexpr int32_t kArrowGroup = 2060;
+constexpr int32_t kBoltGroup = 2061;
+// 0xD026F0: stars 207xxxx for a claw, bullets 233xxxx for a gun
+constexpr int32_t kBulletCategoryDivisor = 10000;
+constexpr int32_t kThrowingStarCategory = 207;
+constexpr int32_t kGunBulletCategory = 233;
+// 0xD026F0 lets this claw shoot arrows like a bow
+constexpr int32_t kArrowClawItemId = 1472063;
+
+// The Magic Arrows of Quiver Cartridge, without and with Enchanted Quiver
+constexpr std::array<int32_t, 2> kServerForceAtomSkills = {
+    skill::SkillIdValue(skill::SkillId::kUnknownHunterSkill10),
+    skill::SkillIdValue(skill::SkillId::kBowMasterEnchantedQuiver17)};
+
 // is_shoot_skill_not_consuming_bullet 0xCDA5F0 compares these
 constexpr std::array<int32_t, 10> kNotConsumingBulletSkills = {
     1078,     5701010,  5721055,  13101020, 14101006,
@@ -246,6 +266,60 @@ template <size_t N>
 bool Contains(const std::array<int32_t, N>& ids, const int32_t skill_id) {
   return skill_id != 0 && std::ranges::contains(ids, skill_id);
 }
+
+struct KeydownInterval {
+  int32_t skill_id;
+  int32_t milliseconds;
+};
+// get_interval_storm_arrow_skill 0xCE0CC0 returns these constants
+constexpr auto kKeydownIntervals = std::to_array<KeydownInterval>({
+    {.skill_id = 3101008, .milliseconds = 210},
+    {.skill_id = 27101202, .milliseconds = 210},
+    {.skill_id = 13111020, .milliseconds = 210},
+    {.skill_id = 112111016, .milliseconds = 210},
+    {.skill_id = 3121020, .milliseconds = 100},
+    {.skill_id = 5721001, .milliseconds = 100},
+    {.skill_id = 5081010, .milliseconds = 100},
+    {.skill_id = 5221004, .milliseconds = 100},
+    {.skill_id = 5711021, .milliseconds = 100},
+    {.skill_id = 23121000, .milliseconds = 100},
+    {.skill_id = 13121001, .milliseconds = 100},
+    {.skill_id = 30021238, .milliseconds = 100},
+    {.skill_id = 33121009, .milliseconds = 100},
+    {.skill_id = 33121114, .milliseconds = 100},
+    {.skill_id = 35121015, .milliseconds = 100},
+    {.skill_id = 36121000, .milliseconds = 100},
+    {.skill_id = 101110101, .milliseconds = 100},
+    {.skill_id = 101110102, .milliseconds = 100},
+    {.skill_id = 1311011, .milliseconds = 240},
+    {.skill_id = 2221052, .milliseconds = 240},
+    {.skill_id = 5721061, .milliseconds = 240},
+    {.skill_id = 31211001, .milliseconds = 240},
+    {.skill_id = 65121003, .milliseconds = 240},
+    {.skill_id = 5081002, .milliseconds = 200},
+    {.skill_id = 5700010, .milliseconds = 150},
+    {.skill_id = 24121000, .milliseconds = 150},
+    {.skill_id = 24121005, .milliseconds = 150},
+    {.skill_id = 25111005, .milliseconds = 150},
+    {.skill_id = 32121003, .milliseconds = 150},
+    {.skill_id = 36101001, .milliseconds = 150},
+    {.skill_id = 112001008, .milliseconds = 150},
+    {.skill_id = 20041226, .milliseconds = 510},
+    {.skill_id = 27111100, .milliseconds = 510},
+    {.skill_id = 31001000, .milliseconds = 300},
+    {.skill_id = 31101000, .milliseconds = 500},
+    {.skill_id = 31111005, .milliseconds = 500},
+    {.skill_id = 60011216, .milliseconds = 180},
+    {.skill_id = 112110003, .milliseconds = 180},
+});
+// 0xCE0F5A: these take the subTime of the user's level of the skill
+constexpr std::array<int32_t, 9> kSubTimeKeydownSkills = {
+    3111013,  5221022,  12121054, 25121030, 33121214,
+    80001587, 80001629, 95001000, 95001001};
+// 0xCE0FAD: 120 ms for this range
+constexpr int32_t kUnknownCommonKeydownFirst = 80001389;
+constexpr int32_t kUnknownCommonKeydownLast = 80001392;
+constexpr std::chrono::milliseconds kUnknownCommonKeydownInterval{120};
 
 void DecodeTarget(net::InPacket& packet, const uint8_t hit_count,
                   AttackTarget& target) {
@@ -338,11 +412,33 @@ bool IsKeydownRectMoveSkill(const int32_t skill_id) {
   return Contains(kKeydownRectMoveSkills, skill_id);
 }
 
+std::chrono::milliseconds GetKeydownAttackInterval(
+    const int32_t skill_id, const wz::SkillLevelData& level) {
+  if (Contains(kSubTimeKeydownSkills, skill_id)) {
+    return std::chrono::milliseconds(std::max(level.sub_time(), 0));
+  }
+  if (skill_id >= kUnknownCommonKeydownFirst &&
+      skill_id <= kUnknownCommonKeydownLast) {
+    return kUnknownCommonKeydownInterval;
+  }
+  for (const KeydownInterval& row : kKeydownIntervals) {
+    if (row.skill_id == skill_id) {
+      return std::chrono::milliseconds(row.milliseconds);
+    }
+  }
+  return std::chrono::milliseconds(0);
+}
+
 int32_t MaxKeydownAttacks(const KeydownHold& hold,
                           const std::chrono::steady_clock::time_point now) {
   const auto held =
       std::max(now - hold.started, std::chrono::steady_clock::duration::zero());
-  return static_cast<int32_t>(held / constants::kMinKeydownAttackInterval) + 1;
+  if (hold.interval <= std::chrono::milliseconds(0)) {
+    return static_cast<int32_t>(held / constants::kMinKeydownAttackInterval) +
+           1;
+  }
+  const auto slacked = held + constants::kKeydownAttackSlack;
+  return static_cast<int32_t>(slacked / hold.interval) + 1;
 }
 
 RepeatSkill MakeRepeatSkill(const int32_t skill_id,
@@ -629,6 +725,152 @@ int32_t GetBulletItemId(const character::CharacterData& character,
     return request.no_consume_bullet_item_id;
   }
   return 0;
+}
+
+bool IsCorrectBulletItem(const int32_t weapon_item_id,
+                         const int32_t bullet_item_id) {
+  const int32_t group = bullet_item_id / kBulletGroupDivisor;
+  const int32_t category = bullet_item_id / kBulletCategoryDivisor;
+  if (weapon_item_id == kArrowClawItemId) {
+    return group == kArrowGroup;
+  }
+  switch (character::GetWeaponType(weapon_item_id)) {
+    case item::WeaponType::kBow:
+      return group == kArrowGroup;
+    case item::WeaponType::kCrossbow:
+      return group == kBoltGroup;
+    case item::WeaponType::kThrowingGlove:
+      return category == kThrowingStarCategory;
+    case item::WeaponType::kGun:
+      return category == kGunBulletCategory;
+    default:
+      return false;
+  }
+}
+
+void ForceAtomInfo::Encode(net::OutPacket& packet) const {
+  packet.Encode4(key);
+  packet.Encode4(static_cast<uint32_t>(inc));
+  packet.Encode4(static_cast<uint32_t>(first_impact));
+  packet.Encode4(static_cast<uint32_t>(second_impact));
+  packet.Encode4(static_cast<uint32_t>(angle));
+  packet.Encode4(static_cast<uint32_t>(start_delay));
+  packet.Encode4(static_cast<uint32_t>(start_x));
+  packet.Encode4(static_cast<uint32_t>(start_y));
+  packet.Encode4(create_time);
+  packet.Encode4(static_cast<uint32_t>(max_hit_count));
+}
+
+bool IsServerForceAtomSkill(const int32_t skill_id) {
+  return Contains(kServerForceAtomSkills, skill_id);
+}
+
+void ForceAtomPermits::Issue(
+    const int32_t skill_id, const uint32_t target,
+    const std::chrono::steady_clock::time_point expire) {
+  if (count_ == permits_.size()) {
+    std::ranges::rotate(permits_, permits_.begin() + 1);
+    --count_;
+  }
+  permits_[count_++] =
+      Permit{.skill_id = skill_id, .target = target, .expire = expire};
+}
+
+bool ForceAtomPermits::Take(const int32_t skill_id,
+                            const std::span<const AttackTarget> targets,
+                            const std::chrono::steady_clock::time_point now) {
+  const std::span<Permit> held = std::span(permits_).first(count_);
+  const auto [first, last] = std::ranges::remove_if(
+      held, [now](const Permit& permit) { return permit.expire < now; });
+  count_ -= static_cast<size_t>(last - first);
+  const std::span<Permit> live = std::span(permits_).first(count_);
+  auto found = std::ranges::find_if(live, [&](const Permit& permit) {
+    return permit.skill_id == skill_id &&
+           std::ranges::any_of(targets, [&permit](const AttackTarget& target) {
+             return target.mob_id == permit.target;
+           });
+  });
+  if (found == live.end()) {
+    found = std::ranges::find(live, skill_id, &Permit::skill_id);
+  }
+  if (found == live.end()) {
+    return false;
+  }
+  std::ranges::rotate(found, found + 1, live.end());
+  --count_;
+  return true;
+}
+
+std::string_view BulletErrorName(const BulletError error) {
+  switch (error) {
+    case BulletError::kNoBullet:
+      return "no item in the bullet slot";
+    case BulletError::kWrongBullet:
+      return "the bullet slot holds no bullet for the weapon";
+    case BulletError::kNotEnough:
+      return "the bullet slot holds too few";
+  }
+  return "unknown";
+}
+
+std::expected<std::optional<BulletConsume>, BulletError> PlanBulletConsume(
+    const character::CharacterData& character,
+    const stat::TemporaryStats& temporary, const AttackRequest& request,
+    const wz::SkillLevelData& skill) {
+  using stat::CharacterTemporaryStat;
+  const int32_t job = character.character_stat().job;
+  if (request.type != AttackType::kShoot || request.box_attack ||
+      !job::IsJobRace(job, job::JobRace::kNormal) ||
+      IsShootSkillNotConsumingBullet(request.skill_id) ||
+      temporary.GetValue(CharacterTemporaryStat::kSoulArrow) != 0 ||
+      temporary.GetValue(CharacterTemporaryStat::kNoBulletConsume) != 0) {
+    return std::nullopt;
+  }
+  const inventory::InventoryItem* weapon =
+      character.inventory(inventory::InventoryType::kEquip)
+          .Find(static_cast<int16_t>(
+              -static_cast<int16_t>(item::BodyPart::kWeapon)));
+  if (weapon == nullptr) {
+    return std::nullopt;
+  }
+  const int32_t weapon_item_id = item::Base(weapon->item).item_id;
+  const item::WeaponType weapon_type = character::GetWeaponType(weapon_item_id);
+  if (weapon_type != item::WeaponType::kBow &&
+      weapon_type != item::WeaponType::kCrossbow) {
+    return std::nullopt;
+  }
+  // is_adventurer_archor 0x4A10F0 jobs with 3000002 above 0 (0x14F28C7)
+  if (job::IsJobBranch(job, job::Job::kArcher) &&
+      skill::GetSkillLevel(
+          character, skill::SkillIdValue(skill::SkillId::kArcherArcheryMastery))
+              .level > 0) {
+    return std::nullopt;
+  }
+  int32_t needed = 1;
+  if (skill.bullet_consume() > 0) {
+    needed = skill.bullet_consume();
+  } else if (skill.bullet_count() > 0) {
+    needed = skill.bullet_count();
+  }
+  if (temporary.GetValue(CharacterTemporaryStat::kShadowPartner) != 0) {
+    needed *= 2;
+  }
+  const auto position = static_cast<int16_t>(request.bullet_position);
+  const inventory::InventoryItem* slot =
+      character.inventory(inventory::InventoryType::kConsume).Find(position);
+  if (slot == nullptr) {
+    return std::unexpected(BulletError::kNoBullet);
+  }
+  const auto* bundle = std::get_if<item::ItemSlotBundle>(&slot->item);
+  if (bundle == nullptr ||
+      !IsCorrectBulletItem(weapon_item_id, bundle->base.item_id)) {
+    return std::unexpected(BulletError::kWrongBullet);
+  }
+  if (std::cmp_less(bundle->number, needed)) {
+    return std::unexpected(BulletError::kNotEnough);
+  }
+  return BulletConsume{
+      .position = position, .item_id = bundle->base.item_id, .count = needed};
 }
 
 // CUserLocal::SetDamaged 0x150A9F0

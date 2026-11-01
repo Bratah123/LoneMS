@@ -516,6 +516,35 @@ inline constexpr std::array<int32_t, 11> kLegendaryGradeAvailableCubes = {
 // is_new_sub_weapon 0x560F00: the job secondaries and is_fox_stone 0x560ED0
 [[nodiscard]] bool IsNewSubWeapon(int32_t item_id);
 
+// is_sub_weapon 0x91FFE0
+[[nodiscard]] bool IsSubWeapon(int32_t item_id);
+
+// is_zero_sub_weapon_item 0x471C00
+[[nodiscard]] constexpr bool IsZeroSubWeaponItem(const int32_t item_id) {
+  return ItemSubType(item_id) == 156;
+}
+
+// is_long_coat 0x471BE0
+[[nodiscard]] constexpr bool IsLongCoat(const int32_t item_id) {
+  return ItemSubType(item_id) == 105;
+}
+
+// sub_6DAA00 0x6DAA00
+[[nodiscard]] constexpr bool IsNebuliteItem(const int32_t item_id) {
+  return ItemSubType(item_id) == 306;
+}
+
+// sub_6DAA30 0x6DAA30: the Alien Socket Creator family
+[[nodiscard]] constexpr bool IsSocketCreatorItem(const int32_t item_id) {
+  return ItemSubType(item_id) == 293;
+}
+
+// sub_6D9BF0 0x6D9BF0: rings no socket, cube or wear check accepts
+[[nodiscard]] constexpr bool IsSocketBlockedRing(const int32_t item_id) {
+  return item_id / 100 == 11123 || item_id == 1112803 || item_id == 1112806 ||
+         item_id == 1112807;
+}
+
 // is_tuc_ignore_item 0x6D9DE0
 [[nodiscard]] bool IsTucIgnoreItem(int32_t item_id);
 

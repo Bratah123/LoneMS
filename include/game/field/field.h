@@ -18,6 +18,7 @@
 #include "game/field/field_state.h"
 #include "game/field/move_path.h"
 #include "game/field/pool/drop_pool.h"
+#include "game/field/pool/field_attack_obj_pool.h"
 #include "game/field/pool/mob_pool.h"
 #include "game/field/pool/npc_pool.h"
 #include "game/field/pool/reactor_pool.h"
@@ -323,6 +324,7 @@ class Field {
   [[nodiscard]] const NpcPool& npc_pool() const { return npc_pool_; }
   [[nodiscard]] NpcPool& npc_pool() { return npc_pool_; }
   [[nodiscard]] MobPool& mob_pool() { return mob_pool_; }
+  [[nodiscard]] const MobPool& mob_pool() const { return mob_pool_; }
   [[nodiscard]] const ReactorPool& reactor_pool() const {
     return reactor_pool_;
   }
@@ -330,6 +332,12 @@ class Field {
     return summoned_pool_;
   }
   [[nodiscard]] SummonedPool& summoned_pool() { return summoned_pool_; }
+  [[nodiscard]] const FieldAttackObjPool& field_attack_obj_pool() const {
+    return field_attack_obj_pool_;
+  }
+  [[nodiscard]] FieldAttackObjPool& field_attack_obj_pool() {
+    return field_attack_obj_pool_;
+  }
   // The channel's generator, or null when the channel has none
   [[nodiscard]] util::Rng* rng() const { return channel_->rng; }
 
@@ -405,6 +413,7 @@ class Field {
   DropPool drop_pool_;
   ReactorPool reactor_pool_;
   SummonedPool summoned_pool_;
+  FieldAttackObjPool field_attack_obj_pool_;
   // The actions this field's mob behaviors queued, never another field's
   mob::MobActionQueue mob_actions_;
   std::array<PendingFieldWarp, constants::kMaxPendingFieldWarps>

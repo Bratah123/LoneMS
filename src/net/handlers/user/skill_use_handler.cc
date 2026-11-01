@@ -195,4 +195,17 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserEffectLocal) {
   client.OnSkillEffectRequest(request, std::chrono::steady_clock::now());
 }
 
+// CUserLocal::CMicroBuff::SendMicroBuffEndTime 0x1532BF0: u32 skill, u32 end
+LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kMicroBuffEndTime) {
+  const auto skill_id = static_cast<int32_t>(packet.Decode4());
+  const uint32_t end_time = packet.Decode4();
+  if (packet.failed() || packet.remaining() != 0) {
+    util::LogWarn("[{}] {} micro buff end time malformed", server.name(),
+                  client.character_id());
+    return;
+  }
+  client.OnMicroBuffEndTime(skill_id, end_time,
+                            std::chrono::steady_clock::now());
+}
+
 }  // namespace lonems::server

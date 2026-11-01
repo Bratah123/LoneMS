@@ -264,6 +264,11 @@ enum class Race : int32_t {
 [[nodiscard]] bool IsDualJobBorn(int32_t job, int32_t sub_job);
 [[nodiscard]] bool IsAranJob(int32_t job);
 [[nodiscard]] bool IsMage1Job(int32_t job);
+[[nodiscard]] bool IsDAvengerJob(int32_t job);
+[[nodiscard]] bool IsViperJob(int32_t job);
+[[nodiscard]] bool IsKinesisJob(int32_t job);
+[[nodiscard]] bool IsLuminousJob(int32_t job);
+[[nodiscard]] bool IsFlameWizardJob(int32_t job);
 [[nodiscard]] int32_t GetJobLevel(int32_t job);
 // Unlike GetJobLevel, every dual blade advancement counts one step
 [[nodiscard]] int32_t GetJobLevelDetail(int32_t job);

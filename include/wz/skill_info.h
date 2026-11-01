@@ -35,6 +35,7 @@ namespace lonems::wz {
   F(kAranComboCon, aran_combo_con, "aranComboCon")                         \
   F(kItemCon, item_con, "itemCon")                                         \
   F(kItemConNo, item_con_no, "itemConNo")                                  \
+  F(kMoneyCon, money_con, "moneyCon")                                      \
   F(kMpConReduce, mp_con_reduce, "mpConReduce")                            \
   F(kBulletCount, bullet_count, "bulletCount")                             \
   F(kBulletConsume, bullet_consume, "bulletConsume")                       \
@@ -163,6 +164,7 @@ namespace lonems::wz {
   F(kBpdR, bpd_r, "bpdR")                                                  \
   F(kBulletSpeed, bullet_speed, "bulletSpeed")                             \
   F(kCostmpR, costmp_r, "costmpR")                                         \
+  F(kCosthpR, costhp_r, "costhpR")                                         \
   F(kDamAbsorbShieldR, dam_absorb_shield_r, "damAbsorbShieldR")            \
   F(kDamageTw2, damage_tw2, "damageTW2")                                   \
   F(kDamageTw3, damage_tw3, "damageTW3")                                   \
@@ -349,6 +351,7 @@ struct FinalAttack {
   F(target_plus, "targetPlus")        \
   F(reduce_force_r, "reduceForceR")   \
   F(cost_mp_r, "costmpR")             \
+  F(cost_hp_r, "costhpR")             \
   F(emc_dam_r, "mobCountDamR")
 
 // One psdSkill or psdWT child, SKILLENTRY mAdditionPsdOffset / WeaponPsd
@@ -414,6 +417,10 @@ class SkillEntry {
   [[nodiscard]] std::span<const int32_t> target_mobs() const {
     return target_mobs_;
   }
+  // weapon, weapon2..weapon9 (CSkillInfo::LoadSkill 0xCCA072), empty for any
+  [[nodiscard]] std::span<const int32_t> weapons() const { return weapons_; }
+  // subWeapon (SKILLENTRY +60, LoadSkill 0xCCA22D), 0 for none
+  [[nodiscard]] int32_t sub_weapon() const { return sub_weapon_; }
   // setItemReason (SKILLENTRY +132) and setItemPartsCount (+136): the set
   // and parts CWvsContext::IsDisabledSetItemSkill 0x16DBB80 asks for
   [[nodiscard]] int32_t set_item_reason() const { return set_item_reason_; }
@@ -459,6 +466,7 @@ class SkillEntry {
   int32_t vehicle_id_ = 0;
   int32_t set_item_reason_ = 0;
   int32_t set_item_parts_count_ = 0;
+  int32_t sub_weapon_ = 0;
   uint16_t growth_level_quest_ = 0;
   bool pet_passive_ = false;
   bool ignore_counter_ = false;
@@ -476,6 +484,7 @@ class SkillEntry {
   std::span<const AdditionPsdOffset> addition_psd_;
   std::span<const AdditionPsdOffset> addition_weapon_psd_;
   std::span<const int32_t> target_mobs_;
+  std::span<const int32_t> weapons_;
 };
 
 inline int32_t SkillLevelData::Get(SkillField field) const {
@@ -619,6 +628,7 @@ class SkillInfo {
   std::vector<std::pair<int32_t, int32_t>> exceed_parents_;
   std::vector<AdditionPsdOffset> addition_psds_;
   std::vector<int32_t> target_mobs_;
+  std::vector<int32_t> weapons_;
   SkillInfoStats stats_;
   std::vector<MobSkillEntry> mob_skills_;
   std::vector<MobSkillLevelData> mob_skill_levels_;

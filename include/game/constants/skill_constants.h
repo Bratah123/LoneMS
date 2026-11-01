@@ -48,6 +48,19 @@ inline constexpr int32_t kLinkedOriginalSkillLevel = 1;
 // The least time between two skill level mismatch logs of one user
 inline constexpr std::chrono::seconds kSkillLevelMismatchLogInterval{10};
 
+// Force atoms one user may hold unfired, each good for one attack
+inline constexpr size_t kMaxForceAtomPermits = 8;
+// How long the attack of a force atom LP 411 issued may take to arrive
+inline constexpr std::chrono::seconds kForceAtomPermitTime{3};
+// CUserLocal::CMicroBuff entries, one per dodge skill 0x1B095E0 lists
+inline constexpr size_t kMaxMicroBuffs = 5;
+// How long after LP 642 left the client may still start its micro buff
+inline constexpr std::chrono::milliseconds kMicroBuffEndSlack{2000};
+// A dodge skill sends LP 642 at least this far apart, its Skill.wz time
+inline constexpr std::chrono::seconds kMinDodgeReadyInterval{1};
+// The indie term of a toggle with no Skill.wz time, which a recast ends
+inline constexpr int32_t kToggleIndieTermMs = 2'000'000'000;
+
 }  // namespace lonems::game::constants
 
 #endif  // LONEMS_GAME_CONSTANTS_SKILL_CONSTANTS_H_

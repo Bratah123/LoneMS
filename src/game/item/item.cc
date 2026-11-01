@@ -174,7 +174,8 @@ bool CanMergeBundle(const ItemSlotBundle& bundle, const int32_t item_id,
                     const int64_t date_expire) {
   return bundle.base.item_id == item_id && !bundle.base.IsCashItem() &&
          bundle.base.date_expire == date_expire && bundle.title.empty() &&
-         bundle.attribute == 0 && !IsRechargeableItem(item_id);
+         bundle.attribute == 0 && !IsRechargeableItem(item_id) &&
+         !IsBagItem(item_id);
 }
 
 namespace {

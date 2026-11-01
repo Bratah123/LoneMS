@@ -16,6 +16,12 @@ namespace lonems::net::packets::wvs_context {
 [[nodiscard]] OutPacket InventoryGrow(game::inventory::InventoryType tab,
                                       uint8_t slot_count);
 
+// CWvsContext::OnGatherItemResult 0x16CF1F0 -> SetArrangeButton(tab, 1)
+[[nodiscard]] OutPacket GatherItemResult(game::inventory::InventoryType tab);
+
+// CWvsContext::OnSortItemResult 0x16CF220 -> SetArrangeButton(tab, 0)
+[[nodiscard]] OutPacket SortItemResult(game::inventory::InventoryType tab);
+
 // CWvsContext::OnCharSlotIncResult 0x16D98B0 u32 result
 enum class CharSlotIncResult : int32_t {
   // StringPool 9263
