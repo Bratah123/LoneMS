@@ -10,8 +10,8 @@
 #include <string_view>
 
 #include "game/character/character_data.h"
-#include "game/combat/calc_damage.h"
-#include "game/combat/calc_damage_summon.h"
+#include "game/combat/calc_damage/calc_damage.h"
+#include "game/combat/calc_damage/calc_damage_summon.h"
 #include "game/combat/damage_replay.h"
 #include "game/constants/combat_constants.h"
 #include "game/stat/basic_stat.h"

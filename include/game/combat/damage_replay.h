@@ -10,12 +10,12 @@
 #include <string_view>
 
 #include "game/character/character_data.h"
-#include "game/combat/attack_post_step.h"
-#include "game/combat/calc_damage.h"
-#include "game/combat/calc_damage_mob.h"
+#include "game/combat/calc_damage/attack_post_step.h"
+#include "game/combat/calc_damage/calc_damage.h"
+#include "game/combat/calc_damage/calc_damage_mob.h"
+#include "game/combat/calc_damage/damage_branch.h"
+#include "game/combat/calc_damage/set_damaged.h"
 #include "game/combat/combat.h"
-#include "game/combat/damage_branch.h"
-#include "game/combat/set_damaged.h"
 #include "game/constants/combat_constants.h"
 #include "game/mob/mob.h"
 #include "game/skill/skill_event.h"

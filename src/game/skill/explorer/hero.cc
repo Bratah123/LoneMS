@@ -6,7 +6,7 @@
 #include <tuple>
 
 #include "game/combat/attack_handler.h"
-#include "game/combat/calc_damage_pvm.h"
+#include "game/combat/calc_damage/calc_damage_pvm.h"
 #include "game/combat/combat.h"
 #include "game/field/field.h"
 #include "game/mob/mob.h"

@@ -11,10 +11,10 @@
 #include <string_view>
 
 #include "game/character/character_data.h"
-#include "game/combat/attack_post_step.h"
-#include "game/combat/calc_damage.h"
-#include "game/combat/calc_damage_pvm.h"
-#include "game/combat/calc_damage_summon.h"
+#include "game/combat/calc_damage/attack_post_step.h"
+#include "game/combat/calc_damage/calc_damage.h"
+#include "game/combat/calc_damage/calc_damage_pvm.h"
+#include "game/combat/calc_damage/calc_damage_summon.h"
 #include "game/combat/damage_replay.h"
 #include "game/constants/combat_constants.h"
 #include "game/skill/explorer/spearman.h"

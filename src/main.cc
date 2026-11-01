@@ -16,7 +16,7 @@
 #include "db/database.h"
 #include "game/cash_shop/cash_shop_loader.h"
 #include "game/combat/attack_handler.h"
-#include "game/combat/damage_branch.h"
+#include "game/combat/calc_damage/damage_branch.h"
 #include "game/field/encounter/encounter.h"
 #include "game/field/field_data.h"
 #include "game/item/item_use.h"

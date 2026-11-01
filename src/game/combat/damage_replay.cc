@@ -14,8 +14,8 @@
 
 #include "game/character/character_data.h"
 #include "game/character/new_character.h"
-#include "game/combat/calc_damage.h"
-#include "game/combat/calc_damage_pvm.h"
+#include "game/combat/calc_damage/calc_damage.h"
+#include "game/combat/calc_damage/calc_damage_pvm.h"
 #include "game/combat/combat.h"
 #include "game/constants/combat_constants.h"
 #include "game/inventory/inventory.h"

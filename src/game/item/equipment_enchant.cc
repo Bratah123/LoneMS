@@ -12,7 +12,7 @@
 #include <utility>
 
 #include "game/character/new_character.h"
-#include "game/combat/calc_damage.h"
+#include "game/combat/calc_damage/calc_damage.h"
 #include "game/constants/enchant_constants.h"
 #include "game/item/body_part.h"
 #include "game/item/item.h"

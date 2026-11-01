@@ -13,7 +13,7 @@
 #include <string_view>
 #include <utility>
 
-#include "game/combat/calc_damage_pvm.h"
+#include "game/combat/calc_damage/calc_damage_pvm.h"
 #include "game/constants/mob_skill_constants.h"
 #include "game/mob/mob_behavior.h"
 #include "game/mob/mob_skill.h"

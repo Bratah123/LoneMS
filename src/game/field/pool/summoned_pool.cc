@@ -13,9 +13,9 @@
 #include <utility>
 #include <vector>
 
-#include "game/combat/attack_post_step.h"
-#include "game/combat/calc_damage.h"
-#include "game/combat/calc_damage_summon.h"
+#include "game/combat/calc_damage/attack_post_step.h"
+#include "game/combat/calc_damage/calc_damage.h"
+#include "game/combat/calc_damage/calc_damage_summon.h"
 #include "game/combat/combat.h"
 #include "game/combat/damage_replay.h"
 #include "game/combat/summoned_damage_replay.h"

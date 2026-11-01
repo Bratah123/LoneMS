@@ -5,7 +5,7 @@
 #include <cstdint>
 #include <string_view>
 
-#include "game/combat/attack_post_step.h"
+#include "game/combat/calc_damage/attack_post_step.h"
 #include "game/combat/combat.h"
 #include "game/guild/guild_mark.h"
 #include "net/opcodes.h"
