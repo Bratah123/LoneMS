@@ -1,6 +1,7 @@
 #include "game/item/item.h"
 
 #include <algorithm>
+#include <array>
 #include <charconv>
 #include <cstdint>
 #include <expected>
@@ -14,6 +15,7 @@
 #include "game/inventory/inventory.h"
 #include "game/item/item_growth.h"
 #include "game/item/item_slot.h"
+#include "game/item/potential.h"
 #include "util/rng.h"
 #include "util/time.h"
 #include "wz/item_info.h"
@@ -35,7 +37,41 @@ constexpr int32_t kPetCategory = 500;
 // ItemInfo keeps the Item.wz folder a template came from
 constexpr std::string_view kPetFolder = "Pet";
 
+// GetCubeBonusItemID 0x140DE30: a cube and the fragment it gives
+struct CubeBonusItem {
+  int32_t cube_id = 0;
+  int32_t fragment_id = 0;
+};
+constexpr std::array<CubeBonusItem, 5> kCubeBonusItems = {{
+    {.cube_id = 5062090, .fragment_id = 2431445},
+    {.cube_id = 5062006, .fragment_id = 2431427},
+    {.cube_id = 5062009, .fragment_id = 2431893},
+    {.cube_id = 5062010, .fragment_id = 2431894},
+    {.cube_id = 5062005, .fragment_id = 2430759},
+}};
+// The same function: any other legendary-available cube
+constexpr int32_t kSuperMiracleCubeFragment = 2430481;
+// The same function: 5062500 and 5062501
+constexpr std::array<int32_t, 2> kAdditionalCubes = {5062500, 5062501};
+constexpr int32_t kAdditionalCubeFragment = 2430915;
+// The same function: every other cube
+constexpr int32_t kMiracleCubeFragment = 2430112;
+
 }  // namespace
+
+int32_t GetCubeBonusItemId(const int32_t cube_id) {
+  for (const CubeBonusItem& bonus : kCubeBonusItems) {
+    if (bonus.cube_id == cube_id) {
+      return bonus.fragment_id;
+    }
+  }
+  if (IsLegendaryGradeAvailableCube(cube_id)) {
+    return kSuperMiracleCubeFragment;
+  }
+  return std::ranges::contains(kAdditionalCubes, cube_id)
+             ? kAdditionalCubeFragment
+             : kMiracleCubeFragment;
+}
 
 std::optional<inventory::InventoryType> GetInventoryType(
     const int32_t item_id) {
@@ -237,6 +273,9 @@ std::expected<ItemSlot, ItemCreateError> CreateItem(
       ItemSlotEquip equip = CreateEquip(item, grant, rng);
       equip.base = base;
       InitGrowth(equip, rng);
+      if (grant.potential == ItemPotential::kDropRoll) {
+        RollDropPotential(equip, item, rng);
+      }
       return equip;
     }
     case ItemSlotType::kPet: {

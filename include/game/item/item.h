@@ -282,6 +282,108 @@ enum class UpgradeCashSlotItemType : int32_t {
 [[nodiscard]] UpgradeCashSlotItemType GetUpgradeCashSlotItemType(
     int32_t item_id);
 
+// get_cashslot_item_type 0x55A1D0, the potential types of its 5062 case
+enum class CubeCashSlotItemType : int32_t {
+  kNone = 0,
+  kMiracleCube = 74,
+  kMiracleCubeEx = 75,
+  kLineCountMiracleCube = 77,
+  kItemOptionSlotExtend = 119,
+  kAdditionalUnrelease = 123,
+  kMemorialCube = 127,
+  kInGameCube = 129,
+  kWhiteCube = 130,
+  kPerfectItemOptionSlotExtend = 136,
+};
+
+// The same case's other 5062 types: 107-109, 116-118 and 126
+[[nodiscard]] constexpr bool IsNonPotentialCubeGroup(const int32_t sub) {
+  return (sub >= 200 && sub <= 202) || (sub >= 400 && sub <= 403) ||
+         sub == 800 || sub == 801;
+}
+
+[[nodiscard]] constexpr CubeCashSlotItemType GetCubeCashSlotItemType(
+    const int32_t item_id) {
+  if (item_id / kItemGroupDivisor != 5062) {
+    return CubeCashSlotItemType::kNone;
+  }
+  const int32_t sub = item_id % kItemGroupDivisor;
+  switch (sub) {
+    case 1:
+    case 3:
+      return CubeCashSlotItemType::kLineCountMiracleCube;
+    case 9:
+      return CubeCashSlotItemType::kInGameCube;
+    case 10:
+      return CubeCashSlotItemType::kWhiteCube;
+    case 90:
+      return CubeCashSlotItemType::kMemorialCube;
+    case 100:
+    case 101:
+    case 103:
+      return CubeCashSlotItemType::kMiracleCubeEx;
+    case 300:
+      return CubeCashSlotItemType::kPerfectItemOptionSlotExtend;
+    case 301:
+      return CubeCashSlotItemType::kItemOptionSlotExtend;
+    case 500:
+    case 501:
+      return CubeCashSlotItemType::kAdditionalUnrelease;
+    default:
+      break;
+  }
+  return IsNonPotentialCubeGroup(sub) ? CubeCashSlotItemType::kNone
+                                      : CubeCashSlotItemType::kMiracleCube;
+}
+
+// is_new_option_weight_free_miracle_cube_item 0x6DA4C0
+inline constexpr std::array<int32_t, 7> kNewOptionWeightFreeMiracleCubes = {
+    2711003, 2711004, 2711005, 2711006, 2711007, 2710002, 2710003};
+// sub_6DA500, the second list of is_free_miracle_cube_item
+inline constexpr std::array<int32_t, 5> kTimeLimitedFreeMiracleCubes = {
+    2710002, 2710003, 2710007, 2710004, 2710005};
+// is_free_miracle_cube_item 0x6DA530, its first three ids
+inline constexpr std::array<int32_t, 3> kOccultFreeMiracleCubes = {
+    2710000, 2711000, 2711001};
+
+// is_free_miracle_cube_item 0x6DA530: the Use tab cubes CP 213 sends
+[[nodiscard]] constexpr bool IsFreeMiracleCubeItem(const int32_t item_id) {
+  return std::ranges::contains(kOccultFreeMiracleCubes, item_id) ||
+         std::ranges::contains(kNewOptionWeightFreeMiracleCubes, item_id) ||
+         std::ranges::contains(kTimeLimitedFreeMiracleCubes, item_id);
+}
+
+// is_legendary_grade_available_cube 0x70A270
+inline constexpr std::array<int32_t, 11> kLegendaryGradeAvailableCubes = {
+    5062002, 5062003, 5062005, 5062006, 5062009, 5062010,
+    5062090, 5062103, 2710003, 2711004, 2711006};
+[[nodiscard]] constexpr bool IsLegendaryGradeAvailableCube(
+    const int32_t item_id) {
+  return std::ranges::contains(kLegendaryGradeAvailableCubes, item_id);
+}
+
+// is_release_item 0x6D95A0: the magnifying glasses
+[[nodiscard]] constexpr bool IsReleaseItem(const int32_t item_id) {
+  return ItemSubType(item_id) == 246;
+}
+
+// is_item_option_slot_extend_item 0x6DA570: Use stamps and cash type 119
+[[nodiscard]] constexpr bool IsItemOptionSlotExtendItem(const int32_t item_id) {
+  return item_id / 100 == 20495 ||
+         GetCubeCashSlotItemType(item_id) ==
+             CubeCashSlotItemType::kItemOptionSlotExtend;
+}
+
+// is_cash_cube 0xE93520: the Red and the Black Cube
+[[nodiscard]] constexpr bool IsCashCube(const int32_t item_id) {
+  const CubeCashSlotItemType type = GetCubeCashSlotItemType(item_id);
+  return type == CubeCashSlotItemType::kInGameCube ||
+         type == CubeCashSlotItemType::kWhiteCube;
+}
+
+// GetCubeBonusItemID 0x140DE30: the fragment a cash cube gives
+[[nodiscard]] int32_t GetCubeBonusItemId(int32_t cube_id);
+
 // is_upgrade_item 0x6D9370
 [[nodiscard]] constexpr bool IsUpgradeItem(const int32_t item_id) {
   const int32_t sub_type = ItemSubType(item_id);
@@ -466,6 +568,12 @@ enum class ItemVariance : uint8_t {
   kNormal,
 };
 
+// kDropRoll may give a new equip a hidden potential, as a mob drop does
+enum class ItemPotential : uint8_t {
+  kNone,
+  kDropRoll,
+};
+
 // A request to make one item instance. Bundles: count is the stack size
 struct ItemGrant {
   int32_t item_id = 0;
@@ -474,6 +582,7 @@ struct ItemGrant {
   // 0 keeps the item without an expiry
   int64_t period_millis = 0;
   ItemVariance variance = ItemVariance::kNone;
+  ItemPotential potential = ItemPotential::kNone;
 };
 
 enum class ItemCreateError : uint8_t {

@@ -144,6 +144,13 @@ enum class ClientTickSource : uint8_t {
   kAffectedArea = 5,
 };
 
+// SetDamaged 0x150A9F0 CP 111 byte after the guard: 1 + v364 when v361
+enum class PageGuard : uint8_t {
+  kNone = 0,
+  kAttack = 1,
+  kTouch = 2,
+};
+
 // A CP 111 hit (CUserLocal::SetDamaged 0x150A9F0)
 struct HitRequest {
   uint32_t rand = 0;
@@ -158,11 +165,14 @@ struct HitRequest {
   int32_t power_guard_skill_id = 0;
   int32_t reflect_damage = 0;
   uint8_t guard = 0;
+  PageGuard page_guard = PageGuard::kNone;
   uint8_t reflect_hit_action = 0;
   int16_t reflect_x = 0;
   int16_t reflect_y = 0;
+  // Bit 0 the stance roll, bit 1 the jaguar stance
   uint8_t stance = 0;
-  int32_t stance_skill_id = 0;
+  // CheckMissByAddEvasionSkill's skill, which a miss shows remotely
+  int32_t evasion_skill_id = 0;
   uint16_t obstacle = 0;
   // Index -4: nPoison >> 16, the source's second value and the source
   uint8_t tick_poison_high = 0;

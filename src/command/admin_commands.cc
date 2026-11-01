@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <array>
 #include <chrono>
 #include <cstddef>
@@ -31,6 +32,7 @@
 #include "game/inventory/inventory_change.h"
 #include "game/item/equipment_enchant.h"
 #include "game/item/item_slot.h"
+#include "game/item/potential.h"
 #include "game/job/job.h"
 #include "game/mob/mob.h"
 #include "game/monster_book/monster_book.h"
@@ -52,6 +54,7 @@
 #include "wz/familiar_info.h"
 #include "wz/field_info.h"
 #include "wz/item_info.h"
+#include "wz/item_option_info.h"
 #include "wz/mob_info.h"
 #include "wz/monster_book_info.h"
 #include "wz/npc_info.h"
@@ -209,6 +212,9 @@ void ReloadFieldsCommand(const CommandContext& context) {
   library->Reload(context.server().game_context(),
                   FieldDataReply(context, "Reloaded field data"));
 }
+
+constexpr std::string_view kPotentialUsage =
+    "<equip position> <rank 0-4 | reveal | lines <id> [id] [id]> [bonus]";
 
 }  // namespace
 
@@ -399,6 +405,95 @@ LONEMS_COMMAND("itemstate", kAdmin, "<equip position>",
       "M.DEF {} with stars",
       stats.str, stats.dex, stats.int_, stats.luk, stats.max_hp, stats.max_mp,
       stats.pad, stats.mad, stats.pdd, stats.mdd);
+  const auto& lines = equip->option.options;
+  context.Reply(
+      "Potential grade 0x{:X} (rank {}, {}), lines {} {} {}; bonus rank {} "
+      "({}), lines {} {} {}",
+      equip->option.grade, equip->GetGrade(),
+      equip->IsReleased() ? "revealed" : "hidden", lines[0], lines[1], lines[2],
+      equip->GetAdditionalGrade(),
+      equip->IsAdditionalReleased() ? "revealed" : "hidden", lines[3], lines[4],
+      lines[5]);
+}
+
+LONEMS_COMMAND("potential", kAdmin, kPotentialUsage,
+               "Sets or reveals the potential of an equip (negative worn).") {
+  const std::span<const std::string_view> args = context.args();
+  const std::optional<int16_t> parsed =
+      args.size() >= 2 ? ParseNumber<int16_t>(args[0]) : std::nullopt;
+  const int16_t position = parsed.value_or(0);
+  const game::inventory::InventoryItem* slot =
+      position != 0 ? context.user()
+                          .character_data()
+                          .inventory(game::inventory::InventoryType::kEquip)
+                          .Find(position)
+                    : nullptr;
+  const auto* equip = slot != nullptr
+                          ? std::get_if<game::item::ItemSlotEquip>(&slot->item)
+                          : nullptr;
+  const wz::ItemTemplate* item =
+      equip != nullptr ? wz::ItemInfo::Get().GetItem(equip->base.item_id)
+                       : nullptr;
+  const game::field::Field* field = context.user().field();
+  if (item == nullptr || field == nullptr || field->rng() == nullptr) {
+    context.Reply("Usage: {}potential {}", kCommandPrefix, kPotentialUsage);
+    return;
+  }
+  game::item::ItemSlotEquip updated = *equip;
+  const bool bonus = args.back() == "bonus";
+  if (args[1] == "reveal") {
+    updated = game::item::ReleasePotential(
+                  {.equip = *equip, .equip_item = *item}, *field->rng())
+                  .equip;
+  } else if (args[1] == "lines") {
+    const size_t count = args.size() - 2 - (bonus ? 1 : 0);
+    if (count < 1 || count > game::item::kMainPotentialOptionCount) {
+      context.Reply("Usage: {}potential {}", kCommandPrefix, kPotentialUsage);
+      return;
+    }
+    const size_t first = bonus ? game::item::kMainPotentialOptionCount : 0;
+    for (size_t line = 0; line < game::item::kMainPotentialOptionCount;
+         ++line) {
+      const std::optional<uint16_t> option =
+          line < count ? ParseNumber<uint16_t>(args[2 + line])
+                       : std::optional<uint16_t>(0);
+      if (!option || (*option != 0 && wz::ItemOptionInfo::Get().GetItemOption(
+                                          *option) == nullptr)) {
+        context.Reply("{} is not an ItemOption.img id.", args[2 + line]);
+        return;
+      }
+      updated.option.options[first + line] = *option;
+    }
+    const auto rank = static_cast<uint8_t>(std::clamp(
+        game::item::GetOptionGrade(updated.option.options[first]), 0,
+        static_cast<int32_t>(game::item::PotentialGrade::kLegendary)));
+    if (bonus) {
+      updated.option.grade = static_cast<uint8_t>(
+          updated.option.grade & ~game::item::kAdditionalHiddenGrade);
+    } else {
+      updated.option.grade = static_cast<uint8_t>(
+          (updated.option.grade & game::item::kAdditionalHiddenGrade) |
+          game::item::kReleasedGrade | rank);
+    }
+  } else {
+    const std::optional<uint8_t> rank = ParseNumber<uint8_t>(args[1]);
+    if (!rank ||
+        *rank > static_cast<uint8_t>(game::item::PotentialGrade::kLegendary)) {
+      context.Reply("Usage: {}potential {}", kCommandPrefix, kPotentialUsage);
+      return;
+    }
+    game::item::SetHiddenPotential(
+        updated, static_cast<game::item::PotentialGrade>(*rank), bonus);
+  }
+  if (!context.user().ReplaceEquip(position, updated)) {
+    context.Reply("The equip at {} could not be changed.", position);
+    return;
+  }
+  context.Reply("Equip {} potential grade 0x{:X}, lines {} {} {} / {} {} {}.",
+                updated.base.item_id, updated.option.grade,
+                updated.option.options[0], updated.option.options[1],
+                updated.option.options[2], updated.option.options[3],
+                updated.option.options[4], updated.option.options[5]);
 }
 
 LONEMS_COMMAND("map", kAdmin, "<field id> [portal]",
@@ -522,11 +617,11 @@ LONEMS_COMMAND("petstat", kAdmin,
   if (args[1] == "level") {
     edit.level = static_cast<uint8_t>(*value);
   } else if (args[1] == "tameness") {
-    edit.tameness = *value;
+    edit.tameness = value;
   } else if (args[1] == "repleteness") {
     edit.repleteness = static_cast<uint8_t>(*value);
   } else if (args[1] == "giant") {
-    edit.giant_rate = *value;
+    edit.giant_rate = value;
   } else {
     context.Reply("Unknown value {}.", args[1]);
     return;
@@ -547,7 +642,7 @@ LONEMS_COMMAND("petskill", kAdmin, "<slot> <bit>",
     return;
   }
   user::PetStatEdit edit;
-  edit.skill = *bit;
+  edit.skill = bit;
   context.Reply(context.user().SetPetStat(*slot, edit)
                     ? "Toggled."
                     : "No pet in that slot.");

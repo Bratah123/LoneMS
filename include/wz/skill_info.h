@@ -424,6 +424,10 @@ class SkillEntry {
   [[nodiscard]] bool pet_passive() const { return pet_passive_; }
   // info2/ignoreCounter (KMST bIgnoreCounter), is_ignore_counter_skill 0xC6CC50
   [[nodiscard]] bool ignore_counter() const { return ignore_counter_; }
+  // info2/mesToBoss: the skill's mob status also lands on a boss
+  [[nodiscard]] bool mes_to_boss() const { return mes_to_boss_; }
+  // info/deadlyAttack (SKILLENTRY +0x154, LoadSkill 0xCCC9F8), no reader
+  [[nodiscard]] bool deadly_attack() const { return deadly_attack_; }
   [[nodiscard]] bool Has(SkillField field) const {
     return slots_[static_cast<size_t>(field)] != kNoSkillFieldSlot;
   }
@@ -458,6 +462,8 @@ class SkillEntry {
   uint16_t growth_level_quest_ = 0;
   bool pet_passive_ = false;
   bool ignore_counter_ = false;
+  bool mes_to_boss_ = false;
+  bool deadly_attack_ = false;
   bool invisible_ = false;
   bool combat_orders_ = false;
   bool disable_ = false;

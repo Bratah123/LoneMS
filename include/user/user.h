@@ -725,6 +725,8 @@ class User : public std::enable_shared_from_this<User> {
   [[nodiscard]] bool dead() const;
   // The death return (CP 85 target 0): HP back, the hold and buffs cleared
   void Revive();
+  // A party revive skill: full HP where the user lies, its affected effect
+  void ReviveInPlace(int32_t skill_id, int32_t level);
   // One LP 529-575 relay of this user, scaled down past the crowd pivot. An
   // essential one is never refused
   [[nodiscard]] bool TakeRemoteRelay(std::chrono::steady_clock::time_point now,
@@ -1129,6 +1131,29 @@ class User : public std::enable_shared_from_this<User> {
   // CP 204 to 212 families the server does not roll yet: refused, unlocked
   void RefuseUpgradeItemUse(const game::item::UpgradeItemUseRequest& request,
                             std::string_view why);
+  // CP 207 / 208: a potential or bonus potential scroll, LP 42 and LP 445
+  void OnItemOptionUpgradeItemUseRequest(
+      const game::item::UpgradeItemUseRequest& request, bool additional,
+      std::chrono::steady_clock::time_point now);
+  // CP 172 cube and stamp types, always answered by LP 42
+  void OnCubeItemUseRequest(int16_t cube_position, int32_t cube_id,
+                            int32_t equip_position,
+                            std::chrono::steady_clock::time_point now);
+  // CP 213: a Use tab cube, LP 42 and LP 450
+  void OnFreeCubeItemUseRequest(int16_t cube_position, int16_t equip_position,
+                                std::chrono::steady_clock::time_point now);
+  // CP 209 (main lines, LP 450) and CP 173 (bonus lines, LP 454)
+  void OnItemSlotExtendItemUseRequest(
+      int16_t stamp_position, int16_t equip_position, bool additional,
+      std::chrono::steady_clock::time_point now);
+  // CP 217: a glass, or Insight for kInsightReleaseSlot. LP 42 and LP 449
+  void OnItemReleaseRequest(int16_t glass_position, int16_t equip_position,
+                            std::chrono::steady_clock::time_point now);
+  // CP 218, not exclusive: applies or drops the pending Black or Memory result
+  void OnMemorialCubeOptionRequest(uint16_t choice, uint64_t token);
+  // Replaces the equip at the position with an edit of itself, one LP 42
+  [[nodiscard]] bool ReplaceEquip(int16_t equip_position,
+                                  const game::item::ItemSlotEquip& updated);
   // CP 847: LP 1196 mode 0 or 1, or mode 3 refused
   void OnGoldHammerRequest(int16_t hammer_position, int32_t hammer_id,
                            int16_t equip_position,
@@ -1184,6 +1209,24 @@ class User : public std::enable_shared_from_this<User> {
   FindUpgradeTarget(int32_t position) const;
   // The Star Force fail streak of the item it was counted on
   [[nodiscard]] int32_t GetHyperUpgradeFailStreak(int64_t item_sn) const;
+  // A cube or stamp from tab, CP 172, 209 or 213
+  void UseCubeItem(game::inventory::InventoryType tab, int16_t cube_position,
+                   int32_t cube_id, int32_t equip_position,
+                   std::chrono::steady_clock::time_point now);
+  void UseItemSlotExtendItem(game::inventory::InventoryType tab,
+                             int16_t stamp_position, int32_t stamp_id,
+                             int32_t equip_position, bool additional,
+                             std::chrono::steady_clock::time_point now);
+  // LP 42 unlock and the cube family's failure effect to the user
+  void RefuseCube(int32_t cube_id, int32_t equip_position, std::string_view why,
+                  bool inventory_full);
+  // LP 450, 452 or 453 by the cube. Success shows to the field
+  void ShowCubeEffect(int32_t cube_id, bool success);
+  // The reveal fee by Insight, what the Red and Black Cube charge too
+  [[nodiscard]] int64_t GetItemReleaseFee(
+      const game::item::UpgradeTarget& target) const;
+  // Drops the held Black or Memory result, LP 257 cleared when send
+  void ClearMemorialCube(bool send);
 
   void RestoreCarriedFamiliar(std::chrono::steady_clock::time_point now);
   [[nodiscard]] game::pet::Pet MakePet(int64_t cash_item_sn,

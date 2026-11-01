@@ -44,6 +44,16 @@ struct TemporaryStatEntry {
 inline constexpr size_t kGuidedBulletMobExtra = 0;
 // TemporaryStat_GuidedBullet 0xD09060: KMST m_dwUserID, who marked it
 inline constexpr size_t kGuidedBulletUserExtra = 1;
+// DecodeForLocal 0x469257 u8 -> SS+0x5E8 mElementalCharge, the charge icon
+inline constexpr size_t kElementalChargeCountExtra = 0;
+// DecodeForLocal 0x46926D u16 -> SS+0x5F4 wElementalCharge, GetPAD 0xD0C6F7
+inline constexpr size_t kElementalChargePadExtra = 1;
+// DecodeForLocal 0x469283 u8 -> SS+0x600 uElementalCharge, the ASR
+inline constexpr size_t kElementalChargeAsrExtra = 2;
+// DecodeForLocal 0x469299 u8 -> SS+0x60C zElementalCharge, SetDamaged cut
+inline constexpr size_t kElementalChargeHitCutExtra = 3;
+// sub_1488110 KnightsAura extra 0 -> SS+0x26C4, nonzero is the caster
+inline constexpr size_t kKnightsAuraModeExtra = 0;
 // DecodeForLocal 0x4696F8 setter 0x437230 -> SS+0x2CD0, KMST bPoseType
 inline constexpr size_t kPoseTypeExtra = 0;
 // usExpireTerm unit: IsExpiredAt 0xD06D60 compares 1000 * term in ms

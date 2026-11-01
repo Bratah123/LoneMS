@@ -85,6 +85,20 @@ bool UseUpgradeCashItem(user::User& client, net::InPacket& packet,
   return true;
 }
 
+// CP 172 cube and stamp types: u32 equip position. False when not one
+bool UseCubeCashItem(user::User& client, net::InPacket& packet,
+                     const int16_t position, const int32_t item_id) {
+  if (game::item::GetCubeCashSlotItemType(item_id) ==
+      game::item::CubeCashSlotItemType::kNone) {
+    return false;
+  }
+  const auto equip_position = static_cast<int32_t>(packet.Decode4());
+  client.OnCubeItemUseRequest(position, item_id,
+                              packet.failed() ? 0 : equip_position,
+                              std::chrono::steady_clock::now());
+  return true;
+}
+
 }  // namespace
 
 // CWvsContext::SendConsumeCashItemUseRequest 0x16B4700 case 95, exclusive
@@ -93,7 +107,8 @@ LONEMS_PACKET_HANDLER(ChannelServer,
   static_cast<void>(packet.Decode4());
   const auto position = static_cast<int16_t>(packet.Decode2());
   const auto item_id = static_cast<int32_t>(packet.Decode4());
-  if (UseUpgradeCashItem(client, packet, position, item_id)) {
+  if (UseUpgradeCashItem(client, packet, position, item_id) ||
+      UseCubeCashItem(client, packet, position, item_id)) {
     return;
   }
   client.socket().SendPacket(net::packets::wvs_context::SetExclRequestSent());

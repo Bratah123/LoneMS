@@ -57,11 +57,14 @@ constexpr uint8_t kNoRemoteSoulBombPoints = 0;
 constexpr uint8_t kRemoteHitNotCritical = 0;
 // CUserRemote::OnHit 0x1578FA0 u32 after the mob id, never read
 constexpr uint32_t kUnknownRemoteHitValue = 0;
-// CUserRemote::OnHit 0x1578FA0 stance flags: bit 0 adds the stance skill id
+// CUserRemote::OnHit 0x1578FA0 stance flags: bit 0 reads a u32, bit 1 jaguar
 constexpr uint8_t kRemoteHitStanceSkillFlag = 0x01;
+// The two bits OnHit 0x1578FA0 reads from the CP 111 stance byte
+constexpr uint8_t kRemoteHitStanceFlags = 0x03;
+// get_stance_skill_id 0xC715B0 a3, used only for jobs 42xx, 4002 and Phantom
+constexpr uint32_t kNoRemoteHitStanceSkill = 0;
 // CUserRemote::OnHit 0x1578FA0 reads a skill id after damage -1
 constexpr int32_t kRemoteHitMissDamage = -1;
-constexpr int32_t kNoRemoteHitMissSkill = 0;
 
 // CUserRemote::OnSkillPrepare 0x1569740 reads the speed below this action
 constexpr uint16_t kRemotePrepareSpeedActionLimit = 0x462;
@@ -219,15 +222,15 @@ OutPacket UserHit(const uint32_t character_id,
       packet.Encode2(static_cast<uint16_t>(hit.reflect_x));
       packet.Encode2(static_cast<uint16_t>(hit.reflect_y));
     }
-    const bool has_stance = hit.stance_skill_id != 0;
-    packet.Encode1(has_stance ? kRemoteHitStanceSkillFlag : 0);
-    if (has_stance) {
-      packet.Encode4(static_cast<uint32_t>(hit.stance_skill_id));
+    const uint8_t stance = hit.stance & kRemoteHitStanceFlags;
+    packet.Encode1(stance);
+    if ((stance & kRemoteHitStanceSkillFlag) != 0) {
+      packet.Encode4(kNoRemoteHitStanceSkill);
     }
   }
   packet.Encode4(static_cast<uint32_t>(damage));
   if (damage == kRemoteHitMissDamage) {
-    packet.Encode4(kNoRemoteHitMissSkill);
+    packet.Encode4(static_cast<uint32_t>(hit.evasion_skill_id));
   }
   return packet;
 }

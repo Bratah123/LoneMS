@@ -8,6 +8,7 @@
 #include <optional>
 #include <span>
 #include <string_view>
+#include <utility>
 #include <variant>
 
 #include "game/character/character_data.h"
@@ -666,8 +667,12 @@ bool HitRequest::Decode(net::InPacket& packet) {
   power_guard_skill_id = static_cast<int32_t>(packet.Decode4());
   reflect_damage = static_cast<int32_t>(packet.Decode4());
   guard = packet.Decode1();
-  const uint8_t has_reflect = packet.Decode1();
-  if (has_reflect != 0 || reflect_damage > 0) {
+  const uint8_t guard_kind = packet.Decode1();
+  if (guard_kind > std::to_underlying(PageGuard::kTouch)) {
+    return false;
+  }
+  page_guard = static_cast<PageGuard>(guard_kind);
+  if (page_guard == PageGuard::kTouch || reflect_damage > 0) {
     [[maybe_unused]] const uint8_t reflect_type = packet.Decode1();
     [[maybe_unused]] const uint32_t reflect_mob_id = packet.Decode4();
     reflect_hit_action = packet.Decode1();
@@ -677,7 +682,7 @@ bool HitRequest::Decode(net::InPacket& packet) {
     reflect_y = static_cast<int16_t>(packet.Decode2());
   }
   stance = packet.Decode1();
-  stance_skill_id = static_cast<int32_t>(packet.Decode4());
+  evasion_skill_id = static_cast<int32_t>(packet.Decode4());
   return !packet.failed();
 }
 

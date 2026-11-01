@@ -36,8 +36,6 @@ constexpr int64_t kPermanentFileTime = 150842304000000000;
 // OnDropEnterField 0x6F83A0 aura: 1 Rare, 2 Epic, 3 Unique, 4 Legendary
 constexpr uint8_t kNoItemAura = 0;
 constexpr uint8_t kLegendaryAura = 4;
-// GW_ItemSlotEquipOpt grade from 17 is the revealed form of 1-4
-constexpr uint8_t kRevealedGradeOffset = 16;
 // OnDropLeaveField 0x6F1B60 reads a u16 delay for an explode
 constexpr uint16_t kNoExplodeDelay = 0;
 
@@ -47,10 +45,7 @@ uint8_t ItemAuraGrade(const game::field::Drop& drop) {
   if (equip == nullptr) {
     return kNoItemAura;
   }
-  uint8_t grade = equip->option.grade;
-  if (grade > kRevealedGradeOffset) {
-    grade -= kRevealedGradeOffset;
-  }
+  const uint8_t grade = equip->GetGrade();
   return grade <= kLegendaryAura ? grade : kNoItemAura;
 }
 

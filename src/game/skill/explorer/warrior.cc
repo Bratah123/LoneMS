@@ -33,22 +33,6 @@ constexpr std::array kCrashedStats{
     mob::MobStatFlag::kPCounter, mob::MobStatFlag::kMCounter,
 };
 
-// ACC and EVA are a buff only above 0, as a debuff shares the same stat
-[[nodiscard]] mob::MobStatFlags GetCrashedStats(const mob::Mob& mob) {
-  mob::MobStatFlags flags;
-  for (const mob::MobStatFlag stat : kCrashedStats) {
-    flags.Set(stat);
-  }
-  for (const mob::MobStatFlag stat :
-       {mob::MobStatFlag::kACC, mob::MobStatFlag::kEVA}) {
-    if (const mob::MobTemporaryStatEntry* entry = mob.GetTemporaryStat(stat);
-        entry != nullptr && entry->value > 0) {
-      flags.Set(stat);
-    }
-  }
-  return flags;
-}
-
 // Each mob the client listed rolls prop on its own
 void CrashTargetMobs(const user::User& user, const wz::SkillEntry& skill,
                      const int32_t level, const SkillUseRequest& request) {
@@ -74,12 +58,28 @@ void CrashTargetMobs(const user::User& user, const wz::SkillEntry& skill,
       continue;
     }
     std::ignore =
-        field->ResetMobTemporaryStat(mob_id, GetCrashedStats(*mob), now);
+        field->ResetMobTemporaryStat(mob_id, GetMobBuffStats(*mob), now);
     std::ignore = field->SetMobTemporaryStat(mob_id, std::span(&crash, 1), now);
   }
 }
 
 }  // namespace
+
+// ACC and EVA are a buff only above 0, as a debuff shares the same stat
+mob::MobStatFlags GetMobBuffStats(const mob::Mob& mob) {
+  mob::MobStatFlags flags;
+  for (const mob::MobStatFlag stat : kCrashedStats) {
+    flags.Set(stat);
+  }
+  for (const mob::MobStatFlag stat :
+       {mob::MobStatFlag::kACC, mob::MobStatFlag::kEVA}) {
+    if (const mob::MobTemporaryStatEntry* entry = mob.GetTemporaryStat(stat);
+        entry != nullptr && entry->value > 0) {
+      flags.Set(stat);
+    }
+  }
+  return flags;
+}
 
 void ApplyMapleWarrior(user::User& user, const wz::SkillEntry& skill,
                        const int32_t level) {

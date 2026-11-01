@@ -43,8 +43,6 @@ constexpr size_t kReincarnationPddRValue = 1;    // CWvsContext+28760
 
 // CUser::IsReincarnation 0x1410050 needs Reincarnation n to be exactly this
 constexpr int32_t kReincarnationActive = 1;
-// NotDamaged n during Final Pact, which DecodeForLocal reads as a u16
-constexpr int32_t kNotDamagedActive = 1;
 
 constexpr int32_t kPercent = 100;
 

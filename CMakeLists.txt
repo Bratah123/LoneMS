@@ -162,6 +162,7 @@ add_library(lonems_core OBJECT
     src/game/item/item.cc
     src/game/item/equipment_enchant.cc
     src/game/item/item_upgrade.cc
+    src/game/item/potential.cc
     src/game/item/item_growth.cc
     src/game/item/item_slot.cc
     src/game/item/item_use.cc
@@ -183,6 +184,9 @@ add_library(lonems_core OBJECT
     src/game/skill/explorer/dragon_knight.cc
     src/game/skill/explorer/fighter.cc
     src/game/skill/explorer/hero.cc
+    src/game/skill/explorer/knight.cc
+    src/game/skill/explorer/page.cc
+    src/game/skill/explorer/paladin.cc
     src/game/skill/explorer/spearman.cc
     src/game/skill/guild/guild_skill.cc
     src/game/skill/explorer/warrior.cc
@@ -221,6 +225,7 @@ add_library(lonems_core OBJECT
     src/net/handlers/wvs_context/inventory_handler.cc
     src/net/handlers/wvs_context/item_use_handler.cc
     src/net/handlers/wvs_context/item_upgrade_handler.cc
+    src/net/handlers/wvs_context/potential_handler.cc
     src/net/handlers/equipment_enchant/equipment_enchant_handler.cc
     src/net/handlers/gold_hammer/gold_hammer_handler.cc
     src/net/handlers/wvs_context/link_skill_handler.cc
@@ -272,6 +277,7 @@ add_library(lonems_core OBJECT
     src/net/packets/key_mapped/key_mapped_packet.cc
     src/net/packets/login/login_packet.cc
     src/net/packets/wvs_context/inventory_packet.cc
+    src/net/packets/wvs_context/cube_packet.cc
     src/net/packets/wvs_context/message_packet.cc
     src/net/packets/wvs_context/monster_book_packet.cc
     src/net/packets/wvs_context/skill_packet.cc

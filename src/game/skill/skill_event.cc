@@ -97,6 +97,8 @@ std::string_view SkillEventName(const SkillEvent event) {
       return "kFieldTick";
     case SkillEvent::kMobHitReflected:
       return "kMobHitReflected";
+    case SkillEvent::kMobHitMissed:
+      return "kMobHitMissed";
     case SkillEvent::kCount:
       break;
   }

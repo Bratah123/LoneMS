@@ -275,6 +275,31 @@ void CharacterData::EncodeHeldItem(net::OutPacket& packet,
   }
 }
 
+// OnWhiteAddtionalCubeResult 0x16AA340 matches the copy to the equip by serial
+void CharacterData::EncodeMemorialCubeItem(net::OutPacket& packet) const {
+  const item::ItemSlot* held = GetItem(inventory::InventoryType::kHeld,
+                                       inventory::kMemorialCubeItemPosition);
+  packet.Encode1(held != nullptr ? 1 : 0);
+  if (held == nullptr) {
+    return;
+  }
+  const auto* copy = std::get_if<item::ItemSlotEquip>(held);
+  const int32_t position = ex_.memorial_cube_equip_position;
+  const item::ItemSlot* equip = std::in_range<int16_t>(position)
+                                    ? GetItem(inventory::InventoryType::kEquip,
+                                              static_cast<int16_t>(position))
+                                    : nullptr;
+  const auto* real =
+      equip != nullptr ? std::get_if<item::ItemSlotEquip>(equip) : nullptr;
+  if (copy == nullptr || real == nullptr) {
+    item::Encode(packet, *held);
+    return;
+  }
+  item::ItemSlotEquip shown = *copy;
+  shown.sn = real->sn;
+  item::Encode(packet, item::ItemSlot(std::move(shown)));
+}
+
 bool CharacterData::DecodeHeldItem(net::InPacket& packet,
                                    const int16_t position) {
   if (packet.Decode1() == 0) {
@@ -740,7 +765,7 @@ void CharacterData::Encode(net::OutPacket& packet, const uint64_t flags) const {
     ex_.farm_sub_info.Encode(packet);
   }
   if (has(dbchar::kMemorialCubeInfo)) {
-    EncodeHeldItem(packet, inventory::kMemorialCubeItemPosition);
+    EncodeMemorialCubeItem(packet);
     if (GetItem(inventory::InventoryType::kHeld,
                 inventory::kMemorialCubeItemPosition) != nullptr) {
       packet.Encode4(static_cast<uint32_t>(ex_.memorial_cube_item_id));

@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <format>
+#include <limits>
 #include <optional>
 #include <ranges>
 #include <span>
@@ -84,7 +85,83 @@ struct Range {
   size_t count = 0;
 };
 
+// ItemOption.img id / 10000 is the grade band, (id % 10000) / 1000 the kind
+constexpr int32_t kOptionBandDivisor = 10'000;
+constexpr int32_t kOptionKindDivisor = 1'000;
+constexpr int32_t kMainOptionKind = 0;
+constexpr int32_t kAdditionalOptionKind = 2;
+
+// ItemOption.img info/optionType: the equip classes an option rolls on
+enum class OptionType : int32_t {
+  kAnyEquip = 0,
+  kWeapon = 10,
+  kAnyExceptWeapon = 11,
+  kArmor = 20,
+  kAccessory = 40,
+  kCap = 51,
+  kClothes = 52,
+  kPants = 53,
+  kGloves = 54,
+  kShoes = 55,
+};
+
+[[nodiscard]] bool IsWeaponPart(const OptionPart part) {
+  return part == OptionPart::kWeapon || part == OptionPart::kSecondary ||
+         part == OptionPart::kEmblem;
+}
+
+[[nodiscard]] bool IsArmorPart(const OptionPart part) {
+  switch (part) {
+    case OptionPart::kSecondary:
+    case OptionPart::kCap:
+    case OptionPart::kClothes:
+    case OptionPart::kLongcoat:
+    case OptionPart::kPants:
+    case OptionPart::kShoes:
+    case OptionPart::kGloves:
+    case OptionPart::kCape:
+    case OptionPart::kBelt:
+    case OptionPart::kShoulder:
+      return true;
+    default:
+      return false;
+  }
+}
+
+[[nodiscard]] size_t PotentialBucket(const int32_t band, const bool additional,
+                                     const OptionPart part) {
+  return ((static_cast<size_t>(band) * 2) + (additional ? 1 : 0)) *
+             kOptionPartCount +
+         static_cast<size_t>(part);
+}
+
 }  // namespace
+
+bool IsOptionTypeForPart(const int32_t option_type, const OptionPart part) {
+  switch (static_cast<OptionType>(option_type)) {
+    case OptionType::kAnyEquip:
+      return true;
+    case OptionType::kWeapon:
+      return IsWeaponPart(part);
+    case OptionType::kAnyExceptWeapon:
+      return !IsWeaponPart(part);
+    case OptionType::kArmor:
+      return IsArmorPart(part);
+    case OptionType::kAccessory:
+      return part == OptionPart::kAccessory;
+    case OptionType::kCap:
+      return part == OptionPart::kCap;
+    case OptionType::kClothes:
+      return part == OptionPart::kClothes || part == OptionPart::kLongcoat;
+    case OptionType::kPants:
+      return part == OptionPart::kPants || part == OptionPart::kLongcoat;
+    case OptionType::kGloves:
+      return part == OptionPart::kGloves;
+    case OptionType::kShoes:
+      return part == OptionPart::kShoes;
+  }
+  return false;
+}
 
 const ItemOptionLevelData* ItemOptionEntry::GetLevelData(
     const int32_t level) const {
@@ -187,7 +264,65 @@ ItemOptionInfo ItemOptionInfo::Load(const WzPackage& item_wz,
   info.LoadEquipFixedOptions(items);
   info.LoadSocketOptions(items);
   info.LoadSkillOptions(item_wz);
+  info.LoadPotentialOptions();
   return info;
+}
+
+void ItemOptionInfo::LoadPotentialOptions() {
+  struct Entry {
+    size_t bucket = 0;
+    PotentialOptionCandidate candidate;
+  };
+  std::vector<Entry> entries;
+  for (const ItemOptionEntry& option : options_) {
+    const int32_t id = option.option_id();
+    const int32_t band = id / kOptionBandDivisor;
+    const int32_t kind = id % kOptionBandDivisor / kOptionKindDivisor;
+    if (band < 0 || band >= kPotentialOptionBandCount ||
+        (kind != kMainOptionKind && kind != kAdditionalOptionKind) ||
+        option.option_block() != 0 || option.levels().empty()) {
+      continue;
+    }
+    for (size_t part = 0; part < kOptionPartCount; ++part) {
+      if (!IsOptionTypeForPart(option.option_type(),
+                               static_cast<OptionPart>(part))) {
+        continue;
+      }
+      entries.push_back(
+          {.bucket = PotentialBucket(band, kind == kAdditionalOptionKind,
+                                     static_cast<OptionPart>(part)),
+           .candidate = {
+               .option_id = static_cast<uint16_t>(id),
+               .weight = static_cast<uint16_t>(std::clamp<int32_t>(
+                   option.weight(), 0, std::numeric_limits<uint16_t>::max())),
+               .req_level = option.req_level()}});
+    }
+  }
+  std::ranges::sort(entries, [](const Entry& a, const Entry& b) {
+    return a.bucket != b.bucket ? a.bucket < b.bucket
+                                : a.candidate.req_level < b.candidate.req_level;
+  });
+  potential_candidates_.reserve(entries.size());
+  for (const Entry& entry : entries) {
+    CandidateRange& range = potential_buckets_[entry.bucket];
+    if (range.count == 0) {
+      range.offset = static_cast<uint32_t>(potential_candidates_.size());
+    }
+    ++range.count;
+    potential_candidates_.push_back(entry.candidate);
+  }
+  stats_.potential_candidates = potential_candidates_.size();
+}
+
+std::span<const PotentialOptionCandidate> ItemOptionInfo::GetPotentialOptions(
+    const int32_t band, const bool additional, const OptionPart part) const {
+  if (band < 0 || band >= kPotentialOptionBandCount ||
+      static_cast<size_t>(part) >= kOptionPartCount) {
+    return {};
+  }
+  const CandidateRange& range =
+      potential_buckets_[PotentialBucket(band, additional, part)];
+  return std::span(potential_candidates_).subspan(range.offset, range.count);
 }
 
 void ItemOptionInfo::LoadSkillOptions(const WzPackage& item_wz) {

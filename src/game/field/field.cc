@@ -1201,11 +1201,26 @@ void Field::OnUserHitByMob(user::User& user, const combat::HitRequest& hit,
     return;
   }
   if (hit.damage <= 0) {
+    if (hit.by_mob()) {
+      game::skill::SkillEventData missed;
+      missed.mob_hit_missed = {.mob_id = hit.mob_id,
+                               .damage = hit.damage,
+                               .page_guard = hit.page_guard,
+                               .guard = hit.guard};
+      game::skill::RunSkillEvents(user, game::skill::SkillEvent::kMobHitMissed,
+                                  missed);
+    }
     if (hit.attack_index != combat::kHitBySkillObject &&
         user.TakeRemoteRelay(now, false)) {
-      user_pool_.BroadcastCoalesced(net::packets::user_remote::UserHit(
-                                        user.character_id(), hit, hit.damage),
-                                    &user);
+      // Viewers show the evasion skill's effect, so only a learned one goes
+      combat::HitRequest relayed = hit;
+      if (!user.GetLearnedSkill(hit.evasion_skill_id).learned()) {
+        relayed.evasion_skill_id = 0;
+      }
+      user_pool_.BroadcastCoalesced(
+          net::packets::user_remote::UserHit(user.character_id(), relayed,
+                                             relayed.damage),
+          &user);
     }
     return;
   }
@@ -1257,8 +1272,8 @@ void Field::OnUserHitByMob(user::User& user, const combat::HitRequest& hit,
                                    .skill_id = hit.power_guard_skill_id,
                                    .damage = hit.reflect_damage,
                                    .hp_before_hit = hp_before_hit};
-    game::skill::RunSkillEvents(
-        user, game::skill::SkillEvent::kMobHitReflected, reflected);
+    game::skill::RunSkillEvents(user, game::skill::SkillEvent::kMobHitReflected,
+                                reflected);
   }
   if (relay && user.TakeRemoteRelay(now, false)) {
     user_pool_.BroadcastCoalesced(
@@ -1326,8 +1341,11 @@ bool Field::ApplyMobDisease(user::User& user, const int32_t skill,
     return false;
   }
   // The client rolls no disease, so this status resistance roll is inferred
-  const int32_t resist =
-      user.passive_skill_data().asr_r + user.secondary_stat().inc_asr_r();
+  const int32_t resist = user.passive_skill_data().asr_r +
+                         user.secondary_stat().inc_asr_r() +
+                         user.temporary_stats().GetExtra(
+                             stat::CharacterTemporaryStat::kElementalCharge,
+                             stat::kElementalChargeAsrExtra);
   if (data->ignore_resist == 0 && resist > 0 &&
       (rng() == nullptr || rng()->NextInt(0, kPercent - 1) < resist)) {
     return false;
@@ -1613,7 +1631,8 @@ size_t Field::DropRewards(const wz::MobTemplate& mob, const int16_t x,
                               .count = roll.count,
                               .source = item::ItemSource::kMobDrop,
                               .period_millis = 0,
-                              .variance = item::ItemVariance::kNormal},
+                              .variance = item::ItemVariance::kNormal,
+                              .potential = item::ItemPotential::kDropRoll},
               now_millis, rng);
       if (!created) {
         util::LogError("[Field {}] Mob {} reward {} x{} not created: {}",
@@ -1773,13 +1792,11 @@ void Field::OnPetDropPickUp(user::User& user,
     refusal = "no such pet";
   } else if ((owner_item->attribute & pet::kPetAttributePickUpOff) != 0) {
     refusal = "pick-up is off";
-  } else if (drop == nullptr || !drop->IsShown(now) ||
-             !drop->pet_may_pick_up) {
+  } else if (drop == nullptr || !drop->IsShown(now) || !drop->pet_may_pick_up) {
     refusal = "no such drop";
   } else if (!drop->CanPickUp(user.character_id(), now) ||
              (!pet::HasSkill(*owner_item, pet::PetSkill::kPickUpAll) &&
-              drop->own_type == DropOwnType::kUser &&
-              drop->owner_id != 0 &&
+              drop->own_type == DropOwnType::kUser && drop->owner_id != 0 &&
               drop->owner_id != user.character_id())) {
     refusal = "the drop belongs to another character";
   } else if (std::abs(request.x - drop->x) > constants::kPetPickUpRangeX ||
@@ -1789,8 +1806,7 @@ void Field::OnPetDropPickUp(user::User& user,
     refusal = "out of range";
   }
   if (refusal == nullptr && drop->item.has_value()) {
-    const wz::ItemTemplate* item =
-        wz::ItemInfo::Get().GetItem(drop->item_id());
+    const wz::ItemTemplate* item = wz::ItemInfo::Get().GetItem(drop->item_id());
     if (item == nullptr || !pet::CanPickUpItem(*owner_item, *item)) {
       refusal = "the pet cannot take the item";
     }

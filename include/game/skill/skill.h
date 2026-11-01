@@ -55,7 +55,7 @@ namespace lonems::game::skill {
 [[nodiscard]] bool IsFieldTransferSkill(int32_t skill_id);
 
 // DoActiveSkill_StatChange 0x1547090 flag 4 lists the mobs in the level's rect
-[[nodiscard]] bool IsMagicCrashSkill(int32_t skill_id);
+[[nodiscard]] bool IsTargetMobSkill(int32_t skill_id);
 
 enum class FieldTransferError : uint8_t {
   kPortalScrollLimit,

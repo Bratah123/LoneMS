@@ -20,6 +20,12 @@ inline constexpr int64_t kFileTimeTicksPerMilli = 10000;
       .count();
 }
 
+[[nodiscard]] inline int64_t NowSteadyMillis() {
+  return std::chrono::duration_cast<std::chrono::milliseconds>(
+             std::chrono::steady_clock::now().time_since_epoch())
+      .count();
+}
+
 [[nodiscard]] inline double MillisSince(
     const std::chrono::steady_clock::time_point start) {
   return std::chrono::duration<double, std::milli>(
@@ -48,8 +54,8 @@ inline constexpr int64_t kFileTimeTicksPerMilli = 10000;
   return unix_millis == 0 ? unset_file_time : UnixMillisToFileTime(unix_millis);
 }
 
-[[nodiscard]] constexpr int64_t FromFileTime(const int64_t file_time,
-                                             const int64_t unset_file_time = 0) {
+[[nodiscard]] constexpr int64_t FromFileTime(
+    const int64_t file_time, const int64_t unset_file_time = 0) {
   return file_time == unset_file_time ? 0 : FileTimeToUnixMillis(file_time);
 }
 

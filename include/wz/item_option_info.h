@@ -1,6 +1,7 @@
 #ifndef LONEMS_WZ_ITEM_OPTION_INFO_H_
 #define LONEMS_WZ_ITEM_OPTION_INFO_H_
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -184,6 +185,38 @@ struct ItemSkillOption {
   int32_t skill_id = 0;
 };
 
+// The equip class a potential line is rolled for, by its item id
+enum class OptionPart : uint8_t {
+  kWeapon,
+  kSecondary,
+  kEmblem,
+  kCap,
+  kClothes,
+  kLongcoat,
+  kPants,
+  kShoes,
+  kGloves,
+  kCape,
+  kBelt,
+  kShoulder,
+  kAccessory,
+  kOther,
+};
+inline constexpr size_t kOptionPartCount = 14;
+
+// ItemOption.img id / 10000 bands a potential line can roll from, 0 to 4
+inline constexpr int32_t kPotentialOptionBandCount = 5;
+
+// Whether an ItemOption.img optionType may roll on that equip class
+[[nodiscard]] bool IsOptionTypeForPart(int32_t option_type, OptionPart part);
+
+// One option a potential line can roll, in a span sorted by req_level
+struct PotentialOptionCandidate {
+  uint16_t option_id = 0;
+  uint16_t weight = 0;
+  int32_t req_level = 0;
+};
+
 struct ItemOptionInfoStats {
   size_t options = 0;
   size_t levels = 0;
@@ -191,6 +224,7 @@ struct ItemOptionInfoStats {
   size_t ignored_keys = 0;
   size_t socket_options = 0;
   size_t skill_options = 0;
+  size_t potential_candidates = 0;
 };
 
 // Item.wz/ItemOption.img and the fixed options of the Character.wz equips
@@ -231,14 +265,25 @@ class ItemOptionInfo {
   [[nodiscard]] std::span<const ItemSkillOption> skill_options() const {
     return skill_options_;
   }
+  // The main (or bonus) options of a band for an equip class, by req_level
+  [[nodiscard]] std::span<const PotentialOptionCandidate> GetPotentialOptions(
+      int32_t band, bool additional, OptionPart part) const;
   [[nodiscard]] const ItemOptionInfoStats& stats() const { return stats_; }
 
  private:
+  struct CandidateRange {
+    uint32_t offset = 0;
+    uint32_t count = 0;
+  };
+  static constexpr size_t kPotentialBucketCount =
+      static_cast<size_t>(kPotentialOptionBandCount) * 2 * kOptionPartCount;
+
   ItemOptionInfo() = default;
 
   void LoadEquipFixedOptions(const ItemInfo& items);
   void LoadSocketOptions(const ItemInfo& items);
   void LoadSkillOptions(const WzPackage& item_wz);
+  void LoadPotentialOptions();
 
   std::vector<ItemOptionEntry> options_;
   std::vector<int32_t> option_ids_;
@@ -249,6 +294,8 @@ class ItemOptionInfo {
   std::vector<SocketOption> socket_options_;
   std::vector<ItemOptionValue> socket_values_;
   std::vector<ItemSkillOption> skill_options_;
+  std::vector<PotentialOptionCandidate> potential_candidates_;
+  std::array<CandidateRange, kPotentialBucketCount> potential_buckets_{};
   ItemOptionInfoStats stats_;
 };
 

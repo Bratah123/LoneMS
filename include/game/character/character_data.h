@@ -340,6 +340,8 @@ class CharacterData {
   void EncodeBags(net::OutPacket& packet, inventory::InventoryType type) const;
   void DecodeBags(net::InPacket& packet, inventory::InventoryType type);
   void EncodeHeldItem(net::OutPacket& packet, int16_t position) const;
+  // The held Black or Memory result, shown with its equip's serial
+  void EncodeMemorialCubeItem(net::OutPacket& packet) const;
   [[nodiscard]] bool DecodeHeldItem(net::InPacket& packet, int16_t position);
 
   CharacterStat character_stat_;

@@ -4,6 +4,7 @@
 #include <cstdint>
 
 #include "game/constants/enchant_constants.h"
+#include "game/item/item_slot.h"
 #include "net/packet.h"
 
 namespace lonems::net::packets::user {
@@ -23,6 +24,34 @@ struct ItemUpgradeEffect {
 // LP 445, to the field with the user included
 [[nodiscard]] OutPacket UserShowItemUpgradeEffect(
     uint32_t character_id, const ItemUpgradeEffect& effect);
+
+// LP 449, to the user only (CUser::ShowItemReleaseEffect 0x145E860)
+[[nodiscard]] OutPacket UserShowItemReleaseEffect(uint32_t character_id,
+                                                  int16_t equip_position,
+                                                  bool additional);
+
+// LP 450, CUser::ShowItemUnreleaseEffect 0x145F030
+[[nodiscard]] OutPacket UserShowItemUnreleaseEffect(uint32_t character_id,
+                                                    bool success,
+                                                    int32_t item_id);
+
+// LP 452, CUser::ShowItemMemorialCubeEffect 0x145F3D0
+[[nodiscard]] OutPacket UserShowItemMemorialCubeEffect(uint32_t character_id,
+                                                       bool success,
+                                                       int32_t cube_id);
+
+// LP 453, CUser::ShowItemAdditionalUnReleaseEffect 0x1461F40
+[[nodiscard]] OutPacket UserShowItemAdditionalUnReleaseEffect(
+    uint32_t character_id, bool success, int32_t cube_id);
+
+// LP 454, CUser::ShowItemAdditionalSlotExtendEffect 0x1462200
+[[nodiscard]] OutPacket UserShowItemAdditionalSlotExtendEffect(
+    uint32_t character_id, bool success, int32_t item_id, bool destroyed);
+
+// LP 457, to the user only: CUser::OnRedCubeResult 0x1416290 opens a dialog
+[[nodiscard]] OutPacket UserRedCubeResult(
+    uint32_t character_id, bool grade_up, int32_t cube_id,
+    int16_t equip_position, const game::item::ItemSlotEquip& item);
 
 }  // namespace lonems::net::packets::user
 

@@ -203,6 +203,15 @@ constexpr int32_t kMobSkillReasonLevelShift = 16;
 constexpr int64_t kMillisPerSecond = 1000;
 // Distinct attack disease ids the startup coverage log lists
 constexpr size_t kDiseaseCoverageIds = 32;
+// Distinct missing MobSkill.img levels the startup coverage log lists
+constexpr size_t kMissingLevelCoverageIds = 32;
+
+struct MissingMobSkillLevel {
+  int32_t skill = 0;
+  int32_t level = 0;
+  int32_t first_template = 0;
+  size_t templates = 0;
+};
 [[nodiscard]] const DiseaseStat* FindDiseaseStat(const int32_t skill) {
   const auto* const found =
       std::ranges::find_if(kDiseaseStats, [&](const DiseaseStat& entry) {
@@ -917,6 +926,8 @@ void LogMobSkillCoverage(const wz::MobInfo& mobs) {
   size_t attack_diseases_applied = 0;
   std::array<std::pair<int32_t, size_t>, kDiseaseCoverageIds> skipped{};
   size_t skipped_kinds = 0;
+  std::array<MissingMobSkillLevel, kMissingLevelCoverageIds> missing{};
+  size_t missing_kinds = 0;
   for (const wz::MobTemplate& mob_template : mobs.mobs()) {
     for (const wz::MobAttackInfo& attack : mob_template.attacks()) {
       if (attack.disease <= 0) {
@@ -962,10 +973,21 @@ void LogMobSkillCoverage(const wz::MobInfo& mobs) {
       if (wz::SkillInfo::Get().GetMobSkillLevelData(entry.skill, entry.level) ==
           nullptr) {
         ++missing_level;
-        util::LogWarn(
-            "[MobSkill] {} slot {} names ({}, {}), a level "
-            "MobSkill.img lacks",
-            mob_template.template_id(), index, entry.skill, entry.level);
+        const std::span<MissingMobSkillLevel> seen =
+            std::span(missing).first(missing_kinds);
+        const auto kind =
+            std::ranges::find_if(seen, [&](const MissingMobSkillLevel& pair) {
+              return pair.skill == entry.skill && pair.level == entry.level;
+            });
+        if (kind != seen.end()) {
+          ++kind->templates;
+        } else if (missing_kinds < missing.size()) {
+          missing[missing_kinds++] = {
+              .skill = entry.skill,
+              .level = entry.level,
+              .first_template = mob_template.template_id(),
+              .templates = 1};
+        }
         continue;
       }
       ++lost[static_cast<size_t>(GetMobSkillFamily(entry.skill))];
@@ -992,6 +1014,13 @@ void LogMobSkillCoverage(const wz::MobInfo& mobs) {
       lost[static_cast<size_t>(MobSkillFamily::kSummon)],
       lost[static_cast<size_t>(MobSkillFamily::kUnsupported)], missing_level,
       over_cap);
+  for (const MissingMobSkillLevel& pair :
+       std::span(missing).first(missing_kinds)) {
+    util::LogWarn(
+        "[MobSkill] MobSkill.img lacks ({}, {}), named by {} templates "
+        "(first {})",
+        pair.skill, pair.level, pair.templates, pair.first_template);
+  }
   std::string skipped_text;
   for (const auto& [disease, count] : std::span(skipped).first(skipped_kinds)) {
     skipped_text += std::format(" {} x{}", disease, count);

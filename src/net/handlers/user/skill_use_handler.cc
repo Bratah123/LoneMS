@@ -146,7 +146,7 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserSkillUseRequest) {
     affected_member_bits = DecodeAffectedMemberBits(packet, skill_id);
   }
   game::skill::SkillTargetMobs target_mobs;
-  if (packet.failed() || (game::skill::IsMagicCrashSkill(skill_id) &&
+  if (packet.failed() || (game::skill::IsTargetMobSkill(skill_id) &&
                           !DecodeTargetMobs(packet, target_mobs))) {
     RefuseSkillUse(server, client, skill_id, "malformed tail");
     return;

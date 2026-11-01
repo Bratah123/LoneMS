@@ -24,6 +24,7 @@ class CharacterData;
 
 namespace lonems::game::combat {
 struct AttackResult;
+enum class PageGuard : uint8_t;
 }  // namespace lonems::game::combat
 
 namespace lonems::game::summoned {
@@ -55,6 +56,8 @@ enum class SkillEvent : uint8_t {
   kFieldTick,
   // A CP 111 hit that named a reflect, after its HP loss
   kMobHitReflected,
+  // A CP 111 hit by a mob that took no HP, before its relay
+  kMobHitMissed,
   kCount,
 };
 
@@ -113,6 +116,14 @@ struct SkillEventData {
     // The HP before the hit, which caps get_mob_damage_by_powerguard's share
     int32_t hp_before_hit = 0;
   };
+  struct MobHitMissed {
+    uint32_t mob_id = 0;
+    // 0 for a guard or a block, -1 for an evasion
+    int32_t damage = 0;
+    combat::PageGuard page_guard{};
+    // The Parashock member guard of CheckMissByGuardSkill 0x1498740
+    uint8_t guard = 0;
+  };
 
   // Nonzero runs only that skill's hooks: the reason that ended, the summon
   int32_t subject_skill_id = 0;
@@ -123,6 +134,7 @@ struct SkillEventData {
   TemporaryStatSet temporary_stat_set;
   SummonedRemoved summoned_removed;
   MobHitReflected mob_hit_reflected;
+  MobHitMissed mob_hit_missed;
 };
 
 // The learned level, 0 for a buff or value held without the skill

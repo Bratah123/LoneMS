@@ -141,8 +141,14 @@ struct CashItemOption {
   void Decode(net::InPacket& packet);
 };
 
+// GW_ItemSlotEquip::GetGrade 0x6BCCF0: the low nibble of nGrade is the rank
+inline constexpr uint8_t kRankMask = 0xF;
 // 0x6BCCD0 reads nGrade bit 4
 inline constexpr uint8_t kReleasedGrade = 0x10;
+// GetAdditionalGrade 0x6BCDB0: line 3 below 10 is a hidden bonus rank
+inline constexpr uint16_t kAdditionalGradeLineMin = 10;
+// The same function grades a revealed line 3 by id / 10000
+inline constexpr uint16_t kOptionGradeDivisor = 10'000;
 // 0x6BCCB0: bit 5 of nGrade hides the bonus lines
 inline constexpr uint8_t kAdditionalHiddenGrade = 0x20;
 // 0x6BCF70 reads bit 7 of nSpecialAttribute
@@ -152,6 +158,8 @@ inline constexpr int16_t kCubeExOptLv2Attribute = 0x800;
 inline constexpr int16_t kCubeExOptLv1Attribute = 0x400;
 // GW_ItemSlotEquip::SetProtected 0x6BD070 sets bit 0, the item seal
 inline constexpr int16_t kProtectedAttribute = 0x1;
+// GW_ItemSlotEquip::IsBindedItem 0x6BCAF0 reads bit 3: not tradeable
+inline constexpr int16_t kBindedAttribute = 0x8;
 // GW_ItemSlotEquip vtable 0x1ADA2E8 +36 IsBarrierEffectApplied
 inline constexpr int16_t kBarrierAttribute = 0x100;
 // The same vtable +40 IsLuckyDayEffectApplied
@@ -196,6 +204,17 @@ struct ItemSlotEquip {
   // GW_ItemSlotEquip::IsAdditionalReleased (vtable +316, 0x6BCCB0)
   [[nodiscard]] bool IsAdditionalReleased() const {
     return (option.grade & kAdditionalHiddenGrade) == 0;
+  }
+  // GW_ItemSlotEquip::GetGrade (vtable +184, 0x6BCCF0)
+  [[nodiscard]] uint8_t GetGrade() const { return option.grade & kRankMask; }
+  // GW_ItemSlotEquip::GetAdditionalGrade (vtable +212, 0x6BCDB0)
+  [[nodiscard]] int32_t GetAdditionalGrade() const {
+    const uint16_t line = option.options[kMainPotentialOptionCount];
+    return line >= kAdditionalGradeLineMin ? line / kOptionGradeDivisor : line;
+  }
+  // GW_ItemSlotEquip::IsAdditionalOPT 0x6BCD80
+  [[nodiscard]] bool IsAdditionalOpt() const {
+    return option.options[kMainPotentialOptionCount] != 0;
   }
   // GW_ItemSlotEquip::IsVestige 0x6BCF70
   [[nodiscard]] bool IsVestige() const {
