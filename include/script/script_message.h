@@ -93,7 +93,21 @@ struct AskMenu {
       net::InPacket& packet) const;
 };
 
-using ScriptMessage = std::variant<Say, AskYesNo, AskText, AskNumber, AskMenu>;
+// OnAskPet 0xC47490, OnAskPetAll 0xC479C0, OnAskActionPetEvolution 0xC47F00
+struct AskPet {
+  ScriptMessageType type = ScriptMessageType::kAskPet;
+  std::string text;
+  std::vector<int64_t> pets;
+  // OnAskPetAll 0xC479C0 second u8
+  bool all_flag = false;
+
+  void Encode(net::OutPacket& packet) const;
+  [[nodiscard]] std::expected<ScriptAnswer, AnswerReject> Validate(
+      net::InPacket& packet) const;
+};
+
+using ScriptMessage =
+    std::variant<Say, AskYesNo, AskText, AskNumber, AskMenu, AskPet>;
 
 [[nodiscard]] ScriptMessageType MessageType(const ScriptMessage& message);
 

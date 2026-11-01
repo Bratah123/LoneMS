@@ -15,8 +15,6 @@ name = "Pet"
 count = 1
 priority = 1
 pb_cash = 30
-pb_point = 30
-pb_gift = 30
 gender = "both"
 refundable = true
 on_sale = true
@@ -92,11 +90,22 @@ commodity = [
 ]
 
 # ------------------------------------------------------------
-# Pet > Pet Use (2)
+# Pet > Pet Use (13)
 # ------------------------------------------------------------
 [[sub]]
 name = "Pet Use"
 commodity = [
+  { sn = 10002891, item = 5781000, price = 5700, priority = 80, class = 0 },  # Chroma Bean Dye Coupon
+  { sn = 10002892, item = 5781001, price = 5700, priority = 80, class = 0 },  # Pink Bean Dye Coupon
+  { sn = 10002965, item = 5781002, price = 5700, priority = 80, class = 0 },  # Demon Pet Dye Coupon
+  { sn = 10003290, item = 5781004, price = 5700, priority = 100, class = 0 },  # Roo-bot Paint Coupon
+  { sn = 10001601, item = 5781006, price = 5700, priority = 80, class = 0 },  # Dillo Dye Coupon
+  { sn = 10001841, item = 5781007, price = 5700, priority = 80, class = 0 },  # Chestnut Dye Coupon
+  { sn = 10001842, item = 5781008, price = 5700, priority = 80, class = 0 },  # Candle Pet Dye Coupon
+  { sn = 10001844, item = 5781009, price = 5700, priority = 80, class = 0 },  # Creampuff Pet Dye Coupon
+  { sn = 10001845, item = 5781010, price = 5700, priority = 80, class = 0 },  # Pengy Pet Dye Coupon
+  { sn = 10001846, item = 5781011, price = 5700, priority = 80, class = 0 },  # Chihuahua Dye Coupon
+  { sn = 10001847, item = 5781013, price = 5700, priority = 80, class = 0 },  # Chameleon Pet Dye Coupon
   { sn = 10000113, item = 5170000, price = 2700, priority = 3 },  # Pet Name Tag
   { sn = 10000132, item = 5180000, price = 3700, priority = 8, class = 2 },  # Water of Life
 ]
@@ -110,7 +119,7 @@ commodity = [
 ]
 
 # ------------------------------------------------------------
-# Pet > Pet Skills (7)
+# Pet > Pet Skills (17)
 # ------------------------------------------------------------
 [[sub]]
 name = "Pet Skills"
@@ -122,4 +131,14 @@ commodity = [
   { sn = 10000809, item = 5190004, price = 3200, priority = 30, class = 2 },  # Expired Pickup Skill
   { sn = 10001296, item = 5190005, price = 4700, priority = 80, class = 0 },  # Ignore Item Skill 
   { sn = 10001297, item = 5190006, price = 4300, priority = 80, class = 0 },  # Auto MP Potion Skill
+  { sn = 10001578, item = 5190009, price = 4300, priority = 80, class = 0 },  # Auto All Cure Skill
+  { sn = 10001586, item = 5190012, price = 5000, priority = 80, class = 0 },  # Fatten Up Skill
+  { sn = 10001593, item = 5190013, price = 5000, priority = 80, class = 0 },  # Open Pet Shop Skill
+  { sn = 10002323, item = 5190010, price = 3200, priority = 80, class = 0 },  # Auto Buff Skill
+  { sn = 10100206, item = 5190011, price = 7400, priority = 85, class = 0 },  # Auto Feed and Movement Skill
+  { sn = 10000810, item = 5191000, price = 500, priority = 9, class = 0 },  # (-) Delete Item Pick-Up
+  { sn = 10000811, item = 5191001, price = 500, priority = 9, class = 0 },  # (-) Delete HP Charge
+  { sn = 10000812, item = 5191002, price = 500, priority = 9, class = 0 },  # (-)Delete Expand Range
+  { sn = 10000813, item = 5191003, price = 500, priority = 9, class = 0 },  # (-) Delete Automatic Pick-Up
+  { sn = 10000814, item = 5191004, price = 500, priority = 88, class = 0 },  # (-) Delete Pick up Leftover Item & Meso
 ]

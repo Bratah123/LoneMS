@@ -104,6 +104,11 @@ struct MobTemporaryStatEntry {
   std::array<int32_t, layout::kMaxMobStatExtras> extra{};
 };
 
+// DecodeTemporary 0xD2A274 -> MobStat +612, whose attacks take the rate
+inline constexpr size_t kAddDamPartyOwnerExtra = 0;
+// DecodeTemporary 0xD2A281 -> MobStat +604, whose party takes it too
+inline constexpr size_t kAddDamPartyPartyExtra = 1;
+
 // MobStat::BURNED_INFO::Decode 0xD074E0: one damage over time on the mob
 struct BurnedInfo {
   uint32_t character_id = 0;
@@ -120,6 +125,14 @@ struct BurnedInfo {
   int32_t attack_delay = 0;
   // BURNED_INFO +0x2C, which no client code reads
   int32_t unknown_burned_44 = 0;
+  // When the next tick lands, Field::SetMobBurned sets it
+  MobStatClock::time_point next_tick = MobStatClock::time_point::min();
+};
+
+// One tick of a burn that came due
+struct BurnTick {
+  uint32_t character_id = 0;
+  int32_t damage = 0;
 };
 // At most this many burns on one mob, LP 768 sends the count as a u8
 inline constexpr size_t kMaxBurnedInfos = 16;
@@ -216,6 +229,9 @@ class Mob {
   // Adds the burn or replaces its character's burn of that skill, and keeps
   // Burned until the last one ends. Empty flags when the list is full
   MobStatFlags SetBurned(const BurnedInfo& burn);
+  // The next tick due at now, moved one interval on. nullopt for none
+  [[nodiscard]] std::optional<BurnTick> TakeDueBurnTick(
+      MobStatClock::time_point now);
   // MobStat +0x2EC, the string LP 768 sends for LinkTeam
   [[nodiscard]] std::string_view link_team() const { return link_team_; }
   // Set before the LinkTeam status. Its reset clears it

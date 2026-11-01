@@ -9,6 +9,10 @@
 #include "net/packet.h"
 #include "user/direction_mode.h"
 
+namespace lonems::game::pet {
+enum class PetEffect : uint8_t;
+}  // namespace lonems::game::pet
+
 namespace lonems::game::skill {
 struct FinalAttackGrant;
 }  // namespace lonems::game::skill
@@ -223,6 +227,13 @@ struct UserChatMessage {
 // CUserLocal::OnPacket -> CUser::OnEffect 0x14659E0, no character id
 [[nodiscard]] OutPacket UserEffectLocal(UserEffectType type);
 
+// 0x14659E0 case 8: u8 effect, u32 slot, then CPet::ShowEffect 0xBC44C0
+[[nodiscard]] OutPacket UserEffectLocalPet(game::pet::PetEffect effect,
+                                           uint8_t slot);
+[[nodiscard]] OutPacket UserEffectRemotePet(uint32_t character_id,
+                                            game::pet::PetEffect effect,
+                                            uint8_t slot);
+
 // What CUser::OnEffect 0x14659E0 case 7 reads per line
 struct QuestEffectItem {
   int32_t item_id = 0;
@@ -244,6 +255,17 @@ struct QuestEffectItem {
 [[nodiscard]] OutPacket UserEffectRemoteSkillUse(
     uint32_t character_id, int32_t skill_id, int32_t character_level,
     std::optional<int32_t> skill_level, std::span<const int32_t> tail);
+
+// 0x14659E0 case 1 for 1320016 and 22160000: the SkillUse head, u8 show
+[[nodiscard]] OutPacket UserEffectLocalPassiveToggle(int32_t skill_id,
+                                                     int32_t character_level,
+                                                     int32_t skill_level,
+                                                     bool show);
+[[nodiscard]] OutPacket UserEffectRemotePassiveToggle(uint32_t character_id,
+                                                      int32_t skill_id,
+                                                      int32_t character_level,
+                                                      int32_t skill_level,
+                                                      bool show);
 
 // 0x14659E0 case 9 SkillSpecial for Dark Shock (0x1467C4C): u32 skill, two u8
 // it drops, then the origin and destination it keeps at CUser +47208
@@ -294,6 +316,9 @@ struct QuestEffectItem {
 
 // CUserLocal::OnSeverAckMobZoneStateChange 0x148BEA0 lets CP 421 go again
 [[nodiscard]] OutPacket UserSeverAckMobZoneStateChange();
+
+// CUserLocal::OnOpenUI 0x148B910: u16 type into CWvsContext::UI_Open
+[[nodiscard]] OutPacket UserOpenUI(uint16_t ui_type);
 
 }  // namespace lonems::net::packets::user
 

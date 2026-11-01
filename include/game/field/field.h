@@ -230,6 +230,7 @@ class Field {
                              FieldClock::time_point now);
   // Adds a burn to a live mob and sends LP 768 Burned. False: no such mob
   // or a full list
+  void TickMobBurns(ObjectId mob_id, FieldClock::time_point now);
   bool SetMobBurned(ObjectId mob_id, const mob::BurnedInfo& burn,
                     FieldClock::time_point now);
   // CP 421: whether the user stands in the mob's zone. The caller sends LP 655
@@ -306,6 +307,13 @@ class Field {
                                                  ObjectId object_id,
                                                  FieldClock::time_point now);
 
+  // CP 488. A refusal sends nothing, the client retries per drop
+  void OnPetDropPickUp(user::User& user,
+                       const pet::PetDropPickUpRequest& request,
+                       FieldClock::time_point now);
+  // CP 485
+  void OnPetMove(user::User& user, uint32_t pet_index,
+                 std::span<const uint8_t> raw_path, const MovePath& path) const;
   // CP 669. Every answer unlocks the client
   void OnDropPickUp(user::User& user, const DropPickUpRequest& request,
                     FieldClock::time_point now);
@@ -326,6 +334,9 @@ class Field {
   [[nodiscard]] util::Rng* rng() const { return channel_->rng; }
 
  private:
+  // Takes a drop that passed its checks, for the user or for the pet in a slot
+  void CollectDrop(user::User& user, const Drop& drop,
+                   std::optional<uint8_t> pet_slot);
   // Holds the channel's action queue while an entry point runs
   class MobActionScope;
 

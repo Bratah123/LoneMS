@@ -15,7 +15,7 @@ CREATE TABLE schema_version (
   CONSTRAINT schema_version_single_row CHECK (id = 1)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
-INSERT INTO schema_version (id, version) VALUES (1, 27);
+INSERT INTO schema_version (id, version) VALUES (1, 28);
 
 CREATE TABLE accounts (
   id INT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -253,8 +253,9 @@ CREATE TABLE items (
   remain_life INT NOT NULL DEFAULT 0,
   active_state TINYINT UNSIGNED NOT NULL DEFAULT 0,
   auto_buff_skill INT NOT NULL DEFAULT 0,
-  pet_hue INT NOT NULL DEFAULT 0,
-  giant_rate SMALLINT NOT NULL DEFAULT 0,
+  pet_hue INT NOT NULL DEFAULT -1,
+  giant_rate SMALLINT NOT NULL DEFAULT 100,
+  pet_exception_list VARBINARY(40) NOT NULL DEFAULT '',
   PRIMARY KEY (sn),
   KEY items_character (character_id, inventory_type, position),
   KEY items_trunk (trunk_account_id, trunk_world_id, inventory_type, position),

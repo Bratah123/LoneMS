@@ -884,6 +884,32 @@ std::string_view MobHitLossSupportName(const MobHitLossSupport support) {
   return "unknown";
 }
 
+namespace {
+
+// get_powerguard_skill_id 0xCDA220 names 1101006 for these jobs
+[[nodiscard]] bool IsRageJob(const int32_t job) {
+  return job >= job::JobId(Job::kFighter) && job <= job::JobId(Job::kHero);
+}
+
+// sub_CE0A50 for 1101006: the hit's share, at most half the mob's max HP
+[[nodiscard]] int32_t GetRageAbsorb(const SetDamagedUser& user,
+                                    const SetDamagedMob& mob,
+                                    const int32_t damage) {
+  if (!Skill(user, SkillId::kFighterRage).learned()) {
+    return 0;
+  }
+  if (Value(user.temporary, CharacterTemporaryStat::kFireBarrier) != 0) {
+    return damage;
+  }
+  const int64_t absorbed =
+      int64_t{std::min(damage, user.hp)} *
+      Value(user.temporary, CharacterTemporaryStat::kPowerGuard) / 100;
+  return static_cast<int32_t>(
+      std::min<int64_t>(absorbed, mob.mob_template->max_hp() / 2));
+}
+
+}  // namespace
+
 int32_t GetAchillesReduce(const SetDamagedUser& user, const int32_t damage) {
   const std::optional<AchillesSkill> achilles = GetAchillesSkill(user.job);
   if (!achilles) {
@@ -1012,7 +1038,11 @@ MobHitLoss GetMobHitLoss(const SetDamagedUser& user, const SetDamagedMob& mob,
     }
   }
   if (Value(temporary, CharacterTemporaryStat::kPowerGuard) > 0) {
-    loss.support = MobHitLossSupport::kPowerGuard;
+    if (IsRageJob(user.job) && mob.mob_template != nullptr) {
+      reduced = util::AddWrapped(reduced, GetRageAbsorb(user, mob, base));
+    } else {
+      loss.support = MobHitLossSupport::kPowerGuard;
+    }
   }
   reduced = util::AddWrapped(reduced, input.meso_guard);
   const int32_t after_attr = CalcBuffDefenseAttr(

@@ -37,6 +37,8 @@ struct InventoryOperation {
   int64_t value = 0;
   int32_t item_id = 0;
   int64_t date_expire = 0;
+  // Memory already holds the change, so Apply only tells the client
+  bool client_only = false;
 };
 
 // A sort of a full 128-slot tab is the largest op list

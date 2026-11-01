@@ -168,7 +168,7 @@ struct SetDamagedResult {
 // Why GetMobHitLoss may take more HP than the client counts off
 enum class MobHitLossSupport : uint8_t {
   kExact,
-  // v367 sub_CE0A50 needs the sub_CDFF80 roll, which is not ported
+  // v367 sub_CE0A50 outside jobs 110 to 112 needs sub_CDFF80, not ported
   kPowerGuard,
   // 5120011's roll passed, and its cooldown lives only in the client
   kViperRevenge,

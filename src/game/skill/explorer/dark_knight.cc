@@ -15,6 +15,7 @@
 #include "game/field/field.h"
 #include "game/job/job.h"
 #include "game/mob/mob.h"
+#include "game/skill/explorer/warrior.h"
 #include "game/skill/skill.h"
 #include "game/skill/skill_event.h"
 #include "game/skill/skill_handler.h"
@@ -265,19 +266,11 @@ LONEMS_SKILL_COOLTIME(SkillId::kDarkKnightGungnirDescent) {
   return skill.GetLevelData(level).cooltime();
 }
 
-// BasicStatUp n is the percent BasicStat::SetFrom adds to each base stat
 LONEMS_SKILL_HANDLER(SkillId::kDarkKnightMapleWarrior) {
-  const stat::TemporaryStatEntry warrior = MakeSkillTemporaryStat(
-      CharacterTemporaryStat::kBasicStatUp, skill.GetLevelData(level).x(),
-      skill, level, stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&warrior, 1));
+  ApplyMapleWarrior(user, skill, level);
 }
 
-// The server has no abnormal status yet, so only the cost and cooltime apply
-LONEMS_SKILL_HANDLER(SkillId::kDarkKnightHeroWill) {
-  util::LogDebug("[Skill] {} Hero's Will cures nothing yet",
-                 user.character_id());
-}
+LONEMS_SKILL_HANDLER(SkillId::kDarkKnightHeroWill) { CureMobDiseases(user); }
 
 // Absorbs the Evil Eye: y percent of max HP, IgnoreMobpdpR x and IndieBDR
 LONEMS_SKILL_HANDLER(SkillId::kDarkKnightSacrifice) {
@@ -312,18 +305,8 @@ LONEMS_SKILL_HANDLER(SkillId::kDarkKnightSacrifice) {
   }
 }
 
-// IndieDamR and IndieMaxDamageOver, the damage cap CalcDamage adds
 LONEMS_SKILL_HANDLER(SkillId::kDarkKnightEpicAdventure) {
-  const wz::SkillLevelData data = skill.GetLevelData(level);
-  const stat::TemporaryStatClock::time_point now =
-      stat::TemporaryStatClock::now();
-  const std::array entries = {
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kIndieDamR,
-                             data.indie_dam_r(), skill, level, now),
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kIndieMaxDamageOver,
-                             data.indie_max_damage_over(), skill, level, now),
-  };
-  user.SetTemporaryStat(entries);
+  ApplyEpicAdventure(user, skill, level);
 }
 
 LONEMS_SKILL_HANDLER(SkillId::kDarkKnightDarkThirst) {

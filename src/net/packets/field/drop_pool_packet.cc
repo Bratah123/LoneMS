@@ -21,8 +21,6 @@ constexpr uint32_t kDefaultDropSpeed = 0;
 constexpr uint32_t kNoDropRand = 0;
 // DROP +160 bExplosiveDrop
 constexpr bool kNotExplosiveDrop = false;
-// DROP +152 bByPet
-constexpr bool kNotByPet = false;
 // OnDropEnterField 0x6F83A0: nonzero Putz -1073471723, above every page
 constexpr bool kNotTopLayer = false;
 // DROP +156 nFallingVY. 0 lets the client pick the vertical speed
@@ -42,8 +40,6 @@ constexpr uint8_t kLegendaryAura = 4;
 constexpr uint8_t kRevealedGradeOffset = 16;
 // OnDropLeaveField 0x6F1B60 reads a u16 delay for an explode
 constexpr uint16_t kNoExplodeDelay = 0;
-// OnDropLeaveField 0x6F1B60 reads the pet index for a pet pickup
-constexpr uint32_t kFirstPetIndex = 0;
 
 uint8_t ItemAuraGrade(const game::field::Drop& drop) {
   const auto* equip =
@@ -92,7 +88,7 @@ OutPacket DropEnterField(const game::field::Drop& drop,
     packet.Encode8(static_cast<uint64_t>(util::ToFileTime(
         game::item::Base(*drop.item).date_expire, kPermanentFileTime)));
   }
-  packet.Encode1(kNotByPet ? 1 : 0);
+  packet.Encode1(drop.pet_may_pick_up ? 1 : 0);
   packet.Encode1(kNotTopLayer ? 1 : 0);
   packet.Encode2(kDefaultFallingVy);
   packet.Encode1(kNoFadeIn ? 1 : 0);
@@ -104,7 +100,7 @@ OutPacket DropEnterField(const game::field::Drop& drop,
 
 OutPacket DropLeaveField(const game::field::ObjectId drop_id,
                          const game::field::DropLeaveType leave_type,
-                         const uint32_t picker_id) {
+                         const uint32_t picker_id, const uint32_t pet_index) {
   using game::field::DropLeaveType;
   OutPacket packet(opcode::Server::kDropLeaveField);
   packet.Encode1(static_cast<uint8_t>(leave_type));
@@ -116,7 +112,7 @@ OutPacket DropLeaveField(const game::field::ObjectId drop_id,
       break;
     case DropLeaveType::kPickedUpByPet:
       packet.Encode4(picker_id);
-      packet.Encode4(kFirstPetIndex);
+      packet.Encode4(pet_index);
       break;
     case DropLeaveType::kExplode:
       packet.Encode2(kNoExplodeDelay);

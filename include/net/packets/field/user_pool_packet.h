@@ -37,6 +37,10 @@ namespace lonems::net::packets::user_pool {
 // CUserPool::OnUserCommonPacket 0x155CF40 -> CUser::OnSetDamageSkin 0x1559230
 [[nodiscard]] OutPacket UserSetDamageSkin(const ::lonems::user::User& user);
 
+// CUserRemote::OnSetActiveEffectItem 0x1559310: u32 item id
+[[nodiscard]] OutPacket UserSetActiveEffectItem(
+    const ::lonems::user::User& user);
+
 // CUserRemote::OnSetActiveNickItem 0x1559350: the QR 7290 nick item
 [[nodiscard]] OutPacket UserSetActiveNickItem(const ::lonems::user::User& user);
 

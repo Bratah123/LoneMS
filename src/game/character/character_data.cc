@@ -200,20 +200,26 @@ item::ItemSlotBundle BundleFromRow(const db::Item& row) {
 }
 
 item::ItemSlotPet PetFromRow(const db::Item& row) {
-  return {.base = BaseFromRow(row),
-          .pet_name = std::string(row.pet_name.view()),
-          .level = row.pet_level,
-          .tameness = row.tameness,
-          .repleteness = row.repleteness,
-          .date_dead = row.date_dead,
-          .pet_attribute = row.pet_attribute,
-          .pet_skill = row.pet_skill,
-          .remain_life = row.remain_life,
-          .attribute = row.attribute,
-          .active_state = row.active_state,
-          .auto_buff_skill = row.auto_buff_skill,
-          .pet_hue = row.pet_hue,
-          .giant_rate = row.giant_rate};
+  item::ItemSlotPet pet{.base = BaseFromRow(row),
+                        .pet_name = std::string(row.pet_name.view()),
+                        .level = row.pet_level,
+                        .tameness = row.tameness,
+                        .repleteness = row.repleteness,
+                        .date_dead = row.date_dead,
+                        .pet_attribute = row.pet_attribute,
+                        .pet_skill = row.pet_skill,
+                        .remain_life = row.remain_life,
+                        .attribute = row.attribute,
+                        .active_state = row.active_state,
+                        .auto_buff_skill = row.auto_buff_skill,
+                        .pet_hue = row.pet_hue,
+                        .giant_rate = row.giant_rate};
+  const std::span<const uint8_t> list = row.pet_exception_list.view();
+  pet.exception_count = static_cast<uint8_t>(
+      std::min(list.size() / sizeof(int32_t), pet.exception_items.size()));
+  std::memcpy(pet.exception_items.data(), list.data(),
+              pet.exception_count * sizeof(int32_t));
+  return pet;
 }
 
 item::ItemSlot ItemFromRow(const db::Item& row) {
@@ -325,6 +331,10 @@ void PetToRow(const item::ItemSlotPet& pet, db::Item& row) {
   row.auto_buff_skill = pet.auto_buff_skill;
   row.pet_hue = pet.pet_hue;
   row.giant_rate = pet.giant_rate;
+  const std::span<const uint8_t> list(
+      reinterpret_cast<const uint8_t*>(pet.exception_items.data()),
+      pet.exception_count * sizeof(int32_t));
+  row.pet_exception_list.assign(list);
 }
 
 db::Item ItemToRow(const uint32_t character_id,

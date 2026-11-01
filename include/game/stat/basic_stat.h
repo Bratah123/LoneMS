@@ -202,6 +202,10 @@ struct PassiveSkillData {
   int32_t minion_death_prop = 0;
   // nDisCountR (PSD +148), the NPC shop discount of guild skill 91000008
   int32_t dis_count_r = 0;
+  // Guild skills 91000012 to 14, the scroll success, salvage and slot rates
+  int32_t item_upgrade_bonus_r = 0;
+  int32_t item_cursed_protect_r = 0;
+  int32_t item_tuc_protect_r = 0;
   // nPqPointR (PSD +156), only point quest 7907 reads it
   int32_t pq_point_r = 0;
   // nBuffTimeR (PSD +320), which no client code reads

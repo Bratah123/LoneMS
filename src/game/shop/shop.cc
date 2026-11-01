@@ -555,15 +555,10 @@ void LoadNpcs(FileLoader& loader, const toml::table& root, NpcShop& shop) {
       continue;
     }
     const auto npc_id = static_cast<int32_t>(*id);
-    const wz::NpcTemplate* npc = wz::NpcInfo::Get().GetNpcTemplate(npc_id);
-    if (npc == nullptr) {
+    if (wz::NpcInfo::Get().GetNpcTemplate(npc_id) == nullptr) {
       loader.Error(*entry, "npc",
                    std::format("npc {} is not in Npc.wz", npc_id));
       continue;
-    }
-    if (npc->shop() == 0) {
-      loader.Warn(static_cast<int32_t>(entry->source().begin.line),
-                  std::format("npc {} has no Npc.wz info/shop", npc_id));
     }
     if (std::ranges::contains(shop.npcs, npc_id)) {
       loader.Error(*entry, "npc",

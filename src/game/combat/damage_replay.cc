@@ -728,6 +728,11 @@ CalcDamageMob MakeLiveCalcDamageMob(
         live.damage_reduce_r = entry.extra[kSeperateSoulCReduceRExtra];
         live.damage_reduce = entry.extra[kSeperateSoulCReduceExtra] != 0;
         break;
+      case mob::MobStatFlag::kAddDamParty:
+        storage[count - 1].owner_character_id =
+            entry.extra[mob::kAddDamPartyOwnerExtra];
+        storage[count - 1].party_id = entry.extra[mob::kAddDamPartyPartyExtra];
+        break;
       case mob::MobStatFlag::kTrueSight:
         live.owned_element = CalcDamageOwnedElement{
             .value = entry.extra[kTrueSightValueExtra],

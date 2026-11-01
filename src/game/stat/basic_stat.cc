@@ -18,6 +18,7 @@
 #include "game/combat/calc_damage_pvm.h"
 #include "game/inventory/inventory.h"
 #include "game/item/body_part.h"
+#include "game/item/equipment_enchant.h"
 #include "game/item/item.h"
 #include "game/item/item_slot.h"
 #include "game/job/job.h"
@@ -268,6 +269,9 @@ void AddPassive(PassiveSkillData& psd, const wz::SkillEntry& entry,
   psd.meso_r += count * data.meso_r();
   psd.exp_r += count * data.exp_r();
   psd.dis_count_r += count * data.dis_count_r();
+  psd.item_upgrade_bonus_r += count * data.item_upgrade_bonus_r();
+  psd.item_cursed_protect_r += count * data.item_cursed_protect_r();
+  psd.item_tuc_protect_r += count * data.item_tuc_protect_r();
   psd.pq_point_r += count * data.pq_point_r();
   psd.buff_time_r += count * data.buff_time_r();
   psd.pad_x += count * data.pad_x();
@@ -1334,20 +1338,21 @@ void BasicStat::SetFrom(const CharacterData& character,
         worn.zero_beta_hidden) {
       continue;
     }
-    str += equip.str;
-    int_ += equip.int_;
-    dex += equip.dex;
-    luk += equip.luk;
-    mhp += equip.max_hp;
+    const item::ItemSlotEquipBase stats = item::GetEquipStats(*worn.equip);
+    str += stats.str;
+    int_ += stats.int_;
+    dex += stats.dex;
+    luk += stats.luk;
+    mhp += stats.max_hp;
     const bool demon_shield =
         worn.equip->base.item_id / kItemIdThousands == kDemonShieldPrefix &&
         IsDSlayerJobBorn(job);
     if (!no_mana || demon_shield) {
-      mmp += equip.max_mp;
+      mmp += stats.max_mp;
     }
     // A Kanna turns positive MP from equips and sets into HP
-    if (kanna && equip.max_mp > 0) {
-      mhp += equip.max_mp;
+    if (kanna && stats.max_mp > 0) {
+      mhp += stats.max_mp;
     }
     equip_craft += equip.craft;
     pvp_damage += equip.pvp_damage;
@@ -1403,16 +1408,17 @@ void BasicStat::SetFrom(const CharacterData& character,
       return;
     }
     if (array != kStatNonBpArray) {
-      str += equip.item.str;
-      int_ += equip.item.int_;
-      dex += equip.item.dex;
-      luk += equip.item.luk;
-      mhp += equip.item.max_hp;
+      const item::ItemSlotEquipBase stats = item::GetEquipStats(equip);
+      str += stats.str;
+      int_ += stats.int_;
+      dex += stats.dex;
+      luk += stats.luk;
+      mhp += stats.max_hp;
       if (!no_mana) {
-        mmp += equip.item.max_mp;
+        mmp += stats.max_mp;
       }
-      if (kanna && equip.item.max_mp > 0) {
-        mhp += equip.item.max_mp;
+      if (kanna && stats.max_mp > 0) {
+        mhp += stats.max_mp;
       }
       equip_craft += equip.item.craft;
       pvp_damage += equip.item.pvp_damage;

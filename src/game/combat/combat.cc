@@ -13,6 +13,7 @@
 #include "game/character/character_data.h"
 #include "game/constants/combat_constants.h"
 #include "game/inventory/inventory.h"
+#include "game/item/equipment_enchant.h"
 #include "game/item/item_slot.h"
 #include "game/job/job.h"
 #include "game/skill/skill.h"
@@ -729,8 +730,9 @@ AttackerStat MakeAttackerStat(const character::CharacterData& character,
           return;
         }
         if (const auto* equip = std::get_if<item::ItemSlotEquip>(&entry.item)) {
-          item_pad += equip->item.pad;
-          item_mad += equip->item.mad;
+          const item::ItemSlotEquipBase stats = item::GetEquipStats(*equip);
+          item_pad += stats.pad;
+          item_mad += stats.mad;
         }
       });
   const auto buff =

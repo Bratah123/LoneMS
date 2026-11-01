@@ -39,6 +39,46 @@ using job::Job;
 using job::JobId;
 using job::JobRace;
 
+// is_heros_will_skill 0xC69590 compares against exactly these ids
+constexpr auto kHeroWillSkills = std::to_array<int32_t>(
+    {1121011,  1221012,  1321010,  2121008,  2221008,  2321009,  3121009,
+     3221008,  4121009,  4221008,  4341008,  5121008,  5221010,  5321006,
+     5721002,  21121008, 22171004, 23121008, 24121009, 25121211, 27121010,
+     32121008, 33121008, 35121008, 36121009, 41121004, 42121007, 61121015,
+     61121220, 65121010, 110001512});
+
+// The Skill.wz text of each: applies to any Explorer class within the party
+constexpr auto kExplorerPartySkills = std::to_array<SkillId>({
+    SkillId::kHeroEpicAdventure,
+    SkillId::kPaladinEpicAdventure,
+    SkillId::kDarkKnightEpicAdventure,
+    SkillId::kArchmageFirePoisonEpicAdventure,
+    SkillId::kArchmageThunderColdEpicAdventure,
+    SkillId::kBishopEpicAdventure,
+    SkillId::kBowMasterEpicAdventure,
+    SkillId::kCrossbowMasterEpicAdventure,
+    SkillId::kNightLordEpicAdventure,
+    SkillId::kShadowerEpicAdventure,
+    SkillId::kDual5EpicAdventure,
+    SkillId::kViperEpicAdventure,
+    SkillId::kCaptainEpicAdventure,
+    SkillId::kCannonShooter4EpicAdventure,
+    SkillId::kJett4EpicAdventure,
+});
+
+// The list entry, the skill that replaces it once learned, and its prop hyper
+struct FinalAttackUpgrade {
+  SkillId skill;
+  SkillId upgrade;
+  SkillId prop_hyper;
+};
+constexpr std::array kFinalAttackUpgrades = {
+    FinalAttackUpgrade{
+        .skill = SkillId::kFighterFinalAttack,
+        .upgrade = SkillId::kHeroAdvancedFinalAttack,
+        .prop_hyper = SkillId::kHeroAdvancedFinalAttackOpportunity},
+};
+
 // is_keydown_skill 0x6E7D20 compares against exactly these ids
 constexpr auto kKeydownSkills = std::to_array<SkillId>({
     SkillId::kDragonKnightLaManchaSpear,
@@ -917,6 +957,17 @@ bool CheckSkillRoot(const int32_t job, const int32_t skill_id) {
   return root / 100 == job / 100;
 }
 
+bool IsJobBookSkill(const int32_t job, const wz::SkillEntry& skill) {
+  const int32_t root = GetSkillRoot(skill.skill_id());
+  if (skill.max_level() <= 0 || skill.invisible() ||
+      std::ranges::contains(kCommonSkillRoots, root) ||
+      std::ranges::contains(kCommonPositiveSkillRoots, root)) {
+    return false;
+  }
+  return root == GetNoviceSkillRoot(job) ||
+         CheckSkillRoot(job, skill.skill_id());
+}
+
 int32_t GetNoviceSkillPoint(const character::CharacterData& character) {
   const character::CharacterStat& stat = character.character_stat();
   if (HasNoNoviceSkillPoint(stat.job)) {
@@ -1248,9 +1299,28 @@ std::expected<FinalAttackGrant, FinalAttackError> PlanFinalAttack(
     const RequestSkillLevel final_level = ResolveRequestSkillLevel(
         character, final_attack.skill_id, kNoSentSkillLevel, now_millis);
     const wz::SkillEntry* skill = final_level.server.entry;
-    const int32_t level = final_level.level;
+    int32_t level = final_level.level;
     if (final_level.refused() || skill == nullptr) {
       continue;
+    }
+    int32_t final_skill_id = final_attack.skill_id;
+    int32_t prop_bonus = 0;
+    for (const FinalAttackUpgrade& upgrade : kFinalAttackUpgrades) {
+      const SkillLevel learned =
+          GetSkillLevel(character, SkillIdValue(upgrade.upgrade));
+      if (SkillIdValue(upgrade.skill) != final_skill_id ||
+          learned.entry == nullptr || learned.level <= 0) {
+        continue;
+      }
+      final_skill_id = SkillIdValue(upgrade.upgrade);
+      skill = learned.entry;
+      level = learned.level;
+      if (const SkillLevel hyper =
+              GetSkillLevel(character, SkillIdValue(upgrade.prop_hyper));
+          hyper.entry != nullptr && hyper.level > 0) {
+        prop_bonus = hyper.entry->GetLevelData(hyper.level).prop();
+      }
+      break;
     }
     // 0x141A915 / 0x141A930: with that n at 0 the client sends nothing
     if (const std::optional<Cts> gate =
@@ -1270,7 +1340,7 @@ std::expected<FinalAttackGrant, FinalAttackError> PlanFinalAttack(
     }
     const wz::SkillLevelData data = skill->GetLevelData(level);
     const int32_t prop =
-        skill->Has(wz::SkillField::kProp) ? data.prop() : kPercent;
+        skill->Has(wz::SkillField::kProp) ? data.prop() + prop_bonus : kPercent;
     if (rng.NextInt(1, kPercent) > prop) {
       return std::unexpected(FinalAttackError::kNoProc);
     }
@@ -1278,7 +1348,7 @@ std::expected<FinalAttackGrant, FinalAttackError> PlanFinalAttack(
         static_cast<int32_t>(constants::kMaxFinalAttackDelay.count());
     return FinalAttackGrant{
         .source_skill_id = request.skill_id,
-        .skill_id = final_attack.skill_id,
+        .skill_id = final_skill_id,
         .level = level,
         .weapon_type = weapon_type,
         .delay = std::clamp(
@@ -1288,6 +1358,23 @@ std::expected<FinalAttackGrant, FinalAttackError> PlanFinalAttack(
         .point = request.point};
   }
   return std::unexpected(error);
+}
+
+bool IsFinalAttackUpgrade(const int32_t skill_id) {
+  return std::ranges::any_of(kFinalAttackUpgrades,
+                             [skill_id](const FinalAttackUpgrade& upgrade) {
+                               return SkillIdValue(upgrade.upgrade) == skill_id;
+                             });
+}
+
+bool IsHeroWillSkill(const int32_t skill_id) {
+  return std::ranges::contains(kHeroWillSkills, skill_id);
+}
+
+bool CanReceivePartySkill(const int32_t skill_id, const int32_t member_job) {
+  return !std::ranges::contains(kExplorerPartySkills,
+                                static_cast<SkillId>(skill_id)) ||
+         job::IsJobRace(member_job, JobRace::kNormal);
 }
 
 bool HasFinalAttackPoint(const int32_t source_skill_id) {

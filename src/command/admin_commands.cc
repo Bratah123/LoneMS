@@ -21,12 +21,16 @@
 #include "game/character/character_data.h"
 #include "game/character/character_stat.h"
 #include "game/character/level.h"
+#include "game/constants/enchant_constants.h"
 #include "game/field/field.h"
 #include "game/field/field_data.h"
 #include "game/field/field_instance.h"
 #include "game/field/field_manager.h"
 #include "game/field/field_state.h"
+#include "game/inventory/inventory.h"
 #include "game/inventory/inventory_change.h"
+#include "game/item/equipment_enchant.h"
+#include "game/item/item_slot.h"
 #include "game/job/job.h"
 #include "game/mob/mob.h"
 #include "game/monster_book/monster_book.h"
@@ -51,6 +55,7 @@
 #include "wz/mob_info.h"
 #include "wz/monster_book_info.h"
 #include "wz/npc_info.h"
+#include "wz/pet_info.h"
 #include "wz/quest_info.h"
 #include "wz/string_info.h"
 
@@ -355,6 +360,47 @@ LONEMS_COMMAND("level", kAdmin, "<level>", "Sets your level, EXP to 0.") {
   context.Reply("Level set to {}.", *level);
 }
 
+LONEMS_COMMAND("enchant", kAdmin, "",
+               "Opens the Equipment Enchant window (level 20 or above).") {
+  if (!context.user().OpenUI(game::constants::kEquipmentEnchantUiType)) {
+    context.Reply("The Equipment Enchant window needs level {}.",
+                  game::constants::kEquipmentEnchantMinLevel);
+  }
+}
+
+LONEMS_COMMAND("itemstate", kAdmin, "<equip position>",
+               "Shows the upgrade counters of an equip (negative when worn).") {
+  const std::optional<int16_t> position =
+      context.args().size() == 1 ? ParseNumber<int16_t>(context.args()[0])
+                                 : std::nullopt;
+  const game::inventory::InventoryItem* slot =
+      position ? context.user()
+                     .character_data()
+                     .inventory(game::inventory::InventoryType::kEquip)
+                     .Find(*position)
+               : nullptr;
+  const auto* equip = slot != nullptr
+                          ? std::get_if<game::item::ItemSlotEquip>(&slot->item)
+                          : nullptr;
+  if (equip == nullptr) {
+    context.Reply("Usage: {}itemstate <equip position>", kCommandPrefix);
+    return;
+  }
+  const game::item::ItemSlotEquipBase& item = equip->item;
+  context.Reply(
+      "{}: ruc {} cuc {} iuc {} stars {} attribute 0x{:X} state 0x{:X} "
+      "special 0x{:X}",
+      equip->base.item_id, item.ruc, item.cuc, item.iuc, equip->option.chuc,
+      static_cast<uint16_t>(item.attribute), item.item_state,
+      static_cast<uint16_t>(item.special_attribute));
+  const game::item::ItemSlotEquipBase stats = game::item::GetEquipStats(*equip);
+  context.Reply(
+      "STR {} DEX {} INT {} LUK {} HP {} MP {} ATT {} M.ATT {} DEF {} "
+      "M.DEF {} with stars",
+      stats.str, stats.dex, stats.int_, stats.luk, stats.max_hp, stats.max_mp,
+      stats.pad, stats.mad, stats.pdd, stats.mdd);
+}
+
 LONEMS_COMMAND("map", kAdmin, "<field id> [portal]",
                "Moves you to a field, at a portal if given.") {
   const std::span<const std::string_view> args = context.args();
@@ -433,6 +479,94 @@ LONEMS_COMMAND("quest", kAdmin, "<start|complete|forfeit> <quest id>",
         "not allow it).",
         id, args[0]);
   }
+}
+
+LONEMS_COMMAND("pet", kAdmin, "<item id>", "Gives you a pet.") {
+  const std::span<const std::string_view> args = context.args();
+  const std::optional<int32_t> item_id =
+      args.size() == 1 ? ParseNumber<int32_t>(args[0]) : std::nullopt;
+  if (!item_id) {
+    context.Reply("Usage: {}pet <item id>", kCommandPrefix);
+    return;
+  }
+  if (wz::PetInfo::Get().GetPet(*item_id) == nullptr) {
+    context.Reply("Item {} is not a pet.", *item_id);
+    return;
+  }
+  const user::ItemDelta delta{.item_id = *item_id, .count = 1};
+  if (const std::optional<game::inventory::InventoryError> error =
+          context.user().ExchangeItems(std::span(&delta, 1), 0, false)) {
+    context.Reply("Could not give pet {}: {}.", *item_id,
+                  InventoryErrorReason(*error));
+    return;
+  }
+  context.Reply("Gave pet {}.", *item_id);
+}
+
+LONEMS_COMMAND("petstat", kAdmin,
+               "<slot> <level|tameness|repleteness|giant> <value>",
+               "Sets a value on a pet that is out.") {
+  const std::span<const std::string_view> args = context.args();
+  const std::optional<uint32_t> slot =
+      args.size() == 3 ? ParseNumber<uint32_t>(args[0]) : std::nullopt;
+  const std::optional<int16_t> value =
+      args.size() == 3 ? ParseNumber<int16_t>(args[2]) : std::nullopt;
+  if (!slot || !value || *value < 0) {
+    context.Reply(
+        "Usage: {}petstat <slot> <level|tameness|repleteness|giant> "
+        "<value>",
+        kCommandPrefix);
+    return;
+  }
+  user::PetStatEdit edit;
+  if (args[1] == "level") {
+    edit.level = static_cast<uint8_t>(*value);
+  } else if (args[1] == "tameness") {
+    edit.tameness = *value;
+  } else if (args[1] == "repleteness") {
+    edit.repleteness = static_cast<uint8_t>(*value);
+  } else if (args[1] == "giant") {
+    edit.giant_rate = *value;
+  } else {
+    context.Reply("Unknown value {}.", args[1]);
+    return;
+  }
+  context.Reply(
+      context.user().SetPetStat(*slot, edit) ? "Set." : "No pet in that slot.");
+}
+
+LONEMS_COMMAND("petskill", kAdmin, "<slot> <bit>",
+               "Toggles a skill bit on a pet that is out.") {
+  const std::span<const std::string_view> args = context.args();
+  const std::optional<uint32_t> slot =
+      args.size() == 2 ? ParseNumber<uint32_t>(args[0]) : std::nullopt;
+  const std::optional<uint16_t> bit =
+      args.size() == 2 ? ParseNumber<uint16_t>(args[1]) : std::nullopt;
+  if (!slot || !bit) {
+    context.Reply("Usage: {}petskill <slot> <bit>", kCommandPrefix);
+    return;
+  }
+  user::PetStatEdit edit;
+  edit.skill = *bit;
+  context.Reply(context.user().SetPetStat(*slot, edit)
+                    ? "Toggled."
+                    : "No pet in that slot.");
+}
+
+LONEMS_COMMAND("petexpire", kAdmin, "<slot>",
+               "Ends a mortal pet's life at its next update.") {
+  const std::span<const std::string_view> args = context.args();
+  const std::optional<uint32_t> slot =
+      args.size() == 1 ? ParseNumber<uint32_t>(args[0]) : std::nullopt;
+  if (!slot) {
+    context.Reply("Usage: {}petexpire <slot>", kCommandPrefix);
+    return;
+  }
+  user::PetStatEdit edit;
+  edit.date_dead = util::NowUnixMillis();
+  context.Reply(context.user().SetPetStat(*slot, edit)
+                    ? "Expired."
+                    : "No pet in that slot.");
 }
 
 LONEMS_COMMAND("item", kAdmin, "<item id> [count]",
@@ -1298,8 +1432,8 @@ LONEMS_COMMAND("skill", kAdmin, "<skill id> <level> [master level]",
 }
 
 LONEMS_COMMAND("maxskills", kAdmin, "",
-               "Maxes every skill you own, and its master level.") {
-  context.Reply("Maxed {} skills.", context.user().MaxOwnedSkills());
+               "Maxes every skill you own or have in your skill book.") {
+  context.Reply("Maxed {} skills.", context.user().MaxSkills());
 }
 
 namespace {

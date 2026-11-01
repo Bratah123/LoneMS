@@ -20,6 +20,8 @@ namespace lonems::db {
 inline constexpr size_t kCharacterNameLength = 13;
 inline constexpr size_t kExtendSpLength = 50;
 inline constexpr size_t kItemTitleLength = 13;
+// items.pet_exception_list: ten packed u32 item ids
+inline constexpr size_t kPetExceptionListLength = 40;
 inline constexpr size_t kQuestValueLength = 255;
 inline constexpr int64_t kItemSnBlockSize = 1000;
 
@@ -275,8 +277,9 @@ struct Item {
   int32_t remain_life = 0;
   uint8_t active_state = 0;
   int32_t auto_buff_skill = 0;
-  int32_t pet_hue = 0;
-  int16_t giant_rate = 0;
+  int32_t pet_hue = -1;
+  int16_t giant_rate = 100;
+  FixedBytes<kPetExceptionListLength> pet_exception_list;
 
   auto Columns() {
     return std::tie(
@@ -292,7 +295,7 @@ struct Item {
         cash_option_sn, cash_option_expire, cash_option_grade, cash_option1,
         cash_option2, cash_option3, pet_name, pet_level, tameness, repleteness,
         date_dead, pet_attribute, pet_skill, remain_life, active_state,
-        auto_buff_skill, pet_hue, giant_rate);
+        auto_buff_skill, pet_hue, giant_rate, pet_exception_list);
   }
   [[nodiscard]] auto Columns() const {
     return std::tie(
@@ -308,7 +311,7 @@ struct Item {
         cash_option_sn, cash_option_expire, cash_option_grade, cash_option1,
         cash_option2, cash_option3, pet_name, pet_level, tameness, repleteness,
         date_dead, pet_attribute, pet_skill, remain_life, active_state,
-        auto_buff_skill, pet_hue, giant_rate);
+        auto_buff_skill, pet_hue, giant_rate, pet_exception_list);
   }
 };
 

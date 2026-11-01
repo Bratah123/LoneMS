@@ -11,10 +11,11 @@
 #include "game/guild/guild_mark.h"
 #include "game/item/item.h"
 #include "game/job/job.h"
-#include "game/skill/explorer/dark_knight.h"
+#include "game/skill/skill_event.h"
 #include "net/opcodes.h"
 #include "net/packet.h"
 #include "net/packets/familiar/familiar_packet.h"
+#include "net/packets/pet/pet_packet.h"
 #include "user/user.h"
 
 namespace lonems::net::packets::user_pool {
@@ -23,6 +24,7 @@ namespace {
 
 // CUserRemote::Init 0x1571810 pet and skill pet loops end on a u8 0
 constexpr uint8_t kRemoteListEnd = 0;
+constexpr uint8_t kPetFollows = 1;
 // CUserRemote::Init 0x1571810 parent name, empty for every live character
 constexpr std::string_view kNoParentName;
 // CUserRemote::Init 0x1571810 u8 slot count at +0xF794, 0 skips the slots
@@ -32,10 +34,6 @@ constexpr uint8_t kFamiliarSlotCount = 1;
 constexpr uint8_t kPresent = 1;
 // CUserRemote::Init 0x1571810 mini room type 0 means no balloon follows
 constexpr uint8_t kNoMiniRoom = 0;
-// CUserRemote::Init 0x1571810 effect flag 0x01 LoadReincarnationEffect
-constexpr uint8_t kEffectReincarnation = 0x01;
-// CUserRemote::Init 0x1571810 effect flag 0x02 CDragon::CreateEffect
-constexpr uint8_t kEffectDragon = 0x02;
 // CUserRemote::Init 0x1571810 effect flag 0x08 then the PvP rage time
 constexpr uint8_t kEffectPvpRage = 0x08;
 // CUserRemote::Init 0x1571810 effect flag 0x10 then the PvP champion time
@@ -83,6 +81,25 @@ void EncodePosition(OutPacket& packet, const ::lonems::user::User& user) {
   packet.Encode2(static_cast<uint16_t>(position.y));
   packet.Encode1(position.move_action);
   packet.Encode2(position.foothold);
+}
+
+void EncodePets(OutPacket& packet, const ::lonems::user::User& user) {
+  for (const std::optional<game::pet::Pet>& pet : user.pets()) {
+    if (!pet) {
+      continue;
+    }
+    const game::inventory::InventoryItem* slot =
+        user.FindPetItem(pet->cash_item_sn);
+    const auto* item =
+        slot != nullptr ? std::get_if<game::item::ItemSlotPet>(&slot->item)
+                        : nullptr;
+    if (item != nullptr) {
+      packet.Encode1(kPetFollows);
+      packet.Encode4(pet->slot);
+      pet::EncodePetInit(packet, *pet, *item);
+    }
+  }
+  packet.Encode1(kRemoteListEnd);
 }
 
 void EncodeFamiliars(OutPacket& packet, const ::lonems::user::User& user) {
@@ -172,14 +189,8 @@ void EncodeMarriage(OutPacket& packet,
 
 // CUserRemote::Init 0x1571810 reads the champion time only without rage
 void EncodeEffects(OutPacket& packet, const user::RemoteEffects& effects,
-                   const bool reincarnation) {
-  uint8_t flags = 0;
-  if (reincarnation) {
-    flags |= kEffectReincarnation;
-  }
-  if (effects.dragon_effect) {
-    flags |= kEffectDragon;
-  }
+                   const uint8_t passive_flags) {
+  uint8_t flags = passive_flags;
   if (effects.pvp_rage_time) {
     flags |= kEffectPvpRage;
   } else if (effects.pvp_champion_time) {
@@ -275,7 +286,7 @@ OutPacket UserEnterField(const ::lonems::user::User& user) {
   EncodeChair(packet, remote);
   EncodePosition(packet, user);
   packet.Encode1(remote.gm_effect ? 1 : 0);
-  packet.Encode1(kRemoteListEnd);
+  EncodePets(packet, user);
   packet.Encode1(kRemoteListEnd);
   EncodeFamiliars(packet, user);
   const game::character::TamingMobInfo& taming_mob =
@@ -297,7 +308,7 @@ OutPacket UserEnterField(const ::lonems::user::User& user) {
                   character.records().friend_records));
   EncodeMarriage(packet, character, user.character_id());
   EncodeEffects(packet, remote.effects,
-                game::skill::IsReincarnation(user.temporary_stats()));
+                game::skill::GetPassiveEffectFlags(user.skill_values()));
   packet.Encode4(static_cast<uint32_t>(remote.evan_dragon_glide_riding));
   if (game::job::IsKaiserJob(stat.job)) {
     EncodeKaiser(packet, remote);
@@ -399,6 +410,13 @@ OutPacket UserSetDamageSkin(const ::lonems::user::User& user) {
   OutPacket packet(opcode::Server::kUserSetDamageSkin);
   packet.Encode4(user.character_id());
   packet.Encode4(static_cast<uint32_t>(user.active_damage_skin()));
+  return packet;
+}
+
+OutPacket UserSetActiveEffectItem(const ::lonems::user::User& user) {
+  OutPacket packet(opcode::Server::kUserSetActiveEffectItem);
+  packet.Encode4(user.character_id());
+  packet.Encode4(static_cast<uint32_t>(user.remote_state().active_effect_item));
   return packet;
 }
 

@@ -23,6 +23,7 @@
 #include "game/combat/combat.h"
 #include "game/constants/combat_constants.h"
 #include "game/constants/familiar_constants.h"
+#include "game/constants/monster_book_constants.h"
 #include "game/constants/reward_constants.h"
 #include "game/familiar/familiar.h"
 #include "game/field/field_config.h"
@@ -39,6 +40,7 @@
 #include "game/mob/mob.h"
 #include "game/mob/mob_behavior.h"
 #include "game/mob/mob_skill.h"
+#include "game/monster_book/monster_book.h"
 #include "game/npc/npc.h"
 #include "game/quest/quest_demand.h"
 #include "game/reward/reward.h"
@@ -49,6 +51,7 @@
 #include "net/packets/field/mob_pool_packet.h"
 #include "net/packets/field/npc_pool_packet.h"
 #include "net/packets/field/user_pool_packet.h"
+#include "net/packets/pet/pet_packet.h"
 #include "net/packets/stage/stage_packet.h"
 #include "net/packets/user/user_remote_packet.h"
 #include "net/packets/wvs_context/message_packet.h"
@@ -255,6 +258,7 @@ void Field::AddUser(user::User& user, TransferTarget target,
   const user::FieldPosition position = ResolveSpawn(target);
   user.OnEnterField(*this, static_cast<uint32_t>(field_id()), position);
   user.PlaceFamiliar(now);
+  user.PlacePets();
   character::CharacterStat& stat =
       user.mutable_character_data().mutable_character_stat();
   const uint32_t previous_pos_map = stat.pos_map;
@@ -314,6 +318,7 @@ void Field::AddUser(user::User& user, TransferTarget target,
   summoned_pool_.SendEnterField(user, user_pool_);
   summoned_pool_.ReregisterCarried(user, user_pool_, now);
   user.OnFamiliarEnteredField();
+  user.OnPetsEnteredField();
 
   const bool first_user = user_pool_.users().size() == 1;
   npc_pool_.OnUserEnter(user);
@@ -416,6 +421,7 @@ void Field::Update(const FieldClock::time_point now) {
     for (user::User* user : user_pool_.users()) {
       user->UpdateTemporaryStats(now);
       user->UpdateFamiliar(now);
+      user->UpdatePets(now);
     }
   }
   user_pool_.FlushBroadcasts();
@@ -693,7 +699,10 @@ bool Field::SetMobBurned(const ObjectId mob_id, const mob::BurnedInfo& burn,
   if (mob == nullptr || mob->dead()) {
     return false;
   }
-  const mob::MobStatFlags changed = mob->SetBurned(burn);
+  mob::BurnedInfo ticking = burn;
+  ticking.next_tick =
+      now + std::chrono::milliseconds(burn.attack_delay + burn.interval);
+  const mob::MobStatFlags changed = mob->SetBurned(ticking);
   if (changed.IsEmpty()) {
     return false;
   }
@@ -1236,10 +1245,20 @@ void Field::OnUserHitByMob(user::User& user, const combat::HitRequest& hit,
   if (hit.attack_index == combat::kHitByClientTick) {
     CheckClientTickHit(user, hit, now);
   }
+  const int32_t hp_before_hit = user.character_data().character_stat().hp;
   if (replay.loss) {
     user.OnMobHit(*replay.loss);
   } else {
     user.OnHit(hit.damage);
+  }
+  if (hit.by_mob() && hit.reflect_damage > 0 && !user.dead()) {
+    game::skill::SkillEventData reflected;
+    reflected.mob_hit_reflected = {.mob_id = hit.mob_id,
+                                   .skill_id = hit.power_guard_skill_id,
+                                   .damage = hit.reflect_damage,
+                                   .hp_before_hit = hp_before_hit};
+    game::skill::RunSkillEvents(
+        user, game::skill::SkillEvent::kMobHitReflected, reflected);
   }
   if (relay && user.TakeRemoteRelay(now, false)) {
     user_pool_.BroadcastCoalesced(
@@ -1574,6 +1593,19 @@ size_t Field::DropRewards(const wz::MobTemplate& mob, const int16_t x,
   for (int32_t i = 0; i < count; ++i) {
     const reward::RewardRoll& roll = rolls.rolls[i];
     Drop drop;
+    if (item::IsMonsterCard(roll.item_id)) {
+      for (const uint32_t killer : killers) {
+        const user::User* user = user_pool_.Find(killer);
+        if (user != nullptr && drop.visible_count < kMaxDropViewers &&
+            monster_book::GetCount(user->character_data(), roll.item_id) <
+                constants::kMonsterCardMaxCount) {
+          drop.visible_to[drop.visible_count++] = killer;
+        }
+      }
+      if (drop.visible_count == 0 && !killers.empty()) {
+        continue;
+      }
+    }
     if (roll.item_id != 0) {
       std::expected<item::ItemSlot, item::ItemCreateError> created =
           item::CreateItem(
@@ -1594,7 +1626,9 @@ size_t Field::DropRewards(const wz::MobTemplate& mob, const int16_t x,
     } else {
       drop.meso = roll.meso;
     }
-    drop.owner_id = owner;
+    drop.owner_id = item::IsMonsterCard(roll.item_id) && drop.visible_count != 0
+                        ? drop.visible_to.front()
+                        : owner;
     drop.own_type = owner != 0 ? DropOwnType::kUser : DropOwnType::kFreeForAll;
     if (roll.quest_id != 0) {
       for (const uint32_t killer : killers) {
@@ -1630,6 +1664,7 @@ std::optional<ObjectId> Field::DropFromCharacter(
   drop.item = std::move(item);
   drop.meso = meso;
   drop.source_id = character_id;
+  drop.pet_may_pick_up = false;
   const DropPoint end = GetDropEndPoint(*field_template_, x, y, x);
   drop.x = end.x;
   drop.y = end.y;
@@ -1721,44 +1756,129 @@ void Field::OnDropPickUp(user::User& user, const DropPickUpRequest& request,
     user.RefusePickUp(message);
     return;
   }
-  const ObjectId id = drop->id;
-  if (!drop->item.has_value()) {
-    if (!user.PickUpMoney(drop->meso)) {
-      user.RefusePickUp(std::nullopt);
+  CollectDrop(user, *drop, std::nullopt);
+}
+
+void Field::OnPetDropPickUp(user::User& user,
+                            const pet::PetDropPickUpRequest& request,
+                            const FieldClock::time_point now) {
+  namespace constants = game::constants;
+  pet::Pet* pet = user.FindPet(request.pet_index);
+  const item::ItemSlotPet* owner_item = user.FindOutPetItem(request.pet_index);
+  const Drop* drop = drop_pool_.Find(request.drop_id);
+  const user::FieldPosition& known = user.position();
+  const char* refusal = nullptr;
+  if (pet == nullptr || owner_item == nullptr ||
+      request.field_key != user.field_key()) {
+    refusal = "no such pet";
+  } else if ((owner_item->attribute & pet::kPetAttributePickUpOff) != 0) {
+    refusal = "pick-up is off";
+  } else if (drop == nullptr || !drop->IsShown(now) ||
+             !drop->pet_may_pick_up) {
+    refusal = "no such drop";
+  } else if (!drop->CanPickUp(user.character_id(), now) ||
+             (!pet::HasSkill(*owner_item, pet::PetSkill::kPickUpAll) &&
+              drop->own_type == DropOwnType::kUser &&
+              drop->owner_id != 0 &&
+              drop->owner_id != user.character_id())) {
+    refusal = "the drop belongs to another character";
+  } else if (std::abs(request.x - drop->x) > constants::kPetPickUpRangeX ||
+             std::abs(request.y - drop->y) > constants::kPetPickUpRangeY ||
+             std::abs(request.x - known.x) > constants::kPetPickUpOwnerRangeX ||
+             std::abs(request.y - known.y) > constants::kPetPickUpOwnerRangeY) {
+    refusal = "out of range";
+  }
+  if (refusal == nullptr && drop->item.has_value()) {
+    const wz::ItemTemplate* item =
+        wz::ItemInfo::Get().GetItem(drop->item_id());
+    if (item == nullptr || !pet::CanPickUpItem(*owner_item, *item)) {
+      refusal = "the pet cannot take the item";
+    }
+  }
+  if (refusal != nullptr) {
+    util::LogDebug("[Pet] {} pick-up of drop {} by pet {} refused: {}",
+                   user.character_id(), request.drop_id, request.pet_index,
+                   refusal);
+    return;
+  }
+  CollectDrop(user, *drop, pet->slot);
+}
+
+void Field::CollectDrop(user::User& user, const Drop& drop,
+                        const std::optional<uint8_t> pet_slot) {
+  using net::packets::message::DropPickUpMessageType;
+  const ObjectId id = drop.id;
+  const bool by_user = !pet_slot.has_value();
+  const auto remove = [&] {
+    drop_pool_.Remove(id,
+                      by_user ? DropLeaveType::kPickedUpByUser
+                              : DropLeaveType::kPickedUpByPet,
+                      user.character_id(), user_pool_, pet_slot.value_or(0));
+  };
+  if (!drop.item.has_value()) {
+    if (!user.PickUpMoney(drop.meso, by_user)) {
+      if (by_user) {
+        user.RefusePickUp(std::nullopt);
+      }
       return;
     }
-    drop_pool_.Remove(id, DropLeaveType::kPickedUpByUser, user.character_id(),
-                      user_pool_);
+    remove();
     return;
   }
   // A card is recorded, never carried, so a full bag can still collect it
-  if (const int32_t item_id = item::Base(*drop->item).item_id;
+  if (const int32_t item_id = item::Base(*drop.item).item_id;
       item::IsMonsterCard(item_id)) {
-    if (user.PickUpMonsterCard(item_id)) {
-      drop_pool_.Remove(id, DropLeaveType::kPickedUpByUser, user.character_id(),
-                        user_pool_);
+    if (user.PickUpMonsterCard(item_id, by_user)) {
+      remove();
     }
     return;
   }
-  item::ItemSlot item = *drop->item;
-  if (drop->period_minutes != 0) {
+  item::ItemSlot item = *drop.item;
+  if (drop.period_minutes != 0) {
     std::visit(
         [&](auto& slot) {
           slot.base.date_expire =
               util::NowUnixMillis() +
-              (int64_t{drop->period_minutes} * kMillisPerMinute);
+              (int64_t{drop.period_minutes} * kMillisPerMinute);
         },
         item);
   }
   std::expected<inventory::InventoryChange, inventory::InventoryError> plan =
       user.PlanPickUp(item);
   if (!plan) {
-    user.RefusePickUp(DropPickUpMessageType::kInventoryFull);
+    if (by_user) {
+      user.RefusePickUp(DropPickUpMessageType::kInventoryFull);
+    }
     return;
   }
-  drop_pool_.Remove(id, DropLeaveType::kPickedUpByUser, user.character_id(),
-                    user_pool_);
-  user.ApplyPickUp(*plan, item);
+  remove();
+  user.ApplyPickUp(*plan, item, by_user);
+}
+
+void Field::OnPetMove(user::User& user, const uint32_t pet_index,
+                      const std::span<const uint8_t> raw_path,
+                      const MovePath& path) const {
+  pet::Pet* pet = user.FindPet(pet_index);
+  if (pet == nullptr) {
+    return;
+  }
+  if (const MovePathElem* last = path.LastPositioned(); last != nullptr) {
+    if (std::abs(last->x - user.position().x) >
+            constants::kPetMaxOwnerDistanceX ||
+        std::abs(last->y - user.position().y) >
+            constants::kPetMaxOwnerDistanceY) {
+      util::LogDebug("[Pet] {} move to ({}, {}) refused: far from owner",
+                     user.character_id(), last->x, last->y);
+      return;
+    }
+    pet->x = last->x;
+    pet->y = last->y;
+    pet->foothold = last->fh;
+    pet->move_action = last->move_action;
+  }
+  user_pool_.BroadcastCoalesced(
+      net::packets::pet::PetMove(user.character_id(), pet->slot, raw_path),
+      &user);
 }
 
 void Field::OnUserMove(user::User& user,
@@ -2085,7 +2205,30 @@ bool Field::UpdateMob(const ObjectId mob_id, const FieldClock::time_point now) {
     mob::MobBehaviorContext context = MakeMobContext(*mob, now);
     mob->behavior()->Wake(*mob, context);
   }
+  TickMobBurns(mob_id, now);
   return false;
+}
+
+// Found again each tick: a burn can kill the mob
+void Field::TickMobBurns(const ObjectId mob_id,
+                         const FieldClock::time_point now) {
+  while (true) {
+    mob::Mob* mob = mob_pool_.Find(mob_id);
+    if (mob == nullptr || mob->dead() || mob->total_dot_count() == 0) {
+      return;
+    }
+    const std::optional<mob::BurnTick> tick = mob->TakeDueBurnTick(now);
+    if (!tick) {
+      return;
+    }
+    static_cast<void>(
+        DamageMob(mob_id,
+                  MobDamageRequest{.attacker = tick->character_id,
+                                   .amount = tick->damage,
+                                   .source = mob::MobDamageSource::kBurn,
+                                   .show_hp_to = nullptr},
+                  now));
+  }
 }
 
 void Field::ApplyMobAction(const mob::MobAction& action,

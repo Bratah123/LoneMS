@@ -93,6 +93,10 @@ std::string_view SkillEventName(const SkillEvent event) {
       return "kDeath";
     case SkillEvent::kSummonedRemoved:
       return "kSummonedRemoved";
+    case SkillEvent::kFieldTick:
+      return "kFieldTick";
+    case SkillEvent::kMobHitReflected:
+      return "kMobHitReflected";
     case SkillEvent::kCount:
       break;
   }
@@ -154,6 +158,16 @@ void SkillValues::Clear(const int32_t skill_id) {
 int32_t GetDragonFury(const SkillValues& values) {
   return static_cast<int32_t>(
       values.Get(SkillIdValue(kDragonFurySkill), kDragonFuryValue));
+}
+
+uint8_t GetPassiveEffectFlags(const SkillValues& values) {
+  uint8_t flags = 0;
+  for (const PassiveEffect& effect : kPassiveEffects) {
+    if (values.Get(SkillIdValue(effect.skill), 0) != 0) {
+      flags |= effect.flag;
+    }
+  }
+  return flags;
 }
 
 int32_t GetBeastTamerMode(const SkillValues& values) {

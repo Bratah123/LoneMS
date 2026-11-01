@@ -79,6 +79,8 @@ struct Drop {
   uint8_t visible_count = 0;
   // The mob object id or the dropping character id
   uint32_t source_id = 0;
+  // DROP +152, which TryPickUpDropByPet 0x6F0A10 needs set
+  bool pet_may_pick_up = true;
   // Where it lands, on a foothold whenever the field has one under it
   int16_t x = 0;
   int16_t y = 0;
@@ -132,7 +134,7 @@ class DropPool {
   ObjectId Spawn(Drop drop, DropClock::time_point now, const UserPool& users);
   // Removes the drop and sends LP 842 to everyone who could see it
   void Remove(ObjectId id, DropLeaveType type, uint32_t picker_id,
-              const UserPool& users);
+              const UserPool& users, uint32_t pet_index = 0);
 
   [[nodiscard]] const Drop* Find(ObjectId id) const { return drops_.Find(id); }
   [[nodiscard]] std::span<const Drop> drops() const { return drops_.objects(); }

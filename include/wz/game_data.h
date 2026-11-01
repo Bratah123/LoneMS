@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "wz/familiar_info.h"
+#include "wz/pet_info.h"
 #include "wz/field_info.h"
 #include "wz/item_info.h"
 #include "wz/item_option_info.h"
@@ -68,6 +69,7 @@ class GameData {
   [[nodiscard]] const FamiliarInfo& familiar_info() const {
     return familiar_info_;
   }
+  [[nodiscard]] const PetInfo& pet_info() const { return pet_info_; }
   [[nodiscard]] const MonsterBookInfo& monster_book_info() const {
     return monster_book_info_;
   }
@@ -85,6 +87,7 @@ class GameData {
   ReactorInfo reactor_info_;
   QuestInfo quest_info_;
   FamiliarInfo familiar_info_;
+  PetInfo pet_info_;
   MonsterBookInfo monster_book_info_;
 };
 

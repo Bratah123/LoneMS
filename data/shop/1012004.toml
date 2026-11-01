@@ -1,0 +1,9 @@
+# Doofus, Pet Food Merchant, also the shop every pet with the shop skill opens
+npc = [1012004]
+
+[[tab]]
+name = "use"
+items = [
+  # Pet Food
+  { item = 2120000, price = 30 },
+]

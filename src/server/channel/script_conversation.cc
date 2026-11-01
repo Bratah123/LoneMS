@@ -577,6 +577,31 @@ bool RunItemScript(ChannelServer& server, user::User& user,
   return true;
 }
 
+bool RunPetLifeScript(ChannelServer& server, user::User& user,
+                      const int16_t position) {
+  const game::item::ItemSlot* slot =
+      user.character_data().GetItem(game::inventory::InventoryType::kCash,
+                                    position);
+  const wz::ItemTemplate* premium = wz::ItemInfo::Get().GetItem(
+      game::constants::kPremiumWaterOfLifeItemId);
+  if (slot == nullptr || premium == nullptr ||
+      HasOpenConversation(server, user)) {
+    return false;
+  }
+  user.clear_conversation();
+  script::ConversationStart start = MakeScriptStart(
+      script::ScriptType::kItem, premium->spec_script(), user);
+  start.npc = script::ScriptSpeaker{.template_id = premium->spec_npc()};
+  start.item = script::Item{.item_id = game::item::Base(*slot).item_id,
+                            .position = position};
+  const auto started = StartTrackedScript(server, std::move(start));
+  if (!started) {
+    return false;
+  }
+  FinishScriptStep(server, user, *started);
+  return true;
+}
+
 bool StartQuestScript(ChannelServer& server, user::User& user,
                       const int32_t npc_template_id, const int32_t quest_id,
                       const QuestScriptPhase phase) {

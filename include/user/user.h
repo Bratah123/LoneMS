@@ -31,7 +31,9 @@
 #include "game/inventory/inventory_change.h"
 #include "game/inventory/item_sn_allocator.h"
 #include "game/item/item_slot.h"
+#include "game/item/item_upgrade.h"
 #include "game/item/item_use.h"
+#include "game/pet/pet.h"
 #include "game/quest/quest_act.h"
 #include "game/reward_box/reward_box.h"
 #include "game/shop/shop.h"
@@ -99,7 +101,6 @@ struct MiniRoomBalloon {
 
 // CUserRemote::Init 0x1571810 effect flag byte and the values it gates
 struct RemoteEffects {
-  bool dragon_effect = false;
   std::optional<int32_t> pvp_rage_time;
   std::optional<int32_t> pvp_champion_time;
   std::optional<int32_t> hit_period_remain_revive;
@@ -246,6 +247,16 @@ struct TrunkReply {
   uint64_t flags = 0;
 };
 
+// A tester's edit of one pet's item. Unset values stay
+struct PetStatEdit {
+  std::optional<uint8_t> level;
+  std::optional<int16_t> tameness;
+  std::optional<uint8_t> repleteness;
+  std::optional<int64_t> date_dead;
+  std::optional<uint16_t> skill;
+  std::optional<int16_t> giant_rate;
+};
+
 // CalcDamage::SetSeed takes three seeds from SetField
 inline constexpr size_t kDamageSeedCount = 3;
 using DamageSeeds = std::array<uint32_t, kDamageSeedCount>;
@@ -335,6 +346,8 @@ class User : public std::enable_shared_from_this<User> {
   }
   // CP 255 kUserCalcDamageStatSetRequest
   void OnCalcDamageStatSetRequest();
+  // Sends LP 578 and LP 550 for each passive effect that changed
+  void SyncPassiveEffects();
   // kStatChanged of a SetField with CharacterData (0xCF6E3C), whose checks
   // the client runs before its first attack in the field
   void RunSetFieldStatEvents();
@@ -461,6 +474,10 @@ class User : public std::enable_shared_from_this<User> {
   [[nodiscard]] std::chrono::steady_clock::time_point last_snapshot_at() const {
     return last_snapshot_at_;
   }
+
+  // CUser::SetActiveEffectItem 0x1449190 for CP 117, 0 clears it
+  [[nodiscard]] ActiveLookChange SetActiveEffectItem(
+      int32_t item_id, std::chrono::steady_clock::time_point now);
 
   // CUser::SetActiveNickItem 0x1448B40 for CP 119, kept in QR 7290
   [[nodiscard]] ActiveLookChange SetActiveNickItem(
@@ -676,8 +693,8 @@ class User : public std::enable_shared_from_this<User> {
   // Sets a skill's level, and its master level when given, then LP 49
   [[nodiscard]] bool TeachSkill(int32_t skill_id, int32_t level,
                                 std::optional<int32_t> master_level);
-  // Every owned skill to its WZ max level, then one LP 49. Returns the count
-  size_t MaxOwnedSkills();
+  // Every owned or job book skill, hyper included, to its max. One LP 49
+  size_t MaxSkills();
 
   // CP 253 and the quest bindings. Each answers the client itself
   [[nodiscard]] QuestActOutcome StartQuest(const wz::QuestTemplate& quest,
@@ -872,6 +889,60 @@ class User : public std::enable_shared_from_this<User> {
     carried_familiar_id_ = familiar_id;
   }
 
+  // Client CUser+36052, the pets out in this field. Slots keep their gaps
+  [[nodiscard]] const game::pet::PetSlots& pets() const { return pets_; }
+  [[nodiscard]] game::pet::Pet* FindPet(uint32_t slot);
+  // The pet in the cash tab with that SN, a walk of at most 96 slots
+  [[nodiscard]] const game::inventory::InventoryItem* FindPetItem(
+      int64_t cash_item_sn) const;
+  [[nodiscard]] const game::item::ItemSlotPet* FindOutPetItem(uint32_t slot);
+  // CP 236 and CP 177, always answered by LP 42
+  void OnActivatePetRequest(int16_t position);
+  void OnDestroyPetItemRequest(int64_t cash_item_sn);
+  // CP 164 with no index, CP 491 with one, always answered by LP 42
+  void OnPetFoodItemUseRequest(std::optional<uint32_t> pet_index,
+                               int16_t position, int32_t item_id);
+  void OnPetAction(uint32_t pet_index, uint8_t type, uint8_t action,
+                   std::string_view chat,
+                   std::chrono::steady_clock::time_point now);
+  // CP 487. Every path sends LP 498 mode 1 or the pet ignores commands
+  void OnPetInteractionRequest(uint32_t pet_index, uint8_t index, uint8_t mode,
+                               std::chrono::steady_clock::time_point now);
+  // CP 489, always answered by LP 42
+  void OnPetStatChangeItemUseRequest(int16_t position, int32_t item_id,
+                                     std::chrono::steady_clock::time_point now);
+  // CP 174 flag 0, always answered by LP 123
+  void OnCashPetPickUpOnOffRequest(bool on);
+  // CP 175, always answered by LP 124
+  void OnCashPetSkillSettingRequest(uint32_t skill, bool on);
+  void OnRegisterPetAutoBuffRequest(uint32_t slot, int32_t skill_id,
+                                    bool stolen);
+  void OnUpdatePetExceptionListRequest(uint32_t pet_index,
+                                       std::span<const int32_t> items);
+  void OnPetOpenShop(uint32_t pet_index,
+                     const std::shared_ptr<const game::shop::ShopInfo>& shops);
+  // CP 172 after its LP 240, so each ends in LP 42 byte 0
+  void OnCashPetFoodUse(int16_t position, int32_t item_id);
+  void OnCashPetRename(int16_t position, int32_t item_id, int64_t cash_item_sn,
+                       std::string_view name);
+  void OnCashPetSkillChange(int16_t position, int32_t item_id,
+                            int64_t cash_item_sn);
+  void OnCashPetDye(int16_t position, int32_t item_id, int64_t cash_item_sn,
+                    int32_t hue);
+  // The cash position of a Premium Water of Life, else of a Water of Life
+  [[nodiscard]] std::optional<int16_t> FindPetLifeItem() const;
+  [[nodiscard]] bool RevivePet(int64_t cash_item_sn, int32_t life_item_id);
+  [[nodiscard]] bool EvolvePet(int64_t cash_item_sn);
+  [[nodiscard]] bool GainPetTameness(uint32_t slot, int32_t amount);
+  // !pet commands. Each set value replaces the stored one, skill toggles
+  [[nodiscard]] bool SetPetStat(uint32_t slot, const PetStatEdit& edit);
+  // Field::AddUser: rebuilds the slots from the items, before the user shows
+  void PlacePets();
+  // Field::AddUser, after the enter packets: LP 488 to the owner
+  void OnPetsEnteredField();
+  // Field tick: hunger and life, at most once per kPetUpdateInterval
+  void UpdatePets(std::chrono::steady_clock::time_point now);
+
   // Sets the allocator new items take their serial numbers from
   void set_item_sn_allocator(game::inventory::ItemSnAllocator* allocator) {
     item_sn_allocator_ = allocator;
@@ -888,14 +959,16 @@ class User : public std::enable_shared_from_this<User> {
   PlanPickUp(const game::item::ItemSlot& item) const;
   // Applies a PlanPickUp the field kept, then LP 58 and the unlock
   void ApplyPickUp(const game::inventory::InventoryChange& change,
-                   const game::item::ItemSlot& item);
+                   const game::item::ItemSlot& item,
+                   bool excl_request_sent = true);
   // False when the mesos do not fit, with nothing changed
-  [[nodiscard]] bool PickUpMoney(int32_t amount);
+  [[nodiscard]] bool PickUpMoney(int32_t amount, bool excl_request_sent = true);
   // Unlocks the client, with the LP 58 refusal line when one is given
   void RefusePickUp(
       std::optional<net::packets::message::DropPickUpMessageType> message);
   // False when already recorded, which leaves the drop. Unlocks either way
-  [[nodiscard]] bool PickUpMonsterCard(int32_t item_id);
+  [[nodiscard]] bool PickUpMonsterCard(int32_t item_id,
+                                       bool excl_request_sent = true);
   // CP 129. A set the client's own check would refuse is dropped silently
   void SelectMonsterBookSet(int32_t set_id,
                             std::chrono::steady_clock::time_point now);
@@ -981,7 +1054,7 @@ class User : public std::enable_shared_from_this<User> {
   [[nodiscard]] bool OpenShop(
       std::shared_ptr<const game::shop::ShopInfo> snapshot,
       const game::shop::NpcShop& shop, int32_t npc_template_id,
-      std::optional<uint32_t> npc_object_id);
+      std::optional<uint32_t> npc_object_id, int32_t pet_template_id = 0);
   // CP 137 modes 0-2. Each answers exactly one LP 1062
   void ShopBuy(const game::shop::ShopBuyRequest& request);
   void ShopSell(const game::shop::ShopSellRequest& request);
@@ -1038,8 +1111,96 @@ class User : public std::enable_shared_from_this<User> {
   [[nodiscard]] std::optional<std::string_view> GiveRewardBox(
       game::reward_box::RewardBoxItem item);
 
+  // CP 201, always answered by LP 42 and LP 445
+  void OnUpgradeItemUseRequest(const game::item::UpgradeItemUseRequest& request,
+                               std::chrono::steady_clock::time_point now);
+  // CP 202 and the CP 172 assists: sets the nAttribute bit, LP 42
+  void OnUpgradeAssistItemUseRequest(
+      const game::item::UpgradeItemUseRequest& request, bool cash,
+      std::chrono::steady_clock::time_point now);
+  // CP 172 type 102: a cash Innocence, answered like CP 201
+  void OnCashInnocentItemUseRequest(
+      const game::item::UpgradeItemUseRequest& request,
+      std::chrono::steady_clock::time_point now);
+  // CP 203, always answered by LP 42 and LP 445
+  void OnHyperUpgradeItemUseRequest(
+      const game::item::UpgradeItemUseRequest& request,
+      std::chrono::steady_clock::time_point now);
+  // CP 204 to 212 families the server does not roll yet: refused, unlocked
+  void RefuseUpgradeItemUse(const game::item::UpgradeItemUseRequest& request,
+                            std::string_view why);
+  // CP 847: LP 1196 mode 0 or 1, or mode 3 refused
+  void OnGoldHammerRequest(int16_t hammer_position, int32_t hammer_id,
+                           int16_t equip_position,
+                           std::chrono::steady_clock::time_point now);
+  // CP 848 after the gauge: LP 1196 mode 2 with the stored roll
+  void OnGoldHammerComplete();
+  // CP 172 type 66: LP 1233 mode 162, or mode 164 refused
+  void OnViciousHammerUseRequest(int16_t hammer_position, int32_t hammer_id,
+                                 int16_t equip_position,
+                                 std::chrono::steady_clock::time_point now);
+  // CP 849 after the gauge: LP 1233 mode 163 with the stored roll
+  void OnViciousHammerComplete();
+  // CP 214 0x32 / 0x33: the Spell Trace tiers and the fever flag
+  void OnScrollUpgradeDisplayRequest(int32_t equip_position);
+  void OnScrollUpgradeRefreshRequest();
+  // CP 214 0: always answered by LP 319 100 or 104
+  void OnScrollUpgradeRequest(int16_t equip_position, uint32_t index,
+                              std::chrono::steady_clock::time_point now);
+  // CP 214 0x34 / 0x35: the Star Force odds and a mini game seed
+  void OnHyperUpgradeDisplayRequest(int32_t equip_position);
+  void OnMiniGameDisplayRequest();
+  // CP 214 1: always answered by LP 319 101 or 104
+  void OnHyperUpgradeRequest(int16_t equip_position,
+                             std::optional<uint32_t> proof,
+                             std::chrono::steady_clock::time_point now);
+  // CP 214 2: always answered by LP 319 103 or 104
+  void OnTransmissionRequest(int16_t item_position, int16_t trace_position,
+                             std::chrono::steady_clock::time_point now);
+  // LP 319/104, which clears the window's request lock
+  void RefuseEquipmentEnchant(std::string_view request, std::string_view why);
+  // LP 596. False below the enchant window's level for that type
+  [[nodiscard]] bool OpenUI(uint16_t ui_type);
+
  private:
+  // The gates every upgrade request passes first, nullopt when it may go on
+  [[nodiscard]] std::optional<std::string_view> CheckUpgradeRequest(
+      std::chrono::steady_clock::time_point now);
+  [[nodiscard]] game::item::UpgradeRates GetUpgradeRates() const;
+  // One LP 42: the scroll used (when given) and the equip replaced or removed
+  void ApplyEquipUpgrade(const game::inventory::InventoryChange& scroll_use,
+                         int16_t equip_position,
+                         const game::item::ItemSlotEquip* updated, bool excl);
+  // LP 445 to the field, the user included. A refusal goes to the user only
+  void ShowItemUpgradeEffect(const game::item::UpgradeItemUseRequest& request,
+                             int32_t equip_id,
+                             game::constants::ItemUpgradeResult result);
+  // CP 201 or a cash Innocence: the scroll in tab, then LP 42 and LP 445
+  void UseUpgradeScroll(const game::item::UpgradeItemUseRequest& request,
+                        game::inventory::InventoryType tab,
+                        std::chrono::steady_clock::time_point now);
+  // The equip and its template, or why the position holds none
+  [[nodiscard]] std::expected<game::item::UpgradeTarget, std::string_view>
+  FindUpgradeTarget(int32_t position) const;
+  // The Star Force fail streak of the item it was counted on
+  [[nodiscard]] int32_t GetHyperUpgradeFailStreak(int64_t item_sn) const;
+
   void RestoreCarriedFamiliar(std::chrono::steady_clock::time_point now);
+  [[nodiscard]] game::pet::Pet MakePet(int64_t cash_item_sn,
+                                       uint8_t slot) const;
+  // Applies edit to the pet's item and marks it dirty. Its cash position
+  template <typename Edit>
+  std::optional<int16_t> EditPetItem(int64_t cash_item_sn, const Edit& edit);
+  // Clears the item's state and sends LP 488 off. The caller sends LP 42
+  void LeavePet(uint8_t slot, game::pet::PetLeaveReason reason);
+  void SendPetEffect(uint8_t slot, game::pet::PetEffect effect);
+  // True on a level up. There is no level down
+  [[nodiscard]] static bool GivePetTameness(game::item::ItemSlotPet& item,
+                                            int32_t amount);
+  // Eats one food with the pet's new values in the same LP 42
+  [[nodiscard]] bool FeedPet(uint8_t slot, game::inventory::InventoryType tab,
+                             int16_t position, int32_t food_item_id,
+                             bool excl_request_sent);
   [[nodiscard]] std::optional<game::shop::ShopRefusal> CheckShopSession() const;
   // The open session if a CP 139 may run, else the refusal is already sent
   [[nodiscard]] const OpenTrunkSession* CheckTrunkRequest(
@@ -1174,6 +1335,8 @@ class User : public std::enable_shared_from_this<User> {
   game::skill::ClientCalcDamageValues client_calc_damage_values_;
   // Set while RunSetFieldStatEvents runs its hooks
   bool in_set_field_stat_events_ = false;
+  // The kPassiveEffects bits already sent to the owner and the field
+  uint8_t passive_effect_flags_ = 0;
   game::skill::SkillEventSubscriptions skill_events_;
   std::vector<game::summoned::Summoned> carried_summoned_;
   game::stat::BasicStat basic_stat_;
@@ -1218,6 +1381,11 @@ class User : public std::enable_shared_from_this<User> {
   game::combat::ReplayLogLimit damage_notice_;
   std::chrono::steady_clock::time_point last_poison_tick_;
   std::optional<game::familiar::Familiar> familiar_;
+  game::pet::PetSlots pets_;
+  std::chrono::steady_clock::time_point next_pet_update_at_;
+  // The pets PlacePets ended, which OnPetsEnteredField tells the client
+  std::array<int16_t, game::constants::kPetSlotCount> pet_resends_{};
+  size_t pet_resend_count_ = 0;
   uint32_t carried_familiar_id_ = 0;
   std::chrono::steady_clock::time_point last_familiar_register_;
   std::chrono::steady_clock::time_point last_familiar_summon_;
@@ -1241,6 +1409,7 @@ class User : public std::enable_shared_from_this<User> {
   std::chrono::steady_clock::time_point last_snapshot_at_;
   std::optional<int32_t> active_damage_skin_;
   std::chrono::steady_clock::time_point last_nick_item_change_;
+  std::chrono::steady_clock::time_point last_effect_item_change_;
   std::chrono::steady_clock::time_point last_customize_effect_change_;
   std::chrono::steady_clock::time_point last_character_info_request_;
   std::chrono::steady_clock::time_point last_party_member_search_;
@@ -1262,6 +1431,17 @@ class User : public std::enable_shared_from_this<User> {
   std::chrono::steady_clock::time_point last_monster_book_mob_info_;
   std::chrono::steady_clock::time_point last_map_transfer_request_;
   std::chrono::steady_clock::time_point last_give_popularity_;
+  std::chrono::steady_clock::time_point last_upgrade_request_;
+  // Session only state of the enchant window and the hammers
+  struct EquipmentEnchantSession {
+    std::optional<uint32_t> mini_game_seed;
+    int64_t fail_streak_sn = 0;
+    int32_t fail_streak = 0;
+    // A hammer roll waiting for the CP 848 or 849 that ends its gauge
+    std::optional<bool> gold_hammer_success;
+    std::optional<bool> vicious_hammer_success;
+  };
+  EquipmentEnchantSession enchant_session_;
   game::chat::ChatHelper chat_helper_;
   // CConfig m_option.bGameOpt_Party, reported by CP 324 after SetField
   bool party_invitable_ = false;

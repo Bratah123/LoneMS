@@ -154,6 +154,8 @@ enum class MobSkillFamily : uint8_t {
     const stat::TemporaryStats& current, MobStatClock::time_point now);
 // A mob skill reason of this skill (CMob::ShowAffectedSkill 0xAD1AC0)
 [[nodiscard]] bool IsMobSkillReason(int32_t reason, MobSkillId skill);
+// An entry a mob disease skill set on a user
+[[nodiscard]] bool IsMobDiseaseEntry(const stat::TemporaryStatEntry& entry);
 // Whether a disease still holds the client back, its LP 45 surely arrived
 [[nodiscard]] bool IsMobDiseaseActive(const stat::TemporaryStats& temporary,
                                       stat::CharacterTemporaryStat stat,

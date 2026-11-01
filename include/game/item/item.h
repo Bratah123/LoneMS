@@ -263,6 +263,163 @@ using PotentialOptionLevels = std::array<int32_t, kPotentialOptionCount>;
 // The soul option's level, (weapon reqLevel - 1) / 10 in BasicStat::SetFrom
 [[nodiscard]] int32_t GetSoulOptionLevel(const wz::ItemTemplate& weapon);
 
+// get_cashslot_item_type 0x55A1D0, the 5063, 5064, 5068 and 557 cases
+enum class UpgradeCashSlotItemType : int32_t {
+  kNone = 0,
+  kViciousHammer = 66,
+  kBarrier = 85,
+  kLuckyDay = 86,
+  kPetLuckyDay = 87,
+  kRucBarrier = 92,
+  kPetRucBarrier = 93,
+  kInnocent = 102,
+  kScrollBarrier = 103,
+  kPetScrollBarrier = 104,
+  kLuckyBarrier = 106,
+  kReturnEffect = 124,
+};
+
+[[nodiscard]] UpgradeCashSlotItemType GetUpgradeCashSlotItemType(
+    int32_t item_id);
+
+// is_upgrade_item 0x6D9370
+[[nodiscard]] constexpr bool IsUpgradeItem(const int32_t item_id) {
+  const int32_t sub_type = ItemSubType(item_id);
+  return sub_type == 204 || sub_type == 257 || sub_type == 264 ||
+         sub_type == 261;
+}
+
+// is_event_upgrade_item 0x6D92E0
+[[nodiscard]] constexpr bool IsEventUpgradeItem(const int32_t item_id) {
+  return ItemSubType(item_id) == 257;
+}
+
+// is_extend_upgrade_item 0x6D9310
+[[nodiscard]] constexpr bool IsExtendUpgradeItem(const int32_t item_id) {
+  return ItemSubType(item_id) == 264;
+}
+
+// sub_6D9340: the 261 two handed and Gollux scrolls
+[[nodiscard]] constexpr bool IsUpgradeItem261(const int32_t item_id) {
+  return ItemSubType(item_id) == 261;
+}
+
+// is_hyper_upgrade_item 0x6D93B0
+[[nodiscard]] constexpr bool IsHyperUpgradeItem(const int32_t item_id) {
+  return item_id / 100 == 20493;
+}
+
+// GetHyperUpgradeType 0x95C860: id / 10 204936 is the amazing star scroll
+[[nodiscard]] constexpr bool IsAmazingHyperUpgradeItem(const int32_t item_id) {
+  return item_id / 10 == 204936;
+}
+
+// is_exitem_upgrade_item 0x6D93E0
+[[nodiscard]] constexpr bool IsExItemUpgradeItem(const int32_t item_id) {
+  return item_id / 100 == 20487;
+}
+
+// is_itemoption_upgrade_item 0x6D9410
+[[nodiscard]] constexpr bool IsItemOptionUpgradeItem(const int32_t item_id) {
+  return item_id / 100 == 20494;
+}
+
+// is_unique_upgrade_item 0x6D9440
+[[nodiscard]] constexpr bool IsUniqueUpgradeItem(const int32_t item_id) {
+  return item_id / 10 == 204975;
+}
+
+// is_epic_upgrade_item 0x6D9470
+[[nodiscard]] constexpr bool IsEpicUpgradeItem(const int32_t item_id) {
+  return item_id / 100 == 20497 && !IsUniqueUpgradeItem(item_id);
+}
+
+// is_growth_option_enchant_item 0x6D94B0
+[[nodiscard]] constexpr bool IsGrowthOptionEnchantItem(const int32_t item_id) {
+  return item_id / 100 == 20485;
+}
+
+// is_passive_skill_option_enchant_item 0x6D94E0
+[[nodiscard]] constexpr bool IsPassiveSkillOptionEnchantItem(
+    const int32_t item_id) {
+  return item_id / 100 == 20486;
+}
+
+// is_additional_option_upgrade_item 0x6D9510
+[[nodiscard]] constexpr bool IsAdditionalOptionUpgradeItem(
+    const int32_t item_id) {
+  return item_id / 100 == 20483 && item_id > 2048304;
+}
+
+// is_itemskillsocket_upgrade_item 0x6D9540
+[[nodiscard]] constexpr bool IsItemSkillSocketUpgradeItem(
+    const int32_t item_id) {
+  return item_id / kItemGroupDivisor == 2590;
+}
+
+// is_itemskilloption_upgrade_item 0x6D9570
+[[nodiscard]] constexpr bool IsItemSkillOptionUpgradeItem(
+    const int32_t item_id) {
+  return item_id / kItemGroupDivisor == 2591;
+}
+
+// is_hammer_upgrade_item 0x6D95D0
+[[nodiscard]] constexpr bool IsHammerUpgradeItem(const int32_t item_id) {
+  return ItemSubType(item_id) == 247;
+}
+
+// The Vicious' Hammer, get_cashslot_item_type case 557
+[[nodiscard]] constexpr bool IsViciousHammerItem(const int32_t item_id) {
+  return ItemSubType(item_id) == 557;
+}
+
+// is_all_equip_upgrade_item 0x709C70
+[[nodiscard]] constexpr bool IsAllEquipUpgradeItem(const int32_t item_id) {
+  return item_id / 100 == 20481;
+}
+
+// is_lucky_day_item 0x6DA310
+[[nodiscard]] bool IsLuckyDayItem(int32_t item_id);
+// is_ruc_barrier_item 0x6DA350
+[[nodiscard]] bool IsRucBarrierItem(int32_t item_id);
+// is_scroll_barrier_item 0x6DA390
+[[nodiscard]] bool IsScrollBarrierItem(int32_t item_id);
+// is_upgrade_assist_item 0x6DA410
+[[nodiscard]] bool IsUpgradeAssistItem(int32_t item_id);
+// is_innocent_upgrade_item 0x6DA480
+[[nodiscard]] bool IsInnocentUpgradeItem(int32_t item_id);
+
+// is_pet_equip_barrier_item 0x6DA3D0
+[[nodiscard]] constexpr bool IsPetEquipBarrierItem(const int32_t item_id) {
+  return item_id / kItemGroupDivisor == 5068 || item_id == 2530003 ||
+         item_id == 2532001 || item_id == 2533001;
+}
+
+// is_monsterbattle_equip_item 0x6ACEF0
+[[nodiscard]] constexpr bool IsMonsterBattleEquipItem(const int32_t item_id) {
+  const int32_t sub_type = ItemSubType(item_id);
+  return sub_type >= 184 && sub_type <= 189;
+}
+
+// is_pet_equip_item 0x6ACF40
+[[nodiscard]] constexpr bool IsPetEquipItem(const int32_t item_id) {
+  return item_id / 100'000 == 18 && !IsMonsterBattleEquipItem(item_id);
+}
+
+// is_machine_heart 0x709C40
+[[nodiscard]] constexpr bool IsMachineHeart(const int32_t item_id) {
+  return ItemSubType(item_id) == 167;
+}
+
+// is_new_sub_weapon 0x560F00: the job secondaries and is_fox_stone 0x560ED0
+[[nodiscard]] bool IsNewSubWeapon(int32_t item_id);
+
+// is_tuc_ignore_item 0x6D9DE0
+[[nodiscard]] bool IsTucIgnoreItem(int32_t item_id);
+
+// is_correct_upgrade_equip 0x70A410
+[[nodiscard]] bool IsCorrectUpgradeEquip(int32_t scroll_id, int32_t equip_id);
+
 // Why an item came to exist or changed hands, for the audit log
 enum class ItemSource : uint8_t {
   kQuest,
@@ -345,6 +502,11 @@ inline constexpr uint16_t kActiveNickItemQuestId = 7290;
 inline constexpr int32_t kNickItemCategory = 370;
 
 [[nodiscard]] bool IsNickItem(int32_t item_id);
+
+// SendActiveEffectItemChange 0x16FFBA0: is_effect_item 501, sub_6D9840 429
+[[nodiscard]] constexpr bool IsActiveEffectItem(const int32_t item_id) {
+  return item_id / 10'000 == 501 || item_id / 10'000 == 429;
+}
 
 // CUser+44488, restored from QR 7290 on first load
 [[nodiscard]] int32_t GetActiveNickItem(

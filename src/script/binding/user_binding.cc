@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <array>
+#include <charconv>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -21,6 +22,7 @@
 #include "game/inventory/inventory.h"
 #include "game/inventory/inventory_change.h"
 #include "game/item/item_slot.h"
+#include "game/pet/pet.h"
 #include "script/binding/binding.h"
 #include "script/binding/field.h"
 #include "script/binding/item.h"
@@ -32,6 +34,7 @@
 #include "user/user.h"
 #include "world/alliance/alliance.h"
 #include "world/guild/guild.h"
+#include "wz/pet_info.h"
 
 namespace lonems::script {
 
@@ -45,6 +48,17 @@ using game::inventory::InventoryType;
 
 const CharacterStat& Stat(const User& self, const ScriptArgs& args) {
   return ResolveUser(self, args.state()).character_data().character_stat();
+}
+
+int64_t CheckPetSn(const ScriptArgs& args, const int index) {
+  const std::string_view text = args.CheckString(index);
+  int64_t sn = 0;
+  const auto [end, error] =
+      std::from_chars(text.data(), text.data() + text.size(), sn);
+  if (error != std::errc{} || end != text.data() + text.size()) {
+    luaL_argerror(args.state(), index + 1, "pet is not an SN");
+  }
+  return sn;
 }
 
 int32_t CountItem(const CharacterData& character, const int32_t item_id) {
@@ -306,6 +320,16 @@ LONEMS_SCRIPT_METHOD(User, setLevel, "(self, level: number) -> boolean") {
       ResolveUser(self, args.state()).SetLevel(static_cast<uint8_t>(level)));
 }
 
+// CWvsContext::UI_Open 0x16AFBC0 type, 128 for the Equipment Enchant window
+LONEMS_SCRIPT_METHOD(User, openUI, "(self, uiType: number) -> boolean") {
+  const int32_t ui_type = args.CheckInt(1);
+  if (!std::in_range<uint16_t>(ui_type)) {
+    return args.Return(false);
+  }
+  return args.Return(
+      ResolveUser(self, args.state()).OpenUI(static_cast<uint16_t>(ui_type)));
+}
+
 LONEMS_SCRIPT_METHOD(User, setJob, "(self, job: number) -> boolean") {
   const int32_t job = args.CheckInt(1);
   if (!std::in_range<int16_t>(job)) {
@@ -399,6 +423,72 @@ LONEMS_SCRIPT_METHOD(User, hasItem,
   const int32_t count = args.OptInt(2, 1);
   return args.Return(CountItem(ResolveUser(self, args.state()).character_data(),
                                args.CheckInt(1)) >= count);
+}
+
+LONEMS_SCRIPT_METHOD(User, pets,
+                     "(self) -> { { sn: string, itemId: number, name: string, "
+                     "level: number, tameness: number, repleteness: number, "
+                     "dead: boolean, active: boolean, canEvolve: boolean } }") {
+  lua_State* state = args.state();
+  lua_createtable(state, 0, 0);
+  int index = 1;
+  ResolveUser(self, state)
+      .character_data()
+      .inventory(InventoryType::kCash)
+      .ForEachItem([&](const InventoryItem& slot) {
+        const auto* pet = std::get_if<game::item::ItemSlotPet>(&slot.item);
+        if (pet == nullptr || slot.position <= 0) {
+          return;
+        }
+        lua_createtable(state, 0, 9);
+        const std::string sn = std::to_string(pet->base.cash_item_sn);
+        lua_pushlstring(state, sn.data(), sn.size());
+        lua_setfield(state, -2, "sn");
+        lua_pushnumber(state, pet->base.item_id);
+        lua_setfield(state, -2, "itemId");
+        lua_pushlstring(state, pet->pet_name.data(), pet->pet_name.size());
+        lua_setfield(state, -2, "name");
+        lua_pushnumber(state, pet->level);
+        lua_setfield(state, -2, "level");
+        lua_pushnumber(state, pet->tameness);
+        lua_setfield(state, -2, "tameness");
+        lua_pushnumber(state, pet->repleteness);
+        lua_setfield(state, -2, "repleteness");
+        lua_pushboolean(state, game::pet::IsDead(*pet) ? 1 : 0);
+        lua_setfield(state, -2, "dead");
+        lua_pushboolean(state, pet->active_state != 0 ? 1 : 0);
+        lua_setfield(state, -2, "active");
+        const wz::PetTemplate* pet_template =
+            wz::PetInfo::Get().GetPet(pet->base.item_id);
+        lua_pushboolean(state,
+                        pet_template != nullptr &&
+                                pet_template->evolution_count != 0 &&
+                                pet->level >= pet_template->evol_req_pet_level
+                            ? 1
+                            : 0);
+        lua_setfield(state, -2, "canEvolve");
+        lua_rawseti(state, -2, index++);
+      });
+  return 1;
+}
+
+LONEMS_SCRIPT_METHOD(User, revivePet,
+                     "(self, sn: string, lifeItemId: number) -> boolean") {
+  return args.Return(ResolveUser(self, args.state())
+                         .RevivePet(CheckPetSn(args, 1), args.CheckInt(2)));
+}
+
+LONEMS_SCRIPT_METHOD(User, evolvePet, "(self, sn: string) -> boolean") {
+  return args.Return(
+      ResolveUser(self, args.state()).EvolvePet(CheckPetSn(args, 1)));
+}
+
+LONEMS_SCRIPT_METHOD(User, gainPetTameness,
+                     "(self, slot: number, amount: number) -> boolean") {
+  return args.Return(
+      ResolveUser(self, args.state())
+          .GainPetTameness(static_cast<uint32_t>(args.CheckInt(1)),
+                           args.CheckInt(2)));
 }
 
 LONEMS_SCRIPT_METHOD(User, hasFamiliar,

@@ -45,6 +45,12 @@ namespace lonems::game::skill {
                                        bool caster_facing_left,
                                        field::FieldPoint member);
 
+// is_heros_will_skill 0xC69590: castable through a Seal or a Stun
+[[nodiscard]] bool IsHeroWillSkill(int32_t skill_id);
+
+// False keeps a member's job out of the party copy of the skill
+[[nodiscard]] bool CanReceivePartySkill(int32_t skill_id, int32_t member_job);
+
 // CUserLocal::DoActiveSkill 0x154B2B0 runs these as DoActiveSkill_FieldTransfer
 [[nodiscard]] bool IsFieldTransferSkill(int32_t skill_id);
 
@@ -68,6 +74,8 @@ enum class FieldTransferError : uint8_t {
 
 // check_skill_root 0xCD99E0 without its stolen and making skill cases
 [[nodiscard]] bool CheckSkillRoot(int32_t job, int32_t skill_id);
+// The skill sits on a beginner, advancement or hyper tab of the job's book
+[[nodiscard]] bool IsJobBookSkill(int32_t job, const wz::SkillEntry& skill);
 
 // get_novice_skill_point 0xC77820: free beginner skill points
 [[nodiscard]] int32_t GetNoviceSkillPoint(
@@ -198,6 +206,9 @@ enum class FinalAttackError : uint8_t {
 };
 
 [[nodiscard]] std::string_view FinalAttackErrorName(FinalAttackError error);
+
+// A final attack LP 672 names in place of one the source's list names
+[[nodiscard]] bool IsFinalAttackUpgrade(int32_t skill_id);
 
 // The entry SendFinalAttackRequestPacket picks, its weapon and its prop roll
 [[nodiscard]] std::expected<FinalAttackGrant, FinalAttackError> PlanFinalAttack(

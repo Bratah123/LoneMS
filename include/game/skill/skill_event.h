@@ -51,6 +51,10 @@ enum class SkillEvent : uint8_t {
   kDeath,
   // A summon left the pool, after its LP 748
   kSummonedRemoved,
+  // Every field tick, before the user's temporary stats expire
+  kFieldTick,
+  // A CP 111 hit that named a reflect, after its HP loss
+  kMobHitReflected,
   kCount,
 };
 
@@ -102,6 +106,13 @@ struct SkillEventData {
     const summoned::Summoned* summoned = nullptr;
     summoned::SummonedLeaveType leave{};
   };
+  struct MobHitReflected {
+    uint32_t mob_id = 0;
+    int32_t skill_id = 0;
+    int32_t damage = 0;
+    // The HP before the hit, which caps get_mob_damage_by_powerguard's share
+    int32_t hp_before_hit = 0;
+  };
 
   // Nonzero runs only that skill's hooks: the reason that ended, the summon
   int32_t subject_skill_id = 0;
@@ -111,6 +122,7 @@ struct SkillEventData {
   TemporaryStatEnded temporary_stat_ended;
   TemporaryStatSet temporary_stat_set;
   SummonedRemoved summoned_removed;
+  MobHitReflected mob_hit_reflected;
 };
 
 // The learned level, 0 for a buff or value held without the skill
@@ -150,6 +162,18 @@ inline constexpr size_t kMaxPendingCalcDamageValues = 8;
 inline constexpr SkillId kDragonFurySkill = SkillId::kEvan8DragonFury;
 inline constexpr size_t kDragonFuryValue = 0;
 [[nodiscard]] int32_t GetDragonFury(const SkillValues& values);
+
+// A passive whose first SkillValues slot draws a lasting effect while nonzero
+struct PassiveEffect {
+  SkillId skill;
+  uint8_t flag;
+};
+// CUserRemote::CheckDelayedEffect 0x1567870 flag bits, 0x01 is layer 22
+inline constexpr std::array<PassiveEffect, 2> kPassiveEffects = {{
+    {.skill = SkillId::kDarkKnightFinalPact16, .flag = 0x01},
+    {.skill = kDragonFurySkill, .flag = 0x02},
+}};
+[[nodiscard]] uint8_t GetPassiveEffectFlags(const SkillValues& values);
 
 // sub_1710B90: the Beast Tamer mode at CWvsContext+0x483C, no writer traced
 inline constexpr SkillId kBeastTamerModeSkill =

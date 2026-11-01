@@ -35,6 +35,10 @@ enum class QuestScriptPhase : uint8_t {
 void FinishScriptStep(ChannelServer& server, user::User& user,
                       script::ConversationHandle handle);
 
+// CP 269: both waters run the one Premium Water of Life script
+[[nodiscard]] bool RunPetLifeScript(ChannelServer& server, user::User& user,
+                                    int16_t position);
+
 void StartNpcConversation(ChannelServer& server, user::User& user,
                           int32_t template_id);
 

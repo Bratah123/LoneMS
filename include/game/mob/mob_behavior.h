@@ -52,6 +52,8 @@ enum class MobDamageSource : uint8_t {
   kLinkHp,
   // removeAfter, or a CP 659 after-dead attack
   kExpired,
+  // A tick of a MobStat Burned entry
+  kBurn,
 };
 
 struct MobDamagedEvent {

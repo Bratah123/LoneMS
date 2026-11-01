@@ -486,6 +486,19 @@ MobStatFlags Mob::SetBurned(const BurnedInfo& burn) {
   return SetTemporaryStat(std::span(&entry, 1));
 }
 
+std::optional<BurnTick> Mob::TakeDueBurnTick(
+    const MobStatClock::time_point now) {
+  for (BurnedInfo& burn : std::span(burned_infos_).first(burned_info_count_)) {
+    if (burn.interval <= 0 || burn.next_tick > now ||
+        burn.next_tick > burn.end) {
+      continue;
+    }
+    burn.next_tick += std::chrono::milliseconds(burn.interval);
+    return BurnTick{.character_id = burn.character_id, .damage = burn.damage};
+  }
+  return std::nullopt;
+}
+
 void Mob::ClearTrailerData(const MobStatFlag stat) {
   if (stat == MobStatFlag::kBurned) {
     burned_info_count_ = 0;

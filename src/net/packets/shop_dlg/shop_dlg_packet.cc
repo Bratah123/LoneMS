@@ -20,8 +20,9 @@ using game::shop::BuyLimitResetType;
 using game::shop::ShopItem;
 using game::shop::ShopResultCode;
 
-// CShopDlg::OnPacket 0xC64EA0 case 1061: bPet 0, no pet template id follows
+// CShopDlg::OnPacket 0xC64EA0 case 1061: nonzero bPet, then the pet template
 constexpr uint8_t kNotOpenedByPet = 0;
+constexpr uint8_t kOpenedByPet = 1;
 // SetShopDlg 0xC629E0: flag 1 reads the coin list, any other value nothing
 constexpr uint8_t kCoinShopFlag = 1;
 constexpr uint8_t kNoCoinShopFlag = 0;
@@ -116,9 +117,13 @@ void EncodeShopDlg(OutPacket& packet, const game::shop::NpcShop& shop,
 }
 
 OutPacket OpenShopDlg(const game::shop::NpcShop& shop,
-                      const int32_t npc_template_id) {
+                      const int32_t npc_template_id,
+                      const int32_t pet_template_id) {
   OutPacket packet(opcode::Server::kOpenShopDlg);
-  packet.Encode1(kNotOpenedByPet);
+  packet.Encode1(pet_template_id != 0 ? kOpenedByPet : kNotOpenedByPet);
+  if (pet_template_id != 0) {
+    packet.Encode4(static_cast<uint32_t>(pet_template_id));
+  }
   EncodeShopDlg(packet, shop, npc_template_id);
   return packet;
 }

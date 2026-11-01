@@ -482,6 +482,13 @@ bool IsMobSkillReason(const int32_t reason, const MobSkillId skill) {
          (reason >> kMobSkillReasonLevelShift) > 0;
 }
 
+bool IsMobDiseaseEntry(const stat::TemporaryStatEntry& entry) {
+  const DiseaseStat* disease =
+      FindDiseaseStat(entry.reason & kMobSkillReasonSkillMask);
+  return disease != nullptr && disease->stat == entry.stat &&
+         (entry.reason >> kMobSkillReasonLevelShift) > 0;
+}
+
 std::optional<stat::TemporaryStatEntry> MakeDiseaseStat(
     const int32_t skill, const int32_t level, const wz::MobSkillLevelData& data,
     const stat::TemporaryStats& current, const MobStatClock::time_point now) {

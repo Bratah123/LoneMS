@@ -32,6 +32,11 @@ constexpr uint32_t kSayNoDelay = 0;
 
 constexpr char kFirstPrintable = 0x20;
 
+// OnAskPet 0xC47490 reads this u8 per entry and drops it
+constexpr uint8_t kUnknownAskPetEntry = 0;
+// OnAskPet 0xC47490: u8 1 then the SN, any other value leaves the dialog
+constexpr uint8_t kAskPetChosen = 1;
+
 std::expected<ScriptAnswer, AnswerReject> Finish(const net::InPacket& packet,
                                                  ScriptAnswer answer) {
   if (packet.failed() || packet.remaining() != 0) {
@@ -54,6 +59,8 @@ ScriptMessageType TypeOf(const AskNumber&) {
 }
 
 ScriptMessageType TypeOf(const AskMenu&) { return ScriptMessageType::kAskMenu; }
+
+ScriptMessageType TypeOf(const AskPet& message) { return message.type; }
 
 std::expected<InputAction, AnswerReject> DecodeInputAction(
     net::InPacket& packet) {
@@ -205,6 +212,41 @@ std::expected<ScriptAnswer, AnswerReject> AskMenu::Validate(
     return std::unexpected(AnswerReject::kSelectionNotOffered);
   }
   return Finish(packet, selection);
+}
+
+void AskPet::Encode(net::OutPacket& packet) const {
+  if (type == ScriptMessageType::kAskActionPetEvolution) {
+    packet.EncodeStr(std::string_view{});
+  } else {
+    packet.EncodeStr(text);
+  }
+  packet.Encode1(static_cast<uint8_t>(pets.size()));
+  if (type == ScriptMessageType::kAskPetAll) {
+    packet.Encode1(all_flag ? 1 : 0);
+  }
+  for (const int64_t pet : pets) {
+    packet.Encode8(static_cast<uint64_t>(pet));
+    packet.Encode1(kUnknownAskPetEntry);
+  }
+}
+
+std::expected<ScriptAnswer, AnswerReject> AskPet::Validate(
+    net::InPacket& packet) const {
+  const uint8_t action = packet.Decode1();
+  if (packet.failed()) {
+    return std::unexpected(AnswerReject::kMalformed);
+  }
+  if (action != kAskPetChosen) {
+    return Finish(packet, EndChat{});
+  }
+  const auto pet = static_cast<int64_t>(packet.Decode8());
+  if (packet.failed()) {
+    return std::unexpected(AnswerReject::kMalformed);
+  }
+  if (!std::ranges::contains(pets, pet)) {
+    return std::unexpected(AnswerReject::kSelectionNotOffered);
+  }
+  return Finish(packet, std::to_string(pet));
 }
 
 ScriptMessageType MessageType(const ScriptMessage& message) {

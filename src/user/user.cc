@@ -24,12 +24,14 @@
 #include "game/character/character_data.h"
 #include "game/character/character_stat.h"
 #include "game/character/level.h"
+#include "game/character/new_character.h"
 #include "game/character/non_combat_stat.h"
 #include "game/combat/attack_handler.h"
 #include "game/combat/attack_post_step.h"
 #include "game/combat/calc_damage_summon.h"
 #include "game/combat/combat.h"
 #include "game/constants/combat_constants.h"
+#include "game/constants/enchant_constants.h"
 #include "game/constants/familiar_constants.h"
 #include "game/constants/friend_constants.h"
 #include "game/constants/guild_constants.h"
@@ -46,9 +48,11 @@
 #include "game/inventory/inventory.h"
 #include "game/inventory/inventory_change.h"
 #include "game/item/body_part.h"
+#include "game/item/equipment_enchant.h"
 #include "game/item/item.h"
 #include "game/item/item_growth.h"
 #include "game/item/item_slot.h"
+#include "game/item/item_upgrade.h"
 #include "game/item/item_use.h"
 #include "game/job/job.h"
 #include "game/job/job_event.h"
@@ -65,10 +69,14 @@
 #include "game/summoned/summoned.h"
 #include "game/summoned/summoned_handler.h"
 #include "net/client_socket.h"
+#include "net/packets/equipment_enchant/equipment_enchant_packet.h"
 #include "net/packets/familiar/familiar_packet.h"
 #include "net/packets/field/user_pool_packet.h"
+#include "net/packets/gold_hammer/gold_hammer_packet.h"
+#include "net/packets/pet/pet_packet.h"
 #include "net/packets/shop_dlg/shop_dlg_packet.h"
 #include "net/packets/trunk_dlg/trunk_packet.h"
+#include "net/packets/user/item_upgrade_packet.h"
 #include "net/packets/user/quest_packet.h"
 #include "net/packets/user/temporary_stat_packet.h"
 #include "net/packets/user/user_packet.h"
@@ -95,6 +103,7 @@
 #include "wz/game_data.h"
 #include "wz/item_info.h"
 #include "wz/monster_book_info.h"
+#include "wz/pet_info.h"
 #include "wz/quest_info.h"
 #include "wz/skill_info.h"
 #include "wz/string_info.h"
@@ -1275,18 +1284,22 @@ bool User::TeachSkill(const int32_t skill_id, const int32_t level,
   return true;
 }
 
-size_t User::MaxOwnedSkills() {
+size_t User::MaxSkills() {
+  const int32_t job = character_data_->character_stat().job;
   std::vector<game::character::SkillRecord> maxed;
-  maxed.reserve(character_data_->skill_records().size());
-  for (game::character::SkillRecord record : character_data_->skill_records()) {
-    const wz::SkillEntry* skill =
-        wz::SkillInfo::Get().GetSkill(record.skill_id);
-    if (skill == nullptr) {
+  for (const wz::SkillEntry& skill : wz::SkillInfo::Get().skills()) {
+    const int32_t skill_id = skill.skill_id();
+    const game::character::SkillRecord* owned =
+        character_data_->GetSkillRecord(skill_id);
+    if (owned == nullptr && !game::skill::IsJobBookSkill(job, skill)) {
       continue;
     }
-    record.level = skill->max_level();
-    if (game::job::IsSkillNeedMasterLevel(record.skill_id)) {
-      record.master_level = skill->max_level();
+    game::character::SkillRecord record =
+        owned != nullptr ? *owned
+                         : game::character::SkillRecord{.skill_id = skill_id};
+    record.level = skill.max_level();
+    if (game::job::IsSkillNeedMasterLevel(skill_id)) {
+      record.master_level = skill.max_level();
     }
     maxed.push_back(record);
   }
@@ -1398,7 +1411,8 @@ std::optional<game::field::TransferTarget> User::OnSkillUseRequest(
   for (const game::stat::CharacterTemporaryStat disease :
        {game::stat::CharacterTemporaryStat::kSeal,
         game::stat::CharacterTemporaryStat::kStun}) {
-    if (game::mob::IsMobDiseaseActive(temporary_stats_, disease, now)) {
+    if (!game::skill::IsHeroWillSkill(request.skill_id) &&
+        game::mob::IsMobDiseaseActive(temporary_stats_, disease, now)) {
       util::LogDebug("[User] {} skill {} refused: disease CTS {}",
                      character_id_, request.skill_id,
                      static_cast<int32_t>(disease));
@@ -1708,6 +1722,32 @@ bool User::SetClientCalcDamageValues(const int32_t skill_id,
 
 void User::OnCalcDamageStatSetRequest() {
   client_calc_damage_values_.Acknowledge();
+  SyncPassiveEffects();
+}
+
+void User::SyncPassiveEffects() {
+  if (field_ == nullptr) {
+    return;
+  }
+  const uint8_t flags = game::skill::GetPassiveEffectFlags(skill_values());
+  const uint8_t changed = flags ^ passive_effect_flags_;
+  passive_effect_flags_ = flags;
+  const int32_t level = character_data_->character_stat().level;
+  for (const game::skill::PassiveEffect& effect :
+       game::skill::kPassiveEffects) {
+    if ((changed & effect.flag) == 0) {
+      continue;
+    }
+    const auto skill_id = game::skill::SkillIdValue(effect.skill);
+    const int32_t skill_level = GetLearnedSkill(skill_id).level;
+    const bool show = (flags & effect.flag) != 0;
+    socket_->SendPacket(net::packets::user::UserEffectLocalPassiveToggle(
+        skill_id, level, skill_level, show));
+    field_->user_pool().Broadcast(
+        net::packets::user::UserEffectRemotePassiveToggle(
+            character_id_, skill_id, level, skill_level, show),
+        this);
+  }
 }
 
 void User::RunSetFieldStatEvents() {
@@ -1743,7 +1783,7 @@ void User::ApplyPartySkill(const wz::SkillEntry& skill, const int32_t level,
   size_t stat_count = 0;
   for (const game::stat::TemporaryStatEntry& entry :
        temporary_stats_.entries()) {
-    if (entry.reason != skill.skill_id()) {
+    if (entry.reason != skill.skill_id() || entry.caster_only) {
       continue;
     }
     if (stat_count == stats.size()) {
@@ -1769,7 +1809,9 @@ void User::ApplyPartySkill(const wz::SkillEntry& skill, const int32_t level,
     }
     User* member = field_->user_pool().Find(member_id);
     if (member == nullptr || member->dead() ||
-        !member->party_members().FindSlot(character_id_)) {
+        !member->party_members().FindSlot(character_id_) ||
+        !game::skill::CanReceivePartySkill(
+            skill.skill_id(), member->character_data().character_stat().job)) {
       continue;
     }
     if (!game::skill::IsInPartySkillRange(
@@ -1922,6 +1964,11 @@ void User::SetMobZoneState(const uint32_t mob_id, const bool in) {
 
 void User::UpdateTemporaryStats(
     const std::chrono::steady_clock::time_point now) {
+  if (!skill_events_.Get(game::skill::SkillEvent::kFieldTick).empty()) {
+    game::skill::SkillEventData data;
+    game::skill::RunSkillEvents(*this, game::skill::SkillEvent::kFieldTick,
+                                data);
+  }
   if (temporary_stats_.empty()) {
     return;
   }
@@ -2384,6 +2431,26 @@ bool HasCustomizeEffectItemAt(const CharacterData& character,
                               const int32_t item_id, const int32_t position) {
   return InInstallSlots(character, position) &&
          HoldsItem(character, static_cast<int16_t>(position), item_id);
+}
+
+ActiveLookChange User::SetActiveEffectItem(
+    const int32_t item_id, const std::chrono::steady_clock::time_point now) {
+  if (item_id != 0 && Throttled(last_effect_item_change_, now)) {
+    return ActiveLookChange::kThrottled;
+  }
+  if (item_id != 0 &&
+      (!game::item::IsActiveEffectItem(item_id) ||
+       game::inventory::GetItemCount(*character_data_, item_id) <= 0)) {
+    return ActiveLookChange::kRejected;
+  }
+  if (remote_state_.active_effect_item == item_id) {
+    return ActiveLookChange::kUnchanged;
+  }
+  if (item_id != 0) {
+    last_effect_item_change_ = now;
+  }
+  remote_state_.active_effect_item = item_id;
+  return ActiveLookChange::kChanged;
 }
 
 ActiveLookChange User::SetActiveNickItem(
@@ -2891,6 +2958,9 @@ void User::ApplyInventoryChange(
   using game::inventory::InventoryOperationType;
   for (const game::inventory::InventoryOperation& operation :
        change.operations()) {
+    if (operation.client_only) {
+      continue;
+    }
     game::inventory::Inventory& inventory =
         character_data_->mutable_inventory(operation.tab);
     switch (operation.type) {
@@ -3014,8 +3084,9 @@ User::PlanPickUp(const game::item::ItemSlot& item) const {
 }
 
 void User::ApplyPickUp(const game::inventory::InventoryChange& change,
-                       const game::item::ItemSlot& item) {
-  ApplyInventoryChange(change, true, &item);
+                       const game::item::ItemSlot& item,
+                       const bool excl_request_sent) {
+  ApplyInventoryChange(change, excl_request_sent, &item);
   const int32_t item_id = game::item::Base(item).item_id;
   if (const auto* bundle = std::get_if<game::item::ItemSlotBundle>(&item)) {
     socket_->SendPacket(
@@ -3025,12 +3096,14 @@ void User::ApplyPickUp(const game::inventory::InventoryChange& change,
   }
 }
 
-bool User::PickUpMoney(const int32_t amount) {
+bool User::PickUpMoney(const int32_t amount, const bool excl_request_sent) {
   if (!IncMoney(amount, false)) {
     return false;
   }
   socket_->SendPacket(net::packets::message::DropPickUpMoney(amount));
-  ApplyInventoryChange({}, true);
+  if (excl_request_sent) {
+    ApplyInventoryChange({}, true);
+  }
   return true;
 }
 
@@ -3042,19 +3115,23 @@ void User::RefusePickUp(
   ApplyInventoryChange({}, true);
 }
 
-bool User::PickUpMonsterCard(const int32_t item_id) {
+bool User::PickUpMonsterCard(const int32_t item_id,
+                             const bool excl_request_sent) {
   const wz::MonsterBookInfo& book = wz::MonsterBookInfo::Get();
   const wz::MonsterCard* card = book.GetCard(item_id);
   if (card == nullptr) {
     util::LogWarn("[MonsterBook] {} picked up {}, which is not a card.",
                   character_id_, item_id);
-    ApplyInventoryChange({}, true);
+    ApplyInventoryChange({}, excl_request_sent);
     return false;
   }
   if (game::monster_book::GetCount(*character_data_, item_id) >=
       game::constants::kMonsterCardMaxCount) {
-    socket_->SendPacket(net::packets::wvs_context::MonsterBookSetCardRefused());
-    ApplyInventoryChange({}, true);
+    if (excl_request_sent) {
+      socket_->SendPacket(
+          net::packets::wvs_context::MonsterBookSetCardRefused());
+      ApplyInventoryChange({}, true);
+    }
     return false;
   }
   character_data_->mutable_records().monster_book_cards.push_back(
@@ -3064,7 +3141,7 @@ bool User::PickUpMonsterCard(const int32_t item_id) {
   MarkDirty();
   socket_->SendPacket(net::packets::wvs_context::MonsterBookSetCard(
       item_id, game::constants::kMonsterCardMaxCount));
-  ApplyInventoryChange({}, true);
+  ApplyInventoryChange({}, excl_request_sent);
 
   int64_t exp = 0;
   bool completed = false;
@@ -4509,7 +4586,8 @@ void User::OnAttack(const game::combat::AttackRequest& request,
       return;
     }
     skill_level = resolved.level;
-    if (wz::SkillInfo::Get().IsFinalAttackSkill(request.skill_id)) {
+    if (wz::SkillInfo::Get().IsFinalAttackSkill(request.skill_id) ||
+        game::skill::IsFinalAttackUpgrade(request.skill_id)) {
       const bool permitted =
           final_attack_permit_ &&
           final_attack_permit_->skill_id == request.skill_id &&
@@ -5335,6 +5413,929 @@ uint32_t User::TakeFamiliarForMigration() {
   return familiar_id;
 }
 
+namespace {
+
+using game::pet::PetEffect;
+using game::pet::PetLeaveReason;
+using game::pet::PetSkill;
+
+const game::item::ItemSlotPet* PetOf(
+    const game::inventory::InventoryItem* slot) {
+  return slot != nullptr ? std::get_if<game::item::ItemSlotPet>(&slot->item)
+                         : nullptr;
+}
+
+// A resend of the item already at the position, which SetItem just replaces
+game::inventory::InventoryOperation PetResend(const int16_t position) {
+  return {.type = game::inventory::InventoryOperationType::kAdd,
+          .tab = InventoryType::kCash,
+          .position = position,
+          .client_only = true};
+}
+
+}  // namespace
+
+const game::inventory::InventoryItem* User::FindPetItem(
+    const int64_t cash_item_sn) const {
+  const game::inventory::InventoryItem* found = nullptr;
+  if (cash_item_sn == 0) {
+    return nullptr;
+  }
+  character_data_->inventory(InventoryType::kCash)
+      .ForEachItem([&](const game::inventory::InventoryItem& slot) {
+        if (found == nullptr && slot.position > 0 &&
+            std::holds_alternative<game::item::ItemSlotPet>(slot.item) &&
+            game::item::Base(slot.item).cash_item_sn == cash_item_sn) {
+          found = &slot;
+        }
+      });
+  return found;
+}
+
+game::pet::Pet* User::FindPet(const uint32_t slot) {
+  if (slot >= pets_.size()) {
+    return nullptr;
+  }
+  std::optional<game::pet::Pet>& pet = pets_[slot];
+  return pet ? &*pet : nullptr;
+}
+
+const game::item::ItemSlotPet* User::FindOutPetItem(const uint32_t slot) {
+  const game::pet::Pet* pet = FindPet(slot);
+  return pet != nullptr ? PetOf(FindPetItem(pet->cash_item_sn)) : nullptr;
+}
+
+template <typename Edit>
+std::optional<int16_t> User::EditPetItem(const int64_t cash_item_sn,
+                                         const Edit& edit) {
+  const game::inventory::InventoryItem* found = FindPetItem(cash_item_sn);
+  if (found == nullptr) {
+    return std::nullopt;
+  }
+  game::inventory::InventoryItem updated = *found;
+  const int16_t position = updated.position;
+  edit(std::get<game::item::ItemSlotPet>(updated.item));
+  character_data_->mutable_inventory(InventoryType::kCash)
+      .Put(std::move(updated));
+  MarkDirty();
+  return position;
+}
+
+void User::LeavePet(const uint8_t slot, const PetLeaveReason reason) {
+  const std::optional<game::pet::Pet> leaving = pets_[slot];
+  if (!leaving) {
+    return;
+  }
+  const game::pet::Pet& pet = *leaving;
+  pets_[slot].reset();
+  static_cast<void>(EditPetItem(
+      pet.cash_item_sn,
+      [](game::item::ItemSlotPet& item) { item.active_state = 0; }));
+  if (field_ != nullptr) {
+    field_->user_pool().Broadcast(
+        net::packets::pet::PetDeactivated(character_id_, slot, reason));
+  }
+}
+
+void User::SendPetEffect(const uint8_t slot, const PetEffect effect) {
+  socket_->SendPacket(net::packets::user::UserEffectLocalPet(effect, slot));
+  if (field_ != nullptr) {
+    field_->user_pool().Broadcast(
+        net::packets::user::UserEffectRemotePet(character_id_, effect, slot),
+        this);
+  }
+}
+
+bool User::GivePetTameness(game::item::ItemSlotPet& item,
+                           const int32_t amount) {
+  namespace constants = game::constants;
+  item.tameness = static_cast<int16_t>(std::clamp<int32_t>(
+      item.tameness + amount, 0, constants::kPetMaxTameness));
+  const uint8_t level = game::pet::GetLevelForTameness(item.tameness);
+  if (level <= item.level) {
+    return false;
+  }
+  item.level = level;
+  return true;
+}
+
+void User::OnActivatePetRequest(const int16_t position) {
+  const auto refuse = [&](const std::string_view why) {
+    util::LogDebug("[Pet] {} CP 236 at {} refused: {}", character_id_, position,
+                   why);
+    ApplyInventoryChange({}, true);
+  };
+  const game::inventory::InventoryItem* slot =
+      character_data_->inventory(InventoryType::kCash).Find(position);
+  const game::item::ItemSlotPet* item = PetOf(slot);
+  if (item == nullptr || field_ == nullptr) {
+    refuse("no pet at the position");
+    return;
+  }
+  const int64_t sn = item->base.cash_item_sn;
+  if (item->active_state != 0) {
+    const auto index = static_cast<uint8_t>(item->active_state - 1);
+    if (index < pets_.size() && pets_[index]) {
+      LeavePet(index, PetLeaveReason::kNone);
+    } else {
+      static_cast<void>(EditPetItem(
+          sn, [](game::item::ItemSlotPet& pet) { pet.active_state = 0; }));
+    }
+    game::inventory::InventoryChange change;
+    static_cast<void>(change.Push(PetResend(position)));
+    ApplyInventoryChange(change, true);
+    return;
+  }
+  if ((static_cast<uint32_t>(field_->field_template().field_limit()) &
+       game::constants::kFieldOptPetLimit) != 0) {
+    refuse("field limit");
+    return;
+  }
+  const int64_t now_millis = util::NowUnixMillis();
+  if (game::pet::IsLifeOver(*item, now_millis)) {
+    static_cast<void>(EditPetItem(
+        sn, [](game::item::ItemSlotPet& pet) { pet.date_dead = 0; }));
+    game::inventory::InventoryChange change;
+    static_cast<void>(change.Push(PetResend(position)));
+    ApplyInventoryChange(change, true);
+    return;
+  }
+  if (game::pet::IsDead(*item)) {
+    refuse("dead");
+    return;
+  }
+  auto* const free_slot = std::ranges::find_if(
+      pets_, [](const auto& pet) { return !pet.has_value(); });
+  if (free_slot == pets_.end()) {
+    refuse("three pets out");
+    return;
+  }
+  const auto index = static_cast<uint8_t>(free_slot - pets_.begin());
+  pets_[index] = MakePet(sn, index);
+  const std::optional<int16_t> placed =
+      EditPetItem(sn, [index](game::item::ItemSlotPet& pet) {
+        pet.active_state = static_cast<uint8_t>(index + 1);
+      });
+  const game::item::ItemSlotPet* out = FindOutPetItem(index);
+  if (!placed || out == nullptr) {
+    pets_[index].reset();
+    refuse("the pet went");
+    return;
+  }
+  const std::optional<game::pet::Pet>& pet = pets_[index];
+  if (!pet) {
+    return;
+  }
+  field_->user_pool().Broadcast(
+      net::packets::pet::PetActivated(character_id_, *pet, *out));
+  game::inventory::InventoryChange change;
+  static_cast<void>(change.Push(PetResend(*placed)));
+  ApplyInventoryChange(change, true);
+  if (const game::item::ItemSlotPet* sent = FindOutPetItem(index);
+      sent != nullptr && sent->exception_count != 0) {
+    socket_->SendPacket(
+        net::packets::pet::PetLoadExceptionList(character_id_, index, *sent));
+  }
+}
+
+game::pet::Pet User::MakePet(const int64_t cash_item_sn,
+                             const uint8_t slot) const {
+  game::pet::Pet pet;
+  pet.cash_item_sn = cash_item_sn;
+  pet.slot = slot;
+  pet.x = position_.x;
+  pet.y = position_.y;
+  pet.foothold = position_.foothold;
+  pet.move_action = position_.move_action;
+  if (field_ == nullptr) {
+    return pet;
+  }
+  if (const auto floor = game::field::GetFootholdUnderneath(
+          field_->field_template(), pet.x, pet.y)) {
+    pet.foothold = static_cast<uint16_t>(floor->foothold);
+    pet.y = static_cast<int16_t>(floor->y);
+    pet.move_action = static_cast<uint8_t>(game::constants::kPetStandAction |
+                                           (pet.move_action & 1));
+  }
+  return pet;
+}
+
+void User::PlacePets() {
+  const game::pet::PetSlots previous = pets_;
+  pets_ = {};
+  pet_resend_count_ = 0;
+  if (field_ == nullptr) {
+    return;
+  }
+  const bool allowed =
+      (static_cast<uint32_t>(field_->field_template().field_limit()) &
+       game::constants::kFieldOptPetLimit) == 0;
+  const game::inventory::Inventory& cash =
+      character_data_->inventory(InventoryType::kCash);
+  const int64_t now_millis = util::NowUnixMillis();
+  for (int16_t position = 1; std::cmp_less_equal(position, cash.slot_count());
+       ++position) {
+    const game::item::ItemSlotPet* item = PetOf(cash.Find(position));
+    if (item == nullptr || item->active_state == 0) {
+      continue;
+    }
+    const int64_t sn = item->base.cash_item_sn;
+    const size_t index = item->active_state - size_t{1};
+    const bool over = game::pet::IsLifeOver(*item, now_millis);
+    if (over || game::pet::IsDead(*item) || index >= pets_.size() ||
+        (allowed && pets_[index])) {
+      static_cast<void>(EditPetItem(sn, [over](game::item::ItemSlotPet& pet) {
+        pet.active_state = 0;
+        if (over) {
+          pet.date_dead = 0;
+        }
+      }));
+      if (pet_resend_count_ < pet_resends_.size()) {
+        pet_resends_.at(pet_resend_count_++) = position;
+      }
+      continue;
+    }
+    if (allowed) {
+      game::pet::Pet pet = MakePet(sn, static_cast<uint8_t>(index));
+      for (const std::optional<game::pet::Pet>& old : previous) {
+        if (old && old->cash_item_sn == sn) {
+          pet.hunger_updates = old->hunger_updates;
+        }
+      }
+      pets_[index] = pet;
+    }
+  }
+}
+
+void User::OnPetsEnteredField() {
+  if (pet_resend_count_ != 0) {
+    game::inventory::InventoryChange change;
+    for (const int16_t position :
+         std::span(pet_resends_).first(pet_resend_count_)) {
+      static_cast<void>(change.Push(PetResend(position)));
+    }
+    pet_resend_count_ = 0;
+    ApplyInventoryChange(change, false);
+  }
+  for (const std::optional<game::pet::Pet>& pet : pets_) {
+    if (!pet) {
+      continue;
+    }
+    const game::item::ItemSlotPet* item = FindOutPetItem(pet->slot);
+    if (item == nullptr) {
+      continue;
+    }
+    socket_->SendPacket(
+        net::packets::pet::PetActivated(character_id_, *pet, *item));
+    if (item->exception_count != 0) {
+      socket_->SendPacket(net::packets::pet::PetLoadExceptionList(
+          character_id_, pet->slot, *item));
+    }
+  }
+  if (field_ == nullptr ||
+      (static_cast<uint32_t>(field_->field_template().field_limit()) &
+       game::constants::kFieldOptPetLimit) == 0) {
+    return;
+  }
+  for (size_t index = 0; index < pets_.size(); ++index) {
+    const auto slot = static_cast<uint8_t>(index);
+    if (game::inventory::FindActivePet(*character_data_, slot) != nullptr) {
+      socket_->SendPacket(net::packets::pet::PetDeactivated(
+          character_id_, slot, PetLeaveReason::kNotAllowed));
+      return;
+    }
+  }
+}
+
+void User::UpdatePets(const std::chrono::steady_clock::time_point now) {
+  namespace constants = game::constants;
+  if (now < next_pet_update_at_) {
+    return;
+  }
+  next_pet_update_at_ = now + constants::kPetUpdateInterval;
+  const int64_t now_millis = util::NowUnixMillis();
+  game::inventory::InventoryChange change;
+  for (size_t index = 0; index < pets_.size(); ++index) {
+    const auto slot = static_cast<uint8_t>(index);
+    std::optional<game::pet::Pet>& live = pets_[index];
+    if (!live) {
+      continue;
+    }
+    game::pet::Pet& pet = *live;
+    const game::item::ItemSlotPet* item = FindOutPetItem(slot);
+    const wz::PetTemplate* pet_template =
+        item != nullptr ? wz::PetInfo::Get().GetPet(item->base.item_id)
+                        : nullptr;
+    if (pet_template == nullptr) {
+      pets_[slot].reset();
+      continue;
+    }
+    const bool hunger_step =
+        ++pet.hunger_updates >= constants::kPetHungerUpdates;
+    if (hunger_step) {
+      pet.hunger_updates = 0;
+    }
+    bool life_ended = false;
+    bool went_hungry = false;
+    const std::optional<int16_t> position =
+        EditPetItem(pet.cash_item_sn, [&](game::item::ItemSlotPet& edited) {
+          if (pet_template->limited_life > 0) {
+            edited.remain_life =
+                std::max(0, edited.remain_life -
+                                static_cast<int32_t>(
+                                    constants::kPetUpdateInterval.count()));
+            life_ended = edited.remain_life == 0;
+          } else if (game::pet::IsLifeOver(edited, now_millis)) {
+            edited.date_dead = 0;
+            life_ended = true;
+          }
+          if (!hunger_step || life_ended) {
+            return;
+          }
+          const int32_t left = edited.repleteness - pet_template->hungry;
+          went_hungry = left <= constants::kPetHungryLeaveRepleteness;
+          edited.repleteness = static_cast<uint8_t>(
+              went_hungry ? constants::kPetHungryReturnRepleteness : left);
+        });
+    if (!position ||
+        (!hunger_step && !life_ended && pet_template->limited_life == 0)) {
+      continue;
+    }
+    static_cast<void>(change.Push(PetResend(*position)));
+    if (life_ended) {
+      LeavePet(slot, PetLeaveReason::kLifeEnded);
+    } else if (went_hungry) {
+      const std::string name =
+          FindPetItem(pet.cash_item_sn) != nullptr
+              ? PetOf(FindPetItem(pet.cash_item_sn))->pet_name
+              : std::string{};
+      LeavePet(slot, PetLeaveReason::kNone);
+      socket_->SendPacket(net::packets::user::UserChatMsg(
+          net::packets::user::ChatLogType::kSystem,
+          std::format("{} returned home due to hunger.", name)));
+    }
+  }
+  if (!change.empty()) {
+    ApplyInventoryChange(change, false);
+  }
+}
+
+bool User::FeedPet(const uint8_t slot, const InventoryType tab,
+                   const int16_t position, const int32_t food_item_id,
+                   const bool excl_request_sent) {
+  namespace constants = game::constants;
+  const game::item::ItemSlotPet* item = FindOutPetItem(slot);
+  const wz::PetFood* food = wz::PetInfo::Get().GetFood(food_item_id);
+  auto change = game::inventory::PlanUse(
+      *character_data_, tab, position, food_item_id, 1, util::NowUnixMillis());
+  if (item == nullptr || food == nullptr || !change) {
+    return false;
+  }
+  bool leveled = false;
+  const std::optional<int16_t> at =
+      EditPetItem(item->base.cash_item_sn, [&](game::item::ItemSlotPet& pet) {
+        const bool full = pet.repleteness >= constants::kPetMaxRepleteness;
+        pet.repleteness = static_cast<uint8_t>(
+            std::min(pet.repleteness + food->inc_repleteness,
+                     constants::kPetMaxRepleteness));
+        leveled = !full && GivePetTameness(pet, food->inc_tameness);
+      });
+  if (!at || !change->Push(PetResend(*at))) {
+    return false;
+  }
+  ApplyInventoryChange(*change, excl_request_sent);
+  if (leveled) {
+    SendPetEffect(slot, PetEffect::kLevelUp);
+  }
+  return true;
+}
+
+void User::OnPetFoodItemUseRequest(const std::optional<uint32_t> pet_index,
+                                   const int16_t position,
+                                   const int32_t item_id) {
+  const auto refuse = [&](const std::string_view why) {
+    util::LogDebug("[Pet] {} food {} at {} refused: {}", character_id_, item_id,
+                   position, why);
+    ApplyInventoryChange({}, true);
+  };
+  if (!game::pet::IsPetFoodItem(item_id)) {
+    refuse("not pet food");
+    return;
+  }
+  std::optional<uint8_t> slot;
+  if (pet_index) {
+    const game::item::ItemSlotPet* item = FindOutPetItem(*pet_index);
+    if (item != nullptr && game::pet::HasSkill(*item, PetSkill::kSmartPet)) {
+      slot = static_cast<uint8_t>(*pet_index);
+    }
+  } else {
+    slot = game::pet::FindProperPetToEatFood(*character_data_, pets_,
+                                             std::nullopt);
+  }
+  if (!slot) {
+    refuse("no pet takes it");
+    return;
+  }
+  if (!FeedPet(*slot, InventoryType::kConsume, position, item_id, true)) {
+    refuse("no such item at the position");
+    return;
+  }
+  field_->user_pool().Broadcast(
+      net::packets::pet::PetFoodResult(character_id_, *slot, true, item_id));
+}
+
+void User::OnCashPetFoodUse(const int16_t position, const int32_t item_id) {
+  const std::optional<uint8_t> slot =
+      game::pet::FindProperPetToEatFood(*character_data_, pets_, item_id);
+  if (!slot ||
+      !FeedPet(*slot, InventoryType::kCash, position, item_id, false)) {
+    socket_->SendPacket(net::packets::pet::CashPetFoodFailed());
+    ApplyInventoryChange({}, false);
+    return;
+  }
+  socket_->SendPacket(net::packets::pet::CashPetFoodSuccess(*slot));
+}
+
+void User::OnPetAction(const uint32_t pet_index, const uint8_t type,
+                       const uint8_t action, const std::string_view chat,
+                       const std::chrono::steady_clock::time_point now) {
+  game::pet::Pet* pet = FindPet(pet_index);
+  if (pet == nullptr || field_ == nullptr ||
+      chat.size() > game::constants::kPetChatMaxLength ||
+      now - pet->last_action_at < game::constants::kPetActionInterval) {
+    return;
+  }
+  const game::item::ItemSlotPet* item = PetOf(FindPetItem(pet->cash_item_sn));
+  const wz::PetTemplate* pet_template =
+      item != nullptr ? wz::PetInfo::Get().GetPet(item->base.item_id) : nullptr;
+  if (pet_template == nullptr || action >= pet_template->action_count) {
+    util::LogDebug("[Pet] {} CP 486 action {} refused", character_id_, action);
+    return;
+  }
+  pet->last_action_at = now;
+  field_->user_pool().Broadcast(
+      net::packets::pet::PetAction(character_id_, pet->slot, type, action,
+                                   chat),
+      this);
+}
+
+void User::OnPetInteractionRequest(
+    const uint32_t pet_index, const uint8_t index, const uint8_t mode,
+    const std::chrono::steady_clock::time_point now) {
+  namespace constants = game::constants;
+  game::pet::Pet* pet = FindPet(pet_index);
+  const game::item::ItemSlotPet* item = FindOutPetItem(pet_index);
+  if (pet == nullptr || item == nullptr || field_ == nullptr) {
+    return;
+  }
+  const uint8_t slot = pet->slot;
+  const wz::PetInfo& info = wz::PetInfo::Get();
+  const wz::PetTemplate* pet_template = info.GetPet(item->base.item_id);
+  const std::span<const wz::PetInteraction> entries =
+      pet_template != nullptr ? info.interactions(*pet_template)
+                              : std::span<const wz::PetInteraction>{};
+  const auto answer = [&](const uint8_t sent, const bool success) {
+    field_->user_pool().Broadcast(net::packets::pet::PetInteractionResult(
+        character_id_, slot, sent, success));
+  };
+  // OnActionCommand 0xBC7BD0 reads the list unchecked, even with no entries
+  if (entries.empty()) {
+    return;
+  }
+  if (index >= entries.size()) {
+    answer(0, false);
+    return;
+  }
+  const wz::PetInteraction& entry = entries[index];
+  if (mode != 0 || std::cmp_less(item->level, entry.l0) ||
+      std::cmp_greater(item->level, entry.l1) ||
+      now < pet->next_interaction_at) {
+    answer(index, false);
+    return;
+  }
+  pet->next_interaction_at = now + constants::kPetInteractionInterval;
+  const bool success = QuestRandom() % 100 < static_cast<uint32_t>(entry.prob);
+  if (!success || entry.inc == 0) {
+    answer(index, success);
+    return;
+  }
+  bool leveled = false;
+  const std::optional<int16_t> position =
+      EditPetItem(pet->cash_item_sn, [&](game::item::ItemSlotPet& edited) {
+        leveled = GivePetTameness(edited, entry.inc);
+      });
+  if (position) {
+    game::inventory::InventoryChange change;
+    static_cast<void>(change.Push(PetResend(*position)));
+    ApplyInventoryChange(change, false);
+  }
+  answer(index, true);
+  if (leveled) {
+    SendPetEffect(slot, PetEffect::kLevelUp);
+  }
+}
+
+void User::OnPetStatChangeItemUseRequest(
+    const int16_t position, const int32_t item_id,
+    const std::chrono::steady_clock::time_point now) {
+  const bool has_skill = std::ranges::any_of(pets_, [this](const auto& pet) {
+    const game::item::ItemSlotPet* item =
+        pet ? PetOf(FindPetItem(pet->cash_item_sn)) : nullptr;
+    return item != nullptr &&
+           (game::pet::HasSkill(*item, PetSkill::kConsumeHp) ||
+            game::pet::HasSkill(*item, PetSkill::kConsumeMp) ||
+            game::pet::HasSkill(*item, PetSkill::kConsumeCure));
+  });
+  if (!has_skill || position <= 0) {
+    util::LogDebug("[Pet] {} CP 489 item {} at {} refused", character_id_,
+                   item_id, position);
+    ApplyInventoryChange({}, true);
+    return;
+  }
+  OnStatChangeItemUseRequest(position, item_id, now);
+}
+
+void User::OnCashPetPickUpOnOffRequest(const bool on) {
+  const bool has_pet = std::ranges::any_of(
+      pets_, [](const auto& pet) { return pet.has_value(); });
+  if (!has_pet) {
+    socket_->SendPacket(net::packets::pet::CashPetPickUpOnOffResult(on, false));
+    return;
+  }
+  game::inventory::InventoryChange change;
+  const game::inventory::Inventory& cash =
+      character_data_->inventory(InventoryType::kCash);
+  for (int16_t position = 1; std::cmp_less_equal(position, cash.slot_count());
+       ++position) {
+    const game::item::ItemSlotPet* item = PetOf(cash.Find(position));
+    if (item == nullptr ||
+        ((item->attribute & game::pet::kPetAttributePickUpOff) == 0) == on) {
+      continue;
+    }
+    static_cast<void>(EditPetItem(
+        item->base.cash_item_sn, [on](game::item::ItemSlotPet& pet) {
+          pet.attribute = static_cast<int16_t>(
+              on ? pet.attribute & ~game::pet::kPetAttributePickUpOff
+                 : pet.attribute | game::pet::kPetAttributePickUpOff);
+        }));
+    static_cast<void>(change.Push(PetResend(position)));
+  }
+  if (!change.empty()) {
+    ApplyInventoryChange(change, false);
+  }
+  socket_->SendPacket(net::packets::pet::CashPetPickUpOnOffResult(on, true));
+}
+
+void User::OnCashPetSkillSettingRequest(const uint32_t skill, const bool on) {
+  namespace constants = game::constants;
+  if (skill == constants::kPetSkillSettingAutoEat) {
+    SetQuestEx(constants::kPetSkillSettingQuestId, "autoEat", on ? "1" : "0");
+  }
+  socket_->SendPacket(net::packets::pet::CashPetSkillSettingResult());
+}
+
+void User::OnRegisterPetAutoBuffRequest(const uint32_t slot,
+                                        const int32_t skill_id,
+                                        const bool stolen) {
+  const game::item::ItemSlotPet* item = FindOutPetItem(slot);
+  if (item == nullptr || !game::pet::HasSkill(*item, PetSkill::kAutoBuff) ||
+      (skill_id != 0 && (!game::pet::IsPetAutoBuffSkill(skill_id) ||
+                         (!stolen && GetLearnedSkill(skill_id).level <= 0)))) {
+    util::LogDebug("[Pet] {} CP 242 slot {} skill {} refused", character_id_,
+                   slot, skill_id);
+    return;
+  }
+  const std::optional<int16_t> position = EditPetItem(
+      item->base.cash_item_sn, [skill_id](game::item::ItemSlotPet& pet) {
+        pet.auto_buff_skill = skill_id;
+      });
+  if (position) {
+    game::inventory::InventoryChange change;
+    static_cast<void>(change.Push(PetResend(*position)));
+    ApplyInventoryChange(change, false);
+  }
+}
+
+void User::OnUpdatePetExceptionListRequest(
+    const uint32_t pet_index, const std::span<const int32_t> items) {
+  const game::item::ItemSlotPet* item = FindOutPetItem(pet_index);
+  if (item == nullptr || items.size() > game::constants::kPetExceptionListMax ||
+      !std::ranges::all_of(items, [](const int32_t item_id) {
+        return item_id == game::constants::kPetExceptionMesos ||
+               wz::ItemInfo::Get().GetItem(item_id) != nullptr;
+      })) {
+    util::LogDebug("[Pet] {} CP 490 pet {} refused", character_id_, pet_index);
+    return;
+  }
+  static_cast<void>(EditPetItem(
+      item->base.cash_item_sn, [items](game::item::ItemSlotPet& pet) {
+        std::ranges::copy(items, pet.exception_items.begin());
+        pet.exception_count = static_cast<uint8_t>(items.size());
+      }));
+}
+
+void User::OnPetOpenShop(
+    const uint32_t pet_index,
+    const std::shared_ptr<const game::shop::ShopInfo>& shops) {
+  const game::item::ItemSlotPet* item = FindOutPetItem(pet_index);
+  const game::shop::NpcShop* shop = shops->GetShop(game::constants::kPetShopId);
+  if (item == nullptr || !game::pet::HasSkill(*item, PetSkill::kShop) ||
+      shop == nullptr || conversation_.has_value()) {
+    util::LogDebug("[Pet] {} CP 492 pet {} refused", character_id_, pet_index);
+    return;
+  }
+  static_cast<void>(OpenShop(shops, *shop, shop->default_npc(), std::nullopt,
+                             item->base.item_id));
+}
+
+void User::OnCashPetRename(const int16_t position, const int32_t item_id,
+                           const int64_t cash_item_sn,
+                           const std::string_view name) {
+  const game::item::ItemSlotPet* item = PetOf(FindPetItem(cash_item_sn));
+  auto change =
+      game::inventory::PlanUse(*character_data_, InventoryType::kCash, position,
+                               item_id, 1, util::NowUnixMillis());
+  if (item == nullptr || !change || name.size() < game::pet::kPetNameMinBytes ||
+      !util::IsPrintableAscii(name, game::pet::kPetNameMaxBytes) ||
+      game::character::IsForbiddenName(name) || name == item->pet_name) {
+    util::LogDebug("[Pet] {} rename to {} refused", character_id_, name);
+    ApplyInventoryChange({}, false);
+    return;
+  }
+  const uint8_t active = item->active_state;
+  const std::optional<int16_t> at =
+      EditPetItem(cash_item_sn, [name](game::item::ItemSlotPet& pet) {
+        pet.pet_name = std::string(name);
+      });
+  if (!at || !change->Push(PetResend(*at))) {
+    ApplyInventoryChange({}, false);
+    return;
+  }
+  ApplyInventoryChange(*change, false);
+  if (active != 0 && field_ != nullptr &&
+      FindPet(static_cast<uint32_t>(active) - 1) != nullptr) {
+    field_->user_pool().Broadcast(net::packets::pet::PetNameChanged(
+        character_id_, static_cast<uint8_t>(active - 1), name));
+  }
+}
+
+void User::OnCashPetSkillChange(const int16_t position, const int32_t item_id,
+                                const int64_t cash_item_sn) {
+  const wz::ItemTemplate* source = wz::ItemInfo::Get().GetItem(item_id);
+  const game::item::ItemSlotPet* item = PetOf(FindPetItem(cash_item_sn));
+  const wz::PetTemplate* pet_template =
+      item != nullptr ? wz::PetInfo::Get().GetPet(item->base.item_id) : nullptr;
+  auto change =
+      game::inventory::PlanUse(*character_data_, InventoryType::kCash, position,
+                               item_id, 1, util::NowUnixMillis());
+  if (source == nullptr || pet_template == nullptr || !change) {
+    ApplyInventoryChange({}, false);
+    return;
+  }
+  const game::pet::PetSkillChange skill = game::pet::GetPetSkillChange(*source);
+  if (!game::pet::CanChangePetSkill(*item, *pet_template, skill)) {
+    util::LogDebug("[Pet] {} skill item {} refused", character_id_, item_id);
+    ApplyInventoryChange({}, false);
+    return;
+  }
+  const std::optional<int16_t> at =
+      EditPetItem(cash_item_sn, [skill](game::item::ItemSlotPet& pet) {
+        pet.pet_skill =
+            static_cast<uint16_t>(skill.add ? pet.pet_skill | skill.mask
+                                            : pet.pet_skill & ~skill.mask);
+      });
+  if (!at || !change->Push(PetResend(*at))) {
+    ApplyInventoryChange({}, false);
+    return;
+  }
+  ApplyInventoryChange(*change, false);
+  socket_->SendPacket(net::packets::pet::UserPetSkillChanged(
+      cash_item_sn, skill.add, skill.mask));
+}
+
+void User::OnCashPetDye(const int16_t position, const int32_t item_id,
+                        const int64_t cash_item_sn, const int32_t hue) {
+  const wz::ItemTemplate* source = wz::ItemInfo::Get().GetItem(item_id);
+  const game::item::ItemSlotPet* item = PetOf(FindPetItem(cash_item_sn));
+  auto change =
+      game::inventory::PlanUse(*character_data_, InventoryType::kCash, position,
+                               item_id, 1, util::NowUnixMillis());
+  bool fits = false;
+  if (source != nullptr && item != nullptr) {
+    for (const wz::WzProperty entry : source->property()["reqPet"]) {
+      fits = fits || entry.GetInt(0) == item->base.item_id;
+    }
+  }
+  if (!fits || !change) {
+    socket_->SendPacket(
+        net::packets::pet::CashPetDyeingResult(false, cash_item_sn));
+    ApplyInventoryChange({}, false);
+    return;
+  }
+  const uint8_t active = item->active_state;
+  const std::optional<int16_t> at = EditPetItem(
+      cash_item_sn, [hue](game::item::ItemSlotPet& pet) { pet.pet_hue = hue; });
+  if (!at || !change->Push(PetResend(*at))) {
+    ApplyInventoryChange({}, false);
+    return;
+  }
+  ApplyInventoryChange(*change, false);
+  socket_->SendPacket(
+      net::packets::pet::CashPetDyeingResult(true, cash_item_sn));
+  if (active != 0 && field_ != nullptr &&
+      FindPet(static_cast<uint32_t>(active) - 1) != nullptr) {
+    field_->user_pool().Broadcast(net::packets::pet::PetHueChanged(
+        character_id_, static_cast<uint8_t>(active - 1), hue));
+  }
+}
+
+void User::OnDestroyPetItemRequest(const int64_t cash_item_sn) {
+  const game::inventory::InventoryItem* slot = FindPetItem(cash_item_sn);
+  const game::item::ItemSlotPet* item = PetOf(slot);
+  const wz::PetTemplate* pet_template =
+      item != nullptr ? wz::PetInfo::Get().GetPet(item->base.item_id) : nullptr;
+  if (pet_template == nullptr || !game::pet::IsDead(*item) ||
+      !pet_template->no_revive) {
+    util::LogDebug("[Pet] {} CP 177 sn {} refused", character_id_,
+                   cash_item_sn);
+    ApplyInventoryChange({}, true);
+    return;
+  }
+  const auto change = game::inventory::PlanRemoveAt(
+      *character_data_, InventoryType::kCash, slot->position,
+      item->base.item_id, 1, util::NowUnixMillis());
+  ApplyInventoryChange(change ? *change : game::inventory::InventoryChange{},
+                       true);
+}
+
+std::optional<int16_t> User::FindPetLifeItem() const {
+  namespace constants = game::constants;
+  std::optional<int16_t> found;
+  bool premium = false;
+  character_data_->inventory(InventoryType::kCash)
+      .ForEachItem([&](const game::inventory::InventoryItem& slot) {
+        const int32_t item_id = game::item::Base(slot.item).item_id;
+        if (slot.position <= 0 || premium) {
+          return;
+        }
+        if (item_id == constants::kPremiumWaterOfLifeItemId) {
+          found = slot.position;
+          premium = true;
+        } else if (!found && game::item::ItemSubType(item_id) ==
+                                 constants::kWaterOfLifeCategory) {
+          found = slot.position;
+        }
+      });
+  return found;
+}
+
+bool User::RevivePet(const int64_t cash_item_sn, const int32_t life_item_id) {
+  const game::item::ItemSlotPet* item = PetOf(FindPetItem(cash_item_sn));
+  const wz::PetTemplate* pet_template =
+      item != nullptr ? wz::PetInfo::Get().GetPet(item->base.item_id) : nullptr;
+  const wz::ItemTemplate* life = wz::ItemInfo::Get().GetItem(life_item_id);
+  if (pet_template == nullptr || life == nullptr || pet_template->no_revive ||
+      !game::pet::IsDead(*item)) {
+    return false;
+  }
+  const int64_t now_millis = util::NowUnixMillis();
+  const std::optional<int16_t> position =
+      EditPetItem(cash_item_sn, [&](game::item::ItemSlotPet& pet) {
+        pet.date_dead =
+            now_millis + (life->life() * game::constants::kPetLifeUnitMillis);
+        pet.remain_life = pet_template->limited_life;
+      });
+  if (!position) {
+    return false;
+  }
+  game::inventory::InventoryChange change;
+  static_cast<void>(change.Push(PetResend(*position)));
+  ApplyInventoryChange(change, false);
+  return true;
+}
+
+bool User::EvolvePet(const int64_t cash_item_sn) {
+  const game::inventory::InventoryItem* slot = FindPetItem(cash_item_sn);
+  const game::item::ItemSlotPet* item = PetOf(slot);
+  const wz::PetInfo& info = wz::PetInfo::Get();
+  const wz::PetTemplate* pet_template =
+      item != nullptr ? info.GetPet(item->base.item_id) : nullptr;
+  if (pet_template == nullptr || pet_template->evolution_count == 0 ||
+      std::cmp_less(item->level, pet_template->evol_req_pet_level) ||
+      game::pet::IsDead(*item)) {
+    return false;
+  }
+  const std::span<const wz::PetEvolution> evolutions =
+      info.evolutions(*pet_template);
+  int32_t total = 0;
+  for (const wz::PetEvolution& evolution : evolutions) {
+    total += evolution.prob;
+  }
+  auto roll = static_cast<int32_t>(QuestRandom() %
+                                   static_cast<uint32_t>(std::max(total, 1)));
+  int32_t evolved = evolutions.back().pet_item_id;
+  for (const wz::PetEvolution& evolution : evolutions) {
+    if (roll < evolution.prob) {
+      evolved = evolution.pet_item_id;
+      break;
+    }
+    roll -= evolution.prob;
+  }
+  if (info.GetPet(evolved) == nullptr) {
+    return false;
+  }
+  const uint8_t active = item->active_state;
+  const std::optional<int16_t> position = EditPetItem(
+      cash_item_sn,
+      [evolved](game::item::ItemSlotPet& pet) { pet.base.item_id = evolved; });
+  if (!position) {
+    return false;
+  }
+  game::inventory::InventoryChange change;
+  static_cast<void>(
+      change.Push({.type = game::inventory::InventoryOperationType::kRemove,
+                   .tab = InventoryType::kCash,
+                   .position = *position,
+                   .client_only = true}));
+  static_cast<void>(change.Push(PetResend(*position)));
+  ApplyInventoryChange(change, false);
+  if (active == 0 || field_ == nullptr) {
+    return true;
+  }
+  const auto index = static_cast<uint8_t>(active - 1);
+  const std::optional<game::pet::Pet>& pet = pets_[index];
+  if (const game::item::ItemSlotPet* out = FindOutPetItem(index);
+      out != nullptr && pet) {
+    field_->user_pool().Broadcast(
+        net::packets::pet::PetReinitialize(character_id_, *pet, *out));
+    SendPetEffect(index, PetEffect::kEvolution);
+  }
+  return true;
+}
+
+bool User::GainPetTameness(const uint32_t slot, const int32_t amount) {
+  const game::pet::Pet* pet = FindPet(slot);
+  if (pet == nullptr) {
+    return false;
+  }
+  bool leveled = false;
+  const std::optional<int16_t> position =
+      EditPetItem(pet->cash_item_sn, [&](game::item::ItemSlotPet& edited) {
+        leveled = GivePetTameness(edited, amount);
+      });
+  if (!position) {
+    return false;
+  }
+  game::inventory::InventoryChange change;
+  static_cast<void>(change.Push(PetResend(*position)));
+  ApplyInventoryChange(change, false);
+  if (leveled) {
+    SendPetEffect(static_cast<uint8_t>(slot), PetEffect::kLevelUp);
+  }
+  return true;
+}
+
+bool User::SetPetStat(const uint32_t slot, const PetStatEdit& edit) {
+  const game::pet::Pet* pet = FindPet(slot);
+  if (pet == nullptr) {
+    return false;
+  }
+  const std::optional<int16_t> position =
+      EditPetItem(pet->cash_item_sn, [&](game::item::ItemSlotPet& item) {
+        if (edit.level) {
+          item.level = *edit.level;
+        }
+        if (edit.tameness) {
+          item.tameness = *edit.tameness;
+        }
+        if (edit.repleteness) {
+          item.repleteness = *edit.repleteness;
+        }
+        if (edit.date_dead) {
+          item.date_dead = *edit.date_dead;
+        }
+        if (edit.skill) {
+          item.pet_skill ^= *edit.skill;
+        }
+        if (edit.giant_rate) {
+          item.giant_rate = *edit.giant_rate;
+        }
+      });
+  if (!position) {
+    return false;
+  }
+  game::inventory::InventoryChange change;
+  static_cast<void>(change.Push(PetResend(*position)));
+  ApplyInventoryChange(change, false);
+  if (edit.giant_rate && field_ != nullptr) {
+    if (const game::item::ItemSlotPet* item = FindOutPetItem(slot)) {
+      field_->user_pool().Broadcast(net::packets::pet::PetModified(
+          character_id_, static_cast<uint8_t>(slot), *item));
+    }
+  }
+  return true;
+}
+
 bool User::TakeRemoteRelay(const std::chrono::steady_clock::time_point now,
                            const bool essential) {
   const size_t field_users =
@@ -5433,7 +6434,8 @@ void User::OnSkillPrepareEnd() {
 bool User::OpenShop(std::shared_ptr<const game::shop::ShopInfo> snapshot,
                     const game::shop::NpcShop& shop,
                     const int32_t npc_template_id,
-                    const std::optional<uint32_t> npc_object_id) {
+                    const std::optional<uint32_t> npc_object_id,
+                    const int32_t pet_template_id) {
   if (open_shop_ || open_trunk_ || field_ == nullptr) {
     return false;
   }
@@ -5442,8 +6444,8 @@ bool User::OpenShop(std::shared_ptr<const game::shop::ShopInfo> snapshot,
                                .shop = &shop,
                                .npc_template_id = npc_template_id,
                                .npc_object_id = npc_object_id};
-  socket_->SendPacket(
-      net::packets::shop_dlg::OpenShopDlg(shop, npc_template_id));
+  socket_->SendPacket(net::packets::shop_dlg::OpenShopDlg(shop, npc_template_id,
+                                                          pet_template_id));
   return true;
 }
 
@@ -6069,6 +7071,703 @@ AllianceRefusal User::DisbandAlliance() const {
   }
   world_notifier_->OnAllianceDestroyRequested(*this);
   return AllianceRefusal::kNone;
+}
+
+namespace {
+
+namespace ec = game::constants;
+using game::constants::ItemUpgradeResult;
+using game::inventory::InventoryOperationType;
+using game::item::UpgradeItemUseRequest;
+using game::item::UpgradeTarget;
+namespace enchant_packet = net::packets::equipment_enchant;
+namespace hammer_packet = net::packets::gold_hammer;
+
+[[nodiscard]] bool RollPercent(util::Rng& rng, const int32_t percent) {
+  return rng.NextInt(1, ec::kMaxSuccessPercent) <= percent;
+}
+
+// The Zero weapon slot, whose hammers go through CP 540 instead
+constexpr int16_t kZeroWeaponPosition = -10;
+
+}  // namespace
+
+std::optional<std::string_view> User::CheckUpgradeRequest(
+    const std::chrono::steady_clock::time_point now) {
+  if (now - last_upgrade_request_ < ec::kUpgradeRequestInterval) {
+    return "too fast";
+  }
+  last_upgrade_request_ = now;
+  if (character_data_->character_stat().hp <= 0) {
+    return "dead";
+  }
+  if (open_shop_ || open_trunk_) {
+    return "a shop or trunk is open";
+  }
+  if (field_ == nullptr || field_->rng() == nullptr) {
+    return "not in a field";
+  }
+  if (game::item::IsHubsvrCoreField(field_->field_id())) {
+    return "hub field";
+  }
+  return std::nullopt;
+}
+
+std::expected<UpgradeTarget, std::string_view> User::FindUpgradeTarget(
+    const int32_t position) const {
+  if (position == 0 || position < std::numeric_limits<int16_t>::min() ||
+      position > std::numeric_limits<int16_t>::max()) {
+    return std::unexpected("bad equip position");
+  }
+  const game::inventory::InventoryItem* slot =
+      character_data_->inventory(InventoryType::kEquip)
+          .Find(static_cast<int16_t>(position));
+  const auto* equip = slot != nullptr
+                          ? std::get_if<game::item::ItemSlotEquip>(&slot->item)
+                          : nullptr;
+  if (equip == nullptr) {
+    return std::unexpected("no equip at the position");
+  }
+  const wz::ItemTemplate* equip_item =
+      wz::ItemInfo::Get().GetItem(equip->base.item_id);
+  if (equip_item == nullptr) {
+    return std::unexpected("equip has no template");
+  }
+  return UpgradeTarget{.equip = *equip, .equip_item = *equip_item};
+}
+
+game::item::UpgradeRates User::GetUpgradeRates() const {
+  return {.item_upgrade_bonus_r = passive_skill_data_.item_upgrade_bonus_r,
+          .item_cursed_protect_r = passive_skill_data_.item_cursed_protect_r,
+          .item_tuc_protect_r = passive_skill_data_.item_tuc_protect_r};
+}
+
+int32_t User::GetHyperUpgradeFailStreak(const int64_t item_sn) const {
+  return enchant_session_.fail_streak_sn == item_sn
+             ? enchant_session_.fail_streak
+             : 0;
+}
+
+void User::ApplyEquipUpgrade(const game::inventory::InventoryChange& scroll_use,
+                             const int16_t equip_position,
+                             const game::item::ItemSlotEquip* updated,
+                             const bool excl) {
+  game::inventory::InventoryChange change = scroll_use;
+  game::inventory::Inventory& equips =
+      character_data_->mutable_inventory(InventoryType::kEquip);
+  const game::inventory::InventoryItem* found = equips.Find(equip_position);
+  if (found == nullptr) {
+    ApplyInventoryChange(change, excl);
+    return;
+  }
+  const int32_t item_id = game::item::Base(found->item).item_id;
+  bool look_changed = false;
+  game::inventory::InventoryOperation operation{
+      .type = InventoryOperationType::kRemove,
+      .tab = InventoryType::kEquip,
+      .position = equip_position,
+      .value = 0,
+      .item_id = item_id};
+  if (updated != nullptr) {
+    game::inventory::InventoryItem item = *found;
+    item.item = *updated;
+    equips.Put(std::move(item));
+    operation.type = InventoryOperationType::kAdd;
+    operation.value = 1;
+    operation.date_expire = updated->base.date_expire;
+    operation.client_only = true;
+  } else {
+    look_changed = game::inventory::IsVisibleEquipPosition(equip_position);
+  }
+  if (!change.Push(operation)) {
+    util::LogError("[Item] {} equip {} change did not fit", character_id_,
+                   item_id);
+  }
+  MarkDirty();
+  ApplyInventoryChange(change, excl);
+  if (look_changed && field_ != nullptr) {
+    field_->user_pool().BroadcastCoalesced(
+        net::packets::user_pool::UserAvatarModified(*this), this);
+  }
+}
+
+void User::ShowItemUpgradeEffect(const UpgradeItemUseRequest& request,
+                                 const int32_t equip_id,
+                                 const ItemUpgradeResult result) {
+  const net::OutPacket packet = net::packets::user::UserShowItemUpgradeEffect(
+      character_id_, {.result = result,
+                      .enchant_dlg = request.enchant_dlg,
+                      .scroll_id = request.scroll_id,
+                      .equip_id = equip_id,
+                      .enchant_extra = request.enchant_extra});
+  if (result == ItemUpgradeResult::kRefused || field_ == nullptr) {
+    socket_->SendPacket(packet);
+    return;
+  }
+  field_->user_pool().Broadcast(packet);
+}
+
+void User::RefuseUpgradeItemUse(const UpgradeItemUseRequest& request,
+                                const std::string_view why) {
+  util::LogDebug("[Item] {} upgrade item {} on {} refused: {}", character_id_,
+                 request.scroll_id, request.equip_position, why);
+  const auto target = FindUpgradeTarget(request.equip_position);
+  ApplyInventoryChange({}, true);
+  ShowItemUpgradeEffect(request, target ? target->equip.base.item_id : 0,
+                        ItemUpgradeResult::kRefused);
+}
+
+void User::UseUpgradeScroll(const UpgradeItemUseRequest& request,
+                            const InventoryType tab,
+                            const std::chrono::steady_clock::time_point now) {
+  if (const auto refused = CheckUpgradeRequest(now)) {
+    RefuseUpgradeItemUse(request, *refused);
+    return;
+  }
+  const game::inventory::InventoryItem* slot =
+      character_data_->inventory(tab).Find(request.scroll_position);
+  const auto* scroll_slot =
+      slot != nullptr ? std::get_if<game::item::ItemSlotBundle>(&slot->item)
+                      : nullptr;
+  if (scroll_slot == nullptr ||
+      scroll_slot->base.item_id != request.scroll_id) {
+    RefuseUpgradeItemUse(request, "scroll not at the position");
+    return;
+  }
+  const wz::ItemTemplate* scroll =
+      wz::ItemInfo::Get().GetItem(request.scroll_id);
+  if (scroll == nullptr ||
+      (tab != InventoryType::kCash && scroll->cash() != 0)) {
+    RefuseUpgradeItemUse(request, "scroll has no template or is cash");
+    return;
+  }
+  const auto target = FindUpgradeTarget(request.equip_position);
+  if (!target) {
+    RefuseUpgradeItemUse(request, target.error());
+    return;
+  }
+  const bool scroll_protected =
+      (scroll_slot->attribute & game::item::kProtectedAttribute) != 0;
+  if (const auto refused = game::item::CheckModifyEquipItem(
+          *scroll, scroll_protected, *target)) {
+    RefuseUpgradeItemUse(request, *refused);
+    return;
+  }
+  const int32_t equip_id = target->equip.base.item_id;
+  const game::item::UpgradeOutcome outcome = game::item::UseUpgradeItem(
+      *scroll, *target, GetUpgradeRates(), *field_->rng());
+  game::inventory::InventoryChange scroll_use;
+  if (outcome.consume_scroll) {
+    const auto used =
+        game::inventory::PlanUse(*character_data_, tab, request.scroll_position,
+                                 request.scroll_id, 1, util::NowUnixMillis());
+    if (!used) {
+      RefuseUpgradeItemUse(request, "scroll cannot be used");
+      return;
+    }
+    scroll_use = *used;
+  }
+  util::LogDebug("[Item] {} scroll {} on {}: result {}", character_id_,
+                 request.scroll_id, equip_id, static_cast<int>(outcome.result));
+  ApplyEquipUpgrade(scroll_use, request.equip_position,
+                    outcome.result == ItemUpgradeResult::kDestroyed
+                        ? nullptr
+                        : &outcome.equip,
+                    true);
+  ShowItemUpgradeEffect(request, equip_id, outcome.result);
+}
+
+void User::OnUpgradeItemUseRequest(
+    const UpgradeItemUseRequest& request,
+    const std::chrono::steady_clock::time_point now) {
+  UseUpgradeScroll(request, InventoryType::kConsume, now);
+}
+
+void User::OnCashInnocentItemUseRequest(
+    const UpgradeItemUseRequest& request,
+    const std::chrono::steady_clock::time_point now) {
+  if (!game::item::IsInnocentUpgradeItem(request.scroll_id)) {
+    RefuseUpgradeItemUse(request, "not an Innocence item");
+    return;
+  }
+  UseUpgradeScroll(request, InventoryType::kCash, now);
+}
+
+void User::OnUpgradeAssistItemUseRequest(
+    const UpgradeItemUseRequest& request, const bool cash,
+    const std::chrono::steady_clock::time_point now) {
+  const auto refuse = [&](const std::string_view why) {
+    util::LogDebug("[Item] {} assist {} on {} refused: {}", character_id_,
+                   request.scroll_id, request.equip_position, why);
+    ApplyInventoryChange({}, true);
+  };
+  if (const auto refused = CheckUpgradeRequest(now)) {
+    refuse(*refused);
+    return;
+  }
+  const InventoryType tab =
+      cash ? InventoryType::kCash : InventoryType::kConsume;
+  if (game::item::GetInventoryType(request.scroll_id) != tab) {
+    refuse("assist item from the wrong tab");
+    return;
+  }
+  const auto target = FindUpgradeTarget(request.equip_position);
+  if (!target) {
+    refuse(target.error());
+    return;
+  }
+  if (const auto refused =
+          game::item::CheckUpgradeAssist(request.scroll_id, *target)) {
+    refuse(*refused);
+    return;
+  }
+  const auto used =
+      game::inventory::PlanUse(*character_data_, tab, request.scroll_position,
+                               request.scroll_id, 1, util::NowUnixMillis());
+  if (!used) {
+    refuse("assist item not at the position");
+    return;
+  }
+  game::item::ItemSlotEquip updated = target->equip;
+  updated.item.attribute = static_cast<int16_t>(
+      updated.item.attribute |
+      game::item::GetUpgradeAssistAttribute(request.scroll_id));
+  ApplyEquipUpgrade(*used, request.equip_position, &updated, true);
+}
+
+void User::OnHyperUpgradeItemUseRequest(
+    const UpgradeItemUseRequest& request,
+    const std::chrono::steady_clock::time_point now) {
+  if (const auto refused = CheckUpgradeRequest(now)) {
+    RefuseUpgradeItemUse(request, *refused);
+    return;
+  }
+  const game::inventory::InventoryItem* slot =
+      character_data_->inventory(InventoryType::kConsume)
+          .Find(request.scroll_position);
+  const auto* scroll_slot =
+      slot != nullptr ? std::get_if<game::item::ItemSlotBundle>(&slot->item)
+                      : nullptr;
+  const wz::ItemTemplate* scroll =
+      wz::ItemInfo::Get().GetItem(request.scroll_id);
+  if (scroll_slot == nullptr ||
+      scroll_slot->base.item_id != request.scroll_id || scroll == nullptr) {
+    RefuseUpgradeItemUse(request, "star scroll not at the position");
+    return;
+  }
+  const auto target = FindUpgradeTarget(request.equip_position);
+  if (!target) {
+    RefuseUpgradeItemUse(request, target.error());
+    return;
+  }
+  const bool scroll_protected =
+      (scroll_slot->attribute & game::item::kProtectedAttribute) != 0;
+  if (const auto refused = game::item::CheckHyperModifyEquipItem(
+          *scroll, scroll_protected, *target)) {
+    RefuseUpgradeItemUse(request, *refused);
+    return;
+  }
+  const auto used = game::inventory::PlanUse(
+      *character_data_, InventoryType::kConsume, request.scroll_position,
+      request.scroll_id, 1, util::NowUnixMillis());
+  if (!used) {
+    RefuseUpgradeItemUse(request, "star scroll cannot be used");
+    return;
+  }
+  const int32_t equip_id = target->equip.base.item_id;
+  const game::item::UpgradeOutcome outcome =
+      game::item::UseHyperUpgradeItem(*scroll, *target, *field_->rng());
+  util::LogDebug("[Item] {} star scroll {} on {}: result {}", character_id_,
+                 request.scroll_id, equip_id, static_cast<int>(outcome.result));
+  ApplyEquipUpgrade(*used, request.equip_position,
+                    outcome.result == ItemUpgradeResult::kDestroyed
+                        ? nullptr
+                        : &outcome.equip,
+                    true);
+  ShowItemUpgradeEffect(request, equip_id, outcome.result);
+}
+
+void User::OnGoldHammerRequest(
+    const int16_t hammer_position, const int32_t hammer_id,
+    const int16_t equip_position,
+    const std::chrono::steady_clock::time_point now) {
+  using game::constants::HammerRefusal;
+  const auto refuse = [&](const std::string_view why,
+                          const HammerRefusal reason) {
+    util::LogDebug("[Item] {} hammer {} on {} refused: {}", character_id_,
+                   hammer_id, equip_position, why);
+    socket_->SendPacket(hammer_packet::GoldHammerError(reason));
+  };
+  if (const auto refused = CheckUpgradeRequest(now)) {
+    refuse(*refused, HammerRefusal::kNotUpgradable);
+    return;
+  }
+  const wz::ItemTemplate* hammer = wz::ItemInfo::Get().GetItem(hammer_id);
+  if (!game::item::IsHammerUpgradeItem(hammer_id) || hammer == nullptr ||
+      equip_position == kZeroWeaponPosition) {
+    refuse("not a hammer for this slot", HammerRefusal::kNotUpgradable);
+    return;
+  }
+  const auto target = FindUpgradeTarget(equip_position);
+  if (!target) {
+    refuse(target.error(), HammerRefusal::kNotUpgradable);
+    return;
+  }
+  if (const auto refused = game::item::CheckHammerUpgrade(*target)) {
+    refuse("hammer check", *refused);
+    return;
+  }
+  const auto used = game::inventory::PlanUse(
+      *character_data_, InventoryType::kConsume, hammer_position, hammer_id, 1,
+      util::NowUnixMillis());
+  if (!used) {
+    refuse("hammer not at the position", HammerRefusal::kNotUpgradable);
+    return;
+  }
+  game::item::ItemSlotEquip updated = target->equip;
+  const bool success = game::item::UseHammer(hammer, updated, *field_->rng());
+  ApplyEquipUpgrade(*used, equip_position, &updated, false);
+  enchant_session_.gold_hammer_success = success;
+  socket_->SendPacket(hammer_packet::GoldHammerRolled(success));
+}
+
+void User::OnGoldHammerComplete() {
+  if (!enchant_session_.gold_hammer_success) {
+    util::LogDebug("[Item] {} CP 848 with no hammer roll", character_id_);
+    return;
+  }
+  socket_->SendPacket(
+      hammer_packet::GoldHammerDone(*enchant_session_.gold_hammer_success));
+  enchant_session_.gold_hammer_success.reset();
+}
+
+void User::OnViciousHammerUseRequest(
+    const int16_t hammer_position, const int32_t hammer_id,
+    const int16_t equip_position,
+    const std::chrono::steady_clock::time_point now) {
+  using game::constants::HammerRefusal;
+  const auto refuse = [&](const std::string_view why,
+                          const HammerRefusal reason) {
+    util::LogDebug("[Item] {} Vicious' Hammer {} on {} refused: {}",
+                   character_id_, hammer_id, equip_position, why);
+    socket_->SendPacket(hammer_packet::ViciousHammerError(reason));
+  };
+  if (const auto refused = CheckUpgradeRequest(now)) {
+    refuse(*refused, HammerRefusal::kNotUpgradable);
+    return;
+  }
+  const wz::ItemTemplate* hammer = wz::ItemInfo::Get().GetItem(hammer_id);
+  if (!game::item::IsViciousHammerItem(hammer_id) || hammer == nullptr ||
+      equip_position == kZeroWeaponPosition) {
+    refuse("not a Vicious' Hammer for this slot",
+           HammerRefusal::kNotUpgradable);
+    // CUIEgoEquip has no LP 1233 handler, so the -10 path unlocks by LP 42
+    ApplyInventoryChange({}, true);
+    return;
+  }
+  const auto target = FindUpgradeTarget(equip_position);
+  if (!target) {
+    refuse(target.error(), HammerRefusal::kNotUpgradable);
+    return;
+  }
+  if (const auto refused = game::item::CheckHammerUpgrade(*target)) {
+    refuse("hammer check", *refused);
+    return;
+  }
+  const auto used = game::inventory::PlanUse(
+      *character_data_, InventoryType::kCash, hammer_position, hammer_id, 1,
+      util::NowUnixMillis());
+  if (!used) {
+    refuse("hammer not at the position", HammerRefusal::kNotUpgradable);
+    return;
+  }
+  game::item::ItemSlotEquip updated = target->equip;
+  const bool success = game::item::UseHammer(hammer, updated, *field_->rng());
+  ApplyEquipUpgrade(*used, equip_position, &updated, false);
+  enchant_session_.vicious_hammer_success = success;
+  socket_->SendPacket(hammer_packet::ViciousHammerRolled(success));
+}
+
+void User::OnViciousHammerComplete() {
+  if (!enchant_session_.vicious_hammer_success) {
+    util::LogDebug("[Item] {} CP 849 with no hammer roll", character_id_);
+    return;
+  }
+  socket_->SendPacket(hammer_packet::ViciousHammerDone(
+      *enchant_session_.vicious_hammer_success));
+  enchant_session_.vicious_hammer_success.reset();
+}
+
+void User::RefuseEquipmentEnchant(const std::string_view request,
+                                  const std::string_view why) {
+  util::LogDebug("[Item] {} enchant {} refused: {}", character_id_, request,
+                 why);
+  socket_->SendPacket(enchant_packet::UnknownFailResult(
+      character_data_->character_stat().hp <= 0));
+}
+
+void User::OnScrollUpgradeDisplayRequest(const int32_t equip_position) {
+  std::array<game::item::ScrollUnit, ec::kMaxSpellTraceUnits> units{};
+  size_t count = 0;
+  const auto target = FindUpgradeTarget(equip_position);
+  if (target && !game::item::CheckScrollUpgradeEquip(*target)) {
+    count = game::item::GetScrollUpgradeInfos(target->equip, target->equip_item,
+                                              units);
+  }
+  socket_->SendPacket(enchant_packet::ScrollUpgradeDisplay(
+      ec::kScrollUpgradeFever, std::span(units).first(count)));
+}
+
+void User::OnScrollUpgradeRefreshRequest() {
+  socket_->SendPacket(
+      enchant_packet::ScrollUpgradeFever(ec::kScrollUpgradeFever));
+}
+
+void User::OnScrollUpgradeRequest(
+    const int16_t equip_position, const uint32_t index,
+    const std::chrono::steady_clock::time_point now) {
+  constexpr std::string_view kRequest = "spell trace";
+  if (const auto refused = CheckUpgradeRequest(now)) {
+    RefuseEquipmentEnchant(kRequest, *refused);
+    return;
+  }
+  const auto target = FindUpgradeTarget(equip_position);
+  if (!target) {
+    RefuseEquipmentEnchant(kRequest, target.error());
+    return;
+  }
+  if (const auto refused = game::item::CheckScrollUpgradeEquip(*target)) {
+    RefuseEquipmentEnchant(kRequest, *refused);
+    return;
+  }
+  std::array<game::item::ScrollUnit, ec::kMaxSpellTraceUnits> units{};
+  const size_t count = game::item::GetScrollUpgradeInfos(
+      target->equip, target->equip_item, units);
+  if (index >= count) {
+    RefuseEquipmentEnchant(kRequest, "no such tier");
+    return;
+  }
+  const game::item::ScrollUnit& unit = units.at(index);
+  const bool normal = unit.kind == game::item::SpellTraceKind::kNormal;
+  if (normal && target->equip.item.ruc == 0) {
+    RefuseEquipmentEnchant(kRequest, "no upgrades left");
+    return;
+  }
+  game::inventory::PlanBuilder builder(*character_data_);
+  builder.Remove(ec::kSpellTraceItemId, unit.cost);
+  const auto spent = builder.Finish(available_item_sns());
+  if (!spent) {
+    RefuseEquipmentEnchant(kRequest, "not enough Spell Traces");
+    return;
+  }
+  const game::item::ItemSlot before = target->equip;
+  game::item::ItemSlotEquip updated = target->equip;
+  const game::item::UpgradeRates rates = GetUpgradeRates();
+  util::Rng& rng = *field_->rng();
+  int32_t chance = unit.chance;
+  if (normal) {
+    if (updated.HasAttribute(game::item::kLuckyDayAttribute)) {
+      chance += ec::kLuckyDayBonusPercent;
+    }
+    chance += rates.item_upgrade_bonus_r;
+  }
+  const bool success =
+      RollPercent(rng, std::min(chance, ec::kMaxSuccessPercent));
+  if (success) {
+    switch (unit.kind) {
+      case game::item::SpellTraceKind::kNormal:
+        game::item::ApplyUpgradeStats(game::item::GetUpgradeStats(unit.option),
+                                      updated.item);
+        break;
+      case game::item::SpellTraceKind::kInnocence:
+        game::item::ResetUpgrade(updated, target->equip_item);
+        break;
+      case game::item::SpellTraceKind::kCleanSlate:
+        static_cast<void>(
+            game::item::RecoverUpgradeSlot(updated, target->equip_item));
+        break;
+    }
+  } else if (normal &&
+             !updated.HasAttribute(game::item::kRucBarrierAttribute) &&
+             !RollPercent(rng, rates.item_tuc_protect_r)) {
+    --updated.item.ruc;
+  }
+  if (normal) {
+    updated.item.attribute = static_cast<int16_t>(
+        updated.item.attribute & ~game::item::kUpgradeAssistAttributes);
+  }
+  const int32_t equip_id = updated.base.item_id;
+  util::LogDebug("[Item] {} spell trace tier {} on {}: {}", character_id_,
+                 index, equip_id, success ? "success" : "fail");
+  ApplyEquipUpgrade(*spent, equip_position, &updated, false);
+  const game::item::ItemSlot after = updated;
+  socket_->SendPacket(enchant_packet::ScrollUpgradeResult(
+      ec::kScrollUpgradeFever,
+      success ? ec::ScrollUpgradeResult::kSuccess
+              : ec::ScrollUpgradeResult::kFail,
+      before, after));
+  ShowItemUpgradeEffect(
+      {.scroll_id = ec::kSpellTraceItemId, .equip_position = equip_position},
+      equip_id,
+      success ? ItemUpgradeResult::kSuccess : ItemUpgradeResult::kFail);
+}
+
+void User::OnHyperUpgradeDisplayRequest(const int32_t equip_position) {
+  constexpr std::string_view kRequest = "star force display";
+  const auto target = FindUpgradeTarget(equip_position);
+  if (!target) {
+    RefuseEquipmentEnchant(kRequest, target.error());
+    return;
+  }
+  const int32_t type = game::item::GetHyperUpgradeType(0, target->equip_item);
+  if (const auto refused = game::item::CheckHyperUpgrade(type, *target)) {
+    RefuseEquipmentEnchant(kRequest, *refused);
+    return;
+  }
+  const game::item::HyperUpgradeRates rates = game::item::GetHyperUpgradeRates(
+      target->equip, target->equip_item,
+      GetHyperUpgradeFailStreak(target->equip.sn));
+  socket_->SendPacket(enchant_packet::HyperUpgradeDisplay(
+      {.downgrade = rates.downgrade,
+       .meso =
+           game::item::GetHyperUpgradeCost(target->equip, target->equip_item),
+       .success_permille = rates.success,
+       .destroy_permille_of_failures =
+           game::item::GetDestroyPermilleOfFailures(rates),
+       .mini_game_disabled = ec::kHyperUpgradeMiniGameDisabled,
+       .option = game::item::GetHyperUpgradeStepStats(
+           target->equip, target->equip_item, target->equip.option.chuc)}));
+}
+
+void User::OnMiniGameDisplayRequest() {
+  if (field_ == nullptr || field_->rng() == nullptr) {
+    return;
+  }
+  const auto seed = static_cast<uint32_t>(field_->rng()->Next());
+  enchant_session_.mini_game_seed = seed;
+  socket_->SendPacket(enchant_packet::MiniGameDisplay(ec::kMiniGameType, seed));
+}
+
+void User::OnHyperUpgradeRequest(
+    const int16_t equip_position, const std::optional<uint32_t> proof,
+    const std::chrono::steady_clock::time_point now) {
+  constexpr std::string_view kRequest = "star force";
+  const std::optional<uint32_t> seed = enchant_session_.mini_game_seed;
+  enchant_session_.mini_game_seed.reset();
+  if (const auto refused = CheckUpgradeRequest(now)) {
+    RefuseEquipmentEnchant(kRequest, *refused);
+    return;
+  }
+  const auto target = FindUpgradeTarget(equip_position);
+  if (!target) {
+    RefuseEquipmentEnchant(kRequest, target.error());
+    return;
+  }
+  const int32_t type = game::item::GetHyperUpgradeType(0, target->equip_item);
+  if (const auto refused = game::item::CheckHyperUpgrade(type, *target)) {
+    RefuseEquipmentEnchant(kRequest, *refused);
+    return;
+  }
+  const int64_t cost =
+      game::item::GetHyperUpgradeCost(target->equip, target->equip_item);
+  if (character_data_->character_stat().money < cost) {
+    RefuseEquipmentEnchant(kRequest, "not enough mesos");
+    return;
+  }
+  const int64_t sn = target->equip.sn;
+  const game::item::HyperUpgradeRates rates = game::item::GetHyperUpgradeRates(
+      target->equip, target->equip_item, GetHyperUpgradeFailStreak(sn));
+  int32_t success = rates.success;
+  if (proof && seed && game::item::GetMiniGameProof(*seed) == *proof) {
+    success =
+        std::min(ec::kPermille,
+                 static_cast<int32_t>(success * ec::kMiniGameSuccessRate));
+  } else if (proof) {
+    util::LogInfo("[Item] {} star force proof {} does not match its seed",
+                  character_id_, *proof);
+  }
+  const game::item::ItemSlot before = target->equip;
+  game::item::ItemSlotEquip updated = target->equip;
+  if (!IncMoney(-cost, false)) {
+    RefuseEquipmentEnchant(kRequest, "mesos not taken");
+    return;
+  }
+  const int32_t roll = field_->rng()->NextInt(0, ec::kPermille - 1);
+  ec::HyperUpgradeResult result = ec::HyperUpgradeResult::kFailKeep;
+  if (roll < success) {
+    result = ec::HyperUpgradeResult::kSuccess;
+    ++updated.option.chuc;
+    updated.item.item_state |= game::item::kHyperUpgradeItemState;
+  } else if (roll < success + rates.destroy) {
+    result = ec::HyperUpgradeResult::kDestroyed;
+    updated.item.special_attribute = static_cast<int16_t>(
+        updated.item.special_attribute | game::item::kVestigeSpecialAttribute);
+  } else if (rates.downgrade && updated.option.chuc > 0) {
+    result = ec::HyperUpgradeResult::kFailDrop;
+    --updated.option.chuc;
+  }
+  const bool failed = result == ec::HyperUpgradeResult::kFailKeep ||
+                      result == ec::HyperUpgradeResult::kFailDrop;
+  enchant_session_.fail_streak = failed ? GetHyperUpgradeFailStreak(sn) + 1 : 0;
+  enchant_session_.fail_streak_sn = sn;
+  util::LogDebug("[Item] {} star force on {} at {} stars: result {}",
+                 character_id_, updated.base.item_id, target->equip.option.chuc,
+                 static_cast<int>(result));
+  const bool destroyed = result == ec::HyperUpgradeResult::kDestroyed;
+  ApplyEquipUpgrade({}, equip_position, &updated, false);
+  const game::item::ItemSlot after = updated;
+  socket_->SendPacket(
+      enchant_packet::HyperUpgradeResult(result, destroyed, before, after));
+}
+
+void User::OnTransmissionRequest(
+    const int16_t item_position, const int16_t trace_position,
+    const std::chrono::steady_clock::time_point now) {
+  constexpr std::string_view kRequest = "transmission";
+  if (const auto refused = CheckUpgradeRequest(now)) {
+    RefuseEquipmentEnchant(kRequest, *refused);
+    return;
+  }
+  if (item_position <= 0 || item_position == trace_position) {
+    RefuseEquipmentEnchant(kRequest, "the used item must be in the bag");
+    return;
+  }
+  const auto item = FindUpgradeTarget(item_position);
+  const auto trace = FindUpgradeTarget(trace_position);
+  if (!item || !trace) {
+    RefuseEquipmentEnchant(kRequest, !item ? item.error() : trace.error());
+    return;
+  }
+  if (const auto refused = game::item::CheckEnchantablePair(*item, *trace)) {
+    RefuseEquipmentEnchant(kRequest, *refused);
+    return;
+  }
+  const game::item::ItemSlot used = item->equip;
+  game::item::ItemSlotEquip restored = trace->equip;
+  restored.item.special_attribute = static_cast<int16_t>(
+      restored.item.special_attribute & ~game::item::kVestigeSpecialAttribute);
+  game::inventory::InventoryChange change;
+  if (!change.Push({.type = InventoryOperationType::kRemove,
+                    .tab = InventoryType::kEquip,
+                    .position = item_position,
+                    .item_id = item->equip.base.item_id})) {
+    RefuseEquipmentEnchant(kRequest, "change did not fit");
+    return;
+  }
+  util::LogDebug("[Item] {} transmission {} into trace {}", character_id_,
+                 item->equip.base.item_id, restored.base.item_id);
+  ApplyEquipUpgrade(change, trace_position, &restored, false);
+  const game::item::ItemSlot after = restored;
+  socket_->SendPacket(enchant_packet::TransmissionResult(used, after));
+}
+
+bool User::OpenUI(const uint16_t ui_type) {
+  if (ui_type == ec::kEquipmentEnchantUiType &&
+      character_data_->character_stat().level < ec::kEquipmentEnchantMinLevel) {
+    return false;
+  }
+  socket_->SendPacket(net::packets::user::UserOpenUI(ui_type));
+  return true;
 }
 
 }  // namespace lonems::user

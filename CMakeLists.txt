@@ -123,6 +123,7 @@ add_library(lonems_core OBJECT
     src/game/character/character_records.cc
     src/game/character/character_stat.cc
     src/game/familiar/familiar.cc
+    src/game/pet/pet.cc
     src/game/inventory/inventory.cc
     src/game/inventory/inventory_change.cc
     src/game/inventory/item_sn_allocator.cc
@@ -159,6 +160,8 @@ add_library(lonems_core OBJECT
     src/game/field/growth_helper/growth_helper.cc
     src/game/field/quick_move/quick_move.cc
     src/game/item/item.cc
+    src/game/item/equipment_enchant.cc
+    src/game/item/item_upgrade.cc
     src/game/item/item_growth.cc
     src/game/item/item_slot.cc
     src/game/item/item_use.cc
@@ -175,8 +178,11 @@ add_library(lonems_core OBJECT
     src/game/job/job.cc
     src/game/job/job_event.cc
     src/game/skill/explorer/beginner.cc
+    src/game/skill/explorer/crusader.cc
     src/game/skill/explorer/dark_knight.cc
     src/game/skill/explorer/dragon_knight.cc
+    src/game/skill/explorer/fighter.cc
+    src/game/skill/explorer/hero.cc
     src/game/skill/explorer/spearman.cc
     src/game/skill/guild/guild_skill.cc
     src/game/skill/explorer/warrior.cc
@@ -214,6 +220,9 @@ add_library(lonems_core OBJECT
     src/net/handlers/wvs_context/reward_box_handler.cc
     src/net/handlers/wvs_context/inventory_handler.cc
     src/net/handlers/wvs_context/item_use_handler.cc
+    src/net/handlers/wvs_context/item_upgrade_handler.cc
+    src/net/handlers/equipment_enchant/equipment_enchant_handler.cc
+    src/net/handlers/gold_hammer/gold_hammer_handler.cc
     src/net/handlers/wvs_context/link_skill_handler.cc
     src/net/handlers/wvs_context/migrate_to_cash_shop_handler.cc
     src/net/handlers/wvs_context/monster_book_handler.cc
@@ -241,8 +250,10 @@ add_library(lonems_core OBJECT
     src/net/handlers/shop_dlg/shop_handler.cc
     src/net/handlers/trunk_dlg/trunk_handler.cc
     src/net/handlers/familiar/familiar_handler.cc
+    src/net/handlers/pet/pet_handler.cc
     src/net/handlers/summoned/summoned_handler.cc
     src/net/handlers/wvs_context/familiar_handler.cc
+    src/net/handlers/wvs_context/pet_handler.cc
     src/net/handlers/wvs_app/wvs_app_handler.cc
     src/net/handlers/chat_socket/chat_room_handler.cc
     src/net/handlers/chat_socket/group_chat_handler.cc
@@ -279,10 +290,14 @@ add_library(lonems_core OBJECT
     src/net/packets/wvs_context/buy_limit_packet.cc
     src/net/packets/stage/stage_packet.cc
     src/net/packets/familiar/familiar_packet.cc
+    src/net/packets/pet/pet_packet.cc
     src/net/packets/summoned/summoned_packet.cc
     src/net/packets/field/user_pool_packet.cc
     src/net/packets/user/temporary_stat_packet.cc
     src/net/packets/user/user_packet.cc
+    src/net/packets/user/item_upgrade_packet.cc
+    src/net/packets/equipment_enchant/equipment_enchant_packet.cc
+    src/net/packets/gold_hammer/gold_hammer_packet.cc
     src/net/packets/user/user_remote_packet.cc
     src/net/packets/wvs_context/wvs_context_packet.cc
     src/world/alliance/alliance.cc
@@ -356,6 +371,7 @@ add_library(lonems_core OBJECT
     src/wz/npc_info.cc
     src/wz/quest_info.cc
     src/wz/familiar_info.cc
+    src/wz/pet_info.cc
     src/wz/reactor_info.cc
     src/wz/skill_formula.cc
     src/wz/skill_info.cc

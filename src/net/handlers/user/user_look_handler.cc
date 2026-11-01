@@ -30,6 +30,22 @@ void LogRejected(const user::User& user, const std::string_view what,
 
 }  // namespace
 
+// CWvsContext::SendActiveEffectItemChange 0x16FFBA0: u32 item id, 0 clears it
+LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserActivateEffectItem) {
+  const auto item_id = static_cast<int32_t>(packet.Decode4());
+  if (packet.failed()) {
+    return;
+  }
+  const user::ActiveLookChange change =
+      client.SetActiveEffectItem(item_id, std::chrono::steady_clock::now());
+  if (change == user::ActiveLookChange::kRejected) {
+    LogRejected(client, "effect item", item_id);
+  } else if (change == user::ActiveLookChange::kChanged) {
+    BroadcastLookChange(
+        client, net::packets::user_pool::UserSetActiveEffectItem(client));
+  }
+}
+
 // CWvsContext::SendActiveNickItemChange 0x16FFFC0: u32 item id, u32 position
 LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserActivateNickItem) {
   const auto item_id = static_cast<int32_t>(packet.Decode4());

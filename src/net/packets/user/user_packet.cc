@@ -74,6 +74,23 @@ OutPacket UserEffectLocalQuest(const std::span<const QuestEffectItem> items) {
   return packet;
 }
 
+OutPacket UserEffectLocalPet(const game::pet::PetEffect effect,
+                             const uint8_t slot) {
+  OutPacket packet = UserEffectLocal(UserEffectType::kPet);
+  packet.Encode1(static_cast<uint8_t>(effect));
+  packet.Encode4(slot);
+  return packet;
+}
+
+OutPacket UserEffectRemotePet(const uint32_t character_id,
+                              const game::pet::PetEffect effect,
+                              const uint8_t slot) {
+  OutPacket packet = UserEffectRemote(character_id, UserEffectType::kPet);
+  packet.Encode1(static_cast<uint8_t>(effect));
+  packet.Encode4(slot);
+  return packet;
+}
+
 OutPacket UserEffectLocalIncDecHpRegen(const int32_t amount) {
   OutPacket packet = UserEffectLocal(UserEffectType::kIncDecHpRegenEffect);
   packet.Encode4(static_cast<uint32_t>(amount));
@@ -93,6 +110,31 @@ OutPacket UserEffectLocalSkillAffected(const int32_t skill_id,
   OutPacket packet = UserEffectLocal(UserEffectType::kSkillAffected);
   packet.Encode4(static_cast<uint32_t>(skill_id));
   packet.Encode1(static_cast<uint8_t>(level));
+  return packet;
+}
+
+OutPacket UserEffectLocalPassiveToggle(const int32_t skill_id,
+                                       const int32_t character_level,
+                                       const int32_t skill_level,
+                                       const bool show) {
+  OutPacket packet = UserEffectLocal(UserEffectType::kSkillUse);
+  packet.Encode4(static_cast<uint32_t>(skill_id));
+  packet.Encode1(static_cast<uint8_t>(character_level));
+  packet.Encode1(static_cast<uint8_t>(skill_level));
+  packet.Encode1(show ? 1 : 0);
+  return packet;
+}
+
+OutPacket UserEffectRemotePassiveToggle(const uint32_t character_id,
+                                        const int32_t skill_id,
+                                        const int32_t character_level,
+                                        const int32_t skill_level,
+                                        const bool show) {
+  OutPacket packet = UserEffectRemote(character_id, UserEffectType::kSkillUse);
+  packet.Encode4(static_cast<uint32_t>(skill_id));
+  packet.Encode1(static_cast<uint8_t>(character_level));
+  packet.Encode1(static_cast<uint8_t>(skill_level));
+  packet.Encode1(show ? 1 : 0);
   return packet;
 }
 
@@ -214,6 +256,12 @@ OutPacket UserFinalAttackRequest(const game::skill::FinalAttackGrant& grant) {
     packet.Encode2(static_cast<uint16_t>(grant.point.x));
     packet.Encode2(static_cast<uint16_t>(grant.point.y));
   }
+  return packet;
+}
+
+OutPacket UserOpenUI(const uint16_t ui_type) {
+  OutPacket packet(opcode::Server::kUserOpenUI);
+  packet.Encode2(ui_type);
   return packet;
 }
 

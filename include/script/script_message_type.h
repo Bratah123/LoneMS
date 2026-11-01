@@ -12,6 +12,9 @@ enum class ScriptMessageType : uint8_t {
   kAskText = 3,
   kAskNumber = 4,
   kAskMenu = 5,
+  kAskPet = 12,
+  kAskPetAll = 13,
+  kAskActionPetEvolution = 14,
   kAskAccept = 16,
 };
 

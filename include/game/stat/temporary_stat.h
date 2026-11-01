@@ -36,6 +36,8 @@ struct TemporaryStatEntry {
   std::array<int32_t, kTemporaryStatExtraCount> extra{};
   // IndieTempStatElem nKey: a new key makes the client restart the timer
   uint32_t indie_key = 0;
+  // User::ApplyPartySkill leaves it on the caster
+  bool caster_only = false;
 };
 
 // TemporaryStat_GuidedBullet 0xD09060: KMST m_dwMobID, the marked mob object

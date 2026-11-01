@@ -5,9 +5,11 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <string>
 #include <variant>
 
+#include "game/constants/pet_constants.h"
 #include "net/packet.h"
 
 namespace lonems::game::item {
@@ -148,6 +150,28 @@ inline constexpr int16_t kVestigeSpecialAttribute = 0x80;
 // 0x922D10: nAttribute 0x800 gives cube option level 2, 0x400 gives 1
 inline constexpr int16_t kCubeExOptLv2Attribute = 0x800;
 inline constexpr int16_t kCubeExOptLv1Attribute = 0x400;
+// GW_ItemSlotEquip::SetProtected 0x6BD070 sets bit 0, the item seal
+inline constexpr int16_t kProtectedAttribute = 0x1;
+// GW_ItemSlotEquip vtable 0x1ADA2E8 +36 IsBarrierEffectApplied
+inline constexpr int16_t kBarrierAttribute = 0x100;
+// The same vtable +40 IsLuckyDayEffectApplied
+inline constexpr int16_t kLuckyDayAttribute = 0x200;
+// The same vtable +44 IsAppliedAccountShareTag
+inline constexpr int16_t kAccountShareTagAttribute = 0x1000;
+// The same vtable +48 IsRUCBarrierApplied
+inline constexpr int16_t kRucBarrierAttribute = 0x2000;
+// The same vtable +52 IsScrollBarrierApplied
+inline constexpr int16_t kScrollBarrierAttribute = 0x4000;
+// The same vtable +56 IsReturnEffectApplied, the sign bit of nAttribute
+inline constexpr int16_t kReturnEffectAttribute = static_cast<int16_t>(0x8000U);
+// sub_70A3A0 reads nItemState bit 7: the upgrade count reset was used
+inline constexpr int32_t kRucInnocentUsedItemState = 0x80;
+// IsAmazingHyperUpgradeUsed 0x6AFE40: stars without it block Star Force
+inline constexpr int32_t kHyperUpgradeItemState = 0x100;
+// The same function: either bit also marks the stars as amazing
+inline constexpr int32_t kAmazingHyperUpgradeItemStates = 0x600;
+// vtable +332 sub_6BCD10 reads the low byte of nIUC, the hammers used
+inline constexpr int32_t kIucUsedMask = 0xFF;
 // GetPSEnchantID 0x6BCEB0: the scroll id is this plus the nPSEnchant byte
 inline constexpr int32_t kPsEnchantItemBase = 2048599;
 // The same function takes 100 off a byte above 100
@@ -177,6 +201,15 @@ struct ItemSlotEquip {
   [[nodiscard]] bool IsVestige() const {
     return (item.special_attribute & kVestigeSpecialAttribute) != 0;
   }
+  [[nodiscard]] bool HasAttribute(const int16_t bit) const {
+    return (item.attribute & bit) != 0;
+  }
+  // GW_ItemSlotEquip vtable +8 IsProtectedItem
+  [[nodiscard]] bool IsProtectedItem() const {
+    return HasAttribute(kProtectedAttribute);
+  }
+  // GW_ItemSlotEquip vtable +332 sub_6BCD10
+  [[nodiscard]] int32_t GetIucUsed() const { return item.iuc & kIucUsedMask; }
   // GW_ItemSlotEquip::GetCubeExOptLv 0x922D10
   [[nodiscard]] int32_t GetCubeExOptLv() const {
     if ((item.attribute & kCubeExOptLv2Attribute) != 0) {
@@ -229,8 +262,16 @@ struct ItemSlotPet {
   int16_t attribute = 0;
   uint8_t active_state = 0;
   int32_t auto_buff_skill = 0;
-  int32_t pet_hue = 0;
-  int16_t giant_rate = 0;
+  // GW_ItemSlotPet ctor 0x6BDEF0 defaults
+  int32_t pet_hue = -1;
+  int16_t giant_rate = 100;
+  // Saved with the item, sent by LP 495. Not part of RawEncode
+  std::array<int32_t, constants::kPetExceptionListMax> exception_items{};
+  uint8_t exception_count = 0;
+
+  [[nodiscard]] std::span<const int32_t> exception_list() const {
+    return std::span(exception_items).first(exception_count);
+  }
 
   void RawEncode(net::OutPacket& packet) const;
   void RawDecode(net::InPacket& packet);

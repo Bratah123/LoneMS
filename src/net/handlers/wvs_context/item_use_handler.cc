@@ -11,6 +11,10 @@
 #include "game/constants/map_transfer_constants.h"
 #include "game/field/field.h"
 #include "game/field/field_manager.h"
+#include "game/inventory/inventory.h"
+#include "game/item/item.h"
+#include "game/item/item_upgrade.h"
+#include "game/pet/pet.h"
 #include "net/packet.h"
 #include "net/packet_handler.h"
 #include "net/packets/wvs_context/inventory_packet.h"
@@ -35,15 +39,88 @@ std::optional<int32_t> FindUserField(const ChannelServer& server,
   return target->field()->field_id();
 }
 
+// CP 172 upgrade cases. False when the item is not one, nothing decoded
+bool UseUpgradeCashItem(user::User& client, net::InPacket& packet,
+                        const int16_t position, const int32_t item_id) {
+  using game::item::UpgradeCashSlotItemType;
+  const UpgradeCashSlotItemType type =
+      game::item::GetUpgradeCashSlotItemType(item_id);
+  const auto now = std::chrono::steady_clock::now();
+  switch (type) {
+    case UpgradeCashSlotItemType::kNone:
+      return false;
+    case UpgradeCashSlotItemType::kViciousHammer: {
+      const auto equip_tab = static_cast<int32_t>(packet.Decode4());
+      const auto equip_position = static_cast<int32_t>(packet.Decode4());
+      const bool valid =
+          !packet.failed() &&
+          equip_tab ==
+              static_cast<int32_t>(game::inventory::InventoryType::kEquip) &&
+          equip_position >= std::numeric_limits<int16_t>::min() &&
+          equip_position <= std::numeric_limits<int16_t>::max();
+      client.OnViciousHammerUseRequest(
+          position, item_id,
+          valid ? static_cast<int16_t>(equip_position) : int16_t{0}, now);
+      return true;
+    }
+    default:
+      break;
+  }
+  game::item::UpgradeItemUseRequest request{.scroll_position = position,
+                                            .scroll_id = item_id};
+  if (type == UpgradeCashSlotItemType::kInnocent) {
+    static_cast<void>(packet.Decode4());
+  }
+  request.equip_position = static_cast<int16_t>(packet.Decode2());
+  request.enchant_dlg = packet.Decode1() != 0;
+  if (packet.failed()) {
+    client.ApplyInventoryChange({}, true);
+    return true;
+  }
+  if (type == UpgradeCashSlotItemType::kInnocent) {
+    client.OnCashInnocentItemUseRequest(request, now);
+  } else {
+    client.OnUpgradeAssistItemUseRequest(request, true, now);
+  }
+  return true;
+}
+
 }  // namespace
 
 // CWvsContext::SendConsumeCashItemUseRequest 0x16B4700 case 95, exclusive
 LONEMS_PACKET_HANDLER(ChannelServer,
                       opcode::Client::kUserConsumeCashItemUseRequest) {
-  client.socket().SendPacket(net::packets::wvs_context::SetExclRequestSent());
   static_cast<void>(packet.Decode4());
   const auto position = static_cast<int16_t>(packet.Decode2());
   const auto item_id = static_cast<int32_t>(packet.Decode4());
+  if (UseUpgradeCashItem(client, packet, position, item_id)) {
+    return;
+  }
+  client.socket().SendPacket(net::packets::wvs_context::SetExclRequestSent());
+  if (game::pet::IsCashPetFoodItem(item_id)) {
+    client.OnCashPetFoodUse(position, item_id);
+    return;
+  }
+  if (game::pet::IsPetNameItem(item_id)) {
+    const auto cash_item_sn = static_cast<int64_t>(packet.Decode8());
+    const std::string_view name = packet.DecodeStr();
+    client.OnCashPetRename(position, item_id,
+                           packet.failed() ? 0 : cash_item_sn, name);
+    return;
+  }
+  if (game::pet::IsPetSkillChangeItem(item_id)) {
+    const auto cash_item_sn = static_cast<int64_t>(packet.Decode8());
+    client.OnCashPetSkillChange(position, item_id,
+                                packet.failed() ? 0 : cash_item_sn);
+    return;
+  }
+  if (game::pet::IsPetDyeItem(item_id)) {
+    const auto cash_item_sn = static_cast<int64_t>(packet.Decode8());
+    const auto hue = static_cast<int32_t>(packet.Decode4());
+    client.OnCashPetDye(position, item_id, packet.failed() ? 0 : cash_item_sn,
+                        hue);
+    return;
+  }
   if (item_id != game::constants::kHyperTeleportRockItemId) {
     util::LogDebug("[Item] {} CP 172 item {} refused: no cash item use",
                    client.character_id(), item_id);

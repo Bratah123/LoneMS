@@ -9,6 +9,7 @@
 #include <type_traits>
 #include <variant>
 
+#include "game/item/equipment_enchant.h"
 #include "net/packet.h"
 #include "util/time.h"
 
@@ -198,7 +199,7 @@ void CashItemOption::Decode(net::InPacket& packet) {
 
 void ItemSlotEquip::RawEncode(net::OutPacket& packet) const {
   base.RawEncode(packet);
-  item.Encode(packet);
+  GetEquipStats(*this).Encode(packet);
   packet.EncodeStr(title);
   packet.Encode1(option.grade);
   packet.Encode1(option.chuc);

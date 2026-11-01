@@ -13,9 +13,10 @@ namespace lonems::net::packets::shop_dlg {
 void EncodeShopDlg(OutPacket& packet, const game::shop::NpcShop& shop,
                    int32_t npc_template_id);
 
-// LP 1061, opened by an NPC (never through a pet)
+// LP 1061. A nonzero pet template opens it through that pet (CP 492)
 [[nodiscard]] OutPacket OpenShopDlg(const game::shop::NpcShop& shop,
-                                    int32_t npc_template_id);
+                                    int32_t npc_template_id,
+                                    int32_t pet_template_id);
 
 // LP 1062 with a code that carries nothing, or the u32 of codes 4, 20,
 // 21, 23, 27 and 30

@@ -15,7 +15,7 @@ namespace lonems::net::packets::drop_pool {
 // CDropPool::OnDropLeaveField 0x6F1B60
 [[nodiscard]] OutPacket DropLeaveField(game::field::ObjectId drop_id,
                                        game::field::DropLeaveType leave_type,
-                                       uint32_t picker_id);
+                                       uint32_t picker_id, uint32_t pet_index);
 
 }  // namespace lonems::net::packets::drop_pool
 

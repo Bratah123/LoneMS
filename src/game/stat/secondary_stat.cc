@@ -18,6 +18,7 @@
 #include "game/combat/calc_damage_pvm.h"
 #include "game/inventory/inventory.h"
 #include "game/item/body_part.h"
+#include "game/item/equipment_enchant.h"
 #include "game/item/item.h"
 #include "game/item/item_slot.h"
 #include "game/job/job.h"
@@ -475,7 +476,7 @@ void SecondaryStat::SetFrom(const character::CharacterData& character,
         worn.zero_beta_hidden) {
       continue;
     }
-    const item::ItemSlotEquipBase& equip = worn.equip->item;
+    const item::ItemSlotEquipBase equip = item::GetEquipStats(*worn.equip);
     pad_ += equip.pad;
     pdd_ += equip.pdd;
     mad_ += equip.mad;
@@ -515,14 +516,15 @@ void SecondaryStat::SetFrom(const character::CharacterData& character,
   const auto apply_non_bp = [&](const item::ItemSlotEquip& equip,
                                 const uint8_t array) {
     if (array != kStatNonBpArray) {
-      pad_ += equip.item.pad;
-      mad_ += equip.item.mad;
-      pdd_ += equip.item.pdd;
-      mdd_ += equip.item.mdd;
-      acc_ += equip.item.acc;
-      eva_ += equip.item.eva;
-      speed_ += equip.item.speed;
-      jump_ += equip.item.jump;
+      const item::ItemSlotEquipBase stats = item::GetEquipStats(equip);
+      pad_ += stats.pad;
+      mad_ += stats.mad;
+      pdd_ += stats.pdd;
+      mdd_ += stats.mdd;
+      acc_ += stats.acc;
+      eva_ += stats.eva;
+      speed_ += stats.speed;
+      jump_ += stats.jump;
       if (item_options && equip.base.IsCashItem()) {
         ApplyCashItemOption(equip.cash_item_option, options.now);
       }

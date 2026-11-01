@@ -84,7 +84,7 @@ constexpr std::array<StatementDefinition, kStatementCount> kStatements{
           "cash_option1, "
           "cash_option2, cash_option3, pet_name, pet_level, tameness, "
           "repleteness, date_dead, pet_attribute, pet_skill, remain_life, "
-          "active_state, auto_buff_skill, pet_hue, giant_rate FROM items WHERE "
+          "active_state, auto_buff_skill, pet_hue, giant_rate, pet_exception_list FROM items WHERE "
           "character_id IN (SELECT id FROM characters WHERE account_id = ? AND "
           "world_id = ?) AND (position < 0 OR (inventory_type = 5 AND "
           "active_state > 0)) ORDER BY character_id, inventory_type, position"},
@@ -133,7 +133,7 @@ constexpr std::array<StatementDefinition, kStatementCount> kStatements{
           "cash_option1, "
           "cash_option2, cash_option3, pet_name, pet_level, tameness, "
           "repleteness, date_dead, pet_attribute, pet_skill, remain_life, "
-          "active_state, auto_buff_skill, pet_hue, giant_rate FROM items WHERE "
+          "active_state, auto_buff_skill, pet_hue, giant_rate, pet_exception_list FROM items WHERE "
           "character_id = ? ORDER BY inventory_type, position"},
      {.id = StatementId::kSelectSkillRecordsByCharacter,
       .sql = "SELECT character_id, skill_id, level, master_level, date_expire "
@@ -225,7 +225,8 @@ constexpr std::array<StatementDefinition, kStatementCount> kStatements{
           "cash_option1, "
           "cash_option2, cash_option3, pet_name, pet_level, tameness, "
           "repleteness, date_dead, pet_attribute, pet_skill, remain_life, "
-          "active_state, auto_buff_skill, pet_hue, giant_rate) VALUES (?, ?, "
+          "active_state, auto_buff_skill, pet_hue, giant_rate, pet_exception_list) "
+          "VALUES (?, ?, ?, "
           "?, "
           "?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "
           "?, "
@@ -835,7 +836,7 @@ constexpr std::array<StatementDefinition, kStatementCount> kStatements{
           "on_sn, cash_option_expire, cash_option_grade, cash_option1, cash_o"
           "ption2, cash_option3, pet_name, pet_level, tameness, repleteness, "
           "date_dead, pet_attribute, pet_skill, remain_life, active_state, au"
-          "to_buff_skill, pet_hue, giant_rate FROM items WHERE trunk_account_"
+          "to_buff_skill, pet_hue, giant_rate, pet_exception_list FROM items WHERE trunk_account_"
           "id = ? AND trunk_world_id = ? ORDER BY inventory_type, position"},
      {.id = StatementId::kUpdateTrunk,
       .sql = "UPDATE trunks SET money = ?, save_seq = ? WHERE account_id = ? "
@@ -858,12 +859,12 @@ constexpr std::array<StatementDefinition, kStatementCount> kStatements{
           "n_sn, cash_option_expire, cash_option_grade, cash_option1, cash_op"
           "tion2, cash_option3, pet_name, pet_level, tameness, repleteness, d"
           "ate_dead, pet_attribute, pet_skill, remain_life, active_state, aut"
-          "o_buff_skill, pet_hue, giant_rate, trunk_account_id, trunk_world_i"
+          "o_buff_skill, pet_hue, giant_rate, pet_exception_list, trunk_account_id, trunk_world_i"
           "d) VALUES (?, NULLIF(?, 0), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,"
           " ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,"
           " ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,"
           " ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,"
-          " ?, ?, ?, ?, ?)"},
+          " ?, ?, ?, ?, ?, ?)"},
      {.id = StatementId::kUpdateTrunkSlotCountIf,
       .sql = "UPDATE trunks SET slot_count = ? WHERE account_id = ? AND "
              "world_id = ? AND slot_count = ?"},

@@ -1508,6 +1508,14 @@ void CashShopServer::MoveStoL(user::User& user,
     return;
   }
   const auto tab = static_cast<game::inventory::InventoryType>(request.tab);
+  // String 3156: a pet out stays out of the locker
+  if (const game::inventory::InventoryItem* pet =
+          user.FindPetItem(request.cash_item_sn);
+      pet != nullptr &&
+      std::get<game::item::ItemSlotPet>(pet->item).active_state != 0) {
+    refuse(CashItemFailReason::kCannotMove);
+    return;
+  }
   std::optional<game::inventory::InventoryItem> taken =
       user.TakeCashItem(tab, request.cash_item_sn);
   if (!taken) {

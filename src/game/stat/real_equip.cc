@@ -17,6 +17,7 @@
 #include "game/character/character_stat.h"
 #include "game/inventory/inventory.h"
 #include "game/item/body_part.h"
+#include "game/item/equipment_enchant.h"
 #include "game/item/item.h"
 #include "game/item/item_slot.h"
 #include "game/job/job.h"
@@ -126,9 +127,10 @@ Quad AllOf(const int32_t value) {
   return {.str = value, .dex = value, .int_ = value, .luk = value};
 }
 
-Quad EquipFlat(const item::ItemSlotEquipBase& equip) {
+Quad EquipFlat(const item::ItemSlotEquip& equip) {
+  const item::ItemSlotEquipBase stats = item::GetEquipStats(equip);
   return {
-      .str = equip.str, .dex = equip.dex, .int_ = equip.int_, .luk = equip.luk};
+      .str = stats.str, .dex = stats.dex, .int_ = stats.int_, .luk = stats.luk};
 }
 
 bool IsPetWearPart(const int16_t part) {
@@ -458,7 +460,7 @@ ItemStats NormalItemStats(const RealEquipState& state,
   if (!counted) {
     return out;
   }
-  out.flat = EquipFlat(equip.item);
+  out.flat = EquipFlat(equip);
   out.rate = AllOf(equip.item.stat_r);
   if (!OptionsApply(state, item)) {
     return out;
@@ -486,7 +488,7 @@ ItemStats RemovedItemStats(const RealEquipState& state,
                            const wz::ItemTemplate* item, const int16_t part,
                            const bool cash) {
   ItemStats out;
-  out.flat = EquipFlat(equip.item);
+  out.flat = EquipFlat(equip);
   if (OptionsApply(state, item)) {
     const EquippedItemOptions options =
         FindEquippedItemOptions(equip, item, part, true);
@@ -872,7 +874,7 @@ EquipVerdict CheckAllButStats(const RealEquipState& state,
               .dex = entry.req_dex,
               .int_ = entry.req_int,
               .luk = entry.req_luk};
-  out.own = EquipFlat(equip.item);
+  out.own = EquipFlat(equip);
   return out;
 }
 
@@ -1012,7 +1014,7 @@ bool RemoveNonBpItems(RealEquipState& state) {
     array_done[worn.array] = true;
     removed = true;
     if (worn.array != kAndroidNonBpArray && worn.array != kZeroNonBpArray) {
-      state.flat -= EquipFlat(worn.worn.equip->item);
+      state.flat -= EquipFlat(*worn.worn.equip);
     }
   }
   return removed;
@@ -1088,7 +1090,7 @@ void LoadNonBp(RealEquipState& state, const inventory::Inventory& equips,
             static_cast<size_t>(position - inventory::kZeroPartFirst));
       }
       if (counted != nullptr && IsCountedEquip(*counted)) {
-        state.flat += EquipFlat(counted->item);
+        state.flat += EquipFlat(*counted);
       }
     }
   }
@@ -1288,7 +1290,7 @@ EquippedItems GetRealEquip(const RealEquipInput& input) {
         !IsCountedEquip(*equip)) {
       continue;
     }
-    state.flat += EquipFlat(equip->item);
+    state.flat += EquipFlat(*equip);
   }
   const bool bits_case = CheckBitsCase(character);
   LoadNonBp(state, equips, bits_case);

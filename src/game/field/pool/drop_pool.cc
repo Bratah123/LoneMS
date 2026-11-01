@@ -149,13 +149,15 @@ ObjectId DropPool::Spawn(Drop drop, const DropClock::time_point now,
 }
 
 void DropPool::Remove(const ObjectId id, const DropLeaveType type,
-                      const uint32_t picker_id, const UserPool& users) {
+                      const uint32_t picker_id, const UserPool& users,
+                      const uint32_t pet_index) {
   const Drop* drop = drops_.Find(id);
   if (drop == nullptr) {
     return;
   }
   SendToViewers(*drop,
-                net::packets::drop_pool::DropLeaveField(id, type, picker_id),
+                net::packets::drop_pool::DropLeaveField(id, type, picker_id,
+                                                        pet_index),
                 users);
   drops_.Erase(id);
 }

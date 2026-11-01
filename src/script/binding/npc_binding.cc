@@ -1,11 +1,14 @@
 #include <lua.h>
 #include <lualib.h>
 
+#include <charconv>
+#include <cstddef>
 #include <cstdint>
 #include <limits>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <utility>
 #include <vector>
 
@@ -21,6 +24,8 @@ namespace lonems::script {
 namespace {
 
 constexpr int kOptionsAfterText = 2;
+// OnAskPet 0xC47490 reads the entry count as a u8
+constexpr size_t kMaxPetDialogEntries = 255;
 
 ScriptSpeaker SpeakerWithOptions(const Npc& npc, const ScriptArgs& args,
                                  const int options_index) {
@@ -155,6 +160,56 @@ LONEMS_SCRIPT_METHOD(Npc, askNumber,
                      .default_number = args.CheckInt(2),
                      .min = min,
                      .max = max});
+}
+
+namespace {
+
+// Each pet is an SN as a string, since a Luau number loses 64 bit values
+int AskPetDialog(const Npc& self, const ScriptArgs& args,
+                 const ScriptMessageType type, const std::string_view text,
+                 const int list_arg, const bool all_flag) {
+  const std::vector<std::string_view> list = args.CheckStringList(list_arg);
+  if (list.empty() || list.size() > kMaxPetDialogEntries) {
+    luaL_argerror(args.state(), list_arg + 1, "bad pet list");
+  }
+  std::vector<int64_t> pets;
+  pets.reserve(list.size());
+  for (const std::string_view entry : list) {
+    int64_t pet = 0;
+    const auto [end, error] =
+        std::from_chars(entry.data(), entry.data() + entry.size(), pet);
+    if (error != std::errc{} || end != entry.data() + entry.size()) {
+      luaL_argerror(args.state(), list_arg + 1, "pet is not an SN");
+    }
+    pets.push_back(pet);
+  }
+  return ScriptEngine::From(args.state())
+      .Ask(args.state(), self.speaker,
+           AskPet{.type = type,
+                  .text = std::string(text),
+                  .pets = std::move(pets),
+                  .all_flag = all_flag});
+}
+
+}  // namespace
+
+LONEMS_SCRIPT_METHOD(Npc, askPet,
+                     "(self, text: string, pets: {string}) -> string") {
+  return AskPetDialog(self, args, ScriptMessageType::kAskPet,
+                      args.CheckString(1), 2, false);
+}
+
+LONEMS_SCRIPT_METHOD(Npc, askPetAll,
+                     "(self, text: string, pets: {string}, flag: boolean?) -> "
+                     "string") {
+  return AskPetDialog(self, args, ScriptMessageType::kAskPetAll,
+                      args.CheckString(1), 2, args.OptBool(3, false));
+}
+
+LONEMS_SCRIPT_METHOD(Npc, askActionPetEvolution,
+                     "(self, pets: {string}) -> string") {
+  return AskPetDialog(self, args, ScriptMessageType::kAskActionPetEvolution,
+                      std::string_view{}, 1, false);
 }
 
 LONEMS_SCRIPT_METHOD(Npc, askMenu,

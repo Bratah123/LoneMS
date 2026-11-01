@@ -51,9 +51,12 @@ end
 declare class Npc
     id: number
     function askAccept(self, text: string, options: DialogOptions?): boolean
+    function askActionPetEvolution(self, pets: {string}): string
     function askMenu(self, text: string, choices: {string}, options: DialogOptions?): number
     function askMenuText(self, text: string, options: DialogOptions?): number
     function askNumber(self, text: string, default: number, min: number, max: number): number
+    function askPet(self, text: string, pets: {string}): string
+    function askPetAll(self, text: string, pets: {string}, flag: boolean?): string
     function askText(self, text: string, defaultText: string, minLength: number, maxLength: number): string
     function askYesNo(self, text: string, options: DialogOptions?): boolean
     function openShop(self, shopId: number?): ()
@@ -147,6 +150,7 @@ declare class User
     function createInstance(self, name: string, fieldId: number?, withParty: boolean?): never
     function disbandAlliance(self): string
     function disbandGuild(self): boolean
+    function evolvePet(self, sn: string): boolean
     function exchange(self, items: { [number]: number }, meso: number?): boolean
     function expToLevel(self, level: number): number
     function familiarCount(self): number
@@ -164,6 +168,7 @@ declare class User
     function gainMaxMp(self, amount: number): boolean
     function gainMoney(self, amount: number, showMessage: boolean?): boolean
     function gainMp(self, amount: number): ()
+    function gainPetTameness(self, slot: number, amount: number): boolean
     function gainSp(self, amount: number, showMessage: boolean?): boolean
     function gainStr(self, amount: number): boolean
     function hasFamiliar(self, familiarId: number): boolean
@@ -176,11 +181,14 @@ declare class User
     function openGuildCreate(self): ()
     function openGuildMark(self): ()
     function openNpc(self, templateId: number): never
+    function openUI(self, uiType: number): boolean
     function partyMembers(self, sameField: boolean?): { number }
+    function pets(self): { { sn: string, itemId: number, name: string, level: number, tameness: number, repleteness: number, dead: boolean, active: boolean, canEvolve: boolean } }
     function quest(self, questId: number): Quest
     function questEx(self, questId: number, key: string): string
     function questState(self, questId: number): number
     function removeItem(self, itemId: number, count: number?): boolean
+    function revivePet(self, sn: string, lifeItemId: number): boolean
     function setAllianceNotice(self, notice: string): string
     function setDirectionMode(self, set: boolean, delay: number?): ()
     function setFace(self, face: number): boolean

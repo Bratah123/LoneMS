@@ -3530,6 +3530,8 @@ enum class Server : int32_t {
   kBattleRecordRequestResult = 1229,
   // CBattleRecordMan::OnAggroMonitoringInfo 0x585CB0
   kBattleRecordAggroInfo = 1230,
+  // CUIViciousHammer::OnPacket 0xF965F0 -> sub_F94850 0xF94850
+  kViciousHammerResult = 1233,
   // CMonsterFarm::OnUpdateFarmInventory 0xB1C830
   kUpdateFarmInventory = 1246,
   // CMonsterFarm::OnConsoleMessage 0xB23540

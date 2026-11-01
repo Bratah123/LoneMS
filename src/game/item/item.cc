@@ -18,6 +18,7 @@
 #include "util/time.h"
 #include "wz/item_info.h"
 #include "wz/item_option_info.h"
+#include "wz/pet_info.h"
 #include "wz/string_info.h"
 
 namespace lonems::game::item {
@@ -31,6 +32,8 @@ constexpr int32_t kThrowingStarCategory = 207;
 constexpr int32_t kBulletCategory = 233;
 // GW_ItemSlotBase::CreateItem 0x6BEB90: id / 10000 == 500 makes a pet
 constexpr int32_t kPetCategory = 500;
+// ItemInfo keeps the Item.wz folder a template came from
+constexpr std::string_view kPetFolder = "Pet";
 
 }  // namespace
 
@@ -107,6 +110,7 @@ ItemSlot MakeItem(const wz::ItemTemplate& source, const int32_t item_id,
         equip->sn = sn;
       } else if (auto* pet = std::get_if<ItemSlotPet>(&*made)) {
         pet->base = base;
+        pet->base.cash_item_sn = sn;
       }
       return *std::move(made);
     }
@@ -119,6 +123,7 @@ ItemSlot MakeItem(const wz::ItemTemplate& source, const int32_t item_id,
     }
     ItemSlotPet pet;
     pet.base = base;
+    pet.base.cash_item_sn = sn;
     return pet;
   }
   ItemSlotBundle bundle;
@@ -167,7 +172,7 @@ ItemSlotEquip CreateEquip(const wz::ItemTemplate& item, const ItemGrant& grant,
 
 std::expected<ItemSlotPet, ItemCreateError> CreatePet(
     const wz::ItemTemplate& item, const int64_t now) {
-  if (item.life() <= 0 && item.limited_life() <= 0) {
+  if (item.category() != kPetFolder) {
     return std::unexpected(ItemCreateError::kNoPetData);
   }
   ItemSlotPet pet;
@@ -175,6 +180,7 @@ std::expected<ItemSlotPet, ItemCreateError> CreatePet(
   pet.level = constants::kNewPetLevel;
   pet.tameness = constants::kNewPetTameness;
   pet.repleteness = constants::kNewPetRepleteness;
+  pet.pet_skill = wz::GetPetSkillBits(item);
   if (item.life() > 0) {
     pet.date_dead = now + item.life() * constants::kPetLifeUnitMillis;
   }
