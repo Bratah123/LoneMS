@@ -2139,6 +2139,21 @@ void User::UpdateTemporaryStats(
   ended.Fire(*this, game::skill::TemporaryStatEndReason::kExpired);
 }
 
+void User::CheckTemporaryStatDuration() {
+  if (temporary_stats_.empty()) {
+    return;
+  }
+  const game::skill::TemporaryStatEndWatch ended(skill_events_,
+                                                 temporary_stats_);
+  const game::stat::CharacterTemporaryStatFlag flag =
+      temporary_stats_.ResetCheckedByTime(
+          game::stat::TemporaryStatClock::now());
+  if (!flag.IsEmpty()) {
+    SendTemporaryStatReset(flag);
+  }
+  ended.Fire(*this, game::skill::TemporaryStatEndReason::kExpired);
+}
+
 const game::summoned::Summoned* User::CreateSummoned(
     const wz::SkillEntry& skill, const int32_t level,
     const game::skill::SkillUseRequest& request) {
@@ -4851,6 +4866,19 @@ void User::OnAttack(const game::combat::AttackRequest& request,
         character_id_, request.skill_id);
     return;
   }
+  // A body's attack is checked against the body, not the keydown that fired it
+  const bool box = request.box_attack;
+  if (box && game::field::IsTrackedB2BodySkill(request.skill_id) &&
+      !field_->field_attack_obj_pool().TakeB2BodyAttack(
+          character_id_, request.box_body_id, request.skill_id, request.box_x,
+          request.box_y, now)) {
+    util::LogWarn(
+        "[User] {} box attack {} refused: body {} at ({}, {}) is not a live "
+        "body of its own in reach",
+        character_id_, request.skill_id, request.box_body_id, request.box_x,
+        request.box_y);
+    return;
+  }
   game::combat::AttackCount count =
       GetAttackCount(request, entry, skill_level, skills);
   const int32_t job = character_data_->character_stat().job;
@@ -4902,10 +4930,10 @@ void User::OnAttack(const game::combat::AttackRequest& request,
         game::combat::MaxRepeatAttacks(*repeat, now));
     return;
   }
-  // TryDoingBox2DAttack 0x1549670 sends an object's attack with no MP check
-  const bool costless =
-      request.skill_id == 0 || triggered || body || repeat || field_attack_obj;
-  const bool keydown = game::skill::IsKeydownSkill(request.skill_id);
+  // TryDoingBox2DAttack 0x1549670 sends a body's attack with no MP check
+  const bool costless = request.skill_id == 0 || triggered || body || repeat ||
+                        field_attack_obj || box;
+  const bool keydown = game::skill::IsKeydownSkill(request.skill_id) && !box;
   if (keydown) {
     const bool expired =
         keydown_hold_ &&
@@ -4985,7 +5013,7 @@ void User::OnAttack(const game::combat::AttackRequest& request,
     }
     bullet_change = *change;
   }
-  if (entry != nullptr && !keydown && !body && !repeat &&
+  if (entry != nullptr && !keydown && !body && !repeat && !box &&
       !TakeSkillCooltime(*entry, skill_level, now)) {
     util::LogWarn("[User] {} attack with skill {} refused: cooltime",
                   character_id_, request.skill_id);

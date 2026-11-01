@@ -1,11 +1,13 @@
 #include "game/field/pool/field_attack_obj_pool.h"
 
+#include <algorithm>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
 #include <optional>
 #include <string_view>
+#include <vector>
 
 #include "game/combat/combat.h"
 #include "game/constants/combat_constants.h"
@@ -33,15 +35,46 @@ constexpr int32_t kArrowPlatterSkill =
 constexpr int32_t kArrowBlasterAttackSkill =
     skill::SkillIdValue(skill::SkillId::kUnknownEventSkill1000);
 
+constexpr int64_t kMillisPerSecond = 1000;
+constexpr int64_t kPercent = 100;
+
 [[nodiscard]] bool IsWithin(const int64_t a, const int64_t b,
                             const int64_t slack) {
   return std::abs(a - b) <= slack;
+}
+
+// Why the owner's held Arrow Platter may not have sent the body
+[[nodiscard]] std::optional<std::string_view> CheckHeldArrowBody(
+    const user::User& owner, const B2BodyRequest& request,
+    const FieldAttackObjClock::time_point now) {
+  const std::optional<combat::KeydownHold>& hold = owner.keydown_hold();
+  if (request.skill_id != kArrowPlatterSkill || !hold ||
+      hold->skill_id != kArrowPlatterSkill ||
+      (hold->released
+           ? now - *hold->released > constants::kKeydownEndAttackWindow
+           : now - hold->last_request > constants::kKeydownHoldTimeout)) {
+    return "no live object or Arrow Platter hold casts it";
+  }
+  if (!IsWithin(request.x, owner.position().x, constants::kMaxB2BodyOffsetX) ||
+      !IsWithin(request.y, owner.position().y, constants::kMaxB2BodyOffsetY)) {
+    return "too far from its owner";
+  }
+  if (request.density != constants::kArrowBlasterBodyDensity ||
+      request.friction > constants::kMaxHeldArrowBodyFixture ||
+      request.restitution > constants::kMaxHeldArrowBodyFixture) {
+    return "not a held arrow's fixture";
+  }
+  return std::nullopt;
 }
 
 }  // namespace
 
 bool IsPlacedFieldAttackObjSkill(const int32_t skill_id) {
   return skill_id == kArrowBlasterAttackSkill;
+}
+
+bool IsTrackedB2BodySkill(const int32_t skill_id) {
+  return skill_id == kArrowBlasterAttackSkill || skill_id == kArrowPlatterSkill;
 }
 
 bool ArrowPlaterObjRequest::Decode(net::InPacket& packet) {
@@ -162,50 +195,105 @@ void FieldAttackObjPool::OnB2BodyRequest(
     drop("sent for another owner");
     return;
   }
-  FieldAttackObj* obj =
-      FindOwnedMutable(owner.character_id(), request.skill_id);
-  if (obj == nullptr) {
-    drop("no live object of its own casts it");
+  if (FieldAttackObj* obj =
+          FindOwnedMutable(owner.character_id(), request.skill_id)) {
+    if (!IsWithin(request.x, obj->x, constants::kMaxB2BodyOffsetX) ||
+        !IsWithin(request.y, obj->y, constants::kMaxB2BodyOffsetY)) {
+      drop("too far from its object");
+      return;
+    }
+    if (request.density != constants::kArrowBlasterBodyDensity ||
+        request.friction != constants::kArrowBlasterBodyFriction ||
+        request.restitution != constants::kArrowBlasterBodyRestitution) {
+      drop("not the Arrow Blaster's fixture");
+      return;
+    }
+    if (now - obj->body_window_start >= constants::kB2BodyWindow) {
+      obj->body_window_start = now;
+      obj->body_window_count = 0;
+    }
+    if (obj->body_window_count >= constants::kMaxB2BodiesPerWindow) {
+      util::LogDebug("[FieldAttackObj] {} body of object {} over the rate",
+                     owner.character_id(), obj->id);
+      return;
+    }
+    ++obj->body_window_count;
+  } else if (const auto refused = CheckHeldArrowBody(owner, request, now)) {
+    drop(*refused);
     return;
   }
-  if (!IsWithin(request.x, obj->x, constants::kMaxB2BodyOffsetX) ||
-      !IsWithin(request.y, obj->y, constants::kMaxB2BodyOffsetY)) {
-    drop("too far from its object");
-    return;
-  }
-  if (request.density != constants::kArrowBlasterBodyDensity ||
-      request.friction != constants::kArrowBlasterBodyFriction ||
-      request.restitution != constants::kArrowBlasterBodyRestitution) {
-    drop("not the Arrow Blaster's fixture");
-    return;
-  }
-  if (!IsWithin(request.vx, 0, constants::kMaxB2BodyVelocity) ||
-      !IsWithin(request.vy, 0, constants::kMaxB2BodyVelocity)) {
-    drop("too fast");
-    return;
-  }
-  if (now - obj->body_window_start >= constants::kB2BodyWindow) {
-    obj->body_window_start = now;
-    obj->body_window_count = 0;
-  }
-  if (obj->body_window_count >= constants::kMaxB2BodiesPerWindow) {
-    util::LogDebug("[FieldAttackObj] {} body of object {} over the rate",
-                   owner.character_id(), obj->id);
-    return;
-  }
-  ++obj->body_window_count;
   const skill::SkillLevel level =
       skill::GetSkillLevel(owner.character_data(), request.skill_id);
   if (level.level <= 0 || level.entry == nullptr) {
     drop("the skill is not learned");
     return;
   }
-  // Box2DObjThough 0x878470 adds the level's tTime to the clock as ms
-  const int32_t life_ms = level.entry->GetLevelData(level.level).time();
+  const wz::SkillLevelData data = level.entry->GetLevelData(level.level);
+  const int64_t speed_squared =
+      (int64_t{request.vx} * request.vx) + (int64_t{request.vy} * request.vy);
+  const int64_t aimed_squared =
+      (int64_t{data.x()} * data.x()) + (int64_t{data.y()} * data.y());
+  if (!IsWithin(request.vx, 0, constants::kMaxB2BodyVelocity) ||
+      !IsWithin(request.vy, 0, constants::kMaxB2BodyVelocity) ||
+      std::abs(speed_squared - aimed_squared) * kPercent >
+          aimed_squared * constants::kB2BodySpeedSquaredSlackPercent) {
+    drop("not the skill's speed");
+    return;
+  }
+  EraseBodies(now, 0);
+  const auto owned = static_cast<size_t>(
+      std::ranges::count(bodies_, owner.character_id(), &B2Body::owner_id));
+  if (owned >= constants::kMaxLiveB2BodiesPerOwner ||
+      bodies_.size() >= constants::kMaxLiveB2Bodies) {
+    drop("too many bodies in flight");
+    return;
+  }
+  // Box2DObjThough 0x878470 and MakePhysicalShape add tTime to the clock as ms
+  const int32_t life_ms = data.time();
+  bodies_.push_back(
+      B2Body{.owner_id = owner.character_id(),
+             .serial = request.body_serial,
+             .skill_id = request.skill_id,
+             .x = request.x,
+             .y = request.y,
+             .created = now,
+             .attack_deadline = now + std::chrono::milliseconds(life_ms) +
+                                constants::kB2BodyAttackSlack});
   users.BroadcastCoalesced(
       net::packets::user::UserB2BodyResult(owner.character_id(), field_id,
                                            request, life_ms),
       &owner);
+}
+
+bool FieldAttackObjPool::TakeB2BodyAttack(
+    const uint32_t owner_id, const uint32_t serial, const int32_t skill_id,
+    const int32_t x, const int32_t y,
+    const FieldAttackObjClock::time_point now) {
+  const auto found = std::ranges::find_if(bodies_, [&](const B2Body& body) {
+    return body.owner_id == owner_id && body.serial == serial;
+  });
+  if (found == bodies_.end()) {
+    return false;
+  }
+  const B2Body body = *found;
+  *found = bodies_.back();
+  bodies_.pop_back();
+  const int64_t flown_ms =
+      std::chrono::duration_cast<std::chrono::milliseconds>(now - body.created)
+          .count();
+  const int64_t reach =
+      constants::kB2BodyTravelSlack +
+      (flown_ms * constants::kMaxB2BodyTravelPerSecond / kMillisPerSecond);
+  return body.skill_id == skill_id && now <= body.attack_deadline &&
+         IsWithin(x, body.x, reach) && IsWithin(y, body.y, reach);
+}
+
+void FieldAttackObjPool::EraseBodies(const FieldAttackObjClock::time_point now,
+                                     const uint32_t owner_id) {
+  std::erase_if(bodies_, [&](const B2Body& body) {
+    return now > body.attack_deadline ||
+           (owner_id != 0 && body.owner_id == owner_id);
+  });
 }
 
 void FieldAttackObjPool::RemoveOwned(const uint32_t owner_id,
@@ -217,6 +305,7 @@ void FieldAttackObjPool::RemoveOwned(const uint32_t owner_id,
       Remove(obj.id, users);
     }
   }
+  EraseBodies(FieldAttackObjClock::now(), owner_id);
 }
 
 const FieldAttackObj* FieldAttackObjPool::FindOwned(
@@ -255,6 +344,7 @@ void FieldAttackObjPool::Update(const FieldAttackObjClock::time_point now,
       Remove(obj.id, users);
     }
   }
+  EraseBodies(now, 0);
 }
 
 void FieldAttackObjPool::Remove(const ObjectId id, const UserPool& users) {

@@ -37,7 +37,7 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kRequestArrowPlaterObj) {
       client, request, std::chrono::steady_clock::now(), field->user_pool());
 }
 
-// CFieldAttackObj::DoActiveSkill_Box2DObjThough 0x878110 sends type 4
+// Box2DObjThough 0x878110 and MakePhysicalShape 0x1533D30 send type 4
 LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserB2BodyRequest) {
   game::field::Field* field = client.field();
   if (field == nullptr) {

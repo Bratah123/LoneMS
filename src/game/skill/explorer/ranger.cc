@@ -16,6 +16,7 @@
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
 #include "game/summoned/summoned_handler.h"
+#include "net/packets/user/user_packet.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "wz/skill_info.h"
@@ -65,12 +66,20 @@ LONEMS_SKILL_EVENT(SkillId::kRangerFocusedFury, SkillEvent::kAttackResolved) {
       CharacterTemporaryStat::kBowMasterConcentration);
   const int32_t stacks =
       held != nullptr && held->reason == skill.skill_id() ? held->value : 0;
-  stat::TemporaryStatEntry next =
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kBowMasterConcentration,
-                             std::min(stacks + 1, kPercent / data.x()), skill,
-                             level, stat::TemporaryStatClock::now());
+  const int32_t raised = std::min(stacks + 1, kPercent / data.x());
+  stat::TemporaryStatEntry next = MakeSkillTemporaryStat(
+      CharacterTemporaryStat::kBowMasterConcentration, raised, skill, level,
+      stat::TemporaryStatClock::now());
   next.caster_only = true;
   user.SetTemporaryStat(std::span(&next, 1));
+  // DecodeForRemote skips the stat, so the field sees each stack as a cast
+  if (raised > stacks && user.field() != nullptr) {
+    user.field()->user_pool().BroadcastCoalesced(
+        net::packets::user::UserEffectRemoteSkillUse(
+            user.character_id(), skill.skill_id(),
+            user.character_data().character_stat().level, level, {}),
+        &user);
+  }
 }
 
 // Its text: resisting a status ends the stacks and starts the cooltime

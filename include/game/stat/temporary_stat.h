@@ -255,6 +255,9 @@ class TemporaryStats {
   [[nodiscard]] CharacterTemporaryStatFlag ResetByReason(int32_t reason);
   [[nodiscard]] CharacterTemporaryStatFlag ResetExpired(
       TemporaryStatClock::time_point now);
+  // ResetExpired, and the stats CheckByTime 0x41FC80 already counts as ended
+  [[nodiscard]] CharacterTemporaryStatFlag ResetCheckedByTime(
+      TemporaryStatClock::time_point now);
   // Every entry of one stat
   [[nodiscard]] CharacterTemporaryStatFlag ResetStat(
       CharacterTemporaryStat stat);

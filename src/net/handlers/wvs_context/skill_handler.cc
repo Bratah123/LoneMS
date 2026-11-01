@@ -67,4 +67,15 @@ LONEMS_PACKET_HANDLER(ChannelServer,
   client.OnCalcDamageStatSetRequest();
 }
 
+// CWvsContext::CheckTemporaryStatDuration 0x16D3E70, empty, 200 ms apart
+LONEMS_PACKET_HANDLER(ChannelServer,
+                      opcode::Client::kUserTemporaryStatUpdateRequest) {
+  if (packet.remaining() != 0) {
+    util::LogWarn("[{}] {} sent a temporary stat update request with a body",
+                  server.name(), client.character_id());
+    return;
+  }
+  client.CheckTemporaryStatDuration();
+}
+
 }  // namespace lonems::server

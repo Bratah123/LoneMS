@@ -58,8 +58,8 @@ inline constexpr size_t kMaxMicroBuffs = 5;
 inline constexpr std::chrono::milliseconds kMicroBuffEndSlack{2000};
 // A dodge skill sends LP 642 at least this far apart, its Skill.wz time
 inline constexpr std::chrono::seconds kMinDodgeReadyInterval{1};
-// The indie term of a toggle with no Skill.wz time, which a recast ends
-inline constexpr int32_t kToggleIndieTermMs = 2'000'000'000;
+// A toggle's term. SecondaryStat::CheckByTime 0x41FC80 ends a term 0 at once
+inline constexpr int32_t kToggleTermMs = 2'000'000'000;
 
 }  // namespace lonems::game::constants
 

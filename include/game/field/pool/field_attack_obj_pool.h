@@ -4,6 +4,7 @@
 #include <chrono>
 #include <cstdint>
 #include <span>
+#include <vector>
 
 #include "game/field/object_slots.h"
 #include "game/field/pool/user_pool.h"
@@ -38,6 +39,8 @@ struct FieldAttackObj {
 
 // An attackInfo skill of an object the pool places, so a live one gates it
 [[nodiscard]] bool IsPlacedFieldAttackObjSkill(int32_t skill_id);
+// A skill whose box attacks need a body the pool relayed (Arrow Platter's)
+[[nodiscard]] bool IsTrackedB2BodySkill(int32_t skill_id);
 
 // CP 549 (CUserLocal::RequestCreateArrowFlaterObj 0x149CE60)
 struct ArrowPlaterObjRequest {
@@ -54,7 +57,7 @@ enum class B2BodyType : uint16_t {
   kBox2DObjThough = 4,
 };
 
-// CP 256 type 4 (CFieldAttackObj::DoActiveSkill_Box2DObjThough 0x878110)
+// CP 256 type 4 (Box2DObjThough 0x878110, MakePhysicalShape 0x1533D30)
 struct B2BodyRequest {
   B2BodyType type = B2BodyType::kBox2DObjThough;
   uint32_t owner_id = 0;
@@ -78,6 +81,18 @@ struct B2BodyRequest {
   [[nodiscard]] bool Decode(net::InPacket& packet);
 };
 
+// A relayed CP 256 body, kept for the one box attack it may send
+struct B2Body {
+  uint32_t owner_id = 0;
+  uint32_t serial = 0;
+  int32_t skill_id = 0;
+  int32_t x = 0;
+  int32_t y = 0;
+  FieldAttackObjClock::time_point created;
+  // The body's tTime plus the attack slack
+  FieldAttackObjClock::time_point attack_deadline;
+};
+
 // Client CFieldAttackObjPool
 class FieldAttackObjPool {
  public:
@@ -86,11 +101,15 @@ class FieldAttackObjPool {
                                const ArrowPlaterObjRequest& request,
                                FieldAttackObjClock::time_point now,
                                const UserPool& users);
-  // CP 256 type 4 from the owner's live object, LP 662 to the others
+  // CP 256 from the owner's object or held Arrow Platter, LP 662 to the others
   void OnB2BodyRequest(const user::User& owner, const B2BodyRequest& request,
                        int32_t field_id, FieldAttackObjClock::time_point now,
                        const UserPool& users);
-  // LP 1212 to the field for each of the owner's objects
+  // TryDoingBox2DAttack 0x1549670 destroys the body, so a hit uses it up
+  [[nodiscard]] bool TakeB2BodyAttack(uint32_t owner_id, uint32_t serial,
+                                      int32_t skill_id, int32_t x, int32_t y,
+                                      FieldAttackObjClock::time_point now);
+  // LP 1212 to the field for each of the owner's objects, and its bodies
   void RemoveOwned(uint32_t owner_id, const UserPool& users);
 
   [[nodiscard]] const FieldAttackObj* Find(ObjectId id) const {
@@ -105,15 +124,17 @@ class FieldAttackObjPool {
 
   // LP 1221 per object to a user entering
   void SendEnterField(const user::User& user) const;
-  // Removes every expired object with LP 1212
+  // Removes every expired object with LP 1212, and every spent body
   void Update(FieldAttackObjClock::time_point now, const UserPool& users);
 
  private:
   [[nodiscard]] FieldAttackObj* FindOwnedMutable(uint32_t owner_id,
                                                  int32_t attack_skill_id);
   void Remove(ObjectId id, const UserPool& users);
+  void EraseBodies(FieldAttackObjClock::time_point now, uint32_t owner_id);
 
   ObjectSlots<FieldAttackObj> objects_;
+  std::vector<B2Body> bodies_;
 };
 
 }  // namespace lonems::game::field

@@ -820,6 +820,8 @@ class User : public std::enable_shared_from_this<User> {
   void SetMobZoneState(uint32_t mob_id, bool in);
   // Field tick: heals Regen, then ends the stats whose time ran out
   void UpdateTemporaryStats(std::chrono::steady_clock::time_point now);
+  // CP 243 kUserTemporaryStatUpdateRequest
+  void CheckTemporaryStatDuration();
 
   // The summon of a CP 229 skill at its requested spot, replacing the user's
   // summons of that skill. nullptr when there is no field or room. The

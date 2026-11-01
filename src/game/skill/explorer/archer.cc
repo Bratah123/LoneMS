@@ -153,6 +153,12 @@ bool ToggleOffBuff(user::User& user, const int32_t skill_id) {
   return true;
 }
 
+void HoldUntilToggledOff(stat::TemporaryStatEntry& entry,
+                         const stat::TemporaryStatClock::time_point now) {
+  entry.duration_ms = constants::kToggleTermMs;
+  entry.expire = now + std::chrono::milliseconds(constants::kToggleTermMs);
+}
+
 void ApplyRecklessHunt(user::User& user, const wz::SkillEntry& skill,
                        const int32_t level, const int32_t value,
                        const int32_t rate, const int32_t indie_dam_r) {
@@ -161,16 +167,14 @@ void ApplyRecklessHunt(user::User& user, const wz::SkillEntry& skill,
   std::array<stat::TemporaryStatEntry, 2> entries{};
   entries[0] = MakeSkillTemporaryStat(CharacterTemporaryStat::kExtremeArchery,
                                       value, skill, level, now);
-  entries[0].expire = stat::TemporaryStatClock::time_point::max();
+  HoldUntilToggledOff(entries[0], now);
   entries[0].extra[kExtremeArcheryRateExtra] = rate;
   entries[0].caster_only = true;
   size_t count = 1;
   if (indie_dam_r > 0) {
     entries[1] = MakeSkillTemporaryStat(CharacterTemporaryStat::kIndieDamR,
                                         indie_dam_r, skill, level, now);
-    entries[1].duration_ms = constants::kToggleIndieTermMs;
-    entries[1].expire =
-        now + std::chrono::milliseconds(constants::kToggleIndieTermMs);
+    HoldUntilToggledOff(entries[1], now);
     entries[1].caster_only = true;
     count = 2;
   }

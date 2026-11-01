@@ -120,10 +120,12 @@ struct Quiver {
 
 void SetQuiver(user::User& user, const wz::SkillEntry& cartridge,
                const int32_t level, const Quiver& quiver) {
-  stat::TemporaryStatEntry entry = MakeSkillTemporaryStat(
-      CharacterTemporaryStat::kQuiverCatridge, PackQuiver(quiver), cartridge,
-      level, stat::TemporaryStatClock::now());
-  entry.expire = stat::TemporaryStatClock::time_point::max();
+  const stat::TemporaryStatClock::time_point now =
+      stat::TemporaryStatClock::now();
+  stat::TemporaryStatEntry entry =
+      MakeSkillTemporaryStat(CharacterTemporaryStat::kQuiverCatridge,
+                             PackQuiver(quiver), cartridge, level, now);
+  HoldUntilToggledOff(entry, now);
   entry.extra[kQuiverModeExtra] = static_cast<int32_t>(quiver.mode);
   entry.caster_only = true;
   user.SetTemporaryStat(std::span(&entry, 1));

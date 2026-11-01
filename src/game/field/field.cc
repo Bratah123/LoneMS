@@ -496,13 +496,18 @@ std::optional<combat::AttackResult> Field::OnUserAttack(
                                user.secondary_stat(), user.temporary_stats());
   const int64_t max_damage = combat::GetProvisionalMaxDamage(attacker, skill);
   const combat::AttackReach reach = combat::GetAttackReach(skill);
-  // A field attack object's bodies fly from the object, not from its owner
-  const FieldAttackObj* attack_obj =
-      field_attack_obj_pool_.FindOwned(user.character_id(), request.skill_id);
-  const int32_t origin_x =
-      attack_obj != nullptr ? attack_obj->x : user.position().x;
-  const int32_t origin_y =
-      attack_obj != nullptr ? attack_obj->y : user.position().y;
+  int32_t origin_x = user.position().x;
+  int32_t origin_y = user.position().y;
+  if (request.box_attack && IsTrackedB2BodySkill(request.skill_id)) {
+    // TryDoingBox2DAttack 0x1549670 hits around the body, which User checked
+    origin_x = request.box_x;
+    origin_y = request.box_y;
+  } else if (const FieldAttackObj* attack_obj =
+                 field_attack_obj_pool_.FindOwned(user.character_id(),
+                                                  request.skill_id)) {
+    origin_x = attack_obj->x;
+    origin_y = attack_obj->y;
+  }
   // The live targets in reach, relayed and dealt
   combat::AttackRequest accepted = request;
   accepted.target_count = 0;

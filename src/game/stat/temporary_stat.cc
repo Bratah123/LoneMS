@@ -238,6 +238,58 @@ constexpr std::array<Cts, 135> kCalcDamageStatList = {
     Cts::kEnergyCharged};
 constexpr CharacterTemporaryStatFlag kCalcDamageStats =
     MakeFlag(kCalcDamageStatList);
+// The stats SecondaryStat::CheckByTime 0x41FC80 ends by their t
+constexpr std::array<Cts, 46> kCheckByTimeStatList = {
+    Cts::kStun,
+    Cts::kShock,
+    Cts::kPoison,
+    Cts::kSeal,
+    Cts::kDarkness,
+    Cts::kWeakness,
+    Cts::kWeaknessMdamage,
+    Cts::kCurse,
+    Cts::kSlow,
+    Cts::kTimeBomb,
+    Cts::kDisOrder,
+    Cts::kThread,
+    Cts::kAttract,
+    Cts::kMagnet,
+    Cts::kMagnetArea,
+    Cts::kReverseInput,
+    Cts::kBanMap,
+    Cts::kStopPortion,
+    Cts::kStopMotion,
+    Cts::kFear,
+    Cts::kFrozen,
+    Cts::kFrozen2,
+    Cts::kWeb,
+    Cts::kNotDamaged,
+    Cts::kFinalCut,
+    Cts::kLapidification,
+    Cts::kVampDeath,
+    Cts::kVampDeathSummon,
+    Cts::kContagion,
+    Cts::kComboUnlimited,
+    Cts::kCrossOverChain,
+    Cts::kReincarnation,
+    Cts::kComboCostInc,
+    Cts::kDotBasedBuff,
+    Cts::kExtremeArchery,
+    Cts::kQuiverCatridge,
+    Cts::kAdvancedQuiver,
+    Cts::kUserControlMob,
+    Cts::kArmorPiercing,
+    Cts::kCriticalGrowing,
+    Cts::kQuickDraw,
+    Cts::kBowMasterConcentration,
+    Cts::kComboTempest,
+    Cts::kSiphonVitality,
+    Cts::kKnockBack,
+    Cts::kUnknown386};
+constexpr CharacterTemporaryStatFlag kCheckByTimeStats =
+    MakeFlag(kCheckByTimeStatList);
+// CheckByTime 0x41FC80 counts a stat as ended once tCur - t > -100
+constexpr std::chrono::milliseconds kCheckByTimeLead{100};
 
 consteval CharacterTemporaryStatFlag MakeTwoStateStats() {
   CharacterTemporaryStatFlag flag;
@@ -637,6 +689,20 @@ CharacterTemporaryStatFlag TemporaryStats::ResetExpired(
           return false;
         }
         return entry.expire <= now;
+      },
+      now);
+}
+
+CharacterTemporaryStatFlag TemporaryStats::ResetCheckedByTime(
+    const TemporaryStatClock::time_point now) {
+  return Erase(
+      [&](const TemporaryStatEntry& entry) {
+        if (entry.duration_ms == 0 && IsTwoStateTemporaryStat(entry.stat)) {
+          return false;
+        }
+        const TemporaryStatClock::time_point due =
+            kCheckByTimeStats.Test(entry.stat) ? now + kCheckByTimeLead : now;
+        return entry.expire <= due;
       },
       now);
 }
