@@ -1766,10 +1766,35 @@ void User::RunStatChangedEvents(const uint64_t flags) {
   if (flags == 0) {
     return;
   }
+  if ((flags & (cs::kHp | cs::kMhp)) != 0) {
+    SendPartyHP();
+  }
   game::skill::SkillEventData data;
   data.stat_changed.flags = flags;
   game::skill::RunSkillEvents(*this, game::skill::SkillEvent::kStatChanged,
                               data);
+}
+
+void User::SendPartyHP() const {
+  if (field_ == nullptr || party_members_.party_id == 0) {
+    return;
+  }
+  const net::OutPacket packet = net::packets::user_pool::UserReceiveHP(*this);
+  size_t recipients = 0;
+  for (const uint32_t member_id : party_members_.character_ids) {
+    if (member_id == 0 || member_id == character_id_) {
+      continue;
+    }
+    const User* member = field_->user_pool().Find(member_id);
+    if (member == nullptr || !member->party_members().FindSlot(character_id_)) {
+      continue;
+    }
+    member->socket().SendBroadcastPacket(packet);
+    ++recipients;
+  }
+  if (recipients != 0) {
+    socket_->LogBroadcast(packet, recipients);
+  }
 }
 
 // CUserLocal::FindParty 0x1531470 picked the members, which the server
@@ -2182,10 +2207,14 @@ void User::RecalcStats(const game::stat::StatLayer from) {
   defense_options_ =
       game::combat::MakeDefenseOptions(equipped, options.field_type);
   if (from <= game::stat::StatLayer::kBasic) {
+    const int32_t old_max_hp = basic_stat_.mhp;
     // ValidateStat 0x16A2CF0 hands BasicStat the SecondaryStat of the last pass
     basic_stat_.SetFrom(character, equipped, equipped_set_items_, forced_stat_,
                         temporary_stats_, passive_skill_data_, secondary_stat_,
                         options);
+    if (basic_stat_.mhp != old_max_hp) {
+      SendPartyHP();
+    }
   }
   secondary_stat_.SetFrom(character, basic_stat_, equipped, equipped_set_items_,
                           forced_stat_, options);

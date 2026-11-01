@@ -1301,6 +1301,8 @@ class User : public std::enable_shared_from_this<User> {
                  std::chrono::steady_clock::time_point now);
   // kStatChanged after an LP 44 with a nonzero mask
   void RunStatChangedEvents(uint64_t flags);
+  // Party members in this field redraw this user's HP bar
+  void SendPartyHP() const;
   // The CWvsContext values the client may still have computed with
   void AddCalcDamageValuesVariants(
       game::combat::AttackReplayInput& input) const;
