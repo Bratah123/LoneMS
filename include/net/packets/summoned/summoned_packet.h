@@ -40,6 +40,9 @@ namespace lonems::net::packets::summoned {
 // LP 755, CSummoned::OnUpdateHPTag 0xD4E680: a 3 s bar of 100 * hp / max
 [[nodiscard]] OutPacket SummonedHPTagUpdate(
     const game::summoned::Summoned& summoned);
+// LP 756, CSummoned::OnAttackDone 0xD47380: stuck follows the mob, else Miss
+[[nodiscard]] OutPacket SummonedAttackDone(
+    const game::summoned::Summoned& summoned, bool stuck, uint32_t mob_id);
 
 }  // namespace lonems::net::packets::summoned
 

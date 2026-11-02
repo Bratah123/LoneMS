@@ -1,8 +1,10 @@
 #include "world/world.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cstdint>
 #include <format>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -21,6 +23,27 @@ World::World(const WorldId world_id, const uint8_t channel_count)
     channels_.emplace_back(
         world_id, channel_id, std::format("{}-{}", name_, channel_id + 1),
         server::GetServerSettings().ChannelPort(world_id, channel_id));
+  }
+}
+
+std::optional<std::chrono::steady_clock::time_point>
+World::ReserveAvatarMegaphone(
+    const std::chrono::steady_clock::time_point now,
+    const std::chrono::steady_clock::duration show_time,
+    const std::chrono::steady_clock::duration max_wait) const {
+  using Clock = std::chrono::steady_clock;
+  Clock::rep free_at = avatar_megaphone_free_at_->load();
+  while (true) {
+    const Clock::time_point start =
+        std::max(now, Clock::time_point{Clock::duration{free_at}});
+    if (start - now > max_wait) {
+      return std::nullopt;
+    }
+    const Clock::time_point end = start + show_time;
+    if (avatar_megaphone_free_at_->compare_exchange_weak(
+            free_at, end.time_since_epoch().count())) {
+      return start;
+    }
   }
 }
 

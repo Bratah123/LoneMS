@@ -76,6 +76,8 @@ inline constexpr int32_t kMobSelfDestructRangeY = 400;
 
 // Mob deaths due on one field tick (removeAfter, self destruction)
 inline constexpr size_t kMaxMobRemovalsPerTick = 64;
+// Mobs whose burns tick in one field update, the rest tick the next update
+inline constexpr size_t kMaxBurningMobsPerTick = 64;
 
 // Actions one encounter queues before more are refused
 inline constexpr size_t kMaxQueuedEncounterActions = 64;

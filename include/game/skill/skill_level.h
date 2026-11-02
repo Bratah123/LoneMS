@@ -85,6 +85,8 @@ struct RequestSkillLevel {
     const character::CharacterData& character, int32_t skill_id, int32_t sent,
     int64_t now_millis);
 
+// sub_C70580: a skill a worn ring gives
+[[nodiscard]] bool IsRingSkill(int32_t skill_id);
 // is_useable_notstealable_skill 0x6E7F80
 [[nodiscard]] bool IsUseableNotStealableSkill(int32_t skill_id);
 // is_useable_stealedskill 0x6E81D0

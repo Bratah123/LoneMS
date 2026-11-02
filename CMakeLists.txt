@@ -132,6 +132,7 @@ add_library(lonems_core OBJECT
     src/game/chat/chat.cc
     src/game/combat/active_skill_consume.cc
     src/game/combat/attack_handler.cc
+    src/game/combat/grenade.cc
     src/game/combat/calc_damage/attack_post_step.cc
     src/game/combat/calc_damage/calc_damage.cc
     src/game/combat/calc_damage/calc_damage_magic.cc
@@ -154,7 +155,9 @@ add_library(lonems_core OBJECT
     src/game/field/pool/mob_pool.cc
     src/game/field/pool/drop_pool.cc
     src/game/field/pool/summoned_pool.cc
+    src/game/field/pool/affected_area_pool.cc
     src/game/field/pool/field_attack_obj_pool.cc
+    src/game/field/pool/town_portal_pool.cc
     src/game/field/move_path.cc
     src/game/field/pool/npc_pool.cc
     src/game/field/pool/reactor_pool.cc
@@ -183,8 +186,12 @@ add_library(lonems_core OBJECT
     src/game/job/job.cc
     src/game/job/job_event.cc
     src/game/skill/explorer/archer.cc
+    src/game/skill/explorer/archmage_fire_poison.cc
+    src/game/skill/explorer/archmage_thunder_cold.cc
     src/game/skill/explorer/beginner.cc
+    src/game/skill/explorer/bishop.cc
     src/game/skill/explorer/bowmaster.cc
+    src/game/skill/explorer/cleric.cc
     src/game/skill/explorer/crossbowman.cc
     src/game/skill/explorer/crusader.cc
     src/game/skill/explorer/dark_knight.cc
@@ -194,14 +201,20 @@ add_library(lonems_core OBJECT
     src/game/skill/explorer/hero.cc
     src/game/skill/explorer/hunter.cc
     src/game/skill/explorer/knight.cc
+    src/game/skill/explorer/mage_fire_poison.cc
+    src/game/skill/explorer/mage_thunder_cold.cc
+    src/game/skill/explorer/magician.cc
     src/game/skill/explorer/marksman.cc
     src/game/skill/explorer/page.cc
     src/game/skill/explorer/paladin.cc
+    src/game/skill/explorer/priest.cc
     src/game/skill/explorer/ranger.cc
     src/game/skill/explorer/sniper.cc
     src/game/skill/explorer/spearman.cc
     src/game/skill/guild/guild_skill.cc
     src/game/skill/explorer/warrior.cc
+    src/game/skill/explorer/wizard_fire_poison.cc
+    src/game/skill/explorer/wizard_thunder_cold.cc
     src/game/skill/instance_table.cc
     src/game/skill/riding.cc
     src/game/skill/skill.cc
@@ -219,6 +232,7 @@ add_library(lonems_core OBJECT
     src/net/handlers/client_socket/alive_handler.cc
     src/net/handlers/field/field_handler.cc
     src/net/handlers/field/field_attack_obj_handler.cc
+    src/net/handlers/field/town_portal_handler.cc
     src/net/handlers/field/chat_handler.cc
     src/net/handlers/user/func_key_mapped_handler.cc
     src/net/handlers/user/mob_zone_handler.cc
@@ -255,7 +269,9 @@ add_library(lonems_core OBJECT
     src/net/handlers/wvs_context/wvs_context_handler.cc
     src/net/handlers/wvs_context/chair_handler.cc
     src/net/handlers/vec_ctrl_user/fall_damage_handler.cc
+    src/net/handlers/user/area_dot_handler.cc
     src/net/handlers/user/attack_handler.cc
+    src/net/handlers/user/holidom_handler.cc
     src/net/handlers/user/ban_map_handler.cc
     src/net/handlers/user/passive_skill_handler.cc
     src/net/handlers/user/portal_handler.cc
@@ -297,13 +313,17 @@ add_library(lonems_core OBJECT
     src/net/packets/wvs_context/skill_packet.cc
     src/net/packets/field/mob_pool_packet.cc
     src/net/packets/field/drop_pool_packet.cc
+    src/net/packets/field/affected_area_packet.cc
     src/net/packets/field/field_attack_obj_packet.cc
+    src/net/packets/field/town_portal_packet.cc
     src/net/packets/field/npc_pool_packet.cc
     src/net/packets/field/reactor_pool_packet.cc
     src/net/packets/wvs_context/alliance_packet.cc
     src/net/packets/wvs_context/friend_packet.cc
+    src/net/packets/wvs_context/broadcast_packet.cc
     src/net/packets/wvs_context/guild_packet.cc
     src/net/packets/wvs_context/party_packet.cc
+    src/net/packets/wvs_context/town_portal_packet.cc
     src/net/packets/user/quest_packet.cc
     src/net/packets/script/script_man_packet.cc
     src/net/packets/shop_dlg/shop_dlg_packet.cc

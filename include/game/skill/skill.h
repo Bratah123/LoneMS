@@ -50,6 +50,32 @@ namespace lonems::game::skill {
 [[nodiscard]] bool IsHeroWillSkill(int32_t skill_id);
 // DoActiveSkill 0x154D7C0 lets these through a Seal or a Stun as well
 [[nodiscard]] bool IsSealExemptSkill(int32_t skill_id);
+// DoActiveSkill 0x154EC0C lets these through a Seal only
+[[nodiscard]] bool IsSealOnlyExemptSkill(int32_t skill_id);
+
+// is_teleport_mastery_skill 0xC6B8F0
+[[nodiscard]] bool IsTeleportMasterySkill(int32_t skill_id);
+// The first learned one is the skill a Teleport Mastery hit sends
+[[nodiscard]] std::span<const int32_t> GetTeleportMasteryLookupOrder();
+// sub_C71FA0: the owner's client attacks inside its area with CP 109
+[[nodiscard]] bool IsAreaDotSkill(int32_t skill_id);
+// is_final_attack_during_cooltime 0xC6D350
+[[nodiscard]] bool IsFinalAttackDuringCooltimeSkill(int32_t skill_id);
+// get_final_attack_during_cooltime_skill 0xC6D370, 0 for a job without one
+[[nodiscard]] int32_t GetFinalAttackDuringCooltimeSkill(int32_t job);
+// The final attack LP 672 names for a cooltime source, 0 for none
+[[nodiscard]] int32_t GetCooltimeFinalAttack(int32_t cooltime_skill_id);
+
+// sub_153B4B0 and 0x1544020 end CP 229 with u16 x, u16 y, u8 0
+[[nodiscard]] bool HasSkillUsePoint(int32_t skill_id);
+// sub_1534EE0 and TryDoingMagicAttack 0x15035C6 always write the bits
+[[nodiscard]] bool HasSkillUsePartyBits(int32_t skill_id);
+// 0x1540366 and sub_1534EE0 write a u16 and a u8 before the mob list
+[[nodiscard]] bool HasSkillUseInnerTrailer(int32_t skill_id);
+// CUserLocal::Update 0x1529701: the hold sends CP 229 ticks, LP 54 each
+[[nodiscard]] bool IsSkillUseTickSkill(int32_t skill_id);
+// TryDoingPreparedSkill 0x1556C80: a CP 231 with no keydown hold
+[[nodiscard]] bool IsPreparedSkill(int32_t skill_id);
 
 // SKILLENTRY::IsCorrectWeaponType 0xCD9680 with both weapons always named
 [[nodiscard]] bool IsCorrectWeaponType(const wz::SkillEntry& skill,
@@ -67,8 +93,10 @@ namespace lonems::game::skill {
 // CUserLocal::DoActiveSkill 0x154B2B0 runs these as DoActiveSkill_FieldTransfer
 [[nodiscard]] bool IsFieldTransferSkill(int32_t skill_id);
 
-// DoActiveSkill_StatChange 0x1547090 flag 4 lists the mobs in the level's rect
+// SendSkillUseRequest 0x153FCF0 lists the mobs a skill found after its bits
 [[nodiscard]] bool IsTargetMobSkill(int32_t skill_id);
+// TryDoingMagicAttack 0x15035C6 sends these with no CheckConsumeForActiveSkill
+[[nodiscard]] bool IsSkillUseWithoutConsume(int32_t skill_id);
 
 enum class FieldTransferError : uint8_t {
   kPortalScrollLimit,
@@ -183,6 +211,8 @@ struct FinalAttackPoint {
 
 // CP 145 from CUser::SendFinalAttackRequestPacket 0x141A7F0
 struct FinalAttackRequest {
+  // TryDoingMagicAttack 0x1503775 sends the cooltime skill first, 0 else
+  int32_t cooltime_skill_id = 0;
   int32_t skill_id = 0;
   int32_t delay = 0;
   // CUser+35976, which LP 672 hands back for TryDoingFinalAttack 0x1548E50
@@ -228,6 +258,11 @@ enum class FinalAttackError : uint8_t {
     const character::CharacterData& character,
     const stat::TemporaryStats& temporary, const FinalAttackRequest& request,
     bool source_hit, int64_t now_millis, util::Rng& rng);
+// The 16-byte CP 145: prop roll at the cooltime skill's level
+[[nodiscard]] std::expected<FinalAttackGrant, FinalAttackError>
+PlanCooltimeFinalAttack(const character::CharacterData& character,
+                        const FinalAttackRequest& request, bool source_hit,
+                        util::Rng& rng);
 
 }  // namespace lonems::game::skill
 

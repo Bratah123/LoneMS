@@ -25,6 +25,7 @@
 #include "game/constants/familiar_constants.h"
 #include "game/constants/monster_book_constants.h"
 #include "game/constants/reward_constants.h"
+#include "game/constants/skill_constants.h"
 #include "game/familiar/familiar.h"
 #include "game/field/field_config.h"
 #include "game/field/field_data.h"
@@ -46,6 +47,7 @@
 #include "game/quest/quest_demand.h"
 #include "game/reward/reward.h"
 #include "game/skill/skill_event.h"
+#include "game/skill/skill_handler.h"
 #include "game/skill/skill_id.h"
 #include "game/stat/basic_stat.h"
 #include "game/stat/character_temporary_stat.h"
@@ -324,6 +326,8 @@ void Field::AddUser(user::User& user, TransferTarget target,
   drop_pool_.SendEnterField(user, now);
   reactor_pool_.SendEnterField(user);
   field_attack_obj_pool_.SendEnterField(user);
+  affected_area_pool_.SendEnterField(user);
+  town_portal_pool_.SendEnterField(user);
   user_pool_.Broadcast(net::packets::user_pool::UserEnterField(user), &user);
   summoned_pool_.SendEnterField(user, user_pool_);
   summoned_pool_.ReregisterCarried(user, user_pool_, now);
@@ -384,6 +388,7 @@ void Field::RemoveUser(user::User& user, const FieldClock::time_point now) {
   summoned_pool_.TakeOwned(user.character_id(), user_pool_,
                            user.carried_summoned());
   field_attack_obj_pool_.RemoveOwned(user.character_id(), user_pool_);
+  affected_area_pool_.RemoveOwned(user.character_id(), user_pool_);
   user_pool_.Broadcast(
       net::packets::user_pool::UserLeaveField(user.character_id()));
   if (instance_ != nullptr) {
@@ -395,6 +400,10 @@ void Field::RemoveUser(user::User& user, const FieldClock::time_point now) {
   }
 }
 
+void Field::UpdateTownPortals(const FieldClock::time_point now) {
+  town_portal_pool_.Update(now, user_pool_);
+}
+
 Encounter* Field::running_encounter() const {
   return instance_ != nullptr ? instance_->running_encounter() : nullptr;
 }
@@ -404,23 +413,51 @@ void Field::Update(const FieldClock::time_point now) {
     const MobActionScope scope(*this, now);
     mob_pool_.Update(now, DayTimeAt(util::NowUnixMillis()), user_pool_,
                      channel_->rng);
-    // UpdateMob neither spawns nor removes, so the indexes stay valid. The
-    // removals it finds due run after the walk
+    // A burn tick can kill, so burning mobs update after the index walk
     std::array<ObjectId, constants::kMaxMobRemovalsPerTick> removals{};
     size_t removal_count = 0;
+    std::array<ObjectId, constants::kMaxBurningMobsPerTick> burning{};
+    size_t burning_count = 0;
     for (size_t index = 0; index < mob_pool_.size(); ++index) {
       const mob::Mob& mob = mob_pool_.mobs()[index];
-      if (mob.next_deadline() <= now && UpdateMob(mob.object_id(), now) &&
-          removal_count < removals.size()) {
+      if (mob.next_deadline() > now) {
+        continue;
+      }
+      if (mob.next_burn_tick() <= now && burning_count < burning.size()) {
+        burning[burning_count++] = mob.object_id();
+        continue;
+      }
+      if (UpdateMob(mob.object_id(), now) && removal_count < removals.size()) {
         removals[removal_count++] = mob.object_id();
       }
     }
     for (const ObjectId id : std::span(removals).first(removal_count)) {
       ExpireMob(id, now);
     }
+    for (const ObjectId id : std::span(burning).first(burning_count)) {
+      TickMobBurns(id, now);
+      if (UpdateMob(id, now)) {
+        ExpireMob(id, now);
+      }
+    }
     drop_pool_.Update(now, user_pool_);
     reactor_pool_.Update(now, user_pool_);
     field_attack_obj_pool_.Update(now, user_pool_);
+    town_portal_pool_.Update(now, user_pool_);
+    std::array<ObjectId, constants::kMaxAreasPerField> due_areas{};
+    const size_t due_count =
+        affected_area_pool_.Update(now, user_pool_, due_areas);
+    for (const ObjectId id : std::span(due_areas).first(due_count)) {
+      const AffectedArea* area = affected_area_pool_.Find(id);
+      if (area == nullptr) {
+        continue;
+      }
+      if (const skill::AffectedAreaTickFunction tick =
+              skill::FindAffectedAreaTick(area->skill_id)) {
+        const AffectedArea copy = *area;
+        tick(*this, copy, now);
+      }
+    }
     RemovedSummonedList expired;
     const size_t expired_count =
         summoned_pool_.Update(now, user_pool_, expired);
@@ -432,6 +469,7 @@ void Field::Update(const FieldClock::time_point now) {
     }
     for (user::User* user : user_pool_.users()) {
       user->UpdateTemporaryStats(now);
+      user->UpdateSkillObjects(now);
       user->UpdateFamiliar(now);
       user->UpdatePets(now);
     }
@@ -581,7 +619,7 @@ std::optional<combat::AttackResult> Field::OnUserAttack(
     }
   }
 
-  if (user.TakeRemoteRelay(now, false)) {
+  if (!request.area_dot && user.TakeRemoteRelay(now, false)) {
     user_pool_.BroadcastCoalesced(
         net::packets::user_remote::UserAttack(
             net::packets::user_remote::RemoteAttacker{
@@ -622,9 +660,11 @@ std::optional<combat::AttackResult> Field::OnUserAttack(
       break;
     }
   }
-  ApplyCounterDamage(
-      user, request, std::span(counters).first(counter_count),
-      replay.variant_kind == combat::ReplayVariantKind::kCloneOf);
+  if (!request.area_dot) {
+    ApplyCounterDamage(
+        user, request, std::span(counters).first(counter_count),
+        replay.variant_kind == combat::ReplayVariantKind::kCloneOf);
+  }
   return result;
 }
 
@@ -1438,6 +1478,16 @@ bool Field::ApplyMobDisease(user::User& user, const int32_t skill,
   const std::optional<stat::TemporaryStatEntry> entry =
       mob::MakeDiseaseStat(skill, level, *data, user.temporary_stats(), now);
   if (!entry.has_value()) {
+    return false;
+  }
+  game::skill::SkillEventData incoming;
+  incoming.disease_incoming = {.mob_skill_id = skill,
+                               .mob_skill_level = level,
+                               .stat = entry->stat,
+                               .prevented = false};
+  game::skill::RunSkillEvents(user, game::skill::SkillEvent::kDiseaseIncoming,
+                              incoming);
+  if (incoming.disease_incoming.prevented) {
     return false;
   }
   user.SetTemporaryStat(std::span(&*entry, 1));
@@ -2341,7 +2391,6 @@ bool Field::UpdateMob(const ObjectId mob_id, const FieldClock::time_point now) {
     mob::MobBehaviorContext context = MakeMobContext(*mob, now);
     mob->behavior()->Wake(*mob, context);
   }
-  TickMobBurns(mob_id, now);
   return false;
 }
 
@@ -2357,13 +2406,13 @@ void Field::TickMobBurns(const ObjectId mob_id,
     if (!tick) {
       return;
     }
-    static_cast<void>(
-        DamageMob(mob_id,
-                  MobDamageRequest{.attacker = tick->character_id,
-                                   .amount = tick->damage,
-                                   .source = mob::MobDamageSource::kBurn,
-                                   .show_hp_to = nullptr},
-                  now));
+    static_cast<void>(DamageMob(
+        mob_id,
+        MobDamageRequest{.attacker = tick->character_id,
+                         .amount = tick->damage,
+                         .source = mob::MobDamageSource::kBurn,
+                         .show_hp_to = user_pool_.Find(tick->character_id)},
+        now));
   }
 }
 

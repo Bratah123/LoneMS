@@ -1,12 +1,17 @@
+#include <algorithm>
+#include <array>
 #include <chrono>
 #include <cstdint>
 #include <limits>
 #include <optional>
 #include <span>
+#include <string>
 #include <string_view>
 
 #include "db/cash_shop_repository.h"
 #include "db/database.h"
+#include "game/character/character_data.h"
+#include "game/chat/chat.h"
 #include "game/constants/item_constants.h"
 #include "game/constants/map_transfer_constants.h"
 #include "game/constants/nebulite_constants.h"
@@ -18,12 +23,14 @@
 #include "game/pet/pet.h"
 #include "net/packet.h"
 #include "net/packet_handler.h"
+#include "net/packets/wvs_context/broadcast_packet.h"
 #include "net/packets/wvs_context/inventory_packet.h"
 #include "net/packets/wvs_context/wvs_context_packet.h"
 #include "server/channel/channel_server.h"
 #include "server/channel/script_conversation.h"
 #include "user/user.h"
 #include "util/log.h"
+#include "util/time.h"
 
 namespace lonems::server {
 
@@ -120,6 +127,188 @@ bool UseNebuliteCashItem(user::User& client, net::InPacket& packet,
   return true;
 }
 
+// The u32 tab and position CItemSpeakerDlg::PutItem 0x9A6A10 stored
+const game::item::ItemSlot* FindItemSpeakerItem(const user::User& client,
+                                                const uint32_t tab,
+                                                const int32_t position) {
+  using game::inventory::InventoryType;
+  if (tab < static_cast<uint32_t>(InventoryType::kEquip) ||
+      tab > static_cast<uint32_t>(InventoryType::kCash) ||
+      position < std::numeric_limits<int16_t>::min() ||
+      position > std::numeric_limits<int16_t>::max()) {
+    return nullptr;
+  }
+  return client.character_data().GetItem(static_cast<InventoryType>(tab),
+                                         static_cast<int16_t>(position));
+}
+
+std::optional<net::packets::wvs_context::BroadcastMsgType>
+SpeakerWorldBroadcastType(const game::item::SpeakerCashSlotItemType type) {
+  using game::item::SpeakerCashSlotItemType;
+  using net::packets::wvs_context::BroadcastMsgType;
+  switch (type) {
+    case SpeakerCashSlotItemType::kSpeakerWorld:
+      return BroadcastMsgType::kSpeakerWorld;
+    case SpeakerCashSlotItemType::kSkullSpeakerWorld:
+      return BroadcastMsgType::kSkullSpeakerWorld;
+    case SpeakerCashSlotItemType::kCakeSpeakerWorld:
+      return BroadcastMsgType::kCakeSpeakerWorld;
+    case SpeakerCashSlotItemType::kPieSpeakerWorld:
+      return BroadcastMsgType::kPieSpeakerWorld;
+    default:
+      return std::nullopt;
+  }
+}
+
+// CP 172 avatar megaphones: 4 x str, u8 whisper (0x16B4700 case 128)
+void UseAvatarMegaphone(ChannelServer& server, user::User& client,
+                        net::InPacket& packet, const int16_t position,
+                        const int32_t item_id) {
+  namespace chat = game::chat;
+  using net::packets::wvs_context::AvatarMegaphoneRes;
+  using net::packets::wvs_context::AvatarMegaphoneResult;
+  std::array<std::string_view, chat::kAvatarMegaphoneLines> lines;
+  std::string text;
+  for (std::string_view& line : lines) {
+    line = packet.DecodeStr();
+    text.append(line);
+  }
+  const bool whisper_icon = packet.Decode1() != 0;
+  if (packet.failed() ||
+      !chat::IsValidSpeakerText(text, chat::kAvatarMegaphoneMaxLength) ||
+      !client.HasSpeakerItem(position, item_id)) {
+    util::LogDebug("[Megaphone] {} avatar megaphone {} refused",
+                   client.character_id(), item_id);
+    client.ApplyInventoryChange({}, true);
+    return;
+  }
+  const game::character::CharacterData& character = client.character_data();
+  if (character.character_stat().level <= chat::kMegaphoneUseLevelLimit) {
+    client.socket().SendPacket(
+        AvatarMegaphoneRes(AvatarMegaphoneResult::kLevelTooLow));
+    return;
+  }
+  const auto now = std::chrono::steady_clock::now();
+  const std::optional<std::chrono::steady_clock::time_point> start =
+      server.world().ReserveAvatarMegaphone(now, chat::kAvatarMegaphoneShowTime,
+                                            chat::kAvatarMegaphoneMaxWait);
+  if (!start) {
+    client.socket().SendPacket(
+        AvatarMegaphoneRes(AvatarMegaphoneResult::kWaitTooLong));
+    return;
+  }
+  if (!client.TakeSpeakerItem(position, item_id)) {
+    return;
+  }
+  server.BroadcastToWorldAt(
+      net::packets::wvs_context::SetAvatarMegaphone(
+          item_id, character.character_stat().character_name, lines,
+          server.channel().channel_id(), whisper_icon,
+          character.MakeAvatarLook()),
+      *start);
+}
+
+// CP 172 megaphone types (0x16B4700 cases 12-14, 45, 61, 83, 84, 128, 142)
+bool UseSpeakerCashItem(ChannelServer& server, user::User& client,
+                        net::InPacket& packet, const int16_t position,
+                        const int32_t item_id) {
+  namespace chat = game::chat;
+  namespace packets = net::packets::wvs_context;
+  using game::item::SpeakerCashSlotItemType;
+  const SpeakerCashSlotItemType type =
+      game::item::GetSpeakerCashSlotItemType(item_id);
+  if (type == SpeakerCashSlotItemType::kNone) {
+    return false;
+  }
+  if (client.account().IsChatBlocked(util::NowUnixMillis())) {
+    util::LogDebug("[Megaphone] {} item {} refused: chat blocked",
+                   client.character_id(), item_id);
+    client.ApplyInventoryChange({}, true);
+    return true;
+  }
+  if (type == SpeakerCashSlotItemType::kAvatarMegaphone ||
+      type == SpeakerCashSlotItemType::kGhostAvatarMegaphone) {
+    UseAvatarMegaphone(server, client, packet, position, item_id);
+    return true;
+  }
+  const game::character::CharacterStat& stat =
+      client.character_data().character_stat();
+  const std::string_view speaker = stat.character_name;
+  const uint8_t channel_id = server.channel().channel_id();
+  const auto refuse = [&](const std::string_view why) {
+    util::LogDebug("[Megaphone] {} item {} refused: {}", client.character_id(),
+                   item_id, why);
+    client.ApplyInventoryChange({}, true);
+    return true;
+  };
+  if (type == SpeakerCashSlotItemType::kArtSpeakerWorld) {
+    std::array<std::string_view, chat::kArtSpeakerWorldMaxLines> lines;
+    const uint8_t count = packet.Decode1();
+    if (count == 0 || count > lines.size()) {
+      return refuse("bad line count");
+    }
+    for (std::string_view& line : std::span(lines).first(count)) {
+      line = packet.DecodeStr();
+    }
+    const bool whisper_icon = packet.Decode1() != 0;
+    const std::span<const std::string_view> sent =
+        std::span(lines).first(count);
+    if (packet.failed() || !std::ranges::all_of(sent, [](const auto line) {
+          return chat::IsValidSpeakerText(line);
+        })) {
+      return refuse("bad lines");
+    }
+    if (client.TakeSpeakerItem(position, item_id)) {
+      server.BroadcastToWorld(
+          packets::ArtSpeakerWorld(speaker, sent, channel_id, whisper_icon));
+    }
+    return true;
+  }
+  const std::string_view text = packet.DecodeStr();
+  const bool whisper_icon =
+      type != SpeakerCashSlotItemType::kSpeakerChannel && packet.Decode1() != 0;
+  if (packet.failed() || !chat::IsValidSpeakerText(text)) {
+    return refuse("bad text");
+  }
+  if (type == SpeakerCashSlotItemType::kItemSpeaker) {
+    std::optional<game::item::ItemSlot> shown;
+    if (packet.Decode1() != 0) {
+      const uint32_t tab = packet.Decode4();
+      const auto item_position = static_cast<int32_t>(packet.Decode4());
+      const game::item::ItemSlot* found =
+          FindItemSpeakerItem(client, tab, item_position);
+      if (packet.failed() || found == nullptr) {
+        return refuse("no item to show");
+      }
+      shown = *found;
+    }
+    if (client.TakeSpeakerItem(position, item_id)) {
+      server.BroadcastToWorld(packets::ItemSpeaker(
+          speaker, text, channel_id, whisper_icon, shown ? &*shown : nullptr));
+    }
+    return true;
+  }
+  if (stat.level <= chat::kMegaphoneUseLevelLimit) {
+    return refuse("level too low");
+  }
+  if (type == SpeakerCashSlotItemType::kSpeakerChannel) {
+    if (client.TakeSpeakerItem(position, item_id)) {
+      server.BroadcastToChannel(packets::SpeakerChannel(speaker, text));
+    }
+    return true;
+  }
+  const std::optional<packets::BroadcastMsgType> broadcast =
+      SpeakerWorldBroadcastType(type);
+  if (!broadcast) {
+    return refuse("no broadcast type");
+  }
+  if (client.TakeSpeakerItem(position, item_id)) {
+    server.BroadcastToWorld(packets::SpeakerWorld(*broadcast, speaker, text,
+                                                  channel_id, whisper_icon));
+  }
+  return true;
+}
+
 }  // namespace
 
 // CWvsContext::SendConsumeCashItemUseRequest 0x16B4700 case 95, exclusive
@@ -130,7 +319,8 @@ LONEMS_PACKET_HANDLER(ChannelServer,
   const auto item_id = static_cast<int32_t>(packet.Decode4());
   if (UseUpgradeCashItem(client, packet, position, item_id) ||
       UseCubeCashItem(client, packet, position, item_id) ||
-      UseNebuliteCashItem(client, packet, position, item_id)) {
+      UseNebuliteCashItem(client, packet, position, item_id) ||
+      UseSpeakerCashItem(server, client, packet, position, item_id)) {
     return;
   }
   client.socket().SendPacket(net::packets::wvs_context::SetExclRequestSent());

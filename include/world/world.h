@@ -1,7 +1,11 @@
 #ifndef LONEMS_WORLD_WORLD_H_
 #define LONEMS_WORLD_WORLD_H_
 
+#include <atomic>
+#include <chrono>
 #include <cstdint>
+#include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <vector>
@@ -34,10 +38,19 @@ class World {
 
   [[nodiscard]] WorldInformation MakeWorldInformation() const;
 
+  // Queues one avatar megaphone. When it shows, or nullopt past max_wait
+  [[nodiscard]] std::optional<std::chrono::steady_clock::time_point>
+  ReserveAvatarMegaphone(std::chrono::steady_clock::time_point now,
+                         std::chrono::steady_clock::duration show_time,
+                         std::chrono::steady_clock::duration max_wait) const;
+
  private:
   WorldId world_id_;
   std::string name_;
   std::vector<Channel> channels_;
+  std::unique_ptr<std::atomic<std::chrono::steady_clock::rep>>
+      avatar_megaphone_free_at_ =
+          std::make_unique<std::atomic<std::chrono::steady_clock::rep>>(0);
 
   [[nodiscard]] int32_t load_percent() const;
 };

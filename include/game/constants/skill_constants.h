@@ -61,6 +61,66 @@ inline constexpr std::chrono::seconds kMinDodgeReadyInterval{1};
 // A toggle's term. SecondaryStat::CheckByTime 0x41FC80 ends a term 0 at once
 inline constexpr int32_t kToggleTermMs = 2'000'000'000;
 
+// A Teleport Mastery CP 108 counts only this soon after an accepted Teleport
+inline constexpr std::chrono::milliseconds kTeleportMasteryWindow{1000};
+// Infinity grows its n and heals this often (its String.wz text)
+inline constexpr std::chrono::seconds kInfinityGrowInterval{4};
+// Freezing Crush draws five stack frames, mob/0 to mob/4
+inline constexpr int32_t kMaxIceStacks = 5;
+// The Poison Mist after a Flame Haze is free this long after the Haze
+inline constexpr std::chrono::milliseconds kFlameHazeMistWindow{1500};
+// How far a forced Poison Mist point may lie from the user or a hit mob
+inline constexpr int32_t kForcedMistSlack = 200;
+// The most firewall rects one CP 146 may create
+inline constexpr size_t kMaxIgniteRects = 8;
+// A CP 146 counts only this soon after the fire attack it follows
+inline constexpr std::chrono::milliseconds kIgniteRequestWindow{1500};
+// How far a firewall rect may lie from a mob the fire attack hit
+inline constexpr int32_t kIgniteRectSlack = 120;
+// Affected areas apply their effect to mobs inside this often
+inline constexpr std::chrono::seconds kAreaTick{1};
+// The most affected areas one field holds, so its tick stays short
+inline constexpr size_t kMaxAreasPerField = 64;
+// A CP 109 hit of one mob may come this much sooner than the area's subTime
+inline constexpr std::chrono::milliseconds kAreaDotSlack{300};
+// The most mobs one CP 109 may hit
+inline constexpr size_t kMaxAreaDotTargets = 15;
+// Mobs one area remembers for its CP 109 pacing, the oldest goes first
+inline constexpr size_t kMaxAreaDotMobs = 32;
+// How far a CP 109 target may lie outside its area's rect
+inline constexpr int32_t kAreaDotRectSlack = 60;
+// Grenades one user keeps in the air: a Frozen Orb lives 4 s, cools 5 s
+inline constexpr size_t kMaxGrenades = 2;
+// Past its time plus this the server ends a grenade the client never closed
+inline constexpr std::chrono::milliseconds kGrenadeLifeSlack{1000};
+// Rush bomb times mix units (2221012 is in ms), so the fallback is capped
+inline constexpr std::chrono::seconds kGrenadeMaxLife{30};
+// How far a CP 257 throw point may lie from the thrower
+inline constexpr int32_t kGrenadeThrowSlack = 200;
+// A grenade's next pass may come this much sooner than its attackDelay
+inline constexpr std::chrono::milliseconds kGrenadePassSlack{100};
+// Each Freezing Breath tick keeps its mobs frozen this long
+inline constexpr std::chrono::seconds kFreezingBreathFreezeTime{1};
+// CUserLocal::Update 0x1529701 sends a tick at most this often
+inline constexpr std::chrono::milliseconds kFreezingBreathTickInterval{240};
+// A tick may come this much sooner than the client's interval
+inline constexpr std::chrono::milliseconds kFreezingBreathTickSlack{80};
+// How far outside a door's rect a CP 343 requester's position may lie
+inline constexpr int32_t kTownPortalEnterSlack = 30;
+// A CP 147 Holy Fountain use counts at most this often per user
+inline constexpr std::chrono::seconds kHolyFountainUseInterval{1};
+// How far a CP 147 point may lie from the user's server position
+inline constexpr int32_t kHolyFountainUseSlack = 150;
+// How far a Mystic Door or Holy Fountain cast point may lie from the user
+inline constexpr int32_t kTownPortalCastSlack = kPartySkillRangeSlackX;
+// CTownPortalPool::TryEnterTownPortal 0xD95F10 door rect half sizes
+inline constexpr int32_t kTownPortalHalfWidth = 20;
+inline constexpr int32_t kTownPortalHalfHeight = 50;
+// sub_153B4B0: no Mystic Door within this of a portal
+inline constexpr int32_t kTownPortalPortalDistance = 50;
+// DoActiveSkill_RequestRecoveryArea 0x1544020: no fountain this near a portal
+inline constexpr int32_t kHolyFountainPortalDistance = 60;
+
 }  // namespace lonems::game::constants
 
 #endif  // LONEMS_GAME_CONSTANTS_SKILL_CONSTANTS_H_

@@ -1,7 +1,9 @@
 #include <chrono>
+#include <cstddef>
 #include <cstdint>
 
 #include "game/combat/combat.h"
+#include "game/combat/grenade.h"
 #include "game/field/field.h"
 #include "game/field/field_manager.h"
 #include "game/skill/skill.h"
@@ -14,6 +16,15 @@
 namespace lonems::server {
 
 namespace {
+
+[[nodiscard]] int32_t FindTeleportMasteryAttackSkill(const user::User& user) {
+  for (const int32_t skill_id : game::skill::GetTeleportMasteryLookupOrder()) {
+    if (user.GetLearnedSkill(skill_id).learned()) {
+      return skill_id;
+    }
+  }
+  return 0;
+}
 
 void HandleAttack(user::User& user, net::InPacket& packet,
                   const game::combat::AttackType type) {
@@ -75,6 +86,14 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserBodyAttack) {
                   client.character_id(), request.skill_id);
     return;
   }
+  if (game::skill::IsTeleportMasterySkill(request.skill_id) &&
+      request.skill_id != FindTeleportMasteryAttackSkill(client)) {
+    util::LogWarn(
+        "[Channel] {} body attack with skill {} refused: not the first "
+        "learned Teleport Mastery",
+        client.character_id(), request.skill_id);
+    return;
+  }
   client.OnAttack(request, draws, std::chrono::steady_clock::now());
 }
 
@@ -116,12 +135,19 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserSkillCancelRequest) {
 
 // CUser::SendFinalAttackRequestPacket 0x141A7F0, Air Riot's tail at 0x141A9C8
 LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserFinalAttackRequest) {
-  game::skill::FinalAttackRequest request{
-      .skill_id = static_cast<int32_t>(packet.Decode4()),
-      .delay = static_cast<int32_t>(packet.Decode4()),
-      .target = packet.Decode4(),
-      .point = {},
-      .unknown_zero_flag = 0};
+  constexpr size_t kCooltimeFormBytes = 16;
+  const bool cooltime_sized = packet.remaining() == kCooltimeFormBytes;
+  const auto first = static_cast<int32_t>(packet.Decode4());
+  game::skill::FinalAttackRequest request;
+  // get_final_attack_during_cooltime_skill: the cooltime skill comes first
+  if (cooltime_sized && game::skill::GetCooltimeFinalAttack(first) != 0) {
+    request.cooltime_skill_id = first;
+    request.skill_id = static_cast<int32_t>(packet.Decode4());
+  } else {
+    request.skill_id = first;
+  }
+  request.delay = static_cast<int32_t>(packet.Decode4());
+  request.target = packet.Decode4();
   if (game::skill::HasFinalAttackPoint(request.skill_id)) {
     request.point.left = packet.Decode1() != 0;
     request.point.x = static_cast<int16_t>(packet.Decode2());
@@ -140,6 +166,46 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserFinalAttackRequest) {
 // CUser::SendSkillPrepareEnd 0x1418CF0, empty
 LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserSkillPrepareEnd) {
   client.OnSkillPrepareEnd();
+}
+
+// CUserLocal::TryDoingAreaDot 0x15420C0
+LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserAreaDotAttack) {
+  game::combat::AttackRequest request;
+  const game::combat::AttackDecodeResult decoded =
+      request.DecodeAreaDot(packet);
+  const game::combat::AttackDraws draws =
+      client.mutable_damage_replay().Draw(request);
+  if (decoded != game::combat::AttackDecodeResult::kDecoded) {
+    util::LogWarn("[Channel] {} area attack (skill {}) not decoded: {}",
+                  client.character_id(), request.skill_id,
+                  game::combat::AttackDecodeResultName(decoded));
+    return;
+  }
+  if (client.field() == nullptr) {
+    return;
+  }
+  client.OnAttack(request, draws, std::chrono::steady_clock::now());
+}
+
+// CUserLocal::ThrowGrenade 0x14CC4E0
+LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserThrowGrenade) {
+  game::combat::ThrowGrenadeRequest request;
+  if (!request.Decode(packet)) {
+    util::LogWarn("[Channel] {} grenade throw malformed",
+                  client.character_id());
+    return;
+  }
+  client.OnThrowGrenade(request, std::chrono::steady_clock::now());
+}
+
+// CGrenade::OnLimitTime 0x8D9B00
+LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserDestroyGrenade) {
+  game::combat::DestroyGrenadeRequest request;
+  if (!request.Decode(packet)) {
+    util::LogWarn("[Channel] {} grenade end malformed", client.character_id());
+    return;
+  }
+  client.OnDestroyGrenade(request);
 }
 
 }  // namespace lonems::server

@@ -254,8 +254,23 @@ int Run() {
       channel_servers.back()->set_friend_service(
           *friends.Find(static_cast<uint8_t>(world.world_id())));
       channel_servers.back()->set_chat_server(chat_server);
-      channel_servers.back()->Start();
     }
+  }
+  for (const world::World& world : worlds) {
+    std::vector<server::ChannelServer*> world_channels;
+    for (const std::unique_ptr<server::ChannelServer>& channel_server :
+         channel_servers) {
+      if (&channel_server->world() == &world) {
+        world_channels.push_back(channel_server.get());
+      }
+    }
+    for (server::ChannelServer* channel_server : world_channels) {
+      channel_server->set_world_channels(world_channels);
+    }
+  }
+  for (const std::unique_ptr<server::ChannelServer>& channel_server :
+       channel_servers) {
+    channel_server->Start();
   }
 
   server::CashShopServer cash_shop_server(

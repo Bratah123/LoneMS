@@ -28,6 +28,26 @@ std::vector<SkillTableEntry<SkillCooltimeFunction>>& SkillCooltimes() {
   return cooltimes;
 }
 
+std::vector<SkillTableEntry<SkillUseGateFunction>>& SkillUseGates() {
+  static std::vector<SkillTableEntry<SkillUseGateFunction>> gates;
+  return gates;
+}
+
+std::vector<SkillTableEntry<SkillUseGateFunction>>& HeldSkillUseGates() {
+  static std::vector<SkillTableEntry<SkillUseGateFunction>> gates;
+  return gates;
+}
+
+std::vector<SkillTableEntry<SkillTickFunction>>& SkillTicks() {
+  static std::vector<SkillTableEntry<SkillTickFunction>> ticks;
+  return ticks;
+}
+
+std::vector<SkillTableEntry<AffectedAreaTickFunction>>& AffectedAreaTicks() {
+  static std::vector<SkillTableEntry<AffectedAreaTickFunction>> ticks;
+  return ticks;
+}
+
 template <typename Entry>
 bool FreezeTable(std::vector<Entry>& table, const std::string_view kind) {
   std::ranges::stable_sort(table, {}, &Entry::skill_id);
@@ -70,10 +90,33 @@ void RegisterSkillCooltime(const int32_t skill_id,
   SkillCooltimes().push_back({.skill_id = skill_id, .function = rule});
 }
 
+void RegisterSkillUseGate(const int32_t skill_id,
+                          const SkillUseGateFunction gate) {
+  SkillUseGates().push_back({.skill_id = skill_id, .function = gate});
+}
+
+void RegisterHeldSkillUseGate(const int32_t reason,
+                              const SkillUseGateFunction gate) {
+  HeldSkillUseGates().push_back({.skill_id = reason, .function = gate});
+}
+
+void RegisterSkillTick(const int32_t skill_id, const SkillTickFunction tick) {
+  SkillTicks().push_back({.skill_id = skill_id, .function = tick});
+}
+
+void RegisterAffectedAreaTick(const int32_t skill_id,
+                              const AffectedAreaTickFunction tick) {
+  AffectedAreaTicks().push_back({.skill_id = skill_id, .function = tick});
+}
+
 bool FreezeSkillHandlers() {
   const bool handlers = FreezeTable(SkillHandlers(), "skill handlers");
   const bool cooltimes = FreezeTable(SkillCooltimes(), "skill cooltime rules");
-  return handlers && cooltimes;
+  const bool gates = FreezeTable(SkillUseGates(), "skill use gates");
+  const bool held = FreezeTable(HeldSkillUseGates(), "held skill use gates");
+  const bool ticks = FreezeTable(SkillTicks(), "skill ticks");
+  const bool areas = FreezeTable(AffectedAreaTicks(), "affected area ticks");
+  return handlers && cooltimes && gates && held && ticks && areas;
 }
 
 SkillHandlerFunction FindSkillHandler(const int32_t skill_id) {
@@ -82,6 +125,24 @@ SkillHandlerFunction FindSkillHandler(const int32_t skill_id) {
 
 SkillCooltimeFunction FindSkillCooltime(const int32_t skill_id) {
   return FindInTable(SkillCooltimes(), skill_id);
+}
+
+SkillUseGateFunction FindSkillUseGate(const int32_t skill_id) {
+  return FindInTable(SkillUseGates(), skill_id);
+}
+
+SkillUseGateFunction FindHeldSkillUseGate(const int32_t reason) {
+  return FindInTable(HeldSkillUseGates(), reason);
+}
+
+bool HasHeldSkillUseGates() { return !HeldSkillUseGates().empty(); }
+
+SkillTickFunction FindSkillTick(const int32_t skill_id) {
+  return FindInTable(SkillTicks(), skill_id);
+}
+
+AffectedAreaTickFunction FindAffectedAreaTick(const int32_t skill_id) {
+  return FindInTable(AffectedAreaTicks(), skill_id);
 }
 
 }  // namespace lonems::game::skill

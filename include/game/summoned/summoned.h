@@ -102,6 +102,8 @@ struct SummonedAttackInfo {
 [[nodiscard]] bool IsSupportedSummonedSkill(int32_t skill_id);
 // CSummoned::SetDamaged 0xD50560 adds the mob object id only for these
 [[nodiscard]] bool IsSummonedHitWithMobId(int32_t skill_id);
+// CSummoned::TryDoingAttack 0xD586BF waits for LP 756 after each attack
+[[nodiscard]] bool IsSummonedAttackDoneSkill(int32_t skill_id);
 // sub_C69540: the decoys whose HP CSummoned::Init 0xD602F0 sets from x
 [[nodiscard]] bool IsHpDecoySkill(int32_t skill_id);
 // The type a new summon starts with: LONEMS_SUMMONED_TYPE, else the summon node
@@ -178,6 +180,9 @@ class Summoned {
   // CSummoned +0x128, which CSummoned::Init 0xD5FE80 sets for the attacks
   [[nodiscard]] int32_t attack_damage() const { return attack_damage_; }
   void set_attack_damage(const int32_t damage) { attack_damage_ = damage; }
+  // CSummoned +0x130, the mob CSummoned::OnAttackDone 0xD47380 sticks it to
+  [[nodiscard]] uint32_t target_mob_id() const { return target_mob_id_; }
+  void set_target_mob_id(const uint32_t mob_id) { target_mob_id_ = mob_id; }
   // CSummoned::Init 0xD602F0 sets both from x for an HP decoy, 0 for none
   [[nodiscard]] int32_t hp() const { return hp_; }
   [[nodiscard]] int32_t max_hp() const { return max_hp_; }
@@ -246,6 +251,7 @@ class Summoned {
   int32_t look_id_ = 0;
   int32_t bullet_id_ = 0;
   int32_t attack_damage_ = 0;
+  uint32_t target_mob_id_ = 0;
   int32_t hp_ = 0;
   int32_t max_hp_ = 0;
   // CSummoned+0xD8, KMST m_bJaguarActive at that offset (inferred)

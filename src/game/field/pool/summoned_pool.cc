@@ -32,6 +32,7 @@
 #include "game/stat/basic_stat.h"
 #include "game/summoned/summoned.h"
 #include "game/summoned/summoned_handler.h"
+#include "net/client_socket.h"
 #include "net/packets/field/mob_pool_packet.h"
 #include "net/packets/summoned/summoned_packet.h"
 #include "user/user.h"
@@ -48,6 +49,9 @@ using summoned::Summoned;
 using summoned::SummonedClock;
 using summoned::SummonedEnterType;
 using summoned::SummonedLeaveType;
+
+// CSummoned::OnAttackDone 0xD474BD finds no mob 0, so it draws no Miss
+constexpr uint32_t kNoAttackDoneMob = 0;
 
 uint8_t OwnerLevel(const user::User& owner) {
   return owner.character_data().character_stat().level;
@@ -196,6 +200,19 @@ size_t SummonedPool::RemoveOwned(const uint32_t owner_id,
   return count;
 }
 
+std::optional<RemovedSummoned> SummonedPool::RemoveOwnedById(
+    const uint32_t owner_id, const ObjectId summoned_id,
+    const SummonedLeaveType leave, const UserPool& users) {
+  const Summoned* summoned = summoned_.Find(summoned_id);
+  if (summoned == nullptr || summoned->owner_id() != owner_id) {
+    return std::nullopt;
+  }
+  const RemovedSummoned removed{.summoned = *summoned, .leave = leave};
+  users.Broadcast(net::packets::summoned::SummonedLeaveField(*summoned, leave));
+  summoned_.Erase(summoned_id);
+  return removed;
+}
+
 void SummonedPool::ReregisterCarried(user::User& owner, const UserPool& users,
                                      const SummonedClock::time_point now) {
   const std::vector<Summoned> carried =
@@ -304,10 +321,16 @@ void SummonedPool::OnMove(const user::User& owner, const ObjectId id,
 void SummonedPool::OnAttack(Field& field, user::User& owner,
                             summoned::SummonedAttackRequest& request,
                             const SummonedClock::time_point now) {
+  const Summoned* answer_to = nullptr;
   const auto refuse = [&](const std::string_view reason) {
     util::LogWarn("[Summoned] {} summon {} attack (skill {}) refused: {}",
                   owner.character_id(), request.summoned_id, request.skill_id,
                   reason);
+    if (answer_to != nullptr &&
+        summoned::IsSummonedAttackDoneSkill(answer_to->skill_id())) {
+      owner.socket().SendPacket(net::packets::summoned::SummonedAttackDone(
+          *answer_to, false, kNoAttackDoneMob));
+    }
   };
   // The client drew CalcDamage +0xA0 before it sent the attack
   combat::SummonedAttackDraws draws;
@@ -328,6 +351,7 @@ void SummonedPool::OnAttack(Field& field, user::User& owner,
   if (summoned == nullptr) {
     return;
   }
+  answer_to = summoned;
   if (request.skill_id == summoned::kOwnAttackSkillId) {
     request.skill_id = summoned::ResolveSummonedOwnAttack(owner, *summoned);
   }
@@ -364,12 +388,9 @@ void SummonedPool::OnAttack(Field& field, user::User& owner,
                               owner.temporary_stats().WithEndedSince(since));
     }
     if (!grace || !FitsSummonedAttackCount(request, *grace)) {
-      util::LogWarn(
-          "[Summoned] {} summon {} attack (skill {}) refused: {} targets x {} "
-          "lines, at most {} x {}",
-          owner.character_id(), request.summoned_id, request.skill_id,
-          request.target_count, request.hit_count, count.max_targets,
-          count.lines);
+      refuse(std::format("{} targets x {} lines, at most {} x {}",
+                         request.target_count, request.hit_count,
+                         count.max_targets, count.lines));
       return;
     }
     count = *grace;

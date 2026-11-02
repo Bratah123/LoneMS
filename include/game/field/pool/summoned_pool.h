@@ -71,6 +71,10 @@ class SummonedPool {
   size_t RemoveOwned(uint32_t owner_id, int32_t skill_id,
                      summoned::SummonedLeaveType leave, const UserPool& users,
                      std::span<RemovedSummoned> removed);
+  // LP 748 for one summon of the owner, nullopt when it is not the owner's
+  std::optional<RemovedSummoned> RemoveOwnedById(
+      uint32_t owner_id, ObjectId summoned_id,
+      summoned::SummonedLeaveType leave, const UserPool& users);
   // Takes the owner's summons out as the owner leaves, LP 748 to the rest
   void TakeOwned(uint32_t owner_id, const UserPool& users,
                  std::vector<summoned::Summoned>& out);

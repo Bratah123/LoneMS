@@ -97,6 +97,7 @@
 #include "net/packets/wvs_context/message_packet.h"
 #include "net/packets/wvs_context/monster_book_packet.h"
 #include "net/packets/wvs_context/skill_packet.h"
+#include "net/packets/wvs_context/town_portal_packet.h"
 #include "net/packets/wvs_context/wvs_context_packet.h"
 #include "server/server_config.h"
 #include "user/active_look.h"
@@ -302,6 +303,7 @@ void User::OnEnterField(game::field::Field& field, const uint32_t field_id,
 }
 
 void User::OnLeaveField() {
+  ClearGrenades();
   field_ = nullptr;
   // The ids belong to this field's mobs, and the client keeps its set
   if (temporary_stats_.IsSet(
@@ -1514,6 +1516,10 @@ std::optional<game::field::TransferTarget> User::OnSkillUseRequest(
   if (skill == nullptr) {
     return refuse("unknown skill");
   }
+  if (game::skill::IsSkillUseTickSkill(request.skill_id)) {
+    OnSkillUseTick(*skill, request, now);
+    return std::nullopt;
+  }
   if (game::skill::IsKeydownSkill(request.skill_id)) {
     return refuse("a keydown skill, which the attack path takes");
   }
@@ -1524,7 +1530,10 @@ std::optional<game::field::TransferTarget> User::OnSkillUseRequest(
   for (const game::stat::CharacterTemporaryStat disease :
        {game::stat::CharacterTemporaryStat::kSeal,
         game::stat::CharacterTemporaryStat::kStun}) {
-    if (!game::skill::IsSealExemptSkill(request.skill_id) &&
+    const bool exempt = game::skill::IsSealExemptSkill(request.skill_id) ||
+                        (disease == game::stat::CharacterTemporaryStat::kSeal &&
+                         game::skill::IsSealOnlyExemptSkill(request.skill_id));
+    if (!exempt &&
         game::mob::IsMobDiseaseActive(temporary_stats_, disease, now)) {
       util::LogDebug("[User] {} skill {} refused: disease CTS {}",
                      character_id_, request.skill_id,
@@ -1547,6 +1556,10 @@ std::optional<game::field::TransferTarget> User::OnSkillUseRequest(
   }
   if (!game::skill::IsEquippedCorrectWeaponForSkill(*character_data_, *skill)) {
     return refuse("the worn weapon does not fit the skill");
+  }
+  if (const std::optional<std::string_view> gated =
+          CheckSkillUseGates(*skill, level, request)) {
+    return refuse(*gated);
   }
   const bool summon_skill = game::summoned::IsSummonedSkill(request.skill_id);
   if (summon_skill) {
@@ -1586,8 +1599,12 @@ std::optional<game::field::TransferTarget> User::OnSkillUseRequest(
   if (IsSkillCoolingDown(request.skill_id, now)) {
     return refuse("cooltime");
   }
+  constexpr game::combat::ActiveSkillConsume kNoConsume{
+      .result = game::combat::ConsumeResult::kOk};
   const game::combat::ActiveSkillConsume consume =
-      CheckActiveSkillConsume(*this, request.skill_id, level, now, true);
+      game::skill::IsSkillUseWithoutConsume(request.skill_id)
+          ? kNoConsume
+          : CheckActiveSkillConsume(*this, request.skill_id, level, now, true);
   if (!consume.ok()) {
     return refuse(std::format("cost check code {}: {}",
                               static_cast<int32_t>(consume.result),
@@ -1778,6 +1795,21 @@ void User::SetSkillCooltime(const int32_t skill_id, const int32_t seconds,
       net::packets::user::SkillCooltimeSet(skill_id, std::max(seconds, 0)));
 }
 
+size_t User::ResetSkillCooltimes(
+    const std::chrono::steady_clock::time_point now) {
+  std::erase_if(skill_cooltimes_, [&](const SkillCooltime& cooltime) {
+    return cooltime.ready <= now;
+  });
+  const size_t count = skill_cooltimes_.size();
+  for (const SkillCooltime& cooltime : skill_cooltimes_) {
+    socket_->SendPacket(
+        net::packets::user::SkillCooltimeSet(cooltime.skill_id, 0));
+  }
+  skill_cooltimes_.clear();
+  MarkDirty();
+  return count;
+}
+
 bool User::IsSkillCoolingDown(
     const int32_t skill_id,
     const std::chrono::steady_clock::time_point now) const {
@@ -1785,6 +1817,16 @@ bool User::IsSkillCoolingDown(
       skill_cooltimes_, [&](const SkillCooltime& cooltime) {
         return cooltime.skill_id == skill_id && cooltime.ready > now;
       });
+}
+
+std::chrono::steady_clock::duration User::SkillCooltimeLeft(
+    const int32_t skill_id,
+    const std::chrono::steady_clock::time_point now) const {
+  const auto found =
+      std::ranges::find(skill_cooltimes_, skill_id, &SkillCooltime::skill_id);
+  return found != skill_cooltimes_.end() && found->ready > now
+             ? found->ready - now
+             : std::chrono::steady_clock::duration::zero();
 }
 
 game::stat::LearnedSkill User::GetLearnedSkill(const int32_t skill_id) const {
@@ -1992,6 +2034,485 @@ void User::ApplyPartySkill(const wz::SkillEntry& skill, const int32_t level,
   }
 }
 
+size_t User::FindAffectedMembers(
+    const wz::SkillLevelData& data, const uint8_t affected_member_bits,
+    const bool dead_members,
+    const std::span<User*, world::party::kMaxPartyMembers> out) const {
+  if (field_ == nullptr || party_members_.party_id == 0) {
+    return 0;
+  }
+  const bool caster_facing_left = (position_.move_action & 1) != 0;
+  constexpr size_t kSlots = world::party::kMaxPartyMembers;
+  size_t count = 0;
+  for (size_t slot = 0; slot < kSlots; ++slot) {
+    const uint32_t member_id = party_members_.character_ids[slot];
+    if ((affected_member_bits & (1U << (kSlots - 1 - slot))) == 0 ||
+        member_id == 0 || member_id == character_id_) {
+      continue;
+    }
+    User* member = field_->user_pool().Find(member_id);
+    if (member == nullptr || member->dead() != dead_members ||
+        !member->party_members().FindSlot(character_id_) ||
+        !game::skill::IsInPartySkillRange(
+            data, {.x = position_.x, .y = position_.y}, caster_facing_left,
+            {.x = member->position().x, .y = member->position().y})) {
+      continue;
+    }
+    out[count++] = member;
+  }
+  return count;
+}
+
+void User::ApplyPartyHeal(const wz::SkillEntry& skill, const int32_t level,
+                          const uint8_t affected_member_bits,
+                          const int32_t percent) {
+  constexpr int64_t kPercentScale = 100;
+  const auto heal = [percent](User& target) {
+    const int64_t amount =
+        int64_t{target.basic_stat_.mhp} * percent / kPercentScale;
+    if (amount > 0) {
+      target.IncHp(static_cast<int32_t>(amount));
+    }
+  };
+  heal(*this);
+  std::array<User*, world::party::kMaxPartyMembers> members{};
+  const size_t count = FindAffectedMembers(
+      skill.GetLevelData(level), affected_member_bits, false, members);
+  for (User* member : std::span(members).first(count)) {
+    heal(*member);
+    member->socket().SendPacket(
+        net::packets::user::UserEffectLocalSkillAffected(skill.skill_id(),
+                                                         level));
+    field_->user_pool().BroadcastCoalesced(
+        net::packets::user::UserEffectRemoteSkillAffected(
+            member->character_id(), skill.skill_id(), level),
+        member);
+  }
+}
+
+void User::ReviveParty(const wz::SkillEntry& skill, const int32_t level,
+                       const uint8_t affected_member_bits) {
+  std::array<User*, world::party::kMaxPartyMembers> members{};
+  const size_t count = FindAffectedMembers(skill.GetLevelData(level),
+                                           affected_member_bits, true, members);
+  for (User* member : std::span(members).first(count)) {
+    member->ReviveInPlace(skill.skill_id(), level);
+  }
+}
+
+std::optional<std::string_view> User::CheckSkillUseGates(
+    const wz::SkillEntry& skill, const int32_t level,
+    const game::skill::SkillUseRequest& request) const {
+  if (const game::skill::SkillUseGateFunction gate =
+          game::skill::FindSkillUseGate(request.skill_id)) {
+    if (const std::optional<std::string_view> reason =
+            gate(*this, skill, level, request)) {
+      return reason;
+    }
+  }
+  return CheckHeldSkillUseGates(skill, level, request);
+}
+
+std::optional<std::string_view> User::CheckHeldSkillUseGates(
+    const wz::SkillEntry& skill, const int32_t level,
+    const game::skill::SkillUseRequest& request) const {
+  if (!game::skill::HasHeldSkillUseGates()) {
+    return std::nullopt;
+  }
+  for (const game::stat::TemporaryStatEntry& entry :
+       temporary_stats_.entries()) {
+    if (const game::skill::SkillUseGateFunction gate =
+            game::skill::FindHeldSkillUseGate(entry.reason)) {
+      if (const std::optional<std::string_view> reason =
+              gate(*this, skill, level, request)) {
+        return reason;
+      }
+    }
+  }
+  return std::nullopt;
+}
+
+// CWvsContext::OnSkillUseResult 0x16CF270 keeps the hold on 1, ends it on 0
+void User::OnSkillUseTick(const wz::SkillEntry& skill,
+                          const game::skill::SkillUseRequest& request,
+                          const std::chrono::steady_clock::time_point now) {
+  using net::packets::wvs_context::SkillUseResult;
+  const auto answer = [this](const SkillUseResult result) {
+    socket_->SendPacket(
+        net::packets::wvs_context::SkillUseResultPacket(result));
+  };
+  game::combat::KeydownHold* const hold =
+      keydown_hold_ && keydown_hold_->skill_id == request.skill_id &&
+              !keydown_hold_->released
+          ? &*keydown_hold_
+          : nullptr;
+  const bool held = hold != nullptr;
+  const auto end = [&](const std::string_view reason) {
+    util::LogDebug("[User] {} skill {} tick ends the hold: {}", character_id_,
+                   request.skill_id, reason);
+    if (held) {
+      OnSkillCancelRequest(request.skill_id);
+    }
+    answer(SkillUseResult::kEnd);
+  };
+  if (field_ == nullptr || dead()) {
+    end("not alive in a field");
+    return;
+  }
+  if (hold == nullptr) {
+    end("no hold of the skill");
+    return;
+  }
+  for (const game::stat::CharacterTemporaryStat disease :
+       {game::stat::CharacterTemporaryStat::kSeal,
+        game::stat::CharacterTemporaryStat::kStun}) {
+    if (game::mob::IsMobDiseaseActive(temporary_stats_, disease, now)) {
+      end("sealed or stunned");
+      return;
+    }
+  }
+  if (now - last_skill_tick_ < game::constants::kFreezingBreathTickInterval -
+                                   game::constants::kFreezingBreathTickSlack) {
+    answer(SkillUseResult::kContinue);
+    return;
+  }
+  const game::skill::RequestSkillLevel resolved =
+      ResolveRequestSkillLevel(request.skill_id, request.level, now);
+  const game::skill::SkillTickFunction tick =
+      game::skill::FindSkillTick(request.skill_id);
+  if (resolved.refused() || tick == nullptr) {
+    end(tick == nullptr ? "no tick rule" : "not learned");
+    return;
+  }
+  last_skill_tick_ = now;
+  hold->last_request = now;
+  if (!tick(*this, skill, resolved.level, request)) {
+    end("its rule ended it");
+    return;
+  }
+  answer(SkillUseResult::kContinue);
+}
+
+void User::OnThrowGrenade(const game::combat::ThrowGrenadeRequest& request,
+                          const std::chrono::steady_clock::time_point now) {
+  const auto drop = [&](const std::string_view reason) {
+    util::LogWarn("[User] {} grenade {} of skill {} refused: {}", character_id_,
+                  request.key, request.skill_id, reason);
+  };
+  if (field_ == nullptr || dead()) {
+    drop("not alive in a field");
+    return;
+  }
+  const wz::SkillEntry* skill = wz::SkillInfo::Get().GetSkill(request.skill_id);
+  if (skill == nullptr || !game::combat::IsRushBombSkill(request.skill_id)) {
+    drop("not a grenade skill");
+    return;
+  }
+  const game::skill::RequestSkillLevel resolved = ResolveRequestSkillLevel(
+      request.skill_id, game::skill::kNoSentSkillLevel, now);
+  if (resolved.refused()) {
+    drop("not learned");
+    return;
+  }
+  if (std::abs(request.x - position_.x) > game::constants::kGrenadeThrowSlack ||
+      std::abs(request.thrower_y - position_.y) >
+          game::constants::kGrenadeThrowSlack) {
+    drop("thrown away from the user");
+    return;
+  }
+  if (grenades_.Find(request.key) != nullptr ||
+      IsSkillCoolingDown(request.skill_id, now)) {
+    drop("a live key or the cooltime");
+    return;
+  }
+  const game::combat::ActiveSkillConsume consume = CheckActiveSkillConsume(
+      *this, request.skill_id, resolved.level, now, true);
+  if (!consume.ok()) {
+    drop(game::combat::ConsumeResultName(consume.result));
+    return;
+  }
+  const wz::SkillLevelData data = skill->GetLevelData(resolved.level);
+  const std::chrono::milliseconds time =
+      request.skill_id ==
+              game::skill::SkillIdValue(
+                  game::skill::SkillId::kArchmageThunderColdFrozenOrb)
+          ? std::chrono::milliseconds(std::max(data.time(), 1))
+          : std::chrono::seconds(std::max(data.time(), 1));
+  const auto life = std::min<std::chrono::milliseconds>(
+                        time, game::constants::kGrenadeMaxLife) +
+                    game::constants::kGrenadeLifeSlack;
+  if (!grenades_.Add(game::combat::Grenade{.key = request.key,
+                                           .skill_id = request.skill_id,
+                                           .level = resolved.level,
+                                           .expires = now + life,
+                                           .last_pass = std::nullopt})) {
+    drop("no free grenade slot");
+    return;
+  }
+  if (!TakeSkillCooltime(*skill, resolved.level, now)) {
+    grenades_.Remove(request.key);
+    drop("cooltime");
+    return;
+  }
+  if (consume.mp > 0) {
+    IncMp(-consume.mp);
+  }
+  if (consume.hp > 0) {
+    IncHp(-consume.hp);
+  }
+  field_->user_pool().Broadcast(net::packets::user_remote::UserThrowGrenade(
+                                    character_id_, request, resolved.level),
+                                this);
+}
+
+void User::OnDestroyGrenade(
+    const game::combat::DestroyGrenadeRequest& request) {
+  if (!grenades_.Remove(request.key) || field_ == nullptr) {
+    return;
+  }
+  field_->user_pool().Broadcast(
+      net::packets::user_remote::UserDestroyGrenade(character_id_, request.key),
+      this);
+}
+
+void User::ClearGrenades() {
+  std::array<uint32_t, game::constants::kMaxGrenades> keys{};
+  const size_t count = grenades_.TakeAll(keys);
+  if (field_ == nullptr) {
+    return;
+  }
+  for (const uint32_t key : std::span(keys).first(count)) {
+    field_->user_pool().Broadcast(
+        net::packets::user_remote::UserDestroyGrenade(character_id_, key),
+        this);
+  }
+}
+
+bool User::TakeGrenadePass(const game::combat::AttackRequest& request,
+                           const wz::SkillLevelData& data,
+                           const std::chrono::steady_clock::time_point now) {
+  if (!game::combat::IsRushBombSkill(request.skill_id) ||
+      grenades_.Find(request.grenade) == nullptr) {
+    return false;
+  }
+  const std::chrono::milliseconds interval =
+      std::max(std::chrono::milliseconds(data.attack_delay()) -
+                   game::constants::kGrenadePassSlack,
+               std::chrono::milliseconds::zero());
+  return grenades_.TakePass(request.grenade, request.skill_id, interval, now);
+}
+
+std::optional<std::string_view> User::CheckAreaDotAttack(
+    const game::combat::AttackRequest& request, const wz::SkillLevelData& data,
+    const std::chrono::steady_clock::time_point now) {
+  if (field_ == nullptr || !game::skill::IsAreaDotSkill(request.skill_id)) {
+    return "not an area skill";
+  }
+  if (request.target_count > game::constants::kMaxAreaDotTargets) {
+    return "too many targets";
+  }
+  game::field::AffectedAreaPool& areas = field_->affected_area_pool();
+  const std::chrono::milliseconds sub_time =
+      data.sub_time() > 0 ? std::chrono::milliseconds(data.sub_time())
+                          : game::constants::kAreaTick;
+  const std::chrono::milliseconds interval =
+      std::max(sub_time - game::constants::kAreaDotSlack,
+               std::chrono::milliseconds::zero());
+  for (const game::combat::AttackTarget& target : request.target_list()) {
+    const game::field::FieldPoint point{.x = target.x, .y = target.y};
+    const auto inside = std::ranges::find_if(
+        areas.areas(), [&](const game::field::AffectedArea& area) {
+          return area.owner_id == character_id_ &&
+                 area.skill_id == request.skill_id &&
+                 area.rect.Contains(point, game::constants::kAreaDotRectSlack);
+        });
+    if (inside == areas.areas().end()) {
+      return "a target outside every own area";
+    }
+    if (!areas.TakeDotHit(inside->id, target.mob_id, interval, now)) {
+      return "a target hit again before the area's subTime";
+    }
+  }
+  return std::nullopt;
+}
+
+void User::UpdateSkillObjects(const std::chrono::steady_clock::time_point now) {
+  if (!grenades_.empty()) {
+    std::array<uint32_t, game::constants::kMaxGrenades> keys{};
+    const size_t count = grenades_.TakeExpired(now, keys);
+    for (const uint32_t key : std::span(keys).first(count)) {
+      field_->user_pool().Broadcast(
+          net::packets::user_remote::UserDestroyGrenade(character_id_, key),
+          this);
+    }
+  }
+  if (town_portal_ && now >= town_portal_->portal.expires) {
+    town_portal_.reset();
+    PublishTownPortal();
+  }
+}
+
+world::party::TownPortal User::TownPortalData() const {
+  if (!town_portal_) {
+    return {};
+  }
+  return world::party::TownPortal{
+      .town_id = static_cast<uint32_t>(town_portal_->town_id),
+      .field_id = static_cast<uint32_t>(town_portal_->field.field_id),
+      .skill_id = town_portal_->portal.skill_id,
+      .x = town_portal_->portal.x,
+      .y = town_portal_->portal.y};
+}
+
+void User::PublishTownPortal() {
+  if (party_members_.party_id != 0) {
+    if (world_notifier_ != nullptr) {
+      world_notifier_->OnTownPortalChanged(*this, TownPortalData());
+    }
+    return;
+  }
+  socket_->SendPacket(net::packets::wvs_context::TownPortal(TownPortalData()));
+}
+
+void User::set_party_members(const world::party::PartyMembers& members) {
+  const bool was_in_party = party_members_.party_id != 0;
+  party_members_ = members;
+  const bool in_party = members.party_id != 0;
+  if (!town_portal_ || was_in_party == in_party) {
+    return;
+  }
+  if (in_party) {
+    socket_->SendPacket(
+        net::packets::wvs_context::TownPortal(world::party::TownPortal{}));
+  }
+  PublishTownPortal();
+}
+
+void User::OpenTownPortal(const int32_t skill_id, const int32_t town_id,
+                          const game::field::FieldPoint point,
+                          const std::chrono::steady_clock::duration life) {
+  if (field_ == nullptr) {
+    return;
+  }
+  CloseTownPortal(game::field::TownPortalRemoveType::kInstant);
+  const game::field::TownPortal portal{
+      .owner_id = character_id_,
+      .skill_id = skill_id,
+      .x = static_cast<int16_t>(point.x),
+      .y = static_cast<int16_t>(point.y),
+      .expires = std::chrono::steady_clock::now() + life};
+  field_->town_portal_pool().Create(portal, field_->user_pool());
+  town_portal_ = game::field::TownPortalRecord{
+      .field = field_->key(), .town_id = town_id, .portal = portal};
+  PublishTownPortal();
+}
+
+void User::CloseTownPortal(const game::field::TownPortalRemoveType remove) {
+  if (!town_portal_) {
+    return;
+  }
+  const game::field::FieldKey door_field = town_portal_->field;
+  town_portal_.reset();
+  if (field_ != nullptr && field_->key() == door_field) {
+    field_->town_portal_pool().Remove(character_id_, remove,
+                                      field_->user_pool());
+  } else if (world_notifier_ != nullptr) {
+    world_notifier_->OnTownPortalRemoved(*this, door_field, remove);
+  }
+  PublishTownPortal();
+}
+
+namespace {
+
+// Map.wz portal type 6 (tp): the town points CField::GetTownPortalPos reads
+constexpr int32_t kTownPortalPointType = 6;
+
+// GetTownPortalPos 0x783BF0: point slot, else the first, else none
+std::optional<game::field::FieldPoint> FindTownPortalPoint(
+    const wz::FieldTemplate& town, const size_t slot) {
+  std::optional<game::field::FieldPoint> first;
+  size_t index = 0;
+  for (const wz::Portal& portal : town.portals()) {
+    if (portal.type != kTownPortalPointType) {
+      continue;
+    }
+    const game::field::FieldPoint point{.x = portal.x, .y = portal.y};
+    if (index++ == slot) {
+      return point;
+    }
+    if (!first) {
+      first = point;
+    }
+  }
+  return first;
+}
+
+}  // namespace
+
+std::optional<game::field::TransferTarget> User::OnEnterTownPortalRequest(
+    const uint32_t owner_id, const game::field::TownPortalEnterMode mode,
+    const std::optional<game::field::TownPortalRecord>& owner_portal) {
+  const auto answer = [this] {
+    socket_->SendPacket(net::packets::wvs_context::StatChanged(
+        *character_data_, 0, ExclRequestAnswer()));
+  };
+  const auto refuse = [&](const std::string_view reason) {
+    util::LogWarn("[User] {} door of {} refused: {}", character_id_, owner_id,
+                  reason);
+    answer();
+    return std::nullopt;
+  };
+  if (field_ == nullptr || dead()) {
+    return refuse("not alive in a field");
+  }
+  if (!owner_portal) {
+    return refuse("the owner has no door on this channel");
+  }
+  const std::optional<size_t> slot = party_members_.FindSlot(owner_id);
+  if (owner_id != character_id_ && !slot) {
+    return refuse("the owner is not in the party");
+  }
+  const game::field::FieldPoint position{.x = position_.x, .y = position_.y};
+  game::field::TransferTarget target;
+  if (mode == game::field::TownPortalEnterMode::kFieldDoor) {
+    const game::field::TownPortal* door =
+        field_->town_portal_pool().Find(owner_id);
+    if (field_->key() != owner_portal->field || door == nullptr) {
+      return refuse("no door of the owner in this field");
+    }
+    if (!game::field::IsInTownPortalRect(
+            door->x, door->y, position,
+            game::constants::kTownPortalEnterSlack)) {
+      return refuse("away from the door");
+    }
+    const wz::FieldTemplate* town =
+        wz::FieldInfo::Get().GetField(owner_portal->town_id);
+    if (town == nullptr) {
+      return refuse("the door's town is not in Map.wz");
+    }
+    target.field_id = owner_portal->town_id;
+    target.spawn_position = FindTownPortalPoint(*town, slot.value_or(0));
+  } else {
+    const std::optional<game::field::FieldPoint> point =
+        FindTownPortalPoint(field_->field_template(), slot.value_or(0));
+    if (field_->field_id() != owner_portal->town_id ||
+        field_->instance() != nullptr || !point) {
+      return refuse("not the door's town");
+    }
+    if (!game::field::IsInTownPortalRect(
+            point->x, point->y, position,
+            game::constants::kTownPortalEnterSlack)) {
+      return refuse("away from the town door");
+    }
+    target.field_id = owner_portal->field.field_id;
+    target.instance = owner_portal->field.instance;
+    target.spawn_position = game::field::FieldPoint{
+        .x = owner_portal->portal.x, .y = owner_portal->portal.y};
+  }
+  answer();
+  return target;
+}
+
 void User::SetTemporaryStat(
     const std::span<const game::stat::TemporaryStatEntry> stats) {
   // The client reads no nBuffTimeR, so the server lengthens its own casts
@@ -2185,6 +2706,41 @@ const game::summoned::Summoned* User::CreateSummoned(
       request.summon->position, type, game::summoned::SummonedClock::now());
 }
 
+const game::summoned::Summoned* User::AddSummoned(
+    const wz::SkillEntry& skill, const int32_t level,
+    const game::summoned::SummonedPosition& position) {
+  return AddSummoned(skill, level, position,
+                     game::summoned::GetDefaultSummonedType(skill));
+}
+
+const game::summoned::Summoned* User::AddSummoned(
+    const wz::SkillEntry& skill, const int32_t level,
+    const game::summoned::SummonedPosition& position,
+    const game::summoned::SummonedType type) {
+  if (field_ == nullptr || level < 1 ||
+      std::cmp_greater(level, std::numeric_limits<uint8_t>::max())) {
+    return nullptr;
+  }
+  return field_->summoned_pool().Create(
+      *field_, *this, skill, static_cast<uint8_t>(level), position, type,
+      game::summoned::SummonedClock::now());
+}
+
+bool User::RemoveSummonedById(const game::field::ObjectId summoned_id,
+                              const game::summoned::SummonedLeaveType leave) {
+  if (field_ == nullptr) {
+    return false;
+  }
+  const std::optional<game::field::RemovedSummoned> removed =
+      field_->summoned_pool().RemoveOwnedById(character_id_, summoned_id, leave,
+                                              field_->user_pool());
+  if (!removed) {
+    return false;
+  }
+  OnSummonedRemoved(removed->summoned, removed->leave);
+  return true;
+}
+
 bool User::RemoveSummoned(const int32_t skill_id,
                           const game::summoned::SummonedLeaveType leave) {
   if (field_ == nullptr) {
@@ -2229,6 +2785,27 @@ bool User::SetSummonedType(const int32_t skill_id,
   summoned->set_attack_damage(game::combat::GetSummonedInitDamage(
       game::combat::CharacterDataSkillSource(*character_data_), skill_id,
       summoned->skill_level(), static_cast<int32_t>(type.assist_type)));
+  return true;
+}
+
+bool User::StickSummoned(const game::field::ObjectId summoned_id,
+                         const game::summoned::SummonedType type,
+                         const uint32_t mob_id) {
+  if (field_ == nullptr) {
+    return false;
+  }
+  game::summoned::Summoned* summoned =
+      field_->summoned_pool().Find(summoned_id);
+  if (summoned == nullptr || summoned->owner_id() != character_id_) {
+    return false;
+  }
+  summoned->ChangeType(type);
+  summoned->set_target_mob_id(mob_id);
+  // CSummoned::OnAttackDone 0xD473E2 switches the assist type it attacks with
+  summoned->set_attack_damage(game::combat::GetSummonedInitDamage(
+      game::combat::CharacterDataSkillSource(*character_data_),
+      summoned->skill_id(), summoned->skill_level(),
+      static_cast<int32_t>(type.assist_type)));
   return true;
 }
 
@@ -3137,6 +3714,28 @@ std::optional<std::string_view> User::CheckCharSlotIncItemUse(
     return "at the slot cap";
   }
   return std::nullopt;
+}
+
+bool User::HasSpeakerItem(const int16_t position, const int32_t item_id) const {
+  return game::item::GetSpeakerCashSlotItemType(item_id) !=
+             game::item::SpeakerCashSlotItemType::kNone &&
+         game::inventory::PlanRemoveAt(*character_data_, InventoryType::kCash,
+                                       position, item_id, 1,
+                                       util::NowUnixMillis())
+             .has_value();
+}
+
+bool User::TakeSpeakerItem(const int16_t position, const int32_t item_id) {
+  if (!HasSpeakerItem(position, item_id)) {
+    ApplyInventoryChange({}, true);
+    return false;
+  }
+  const auto change = game::inventory::PlanRemoveAt(
+      *character_data_, InventoryType::kCash, position, item_id, 1,
+      util::NowUnixMillis());
+  ApplyInventoryChange(change ? *change : game::inventory::InventoryChange{},
+                       true);
+  return change.has_value();
 }
 
 void User::RestoreCashItem(const game::inventory::InventoryType tab,
@@ -4829,7 +5428,8 @@ void User::OnAttack(const game::combat::AttackRequest& request,
     skill_level = resolved.level;
     const bool final_attack =
         wz::SkillInfo::Get().IsFinalAttackSkill(request.skill_id) ||
-        game::skill::IsFinalAttackUpgrade(request.skill_id);
+        game::skill::IsFinalAttackUpgrade(request.skill_id) ||
+        game::skill::IsFinalAttackDuringCooltimeSkill(request.skill_id);
     if (final_attack) {
       const bool permitted =
           final_attack_permit_ &&
@@ -4939,9 +5539,47 @@ void User::OnAttack(const game::combat::AttackRequest& request,
         game::combat::MaxRepeatAttacks(*repeat, now));
     return;
   }
+  if (entry != nullptr && !triggered && !request.area_dot) {
+    if (const std::optional<std::string_view> refused = CheckHeldSkillUseGates(
+            *entry, skill_level,
+            game::skill::SkillUseRequest{.skill_id = request.skill_id,
+                                         .level = skill_level,
+                                         .update_time = 0,
+                                         .affected_member_bits = std::nullopt,
+                                         .summon = std::nullopt,
+                                         .target_mobs = {},
+                                         .point = std::nullopt})) {
+      util::LogWarn("[User] {} attack with skill {} refused: {}", character_id_,
+                    request.skill_id, *refused);
+      return;
+    }
+  }
+  bool gated_free = false;
+  if (const game::combat::AttackGateFunction gate =
+          game::combat::FindAttackGate(request.skill_id)) {
+    const game::combat::AttackGate verdict = gate(*this, request, skill, now);
+    if (verdict.result == game::combat::AttackGateResult::kRefuse) {
+      util::LogWarn("[User] {} attack with skill {} refused: {}", character_id_,
+                    request.skill_id, verdict.reason);
+      return;
+    }
+    gated_free = verdict.result == game::combat::AttackGateResult::kAllowFree;
+  }
+  if (request.area_dot) {
+    if (const std::optional<std::string_view> refused =
+            CheckAreaDotAttack(request, skill, now)) {
+      util::LogWarn("[User] {} area attack with skill {} refused: {}",
+                    character_id_, request.skill_id, *refused);
+      return;
+    }
+  }
+  // Every hit of a thrown grenade carries its key, the throw paid already
+  const bool grenade_pass =
+      !request.area_dot && TakeGrenadePass(request, skill, now);
+  const bool free_pass = gated_free || request.area_dot || grenade_pass;
   // TryDoingBox2DAttack 0x1549670 sends a body's attack with no MP check
   const bool costless = request.skill_id == 0 || triggered || body || repeat ||
-                        field_attack_obj || box;
+                        field_attack_obj || box || free_pass;
   const bool keydown = game::skill::IsKeydownSkill(request.skill_id) && !box;
   if (keydown) {
     const bool expired =
@@ -5022,7 +5660,7 @@ void User::OnAttack(const game::combat::AttackRequest& request,
     }
     bullet_change = *change;
   }
-  if (entry != nullptr && !keydown && !body && !repeat && !box &&
+  if (entry != nullptr && !keydown && !body && !repeat && !box && !free_pass &&
       !TakeSkillCooltime(*entry, skill_level, now)) {
     util::LogWarn("[User] {} attack with skill {} refused: cooltime",
                   character_id_, request.skill_id);
@@ -5111,11 +5749,21 @@ void User::OnFinalAttackRequest(
   if (rng == nullptr) {
     return;
   }
+  const bool cooltime_form = request.cooltime_skill_id != 0;
+  if (cooltime_form && !IsSkillCoolingDown(request.cooltime_skill_id, now)) {
+    util::LogWarn(
+        "[User] {} final attack request for skill {} refused: {} is not "
+        "cooling down",
+        character_id_, request.skill_id, request.cooltime_skill_id);
+    return;
+  }
   const std::expected<game::skill::FinalAttackGrant,
                       game::skill::FinalAttackError>
-      grant = game::skill::PlanFinalAttack(*character_data_, temporary_stats_,
-                                           request, source->hit,
-                                           util::NowUnixMillis(), *rng);
+      grant = cooltime_form ? game::skill::PlanCooltimeFinalAttack(
+                                  *character_data_, request, source->hit, *rng)
+                            : game::skill::PlanFinalAttack(
+                                  *character_data_, temporary_stats_, request,
+                                  source->hit, util::NowUnixMillis(), *rng);
   if (!grant) {
     const game::skill::FinalAttackError error = grant.error();
     if (error == game::skill::FinalAttackError::kNoProc ||
@@ -5252,9 +5900,12 @@ void User::OnHit(const int32_t damage, const int32_t power_transfer) {
     std::ignore = IncExp(-exp_loss, false);
   }
   RemoveAllSummoned(game::summoned::SummonedLeaveType::kUserDead);
+  ClearGrenades();
   if (field_ != nullptr) {
     field_->field_attack_obj_pool().RemoveOwned(character_id_,
                                                 field_->user_pool());
+    field_->affected_area_pool().RemoveOwned(character_id_,
+                                             field_->user_pool());
   }
   util::LogInfo("[User] {} died in field {} and lost {} EXP", character_id_,
                 stat.pos_map, exp_loss);
@@ -6798,8 +7449,23 @@ bool User::TakeRemoteRelay(const std::chrono::steady_clock::time_point now,
 void User::OnSkillPrepareRequest(
     const game::combat::SkillPrepareRequest& request,
     const std::chrono::steady_clock::time_point now) {
-  if (field_ == nullptr || !game::skill::IsKeydownSkill(request.skill_id) ||
-      dead()) {
+  if (field_ == nullptr || dead()) {
+    return;
+  }
+  if (game::skill::IsPreparedSkill(request.skill_id)) {
+    if (!GetLearnedSkill(request.skill_id).learned()) {
+      util::LogWarn("[User] {} prepare {} refused: not learned", character_id_,
+                    request.skill_id);
+      return;
+    }
+    if (TakeRemoteRelay(now, false)) {
+      field_->user_pool().BroadcastCoalesced(
+          net::packets::user_remote::UserSkillPrepare(character_id_, request),
+          this);
+    }
+    return;
+  }
+  if (!game::skill::IsKeydownSkill(request.skill_id)) {
     return;
   }
   const game::skill::RequestSkillLevel resolved =
@@ -6817,9 +7483,10 @@ void User::OnSkillPrepareRequest(
     return;
   }
   const wz::SkillLevelData data = entry->GetLevelData(skill_level);
-  // The cast costs a keydown skill no MP, each of its attacks pays
-  const game::combat::ActiveSkillConsume consume =
-      CheckActiveSkillConsume(*this, request.skill_id, skill_level, now, true);
+  // Attacks pay a keydown's MP, a tick skill sends none so its cast pays
+  const game::combat::ActiveSkillConsume consume = CheckActiveSkillConsume(
+      *this, request.skill_id, skill_level, now,
+      !game::skill::IsSkillUseTickSkill(request.skill_id));
   if (!consume.ok()) {
     util::LogWarn("[User] {} keydown {} refused: cost check code {}: {}",
                   character_id_, request.skill_id,

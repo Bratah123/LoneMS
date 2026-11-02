@@ -1002,6 +1002,10 @@ void AddEpicSkills(const wz::ItemTemplate& item, RealEquipSkillBonus& bonus) {
 
 }  // namespace
 
+bool IsRingSkill(const int32_t skill_id) {
+  return GetRingItemId(skill_id) != 0;
+}
+
 std::string_view SkillLevelSourceName(const SkillLevelSource source) {
   switch (source) {
     case SkillLevelSource::kNone:

@@ -211,6 +211,10 @@ bool IsSummonedHitWithMobId(const int32_t skill_id) {
   return skill_id == skill::SkillIdValue(SkillId::kCrossbowMasterArrowIllusion);
 }
 
+bool IsSummonedAttackDoneSkill(const int32_t skill_id) {
+  return skill_id == skill::SkillIdValue(SkillId::kMageFirePoisonViralSlime);
+}
+
 bool IsHpDecoySkill(const int32_t skill_id) {
   constexpr std::array kHpDecoySkills = {
       SkillId::kCrossbowMasterArrowIllusion, SkillId::kDual5MirroredTarget,

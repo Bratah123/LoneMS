@@ -50,9 +50,6 @@ std::vector<PassiveSkillGateEntry>& PassiveSkillGates() {
   return gates;
 }
 
-// The most distinct skills with hooks one user can be subscribed for
-constexpr size_t kMaxSubscribedSkills = 32;
-
 // The skill ids that have a hook, sorted, filled by FreezeSkillEvents
 std::vector<int32_t>& HookSkills() {
   static std::vector<int32_t> skills;
@@ -110,6 +107,10 @@ std::string_view SkillEventName(const SkillEvent event) {
       return "kDiseaseResisted";
     case SkillEvent::kSummonedHit:
       return "kSummonedHit";
+    case SkillEvent::kTeleported:
+      return "kTeleported";
+    case SkillEvent::kDiseaseIncoming:
+      return "kDiseaseIncoming";
     case SkillEvent::kCount:
       break;
   }
@@ -372,20 +373,12 @@ void SkillEventSubscriptions::Rebuild(const character::CharacterData& character,
                                       const stat::TemporaryStats& temporary,
                                       const SkillValues& values) {
   const std::vector<SkillEventEntry>& table = SkillEventHooks();
-  count_ = 0;
-  overflowed_ = false;
-  std::array<int32_t, kMaxSubscribedSkills> skills{};
-  size_t skill_count = 0;
+  hooks_.clear();
+  skills_.clear();
   const auto add = [&](const int32_t skill_id) {
-    if (!HasSkillEvents(skill_id) ||
-        std::ranges::contains(std::span(skills).first(skill_count), skill_id)) {
-      return;
+    if (HasSkillEvents(skill_id) && !std::ranges::contains(skills_, skill_id)) {
+      skills_.push_back(skill_id);
     }
-    if (skill_count == skills.size()) {
-      overflowed_ = true;
-      return;
-    }
-    skills[skill_count++] = skill_id;
   };
   for (const character::SkillRecord& record : character.skill_records()) {
     if (record.level > 0) {
@@ -401,25 +394,18 @@ void SkillEventSubscriptions::Rebuild(const character::CharacterData& character,
     add(entry.reason);
   }
   values.ForEachSkill(add);
-  const std::span<const int32_t> subscribed =
-      std::span(skills).first(skill_count);
   size_t next = 0;
   for (size_t event = 0; event < kSkillEventCount; ++event) {
-    begin_[event] = count_;
+    begin_[event] = hooks_.size();
     for (;
          next < table.size() && static_cast<size_t>(table[next].event) == event;
          ++next) {
-      if (!std::ranges::contains(subscribed, table[next].skill_id)) {
-        continue;
+      if (std::ranges::contains(skills_, table[next].skill_id)) {
+        hooks_.push_back(static_cast<uint16_t>(next));
       }
-      if (count_ == hooks_.size()) {
-        overflowed_ = true;
-        continue;
-      }
-      hooks_[count_++] = static_cast<uint16_t>(next);
     }
   }
-  begin_[kSkillEventCount] = count_;
+  begin_[kSkillEventCount] = hooks_.size();
 }
 
 std::span<const uint16_t> SkillEventSubscriptions::Get(
@@ -430,6 +416,22 @@ std::span<const uint16_t> SkillEventSubscriptions::Get(
   const auto index = static_cast<size_t>(event);
   return std::span<const uint16_t>(hooks_).subspan(
       begin_[index], begin_[index + 1] - begin_[index]);
+}
+
+SkillEventHookCopy::SkillEventHookCopy(const std::span<const uint16_t> hooks)
+    : count_(hooks.size()) {
+  if (hooks.size() <= inline_.size()) {
+    std::ranges::copy(hooks, inline_.begin());
+  } else {
+    spilled_.assign(hooks.begin(), hooks.end());
+  }
+}
+
+std::span<const uint16_t> SkillEventHookCopy::hooks() const {
+  if (count_ <= inline_.size()) {
+    return std::span(inline_).first(count_);
+  }
+  return spilled_;
 }
 
 void RegisterSkillEvent(const int32_t skill_id, const SkillEvent event,
@@ -571,12 +573,10 @@ void RunSkillEvents(user::User& user, const SkillEvent event,
                   skill_event_depth);
     return;
   }
-  std::array<uint16_t, kMaxSkillEventSubscriptions> run{};
-  const size_t count = std::min(hooks.size(), run.size());
-  std::ranges::copy(hooks.first(count), run.begin());
+  const SkillEventHookCopy run(hooks);
   const std::vector<SkillEventEntry>& table = SkillEventHooks();
   const DepthGuard depth;
-  for (const uint16_t index : std::span(run).first(count)) {
+  for (const uint16_t index : run.hooks()) {
     if (index >= table.size()) {
       continue;
     }
@@ -587,7 +587,9 @@ void RunSkillEvents(user::User& user, const SkillEvent event,
     }
     const int32_t level = user.GetLearnedSkill(entry.skill_id).level;
     entry.hook(user, *entry.skill, level, data);
-    if (event == SkillEvent::kHit && data.hit.prevented) {
+    if ((event == SkillEvent::kHit && data.hit.prevented) ||
+        (event == SkillEvent::kDiseaseIncoming &&
+         data.disease_incoming.prevented)) {
       break;
     }
   }
@@ -595,12 +597,9 @@ void RunSkillEvents(user::User& user, const SkillEvent event,
 
 TemporaryStatEndWatch::TemporaryStatEndWatch(
     const SkillEventSubscriptions& subscriptions,
-    const stat::TemporaryStats& temporary) {
-  const std::span<const uint16_t> hooks =
-      subscriptions.Get(SkillEvent::kTemporaryStatEnded);
-  hook_count_ = std::min(hooks.size(), hooks_.size());
-  std::ranges::copy(hooks.first(hook_count_), hooks_.begin());
-  for (const uint16_t hook : std::span(hooks_).first(hook_count_)) {
+    const stat::TemporaryStats& temporary)
+    : hooks_(subscriptions.Get(SkillEvent::kTemporaryStatEnded)) {
+  for (const uint16_t hook : hooks_.hooks()) {
     const int32_t skill_id = SkillEventHookSkill(hook);
     for (const stat::TemporaryStatEntry& entry : temporary.entries()) {
       if (entry.reason != skill_id) {
@@ -653,8 +652,7 @@ void TemporaryStatEndWatch::Fire(user::User& user,
         .entries =
             std::span<const stat::TemporaryStatEntry>(ended).first(count),
         .reason = reason};
-    RunSkillEvents(user, SkillEvent::kTemporaryStatEnded, data,
-                   std::span(hooks_).first(hook_count_));
+    RunSkillEvents(user, SkillEvent::kTemporaryStatEnded, data, hooks_.hooks());
   }
 }
 }  // namespace lonems::game::skill

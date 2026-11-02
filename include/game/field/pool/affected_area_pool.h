@@ -1,0 +1,107 @@
+#ifndef LONEMS_GAME_FIELD_POOL_AFFECTED_AREA_POOL_H_
+#define LONEMS_GAME_FIELD_POOL_AFFECTED_AREA_POOL_H_
+
+#include <array>
+#include <chrono>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <span>
+
+#include "game/constants/skill_constants.h"
+#include "game/field/field_state.h"
+#include "game/field/object_slots.h"
+#include "game/field/pool/user_pool.h"
+#include "wz/skill_info.h"
+
+namespace lonems::user {
+class User;
+}  // namespace lonems::user
+
+namespace lonems::game::field {
+
+using AffectedAreaClock = std::chrono::steady_clock;
+
+// AFFECTEDAREA +0x38, in field coordinates
+struct AffectedAreaRect {
+  int32_t left = 0;
+  int32_t top = 0;
+  int32_t right = 0;
+  int32_t bottom = 0;
+
+  [[nodiscard]] bool Contains(FieldPoint point, int32_t slack = 0) const;
+};
+
+// The skill's lt / rb around the point, mirrored when it faces right
+[[nodiscard]] std::optional<AffectedAreaRect> MakeSkillRect(
+    const wz::SkillLevelData& data, FieldPoint point, bool left);
+
+// OnAffectedAreaCreated 0x4C6990 u8 -> AFFECTEDAREA+0x04, 2 is an item area
+enum class AffectedAreaType : uint8_t {
+  kUserSkill = 0,
+};
+
+struct AreaDotHit {
+  uint32_t mob_id = 0;
+  AffectedAreaClock::time_point time;
+};
+
+// One area on the field (client AFFECTEDAREA)
+struct AffectedArea {
+  ObjectId id = 0;
+  AffectedAreaType type = AffectedAreaType::kUserSkill;
+  uint32_t owner_id = 0;
+  int32_t skill_id = 0;
+  uint8_t level = 0;
+  AffectedAreaRect rect;
+  int16_t x = 0;
+  int16_t y = 0;
+  AffectedAreaClock::time_point created;
+  AffectedAreaClock::time_point expires;
+  AffectedAreaClock::time_point next_tick;
+  // Holy Fountain's uses left. 0 for an area without uses
+  int32_t uses_left = 0;
+  std::array<AreaDotHit, constants::kMaxAreaDotMobs> dot_hits{};
+  size_t dot_hit_count = 0;
+};
+
+// Client CAffectedAreaPool
+class AffectedAreaPool {
+ public:
+  // LP 846 to the field. Null when the field holds the most areas
+  const AffectedArea* Create(AffectedArea area, const UserPool& users);
+  // LP 848, explode only matters to a Poison Mist
+  void Remove(ObjectId id, bool explode, const UserPool& users);
+  void RemoveOwned(uint32_t owner_id, const UserPool& users);
+
+  [[nodiscard]] const AffectedArea* Find(ObjectId id) const {
+    return areas_.Find(id);
+  }
+  [[nodiscard]] std::span<const AffectedArea> areas() const {
+    return areas_.objects();
+  }
+  [[nodiscard]] size_t CountOwned(uint32_t owner_id, int32_t skill_id) const;
+  // The owner's oldest area of the skill
+  [[nodiscard]] std::optional<ObjectId> FindOldestOwned(uint32_t owner_id,
+                                                        int32_t skill_id) const;
+
+  // False when the area hit the mob sooner than min_interval ago
+  bool TakeDotHit(ObjectId id, uint32_t mob_id,
+                  AffectedAreaClock::duration min_interval,
+                  AffectedAreaClock::time_point now);
+  // One use, removing the area with its last. False when none was left
+  bool TakeUse(ObjectId id, const UserPool& users);
+
+  // LP 846 per area to a user entering
+  void SendEnterField(const user::User& user) const;
+  // Removes expired areas with LP 848. Writes the areas whose tick is due
+  size_t Update(AffectedAreaClock::time_point now, const UserPool& users,
+                std::span<ObjectId, constants::kMaxAreasPerField> due);
+
+ private:
+  ObjectSlots<AffectedArea> areas_;
+};
+
+}  // namespace lonems::game::field
+
+#endif  // LONEMS_GAME_FIELD_POOL_AFFECTED_AREA_POOL_H_

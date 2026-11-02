@@ -77,11 +77,38 @@ std::optional<uint8_t> DecodeAffectedMemberBits(net::InPacket& packet,
   if (HasNoBulletConsumeItem(skill_id)) {
     [[maybe_unused]] const uint32_t bullet_item_id = packet.Decode4();
   }
-  if (!game::skill::IsPartyStatChangeSkill(skill_id) ||
-      packet.remaining() <= kSkillUseTrailerBytes) {
+  if (!game::skill::IsPartyStatChangeSkill(skill_id)) {
+    return std::nullopt;
+  }
+  if (game::skill::HasSkillUseInnerTrailer(skill_id)) {
+    // Without the bits the tail is 7 + 4n bytes, so its size tells
+    if (packet.remaining() % sizeof(uint32_t) != 0) {
+      return std::nullopt;
+    }
+  } else if (packet.remaining() <= kSkillUseTrailerBytes) {
     return std::nullopt;
   }
   return packet.Decode1();
+}
+
+// 0x1540366 and sub_1534EE0 write a u16 and a u8 before the mob list
+void SkipInnerTrailer(net::InPacket& packet, const int32_t skill_id) {
+  if (game::skill::HasSkillUseInnerTrailer(skill_id)) {
+    [[maybe_unused]] const uint16_t inner_delay = packet.Decode2();
+    [[maybe_unused]] const uint8_t inner_flag = packet.Decode1();
+  }
+}
+
+// sub_153B4B0 and DoActiveSkill_RequestRecoveryArea 0x1544020: x, y, u8 0
+[[nodiscard]] std::optional<game::field::FieldPoint> DecodeSkillUsePoint(
+    net::InPacket& packet) {
+  const auto x = static_cast<int16_t>(packet.Decode2());
+  const auto y = static_cast<int16_t>(packet.Decode2());
+  [[maybe_unused]] const uint8_t unknown_point_flag = packet.Decode1();
+  if (packet.failed() || packet.remaining() != 0) {
+    return std::nullopt;
+  }
+  return game::field::FieldPoint{.x = x, .y = y};
 }
 
 // SendSkillUseRequest 0x153FCF0: u8 count, then u32 ids, then the trailer
@@ -128,7 +155,18 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserSkillUseRequest) {
   }
   std::optional<uint8_t> affected_member_bits;
   std::optional<game::summoned::SummonedSkillUse> summon;
-  if (game::summoned::IsSummonedSkill(skill_id)) {
+  std::optional<game::field::FieldPoint> point;
+  if (game::skill::HasSkillUsePoint(skill_id)) {
+    point = DecodeSkillUsePoint(packet);
+    if (!point) {
+      RefuseSkillUse(server, client, skill_id, "malformed point tail");
+      return;
+    }
+  } else if (game::skill::HasSkillUsePartyBits(skill_id)) {
+    // sub_1534EE0 and TryDoingMagicAttack 0x15035C6 always write the bits
+    affected_member_bits = packet.Decode1();
+    SkipInnerTrailer(packet, skill_id);
+  } else if (game::summoned::IsSummonedSkill(skill_id)) {
     // CUserLocal::DoActiveSkill_Summon 0x153DEC0 sends no delay trailer
     game::summoned::SummonedSkillUse use;
     if (!use.Decode(packet, skill_id)) {
@@ -144,6 +182,7 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserSkillUseRequest) {
     }
   } else {
     affected_member_bits = DecodeAffectedMemberBits(packet, skill_id);
+    SkipInnerTrailer(packet, skill_id);
   }
   game::skill::SkillTargetMobs target_mobs;
   if (packet.failed() || (game::skill::IsTargetMobSkill(skill_id) &&
@@ -161,7 +200,8 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserSkillUseRequest) {
               .update_time = update_time,
               .affected_member_bits = affected_member_bits,
               .summon = summon,
-              .target_mobs = target_mobs},
+              .target_mobs = target_mobs,
+              .point = point},
           now);
   if (transfer) {
     server.field_manager().TransferUser(client, *transfer, now);

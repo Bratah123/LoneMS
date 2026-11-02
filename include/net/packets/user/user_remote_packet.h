@@ -5,6 +5,7 @@
 #include <string_view>
 
 #include "game/combat/combat.h"
+#include "game/combat/grenade.h"
 #include "game/guild/guild_mark.h"
 #include "net/packet.h"
 
@@ -38,8 +39,7 @@ struct RemoteAttacker {
                                         int32_t skill_id);
 
 // CUser::OnUserHitByCounter 0x141CCA0 (LP 474): the counter a user took
-[[nodiscard]] OutPacket UserHitByCounter(uint32_t character_id,
-                                         int32_t damage);
+[[nodiscard]] OutPacket UserHitByCounter(uint32_t character_id, int32_t damage);
 
 // sub_1572BC0 (LP 554): the user's guild name, "" for none
 [[nodiscard]] OutPacket UserGuildNameChanged(uint32_t character_id,
@@ -48,6 +48,14 @@ struct RemoteAttacker {
 // CUserRemote::OnGuildMarkChanged 0x1567E50 (LP 555)
 [[nodiscard]] OutPacket UserGuildMarkChanged(
     uint32_t character_id, const game::guild::GuildMark& mark);
+
+// CUserRemote::OnThrowGrenade 0x15684D0 (LP 575), the thrower's CP 257
+[[nodiscard]] OutPacket UserThrowGrenade(
+    uint32_t character_id, const game::combat::ThrowGrenadeRequest& request,
+    int32_t level);
+
+// CUserRemote::OnDestroyGrenade 0x15685B0 (LP 563)
+[[nodiscard]] OutPacket UserDestroyGrenade(uint32_t character_id, uint32_t key);
 
 }  // namespace lonems::net::packets::user_remote
 

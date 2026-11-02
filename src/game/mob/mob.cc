@@ -186,7 +186,17 @@ MobStatClock::time_point Mob::next_deadline() const {
   if (behavior_ != nullptr) {
     deadline = std::min(deadline, behavior_->wake_at());
   }
-  return deadline;
+  return std::min(deadline, next_burn_tick());
+}
+
+MobStatClock::time_point Mob::next_burn_tick() const {
+  MobStatClock::time_point next = MobStatClock::time_point::max();
+  for (const BurnedInfo& burn : burned_infos()) {
+    if (burn.interval > 0 && burn.next_tick <= burn.end) {
+      next = std::min(next, burn.next_tick);
+    }
+  }
+  return next;
 }
 
 int64_t Mob::Heal(const int64_t amount) {
@@ -469,9 +479,12 @@ MobStatFlags Mob::SetBurned(const BurnedInfo& burn) {
   });
   if (same != held.end()) {
     BurnedInfo next = burn;
-    if (burn.max_super_pos > 0 && same->next_tick <= same->end) {
-      next.super_pos = std::min(same->super_pos + 1, burn.max_super_pos);
+    // A refresh keeps the running cadence, or reapplying faster starves ticks
+    if (same->next_tick <= same->end) {
       next.next_tick = same->next_tick;
+      if (burn.max_super_pos > 0) {
+        next.super_pos = std::min(same->super_pos + 1, burn.max_super_pos);
+      }
     }
     *same = next;
   } else if (burned_info_count_ < burned_infos_.size()) {

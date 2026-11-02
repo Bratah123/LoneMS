@@ -1,5 +1,5 @@
 --!strict
--- Gritto (2081200), Leafre, the forests during A True Explorer (1453)
+-- Gritto (2081200), Leafre, The Pinnacle of Strength (1452) and A True Explorer (1453)
 local advancement = require("lib/job_advancement")
 
-advancement.offerForest(npc, user, 1453)
+advancement.fourthJobPriest(npc, user, 1452, 1453)

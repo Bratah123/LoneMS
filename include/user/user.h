@@ -24,10 +24,12 @@
 #include "game/combat/calc_damage/set_damaged.h"
 #include "game/combat/combat.h"
 #include "game/combat/damage_replay.h"
+#include "game/combat/grenade.h"
 #include "game/combat/summoned_damage_replay.h"
 #include "game/constants/friend_constants.h"
 #include "game/constants/trunk_constants.h"
 #include "game/familiar/familiar.h"
+#include "game/field/pool/town_portal_pool.h"
 #include "game/inventory/inventory_change.h"
 #include "game/inventory/item_sn_allocator.h"
 #include "game/item/item_slot.h"
@@ -534,9 +536,8 @@ class User : public std::enable_shared_from_this<User> {
   [[nodiscard]] const world::party::PartyMembers& party_members() const {
     return party_members_;
   }
-  void set_party_members(const world::party::PartyMembers& members) {
-    party_members_ = members;
-  }
+  // Moves the door data between LP 107 and the party when the party changes
+  void set_party_members(const world::party::PartyMembers& members);
   // The GuildService's view of this user's guild, guild id 0 for none
   [[nodiscard]] const world::guild::GuildMembership& guild_membership() const {
     return guild_membership_;
@@ -767,6 +768,36 @@ class User : public std::enable_shared_from_this<User> {
   [[nodiscard]] std::optional<game::field::TransferTarget> OnSkillUseRequest(
       const game::skill::SkillUseRequest& request,
       std::chrono::steady_clock::time_point now);
+  // CP 257: LP 575 to the others for a learned grenade skill's throw
+  void OnThrowGrenade(const game::combat::ThrowGrenadeRequest& request,
+                      std::chrono::steady_clock::time_point now);
+  // CP 258: LP 563 to the others
+  void OnDestroyGrenade(const game::combat::DestroyGrenadeRequest& request);
+  // Ends grenades (LP 563) and the door data past their time
+  void UpdateSkillObjects(std::chrono::steady_clock::time_point now);
+  // Heals the user and each valid member of the bits by percent of max HP
+  void ApplyPartyHeal(const wz::SkillEntry& skill, int32_t level,
+                      uint8_t affected_member_bits, int32_t percent);
+  // Revives each valid dead member of the bits where it lies
+  void ReviveParty(const wz::SkillEntry& skill, int32_t level,
+                   uint8_t affected_member_bits);
+  // Replaces the user's door with one at point in this field, to town
+  void OpenTownPortal(int32_t skill_id, int32_t town_id,
+                      game::field::FieldPoint point,
+                      std::chrono::steady_clock::duration life);
+  // The door leaves its field and the door data is cleared
+  void CloseTownPortal(game::field::TownPortalRemoveType remove);
+  [[nodiscard]] const std::optional<game::field::TownPortalRecord>&
+  town_portal() const {
+    return town_portal_;
+  }
+  // The door data the party or LP 107 carries, none without a door
+  [[nodiscard]] world::party::TownPortal TownPortalData() const;
+  // CP 343 against the owner's door record. Where it sends the user
+  [[nodiscard]] std::optional<game::field::TransferTarget>
+  OnEnterTownPortalRequest(
+      uint32_t owner_id, game::field::TownPortalEnterMode mode,
+      const std::optional<game::field::TownPortalRecord>& owner_portal);
   // CP 143: shows a learned skill's effect to the field as LP 550. A super
   // nova's opens the repeat when no CP 229 did, once per repeat. No reply
   void OnSkillEffectRequest(const game::combat::SkillEffectRequest& request,
@@ -778,7 +809,11 @@ class User : public std::enable_shared_from_this<User> {
   // Starts or replaces a cooltime with LP 745. 0 seconds ends it
   void SetSkillCooltime(int32_t skill_id, int32_t seconds,
                         std::chrono::steady_clock::time_point now);
+  // Ends every running cooltime with LP 745, returns how many ran
+  size_t ResetSkillCooltimes(std::chrono::steady_clock::time_point now);
   [[nodiscard]] bool IsSkillCoolingDown(
+      int32_t skill_id, std::chrono::steady_clock::time_point now) const;
+  [[nodiscard]] std::chrono::steady_clock::duration SkillCooltimeLeft(
       int32_t skill_id, std::chrono::steady_clock::time_point now) const;
   // CSkillInfo::GetSkillLevel 0xCDA730 on this character, level 0 if unlearned
   [[nodiscard]] game::stat::LearnedSkill GetLearnedSkill(
@@ -845,6 +880,20 @@ class User : public std::enable_shared_from_this<User> {
       int32_t skill_id) const;
   // What newcomers see. The owner's client switches its own summon
   bool SetSummonedType(int32_t skill_id, game::summoned::SummonedType type);
+  // One summon's type and target after an LP 756 stuck it to a mob
+  bool StickSummoned(game::field::ObjectId summoned_id,
+                     game::summoned::SummonedType type, uint32_t mob_id);
+  // A summon of the skill at a spot, keeping the user's others of it
+  const game::summoned::Summoned* AddSummoned(
+      const wz::SkillEntry& skill, int32_t level,
+      const game::summoned::SummonedPosition& position);
+  const game::summoned::Summoned* AddSummoned(
+      const wz::SkillEntry& skill, int32_t level,
+      const game::summoned::SummonedPosition& position,
+      game::summoned::SummonedType type);
+  // Removes one summon the user owns, with its kSummonedRemoved hooks
+  bool RemoveSummonedById(game::field::ObjectId summoned_id,
+                          game::summoned::SummonedLeaveType leave);
   // Runs the summon skill's kSummonedRemoved hooks for a summon that left
   void OnSummonedRemoved(const game::summoned::Summoned& summoned,
                          game::summoned::SummonedLeaveType leave);
@@ -1020,6 +1069,10 @@ class User : public std::enable_shared_from_this<User> {
   // CP 194's refusal, nullopt when the coupon may raise the character slots
   [[nodiscard]] std::optional<std::string_view> CheckCharSlotIncItemUse(
       int16_t position, int32_t item_id) const;
+  // CP 172 megaphones: false when no unexpired one is at the cash position
+  [[nodiscard]] bool HasSpeakerItem(int16_t position, int32_t item_id) const;
+  // Takes one and unlocks the client either way. False when it was not there
+  bool TakeSpeakerItem(int16_t position, int32_t item_id);
   // CP 160 potions. Every refusal still answers LP 42 with byte 1
   void OnStatChangeItemUseRequest(int16_t position, int32_t item_id,
                                   std::chrono::steady_clock::time_point now);
@@ -1355,6 +1408,34 @@ class User : public std::enable_shared_from_this<User> {
   // chose, where the server also finds them in range
   void ApplyPartySkill(const wz::SkillEntry& skill, int32_t level,
                        uint8_t affected_member_bits);
+  // The members of the bits in this field and the skill's range
+  size_t FindAffectedMembers(
+      const wz::SkillLevelData& data, uint8_t affected_member_bits, bool dead,
+      std::span<User*, world::party::kMaxPartyMembers> out) const;
+  // The skill and held use gates of a CP 229, nullopt when none refuses
+  [[nodiscard]] std::optional<std::string_view> CheckSkillUseGates(
+      const wz::SkillEntry& skill, int32_t level,
+      const game::skill::SkillUseRequest& request) const;
+  // The held buffs' gates alone, which refuse skill attacks too
+  [[nodiscard]] std::optional<std::string_view> CheckHeldSkillUseGates(
+      const wz::SkillEntry& skill, int32_t level,
+      const game::skill::SkillUseRequest& request) const;
+  // A CP 229 tick of a held skill, always answered with LP 54
+  void OnSkillUseTick(const wz::SkillEntry& skill,
+                      const game::skill::SkillUseRequest& request,
+                      std::chrono::steady_clock::time_point now);
+  // The live grenade an attack carries the key of, its pass taken
+  [[nodiscard]] bool TakeGrenadePass(const game::combat::AttackRequest& request,
+                                     const wz::SkillLevelData& data,
+                                     std::chrono::steady_clock::time_point now);
+  // A CP 109's own live area of its skill, each target inside and paced
+  [[nodiscard]] std::optional<std::string_view> CheckAreaDotAttack(
+      const game::combat::AttackRequest& request,
+      const wz::SkillLevelData& data,
+      std::chrono::steady_clock::time_point now);
+  void ClearGrenades();
+  // The door data to the party when in one, else LP 107
+  void PublishTownPortal();
   // Rebuilds every stat layer after a buff change and lowers HP / MP above it
   void ValidateStat();
   void HealRegen(const game::stat::TemporaryStatEntry& regen,
@@ -1430,6 +1511,10 @@ class User : public std::enable_shared_from_this<User> {
   KeyMappedData key_mapped_;
   game::stat::SecondaryStat secondary_stat_;
   std::optional<game::combat::KeydownHold> keydown_hold_;
+  // The last CP 229 tick of the held IsSkillUseTickSkill
+  std::chrono::steady_clock::time_point last_skill_tick_;
+  game::combat::GrenadeSlots grenades_;
+  std::optional<game::field::TownPortalRecord> town_portal_;
   std::optional<game::combat::RepeatSkill> repeat_skill_;
   std::optional<AcceptedAttack> last_skill_attack_;
   std::optional<FinalAttackPermit> final_attack_permit_;

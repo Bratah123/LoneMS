@@ -58,7 +58,7 @@ bool IsSkill(const int32_t skill_id, const skill::SkillId id) {
 }
 
 // is_super_nova_skill 0xC6CB90
-constexpr std::array<int32_t, 2> kSuperNovaSkills = {4221052, 65121052};
+constexpr std::array kSuperNovaSkills = {4221052, 65121052};
 
 // CUser::OnEffect 0x14659E0 case 1 reads a field after the skill level for
 // these (0x1466A48 to 0x1466F96), which no CP 143 sender writes
@@ -195,10 +195,11 @@ constexpr int32_t kGunBulletCategory = 233;
 // 0xD026F0 lets this claw shoot arrows like a bow
 constexpr int32_t kArrowClawItemId = 1472063;
 
-// The Magic Arrows of Quiver Cartridge, without and with Enchanted Quiver
-constexpr std::array<int32_t, 2> kServerForceAtomSkills = {
+// Quiver Cartridge's Magic Arrows (with and without Enchanted Quiver), Megiddo
+constexpr std::array<int32_t, 3> kServerForceAtomSkills = {
     skill::SkillIdValue(skill::SkillId::kUnknownHunterSkill10),
-    skill::SkillIdValue(skill::SkillId::kBowMasterEnchantedQuiver17)};
+    skill::SkillIdValue(skill::SkillId::kBowMasterEnchantedQuiver17),
+    skill::SkillIdValue(skill::SkillId::kArchmageFirePoisonMegiddoFlameDummy)};
 
 // is_shoot_skill_not_consuming_bullet 0xCDA5F0 compares these
 constexpr std::array<int32_t, 10> kNotConsumingBulletSkills = {
@@ -546,13 +547,18 @@ bool IsShootSkillNotConsumingBullet(const int32_t skill_id) {
 
 bool IsBodyAttackSkill(const int32_t skill_id) {
   return skill_id == kBodyPressureSkill || skill_id == kShieldAttackSkill ||
-         skill_id == kGiantRobotSkill;
+         skill_id == kGiantRobotSkill ||
+         skill::IsTeleportMasterySkill(skill_id);
 }
 
 bool CanBodyAttack(const int32_t skill_id,
                    const stat::TemporaryStats& temporary,
                    const bool has_summoned) {
   using stat::CharacterTemporaryStat;
+  // TryRegisterTeleport 0x14D303D checks the toggle, not which skill set it
+  if (skill::IsTeleportMasterySkill(skill_id)) {
+    return temporary.GetValue(CharacterTemporaryStat::kTeleportMasteryOn) > 0;
+  }
   switch (skill_id) {
     case kBodyPressureSkill:
       return temporary.GetValue(CharacterTemporaryStat::kBodyPressure) != 0;
@@ -620,6 +626,61 @@ std::string_view AttackDecodeResultName(const AttackDecodeResult result) {
   }
   return "unknown";
 }
+
+namespace {
+
+constexpr size_t kMistPointBytes = 5;
+// A v176 magic attack carries one u8 more after the point
+constexpr size_t kMaxMistTailOffset = 1;
+
+// The sender is virtualized, so each tail is read where its size fits
+void DecodeMistTail(net::InPacket& packet, AttackRequest& request) {
+  const bool mist =
+      request.skill_id ==
+      skill::SkillIdValue(skill::SkillId::kMageFirePoisonPoisonMist);
+  const bool eruption =
+      request.skill_id ==
+      skill::SkillIdValue(skill::SkillId::kArchmageFirePoisonMystEruption);
+  if ((!mist && !eruption) || packet.remaining() == 0) {
+    return;
+  }
+  const std::span<const uint8_t> tail = packet.DecodeBuffer(packet.remaining());
+  if (packet.failed()) {
+    return;
+  }
+  const auto read_u16 = [&tail](const size_t at) {
+    return static_cast<int16_t>(tail[at] | (tail[at + 1] << 8));
+  };
+  if (mist) {
+    if (tail.size() < kMistPointBytes) {
+      return;
+    }
+    const size_t at = tail.size() - kMistPointBytes;
+    request.has_mist_point = true;
+    request.mist_forced = tail[at] != 0;
+    request.mist_x = read_u16(at + 1);
+    request.mist_y = read_u16(at + 3);
+    return;
+  }
+  for (size_t offset = 0; offset <= kMaxMistTailOffset && offset < tail.size();
+       ++offset) {
+    const size_t count = tail[offset];
+    if (count == 0 || count > kMaxEruptedAreas ||
+        tail.size() - offset != 1 + (count * sizeof(uint32_t))) {
+      continue;
+    }
+    for (size_t index = 0; index < count; ++index) {
+      const size_t at = offset + 1 + (index * sizeof(uint32_t));
+      request.erupted_areas[index] =
+          static_cast<uint32_t>(tail[at]) | (uint32_t{tail[at + 1]} << 8) |
+          (uint32_t{tail[at + 2]} << 16) | (uint32_t{tail[at + 3]} << 24);
+    }
+    request.erupted_area_count = count;
+    return;
+  }
+}
+
+}  // namespace
 
 // TryDoingMeleeAttack 0x1520C30 and the shoot, magic, Zero and body senders
 AttackDecodeResult AttackRequest::Decode(net::InPacket& packet,
@@ -694,6 +755,9 @@ AttackDecodeResult AttackRequest::Decode(net::InPacket& packet,
     user_x = point_x;
     user_y = point_y;
   }
+  if (!packet.failed() && type == AttackType::kMagic) {
+    DecodeMistTail(packet, *this);
+  }
   constexpr size_t kPointBytes = 4;
   // 0x1584CE0 writes the rect move last, after any job-specific point
   if (!packet.failed() && IsKeydownRectMoveSkill(skill_id) &&
@@ -706,6 +770,45 @@ AttackDecodeResult AttackRequest::Decode(net::InPacket& packet,
   }
   return packet.failed() ? AttackDecodeResult::kMalformed
                          : AttackDecodeResult::kDecoded;
+}
+
+AttackDecodeResult AttackRequest::DecodeAreaDot(net::InPacket& packet) {
+  type = AttackType::kMagic;
+  area_dot = true;
+  field_key = packet.Decode1();
+  const uint8_t mask = packet.Decode1();
+  hit_count = mask & kCountMask;
+  target_count = (mask >> kTargetCountShift) & kCountMask;
+  skill_id = static_cast<int32_t>(packet.Decode4());
+  skill_level = packet.Decode1();
+  skill_crc = packet.Decode4();
+  if (IsZeroSkill(skill_id)) {
+    zero_tag = packet.Decode1();
+  }
+  option = packet.Decode1();
+  option2 = packet.Decode1();
+  const uint16_t action_word = packet.Decode2();
+  action = action_word & kActionMask;
+  left = (action_word >> kLeftShift) != 0;
+  weapon_crc = packet.Decode4();
+  action_type = packet.Decode1();
+  attack_speed = packet.Decode1();
+  update_time = packet.Decode4();
+  unknown_area_dot_key = packet.Decode4();
+  unknown_after_time = packet.Decode4();
+  for (uint8_t index = 0; index < target_count; ++index) {
+    DecodeTarget(packet, hit_count, targets[index]);
+  }
+  point_x = static_cast<int16_t>(packet.Decode2());
+  point_y = static_cast<int16_t>(packet.Decode2());
+  has_attack_point = !packet.failed();
+  has_user_position = has_attack_point;
+  user_x = point_x;
+  user_y = point_y;
+  [[maybe_unused]] const uint32_t repeated_key = packet.Decode4();
+  return packet.failed() || packet.remaining() != 0
+             ? AttackDecodeResult::kMalformed
+             : AttackDecodeResult::kDecoded;
 }
 
 int32_t GetBulletItemId(const character::CharacterData& character,

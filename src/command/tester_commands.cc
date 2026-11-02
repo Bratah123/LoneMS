@@ -98,6 +98,13 @@ LONEMS_COMMAND("pos", kTester, "", "Shows your field and position.") {
                 position.y, position.foothold);
 }
 
+LONEMS_COMMAND("resetcooltimes", kTester, "",
+               "Ends every skill cooltime you have running.") {
+  const size_t count =
+      context.user().ResetSkillCooltimes(std::chrono::steady_clock::now());
+  context.Reply("Ended {} skill cooltimes.", count);
+}
+
 LONEMS_COMMAND("familiars", kTester, "",
                "Lists your familiars, with fatigue after the heal.") {
   user::User& user = context.user();
@@ -276,9 +283,6 @@ LONEMS_COMMAND("skillevents", kTester, "[name]",
   });
   if (!values.empty()) {
     context.Reply(ReplyStyle::kNote, "Values:{}", values);
-  }
-  if (events.overflowed()) {
-    context.Reply(ReplyStyle::kNote, "Some hooks did not fit and do not run.");
   }
 }
 

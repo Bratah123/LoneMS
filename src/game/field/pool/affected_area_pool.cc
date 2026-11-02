@@ -1,0 +1,162 @@
+#include "game/field/pool/affected_area_pool.h"
+
+#include <algorithm>
+#include <chrono>
+#include <optional>
+#include <span>
+
+#include "game/constants/skill_constants.h"
+#include "game/field/field_state.h"
+#include "game/field/object_slots.h"
+#include "game/field/pool/user_pool.h"
+#include "net/packets/field/affected_area_packet.h"
+#include "user/user.h"
+#include "util/log.h"
+#include "wz/skill_info.h"
+
+namespace lonems::game::field {
+
+bool AffectedAreaRect::Contains(const FieldPoint point,
+                                const int32_t slack) const {
+  return point.x >= left - slack && point.x <= right + slack &&
+         point.y >= top - slack && point.y <= bottom + slack;
+}
+
+std::optional<AffectedAreaRect> MakeSkillRect(const wz::SkillLevelData& data,
+                                              const FieldPoint point,
+                                              const bool left) {
+  if (data.lt_x() >= data.rb_x() || data.lt_y() >= data.rb_y()) {
+    return std::nullopt;
+  }
+  return AffectedAreaRect{
+      .left = point.x + (left ? data.lt_x() : -data.rb_x()),
+      .top = point.y + data.lt_y(),
+      .right = point.x + (left ? data.rb_x() : -data.lt_x()),
+      .bottom = point.y + data.rb_y()};
+}
+
+const AffectedArea* AffectedAreaPool::Create(AffectedArea area,
+                                             const UserPool& users) {
+  if (areas_.size() >= constants::kMaxAreasPerField) {
+    util::LogWarn("[AffectedArea] {} skill {} refused: the field is full",
+                  area.owner_id, area.skill_id);
+    return nullptr;
+  }
+  area.next_tick = area.created + constants::kAreaTick;
+  const ObjectId id = areas_.Insert(area);
+  AffectedArea* created = areas_.Find(id);
+  created->id = id;
+  users.Broadcast(net::packets::affected_area::AffectedAreaCreated(*created));
+  util::LogDebug("[AffectedArea] {} created area {} of skill {}",
+                 created->owner_id, id, created->skill_id);
+  return created;
+}
+
+void AffectedAreaPool::Remove(const ObjectId id, const bool explode,
+                              const UserPool& users) {
+  const AffectedArea* area = areas_.Find(id);
+  if (area == nullptr) {
+    return;
+  }
+  users.Broadcast(
+      net::packets::affected_area::AffectedAreaRemoved(*area, explode));
+  areas_.Erase(id);
+}
+
+void AffectedAreaPool::RemoveOwned(const uint32_t owner_id,
+                                   const UserPool& users) {
+  // Erase moves the last area into the hole, which this loop already checked
+  for (size_t i = areas_.size(); i > 0; --i) {
+    const AffectedArea& area = areas_.objects()[i - 1];
+    if (area.owner_id == owner_id) {
+      Remove(area.id, false, users);
+    }
+  }
+}
+
+size_t AffectedAreaPool::CountOwned(const uint32_t owner_id,
+                                    const int32_t skill_id) const {
+  return static_cast<size_t>(
+      std::ranges::count_if(areas_.objects(), [&](const AffectedArea& area) {
+        return area.owner_id == owner_id && area.skill_id == skill_id;
+      }));
+}
+
+std::optional<ObjectId> AffectedAreaPool::FindOldestOwned(
+    const uint32_t owner_id, const int32_t skill_id) const {
+  const AffectedArea* oldest = nullptr;
+  for (const AffectedArea& area : areas_.objects()) {
+    if (area.owner_id == owner_id && area.skill_id == skill_id &&
+        (oldest == nullptr || area.created < oldest->created)) {
+      oldest = &area;
+    }
+  }
+  return oldest != nullptr ? std::optional(oldest->id) : std::nullopt;
+}
+
+bool AffectedAreaPool::TakeDotHit(
+    const ObjectId id, const uint32_t mob_id,
+    const AffectedAreaClock::duration min_interval,
+    const AffectedAreaClock::time_point now) {
+  AffectedArea* area = areas_.Find(id);
+  if (area == nullptr) {
+    return false;
+  }
+  const std::span<AreaDotHit> hits =
+      std::span(area->dot_hits).first(area->dot_hit_count);
+  const auto found = std::ranges::find(hits, mob_id, &AreaDotHit::mob_id);
+  if (found != hits.end()) {
+    if (now - found->time < min_interval) {
+      return false;
+    }
+    found->time = now;
+    return true;
+  }
+  if (area->dot_hit_count < area->dot_hits.size()) {
+    area->dot_hits[area->dot_hit_count++] = {.mob_id = mob_id, .time = now};
+    return true;
+  }
+  *std::ranges::min_element(hits, {}, &AreaDotHit::time) = {.mob_id = mob_id,
+                                                            .time = now};
+  return true;
+}
+
+bool AffectedAreaPool::TakeUse(const ObjectId id, const UserPool& users) {
+  AffectedArea* area = areas_.Find(id);
+  if (area == nullptr || area->uses_left <= 0) {
+    return false;
+  }
+  if (--area->uses_left == 0) {
+    Remove(id, false, users);
+  }
+  return true;
+}
+
+void AffectedAreaPool::SendEnterField(const user::User& user) const {
+  for (const AffectedArea& area : areas_.objects()) {
+    user.socket().SendPacket(
+        net::packets::affected_area::AffectedAreaCreated(area));
+  }
+}
+
+size_t AffectedAreaPool::Update(
+    const AffectedAreaClock::time_point now, const UserPool& users,
+    const std::span<ObjectId, constants::kMaxAreasPerField> due) {
+  // Erase moves the last area into the hole, which this loop already checked
+  for (size_t i = areas_.size(); i > 0; --i) {
+    const AffectedArea& area = areas_.objects()[i - 1];
+    if (now >= area.expires) {
+      Remove(area.id, false, users);
+    }
+  }
+  size_t count = 0;
+  for (AffectedArea& area : areas_.objects()) {
+    if (now >= area.next_tick && count < due.size()) {
+      area.next_tick = now + constants::kAreaTick;
+      due[count++] = area.id;
+    }
+  }
+  return count;
+}
+
+}  // namespace lonems::game::field

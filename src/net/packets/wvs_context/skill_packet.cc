@@ -130,4 +130,10 @@ OutPacket TemporaryStatReset(
   return packet;
 }
 
+OutPacket SkillUseResultPacket(const SkillUseResult result) {
+  OutPacket packet(opcode::Server::kSkillUseResult);
+  packet.Encode1(static_cast<uint8_t>(result));
+  return packet;
+}
+
 }  // namespace lonems::net::packets::wvs_context

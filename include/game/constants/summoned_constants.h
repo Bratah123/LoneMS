@@ -8,7 +8,7 @@
 namespace lonems::game::constants {
 
 // Summons one character may have out at once, every skill together
-inline constexpr size_t kMaxSummonedPerUser = 8;
+inline constexpr size_t kMaxSummonedPerUser = 16;
 
 // How far from an HP decoy the mob a CP 504 names may stand to be reflected
 inline constexpr int32_t kDecoyHitMobRangeX = 600;

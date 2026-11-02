@@ -17,12 +17,14 @@
 #include "game/field/field_instance.h"
 #include "game/field/field_state.h"
 #include "game/field/move_path.h"
+#include "game/field/pool/affected_area_pool.h"
 #include "game/field/pool/drop_pool.h"
 #include "game/field/pool/field_attack_obj_pool.h"
 #include "game/field/pool/mob_pool.h"
 #include "game/field/pool/npc_pool.h"
 #include "game/field/pool/reactor_pool.h"
 #include "game/field/pool/summoned_pool.h"
+#include "game/field/pool/town_portal_pool.h"
 #include "game/field/pool/user_pool.h"
 #include "game/mob/mob_behavior.h"
 #include "game/mob/mob_skill.h"
@@ -165,6 +167,11 @@ class Field {
   NpcReloadCount ReloadFieldData();
 
   [[nodiscard]] bool empty() const { return user_pool_.empty(); }
+  // An empty field with a door still runs its door's time, and stays loaded
+  [[nodiscard]] bool has_town_portals() const {
+    return !town_portal_pool_.empty();
+  }
+  void UpdateTownPortals(FieldClock::time_point now);
   [[nodiscard]] FieldClock::time_point empty_since() const {
     return empty_since_;
   }
@@ -338,6 +345,16 @@ class Field {
   [[nodiscard]] FieldAttackObjPool& field_attack_obj_pool() {
     return field_attack_obj_pool_;
   }
+  [[nodiscard]] const AffectedAreaPool& affected_area_pool() const {
+    return affected_area_pool_;
+  }
+  [[nodiscard]] AffectedAreaPool& affected_area_pool() {
+    return affected_area_pool_;
+  }
+  [[nodiscard]] const TownPortalPool& town_portal_pool() const {
+    return town_portal_pool_;
+  }
+  [[nodiscard]] TownPortalPool& town_portal_pool() { return town_portal_pool_; }
   // The channel's generator, or null when the channel has none
   [[nodiscard]] util::Rng* rng() const { return channel_->rng; }
 
@@ -421,6 +438,8 @@ class Field {
   ReactorPool reactor_pool_;
   SummonedPool summoned_pool_;
   FieldAttackObjPool field_attack_obj_pool_;
+  AffectedAreaPool affected_area_pool_;
+  TownPortalPool town_portal_pool_;
   // The actions this field's mob behaviors queued, never another field's
   mob::MobActionQueue mob_actions_;
   std::array<PendingFieldWarp, constants::kMaxPendingFieldWarps>

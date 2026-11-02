@@ -9,6 +9,8 @@
 #include <memory>
 #include <string>
 #include <unordered_map>
+#include <utility>
+#include <vector>
 
 #include "db/database.h"
 #include "game/field/field_manager.h"
@@ -100,8 +102,14 @@ class ChannelServer : public net::PacketHandler,
   void OnAllianceNoticeRequested(const user::User& user,
                                  std::string notice) override;
   void OnAllianceDestroyRequested(const user::User& user) override;
+  void OnTownPortalChanged(const user::User& user,
+                           const world::party::TownPortal& portal) override;
+  void OnTownPortalRemoved(const user::User& user,
+                           const game::field::FieldKey& field,
+                           game::field::TownPortalRemoveType remove) override;
   void CheckChatLine(ChatLineCheck check) override;
 
+  [[nodiscard]] const world::World& world() const { return world_; }
   [[nodiscard]] const world::Channel& channel() const { return channel_; }
   [[nodiscard]] const std::string& name() const { return tcp_server_.name(); }
   [[nodiscard]] asio::io_context& game_context() { return game_context_; }
@@ -141,6 +149,17 @@ class ChannelServer : public net::PacketHandler,
   // Before Start. Without it no chat login names this channel's users
   void set_chat_server(ChatServer& chat) { chat_server_ = &chat; }
   [[nodiscard]] ChatCharacter MakeChatCharacter(const user::User& user);
+  // Before Start. Every channel server of this world, this one included
+  void set_world_channels(std::vector<ChannelServer*> channels) {
+    world_channels_ = std::move(channels);
+  }
+  // On the game thread: every in-field user of this channel
+  void BroadcastToChannel(const net::OutPacket& packet) const;
+  // Posts the packet to every channel of the world, this one included
+  void BroadcastToWorld(net::OutPacket packet) const;
+  // Broadcasts to the world at start, now when start has passed
+  void BroadcastToWorldAt(net::OutPacket packet,
+                          std::chrono::steady_clock::time_point start);
 
   // The shop snapshot new shop sessions open with, and its reloader
   [[nodiscard]] const std::shared_ptr<const game::shop::ShopInfo>& shops()
@@ -230,6 +249,7 @@ class ChannelServer : public net::PacketHandler,
   world::guild::GuildService* guild_service_ = nullptr;
   world::friends::FriendService* friend_service_ = nullptr;
   ChatServer* chat_server_ = nullptr;
+  std::vector<ChannelServer*> world_channels_;
   net::TcpServer tcp_server_;
 };
 

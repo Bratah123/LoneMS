@@ -336,6 +336,58 @@ enum class CubeCashSlotItemType : int32_t {
                                       : CubeCashSlotItemType::kMiracleCube;
 }
 
+// get_cashslot_item_type 0x55A1D0, the megaphone types of its 507 and 539 cases
+enum class SpeakerCashSlotItemType : int32_t {
+  kNone = 0,
+  kSpeakerChannel = 12,
+  kSpeakerWorld = 13,
+  kItemSpeaker = 14,
+  kSkullSpeakerWorld = 45,
+  kArtSpeakerWorld = 61,
+  kCakeSpeakerWorld = 83,
+  kPieSpeakerWorld = 84,
+  kAvatarMegaphone = 128,
+  kGhostAvatarMegaphone = 142,
+};
+
+// The MapleTV (5075000-5) and SpeakerBridge (5078) types stay kNone
+[[nodiscard]] constexpr SpeakerCashSlotItemType GetSpeakerCashSlotItemType(
+    const int32_t item_id) {
+  constexpr int32_t kAvatarMegaphoneItemGroup = 539;
+  constexpr int32_t kGhostAvatarMegaphoneSub = 10;
+  constexpr int32_t kMapleTvLastKind = 5;
+  const int32_t group = item_id / kItemGroupDivisor;
+  if (group / 10 == kAvatarMegaphoneItemGroup) {
+    return item_id % kItemGroupDivisor == kGhostAvatarMegaphoneSub
+               ? SpeakerCashSlotItemType::kGhostAvatarMegaphone
+               : SpeakerCashSlotItemType::kAvatarMegaphone;
+  }
+  switch (group) {
+    case 5071:
+      return SpeakerCashSlotItemType::kSpeakerChannel;
+    case 5072:
+      return SpeakerCashSlotItemType::kSpeakerWorld;
+    case 5074:
+      return SpeakerCashSlotItemType::kSkullSpeakerWorld;
+    case 5075:
+      return item_id % 10 > kMapleTvLastKind
+                 ? SpeakerCashSlotItemType::kItemSpeaker
+                 : SpeakerCashSlotItemType::kNone;
+    case 5076:
+      return SpeakerCashSlotItemType::kItemSpeaker;
+    case 5077:
+      return SpeakerCashSlotItemType::kArtSpeakerWorld;
+    case 5079:
+      if (item_id % 10 == 1) {
+        return SpeakerCashSlotItemType::kCakeSpeakerWorld;
+      }
+      return item_id % 10 == 2 ? SpeakerCashSlotItemType::kPieSpeakerWorld
+                               : SpeakerCashSlotItemType::kNone;
+    default:
+      return SpeakerCashSlotItemType::kNone;
+  }
+}
+
 // is_new_option_weight_free_miracle_cube_item 0x6DA4C0
 inline constexpr std::array<int32_t, 7> kNewOptionWeightFreeMiracleCubes = {
     2711003, 2711004, 2711005, 2711006, 2711007, 2710002, 2710003};

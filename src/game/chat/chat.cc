@@ -79,4 +79,20 @@ bool UserChat(user::User& user, const std::string_view text,
   return true;
 }
 
+bool IsValidSpeakerText(const std::string_view text, const size_t max_length) {
+  constexpr unsigned char kFirstPrintable = 0x20;
+  if (text.size() > max_length) {
+    return false;
+  }
+  bool blank = true;
+  for (const char c : text) {
+    const auto byte = static_cast<unsigned char>(c);
+    if (byte < kFirstPrintable) {
+      return false;
+    }
+    blank = blank && c == ' ';
+  }
+  return !blank;
+}
+
 }  // namespace lonems::game::chat

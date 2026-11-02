@@ -144,8 +144,9 @@ inline constexpr size_t kMaxBurnedInfos = 16;
 
 // sub_D05860 picks the stats that make LP 768 / 769 carry a move byte
 inline constexpr std::array kMovementAffectingMobStats{
-    MobStatFlag::kStun,    MobStatFlag::kFreeze, MobStatFlag::kRiseByToss,
-    MobStatFlag::kLifting, MobStatFlag::kSmite,  MobStatFlag::kTempMoveAbility,
+    MobStatFlag::kSpeed,           MobStatFlag::kStun,    MobStatFlag::kFreeze,
+    MobStatFlag::kRiseByToss,      MobStatFlag::kLifting, MobStatFlag::kSmite,
+    MobStatFlag::kTempMoveAbility,
 };
 
 [[nodiscard]] bool HasMovementAffectingMobStat(const MobStatFlags& flags);
@@ -307,8 +308,10 @@ class Mob {
     return skill_state_;
   }
   [[nodiscard]] MobSkillState& mutable_skill_state() { return skill_state_; }
-  // The earliest status expiry, MP regen, command expiry or behavior wake
+  // The earliest status expiry, MP regen, command expiry, wake or burn tick
   [[nodiscard]] MobStatClock::time_point next_deadline() const;
+  // max() when no burn has a tick left
+  [[nodiscard]] MobStatClock::time_point next_burn_tick() const;
   // The only way HP goes up. Capped at the max. How much it healed
   int64_t Heal(int64_t amount);
   // False and nothing taken when the mob has less MP than the amount

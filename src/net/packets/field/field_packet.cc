@@ -1,5 +1,7 @@
 #include "net/packets/field/field_packet.h"
 
+#include <algorithm>
+#include <array>
 #include <cstdint>
 #include <string_view>
 
@@ -145,11 +147,18 @@ OutPacket CreateForceAtom(const uint32_t character_id,
   // 0x7B46CE: each atom follows a nonzero u8, a zero one ends the list
   constexpr uint8_t kMoreAtoms = 1;
   constexpr uint8_t kAtomsEnd = 0;
+  // 0x7B4606: these types read a u32 target count before the targets
+  constexpr std::array<int32_t, 10> kTargetListTypes = {2,  3,  6,  7,  11,
+                                                        12, 13, 17, 19, 20};
+  constexpr uint32_t kOneTarget = 1;
   OutPacket packet(opcode::Server::kCreateForceAtom);
   packet.Encode1(kNotFromMob);
   packet.Encode4(character_id);
   packet.Encode4(static_cast<uint32_t>(type));
   packet.Encode1(kToMob);
+  if (std::ranges::contains(kTargetListTypes, static_cast<int32_t>(type))) {
+    packet.Encode4(kOneTarget);
+  }
   packet.Encode4(target_mob_id);
   packet.Encode4(static_cast<uint32_t>(skill_id));
   packet.Encode1(kMoreAtoms);

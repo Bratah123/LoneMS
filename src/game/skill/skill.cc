@@ -160,6 +160,63 @@ constexpr std::array kFinalAttackUpgrades = {
                        .prop_hyper = std::nullopt},
 };
 
+// get_final_attack_during_cooltime_skill 0xC6D370 / 0xC6D350 by job
+struct CooltimeFinalAttack {
+  job::Job job;
+  SkillId cooltime_skill;
+  SkillId final_attack;
+};
+constexpr std::array kCooltimeFinalAttacks = {
+    CooltimeFinalAttack{
+        .job = job::Job::kArchmageFirePoison,
+        .cooltime_skill = SkillId::kArchmageFirePoisonMeteorShower1007,
+        .final_attack = SkillId::kArchmageFirePoisonMeteorShower13},
+    CooltimeFinalAttack{
+        .job = job::Job::kArchmageThunderCold,
+        .cooltime_skill = SkillId::kArchmageThunderColdBlizzard1007,
+        .final_attack = SkillId::kArchmageThunderColdBlizzard14},
+};
+
+// is_teleport_mastery_skill 0xC6B8F0. 0x1E9F9A2 is the sixth, 32111010
+constexpr auto kTeleportMasterySkills = std::to_array<int32_t>({
+    SkillIdValue(SkillId::kMageFirePoisonTeleportMastery),
+    SkillIdValue(SkillId::kMageThunderColdTeleportMastery),
+    SkillIdValue(SkillId::kPriestTeleportMastery),
+    SkillIdValue(SkillId::kFlameWizard3TeleportMastery),
+    SkillIdValue(SkillId::kEvan8TeleportMastery),
+    32111010,
+});
+
+// CUserLocal::TryRegisterTeleport 0x14D2F22 tries these in this order
+constexpr auto kTeleportMasteryLookupOrder = std::to_array<int32_t>({
+    SkillIdValue(SkillId::kMageFirePoisonTeleportMastery),
+    SkillIdValue(SkillId::kMageThunderColdTeleportMastery),
+    SkillIdValue(SkillId::kPriestTeleportMastery),
+    SkillIdValue(SkillId::kEvan8TeleportMastery),
+    SkillIdValue(SkillId::kFlameWizard3TeleportMastery),
+});
+
+// The explorer mage skills of sub_C71FA0
+constexpr std::array kAreaDotSkills = {SkillId::kWizardFirePoisonIgnite,
+                                       SkillId::kWizardThunderColdChillingStep};
+
+constexpr std::array kSkillUsePointSkills = {SkillId::kPriestMysticDoor,
+                                             SkillId::kPriestHolyFountain,
+                                             SkillId::kBeastTamer3EkaExpress};
+
+constexpr std::array kSkillUsePartyBitsSkills = {
+    SkillId::kClericHeal, SkillId::kBishopAngelRay,
+    SkillId::kBishopHeavenDoor1055};
+
+constexpr std::array kSkillUseInnerTrailerSkills = {
+    SkillId::kClericHeal, SkillId::kPriestDispel,
+    SkillId::kBeastTamer4MeowCure};
+
+constexpr std::array kSkillUseTickSkills = {
+    SkillId::kArchmageThunderColdFreezingBreath};
+
+constexpr std::array kPreparedSkills = {SkillId::kMageFirePoisonExplosion};
+
 // is_keydown_skill 0x6E7D20 compares against exactly these ids
 constexpr auto kKeydownSkills = std::to_array<SkillId>({
     SkillId::kDragonKnightLaManchaSpear,
@@ -891,6 +948,10 @@ bool IsPartyReviveSkill(const int32_t skill_id) {
 bool IsTargetMobSkill(const int32_t skill_id) {
   switch (static_cast<SkillId>(skill_id)) {
     case SkillId::kHeroMagicCrash:
+    case SkillId::kArchmageFirePoisonMegiddoFlame:
+    case SkillId::kArchmageThunderColdFreezingBreath:
+    case SkillId::kClericHeal:
+    case SkillId::kPriestDispel:
     case SkillId::kKnightThreaten:
     case SkillId::kPaladinMagicCrash:
     case SkillId::kDarkKnightMagicCrash:
@@ -899,6 +960,10 @@ bool IsTargetMobSkill(const int32_t skill_id) {
     default:
       return false;
   }
+}
+
+bool IsSkillUseWithoutConsume(const int32_t skill_id) {
+  return skill_id == SkillIdValue(SkillId::kBishopHeavenDoor1055);
 }
 
 bool IsFieldTransferSkill(const int32_t skill_id) {
@@ -1452,6 +1517,66 @@ bool IsFinalAttackUpgrade(const int32_t skill_id) {
                              });
 }
 
+bool IsFinalAttackDuringCooltimeSkill(const int32_t skill_id) {
+  return std::ranges::any_of(
+      kCooltimeFinalAttacks, [skill_id](const CooltimeFinalAttack& entry) {
+        return SkillIdValue(entry.final_attack) == skill_id;
+      });
+}
+
+int32_t GetFinalAttackDuringCooltimeSkill(const int32_t job) {
+  for (const CooltimeFinalAttack& entry : kCooltimeFinalAttacks) {
+    if (job == job::JobId(entry.job)) {
+      return SkillIdValue(entry.cooltime_skill);
+    }
+  }
+  return 0;
+}
+
+int32_t GetCooltimeFinalAttack(const int32_t cooltime_skill_id) {
+  for (const CooltimeFinalAttack& entry : kCooltimeFinalAttacks) {
+    if (SkillIdValue(entry.cooltime_skill) == cooltime_skill_id) {
+      return SkillIdValue(entry.final_attack);
+    }
+  }
+  return 0;
+}
+
+std::expected<FinalAttackGrant, FinalAttackError> PlanCooltimeFinalAttack(
+    const character::CharacterData& character,
+    const FinalAttackRequest& request, const bool source_hit, util::Rng& rng) {
+  const int32_t final_skill_id =
+      GetCooltimeFinalAttack(request.cooltime_skill_id);
+  if (final_skill_id == 0 ||
+      GetFinalAttackDuringCooltimeSkill(character.character_stat().job) !=
+          request.cooltime_skill_id) {
+    return std::unexpected(FinalAttackError::kNoFinalAttack);
+  }
+  const SkillLevel cooltime =
+      GetSkillLevel(character, request.cooltime_skill_id);
+  const wz::SkillEntry* skill = wz::SkillInfo::Get().GetSkill(final_skill_id);
+  if (cooltime.entry == nullptr || cooltime.level <= 0 || skill == nullptr) {
+    return std::unexpected(FinalAttackError::kUnknownSkill);
+  }
+  if (!source_hit) {
+    return std::unexpected(FinalAttackError::kSourceMissed);
+  }
+  const int32_t level = std::min(cooltime.level, skill->max_level());
+  if (rng.NextInt(1, kPercent) > skill->GetLevelData(level).prop()) {
+    return std::unexpected(FinalAttackError::kNoProc);
+  }
+  const auto max_delay =
+      static_cast<int32_t>(constants::kMaxFinalAttackDelay.count());
+  return FinalAttackGrant{.source_skill_id = request.cooltime_skill_id,
+                          .skill_id = final_skill_id,
+                          .level = level,
+                          .weapon_type = static_cast<int32_t>(GetWornWeaponType(
+                              character, item::BodyPart::kWeapon)),
+                          .delay = std::clamp(request.delay, 0, max_delay),
+                          .target = request.target,
+                          .point = request.point};
+}
+
 bool IsHeroWillSkill(const int32_t skill_id) {
   return std::ranges::contains(kHeroWillSkills, skill_id);
 }
@@ -1460,6 +1585,46 @@ bool IsSealExemptSkill(const int32_t skill_id) {
   return IsHeroWillSkill(skill_id) ||
          std::ranges::contains(kSealExemptSkills,
                                static_cast<SkillId>(skill_id));
+}
+
+bool IsSealOnlyExemptSkill(const int32_t skill_id) {
+  return skill_id == SkillIdValue(SkillId::kPriestDispel);
+}
+
+bool IsTeleportMasterySkill(const int32_t skill_id) {
+  return std::ranges::contains(kTeleportMasterySkills, skill_id);
+}
+
+std::span<const int32_t> GetTeleportMasteryLookupOrder() {
+  return kTeleportMasteryLookupOrder;
+}
+
+bool IsAreaDotSkill(const int32_t skill_id) {
+  return std::ranges::contains(kAreaDotSkills, static_cast<SkillId>(skill_id));
+}
+
+bool HasSkillUsePoint(const int32_t skill_id) {
+  return std::ranges::contains(kSkillUsePointSkills,
+                               static_cast<SkillId>(skill_id));
+}
+
+bool HasSkillUsePartyBits(const int32_t skill_id) {
+  return std::ranges::contains(kSkillUsePartyBitsSkills,
+                               static_cast<SkillId>(skill_id));
+}
+
+bool HasSkillUseInnerTrailer(const int32_t skill_id) {
+  return std::ranges::contains(kSkillUseInnerTrailerSkills,
+                               static_cast<SkillId>(skill_id));
+}
+
+bool IsSkillUseTickSkill(const int32_t skill_id) {
+  return std::ranges::contains(kSkillUseTickSkills,
+                               static_cast<SkillId>(skill_id));
+}
+
+bool IsPreparedSkill(const int32_t skill_id) {
+  return std::ranges::contains(kPreparedSkills, static_cast<SkillId>(skill_id));
 }
 
 bool IsCorrectWeaponType(const wz::SkillEntry& skill, const int32_t weapon_type,

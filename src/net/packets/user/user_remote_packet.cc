@@ -259,6 +259,30 @@ OutPacket UserSkillCancel(const uint32_t character_id, const int32_t skill_id) {
   return packet;
 }
 
+OutPacket UserThrowGrenade(const uint32_t character_id,
+                           const game::combat::ThrowGrenadeRequest& request,
+                           const int32_t level) {
+  OutPacket packet(opcode::Server::kUserThrowGrenade);
+  packet.Encode4(character_id);
+  packet.Encode4(request.key);
+  packet.Encode4(static_cast<uint32_t>(request.x));
+  packet.Encode4(static_cast<uint32_t>(request.y));
+  packet.Encode4(static_cast<uint32_t>(request.unknown_throw_arg));
+  packet.Encode4(static_cast<uint32_t>(request.skill_id));
+  packet.Encode4(request.summoned_id);
+  packet.Encode4(static_cast<uint32_t>(level));
+  packet.Encode1(request.left ? 1 : 0);
+  packet.Encode4(static_cast<uint32_t>(request.action_speed));
+  return packet;
+}
+
+OutPacket UserDestroyGrenade(const uint32_t character_id, const uint32_t key) {
+  OutPacket packet(opcode::Server::kUserDestroyGrenade);
+  packet.Encode4(character_id);
+  packet.Encode4(key);
+  return packet;
+}
+
 OutPacket UserHitByCounter(const uint32_t character_id, const int32_t damage) {
   OutPacket packet(opcode::Server::kUserHitByCounter);
   packet.Encode4(character_id);

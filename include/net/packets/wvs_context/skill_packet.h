@@ -44,6 +44,14 @@ namespace lonems::net::packets::wvs_context {
     const game::stat::CharacterTemporaryStatFlag& flag,
     game::stat::TemporaryStatClock::time_point now);
 
+// CWvsContext::OnSkillUseResult 0x16CF270: unlocks, 0 ends the hold
+enum class SkillUseResult : uint8_t {
+  kEnd = 0,
+  kContinue = 1,
+};
+// LP 54
+[[nodiscard]] OutPacket SkillUseResultPacket(SkillUseResult result);
+
 }  // namespace lonems::net::packets::wvs_context
 
 #endif  // LONEMS_NET_PACKETS_WVS_CONTEXT_SKILL_PACKET_H_

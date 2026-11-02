@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <span>
 #include <string_view>
+#include <vector>
 
 #include "game/skill/skill_id.h"
 #include "game/stat/temporary_stat.h"
@@ -63,6 +64,10 @@ enum class SkillEvent : uint8_t {
   kDiseaseResisted,
   // A CP 504 hit on a summon, after its HP loss and LP 755
   kSummonedHit,
+  // An accepted teleport skill's CP 229, before its LP 44
+  kTeleported,
+  // A mob disease past the ASR roll, before it applies
+  kDiseaseIncoming,
   kCount,
 };
 
@@ -70,10 +75,10 @@ inline constexpr size_t kSkillEventCount =
     static_cast<size_t>(SkillEvent::kCount);
 // The most entries of one reason a kTemporaryStatEnded event carries
 inline constexpr size_t kMaxEndedTemporaryStats = 8;
-// The most hooks one user subscribes to, over every event
-inline constexpr size_t kMaxSkillEventSubscriptions = 16;
+// Hook copies up to this size stay on the stack
+inline constexpr size_t kInlineSkillEventHooks = 32;
 // The most skills one user keeps SkillValues for
-inline constexpr size_t kMaxSkillValueSkills = 4;
+inline constexpr size_t kMaxSkillValueSkills = 12;
 // The values SkillValues keeps per skill
 inline constexpr size_t kSkillValueCount = 3;
 
@@ -145,6 +150,20 @@ struct SkillEventData {
     // The HP the hit took, after the clamp to what the summon had
     int32_t damage = 0;
   };
+  struct Teleported {
+    int32_t skill_id = 0;
+    // The server position at the CP 229. The move path brings the end
+    int16_t from_x = 0;
+    int16_t from_y = 0;
+  };
+  struct DiseaseIncoming {
+    int32_t mob_skill_id = 0;
+    int32_t mob_skill_level = 0;
+    // The CTS the disease would set
+    stat::CharacterTemporaryStat stat{};
+    // Set by a hook that blocked it: no stat, no later hooks
+    bool prevented = false;
+  };
 
   // Nonzero runs only that skill's hooks: the reason that ended, the summon
   int32_t subject_skill_id = 0;
@@ -158,6 +177,8 @@ struct SkillEventData {
   MobHitMissed mob_hit_missed;
   DiseaseResisted disease_resisted;
   SummonedHit summoned_hit;
+  Teleported teleported;
+  DiseaseIncoming disease_incoming;
 };
 
 // The learned level, 0 for a buff or value held without the skill
@@ -305,16 +326,25 @@ class SkillEventSubscriptions {
                const SkillValues& values);
   // Indexes into the frozen hook table, in the order they run
   [[nodiscard]] std::span<const uint16_t> Get(SkillEvent event) const;
-  [[nodiscard]] bool empty() const { return count_ == 0; }
-  [[nodiscard]] size_t size() const { return count_; }
-  // True when a hook could not be subscribed for lack of room
-  [[nodiscard]] bool overflowed() const { return overflowed_; }
+  [[nodiscard]] bool empty() const { return hooks_.empty(); }
+  [[nodiscard]] size_t size() const { return hooks_.size(); }
 
  private:
-  std::array<uint16_t, kMaxSkillEventSubscriptions> hooks_{};
-  std::array<uint8_t, kSkillEventCount + 1> begin_{};
-  uint8_t count_ = 0;
-  bool overflowed_ = false;
+  std::vector<uint16_t> hooks_;
+  std::vector<int32_t> skills_;
+  std::array<size_t, kSkillEventCount + 1> begin_{};
+};
+
+// A copy of hooks that outlives a Rebuild, on the heap only past the inline
+class SkillEventHookCopy {
+ public:
+  explicit SkillEventHookCopy(std::span<const uint16_t> hooks);
+  [[nodiscard]] std::span<const uint16_t> hooks() const;
+
+ private:
+  std::array<uint16_t, kInlineSkillEventHooks> inline_{};
+  std::vector<uint16_t> spilled_;
+  size_t count_ = 0;
 };
 
 [[nodiscard]] std::string_view SkillEventName(SkillEvent event);
@@ -347,8 +377,7 @@ class TemporaryStatEndWatch {
   void Fire(user::User& user, TemporaryStatEndReason reason) const;
 
  private:
-  std::array<uint16_t, kMaxSkillEventSubscriptions> hooks_{};
-  size_t hook_count_ = 0;
+  SkillEventHookCopy hooks_;
   std::array<stat::TemporaryStatEntry, kMaxEndedTemporaryStats> entries_{};
   size_t entry_count_ = 0;
 };

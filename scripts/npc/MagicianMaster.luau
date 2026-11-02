@@ -2,4 +2,11 @@
 -- Grendel the Really Old (1032001), Magic Library
 local advancement = require("lib/job_advancement")
 
-advancement.secondJobInstructor(npc, user, "Study hard. A Magician's power is earned.")
+advancement.jobInstructor(npc, user, {
+	greeting = "Study hard. A Magician's power is earned.",
+	firstJobQuest = 1402,
+	secondJobQuest = 1414,
+	secondJobTests = { 1415, 1416, 1417 },
+	thirdJobQuest = 1434,
+	thirdJobInstructor = 2020009,
+})

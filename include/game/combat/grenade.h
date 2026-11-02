@@ -1,0 +1,81 @@
+#ifndef LONEMS_GAME_COMBAT_GRENADE_H_
+#define LONEMS_GAME_COMBAT_GRENADE_H_
+
+#include <array>
+#include <chrono>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <span>
+
+#include "game/constants/skill_constants.h"
+#include "net/packet.h"
+
+namespace lonems::game::combat {
+
+using GrenadeClock = std::chrono::steady_clock;
+
+// CP 257 from CUserLocal::ThrowGrenade 0x14CC4E0
+struct ThrowGrenadeRequest {
+  int32_t x = 0;
+  int32_t y = 0;
+  // The thrower's y, which LP 575 does not carry
+  int32_t thrower_y = 0;
+  // DoActiveSkill_NotPrepare_Bomb 0x15406F0 passes 800, LP 575 echoes it
+  int32_t unknown_throw_arg = 0;
+  int32_t skill_id = 0;
+  uint32_t summoned_id = 0;
+  bool left = false;
+  int32_t action_speed = 0;
+  // CGrenade+32, which every CP 105 of the grenade carries
+  uint32_t key = 0;
+
+  [[nodiscard]] bool Decode(net::InPacket& packet);
+};
+
+// CP 258 from CGrenade::OnLimitTime 0x8D9B00
+struct DestroyGrenadeRequest {
+  uint32_t key = 0;
+  // 0x8D9BE7 sends 1 for an end by time or travel, read by no remote
+  uint8_t unknown_destroy_flag = 0;
+  int32_t skill_id = 0;
+
+  [[nodiscard]] bool Decode(net::InPacket& packet);
+};
+
+// One grenade in the air (client CGrenade), owned by its thrower
+struct Grenade {
+  uint32_t key = 0;
+  int32_t skill_id = 0;
+  int32_t level = 0;
+  GrenadeClock::time_point expires;
+  // The last CP 105 pass, so passes keep the skill's attackDelay apart
+  std::optional<GrenadeClock::time_point> last_pass;
+};
+
+// CUser's grenade list, the grenades one user has in the air
+class GrenadeSlots {
+ public:
+  // False when the key is live already or every slot is taken
+  [[nodiscard]] bool Add(const Grenade& grenade);
+  [[nodiscard]] const Grenade* Find(uint32_t key) const;
+  // A pass of the grenade's own skill, at most one per min_interval
+  [[nodiscard]] bool TakePass(uint32_t key, int32_t skill_id,
+                              std::chrono::milliseconds min_interval,
+                              GrenadeClock::time_point now);
+  bool Remove(uint32_t key);
+  // The keys of grenades past their time, which the caller ends
+  size_t TakeExpired(GrenadeClock::time_point now,
+                     std::span<uint32_t, constants::kMaxGrenades> out);
+  // Every live key, then the slots are empty
+  size_t TakeAll(std::span<uint32_t, constants::kMaxGrenades> out);
+  [[nodiscard]] bool empty() const { return count_ == 0; }
+
+ private:
+  std::array<Grenade, constants::kMaxGrenades> grenades_{};
+  size_t count_ = 0;
+};
+
+}  // namespace lonems::game::combat
+
+#endif  // LONEMS_GAME_COMBAT_GRENADE_H_

@@ -260,13 +260,16 @@ void FieldManager::Update(const FieldClock::time_point now) {
   for (const std::unique_ptr<Field>& field : fields_) {
     if (!field->empty()) {
       field->Update(now);
+    } else if (field->has_town_portals()) {
+      field->UpdateTownPortals(now);
     }
   }
   RunPendingWarps(now);
   UpdateInstances(now);
   FlushBroadcasts();
   std::erase_if(fields_, [now](const std::unique_ptr<Field>& field) {
-    return field->empty() && field->empty_since() + kFieldExpireTime < now;
+    return field->empty() && !field->has_town_portals() &&
+           field->empty_since() + kFieldExpireTime < now;
   });
 }
 

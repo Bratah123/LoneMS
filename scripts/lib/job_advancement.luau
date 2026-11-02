@@ -59,6 +59,7 @@ export type FirstJob = {
 -- The Quest.wz 1st job quests: the QR 1406 path, the job, the AP stat and the gift
 advancement.firstJobs = {
 	[1401] = { path = 1, job = 100, gifts = { [1302182] = 1 }, room = "Equip inventory" },
+	[1402] = { path = 2, job = 200, stat = "int", gifts = { [1372043] = 1 }, room = "Equip inventory" },
 	[1403] = {
 		path = 3,
 		job = 300,

@@ -18,6 +18,10 @@ inline constexpr double kBytesPerMiB = 1024.0 * 1024.0;
   return static_cast<int32_t>(std::clamp<int64_t>(value, INT32_MIN, INT32_MAX));
 }
 
+[[nodiscard]] constexpr int16_t ClampToInt16(const int32_t value) {
+  return static_cast<int16_t>(std::clamp<int32_t>(value, INT16_MIN, INT16_MAX));
+}
+
 [[nodiscard]] constexpr uint8_t ClampToUint8(const int32_t value) {
   return static_cast<uint8_t>(std::clamp<int32_t>(value, 0, UINT8_MAX));
 }

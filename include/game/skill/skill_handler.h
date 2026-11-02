@@ -2,11 +2,14 @@
 #define LONEMS_GAME_SKILL_SKILL_HANDLER_H_
 
 #include <array>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <span>
+#include <string_view>
 
+#include "game/field/field_state.h"
 #include "game/skill/skill_id.h"
 #include "game/summoned/summoned.h"
 #include "wz/skill_info.h"
@@ -14,6 +17,11 @@
 namespace lonems::user {
 class User;
 }  // namespace lonems::user
+
+namespace lonems::game::field {
+class Field;
+struct AffectedArea;
+}  // namespace lonems::game::field
 
 namespace lonems::game::skill {
 
@@ -43,6 +51,8 @@ struct SkillUseRequest {
   std::optional<summoned::SummonedSkillUse> summon;
   // The mobs the client found for a skill that lists them
   SkillTargetMobs target_mobs;
+  // The cast point a HasSkillUsePoint skill sends
+  std::optional<field::FieldPoint> point;
 };
 
 using SkillHandlerFunction = void (*)(user::User& user,
@@ -55,15 +65,42 @@ using SkillCooltimeFunction = int32_t (*)(const user::User& user,
                                           const wz::SkillEntry& skill,
                                           int32_t level);
 
+// Why a CP 229 must still be refused, before the cost. nullopt to go on
+using SkillUseGateFunction = std::optional<std::string_view> (*)(
+    const user::User& user, const wz::SkillEntry& skill, int32_t level,
+    const SkillUseRequest& request);
+
+// A CP 229 tick of a held IsSkillUseTickSkill. False ends the hold
+using SkillTickFunction = bool (*)(user::User& user,
+                                   const wz::SkillEntry& skill, int32_t level,
+                                   const SkillUseRequest& request);
+
+// An affected area's effect each kAreaTick, on a copy of the area
+using AffectedAreaTickFunction =
+    void (*)(field::Field& field, const field::AffectedArea& area,
+             std::chrono::steady_clock::time_point now);
+
 // Static init only, before FreezeSkillHandlers
 void RegisterSkillHandler(int32_t skill_id, SkillHandlerFunction handler);
 void RegisterSkillCooltime(int32_t skill_id, SkillCooltimeFunction rule);
+// A gate on casting the skill itself
+void RegisterSkillUseGate(int32_t skill_id, SkillUseGateFunction gate);
+// A gate on casting any skill while the user holds a stat of this reason
+void RegisterHeldSkillUseGate(int32_t reason, SkillUseGateFunction gate);
+void RegisterSkillTick(int32_t skill_id, SkillTickFunction tick);
+void RegisterAffectedAreaTick(int32_t skill_id, AffectedAreaTickFunction tick);
 // Sorts every table. False on a duplicate or an id Skill.wz lacks
 [[nodiscard]] bool FreezeSkillHandlers();
 // nullptr when the skill takes the generic path
 [[nodiscard]] SkillHandlerFunction FindSkillHandler(int32_t skill_id);
 // nullptr when the Skill.wz cooltime applies
 [[nodiscard]] SkillCooltimeFunction FindSkillCooltime(int32_t skill_id);
+[[nodiscard]] SkillUseGateFunction FindSkillUseGate(int32_t skill_id);
+[[nodiscard]] SkillUseGateFunction FindHeldSkillUseGate(int32_t reason);
+// Whether any held gate exists, so a cast skips the walk over its stats
+[[nodiscard]] bool HasHeldSkillUseGates();
+[[nodiscard]] SkillTickFunction FindSkillTick(int32_t skill_id);
+[[nodiscard]] AffectedAreaTickFunction FindAffectedAreaTick(int32_t skill_id);
 
 }  // namespace lonems::game::skill
 
@@ -106,5 +143,66 @@ void RegisterSkillCooltime(int32_t skill_id, SkillCooltimeFunction rule);
       [[maybe_unused]] int32_t level)
 #define LONEMS_SKILL_COOLTIME(skill_id) \
   LONEMS_SKILL_COOLTIME_IMPL(skill_id, __COUNTER__)
+
+#define LONEMS_SKILL_USE_GATE_IMPL(id, register_fn, counter)                   \
+  static std::optional<std::string_view> LONEMS_SKILL_HANDLER_CONCAT(          \
+      LoneMSSkillUseGate, counter)(                                            \
+      const ::lonems::user::User& user, const ::lonems::wz::SkillEntry& skill, \
+      int32_t level, const ::lonems::game::skill::SkillUseRequest& request);   \
+  [[maybe_unused]] static const bool LONEMS_SKILL_HANDLER_CONCAT(              \
+      kLoneMSSkillUseGateRegistered, counter) = [] {                           \
+    ::lonems::game::skill::register_fn(                                        \
+        ::lonems::game::skill::SkillIdValue(id),                               \
+        &LONEMS_SKILL_HANDLER_CONCAT(LoneMSSkillUseGate, counter));            \
+    return true;                                                               \
+  }();                                                                         \
+  static std::optional<std::string_view> LONEMS_SKILL_HANDLER_CONCAT(          \
+      LoneMSSkillUseGate, counter)(                                            \
+      [[maybe_unused]] const ::lonems::user::User& user,                       \
+      [[maybe_unused]] const ::lonems::wz::SkillEntry& skill,                  \
+      [[maybe_unused]] int32_t level,                                          \
+      [[maybe_unused]] const ::lonems::game::skill::SkillUseRequest& request)
+#define LONEMS_SKILL_USE_GATE(skill_id) \
+  LONEMS_SKILL_USE_GATE_IMPL(skill_id, RegisterSkillUseGate, __COUNTER__)
+#define LONEMS_HELD_SKILL_USE_GATE(reason) \
+  LONEMS_SKILL_USE_GATE_IMPL(reason, RegisterHeldSkillUseGate, __COUNTER__)
+
+#define LONEMS_SKILL_TICK_IMPL(skill_id, counter)                            \
+  static bool LONEMS_SKILL_HANDLER_CONCAT(LoneMSSkillTick, counter)(         \
+      ::lonems::user::User & user, const ::lonems::wz::SkillEntry& skill,    \
+      int32_t level, const ::lonems::game::skill::SkillUseRequest& request); \
+  [[maybe_unused]] static const bool LONEMS_SKILL_HANDLER_CONCAT(            \
+      kLoneMSSkillTickRegistered, counter) = [] {                            \
+    ::lonems::game::skill::RegisterSkillTick(                                \
+        ::lonems::game::skill::SkillIdValue(skill_id),                       \
+        &LONEMS_SKILL_HANDLER_CONCAT(LoneMSSkillTick, counter));             \
+    return true;                                                             \
+  }();                                                                       \
+  static bool LONEMS_SKILL_HANDLER_CONCAT(LoneMSSkillTick, counter)(         \
+      [[maybe_unused]] ::lonems::user::User & user,                          \
+      [[maybe_unused]] const ::lonems::wz::SkillEntry& skill,                \
+      [[maybe_unused]] int32_t level,                                        \
+      [[maybe_unused]] const ::lonems::game::skill::SkillUseRequest& request)
+#define LONEMS_SKILL_TICK(skill_id) \
+  LONEMS_SKILL_TICK_IMPL(skill_id, __COUNTER__)
+
+#define LONEMS_AFFECTED_AREA_TICK_IMPL(skill_id, counter)               \
+  static void LONEMS_SKILL_HANDLER_CONCAT(LoneMSAreaTick, counter)(     \
+      ::lonems::game::field::Field & field,                             \
+      const ::lonems::game::field::AffectedArea& area,                  \
+      std::chrono::steady_clock::time_point now);                       \
+  [[maybe_unused]] static const bool LONEMS_SKILL_HANDLER_CONCAT(       \
+      kLoneMSAreaTickRegistered, counter) = [] {                        \
+    ::lonems::game::skill::RegisterAffectedAreaTick(                    \
+        ::lonems::game::skill::SkillIdValue(skill_id),                  \
+        &LONEMS_SKILL_HANDLER_CONCAT(LoneMSAreaTick, counter));         \
+    return true;                                                        \
+  }();                                                                  \
+  static void LONEMS_SKILL_HANDLER_CONCAT(LoneMSAreaTick, counter)(     \
+      [[maybe_unused]] ::lonems::game::field::Field & field,            \
+      [[maybe_unused]] const ::lonems::game::field::AffectedArea& area, \
+      [[maybe_unused]] std::chrono::steady_clock::time_point now)
+#define LONEMS_AFFECTED_AREA_TICK(skill_id) \
+  LONEMS_AFFECTED_AREA_TICK_IMPL(skill_id, __COUNTER__)
 
 #endif  // LONEMS_GAME_SKILL_SKILL_HANDLER_H_

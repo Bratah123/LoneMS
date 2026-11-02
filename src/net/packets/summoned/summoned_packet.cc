@@ -124,4 +124,13 @@ OutPacket SummonedHPTagUpdate(const Summoned& summoned) {
   return packet;
 }
 
+OutPacket SummonedAttackDone(const Summoned& summoned, const bool stuck,
+                             const uint32_t mob_id) {
+  OutPacket packet(opcode::Server::kSummonedAttackDone);
+  EncodeHeader(packet, summoned);
+  packet.Encode1(stuck ? 1 : 0);
+  packet.Encode4(mob_id);
+  return packet;
+}
+
 }  // namespace lonems::net::packets::summoned

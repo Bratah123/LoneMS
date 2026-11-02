@@ -35,6 +35,21 @@ inline constexpr size_t kChatCrowdedRemoteUserCount = 80;
 // is_ignore_chat_limit_field: FIELDTYPE_TYPINGGAME skips TryChat (0x5FBBCD)
 inline constexpr int32_t kIgnoreChatLimitFieldType = 87;
 
+// MEGAPHONE_USE_LEVEL_LIMIT: 0x16B4700 refuses level 10 and below (4528)
+inline constexpr uint8_t kMegaphoneUseLevelLimit = 10;
+// SPEAKER_WORLD_MAX_LENGTH, every megaphone edit's limit (StringPool 316)
+inline constexpr size_t kSpeakerMaxLength = 60;
+// CSpeakerWorldDlgEx sends 1 to 3 lines (0x16B4700 case 61)
+inline constexpr size_t kArtSpeakerWorldMaxLines = 3;
+// CUIAvatarMegaphone::GetText 0xE77BA0 splits its edit into 4 lines
+inline constexpr size_t kAvatarMegaphoneLines = 4;
+// CUIAvatarMegaphone 0xE77680 CCtrlMLEdit parameter 97, read as its limit
+inline constexpr size_t kAvatarMegaphoneMaxLength = 97;
+// How long one avatar megaphone holds its world's slot
+inline constexpr std::chrono::seconds kAvatarMegaphoneShowTime{10};
+// OnAvatarMegaphoneRes 117: StringPool 4768, a line past 15 seconds
+inline constexpr std::chrono::seconds kAvatarMegaphoneMaxWait{15};
+
 // CChatHelper: the client's flood rules for one user, applied again here
 class ChatHelper {
  public:
@@ -57,6 +72,10 @@ class ChatHelper {
 [[nodiscard]] bool UserChat(user::User& user, std::string_view text,
                             bool only_balloon, int64_t now_unix_millis,
                             ChatHelper::Clock::time_point now);
+
+// A megaphone line: at most max_length, no control characters, not blank
+[[nodiscard]] bool IsValidSpeakerText(std::string_view text,
+                                      size_t max_length = kSpeakerMaxLength);
 
 }  // namespace lonems::game::chat
 

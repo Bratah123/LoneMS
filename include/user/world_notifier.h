@@ -5,6 +5,10 @@
 #include <memory>
 #include <string>
 
+#include "game/field/field_state.h"
+#include "game/field/pool/town_portal_pool.h"
+#include "world/party/party.h"
+
 namespace lonems::user {
 
 class User;
@@ -42,6 +46,15 @@ class WorldNotifier {
   virtual void OnAllianceNoticeRequested(const User& user,
                                          std::string notice) = 0;
   virtual void OnAllianceDestroyRequested(const User& user) = 0;
+  // The party door data of the user, sent on by PartyService::SetTownPortal
+  virtual void OnTownPortalChanged(
+      [[maybe_unused]] const User& user,
+      [[maybe_unused]] const world::party::TownPortal& portal) {}
+  // The user's door in a field other than the user's own leaves it
+  virtual void OnTownPortalRemoved(
+      [[maybe_unused]] const User& user,
+      [[maybe_unused]] const game::field::FieldKey& field,
+      [[maybe_unused]] game::field::TownPortalRemoveType remove) {}
 };
 
 }  // namespace lonems::user

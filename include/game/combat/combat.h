@@ -24,6 +24,8 @@ namespace lonems::game::combat {
 // The attack mask byte is hits | (mobs << 4), so each count fits 4 bits
 inline constexpr size_t kMaxAttackTargets = 15;
 inline constexpr size_t kMaxAttackHits = 15;
+// TryDoingMagicAttack 0x14FAE10 case 4 takes at most min(y, 10) mists
+inline constexpr size_t kMaxEruptedAreas = 10;
 
 enum class AttackType : uint8_t {
   kMelee,
@@ -113,14 +115,32 @@ struct AttackRequest {
   bool has_rect_move = false;
   int16_t rect_move_x = 0;
   int16_t rect_move_y = 0;
+  // KMST TryDoingMagicAttack 0x192A823: Poison Mist's u8 forced, u16 x, u16 y
+  bool has_mist_point = false;
+  bool mist_forced = false;
+  int16_t mist_x = 0;
+  int16_t mist_y = 0;
+  // KMST TryDoingMagicAttack 0x192A823: Myst Eruption's u8 n, n x u32 area id
+  std::array<uint32_t, kMaxEruptedAreas> erupted_areas{};
+  size_t erupted_area_count = 0;
 
   [[nodiscard]] std::span<const AttackTarget> target_list() const {
     return std::span(targets).first(target_count);
   }
+  [[nodiscard]] std::span<const uint32_t> erupted_area_list() const {
+    return std::span(erupted_areas).first(erupted_area_count);
+  }
   [[nodiscard]] int64_t TotalDamage(const AttackTarget& target) const;
+
+  // CP 109 from CUserLocal::TryDoingAreaDot 0x15420C0, never relayed
+  bool area_dot = false;
+  // The u32 TryDoingAreaDot writes after the update time and again last
+  uint32_t unknown_area_dot_key = 0;
 
   [[nodiscard]] AttackDecodeResult Decode(net::InPacket& packet,
                                           AttackType attack_type);
+  // CP 109 adds the key after the time and the point after the targets
+  [[nodiscard]] AttackDecodeResult DecodeAreaDot(net::InPacket& packet);
 };
 
 // The consume slot's bullet, else the NoBulletConsume item the user holds
@@ -152,6 +172,8 @@ PlanBulletConsume(const character::CharacterData& character,
 
 // LP 411 type, the Effect.wz CharacterEff.img/forceAtom child it draws
 enum class ForceAtomType : int32_t {
+  // forceAtom/3, a target list type (Megiddo Flame)
+  kMegiddoFlame = 3,
   // forceAtom/10, randomSpray quiverCartridge
   kQuiverCartridge = 10,
 };

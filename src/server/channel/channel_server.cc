@@ -385,6 +385,7 @@ bool ChannelServer::MigrateUser(user::User& user, MigrationTicket ticket) {
     return false;
   }
   const uint32_t familiar_id = user.TakeFamiliarForMigration();
+  user.CloseTownPortal(game::field::TownPortalRemoveType::kInstant);
   if (game::field::Field* field = user.field(); field != nullptr) {
     field->RemoveUser(user, game::field::FieldClock::now());
   }
@@ -515,6 +516,7 @@ void ChannelServer::LeaveGame(user::User& user) {
     return;
   }
   try {
+    user.CloseTownPortal(game::field::TownPortalRemoveType::kInstant);
     if (game::field::Field* field = user.field(); field != nullptr) {
       field->RemoveUser(user, game::field::FieldClock::now());
     }
@@ -641,6 +643,47 @@ user::User* ChannelServer::FindUserByName(const std::string_view name) const {
     }
   }
   return nullptr;
+}
+
+void ChannelServer::BroadcastToChannel(const net::OutPacket& packet) const {
+  if (stopped_) {
+    return;
+  }
+  const user::User* first = nullptr;
+  size_t recipients = 0;
+  users_.ForEach([&](const user::User& user) {
+    if (user.state() == user::UserState::kInField) {
+      user.socket().SendBroadcastPacket(packet);
+      first = first == nullptr ? &user : first;
+      ++recipients;
+    }
+  });
+  if (first != nullptr) {
+    first->socket().LogBroadcast(packet, recipients);
+  }
+}
+
+void ChannelServer::BroadcastToWorld(net::OutPacket packet) const {
+  const auto shared = std::make_shared<const net::OutPacket>(std::move(packet));
+  for (ChannelServer* channel : world_channels_) {
+    asio::post(channel->game_context(),
+               [channel, shared] { channel->BroadcastToChannel(*shared); });
+  }
+}
+
+void ChannelServer::BroadcastToWorldAt(
+    net::OutPacket packet, const std::chrono::steady_clock::time_point start) {
+  if (start <= std::chrono::steady_clock::now()) {
+    BroadcastToWorld(std::move(packet));
+    return;
+  }
+  auto timer = std::make_shared<asio::steady_timer>(game_context_, start);
+  timer->async_wait([this, timer, packet = std::move(packet)](
+                        const asio::error_code& error) mutable {
+    if (!error && !stopped_) {
+      BroadcastToWorld(std::move(packet));
+    }
+  });
 }
 
 void ChannelServer::Post(world::party::PartyDelivery delivery) {
@@ -837,6 +880,20 @@ void ChannelServer::OnAllianceNoticeRequested(const user::User& user,
 void ChannelServer::OnAllianceDestroyRequested(const user::User& user) {
   if (guild_service_ != nullptr) {
     guild_service_->alliances().Destroy(user.character_id());
+  }
+}
+
+void ChannelServer::OnTownPortalChanged(
+    const user::User& user, const world::party::TownPortal& portal) {
+  party_service_.SetTownPortal(user.character_id(), portal);
+}
+
+void ChannelServer::OnTownPortalRemoved(
+    const user::User& user, const game::field::FieldKey& field,
+    const game::field::TownPortalRemoveType remove) {
+  if (game::field::Field* door_field = field_manager_.Find(field)) {
+    door_field->town_portal_pool().Remove(user.character_id(), remove,
+                                          door_field->user_pool());
   }
 }
 
