@@ -185,49 +185,49 @@ add_library(lonems_core OBJECT
     src/game/reward/reward.cc
     src/game/job/job.cc
     src/game/job/job_event.cc
-    src/game/skill/explorer/archer.cc
-    src/game/skill/explorer/archmage_fire_poison.cc
-    src/game/skill/explorer/archmage_thunder_cold.cc
-    src/game/skill/explorer/assassin.cc
+    src/game/skill/explorer/archer/archer.cc
+    src/game/skill/explorer/archer/bowmaster.cc
+    src/game/skill/explorer/archer/crossbowman.cc
+    src/game/skill/explorer/archer/hunter.cc
+    src/game/skill/explorer/archer/marksman.cc
+    src/game/skill/explorer/archer/ranger.cc
+    src/game/skill/explorer/archer/sniper.cc
     src/game/skill/explorer/beginner.cc
-    src/game/skill/explorer/bishop.cc
-    src/game/skill/explorer/bowmaster.cc
-    src/game/skill/explorer/cleric.cc
-    src/game/skill/explorer/crossbowman.cc
-    src/game/skill/explorer/crusader.cc
-    src/game/skill/explorer/dark_knight.cc
-    src/game/skill/explorer/dragon_knight.cc
     src/game/skill/explorer/explorer.cc
-    src/game/skill/explorer/fighter.cc
-    src/game/skill/explorer/hermit.cc
-    src/game/skill/explorer/hero.cc
-    src/game/skill/explorer/hunter.cc
-    src/game/skill/explorer/knight.cc
-    src/game/skill/explorer/mage_fire_poison.cc
-    src/game/skill/explorer/mage_thunder_cold.cc
-    src/game/skill/explorer/magician.cc
-    src/game/skill/explorer/marksman.cc
-    src/game/skill/explorer/night_lord.cc
-    src/game/skill/explorer/page.cc
-    src/game/skill/explorer/paladin.cc
-    src/game/skill/explorer/priest.cc
-    src/game/skill/explorer/ranger.cc
-    src/game/skill/explorer/rogue.cc
-    src/game/skill/explorer/shadower.cc
-    src/game/skill/explorer/sniper.cc
-    src/game/skill/explorer/spearman.cc
-    src/game/skill/explorer/thief.cc
-    src/game/skill/explorer/thief_master.cc
+    src/game/skill/explorer/magician/archmage_fire_poison.cc
+    src/game/skill/explorer/magician/archmage_thunder_cold.cc
+    src/game/skill/explorer/magician/bishop.cc
+    src/game/skill/explorer/magician/cleric.cc
+    src/game/skill/explorer/magician/mage_fire_poison.cc
+    src/game/skill/explorer/magician/mage_thunder_cold.cc
+    src/game/skill/explorer/magician/magician.cc
+    src/game/skill/explorer/magician/priest.cc
+    src/game/skill/explorer/magician/wizard_fire_poison.cc
+    src/game/skill/explorer/magician/wizard_thunder_cold.cc
+    src/game/skill/explorer/rogue/assassin.cc
+    src/game/skill/explorer/rogue/hermit.cc
+    src/game/skill/explorer/rogue/night_lord.cc
+    src/game/skill/explorer/rogue/rogue.cc
+    src/game/skill/explorer/rogue/shadower.cc
+    src/game/skill/explorer/rogue/thief.cc
+    src/game/skill/explorer/rogue/thief_master.cc
+    src/game/skill/explorer/warrior/crusader.cc
+    src/game/skill/explorer/warrior/dark_knight.cc
+    src/game/skill/explorer/warrior/dragon_knight.cc
+    src/game/skill/explorer/warrior/fighter.cc
+    src/game/skill/explorer/warrior/hero.cc
+    src/game/skill/explorer/warrior/knight.cc
+    src/game/skill/explorer/warrior/page.cc
+    src/game/skill/explorer/warrior/paladin.cc
+    src/game/skill/explorer/warrior/spearman.cc
+    src/game/skill/explorer/warrior/warrior.cc
     src/game/skill/guild/guild_skill.cc
-    src/game/skill/explorer/warrior.cc
-    src/game/skill/explorer/wizard_fire_poison.cc
-    src/game/skill/explorer/wizard_thunder_cold.cc
     src/game/skill/instance_table.cc
     src/game/skill/riding.cc
     src/game/skill/skill.cc
-    src/game/skill/skill_level.cc
     src/game/skill/skill_event.cc
     src/game/skill/skill_handler.cc
+    src/game/skill/skill_level.cc
     src/game/stat/basic_stat.cc
     src/game/stat/real_equip.cc
     src/game/stat/secondary_stat.cc

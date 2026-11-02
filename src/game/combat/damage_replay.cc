@@ -24,7 +24,7 @@
 #include "game/job/job.h"
 #include "game/mob/mob.h"
 #include "game/mob/mob_stat_flag.h"
-#include "game/skill/explorer/dark_knight.h"
+#include "game/skill/explorer/warrior/dark_knight.h"
 #include "game/skill/skill_event.h"
 #include "game/skill/skill_id.h"
 #include "game/skill/skill_level.h"

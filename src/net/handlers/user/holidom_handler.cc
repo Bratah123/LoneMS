@@ -1,7 +1,7 @@
 #include <chrono>
 #include <cstdint>
 
-#include "game/skill/explorer/cleric.h"
+#include "game/skill/explorer/magician/cleric.h"
 #include "net/packet.h"
 #include "net/packet_handler.h"
 #include "server/channel/channel_server.h"

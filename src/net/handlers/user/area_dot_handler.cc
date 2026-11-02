@@ -1,6 +1,6 @@
 #include <chrono>
 
-#include "game/skill/explorer/wizard_fire_poison.h"
+#include "game/skill/explorer/magician/wizard_fire_poison.h"
 #include "net/packet.h"
 #include "net/packet_handler.h"
 #include "server/channel/channel_server.h"
