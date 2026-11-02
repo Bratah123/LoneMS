@@ -254,6 +254,12 @@ OutPacket DodgeSkillReady() {
   return OutPacket(opcode::Server::kDodgeSkillReady);
 }
 
+OutPacket SetFlipTheCoinEnabled(const bool enabled) {
+  OutPacket packet(opcode::Server::kSetFlipTheCoinEnabled);
+  packet.Encode1(enabled ? 1 : 0);
+  return packet;
+}
+
 OutPacket UserRequestExJablin() {
   return OutPacket(opcode::Server::kUserRequestExJablin);
 }

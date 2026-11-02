@@ -202,7 +202,8 @@ constexpr std::array kAreaDotSkills = {SkillId::kWizardFirePoisonIgnite,
 
 constexpr std::array kSkillUsePointSkills = {
     SkillId::kPriestMysticDoor, SkillId::kPriestHolyFountain,
-    SkillId::kNightLordFrailtyCurse, SkillId::kBeastTamer3EkaExpress};
+    SkillId::kNightLordFrailtyCurse, SkillId::kShadowerSmokescreen,
+    SkillId::kBeastTamer3EkaExpress};
 
 constexpr std::array kSkillUsePartyBitsSkills = {
     SkillId::kClericHeal, SkillId::kBishopAngelRay,

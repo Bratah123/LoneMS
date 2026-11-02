@@ -73,7 +73,7 @@ void ApplyVenom(user::User& user, const wz::SkillEntry& skill,
   BurnHitMobsOnProp(user, *attack.result, burn, {}, data.prop(), true);
 }
 
-void ApplyToxicVenom(user::User& user, const wz::SkillEntry& skill,
+void ApplyToxicVenom(const user::User& user, const wz::SkillEntry& skill,
                      const int32_t level,
                      const SkillEventData::AttackResolved& attack) {
   if (level <= 0 || !HasDamagedTarget(attack)) {

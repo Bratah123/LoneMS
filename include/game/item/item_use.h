@@ -4,6 +4,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <string_view>
 
@@ -102,6 +103,10 @@ struct StatChangeHeal {
 // The HP and MP the effect restores for a character with these maxima
 [[nodiscard]] StatChangeHeal ResolveHeal(const StatChangeEffect& effect,
                                          int32_t max_hp, int32_t max_mp);
+
+// The CTS a spec key (indiePad, ...) sets with its own value, else nullopt
+[[nodiscard]] std::optional<stat::CharacterTemporaryStat> FindItemBuffStat(
+    std::string_view spec_key);
 
 // Startup: how many CP 160 timed items are fully mapped, and the keys left
 void LogItemBuffCoverage(const wz::ItemInfo& items);

@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <format>
+#include <iterator>
 #include <optional>
 #include <span>
 #include <string>
@@ -367,6 +368,20 @@ StatChangeHeal ResolveHeal(const StatChangeEffect& effect, const int32_t max_hp,
       .mp = static_cast<int32_t>(std::min<int64_t>(
           int64_t{effect.mp} + Percent(max_mp, effect.mp_rate), max_mp)),
   };
+}
+
+std::optional<stat::CharacterTemporaryStat> FindItemBuffStat(
+    const std::string_view spec_key) {
+  const auto* const name = std::ranges::find(kSpecIntNames, spec_key);
+  if (name == kSpecIntNames.end()) {
+    return std::nullopt;
+  }
+  const ItemBuffKey* key = FindItemBuffKey(
+      static_cast<ItemSpecInt>(std::distance(kSpecIntNames.begin(), name)));
+  if (key == nullptr || key->value != ItemBuffValue::kSpec) {
+    return std::nullopt;
+  }
+  return key->stat;
 }
 
 void LogItemBuffCoverage(const wz::ItemInfo& items) {

@@ -1,0 +1,45 @@
+# Recharge rows every shop gets (coin shops aside, they have no sell side). A shop that lists
+# one of these items itself keeps its own row. Unit price and refill target default to the
+# item's Item.wz unitPrice and slotMax
+recharge = [
+  # Subi Throwing-Stars
+  { item = 2070000 },
+  # Wolbi Throwing-Stars
+  { item = 2070001 },
+  # Mokbi Throwing-Stars
+  { item = 2070002 },
+  # Kumbi Throwing-Stars
+  { item = 2070003 },
+  # Tobi Throwing-Stars
+  { item = 2070004 },
+  # Steely Throwing-Knives
+  { item = 2070005 },
+  # Ilbi Throwing-Stars
+  { item = 2070006 },
+  # Hwabi Throwing-Stars
+  { item = 2070007 },
+  # Snowball
+  { item = 2070008 },
+  # Wooden Top
+  { item = 2070009 },
+  # Icicle
+  { item = 2070010 },
+  # Maple Throwing-Stars
+  { item = 2070011 },
+  # Paper Fighter Plane
+  { item = 2070012 },
+  # Orange
+  { item = 2070013 },
+  # A Beginner Thief's Throwing Stars: Item.wz has no unitPrice, so Subi's
+  { item = 2070015, unit_price = 0.3 },
+  # Crystal Ilbi Throwing-Stars
+  { item = 2070016 },
+  # Balanced Fury
+  { item = 2070018 },
+  # Flame Throwing Stars
+  { item = 2070023 },
+  # Infinite Throwing-Knives
+  { item = 2070024 },
+  # White Gold Throwing Stars
+  { item = 2070026 },
+]

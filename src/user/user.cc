@@ -3911,6 +3911,14 @@ bool User::PickUpMoney(const int32_t amount, const bool excl_request_sent) {
   return true;
 }
 
+void User::PickUpScriptItem(const int32_t item_id,
+                            const bool excl_request_sent) {
+  socket_->SendPacket(net::packets::message::DropPickUpItem(item_id));
+  if (excl_request_sent) {
+    ApplyInventoryChange({}, true);
+  }
+}
+
 void User::RefusePickUp(
     const std::optional<net::packets::message::DropPickUpMessageType> message) {
   if (message) {

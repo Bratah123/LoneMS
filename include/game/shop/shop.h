@@ -297,7 +297,7 @@ struct ShopLoadResult {
 // data/shop under LONEMS_DATA_DIR
 [[nodiscard]] std::filesystem::path ShopRootFromEnvironment();
 
-// Reads every <root>/<shop id>.toml. Errors leave info empty
+// Every <root>/<shop id>.toml plus recharge.toml. Errors leave info empty
 [[nodiscard]] ShopLoadResult LoadShopInfo(const std::filesystem::path& root);
 
 // Logs the Npc.wz info/shop NPCs no shop file serves

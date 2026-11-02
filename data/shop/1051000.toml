@@ -1,0 +1,43 @@
+# Cutthroat Manny, Kerning City weapon shop (field 103000001)
+npc = [1051000]
+
+[[tab]]
+name = "equip"
+items = [
+  # Long Sword
+  { item = 1302007, price = 3000 },
+  # Plunger
+  { item = 1322009, price = 20000 },
+  # Triangular Zamadar
+  { item = 1332000, price = 4000 },
+  # Triple-Tipped Zamadar
+  { item = 1332002, price = 8000 },
+  # Forked Dagger
+  { item = 1332004, price = 38000 },
+  # Field Dagger
+  { item = 1332006, price = 7000 },
+  # Coconut Knife
+  { item = 1332008, price = 10000 },
+  # Cass
+  { item = 1332009, price = 42000 },
+  # Iron Dagger
+  { item = 1332010, price = 22000 },
+  # Reef Claw
+  { item = 1332012, price = 40000 },
+  # Stinger
+  { item = 1332013, price = 15000 },
+  # Wooden Sword
+  { item = 1402001, price = 3000 },
+  # Metal Axe
+  { item = 1412001, price = 3000 },
+  # Wooden Mallet
+  { item = 1422000, price = 3000 },
+  # Spear
+  { item = 1432000, price = 3000 },
+  # Fork on a Stick
+  { item = 1432001, price = 7000 },
+  # Basic Polearm
+  { item = 1442079, price = 3000 },
+  # Garnier
+  { item = 1472000, price = 3000 },
+]

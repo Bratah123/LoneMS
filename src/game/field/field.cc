@@ -70,6 +70,7 @@
 #include "util/time.h"
 #include "wz/familiar_info.h"
 #include "wz/field_info.h"
+#include "wz/item_info.h"
 #include "wz/mob_info.h"
 #include "wz/skill_info.h"
 
@@ -651,11 +652,14 @@ std::optional<combat::AttackResult> Field::OnUserAttack(
     if (!damage.applied) {
       continue;
     }
-    result.targets[result.target_count++] =
-        combat::AttackTargetResult{.mob_id = target.mob_id,
-                                   .template_id = target.template_id,
-                                   .damage = damage.dealt,
-                                   .killed = damage.killed};
+    result.targets[result.target_count++] = combat::AttackTargetResult{
+        .mob_id = target.mob_id,
+        .template_id = target.template_id,
+        .damage = damage.dealt,
+        .killed = damage.killed,
+        .critical = std::ranges::any_of(
+            std::span(target.critical).first(request.hit_count),
+            std::identity{})};
     if (damage.killed && user.field() != this) {
       break;
     }
@@ -1953,6 +1957,161 @@ std::optional<ObjectId> Field::DropReactorItem(
   return drop_pool_.Spawn(std::move(drop), now, user_pool_);
 }
 
+std::optional<ObjectId> Field::SpawnMobDrop(const user::User& user,
+                                            const ObjectId mob_id, Drop drop,
+                                            const FieldClock::time_point now) {
+  const mob::Mob* mob = mob_pool_.Find(mob_id);
+  if (mob == nullptr || mob->dead()) {
+    return std::nullopt;
+  }
+  drop.owner_id = user.character_id();
+  drop.own_type = DropOwnType::kUser;
+  drop.source_id = mob_id;
+  const DropPoint end =
+      GetDropEndPoint(*field_template_, mob->x(), mob->y(), mob->x());
+  drop.x = end.x;
+  drop.y = end.y;
+  drop.start_x = mob->x();
+  drop.start_y = mob->y();
+  drop.created = now;
+  drop.expires = now + constants::kDropExpireTime;
+  return drop_pool_.Spawn(std::move(drop), now, user_pool_);
+}
+
+std::optional<ObjectId> Field::DropMesoFromMob(
+    const user::User& user, const ObjectId mob_id, const int32_t meso,
+    const FieldClock::time_point now) {
+  if (meso <= 0) {
+    return std::nullopt;
+  }
+  Drop drop;
+  drop.meso = meso;
+  return SpawnMobDrop(user, mob_id, std::move(drop), now);
+}
+
+std::optional<ObjectId> Field::DropStolenItem(
+    const user::User& user, const ObjectId mob_id,
+    const FieldClock::time_point now) {
+  const mob::Mob* mob = mob_pool_.Find(mob_id);
+  if (mob == nullptr || channel_->rewards == nullptr ||
+      channel_->rng == nullptr) {
+    return std::nullopt;
+  }
+  const std::optional<reward::RewardRoll> roll = reward::RollStealItem(
+      *channel_->rewards, mob->template_id(), *channel_->rng);
+  if (!roll) {
+    return std::nullopt;
+  }
+  return DropItemFromMob(user, mob_id, roll->item_id, roll->count,
+                         roll->period_minutes, now);
+}
+
+std::optional<ObjectId> Field::DropItemFromMob(
+    const user::User& user, const ObjectId mob_id, const int32_t item_id,
+    const int32_t count, const int32_t period_minutes,
+    const FieldClock::time_point now) {
+  if (channel_->rng == nullptr) {
+    return std::nullopt;
+  }
+  std::expected<item::ItemSlot, item::ItemCreateError> created =
+      item::CreateItem(
+          item::ItemGrant{.item_id = item_id,
+                          .count = count,
+                          .source = item::ItemSource::kMobDrop,
+                          .period_millis = 0,
+                          .variance = item::ItemVariance::kNormal,
+                          .potential = item::ItemPotential::kDropRoll},
+          util::NowUnixMillis(), *channel_->rng);
+  if (!created) {
+    util::LogWarn("[Field {}] Mob item {} x{} not created: {}", field_id(),
+                  item_id, count, item::ItemCreateErrorName(created.error()));
+    return std::nullopt;
+  }
+  Drop drop;
+  drop.item = std::move(*created);
+  drop.period_minutes = period_minutes;
+  return SpawnMobDrop(user, mob_id, std::move(drop), now);
+}
+
+size_t Field::FindMesoDrops(const user::User& user,
+                            const AffectedAreaRect& rect,
+                            const FieldClock::time_point now,
+                            const std::span<ObjectId> out) const {
+  std::array<int64_t, constants::kMaxMovedMesoDrops> distances{};
+  const size_t limit = std::min(out.size(), distances.size());
+  size_t count = 0;
+  for (const Drop& drop : drop_pool_.drops()) {
+    if (limit == 0) {
+      break;
+    }
+    if (!drop.is_money() || !drop.IsShown(now) ||
+        !drop.IsVisibleTo(user.character_id()) ||
+        !drop.CanPickUp(user.character_id(), now) ||
+        !rect.Contains(FieldPoint{.x = drop.x, .y = drop.y})) {
+      continue;
+    }
+    const int64_t dx = int64_t{drop.x} - user.position().x;
+    const int64_t dy = int64_t{drop.y} - user.position().y;
+    const int64_t distance = (dx * dx) + (dy * dy);
+    size_t index = 0;
+    while (index < count && distances[index] <= distance) {
+      ++index;
+    }
+    if (index == limit) {
+      continue;
+    }
+    for (size_t move = std::min(count, limit - 1); move > index; --move) {
+      distances[move] = distances[move - 1];
+      out[move] = out[move - 1];
+    }
+    distances[index] = distance;
+    out[index] = drop.id;
+    count = std::min(count + 1, limit);
+  }
+  return count;
+}
+
+size_t Field::TakeMesoDrops(const user::User& user,
+                            const AffectedAreaRect& rect, const size_t limit,
+                            const FieldClock::time_point now) {
+  std::array<ObjectId, constants::kMaxMovedMesoDrops> found{};
+  const size_t count = FindMesoDrops(
+      user, rect, now, std::span(found).first(std::min(limit, found.size())));
+  for (const ObjectId id : std::span(found).first(count)) {
+    drop_pool_.Remove(id, DropLeaveType::kExplode, user.character_id(),
+                      user_pool_);
+  }
+  return count;
+}
+
+size_t Field::PushMesoDrops(const user::User& user,
+                            const AffectedAreaRect& rect, const size_t limit,
+                            const int32_t dx,
+                            const FieldClock::time_point now) {
+  std::array<ObjectId, constants::kMaxMovedMesoDrops> found{};
+  const size_t count = FindMesoDrops(
+      user, rect, now, std::span(found).first(std::min(limit, found.size())));
+  for (const ObjectId id : std::span(found).first(count)) {
+    const Drop* old = drop_pool_.Find(id);
+    if (old == nullptr) {
+      continue;
+    }
+    Drop pushed = *old;
+    drop_pool_.Remove(id, DropLeaveType::kByScreenScroll, user.character_id(),
+                      user_pool_);
+    const DropPoint end =
+        GetDropEndPoint(*field_template_, pushed.x, pushed.y, pushed.x + dx);
+    pushed.start_x = pushed.x;
+    pushed.start_y = pushed.y;
+    pushed.x = end.x;
+    pushed.y = end.y;
+    pushed.source_id = kNoDropSource;
+    pushed.pet_may_pick_up = false;
+    drop_pool_.Spawn(std::move(pushed), now, user_pool_);
+  }
+  return count;
+}
+
 std::optional<ReactorHitResult> Field::OnReactorHit(
     const user::User& user, const ReactorHitRequest& request,
     const FieldClock::time_point now) {
@@ -1965,8 +2124,9 @@ std::optional<ReactorHitResult> Field::OnReactorClick(
   return reactor_pool_.OnClick(user, object_id, now, user_pool_);
 }
 
-void Field::OnDropPickUp(user::User& user, const DropPickUpRequest& request,
-                         const FieldClock::time_point now) {
+std::optional<int32_t> Field::OnDropPickUp(user::User& user,
+                                           const DropPickUpRequest& request,
+                                           const FieldClock::time_point now) {
   using net::packets::message::DropPickUpMessageType;
   const Drop* drop = drop_pool_.Find(request.drop_id);
   const user::FieldPosition& known = user.position();
@@ -1997,14 +2157,14 @@ void Field::OnDropPickUp(user::User& user, const DropPickUpRequest& request,
         field_id(), request.drop_id, user.character_id(), request.x, request.y,
         known.x, known.y, refusal);
     user.RefusePickUp(message);
-    return;
+    return std::nullopt;
   }
-  CollectDrop(user, *drop, std::nullopt);
+  return CollectDrop(user, *drop, std::nullopt);
 }
 
-void Field::OnPetDropPickUp(user::User& user,
-                            const pet::PetDropPickUpRequest& request,
-                            const FieldClock::time_point now) {
+std::optional<int32_t> Field::OnPetDropPickUp(
+    user::User& user, const pet::PetDropPickUpRequest& request,
+    const FieldClock::time_point now) {
   namespace constants = game::constants;
   pet::Pet* pet = user.FindPet(request.pet_index);
   const item::ItemSlotPet* owner_item = user.FindOutPetItem(request.pet_index);
@@ -2039,13 +2199,13 @@ void Field::OnPetDropPickUp(user::User& user,
     util::LogDebug("[Pet] {} pick-up of drop {} by pet {} refused: {}",
                    user.character_id(), request.drop_id, request.pet_index,
                    refusal);
-    return;
+    return std::nullopt;
   }
-  CollectDrop(user, *drop, pet->slot);
+  return CollectDrop(user, *drop, pet->slot);
 }
 
-void Field::CollectDrop(user::User& user, const Drop& drop,
-                        const std::optional<uint8_t> pet_slot) {
+std::optional<int32_t> Field::CollectDrop(
+    user::User& user, const Drop& drop, const std::optional<uint8_t> pet_slot) {
   using net::packets::message::DropPickUpMessageType;
   const ObjectId id = drop.id;
   const bool by_user = !pet_slot.has_value();
@@ -2060,18 +2220,25 @@ void Field::CollectDrop(user::User& user, const Drop& drop,
       if (by_user) {
         user.RefusePickUp(std::nullopt);
       }
-      return;
+      return std::nullopt;
     }
     remove();
-    return;
+    return std::nullopt;
   }
+  const int32_t item_id = item::Base(*drop.item).item_id;
   // A card is recorded, never carried, so a full bag can still collect it
-  if (const int32_t item_id = item::Base(*drop.item).item_id;
-      item::IsMonsterCard(item_id)) {
+  if (item::IsMonsterCard(item_id)) {
     if (user.PickUpMonsterCard(item_id, by_user)) {
       remove();
     }
-    return;
+    return std::nullopt;
+  }
+  // spec/runOnPickup: the item runs its script and is never carried
+  if (const wz::ItemTemplate* run = wz::ItemInfo::Get().GetItem(item_id);
+      run != nullptr && run->spec_run_on_pickup() != 0) {
+    remove();
+    user.PickUpScriptItem(item_id, by_user);
+    return item_id;
   }
   item::ItemSlot item = *drop.item;
   if (drop.period_minutes != 0) {
@@ -2089,10 +2256,11 @@ void Field::CollectDrop(user::User& user, const Drop& drop,
     if (by_user) {
       user.RefusePickUp(DropPickUpMessageType::kInventoryFull);
     }
-    return;
+    return std::nullopt;
   }
   remove();
   user.ApplyPickUp(*plan, item, by_user);
+  return std::nullopt;
 }
 
 bool Field::PickUpPartyMoney(user::User& user, const int32_t meso,

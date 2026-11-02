@@ -213,8 +213,11 @@ add_library(lonems_core OBJECT
     src/game/skill/explorer/priest.cc
     src/game/skill/explorer/ranger.cc
     src/game/skill/explorer/rogue.cc
+    src/game/skill/explorer/shadower.cc
     src/game/skill/explorer/sniper.cc
     src/game/skill/explorer/spearman.cc
+    src/game/skill/explorer/thief.cc
+    src/game/skill/explorer/thief_master.cc
     src/game/skill/guild/guild_skill.cc
     src/game/skill/explorer/warrior.cc
     src/game/skill/explorer/wizard_fire_poison.cc

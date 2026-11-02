@@ -562,6 +562,15 @@ MobStatFlags Mob::RemoveBurn(const uint32_t character_id,
   return SetTemporaryStat(std::span(&entry, 1));
 }
 
+bool Mob::TrySetStolen(const StealKind kind) {
+  const auto bit = static_cast<uint8_t>(kind);
+  if ((steal_flags_ & bit) != 0) {
+    return false;
+  }
+  steal_flags_ |= bit;
+  return true;
+}
+
 int32_t Mob::GetRewardBonusRate() const {
   // Showdown's n is a reward bonus only for the skills whose text gives one
   constexpr std::array kRewardShowdownSkills = {

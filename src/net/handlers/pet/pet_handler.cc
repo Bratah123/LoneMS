@@ -2,6 +2,7 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <string_view>
 
@@ -12,6 +13,7 @@
 #include "net/packet.h"
 #include "net/packet_handler.h"
 #include "server/channel/channel_server.h"
+#include "server/channel/script_conversation.h"
 #include "user/user.h"
 #include "util/log.h"
 
@@ -69,7 +71,12 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kPetDropPickUpRequest) {
   if (field == nullptr || !request.Decode(packet)) {
     return;
   }
-  field->OnPetDropPickUp(client, request, std::chrono::steady_clock::now());
+  if (const std::optional<int32_t> run = field->OnPetDropPickUp(
+          client, request, std::chrono::steady_clock::now());
+      run && !RunItemScript(server, client, kNoItemPosition, *run)) {
+    util::LogWarn("[{}] {} pet picked up item {}, whose script did not start",
+                  server.name(), client.character_id(), *run);
+  }
 }
 
 // CWvsContext::SendStatChangeItemUseRequestByPetQ 0x16AE740, direct +0x2218

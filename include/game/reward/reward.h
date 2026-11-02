@@ -199,6 +199,11 @@ struct RewardRollList {
 // The server meso rule for a mob without a meso entry
 [[nodiscard]] std::optional<MesoReward> GetMesoRule(const wz::MobTemplate& mob);
 
+// Steal's item: one of the mob's item entries by prob, no quest or card
+[[nodiscard]] std::optional<RewardRoll> RollStealItem(const RewardInfo& info,
+                                                      int32_t mob_id,
+                                                      util::Rng& rng);
+
 // Pure. A quest entry rolls only when active_quests holds its quest
 void Roll(const RewardInfo& info, const wz::MobTemplate& mob,
           const RewardRates& rates, std::span<const uint16_t> active_quests,

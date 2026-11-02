@@ -172,6 +172,7 @@ declare class User
     function gainPetTameness(self, slot: number, amount: number): boolean
     function gainSp(self, amount: number, showMessage: boolean?): boolean
     function gainStr(self, amount: number): boolean
+    function giveItemBuff(self, itemId: number, stat: string, value: number, seconds: number): boolean
     function hasFamiliar(self, familiarId: number): boolean
     function hasItem(self, itemId: number, count: number?): boolean
     function incInventorySlots(self, inventoryType: number, count: number): boolean

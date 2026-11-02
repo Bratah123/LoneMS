@@ -44,6 +44,9 @@ inline constexpr int16_t kMobAffectedNoDelay = 0;
 [[nodiscard]] OutPacket MobAffected(uint32_t object_id, int32_t skill,
                                     int32_t level);
 
+// CMob::OnStealEffect 0xABB8F0 plays 4201004/affected over the mob
+[[nodiscard]] OutPacket MobStealEffect(uint32_t object_id);
+
 // CMob::OnDamaged 0xAE9030. A negative amount draws a heal number
 [[nodiscard]] OutPacket MobDamaged(const game::mob::Mob& mob, int32_t amount);
 

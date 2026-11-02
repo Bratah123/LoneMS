@@ -178,6 +178,8 @@ enum class ForceAtomType : int32_t {
   kQuiverCartridge = 10,
   // forceAtom/11, the mark stars CField::CreateForceAtom starts at a rect
   kMark = 11,
+  // forceAtom/12 mesoExplosion, which 0x78B6C0 starts at the caster's rect
+  kMesoExplosion = 12,
 };
 
 // FORCE_ATOM_INFO, the 10 u32 CField::OnCreateForceAtom 0x7B46DD reads
@@ -376,6 +378,8 @@ struct AttackTargetResult {
   int32_t template_id = 0;
   int64_t damage = 0;
   bool killed = false;
+  // A line the replay found critical
+  bool critical = false;
 };
 // The targets an accepted attack damaged, late hits left out
 struct AttackResult {

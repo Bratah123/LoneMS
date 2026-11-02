@@ -139,6 +139,12 @@ struct BurnTick {
   int32_t damage = 0;
   bool keep_one_hp = false;
 };
+// What Steal 4201004 took from a mob, once each for the mob's life
+enum class StealKind : uint8_t {
+  kItem = 1U << 0U,
+  kPotion = 1U << 1U,
+};
+
 // At most this many burns on one mob, LP 768 sends the count as a u8
 inline constexpr size_t kMaxBurnedInfos = 16;
 
@@ -243,6 +249,8 @@ class Mob {
   MobStatFlags RemoveBurn(uint32_t character_id, int32_t skill_id);
   // The percent a kill adds to its EXP and drop chances (4121017's n)
   [[nodiscard]] int32_t GetRewardBonusRate() const;
+  // False when that kind was already stolen from this mob
+  bool TrySetStolen(StealKind kind);
   // The next tick due at now, moved one interval on. nullopt for none
   [[nodiscard]] std::optional<BurnTick> TakeDueBurnTick(
       MobStatClock::time_point now);
@@ -403,6 +411,7 @@ class Mob {
   bool client_mp_overflow_ = false;
   MobStatClock::time_point control_applied_at_;
   bool dead_ = false;
+  uint8_t steal_flags_ = 0;
   std::array<DamageLogEntry, constants::kMaxDamageLogEntries> damage_log_{};
   size_t damage_log_size_ = 0;
   int64_t unlogged_damage_ = 0;

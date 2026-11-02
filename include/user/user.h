@@ -1048,6 +1048,8 @@ class User : public std::enable_shared_from_this<User> {
   // Unlocks the client, with the LP 58 refusal line when one is given
   void RefusePickUp(
       std::optional<net::packets::message::DropPickUpMessageType> message);
+  // The pickup message of a runOnPickup item, which never enters a bag
+  void PickUpScriptItem(int32_t item_id, bool excl_request_sent);
   // False when already recorded, which leaves the drop. Unlocks either way
   [[nodiscard]] bool PickUpMonsterCard(int32_t item_id,
                                        bool excl_request_sent = true);

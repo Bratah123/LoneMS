@@ -21,7 +21,7 @@ void ApplyShadowPartner(user::User& user, const wz::SkillEntry& skill,
 void ApplyVenom(user::User& user, const wz::SkillEntry& skill, int32_t level,
                 SkillId upgrade, const SkillEventData::AttackResolved& attack);
 // The upgrade's burn, which stacks up to its dotSuperpos
-void ApplyToxicVenom(user::User& user, const wz::SkillEntry& skill,
+void ApplyToxicVenom(const user::User& user, const wz::SkillEntry& skill,
                      int32_t level,
                      const SkillEventData::AttackResolved& attack);
 

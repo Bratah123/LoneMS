@@ -49,6 +49,9 @@ void RunFieldEnterScripts(ChannelServer& server, user::User& user);
 void RunReactorScript(ChannelServer& server, user::User& user,
                       const game::field::ReactorHitResult& hit);
 
+// The position a runOnPickup item's script gets: the item is in no slot
+inline constexpr int16_t kNoItemPosition = 0;
+
 // The item's Item.wz spec/script, spoken by spec/npc. False when none started
 bool RunItemScript(ChannelServer& server, user::User& user, int16_t position,
                    int32_t item_id);

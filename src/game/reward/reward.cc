@@ -436,6 +436,42 @@ void Roll(const RewardInfo& info, const wz::MobTemplate& mob,
   }
 }
 
+std::optional<RewardRoll> RollStealItem(const RewardInfo& info,
+                                        const int32_t mob_id, util::Rng& rng) {
+  const MobReward* table = info.GetMob(mob_id);
+  if (table == nullptr) {
+    return std::nullopt;
+  }
+  const auto stealable = [](const RewardEntry& entry) {
+    return entry.item_id != 0 && entry.quest_id == 0 && entry.prob > 0 &&
+           !item::IsMonsterCard(entry.item_id);
+  };
+  int64_t total = 0;
+  for (const RewardEntry& entry : info.entries(*table)) {
+    if (stealable(entry)) {
+      total += entry.prob;
+    }
+  }
+  if (total <= 0) {
+    return std::nullopt;
+  }
+  auto pick = static_cast<int64_t>(rng.Next() % static_cast<uint64_t>(total));
+  for (const RewardEntry& entry : info.entries(*table)) {
+    if (!stealable(entry)) {
+      continue;
+    }
+    if (pick < entry.prob) {
+      return RewardRoll{.item_id = entry.item_id,
+                        .count = rng.NextInt(entry.min, entry.max),
+                        .meso = 0,
+                        .quest_id = 0,
+                        .period_minutes = entry.period_minutes};
+    }
+    pick -= entry.prob;
+  }
+  return std::nullopt;
+}
+
 UserRewardBonus GetUserRewardBonus(const stat::TemporaryStats& temporary,
                                    const stat::PassiveSkillData& psd,
                                    const stat::SecondaryStat& secondary) {

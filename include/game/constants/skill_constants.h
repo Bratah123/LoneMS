@@ -48,8 +48,8 @@ inline constexpr int32_t kLinkedOriginalSkillLevel = 1;
 // The least time between two skill level mismatch logs of one user
 inline constexpr std::chrono::seconds kSkillLevelMismatchLogInterval{10};
 
-// Force atoms one user may hold unfired: a Showdown can detonate 6 marks of 4
-inline constexpr size_t kMaxForceAtomPermits = 32;
+// Force atoms one user may hold unfired: two Meso Explosions of 30 in flight
+inline constexpr size_t kMaxForceAtomPermits = 64;
 // How long the attack of a force atom LP 411 issued may take to arrive
 inline constexpr std::chrono::seconds kForceAtomPermitTime{3};
 // CUserLocal::CMicroBuff entries, one per dodge skill 0x1B095E0 lists
@@ -137,6 +137,19 @@ inline constexpr int32_t kMarkStarStartDelay = 0;
 inline constexpr std::chrono::seconds kFrailtyCurseStatTime{2};
 // How far a Frailty Curse cast point may lie from the user
 inline constexpr int32_t kCastPointSlack = 150;
+// Critical Growth's rate restarts at its step once it would pass this
+inline constexpr int32_t kCriticalGrowingMax = 100;
+// The Body Count cap, Assassinate's damage branch adds kp at this count
+inline constexpr int32_t kMaxBodyCount = 3;
+// 4221014 exceedInfo/list/1/time: how long the finisher may follow
+inline constexpr std::chrono::milliseconds kAssassinateWindow{30000};
+// A Pickpocket meso is mob level x Pickpocket x percent, times a roll in this
+inline constexpr int32_t kPickpocketMesoMinRate = 50;
+inline constexpr int32_t kPickpocketMesoMaxRate = 100;
+// How far Phase Dash pushes a meso along the floor, no client value
+inline constexpr int32_t kPhaseDashPushDistance = 150;
+// Mesos one cast may move: Meso Explosion's 30, Phase Dash's 45
+inline constexpr size_t kMaxMovedMesoDrops = 64;
 
 }  // namespace lonems::game::constants
 

@@ -1,18 +1,6 @@
 # Luna, Henesys potion shop (field 100000102)
 npc = [1011100]
 
-# Stars Luna does not sell still recharge here at their Item.wz unit price (the sold ones recharge from their buy rows)
-recharge = [
-  # Wolbi Throwing-Stars
-  { item = 2070001 },
-  # Mokbi Throwing-Stars
-  { item = 2070002 },
-  # Kumbi Throwing-Stars
-  { item = 2070003 },
-  # Tobi Throwing-Stars
-  { item = 2070004 },
-]
-
 [[tab]]
 name = "use"
 items = [

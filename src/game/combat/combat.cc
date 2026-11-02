@@ -195,13 +195,14 @@ constexpr int32_t kGunBulletCategory = 233;
 // 0xD026F0 lets this claw shoot arrows like a bow
 constexpr int32_t kArrowClawItemId = 1472063;
 
-// Quiver Cartridge's Magic Arrows, Megiddo Flame and the mark stars
-constexpr std::array<int32_t, 5> kServerForceAtomSkills = {
+// Magic Arrows, Megiddo Flame, the mark stars and Meso Explosion's mesos
+constexpr std::array<int32_t, 6> kServerForceAtomSkills = {
     skill::SkillIdValue(skill::SkillId::kUnknownHunterSkill10),
     skill::SkillIdValue(skill::SkillId::kBowMasterEnchantedQuiver17),
     skill::SkillIdValue(skill::SkillId::kArchmageFirePoisonMegiddoFlameDummy),
     skill::SkillIdValue(skill::SkillId::kAssassinAssassinMark12),
-    skill::SkillIdValue(skill::SkillId::kNightLordNightLordMark19)};
+    skill::SkillIdValue(skill::SkillId::kNightLordNightLordMark19),
+    skill::SkillIdValue(skill::SkillId::kUnknownThiefMasterSkill14)};
 
 // 0xC70100's thief shoots, less the 4111015 CheckApplyExJablin allows
 constexpr std::array<int32_t, 4> kExJablinUnshownBulletSkills = {

@@ -22,7 +22,9 @@
 #include "game/inventory/inventory.h"
 #include "game/inventory/inventory_change.h"
 #include "game/item/item_slot.h"
+#include "game/item/item_use.h"
 #include "game/pet/pet.h"
+#include "game/stat/character_temporary_stat.h"
 #include "script/binding/binding.h"
 #include "script/binding/field.h"
 #include "script/binding/item.h"
@@ -271,6 +273,37 @@ LONEMS_SCRIPT_METHOD(User, gainHp, "(self, amount: number) -> ()") {
 LONEMS_SCRIPT_METHOD(User, gainMp, "(self, amount: number) -> ()") {
   ResolveUser(self, args.state()).IncMp(args.CheckInt(1));
   return ScriptArgs::Return();
+}
+
+// The longest buff a script may give, so the milliseconds fit an int32
+constexpr int32_t kMaxScriptItemBuffSeconds = 24 * 60 * 60;
+
+LONEMS_SCRIPT_METHOD(
+    User, giveItemBuff,
+    "(self, itemId: number, stat: string, value: number, seconds: number) -> "
+    "boolean") {
+  const int32_t item_id = args.CheckInt(1);
+  const std::optional<game::stat::CharacterTemporaryStat> stat =
+      game::item::FindItemBuffStat(args.CheckString(2));
+  const int32_t value = args.CheckInt(3);
+  const int32_t seconds = args.CheckInt(4);
+  if (!stat) {
+    luaL_argerror(args.state(), args.stack_index(2),
+                  "expected an Item.wz spec key such as indiePad");
+  }
+  if (item_id <= 0 || seconds <= 0 || seconds > kMaxScriptItemBuffSeconds) {
+    return args.Return(false);
+  }
+  game::item::ItemBuffEffect effect;
+  effect.duration_ms = static_cast<int32_t>(
+      std::chrono::duration_cast<std::chrono::milliseconds>(
+          std::chrono::seconds(seconds))
+          .count());
+  effect.stats[0] = game::item::ItemBuffStat{.stat = *stat, .value = value};
+  effect.count = 1;
+  ResolveUser(self, args.state())
+      .ApplyItemBuff(effect, item_id, std::chrono::steady_clock::now());
+  return args.Return(true);
 }
 
 LONEMS_SCRIPT_METHOD(User, gainMaxHp, "(self, amount: number) -> boolean") {

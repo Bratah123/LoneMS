@@ -321,6 +321,9 @@ struct QuestEffectItem {
 // CUserLocal::OnDodgeSkillReady 0x1533CA0 (LP 642) reads no payload
 [[nodiscard]] OutPacket DodgeSkillReady();
 
+// CUserLocal::OnSetFlipTheCoinEnabled 0x148BF70 (LP 659) -> CUserLocal+55236
+[[nodiscard]] OutPacket SetFlipTheCoinEnabled(bool enabled);
+
 // CUserLocal::OnRequestExJablin 0x1486DF0 (LP 622) reads nothing, arms +0xD40C
 [[nodiscard]] OutPacket UserRequestExJablin();
 

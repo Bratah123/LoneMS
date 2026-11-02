@@ -7,6 +7,7 @@
 #include "net/packet.h"
 #include "net/packet_handler.h"
 #include "server/channel/channel_server.h"
+#include "server/channel/script_conversation.h"
 #include "server/channel/user_drop.h"
 #include "user/user.h"
 #include "util/log.h"
@@ -39,7 +40,12 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kDropPickUpRequest) {
     client.RefusePickUp(std::nullopt);
     return;
   }
-  field->OnDropPickUp(client, request, std::chrono::steady_clock::now());
+  if (const std::optional<int32_t> run = field->OnDropPickUp(
+          client, request, std::chrono::steady_clock::now());
+      run && !RunItemScript(server, client, kNoItemPosition, *run)) {
+    util::LogWarn("[{}] {} picked up item {}, whose script did not start",
+                  server.name(), client.character_id(), *run);
+  }
 }
 
 }  // namespace lonems::server

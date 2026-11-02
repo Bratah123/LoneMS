@@ -200,6 +200,9 @@ constexpr std::array<std::string_view, 2> kCoinKeys = {"item", "name"};
 constexpr std::array<std::string_view, 3> kRechargeKeys = {"item", "unit_price",
                                                            "max_per_slot"};
 constexpr std::array<std::string_view, 2> kFriendshipKeys = {"mob", "points"};
+// recharge.toml in the shop folder holds the rows every shop recharges
+constexpr std::string_view kGlobalRechargeFile = "recharge";
+constexpr std::array<std::string_view, 1> kGlobalRechargeKeys = {"recharge"};
 constexpr std::array<std::string_view, 25> kItemKeys = {
     "item",           "price",           "discount_rate", "token_item",
     "token_price",    "point_quest",     "point_price",   "quest_ex_id",
@@ -496,6 +499,55 @@ std::optional<ShopItem> LoadRecharge(FileLoader& loader,
   return item;
 }
 
+void LoadRechargeRows(FileLoader& loader, const toml::table& root,
+                      std::vector<ShopItem>& rows) {
+  const toml::node* recharge = root.get("recharge");
+  if (recharge == nullptr) {
+    return;
+  }
+  const toml::array* array = recharge->as_array();
+  if (array == nullptr) {
+    loader.Error(*recharge, "recharge", "must be a list of recharge rows");
+    return;
+  }
+  for (const toml::node& entry : *array) {
+    std::optional<ShopItem> item = LoadRecharge(loader, entry);
+    if (!item) {
+      continue;
+    }
+    if (std::ranges::any_of(rows, [&](const ShopItem& row) {
+          return row.item_id == item->item_id && row.recharge_only();
+        })) {
+      loader.Error(entry, "item",
+                   std::format("item {} is in recharge twice", item->item_id));
+      continue;
+    }
+    rows.push_back(std::move(*item));
+  }
+}
+
+// Every shop with a sell side gets these rows for the items it does not list
+void AddGlobalRecharge(std::span<const ShopItem> global, NpcShop& shop,
+                       std::vector<ShopLoadError>& errors) {
+  if (shop.coin_shop) {
+    return;
+  }
+  for (const ShopItem& row : global) {
+    if (!std::ranges::contains(shop.items, row.item_id, &ShopItem::item_id)) {
+      shop.items.push_back(row);
+    }
+  }
+  if (shop.items.size() > kMaxShopItems) {
+    errors.push_back(
+        {.path = shop.path,
+         .line = 0,
+         .key = "recharge",
+         .message = std::format("{} items with the global recharge rows pass "
+                                "the u16 count",
+                                shop.items.size())});
+  }
+}
+
 std::optional<ShopTab> LoadTabName(FileLoader& loader, const toml::table& tab) {
   const toml::node* node = tab.get("name");
   if (node == nullptr) {
@@ -643,17 +695,7 @@ std::optional<NpcShop> LoadShopFile(FileLoader& loader, const int32_t shop_id,
     }
   }
   shop.buy_item_count = shop.items.size();
-  if (const toml::node* recharge = root.get("recharge")) {
-    if (const toml::array* array = recharge->as_array()) {
-      for (const toml::node& entry : *array) {
-        if (std::optional<ShopItem> item = LoadRecharge(loader, entry)) {
-          shop.items.push_back(std::move(*item));
-        }
-      }
-    } else {
-      loader.Error(*recharge, "recharge", "must be a list of recharge rows");
-    }
-  }
+  LoadRechargeRows(loader, root, shop.items);
   for (size_t i = 0; i < shop.buy_item_count; ++i) {
     shop.items[i].index = static_cast<int32_t>(i);
   }
@@ -880,9 +922,23 @@ ShopLoadResult LoadShopInfo(const std::filesystem::path& root) {
     }
   }
   std::ranges::sort(files);
+  std::vector<ShopItem> global_recharge;
   for (const std::filesystem::path& file : files) {
     FileLoader loader(Path(file), result.errors, result.warnings);
     const std::string stem = file.stem().string();
+    if (stem == kGlobalRechargeFile) {
+      toml::parse_result parsed_file = toml::parse_file(Path(file));
+      if (!parsed_file) {
+        const toml::parse_error& parse_error = parsed_file.error();
+        loader.Error(parse_error.source(), "",
+                     std::string(parse_error.description()));
+        continue;
+      }
+      loader.CheckKeys(parsed_file.table(), kGlobalRechargeKeys,
+                       "the global recharge file");
+      LoadRechargeRows(loader, parsed_file.table(), global_recharge);
+      continue;
+    }
     int32_t shop_id = 0;
     const auto [end, parsed] =
         std::from_chars(stem.data(), stem.data() + stem.size(), shop_id);
@@ -906,6 +962,9 @@ ShopLoadResult LoadShopInfo(const std::filesystem::path& root) {
             LoadShopFile(loader, shop_id, parsed_file.table())) {
       shops.push_back(std::move(*shop));
     }
+  }
+  for (NpcShop& shop : shops) {
+    AddGlobalRecharge(global_recharge, shop, result.errors);
   }
   std::vector<std::pair<int32_t, int32_t>> npc_index;
   for (const NpcShop& shop : shops) {

@@ -312,6 +312,25 @@ class Field {
                                           uint32_t reactor_id,
                                           uint32_t owner_id,
                                           FieldClock::time_point now);
+  // A Pickpocket meso at a live mob, owned by the user
+  std::optional<ObjectId> DropMesoFromMob(const user::User& user,
+                                          ObjectId mob_id, int32_t meso,
+                                          FieldClock::time_point now);
+  // One of a live mob's reward items at the mob, owned by the user
+  std::optional<ObjectId> DropStolenItem(const user::User& user,
+                                         ObjectId mob_id,
+                                         FieldClock::time_point now);
+  // An item at a live mob, owned by the user, rolled as a kill's drop is
+  std::optional<ObjectId> DropItemFromMob(const user::User& user,
+                                          ObjectId mob_id, int32_t item_id,
+                                          int32_t count, int32_t period_minutes,
+                                          FieldClock::time_point now);
+  // Up to limit of the user's mesos in the rect, nearest first, LP 842 Explode
+  size_t TakeMesoDrops(const user::User& user, const AffectedAreaRect& rect,
+                       size_t limit, FieldClock::time_point now);
+  // The same mesos move dx along the floor under a new id pets skip
+  size_t PushMesoDrops(const user::User& user, const AffectedAreaRect& rect,
+                       size_t limit, int32_t dx, FieldClock::time_point now);
   // CP 672 / 673. The caller runs the reactor's script when it is destroyed
   std::optional<ReactorHitResult> OnReactorHit(const user::User& user,
                                                const ReactorHitRequest& request,
@@ -320,16 +339,17 @@ class Field {
                                                  ObjectId object_id,
                                                  FieldClock::time_point now);
 
-  // CP 488. A refusal sends nothing, the client retries per drop
-  void OnPetDropPickUp(user::User& user,
-                       const pet::PetDropPickUpRequest& request,
-                       FieldClock::time_point now);
+  // CP 488, no answer to a refusal. A runOnPickup item for the caller to run
+  std::optional<int32_t> OnPetDropPickUp(
+      user::User& user, const pet::PetDropPickUpRequest& request,
+      FieldClock::time_point now);
   // CP 485
   void OnPetMove(user::User& user, uint32_t pet_index,
                  std::span<const uint8_t> raw_path, const MovePath& path) const;
-  // CP 669. Every answer unlocks the client
-  void OnDropPickUp(user::User& user, const DropPickUpRequest& request,
-                    FieldClock::time_point now);
+  // CP 669. Every answer unlocks the client. As OnPetDropPickUp returns
+  std::optional<int32_t> OnDropPickUp(user::User& user,
+                                      const DropPickUpRequest& request,
+                                      FieldClock::time_point now);
 
   [[nodiscard]] const DropPool& drop_pool() const { return drop_pool_; }
   [[nodiscard]] const UserPool& user_pool() const { return user_pool_; }
@@ -364,9 +384,15 @@ class Field {
   [[nodiscard]] util::Rng* rng() const { return channel_->rng; }
 
  private:
-  // Takes a drop that passed its checks, for the user or for the pet in a slot
-  void CollectDrop(user::User& user, const Drop& drop,
-                   std::optional<uint8_t> pet_slot);
+  // Takes a checked drop for the user or a pet. A runOnPickup item comes back
+  std::optional<int32_t> CollectDrop(user::User& user, const Drop& drop,
+                                     std::optional<uint8_t> pet_slot);
+  // The mesos TakeMesoDrops may take, nearest the user first. How many
+  size_t FindMesoDrops(const user::User& user, const AffectedAreaRect& rect,
+                       FieldClock::time_point now,
+                       std::span<ObjectId> out) const;
+  std::optional<ObjectId> SpawnMobDrop(const user::User& user, ObjectId mob_id,
+                                       Drop drop, FieldClock::time_point now);
   // Splits the mesos evenly with the user's party members in this field
   [[nodiscard]] bool PickUpPartyMoney(user::User& user, int32_t meso,
                                       bool by_user);
