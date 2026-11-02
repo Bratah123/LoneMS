@@ -5,17 +5,22 @@
 #include <cstdint>
 #include <limits>
 #include <optional>
+#include <string_view>
 #include <utility>
 
+#include "game/character/character_stat.h"
 #include "game/character/new_character.h"
 #include "game/constants/enchant_constants.h"
 #include "game/inventory/inventory.h"
 #include "game/item/body_part.h"
 #include "game/item/equipment_enchant.h"
+#include "game/item/ex_grade_option.h"
 #include "game/item/item.h"
 #include "game/item/item_slot.h"
+#include "game/job/job.h"
 #include "util/rng.h"
 #include "wz/item_info.h"
+#include "wz/wz_package.h"
 
 namespace lonems::game::item {
 
@@ -238,6 +243,46 @@ void ApplyChaos(const wz::ItemTemplate& scroll, ItemSlotEquipBase& equip,
           *stat, rng.NextInt(low, range) * constants::kChaosHpMpMultiplier);
     }
   }
+}
+
+// is_extendable_bodypart 0x709B90
+[[nodiscard]] constexpr bool IsExtendableBodypart(const BodyPart part) {
+  switch (part) {
+    case BodyPart::kCap:
+    case BodyPart::kFaceAcc:
+    case BodyPart::kEyeAcc:
+    case BodyPart::kEarAcc:
+    case BodyPart::kClothes:
+    case BodyPart::kPants:
+    case BodyPart::kShoes:
+    case BodyPart::kGloves:
+    case BodyPart::kCape:
+    case BodyPart::kWeapon:
+    case BodyPart::kPendant:
+    case BodyPart::kBelt:
+    case BodyPart::kPocket:
+      return true;
+    default:
+      return false;
+  }
+}
+
+// The flame's own node beside info, the equips a flame like 2048726 is for
+constexpr std::string_view kExItemReqKey = "req";
+
+constexpr std::string_view kOnlyUpgradeKey = "onlyUpgrade";
+constexpr std::string_view kAbilityTimeLimitedKey = "abilityTimeLimited";
+
+[[nodiscard]] bool IsListedExItemEquip(const wz::ItemTemplate& flame,
+                                       const int32_t equip_id) {
+  bool any = false;
+  for (const wz::WzProperty entry : flame.property()[kExItemReqKey]) {
+    any = true;
+    if (entry.GetInt(0) == equip_id) {
+      return true;
+    }
+  }
+  return !any;
 }
 
 void UseUpgradeSlot(ItemSlotEquipBase& equip) {
@@ -618,6 +663,78 @@ UpgradeRefusal CheckHyperModifyEquipItem(const wz::ItemTemplate& scroll,
       GetHyperUpgradeType(scroll.item_id(), target.equip_item), target);
 }
 
+bool IsOnlyUpgradeItem(const int32_t scroll_id,
+                       const wz::ItemTemplate& equip_item) {
+  bool any = false;
+  for (const wz::WzProperty entry : equip_item.info()[kOnlyUpgradeKey]) {
+    any = true;
+    if (entry.GetInt(0) == scroll_id) {
+      return true;
+    }
+  }
+  return !any;
+}
+
+bool IsAbilityTimeLimitedItem(const UpgradeTarget& target) {
+  return target.equip.base.date_expire != 0 &&
+         static_cast<bool>(target.equip_item.info()[kAbilityTimeLimitedKey]);
+}
+
+UpgradeRefusal CheckUpgradeToExItemEquipItem(const wz::ItemTemplate& flame,
+                                             const bool flame_protected,
+                                             const UpgradeTarget& target,
+                                             const int32_t job_id) {
+  const ItemSlotEquip& equip = target.equip;
+  const int32_t flame_id = flame.item_id();
+  const int32_t equip_id = equip.base.item_id;
+  if (!IsExItemUpgradeItem(flame_id)) {
+    return "not a flame";
+  }
+  if (flame_protected) {
+    return "flame sealed";
+  }
+  if (equip.IsVestige()) {
+    return "equipment trace";
+  }
+  if (equip.IsProtectedItem()) {
+    return "equip sealed";
+  }
+  if (flame.special_item() != 0 && flame.special_item() != equip_id) {
+    return "flame is for another item";
+  }
+  if (!IsOnlyUpgradeItem(flame_id, target.equip_item)) {
+    return "equip refuses this flame";
+  }
+  if (IsCorrectUpgradeEquip(flame_id, equip_id)) {
+    if (!CheckEqpLevelForUpgrade(
+            flame, GetUpgradeReqLevel(equip, target.equip_item))) {
+      return "equip level outside the flame's range";
+    }
+    if (IsAbilityTimeLimitedItem(target)) {
+      return "limited time stats active";
+    }
+  }
+  const bool extended =
+      (equip.item.special_attribute & kItemExtendedSpecialAttribute) != 0;
+  if (extended && flame.ex_new() == 0) {
+    return "extended equip needs a new flame";
+  }
+  const character::Gender gender = job::IsZeroJob(job_id)
+                                       ? character::Gender::kNone
+                                       : character::GetGenderFromId(equip_id);
+  if (!IsExtendableBodypart(character::GetBodyPartFromItem(equip_id, gender)) &&
+      flame.special_item() == 0 && !extended) {
+    return "flames do not fit this body part";
+  }
+  if (equip.base.IsCashItem() || target.equip_item.cash() != 0) {
+    return "cash item";
+  }
+  if (!IsListedExItemEquip(flame, equip_id)) {
+    return "flame is for other equips";
+  }
+  return std::nullopt;
+}
+
 std::optional<HammerRefusal> CheckHammerUpgrade(const UpgradeTarget& target) {
   const ItemSlotEquip& equip = target.equip;
   const int32_t id = equip.base.item_id;
@@ -689,7 +806,13 @@ bool RecoverUpgradeSlot(ItemSlotEquip& equip,
 }
 
 void ResetUpgrade(ItemSlotEquip& equip, const wz::ItemTemplate& equip_item) {
+  const ExGradeLines flame =
+      DecodeExGradeOption(equip.item.ex_grade_option).value_or(ExGradeLines{});
+  static_cast<void>(ReplaceExGradeLines(flame, {}, equip_item, equip.item));
   ApplyEquipTemplate(equip_item, equip.item);
+  if (!ReplaceExGradeLines({}, flame, equip_item, equip.item)) {
+    equip.item.ex_grade_option = 0;
+  }
   equip.item.cuc = 0;
   equip.item.iuc &= ~kIucUsedMask;
   equip.item.item_state &=

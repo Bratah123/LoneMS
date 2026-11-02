@@ -144,18 +144,6 @@ int32_t FirstStartPoint(const wz::FieldTemplate& field) {
   return 0;
 }
 
-// The share of a mob's EXP its damage earns, at least 1 for any damage
-int64_t ExpShare(const int64_t mob_exp, const int64_t damage,
-                 const int64_t max_hp) {
-  if (mob_exp <= 0 || damage <= 0) {
-    return 0;
-  }
-  const auto share = static_cast<int64_t>(static_cast<double>(mob_exp) *
-                                          static_cast<double>(damage) /
-                                          static_cast<double>(max_hp));
-  return std::clamp<int64_t>(share, 1, mob_exp);
-}
-
 // sub_D0B070 adds 3110012 x per BowMasterConcentration stack for 310-312
 int32_t GetConcentrationAsrR(const user::User& user) {
   const int32_t stacks = user.temporary_stats().GetValue(
@@ -984,20 +972,12 @@ void Field::HandleMobDeath(const ObjectId mob_id,
     return;
   }
 
-  const int64_t mob_exp =
-      int64_t{dead.mob_template->exp()} * server::GetServerSettings().exp_rate;
+  GiveMobExp(*dead.mob_template, attackers, max_hp, last_hitter);
   std::array<uint32_t, constants::kMaxDamageLogEntries> killers{};
   size_t killer_count = 0;
   for (const mob::DamageLogEntry& entry : attackers) {
-    user::User* attacker = user_pool_.Find(entry.character_id);
-    if (attacker == nullptr) {
-      continue;
-    }
-    killers[killer_count++] = entry.character_id;
-    const int64_t share = ExpShare(mob_exp, entry.damage, max_hp);
-    if (share > 0) {
-      static_cast<void>(
-          attacker->GainMobExp(share, entry.character_id == last_hitter));
+    if (user_pool_.Find(entry.character_id) != nullptr) {
+      killers[killer_count++] = entry.character_id;
     }
   }
   OnMobDead(dead, std::span(killers).first(killer_count), now);
@@ -1008,6 +988,66 @@ void Field::HandleMobDeath(const ObjectId mob_id,
                           .killer = last_hitter,
                           .x = dead.x,
                           .y = dead.y});
+  }
+}
+
+void Field::GiveMobExp(const wz::MobTemplate& mob_template,
+                       const std::span<const mob::DamageLogEntry> attackers,
+                       const int64_t max_hp, const uint32_t last_hitter) {
+  const int64_t mob_exp =
+      int64_t{mob_template.exp()} * server::GetServerSettings().exp_rate;
+  if (mob_exp <= 0) {
+    return;
+  }
+  std::array<reward::ExpSharer, constants::kMaxExpSharers> sharers{};
+  size_t count = 0;
+  const auto add = [&](const user::User& user, const int64_t damage) {
+    if (count < sharers.size()) {
+      sharers[count++] = {.character_id = user.character_id(),
+                          .party_id = user.party_members().party_id,
+                          .level = user.character_data().character_stat().level,
+                          .damage = damage};
+    }
+  };
+  const auto listed = [&](const uint32_t character_id) {
+    return std::ranges::any_of(std::span(sharers).first(count),
+                               [character_id](const reward::ExpSharer& sharer) {
+                                 return sharer.character_id == character_id;
+                               });
+  };
+  for (const mob::DamageLogEntry& entry : attackers) {
+    const user::User* attacker = user_pool_.Find(entry.character_id);
+    if (attacker != nullptr && entry.damage > 0) {
+      add(*attacker, entry.damage);
+    }
+  }
+  const size_t attacker_count = count;
+  for (size_t index = 0; index < attacker_count; ++index) {
+    const uint32_t party_id = sharers[index].party_id;
+    const user::User* attacker = user_pool_.Find(sharers[index].character_id);
+    if (party_id == 0 || attacker == nullptr) {
+      continue;
+    }
+    for (const uint32_t member_id : attacker->party_members().character_ids) {
+      if (member_id == 0 || listed(member_id)) {
+        continue;
+      }
+      const user::User* member = user_pool_.Find(member_id);
+      if (member != nullptr && !member->dead() &&
+          member->party_members().party_id == party_id) {
+        add(*member, 0);
+      }
+    }
+  }
+  std::array<reward::ExpShare, constants::kMaxExpSharers> shares{};
+  const size_t share_count =
+      reward::DistributeMobExp(mob_exp, max_hp, mob_template.level(),
+                               std::span(sharers).first(count), shares);
+  for (const reward::ExpShare& share : std::span(shares).first(share_count)) {
+    if (user::User* user = user_pool_.Find(share.character_id)) {
+      static_cast<void>(user->GainMobExp(share.exp, share.party_bonus_exp,
+                                         share.character_id == last_hitter));
+    }
   }
 }
 
@@ -1877,7 +1917,7 @@ void Field::CollectDrop(user::User& user, const Drop& drop,
                       user.character_id(), user_pool_, pet_slot.value_or(0));
   };
   if (!drop.item.has_value()) {
-    if (!user.PickUpMoney(drop.meso, by_user)) {
+    if (!PickUpPartyMoney(user, drop.meso, by_user)) {
       if (by_user) {
         user.RefusePickUp(std::nullopt);
       }
@@ -1914,6 +1954,41 @@ void Field::CollectDrop(user::User& user, const Drop& drop,
   }
   remove();
   user.ApplyPickUp(*plan, item, by_user);
+}
+
+bool Field::PickUpPartyMoney(user::User& user, const int32_t meso,
+                             const bool by_user) {
+  const world::party::PartyMembers& party = user.party_members();
+  std::array<user::User*, world::party::kMaxPartyMembers> sharers{};
+  size_t count = 0;
+  if (party.party_id != 0) {
+    for (const uint32_t member_id : party.character_ids) {
+      if (member_id == 0 || member_id == user.character_id()) {
+        continue;
+      }
+      user::User* member = user_pool_.Find(member_id);
+      if (member != nullptr && !member->dead() &&
+          member->party_members().party_id == party.party_id &&
+          count < sharers.size()) {
+        sharers[count++] = member;
+      }
+    }
+  }
+  const int32_t share = meso / static_cast<int32_t>(count + 1);
+  size_t holders = 0;
+  for (size_t index = 0; share > 0 && index < count; ++index) {
+    if (sharers[index]->CanIncMoney(share)) {
+      sharers[holders++] = sharers[index];
+    }
+  }
+  if (!user.PickUpMoney(meso - (share * static_cast<int32_t>(holders)),
+                        by_user)) {
+    return false;
+  }
+  for (user::User* member : std::span(sharers).first(holders)) {
+    static_cast<void>(member->PickUpMoney(share, false));
+  }
+  return true;
 }
 
 void Field::OnPetMove(user::User& user, const uint32_t pet_index,

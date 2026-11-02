@@ -62,6 +62,18 @@ struct UpgradeTarget {
     const wz::ItemTemplate& scroll, bool scroll_protected,
     const UpgradeTarget& target);
 
+// CItemInfo::IsOnlyUpgradeItem 0x98A320
+[[nodiscard]] bool IsOnlyUpgradeItem(int32_t scroll_id,
+                                     const wz::ItemTemplate& equip_item);
+
+// CItemInfo::IsAbilityTimeLimitedItem 0x98A090
+[[nodiscard]] bool IsAbilityTimeLimitedItem(const UpgradeTarget& target);
+
+// EquipHelper::CheckUpgradeToExItemEquipItem 0x70E860 for a CP 204 flame
+[[nodiscard]] UpgradeRefusal CheckUpgradeToExItemEquipItem(
+    const wz::ItemTemplate& flame, bool flame_protected,
+    const UpgradeTarget& target, int32_t job_id);
+
 // CDraggableItem::PutItem(CUIGoldHammer*) 0x6DD6C0 and the button checks
 [[nodiscard]] std::optional<constants::HammerRefusal> CheckHammerUpgrade(
     const UpgradeTarget& target);

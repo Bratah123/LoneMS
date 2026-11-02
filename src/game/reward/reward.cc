@@ -505,6 +505,128 @@ ExpBonus GetExpBonus(const int64_t base, const UserRewardBonus& bonus) {
           .item_option = part(bonus.item_option_exp_r)};
 }
 
+int64_t GetDamageExpShare(const int64_t mob_exp, const int64_t damage,
+                          const int64_t max_hp) {
+  if (mob_exp <= 0 || damage <= 0) {
+    return 0;
+  }
+  const auto share = static_cast<int64_t>(
+      static_cast<double>(mob_exp) * static_cast<double>(damage) /
+      static_cast<double>(std::max<int64_t>(1, max_hp)));
+  return std::clamp<int64_t>(share, 1, mob_exp);
+}
+
+namespace {
+
+int64_t GetPartyBonusR(const size_t eligible) {
+  if (eligible < 2) {
+    return 0;
+  }
+  return constants::kPartyBonusBaseR + (constants::kPartyBonusPerMemberR *
+                                        static_cast<int64_t>(eligible - 2));
+}
+
+void AddExpShare(const ExpSharer& sharer, const int64_t exp,
+                 const int64_t bonus_r, const std::span<ExpShare> out,
+                 size_t& count) {
+  if (exp <= 0 || count == out.size()) {
+    return;
+  }
+  out[count++] = {.character_id = sharer.character_id,
+                  .exp = exp,
+                  .party_bonus_exp = exp * bonus_r / kPercent};
+}
+
+bool IsExpEligible(const ExpSharer& sharer, const int32_t min_level) {
+  return sharer.damage > 0 || sharer.level >= min_level;
+}
+
+// The party is sorted by damage, so its first member is the top damager
+void SplitPartyExp(const int64_t mob_exp, const int64_t max_hp,
+                   const int32_t mob_level,
+                   const std::span<const ExpSharer> party,
+                   const std::span<ExpShare> out, size_t& count) {
+  int64_t party_damage = 0;
+  int32_t lowest_attacker = std::numeric_limits<int32_t>::max();
+  for (const ExpSharer& member : party) {
+    if (member.damage > 0) {
+      party_damage += member.damage;
+      lowest_attacker = std::min(lowest_attacker, member.level);
+    }
+  }
+  if (party_damage <= 0) {
+    return;
+  }
+  const int32_t min_level =
+      std::min(mob_level, lowest_attacker) - constants::kPartyLeechLevelRange;
+  int64_t total_level = 0;
+  size_t eligible = 0;
+  int32_t low = std::numeric_limits<int32_t>::max();
+  int32_t high = 0;
+  for (const ExpSharer& member : party) {
+    if (IsExpEligible(member, min_level)) {
+      total_level += std::max(member.level, 1);
+      ++eligible;
+      low = std::min(low, member.level);
+      high = std::max(high, member.level);
+    }
+  }
+  if (high - low > constants::kMaxPartyLevelGap) {
+    for (const ExpSharer& member : party) {
+      AddExpShare(member, GetDamageExpShare(mob_exp, member.damage, max_hp), 0,
+                  out, count);
+    }
+    return;
+  }
+  const int64_t split = GetDamageExpShare(mob_exp, party_damage, max_hp);
+  const int64_t bonus_r = GetPartyBonusR(eligible);
+  for (size_t index = 0; index < party.size(); ++index) {
+    const ExpSharer& member = party[index];
+    if (!IsExpEligible(member, min_level)) {
+      continue;
+    }
+    const int64_t top_weight =
+        index == 0 ? constants::kPartyTopDamagerExpPercent * total_level : 0;
+    const int64_t weight = top_weight + (constants::kPartyLevelExpPercent *
+                                         std::max(member.level, 1));
+    AddExpShare(member, split * weight / (kPercent * total_level), bonus_r, out,
+                count);
+  }
+}
+
+}  // namespace
+
+size_t DistributeMobExp(const int64_t mob_exp, const int64_t max_hp,
+                        const int32_t mob_level,
+                        const std::span<const ExpSharer> sharers,
+                        const std::span<ExpShare> out) {
+  std::array<ExpSharer, constants::kMaxExpSharers> sorted{};
+  const size_t size = std::min(sharers.size(), sorted.size());
+  std::ranges::copy(sharers.first(size), sorted.begin());
+  const std::span<ExpSharer> view = std::span(sorted).first(size);
+  std::ranges::sort(view, [](const ExpSharer& a, const ExpSharer& b) {
+    if (a.party_id != b.party_id) {
+      return a.party_id < b.party_id;
+    }
+    if (a.damage != b.damage) {
+      return a.damage > b.damage;
+    }
+    return a.character_id < b.character_id;
+  });
+  size_t count = 0;
+  for (size_t begin = 0; begin < size;) {
+    size_t end = begin + 1;
+    while (view[begin].party_id != 0 && end < size &&
+           view[end].party_id == view[begin].party_id) {
+      ++end;
+    }
+    SplitPartyExp(mob_exp, max_hp, mob_level, view.subspan(begin, end - begin),
+                  out, count);
+    begin = end;
+  }
+  return count;
+}
+
 std::string RewardLoadError::ToString() const {
   if (key.empty()) {
     return std::format("{}:{}: {}", path, line, message);

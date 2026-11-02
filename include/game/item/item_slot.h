@@ -153,6 +153,8 @@ inline constexpr uint16_t kOptionGradeDivisor = 10'000;
 inline constexpr uint8_t kAdditionalHiddenGrade = 0x20;
 // 0x6BCF70 reads bit 7 of nSpecialAttribute
 inline constexpr int16_t kVestigeSpecialAttribute = 0x80;
+// CheckUpgradeToExItemEquipItem 0x70E860 bit 3, KMST IsItemExtended
+inline constexpr int16_t kItemExtendedSpecialAttribute = 0x8;
 // 0x922D10: nAttribute 0x800 gives cube option level 2, 0x400 gives 1
 inline constexpr int16_t kCubeExOptLv2Attribute = 0x800;
 inline constexpr int16_t kCubeExOptLv1Attribute = 0x400;

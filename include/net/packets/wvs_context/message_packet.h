@@ -27,6 +27,8 @@ struct IncExpMessage {
   uint8_t quest_bonus_rate = 0;
   // Read only when quest_bonus_rate is not 0
   uint8_t quest_bonus_remain_count = 0;
+  // StringPool 4547 "Bonus EXP for PARTY (+%d)"
+  int32_t party_bonus_exp = 0;
   // StringPool 9269 "Potion Bonus EXP (+%d)"
   int32_t potion_bonus_exp = 0;
   // StringPool 9270 "%s Bonus EXP (+%d)", %s from the client's passives
@@ -38,8 +40,8 @@ struct IncExpMessage {
 
   // The bonus lines, which inc_exp leaves out
   [[nodiscard]] int64_t bonus_exp() const {
-    return int64_t{potion_bonus_exp} + passive_bonus_exp + buff_bonus_exp +
-           item_option_bonus_exp;
+    return int64_t{party_bonus_exp} + potion_bonus_exp + passive_bonus_exp +
+           buff_bonus_exp + item_option_bonus_exp;
   }
 };
 

@@ -12,6 +12,7 @@ namespace lonems::net::packets::message {
 namespace {
 
 // OnIncEXPMessage 0x1705170 mask bits, each a u32 read after the quest bytes
+constexpr uint64_t kIncExpPartyBonus = 0x10;
 constexpr uint64_t kIncExpPotionBonus = 0x400;
 constexpr uint64_t kIncExpPassiveBonus = 0x800;
 constexpr uint64_t kIncExpBuffBonus = 0x1000;
@@ -40,6 +41,7 @@ OutPacket IncExp(const IncExpMessage& message) {
   packet.Encode1(message.on_quest ? 1 : 0);
   // Mask order, every value after the quest bytes
   const std::array bonuses = {
+      std::pair{kIncExpPartyBonus, message.party_bonus_exp},
       std::pair{kIncExpPotionBonus, message.potion_bonus_exp},
       std::pair{kIncExpPassiveBonus, message.passive_bonus_exp},
       std::pair{kIncExpBuffBonus, message.buff_bonus_exp},

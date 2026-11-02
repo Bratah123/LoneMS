@@ -1,0 +1,80 @@
+# Laya, Pet Merchant, Mu Lung (field 250000000)
+npc = [2090006]
+
+[[tab]]
+name = "use"
+items = [
+  # Pet Food
+  { item = 2120000, price = 30 },
+  # Revitalizer
+  { item = 2260000, price = 1000 },
+]
+
+[[tab]]
+name = "etc"
+items = [
+  # Bartos's Favorite Juice
+  { item = 4031993, price = 100000 },
+  # Pet Command Guide : Puppy
+  { item = 4160000, price = 1000 },
+  # Pet Command Guide : Kitty
+  { item = 4160001, price = 1000 },
+  # Pet Command Guide : Bunny
+  { item = 4160002, price = 1000 },
+  # Pet Command Guide : Mini Kargo
+  { item = 4160003, price = 1000 },
+  # Pet Command Guide : Husky
+  { item = 4160004, price = 1000 },
+  # Pet Command Guide : Pig
+  { item = 4160005, price = 1000 },
+  # Pet Command Guide : Panda
+  { item = 4160006, price = 1000 },
+  # Pet Command Guide : Dino
+  { item = 4160007, price = 1000 },
+  # Pet Command Guide : White Tiger
+  { item = 4160008, price = 1000 },
+  # Pet Command Guide : Rudolph
+  { item = 4160009, price = 1000 },
+  # Pet Command Guide : Monkey
+  { item = 4160010, price = 1000 },
+  # Pet Command Guide : Mini Yeti
+  { item = 4160012, price = 1000 },
+  # Pet Command Guide : Robot
+  { item = 4160013, price = 1000 },
+  # Pet Command Guide : Penguin
+  { item = 4160014, price = 1000 },
+  # Pet Command Guide : Jr. Balrog
+  { item = 4160015, price = 1000 },
+  # Pet Command Guide : Golden Pig
+  { item = 4160017, price = 1000 },
+  # Pet Command Guide : Sun Wu Kong
+  { item = 4160019, price = 1000 },
+  # Pet Command Guide : Turkey
+  { item = 4160020, price = 1000 },
+  # Pet Command Guide : Baby Dragon
+  { item = 4160022, price = 1000 },
+  # Pet Command Guide : Green/Red/Blue Dragon
+  { item = 4160023, price = 1000 },
+  # Pet Command Guide : Black Dragon
+  { item = 4160024, price = 1000 },
+  # Pet Command Guide : Porcupine
+  { item = 4160027, price = 1000 },
+  # Pet Command Guide : Jr. Reaper
+  { item = 4160028, price = 1000 },
+  # Pet Command Guide : Snowman
+  { item = 4160029, price = 1000 },
+  # Pet Command Guide : Skunk
+  { item = 4160032, price = 1000 },
+  # Pet Command Guide : Kino
+  { item = 4160033, price = 1000 },
+  # Pet Command Guide : Baby Robo
+  { item = 4160034, price = 1000 },
+  # Pet Command Guide : Blue/Red/Green/Gold Robo
+  { item = 4160035, price = 1000 },
+  # Pet Command Guide : Gorilla Robo
+  { item = 4160036, price = 1000 },
+  # Pet Command Guide : Crystal Rudolph
+  { item = 4160037, price = 1000 },
+  # Pet Command Guide : White Duck
+  { item = 4160039, price = 1000 },
+]

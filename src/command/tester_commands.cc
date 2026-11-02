@@ -9,12 +9,16 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <variant>
 #include <vector>
 
 #include "command/command.h"
 #include "game/character/character_stat.h"
 #include "game/field/field.h"
 #include "game/field/pool/user_pool.h"
+#include "game/inventory/inventory.h"
+#include "game/item/ex_grade_option.h"
+#include "game/item/item_slot.h"
 #include "game/mob/mob.h"
 #include "game/mob/mob_behavior.h"
 #include "game/mob/mob_skill.h"
@@ -28,6 +32,7 @@
 #include "util/ascii.h"
 #include "world/friends/friend_service.h"
 #include "world/trunk/trunk.h"
+#include "wz/item_info.h"
 #include "wz/mob_info.h"
 #include "wz/monster_book_info.h"
 
@@ -124,6 +129,48 @@ LONEMS_COMMAND("trunk", kTester, "", "Shows your open trunk's state.") {
                 trunk->item_count(), trunk->money(), trunk->slot_count(),
                 user.trunk_open(), user.trunk_dirty(),
                 user.trunk_move_in_flight() ? "move in flight" : "no move");
+}
+
+LONEMS_COMMAND("flame", kTester, "<equip position>",
+               "Shows the rebirth flame lines of an equip (negative worn).") {
+  const std::optional<int16_t> position =
+      context.args().size() == 1 ? ParseNumber<int16_t>(context.args()[0])
+                                 : std::nullopt;
+  const game::inventory::InventoryItem* slot =
+      position ? context.user()
+                     .character_data()
+                     .inventory(game::inventory::InventoryType::kEquip)
+                     .Find(*position)
+               : nullptr;
+  const auto* equip = slot != nullptr
+                          ? std::get_if<game::item::ItemSlotEquip>(&slot->item)
+                          : nullptr;
+  const wz::ItemTemplate* equip_item =
+      equip != nullptr ? wz::ItemInfo::Get().GetItem(equip->base.item_id)
+                       : nullptr;
+  if (equip_item == nullptr) {
+    context.Reply("Usage: {}flame <equip position>", kCommandPrefix);
+    return;
+  }
+  const int64_t value = equip->item.ex_grade_option;
+  const std::optional<game::item::ExGradeLines> lines =
+      game::item::DecodeExGradeOption(value);
+  if (!lines) {
+    context.Reply("{}: flame lines {} do not decode.", equip->base.item_id,
+                  value);
+    return;
+  }
+  if (lines->count == 0) {
+    context.Reply("{}: no flame.", equip->base.item_id);
+    return;
+  }
+  context.Reply("{}: flame lines {} (level {}).", equip->base.item_id, value,
+                equip_item->req_level());
+  for (const game::item::ExGradeLine& line : lines->all()) {
+    context.Reply("  {} tier {}: +{}",
+                  game::item::ExGradeOptionTypeName(line.type), line.tier,
+                  game::item::GetExGradeLineValue(line, *equip_item));
+  }
 }
 
 LONEMS_COMMAND("codex", kTester, "", "Shows your Crusader Codex state.") {

@@ -22,6 +22,21 @@ inline constexpr bool kBossUsesMesoRule = false;
 // ExpBuffRate n is the whole EXP percent, so only the part past this adds
 inline constexpr int32_t kExpBuffRateWhole = 100;
 
+// A kill's attackers and up to five party members of each in the field
+inline constexpr size_t kMaxExpSharers = 192;
+// Percent of a party's EXP its top damager gets on top of its level share
+inline constexpr int64_t kPartyTopDamagerExpPercent = 60;
+// Percent of a party's EXP split by each eligible member's level
+inline constexpr int64_t kPartyLevelExpPercent = 40;
+// A member who dealt no damage shares from this many levels below the mob
+inline constexpr int32_t kPartyLeechLevelRange = 5;
+// A party whose eligible levels span more than this splits by damage alone
+inline constexpr int32_t kMaxPartyLevelGap = 40;
+// The party bonus of two eligible members, in percent
+inline constexpr int64_t kPartyBonusBaseR = 10;
+// The party bonus each eligible member past the second adds, in percent
+inline constexpr int64_t kPartyBonusPerMemberR = 5;
+
 // At most this many drops come from one kill
 inline constexpr size_t kMaxRewardsPerKill = 128;
 // The gap between two drops of one kill, in pixels

@@ -184,6 +184,35 @@ inline constexpr double kHyperUpgradeCostHighDivisor = 400;
 // A superior item costs its level to this power
 inline constexpr double kSuperiorHyperUpgradeCostPower = 3.56;
 
+// CheckUpgradeToExItemEquipItem 0x70E860 reads at most 4 groups
+inline constexpr size_t kMaxExGradeLines = 4;
+// The same loop divides nExGradeOption by 1000 per group
+inline constexpr int64_t kExGradeOptionGroupBase = 1000;
+// A group is the line type times this plus the tier
+inline constexpr int32_t kExGradeLineTypeBase = 10;
+// A rebirth flame adds 1 to 4 lines
+inline constexpr int32_t kMinExGradeLines = 1;
+// Flame grades 1 to 4. A grade g line rolls a tier from g to g + 2
+inline constexpr int32_t kMinExGrade = 1;
+inline constexpr int32_t kMaxExGrade = 4;
+inline constexpr int32_t kExGradeTierSpan = 2;
+// The highest tier a saved line may hold
+inline constexpr int32_t kMaxExGradeTier = 7;
+// Grades 1, 2 and 3 for a flame whose exGrade is below 1 (2048703's list)
+inline constexpr std::array<int32_t, 3> kExGradeWeights = {50, 40, 10};
+// One STR, DEX, INT, LUK, DEF, accuracy or avoid step per this many levels
+inline constexpr int32_t kExGradeStatLevelStep = 20;
+// One paired stat or weapon attack step per this many levels
+inline constexpr int32_t kExGradeDoubleStatLevelStep = 40;
+// Max HP and MP lines give the tier times the level times this
+inline constexpr int32_t kExGradeHpMpPerLevel = 3;
+// A weapon attack line adds this many percent of the base attack per tier
+inline constexpr int32_t kExGradePercentBase = 100;
+// A boss damage line gives this many percent per tier
+inline constexpr int32_t kExGradeBossDamagePerTier = 2;
+// A level reduction line lowers the requirement this much per tier
+inline constexpr int32_t kExGradeReduceReqPerTier = 5;
+
 }  // namespace lonems::game::constants
 
 #endif  // LONEMS_GAME_CONSTANTS_ENCHANT_CONSTANTS_H_

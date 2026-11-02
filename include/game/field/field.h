@@ -345,6 +345,9 @@ class Field {
   // Takes a drop that passed its checks, for the user or for the pet in a slot
   void CollectDrop(user::User& user, const Drop& drop,
                    std::optional<uint8_t> pet_slot);
+  // Splits the mesos evenly with the user's party members in this field
+  [[nodiscard]] bool PickUpPartyMoney(user::User& user, int32_t meso,
+                                      bool by_user);
   // Holds the channel's action queue while an entry point runs
   class MobActionScope;
 
@@ -354,6 +357,10 @@ class Field {
   void HandleMobDeath(ObjectId mob_id, const mob::MobDeathEvent& death,
                       FieldClock::time_point now, bool reward = true,
                       std::chrono::milliseconds hit_delay = {});
+  // The attackers and their party members in this field share the mob's EXP
+  void GiveMobExp(const wz::MobTemplate& mob_template,
+                  std::span<const mob::DamageLogEntry> attackers,
+                  int64_t max_hp, uint32_t last_hitter);
   // The instance's encounter while it runs, else null
   [[nodiscard]] Encounter* running_encounter() const;
   // The plan's summons on the floor under each point. How many entered

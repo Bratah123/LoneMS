@@ -150,6 +150,33 @@ struct ExpBonus {
 
 [[nodiscard]] ExpBonus GetExpBonus(int64_t base, const UserRewardBonus& bonus);
 
+// A user in the field who may share a kill's EXP
+struct ExpSharer {
+  uint32_t character_id = 0;
+  // 0 when not in a party
+  uint32_t party_id = 0;
+  int32_t level = 0;
+  // 0 for a party member who did not attack
+  int64_t damage = 0;
+};
+
+struct ExpShare {
+  uint32_t character_id = 0;
+  int64_t exp = 0;
+  // Shown as StringPool 4547 "Bonus EXP for PARTY (+%d)"
+  int64_t party_bonus_exp = 0;
+};
+
+// The share of a mob's EXP its damage earns, at least 1 for any damage
+[[nodiscard]] int64_t GetDamageExpShare(int64_t mob_exp, int64_t damage,
+                                        int64_t max_hp);
+
+// Pure. The Big Bang split: each party's damage share goes to its members
+[[nodiscard]] size_t DistributeMobExp(int64_t mob_exp, int64_t max_hp,
+                                      int32_t mob_level,
+                                      std::span<const ExpSharer> sharers,
+                                      std::span<ExpShare> out);
+
 // One rolled drop. meso is set for a meso drop, item_id otherwise
 struct RewardRoll {
   int32_t item_id = 0;

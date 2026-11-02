@@ -163,6 +163,7 @@ add_library(lonems_core OBJECT
     src/game/field/quick_move/quick_move.cc
     src/game/item/item.cc
     src/game/item/equipment_enchant.cc
+    src/game/item/ex_grade_option.cc
     src/game/item/item_upgrade.cc
     src/game/item/potential.cc
     src/game/item/nebulite.cc

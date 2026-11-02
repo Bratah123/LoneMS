@@ -642,6 +642,8 @@ class User : public std::enable_shared_from_this<User> {
   // Sets the level, clears EXP and shows a level up. False out of range
   [[nodiscard]] bool SetLevel(uint8_t level);
 
+  // False when delta is 0 or the mesos would leave [0, kMaxMoney]
+  [[nodiscard]] bool CanIncMoney(int64_t delta) const;
   // False leaves the character unchanged and sends nothing
   [[nodiscard]] bool IncMoney(int64_t delta, bool show_message);
   // Levels up while the EXP reaches get_next_level_exp. EXP never goes below 0
@@ -649,8 +651,9 @@ class User : public std::enable_shared_from_this<User> {
   // The same, with the message's EXP line set from delta minus its bonuses
   [[nodiscard]] bool IncExp(
       int64_t delta, const net::packets::message::IncExpMessage& message);
-  // A mob kill's share plus the bonuses of this user's buffs and items
-  [[nodiscard]] bool GainMobExp(int64_t share, bool is_last_hit);
+  // A mob kill's share, its party bonus and this user's buff and item bonuses
+  [[nodiscard]] bool GainMobExp(int64_t share, int64_t party_bonus,
+                                bool is_last_hit);
   // The worn growth items' share of exp, LP 42 for every item it changed
   void GainEquipExp(int64_t exp, util::Rng& rng);
   // Trait EXP (cs::kCharismaExp to kCharmExp), kept within the level table
@@ -1148,6 +1151,10 @@ class User : public std::enable_shared_from_this<User> {
       std::chrono::steady_clock::time_point now);
   // CP 203, always answered by LP 42 and LP 445
   void OnHyperUpgradeItemUseRequest(
+      const game::item::UpgradeItemUseRequest& request,
+      std::chrono::steady_clock::time_point now);
+  // CP 204, a rebirth flame: always answered by LP 42 and LP 445
+  void OnExItemUpgradeItemUseRequest(
       const game::item::UpgradeItemUseRequest& request,
       std::chrono::steady_clock::time_point now);
   // CP 204 to 212 families the server does not roll yet: refused, unlocked

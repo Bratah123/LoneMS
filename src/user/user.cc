@@ -52,6 +52,7 @@
 #include "game/inventory/inventory_change.h"
 #include "game/item/body_part.h"
 #include "game/item/equipment_enchant.h"
+#include "game/item/ex_grade_option.h"
 #include "game/item/item.h"
 #include "game/item/item_growth.h"
 #include "game/item/item_slot.h"
@@ -463,12 +464,17 @@ std::unique_ptr<game::character::CharacterData> User::ReleaseCharacterData() {
   return std::move(character_data_);
 }
 
+bool User::CanIncMoney(const int64_t delta) const {
+  const int64_t money = character_data_->character_stat().money;
+  return delta != 0 && delta >= -money &&
+         delta <= game::constants::kMaxMoney - money;
+}
+
 bool User::IncMoney(const int64_t delta, const bool show_message) {
-  CharacterStat& stat = character_data_->mutable_character_stat();
-  if (delta == 0 || delta < -stat.money ||
-      delta > game::constants::kMaxMoney - stat.money) {
+  if (!CanIncMoney(delta)) {
     return false;
   }
+  CharacterStat& stat = character_data_->mutable_character_stat();
   const int64_t money = stat.money + delta;
   stat.money = money;
   MarkDirty();
@@ -558,25 +564,28 @@ bool User::IncExp(const int64_t delta,
   return IncExp(delta, std::optional(message));
 }
 
-bool User::GainMobExp(const int64_t share, const bool is_last_hit) {
+bool User::GainMobExp(const int64_t share, const int64_t party_bonus,
+                      const bool is_last_hit) {
   const game::reward::ExpBonus bonus = game::reward::GetExpBonus(
       share, game::reward::GetUserRewardBonus(
                  temporary_stats_, passive_skill_data_, secondary_stat_));
+  const int32_t party_bonus_exp = util::ClampToInt32(party_bonus);
+  const int64_t gain = share + party_bonus_exp + bonus.Total();
   // Worn growth items share the kill's EXP, as the dungeon result shares its
   if (util::Rng* rng = field_ != nullptr ? field_->rng() : nullptr) {
-    GainEquipExp(share + bonus.Total(), *rng);
+    GainEquipExp(gain, *rng);
   }
-  return IncExp(share + bonus.Total(),
-                net::packets::message::IncExpMessage{
-                    .is_last_hit = is_last_hit,
-                    .inc_exp = 0,
-                    .on_quest = false,
-                    .quest_bonus_rate = 0,
-                    .quest_bonus_remain_count = 0,
-                    .potion_bonus_exp = bonus.potion,
-                    .passive_bonus_exp = bonus.passive,
-                    .buff_bonus_exp = bonus.buff,
-                    .item_option_bonus_exp = bonus.item_option});
+  return IncExp(gain, net::packets::message::IncExpMessage{
+                          .is_last_hit = is_last_hit,
+                          .inc_exp = 0,
+                          .on_quest = false,
+                          .quest_bonus_rate = 0,
+                          .quest_bonus_remain_count = 0,
+                          .party_bonus_exp = party_bonus_exp,
+                          .potion_bonus_exp = bonus.potion,
+                          .passive_bonus_exp = bonus.passive,
+                          .buff_bonus_exp = bonus.buff,
+                          .item_option_bonus_exp = bonus.item_option});
 }
 
 void User::GainEquipExp(const int64_t exp, util::Rng& rng) {
@@ -7841,6 +7850,65 @@ void User::OnHyperUpgradeItemUseRequest(
                         : &outcome.equip,
                     true);
   ShowItemUpgradeEffect(request, equip_id, outcome.result);
+}
+
+void User::OnExItemUpgradeItemUseRequest(
+    const UpgradeItemUseRequest& request,
+    const std::chrono::steady_clock::time_point now) {
+  if (const auto refused = CheckUpgradeRequest(now)) {
+    RefuseUpgradeItemUse(request, *refused);
+    return;
+  }
+  const game::inventory::InventoryItem* slot =
+      character_data_->inventory(InventoryType::kConsume)
+          .Find(request.scroll_position);
+  const auto* flame_slot =
+      slot != nullptr ? std::get_if<game::item::ItemSlotBundle>(&slot->item)
+                      : nullptr;
+  const wz::ItemTemplate* flame =
+      wz::ItemInfo::Get().GetItem(request.scroll_id);
+  if (flame_slot == nullptr || flame_slot->base.item_id != request.scroll_id ||
+      flame == nullptr) {
+    RefuseUpgradeItemUse(request, "flame not at the position");
+    return;
+  }
+  const auto target = FindUpgradeTarget(request.equip_position);
+  if (!target) {
+    RefuseUpgradeItemUse(request, target.error());
+    return;
+  }
+  const bool flame_protected =
+      (flame_slot->attribute & game::item::kProtectedAttribute) != 0;
+  if (const auto refused = game::item::CheckUpgradeToExItemEquipItem(
+          *flame, flame_protected, *target,
+          character_data_->character_stat().job)) {
+    RefuseUpgradeItemUse(request, *refused);
+    return;
+  }
+  const int32_t equip_id = target->equip.base.item_id;
+  const int64_t old_lines = target->equip.item.ex_grade_option;
+  if (!game::item::DecodeExGradeOption(old_lines)) {
+    util::LogWarn("[Item] {} equip {} flame lines {} do not decode, replaced",
+                  character_id_, equip_id, old_lines);
+  }
+  const auto outcome =
+      game::item::UseExItemUpgradeItem(*flame, *target, *field_->rng());
+  if (!outcome) {
+    RefuseUpgradeItemUse(request, outcome.error());
+    return;
+  }
+  const auto used = game::inventory::PlanUse(
+      *character_data_, InventoryType::kConsume, request.scroll_position,
+      request.scroll_id, 1, util::NowUnixMillis());
+  if (!used) {
+    RefuseUpgradeItemUse(request, "flame cannot be used");
+    return;
+  }
+  util::LogDebug("[Item] {} flame {} on {}: lines {}", character_id_,
+                 request.scroll_id, equip_id,
+                 outcome->equip.item.ex_grade_option);
+  ApplyEquipUpgrade(*used, request.equip_position, &outcome->equip, true);
+  ShowItemUpgradeEffect(request, equip_id, outcome->result);
 }
 
 namespace {

@@ -114,7 +114,20 @@ LONEMS_PACKET_HANDLER(ChannelServer,
 // CWvsContext::SendExItemUpgradeItemUseRequest 0x16790B0, exclusive
 LONEMS_PACKET_HANDLER(ChannelServer,
                       opcode::Client::kUserExItemUpgradeItemUseRequest) {
-  RefuseUnbuiltFamily(client, packet, "flames are not built");
+  game::item::UpgradeItemUseRequest request = DecodeUpgradeItemUse(packet);
+  request.enchant_dlg = packet.Decode1() != 0;
+  if (packet.failed()) {
+    client.RefuseUpgradeItemUse({}, "truncated");
+    return;
+  }
+  const game::inventory::InventoryItem* slot =
+      client.character_data()
+          .inventory(game::inventory::InventoryType::kConsume)
+          .Find(request.scroll_position);
+  request.scroll_id =
+      slot != nullptr ? game::item::Base(slot->item).item_id : 0;
+  client.OnExItemUpgradeItemUseRequest(request,
+                                       std::chrono::steady_clock::now());
 }
 
 // CWvsContext::SendEventUpgradeItemUseRequest 0x1678EA0, exclusive
