@@ -2,7 +2,11 @@
 #define LONEMS_GAME_SKILL_EXPLORER_EXPLORER_H_
 
 #include <cstdint>
+#include <span>
 
+#include "game/combat/combat.h"
+#include "game/field/field.h"
+#include "game/mob/mob.h"
 #include "wz/skill_info.h"
 
 namespace lonems::user {
@@ -10,6 +14,41 @@ class User;
 }  // namespace lonems::user
 
 namespace lonems::game::skill {
+
+// MobStat Stun, Freeze and Web n, which CMob only tests for nonzero
+inline constexpr int32_t kSkillMobStatusActive = 1;
+// A prop every roll passes
+inline constexpr int32_t kSkillPropAlways = 100;
+
+[[nodiscard]] bool RollSkillProp(const field::Field& field, int32_t prop);
+
+// Every live target the attack damaged gets the stats on a prop roll
+void SetHitMobStatus(const user::User& user, const combat::AttackResult& result,
+                     std::span<const mob::MobTemporaryStatEntry> stats,
+                     int32_t prop, bool bosses);
+
+struct SkillBurn {
+  int32_t skill_id = 0;
+  int32_t lines = 1;
+  int32_t dot = 0;
+  int32_t interval_seconds = 1;
+  int32_t time_seconds = 0;
+  int32_t max_super_pos = 0;
+  bool keep_one_hp = false;
+};
+// dot percent of each live damaged target's mean line, every interval
+void BurnHitMobs(const user::User& user, const combat::AttackResult& result,
+                 const SkillBurn& burn);
+// Each live damaged target passing the prop roll: the burn, then the stats
+void BurnHitMobsOnProp(const user::User& user,
+                       const combat::AttackResult& result,
+                       const SkillBurn& burn,
+                       std::span<const mob::MobTemporaryStatEntry> stats,
+                       int32_t prop, bool stats_on_bosses);
+
+// Booster n is the skill's x, the attack speed steps it adds
+void ApplyWeaponBooster(user::User& user, const wz::SkillEntry& skill,
+                        int32_t level);
 
 // BasicStatUp n is the percent BasicStat::SetFrom adds to each base stat
 void ApplyMapleWarrior(user::User& user, const wz::SkillEntry& skill,

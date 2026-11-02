@@ -112,6 +112,10 @@ struct RequestSkillLevel {
 [[nodiscard]] int32_t GetEquipmentSkillLevel(
     const character::CharacterData& character, int32_t skill_id);
 
+// CSkillInfo::GetBundleItemMaxPerSlot 0xCE2200: slotMax plus the mastery's y
+[[nodiscard]] int32_t GetBundleItemMaxPerSlot(
+    const character::CharacterData& character, int32_t item_id);
+
 // is_skill_record_mean_skill_level 0xC72420
 [[nodiscard]] bool IsSkillRecordMeanSkillLevel(int32_t skill_id);
 

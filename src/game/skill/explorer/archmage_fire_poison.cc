@@ -16,6 +16,7 @@
 #include "game/mob/mob.h"
 #include "game/mob/mob_stat_flag.h"
 #include "game/skill/explorer/archer.h"
+#include "game/skill/explorer/explorer.h"
 #include "game/skill/explorer/wizard_fire_poison.h"
 #include "game/skill/skill.h"
 #include "game/skill/skill_handler.h"
@@ -181,7 +182,7 @@ LONEMS_ATTACK_HANDLER(SkillId::kArchmageFirePoisonParalyze) {
       SkillIdValue(SkillId::kArchmageFirePoisonParalyzeCripple));
   const mob::MobTemporaryStatEntry stun{
       .stat = mob::MobStatFlag::kStun,
-      .value = kArrowMobStatusActive,
+      .value = kSkillMobStatusActive,
       .reason = request.skill_id,
       .expire = field::FieldClock::now() + std::chrono::seconds(skill.time())};
   BurnHitMobsOnProp(
@@ -196,7 +197,7 @@ LONEMS_ATTACK_HANDLER(SkillId::kArchmageFirePoisonMegiddoFlameDummy) {
   BurnHitMobsOnProp(user, result,
                     MakeFirePoisonBurn(user, request.skill_id, skill,
                                        request.hit_count, 0, 0),
-                    {}, kArrowPropAlways, true);
+                    {}, kSkillPropAlways, true);
 }
 
 // The CP 229 lists the mobs, LP 411 sends one flame at each

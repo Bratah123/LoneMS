@@ -254,6 +254,10 @@ OutPacket DodgeSkillReady() {
   return OutPacket(opcode::Server::kDodgeSkillReady);
 }
 
+OutPacket UserRequestExJablin() {
+  return OutPacket(opcode::Server::kUserRequestExJablin);
+}
+
 OutPacket UserFinalAttackRequest(const game::skill::FinalAttackGrant& grant) {
   OutPacket packet(opcode::Server::kUserFinalAttackRequest);
   packet.Encode4(static_cast<uint32_t>(grant.source_skill_id));

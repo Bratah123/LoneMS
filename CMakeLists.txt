@@ -188,6 +188,7 @@ add_library(lonems_core OBJECT
     src/game/skill/explorer/archer.cc
     src/game/skill/explorer/archmage_fire_poison.cc
     src/game/skill/explorer/archmage_thunder_cold.cc
+    src/game/skill/explorer/assassin.cc
     src/game/skill/explorer/beginner.cc
     src/game/skill/explorer/bishop.cc
     src/game/skill/explorer/bowmaster.cc
@@ -198,6 +199,7 @@ add_library(lonems_core OBJECT
     src/game/skill/explorer/dragon_knight.cc
     src/game/skill/explorer/explorer.cc
     src/game/skill/explorer/fighter.cc
+    src/game/skill/explorer/hermit.cc
     src/game/skill/explorer/hero.cc
     src/game/skill/explorer/hunter.cc
     src/game/skill/explorer/knight.cc
@@ -205,10 +207,12 @@ add_library(lonems_core OBJECT
     src/game/skill/explorer/mage_thunder_cold.cc
     src/game/skill/explorer/magician.cc
     src/game/skill/explorer/marksman.cc
+    src/game/skill/explorer/night_lord.cc
     src/game/skill/explorer/page.cc
     src/game/skill/explorer/paladin.cc
     src/game/skill/explorer/priest.cc
     src/game/skill/explorer/ranger.cc
+    src/game/skill/explorer/rogue.cc
     src/game/skill/explorer/sniper.cc
     src/game/skill/explorer/spearman.cc
     src/game/skill/guild/guild_skill.cc
@@ -470,8 +474,54 @@ if (LONEMS_SANITIZE)
     )
 endif ()
 
+option(LONEMS_PCH "Precompile the standard library and asio headers" ON)
+if (LONEMS_PCH)
+    target_precompile_headers(lonems_core PRIVATE
+        <algorithm>
+        <array>
+        <atomic>
+        <charconv>
+        <chrono>
+        <cstddef>
+        <cstdint>
+        <expected>
+        <filesystem>
+        <format>
+        <functional>
+        <limits>
+        <memory>
+        <optional>
+        <span>
+        <string>
+        <string_view>
+        <system_error>
+        <tuple>
+        <utility>
+        <variant>
+        <vector>
+        <asio/any_io_executor.hpp>
+        <asio/awaitable.hpp>
+        <asio/executor_work_guard.hpp>
+        <asio/io_context.hpp>
+        <asio/ip/tcp.hpp>
+        <asio/post.hpp>
+        <asio/steady_timer.hpp>
+    )
+    target_compile_options(lonems_core PRIVATE $<$<CXX_COMPILER_ID:GNU>:-Winvalid-pch>)
+    get_target_property(lonems_core_sources lonems_core SOURCES)
+    foreach (lonems_source IN LISTS lonems_core_sources)
+        get_source_file_property(lonems_source_options ${lonems_source} COMPILE_OPTIONS)
+        if (lonems_source_options MATCHES "-ffp-contract=off")
+            set_source_files_properties(${lonems_source} PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
+        endif ()
+    endforeach ()
+endif ()
+
 add_executable(LoneMS src/main.cc)
 target_link_libraries(LoneMS PRIVATE lonems_core)
+if (LONEMS_PCH)
+    target_precompile_headers(LoneMS REUSE_FROM lonems_core)
+endif ()
 
 option(LONEMS_BUILD_E2E "Build the E2E test executables when e2e/ is present" ON)
 if (LONEMS_BUILD_E2E AND EXISTS "${CMAKE_SOURCE_DIR}/e2e/handshake_e2e.cc")
@@ -638,10 +688,16 @@ if (LONEMS_BUILD_E2E AND EXISTS "${CMAKE_SOURCE_DIR}/e2e/handshake_e2e.cc")
         add_executable(LoneMSSampler e2e/sampler.cc)
         target_link_libraries(LoneMSSampler PRIVATE dbghelp)
     endif ()
+    add_custom_target(lonems_e2e)
     get_directory_property(lonems_targets BUILDSYSTEM_TARGETS)
     foreach (lonems_target IN LISTS lonems_targets)
         if (lonems_target MATCHES "^LoneMS.+E2E$")
             target_sources(${lonems_target} PRIVATE e2e/loopback_listen.cc)
+            set_target_properties(${lonems_target} PROPERTIES EXCLUDE_FROM_ALL TRUE)
+            add_dependencies(lonems_e2e ${lonems_target})
+            if (LONEMS_PCH)
+                target_precompile_headers(${lonems_target} REUSE_FROM lonems_core)
+            endif ()
         endif ()
     endforeach ()
 endif ()

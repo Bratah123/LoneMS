@@ -195,11 +195,20 @@ constexpr int32_t kGunBulletCategory = 233;
 // 0xD026F0 lets this claw shoot arrows like a bow
 constexpr int32_t kArrowClawItemId = 1472063;
 
-// Quiver Cartridge's Magic Arrows (with and without Enchanted Quiver), Megiddo
-constexpr std::array<int32_t, 3> kServerForceAtomSkills = {
+// Quiver Cartridge's Magic Arrows, Megiddo Flame and the mark stars
+constexpr std::array<int32_t, 5> kServerForceAtomSkills = {
     skill::SkillIdValue(skill::SkillId::kUnknownHunterSkill10),
     skill::SkillIdValue(skill::SkillId::kBowMasterEnchantedQuiver17),
-    skill::SkillIdValue(skill::SkillId::kArchmageFirePoisonMegiddoFlameDummy)};
+    skill::SkillIdValue(skill::SkillId::kArchmageFirePoisonMegiddoFlameDummy),
+    skill::SkillIdValue(skill::SkillId::kAssassinAssassinMark12),
+    skill::SkillIdValue(skill::SkillId::kNightLordNightLordMark19)};
+
+// 0xC70100's thief shoots, less the 4111015 CheckApplyExJablin allows
+constexpr std::array<int32_t, 4> kExJablinUnshownBulletSkills = {
+    skill::SkillIdValue(skill::SkillId::kHermitShadowWeb),
+    skill::SkillIdValue(skill::SkillId::kNightLordSuddenRaid),
+    skill::SkillIdValue(skill::SkillId::kNightLordShowdown),
+    skill::SkillIdValue(skill::SkillId::kNightLordDeathStar)};
 
 // is_shoot_skill_not_consuming_bullet 0xCDA5F0 compares these
 constexpr std::array<int32_t, 10> kNotConsumingBulletSkills = {
@@ -868,6 +877,18 @@ bool IsServerForceAtomSkill(const int32_t skill_id) {
   return Contains(kServerForceAtomSkills, skill_id);
 }
 
+bool CheckApplyExJablin(const character::CharacterData& character,
+                        const int32_t skill_id) {
+  if (skill::GetSkillLevel(
+          character, skill::SkillIdValue(
+                         skill::SkillId::kHermitExpertThrowingStarHandling))
+          .level <= 0) {
+    return false;
+  }
+  return skill_id == 0 || (!IsShootSkillNotConsumingBullet(skill_id) &&
+                           !Contains(kExJablinUnshownBulletSkills, skill_id));
+}
+
 void ForceAtomPermits::Issue(
     const int32_t skill_id, const uint32_t target,
     const std::chrono::steady_clock::time_point expire) {
@@ -939,7 +960,8 @@ std::expected<std::optional<BulletConsume>, BulletError> PlanBulletConsume(
   const int32_t weapon_item_id = item::Base(weapon->item).item_id;
   const item::WeaponType weapon_type = character::GetWeaponType(weapon_item_id);
   if (weapon_type != item::WeaponType::kBow &&
-      weapon_type != item::WeaponType::kCrossbow) {
+      weapon_type != item::WeaponType::kCrossbow &&
+      weapon_type != item::WeaponType::kThrowingGlove) {
     return std::nullopt;
   }
   // is_adventurer_archor 0x4A10F0 jobs with 3000002 above 0 (0x14F28C7)

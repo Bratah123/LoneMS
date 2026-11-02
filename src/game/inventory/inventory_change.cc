@@ -588,12 +588,88 @@ std::expected<InventoryChange, InventoryError> PlanUse(
     return Fail(InventoryError::kNotEnoughItems);
   }
   const int32_t rest = bundle->number - count;
+  // A spent star or bullet stack stays in its slot for the shop to recharge
+  const bool kept = rest > 0 || item::IsRechargeableItem(item_id);
   InventoryChange change;
-  if (!change.Push({.type = rest > 0 ? InventoryOperationType::kUpdateQuantity
-                                     : InventoryOperationType::kRemove,
+  if (!change.Push({.type = kept ? InventoryOperationType::kUpdateQuantity
+                                 : InventoryOperationType::kRemove,
                     .tab = tab,
                     .position = position,
                     .value = rest})) {
+    return Fail(InventoryError::kTooManyOperations);
+  }
+  return change;
+}
+
+std::expected<InventoryChange, InventoryError> RemoveItemAcrossStacks(
+    const character::CharacterData& character, const int32_t item_id,
+    const int32_t count, const int64_t now) {
+  const std::optional<InventoryType> tab = item::GetInventoryType(item_id);
+  if (!tab || count <= 0) {
+    return Fail(InventoryError::kInvalidCount);
+  }
+  const Inventory& inventory = character.inventory(*tab);
+  const bool rechargeable = item::IsRechargeableItem(item_id);
+  int32_t remaining = count;
+  InventoryChange change;
+  for (int16_t position = 1;
+       std::cmp_less_equal(position, inventory.slot_count()) && remaining > 0;
+       ++position) {
+    const InventoryItem* slot = inventory.Find(position);
+    const auto* bundle = slot != nullptr
+                             ? std::get_if<item::ItemSlotBundle>(&slot->item)
+                             : nullptr;
+    if (bundle == nullptr || bundle->base.item_id != item_id ||
+        bundle->number == 0 || IsExpired(slot->item, now)) {
+      continue;
+    }
+    const int32_t take = std::min<int32_t>(bundle->number, remaining);
+    remaining -= take;
+    const int32_t rest = bundle->number - take;
+    if (!change.Push({.type = rest > 0 || rechargeable
+                                  ? InventoryOperationType::kUpdateQuantity
+                                  : InventoryOperationType::kRemove,
+                      .tab = *tab,
+                      .position = position,
+                      .value = rest})) {
+      return Fail(InventoryError::kTooManyOperations);
+    }
+  }
+  if (remaining > 0) {
+    return Fail(InventoryError::kNotEnoughItems);
+  }
+  return change;
+}
+
+std::expected<InventoryChange, InventoryError> PlanAddToStack(
+    const character::CharacterData& character, const InventoryType tab,
+    const int16_t position, const int32_t item_id, const int32_t count,
+    const int32_t slot_max, const int64_t now) {
+  const Inventory& inventory = character.inventory(tab);
+  if (position < 1 || std::cmp_greater(position, inventory.slot_count()) ||
+      count <= 0) {
+    return Fail(InventoryError::kInvalidPosition);
+  }
+  const InventoryItem* slot = inventory.Find(position);
+  const auto* bundle = slot != nullptr
+                           ? std::get_if<item::ItemSlotBundle>(&slot->item)
+                           : nullptr;
+  if (bundle == nullptr || bundle->base.item_id != item_id) {
+    return Fail(InventoryError::kItemMismatch);
+  }
+  if (IsExpired(slot->item, now)) {
+    return Fail(InventoryError::kExpired);
+  }
+  const int32_t room =
+      std::min(slot_max, item::kMaxBundleNumber) - bundle->number;
+  if (room <= 0) {
+    return Fail(InventoryError::kInventoryFull);
+  }
+  InventoryChange change;
+  if (!change.Push({.type = InventoryOperationType::kUpdateQuantity,
+                    .tab = tab,
+                    .position = position,
+                    .value = bundle->number + std::min(room, count)})) {
     return Fail(InventoryError::kTooManyOperations);
   }
   return change;

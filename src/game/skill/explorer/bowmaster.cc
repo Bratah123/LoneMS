@@ -98,12 +98,12 @@ LONEMS_ATTACK_HANDLER(SkillId::kBowMasterBindingShot) {
                                  .reason = request.skill_id,
                                  .expire = expire},
   };
-  SetHitMobStatus(user, result, stats, kArrowPropAlways, true);
+  SetHitMobStatus(user, result, stats, kSkillPropAlways, true);
 }
 
 LONEMS_ATTACK_HANDLER(SkillId::kBowMasterGrittyGust) {
   BurnHitMobs(user, result,
-              ArrowBurn{.skill_id = request.skill_id,
+              SkillBurn{.skill_id = request.skill_id,
                         .lines = skill.attack_count(),
                         .dot = skill.dot(),
                         .interval_seconds = skill.dot_interval(),
@@ -128,7 +128,7 @@ LONEMS_SKILL_EVENT(SkillId::kBowMasterArmorBreak, SkillEvent::kAttackResolved) {
   const int64_t misses = std::clamp<int64_t>(
       user.skill_values().Get(skill.skill_id(), kArmorBreakMissesValue), 0,
       data.w());
-  if (!RollArrowProp(*field,
+  if (!RollSkillProp(*field,
                      util::ClampToInt32(int64_t{data.prop()} * (misses + 1)))) {
     std::ignore = user.SetSkillValue(skill.skill_id(), kArmorBreakMissesValue,
                                      std::min<int64_t>(misses + 1, data.w()));

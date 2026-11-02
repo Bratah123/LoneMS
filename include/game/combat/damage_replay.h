@@ -363,6 +363,10 @@ class DamageReplay {
   [[nodiscard]] bool next_attack_critical() const {
     return next_attack_critical_;
   }
+  // CUserLocal +0xD408, set by a jablin shot (0x14FAAF6) and a new field
+  void set_next_attack_critical(const bool critical) {
+    next_attack_critical_ = critical;
+  }
 
   // A block per listed target, since the client drew before it sent them
   [[nodiscard]] AttackDraws Draw(const AttackRequest& request);

@@ -15,6 +15,7 @@
 #include "game/mob/mob.h"
 #include "game/mob/mob_stat_flag.h"
 #include "game/skill/explorer/archer.h"
+#include "game/skill/explorer/explorer.h"
 #include "game/skill/explorer/warrior.h"
 #include "game/skill/explorer/wizard_thunder_cold.h"
 #include "game/skill/skill.h"
@@ -104,7 +105,7 @@ void FreezeBreathTargets(const user::User& user, field::Field& field,
     const field::FieldClock::time_point expire = now + time;
     const std::array stats = {
         mob::MobTemporaryStatEntry{.stat = mob::MobStatFlag::kFreeze,
-                                   .value = kArrowMobStatusActive,
+                                   .value = kSkillMobStatusActive,
                                    .reason = skill_id,
                                    .expire = expire},
         mob::MobTemporaryStatEntry{.stat = mob::MobStatFlag::kPDR,
@@ -258,7 +259,7 @@ LONEMS_ATTACK_GATE(SkillId::kArchmageThunderColdChainLightning) {
 LONEMS_ATTACK_HANDLER(SkillId::kArchmageThunderColdChainLightning) {
   const mob::MobTemporaryStatEntry stun{
       .stat = mob::MobStatFlag::kStun,
-      .value = kArrowMobStatusActive,
+      .value = kSkillMobStatusActive,
       .reason = request.skill_id,
       .expire = field::FieldClock::now() + std::chrono::seconds(skill.time())};
   SetHitMobStatus(user, result, std::span(&stun, 1), skill.prop(), false);

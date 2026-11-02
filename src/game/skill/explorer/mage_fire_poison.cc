@@ -19,7 +19,7 @@
 #include "game/field/field_state.h"
 #include "game/field/pool/affected_area_pool.h"
 #include "game/mob/mob.h"
-#include "game/skill/explorer/archer.h"
+#include "game/skill/explorer/explorer.h"
 #include "game/skill/explorer/wizard_fire_poison.h"
 #include "game/skill/skill_event.h"
 #include "game/skill/skill_handler.h"
@@ -196,7 +196,7 @@ LONEMS_ATTACK_HANDLER(SkillId::kMageFirePoisonPoisonMist) {
   area.expires = now + std::chrono::seconds(skill.time());
   std::ignore = pool.Create(area, field->user_pool());
 
-  ArrowBurn burn = MakePoisonMistBurn(user, level);
+  SkillBurn burn = MakePoisonMistBurn(user, level);
   burn.lines = std::max<int32_t>(request.hit_count, 1);
   BurnHitMobs(user, result, burn);
   int64_t line_sum = 0;
@@ -222,7 +222,7 @@ LONEMS_AFFECTED_AREA_TICK(SkillId::kMageFirePoisonPoisonMist) {
       owner->skill_values().Get(area.skill_id, kPoisonMistLineDamageValue);
   const int64_t line =
       stored > 0 ? stored : EstimateMistLineDamage(*owner, area.level);
-  const ArrowBurn burn = MakePoisonMistBurn(*owner, area.level);
+  const SkillBurn burn = MakePoisonMistBurn(*owner, area.level);
   if (line <= 0 || burn.dot <= 0 || burn.time_seconds <= 0) {
     return;
   }

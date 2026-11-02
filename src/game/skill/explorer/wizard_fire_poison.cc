@@ -21,6 +21,7 @@
 #include "game/field/pool/affected_area_pool.h"
 #include "game/mob/mob.h"
 #include "game/skill/explorer/archer.h"
+#include "game/skill/explorer/explorer.h"
 #include "game/skill/skill.h"
 #include "game/skill/skill_event.h"
 #include "game/skill/skill_id.h"
@@ -130,13 +131,13 @@ field::FieldPoint UnpackSkillValuePoint(const int64_t packed) {
           static_cast<uint16_t>(bits >> kHitBoxFieldBits))};
 }
 
-ArrowBurn MakeFirePoisonBurn(const user::User& user, const int32_t skill_id,
+SkillBurn MakeFirePoisonBurn(const user::User& user, const int32_t skill_id,
                              const wz::SkillLevelData& data,
                              const int32_t lines, const int32_t dot_bonus,
                              const int32_t time_bonus) {
   const stat::LearnedSkill burning =
       user.GetLearnedSkill(SkillIdValue(SkillId::kMageFirePoisonBurningMagic));
-  return ArrowBurn{.skill_id = skill_id,
+  return SkillBurn{.skill_id = skill_id,
                    .lines = std::max(lines, 1),
                    .dot = data.dot() + dot_bonus,
                    .interval_seconds = std::max(data.dot_interval(), 1),
@@ -145,7 +146,7 @@ ArrowBurn MakeFirePoisonBurn(const user::User& user, const int32_t skill_id,
                    .max_super_pos = 0};
 }
 
-ArrowBurn MakePoisonMistBurn(const user::User& user, const int32_t level) {
+SkillBurn MakePoisonMistBurn(const user::User& user, const int32_t level) {
   const wz::SkillEntry* mist = wz::SkillInfo::Get().GetSkill(kPoisonMistSkill);
   if (mist == nullptr) {
     return {};
@@ -157,7 +158,7 @@ ArrowBurn MakePoisonMistBurn(const user::User& user, const int32_t level) {
   const stat::LearnedSkill aftermath = user.GetLearnedSkill(
       SkillIdValue(SkillId::kArchmageFirePoisonPoisonMistAftermath));
   const int32_t dot_bonus = cripple.learned() ? cripple.data().dot() : 0;
-  ArrowBurn burn = MakeFirePoisonBurn(
+  SkillBurn burn = MakeFirePoisonBurn(
       user, kPoisonMistSkill, mist->GetLevelData(level), 1, dot_bonus,
       aftermath.learned() ? aftermath.data().dot_time() : 0);
   if (eruption.learned()) {
@@ -166,7 +167,7 @@ ArrowBurn MakePoisonMistBurn(const user::User& user, const int32_t level) {
   return burn;
 }
 
-mob::BurnedInfo MakeLineBurn(const uint32_t character_id, const ArrowBurn& burn,
+mob::BurnedInfo MakeLineBurn(const uint32_t character_id, const SkillBurn& burn,
                              const int64_t line_damage,
                              const std::chrono::steady_clock::time_point now) {
   const int32_t interval =
@@ -182,29 +183,6 @@ mob::BurnedInfo MakeLineBurn(const uint32_t character_id, const ArrowBurn& burn,
                          .dot_count = duration / interval,
                          .super_pos = 0,
                          .max_super_pos = 0};
-}
-
-void BurnHitMobsOnProp(const user::User& user,
-                       const combat::AttackResult& result,
-                       const ArrowBurn& burn,
-                       const std::span<const mob::MobTemporaryStatEntry> stats,
-                       const int32_t prop, const bool stats_on_bosses) {
-  const field::Field* field = user.field();
-  if (field == nullptr) {
-    return;
-  }
-  combat::AttackResult rolled;
-  for (const combat::AttackTargetResult& target : result.target_list()) {
-    if (target.killed || target.damage <= 0 || !RollArrowProp(*field, prop)) {
-      continue;
-    }
-    rolled.targets[rolled.target_count++] = target;
-  }
-  if (rolled.target_count == 0) {
-    return;
-  }
-  BurnHitMobs(user, rolled, burn);
-  SetHitMobStatus(user, rolled, stats, kArrowPropAlways, stats_on_bosses);
 }
 
 int32_t GetMaxOwnPoisonMists(const user::User& user) {

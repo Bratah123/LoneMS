@@ -53,6 +53,8 @@ struct SkillUseRequest {
   SkillTargetMobs target_mobs;
   // The cast point a HasSkillUsePoint skill sends
   std::optional<field::FieldPoint> point;
+  // GetNoBulletConsumeItemID 0x14964A0's star or bullet, 0 when not sent
+  int32_t bullet_item_id = 0;
 };
 
 using SkillHandlerFunction = void (*)(user::User& user,

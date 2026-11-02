@@ -13,6 +13,7 @@
 #include "game/constants/skill_constants.h"
 #include "game/field/field.h"
 #include "game/mob/mob.h"
+#include "game/skill/explorer/explorer.h"
 #include "game/skill/skill.h"
 #include "game/skill/skill_event.h"
 #include "game/skill/skill_handler.h"
@@ -56,60 +57,6 @@ void HealPercent(user::User& user, const int64_t hp_percent,
 
 }  // namespace
 
-bool RollArrowProp(const field::Field& field, const int32_t prop) {
-  return field.rng() != nullptr && field.rng()->NextInt(0, kPercent - 1) < prop;
-}
-
-void SetHitMobStatus(const user::User& user, const combat::AttackResult& result,
-                     const std::span<const mob::MobTemporaryStatEntry> stats,
-                     const int32_t prop, const bool bosses) {
-  field::Field* field = user.field();
-  if (field == nullptr || stats.empty()) {
-    return;
-  }
-  const field::FieldClock::time_point now = field::FieldClock::now();
-  for (const combat::AttackTargetResult& target : result.target_list()) {
-    const mob::Mob* mob = field->mob_pool().Find(target.mob_id);
-    if (target.killed || target.damage <= 0 || mob == nullptr || mob->dead() ||
-        (!bosses && mob->IsBossMob()) || !RollArrowProp(*field, prop)) {
-      continue;
-    }
-    std::ignore = field->SetMobTemporaryStat(target.mob_id, stats, now);
-  }
-}
-
-void BurnHitMobs(const user::User& user, const combat::AttackResult& result,
-                 const ArrowBurn& burn) {
-  field::Field* field = user.field();
-  if (field == nullptr || burn.dot <= 0 || burn.time_seconds <= 0) {
-    return;
-  }
-  const field::FieldClock::time_point now = field::FieldClock::now();
-  const int32_t interval =
-      std::max(burn.interval_seconds, 1) * kMillisPerSecond;
-  const int32_t duration = burn.time_seconds * kMillisPerSecond;
-  for (const combat::AttackTargetResult& target : result.target_list()) {
-    const mob::Mob* mob = field->mob_pool().Find(target.mob_id);
-    if (target.killed || target.damage <= 0 || mob == nullptr || mob->dead()) {
-      continue;
-    }
-    const int64_t mean = target.damage / std::max(burn.lines, 1);
-    std::ignore = field->SetMobBurned(
-        target.mob_id,
-        mob::BurnedInfo{.character_id = user.character_id(),
-                        .skill_id = burn.skill_id,
-                        .damage = util::ClampToInt32(
-                            std::max<int64_t>(mean * burn.dot / kPercent, 1)),
-                        .interval = interval,
-                        .end = now + std::chrono::milliseconds(duration),
-                        .dot_animation = interval + duration,
-                        .dot_count = duration / interval,
-                        .super_pos = burn.max_super_pos > 0 ? 1 : 0,
-                        .max_super_pos = burn.max_super_pos},
-        now);
-  }
-}
-
 void TryMortalBlow(user::User& user, const wz::SkillLevelData& data,
                    const int32_t skill_id, const combat::AttackResult& result) {
   field::Field* field = user.field();
@@ -125,7 +72,7 @@ void TryMortalBlow(user::User& user, const wz::SkillLevelData& data,
     const mob::Mob* mob = field->mob_pool().Find(target.mob_id);
     if (target.killed || target.damage <= 0 || mob == nullptr || mob->dead() ||
         mob->IsBossMob() || mob->hp() * kPercent >= mob->max_hp() * data.x() ||
-        !RollArrowProp(*field, data.y())) {
+        !RollSkillProp(*field, data.y())) {
       continue;
     }
     field->user_pool().Broadcast(
@@ -179,14 +126,6 @@ void ApplyRecklessHunt(user::User& user, const wz::SkillEntry& skill,
     count = 2;
   }
   user.SetTemporaryStat(std::span(entries).first(count));
-}
-
-void ApplyArrowBooster(user::User& user, const wz::SkillEntry& skill,
-                       const int32_t level) {
-  const stat::TemporaryStatEntry booster = MakeSkillTemporaryStat(
-      CharacterTemporaryStat::kBooster, skill.GetLevelData(level).x(), skill,
-      level, stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&booster, 1));
 }
 
 // TryDoingShootAttack 0x14F2A5B spends no arrow only for its own reason

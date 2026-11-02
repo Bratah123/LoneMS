@@ -150,10 +150,21 @@ struct ChangeSlotPositionRequest {
     const character::CharacterData& character, const EquipStatTotals& stats,
     const ChangeSlotPositionRequest& request, int64_t now);
 
-// Takes count from the stack at position, which must hold item_id unexpired
+// Takes count from item_id's unexpired stack. A rechargeable one stays at 0
 [[nodiscard]] std::expected<InventoryChange, InventoryError> PlanUse(
     const character::CharacterData& character, InventoryType tab,
     int16_t position, int32_t item_id, int32_t count, int64_t now);
+
+// The same over every unexpired stack of item_id, lowest slot first
+[[nodiscard]] std::expected<InventoryChange, InventoryError>
+RemoveItemAcrossStacks(const character::CharacterData& character,
+                       int32_t item_id, int32_t count, int64_t now);
+
+// Adds up to count to an unexpired stack at position, never past slot_max
+[[nodiscard]] std::expected<InventoryChange, InventoryError> PlanAddToStack(
+    const character::CharacterData& character, InventoryType tab,
+    int16_t position, int32_t item_id, int32_t count, int32_t slot_max,
+    int64_t now);
 
 // Whether an equipped item at this position is drawn by AvatarLook
 [[nodiscard]] bool IsVisibleEquipPosition(int16_t position);

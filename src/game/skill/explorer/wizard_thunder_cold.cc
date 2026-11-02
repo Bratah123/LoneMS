@@ -17,6 +17,7 @@
 #include "game/mob/mob_skill.h"
 #include "game/mob/mob_stat_flag.h"
 #include "game/skill/explorer/archer.h"
+#include "game/skill/explorer/explorer.h"
 #include "game/skill/skill.h"
 #include "game/skill/skill_event.h"
 #include "game/skill/skill_handler.h"
@@ -185,7 +186,7 @@ LONEMS_SKILL_EVENT(SkillId::kWizardThunderColdChillingStep,
   if (level <= 0 || field == nullptr || user.dead() ||
       user.temporary_stats().GetReason(CharacterTemporaryStat::kChillingStep) !=
           skill.skill_id() ||
-      !RollArrowProp(*field, skill.GetLevelData(level).prop())) {
+      !RollSkillProp(*field, skill.GetLevelData(level).prop())) {
     return;
   }
   std::ignore = user.SetSkillValue(skill.skill_id(), kChillingStepFromXValue,

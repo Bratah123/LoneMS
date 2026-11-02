@@ -76,7 +76,7 @@ LONEMS_SUMMONED_ATTACK_HANDLER(SkillId::kCrossbowMasterArrowIllusion,
                                SkillId::kCrossbowMasterArrowIllusion) {
   const mob::MobTemporaryStatEntry stun{
       .stat = mob::MobStatFlag::kStun,
-      .value = kArrowMobStatusActive,
+      .value = kSkillMobStatusActive,
       .reason = summoned.skill_id(),
       .expire =
           field::FieldClock::now() + std::chrono::seconds(skill.sub_time())};

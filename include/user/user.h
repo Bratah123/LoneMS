@@ -757,6 +757,16 @@ class User : public std::enable_shared_from_this<User> {
   void IssueForceAtom(int32_t skill_id, game::combat::ForceAtomType type,
                       uint32_t target_mob_id, game::combat::ForceAtomInfo atom,
                       std::chrono::steady_clock::time_point now);
+  // LP 411 from a mob's rect, atom i at target i % count, one permit each
+  void IssueMobForceAtoms(int32_t skill_id, uint32_t mob_id,
+                          std::span<const uint32_t> targets,
+                          std::span<game::combat::ForceAtomInfo> atoms,
+                          const game::combat::ForceAtomRect& rect,
+                          int32_t item_id,
+                          std::chrono::steady_clock::time_point now);
+  // LP 622: the next shot CheckApplyExJablin passes carries jablin
+  void GrantExJablin();
+  [[nodiscard]] bool ex_jablin_granted() const { return ex_jablin_granted_; }
   // LP 642 for a hit the dodge skill evaded, at most once per its time
   void SendDodgeSkillReady(int32_t skill_id, uint32_t update_time,
                            std::chrono::steady_clock::time_point now);
@@ -1522,6 +1532,8 @@ class User : public std::enable_shared_from_this<User> {
   int32_t final_attack_source_skill_ = 0;
   game::combat::ForceAtomPermits force_atom_permits_;
   uint32_t next_force_atom_key_ = 0;
+  // CUserLocal +0xD40C, which LP 622 sets and a jablin shot clears
+  bool ex_jablin_granted_ = false;
   // CUserLocal::CMicroBuff +0xD5B4, empty in every new field like the client's
   std::array<game::combat::MicroBuffEndTime, game::constants::kMaxMicroBuffs>
       micro_buffs_{};

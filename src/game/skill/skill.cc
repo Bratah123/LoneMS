@@ -200,9 +200,9 @@ constexpr auto kTeleportMasteryLookupOrder = std::to_array<int32_t>({
 constexpr std::array kAreaDotSkills = {SkillId::kWizardFirePoisonIgnite,
                                        SkillId::kWizardThunderColdChillingStep};
 
-constexpr std::array kSkillUsePointSkills = {SkillId::kPriestMysticDoor,
-                                             SkillId::kPriestHolyFountain,
-                                             SkillId::kBeastTamer3EkaExpress};
+constexpr std::array kSkillUsePointSkills = {
+    SkillId::kPriestMysticDoor, SkillId::kPriestHolyFountain,
+    SkillId::kNightLordFrailtyCurse, SkillId::kBeastTamer3EkaExpress};
 
 constexpr std::array kSkillUsePartyBitsSkills = {
     SkillId::kClericHeal, SkillId::kBishopAngelRay,

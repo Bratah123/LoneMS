@@ -12,6 +12,7 @@
 #include "game/mob/mob.h"
 #include "game/mob/mob_stat_flag.h"
 #include "game/skill/explorer/archer.h"
+#include "game/skill/explorer/explorer.h"
 #include "game/skill/skill.h"
 #include "game/skill/skill_event.h"
 #include "game/skill/skill_handler.h"
@@ -206,7 +207,7 @@ void ApplyQuiverArrow(user::User& user, const QuiverMode mode,
   }
   switch (mode) {
     case QuiverMode::kBlood: {
-      if (!RollArrowProp(*field, data.w())) {
+      if (!RollSkillProp(*field, data.w())) {
         return;
       }
       int64_t damage = 0;
@@ -221,7 +222,7 @@ void ApplyQuiverArrow(user::User& user, const QuiverMode mode,
     }
     case QuiverMode::kPoison:
       BurnHitMobs(user, result,
-                  ArrowBurn{.skill_id = skill_id,
+                  SkillBurn{.skill_id = skill_id,
                             .lines = std::max<int32_t>(request.hit_count, 1),
                             .dot = data.dot(),
                             .interval_seconds = data.dot_interval(),
@@ -229,7 +230,7 @@ void ApplyQuiverArrow(user::User& user, const QuiverMode mode,
                             .max_super_pos = data.dot_superpos()});
       return;
     case QuiverMode::kMagic:
-      if (RollArrowProp(*field, data.u())) {
+      if (RollSkillProp(*field, data.u())) {
         FireMagicArrow(user, result);
       }
       return;
@@ -252,7 +253,7 @@ void ApplyQuiverArrow(user::User& user, const QuiverMode mode,
 }  // namespace
 
 LONEMS_SKILL_HANDLER(SkillId::kHunterBowBooster) {
-  ApplyArrowBooster(user, skill, level);
+  ApplyWeaponBooster(user, skill, level);
 }
 
 LONEMS_SKILL_HANDLER(SkillId::kHunterSoulArrowBow) {
@@ -262,7 +263,7 @@ LONEMS_SKILL_HANDLER(SkillId::kHunterSoulArrowBow) {
 LONEMS_ATTACK_HANDLER(SkillId::kHunterArrowBomb) {
   const mob::MobTemporaryStatEntry stun{
       .stat = mob::MobStatFlag::kStun,
-      .value = kArrowMobStatusActive,
+      .value = kSkillMobStatusActive,
       .reason = request.skill_id,
       .expire = field::FieldClock::now() + std::chrono::seconds(skill.time())};
   SetHitMobStatus(user, result, std::span(&stun, 1), skill.prop(), false);

@@ -66,7 +66,8 @@ bool HasNoBulletConsumeItem(const int32_t skill_id) {
 // The fields SendSkillUseRequest writes before FindParty's bitmap, which
 // it writes only when the bitmap is not 0
 std::optional<uint8_t> DecodeAffectedMemberBits(net::InPacket& packet,
-                                                const int32_t skill_id) {
+                                                const int32_t skill_id,
+                                                int32_t& bullet_item_id) {
   if (game::skill::IsSetPoseSkill(skill_id)) {
     [[maybe_unused]] const uint32_t pose_skill_id = packet.Decode4();
   }
@@ -75,7 +76,7 @@ std::optional<uint8_t> DecodeAffectedMemberBits(net::InPacket& packet,
     [[maybe_unused]] const uint16_t anti_repeat_y = packet.Decode2();
   }
   if (HasNoBulletConsumeItem(skill_id)) {
-    [[maybe_unused]] const uint32_t bullet_item_id = packet.Decode4();
+    bullet_item_id = static_cast<int32_t>(packet.Decode4());
   }
   if (!game::skill::IsPartyStatChangeSkill(skill_id)) {
     return std::nullopt;
@@ -156,6 +157,7 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserSkillUseRequest) {
   std::optional<uint8_t> affected_member_bits;
   std::optional<game::summoned::SummonedSkillUse> summon;
   std::optional<game::field::FieldPoint> point;
+  int32_t bullet_item_id = 0;
   if (game::skill::HasSkillUsePoint(skill_id)) {
     point = DecodeSkillUsePoint(packet);
     if (!point) {
@@ -181,7 +183,8 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserSkillUseRequest) {
       return;
     }
   } else {
-    affected_member_bits = DecodeAffectedMemberBits(packet, skill_id);
+    affected_member_bits =
+        DecodeAffectedMemberBits(packet, skill_id, bullet_item_id);
     SkipInnerTrailer(packet, skill_id);
   }
   game::skill::SkillTargetMobs target_mobs;
@@ -201,7 +204,8 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserSkillUseRequest) {
               .affected_member_bits = affected_member_bits,
               .summon = summon,
               .target_mobs = target_mobs,
-              .point = point},
+              .point = point,
+              .bullet_item_id = bullet_item_id},
           now);
   if (transfer) {
     server.field_manager().TransferUser(client, *transfer, now);

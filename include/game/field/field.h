@@ -128,6 +128,8 @@ struct DeadMob {
   int16_t x = 0;
   int16_t y = 0;
   std::chrono::milliseconds hit_delay{};
+  // Mob::GetRewardBonusRate at the death, added to its EXP and drop chances
+  int32_t reward_bonus_r = 0;
 };
 
 // Client CField
@@ -241,6 +243,9 @@ class Field {
   void TickMobBurns(ObjectId mob_id, FieldClock::time_point now);
   bool SetMobBurned(ObjectId mob_id, const mob::BurnedInfo& burn,
                     FieldClock::time_point now);
+  // Drops one character's burn of a skill. False: no such mob or burn
+  bool RemoveMobBurned(ObjectId mob_id, uint32_t character_id, int32_t skill_id,
+                       FieldClock::time_point now);
   // CP 421: whether the user stands in the mob's zone. The caller sends LP 655
   void OnUserRequestChangeMobZoneState(user::User& user,
                                        const MobZoneStateRequest& request);
@@ -295,7 +300,7 @@ class Field {
   size_t DropRewards(const wz::MobTemplate& mob, int16_t x, int16_t y,
                      uint32_t source_id, std::span<const uint32_t> killers,
                      std::chrono::milliseconds delay,
-                     FieldClock::time_point now);
+                     FieldClock::time_point now, int32_t mob_drop_r = 0);
   // What a character threw out at (x, y), free for anyone to pick up
   std::optional<ObjectId> DropFromCharacter(std::optional<item::ItemSlot> item,
                                             int32_t meso, uint32_t character_id,
@@ -374,10 +379,13 @@ class Field {
   void HandleMobDeath(ObjectId mob_id, const mob::MobDeathEvent& death,
                       FieldClock::time_point now, bool reward = true,
                       std::chrono::milliseconds hit_delay = {});
+  // kSummonedAllyHit for each summon whose range holds the hit user
+  void RunSummonedAllyHits(const user::User& user, ObjectId mob_id,
+                           int32_t damage);
   // The attackers and their party members in this field share the mob's EXP
   void GiveMobExp(const wz::MobTemplate& mob_template,
                   std::span<const mob::DamageLogEntry> attackers,
-                  int64_t max_hp, uint32_t last_hitter);
+                  int64_t max_hp, uint32_t last_hitter, int32_t reward_bonus_r);
   // The instance's encounter while it runs, else null
   [[nodiscard]] Encounter* running_encounter() const;
   // The plan's summons on the floor under each point. How many entered

@@ -9,6 +9,7 @@
 #include "game/mob/mob.h"
 #include "game/mob/mob_stat_flag.h"
 #include "game/skill/explorer/archer.h"
+#include "game/skill/explorer/explorer.h"
 #include "game/skill/skill_handler.h"
 #include "game/skill/skill_id.h"
 #include "user/user.h"
@@ -25,7 +26,7 @@ constexpr int32_t kNetTossBossTimeDivisor = 2;
 }  // namespace
 
 LONEMS_SKILL_HANDLER(SkillId::kCrossbowmanCrossbowBooster) {
-  ApplyArrowBooster(user, skill, level);
+  ApplyWeaponBooster(user, skill, level);
 }
 
 LONEMS_SKILL_HANDLER(SkillId::kCrossbowmanSoulArrowCrossbow) {
@@ -43,7 +44,7 @@ LONEMS_ATTACK_HANDLER(SkillId::kCrossbowmanNetToss) {
   for (const combat::AttackTargetResult& target : result.target_list()) {
     const mob::Mob* mob = field->mob_pool().Find(target.mob_id);
     if (target.killed || target.damage <= 0 || mob == nullptr || mob->dead() ||
-        !RollArrowProp(*field, skill.prop())) {
+        !RollSkillProp(*field, skill.prop())) {
       continue;
     }
     const bool boss = mob->IsBossMob();

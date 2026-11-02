@@ -106,6 +106,7 @@
 #include "util/ascii.h"
 #include "util/log.h"
 #include "util/numeric.h"
+#include "util/scope_exit.h"
 #include "util/time.h"
 #include "world/friends/friend.h"
 #include "wz/familiar_info.h"
@@ -298,6 +299,9 @@ void User::OnEnterField(game::field::Field& field, const uint32_t field_id,
   micro_buff_count_ = 0;
   pending_dodge_ready_.reset();
   force_atom_permits_.Clear();
+  // The new CUserLocal starts with +0xD40C and +0xD408 clear
+  ex_jablin_granted_ = false;
+  damage_replay_.set_next_attack_critical(false);
   // CField::Init reruns ValidateStat, and item options depend on the field
   RecalcStats(game::stat::StatLayer::kPassiveSkill);
 }
@@ -5394,6 +5398,25 @@ void User::OnAttack(const game::combat::AttackRequest& request,
     return;
   }
   last_skill_attack_.reset();
+  // TryDoingShootAttack 0x14FAB6E clears +0xD40C after any jablin shot
+  bool ex_jablin = false;
+  if (request.jablin != 0) {
+    ex_jablin = ex_jablin_granted_ && game::combat::CheckApplyExJablin(
+                                          *character_data_, request.skill_id);
+    ex_jablin_granted_ = false;
+    if (!ex_jablin) {
+      util::LogWarn(
+          "[User] {} shoot with skill {} sent jablin without a grant, taken "
+          "as 0",
+          character_id_, request.skill_id);
+    }
+  }
+  // 0x14FAAF6 arms the next critical even when the server refuses the shot
+  const util::ScopeExit arm_next_critical([this, ex_jablin] {
+    if (ex_jablin) {
+      damage_replay_.set_next_attack_critical(true);
+    }
+  });
   if (dead()) {
     util::LogWarn("[User] {} attack refused: the character is dead",
                   character_id_);
@@ -5548,7 +5571,8 @@ void User::OnAttack(const game::combat::AttackRequest& request,
                                          .affected_member_bits = std::nullopt,
                                          .summon = std::nullopt,
                                          .target_mobs = {},
-                                         .point = std::nullopt})) {
+                                         .point = std::nullopt,
+                                         .bullet_item_id = 0})) {
       util::LogWarn("[User] {} attack with skill {} refused: {}", character_id_,
                     request.skill_id, *refused);
       return;
@@ -5579,7 +5603,7 @@ void User::OnAttack(const game::combat::AttackRequest& request,
   const bool free_pass = gated_free || request.area_dot || grenade_pass;
   // TryDoingBox2DAttack 0x1549670 sends a body's attack with no MP check
   const bool costless = request.skill_id == 0 || triggered || body || repeat ||
-                        field_attack_obj || box || free_pass;
+                        field_attack_obj || box || free_pass || ex_jablin;
   const bool keydown = game::skill::IsKeydownSkill(request.skill_id) && !box;
   if (keydown) {
     const bool expired =
@@ -5633,8 +5657,10 @@ void User::OnAttack(const game::combat::AttackRequest& request,
   std::optional<game::inventory::InventoryChange> bullet_change;
   const std::expected<std::optional<game::combat::BulletConsume>,
                       game::combat::BulletError>
-      bullets = game::combat::PlanBulletConsume(
-          *character_data_, temporary_stats_, request, skill);
+      bullets =
+          ex_jablin ? std::nullopt
+                    : game::combat::PlanBulletConsume(
+                          *character_data_, temporary_stats_, request, skill);
   if (!bullets) {
     util::LogWarn("[User] {} shoot with skill {} refused: {} (slot {})",
                   character_id_, request.skill_id,
@@ -5712,8 +5738,10 @@ void User::OnAttack(const game::combat::AttackRequest& request,
   }
   FinishCloneAttack(request, clone_id);
   game::skill::SkillEventData resolved;
-  resolved.attack_resolved = {
-      .result = &*result, .skill_id = request.skill_id, .request = &request};
+  resolved.attack_resolved = {.result = &*result,
+                              .skill_id = request.skill_id,
+                              .request = &request,
+                              .ex_jablin = ex_jablin};
   game::skill::RunSkillEvents(*this, game::skill::SkillEvent::kAttackResolved,
                               resolved);
   if (request.skill_id == 0) {
@@ -5805,6 +5833,37 @@ void User::IssueForceAtom(const int32_t skill_id,
       net::packets::field::CreateForceAtom(character_id_, type, target_mob_id,
                                            skill_id, atom),
       nullptr);
+}
+
+void User::IssueMobForceAtoms(
+    const int32_t skill_id, const uint32_t mob_id,
+    const std::span<const uint32_t> targets,
+    const std::span<game::combat::ForceAtomInfo> atoms,
+    const game::combat::ForceAtomRect& rect, const int32_t item_id,
+    const std::chrono::steady_clock::time_point now) {
+  if (field_ == nullptr || dead() || targets.empty() || atoms.empty()) {
+    return;
+  }
+  const auto create_time = static_cast<uint32_t>(util::NowSteadyMillis());
+  for (size_t index = 0; index < atoms.size(); ++index) {
+    next_force_atom_key_ = std::max(next_force_atom_key_ + 1, uint32_t{1});
+    atoms[index].key = next_force_atom_key_;
+    atoms[index].create_time = create_time;
+    force_atom_permits_.Issue(skill_id, targets[index % targets.size()],
+                              now + game::constants::kForceAtomPermitTime);
+  }
+  field_->user_pool().Broadcast(
+      net::packets::field::CreateMobForceAtom(character_id_, mob_id, targets,
+                                              skill_id, atoms, rect, item_id),
+      nullptr);
+}
+
+void User::GrantExJablin() {
+  if (field_ == nullptr || dead() || ex_jablin_granted_) {
+    return;
+  }
+  ex_jablin_granted_ = true;
+  socket_->SendPacket(net::packets::user::UserRequestExJablin());
 }
 
 void User::SendDodgeSkillReady(

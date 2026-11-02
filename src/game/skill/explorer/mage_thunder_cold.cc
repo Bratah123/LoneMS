@@ -5,7 +5,7 @@
 #include "game/combat/combat.h"
 #include "game/field/field.h"
 #include "game/mob/mob.h"
-#include "game/skill/explorer/archer.h"
+#include "game/skill/explorer/explorer.h"
 #include "game/skill/explorer/wizard_thunder_cold.h"
 #include "game/skill/skill_event.h"
 #include "game/skill/skill_id.h"
@@ -61,7 +61,7 @@ LONEMS_SKILL_EVENT(SkillId::kMageThunderColdStormMagic,
     const mob::Mob* mob = field->mob_pool().Find(target.mob_id);
     if (target.killed || target.damage <= 0 || mob == nullptr || mob->dead() ||
         mob->IsBossMob() || mob->hp() * kPercent >= mob->max_hp() * data.x() ||
-        !RollArrowProp(*field, data.y())) {
+        !RollSkillProp(*field, data.y())) {
       continue;
     }
     field->user_pool().Broadcast(

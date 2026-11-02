@@ -48,8 +48,8 @@ inline constexpr int32_t kLinkedOriginalSkillLevel = 1;
 // The least time between two skill level mismatch logs of one user
 inline constexpr std::chrono::seconds kSkillLevelMismatchLogInterval{10};
 
-// Force atoms one user may hold unfired, each good for one attack
-inline constexpr size_t kMaxForceAtomPermits = 8;
+// Force atoms one user may hold unfired: a Showdown can detonate 6 marks of 4
+inline constexpr size_t kMaxForceAtomPermits = 32;
 // How long the attack of a force atom LP 411 issued may take to arrive
 inline constexpr std::chrono::seconds kForceAtomPermitTime{3};
 // CUserLocal::CMicroBuff entries, one per dodge skill 0x1B095E0 lists
@@ -120,6 +120,23 @@ inline constexpr int32_t kTownPortalHalfHeight = 50;
 inline constexpr int32_t kTownPortalPortalDistance = 50;
 // DoActiveSkill_RequestRecoveryArea 0x1544020: no fountain this near a portal
 inline constexpr int32_t kHolyFountainPortalDistance = 60;
+
+// Summons one CP 111 hit may run a kSummonedAllyHit for
+inline constexpr size_t kMaxAllyHitSummoned = 16;
+// GetProperBulletPosition 0x149614E: 4111009 shoots NoBulletConsume n + this
+inline constexpr int32_t kShadowStarsItemBase = 2069999;
+// The mark burn deals nothing, CMob::DotDamageUpdate 0xAD4240 skips it
+inline constexpr int32_t kMarkBurnDamage = 0;
+// The mark burn's tInterval, which no client code reads for a mark
+inline constexpr std::chrono::milliseconds kMarkBurnInterval{1000};
+// Half the size of the rect the mark stars start in around the marked mob
+inline constexpr int32_t kMarkStarRectHalf = 60;
+// FORCE_ATOM_INFO nStartDelay of a mark star
+inline constexpr int32_t kMarkStarStartDelay = 0;
+// Frailty Curse's mob stats last this long, the area tick refreshes them
+inline constexpr std::chrono::seconds kFrailtyCurseStatTime{2};
+// How far a Frailty Curse cast point may lie from the user
+inline constexpr int32_t kCastPointSlack = 150;
 
 }  // namespace lonems::game::constants
 

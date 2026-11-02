@@ -176,6 +176,8 @@ enum class ForceAtomType : int32_t {
   kMegiddoFlame = 3,
   // forceAtom/10, randomSpray quiverCartridge
   kQuiverCartridge = 10,
+  // forceAtom/11, the mark stars CField::CreateForceAtom starts at a rect
+  kMark = 11,
 };
 
 // FORCE_ATOM_INFO, the 10 u32 CField::OnCreateForceAtom 0x7B46DD reads
@@ -196,8 +198,20 @@ struct ForceAtomInfo {
   void Encode(net::OutPacket& packet) const;
 };
 
+// The type 11 tail of LP 411, where CField::CreateForceAtom 0x78B6C0 starts
+struct ForceAtomRect {
+  int32_t left = 0;
+  int32_t top = 0;
+  int32_t right = 0;
+  int32_t bottom = 0;
+};
+
 // The force atom attacks whose LP 411 only the server sends
 [[nodiscard]] bool IsServerForceAtomSkill(int32_t skill_id);
+
+// CUserLocal::CheckApplyExJablin 0x149BD50 after LP 622 armed it
+[[nodiscard]] bool CheckApplyExJablin(const character::CharacterData& character,
+                                      int32_t skill_id);
 
 // The force atoms LP 411 gave the client, each good for one attack
 class ForceAtomPermits {

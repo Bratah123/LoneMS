@@ -67,6 +67,13 @@ advancement.firstJobs = {
 		gifts = { [1452051] = 1, [2060000] = 500, [2061000] = 500 },
 		room = "Equip and Use inventories",
 	},
+	[1404] = {
+		path = 4,
+		job = 400,
+		stat = "luk",
+		gifts = { [1472061] = 1, [1332063] = 1, [2070000] = 500 },
+		room = "Equip and Use inventories",
+	},
 } :: { [number]: FirstJob }
 
 export type FirstJobDialog = {

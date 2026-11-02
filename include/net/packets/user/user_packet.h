@@ -321,6 +321,9 @@ struct QuestEffectItem {
 // CUserLocal::OnDodgeSkillReady 0x1533CA0 (LP 642) reads no payload
 [[nodiscard]] OutPacket DodgeSkillReady();
 
+// CUserLocal::OnRequestExJablin 0x1486DF0 (LP 622) reads nothing, arms +0xD40C
+[[nodiscard]] OutPacket UserRequestExJablin();
+
 // CUserLocal::OnSeverAckMobZoneStateChange 0x148BEA0 lets CP 421 go again
 [[nodiscard]] OutPacket UserSeverAckMobZoneStateChange();
 

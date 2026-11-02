@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <span>
 #include <string_view>
 
 #include "game/combat/combat.h"
@@ -164,6 +165,43 @@ OutPacket CreateForceAtom(const uint32_t character_id,
   packet.Encode1(kMoreAtoms);
   atom.Encode(packet);
   packet.Encode1(kAtomsEnd);
+  return packet;
+}
+
+OutPacket CreateMobForceAtom(
+    const uint32_t character_id, const uint32_t mob_id,
+    const std::span<const uint32_t> targets, const int32_t skill_id,
+    const std::span<const game::combat::ForceAtomInfo> atoms,
+    const game::combat::ForceAtomRect& rect, const int32_t item_id) {
+  // 0x7B456F: nonzero reads the owner id before the mob id
+  constexpr uint8_t kFromMob = 1;
+  // OnCreateForceAtom 0x7B4520 reads it, a mob's type 11 never uses it
+  constexpr uint8_t kToMob = 1;
+  // 0x7B46CE: each atom follows a nonzero u8, a zero one ends the list
+  constexpr uint8_t kMoreAtoms = 1;
+  constexpr uint8_t kAtomsEnd = 0;
+  OutPacket packet(opcode::Server::kCreateForceAtom);
+  packet.Encode1(kFromMob);
+  packet.Encode4(character_id);
+  packet.Encode4(mob_id);
+  packet.Encode4(static_cast<uint32_t>(game::combat::ForceAtomType::kMark));
+  packet.Encode1(kToMob);
+  packet.Encode4(static_cast<uint32_t>(targets.size()));
+  for (const uint32_t target : targets) {
+    packet.Encode4(target);
+  }
+  packet.Encode4(static_cast<uint32_t>(skill_id));
+  for (const game::combat::ForceAtomInfo& atom : atoms) {
+    packet.Encode1(kMoreAtoms);
+    atom.Encode(packet);
+  }
+  packet.Encode1(kAtomsEnd);
+  packet.Encode4(static_cast<uint32_t>(rect.left));
+  packet.Encode4(static_cast<uint32_t>(rect.top));
+  packet.Encode4(static_cast<uint32_t>(rect.right));
+  packet.Encode4(static_cast<uint32_t>(rect.bottom));
+  // CForceAtom::CreateForceAtom 0x8A52B0 draws it with GetItemProp
+  packet.Encode4(static_cast<uint32_t>(item_id));
   return packet;
 }
 

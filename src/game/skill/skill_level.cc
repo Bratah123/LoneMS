@@ -19,6 +19,7 @@
 #include "game/constants/skill_constants.h"
 #include "game/inventory/inventory.h"
 #include "game/item/body_part.h"
+#include "game/item/item.h"
 #include "game/item/item_growth.h"
 #include "game/item/item_slot.h"
 #include "game/job/job.h"
@@ -1166,6 +1167,37 @@ int32_t GetEquipmentSkillLevel(const CharacterData& character,
   const SkillLevelValue* value =
       FindValue(character.skill_level_bonus().record_ex2, skill_id);
   return value != nullptr ? value->value : 0;
+}
+
+int32_t GetBundleItemMaxPerSlot(const CharacterData& character,
+                                const int32_t item_id) {
+  // 0xCE2266 / 0xCE22D6: stars 207xxxx and bullets 233xxxx take a mastery
+  constexpr int32_t kBundleCategoryDivisor = 10000;
+  constexpr int32_t kThrowingStarCategory = 207;
+  constexpr int32_t kGunBulletCategory = 233;
+  // 0xCE2297: job / 1000 == 1 is a Cygnus job, which takes 14100023 instead
+  constexpr int32_t kCygnusRaceDivisor = 1000;
+  constexpr int32_t kCygnusRace = 1;
+  const wz::ItemTemplate* item = wz::ItemInfo::Get().GetItem(item_id);
+  if (item == nullptr) {
+    return 0;
+  }
+  const int32_t slot_max = item::GetSlotMax(*item);
+  const int32_t category = item_id / kBundleCategoryDivisor;
+  SkillId mastery = SkillId::kGunslingerGunMastery;
+  if (category == kThrowingStarCategory) {
+    mastery = character.character_stat().job / kCygnusRaceDivisor == kCygnusRace
+                  ? SkillId::kNightWalker2ThrowingMastery
+                  : SkillId::kAssassinClawMastery;
+  } else if (category != kGunBulletCategory) {
+    return slot_max;
+  }
+  const SkillLevel level = GetSkillLevel(character, SkillIdValue(mastery));
+  if (level.level <= 0 || level.entry == nullptr) {
+    return slot_max;
+  }
+  // sub_4C7A20 reads the level data's y (+684)
+  return slot_max + level.entry->GetLevelData(level.level).y();
 }
 
 bool IsSkillRecordMeanSkillLevel(const int32_t skill_id) {

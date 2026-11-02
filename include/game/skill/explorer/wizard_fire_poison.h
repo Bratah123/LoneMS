@@ -11,7 +11,7 @@
 #include "game/constants/skill_constants.h"
 #include "game/field/pool/affected_area_pool.h"
 #include "game/mob/mob.h"
-#include "game/skill/explorer/archer.h"
+#include "game/skill/explorer/explorer.h"
 #include "net/packet.h"
 #include "wz/skill_info.h"
 
@@ -37,23 +37,17 @@ inline constexpr combat::ForceAtomType kMegiddoFlameForceAtomType =
     combat::ForceAtomType::kMegiddoFlame;
 
 // The line's dot every interval, with Burning Magic's x seconds added
-[[nodiscard]] ArrowBurn MakeFirePoisonBurn(const user::User& user,
+[[nodiscard]] SkillBurn MakeFirePoisonBurn(const user::User& user,
                                            int32_t skill_id,
                                            const wz::SkillLevelData& data,
                                            int32_t lines, int32_t dot_bonus,
                                            int32_t time_bonus);
 // 2121003's x replaces the mist dot once learned, then the two mist hypers
-[[nodiscard]] ArrowBurn MakePoisonMistBurn(const user::User& user,
+[[nodiscard]] SkillBurn MakePoisonMistBurn(const user::User& user,
                                            int32_t level);
 [[nodiscard]] mob::BurnedInfo MakeLineBurn(
-    uint32_t character_id, const ArrowBurn& burn, int64_t line_damage,
+    uint32_t character_id, const SkillBurn& burn, int64_t line_damage,
     std::chrono::steady_clock::time_point now);
-// Each live damaged target passing the prop roll: the burn, then the stats
-void BurnHitMobsOnProp(const user::User& user,
-                       const combat::AttackResult& result,
-                       const ArrowBurn& burn,
-                       std::span<const mob::MobTemporaryStatEntry> stats,
-                       int32_t prop, bool stats_on_bosses);
 
 // 2121003's y: the mists one user keeps, and the most one eruption takes
 [[nodiscard]] int32_t GetMaxOwnPoisonMists(const user::User& user);

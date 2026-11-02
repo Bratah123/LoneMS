@@ -129,12 +129,15 @@ struct BurnedInfo {
   MobStatClock::time_point next_tick = MobStatClock::time_point::min();
   // Above 0, a repeat of a running burn stacks super_pos up to it
   int32_t max_super_pos = 0;
+  // Its ticks never take the mob below 1 HP
+  bool keep_one_hp = false;
 };
 
 // One tick of a burn that came due
 struct BurnTick {
   uint32_t character_id = 0;
   int32_t damage = 0;
+  bool keep_one_hp = false;
 };
 // At most this many burns on one mob, LP 768 sends the count as a u8
 inline constexpr size_t kMaxBurnedInfos = 16;
@@ -232,6 +235,14 @@ class Mob {
   // Adds the burn or replaces its character's burn of that skill, and keeps
   // Burned until the last one ends. Empty flags when the list is full
   MobStatFlags SetBurned(const BurnedInfo& burn);
+  // The character's running burn of the skill, null for none
+  [[nodiscard]] const BurnedInfo* FindBurn(uint32_t character_id,
+                                           int32_t skill_id,
+                                           MobStatClock::time_point now) const;
+  // Drops the burn and keeps Burned for the rest. The flags it changed
+  MobStatFlags RemoveBurn(uint32_t character_id, int32_t skill_id);
+  // The percent a kill adds to its EXP and drop chances (4121017's n)
+  [[nodiscard]] int32_t GetRewardBonusRate() const;
   // The next tick due at now, moved one interval on. nullopt for none
   [[nodiscard]] std::optional<BurnTick> TakeDueBurnTick(
       MobStatClock::time_point now);

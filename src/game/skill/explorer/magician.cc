@@ -159,7 +159,7 @@ void StunTeleportMasteryTargets(const user::User& user,
                                 const combat::AttackResult& result) {
   const std::array stun = {mob::MobTemporaryStatEntry{
       .stat = mob::MobStatFlag::kStun,
-      .value = kArrowMobStatusActive,
+      .value = kSkillMobStatusActive,
       .reason = request.skill_id,
       .expire = field::FieldClock::now() + std::chrono::seconds(data.time())}};
   SetHitMobStatus(user, result, stun, data.sub_prop(), false);
@@ -243,7 +243,7 @@ void StackArcaneAim(user::User& user, const wz::SkillEntry& skill,
   std::ignore = user.SetSkillValue(skill_id, kArcaneAimLastHitValue, now_ms);
   const wz::SkillLevelData data = skill.GetLevelData(level);
   if (hits < kArcaneAimHitsBeforeStack || data.x() <= 0 ||
-      !RollArrowProp(*field, data.prop())) {
+      !RollSkillProp(*field, data.prop())) {
     return;
   }
   const stat::TemporaryStatEntry* held =
@@ -284,7 +284,7 @@ void EatMobMp(user::User& user, const wz::SkillEntry& skill,
   for (const combat::AttackTargetResult& target : result->target_list()) {
     mob::Mob* mob = field->mob_pool().Find(target.mob_id);
     if (target.killed || target.damage <= 0 || mob == nullptr || mob->dead() ||
-        mob->mp() <= 0 || !RollArrowProp(*field, data.prop())) {
+        mob->mp() <= 0 || !RollSkillProp(*field, data.prop())) {
       continue;
     }
     const int64_t amount = std::min<int64_t>(
@@ -425,7 +425,7 @@ LONEMS_ATTACK_HANDLER(SkillId::kMageFirePoisonTeleportMastery) {
       user.GetLearnedSkill(SkillIdValue(SkillId::kMageFirePoisonBurningMagic));
   BurnHitMobs(
       user, result,
-      ArrowBurn{.skill_id = request.skill_id,
+      SkillBurn{.skill_id = request.skill_id,
                 .lines = std::max(skill.attack_count(), 1),
                 .dot = skill.dot(),
                 .interval_seconds = skill.dot_interval(),
@@ -548,7 +548,7 @@ LONEMS_SKILL_EVENT(SkillId::kMageFirePoisonElementalAdaptationFirePoison,
   }
   const field::Field* field = user.field();
   if (shell.value < data.y() && field != nullptr &&
-      RollArrowProp(*field, data.prop())) {
+      RollSkillProp(*field, data.prop())) {
     ++shell.value;
     user.SetTemporaryStat(std::span(&shell, 1));
     return;

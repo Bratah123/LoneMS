@@ -9,6 +9,7 @@
 #include "game/mob/mob.h"
 #include "game/mob/mob_stat_flag.h"
 #include "game/skill/explorer/archer.h"
+#include "game/skill/explorer/explorer.h"
 #include "game/skill/skill.h"
 #include "game/skill/skill_event.h"
 #include "game/skill/skill_handler.h"
@@ -108,7 +109,7 @@ LONEMS_SKILL_HANDLER(SkillId::kRangerRecklessHuntBow) {
 
 LONEMS_ATTACK_HANDLER(SkillId::kRangerFlameSurge) {
   BurnHitMobs(user, result,
-              ArrowBurn{.skill_id = request.skill_id,
+              SkillBurn{.skill_id = request.skill_id,
                         .lines = skill.attack_count(),
                         .dot = skill.dot(),
                         .interval_seconds = skill.dot_interval(),
@@ -120,7 +121,7 @@ LONEMS_SUMMONED_ATTACK_HANDLER(SkillId::kRangerPhoenix,
                                SkillId::kRangerPhoenix) {
   const mob::MobTemporaryStatEntry stun{
       .stat = mob::MobStatFlag::kStun,
-      .value = kArrowMobStatusActive,
+      .value = kSkillMobStatusActive,
       .reason = summoned.skill_id(),
       .expire = field::FieldClock::now() + kPhoenixStunTime};
   SetHitMobStatus(user, result, std::span(&stun, 1), skill.prop(), false);

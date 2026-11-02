@@ -17,6 +17,7 @@
 #include "game/constants/mob_skill_constants.h"
 #include "game/mob/mob_behavior.h"
 #include "game/mob/mob_skill.h"
+#include "game/skill/skill_id.h"
 #include "net/packet.h"
 #include "util/log.h"
 #include "util/numeric.h"
@@ -192,7 +193,7 @@ MobStatClock::time_point Mob::next_deadline() const {
 MobStatClock::time_point Mob::next_burn_tick() const {
   MobStatClock::time_point next = MobStatClock::time_point::max();
   for (const BurnedInfo& burn : burned_infos()) {
-    if (burn.interval > 0 && burn.next_tick <= burn.end) {
+    if (burn.interval > 0 && burn.damage > 0 && burn.next_tick <= burn.end) {
       next = std::min(next, burn.next_tick);
     }
   }
@@ -507,7 +508,7 @@ MobStatFlags Mob::SetBurned(const BurnedInfo& burn) {
 std::optional<BurnTick> Mob::TakeDueBurnTick(
     const MobStatClock::time_point now) {
   for (BurnedInfo& burn : std::span(burned_infos_).first(burned_info_count_)) {
-    if (burn.interval <= 0 || burn.next_tick > now ||
+    if (burn.interval <= 0 || burn.damage <= 0 || burn.next_tick > now ||
         burn.next_tick > burn.end) {
       continue;
     }
@@ -515,9 +516,63 @@ std::optional<BurnTick> Mob::TakeDueBurnTick(
     const int64_t stacks =
         burn.max_super_pos > 0 ? std::max(burn.super_pos, 1) : 1;
     return BurnTick{.character_id = burn.character_id,
-                    .damage = util::ClampToInt32(burn.damage * stacks)};
+                    .damage = util::ClampToInt32(burn.damage * stacks),
+                    .keep_one_hp = burn.keep_one_hp};
   }
   return std::nullopt;
+}
+
+const BurnedInfo* Mob::FindBurn(const uint32_t character_id,
+                                const int32_t skill_id,
+                                const MobStatClock::time_point now) const {
+  const std::span<const BurnedInfo> held = burned_infos();
+  const auto found = std::ranges::find_if(held, [&](const BurnedInfo& burn) {
+    return burn.character_id == character_id && burn.skill_id == skill_id &&
+           burn.end > now;
+  });
+  return found == held.end() ? nullptr : &*found;
+}
+
+MobStatFlags Mob::RemoveBurn(const uint32_t character_id,
+                             const int32_t skill_id) {
+  const std::span<BurnedInfo> held =
+      std::span(burned_infos_).first(burned_info_count_);
+  const auto found = std::ranges::find_if(held, [&](const BurnedInfo& burn) {
+    return burn.character_id == character_id && burn.skill_id == skill_id;
+  });
+  if (found == held.end()) {
+    return {};
+  }
+  std::ranges::rotate(found, found + 1, held.end());
+  --burned_info_count_;
+  if (burned_info_count_ == 0) {
+    MobStatFlags burned;
+    burned.Set(MobStatFlag::kBurned);
+    return ResetTemporaryStat(burned);
+  }
+  total_dot_count_ = static_cast<int32_t>(burned_info_count_);
+  MobTemporaryStatEntry entry{.stat = MobStatFlag::kBurned,
+                              .value = 0,
+                              .reason = 0,
+                              .expire = MobStatClock::time_point::min(),
+                              .extra = {}};
+  for (const BurnedInfo& info : burned_infos()) {
+    entry.expire = std::max(entry.expire, info.end);
+  }
+  return SetTemporaryStat(std::span(&entry, 1));
+}
+
+int32_t Mob::GetRewardBonusRate() const {
+  // Showdown's n is a reward bonus only for the skills whose text gives one
+  constexpr std::array kRewardShowdownSkills = {
+      skill::SkillIdValue(skill::SkillId::kNightLordShowdown)};
+  const MobTemporaryStatEntry* showdown =
+      GetTemporaryStat(MobStatFlag::kShowdown);
+  if (showdown == nullptr ||
+      !std::ranges::contains(kRewardShowdownSkills, showdown->reason)) {
+    return 0;
+  }
+  return std::max(showdown->value, 0);
 }
 
 void Mob::ClearTrailerData(const MobStatFlag stat) {

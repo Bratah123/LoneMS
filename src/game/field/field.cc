@@ -486,8 +486,8 @@ void Field::OnMobDead(const DeadMob& mob,
     }
   }
   static_cast<void>(DropRewards(*mob.mob_template, mob.x, mob.y, mob.object_id,
-                                killers, std::chrono::milliseconds::zero(),
-                                now));
+                                killers, std::chrono::milliseconds::zero(), now,
+                                mob.reward_bonus_r));
 }
 
 std::optional<combat::AttackResult> Field::OnUserAttack(
@@ -776,6 +776,31 @@ bool Field::SetMobBurned(const ObjectId mob_id, const mob::BurnedInfo& burn,
   return true;
 }
 
+// DecodeTemporary 0xD2A14A refills the whole list, so the rest goes as a set
+bool Field::RemoveMobBurned(const ObjectId mob_id, const uint32_t character_id,
+                            const int32_t skill_id,
+                            const FieldClock::time_point now) {
+  const MobActionScope scope(*this, now);
+  mob::Mob* mob = mob_pool_.Find(mob_id);
+  if (mob == nullptr || mob->dead()) {
+    return false;
+  }
+  const mob::MobStatFlags changed = mob->RemoveBurn(character_id, skill_id);
+  if (changed.IsEmpty()) {
+    return false;
+  }
+  if (mob->burned_infos().empty()) {
+    user_pool_.Broadcast(net::packets::mob_pool::MobStatReset(*mob, changed),
+                         nullptr);
+    NotifyMobStatus(mob_id, {}, changed, now);
+    return true;
+  }
+  user_pool_.Broadcast(net::packets::mob_pool::MobStatSet(*mob, changed, now),
+                       nullptr);
+  NotifyMobStatus(mob_id, changed, {}, now);
+  return true;
+}
+
 void Field::OnUserRequestChangeMobZoneState(
     user::User& user, const MobZoneStateRequest& request) {
   const user::FieldPosition& known = user.position();
@@ -950,7 +975,8 @@ void Field::HandleMobDeath(const ObjectId mob_id,
                      .object_id = mob_id,
                      .x = mob->x(),
                      .y = mob->y(),
-                     .hit_delay = hit_delay};
+                     .hit_delay = hit_delay,
+                     .reward_bonus_r = mob->GetRewardBonusRate()};
   const mob::MobSpawn spawn{
       .x = mob->x(), .y = mob->y(), .foothold = mob->foothold(), .flip = false};
   std::array<mob::DamageLogEntry, constants::kMaxDamageLogEntries> log{};
@@ -1012,7 +1038,8 @@ void Field::HandleMobDeath(const ObjectId mob_id,
     return;
   }
 
-  GiveMobExp(*dead.mob_template, attackers, max_hp, last_hitter);
+  GiveMobExp(*dead.mob_template, attackers, max_hp, last_hitter,
+             dead.reward_bonus_r);
   std::array<uint32_t, constants::kMaxDamageLogEntries> killers{};
   size_t killer_count = 0;
   for (const mob::DamageLogEntry& entry : attackers) {
@@ -1033,9 +1060,11 @@ void Field::HandleMobDeath(const ObjectId mob_id,
 
 void Field::GiveMobExp(const wz::MobTemplate& mob_template,
                        const std::span<const mob::DamageLogEntry> attackers,
-                       const int64_t max_hp, const uint32_t last_hitter) {
-  const int64_t mob_exp =
-      int64_t{mob_template.exp()} * server::GetServerSettings().exp_rate;
+                       const int64_t max_hp, const uint32_t last_hitter,
+                       const int32_t reward_bonus_r) {
+  const int64_t mob_exp = int64_t{mob_template.exp()} *
+                          server::GetServerSettings().exp_rate *
+                          (kPercent + reward_bonus_r) / kPercent;
   if (mob_exp <= 0) {
     return;
   }
@@ -1392,6 +1421,11 @@ void Field::OnUserHitByMob(user::User& user, const combat::HitRequest& hit,
     game::skill::RunSkillEvents(user, game::skill::SkillEvent::kMobHitReflected,
                                 reflected);
   }
+  if (hit.by_mob() && relay && user.field() == this) {
+    RunSummonedAllyHits(
+        user, hit.mob_id,
+        static_cast<int32_t>(std::min<int64_t>(hit.damage, max_damage)));
+  }
   if (relay && user.TakeRemoteRelay(now, false)) {
     user_pool_.BroadcastCoalesced(
         net::packets::user_remote::UserHit(user.character_id(), hit,
@@ -1410,6 +1444,59 @@ void Field::OnUserHitByMob(user::User& user, const combat::HitRequest& hit,
                          mob::MobAttackHit{.character_id = user.character_id(),
                                            .attack_index = hit.attack_index,
                                            .damage = hit.damage});
+  }
+}
+
+void Field::RunSummonedAllyHits(const user::User& user, const ObjectId mob_id,
+                                const int32_t damage) {
+  struct AllyHitSummoned {
+    uint32_t owner_id = 0;
+    int32_t skill_id = 0;
+    ObjectId id = 0;
+  };
+  std::array<AllyHitSummoned, constants::kMaxAllyHitSummoned> found{};
+  size_t count = 0;
+  const uint32_t party_id = user.party_members().party_id;
+  for (const summoned::Summoned& placed : summoned_pool_.summoned()) {
+    if (count == found.size()) {
+      break;
+    }
+    if (!skill::HasSkillEvent(placed.skill_id(),
+                              skill::SkillEvent::kSummonedAllyHit)) {
+      continue;
+    }
+    const user::User* owner = user_pool_.Find(placed.owner_id());
+    const summoned::SummonedAttackInfo* info =
+        summoned::GetSummonedAttackInfo(placed.skill_id());
+    if (owner == nullptr || info == nullptr || !info->has_range ||
+        (owner != &user &&
+         (party_id == 0 || owner->party_members().party_id != party_id))) {
+      continue;
+    }
+    // The summon's lt / rb face left, mirrored for a summon facing right
+    const int32_t left = placed.left() ? info->lt_x : -info->rb_x;
+    const int32_t right = placed.left() ? info->rb_x : -info->lt_x;
+    const int32_t dx = user.position().x - placed.x();
+    const int32_t dy = user.position().y - placed.y();
+    if (dx < left || dx > right || dy < info->lt_y || dy > info->rb_y) {
+      continue;
+    }
+    found[count++] = {.owner_id = placed.owner_id(),
+                      .skill_id = placed.skill_id(),
+                      .id = placed.id()};
+  }
+  for (const AllyHitSummoned& ally : std::span(found).first(count)) {
+    user::User* owner = user_pool_.Find(ally.owner_id);
+    if (owner == nullptr || owner->field() != this) {
+      continue;
+    }
+    skill::SkillEventData event;
+    event.subject_skill_id = ally.skill_id;
+    event.summoned_ally_hit = {.summoned_id = ally.id,
+                               .character_id = user.character_id(),
+                               .mob_id = mob_id,
+                               .damage = damage};
+    skill::RunSkillEvents(*owner, skill::SkillEvent::kSummonedAllyHit, event);
   }
 }
 
@@ -1694,7 +1781,8 @@ size_t Field::DropRewards(const wz::MobTemplate& mob, const int16_t x,
                           const int16_t y, const uint32_t source_id,
                           const std::span<const uint32_t> killers,
                           const std::chrono::milliseconds delay,
-                          const FieldClock::time_point now) {
+                          const FieldClock::time_point now,
+                          const int32_t mob_drop_r) {
   const std::shared_ptr<const reward::RewardInfo> rewards = channel_->rewards;
   if (rewards == nullptr || channel_->rng == nullptr) {
     return 0;
@@ -1734,6 +1822,7 @@ size_t Field::DropRewards(const wz::MobTemplate& mob, const int16_t x,
                                        owner_user->passive_skill_data(),
                                        owner_user->secondary_stat());
   }
+  bonus.drop_r += mob_drop_r;
   reward::RewardRollList rolls;
   reward::Roll(
       *rewards, mob,
@@ -2406,10 +2495,16 @@ void Field::TickMobBurns(const ObjectId mob_id,
     if (!tick) {
       return;
     }
+    const int64_t amount = tick->keep_one_hp
+                               ? std::min<int64_t>(tick->damage, mob->hp() - 1)
+                               : tick->damage;
+    if (amount <= 0) {
+      continue;
+    }
     static_cast<void>(DamageMob(
         mob_id,
         MobDamageRequest{.attacker = tick->character_id,
-                         .amount = tick->damage,
+                         .amount = amount,
                          .source = mob::MobDamageSource::kBurn,
                          .show_hp_to = user_pool_.Find(tick->character_id)},
         now));

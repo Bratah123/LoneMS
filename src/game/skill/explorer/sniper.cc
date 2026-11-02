@@ -116,10 +116,10 @@ LONEMS_SUMMONED_ATTACK_HANDLER(SkillId::kSniperFreezer,
                                SkillId::kSniperFreezer) {
   const mob::MobTemporaryStatEntry freeze{
       .stat = mob::MobStatFlag::kFreeze,
-      .value = kArrowMobStatusActive,
+      .value = kSkillMobStatusActive,
       .reason = summoned.skill_id(),
       .expire = field::FieldClock::now() + std::chrono::seconds(skill.x())};
-  SetHitMobStatus(user, result, std::span(&freeze, 1), kArrowPropAlways, false);
+  SetHitMobStatus(user, result, std::span(&freeze, 1), kSkillPropAlways, false);
 }
 
 }  // namespace lonems::game::skill

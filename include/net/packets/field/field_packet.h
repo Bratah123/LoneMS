@@ -2,6 +2,7 @@
 #define LONEMS_NET_PACKETS_FIELD_FIELD_PACKET_H_
 
 #include <cstdint>
+#include <span>
 #include <string_view>
 
 #include "game/field/quick_move/quick_move.h"
@@ -10,6 +11,7 @@
 namespace lonems::game::combat {
 enum class ForceAtomType : int32_t;
 struct ForceAtomInfo;
+struct ForceAtomRect;
 }  // namespace lonems::game::combat
 
 namespace lonems::net::packets::field {
@@ -143,6 +145,12 @@ enum class ClosingNoticeKind : uint8_t {
     uint32_t character_id, game::combat::ForceAtomType type,
     uint32_t target_mob_id, int32_t skill_id,
     const game::combat::ForceAtomInfo& atom);
+
+// LP 411 by a mob: type 11 atoms start in the rect and cycle the targets
+[[nodiscard]] OutPacket CreateMobForceAtom(
+    uint32_t character_id, uint32_t mob_id, std::span<const uint32_t> targets,
+    int32_t skill_id, std::span<const game::combat::ForceAtomInfo> atoms,
+    const game::combat::ForceAtomRect& rect, int32_t item_id);
 
 }  // namespace lonems::net::packets::field
 

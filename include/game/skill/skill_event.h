@@ -68,6 +68,8 @@ enum class SkillEvent : uint8_t {
   kTeleported,
   // A mob disease past the ASR roll, before it applies
   kDiseaseIncoming,
+  // A CP 111 mob hit on the owner or a party member in a summon's range
+  kSummonedAllyHit,
   kCount,
 };
 
@@ -99,6 +101,8 @@ struct SkillEventData {
     const combat::AttackResult* result = nullptr;
     int32_t skill_id = 0;
     const combat::AttackRequest* request = nullptr;
+    // A shot whose jablin LP 622 granted: no stars and no MP were spent
+    bool ex_jablin = false;
   };
   struct Hit {
     int32_t damage = 0;
@@ -164,6 +168,14 @@ struct SkillEventData {
     // Set by a hook that blocked it: no stat, no later hooks
     bool prevented = false;
   };
+  struct SummonedAllyHit {
+    uint32_t summoned_id = 0;
+    // The user the mob hit, the owner or a member of its party
+    uint32_t character_id = 0;
+    uint32_t mob_id = 0;
+    // The HP the hit took
+    int32_t damage = 0;
+  };
 
   // Nonzero runs only that skill's hooks: the reason that ended, the summon
   int32_t subject_skill_id = 0;
@@ -179,6 +191,7 @@ struct SkillEventData {
   SummonedHit summoned_hit;
   Teleported teleported;
   DiseaseIncoming disease_incoming;
+  SummonedAllyHit summoned_ally_hit;
 };
 
 // The learned level, 0 for a buff or value held without the skill

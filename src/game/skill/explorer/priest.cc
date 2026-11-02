@@ -124,7 +124,7 @@ void DispelMobs(const user::User& user, field::Field& field,
       continue;
     }
     ++count;
-    if (RollArrowProp(field, data.prop())) {
+    if (RollSkillProp(field, data.prop())) {
       std::ignore =
           field.ResetMobTemporaryStat(mob_id, GetMobBuffStats(*mob), now);
     }
@@ -167,7 +167,7 @@ LONEMS_SKILL_HANDLER(SkillId::kPriestDispel) {
       std::span(targets).subspan<1, kMembers>());
   size_t cured = 0;
   for (user::User* target : std::span(targets).first(members + 1)) {
-    if (HasMobDisease(*target) && RollArrowProp(*field, data.prop())) {
+    if (HasMobDisease(*target) && RollSkillProp(*field, data.prop())) {
       CureMobDiseases(*target);
       ++cured;
     }
