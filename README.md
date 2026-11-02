@@ -68,13 +68,12 @@ This server supports [Luau](https://luau.org/) scripting for game-driven events 
 See [scripts/](https://github.com/Bratah123/LoneMS/tree/main/scripts) for examples.
 
 ## C++ Version
-This project uses C++26 and compiled with ___
+This project uses C++26
 
 
 # Features
-Hopefully everything :)
+- Full server-sided Damage Calculation (Player vs Mob, Summon vs Mob, Mob vs Player)
 
 # Gallery
 ![WorldSelect.png](gallery/WorldSelect.png)
-![InGame.png](gallery/InGame.png)
 ![Mobs.png](gallery/Mobs.png)
