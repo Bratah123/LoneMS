@@ -390,6 +390,7 @@ AttackCountInput MakeAttackCountInput(
       .attack_action_type = GetAttackActionType(character),
       .inc_attack_count = basic.attack_count_inc_by_equip,
       .target_plus = psd.target_plus,
+      .area_dot = request.area_dot,
       .skills = &skills,
       .temporary = &temporary,
   };
@@ -645,6 +646,10 @@ AttackReplayInput MakeAttackReplayInput(
   if (burn && lines < kMaxAttackHits && request.hit_count == lines + 1) {
     input.mana_burn = burn;
     input.attack.lines = count.lines;
+  } else if (IsForceAtomAttackSkill(request.skill_id) &&
+             GetForceAtomBatchAtoms(count, request.hit_count) > 0) {
+    // 0x1516350 passes nAttackCount as the batch's atoms x attack_count
+    input.attack.attack_count = request.hit_count;
   } else if (request.hit_count != lines &&
              (request.hit_count != 1 ||
               !IsSingleLineOnNonBossFirst(request.type, request.skill_id))) {
@@ -954,8 +959,11 @@ AttackPostStep MakeAttackPostStep(const AttackReplayInput& input,
   }
   step.fixed_damage = GetMobFixedDamage(*mob, target.mob.max_hp);
   step.vulnerable = IsVulnerableTo(*mob, request.skill_id);
+  // 0x1516350 and 0x15420C0 call neither sub_95C9F0 nor sub_D44070
+  const bool bare_sender =
+      IsForceAtomAttackSkill(request.skill_id) || request.area_dot;
   // The shoot sender never calls sub_95C9F0
-  if (!shoot) {
+  if (!shoot && !bare_sender) {
     const wz::ItemInfo& items = wz::ItemInfo::Get();
     if (const std::optional<uint8_t> group =
             items.FindDamageByEquipUpgrade(target.mob.template_id)) {
@@ -965,8 +973,8 @@ AttackPostStep MakeAttackPostStep(const AttackReplayInput& input,
       }
     }
   }
-  step.weapon_refused =
-      mob->weapon() != 0 && mob->weapon() != input.magic_input.weapon_item_id;
+  step.weapon_refused = !bare_sender && mob->weapon() != 0 &&
+                        mob->weapon() != input.magic_input.weapon_item_id;
   return step;
 }
 
@@ -1215,6 +1223,9 @@ AttackReplay DamageReplay::Replay(
     }
     const CalcDamageSupport support = GetReplaySupport(input, target);
     if (support != CalcDamageSupport::kExact) {
+      if (replay.skipped == CalcDamageSupport::kExact) {
+        replay.skipped = support;
+      }
       LogNotReplayed(input, target, support, now);
       continue;
     }

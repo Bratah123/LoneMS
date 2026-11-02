@@ -326,6 +326,10 @@ void SummonedPool::OnAttack(Field& field, user::User& owner,
     util::LogWarn("[Summoned] {} summon {} attack (skill {}) refused: {}",
                   owner.character_id(), request.summoned_id, request.skill_id,
                   reason);
+    owner.NotifyCombatNotice(
+        combat::CombatNotice::kRefused,
+        std::format("summon skill {} refused: {}", request.skill_id, reason),
+        now);
     if (answer_to != nullptr &&
         summoned::IsSummonedAttackDoneSkill(answer_to->skill_id())) {
       owner.socket().SendPacket(net::packets::summoned::SummonedAttackDone(
@@ -463,6 +467,11 @@ void SummonedPool::OnAttack(Field& field, user::User& owner,
           "summon at ({}, {})",
           owner.character_id(), attacker.id(), target.mob_id, mob->x(),
           mob->y(), attacker.x(), attacker.y());
+      owner.NotifyCombatNotice(
+          combat::CombatNotice::kSkipped,
+          std::format("summon skill {} on mob {} skipped: out of reach",
+                      request.skill_id, mob->template_id()),
+          now);
       continue;
     }
     combat::FillReplayTarget(replay_targets[accepted.target_count], index, *mob,
@@ -490,6 +499,13 @@ void SummonedPool::OnAttack(Field& field, user::User& owner,
         mismatch->client, mismatch->server,
         static_cast<uint32_t>(replay.mismatched_targets - 1), now);
   }
+  if (replay.skipped != combat::CalcDamageSupport::kExact) {
+    owner.NotifyCombatNotice(
+        combat::CombatNotice::kNotReplayed,
+        std::format("summon skill {} not replayed: {}", request.skill_id,
+                    combat::CalcDamageSupportName(replay.skipped)),
+        now);
+  }
   for (size_t kept_index = 0; kept_index < accepted.target_count;
        ++kept_index) {
     if (replay.exact(replay_targets[kept_index].index)) {
@@ -506,6 +522,11 @@ void SummonedPool::OnAttack(Field& field, user::User& owner,
             "[Summoned] {} summon skill {} line {} above the bound {}, "
             "clamped",
             owner.character_id(), request.skill_id, damage, bounds[line]);
+        owner.NotifyCombatNotice(
+            combat::CombatNotice::kClamped,
+            std::format("summon skill {}: line {} cut to {}", request.skill_id,
+                        damage, bounds[line]),
+            now);
         damage = static_cast<int32_t>(bounds[line]);
       }
     }

@@ -429,6 +429,10 @@ struct RepeatSkill {
   int32_t attacks = 0;
   // CP 143 showed its effect to the field
   bool effect_relayed = false;
+  // A super nova's +48172 / +48176 hit point, from its first attack in reach
+  bool has_point = false;
+  int16_t point_x = 0;
+  int16_t point_y = 0;
 };
 // The super nova repeat a cast opens (CP 229 or CP 143, no attack counted
 // yet) or its first accepted attack opens (that attack counted)

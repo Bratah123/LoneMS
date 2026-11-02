@@ -726,6 +726,20 @@ std::optional<int32_t> GetManaBurnLine(const ManaBurn& burn, const int32_t mp,
 
 AttackCount GetAttackCount(const AttackCountInput& input) {
   AttackCount count;
+  // 0x1516350 and 0x15420C0: max(attackCount, 1), no copies, no other step
+  if (IsForceAtomAttackSkill(input.skill_id) || input.area_dot) {
+    if (input.area_dot) {
+      count.max_targets = GetMaxTargets(input);
+    }
+    count.attack_count = input.entry == nullptr
+                             ? 1
+                             : std::max(DamageBranchContext::LevelData(
+                                            input.entry, input.skill_level)
+                                            .attack_count(),
+                                        1);
+    count.lines = std::min(count.attack_count, kMaxLines);
+    return count;
+  }
   count.shadow_partner = HasShadowPartner(input);
   count.copies = GetCopies(input, count.shadow_partner);
   count.inc_attack_count =
@@ -745,6 +759,18 @@ AttackCount GetAttackCount(const AttackCountInput& input) {
   count.lines = GetAttackCountLines(count, count.attack_count);
   count.max_targets = GetMaxTargets(input);
   return count;
+}
+
+int32_t GetForceAtomBatchAtoms(const AttackCount& count,
+                               const int32_t hit_count) {
+  const int32_t per_atom = std::max(count.attack_count, 1);
+  if (hit_count <= 0 || hit_count > kMaxLines) {
+    return 0;
+  }
+  if (hit_count % per_atom == 0) {
+    return hit_count / per_atom;
+  }
+  return hit_count == kMaxLines ? (hit_count + per_atom - 1) / per_atom : 0;
 }
 
 int32_t GetAttackCountLines(const AttackCount& count,

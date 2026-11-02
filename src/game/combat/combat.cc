@@ -467,7 +467,10 @@ RepeatSkill MakeRepeatSkill(const int32_t skill_id,
                      .end = now + effect + time + constants::kRepeatAttackSlack,
                      .sub_time = GetRepeatSubTime(level),
                      .attacks = at_cast ? 0 : 1,
-                     .effect_relayed = false};
+                     .effect_relayed = false,
+                     .has_point = false,
+                     .point_x = 0,
+                     .point_y = 0};
 }
 
 RepeatSkill MakeTemporaryStatRepeat(
@@ -480,7 +483,10 @@ RepeatSkill MakeTemporaryStatRepeat(
                      .end = std::chrono::steady_clock::time_point::max(),
                      .sub_time = GetRepeatSubTime(level),
                      .attacks = 0,
-                     .effect_relayed = false};
+                     .effect_relayed = false,
+                     .has_point = false,
+                     .point_x = 0,
+                     .point_y = 0};
 }
 
 bool IsTemporaryStatRepeatSkill(const int32_t skill_id) {

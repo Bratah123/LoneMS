@@ -31,6 +31,8 @@ inline constexpr bool kLogPackets = true;
 inline constexpr bool kLogMovementPackets = false;
 // Tells the attacker in its chat log when the damage replay differs
 inline constexpr bool kNotifyDamageMismatch = true;
+// Tells the attacker in its chat log when its attack is refused or cut short
+inline constexpr bool kNotifyCombatNotices = true;
 
 inline constexpr std::chrono::minutes kScriptAnswerTimeout{5};
 inline constexpr std::chrono::milliseconds kScriptResumeBudget{50};

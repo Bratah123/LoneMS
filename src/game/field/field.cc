@@ -534,6 +534,13 @@ std::optional<combat::AttackResult> Field::OnUserAttack(
                                                   request.skill_id)) {
     origin_x = attack_obj->x;
     origin_y = attack_obj->y;
+  } else if (const std::optional<combat::RepeatSkill>& repeat =
+                 user.repeat_skill();
+             repeat && repeat->skill_id == request.skill_id &&
+             repeat->has_point) {
+    // A super nova's rect stays at the point User checked on its first attack
+    origin_x = repeat->point_x;
+    origin_y = repeat->point_y;
   }
   // The live targets in reach, relayed and dealt
   combat::AttackRequest accepted = request;
@@ -567,6 +574,11 @@ std::optional<combat::AttackResult> Field::OnUserAttack(
           "from ({}, {}), reach ({}, {})",
           field_id(), user.character_id(), target.mob_id, mob->x(), mob->y(),
           origin_x, origin_y, reach.x, reach.y);
+      user.NotifyCombatNotice(
+          combat::CombatNotice::kSkipped,
+          std::format("skill {} on mob {} skipped: out of reach",
+                      request.skill_id, mob->template_id()),
+          now);
       continue;
     }
     combat::FillReplayTarget(replay_targets[accepted.target_count], index, *mob,
@@ -585,6 +597,13 @@ std::optional<combat::AttackResult> Field::OnUserAttack(
         std::format("skill {} line {}", request.skill_id, mismatch->line),
         mismatch->client, mismatch->server,
         static_cast<uint32_t>(replay.mismatched_targets - 1), now);
+  }
+  if (replay.skipped != combat::CalcDamageSupport::kExact) {
+    user.NotifyCombatNotice(
+        combat::CombatNotice::kNotReplayed,
+        std::format("skill {} not replayed: {}", request.skill_id,
+                    combat::CalcDamageSupportName(replay.skipped)),
+        now);
   }
   for (size_t kept_index = 0; kept_index < accepted.target_count;
        ++kept_index) {
@@ -617,6 +636,13 @@ std::optional<combat::AttackResult> Field::OnUserAttack(
           "{} (highest {}), clamped",
           field_id(), user.character_id(), request.skill_id, kept.template_id,
           clamped, request.hit_count, bound, highest);
+      user.NotifyCombatNotice(
+          combat::CombatNotice::kClamped,
+          std::format("skill {} on mob {}: {} of {} lines cut to {} (highest "
+                      "{})",
+                      request.skill_id, kept.template_id, clamped,
+                      request.hit_count, bound, highest),
+          now);
     }
   }
 
@@ -3000,6 +3026,11 @@ void Field::OnFamiliarSingleTargetAttack(
               constants::kFamiliarAttackReachSlackY) {
     util::LogDebug("[Familiar] {} attack on mob {} skipped: out of reach",
                    user.character_id(), request.mob_id);
+    user.NotifyCombatNotice(
+        combat::CombatNotice::kSkipped,
+        std::format("familiar on mob {} skipped: out of reach",
+                    mob->template_id()),
+        now);
     return;
   }
   summoned->last_single_attack = now;
@@ -3010,6 +3041,10 @@ void Field::OnFamiliarSingleTargetAttack(
   if (std::cmp_greater(accepted.damage, max_damage)) {
     util::LogWarn("[Familiar] {} line {} above the bound {}, clamped",
                   user.character_id(), accepted.damage, max_damage);
+    user.NotifyCombatNotice(
+        combat::CombatNotice::kClamped,
+        std::format("familiar line {} cut to {}", accepted.damage, max_damage),
+        now);
     accepted.damage = static_cast<uint32_t>(max_damage);
   }
   if (user.TakeRemoteRelay(now, false)) {
@@ -3052,6 +3087,10 @@ void Field::OnFamiliarAttack(user::User& user,
               constants::kFamiliarSkillIntervalSlack) {
     util::LogDebug("[Familiar] {} attack with skill {} refused",
                    user.character_id(), request.skill_id);
+    user.NotifyCombatNotice(
+        combat::CombatNotice::kRefused,
+        std::format("familiar skill {} refused, see the log", request.skill_id),
+        now);
     return;
   }
   const std::span<const familiar::FamiliarAttackTarget> targets =
@@ -3095,6 +3134,9 @@ void Field::OnFamiliarAttack(user::User& user,
       if (std::cmp_greater(damage, max_damage)) {
         util::LogWarn("[Familiar] {} line {} above the bound {}, clamped",
                       user.character_id(), damage, max_damage);
+        user.NotifyCombatNotice(
+            combat::CombatNotice::kClamped,
+            std::format("familiar line {} cut to {}", damage, max_damage), now);
         damage = static_cast<uint32_t>(max_damage);
       }
     }

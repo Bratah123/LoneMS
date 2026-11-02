@@ -80,11 +80,12 @@ struct SummonedSkillEntry {
   SummonedAttackInfo attack;
 };
 
-// summon/attack1/info, attack2/info, ...: the most mobs and the union range
+// summon/attack1/info, ..., die/info: the most mobs and the union range
 SummonedAttackInfo AttackInfoFromSummonNode(const wz::WzProperty summon) {
   SummonedAttackInfo attack;
   for (const wz::WzProperty action : summon) {
-    if (!action.name().starts_with("attack")) {
+    // LoadAttackInfo 0xD65110 reads die/info for an expiring summon's attack
+    if (!action.name().starts_with("attack") && action.name() != "die") {
       continue;
     }
     const wz::WzProperty info = action["info"];

@@ -113,6 +113,8 @@ inline constexpr int32_t kDamageReplayConfirmations = 2;
 inline constexpr std::chrono::seconds kDamageReplayLogInterval{1};
 // A user sees at most one damage mismatch chat line this often
 inline constexpr std::chrono::seconds kDamageMismatchNoticeInterval{1};
+// A user sees at most one combat notice chat line of each kind this often
+inline constexpr std::chrono::seconds kCombatNoticeInterval{1};
 // CalcDamage +0x40 randoms a CP 111 rand search may skip, 512 hits of 8
 inline constexpr size_t kMobHitSearchRandoms = 4096;
 // +0x104 randoms ahead a hit above the formula's damage is searched

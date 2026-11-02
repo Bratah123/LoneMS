@@ -35,6 +35,8 @@ namespace {
 constexpr int32_t kDefaultNpcRange = 50;
 // A position read off a sloped foothold can sit 1 below its integer line
 constexpr int32_t kOnFootholdTolerance = 1;
+// Map.wz puts many portals 2 to 40 px under the floor they stand on
+constexpr int32_t kSpawnFloorSearchRise = 40;
 // The most custom NPCs one field file may place
 constexpr size_t kMaxFieldNpcs = 500;
 // CNpc::Init 0xB64F60 reads x, cy, rx0 and rx1 as 16-bit values
@@ -386,6 +388,11 @@ std::optional<FootholdPoint> GetFootholdUnderneath(
     }
   }
   return best;
+}
+
+std::optional<FootholdPoint> GetSpawnFloor(
+    const wz::FieldTemplate& field_template, const int32_t x, const int32_t y) {
+  return GetFootholdUnderneath(field_template, x, y - kSpawnFloorSearchRise);
 }
 
 std::vector<wz::FieldLife> PlacedNpcs(const wz::FieldTemplate& field_template,

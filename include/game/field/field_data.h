@@ -79,6 +79,10 @@ struct FootholdPoint {
 [[nodiscard]] std::optional<FootholdPoint> GetFootholdUnderneath(
     const wz::FieldTemplate& field_template, int32_t x, int32_t y);
 
+// The floor a pet or familiar lands on at a spawn point or the user
+[[nodiscard]] std::optional<FootholdPoint> GetSpawnFloor(
+    const wz::FieldTemplate& field_template, int32_t x, int32_t y);
+
 // The NPCs a field spawns: Map.wz life minus hide_npc, then the file's npcs
 [[nodiscard]] std::vector<wz::FieldLife> PlacedNpcs(
     const wz::FieldTemplate& field_template, const FieldData* data);

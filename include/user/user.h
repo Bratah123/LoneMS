@@ -381,6 +381,10 @@ class User : public std::enable_shared_from_this<User> {
 
   [[nodiscard]] game::field::Field* field() const { return field_; }
   [[nodiscard]] const FieldPosition& position() const { return position_; }
+  [[nodiscard]] const std::optional<game::combat::RepeatSkill>& repeat_skill()
+      const {
+    return repeat_skill_;
+  }
   [[nodiscard]] uint32_t last_shared_field() const {
     return last_shared_field_;
   }
@@ -451,6 +455,10 @@ class User : public std::enable_shared_from_this<User> {
   void NotifyDamageMismatch(std::string_view what, int32_t client,
                             int32_t server, uint32_t more,
                             std::chrono::steady_clock::time_point now);
+  // One LP 614 line a second per kind, the reason is in the log line
+  void NotifyCombatNotice(game::combat::CombatNotice kind,
+                          std::string_view what,
+                          std::chrono::steady_clock::time_point now);
   // CField+840, from SetField. CP 85 / 100 / 244 / 245 send it back
   [[nodiscard]] uint8_t field_key() const { return field_key_; }
 
@@ -1599,6 +1607,8 @@ class User : public std::enable_shared_from_this<User> {
   game::combat::MobHitReplay mob_hit_replay_;
   game::combat::SummonedDamageReplay summoned_damage_replay_;
   game::combat::ReplayLogLimit damage_notice_;
+  std::array<game::combat::ReplayLogLimit, game::combat::kCombatNoticeKinds>
+      combat_notices_{};
   std::chrono::steady_clock::time_point last_poison_tick_;
   std::optional<game::familiar::Familiar> familiar_;
   game::pet::PetSlots pets_;

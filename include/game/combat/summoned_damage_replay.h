@@ -97,6 +97,8 @@ void GetSummonedFallbackLineBounds(const SummonedReplayInput& input,
 // What the replay made of one CP 503, by packet target
 struct SummonedAttackReplay {
   ReplayVerdict verdict = ReplayVerdict::kNotReplayed;
+  // Why the first target the replay left out was left out, kExact for none
+  CalcDamageSupport skipped = CalcDamageSupport::kExact;
   std::array<bool, summoned::kMaxSummonedAttackTargets> matched{};
   // The resync search moved the stream by this many blocks
   int32_t resync_blocks = 0;

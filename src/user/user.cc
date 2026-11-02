@@ -5399,12 +5399,46 @@ void User::NotifyDamageMismatch(
       net::packets::user::ChatLogType::kSystem, text));
 }
 
+void User::NotifyCombatNotice(const game::combat::CombatNotice kind,
+                              const std::string_view what,
+                              const std::chrono::steady_clock::time_point now) {
+  if (!server::kNotifyCombatNotices) {
+    return;
+  }
+  game::combat::ReplayLogLimit& limit =
+      combat_notices_[static_cast<size_t>(kind)];
+  if (limit.last.time_since_epoch().count() != 0 &&
+      now - limit.last < game::constants::kCombatNoticeInterval) {
+    ++limit.suppressed;
+    return;
+  }
+  std::string text = std::format("[Combat] {}", what);
+  if (limit.suppressed > 0) {
+    text += std::format(" (+{} more)", limit.suppressed);
+  }
+  limit.last = now;
+  limit.suppressed = 0;
+  socket_->SendPacket(net::packets::user::UserChatMsg(
+      net::packets::user::ChatLogType::kSystem, text));
+}
+
 void User::OnAttack(const game::combat::AttackRequest& request,
                     const game::combat::AttackDraws& draws,
                     const std::chrono::steady_clock::time_point now) {
   if (field_ == nullptr || request.field_key != field_key_) {
     return;
   }
+  bool field_took = false;
+  const util::ScopeExit notice_refusal([this, &request, &field_took, now] {
+    if (!field_took) {
+      NotifyCombatNotice(
+          game::combat::CombatNotice::kRefused,
+          std::format("skill {} refused ({} targets x {} lines), see the log",
+                      request.skill_id, request.target_count,
+                      request.hit_count),
+          now);
+    }
+  });
   last_skill_attack_.reset();
   // TryDoingShootAttack 0x14FAB6E clears +0xD40C after any jablin shot
   bool ex_jablin = false;
@@ -5473,13 +5507,22 @@ void User::OnAttack(const game::combat::AttackRequest& request,
         return;
       }
     }
-    if (game::combat::IsServerForceAtomSkill(request.skill_id) &&
-        !force_atom_permits_.Take(request.skill_id, request.target_list(),
-                                  now)) {
-      util::LogWarn(
-          "[User] {} force atom attack {} refused: no LP 411 issued it",
-          character_id_, request.skill_id);
-      return;
+    if (game::combat::IsServerForceAtomSkill(request.skill_id)) {
+      const int32_t atoms = game::combat::GetForceAtomBatchAtoms(
+          GetAttackCount(request, entry, skill_level, skills),
+          request.hit_count);
+      bool taken = atoms > 0;
+      for (int32_t atom = 0; taken && atom < atoms; ++atom) {
+        taken = force_atom_permits_.Take(request.skill_id,
+                                         request.target_list(), now);
+      }
+      if (!taken) {
+        util::LogWarn(
+            "[User] {} force atom attack {} refused: {} lines, no LP 411 "
+            "issued that many atoms",
+            character_id_, request.skill_id, request.hit_count);
+        return;
+      }
     }
     // A final attack has its own weapon list, a force atom fires on its own
     if (!final_attack && request.type != game::combat::AttackType::kBody &&
@@ -5522,13 +5565,17 @@ void User::OnAttack(const game::combat::AttackRequest& request,
   game::combat::AttackCount count =
       GetAttackCount(request, entry, skill_level, skills);
   const int32_t job = character_data_->character_stat().job;
+  // A server force atom's batch lines were paid for with one permit per atom
+  const bool atom_batch =
+      game::combat::IsServerForceAtomSkill(request.skill_id);
   const auto fits = [&](const game::combat::AttackCount& allowed) {
     return std::cmp_less_equal(request.target_count,
                                std::max(allowed.max_targets, 1)) &&
-           std::cmp_less_equal(
-               request.hit_count,
-               game::combat::GetMaxSentAttackHits(allowed, skills, request.type,
-                                                  request.skill_id, job));
+           (atom_batch ||
+            std::cmp_less_equal(
+                request.hit_count,
+                game::combat::GetMaxSentAttackHits(
+                    allowed, skills, request.type, request.skill_id, job)));
   };
   if (!fits(count)) {
     // The client sent it before the LP 46 that ended a line raising stat
@@ -5694,7 +5741,9 @@ void User::OnAttack(const game::combat::AttackRequest& request,
     }
     bullet_change = *change;
   }
+  // TryDoingForceAtomAttack 0x1516350 never reads the atom skill's cooltime
   if (entry != nullptr && !keydown && !body && !repeat && !box && !free_pass &&
+      !game::combat::IsForceAtomAttackSkill(request.skill_id) &&
       !TakeSkillCooltime(*entry, skill_level, now)) {
     util::LogWarn("[User] {} attack with skill {} refused: cooltime",
                   character_id_, request.skill_id);
@@ -5713,6 +5762,18 @@ void User::OnAttack(const game::combat::AttackRequest& request,
     repeat_skill_ =
         game::combat::MakeRepeatSkill(request.skill_id, skill, now, false);
   }
+  // TryDoingRepeatSkill hits around a point fixed at the cast (+48172)
+  if (repeat_skill_ && repeat_skill_->skill_id == request.skill_id &&
+      game::combat::IsSuperNovaSkill(request.skill_id) &&
+      !repeat_skill_->has_point && request.has_attack_point) {
+    const game::combat::AttackReach reach = game::combat::GetAttackReach(skill);
+    if (std::abs(request.point_x - position_.x) <= reach.x &&
+        std::abs(request.point_y - position_.y) <= reach.y) {
+      repeat_skill_->has_point = true;
+      repeat_skill_->point_x = request.point_x;
+      repeat_skill_->point_y = request.point_y;
+    }
+  }
   if (clone_guess == 0 && mp_cost > 0) {
     IncMp(-mp_cost);
   }
@@ -5725,6 +5786,7 @@ void User::OnAttack(const game::combat::AttackRequest& request,
     FinishCloneAttack(request, clone_guess);
     return;
   }
+  field_took = true;
   if (bullet_change) {
     ApplyInventoryChange(*bullet_change, false);
   }
@@ -6509,7 +6571,7 @@ void User::PlaceFamiliar(const std::chrono::steady_clock::time_point now) {
     return;
   }
   // 0x73CDEC resolves the foothold. A spawn position has none
-  if (const auto floor = game::field::GetFootholdUnderneath(
+  if (const auto floor = game::field::GetSpawnFloor(
           field_->field_template(), familiar_->x, familiar_->y)) {
     familiar_->foothold = static_cast<uint16_t>(floor->foothold);
     familiar_->y = static_cast<int16_t>(floor->y);
@@ -6761,8 +6823,8 @@ game::pet::Pet User::MakePet(const int64_t cash_item_sn,
   if (field_ == nullptr) {
     return pet;
   }
-  if (const auto floor = game::field::GetFootholdUnderneath(
-          field_->field_template(), pet.x, pet.y)) {
+  if (const auto floor =
+          game::field::GetSpawnFloor(field_->field_template(), pet.x, pet.y)) {
     pet.foothold = static_cast<uint16_t>(floor->foothold);
     pet.y = static_cast<int16_t>(floor->y);
     pet.move_action = static_cast<uint8_t>(game::constants::kPetStandAction |

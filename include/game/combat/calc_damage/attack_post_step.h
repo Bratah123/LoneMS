@@ -88,6 +88,8 @@ struct AttackCountInput {
   int32_t inc_attack_count = 0;
   // GetTargetPlus of the used skill: the PSD's plus its AdditionPsd
   int32_t target_plus = 0;
+  // Sent by TryDoingAreaDot 0x15420C0
+  bool area_dot = false;
   const CalcDamageSkillSource* skills = nullptr;
   const stat::TemporaryStats* temporary = nullptr;
 };
@@ -111,6 +113,9 @@ struct AttackCount {
 // The lines of a target the sender gives nAttackCount attack_count
 [[nodiscard]] int32_t GetAttackCountLines(const AttackCount& count,
                                           int32_t attack_count);
+// 0x1516350 sends atoms x attack_count lines, cut at 15. 0 for no whole batch
+[[nodiscard]] int32_t GetForceAtomBatchAtoms(const AttackCount& count,
+                                             int32_t hit_count);
 // CSkillInfo::GetAdvancedBullet / AttackCountHyperSkill 0xC6CDA0 / 0xC6CDD0
 [[nodiscard]] bool HasAdvancedCountHyperSkill(int32_t skill_id);
 // TryDoingMeleeAttack 0x14E54A2: Heaven's Hammer hits a non-boss once

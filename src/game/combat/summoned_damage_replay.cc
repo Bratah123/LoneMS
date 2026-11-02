@@ -413,6 +413,9 @@ SummonedAttackReplay SummonedDamageReplay::Replay(
     }
     const CalcDamageSupport support = GetSummonedReplaySupport(input, target);
     if (support != CalcDamageSupport::kExact) {
+      if (replay.skipped == CalcDamageSupport::kExact) {
+        replay.skipped = support;
+      }
       LogNotReplayed(input, target, support, now);
       continue;
     }

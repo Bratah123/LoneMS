@@ -251,8 +251,7 @@ LONEMS_SKILL_EVENT(SkillId::kShadowerFlipOfTheCoin,
           skill.GetLevelData(level).y() ||
       std::ranges::none_of(attack.result->target_list(),
                            [](const combat::AttackTargetResult& target) {
-                             return target.critical && target.damage > 0 &&
-                                    !target.killed;
+                             return target.critical && target.damage > 0;
                            })) {
     return;
   }

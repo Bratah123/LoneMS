@@ -299,6 +299,8 @@ struct DamageMismatch {
 // What the replay made of one attack, by packet target
 struct AttackReplay {
   ReplayVerdict verdict = ReplayVerdict::kNotReplayed;
+  // Why the first target the replay left out was left out, kExact for none
+  CalcDamageSupport skipped = CalcDamageSupport::kExact;
   std::array<bool, kMaxAttackTargets> matched{};
   std::array<std::array<bool, kMaxAttackHits>, kMaxAttackTargets> critical{};
   // The resync search moved the stream by this many blocks
@@ -333,6 +335,15 @@ struct ReplayLogLimit {
 bool TakeReplayLog(ReplayLogLimit& limit,
                    std::chrono::steady_clock::time_point now,
                    uint32_t& suppressed);
+
+// What the server did to an attack it did not take as sent
+enum class CombatNotice : uint8_t {
+  kRefused,
+  kSkipped,
+  kNotReplayed,
+  kClamped,
+};
+inline constexpr size_t kCombatNoticeKinds = 4;
 
 // Attacks by verdict since the seed
 struct DamageReplayStats {
