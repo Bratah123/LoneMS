@@ -125,6 +125,10 @@ inline constexpr int32_t kHolyFountainPortalDistance = 60;
 inline constexpr size_t kMaxAllyHitSummoned = 16;
 // GetProperBulletPosition 0x149614E: 4111009 shoots NoBulletConsume n + this
 inline constexpr int32_t kShadowStarsItemBase = 2069999;
+// GetProperBulletPosition 0x149618B: 5201008 shoots NoBulletConsume n + this
+inline constexpr int32_t kInfinityBlastItemBase = 2329999;
+// aDiceInfo IMPr on dice face 7, which no Skill.wz key holds
+inline constexpr int32_t kUnknownDiceFaceSevenValue = 20;
 // The mark burn deals nothing, CMob::DotDamageUpdate 0xAD4240 skips it
 inline constexpr int32_t kMarkBurnDamage = 0;
 // The mark burn's tInterval, which no client code reads for a mark

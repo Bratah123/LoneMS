@@ -186,6 +186,34 @@ OutPacket UserEffectRemoteSkillAffected(const uint32_t character_id,
   return packet;
 }
 
+namespace {
+
+void EncodeSkillAffectedSelect(OutPacket& packet,
+                               const SkillAffectedSelect& effect) {
+  packet.Encode4(static_cast<uint32_t>(effect.select));
+  packet.Encode4(static_cast<uint32_t>(effect.suffix));
+  packet.Encode4(static_cast<uint32_t>(effect.skill_id));
+  packet.Encode1(static_cast<uint8_t>(effect.level));
+  packet.Encode1(effect.special ? 1 : 0);
+}
+
+}  // namespace
+
+OutPacket UserEffectLocalSkillAffectedSelect(
+    const SkillAffectedSelect& effect) {
+  OutPacket packet = UserEffectLocal(UserEffectType::kSkillAffectedSelect);
+  EncodeSkillAffectedSelect(packet, effect);
+  return packet;
+}
+
+OutPacket UserEffectRemoteSkillAffectedSelect(
+    const uint32_t character_id, const SkillAffectedSelect& effect) {
+  OutPacket packet =
+      UserEffectRemote(character_id, UserEffectType::kSkillAffectedSelect);
+  EncodeSkillAffectedSelect(packet, effect);
+  return packet;
+}
+
 OutPacket UserEffectLocalReserved(const bool screen_coord, const int32_t r_x,
                                   const int32_t r_y,
                                   const std::string_view scene) {

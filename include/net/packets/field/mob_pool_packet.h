@@ -43,6 +43,9 @@ inline constexpr int16_t kMobAffectedNoDelay = 0;
 // CMob::OnAffected 0xAB8F60. A mob skill's affected effect, nothing else
 [[nodiscard]] OutPacket MobAffected(uint32_t object_id, int32_t skill,
                                     int32_t level);
+// CMob::OnAffected 0xAB8F60 for a user skill: its Skill.wz mob effect
+[[nodiscard]] OutPacket MobAffectedByUserSkill(uint32_t object_id,
+                                               int32_t skill, int32_t level);
 
 // CMob::OnStealEffect 0xABB8F0 plays 4201004/affected over the mob
 [[nodiscard]] OutPacket MobStealEffect(uint32_t object_id);

@@ -285,6 +285,23 @@ struct QuestEffectItem {
                                                       int32_t skill_id,
                                                       int32_t level);
 
+// ShowSkillAffected 0x1432250 appends no suffix to the effect UOL for -1
+inline constexpr int32_t kSkillAffectedNoSuffix = -1;
+
+// 0x14659E0 case 5 -> ShowSkillAffected 0x1432250 (affected<suffix>/<select>)
+struct SkillAffectedSelect {
+  int32_t select = 0;
+  int32_t suffix = kSkillAffectedNoSuffix;
+  int32_t skill_id = 0;
+  int32_t level = 0;
+  // specialAffected instead of affected
+  bool special = false;
+};
+[[nodiscard]] OutPacket UserEffectLocalSkillAffectedSelect(
+    const SkillAffectedSelect& effect);
+[[nodiscard]] OutPacket UserEffectRemoteSkillAffectedSelect(
+    uint32_t character_id, const SkillAffectedSelect& effect);
+
 // 0x14659E0 case 23 -> CAnimationDisplayer::Effect_Reserved 0x50F280: u8
 // bScreenCoord, u32 rX, u32 rY, str scene (KMST RESERVEDINFO names)
 [[nodiscard]] OutPacket UserEffectLocalReserved(bool screen_coord, int32_t r_x,

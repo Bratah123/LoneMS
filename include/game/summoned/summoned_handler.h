@@ -1,7 +1,10 @@
 #ifndef LONEMS_GAME_SUMMONED_SUMMONED_HANDLER_H_
 #define LONEMS_GAME_SUMMONED_SUMMONED_HANDLER_H_
 
+#include <array>
+#include <cstddef>
 #include <cstdint>
+#include <span>
 
 #include "game/combat/combat.h"
 #include "game/skill/skill_id.h"
@@ -30,6 +33,24 @@ using SummonedAttackHandlerFunction = void (*)(
 using SummonedOwnAttackFunction = int32_t (*)(const user::User& user,
                                               const Summoned& summoned);
 
+// The most summons one CP 229 cast creates
+inline constexpr size_t kMaxSummonsPerCast = 4;
+
+// The summon skills a cast creates in place of the cast skill's own summon
+struct SummonedCast {
+  std::array<int32_t, kMaxSummonsPerCast> skill_ids{};
+  size_t count = 0;
+
+  [[nodiscard]] std::span<const int32_t> ids() const {
+    return std::span(skill_ids).first(count);
+  }
+};
+
+// Picks a cast's summons and removes the user's summons they replace
+using SummonedCastFunction = SummonedCast (*)(user::User& user,
+                                              const wz::SkillEntry& skill,
+                                              int32_t level);
+
 // Static init only, before FreezeSummonedHandlers
 void RegisterSummonedSkillHandler(int32_t summoned_skill_id, int32_t skill_id,
                                   SummonedSkillHandlerFunction handler);
@@ -39,6 +60,7 @@ void RegisterSummonedAttackHandler(int32_t summoned_skill_id,
 void RegisterSummonedOwnAttack(int32_t summoned_skill_id,
                                SummonedOwnAttackFunction resolve);
 void RegisterSummonedType(int32_t summoned_skill_id, SummonedType type);
+void RegisterSummonedCast(int32_t summoned_skill_id, SummonedCastFunction cast);
 // Sorts every table and builds the Skill.wz summon table. False on a
 // duplicate, an id Skill.wz lacks or a summon skill with no summon node
 [[nodiscard]] bool FreezeSummonedHandlers();
@@ -57,6 +79,8 @@ void RegisterSummonedType(int32_t summoned_skill_id, SummonedType type);
                                                const Summoned& summoned);
 // nullptr when the type comes from the Skill.wz summon node
 [[nodiscard]] const SummonedType* FindSummonedType(int32_t summoned_skill_id);
+// nullptr when the cast creates the cast skill's own summon
+[[nodiscard]] SummonedCastFunction FindSummonedCast(int32_t summoned_skill_id);
 
 }  // namespace lonems::game::summoned
 
@@ -153,5 +177,25 @@ void RegisterSummonedType(int32_t summoned_skill_id, SummonedType type);
                              summoned_assist)                                  \
   LONEMS_SUMMONED_TYPE_IMPL(summoned_skill_id, summoned_move, summoned_assist, \
                             __COUNTER__)
+
+#define LONEMS_SUMMONED_CAST_IMPL(summoned_skill_id, counter)                 \
+  static ::lonems::game::summoned::SummonedCast                               \
+      LONEMS_SUMMONED_HANDLER_CONCAT(LoneMSSummonedCast, counter)(            \
+          ::lonems::user::User & user, const ::lonems::wz::SkillEntry& skill, \
+          int32_t level);                                                     \
+  [[maybe_unused]] static const bool LONEMS_SUMMONED_HANDLER_CONCAT(          \
+      kLoneMSSummonedCastRegistered, counter) = [] {                          \
+    ::lonems::game::summoned::RegisterSummonedCast(                           \
+        ::lonems::game::skill::SkillIdValue(summoned_skill_id),               \
+        &LONEMS_SUMMONED_HANDLER_CONCAT(LoneMSSummonedCast, counter));        \
+    return true;                                                              \
+  }();                                                                        \
+  static ::lonems::game::summoned::SummonedCast                               \
+  LONEMS_SUMMONED_HANDLER_CONCAT(LoneMSSummonedCast, counter)(                \
+      [[maybe_unused]] ::lonems::user::User & user,                           \
+      [[maybe_unused]] const ::lonems::wz::SkillEntry& skill,                 \
+      [[maybe_unused]] int32_t level)
+#define LONEMS_SUMMONED_CAST(summoned_skill_id) \
+  LONEMS_SUMMONED_CAST_IMPL(summoned_skill_id, __COUNTER__)
 
 #endif  // LONEMS_GAME_SUMMONED_SUMMONED_HANDLER_H_

@@ -2,4 +2,11 @@
 -- Kyrin (1090000), The Nautilus
 local advancement = require("lib/job_advancement")
 
-advancement.secondJobInstructor(npc, user, "Train hard. A Pirate's courage is earned.")
+advancement.jobInstructor(npc, user, {
+	greeting = "Train hard. A Pirate's courage is earned.",
+	firstJobQuest = 1405,
+	secondJobQuest = 1424,
+	secondJobTests = { 1425, 1426 },
+	thirdJobQuest = 1444,
+	thirdJobInstructor = 2020013,
+})

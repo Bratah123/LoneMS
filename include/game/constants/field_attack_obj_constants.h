@@ -25,6 +25,8 @@ inline constexpr std::chrono::seconds kB2BodyWindow{1};
 // How far from its object a CP 256 body may start (Box2DObjThough: 50, 40)
 inline constexpr int32_t kMaxB2BodyOffsetX = 100;
 inline constexpr int32_t kMaxB2BodyOffsetY = 100;
+// MakePhysicalShape 0x1533D30 starts a shell 80 px ahead of a walking user
+inline constexpr int32_t kMaxBroadsideBodyOffsetX = 250;
 
 // Box2DObjThough 0x878110 density, friction, restitution -> CP 256 fixture
 inline constexpr uint16_t kArrowBlasterBodyDensity = 30;

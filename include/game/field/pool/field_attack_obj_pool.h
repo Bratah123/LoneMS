@@ -101,7 +101,7 @@ class FieldAttackObjPool {
                                const ArrowPlaterObjRequest& request,
                                FieldAttackObjClock::time_point now,
                                const UserPool& users);
-  // CP 256 from the owner's object or held Arrow Platter, LP 662 to the others
+  // CP 256 from the owner's object or held keydown, LP 662 to the others
   void OnB2BodyRequest(const user::User& owner, const B2BodyRequest& request,
                        int32_t field_id, FieldAttackObjClock::time_point now,
                        const UserPool& users);
@@ -132,9 +132,18 @@ class FieldAttackObjPool {
                                                  int32_t attack_skill_id);
   void Remove(ObjectId id, const UserPool& users);
   void EraseBodies(FieldAttackObjClock::time_point now, uint32_t owner_id);
+  // False for a 5220023 shell before four 5221022 shells since the last one
+  [[nodiscard]] bool CountBroadsideShell(uint32_t owner_id, int32_t skill_id);
+
+  // The 5221022 shells an owner fired since its last 5220023
+  struct BroadsideShellCount {
+    uint32_t owner_id = 0;
+    int32_t shells = 0;
+  };
 
   ObjectSlots<FieldAttackObj> objects_;
   std::vector<B2Body> bodies_;
+  std::vector<BroadsideShellCount> broadside_shell_counts_;
 };
 
 }  // namespace lonems::game::field

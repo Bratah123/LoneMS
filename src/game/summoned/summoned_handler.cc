@@ -49,6 +49,11 @@ SummonedTable<SummonedType>& Types() {
   return types;
 }
 
+SummonedTable<SummonedCastFunction>& Casts() {
+  static SummonedTable<SummonedCastFunction> casts;
+  return casts;
+}
+
 template <typename Value>
 bool FreezeTable(SummonedTable<Value>& table, const std::string_view kind) {
   std::ranges::stable_sort(table, {}, &SummonedTableEntry<Value>::key);
@@ -125,13 +130,21 @@ void RegisterSummonedType(const int32_t summoned_skill_id,
                      .value = type});
 }
 
+void RegisterSummonedCast(const int32_t summoned_skill_id,
+                          const SummonedCastFunction cast) {
+  Casts().push_back({.summoned_skill_id = summoned_skill_id,
+                     .skill_id = summoned_skill_id,
+                     .value = cast});
+}
+
 bool FreezeSummonedHandlers() {
   LoadSummonedSkills();
   const bool skills = FreezeTable(SkillHandlers(), "summon skill handlers");
   const bool attacks = FreezeTable(AttackHandlers(), "summon attack handlers");
   const bool own_attacks = FreezeTable(OwnAttacks(), "summon own attacks");
   const bool types = FreezeTable(Types(), "summon types");
-  return skills && attacks && own_attacks && types;
+  const bool casts = FreezeTable(Casts(), "summon casts");
+  return skills && attacks && own_attacks && types && casts;
 }
 
 SummonedSkillHandlerFunction FindSummonedSkillHandler(
@@ -162,6 +175,10 @@ const SummonedType* FindSummonedType(const int32_t summoned_skill_id) {
   const auto* entry =
       FindInTable(Types(), summoned_skill_id, summoned_skill_id);
   return entry != nullptr ? &entry->value : nullptr;
+}
+
+SummonedCastFunction FindSummonedCast(const int32_t summoned_skill_id) {
+  return FindFunction(Casts(), summoned_skill_id, summoned_skill_id);
 }
 
 }  // namespace lonems::game::summoned

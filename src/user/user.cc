@@ -1657,7 +1657,7 @@ std::optional<game::field::TransferTarget> User::OnSkillUseRequest(
     ApplyInventoryChange(**item_cost, false);
   }
   if (summon_skill) {
-    static_cast<void>(CreateSummoned(*skill, level, request));
+    CreateCastSummoned(*skill, level, request);
   }
   if (repeat_cast) {
     repeat_skill_ =
@@ -2725,6 +2725,28 @@ const game::summoned::Summoned* User::CreateSummoned(
   return field_->summoned_pool().Create(
       *field_, *this, skill, static_cast<uint8_t>(level),
       request.summon->position, type, game::summoned::SummonedClock::now());
+}
+
+void User::CreateCastSummoned(const wz::SkillEntry& skill, const int32_t level,
+                              const game::skill::SkillUseRequest& request) {
+  const game::summoned::SummonedCastFunction cast =
+      game::summoned::FindSummonedCast(skill.skill_id());
+  if (cast == nullptr) {
+    static_cast<void>(CreateSummoned(skill, level, request));
+    return;
+  }
+  if (field_ == nullptr || !request.summon) {
+    return;
+  }
+  const game::summoned::SummonedCast picked = cast(*this, skill, level);
+  for (const int32_t skill_id : picked.ids()) {
+    const wz::SkillEntry* summoned = wz::SkillInfo::Get().GetSkill(skill_id);
+    if (summoned == nullptr || !game::summoned::IsSummonedSkill(skill_id) ||
+        AddSummoned(*summoned, level, request.summon->position) == nullptr) {
+      util::LogWarn("[User] {} cast {} could not create summon {}",
+                    character_id_, skill.skill_id(), skill_id);
+    }
+  }
 }
 
 const game::summoned::Summoned* User::AddSummoned(

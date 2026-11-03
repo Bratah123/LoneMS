@@ -894,6 +894,9 @@ class User : public std::enable_shared_from_this<User> {
   // One summon's type and target after an LP 756 stuck it to a mob
   bool StickSummoned(game::field::ObjectId summoned_id,
                      game::summoned::SummonedType type, uint32_t mob_id);
+  // The summons a class's LONEMS_SUMMONED_CAST picks, else CreateSummoned
+  void CreateCastSummoned(const wz::SkillEntry& skill, int32_t level,
+                          const game::skill::SkillUseRequest& request);
   // A summon of the skill at a spot, keeping the user's others of it
   const game::summoned::Summoned* AddSummoned(
       const wz::SkillEntry& skill, int32_t level,

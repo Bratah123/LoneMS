@@ -1,10 +1,12 @@
 #include "game/field/pool/field_attack_obj_pool.h"
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
+#include <iterator>
 #include <optional>
 #include <string_view>
 #include <vector>
@@ -34,6 +36,37 @@ constexpr int32_t kArrowPlatterSkill =
 // The attackInfo skill that finds the Arrow Blaster's template
 constexpr int32_t kArrowBlasterAttackSkill =
     skill::SkillIdValue(skill::SkillId::kUnknownEventSkill1000);
+constexpr int32_t kBroadsideSkill =
+    skill::SkillIdValue(skill::SkillId::kCaptainBroadside);
+constexpr int32_t kBroadsideFifthShellSkill =
+    skill::SkillIdValue(skill::SkillId::kUnknownCaptainSkill23);
+// MakePhysicalShape 0x1533D9E: CUserLocal+54704 makes every 5th shell 5220023
+constexpr int32_t kBroadsideShellsBeforeFifth = 4;
+
+// A body MakePhysicalShape 0x1533D30 fires while a keydown is held
+struct HeldKeydownBody {
+  int32_t body_skill_id = 0;
+  int32_t held_skill_id = 0;
+  int32_t max_offset_x = 0;
+};
+constexpr auto kHeldKeydownBodies = std::to_array<HeldKeydownBody>({
+    {.body_skill_id = kArrowPlatterSkill,
+     .held_skill_id = kArrowPlatterSkill,
+     .max_offset_x = constants::kMaxB2BodyOffsetX},
+    {.body_skill_id = kBroadsideSkill,
+     .held_skill_id = kBroadsideSkill,
+     .max_offset_x = constants::kMaxBroadsideBodyOffsetX},
+    {.body_skill_id = kBroadsideFifthShellSkill,
+     .held_skill_id = kBroadsideSkill,
+     .max_offset_x = constants::kMaxBroadsideBodyOffsetX},
+});
+
+[[nodiscard]] const HeldKeydownBody* FindHeldKeydownBody(
+    const int32_t skill_id) {
+  const auto* found = std::ranges::find(kHeldKeydownBodies, skill_id,
+                                        &HeldKeydownBody::body_skill_id);
+  return found != kHeldKeydownBodies.end() ? found : nullptr;
+}
 
 constexpr int64_t kMillisPerSecond = 1000;
 constexpr int64_t kPercent = 100;
@@ -43,26 +76,34 @@ constexpr int64_t kPercent = 100;
   return std::abs(a - b) <= slack;
 }
 
-// Why the owner's held Arrow Platter may not have sent the body
-[[nodiscard]] std::optional<std::string_view> CheckHeldArrowBody(
+// Why the owner's held keydown may not have fired the body
+[[nodiscard]] std::optional<std::string_view> CheckHeldKeydownBody(
     const user::User& owner, const B2BodyRequest& request,
     const FieldAttackObjClock::time_point now) {
   const std::optional<combat::KeydownHold>& hold = owner.keydown_hold();
-  if (request.skill_id != kArrowPlatterSkill || !hold ||
-      hold->skill_id != kArrowPlatterSkill ||
+  const HeldKeydownBody* rule = FindHeldKeydownBody(request.skill_id);
+  if (rule == nullptr || !hold || hold->skill_id != rule->held_skill_id ||
       (hold->released
            ? now - *hold->released > constants::kKeydownEndAttackWindow
            : now - hold->last_request > constants::kKeydownHoldTimeout)) {
-    return "no live object or Arrow Platter hold casts it";
+    return "no live object or held keydown casts it";
   }
-  if (!IsWithin(request.x, owner.position().x, constants::kMaxB2BodyOffsetX) ||
+  return std::nullopt;
+}
+
+// Why a held keydown's body may not start where it says
+[[nodiscard]] std::optional<std::string_view> CheckHeldKeydownBodyPlace(
+    const user::User& owner, const B2BodyRequest& request) {
+  const HeldKeydownBody* rule = FindHeldKeydownBody(request.skill_id);
+  if (rule == nullptr ||
+      !IsWithin(request.x, owner.position().x, rule->max_offset_x) ||
       !IsWithin(request.y, owner.position().y, constants::kMaxB2BodyOffsetY)) {
     return "too far from its owner";
   }
   if (request.density != constants::kArrowBlasterBodyDensity ||
       request.friction > constants::kMaxHeldArrowBodyFixture ||
       request.restitution > constants::kMaxHeldArrowBodyFixture) {
-    return "not a held arrow's fixture";
+    return "not a held keydown body's fixture";
   }
   return std::nullopt;
 }
@@ -74,7 +115,8 @@ bool IsPlacedFieldAttackObjSkill(const int32_t skill_id) {
 }
 
 bool IsTrackedB2BodySkill(const int32_t skill_id) {
-  return skill_id == kArrowBlasterAttackSkill || skill_id == kArrowPlatterSkill;
+  return skill_id == kArrowBlasterAttackSkill ||
+         FindHeldKeydownBody(skill_id) != nullptr;
 }
 
 bool ArrowPlaterObjRequest::Decode(net::InPacket& packet) {
@@ -218,8 +260,14 @@ void FieldAttackObjPool::OnB2BodyRequest(
       return;
     }
     ++obj->body_window_count;
-  } else if (const auto refused = CheckHeldArrowBody(owner, request, now)) {
+  } else if (const auto refused = CheckHeldKeydownBody(owner, request, now)) {
     drop(*refused);
+    return;
+  } else if (!CountBroadsideShell(owner.character_id(), request.skill_id)) {
+    drop("the fifth shell out of turn");
+    return;
+  } else if (const auto misplaced = CheckHeldKeydownBodyPlace(owner, request)) {
+    drop(*misplaced);
     return;
   }
   const skill::SkillLevel level =
@@ -306,6 +354,33 @@ void FieldAttackObjPool::RemoveOwned(const uint32_t owner_id,
     }
   }
   EraseBodies(FieldAttackObjClock::now(), owner_id);
+  std::erase_if(broadside_shell_counts_,
+                [owner_id](const BroadsideShellCount& count) {
+                  return count.owner_id == owner_id;
+                });
+}
+
+bool FieldAttackObjPool::CountBroadsideShell(const uint32_t owner_id,
+                                             const int32_t skill_id) {
+  if (skill_id != kBroadsideSkill && skill_id != kBroadsideFifthShellSkill) {
+    return true;
+  }
+  auto found = std::ranges::find(broadside_shell_counts_, owner_id,
+                                 &BroadsideShellCount::owner_id);
+  if (found == broadside_shell_counts_.end()) {
+    broadside_shell_counts_.push_back(
+        BroadsideShellCount{.owner_id = owner_id, .shells = 0});
+    found = std::prev(broadside_shell_counts_.end());
+  }
+  if (skill_id == kBroadsideSkill) {
+    found->shells = std::min(found->shells + 1, kBroadsideShellsBeforeFifth);
+    return true;
+  }
+  if (found->shells < kBroadsideShellsBeforeFifth) {
+    return false;
+  }
+  found->shells = 0;
+  return true;
 }
 
 const FieldAttackObj* FieldAttackObjPool::FindOwned(

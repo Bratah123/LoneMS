@@ -1005,10 +1005,11 @@ MobHitLoss GetMobHitLoss(const SetDamagedUser& user, const SetDamagedMob& mob,
       reduced += PercentOf(base, blessing.data().x());
     }
   }
-  if (const int32_t ascension =
-          Value(temporary, CharacterTemporaryStat::kDarknessAscension);
-      ascension > 0) {
-    reduced += PercentOf(base, ascension);
+  // SetDamaged reads _ZtlSecureGet_nDamageReduce_ 0x40B420, SS+0x31D4
+  if (const int32_t reduce_rate =
+          Value(temporary, CharacterTemporaryStat::kDamageReduce);
+      reduce_rate > 0) {
+    reduced += PercentOf(base, reduce_rate);
   }
   if (IsJobBranch(user.job, Job::kMechanic) && temporary != nullptr &&
       stat::IsMechanicVehicle(*temporary)) {

@@ -120,6 +120,19 @@ inline constexpr int32_t kItemGroupDivisor = 1'000;
   return ItemSubType(item_id) == 233;
 }
 
+// is_pellet_fire_item 0xD02690 / is_pellet_ice_item 0xD026C0: id / 1000
+inline constexpr int32_t kPelletKindDivisor = 1000;
+inline constexpr int32_t kPelletFireKind = 2331;
+inline constexpr int32_t kPelletIceKind = 2332;
+
+[[nodiscard]] constexpr bool IsPelletFireItem(const int32_t item_id) {
+  return item_id / kPelletKindDivisor == kPelletFireKind;
+}
+
+[[nodiscard]] constexpr bool IsPelletIceItem(const int32_t item_id) {
+  return item_id / kPelletKindDivisor == kPelletIceKind;
+}
+
 // is_bundle_treat_singly_item 0x4A8690
 inline constexpr std::array<int32_t, 11> kBundleTreatSinglyItems = {
     2711003, 2711004, 2711005, 2711006, 2531005, 2711007,

@@ -953,6 +953,7 @@ std::expected<std::optional<BulletConsume>, BulletError> PlanBulletConsume(
   if (request.type != AttackType::kShoot || request.box_attack ||
       !job::IsJobRace(job, job::JobRace::kNormal) ||
       IsShootSkillNotConsumingBullet(request.skill_id) ||
+      (request.skill_id == 0 && HasDummyBullet(job)) ||
       temporary.GetValue(CharacterTemporaryStat::kSoulArrow) != 0 ||
       temporary.GetValue(CharacterTemporaryStat::kNoBulletConsume) != 0) {
     return std::nullopt;
@@ -968,7 +969,8 @@ std::expected<std::optional<BulletConsume>, BulletError> PlanBulletConsume(
   const item::WeaponType weapon_type = character::GetWeaponType(weapon_item_id);
   if (weapon_type != item::WeaponType::kBow &&
       weapon_type != item::WeaponType::kCrossbow &&
-      weapon_type != item::WeaponType::kThrowingGlove) {
+      weapon_type != item::WeaponType::kThrowingGlove &&
+      weapon_type != item::WeaponType::kGun) {
     return std::nullopt;
   }
   // is_adventurer_archor 0x4A10F0 jobs with 3000002 above 0 (0x14F28C7)

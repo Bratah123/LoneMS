@@ -18,6 +18,8 @@ constexpr game::mob::MobAppearType kControllerAppear =
 
 // CMob::OnAffected 0xAB8F60 user skill flag, 0 for a mob skill id
 constexpr uint8_t kMobAffectedByMobSkill = 0;
+// CMob::OnAffected 0xAB8F60 user skill flag, 1 for a user skill's mob effect
+constexpr uint8_t kMobAffectedByUserSkill = 1;
 // CMob::OnStealEffect 0xABB8F0 reads this u32 and never uses it
 constexpr uint32_t kUnknownStealEffectValue = 0;
 // CMob::OnDamaged 0xAE9030 type. 2 draws nothing, 0 draws the number
@@ -88,6 +90,17 @@ OutPacket MobAffected(const uint32_t object_id, const int32_t skill,
   packet.Encode4(static_cast<uint32_t>(skill));
   packet.Encode2(static_cast<uint16_t>(kMobAffectedNoDelay));
   packet.Encode1(kMobAffectedByMobSkill);
+  packet.Encode4(static_cast<uint32_t>(level));
+  return packet;
+}
+
+OutPacket MobAffectedByUserSkill(const uint32_t object_id, const int32_t skill,
+                                 const int32_t level) {
+  OutPacket packet(opcode::Server::kMobAffected);
+  packet.Encode4(object_id);
+  packet.Encode4(static_cast<uint32_t>(skill));
+  packet.Encode2(static_cast<uint16_t>(kMobAffectedNoDelay));
+  packet.Encode1(kMobAffectedByUserSkill);
   packet.Encode4(static_cast<uint32_t>(level));
   return packet;
 }
