@@ -17,6 +17,8 @@ namespace lonems::net::packets::wvs_context {
 
 [[nodiscard]] OutPacket SetExclRequestSent();
 
+[[nodiscard]] OutPacket SetMaplePoint(int32_t maple_point);
+
 // CWvsContext::OnGivePopularityResult 0x16F4A50 refusal modes
 enum class GivePopularityFailType : uint8_t {
   // StringPool 350, the name is wrong

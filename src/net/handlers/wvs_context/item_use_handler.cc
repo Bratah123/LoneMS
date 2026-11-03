@@ -31,6 +31,7 @@
 #include "user/user.h"
 #include "util/log.h"
 #include "util/time.h"
+#include "wz/item_info.h"
 
 namespace lonems::server {
 
@@ -321,6 +322,14 @@ LONEMS_PACKET_HANDLER(ChannelServer,
       UseCubeCashItem(client, packet, position, item_id) ||
       UseNebuliteCashItem(client, packet, position, item_id) ||
       UseSpeakerCashItem(server, client, packet, position, item_id)) {
+    return;
+  }
+  if (const wz::ItemTemplate* item = wz::ItemInfo::Get().GetItem(item_id);
+      item != nullptr && item->karma() > 0) {
+    const auto target_tab = packet.Decode4();
+    const auto target_position = packet.Decode4();
+    client.OnKarmaScissorsUse(
+        position, item_id, packet.failed() ? 0 : target_tab, target_position);
     return;
   }
   client.socket().SendPacket(net::packets::wvs_context::SetExclRequestSent());

@@ -1,6 +1,11 @@
 #include "account/account.h"
 
+#include <algorithm>
+#include <cstdint>
+#include <limits>
+#include <span>
 #include <string>
+#include <vector>
 
 #include "db/account_repository.h"
 
@@ -35,5 +40,49 @@ Account::Account(const db::Account& row)
       last_login_at_(row.last_login_at),
       last_logout_at_(row.last_logout_at),
       created_at_(row.created_at) {}
+
+void Account::set_cash_balance(const CashBalance& balance) {
+  nx_credit_ = balance.nx_credit;
+  reward_point_ = balance.reward_point;
+  nx_prepaid_ = balance.nx_prepaid;
+  int64_t maple_point = balance.maple_point;
+  for (const db::CashCharge& charge : unsaved_cash_charges_) {
+    maple_point += charge.amount;
+  }
+  maple_point_ = static_cast<int32_t>(
+      std::clamp<int64_t>(maple_point, 0, std::numeric_limits<int32_t>::max()));
+}
+
+void Account::AddMaplePoint(const int32_t amount, const int64_t request_id) {
+  if (!open_cash_charge_) {
+    unsaved_cash_charges_.push_back({.account_id = id_,
+                                     .currency = db::CashCurrency::kMaplePoint,
+                                     .amount = 0,
+                                     .source = db::kGameChargeSource,
+                                     .request_id = request_id});
+    open_cash_charge_ = true;
+  }
+  unsaved_cash_charges_.back().amount += amount;
+  maple_point_ += amount;
+}
+
+std::vector<db::CashCharge> Account::SealCashCharges() {
+  open_cash_charge_ = false;
+  return unsaved_cash_charges_;
+}
+
+void Account::ForgetCashCharges(const std::span<const db::CashCharge> saved) {
+  const size_t open = open_cash_charge_ ? 1 : 0;
+  const auto sealed_end =
+      unsaved_cash_charges_.end() - static_cast<ptrdiff_t>(open);
+  const auto removed = std::remove_if(
+      unsaved_cash_charges_.begin(), sealed_end,
+      [&](const db::CashCharge& charge) {
+        return std::ranges::any_of(saved, [&](const db::CashCharge& written) {
+          return written.request_id == charge.request_id;
+        });
+      });
+  unsaved_cash_charges_.erase(removed, sealed_end);
+}
 
 }  // namespace lonems::account

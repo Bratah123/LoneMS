@@ -126,6 +126,20 @@ constexpr int16_t kStorableBundleAttribute = 0x2;
 constexpr int16_t kTradeBlockSocketState = 0x800;
 // IsAppliedAccountShareTag on a bundle reads nAttribute bit 5
 constexpr int16_t kAccountShareTagBundleAttribute = 0x20;
+// GW_ItemSlotEquip::IsCuttableItem 0x6BCF90: nCuttable up to 20 counts uses
+constexpr uint8_t kMaxCuttableCount = 20;
+// Above the same limit: the scissors may cut the equip any number of times
+constexpr uint8_t kUnlimitedCuttable = 0xFF;
+
+// GW_ItemSlotEquip::IsCuttableItem 0x6BCF90
+bool IsCuttableItem(const ItemSlotEquip& equip) {
+  return equip.item.cuttable <= kMaxCuttableCount && !equip.base.IsCashItem();
+}
+
+// GW_ItemSlotEquip::IsCuttableRemained 0x6BCFE0
+bool IsCuttableRemained(const ItemSlotEquip& equip) {
+  return equip.item.cuttable != 0 && equip.item.cuttable <= kMaxCuttableCount;
+}
 
 }  // namespace
 
@@ -221,6 +235,69 @@ bool CanTrade(const ItemSlot& item, const character::CharacterData& character) {
          !IsOpenBagWithItems(item, character);
 }
 
+void ClearStorableAfterTrade(ItemSlot& item) {
+  if (IsStorable(item)) {
+    SetStorable(item, false);
+  }
+}
+
+bool IsBindedWhenEquipped(const wz::ItemTemplate& item) {
+  return item.equip_trade_block() != 0;
+}
+
+bool BindWhenEquipped(ItemSlotEquip& equip, const wz::ItemTemplate& item) {
+  if (!IsBindedWhenEquipped(item) ||
+      (equip.item.attribute & kBindedEquipAttribute) != 0) {
+    return false;
+  }
+  equip.item.attribute =
+      static_cast<int16_t>(equip.item.attribute | kBindedEquipAttribute);
+  return true;
+}
+
+std::optional<std::string_view> CheckKarmaScissors(
+    const ItemSlot& item, const wz::ItemTemplate& source,
+    const int32_t karma_type) {
+  const auto* equip = std::get_if<ItemSlotEquip>(&item);
+  const auto* bundle = std::get_if<ItemSlotBundle>(&item);
+  if (equip == nullptr && bundle == nullptr) {
+    return "not an equip or a bundle";
+  }
+  if (equip != nullptr ? equip->IsProtectedItem()
+                       : (bundle->attribute & kProtectedAttribute) != 0) {
+    return "sealed";
+  }
+  if (equip != nullptr && equip->IsVestige()) {
+    return "equipment trace";
+  }
+  if (equip != nullptr && IsCuttableItem(*equip) &&
+      !IsCuttableRemained(*equip)) {
+    return "no scissors uses left";
+  }
+  if (karma_type <= 0 || source.trade_available() != karma_type) {
+    return "tradeAvailable does not match the scissors";
+  }
+  const bool share_tag =
+      equip != nullptr
+          ? equip->HasAttribute(kAccountShareTagAttribute)
+          : (bundle->attribute & kAccountShareTagBundleAttribute) != 0;
+  if (IsStorable(item) || share_tag) {
+    return "already unlocked";
+  }
+  if (IsBindedWhenEquipped(source) && !IsBinded(item)) {
+    return "not bound yet";
+  }
+  return std::nullopt;
+}
+
+void ApplyKarmaScissors(ItemSlot& item) {
+  SetStorable(item, true);
+  if (auto* equip = std::get_if<ItemSlotEquip>(&item);
+      equip != nullptr && IsCuttableRemained(*equip)) {
+    --equip->item.cuttable;
+  }
+}
+
 void ApplyEquipTemplate(const wz::ItemTemplate& source,
                         ItemSlotEquipBase& equip) {
   equip.ruc = static_cast<uint8_t>(source.tuc());
@@ -239,6 +316,11 @@ void ApplyEquipTemplate(const wz::ItemTemplate& source,
   equip.craft = static_cast<int16_t>(source.inc_craft());
   equip.speed = static_cast<int16_t>(source.inc_speed());
   equip.jump = static_cast<int16_t>(source.inc_jump());
+  const int32_t cuttable_count = source.cuttable_count();
+  equip.cuttable = cuttable_count > 0 && std::cmp_less_equal(cuttable_count,
+                                                             kMaxCuttableCount)
+                       ? static_cast<uint8_t>(cuttable_count)
+                       : kUnlimitedCuttable;
 }
 
 ItemSlot MakeItem(const wz::ItemTemplate& source, const int32_t item_id,

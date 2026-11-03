@@ -9,6 +9,7 @@
 #include <tuple>
 #include <vector>
 
+#include "db/account_repository.h"
 #include "db/connection.h"
 #include "db/linked_skill_repository.h"
 #include "game/character/character_records.h"
@@ -406,6 +407,8 @@ struct CharacterRows {
   std::vector<uint64_t> claimed_pending_money;
   // Set while a trunk move is unsaved, so both owners write together
   std::optional<TrunkRows> trunk;
+  // The account's Maple Points earned since its last save
+  std::vector<CashCharge> cash_charges;
 };
 
 struct CharacterLookRows {

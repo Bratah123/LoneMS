@@ -32,6 +32,18 @@ enum class CashCurrency : uint8_t {
   kRewardPoint = 8,
 };
 
+struct CashCharge {
+  uint32_t account_id = 0;
+  CashCurrency currency = CashCurrency::kNxCredit;
+  int32_t amount = 0;
+  // (source, request_id) is unique, so a retried insert writes nothing
+  std::string_view source;
+  int64_t request_id = 0;
+};
+
+// cash_charges.source of the Maple Points a character earned in game
+inline constexpr std::string_view kGameChargeSource = "game";
+
 [[nodiscard]] constexpr bool IsCashCurrency(const uint8_t value) {
   return value == static_cast<uint8_t>(CashCurrency::kNxCredit) ||
          value == static_cast<uint8_t>(CashCurrency::kMaplePoint) ||

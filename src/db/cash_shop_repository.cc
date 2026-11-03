@@ -209,11 +209,15 @@ Result<CashBalance> ApplyCashCharges(Connection& connection,
   });
 }
 
-Result<CashShopAccountRows> LoadCashShopAccount(Connection& connection,
-                                                const uint32_t account_id,
-                                                const uint8_t world_id,
-                                                const int64_t now) {
+Result<CashShopAccountRows> LoadCashShopAccount(
+    Connection& connection, const uint32_t account_id, const uint8_t world_id,
+    const std::span<const CashCharge> unsaved, const int64_t now) {
   return connection.Transaction([&] -> Result<CashShopAccountRows> {
+    for (const CashCharge& charge : unsaved) {
+      if (auto status = InsertCashCharge(connection, charge, now); !status) {
+        return std::unexpected(std::move(status.error()));
+      }
+    }
     auto cash = SelectAccountCash(connection, account_id);
     if (!cash) {
       return std::unexpected(std::move(cash.error()));
@@ -359,6 +363,22 @@ Status InsertCashCharge(Connection& connection, const CashCharge& charge,
     return {};
   }
   return inserted;
+}
+
+Status ApplyCashChargesInTransaction(Connection& connection,
+                                     const uint32_t account_id,
+                                     const std::span<const CashCharge> charges,
+                                     const int64_t now) {
+  for (const CashCharge& charge : charges) {
+    if (auto status = InsertCashCharge(connection, charge, now); !status) {
+      return status;
+    }
+  }
+  auto cash = SelectAccountCash(connection, account_id);
+  if (!cash) {
+    return std::unexpected(std::move(cash.error()));
+  }
+  return ApplyPendingCharges(connection, account_id, now, cash->balance);
 }
 
 Result<CashBalance> ChargeCash(Connection& connection, const CashCharge& charge,

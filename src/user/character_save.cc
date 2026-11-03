@@ -142,6 +142,7 @@ db::CharacterRows ToRows(const CharacterSnapshot& snapshot) {
   if (snapshot.trunk) {
     rows.trunk = world::trunk::ToRows(*snapshot.trunk);
   }
+  rows.cash_charges = snapshot.cash_charges;
   return rows;
 }
 

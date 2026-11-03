@@ -22,6 +22,9 @@ class ChannelServer;
 [[nodiscard]] std::optional<std::string_view> CheckRewardBoxItem(
     const game::reward_box::RewardBoxItem& item);
 
+// Applies the pending cash charges, then sends the Maple Points (LP 246)
+void RefreshCashBalance(ChannelServer& server, user::User& user);
+
 // Drops the expired rows, then sends LP 353 with the rest when there are any
 void LoadRewardBox(ChannelServer& server, user::User& user);
 

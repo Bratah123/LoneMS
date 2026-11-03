@@ -403,6 +403,7 @@ std::optional<MiniRoomSave> MiniRoomPool::BuyPersonalShopItem(
   }
   listing.held.count -= take;
   listing.bundles = static_cast<uint16_t>(listing.bundles - bundles);
+  item::ClearStorableAfterTrade(taken->item);
   std::ignore = buyer.PlaceItems(std::span(&*taken, 1), false);
   std::ignore = buyer.IncMoney(-cost, false);
   std::ignore = owner->IncMoney(income, false);
@@ -453,6 +454,7 @@ std::optional<MiniRoomSave> MiniRoomPool::BuyEntrustedShopItem(
   auto* stock = std::get_if<item::ItemSlotBundle>(&listing.item.item);
   const int32_t number = stock != nullptr ? stock->number : 1;
   inventory::InventoryItem bought = listing.item;
+  item::ClearStorableAfterTrade(bought.item);
   const bool whole = take >= number;
   if (!whole) {
     if (buyer.available_item_sns() == 0) {

@@ -22,6 +22,8 @@ struct CharacterSnapshot {
   uint64_t save_seq = 0;
   // Set while a trunk move is unsaved, so both owners write together
   std::optional<world::trunk::TrunkSnapshot> trunk = std::nullopt;
+  // The account's earned Maple Points, written once by request id
+  std::vector<db::CashCharge> cash_charges;
 };
 
 using SaveCharacterDone = std::move_only_function<void(bool committed)>;

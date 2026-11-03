@@ -257,10 +257,12 @@ size_t ChannelServer::AutoSaveNow(
     user::User& user = *candidates[i];
     const uint64_t edit_seq = user.edit_seq();
     user.set_in_flight_save_edit_seq(edit_seq);
+    user::CharacterSnapshot snapshot = user.SnapshotCharacterData(now);
+    std::vector<db::CashCharge> cash_charges = snapshot.cash_charges;
     user::SaveCharacter(
-        database_, game_context_.get_executor(),
-        user.SnapshotCharacterData(now),
-        [weak = user.weak_from_this(), edit_seq](const bool committed) {
+        database_, game_context_.get_executor(), std::move(snapshot),
+        [weak = user.weak_from_this(), edit_seq,
+         cash_charges = std::move(cash_charges)](const bool committed) {
           const std::shared_ptr<user::User> locked = weak.lock();
           if (locked == nullptr) {
             return;
@@ -270,6 +272,7 @@ size_t ChannelServer::AutoSaveNow(
           }
           if (committed) {
             locked->MarkSaved(edit_seq);
+            locked->mutable_account().ForgetCashCharges(cash_charges);
           }
         });
   }
@@ -363,6 +366,8 @@ void ChannelServer::EnterGame(const std::shared_ptr<net::ClientSocket>& socket,
     return;
   }
   SendKeyMappedInit(entered);
+  socket->SendPacket(net::packets::wvs_context::SetMaplePoint(
+      entered.account().maple_point()));
   party_service_.OnUserEnter(MakePartyCharacter(entered));
   if (guild_service_ != nullptr) {
     guild_service_->OnUserEnter(MakeGuildCharacter(entered));
@@ -539,10 +544,12 @@ void ChannelServer::LeaveGame(user::User& user) {
         user.SnapshotDirtyTrunk();
     user::SaveCharacter(
         database_,
-        user::CharacterSnapshot{.character = user.ReleaseCharacterData(),
-                                .key_mapped = user.key_mapped(),
-                                .save_seq = save_seq,
-                                .trunk = std::move(trunk)},
+        user::CharacterSnapshot{
+            .character = user.ReleaseCharacterData(),
+            .key_mapped = user.key_mapped(),
+            .save_seq = save_seq,
+            .trunk = std::move(trunk),
+            .cash_charges = user.mutable_account().SealCashCharges()},
         std::move(release));
   } else {
     user::AfterCharacterSaves(database_, user.character_id(),

@@ -50,6 +50,19 @@ void SetStorable(ItemSlot& item, bool storable);
 // CDraggableItem::PutItem 0x6DC800 checks for a trade or shop listing
 [[nodiscard]] bool CanTrade(const ItemSlot& item,
                             const character::CharacterData& character);
+// A trade or shop sale used up the Karma bit
+void ClearStorableAfterTrade(ItemSlot& item);
+
+// CItemInfo::IsBindedWhenEquiped 0x957AF0: Item.wz equipTradeBlock
+[[nodiscard]] bool IsBindedWhenEquipped(const wz::ItemTemplate& item);
+// True when equipping just bound the item
+bool BindWhenEquipped(ItemSlotEquip& equip, const wz::ItemTemplate& item);
+
+// CUIKarmaDlg::PutItem 0x1043130, nullopt when the scissors may cut it
+[[nodiscard]] std::optional<std::string_view> CheckKarmaScissors(
+    const ItemSlot& item, const wz::ItemTemplate& source, int32_t karma_type);
+// Sets the Karma bit and takes one scissors use
+void ApplyKarmaScissors(ItemSlot& item);
 
 // What GW_ItemSlotBase::CreateItem would make for this id
 [[nodiscard]] ItemSlotType GetItemSlotType(int32_t item_id);

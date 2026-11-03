@@ -273,6 +273,10 @@ class User : public std::enable_shared_from_this<User> {
   [[nodiscard]] const account::Account& account() const { return account_; }
   [[nodiscard]] account::Account& mutable_account() { return account_; }
 
+  // Takes a balance the database just saved and shows its Maple Points
+  void SetCashBalance(const db::CashBalance& balance);
+  bool IncMaplePoint(int32_t amount);
+
   [[nodiscard]] UserState state() const { return state_; }
   void set_state(UserState state) { state_ = state; }
 
@@ -1002,6 +1006,9 @@ class User : public std::enable_shared_from_this<User> {
                      const std::shared_ptr<const game::shop::ShopInfo>& shops);
   // CP 172 after its LP 240, so each ends in LP 42 byte 0
   void OnCashPetFoodUse(int16_t position, int32_t item_id);
+  // CUIKarmaDlg sub_10438E0: the Scissors of Karma on an item
+  void OnKarmaScissorsUse(int16_t position, int32_t item_id,
+                          uint32_t target_tab, uint32_t target_position);
   void OnCashPetRename(int16_t position, int32_t item_id, int64_t cash_item_sn,
                        std::string_view name);
   void OnCashPetSkillChange(int16_t position, int32_t item_id,
@@ -1352,6 +1359,8 @@ class User : public std::enable_shared_from_this<User> {
   void ApplyEquipUpgrade(const game::inventory::InventoryChange& scroll_use,
                          int16_t equip_position,
                          const game::item::ItemSlotEquip* updated, bool excl);
+  // Item.wz equipTradeBlock items a move just equipped become untradeable
+  void BindEquippedItems(const game::inventory::InventoryChange& moved);
   // LP 445 to the field, the user included. A refusal goes to the user only
   void ShowItemUpgradeEffect(const game::item::UpgradeItemUseRequest& request,
                              int32_t equip_id,

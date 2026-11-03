@@ -11,12 +11,14 @@
 #include <utility>
 #include <vector>
 
+#include "db/cash_shop_repository.h"
 #include "db/connection.h"
 #include "db/pending_money_repository.h"
 #include "db/statements.h"
 #include "db/trunk_repository.h"
 #include "game/character/character_records.h"
 #include "user/key_mapped/key_mapped_data.h"
+#include "util/time.h"
 
 namespace lonems::db {
 
@@ -327,6 +329,14 @@ Result<bool> SaveCharacter(Connection& connection, const CharacterRows& rows) {
   }
   if (update.affected_rows() == 0) {
     return false;
+  }
+  if (!rows.cash_charges.empty()) {
+    if (auto status = ApplyCashChargesInTransaction(
+            connection, rows.cash_charges.front().account_id, rows.cash_charges,
+            util::NowUnixMillis());
+        !status) {
+      return std::unexpected(std::move(status.error()));
+    }
   }
   // A Get moves a serial out of the trunk, so its row must go first
   if (rows.trunk) {

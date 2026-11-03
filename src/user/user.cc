@@ -440,7 +440,8 @@ CharacterSnapshot User::SnapshotCharacterData(
   return CharacterSnapshot{.character = std::move(copy),
                            .key_mapped = key_mapped_,
                            .save_seq = save_seq,
-                           .trunk = SnapshotDirtyTrunk()};
+                           .trunk = SnapshotDirtyTrunk(),
+                           .cash_charges = account_.SealCashCharges()};
 }
 
 std::optional<world::trunk::TrunkSnapshot> User::SnapshotDirtyTrunk() {
@@ -461,6 +462,35 @@ bool User::CanIncMoney(const int64_t delta) const {
   const int64_t money = character_data_->character_stat().money;
   return delta != 0 && delta >= -money &&
          delta <= game::constants::kMaxMoney - money;
+}
+
+bool User::IncMaplePoint(const int32_t amount) {
+  const int64_t target =
+      std::clamp<int64_t>(int64_t{account_.maple_point()} + amount, 0,
+                          std::numeric_limits<int32_t>::max());
+  const auto applied = static_cast<int32_t>(target - account_.maple_point());
+  if (applied == 0) {
+    return false;
+  }
+  int64_t request_id = 0;
+  if (!account_.has_open_cash_charge()) {
+    const std::optional<int64_t> sn = TakeSerialNumber();
+    if (!sn) {
+      return false;
+    }
+    request_id = *sn;
+  }
+  account_.AddMaplePoint(applied, request_id);
+  MarkDirty();
+  socket_->SendPacket(
+      net::packets::wvs_context::SetMaplePoint(account_.maple_point()));
+  return true;
+}
+
+void User::SetCashBalance(const db::CashBalance& balance) {
+  account_.set_cash_balance(balance);
+  socket_->SendPacket(
+      net::packets::wvs_context::SetMaplePoint(account_.maple_point()));
 }
 
 bool User::IncMoney(const int64_t delta, const bool show_message) {
@@ -4575,6 +4605,7 @@ void User::OnChangeSlotPositionRequest(
     return;
   }
   ApplyInventoryChange(*change, true);
+  BindEquippedItems(*change);
   const bool look_changed = std::ranges::any_of(
       change->operations(),
       [](const game::inventory::InventoryOperation& operation) {
@@ -4588,6 +4619,58 @@ void User::OnChangeSlotPositionRequest(
   if (look_changed && field_ != nullptr) {
     field_->user_pool().BroadcastCoalesced(
         net::packets::user_pool::UserAvatarModified(*this), this);
+  }
+}
+
+void User::BindEquippedItems(const game::inventory::InventoryChange& moved) {
+  game::inventory::InventoryChange bound;
+  game::inventory::Inventory& equips =
+      character_data_->mutable_inventory(InventoryType::kEquip);
+  for (const game::inventory::InventoryOperation& operation :
+       moved.operations()) {
+    if (operation.tab != InventoryType::kEquip ||
+        operation.type != game::inventory::InventoryOperationType::kMove) {
+      continue;
+    }
+    for (const int64_t end : {int64_t{operation.position}, operation.value}) {
+      if (end >= 0) {
+        continue;
+      }
+      const auto position = static_cast<int16_t>(end);
+      const game::inventory::InventoryItem* slot = equips.Find(position);
+      const auto* equip =
+          slot != nullptr ? std::get_if<game::item::ItemSlotEquip>(&slot->item)
+                          : nullptr;
+      const wz::ItemTemplate* source =
+          equip != nullptr ? wz::ItemInfo::Get().GetItem(equip->base.item_id)
+                           : nullptr;
+      if (source == nullptr) {
+        continue;
+      }
+      game::inventory::InventoryItem updated = *slot;
+      auto& updated_equip = std::get<game::item::ItemSlotEquip>(updated.item);
+      if (!game::item::BindWhenEquipped(updated_equip, *source)) {
+        continue;
+      }
+      const game::inventory::InventoryOperation shown{
+          .type = game::inventory::InventoryOperationType::kAdd,
+          .tab = InventoryType::kEquip,
+          .position = position,
+          .value = 1,
+          .item_id = updated_equip.base.item_id,
+          .date_expire = updated_equip.base.date_expire,
+          .client_only = true};
+      if (!bound.Push(shown)) {
+        break;
+      }
+      util::LogDebug("[Item] {} equip {} bound on equip", character_id_,
+                     updated_equip.base.item_id);
+      equips.Put(std::move(updated));
+    }
+  }
+  if (!bound.empty()) {
+    MarkDirty();
+    ApplyInventoryChange(bound, false);
   }
 }
 
@@ -7055,6 +7138,75 @@ void User::OnCashPetFoodUse(const int16_t position, const int32_t item_id) {
     return;
   }
   socket_->SendPacket(net::packets::pet::CashPetFoodSuccess(*slot));
+}
+
+void User::OnKarmaScissorsUse(const int16_t position, const int32_t item_id,
+                              const uint32_t target_tab,
+                              const uint32_t target_position) {
+  const auto refuse = [&](const std::string_view reason) {
+    util::LogDebug("[Item] {} scissors {} on tab {} slot {} refused: {}",
+                   character_id_, item_id, target_tab, target_position, reason);
+    ApplyInventoryChange({}, true);
+  };
+  const wz::ItemTemplate* scissors = wz::ItemInfo::Get().GetItem(item_id);
+  if (scissors == nullptr || scissors->karma() <= 0) {
+    refuse("not scissors");
+    return;
+  }
+  if (target_tab < static_cast<uint32_t>(InventoryType::kEquip) ||
+      target_tab >= static_cast<uint32_t>(InventoryType::kCash) ||
+      target_position == 0 ||
+      !std::in_range<int16_t>(static_cast<int32_t>(target_position))) {
+    refuse("bad target");
+    return;
+  }
+  const auto tab = static_cast<InventoryType>(target_tab);
+  const auto slot_position =
+      static_cast<int16_t>(static_cast<int32_t>(target_position));
+  game::inventory::Inventory& inventory =
+      character_data_->mutable_inventory(tab);
+  const game::inventory::InventoryItem* target = inventory.Find(slot_position);
+  const wz::ItemTemplate* source =
+      target != nullptr
+          ? wz::ItemInfo::Get().GetItem(game::item::Base(target->item).item_id)
+          : nullptr;
+  if (source == nullptr) {
+    refuse("no item there");
+    return;
+  }
+  if (const auto refused = game::item::CheckKarmaScissors(target->item, *source,
+                                                          scissors->karma())) {
+    refuse(*refused);
+    return;
+  }
+  auto change = game::inventory::PlanRemoveAt(
+      *character_data_, InventoryType::kCash, position, item_id, 1,
+      util::NowUnixMillis());
+  if (!change) {
+    refuse("scissors not at that position");
+    return;
+  }
+  game::inventory::InventoryItem cut = *target;
+  game::item::ApplyKarmaScissors(cut.item);
+  const int32_t target_id = game::item::Base(cut.item).item_id;
+  const auto* bundle = std::get_if<game::item::ItemSlotBundle>(&cut.item);
+  const game::inventory::InventoryOperation shown{
+      .type = game::inventory::InventoryOperationType::kAdd,
+      .tab = tab,
+      .position = slot_position,
+      .value = bundle != nullptr ? bundle->number : 1,
+      .item_id = target_id,
+      .date_expire = game::item::Base(cut.item).date_expire,
+      .client_only = true};
+  if (!change->Push(shown)) {
+    refuse("change did not fit");
+    return;
+  }
+  inventory.Put(std::move(cut));
+  MarkDirty();
+  ApplyInventoryChange(*change, true);
+  util::LogInfo("[Item] {} used scissors {} on item {}", character_id_, item_id,
+                target_id);
 }
 
 void User::OnPetAction(const uint32_t pet_index, const uint8_t type,

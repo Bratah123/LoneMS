@@ -36,6 +36,13 @@ OutPacket SetExclRequestSent() {
   return OutPacket(opcode::Server::kSetExclRequestSent);
 }
 
+// CWvsContext::OnSetMaplePoint 0x16A99B0 u32 -> CWvsContext+23908
+OutPacket SetMaplePoint(const int32_t maple_point) {
+  OutPacket packet(opcode::Server::kSetMaplePoint);
+  packet.Encode4(static_cast<uint32_t>(maple_point));
+  return packet;
+}
+
 OutPacket GivePopularityFailed(const GivePopularityFailType type) {
   OutPacket packet(opcode::Server::kGivePopularityResult);
   packet.Encode1(static_cast<uint8_t>(type));

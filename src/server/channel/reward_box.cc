@@ -14,6 +14,7 @@
 #include <utility>
 #include <vector>
 
+#include "db/cash_shop_repository.h"
 #include "db/reward_box_repository.h"
 #include "game/character/character_data.h"
 #include "game/character/character_stat.h"
@@ -183,6 +184,8 @@ void FinishClaim(ChannelServer& server, user::User& user,
   user.socket().SendPacket(packets::RewardReceived(item));
   if (item.type != RewardBoxType::kMaplePoint) {
     SaveNow(server, user);
+  } else {
+    RefreshCashBalance(server, user);
   }
   util::LogInfo("[{}] Character {} claimed reward box {}.", server.name(),
                 user.character_id(), item.sn);
@@ -294,6 +297,30 @@ std::optional<std::string_view> CheckRewardBoxItem(const RewardBoxItem& item) {
       return "cash item rewards are not supported yet";
   }
   return "the type is unknown";
+}
+
+void RefreshCashBalance(ChannelServer& server, user::User& user) {
+  const uint32_t account_id = user.account_id();
+  server.database().Run(
+      account_id, server.game_context().get_executor(),
+      [account_id](db::Connection& connection) {
+        return db::ApplyCashCharges(connection, account_id,
+                                    util::NowUnixMillis());
+      },
+      [&server, weak = user.weak_from_this()](
+          const db::Result<db::CashBalance>& result) {
+        net::RunForClient(server.name(), weak, [&](user::User& receiver) {
+          if (receiver.state() == user::UserState::kDetached) {
+            return;
+          }
+          if (!result) {
+            util::LogError("[{}] Cash of account {}: {}", server.name(),
+                           receiver.account_id(), result.error().message);
+            return;
+          }
+          receiver.SetCashBalance(*result);
+        });
+      });
 }
 
 void LoadRewardBox(ChannelServer& server, user::User& user) {

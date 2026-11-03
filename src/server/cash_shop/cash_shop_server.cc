@@ -461,15 +461,20 @@ void CashShopServer::EnterCashShop(
 
   const uint32_t account_id = entered.account_id();
   const uint8_t world_id = entered.character_data().world_id();
+  std::vector<db::CashCharge> unsaved =
+      entered.mutable_account().SealCashCharges();
+  auto work = [account_id, world_id, unsaved](db::Connection& connection) {
+    return db::LoadCashShopAccount(connection, account_id, world_id, unsaved,
+                                   util::NowUnixMillis());
+  };
   database_.Run(
-      account_id, game_context_.get_executor(),
-      [account_id, world_id](db::Connection& connection) {
-        return db::LoadCashShopAccount(connection, account_id, world_id,
-                                       util::NowUnixMillis());
-      },
-      [this, weak = entered.weak_from_this()](
+      account_id, game_context_.get_executor(), std::move(work),
+      [this, weak = entered.weak_from_this(), unsaved = std::move(unsaved)](
           const db::Result<db::CashShopAccountRows>& result) {
         net::RunForClient(name(), weak, [&](user::User& user) {
+          if (result) {
+            user.mutable_account().ForgetCashCharges(unsaved);
+          }
           if (user.state() != user::UserState::kInCashShop) {
             return;
           }
@@ -854,9 +859,11 @@ void CashShopServer::LeaveGame(user::User& user) {
     const uint64_t save_seq = user.mutable_character_data().TakeSaveSeq();
     user::SaveCharacter(
         database_,
-        user::CharacterSnapshot{.character = user.ReleaseCharacterData(),
-                                .key_mapped = user.key_mapped(),
-                                .save_seq = save_seq},
+        user::CharacterSnapshot{
+            .character = user.ReleaseCharacterData(),
+            .key_mapped = user.key_mapped(),
+            .save_seq = save_seq,
+            .cash_charges = user.mutable_account().SealCashCharges()},
         std::move(release));
   } else {
     user::AfterCharacterSaves(database_, user.character_id(),

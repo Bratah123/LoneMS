@@ -72,27 +72,24 @@ struct CashShopLikeCount {
   uint32_t count = 0;
 };
 
-// Applies the pending cash_charges, then loads the balances and the locker
+// Writes unsaved, applies the pending cash_charges, then loads the rest
 [[nodiscard]] Result<CashShopAccountRows> LoadCashShopAccount(
-    Connection& connection, uint32_t account_id, uint8_t world_id, int64_t now);
+    Connection& connection, uint32_t account_id, uint8_t world_id,
+    std::span<const CashCharge> unsaved, int64_t now);
 
 // One transaction: adds every pending charge and marks it applied
 [[nodiscard]] Result<CashBalance> ApplyCashCharges(Connection& connection,
                                                    uint32_t account_id,
                                                    int64_t now);
 
-struct CashCharge {
-  uint32_t account_id = 0;
-  CashCurrency currency = CashCurrency::kNxCredit;
-  int32_t amount = 0;
-  // (source, request_id) is unique, so a retried insert writes nothing
-  std::string_view source;
-  int64_t request_id = 0;
-};
-
 // Inserts the charge once, whatever the retries
 [[nodiscard]] Status InsertCashCharge(Connection& connection,
                                       const CashCharge& charge, int64_t now);
+
+// Inside a transaction: inserts the charges, then applies every pending one
+[[nodiscard]] Status ApplyCashChargesInTransaction(
+    Connection& connection, uint32_t account_id,
+    std::span<const CashCharge> charges, int64_t now);
 
 // One transaction: the charge and every pending one are applied
 [[nodiscard]] Result<CashBalance> ChargeCash(Connection& connection,

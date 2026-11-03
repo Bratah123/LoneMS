@@ -252,10 +252,12 @@ void MigrationRegistry::Abandon(MigrationTicket ticket) {
   }
   if (auto* load = std::get_if<CharacterLoad>(&ticket.load);
       load != nullptr && ticket.carries_unsaved) {
-    user::SaveCharacter(database_, user::CharacterSnapshot{
-                                       .character = std::move(load->character),
-                                       .key_mapped = load->key_mapped,
-                                       .save_seq = ticket.save_seq});
+    user::SaveCharacter(database_,
+                        user::CharacterSnapshot{
+                            .character = std::move(load->character),
+                            .key_mapped = load->key_mapped,
+                            .save_seq = ticket.save_seq,
+                            .cash_charges = load->account.SealCashCharges()});
   }
   sessions_.Release(ticket.account_id, ticket.session);
 }

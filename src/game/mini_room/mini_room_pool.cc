@@ -773,6 +773,7 @@ std::optional<MiniRoomSave> MiniRoomPool::CommitTrade(
         continue;
       }
       if (auto taken = users[side]->TakeHeldItem(*offer, offer->count)) {
+        item::ClearStorableAfterTrade(taken->item);
         moved[1 - side].push_back(std::move(*taken));
       }
     }

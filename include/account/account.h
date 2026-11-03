@@ -2,8 +2,10 @@
 #define LONEMS_ACCOUNT_ACCOUNT_H_
 
 #include <cstdint>
+#include <span>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "db/account_repository.h"
 
@@ -81,12 +83,15 @@ class Account {
   void set_pin_hash(std::string pin_hash) { pin_hash_ = std::move(pin_hash); }
   void set_pic_hash(std::string pic_hash) { pic_hash_ = std::move(pic_hash); }
   void set_character_slots(const uint8_t count) { character_slots_ = count; }
-  void set_cash_balance(const CashBalance& balance) {
-    nx_credit_ = balance.nx_credit;
-    maple_point_ = balance.maple_point;
-    reward_point_ = balance.reward_point;
-    nx_prepaid_ = balance.nx_prepaid;
-  }
+  // A balance read from the database, plus the Maple Points not saved yet
+  void set_cash_balance(const CashBalance& balance);
+
+  [[nodiscard]] bool has_open_cash_charge() const { return open_cash_charge_; }
+  // Earned Maple Points. A new charge needs a request_id, the others ignore it
+  void AddMaplePoint(int32_t amount, int64_t request_id);
+  // Closes the open charge, so its amount is fixed before any save writes it
+  [[nodiscard]] std::vector<db::CashCharge> SealCashCharges();
+  void ForgetCashCharges(std::span<const db::CashCharge> saved);
 
  private:
   uint32_t id_;
@@ -117,6 +122,8 @@ class Account {
   int64_t last_login_at_;
   int64_t last_logout_at_;
   int64_t created_at_;
+  std::vector<db::CashCharge> unsaved_cash_charges_;
+  bool open_cash_charge_ = false;
 };
 
 }  // namespace lonems::account

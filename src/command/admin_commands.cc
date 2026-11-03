@@ -221,7 +221,7 @@ constexpr std::string_view kPotentialUsage =
 
 }  // namespace
 
-LONEMS_COMMAND("npc", kAdmin, "add <npc id> | remove",
+LONEMS_COMMAND("npc", kTester, "add <npc id> | remove",
                "Places an NPC at your position in this field's file, or "
                "removes the nearest one the file placed.") {
   const std::span<const std::string_view> args = context.args();
@@ -286,7 +286,7 @@ LONEMS_COMMAND("npc", kAdmin, "add <npc id> | remove",
   context.Reply("Usage: {}npc add <npc id> | remove", kCommandPrefix);
 }
 
-LONEMS_COMMAND("droptest", kAdmin, "<mob id> [times]",
+LONEMS_COMMAND("droptest", kTester, "<mob id> [times]",
                "Rolls a mob's drops at your position, as if you killed it.") {
   const std::span<const std::string_view> args = context.args();
   const std::optional<int32_t> mob_id = args.size() == 1 || args.size() == 2
@@ -318,7 +318,7 @@ LONEMS_COMMAND("droptest", kAdmin, "<mob id> [times]",
                 *times);
 }
 
-LONEMS_COMMAND("mobzone", kAdmin, "<zone>",
+LONEMS_COMMAND("mobzone", kTester, "<zone>",
                "Shows a zone on the nearest mob with a Mob.wz mobZone.") {
   const std::optional<int32_t> zone =
       context.args().size() == 1 ? ParseNumber<int32_t>(context.args()[0])
@@ -357,7 +357,7 @@ LONEMS_COMMAND("mobzone", kAdmin, "<zone>",
   context.Reply("Mob {} ({}) shows zone {}.", mob_id, template_id, *zone);
 }
 
-LONEMS_COMMAND("level", kAdmin, "<level>", "Sets your level, EXP to 0.") {
+LONEMS_COMMAND("level", kTester, "<level>", "Sets your level, EXP to 0.") {
   const std::optional<uint8_t> level =
       context.args().size() == 1 ? ParseNumber<uint8_t>(context.args()[0])
                                  : std::nullopt;
@@ -369,7 +369,7 @@ LONEMS_COMMAND("level", kAdmin, "<level>", "Sets your level, EXP to 0.") {
   context.Reply("Level set to {}.", *level);
 }
 
-LONEMS_COMMAND("look", kAdmin, "<skin | face id | hair id>",
+LONEMS_COMMAND("look", kTester, "<skin | face id | hair id>",
                "Changes your skin, face or hair by the id's range.") {
   const std::optional<int32_t> id =
       context.args().size() == 1 ? ParseNumber<int32_t>(context.args()[0])
@@ -399,7 +399,7 @@ LONEMS_COMMAND("look", kAdmin, "<skin | face id | hair id>",
   context.Reply("Look set to {}.", *id);
 }
 
-LONEMS_COMMAND("enchant", kAdmin, "",
+LONEMS_COMMAND("enchant", kTester, "",
                "Opens the Equipment Enchant window (level 20 or above).") {
   if (!context.user().OpenUI(game::constants::kEquipmentEnchantUiType)) {
     context.Reply("The Equipment Enchant window needs level {}.",
@@ -407,7 +407,7 @@ LONEMS_COMMAND("enchant", kAdmin, "",
   }
 }
 
-LONEMS_COMMAND("itemstate", kAdmin, "<equip position>",
+LONEMS_COMMAND("itemstate", kTester, "<equip position>",
                "Shows the upgrade counters of an equip (negative when worn).") {
   const std::optional<int16_t> position =
       context.args().size() == 1 ? ParseNumber<int16_t>(context.args()[0])
@@ -449,7 +449,7 @@ LONEMS_COMMAND("itemstate", kAdmin, "<equip position>",
       lines[5]);
 }
 
-LONEMS_COMMAND("potential", kAdmin, kPotentialUsage,
+LONEMS_COMMAND("potential", kTester, kPotentialUsage,
                "Sets or reveals the potential of an equip (negative worn).") {
   const std::span<const std::string_view> args = context.args();
   const std::optional<int16_t> parsed =
@@ -529,7 +529,7 @@ LONEMS_COMMAND("potential", kAdmin, kPotentialUsage,
                 updated.option.options[4], updated.option.options[5]);
 }
 
-LONEMS_COMMAND("map", kAdmin, "<field id> [portal]",
+LONEMS_COMMAND("map", kTester, "<field id> [portal]",
                "Moves you to a field, at a portal if given.") {
   const std::span<const std::string_view> args = context.args();
   const std::optional<int32_t> field_id = args.size() == 1 || args.size() == 2
@@ -558,7 +558,7 @@ LONEMS_COMMAND("map", kAdmin, "<field id> [portal]",
                                                 game::field::FieldClock::now());
 }
 
-LONEMS_COMMAND("quest", kAdmin, "<start|complete|forfeit> <quest id>",
+LONEMS_COMMAND("quest", kTester, "<start|complete|forfeit> <quest id>",
                "Forces a quest step past demands the server cannot check "
                "yet (kills, drops), applying its WZ act.") {
   const std::span<const std::string_view> args = context.args();
@@ -609,7 +609,7 @@ LONEMS_COMMAND("quest", kAdmin, "<start|complete|forfeit> <quest id>",
   }
 }
 
-LONEMS_COMMAND("pet", kAdmin, "<item id>", "Gives you a pet.") {
+LONEMS_COMMAND("pet", kTester, "<item id>", "Gives you a pet.") {
   const std::span<const std::string_view> args = context.args();
   const std::optional<int32_t> item_id =
       args.size() == 1 ? ParseNumber<int32_t>(args[0]) : std::nullopt;
@@ -631,7 +631,7 @@ LONEMS_COMMAND("pet", kAdmin, "<item id>", "Gives you a pet.") {
   context.Reply("Gave pet {}.", *item_id);
 }
 
-LONEMS_COMMAND("petstat", kAdmin,
+LONEMS_COMMAND("petstat", kTester,
                "<slot> <level|tameness|repleteness|giant> <value>",
                "Sets a value on a pet that is out.") {
   const std::span<const std::string_view> args = context.args();
@@ -663,7 +663,7 @@ LONEMS_COMMAND("petstat", kAdmin,
       context.user().SetPetStat(*slot, edit) ? "Set." : "No pet in that slot.");
 }
 
-LONEMS_COMMAND("petskill", kAdmin, "<slot> <bit>",
+LONEMS_COMMAND("petskill", kTester, "<slot> <bit>",
                "Toggles a skill bit on a pet that is out.") {
   const std::span<const std::string_view> args = context.args();
   const std::optional<uint32_t> slot =
@@ -681,7 +681,7 @@ LONEMS_COMMAND("petskill", kAdmin, "<slot> <bit>",
                     : "No pet in that slot.");
 }
 
-LONEMS_COMMAND("petexpire", kAdmin, "<slot>",
+LONEMS_COMMAND("petexpire", kTester, "<slot>",
                "Ends a mortal pet's life at its next update.") {
   const std::span<const std::string_view> args = context.args();
   const std::optional<uint32_t> slot =
@@ -697,7 +697,7 @@ LONEMS_COMMAND("petexpire", kAdmin, "<slot>",
                     : "No pet in that slot.");
 }
 
-LONEMS_COMMAND("item", kAdmin, "<item id> [count]",
+LONEMS_COMMAND("item", kTester, "<item id> [count]",
                "Gives you an item, 1 if no count is given.") {
   const std::span<const std::string_view> args = context.args();
   const std::optional<int32_t> item_id = args.size() == 1 || args.size() == 2
@@ -738,7 +738,7 @@ constexpr auto kBasicClassWeapons = std::to_array<int32_t>({
 
 }  // namespace
 
-LONEMS_COMMAND("find", kAdmin, "<item|mob|npc|map|skill|quest|job> <name>",
+LONEMS_COMMAND("find", kTester, "<item|mob|npc|map|skill|quest|job> <name>",
                "Lists the ids whose name contains the text.") {
   const std::span<const std::string_view> args = context.args();
   if (args.size() < 2) {
@@ -806,7 +806,7 @@ LONEMS_COMMAND("find", kAdmin, "<item|mob|npc|map|skill|quest|job> <name>",
   }
 }
 
-LONEMS_COMMAND("allequips", kAdmin, "",
+LONEMS_COMMAND("allequips", kTester, "",
                "Gives you one basic weapon for every class.") {
   size_t given = 0;
   for (const int32_t item_id : kBasicClassWeapons) {
@@ -823,7 +823,7 @@ LONEMS_COMMAND("allequips", kAdmin, "",
   context.Reply("Gave {} of {} weapons.", given, kBasicClassWeapons.size());
 }
 
-LONEMS_COMMAND("card", kAdmin, "<card item id>",
+LONEMS_COMMAND("card", kTester, "<card item id>",
                "Records a monster card as if you picked it up.") {
   const std::span<const std::string_view> args = context.args();
   const std::optional<int32_t> item_id =
@@ -843,7 +843,7 @@ LONEMS_COMMAND("card", kAdmin, "<card item id>",
   }
 }
 
-LONEMS_COMMAND("cardset", kAdmin, "<set id>",
+LONEMS_COMMAND("cardset", kTester, "<set id>",
                "Records every card of a monster set.") {
   const std::span<const std::string_view> args = context.args();
   const std::optional<int32_t> set_id =
@@ -869,7 +869,7 @@ LONEMS_COMMAND("cardset", kAdmin, "<set id>",
                 set->cards.size(), *set_id);
 }
 
-LONEMS_COMMAND("familiar", kAdmin, "<card item id> | fatigue <id> <value>",
+LONEMS_COMMAND("familiar", kTester, "<card item id> | fatigue <id> <value>",
                "Gives a familiar card, or sets a familiar's fatigue.") {
   const std::span<const std::string_view> args = context.args();
   if (args.size() == 3 && args[0] == "fatigue") {
@@ -942,7 +942,7 @@ void OpenShopCommand(const CommandContext& context,
 
 }  // namespace
 
-LONEMS_COMMAND("shop", kAdmin, "<shop id> | tabs [open]",
+LONEMS_COMMAND("shop", kTester, "<shop id> | tabs [open]",
                "Opens a shop, or lists the tab names.") {
   const std::span<const std::string_view> args = context.args();
   if (args.size() == 1 && args[0] == "tabs") {
@@ -1040,12 +1040,30 @@ struct NxLookupOutcome {
   std::optional<db::CashBalance> balance;
 };
 
-void SendNxChargeReply(const std::weak_ptr<user::User>& weak,
-                       const std::string_view name,
+// The charged account's character, when it is on this channel
+user::User* FindChargedUser(server::ChannelServer& server, user::User& user,
+                            const std::string_view name,
+                            const uint32_t account_id) {
+  user::User* charged = name.empty() ? &user : server.FindUserByName(name);
+  return charged != nullptr && charged->account_id() == account_id &&
+                 charged->state() != user::UserState::kDetached
+             ? charged
+             : nullptr;
+}
+
+void SendNxChargeReply(server::ChannelServer& server,
+                       const std::weak_ptr<user::User>& weak,
+                       const std::string_view name, const uint32_t account_id,
                        const db::Result<db::CashBalance>& result) {
   const std::shared_ptr<user::User> user = weak.lock();
   if (user == nullptr || user->state() == user::UserState::kDetached) {
     return;
+  }
+  if (result) {
+    if (user::User* charged =
+            FindChargedUser(server, *user, name, account_id)) {
+      charged->SetCashBalance(*result);
+    }
   }
   const std::string text =
       result
@@ -1061,7 +1079,7 @@ void SendNxChargeReply(const std::weak_ptr<user::User>& weak,
 
 }  // namespace
 
-LONEMS_COMMAND("nx", kAdmin, "<credit|prepaid|maple|reward> <amount> [name]",
+LONEMS_COMMAND("nx", kTester, "<credit|prepaid|maple|reward> <amount> [name]",
                "Charges cash to your account, or to the account of a "
                "character. A negative amount takes it away.") {
   const std::span<const std::string_view> args = context.args();
@@ -1126,12 +1144,13 @@ LONEMS_COMMAND("nx", kAdmin, "<credit|prepaid|maple|reward> <amount> [name]",
        currency = *currency, amount = *amount,
        request_id = *request_id](db::Result<NxLookupOutcome> outcome) {
         if (!outcome) {
-          SendNxChargeReply(weak, name,
+          SendNxChargeReply(server, weak, name, 0,
                             std::unexpected(std::move(outcome.error())));
           return;
         }
         if (outcome->balance) {
-          SendNxChargeReply(weak, name, *outcome->balance);
+          SendNxChargeReply(server, weak, name, outcome->account_id,
+                            *outcome->balance);
           return;
         }
         const uint32_t target_account = outcome->account_id;
@@ -1147,13 +1166,14 @@ LONEMS_COMMAND("nx", kAdmin, "<credit|prepaid|maple|reward> <amount> [name]",
                                      .request_id = request_id},
                                     util::NowUnixMillis());
             },
-            [weak, name](const db::Result<db::CashBalance>& result) {
-              SendNxChargeReply(weak, name, result);
+            [&server, weak, name,
+             target_account](const db::Result<db::CashBalance>& result) {
+              SendNxChargeReply(server, weak, name, target_account, result);
             });
       });
 }
 
-LONEMS_COMMAND("reload", kAdmin,
+LONEMS_COMMAND("reload", kTester,
                "shops | rewards | fields | cashshop | scripts",
                "Reloads data files without a restart.") {
   if (context.args().size() == 1 && context.args()[0] == "scripts") {
@@ -1220,7 +1240,7 @@ constexpr std::string_view kRewardBoxUsage =
 
 }  // namespace
 
-LONEMS_COMMAND("rewardbox", kAdmin, kRewardBoxUsage,
+LONEMS_COMMAND("rewardbox", kTester, kRewardBoxUsage,
                "Puts a reward in your reward box, the gift icon on the left.") {
   const std::span<const std::string_view> args = context.args();
   const std::optional<int32_t> value = args.size() == 2 || args.size() == 3
@@ -1261,7 +1281,7 @@ LONEMS_COMMAND("rewardbox", kAdmin, kRewardBoxUsage,
   context.Reply("Added to your reward box.");
 }
 
-LONEMS_COMMAND("guild", kAdmin, "<gp|ggp|igp|battlesp> <amount> | resetbattle",
+LONEMS_COMMAND("guild", kTester, "<gp|ggp|igp|battlesp> <amount> | resetbattle",
                "Adds guild points, GGP, IGP or battle SP, or resets battle.") {
   const std::span<const std::string_view> args = context.args();
   world::guild::GuildService* guilds = context.server().guild_service();
@@ -1482,7 +1502,7 @@ std::optional<int16_t> FindJobByName(const std::string_view name) {
 
 }  // namespace
 
-LONEMS_COMMAND("job", kAdmin, "<job id | class name>",
+LONEMS_COMMAND("job", kTester, "<job id | class name>",
                "Changes your job. A class name alone is its fourth job.") {
   const std::span<const std::string_view> args = context.args();
   std::optional<int16_t> job =
@@ -1504,7 +1524,7 @@ LONEMS_COMMAND("job", kAdmin, "<job id | class name>",
   context.Reply("Job set to {}.", *job);
 }
 
-LONEMS_COMMAND("leveluntil", kAdmin, "<level>",
+LONEMS_COMMAND("leveluntil", kTester, "<level>",
                "Levels up one level at a time, as EXP would, to a level.") {
   const std::optional<uint8_t> target =
       context.args().size() == 1 ? ParseNumber<uint8_t>(context.args()[0])
@@ -1529,7 +1549,7 @@ LONEMS_COMMAND("leveluntil", kAdmin, "<level>",
                 user.character_data().character_stat().level);
 }
 
-LONEMS_COMMAND("exp", kAdmin, "<amount>", "Gains EXP, levelling up.") {
+LONEMS_COMMAND("exp", kTester, "<amount>", "Gains EXP, levelling up.") {
   const std::optional<int64_t> exp =
       context.args().size() == 1 ? ParseNumber<int64_t>(context.args()[0])
                                  : std::nullopt;
@@ -1540,7 +1560,7 @@ LONEMS_COMMAND("exp", kAdmin, "<amount>", "Gains EXP, levelling up.") {
   context.Reply("Gained {} EXP.", *exp);
 }
 
-LONEMS_COMMAND("skill", kAdmin, "<skill id> <level> [master level]",
+LONEMS_COMMAND("skill", kTester, "<skill id> <level> [master level]",
                "Sets a skill's level, and its master level when given.") {
   const std::span<const std::string_view> args = context.args();
   const std::optional<int32_t> skill_id = args.size() == 2 || args.size() == 3
@@ -1559,7 +1579,7 @@ LONEMS_COMMAND("skill", kAdmin, "<skill id> <level> [master level]",
   context.Reply("Skill {} set to level {}.", *skill_id, *level);
 }
 
-LONEMS_COMMAND("maxskills", kAdmin, "",
+LONEMS_COMMAND("maxskills", kTester, "",
                "Maxes every skill you own or have in your skill book.") {
   context.Reply("Maxed {} skills.", context.user().MaxSkills());
 }
@@ -1586,7 +1606,7 @@ void ReplyInstance(const CommandContext& context,
 
 }  // namespace
 
-LONEMS_COMMAND("instance", kAdmin,
+LONEMS_COMMAND("instance", kTester,
                "[new [field id]|join <id>|leave|list|finish [id]|event <name> "
                "[field id]]",
                "Makes, joins and leaves private copies of fields.") {
