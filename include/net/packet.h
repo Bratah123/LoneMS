@@ -19,6 +19,10 @@ namespace lonems::net {
 static_assert(std::endian::native == std::endian::little);
 
 inline constexpr size_t kMaxPacketSize = 0xFFFF;
+// CInPacket::AppendBuffer 0xBA3F50 reads a u32 length after a u16 >= 0xFF00
+inline constexpr uint16_t kExtendedLengthMarker = 0xFF00;
+// CClientSocket::ManipulatePacket 0x613310 refuses a length past 0x30000
+inline constexpr size_t kMaxSendPacketSize = 0x30000;
 
 class InPacket {
  public:

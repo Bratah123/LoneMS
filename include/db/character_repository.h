@@ -109,6 +109,8 @@ struct Character {
   int32_t world_rank = 0;
   int32_t world_rank_gap = 0;
   int64_t reserved_delete_at = 0;
+  int32_t trade_money_day = 0;
+  int64_t trade_money_today = 0;
   int64_t created_at = 0;
   uint64_t save_seq = 0;
 
@@ -130,7 +132,8 @@ struct Character {
         zero_sub_skin, zero_sub_hair, zero_sub_face, zero_sub_max_hp,
         zero_sub_max_mp, zero_mix_base_hair_color, zero_mix_add_hair_color,
         zero_mix_hair_base_prob, on_family, tot_rank, tot_rank_gap, world_rank,
-        world_rank_gap, reserved_delete_at, created_at, save_seq);
+        world_rank_gap, reserved_delete_at, trade_money_day, trade_money_today,
+        created_at, save_seq);
   }
   [[nodiscard]] auto Columns() const {
     return std::tie(
@@ -150,7 +153,8 @@ struct Character {
         zero_sub_skin, zero_sub_hair, zero_sub_face, zero_sub_max_hp,
         zero_sub_max_mp, zero_mix_base_hair_color, zero_mix_add_hair_color,
         zero_mix_hair_base_prob, on_family, tot_rank, tot_rank_gap, world_rank,
-        world_rank_gap, reserved_delete_at, created_at, save_seq);
+        world_rank_gap, reserved_delete_at, trade_money_day, trade_money_today,
+        created_at, save_seq);
   }
   [[nodiscard]] auto InsertParams() const {
     return std::tie(
@@ -170,7 +174,8 @@ struct Character {
         zero_sub_skin, zero_sub_hair, zero_sub_face, zero_sub_max_hp,
         zero_sub_max_mp, zero_mix_base_hair_color, zero_mix_add_hair_color,
         zero_mix_hair_base_prob, on_family, tot_rank, tot_rank_gap, world_rank,
-        world_rank_gap, reserved_delete_at, created_at, save_seq);
+        world_rank_gap, reserved_delete_at, trade_money_day, trade_money_today,
+        created_at, save_seq);
   }
   [[nodiscard]] auto UpdateParams() const {
     return std::tie(
@@ -189,8 +194,8 @@ struct Character {
         zero_sub_hp, zero_sub_mp, zero_sub_skin, zero_sub_hair, zero_sub_face,
         zero_sub_max_hp, zero_sub_max_mp, zero_mix_base_hair_color,
         zero_mix_add_hair_color, zero_mix_hair_base_prob, on_family, tot_rank,
-        tot_rank_gap, world_rank, world_rank_gap, reserved_delete_at, save_seq,
-        id, save_seq);
+        tot_rank_gap, world_rank, world_rank_gap, reserved_delete_at,
+        trade_money_day, trade_money_today, save_seq, id, save_seq);
   }
 };
 
@@ -421,6 +426,10 @@ struct CharacterLookRows {
 
 [[nodiscard]] Result<bool> SaveCharacter(Connection& connection,
                                          const CharacterRows& rows);
+
+// Run inside one Transaction. Saves in id order, a stale one writes nothing
+[[nodiscard]] Status SaveCharacters(Connection& connection,
+                                    std::span<const CharacterRows> rows);
 
 [[nodiscard]] Result<int64_t> AllocateItemSnBlock(Connection& connection);
 

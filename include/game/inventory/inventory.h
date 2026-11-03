@@ -90,6 +90,12 @@ class Inventory {
   void Put(InventoryItem item);
   bool Remove(int16_t position);
 
+  // A mini room offer or listing. The item stays, planners leave the slot
+  [[nodiscard]] int32_t held(int16_t position) const;
+  [[nodiscard]] bool has_held() const { return !held_.empty(); }
+  void Hold(int16_t position, int32_t count);
+  void Release(int16_t position);
+
   template <typename Visit>
   void ForEachItem(const Visit& visit) const {
     auto sparse = sparse_.begin();
@@ -121,8 +127,14 @@ class Inventory {
   void Link(int16_t position, size_t index);
   void Unlink(int16_t position);
 
+  struct HeldSlot {
+    int16_t position = 0;
+    int32_t count = 0;
+  };
+
   uint8_t slot_count_ = 0;
   std::vector<InventoryItem> items_;
+  std::vector<HeldSlot> held_;
   std::vector<uint16_t> bag_ = std::vector<uint16_t>(1, kEmptySlot);
   std::vector<SparseSlot> sparse_;
 };

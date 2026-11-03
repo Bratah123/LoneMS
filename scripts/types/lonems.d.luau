@@ -52,6 +52,7 @@ declare class Npc
     id: number
     function askAccept(self, text: string, options: DialogOptions?): boolean
     function askActionPetEvolution(self, pets: {string}): string
+    function askAvatar(self, text: string, candidates: {number}): number
     function askMenu(self, text: string, choices: {string}, options: DialogOptions?): number
     function askMenuText(self, text: string, options: DialogOptions?): number
     function askNumber(self, text: string, default: number, min: number, max: number): number
@@ -60,6 +61,7 @@ declare class Npc
     function askText(self, text: string, defaultText: string, minLength: number, maxLength: number): string
     function askYesNo(self, text: string, options: DialogOptions?): boolean
     function openShop(self, shopId: number?): ()
+    function openStoreBank(self): ()
     function openTrunk(self): ()
     function sayNext(self, text: string, options: DialogOptions?): ()
     function sayNextPrev(self, text: string, options: DialogOptions?): ()
@@ -205,6 +207,7 @@ declare class User
     function showReservedEffect(self, scene: string): boolean
     function skillLevel(self, skillId: number): number
     function teachSkill(self, skill: number, level: number, masterLevel: number?): boolean
+    function validLooks(self, ids: {number}): {number}
     function warp(self, fieldId: number, portal: (number | string)?): never
 end
 

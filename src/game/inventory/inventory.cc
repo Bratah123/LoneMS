@@ -44,11 +44,37 @@ void Inventory::Put(InventoryItem item) {
   Link(position, items_.size() - 1);
 }
 
+int32_t Inventory::held(const int16_t position) const {
+  for (const HeldSlot& slot : held_) {
+    if (slot.position == position) {
+      return slot.count;
+    }
+  }
+  return 0;
+}
+
+void Inventory::Hold(const int16_t position, const int32_t count) {
+  for (HeldSlot& slot : held_) {
+    if (slot.position == position) {
+      slot.count = count;
+      return;
+    }
+  }
+  held_.push_back({.position = position, .count = count});
+}
+
+void Inventory::Release(const int16_t position) {
+  std::erase_if(held_, [position](const HeldSlot& slot) {
+    return slot.position == position;
+  });
+}
+
 bool Inventory::Remove(const int16_t position) {
   const std::optional<size_t> index = IndexOf(position);
   if (!index) {
     return false;
   }
+  Release(position);
   Unlink(position);
   const size_t last = items_.size() - 1;
   if (*index != last) {

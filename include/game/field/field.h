@@ -19,6 +19,7 @@
 #include "game/field/move_path.h"
 #include "game/field/pool/affected_area_pool.h"
 #include "game/field/pool/drop_pool.h"
+#include "game/field/pool/employee_pool.h"
 #include "game/field/pool/field_attack_obj_pool.h"
 #include "game/field/pool/mob_pool.h"
 #include "game/field/pool/npc_pool.h"
@@ -26,6 +27,7 @@
 #include "game/field/pool/summoned_pool.h"
 #include "game/field/pool/town_portal_pool.h"
 #include "game/field/pool/user_pool.h"
+#include "game/mini_room/mini_room_pool.h"
 #include "game/mob/mob_behavior.h"
 #include "game/mob/mob_skill.h"
 #include "game/reward/reward.h"
@@ -140,6 +142,7 @@ class Field {
         FieldInstance* instance, FieldClock::time_point now);
 
   [[nodiscard]] int32_t field_id() const { return field_template_->field_id(); }
+  [[nodiscard]] uint8_t channel_id() const { return channel_->channel_id; }
   [[nodiscard]] FieldInstance* instance() const { return instance_; }
   [[nodiscard]] FieldKey key() const {
     return {
@@ -169,6 +172,10 @@ class Field {
   NpcReloadCount ReloadFieldData();
 
   [[nodiscard]] bool empty() const { return user_pool_.empty(); }
+  // A field with a Hired Merchant stays loaded and runs its time
+  [[nodiscard]] bool has_entrusted_shops() const {
+    return mini_room_pool_.has_entrusted_shops();
+  }
   // An empty field with a door still runs its door's time, and stays loaded
   [[nodiscard]] bool has_town_portals() const {
     return !town_portal_pool_.empty();
@@ -380,6 +387,16 @@ class Field {
     return town_portal_pool_;
   }
   [[nodiscard]] TownPortalPool& town_portal_pool() { return town_portal_pool_; }
+  [[nodiscard]] mini_room::MiniRoomPool& mini_room_pool() {
+    return mini_room_pool_;
+  }
+  [[nodiscard]] const mini_room::MiniRoomPool& mini_room_pool() const {
+    return mini_room_pool_;
+  }
+  [[nodiscard]] EmployeePool& employee_pool() { return employee_pool_; }
+  [[nodiscard]] const EmployeePool& employee_pool() const {
+    return employee_pool_;
+  }
   // The channel's generator, or null when the channel has none
   [[nodiscard]] util::Rng* rng() const { return channel_->rng; }
 
@@ -474,6 +491,8 @@ class Field {
   FieldAttackObjPool field_attack_obj_pool_;
   AffectedAreaPool affected_area_pool_;
   TownPortalPool town_portal_pool_;
+  EmployeePool employee_pool_;
+  mini_room::MiniRoomPool mini_room_pool_{*this};
   // The actions this field's mob behaviors queued, never another field's
   mob::MobActionQueue mob_actions_;
   std::array<PendingFieldWarp, constants::kMaxPendingFieldWarps>

@@ -21,6 +21,7 @@
 #include "game/cash_shop/cash_shop_loader.h"
 #include "game/character/character_data.h"
 #include "game/character/character_stat.h"
+#include "game/character/cosmetic/cosmetic.h"
 #include "game/character/level.h"
 #include "game/constants/enchant_constants.h"
 #include "game/field/field.h"
@@ -34,6 +35,7 @@
 #include "game/item/item_slot.h"
 #include "game/item/potential.h"
 #include "game/job/job.h"
+#include "game/mini_room/mini_room_pool.h"
 #include "game/mob/mob.h"
 #include "game/monster_book/monster_book.h"
 #include "game/reward/reward.h"
@@ -42,6 +44,7 @@
 #include "net/packets/user/user_packet.h"
 #include "server/cash_shop/cash_shop_library.h"
 #include "server/channel/channel_server.h"
+#include "server/channel/mini_room.h"
 #include "server/channel/script_conversation.h"
 #include "server/field_data_library.h"
 #include "server/reward_library.h"
@@ -364,6 +367,36 @@ LONEMS_COMMAND("level", kAdmin, "<level>", "Sets your level, EXP to 0.") {
     return;
   }
   context.Reply("Level set to {}.", *level);
+}
+
+LONEMS_COMMAND("look", kAdmin, "<skin | face id | hair id>",
+               "Changes your skin, face or hair by the id's range.") {
+  const std::optional<int32_t> id =
+      context.args().size() == 1 ? ParseNumber<int32_t>(context.args()[0])
+                                 : std::nullopt;
+  if (!id) {
+    context.Reply("Usage: {}look <skin | face id | hair id>", kCommandPrefix);
+    return;
+  }
+  user::User& user = context.user();
+  bool changed = false;
+  switch (game::character::LookKindOf(*id)) {
+    case game::character::LookKind::kSkin:
+      changed = std::in_range<uint8_t>(*id) &&
+                user.SetSkin(static_cast<uint8_t>(*id));
+      break;
+    case game::character::LookKind::kFace:
+      changed = user.SetFace(*id);
+      break;
+    case game::character::LookKind::kHair:
+      changed = user.SetHair(*id);
+      break;
+  }
+  if (!changed) {
+    context.Reply("{} has no Character.wz art or is your current look.", *id);
+    return;
+  }
+  context.Reply("Look set to {}.", *id);
 }
 
 LONEMS_COMMAND("enchant", kAdmin, "",
@@ -1692,6 +1725,27 @@ LONEMS_COMMAND("instance", kAdmin,
   context.Reply("Usage: {}instance {}", kCommandPrefix,
                 "[new [field id]|join <id>|leave|list|finish [id]|event "
                 "<name> [field id]]");
+}
+
+LONEMS_COMMAND("closeshop", kAdmin, "<employer character id>",
+               "Closes a Hired Merchant in this field; Fredrick keeps it.") {
+  const std::span<const std::string_view> args = context.args();
+  const std::optional<uint32_t> employer =
+      args.size() == 1 ? ParseNumber<uint32_t>(args[0]) : std::nullopt;
+  game::field::Field* field = context.user().field();
+  if (!employer || field == nullptr) {
+    context.Reply("Usage: {}closeshop <employer character id>", kCommandPrefix);
+    return;
+  }
+  std::optional<game::mini_room::MiniRoomSave> save =
+      field->mini_room_pool().CloseEntrustedShop(
+          *employer, game::constants::MiniRoomLeaveReason::kDestroyByAdmin);
+  if (!save) {
+    context.Reply("No open Hired Merchant of {} here.", *employer);
+    return;
+  }
+  server::SaveMiniRoom(context.server(), *field, std::move(save));
+  context.Reply("Closed the Hired Merchant of {}.", *employer);
 }
 
 }  // namespace lonems::command

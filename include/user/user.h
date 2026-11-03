@@ -27,6 +27,7 @@
 #include "game/combat/grenade.h"
 #include "game/combat/summoned_damage_replay.h"
 #include "game/constants/friend_constants.h"
+#include "game/constants/mini_room_constants.h"
 #include "game/constants/trunk_constants.h"
 #include "game/familiar/familiar.h"
 #include "game/field/pool/town_portal_pool.h"
@@ -36,6 +37,7 @@
 #include "game/item/item_upgrade.h"
 #include "game/item/item_use.h"
 #include "game/item/nebulite.h"
+#include "game/mini_room/mini_room.h"
 #include "game/pet/pet.h"
 #include "game/quest/quest_act.h"
 #include "game/reward_box/reward_box.h"
@@ -89,18 +91,6 @@ struct FieldPosition {
   int16_t y = 0;
   uint16_t foothold = 0;
   uint8_t move_action = 0;
-};
-
-// CUserRemote::Init 0x1571810 mini room balloon (CUser+0x8C68)
-struct MiniRoomBalloon {
-  uint8_t mini_room_type = 0;
-  uint32_t mini_room_sn = 0;
-  std::string mini_room_title;
-  bool is_private = false;
-  uint8_t game_kind = 0;
-  uint8_t cur_users = 0;
-  uint8_t max_users = 0;
-  bool game_on = false;
 };
 
 // CUserRemote::Init 0x1571810 effect flag byte and the values it gates
@@ -171,7 +161,6 @@ struct RemoteUserState {
   std::string portable_chair_msg;
   int32_t chair_rand_effect = 0;
   bool gm_effect = false;
-  std::optional<MiniRoomBalloon> mini_room;
   std::string ad_board;
   RemoteEffects effects;
   int32_t evan_dragon_glide_riding = 0;
@@ -1038,11 +1027,11 @@ class User : public std::enable_shared_from_this<User> {
     item_sn_allocator_ = allocator;
   }
   [[nodiscard]] size_t available_item_sns() const;
-  // The only inventory writer, one LP 42. An add of placed's id uses it
+  // The only inventory writer, one LP 42. Adds take restored items in order
   void ApplyInventoryChange(
       const game::inventory::InventoryChange& change, bool excl_request_sent,
       const game::item::ItemSlot* placed = nullptr,
-      const game::inventory::InventoryItem* restored = nullptr);
+      std::span<const game::inventory::InventoryItem> restored = {});
   // CP 669: where a picked up item would go, nothing changed yet
   [[nodiscard]] std::expected<game::inventory::InventoryChange,
                               game::inventory::InventoryError>
@@ -1195,6 +1184,49 @@ class User : public std::enable_shared_from_this<User> {
                        bool committed);
   // The trunk for a save that must carry it, nullopt once both owners match
   [[nodiscard]] std::optional<world::trunk::TrunkSnapshot> SnapshotDirtyTrunk();
+
+  // Mini room (CMiniRoomBaseDlg). The room lives in the field's pool
+  [[nodiscard]] uint32_t mini_room_sn() const { return mini_room_sn_; }
+  void set_mini_room_sn(const uint32_t sn) { mini_room_sn_ = sn; }
+  [[nodiscard]] bool mini_room_save_in_flight() const {
+    return mini_room_saves_in_flight_ != 0;
+  }
+  // One spend of the shared room request budget (chat, actions)
+  [[nodiscard]] bool TryMiniRoomRequest(
+      std::chrono::steady_clock::time_point now);
+  // CWvsContext::IsLimitTradeRequest 0x16CC9E0 keeps invites 2 s apart
+  [[nodiscard]] bool TryMiniRoomInvite(
+      std::chrono::steady_clock::time_point now);
+  // Holds units at a main slot for an offer. LP 42 hides them, unlocking
+  void HoldItem(game::inventory::InventoryType tab, int16_t position,
+                int32_t count);
+  // Ends holds and shows the items again in one LP 42
+  void ReleaseHeldItems(std::span<const game::mini_room::HeldOffer> offers,
+                        bool excl_request_sent);
+  // Takes units of a held offer. A part of a stack gets a new serial
+  [[nodiscard]] std::optional<game::inventory::InventoryItem> TakeHeldItem(
+      const game::mini_room::HeldOffer& offer, int32_t take);
+  // Whole items to the lowest empty slots, keeping their serials
+  [[nodiscard]] bool PlaceItems(
+      std::span<const game::inventory::InventoryItem> items,
+      bool excl_request_sent);
+  // A CP 140 check that passed, for the CP 321 create that follows
+  void set_entrusted_shop_permit(const int16_t position,
+                                 const int32_t item_id) {
+    entrusted_shop_permit_ = {position, item_id};
+  }
+  [[nodiscard]] bool TakeEntrustedShopPermit(int16_t position, int32_t item_id);
+  // An open Fredrick dialog, null when none
+  [[nodiscard]] game::mini_room::StoreBankSession* store_bank() {
+    return store_bank_ ? &*store_bank_ : nullptr;
+  }
+  void set_store_bank(std::optional<game::mini_room::StoreBankSession> bank) {
+    store_bank_ = std::move(bank);
+  }
+  // The edit_seq a joint save covers. Autosave skips the user meanwhile
+  [[nodiscard]] uint64_t BeginMiniRoomSave();
+  // A failure closes the socket, so the logout save carries memory
+  void FinishMiniRoomSave(uint64_t edit_seq, bool committed);
 
   // The CWvsContext+31840 reward box list, loaded on entering a channel
   [[nodiscard]] const game::reward_box::RewardBox& reward_box() const {
@@ -1690,6 +1722,13 @@ class User : public std::enable_shared_from_this<User> {
   std::unique_ptr<world::trunk::Trunk> trunk_;
   std::optional<OpenTrunkSession> open_trunk_;
   std::optional<OpenTrunkSession> loading_trunk_;
+  uint32_t mini_room_sn_ = 0;
+  uint32_t mini_room_saves_in_flight_ = 0;
+  std::optional<game::mini_room::StoreBankSession> store_bank_;
+  int64_t mini_room_request_budget_ = game::constants::kMiniRoomRequestBurst;
+  std::chrono::steady_clock::time_point mini_room_request_refilled_;
+  std::chrono::steady_clock::time_point last_mini_room_invite_;
+  std::optional<std::pair<int16_t, int32_t>> entrusted_shop_permit_;
   uint64_t trunk_load_seq_ = 0;
   // Applied in memory and not known saved: every snapshot carries the trunk
   bool trunk_dirty_ = false;

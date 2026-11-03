@@ -48,7 +48,7 @@ game::cash_shop::CashShopLoadResult CashShopLibrary::LoadChecked() const {
   result.set_cash_shop_bytes =
       net::packets::stage::SetCashShopSizeWithoutCharacterData(*result.info);
   if (result.set_cash_shop_bytes + kSetCashShopCharacterDataReserve >
-      net::kMaxPacketSize) {
+      net::kMaxSendPacketSize) {
     result.errors.push_back(
         {.path = (root_ / game::cash_shop::kCommodityFileName).generic_string(),
          .line = 0,
@@ -58,7 +58,7 @@ game::cash_shop::CashShopLoadResult CashShopLibrary::LoadChecked() const {
              "than the {} left after the {} kept for CharacterData. Put "
              "fewer commodities on sale",
              result.set_cash_shop_bytes,
-             net::kMaxPacketSize - kSetCashShopCharacterDataReserve,
+             net::kMaxSendPacketSize - kSetCashShopCharacterDataReserve,
              kSetCashShopCharacterDataReserve)});
     result.info = nullptr;
   }

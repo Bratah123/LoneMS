@@ -39,6 +39,18 @@ inline constexpr int32_t kMaxBundleNumber = 32'767;
 
 [[nodiscard]] bool IsOnlyItem(const wz::ItemTemplate& item);
 
+// IsBindedItem vtable +20: the bound bit, or a trade blocked socket
+[[nodiscard]] bool IsBinded(const ItemSlot& item);
+// IsPossibleTradingItem vtable +24: the Karma bit lets it move once more
+[[nodiscard]] bool IsStorable(const ItemSlot& item);
+void SetStorable(ItemSlot& item, bool storable);
+// IsTradeBlockBagItem 0x9610F0: an opened bag that still holds items
+[[nodiscard]] bool IsOpenBagWithItems(
+    const ItemSlot& item, const character::CharacterData& character);
+// CDraggableItem::PutItem 0x6DC800 checks for a trade or shop listing
+[[nodiscard]] bool CanTrade(const ItemSlot& item,
+                            const character::CharacterData& character);
+
 // What GW_ItemSlotBase::CreateItem would make for this id
 [[nodiscard]] ItemSlotType GetItemSlotType(int32_t item_id);
 

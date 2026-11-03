@@ -42,6 +42,7 @@
 #include "net/packets/wvs_context/guild_packet.h"
 #include "net/packets/wvs_context/wvs_context_packet.h"
 #include "server/channel/event_list.h"
+#include "server/channel/mini_room.h"
 #include "server/channel/reward_box.h"
 #include "server/channel/script_conversation.h"
 #include "server/chat/chat_server.h"
@@ -77,6 +78,7 @@ bool CanMigrateFromField(const user::User& user,
          user.character_data().character_stat().hp > 0 &&
          !user.conversation().has_value() && !user.open_shop().has_value() &&
          !user.trunk_move_in_flight() && !user.link_skill_request_pending() &&
+         user.mini_room_sn() == 0 && !user.mini_room_save_in_flight() &&
          !user.reward_box().pending_claim().has_value() &&
          !user.direction_mode() && !user.in_game_direction_mode();
 }
@@ -146,6 +148,7 @@ void ChannelServer::Start() {
   asio::post(game_context_, [this] {
     field_manager_.Start();
     item_sn_allocator_->Prefetch();
+    CloseEntrustedShopsAtStart(*this);
     ScheduleAutoSave(
         AutoSaveInitialDelay(channel_.channel_id(), world_.channels().size()));
   });

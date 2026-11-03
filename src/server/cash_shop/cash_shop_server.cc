@@ -514,7 +514,7 @@ void CashShopServer::OnAccountLoaded(user::User& user,
 
   const net::OutPacket set_cash_shop =
       net::packets::stage::SetCashShop(user.character_data(), *catalog_);
-  if (set_cash_shop.size() > net::kMaxPacketSize) {
+  if (set_cash_shop.size() > net::kMaxSendPacketSize) {
     util::LogError(
         "[{}] SetCashShop of character {} is {} bytes, sending it back.",
         name(), user.character_id(), set_cash_shop.size());

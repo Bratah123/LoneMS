@@ -10,7 +10,7 @@
 
 namespace lonems::db {
 
-inline constexpr uint32_t kSchemaVersion = 28;
+inline constexpr uint32_t kSchemaVersion = 29;
 
 enum class StatementId : uint16_t {
   kSelectSchemaVersion,
@@ -171,6 +171,23 @@ enum class StatementId : uint16_t {
   kUpdateInventorySlotCounts,
   kUpdateAccountCharacterSlotsIf,
   kUpdateEquipExtExpire,
+  kSelectEntrustedShop,
+  kSelectEntrustedShopItems,
+  kSelectEntrustedShopSold,
+  kSelectEntrustedShopBlacklist,
+  kInsertEntrustedShop,
+  kUpdateEntrustedShop,
+  kSelectEntrustedShopSaveSeq,
+  kDeleteEntrustedShop,
+  kDeleteEntrustedShopListings,
+  kDeleteEntrustedShopItems,
+  kDeleteEntrustedShopSold,
+  kDeleteEntrustedShopBlacklist,
+  kInsertEntrustedShopItem,
+  kInsertEntrustedShopListing,
+  kInsertEntrustedShopSold,
+  kInsertEntrustedShopBlacklist,
+  kCloseOpenEntrustedShops,
 #define LONEMS_RECORD_STATEMENT_IDS(Type, ...) \
   kSelect##Type##Records, kDelete##Type##Records, kInsert##Type##Records,
   LONEMS_CHARACTER_RECORD_TABLES(LONEMS_RECORD_STATEMENT_IDS)

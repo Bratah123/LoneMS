@@ -15,7 +15,7 @@ CREATE TABLE schema_version (
   CONSTRAINT schema_version_single_row CHECK (id = 1)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
-INSERT INTO schema_version (id, version) VALUES (1, 28);
+INSERT INTO schema_version (id, version) VALUES (1, 29);
 
 CREATE TABLE accounts (
   id INT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -136,6 +136,8 @@ CREATE TABLE characters (
   world_rank INT NOT NULL DEFAULT 0,
   world_rank_gap INT NOT NULL DEFAULT 0,
   reserved_delete_at BIGINT NOT NULL DEFAULT 0,
+  trade_money_day INT NOT NULL DEFAULT 0,
+  trade_money_today BIGINT NOT NULL DEFAULT 0,
   created_at BIGINT NOT NULL,
   save_seq BIGINT UNSIGNED NOT NULL DEFAULT 0,
   PRIMARY KEY (id),
@@ -168,11 +170,35 @@ CREATE TABLE trunks (
   CONSTRAINT trunks_account FOREIGN KEY (account_id) REFERENCES accounts (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
+CREATE TABLE entrusted_shops (
+  account_id INT UNSIGNED NOT NULL,
+  world_id TINYINT UNSIGNED NOT NULL,
+  employer_id INT UNSIGNED NOT NULL,
+  employer_name VARCHAR(13) CHARACTER SET ascii COLLATE ascii_general_ci NOT NULL DEFAULT '',
+  template_id INT NOT NULL DEFAULT 0,
+  title VARCHAR(50) NOT NULL DEFAULT '',
+  state TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  channel TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  field_id INT NOT NULL DEFAULT 0,
+  x SMALLINT NOT NULL DEFAULT 0,
+  y SMALLINT NOT NULL DEFAULT 0,
+  fh SMALLINT NOT NULL DEFAULT 0,
+  money BIGINT NOT NULL DEFAULT 0,
+  opened_at BIGINT NOT NULL DEFAULT 0,
+  closed_at BIGINT NOT NULL DEFAULT 0,
+  next_sold_seq INT NOT NULL DEFAULT 0,
+  save_seq BIGINT UNSIGNED NOT NULL DEFAULT 0,
+  PRIMARY KEY (account_id, world_id),
+  CONSTRAINT entrusted_shops_account FOREIGN KEY (account_id) REFERENCES accounts (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
 CREATE TABLE items (
   sn BIGINT NOT NULL,
   character_id INT UNSIGNED NULL,
   trunk_account_id INT UNSIGNED NULL,
   trunk_world_id TINYINT UNSIGNED NULL,
+  shop_account_id INT UNSIGNED NULL,
+  shop_world_id TINYINT UNSIGNED NULL,
   inventory_type TINYINT UNSIGNED NOT NULL,
   position SMALLINT NOT NULL,
   item_slot_type TINYINT UNSIGNED NOT NULL,
@@ -259,9 +285,45 @@ CREATE TABLE items (
   PRIMARY KEY (sn),
   KEY items_character (character_id, inventory_type, position),
   KEY items_trunk (trunk_account_id, trunk_world_id, inventory_type, position),
+  KEY items_shop (shop_account_id, shop_world_id),
   CONSTRAINT items_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE,
   CONSTRAINT items_trunk_owner FOREIGN KEY (trunk_account_id, trunk_world_id) REFERENCES trunks (account_id, world_id) ON DELETE CASCADE,
-  CONSTRAINT items_one_owner CHECK ((character_id IS NULL) <> (trunk_account_id IS NULL) AND (trunk_account_id IS NULL) = (trunk_world_id IS NULL))
+  CONSTRAINT items_shop_owner FOREIGN KEY (shop_account_id, shop_world_id) REFERENCES entrusted_shops (account_id, world_id) ON DELETE CASCADE,
+  CONSTRAINT items_one_owner CHECK ((character_id IS NOT NULL) + (trunk_account_id IS NOT NULL) + (shop_account_id IS NOT NULL) = 1 AND (trunk_account_id IS NULL) = (trunk_world_id IS NULL) AND (shop_account_id IS NULL) = (shop_world_id IS NULL))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE entrusted_shop_items (
+  sn BIGINT NOT NULL,
+  account_id INT UNSIGNED NOT NULL,
+  world_id TINYINT UNSIGNED NOT NULL,
+  slot TINYINT UNSIGNED NOT NULL,
+  bundles SMALLINT UNSIGNED NOT NULL,
+  per_bundle SMALLINT UNSIGNED NOT NULL,
+  price BIGINT NOT NULL,
+  PRIMARY KEY (sn),
+  KEY entrusted_shop_items_shop (account_id, world_id),
+  CONSTRAINT entrusted_shop_items_item FOREIGN KEY (sn) REFERENCES items (sn) ON DELETE CASCADE,
+  CONSTRAINT entrusted_shop_items_shop FOREIGN KEY (account_id, world_id) REFERENCES entrusted_shops (account_id, world_id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE entrusted_shop_sold (
+  account_id INT UNSIGNED NOT NULL,
+  world_id TINYINT UNSIGNED NOT NULL,
+  seq INT NOT NULL,
+  item_id INT NOT NULL,
+  quantity SMALLINT UNSIGNED NOT NULL,
+  money BIGINT NOT NULL,
+  buyer VARCHAR(13) CHARACTER SET ascii COLLATE ascii_general_ci NOT NULL,
+  PRIMARY KEY (account_id, world_id, seq),
+  CONSTRAINT entrusted_shop_sold_shop FOREIGN KEY (account_id, world_id) REFERENCES entrusted_shops (account_id, world_id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE entrusted_shop_blacklist (
+  account_id INT UNSIGNED NOT NULL,
+  world_id TINYINT UNSIGNED NOT NULL,
+  name VARCHAR(13) CHARACTER SET ascii COLLATE ascii_general_ci NOT NULL,
+  PRIMARY KEY (account_id, world_id, name),
+  CONSTRAINT entrusted_shop_blacklist_shop FOREIGN KEY (account_id, world_id) REFERENCES entrusted_shops (account_id, world_id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 CREATE TABLE skill_records (

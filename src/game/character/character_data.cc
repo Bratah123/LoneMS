@@ -585,6 +585,8 @@ CharacterData CharacterData::FromRows(
                 .world_rank_gap = character.world_rank_gap};
   data.on_family_ = character.on_family != 0;
   data.reserved_delete_at_ = character.reserved_delete_at;
+  data.trade_money_day_ = character.trade_money_day;
+  data.trade_money_today_ = character.trade_money_today;
   data.created_at_ = character.created_at;
   data.save_seq_ = character.save_seq;
   return data;
@@ -622,6 +624,8 @@ db::CharacterRows CharacterData::ToRows(const uint64_t save_seq) const {
   row.world_rank = rank_.world_rank;
   row.world_rank_gap = rank_.world_rank_gap;
   row.reserved_delete_at = reserved_delete_at_;
+  row.trade_money_day = trade_money_day_;
+  row.trade_money_today = trade_money_today_;
   row.created_at = created_at_;
   row.save_seq = save_seq;
   size_t item_count = 0;

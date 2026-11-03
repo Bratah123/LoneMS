@@ -260,7 +260,7 @@ void FieldManager::Update(const FieldClock::time_point now) {
   for (const std::unique_ptr<Field>& field : fields_) {
     if (!field->empty()) {
       field->Update(now);
-    } else if (field->has_town_portals()) {
+    } else if (field->has_town_portals() || field->has_entrusted_shops()) {
       field->UpdateTownPortals(now);
     }
   }
@@ -269,6 +269,7 @@ void FieldManager::Update(const FieldClock::time_point now) {
   FlushBroadcasts();
   std::erase_if(fields_, [now](const std::unique_ptr<Field>& field) {
     return field->empty() && !field->has_town_portals() &&
+           !field->has_entrusted_shops() &&
            field->empty_since() + kFieldExpireTime < now;
   });
 }

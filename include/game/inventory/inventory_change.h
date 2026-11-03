@@ -178,6 +178,11 @@ RemoveItemAcrossStacks(const character::CharacterData& character,
 [[nodiscard]] std::expected<InventoryChange, InventoryError> PlanPlace(
     const character::CharacterData& character, const item::ItemSlot& item);
 
+// Each whole item in its own lowest empty main slot, all or nothing
+[[nodiscard]] std::expected<InventoryChange, InventoryError> PlanPlaceMany(
+    const character::CharacterData& character,
+    std::span<const item::ItemSlot> items);
+
 // Refills the rechargeable stack at a consume slot to number
 [[nodiscard]] std::expected<InventoryChange, InventoryError> PlanRecharge(
     const character::CharacterData& character, int16_t position,

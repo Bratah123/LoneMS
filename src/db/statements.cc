@@ -64,7 +64,8 @@ constexpr std::array<StatementDefinition, kStatementCount> kStatements{
           "zero_sub_max_hp, zero_sub_max_mp, zero_mix_base_hair_color, "
           "zero_mix_add_hair_color, zero_mix_hair_base_prob, on_family, "
           "tot_rank, tot_rank_gap, world_rank, world_rank_gap, "
-          "reserved_delete_at, created_at, save_seq FROM characters WHERE "
+          "reserved_delete_at, trade_money_day, trade_money_today, created_at, "
+          "save_seq FROM characters WHERE "
           "account_id = ? AND world_id = ? ORDER BY id"},
      {.id = StatementId::kSelectLookItemsByAccountWorld,
       .sql =
@@ -84,7 +85,8 @@ constexpr std::array<StatementDefinition, kStatementCount> kStatements{
           "cash_option1, "
           "cash_option2, cash_option3, pet_name, pet_level, tameness, "
           "repleteness, date_dead, pet_attribute, pet_skill, remain_life, "
-          "active_state, auto_buff_skill, pet_hue, giant_rate, pet_exception_list FROM items WHERE "
+          "active_state, auto_buff_skill, pet_hue, giant_rate, "
+          "pet_exception_list FROM items WHERE "
           "character_id IN (SELECT id FROM characters WHERE account_id = ? AND "
           "world_id = ?) AND (position < 0 OR (inventory_type = 5 AND "
           "active_state > 0)) ORDER BY character_id, inventory_type, position"},
@@ -113,7 +115,8 @@ constexpr std::array<StatementDefinition, kStatementCount> kStatements{
           "zero_sub_max_hp, zero_sub_max_mp, zero_mix_base_hair_color, "
           "zero_mix_add_hair_color, zero_mix_hair_base_prob, on_family, "
           "tot_rank, tot_rank_gap, world_rank, world_rank_gap, "
-          "reserved_delete_at, created_at, save_seq FROM characters WHERE id = "
+          "reserved_delete_at, trade_money_day, trade_money_today, created_at, "
+          "save_seq FROM characters WHERE id = "
           "?"},
      {.id = StatementId::kSelectItemsByCharacter,
       .sql =
@@ -133,7 +136,8 @@ constexpr std::array<StatementDefinition, kStatementCount> kStatements{
           "cash_option1, "
           "cash_option2, cash_option3, pet_name, pet_level, tameness, "
           "repleteness, date_dead, pet_attribute, pet_skill, remain_life, "
-          "active_state, auto_buff_skill, pet_hue, giant_rate, pet_exception_list FROM items WHERE "
+          "active_state, auto_buff_skill, pet_hue, giant_rate, "
+          "pet_exception_list FROM items WHERE "
           "character_id = ? ORDER BY inventory_type, position"},
      {.id = StatementId::kSelectSkillRecordsByCharacter,
       .sql = "SELECT character_id, skill_id, level, master_level, date_expire "
@@ -167,8 +171,10 @@ constexpr std::array<StatementDefinition, kStatementCount> kStatements{
           "zero_sub_face, zero_sub_max_hp, zero_sub_max_mp, "
           "zero_mix_base_hair_color, zero_mix_add_hair_color, "
           "zero_mix_hair_base_prob, on_family, tot_rank, tot_rank_gap, "
-          "world_rank, world_rank_gap, reserved_delete_at, created_at, "
+          "world_rank, world_rank_gap, reserved_delete_at, trade_money_day, "
+          "trade_money_today, created_at, "
           "save_seq) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "
+          "?, ?, "
           "?, "
           "?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "
           "?, "
@@ -204,7 +210,8 @@ constexpr std::array<StatementDefinition, kStatementCount> kStatements{
           "zero_mix_base_hair_color = ?, zero_mix_add_hair_color = ?, "
           "zero_mix_hair_base_prob = ?, on_family = ?, tot_rank = ?, "
           "tot_rank_gap = ?, world_rank = ?, world_rank_gap = ?, "
-          "reserved_delete_at = ?, save_seq = ? WHERE id = ? AND save_seq < ?"},
+          "reserved_delete_at = ?, trade_money_day = ?, trade_money_today = ?, "
+          "save_seq = ? WHERE id = ? AND save_seq < ?"},
      {.id = StatementId::kDeleteItemsByCharacter,
       .sql = "DELETE FROM items WHERE character_id = ?"},
      {.id = StatementId::kInsertItem,
@@ -225,7 +232,8 @@ constexpr std::array<StatementDefinition, kStatementCount> kStatements{
           "cash_option1, "
           "cash_option2, cash_option3, pet_name, pet_level, tameness, "
           "repleteness, date_dead, pet_attribute, pet_skill, remain_life, "
-          "active_state, auto_buff_skill, pet_hue, giant_rate, pet_exception_list) "
+          "active_state, auto_buff_skill, pet_hue, giant_rate, "
+          "pet_exception_list) "
           "VALUES (?, ?, ?, "
           "?, "
           "?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "
@@ -234,7 +242,52 @@ constexpr std::array<StatementDefinition, kStatementCount> kStatements{
           "?, "
           "?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "
           "?, "
-          "?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"},
+          "?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+          " ON DUPLICATE KEY UPDATE character_id = VALUES(character_id), "
+          "trunk_account_id = NULL, trunk_world_id = NULL, shop_account_id = "
+          "NULL, shop_world_id = NULL, inventory_type = "
+          "VALUES(inventory_type), position = VALUES(position), "
+          "item_slot_type = VALUES(item_slot_type), item_id = "
+          "VALUES(item_id), cash_item_sn = VALUES(cash_item_sn), date_expire "
+          "= VALUES(date_expire), bag_index = VALUES(bag_index), title = "
+          "VALUES(title), number = VALUES(number), attribute = "
+          "VALUES(attribute), equipped_at = VALUES(equipped_at), "
+          "prev_bonus_exp_rate = VALUES(prev_bonus_exp_rate), ruc = "
+          "VALUES(ruc), cuc = VALUES(cuc), str = VALUES(str), dex = "
+          "VALUES(dex), int_ = VALUES(int_), luk = VALUES(luk), max_hp = "
+          "VALUES(max_hp), max_mp = VALUES(max_mp), pad = VALUES(pad), mad = "
+          "VALUES(mad), pdd = VALUES(pdd), mdd = VALUES(mdd), acc = "
+          "VALUES(acc), eva = VALUES(eva), craft = VALUES(craft), speed = "
+          "VALUES(speed), jump = VALUES(jump), level_up_type = "
+          "VALUES(level_up_type), level = VALUES(level), exp = VALUES(exp), "
+          "durability = VALUES(durability), iuc = VALUES(iuc), pvp_damage = "
+          "VALUES(pvp_damage), reduce_req = VALUES(reduce_req), "
+          "special_attribute = VALUES(special_attribute), durability_max = "
+          "VALUES(durability_max), inc_req = VALUES(inc_req), growth_enchant "
+          "= VALUES(growth_enchant), ps_enchant = VALUES(ps_enchant), bdr = "
+          "VALUES(bdr), imdr = VALUES(imdr), dam_r = VALUES(dam_r), stat_r = "
+          "VALUES(stat_r), cuttable = VALUES(cuttable), ex_grade_option = "
+          "VALUES(ex_grade_option), item_state = VALUES(item_state), grade = "
+          "VALUES(grade), chuc = VALUES(chuc), option1 = VALUES(option1), "
+          "option2 = VALUES(option2), option3 = VALUES(option3), option4 = "
+          "VALUES(option4), option5 = VALUES(option5), option6 = "
+          "VALUES(option6), option7 = VALUES(option7), socket_state = "
+          "VALUES(socket_state), socket1 = VALUES(socket1), socket2 = "
+          "VALUES(socket2), socket3 = VALUES(socket3), soul_option_id = "
+          "VALUES(soul_option_id), soul_socket_id = VALUES(soul_socket_id), "
+          "soul_option = VALUES(soul_option), cash_option_sn = "
+          "VALUES(cash_option_sn), cash_option_expire = "
+          "VALUES(cash_option_expire), cash_option_grade = "
+          "VALUES(cash_option_grade), cash_option1 = VALUES(cash_option1), "
+          "cash_option2 = VALUES(cash_option2), cash_option3 = "
+          "VALUES(cash_option3), pet_name = VALUES(pet_name), pet_level = "
+          "VALUES(pet_level), tameness = VALUES(tameness), repleteness = "
+          "VALUES(repleteness), date_dead = VALUES(date_dead), pet_attribute "
+          "= VALUES(pet_attribute), pet_skill = VALUES(pet_skill), "
+          "remain_life = VALUES(remain_life), active_state = "
+          "VALUES(active_state), auto_buff_skill = VALUES(auto_buff_skill), "
+          "pet_hue = VALUES(pet_hue), giant_rate = VALUES(giant_rate), "
+          "pet_exception_list = VALUES(pet_exception_list)"},
      {.id = StatementId::kDeleteSkillRecordsByCharacter,
       .sql = "DELETE FROM skill_records WHERE character_id = ?"},
      {.id = StatementId::kInsertSkillRecord,
@@ -836,7 +889,8 @@ constexpr std::array<StatementDefinition, kStatementCount> kStatements{
           "on_sn, cash_option_expire, cash_option_grade, cash_option1, cash_o"
           "ption2, cash_option3, pet_name, pet_level, tameness, repleteness, "
           "date_dead, pet_attribute, pet_skill, remain_life, active_state, au"
-          "to_buff_skill, pet_hue, giant_rate, pet_exception_list FROM items WHERE trunk_account_"
+          "to_buff_skill, pet_hue, giant_rate, pet_exception_list FROM items "
+          "WHERE trunk_account_"
           "id = ? AND trunk_world_id = ? ORDER BY inventory_type, position"},
      {.id = StatementId::kUpdateTrunk,
       .sql = "UPDATE trunks SET money = ?, save_seq = ? WHERE account_id = ? "
@@ -859,12 +913,58 @@ constexpr std::array<StatementDefinition, kStatementCount> kStatements{
           "n_sn, cash_option_expire, cash_option_grade, cash_option1, cash_op"
           "tion2, cash_option3, pet_name, pet_level, tameness, repleteness, d"
           "ate_dead, pet_attribute, pet_skill, remain_life, active_state, aut"
-          "o_buff_skill, pet_hue, giant_rate, pet_exception_list, trunk_account_id, trunk_world_i"
+          "o_buff_skill, pet_hue, giant_rate, pet_exception_list, "
+          "trunk_account_id, trunk_world_i"
           "d) VALUES (?, NULLIF(?, 0), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,"
           " ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,"
           " ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,"
           " ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,"
-          " ?, ?, ?, ?, ?, ?)"},
+          " ?, ?, ?, ?, ?, ?)"
+          " ON DUPLICATE KEY UPDATE character_id = VALUES(character_id), "
+          "trunk_account_id = VALUES(trunk_account_id), trunk_world_id = "
+          "VALUES(trunk_world_id), shop_account_id = NULL, shop_world_id = "
+          "NULL, inventory_type = VALUES(inventory_type), position = "
+          "VALUES(position), item_slot_type = VALUES(item_slot_type), item_id "
+          "= VALUES(item_id), cash_item_sn = VALUES(cash_item_sn), "
+          "date_expire = VALUES(date_expire), bag_index = VALUES(bag_index), "
+          "title = VALUES(title), number = VALUES(number), attribute = "
+          "VALUES(attribute), equipped_at = VALUES(equipped_at), "
+          "prev_bonus_exp_rate = VALUES(prev_bonus_exp_rate), ruc = "
+          "VALUES(ruc), cuc = VALUES(cuc), str = VALUES(str), dex = "
+          "VALUES(dex), int_ = VALUES(int_), luk = VALUES(luk), max_hp = "
+          "VALUES(max_hp), max_mp = VALUES(max_mp), pad = VALUES(pad), mad = "
+          "VALUES(mad), pdd = VALUES(pdd), mdd = VALUES(mdd), acc = "
+          "VALUES(acc), eva = VALUES(eva), craft = VALUES(craft), speed = "
+          "VALUES(speed), jump = VALUES(jump), level_up_type = "
+          "VALUES(level_up_type), level = VALUES(level), exp = VALUES(exp), "
+          "durability = VALUES(durability), iuc = VALUES(iuc), pvp_damage = "
+          "VALUES(pvp_damage), reduce_req = VALUES(reduce_req), "
+          "special_attribute = VALUES(special_attribute), durability_max = "
+          "VALUES(durability_max), inc_req = VALUES(inc_req), growth_enchant "
+          "= VALUES(growth_enchant), ps_enchant = VALUES(ps_enchant), bdr = "
+          "VALUES(bdr), imdr = VALUES(imdr), dam_r = VALUES(dam_r), stat_r = "
+          "VALUES(stat_r), cuttable = VALUES(cuttable), ex_grade_option = "
+          "VALUES(ex_grade_option), item_state = VALUES(item_state), grade = "
+          "VALUES(grade), chuc = VALUES(chuc), option1 = VALUES(option1), "
+          "option2 = VALUES(option2), option3 = VALUES(option3), option4 = "
+          "VALUES(option4), option5 = VALUES(option5), option6 = "
+          "VALUES(option6), option7 = VALUES(option7), socket_state = "
+          "VALUES(socket_state), socket1 = VALUES(socket1), socket2 = "
+          "VALUES(socket2), socket3 = VALUES(socket3), soul_option_id = "
+          "VALUES(soul_option_id), soul_socket_id = VALUES(soul_socket_id), "
+          "soul_option = VALUES(soul_option), cash_option_sn = "
+          "VALUES(cash_option_sn), cash_option_expire = "
+          "VALUES(cash_option_expire), cash_option_grade = "
+          "VALUES(cash_option_grade), cash_option1 = VALUES(cash_option1), "
+          "cash_option2 = VALUES(cash_option2), cash_option3 = "
+          "VALUES(cash_option3), pet_name = VALUES(pet_name), pet_level = "
+          "VALUES(pet_level), tameness = VALUES(tameness), repleteness = "
+          "VALUES(repleteness), date_dead = VALUES(date_dead), pet_attribute "
+          "= VALUES(pet_attribute), pet_skill = VALUES(pet_skill), "
+          "remain_life = VALUES(remain_life), active_state = "
+          "VALUES(active_state), auto_buff_skill = VALUES(auto_buff_skill), "
+          "pet_hue = VALUES(pet_hue), giant_rate = VALUES(giant_rate), "
+          "pet_exception_list = VALUES(pet_exception_list)"},
      {.id = StatementId::kUpdateTrunkSlotCountIf,
       .sql = "UPDATE trunks SET slot_count = ? WHERE account_id = ? AND "
              "world_id = ? AND slot_count = ?"},
@@ -877,6 +977,158 @@ constexpr std::array<StatementDefinition, kStatementCount> kStatements{
      {.id = StatementId::kUpdateEquipExtExpire,
       .sql = "UPDATE character_data_ex SET equip_ext_expire = ? WHERE "
              "character_id = ?"},
+     {.id = StatementId::kSelectEntrustedShop,
+      .sql =
+          "SELECT employer_id, employer_name, template_id, title, state, "
+          "channel, field_id, x, y, fh, money, opened_at, closed_at, "
+          "next_sold_seq, save_seq FROM entrusted_shops WHERE account_id = ? "
+          "AND world_id = ?"},
+     {.id = StatementId::kSelectEntrustedShopItems,
+      .sql =
+          "SELECT i.sn, COALESCE(i.character_id, 0), i.inventory_type, "
+          "i.position, i.item_slot_type, i.item_id, i.cash_item_sn, "
+          "i.date_expire, i.bag_index, i.title, i.number, i.attribute, "
+          "i.equipped_at, i.prev_bonus_exp_rate, i.ruc, i.cuc, i.str, i.dex, "
+          "i.int_, i.luk, i.max_hp, i.max_mp, i.pad, i.mad, i.pdd, i.mdd, "
+          "i.acc, i.eva, i.craft, i.speed, i.jump, i.level_up_type, i.level, "
+          "i.exp, i.durability, i.iuc, i.pvp_damage, i.reduce_req, "
+          "i.special_attribute, i.durability_max, i.inc_req, "
+          "i.growth_enchant, i.ps_enchant, i.bdr, i.imdr, i.dam_r, i.stat_r, "
+          "i.cuttable, i.ex_grade_option, i.item_state, i.grade, i.chuc, "
+          "i.option1, i.option2, i.option3, i.option4, i.option5, i.option6, "
+          "i.option7, i.socket_state, i.socket1, i.socket2, i.socket3, "
+          "i.soul_option_id, i.soul_socket_id, i.soul_option, "
+          "i.cash_option_sn, i.cash_option_expire, i.cash_option_grade, "
+          "i.cash_option1, i.cash_option2, i.cash_option3, i.pet_name, "
+          "i.pet_level, i.tameness, i.repleteness, i.date_dead, "
+          "i.pet_attribute, i.pet_skill, i.remain_life, i.active_state, "
+          "i.auto_buff_skill, i.pet_hue, i.giant_rate, i.pet_exception_list, "
+          "l.slot, l.bundles, l.per_bundle, l.price FROM items i JOIN "
+          "entrusted_shop_items l ON l.sn = i.sn WHERE i.shop_account_id = ? "
+          "AND i.shop_world_id = ? ORDER BY l.slot"},
+     {.id = StatementId::kSelectEntrustedShopSold,
+      .sql =
+          "SELECT seq, item_id, quantity, money, buyer FROM "
+          "entrusted_shop_sold WHERE account_id = ? AND world_id = ? ORDER BY "
+          "seq"},
+     {.id = StatementId::kSelectEntrustedShopBlacklist,
+      .sql =
+          "SELECT name FROM entrusted_shop_blacklist WHERE account_id = ? AND "
+          "world_id = ? ORDER BY name"},
+     {.id = StatementId::kInsertEntrustedShop,
+      .sql =
+          "INSERT INTO entrusted_shops (account_id, world_id, employer_id, "
+          "employer_name, template_id, title, state, channel, field_id, x, y, "
+          "fh, money, opened_at, closed_at, next_sold_seq, save_seq) VALUES "
+          "(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)"},
+     {.id = StatementId::kUpdateEntrustedShop,
+      .sql =
+          "UPDATE entrusted_shops SET employer_id = ?, employer_name = ?, "
+          "template_id = ?, title = ?, state = ?, channel = ?, field_id = ?, "
+          "x = ?, y = ?, fh = ?, money = ?, opened_at = ?, closed_at = ?, "
+          "next_sold_seq = ?, save_seq = ? WHERE account_id = ? AND world_id "
+          "= ? AND save_seq < ?"},
+     {.id = StatementId::kSelectEntrustedShopSaveSeq,
+      .sql = "SELECT save_seq FROM entrusted_shops WHERE account_id = ? AND "
+             "world_id = ?"},
+     {.id = StatementId::kDeleteEntrustedShop,
+      .sql =
+          "DELETE FROM entrusted_shops WHERE account_id = ? AND world_id = ?"},
+     {.id = StatementId::kDeleteEntrustedShopListings,
+      .sql =
+          "DELETE FROM entrusted_shop_items WHERE account_id = ? AND world_id "
+          "= ?"},
+     {.id = StatementId::kDeleteEntrustedShopItems,
+      .sql =
+          "DELETE FROM items WHERE shop_account_id = ? AND shop_world_id = ?"},
+     {.id = StatementId::kDeleteEntrustedShopSold,
+      .sql =
+          "DELETE FROM entrusted_shop_sold WHERE account_id = ? AND world_id "
+          "= ?"},
+     {.id = StatementId::kDeleteEntrustedShopBlacklist,
+      .sql = "DELETE FROM entrusted_shop_blacklist WHERE account_id = ? AND "
+             "world_id = ?"},
+     {.id = StatementId::kInsertEntrustedShopItem,
+      .sql =
+          "INSERT INTO items (sn, character_id, inventory_type, position, "
+          "item_slot_type, item_id, cash_item_sn, date_expire, bag_index, "
+          "title, number, attribute, equipped_at, prev_bonus_exp_rate, ruc, "
+          "cuc, str, dex, int_, luk, max_hp, max_mp, pad, mad, pdd, mdd, acc, "
+          "eva, craft, speed, jump, level_up_type, level, exp, durability, "
+          "iuc, pvp_damage, reduce_req, special_attribute, durability_max, "
+          "inc_req, growth_enchant, ps_enchant, bdr, imdr, dam_r, stat_r, "
+          "cuttable, ex_grade_option, item_state, grade, chuc, option1, "
+          "option2, option3, option4, option5, option6, option7, "
+          "socket_state, socket1, socket2, socket3, soul_option_id, "
+          "soul_socket_id, soul_option, cash_option_sn, cash_option_expire, "
+          "cash_option_grade, cash_option1, cash_option2, cash_option3, "
+          "pet_name, pet_level, tameness, repleteness, date_dead, "
+          "pet_attribute, pet_skill, remain_life, active_state, "
+          "auto_buff_skill, pet_hue, giant_rate, pet_exception_list, "
+          "shop_account_id, shop_world_id) VALUES (?, NULLIF(?, 0), ?, ?, ?, "
+          "?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "
+          "?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "
+          "?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "
+          "?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON DUPLICATE KEY "
+          "UPDATE character_id = VALUES(character_id), trunk_account_id = "
+          "NULL, trunk_world_id = NULL, shop_account_id = "
+          "VALUES(shop_account_id), shop_world_id = VALUES(shop_world_id), "
+          "inventory_type = VALUES(inventory_type), position = "
+          "VALUES(position), item_slot_type = VALUES(item_slot_type), item_id "
+          "= VALUES(item_id), cash_item_sn = VALUES(cash_item_sn), "
+          "date_expire = VALUES(date_expire), bag_index = VALUES(bag_index), "
+          "title = VALUES(title), number = VALUES(number), attribute = "
+          "VALUES(attribute), equipped_at = VALUES(equipped_at), "
+          "prev_bonus_exp_rate = VALUES(prev_bonus_exp_rate), ruc = "
+          "VALUES(ruc), cuc = VALUES(cuc), str = VALUES(str), dex = "
+          "VALUES(dex), int_ = VALUES(int_), luk = VALUES(luk), max_hp = "
+          "VALUES(max_hp), max_mp = VALUES(max_mp), pad = VALUES(pad), mad = "
+          "VALUES(mad), pdd = VALUES(pdd), mdd = VALUES(mdd), acc = "
+          "VALUES(acc), eva = VALUES(eva), craft = VALUES(craft), speed = "
+          "VALUES(speed), jump = VALUES(jump), level_up_type = "
+          "VALUES(level_up_type), level = VALUES(level), exp = VALUES(exp), "
+          "durability = VALUES(durability), iuc = VALUES(iuc), pvp_damage = "
+          "VALUES(pvp_damage), reduce_req = VALUES(reduce_req), "
+          "special_attribute = VALUES(special_attribute), durability_max = "
+          "VALUES(durability_max), inc_req = VALUES(inc_req), growth_enchant "
+          "= VALUES(growth_enchant), ps_enchant = VALUES(ps_enchant), bdr = "
+          "VALUES(bdr), imdr = VALUES(imdr), dam_r = VALUES(dam_r), stat_r = "
+          "VALUES(stat_r), cuttable = VALUES(cuttable), ex_grade_option = "
+          "VALUES(ex_grade_option), item_state = VALUES(item_state), grade = "
+          "VALUES(grade), chuc = VALUES(chuc), option1 = VALUES(option1), "
+          "option2 = VALUES(option2), option3 = VALUES(option3), option4 = "
+          "VALUES(option4), option5 = VALUES(option5), option6 = "
+          "VALUES(option6), option7 = VALUES(option7), socket_state = "
+          "VALUES(socket_state), socket1 = VALUES(socket1), socket2 = "
+          "VALUES(socket2), socket3 = VALUES(socket3), soul_option_id = "
+          "VALUES(soul_option_id), soul_socket_id = VALUES(soul_socket_id), "
+          "soul_option = VALUES(soul_option), cash_option_sn = "
+          "VALUES(cash_option_sn), cash_option_expire = "
+          "VALUES(cash_option_expire), cash_option_grade = "
+          "VALUES(cash_option_grade), cash_option1 = VALUES(cash_option1), "
+          "cash_option2 = VALUES(cash_option2), cash_option3 = "
+          "VALUES(cash_option3), pet_name = VALUES(pet_name), pet_level = "
+          "VALUES(pet_level), tameness = VALUES(tameness), repleteness = "
+          "VALUES(repleteness), date_dead = VALUES(date_dead), pet_attribute "
+          "= VALUES(pet_attribute), pet_skill = VALUES(pet_skill), "
+          "remain_life = VALUES(remain_life), active_state = "
+          "VALUES(active_state), auto_buff_skill = VALUES(auto_buff_skill), "
+          "pet_hue = VALUES(pet_hue), giant_rate = VALUES(giant_rate), "
+          "pet_exception_list = VALUES(pet_exception_list)"},
+     {.id = StatementId::kInsertEntrustedShopListing,
+      .sql =
+          "INSERT INTO entrusted_shop_items (sn, account_id, world_id, slot, "
+          "bundles, per_bundle, price) VALUES (?, ?, ?, ?, ?, ?, ?)"},
+     {.id = StatementId::kInsertEntrustedShopSold,
+      .sql = "INSERT INTO entrusted_shop_sold (account_id, world_id, seq, "
+             "item_id, quantity, money, buyer) VALUES (?, ?, ?, ?, ?, ?, ?)"},
+     {.id = StatementId::kInsertEntrustedShopBlacklist,
+      .sql =
+          "INSERT INTO entrusted_shop_blacklist (account_id, world_id, name) "
+          "VALUES (?, ?, ?)"},
+     {.id = StatementId::kCloseOpenEntrustedShops,
+      .sql = "UPDATE entrusted_shops SET state = ?, closed_at = ?, save_seq = "
+             "save_seq + 1 WHERE world_id = ? AND channel = ? AND state = ?"},
 #define LONEMS_RECORD_STATEMENTS(Type, member, table, columns, placeholders)   \
   {.id = StatementId::kSelect##Type##Records,                                  \
    .sql =                                                                      \

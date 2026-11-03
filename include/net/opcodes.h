@@ -3346,6 +3346,10 @@ enum class Server : int32_t {
   kFieldRangeLoadingComplete = 1072,
   // CTrunkDlg::OnPacket 0xDA2E90
   kTrunkResult = 1087,
+  // CField::OnPacket 0x7BB65B -> CStoreBankDlg::OnPacket sub_D3D220
+  kStoreBankGetAllResult = 1088,
+  // CField::OnPacket 0x7BB65B -> CStoreBankDlg::OnPacket sub_D3D220
+  kStoreBankResult = 1089,
   // CRPSGameDlg::OnPacket 0xC325D0
   kRPSGame = 1090,
   // CGoStopRPSGameDlg::OnPacket 0xC35510

@@ -6,6 +6,7 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <vector>
 
 #include "db/character_repository.h"
 #include "db/database.h"
@@ -25,6 +26,9 @@ struct CharacterSnapshot {
 
 using SaveCharacterDone = std::move_only_function<void(bool committed)>;
 using SaveQueueDrained = std::move_only_function<void()>;
+// Rows written after the characters in the same transaction
+using SaveCharactersExtra =
+    std::move_only_function<db::Status(db::Connection&)>;
 
 // The rows a save writes, for a transaction that saves with other rows
 [[nodiscard]] db::CharacterRows ToRows(const CharacterSnapshot& snapshot);
@@ -35,6 +39,11 @@ void SaveCharacter(db::Database& database, CharacterSnapshot snapshot,
                    SaveQueueDrained drained);
 void SaveCharacter(db::Database& database, asio::any_io_executor reply_to,
                    CharacterSnapshot snapshot, SaveCharacterDone on_done);
+// One transaction on shard_key. A stale character already holds the change
+void SaveCharacters(db::Database& database, uint64_t shard_key,
+                    asio::any_io_executor reply_to,
+                    std::vector<CharacterSnapshot> snapshots,
+                    SaveCharactersExtra extra, SaveCharacterDone on_done);
 // Runs drained after everything queued so far for this character
 void AfterCharacterSaves(db::Database& database, uint32_t character_id,
                          SaveQueueDrained drained);

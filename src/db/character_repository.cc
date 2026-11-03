@@ -1,5 +1,6 @@
 #include "db/character_repository.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <expected>
@@ -358,6 +359,23 @@ Result<bool> SaveCharacter(Connection& connection, const CharacterRows& rows) {
     }
   }
   return true;
+}
+
+Status SaveCharacters(Connection& connection,
+                      const std::span<const CharacterRows> rows) {
+  std::vector<const CharacterRows*> ordered;
+  ordered.reserve(rows.size());
+  for (const CharacterRows& row : rows) {
+    ordered.push_back(&row);
+  }
+  std::ranges::sort(ordered, {},
+                    [](const CharacterRows* row) { return row->character.id; });
+  for (const CharacterRows* row : ordered) {
+    if (auto saved = SaveCharacter(connection, *row); !saved) {
+      return std::unexpected(std::move(saved.error()));
+    }
+  }
+  return {};
 }
 
 Result<int64_t> AllocateItemSnBlock(Connection& connection) {

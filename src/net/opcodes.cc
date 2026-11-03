@@ -1463,7 +1463,7 @@ struct ServerOpcodeName {
   std::string_view name;
 };
 
-constexpr std::array<ServerOpcodeName, 1120> kServerOpcodeNames = {{
+constexpr std::array<ServerOpcodeName, 1122> kServerOpcodeNames = {{
     ServerOpcodeName{.opcode = opcode::Server::kCheckPasswordResult,
                      .name = "kCheckPasswordResult"},
     ServerOpcodeName{.opcode = opcode::Server::kGuestIDLoginResult,
@@ -3363,6 +3363,10 @@ constexpr std::array<ServerOpcodeName, 1120> kServerOpcodeNames = {{
                      .name = "kFieldRangeLoadingComplete"},
     ServerOpcodeName{.opcode = opcode::Server::kTrunkResult,
                      .name = "kTrunkResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kStoreBankGetAllResult,
+                     .name = "kStoreBankGetAllResult"},
+    ServerOpcodeName{.opcode = opcode::Server::kStoreBankResult,
+                     .name = "kStoreBankResult"},
     ServerOpcodeName{.opcode = opcode::Server::kRPSGame, .name = "kRPSGame"},
     ServerOpcodeName{.opcode = opcode::Server::kGSRPSGame,
                      .name = "kGSRPSGame"},

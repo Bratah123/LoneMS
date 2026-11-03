@@ -106,8 +106,21 @@ struct AskPet {
       net::InPacket& packet) const;
 };
 
-using ScriptMessage =
-    std::variant<Say, AskYesNo, AskText, AskNumber, AskMenu, AskPet>;
+// sub_C49310 0xC49310 SM_ASKAVATAREX, answered with the shown id
+struct AskAvatarEx {
+  std::string text;
+  std::vector<int32_t> candidates;
+  bool angelic_buster = false;
+  bool zero_beta = false;
+  int32_t current_hair = 0;
+
+  void Encode(net::OutPacket& packet) const;
+  [[nodiscard]] std::expected<ScriptAnswer, AnswerReject> Validate(
+      net::InPacket& packet) const;
+};
+
+using ScriptMessage = std::variant<Say, AskYesNo, AskText, AskNumber, AskMenu,
+                                   AskPet, AskAvatarEx>;
 
 [[nodiscard]] ScriptMessageType MessageType(const ScriptMessage& message);
 

@@ -1,0 +1,230 @@
+#ifndef LONEMS_GAME_MINI_ROOM_MINI_ROOM_POOL_H_
+#define LONEMS_GAME_MINI_ROOM_MINI_ROOM_POOL_H_
+
+#include <array>
+#include <chrono>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <span>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "db/entrusted_shop_repository.h"
+#include "game/constants/mini_room_constants.h"
+#include "game/field/object_slots.h"
+#include "game/inventory/inventory.h"
+#include "game/mini_room/mini_room.h"
+#include "net/packet.h"
+
+namespace lonems::user {
+class User;
+}  // namespace lonems::user
+
+namespace lonems::game::field {
+class Field;
+}  // namespace lonems::game::field
+
+namespace lonems::game::mini_room {
+
+using MiniRoomClock = std::chrono::steady_clock;
+
+// SendOpenShopRequest 0x16FEA60: CP 321/16 type 5 or 6
+struct ShopCreateRequest {
+  MiniRoomType type = MiniRoomType::kPersonalShop;
+  std::string title;
+  int16_t position = 0;
+  int32_t item_id = 0;
+};
+
+// CTradingRoomDlg::PutItem 0xD99100: CP 321/0-3
+struct TradePutItemRequest {
+  inventory::InventoryType tab = inventory::InventoryType::kEquip;
+  int16_t position = 0;
+  int16_t count = 0;
+  uint8_t slot = 0;
+};
+
+// CP 321/33-36 and 62-65, the KMST layout
+struct ShopPutItemRequest {
+  inventory::InventoryType tab = inventory::InventoryType::kEquip;
+  int16_t position = 0;
+  uint16_t bundles = 0;
+  uint16_t per_bundle = 0;
+  int64_t price = 0;
+};
+
+// CP 321/8-11 and 14 rows: the item id and its GetItemCRC 0x99A750
+struct TradeItemCheck {
+  int32_t item_id = 0;
+  uint32_t crc = 0;
+};
+inline constexpr size_t kMaxTradeItemChecks =
+    size_t{constants::kTradingRoomSlotCount} * constants::kTradingRoomMaxUsers;
+
+// A Hired Merchant as one write: every row of the store
+struct EntrustedShopSnapshot {
+  db::EntrustedShopRows rows;
+  // Inserts the row first. A second shop of the account fails it
+  bool create = false;
+  // The shop is empty and closed, so its row goes
+  bool remove = false;
+};
+
+// The characters and store rows a change must write in one transaction
+struct MiniRoomSave {
+  uint64_t shard_key = 0;
+  std::array<uint32_t, constants::kTradingRoomMaxUsers> character_ids{};
+  size_t character_count = 0;
+  std::optional<EntrustedShopSnapshot> shop;
+};
+
+// CMiniRoomBaseDlg rooms. Every request is answered, refusals included
+class MiniRoomPool {
+ public:
+  explicit MiniRoomPool(field::Field& field) : field_(field) {}
+
+  [[nodiscard]] MiniRoom* Find(field::ObjectId sn) { return rooms_.Find(sn); }
+  [[nodiscard]] const MiniRoom* Find(field::ObjectId sn) const {
+    return rooms_.Find(sn);
+  }
+  [[nodiscard]] std::span<const MiniRoom> rooms() const {
+    return rooms_.objects();
+  }
+  [[nodiscard]] const MiniRoom* FindEntrusted(uint32_t employer_id) const;
+
+  // CP 321/16 and 17
+  void OnCreateTrade(user::User& user);
+  void OnCreateShop(user::User& user, const ShopCreateRequest& request,
+                    MiniRoomClock::time_point now);
+  static void OnCreateRefused(user::User& user, MiniRoomType type);
+  // CP 321/19, and the owner's CP 321/31 wrap of it
+  void OnEnter(user::User& user, field::ObjectId sn, std::string_view password,
+               MiniRoomClock::time_point now);
+  void OnCheckSsn2Enter(user::User& user, field::ObjectId sn);
+  // CP 321/21 and 22
+  void OnInvite(user::User& user, uint32_t target_id,
+                MiniRoomClock::time_point now);
+  void OnInviteResult(user::User& user, field::ObjectId sn, uint8_t code);
+  // CP 321/24
+  void OnChat(user::User& user, std::string_view text,
+              MiniRoomClock::time_point now);
+  // CP 321/26: a shop opens. A Hired Merchant's open is written
+  [[nodiscard]] std::optional<MiniRoomSave> OnBalloon(
+      user::User& user, MiniRoomClock::time_point now);
+  // CP 321/28
+  void OnLeave(user::User& user);
+
+  // Trade, CP 321/0-14
+  void OnTradePutItem(user::User& user, const TradePutItemRequest& request,
+                      MiniRoomClock::time_point now);
+  void OnTradePutMoney(user::User& user, int64_t money,
+                       MiniRoomClock::time_point now);
+  [[nodiscard]] std::optional<MiniRoomSave> OnTrade(
+      user::User& user, std::span<const TradeItemCheck> items,
+      MiniRoomClock::time_point now);
+  [[nodiscard]] std::optional<MiniRoomSave> OnItemCrc(
+      user::User& user, std::span<const TradeItemCheck> items,
+      MiniRoomClock::time_point now);
+
+  // Personal Shop and Hired Merchant
+  [[nodiscard]] std::optional<MiniRoomSave> OnShopPutItem(
+      user::User& user, const ShopPutItemRequest& request,
+      MiniRoomClock::time_point now);
+  [[nodiscard]] std::optional<MiniRoomSave> OnShopBuyItem(
+      user::User& buyer, uint8_t index, uint16_t bundles,
+      MiniRoomClock::time_point now);
+  [[nodiscard]] std::optional<MiniRoomSave> OnShopMoveItemToInventory(
+      user::User& user, uint16_t index, MiniRoomClock::time_point now);
+  // A purchase listing is not supported: answered with the unlock
+  void OnShopRefused(user::User& user);
+  void OnShopBan(user::User& user, uint8_t slot, std::string_view name,
+                 constants::MiniRoomLeaveReason reason);
+  void OnShopBlackList(user::User& user, std::string_view name, bool add);
+  void OnShopSetTitle(user::User& user, std::string_view title);
+
+  // Hired Merchant owner tools
+  void OnEntrustedGoOut(user::User& user);
+  [[nodiscard]] std::optional<MiniRoomSave> OnEntrustedArrange(
+      user::User& user);
+  [[nodiscard]] std::optional<MiniRoomSave> OnEntrustedClose(
+      user::User& user, MiniRoomClock::time_point now);
+  [[nodiscard]] std::optional<MiniRoomSave> OnEntrustedWithdrawMoney(
+      user::User& user);
+  void OnEntrustedVisitList(user::User& user);
+  void OnEntrustedBlackList(user::User& user);
+
+  // Field::RemoveUser: a trade cancels, a shop closes, a merchant stays
+  void OnUserLeave(user::User& user);
+  // A Hired Merchant past its time closes. Its goods wait at Fredrick
+  void Update(MiniRoomClock::time_point now);
+  [[nodiscard]] bool has_entrusted_shops() const;
+  // !closeshop. The store's rows are rewritten closed
+  [[nodiscard]] std::optional<MiniRoomSave> CloseEntrustedShop(
+      uint32_t employer_id, constants::MiniRoomLeaveReason reason);
+
+ private:
+  // The room the user is in and its slot, nullptr after clearing a stale link
+  [[nodiscard]] MiniRoom* RoomOf(user::User& user, uint8_t* slot = nullptr);
+  [[nodiscard]] user::User* UserAt(const MiniRoom& room, uint8_t slot) const;
+  [[nodiscard]] std::array<const user::User*, constants::kShopMaxUsers>
+  SlotUsers(const MiniRoom& room) const;
+  void SendToRoom(const MiniRoom& room, const net::OutPacket& packet,
+                  const user::User* except = nullptr) const;
+  static void RefuseEnter(user::User& user,
+                          constants::MiniRoomEnterResult result,
+                          std::string_view reason);
+  [[nodiscard]] bool CanUseRoom(const user::User& user) const;
+  // Puts the user in the slot and tells the room, after EnterResult
+  void Join(MiniRoom& room, user::User& user, uint8_t slot,
+            MiniRoomClock::time_point now);
+  // Sends the balloon where the room shows it, or removes it
+  void UpdateBalloon(const MiniRoom& room) const;
+  void RemoveBalloon(const MiniRoom& room) const;
+  // Takes the user out of a slot: the others get LP 28, holds are released
+  void RemoveFromRoom(MiniRoom& room, uint8_t slot,
+                      constants::MiniRoomLeaveReason reason, bool tell_self);
+  // Ends the room: every member gets LP 28 with reason, holds are released
+  void Destroy(field::ObjectId sn, constants::MiniRoomLeaveReason reason);
+  void ReleaseHolds(MiniRoom& room, uint8_t slot);
+
+  // Every member but leaver gets LP 28, and holds are released
+  void CancelTrade(MiniRoom& room, constants::MiniRoomLeaveReason reason,
+                   const user::User* leaver);
+  [[nodiscard]] std::optional<MiniRoomSave> CommitTrade(
+      MiniRoom& room, MiniRoomClock::time_point now);
+
+  // Unlocks the client after a refused shop request
+  static void RefuseShop(user::User& user, const MiniRoom* room,
+                         std::string_view reason);
+  void SendRefresh(const MiniRoom& room, const user::User* unlock) const;
+  [[nodiscard]] bool IsShopTooClose(int16_t x, int16_t y) const;
+  [[nodiscard]] std::optional<MiniRoomSave> BuyPersonalShopItem(
+      MiniRoom& room, user::User& buyer, uint8_t index, uint16_t bundles);
+  [[nodiscard]] std::optional<MiniRoomSave> BuyEntrustedShopItem(
+      MiniRoom& room, user::User& buyer, uint8_t index, uint16_t bundles);
+  [[nodiscard]] std::optional<MiniRoomSave> OpenEntrustedShop(
+      MiniRoom& room, user::User& owner, MiniRoomClock::time_point now);
+  [[nodiscard]] EntrustedShopSnapshot SnapshotEntrustedShop(MiniRoom& room);
+  void EndManage(MiniRoom& room);
+  void RemoveEntrustedShop(MiniRoom& room,
+                           constants::MiniRoomLeaveReason reason);
+
+  field::Field& field_;
+  field::ObjectSlots<MiniRoom> rooms_;
+  std::vector<std::pair<field::ObjectId, MiniRoomClock::time_point>>
+      entrusted_expiry_;
+};
+
+[[nodiscard]] db::EntrustedShopRows ToRows(const EntrustedShop& shop,
+                                           const MiniRoom& room,
+                                           uint8_t channel, int32_t field_id);
+
+// Rows loaded at Fredrick back into a closed shop's memory
+[[nodiscard]] EntrustedShop EntrustedShopFromRows(
+    const db::EntrustedShopRows& rows);
+
+}  // namespace lonems::game::mini_room
+
+#endif  // LONEMS_GAME_MINI_ROOM_MINI_ROOM_POOL_H_

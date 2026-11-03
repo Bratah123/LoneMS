@@ -13,9 +13,11 @@
 #include <string_view>
 #include <utility>
 #include <variant>
+#include <vector>
 
 #include "game/character/character_data.h"
 #include "game/character/character_stat.h"
+#include "game/character/cosmetic/cosmetic.h"
 #include "game/character/level.h"
 #include "game/field/field.h"
 #include "game/field/field_state.h"
@@ -416,6 +418,22 @@ LONEMS_SCRIPT_METHOD(User, setHair, "(self, hair: number) -> boolean") {
   return args.Return(ResolveUser(self, args.state()).SetHair(args.CheckInt(1)));
 }
 
+LONEMS_SCRIPT_METHOD(User, validLooks, "(self, ids: {number}) -> {number}") {
+  static_cast<void>(ResolveUser(self, args.state()));
+  const std::vector<int32_t> ids =
+      args.CheckIntList(1, game::character::kMaxAvatarCandidates);
+  lua_State* state = args.state();
+  lua_createtable(state, static_cast<int>(ids.size()), 0);
+  int index = 1;
+  for (const int32_t id : ids) {
+    if (game::character::IsValidLook(game::character::LookKindOf(id), id)) {
+      lua_pushnumber(state, id);
+      lua_rawseti(state, -2, index++);
+    }
+  }
+  return 1;
+}
+
 // The field the user stands in. Inside an instance pos_map is its exit
 LONEMS_SCRIPT_PROPERTY(User, fieldId, "number") {
   return args.Return(static_cast<int64_t>(LiveFieldId(self, args)));
@@ -524,12 +542,13 @@ LONEMS_SCRIPT_METHOD(User, pets,
         lua_setfield(state, -2, "active");
         const wz::PetTemplate* pet_template =
             wz::PetInfo::Get().GetPet(pet->base.item_id);
-        lua_pushboolean(state,
-                        pet_template != nullptr &&
-                                pet_template->evolution_count != 0 &&
-                                pet->level >= pet_template->evol_req_pet_level
-                            ? 1
-                            : 0);
+        lua_pushboolean(
+            state, pet_template != nullptr &&
+                           pet_template->evolution_count != 0 &&
+                           std::cmp_greater_equal(
+                               pet->level, pet_template->evol_req_pet_level)
+                       ? 1
+                       : 0);
         lua_setfield(state, -2, "canEvolve");
         lua_rawseti(state, -2, index++);
       });

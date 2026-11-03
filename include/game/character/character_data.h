@@ -265,6 +265,13 @@ class CharacterData {
   [[nodiscard]] int64_t reserved_delete_at() const {
     return reserved_delete_at_;
   }
+  // The day number and the mesos a low level character traded on it
+  [[nodiscard]] int32_t trade_money_day() const { return trade_money_day_; }
+  [[nodiscard]] int64_t trade_money_today() const { return trade_money_today_; }
+  void set_trade_money(const int32_t day, const int64_t money) {
+    trade_money_day_ = day;
+    trade_money_today_ = money;
+  }
   [[nodiscard]] int64_t created_at() const { return created_at_; }
   [[nodiscard]] uint64_t save_seq() const { return save_seq_; }
   [[nodiscard]] uint64_t TakeSaveSeq() { return ++save_seq_; }
@@ -361,6 +368,8 @@ class CharacterData {
   Rank rank_;
   bool on_family_ = false;
   int64_t reserved_delete_at_ = 0;
+  int32_t trade_money_day_ = 0;
+  int64_t trade_money_today_ = 0;
   int64_t created_at_ = 0;
   uint64_t save_seq_ = 0;
   std::vector<uint64_t> pending_money_claims_;

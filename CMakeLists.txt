@@ -111,6 +111,7 @@ add_library(lonems_core OBJECT
     src/db/reward_box_repository.cc
     src/db/statements.cc
     src/db/trunk_repository.cc
+    src/db/entrusted_shop_repository.cc
     src/client/client_dump_log.cc
     src/client/client_environment.cc
     src/game/cash_shop/cash_shop.cc
@@ -127,6 +128,7 @@ add_library(lonems_core OBJECT
     src/game/inventory/inventory.cc
     src/game/inventory/inventory_change.cc
     src/game/inventory/item_sn_allocator.cc
+    src/game/character/cosmetic/cosmetic.cc
     src/game/character/level.cc
     src/game/character/new_character.cc
     src/game/chat/chat.cc
@@ -158,6 +160,10 @@ add_library(lonems_core OBJECT
     src/game/field/pool/affected_area_pool.cc
     src/game/field/pool/field_attack_obj_pool.cc
     src/game/field/pool/town_portal_pool.cc
+    src/game/field/pool/employee_pool.cc
+    src/game/mini_room/mini_room.cc
+    src/game/mini_room/mini_room_pool.cc
+    src/game/mini_room/shop.cc
     src/game/field/move_path.cc
     src/game/field/pool/npc_pool.cc
     src/game/field/pool/reactor_pool.cc
@@ -291,6 +297,9 @@ add_library(lonems_core OBJECT
     src/net/handlers/script/script_handler.cc
     src/net/handlers/shop_dlg/shop_handler.cc
     src/net/handlers/trunk_dlg/trunk_handler.cc
+    src/net/handlers/mini_room/mini_room_handler.cc
+    src/net/handlers/store_bank_dlg/store_bank_handler.cc
+    src/net/handlers/wvs_context/entrusted_shop_handler.cc
     src/net/handlers/familiar/familiar_handler.cc
     src/net/handlers/pet/pet_handler.cc
     src/net/handlers/summoned/summoned_handler.cc
@@ -335,6 +344,10 @@ add_library(lonems_core OBJECT
     src/net/packets/script/script_man_packet.cc
     src/net/packets/shop_dlg/shop_dlg_packet.cc
     src/net/packets/trunk_dlg/trunk_packet.cc
+    src/net/packets/mini_room/mini_room_packet.cc
+    src/net/packets/field/employee_pool_packet.cc
+    src/net/packets/store_bank_dlg/store_bank_packet.cc
+    src/net/packets/wvs_context/entrusted_shop_packet.cc
     src/net/packets/wvs_context/buy_limit_packet.cc
     src/net/packets/stage/stage_packet.cc
     src/net/packets/familiar/familiar_packet.cc
@@ -384,6 +397,7 @@ add_library(lonems_core OBJECT
     src/server/channel/event_list.cc
     src/server/channel/npc_shop.cc
     src/server/channel/trunk.cc
+    src/server/channel/mini_room.cc
     src/server/channel/user_drop.cc
     src/server/channel/reward_box.cc
     src/server/channel/script_conversation.cc

@@ -190,6 +190,28 @@ std::vector<std::string_view> ScriptArgs::CheckStringList(
   return values;
 }
 
+std::vector<int32_t> ScriptArgs::CheckIntList(const int index,
+                                              const size_t max_count) const {
+  const int stack_index = StackIndex(index);
+  luaL_checktype(state_, stack_index, LUA_TTABLE);
+  const size_t count =
+      std::min(static_cast<size_t>(lua_objlen(state_, stack_index)), max_count);
+  std::vector<int32_t> values;
+  values.reserve(count);
+  for (size_t i = 1; i <= count; ++i) {
+    lua_rawgeti(state_, stack_index, static_cast<int>(i));
+    const std::optional<int32_t> value = lua_type(state_, -1) == LUA_TNUMBER
+                                             ? ToInt32(lua_tonumber(state_, -1))
+                                             : std::nullopt;
+    if (!value) {
+      luaL_argerror(state_, stack_index, "list of integers expected");
+    }
+    values.push_back(*value);
+    lua_pop(state_, 1);
+  }
+  return values;
+}
+
 bool ScriptArgs::IsTable(const int index) const {
   return lua_istable(state_, StackIndex(index));
 }

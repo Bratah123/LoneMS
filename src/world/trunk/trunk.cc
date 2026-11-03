@@ -30,91 +30,12 @@ using game::constants::kTrunkItemTypeCount;
 using game::constants::TrunkResult;
 using game::inventory::InventoryItem;
 using game::inventory::InventoryType;
-
-// IsBindedItem vtable +20, equip 0x6BCAF0 reads nAttribute bit 3
-constexpr int16_t kBindedEquipAttribute = 0x8;
-// IsBindedItem vtable +20, bundle 0x6C0ED0 reads nAttribute bit 2
-constexpr int16_t kBindedBundleAttribute = 0x4;
-// 0x6C0ED0 checks the bit only on these id / 10000 families
-constexpr int32_t kBindableBundleSubType = 223;
-// vtable +24 equip 0x6C0DC0, what lets a trade blocked item be stored
-constexpr int16_t kStorableEquipAttribute = 0x10;
-// vtable +24 bundle 0x6C0F30, what lets a trade blocked item be stored
-constexpr int16_t kStorableBundleAttribute = 0x2;
-// vtable +288 equip 0x6BCA70 reads bit 11 of the RawDecode socket state
-constexpr int16_t kTradeBlockSocketState = 0x800;
+using game::item::IsBinded;
+using game::item::IsOpenBagWithItems;
+using game::item::IsStorable;
+using game::item::SetStorable;
 
 [[nodiscard]] size_t TypeIndex(const uint8_t type) { return type - size_t{1}; }
-
-[[nodiscard]] bool IsBinded(const game::item::ItemSlot& item) {
-  if (const auto* equip = std::get_if<game::item::ItemSlotEquip>(&item)) {
-    return (equip->item.attribute & kBindedEquipAttribute) != 0 ||
-           (equip->option.socket_state & kTradeBlockSocketState) != 0;
-  }
-  if (const auto* bundle = std::get_if<game::item::ItemSlotBundle>(&item)) {
-    const int32_t item_id = bundle->base.item_id;
-    return (game::item::IsBagItem(item_id) ||
-            game::item::ItemSubType(item_id) == kBindableBundleSubType) &&
-           (bundle->attribute & kBindedBundleAttribute) != 0;
-  }
-  return false;
-}
-
-// vtable +24 needs a plain item, or an equip with a cash serial
-[[nodiscard]] bool IsStorable(const game::item::ItemSlot& item) {
-  if (const auto* equip = std::get_if<game::item::ItemSlotEquip>(&item)) {
-    return (equip->item.attribute & kStorableEquipAttribute) != 0;
-  }
-  if (const auto* bundle = std::get_if<game::item::ItemSlotBundle>(&item)) {
-    return (bundle->attribute & kStorableBundleAttribute) != 0 &&
-           !bundle->base.IsCashItem();
-  }
-  return false;
-}
-
-void SetStorable(game::item::ItemSlot& item, const bool storable) {
-  if (auto* equip = std::get_if<game::item::ItemSlotEquip>(&item)) {
-    equip->item.attribute = static_cast<int16_t>(
-        storable ? equip->item.attribute | kStorableEquipAttribute
-                 : equip->item.attribute & ~kStorableEquipAttribute);
-  } else if (auto* bundle = std::get_if<game::item::ItemSlotBundle>(&item)) {
-    bundle->attribute = static_cast<int16_t>(
-        storable ? bundle->attribute | kStorableBundleAttribute
-                 : bundle->attribute & ~kStorableBundleAttribute);
-  }
-}
-
-// IsTradeBlockBagItem 0x9610F0, past the rules IsTrunkBlocked already ran
-[[nodiscard]] bool IsOpenBagWithItems(
-    const game::item::ItemSlot& item,
-    const game::character::CharacterData& character) {
-  const game::item::ItemSlotBase& base = game::item::Base(item);
-  if (!game::item::IsBagItem(base.item_id) || base.bag_index < 0) {
-    return false;
-  }
-  const std::optional<InventoryType> tab =
-      game::item::GetInventoryType(base.item_id);
-  if (!tab) {
-    return false;
-  }
-  const bool opened = std::ranges::any_of(
-      character.records().item_bags, [&](const game::character::ItemBag& bag) {
-        return bag.inventory_type == static_cast<uint8_t>(*tab) &&
-               std::cmp_equal(bag.bag_index, base.bag_index) &&
-               bag.bag_item_id == base.item_id;
-      });
-  if (!opened) {
-    return false;
-  }
-  const game::inventory::Inventory& inventory = character.inventory(*tab);
-  for (int16_t slot = 0; slot < game::inventory::kBagSlotCount; ++slot) {
-    if (inventory.Find(game::inventory::BagItemPosition(
-            static_cast<uint8_t>(base.bag_index), slot)) != nullptr) {
-      return true;
-    }
-  }
-  return false;
-}
 
 [[nodiscard]] std::expected<TrunkPutPlan, TrunkRefusal> RefusePut(
     const TrunkResult result, const std::string_view reason) {

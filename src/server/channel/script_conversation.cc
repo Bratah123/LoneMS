@@ -32,6 +32,7 @@
 #include "script/script_resolver.h"
 #include "script/script_type.h"
 #include "server/channel/channel_server.h"
+#include "server/channel/mini_room.h"
 #include "server/channel/npc_shop.h"
 #include "server/channel/trunk.h"
 #include "user/user.h"
@@ -187,6 +188,9 @@ std::string DescribeEndAction(const script::EndAction& action) {
   if (const auto* trunk = std::get_if<script::OpenTrunkAction>(&action)) {
     return std::format("openTrunk(npc={})", trunk->npc_template_id);
   }
+  if (const auto* bank = std::get_if<script::OpenStoreBankAction>(&action)) {
+    return std::format("openStoreBank(npc={})", bank->npc_template_id);
+  }
   if (const auto* talk = std::get_if<script::NpcTalkAction>(&action)) {
     return std::format("openNpc({})", talk->npc_template_id);
   }
@@ -245,6 +249,9 @@ void RunEndAction(ChannelServer& server, user::User& user,
   } else if (const auto* trunk =
                  std::get_if<script::OpenTrunkAction>(&action)) {
     OpenTrunk(server, user, trunk->npc_template_id);
+  } else if (const auto* bank =
+                 std::get_if<script::OpenStoreBankAction>(&action)) {
+    OpenStoreBank(server, user, bank->npc_template_id);
   } else if (const auto* talk = std::get_if<script::NpcTalkAction>(&action)) {
     StartNpcConversation(server, user, talk->npc_template_id);
   } else if (const auto* event =

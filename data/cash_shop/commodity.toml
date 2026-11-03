@@ -7,7 +7,6 @@ commodity = [
   { sn = 10000018, item = 5160000, count = 1, price = 3700, priority = 1, pb_cash = 30, pb_point = 30, pb_gift = 30, gender = "both", class = 2, refundable = true, on_sale = false },  # Queasy (source: kessoku_price)
   { sn = 10000027, item = 5071000, count = 11, price = 1000, priority = 1, pb_cash = 30, pb_point = 30, pb_gift = 30, gender = "both", class = 2, refundable = true, on_sale = false },  # Megaphone (source: old_commodity)
   { sn = 10000028, item = 5120001, count = 11, price = 2000, priority = 1, pb_cash = 30, pb_point = 30, pb_gift = 30, gender = "both", refundable = true, on_sale = false },  # Sprinkled Flowers (source: old_commodity)
-  { sn = 10000040, item = 5140000, count = 1, price = 900, period = 90, priority = 10, gender = "both", on_sale = false },  # Regular Store Permit (source: old_commodity)
   { sn = 10000049, item = 5071000, count = 11, price = 1000, priority = 2, pb_cash = 30, pb_point = 30, pb_gift = 30, gender = "both", refundable = true, on_sale = false },  # Megaphone (source: old_commodity)
   { sn = 10000059, item = 5120002, count = 11, price = 2000, priority = 2, pb_cash = 30, pb_point = 30, pb_gift = 30, gender = "both", refundable = true, on_sale = false },  # Soap Bubbles (source: old_commodity)
   { sn = 10000074, item = 1002195, count = 1, price = 5000, priority = 2, pb_cash = 30, pb_point = 30, pb_gift = 30, gender = "both", refundable = true, on_sale = false },  # Flowery Swimming Cap (source: kessoku_price)
@@ -47,7 +46,6 @@ commodity = [
   { sn = 10000229, item = 5140001, count = 1, price = 1200, priority = 8, pb_cash = 30, pb_point = 30, pb_gift = 30, gender = "both", refundable = true, on_sale = false },  # Summer Store Permit (source: old_commodity)
   { sn = 10000230, item = 5100000, count = 11, price = 2500, priority = 8, pb_cash = 30, pb_point = 30, pb_gift = 30, gender = "both", class = 3, refundable = true, on_sale = false },  # Congratulatory Song (source: old_commodity)
   { sn = 10000231, item = 5071000, count = 11, price = 500, priority = 8, pb_cash = 30, pb_point = 30, pb_gift = 30, gender = "both", refundable = true, on_sale = false },  # Megaphone (source: old_commodity)
-  { sn = 10000232, item = 5071000, count = 1, price = 50, priority = 8, pb_cash = 30, pb_point = 30, pb_gift = 30, gender = "both", refundable = true, on_sale = false },  # Megaphone (source: old_commodity)
   { sn = 10000233, item = 5140000, count = 1, price = 450, priority = 8, pb_cash = 30, pb_point = 30, pb_gift = 30, gender = "both", refundable = true, on_sale = false },  # Regular Store Permit (source: old_commodity)
   { sn = 10000234, item = 5100000, count = 11, price = 1250, priority = 8, pb_cash = 30, pb_point = 30, pb_gift = 30, gender = "both", refundable = true, on_sale = false },  # Congratulatory Song (source: old_commodity)
   { sn = 10000235, item = 5100000, count = 1, price = 150, priority = 8, pb_cash = 30, pb_point = 30, pb_gift = 30, gender = "both", refundable = true, on_sale = false },  # Congratulatory Song (source: old_commodity)
@@ -131,8 +129,6 @@ commodity = [
   { sn = 10000719, item = 1112224, count = 1, price = 2000, period = 90, priority = 9, gender = "both", class = 0, on_sale = false },  # Chocolate Quote Ring (source: old_commodity)
   { sn = 10000720, item = 1112225, count = 1, price = 2000, period = 90, priority = 9, gender = "both", class = 0, on_sale = false },  # Pink Candy Quote Ring (source: old_commodity)
   { sn = 10000721, item = 1112114, count = 1, price = 2000, period = 90, priority = 9, gender = "both", class = 0, on_sale = false },  # Pink Candy Label Ring (source: old_commodity)
-  { sn = 10000725, item = 5030000, count = 1, price = 2700, period = 7, priority = 10, gender = "both", class = 2, on_sale = false },  # Mushroom House Elf (source: old_commodity)
-  { sn = 10000726, item = 5030001, count = 1, price = 900, period = 1, priority = 98, gender = "both", class = 2, on_sale = false },  # Mushroom House Elf (source: old_commodity)
   # { sn = 10000727, item = 9101120, count = 1, price = 10900, priority = 9, pb_cash = 30, pb_point = 30, pb_gift = 30, gender = "both", class = 3, on_sale = false },  # unnamed: item 9101120 is a package, which is not supported yet
   # { sn = 10000728, item = 9101125, count = 1, price = 9350, priority = 8, pb_cash = 30, pb_point = 30, pb_gift = 30, gender = "both", class = 3, refundable = true, on_sale = false },  # unnamed: item 9101125 is a package, which is not supported yet
   # { sn = 10000729, item = 9101126, count = 1, price = 9350, priority = 8, pb_cash = 30, pb_point = 30, pb_gift = 30, gender = "both", class = 3, refundable = true, on_sale = false },  # unnamed: item 9101126 is a package, which is not supported yet
@@ -152,7 +148,6 @@ commodity = [
   { sn = 10000803, item = 1112222, count = 1, price = 2000, period = 90, priority = 9, gender = "both", class = 0, on_sale = false },  # Starflower Ring (source: old_commodity)
   { sn = 10000804, item = 5060002, count = 1, price = 990, priority = 70, pb_cash = 30, pb_point = 30, pb_gift = 30, gender = "both", class = 3, refundable = true, on_sale = false },  # Incubator (source: old_commodity)
   { sn = 10000833, item = 1092034, count = 1, price = 2600, priority = 50, pb_cash = 30, pb_point = 30, pb_gift = 30, gender = "both", class = 0, refundable = true, on_sale = false },  # Red Devil Shield (source: old_commodity)
-  { sn = 10000834, item = 5072000, count = 1, price = 990, priority = 7, pb_cash = 30, pb_point = 30, pb_gift = 30, gender = "both", class = 2, refundable = true, on_sale = false },  # Super Megaphone (source: old_commodity)
   { sn = 10000846, item = 5121000, count = 11, price = 2000, priority = 65, pb_cash = 30, pb_point = 30, pb_gift = 30, gender = "both", class = 3, refundable = true, on_sale = false },  # Fighting Spirit (source: old_commodity)
   { sn = 10000847, item = 5121000, count = 1, price = 200, priority = 10, pb_cash = 30, pb_point = 30, pb_gift = 30, gender = "both", class = 0, refundable = true, on_sale = false },  # Fighting Spirit (source: old_commodity)
   { sn = 10000848, item = 5121001, count = 11, price = 2000, priority = 64, pb_cash = 30, pb_point = 30, pb_gift = 30, gender = "both", class = 3, refundable = true, on_sale = false },  # Korean Soccer Chant (source: old_commodity)
@@ -257,11 +252,7 @@ commodity = [
   { sn = 10001089, item = 5121007, count = 11, price = 2000, priority = 80, pb_cash = 30, pb_point = 30, pb_gift = 30, gender = "both", class = 3, refundable = true, on_sale = false },  # Tree Decor (source: old_commodity)
   { sn = 10001090, item = 5021014, count = 1, price = 4900, priority = 80, pb_cash = 30, pb_point = 30, pb_gift = 30, gender = "both", class = 0, refundable = true, on_sale = false },  # Poo Stars (source: old_commodity)
   { sn = 10001092, item = 5120012, count = 11, price = 2000, priority = 80, pb_cash = 30, pb_point = 30, pb_gift = 30, gender = "both", class = 0, refundable = true, on_sale = false },  # Holiday Sock (source: old_commodity)
-  { sn = 10001097, item = 5030002, count = 1, price = 2700, period = 7, priority = 80, gender = "both", class = 2, on_sale = false },  # Teddy Bear Cashier (7days) (source: old_commodity)
-  { sn = 10001098, item = 5030003, count = 1, price = 900, period = 1, priority = 80, gender = "both", class = 0, on_sale = false },  # Teddy Bear Cashier (source: old_commodity)
   # { sn = 10001099, item = 9101337, count = 1, price = 4560, priority = 80, pb_cash = 30, pb_point = 30, pb_gift = 30, gender = "both", class = 0, refundable = true, on_sale = false },  # unnamed: item 9101337 is a package, which is not supported yet
-  { sn = 10001103, item = 5030004, count = 1, price = 2700, period = 7, priority = 80, gender = "both", class = 2, on_sale = false },  # The Robot Stand (source: old_commodity)
-  { sn = 10001104, item = 5030005, count = 1, price = 900, period = 1, priority = 80, gender = "both", class = 0, on_sale = false },  # The Robot Stand (source: old_commodity)
   { sn = 10001106, item = 1092044, count = 1, price = 3900, priority = 80, pb_cash = 30, pb_point = 30, pb_gift = 30, gender = "both", class = 0, refundable = true, on_sale = false },  # Love Knuckler (source: old_commodity)
   { sn = 10001112, item = 5330000, count = 1, price = 200, priority = 80, pb_cash = 30, pb_point = 30, pb_gift = 30, gender = "both", class = 0, refundable = true, on_sale = false },  # Quick Delivery Ticket (source: old_commodity)
   { sn = 10001113, item = 5330000, count = 6, price = 1000, priority = 80, pb_cash = 30, pb_point = 30, pb_gift = 30, gender = "both", class = 0, refundable = true, on_sale = false },  # Quick Delivery Ticket (source: old_commodity)
@@ -340,8 +331,6 @@ commodity = [
   # { sn = 10001344, item = 9101456, count = 1, price = 14900, priority = 80, pb_cash = 30, pb_point = 30, pb_gift = 30, gender = "both", class = 0, on_sale = false },  # unnamed: item 9101456 is a package, which is not supported yet
   # { sn = 10001345, item = 9101457, count = 1, price = 14900, priority = 80, pb_cash = 30, pb_point = 30, pb_gift = 30, gender = "both", class = 0, on_sale = false },  # unnamed: item 9101457 is a package, which is not supported yet
   # { sn = 10001372, item = 5000040, count = 1, price = 9900, priority = 80, pb_cash = 30, pb_point = 30, pb_gift = 30, gender = "both", class = 2, on_sale = false },  # Jr. Reaper: item 5000040 is not in Item.wz
-  { sn = 10001373, item = 5030008, count = 1, price = 2900, period = 7, priority = 80, gender = "both", class = 2, on_sale = false },  # Homely Coffeehouse (source: old_commodity)
-  { sn = 10001374, item = 5030009, count = 1, price = 990, period = 1, priority = 80, gender = "both", class = 0, on_sale = false },  # Homely Coffeehouse (source: old_commodity)
   # { sn = 10001376, item = 9101498, count = 1, price = 19700, priority = 80, pb_cash = 30, pb_point = 30, pb_gift = 30, gender = "both", refundable = true, on_sale = false },  # unnamed: item 9101498 is a package, which is not supported yet
   # { sn = 10001377, item = 9101499, count = 1, price = 13800, priority = 80, pb_cash = 30, pb_point = 30, pb_gift = 30, gender = "both", refundable = true, on_sale = false },  # unnamed: item 9101499 is a package, which is not supported yet
   # { sn = 10001378, item = 9101500, count = 1, price = 16100, priority = 80, pb_cash = 30, pb_point = 30, pb_gift = 30, gender = "both", refundable = true, on_sale = false },  # unnamed: item 9101500 is a package, which is not supported yet
@@ -359,8 +348,6 @@ commodity = [
   { sn = 10001390, item = 5240016, count = 1, price = 500, priority = 80, pb_cash = 30, pb_point = 30, pb_gift = 30, gender = "both", class = 0, refundable = true, on_sale = false },  # Caramel Beetle (source: old_commodity)
   { sn = 10001391, item = 5240016, count = 6, price = 2500, priority = 80, pb_cash = 30, pb_point = 30, pb_gift = 30, gender = "both", class = 0, refundable = true, on_sale = false },  # Caramel Beetle (source: old_commodity)
   # { sn = 10001392, item = 9101513, count = 1, price = 12400, priority = 80, pb_cash = 30, pb_point = 30, pb_gift = 30, gender = "both", class = 0, on_sale = false },  # unnamed: item 9101513 is a package, which is not supported yet
-  { sn = 10001421, item = 5030010, count = 1, price = 3400, period = 7, priority = 80, gender = "both", class = 0, on_sale = false },  # Granny's Food Stand (source: old_commodity)
-  { sn = 10001422, item = 5030011, count = 1, price = 1200, period = 1, priority = 80, gender = "both", class = 0, on_sale = false },  # Granny's Food Stand (source: old_commodity)
   { sn = 10001423, item = 5121014, count = 11, price = 2000, priority = 80, pb_cash = 30, pb_point = 30, pb_gift = 30, gender = "both", class = 0, refundable = true, on_sale = false },  # Snowing Fishbread (source: old_commodity)
   { sn = 10001424, item = 5121014, count = 1, price = 200, priority = 80, pb_cash = 30, pb_point = 30, pb_gift = 30, gender = "both", class = 0, refundable = true, on_sale = false },  # Snowing Fishbread (source: old_commodity)
   { sn = 10001430, item = 5060002, count = 10, price = 9900, priority = 80, pb_cash = 30, pb_point = 30, pb_gift = 30, gender = "both", class = 3, refundable = true, on_sale = false },  # Incubator (source: old_commodity)
@@ -385,7 +372,6 @@ commodity = [
   { sn = 10001509, item = 1112233, count = 1, price = 2000, period = 90, priority = 80, gender = "both", class = 0, on_sale = false },  # Red Notebook Quote Ring (source: old_commodity)
   { sn = 10001510, item = 1112234, count = 1, price = 2000, period = 90, priority = 80, gender = "both", class = 0, on_sale = false },  # Blue Notebook Quote Ring (source: old_commodity)
   { sn = 10001511, item = 1112235, count = 1, price = 2000, period = 90, priority = 80, gender = "both", class = 0, on_sale = false },  # Green Notebook Quote Ring (source: old_commodity)
-  { sn = 10001513, item = 5076000, count = 1, price = 1150, priority = 80, pb_cash = 30, pb_point = 30, pb_gift = 30, gender = "both", class = 2, refundable = true, on_sale = false },  # Item Megaphone (source: old_commodity)
   { sn = 10001514, item = 5470000, count = 1, price = 700, period = 5, priority = 80, gender = "both", class = 2, on_sale = false },  # Store Remote Controller (source: old_commodity)
   { sn = 10001515, item = 5076000, count = 5, price = 5100, priority = 80, pb_cash = 30, pb_point = 30, pb_gift = 30, gender = "both", class = 0, refundable = true, on_sale = false },  # Item Megaphone (source: old_commodity)
   { sn = 10001516, item = 5076000, count = 13, price = 11500, priority = 80, pb_cash = 30, pb_point = 30, pb_gift = 30, gender = "both", class = 0, refundable = true, on_sale = false },  # Item Megaphone (source: old_commodity)
@@ -406,7 +392,6 @@ commodity = [
   # { sn = 10001552, item = 9101596, count = 1, price = 15000, priority = 80, pb_cash = 30, pb_point = 30, pb_gift = 30, gender = "both", class = 0, on_sale = false },  # unnamed: item 9101596 is a package, which is not supported yet
   { sn = 10001555, item = 5060002, count = 5, price = 4950, priority = 80, pb_cash = 30, pb_point = 30, pb_gift = 30, gender = "both", class = 3, refundable = true, on_sale = false },  # Incubator (source: old_commodity)
   # { sn = 10001563, item = 9101617, count = 1, price = 15600, priority = 80, pb_cash = 30, pb_point = 30, pb_gift = 30, gender = "both", class = 0, on_sale = false },  # unnamed: item 9101617 is a package, which is not supported yet
-  { sn = 10001566, item = 5077000, count = 1, price = 2700, priority = 80, pb_cash = 30, pb_point = 30, pb_gift = 30, gender = "both", class = 2, refundable = true, on_sale = false },  # Triple Megaphone (source: old_commodity)
   # { sn = 10001570, item = 9101618, count = 1, price = 5900, priority = 80, pb_cash = 30, pb_point = 30, pb_gift = 30, gender = "both", class = 0, refundable = true, on_sale = false },  # unnamed: item 9101618 is a package, which is not supported yet
   { sn = 10001584, item = 1112904, count = 1, price = 2500, period = 90, priority = 80, gender = "both", class = 0, on_sale = false },  # Rainbow Star Ring (source: old_commodity)
   # { sn = 10001585, item = 9101608, count = 1, price = 17900, priority = 80, pb_cash = 30, pb_point = 30, pb_gift = 30, gender = "both", class = 0, on_sale = false },  # unnamed: item 9101608 is a package, which is not supported yet
@@ -1578,8 +1563,6 @@ commodity = [
   { sn = 10002827, item = 1702368, count = 1, price = 4300, priority = 80, pb_cash = 30, pb_point = 30, pb_gift = 30, gender = "both", class = 4, refundable = true, on_sale = false },  # Iris Butterwand (source: kessoku_price)
   { sn = 10002828, item = 1042242, count = 1, price = 7400, priority = 80, pb_cash = 30, pb_point = 30, pb_gift = 30, gender = "both", class = 0, refundable = true, on_sale = false },  # Summer Picnic (source: kessoku_price)
   { sn = 10002829, item = 1062157, count = 1, price = 3700, priority = 80, pb_cash = 30, pb_point = 30, pb_gift = 30, gender = "both", class = 0, refundable = true, on_sale = false },  # Chocolate Strawberry Pants (source: kessoku_price)
-  { sn = 10002830, item = 5030021, count = 1, price = 3400, period = 7, priority = 80, gender = "both", class = 4, on_sale = false },  # Jeweler Aamina: 7 Days (source: old_commodity)
-  { sn = 10002831, item = 5030022, count = 1, price = 1200, period = 1, priority = 80, gender = "both", class = 4, on_sale = false },  # Jeweler Aamina: 1 Day (source: old_commodity)
   { sn = 10002832, item = 5150072, count = 1, price = 4500, period = 60, priority = 80, gender = "both", class = 4, on_sale = false },  # Royal Vacation Hair Coupon (source: old_commodity)
   { sn = 10002833, item = 5680029, count = 1, price = 1, priority = 80, gender = "both", class = 4, on_sale = false },  # Orange Mushroom Surprise (source: old_commodity)
   { sn = 10002834, item = 5151035, count = 1, price = 800, priority = 80, pb_cash = 30, pb_point = 30, pb_gift = 30, gender = "both", class = 4, refundable = true, on_sale = false },  # Hair Color Coupon (REG) (source: old_commodity)
@@ -2091,8 +2074,6 @@ commodity = [
   { sn = 10003349, item = 5010039, count = 1, price = 5000, priority = 104, gender = "both", class = 4, refundable = true, on_sale = false },  # Spotlight (source: kessoku_price)
   { sn = 10003350, item = 5010007, count = 1, price = 7400, priority = 100, gender = "both", class = 4, refundable = true, on_sale = false },  # Fugitive (source: kessoku_price)
   { sn = 10003351, item = 5689000, count = 1, price = 4100, priority = 102, pb_cash = 30, pb_point = 30, pb_gift = 30, gender = "both", class = 2, refundable = true, on_sale = false },  # Premium Water of Life (source: kessoku_price)
-  { sn = 10003352, item = 5390001, count = 1, price = 1500, priority = 102, pb_cash = 30, pb_point = 30, pb_gift = 30, gender = "both", class = 0, refundable = true, on_sale = false },  # Cloud 9 Messenger (source: old_commodity)
-  { sn = 10003353, item = 5390002, count = 1, price = 1500, priority = 102, pb_cash = 30, pb_point = 30, pb_gift = 30, gender = "both", class = 0, refundable = true, on_sale = false },  # Loveholic Messenger (source: old_commodity)
   { sn = 10003354, item = 5390001, count = 6, price = 7500, priority = 105, pb_cash = 30, pb_point = 30, pb_gift = 30, gender = "both", class = 0, refundable = true, on_sale = false },  # Cloud 9 Messenger (source: old_commodity)
   { sn = 10003355, item = 5390002, count = 6, price = 7500, priority = 105, pb_cash = 30, pb_point = 30, pb_gift = 30, gender = "both", class = 0, refundable = true, on_sale = false },  # Loveholic Messenger (source: old_commodity)
   { sn = 10003356, item = 5150093, count = 1, price = 7900, period = 60, priority = 103, gender = "both", class = 4, on_sale = false },  # April Royal Hair Coupon (source: old_commodity)
@@ -2224,7 +2205,6 @@ commodity = [
   { sn = 10100052, item = 1062019, count = 1, price = 500, period = 365, priority = 30, req_level = 10, gender = "both", class = 3, on_sale = false },  # Pink Snowboard Pants (source: old_commodity)
   { sn = 10100053, item = 1060034, count = 1, price = 400, period = 365, priority = 36, req_level = 5, gender = "both", class = 3, on_sale = false },  # Blue Rider Pants (source: old_commodity)
   { sn = 10100054, item = 1012021, count = 1, price = 400, period = 365, priority = 10, gender = "both", class = 3, on_sale = false },  # White Kabuki Mask (source: old_commodity)
-  { sn = 10100055, item = 5140001, count = 1, price = 1000, period = 90, priority = 9, gender = "both", class = 3, on_sale = false },  # Summer Store Permit (source: old_commodity)
   { sn = 10100056, item = 5120003, count = 11, price = 1000, priority = 9, pb_cash = 30, pb_point = 30, pb_gift = 30, gender = "both", class = 3, refundable = true, on_sale = false },  # Snowflakes (source: old_commodity)
   { sn = 10100057, item = 5040000, count = 10, price = 1000, priority = 9, pb_cash = 30, pb_point = 30, pb_gift = 30, gender = "both", class = 3, refundable = true, on_sale = false },  # Teleport Rock (source: old_commodity)
   { sn = 10100058, item = 1002186, count = 1, price = 7400, priority = 9, req_level = 5, pb_cash = 30, pb_point = 30, pb_gift = 30, gender = "both", class = 3, refundable = true, on_sale = false },  # Transparent Hat (source: kessoku_price)
@@ -5927,9 +5907,6 @@ commodity = [
   # { sn = 40000299, item = 9103211, count = 1, price = 2800, priority = 104, pb_cash = 30, pb_point = 30, pb_gift = 30, gender = "both", class = 4, refundable = true, on_sale = false },  # unnamed: item 9103211 is a package, which is not supported yet
   { sn = 40100000, item = 5140000, count = 1, price = 900, period = 90, priority = 6, gender = "both", on_sale = false },  # Regular Store Permit (source: old_commodity)
   { sn = 40100001, item = 5140001, count = 1, price = 1200, period = 90, priority = 2, gender = "both", on_sale = false },  # Summer Store Permit (source: old_commodity)
-  { sn = 40100002, item = 5140002, count = 1, price = 1200, period = 90, priority = 2, gender = "both", on_sale = false },  # Pink Deluxe Store Permit (source: old_commodity)
-  { sn = 40100003, item = 5140003, count = 1, price = 1200, period = 90, priority = 2, gender = "both", on_sale = false },  # Fall Store Permit(SE) (source: old_commodity)
-  { sn = 40100004, item = 5140004, count = 1, price = 1200, period = 90, priority = 1, gender = "both", on_sale = false },  # Spring Store Permit (SE) (source: old_commodity)
   { sn = 40100005, item = 5140000, count = 1, price = 700, period = 90, priority = 7, gender = "both", on_sale = false },  # Regular Store Permit (source: old_commodity)
   { sn = 40100006, item = 5140000, count = 1, price = 900, period = 90, priority = 7, gender = "both", on_sale = false },  # Regular Store Permit (source: old_commodity)
   { sn = 40100007, item = 5030000, count = 1, price = 2700, period = 7, priority = 7, gender = "both", on_sale = false },  # Mushroom House Elf (source: old_commodity)

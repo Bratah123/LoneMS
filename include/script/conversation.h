@@ -62,6 +62,11 @@ struct OpenTrunkAction {
   int32_t npc_template_id = 0;
 };
 
+// npc:openStoreBank. Opens Fredrick's dialog for the account's closed store
+struct OpenStoreBankAction {
+  int32_t npc_template_id = 0;
+};
+
 // user:openNpc. Starts that NPC's conversation as if the user clicked it
 struct NpcTalkAction {
   int32_t npc_template_id = 0;
@@ -76,8 +81,9 @@ struct EventStartAction {
   bool with_party = false;
 };
 
-using EndAction = std::variant<WarpAction, OpenShopAction, OpenTrunkAction,
-                               NpcTalkAction, EventStartAction>;
+using EndAction =
+    std::variant<WarpAction, OpenShopAction, OpenTrunkAction,
+                 OpenStoreBankAction, NpcTalkAction, EventStartAction>;
 
 using ConversationSink = std::move_only_function<void(const net::OutPacket&)>;
 

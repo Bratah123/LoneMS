@@ -106,12 +106,16 @@ PlanBuilder::SlotState PlanBuilder::Current(const InventoryType tab,
     }
   }
   SlotState state{.tab = tab, .position = position};
-  const InventoryItem* slot = character_.inventory(tab).Find(position);
+  const Inventory& inventory = character_.inventory(tab);
+  const InventoryItem* slot = inventory.Find(position);
   if (slot == nullptr) {
     return state;
   }
-  const item::ItemSlotBase& base = item::Base(slot->item);
   state.occupied = true;
+  if (inventory.held(position) != 0) {
+    return state;
+  }
+  const item::ItemSlotBase& base = item::Base(slot->item);
   state.item_id = base.item_id;
   state.date_expire = base.date_expire;
   state.number = 1;
@@ -546,7 +550,9 @@ std::expected<InventoryChange, InventoryError> PlanMove(
     return Fail(InventoryError::kNotSupported);
   }
   const Inventory& inventory = character.inventory(request.tab);
-  if (std::cmp_greater(request.from, inventory.slot_count())) {
+  if (std::cmp_greater(request.from, inventory.slot_count()) ||
+      inventory.held(request.from) != 0 ||
+      (request.to > 0 && inventory.held(request.to) != 0)) {
     return Fail(InventoryError::kInvalidPosition);
   }
   const InventoryItem* slot = inventory.Find(request.from);
@@ -571,7 +577,7 @@ std::expected<InventoryChange, InventoryError> PlanUse(
     const int64_t now) {
   const Inventory& inventory = character.inventory(tab);
   if (position < 1 || std::cmp_greater(position, inventory.slot_count()) ||
-      count <= 0) {
+      count <= 0 || inventory.held(position) != 0) {
     return Fail(InventoryError::kInvalidPosition);
   }
   const InventoryItem* slot = inventory.Find(position);
@@ -620,7 +626,8 @@ std::expected<InventoryChange, InventoryError> RemoveItemAcrossStacks(
                              ? std::get_if<item::ItemSlotBundle>(&slot->item)
                              : nullptr;
     if (bundle == nullptr || bundle->base.item_id != item_id ||
-        bundle->number == 0 || IsExpired(slot->item, now)) {
+        bundle->number == 0 || IsExpired(slot->item, now) ||
+        inventory.held(position) != 0) {
       continue;
     }
     const int32_t take = std::min<int32_t>(bundle->number, remaining);
@@ -647,7 +654,7 @@ std::expected<InventoryChange, InventoryError> PlanAddToStack(
     const int32_t slot_max, const int64_t now) {
   const Inventory& inventory = character.inventory(tab);
   if (position < 1 || std::cmp_greater(position, inventory.slot_count()) ||
-      count <= 0) {
+      count <= 0 || inventory.held(position) != 0) {
     return Fail(InventoryError::kInvalidPosition);
   }
   const InventoryItem* slot = inventory.Find(position);
@@ -685,7 +692,7 @@ std::expected<InventoryChange, InventoryError> PlanRemoveAt(
     const int64_t now) {
   const Inventory& inventory = character.inventory(tab);
   if (position < 1 || std::cmp_greater(position, inventory.slot_count()) ||
-      count <= 0) {
+      count <= 0 || inventory.held(position) != 0) {
     return Fail(InventoryError::kInvalidPosition);
   }
   const InventoryItem* slot = inventory.Find(position);
@@ -708,6 +715,51 @@ std::expected<InventoryChange, InventoryError> PlanRemoveAt(
                     .position = position,
                     .value = rest})) {
     return Fail(InventoryError::kTooManyOperations);
+  }
+  return change;
+}
+
+std::expected<InventoryChange, InventoryError> PlanPlaceMany(
+    const character::CharacterData& character,
+    const std::span<const item::ItemSlot> items) {
+  InventoryChange change;
+  std::array<int16_t, kInventoryTypeCount> next{};
+  next.fill(1);
+  for (size_t index = 0; index < items.size(); ++index) {
+    const item::ItemSlotBase& base = item::Base(items[index]);
+    const std::optional<InventoryType> tab =
+        item::GetInventoryType(base.item_id);
+    const wz::ItemTemplate* source = wz::ItemInfo::Get().GetItem(base.item_id);
+    if (!tab || source == nullptr) {
+      return Fail(InventoryError::kUnknownItem);
+    }
+    if (item::IsOnlyItem(*source) &&
+        (GetItemCount(character, base.item_id) > 0 ||
+         std::ranges::any_of(items.first(index),
+                             [&](const item::ItemSlot& other) {
+                               return item::Base(other).item_id == base.item_id;
+                             }))) {
+      return Fail(InventoryError::kOnlyItem);
+    }
+    const Inventory& inventory = character.inventory(*tab);
+    int16_t& position = next[static_cast<size_t>(*tab)];
+    while (std::cmp_less_equal(position, inventory.slot_count()) &&
+           inventory.Find(position) != nullptr) {
+      ++position;
+    }
+    if (std::cmp_greater(position, inventory.slot_count())) {
+      return Fail(InventoryError::kInventoryFull);
+    }
+    const auto* bundle = std::get_if<item::ItemSlotBundle>(&items[index]);
+    if (!change.Push({.type = InventoryOperationType::kAdd,
+                      .tab = *tab,
+                      .position = position,
+                      .value = bundle != nullptr ? bundle->number : 1,
+                      .item_id = base.item_id,
+                      .date_expire = base.date_expire})) {
+      return Fail(InventoryError::kTooManyOperations);
+    }
+    ++position;
   }
   return change;
 }
@@ -746,7 +798,7 @@ std::expected<InventoryChange, InventoryError> PlanRecharge(
   const Inventory& inventory = character.inventory(InventoryType::kConsume);
   if (position < 1 || std::cmp_greater(position, inventory.slot_count()) ||
       !item::IsRechargeableItem(item_id) || number <= 0 ||
-      number > item::kMaxBundleNumber) {
+      number > item::kMaxBundleNumber || inventory.held(position) != 0) {
     return Fail(InventoryError::kInvalidPosition);
   }
   const InventoryItem* slot = inventory.Find(position);
@@ -907,7 +959,8 @@ std::optional<InventoryError> PlanArrangeMove(
 std::expected<ArrangeChange, InventoryError> PlanArrangeItem(
     const character::CharacterData& character, const InventoryType tab,
     const ArrangeOrder order) {
-  if (tab <= InventoryType::kHeld || tab > InventoryType::kCash) {
+  if (tab <= InventoryType::kHeld || tab > InventoryType::kCash ||
+      character.inventory(tab).has_held()) {
     return Fail(InventoryError::kInvalidPosition);
   }
   const Inventory& inventory = character.inventory(tab);

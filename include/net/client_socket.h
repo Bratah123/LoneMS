@@ -128,7 +128,20 @@ class ClientSocket : public std::enable_shared_from_this<ClientSocket> {
 
  private:
   static constexpr size_t kHeaderSize = 4;
+  static constexpr size_t kExtendedHeaderSize = 8;
   static constexpr size_t kLengthPrefixSize = 2;
+  // A queued packet past 0xFFFF bytes: this prefix, then a u32 length
+  static constexpr uint16_t kLongPacketPrefix = 0;
+  static constexpr size_t kLongLengthSize = 4;
+
+  struct QueuedFrame {
+    size_t prefix_size = 0;
+    size_t length = 0;
+  };
+  // The frame at offset, nullopt when the queue holds no whole one there
+  [[nodiscard]] static std::optional<QueuedFrame> ReadQueuedFrame(
+      std::span<const uint8_t> queue, size_t offset);
+  [[nodiscard]] static size_t WireHeaderSize(size_t length);
   static constexpr size_t kReadChunkSize = 8192;
   static constexpr size_t kRetainedBufferSize = size_t{64} * 1024;
 

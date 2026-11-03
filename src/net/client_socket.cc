@@ -353,7 +353,7 @@ void ClientSocket::SendPacket(const OutPacket& packet) {
 }
 
 void ClientSocket::SendPacket(const std::span<const uint8_t> packet) {
-  if (options_.log_packets && packet.size() <= kMaxPacketSize) {
+  if (options_.log_packets && packet.size() <= kMaxSendPacketSize) {
     LogPacket(server_name_, options_.protocol, PacketDirection::kOut, address_,
               packet, false, options_.log_quiet_packets);
   }
@@ -431,7 +431,7 @@ void ClientSocket::LogBroadcast(const OutPacket& packet,
                                 const size_t recipients) const {
   const std::span<const uint8_t> data = packet.data();
   if (!options_.log_packets || !packet.known_opcode() ||
-      data.size() < sizeof(uint16_t) || data.size() > kMaxPacketSize) {
+      data.size() < sizeof(uint16_t) || data.size() > kMaxSendPacketSize) {
     return;
   }
   uint16_t opcode = 0;
@@ -447,20 +447,23 @@ void ClientSocket::LogBroadcast(const OutPacket& packet,
 }
 
 void ClientSocket::Enqueue(const std::span<const uint8_t> packet) {
-  if (packet.size() > kMaxPacketSize) {
+  if (packet.size() > kMaxSendPacketSize) {
     util::LogError(
-        "[ClientSocket] Dropped a {} byte packet to {}: over the 16-bit length "
-        "limit.",
-        packet.size(), address_);
+        "[ClientSocket] Dropped a {} byte packet to {}: over the client's "
+        "{} byte limit.",
+        packet.size(), address_, kMaxSendPacketSize);
     return;
   }
+  const bool long_packet = packet.size() > kMaxPacketSize;
+  const size_t prefix_size =
+      kLengthPrefixSize + (long_packet ? kLongLengthSize : 0);
   bool schedule_flush = false;
   {
     const std::scoped_lock lock(send_mutex_);
     if (send_closed_) {
       return;
     }
-    if (pending_.size() + kLengthPrefixSize + packet.size() >
+    if (pending_.size() + prefix_size + packet.size() >
         options_.max_pending_bytes) {
       send_closed_ = true;
       pending_.clear();
@@ -473,12 +476,18 @@ void ClientSocket::Enqueue(const std::span<const uint8_t> packet) {
                  [self = shared_from_this()] { self->CloseNow(); });
       return;
     }
-    const uint16_t length = static_cast<uint16_t>(packet.size());
     const size_t offset = pending_.size();
-    pending_.resize(offset + kLengthPrefixSize + packet.size());
-    std::memcpy(pending_.data() + offset, &length, kLengthPrefixSize);
-    std::memcpy(pending_.data() + offset + kLengthPrefixSize, packet.data(),
-                packet.size());
+    pending_.resize(offset + prefix_size + packet.size());
+    uint8_t* out = pending_.data() + offset;
+    if (long_packet) {
+      const auto length = static_cast<uint32_t>(packet.size());
+      std::memcpy(out, &kLongPacketPrefix, kLengthPrefixSize);
+      std::memcpy(out + kLengthPrefixSize, &length, kLongLengthSize);
+    } else {
+      const auto length = static_cast<uint16_t>(packet.size());
+      std::memcpy(out, &length, kLengthPrefixSize);
+    }
+    std::memcpy(out + prefix_size, packet.data(), packet.size());
     if (!flush_scheduled_) {
       flush_scheduled_ = true;
       schedule_flush = true;
@@ -745,26 +754,51 @@ void ClientSocket::OnWriteDone() {
   }
 }
 
+std::optional<ClientSocket::QueuedFrame> ClientSocket::ReadQueuedFrame(
+    const std::span<const uint8_t> queue, const size_t offset) {
+  if (queue.size() - offset < kLengthPrefixSize) {
+    return std::nullopt;
+  }
+  uint16_t short_length = 0;
+  std::memcpy(&short_length, queue.data() + offset, kLengthPrefixSize);
+  QueuedFrame frame{.prefix_size = kLengthPrefixSize, .length = short_length};
+  if (short_length == kLongPacketPrefix) {
+    if (queue.size() - offset < kLengthPrefixSize + kLongLengthSize) {
+      return std::nullopt;
+    }
+    uint32_t long_length = 0;
+    std::memcpy(&long_length, queue.data() + offset + kLengthPrefixSize,
+                kLongLengthSize);
+    frame = {.prefix_size = kLengthPrefixSize + kLongLengthSize,
+             .length = long_length};
+  }
+  if (queue.size() - offset - frame.prefix_size < frame.length) {
+    return std::nullopt;
+  }
+  return frame;
+}
+
+size_t ClientSocket::WireHeaderSize(const size_t length) {
+  return length >= kExtendedLengthMarker ? kExtendedHeaderSize : kHeaderSize;
+}
+
 size_t ClientSocket::EncodePending() {
   const uint8_t* src = flushing_.data();
   const size_t flushing_size = flushing_.size();
   const size_t max_reservable = write_buffer_.max_size() - write_buffer_.size();
+  const std::span<const uint8_t> queue(src, flushing_size);
   size_t total_wire_bytes = 0;
   bool reserve_overflow = false;
   size_t scan = 0;
-  while (flushing_size - scan >= kLengthPrefixSize) {
-    uint16_t length = 0;
-    std::memcpy(&length, src + scan, kLengthPrefixSize);
-    if (flushing_size - scan - kLengthPrefixSize < length) {
-      break;
-    }
-    const size_t wire_frame = kHeaderSize + size_t{length};
+  while (const std::optional<QueuedFrame> frame =
+             ReadQueuedFrame(queue, scan)) {
+    const size_t wire_frame = WireHeaderSize(frame->length) + frame->length;
     if (wire_frame > max_reservable - total_wire_bytes) {
       reserve_overflow = true;
       break;
     }
     total_wire_bytes += wire_frame;
-    scan += kLengthPrefixSize + size_t{length};
+    scan += frame->prefix_size + frame->length;
   }
   if (!reserve_overflow && total_wire_bytes > 0) {
     write_buffer_.reserve(write_buffer_.size() + total_wire_bytes);
@@ -772,25 +806,32 @@ size_t ClientSocket::EncodePending() {
 
   size_t packets = 0;
   size_t offset = 0;
-  while (flushing_size - offset >= kLengthPrefixSize) {
-    uint16_t length = 0;
-    std::memcpy(&length, src + offset, kLengthPrefixSize);
-    if (flushing_size - offset - kLengthPrefixSize < length) {
-      break;
-    }
-    offset += kLengthPrefixSize;
+  while (const std::optional<QueuedFrame> frame =
+             ReadQueuedFrame(queue, offset)) {
+    offset += frame->prefix_size;
+    const size_t length = frame->length;
+    const size_t header_size = WireHeaderSize(length);
     const uint16_t sequence = static_cast<uint16_t>(
         (send_iv_[2] | (send_iv_[3] << 8)) ^ kSendVersion);
-    const uint16_t masked_length = static_cast<uint16_t>(length ^ sequence);
     const size_t start = write_buffer_.size();
-    write_buffer_.resize(start + kHeaderSize + length);
+    write_buffer_.resize(start + header_size + length);
     uint8_t* out = write_buffer_.data() + start;
     out[0] = static_cast<uint8_t>(sequence);
     out[1] = static_cast<uint8_t>(sequence >> 8);
-    out[2] = static_cast<uint8_t>(masked_length);
-    out[3] = static_cast<uint8_t>(masked_length >> 8);
-    std::memcpy(out + kHeaderSize, src + offset, length);
-    AesCipher::Crypt({out + kHeaderSize, length}, send_iv_);
+    if (header_size == kExtendedHeaderSize) {
+      const auto marker =
+          static_cast<uint16_t>(kExtendedLengthMarker ^ sequence);
+      const auto masked_length = static_cast<uint32_t>(length ^ sequence);
+      out[2] = static_cast<uint8_t>(marker);
+      out[3] = static_cast<uint8_t>(marker >> 8);
+      std::memcpy(out + kHeaderSize, &masked_length, kLongLengthSize);
+    } else {
+      const auto masked_length = static_cast<uint16_t>(length ^ sequence);
+      out[2] = static_cast<uint8_t>(masked_length);
+      out[3] = static_cast<uint8_t>(masked_length >> 8);
+    }
+    std::memcpy(out + header_size, src + offset, length);
+    AesCipher::Crypt({out + header_size, length}, send_iv_);
     IgCipher::InnoHash(send_iv_);
     offset += length;
     ++packets;

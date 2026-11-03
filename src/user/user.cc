@@ -23,6 +23,7 @@
 #include "account/account.h"
 #include "game/character/character_data.h"
 #include "game/character/character_stat.h"
+#include "game/character/cosmetic/cosmetic.h"
 #include "game/character/level.h"
 #include "game/character/new_character.h"
 #include "game/character/non_combat_stat.h"
@@ -157,20 +158,6 @@ constexpr uint64_t kValidateStatFlags =
     cs::kLev | cs::kJob | cs::kStr | cs::kDex | cs::kInt | cs::kLuk | cs::kMhp |
     cs::kMmp | cs::kPop | cs::kCharismaExp | cs::kInsightExp | cs::kWillExp |
     cs::kCraftExp | cs::kSenseExp | cs::kCharmExp;
-// The client's character skin is Character.wz body 2000 + skin
-constexpr int32_t kSkinBodyItemBase = 2000;
-// AvatarLook face and hair item ranges (id / 10000 is 2 and 3 to 4)
-constexpr int32_t kFaceFirst = 20000;
-constexpr int32_t kFaceLast = 29999;
-constexpr int32_t kHairFirst = 30000;
-constexpr int32_t kHairLast = 49999;
-
-bool CharacterImageExists(const std::string& path) {
-  const wz::WzPackage* character_wz =
-      wz::GameData::Get().package("Character.wz");
-  return character_wz != nullptr && character_wz->root().Resolve(path).valid();
-}
-
 int16_t* BasicStat(CharacterStat& stat, const uint64_t flag) {
   switch (flag) {
     case cs::kStr:
@@ -1045,8 +1032,8 @@ void User::GrantJobMasterLevels(const int16_t job) {
 
 bool User::SetSkin(const uint8_t skin) {
   CharacterStat& stat = character_data_->mutable_character_stat();
-  if (skin == stat.skin || !CharacterImageExists(std::format(
-                               "{:08}.img", kSkinBodyItemBase + skin))) {
+  if (skin == stat.skin ||
+      !game::character::IsValidLook(game::character::LookKind::kSkin, skin)) {
     return false;
   }
   stat.skin = skin;
@@ -1061,8 +1048,8 @@ bool User::SetSkin(const uint8_t skin) {
 
 bool User::SetFace(const int32_t face) {
   CharacterStat& stat = character_data_->mutable_character_stat();
-  if (face == stat.face || face < kFaceFirst || face > kFaceLast ||
-      !CharacterImageExists(std::format("Face/{:08}.img", face))) {
+  if (face == stat.face ||
+      !game::character::IsValidLook(game::character::LookKind::kFace, face)) {
     return false;
   }
   stat.face = face;
@@ -1077,8 +1064,8 @@ bool User::SetFace(const int32_t face) {
 
 bool User::SetHair(const int32_t hair) {
   CharacterStat& stat = character_data_->mutable_character_stat();
-  if (hair == stat.hair || hair < kHairFirst || hair > kHairLast ||
-      !CharacterImageExists(std::format("Hair/{:08}.img", hair))) {
+  if (hair == stat.hair ||
+      !game::character::IsValidLook(game::character::LookKind::kHair, hair)) {
     return false;
   }
   stat.hair = hair;
@@ -3758,7 +3745,7 @@ std::optional<int64_t> User::TakeSerialNumber() {
 void User::ApplyInventoryChange(
     const game::inventory::InventoryChange& change,
     const bool excl_request_sent, const game::item::ItemSlot* placed,
-    const game::inventory::InventoryItem* restored) {
+    std::span<const game::inventory::InventoryItem> restored) {
   using game::inventory::InventoryOperationType;
   for (const game::inventory::InventoryOperation& operation :
        change.operations()) {
@@ -3769,16 +3756,17 @@ void User::ApplyInventoryChange(
         character_data_->mutable_inventory(operation.tab);
     switch (operation.type) {
       case InventoryOperationType::kAdd: {
-        if (restored != nullptr &&
-            game::item::Base(restored->item).item_id == operation.item_id) {
-          game::inventory::InventoryItem item = *restored;
+        if (!restored.empty() &&
+            game::item::Base(restored.front().item).item_id ==
+                operation.item_id) {
+          game::inventory::InventoryItem item = restored.front();
           item.position = operation.position;
           if (auto* bundle =
                   std::get_if<game::item::ItemSlotBundle>(&item.item)) {
             bundle->number = static_cast<uint16_t>(operation.value);
           }
           inventory.Put(std::move(item));
-          restored = nullptr;
+          restored = restored.subspan(1);
           break;
         }
         const wz::ItemTemplate* source =
@@ -7691,7 +7679,7 @@ bool User::OpenShop(std::shared_ptr<const game::shop::ShopInfo> snapshot,
                     const int32_t npc_template_id,
                     const std::optional<uint32_t> npc_object_id,
                     const int32_t pet_template_id) {
-  if (open_shop_ || open_trunk_ || field_ == nullptr) {
+  if (open_shop_ || open_trunk_ || mini_room_sn_ != 0 || field_ == nullptr) {
     return false;
   }
   ResetExpiredBuyLimits(shop, npc_template_id, util::NowUnixMillis());
@@ -7877,7 +7865,8 @@ void User::ShopRecharge(const int16_t position) {
 std::optional<uint64_t> User::BeginTrunkLoad(const OpenTrunkSession& session) {
   // A move in flight would answer into the new dialog, which disconnects it
   if (open_trunk_ || loading_trunk_ || open_shop_ || trunk_dirty_ ||
-      trunk_move_in_flight_ || state_ != UserState::kInField) {
+      trunk_move_in_flight_ || mini_room_sn_ != 0 ||
+      state_ != UserState::kInField) {
     util::LogDebug("[Trunk] {} cannot open a trunk now", character_id_);
     return std::nullopt;
   }
@@ -7968,7 +7957,7 @@ std::optional<TrunkReply> User::OnTrunkGet(
     return std::nullopt;
   }
   trunk_->Remove(type, index);
-  ApplyInventoryChange(plan->change, false, nullptr, &plan->item);
+  ApplyInventoryChange(plan->change, false, nullptr, std::span(&plan->item, 1));
   if (plan->cost != 0 && !IncMoney(-plan->cost, false)) {
     util::LogError("[Trunk] {} money change {} failed after the get",
                    character_id_, -plan->cost);
@@ -8092,6 +8081,165 @@ void User::FinishTrunkSave(const TrunkReply& reply, const uint64_t edit_seq,
     return;
   }
   ReleaseIdleTrunk();
+}
+
+// Mini room (CMiniRoomBaseDlg)
+
+bool User::TryMiniRoomRequest(const std::chrono::steady_clock::time_point now) {
+  return TakeRequestBudget(
+      {.burst = game::constants::kMiniRoomRequestBurst,
+       .refill_per_second = game::constants::kMiniRoomRequestRefillPerSecond},
+      mini_room_request_budget_, mini_room_request_refilled_, now);
+}
+
+bool User::TryMiniRoomInvite(const std::chrono::steady_clock::time_point now) {
+  if (now - last_mini_room_invite_ < game::constants::kMiniRoomInviteInterval) {
+    return false;
+  }
+  last_mini_room_invite_ = now;
+  return true;
+}
+
+void User::HoldItem(const game::inventory::InventoryType tab,
+                    const int16_t position, const int32_t count) {
+  using game::inventory::InventoryOperationType;
+  game::inventory::Inventory& inventory =
+      character_data_->mutable_inventory(tab);
+  const game::inventory::InventoryItem* slot = inventory.Find(position);
+  if (slot == nullptr) {
+    ApplyInventoryChange({}, true);
+    return;
+  }
+  const auto* bundle = std::get_if<game::item::ItemSlotBundle>(&slot->item);
+  const int32_t number = bundle != nullptr ? bundle->number : 1;
+  inventory.Hold(position, count);
+  game::inventory::InventoryChange change;
+  std::ignore = change.Push(
+      {.type = count < number ? InventoryOperationType::kUpdateQuantity
+                              : InventoryOperationType::kRemove,
+       .tab = tab,
+       .position = position,
+       .value = number - count,
+       .client_only = true});
+  ApplyInventoryChange(change, true);
+}
+
+void User::ReleaseHeldItems(
+    const std::span<const game::mini_room::HeldOffer> offers,
+    const bool excl_request_sent) {
+  using game::inventory::InventoryOperationType;
+  game::inventory::InventoryChange change;
+  for (const game::mini_room::HeldOffer& offer : offers) {
+    game::inventory::Inventory& inventory =
+        character_data_->mutable_inventory(offer.tab);
+    if (inventory.held(offer.position) == 0) {
+      continue;
+    }
+    inventory.Release(offer.position);
+    const game::inventory::InventoryItem* slot = inventory.Find(offer.position);
+    if (slot == nullptr) {
+      continue;
+    }
+    const auto* bundle = std::get_if<game::item::ItemSlotBundle>(&slot->item);
+    const int32_t number = bundle != nullptr ? bundle->number : 1;
+    std::ignore = change.Push(
+        {.type = offer.count < number ? InventoryOperationType::kUpdateQuantity
+                                      : InventoryOperationType::kAdd,
+         .tab = offer.tab,
+         .position = offer.position,
+         .value = number,
+         .item_id = offer.item_id,
+         .client_only = true});
+  }
+  if (!change.empty() || excl_request_sent) {
+    ApplyInventoryChange(change, excl_request_sent);
+  }
+}
+
+std::optional<game::inventory::InventoryItem> User::TakeHeldItem(
+    const game::mini_room::HeldOffer& offer, const int32_t take) {
+  if (!game::mini_room::IsOfferIntact(*character_data_, offer,
+                                      util::NowUnixMillis())) {
+    return std::nullopt;
+  }
+  game::inventory::Inventory& inventory =
+      character_data_->mutable_inventory(offer.tab);
+  game::inventory::InventoryItem stored = *inventory.Find(offer.position);
+  auto* bundle = std::get_if<game::item::ItemSlotBundle>(&stored.item);
+  const int32_t number = bundle != nullptr ? bundle->number : 1;
+  if (take <= 0 || take > offer.count) {
+    return std::nullopt;
+  }
+  if (take >= number) {
+    inventory.Remove(offer.position);
+    MarkDirty();
+    return stored;
+  }
+  const std::optional<int64_t> sn = TakeSerialNumber();
+  if (!sn) {
+    return std::nullopt;
+  }
+  game::inventory::InventoryItem rest = stored;
+  std::get<game::item::ItemSlotBundle>(rest.item).number =
+      static_cast<uint16_t>(number - take);
+  inventory.Put(std::move(rest));
+  if (offer.count > take) {
+    inventory.Hold(offer.position, offer.count - take);
+  } else {
+    inventory.Release(offer.position);
+  }
+  stored.sn = *sn;
+  bundle->sn = *sn;
+  bundle->number = static_cast<uint16_t>(take);
+  MarkDirty();
+  return stored;
+}
+
+bool User::PlaceItems(
+    const std::span<const game::inventory::InventoryItem> items,
+    const bool excl_request_sent) {
+  std::vector<game::item::ItemSlot> slots;
+  slots.reserve(items.size());
+  for (const game::inventory::InventoryItem& item : items) {
+    slots.push_back(item.item);
+  }
+  const auto change = game::inventory::PlanPlaceMany(*character_data_, slots);
+  if (!change) {
+    return false;
+  }
+  ApplyInventoryChange(*change, excl_request_sent, nullptr, items);
+  return true;
+}
+
+bool User::TakeEntrustedShopPermit(const int16_t position,
+                                   const int32_t item_id) {
+  const bool matches = entrusted_shop_permit_ &&
+                       entrusted_shop_permit_->first == position &&
+                       entrusted_shop_permit_->second == item_id;
+  entrusted_shop_permit_.reset();
+  return matches;
+}
+
+uint64_t User::BeginMiniRoomSave() {
+  ++mini_room_saves_in_flight_;
+  in_flight_save_edit_seq_ = edit_seq_;
+  return edit_seq_;
+}
+
+void User::FinishMiniRoomSave(const uint64_t edit_seq, const bool committed) {
+  if (mini_room_saves_in_flight_ != 0) {
+    --mini_room_saves_in_flight_;
+  }
+  if (in_flight_save_edit_seq_ == edit_seq) {
+    in_flight_save_edit_seq_ = 0;
+  }
+  if (committed) {
+    MarkSaved(edit_seq);
+    return;
+  }
+  util::LogError("[MiniRoom] {} lost a save, closing so logout carries it",
+                 character_id_);
+  socket_->Close();
 }
 
 void User::OpenGuildNameInput() {

@@ -11,6 +11,7 @@
 #include <variant>
 #include <vector>
 
+#include "game/character/cosmetic/cosmetic.h"
 #include "net/packet.h"
 #include "script/script_message_type.h"
 
@@ -61,6 +62,10 @@ ScriptMessageType TypeOf(const AskNumber&) {
 ScriptMessageType TypeOf(const AskMenu&) { return ScriptMessageType::kAskMenu; }
 
 ScriptMessageType TypeOf(const AskPet& message) { return message.type; }
+
+ScriptMessageType TypeOf(const AskAvatarEx&) {
+  return ScriptMessageType::kAskAvatarEx;
+}
 
 std::expected<InputAction, AnswerReject> DecodeInputAction(
     net::InPacket& packet) {
@@ -247,6 +252,43 @@ std::expected<ScriptAnswer, AnswerReject> AskPet::Validate(
     return std::unexpected(AnswerReject::kSelectionNotOffered);
   }
   return Finish(packet, std::to_string(pet));
+}
+
+void AskAvatarEx::Encode(net::OutPacket& packet) const {
+  packet.Encode1(angelic_buster ? 1 : 0);
+  packet.Encode1(zero_beta ? 1 : 0);
+  packet.EncodeStr(text);
+  packet.Encode1(static_cast<uint8_t>(candidates.size()));
+  for (const int32_t candidate : candidates) {
+    packet.Encode4(static_cast<uint32_t>(candidate));
+  }
+}
+
+std::expected<ScriptAnswer, AnswerReject> AskAvatarEx::Validate(
+    net::InPacket& packet) const {
+  const bool angelic_buster_echo = packet.Decode1() != 0;
+  const bool zero_beta_echo = packet.Decode1() != 0;
+  if (packet.failed() || angelic_buster_echo != angelic_buster ||
+      zero_beta_echo != zero_beta) {
+    return std::unexpected(AnswerReject::kMalformed);
+  }
+  const std::expected<InputAction, AnswerReject> action =
+      DecodeInputAction(packet);
+  if (!action) {
+    return std::unexpected(action.error());
+  }
+  if (*action == InputAction::kEndChat) {
+    return Finish(packet, EndChat{});
+  }
+  const uint8_t index = packet.Decode1();
+  if (packet.failed()) {
+    return std::unexpected(AnswerReject::kMalformed);
+  }
+  if (index >= candidates.size()) {
+    return std::unexpected(AnswerReject::kSelectionNotOffered);
+  }
+  return Finish(packet, game::character::ShownAvatarCandidate(candidates, index,
+                                                              current_hair));
 }
 
 ScriptMessageType MessageType(const ScriptMessage& message) {

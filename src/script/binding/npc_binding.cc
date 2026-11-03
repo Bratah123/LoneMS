@@ -12,12 +12,17 @@
 #include <utility>
 #include <vector>
 
+#include "game/character/character_data.h"
+#include "game/character/character_stat.h"
+#include "game/character/cosmetic/cosmetic.h"
 #include "net/packet.h"
 #include "script/binding/binding.h"
 #include "script/binding/npc.h"
+#include "script/binding/user.h"
 #include "script/script_engine.h"
 #include "script/script_message.h"
 #include "script/script_message_type.h"
+#include "user/user.h"
 
 namespace lonems::script {
 
@@ -26,6 +31,10 @@ namespace {
 constexpr int kOptionsAfterText = 2;
 // OnAskPet 0xC47490 reads the entry count as a u8
 constexpr size_t kMaxPetDialogEntries = 255;
+// sub_15C4EE0 0x15C4EE0: 0 previews the base look, not the AB dress-up
+constexpr bool kPreviewDressUpLook = false;
+// sub_15C4EE0 0x15C4EE0: 0 previews Zero's alpha look, not the beta
+constexpr bool kPreviewZeroBetaLook = false;
 
 ScriptSpeaker SpeakerWithOptions(const Npc& npc, const ScriptArgs& args,
                                  const int options_index) {
@@ -212,6 +221,34 @@ LONEMS_SCRIPT_METHOD(Npc, askActionPetEvolution,
                       std::string_view{}, 1, false);
 }
 
+LONEMS_SCRIPT_METHOD(Npc, askAvatar,
+                     "(self, text: string, candidates: {number}) -> number") {
+  const std::string_view text = args.CheckString(1);
+  std::vector<int32_t> candidates =
+      args.CheckIntList(2, game::character::kMaxAvatarCandidates + 1);
+  if (candidates.empty() ||
+      candidates.size() > game::character::kMaxAvatarCandidates) {
+    luaL_argerror(args.state(), 3, "1 to 255 candidates");
+  }
+  const game::character::LookKind kind =
+      game::character::LookKindOf(candidates.front());
+  for (const int32_t candidate : candidates) {
+    if (game::character::LookKindOf(candidate) != kind ||
+        !game::character::IsValidLook(kind, candidate)) {
+      luaL_argerror(args.state(), 3, "candidates must be one kind of look");
+    }
+  }
+  const int32_t current_hair =
+      ConversationUser(args.state()).character_data().character_stat().hair;
+  return ScriptEngine::From(args.state())
+      .Ask(args.state(), self.speaker,
+           AskAvatarEx{.text = std::string(text),
+                       .candidates = std::move(candidates),
+                       .angelic_buster = kPreviewDressUpLook,
+                       .zero_beta = kPreviewZeroBetaLook,
+                       .current_hair = current_hair});
+}
+
 LONEMS_SCRIPT_METHOD(Npc, askMenu,
                      "(self, text: string, choices: {string}, options: "
                      "DialogOptions?) -> number") {
@@ -262,6 +299,12 @@ LONEMS_SCRIPT_METHOD(Npc, openTrunk, "(self) -> ()") {
   return ScriptEngine::From(args.state())
       .End(args.state(),
            OpenTrunkAction{.npc_template_id = self.speaker.template_id});
+}
+
+LONEMS_SCRIPT_METHOD(Npc, openStoreBank, "(self) -> ()") {
+  return ScriptEngine::From(args.state())
+      .End(args.state(),
+           OpenStoreBankAction{.npc_template_id = self.speaker.template_id});
 }
 
 }  // namespace lonems::script

@@ -3,6 +3,7 @@
 
 #include <lua.h>
 
+#include <cstddef>
 #include <cstdint>
 #include <new>
 #include <optional>
@@ -121,6 +122,8 @@ class ScriptArgs {
   [[nodiscard]] std::string_view CheckString(int index) const;
   [[nodiscard]] std::optional<std::string_view> OptString(int index) const;
   [[nodiscard]] std::vector<std::string_view> CheckStringList(int index) const;
+  [[nodiscard]] std::vector<int32_t> CheckIntList(int index,
+                                                  size_t max_count) const;
   [[nodiscard]] bool IsTable(int index) const;
   [[nodiscard]] bool IsString(int index) const;
   [[nodiscard]] bool IsNone(int index) const;

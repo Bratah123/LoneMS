@@ -14,6 +14,7 @@
 #include <memory>
 #include <thread>
 #include <utility>
+#include <vector>
 
 #include "db/character_repository.h"
 #include "db/connection.h"
@@ -180,6 +181,38 @@ void SaveCharacter(db::Database& database, asio::any_io_executor reply_to,
         }
         if (on_done) {
           on_done(committed);
+        }
+      });
+}
+
+void SaveCharacters(db::Database& database, const uint64_t shard_key,
+                    asio::any_io_executor reply_to,
+                    std::vector<CharacterSnapshot> snapshots,
+                    SaveCharactersExtra extra, SaveCharacterDone on_done) {
+  database.Run(
+      shard_key, std::move(reply_to),
+      [snapshots = std::move(snapshots),
+       extra = std::move(extra)](db::Connection& connection) mutable {
+        std::vector<db::CharacterRows> rows;
+        rows.reserve(snapshots.size());
+        for (const CharacterSnapshot& snapshot : snapshots) {
+          rows.push_back(ToRows(snapshot));
+        }
+        return connection.Transaction([&] -> db::Status {
+          if (auto status = db::SaveCharacters(connection, rows); !status) {
+            return status;
+          }
+          return extra ? extra(connection) : db::Status{};
+        });
+      },
+      [shard_key,
+       on_done = std::move(on_done)](const db::Status& saved) mutable {
+        if (!saved) {
+          util::LogError("[Database] Joint save on {} failed: {} ({})",
+                         shard_key, saved.error().message, saved.error().code);
+        }
+        if (on_done) {
+          on_done(saved.has_value());
         }
       });
 }

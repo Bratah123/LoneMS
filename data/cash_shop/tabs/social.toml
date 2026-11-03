@@ -28,11 +28,36 @@ refundable = true
 on_sale = true
 
 # ------------------------------------------------------------
-# Messenger and Social > Messengers (0)
+# Messenger and Social > Messengers (25)
 # ------------------------------------------------------------
 [[sub]]
 name = "Messengers"
 commodity = [
+  { sn = 10000232, item = 5071000, price = 50, priority = 8, pb_point = 30, pb_gift = 30 },  # Megaphone
+  { sn = 10000834, item = 5072000, price = 990, priority = 7, pb_point = 30, pb_gift = 30, class = 2 },  # Super Megaphone
+  { sn = 10009000, item = 5072001, price = 990, pb_point = 30, pb_gift = 30 },  # Super Megaphone
+  { sn = 10009001, item = 5074000, price = 990, pb_point = 30, pb_gift = 30 },  # Skull Megaphone
+  { sn = 10001513, item = 5076000, price = 1150, priority = 80, pb_point = 30, pb_gift = 30, class = 2 },  # Item Megaphone
+  { sn = 10001566, item = 5077000, price = 2700, priority = 80, pb_point = 30, pb_gift = 30, class = 2 },  # Triple Megaphone
+  { sn = 10009002, item = 5079001, price = 990, pb_point = 30, pb_gift = 30 },  # Cake Megaphone
+  { sn = 10009003, item = 5079002, price = 990, pb_point = 30, pb_gift = 30 },  # Pie Megaphone
+  { sn = 10009004, item = 5390000, price = 1500, pb_point = 30, pb_gift = 30 },  # Diablo Messenger
+  { sn = 10003352, item = 5390001, price = 1500, priority = 102, pb_point = 30, pb_gift = 30, class = 0 },  # Cloud 9 Messenger
+  { sn = 10003353, item = 5390002, price = 1500, priority = 102, pb_point = 30, pb_gift = 30, class = 0 },  # Loveholic Messenger
+  { sn = 10009005, item = 5390005, price = 1500, pb_point = 30, pb_gift = 30 },  # Cute Tiger Messenger
+  { sn = 10009006, item = 5390006, price = 1500, pb_point = 30, pb_gift = 30 },  # Roaring Tiger Megaphone
+  { sn = 10009007, item = 5390007, price = 1500, pb_point = 30, pb_gift = 30 },  # Goal! Messenger
+  { sn = 10009008, item = 5390008, price = 1500, pb_point = 30, pb_gift = 30 },  # Soccer! Messenger
+  { sn = 10009009, item = 5390009, price = 1500, pb_point = 30, pb_gift = 30 },  # Bigshot Megaphone
+  { sn = 10009010, item = 5390010, price = 1500, pb_point = 30, pb_gift = 30 },  # Ghost Megaphone
+  { sn = 10009011, item = 5390014, price = 1500, pb_point = 30, pb_gift = 30 },  # Legit Best of the Bunch Megaphone
+  { sn = 10009012, item = 5390015, price = 1500, pb_point = 30, pb_gift = 30 },  # Uniquely Rad Megaphone
+  { sn = 10009013, item = 5390016, price = 1500, pb_point = 30, pb_gift = 30 },  # Best of the Bunch Megaphone
+  { sn = 10009014, item = 5390017, price = 1500, pb_point = 30, pb_gift = 30 },  # Red Carpet Megaphone
+  { sn = 10009015, item = 5390019, price = 1500, pb_point = 30, pb_gift = 30 },  # Maple News Megaphone
+  { sn = 10009016, item = 5390020, price = 1500, pb_point = 30, pb_gift = 30 },  # Rock 'N' Roll Megaphone
+  { sn = 10009017, item = 5390021, price = 1500, pb_point = 30, pb_gift = 30 },  # Rudolph Messenger
+  { sn = 10009018, item = 5390022, price = 1500, pb_point = 30, pb_gift = 30 },  # Get That Sheep! Megaphone
 ]
 
 # ------------------------------------------------------------
@@ -76,4 +101,36 @@ commodity = [
   { sn = 10001729, item = 5550000, price = 2900, priority = 0, pb_cash = 0, pb_point = 0, pb_gift = 0, refundable = false },  # Additional Pendant Slot (30 days)
   { sn = 10090008, item = 5550003, price = 6900, priority = 0, pb_cash = 0, pb_point = 0, pb_gift = 0, refundable = false },  # Add Pendant Slots: 90 Days
   { sn = 10090009, item = 5550002, price = 9900, priority = 0, pb_cash = 0, pb_point = 0, pb_gift = 0, refundable = false },  # Additional Pendant Slot (permanent)
+]
+
+# ------------------------------------------------------------
+# Messenger and Social > Shop (24)
+# ------------------------------------------------------------
+[[sub]]
+name = "Shop"
+commodity = [
+  { sn = 10000725, item = 5030000, price = 2700, period = 7, priority = 10, pb_cash = 0, class = 2, refundable = false },  # Mushroom House Elf
+  { sn = 10000726, item = 5030001, price = 900, period = 1, priority = 98, pb_cash = 0, class = 2, refundable = false },  # Mushroom House Elf
+  { sn = 10001097, item = 5030002, price = 2700, period = 7, priority = 80, pb_cash = 0, class = 2, refundable = false },  # Teddy Bear Cashier (7days)
+  { sn = 10001098, item = 5030003, price = 900, period = 1, priority = 80, pb_cash = 0, class = 0, refundable = false },  # Teddy Bear Cashier
+  { sn = 10001103, item = 5030004, price = 2700, period = 7, priority = 80, pb_cash = 0, class = 2, refundable = false },  # The Robot Stand
+  { sn = 10001104, item = 5030005, price = 900, period = 1, priority = 80, pb_cash = 0, class = 0, refundable = false },  # The Robot Stand
+  { sn = 10009019, item = 5030006, price = 2700, period = 7, pb_cash = 0, refundable = false },  # Mushroom House Elf
+  { sn = 10001373, item = 5030008, price = 2900, period = 7, priority = 80, pb_cash = 0, class = 2, refundable = false },  # Homely Coffeehouse
+  { sn = 10001374, item = 5030009, price = 990, period = 1, priority = 80, pb_cash = 0, class = 0, refundable = false },  # Homely Coffeehouse
+  { sn = 10001421, item = 5030010, price = 3400, period = 7, priority = 80, pb_cash = 0, class = 0, refundable = false },  # Granny's Food Stand
+  { sn = 10001422, item = 5030011, price = 1200, period = 1, priority = 80, pb_cash = 0, class = 0, refundable = false },  # Granny's Food Stand
+  { sn = 10009020, item = 5030012, price = 2700, period = 7, pb_cash = 0, refundable = false },  # Tiki Torch Store
+  { sn = 10009021, item = 5030015, price = 1800, period = 4, pb_cash = 0, refundable = false },  # Homely Coffeehouse: 4 days
+  { sn = 10002830, item = 5030021, price = 3400, period = 7, priority = 80, pb_cash = 0, class = 4, refundable = false },  # Jeweler Aamina: 7 Days
+  { sn = 10002831, item = 5030022, price = 1200, period = 1, priority = 80, pb_cash = 0, class = 4, refundable = false },  # Jeweler Aamina: 1 Day
+  { sn = 10009022, item = 5030023, price = 600, period = 1, pb_cash = 0, refundable = false },  # Granny's Snack Shack: 1 Day
+  { sn = 10009023, item = 5030027, price = 1500, period = 3, pb_cash = 0, refundable = false },  # [3-Day] Granny's Food Stand
+  { sn = 10009024, item = 5030029, price = 2700, period = 7, pb_cash = 0, refundable = false },  # Black Friday Shop
+  { sn = 10000040, item = 5140000, price = 900, period = 90, priority = 10, pb_cash = 0, refundable = false },  # Regular Store Permit
+  { sn = 10100055, item = 5140001, price = 1000, period = 90, priority = 9, pb_cash = 0, class = 3, refundable = false },  # Summer Store Permit
+  { sn = 40100002, item = 5140002, price = 1200, period = 90, priority = 2, pb_cash = 0, refundable = false },  # Pink Deluxe Store Permit
+  { sn = 40100003, item = 5140003, price = 1200, period = 90, priority = 2, pb_cash = 0, refundable = false },  # Fall Store Permit(SE)
+  { sn = 40100004, item = 5140004, price = 1200, period = 90, pb_cash = 0, refundable = false },  # Spring Store Permit (SE)
+  { sn = 10009025, item = 5140006, price = 1200, period = 90, pb_cash = 0, refundable = false },  # Holiday Store Permit
 ]

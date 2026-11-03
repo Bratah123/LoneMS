@@ -8,13 +8,16 @@
 
 #include "game/character/avatar_data.h"
 #include "game/character/character_data.h"
+#include "game/field/field.h"
 #include "game/guild/guild_mark.h"
 #include "game/item/item.h"
 #include "game/job/job.h"
+#include "game/mini_room/mini_room.h"
 #include "game/skill/skill_event.h"
 #include "net/opcodes.h"
 #include "net/packet.h"
 #include "net/packets/familiar/familiar_packet.h"
+#include "net/packets/mini_room/mini_room_packet.h"
 #include "net/packets/pet/pet_packet.h"
 #include "user/user.h"
 
@@ -32,8 +35,6 @@ constexpr uint8_t kNoFamiliar = 0;
 constexpr uint8_t kFamiliarSlotCount = 1;
 // CUserRemote::Init 0x1571810 reads a familiar slot only when its u8 is set
 constexpr uint8_t kPresent = 1;
-// CUserRemote::Init 0x1571810 mini room type 0 means no balloon follows
-constexpr uint8_t kNoMiniRoom = 0;
 // CUserRemote::Init 0x1571810 effect flag 0x08 then the PvP rage time
 constexpr uint8_t kEffectPvpRage = 0x08;
 // CUserRemote::Init 0x1571810 effect flag 0x10 then the PvP champion time
@@ -116,20 +117,16 @@ void EncodeFamiliars(OutPacket& packet, const ::lonems::user::User& user) {
   familiar::EncodeFamiliarInit(packet, *familiar, *record);
 }
 
-void EncodeMiniRoom(OutPacket& packet, const user::RemoteUserState& remote) {
-  if (!remote.mini_room || remote.mini_room->mini_room_type == kNoMiniRoom) {
-    packet.Encode1(kNoMiniRoom);
-    return;
+void EncodeMiniRoom(OutPacket& packet, const user::User& user) {
+  const game::field::Field* field = user.field();
+  const game::mini_room::MiniRoom* room =
+      field != nullptr && user.mini_room_sn() != 0
+          ? field->mini_room_pool().Find(user.mini_room_sn())
+          : nullptr;
+  if (room != nullptr && room->user(0) != user.character_id()) {
+    room = nullptr;
   }
-  const user::MiniRoomBalloon& room = *remote.mini_room;
-  packet.Encode1(room.mini_room_type);
-  packet.Encode4(room.mini_room_sn);
-  packet.EncodeStr(room.mini_room_title);
-  packet.Encode1(room.is_private ? 1 : 0);
-  packet.Encode1(room.game_kind);
-  packet.Encode1(room.cur_users);
-  packet.Encode1(room.max_users);
-  packet.Encode1(room.game_on ? 1 : 0);
+  mini_room::EncodeMiniRoomBalloon(packet, room);
 }
 
 int32_t FindEquippedRingItemId(const game::character::CharacterData& character,
@@ -294,7 +291,7 @@ OutPacket UserEnterField(const ::lonems::user::User& user) {
   packet.Encode4(static_cast<uint32_t>(taming_mob.level));
   packet.Encode4(static_cast<uint32_t>(taming_mob.exp));
   packet.Encode4(static_cast<uint32_t>(taming_mob.fatigue));
-  EncodeMiniRoom(packet, remote);
+  EncodeMiniRoom(packet, user);
   const bool has_ad_board = !remote.ad_board.empty();
   packet.Encode1(has_ad_board ? 1 : 0);
   if (has_ad_board) {

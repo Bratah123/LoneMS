@@ -291,7 +291,7 @@ void Field::AddUser(user::User& user, TransferTarget target,
   const bool character_data = !user.character_data_sent();
   const net::OutPacket set_field = net::packets::stage::SetField(
       user, channel_->channel_id, *channel_->notifier, stage_state_, target);
-  if (set_field.size() > net::kMaxPacketSize) {
+  if (set_field.size() > net::kMaxSendPacketSize) {
     if (saved_position_changed) {
       stat.pos_map = previous_pos_map;
       stat.portal = previous_portal;
@@ -300,7 +300,8 @@ void Field::AddUser(user::User& user, TransferTarget target,
     util::LogError(
         "[Field {}] SetField of character {} is {} bytes (max {}), "
         "disconnecting.",
-        field_id(), user.character_id(), set_field.size(), net::kMaxPacketSize);
+        field_id(), user.character_id(), set_field.size(),
+        net::kMaxSendPacketSize);
     user.socket().Close();
     return;
   }
@@ -329,6 +330,7 @@ void Field::AddUser(user::User& user, TransferTarget target,
   field_attack_obj_pool_.SendEnterField(user);
   affected_area_pool_.SendEnterField(user);
   town_portal_pool_.SendEnterField(user);
+  employee_pool_.SendEnterField(user, mini_room_pool_);
   user_pool_.Broadcast(net::packets::user_pool::UserEnterField(user), &user);
   summoned_pool_.SendEnterField(user, user_pool_);
   summoned_pool_.ReregisterCarried(user, user_pool_, now);
@@ -366,6 +368,7 @@ void Field::AddUser(user::User& user, TransferTarget target,
 
 void Field::RemoveUser(user::User& user, const FieldClock::time_point now) {
   const MobActionScope scope(*this, now);
+  mini_room_pool_.OnUserLeave(user);
   // The pool drops the pointer first, so a throw below never leaves it behind
   user_pool_.Erase(user);
   if (user_pool_.empty()) {
@@ -403,6 +406,7 @@ void Field::RemoveUser(user::User& user, const FieldClock::time_point now) {
 
 void Field::UpdateTownPortals(const FieldClock::time_point now) {
   town_portal_pool_.Update(now, user_pool_);
+  mini_room_pool_.Update(now);
 }
 
 Encounter* Field::running_encounter() const {
@@ -445,6 +449,7 @@ void Field::Update(const FieldClock::time_point now) {
     reactor_pool_.Update(now, user_pool_);
     field_attack_obj_pool_.Update(now, user_pool_);
     town_portal_pool_.Update(now, user_pool_);
+    mini_room_pool_.Update(now);
     std::array<ObjectId, constants::kMaxAreasPerField> due_areas{};
     const size_t due_count =
         affected_area_pool_.Update(now, user_pool_, due_areas);
