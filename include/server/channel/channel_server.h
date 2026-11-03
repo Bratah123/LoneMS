@@ -7,6 +7,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 #include <unordered_map>
 #include <utility>
@@ -200,9 +201,14 @@ class ChannelServer : public net::PacketHandler,
 
   // Channel change or cash shop. The caller fills target, key and machine id
   [[nodiscard]] bool MigrateUser(user::User& user, MigrationTicket ticket);
-  // CP 86. kMigrated has sent MigrateCommand, the rest sent nothing
+  // CP 86. kMigrated has sent MigrateCommand. No field keeps the user's field
   [[nodiscard]] TransferChannelResult TransferChannel(
       user::User& user, uint8_t channel_id,
+      std::chrono::steady_clock::time_point now,
+      std::optional<int32_t> field_id = std::nullopt);
+  // CP 394. kMigrated has sent SetField or MigrateCommand
+  [[nodiscard]] TransferChannelResult TransferFreeMarket(
+      user::User& user, uint8_t channel_id, int32_t field_id,
       std::chrono::steady_clock::time_point now);
   // CP 90. kMigrated has sent MigrateCommand to the cash shop port
   [[nodiscard]] TransferChannelResult MigrateToCashShop(

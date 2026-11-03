@@ -10,6 +10,7 @@
 #include <format>
 #include <future>
 #include <memory>
+#include <optional>
 #include <tuple>
 #include <utility>
 #include <variant>
@@ -24,6 +25,7 @@
 #include "game/field/field_data.h"
 #include "game/field/field_manager.h"
 #include "game/field/field_state.h"
+#include "game/field/free_market/free_market.h"
 #include "game/field/pool/npc_pool.h"
 #include "game/job/job.h"
 #include "game/reward_box/reward_box.h"
@@ -444,7 +446,8 @@ bool ChannelServer::MigrateUser(user::User& user, MigrationTicket ticket) {
 
 TransferChannelResult ChannelServer::TransferChannel(
     user::User& user, const uint8_t channel_id,
-    const std::chrono::steady_clock::time_point now) {
+    const std::chrono::steady_clock::time_point now,
+    const std::optional<int32_t> field_id) {
   if (!user.TryTransferChannelRequest(now)) {
     return TransferChannelResult::kThrottled;
   }
@@ -457,14 +460,20 @@ TransferChannelResult ChannelServer::TransferChannel(
   }
   game::character::CharacterStat& stat =
       user.mutable_character_data().mutable_character_stat();
-  // An instanced field saves its instance's exit, whose portal is kept
-  const int32_t portal =
-      field->instance() != nullptr
-          ? stat.portal
-          : field->NearestStartPoint(user.position(), stat.portal);
-  if (std::cmp_not_equal(stat.portal, portal)) {
-    stat.portal = static_cast<uint8_t>(portal);
+  if (field_id.has_value()) {
+    stat.pos_map = static_cast<uint32_t>(*field_id);
+    stat.portal = game::field::kFreeMarketRoomPortal;
     user.MarkDirty();
+  } else {
+    // An instanced field saves its instance's exit, whose portal is kept
+    const int32_t portal =
+        field->instance() != nullptr
+            ? stat.portal
+            : field->NearestStartPoint(user.position(), stat.portal);
+    if (std::cmp_not_equal(stat.portal, portal)) {
+      stat.portal = static_cast<uint8_t>(portal);
+      user.MarkDirty();
+    }
   }
   MigrationTicket ticket;
   ticket.target = MigrationTarget{.world_id = target->world_id(),
@@ -479,6 +488,31 @@ TransferChannelResult ChannelServer::TransferChannel(
       net::packets::client_socket::DestServerType::kGamePvE));
   util::LogInfo("[{}] Character {} moves to channel {}.", name(),
                 user.character_id(), target->name());
+  return TransferChannelResult::kMigrated;
+}
+
+TransferChannelResult ChannelServer::TransferFreeMarket(
+    user::User& user, const uint8_t channel_id, const int32_t field_id,
+    const std::chrono::steady_clock::time_point now) {
+  const game::field::Field* field = user.field();
+  if (field == nullptr || !game::field::IsFreeMarketRoom(field_id) ||
+      field->field_template().map_mark() != game::field::kFreeMarketMapMark) {
+    return TransferChannelResult::kRefused;
+  }
+  if (channel_id != channel_.channel_id()) {
+    return TransferChannel(user, channel_id, now, field_id);
+  }
+  if (!user.TryTransferChannelRequest(now)) {
+    return TransferChannelResult::kThrottled;
+  }
+  if (stopped_ || field->field_id() == field_id ||
+      !CanMigrateFromField(user, field)) {
+    return TransferChannelResult::kRefused;
+  }
+  game::field::TransferTarget target;
+  target.field_id = field_id;
+  target.portal = game::field::kFreeMarketRoomPortal;
+  field_manager_.TransferUser(user, target, game::field::FieldClock::now());
   return TransferChannelResult::kMigrated;
 }
 

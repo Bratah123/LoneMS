@@ -168,6 +168,7 @@ add_library(lonems_core OBJECT
     src/game/field/pool/npc_pool.cc
     src/game/field/pool/reactor_pool.cc
     src/game/field/pool/user_pool.cc
+    src/game/field/free_market/free_market.cc
     src/game/field/growth_helper/growth_helper.cc
     src/game/field/quick_move/quick_move.cc
     src/game/item/item.cc
@@ -259,6 +260,7 @@ add_library(lonems_core OBJECT
     src/net/handlers/field/quick_move_handler.cc
     src/net/handlers/field/transfer_channel_handler.cc
     src/net/handlers/field/transfer_field_handler.cc
+    src/net/handlers/field/transfer_free_market_handler.cc
     src/net/handlers/wvs_context/character_info_handler.cc
     src/net/handlers/wvs_context/event_list_handler.cc
     src/net/handlers/wvs_context/reward_box_handler.cc
