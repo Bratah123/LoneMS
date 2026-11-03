@@ -64,6 +64,8 @@ struct ActiveSkillConsume {
   // itemCon and itemConNo, which the server takes from the item's tab
   int32_t item_id = 0;
   int32_t item_count = 0;
+  // forceCon a full viper gauge pays in place of the MP, 0 otherwise
+  int32_t force = 0;
 
   [[nodiscard]] bool ok() const { return result == ConsumeResult::kOk; }
 };

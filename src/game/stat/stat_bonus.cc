@@ -56,7 +56,7 @@ constexpr size_t kMonsterBattleTierCount = 8;
 // CharacterData::GetMonsterBattleInGameAbillityContiditon 0x6AC720
 constexpr auto kMonsterBattleTierConditions =
     std::to_array<int32_t>({50, 50, 50, 50, 50, 40, 30, 20});
-// sub_B0EC70 0xB0EC70 returns this for a mob with no whitelist entry
+// CMonsterBattleMan::GetTier 0xB0EC70 for a mob with no whitelist entry
 constexpr int32_t kNoMonsterBattleTier = -1;
 
 // UpdatePassiveSkillData 0x152D41E applies only a scroll whose id / 100 is this
@@ -64,7 +64,7 @@ constexpr int32_t kPsEnchantItemGroupDivisor = 100;
 constexpr int32_t kPsEnchantItemGroup = 20486;
 // The same call applies the scroll's nEnchantSkill (Item.wz info/skill) at 1
 constexpr int32_t kPsEnchantSkillLevel = 1;
-// sub_1426720: QuestEx 14489 `date`, YYYYMMDDHH, ends every worn name tag
+// CUser::DrawNameTags_Nick 0x1426720: `date`, YYYYMMDDHH, ends every worn tag
 constexpr uint16_t kEventNameTagExpiryQuest = 14489;
 constexpr std::string_view kEventNameTagExpiryKey = "date";
 
@@ -429,7 +429,7 @@ ApplySkill GetPsEnchantApplySkill(const EquippedItems& real_equip) {
 
 ApplySkill GetEventNameTagApplySkill(const character::CharacterData& character,
                                      const int64_t now) {
-  // sub_1426720 clears every worn tag once QuestEx 14489 date is not ahead
+  // CUser::DrawNameTags_Nick 0x1426720 clears worn tags once date is not ahead
   const std::optional<int64_t> expiry = util::ParseDateHour(
       character.GetQuestEx(kEventNameTagExpiryQuest, kEventNameTagExpiryKey));
   if (expiry.has_value() && *expiry <= now) {

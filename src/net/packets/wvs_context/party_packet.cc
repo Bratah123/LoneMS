@@ -19,7 +19,7 @@ constexpr uint8_t kInviteNoExtraFlag = 0;
 // OnPartyResult 0x1726170 case 21 bPartyExists
 constexpr uint8_t kPartyDisbanded = 0;
 constexpr uint8_t kPartyExists = 1;
-// TabPartySearch sub_11528D0 PartyCandidateMember+24, reader not traced
+// TabPartySearch::OnPacket 0x11528D0 -> PartyCandidateMember+24, reader unknown
 constexpr uint8_t kUnknownCandidateMemberByte = 0;
 
 OutPacket PartyResult(const PartyResultType type) {

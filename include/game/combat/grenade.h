@@ -53,6 +53,10 @@ struct Grenade {
   std::optional<GrenadeClock::time_point> last_pass;
 };
 
+// A grenade's Skill.wz time, seconds for most and ms for CGrenade::Init's few
+[[nodiscard]] std::chrono::milliseconds GrenadeLife(int32_t skill_id,
+                                                    int32_t time);
+
 // CUser's grenade list, the grenades one user has in the air
 class GrenadeSlots {
  public:

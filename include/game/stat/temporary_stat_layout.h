@@ -1080,7 +1080,7 @@ inline constexpr std::array<Cts, 16> kFourByteValue = {
     Cts::kImmuneBarrier,       Cts::kDotHealHPPerSecond,
     Cts::kSetBaseDamageByBuff, Cts::kRideVehicle};
 
-// sub_D07AB0: stats after which the client reads a changed point byte
+// SecondaryStat::IsMovementAffectingStat 0xD07AB0: a changed point byte follows
 inline constexpr std::array<Cts, 33> kMovingAffecting = {Cts::kIndieJump,
                                                          Cts::kIndieSpeed,
                                                          Cts::kSpeed,
@@ -1127,8 +1127,7 @@ inline constexpr std::array<TwoStateSlot, 7> kTwoStateSlots = {{
     {.stat = Cts::kUndead, .kind = TwoStateKind::kTerm},
 }};
 
-// OnTemporaryStatReset 0x16D3660 after the changed point byte and
-// sub_1568320 after the flag
+// OnTemporaryStatReset 0x16D3660, CUserRemote::OnResetTemporaryStat 0x1568320
 inline constexpr std::array<ResetTrailer, 2> kResetTrailer = {{
     {.stat = Cts::kPoseType, .width = Width::kU8},
     {.stat = Cts::kRideVehicle, .width = Width::kU8},

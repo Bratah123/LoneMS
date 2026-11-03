@@ -88,7 +88,7 @@ constexpr uint8_t kStatNonBpArray = 8;
 constexpr uint8_t kAndroidNonBpStatArray = 2;
 constexpr uint8_t kZeroNonBpStatArray = 5;
 constexpr uint8_t kNoStatNonBpArray6 = 6;
-// sub_6DAC00 0x6DAC00: socket_state bit 0x10 << i marks socket i filled
+// GW_ItemSlotEquip::IsSocketStateSet 0x6DAC00: bit 0x10 << i, socket i filled
 constexpr int32_t kNonBpFilledSocketFlag = 0x10;
 // CUserLocal::ApplyItemOption 0x14DC9A0 reads the soul at raw -11 only
 constexpr int16_t kAttackSoulPosition = -11;
@@ -442,7 +442,7 @@ void ApplyItemOption(BasicStat& basic, BasicStatRateOption& rate,
   }
 }
 
-// sub_D0A200: a cash item's STR, DEX, INT and LUK options
+// BasicStat::ApplyCashItemOption 0xD0A200: cash STR, DEX, INT and LUK options
 void ApplyCashItemOption(BasicStat& basic, const item::CashItemOption& cash,
                          const int64_t now) {
   if (!cash.IsActive(now)) {
@@ -469,7 +469,7 @@ void ApplyCashItemOption(BasicStat& basic, const item::CashItemOption& cash,
   }
 }
 
-// sub_D1E560 0xD1E560 and sub_D1E860 0xD1E860: one nebulite of an equip
+// BasicStat::ApplyNebuliteOption 0xD1E560 and ApplyNebuliteOptionR 0xD1E860
 void ApplySocketOption(BasicStat& basic, BasicStatRateOption& rate,
                        const wz::ItemOptionLevelData* data, const bool no_mana,
                        const bool kanna) {
@@ -484,7 +484,7 @@ void ApplySocketOption(BasicStat& basic, BasicStatRateOption& rate,
   if (!no_mana) {
     basic.mmp += data->inc_mmp();
   }
-  // sub_D1E560 adds a Kanna's incMHP a second time, not its incMMP
+  // BasicStat::ApplyNebuliteOption 0xD1E560: Kanna incMHP twice, not incMMP
   if (kanna) {
     basic.mhp += data->inc_mhp();
   }
@@ -521,7 +521,7 @@ void PushIgnoreTargetDef(AttackItemOption& out, const int32_t value) {
   }
 }
 
-// sub_14D6D80: a boss line's incDAMr counts against bosses, any sign
+// CUserLocal::ApplyWeaponOption 0x14D6D80: a boss line's incDAMr, any sign
 void AddItemOptionDamR(AttackItemOption& out,
                        const wz::ItemOptionLevelData& data) {
   const int32_t dam_r = data.inc_dam_r();
@@ -532,7 +532,7 @@ void AddItemOptionDamR(AttackItemOption& out,
   }
 }
 
-// sub_14D6D80: one potential or soul line of an equip
+// CUserLocal::ApplyWeaponOption 0x14D6D80: one potential or soul line
 void ApplyAttackItemOption(AttackItemOption& out,
                            const wz::ItemOptionLevelData* data) {
   if (data == nullptr) {
@@ -727,7 +727,7 @@ constexpr int32_t kZeroAlphaDigit = 2;
 constexpr int32_t kZeroBetaDigit = 1;
 // is_match_skill 0xC6D710 lets this root through for both forms
 constexpr int32_t kBothZeroFormsSkillRoot = 9500;
-// sub_12530D0: skill roots 11200, 11210, 11211 and 11212 are families 1 to 4
+// get_beast_tamer_mode_of_skill 0x12530D0: roots 11200, 11210-11212 are 1 to 4
 constexpr auto kBeastTamerFamilyRoots = std::to_array<job::Job>({
     job::Job::kBeastTamer,
     job::Job::kBeastTamer2,
@@ -779,7 +779,7 @@ bool IsStolenPassiveWithoutOwnPsd(const int32_t job,
                                 &wz::AdditionPsdOffset::key);
 }
 
-// sub_12530D0: the animal family of a Beast Tamer skill, 0 outside the four
+// get_beast_tamer_mode_of_skill 0x12530D0: animal family, 0 outside the four
 int32_t GetBeastTamerFamily(const int32_t skill_id) {
   const int32_t root = skill::GetSkillRoot(skill_id);
   for (size_t family = 0; family < kBeastTamerFamilyRoots.size(); ++family) {
@@ -790,7 +790,7 @@ int32_t GetBeastTamerFamily(const int32_t skill_id) {
   return 0;
 }
 
-// sub_1488410: a Beast Tamer's non-hyper family skill needs that family's mode
+// is_beast_tamer_skill_usable_in_mode 0x1488410: non-hyper skills need the mode
 bool IsBeastTamerFamilyGated(const int32_t job, const wz::SkillEntry& entry) {
   return job::IsBeastTamerJob(job) && entry.hyper() == 0 &&
          GetBeastTamerFamily(entry.skill_id()) != 0;
@@ -1222,8 +1222,7 @@ int32_t GetMultilateralBuff(const CharacterData& character,
 
 namespace {
 
-// sub_D0F0B0 0xD0F0B0 and CalcDamage::GetTotalAccuracyForStatToDamage
-// 0xD0EFE0 clamp the EVA and ACC that eva2hp and acc2mp read
+// GetBasicEVAMAX 0xD0F0B0 / GetTotalAccuracyForStatToDamage 0xD0EFE0 clamp
 constexpr int32_t kMaxStatToHpMpTotal = 9999;
 
 struct StatToHpMpInput {
@@ -1274,7 +1273,7 @@ int32_t GetTotalAccuracyForStatToDamage(
     const int32_t base_pacc, const int32_t base_macc) {
   return StatToHpMpTotal({.base = std::max(base_pacc, base_macc),
                           .previous = secondary.acc(),
-                          .inc = secondary.GetIncAcc(character, temporary),
+                          .inc = SecondaryStat::GetIncAcc(character, temporary),
                           .indie = temporary.GetValue(CTS::kIndieACC),
                           .bless = GetBlessAcc(temporary),
                           .rate = acc_r + secondary.item_acc_r(),
@@ -1539,8 +1538,7 @@ void BasicStat::SetFrom(const CharacterData& character,
   dex += aura.dex;
   int_ += aura.int_;
   luk += aura.luk;
-  // sub_D0A060 0xD0A060: the Additional STAT_INC block, the HP and MP rates on
-  // the total before the flat add
+  // BasicStat::ApplyConditionalItemProperty 0xD0A060: Additional STAT_INC
   const AdditionalStatInc& inc = equipped.stat_inc;
   str += inc.str;
   dex += inc.dex;
@@ -1667,7 +1665,7 @@ void BasicStat::SetFrom(const CharacterData& character,
       Percent(StatToHpMpTotal(
                   {.base = std::max(CalcBasePeva(*this), CalcBaseMeva(*this)),
                    .previous = previous.eva(),
-                   .inc = previous.GetIncEva(character, temporary),
+                   .inc = SecondaryStat::GetIncEva(character, temporary),
                    .indie = temporary.GetValue(CTS::kIndieEVA),
                    .bless = GetBlessEva(temporary),
                    .rate = psd.eva_r + previous.item_eva_r(),
@@ -1690,7 +1688,7 @@ void BasicStat::SetFrom(const CharacterData& character,
         Percent(StatToHpMpTotal(
                     {.base = std::max(CalcBasePacc(*this), CalcBaseMacc(*this)),
                      .previous = previous.acc(),
-                     .inc = previous.GetIncAcc(character, temporary),
+                     .inc = SecondaryStat::GetIncAcc(character, temporary),
                      .indie = temporary.GetValue(CTS::kIndieACC),
                      .bless = GetBlessAcc(temporary),
                      .rate = psd.acc_r + previous.item_acc_r(),

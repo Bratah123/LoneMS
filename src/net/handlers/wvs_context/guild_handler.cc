@@ -37,7 +37,7 @@ using world::guild::GuildService;
 enum class GuildRequestType : uint8_t {
   // after JoinGuild_Done for the local user: empty
   kLoadGuild = 0,
-  // the invite fade (sub_1718AC0) and CUIUserInfo: u32 guild id
+  // CWvsContext::RequestGuildInfoByUser 0x1718AC0 and CUIUserInfo: u32 guild id
   kFindGuildByCid = 1,
   // the guild search view: u32 guild id
   kFindGuildByGid = 2,
@@ -47,7 +47,7 @@ enum class GuildRequestType : uint8_t {
   kInviteGuild = 7,
   // KMST JoinGuild: u32 guild id
   kJoinGuild = 8,
-  // sub_7AD270: u32 own id, str own name
+  // CField::SendWithdrawGuildMsg 0x7AD270: u32 own id, str own name
   kWithdrawGuild = 11,
   // 0x7AD430: u32 id, str name
   kKickGuild = 12,
@@ -55,9 +55,9 @@ enum class GuildRequestType : uint8_t {
   kRemoveGuild = 13,
   // CField::SendSetGradeNameMsg 0x79CF90: 5 x str
   kSetGradeName = 18,
-  // sub_78FB90: u32 id, u8 grade
+  // SendSetMemberGradeRequest 0x78FB90: u32 id, u8 grade
   kSetMemberGrade = 19,
-  // sub_78FC30: u16, u8, u16, u8
+  // CField::SendSetGuildMarkMsg 0x78FC30: u16, u8, u16, u8
   kSetMark = 20,
   // KMST SetNotice: str
   kSetNotice = 21,
@@ -65,11 +65,11 @@ enum class GuildRequestType : uint8_t {
   kSkillLevelSetUp = 35,
   // CUserLocal::DoActiveGuildSkill 0x1537FB0: u32 skill, then by skill
   kUseActiveSkill = 37,
-  // sub_78FCE0: u32 id
+  // CField::SendGuildMasterChange 0x78FCE0: u32 id
   kChangeGuildMaster = 40,
   // CGuildSearch::OnButtonClicked 0xFC00B0: u8 by range, then the query
   kSearch = 45,
-  // sub_78FB00: u8 agree, the answer to CreateGuildAgree
+  // CField::SendCreateGuildAgreeMsg 0x78FB00: u8 agree to CreateGuildAgree
   kCreateGuildAgree = 54,
 };
 

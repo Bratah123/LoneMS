@@ -17,7 +17,7 @@ class ItemInfo;
 // The most stats/potential ids a set of MonsterBookSet.img holds
 inline constexpr size_t kMonsterBookSetPotentialCount = 2;
 
-// generalStats/<min score>, the base stats of a score, sub_B16E90 0xB16E90
+// generalStats/<min score>, CMonsterBookMan::LoadSetGeneralStats 0xB16E90
 struct MonsterBookGeneralStats {
   int32_t min_score = 0;
   int16_t inc_str = 0;
@@ -26,7 +26,7 @@ struct MonsterBookGeneralStats {
   int16_t inc_luk = 0;
 };
 
-// medal/<min score>, sub_B17630 0xB17630
+// medal/<min score>, CMonsterBookMan::LoadSetMedal 0xB17630
 struct MonsterBookMedal {
   int32_t min_score = 0;
   int32_t item_id = 0;
@@ -34,7 +34,7 @@ struct MonsterBookMedal {
   uint32_t bit = 0;
 };
 
-// setList/<id>, sub_B1A1D0 0xB1A1D0. Spans and name live with GameData
+// setList/<id>, CMonsterBookMan::LoadSet 0xB1A1D0. Spans, name in GameData
 struct MonsterBookSet {
   int32_t set_id = 0;
   std::string_view name;

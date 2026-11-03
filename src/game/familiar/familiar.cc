@@ -25,7 +25,7 @@ constexpr size_t kDamageBands = 20;
 constexpr size_t kDamageGrades = 4;
 constexpr int32_t kDamageBandLevels = 10;
 
-// sub_7410F0 double[20][4] at 0x1ADD118: level band by grade
+// get_familiar_level_scaled_value 0x7410F0 at 0x1ADD118: level band by grade
 constexpr std::array<std::array<double, kDamageGrades>, kDamageBands>
     kFamiliarDamageRate = {
         {{1.11, 1.48, 2.22, 3.7},    {1.08, 1.44, 2.16, 3.6},
@@ -38,13 +38,13 @@ constexpr std::array<std::array<double, kDamageGrades>, kDamageBands>
          {7.77, 10.36, 15.54, 25.9}, {8.31, 11.08, 16.62, 27.7},
          {8.85, 11.8, 17.7, 29.5},   {9.39, 12.52, 18.78, 31.3},
          {9.93, 13.24, 19.86, 33.1}, {10.47, 13.96, 20.94, 34.9}}};
-// sub_7386B0 0x1AC7890: a boss template takes half
+// CFamiliar::CalcAttackDamage 0x7397F0 dbl_1AC7890: a boss template takes half
 constexpr double kFamiliarBossDamageRate = 0.5;
 constexpr double kPercentWhole = 100.0;
-// sub_7397F0: v == 0 keeps d below this
+// CFamiliar::CalcAttackDamage 0x7397F0: v == 0 keeps d below this
 constexpr int64_t kFamiliarMinDamageKept = 10;
 
-// sub_C746B0 first CCrc32::GetCrc32 input
+// CFamiliar::GetSkillInfoCrc 0xC746B0 first CCrc32::GetCrc32 input
 constexpr uint32_t kFamiliarSkillCrcSeed = 162;
 // CCrc32::GetCrc32 0x63CB80 is the MSB first CRC 32 of dword_1DFE538
 constexpr uint32_t kCrcPolynomial = 0x04C11DB7;
@@ -184,7 +184,7 @@ bool IsValidFamiliarName(const std::string_view name) {
 }
 
 uint32_t GetFamiliarSkillCrc(const wz::FamiliarSkill& skill) {
-  // sub_C746B0 writes +48, +56, +52, +60: lt.x, rb.x, lt.y, rb.y
+  // CFamiliar::GetSkillInfoCrc 0xC746B0 writes lt.x, rb.x, lt.y, rb.y
   const std::array dwords = {
       skill.interval,     skill.time,         skill.speed,     skill.prop,
       skill.target_count, skill.attack_count, skill.knockback, skill.attract,
@@ -201,7 +201,7 @@ int64_t GetFamiliarMaxDamage(const wz::FamiliarTemplate& familiar,
                              const mob::Mob& mob, const int32_t job,
                              const bool single_target) {
   const wz::MobTemplate& mob_template = mob.mob_template();
-  // sub_7384A0 reads mob +488, not traced to fixedDamage, so it only widens
+  // CMobTemplate::GetBaseFixedDamage 0x7384A0: the template's plain fixedDamage
   const int64_t fixed = single_target ? mob_template.fixed_damage() : 0;
   if (familiar.level < 1) {
     return std::max<int64_t>(fixed, 0);

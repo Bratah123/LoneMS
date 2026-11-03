@@ -127,7 +127,7 @@ LONEMS_DAMAGE_BRANCH_SKILL(DamageBranchStep::kPAfterFixDamage, 0xD316C3,
   }
 }
 
-// sub_D03F00, the Snow Charge element step after the generic one
+// CalcDamage_ApplyWeaponChargeElemAttr 0xD03F00: Snow Charge, after the generic
 LONEMS_DAMAGE_BRANCH_ANY(DamageBranchStep::kPBeforeDefense, 0xD31F52) {
   if (context.TemporaryValue(CharacterTemporaryStat::kWeaponCharge) == 0 ||
       context.TemporaryReason(CharacterTemporaryStat::kWeaponCharge) !=

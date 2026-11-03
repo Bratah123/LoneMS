@@ -70,6 +70,8 @@ enum class SkillEvent : uint8_t {
   kDiseaseIncoming,
   // A CP 111 mob hit on the owner or a party member in a summon's range
   kSummonedAllyHit,
+  // An accepted skill paid a forceCon from the gauge in place of its MP
+  kSkillCostPaid,
   kCount,
 };
 
@@ -111,6 +113,8 @@ struct SkillEventData {
     bool prevented = false;
     // The part of the hit the PowerTransferGauge share took (MobHitLoss)
     int32_t power_transfer = 0;
+    // The replay took the 5120011 share (MobHitLoss::viper_revenge)
+    bool viper_revenge = false;
   };
   struct TemporaryStatEnded {
     // A copy of every entry of the reason that ended
@@ -176,6 +180,13 @@ struct SkillEventData {
     // The HP the hit took
     int32_t damage = 0;
   };
+  struct SkillCostPaid {
+    int32_t skill_id = 0;
+    // ActiveSkillConsume::force, above 0
+    int32_t force = 0;
+    // Paid by the CP 105 / 106 / 107 attack whose kAttackResolved follows
+    bool attack = false;
+  };
 
   // Nonzero runs only that skill's hooks: the reason that ended, the summon
   int32_t subject_skill_id = 0;
@@ -192,6 +203,7 @@ struct SkillEventData {
   Teleported teleported;
   DiseaseIncoming disease_incoming;
   SummonedAllyHit summoned_ally_hit;
+  SkillCostPaid skill_cost_paid;
 };
 
 // The learned level, 0 for a buff or value held without the skill
@@ -244,7 +256,7 @@ inline constexpr std::array<PassiveEffect, 2> kPassiveEffects = {{
 }};
 [[nodiscard]] uint8_t GetPassiveEffectFlags(const SkillValues& values);
 
-// sub_1710B90: the Beast Tamer mode at CWvsContext+0x483C, no writer traced
+// CWvsContext::GetBeastTamerAnimalMode 0x1710B90: CWvsContext+0x483C, no writer
 inline constexpr SkillId kBeastTamerModeSkill =
     SkillId::kBeastTamerJrModeCancel;
 inline constexpr size_t kBeastTamerModeValue = 0;

@@ -27,7 +27,7 @@ LONEMS_DAMAGE_BRANCH_SKILL(DamageBranchStep::kPAfterDarkness, 0xD31121,
   }
 }
 
-// sub_D2ADA0, Shimada Heart scaling the line by the total PDD
+// CalcDamage_ApplyShimadaHeart 0xD2ADA0: Shimada Heart scales by the total PDD
 LONEMS_DAMAGE_BRANCH_ANY(DamageBranchStep::kPBeforeCritical, 0xD328FB) {
   const int32_t job = context.user.job;
   if (!job::IsJobBranch(job, Job::kHayato) && job != JobId(Job::kHayatoJr)) {
@@ -43,7 +43,7 @@ LONEMS_DAMAGE_BRANCH_ANY(DamageBranchStep::kPBeforeCritical, 0xD328FB) {
   context.damage = pdd / per * context.damage / 100.0 + context.damage;
 }
 
-// sub_D05200, the Kasen damage rate with a fan
+// CalcDamage_GetKannaFanDamR 0xD05200, the Kasen damage rate with a fan
 LONEMS_DAMAGE_BRANCH_ANY(DamageBranchStep::kPDamageRate, 0xD33688) {
   const int32_t job = context.user.job;
   if (context.attack.weapon_type !=

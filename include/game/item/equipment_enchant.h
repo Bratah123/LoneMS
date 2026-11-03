@@ -25,14 +25,14 @@ namespace lonems::game::item {
 [[nodiscard]] uint8_t GetHyperUpgradeCapacity(
     const ItemSlotEquip& equip, const wz::ItemTemplate& equip_item);
 
-// sub_95C830: a superior item that is not a weapon
+// is_superior_non_weapon_item 0x95C830: a superior item that is not a weapon
 [[nodiscard]] bool IsSuperiorArmor(const wz::ItemTemplate& equip_item);
 
 // GetHyperUpgradeType 0x95C860. scroll_id 0 is the Star Force window
 [[nodiscard]] int32_t GetHyperUpgradeType(int32_t scroll_id,
                                           const wz::ItemTemplate& equip_item);
 
-// GW_ItemSlotEquip::IsAmazingHyperUpgradeUsed 0x6AFE40 without sub_6AEA70
+// GW_ItemSlotEquip::IsAmazingHyperUpgradeUsed 0x6AFE40 without state bit 11
 [[nodiscard]] bool IsAmazingHyperUpgradeUsed(
     const ItemSlotEquip& equip, const wz::ItemTemplate& equip_item);
 
@@ -40,7 +40,7 @@ namespace lonems::game::item {
 [[nodiscard]] UpgradeRefusal CheckHyperUpgrade(int32_t type,
                                                const UpgradeTarget& target);
 
-// UpgradeOption sub_93B3F0 bits, low to high
+// EquipmentEnchantWithSingleUI::UpgradeOption::Decode 0x93B3F0 bits, low first
 enum class EnchantStat : uint8_t {
   kPad,
   kMad,
@@ -59,7 +59,7 @@ enum class EnchantStat : uint8_t {
 };
 inline constexpr size_t kEnchantStatCount = 14;
 
-// sub_93B3F0: u32 mask, then a u32 per set bit
+// EquipmentEnchantWithSingleUI::UpgradeOption::Decode: u32 mask, u32 per bit
 struct UpgradeOption {
   std::array<int32_t, kEnchantStatCount> values{};
 
@@ -110,7 +110,7 @@ enum class SpellTraceKind : uint8_t {
   kCleanSlate,
 };
 
-// ScrollUnitDetail (sub_721AC0): one Spell Trace tier
+// ScrollUnitDetail, CEquipmentEnchantTabScroll::_ResetScrollInfo 0x721AC0
 struct ScrollUnit {
   SpellTraceKind kind = SpellTraceKind::kNormal;
   int32_t icon = 0;

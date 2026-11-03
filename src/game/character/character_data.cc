@@ -32,27 +32,27 @@ enum class QuestState : uint8_t {
 // Refunds one session may claim. Any more wait for the next load
 constexpr size_t kMaxPendingMoneyClaims = 64;
 
-// sub_6CF540: QuestEx 7784 "sw" toggles the elf ear (inverted for Mercedes)
+// CharacterData::IsElfEarSwitchOn 0x6CF540: QuestEx "sw", inverted for Mercedes
 constexpr uint16_t kElfEarQuestId = 7784;
 constexpr std::string_view kElfEarKey = "sw";
-// sub_6CF820: QuestEx 59300 holds the beast tamer ear and tail
+// AvatarLook::LoadBeastTamerEarTail 0x6CF820: QuestEx 59300 holds ear and tail
 constexpr uint16_t kBeastTamerLookQuestId = 59300;
 constexpr std::string_view kBeastTamerEarKey = "bEar";
 constexpr std::string_view kBeastTamerTailKey = "bTail";
 constexpr std::string_view kBeastTamerEarIdKey = "EarID";
 constexpr std::string_view kBeastTamerTailIdKey = "TailID";
-// sub_6BEEE0: mixed hair applies only when both colours are 0-7
+// AvatarLook::LoadFromEquips 0x6BEEE0: mixed hair needs both colours 0-7
 constexpr uint32_t kMaxMixHairColor = 7;
-// sub_6BEEE0: a mixed hair keeps the hair id / 10 and swaps the colour digit
+// AvatarLook::LoadFromEquips 0x6BEEE0: mixed hair swaps the colour digit
 constexpr int32_t kHairColorDivisor = 10;
-// sub_6BF4B0 sets nGender 1 on the Zero beta look
+// AvatarLook::LoadZeroBeta 0x6BF4B0 sets nGender 1 on the Zero beta look
 constexpr uint8_t kZeroBetaGender = 1;
-// sub_6BF4B0 keeps alpha cash pet equips (id / 100000 == 18, not 184-189)
+// AvatarLook::LoadZeroBeta 0x6BF4B0 keeps the alpha's cash pet equips
 constexpr int32_t kPetEquipCategory = 18;
 constexpr int32_t kFirstNonPetEquipGroup = 184;
 constexpr int32_t kLastNonPetEquipGroup = 189;
 constexpr std::array<size_t, 3> kPetEquipBodyParts = {14, 30, 38};
-// sub_6BEEE0: a beta whose weapon or shield is in these groups swaps them
+// AvatarLook::LoadFromEquips 0x6BEEE0: these weapon groups swap for a beta
 constexpr int32_t kZeroBetaWeaponGroup = 157;
 constexpr int32_t kZeroAlphaWeaponGroup = 156;
 constexpr int32_t kItemGroupDivisor = 10000;
@@ -733,7 +733,7 @@ bool CharacterData::RemoveQuest(const uint16_t quest_id) {
          }) != 0;
 }
 
-// sub_6CFC60 keeps one completion time per quest
+// CharacterData::SetQuestComplete 0x6CFC60 keeps one completion time per quest
 void CharacterData::SetQuestComplete(const uint16_t quest_id,
                                      const int64_t completed_at) {
   RemoveQuest(quest_id);
@@ -854,7 +854,7 @@ CharacterData::BodyPartItems CharacterData::EquippedBodyParts(
   return items;
 }
 
-// sub_6BEEE0: AvatarLook::LoadFromCharacterData for one equip set
+// AvatarLook::LoadFromEquips 0x6BEEE0: LoadFromCharacterData for one equip set
 AvatarLook CharacterData::LoadLook(const BodyPartItems& cash,
                                    const bool zero_beta) const {
   const CharacterStat& stat = character_stat_;
@@ -917,7 +917,7 @@ AvatarLook CharacterData::LoadLook(const BodyPartItems& cash,
   return look;
 }
 
-// sub_6CF820: ear and tail come from QuestEx 59300 (normal look only)
+// AvatarLook::LoadBeastTamerEarTail 0x6CF820: QuestEx 59300, normal look only
 void CharacterData::ApplyBeastTamerLook(AvatarLook& look) const {
   if (!job::IsBeastTamerJob(look.job)) {
     return;
@@ -952,8 +952,7 @@ AvatarLook CharacterData::LoadAlphaLook() const {
   return look;
 }
 
-// sub_6BF4B0: the beta wears its own cash parts (1500-1513) or, with the
-// zero_link_cash_part bit set, the alpha's cash item on that body part
+// AvatarLook::LoadZeroBeta 0x6BF4B0: beta cash parts 1500-1513 unless linked
 AvatarLook CharacterData::LoadZeroBetaLook() const {
   const BodyPartItems alpha_cash =
       EquippedBodyParts(inventory::kCashEquipOffset);

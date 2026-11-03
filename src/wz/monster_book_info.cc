@@ -26,7 +26,7 @@ struct MedalBit {
   uint32_t bit = 0;
 };
 
-// sub_B17630 0xB17630 gives each medal folder its bit and fails on any other
+// CMonsterBookMan::LoadSetMedal 0xB17630: a bit per medal folder, else fails
 constexpr std::array<MedalBit, 5> kMedalBits = {
     {{.min_score = 100, .bit = 1},
      {.min_score = 1000, .bit = 2},

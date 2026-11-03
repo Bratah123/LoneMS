@@ -13,13 +13,13 @@ namespace {
 using game::constants::GoldHammerResult;
 using game::constants::ViciousHammerResult;
 
-// sub_F93780 +49: 0 plays Effect_GoldHammer, nonzero is the fail
+// CUIGoldHammer::OnItemUpgradeResult +49: 0 plays Effect_GoldHammer, else fail
 constexpr uint32_t kHammerRollSuccess = 0;
 constexpr uint32_t kHammerRollFail = 1;
 // Mode 2 and 163 u32: 0 shows 5956, 1 shows 5958
 constexpr uint32_t kHammerDoneSuccess = 0;
 constexpr uint32_t kHammerDoneFail = 1;
-// sub_F93780 +50 feeds the 5956 format, whose v162.4 text has no %d
+// CUIGoldHammer::OnItemUpgradeResult 0xF93780 +50 feeds 5956, no %d in v162.4
 constexpr uint32_t kUnknownHammerResultValue = 0;
 
 }  // namespace

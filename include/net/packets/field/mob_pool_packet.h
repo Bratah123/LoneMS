@@ -21,7 +21,7 @@ namespace lonems::net::packets::mob_pool {
 
 // CMob::ProcessStatSet 0xAED1F0 u16 delay -> UpdateAffectedSkillList
 inline constexpr uint16_t kMobStatSetNoDelay = 0;
-// sub_B393F0 adds a MovePath attr 12 element holding this byte (inferred)
+// CMovePath::SetStatChangedPoint 0xB393F0: attr 12 element holds it (inferred)
 inline constexpr uint8_t kMobStatMoveChangeSet = 1;
 inline constexpr uint8_t kMobStatMoveChangeReset = 0;
 
@@ -30,7 +30,7 @@ inline constexpr uint8_t kMobStatMoveChangeReset = 0;
                                    const game::mob::MobStatFlags& flags,
                                    game::mob::MobStatClock::time_point now);
 
-// CMob::OnStatReset 0xAEE8E0 -> sub_AEDCD0. Burned (bit 62) is never reset
+// CMob::OnStatReset 0xAEE8E0 -> ProcessStatReset 0xAEDCD0. Bit 62 Burned stays
 [[nodiscard]] OutPacket MobStatReset(const game::mob::Mob& mob,
                                      const game::mob::MobStatFlags& flags);
 

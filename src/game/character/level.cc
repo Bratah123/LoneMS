@@ -296,7 +296,7 @@ BeginnerApRule GetBeginnerApRule(const int32_t job, const int32_t level) {
       level > kAutoApMaxLevel) {
     return BeginnerApRule::kNone;
   }
-  // sub_D217D0 0xD217D0 assigns for job % 1000 == 0 and Evan's beginner
+  // GetIdealStatUp 0xD217D0 assigns for job % 1000 == 0 and Evan's beginner
   if (job % kRaceModulo == 0 || job == job::JobId(job::Job::kEvanJr)) {
     return BeginnerApRule::kStrThenDex;
   }

@@ -30,13 +30,13 @@ enum class AllianceRequestType : uint8_t {
   kWithdraw = 2,
   // CGuildContentUnion::OnButtonClicked 0xFCE633: str guild name
   kInvite = 3,
-  // the invite fade sub_735D30 0x73620E: u32 inviter, str own guild name
+  // CUIFadeYesNo::OnButtonClicked 0x735D30 at 0x73620E: u32 inviter, str guild
   kJoin = 4,
   // CGuildContentMemberMenu 0xFCC9AC: u32 guild, u32 own alliance
   kKick = 6,
   // CGuildContentMemberMenu 0xFCCAC1: u32 character
   kChangeMaster = 7,
-  // CWndAllianceGrade 0x13E63D7 and sub_FBF410 0xFBF54C: 5 x str
+  // CWndAllianceGrade 0x13E63D7, CGuildUnionConfigDlg::OnSaveGradeName: 5 x str
   kSetGradeName = 8,
   // CGuildContentMemberMenu 0xFCC6D5 / 0xFCC81A: u32, u8 raise, u32 guild
   kChangeGrade = 9,

@@ -66,7 +66,7 @@ struct SummonedReplayInput {
   std::optional<int32_t> direct_line;
   // The owner's BasicStat, for the set OptionToMob table (+204)
   const stat::BasicStat* basic = nullptr;
-  // The owner's CharacterData +3527, which sub_95C9F0 reads, none when null
+  // CharacterData +3527 CalcDamage_ApplyDamageByEquipUpgrade 0x95C9F0 reads
   const stat::EquipUpgradeCounts* equip_upgrade = nullptr;
   // Why no target of this attack is replayed, kExact when they may be
   CalcDamageSupport support = CalcDamageSupport::kExact;

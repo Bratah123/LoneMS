@@ -1,14 +1,39 @@
 #include "game/combat/grenade.h"
 
+#include <algorithm>
+#include <array>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <span>
 
 #include "game/constants/skill_constants.h"
+#include "game/skill/skill_id.h"
 #include "net/packet.h"
 
 namespace lonems::game::combat {
+
+namespace {
+
+// CGrenade::Init 0x8DB7D1 reads these skills' time as ms
+constexpr auto kMillisecondTimeGrenades = std::to_array<skill::SkillId>({
+    skill::SkillId::kArchmageThunderColdFrozenOrb,
+    skill::SkillId::kInfighterTornadoUppercut,
+    skill::SkillId::kInfighterEnergyVortex,
+});
+
+}  // namespace
+
+std::chrono::milliseconds GrenadeLife(const int32_t skill_id,
+                                      const int32_t time) {
+  const int32_t clamped = std::max(time, 1);
+  const bool millis = std::ranges::any_of(
+      kMillisecondTimeGrenades, [skill_id](const skill::SkillId id) {
+        return skill::SkillIdValue(id) == skill_id;
+      });
+  return millis ? std::chrono::milliseconds(clamped)
+                : std::chrono::seconds(clamped);
+}
 
 bool ThrowGrenadeRequest::Decode(net::InPacket& packet) {
   x = static_cast<int32_t>(packet.Decode4());

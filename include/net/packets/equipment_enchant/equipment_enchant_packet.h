@@ -11,11 +11,11 @@
 
 namespace lonems::net::packets::equipment_enchant {
 
-// LP 319/50 sub_721C40 + sub_721AC0: the Spell Trace tiers
+// LP 319/50 _OnScrollUpgradeDisplay 0x721C40 + _ResetScrollInfo 0x721AC0
 [[nodiscard]] OutPacket ScrollUpgradeDisplay(
     bool fever, std::span<const game::item::ScrollUnit> units);
 
-// LP 319/51 sub_721C40(a3 = 1): the fever flag again
+// LP 319/51 CEquipmentEnchantTabScroll::_OnScrollUpgradeDisplay 0x721C40 a3 1
 [[nodiscard]] OutPacket ScrollUpgradeFever(bool fever);
 
 // What _OnHyperUpgradeDisplay 0x71CDE0 shows
@@ -35,7 +35,7 @@ struct HyperUpgradeDisplayInfo {
 // LP 319/53 _OnMiniGameDisplay 0x71D0A0
 [[nodiscard]] OutPacket MiniGameDisplay(uint8_t game_type, uint32_t seed);
 
-// LP 319/100 sub_EB5B10
+// LP 319/100 CUIEquipmentEnchant::_ShowScrollUpgradeResult 0xEB5B10
 [[nodiscard]] OutPacket ScrollUpgradeResult(
     bool fever, game::constants::ScrollUpgradeResult result,
     const game::item::ItemSlot& before, const game::item::ItemSlot& after);

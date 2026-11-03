@@ -26,7 +26,7 @@ using mob::MobStatFlag;
 using skill::SkillId;
 using stat::CharacterTemporaryStat;
 
-// sub_D65120 0xD65D40 .. 0xD65E6F: attack 0 of these skills is magic
+// CSummonedBase::LoadAttackInfo 0xD65D40 .. 0xD65E6F: attack 0 is magic
 constexpr std::array kMagicSummonedAttackSkills = {
     SkillId::kNoviceOzFlame,
     SkillId::kArchmageFirePoisonIfrit,
@@ -60,21 +60,21 @@ constexpr std::array kSelfDestructSummonedSkills = {
     SkillId::kCannonShooter4AnchorsAweigh,
     SkillId::kUnknownKanna2Skill10,
 };
-// sub_D43970: TryDoingAttack returns at once for these
+// is_flamewizard_summon_skill 0xD43970: TryDoingAttack returns at once
 constexpr std::array kFlameElementalSkills = {
     SkillId::kFlameWizardFlameElemental,
     SkillId::kFlameWizard2GreaterFlameElemental,
     SkillId::kFlameWizard3GrandFlameElemental,
     SkillId::kFlameWizard4FinalFlameElemental,
 };
-// sub_D65120 0xD65CE5: attack 1 of this skill is magic
+// CSummonedBase::LoadAttackInfo 0xD65CE5: attack 1 of this skill is magic
 constexpr int32_t kSecondSummonedAttack = 1;
 // CSummoned::Init 0xD5FE80: the CSummoned +0x114 nAssistType that makes an
 // Evil Eye take Domination's damage
 constexpr int32_t kAttackAssistType = 1;
 // PDamageForSvM 0xD2B783: the SpiritLink n whose skill's v is added
 constexpr SkillId kSpiritLinkRateSkill = SkillId::kValkyrieAllAboard15;
-// sub_D03490 a5 / a6, which the SvM functions pass as 0
+// calc_accr 0xD03490 a5 / a6, which the SvM functions pass as 0
 constexpr int32_t kSummonedHitPsdAr = 0;
 constexpr int32_t kSummonedHitTemporaryAr = 0;
 // PDamageForSvM 0xD2B0A5: a fixDamage mob takes half GetFixedDamage
@@ -147,7 +147,7 @@ std::optional<int32_t> RunSummonedPrefix(const CalcDamageRandoms& randoms,
   return std::nullopt;
 }
 
-// sub_D03DE0 with the SvM arguments: no add, no cap raise, no reset
+// get_damage_adjusted_by_elemAttr 0xD03DE0, SvM: no add, cap raise or reset
 double ApplySummonedElement(const double damage, const CalcDamageUser& user,
                             const CalcDamageSkill& skill,
                             const CalcDamageMob& mob,
@@ -196,7 +196,7 @@ double ApplySummonedMobZone(const CalcDamageUser& user,
          damage / kPercent;
 }
 
-// sub_CDE970: Robot Mastery's x while it is learned
+// get_mechanic_mastery 0xCDE970: Robot Mastery's x while it is learned
 int32_t GetRobotMasteryRate(const CalcDamageUser& user) {
   const LearnedSkill robot = Learned(user, SkillId::kMechanic4RobotMastery);
   if (robot.level <= 0 || robot.entry == nullptr) {

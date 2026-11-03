@@ -435,11 +435,11 @@ OutPacket UserSetCustomizeEffect(const ::lonems::user::User& user) {
   return packet;
 }
 
-// sub_15689A0 (CUserRemote avatar modified) reads the same rings as Init
+// CUser::OnAvatarModified 0x15689A0 reads the same rings as Init
 OutPacket UserAvatarModified(const ::lonems::user::User& user) {
-  // sub_15689A0 flag 1: AvatarLook::Decode into CUser+184
+  // CUser::OnAvatarModified 0x15689A0 flag 1: AvatarLook::Decode into CUser+184
   constexpr uint8_t kAvatarModifiedLook = 0x01;
-  // sub_15689A0 flag 8: the second AvatarLook, the Zero sub look
+  // CUser::OnAvatarModified 0x15689A0 flag 8: the Zero sub AvatarLook
   constexpr uint8_t kAvatarModifiedZeroSubLook = 0x08;
   const game::character::CharacterData& character = user.character_data();
   const user::RemoteUserState& remote = user.remote_state();

@@ -87,14 +87,17 @@ class SecondaryStat {
   [[nodiscard]] int32_t GetJump(const TemporaryStats& temporary,
                                 int32_t psd_jump) const;
   // SecondaryStat::GetIncSpeed 0xD04D40: CTS Speed with the viper charge
-  [[nodiscard]] int32_t GetIncSpeed(const character::CharacterData& character,
-                                    const TemporaryStats& temporary) const;
-  // sub_D044A0: CTS ACC with the viper charge
-  [[nodiscard]] int32_t GetIncAcc(const character::CharacterData& character,
-                                  const TemporaryStats& temporary) const;
-  // sub_D04610: CTS EVA with the viper charge
-  [[nodiscard]] int32_t GetIncEva(const character::CharacterData& character,
-                                  const TemporaryStats& temporary) const;
+  [[nodiscard]] static int32_t GetIncSpeed(
+      const character::CharacterData& character,
+      const TemporaryStats& temporary);
+  // SecondaryStat::GetIncACC 0xD044A0: CTS ACC with the viper charge
+  [[nodiscard]] static int32_t GetIncAcc(
+      const character::CharacterData& character,
+      const TemporaryStats& temporary);
+  // SecondaryStat::GetIncEVA 0xD04610: CTS EVA with the viper charge
+  [[nodiscard]] static int32_t GetIncEva(
+      const character::CharacterData& character,
+      const TemporaryStats& temporary);
   // SecondaryStat::GetDecreasedSpeed 0xD07E70: slows after the clamp
   [[nodiscard]] static int32_t GetDecreasedSpeed(
       const TemporaryStats& temporary, int32_t speed);
@@ -131,10 +134,6 @@ class SecondaryStat {
   [[nodiscard]] int32_t dam_reflect() const { return dam_reflect_; }
   [[nodiscard]] int32_t meso_up_by_item() const { return meso_up_by_item_; }
   [[nodiscard]] int32_t item_up_by_item() const { return item_up_by_item_; }
-  // SecondaryStat +0x315C nViperEnergyCharge
-  [[nodiscard]] int32_t viper_energy_charge() const {
-    return viper_energy_charge_;
-  }
   // The item totals of an attack, rebuilt with the rest of SetFrom
   [[nodiscard]] const AttackItemOption& attack_item_option() const {
     return attack_item_option_;
@@ -154,10 +153,10 @@ class SecondaryStat {
   // SecondaryStat::ApplyItemOption 0xD0A3E0 and ApplyItemOptionR 0xD0A820
   void ApplyItemOption(const wz::ItemOptionLevelData* data,
                        SecondaryStatRateOption& rate);
-  // sub_D1EB40 0xD1EB40 and sub_D1F270 0xD1F270: one nebulite of an equip
+  // SecondaryStat::ApplyNebuliteOption 0xD1EB40 and ApplyNebuliteOptionR
   void ApplySocketOption(const wz::ItemOptionLevelData* data,
                          SecondaryStatRateOption& rate);
-  // sub_D09670: a cash item's attack, defense, ACC, EVA, jump, speed options
+  // SecondaryStat::ApplyCashItemOption 0xD09670: the cash item's stat options
   void ApplyCashItemOption(const item::CashItemOption& cash, int64_t now);
 
   int32_t inc_max_damage_ = 0;
@@ -198,8 +197,11 @@ class SecondaryStat {
   CharacterTemporaryStatFlag remote_flags_;
   uint8_t defense_state_ = 0;
   uint8_t pvp_damage_ = 0;
-  int32_t viper_energy_charge_ = 0;
 };
+
+// get_viper_charge_skill 0xCE2180: the last learned charge skill, 0 for none
+[[nodiscard]] int32_t GetViperChargeSkill(
+    const character::CharacterData& character);
 
 // is_vehicle 0x471CB0: a 190xxxx, 193xxxx or 199xxxx mount or a 1983xxx one
 [[nodiscard]] bool IsVehicle(int32_t vehicle_id);
@@ -210,9 +212,9 @@ class SecondaryStat {
 // SecondaryStat::IsSSFShootingVehicle 0xD07490
 [[nodiscard]] bool IsSsfShootingVehicle(const TemporaryStats& temporary);
 
-// sub_D05090: the bless skill's v (GetBlessSkill 0xD04EB0)
+// SecondaryStat::GetBlessIncACC 0xD05090: GetBlessSkill 0xD04EB0's v
 [[nodiscard]] int32_t GetBlessAcc(const TemporaryStats& temporary);
-// sub_D050D0: the bless skill's w (GetBlessSkill 0xD04EB0)
+// SecondaryStat::GetBlessIncEVA 0xD050D0: GetBlessSkill 0xD04EB0's w
 [[nodiscard]] int32_t GetBlessEva(const TemporaryStats& temporary);
 // SecondaryStat::GetBlessMPConReduce 0xD05110: the bless skill's mpConReduce
 [[nodiscard]] int32_t GetBlessMpConReduce(const TemporaryStats& temporary);
@@ -270,7 +272,7 @@ struct PhysicsStat {
     const TemporaryStats& temporary, const PassiveSkillData& psd,
     const ForcedStat& forced, int32_t field_id);
 
-// What the stat window (sub_12CE3C0) draws, with every buff applied
+// CUIStatDetail::Draw 0x12CE3C0: the stat window, with every buff applied
 struct StatWindow {
   int32_t pad = 0;
   int32_t mad = 0;

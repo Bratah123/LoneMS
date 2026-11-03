@@ -25,7 +25,7 @@ namespace lonems::game::field {
 
 namespace {
 
-// sub_C1D510 0xC1D623 hits a reactor only through events of type 0-4
+// CReactorPool::FindHitReactor 0xC1D510 at 0xC1D623: only events of type 0-4
 constexpr int32_t kMaxHitEventType = 4;
 // CReactorPool::CheckClick 0xC20D3B clicks only events of this type
 constexpr int32_t kClickEventType = 9;
@@ -134,7 +134,7 @@ std::optional<ReactorHitResult> ReactorPool::OnHit(
     LogRefused(user, request.object_id, "not hitable");
     return std::nullopt;
   }
-  // sub_C1D510 0xC1D9C1 skips a reactor whose quest is not in progress
+  // CReactorPool::FindHitReactor 0xC1D510 at 0xC1D9C1: quest must be active
   if (data.quest() != 0 &&
       (!std::in_range<uint16_t>(data.quest()) ||
        quest::GetQuestState(user.character_data(),

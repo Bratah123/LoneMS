@@ -39,7 +39,7 @@ constexpr int32_t kQuiverBloodScale = 10000;
 constexpr int32_t kQuiverPoisonScale = 100;
 // TEMPORARY_STAT 0xD7041B shows each count as two decimal digits
 constexpr int32_t kMaxQuiverArrows = 99;
-// sub_D6C660 takes QuiverCatridge extra 0 less one as the shown arrow
+// SecondaryStat::_ZtlSecureGet_xQuiverCatridge_ 0xD6C660: shows extra 0 less 1
 constexpr size_t kQuiverModeExtra = 0;
 
 enum class QuiverMode : int32_t {

@@ -12,7 +12,7 @@ namespace lonems::net::packets::user_remote {
 
 namespace {
 
-// sub_1568E20 u16 after DecodeForRemote, the delay the stats apply after
+// CUserRemote::OnSetTemporaryStat 0x1568E20: u16 delay after DecodeForRemote
 constexpr uint16_t kRemoteTemporaryStatSetDelay = 0;
 
 }  // namespace

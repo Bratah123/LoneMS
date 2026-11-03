@@ -130,7 +130,7 @@ LONEMS_DAMAGE_BRANCH_SKILL(DamageBranchStep::kPAfterDarkness, 0xD30F7D,
   }
 }
 
-// sub_C691A0 lists the skills whose prop kills a normal mob outright
+// CSkillInfo::IsPropDeathSkill 0xC691A0: prop kills a normal mob outright
 LONEMS_DAMAGE_BRANCH_SKILL(DamageBranchStep::kPAfterHit, 0xD31381,
                            SkillId::kKaiser4DragonBarrage,
                            SkillId::kKaiser4DragonBarrageTransfiguration,

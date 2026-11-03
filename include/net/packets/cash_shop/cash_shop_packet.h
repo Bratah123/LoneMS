@@ -21,23 +21,23 @@ using WishList = std::array<int32_t, game::character::kWishListCount>;
 enum class CashItemRequestType : uint8_t {
   // CCashShop::SendBuyRequest 0x5C9770
   kBuy = 2,
-  // sub_5C7E40
+  // CCashShop::SendNextGiftRequest 0x5C7E40
   kGift = 3,
   // No sender found. KMST SetWish 5 minus 1 like Buy and Gift, inferred
   kSetWish = 4,
-  // sub_5C00A0 by balance, 0x5D5690 by a 911xxxx commodity
+  // CCashShop::OnExItemSlot 0x5C00A0 by balance, 0x5D5690 by a 911xxxx item
   kIncSlotCount = 5,
-  // sub_5D6140, the 9116000 commodity
+  // CCashShop::OnBuyAllSlotInc 0x5D6140, the 9116000 commodity
   kIncAllSlotCount = 6,
-  // sub_5C04A0 by balance, 0x5D5690 by a 9110xxx commodity
+  // CCashShop::OnIncTrunkCount 0x5C04A0 by balance, 0x5D5690 by a 9110xxx item
   kIncTrunkCount = 7,
-  // sub_5CA580, a 5430xxx commodity
+  // CCashShop::OnIncCharacterSlotCount 0x5CA580, a 5430xxx commodity
   kIncCharSlotCount = 8,
-  // sub_5CAFC0, a 5550xxx commodity
+  // CCashShop::OnEnableEquipSlotExt 0x5CAFC0, a 5550xxx commodity
   kEnableEquipSlotExt = 10,
-  // sub_5BCDF0
+  // CCashShop::OnMoveCashItemLtoS 0x5BCDF0
   kMoveLtoS = 14,
-  // sub_5BD250
+  // CCashShop::OnMoveCashItemStoL 0x5BD250
   kMoveStoL = 15,
 };
 
@@ -50,22 +50,22 @@ enum class CashItemResultType : uint8_t {
   kBuyDone = 13,
   kBuyFailed = 14,
   kUseCouponFailed = 18,
-  // sub_5E2E70 moves to the next gift and turns the window back on
+  // CCashShop::OnCashItemResGiftFailed 0x5E2E70: next gift, window back on
   kGiftFailed = 21,
-  // sub_5DB920. A count below the client's, or above 96, disconnects it
+  // CCashShop::OnCashItemResIncSlotCountDone 0x5DB920: kicks < own or > 96
   kIncSlotCountDone = 22,
   kIncSlotCountFailed = 23,
-  // sub_5DBC30: the same check per tab, equal is allowed
+  // CCashShop::OnCashItemResIncAllSlotCountDone 0x5DBC30: per tab, equal is ok
   kIncAllSlotCountDone = 24,
   kIncAllSlotCountFailed = 25,
-  // sub_5DC040. A count not above the client's, or above 96, disconnects it
+  // CCashShop::OnCashItemResIncTrunkCountDone 0x5DC040: kicks <= own or > 96
   kIncTrunkCountDone = 26,
-  // sub_5E1990: u8 reason, and 0, 1 or 2 leave the shop
+  // CCashShop::OnCashItemResIncTrunkCountFailed 0x5E1990: u8 reason, 0-2 exit
   kIncTrunkCountFailed = 27,
-  // sub_5DC240. A count not above the client's, or above 32, disconnects it
+  // CCashShop::OnCashItemResIncCharacterSlotCountDone: kicks <= own or > 32
   kIncCharSlotCountDone = 28,
   kIncCharSlotCountFailed = 29,
-  // sub_5DC620
+  // CCashShop::OnCashItemResEnableEquipSlotExtDone 0x5DC620
   kEnableEquipSlotExtDone = 32,
   kEnableEquipSlotExtFailed = 33,
   kMoveLtoSDone = 34,
@@ -78,57 +78,57 @@ enum class CashItemResultType : uint8_t {
 enum class CashShopActionRequest : uint8_t {
   // CCashShop::SendOpenCategoryRequest 0x5C8670: u32 category idx
   kOpenCategory = 0x65,
-  // sub_5BD800 from the exit path sub_5C3670: u32 n, n x u32 cart SN
+  // CCashShop::SendCartRequest 0x5BD800 on ExitCashShop: u32 n, n x u32 SN
   kCart = 0x66,
-  // sub_5BD610: u8 favorites view open, u32 SN (inferred add and remove)
+  // CCashShop::SendFavoriteRequest 0x5BD610: u8 view open, u32 SN (inferred)
   kAddFavorite = 0x67,
   kRemoveFavorite = 0x68,
-  // sub_5BD580: u32 SN (inferred like and unlike)
+  // CCashShop::SendLikeRequest 0x5BD580: u32 SN (inferred like and unlike)
   kLike = 0x69,
   kUnlike = 0x6A,
-  // sub_5BD6D0: u32 n, n x u32 item id
+  // CCashShop::SendSearchRequest 0x5BD6D0: u32 n, n x u32 item id
   kSearch = 0x6B,
   // CCashShop::SendOpenFavoritesRequest 0x5BD900, empty
   kOpenFavorites = 0x6D,
-  // sub_5BEF70 for each listed 5533 item: u32 SN, u32 item id
+  // CCashShop::SendRandomBoxInfoRequest 0x5BEF70 per 5533 item: u32 SN, u32 id
   kRandomBoxInfo = 0x6F,
 };
 
-// LP 1130 (sub_6114C0) type byte, each a list the window keeps
+// LP 1130 CClientSocket::OnCashShopInfo 0x6114C0 types, lists the window keeps
 enum class CashShopInfoType : uint8_t {
   kCategories = 3,
-  // sub_6796D0 switches the main pane to Home on this one
+  // CCashShopMainPane::SetItemList 0x6796D0 switches to Home on this one
   kBanner = 4,
   kTopSellers = 5,
   kSpecialItems = 6,
   kFeaturedItems = 8,
-  // sub_654E80, the RightMenu Special Sale box
+  // CCashShopRightMenu::SetSpecialSale 0x654E80, the RightMenu Special Sale box
   kSpecialSale = 9,
   // CCashShop+21480, sent back by CP 827 kCart on exit
   kCart = 10,
 };
 
-// LP 1131 (sub_611950) type byte
+// LP 1131 (CClientSocket::OnCashShopAction 0x611950) type byte
 enum class CashShopActionResultType : uint8_t {
   kCategoryItems = 11,
   kSearchResult = 13,
-  // sub_5B6E20(SN, type == 14) (inferred added and removed)
+  // CCashShop::OnFavoriteResult 0x5B6E20(SN, type == 14), kinds inferred
   kFavoriteAdded = 14,
   kFavoriteRemoved = 16,
   kFavorites = 18,
 };
 
-// sub_6114C0 / sub_611950 list mode
+// CClientSocket::OnCashShopInfo 0x6114C0 / OnCashShopAction 0x611950 list mode
 enum class CashShopListMode : uint8_t {
-  // sub_60F2C0 pops the type's error, the u8 after it is the code
+  // CCashShop::OnListFailed 0x60F2C0 pops the type's error, u8 code follows
   kFailed = 0,
-  // Appends, then hands the whole pending list to sub_5C4300
+  // Appends, then hands the pending list to CCashShop::SetItemList 0x5C4300
   kShow = 1,
   // Appends to the pending list at 0x1E1F980 and shows nothing
   kAppend = 2,
 };
 
-// sub_60F2C0 codes
+// CCashShop::OnListFailed 0x60F2C0 codes
 enum class CashShopListFailCode : uint8_t {
   // Type 11 pops StringPool 10471, no information for that category
   kNoCategory = 0,
@@ -136,7 +136,7 @@ enum class CashShopListFailCode : uint8_t {
   kNoSearchResults = 3,
 };
 
-// sub_611950 type 14 / 16 codes after u8 0
+// CClientSocket::OnCashShopAction 0x611950 type 14 / 16 codes after u8 0
 enum class FavoriteFailCode : uint8_t {
   // StringPool 12668 "An unknown error occurred."
   kUnknown = 0,
@@ -144,7 +144,7 @@ enum class FavoriteFailCode : uint8_t {
   kTooMany = 5,
 };
 
-// sub_611950 type 14 / 16 code 5 (StringPool 10474) names this cap
+// CClientSocket::OnCashShopAction 0x611950 type 14 / 16 code 5 names this cap
 inline constexpr size_t kMaxCashShopFavorites = 50;
 
 // CP 821 Buy after the type byte (CCashShop::SendBuyRequest 0x5C9770)
@@ -163,7 +163,7 @@ struct BuyRequest {
   void Decode(InPacket& packet);
 };
 
-// CP 821 MoveLtoS after the type byte (sub_5BCDF0)
+// CP 821 MoveLtoS after the type byte (CCashShop::OnMoveCashItemLtoS 0x5BCDF0)
 struct MoveLtoSRequest {
   int64_t cash_item_sn = 0;
   uint8_t tab = 0;
@@ -172,7 +172,7 @@ struct MoveLtoSRequest {
   void Decode(InPacket& packet);
 };
 
-// CP 821 MoveStoL after the type byte (sub_5BD250)
+// CP 821 MoveStoL after the type byte (CCashShop::OnMoveCashItemStoL 0x5BD250)
 struct MoveStoLRequest {
   int64_t cash_item_sn = 0;
   uint8_t tab = 0;
@@ -241,7 +241,7 @@ struct LockerCounts {
 [[nodiscard]] OutPacket MoveStoLDone(
     const game::cash_shop::CashLockerItem& item);
 
-// LP 1130 type 3 (sub_5C4140): mode 1, then every tree node
+// LP 1130 type 3, CCashShop::SetCategories 0x5C4140: mode 1, every tree node
 [[nodiscard]] OutPacket CashShopCategories(
     std::span<const game::cash_shop::CashShopCategory> categories);
 
@@ -259,7 +259,7 @@ struct LockerCounts {
     std::span<const uint32_t> items,
     const game::cash_shop::CashShopViewer& viewer);
 
-// LP 1131 list type with mode 0: sub_60F2C0 pops the code's message
+// CCashShop::OnListFailed 0x60F2C0: LP 1131 mode 0 pops the code's message
 [[nodiscard]] OutPacket CashShopActionListFailed(CashShopActionResultType type,
                                                  CashShopListFailCode code);
 

@@ -54,7 +54,7 @@ LONEMS_DAMAGE_BRANCH_SKILL(DamageBranchStep::kPSkillDamage, 0xD32279,
   context.skill_damage = context.skill.data.y();
 }
 
-// sub_C6F520 picks the jaguar skills, whose damage is their dummy skill's
+// is_jaguar_damage_dumy_skill 0xC6F520: damage is their dummy skill's
 LONEMS_DAMAGE_BRANCH_SKILL(
     DamageBranchStep::kPSkillDamageChain, 0xD324FF,
     SkillId::kWildHunterSummonJaguar1007, SkillId::kWildHunterSummonJaguar1008,
@@ -104,7 +104,7 @@ LONEMS_DAMAGE_BRANCH_ANY(DamageBranchStep::kPShadowPartner, 0xD3430B) {
   }
 }
 
-// sub_C6E810: Jaguar Rawr, Dash N Slash, Swipe and Sonic Roar
+// is_jaguar_melee_attack_skill 0xC6E810: Rawr, Dash N Slash, Swipe, Sonic Roar
 constexpr std::array<int32_t, 4> kJaguarBoostSkills = {
     33101002, skill::SkillIdValue(SkillId::kWildHunter2DashNSlash1215),
     33111006, 33121002};

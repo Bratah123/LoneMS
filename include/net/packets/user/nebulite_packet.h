@@ -21,7 +21,7 @@ namespace lonems::net::packets::user {
 // LP 460, CUser::OnShowFusionEffect 0x1412D30
 [[nodiscard]] OutPacket UserShowFusionEffect(uint32_t character_id);
 
-// LP 1223 to the socket creator (sub_DC23A0) or the Zero UI (0xE996E0)
+// LP 1223 to CUISocketCreator::OnSocketAddResult 0xDC23A0 or Zero UI 0xE996E0
 [[nodiscard]] OutPacket SocketAddResult(
     game::constants::SocketAddResult result);
 

@@ -54,11 +54,10 @@ constexpr auto kBulletWeaponTypes = std::to_array<WeaponType>({
 // CItemInfo::CheckUseRequirement 0x99A8E0 allows any item in 6900010xx
 constexpr int32_t kAnyItemFieldGroup = 6'900'010;
 constexpr int32_t kFieldGroupDivisor = 100;
-// sub_91FE10 and 0x99AAD8: the field types no item is usable in
+// is_randomdrop_field_type 0x91FE10: CheckUseRequirement refuses items here
 constexpr auto kNoItemFieldTypes = std::to_array<int32_t>({46, 50, 53, 86});
 
-// CField::vfunc 0x4C (sub_7B5500) outside PvP, so the IceKnight levels at
-// 0, 1 and 2 never apply and IceKnight only sets the mastery
+// CField::GetPvPModeLevel 0x7B5500 outside PvP: IceKnight only sets mastery
 constexpr int32_t kIceKnightMastery = 100;
 // dbl_1B095F8, the mastery fraction GetMaxDamage caps at
 constexpr double kMaxMasteryRate = 0.95;
@@ -296,7 +295,7 @@ int32_t GetWindowDamageRate(const character::CharacterData& character,
   return util::AddWrapped(temporary.GetValue(Cts::kIndieDamR), rate);
 }
 
-// sub_D05200: a Kanna's fan adds Kasen's damR
+// CalcDamage_GetKannaFanDamR 0xD05200: a Kanna's fan adds Kasen's damR
 int32_t GetKasenDamageRate(const character::CharacterData& character,
                            const CalcDamageSkillSource& skills,
                            const int32_t weapon_type) {
@@ -312,7 +311,7 @@ int32_t GetKasenDamageRate(const character::CharacterData& character,
   return LevelDataAt(*kasen.entry, kasen.level).dam_r();
 }
 
-// sub_D2ADA0: Shimada Heart raises a Hayato's max by PDD / x percent
+// CalcDamage_ApplyShimadaHeart 0xD2ADA0: raises the max by PDD / x percent
 double ApplyShimadaHeart(const double max,
                          const character::CharacterData& character,
                          const stat::BasicStat& basic,

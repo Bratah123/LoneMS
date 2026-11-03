@@ -89,8 +89,8 @@ inline constexpr size_t kMaxAreaDotTargets = 15;
 inline constexpr size_t kMaxAreaDotMobs = 32;
 // How far a CP 109 target may lie outside its area's rect
 inline constexpr int32_t kAreaDotRectSlack = 60;
-// Grenades one user keeps in the air: a Frozen Orb lives 4 s, cools 5 s
-inline constexpr size_t kMaxGrenades = 2;
+// Grenades one user keeps in the air: Energy Vortex lives 1.2 s, recasts 0.5 s
+inline constexpr size_t kMaxGrenades = 3;
 // Past its time plus this the server ends a grenade the client never closed
 inline constexpr std::chrono::milliseconds kGrenadeLifeSlack{1000};
 // Rush bomb times mix units (2221012 is in ms), so the fallback is capped
@@ -116,7 +116,7 @@ inline constexpr int32_t kTownPortalCastSlack = kPartySkillRangeSlackX;
 // CTownPortalPool::TryEnterTownPortal 0xD95F10 door rect half sizes
 inline constexpr int32_t kTownPortalHalfWidth = 20;
 inline constexpr int32_t kTownPortalHalfHeight = 50;
-// sub_153B4B0: no Mystic Door within this of a portal
+// CUserLocal::DoActiveSkill_TownPortal 0x153B4B0: no door this near a portal
 inline constexpr int32_t kTownPortalPortalDistance = 50;
 // DoActiveSkill_RequestRecoveryArea 0x1544020: no fountain this near a portal
 inline constexpr int32_t kHolyFountainPortalDistance = 60;
@@ -129,6 +129,12 @@ inline constexpr int32_t kShadowStarsItemBase = 2069999;
 inline constexpr int32_t kInfinityBlastItemBase = 2329999;
 // aDiceInfo IMPr on dice face 7, which no Skill.wz key holds
 inline constexpr int32_t kUnknownDiceFaceSevenValue = 20;
+// How long Stun Mastery's stun lasts, which no Skill.wz key holds
+inline constexpr std::chrono::seconds kStunMasteryDuration{2};
+// The UnityOfPower stacks Power Unity's text allows
+inline constexpr int32_t kPowerUnityMaxStacks = 4;
+// The 5120011 SkillValues slot: the steady ms Pirate's Revenge may fire again
+inline constexpr size_t kViperRevengeReadyValue = 0;
 // The mark burn deals nothing, CMob::DotDamageUpdate 0xAD4240 skips it
 inline constexpr int32_t kMarkBurnDamage = 0;
 // The mark burn's tInterval, which no client code reads for a mark

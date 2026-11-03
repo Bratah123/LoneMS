@@ -16,7 +16,7 @@
 
 namespace lonems::world {
 
-// sub_A2E3D0: kHighPopulation warns (StringPool 1785) then opens channels
+// CUIChannelSelect::SetUserLimitResult 0xA2E3D0: StringPool 1785, then opens
 enum class UserLimitWarning : uint8_t {
   kNormal = 0,
   kHighPopulation = 1,

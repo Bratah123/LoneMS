@@ -19,7 +19,7 @@ struct CharacterInfoRequest {
   uint8_t ui_state = 0;
   // CWvsContext::GetPhoto for the character id found nothing
   bool photo_missing = false;
-  // sub_6A0A80 of the requester's field: a Star Planet field
+  // is_starplanet_field 0x6A0A80 of the requester's field: a Star Planet field
   bool star_planet_field = false;
   // Caller argument 5: the Star Planet friend list asks by name
   bool has_name = false;

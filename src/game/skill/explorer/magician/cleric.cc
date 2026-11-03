@@ -318,7 +318,7 @@ LONEMS_SKILL_EVENT(SkillId::kClericHeal, SkillEvent::kFieldTick) {
   }
 }
 
-// sub_1534EE0 sends the CP 229 heal, then its CP 107 hits the undead
+// CUserLocal::DoActiveSkill_Heal 0x1534EE0: CP 229 heals, then CP 107 hits
 LONEMS_SKILL_HANDLER(SkillId::kClericHeal) {
   const wz::SkillLevelData data = skill.GetLevelData(level);
   user.ApplyPartyHeal(skill, level,

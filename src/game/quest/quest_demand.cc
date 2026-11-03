@@ -28,9 +28,9 @@ namespace {
 using character::CharacterData;
 
 constexpr int64_t kMillisPerMinute = 60'000;
-// sub_BFA120 weeklyRepeat: done on weekday w, it reopens 8 - w days later
+// CQuestMan::CheckStartDemand 0xBFA120: done on weekday w, back in 8 - w days
 constexpr int64_t kWeeklyRepeatReopenBase = 8;
-// sub_BFA120 weeklyRepeat: done on a Sunday (w = 0), it reopens a day later
+// CQuestMan::CheckStartDemand 0xBFA120: done on Sunday (w = 0), back in 1 day
 constexpr int64_t kWeeklyRepeatSundayDelay = 1;
 // Check.img start / end dates are YYYYMMDDHHMM, some stop at the hour
 constexpr size_t kDateMinuteDigits = 12;

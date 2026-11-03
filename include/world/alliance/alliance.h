@@ -37,7 +37,7 @@ struct Alliance {
   void AddGuild(uint32_t guild_id);
   void RemoveGuild(uint32_t guild_id);
 
-  // ALLIANCEDATA::Decode sub_6CA180
+  // ALLIANCEDATA::Decode 0x6CA180
   void Encode(net::OutPacket& packet) const;
 };
 
@@ -66,7 +66,7 @@ enum class AllianceRefusal : uint8_t {
 // The name rule an alliance name must pass, the same as a guild name
 [[nodiscard]] bool IsValidAllianceName(std::string_view name);
 
-// sub_FBF0C0: grades 1-3 named, grade 4 empty only with grade 5 empty
+// CGuildUnionConfigDlg::OnChangeGradeName 0xFBF0C0: grades 1-3 named, no gaps
 [[nodiscard]] bool IsValidAllianceGradeNames(
     const std::array<std::string, kAllianceGradeCount>& names);
 

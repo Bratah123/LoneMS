@@ -116,12 +116,12 @@ constexpr auto kEventSkills = std::to_array<SkillId>({
     SkillId::kCommonVirtueBlessing1036,
 });
 
-// sub_C6F570 0xC6F570: the Commerci skills that read the vessel level
+// is_commerci_vessel_skill 0xC6F570: the skills that read the vessel level
 constexpr SkillRange kVoyageActionBarSkills{
     .first = SkillId::kCommon2FireCannon,
     .last = SkillId::kCommon2MagicArrowShower};
 
-// sub_14CF8F0: QuestEx 26467 keys that name the chosen soul skills
+// CUserLocal::ValidateSkillBonus 0x14CF8F0: QuestEx 26467 soul skill keys
 constexpr uint16_t kSoulSkillQuest = 26467;
 constexpr std::string_view kSoulSkillKey = "skillid";
 constexpr std::string_view kSoulSkillSecondKey = "skillidH";
@@ -134,7 +134,7 @@ constexpr std::string_view kEpicSkillLevelKey = "level";
 
 // GetSkillLevel gives an Evan this skill at level 1
 constexpr SkillId kEvanAlwaysOneSkill = SkillId::kEvanJrDragonFlight;
-// sub_C6D910 0xC6D910
+// is_nothave_common_doublejump_skill 0xC6D910
 constexpr SkillId kAlwaysOneCommonSkill = SkillId::kCommonFlashJump;
 
 // is_actionbar_skill 0x781B70 and is_actionbar_activate_skill 0x781B30
@@ -195,7 +195,7 @@ constexpr int32_t kPassiveSkillParity = 2;
 // CChangeSkillIDMan::GetPoseFromSkillID 0xC6D3E0 poses
 constexpr int32_t kFallingMoonPose = 1;
 constexpr int32_t kRisingSunPose = 2;
-// sub_C72C20 moves an invisible pose skill to its other pose's id
+// CChangeSkillIDMan::GetParentSkillID 0xC72C20: the id step to the other pose
 constexpr int32_t kPoseSkillIdStep = 100;
 constexpr auto kPoseJobs =
     std::to_array<Job>({Job::kSoulFighter, Job::kSoulFighter2,
@@ -299,7 +299,7 @@ constexpr SkillId kZeroLinkOriginal = SkillId::kZeroJrRhinneBlessing;
 constexpr SkillId kZeroLinkLevelSkill = SkillId::kUnknownZeroJrSkill280;
 // The Cannoneer sub job of get_linked_race_effect_skill_for_job 0xC6F010
 constexpr int32_t kCannonShooterSubJob = 2;
-// sub_16CCA70: a Cygnus original never goes to a Cygnus (job / 1000 == 1)
+// is_job_valid_for_duplicated_skill 0x16CCA70: no Cygnus original to a Cygnus
 constexpr int32_t kCygnusRace = 1;
 constexpr int32_t kJobsPerRace = 1000;
 
@@ -309,7 +309,7 @@ constexpr int32_t kBlessingOfTheFairyIndex =
 constexpr int32_t kEmpressBlessingIndex =
     SkillIdValue(SkillId::kNoviceEmpressBlessing);
 
-// sub_C70580 0xC70580: the ring a novice skill id needs equipped
+// get_equipped_skill_item 0xC70580: the ring a novice skill id needs equipped
 struct RingSkill {
   SkillId skill;
   int32_t item_id;
@@ -332,11 +332,11 @@ constexpr auto kRingSkills = std::to_array<RingSkill>({
     {.skill = SkillId::kCommon2GoddessGuard1149, .item_id = 1112932},
     {.skill = SkillId::kCommon2GoddessGuard1150, .item_id = 1112932},
 });
-// sub_C70580 on the novice id: each heaven skill has its own ring
+// get_equipped_skill_item 0xC70580 on the novice id: a ring per heaven skill
 constexpr SkillRange kHeavenRingSkills{.first = SkillId::kCommon2SunHeaven,
                                        .last = SkillId::kCommon2WindHeaven};
 constexpr int32_t kFirstHeavenRingItem = 1114232;
-// sub_C6B200 0xC6B200 on the raw id: each sylph skill has its own ring
+// get_onix_ring_item_by_Skill 0xC6B200 on the raw id: a ring per sylph skill
 constexpr SkillRange kSylphRingSkills{.first = SkillId::kCommonElementalSylph,
                                       .last = SkillId::kCommonAngelSylph};
 constexpr int32_t kFirstSylphRingItem = 1114200;
@@ -345,9 +345,9 @@ constexpr int32_t kFirstSylphRingItem = 1114200;
 constexpr int16_t kFirstEquipedPart = 1;
 constexpr int16_t kLastEquipedPart = 65;
 
-// sub_14CF8F0 never raises this skill by CTS CombatOrders
+// CUserLocal::ValidateSkillBonus 0x14CF8F0: CTS CombatOrders never raises it
 constexpr SkillId kCombatOrdersSkill = SkillId::kKnightCombatOrders;
-// The inner ability whose passivePlus raises every passive (sub_14CF8F0)
+// CUserLocal::ValidateSkillBonus 0x14CF8F0: passivePlus raises every passive
 constexpr SkillId kPassiveLevelAbility =
     SkillId::kInnerAbilityPassiveSkillLevel1;
 
@@ -450,7 +450,7 @@ void AddValue(std::vector<SkillLevelValue>& values, const int32_t skill_id,
   values.insert(found, SkillLevelValue{.skill_id = skill_id, .value = value});
 }
 
-// sub_1497790 0x14978F3 inserts a level only above the one it holds, 0 at first
+// CUserLocal::ValidateEquipmentSkill 0x1497790 at 0x14978F3: max, from 0
 void KeepHigherValue(std::vector<SkillLevelValue>& values,
                      const int32_t skill_id, const int32_t value) {
   const auto found = std::ranges::lower_bound(values, skill_id, {},
@@ -473,12 +473,12 @@ void AddGrowthAbility(
   }
 }
 
-// sub_1497790 0x14979AC skips NonBPEquip arrays 2 and 5
+// ValidateEquipmentSkill 0x1497790 at 0x14979AC skips NonBPEquip arrays 2, 5
 [[nodiscard]] bool IsSkippedFixLevelArray(const uint8_t array) {
   return array == 2 || array == 5;
 }
 
-// sub_14CF8F0 0x14D0660 skips NonBPEquip arrays 2, 5 and 8
+// ValidateSkillBonus 0x14CF8F0 at 0x14D0660 skips NonBPEquip arrays 2, 5, 8
 [[nodiscard]] bool IsSkippedGrowthArray(const uint8_t array) {
   return array == 2 || array == 5 || array == 8;
 }
@@ -591,7 +591,7 @@ void AddEpicSkills(const wz::ItemTemplate& item, RealEquipSkillBonus& bonus) {
   return skill_id % kSkillThousands / kPoseSkillIdStep;
 }
 
-// sub_C72C20 0xC72C20: the other pose's skill when this one is invisible
+// CChangeSkillIDMan::GetParentSkillID 0xC72C20: invisible -> other pose's skill
 [[nodiscard]] int32_t ChangePoseSkillId(const int32_t skill_id,
                                         const bool invisible) {
   const int32_t pose = GetPoseFromSkillId(skill_id);
@@ -604,7 +604,7 @@ void AddEpicSkills(const wz::ItemTemplate& item, RealEquipSkillBonus& bonus) {
   return skill_id;
 }
 
-// sub_930240: CItemInfo +0x2A4, the Item.wz skillCast skills
+// CItemInfo::GetConsumeItemSkill 0x930240: CItemInfo +0x2A4, Item.wz skillCast
 [[nodiscard]] bool IsSkillCastSkill(const int32_t skill_id) {
   static const std::vector<int32_t> skills = [] {
     std::vector<int32_t> out;
@@ -1196,7 +1196,7 @@ int32_t GetBundleItemMaxPerSlot(const CharacterData& character,
   if (level.level <= 0 || level.entry == nullptr) {
     return slot_max;
   }
-  // sub_4C7A20 reads the level data's y (+684)
+  // SKILLLEVELDATA::_ZtlSecureGet_nY 0x4C7A20 reads the level data's y (+684)
   return slot_max + level.entry->GetLevelData(level.level).y();
 }
 
@@ -1524,11 +1524,11 @@ void BuildSkillLevelBonus(const CharacterData& character,
       GetSkillLevel(character, soul).level > 0) {
     AddValue(out.record_ex, soul, kSoulSkillLevelBonus);
   }
-  // sub_14CF8F0 adds an epic item's levels with no learned check
+  // CUserLocal::ValidateSkillBonus 0x14CF8F0: epic levels with no learned check
   for (const EpicItemSkill& epic : real_equip.epic_skills_view()) {
     AddValue(out.record_ex, epic.skill_id, epic.level);
   }
-  // sub_14CF8F0 0x14D0129 adds a growth level's Skill rows the same way
+  // ValidateSkillBonus 0x14CF8F0 at 0x14D0129: growth Skill rows the same way
   for (const wz::GrowthAbility* ability : real_equip.growth_abilities_view()) {
     for (const wz::GrowthSkill& skill : ability->skills) {
       AddValue(out.record_ex, skill.skill_id, skill.level);

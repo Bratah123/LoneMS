@@ -439,7 +439,7 @@ constexpr int32_t kPetEquipSuitRangeBase = 1'800'000;
 constexpr int32_t kPetEquipSuitRangeFirst = 2300;
 constexpr int32_t kPetEquipSuitRangeEnd = 3000;
 constexpr int32_t kPetItemCategory = 500;
-// sub_5B2590: the suit bitset holds 19 words
+// CItemInfo::EQUIPITEM::TestPetSuitBit 0x5B2590: the suit bitset holds 19 words
 constexpr int32_t kPetEquipSuitBits = 608;
 
 bool HasPetEquipSuits(const int32_t item_id) {
@@ -944,7 +944,7 @@ bool ItemInfo::IsItemSuitedForPet(const int32_t equip_item_id,
 
 namespace {
 
-// sub_975B10 reads type, arg1 .. arg4 with get_int32 0 when the block exists
+// CItemInfo::LoadDamageByEquipUpgrade 0x975B10: type, arg1 .. arg4, default 0
 EquipUpgradeFormula ReadEquipUpgradeFormula(const WzProperty block) {
   if (!block.valid()) {
     return {};
@@ -956,7 +956,7 @@ EquipUpgradeFormula ReadEquipUpgradeFormula(const WzProperty block) {
                              .arg4 = block.GetInt("arg4", 0)};
 }
 
-// sub_975B10 reads children "0" .. "n - 1" for n children and skips a 0
+// CItemInfo::LoadDamageByEquipUpgrade 0x975B10: children 0 .. n - 1, skips a 0
 template <typename Visit>
 void ForEachListedId(const WzProperty list, Visit visit) {
   std::array<char, 12> buffer{};
@@ -999,7 +999,7 @@ void ItemInfo::LoadDamageByEquipUpgrade(
     return std::pair(item.item_id, item.group);
   });
   std::ranges::stable_sort(equip_upgrade_mobs_, {}, &EquipUpgradeMob::mob_id);
-  // sub_975B10 throws on a mob a second group lists, so none does
+  // CItemInfo::LoadDamageByEquipUpgrade 0x975B10 throws on a mob in two groups
   const auto [first, last] =
       std::ranges::unique(equip_upgrade_mobs_, {}, &EquipUpgradeMob::mob_id);
   if (first != last) {

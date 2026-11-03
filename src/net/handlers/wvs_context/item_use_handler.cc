@@ -108,7 +108,7 @@ bool UseCubeCashItem(user::User& client, net::InPacket& packet,
   return true;
 }
 
-// CP 172 types 134 (sub_DC82D0) and 135 (sub_DC89E0). False when not one
+// CP 172 types 134 / 135, CUIAlienCube / CUINebuliteDiffuser::SendUseRequest
 bool UseNebuliteCashItem(user::User& client, net::InPacket& packet,
                          const int16_t position, const int32_t item_id) {
   const auto now = std::chrono::steady_clock::now();

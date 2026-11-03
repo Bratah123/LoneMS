@@ -13,7 +13,7 @@ namespace lonems::game::combat {
 // is_soul_mp_summon_skill
 [[nodiscard]] bool IsSoulMpSummonSkill(int32_t skill_id);
 
-// SummonedAttackInfo +24 (sub_D65120): the attack calls MDamageForSvM
+// CSummonedBase::LoadAttackInfo+0x10 -> SummonedAttackInfo+24: MDamageForSvM
 [[nodiscard]] bool IsMagicSummonedAttack(int32_t skill_id,
                                          int32_t attack_index);
 
@@ -37,7 +37,7 @@ namespace lonems::game::combat {
 
 // is_self_destruct_summon_skill 0xC696F0
 [[nodiscard]] bool IsSelfDestructSummonedSkill(int32_t skill_id);
-// sub_D43970: the Flame Elementals, which TryDoingAttack returns for at once
+// is_flamewizard_summon_skill 0xD43970: TryDoingAttack returns at once
 [[nodiscard]] bool IsFlameElementalSummonedSkill(int32_t skill_id);
 // TryDoingAttack 0xD58017: the fixed damage, then IsVulnerableTo
 [[nodiscard]] int32_t ApplySummonedMobRules(const wz::MobTemplate& mob,

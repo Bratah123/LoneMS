@@ -21,7 +21,7 @@ constexpr uint32_t kOneSkillCooltime = 1;
 // CUserLocal::OnSeverAckMobZoneStateChange 0x148BEA0 reads this u8, unused
 constexpr uint8_t kMobZoneStateAck = 1;
 
-// sub_1532A10 writes 0 here (0x1532A8A), and CUser::OnEffect case 9 drops it
+// CUserLocal::SendBlinkLgihtEffectRequest 0x1532A10 writes 0, OnEffect drops it
 constexpr uint8_t kUnusedSkillSpecialByte = 0;
 
 // 0x1504C9A: nonzero calls CWvsContext::SetInGameBlackFrame on set

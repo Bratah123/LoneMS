@@ -211,10 +211,13 @@ add_library(lonems_core OBJECT
     src/game/skill/explorer/magician/priest.cc
     src/game/skill/explorer/magician/wizard_fire_poison.cc
     src/game/skill/explorer/magician/wizard_thunder_cold.cc
+    src/game/skill/explorer/pirate/buccaneer.cc
     src/game/skill/explorer/pirate/captain.cc
     src/game/skill/explorer/pirate/gunslinger.cc
+    src/game/skill/explorer/pirate/infighter.cc
     src/game/skill/explorer/pirate/pirate.cc
     src/game/skill/explorer/pirate/valkyrie.cc
+    src/game/skill/explorer/pirate/viper.cc
     src/game/skill/explorer/rogue/assassin.cc
     src/game/skill/explorer/rogue/hermit.cc
     src/game/skill/explorer/rogue/night_lord.cc

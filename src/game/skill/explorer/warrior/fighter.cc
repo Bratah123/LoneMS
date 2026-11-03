@@ -123,7 +123,7 @@ LONEMS_SKILL_HANDLER(SkillId::kFighterWeaponBooster) {
   user.SetTemporaryStat(std::span(&booster, 1));
 }
 
-// sub_CE0A50 absorbs PowerGuard n percent, only for jobs 110 to 112
+// get_damage_reduce_by_powerguard 0xCE0A50: absorbs n percent, jobs 110 to 112
 LONEMS_SKILL_HANDLER(SkillId::kFighterRage) {
   const wz::SkillLevelData data = skill.GetLevelData(level);
   const stat::TemporaryStatClock::time_point now =

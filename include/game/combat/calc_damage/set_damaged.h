@@ -16,6 +16,10 @@ struct EquippedItems;
 struct EquipUpgradeCounts;
 }  // namespace lonems::game::stat
 
+namespace lonems::game::skill {
+class SkillValues;
+}  // namespace lonems::game::skill
+
 namespace lonems::wz {
 class MobTemplate;
 struct MobAttackInfo;
@@ -54,8 +58,7 @@ class DefenseOptionMap {
   bool overflow_ = false;
 };
 
-// The ignoreDAM / ignoreDAMr rolls of ApplyDefenseOption 0x149B1C0 (the
-// potential lines) and sub_14A4610 0x14A4610 (the nebulites)
+// ignoreDAM(r) of ApplyDefenseOption 0x149B1C0, ApplyNebuliteDefenseOption
 struct DefenseOptions {
   DefenseOptionMap line_flat;
   DefenseOptionMap line_rate;
@@ -73,7 +76,7 @@ struct DefenseOptions {
 // What CUserLocal::SetDamaged 0x150A9F0 reads after the MvP call
 struct SetDamagedUser {
   int32_t job = 0;
-  // GW_CharacterStat nHP (deadlyAttack), nMHP (sub_95C9F0), nMP (sub_53C090)
+  // GW_CharacterStat nHP, nMHP and nMP (_ZtlSecureGet_nMP 0x53C090)
   int32_t hp = 0;
   int32_t max_hp = 0;
   int32_t mp = 0;
@@ -104,6 +107,9 @@ struct SetDamagedUser {
   const CalcDamageSkillSource* skills = nullptr;
   const DefenseOptions* defense = nullptr;
   const stat::EquipUpgradeCounts* equip_upgrade = nullptr;
+  // The hook values and the steady ms of the hit, for the 5120011 gate
+  const skill::SkillValues* skill_values = nullptr;
+  int64_t steady_ms = 0;
 };
 
 // The CMob members SetDamaged reads besides its MobStat damage values
@@ -125,7 +131,7 @@ enum class SetDamagedSupport : uint8_t {
   kExact,
   // P/MDamageForMvP read an input the port refuses
   kMvP,
-  // sub_AEA430 passes a13 for a damageSharingTime attack, a per-mob count
+  // CMob::ProcessAttack 0xAEA430 a13: a damageSharingTime per-mob count
   kDamageSharing,
   // CheckMissByEtc 0x14989C0 reads the Dojang state in field type 19
   kDojangField,
@@ -168,9 +174,9 @@ struct SetDamagedResult {
 // Why GetMobHitLoss may take more HP than the client counts off
 enum class MobHitLossSupport : uint8_t {
   kExact,
-  // v367 sub_CE0A50 outside jobs 110 to 112 needs sub_CDFF80, not ported
+  // v367 off jobs 110 to 112 needs is_powerguard_applied 0xCDFF80, unported
   kPowerGuard,
-  // 5120011's roll passed, and its cooldown lives only in the client
+  // 5120011's roll passed with no SkillValues to read its cooldown from
   kViperRevenge,
   // v344 compares the SSFShootingAttack reason with a global not traced
   kSsfShootingAttack,
@@ -208,6 +214,8 @@ struct MobHitLoss {
   int32_t mp_burned = 0;
   // The mesos Meso Guard's reduce costs, which no packet carries
   int64_t meso_cost = 0;
+  // 0x150D2ED took the 5120011 share past its cooldown
+  bool viper_revenge = false;
 };
 [[nodiscard]] MobHitLoss GetMobHitLoss(const SetDamagedUser& user,
                                        const SetDamagedMob& mob,
@@ -233,7 +241,7 @@ struct MobHitLoss {
 [[nodiscard]] int32_t CalcBuffDefenseAttr(int32_t element, int32_t damage,
                                           uint8_t defense_att,
                                           int32_t defense_att_n);
-// sub_95C9F0 0x95C9F0 with a3 0, nullopt when it leaves the damage
+// CalcDamage_ApplyDamageByEquipUpgrade 0x95C9F0 a3 0, nullopt when unchanged
 [[nodiscard]] std::optional<int32_t> GetEquipUpgradeDefendDamage(
     int32_t template_id, const stat::EquipUpgradeCounts* counts, int32_t damage,
     int32_t max_hp);

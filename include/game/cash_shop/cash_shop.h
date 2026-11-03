@@ -38,7 +38,7 @@ inline constexpr uint8_t kDefaultCurrencies =
     CurrencyBit(CashCurrency::kMaplePoint) |
     CurrencyBit(CashCurrency::kNxPrepaid);
 
-// CS_COMMODITY ctor sub_5E42E0 leaves Class at -1, the value never sent
+// CS_COMMODITY::Clear 0x5E42E0 leaves Class at -1, the value never sent
 inline constexpr int8_t kNoCommodityClass = -1;
 
 // Most locker rows one account keeps per world
@@ -137,7 +137,7 @@ struct CashShopTab {
   std::vector<CashShopSubTab> subs;
 };
 
-// sub_5BEF70 asks for every listed 5533 item, which is not answered yet
+// CCashShop::SendRandomBoxInfoRequest 0x5BEF70 per 5533 item, unanswered
 [[nodiscard]] bool IsWindowListable(const Commodity& commodity);
 
 // The Home lists, each sent as one LP 1130 type
@@ -216,7 +216,7 @@ struct CashShopViewer {
   const CashShopLikeCounts* like_counts = nullptr;
 };
 
-// sub_8BBE20 0x8BBE20 reads a listed item in this order
+// CashShopItem::Decode 0x8BBE20 reads a listed item in this order
 void EncodeCashShopItem(net::OutPacket& packet, const Commodity& commodity,
                         const CashShopViewer& viewer);
 

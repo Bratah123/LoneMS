@@ -22,14 +22,14 @@ inline constexpr int32_t kCodexItemId = 1172000;
 inline constexpr int16_t kCodexPosition =
     -static_cast<int16_t>(item::BodyPart::kMonsterBook);
 
-// sub_16E7310 0x16E7310 mode 0: mQuestRecord above 0 stops tutorial UI 505
+// CWvsContext::IsMonsterBookTutorialDone 0x16E7310 mode 0: tutorial UI 505
 inline constexpr uint16_t kMonsterCardTutorialQuestId = 50195;
-// sub_16E7310 0x16E7310 mode 1: mQuestRecord above 0 stops tutorial UI 506
+// CWvsContext::IsMonsterBookTutorialDone 0x16E7310 mode 1: tutorial UI 506
 inline constexpr uint16_t kMonsterBookSetTutorialQuestId = 50197;
-// CP 130 names the tutorial it showed by these sub_16E7310 modes
+// CP 130's tutorial as a CWvsContext::IsMonsterBookTutorialDone 0x16E7310 mode
 inline constexpr uint32_t kMonsterCardTutorialMode = 0;
 inline constexpr uint32_t kMonsterBookSetTutorialMode = 1;
-// sub_16E7310 reads the record with atoi and tests above 0
+// CWvsContext::IsMonsterBookTutorialDone 0x16E7310: shown when atoi is above 0
 inline constexpr std::string_view kMonsterBookTutorialShown = "1";
 // UI_Open 0x16B068D: mQuestRecord of the granted medal bits, sent on mismatch
 inline constexpr uint16_t kMonsterBookMedalQuestId = 50198;

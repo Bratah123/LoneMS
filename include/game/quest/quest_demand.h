@@ -27,7 +27,7 @@ struct QuestDemandContext {
   int64_t now = 0;
 };
 
-// CQuestMan::CheckStartDemand sub_BFA120. An unchecked key fails it
+// CQuestMan::CheckStartDemand 0xBFA120. An unchecked key fails it
 [[nodiscard]] bool CheckStartDemand(const wz::QuestTemplate& quest,
                                     const QuestDemandContext& context);
 

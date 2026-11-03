@@ -74,7 +74,7 @@ constexpr int32_t kPendantPotentialScrollFirst = 1122224;
 constexpr int32_t kPendantPotentialScrollSpan = 0x15;
 // CheckAdditionalOptModifyEquipItem 0x70C9F0: the bonus scroll of that range
 constexpr int32_t kPendantAdditionalOptScroll = 2048313;
-// CheckCanUnRelease 0x716810 sub_561060: 1352300 to 1352399 hold none
+// CheckCanUnRelease 0x716810, is_core_fragment_sub_weapon: these hold none
 constexpr int32_t kNoPotentialSubWeaponFirst = 1352300;
 constexpr int32_t kNoPotentialSubWeaponEnd = 1352400;
 

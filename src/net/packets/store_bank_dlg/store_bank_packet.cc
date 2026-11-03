@@ -18,11 +18,11 @@ namespace {
 
 using game::constants::StoreBankResultType;
 
-// sub_D3CC90 u8 -> CStoreBankDlg+220, meaning unknown
+// CStoreBankDlg::SetItems 0xD3CC90 u8 -> CStoreBankDlg+220, meaning unknown
 constexpr uint8_t kUnknownStoreBankByte220 = 0;
-// sub_D3CC90 mask bit 2: a u64 money follows
+// CStoreBankDlg::SetItems 0xD3CC90 mask bit 2: a u64 money follows
 constexpr uint64_t kStoreBankFlagMoney = 0x2;
-// sub_D3CC90 mask bits 4-64: inventory types 1-5, each a u8 count and items
+// CStoreBankDlg::SetItems 0xD3CC90 mask bits 4-64: types 1-5, u8 count, items
 constexpr std::array<uint64_t, 5> kStoreBankFlagTypes = {0x4, 0x8, 0x10, 0x20,
                                                          0x40};
 

@@ -46,7 +46,7 @@ enum class ScrollUpgradeResult : uint32_t {
   kSuccess = 1,
 };
 
-// LP 319/101 u32, sub_EB3AA0 strings 12217 to 12220
+// LP 319/101, CResultDlg::_GetUpgradeResultString 0xEB3AA0 strings 12217-12220
 enum class HyperUpgradeResult : uint32_t {
   kFailKeep = 0,
   kSuccess = 1,
@@ -54,7 +54,7 @@ enum class HyperUpgradeResult : uint32_t {
   kFailDrop = 3,
 };
 
-// LP 1196 u8 mode, CUIGoldHammer sub_F93780
+// LP 1196 u8 mode, CUIGoldHammer::OnItemUpgradeResult 0xF93780
 enum class GoldHammerResult : uint8_t {
   kSuccess = 0,
   kFail = 1,
@@ -69,7 +69,7 @@ enum class HammerRefusal : uint32_t {
   kViciousBlocked = 3,
 };
 
-// LP 1233 u8 mode, sub_F94850. 162 needs r 0 for the effect (sub_F90910)
+// LP 1233 CUIViciousHammer::OnItemUpgradeResult 0xF94850: 162 needs r 0
 enum class ViciousHammerResult : uint8_t {
   kGauge = 162,
   kDone = 163,
@@ -97,7 +97,7 @@ inline constexpr int32_t kLuckyDayBonusPercent = 10;
 inline constexpr int32_t kMaxSuccessPercent = 100;
 // CheckEQPLevelForUpgrade 0x986670 default reqEquipLevelMax
 inline constexpr int32_t kDefaultReqEquipLevelMax = 250;
-// _UpgradeAssist sub_7108C0 refuses a barrier at this many stars
+// EquipHelper::_CheckModifyEquipItem_UpgradeAssist_Barrier 0x7108C0 star cap
 inline constexpr uint8_t kBarrierMaxChuc = 12;
 
 // Chaos scrolls move each owned stat by up to this much, incRandVol by more

@@ -104,7 +104,7 @@ struct SummonedAttackInfo {
 [[nodiscard]] bool IsSummonedHitWithMobId(int32_t skill_id);
 // CSummoned::TryDoingAttack 0xD586BF waits for LP 756 after each attack
 [[nodiscard]] bool IsSummonedAttackDoneSkill(int32_t skill_id);
-// sub_C69540: the decoys whose HP CSummoned::Init 0xD602F0 sets from x
+// get_summon_idx_from_skill_id 0xC69540: decoys CSummoned::Init gives x HP
 [[nodiscard]] bool IsHpDecoySkill(int32_t skill_id);
 // The type a new summon starts with: LONEMS_SUMMONED_TYPE, else the summon node
 [[nodiscard]] SummonedType GetDefaultSummonedType(const wz::SkillEntry& skill);
@@ -318,7 +318,7 @@ struct SummonedAttackRequest {
   // The u32 the sender writes 0 into after the positions
   uint32_t unknown_header = 0;
   std::array<SummonedAttackTarget, kMaxSummonedAttackTargets> targets{};
-  // sub_C691E0(skill), 0 without a skill. Not traced
+  // SKILLENTRY::GetUnknownC8 0xC691E0(skill), 0 without a skill. Not traced
   uint32_t unknown_skill_value = 0;
 
   [[nodiscard]] std::span<const SummonedAttackTarget> target_list() const {

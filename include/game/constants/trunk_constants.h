@@ -45,11 +45,11 @@ enum class TrunkResult : uint8_t {
 
 // The default of trunks.slot_count
 inline constexpr uint8_t kTrunkDefaultSlotCount = 4;
-// sub_5C04A0 0x5C04A0 refuses above 96, sub_5DC040 0x5DC040 disconnects
+// OnIncTrunkCount refuses more, OnCashItemResIncTrunkCountDone 0x5DC040 kicks
 inline constexpr uint8_t kTrunkMaxSlotCount = 96;
-// sub_5C04A0 0x5C04A0 adds 4 per purchase
+// CCashShop::OnIncTrunkCount 0x5C04A0 adds 4 per purchase
 inline constexpr uint8_t kTrunkSlotIncrement = 4;
-// sub_5C04A0 0x5C04A0 needs 2500 of a balance and shows it in StringPool 8237
+// CCashShop::OnIncTrunkCount 0x5C04A0 needs this balance, StringPool 8237
 inline constexpr int32_t kTrunkSlotIncrementPrice = 2500;
 
 // CTrunkDlg::SetGetItems 0xDA2170: type 1 to 5, each with its own list

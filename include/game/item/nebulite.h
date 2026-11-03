@@ -16,26 +16,26 @@ class ItemTemplate;
 
 namespace lonems::game::item {
 
-// sub_6DA9A0 0x6DA9A0
+// get_nebulite_grade 0x6DA9A0
 [[nodiscard]] constants::NebuliteGrade GetNebuliteGrade(int32_t item_id);
 
-// sub_98A4D0 0x98A4D0: whether the nebulite fits the equip
+// is_nebulite_suitable_for_equip 0x98A4D0: whether the nebulite fits the equip
 [[nodiscard]] bool CanMountNebulite(int32_t nebulite_id, int32_t equip_id);
 
-// sub_6DF4F0 0x6DF4F0: the socket creator's drop checks
+// CDraggableItem::CheckDropOnSocketCreator 0x6DF4F0
 [[nodiscard]] UpgradeRefusal CheckSocketCreate(const UpgradeTarget& target,
                                                character::Gender gender);
 
-// sub_6DEE90 0x6DEE90 and CUIAlienStone_SendNebuliteMountRequest 0xDC8620
+// CDraggableItem::CheckDropOnNebuliteMount 0x6DEE90 and the mount request
 [[nodiscard]] UpgradeRefusal CheckNebuliteMount(const UpgradeTarget& target,
                                                 character::Gender gender,
                                                 int32_t nebulite_id);
 
-// sub_6DF280 0x6DF280 and sub_DC89E0 0xDC89E0
+// CDraggableItem::CheckDropOnNebuliteDiffuser 0x6DF280 and the use request
 [[nodiscard]] UpgradeRefusal CheckNebuliteDiffuse(const UpgradeTarget& target,
                                                   character::Gender gender);
 
-// sub_6DF0F0 0x6DF0F0 and sub_DC24D0 0xDC24D0: a cube or fusion input
+// CDraggableItem::CheckDropNebulite 0x6DF0F0: a cube or fusion input
 [[nodiscard]] UpgradeRefusal CheckRerollableNebulite(const ItemSlot& item);
 
 // CUINebuliteFusion_SendFusionRequest 0xDC2BF0 after the update time
@@ -54,7 +54,7 @@ struct FusionFee {
   int32_t tickets = 0;
 };
 
-// sub_DC0510 0xDC0510 on the higher grade, nullopt for S or no grade
+// CUINebuliteFusion::OnChildNotify 0xDC0510 by higher grade, none for S
 [[nodiscard]] std::optional<FusionFee> GetFusionFee(
     constants::NebuliteGrade higher);
 

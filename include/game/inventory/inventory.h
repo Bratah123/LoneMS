@@ -53,7 +53,7 @@ inline constexpr std::array<int16_t, 9> kNonBpEquipEnd = {
 // VirtualEquipInventory::Decode 0x6C2EB0: positions 20000-20023 (kEquip)
 inline constexpr int16_t kVirtualEquipFirst = 20000;
 inline constexpr int16_t kVirtualEquipEnd = 20024;
-// sub_6C3020 table 0x1AD9F08: Commerci trade goods and VesselUI equipment
+// CharacterData::DecodeUnk1922ItemSlots 0x6C3020 0x1AD9F08: Commerci, VesselUI
 inline constexpr std::array<int16_t, 2> kCommerceItemSlotFirst = {20001, 20049};
 inline constexpr std::array<int16_t, 2> kCommerceItemSlotLast = {20048, 20051};
 // Server layout of bag contents: position 10000 + bag * 100 + slot

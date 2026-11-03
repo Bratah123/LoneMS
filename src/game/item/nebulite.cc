@@ -26,15 +26,15 @@ namespace {
 namespace nc = constants;
 using constants::NebuliteGrade;
 
-// sub_6DA9A0 0x6DA9A0: id / 1000 3060 to 3064 are D to S
+// get_nebulite_grade 0x6DA9A0: id / 1000 3060 to 3064 are D to S
 constexpr int32_t kNebuliteGradeBase = 3060;
-// sub_920110 0x920110: (nebulite - 3060000) / 10 groups a 1099xxx refuses
+// is_nebulite_blocked_for_force_shield 0x920110: (id - 3060000) / 10 groups
 constexpr std::array<int32_t, 12> kShieldBlockedNebuliteGroups = {
     5, 105, 119, 132, 205, 219, 230, 305, 319, 405, 419, 440};
 constexpr int32_t kShieldBlockedEquipGroup = 1099;
 constexpr int32_t kNebuliteGroupDivisor = 10;
 
-// The potential optionType codes sub_98A4D0 switches on
+// The optionType codes is_nebulite_suitable_for_equip 0x98A4D0 switches on
 enum class SocketOptionType : int32_t {
   kWeapon = 10,
   kNotWeapon = 11,
@@ -49,12 +49,12 @@ enum class SocketOptionType : int32_t {
   kShoes = 55,
 };
 
-// sub_98A4D0 case 0x14: the body parts 1, 5 to 10, 50 and 51
+// is_nebulite_suitable_for_equip 0x98A4D0 case 0x14: parts 1, 5-10, 50, 51
 constexpr std::array<BodyPart, 9> kArmorBodyParts = {
     BodyPart::kCap,    BodyPart::kGloves,  BodyPart::kShoes,
     BodyPart::kShield, BodyPart::kClothes, BodyPart::kPants,
     BodyPart::kCape,   BodyPart::kBelt,    BodyPart::kShoulder};
-// sub_98A4D0 case 0x28: the body parts 2 to 4, 12, 13 and 15 to 17
+// is_nebulite_suitable_for_equip 0x98A4D0 case 0x28: parts 2-4, 12, 13, 15-17
 constexpr std::array<BodyPart, 8> kAccessoryBodyParts = {
     BodyPart::kPendant, BodyPart::kRing1, BodyPart::kRing2,
     BodyPart::kRing3,   BodyPart::kRing4, BodyPart::kFaceAcc,
@@ -74,13 +74,13 @@ constexpr std::array<BodyPart, 8> kAccessoryBodyParts = {
          value <= static_cast<int16_t>(BodyPart::kTotem3);
 }
 
-// sub_582E50 0x582E50 with a gender: the first body part, 0 when none
+// get_bodypart_from_item 0x582E50 with a gender: the first part, 0 if none
 [[nodiscard]] BodyPart FirstBodyPart(const int32_t item_id,
                                      const character::Gender gender) {
   return character::GetBodyPartFromItem(item_id, gender);
 }
 
-// The drop checks sub_6DEE90, sub_6DF280 and sub_6DF4F0 share
+// Shared by CDraggableItem::CheckDropOnNebuliteMount 0x6DEE90 and two more
 [[nodiscard]] UpgradeRefusal CheckSocketEquip(const UpgradeTarget& target,
                                               const character::Gender gender) {
   const ItemSlotEquip& equip = target.equip;

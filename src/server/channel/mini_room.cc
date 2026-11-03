@@ -40,7 +40,7 @@ using game::constants::StoreBankGetAllResult;
 using game::mini_room::EntrustedShop;
 using game::mini_room::EntrustedShopState;
 
-// sub_D3D220 type 43 channel. With the no-shop field it shows 4235
+// CStoreBankDlg::OnPacket 0xD3D220 type 43 channel. No-shop field shows 4235
 constexpr uint8_t kNoShopChannel = 0;
 
 [[nodiscard]] int64_t EntrustedShopDurationMillis() {

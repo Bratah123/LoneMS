@@ -1,8 +1,11 @@
 #include "game/skill/explorer/pirate/pirate.h"
 
 #include <array>
+#include <chrono>
+#include <cstddef>
 #include <cstdint>
 #include <span>
+#include <tuple>
 
 #include "game/constants/skill_constants.h"
 #include "game/field/field.h"
@@ -27,10 +30,11 @@ using stat::DiceInfoSlot;
 
 constexpr int32_t kDiceFaces = 6;
 constexpr int32_t kFirstEnhancedDiceFace = 4;
+constexpr int32_t kLuckyDiceFace = 7;
+// Double Down's SkillValues slot, set after Saving Grace waived a cooltime
+constexpr size_t kForcedDoubleValue = 0;
 // SetToolTip_Skill 0x1390892 reads two dice as n / 10 and n % 10
 constexpr int32_t kTwoDiceFirstFaceScale = 10;
-// ShowSkillAffected 0x1432250 suffix 0 draws affected0, the second die
-constexpr int32_t kSecondDieEffectSuffix = 0;
 constexpr int32_t kDoubledDiceFace = 2;
 
 enum class DiceFace : int32_t {
@@ -86,6 +90,24 @@ void ShowDiceFace(user::User& user,
   }
 }
 
+[[nodiscard]] int32_t LearnedProp(const user::User& user, const SkillId id) {
+  const stat::LearnedSkill learned = user.GetLearnedSkill(SkillIdValue(id));
+  return learned.learned() ? learned.data().prop() : 0;
+}
+
+[[nodiscard]] int32_t RollOtherFace(const field::Field& field,
+                                    const int32_t face) {
+  util::Rng* rng = field.rng();
+  if (face > kDiceFaces) {
+    return rng != nullptr ? rng->NextInt(1, kDiceFaces) : 1;
+  }
+  int32_t other = rng != nullptr ? rng->NextInt(1, kDiceFaces - 1) : 1;
+  if (other >= face) {
+    ++other;
+  }
+  return other;
+}
+
 }  // namespace
 
 int32_t RollDiceFace(const field::Field& field, const int32_t enhance_prop) {
@@ -124,14 +146,65 @@ void CastDice(user::User& user, const wz::SkillEntry& skill,
                       .suffix = net::packets::user::kSkillAffectedNoSuffix,
                       .skill_id = skill.skill_id(),
                       .level = level,
-                      .special = doubled});
-  if (two_dice && !doubled) {
+                      .special = false});
+  if (two_dice) {
+    // specialAffected's frames sit right of affected's, the second die
     ShowDiceFace(user, {.select = roll.second,
-                        .suffix = kSecondDieEffectSuffix,
+                        .suffix = net::packets::user::kSkillAffectedNoSuffix,
                         .skill_id = skill.skill_id(),
                         .level = level,
-                        .special = false});
+                        .special = true});
   }
+}
+
+namespace {
+
+// Its text: Addition adds a 7, Enhance makes 4-6 likelier
+[[nodiscard]] int32_t RollDoubleDownFace(const field::Field& field,
+                                         const int32_t addition_prop,
+                                         const int32_t enhance_prop) {
+  if (addition_prop > 0 && RollSkillProp(field, addition_prop)) {
+    return kLuckyDiceFace;
+  }
+  return RollDiceFace(field, enhance_prop);
+}
+
+}  // namespace
+
+void CastDoubleDown(user::User& user, const wz::SkillEntry& skill,
+                    const int32_t level, const DoubleDownHypers& hypers) {
+  const field::Field* field = user.field();
+  if (field == nullptr) {
+    return;
+  }
+  const int32_t addition = LearnedProp(user, hypers.addition);
+  const int32_t enhance = LearnedProp(user, hypers.enhance);
+  const bool forced =
+      user.skill_values().Get(skill.skill_id(), kForcedDoubleValue) != 0;
+  DiceRoll roll{.first = RollDoubleDownFace(*field, addition, enhance)};
+  if (forced) {
+    std::ignore =
+        user.SetSkillValue(skill.skill_id(), kForcedDoubleValue, int64_t{0});
+    if (roll.first < kFirstEnhancedDiceFace) {
+      roll.first = RollDiceFace(*field, kSkillPropAlways);
+    }
+    roll.second = roll.first;
+  } else if (RollSkillProp(*field, skill.GetLevelData(level).prop())) {
+    roll.second = roll.first;
+  } else {
+    roll.second = RollDoubleDownFace(*field, addition, enhance);
+    if (roll.second == roll.first) {
+      roll.second = RollOtherFace(*field, roll.first);
+    }
+  }
+  if (roll.first != roll.second &&
+      RollSkillProp(*field, LearnedProp(user, hypers.saving_grace))) {
+    user.SetSkillCooltime(skill.skill_id(), 0,
+                          std::chrono::steady_clock::now());
+    std::ignore =
+        user.SetSkillValue(skill.skill_id(), kForcedDoubleValue, int64_t{1});
+  }
+  CastDice(user, skill, level, roll);
 }
 
 // DashSpeed and DashJump, the two-state pair IsDashing 0x14884D0 reads

@@ -92,7 +92,7 @@ std::optional<uint8_t> DecodeAffectedMemberBits(net::InPacket& packet,
   return packet.Decode1();
 }
 
-// 0x1540366 and sub_1534EE0 write a u16 and a u8 before the mob list
+// 0x1540366 and DoActiveSkill_Heal 0x1534EE0 write u16, u8 before the mob list
 void SkipInnerTrailer(net::InPacket& packet, const int32_t skill_id) {
   if (game::skill::HasSkillUseInnerTrailer(skill_id)) {
     [[maybe_unused]] const uint16_t inner_delay = packet.Decode2();
@@ -100,7 +100,7 @@ void SkipInnerTrailer(net::InPacket& packet, const int32_t skill_id) {
   }
 }
 
-// sub_153B4B0 and DoActiveSkill_RequestRecoveryArea 0x1544020: x, y, u8 0
+// CUserLocal::DoActiveSkill_TownPortal 0x153B4B0 and the fountain: x, y, u8 0
 [[nodiscard]] std::optional<game::field::FieldPoint> DecodeSkillUsePoint(
     net::InPacket& packet) {
   const auto x = static_cast<int16_t>(packet.Decode2());
@@ -165,7 +165,7 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserSkillUseRequest) {
       return;
     }
   } else if (game::skill::HasSkillUsePartyBits(skill_id)) {
-    // sub_1534EE0 and TryDoingMagicAttack 0x15035C6 always write the bits
+    // DoActiveSkill_Heal and TryDoingMagicAttack 0x15035C6 always write them
     affected_member_bits = packet.Decode1();
     SkipInnerTrailer(packet, skill_id);
   } else if (game::summoned::IsSummonedSkill(skill_id)) {
@@ -226,9 +226,7 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserSpecialEffectLocal) {
                  client.character_id(), skill_id);
 }
 
-// CP 143 (KMST CP_UserEffectLocal) from SendSkillEffectRequest 0x1532960,
-// sub_1532A10, SendRopeConnectEffectRequest 0x1532B00 or the super nova
-// repeat. None sets ExclRequestSent, so nothing answers it
+// No CP 143 sender sets ExclRequestSent, so nothing answers it
 LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserEffectLocal) {
   game::combat::SkillEffectRequest request;
   if (!request.Decode(packet)) {

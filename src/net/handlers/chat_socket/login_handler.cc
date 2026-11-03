@@ -5,7 +5,7 @@
 
 namespace lonems::server {
 
-// sub_601810 (KMST CChatSocket::SendLogin): CNP 1, answered by LNP 1
+// CChatSocket::SendLogin 0x601810: CNP 1, answered by LNP 1
 LONEMS_PACKET_HANDLER(ChatServer, opcode::ChatClient::kLoginRequest) {
   ChatLoginRequest request;
   if (!request.Decode(packet)) {
@@ -17,7 +17,7 @@ LONEMS_PACKET_HANDLER(ChatServer, opcode::ChatClient::kLoginRequest) {
   server.Login(client, request);
 }
 
-// sub_6031C0 answers LNP 13 with an empty CNP 14
+// CChatSocket::OnAliveReq 0x6031C0 answers LNP 13 with an empty CNP 14
 LONEMS_PACKET_HANDLER(ChatServer, opcode::ChatClient::kAliveAck) {}
 
 }  // namespace lonems::server

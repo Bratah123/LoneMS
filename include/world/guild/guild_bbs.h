@@ -15,17 +15,17 @@ class GuildService;
 
 // CP 368 nType, the GuildBBSUI senders
 enum class GuildBbsRequestType : uint8_t {
-  // sub_FDA340: u8 is edit, [u32 record], u8 is notice, str, str, u32
+  // GuildBBSUI::SendRegisterRecord 0xFDA340: edit [u32], notice, str, str, u32
   kRegister = 0,
-  // sub_FDA640: u32 record
+  // GuildBBSUI::SendDeleteRecord 0xFDA640: u32 record
   kDeleteRecord = 1,
-  // sub_FD7060: u32 page
+  // GuildBBSUI::SendLoadPages 0xFD7060: u32 page
   kLoadPages = 2,
-  // sub_FD70F0: u32 record
+  // GuildBBSUI::SendLoadRecord 0xFD70F0: u32 record
   kLoadRecord = 3,
-  // sub_FDA760: u32 record, str text
+  // GuildBBSUI::SendReply 0xFDA760: u32 record, str text
   kReply = 4,
-  // sub_FD74E0: u32 record, u32 reply
+  // GuildBBSUI::SendDeleteReply 0xFD74E0: u32 record, u32 reply
   kDeleteReply = 5,
 };
 

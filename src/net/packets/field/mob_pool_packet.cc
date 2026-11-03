@@ -12,7 +12,7 @@ namespace lonems::net::packets::mob_pool {
 
 namespace {
 
-// CMob::Init sub_AE3090 appear type for a mob the client did not have yet
+// CMob::Init 0xAE3090 appear type for a mob the client did not have yet
 constexpr game::mob::MobAppearType kControllerAppear =
     game::mob::MobAppearType::kNormal;
 
@@ -24,7 +24,7 @@ constexpr uint8_t kMobAffectedByUserSkill = 1;
 constexpr uint32_t kUnknownStealEffectValue = 0;
 // CMob::OnDamaged 0xAE9030 type. 2 draws nothing, 0 draws the number
 constexpr uint8_t kMobDamagedShown = 0;
-// sub_D107F0 burn removals. Its list has no reader and LP 768 empties it
+// MobStat::Reset 0xD107F0 burn removals: no reader, LP 768 empties the list
 constexpr uint32_t kNoBurnedRemovals = 0;
 
 }  // namespace
@@ -64,7 +64,7 @@ OutPacket MobStatReset(const game::mob::Mob& mob,
   OutPacket packet(opcode::Server::kMobStatReset);
   packet.Encode4(mob.object_id());
   flags.Encode(packet);
-  // sub_D107F0 0xD10824 writes the total to MobStat +692
+  // MobStat::Reset 0xD107F0 0xD10824 writes the total to MobStat +692
   if (flags.Test(game::mob::MobStatFlag::kBurned)) {
     packet.Encode4(static_cast<uint32_t>(mob.total_dot_count()));
     packet.Encode4(kNoBurnedRemovals);

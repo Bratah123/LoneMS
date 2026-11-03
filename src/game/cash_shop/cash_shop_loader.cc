@@ -32,8 +32,7 @@ namespace lonems::game::cash_shop {
 
 namespace {
 
-// CCashShop::LoadData 0x5D11D0 disconnects (0x22000006) when an SN in this
-// range has a category pair sub_5B3540 does not find in Etc/Category.img
+// CCashShop::LoadData 0x5D11D0 disconnects on an SN with no Category.img pair
 constexpr int32_t kCategorySnFirst = 10000000;
 constexpr int32_t kCategorySnEnd = 80000000;
 constexpr int32_t kCategorySnDivisor = 10000000;

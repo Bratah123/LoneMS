@@ -6,19 +6,19 @@
 
 namespace lonems::game::skill {
 
-// sub_1720830 0x1720830 prefetches it. Wide string at 0x1B09608
+// CWvsContext::LoadHyperSkillInstanceTable 0x1720830 loads it (0x1B09608)
 inline constexpr std::string_view kHyperTable = "hyper";
-// sub_CE1F60 0xCE1F60 asks it for Beast Tamer. Wide string at 0x1B09614
+// get_hyper_skill_point 0xCE1F60 asks it for Beast Tamer (0x1B09614)
 inline constexpr std::string_view kHyperShamanTable = "hyper_shaman";
 
-// KMST HYPER_SKILL_START_LEVEL. The first level sub_CE1F60 counts
+// KMST HYPER_SKILL_START_LEVEL. get_hyper_skill_point 0xCE1F60's first level
 inline constexpr int32_t kHyperSkillStartLevel = 140;
-// KMST HYPER_SKILL_END_LEVEL. The last row sub_1720830 prefetches
+// KMST HYPER_SKILL_END_LEVEL. Last row of LoadHyperSkillInstanceTable 0x1720830
 inline constexpr int32_t kHyperSkillEndLevel = 250;
-// KMST HYPER_SKILL_LEVEL_INTERVAL. sub_CE1F60 asks for row level / 5
+// KMST HYPER_SKILL_LEVEL_INTERVAL. get_hyper_skill_point 0xCE1F60 row level / 5
 inline constexpr int32_t kHyperSkillLevelInterval = 5;
 
-// sub_CE1F60 asks row level / 5 and column Skill.wz hyper - 1
+// get_hyper_skill_point 0xCE1F60: row level / 5, column Skill.wz hyper - 1
 enum class HyperSkillColumn : int32_t {
   kPassiveStat = 0,
   kPassiveSkill = 1,

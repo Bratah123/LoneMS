@@ -90,7 +90,7 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kMobApplyCtrl) {
   }
 }
 
-// sub_AB6790 0xAB6790: CMob's up-down animation ended, no server state to clear
+// CMob::InitMobUpDownState 0xAB6790 resets the up-down state, nothing to clear
 LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kMobLiftingEnd) {}
 
 // CMob::TryFirstSelfDestruction 0xAB6B70: any user the mob's attack touched
@@ -110,7 +110,7 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kMobSelfDestruct) {
   }
 }
 
-// sub_AB7CB0 from CMob::Update 0xAEE9E0, once an afterDead attack played
+// CMob::SendRequsetAfterDead 0xAB7CB0 from CMob::Update, after afterDead plays
 LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kMobAfterDeadRequest) {
   game::field::Field* field = client.field();
   if (field == nullptr) {

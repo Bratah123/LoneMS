@@ -23,6 +23,7 @@
 #include "game/character/character_stat.h"
 #include "game/character/cosmetic/cosmetic.h"
 #include "game/character/level.h"
+#include "game/character/new_character.h"
 #include "game/constants/enchant_constants.h"
 #include "game/field/field.h"
 #include "game/field/field_data.h"
@@ -31,6 +32,7 @@
 #include "game/field/field_state.h"
 #include "game/inventory/inventory.h"
 #include "game/inventory/inventory_change.h"
+#include "game/item/body_part.h"
 #include "game/item/equipment_enchant.h"
 #include "game/item/item_slot.h"
 #include "game/item/potential.h"
@@ -821,6 +823,33 @@ LONEMS_COMMAND("allequips", kTester, "",
     ++given;
   }
   context.Reply("Gave {} of {} weapons.", given, kBasicClassWeapons.size());
+}
+
+LONEMS_COMMAND("fafnir", kTester, "",
+               "Gives you one Fafnir weapon of every weapon type.") {
+  std::vector<game::item::WeaponType> given_types;
+  for (const wz::StringEntry& entry : wz::StringInfo::Get().items().entries()) {
+    if (!entry.text.starts_with("Fafnir ")) {
+      continue;
+    }
+    const game::item::WeaponType type =
+        game::character::GetWeaponType(entry.id);
+    if (type == game::item::WeaponType::kNone ||
+        std::ranges::contains(given_types, type) ||
+        wz::ItemInfo::Get().GetItem(entry.id) == nullptr) {
+      continue;
+    }
+    const user::ItemDelta delta{.item_id = entry.id, .count = 1};
+    const std::optional<game::inventory::InventoryError> error =
+        context.user().ExchangeItems(std::span(&delta, 1), 0, false);
+    if (error) {
+      context.Reply("Stopped at {} ({}): {}.", entry.id, entry.text,
+                    InventoryErrorReason(*error));
+      break;
+    }
+    given_types.push_back(type);
+  }
+  context.Reply("Gave {} Fafnir weapons.", given_types.size());
 }
 
 LONEMS_COMMAND("card", kTester, "<card item id>",

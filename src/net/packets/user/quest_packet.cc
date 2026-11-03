@@ -94,7 +94,7 @@ OutPacket QuestRecordExMessage(const uint16_t quest_id,
   return packet;
 }
 
-// sub_6CE530 also drops the completion when remove_complete is set
+// CharacterData::RemoveQuestComplete 0x6CE530: also when remove_complete is set
 OutPacket QuestRecordMessageNone(const uint16_t quest_id,
                                  const bool remove_complete) {
   OutPacket packet = QuestRecordMessage(quest_id, QuestState::kNone);
@@ -109,7 +109,7 @@ OutPacket QuestRecordMessagePerform(const uint16_t quest_id,
   return packet;
 }
 
-// sub_6CFC60 stores the 8-byte FILETIME as the completion time
+// CharacterData::SetQuestComplete 0x6CFC60: u64 FILETIME completion time
 OutPacket QuestRecordMessageComplete(const uint16_t quest_id,
                                      const int64_t completed_at) {
   OutPacket packet = QuestRecordMessage(quest_id, QuestState::kComplete);

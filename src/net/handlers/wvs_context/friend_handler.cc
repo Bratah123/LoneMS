@@ -140,7 +140,7 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kFriendRequest) {
                  static_cast<int>(type));
 }
 
-// CWvsContext update step sub_16BCEE0: empty, at most one a second
+// CWvsContext::Update 0x16BCEE0 step: empty, at most one a second
 LONEMS_PACKET_HANDLER(ChannelServer,
                       opcode::Client::kLoadAccountIDOfCharacterFriendRequest) {
   FriendService* friends = server.friend_service();

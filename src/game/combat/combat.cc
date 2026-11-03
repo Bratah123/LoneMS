@@ -83,7 +83,7 @@ constexpr auto kRopeConnectSkills = std::to_array<skill::SkillId>({
     skill::SkillId::kKaiserJrVerticalGrapple,
     skill::SkillId::kABursterJrGrapplingHeart,
 });
-// sub_1532A10's TryRegisterTeleport senders, read back at 0x14670DF
+// SendBlinkLgihtEffectRequest 0x1532A10 senders, read back at 0x14670DF
 constexpr auto kBlinkSkills = std::to_array<skill::SkillId>({
     skill::SkillId::kLuminousJrFlashBlink,
     skill::SkillId::kStrikerFlash,
@@ -92,7 +92,7 @@ constexpr auto kBlinkSkills = std::to_array<skill::SkillId>({
 });
 // SendRopeConnectEffectRequest 0x1532B00: the start y, then the rope's x, y
 constexpr size_t kRopeConnectPoints = 3;
-// sub_1532A10: the origin and the destination point
+// CUserLocal::SendBlinkLgihtEffectRequest 0x1532A10: origin and destination
 constexpr size_t kBlinkPoints = 4;
 // DoActiveSkill_RepeatSkill 0x1548436: the repeat point
 constexpr size_t kSuperNovaPoints = 2;
@@ -161,7 +161,7 @@ constexpr std::array<int32_t, 17> kRushBombSkills = {
     27121201, 31201001, 40021186,  42120003,  61111100, 61111111,
     61111113, 61111218, 101120200, 101120203, 101120205};
 
-// sub_C6B800
+// is_keydown_skill_rect_move_xy 0xC6B800
 constexpr std::array<int32_t, 2> kKeydownRectMoveSkills = {13111020, 112111016};
 
 // is_zero_skill 0xC6D5E0 compares skill id / 10000 with these jobs
@@ -233,7 +233,7 @@ constexpr int32_t kNotUsingShootingWeaponRange2First = 80011073;
 constexpr int32_t kNotUsingShootingWeaponRange2Last = 80011077;
 // is_field_attack_obj_skill 0x5B1610: skill id / 10000 is 9500
 constexpr int32_t kFieldAttackObjRoot = 9500;
-// sub_C6C400: the Jett jobs Job_GetDummyBulletItemId 0xCDA150 gives a bullet
+// Job_GetJettDummyBulletItemId 0xC6C400: the Jett jobs given a dummy bullet
 constexpr std::array<int32_t, 4> kJettDummyBulletJobs = {
     job::JobId(job::Job::kJett), job::JobId(job::Job::kJett2),
     job::JobId(job::Job::kJett3), job::JobId(job::Job::kJett4)};

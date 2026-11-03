@@ -102,7 +102,7 @@ struct ItemSlotEquipOpt {
 // GW_CashItemOption::GetCashItemOptionType 0x6AC390: option id / 1000
 inline constexpr int32_t kCashItemOptionTypeDivisor = 1000;
 
-// What BasicStat sub_D0A200 and SecondaryStat sub_D09670 raise by type
+// What BasicStat::ApplyCashItemOption 0xD0A200 / SecondaryStat's 0xD09670 raise
 enum class CashItemOptionType : int32_t {
   kInt = 11,
   kDex = 12,
@@ -132,7 +132,7 @@ struct CashItemOption {
   [[nodiscard]] static int32_t GetCashItemOptionValue(const int32_t option) {
     return option % kCashItemOptionTypeDivisor;
   }
-  // sub_D0A200 and sub_D09670 apply anOption only before ftExpireDate
+  // ApplyCashItemOption 0xD0A200 / 0xD09670 apply anOption before ftExpireDate
   [[nodiscard]] bool IsActive(const int64_t now) const {
     return expire_date > now;
   }
@@ -174,13 +174,13 @@ inline constexpr int16_t kRucBarrierAttribute = 0x2000;
 inline constexpr int16_t kScrollBarrierAttribute = 0x4000;
 // The same vtable +56 IsReturnEffectApplied, the sign bit of nAttribute
 inline constexpr int16_t kReturnEffectAttribute = static_cast<int16_t>(0x8000U);
-// sub_70A3A0 reads nItemState bit 7: the upgrade count reset was used
+// GW_ItemSlotEquip::IsItemStateBit7Set 0x70A3A0: upgrade count reset was used
 inline constexpr int32_t kRucInnocentUsedItemState = 0x80;
 // IsAmazingHyperUpgradeUsed 0x6AFE40: stars without it block Star Force
 inline constexpr int32_t kHyperUpgradeItemState = 0x100;
 // The same function: either bit also marks the stars as amazing
 inline constexpr int32_t kAmazingHyperUpgradeItemStates = 0x600;
-// vtable +332 sub_6BCD10 reads the low byte of nIUC, the hammers used
+// GW_ItemSlotEquip::GetIUC 0x6BCD10 vtable +332: nIUC low byte, hammers used
 inline constexpr int32_t kIucUsedMask = 0xFF;
 // GetPSEnchantID 0x6BCEB0: the scroll id is this plus the nPSEnchant byte
 inline constexpr int32_t kPsEnchantItemBase = 2048599;
@@ -229,7 +229,7 @@ struct ItemSlotEquip {
   [[nodiscard]] bool IsProtectedItem() const {
     return HasAttribute(kProtectedAttribute);
   }
-  // GW_ItemSlotEquip vtable +332 sub_6BCD10
+  // GW_ItemSlotEquip vtable +332 GW_ItemSlotEquip::GetIUC 0x6BCD10
   [[nodiscard]] int32_t GetIucUsed() const { return item.iuc & kIucUsedMask; }
   // GW_ItemSlotEquip::GetCubeExOptLv 0x922D10
   [[nodiscard]] int32_t GetCubeExOptLv() const {

@@ -70,7 +70,7 @@ void UpsertSorted(std::vector<Record>& records, Record record) {
   records.insert(found, std::move(record));
 }
 
-// sub_6BF4B0 (Zero beta look): nSubFace / nSubHair without a ZeroInfo
+// AvatarLook::LoadZeroBeta 0x6BF4B0: nSubFace / nSubHair without a ZeroInfo
 inline constexpr int32_t kZeroBetaDefaultFace = 21290;
 inline constexpr int32_t kZeroBetaDefaultHair = 37623;
 
@@ -169,7 +169,7 @@ struct SkillLevelValue {
   int32_t value = 0;
 };
 
-// The members sub_14CF8F0 and sub_1497790 rebuild, never saved
+// Rebuilt by ValidateSkillBonus 0x14CF8F0 / ValidateEquipmentSkill, unsaved
 struct SkillLevelBonus {
   // mSkillRecordEx +2218, sorted by skill
   std::vector<SkillLevelValue> record_ex;

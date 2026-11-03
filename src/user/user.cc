@@ -173,7 +173,7 @@ int16_t* BasicStat(CharacterStat& stat, const uint64_t flag) {
   }
 }
 
-// sub_D217D0 0xD217D0 gives every AP to STR, and DEX takes what STR cannot
+// GetIdealStatUp 0xD217D0 gives every AP to STR, and DEX takes what STR cannot
 uint64_t SpendApStrThenDex(CharacterStat& stat) {
   uint64_t flags = 0;
   for (const uint64_t flag : {cs::kStr, cs::kDex}) {
@@ -969,7 +969,7 @@ bool User::SetJob(const int16_t job) {
   return true;
 }
 
-// sub_15337C0 opens the fusion dialog only from a learned 80001152
+// CUserLocal::DoActiveSkill_OpenFusionDlg 0x15337C0 needs a learned 80001152
 void User::GrantNebuliteFusionSkill() {
   const int32_t skill_id =
       game::skill::SkillIdValue(game::skill::SkillId::kCommonNebuliteFusion);
@@ -1134,7 +1134,7 @@ void User::OnAbilityMassUpRequest(
       valid = false;
       break;
     }
-    // sub_D21CF0 zeroes every pair, then gives all the AP to the last one
+    // GetIdealStatUpNew 0xD21CF0 zeroes every pair, all AP to the last
     if (amount == 0) {
       continue;
     }
@@ -1653,6 +1653,7 @@ std::optional<game::field::TransferTarget> User::OnSkillUseRequest(
   if (flags != 0) {
     MarkDirty();
   }
+  RunSkillCostPaid(request.skill_id, consume.force, false);
   if (item_cost->has_value()) {
     ApplyInventoryChange(**item_cost, false);
   }
@@ -1756,6 +1757,7 @@ void User::OnSkillEffectRequest(
       if (consume.hp > 0) {
         IncHp(-consume.hp);
       }
+      RunSkillCostPaid(source, consume.force, false);
       repeat_skill_ = game::combat::MakeRepeatSkill(skill_id, data, now, true);
     }
     repeat_skill_->effect_relayed = true;
@@ -1817,18 +1819,37 @@ void User::SetSkillCooltime(const int32_t skill_id, const int32_t seconds,
 }
 
 size_t User::ResetSkillCooltimes(
-    const std::chrono::steady_clock::time_point now) {
+    const std::chrono::steady_clock::time_point now, const int32_t except) {
   std::erase_if(skill_cooltimes_, [&](const SkillCooltime& cooltime) {
     return cooltime.ready <= now;
   });
-  const size_t count = skill_cooltimes_.size();
+  size_t count = 0;
   for (const SkillCooltime& cooltime : skill_cooltimes_) {
-    socket_->SendPacket(
-        net::packets::user::SkillCooltimeSet(cooltime.skill_id, 0));
+    if (cooltime.skill_id != except) {
+      socket_->SendPacket(
+          net::packets::user::SkillCooltimeSet(cooltime.skill_id, 0));
+      ++count;
+    }
   }
-  skill_cooltimes_.clear();
-  MarkDirty();
+  std::erase_if(skill_cooltimes_, [except](const SkillCooltime& cooltime) {
+    return cooltime.skill_id != except;
+  });
+  if (count != 0) {
+    MarkDirty();
+  }
   return count;
+}
+
+void User::RunSkillCostPaid(const int32_t skill_id, const int32_t force,
+                            const bool attack) {
+  if (force <= 0) {
+    return;
+  }
+  game::skill::SkillEventData paid;
+  paid.skill_cost_paid = {
+      .skill_id = skill_id, .force = force, .attack = attack};
+  game::skill::RunSkillEvents(*this, game::skill::SkillEvent::kSkillCostPaid,
+                              paid);
 }
 
 bool User::IsSkillCoolingDown(
@@ -2112,7 +2133,7 @@ void User::ApplyPartyHeal(const wz::SkillEntry& skill, const int32_t level,
 }
 
 void User::ReviveParty(const wz::SkillEntry& skill, const int32_t level,
-                       const uint8_t affected_member_bits) {
+                       const uint8_t affected_member_bits) const {
   std::array<User*, world::party::kMaxPartyMembers> members{};
   const size_t count = FindAffectedMembers(skill.GetLevelData(level),
                                            affected_member_bits, true, members);
@@ -2246,6 +2267,19 @@ void User::OnThrowGrenade(const game::combat::ThrowGrenadeRequest& request,
     drop("a live key or the cooltime");
     return;
   }
+  if (const std::optional<std::string_view> refused = CheckSkillUseGates(
+          *skill, resolved.level,
+          game::skill::SkillUseRequest{.skill_id = request.skill_id,
+                                       .level = resolved.level,
+                                       .update_time = 0,
+                                       .affected_member_bits = std::nullopt,
+                                       .summon = std::nullopt,
+                                       .target_mobs = {},
+                                       .point = std::nullopt,
+                                       .bullet_item_id = 0})) {
+    drop(*refused);
+    return;
+  }
   const game::combat::ActiveSkillConsume consume = CheckActiveSkillConsume(
       *this, request.skill_id, resolved.level, now, true);
   if (!consume.ok()) {
@@ -2254,11 +2288,7 @@ void User::OnThrowGrenade(const game::combat::ThrowGrenadeRequest& request,
   }
   const wz::SkillLevelData data = skill->GetLevelData(resolved.level);
   const std::chrono::milliseconds time =
-      request.skill_id ==
-              game::skill::SkillIdValue(
-                  game::skill::SkillId::kArchmageThunderColdFrozenOrb)
-          ? std::chrono::milliseconds(std::max(data.time(), 1))
-          : std::chrono::seconds(std::max(data.time(), 1));
+      game::combat::GrenadeLife(request.skill_id, data.time());
   const auto life = std::min<std::chrono::milliseconds>(
                         time, game::constants::kGrenadeMaxLife) +
                     game::constants::kGrenadeLifeSlack;
@@ -2281,6 +2311,7 @@ void User::OnThrowGrenade(const game::combat::ThrowGrenadeRequest& request,
   if (consume.hp > 0) {
     IncHp(-consume.hp);
   }
+  RunSkillCostPaid(request.skill_id, consume.force, false);
   field_->user_pool().Broadcast(net::packets::user_remote::UserThrowGrenade(
                                     character_id_, request, resolved.level),
                                 this);
@@ -2542,6 +2573,16 @@ void User::SetTemporaryStat(
       .percent = casting_skill_id_ != 0 ? passive_skill_data_.buff_time_r : 0};
   const game::stat::CharacterTemporaryStatFlag flag =
       temporary_stats_.Set(stats, rate);
+  SendTemporaryStatSet(flag, true);
+}
+
+void User::SetTemporaryStatLocal(
+    const std::span<const game::stat::TemporaryStatEntry> stats) {
+  SendTemporaryStatSet(temporary_stats_.Set(stats), false);
+}
+
+void User::SendTemporaryStatSet(
+    const game::stat::CharacterTemporaryStatFlag& flag, const bool to_field) {
   if (flag.IsEmpty()) {
     return;
   }
@@ -2549,7 +2590,7 @@ void User::SetTemporaryStat(
       secondary_stat_, temporary_stats_, flag,
       game::stat::TemporaryStatClock::now()));
   ExpectCalcDamageStatSet(flag);
-  if (field_ != nullptr &&
+  if (to_field && field_ != nullptr &&
       !game::stat::RemoteTemporaryStatFlag(flag).IsEmpty()) {
     field_->user_pool().BroadcastCoalesced(
         net::packets::user_remote::UserTemporaryStatSet(
@@ -5407,7 +5448,9 @@ game::combat::HitReplay User::ReplayMobHit(
       .temporary = &temporary_stats_,
       .skills = &skills,
       .defense = &defense_options_,
-      .equip_upgrade = &additional_item_effect_.equip_upgrade};
+      .equip_upgrade = &additional_item_effect_.equip_upgrade,
+      .skill_values = &skill_values_,
+      .steady_ms = util::NowSteadyMillis()};
   input.set_damaged_mob = game::combat::SetDamagedMob{
       .mob_template = input.mob_template,
       .template_id = hit.template_id,
@@ -5466,7 +5509,7 @@ void User::OnMobHit(const game::combat::MobHitLoss& loss) {
         -std::min(loss.meso_cost, character_data_->character_stat().money),
         false);
   }
-  OnHit(loss.hp, loss.power_transfer);
+  OnHit(loss.hp, loss.power_transfer, loss.viper_revenge);
 }
 
 void User::NotifyDamageMismatch(
@@ -5784,6 +5827,7 @@ void User::OnAttack(const game::combat::AttackRequest& request,
   const game::field::ObjectId clone_guess = GuessCloneAttacker(request);
   int32_t mp_cost = 0;
   int32_t hp_cost = 0;
+  int32_t force_cost = 0;
   if (!costless) {
     // A keydown attack pays on every packet, not once at its CP 231
     const game::combat::ActiveSkillConsume consume = CheckActiveSkillConsume(
@@ -5800,6 +5844,7 @@ void User::OnAttack(const game::combat::AttackRequest& request,
     }
     mp_cost = consume.mp;
     hp_cost = consume.hp;
+    force_cost = consume.force;
   }
   // The client never lowers its bullet stack, the server spends it (LP 42)
   std::optional<game::inventory::InventoryChange> bullet_change;
@@ -5900,6 +5945,8 @@ void User::OnAttack(const game::combat::AttackRequest& request,
     IncMp(clone_id == 0 ? -mp_cost : mp_cost);
   }
   FinishCloneAttack(request, clone_id);
+  // The replay ran on the gauge the client attacked with, so it drains after
+  RunSkillCostPaid(request.skill_id, force_cost, true);
   game::skill::SkillEventData resolved;
   resolved.attack_resolved = {.result = &*result,
                               .skill_id = request.skill_id,
@@ -6091,15 +6138,17 @@ constexpr uint32_t kFieldOptNoExpDecrease = 0x80000;
 
 }  // namespace
 
-void User::OnHit(const int32_t damage, const int32_t power_transfer) {
-  if ((damage <= 0 && power_transfer <= 0) || dead()) {
+void User::OnHit(const int32_t damage, const int32_t power_transfer,
+                 const bool viper_revenge) {
+  if ((damage <= 0 && power_transfer <= 0 && !viper_revenge) || dead()) {
     return;
   }
   game::skill::SkillEventData hit;
   hit.hit = {.damage = std::max(damage, 0),
              .lethal = damage >= character_data_->character_stat().hp,
              .prevented = false,
-             .power_transfer = std::max(power_transfer, 0)};
+             .power_transfer = std::max(power_transfer, 0),
+             .viper_revenge = viper_revenge};
   game::skill::RunSkillEvents(*this, game::skill::SkillEvent::kHit, hit);
   if (hit.hit.prevented || damage <= 0) {
     return;

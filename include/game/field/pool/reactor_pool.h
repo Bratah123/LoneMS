@@ -33,7 +33,7 @@ struct Reactor {
   FieldClock::time_point last_hit;
 };
 
-// CP 672 from sub_C1D510 (the attack key) or FindSkillReactor 0xC1E0B0
+// CP 672 by CReactorPool::FindHitReactor 0xC1D510 / FindSkillReactor 0xC1E0B0
 struct ReactorHitRequest {
   ObjectId object_id = 0;
   bool by_skill = false;

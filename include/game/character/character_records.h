@@ -14,7 +14,7 @@ namespace lonems::game::character {
 
 inline constexpr size_t kRecordNameLength = 13;
 inline constexpr size_t kRecordTextLength = 255;
-// sub_6CA2D0 copies the New Year card message into a 121-byte buffer
+// CharacterData::DecodeUnk2679Record 0x6CA2D0: New Year card buffer size
 inline constexpr size_t kNewYearCardMessageLength = 121;
 inline constexpr size_t kJournalLookLength = 1024;
 inline constexpr size_t kMonsterLifeKeyLength = 64;
@@ -450,7 +450,7 @@ struct TextEquipInfo {
   void Decode(net::InPacket& packet);
 };
 
-// m_aVoyageLicense entry (sub_6B5860)
+// m_aVoyageLicense entry (CharacterData::DecodeVoyageLicense 0x6B5860)
 struct VoyageLicense {
   uint16_t seq = 0;
   uint8_t destination = 0;
@@ -462,7 +462,7 @@ struct VoyageLicense {
   void Decode(net::InPacket& packet);
 };
 
-// m_aVoyageRecord entry (sub_6B58E0): trade goods bought today
+// CharacterData::DecodeVoyageRecord 0x6B58E0: trade goods bought today
 struct VoyageRecord {
   uint16_t seq = 0;
   uint32_t item_id = 0;
@@ -506,9 +506,9 @@ struct UnknownShortMap3551 {
 
 // CWvsContext::OnEventNameTag 0x168BDA0 reads 5 categories
 inline constexpr size_t kEventNameTagCategoryCount = 5;
-// CUIEventNameTag sub_EE7E60 only applies a state string of 10 digits
+// CUIEventNameTag::SetEventNameTagState 0xEE7E60 needs a 10-digit state
 inline constexpr size_t kEventNameTagsPerCategory = 10;
-// CUser::DrawNameTags sub_1426720 draws no tag for a category at -1
+// CUser::DrawNameTags_Nick 0x1426720 draws no tag for a category at -1
 inline constexpr int8_t kNoEventNameTag = -1;
 
 // CWvsContext +0x77EC / +0x77F0 per category, LP 283 (not CharacterData)
@@ -668,7 +668,7 @@ struct LikePoint {
   void Decode(net::InPacket& packet);
 };
 
-// m_pVoyageVessel (Commerci, sub_6B5890), has_vessel is the leading u8
+// CharacterData::DecodeVoyageVessel 0x6B5890: Commerci, leading has_vessel
 struct VoyageVessel {
   uint8_t has_vessel = 0;
   uint8_t rank = 0;

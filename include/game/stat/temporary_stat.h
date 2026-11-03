@@ -52,10 +52,12 @@ inline constexpr size_t kElementalChargePadExtra = 1;
 inline constexpr size_t kElementalChargeAsrExtra = 2;
 // DecodeForLocal 0x469299 u8 -> SS+0x60C zElementalCharge, SetDamaged cut
 inline constexpr size_t kElementalChargeHitCutExtra = 3;
-// sub_1488110 KnightsAura extra 0 -> SS+0x26C4, nonzero is the caster
+// SecondaryStat::_ZtlSecureGet_bKnightsAura_ 0x1488110 -> SS+0x26C4, caster
 inline constexpr size_t kKnightsAuraModeExtra = 0;
 // DecodeForLocal 0x4696F8 setter 0x437230 -> SS+0x2CD0, KMST bPoseType
 inline constexpr size_t kPoseTypeExtra = 0;
+// EnergyCharged extra 0, never encoded: 1 while the gauge is full or draining
+inline constexpr size_t kEnergyChargedFullExtra = 0;
 // usExpireTerm unit: IsExpiredAt 0xD06D60 compares 1000 * term in ms
 inline constexpr int32_t kTwoStateTermUnitMs = 1000;
 
@@ -150,14 +152,14 @@ struct LarknessState {
   int32_t dark_gauge = 0;
   // +0x2088 KMST lgLarkness, the light gauge
   int32_t light_gauge = 0;
-  // +0x20A0, the stack sub_16CE6A0 needs above 0 to allow Eclipse 20040217
+  // +0x20A0, IsLarknessStackSkillUsable 0x16CE6A0: > 0 allows Eclipse 20040217
   int32_t dark_stack = 0;
-  // +0x20AC, the stack sub_16CE6A0 needs above 0 to allow Sunfire 20040216
+  // +0x20AC, IsLarknessStackSkillUsable 0x16CE6A0: > 0 allows Sunfire 20040216
   int32_t light_stack = 0;
   // +0x2094, which no client code reads
   int32_t unknown_2094 = 0;
 
-  // LP 649 sub_16D19A0 order: dark gauge, light gauge, dark, light, +0x2094
+  // LP 649 CWvsContext::SetLarknessGauge 0x16D19A0: gauges, stacks, +0x2094
   void EncodeStack(net::OutPacket& packet) const;
   // DecodeForLocal 0x469343: both LarknessInfo, then the EncodeStack order
   void Encode(net::OutPacket& packet) const;
@@ -211,17 +213,17 @@ GetResetTemporaryStatExtra(CharacterTemporaryStat stat);
 [[nodiscard]] bool IsSupportedTemporaryStat(CharacterTemporaryStat stat);
 // SecondaryStat::DecodeIndieTempStat 0xD224F0: a list of entries per stat
 [[nodiscard]] bool IsIndieTempStat(CharacterTemporaryStat stat);
-// sub_D07AB0: stats after which the client reads a changed point byte
+// SecondaryStat::IsMovementAffectingStat 0xD07AB0: a changed point byte follows
 [[nodiscard]] bool HasMovingAffectingStat(
     const CharacterTemporaryStatFlag& flag);
-// sub_D08A20: LP 45 and LP 46 with one of them make the client send CP 255
+// IsCalcDamageStat 0xD08A20: LP 45 / 46 with one of them trigger CP 255
 [[nodiscard]] bool IsCalcDamageStat(const CharacterTemporaryStatFlag& flag);
 // The stats SecondaryStat::DecodeForRemote 0x439350 reads
 [[nodiscard]] CharacterTemporaryStatFlag RemoteTemporaryStatFlag(
     const CharacterTemporaryStatFlag& flag);
 // One of the seven TwoStateTemporaryStat slots (get_CTS_from_TSIndex 0x414DB0)
 [[nodiscard]] bool IsTwoStateTemporaryStat(CharacterTemporaryStat stat);
-// The bytes OnTemporaryStatReset 0x16D3660 and sub_1568320 read last
+// The last bytes OnTemporaryStatReset 0x16D3660 and the remote reset read
 void EncodeTemporaryStatResetTrailer(net::OutPacket& packet,
                                      const CharacterTemporaryStatFlag& flag);
 
@@ -302,6 +304,8 @@ class TemporaryStats {
   // CalcBuffDefenseAttr 0x14884F0 letter (I, F, L, S). Erasing 104 clears it
   [[nodiscard]] uint8_t defense_att() const { return defense_att_; }
   void SetDefenseAtt(const uint8_t letter) { defense_att_ = letter; }
+  // SS+0x315C nViperEnergyCharge: EnergyCharged r while the gauge is full
+  [[nodiscard]] int32_t viper_energy_charge() const;
 
   // One part of SecondaryStat::DecodeForLocal 0x446BB0 for the stats in flag
   void EncodeForLocal(net::OutPacket& packet,

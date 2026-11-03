@@ -10,7 +10,7 @@ namespace lonems::server {
 
 namespace {
 
-// sub_604520: CNP 15 without a room sends 0, with one 1 and the room key
+// OnGetChatRoomDataByAIDResult 0x604520: CNP 15 is 0, or 1 and the room key
 enum class OnlineMessageRequestType : uint32_t {
   kNoRoom = 0,
   kRoom = 1,
@@ -30,7 +30,7 @@ LONEMS_PACKET_HANDLER(ChatServer, opcode::ChatClient::kChatMessage) {
                  server.name(), client.character_id());
 }
 
-// sub_603690 / sub_603240: u32 account id, u32 character id
+// OnLoginResult 0x603690, OnEnterGuildChatRoomResult: u32 account, character id
 LONEMS_PACKET_HANDLER(ChatServer,
                       opcode::ChatClient::kGetChatRoomDataByAIDRequest) {
   const uint32_t account_id = packet.Decode4();
@@ -50,7 +50,7 @@ LONEMS_PACKET_HANDLER(ChatServer, opcode::ChatClient::kInviteChatUserRequest) {
       net::packets::chat_socket::InviteChatUserResultFailed());
 }
 
-// sub_1306470: i64 room key. The client drops the room on an empty list
+// CUIMTalk::OnButtonClicked 0x1306470: i64 room key, dropped on an empty list
 LONEMS_PACKET_HANDLER(ChatServer, opcode::ChatClient::kQuitChatRoomRequest) {
   const auto room_key = static_cast<int64_t>(packet.Decode8());
   if (packet.failed() || packet.remaining() != 0 || room_key <= 0) {
@@ -60,14 +60,14 @@ LONEMS_PACKET_HANDLER(ChatServer, opcode::ChatClient::kQuitChatRoomRequest) {
       net::packets::chat_socket::QuitChatRoomResultLeft(room_key));
 }
 
-// sub_603CF0: i64 room key of a line the client has no room for
+// CChatSocket::OnChatMessage 0x603CF0: i64 room key of a line with no room
 LONEMS_PACKET_HANDLER(ChatServer,
                       opcode::ChatClient::kGetChatRoomDataByRoomKeyRequest) {
   client.socket().SendPacket(
       net::packets::chat_socket::GetChatRoomDataByRoomKeyResultFailed());
 }
 
-// sub_604520: u32 character id, u32 type, an i64 room key for kRoom
+// OnGetChatRoomDataByAIDResult 0x604520: u32 character, u32 type, kRoom i64 key
 LONEMS_PACKET_HANDLER(ChatServer,
                       opcode::ChatClient::kGetOnlineMessageRequest) {
   const uint32_t character_id = packet.Decode4();
@@ -85,7 +85,7 @@ LONEMS_PACKET_HANDLER(ChatServer,
       net::packets::chat_socket::GetOnlineMessageResultEmpty());
 }
 
-// sub_6033E0: i64 room key whose unread flag the client cleared
+// CChatSocket::SetNotReadMessageCount 0x6033E0: i64 room key the client read
 LONEMS_PACKET_HANDLER(ChatServer,
                       opcode::ChatClient::kUpdateLastReadDateRequest) {}
 

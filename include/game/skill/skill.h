@@ -57,7 +57,7 @@ namespace lonems::game::skill {
 [[nodiscard]] bool IsTeleportMasterySkill(int32_t skill_id);
 // The first learned one is the skill a Teleport Mastery hit sends
 [[nodiscard]] std::span<const int32_t> GetTeleportMasteryLookupOrder();
-// sub_C71FA0: the owner's client attacks inside its area with CP 109
+// is_affectedarea_repeat_attack 0xC71FA0: the owner attacks in it with CP 109
 [[nodiscard]] bool IsAreaDotSkill(int32_t skill_id);
 // is_final_attack_during_cooltime 0xC6D350
 [[nodiscard]] bool IsFinalAttackDuringCooltimeSkill(int32_t skill_id);
@@ -66,11 +66,11 @@ namespace lonems::game::skill {
 // The final attack LP 672 names for a cooltime source, 0 for none
 [[nodiscard]] int32_t GetCooltimeFinalAttack(int32_t cooltime_skill_id);
 
-// sub_153B4B0 and 0x1544020 end CP 229 with u16 x, u16 y, u8 0
+// DoActiveSkill_TownPortal 0x153B4B0, 0x1544020: CP 229 ends u16 x, u16 y, u8 0
 [[nodiscard]] bool HasSkillUsePoint(int32_t skill_id);
-// sub_1534EE0 and TryDoingMagicAttack 0x15035C6 always write the bits
+// DoActiveSkill_Heal 0x1534EE0 and TryDoingMagicAttack 0x15035C6 always write
 [[nodiscard]] bool HasSkillUsePartyBits(int32_t skill_id);
-// 0x1540366 and sub_1534EE0 write a u16 and a u8 before the mob list
+// 0x1540366 and DoActiveSkill_Heal 0x1534EE0: a u16 and a u8 before the mobs
 [[nodiscard]] bool HasSkillUseInnerTrailer(int32_t skill_id);
 // CUserLocal::Update 0x1529701: the hold sends CP 229 ticks, LP 54 each
 [[nodiscard]] bool IsSkillUseTickSkill(int32_t skill_id);
@@ -95,7 +95,7 @@ namespace lonems::game::skill {
 
 // SendSkillUseRequest 0x153FCF0 lists the mobs a skill found after its bits
 [[nodiscard]] bool IsTargetMobSkill(int32_t skill_id);
-// TryDoingMagicAttack 0x15035C6 sends these with no CheckConsumeForActiveSkill
+// CP 229s that follow an attack which already paid, 2321055 from 0x15035C6
 [[nodiscard]] bool IsSkillUseWithoutConsume(int32_t skill_id);
 
 enum class FieldTransferError : uint8_t {

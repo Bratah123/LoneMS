@@ -23,7 +23,7 @@ void OnReactorResult(ChannelServer& server, user::User& user,
 
 }  // namespace
 
-// sub_C1D510 (the attack key) and CReactorPool::FindSkillReactor 0xC1E0B0
+// CReactorPool::FindHitReactor 0xC1D510 by key, FindSkillReactor 0xC1E0B0
 LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kReactorHit) {
   game::field::Field* field = client.field();
   if (field == nullptr) {

@@ -36,9 +36,9 @@ enum class ChatLogType : uint16_t {
   kWhisper = 1,
   // CField::PartyChatProcess
   kGroupParty = 2,
-  // the friend chat handler sub_601BA0
+  // the friend chat handler CChatSocket::OnFriendChatMessage 0x601BA0
   kGroupFriend = 3,
-  // the guild chat handler sub_6019A0
+  // the guild chat handler CChatSocket::OnGuildChatMessage 0x6019A0
   kGroupGuild = 4,
   // KMST CHAT_TYPE_GROUPALLIANCE, the same font color
   kGroupAlliance = 5,
@@ -82,7 +82,7 @@ enum class ChatLogType : uint16_t {
   kTwinDragonEggDuplicate = 24,
   // KMST CHAT_TYPE_SPEAKERBRIDGE 17 by its font color, no caller found
   kSpeakerBridge = 25,
-  // sub_E7E7F0, the CUIArtSpeakerSample preview line, gray with no bar
+  // CSpeakerWorldDlgEx::OnButtonClicked 0xE7E7F0: preview, gray with no bar
   kSpeakerWorldExPreview = 26,
   // CMob::TrySpeaking, CMob::ShowTimeResist (KMST 19, from here KMST + 8)
   kMob = 27,
@@ -106,7 +106,7 @@ enum class ChatLogType : uint16_t {
   kBossArenaNotice = 36,
   // CField::BlowWeather, CPet::DoAction
   kClaim = 37,
-  // the chat socket handler sub_603790 (KMST CHAT_TYPE_AFREECATV 30)
+  // CChatSocket::AddChatRoomMessage 0x603790 (KMST CHAT_TYPE_AFREECATV 30)
   kAfreecaTv = 38,
   // OnBroadcastMsg type 34, black on a pink bar, GMS only
   kUnknown39 = 39,
@@ -201,7 +201,7 @@ enum class UserEffectType : uint8_t {
   kItemEffectArrive = 65,
   // ends kItemEffectArrive, no body
   kItemEffectArriveEnd = 66,
-  // no body, CUIStatusBar sub_12D8C60 starts a 10 s timer
+  // CUIStatusBar::StartUserEffect67Timer 0x12D8C60: no body, a 10 s timer
   kUnknown67 = 67,
   // Effect/BasicEff.img/MonsterBook/setComplete (StringPool 8935)
   kMonsterBookSetComplete = 68,
@@ -331,7 +331,7 @@ struct SkillAffectedSelect {
 [[nodiscard]] OutPacket UserFinalAttackRequest(
     const game::skill::FinalAttackGrant& grant);
 
-// sub_148B990 0x148B990: the Larkness gauges and stacks, no LP 45
+// CUserLocal::OnChangeLarknessStack 0x148B990: gauges and stacks, no LP 45
 [[nodiscard]] OutPacket ChangeLarknessStack(
     const game::stat::LarknessState& state);
 

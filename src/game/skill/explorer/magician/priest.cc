@@ -49,11 +49,11 @@ constexpr int64_t kPercent = 100;
 constexpr int64_t kMillisPerSecond = 1000;
 // FindParty 0x1531470 mirrors its rect while move action bit 0 is clear
 constexpr uint8_t kFacingLeftBit = 1;
-// sub_153B4B0: CField+860 bit 0x8 refuses with StringPool 1180
+// DoActiveSkill_TownPortal 0x153B4B0: CField+860 bit 0x8 -> StringPool 1180
 constexpr int32_t kTownPortalFieldLimit = 0x8;
 // 0x1544020: CField+860 bit 0x2 refuses Holy Fountain
 constexpr int32_t kRecoveryAreaFieldLimit = 0x2;
-// sub_153B4B0 test 0x7810C0: (field / 1000000) % 100 == 9 refuses
+// DoActiveSkill_TownPortal 0x153B4B0 via 0x7810C0: (field / 1000000) % 100 == 9
 constexpr int32_t kEventFieldDivisor = 1'000'000;
 constexpr int32_t kEventFieldModulus = 100;
 constexpr int32_t kEventFieldGroup = 9;

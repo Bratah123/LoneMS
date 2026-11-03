@@ -46,7 +46,7 @@ constexpr uint32_t kBagSlotEnd = 0xFFFFFFFF;
 constexpr int64_t kPermanentFileTime = 150842304000000000;
 // Job / 100 == 33 decodes GW_WildHunterInfo (L200000)
 constexpr int32_t kWildHunterJobGroup = 33;
-// sub_6ACAF0: steal memory slots for job levels 1-4
+// get_steal_memory_slot_count 0x6ACAF0: steal memory slots for job levels 1-4
 constexpr std::array<uint8_t, 4> kStealMemorySlots = {4, 4, 3, 2};
 constexpr auto kStealMemoryJobLevels =
     static_cast<uint8_t>(kStealMemorySlots.size());

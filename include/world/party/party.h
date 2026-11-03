@@ -19,7 +19,7 @@ inline constexpr size_t kMaxPartyMembers = 6;
 inline constexpr size_t kPartyMemberNameSize = 13;
 // CPartyList::CMemberView::DrawItem 0x12C0330 draws -2 as offline
 inline constexpr int32_t kOfflineChannelId = -2;
-// sub_1134860 lists any channel but -2 as online. -1 matches no channel
+// CTabMyParty::ResetInfo 0x1134860: online unless -2. -1 matches no channel
 inline constexpr int32_t kCashShopChannelId = -1;
 // CField::OnTownPortalChanged 0x791800 treats 999999999 as no field
 inline constexpr uint32_t kNoFieldId = 999999999;

@@ -40,7 +40,7 @@ inline constexpr int32_t kPercentRate = 100;
 inline constexpr int32_t kMaxMobCount = 15;
 // GetFixedDamage 0xD0ACE0 counts a storm arrow skill as this many lines
 inline constexpr int32_t kStormArrowLines = 6;
-// GetFixedDamage 0xD0ACE0 v19, the rate of each sub_D03630 job level
+// GetFixedDamage 0xD0ACE0 v19: rate per get_correction_job_level job level
 inline constexpr std::array<int32_t, 5> kFixedDamageJobRate = {0, 100, 100, 150,
                                                                200};
 // GetFixedDamage 0xD0ACE0 v20, the share of each target count (index 1..19)
@@ -51,7 +51,7 @@ inline constexpr std::array<int32_t, 20> kFixedDamageMobCountRate = {
 inline constexpr double kFixedDamageRollMin = 80.0;
 // GetFixedDamage 0xD0ACE0 dbl_1AC7890, the rounding before the roll
 inline constexpr double kFixedDamageRound = 0.5;
-// sub_D03630 0xD03630 caps the job level at this
+// get_correction_job_level 0xD03630 caps the job level at this
 inline constexpr int32_t kMaxFixedDamageJobLevel = 4;
 // get_job_category 0x5807A0: job % 1000 / 100, Luminous 2 and Xenon 4
 inline constexpr int32_t kJobCategoryModulo = 1000;
@@ -71,7 +71,7 @@ enum class SkillElement : int32_t {
 
 // get_amplification 0xCDF5B0 gives 22150000 to Evan jobs 2215 and up
 inline constexpr int32_t kEvanAmplificationJobOffset = 5;
-// Snapfreeze Shot, in String.wz only, whose x sub_D03DE0 reads
+// String.wz-only skill whose x get_damage_adjusted_by_elemAttr 0xD03DE0 reads
 inline constexpr int32_t kSnapfreezeShotSkillId = 3211003;
 // Dark Shock, in String.wz only, split over its lines like 22181002
 inline constexpr int32_t kDarkShockSkillId = 32111003;
@@ -219,7 +219,7 @@ static_assert(std::ranges::is_sorted(kStormArrowSkills, {}, SkillIdValue));
              : 0;
 }
 
-// sub_D07DF0 / sub_D06A00: the n of an indie stat's entry with one reason
+// SecondaryStat::GetIndieTempStatValue 0xD07DF0 / IndieTempStat::GetValue
 [[nodiscard]] inline int32_t IndieValueOfReason(
     const CalcDamageUser& user, const CharacterTemporaryStat stat,
     const int32_t reason) {
@@ -289,7 +289,7 @@ static_assert(std::ranges::is_sorted(kStormArrowSkills, {}, SkillIdValue));
   return 0;
 }
 
-// sub_D03630, the job level GetFixedDamage rates a skill root by
+// get_correction_job_level 0xD03630: job level GetFixedDamage rates a root by
 [[nodiscard]] inline int32_t GetFixedDamageJobLevel(const int32_t root) {
   int32_t detail = GetJobLevelDetail(root);
   if (job::IsJobLine(root, Job::kDual1)) {
@@ -408,7 +408,7 @@ static_assert(std::ranges::is_sorted(kStormArrowSkills, {}, SkillIdValue));
   return upgraded != 0 ? upgraded : base_mastery;
 }
 
-// sub_CDE680 0xCDE680 for the lines that add the upgrade's x to the base's
+// get_magic_mastery_for_job 0xCDE680: lines adding upgrade x to the base x
 [[nodiscard]] inline int32_t GetAddedMagicMastery(const CalcDamageUser& user,
                                                   const SkillId base,
                                                   const SkillId upgrade,
@@ -425,7 +425,7 @@ static_assert(std::ranges::is_sorted(kStormArrowSkills, {}, SkillIdValue));
   return upgraded;
 }
 
-// sub_CDE680 0xCDE680: out is the x SecondaryStat::SetFrom adds to MAD
+// get_magic_mastery_for_job 0xCDE680: the x SecondaryStat::SetFrom adds to MAD
 [[nodiscard]] inline int32_t GetMagicMastery(const CalcDamageUser& user,
                                              const int32_t weapon_type,
                                              int32_t* const mad = nullptr) {
@@ -507,7 +507,7 @@ static_assert(std::ranges::is_sorted(kStormArrowSkills, {}, SkillIdValue));
   return data.has_value() ? data->y() : kPercentRate;
 }
 
-// The inputs of sub_D03DE0 besides the damage
+// The inputs of get_damage_adjusted_by_elemAttr 0xD03DE0 besides the damage
 struct SkillElementInput {
   double element_rate = 1.0;
   double element_add = 0.0;
@@ -516,7 +516,7 @@ struct SkillElementInput {
   double element_reset = 0.0;
 };
 
-// sub_D03DE0, the element step of the used skill
+// get_damage_adjusted_by_elemAttr 0xD03DE0, the element step of the used skill
 [[nodiscard]] inline double ApplySkillElement(const double damage,
                                               const wz::SkillEntry* entry,
                                               const int32_t level,
@@ -541,7 +541,7 @@ struct SkillElementInput {
                           cap, input.element_scale, input.element_reset);
 }
 
-// sub_CE1580, the cap a limit break hyper raises to its own MDamageOver
+// CSkillInfo::GetAdvancedMaxDamageOverByHyper 0xCE1580: hyper's MDamageOver cap
 [[nodiscard]] inline double GetLimitBreakDamageOver(const CalcDamageUser& user,
                                                     const int32_t skill_id,
                                                     const double damage_over) {
@@ -566,7 +566,7 @@ struct SkillElementInput {
   return std::max(damage_over, limit);
 }
 
-// sub_D05200, the Kasen damage percent a Kanna fan adds
+// CalcDamage_GetKannaFanDamR 0xD05200: Kasen damage percent of a Kanna fan
 [[nodiscard]] inline int32_t GetKannaFanDamageRate(const CalcDamageUser& user,
                                                    const int32_t weapon_type) {
   if (weapon_type != static_cast<int32_t>(item::WeaponType::kFan) ||
@@ -580,7 +580,7 @@ struct SkillElementInput {
   return LearnedData(kasen).dam_r();
 }
 
-// sub_985E60, the weapon's incRMA* percent for one skill element
+// CItemInfo::GetEquipElemIncRate 0x985E60: weapon incRMA* percent of an element
 [[nodiscard]] inline int32_t GetWeaponElementBoost(const int32_t weapon_item_id,
                                                    const int32_t element) {
   if (item::GetInventoryType(weapon_item_id) !=
@@ -843,7 +843,7 @@ inline void ApplyStatToDamage(DamageBranchContext& context) {
       context.user, AddStatToDamage(context.user, context.damage));
 }
 
-// sub_D08120: Parrotargetting's x on the mob GuidedBullet marks
+// ApplyGuidedBulletDamage 0xD08120: Parrotargetting's x on the GuidedBullet mob
 [[nodiscard]] inline double ApplyGuidedBullet(const CalcDamageUser& user,
                                               const MDamageInput& extra,
                                               const int32_t mob_id,

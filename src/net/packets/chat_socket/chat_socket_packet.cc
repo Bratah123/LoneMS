@@ -11,19 +11,19 @@ namespace lonems::net::packets::chat_socket {
 
 namespace {
 
-// sub_6019A0 reads two u32 before the sender and drops both
+// CChatSocket::OnGuildChatMessage 0x6019A0 drops two u32 before the sender
 constexpr uint32_t kUnknownGuildChatMessage0 = 0;
 constexpr uint32_t kUnknownGuildChatMessage4 = 0;
-// sub_601BA0 reads one u32 before the sender and drops it
+// CChatSocket::OnFriendChatMessage 0x601BA0 drops one u32 before the sender
 constexpr uint32_t kUnknownFriendChatMessage0 = 0;
-// sub_6019A0 / sub_601BA0 pass it to CHATLOG_ADD 0x53BF60, the mobile mark
+// OnGuildChatMessage / OnFriendChatMessage -> CHATLOG_ADD 0x53BF60 mobile mark
 constexpr uint8_t kNotFromMobile = 0;
-// sub_604520 asks for offline lines without a room for a key of 0 or less
+// CChatSocket::OnGetChatRoomDataByAIDResult 0x604520: key <= 0, offline lines
 constexpr int64_t kNoChatRoomKey = 0;
-// sub_604000: the counts of stored room lines and guild or friend lines
+// CChatSocket::OnGetOnlineMessageResult 0x604000: stored room and line counts
 constexpr uint32_t kNoStoredRooms = 0;
 constexpr uint32_t kNoStoredLines = 0;
-// sub_605760: the room's members after the quit, without the own account
+// CChatSocket::OnQuitChatRoomResult 0x605760: members left, minus own account
 constexpr uint32_t kNoRoomMembers = 0;
 
 }  // namespace

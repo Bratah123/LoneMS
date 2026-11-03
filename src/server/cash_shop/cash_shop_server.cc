@@ -57,7 +57,7 @@ using game::cash_shop::CashItemFailReason;
 using game::cash_shop::CashLockerItem;
 
 constexpr int64_t kMillisPerDay = int64_t{24} * 60 * 60 * 1000;
-// sub_5DC620 0x5DC620 index 0 is body part 65, the second pendant
+// CCashShop::OnCashItemResEnableEquipSlotExtDone 0x5DC620: index 0 is part 65
 constexpr uint16_t kPendantExtSlotIndex = 0;
 
 [[nodiscard]] std::optional<db::CashCurrency> ToCurrency(
@@ -123,7 +123,7 @@ constexpr uint16_t kPendantExtSlotIndex = 0;
   return true;
 }
 
-// Splits a list into kAppend chunks ended by one kShow, as sub_6114C0 reads
+// kAppend chunks ended by one kShow, CClientSocket::OnCashShopInfo 0x6114C0
 template <typename Build>
 void SendItemListChunks(const user::User& user,
                         const std::span<const uint32_t> items,
@@ -1386,7 +1386,7 @@ void CashShopServer::EnableEquipSlotExt(
   const int64_t before = user.character_data().ex().equip_ext_expire;
   const int64_t permanent =
       util::FileTimeToUnixMillis(game::constants::kEquipExtPermanentFileTime);
-  // sub_5CAFC0 0x5CAFC0 refuses a nonzero slotIndex or a permanent slot
+  // CCashShop::OnEnableEquipSlotExt 0x5CAFC0: slotIndex 0, not permanent
   if (item == nullptr || item->slot_index() != 0 || before >= permanent) {
     user.socket().SendPacket(
         cs::CashItemFailed(kFailed, CashItemFailReason::kUnableToPurchase));

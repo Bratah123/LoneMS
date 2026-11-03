@@ -4,6 +4,7 @@
 #include <cstdint>
 
 #include "game/field/field.h"
+#include "game/skill/skill_id.h"
 #include "wz/skill_info.h"
 
 namespace lonems::user {
@@ -25,6 +26,17 @@ struct DiceRoll {
 // Dice with its DiceInfo, then each face as UserEffect type 5 to all
 void CastDice(user::User& user, const wz::SkillEntry& skill, int32_t level,
               const DiceRoll& roll);
+
+// A Double Down's three hypers, which no client code reads
+struct DoubleDownHypers {
+  SkillId saving_grace;
+  SkillId addition;
+  SkillId enhance;
+};
+
+// Its text: two dice, equal on prop, the hypers as their texts say
+void CastDoubleDown(user::User& user, const wz::SkillEntry& skill,
+                    int32_t level, const DoubleDownHypers& hypers);
 
 }  // namespace lonems::game::skill
 

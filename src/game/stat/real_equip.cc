@@ -39,7 +39,7 @@ using item::BodyPart;
 using CTS = CharacterTemporaryStat;
 
 constexpr int32_t kPercent = 100;
-// sub_6DAC00 0x6DAC00: socket i is filled when state bit 0x10 << i is set
+// GW_ItemSlotEquip::IsSocketStateSet 0x6DAC00: bit 0x10 << i, socket i filled
 constexpr int32_t kFilledSocketFlag = 0x10;
 constexpr int64_t kMillisPerDay = 86'400'000;
 // 1970-01-01 was a Thursday, SYSTEMTIME wDayOfWeek 4
@@ -49,7 +49,7 @@ constexpr int64_t kDaysPerWeek = 7;
 constexpr int32_t kVariableStatMaxLevel = 100;
 // get_real_equip 0xD25840: this medal counts its stats at durability 0
 constexpr int32_t kAlwaysCountedItem = 1'142'298;
-// sub_6BFF40 0x6BFF40: the cash items whose incLEV raises the equip level
+// CharacterData::GetCashEquipIncLevel 0x6BFF40: cash items whose incLEV counts
 constexpr int32_t kEquipLevelItemCategory = 559;
 // GetEqpLevMinus 0x6B4F40: an overall takes the larger part 5 or 6 cut
 constexpr int32_t kOverallCategory = 105;
@@ -543,7 +543,7 @@ bool IsZeroJokerCategory(const int32_t item_id) {
                                item_id / kCategoryDivisor);
 }
 
-// sub_98B970: the joker's set, the highest reqLevel one. False for none
+// apply_joker_to_equipped_setitem 0x98B970: the joker's highest reqLevel set
 std::pair<int32_t, bool> FindJokerSet(const CharacterData& character,
                                       const int32_t joker_id,
                                       std::span<const EquippedSetItem> sets) {
@@ -675,7 +675,7 @@ class SetCounter {
   size_t head_count_ = 0;
 };
 
-// The jokers one set pass collects, then hands to sub_98B970
+// Jokers one set pass collects for apply_joker_to_equipped_setitem 0x98B970
 struct JokerList {
   std::array<int32_t, kMaxEquippedItems + kMaxNonBpEquippedItems> ids{};
   size_t count = 0;

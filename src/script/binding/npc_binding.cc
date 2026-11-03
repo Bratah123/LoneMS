@@ -31,9 +31,9 @@ namespace {
 constexpr int kOptionsAfterText = 2;
 // OnAskPet 0xC47490 reads the entry count as a u8
 constexpr size_t kMaxPetDialogEntries = 255;
-// sub_15C4EE0 0x15C4EE0: 0 previews the base look, not the AB dress-up
+// CUtilDlgEx::SetUtilDlgEx_AVATAR 0x15C4EE0: 0 is the base look, not dress-up
 constexpr bool kPreviewDressUpLook = false;
-// sub_15C4EE0 0x15C4EE0: 0 previews Zero's alpha look, not the beta
+// CUtilDlgEx::SetUtilDlgEx_AVATAR 0x15C4EE0: 0 is Zero's alpha, not the beta
 constexpr bool kPreviewZeroBetaLook = false;
 
 ScriptSpeaker SpeakerWithOptions(const Npc& npc, const ScriptArgs& args,

@@ -21,9 +21,9 @@ namespace {
 constexpr int64_t kPermanentFileTime = 150842304000000000;
 // GW_ItemSlotEquip ctor 0x6BC8E0: ftEquipped and ftExpireDate 1900-01-01
 constexpr int64_t kUnsetEquipFileTime = 94354848000000000;
-// sub_6C0E50 (equip vtable+180): the last option is the fusion anvil look
+// GW_ItemSlotEquip::GetLookItemID 0x6C0E50: last option is the anvil look
 constexpr size_t kAnvilOption = kEquipOptionCount - 1;
-// sub_6C0E50: an anvil keeps the item's id / 10000 group
+// GW_ItemSlotEquip::GetLookItemID 0x6C0E50: anvil keeps the id / 10000 group
 constexpr int32_t kItemGroupDivisor = 10000;
 // RawDecode 0x6C9C00: these item id / 10000 groups carry a liSN
 constexpr std::array<int32_t, 5> kBundleSerialGroups = {207, 233, 287, 288,

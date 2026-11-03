@@ -147,7 +147,7 @@ int32_t FirstStartPoint(const wz::FieldTemplate& field) {
   return 0;
 }
 
-// sub_D0B070 adds 3110012 x per BowMasterConcentration stack for 310-312
+// GetAbnormalityStateResistantTotal 0xD0B070: 3110012 x per stack, jobs 310-312
 int32_t GetConcentrationAsrR(const user::User& user) {
   const int32_t stacks = user.temporary_stats().GetValue(
       stat::CharacterTemporaryStat::kBowMasterConcentration);

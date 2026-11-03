@@ -40,7 +40,7 @@ LONEMS_DAMAGE_BRANCH_ANY(DamageBranchStep::kPCriticalPassive, 0xD2F32D) {
   context.critical_max = util::AddWrapped(context.critical_max, extra);
 }
 
-// sub_D07DF0: the Critical Shift Ring's IndieCr entry replaces the rate
+// SecondaryStat::GetIndieTempStatValue 0xD07DF0: the ring's IndieCr is the rate
 LONEMS_DAMAGE_BRANCH_ANY(DamageBranchStep::kPCriticalSetup, 0xD30925) {
   if (context.user.temporary_stats == nullptr) {
     return;
@@ -199,7 +199,7 @@ LONEMS_DAMAGE_BRANCH_ANY(DamageBranchStep::kPDamageRateBonus, 0xD33C9E) {
       context.damage_rate, context.TemporaryValue(Cts::kBossWaitingLinesBuff));
 }
 
-// sub_CE1580: the Limit Break of Snipe and Assassinate raises the cap
+// CSkillInfo::GetAdvancedMaxDamageOverByHyper 0xCE1580: the Limit Break cap
 LONEMS_DAMAGE_BRANCH_SKILL(DamageBranchStep::kPCap, 0xD34105,
                            SkillId::kCrossbowMasterSnipe,
                            SkillId::kShadowerAssassinate1014,

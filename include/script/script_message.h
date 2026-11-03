@@ -106,7 +106,7 @@ struct AskPet {
       net::InPacket& packet) const;
 };
 
-// sub_C49310 0xC49310 SM_ASKAVATAREX, answered with the shown id
+// CScriptMan::OnAskAvatar 0xC49310 SM_ASKAVATAREX, answered with the shown id
 struct AskAvatarEx {
   std::string text;
   std::vector<int32_t> candidates;

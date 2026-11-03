@@ -38,7 +38,7 @@ enum class PartyMigration : uint8_t { kChannel, kCashShop };
 
 // CP 323 nResult, the client's answer to LP 93 4 and LP 93 8
 enum class PartyAnswer : uint8_t {
-  // sub_7AC4B0 dialog shown (invite)
+  // CField::SendJoinPartyMsg 0x7AC4B0 dialog shown (invite)
   kInviteShown = 33,
   // The invitee refuses invites or a party window is open
   kInviteBlocked = 34,
@@ -46,7 +46,7 @@ enum class PartyAnswer : uint8_t {
   kInviteDialogOpen = 36,
   kInviteDeclined = 37,
   kInviteAccepted = 38,
-  // sub_735D30 / sub_736DE0 apply dialog
+  // CUIFadeYesNo::OnButtonClicked 0x735D30 / SendCloseMessage 0x736DE0
   kApplyShown = 67,
   kApplyBlocked = 69,
   kApplyWindowOpen = 70,

@@ -34,14 +34,14 @@ struct RemoteAttacker {
 [[nodiscard]] OutPacket UserSkillPrepare(
     uint32_t character_id, const game::combat::SkillPrepareRequest& request);
 
-// CUserRemote::OnSkillCancel sub_1569C20: u32 skill id
+// CUserRemote::OnSkillCancel 0x1569C20: u32 skill id
 [[nodiscard]] OutPacket UserSkillCancel(uint32_t character_id,
                                         int32_t skill_id);
 
 // CUser::OnUserHitByCounter 0x141CCA0 (LP 474): the counter a user took
 [[nodiscard]] OutPacket UserHitByCounter(uint32_t character_id, int32_t damage);
 
-// sub_1572BC0 (LP 554): the user's guild name, "" for none
+// CUserRemote::OnGuildNameChanged 0x1572BC0 (LP 554): guild name, "" for none
 [[nodiscard]] OutPacket UserGuildNameChanged(uint32_t character_id,
                                              std::string_view guild_name);
 

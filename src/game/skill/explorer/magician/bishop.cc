@@ -37,14 +37,14 @@ namespace {
 using stat::CharacterTemporaryStat;
 
 constexpr int64_t kPercent = 100;
-// sub_D0AF10 adds AdvancedBless +2720 as boss damage while n is set
+// get_boss_damR 0xD0AF10 adds AdvancedBless +2720 as boss damage while n is set
 constexpr size_t kAdvancedBlessBossDamageExtra = 0;
 // SecondaryStat+9972 HeavensDoor n, which no client code reads
 constexpr int32_t kHeavensDoorActive = 1;
 // FindParty 0x1531470 adds (-range, -50)-(0, 50) for 2321007
 constexpr int32_t kAngelRayPartyRectHalfHeight = 50;
 
-// is_skill_with_vengeance_of_angel 0xC72750 without its sub_C70580 rings
+// is_skill_with_vengeance_of_angel 0xC72750 without the equipped ring skills
 constexpr auto kVengeanceOfAngelSkills = std::to_array<SkillId>({
     SkillId::kMagicianMagicGuard,
     SkillId::kMagicianTeleport,
@@ -167,7 +167,7 @@ LONEMS_SKILL_HANDLER(SkillId::kBishopAngelRay) {
   GrantAttackPermit(user, skill.skill_id(), std::chrono::steady_clock::now());
 }
 
-// sub_1534EE0 charges the CP 229, then sends the CP 107 with no LP 44 wait
+// CUserLocal::DoActiveSkill_Heal 0x1534EE0: CP 229, then CP 107, no LP 44 wait
 LONEMS_ATTACK_GATE(SkillId::kBishopAngelRay) {
   return TakeAttackPermit(user, request.skill_id, now, kHealAttackWindow);
 }

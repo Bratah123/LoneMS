@@ -261,7 +261,7 @@ enum class StoreBankRequest : uint8_t {
   kClose = 0x21,
 };
 
-// CStoreBankDlg::OnPacket sub_D3D220 LP 1089 u8
+// CStoreBankDlg::OnPacket 0xD3D220 LP 1089 u8
 enum class StoreBankResultType : uint8_t {
   kOpen = 41,
   kCalculateFee = 42,
@@ -269,7 +269,7 @@ enum class StoreBankResultType : uint8_t {
   kUnavailable = 44,
 };
 
-// CStoreBankDlg::OnPacket sub_D3D220 LP 1088 u8
+// CStoreBankDlg::OnPacket 0xD3D220 LP 1088 u8
 enum class StoreBankGetAllResult : uint8_t {
   kRefresh = 35,
   kSuccess = 36,
@@ -291,7 +291,7 @@ inline constexpr uint8_t kTradingRoomSlotCount = 9;
 inline constexpr uint8_t kShopMaxUsers = 4;
 // A Personal Shop's listing slots, not in WZ. The client array holds 30
 inline constexpr uint8_t kPersonalShopSlotCount = 16;
-// CPersonalShopDlg ctors sub_BB4560 size their item arrays to 30
+// ZArray_CPersonalShopDlg::ITEM_::_Alloc 0xBB4560: ctors size items to 30
 inline constexpr uint8_t kMaxShopItems = 30;
 // _CheckShopTitle 0x16E7C90 caps the title at 50 characters
 inline constexpr size_t kMaxMiniRoomTitleLength = 50;
@@ -303,7 +303,7 @@ inline constexpr size_t kEntrustedShopChatLog = 20;
 inline constexpr size_t kEntrustedShopVisitLog = 50;
 // DecodeSoldItemList 0x706850 reads the sold row count as a u8
 inline constexpr size_t kMaxEntrustedShopSold = 255;
-// sub_706E60 caps the blacklist at 20 names of 4-12 characters
+// CEntrustedShopDlg::CBlackListDlg::AddBlackList 0x706E60: 20 names, 4-12 chars
 inline constexpr size_t kMaxShopBlackList = 20;
 inline constexpr size_t kMinBlackListNameLength = 4;
 inline constexpr size_t kMaxBlackListNameLength = 12;

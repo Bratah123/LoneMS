@@ -101,7 +101,7 @@ LONEMS_COMMAND("pos", kTester, "", "Shows your field and position.") {
 LONEMS_COMMAND("resetcooltimes", kTester, "",
                "Ends every skill cooltime you have running.") {
   const size_t count =
-      context.user().ResetSkillCooltimes(std::chrono::steady_clock::now());
+      context.user().ResetSkillCooltimes(std::chrono::steady_clock::now(), 0);
   context.Reply("Ended {} skill cooltimes.", count);
 }
 

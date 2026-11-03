@@ -44,7 +44,7 @@ bool AdjustDamageDecRate(int32_t skill_id, int32_t x, size_t target_index,
                                   int32_t skill_id);
 [[nodiscard]] bool IsVulnerableTo(const wz::MobTemplate& mob, int32_t skill_id);
 
-// sub_95C9F0 0x95C9F0 with a3 1, nullopt when it leaves the line
+// CalcDamage_ApplyDamageByEquipUpgrade 0x95C9F0 a3 1, nullopt keeps the line
 [[nodiscard]] std::optional<int32_t> GetEquipUpgradeAttackLine(
     const wz::EquipUpgradeFormula& attack, std::optional<int32_t> count,
     int32_t line);
@@ -100,7 +100,7 @@ struct AttackCount {
   int32_t attack_count = 1;
   // How many times each counted line is sent: Shadow Partner, Larkness
   int32_t copies = 1;
-  // sub_D05800: the incAttackCount lines this skill takes
+  // BasicStat::GetAttackCountIncByEquip 0xD05800: lines this skill takes
   int32_t inc_attack_count = 0;
   // The Shadow Partner flag the sender passes P/MDamageForPvM
   bool shadow_partner = false;
@@ -175,7 +175,7 @@ struct AttackPostStep {
   bool vulnerable = true;
   // The mob's DamageByEquipUpgrade attack formula, none for the shoot sender
   std::optional<wz::EquipUpgradeFormula> equip_upgrade;
-  // sub_925B40: the group's nCUC sum, nullopt when no listed item is worn
+  // CalcDamage_ApplyDamageByEquipUpgrade 0x95C9F0: worn group's nCUC sum
   std::optional<int32_t> equip_upgrade_count;
   // Mob.wz weapon names another weapon than aEquipped[11]
   bool weapon_refused = false;

@@ -196,7 +196,7 @@ constexpr auto kTeleportMasteryLookupOrder = std::to_array<int32_t>({
     SkillIdValue(SkillId::kFlameWizard3TeleportMastery),
 });
 
-// The explorer mage skills of sub_C71FA0
+// The explorer mage skills of is_affectedarea_repeat_attack 0xC71FA0
 constexpr std::array kAreaDotSkills = {SkillId::kWizardFirePoisonIgnite,
                                        SkillId::kWizardThunderColdChillingStep};
 
@@ -868,7 +868,7 @@ constexpr auto kHyperSkillBeginners = std::to_array<Job>({
     Job::kBeastTamerJr,
 });
 
-// SKILLENTRY+20, sub_C6E930: an attack of this type never sends CP 145
+// SKILLENTRY+20, SKILLENTRY::IsFinalAttack 0xC6E930: never sends CP 145
 constexpr int32_t kFinalAttackSkillType = 3;
 // Skill.wz prop is a percent. A final attack without it always follows
 constexpr int32_t kPercent = 100;
@@ -964,7 +964,8 @@ bool IsTargetMobSkill(const int32_t skill_id) {
 }
 
 bool IsSkillUseWithoutConsume(const int32_t skill_id) {
-  return skill_id == SkillIdValue(SkillId::kBishopHeavenDoor1055);
+  return skill_id == SkillIdValue(SkillId::kBishopHeavenDoor1055) ||
+         skill_id == SkillIdValue(SkillId::kViperPowerUnity1055);
 }
 
 bool IsFieldTransferSkill(const int32_t skill_id) {

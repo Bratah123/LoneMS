@@ -160,7 +160,7 @@ constexpr auto kDodgeSkills = std::to_array<SkillId>({
 });
 static_assert(std::ranges::is_sorted(kDodgeSkills));
 
-// sub_C72020 0xC72020 ids past its four predicates
+// is_passive_skill_implemented_like_active_skill 0xC72020 ids past its 4 tests
 constexpr auto kPassiveLikeActiveSkills = std::to_array<SkillId>({
     SkillId::kHeroRagingBlow17,
     SkillId::kArcherDoubleJump8,
@@ -440,7 +440,7 @@ constexpr std::chrono::milliseconds kDevilCryWindow{15000};
 constexpr int32_t kDevilCryForcePerStack = 30;
 // 0x14C19C5: the most force Demon Cry costs
 constexpr int32_t kDemonCryMaxForce = 150;
-// sub_CD9170: skill types 10 to 16 keep the Larkness reduce off
+// is_buff_skill 0xCD9170: skill types 10 to 16 keep the Larkness reduce off
 constexpr int32_t kLarknessFreeSkillTypeFirst = 10;
 constexpr int32_t kLarknessFreeSkillTypeLast = 16;
 // The Larkness level data the client reads for the reduce
@@ -487,7 +487,7 @@ bool IsGagePointSkill(const int32_t skill_id) {
       static_cast<SkillId>(skill::GetNoviceSkillFromRace(skill_id)));
 }
 
-// sub_C72020 (KMST is_passive_skill_implemented_like_active_skill)
+// is_passive_skill_implemented_like_active_skill 0xC72020
 bool IsPassiveSkillImplementedLikeActiveSkill(const int32_t skill_id) {
   return Contains(kUpgradeSkills, skill_id) ||
          Contains(kCommandSkills, skill_id) || IsGagePointSkill(skill_id) ||
@@ -648,7 +648,7 @@ int32_t GetRequiredComboCount(const character::CharacterData& character,
   return count;
 }
 
-// sub_CD9170: a skill type of 10 to 16, which KMST calls is_buff_skill
+// is_buff_skill 0xCD9170: a skill type of 10 to 16
 bool IsLarknessFreeSkillType(const wz::SkillEntry& entry) {
   return entry.skill_type() >= kLarknessFreeSkillTypeFirst &&
          entry.skill_type() <= kLarknessFreeSkillTypeLast;
@@ -935,7 +935,7 @@ ActiveSkillConsume CheckConsumeForActiveSkill(
     hp = 0;
   }
   const bool force_from_energy = job::IsViperJob(job) &&
-                                 secondary.viper_energy_charge() != 0 &&
+                                 temporary.viper_energy_charge() != 0 &&
                                  data.force_con() != 0;
   if (mp > 0 && mp > character_stat.mp && !force_from_energy) {
     consume.result = ConsumeResult::kNoMp;
@@ -971,6 +971,7 @@ ActiveSkillConsume CheckConsumeForActiveSkill(
   consume.result = ConsumeResult::kOk;
   consume.hp = hp;
   consume.mp = force_from_energy ? 0 : mp;
+  consume.force = force_from_energy ? data.force_con() : 0;
   consume.money = data.money_con();
   if (data.item_con() != 0 && data.item_con_no() > 0) {
     consume.item_id = data.item_con();

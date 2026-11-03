@@ -26,21 +26,21 @@ namespace packets = net::packets::wvs_context;
 
 // CP 322 nType, from the senders listed in each line
 enum class PartyRequestType : uint8_t {
-  // sub_7AC090: u8 appliable, str name
+  // CField::SendCreateNewPartyMsg 0x7AC090: u8 appliable, str name
   kCreateNewParty = 1,
-  // sub_7AC2D0: u8
+  // CField::SendWithdrawPartyMsg 0x7AC2D0: u8
   kWithdrawParty = 2,
   // CField::SendJoinPartyMsg 0x7AC4B0: str name
   kInviteParty = 4,
-  // sub_7AC730: str name
+  // CField::SendJoinIntrusionMsg 0x7AC730: str name
   kInviteIntrusion = 5,
-  // sub_7ACCC0: u32 character id
+  // CField::SendKickPartyMsg 0x7ACCC0: u32 character id
   kKickParty = 6,
-  // sub_7ACEB0: u32 character id
+  // CField::SendChangePartyBossMsg 0x7ACEB0: u32 character id
   kChangePartyBoss = 7,
   // TabPartySearch::SendPartyApply 0x114D0A0: u32 party id
   kApplyParty = 8,
-  // sub_79C9E0: u8 appliable, str name
+  // CField::SendPartySettingMsg 0x79C9E0: u8 appliable, str name
   kPartySetting = 13,
 };
 

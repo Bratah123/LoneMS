@@ -12,7 +12,7 @@ namespace lonems::user {
 
 // CUserLocal_UpdateDamageSkin 0x14ABE70 atoi(QR 7291) is the damage skin
 inline constexpr uint16_t kDamageSkinQuestId = 7291;
-// sub_14B4690 atoi(QR 7292) is the customize effect item on first load
+// SetActiveCustomizeEffectForFirstLocalUserLoading 0x14B4690: atoi(QR 7292)
 inline constexpr uint16_t kCustomizeEffectQuestId = 7292;
 // CWvsContext::SendActiveCustomizeEffect 0x16E3980 reads QuestEx 14243
 inline constexpr uint16_t kHalloweenEffectQuestId = 14243;

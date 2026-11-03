@@ -184,7 +184,7 @@ enum class Job : int16_t {
   kBeastTamer2 = 11210,
   kBeastTamer3 = 11211,
   kBeastTamer4 = 11212,
-  // sub_471740 counts it as a beginner. Skill.wz/8001.img has no job name
+  // is_beginner_job 0x471740 is true. Skill.wz/8001.img has no job name
   kUnknownBeginner8001 = 8001,
 };
 

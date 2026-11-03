@@ -236,7 +236,7 @@ struct MobBanMap {
   std::string_view portal;
 };
 
-// One Mob.wz info/mobZone/<n> rect, which sub_AA7DE0 offsets by the mob
+// Mob.wz info/mobZone/<n>, CMob::IsInMobZone 0xAA7DE0 offsets it by the mob
 struct MobZoneRect {
   int32_t lt_x = 0;
   int32_t lt_y = 0;
@@ -246,11 +246,10 @@ struct MobZoneRect {
 
 #undef LONEMS_MOB_DECLARE_INT
 
-// sub_581240: info/damageModification value/type, matched without case
+// MobDamageModification::ParseValue 0x581240: value/type, case-insensitive
 enum class MobDamageModificationType : int32_t { kUnknown = 0, kFixed = 1 };
 
-// One info/damageModification rule (sub_581400): no job category matches
-// every job
+// MobDamageModification::Parse 0x581400: no job category matches every job
 struct MobDamageModification {
   std::span<const int32_t> job_categories;
   MobDamageModificationType type = MobDamageModificationType::kUnknown;
@@ -318,13 +317,13 @@ class MobTemplate {
   // Milliseconds from the start of die1 until its first translucent frame
   [[nodiscard]] int32_t die1_fade_start() const { return die1_fade_start_; }
 
-  // sub_AF9210: the template has an info/mobZone
+  // CMobTemplate::IsHaveMobZone 0xAF9210: the template has an info/mobZone
   [[nodiscard]] bool has_mob_zone() const { return has_mob_zone_; }
-  // sub_AFA7E0: zone n is info/mobZone/<n>, so mob_zones()[n - 1]
+  // CMobTemplate::GetMobZoneRect 0xAFA7E0: zone n is mob_zones()[n - 1]
   [[nodiscard]] std::span<const MobZoneRect> mob_zones() const {
     return mob_zones_;
   }
-  // info/damageModification in WZ order, the job rules sub_580B70 reads
+  // In WZ order for DamageModificationList::FindRuleForJob 0x580B70
   [[nodiscard]] std::span<const MobDamageModification> damage_modifications()
       const {
     return damage_modifications_;

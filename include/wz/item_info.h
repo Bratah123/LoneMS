@@ -984,9 +984,9 @@ struct GrowthSkill {
 // KMST CItemInfo::LevelInfo::Ability: info/level/case/<type>/<level>
 struct GrowthAbility {
   int32_t level_up_type = 0;
-  // Skill: sub_14CF8F0 0x14D0129 adds the levels to mSkillRecordEx
+  // Skill: CUserLocal::ValidateSkillBonus 0x14CF8F0 adds to mSkillRecordEx
   std::span<const GrowthSkill> skills;
-  // EquipmentSkill: sub_1497790 keeps the highest level in mSkillRecordEx2
+  // EquipmentSkill: ValidateEquipmentSkill 0x1497790, max in mSkillRecordEx2
   std::span<const GrowthSkill> equipment_skills;
 };
 
@@ -1017,7 +1017,7 @@ struct GrowthOption {
 // The DamageByEquipUpgrade groups kept. Etc.wz has 9
 inline constexpr size_t kMaxDamageByEquipUpgradeGroups = 32;
 
-// The attack or defend block of a group (sub_975B10). sub_95C9F0 uses type 1
+// Group attack or defend, CalcDamage_ApplyDamageByEquipUpgrade 0x95C9F0: type 1
 struct EquipUpgradeFormula {
   int32_t type = 0;
   int32_t arg1 = 0;
@@ -1033,13 +1033,13 @@ struct DamageByEquipUpgrade {
   EquipUpgradeFormula defend;
 };
 
-// One equip a group lists (sub_975B10 equip/<n>), once per listing
+// CItemInfo::LoadDamageByEquipUpgrade 0x975B10 equip/<n>, once per listing
 struct EquipUpgradeItem {
   int32_t item_id = 0;
   uint8_t group = 0;
 };
 
-// One mob a group lists (sub_975B10 monster/<n>)
+// CItemInfo::LoadDamageByEquipUpgrade 0x975B10 monster/<n>
 struct EquipUpgradeMob {
   int32_t mob_id = 0;
   uint8_t group = 0;
@@ -1098,10 +1098,10 @@ class ItemInfo {
       const {
     return damage_by_equip_upgrades_;
   }
-  // sub_950070: the DamageByEquipUpgrade group whose monster list has the mob
+  // CItemInfo::GetDamageByEquipUpgradeGroupByMob 0x950070
   [[nodiscard]] std::optional<uint8_t> FindDamageByEquipUpgrade(
       int32_t mob_id) const;
-  // sub_166DBF0: the groups whose equip list has the item
+  // CItemInfo::GetDamageByEquipUpgradeGroupsByEquip 0x166DBF0
   [[nodiscard]] std::span<const EquipUpgradeItem> GetEquipUpgradeItems(
       int32_t item_id) const;
 

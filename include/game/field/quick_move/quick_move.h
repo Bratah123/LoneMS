@@ -38,7 +38,7 @@ enum class QuickMoveCode : int32_t {
   kMobileWoman = 21,
 };
 
-// Client QuickMoveInfo, read by sub_881CF0 in this order
+// Client QuickMoveInfo, read by QuickMoveInfo::Decode 0x881CF0 in this order
 struct QuickMoveInfo {
   int32_t qmi_id = 0;
   // 0 makes the client send CP 445 with qmi_id instead of talking to an NPC

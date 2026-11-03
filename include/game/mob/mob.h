@@ -25,7 +25,7 @@ namespace lonems::game::mob {
 
 class MobBehavior;
 
-// CMob::Init sub_AE3090 reads the appear type as an i8
+// CMob::Init 0xAE3090 reads the appear type as an i8
 enum class MobAppearType : int8_t {
   kNormal = -1,
   kRegen = -2,
@@ -53,9 +53,9 @@ enum class MobControllerLevel : uint8_t {
   kControlAggro = 2,
 };
 
-// CMob::Init sub_AE3090 sends the Carnival team. 0xFF outside a carnival
+// CMob::Init 0xAE3090 sends the Carnival team. 0xFF outside a carnival
 inline constexpr uint8_t kNoCarnivalTeam = 0xFF;
-// CMob::Init sub_AE3090 elite grade -1 skips the elite block
+// CMob::Init 0xAE3090 elite grade -1 skips the elite block
 inline constexpr int32_t kNotElite = -1;
 
 // CMob +0xC94, KMST ELITE_TYPE_*. CMob::Init reads it after the elite skills
@@ -71,8 +71,7 @@ inline constexpr int32_t kForcedBossMobId = 8610009;
 
 // CMobTemplate +272: Mob.wz boss, or the mob RegisterMob forces
 [[nodiscard]] bool IsBossTemplate(const wz::MobTemplate& mob_template);
-// sub_580B70: the first damageModification rule an empty category list or
-// the job's get_job_category matches, nullptr for none
+// DamageModificationList::FindRuleForJob 0x580B70: first rule for the job
 [[nodiscard]] const wz::MobDamageModification* FindDamageModification(
     const wz::MobTemplate& mob_template, int32_t job);
 [[nodiscard]] const wz::MobDamageModification* FindDamageModification(
@@ -151,7 +150,7 @@ inline constexpr size_t kMaxBurnedInfos = 16;
 // Every bit 0-72 but the ones whose trailer the server does not write
 [[nodiscard]] bool IsSupportedMobTemporaryStat(MobStatFlag stat);
 
-// sub_D05860 picks the stats that make LP 768 / 769 carry a move byte
+// MobStat::IsMovementAffectingStat 0xD05860: LP 768 / 769 carry a move byte
 inline constexpr std::array kMovementAffectingMobStats{
     MobStatFlag::kSpeed,           MobStatFlag::kStun,    MobStatFlag::kFreeze,
     MobStatFlag::kRiseByToss,      MobStatFlag::kLifting, MobStatFlag::kSmite,
@@ -351,7 +350,7 @@ class Mob {
   // MobStat::DecodeTemporary 0xD29020 for the flag's stats only
   void EncodeTemporary(net::OutPacket& packet, const MobStatFlags& flags,
                        MobStatClock::time_point now) const;
-  // CMob::Init sub_AE3090
+  // CMob::Init 0xAE3090
   void EncodeInitData(net::OutPacket& packet, MobAppearType appear) const;
 
  private:
@@ -424,10 +423,10 @@ class Mob {
   std::unique_ptr<MobBehavior> behavior_;
 };
 
-// sub_AA7DE0: the zone's rect, offset by the mob, holds the point
+// CMob::IsInMobZone 0xAA7DE0: zone rect, offset by the mob, holds the point
 [[nodiscard]] bool IsInMobZone(const Mob& mob, int32_t x, int32_t y);
 
-// sub_AAD0E0: CMob::ApplyControl 0xAB69E0 sends CP 642 only for these mobs
+// CMob::IsApplyControlRequestMob 0xAAD0E0: mobs ApplyControl sends CP 642 for
 [[nodiscard]] bool SendsApplyControl(const Mob& mob);
 // CMob::ApplyControl 0xAB69E0 CP 642 priority. Lower is closer
 [[nodiscard]] int32_t GetMobControlPriority(const Mob& mob, int32_t user_x,

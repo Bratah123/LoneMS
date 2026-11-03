@@ -94,7 +94,7 @@ constexpr auto kItemBuffKeys = std::to_array<ItemBuffKey>({
     // BasicStat::SetFrom adds IncMaxHP n flat. No Skill.wz key sets it
     {.key = ItemSpecInt::kImhp, .stat = Cts::kIncMaxHP},
     {.key = ItemSpecInt::kImmp, .stat = Cts::kIncMaxMP},
-    // sub_14CF8F0 0x14D0A7A copies 45 n to the all-skill bonus +2142
+    // CUserLocal::ValidateSkillBonus 0x14CF8F0: 45 n -> all-skill bonus +2142
     {.key = ItemSpecInt::kIndieAllSkill, .stat = Cts::kIndieAllSkill},
     // CUser::OnTemporaryStatChanged draws n as the Morph.wz id
     {.key = ItemSpecInt::kMorph, .stat = Cts::kMorph},
@@ -118,7 +118,7 @@ constexpr auto kItemBuffKeys = std::to_array<ItemBuffKey>({
     {.key = ItemSpecInt::kEvadeProb, .stat = Cts::kItemEvade},
     // Both PvM functions multiply the damage by DojangBerserk n / 100
     {.key = ItemSpecInt::kBerserk, .stat = Cts::kDojangBerserk},
-    // sub_D0AF10 adds BdR n * extra 0 to the boss damage rate
+    // get_boss_damR 0xD0AF10 adds BdR n * extra 0 to the boss damage rate
     {.key = ItemSpecInt::kBdR, .stat = Cts::kBdR},
     // get_common_ignore_def 0xD2C7E0 pushes IgnoreMobpdpR n * extra 0
     {.key = ItemSpecInt::kIgnoreMobpdpR, .stat = Cts::kIgnoreMobpdpR},

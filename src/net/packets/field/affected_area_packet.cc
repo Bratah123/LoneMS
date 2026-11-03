@@ -21,7 +21,7 @@ constexpr uint32_t kUnknownAffectedAreaElemAttrCopy = 0;
 constexpr uint32_t kUnknownAffectedAreaForce = 0;
 // 0x4C6990 u32 -> AFFECTEDAREA+0x74, then its u8 flag -> +0x78
 constexpr uint32_t kUnknownAffectedAreaOption = 0;
-// 0x4C6990 u32 -> sub_4C16E0's third argument, the per-skill setup
+// 0x4C6990 u32 -> CAffectedAreaPool::MakeAffectedAreaLayer 0x4C16E0 arg 3
 constexpr uint32_t kUnknownAffectedAreaSetupArg = 0;
 // 0x4C6990 last u32, read and dropped
 constexpr uint32_t kUnknownAffectedAreaTrailer = 0;

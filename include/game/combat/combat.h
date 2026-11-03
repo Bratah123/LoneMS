@@ -111,7 +111,7 @@ struct AttackRequest {
   bool has_user_position = false;
   int16_t user_x = 0;
   int16_t user_y = 0;
-  // sub_C6B800 skills end the packet with the keydown rect move
+  // is_keydown_skill_rect_move_xy 0xC6B800 skills end with the rect move
   bool has_rect_move = false;
   int16_t rect_move_x = 0;
   int16_t rect_move_y = 0;
@@ -339,11 +339,10 @@ enum class SkillEffectLayout : uint8_t {
 // The skill whose level the sender of a CP 143 effect reads
 [[nodiscard]] int32_t GetSkillEffectSource(int32_t skill_id);
 
-// The most u32 a CP 143 sender appends (sub_1532A10)
+// CUserLocal::SendBlinkLgihtEffectRequest 0x1532A10 appends the most u32
 inline constexpr size_t kMaxSkillEffectPoints = 4;
 
-// A CP 143 from CUserLocal::SendSkillEffectRequest 0x1532960, sub_1532A10,
-// SendRopeConnectEffectRequest 0x1532B00 or DoActiveSkill_RepeatSkill
+// CUserLocal::SendSkillEffectRequest 0x1532960 and the other CP 143 senders
 struct SkillEffectRequest {
   int32_t skill_id = 0;
   uint8_t skill_level = 0;
@@ -460,7 +459,7 @@ struct RepeatSkill {
 [[nodiscard]] bool IsZeroSkill(int32_t skill_id);
 // is_rush_bomb_skill 0xC6B140
 [[nodiscard]] bool IsRushBombSkill(int32_t skill_id);
-// sub_C6B800: the prepare and remote attack carry a keydown rect move
+// is_keydown_skill_rect_move_xy 0xC6B800: prepare and remote attack carry it
 [[nodiscard]] bool IsKeydownRectMoveSkill(int32_t skill_id);
 // is_screen_center_attack_skill 0xC6CBB0: the sender writes the screen center
 [[nodiscard]] bool IsScreenCenterAttackSkill(int32_t skill_id);
@@ -468,7 +467,7 @@ struct RepeatSkill {
 [[nodiscard]] bool IsRemoteAttackPointSkill(int32_t skill_id);
 // CUserRemote::OnAttack 0x1577640 reads a line count per target for these
 [[nodiscard]] bool IsSoulShearSkill(int32_t skill_id);
-// Soul Bomb (from LP 734, 0x1544A10) and Soul Shear (sub_6F5DA0)
+// Soul Bomb (LP 734, 0x1544A10) and Soul Shear (CDropPool::Update 0x6F5DA0)
 [[nodiscard]] bool IsServerTriggeredAttackSkill(int32_t skill_id);
 // is_shoot_skill_not_consuming_bullet 0xCDA5F0 as the senders call it (a2 0)
 [[nodiscard]] bool IsShootSkillNotConsumingBullet(int32_t skill_id);

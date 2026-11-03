@@ -19,7 +19,7 @@ namespace {
 
 // CStage::OnSetField 0xCF6240 reads this u32 and drops it
 constexpr uint32_t kUnknownSetField6 = 0;
-// sub_16AFA90 0x16AFA90 count 0 skips the three sub_8BBE20 entries
+// CWvsContext::DecodeLogoutGift 0x16AFA90: count 0 skips the three CashShopItem
 constexpr uint32_t kNoLogoutGift = 0;
 // CUser::StarPlanetRank::Decode 0xCF1B70 u8 0 means no rank follows
 constexpr uint8_t kNoStarPlanetRank = 0;
@@ -41,9 +41,9 @@ constexpr uint32_t kNoRandomBox = 0;
 constexpr size_t kBestBytes = size_t{90} * 12;
 // CCashShop::DecodeStock 0x5BA830: u16 count of {u32 SN, u32 state}
 constexpr uint16_t kNoStock = 0;
-// sub_5CF510: u16 count of 112-byte limit goods
+// CCashShop::DecodeLimitGoods 0x5CF510: u16 count of 112-byte limit goods
 constexpr uint16_t kNoLimitGoods = 0;
-// sub_5BA880: u16 count of 68-byte entries -> CCashShop+1332
+// CCashShop::DecodeSNRangeSaleInfo 0x5BA880: u16 count of 68-byte entries
 constexpr uint16_t kUnknownCashShop1332Count = 0;
 // CCashShop::CCashShop 0x5D2F20 u8 -> CCashShop+1316
 constexpr uint8_t kUnknownCashShop1316 = 0;

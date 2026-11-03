@@ -84,7 +84,7 @@ struct DamageModificationRange {
   int32_t value = 0;
 };
 
-// sub_581240 matches value/type against "unknown" and "fixed" without case
+// MobDamageModification::ParseValue 0x581240: "unknown" or "fixed", any case
 MobDamageModificationType ParseDamageModificationType(
     const std::string_view type) {
   return util::EqualsIgnoreCase(type, "fixed")
@@ -92,8 +92,7 @@ MobDamageModificationType ParseDamageModificationType(
              : MobDamageModificationType::kUnknown;
 }
 
-// sub_581400 per child of info/damageModification, false when the client's
-// RegisterMob would fail the template (a rule without cond or value)
+// MobDamageModification::Parse 0x581400 per rule, false fails the template
 bool CollectDamageModifications(std::vector<DamageModificationRange>& rules,
                                 std::vector<int32_t>& categories,
                                 const WzProperty dir) {

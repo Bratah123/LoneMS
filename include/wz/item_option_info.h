@@ -172,18 +172,17 @@ struct EquipFixedOptions {
   std::span<const ItemFixedOption> fixed_options;
 };
 
-// Install/0306.img/<id>/socket/option, read by sub_96A760 0x96A760
-// Each optionString is an ItemOption level key and its level is the value
+// CItemInfo::LoadNebuliteSocketInfo 0x96A760: Install/0306.img/<id>/socket
 struct SocketOption {
   int32_t item_id = 0;
-  // socket/optionType at +4 of the record sub_98A4D0 reads, 0 when absent
+  // socket/optionType: +4 is_nebulite_suitable_for_equip 0x98A4D0 reads, or 0
   int32_t option_type = 0;
   // socket/string, the tooltip line
   std::string_view string;
   ItemOptionLevelData data;
 };
 
-// sub_6DA9A0 0x6DA9A0: nebulite id / 1000 - 3060, D (0) to S (4)
+// get_nebulite_grade 0x6DA9A0: nebulite id / 1000 - 3060, D (0) to S (4)
 inline constexpr int32_t kNebuliteGradeCount = 5;
 
 // SkillOption.img/skill/<id>, the ItemSkillOptionInfo of a soul's option id

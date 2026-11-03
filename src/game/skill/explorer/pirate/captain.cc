@@ -37,44 +37,11 @@ namespace {
 
 using stat::CharacterTemporaryStat;
 
-constexpr int32_t kDiceFaces = 6;
-constexpr int32_t kFirstEnhancedDiceFace = 4;
-constexpr int32_t kLuckyDiceFace = 7;
 constexpr int64_t kMillisPerSecond = 1000;
-// The 5220014 SkillValues slot, nonzero after Saving Grace waived a cooltime
-constexpr size_t kForcedDoubleValue = 0;
 // The 5220012 SkillValues slot, the steady ms Pirate's Revenge may fire again
 constexpr size_t kRevengeReadyValue = 0;
 // 0x154D0AB: Quickdraw may be cast only while QuickDraw n is this
 constexpr int32_t kQuickDrawReady = 1;
-
-[[nodiscard]] int32_t LearnedProp(const user::User& user, const SkillId id) {
-  const stat::LearnedSkill learned = user.GetLearnedSkill(SkillIdValue(id));
-  return learned.learned() ? learned.data().prop() : 0;
-}
-
-// Its text: Addition adds a 7, Enhance makes 4-6 likelier
-[[nodiscard]] int32_t RollDoubleDownFace(const field::Field& field,
-                                         const int32_t addition_prop,
-                                         const int32_t enhance_prop) {
-  if (addition_prop > 0 && RollSkillProp(field, addition_prop)) {
-    return kLuckyDiceFace;
-  }
-  return RollDiceFace(field, enhance_prop);
-}
-
-[[nodiscard]] int32_t RollOtherFace(const field::Field& field,
-                                    const int32_t face) {
-  util::Rng* rng = field.rng();
-  if (face > kDiceFaces) {
-    return rng != nullptr ? rng->NextInt(1, kDiceFaces) : 1;
-  }
-  int32_t other = rng != nullptr ? rng->NextInt(1, kDiceFaces - 1) : 1;
-  if (other >= face) {
-    ++other;
-  }
-  return other;
-}
 
 void ShowSkillAffected(user::User& user, const int32_t skill_id,
                        const int32_t level) {
@@ -106,42 +73,11 @@ LONEMS_SKILL_HANDLER(SkillId::kCaptainEpicAdventure) {
 
 LONEMS_SKILL_HANDLER(SkillId::kCaptainHeroWill) { CureMobDiseases(user); }
 
-// Its text: on prop two equal dice. The hypers have no client code
 LONEMS_SKILL_HANDLER(SkillId::kCaptainDoubleDown) {
-  const field::Field* field = user.field();
-  if (field == nullptr) {
-    return;
-  }
-  const int32_t addition =
-      LearnedProp(user, SkillId::kCaptainDoubleDownAddition);
-  const int32_t enhance = LearnedProp(user, SkillId::kCaptainDoubleDownEnhance);
-  const bool forced =
-      user.skill_values().Get(skill.skill_id(), kForcedDoubleValue) != 0;
-  DiceRoll roll{.first = RollDoubleDownFace(*field, addition, enhance)};
-  if (forced) {
-    std::ignore =
-        user.SetSkillValue(skill.skill_id(), kForcedDoubleValue, int64_t{0});
-    if (roll.first < kFirstEnhancedDiceFace) {
-      roll.first = RollDiceFace(*field, kSkillPropAlways);
-    }
-    roll.second = roll.first;
-  } else if (RollSkillProp(*field, skill.GetLevelData(level).prop())) {
-    roll.second = roll.first;
-  } else {
-    roll.second = RollDoubleDownFace(*field, addition, enhance);
-    if (roll.second == roll.first) {
-      roll.second = RollOtherFace(*field, roll.first);
-    }
-  }
-  if (roll.first != roll.second &&
-      RollSkillProp(
-          *field, LearnedProp(user, SkillId::kCaptainDoubleDownSavingGrace))) {
-    user.SetSkillCooltime(skill.skill_id(), 0,
-                          std::chrono::steady_clock::now());
-    std::ignore =
-        user.SetSkillValue(skill.skill_id(), kForcedDoubleValue, int64_t{1});
-  }
-  CastDice(user, skill, level, roll);
+  CastDoubleDown(user, skill, level,
+                 {.saving_grace = SkillId::kCaptainDoubleDownSavingGrace,
+                  .addition = SkillId::kCaptainDoubleDownAddition,
+                  .enhance = SkillId::kCaptainDoubleDownEnhance});
 }
 
 // Its text: on prop, IndieDamR for time, at most once per x seconds
@@ -169,7 +105,7 @@ LONEMS_SKILL_EVENT(SkillId::kCaptainPirateRevenge, SkillEvent::kHit) {
   ShowSkillAffected(user, skill.skill_id(), level);
 }
 
-// sub_D08120 adds x to hits on the marked mob, LP 771 shows the parrot on it
+// ApplyGuidedBulletDamage 0xD08120: x on the marked mob, LP 771 shows parrot
 LONEMS_ATTACK_HANDLER(SkillId::kCaptainParrotargetting) {
   field::Field* field = user.field();
   const auto target = std::ranges::find_if(

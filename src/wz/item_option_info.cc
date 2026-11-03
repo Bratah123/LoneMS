@@ -31,7 +31,7 @@ constexpr std::string_view kItemOptionImage = "ItemOption.img";
 constexpr uint32_t kMaxFixedOptions = 3;
 constexpr int32_t kEquipItemType = 1;
 constexpr int32_t kItemTypeDivisor = 1'000'000;
-// sub_D1E560 0xD1E560 looks a socket value up as nebulite 3060000 + value
+// BasicStat::ApplyNebuliteOption 0xD1E560: nebulite id is 3060000 + value
 constexpr int32_t kNebuliteItemIdBase = 3'060'000;
 // Install/0306.img holds every nebulite
 constexpr int32_t kNebuliteItemCategory = 306;
@@ -42,7 +42,7 @@ constexpr std::string_view kSocketOptionStringKey = "optionString";
 constexpr std::string_view kSocketOptionLevelKey = "level";
 constexpr std::string_view kSocketOptionTypeKey = "optionType";
 constexpr std::string_view kSocketStringKey = "string";
-// sub_6DA9A0 0x6DA9A0: id / 1000 - 3060 is the grade
+// get_nebulite_grade 0x6DA9A0: id / 1000 - 3060 is the grade
 constexpr int32_t kNebuliteGradeBase = 3060;
 constexpr int32_t kNebuliteGradeDivisor = 1000;
 constexpr std::string_view kSkillOptionPath = "SkillOption.img/skill";

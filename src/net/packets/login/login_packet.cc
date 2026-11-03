@@ -80,7 +80,7 @@ OutPacket CheckPasswordResultBlocked(const account::Account& account) {
   return packet;
 }
 
-// Account fields go to CWvsContext through sub_9D3480, the tail to CLogin
+// Account fields go to CWvsContext::SetAccountInfo 0x9D3480, the tail to CLogin
 OutPacket CheckPasswordResultSuccess(const account::Account& account,
                                      PinStep pin_step, LoginOpt login_opt,
                                      const client::ClientKey& client_key) {

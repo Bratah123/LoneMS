@@ -52,7 +52,7 @@ constexpr int32_t kNoAttackDistance = -1;
 constexpr uint8_t kCalcDamageStatIndexMask = 0x7F;
 // is_admin_job 0x6A0380: get_job_category 9
 constexpr int32_t kAdminJobCategory = 9;
-// sub_D43920: jobs 61 to 63 attack as bInvincible too
+// Job_IsIn61To63 0xD43920: jobs 61 to 63 attack as bInvincible too
 constexpr int32_t kInvincibleJobFirst = 61;
 constexpr int32_t kInvincibleJobLast = 63;
 // CAvatar::NotifyAvatarModified 0x576FE0 reads this one with no weapon worn
@@ -66,7 +66,7 @@ bool IsCrossbowJob(const int32_t job) {
          job <= job::JobId(job::Job::kCrossbowMaster);
 }
 
-// sub_C691A0: 0xD31381 makes their first line on a normal mob its max HP
+// CSkillInfo::IsPropDeathSkill 0xC691A0: hit 1 on a normal mob is its max HP
 constexpr std::array kInstantKillSkills = {
     SkillId::kKaiser4DragonBarrage,
     SkillId::kKaiser4DragonBarrageTransfiguration,
@@ -77,7 +77,7 @@ constexpr std::array kInstantKillSkills = {
     SkillId::kCaptainBrainScrambler,
 };
 
-// TryDoingMeleeAttack 0x14E5874: is_admin_job or sub_D43920 sets bInvincible
+// TryDoingMeleeAttack 0x14E5874: is_admin_job or Job_IsIn61To63 -> bInvincible
 bool IsInvincibleAttacker(const int32_t job) {
   return GetJobCategory(job) == kAdminJobCategory ||
          (job >= kInvincibleJobFirst && job <= kInvincibleJobLast);
@@ -108,7 +108,7 @@ constexpr size_t kTrueSightPartyExtra = 4;
 constexpr size_t kTrueSightPartyRateExtra = 5;
 constexpr size_t kTrueSightModeExtra = 6;
 
-// sub_D2ADA0 calls GetPDD with no shield, reincarnation or MDD to PDD term
+// CalcDamage_ApplyShimadaHeart 0xD2ADA0: no shield, reincarnation or MDD term
 constexpr bool kTotalPddShield = false;
 constexpr int32_t kTotalPddReincarnation = 0;
 constexpr int32_t kTotalPddMddToPdd = 0;
@@ -119,7 +119,7 @@ bool ReadsTotalPdd(const int32_t job) {
          job == job::JobId(job::Job::kHayatoJr);
 }
 
-// sub_D2ADA0: GetPDD with a param built by SetFromPSD and SetFromAPSD only
+// CalcDamage_ApplyShimadaHeart 0xD2ADA0: GetPDD of SetFromPSD, SetFromAPSD only
 int32_t GetTotalPdd(const character::CharacterData& character,
                     const stat::BasicStat& basic,
                     const stat::SecondaryStat& secondary,
@@ -134,7 +134,7 @@ int32_t GetTotalPdd(const character::CharacterData& character,
                           kTotalPddReincarnation, kTotalPddMddToPdd);
 }
 
-// sub_95C9F0 may replace a fixDamage attack's damage, which is not traced
+// CalcDamage_ApplyDamageByEquipUpgrade 0x95C9F0 on fixDamage is not traced
 bool HasFixDamage(const wz::MobTemplate& mob, const int8_t attack_index) {
   const std::span<const wz::MobAttackInfo> attacks = mob.attacks();
   return attack_index >= 0 &&
@@ -162,13 +162,13 @@ bool IsEquippedDualDagger(const int32_t weapon_id, const int32_t shield_id) {
              static_cast<int32_t>(item::WeaponType::kSubDagger);
 }
 
-// The bShieldEquiped flag the PvM callers pass sub_D0C610
+// The bShieldEquiped flag the PvM callers pass SecondaryStat::GetPAD 0xD0C610
 bool IsShieldEquipped(const int32_t shield_id) {
   return shield_id / 10000 ==
          static_cast<int32_t>(item::EquipCategory::kShield);
 }
 
-// PDamageForPvM 0xD2F180 passes sub_D0C610 BlessingArmorIncPAD and Ignite
+// PDamageForPvM's SecondaryStat::GetPAD 0xD0C610: BlessingArmorIncPAD, Ignite
 int32_t GetIncPad(const stat::TemporaryStats& temporary) {
   int32_t inc = 0;
   if (temporary.GetValue(stat::CharacterTemporaryStat::kBlessingArmor) > 0) {
@@ -731,7 +731,7 @@ CalcDamageMob MakeLiveCalcDamageMob(
   live.boss = mob.IsBossMob();
   live.total_dot_count = mob.total_dot_count();
   live.hp_percent = mob.hp_percent();
-  // sub_D0FD10 0xD0FE82 copies the template's PImmune into MobStat +696
+  // MobStat::SetFrom 0xD0FD10 copies the template's PImmune to MobStat +696
   live.unknown_immune_696 = mob.mob_template().p_immune() != 0;
   size_t count = 0;
   for (const mob::MobTemporaryStatEntry& entry : mob.temporary_stats()) {
@@ -818,14 +818,14 @@ void MakeReplayTargetInputs(const ReplayTarget& target,
                             const stat::BasicStat* basic, CalcDamageMob& mob,
                             MDamageInput& extra) {
   mob = target.mob;
-  // PDamageForPvM 0xD3354B reads BasicStat +204 through sub_D08080
+  // PDamageForPvM 0xD3354B: +204 via BasicStat::GetDamRToSomeMob 0xD08080
   if (basic != nullptr) {
     mob.set_item_damage_r = basic->GetSetItemMobDamR(mob.template_id);
   }
   extra = base;
   extra.mob_zone = target.mob_zone;
   extra.in_mob_zone_state = target.in_mob_zone_state;
-  // PDamageForPvM compares sub_D08120 with dwMobID, the target's object id
+  // PDamageForPvM: ApplyGuidedBulletDamage 0xD08120 == the target's object id
   extra.guided_bullet = target.guided_bullet;
   extra.guided_bullet_mob_id = mob.mob_id;
   if (const wz::MobTemplate* mob_template =
@@ -951,7 +951,7 @@ AttackPostStep MakeAttackPostStep(const AttackReplayInput& input,
   }
   if (input.mana_burn) {
     step.mana_burn_line = true;
-    // sub_1488090 reads CMobTemplate +0x30, the Mob.wz maxMP
+    // CMobTemplate::GetMobTemplateMaxMP 0x1488090: +0x30, the Mob.wz maxMP
     step.mana_burn_damage =
         GetManaBurnLine(*input.mana_burn, target.client_mp.value_or(0),
                         mob->max_mp())
@@ -959,10 +959,10 @@ AttackPostStep MakeAttackPostStep(const AttackReplayInput& input,
   }
   step.fixed_damage = GetMobFixedDamage(*mob, target.mob.max_hp);
   step.vulnerable = IsVulnerableTo(*mob, request.skill_id);
-  // 0x1516350 and 0x15420C0 call neither sub_95C9F0 nor sub_D44070
+  // 0x1516350, 0x15420C0 skip the equip upgrade and GetSecureInt536 0xD44070
   const bool bare_sender =
       IsForceAtomAttackSkill(request.skill_id) || request.area_dot;
-  // The shoot sender never calls sub_95C9F0
+  // The shoot sender never calls CalcDamage_ApplyDamageByEquipUpgrade 0x95C9F0
   if (!shoot && !bare_sender) {
     const wz::ItemInfo& items = wz::ItemInfo::Get();
     if (const std::optional<uint8_t> group =

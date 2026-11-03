@@ -36,7 +36,7 @@ namespace {
 
 using stat::CharacterTemporaryStat;
 
-// sub_1460F70 0x1460F70 tests BleedingToxin n only for nonzero
+// CUser::UpdateRepeatSkillEffect 0x1460F70 tests BleedingToxin n for nonzero
 constexpr int32_t kBleedingToxinActive = 1;
 // Showdown's text: half the bonus on a boss
 constexpr int32_t kShowdownBossDivisor = 2;

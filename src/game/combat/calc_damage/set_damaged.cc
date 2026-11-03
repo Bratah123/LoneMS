@@ -13,9 +13,11 @@
 #include "game/combat/calc_damage/calc_damage.h"
 #include "game/combat/calc_damage/calc_damage_mob.h"
 #include "game/combat/calc_damage/calc_damage_pvm.h"
+#include "game/constants/skill_constants.h"
 #include "game/item/body_part.h"
 #include "game/job/job.h"
 #include "game/skill/skill.h"
+#include "game/skill/skill_event.h"
 #include "game/skill/skill_id.h"
 #include "game/stat/basic_stat.h"
 #include "game/stat/character_temporary_stat.h"
@@ -45,7 +47,7 @@ constexpr uint32_t kDefenseOptionBuckets = 31;
 constexpr int kDefenseOptionHashRotate = 5;
 // The CRand32 rolls of ApplyDefenseOption: Random() % 101 <= prop
 constexpr uint32_t kDefenseOptionRollRange = 101;
-// The real normal parts ApplyDefenseOption and sub_14A4610 walk
+// Normal parts ApplyDefenseOption / ApplyNebuliteDefenseOption 0x14A4610 walk
 constexpr std::array<int16_t, 9> kDefenseOptionParts = {1, 5,  6,  7, 8,
                                                         9, 10, 50, 51};
 // CRand32 values SetDamaged compares as value % 100
@@ -57,9 +59,9 @@ constexpr double kPercentDouble = 100.0;
 constexpr int32_t kPermilleScale = 1000;
 // 5120011 takes this percent of the damage when its roll passes
 constexpr int32_t kViperRevengeShare = 70;
-// ElementalCharge extra 3 (zElementalCharge, sub_14880F0 reads +0x60C)
+// SecondaryStat::_ZtlSecureGet_zElementalCharge_ 0x14880F0 reads +0x60C
 constexpr size_t kElementalChargeAbsorbExtra = 3;
-// KnightsAura extra 0 (+0x26C4, sub_1488110): set means the guard mode
+// SecondaryStat::_ZtlSecureGet_bKnightsAura_ 0x1488110 +0x26C4 set: guard mode
 constexpr size_t kKnightsAuraModeExtra = 0;
 // is_adventurer_warrior 0x63DB20
 constexpr std::array<Job, 10> kAdventurerWarriorJobs = {
@@ -88,9 +90,9 @@ constexpr int32_t kFinalJudgementTerState = 1;
 constexpr int32_t kOnyxShroudReason = SkillIdValue(SkillId::kEvan8OnyxShroud);
 // The miss value CheckMissByAddEvasionSkill and the Page guard write
 constexpr int32_t kEvadedDamage = -1;
-// sub_95C9F0: defend formula type 1 is linear in the nCUC sum
+// CalcDamage_ApplyDamageByEquipUpgrade 0x95C9F0: defend type 1, linear in nCUC
 constexpr int32_t kEquipUpgradeLinearFormula = 1;
-// sub_95C9F0: the defend rate is in 1/100000 of the max HP
+// CalcDamage_ApplyDamageByEquipUpgrade 0x95C9F0: defend rate, 1/100000 max HP
 constexpr int64_t kEquipUpgradeDefendScale = 100'000;
 // get_magic_attack_element_attribute 0xAF89B0 element values
 constexpr int32_t kElementNone = 0;
@@ -142,7 +144,7 @@ constexpr uint8_t kDefenseAttPoison = 'S';
   return LearnedSkill{.level = level, .entry = entry}.data();
 }
 
-// sub_D07D90 0xD07D90: an indie entry of the reason with a nonzero value
+// SecondaryStat::GetIndieTempStatValueByReson 0xD07D90: a nonzero reason entry
 [[nodiscard]] bool HasIndieEntry(const stat::TemporaryStats* temporary,
                                  const SkillId reason) {
   if (temporary == nullptr) {
@@ -182,7 +184,7 @@ void ApplyDefenseRolls(const DefenseOptionMap& map, const bool rate,
   }
 }
 
-// ApplyDefenseOption 0x149B1C0 or sub_14A4610 for one outcome of its rolls
+// ApplyDefenseOption 0x149B1C0 / ApplyNebuliteDefenseOption 0x14A4610, one roll
 void ApplyDefensePass(const DefenseOptionMap& flat,
                       const DefenseOptionMap& rate, const uint32_t fired,
                       int32_t& damage) {
@@ -891,7 +893,7 @@ namespace {
   return job >= job::JobId(Job::kFighter) && job <= job::JobId(Job::kHero);
 }
 
-// sub_CE0A50 for 1101006: the hit's share, at most half the mob's max HP
+// get_damage_reduce_by_powerguard 0xCE0A50: hit share, at most mob max HP / 2
 [[nodiscard]] int32_t GetRageAbsorb(const SetDamagedUser& user,
                                     const SetDamagedMob& mob,
                                     const int32_t damage) {
@@ -1019,13 +1021,25 @@ MobHitLoss GetMobHitLoss(const SetDamagedUser& user, const SetDamagedMob& mob,
       reduced += PercentOf(base, alloy.data().x());
     }
   }
+  // 0x150D2ED: dword_1E3CAD8 holds the next time the share may apply
+  const int64_t revenge_ready =
+      user.skill_values == nullptr
+          ? 0
+          : user.skill_values->Get(SkillIdValue(SkillId::kViperPirateRevenge),
+                                   constants::kViperRevengeReadyValue);
   if (user.job == JobId(Job::kViper) && input.randoms != nullptr &&
-      (user.field_limit & kFieldOptSkillLimit) == 0) {
+      (user.field_limit & kFieldOptSkillLimit) == 0 &&
+      (revenge_ready == 0 || user.steady_ms >= revenge_ready)) {
     const LearnedSkill revenge = Skill(user, SkillId::kViperPirateRevenge);
     if (revenge.learned() &&
         (*input.randoms)[kViperRevengeRandom] % kPercentRoll <=
             static_cast<uint32_t>(revenge.data().prop())) {
-      loss.support = MobHitLossSupport::kViperRevenge;
+      if (user.skill_values == nullptr) {
+        loss.support = MobHitLossSupport::kViperRevenge;
+      } else {
+        reduced += PercentOf(base, kViperRevengeShare);
+        loss.viper_revenge = true;
+      }
     }
   }
   if (IsAdventurerWarriorJob(user.job) && mob.has_position) {
@@ -1073,7 +1087,7 @@ MobHitLoss GetMobHitLoss(const SetDamagedUser& user, const SetDamagedMob& mob,
   if (IsJobBranch(user.job, Job::kFlameWizard)) {
     own_guard(SkillId::kFlameWizardFireRepulsion);
   }
-  // sub_95C9F0 replaces the damage after the split, so it keeps v247
+  // CalcDamage_ApplyDamageByEquipUpgrade 0x95C9F0 after the split keeps v247
   const int32_t lost = std::max(SubWrapped(input.damage, loss.reduced), 0);
   loss.hp = std::max(lost - loss.mp, 0);
   if (input.mp_burn > 0) {

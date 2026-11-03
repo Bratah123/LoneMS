@@ -382,7 +382,7 @@ constexpr auto kSoulMpSummonSkills = std::to_array<int32_t>({
     80001494, 80001495, 80001496, 80001497, 80001498, 80001499,
     80001500, 80001501, 80001502, 80011149, 80011178,
 });
-// sub_C70950, the soul skills the claw mastery gate lets through
+// is_soul_mp_skill 0xC70950, the soul skills the claw mastery gate lets through
 constexpr auto kSoulClawSkills = std::to_array<int32_t>({
     80001210, 80001211, 80001212, 80001213, 80001214, 80001215, 80001216,
     80001217, 80001218, 80001219, 80001266, 80001267, 80001268, 80001269,
@@ -1134,7 +1134,7 @@ namespace {
 constexpr int32_t kAttackTypeMelee = 0;
 constexpr int32_t kAttackTypeShoot = 1;
 
-// sub_1494140: these attacks never call P/MDamageForPvM
+// CUserLocal::GetVoyageSkillDamage 0x1494140: these never call P/MDamageForPvM
 constexpr auto kCalcDamageFreeSkills =
     std::to_array<int32_t>({80011001, 80011003});
 
@@ -1173,7 +1173,7 @@ int32_t MobElementIndex(const char letter) {
   }
 }
 
-// is_mad_skill 0xC6F980 without sub_C693E0 and the CItemInfo exclusion map
+// is_mad_skill 0xC6F980 without is_normal_mage_skill and CItemInfo's exclusion
 bool IsMadSkill(const int32_t job, const int32_t skill_id) {
   return skill_id != 0 &&
          (GetJobCategory(job) == 2 || job / 100 == 42 || job == 4002);
@@ -1479,7 +1479,7 @@ int32_t GetDamageParamForConsumeItemSkill(const int32_t level,
 
 namespace {
 
-// sub_CDF470, the Combo Attack boss damage of the orbs past the first
+// get_boss_combo_damage_param 0xCDF470: boss damage of the orbs past the first
 int32_t GetComboBossDamage(const CalcDamageUser& user, const int32_t orbs) {
   if (orbs < 1 || user.skills == nullptr) {
     return 0;

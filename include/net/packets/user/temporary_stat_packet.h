@@ -10,12 +10,12 @@
 
 namespace lonems::net::packets::user_remote {
 
-// CUserRemote::OnSetTemporaryStat sub_1568E20, after CUserPool's id
+// CUserRemote::OnSetTemporaryStat 0x1568E20, after CUserPool's id
 [[nodiscard]] OutPacket UserTemporaryStatSet(
     uint32_t character_id, const game::stat::SecondaryStat& secondary_stat,
     const game::stat::TemporaryStats& temporary);
 
-// CUserRemote::OnResetTemporaryStat sub_1568320, after CUserPool's id
+// CUserRemote::OnResetTemporaryStat 0x1568320, after CUserPool's id
 [[nodiscard]] OutPacket UserTemporaryStatReset(
     uint32_t character_id, const game::stat::CharacterTemporaryStatFlag& flag);
 

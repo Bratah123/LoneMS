@@ -57,7 +57,7 @@ struct EquippedItemOptions {
   std::array<const wz::ItemOptionLevelData*, item::kPotentialOptionCount>
       lines{};
   const wz::ItemOptionLevelData* soul = nullptr;
-  // The nebulites of the filled sockets (sub_6DAC00 0x6DAC00 bits 0x10 << i)
+  // Nebulites of filled sockets, GW_ItemSlotEquip::IsSocketStateSet 0x6DAC00
   std::array<const wz::ItemOptionLevelData*, item::kEquipSocketCount> sockets{};
   // GetPotentialOptionLines of the equip
   uint8_t first_line = 0;
@@ -114,7 +114,7 @@ struct AdditionalSkill {
 // CharacterData +3527: per DamageByEquipUpgrade group, the worn items' nCUC
 struct EquipUpgradeCounts {
   std::array<int32_t, wz::kMaxDamageByEquipUpgradeGroups> count{};
-  // A listed item is worn, which sub_95C9F0 tells apart from a count of 0
+  // CalcDamage_ApplyDamageByEquipUpgrade 0x95C9F0: listed item worn, even at 0
   std::array<bool, wz::kMaxDamageByEquipUpgradeGroups> worn{};
 
   void Add(const uint8_t group, const int32_t cuc) {
@@ -123,7 +123,7 @@ struct EquipUpgradeCounts {
       worn[group] = true;
     }
   }
-  // sub_925B40: the group's count, nullopt when no listed item is worn
+  // ZMap_ZXStringKey_GetAt 0x925B40 by group name, nullopt when none is worn
   [[nodiscard]] std::optional<int32_t> Find(const uint8_t group) const {
     if (group >= count.size() || !worn[group]) {
       return std::nullopt;
@@ -246,7 +246,7 @@ void ForEachActiveSetEffect(const EquippedSetItems& sets, Visit visit) {
   }
 }
 
-// sub_14CF8F0 0x14D0454: the incAllskill of the active set Option slots
+// CUserLocal::ValidateSkillBonus 0x14CF8F0 at 0x14D0454: active set incAllskill
 [[nodiscard]] int32_t GetSetItemAllSkillBonus(const EquippedSetItems& sets);
 
 // IsDisabledSetItemSkill 0x16DBB80: its set has fewer parts than it needs

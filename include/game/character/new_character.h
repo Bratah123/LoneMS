@@ -72,7 +72,7 @@ struct NewCharacterPlan {
   std::array<NewCharacterEquip, kMaxNewCharacterSelections> equips{};
 };
 
-// sub_D3F460: 4 to 12 ASCII letters and digits, no ForbiddenName.img word
+// CCurseProcess::IsValidCharacterName 0xD3F460: 4 to 12 alnum, not forbidden
 [[nodiscard]] bool IsValidCharacterName(std::string_view name);
 // Etc/ForbiddenName.img, read by CCurseProcess::LoadForbiddenName
 [[nodiscard]] bool IsForbiddenName(std::string_view name);
@@ -88,8 +88,7 @@ struct NewCharacterPlan {
 [[nodiscard]] item::BodyPart GetBodyPartFromItem(int32_t item_id,
                                                  Gender gender);
 
-// Checks the request against Etc/MakeCharInfo.img the way the client builds
-// it, then applies the selections like sub_9CE030
+// Etc/MakeCharInfo.img checks, then the CLogin::GetSelectedAL 0x9CE030 picks
 [[nodiscard]] std::expected<NewCharacterPlan, NewCharacterError>
 ValidateNewCharacter(const NewCharacterRequest& request,
                      uint8_t account_gender);

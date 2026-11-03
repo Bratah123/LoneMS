@@ -41,7 +41,7 @@ constexpr std::array kNoDecRateByTargetSkills = {
     SkillId::kFighterFinalAttack, SkillId::kHeroAdvancedFinalAttack,
     SkillId::kMichael2FinalAttack, SkillId::kMichael4AdvancedFinalAttack};
 
-// sub_C6E930: SKILLENTRY +20 of the skills a5 scales by target
+// SKILLENTRY::IsFinalAttack 0xC6E930: +20 of the skills a5 scales by target
 constexpr int32_t kDecRateByTargetSkillType = 3;
 
 // dbl_1AC79A8: the attacker's level counts a tenth in the basic attack share
@@ -49,9 +49,9 @@ constexpr double kShareLevelDivisor = 10.0;
 // dbl_1AC81E0: the percent each extra target adds to the share
 constexpr double kSharePerTarget = 20.0;
 
-// sub_95C9F0 reads a DamageByEquipUpgrade formula only of this type
+// CalcDamage_ApplyDamageByEquipUpgrade 0x95C9F0 reads only this formula type
 constexpr int32_t kEquipUpgradeLinearFormula = 1;
-// sub_95C9F0 replaces only a line above 0, so any such line stands for all
+// CalcDamage_ApplyDamageByEquipUpgrade 0x95C9F0 replaces only lines above 0
 constexpr int32_t kAnyPositiveLine = 1;
 
 // is_fire_magic_skill 0x1486B30
@@ -94,7 +94,7 @@ constexpr std::array kReflectBombSkills = {
 constexpr std::array kTrinitySkills = {SkillId::kABurster4Trinity2Hits,
                                        SkillId::kABurster4Trinity3Hits,
                                        SkillId::kABurster4Trinity};
-// sub_C6D310, sub_C691A0 and sub_C71FA0, which sub_CD7A90 denies incAttackCount
+// CSkillInfo::IsIncAttackCountByEquipSkill 0xCD7A90 refuses these skills
 constexpr std::array kNoIncAttackCountSkills = {
     SkillId::kHunterFinalAttackBow,
     SkillId::kBowMasterAdvancedFinalAttack,
@@ -124,7 +124,7 @@ constexpr std::array kNoIncAttackCountSkills = {
     SkillId::kZero4SevereStormBreakShockField,
     SkillId::kBeastTamerMajesticTrumpet,
     SkillId::kBeastTamer2ThunderTrail,
-    // sub_CD7A90 0xCD7AD9 also checks these three ids
+    // CSkillInfo::IsIncAttackCountByEquipSkill+0x49 checks these three ids
     SkillId::kBMage3DarkShock20,
     SkillId::kWildHunterAnotherBite,
     SkillId::kMechanic4ApSalvoPlus1019,
@@ -301,7 +301,7 @@ LearnedSkill GetSkill(const CalcDamageSkillSource& skills, const SkillId id) {
   return skills.GetSkill(skill::SkillIdValue(id));
 }
 
-// sub_CD7A90 0xCD7A90: the used skill takes BasicStat incAttackCount
+// CSkillInfo::IsIncAttackCountByEquipSkill 0xCD7A90: BasicStat incAttackCount
 bool TakesIncAttackCount(const int32_t skill_id) {
   if (HasSkill(kNoIncAttackCountSkills, skill_id)) {
     return false;
@@ -433,7 +433,7 @@ int32_t GetMeleeAttackCount(const AttackCountInput& input) {
                        kMaxLines);
     }
   } else if (IsSkill(input.skill_id, SkillId::kStriker4Annihilate)) {
-    // sub_C73240 reads SecondaryStat +7956, the IgnoreTargetDEF extra
+    // SecondaryStat::_ZtlSecureGet_mIgnoreTargetDEF_ 0xC73240 reads SS +7956
     count = util::AddWrapped(
         count, input.temporary->GetExtra(
                    stat::CharacterTemporaryStat::kIgnoreTargetDEF, 0));

@@ -184,7 +184,7 @@ constexpr int16_t kMaxEquipStat = std::numeric_limits<int16_t>::max();
   return std::nullopt;
 }
 
-// _UpgradeAssist sub_7108C0, the Barrier family
+// EquipHelper::_CheckModifyEquipItem_UpgradeAssist_Barrier 0x7108C0
 [[nodiscard]] UpgradeRefusal CheckBarrier(const wz::ItemTemplate& assist,
                                           const UpgradeTarget& target) {
   const ItemSlotEquip& equip = target.equip;

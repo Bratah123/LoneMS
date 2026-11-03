@@ -72,11 +72,11 @@ void EncodeMiniRoomBalloon(OutPacket& packet,
                                      const game::item::ItemSlot& item);
 // LP 1094/4 OnPutMoney
 [[nodiscard]] OutPacket TradePutMoney(uint8_t side, int64_t money);
-// LP 1094/8 OnTrade sub_D98B30: the partner confirmed
+// LP 1094/8 OnTrade CTradingRoomDlg::OnTrade 0xD98B30: the partner confirmed
 [[nodiscard]] OutPacket Trade();
 // LP 1094/15 SP 11252
 [[nodiscard]] OutPacket TradeRestraintItem();
-// LP 1094/32 sub_D98D70: SP 4773 and the buttons enabled again
+// LP 1094/32 CTradingRoomDlg::OnTradeMesoLimitNotice 0xD98D70: SP 4773, unlock
 [[nodiscard]] OutPacket TradeMoneyLimit();
 
 // LP 1094/77 OnRefresh 0xBB3CA0. unlock clears the exclusive flag

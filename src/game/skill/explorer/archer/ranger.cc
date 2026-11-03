@@ -47,7 +47,7 @@ LONEMS_SKILL_EVENT(SkillId::kRangerEvasionBoost, SkillEvent::kMobHitMissed) {
   }
 }
 
-// sub_D0B070 reads x per stack. A stack per hitting attack while x * n <= 100
+// CUIStatDetail::GetAbnormalityStateResistantTotal: x per stack, x * n <= 100
 LONEMS_SKILL_EVENT(SkillId::kRangerFocusedFury, SkillEvent::kAttackResolved) {
   const combat::AttackResult* result = event.attack_resolved.result;
   if (level <= 0 || result == nullptr || user.dead() ||
@@ -97,7 +97,7 @@ LONEMS_SKILL_EVENT(SkillId::kRangerFocusedFury, SkillEvent::kDiseaseResisted) {
                  user.character_id(), event.disease_resisted.mob_skill_id);
 }
 
-// GetPAD sub_D0C610 adds n, GetPDD and GetMDD scale by 100 - extra 0
+// SecondaryStat::GetPAD 0xD0C610 adds n, GetPDD / GetMDD scale by 100 - extra 0
 LONEMS_SKILL_HANDLER(SkillId::kRangerRecklessHuntBow) {
   if (ToggleOffBuff(user, skill.skill_id())) {
     return;

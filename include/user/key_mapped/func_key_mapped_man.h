@@ -13,7 +13,7 @@ namespace lonems::user {
 // SHORTCUT_NO: the keys of CFuncKeyMappedMan m_aFuncKeyMapped
 inline constexpr size_t kShortcutNo = 89;
 
-// sub_8BA830 0x8BA830: Beast Tamer layouts at CFuncKeyMappedMan+1140
+// CFuncKeyMappedMan::CFuncKeyMappedMan 0x8BA830: Beast Tamer layouts at +1140
 inline constexpr size_t kBeastTamerFuncKeyLayoutCount = 5;
 
 // CLogin m_nKeySettingType picks a default layout. Any other value is basic
@@ -106,7 +106,7 @@ struct FuncKeyMappedMan {
   int32_t pet_consume_mp_item_id = 0;
   int32_t pet_consume_all_cure_item_id = 0;
 
-  // sub_8BA830 0x8BA830 fills every Beast Tamer layout with the default
+  // CFuncKeyMappedMan::CFuncKeyMappedMan 0x8BA830: Beast Tamer layouts default
   [[nodiscard]] static FuncKeyMappedMan Default(KeySettingType type);
 
   // CFuncKeyMappedMan::OnInit 0x8BB230 after the u8. Beast Tamers read 5

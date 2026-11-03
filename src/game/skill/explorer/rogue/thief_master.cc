@@ -175,7 +175,7 @@ LONEMS_SKILL_EVENT(SkillId::kThiefMasterPickpocket,
   }
 }
 
-// sub_15478F0 sends no mobs: each meso found becomes one LP 411 of 4210014
+// CUserLocal::DoActiveSkill_MesoExplosion 0x15478F0: LP 411 per meso, no mobs
 LONEMS_SKILL_HANDLER(SkillId::kThiefMasterMesoExplosion) {
   field::Field* field = user.field();
   if (field == nullptr || field->rng() == nullptr) {

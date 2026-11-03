@@ -15,9 +15,9 @@ inline constexpr size_t kBodyPartCount = 66;
 inline constexpr size_t kAvatarPetCount = 3;
 // AvatarLook +573: third (u8, u32) list, item body parts 5000-5002
 inline constexpr size_t kTotemCount = 3;
-// sub_6BEEE0 (AvatarLook from CharacterData): body part 11 is the weapon
+// AvatarLook::LoadFromEquips 0x6BEEE0: body part 11 is the weapon
 inline constexpr size_t kWeaponBodyPart = 11;
-// sub_6BEEE0: body part 10 is the sub weapon (shield)
+// AvatarLook::LoadFromEquips 0x6BEEE0: body part 10 is the sub weapon (shield)
 inline constexpr size_t kSubWeaponBodyPart = 10;
 
 struct AvatarLook {

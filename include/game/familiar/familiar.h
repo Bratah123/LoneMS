@@ -30,7 +30,7 @@ using FamiliarClock = std::chrono::steady_clock;
 
 // CUser ctor 0x147DAF3 sets +0xBB2C, so the only slot is 0
 inline constexpr uint8_t kFamiliarSlot = 0;
-// sub_738040 0x738050: total vitality is 300 fatigue per orb
+// CFamiliar::SetVitality 0x738040: total vitality is 300 fatigue per orb
 inline constexpr uint32_t kFamiliarVitalityPerOrb = 300;
 // Strings 9186 / 9187: re-registering stops at 3 orbs
 inline constexpr uint16_t kMaxFamiliarVitality = 3;
@@ -48,7 +48,7 @@ inline constexpr size_t kFamiliarNameMaxBytes = 12;
 inline constexpr size_t kMaxFamiliarAttackLines = 15;
 // The most targets a CP 526 holds, above every FamiliarSkill targetCount
 inline constexpr size_t kMaxFamiliarAttackTargets = 15;
-// sub_73DD40: the search rect is 40 px above and below the familiar
+// CFamiliar::UpdateAttack 0x73DD40: search rect is 40 px above and below
 inline constexpr int32_t kFamiliarSearchRangeY = 40;
 // CP 240 mode byte, 0x16AC610
 inline constexpr uint8_t kFamiliarSummonMode = 1;
@@ -128,7 +128,7 @@ struct FamiliarSkillRequest {
   [[nodiscard]] bool Decode(net::InPacket& packet);
 };
 
-// sub_738040: fatigue the record can hold before the familiar stops
+// CFamiliar::SetVitality 0x738040: fatigue held before the familiar stops
 [[nodiscard]] uint32_t GetFamiliarTotalVitality(
     const character::FamiliarRecord& record);
 // FamiliarRecord_IsExpired 0x6AC8E0. date_expire 0 never expires
@@ -142,9 +142,9 @@ void ResetFamiliarRecord(character::FamiliarRecord& record,
                          uint32_t familiar_id, int64_t now_millis);
 // Strings 9173 / 9174 and the curse filter of the LP 631 naming dialog
 [[nodiscard]] bool IsValidFamiliarName(std::string_view name);
-// sub_C746B0: seed 162, then the skill's dwords in the client's order
+// CFamiliar::GetSkillInfoCrc 0xC746B0: seed 162, the skill's dwords in order
 [[nodiscard]] uint32_t GetFamiliarSkillCrc(const wz::FamiliarSkill& skill);
-// sub_7397F0 with the top roll. CP 525 also allows the mob's fixedDamage
+// CFamiliar::CalcAttackDamage 0x7397F0 top roll. CP 525 also allows fixedDamage
 [[nodiscard]] int64_t GetFamiliarMaxDamage(const wz::FamiliarTemplate& familiar,
                                            const mob::Mob& mob, int32_t job,
                                            bool single_target);

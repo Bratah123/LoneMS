@@ -171,7 +171,7 @@ inline constexpr std::array<int32_t, 11> kBundleTreatSinglyItems = {
   return item_id == 2350000 || item_id == 2350001 || item_id == 2350003;
 }
 
-// sub_5D5690 0x5D5690: thousands digit 1 to 4 names the inventory tab
+// CCashShop::OnBuySlotInc 0x5D5690: thousands digit 1 to 4 is the tab
 [[nodiscard]] constexpr int32_t SlotIncInventoryType(const int32_t item_id) {
   return item_id / kItemGroupDivisor % 10;
 }
@@ -236,7 +236,7 @@ inline constexpr int32_t kImmediateMobSummonItem = 2100067;
   return group == 2109 || group == 2103 || item_id == kImmediateMobSummonItem;
 }
 
-// sub_6DA620, the last test of is_shortcut_mappable_consume_item (unnamed)
+// is_sheep_morph_item 0x6DA620, last is_shortcut_mappable_consume_item test
 inline constexpr std::array<int32_t, 2> kShortcutMappableExtraItems = {2431342,
                                                                        2431343};
 
@@ -429,7 +429,7 @@ enum class SpeakerCashSlotItemType : int32_t {
 // is_new_option_weight_free_miracle_cube_item 0x6DA4C0
 inline constexpr std::array<int32_t, 7> kNewOptionWeightFreeMiracleCubes = {
     2711003, 2711004, 2711005, 2711006, 2711007, 2710002, 2710003};
-// sub_6DA500, the second list of is_free_miracle_cube_item
+// is_craftsman_free_miracle_cube_item 0x6DA500 in is_free_miracle_cube_item
 inline constexpr std::array<int32_t, 5> kTimeLimitedFreeMiracleCubes = {
     2710002, 2710003, 2710007, 2710004, 2710005};
 // is_free_miracle_cube_item 0x6DA530, its first three ids
@@ -491,7 +491,7 @@ inline constexpr std::array<int32_t, 11> kLegendaryGradeAvailableCubes = {
   return ItemSubType(item_id) == 264;
 }
 
-// sub_6D9340: the 261 two handed and Gollux scrolls
+// is_two_hand_weapon_upgrade_item 0x6D9340: 261 two handed and Gollux scrolls
 [[nodiscard]] constexpr bool IsUpgradeItem261(const int32_t item_id) {
   return ItemSubType(item_id) == 261;
 }
@@ -619,17 +619,17 @@ inline constexpr std::array<int32_t, 11> kLegendaryGradeAvailableCubes = {
   return ItemSubType(item_id) == 105;
 }
 
-// sub_6DAA00 0x6DAA00
+// is_nebulite_item 0x6DAA00
 [[nodiscard]] constexpr bool IsNebuliteItem(const int32_t item_id) {
   return ItemSubType(item_id) == 306;
 }
 
-// sub_6DAA30 0x6DAA30: the Alien Socket Creator family
+// is_socket_creator_item 0x6DAA30: the Alien Socket Creator family
 [[nodiscard]] constexpr bool IsSocketCreatorItem(const int32_t item_id) {
   return ItemSubType(item_id) == 293;
 }
 
-// sub_6D9BF0 0x6D9BF0: rings no socket, cube or wear check accepts
+// is_wedding_ring_item 0x6D9BF0: rings no socket, cube or wear check accepts
 [[nodiscard]] constexpr bool IsSocketBlockedRing(const int32_t item_id) {
   return item_id / 100 == 11123 || item_id == 1112803 || item_id == 1112806 ||
          item_id == 1112807;
@@ -731,7 +731,7 @@ inline constexpr int32_t kNickItemCategory = 370;
 
 [[nodiscard]] bool IsNickItem(int32_t item_id);
 
-// SendActiveEffectItemChange 0x16FFBA0: is_effect_item 501, sub_6D9840 429
+// SendActiveEffectItemChange 0x16FFBA0: is_effect_item, is_etc_effect_item
 [[nodiscard]] constexpr bool IsActiveEffectItem(const int32_t item_id) {
   return item_id / 10'000 == 501 || item_id / 10'000 == 429;
 }

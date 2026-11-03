@@ -101,7 +101,7 @@ LONEMS_DAMAGE_BRANCH_ANY(DamageBranchStep::kPCriticalSetup, 0xD3039E) {
   }
 }
 
-// sub_D07D90: a nonzero indie entry of Evasion Boost makes every line critical
+// GetIndieTempStatValueByReson 0xD07D90 nonzero for Evasion Boost: all crit
 LONEMS_DAMAGE_BRANCH_ANY(DamageBranchStep::kPLineCount, 0xD30963) {
   if (context.user.temporary_stats == nullptr) {
     return;

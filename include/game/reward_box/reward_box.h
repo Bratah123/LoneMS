@@ -135,7 +135,7 @@ struct RewardBoxItem {
   // "title/body": the draw splits it at the first kRewardBoxTitleSeparator
   std::string description;
 
-  // sub_6CC680 / sub_6CCA20, the parts named by options
+  // RewardBoxItem_Encode 0x6CC680 / RewardBoxItem_Decode 0x6CCA20, by options
   void Encode(net::OutPacket& packet, uint8_t options) const;
   void Decode(net::InPacket& packet, uint8_t options);
 

@@ -28,7 +28,7 @@ constexpr uint8_t kNoIncTrunkCountExpiry = 0;
 // MoveLtoS_Done u32 count of locker SNs that turn non-refundable
 constexpr uint32_t kNoNonRefundableSns = 0;
 
-// sub_611950 type 14 / 16 first byte
+// CClientSocket::OnCashShopAction 0x611950 type 14 / 16 first byte
 constexpr uint8_t kFavoriteDone = 1;
 constexpr uint8_t kFavoriteFailed = 0;
 

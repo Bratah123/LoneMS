@@ -242,7 +242,7 @@ struct PassiveSkillData {
   size_t addition_psd_count = 0;
   std::array<KeyedAdditionPsd, kMaxWeaponPsds> weapon_psds{};
   size_t weapon_psd_count = 0;
-  // sub_1488410 decided a learned family passive by the untraced mode
+  // is_beast_tamer_skill_usable_in_mode 0x1488410 decided a passive by mode
   bool beast_tamer_mode_gated = false;
 
   // anIMPr, ignoreMobpdpR of the passives that apply to every skill
@@ -361,7 +361,7 @@ struct BasicStat {
                const ForcedStat& forced, const TemporaryStats& temporary,
                const PassiveSkillData& psd, const SecondaryStat& previous,
                const ItemOptionContext& options);
-  // sub_D08080 0xD08080: GetAt(+204, the mob's template id), 0 when absent
+  // BasicStat::GetDamRToSomeMob 0xD08080: GetAt(+204, template id), else 0
   [[nodiscard]] int32_t GetSetItemMobDamR(int32_t mob_template_id) const;
   // BasicStat::GetHpUpByWill 0xD05550
   [[nodiscard]] int32_t GetHpUpByWill() const;

@@ -47,26 +47,26 @@ constexpr uint8_t kOnSale = 1;
 // IsTimeLimitedItem 0x5E7FA0: dateExpire below 2079-01-01 is time limited
 constexpr int64_t kPermanentFileTime = 150842304000000000;
 
-// 1900-01-01, what sub_8BBE20 gets for a sale window with no start
+// CashShopItem::Decode 0x8BBE20: 1900-01-01 for a sale with no start
 constexpr int64_t kOpenSaleStartFileTime = 94354848000000000;
 
 // CCashShopMainPane::ShowList 0x676C50 filters a third level by +28
 constexpr uint32_t kNoThirdLevelCategory28 = 0;
-// sub_8BBE20 +84, no reader traced
+// CashShopItem::Decode 0x8BBE20 +84, no reader traced
 constexpr uint32_t kUnknownCashShopItemParent84 = 0;
-// sub_8BBE20 +139 banner image url, none for a listed item
+// CashShopItem::Decode 0x8BBE20 +139 banner image url, none for a listed item
 constexpr std::string_view kNoBannerUrl;
-// sub_8BBE20 +452 stock, drawn only for a limited item label (inferred)
+// CashShopItem::Decode 0x8BBE20 +452 stock, shown for limited labels (inferred)
 constexpr uint32_t kUnknownCashShopItemStock452 = 100;
-// sub_8BBE20 +456 label (1 event .. 8 character limit), 0 draws none
+// CashShopItem::Decode 0x8BBE20 +456 label, 1 event to 8 char limit, 0 none
 constexpr uint32_t kNoShopItemFlag = 0;
 constexpr uint32_t kUnknownCashShopItem460 = 0;
 constexpr uint32_t kUnknownCashShopItem464 = 0;
 constexpr uint32_t kUnknownCashShopItem508 = 1;
-// sub_8BBE20 u16 +526 likable and +530 favoritable (inferred)
+// CashShopItem::Decode 0x8BBE20 u16 +526 likable, +530 favoritable (inferred)
 constexpr uint16_t kNotLikable = 0;
 constexpr uint16_t kFavoritable = 1;
-// sub_8BBE20 u16 +528, never buyable with mesos
+// CashShopItem::Decode 0x8BBE20 u16 +528, never buyable with mesos
 constexpr uint16_t kNotMesoItem = 0;
 constexpr std::string_view kUnknownCashShopItemString544;
 // CCashShop::SendBuyRequest 0x5C9770 limits +596 4, 5 and 10 by +604
@@ -74,10 +74,10 @@ constexpr uint32_t kNoPurchaseLimitType596 = 0;
 constexpr uint32_t kUnknownCashShopItem600 = 0;
 constexpr uint32_t kNoPurchaseLimit604 = 0;
 constexpr uint32_t kUnknownCashShopItem608 = 0;
-// sub_8BBE20 +1868 package contents. The loader refuses packages
+// CashShopItem::Decode 0x8BBE20 +1868 package contents. The loader refuses them
 constexpr uint32_t kNoPackageContents = 0;
 
-// sub_5BEF70 sends CP 827 0x6F for each listed item of this id / 1000
+// CCashShop::SendRandomBoxInfoRequest 0x5BEF70: a CP 827 0x6F per group item
 constexpr int32_t kRandomBoxInfoItemGroup = 5533;
 constexpr int32_t kItemGroupDivisor = 1000;
 

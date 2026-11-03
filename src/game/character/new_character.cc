@@ -34,18 +34,18 @@ namespace lonems::game::character {
 
 namespace {
 
-// sub_A1CB20 (race select): the sub job CLogin+1184 gets for these races
+// CUINewCharRaceSelect_Ex::SelectRaceButton 0xA1CB20: sub jobs -> CLogin+1184
 constexpr int16_t kSubJobDualBlade = 1;
 constexpr int16_t kSubJobCannoneer = 2;
 constexpr int16_t kSubJobJett = 10;
 constexpr int16_t kSubJobNone = 0;
 
-// sub_9D6420: race 8 reads MakeCharInfo/000_1, the others %03d of the job
+// CLogin::LoadNewCharInfo 0x9D6420: race 8 MakeCharInfo/000_1, else job %03d
 constexpr std::string_view kDualBladeMakeCharKey = "000_1";
 constexpr std::string_view kMaleSelection = "male";
 constexpr std::string_view kFemaleSelection = "female";
 
-// sub_9CE030: a small value in list 2 is a skin for these races...
+// CLogin::GetSelectedAL 0x9CE030: a small list 2 value is a skin for these
 constexpr std::array<job::Race, 12> kSkinInSecondListRaces = {
     job::Race::kResistance, job::Race::kNormal,         job::Race::kCygnus,
     job::Race::kPhantom,    job::Race::kDual,           job::Race::kLuminous,
@@ -57,7 +57,7 @@ constexpr std::array<job::Race, 4> kHairColourInSecondListRaces = {
     job::Race::kMichael, job::Race::kXenon, job::Race::kHayato,
     job::Race::kKanna};
 
-// sub_9CE030: a small value in list 3 is a skin for these races
+// CLogin::GetSelectedAL 0x9CE030: a small list 3 value is a skin for these
 constexpr std::array<job::Race, 8> kSkinInThirdListRaces = {
     job::Race::kResistance, job::Race::kNormal,  job::Race::kAran,
     job::Race::kEvan,       job::Race::kMichael, job::Race::kXenon,

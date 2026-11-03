@@ -85,7 +85,7 @@ struct RequestSkillLevel {
     const character::CharacterData& character, int32_t skill_id, int32_t sent,
     int64_t now_millis);
 
-// sub_C70580: a skill a worn ring gives
+// get_equipped_skill_item 0xC70580: a skill a worn ring gives
 [[nodiscard]] bool IsRingSkill(int32_t skill_id);
 // is_useable_notstealable_skill 0x6E7F80
 [[nodiscard]] bool IsUseableNotStealableSkill(int32_t skill_id);
@@ -152,7 +152,7 @@ enum class SetSonOfLinkedSkillResult : uint32_t {
   kFailDbRequestFail = 4,
 };
 
-// sub_16CCA70: whether a character of this job may receive the copy
+// is_job_valid_for_duplicated_skill 0x16CCA70: the job may take the copy
 [[nodiscard]] bool IsLinkTargetAllowed(int32_t target_job,
                                        int32_t target_sub_job,
                                        int32_t copy_skill_id);
@@ -175,7 +175,7 @@ struct EpicItemSkill {
 // Growth abilities one real equip pass keeps, one per growth item
 inline constexpr size_t kMaxGrowthAbilities = 32;
 
-// What sub_14CF8F0 and sub_1497790 read from the last ValidateStat's gear
+// The gear ValidateSkillBonus 0x14CF8F0 and ValidateEquipmentSkill read
 struct RealEquipSkillBonus {
   // incAllskill of the real parts' lines, souls and nebulites
   int32_t all_skill = 0;
@@ -207,7 +207,7 @@ struct RealEquipSkillBonus {
 [[nodiscard]] RealEquipSkillBonus GetRealEquipSkillBonus(
     const stat::EquippedItems& real_equip);
 
-// sub_14CF8F0 and sub_1497790 on the last ValidateStat's gear and sets
+// ValidateSkillBonus 0x14CF8F0 and ValidateEquipmentSkill on the gear and sets
 void BuildSkillLevelBonus(const character::CharacterData& character,
                           const RealEquipSkillBonus& real_equip,
                           const stat::EquippedSetItems& sets,

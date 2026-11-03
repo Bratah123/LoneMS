@@ -67,7 +67,7 @@ struct ChatCharacter {
   ChatHome* home = nullptr;
 };
 
-// sub_601810 (KMST CChatSocket::SendLogin), CNP 1
+// CChatSocket::SendLogin 0x601810, CNP 1
 struct ChatLoginRequest {
   // CWvsContext+8540
   uint32_t account_id = 0;

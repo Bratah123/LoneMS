@@ -6,7 +6,7 @@
 
 namespace lonems::game::constants {
 
-// sub_7381B0 action >> 1 == 2 picks the stand animation, bit 0 is facing
+// CFamiliar::MoveAction2RawAction 0x7381B0: stand is action >> 1 == 2
 inline constexpr uint8_t kFamiliarStandAction = 4;
 // Fatigue one accepted CP 525 / 526 adds
 inline constexpr uint32_t kFamiliarFatiguePerAttack = 1;

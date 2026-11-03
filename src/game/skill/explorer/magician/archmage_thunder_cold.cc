@@ -36,7 +36,7 @@ using stat::CharacterTemporaryStat;
 
 // TryDoingMagicAttack 0x14FAE10 chain range when the level's y is 0
 constexpr int32_t kDefaultChainLightningRange = 150;
-// sub_FF0590 IceAura extra 0 -> SS+9828 bIceAura, nonzero is the caster
+// _ZtlSecureGet_bIceAura_ 0xFF0590: extra 0 -> SS+9828, nonzero is the caster
 constexpr size_t kIceAuraModeExtra = 0;
 constexpr int32_t kIceAuraCaster = 1;
 constexpr int32_t kIceAuraMember = 0;

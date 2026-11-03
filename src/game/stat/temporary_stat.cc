@@ -31,7 +31,7 @@ constexpr uint32_t kMobZoneStateListEnd = 0;
 constexpr size_t kIndieTempStatCount =
     static_cast<size_t>(Cts::kIndieStatCount);
 
-// sub_D06FF0 u8: nonzero puts tLastUpdated that many ms before now
+// DecodeTime 0xD06FF0 u8: nonzero puts tLastUpdated that many ms before now
 constexpr uint8_t kRelativeTimePast = 1;
 // OnTemporaryStatReset 0x16D3751 u8 for 313 -> SS+0x2CD0: no pose
 constexpr uint8_t kPoseTypeReset = 0;
@@ -300,7 +300,7 @@ consteval CharacterTemporaryStatFlag MakeTwoStateStats() {
 }
 constexpr CharacterTemporaryStatFlag kTwoStateStats = MakeTwoStateStats();
 
-// sub_D06FF0: u8 past, u32 ms, so tLastUpdated is the entry's start
+// DecodeTime 0xD06FF0: u8 past, u32 ms, so tLastUpdated is the entry's start
 void EncodeRelativeTime(net::OutPacket& packet, const TemporaryStatEntry& entry,
                         const TemporaryStatClock::time_point now) {
   const auto elapsed =
@@ -572,7 +572,7 @@ TemporaryStatEntry MakeTwoStateTemporaryStat(
 TemporaryStatEntry MakeGuidedBullet(const int32_t reason, const uint32_t mob_id,
                                     const uint32_t character_id,
                                     const TemporaryStatClock::time_point now) {
-  // sub_D08120 reads the mob id only while n != 0 (not_equal<long, 0>)
+  // ApplyGuidedBulletDamage 0xD08120 reads the mob id only while n != 0
   constexpr int32_t kGuidedBulletActive = 1;
   TemporaryStatEntry entry = MakeTwoStateTemporaryStat(
       Cts::kGuidedBullet, kGuidedBulletActive, reason, 0, now);
@@ -775,6 +775,13 @@ int32_t TemporaryStats::GetExtra(const CharacterTemporaryStat stat,
                                                          : 0;
 }
 
+int32_t TemporaryStats::viper_energy_charge() const {
+  const TemporaryStatEntry* entry = Get(Cts::kEnergyCharged);
+  return entry != nullptr && entry->extra[kEnergyChargedFullExtra] != 0
+             ? entry->reason
+             : 0;
+}
+
 CharacterTemporaryStatFlag TemporaryStats::flag() const {
   CharacterTemporaryStatFlag flag;
   for (const TemporaryStatEntry& entry : entries_) {
@@ -881,7 +888,7 @@ void TemporaryStats::EncodeTwoState(
   }
 }
 
-// SecondaryStat::DecodeIndieTempStat 0xD224F0 -> sub_D21E80 per stat
+// SecondaryStat::DecodeIndieTempStat 0xD224F0 -> IndieTempStat::Decode 0xD21E80
 void TemporaryStats::EncodeIndieTempStat(
     net::OutPacket& packet, const CharacterTemporaryStatFlag& flag,
     const TemporaryStatClock::time_point now) const {

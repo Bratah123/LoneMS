@@ -40,7 +40,7 @@ using summoned::AssistType;
 constexpr int32_t kFirstSummonedAttack = 0;
 // get_weapon_mastery_for_wt gets no skill from PDamageForSvM 0xD2B5AC
 constexpr int32_t kNoMasterySkill = 0;
-// sub_D0C610 gets bShieldEquiped 0 from PDamageForSvM 0xD2B272
+// SecondaryStat::GetPAD 0xD0C610: bShieldEquiped 0 from PDamageForSvM 0xD2B272
 constexpr bool kSummonedShieldEquipped = false;
 
 // The attacks whose sender is TryDoingAttack with no unported input
@@ -206,7 +206,7 @@ void ReplaySummonedTargetLines(const SummonedReplayInput& input,
                     : ApplySummonedMobRules(*mob_template, mob.max_hp,
                                             input.summoned_skill_id, damage);
   }
-  // 0xD580C2: sub_95C9F0 on line 0 each pass, a no-op after the first
+  // CalcDamage_ApplyDamageByEquipUpgrade 0x95C9F0 at 0xD580C2: line 0, once
   const wz::ItemInfo& items = wz::ItemInfo::Get();
   const std::optional<uint8_t> group =
       items.FindDamageByEquipUpgrade(mob.template_id);

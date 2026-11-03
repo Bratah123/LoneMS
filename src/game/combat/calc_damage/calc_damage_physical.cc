@@ -279,9 +279,9 @@ constexpr int32_t kLifeTidalHpMode = 3;
 constexpr double kMagicWeaponPhysicalShare = 0.2;
 // PDamageForPvM dbl_1AFBA90, the bow penalty off a shoot action
 constexpr double kBowMeleeShare = 0.6;
-// PDamageForPvM dbl_1AEC280, what sub_560710's actions keep of a line
+// PDamageForPvM dbl_1AEC280: is_pronestab_action 0x560710's share of a line
 constexpr double kPenaltyActionShare = 0.1;
-// sub_560710, the two actions whose line is cut to a tenth
+// is_pronestab_action 0x560710, the two actions whose line is cut to a tenth
 constexpr std::array<int32_t, 2> kPenaltyActions = {24, 66};
 // PDamageForPvM: the start of GetElemResetByInsight 0xD31D3D
 constexpr uint32_t kPElementResetAddress = 0xD31D3D;
@@ -370,7 +370,7 @@ constexpr std::array<Job, 3> kIgnoreResistJobs = {Job::kPage, Job::kKnight,
   if (context.line_done) {
     return true;
   }
-  // sub_D03CB0: PImmune holds while the roll is above RespectPImmune
+  // CalcDamage::CalcPImmune 0xD03CB0: PImmune holds while roll > RespectPImmune
   if (!context.skip_darkness_roll) {
     const bool immune =
         (mob.unknown_immune_696 ||

@@ -113,7 +113,7 @@ struct Flashfire {
   std::optional<FlashfirePosition> position;
 };
 
-// CUserRemote::Init 0x1571810 active skill effect started by sub_15675E0
+// CUserRemote::Init 0x1571810 effect from CUser::SetKeyDownSkillStart 0x15675E0
 struct ActiveSkillEffect {
   int32_t skill_id = 0;
   int32_t unknown_f79c = 0;
@@ -123,7 +123,6 @@ struct ActiveSkillEffect {
   int16_t unknown_f7ac = 0;
 };
 
-// CStage::OnSetField 0xCF6240 sub_1663D00 block at CUser+31472, not named yet
 // CUserLocal::UpdatePassiveSkillData 0x152C360, the last CP 530 sent
 struct PassiveSkillInfoUpdate {
   uint32_t update_time = 0;
@@ -131,6 +130,7 @@ struct PassiveSkillInfoUpdate {
   bool temporary_stat_psd_lock_free = false;
 };
 
+// CWvsContext::DecodeStarPlanetRoundInfo 0x1663D00 in CStage::OnSetField
 struct UnknownUserState31472 {
   int32_t unknown_31472 = 0;
   uint8_t unknown_31476 = 0;
@@ -729,7 +729,8 @@ class User : public std::enable_shared_from_this<User> {
                 const game::combat::AttackDraws& draws,
                 std::chrono::steady_clock::time_point now);
   // CP 111 after Field::OnUserHitByMob bounded it: HP, 0 is death
-  void OnHit(int32_t damage, int32_t power_transfer = 0);
+  void OnHit(int32_t damage, int32_t power_transfer = 0,
+             bool viper_revenge = false);
   // A mob's CP 111 hit after its guards: the MP, the Meso Guard mesos, the HP
   void OnMobHit(const game::combat::MobHitLoss& loss);
   // A mob counter's HP after BlessOfDarkness (0 for an admin). What it took
@@ -794,7 +795,11 @@ class User : public std::enable_shared_from_this<User> {
                       uint8_t affected_member_bits, int32_t percent);
   // Revives each valid dead member of the bits where it lies
   void ReviveParty(const wz::SkillEntry& skill, int32_t level,
-                   uint8_t affected_member_bits);
+                   uint8_t affected_member_bits) const;
+  // The members of the bits in this field and the skill's range
+  size_t FindAffectedMembers(
+      const wz::SkillLevelData& data, uint8_t affected_member_bits, bool dead,
+      std::span<User*, world::party::kMaxPartyMembers> out) const;
   // Replaces the user's door with one at point in this field, to town
   void OpenTownPortal(int32_t skill_id, int32_t town_id,
                       game::field::FieldPoint point,
@@ -823,8 +828,9 @@ class User : public std::enable_shared_from_this<User> {
   // Starts or replaces a cooltime with LP 745. 0 seconds ends it
   void SetSkillCooltime(int32_t skill_id, int32_t seconds,
                         std::chrono::steady_clock::time_point now);
-  // Ends every running cooltime with LP 745, returns how many ran
-  size_t ResetSkillCooltimes(std::chrono::steady_clock::time_point now);
+  // Ends every running cooltime but except's with LP 745, returns how many
+  size_t ResetSkillCooltimes(std::chrono::steady_clock::time_point now,
+                             int32_t except);
   [[nodiscard]] bool IsSkillCoolingDown(
       int32_t skill_id, std::chrono::steady_clock::time_point now) const;
   [[nodiscard]] std::chrono::steady_clock::duration SkillCooltimeLeft(
@@ -844,6 +850,9 @@ class User : public std::enable_shared_from_this<User> {
   }
   // LP 45 to the user, LP 551 to the field for the stats others see
   void SetTemporaryStat(std::span<const game::stat::TemporaryStatEntry> stats);
+  // LP 45 alone, for a change of a remote stat the field's view lacks
+  void SetTemporaryStatLocal(
+      std::span<const game::stat::TemporaryStatEntry> stats);
   // Ends every stat the skill set: LP 46, and LP 552 to the field
   void ResetTemporaryStat(int32_t reason);
   // Mob skill 127 ends every player skill entry in one LP 46, reasons counted
@@ -1012,7 +1021,7 @@ class User : public std::enable_shared_from_this<User> {
                      const std::shared_ptr<const game::shop::ShopInfo>& shops);
   // CP 172 after its LP 240, so each ends in LP 42 byte 0
   void OnCashPetFoodUse(int16_t position, int32_t item_id);
-  // CUIKarmaDlg sub_10438E0: the Scissors of Karma on an item
+  // CUIKarmaDlg::_SendConsumeCashItemUseRequest 0x10438E0: Scissors of Karma
   void OnKarmaScissorsUse(int16_t position, int32_t item_id,
                           uint32_t target_tab, uint32_t target_position);
   void OnCashPetRename(int16_t position, int32_t item_id, int64_t cash_item_sn,
@@ -1475,10 +1484,11 @@ class User : public std::enable_shared_from_this<User> {
   // chose, where the server also finds them in range
   void ApplyPartySkill(const wz::SkillEntry& skill, int32_t level,
                        uint8_t affected_member_bits);
-  // The members of the bits in this field and the skill's range
-  size_t FindAffectedMembers(
-      const wz::SkillLevelData& data, uint8_t affected_member_bits, bool dead,
-      std::span<User*, world::party::kMaxPartyMembers> out) const;
+  // kSkillCostPaid after an accepted skill paid a forceCon from the gauge
+  void RunSkillCostPaid(int32_t skill_id, int32_t force, bool attack);
+  // LP 45 of stats just set, LP 551 too when to_field
+  void SendTemporaryStatSet(const game::stat::CharacterTemporaryStatFlag& flag,
+                            bool to_field);
   // The skill and held use gates of a CP 229, nullopt when none refuses
   [[nodiscard]] std::optional<std::string_view> CheckSkillUseGates(
       const wz::SkillEntry& skill, int32_t level,

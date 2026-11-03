@@ -41,7 +41,7 @@ constexpr int32_t kMaxRestorationValue = 0xFFFF;
 constexpr int32_t kBlessingArmorActive = 1;
 // The 1210016 SkillValues slot, the blows the shield still absorbs
 constexpr size_t kDivineShieldBlowsValue = 0;
-// sub_1488110 KnightsAura extra 0 -> SS+0x26C4, nonzero is the caster
+// SecondaryStat::_ZtlSecureGet_bKnightsAura_ 0x1488110 +0x26C4 nonzero: caster
 constexpr int32_t kKnightsAuraCaster = 1;
 constexpr int32_t kKnightsAuraMember = 0;
 // A member copy's caster, an extra DecodeForLocal never reads

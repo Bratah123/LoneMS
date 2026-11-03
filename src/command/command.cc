@@ -17,7 +17,7 @@ namespace {
 
 constexpr std::string_view kWhitespace = " \t";
 
-// Types 12 to 26 show on every chat tab (sub_12E0900)
+// CUIStatusBar::CChatLog::IsFiltered 0x12E0900: types 12 to 26 pass every tab
 constexpr net::packets::user::ChatLogType ChatLogTypeFor(
     const ReplyStyle style) {
   switch (style) {

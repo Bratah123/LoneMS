@@ -113,6 +113,8 @@ std::string_view SkillEventName(const SkillEvent event) {
       return "kDiseaseIncoming";
     case SkillEvent::kSummonedAllyHit:
       return "kSummonedAllyHit";
+    case SkillEvent::kSkillCostPaid:
+      return "kSkillCostPaid";
     case SkillEvent::kCount:
       break;
   }

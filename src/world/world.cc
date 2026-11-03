@@ -77,7 +77,7 @@ UserLimitWarning World::user_limit_warning() const {
              : UserLimitWarning::kNormal;
 }
 
-// sub_A2E3D0 -> CUIChannelSelect+188, nonzero shows WorldNotice/Populated
+// CUIChannelSelect::SetUserLimitResult 0xA2E3D0 -> +188, WorldNotice/Populated
 uint8_t World::populate_level() const {
   const int32_t load = load_percent();
   return static_cast<uint8_t>(std::ranges::count_if(

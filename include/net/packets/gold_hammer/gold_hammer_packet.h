@@ -8,7 +8,7 @@
 
 namespace lonems::net::packets::gold_hammer {
 
-// LP 1196 mode 0 or 1 sub_F93780: the roll, before the gauge ends
+// CUIGoldHammer::OnItemUpgradeResult 0xF93780: LP 1196 mode 0 or 1, the roll
 [[nodiscard]] OutPacket GoldHammerRolled(bool success);
 
 // LP 1196 mode 2: the final text after CP 848
@@ -17,7 +17,7 @@ namespace lonems::net::packets::gold_hammer {
 // LP 1196 mode 3: a refusal that closes the window
 [[nodiscard]] OutPacket GoldHammerError(game::constants::HammerRefusal reason);
 
-// LP 1233 mode 162 sub_F94850: the Vicious' Hammer roll
+// CUIViciousHammer::OnItemUpgradeResult 0xF94850: LP 1233 mode 162, the roll
 [[nodiscard]] OutPacket ViciousHammerRolled(bool success);
 
 // LP 1233 mode 163: the final text after CP 849

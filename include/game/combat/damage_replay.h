@@ -56,13 +56,13 @@ struct ReplayTarget {
   int32_t mob_zone_out_rate = 0;
   int32_t mob_zone = 0;
   bool in_mob_zone_state = false;
-  // sub_D08120's GuidedBullet mob is this mob's object id
+  // ApplyGuidedBulletDamage 0xD08120's GuidedBullet mob is this mob's object id
   bool guided_bullet = false;
   // MobStat +0xA8 mSpeed_, the ice count of the Speed status trailer
   int32_t freeze_count = 0;
   // CMob +2124, which the attack's target byte must equal
   uint8_t calc_damage_stat_index = 0;
-  // The MP the attacker's CMob holds (sub_148AC50), nullopt when not known
+  // CMob::_ZtlSecureGet_m_nMP 0x148AC50: the attacking mob's MP if known
   std::optional<int32_t> client_mp;
   // Why no attack on this mob is replayed, kExact when one may be
   CalcDamageSupport support = CalcDamageSupport::kExact;
@@ -122,7 +122,7 @@ struct AttackReplayInput {
   MDamageInput magic_input;
   // The attacker's BasicStat, for the set OptionToMob table (+204)
   const stat::BasicStat* basic = nullptr;
-  // CharacterData +3527, which sub_95C9F0 reads, none when null
+  // CalcDamage_ApplyDamageByEquipUpgrade 0x95C9F0 reads CharacterData +3527
   const stat::EquipUpgradeCounts* equip_upgrade = nullptr;
   // Set when Mana Burn appended the last line, so the formula wrote one less
   std::optional<ManaBurn> mana_burn = std::nullopt;
@@ -172,7 +172,7 @@ struct EquippedWeapon {
   int32_t weapon_type = 0;
   // IsEquipedDualDagger: a dagger at aEquipped[11], a katara at [10]
   bool dual_dagger = false;
-  // The bShieldEquiped flag the PvM callers pass sub_D0C610
+  // The bShieldEquiped flag the PvM callers pass SecondaryStat::GetPAD 0xD0C610
   bool shield_equipped = false;
 };
 [[nodiscard]] EquippedWeapon GetEquippedWeapon(

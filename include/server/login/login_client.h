@@ -56,7 +56,7 @@ struct CheckPasswordInfo {
   int32_t ui_wnd_z0 = 0;
 };
 
-// CLogin::SendSelectCharPacket 0x9DA9B0: sub_9D2820 and sub_9D2A00 strings
+// CLogin::SendSelectCharPacket 0x9DA9B0: GetMacAddressByNetbios, AdaptersInfo
 struct SelectCharacterInfo {
   uint32_t character_id = 0;
   std::string mac_addresses;

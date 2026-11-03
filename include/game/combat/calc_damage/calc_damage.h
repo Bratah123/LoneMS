@@ -59,15 +59,15 @@ using CalcDamageRandoms = std::array<uint32_t, kCalcDamageRandomCount>;
 // GetStarForceClassByParam 0x880C20, 5 when the field has no barrier
 [[nodiscard]] int32_t GetStarForceClassByParam(int32_t total_chuc,
                                                int32_t barrier);
-// sub_D035F0, the rate the BasicStat level minus the mob level gives
+// _GetDamageCorrectionForLevelDiff 0xD035F0: rate of level minus mob level
 [[nodiscard]] double GetLevelDifferenceRate(int32_t level_difference);
-// sub_D03490, the hit rate a 0-100 roll is checked against
+// calc_accr 0xD03490, the hit rate a 0-100 roll is checked against
 [[nodiscard]] int32_t GetHitRate(int32_t acc, int32_t mob_eva, int32_t level,
                                  int32_t mob_level, int32_t psd_ar,
                                  int32_t temporary_ar);
 // BasicStat::GetInsightAccBonus 0xD053C0
 [[nodiscard]] int32_t GetInsightAccBonus(int32_t insight);
-// sub_D052A0, the ignore defense percent charisma gives
+// BasicStat::GetIgnoreMobDefByCharisma 0xD052A0: ignore defense percent
 [[nodiscard]] double GetCharismaIgnoreDefense(int32_t charisma);
 // calc_base_damage 0xD03140 without the PvP branch
 [[nodiscard]] int32_t CalcBaseDamage(int32_t main, int32_t second,
@@ -278,11 +278,11 @@ struct CalcDamageMob {
   bool party_bonus_mob = false;
   // CMobTemplate +676
   bool minion = false;
-  // CMobTemplate +664, read by sub_A931D0
+  // CMobTemplate +664, read by CMobTemplate::_ZtlSecureGet_bTower 0xA931D0
   bool tower = false;
   // CMobTemplate +512, Mob.wz basicDamage (not fixedDamage)
   int32_t fixed_damage = 0;
-  // Any aDamagedElemAttr entry, which the element step sub_D03DE0 reads
+  // Any aDamagedElemAttr entry for get_damage_adjusted_by_elemAttr 0xD03DE0
   bool has_element_attribute = false;
   // Any MobStat temporary status, each of which has its own branch
   bool has_temporary_stat = false;
@@ -297,13 +297,13 @@ struct CalcDamageMob {
   // AddBuffStat PDR / MDR (MobStat +1100 / +1104)
   int32_t add_buff_pdr = 0;
   int32_t add_buff_mdr = 0;
-  // MobStat +696, Mob.wz PImmune (sub_D0FD10): sub_D03CB0 needs no roll
+  // MobStat +696 Mob.wz PImmune: CalcDamage::CalcPImmune 0xD03CB0 needs no roll
   bool unknown_immune_696 = false;
   CalcDamageOwnedElement owned_element;
   // MobStat +908 percent taken off the damage while +912 is set
   int32_t damage_reduce_r = 0;
   bool damage_reduce = false;
-  // The Mob.wz damageModification rule sub_580BC0 finds for the attacker's job
+  // CMobTemplate::ApplyDamageModification 0x580BC0 finds a rule for the job
   bool job_fixed_damage = false;
   int32_t job_fixed_damage_value = 0;
   std::span<const CalcDamageMobStatus> statuses;
@@ -331,7 +331,7 @@ struct CalcDamageAttack {
   int32_t star_force_class = kMaxStarForceClass;
   // CItemInfo::GetBulletPAD 0x958100 of the fired bullet
   int32_t bullet_pad = 0;
-  // y of 4200010 / 1210001 when sub_D0C610 applies the shield mastery
+  // SecondaryStat::GetPAD 0xD0C610: shield mastery y of 4200010 / 1210001
   int32_t shield_mastery_pad = 0;
   // get_weapon_mastery_for_wt 0xCDD970
   int32_t mastery = 0;
@@ -436,7 +436,7 @@ enum class CalcDamageSupport : uint8_t {
 [[nodiscard]] int32_t CalcHybridBaseDamage(int32_t first, int32_t second,
                                            int32_t third, int32_t fourth,
                                            int32_t attack, double k);
-// sub_D03D10, the element step on one aDamagedElemAttr value
+// get_damage_adjusted_by_elemAttr_byAttr 0xD03D10: one aDamagedElemAttr value
 [[nodiscard]] double GetElementDamage(double damage, int32_t attribute,
                                       double element_rate, double element_add,
                                       int32_t cap, double element_scale,
@@ -453,7 +453,7 @@ enum class CalcDamageSupport : uint8_t {
 // _GetDamageParam_ForConsumeItemSkill 0xD05A40
 [[nodiscard]] int32_t GetDamageParamForConsumeItemSkill(int32_t level,
                                                         int32_t job);
-// sub_D0AF10, the boss damage percent of a boss without a party bonus
+// get_boss_damR 0xD0AF10: boss damage percent without a party bonus
 [[nodiscard]] int32_t GetBossDamageRate(const CalcDamageUser& user);
 
 // CalcDamage::PDamageForPvM 0xD2F180 with an empty MDamageInput
@@ -484,7 +484,7 @@ struct MDamageMob {
   int32_t category = 0;
   // CMobTemplate +640 (Mob.wz hpTagColor): nonzero zeroes 112110005's lines
   int32_t hp_tag_color = 0;
-  // CMobTemplate +4380 (sub_AF9210) and CMobZoneMan::IsHaveMobZoneInfo
+  // CMobTemplate::IsHaveMobZone 0xAF9210 / CMobZoneMan::IsHaveMobZoneInfo
   bool has_mob_zone = false;
   // CMobZoneMan::GetMobZoneInInfo / GetMobZoneOutInfo of the mob zone
   int32_t mob_zone_in_rate = 0;
@@ -499,7 +499,7 @@ struct MDamageMob {
 
 // What MDamageForPvM reads that the shared inputs do not carry
 struct MDamageInput {
-  // nWeaponItemID, for the CItemInfo element boost sub_985E60
+  // nWeaponItemID, for CItemInfo::GetEquipElemIncRate 0x985E60
   int32_t weapon_item_id = 0;
   // A Phantom skill CharacterData::GetStealSkillBySkill 0x6E8230 finds
   bool stolen_skill = false;
@@ -608,7 +608,7 @@ void GetCriticalSkillLevel(const CalcDamageSkillSource& skills, int32_t job,
 [[nodiscard]] bool IsUserCloneSkill(int32_t skill_id);
 // is_inflation_skill 0xC6EC00
 [[nodiscard]] bool IsInflationSkill(int32_t skill_id);
-// The y sub_D0C610 adds for 4200010 / 1210001, 0 when it does not apply
+// SecondaryStat::GetPAD 0xD0C610 y for 4200010 / 1210001, else 0
 [[nodiscard]] int32_t GetShieldMasteryPad(const CalcDamageSkillSource& skills,
                                           int32_t job, bool shield_equipped,
                                           int32_t secondary_item_id);
@@ -617,7 +617,7 @@ void GetCriticalSkillLevel(const CalcDamageSkillSource& skills, int32_t job,
 
 // The nAttackType each sender passes PDamageForPvM
 [[nodiscard]] int32_t GetCalcDamageAttackType(AttackType type);
-// The skills whose attack makes no CalcDamage call (sub_1494140)
+// CUserLocal::GetVoyageSkillDamage 0x1494140: attacks with no CalcDamage call
 [[nodiscard]] bool IsCalcDamageFreeSkill(int32_t skill_id);
 // True when the sender calls MDamageForPvM instead of PDamageForPvM
 [[nodiscard]] bool IsMDamageAttack(AttackType type, int32_t job,

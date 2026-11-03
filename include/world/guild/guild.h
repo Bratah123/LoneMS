@@ -158,8 +158,7 @@ struct Guild {
   [[nodiscard]] game::guild::GuildMark MakeGuildMark() const;
   [[nodiscard]] GuildMembership MakeMembership(uint32_t character_id) const;
 
-  // GUILDDATA::Decode sub_6CD6A0. The master is written first, since the
-  // client keeps its master at index 0 (OnGuildResult case 121)
+  // GUILDDATA::Decode 0x6CD6A0. The master first, index 0 in OnGuildResult 121
   void Encode(net::OutPacket& packet) const;
 };
 

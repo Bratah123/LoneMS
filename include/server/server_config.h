@@ -21,8 +21,7 @@ inline constexpr int32_t kHighPopulationPercent = 80;
 // World load percents for UI.wz Login.img/WorldNotice/Populated/1, /2, /3
 inline constexpr std::array<int32_t, 3> kPopulateLevelPercents = {50, 70, 90};
 
-// sub_16BCEE0 opens CUI10thAnniversaryStreaming inside this window, Unix ms
-// 0 to 0 means no show is scheduled
+// CWvsContext::Update 0x16BCEE0 streams in this Unix ms window, 0 to 0 is off
 inline constexpr int64_t kMapleTvShowStartMillis = 0;
 inline constexpr int64_t kMapleTvShowEndMillis = 0;
 
@@ -56,10 +55,10 @@ inline constexpr int32_t kStarPlanetDisabled = -1;
 // CLogin+0x540 m_nShiningStarCount: 0 BtMakeShiningStar, >0 BtEnterStarPlanet
 inline constexpr int32_t kShiningStarCount = kStarPlanetDisabled;
 
-// CLogin::OnCheckPasswordResult loop -> sub_9CD3D0 (CWvsContext+31340)
+// CWvsContext::SetEnabledRaceAndReason 0x9CD3D0 per race -> CWvsContext+31340
 inline constexpr size_t kRaceSelectCount = 21;
 
-// sub_9F8E30 locked-race dialog: 2 StringPool 10132, 3 10133, else 10131
+// CDenyRaceDlg::CDenyRaceDlg 0x9F8E30: 2 StringPool 10132, 3 10133, else 10131
 inline constexpr uint16_t kDisabledRaceReasonDefault = 0;
 
 // This is the "Job/Classes" selection
