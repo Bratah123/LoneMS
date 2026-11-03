@@ -582,6 +582,9 @@ class User : public std::enable_shared_from_this<User> {
   void set_world_notifier(WorldNotifier* notifier) {
     world_notifier_ = notifier;
   }
+  [[nodiscard]] WorldNotifier* world_notifier() const {
+    return world_notifier_;
+  }
   // EXP gained since the last report, the guild's commitment source
   [[nodiscard]] int64_t TakeGuildCommitment() {
     return std::exchange(pending_guild_commitment_, 0);

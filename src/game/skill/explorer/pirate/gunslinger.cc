@@ -162,4 +162,27 @@ LONEMS_SUMMONED_CAST(SkillId::kGunslingerScurvySummons1012) {
   return cast;
 }
 
+// CSummoned::Init 0xD61547 skips the owner chase only for walk smart
+LONEMS_SUMMONED_TYPE(SkillId::kGunslingerScurvySummons1012,
+                     summoned::MoveAbility::kWalkSmart,
+                     summoned::AssistType::kAttack);
+LONEMS_SUMMONED_TYPE(SkillId::kGunslingerScurvySummons1013,
+                     summoned::MoveAbility::kWalkSmart,
+                     summoned::AssistType::kAttack);
+LONEMS_SUMMONED_TYPE(SkillId::kGunslingerScurvySummons1014,
+                     summoned::MoveAbility::kWalkSmart,
+                     summoned::AssistType::kAttack);
+LONEMS_SUMMONED_TYPE(SkillId::kValkyrieAllAboard15,
+                     summoned::MoveAbility::kWalkSmart,
+                     summoned::AssistType::kAttack);
+LONEMS_SUMMONED_TYPE(SkillId::kValkyrieAllAboard16,
+                     summoned::MoveAbility::kWalkSmart,
+                     summoned::AssistType::kAttack);
+LONEMS_SUMMONED_TYPE(SkillId::kValkyrieAllAboard17,
+                     summoned::MoveAbility::kWalkSmart,
+                     summoned::AssistType::kAttack);
+LONEMS_SUMMONED_TYPE(SkillId::kValkyrieAllAboard18,
+                     summoned::MoveAbility::kWalkSmart,
+                     summoned::AssistType::kAttack);
+
 }  // namespace lonems::game::skill

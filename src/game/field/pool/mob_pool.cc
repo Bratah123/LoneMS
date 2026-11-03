@@ -356,6 +356,14 @@ void MobPool::Remove(const ObjectId object_id,
     }
   }
   CountAlive(mob->template_id(), -1);
+  // OnMobLeaveField 0xAF5E10 keeps an IsActive mob on dead type 0
+  if (leave_type == mob::MobLeaveType::kRemove && mob->controller() != 0) {
+    if (const user::User* controller = users.Find(mob->controller())) {
+      controller->socket().SendPacket(
+          net::packets::mob_pool::MobChangeController(
+              *mob, mob::MobControllerLevel::kNone));
+    }
+  }
   users.Broadcast(net::packets::mob_pool::MobLeaveField(object_id, leave_type));
   mobs_.Erase(object_id);
 }

@@ -497,6 +497,14 @@ if (LONEMS_SANITIZE)
     )
 endif ()
 
+option(LONEMS_TESTKIT "Build the local test kit when testkit/ is present" OFF)
+if (LONEMS_TESTKIT AND EXISTS "${CMAKE_SOURCE_DIR}/testkit/testkit_commands.cc")
+    file(GLOB LONEMS_TESTKIT_SOURCES CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/testkit/*.cc")
+    target_sources(lonems_core PRIVATE ${LONEMS_TESTKIT_SOURCES})
+    set_source_files_properties(${LONEMS_TESTKIT_SOURCES} PROPERTIES
+        COMPILE_DEFINITIONS "LONEMS_TESTKIT_DIR=\"${CMAKE_SOURCE_DIR}/testkit\"")
+endif ()
+
 add_executable(LoneMS src/main.cc)
 target_link_libraries(LoneMS PRIVATE lonems_core)
 
