@@ -19,6 +19,20 @@ namespace lonems::net::packets::wvs_context {
     std::span<const game::character::SkillRecord> skills,
     bool excl_request_sent, bool show_chat_log);
 
+// What one CP 179 did, for CWvsContext::OnSkillLearnItemResult 0x16F0410
+struct SkillLearnItemOutcome {
+  uint32_t character_id = 0;
+  int32_t item_id = 0;
+  int32_t skill_id = 0;
+  int32_t master_level = 0;
+  // False when refused before the roll: the book was kept
+  bool used = false;
+  bool success = false;
+};
+// LP 72. Only the user it names unlocks, so the excl flag goes to it alone
+[[nodiscard]] OutPacket SkillLearnItemResult(
+    const SkillLearnItemOutcome& outcome, bool excl_request_sent);
+
 // CWvsContext::OnSetSonOfLinkedSkillResult 0x16E9F20 mode 0
 [[nodiscard]] OutPacket SetSonOfLinkedSkillSuccess(
     int32_t original_skill_id, uint32_t target_character_id,

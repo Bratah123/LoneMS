@@ -5,6 +5,7 @@
 
 #include "game/field/move_path.h"
 #include "game/mob/mob.h"
+#include "game/mob/mob_skill.h"
 #include "net/opcodes.h"
 #include "net/packet.h"
 
@@ -87,7 +88,9 @@ OutPacket MobAffected(const uint32_t object_id, const int32_t skill,
                       const int32_t level) {
   OutPacket packet(opcode::Server::kMobAffected);
   packet.Encode4(object_id);
-  packet.Encode4(static_cast<uint32_t>(skill));
+  // CMob::ShowAffectedSkill 0xAD1AC0 takes the level from bits 16+ only
+  packet.Encode4(
+      static_cast<uint32_t>(game::mob::MobSkillReason(skill, level)));
   packet.Encode2(static_cast<uint16_t>(kMobAffectedNoDelay));
   packet.Encode1(kMobAffectedByMobSkill);
   packet.Encode4(static_cast<uint32_t>(level));

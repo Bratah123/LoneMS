@@ -19,8 +19,10 @@
 #include "game/inventory/inventory.h"
 #include "game/inventory/inventory_change.h"
 #include "game/item/item.h"
+#include "game/item/item_use.h"
 #include "game/job/job.h"
 #include "server/server_settings.h"
+#include "wz/item_info.h"
 #include "wz/quest_info.h"
 #include "wz/wz_package.h"
 
@@ -72,7 +74,7 @@ constexpr auto kSupportedActKeys = std::to_array<std::string_view>({
     "npcAct",        "order",      "quest",       "setEx",
     "info",          "infoNumber", "charismaEXP", "insightEXP",
     "willEXP",       "craftEXP",   "senseEXP",    "charmEXP",
-    "transferField", "portalName",
+    "transferField", "portalName", "buffItemID",
 });
 
 // Act.img dateExpire is YYYYMMDDHH (UTC), sometimes with minutes
@@ -190,6 +192,17 @@ bool HasSelectableItem(const wz::QuestAct& act, const int32_t job,
   });
 }
 
+// buffItemID gives the item's timed spec buff whole, as a CP 160 use would
+bool IsBuffItemApplicable(const int32_t item_id) {
+  const wz::ItemTemplate* buff_item = wz::ItemInfo::Get().GetItem(item_id);
+  if (buff_item == nullptr) {
+    return false;
+  }
+  const item::StatChangeEffect effect = item::GetStatChangeEffect(*buff_item);
+  return !effect.RefusedWhole() && effect.buff.duration_ms > 0 &&
+         !effect.buff.empty();
+}
+
 }  // namespace
 
 int64_t GetJobBitflag(const int32_t job) {
@@ -258,6 +271,10 @@ std::expected<QuestActPlan, QuestActError> PlanAct(const PlanActInput& input) {
                                      server::GetServerSettings().meso_rate
                                : act.money();
   plan.pop = act.pop();
+  plan.buff_item_id = act.buff_item_id();
+  if (plan.buff_item_id != 0 && !IsBuffItemApplicable(plan.buff_item_id)) {
+    return std::unexpected(QuestActError::kUnsupported);
+  }
   if (plan.money < 0 && stat.money < -plan.money) {
     return std::unexpected(QuestActError::kMeso);
   }

@@ -85,6 +85,12 @@ OutPacket IncMoney(const int32_t money) {
   return packet;
 }
 
+OutPacket GiveBuff(const int32_t item_id) {
+  OutPacket packet = Message(MessageType::kGiveBuff);
+  packet.Encode4(static_cast<uint32_t>(item_id));
+  return packet;
+}
+
 OutPacket DropPickUpBundle(const int32_t item_id, const int32_t count) {
   OutPacket packet = Message(MessageType::kDropPickUp);
   packet.Encode1(static_cast<uint8_t>(DropPickUpMessageType::kBundle));

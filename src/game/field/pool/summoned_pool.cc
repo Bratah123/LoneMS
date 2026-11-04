@@ -162,7 +162,7 @@ const Summoned* SummonedPool::Create(
   Summoned* inserted = summoned_.Find(id);
   inserted->set_id(id);
   users.Broadcast(net::packets::summoned::SummonedEnterField(
-      *inserted, OwnerLevel(owner), SummonedEnterType::kCreateSummoned));
+      *inserted, owner.character_data(), SummonedEnterType::kCreateSummoned));
   return inserted;
 }
 
@@ -175,7 +175,8 @@ void SummonedPool::Reregister(Summoned summoned, const user::User& owner,
   Summoned* inserted = summoned_.Find(id);
   inserted->set_id(id);
   users.Broadcast(net::packets::summoned::SummonedEnterField(
-      *inserted, OwnerLevel(owner), SummonedEnterType::kReregisterSummoned));
+      *inserted, owner.character_data(),
+      SummonedEnterType::kReregisterSummoned));
 }
 
 size_t SummonedPool::RemoveOwned(const uint32_t owner_id,
@@ -281,7 +282,7 @@ void SummonedPool::SendEnterField(const user::User& user,
       continue;
     }
     user.socket().SendPacket(net::packets::summoned::SummonedEnterField(
-        summoned, OwnerLevel(*owner), SummonedEnterType::kDefault));
+        summoned, owner->character_data(), SummonedEnterType::kDefault));
   }
 }
 

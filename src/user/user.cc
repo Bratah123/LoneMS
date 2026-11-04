@@ -312,6 +312,7 @@ void User::OnLeaveField() {
   ReleaseIdleTrunk();
   keydown_hold_.reset();
   repeat_skill_.reset();
+  serial_attack_.reset();
   reserved_transfer_.reset();
   ReleaseDirectionModes();
   state_ = UserState::kInTransit;
@@ -1325,6 +1326,82 @@ void User::OnSkillUpRequest(const int32_t skill_id, const int32_t count) {
       std::span(&plan->record, 1), true, false));
 }
 
+void User::OnSkillLearnItemUseRequest(const int16_t position,
+                                      const int32_t item_id) {
+  net::packets::wvs_context::SkillLearnItemOutcome outcome{
+      .character_id = character_id_, .item_id = item_id};
+  const auto refuse = [&](const std::string_view reason) {
+    util::LogWarn("[User] {} skill learn item {} in slot {} refused: {}",
+                  character_id_, item_id, position, reason);
+    socket_->SendPacket(
+        net::packets::wvs_context::SkillLearnItemResult(outcome, true));
+  };
+  if (field_ == nullptr || field_->rng() == nullptr || dead()) {
+    refuse("not alive in a field");
+    return;
+  }
+  if (!game::item::IsMasteryBookItem(item_id) ||
+      game::item::IsProhibitSkillLearnItem(item_id)) {
+    refuse("not a usable mastery book");
+    return;
+  }
+  const wz::ItemTemplate* item = wz::ItemInfo::Get().GetItem(item_id);
+  if (item == nullptr) {
+    refuse("unknown item");
+    return;
+  }
+  std::array<int32_t, game::constants::kMaxSkillLearnItemSkills> skill_ids{};
+  size_t skill_count = 0;
+  for (const wz::WzProperty skill : item->info()["skill"]) {
+    if (skill_count == skill_ids.size()) {
+      break;
+    }
+    skill_ids[skill_count++] = skill.GetInt();
+  }
+  const wz::WzProperty info = item->info();
+  const std::optional<game::character::SkillRecord> raised =
+      game::skill::PlanSkillLearnItem(
+          *character_data_,
+          game::skill::SkillLearnItem{
+              .skill_ids = std::span(skill_ids).first(skill_count),
+              .master_level = info.GetInt("masterLevel", 0),
+              .req_skill_level = info.GetInt("reqSkillLevel", 0)});
+  if (!raised) {
+    refuse("no listed skill it can raise");
+    return;
+  }
+  const std::optional<game::inventory::InventoryType> tab =
+      game::item::GetInventoryType(item_id);
+  const std::expected<game::inventory::InventoryChange,
+                      game::inventory::InventoryError>
+      change =
+          tab ? game::inventory::PlanUse(*character_data_, *tab, position,
+                                         item_id, 1, util::NowUnixMillis())
+              : std::unexpected(game::inventory::InventoryError::kUnknownItem);
+  if (!change) {
+    refuse("the slot does not hold the book");
+    return;
+  }
+  ApplyInventoryChange(*change, false);
+  outcome.skill_id = raised->skill_id;
+  outcome.master_level = raised->master_level;
+  outcome.used = true;
+  outcome.success =
+      field_->rng()->NextInt(0, kPercent - 1) < info.GetInt("success", 0);
+  if (outcome.success) {
+    std::ignore =
+        TeachSkill(raised->skill_id, raised->level, raised->master_level);
+  }
+  util::LogInfo(
+      "[User] {} used mastery book {} on skill {}: success {}, master level {}",
+      character_id_, item_id, raised->skill_id, outcome.success,
+      raised->master_level);
+  socket_->SendPacket(
+      net::packets::wvs_context::SkillLearnItemResult(outcome, true));
+  field_->user_pool().Broadcast(
+      net::packets::wvs_context::SkillLearnItemResult(outcome, false), this);
+}
+
 // CUIHyperSkill::OnSkillLevelUpButton 0xFF2FE0 refuses in a PvP field
 void User::OnHyperSkillUpRequest(const int32_t skill_id) {
   const wz::SkillEntry* skill = wz::SkillInfo::Get().GetSkill(skill_id);
@@ -2276,7 +2353,9 @@ void User::OnThrowGrenade(const game::combat::ThrowGrenadeRequest& request,
                                        .summon = std::nullopt,
                                        .target_mobs = {},
                                        .point = std::nullopt,
-                                       .bullet_item_id = 0})) {
+                                       .bullet_item_id = 0,
+                                       .target_pulled = false,
+                                       .facing_left = false})) {
     drop(*refused);
     return;
   }
@@ -4923,6 +5002,13 @@ void User::ApplyQuestAct(const wz::QuestTemplate& quest,
       SendStatChanged(clamped);
     }
   }
+  if (const wz::ItemTemplate* buff_item =
+          wz::ItemInfo::Get().GetItem(plan.buff_item_id);
+      buff_item != nullptr) {
+    ApplyItemBuff(game::item::GetStatChangeEffect(*buff_item).buff,
+                  plan.buff_item_id, std::chrono::steady_clock::now());
+    socket_->SendPacket(net::packets::message::GiveBuff(plan.buff_item_id));
+  }
   for (const wz::QuestActSetEx& set : plan.set_ex) {
     if (const std::optional<uint16_t> target = QuestIdOf(set.qr_id)) {
       SetQuestEx(*target, set.key, set.value);
@@ -4984,7 +5070,8 @@ QuestActOutcome User::StartQuest(const wz::QuestTemplate& quest,
       .character = *character_data_,
       .npc_template_id = request.npc_template_id,
       .field_id = field_ != nullptr ? field_->field_id() : 0,
-      .now = now};
+      .now = now,
+      .temporary_stats = &temporary_stats_};
   const auto quest_id = static_cast<uint16_t>(quest.quest_id());
   const bool silent = quest.auto_start() != 0;
   if (request.force ? game::quest::GetQuestState(*character_data_, quest_id) ==
@@ -5025,7 +5112,8 @@ QuestActOutcome User::CompleteQuest(const wz::QuestTemplate& quest,
       .character = *character_data_,
       .npc_template_id = request.npc_template_id,
       .field_id = field_ != nullptr ? field_->field_id() : 0,
-      .now = now};
+      .now = now,
+      .temporary_stats = &temporary_stats_};
   const auto quest_id = static_cast<uint16_t>(quest.quest_id());
   if (request.force ? game::quest::GetQuestState(*character_data_, quest_id) !=
                           game::quest::QuestState::kPerform
@@ -5763,7 +5851,9 @@ void User::OnAttack(const game::combat::AttackRequest& request,
                                          .summon = std::nullopt,
                                          .target_mobs = {},
                                          .point = std::nullopt,
-                                         .bullet_item_id = 0})) {
+                                         .bullet_item_id = 0,
+                                         .target_pulled = false,
+                                         .facing_left = false})) {
       util::LogWarn("[User] {} attack with skill {} refused: {}", character_id_,
                     request.skill_id, *refused);
       return;
@@ -7876,7 +7966,11 @@ void User::OnSkillCancelRequest(const int32_t skill_id) {
   }
   if (!keydown_hold_ || keydown_hold_->skill_id != skill_id ||
       keydown_hold_->released) {
-    ResetTemporaryStat(skill_id);
+    // HandleRButtonClk 0x14DE777 never cancels 4341002: CP 230 is a release
+    if (skill_id !=
+        game::skill::SkillIdValue(game::skill::SkillId::kDual5FinalCut)) {
+      ResetTemporaryStat(skill_id);
+    }
     return;
   }
   const auto now = std::chrono::steady_clock::now();

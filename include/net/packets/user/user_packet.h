@@ -260,6 +260,11 @@ struct QuestEffectItem {
     uint32_t character_id, int32_t skill_id, int32_t character_level,
     std::optional<int32_t> skill_level, std::span<const int32_t> tail);
 
+// 0x14659E0 case 1 for 4331006 (0x1466ABA): the SkillUse head, u8, u32 mob
+[[nodiscard]] OutPacket UserEffectRemoteChainsOfHell(
+    uint32_t character_id, int32_t skill_id, int32_t character_level,
+    int32_t skill_level, bool facing_left, uint32_t mob_id);
+
 // 0x14659E0 case 1 for 1320016 and 22160000: the SkillUse head, u8 show
 [[nodiscard]] OutPacket UserEffectLocalPassiveToggle(int32_t skill_id,
                                                      int32_t character_level,

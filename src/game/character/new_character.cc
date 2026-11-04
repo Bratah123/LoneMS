@@ -132,13 +132,19 @@ constexpr uint32_t kNewCharacterFieldId = 100000000;
 constexpr uint32_t kExplorerStartFieldId = 4000000;
 // Quest.wz 32200-32216 subJobFlags 1: only a plain explorer (sub job 0)
 constexpr int16_t kPlainExplorerSubJob = 0;
+// Map.wz Starting Place, where quest 2600 (sub job 1) opens the line
+constexpr uint32_t kDualBladeStartFieldId = 103050900;
 constexpr uint64_t kNewCharacterSaveSeq = 1;
 
 uint32_t GetStartFieldId(const NewCharacterPlan& plan) {
-  return plan.job == job::JobId(job::Job::kNovice) &&
-                 plan.sub_job == kPlainExplorerSubJob
-             ? kExplorerStartFieldId
-             : kNewCharacterFieldId;
+  if (plan.job != job::JobId(job::Job::kNovice)) {
+    return kNewCharacterFieldId;
+  }
+  if (plan.sub_job == kPlainExplorerSubJob) {
+    return kExplorerStartFieldId;
+  }
+  return plan.sub_job == kSubJobDualBlade ? kDualBladeStartFieldId
+                                          : kNewCharacterFieldId;
 }
 
 bool RaceIn(const int32_t race, const std::span<const job::Race> races) {

@@ -161,6 +161,21 @@ OutPacket UserEffectRemoteSkillUse(const uint32_t character_id,
   return packet;
 }
 
+OutPacket UserEffectRemoteChainsOfHell(const uint32_t character_id,
+                                       const int32_t skill_id,
+                                       const int32_t character_level,
+                                       const int32_t skill_level,
+                                       const bool facing_left,
+                                       const uint32_t mob_id) {
+  OutPacket packet = UserEffectRemote(character_id, UserEffectType::kSkillUse);
+  packet.Encode4(static_cast<uint32_t>(skill_id));
+  packet.Encode1(static_cast<uint8_t>(character_level));
+  packet.Encode1(static_cast<uint8_t>(skill_level));
+  packet.Encode1(facing_left ? 1 : 0);
+  packet.Encode4(mob_id);
+  return packet;
+}
+
 OutPacket UserEffectRemoteSkillSpecial(const uint32_t character_id,
                                        const int32_t skill_id,
                                        const int32_t skill_level,

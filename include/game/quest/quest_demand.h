@@ -8,6 +8,10 @@
 #include "game/character/character_data.h"
 #include "wz/quest_info.h"
 
+namespace lonems::game::stat {
+class TemporaryStats;
+}  // namespace lonems::game::stat
+
 namespace lonems::game::quest {
 
 // KMST QUEST_STATE_*: where a quest sits in CharacterData
@@ -25,6 +29,8 @@ struct QuestDemandContext {
   int32_t npc_template_id = 0;
   int32_t field_id = 0;
   int64_t now = 0;
+  // The SecondaryStat buff / exceptbuff read. Null means no buff is set
+  const stat::TemporaryStats* temporary_stats = nullptr;
 };
 
 // CQuestMan::CheckStartDemand 0xBFA120. An unchecked key fails it

@@ -127,6 +127,27 @@ void SkipInnerTrailer(net::InPacket& packet, const int32_t skill_id) {
   return !packet.failed();
 }
 
+// sub_15356D0 for 4331006: u32 count, (u32 mob, u8 pulled) each, u8 left, u8 0
+[[nodiscard]] bool DecodeSerialAttackCast(net::InPacket& packet,
+                                          game::skill::SkillTargetMobs& mobs,
+                                          bool& pulled, bool& left) {
+  constexpr size_t kTargetBytes = sizeof(uint32_t) + sizeof(uint8_t);
+  constexpr size_t kTrailerBytes = 2;
+  const size_t count = packet.Decode4();
+  if (packet.failed() || count > mobs.ids.size() ||
+      packet.remaining() != count * kTargetBytes + kTrailerBytes) {
+    return false;
+  }
+  for (size_t index = 0; index < count; ++index) {
+    mobs.ids[index] = packet.Decode4();
+    pulled = packet.Decode1() != 0 || pulled;
+  }
+  mobs.count = count;
+  left = packet.Decode1() != 0;
+  [[maybe_unused]] const uint8_t zero = packet.Decode1();
+  return !packet.failed();
+}
+
 void RefuseSkillUse(const ChannelServer& server, const user::User& user,
                     const int32_t skill_id, const std::string_view reason) {
   util::LogWarn("[{}] {} skill use request (skill {}) refused: {}",
@@ -158,7 +179,16 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserSkillUseRequest) {
   std::optional<game::summoned::SummonedSkillUse> summon;
   std::optional<game::field::FieldPoint> point;
   int32_t bullet_item_id = 0;
-  if (game::skill::HasSkillUsePoint(skill_id)) {
+  game::skill::SkillTargetMobs target_mobs;
+  bool target_pulled = false;
+  bool facing_left = false;
+  if (skill_id == game::skill::SkillIdValue(SkillId::kDual4ChainsOfHell)) {
+    if (!DecodeSerialAttackCast(packet, target_mobs, target_pulled,
+                                facing_left)) {
+      RefuseSkillUse(server, client, skill_id, "malformed serial attack tail");
+      return;
+    }
+  } else if (game::skill::HasSkillUsePoint(skill_id)) {
     point = DecodeSkillUsePoint(packet);
     if (!point) {
       RefuseSkillUse(server, client, skill_id, "malformed point tail");
@@ -187,7 +217,6 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserSkillUseRequest) {
         DecodeAffectedMemberBits(packet, skill_id, bullet_item_id);
     SkipInnerTrailer(packet, skill_id);
   }
-  game::skill::SkillTargetMobs target_mobs;
   if (packet.failed() || (game::skill::IsTargetMobSkill(skill_id) &&
                           !DecodeTargetMobs(packet, target_mobs))) {
     RefuseSkillUse(server, client, skill_id, "malformed tail");
@@ -205,7 +234,9 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserSkillUseRequest) {
               .summon = summon,
               .target_mobs = target_mobs,
               .point = point,
-              .bullet_item_id = bullet_item_id},
+              .bullet_item_id = bullet_item_id,
+              .target_pulled = target_pulled,
+              .facing_left = facing_left},
           now);
   if (transfer) {
     server.field_manager().TransferUser(client, *transfer, now);

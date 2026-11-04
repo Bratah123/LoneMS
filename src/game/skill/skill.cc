@@ -78,6 +78,16 @@ constexpr auto kNotWeaponSkills =
 // is_able_notweapon_skill 0xC6E600 also takes every skill of this root
 constexpr int32_t kNotWeaponSkillRoot = 9500;
 
+// IsSkillVisible 0xCD6350 hides these from an is_dual_job_born character
+constexpr std::array kThiefOnlyRogueSkills = {
+    SkillId::kRogueNimbleBody, SkillId::kRogueHaste,
+    SkillId::kRogueFlashJump1014, SkillId::kRogueDoubleStab,
+    SkillId::kRogueLuckySeven};
+// IsSkillVisible 0xCD6350 hides these from every other character
+constexpr std::array kDualBladeOnlyRogueSkills = {SkillId::kRogueSideStep,
+                                                  SkillId::kRogueFlashJump1011,
+                                                  SkillId::kRogueBanditSlash};
+
 constexpr uint64_t WeaponBit(const item::WeaponType type) {
   return uint64_t{1} << static_cast<uint32_t>(type);
 }
@@ -1117,6 +1127,15 @@ bool IsJobBookSkill(const int32_t job, const wz::SkillEntry& skill) {
          CheckSkillRoot(job, skill.skill_id());
 }
 
+bool IsSkillVisible(const int32_t job, const int32_t sub_job,
+                    const int32_t skill_id) {
+  const auto id = static_cast<SkillId>(skill_id);
+  if (job::IsDualJobBorn(job, sub_job)) {
+    return !std::ranges::contains(kThiefOnlyRogueSkills, id);
+  }
+  return !std::ranges::contains(kDualBladeOnlyRogueSkills, id);
+}
+
 int32_t GetNoviceSkillPoint(const character::CharacterData& character) {
   const character::CharacterStat& stat = character.character_stat();
   if (HasNoNoviceSkillPoint(stat.job)) {
@@ -1153,6 +1172,8 @@ std::string_view SkillUpErrorName(const SkillUpError error) {
       return "hyper skill";
     case SkillUpError::kInvisible:
       return "invisible skill not learned";
+    case SkillUpError::kHiddenForSubJob:
+      return "a skill IsSkillVisible hides from the sub job";
     case SkillUpError::kWrongJob:
       return "wrong job";
     case SkillUpError::kNotLearnable:
@@ -1254,6 +1275,9 @@ std::expected<SkillUpPlan, SkillUpError> PlanSkillUp(
              : !CheckSkillRoot(stat.job, skill_id)) {
     return std::unexpected(SkillUpError::kWrongJob);
   }
+  if (!IsSkillVisible(stat.job, stat.sub_job, skill_id)) {
+    return std::unexpected(SkillUpError::kHiddenForSubJob);
+  }
   const character::SkillRecord* current = character.GetSkillRecord(skill_id);
   if (skill.invisible() && current == nullptr) {
     return std::unexpected(SkillUpError::kInvisible);
@@ -1304,6 +1328,29 @@ std::expected<SkillUpPlan, SkillUpError> PlanSkillUp(
   }
   plan.record.level = target;
   return plan;
+}
+
+std::optional<character::SkillRecord> PlanSkillLearnItem(
+    const character::CharacterData& character, const SkillLearnItem& book) {
+  const character::CharacterStat& stat = character.character_stat();
+  for (const int32_t skill_id : book.skill_ids) {
+    const wz::SkillEntry* skill = wz::SkillInfo::Get().GetSkill(skill_id);
+    const character::SkillRecord* record = character.GetSkillRecord(skill_id);
+    if (skill == nullptr || record == nullptr ||
+        job::IsBeginnerJob(GetSkillRoot(skill_id)) ||
+        !CheckSkillRoot(stat.job, skill_id) ||
+        !IsSkillVisible(stat.job, stat.sub_job, skill_id) ||
+        !job::IsSkillNeedMasterLevel(skill_id) ||
+        record->level < book.req_skill_level ||
+        record->master_level >= book.master_level ||
+        skill->max_level() < book.master_level) {
+      continue;
+    }
+    character::SkillRecord raised = *record;
+    raised.master_level = book.master_level;
+    return raised;
+  }
+  return std::nullopt;
 }
 
 bool IsUsableHyperSkillJob(const int32_t job) {
@@ -1487,6 +1534,12 @@ std::expected<FinalAttackGrant, FinalAttackError> PlanFinalAttack(
     // The client fires any weapon type LP 672 names, the list is the WZ rule
     if (!final_attack.weapon_types.empty() &&
         !std::ranges::contains(final_attack.weapon_types, weapon_type)) {
+      error = FinalAttackError::kWrongWeapon;
+      continue;
+    }
+    // TryDoingFinalAttack 0x1548FD6 sends 4341054 only with a katara
+    if (final_attack.skill_id == SkillIdValue(SkillId::kDual5BladeClone) &&
+        !combat::IsEquipedDualDagger(character)) {
       error = FinalAttackError::kWrongWeapon;
       continue;
     }

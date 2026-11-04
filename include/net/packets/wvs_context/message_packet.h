@@ -14,6 +14,7 @@ enum class MessageType : uint8_t {
   kIncSp = 4,
   kIncPop = 5,
   kIncMoney = 6,
+  kGiveBuff = 9,
 };
 
 // What CWvsContext::OnIncEXPMessage 0x1705170 reads before its bonus mask
@@ -53,6 +54,8 @@ struct IncExpMessage {
 [[nodiscard]] OutPacket IncPop(int32_t pop);
 // CWvsContext::OnIncMoneyMessage 0x16F4260
 [[nodiscard]] OutPacket IncMoney(int32_t money);
+// CWvsContext::OnGiveBuffMessage 0x16F49C0: the item's desc to the chat log
+[[nodiscard]] OutPacket GiveBuff(int32_t item_id);
 
 // CWvsContext::OnDropPickUpMessage 0x16F23A0 subtypes. Names are descriptive
 enum class DropPickUpMessageType : int8_t {

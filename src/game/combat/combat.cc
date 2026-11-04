@@ -245,6 +245,9 @@ constexpr int32_t kShieldAttackSkill =
     skill::SkillIdValue(skill::SkillId::kCommonAirshipLv4);
 constexpr int32_t kGiantRobotSkill =
     skill::SkillIdValue(skill::SkillId::kMechanic4GiantRobotSg88);
+// CUserLocal::TryDoingAsura 0x1526270 sends one every subTime while Asura
+constexpr int32_t kAsuraSkill =
+    skill::SkillIdValue(skill::SkillId::kDual5AsuraAnger);
 
 // is_davenger_job 0x471810
 constexpr std::array<job::Job, 4> kDavengerJobs = {
@@ -563,7 +566,7 @@ bool IsShootSkillNotConsumingBullet(const int32_t skill_id) {
 
 bool IsBodyAttackSkill(const int32_t skill_id) {
   return skill_id == kBodyPressureSkill || skill_id == kShieldAttackSkill ||
-         skill_id == kGiantRobotSkill ||
+         skill_id == kGiantRobotSkill || skill_id == kAsuraSkill ||
          skill::IsTeleportMasterySkill(skill_id);
 }
 
@@ -582,6 +585,8 @@ bool CanBodyAttack(const int32_t skill_id,
       return temporary.GetValue(CharacterTemporaryStat::kShieldAttack) != 0;
     case kGiantRobotSkill:
       return has_summoned;
+    case kAsuraSkill:
+      return temporary.GetValue(CharacterTemporaryStat::kAsura) != 0;
     default:
       return false;
   }

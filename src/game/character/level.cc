@@ -328,7 +328,10 @@ uint8_t GetSpBook(const int32_t job) {
   if (!job::IsExtendSpJob(job)) {
     return kSingleSpBook;
   }
-  return static_cast<uint8_t>(std::max(job::GetJobLevel(job), kFirstSpBook));
+  // CUISkill::Draw 0x121AB30 shows the SP of the book its tab index names
+  const int32_t book =
+      job::IsDualJob(job) ? job::GetJobLevelDetail(job) : job::GetJobLevel(job);
+  return static_cast<uint8_t>(std::max(book, kFirstSpBook));
 }
 
 const constants::SpSchedule& GetSpSchedule(const int32_t job,

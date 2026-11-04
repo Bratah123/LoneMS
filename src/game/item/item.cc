@@ -33,6 +33,15 @@ constexpr int32_t kItemCategoryDivisor = 10'000;
 // is_rechargeable_item: id / 10000 of throwing stars and bullets
 constexpr int32_t kThrowingStarCategory = 207;
 constexpr int32_t kBulletCategory = 233;
+// is_masterybook_item 0x5B1760: Item.wz/Consume/0229 and Cash/0562
+constexpr int32_t kMasteryBookCategory = 229;
+constexpr int32_t kCashMasteryBookCategory = 562;
+// is_prohibit_skill_learn_item 0x165BE10, the client's refusal list
+constexpr auto kProhibitSkillLearnItems = std::to_array<int32_t>(
+    {2290010, 2290011, 2290035, 2290129, 2290130, 2290131, 2290135,
+     2290154, 2290158, 2290226, 2290227, 2290228, 2290229, 2290244,
+     2290246, 2290247, 2290295, 2290359, 2290360, 2290375, 2290376,
+     2290383, 2290398, 2290492, 2290530, 2290674, 2290675});
 // GW_ItemSlotBase::CreateItem 0x6BEB90: id / 10000 == 500 makes a pet
 constexpr int32_t kPetCategory = 500;
 // ItemInfo keeps the Item.wz folder a template came from
@@ -88,6 +97,16 @@ std::optional<inventory::InventoryType> GetInventoryType(
 bool IsRechargeableItem(const int32_t item_id) {
   const int32_t category = item_id / kItemCategoryDivisor;
   return category == kThrowingStarCategory || category == kBulletCategory;
+}
+
+bool IsMasteryBookItem(const int32_t item_id) {
+  const int32_t category = item_id / kItemCategoryDivisor;
+  return category == kMasteryBookCategory ||
+         category == kCashMasteryBookCategory;
+}
+
+bool IsProhibitSkillLearnItem(const int32_t item_id) {
+  return std::ranges::binary_search(kProhibitSkillLearnItems, item_id);
 }
 
 ItemSlotType GetItemSlotType(const int32_t item_id) {

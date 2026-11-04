@@ -18,7 +18,8 @@ constexpr int32_t kNoGrowthHelperField = 999999999;
 void CollectFields(const wz::WzProperty& node, std::vector<int32_t>& fields) {
   for (const wz::WzProperty child : node) {
     const std::string_view name = child.name();
-    if (name == "field" || name == "nfield") {
+    // GrowHelp.img/field is a folder of hunting grounds, not a field id
+    if ((name == "field" || name == "nfield") && child.child_count() == 0) {
       const int32_t field_id = child.GetInt();
       if (field_id > 0 && field_id != kNoGrowthHelperField) {
         fields.push_back(field_id);

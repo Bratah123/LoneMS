@@ -215,7 +215,8 @@ LONEMS_PACKET_HANDLER(ChannelServer,
            .npc_template_id = quest->start_demand().npc(),
            .field_id =
                client.field() != nullptr ? client.field()->field_id() : 0,
-           .now = now})) {
+           .now = now,
+           .temporary_stats = &client.temporary_stats()})) {
     refuse("the daily link was used");
     return;
   }

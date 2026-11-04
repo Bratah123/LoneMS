@@ -1,0 +1,2 @@
+--!strict
+-- Mu Young's Storage (910510700), Tristan's Keepsake (2635). The keepsake is in the storage NPC (item2635)

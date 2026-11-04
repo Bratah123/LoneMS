@@ -4,14 +4,16 @@
 #include <cstdint>
 #include <span>
 
+#include "game/character/character_data.h"
 #include "game/summoned/summoned.h"
 #include "net/packet.h"
 
 namespace lonems::net::packets::summoned {
 
-// LP 747, CSummonedPool::OnCreated 0xD67910
+// LP 747, CSummonedPool::OnCreated 0xD67910. An avatar summon wears owner
 [[nodiscard]] OutPacket SummonedEnterField(
-    const game::summoned::Summoned& summoned, uint8_t owner_level,
+    const game::summoned::Summoned& summoned,
+    const game::character::CharacterData& owner,
     game::summoned::SummonedEnterType enter);
 // LP 748, CSummoned::OnRemoved 0xD61C20
 [[nodiscard]] OutPacket SummonedLeaveField(

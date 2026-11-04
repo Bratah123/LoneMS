@@ -9,4 +9,5 @@ advancement.jobInstructor(npc, user, {
 	secondJobTests = { 1422, 1423 },
 	thirdJobQuest = 1441,
 	thirdJobInstructor = 2020011,
+	dualBlade = true,
 })

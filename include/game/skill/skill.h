@@ -117,6 +117,9 @@ enum class FieldTransferError : uint8_t {
 [[nodiscard]] bool CheckSkillRoot(int32_t job, int32_t skill_id);
 // The skill sits on a beginner, advancement or hyper tab of the job's book
 [[nodiscard]] bool IsJobBookSkill(int32_t job, const wz::SkillEntry& skill);
+// CSkillInfo::IsSkillVisible 0xCD6350: the Rogue 400 split by sub job
+[[nodiscard]] bool IsSkillVisible(int32_t job, int32_t sub_job,
+                                  int32_t skill_id);
 
 // get_novice_skill_point 0xC77820: free beginner skill points
 [[nodiscard]] int32_t GetNoviceSkillPoint(
@@ -143,6 +146,7 @@ enum class SkillUpError : uint8_t {
   kBadCount,
   kHyperSkill,
   kInvisible,
+  kHiddenForSubJob,
   kWrongJob,
   kNotLearnable,
   kPvpSkill,
@@ -192,6 +196,16 @@ struct BuffPlan {
 [[nodiscard]] std::expected<SkillUpPlan, SkillUpError> PlanSkillUp(
     const character::CharacterData& character, const wz::SkillEntry& skill,
     int32_t count);
+
+// A mastery book's Item.wz info: its skill list, masterLevel, reqSkillLevel
+struct SkillLearnItem {
+  std::span<const int32_t> skill_ids;
+  int32_t master_level = 0;
+  int32_t req_skill_level = 0;
+};
+// The book's first listed skill whose master level it raises, if any
+[[nodiscard]] std::optional<character::SkillRecord> PlanSkillLearnItem(
+    const character::CharacterData& character, const SkillLearnItem& book);
 
 // is_usable_hyperskill_job 0xC6F2A0
 [[nodiscard]] bool IsUsableHyperSkillJob(int32_t job);

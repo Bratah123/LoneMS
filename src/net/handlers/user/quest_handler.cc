@@ -89,7 +89,8 @@ bool PassesDemand(const user::User& user, const wz::QuestTemplate& quest,
       .character = user.character_data(),
       .npc_template_id = npc_template_id,
       .field_id = user.field() != nullptr ? user.field()->field_id() : 0,
-      .now = now};
+      .now = now,
+      .temporary_stats = &user.temporary_stats()};
   return complete ? game::quest::CheckCompleteDemand(quest, context)
                   : game::quest::CheckStartDemand(quest, context);
 }

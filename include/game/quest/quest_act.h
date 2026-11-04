@@ -60,6 +60,7 @@ struct QuestActPlan {
   uint16_t next_quest = 0;
   int32_t transfer_field = 0;
   std::string_view portal_name;
+  int32_t buff_item_id = 0;
 
   [[nodiscard]] std::span<const QuestActItemDelta> deltas() const {
     return std::span(item_deltas).first(item_delta_count);

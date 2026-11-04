@@ -417,6 +417,14 @@ struct KeydownHold {
 [[nodiscard]] int32_t MaxKeydownAttacks(
     const KeydownHold& hold, std::chrono::steady_clock::time_point now);
 
+// CUserLocal::TryRegisterSerialAttack 0x1488140: the one follow-up CP 105
+struct SerialAttack {
+  int32_t skill_id = 0;
+  uint32_t mob_id = 0;
+  std::chrono::steady_clock::time_point earliest;
+  std::chrono::steady_clock::time_point expires;
+};
+
 // CUserLocal::REPEAT_SKILL: a cast TryDoingRepeatSkill 0x15565A0 repeats
 struct RepeatSkill {
   int32_t skill_id = 0;

@@ -55,6 +55,10 @@ struct SkillUseRequest {
   std::optional<field::FieldPoint> point;
   // GetNoBulletConsumeItemID 0x14964A0's star or bullet, 0 when not sent
   int32_t bullet_item_id = 0;
+  // 0x15356D0 marks a target the client pulls toward the user
+  bool target_pulled = false;
+  // 0x15356D0 move action bit 0, which LP 550 relays
+  bool facing_left = false;
 };
 
 using SkillHandlerFunction = void (*)(user::User& user,

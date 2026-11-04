@@ -115,7 +115,8 @@ game::quest::QuestDemandContext DemandContext(const ScriptArgs& args,
       .character = player.character_data(),
       .npc_template_id = RequestNpc(args, quest, start, 1),
       .field_id = player.field() != nullptr ? player.field()->field_id() : 0,
-      .now = util::NowUnixMillis()};
+      .now = util::NowUnixMillis(),
+      .temporary_stats = &player.temporary_stats()};
 }
 
 }  // namespace

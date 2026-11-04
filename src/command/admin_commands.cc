@@ -1506,6 +1506,10 @@ std::string NormalizeJobName(const std::span<const std::string_view> words) {
   return name;
 }
 
+// is_dual_job_born 0x5B1520: sub job 1 shows the Dual Blade half of 400
+constexpr int16_t kDualBladeSubJob = 1;
+constexpr int16_t kNoSubJob = 0;
+
 std::optional<int16_t> FindJobByName(const std::string_view name) {
   for (const auto& [entry_name, job] : kJobNames) {
     if (entry_name == name) {
@@ -1545,8 +1549,27 @@ LONEMS_COMMAND("job", kTester, "<job id | class name>",
         kCommandPrefix);
     return;
   }
-  if (!context.user().SetJob(*job)) {
+  user::User& user = context.user();
+  if (!user.SetJob(*job)) {
     context.Reply("Job {} is your job already or String.wz does not name it.",
+                  *job);
+    return;
+  }
+  game::character::CharacterStat& stat =
+      user.mutable_character_data().mutable_character_stat();
+  if (game::job::IsDualJob(*job) && stat.sub_job != kDualBladeSubJob) {
+    stat.sub_job = kDualBladeSubJob;
+    user.MarkDirty();
+    context.Reply("Job set to {} as a Dual Blade. Relog to see its skills.",
+                  *job);
+    return;
+  }
+  if (!game::job::IsDualJob(*job) && stat.sub_job == kDualBladeSubJob &&
+      !game::job::IsBeginnerJob(*job) &&
+      *job != game::job::JobId(game::job::Job::kRogue)) {
+    stat.sub_job = kNoSubJob;
+    user.MarkDirty();
+    context.Reply("Job set to {}, no longer a Dual Blade. Relog to see it.",
                   *job);
     return;
   }

@@ -7,6 +7,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <ranges>
 #include <span>
 #include <string_view>
 #include <system_error>
@@ -16,9 +17,14 @@
 #include "game/character/character_data.h"
 #include "game/inventory/inventory.h"
 #include "game/item/item_slot.h"
+#include "game/skill/skill.h"
+#include "game/skill/skill_id.h"
+#include "game/skill/skill_level.h"
+#include "game/stat/temporary_stat.h"
 #include "util/ascii.h"
 #include "wz/field_info.h"
 #include "wz/quest_info.h"
+#include "wz/skill_info.h"
 #include "wz/wz_package.h"
 
 namespace lonems::game::quest {
@@ -56,6 +62,8 @@ constexpr auto kStartDemandKeys = std::to_array<std::string_view>({
     "subJobFlags",   "infoex",
     "QuestOrOption", "QuestRecordAndOption",
     "ItemOrOption",  "notInTeleportItemLimitedField",
+    "skill",         "buff",
+    "exceptbuff",
 });
 
 constexpr auto kCompleteDemandKeys = std::to_array<std::string_view>({
@@ -74,7 +82,8 @@ constexpr auto kCompleteDemandKeys = std::to_array<std::string_view>({
     "endmeso",       "endscript",
     "subJobFlags",   "infoex",
     "QuestOrOption", "QuestRecordAndOption",
-    "ItemOrOption",
+    "ItemOrOption",  "buff",
+    "exceptbuff",
 });
 
 // FIELDOPT_TELEPORTITEMLIMIT, the CField+860 bit the key names
@@ -91,6 +100,12 @@ enum class InfoExCondition : int32_t {
   kAtLeast = 1,
   kAtMost = 2,
 };
+// RegisterDemand 0xC0C2E1: only exactly StringPool 7803 allows a higher level
+constexpr std::string_view kSkillLevelOrHigher = "or higher";
+// is_making_skill: the profession skills, 92xx0000
+constexpr int32_t kMakingSkillCategory = 92;
+constexpr int32_t kSkillCategoryDivisor = 1'000'000;
+constexpr char kBuffItemSeparator = ';';
 
 bool OnlyKeys(const wz::WzProperty node,
               const std::span<const std::string_view> allowed) {
@@ -234,6 +249,68 @@ bool CheckInfoEx(const wz::QuestDemand& demand,
              : std::ranges::any_of(demand.info_ex, passes);
 }
 
+bool IsMakingSkill(const int32_t skill_id) {
+  return skill_id / kSkillCategoryDivisor == kMakingSkillCategory &&
+         skill_id % skill::kSkillsPerRoot == 0;
+}
+
+// CSkillInfo::IsSkillVisible 0xCD6350 without its fixed id exclusions
+bool IsSkillVisible(const CharacterData& character, const int32_t skill_id) {
+  const wz::SkillEntry* entry = wz::SkillInfo::Get().GetSkill(skill_id);
+  const auto& stat = character.character_stat();
+  if (entry == nullptr ||
+      !skill::IsSkillVisible(stat.job, stat.sub_job, skill_id)) {
+    return false;
+  }
+  return !entry->invisible() || character.GetSkillRecord(skill_id) != nullptr ||
+         skill::GetEquipmentSkillLevel(character, skill_id) > 0;
+}
+
+// CQuestMan::CheckStartDemand 0xBFA120: acquire 0 needs the skill not visible
+bool SkillDemandPasses(const wz::QuestSkillDemand& required,
+                       const CharacterData& character) {
+  const bool making = IsMakingSkill(required.id);
+  if (required.acquire == 0) {
+    return making ? skill::GetSkillLevel(character, required.id).level <= 0
+                  : !IsSkillVisible(character, required.id);
+  }
+  if (!making && !IsSkillVisible(character, required.id)) {
+    return false;
+  }
+  if (required.level <= 0) {
+    return true;
+  }
+  const int32_t level = skill::GetSkillLevel(character, required.id).level;
+  return required.level_condition == kSkillLevelOrHigher
+             ? level >= required.level
+             : level == required.level;
+}
+
+// SecondaryStat::IsSetted 0x414DE0 on the reason an item buff sets
+bool HasItemBuff(const QuestDemandContext& context, const int32_t item_id) {
+  return context.temporary_stats != nullptr &&
+         std::ranges::contains(context.temporary_stats->entries(), -item_id,
+                               &stat::TemporaryStatEntry::reason);
+}
+
+// buff needs every listed item buff set, exceptbuff needs none of them
+bool BuffDemandPasses(const std::string_view items,
+                      const QuestDemandContext& context, const bool set) {
+  for (const auto token : std::views::split(items, kBuffItemSeparator)) {
+    const std::string_view text(token.begin(), token.end());
+    int32_t item_id = 0;
+    if (std::from_chars(text.data(), text.data() + text.size(), item_id).ec !=
+            std::errc() ||
+        item_id == 0) {
+      continue;
+    }
+    if (HasItemBuff(context, item_id) != set) {
+      return false;
+    }
+  }
+  return true;
+}
+
 bool CheckCommonDemand(const wz::QuestDemand& demand,
                        const QuestDemandContext& context,
                        const uint16_t quest_id, const bool skip_npc) {
@@ -316,6 +393,10 @@ bool CheckCommonDemand(const wz::QuestDemand& demand,
             : std::ranges::all_of(demand.items, item_passes))) {
     return false;
   }
+  if (!BuffDemandPasses(demand.buff(), context, true) ||
+      !BuffDemandPasses(demand.exceptbuff(), context, false)) {
+    return false;
+  }
   return CheckInfoEx(demand, context, quest_id);
 }
 
@@ -364,9 +445,18 @@ bool CheckStartDemand(const wz::QuestTemplate& quest,
       quest.time_limit2() != 0) {
     return false;
   }
+  // 0xBFA1AF: QuestInfo blocked fills CQuestMan+0xAC, and those never start
+  if (quest.blocked() != 0) {
+    return false;
+  }
   const auto quest_id = static_cast<uint16_t>(quest.quest_id());
   if (GetQuestState(context.character, quest_id) == QuestState::kPerform ||
       !CanStartAgain(quest, context.character, context.now)) {
+    return false;
+  }
+  if (!std::ranges::all_of(demand.skills, [&](const auto& required) {
+        return SkillDemandPasses(required, context.character);
+      })) {
     return false;
   }
   return CheckCommonDemand(

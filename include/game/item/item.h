@@ -33,6 +33,10 @@ inline constexpr int32_t kMaxBundleNumber = 32'767;
 
 // is_rechargeable_item: throwing stars (207) and bullets (233)
 [[nodiscard]] bool IsRechargeableItem(int32_t item_id);
+// is_masterybook_item 0x5B1760
+[[nodiscard]] bool IsMasteryBookItem(int32_t item_id);
+// is_prohibit_skill_learn_item 0x165BE10
+[[nodiscard]] bool IsProhibitSkillLearnItem(int32_t item_id);
 
 // Equips and pets never stack. Bundles hold Item.wz slotMax
 [[nodiscard]] int32_t GetSlotMax(const wz::ItemTemplate& item);

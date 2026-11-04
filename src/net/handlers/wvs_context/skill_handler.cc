@@ -38,6 +38,24 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserHyperSkillUpRequest) {
   client.OnHyperSkillUpRequest(skill_id);
 }
 
+// CWvsContext::SendSkillLearnItemUseRequest 0x16A46B0: time, slot, item id
+LONEMS_PACKET_HANDLER(ChannelServer,
+                      opcode::Client::kUserSkillLearnItemUseRequest) {
+  static_cast<void>(packet.Decode4());
+  const auto position = static_cast<int16_t>(packet.Decode2());
+  const auto item_id = static_cast<int32_t>(packet.Decode4());
+  if (packet.failed() || packet.remaining() != 0) {
+    util::LogWarn("[{}] {} sent a malformed skill learn item request",
+                  server.name(), client.character_id());
+    client.socket().SendPacket(net::packets::wvs_context::SkillLearnItemResult(
+        net::packets::wvs_context::SkillLearnItemOutcome{
+            .character_id = client.character_id(), .item_id = item_id},
+        true));
+    return;
+  }
+  client.OnSkillLearnItemUseRequest(position, item_id);
+}
+
 // SendHyperSkillResetRequest 0x16DA7A0 is exclusive. The reset is not built
 LONEMS_PACKET_HANDLER(ChannelServer,
                       opcode::Client::kUserHyperSkillResetRequset) {

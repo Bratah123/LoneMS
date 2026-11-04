@@ -15,6 +15,10 @@ namespace lonems::wz {
 class SkillEntry;
 }  // namespace lonems::wz
 
+namespace lonems::game::character {
+struct AvatarLook;
+}  // namespace lonems::game::character
+
 namespace lonems::game::summoned {
 
 using SummonedClock = std::chrono::steady_clock;
@@ -106,6 +110,8 @@ struct SummonedAttackInfo {
 [[nodiscard]] bool IsSummonedAttackDoneSkill(int32_t skill_id);
 // get_summon_idx_from_skill_id 0xC69540: decoys CSummoned::Init gives x HP
 [[nodiscard]] bool IsHpDecoySkill(int32_t skill_id);
+// The summons CSummoned::Init draws as the owner's avatar
+[[nodiscard]] bool IsAvatarLookSummonedSkill(int32_t skill_id);
 // The type a new summon starts with: LONEMS_SUMMONED_TYPE, else the summon node
 [[nodiscard]] SummonedType GetDefaultSummonedType(const wz::SkillEntry& skill);
 // Builds the Skill.wz table, so the first packet does not
@@ -205,7 +211,8 @@ class Summoned {
                                  SummonedClock::time_point now);
 
   // CSummoned::Init(CInPacket) 0xD61960, after the LP 747 header
-  void EncodeInitData(net::OutPacket& packet, SummonedEnterType enter) const;
+  void EncodeInitData(net::OutPacket& packet, SummonedEnterType enter,
+                      const character::AvatarLook* avatar_look) const;
 
   // CSummoned +5932, the user's skills a clone summon repeats. The oldest
   // goes when full

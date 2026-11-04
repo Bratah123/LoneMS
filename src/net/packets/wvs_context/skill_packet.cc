@@ -5,6 +5,7 @@
 #include <string_view>
 
 #include "game/character/character_data.h"
+#include "game/item/item.h"
 #include "game/skill/skill_level.h"
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/secondary_stat.h"
@@ -54,6 +55,19 @@ OutPacket ChangeSkillRecordResult(
             : util::UnixMillisToFileTime(skill.date_expire)));
   }
   packet.Encode1(kUnknownSkillSecondaryStatChangedPoint);
+  return packet;
+}
+
+OutPacket SkillLearnItemResult(const SkillLearnItemOutcome& outcome,
+                               const bool excl_request_sent) {
+  OutPacket packet(opcode::Server::kSkillLearnItemResult);
+  packet.Encode1(excl_request_sent ? 1 : 0);
+  packet.Encode4(outcome.character_id);
+  packet.Encode1(game::item::IsMasteryBookItem(outcome.item_id) ? 1 : 0);
+  packet.Encode4(static_cast<uint32_t>(outcome.skill_id));
+  packet.Encode4(static_cast<uint32_t>(outcome.master_level));
+  packet.Encode1(outcome.used ? 1 : 0);
+  packet.Encode1(outcome.success ? 1 : 0);
   return packet;
 }
 

@@ -141,6 +141,8 @@ declare class User
     sp: number
     str: number
     subJob: number
+    x: number
+    y: number
     function activateMonsterBookSet(self, setId: number): boolean
     function canExchange(self, items: { [number]: number }): boolean
     function canHold(self, itemId: number, count: number?): boolean

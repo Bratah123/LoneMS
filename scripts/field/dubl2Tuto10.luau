@@ -1,0 +1,2 @@
+--!strict
+-- Beginner Training Ground Entrance (103050910), Shiba's training. Nothing plays on entry

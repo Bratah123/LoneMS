@@ -378,6 +378,13 @@ class User : public std::enable_shared_from_this<User> {
       const {
     return repeat_skill_;
   }
+  // A new cast replaces the pending one, as the client's single slot does
+  void SetSerialAttack(const game::combat::SerialAttack& serial) {
+    serial_attack_ = serial;
+  }
+  [[nodiscard]] std::optional<game::combat::SerialAttack> TakeSerialAttack() {
+    return std::exchange(serial_attack_, std::nullopt);
+  }
   [[nodiscard]] uint32_t last_shared_field() const {
     return last_shared_field_;
   }
@@ -702,6 +709,8 @@ class User : public std::enable_shared_from_this<User> {
   void OnSkillUpRequest(int32_t skill_id, int32_t count);
   // CP 413. Always answers LP 49 so the client unlocks
   void OnHyperSkillUpRequest(int32_t skill_id);
+  // CP 179. Always answers LP 72 so the client unlocks
+  void OnSkillLearnItemUseRequest(int16_t position, int32_t item_id);
   // Sets a skill's level, and its master level when given, then LP 49
   [[nodiscard]] bool TeachSkill(int32_t skill_id, int32_t level,
                                 std::optional<int32_t> master_level);
@@ -1593,6 +1602,7 @@ class User : public std::enable_shared_from_this<User> {
   game::combat::GrenadeSlots grenades_;
   std::optional<game::field::TownPortalRecord> town_portal_;
   std::optional<game::combat::RepeatSkill> repeat_skill_;
+  std::optional<game::combat::SerialAttack> serial_attack_;
   std::optional<AcceptedAttack> last_skill_attack_;
   std::optional<FinalAttackPermit> final_attack_permit_;
   // CUserLocal +0xBC38: the source skill of the last LP 672, 0 since SetField

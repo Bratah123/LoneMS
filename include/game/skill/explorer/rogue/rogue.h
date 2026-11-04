@@ -25,6 +25,10 @@ void ApplyToxicVenom(const user::User& user, const wz::SkillEntry& skill,
                      int32_t level,
                      const SkillEventData::AttackResolved& attack);
 
+// Shadow Meld's IndiePAD, at most once per kShadowMeldCooldown. True if set
+bool TriggerShadowMeld(user::User& user, const wz::SkillEntry& skill,
+                       int32_t level);
+
 // x percent of an ally's hit back at the mob, at most half its max HP
 void ReflectAllyHit(user::User& owner, const wz::SkillLevelData& data,
                     const SkillEventData::SummonedAllyHit& hit);

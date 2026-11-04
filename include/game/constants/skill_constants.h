@@ -160,6 +160,22 @@ inline constexpr int32_t kPickpocketMesoMaxRate = 100;
 inline constexpr int32_t kPhaseDashPushDistance = 150;
 // Mesos one cast may move: Meso Explosion's 30, Phase Dash's 45
 inline constexpr size_t kMaxMovedMesoDrops = 64;
+// The most info/skill ids one mastery book lists, Item.wz has at most three
+inline constexpr size_t kMaxSkillLearnItemSkills = 8;
+// The 0x15356D0 action delay floor before the Chains of Hell follow-up
+inline constexpr std::chrono::milliseconds kSerialAttackMinDelay{660};
+// Early arrival allowed for a serial attack, the client clock runs ahead
+inline constexpr std::chrono::milliseconds kSerialAttackEarlySlack{200};
+// How long a Chains of Hell follow-up may take before its ticket lapses
+inline constexpr std::chrono::milliseconds kSerialAttackTimeout{3000};
+// Its text: invincible during the pull and for 3 seconds after
+inline constexpr std::chrono::milliseconds kChainsOfHellInvincibleTime{3000};
+// Its text: Shadow Meld triggers at most once every 5 seconds
+inline constexpr std::chrono::milliseconds kShadowMeldCooldown{5000};
+// Its text: Life Drain heals at most 20% of max HP per attack
+inline constexpr int32_t kLifeDrainMaxHpRate = 20;
+// Tolerance on Asura's Anger subTime between two CP 108 hits
+inline constexpr std::chrono::milliseconds kBodyAttackSlack{50};
 
 }  // namespace lonems::game::constants
 

@@ -3,6 +3,8 @@
 #include <cstdint>
 #include <span>
 
+#include "game/character/avatar_look.h"
+#include "game/character/character_data.h"
 #include "game/summoned/summoned.h"
 #include "net/opcodes.h"
 #include "net/packet.h"
@@ -34,14 +36,19 @@ void EncodeHeader(OutPacket& packet, const Summoned& summoned) {
 }  // namespace
 
 OutPacket SummonedEnterField(const Summoned& summoned,
-                             const uint8_t owner_level,
+                             const game::character::CharacterData& owner,
                              const game::summoned::SummonedEnterType enter) {
   OutPacket packet(opcode::Server::kSummonedEnterField);
   EncodeHeader(packet, summoned);
   packet.Encode4(static_cast<uint32_t>(summoned.skill_id()));
-  packet.Encode1(owner_level);
+  packet.Encode1(owner.character_stat().level);
   packet.Encode1(summoned.skill_level());
-  summoned.EncodeInitData(packet, enter);
+  if (game::summoned::IsAvatarLookSummonedSkill(summoned.skill_id())) {
+    const game::character::AvatarLook look = owner.MakeAvatarLook();
+    summoned.EncodeInitData(packet, enter, &look);
+  } else {
+    summoned.EncodeInitData(packet, enter, nullptr);
+  }
   return packet;
 }
 

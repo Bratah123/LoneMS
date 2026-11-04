@@ -1,0 +1,121 @@
+# Lumi, The Secret Garden Basement weapon and armor shop (field 103050300)
+npc = [1055000]
+
+[[tab]]
+name = "equip"
+items = [
+  # Metal Gear
+  { item = 1002001, price = 3000 },
+  # Yellow Starry Bandana
+  { item = 1002097, price = 7400 },
+  # Black Thief Hood
+  { item = 1002110, price = 4000 },
+  # Black Ghetto Beanie
+  { item = 1002125, price = 900 },
+  # Black Loosecap
+  { item = 1002130, price = 12000 },
+  # Dark Tiberian
+  { item = 1002150, price = 20000 },
+  # Dark Guise
+  { item = 1002175, price = 30000 },
+  # Black Cloth Vest
+  { item = 1040033, price = 3000 },
+  # Dark Nightshift
+  { item = 1040034, price = 5000 },
+  # Black Pao
+  { item = 1040044, price = 9000 },
+  # Black Sneak
+  { item = 1040050, price = 16000 },
+  # Dark Brown Stealer
+  { item = 1040057, price = 45000 },
+  # Dark Silver Stealer
+  { item = 1040058, price = 45000 },
+  # Blue Qi Pao
+  { item = 1041040, price = 9000 },
+  # Red Nightshift
+  { item = 1041044, price = 5000 },
+  # Brown Nightshift
+  { item = 1041045, price = 5000 },
+  # Purple Steal
+  { item = 1041050, price = 45000 },
+  # Dark Sneak
+  { item = 1041057, price = 18000 },
+  # Gold Sneak
+  { item = 1041060, price = 18000 },
+  # Black Cloth Pants
+  { item = 1060023, price = 2800 },
+  # Dark Nightshift Pants
+  { item = 1060024, price = 4800 },
+  # Blue Nightshift Pants
+  { item = 1060025, price = 4800 },
+  # Black Pao Bottom
+  { item = 1060033, price = 8000 },
+  # Black Sneak Pants
+  { item = 1060039, price = 19000 },
+  # Dark Brown Stealer Pants
+  { item = 1060043, price = 40000 },
+  # Dark Silver Stealer Pants
+  { item = 1060044, price = 40000 },
+  # Blue Qi Pao Pants
+  { item = 1061033, price = 8000 },
+  # Red Nightshift Pants
+  { item = 1061037, price = 4800 },
+  # Brown Nightshift Pants
+  { item = 1061038, price = 4800 },
+  # Blue Qi Pao Skirt
+  { item = 1061042, price = 12000 },
+  # Purple Steal Pants
+  { item = 1061046, price = 40000 },
+  # Dark Sneak Pants
+  { item = 1061053, price = 18000 },
+  # Gold Sneak Pants
+  { item = 1061056, price = 18000 },
+  # White Ninja Sandals
+  { item = 1072028, price = 4500 },
+  # Red Ninja Sandals
+  { item = 1072031, price = 4500 },
+  # Smelly Gomushin
+  { item = 1072043, price = 2000 },
+  # Blue Enamel Boots
+  { item = 1072066, price = 9000 },
+  # Long Sword
+  { item = 1302007, price = 3000 },
+  # Plunger
+  { item = 1322009, price = 20000 },
+  # Triangular Zamadar
+  { item = 1332000, price = 4000 },
+  # Triple-Tipped Zamadar
+  { item = 1332002, price = 8000 },
+  # Forked Dagger
+  { item = 1332004, price = 38000 },
+  # Field Dagger
+  { item = 1332006, price = 7000 },
+  # Coconut Knife
+  { item = 1332008, price = 10000 },
+  # Cass
+  { item = 1332009, price = 42000 },
+  # Iron Dagger
+  { item = 1332010, price = 22000 },
+  # Reef Claw
+  { item = 1332012, price = 40000 },
+  # Stinger
+  { item = 1332013, price = 15000 },
+  # Champion Katara
+  { item = 1342000, price = 10000 },
+  # Guardian Katara
+  { item = 1342001, price = 42000 },
+  # Wooden Sword
+  { item = 1402001, price = 3000 },
+  # Metal Axe
+  { item = 1412001, price = 3000 },
+  # Wooden Mallet
+  { item = 1422000, price = 3000 },
+  # Spear
+  { item = 1432000, price = 3000 },
+  # Fork on a Stick
+  { item = 1432001, price = 7000 },
+  # Basic Polearm
+  { item = 1442079, price = 3000 },
+  # Garnier
+  { item = 1472000, price = 3000 },
+]

@@ -1,0 +1,2 @@
+--!strict
+-- Starting Place (103050900), the Dual Blade start field. The opening scene needs the direction layer, so Ryden waits with his bulb

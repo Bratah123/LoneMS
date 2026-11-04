@@ -1,0 +1,62 @@
+# Taeha, The Secret Garden Basement (field 103050300)
+npc = [1055002]
+
+[[tab]]
+name = "use"
+items = [
+  # Red Potion
+  { item = 2000000, price = 50 },
+  # Orange Potion
+  { item = 2000001, price = 160 },
+  # White Potion
+  { item = 2000002, price = 320 },
+  # Blue Potion
+  { item = 2000003, price = 192 },
+  # Mana Elixir
+  { item = 2000006, price = 604 },
+  # Dexterity Potion
+  { item = 2001515, price = 500 },
+  # Speed Potion
+  { item = 2001516, price = 400 },
+  # Magic Potion
+  { item = 2001517, price = 500 },
+  # Warrior Potion
+  { item = 2001519, price = 500 },
+  # Sniper Potion
+  { item = 2001520, price = 500 },
+  # Apple
+  { item = 2001532, price = 30 },
+  # Egg
+  { item = 2001533, price = 50 },
+  # Orange
+  { item = 2001534, price = 97 },
+  # Lemon
+  { item = 2001535, price = 305 },
+  # Meat
+  { item = 2010001, price = 106 },
+  # Antidote
+  { item = 2050000, price = 200 },
+  # Eyedrop
+  { item = 2050001, price = 200 },
+  # Tonic
+  { item = 2050002, price = 300 },
+  # Holy Water
+  { item = 2050003, price = 500 },
+  # Arrow for Bow
+  { item = 2060000, price = 1 },
+  # Arrow for Crossbow
+  { item = 2061000, price = 1 },
+  # Subi Throwing-Stars
+  { item = 2070000, price = 500 },
+  # Bullet
+  { item = 2330000, price = 600 },
+]
+
+[[tab]]
+name = "etc"
+items = [
+  # Toy Plane
+  { item = 4033179, price = 100 },
+  # Thin Jr. Necki Skin
+  { item = 4034076, price = 100 },
+]

@@ -84,22 +84,23 @@ inline constexpr std::array<SpStage, 10> kEvanSpStages = {{
 inline constexpr SpSchedule kEvanSpSchedule = {
     .first_level = 10, .bands = kEvanSpBands, .stages = kEvanSpStages};
 
-// Dual Blade's six job levels taken at 10, 20, 30, 45, 60 and 100 fill four
-// books, two job levels each for books 2 and 3
-inline constexpr std::array<SpBand, 4> kDualBladeSpBands = {{
+// CUISkill::Draw 0x121AB30 reads the book of the tab, one per job level
+inline constexpr std::array<SpBand, 6> kDualBladeSpBands = {{
     {.book = 1, .last_level = 20, .sp = kLevelUpSp},
-    {.book = 2, .last_level = 45, .sp = kLevelUpSp},
-    {.book = 3, .last_level = 100, .sp = kLevelUpSp},
-    {.book = 4, .last_level = kOpenBandEnd, .sp = kLevelUpSp},
+    {.book = 2, .last_level = 30, .sp = kLevelUpSp},
+    {.book = 3, .last_level = 45, .sp = kLevelUpSp},
+    {.book = 4, .last_level = 60, .sp = kLevelUpSp},
+    {.book = 5, .last_level = 100, .sp = kLevelUpSp},
+    {.book = 6, .last_level = kOpenBandEnd, .sp = kLevelUpSp},
 }};
-// CSkillInfo::IsSkillVisible 0xCD6350 leaves a dual blade 35 SP in job 400
+// On time, books 2 to 5 max 430 to 433 only with their mastery books
 inline constexpr std::array<SpStage, 6> kDualBladeSpStages = {{
     {.job_level_detail = 1, .book = 1, .sp = 5, .ap = 0},
-    {.job_level_detail = 2, .book = 2, .sp = 15, .ap = 0},
-    {.job_level_detail = 3, .book = 2, .sp = 10, .ap = 0},
-    {.job_level_detail = 4, .book = 3, .sp = 5, .ap = 0},
-    {.job_level_detail = 5, .book = 3, .sp = 5, .ap = 5},
-    {.job_level_detail = 6, .book = 4, .sp = 3, .ap = 5},
+    {.job_level_detail = 2, .book = 2, .sp = 5, .ap = 0},
+    {.job_level_detail = 3, .book = 3, .sp = 20, .ap = 0},
+    {.job_level_detail = 4, .book = 4, .sp = 10, .ap = 0},
+    {.job_level_detail = 5, .book = 5, .sp = 0, .ap = 5},
+    {.job_level_detail = 6, .book = 6, .sp = 3, .ap = 5},
 }};
 inline constexpr SpSchedule kDualBladeSpSchedule = {
     .first_level = 10,

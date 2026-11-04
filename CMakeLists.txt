@@ -219,6 +219,11 @@ add_library(lonems_core OBJECT
     src/game/skill/explorer/pirate/valkyrie.cc
     src/game/skill/explorer/pirate/viper.cc
     src/game/skill/explorer/rogue/assassin.cc
+    src/game/skill/explorer/rogue/dual1.cc
+    src/game/skill/explorer/rogue/dual2.cc
+    src/game/skill/explorer/rogue/dual3.cc
+    src/game/skill/explorer/rogue/dual4.cc
+    src/game/skill/explorer/rogue/dual5.cc
     src/game/skill/explorer/rogue/hermit.cc
     src/game/skill/explorer/rogue/night_lord.cc
     src/game/skill/explorer/rogue/rogue.cc

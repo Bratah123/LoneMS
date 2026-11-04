@@ -12,6 +12,7 @@
 #include <system_error>
 #include <vector>
 
+#include "game/character/avatar_look.h"
 #include "game/constants/summoned_constants.h"
 #include "game/skill/skill_id.h"
 #include "game/summoned/summoned_handler.h"
@@ -28,7 +29,6 @@ using skill::SkillId;
 
 // The summons whose LP 747 or requests carry fields not built yet
 constexpr auto kUnsupportedSummonedSkills = std::to_array<SkillId>({
-    SkillId::kDual5MirroredTarget,
     SkillId::kFlameWizard3CinderMaelstrom,
     SkillId::kBMageCondemnation,
     SkillId::kBMage2GrimContract,
@@ -63,9 +63,6 @@ constexpr uint32_t kDefaultCloneDelay = 1000;
 
 // DoActiveSkill_Summon 0x153DEC0 writes two Tesla ids after a count of 2
 constexpr uint8_t kTeslaCountWithPositions = 2;
-
-// CSummoned::Init(CInPacket) 0xD61960 reads an AvatarLook only after a 1
-constexpr bool kNoAvatarLook = false;
 
 // CSummoned::SendAction / TryDoingHeal put the facing in bit 7
 constexpr uint8_t kLeftBit = 0x80;
@@ -214,6 +211,10 @@ bool IsSummonedHitWithMobId(const int32_t skill_id) {
 
 bool IsSummonedAttackDoneSkill(const int32_t skill_id) {
   return skill_id == skill::SkillIdValue(SkillId::kMageFirePoisonViralSlime);
+}
+
+bool IsAvatarLookSummonedSkill(const int32_t skill_id) {
+  return skill_id == skill::SkillIdValue(SkillId::kDual5MirroredTarget);
 }
 
 bool IsHpDecoySkill(const int32_t skill_id) {
@@ -402,8 +403,9 @@ bool Summoned::TryUseSkill(const int32_t skill_id,
   return true;
 }
 
-void Summoned::EncodeInitData(net::OutPacket& packet,
-                              const SummonedEnterType enter) const {
+void Summoned::EncodeInitData(
+    net::OutPacket& packet, const SummonedEnterType enter,
+    const character::AvatarLook* const avatar_look) const {
   packet.Encode2(static_cast<uint16_t>(x_));
   packet.Encode2(static_cast<uint16_t>(y_));
   packet.Encode1(move_action_);
@@ -416,7 +418,10 @@ void Summoned::EncodeInitData(net::OutPacket& packet,
   packet.Encode1(before_first_attack_ ? 1 : 0);
   packet.Encode4(look_id_);
   packet.Encode4(bullet_id_);
-  packet.Encode1(kNoAvatarLook ? 1 : 0);
+  packet.Encode1(avatar_look != nullptr ? 1 : 0);
+  if (avatar_look != nullptr) {
+    avatar_look->Encode(packet);
+  }
   packet.Encode1(jaguar_active_ ? 1 : 0);
 }
 

@@ -7,6 +7,12 @@ local advancement = {}
 local beginner = 0
 -- CharacterStat sub_job of an explorer that is neither a Dual Blade nor a Cannoneer
 local explorerSubJob = 0
+-- CharacterStat sub_job of a Dual Blade, is_dual_job_born 0x5B1520
+advancement.dualBladeSubJob = 1
+-- Lady Syl, who trains a Dual Blade up to Blade Specialist in the Secret Garden
+advancement.dualBladeInstructor = 1056000
+-- Blade Specialist, the Dual Blade job that takes the Chiefs of El Nath quest 1441
+advancement.dualBladeThirdJobStart = 432
 
 advancement.item = {
 	blackCharm = 4031059,
@@ -391,6 +397,8 @@ export type InstructorLine = {
 	secondJobTests: { number },
 	thirdJobQuest: number,
 	thirdJobInstructor: number,
+	-- The thief line: a Blade Specialist takes its Chiefs of El Nath quest here too
+	dualBlade: boolean?,
 }
 
 -- Finishes the class's 2nd job talk quest and starts the test the user picks
@@ -432,8 +440,25 @@ function advancement.sendToThirdJobInstructor(npc: Npc, user: User, line: Instru
 	user:warp(advancement.field.chiefsResidence)
 end
 
+-- A Dual Blade is never offered an explorer job quest: Lady Syl trains it until Blade Specialist
+function advancement.dualBladeAtInstructor(npc: Npc, user: User, line: InstructorLine)
+	if user.job == advancement.dualBladeThirdJobStart and line.dualBlade == true then
+		advancement.sendToThirdJobInstructor(npc, user, line)
+		return
+	end
+	if user.job < advancement.dualBladeThirdJobStart then
+		npc:sayOk(`{line.greeting} But your training is in the hands of #b#p{advancement.dualBladeInstructor}##k in the Secret Garden.`)
+		return
+	end
+	npc:sayOk(line.greeting)
+end
+
 -- An explorer instructor that moves every stage of its class along without the bulb
 function advancement.jobInstructor(npc: Npc, user: User, line: InstructorLine)
+	if user.subJob == advancement.dualBladeSubJob then
+		advancement.dualBladeAtInstructor(npc, user, line)
+		return
+	end
 	if user.job == beginner then
 		advancement.firstJobInstructor(npc, user, line.firstJobQuest)
 		return

@@ -439,6 +439,17 @@ LONEMS_SCRIPT_PROPERTY(User, fieldId, "number") {
   return args.Return(static_cast<int64_t>(LiveFieldId(self, args)));
 }
 
+// The position from the user's last move, not the one a request carries
+LONEMS_SCRIPT_PROPERTY(User, x, "number") {
+  return args.Return(
+      static_cast<int64_t>(ResolveUser(self, args.state()).position().x));
+}
+
+LONEMS_SCRIPT_PROPERTY(User, y, "number") {
+  return args.Return(
+      static_cast<int64_t>(ResolveUser(self, args.state()).position().y));
+}
+
 LONEMS_SCRIPT_PROPERTY(User, field, "Field") {
   return args.ReturnObject(Field{.field_id = LiveFieldId(self, args)});
 }

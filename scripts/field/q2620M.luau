@@ -1,0 +1,2 @@
+--!strict
+-- Hut in the Swamp copy (910350210), The Hut in the Swamp (2620). Its trash can is placed by data/field
