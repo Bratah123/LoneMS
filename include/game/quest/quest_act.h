@@ -36,8 +36,6 @@ struct QuestActItemDelta {
   int32_t count = 0;
 };
 
-// The trait EXP keys in cs::kCharismaExp order
-inline constexpr size_t kTraitCount = 6;
 // The most act skills one plan applies
 inline constexpr size_t kMaxQuestActSkills = 16;
 
@@ -46,7 +44,7 @@ struct QuestActPlan {
   int64_t money = 0;
   int32_t pop = 0;
   int32_t sp = 0;
-  std::array<int32_t, kTraitCount> trait_exp{};
+  character::NonCombatStatExp trait_exp{};
   inventory::InventoryChange inventory;
   std::array<QuestActItemDelta, inventory::kMaxPlanRequests * 2> item_deltas{};
   size_t item_delta_count = 0;

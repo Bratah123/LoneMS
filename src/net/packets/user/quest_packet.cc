@@ -7,6 +7,7 @@
 #include "game/quest/quest_demand.h"
 #include "net/opcodes.h"
 #include "net/packet.h"
+#include "net/packets/wvs_context/message_packet.h"
 #include "util/time.h"
 
 namespace lonems::net::packets::quest {
@@ -14,15 +15,11 @@ namespace lonems::net::packets::quest {
 namespace {
 
 using game::quest::QuestState;
-
-// KMST MS_QuestRecordMessage: CWvsContext::OnMessage 0x1706F20 case 1
-constexpr uint8_t kQuestRecordMessage = 1;
-// CWvsContext::OnMessage 0x1706F20 case 12 -> OnQuestRecordExMessage 0x17043D0
-constexpr uint8_t kQuestRecordExMessage = 12;
+using message::MessageType;
 
 OutPacket QuestRecordMessage(const uint16_t quest_id, const QuestState state) {
   OutPacket packet(opcode::Server::kMessage);
-  packet.Encode1(kQuestRecordMessage);
+  packet.Encode1(static_cast<uint8_t>(MessageType::kQuestRecord));
   packet.Encode2(quest_id);
   packet.Encode1(static_cast<uint8_t>(state));
   return packet;
@@ -88,7 +85,7 @@ OutPacket UserQuestResultActFailed(const QuestResultType type) {
 OutPacket QuestRecordExMessage(const uint16_t quest_id,
                                const std::string_view value) {
   OutPacket packet(opcode::Server::kMessage);
-  packet.Encode1(kQuestRecordExMessage);
+  packet.Encode1(static_cast<uint8_t>(MessageType::kQuestRecordEx));
   packet.Encode2(quest_id);
   packet.EncodeStr(value);
   return packet;

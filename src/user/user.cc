@@ -3727,11 +3727,6 @@ constexpr bool kQuestExpLastHit = true;
 constexpr int32_t kActQuestStateNone = 0;
 constexpr int32_t kActQuestStatePerform = 1;
 
-// The cs:: flag of each QuestActPlan trait_exp entry, in order
-constexpr std::array<uint64_t, game::quest::kTraitCount> kTraitFlags = {
-    cs::kCharismaExp, cs::kInsightExp, cs::kWillExp,
-    cs::kCraftExp,    cs::kSenseExp,   cs::kCharmExp};
-
 int32_t* TraitExp(CharacterStat& stat, const uint64_t flag) {
   switch (flag) {
     case cs::kCharismaExp:
@@ -3765,22 +3760,36 @@ uint32_t QuestRandom() {
 
 }  // namespace
 
-bool User::IncTraitExp(const uint64_t flag, const int32_t delta) {
+bool User::IncNonCombatStatExp(const game::character::NonCombatStatExp& delta,
+                               const bool show_message) {
   CharacterStat& stat = character_data_->mutable_character_stat();
-  int32_t* exp = TraitExp(stat, flag);
-  if (exp == nullptr || delta == 0) {
+  game::character::NonCombatStatExp gained{};
+  uint64_t flags = 0;
+  for (size_t i = 0; i < delta.size(); ++i) {
+    const uint64_t flag = game::character::kNonCombatStatFlags[i];
+    int32_t* exp = TraitExp(stat, flag);
+    if (exp == nullptr || delta[i] == 0) {
+      continue;
+    }
+    const auto next = static_cast<int32_t>(
+        std::clamp<int64_t>(int64_t{*exp} + delta[i], 0,
+                            game::character::kNonCombatStatNextLevel
+                                [game::character::kNonCombatStatMaxLevel]));
+    if (next == *exp) {
+      continue;
+    }
+    gained[i] = next - *exp;
+    *exp = next;
+    flags |= flag;
+  }
+  if (flags == 0) {
     return false;
   }
-  const auto next = static_cast<int32_t>(
-      std::clamp<int64_t>(int64_t{*exp} + delta, 0,
-                          game::character::kNonCombatStatNextLevel
-                              [game::character::kNonCombatStatMaxLevel]));
-  if (next == *exp) {
-    return false;
-  }
-  *exp = next;
   MarkDirty();
-  SendStatChanged(flag);
+  SendStatChanged(flags);
+  if (show_message) {
+    socket_->SendPacket(net::packets::message::IncNonCombatStatExp(gained));
+  }
   return true;
 }
 
@@ -4531,6 +4540,9 @@ void User::OnStatChangeItemUseRequest(
   if (heal.mp > 0) {
     IncMp(heal.mp);
   }
+  if (effect.GivesTraitExp()) {
+    std::ignore = IncNonCombatStatExp(effect.trait_exp, true);
+  }
   if (effect.buff.duration_ms > 0 && !effect.buff.empty()) {
     ApplyItemBuff(effect.buff, item_id, now);
   }
@@ -4747,7 +4759,7 @@ void User::OnChangeSlotPositionRequest(
     return;
   }
   ApplyInventoryChange(*change, true);
-  BindEquippedItems(*change);
+  ApplyFirstEquip(*change);
   const bool look_changed = std::ranges::any_of(
       change->operations(),
       [](const game::inventory::InventoryOperation& operation) {
@@ -4764,8 +4776,9 @@ void User::OnChangeSlotPositionRequest(
   }
 }
 
-void User::BindEquippedItems(const game::inventory::InventoryChange& moved) {
+void User::ApplyFirstEquip(const game::inventory::InventoryChange& moved) {
   game::inventory::InventoryChange bound;
+  game::character::NonCombatStatExp trait_exp{};
   game::inventory::Inventory& equips =
       character_data_->mutable_inventory(InventoryType::kEquip);
   for (const game::inventory::InventoryOperation& operation :
@@ -4791,7 +4804,12 @@ void User::BindEquippedItems(const game::inventory::InventoryChange& moved) {
       }
       game::inventory::InventoryItem updated = *slot;
       auto& updated_equip = std::get<game::item::ItemSlotEquip>(updated.item);
-      if (!game::item::BindWhenEquipped(updated_equip, *source)) {
+      const bool binded = game::item::BindWhenEquipped(updated_equip, *source);
+      const game::character::NonCombatStatExp gained =
+          game::item::TakeNonCombatStatExpUp(updated_equip, *source);
+      const bool gave_exp = std::ranges::any_of(
+          gained, [](const int32_t value) { return value != 0; });
+      if (!binded && !gave_exp) {
         continue;
       }
       const game::inventory::InventoryOperation shown{
@@ -4805,8 +4823,12 @@ void User::BindEquippedItems(const game::inventory::InventoryChange& moved) {
       if (!bound.Push(shown)) {
         break;
       }
-      util::LogDebug("[Item] {} equip {} bound on equip", character_id_,
-                     updated_equip.base.item_id);
+      for (size_t i = 0; i < trait_exp.size(); ++i) {
+        trait_exp[i] += gained[i];
+      }
+      util::LogDebug("[Item] {} equip {} first equip:{}{}", character_id_,
+                     updated_equip.base.item_id, binded ? " bound" : "",
+                     gave_exp ? " trait exp" : "");
       equips.Put(std::move(updated));
     }
   }
@@ -4814,6 +4836,7 @@ void User::BindEquippedItems(const game::inventory::InventoryChange& moved) {
     MarkDirty();
     ApplyInventoryChange(bound, false);
   }
+  std::ignore = IncNonCombatStatExp(trait_exp, true);
 }
 
 void User::OnArrangeItemRequest(
@@ -4985,11 +5008,7 @@ void User::ApplyQuestAct(const wz::QuestTemplate& quest,
   if (plan.sp != 0) {
     std::ignore = IncSp(plan.sp, true);
   }
-  for (size_t i = 0; i < plan.trait_exp.size(); ++i) {
-    if (plan.trait_exp[i] != 0) {
-      std::ignore = IncTraitExp(kTraitFlags[i], plan.trait_exp[i]);
-    }
-  }
+  std::ignore = IncNonCombatStatExp(plan.trait_exp, false);
   if (!plan.skill_records().empty()) {
     for (const game::character::SkillRecord& skill : plan.skill_records()) {
       character_data_->SetSkillRecord(skill);

@@ -1,9 +1,11 @@
 #include "net/packets/wvs_context/message_packet.h"
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <utility>
 
+#include "game/character/character_stat.h"
 #include "net/opcodes.h"
 #include "net/packet.h"
 
@@ -82,6 +84,23 @@ OutPacket IncMoney(const int32_t money) {
   OutPacket packet = Message(MessageType::kIncMoney);
   packet.Encode4(static_cast<uint32_t>(money));
   packet.Encode4(static_cast<uint32_t>(kIncMoneyPlain));
+  return packet;
+}
+
+OutPacket IncNonCombatStatExp(const game::character::NonCombatStatExp& exp) {
+  OutPacket packet = Message(MessageType::kIncNonCombatStatExp);
+  uint64_t mask = 0;
+  for (size_t i = 0; i < exp.size(); ++i) {
+    if (exp[i] != 0) {
+      mask |= game::character::kNonCombatStatFlags[i];
+    }
+  }
+  packet.Encode8(mask);
+  for (const int32_t value : exp) {
+    if (value != 0) {
+      packet.Encode4(static_cast<uint32_t>(value));
+    }
+  }
   return packet;
 }
 

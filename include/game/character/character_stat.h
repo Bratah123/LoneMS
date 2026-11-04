@@ -1,6 +1,7 @@
 #ifndef LONEMS_GAME_CHARACTER_CHARACTER_STAT_H_
 #define LONEMS_GAME_CHARACTER_CHARACTER_STAT_H_
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -54,6 +55,19 @@ inline constexpr uint64_t kPvp = 0x20000000;
 inline constexpr uint64_t kPvpModeLevel = 0x40000000;
 inline constexpr uint64_t kEventPoint = 0x80000000;
 }  // namespace cs
+
+// OnIncNonCombatStatEXPMessage 0x16F38B0 reads one i32 per bit in this order
+inline constexpr size_t kNonCombatStatCount = 6;
+inline constexpr std::array<uint64_t, kNonCombatStatCount> kNonCombatStatFlags =
+    {cs::kCharismaExp, cs::kInsightExp, cs::kWillExp,
+     cs::kCraftExp,    cs::kSenseExp,   cs::kCharmExp};
+using NonCombatStatExp = std::array<int32_t, kNonCombatStatCount>;
+
+// The NonCombatStatExp entry of a cs::kCharismaExp to kCharmExp flag
+[[nodiscard]] constexpr size_t NonCombatStatIndex(const uint64_t flag) {
+  return static_cast<size_t>(std::ranges::find(kNonCombatStatFlags, flag) -
+                             kNonCombatStatFlags.begin());
+}
 
 // get_next_level_exp 0xD02F90 has no entry above level 250
 inline constexpr uint8_t kMaxLevel = 250;

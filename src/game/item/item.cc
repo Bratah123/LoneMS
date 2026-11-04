@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <charconv>
+#include <cstddef>
 #include <cstdint>
 #include <expected>
 #include <optional>
@@ -12,6 +13,7 @@
 #include <variant>
 
 #include "game/character/character_data.h"
+#include "game/character/character_stat.h"
 #include "game/constants/item_constants.h"
 #include "game/inventory/inventory.h"
 #include "game/item/item_growth.h"
@@ -149,6 +151,8 @@ constexpr int16_t kAccountShareTagBundleAttribute = 0x20;
 constexpr uint8_t kMaxCuttableCount = 20;
 // Above the same limit: the scissors may cut the equip any number of times
 constexpr uint8_t kUnlimitedCuttable = 0xFF;
+constexpr size_t kCharmExpIndex =
+    character::NonCombatStatIndex(character::cs::kCharmExp);
 
 // GW_ItemSlotEquip::IsCuttableItem 0x6BCF90
 bool IsCuttableItem(const ItemSlotEquip& equip) {
@@ -272,6 +276,28 @@ bool BindWhenEquipped(ItemSlotEquip& equip, const wz::ItemTemplate& item) {
   equip.item.attribute =
       static_cast<int16_t>(equip.item.attribute | kBindedEquipAttribute);
   return true;
+}
+
+character::NonCombatStatExp GetNonCombatStatExpUpWhenEquipped(
+    const wz::ItemTemplate& item) {
+  return {item.charisma_exp(), item.insight_exp(), item.will_exp(),
+          item.craft_exp(),    item.sense_exp(),   item.charm_exp()};
+}
+
+character::NonCombatStatExp TakeNonCombatStatExpUp(
+    ItemSlotEquip& equip, const wz::ItemTemplate& item) {
+  if (!equip.IsNonCombatStatExpUpItem()) {
+    return {};
+  }
+  character::NonCombatStatExp exp = GetNonCombatStatExpUpWhenEquipped(item);
+  // Item.wz cashForceCharmExp has no client reader, the server gives it
+  exp[kCharmExpIndex] += item.cash_force_charm_exp();
+  if (std::ranges::all_of(exp,
+                          [](const int32_t value) { return value <= 0; })) {
+    return {};
+  }
+  equip.ResetNonCombatStatExpUpItem();
+  return exp;
 }
 
 std::optional<std::string_view> CheckKarmaScissors(

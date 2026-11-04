@@ -166,6 +166,8 @@ inline constexpr int16_t kBindedAttribute = 0x8;
 inline constexpr int16_t kBarrierAttribute = 0x100;
 // The same vtable +40 IsLuckyDayEffectApplied
 inline constexpr int16_t kLuckyDayAttribute = 0x200;
+// GW_ItemSlotEquip::ResetNonCombatStatExpUpItem 0x6BD330 sets bit 5
+inline constexpr int16_t kNonCombatStatExpUpResetAttribute = 0x20;
 // The same vtable +44 IsAppliedAccountShareTag
 inline constexpr int16_t kAccountShareTagAttribute = 0x1000;
 // The same vtable +48 IsRUCBarrierApplied
@@ -228,6 +230,15 @@ struct ItemSlotEquip {
   // GW_ItemSlotEquip vtable +8 IsProtectedItem
   [[nodiscard]] bool IsProtectedItem() const {
     return HasAttribute(kProtectedAttribute);
+  }
+  // GW_ItemSlotEquip vtable +28 IsNonCombatStatExpUpItem 0x6BCB10
+  [[nodiscard]] bool IsNonCombatStatExpUpItem() const {
+    return !HasAttribute(kNonCombatStatExpUpResetAttribute);
+  }
+  // GW_ItemSlotEquip::ResetNonCombatStatExpUpItem 0x6BD330
+  void ResetNonCombatStatExpUpItem() {
+    item.attribute = static_cast<int16_t>(item.attribute |
+                                          kNonCombatStatExpUpResetAttribute);
   }
   // GW_ItemSlotEquip vtable +332 GW_ItemSlotEquip::GetIUC 0x6BCD10
   [[nodiscard]] int32_t GetIucUsed() const { return item.iuc & kIucUsedMask; }

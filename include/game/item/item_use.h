@@ -1,6 +1,7 @@
 #ifndef LONEMS_GAME_ITEM_ITEM_USE_H_
 #define LONEMS_GAME_ITEM_ITEM_USE_H_
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -8,6 +9,7 @@
 #include <span>
 #include <string_view>
 
+#include "game/character/character_stat.h"
 #include "game/stat/character_temporary_stat.h"
 
 namespace lonems::wz {
@@ -69,6 +71,7 @@ struct StatChangeEffect {
   int32_t hp_rate = 0;
   int32_t mp_rate = 0;
   uint8_t cures = 0;
+  character::NonCombatStatExp trait_exp{};
   ItemBuffEffect buff;
   // A spec key no part of this effect handles yet (exp, imhp, ...)
   bool unsupported = false;
@@ -78,8 +81,12 @@ struct StatChangeEffect {
   [[nodiscard]] bool heals() const {
     return hp > 0 || mp > 0 || hp_rate > 0 || mp_rate > 0;
   }
+  [[nodiscard]] bool GivesTraitExp() const {
+    return std::ranges::any_of(trait_exp,
+                               [](const int32_t exp) { return exp > 0; });
+  }
   [[nodiscard]] bool Applicable() const {
-    return heals() || cures != 0 || !buff.empty();
+    return heals() || cures != 0 || GivesTraitExp() || !buff.empty();
   }
   [[nodiscard]] bool Partial() const { return unsupported; }
   // A timed item is applied whole or not at all

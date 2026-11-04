@@ -668,8 +668,9 @@ class User : public std::enable_shared_from_this<User> {
                                 bool is_last_hit);
   // The worn growth items' share of exp, LP 42 for every item it changed
   void GainEquipExp(int64_t exp, util::Rng& rng);
-  // Trait EXP (cs::kCharismaExp to kCharmExp), kept within the level table
-  [[nodiscard]] bool IncTraitExp(uint64_t flag, int32_t delta);
+  // Each trait stops at 0 and at the level table's end. One LP 44, then LP 58
+  [[nodiscard]] bool IncNonCombatStatExp(
+      const game::character::NonCombatStatExp& delta, bool show_message);
   [[nodiscard]] bool IncPop(int32_t delta, bool show_message);
   // HP and MP stop at 0 and at the maximum
   void IncHp(int32_t delta);
@@ -1383,8 +1384,8 @@ class User : public std::enable_shared_from_this<User> {
   void ApplyEquipUpgrade(const game::inventory::InventoryChange& scroll_use,
                          int16_t equip_position,
                          const game::item::ItemSlotEquip* updated, bool excl);
-  // Item.wz equipTradeBlock items a move just equipped become untradeable
-  void BindEquippedItems(const game::inventory::InventoryChange& moved);
+  // A move's newly worn equips: equipTradeBlock binds and the trait EXP
+  void ApplyFirstEquip(const game::inventory::InventoryChange& moved);
   // LP 445 to the field, the user included. A refusal goes to the user only
   void ShowItemUpgradeEffect(const game::item::UpgradeItemUseRequest& request,
                              int32_t equip_id,

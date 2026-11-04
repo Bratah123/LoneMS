@@ -8,6 +8,7 @@
 #include <optional>
 #include <string_view>
 
+#include "game/character/character_stat.h"
 #include "game/inventory/inventory.h"
 #include "game/item/item_slot.h"
 #include "util/rng.h"
@@ -61,6 +62,12 @@ void ClearStorableAfterTrade(ItemSlot& item);
 [[nodiscard]] bool IsBindedWhenEquipped(const wz::ItemTemplate& item);
 // True when equipping just bound the item
 bool BindWhenEquipped(ItemSlotEquip& equip, const wz::ItemTemplate& item);
+// CItemInfo::GetNonCombatStatExpUpWhenEquipped 0x9576C0, every trait at once
+[[nodiscard]] character::NonCombatStatExp GetNonCombatStatExpUpWhenEquipped(
+    const wz::ItemTemplate& item);
+// The trait EXP a first equip gives, then ResetNonCombatStatExpUpItem
+[[nodiscard]] character::NonCombatStatExp TakeNonCombatStatExpUp(
+    ItemSlotEquip& equip, const wz::ItemTemplate& item);
 
 // CUIKarmaDlg::PutItem 0x1043130, nullopt when the scissors may cut it
 [[nodiscard]] std::optional<std::string_view> CheckKarmaScissors(

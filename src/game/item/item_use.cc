@@ -14,6 +14,7 @@
 #include <utility>
 #include <vector>
 
+#include "game/character/character_stat.h"
 #include "game/item/item.h"
 #include "game/stat/character_temporary_stat.h"
 #include "util/log.h"
@@ -26,6 +27,7 @@ namespace lonems::game::item {
 namespace {
 
 using Cts = stat::CharacterTemporaryStat;
+namespace cs = character::cs;
 using wz::ItemSpecInt;
 
 constexpr int64_t kPercent = 100;
@@ -211,6 +213,11 @@ void ReadSpecNodes(const wz::ItemTemplate& item, StatChangeEffect& effect,
   }
 }
 
+void SetTraitExp(StatChangeEffect& effect, const uint64_t flag,
+                 const int32_t value) {
+  effect.trait_exp[character::NonCombatStatIndex(flag)] = std::max(value, 0);
+}
+
 StatChangeEffect ReadStatChangeEffect(const wz::ItemTemplate& item,
                                       auto&& on_unmapped) {
   StatChangeEffect effect;
@@ -259,6 +266,24 @@ StatChangeEffect ReadStatChangeEffect(const wz::ItemTemplate& item,
         break;
       case ItemSpecInt::kTime:
         effect.buff.duration_ms = std::max(value, 0);
+        break;
+      case ItemSpecInt::kCharismaExp:
+        SetTraitExp(effect, cs::kCharismaExp, value);
+        break;
+      case ItemSpecInt::kInsightExp:
+        SetTraitExp(effect, cs::kInsightExp, value);
+        break;
+      case ItemSpecInt::kWillExp:
+        SetTraitExp(effect, cs::kWillExp, value);
+        break;
+      case ItemSpecInt::kCraftExp:
+        SetTraitExp(effect, cs::kCraftExp, value);
+        break;
+      case ItemSpecInt::kSenseExp:
+        SetTraitExp(effect, cs::kSenseExp, value);
+        break;
+      case ItemSpecInt::kCharmExp:
+        SetTraitExp(effect, cs::kCharmExp, value);
         break;
       case ItemSpecInt::kProb:
       case ItemSpecInt::kAccountSharable:
