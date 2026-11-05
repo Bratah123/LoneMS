@@ -15,7 +15,7 @@ CREATE TABLE schema_version (
   CONSTRAINT schema_version_single_row CHECK (id = 1)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
-INSERT INTO schema_version (id, version) VALUES (1, 30);
+INSERT INTO schema_version (id, version) VALUES (1, 31);
 
 CREATE TABLE accounts (
   id INT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -378,6 +378,7 @@ CREATE TABLE character_data_ex (
   monster_book_selected_set_id INT NOT NULL DEFAULT 0,
   honor_level INT NOT NULL DEFAULT 0,
   honor_exp INT NOT NULL DEFAULT 0,
+  honor_exp_earned INT NOT NULL DEFAULT 0,
   return_effect_used_item_id INT NOT NULL DEFAULT 0,
   memorial_cube_item_id INT NOT NULL DEFAULT 0,
   memorial_cube_equip_position INT NOT NULL DEFAULT 0,

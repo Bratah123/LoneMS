@@ -1188,6 +1188,9 @@ void Field::GiveMobExp(const wz::MobTemplate& mob_template,
     if (user::User* user = user_pool_.Find(share.character_id)) {
       static_cast<void>(user->GainMobExp(share.exp, share.party_bonus_exp,
                                          share.character_id == last_hitter));
+      if (share.character_id == last_hitter) {
+        user->GainMobHonorExp(mob_template.level(), mob_template.boss() != 0);
+      }
     }
   }
 }

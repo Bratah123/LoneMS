@@ -271,6 +271,8 @@ void AddPassive(PassiveSkillData& psd, const wz::SkillEntry& entry,
   psd.asr_r += count * data.asr_r();
   psd.ter_r += count * data.ter_r();
   psd.meso_r += count * data.meso_r();
+  psd.drop_r += count * data.drop_r();
+  psd.no_cool_prop += count * data.nocool_prop();
   psd.exp_r += count * data.exp_r();
   psd.dis_count_r += count * data.dis_count_r();
   psd.item_upgrade_bonus_r += count * data.item_upgrade_bonus_r();

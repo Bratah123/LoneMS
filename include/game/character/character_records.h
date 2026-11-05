@@ -745,6 +745,8 @@ struct CharacterDataEx {
   int32_t monster_book_selected_set_id = 0;
   int32_t honor_level = 0;
   int32_t honor_exp = 0;
+  // Every Honor EXP ever gained, which the Honor Level follows
+  int32_t honor_exp_earned = 0;
   int32_t return_effect_used_item_id = 0;
   int32_t memorial_cube_item_id = 0;
   int32_t memorial_cube_equip_position = 0;
@@ -771,9 +773,9 @@ struct CharacterDataEx {
                  pet_active_skill_cool_time2, pet_active_skill_cool_time3,
                  equip_ext_expire, monster_book_cover_id,
                  monster_book_selected_set_id, honor_level, honor_exp,
-                 return_effect_used_item_id, memorial_cube_item_id,
-                 memorial_cube_equip_position, farm_online,
-                 monster_life_invite_reward_grade, unknown_3832,
+                 honor_exp_earned, return_effect_used_item_id,
+                 memorial_cube_item_id, memorial_cube_equip_position,
+                 farm_online, monster_life_invite_reward_grade, unknown_3832,
                  monster_battle_ladder_user),
         wild_hunter_info.Columns(), monster_battle_skill_slot.Columns(),
         monster_battle_ladder_info.Columns(), dress_up_info.Columns(),
@@ -788,9 +790,9 @@ struct CharacterDataEx {
                  pet_active_skill_cool_time2, pet_active_skill_cool_time3,
                  equip_ext_expire, monster_book_cover_id,
                  monster_book_selected_set_id, honor_level, honor_exp,
-                 return_effect_used_item_id, memorial_cube_item_id,
-                 memorial_cube_equip_position, farm_online,
-                 monster_life_invite_reward_grade, unknown_3832,
+                 honor_exp_earned, return_effect_used_item_id,
+                 memorial_cube_item_id, memorial_cube_equip_position,
+                 farm_online, monster_life_invite_reward_grade, unknown_3832,
                  monster_battle_ladder_user),
         wild_hunter_info.Columns(), monster_battle_skill_slot.Columns(),
         monster_battle_ladder_info.Columns(), dress_up_info.Columns(),

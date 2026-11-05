@@ -10,6 +10,7 @@
 #include "wz/familiar_info.h"
 #include "wz/field_attack_obj_info.h"
 #include "wz/field_info.h"
+#include "wz/inner_ability_info.h"
 #include "wz/item_info.h"
 #include "wz/item_option_info.h"
 #include "wz/mob_info.h"
@@ -77,6 +78,9 @@ class GameData {
   [[nodiscard]] const FieldAttackObjInfo& field_attack_obj_info() const {
     return field_attack_obj_info_;
   }
+  [[nodiscard]] const InnerAbilityInfo& inner_ability_info() const {
+    return inner_ability_info_;
+  }
 
  private:
   std::vector<std::unique_ptr<WzPackage>> packages_;
@@ -94,6 +98,7 @@ class GameData {
   PetInfo pet_info_;
   MonsterBookInfo monster_book_info_;
   FieldAttackObjInfo field_attack_obj_info_;
+  InnerAbilityInfo inner_ability_info_;
 };
 
 }  // namespace lonems::wz

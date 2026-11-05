@@ -486,7 +486,7 @@ UserRewardBonus GetUserRewardBonus(const stat::TemporaryStats& temporary,
       .item_option_exp_r = secondary.inc_exp_r(),
       .meso_r = temporary.GetValue(Cts::kMesoUpByItem) + drop_rate +
                 psd.meso_r + secondary.meso_up_by_item(),
-      .drop_r = drop_rate + secondary.item_up_by_item(),
+      .drop_r = drop_rate + psd.drop_r + secondary.item_up_by_item(),
       .item_up = {}};
   const int32_t item_up = temporary.GetValue(Cts::kItemUpByItem);
   if (item_up == 0) {

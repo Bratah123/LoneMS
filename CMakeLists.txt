@@ -129,6 +129,7 @@ add_library(lonems_core OBJECT
     src/game/inventory/inventory_change.cc
     src/game/inventory/item_sn_allocator.cc
     src/game/character/cosmetic/cosmetic.cc
+    src/game/character/inner_ability/inner_ability.cc
     src/game/character/level.cc
     src/game/character/new_character.cc
     src/game/chat/chat.cc
@@ -296,6 +297,7 @@ add_library(lonems_core OBJECT
     src/net/handlers/gold_hammer/gold_hammer_handler.cc
     src/net/handlers/wvs_context/link_skill_handler.cc
     src/net/handlers/wvs_context/migrate_to_cash_shop_handler.cc
+    src/net/handlers/wvs_context/character_potential_handler.cc
     src/net/handlers/wvs_context/monster_book_handler.cc
     src/net/handlers/wvs_context/drop_handler.cc
     src/net/handlers/wvs_context/alliance_handler.cc
@@ -352,6 +354,7 @@ add_library(lonems_core OBJECT
     src/net/packets/wvs_context/inventory_packet.cc
     src/net/packets/wvs_context/cube_packet.cc
     src/net/packets/wvs_context/message_packet.cc
+    src/net/packets/wvs_context/character_potential_packet.cc
     src/net/packets/wvs_context/monster_book_packet.cc
     src/net/packets/wvs_context/skill_packet.cc
     src/net/packets/field/mob_pool_packet.cc
@@ -456,6 +459,7 @@ add_library(lonems_core OBJECT
     src/world/world.cc
     src/world/world_information.cc
     src/wz/field_attack_obj_info.cc
+    src/wz/inner_ability_info.cc
     src/wz/field_info.cc
     src/wz/game_data.cc
     src/wz/item_info.cc

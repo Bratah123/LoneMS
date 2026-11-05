@@ -329,7 +329,7 @@ constexpr std::array<StatementDefinition, kStatementCount> kStatements{
           "pet_active_skill_cool_time1, pet_active_skill_cool_time2, "
           "pet_active_skill_cool_time3, equip_ext_expire, "
           "monster_book_cover_id, monster_book_selected_set_id, honor_level, "
-          "honor_exp, "
+          "honor_exp, honor_exp_earned, "
           "return_effect_used_item_id, memorial_cube_item_id, "
           "memorial_cube_equip_position, farm_online, "
           "monster_life_invite_reward_grade, unknown_3832, "
@@ -379,7 +379,8 @@ constexpr std::array<StatementDefinition, kStatementCount> kStatements{
           "pet_active_skill_cool_time2, pet_active_skill_cool_time3, "
           "equip_ext_expire, monster_book_cover_id, "
           "monster_book_selected_set_id, honor_level, "
-          "honor_exp, return_effect_used_item_id, memorial_cube_item_id, "
+          "honor_exp, honor_exp_earned, return_effect_used_item_id, "
+          "memorial_cube_item_id, "
           "memorial_cube_equip_position, farm_online, "
           "monster_life_invite_reward_grade, unknown_3832, "
           "monster_battle_ladder_user, wild_hunter_riding_type, "
@@ -421,7 +422,7 @@ constexpr std::array<StatementDefinition, kStatementCount> kStatements{
           "?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "
           "?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "
           "?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "
-          "?, ?, ?, ?, ?, ?, ?, ?, ?)"},
+          "?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"},
      {.id = StatementId::kSelectPartiesByWorld,
       .sql = "SELECT id, leader_id, appliable, name FROM parties WHERE "
              "world_id = ? ORDER BY id"},

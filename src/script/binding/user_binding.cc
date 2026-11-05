@@ -266,6 +266,19 @@ LONEMS_SCRIPT_METHOD(User, teachSkill,
                          .TeachSkill(args.CheckInt(1), level, master_level));
 }
 
+LONEMS_SCRIPT_METHOD(User, unlockInnerAbility, "(self) -> boolean") {
+  return args.Return(
+      ResolveUser(self, args.state()).UnlockCharacterPotentialLine());
+}
+
+LONEMS_SCRIPT_PROPERTY(User, innerAbilityLines, "number") {
+  return args.Return(
+      static_cast<int32_t>(ResolveUser(self, args.state())
+                               .character_data()
+                               .records()
+                               .character_potential_skills.size()));
+}
+
 LONEMS_SCRIPT_METHOD(User, gainHp, "(self, amount: number) -> ()") {
   ResolveUser(self, args.state()).IncHp(args.CheckInt(1));
   return ScriptArgs::Return();

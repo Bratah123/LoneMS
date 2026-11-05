@@ -684,6 +684,10 @@ class User : public std::enable_shared_from_this<User> {
                                 bool is_last_hit);
   // The worn growth items' share of exp, LP 42 for every item it changed
   void GainEquipExp(int64_t exp, util::Rng& rng);
+  // Stops at 0 and int32 max, LP 224. A gain may raise the Honor Level
+  [[nodiscard]] bool IncHonorExp(int32_t delta);
+  // A mob kill's Honor EXP for its last hitter
+  void GainMobHonorExp(int32_t mob_level, bool boss);
   // Each trait stops at 0 and at the level table's end. One LP 44, then LP 58
   [[nodiscard]] bool IncNonCombatStatExp(
       const game::character::NonCombatStatExp& delta, bool show_message);
@@ -1340,6 +1344,20 @@ class User : public std::enable_shared_from_this<User> {
   // CP 213: a Use tab cube, LP 42 and LP 450
   void OnFreeCubeItemUseRequest(int16_t cube_position, int16_t equip_position,
                                 std::chrono::steady_clock::time_point now);
+  // CP 296: an Ability Circulator from the Use tab, LP 42 then LP 222
+  void OnCharacterPotentialItemUse(int32_t item_id, int32_t position);
+  // CP 172 type 126: a Miracle Circulator from the Cash tab, LP 42 then LP 222
+  void OnMiracleCirculatorUse(int16_t position, int32_t item_id);
+  // CP 297: an Honor EXP reset, LP 224 then LP 222, or the LP 222 unlock
+  void OnCharacterPotentialUiUse(int32_t rank_lock,
+                                 std::span<const int32_t> locked_positions);
+  // The next inner ability line, as quests 12394 to 12396 give. False at 3
+  [[nodiscard]] bool UnlockCharacterPotentialLine();
+  // One line as given, false for a gap in the keys or a skill not in the pool
+  [[nodiscard]] bool SetCharacterPotentialLine(
+      const game::character::CharacterPotentialSkill& line);
+  // Every line removed, LP 223
+  void ClearCharacterPotentialLines();
   // CP 209 (main lines, LP 450) and CP 173 (bonus lines, LP 454)
   void OnItemSlotExtendItemUseRequest(
       int16_t stamp_position, int16_t equip_position, bool additional,
@@ -1442,6 +1460,18 @@ class User : public std::enable_shared_from_this<User> {
   // LP 42 unlock and the cube family's failure effect to the user
   void RefuseCube(int32_t cube_id, int32_t equip_position, std::string_view why,
                   bool inventory_full);
+  // Why an inner ability reset is refused: no field, dead, no valid lines
+  [[nodiscard]] std::optional<std::string_view> CheckCharacterPotentialRequest()
+      const;
+  // A circulator from tab: the client's grade gate, the item, the roll
+  void UseCirculatorItem(game::inventory::InventoryType tab, int16_t position,
+                         int32_t item_id);
+  // Writes the lines, one LP 222 each with the passive update on the last
+  void ApplyCharacterPotentialLines(
+      std::span<const game::character::CharacterPotentialSkill> lines,
+      bool excl_unlock);
+  // The Honor Level's Circulators, LP 230, or QR 3995 when the Use tab is full
+  void GiveHonorLevelCirculators(int32_t count);
   // LP 450, 452 or 453 by the cube. Success shows to the field
   void ShowCubeEffect(int32_t cube_id, bool success);
   // CheckUpgradeRequest and the senders' field type 36 refusal

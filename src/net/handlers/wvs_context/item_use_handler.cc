@@ -11,6 +11,7 @@
 #include "db/cash_shop_repository.h"
 #include "db/database.h"
 #include "game/character/character_data.h"
+#include "game/character/inner_ability/inner_ability.h"
 #include "game/chat/chat.h"
 #include "game/constants/item_constants.h"
 #include "game/constants/map_transfer_constants.h"
@@ -318,6 +319,12 @@ LONEMS_PACKET_HANDLER(ChannelServer,
   static_cast<void>(packet.Decode4());
   const auto position = static_cast<int16_t>(packet.Decode2());
   const auto item_id = static_cast<int32_t>(packet.Decode4());
+  // CWvsContext::SendMiracleCirculatorUse 0x168A250 sends only the header
+  if (game::character::IsMiracleCirculatorItem(item_id)) {
+    client.OnMiracleCirculatorUse(packet.failed() ? int16_t{0} : position,
+                                  item_id);
+    return;
+  }
   if (UseUpgradeCashItem(client, packet, position, item_id) ||
       UseCubeCashItem(client, packet, position, item_id) ||
       UseNebuliteCashItem(client, packet, position, item_id) ||

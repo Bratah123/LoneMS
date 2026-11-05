@@ -20,6 +20,7 @@
 #include "util/numeric.h"
 #include "util/time.h"
 #include "wz/field_info.h"
+#include "wz/inner_ability_info.h"
 #include "wz/item_info.h"
 #include "wz/item_option_info.h"
 #include "wz/mob_info.h"
@@ -237,6 +238,13 @@ FieldAttackObjInfo LoadFieldAttackObjInfo(const WzPackage& etc_wz) {
   return info;
 }
 
+InnerAbilityInfo LoadInnerAbilityInfo(const WzPackage& etc_wz) {
+  InnerAbilityInfo info = InnerAbilityInfo::Load(etc_wz);
+  util::LogInfo("[Wz] InnerAbilityInfo: {} rank lock and {} line lock costs.",
+                info.rank_lock_points().size(), info.line_lock_points().size());
+  return info;
+}
+
 QuestInfo LoadQuestInfo(const WzPackage& package) {
   const auto start = std::chrono::steady_clock::now();
   QuestInfo info = QuestInfo::Load(package);
@@ -313,7 +321,9 @@ GameData::GameData(const WzConfig& config)
       monster_book_info_(
           LoadMonsterBookInfo(RequirePackage(packages_, "Etc.wz"), item_info_)),
       field_attack_obj_info_(
-          LoadFieldAttackObjInfo(RequirePackage(packages_, "Etc.wz"))) {
+          LoadFieldAttackObjInfo(RequirePackage(packages_, "Etc.wz"))),
+      inner_ability_info_(
+          LoadInnerAbilityInfo(RequirePackage(packages_, "Etc.wz"))) {
   g_game_data = this;
 }
 

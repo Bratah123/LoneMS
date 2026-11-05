@@ -136,6 +136,7 @@ declare class User
     hair: number
     hp: number
     id: number
+    innerAbilityLines: number
     instanceId: number
     int: number
     job: number
@@ -245,6 +246,7 @@ declare class User
     function speaker(self, templateId: number): Npc
     function teachSkill(self, skill: number, level: number, masterLevel: number?): boolean
     function tremble(self, heavy: boolean, delayMs: number, force: number): ()
+    function unlockInnerAbility(self): boolean
     function validLooks(self, ids: {number}): {number}
     function warp(self, fieldId: number, portal: (number | string)?): never
 end

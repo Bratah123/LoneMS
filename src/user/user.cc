@@ -24,6 +24,7 @@
 #include "game/character/character_data.h"
 #include "game/character/character_stat.h"
 #include "game/character/cosmetic/cosmetic.h"
+#include "game/character/inner_ability/inner_ability.h"
 #include "game/character/level.h"
 #include "game/character/new_character.h"
 #include "game/character/non_combat_stat.h"
@@ -41,6 +42,7 @@
 #include "game/constants/familiar_constants.h"
 #include "game/constants/friend_constants.h"
 #include "game/constants/guild_constants.h"
+#include "game/constants/inner_ability_constants.h"
 #include "game/constants/item_constants.h"
 #include "game/constants/level_constants.h"
 #include "game/constants/map_transfer_constants.h"
@@ -95,6 +97,7 @@
 #include "net/packets/user/user_packet.h"
 #include "net/packets/user/user_remote_packet.h"
 #include "net/packets/wvs_context/buy_limit_packet.h"
+#include "net/packets/wvs_context/character_potential_packet.h"
 #include "net/packets/wvs_context/cube_packet.h"
 #include "net/packets/wvs_context/friend_packet.h"
 #include "net/packets/wvs_context/guild_packet.h"
@@ -117,6 +120,7 @@
 #include "wz/familiar_info.h"
 #include "wz/field_info.h"
 #include "wz/game_data.h"
+#include "wz/inner_ability_info.h"
 #include "wz/item_info.h"
 #include "wz/item_option_info.h"
 #include "wz/monster_book_info.h"
@@ -654,6 +658,67 @@ bool User::GainMobExp(const int64_t share, const int64_t party_bonus,
                           .passive_bonus_exp = bonus.passive,
                           .buff_bonus_exp = bonus.buff,
                           .item_option_bonus_exp = bonus.item_option});
+}
+
+bool User::IncHonorExp(const int32_t delta) {
+  namespace constants = game::constants;
+  if (delta == 0) {
+    return false;
+  }
+  game::character::CharacterDataEx& ex = character_data_->mutable_ex();
+  const int64_t highest = std::numeric_limits<int32_t>::max();
+  ex.honor_exp = static_cast<int32_t>(
+      std::clamp(int64_t{ex.honor_exp} + delta, int64_t{0}, highest));
+  int32_t levels = 0;
+  if (delta > 0) {
+    ex.honor_exp_earned = static_cast<int32_t>(
+        std::min(int64_t{ex.honor_exp_earned} + delta, highest));
+    const int32_t honor_level =
+        ex.honor_exp_earned / constants::kHonorExpPerHonorLevel;
+    if (honor_level > ex.honor_level) {
+      levels = honor_level - ex.honor_level;
+      ex.honor_level = honor_level;
+    }
+  }
+  MarkDirty();
+  socket_->SendPacket(
+      net::packets::wvs_context::CharacterHonorExp(ex.honor_exp));
+  if (levels > 0) {
+    util::LogInfo("[InnerAbility] {} reached Honor Level {}", character_id_,
+                  ex.honor_level);
+    GiveHonorLevelCirculators(levels);
+  }
+  return true;
+}
+
+void User::GainMobHonorExp(const int32_t mob_level, const bool boss) {
+  namespace constants = game::constants;
+  const int32_t level = character_data_->character_stat().level;
+  if (!boss && mob_level + constants::kHonorExpMobLevelGap < level) {
+    return;
+  }
+  static_cast<void>(IncHonorExp(boss ? constants::kHonorExpPerBossKill
+                                     : constants::kHonorExpPerMobKill));
+}
+
+void User::GiveHonorLevelCirculators(const int32_t count) {
+  namespace constants = game::constants;
+  using net::packets::wvs_context::CharacterHonorGiftType;
+  const wz::ItemTemplate* item =
+      wz::ItemInfo::Get().GetItem(constants::kHonorLevelCirculatorItemId);
+  const int32_t given =
+      item != nullptr ? std::min(count, game::item::GetSlotMax(*item)) : 1;
+  const ItemDelta gift{.item_id = constants::kHonorLevelCirculatorItemId,
+                       .count = given};
+  if (ExchangeItems(std::span(&gift, 1), 0, false)) {
+    SetQuestRecord(constants::kUnclaimedCirculatorQuestRecord,
+                   constants::kUnclaimedCirculatorValue);
+    socket_->SendPacket(net::packets::wvs_context::CharacterHonorGift(
+        CharacterHonorGiftType::kUseTabFull, given));
+    return;
+  }
+  socket_->SendPacket(net::packets::wvs_context::CharacterHonorGift(
+      CharacterHonorGiftType::kReceived, given));
 }
 
 void User::GainEquipExp(const int64_t exp, util::Rng& rng) {
@@ -1918,6 +1983,12 @@ bool User::TakeSkillCooltime(const wz::SkillEntry& skill, const int32_t level,
     seconds = static_cast<int32_t>(
         int64_t{seconds} * std::max(kPercent - addition->cool_time_r, 0) /
         kPercent);
+  }
+  // Inner ability 70000045: the cooltime is skipped at nocoolProp percent
+  if (util::Rng* rng = field_ != nullptr ? field_->rng() : nullptr;
+      seconds > 0 && passive_skill_data_.no_cool_prop > 0 && rng != nullptr &&
+      rng->NextInt(0, kPercent - 1) < passive_skill_data_.no_cool_prop) {
+    return true;
   }
   if (seconds > 0) {
     SetSkillCooltime(skill.skill_id(), seconds, now);
@@ -9553,6 +9624,227 @@ void User::OnFreeCubeItemUseRequest(
   UseCubeItem(InventoryType::kConsume, cube_position,
               slot != nullptr ? game::item::Base(*slot).item_id : 0,
               equip_position, now);
+}
+
+std::optional<std::string_view> User::CheckCharacterPotentialRequest() const {
+  if (field_ == nullptr || field_->rng() == nullptr) {
+    return "not in a field";
+  }
+  if (dead()) {
+    return "dead";
+  }
+  const std::span<const game::character::CharacterPotentialSkill> lines =
+      character_data_->records().character_potential_skills;
+  if (lines.empty() ||
+      lines.size() > game::character::kMaxCharacterPotentialLines) {
+    return "no line to reconfigure";
+  }
+  if (!game::character::GetCharacterPotentialGrade(lines)) {
+    return "lines out of key order";
+  }
+  return std::nullopt;
+}
+
+void User::OnCharacterPotentialItemUse(const int32_t item_id,
+                                       const int32_t position) {
+  if (position <= 0 || position > std::numeric_limits<int16_t>::max()) {
+    util::LogDebug("[InnerAbility] {} circulator {} refused: position {}",
+                   character_id_, item_id, position);
+    ApplyInventoryChange({}, true);
+    return;
+  }
+  UseCirculatorItem(InventoryType::kConsume, static_cast<int16_t>(position),
+                    item_id);
+}
+
+void User::OnMiracleCirculatorUse(const int16_t position,
+                                  const int32_t item_id) {
+  UseCirculatorItem(InventoryType::kCash, position, item_id);
+}
+
+void User::UseCirculatorItem(const InventoryType tab, const int16_t position,
+                             const int32_t item_id) {
+  using game::character::CharacterPotentialGrade;
+  const auto refuse = [&](const std::string_view why) {
+    util::LogDebug("[InnerAbility] {} circulator {} at {} refused: {}",
+                   character_id_, item_id, position, why);
+    ApplyInventoryChange({}, true);
+  };
+  if (const auto refused = CheckCharacterPotentialRequest()) {
+    refuse(*refused);
+    return;
+  }
+  const bool cash = tab == InventoryType::kCash;
+  if (cash ? !game::character::IsMiracleCirculatorItem(item_id)
+           : !game::character::IsAbilityCirculatorItem(item_id)) {
+    refuse("not a circulator of this tab");
+    return;
+  }
+  const std::span<const game::character::CharacterPotentialSkill> lines =
+      character_data_->records().character_potential_skills;
+  const uint8_t grade =
+      game::character::GetCharacterPotentialGrade(lines).value_or(0);
+  if (!cash &&
+      grade >= static_cast<uint8_t>(CharacterPotentialGrade::kLegendary)) {
+    refuse("legendary, StringPool 10051");
+    return;
+  }
+  if (cash && grade < static_cast<uint8_t>(CharacterPotentialGrade::kEpic)) {
+    refuse("below epic, StringPool 10052");
+    return;
+  }
+  const game::item::ItemSlot* slot = character_data_->GetItem(tab, position);
+  if (slot == nullptr || game::item::Base(*slot).item_id != item_id) {
+    refuse("circulator not at the position");
+    return;
+  }
+  const auto change = game::inventory::PlanUse(
+      *character_data_, tab, position, item_id, 1, util::NowUnixMillis());
+  if (!change) {
+    refuse("circulator cannot be used");
+    return;
+  }
+  ApplyInventoryChange(*change, true);
+  const game::character::CharacterPotentialLines rolled =
+      game::character::RollCharacterPotentialReset(
+          lines,
+          cash ? game::character::CharacterPotentialReset::kMiracleCirculator
+               : game::character::CharacterPotentialReset::kAbilityCirculator,
+          false, {}, *field_->rng());
+  ApplyCharacterPotentialLines(rolled.view(), true);
+  util::LogInfo("[InnerAbility] {} used circulator {}: grade {} -> {}",
+                character_id_, item_id, grade,
+                game::character::GetCharacterPotentialGrade(
+                    character_data_->records().character_potential_skills)
+                    .value_or(0));
+}
+
+void User::OnCharacterPotentialUiUse(
+    const int32_t rank_lock, const std::span<const int32_t> locked_positions) {
+  const auto refuse = [&](const std::string_view why) {
+    util::LogDebug(
+        "[InnerAbility] {} honor reset (rank lock {}, {} locks) "
+        "refused: {}",
+        character_id_, rank_lock, locked_positions.size(), why);
+    socket_->SendPacket(
+        net::packets::wvs_context::CharacterPotentialSetUnlock());
+  };
+  if (const auto refused = CheckCharacterPotentialRequest()) {
+    refuse(*refused);
+    return;
+  }
+  const std::span<const game::character::CharacterPotentialSkill> lines =
+      character_data_->records().character_potential_skills;
+  const uint8_t grade =
+      game::character::GetCharacterPotentialGrade(lines).value_or(0);
+  if (rank_lock != 0 && rank_lock != int32_t{grade}) {
+    refuse("rank lock is not the current rank");
+    return;
+  }
+  if (!locked_positions.empty() &&
+      (rank_lock == 0 || locked_positions.size() >= lines.size())) {
+    refuse("too many locks or no rank lock, StringPool 10054 / 10056");
+    return;
+  }
+  for (size_t index = 0; index < locked_positions.size(); ++index) {
+    const int32_t pos = locked_positions[index];
+    if (!std::ranges::contains(
+            lines, pos, [](const auto& line) { return int32_t{line.pos}; }) ||
+        std::ranges::contains(locked_positions.first(index), pos)) {
+      refuse("a lock is not a line");
+      return;
+    }
+  }
+  const int32_t cost = wz::InnerAbilityInfo::Get().GetResetHonorExp(
+      rank_lock, static_cast<int32_t>(locked_positions.size()));
+  game::character::CharacterDataEx& ex = character_data_->mutable_ex();
+  if (ex.honor_exp < cost) {
+    refuse("not enough Honor EXP, StringPool 10055");
+    return;
+  }
+  ex.honor_exp -= cost;
+  socket_->SendPacket(
+      net::packets::wvs_context::CharacterHonorExp(ex.honor_exp));
+  const game::character::CharacterPotentialLines rolled =
+      game::character::RollCharacterPotentialReset(
+          lines, game::character::CharacterPotentialReset::kHonor,
+          rank_lock != 0, locked_positions, *field_->rng());
+  ApplyCharacterPotentialLines(rolled.view(), true);
+  util::LogInfo("[InnerAbility] {} honor reset for {}: grade {} -> {}",
+                character_id_, cost, grade,
+                game::character::GetCharacterPotentialGrade(
+                    character_data_->records().character_potential_skills)
+                    .value_or(0));
+}
+
+bool User::UnlockCharacterPotentialLine() {
+  util::Rng* rng = field_ != nullptr ? field_->rng() : nullptr;
+  const std::span<const game::character::CharacterPotentialSkill> lines =
+      character_data_->records().character_potential_skills;
+  if (rng == nullptr ||
+      (!lines.empty() && !game::character::GetCharacterPotentialGrade(lines))) {
+    return false;
+  }
+  const std::optional<game::character::CharacterPotentialSkill> line =
+      game::character::RollNewCharacterPotentialLine(lines, *rng);
+  if (!line) {
+    return false;
+  }
+  ApplyCharacterPotentialLines(std::span(&*line, 1), false);
+  util::LogInfo("[InnerAbility] {} unlocked line {}: {} level {} grade {}",
+                character_id_, line->pos, line->skill_id, line->skill_level,
+                line->grade);
+  return true;
+}
+
+bool User::SetCharacterPotentialLine(
+    const game::character::CharacterPotentialSkill& line) {
+  const std::span<const game::character::CharacterPotentialSkill> lines =
+      character_data_->records().character_potential_skills;
+  const wz::SkillEntry* skill = wz::SkillInfo::Get().GetSkill(line.skill_id);
+  const bool pooled = game::constants::GetInnerAbilityIndex(line.skill_id) >= 0;
+  if (line.pos < game::character::kFirstCharacterPotentialPos ||
+      line.pos > std::min(lines.size() + 1,
+                          game::character::kMaxCharacterPotentialLines) ||
+      skill == nullptr || !pooled || line.skill_level < 1 ||
+      line.skill_level > skill->max_level() ||
+      line.grade > static_cast<uint8_t>(
+                       game::character::CharacterPotentialGrade::kLegendary)) {
+    return false;
+  }
+  ApplyCharacterPotentialLines(std::span(&line, 1), false);
+  return true;
+}
+
+void User::ClearCharacterPotentialLines() {
+  character_data_->mutable_records().character_potential_skills.clear();
+  MarkDirty();
+  socket_->SendPacket(net::packets::wvs_context::CharacterPotentialResetAll());
+  ValidateStat();
+}
+
+void User::ApplyCharacterPotentialLines(
+    const std::span<const game::character::CharacterPotentialSkill> lines,
+    const bool excl_unlock) {
+  std::vector<game::character::CharacterPotentialSkill>& records =
+      character_data_->mutable_records().character_potential_skills;
+  for (size_t index = 0; index < lines.size(); ++index) {
+    const game::character::CharacterPotentialSkill& line = lines[index];
+    const auto found = std::ranges::find(
+        records, line.pos, &game::character::CharacterPotentialSkill::pos);
+    if (found != records.end()) {
+      *found = line;
+    } else {
+      records.insert(std::ranges::upper_bound(
+                         records, line.pos, {},
+                         &game::character::CharacterPotentialSkill::pos),
+                     line);
+    }
+    socket_->SendPacket(net::packets::wvs_context::CharacterPotentialSet(
+        line, excl_unlock, index + 1 == lines.size()));
+  }
+  MarkDirty();
+  ValidateStat();
 }
 
 void User::UseItemSlotExtendItem(

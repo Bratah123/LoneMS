@@ -236,6 +236,10 @@ struct PassiveSkillData {
   int32_t cost_mp_r = 0;
   int32_t cost_hp_r = 0;
   int32_t psd_inc_max_dam = 0;
+  // nNoCoolProp: no client code reads it, the server skips a cooltime by it
+  int32_t no_cool_prop = 0;
+  // nDropR: no client code reads it, the server raises the drop chance by it
+  int32_t drop_r = 0;
   std::array<int32_t, kMaxPsdImpr> impr_values{};
   size_t impr_count = 0;
   std::array<KeyedAdditionPsd, kMaxAdditionPsds> addition_psds{};

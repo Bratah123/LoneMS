@@ -98,6 +98,52 @@ LONEMS_COMMAND("pos", kTester, "", "Shows your field and position.") {
                 position.y, position.foothold);
 }
 
+LONEMS_COMMAND("honor", kTester, "<amount>",
+               "Gains (or loses) Honor EXP, raising the Honor Level.") {
+  const std::span<const std::string_view> args = context.args();
+  const std::optional<int32_t> amount =
+      args.size() == 1 ? ParseNumber<int32_t>(args[0]) : std::nullopt;
+  if (!amount || !context.user().IncHonorExp(*amount)) {
+    context.Reply("Usage: !honor <amount>, not 0.");
+    return;
+  }
+  const game::character::CharacterDataEx& ex =
+      context.user().character_data().ex();
+  context.Reply("Honor EXP {}, Honor Level {} ({} earned).", ex.honor_exp,
+                ex.honor_level, ex.honor_exp_earned);
+}
+
+LONEMS_COMMAND("ability", kTester, "<pos> <skill> <level> <grade> | clear",
+               "Sets one inner ability line (grade 0-3), or clears them.") {
+  user::User& user = context.user();
+  const std::span<const std::string_view> args = context.args();
+  if (args.size() == 1 && args[0] == "clear") {
+    user.ClearCharacterPotentialLines();
+    context.Reply("Inner abilities cleared.");
+    return;
+  }
+  const std::optional<uint8_t> pos =
+      args.size() == 4 ? ParseNumber<uint8_t>(args[0]) : std::nullopt;
+  const std::optional<int32_t> skill =
+      args.size() == 4 ? ParseNumber<int32_t>(args[1]) : std::nullopt;
+  const std::optional<uint8_t> level =
+      args.size() == 4 ? ParseNumber<uint8_t>(args[2]) : std::nullopt;
+  const std::optional<uint8_t> grade =
+      args.size() == 4 ? ParseNumber<uint8_t>(args[3]) : std::nullopt;
+  if (!pos || !skill || !level || !grade ||
+      !user.SetCharacterPotentialLine({.pos = *pos,
+                                       .skill_id = *skill,
+                                       .skill_level = *level,
+                                       .grade = *grade})) {
+    context.Reply(
+        "Usage: !ability <pos 1-3, no gap> <70000000-70000062> <level> "
+        "<grade 0-3> | clear");
+    return;
+  }
+  context.Reply("Inner ability {} set to {} level {} grade {}.", *pos, *skill,
+                *level, *grade);
+}
+
 LONEMS_COMMAND("resetcooltimes", kTester, "",
                "Ends every skill cooltime you have running.") {
   const size_t count =
