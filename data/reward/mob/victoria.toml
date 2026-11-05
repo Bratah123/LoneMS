@@ -65,6 +65,7 @@ entries = [
 [[mob]]
 id = 130100  # Stump, level 20
 entries = [
+  { item = 4032460, min = 1, max = 1, prob = 400000, quest = 22529 },  # Refreshing Stump Sap
   { item = 4000003, min = 1, max = 1, prob = 10000 },  # Tree Branch, dump
   { item = 2040402, min = 1, max = 1, prob = 3000 },  # Scroll for Topwear for DEF 10%
   { item = 4020003, min = 1, max = 1, prob = 3000 },  # Emerald Ore
@@ -240,6 +241,7 @@ entries = [
 [[mob]]
 id = 1140130  # Smirking Ghost Stump, level 24
 entries = [
+  { item = 4034066, min = 1, max = 1, prob = 20000, quest = 22532 },  # Smirking Ghost Stump Puppet
   { item = 4000195, min = 1, max = 1, prob = 10000 },  # Seedling, dump
   { item = 4010000, min = 1, max = 1, prob = 3000 },  # Bronze Ore
   { item = 4020007, min = 1, max = 1, prob = 3000 },  # Diamond Ore
@@ -272,6 +274,7 @@ entries = [
   { item = 1442006, min = 1, max = 1, prob = 4000 },  # Iron Ball
   { item = 2870019, min = 1, max = 1, prob = 1000 },  # Pig Familiar
   { item = 2380006, min = 1, max = 1, prob = 10000 },  # Pig Card
+  { item = 4032453, min = 1, max = 1, prob = 400000, quest = 22503 },  # Pork
 ]
 
 [[mob]]
@@ -434,6 +437,7 @@ entries = [
 [[mob]]
 id = 2220100  # Blue Mushroom, level 14
 entries = [
+  { item = 4034067, min = 1, max = 1, prob = 400000, quest = 22555 },  # Blue Mushroom Doll
   { item = 4000009, min = 1, max = 1, prob = 10000 },  # Blue Mushroom Cap, dump
   { item = 2044002, min = 1, max = 1, prob = 3000 },  # Scroll for Two-handed Sword for ATT 10%
   { item = 4010006, min = 1, max = 1, prob = 10000 },  # Gold Ore, dump
@@ -621,6 +625,7 @@ entries = [
 [[mob]]
 id = 2230113  # Surgeon Eye, level 29
 entries = [
+  { item = 4034069, min = 1, max = 1, prob = 400000, quest = 22544 },  # Surgeon Eye Cell Sample
   { item = 4000621, min = 1, max = 1, prob = 10000 },  # Surgeon Eye Tail, dump
   { item = 2000006, min = 1, max = 1, prob = 10000 },  # Mana Elixir, dump
   { item = 2000001, min = 1, max = 1, prob = 10000 },  # Orange Potion, dump
@@ -966,6 +971,7 @@ entries = [
 [[mob]]
 id = 3230101  # Jr. Wraith, level 44
 entries = [
+  { item = 4032463, min = 1, max = 1, prob = 10000, quest = 22548 },  # Document with Clue
   { item = 4010003, min = 1, max = 1, prob = 3000 },  # Adamantium Ore
   { item = 4020004, min = 1, max = 1, prob = 3000 },  # Opal Ore
   { item = 4000035, min = 1, max = 1, prob = 10000 },  # Tablecloth, dump
@@ -1569,6 +1575,7 @@ entries = [
 [[mob]]
 id = 4230100  # Cold Eye, level 28
 entries = [
+  { item = 4034068, min = 1, max = 1, prob = 400000, quest = 22544 },  # Cold Eye Cell Sample
   { item = 4000023, min = 1, max = 1, prob = 10000 },  # Cold Eye Tail, dump
   { item = 4010006, min = 1, max = 1, prob = 3000 },  # Gold Ore
   { item = 4010001, min = 1, max = 1, prob = 3000 },  # Steel Ore
@@ -1615,6 +1622,7 @@ entries = [
 [[mob]]
 id = 4230102  # Wraith, level 45
 entries = [
+  { item = 4032463, min = 1, max = 1, prob = 10000, quest = 22548 },  # Document with Clue
   { item = 4000036, min = 1, max = 1, prob = 10000 },  # Medicine With Weird Vibes, dump
   { item = 4004004, min = 1, max = 1, prob = 3000 },  # Dark Crystal Ore
   { item = 4010001, min = 1, max = 1, prob = 3000 },  # Steel Ore
@@ -2053,6 +2061,7 @@ entries = [
 [[mob]]
 id = 5130102  # Dark Stone Golem, level 16
 entries = [
+  { item = 4034073, min = 1, max = 1, prob = 20000, quest = 22524 },  # Golem Doll
   { item = 4000025, min = 1, max = 1, prob = 10000 },  # Dark Stone Golem Rubble, dump
   { item = 4004004, min = 1, max = 1, prob = 3000 },  # Dark Crystal Ore
   { item = 4020008, min = 1, max = 1, prob = 3000 },  # Black Crystal Ore
@@ -2103,6 +2112,7 @@ entries = [
 [[mob]]
 id = 5150000  # Mixed Golem, level 17
 entries = [
+  { item = 4034073, min = 1, max = 1, prob = 20000, quest = 22524 },  # Golem Doll
   { item = 4000177, min = 1, max = 1, prob = 10000 },  # Mixed Block, dump
   { item = 4010006, min = 1, max = 1, prob = 3000 },  # Gold Ore
   { item = 2022057, min = 1, max = 1, prob = 400000, quest = 9332 },  # Tofu

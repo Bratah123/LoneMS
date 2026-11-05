@@ -58,6 +58,8 @@ enum class AnswerResult : uint8_t {
   kEndChat,
   kRejected,
   kNoConversation,
+  // A direction answer nothing waits for. The conversation stays open
+  kDropped,
 };
 
 class ScriptEngine {
@@ -100,6 +102,10 @@ class ScriptEngine {
 
   int Ask(lua_State* thread, const ScriptSpeaker& speaker,
           ScriptMessage message);
+  // Sends the LP 640 and waits for its answer, at most wait plus the timeout
+  int AskDirection(lua_State* thread, DirectionMessage message,
+                   const net::OutPacket& packet,
+                   std::chrono::steady_clock::duration wait);
   int Require(lua_State* state);
   int End(lua_State* thread, EndAction action);
 
@@ -110,6 +116,9 @@ class ScriptEngine {
   };
 
   Conversation& Acquire();
+  [[nodiscard]] Conversation& OwnConversation(lua_State* thread);
+  AnswerResult AnswerDirection(Conversation& conversation,
+                               net::InPacket& packet);
   // Runs the function and its arguments on top of the thread to the end. A
   // yield is an error. On success the results are left on the thread
   [[nodiscard]] bool RunToEnd(Conversation& conversation, int argument_count,
@@ -117,7 +126,7 @@ class ScriptEngine {
   Conversation* Find(ConversationHandle handle);
   [[nodiscard]] bool PushChunk(lua_State* thread, const CompiledScript& script);
   void Resume(Conversation& conversation, int argument_count);
-  void Close(Conversation& conversation);
+  void Close(Conversation& conversation, bool aborted);
   void Recover(ConversationHandle handle, const std::exception& error,
                int main_top);
   void ResetChunks();

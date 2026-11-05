@@ -28,6 +28,15 @@ enum class YesNoAction : int8_t { kEndChat = -1, kNo = 0, kYes = 1 };
 // OnAskText 0xC44C42, OnAskNumber 0xC45506, OnAskMenu 0xC45746
 enum class InputAction : uint8_t { kEndChat = 0, kAnswered = 1 };
 
+// OnSayImage 0xC444C3: DoModal 1 sends 1, anything else End Chat
+enum class SayImageAction : int8_t { kEndChat = -1, kNext = 1 };
+
+// SendAskAnswer 0x8F78D0 result: 0 refused or failed, 1 done
+enum class DirectionAskResult : uint8_t { kRefused = 0, kDone = 1 };
+
+// A refused camera move or zoom took no time
+constexpr int32_t kRefusedCameraTime = 0;
+
 // OnSay 0xC44098: CUtilDlgEx ctor 0x15D8BA0 keeps it at +5488 as a delay
 constexpr uint32_t kSayNoDelay = 0;
 
@@ -47,6 +56,10 @@ std::expected<ScriptAnswer, AnswerReject> Finish(const net::InPacket& packet,
 }
 
 ScriptMessageType TypeOf(const Say&) { return ScriptMessageType::kSay; }
+
+ScriptMessageType TypeOf(const SayImage&) {
+  return ScriptMessageType::kSayImage;
+}
 
 ScriptMessageType TypeOf(const AskYesNo& message) {
   return message.accept ? ScriptMessageType::kAskAccept
@@ -116,6 +129,24 @@ std::expected<ScriptAnswer, AnswerReject> Say::Validate(
       }
       return Finish(packet, SayPrev{});
     case SayAction::kNext:
+      return Finish(packet, SayNext{});
+  }
+  return std::unexpected(AnswerReject::kMalformed);
+}
+
+void SayImage::Encode(net::OutPacket& packet) const {
+  packet.Encode1(static_cast<uint8_t>(images.size()));
+  for (const std::string& image : images) {
+    packet.EncodeStr(image);
+  }
+}
+
+std::expected<ScriptAnswer, AnswerReject> SayImage::Validate(
+    net::InPacket& packet) {
+  switch (static_cast<SayImageAction>(packet.Decode1())) {
+    case SayImageAction::kEndChat:
+      return Finish(packet, EndChat{});
+    case SayImageAction::kNext:
       return Finish(packet, SayNext{});
   }
   return std::unexpected(AnswerReject::kMalformed);
@@ -302,6 +333,54 @@ std::expected<ScriptAnswer, AnswerReject> ValidateAnswer(
     return std::unexpected(AnswerReject::kMalformed);
   }
   if (type != MessageType(message)) {
+    return std::unexpected(AnswerReject::kWrongType);
+  }
+  return std::visit([&](const auto& value) { return value.Validate(packet); },
+                    message);
+}
+
+std::expected<ScriptAnswer, AnswerReject> DirectionAsk::Validate(
+    net::InPacket& packet) const {
+  const auto answered = static_cast<DirectionAskKind>(packet.Decode1());
+  const auto result = static_cast<DirectionAskResult>(packet.Decode1());
+  if (packet.failed() || (result != DirectionAskResult::kRefused &&
+                          result != DirectionAskResult::kDone)) {
+    return std::unexpected(AnswerReject::kMalformed);
+  }
+  if (answered != kind) {
+    return std::unexpected(AnswerReject::kWrongType);
+  }
+  if (kind != DirectionAskKind::kCamera) {
+    return Finish(packet, result == DirectionAskResult::kDone);
+  }
+  if (result == DirectionAskResult::kRefused) {
+    return Finish(packet, kRefusedCameraTime);
+  }
+  const auto time = static_cast<int32_t>(packet.Decode4());
+  return Finish(packet, time);
+}
+
+std::expected<ScriptAnswer, AnswerReject> MonologueAsk::Validate(
+    net::InPacket& packet) {
+  return Finish(packet, SayNext{});
+}
+
+bool IsDirectionAnswer(const uint8_t type) {
+  return type == static_cast<uint8_t>(DirectionAnswerType::kInGameDirection) ||
+         type == static_cast<uint8_t>(DirectionAnswerType::kMonologue);
+}
+
+std::expected<ScriptAnswer, AnswerReject> ValidateDirectionAnswer(
+    const DirectionMessage& message, net::InPacket& packet) {
+  const auto type = static_cast<DirectionAnswerType>(packet.Decode1());
+  if (packet.failed()) {
+    return std::unexpected(AnswerReject::kMalformed);
+  }
+  const DirectionAnswerType expected =
+      std::holds_alternative<MonologueAsk>(message)
+          ? DirectionAnswerType::kMonologue
+          : DirectionAnswerType::kInGameDirection;
+  if (type != expected) {
     return std::unexpected(AnswerReject::kWrongType);
   }
   return std::visit([&](const auto& value) { return value.Validate(packet); },

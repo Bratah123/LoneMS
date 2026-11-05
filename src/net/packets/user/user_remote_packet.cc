@@ -7,6 +7,7 @@
 
 #include "game/combat/calc_damage/attack_post_step.h"
 #include "game/combat/combat.h"
+#include "game/constants/evan_constants.h"
 #include "game/guild/guild_mark.h"
 #include "net/opcodes.h"
 #include "net/packet.h"
@@ -306,6 +307,18 @@ OutPacket UserGuildMarkChanged(const uint32_t character_id,
   packet.Encode1(mark.mark_bg_color);
   packet.Encode2(mark.mark);
   packet.Encode1(mark.mark_color);
+  return packet;
+}
+
+OutPacket UserDragonGlide(const uint32_t character_id,
+                          const game::constants::DragonGlideMode mode,
+                          const int32_t vehicle_id) {
+  OutPacket packet(opcode::Server::kUserDragonGlide);
+  packet.Encode4(character_id);
+  packet.Encode4(static_cast<uint32_t>(mode));
+  if (mode == game::constants::DragonGlideMode::kStart) {
+    packet.Encode4(static_cast<uint32_t>(vehicle_id));
+  }
   return packet;
 }
 

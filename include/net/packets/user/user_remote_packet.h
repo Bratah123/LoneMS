@@ -6,6 +6,7 @@
 
 #include "game/combat/combat.h"
 #include "game/combat/grenade.h"
+#include "game/constants/evan_constants.h"
 #include "game/guild/guild_mark.h"
 #include "net/packet.h"
 
@@ -56,6 +57,11 @@ struct RemoteAttacker {
 
 // CUserRemote::OnDestroyGrenade 0x15685B0 (LP 563)
 [[nodiscard]] OutPacket UserDestroyGrenade(uint32_t character_id, uint32_t key);
+
+// CUserRemote::OnDragonGlide 0x1568EB0 (LP 559): the vehicle only on a start
+[[nodiscard]] OutPacket UserDragonGlide(uint32_t character_id,
+                                        game::constants::DragonGlideMode mode,
+                                        int32_t vehicle_id);
 
 }  // namespace lonems::net::packets::user_remote
 

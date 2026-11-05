@@ -8,6 +8,7 @@ namespace lonems::script {
 // CScriptMan::OnScriptMessage 0xC4B230 switch. v162.4 values, not KMST SM_*
 enum class ScriptMessageType : uint8_t {
   kSay = 0,
+  kSayImage = 1,
   kAskYesNo = 2,
   kAskText = 3,
   kAskNumber = 4,
@@ -17,6 +18,21 @@ enum class ScriptMessageType : uint8_t {
   kAskPetAll = 13,
   kAskActionPetEvolution = 14,
   kAskAccept = 16,
+};
+
+// CP 136 first bytes the direction system sends instead of a message type
+enum class DirectionAnswerType : uint8_t {
+  // CInGameDirectionEvent::SendAskAnswer 0x8F78D0
+  kInGameDirection = 0x13,
+  // The monologue windows, 0xE5AC30 and 0xE5ACB0
+  kMonologue = 0x25,
+};
+
+// CInGameDirectionEvent::SendAskAnswer 0x8F78D0 second byte
+enum class DirectionAskKind : uint8_t {
+  kDelay = 1,
+  kPatternInput = 2,
+  kCamera = 3,
 };
 
 // Param bits of v176 servers. v162.4 OnSay 0xC44010 reads 0x4 and 0x20 only

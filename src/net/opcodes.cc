@@ -1463,7 +1463,7 @@ struct ServerOpcodeName {
   std::string_view name;
 };
 
-constexpr std::array<ServerOpcodeName, 1122> kServerOpcodeNames = {{
+constexpr std::array<ServerOpcodeName, 1128> kServerOpcodeNames = {{
     ServerOpcodeName{.opcode = opcode::Server::kCheckPasswordResult,
                      .name = "kCheckPasswordResult"},
     ServerOpcodeName{.opcode = opcode::Server::kGuestIDLoginResult,
@@ -2405,12 +2405,22 @@ constexpr std::array<ServerOpcodeName, 1122> kServerOpcodeNames = {{
                      .name = "kPetModified"},
     ServerOpcodeName{.opcode = opcode::Server::kPetActionCommand,
                      .name = "kPetActionCommand"},
+    ServerOpcodeName{.opcode = opcode::Server::kDragonEnterField,
+                     .name = "kDragonEnterField"},
+    ServerOpcodeName{.opcode = opcode::Server::kDragonMove,
+                     .name = "kDragonMove"},
+    ServerOpcodeName{.opcode = opcode::Server::kAndroidEnterField,
+                     .name = "kAndroidEnterField"},
     ServerOpcodeName{.opcode = opcode::Server::kAndroidMove,
                      .name = "kAndroidMove"},
     ServerOpcodeName{.opcode = opcode::Server::kAndroidActionSet,
                      .name = "kAndroidActionSet"},
     ServerOpcodeName{.opcode = opcode::Server::kAndroidModified,
                      .name = "kAndroidModified"},
+    ServerOpcodeName{.opcode = opcode::Server::kAndroidLeaveField,
+                     .name = "kAndroidLeaveField"},
+    ServerOpcodeName{.opcode = opcode::Server::kFoxManEnterField,
+                     .name = "kFoxManEnterField"},
     ServerOpcodeName{.opcode = opcode::Server::kFoxManMove,
                      .name = "kFoxManMove"},
     ServerOpcodeName{.opcode = opcode::Server::kFoxManExclResult,
@@ -2419,6 +2429,8 @@ constexpr std::array<ServerOpcodeName, 1122> kServerOpcodeNames = {{
                      .name = "kFoxManShowChangeEffect"},
     ServerOpcodeName{.opcode = opcode::Server::kFoxManModified,
                      .name = "kFoxManModified"},
+    ServerOpcodeName{.opcode = opcode::Server::kFoxManLeaveField,
+                     .name = "kFoxManLeaveField"},
     ServerOpcodeName{.opcode = opcode::Server::kFamiliarEnterField,
                      .name = "kFamiliarEnterField"},
     ServerOpcodeName{.opcode = opcode::Server::kFamiliarMove,

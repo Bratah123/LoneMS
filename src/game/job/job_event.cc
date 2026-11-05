@@ -4,6 +4,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string_view>
 #include <vector>
 
@@ -28,6 +29,34 @@ constexpr auto kJobEventsWithoutCaller =
 std::array<std::vector<JobEventEntry>, kJobEventCount>& JobEventHooks() {
   static std::array<std::vector<JobEventEntry>, kJobEventCount> hooks;
   return hooks;
+}
+
+struct JobSkillGateEntry {
+  JobScope scope;
+  JobSkillGateHook hook;
+};
+
+std::vector<JobSkillGateEntry>& JobSkillGates() {
+  static std::vector<JobSkillGateEntry> gates;
+  return gates;
+}
+
+bool FreezeJobSkillGates() {
+  std::vector<JobSkillGateEntry>& gates = JobSkillGates();
+  std::ranges::stable_sort(gates, {}, [](const JobSkillGateEntry& entry) {
+    return entry.scope.kind();
+  });
+  bool valid = true;
+  for (size_t i = 0; i < gates.size(); ++i) {
+    for (size_t j = 0; j < i; ++j) {
+      if (gates[j].scope == gates[i].scope) {
+        util::LogError("[Job] two skill gates with one scope");
+        valid = false;
+      }
+    }
+  }
+  gates.shrink_to_fit();
+  return valid;
 }
 
 }  // namespace
@@ -102,7 +131,11 @@ bool FreezeJobEvents() {
     hooks.shrink_to_fit();
     total += hooks.size();
   }
-  util::LogInfo("[Job] {} job event hooks registered", total);
+  if (!FreezeJobSkillGates()) {
+    valid = false;
+  }
+  util::LogInfo("[Job] {} job event hooks and {} skill gates registered", total,
+                JobSkillGates().size());
   return valid;
 }
 
@@ -118,6 +151,25 @@ void RunJobEvent(user::User& user, const JobEvent event,
       entry.hook(user, data);
     }
   }
+}
+
+void RegisterJobSkillGate(const JobScope scope, const JobSkillGateHook hook) {
+  JobSkillGates().push_back({.scope = scope, .hook = hook});
+}
+
+std::optional<std::string_view> CheckJobSkillGates(const user::User& user,
+                                                   const int32_t skill_id) {
+  const int32_t job = user.character_data().character_stat().job;
+  for (const JobSkillGateEntry& entry : JobSkillGates()) {
+    if (!entry.scope.Matches(job)) {
+      continue;
+    }
+    if (const std::optional<std::string_view> refused =
+            entry.hook(user, skill_id)) {
+      return refused;
+    }
+  }
+  return std::nullopt;
 }
 
 }  // namespace lonems::game::job

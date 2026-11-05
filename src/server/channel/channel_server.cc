@@ -137,6 +137,10 @@ ChannelServer::ChannelServer(
                               MakePartyCharacter(user).field_id);
     RunFieldEnterScripts(*this, user);
   });
+  field_manager_.set_on_reactor_destroyed(
+      [this](user::User& user, const game::field::ReactorHitResult& hit) {
+        RunReactorScript(*this, user, hit);
+      });
 }
 
 void ChannelServer::Start() {

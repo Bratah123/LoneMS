@@ -83,6 +83,12 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserSelectNpc) {
   client.clear_conversation();
   const game::npc::Npc* npc = field->npc_pool().Find(object_id);
   if (npc == nullptr) {
+    // CDragon::NeedToTalk 0x6EA550: a click on the dragon sends Mir's template
+    if (const auto template_id = static_cast<int32_t>(object_id);
+        client.HasCompanionNpc(template_id)) {
+      client.set_selected_npc_object_id(0);
+      StartNpcConversation(server, client, template_id);
+    }
     return;
   }
   client.set_selected_npc_object_id(object_id);
@@ -132,8 +138,8 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserPortalScriptRequest) {
     return;
   }
   client.clear_conversation();
-  script::ConversationStart start =
-      MakeScriptStart(script::ScriptType::kPortal, portal->script, client);
+  script::ConversationStart start = MakeScriptStart(
+      server, script::ScriptType::kPortal, portal->script, client);
   start.portal =
       script::Portal{.portal = portal, .field_id = field->field_id()};
   const auto started =

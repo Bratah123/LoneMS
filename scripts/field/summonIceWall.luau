@@ -1,0 +1,2 @@
+--!strict
+-- Cave of Silence (914100022), every entry: the Ice Wall is the stopIceWall2 portals, so nothing spawns here

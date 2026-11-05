@@ -485,6 +485,16 @@ int32_t GetMagicAttackCount(const AttackCountInput& input) {
   return AddBoltSurplus(skills, input.job, count);
 }
 
+// TryDoingBodyAttack 0x151BCCD: max(attackCount, 1) with no other step
+int32_t GetBodyAttackCount(const AttackCountInput& input) {
+  if (input.entry == nullptr) {
+    return 1;
+  }
+  return std::max(DamageBranchContext::LevelData(input.entry, input.skill_level)
+                      .attack_count(),
+                  1);
+}
+
 // The Shadow Partner flag each sender reads before its copies
 bool HasShadowPartner(const AttackCountInput& input) {
   if (input.temporary->GetValue(stat::CharacterTemporaryStat::kShadowPartner) ==
@@ -505,6 +515,11 @@ int32_t GetCopies(const AttackCountInput& input, const bool shadow_partner) {
                  : 1;
     case AttackType::kMagic:
       return IsLarknessMultiple(input.skill_id, input.job, *input.temporary)
+                 ? kDoubledCopies
+                 : 1;
+    case AttackType::kBody:
+      // TryDoingBodyAttack 0x151BD01 copies for Shadow Partner alone
+      return shadow_partner && !IsMirrorExceptedSkill(input.skill_id)
                  ? kDoubledCopies
                  : 1;
     default:
@@ -751,6 +766,9 @@ AttackCount GetAttackCount(const AttackCountInput& input) {
       break;
     case AttackType::kMagic:
       count.attack_count = GetMagicAttackCount(input);
+      break;
+    case AttackType::kBody:
+      count.attack_count = GetBodyAttackCount(input);
       break;
     default:
       count.attack_count = GetMeleeAttackCount(input);

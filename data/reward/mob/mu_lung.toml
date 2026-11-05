@@ -707,5 +707,17 @@ entries = [
   { item = 4000293, min = 1, max = 1, prob = 400000 },  # Bellflower
   { item = 4000294, min = 1, max = 1, prob = 400000 },  # 100-Year-Old Bellflower
   { item = 2871088, min = 1, max = 1, prob = 5000 },  # King Centipede Familiar
-  { item = 2388140, min = 1, max = 1, prob = 10000 },  # King Centipede Card 
+  { item = 2388140, min = 1, max = 1, prob = 10000 },  # King Centipede Card
+]
+
+[[mob]]
+id = 9300884  # Jar, level 81 (Back Yard Jars 925110010, Making the Unbreakable Porcelain 22409)
+entries = [
+  { item = 4000291, min = 1, max = 1, prob = 400000, quest = 22409 },  # Broken Piece of Pot
+]
+
+[[mob]]
+id = 9300885  # Ginseng Jar, level 83 (Back Yard Jars 925110010, Making the Unbreakable Porcelain 22409)
+entries = [
+  { item = 4000292, min = 1, max = 1, prob = 400000, quest = 22409 },  # Ginseng-Boiled Water
 ]

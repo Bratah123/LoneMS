@@ -7,7 +7,6 @@
 #include <string_view>
 
 #include "net/packet.h"
-#include "user/direction_mode.h"
 
 namespace lonems::game::field {
 struct B2BodyRequest;
@@ -313,18 +312,8 @@ struct SkillAffectedSelect {
                                                 int32_t r_y,
                                                 std::string_view scene);
 
-// CUserLocal::OnSetDirectionMode 0x148B810 -> CWvsContext m_bDirectionMode.
-// set false with a delay releases it that many ms later
-[[nodiscard]] OutPacket SetDirectionMode(bool set, int32_t delay_ms);
-
-// CUserLocal::OnSetInGameDirectionMode 0x1504C60 -> CWvsContext
-// m_bInGameDirectionMode (+0x6024), which CInGameDirectionEvent requires
-[[nodiscard]] OutPacket SetInGameDirectionMode(bool set);
-
-// CInGameDirectionEvent::OnInGameDirectionEvent 0x8F7FF0 case 16. Ignored
-// while the in-game direction mode is off
-[[nodiscard]] OutPacket InGameDirectionEventForcedFlip(
-    ::lonems::user::InGameForcedFlip flip);
+// 0x14659E0 case 28 -> an Effect.wz animation over the user
+[[nodiscard]] OutPacket UserEffectLocalAvatarOriented(std::string_view path);
 
 // CUserLocal::OnChatMsg 0x14CCC70: one line in the local chat log
 [[nodiscard]] OutPacket UserChatMsg(ChatLogType type, std::string_view text);

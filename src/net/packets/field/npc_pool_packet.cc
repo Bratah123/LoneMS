@@ -1,7 +1,10 @@
 #include "net/packets/field/npc_pool_packet.h"
 
 #include <cstdint>
+#include <span>
+#include <string_view>
 
+#include "game/field/field_data.h"
 #include "game/field/move_path.h"
 #include "game/npc/npc.h"
 #include "net/opcodes.h"
@@ -45,6 +48,69 @@ OutPacket NpcMove(const game::npc::Npc& npc, const int8_t action,
   if (npc.moves() && path != nullptr) {
     path->Encode(packet, false);
   }
+  return packet;
+}
+
+namespace {
+
+// CNpc::SetSpecialAction 0xB5B060 a4: plays at once, not via the move path
+constexpr bool kNpcActionLocal = true;
+
+}  // namespace
+
+OutPacket NpcSetForceMove(const uint32_t object_id,
+                          const NpcForceMoveDirection direction,
+                          const int32_t distance, const int32_t speed) {
+  OutPacket packet(opcode::Server::kNpcSetForceMove);
+  packet.Encode4(object_id);
+  packet.Encode4(static_cast<uint32_t>(direction));
+  packet.Encode4(static_cast<uint32_t>(distance));
+  packet.Encode4(static_cast<uint32_t>(speed));
+  return packet;
+}
+
+OutPacket ForceFlipByScript(const uint32_t object_id, const int32_t flip) {
+  OutPacket packet(opcode::Server::kForceFlipByScript);
+  packet.Encode4(object_id);
+  packet.Encode4(static_cast<uint32_t>(flip));
+  return packet;
+}
+
+OutPacket NpcViewOrHide(const uint32_t object_id,
+                        const game::npc::NpcView& view) {
+  OutPacket packet(opcode::Server::kNpcViewOrHide);
+  packet.Encode4(object_id);
+  packet.Encode1(view.view ? 1 : 0);
+  packet.Encode1(view.name_tag ? 1 : 0);
+  return packet;
+}
+
+OutPacket ImitatedNpcData(
+    const std::span<const game::field::FieldImitatedNpc> npcs) {
+  OutPacket packet(opcode::Server::kImitatedNPCData);
+  packet.Encode1(static_cast<uint8_t>(npcs.size()));
+  for (const game::field::FieldImitatedNpc& npc : npcs) {
+    packet.Encode4(static_cast<uint32_t>(npc.template_id));
+    packet.EncodeStr(npc.name);
+    npc.look.Encode(packet);
+  }
+  return packet;
+}
+
+OutPacket NpcSpecialActionReset(const uint32_t object_id) {
+  OutPacket packet(opcode::Server::kNpcSpecialActionReset);
+  packet.Encode4(object_id);
+  return packet;
+}
+
+OutPacket NpcSpecialAction(const uint32_t object_id,
+                           const std::string_view action,
+                           const int32_t repeat_ms) {
+  OutPacket packet(opcode::Server::kNpcSpecialAction);
+  packet.Encode4(object_id);
+  packet.EncodeStr(action);
+  packet.Encode4(static_cast<uint32_t>(repeat_ms));
+  packet.Encode1(kNpcActionLocal ? 1 : 0);
   return packet;
 }
 

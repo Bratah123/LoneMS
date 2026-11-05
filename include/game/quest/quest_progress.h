@@ -10,18 +10,23 @@
 #include <vector>
 
 #include "wz/quest_info.h"
+#include "wz/wz_package.h"
 
 namespace lonems::game::quest {
 
 // Reverse indexes over Quest.wz, built once from QuestInfo
 class QuestIndex {
  public:
-  [[nodiscard]] static QuestIndex Build(const wz::QuestInfo& quests);
+  [[nodiscard]] static QuestIndex Build(const wz::QuestInfo& quests,
+                                        const wz::WzPackage& mob_wz);
   // Built on the first call. main calls it before any game thread runs
   [[nodiscard]] static const QuestIndex& Get();
 
   // Quests whose complete demand counts this mob
   [[nodiscard]] std::span<const uint16_t> QuestsByMob(int32_t mob_id) const;
+  // Mob.wz QuestCountGroup ids a kill demand names that count this mob
+  [[nodiscard]] std::span<const int32_t> QuestCountGroupsOf(
+      int32_t mob_id) const;
   // Quests whose complete demand asks for this item
   [[nodiscard]] std::span<const uint16_t> QuestsByItem(int32_t item_id) const;
   // autoStart, autoAccept and normalAutoStart quests the client may request
@@ -36,12 +41,15 @@ class QuestIndex {
     uint32_t count = 0;
   };
 
-  [[nodiscard]] static std::span<const uint16_t> Find(
-      const std::vector<Range>& ranges, const std::vector<uint16_t>& quests,
+  template <typename Value>
+  [[nodiscard]] static std::span<const Value> Find(
+      const std::vector<Range>& ranges, const std::vector<Value>& values,
       int32_t key);
 
   std::vector<Range> mob_ranges_;
   std::vector<uint16_t> mob_quests_;
+  std::vector<Range> group_ranges_;
+  std::vector<int32_t> groups_;
   std::vector<Range> item_ranges_;
   std::vector<uint16_t> item_quests_;
   std::vector<uint16_t> auto_start_;

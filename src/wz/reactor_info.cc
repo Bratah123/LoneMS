@@ -19,6 +19,9 @@ namespace lonems::wz {
 
 namespace {
 
+// Reactor.wz events number their args 0 to 14 at most
+constexpr int32_t kMaxReactorEventArgs = 32;
+
 std::optional<int32_t> ParseNumber(const std::string_view text) {
   int32_t value = 0;
   const auto [end, error] =
@@ -91,10 +94,18 @@ ReactorInfo ReactorInfo::Load(const WzPackage& reactor_wz) {
           continue;
         }
         const size_t first_arg = info.ints_.size();
+        // By name: nine events list "2" or "1" before "0", absent ones are 0
         for (const WzProperty arg : event) {
-          if (ParseNumber(arg.name()) && arg.type() == WzNodeType::kInt) {
-            info.ints_.push_back(arg.GetInt(0));
+          const std::optional<int32_t> slot = ParseNumber(arg.name());
+          if (!slot || *slot < 0 || *slot >= kMaxReactorEventArgs ||
+              arg.type() != WzNodeType::kInt) {
+            continue;
           }
+          const size_t at = first_arg + static_cast<size_t>(*slot);
+          if (info.ints_.size() <= at) {
+            info.ints_.resize(at + 1, 0);
+          }
+          info.ints_[at] = arg.GetInt(0);
         }
         event_args.push_back(
             {.offset = first_arg, .count = info.ints_.size() - first_arg});

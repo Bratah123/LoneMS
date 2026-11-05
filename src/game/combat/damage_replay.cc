@@ -48,6 +48,10 @@ using skill::SkillId;
 constexpr int32_t kSoulDungeonFieldType = 96;
 // TryDoingMeleeAttack 0x14E54F9: nAttackDistance when it computes none
 constexpr int32_t kNoAttackDistance = -1;
+// TryDoingBodyAttack 0x151BC05: the nAction both P/MDamageForPvM calls get
+constexpr int32_t kBodyAttackAction = 0;
+// TryDoingBodyAttack pushes tKeyDown 0 at 0x151C2E1 and 0x151C16D
+constexpr int32_t kBodyAttackKeyDown = 0;
 // The attack target byte carries CMob +2124 in its low seven bits
 constexpr uint8_t kCalcDamageStatIndexMask = 0x7F;
 // is_admin_job 0x6A0380: get_job_category 9
@@ -76,6 +80,11 @@ constexpr std::array kInstantKillSkills = {
     SkillId::kCrossbowMasterSnipe,
     SkillId::kCaptainBrainScrambler,
 };
+
+// The melee (0x14E5960) and body (0x151C2E0) senders pass nReincarnation
+bool PassesReincarnation(const AttackType type) {
+  return type == AttackType::kMelee || type == AttackType::kBody;
+}
 
 // TryDoingMeleeAttack 0x14E5874: is_admin_job or Job_IsIn61To63 -> bInvincible
 bool IsInvincibleAttacker(const int32_t job) {
@@ -196,7 +205,9 @@ CalcDamageAttack TargetAttack(const AttackReplayInput& input,
   CalcDamageAttack attack = input.attack;
   attack.attack_distance =
       GetAttackDistance(input, index).value_or(kNoAttackDistance);
-  attack.alone = !input.magic && index < input.request->targets.size() &&
+  // TryDoingBodyAttack 0x151C2AD pushes bAlone 0
+  attack.alone = !input.magic && input.request->type != AttackType::kBody &&
+                 index < input.request->targets.size() &&
                  input.request->targets[index].alone != 0 &&
                  input.skills != nullptr &&
                  MayAttackAlone(*input.request, *input.skills, input.user.job);
@@ -552,6 +563,10 @@ CalcDamageAttack MakeCalcDamageAttack(
       attack.shadow_partner ? request.hit_count / 2 : request.hit_count;
   attack.key_down = static_cast<int32_t>(request.keydown);
   attack.attack_time = literal_site ? 0 : request.update_time;
+  if (request.type == AttackType::kBody) {
+    attack.action = kBodyAttackAction;
+    attack.key_down = kBodyAttackKeyDown;
+  }
   // TryDoingShootAttack 0x14F8005 passes 0 for both
   if (request.type == AttackType::kMelee) {
     attack.add_attack = request.add_attack_proc != 0;
@@ -598,9 +613,7 @@ AttackReplayInput MakeAttackReplayInput(
       .magic_input = MakeMDamageInput(character, psd, request.skill_id),
       .support = GetLiveInputSupport(basic, psd, skills),
   };
-  if (request.type == AttackType::kBody) {
-    input.support = CalcDamageSupport::kBodyAttack;
-  } else if (IsZeroSkill(request.skill_id) && request.zero_tag != 0) {
+  if (IsZeroSkill(request.skill_id) && request.zero_tag != 0) {
     input.support = CalcDamageSupport::kZeroTagAssist;
   } else if (IsServerTriggeredAttackSkill(request.skill_id)) {
     input.support = CalcDamageSupport::kServerTriggeredAttack;
@@ -615,8 +628,7 @@ AttackReplayInput MakeAttackReplayInput(
   input.user.character_id = static_cast<int32_t>(session.character_id);
   input.user.party_id =
       site == CalcDamageCallSite::kShootMagic ? 0 : session.party_id;
-  // Only the melee sender passes nReincarnation (0x14E5960)
-  if (session.skill_values != nullptr && request.type == AttackType::kMelee) {
+  if (session.skill_values != nullptr && PassesReincarnation(request.type)) {
     input.user.reincarnation =
         skill::GetReincarnationDamage(*session.skill_values);
   }
@@ -660,6 +672,11 @@ AttackReplayInput MakeAttackReplayInput(
       input.support = CalcDamageSupport::kLineCount;
     }
   }
+  // TryDoingBodyAttack 0x151C1C5 gives MDamageForPvM nAttackCount as lines
+  if (request.type == AttackType::kBody && magic) {
+    input.attack.lines = std::min(input.attack.attack_count,
+                                  static_cast<int32_t>(kMaxAttackHits));
+  }
   return input;
 }
 
@@ -680,8 +697,7 @@ ReplayVariant MakeCalcDamageValuesVariant(
     const skill::SkillValues& values, const ReplayVariantKind kind,
     const int32_t tag) {
   ReplayVariant variant = MakeBaseVariant(input, kind, tag);
-  // Only the melee sender passes nReincarnation (0x14E5960)
-  if (input.request != nullptr && input.request->type == AttackType::kMelee) {
+  if (input.request != nullptr && PassesReincarnation(input.request->type)) {
     variant.reincarnation = skill::GetReincarnationDamage(values);
   }
   variant.dragon_fury = skill::GetDragonFury(values);
@@ -912,8 +928,8 @@ int32_t GetTargetAttackCount(const AttackReplayInput& input, const bool boss) {
 AttackPostStep MakeAttackPostStep(const AttackReplayInput& input,
                                   const ReplayTarget& target) {
   const AttackRequest& request = *input.request;
-  const bool melee = input.site == CalcDamageCallSite::kMeleePhysical ||
-                     input.site == CalcDamageCallSite::kMeleeMagic;
+  // TryDoingBodyAttack 0x151C421 passes AdjustDamageDecRate bByTarget 0
+  const bool melee = request.type == AttackType::kMelee;
   const bool shoot = input.site == CalcDamageCallSite::kShootPhysical ||
                      input.site == CalcDamageCallSite::kShootMagic;
   AttackPostStep step;

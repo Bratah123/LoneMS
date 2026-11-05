@@ -34,7 +34,6 @@
 #include "script/binding/user.h"
 #include "script/conversation.h"
 #include "script/script_engine.h"
-#include "user/direction_mode.h"
 #include "user/user.h"
 #include "world/alliance/alliance.h"
 #include "world/guild/guild.h"
@@ -694,44 +693,6 @@ LONEMS_SCRIPT_METHOD(User, disbandGuild, "(self) -> boolean") {
 LONEMS_SCRIPT_METHOD(User, openGuildMark, "(self) -> ()") {
   ResolveUser(self, args.state()).OpenGuildMarkInput();
   return ScriptArgs::Return();
-}
-
-LONEMS_SCRIPT_METHOD(User, setDirectionMode,
-                     "(self, set: boolean, delay: number?) -> ()") {
-  const bool set = args.OptBool(1, true);
-  const int32_t delay_ms = args.OptInt(2, 0);
-  if (delay_ms < 0) {
-    luaL_error(args.state(), "setDirectionMode delay must not be negative");
-  }
-  ResolveUser(self, args.state()).SetDirectionMode(set, delay_ms);
-  return ScriptArgs::Return();
-}
-
-LONEMS_SCRIPT_METHOD(User, setInGameDirectionMode,
-                     "(self, set: boolean?) -> ()") {
-  ResolveUser(self, args.state()).SetInGameDirectionMode(args.OptBool(1, true));
-  return ScriptArgs::Return();
-}
-
-LONEMS_SCRIPT_METHOD(User, forceFlip, "(self, facing: string) -> boolean") {
-  const std::string_view facing = args.CheckString(1);
-  auto flip = user::InGameForcedFlip::kNone;
-  if (facing == "left") {
-    flip = user::InGameForcedFlip::kLeft;
-  } else if (facing == "right") {
-    flip = user::InGameForcedFlip::kRight;
-  } else if (facing != "none") {
-    luaL_error(args.state(), "forceFlip facing must be left, right or none");
-  }
-  return args.Return(ResolveUser(self, args.state()).SetForcedFlip(flip));
-}
-
-LONEMS_SCRIPT_METHOD(User, showReservedEffect,
-                     "(self, scene: string) -> boolean") {
-  const std::string_view scene = args.CheckString(1);
-  return args.Return(
-      ResolveUser(self, args.state())
-          .ShowReservedEffect(scene, std::chrono::steady_clock::now()));
 }
 
 LONEMS_SCRIPT_PROPERTY(User, guildMaxMembers, "number") {

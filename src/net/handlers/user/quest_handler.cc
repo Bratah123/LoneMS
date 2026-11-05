@@ -1,11 +1,18 @@
+#include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
+#include <span>
 #include <tuple>
 
+#include "game/character/character_stat.h"
 #include "game/field/field.h"
 #include "game/field/field_manager.h"
 #include "game/field/field_state.h"
 #include "game/field/pool/npc_pool.h"
+#include "game/inventory/inventory.h"
+#include "game/inventory/inventory_change.h"
+#include "game/quest/quest_act.h"
 #include "game/quest/quest_demand.h"
 #include "net/packet.h"
 #include "net/packet_handler.h"
@@ -17,6 +24,7 @@
 #include "util/log.h"
 #include "util/time.h"
 #include "wz/field_info.h"
+#include "wz/item_info.h"
 #include "wz/quest_info.h"
 
 namespace lonems::server {
@@ -39,6 +47,10 @@ constexpr int32_t kNoDeliveryItem = 0;
 constexpr int32_t kNoDeliveryItemAutoComplete = -1;
 // PlanAct selection when no prop -1 reward was chosen
 constexpr int32_t kNoRewardSelection = -1;
+// Distinct lost items one request gives back, one plan's requests at most
+constexpr size_t kMaxLostItems = game::inventory::kMaxPlanRequests;
+// CQuest::LoadReward 0xBE5A90: prop 0 is given always, others by a roll or pick
+constexpr int32_t kGuaranteedActItemProp = 0;
 
 using net::packets::quest::QuestActRequest;
 
@@ -69,13 +81,14 @@ void TransferAfterAct(ChannelServer& server, user::User& user,
                                       game::field::FieldClock::now());
 }
 
-// A demand NPC must stand in the user's field. An auto start needs no NPC
+// The demand NPC stands here or is the companion. An auto start needs none
 bool IsDemandNpcHere(const user::User& user, const wz::QuestTemplate& quest,
                      const int32_t npc_template_id, const bool complete) {
   const wz::QuestDemand& demand =
       complete ? quest.complete_demand() : quest.start_demand();
   if (demand.npc() == 0 || npc_template_id == 0 ||
-      (!complete && game::quest::IsAutoStartQuest(quest))) {
+      (!complete && game::quest::IsAutoStartQuest(quest)) ||
+      user.HasCompanionNpc(npc_template_id)) {
     return true;
   }
   return user.field() != nullptr &&
@@ -174,8 +187,29 @@ void HandleQuestScript(ChannelServer& server, user::User& user,
               mode == QuestRequest::kCompleteScript);
 }
 
+// The start act copies missing, only of an item every start gives, else 0
+int32_t LostItemCount(const user::User& user, const wz::QuestAct& start_act,
+                      const int32_t item_id) {
+  const game::character::CharacterStat& stat =
+      user.character_data().character_stat();
+  const wz::ItemTemplate* item = wz::ItemInfo::Get().GetItem(item_id);
+  if (item == nullptr || item->quest() == 0) {
+    return 0;
+  }
+  for (const wz::QuestActItem& act_item : start_act.items) {
+    if (act_item.id == item_id && act_item.count > 0 &&
+        act_item.prop == kGuaranteedActItemProp &&
+        game::quest::IsActItemForCharacter(act_item, stat.job, stat.gender)) {
+      const int32_t held =
+          game::inventory::GetItemCount(user.character_data(), item_id);
+      return std::max(act_item.count - held, 0);
+    }
+  }
+  return 0;
+}
+
 // CQuest::OnCompleteQuestFailed 0xBEC230: u16 quest, u32 n, n x u32 item
-void HandleLostItem(const user::User& user, net::InPacket& packet) {
+void HandleLostItem(user::User& user, net::InPacket& packet) {
   const uint16_t quest_id = packet.Decode2();
   const uint32_t count = packet.Decode4();
   const wz::QuestTemplate* quest = FindQuest(quest_id);
@@ -184,8 +218,43 @@ void HandleLostItem(const user::User& user, net::InPacket& packet) {
       packet.remaining() != count * sizeof(uint32_t)) {
     return;
   }
-  util::LogWarn("[Channel] {} asks for {} lost items of quest {}: not handled",
-                user.character_id(), count, quest_id);
+  if (game::quest::GetQuestState(user.character_data(), quest_id) !=
+      game::quest::QuestState::kPerform) {
+    util::LogInfo("[Quest] {} lost items of quest {} refused: not started",
+                  user.character_id(), quest_id);
+    return;
+  }
+  std::array<user::ItemDelta, kMaxLostItems> gains{};
+  size_t gain_count = 0;
+  for (uint32_t index = 0; index < count; ++index) {
+    const auto item_id = static_cast<int32_t>(packet.Decode4());
+    const auto given = std::span(gains).first(gain_count);
+    if (std::ranges::contains(given, item_id, &user::ItemDelta::item_id)) {
+      continue;
+    }
+    if (const int32_t lost = LostItemCount(user, quest->start_act(), item_id);
+        lost > 0 && gain_count < gains.size()) {
+      gains[gain_count++] = {.item_id = item_id, .count = lost};
+    }
+  }
+  if (gain_count == 0) {
+    util::LogInfo("[Quest] {} lost items of quest {} refused: none is lost",
+                  user.character_id(), quest_id);
+    return;
+  }
+  if (const auto error =
+          user.ExchangeItems(std::span(gains).first(gain_count), 0, true)) {
+    util::LogInfo("[Quest] {} lost items of quest {} refused: error {}",
+                  user.character_id(), quest_id, static_cast<int32_t>(*error));
+    if (*error == game::inventory::InventoryError::kInventoryFull) {
+      user.socket().SendPacket(
+          net::packets::quest::UserQuestResultActFailedInventory(quest_id,
+                                                                 true));
+    }
+    return;
+  }
+  util::LogInfo("[Quest] {} got back {} lost items of quest {}",
+                user.character_id(), gain_count, quest_id);
 }
 
 }  // namespace

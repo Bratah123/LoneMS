@@ -192,6 +192,17 @@ add_library(lonems_core OBJECT
     src/game/reward/reward.cc
     src/game/job/job.cc
     src/game/job/job_event.cc
+    src/game/job/job_remote_view.cc
+    src/game/skill/heroes/evan/evan.cc
+    src/game/skill/heroes/evan/evan2.cc
+    src/game/skill/heroes/evan/evan3.cc
+    src/game/skill/heroes/evan/evan4.cc
+    src/game/skill/heroes/evan/evan5.cc
+    src/game/skill/heroes/evan/evan6.cc
+    src/game/skill/heroes/evan/evan7.cc
+    src/game/skill/heroes/evan/evan8.cc
+    src/game/skill/heroes/evan/evan9.cc
+    src/game/skill/heroes/evan/evan10.cc
     src/game/skill/explorer/archer/archer.cc
     src/game/skill/explorer/archer/bowmaster.cc
     src/game/skill/explorer/archer/crossbowman.cc
@@ -298,6 +309,7 @@ add_library(lonems_core OBJECT
     src/net/handlers/vec_ctrl_user/fall_damage_handler.cc
     src/net/handlers/user/area_dot_handler.cc
     src/net/handlers/user/attack_handler.cc
+    src/net/handlers/user/direction_handler.cc
     src/net/handlers/user/holidom_handler.cc
     src/net/handlers/user/ban_map_handler.cc
     src/net/handlers/user/passive_skill_handler.cc
@@ -314,6 +326,7 @@ add_library(lonems_core OBJECT
     src/net/handlers/mini_room/mini_room_handler.cc
     src/net/handlers/store_bank_dlg/store_bank_handler.cc
     src/net/handlers/wvs_context/entrusted_shop_handler.cc
+    src/net/handlers/dragon/dragon_handler.cc
     src/net/handlers/familiar/familiar_handler.cc
     src/net/handlers/pet/pet_handler.cc
     src/net/handlers/summoned/summoned_handler.cc
@@ -364,12 +377,14 @@ add_library(lonems_core OBJECT
     src/net/packets/wvs_context/entrusted_shop_packet.cc
     src/net/packets/wvs_context/buy_limit_packet.cc
     src/net/packets/stage/stage_packet.cc
+    src/net/packets/dragon/dragon_packet.cc
     src/net/packets/familiar/familiar_packet.cc
     src/net/packets/pet/pet_packet.cc
     src/net/packets/summoned/summoned_packet.cc
     src/net/packets/field/user_pool_packet.cc
     src/net/packets/user/temporary_stat_packet.cc
     src/net/packets/user/user_packet.cc
+    src/net/packets/user/in_game_direction_packet.cc
     src/net/packets/user/item_upgrade_packet.cc
     src/net/packets/user/nebulite_packet.cc
     src/net/packets/equipment_enchant/equipment_enchant_packet.cc
@@ -388,6 +403,7 @@ add_library(lonems_core OBJECT
     src/world/trunk/trunk.cc
     src/script/binding/binding.cc
     src/script/binding/declarations.cc
+    src/script/binding/direction_binding.cc
     src/script/binding/field_binding.cc
     src/script/binding/global_binding.cc
     src/script/binding/instance_binding.cc

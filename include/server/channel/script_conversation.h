@@ -28,7 +28,9 @@ enum class QuestScriptPhase : uint8_t {
 [[nodiscard]] bool HasOpenConversation(ChannelServer& server,
                                        const user::User& user);
 
-[[nodiscard]] script::ConversationStart MakeScriptStart(script::ScriptType type,
+// Closing a scene script early releases its direction modes
+[[nodiscard]] script::ConversationStart MakeScriptStart(ChannelServer& server,
+                                                        script::ScriptType type,
                                                         std::string_view name,
                                                         user::User& user);
 
@@ -44,6 +46,12 @@ void StartNpcConversation(ChannelServer& server, user::User& user,
 
 // Map.wz info/onFirstUserEnter (the field's only user) then onUserEnter
 void RunFieldEnterScripts(ChannelServer& server, user::User& user);
+
+// A Map.wz directionInfo EventQ field script. LP 410 follows its end
+void RunDirectionNodeScript(ChannelServer& server, user::User& user,
+                            std::string_view name, uint8_t node);
+// LP 410 for the node, unless its script already sent it or the user left
+void EndDirectionNode(user::User& user, uint8_t node, uint8_t field_key);
 
 // The reactor's Reactor.wz action script, once the user destroyed it
 void RunReactorScript(ChannelServer& server, user::User& user,

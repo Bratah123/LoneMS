@@ -29,10 +29,12 @@ constexpr uint8_t kLife = 3;
 constexpr uint8_t kReactor = 4;
 constexpr uint8_t kArea = 5;
 constexpr uint8_t kSeat = 6;
-constexpr uint8_t kSectionCount = 7;
+constexpr uint8_t kDirectionInfo = 7;
+constexpr uint8_t kSectionCount = 8;
 
 constexpr std::array<std::string_view, kSectionCount> kSectionNames{
-    "foothold", "ladderRope", "portal", "life", "reactor", "area", "seat"};
+    "foothold", "ladderRope", "portal", "life",
+    "reactor",  "area",       "seat",   "directionInfo"};
 
 struct Range {
   size_t offset = 0;
@@ -58,7 +60,8 @@ class SectionParser {
                 std::vector<LadderOrRope>& ladder_ropes,
                 std::vector<Portal>& portals, std::vector<FieldLife>& lives,
                 std::vector<FieldReactor>& reactors,
-                std::vector<AreaInfo>& areas, std::vector<FieldSeat>& seats)
+                std::vector<AreaInfo>& areas, std::vector<FieldSeat>& seats,
+                std::vector<DirectionNode>& direction_nodes)
       : field_id_(field_id),
         footholds_(footholds),
         ladder_ropes_(ladder_ropes),
@@ -66,7 +69,8 @@ class SectionParser {
         lives_(lives),
         reactors_(reactors),
         areas_(areas),
-        seats_(seats) {}
+        seats_(seats),
+        direction_nodes_(direction_nodes) {}
 
   SectionRanges Parse(WzProperty image) {
     SectionRanges ranges;
@@ -84,6 +88,10 @@ class SectionParser {
     std::ranges::sort(
         std::span(footholds_).subspan(footholds.offset, footholds.count), {},
         &StaticFoothold::sn);
+    const Range& nodes = ranges[kDirectionInfo];
+    std::ranges::sort(
+        std::span(direction_nodes_).subspan(nodes.offset, nodes.count), {},
+        &DirectionNode::index);
     return ranges;
   }
 
@@ -102,8 +110,10 @@ class SectionParser {
         return reactors_.size();
       case kArea:
         return areas_.size();
-      default:
+      case kSeat:
         return seats_.size();
+      default:
+        return direction_nodes_.size();
     }
   }
 
@@ -127,8 +137,11 @@ class SectionParser {
       case kArea:
         ParseAreas(dir);
         break;
-      default:
+      case kSeat:
         ParseSeats(dir);
+        break;
+      default:
+        ParseDirectionNodes(dir);
         break;
     }
   }
@@ -317,6 +330,27 @@ class SectionParser {
     }
   }
 
+  void ParseDirectionNodes(WzProperty dir) {
+    for (const WzProperty entry : dir) {
+      const std::optional<int32_t> index = ParseId(entry.name());
+      if (!index || *index < 0 ||
+          std::cmp_greater_equal(*index, kMaxDirectionNodes)) {
+        Fail("directionInfo node index out of range", entry);
+      }
+      DirectionNode node{.index = static_cast<uint8_t>(*index),
+                         .x = entry.GetInt("x", 0),
+                         .y = entry.GetInt("y", 0),
+                         .forced_input = entry.GetInt("forcedInput", 0)};
+      for (const WzProperty event : entry["EventQ"]) {
+        if (node.event_count == kMaxDirectionNodeEvents) {
+          Fail("directionInfo EventQ has too many entries", entry);
+        }
+        node.event_q[node.event_count++] = event.GetString();
+      }
+      direction_nodes_.push_back(node);
+    }
+  }
+
   int32_t field_id_;
   std::vector<StaticFoothold>& footholds_;
   std::vector<LadderOrRope>& ladder_ropes_;
@@ -325,6 +359,7 @@ class SectionParser {
   std::vector<FieldReactor>& reactors_;
   std::vector<AreaInfo>& areas_;
   std::vector<FieldSeat>& seats_;
+  std::vector<DirectionNode>& direction_nodes_;
 };
 
 template <typename T>
@@ -353,6 +388,15 @@ const StaticFoothold* FieldTemplate::GetFoothold(const int32_t sn) const {
   const auto found =
       std::ranges::lower_bound(footholds_, sn, {}, &StaticFoothold::sn);
   return found != footholds_.end() && found->sn == sn ? &*found : nullptr;
+}
+
+const DirectionNode* FieldTemplate::GetDirectionNode(
+    const int32_t index) const {
+  const auto found = std::ranges::lower_bound(direction_nodes_, index, {},
+                                              &DirectionNode::index);
+  return found != direction_nodes_.end() && std::cmp_equal(found->index, index)
+             ? &*found
+             : nullptr;
 }
 
 const Portal* FieldTemplate::GetPortalByName(
@@ -392,7 +436,7 @@ FieldInfo FieldInfo::Load(const WzPackage& map_wz) {
       LoadInfo(field, image["info"]);
       SectionParser parser(*field_id, info.footholds_, info.ladder_ropes_,
                            info.portals_, info.lives_, info.reactors_,
-                           info.areas_, info.seats_);
+                           info.areas_, info.seats_, info.direction_nodes_);
       own_ranges.push_back(parser.Parse(image));
       info.fields_.push_back(field);
     }
@@ -428,6 +472,7 @@ FieldInfo FieldInfo::Load(const WzPackage& map_wz) {
   info.reactors_.shrink_to_fit();
   info.areas_.shrink_to_fit();
   info.seats_.shrink_to_fit();
+  info.direction_nodes_.shrink_to_fit();
   for (size_t i = 0; i < info.fields_.size(); ++i) {
     FieldTemplate& field = info.fields_[i];
     SectionRanges ranges = sorted_ranges[i];
@@ -456,6 +501,8 @@ FieldInfo FieldInfo::Load(const WzPackage& map_wz) {
     field.reactors_ = Slice(info.reactors_, ranges[kReactor]);
     field.areas_ = Slice(info.areas_, ranges[kArea]);
     field.seats_ = Slice(info.seats_, ranges[kSeat]);
+    field.direction_nodes_ =
+        Slice(info.direction_nodes_, ranges[kDirectionInfo]);
   }
 
   info.stats_.fields = info.fields_.size();
@@ -466,6 +513,7 @@ FieldInfo FieldInfo::Load(const WzPackage& map_wz) {
   info.stats_.reactors = info.reactors_.size();
   info.stats_.areas = info.areas_.size();
   info.stats_.seats = info.seats_.size();
+  info.stats_.direction_nodes = info.direction_nodes_.size();
 
   for (const WzProperty world_map : map_wz.root()["WorldMap"]) {
     for (const WzProperty spot : world_map["MapList"]) {

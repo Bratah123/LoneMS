@@ -1,0 +1,8 @@
+# El Nath Chief's Residence, bottom floor: Shammos 2022003 ends 22575 / 22577 where the quest text sends the user
+# The older GMS Map.wz stood him here (x 299, fh 29, rx 249-349); v162 Map.wz keeps him only in 910002000 / 910002020
+[[npc]]
+id = 2022003
+x = 299
+y = 185
+rx0 = 249
+rx1 = 349

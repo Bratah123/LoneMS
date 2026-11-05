@@ -610,3 +610,15 @@ entries = [
   { item = 2049401, min = 1, max = 1, prob = 3000 },  # Potential Scroll
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
 ]
+
+[[mob]]
+id = 9001025  # Kenta's Freezer, level 42 (Sea of Silence 923030000, Making a Saddle 22404)
+entries = [
+  { item = 4000592, min = 1, max = 1, prob = 400000, quest = 22404 },  # Kenta's Freezer Leather
+]
+
+[[mob]]
+id = 9001026  # Kenta's Seruf, level 45 (Sea of Silence 923030000, Making a Saddle 22404)
+entries = [
+  { item = 4032474, min = 1, max = 1, prob = 1000000, quest = 22404 },  # Seruf Pearl
+]

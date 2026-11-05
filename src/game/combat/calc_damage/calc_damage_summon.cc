@@ -26,7 +26,7 @@ using mob::MobStatFlag;
 using skill::SkillId;
 using stat::CharacterTemporaryStat;
 
-// CSummonedBase::LoadAttackInfo 0xD65D40 .. 0xD65E6F: attack 0 is magic
+// CSummonedBase::LoadAttackInfo 0xD65D40 .. 0xD65E6F: magic at nAIType 0
 constexpr std::array kMagicSummonedAttackSkills = {
     SkillId::kNoviceOzFlame,
     SkillId::kArchmageFirePoisonIfrit,
@@ -67,8 +67,10 @@ constexpr std::array kFlameElementalSkills = {
     SkillId::kFlameWizard3GrandFlameElemental,
     SkillId::kFlameWizard4FinalFlameElemental,
 };
-// CSummonedBase::LoadAttackInfo 0xD65CE5: attack 1 of this skill is magic
-constexpr int32_t kSecondSummonedAttack = 1;
+// CSummonedBase::LoadAttackInfo 0xD65CE5: at nAIType 1 only 42100010 is magic
+constexpr int32_t kDieAiType = 1;
+// CSummonedBase::LoadAttackInfo 0xD65D32: the list below is for nAIType 0
+constexpr int32_t kOwnAttackAiType = 0;
 // CSummoned::Init 0xD5FE80: the CSummoned +0x114 nAssistType that makes an
 // Evil Eye take Domination's damage
 constexpr int32_t kAttackAssistType = 1;
@@ -238,16 +240,19 @@ double ApplyBuckShot(const CalcDamageUser& user, const CalcDamageSkill& skill,
 
 }  // namespace
 
-bool IsMagicSummonedAttack(const int32_t skill_id, const int32_t attack_index) {
-  if (attack_index == kSecondSummonedAttack) {
+bool IsMagicSummonedAttack(const int32_t skill_id, const int32_t ai_type) {
+  if (ai_type == kDieAiType) {
     return IsSkill(skill_id, SkillId::kUnknownKanna2Skill10);
   }
-  if (attack_index != 0) {
+  if (ai_type != kOwnAttackAiType) {
     return false;
   }
   return IsSkillIn(skill_id, kMagicSummonedAttackSkills) ||
-         IsSoulMpSummonSkill(skill_id) ||
-         IsSkillIn(skill_id, kBMageSummonedDeathSkills);
+         IsSoulMpSummonSkill(skill_id) || IsBMageSummonedDeathSkill(skill_id);
+}
+
+bool IsBMageSummonedDeathSkill(const int32_t skill_id) {
+  return IsSkillIn(skill_id, kBMageSummonedDeathSkills);
 }
 
 int32_t GetSummonedMasteryAttackType(const int32_t skill_id,

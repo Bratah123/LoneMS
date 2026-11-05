@@ -100,6 +100,11 @@ class FieldManager {
   void set_on_user_transferred(std::function<void(user::User&)> callback) {
     on_user_transferred_ = std::move(callback);
   }
+  // Runs for each reactor a user's item drop destroyed, with the dropper
+  void set_on_reactor_destroyed(
+      std::function<void(user::User&, const ReactorHitResult&)> callback) {
+    on_reactor_destroyed_ = std::move(callback);
+  }
 
   // The reward tables every field of the channel rolls from
   void set_rewards(std::shared_ptr<const reward::RewardInfo> rewards) {
@@ -132,6 +137,7 @@ class FieldManager {
 
   void ScheduleTick();
   void UpdateInstances(FieldClock::time_point now);
+  void RunPendingReactorScripts(Field& field);
   [[nodiscard]] InstanceId NextInstanceId();
 
   asio::steady_timer tick_timer_;
@@ -149,6 +155,8 @@ class FieldManager {
   uint32_t sub_tick_ = 0;
   bool stopped_ = false;
   std::function<void(user::User&)> on_user_transferred_;
+  std::function<void(user::User&, const ReactorHitResult&)>
+      on_reactor_destroyed_;
 };
 
 }  // namespace lonems::game::field

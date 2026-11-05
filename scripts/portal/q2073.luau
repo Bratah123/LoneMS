@@ -1,0 +1,2 @@
+--!strict
+-- Farm Entrance (100030400), portal quest00: Camila's Gem (2073) is blocked in Quest.wz, so it leads nowhere

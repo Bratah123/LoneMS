@@ -308,8 +308,6 @@ std::string_view CalcDamageSupportName(const CalcDamageSupport support) {
       return "beast tamer mode";
     case CalcDamageSupport::kManaBurnMobMp:
       return "mana burn mob mp";
-    case CalcDamageSupport::kBodyAttack:
-      return "body attack";
     case CalcDamageSupport::kZeroTagAssist:
       return "Zero tag assist";
     case CalcDamageSupport::kServerTriggeredAttack:
@@ -1133,6 +1131,8 @@ namespace {
 // nAttackType as TryDoingMeleeAttack and TryDoingShootAttack pass it
 constexpr int32_t kAttackTypeMelee = 0;
 constexpr int32_t kAttackTypeShoot = 1;
+// TryDoingBodyAttack 0x151C35D pushes nAttackType 3 to PDamageForPvM
+constexpr int32_t kAttackTypeBody = 3;
 
 // CUserLocal::GetVoyageSkillDamage 0x1494140: these never call P/MDamageForPvM
 constexpr auto kCalcDamageFreeSkills =
@@ -1182,7 +1182,14 @@ bool IsMadSkill(const int32_t job, const int32_t skill_id) {
 }  // namespace
 
 int32_t GetCalcDamageAttackType(const AttackType type) {
-  return type == AttackType::kShoot ? kAttackTypeShoot : kAttackTypeMelee;
+  switch (type) {
+    case AttackType::kShoot:
+      return kAttackTypeShoot;
+    case AttackType::kBody:
+      return kAttackTypeBody;
+    default:
+      return kAttackTypeMelee;
+  }
 }
 
 bool IsCalcDamageFreeSkill(const int32_t skill_id) {

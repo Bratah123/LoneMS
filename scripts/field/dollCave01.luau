@@ -1,0 +1,2 @@
+--!strict
+-- Abandoned Cave (910050300), every entry: Map.wz places the doll, so nothing runs here

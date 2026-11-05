@@ -80,10 +80,10 @@ void TransferAfterReservedEffect(ChannelServer& server, user::User& user,
     RefuseTransferField(user);
     return;
   }
+  user.ReleaseDirectionModes();
   game::field::TransferTarget target;
   target.field_id = target_field;
   server.field_manager().TransferUser(user, target, now);
-  user.ReleaseDirectionModes();
 }
 
 }  // namespace

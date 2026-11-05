@@ -1,9 +1,13 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
+#include <optional>
 
 #include "game/combat/combat.h"
 #include "game/combat/grenade.h"
+#include "game/companion/companion.h"
+#include "game/constants/companion_constants.h"
 #include "game/field/field.h"
 #include "game/field/field_manager.h"
 #include "game/skill/skill.h"
@@ -26,13 +30,40 @@ namespace {
   return 0;
 }
 
+// Only LP 499 gives the client a dragon, and the server keeps its companion
+game::combat::AttackDecodeResult CheckDragonOrigin(
+    const user::User& user, game::combat::AttackRequest& request) {
+  if (!request.dragon_origin) {
+    return game::combat::AttackDecodeResult::kDecoded;
+  }
+  if (!user.companion()) {
+    return game::combat::AttackDecodeResult::kMalformed;
+  }
+  const user::FieldPosition& owner = user.position();
+  if (std::abs(request.dragon_origin->x - owner.x) >
+          game::constants::kCompanionMaxOwnerDistanceX ||
+      std::abs(request.dragon_origin->y - owner.y) >
+          game::constants::kCompanionMaxOwnerDistanceY) {
+    util::LogDebug(
+        "[Channel] {} attack dragon point ({}, {}) dropped: its owner is at "
+        "({}, {})",
+        user.character_id(), request.dragon_origin->x, request.dragon_origin->y,
+        owner.x, owner.y);
+    request.dragon_origin.reset();
+  }
+  return game::combat::AttackDecodeResult::kDecoded;
+}
+
 void HandleAttack(user::User& user, net::InPacket& packet,
                   const game::combat::AttackType type) {
   game::combat::AttackRequest request;
-  const game::combat::AttackDecodeResult decoded = request.Decode(packet, type);
+  game::combat::AttackDecodeResult decoded = request.Decode(packet, type);
   // The client drew for every target it listed, whatever the server makes of it
   const game::combat::AttackDraws draws =
       user.mutable_damage_replay().Draw(request);
+  if (decoded == game::combat::AttackDecodeResult::kDecoded) {
+    decoded = CheckDragonOrigin(user, request);
+  }
   if (decoded != game::combat::AttackDecodeResult::kDecoded) {
     util::LogWarn("[Channel] {} attack (type {}, skill {}) not decoded: {}",
                   user.character_id(), static_cast<int>(type), request.skill_id,

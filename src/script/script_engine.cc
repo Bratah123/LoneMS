@@ -121,6 +121,8 @@ std::expected<ConversationHandle, StartError> ScriptEngine::Start(
     conversation.path = script->path;
     conversation.owner = std::move(start.owner);
     conversation.sink = std::move(start.sink);
+    conversation.on_close = std::move(start.on_close);
+    conversation.direction_scene = start.direction_scene;
     conversation.user = start.user;
     lua_State* thread = lua_newthread(state);
     conversation.thread = thread;
@@ -142,7 +144,7 @@ std::expected<ConversationHandle, StartError> ScriptEngine::Start(
     SetGlobal(thread, "reactor", start.reactor);
     SetGlobal(thread, "field", start.field);
     if (!PushChunk(thread, *script)) {
-      Close(conversation);
+      Close(conversation, true);
       lua_gc(state, LUA_GCCOLLECT, 0);
       return std::unexpected(StartError::kLoadFailed);
     }
@@ -291,7 +293,7 @@ std::expected<EventScript, StartError> ScriptEngine::LoadEvent(
     luaL_sandboxthread(thread);
     lua_setthreaddata(thread, &conversation);
     if (!PushChunk(thread, *script) || !RunToEnd(conversation, 0, 1)) {
-      Close(conversation);
+      Close(conversation, true);
       return std::unexpected(StartError::kLoadFailed);
     }
     EventScript event;
@@ -301,13 +303,13 @@ std::expected<EventScript, StartError> ScriptEngine::LoadEvent(
             ReadEventConfig(thread, lua_gettop(thread), event.config)) {
       util::LogWarn("[Script] {}: {} ({})", script->path, *error,
                     conversation.owner);
-      Close(conversation);
+      Close(conversation, true);
       return std::unexpected(StartError::kLoadFailed);
     }
     event.hooks_ref = lua_ref(thread, -1);
     lua_newtable(thread);
     event.state_ref = lua_ref(thread, -1);
-    Close(conversation);
+    Close(conversation, false);
     return event;
   } catch (const std::exception& error) {
     Recover(handle, error, main_top);
@@ -346,7 +348,7 @@ bool ScriptEngine::CallEvent(const EventScript& script,
     lua_getfield(thread, -1, std::string(hook).c_str());
     lua_remove(thread, -2);
     if (lua_isfunction(thread, -1) == 0) {
-      Close(conversation);
+      Close(conversation, false);
       return true;
     }
     PushObject(thread, Instance{.instance_id = instance.id()});
@@ -365,7 +367,7 @@ bool ScriptEngine::CallEvent(const EventScript& script,
       ++argument_count;
     }
     const bool ran = RunToEnd(conversation, argument_count, 0);
-    Close(conversation);
+    Close(conversation, !ran);
     return ran;
   } catch (const std::exception& error) {
     Recover(handle, error, main_top);
@@ -390,8 +392,20 @@ AnswerResult ScriptEngine::Answer(const ConversationHandle handle,
   ended_.reset();
   Conversation* conversation = Find(handle);
   if (conversation == nullptr ||
-      conversation->state != ConversationState::kAwaitingAnswer ||
-      !conversation->pending) {
+      conversation->state != ConversationState::kAwaitingAnswer) {
+    return AnswerResult::kNoConversation;
+  }
+  if (const std::span<const uint8_t> unread = packet.unread();
+      !unread.empty() && IsDirectionAnswer(unread.front())) {
+    const int main_top = lua_gettop(vm_.state());
+    try {
+      return AnswerDirection(*conversation, packet);
+    } catch (const std::exception& error) {
+      Recover(handle, error, main_top);
+      return AnswerResult::kRejected;
+    }
+  }
+  if (!conversation->pending) {
     return AnswerResult::kNoConversation;
   }
   std::expected<ScriptAnswer, AnswerReject> answer =
@@ -400,7 +414,7 @@ AnswerResult ScriptEngine::Answer(const ConversationHandle handle,
     util::LogWarn("[Script] {}: rejected an answer, {} ({})",
                   conversation->path, AnswerRejectName(answer.error()),
                   conversation->owner);
-    Close(*conversation);
+    Close(*conversation, true);
     return AnswerResult::kRejected;
   }
   Conversation& open = *conversation;
@@ -410,7 +424,7 @@ AnswerResult ScriptEngine::Answer(const ConversationHandle handle,
     return std::visit(
         [&]<typename T>(T& value) -> AnswerResult {
           if constexpr (std::is_same_v<T, EndChat>) {
-            Close(open);
+            Close(open, true);
             return AnswerResult::kEndChat;
           } else if constexpr (std::is_same_v<T, SayPrev> ||
                                std::is_same_v<T, SayNext>) {
@@ -451,9 +465,39 @@ AnswerResult ScriptEngine::Answer(const ConversationHandle handle,
   }
 }
 
+AnswerResult ScriptEngine::AnswerDirection(Conversation& conversation,
+                                           net::InPacket& packet) {
+  if (!conversation.direction_pending) {
+    util::LogWarn(
+        "[Script] {}: dropped a direction answer nothing waits for ({})",
+        conversation.path, conversation.owner);
+    return AnswerResult::kDropped;
+  }
+  const std::expected<ScriptAnswer, AnswerReject> answer =
+      ValidateDirectionAnswer(*conversation.direction_pending, packet);
+  if (!answer) {
+    util::LogWarn("[Script] {}: dropped a direction answer, {} ({})",
+                  conversation.path, AnswerRejectName(answer.error()),
+                  conversation.owner);
+    return AnswerResult::kDropped;
+  }
+  conversation.direction_pending.reset();
+  lua_State* thread = conversation.thread;
+  int results = 0;
+  if (const bool* done = std::get_if<bool>(&*answer)) {
+    lua_pushboolean(thread, *done ? 1 : 0);
+    results = 1;
+  } else if (const int32_t* number = std::get_if<int32_t>(&*answer)) {
+    lua_pushinteger(thread, *number);
+    results = 1;
+  }
+  Resume(conversation, results);
+  return AnswerResult::kAccepted;
+}
+
 void ScriptEngine::Cancel(const ConversationHandle handle) {
   if (Conversation* conversation = Find(handle)) {
-    Close(*conversation);
+    Close(*conversation, true);
   }
 }
 
@@ -463,7 +507,7 @@ void ScriptEngine::Tick(const std::chrono::steady_clock::time_point now) {
         conversation.deadline < now) {
       util::LogInfo("[Script] {}: no answer in time ({})", conversation.path,
                     conversation.owner);
-      Close(conversation);
+      Close(conversation, true);
     }
   }
 }
@@ -474,8 +518,7 @@ bool ScriptEngine::IsOpen(const ConversationHandle handle) const {
          conversations_[handle.index].state != ConversationState::kClosed;
 }
 
-int ScriptEngine::Ask(lua_State* thread, const ScriptSpeaker& speaker,
-                      ScriptMessage message) {
+Conversation& ScriptEngine::OwnConversation(lua_State* thread) {
   const Conversation* current = RunningConversation(thread);
   if (current == nullptr || current->index >= conversations_.size() ||
       &conversations_[current->index] != current) {
@@ -484,7 +527,34 @@ int ScriptEngine::Ask(lua_State* thread, const ScriptSpeaker& speaker,
   if (current->instance != nullptr) {
     luaL_error(thread, "an event hook cannot show a dialog");
   }
-  Conversation* conversation = &conversations_[current->index];
+  return conversations_[current->index];
+}
+
+int ScriptEngine::AskDirection(lua_State* thread, DirectionMessage message,
+                               const net::OutPacket& packet,
+                               const std::chrono::steady_clock::duration wait) {
+  Conversation& conversation = OwnConversation(thread);
+  if (packet.size() > net::kMaxPacketSize) {
+    luaL_error(thread, "direction event is %d bytes, a packet holds at most %d",
+               static_cast<int>(packet.size()),
+               static_cast<int>(net::kMaxPacketSize));
+  }
+  conversation.pages.clear();
+  conversation.page = 0;
+  conversation.pending.reset();
+  if (conversation.sink) {
+    conversation.sink(packet);
+  }
+  conversation.direction_pending = message;
+  conversation.state = ConversationState::kAwaitingAnswer;
+  conversation.deadline =
+      std::chrono::steady_clock::now() + wait + config_.answer_timeout;
+  return lua_yield(thread, 0);
+}
+
+int ScriptEngine::Ask(lua_State* thread, const ScriptSpeaker& speaker,
+                      ScriptMessage message) {
+  Conversation* conversation = &OwnConversation(thread);
   const net::OutPacket packet =
       net::packets::script_man::ScriptMessage(speaker, message);
   if (packet.size() > net::kMaxPacketSize) {
@@ -505,6 +575,7 @@ int ScriptEngine::Ask(lua_State* thread, const ScriptSpeaker& speaker,
   if (conversation->sink) {
     conversation->sink(packet);
   }
+  conversation->direction_pending.reset();
   conversation->pending = std::move(message);
   conversation->state = ConversationState::kAwaitingAnswer;
   conversation->deadline =
@@ -615,6 +686,8 @@ void ScriptEngine::Resume(Conversation& conversation,
       conversation.state == ConversationState::kAwaitingAnswer) {
     return;
   }
+  const bool finished =
+      status == LUA_OK || (status == LUA_YIELD && conversation.end_action);
   if (status == LUA_YIELD && conversation.end_action) {
     ended_.emplace(ConversationHandle{.index = conversation.index,
                                       .generation = conversation.generation},
@@ -632,13 +705,13 @@ void ScriptEngine::Resume(Conversation& conversation,
                     conversation.owner);
     }
   }
-  Close(conversation);
+  Close(conversation, !finished);
   if (status == LUA_ERRMEM) {
     lua_gc(vm_.state(), LUA_GCCOLLECT, 0);
   }
 }
 
-void ScriptEngine::Close(Conversation& conversation) {
+void ScriptEngine::Close(Conversation& conversation, const bool aborted) {
   if (conversation.thread != nullptr) {
     lua_setthreaddata(conversation.thread, nullptr);
   }
@@ -647,11 +720,17 @@ void ScriptEngine::Close(Conversation& conversation) {
   }
   const uint32_t index = conversation.index;
   const uint32_t generation = conversation.generation + 1;
+  ConversationClosed on_close = std::move(conversation.on_close);
+  const ConversationEnd end{.aborted = aborted,
+                            .direction_scene = conversation.direction_scene};
   conversation = Conversation{};
   conversation.index = index;
   conversation.generation = generation;
   free_slots_.push_back(index);
   --open_count_;
+  if (on_close) {
+    on_close(end);
+  }
 }
 
 // Logs before closing because a Luau error message lives on the thread's stack
@@ -660,7 +739,7 @@ void ScriptEngine::Recover(const ConversationHandle handle,
   if (Conversation* conversation = Find(handle)) {
     util::LogError("[Script] {}: {} ({})", conversation->path, error.what(),
                    conversation->owner);
-    Close(*conversation);
+    Close(*conversation, true);
   } else {
     util::LogError("[Script] {}", error.what());
   }

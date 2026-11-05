@@ -1,16 +1,30 @@
 #include <lua.h>
 #include <lualib.h>
 
+#include <algorithm>
 #include <cstdint>
+#include <expected>
 #include <optional>
+#include <span>
+#include <string_view>
+#include <utility>
 
+#include "game/constants/script_constants.h"
 #include "game/field/field.h"
+#include "game/field/field_data.h"
+#include "game/field/object_slots.h"
+#include "game/field/pool/npc_pool.h"
+#include "game/npc/npc.h"
+#include "net/packets/field/npc_pool_packet.h"
 #include "script/binding/binding.h"
 #include "script/binding/field.h"
 #include "script/binding/spawn.h"
 #include "script/conversation.h"
+#include "user/direction_mode.h"
 #include "user/user.h"
+#include "util/log.h"
 #include "wz/field_info.h"
+#include "wz/npc_info.h"
 #include "wz/string_info.h"
 
 namespace lonems::script {
@@ -38,6 +52,32 @@ game::field::Field& ResolveLive(const Field& self, const ScriptArgs& args) {
   return *field;
 }
 
+// An instance removes its NPCs itself, a shared field when the user leaves
+uint32_t ScriptNpcOwner(const game::field::Field& field,
+                        const ScriptArgs& args) {
+  const Conversation* conversation = RunningConversation(args.state());
+  return field.instance() == nullptr && conversation != nullptr &&
+                 conversation->user != nullptr
+             ? conversation->user->character_id()
+             : 0;
+}
+
+// LP 131 reaches only NPCs already in the pool, so a spawn sends it again
+void SendImitatedLook(const game::field::Field& field,
+                      const int32_t template_id) {
+  const game::field::FieldData* data = field.field_data();
+  if (data == nullptr) {
+    return;
+  }
+  const auto found =
+      std::ranges::find(data->imitated_npcs, template_id,
+                        &game::field::FieldImitatedNpc::template_id);
+  if (found != data->imitated_npcs.end()) {
+    field.user_pool().Broadcast(
+        net::packets::npc_pool::ImitatedNpcData(std::span(&*found, 1)));
+  }
+}
+
 }  // namespace
 
 // Mobs that never respawn, gone with the field. Returns their object ids
@@ -52,6 +92,169 @@ LONEMS_SCRIPT_METHOD(Field, spawnMobs,
 LONEMS_SCRIPT_METHOD(Field, mobCount, "(self, mobId: number?) -> number") {
   return args.Return(static_cast<int64_t>(
       ResolveLive(self, args).CountMobs(args.OptInt(1, 0))));
+}
+
+namespace {
+
+namespace npc_packets = net::packets::npc_pool;
+
+// A script NPC or a placed one, by the object id spawnNpc or findNpc gave
+game::npc::Npc* FindNpc(game::field::Field& field, const ScriptArgs& args,
+                        const int index) {
+  const int32_t object_id = args.CheckInt(index);
+  return object_id > 0 ? field.npc_pool().Find(static_cast<uint32_t>(object_id))
+                       : nullptr;
+}
+
+std::string_view NpcAddErrorName(const game::field::NpcAddError error) {
+  switch (error) {
+    case game::field::NpcAddError::kNoTemplate:
+      return "no Npc.wz template";
+    case game::field::NpcAddError::kFieldFull:
+      return "the field holds the most script NPCs";
+  }
+  return "unknown";
+}
+
+}  // namespace
+
+// The new NPC's object id, 0 when it was refused
+LONEMS_SCRIPT_METHOD(Field, spawnNpc,
+                     "(self, templateId: number, x: number, y: number, "
+                     "options: { flip: boolean?, hide: boolean? }?) -> "
+                     "number") {
+  game::field::Field& field = ResolveLive(self, args);
+  const game::field::ScriptNpcSpawn spawn{
+      .template_id = args.CheckInt(1),
+      .x = args.CheckInt(2),
+      .y = args.CheckInt(3),
+      .flip = args.OptTableBool(4, "flip").value_or(false),
+      .hide = args.OptTableBool(4, "hide").value_or(false),
+      .owner_id = ScriptNpcOwner(field, args)};
+  if (!std::in_range<int16_t>(spawn.x) || !std::in_range<int16_t>(spawn.y)) {
+    luaL_argerror(args.state(), 3, "x and y must fit 16 bits");
+  }
+  const std::expected<game::field::ObjectId, game::field::NpcAddError> added =
+      field.npc_pool().Add(field.field_template(), spawn, field.user_pool());
+  if (!added) {
+    util::LogWarn("[Script] field {} refused npc {}: {}", field.field_id(),
+                  spawn.template_id, NpcAddErrorName(added.error()));
+    return args.Return(int64_t{0});
+  }
+  SendImitatedLook(field, spawn.template_id);
+  return args.Return(static_cast<int64_t>(*added));
+}
+
+LONEMS_SCRIPT_METHOD(Field, removeNpc, "(self, objectId: number) -> boolean") {
+  game::field::Field& field = ResolveLive(self, args);
+  const int32_t object_id = args.CheckInt(1);
+  return args.Return(object_id > 0 &&
+                     field.npc_pool().Remove(static_cast<uint32_t>(object_id),
+                                             field.user_pool()));
+}
+
+// The object id of the first NPC of that template, 0 when none stands here
+LONEMS_SCRIPT_METHOD(Field, findNpc, "(self, templateId: number) -> number") {
+  const game::npc::Npc* npc =
+      ResolveLive(self, args).npc_pool().FindByTemplate(args.CheckInt(1));
+  return args.Return(
+      static_cast<int64_t>(npc != nullptr ? npc->object_id() : 0));
+}
+
+LONEMS_SCRIPT_METHOD(Field, npcMove,
+                     "(self, objectId: number, direction: string, distance: "
+                     "number, speed: number) -> boolean") {
+  game::field::Field& field = ResolveLive(self, args);
+  const game::npc::Npc* npc = FindNpc(field, args, 1);
+  const std::string_view direction = args.CheckString(2);
+  const int32_t distance = args.CheckInt(3);
+  const int32_t speed = args.CheckInt(4);
+  if (direction != "left" && direction != "right") {
+    luaL_argerror(args.state(), 3, "expected left or right");
+  }
+  if (distance < 0 || speed <= 0) {
+    luaL_argerror(args.state(), 4, "distance below 0 or speed not above 0");
+  }
+  const wz::NpcTemplate* npc_template =
+      npc != nullptr ? wz::NpcInfo::Get().GetNpcTemplate(npc->template_id())
+                     : nullptr;
+  if (npc_template == nullptr || npc_template->force_move() == 0) {
+    return args.Return(false);
+  }
+  field.user_pool().Broadcast(npc_packets::NpcSetForceMove(
+      npc->object_id(),
+      direction == "left" ? npc_packets::NpcForceMoveDirection::kLeft
+                          : npc_packets::NpcForceMoveDirection::kRight,
+      distance, speed));
+  return args.Return(true);
+}
+
+LONEMS_SCRIPT_METHOD(Field, npcFlip,
+                     "(self, objectId: number, facing: string) -> boolean") {
+  game::field::Field& field = ResolveLive(self, args);
+  game::npc::Npc* npc = FindNpc(field, args, 1);
+  const std::string_view facing = args.CheckString(2);
+  auto flip = user::InGameForcedFlip::kNone;
+  if (facing == "left") {
+    flip = user::InGameForcedFlip::kLeft;
+  } else if (facing == "right") {
+    flip = user::InGameForcedFlip::kRight;
+  } else if (facing != "none") {
+    luaL_argerror(args.state(), 3, "expected left, right or none");
+  }
+  if (npc == nullptr) {
+    return args.Return(false);
+  }
+  npc->set_forced_flip(static_cast<int32_t>(flip));
+  field.user_pool().Broadcast(npc_packets::ForceFlipByScript(
+      npc->object_id(), static_cast<int32_t>(flip)));
+  return args.Return(true);
+}
+
+LONEMS_SCRIPT_METHOD(Field, npcAction,
+                     "(self, objectId: number, action: string, repeatMs: "
+                     "number?) -> boolean") {
+  game::field::Field& field = ResolveLive(self, args);
+  const game::npc::Npc* npc = FindNpc(field, args, 1);
+  const std::string_view action = args.CheckString(2);
+  const int32_t repeat_ms = args.OptInt(3, 0);
+  if (action.empty() || action.size() > game::constants::kMaxScriptPathLength) {
+    luaL_argerror(args.state(), 3, "action names hold 1 to 256 characters");
+  }
+  if (npc == nullptr) {
+    return args.Return(false);
+  }
+  field.user_pool().Broadcast(
+      npc_packets::NpcSpecialAction(npc->object_id(), action, repeat_ms));
+  return args.Return(true);
+}
+
+LONEMS_SCRIPT_METHOD(Field, npcResetAction,
+                     "(self, objectId: number) -> boolean") {
+  game::field::Field& field = ResolveLive(self, args);
+  const game::npc::Npc* npc = FindNpc(field, args, 1);
+  if (npc == nullptr) {
+    return args.Return(false);
+  }
+  field.user_pool().Broadcast(
+      npc_packets::NpcSpecialActionReset(npc->object_id()));
+  return args.Return(true);
+}
+
+LONEMS_SCRIPT_METHOD(Field, npcShow,
+                     "(self, objectId: number, view: boolean, nameTag: "
+                     "boolean?) -> boolean") {
+  game::field::Field& field = ResolveLive(self, args);
+  game::npc::Npc* npc = FindNpc(field, args, 1);
+  const game::npc::NpcView view{.view = args.OptBool(2, true),
+                                .name_tag = args.OptBool(3, true)};
+  if (npc == nullptr) {
+    return args.Return(false);
+  }
+  npc->set_view(view);
+  field.user_pool().Broadcast(
+      npc_packets::NpcViewOrHide(npc->object_id(), view));
+  return args.Return(true);
 }
 
 LONEMS_SCRIPT_PROPERTY(Field, id, "number") {

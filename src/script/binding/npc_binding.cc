@@ -15,6 +15,7 @@
 #include "game/character/character_data.h"
 #include "game/character/character_stat.h"
 #include "game/character/cosmetic/cosmetic.h"
+#include "game/constants/script_constants.h"
 #include "net/packet.h"
 #include "script/binding/binding.h"
 #include "script/binding/npc.h"
@@ -126,6 +127,28 @@ LONEMS_SCRIPT_METHOD(Npc, sayPrev,
 LONEMS_SCRIPT_METHOD(Npc, sayOk,
                      "(self, text: string, options: DialogOptions?) -> ()") {
   return AskSay(self, args, false, false);
+}
+
+LONEMS_SCRIPT_METHOD(Npc, sayImage, "(self, path: string | {string}) -> ()") {
+  SayImage message;
+  if (args.IsString(1)) {
+    message.images.emplace_back(args.CheckString(1));
+  } else {
+    for (const std::string_view image : args.CheckStringList(1)) {
+      message.images.emplace_back(image);
+    }
+  }
+  if (message.images.empty() ||
+      message.images.size() > game::constants::kMaxSayImages) {
+    luaL_argerror(args.state(), 2, "1 to 16 images");
+  }
+  for (const std::string& image : message.images) {
+    if (image.empty() || image.size() > game::constants::kMaxScriptPathLength) {
+      luaL_argerror(args.state(), 2, "image paths hold 1 to 256 characters");
+    }
+  }
+  return ScriptEngine::From(args.state())
+      .Ask(args.state(), self.speaker, std::move(message));
 }
 
 LONEMS_SCRIPT_METHOD(

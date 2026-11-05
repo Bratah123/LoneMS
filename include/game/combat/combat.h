@@ -35,6 +35,11 @@ enum class AttackType : uint8_t {
   kBody,
 };
 
+struct AttackPoint {
+  int16_t x = 0;
+  int16_t y = 0;
+};
+
 // One target of CUserLocal::TryDoingMeleeAttack and its shoot and magic peers
 struct AttackTarget {
   uint32_t mob_id = 0;
@@ -115,6 +120,8 @@ struct AttackRequest {
   bool has_rect_move = false;
   int16_t rect_move_x = 0;
   int16_t rect_move_y = 0;
+  // TryDoingMagicAttack 0x1503384: the dragon's GetPos while it exists
+  std::optional<AttackPoint> dragon_origin;
   // KMST TryDoingMagicAttack 0x192A823: Poison Mist's u8 forced, u16 x, u16 y
   bool has_mist_point = false;
   bool mist_forced = false;

@@ -31,6 +31,12 @@ constexpr int32_t kMaxHitEventType = 4;
 constexpr int32_t kClickEventType = 9;
 // CheckClick 0xC2113C reads (item id, count) pairs with count in 1-2000
 constexpr int32_t kMaxClickItemCount = 2000;
+// KMST REACTOR_EVENT_TYPE FINDITEM_UPDATE, no client function compares it
+constexpr int32_t kFindItemEventType = 100;
+// The item drop event args: 0 the item, 1 the count, absent meaning one
+constexpr size_t kFindItemIdArg = 0;
+constexpr size_t kFindItemCountArg = 1;
+constexpr int32_t kDefaultFindItemCount = 1;
 
 const wz::ReactorState* FindState(const Reactor& reactor) {
   for (const wz::ReactorState& state : reactor.reactor_template->states()) {
@@ -68,13 +74,49 @@ void LogRefused(const user::User& user, const ObjectId object_id,
                 user.character_id(), reason);
 }
 
+bool HasFindItemEvent(const wz::ReactorTemplate& reactor) {
+  return std::ranges::any_of(
+      reactor.states(), [](const wz::ReactorState& state) {
+        return std::ranges::any_of(state.events,
+                                   [](const wz::ReactorEvent& event) {
+                                     return event.type == kFindItemEventType;
+                                   });
+      });
+}
+
+// The item, exactly the count, so no copy is lost, in the rect lt / rb span
+bool WantsDrop(const Reactor& reactor, const wz::ReactorEvent& event,
+               const int32_t item_id, const int32_t count, const int32_t x,
+               const int32_t y) {
+  if (event.type != kFindItemEventType || event.args.size() <= kFindItemIdArg ||
+      event.args[kFindItemIdArg] <= 0 ||
+      event.args[kFindItemIdArg] != item_id) {
+    return false;
+  }
+  const int32_t needed = event.args.size() > kFindItemCountArg
+                             ? event.args[kFindItemCountArg]
+                             : kDefaultFindItemCount;
+  if (count != std::max(needed, kDefaultFindItemCount)) {
+    return false;
+  }
+  const int32_t left = reactor.x + std::min(event.lt.x, event.rb.x);
+  const int32_t right = reactor.x + std::max(event.lt.x, event.rb.x);
+  const int32_t top = reactor.y + std::min(event.lt.y, event.rb.y);
+  const int32_t bottom = reactor.y + std::max(event.lt.y, event.rb.y);
+  return x >= left && x <= right && y >= top && y <= bottom;
+}
+
 }  // namespace
 
 void ReactorPool::Spawn(const wz::FieldTemplate& field_template) {
   placements_ = field_template.reactors();
   reactors_.Reserve(placements_.size());
   for (size_t index = 0; index < placements_.size(); ++index) {
-    Insert(index);
+    const ObjectId id = Insert(index);
+    if (const Reactor* reactor = reactors_.Find(id);
+        reactor != nullptr && HasFindItemEvent(*reactor->reactor_template)) {
+      has_find_item_events_ = true;
+    }
   }
 }
 
@@ -113,6 +155,10 @@ void ReactorPool::Update(const FieldClock::time_point now,
     if (it->at > now) {
       ++it;
       continue;
+    }
+    if (const Reactor* spent = reactors_.Find(it->spent_id)) {
+      users.Broadcast(net::packets::reactor_pool::ReactorLeaveField(*spent));
+      reactors_.Erase(it->spent_id);
     }
     const ObjectId id = Insert(it->spawn_index);
     it = respawns_.erase(it);
@@ -165,7 +211,7 @@ std::optional<ReactorHitResult> ReactorPool::OnHit(
          !std::ranges::contains(event.active_skill_ids, request.skill_id))) {
       continue;
     }
-    return Advance(*reactor, index, request.delay, now, users);
+    return Advance(*reactor, index, request.delay, false, now, users);
   }
   LogRefused(user, request.object_id, "no hit event in its state");
   return std::nullopt;
@@ -198,42 +244,94 @@ std::optional<ReactorHitResult> ReactorPool::OnClick(
       LogRefused(user, object_id, "the items the click needs are not held");
       return std::nullopt;
     }
-    return Advance(*reactor, index, 0, now, users);
+    return Advance(*reactor, index, 0, false, now, users);
   }
   LogRefused(user, object_id, "no click event in its state");
+  return std::nullopt;
+}
+
+void ReactorPool::QueueFindItem(const PendingFindItem& pending) {
+  if (find_item_count_ == find_items_.size()) {
+    std::ranges::copy(std::span(find_items_).subspan(1), find_items_.begin());
+    --find_item_count_;
+  }
+  find_items_[find_item_count_++] = pending;
+}
+
+size_t ReactorPool::TakeDueFindItems(
+    const FieldClock::time_point now,
+    const std::span<PendingFindItem, kMaxPendingFindItems> out) {
+  size_t due = 0;
+  while (due < find_item_count_ && find_items_[due].at <= now) {
+    out[due] = find_items_[due];
+    ++due;
+  }
+  std::ranges::copy(std::span(find_items_).subspan(due, find_item_count_ - due),
+                    find_items_.begin());
+  find_item_count_ -= due;
+  return due;
+}
+
+std::optional<ReactorHitResult> ReactorPool::OnItemFound(
+    const int32_t item_id, const int32_t count, const int16_t x,
+    const int16_t y, const FieldClock::time_point now, const UserPool& users) {
+  for (const ObjectId id : reactors_.ids()) {
+    Reactor* reactor = reactors_.Find(id);
+    const wz::ReactorState* state =
+        reactor != nullptr ? FindState(*reactor) : nullptr;
+    if (state == nullptr) {
+      continue;
+    }
+    for (size_t index = 0; index < state->events.size(); ++index) {
+      if (WantsDrop(*reactor, state->events[index], item_id, count, x, y)) {
+        return Advance(*reactor, index, 0, true, now, users);
+      }
+    }
+  }
   return std::nullopt;
 }
 
 ReactorHitResult ReactorPool::Advance(Reactor& reactor,
                                       const size_t event_index,
                                       const uint16_t delay,
+                                      const bool keep_spent,
                                       const FieldClock::time_point now,
                                       const UserPool& users) {
   const wz::ReactorState* state = FindState(reactor);
   reactor.state = state->events[event_index].state;
   reactor.last_hit = now;
+  const wz::ReactorState* next = FindState(reactor);
   const ReactorHitResult result{
       .template_id = reactor.reactor_template->template_id(),
       .object_id = reactor.object_id,
       .x = reactor.x,
       .y = reactor.y,
-      .destroyed =
-          FindState(reactor) == nullptr || FindState(reactor)->events.empty()};
-  if (!result.destroyed) {
+      .destroyed = next == nullptr || next->events.empty()};
+  // LP 857 alone plays no hit for a type 100 state (LoadReactorLayer 0xC20577)
+  if (!result.destroyed || (keep_spent && next != nullptr)) {
     users.Broadcast(net::packets::reactor_pool::ReactorChangeState(
         reactor, delay, static_cast<int8_t>(event_index)));
+    if (result.destroyed) {
+      QueueRespawn(reactor.spawn_index, reactor.object_id, now);
+    }
     return result;
   }
   users.Broadcast(net::packets::reactor_pool::ReactorLeaveField(reactor));
   const size_t spawn_index = reactor.spawn_index;
   reactors_.Erase(reactor.object_id);
-  // Map.wz reactorTime is in seconds. Zero or less never comes back
+  QueueRespawn(spawn_index, 0, now);
+  return result;
+}
+
+void ReactorPool::QueueRespawn(const size_t spawn_index,
+                               const ObjectId spent_id,
+                               const FieldClock::time_point now) {
   if (const int32_t seconds = placements_[spawn_index].reactor_time;
       seconds > 0) {
     respawns_.push_back({.spawn_index = spawn_index,
+                         .spent_id = spent_id,
                          .at = now + std::chrono::seconds(seconds)});
   }
-  return result;
 }
 
 }  // namespace lonems::game::field

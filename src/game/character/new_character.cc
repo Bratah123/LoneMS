@@ -15,6 +15,7 @@
 
 #include "db/character_repository.h"
 #include "game/character/character_data.h"
+#include "game/constants/evan_constants.h"
 #include "game/constants/friend_constants.h"
 #include "game/constants/skill_constants.h"
 #include "game/inventory/inventory.h"
@@ -137,6 +138,9 @@ constexpr uint32_t kDualBladeStartFieldId = 103050900;
 constexpr uint64_t kNewCharacterSaveSeq = 1;
 
 uint32_t GetStartFieldId(const NewCharacterPlan& plan) {
+  if (plan.job == job::JobId(job::Job::kEvanJr)) {
+    return static_cast<uint32_t>(constants::kEvanStartFieldId);
+  }
   if (plan.job != job::JobId(job::Job::kNovice)) {
     return kNewCharacterFieldId;
   }

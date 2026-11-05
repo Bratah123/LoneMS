@@ -67,6 +67,11 @@ constexpr auto kExplorerPartySkills = std::to_array<SkillId>({
     SkillId::kJett4EpicAdventure,
 });
 
+// The Skill.wz text of each: applies only to hero classes within the party
+constexpr auto kHeroPartySkills = std::to_array<SkillId>({
+    SkillId::kEvan9HeroicMemories,
+});
+
 // DoActiveSkill 0x154D7C0 lets these past Seal and Stun beside Hero's Will
 constexpr std::array kSealExemptSkills = {SkillId::kSniperPainKiller,
                                           SkillId::kCommonCleansingRing};
@@ -211,9 +216,9 @@ constexpr std::array kAreaDotSkills = {SkillId::kWizardFirePoisonIgnite,
                                        SkillId::kWizardThunderColdChillingStep};
 
 constexpr std::array kSkillUsePointSkills = {
-    SkillId::kPriestMysticDoor, SkillId::kPriestHolyFountain,
+    SkillId::kPriestMysticDoor,      SkillId::kPriestHolyFountain,
     SkillId::kNightLordFrailtyCurse, SkillId::kShadowerSmokescreen,
-    SkillId::kBeastTamer3EkaExpress};
+    SkillId::kBeastTamer3EkaExpress, SkillId::kEvan8RecoveryAura};
 
 constexpr std::array kSkillUsePartyBitsSkills = {
     SkillId::kClericHeal, SkillId::kBishopAngelRay,
@@ -1738,8 +1743,11 @@ item::WeaponType GetWornWeaponType(const character::CharacterData& character,
 }
 
 bool CanReceivePartySkill(const int32_t skill_id, const int32_t member_job) {
-  return !std::ranges::contains(kExplorerPartySkills,
-                                static_cast<SkillId>(skill_id)) ||
+  const auto id = static_cast<SkillId>(skill_id);
+  if (std::ranges::contains(kHeroPartySkills, id)) {
+    return job::IsJobRace(member_job, JobRace::kThird);
+  }
+  return !std::ranges::contains(kExplorerPartySkills, id) ||
          job::IsJobRace(member_job, JobRace::kNormal);
 }
 

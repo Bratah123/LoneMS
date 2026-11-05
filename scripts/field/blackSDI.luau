@@ -1,0 +1,2 @@
+--!strict
+-- Cave of Silence (914100023), every entry: Map.wz already places the Black Wing Henchmen, so nothing runs here

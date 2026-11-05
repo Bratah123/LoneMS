@@ -11,9 +11,20 @@
 #include <string>
 #include <vector>
 
+#include "game/character/avatar_look.h"
 #include "wz/field_info.h"
 
 namespace lonems::game::field {
+
+// CNpcPool::OnNpcImitateData 0xB6CC00 reads the entry count as a u8
+inline constexpr size_t kMaxImitatedNpcs = 255;
+
+// One [[imitated_npc]]: the name and look LP 131 gives an imitate NPC
+struct FieldImitatedNpc {
+  int32_t template_id = 0;
+  std::string name;
+  character::AvatarLook look;
+};
 
 // One [[npc]] of a field file, with the foothold found under it
 struct FieldNpcPlacement {
@@ -37,6 +48,7 @@ struct FieldData {
   std::string path;
   std::vector<FieldNpcPlacement> npcs;
   std::vector<int32_t> hidden_npcs;
+  std::vector<FieldImitatedNpc> imitated_npcs;
 
   [[nodiscard]] bool IsNpcHidden(int32_t template_id) const;
 };

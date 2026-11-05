@@ -19,6 +19,8 @@
 #include "game/quest/quest_act.h"
 #include "game/quest/quest_demand.h"
 #include "util/log.h"
+#include "util/numeric.h"
+#include "wz/game_data.h"
 #include "wz/quest_info.h"
 #include "wz/wz_package.h"
 
@@ -37,19 +39,19 @@ constexpr auto kSupportedActItemKeys = std::to_array<std::string_view>(
 
 using KeyPairs = std::vector<std::pair<int32_t, uint16_t>>;
 
-template <typename Range>
-void Flatten(KeyPairs& pairs, std::vector<Range>& ranges,
-             std::vector<uint16_t>& quests) {
+template <typename Range, typename Value>
+void Flatten(std::vector<std::pair<int32_t, Value>>& pairs,
+             std::vector<Range>& ranges, std::vector<Value>& values) {
   std::ranges::sort(pairs);
   pairs.erase(std::ranges::unique(pairs).begin(), pairs.end());
-  for (const auto& [key, quest] : pairs) {
+  for (const auto& [key, value] : pairs) {
     if (ranges.empty() || ranges.back().key != key) {
       ranges.push_back({.key = key,
-                        .first = static_cast<uint32_t>(quests.size()),
+                        .first = static_cast<uint32_t>(values.size()),
                         .count = 0});
     }
     ++ranges.back().count;
-    quests.push_back(quest);
+    values.push_back(value);
   }
 }
 
@@ -79,7 +81,8 @@ std::string Describe(const std::map<std::string, int32_t>& counts) {
 
 }  // namespace
 
-QuestIndex QuestIndex::Build(const wz::QuestInfo& quests) {
+QuestIndex QuestIndex::Build(const wz::QuestInfo& quests,
+                             const wz::WzPackage& mob_wz) {
   QuestIndex index;
   KeyPairs mobs;
   KeyPairs items;
@@ -100,26 +103,51 @@ QuestIndex QuestIndex::Build(const wz::QuestInfo& quests) {
   }
   Flatten(mobs, index.mob_ranges_, index.mob_quests_);
   Flatten(items, index.item_ranges_, index.item_quests_);
+  std::vector<std::pair<int32_t, int32_t>> members;
+  for (const wz::WzProperty image : mob_wz.root()["QuestCountGroup"]) {
+    std::string_view name = image.name();
+    if (!name.ends_with(".img")) {
+      continue;
+    }
+    name.remove_suffix(4);
+    const std::optional<int32_t> group_id = util::ParseInt32(name);
+    if (!group_id || index.QuestsByMob(*group_id).empty()) {
+      continue;
+    }
+    for (const wz::WzProperty member : image["info"]) {
+      if (util::ParseInt32(member.name())) {
+        members.emplace_back(member.GetInt(), *group_id);
+      }
+    }
+  }
+  Flatten(members, index.group_ranges_, index.groups_);
   return index;
 }
 
 const QuestIndex& QuestIndex::Get() {
-  static const QuestIndex index = Build(wz::QuestInfo::Get());
+  static const QuestIndex index =
+      Build(wz::QuestInfo::Get(), *wz::GameData::Get().package("Mob.wz"));
   return index;
 }
 
-std::span<const uint16_t> QuestIndex::Find(const std::vector<Range>& ranges,
-                                           const std::vector<uint16_t>& quests,
-                                           const int32_t key) {
+template <typename Value>
+std::span<const Value> QuestIndex::Find(const std::vector<Range>& ranges,
+                                        const std::vector<Value>& values,
+                                        const int32_t key) {
   const auto found = std::ranges::lower_bound(ranges, key, {}, &Range::key);
   if (found == ranges.end() || found->key != key) {
     return {};
   }
-  return std::span(quests).subspan(found->first, found->count);
+  return std::span(values).subspan(found->first, found->count);
 }
 
 std::span<const uint16_t> QuestIndex::QuestsByMob(const int32_t mob_id) const {
   return Find(mob_ranges_, mob_quests_, mob_id);
+}
+
+std::span<const int32_t> QuestIndex::QuestCountGroupsOf(
+    const int32_t mob_id) const {
+  return Find(group_ranges_, groups_, mob_id);
 }
 
 std::span<const uint16_t> QuestIndex::QuestsByItem(

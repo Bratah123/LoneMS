@@ -49,6 +49,12 @@ inline constexpr int32_t kReactorReachX = 300;
 inline constexpr int32_t kReactorReachY = 200;
 // Hits one reactor takes at most this often, from any user
 inline constexpr std::chrono::milliseconds kMinReactorHitInterval{200};
+// A user's drop is matched to item drop reactors this long after it shows
+inline constexpr std::chrono::milliseconds kReactorFindItemDelay{1000};
+// Drops one field holds waiting for that match
+inline constexpr size_t kMaxPendingFindItems = 64;
+// Reactor scripts item drops queue in one field until the manager runs them
+inline constexpr size_t kMaxPendingReactorScripts = 16;
 
 static_assert(kMobCapacityMaxFactor >= 1);
 static_assert(kMobCapacityRiseStartPercent >= 0 &&

@@ -36,8 +36,8 @@ namespace {
 using skill::SkillId;
 using summoned::AssistType;
 
-// TryDoingAttack 0xD58017 calls the SvM functions for attack 0
-constexpr int32_t kFirstSummonedAttack = 0;
+// TryDoingAttack 0xD55C80 a6 nAIType: 0 is a summon's own attack, 1 its die
+constexpr int32_t kOwnAttackAiType = 0;
 // get_weapon_mastery_for_wt gets no skill from PDamageForSvM 0xD2B5AC
 constexpr int32_t kNoMasterySkill = 0;
 // SecondaryStat::GetPAD 0xD0C610: bShieldEquiped 0 from PDamageForSvM 0xD2B272
@@ -52,13 +52,12 @@ bool IsReplayedSummonedAttack(const summoned::Summoned& summoned,
   if (assist != AssistType::kAttack && !shock) {
     return false;
   }
-  // Dark Omen's a17 rate has no traced source, and soul summons pass soul MP
+  // Unported: Dark Omen's a17, soul MP, BMage death draws on +0 (0xD5A8D0)
   return !IsSelfDestructSummonedSkill(skill_id) &&
          !IsFlameElementalSummonedSkill(skill_id) &&
          !IsSoulMpSummonSkill(skill_id) &&
          !IsSkill(skill_id, SkillId::kNightWalker4DarkOmen) &&
-         IsMagicSummonedAttack(skill_id, kFirstSummonedAttack) ==
-             IsMagicSummonedAttack(skill_id, kFirstSummonedAttack + 1);
+         !IsBMageSummonedDeathSkill(skill_id);
 }
 
 void FillBlocks(Rand32 rand, std::span<CalcDamageRandoms> blocks) {
@@ -120,7 +119,7 @@ SummonedReplayInput MakeSummonedReplayInput(
   input.character_name = character.character_stat().character_name;
   input.request = &request;
   input.summoned_skill_id = skill_id;
-  input.magic = IsMagicSummonedAttack(skill_id, kFirstSummonedAttack);
+  input.magic = IsMagicSummonedAttack(skill_id, kOwnAttackAiType);
   input.user = MakeCalcDamageUser(character, basic, secondary, psd, temporary,
                                   skill_id, weapon.weapon_type);
   input.user.skills = &skills;

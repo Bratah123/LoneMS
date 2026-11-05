@@ -24,7 +24,12 @@
 #include <utility>
 #include <vector>
 
+#include "game/character/avatar_look.h"
+#include "game/character/character_stat.h"
+#include "game/character/cosmetic/cosmetic.h"
+#include "game/character/new_character.h"
 #include "wz/field_info.h"
+#include "wz/item_info.h"
 #include "wz/npc_info.h"
 
 namespace lonems::game::field {
@@ -44,10 +49,15 @@ constexpr int64_t kInt16Min = std::numeric_limits<int16_t>::min();
 constexpr int64_t kInt16Max = std::numeric_limits<int16_t>::max();
 constexpr int64_t kInt32Max = std::numeric_limits<int32_t>::max();
 
-constexpr std::array<std::string_view, 2> kFileKeys = {"npc", "hide_npc"};
+constexpr int64_t kUint8Max = std::numeric_limits<uint8_t>::max();
+
+constexpr std::array<std::string_view, 3> kFileKeys = {"npc", "hide_npc",
+                                                       "imitated_npc"};
 constexpr std::array<std::string_view, 6> kNpcKeys = {"id",   "x",   "y",
                                                       "flip", "rx0", "rx1"};
 constexpr std::array<std::string_view, 1> kHideNpcKeys = {"id"};
+constexpr std::array<std::string_view, 8> kImitatedNpcKeys = {
+    "id", "name", "gender", "skin", "face", "hair", "job", "equips"};
 
 std::string Path(const std::filesystem::path& path) {
   return path.generic_string();
@@ -244,6 +254,148 @@ void LoadHiddenNpcs(FileLoader& loader, const wz::FieldTemplate& field_template,
   std::ranges::sort(data.hidden_npcs);
 }
 
+bool LoadImitatedEquips(FileLoader& loader, const toml::table& row,
+                        character::AvatarLook& look) {
+  const toml::node* node = row.get("equips");
+  if (node == nullptr) {
+    return true;
+  }
+  const toml::array* equips = node->as_array();
+  if (equips == nullptr) {
+    loader.Error(*node, "equips", "must be a list of item ids");
+    return false;
+  }
+  const auto gender = static_cast<character::Gender>(look.gender);
+  bool loaded = true;
+  for (const toml::node& entry : *equips) {
+    const std::optional<int64_t> value = entry.value_exact<int64_t>();
+    if (!value || *value < 1 || *value > kInt32Max) {
+      loader.Error(entry, "equips", "every equip must be an item id");
+      loaded = false;
+      continue;
+    }
+    const auto item_id = static_cast<int32_t>(*value);
+    const auto part =
+        static_cast<size_t>(character::GetBodyPartFromItem(item_id, gender));
+    if (part == 0 || part >= character::kBodyPartCount ||
+        wz::ItemInfo::Get().GetItem(item_id) == nullptr) {
+      loader.Error(entry, "equips",
+                   std::format("{} is no Character.wz equip this gender wears",
+                               item_id));
+      loaded = false;
+      continue;
+    }
+    if (look.hair_equip[part] != 0) {
+      loader.Error(entry, "equips",
+                   std::format("{} and {} both go in body part {}",
+                               look.hair_equip[part], item_id, part));
+      loaded = false;
+      continue;
+    }
+    look.hair_equip[part] = item_id;
+  }
+  look.weapon_id = look.hair_equip[character::kWeaponBodyPart];
+  look.sub_weapon_id = look.hair_equip[character::kSubWeaponBodyPart];
+  return loaded;
+}
+
+void RequireLook(FileLoader& loader, const toml::table& row,
+                 const std::string_view key, const character::LookKind kind,
+                 const int32_t id) {
+  if (!character::IsValidLook(kind, id)) {
+    loader.Error(*row.get(key), key,
+                 std::format("{} {} is not in Character.wz", key, id));
+  }
+}
+
+std::optional<FieldImitatedNpc> LoadImitatedNpc(FileLoader& loader,
+                                                const toml::table& row) {
+  const size_t errors = loader.error_count();
+  loader.CheckKeys(row, kImitatedNpcKeys, "an [[imitated_npc]]");
+  const std::optional<int32_t> id = loader.Int(row, "id", 1, kInt32Max);
+  const std::optional<int32_t> gender =
+      loader.Int(row, "gender", static_cast<int64_t>(character::Gender::kMale),
+                 static_cast<int64_t>(character::Gender::kFemale));
+  const std::optional<int32_t> skin = loader.Int(row, "skin", 0, kUint8Max);
+  const std::optional<int32_t> face = loader.Int(row, "face", 1, kInt32Max);
+  const std::optional<int32_t> hair = loader.Int(row, "hair", 1, kInt32Max);
+  const toml::node* name_node = row.get("name");
+  if (!id || !gender || !skin || !face || !hair || name_node == nullptr) {
+    loader.Error(row.source(), "id",
+                 "every [[imitated_npc]] needs an id, name, gender, skin, face "
+                 "and hair");
+    return std::nullopt;
+  }
+  FieldImitatedNpc npc;
+  npc.template_id = *id;
+  if (RequireNpc(loader, *row.get("id"), "id", npc.template_id) &&
+      wz::NpcInfo::Get().GetNpcTemplate(npc.template_id)->imitate() == 0) {
+    loader.Error(*row.get("id"), "id",
+                 std::format("npc {} has no Npc.wz info/imitate, so the "
+                             "client never draws a look on it",
+                             npc.template_id));
+  }
+  const std::optional<std::string> name = name_node->value_exact<std::string>();
+  if (!name || name->empty() ||
+      name->size() > character::kMaxCharacterNameLength) {
+    loader.Error(*name_node, "name",
+                 std::format("must be a name of 1 to {} characters",
+                             character::kMaxCharacterNameLength));
+  } else {
+    npc.name = *name;
+  }
+  character::AvatarLook& look = npc.look;
+  look.gender = static_cast<uint8_t>(*gender);
+  look.skin = static_cast<uint8_t>(*skin);
+  look.face = *face;
+  look.hair_equip[0] = *hair;
+  look.job = loader.Int(row, "job", 0, kInt16Max).value_or(0);
+  RequireLook(loader, row, "skin", character::LookKind::kSkin, *skin);
+  RequireLook(loader, row, "face", character::LookKind::kFace, *face);
+  RequireLook(loader, row, "hair", character::LookKind::kHair, *hair);
+  LoadImitatedEquips(loader, row, look);
+  if (loader.error_count() != errors) {
+    return std::nullopt;
+  }
+  return npc;
+}
+
+void LoadImitatedNpcs(FileLoader& loader,
+                      const wz::FieldTemplate& field_template,
+                      const toml::table& root, FieldData& data) {
+  const toml::array* rows = RequireTableArray(loader, root, "imitated_npc");
+  if (rows == nullptr) {
+    return;
+  }
+  const std::vector<wz::FieldLife> placed = PlacedNpcs(field_template, &data);
+  for (const toml::node& entry : *rows) {
+    const toml::table& row = *entry.as_table();
+    std::optional<FieldImitatedNpc> npc = LoadImitatedNpc(loader, row);
+    if (!npc) {
+      continue;
+    }
+    if (std::ranges::contains(data.imitated_npcs, npc->template_id,
+                              &FieldImitatedNpc::template_id)) {
+      loader.Error(*row.get("id"), "id",
+                   std::format("npc {} has two looks", npc->template_id));
+      continue;
+    }
+    if (!std::ranges::contains(placed, npc->template_id, &wz::FieldLife::id)) {
+      loader.Error(*row.get("id"), "id",
+                   std::format("field {} spawns no npc {}, place it with an "
+                               "[[npc]]",
+                               field_template.field_id(), npc->template_id));
+      continue;
+    }
+    data.imitated_npcs.push_back(std::move(*npc));
+  }
+  if (data.imitated_npcs.size() > kMaxImitatedNpcs) {
+    loader.Error(root.source(), "imitated_npc",
+                 std::format("{} looks pass the limit of {} per field",
+                             data.imitated_npcs.size(), kMaxImitatedNpcs));
+  }
+}
+
 std::optional<FieldData> LoadFieldFile(FileLoader& loader,
                                        const wz::FieldTemplate& field_template,
                                        const toml::table& root) {
@@ -266,8 +418,9 @@ std::optional<FieldData> LoadFieldFile(FileLoader& loader,
                              data.npcs.size(), kMaxFieldNpcs));
   }
   LoadHiddenNpcs(loader, field_template, root, data);
+  LoadImitatedNpcs(loader, field_template, root, data);
   if (loader.error_count() == errors && data.npcs.empty() &&
-      data.hidden_npcs.empty()) {
+      data.hidden_npcs.empty() && data.imitated_npcs.empty()) {
     loader.Warn(1, "the file places and hides nothing");
   }
   if (loader.error_count() != errors) {

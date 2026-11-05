@@ -2380,12 +2380,22 @@ enum class Server : int32_t {
   kPetModified = 497,
   // CPet::OnActionCommand 0xBC7BD0
   kPetActionCommand = 498,
+  // CDragon::OnCreated 0x6EB0E0
+  kDragonEnterField = 499,
+  // CDragon::OnMove sub_6E9CC0
+  kDragonMove = 500,
+  // CUser::OnAndroidPacket 0x1419B10 case 502
+  kAndroidEnterField = 502,
   // CAndroid::OnMove 0x4CA9B0
   kAndroidMove = 503,
   // CUser::OnAndroidPacket 0x1419B10
   kAndroidActionSet = 504,
   // CUser::OnAndroidPacket 0x1419B10
   kAndroidModified = 505,
+  // CUser::OnAndroidPacket 0x1419B10 case 506
+  kAndroidLeaveField = 506,
+  // CUser::OnFoxManPacket 0x141C7A0 case 507
+  kFoxManEnterField = 507,
   // CFoxMan::OnMove 0x8B0320
   kFoxManMove = 508,
   // CFoxMan::OnExclResult 0x8B0340
@@ -2394,6 +2404,8 @@ enum class Server : int32_t {
   kFoxManShowChangeEffect = 510,
   // CFoxMan::OnModified 0x8B68F0
   kFoxManModified = 511,
+  // CUser::OnFoxManPacket 0x141C7A0 case 512
+  kFoxManLeaveField = 512,
   // CUser::OnFamiliarPacket 0x14185A0 case 513
   kFamiliarEnterField = 513,
   // CFamiliar::OnMove 0x738400

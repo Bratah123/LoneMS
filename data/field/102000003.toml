@@ -1,0 +1,17 @@
+# Warriors' Sanctuary: the statue FangBlade (Npc.wz imitate) draws nothing until LP 131 gives it this look, and Meeting the Dragon Rider (22402) starts at him
+# The look of GMS's FangBlade statue (the first GMS level 200, a Hero): face and hair sit under the Jousting Helmet
+[[imitated_npc]]
+id = 9901000
+name = "FangBlade"
+gender = 0
+skin = 0
+face = 20011  # Cool Guy Gaze (Black)
+hair = 30130  # Black Antagonist
+job = 112  # Hero
+equips = [
+  1002023,  # Jousting Helmet
+  1050022,  # Dark Crusader Chainmail
+  1082002,  # Work Gloves
+  1072000,  # Brown Jangoon Shoes
+  1302033,  # Maple Flag
+]

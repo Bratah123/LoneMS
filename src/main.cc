@@ -21,6 +21,7 @@
 #include "game/field/field_data.h"
 #include "game/item/item_use.h"
 #include "game/job/job_event.h"
+#include "game/job/job_remote_view.h"
 #include "game/mob/mob_behavior.h"
 #include "game/mob/mob_skill.h"
 #include "game/quest/quest_progress.h"
@@ -95,6 +96,7 @@ int Run() {
       !lonems::game::summoned::FreezeSummonedHandlers() ||
       !lonems::game::skill::FreezeSkillEvents() ||
       !lonems::game::job::FreezeJobEvents() ||
+      !lonems::game::job::FreezeJobRemoteViews() ||
       !lonems::game::mob::FreezeMobBehaviors() ||
       !lonems::game::field::FreezeEncounters()) {
     return 1;

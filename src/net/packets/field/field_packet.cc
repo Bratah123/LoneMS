@@ -65,6 +65,56 @@ OutPacket HorntailCaveClosureNotice(const ClosingNoticeKind kind,
   return packet;
 }
 
+namespace {
+
+OutPacket FieldEffect(const FieldEffectType type) {
+  OutPacket packet(opcode::Server::kFieldEffect);
+  packet.Encode1(static_cast<uint8_t>(type));
+  return packet;
+}
+
+}  // namespace
+
+OutPacket FieldEffectTremble(const bool heavy, const int32_t delay_ms,
+                             const uint16_t force) {
+  OutPacket packet = FieldEffect(FieldEffectType::kTremble);
+  packet.Encode1(heavy ? 1 : 0);
+  packet.Encode4(static_cast<uint32_t>(delay_ms));
+  packet.Encode2(force);
+  return packet;
+}
+
+OutPacket FieldEffectScreen(const std::string_view path) {
+  OutPacket packet = FieldEffect(FieldEffectType::kScreen);
+  packet.EncodeStr(path);
+  return packet;
+}
+
+OutPacket FieldEffectSound(const std::string_view path) {
+  OutPacket packet = FieldEffect(FieldEffectType::kSound);
+  packet.EncodeStr(path);
+  return packet;
+}
+
+OutPacket FieldEffectChangeBgm(const std::string_view path,
+                               const int32_t start_ms) {
+  OutPacket packet = FieldEffect(FieldEffectType::kChangeBgm);
+  packet.EncodeStr(path);
+  packet.Encode4(static_cast<uint32_t>(start_ms));
+  return packet;
+}
+
+OutPacket FieldEffectBlind(const FieldBlind& blind) {
+  OutPacket packet = FieldEffect(FieldEffectType::kBlind);
+  packet.Encode1(blind.on ? 1 : 0);
+  packet.Encode2(blind.alpha);
+  packet.Encode2(blind.red);
+  packet.Encode2(blind.green);
+  packet.Encode2(blind.blue);
+  packet.Encode4(static_cast<uint32_t>(blind.ms));
+  return packet;
+}
+
 OutPacket ChatLetClientConnect(const uint32_t character_id) {
   OutPacket packet(opcode::Server::kChatLetClientConnect);
   packet.Encode4(character_id);

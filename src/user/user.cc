@@ -33,8 +33,11 @@
 #include "game/combat/calc_damage/calc_damage.h"
 #include "game/combat/calc_damage/calc_damage_summon.h"
 #include "game/combat/combat.h"
+#include "game/companion/companion.h"
 #include "game/constants/combat_constants.h"
+#include "game/constants/companion_constants.h"
 #include "game/constants/enchant_constants.h"
+#include "game/constants/evan_constants.h"
 #include "game/constants/familiar_constants.h"
 #include "game/constants/friend_constants.h"
 #include "game/constants/guild_constants.h"
@@ -84,6 +87,7 @@
 #include "net/packets/pet/pet_packet.h"
 #include "net/packets/shop_dlg/shop_dlg_packet.h"
 #include "net/packets/trunk_dlg/trunk_packet.h"
+#include "net/packets/user/in_game_direction_packet.h"
 #include "net/packets/user/item_upgrade_packet.h"
 #include "net/packets/user/nebulite_packet.h"
 #include "net/packets/user/quest_packet.h"
@@ -288,6 +292,9 @@ void User::OnEnterField(game::field::Field& field, const uint32_t field_id,
   force_atom_permits_.Clear();
   // The new CUserLocal starts with +0xD40C and +0xD408 clear
   ex_jablin_granted_ = false;
+  // The new CUser has no dragon until its class sends one, and no glide
+  companion_.reset();
+  remote_state_.evan_dragon_glide_riding = 0;
   damage_replay_.set_next_attack_critical(false);
   // CField::Init reruns ValidateStat, and item options depend on the field
   RecalcStats(game::stat::StatLayer::kPassiveSkill);
@@ -362,34 +369,71 @@ std::optional<ReservedScene> FindReservedScene(const std::string_view scene) {
 }  // namespace
 
 void User::SetDirectionMode(const bool set, const int32_t delay_ms) {
-  direction_mode_ = set;
+  direction_state_.direction_mode = set;
   socket_->SendPacket(net::packets::user::SetDirectionMode(set, delay_ms));
 }
 
-void User::SetInGameDirectionMode(const bool set) {
-  in_game_direction_mode_ = set;
-  socket_->SendPacket(net::packets::user::SetInGameDirectionMode(set));
+void User::SetInGameDirectionMode(const bool set,
+                                  const InGameDirectionFrame& frame) {
+  direction_state_.in_game_direction_mode = set;
+  direction_state_.visited_nodes.reset();
+  socket_->SendPacket(net::packets::user::SetInGameDirectionMode(set, frame));
+  // CInGameDirectionEvent::Update 0x8F7990 never answers while the mode is off
+  if (!set &&
+      std::chrono::steady_clock::now() < direction_state_.exclusive_until) {
+    socket_->SendPacket(net::packets::wvs_context::SetExclRequestSent());
+  }
+  if (!set) {
+    direction_state_.exclusive_until = {};
+    direction_state_.camera_moved = false;
+    direction_state_.forced_flip = InGameForcedFlip::kNone;
+  }
 }
 
 bool User::SetForcedFlip(const InGameForcedFlip flip) {
-  if (!in_game_direction_mode_) {
+  if (!direction_state_.in_game_direction_mode) {
     return false;
   }
-  forced_flip_ = flip;
+  direction_state_.forced_flip = flip;
   socket_->SendPacket(net::packets::user::InGameDirectionEventForcedFlip(flip));
   return true;
 }
 
+bool User::SendInGameDirectionEvent(const net::OutPacket& packet) {
+  if (!direction_state_.in_game_direction_mode) {
+    return false;
+  }
+  socket_->SendPacket(packet);
+  return true;
+}
+
+void User::SetStandAloneMode(const bool on) {
+  direction_state_.stand_alone = on;
+  socket_->SendPacket(net::packets::user::SetStandAloneMode(on));
+}
+
 void User::ReleaseDirectionModes() {
-  if (in_game_direction_mode_) {
-    if (forced_flip_ != InGameForcedFlip::kNone) {
+  if (direction_state_.pending_node) {
+    socket_->SendPacket(net::packets::user::InCurNodeEventEnd());
+  }
+  if (direction_state_.in_game_direction_mode) {
+    if (direction_state_.camera_moved) {
+      socket_->SendPacket(
+          net::packets::user::InGameDirectionCameraReleaseFromUserPoint());
+    }
+    if (direction_state_.forced_flip != InGameForcedFlip::kNone) {
       SetForcedFlip(InGameForcedFlip::kNone);
     }
     SetInGameDirectionMode(false);
   }
-  forced_flip_ = InGameForcedFlip::kNone;
-  if (direction_mode_) {
+  direction_state_.forced_flip = InGameForcedFlip::kNone;
+  direction_state_.camera_moved = false;
+  direction_state_.ResetNodes();
+  if (direction_state_.direction_mode) {
     SetDirectionMode(false, 0);
+  }
+  if (direction_state_.stand_alone) {
+    SetStandAloneMode(false);
   }
 }
 
@@ -539,7 +583,7 @@ uint64_t User::OnLevelUp() {
   return flags | AutoAssignBeginnerAp();
 }
 
-uint64_t User::AutoAssignBeginnerAp() {
+uint64_t User::AutoAssignBeginnerAp() const {
   CharacterStat& stat = character_data_->mutable_character_stat();
   if (stat.ap <= 0) {
     return 0;
@@ -2215,13 +2259,17 @@ void User::ReviveParty(const wz::SkillEntry& skill, const int32_t level,
   const size_t count = FindAffectedMembers(skill.GetLevelData(level),
                                            affected_member_bits, true, members);
   for (User* member : std::span(members).first(count)) {
-    member->ReviveInPlace(skill.skill_id(), level);
+    member->ReviveInPlace(skill.skill_id(), level, kReviveFullHpPercent);
   }
 }
 
 std::optional<std::string_view> User::CheckSkillUseGates(
     const wz::SkillEntry& skill, const int32_t level,
     const game::skill::SkillUseRequest& request) const {
+  if (const std::optional<std::string_view> refused =
+          game::job::CheckJobSkillGates(*this, request.skill_id)) {
+    return refused;
+  }
   if (const game::skill::SkillUseGateFunction gate =
           game::skill::FindSkillUseGate(request.skill_id)) {
     if (const std::optional<std::string_view> reason =
@@ -5199,28 +5247,42 @@ void User::SetQuestRecord(const uint16_t quest_id,
       quest_id, character_data_->GetQuest(quest_id)));
 }
 
+void User::CompleteRecordOnlyQuest(const uint16_t quest_id) {
+  const int64_t now = util::NowUnixMillis();
+  character_data_->SetQuestComplete(quest_id, now);
+  MarkDirty();
+  socket_->SendPacket(
+      net::packets::quest::QuestRecordMessageComplete(quest_id, now));
+}
+
 void User::OnMobKilled(const int32_t mob_id, const int32_t count) {
   const wz::QuestInfo& quests = wz::QuestInfo::Get();
-  for (const uint16_t quest_id :
-       game::quest::QuestIndex::Get().QuestsByMob(mob_id)) {
-    if (game::quest::GetQuestState(*character_data_, quest_id) !=
-        game::quest::QuestState::kPerform) {
-      continue;
+  const game::quest::QuestIndex& index = game::quest::QuestIndex::Get();
+  const auto count_kills = [&](const int32_t demand_mob_id) {
+    for (const uint16_t quest_id : index.QuestsByMob(demand_mob_id)) {
+      if (game::quest::GetQuestState(*character_data_, quest_id) !=
+          game::quest::QuestState::kPerform) {
+        continue;
+      }
+      const wz::QuestTemplate* quest = quests.GetQuest(quest_id);
+      if (quest == nullptr) {
+        continue;
+      }
+      std::optional<std::string> next = game::quest::AddMobKill(
+          character_data_->GetQuest(quest_id), quest->complete_demand(),
+          demand_mob_id, count);
+      if (!next) {
+        continue;
+      }
+      character_data_->SetQuest(quest_id, *next);
+      MarkDirty();
+      socket_->SendPacket(net::packets::quest::QuestRecordMessagePerform(
+          quest_id, character_data_->GetQuest(quest_id)));
     }
-    const wz::QuestTemplate* quest = quests.GetQuest(quest_id);
-    if (quest == nullptr) {
-      continue;
-    }
-    std::optional<std::string> next =
-        game::quest::AddMobKill(character_data_->GetQuest(quest_id),
-                                quest->complete_demand(), mob_id, count);
-    if (!next) {
-      continue;
-    }
-    character_data_->SetQuest(quest_id, *next);
-    MarkDirty();
-    socket_->SendPacket(net::packets::quest::QuestRecordMessagePerform(
-        quest_id, character_data_->GetQuest(quest_id)));
+  };
+  count_kills(mob_id);
+  for (const int32_t group_id : index.QuestCountGroupsOf(mob_id)) {
+    count_kills(group_id);
   }
 }
 
@@ -5861,6 +5923,12 @@ void User::OnAttack(const game::combat::AttackRequest& request,
     return;
   }
   if (entry != nullptr && !triggered && !request.area_dot) {
+    if (const std::optional<std::string_view> refused =
+            game::job::CheckJobSkillGates(*this, request.skill_id)) {
+      util::LogWarn("[User] {} attack with skill {} refused: {}", character_id_,
+                    request.skill_id, *refused);
+      return;
+    }
     if (const std::optional<std::string_view> refused = CheckHeldSkillUseGates(
             *entry, skill_level,
             game::skill::SkillUseRequest{.skill_id = request.skill_id,
@@ -6321,11 +6389,13 @@ void User::Revive() {
   repeat_skill_.reset();
 }
 
-void User::ReviveInPlace(const int32_t skill_id, const int32_t level) {
+void User::ReviveInPlace(const int32_t skill_id, const int32_t level,
+                         const int32_t hp_percent) {
   if (!dead()) {
     return;
   }
-  IncHp(basic_stat_.mhp);
+  IncHp(util::ClampToInt32(std::max<int64_t>(
+      int64_t{basic_stat_.mhp} * hp_percent / kReviveFullHpPercent, 1)));
   util::LogInfo("[User] {} revived in field {} by skill {}", character_id_,
                 character_data_->character_stat().pos_map, skill_id);
   socket_->SendPacket(
@@ -6805,6 +6875,44 @@ void User::UpdateFamiliar(const std::chrono::steady_clock::time_point now) {
     last_familiar_fatigue_send_ = now;
     socket_->SendPacket(
         net::packets::familiar::FamiliarFatigueUpdate(character_id_, *record));
+  }
+}
+
+void User::PlaceCompanion(const int32_t npc_template_id) {
+  companion_ = game::companion::Companion{
+      .x = position_.x,
+      .y = position_.y,
+      .foothold = position_.foothold,
+      .move_action = static_cast<uint8_t>(
+          game::constants::kCompanionStandAction | (position_.move_action & 1)),
+      .npc_template_id = npc_template_id};
+}
+
+void User::MoveCompanion(const int16_t x, const int16_t y,
+                         const uint16_t foothold, const uint8_t move_action) {
+  if (!companion_) {
+    return;
+  }
+  companion_->x = x;
+  companion_->y = y;
+  companion_->foothold = foothold;
+  companion_->move_action = move_action;
+}
+
+bool User::HasCompanionNpc(const int32_t npc_template_id) const {
+  return companion_ && npc_template_id != 0 &&
+         companion_->npc_template_id == npc_template_id;
+}
+
+void User::OnDragonGlide(const game::constants::DragonGlideMode mode,
+                         const int32_t vehicle_id) {
+  remote_state_.evan_dragon_glide_riding =
+      mode == game::constants::DragonGlideMode::kStart ? vehicle_id : 0;
+  if (field_ != nullptr &&
+      TakeRemoteRelay(std::chrono::steady_clock::now(), true)) {
+    field_->user_pool().Broadcast(net::packets::user_remote::UserDragonGlide(
+                                      character_id_, mode, vehicle_id),
+                                  this);
   }
 }
 
@@ -10512,7 +10620,7 @@ void User::OnTransmissionRequest(
   socket_->SendPacket(enchant_packet::TransmissionResult(used, after));
 }
 
-bool User::OpenUI(const uint16_t ui_type) {
+bool User::OpenUI(const uint16_t ui_type) const {
   if (ui_type == ec::kEquipmentEnchantUiType &&
       character_data_->character_stat().level < ec::kEquipmentEnchantMinLevel) {
     return false;

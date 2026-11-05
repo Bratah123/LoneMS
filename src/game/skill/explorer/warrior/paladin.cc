@@ -128,7 +128,7 @@ LONEMS_SKILL_HANDLER(SkillId::kPaladinGuardian) {
                   user.character_id(), bits);
     return;
   }
-  target->ReviveInPlace(skill.skill_id(), level);
+  target->ReviveInPlace(skill.skill_id(), level, user::kReviveFullHpPercent);
   target->SetTemporaryStat(std::span(&guard, 1));
 }
 

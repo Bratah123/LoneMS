@@ -406,8 +406,6 @@ enum class CalcDamageSupport : uint8_t {
   kBeastTamerMode,
   // Mana Burn's line on a mob whose MP the attacker's CMob holds is not known
   kManaBurnMobMp,
-  // A CP 108 body attack, whose virtualized sender 0x151B580 draws untraced
-  kBodyAttack,
   // A Zero tag assist, which CUserZeroSub computes as the other form
   kZeroTagAssist,
   // Soul Bomb or Soul Shear, started by packets the server never sends

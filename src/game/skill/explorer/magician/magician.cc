@@ -82,87 +82,16 @@ void ApplySkillStat(user::User& user, const wz::SkillEntry& skill,
   user.SetTemporaryStat(std::span(&entry, 1));
 }
 
-void ApplyMagicBooster(user::User& user, const wz::SkillEntry& skill,
-                       const int32_t level) {
-  ApplySkillStat(user, skill, level, CharacterTemporaryStat::kBooster,
-                 skill.GetLevelData(level).x());
-}
-
 void ApplyMeditation(user::User& user, const wz::SkillEntry& skill,
                      const int32_t level) {
   ApplySkillStat(user, skill, level, CharacterTemporaryStat::kIndieMAD,
                  skill.GetLevelData(level).indie_mad());
 }
 
-// MDamageForPvM 0xD34740 lowers the element rate by ElementalReset n percent
-void ApplyElementalDecrease(user::User& user, const wz::SkillEntry& skill,
-                            const int32_t level) {
-  ApplySkillStat(user, skill, level, CharacterTemporaryStat::kElementalReset,
-                 skill.GetLevelData(level).x());
-}
-
-// CheckConsumeForActiveSkill 0x14C1210 adds n to a teleport's MP cost
-void ApplyTeleportMastery(user::User& user, const wz::SkillEntry& skill,
-                          const int32_t level) {
-  if (ToggleOffBuff(user, skill.skill_id())) {
-    return;
-  }
-  const stat::TemporaryStatClock::time_point now =
-      stat::TemporaryStatClock::now();
-  stat::TemporaryStatEntry entry =
-      MakeSkillTemporaryStat(CharacterTemporaryStat::kTeleportMasteryOn,
-                             skill.GetLevelData(level).x(), skill, level, now);
-  HoldUntilToggledOff(entry, now);
-  entry.caster_only = true;
-  user.SetTemporaryStat(std::span(&entry, 1));
-}
-
-// One CP 108 per accepted Teleport, within the window and the rect's mobCount
-combat::AttackGate GateTeleportMastery(
-    user::User& user, const combat::AttackRequest& request,
-    const wz::SkillLevelData& data,
-    const std::chrono::steady_clock::time_point now) {
-  using combat::AttackGateResult;
-  if (request.type != combat::AttackType::kBody) {
-    return {.result = AttackGateResult::kRefuse,
-            .reason = "a Teleport Mastery hit comes only as a CP 108"};
-  }
-  const int32_t teleport = SkillIdValue(SkillId::kMagicianTeleport);
-  const int64_t accepted =
-      user.skill_values().Get(teleport, kTeleportAcceptedValue);
-  if (accepted == 0 || SteadyMillis(now) - accepted >
-                           constants::kTeleportMasteryWindow.count()) {
-    return {.result = AttackGateResult::kRefuse,
-            .reason = "no accepted Teleport within its window"};
-  }
-  user.ClearSkillValues(teleport);
-  int32_t max_targets = data.mob_count();
-  if (request.skill_id ==
-      SkillIdValue(SkillId::kMageThunderColdTeleportMastery)) {
-    const stat::LearnedSkill spread = user.GetLearnedSkill(
-        SkillIdValue(SkillId::kArchmageThunderColdTeleportMasterySpread));
-    if (spread.learned()) {
-      max_targets += spread.data().target_plus();
-    }
-  }
-  if (std::cmp_greater(request.target_count, max_targets)) {
-    return {.result = AttackGateResult::kRefuse,
-            .reason = "more targets than its mobCount"};
-  }
-  return {.result = AttackGateResult::kAllow, .reason = {}};
-}
-
-// The String.wz text: a subProp roll stuns a normal target for time s
-void StunTeleportMasteryTargets(const user::User& user,
-                                const combat::AttackRequest& request,
-                                const wz::SkillLevelData& data,
-                                const combat::AttackResult& result) {
-  const std::array stun = {mob::MobTemporaryStatEntry{
-      .stat = mob::MobStatFlag::kStun,
-      .value = kSkillMobStatusActive,
-      .reason = request.skill_id,
-      .expire = field::FieldClock::now() + std::chrono::seconds(data.time())}};
-  SetHitMobStatus(user, result, stun, data.sub_prop(), false);
+[[nodiscard]] int32_t ThunderColdSpreadTargets(const user::User& user) {
+  const stat::LearnedSkill spread = user.GetLearnedSkill(
+      SkillIdValue(SkillId::kArchmageThunderColdTeleportMasterySpread));
+  return spread.learned() ? spread.data().target_plus() : 0;
 }
 
 void ApplyInfinity(user::User& user, const wz::SkillEntry& skill,
@@ -335,35 +264,111 @@ std::optional<std::string_view> GateAntiMagicShell(const user::User& user) {
 
 }  // namespace
 
-LONEMS_SKILL_HANDLER(SkillId::kMagicianMagicGuard) {
+void ApplyMagicGuard(user::User& user, const wz::SkillEntry& skill,
+                     const int32_t level) {
   ApplySkillStat(user, skill, level, CharacterTemporaryStat::kMagicGuard,
                  skill.GetLevelData(level).x());
 }
 
-// TryRegisterTeleport 0x14D0C40 moved the client before it sent the CP 229
-LONEMS_SKILL_HANDLER(SkillId::kMagicianTeleport) {
+void ApplyMagicBooster(user::User& user, const wz::SkillEntry& skill,
+                       const int32_t level) {
+  ApplySkillStat(user, skill, level, CharacterTemporaryStat::kBooster,
+                 skill.GetLevelData(level).x());
+}
+
+void ApplyElementalDecrease(user::User& user, const wz::SkillEntry& skill,
+                            const int32_t level) {
+  ApplySkillStat(user, skill, level, CharacterTemporaryStat::kElementalReset,
+                 skill.GetLevelData(level).x());
+}
+
+void ApplyTeleportMastery(user::User& user, const wz::SkillEntry& skill,
+                          const int32_t level) {
+  if (ToggleOffBuff(user, skill.skill_id())) {
+    return;
+  }
+  const stat::TemporaryStatClock::time_point now =
+      stat::TemporaryStatClock::now();
+  stat::TemporaryStatEntry entry =
+      MakeSkillTemporaryStat(CharacterTemporaryStat::kTeleportMasteryOn,
+                             skill.GetLevelData(level).x(), skill, level, now);
+  HoldUntilToggledOff(entry, now);
+  entry.caster_only = true;
+  user.SetTemporaryStat(std::span(&entry, 1));
+}
+
+void OpenTeleportWindow(user::User& user, const int32_t teleport_skill_id) {
   const stat::TemporaryStats& temporary = user.temporary_stats();
   if (temporary.GetValue(CharacterTemporaryStat::kTeleportMasteryOn) > 0 &&
       IsTeleportMasterySkill(
           temporary.GetReason(CharacterTemporaryStat::kTeleportMasteryOn))) {
-    std::ignore = user.SetSkillValue(skill.skill_id(), kTeleportAcceptedValue,
+    std::ignore = user.SetSkillValue(teleport_skill_id, kTeleportAcceptedValue,
                                      util::NowSteadyMillis());
   }
   SkillEventData teleported;
-  teleported.teleported = {.skill_id = skill.skill_id(),
+  teleported.teleported = {.skill_id = teleport_skill_id,
                            .from_x = user.position().x,
                            .from_y = user.position().y};
   RunSkillEvents(user, SkillEvent::kTeleported, teleported);
 }
 
-// A window no Teleport Mastery hit took frees its SkillValues slot
-LONEMS_SKILL_EVENT(SkillId::kMagicianTeleport, SkillEvent::kFieldTick) {
+void ExpireTeleportWindow(user::User& user, const int32_t teleport_skill_id) {
   const int64_t accepted =
-      user.skill_values().Get(skill.skill_id(), kTeleportAcceptedValue);
+      user.skill_values().Get(teleport_skill_id, kTeleportAcceptedValue);
   if (accepted > 0 && util::NowSteadyMillis() - accepted >
                           constants::kTeleportMasteryWindow.count()) {
-    user.ClearSkillValues(skill.skill_id());
+    user.ClearSkillValues(teleport_skill_id);
   }
+}
+
+combat::AttackGate GateTeleportMastery(
+    user::User& user, const combat::AttackRequest& request,
+    const wz::SkillLevelData& data,
+    const std::chrono::steady_clock::time_point now,
+    const int32_t teleport_skill_id, const int32_t extra_targets) {
+  using combat::AttackGateResult;
+  if (request.type != combat::AttackType::kBody) {
+    return {.result = AttackGateResult::kRefuse,
+            .reason = "a Teleport Mastery hit comes only as a CP 108"};
+  }
+  const int64_t accepted =
+      user.skill_values().Get(teleport_skill_id, kTeleportAcceptedValue);
+  if (accepted == 0 || SteadyMillis(now) - accepted >
+                           constants::kTeleportMasteryWindow.count()) {
+    return {.result = AttackGateResult::kRefuse,
+            .reason = "no accepted Teleport within its window"};
+  }
+  user.ClearSkillValues(teleport_skill_id);
+  if (std::cmp_greater(request.target_count,
+                       util::AddWrapped(data.mob_count(), extra_targets))) {
+    return {.result = AttackGateResult::kRefuse,
+            .reason = "more targets than its mobCount"};
+  }
+  return {.result = AttackGateResult::kAllow, .reason = {}};
+}
+
+void StunTeleportMasteryTargets(const user::User& user,
+                                const combat::AttackRequest& request,
+                                const wz::SkillLevelData& data,
+                                const combat::AttackResult& result) {
+  const std::array stun = {mob::MobTemporaryStatEntry{
+      .stat = mob::MobStatFlag::kStun,
+      .value = kSkillMobStatusActive,
+      .reason = request.skill_id,
+      .expire = field::FieldClock::now() + std::chrono::seconds(data.time())}};
+  SetHitMobStatus(user, result, stun, data.sub_prop(), false);
+}
+
+LONEMS_SKILL_HANDLER(SkillId::kMagicianMagicGuard) {
+  ApplyMagicGuard(user, skill, level);
+}
+
+LONEMS_SKILL_HANDLER(SkillId::kMagicianTeleport) {
+  OpenTeleportWindow(user, skill.skill_id());
+}
+
+LONEMS_SKILL_EVENT(SkillId::kMagicianTeleport, SkillEvent::kFieldTick) {
+  ExpireTeleportWindow(user, skill.skill_id());
 }
 
 LONEMS_SKILL_HANDLER(SkillId::kWizardFirePoisonMagicBooster) {
@@ -407,15 +412,19 @@ LONEMS_SKILL_HANDLER(SkillId::kPriestTeleportMastery) {
 }
 
 LONEMS_ATTACK_GATE(SkillId::kMageFirePoisonTeleportMastery) {
-  return GateTeleportMastery(user, request, skill, now);
+  return GateTeleportMastery(user, request, skill, now,
+                             SkillIdValue(SkillId::kMagicianTeleport), 0);
 }
 
 LONEMS_ATTACK_GATE(SkillId::kMageThunderColdTeleportMastery) {
-  return GateTeleportMastery(user, request, skill, now);
+  return GateTeleportMastery(user, request, skill, now,
+                             SkillIdValue(SkillId::kMagicianTeleport),
+                             ThunderColdSpreadTargets(user));
 }
 
 LONEMS_ATTACK_GATE(SkillId::kPriestTeleportMastery) {
-  return GateTeleportMastery(user, request, skill, now);
+  return GateTeleportMastery(user, request, skill, now,
+                             SkillIdValue(SkillId::kMagicianTeleport), 0);
 }
 
 // The String.wz text: the stun roll, then the burn. Burning Magic lengthens it

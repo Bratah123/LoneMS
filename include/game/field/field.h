@@ -123,6 +123,12 @@ struct PendingFieldWarp {
   TransferTarget target;
 };
 
+// A reactor a user's item drop destroyed, whose script the manager runs
+struct PendingReactorScript {
+  uint32_t character_id = 0;
+  ReactorHitResult hit;
+};
+
 // A killed mob after it left the pool, for the kill counts and rewards
 struct DeadMob {
   const wz::MobTemplate* mob_template = nullptr;
@@ -194,6 +200,11 @@ class Field {
   void OnFamiliarMove(user::User& user, uint8_t slot, uint32_t familiar_id,
                       std::span<const uint8_t> raw_path,
                       const MovePath& path) const;
+  // CP 512: stores the companion's position and relays LP 500
+  void OnDragonMove(user::User& user, std::span<const uint8_t> raw_path,
+                    const MovePath& path) const;
+  // The user's per-job objects to everyone here, the user included
+  void BroadcastRemoteView(const user::User& user) const;
   // CP 525 / 526: clamps to the exact bound, relays, deals, adds fatigue
   void OnFamiliarSingleTargetAttack(
       user::User& user,
@@ -299,6 +310,9 @@ class Field {
   // The warps mob skills and behaviors queued, which the manager runs
   size_t TakePendingWarps(
       std::span<PendingFieldWarp, constants::kMaxPendingFieldWarps> out);
+  // The reactor scripts item drops queued, which the manager runs
+  size_t TakePendingReactorScripts(
+      std::span<PendingReactorScript, kMaxPendingReactorScripts> out);
 
   // A kill: quest kill counts for the killers, then the mob's rewards
   void OnMobDead(const DeadMob& mob, std::span<const uint32_t> killers,
@@ -462,6 +476,8 @@ class Field {
                      mob::MobSkillUserIds& out) const;
   // Into the instance's warps, else this field's until the manager runs them
   void QueueUserWarp(uint32_t character_id, const TransferTarget& target);
+  // Due user drops against the item drop reactors. A match takes the drop
+  void RunFindItemChecks(FieldClock::time_point now);
   // A Mob.wz ban map, else this field's returnMap, at its portal
   [[nodiscard]] std::optional<TransferTarget> MobBanTarget(
       const wz::MobTemplate& mob_template) const;
@@ -498,6 +514,9 @@ class Field {
   std::array<PendingFieldWarp, constants::kMaxPendingFieldWarps>
       pending_warps_{};
   size_t pending_warp_count_ = 0;
+  std::array<PendingReactorScript, kMaxPendingReactorScripts>
+      pending_reactor_scripts_{};
+  size_t pending_reactor_script_count_ = 0;
   FieldClock::time_point empty_since_;
   std::optional<FieldClock::time_point> clock_end_;
 };

@@ -140,6 +140,37 @@ enum class ClosingNoticeKind : uint8_t {
 [[nodiscard]] OutPacket HorntailCaveClosureNotice(ClosingNoticeKind kind,
                                                   int32_t minutes);
 
+// CField::OnFieldEffect 0x7B82D0 type. v162 lacks KMST 8 and 9
+enum class FieldEffectType : uint8_t {
+  kTremble = 1,
+  kScreen = 4,
+  kSound = 5,
+  kChangeBgm = 7,
+  kBlind = 14,
+};
+
+// LP 380 type 1 -> Effect_Tremble(force, heavy, delay)
+[[nodiscard]] OutPacket FieldEffectTremble(bool heavy, int32_t delay_ms,
+                                           uint16_t force);
+// LP 380 type 4: a path without .img is under Map/Effect.img
+[[nodiscard]] OutPacket FieldEffectScreen(std::string_view path);
+// LP 380 type 5: a path without .img is under Sound/Field.img
+[[nodiscard]] OutPacket FieldEffectSound(std::string_view path);
+// LP 380 type 7 -> PlayBGM("Sound/" + path) from start_ms
+[[nodiscard]] OutPacket FieldEffectChangeBgm(std::string_view path,
+                                             int32_t start_ms);
+
+// LP 380 type 14 colour layer, faded to alpha over ms
+struct FieldBlind {
+  bool on = false;
+  uint16_t alpha = 0;
+  uint16_t red = 0;
+  uint16_t green = 0;
+  uint16_t blue = 0;
+  int32_t ms = 0;
+};
+[[nodiscard]] OutPacket FieldEffectBlind(const FieldBlind& blind);
+
 // CField::OnCreateForceAtom 0x7B4520 (LP 411): a user's atom at one mob
 [[nodiscard]] OutPacket CreateForceAtom(
     uint32_t character_id, game::combat::ForceAtomType type,

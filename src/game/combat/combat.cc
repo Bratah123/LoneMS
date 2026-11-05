@@ -651,8 +651,25 @@ std::string_view AttackDecodeResultName(const AttackDecodeResult result) {
 namespace {
 
 constexpr size_t kMistPointBytes = 5;
-// A v176 magic attack carries one u8 more after the point
-constexpr size_t kMaxMistTailOffset = 1;
+// TryDoingMagicAttack 0x1503384: 1 while CUser+0x8DAC holds the dragon
+constexpr uint8_t kNoDragon = 0;
+constexpr uint8_t kHasDragon = 1;
+
+// 0x1503384-0x1503418: u8 has_dragon, then the dragon's GetPos when 1
+bool DecodeDragonTail(net::InPacket& packet, AttackRequest& request) {
+  // A sender may end at the point, whose condition is inside the VM
+  if (packet.remaining() == 0) {
+    return true;
+  }
+  const uint8_t has_dragon = packet.Decode1();
+  if (has_dragon == kHasDragon) {
+    const auto x = static_cast<int16_t>(packet.Decode2());
+    const auto y = static_cast<int16_t>(packet.Decode2());
+    request.dragon_origin = AttackPoint{.x = x, .y = y};
+  }
+  return !packet.failed() &&
+         (has_dragon == kNoDragon || has_dragon == kHasDragon);
+}
 
 // The sender is virtualized, so each tail is read where its size fits
 void DecodeMistTail(net::InPacket& packet, AttackRequest& request) {
@@ -683,22 +700,18 @@ void DecodeMistTail(net::InPacket& packet, AttackRequest& request) {
     request.mist_y = read_u16(at + 3);
     return;
   }
-  for (size_t offset = 0; offset <= kMaxMistTailOffset && offset < tail.size();
-       ++offset) {
-    const size_t count = tail[offset];
-    if (count == 0 || count > kMaxEruptedAreas ||
-        tail.size() - offset != 1 + (count * sizeof(uint32_t))) {
-      continue;
-    }
-    for (size_t index = 0; index < count; ++index) {
-      const size_t at = offset + 1 + (index * sizeof(uint32_t));
-      request.erupted_areas[index] =
-          static_cast<uint32_t>(tail[at]) | (uint32_t{tail[at + 1]} << 8) |
-          (uint32_t{tail[at + 2]} << 16) | (uint32_t{tail[at + 3]} << 24);
-    }
-    request.erupted_area_count = count;
+  const size_t count = tail[0];
+  if (count == 0 || count > kMaxEruptedAreas ||
+      tail.size() != 1 + (count * sizeof(uint32_t))) {
     return;
   }
+  for (size_t index = 0; index < count; ++index) {
+    const size_t at = 1 + (index * sizeof(uint32_t));
+    request.erupted_areas[index] =
+        static_cast<uint32_t>(tail[at]) | (uint32_t{tail[at + 1]} << 8) |
+        (uint32_t{tail[at + 2]} << 16) | (uint32_t{tail[at + 3]} << 24);
+  }
+  request.erupted_area_count = count;
 }
 
 }  // namespace
@@ -777,6 +790,9 @@ AttackDecodeResult AttackRequest::Decode(net::InPacket& packet,
     user_y = point_y;
   }
   if (!packet.failed() && type == AttackType::kMagic) {
+    if (!DecodeDragonTail(packet, *this)) {
+      return AttackDecodeResult::kMalformed;
+    }
     DecodeMistTail(packet, *this);
   }
   constexpr size_t kPointBytes = 4;

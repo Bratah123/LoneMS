@@ -16,8 +16,16 @@ declare class Field
     name: string
     returnMap: number
     town: boolean
+    function findNpc(self, templateId: number): number
     function mobCount(self, mobId: number?): number
+    function npcAction(self, objectId: number, action: string, repeatMs: number?): boolean
+    function npcFlip(self, objectId: number, facing: string): boolean
+    function npcMove(self, objectId: number, direction: string, distance: number, speed: number): boolean
+    function npcResetAction(self, objectId: number): boolean
+    function npcShow(self, objectId: number, view: boolean, nameTag: boolean?): boolean
+    function removeNpc(self, objectId: number): boolean
     function spawnMobs(self, mobId: number, x: number, y: number, count: number?): { number }
+    function spawnNpc(self, templateId: number, x: number, y: number, options: { flip: boolean?, hide: boolean? }?): number
 end
 
 declare class Instance
@@ -63,6 +71,7 @@ declare class Npc
     function openShop(self, shopId: number?): ()
     function openStoreBank(self): ()
     function openTrunk(self): ()
+    function sayImage(self, path: string | {string}): ()
     function sayNext(self, text: string, options: DialogOptions?): ()
     function sayNextPrev(self, text: string, options: DialogOptions?): ()
     function sayOk(self, text: string, options: DialogOptions?): ()
@@ -144,22 +153,34 @@ declare class User
     x: number
     y: number
     function activateMonsterBookSet(self, setId: number): boolean
+    function blind(self, on: boolean, alpha: number, r: number, g: number, b: number, ms: number): ()
+    function cameraBack(self, speed: number): number
+    function cameraMove(self, x: number, y: number, speed: number): number
+    function cameraOnNpc(self, templateId: number): boolean
+    function cameraZoom(self, timeMs: number, scale: number, timePos: number, x: number, y: number): number
     function canExchange(self, items: { [number]: number }): boolean
     function canHold(self, itemId: number, count: number?): boolean
     function changeAllianceName(self, name: string): string
+    function changeBgm(self, path: string, startMs: number?): ()
     function changeGuildName(self, name: string): string
     function checkAllianceCapacity(self): string
     function checkAllianceCreate(self): string
     function checkGuildCapacity(self): string
     function createAlliance(self, name: string): string
     function createInstance(self, name: string, fieldId: number?, withParty: boolean?): never
+    function delay(self, ms: number): boolean
+    function directionInput(self, index: number): boolean
     function disbandAlliance(self): string
     function disbandGuild(self): boolean
     function evolvePet(self, sn: string): boolean
     function exchange(self, items: { [number]: number }, meso: number?): boolean
     function expToLevel(self, level: number): number
     function familiarCount(self): number
+    function fieldSound(self, path: string): ()
     function forceFlip(self, facing: string): boolean
+    function forcedInput(self, input: string): boolean
+    function forcedLook(self, items: {number}): boolean
+    function forcedMove(self, direction: string, distance: number): boolean
     function freeSlots(self, inventoryType: number): number
     function gainAp(self, amount: number): boolean
     function gainDex(self, amount: number): boolean
@@ -183,32 +204,47 @@ declare class User
     function increaseAllianceCapacity(self): string
     function increaseGuildCapacity(self): string
     function itemCount(self, itemId: number): number
+    function message(self, text: string, kind: ("system" | "notice" | "gameDesc")?): ()
+    function monologue(self, text: string, last: boolean?): ()
     function monsterCardCount(self): number
+    function oneTimeAction(self, action: number, repeatMs: number?): boolean
     function openGuildCreate(self): ()
     function openGuildMark(self): ()
     function openNpc(self, templateId: number): never
     function openUI(self, uiType: number): boolean
     function partyMembers(self, sameField: boolean?): { number }
+    function patternInput(self, pattern: string, act: number, count: number, timeMs: number): boolean
     function pets(self): { { sn: string, itemId: number, name: string, level: number, tameness: number, repleteness: number, dead: boolean, active: boolean, canEvolve: boolean } }
     function quest(self, questId: number): Quest
     function questEx(self, questId: number, key: string): string
     function questState(self, questId: number): number
+    function releaseCamera(self): boolean
     function removeItem(self, itemId: number, count: number?): boolean
     function resetAp(self, stat: string): boolean
     function revivePet(self, sn: string, lifeItemId: number): boolean
     function rollNebuliteBox(self): number
+    function screenEffect(self, path: string): ()
+    function scrollMonologue(self, text: string, align: number, speed: number, decTic: number, stayModal: boolean?): ()
     function setAllianceNotice(self, notice: string): string
     function setDirectionMode(self, set: boolean, delay: number?): ()
     function setFace(self, face: number): boolean
+    function setFaceOff(self, itemId: number): boolean
     function setHair(self, hair: number): boolean
-    function setInGameDirectionMode(self, set: boolean?): ()
+    function setInGameDirectionMode(self, set: boolean?, options: { blackFrame: boolean?, frameArg: number? }?): ()
     function setJob(self, job: number): boolean
     function setLevel(self, level: number): boolean
     function setSkin(self, skin: number): boolean
+    function setStandAlone(self, on: boolean): ()
+    function setVanish(self, on: boolean): boolean
+    function showAdditionalEffect(self): boolean
+    function showAvatarOriented(self, path: string): ()
+    function showDirectionEffect(self, path: string, durationMs: number, x: number, y: number, options: { z: number?, npc: number?, screenLayer: boolean?, faceLayer: boolean? }?): boolean
     function showGuildRanking(self): boolean
     function showReservedEffect(self, scene: string): boolean
     function skillLevel(self, skillId: number): number
+    function speaker(self, templateId: number): Npc
     function teachSkill(self, skill: number, level: number, masterLevel: number?): boolean
+    function tremble(self, heavy: boolean, delayMs: number, force: number): ()
     function validLooks(self, ids: {number}): {number}
     function warp(self, fieldId: number, portal: (number | string)?): never
 end

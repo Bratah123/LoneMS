@@ -1,6 +1,7 @@
 #ifndef LONEMS_GAME_FIELD_POOL_REACTOR_POOL_H_
 #define LONEMS_GAME_FIELD_POOL_REACTOR_POOL_H_
 
+#include <array>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -9,6 +10,7 @@
 #include <string_view>
 #include <vector>
 
+#include "game/field/field_config.h"
 #include "game/field/object_slots.h"
 #include "game/field/pool/user_pool.h"
 #include "user/user.h"
@@ -54,8 +56,14 @@ struct ReactorHitResult {
   bool destroyed = false;
 };
 
-// Client CReactorPool. Reactors come from Map.wz and respawn after
-// reactorTime seconds once destroyed
+// A user's item drop waiting to be checked against the type 100 events
+struct PendingFindItem {
+  ObjectId drop_id = 0;
+  uint32_t dropper_id = 0;
+  FieldClock::time_point at;
+};
+
+// Client CReactorPool. Map.wz reactors, back reactorTime seconds after spent
 class ReactorPool {
  public:
   void Spawn(const wz::FieldTemplate& field_template);
@@ -83,19 +91,43 @@ class ReactorPool {
                                           FieldClock::time_point now,
                                           const UserPool& users);
 
+  // Some placed reactor has an item drop event (type 100) in any state
+  [[nodiscard]] bool has_find_item_events() const {
+    return has_find_item_events_;
+  }
+  // When full, the oldest queued check is dropped
+  void QueueFindItem(const PendingFindItem& pending);
+  // The queued checks whose time came, oldest first. How many
+  size_t TakeDueFindItems(FieldClock::time_point now,
+                          std::span<PendingFindItem, kMaxPendingFindItems> out);
+  // Type 100: advances the first reactor whose state wants this drop here
+  std::optional<ReactorHitResult> OnItemFound(int32_t item_id, int32_t count,
+                                              int16_t x, int16_t y,
+                                              FieldClock::time_point now,
+                                              const UserPool& users);
+
  private:
   struct Respawn {
     size_t spawn_index = 0;
+    // A spent reactor still shown on its last state, which leaves first
+    ObjectId spent_id = 0;
     FieldClock::time_point at;
   };
 
   ObjectId Insert(size_t spawn_index);
-  // Moves the reactor to the event's state, then LP 853 or LP 857
+  // LP 853 or LP 857. keep_spent shows a spent but existing state with 853
   ReactorHitResult Advance(Reactor& reactor, size_t event_index, uint16_t delay,
-                           FieldClock::time_point now, const UserPool& users);
+                           bool keep_spent, FieldClock::time_point now,
+                           const UserPool& users);
+  // Map.wz reactorTime is in seconds. Zero or less never comes back
+  void QueueRespawn(size_t spawn_index, ObjectId spent_id,
+                    FieldClock::time_point now);
 
   ObjectSlots<Reactor> reactors_;
   std::vector<Respawn> respawns_;
+  std::array<PendingFindItem, kMaxPendingFindItems> find_items_{};
+  size_t find_item_count_ = 0;
+  bool has_find_item_events_ = false;
   // The field's Map.wz placements, for a respawn and its reactorTime
   std::span<const wz::FieldReactor> placements_;
 };

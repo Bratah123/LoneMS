@@ -1,5 +1,6 @@
 #include "server/channel/script_conversation.h"
 
+#include <asio/post.hpp>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -21,6 +22,7 @@
 #include "game/field/field_state.h"
 #include "net/client_socket.h"
 #include "net/packet.h"
+#include "net/packets/user/in_game_direction_packet.h"
 #include "script/binding/field.h"
 #include "script/binding/item.h"
 #include "script/binding/quest.h"
@@ -35,6 +37,7 @@
 #include "server/channel/mini_room.h"
 #include "server/channel/npc_shop.h"
 #include "server/channel/trunk.h"
+#include "user/direction_state.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "wz/field_info.h"
@@ -269,7 +272,7 @@ void StartFieldEnterScript(ChannelServer& server, user::User& user,
   }
   user.clear_conversation();
   script::ConversationStart start =
-      MakeScriptStart(script::ScriptType::kField, name, user);
+      MakeScriptStart(server, script::ScriptType::kField, name, user);
   start.field = script::Field{.field_id = field.field_id()};
   const auto started = StartTrackedScript(server, std::move(start));
   if (!started) {
@@ -344,6 +347,52 @@ std::string_view QuestScriptName(const wz::QuestTemplate& quest,
              : quest.complete_demand().end_script();
 }
 
+// Starts a node that fired while another script ran, once none is open
+void RunDeferredNode(ChannelServer& server, user::User& user) {
+  user::DirectionState& state = user.direction_state();
+  if (!state.deferred_node || HasOpenConversation(server, user)) {
+    return;
+  }
+  const user::DeferredDirectionNode deferred = *state.deferred_node;
+  state.deferred_node.reset();
+  const game::field::Field* field = user.field();
+  if (field == nullptr || user.field_key() != deferred.field_key) {
+    return;
+  }
+  const wz::DirectionNode* node =
+      field->field_template().GetDirectionNode(deferred.node);
+  if (!user.in_game_direction_mode() || node == nullptr ||
+      deferred.event >= node->events().size()) {
+    EndDirectionNode(user, deferred.node, deferred.field_key);
+    return;
+  }
+  RunDirectionNodeScript(server, user, node->events()[deferred.event],
+                         deferred.node);
+}
+
+// A scene whose script stopped early can never finish, so it is released
+void OnScriptClosed(ChannelServer& server, const uint32_t character_id,
+                    const script::ConversationEnd& end) {
+  user::User* user = server.FindUser(character_id);
+  if (IsUserUnavailable(user)) {
+    return;
+  }
+  if (end.aborted && end.direction_scene) {
+    util::LogInfo("[Direction] a scene script stopped early ({})",
+                  ConversationOwner(*user));
+    user->ReleaseDirectionModes();
+  }
+  if (!user->direction_state().deferred_node) {
+    return;
+  }
+  asio::post(server.game_context(), [&server, character_id] {
+    if (user::User* resolved = server.FindUser(character_id);
+        !IsUserUnavailable(resolved)) {
+      RunDeferredNode(server, *resolved);
+    }
+  });
+}
+
 }  // namespace
 
 bool HasOpenConversation(ChannelServer& server, const user::User& user) {
@@ -351,7 +400,8 @@ bool HasOpenConversation(ChannelServer& server, const user::User& user) {
          server.field_manager().script_engine().IsOpen(*user.conversation());
 }
 
-script::ConversationStart MakeScriptStart(const script::ScriptType type,
+script::ConversationStart MakeScriptStart(ChannelServer& server,
+                                          const script::ScriptType type,
                                           const std::string_view name,
                                           user::User& user) {
   script::ConversationStart start;
@@ -363,6 +413,10 @@ script::ConversationStart MakeScriptStart(const script::ScriptType type,
     socket->SendPacket(packet);
   };
   start.owner = ConversationOwner(user);
+  start.on_close = [&server, character_id = user.character_id()](
+                       const script::ConversationEnd& end) {
+    OnScriptClosed(server, character_id, end);
+  };
   return start;
 }
 
@@ -471,7 +525,7 @@ void StartNpcConversation(ChannelServer& server, user::User& user,
       script::ScriptDate(std::chrono::system_clock::now()));
   for (const std::string& name : names) {
     script::ConversationStart start =
-        MakeScriptStart(script::ScriptType::kNpc, name, user);
+        MakeScriptStart(server, script::ScriptType::kNpc, name, user);
     start.npc = script::ScriptSpeaker{.template_id = template_id};
     const auto started = StartTrackedScript(server, std::move(start));
     if (!started && started.error() == script::StartError::kScriptNotFound) {
@@ -484,8 +538,8 @@ void StartNpcConversation(ChannelServer& server, user::User& user,
   }
   util::LogInfo("[Script] npc {} has no script, add scripts/npc/{}.luau ({})",
                 template_id, names.front(), ConversationOwner(user));
-  script::ConversationStart fallback =
-      MakeScriptStart(script::ScriptType::kNpc, kNpcFallbackScript, user);
+  script::ConversationStart fallback = MakeScriptStart(
+      server, script::ScriptType::kNpc, kNpcFallbackScript, user);
   fallback.npc = script::ScriptSpeaker{.template_id = template_id};
   if (const auto started = StartTrackedScript(server, std::move(fallback))) {
     FinishScriptStep(server, user, *started);
@@ -530,6 +584,54 @@ void RunFieldEnterScripts(ChannelServer& server, user::User& user) {
   }
 }
 
+void EndDirectionNode(user::User& user, const uint8_t node,
+                      const uint8_t field_key) {
+  user::DirectionState& state = user.direction_state();
+  if (state.pending_node != node || user.field() == nullptr ||
+      user.field_key() != field_key) {
+    return;
+  }
+  state.pending_node.reset();
+  user.socket().SendPacket(net::packets::user::InCurNodeEventEnd());
+}
+
+void RunDirectionNodeScript(ChannelServer& server, user::User& user,
+                            const std::string_view name, const uint8_t node) {
+  const game::field::Field* field = user.field();
+  if (field == nullptr) {
+    return;
+  }
+  const uint8_t field_key = user.field_key();
+  user.direction_state().pending_node = node;
+  user.clear_conversation();
+  script::ConversationStart start =
+      MakeScriptStart(server, script::ScriptType::kField, name, user);
+  start.field = script::Field{.field_id = field->field_id()};
+  start.direction_scene = true;
+  start.on_close = [&server, tracked = CaptureUser(user), node,
+                    field_key](const script::ConversationEnd& end) {
+    std::shared_ptr<user::User> keep;
+    user::User* resolved = tracked.Resolve(keep);
+    if (IsUserUnavailable(resolved)) {
+      return;
+    }
+    EndDirectionNode(*resolved, node, field_key);
+    OnScriptClosed(server, resolved->character_id(), end);
+  };
+  const auto started = StartTrackedScript(server, std::move(start));
+  if (!started) {
+    if (started.error() == script::StartError::kScriptNotFound) {
+      util::LogInfo(
+          "[Script] direction node {} of field {} has no script, add "
+          "scripts/field/{}.luau ({})",
+          node, field->field_id(), name, ConversationOwner(user));
+    }
+    EndDirectionNode(user, node, field_key);
+    return;
+  }
+  FinishScriptStep(server, user, *started);
+}
+
 void RunReactorScript(ChannelServer& server, user::User& user,
                       const game::field::ReactorHitResult& hit) {
   const int32_t template_id = hit.template_id;
@@ -540,8 +642,8 @@ void RunReactorScript(ChannelServer& server, user::User& user,
     return;
   }
   user.clear_conversation();
-  script::ConversationStart start =
-      MakeScriptStart(script::ScriptType::kReactor, reactor->action(), user);
+  script::ConversationStart start = MakeScriptStart(
+      server, script::ScriptType::kReactor, reactor->action(), user);
   start.reactor = script::Reactor{.template_id = template_id,
                                   .object_id = hit.object_id,
                                   .x = hit.x,
@@ -567,8 +669,8 @@ bool RunItemScript(ChannelServer& server, user::User& user,
     return false;
   }
   user.clear_conversation();
-  script::ConversationStart start =
-      MakeScriptStart(script::ScriptType::kItem, item->spec_script(), user);
+  script::ConversationStart start = MakeScriptStart(
+      server, script::ScriptType::kItem, item->spec_script(), user);
   start.npc = script::ScriptSpeaker{.template_id = item->spec_npc()};
   start.item = script::Item{.item_id = item_id, .position = position};
   const auto started = StartTrackedScript(server, std::move(start));
@@ -597,7 +699,7 @@ bool RunPetLifeScript(ChannelServer& server, user::User& user,
   }
   user.clear_conversation();
   script::ConversationStart start = MakeScriptStart(
-      script::ScriptType::kItem, premium->spec_script(), user);
+      server, script::ScriptType::kItem, premium->spec_script(), user);
   start.npc = script::ScriptSpeaker{.template_id = premium->spec_npc()};
   start.item = script::Item{.item_id = game::item::Base(*slot).item_id,
                             .position = position};
@@ -626,7 +728,7 @@ bool StartQuestScript(ChannelServer& server, user::User& user,
   }
   user.clear_conversation();
   script::ConversationStart start =
-      MakeScriptStart(script::ScriptType::kQuest, name, user);
+      MakeScriptStart(server, script::ScriptType::kQuest, name, user);
   start.npc = script::ScriptSpeaker{.template_id = npc_template_id};
   start.quest = script::Quest{.quest_id = static_cast<uint16_t>(quest_id)};
   const auto started = StartTrackedScript(server, std::move(start));

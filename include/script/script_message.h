@@ -49,6 +49,15 @@ struct Say {
       net::InPacket& packet) const;
 };
 
+// CScriptMan::OnSayImage 0xC44280: u8 count, then each image path
+struct SayImage {
+  std::vector<std::string> images;
+
+  void Encode(net::OutPacket& packet) const;
+  [[nodiscard]] static std::expected<ScriptAnswer, AnswerReject> Validate(
+      net::InPacket& packet);
+};
+
 // CScriptMan::OnAskYesNo 0xC44830, also SM 16 with the accept buttons
 struct AskYesNo {
   std::string text;
@@ -119,13 +128,35 @@ struct AskAvatarEx {
       net::InPacket& packet) const;
 };
 
-using ScriptMessage = std::variant<Say, AskYesNo, AskText, AskNumber, AskMenu,
-                                   AskPet, AskAvatarEx>;
+using ScriptMessage = std::variant<Say, SayImage, AskYesNo, AskText, AskNumber,
+                                   AskMenu, AskPet, AskAvatarEx>;
 
 [[nodiscard]] ScriptMessageType MessageType(const ScriptMessage& message);
 
 [[nodiscard]] std::expected<ScriptAnswer, AnswerReject> ValidateAnswer(
     const ScriptMessage& message, net::InPacket& packet);
+
+// An LP 640 delay, key pattern or camera move, answered on CP 136 type 19
+struct DirectionAsk {
+  DirectionAskKind kind = DirectionAskKind::kDelay;
+
+  [[nodiscard]] std::expected<ScriptAnswer, AnswerReject> Validate(
+      net::InPacket& packet) const;
+};
+
+// An LP 640 monologue, answered on CP 136 type 37 once clicked
+struct MonologueAsk {
+  [[nodiscard]] static std::expected<ScriptAnswer, AnswerReject> Validate(
+      net::InPacket& packet);
+};
+
+using DirectionMessage = std::variant<DirectionAsk, MonologueAsk>;
+
+// True for a CP 136 first byte only the direction system sends
+[[nodiscard]] bool IsDirectionAnswer(uint8_t type);
+
+[[nodiscard]] std::expected<ScriptAnswer, AnswerReject> ValidateDirectionAnswer(
+    const DirectionMessage& message, net::InPacket& packet);
 
 [[nodiscard]] std::vector<int32_t> FindMenuSelections(std::string_view text);
 

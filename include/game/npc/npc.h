@@ -2,6 +2,7 @@
 #define LONEMS_GAME_NPC_NPC_H_
 
 #include <cstdint>
+#include <optional>
 #include <string>
 
 #include "net/packet.h"
@@ -23,11 +24,30 @@ struct NpcSpawn {
   [[nodiscard]] static NpcSpawn FromLife(const wz::FieldLife& life);
 };
 
+// The last LP 828 a script sent, replayed to users who enter later
+struct NpcView {
+  bool view = true;
+  bool name_tag = true;
+};
+
 class Npc {
  public:
   Npc(const wz::FieldLife& life, bool moves);
 
   [[nodiscard]] const NpcSpawn& spawn() const { return spawn_; }
+  // Added by a script, so a field data reload leaves it alone
+  [[nodiscard]] bool script_spawned() const { return script_spawned_; }
+  // The character whose leaving removes it, 0 for none
+  [[nodiscard]] uint32_t script_owner() const { return script_owner_; }
+  void set_script_spawned(const uint32_t owner) {
+    script_spawned_ = true;
+    script_owner_ = owner;
+  }
+  [[nodiscard]] const std::optional<NpcView>& view() const { return view_; }
+  void set_view(const NpcView view) { view_ = view; }
+  // LP 825 value, 0 while no script set one
+  [[nodiscard]] int32_t forced_flip() const { return forced_flip_; }
+  void set_forced_flip(const int32_t flip) { forced_flip_ = flip; }
   [[nodiscard]] uint32_t object_id() const { return object_id_; }
   void set_object_id(uint32_t object_id) { object_id_ = object_id; }
   // CNpcTemplate bMove. CNpc::OnMove 0xB65E20 reads a path only when set
@@ -66,6 +86,10 @@ class Npc {
   std::string local_repeat_effect_;
   bool has_screen_info_ = false;
   uint32_t controller_ = 0;
+  bool script_spawned_ = false;
+  uint32_t script_owner_ = 0;
+  std::optional<NpcView> view_;
+  int32_t forced_flip_ = 0;
 };
 
 }  // namespace lonems::game::npc

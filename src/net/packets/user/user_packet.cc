@@ -24,23 +24,10 @@ constexpr uint8_t kMobZoneStateAck = 1;
 // CUserLocal::SendBlinkLgihtEffectRequest 0x1532A10 writes 0, OnEffect drops it
 constexpr uint8_t kUnusedSkillSpecialByte = 0;
 
-// 0x1504C9A: nonzero calls CWvsContext::SetInGameBlackFrame on set
-constexpr uint8_t kInGameDirectionNoBlackFrame = 0;
-// 0x1504CA7: the second SetInGameBlackFrame argument, unused without the frame
-constexpr uint8_t kInGameDirectionBlackFrameOption = 0;
-// 0x1504CAB reads this u8 and drops it
-constexpr uint8_t kUnknownInGameDirectionMode3 = 0;
-
 // CUserLocal::OnB2BodyResult 0x14DAEB5: the u16 body count, 0 returns
 constexpr uint16_t kOneB2Body = 1;
 // OnB2BodyResult 0x14DAF29 reads this u8 per type 4 body and drops it
 constexpr uint8_t kUnknownB2BodyResultFlag = 0;
-
-// CInGameDirectionEvent::OnInGameDirectionEvent 0x8F7FF0 switch value
-enum class InGameDirectionEventType : uint8_t {
-  // case 16 -> CInGameDirectionEvent m_nForcedFlip (+0x10)
-  kForcedFlip = 16,
-};
 
 }  // namespace
 
@@ -240,29 +227,9 @@ OutPacket UserEffectLocalReserved(const bool screen_coord, const int32_t r_x,
   return packet;
 }
 
-OutPacket SetDirectionMode(const bool set, const int32_t delay_ms) {
-  OutPacket packet(opcode::Server::kSetDirectionMode);
-  packet.Encode1(set ? 1 : 0);
-  packet.Encode4(static_cast<uint32_t>(delay_ms));
-  return packet;
-}
-
-OutPacket SetInGameDirectionMode(const bool set) {
-  OutPacket packet(opcode::Server::kSetInGameDirectionMode);
-  packet.Encode1(set ? 1 : 0);
-  if (set) {
-    packet.Encode1(kInGameDirectionNoBlackFrame);
-    packet.Encode1(kInGameDirectionBlackFrameOption);
-    packet.Encode1(kUnknownInGameDirectionMode3);
-  }
-  return packet;
-}
-
-OutPacket InGameDirectionEventForcedFlip(
-    const ::lonems::user::InGameForcedFlip flip) {
-  OutPacket packet(opcode::Server::kInGameDirectionEvent);
-  packet.Encode1(static_cast<uint8_t>(InGameDirectionEventType::kForcedFlip));
-  packet.Encode4(static_cast<uint32_t>(flip));
+OutPacket UserEffectLocalAvatarOriented(const std::string_view path) {
+  OutPacket packet = UserEffectLocal(UserEffectType::kAvatarOriented);
+  packet.EncodeStr(path);
   return packet;
 }
 

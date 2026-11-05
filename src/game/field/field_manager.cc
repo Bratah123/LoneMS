@@ -266,12 +266,42 @@ void FieldManager::Update(const FieldClock::time_point now) {
   }
   RunPendingWarps(now);
   UpdateInstances(now);
+  // By index: a script may warp a user and create a field or an instance
+  size_t field_index = 0;
+  while (field_index < fields_.size()) {
+    RunPendingReactorScripts(*fields_[field_index++]);
+  }
+  size_t instance_index = 0;
+  while (instance_index < instances_.size()) {
+    const FieldInstance& instance = *instances_[instance_index++];
+    size_t instance_field_index = 0;
+    while (instance_field_index < instance.fields().size()) {
+      RunPendingReactorScripts(*instance.fields()[instance_field_index++]);
+    }
+  }
   FlushBroadcasts();
   std::erase_if(fields_, [now](const std::unique_ptr<Field>& field) {
     return field->empty() && !field->has_town_portals() &&
            !field->has_entrusted_shops() &&
            field->empty_since() + kFieldExpireTime < now;
   });
+}
+
+void FieldManager::RunPendingReactorScripts(Field& field) {
+  std::array<PendingReactorScript, kMaxPendingReactorScripts> scripts{};
+  const size_t count = field.TakePendingReactorScripts(scripts);
+  for (const PendingReactorScript& script : std::span(scripts).first(count)) {
+    user::User* user = field.user_pool().Find(script.character_id);
+    if (user == nullptr || user->field() != &field) {
+      util::LogInfo(
+          "[Field {}] Reactor {} script not run: dropper {} left the field",
+          field.field_id(), script.hit.template_id, script.character_id);
+      continue;
+    }
+    if (on_reactor_destroyed_) {
+      on_reactor_destroyed_(*user, script.hit);
+    }
+  }
 }
 
 void FieldManager::UpdateInstances(const FieldClock::time_point now) {

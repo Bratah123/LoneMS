@@ -1,6 +1,7 @@
 #ifndef LONEMS_WZ_FIELD_INFO_H_
 #define LONEMS_WZ_FIELD_INFO_H_
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -197,6 +198,26 @@ struct FieldSeat {
   WzVector position;
 };
 
+// Map.wz directionInfo holds at most 5 nodes (0-4) in a field
+inline constexpr size_t kMaxDirectionNodes = 32;
+// Map.wz directionInfo EventQ holds at most 2 names per node
+inline constexpr size_t kMaxDirectionNodeEvents = 4;
+
+// Map.wz directionInfo/<n>. CInGameDirectionNodeInfo::Load reads x and y only
+struct DirectionNode {
+  uint8_t index = 0;
+  int32_t x = 0;
+  int32_t y = 0;
+  int32_t forced_input = 0;
+  // EventQ: the field scripts the server runs, by collision count
+  std::array<std::string_view, kMaxDirectionNodeEvents> event_q{};
+  uint8_t event_count = 0;
+
+  [[nodiscard]] std::span<const std::string_view> events() const {
+    return std::span(event_q).first(event_count);
+  }
+};
+
 class FieldTemplate {
  public:
   [[nodiscard]] int32_t field_id() const { return field_id_; }
@@ -228,6 +249,10 @@ class FieldTemplate {
   }
   [[nodiscard]] std::span<const AreaInfo> areas() const { return areas_; }
   [[nodiscard]] std::span<const FieldSeat> seats() const { return seats_; }
+  [[nodiscard]] std::span<const DirectionNode> direction_nodes() const {
+    return direction_nodes_;
+  }
+  [[nodiscard]] const DirectionNode* GetDirectionNode(int32_t index) const;
 
   [[nodiscard]] const StaticFoothold* GetFoothold(int32_t sn) const;
   [[nodiscard]] const Portal* GetPortalByName(std::string_view name) const;
@@ -262,6 +287,7 @@ class FieldTemplate {
   std::span<const FieldReactor> reactors_;
   std::span<const AreaInfo> areas_;
   std::span<const FieldSeat> seats_;
+  std::span<const DirectionNode> direction_nodes_;
 };
 
 struct FieldInfoStats {
@@ -274,6 +300,7 @@ struct FieldInfoStats {
   size_t reactors = 0;
   size_t areas = 0;
   size_t seats = 0;
+  size_t direction_nodes = 0;
 };
 
 // Every Map.wz/Map/Map<n>/<id>.img. Strings view the package's mapped cache,
@@ -311,6 +338,7 @@ class FieldInfo {
   std::vector<FieldReactor> reactors_;
   std::vector<AreaInfo> areas_;
   std::vector<FieldSeat> seats_;
+  std::vector<DirectionNode> direction_nodes_;
   FieldInfoStats stats_;
 };
 

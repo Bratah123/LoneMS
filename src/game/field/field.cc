@@ -22,6 +22,7 @@
 #include "game/character/character_stat.h"
 #include "game/combat/combat.h"
 #include "game/constants/combat_constants.h"
+#include "game/constants/companion_constants.h"
 #include "game/constants/familiar_constants.h"
 #include "game/constants/monster_book_constants.h"
 #include "game/constants/reward_constants.h"
@@ -39,6 +40,7 @@
 #include "game/item/item_slot.h"
 #include "game/job/job.h"
 #include "game/job/job_event.h"
+#include "game/job/job_remote_view.h"
 #include "game/mob/mob.h"
 #include "game/mob/mob_behavior.h"
 #include "game/mob/mob_skill.h"
@@ -46,6 +48,7 @@
 #include "game/npc/npc.h"
 #include "game/quest/quest_demand.h"
 #include "game/reward/reward.h"
+#include "game/skill/heroes/evan/evan.h"
 #include "game/skill/skill_event.h"
 #include "game/skill/skill_handler.h"
 #include "game/skill/skill_id.h"
@@ -53,6 +56,7 @@
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
 #include "net/packet.h"
+#include "net/packets/dragon/dragon_packet.h"
 #include "net/packets/familiar/familiar_packet.h"
 #include "net/packets/field/field_packet.h"
 #include "net/packets/field/mob_pool_packet.h"
@@ -219,7 +223,15 @@ const FieldData* Field::field_data() const {
 }
 
 NpcReloadCount Field::ReloadFieldData() {
-  return npc_pool_.Reload(*field_template_, field_data(), user_pool_);
+  const FieldData* data = field_data();
+  const NpcReloadCount count =
+      npc_pool_.Reload(*field_template_, data, user_pool_);
+  if (data != nullptr && !data->imitated_npcs.empty() &&
+      !user_pool_.users().empty()) {
+    user_pool_.Broadcast(
+        net::packets::npc_pool::ImitatedNpcData(data->imitated_npcs));
+  }
+  return count;
 }
 
 user::FieldPosition Field::ResolveSpawn(const TransferTarget& target) const {
@@ -322,6 +334,11 @@ void Field::AddUser(user::User& user, TransferTarget target,
     }
   }
   npc_pool_.SendEnterField(user);
+  if (const FieldData* data = field_data();
+      data != nullptr && !data->imitated_npcs.empty()) {
+    user.socket().SendPacket(
+        net::packets::npc_pool::ImitatedNpcData(data->imitated_npcs));
+  }
   user.socket().SendPacket(net::packets::field::SetQuickMoveInfo(
       QuickMoveInfosFor(*field_template_, util::NowUnixMillis())));
   mob_pool_.SendEnterField(user);
@@ -345,6 +362,17 @@ void Field::AddUser(user::User& user, TransferTarget target,
                            channel_->rng);
   }
   job::RunJobEvent(user, job::JobEvent::kEnterField, {});
+  for (const user::User* other : user_pool_.users()) {
+    if (other == &user) {
+      continue;
+    }
+    job::RemoteViewPackets view;
+    job::BuildRemoteView(*other, job::RemoteView::kEnter, view);
+    view.ForEach([&user](const net::OutPacket& packet) {
+      user.socket().SendPacket(packet);
+    });
+  }
+  BroadcastRemoteView(user);
   skill::SkillEventData entered;
   skill::RunSkillEvents(user, skill::SkillEvent::kEnterField, entered);
   if (clock_end_ && *clock_end_ > now) {
@@ -393,6 +421,10 @@ void Field::RemoveUser(user::User& user, const FieldClock::time_point now) {
                            user.carried_summoned());
   field_attack_obj_pool_.RemoveOwned(user.character_id(), user_pool_);
   affected_area_pool_.RemoveOwned(user.character_id(), user_pool_);
+  job::RemoteViewPackets leave;
+  job::BuildRemoteView(user, job::RemoteView::kLeave, leave);
+  leave.ForEach(
+      [this](const net::OutPacket& packet) { user_pool_.Broadcast(packet); });
   user_pool_.Broadcast(
       net::packets::user_pool::UserLeaveField(user.character_id()));
   if (instance_ != nullptr) {
@@ -447,6 +479,7 @@ void Field::Update(const FieldClock::time_point now) {
     }
     drop_pool_.Update(now, user_pool_);
     reactor_pool_.Update(now, user_pool_);
+    RunFindItemChecks(now);
     field_attack_obj_pool_.Update(now, user_pool_);
     town_portal_pool_.Update(now, user_pool_);
     mini_room_pool_.Update(now);
@@ -546,6 +579,10 @@ std::optional<combat::AttackResult> Field::OnUserAttack(
     // A super nova's rect stays at the point User checked on its first attack
     origin_x = repeat->point_x;
     origin_y = repeat->point_y;
+  } else if (request.dragon_origin) {
+    // TryDoingMagicAttack centres the hit test on the dragon, near its owner
+    origin_x = request.dragon_origin->x;
+    origin_y = request.dragon_origin->y;
   }
   // The live targets in reach, relayed and dealt
   combat::AttackRequest accepted = request;
@@ -1587,7 +1624,7 @@ bool Field::ApplyMobDisease(user::User& user, const int32_t skill,
                          stat::kElementalChargeAsrExtra) +
       temporary.GetValue(stat::CharacterTemporaryStat::kAsrR) +
       temporary.GetValue(stat::CharacterTemporaryStat::kIndieAsrR) +
-      GetConcentrationAsrR(user);
+      GetConcentrationAsrR(user) + game::skill::GetOnyxDragonAsrR(user);
   if (data->ignore_resist == 0 && resist > 0 &&
       (rng() == nullptr || rng()->NextInt(0, kPercent - 1) < resist)) {
     game::skill::SkillEventData resisted;
@@ -1707,6 +1744,47 @@ size_t Field::TakePendingWarps(
   std::copy_n(pending_warps_.begin(), count, out.begin());
   pending_warp_count_ = 0;
   return count;
+}
+
+size_t Field::TakePendingReactorScripts(
+    const std::span<PendingReactorScript, kMaxPendingReactorScripts> out) {
+  const size_t count = pending_reactor_script_count_;
+  std::copy_n(pending_reactor_scripts_.begin(), count, out.begin());
+  pending_reactor_script_count_ = 0;
+  return count;
+}
+
+void Field::RunFindItemChecks(const FieldClock::time_point now) {
+  std::array<PendingFindItem, kMaxPendingFindItems> due{};
+  const size_t due_count = reactor_pool_.TakeDueFindItems(now, due);
+  for (const PendingFindItem& pending : std::span(due).first(due_count)) {
+    const Drop* drop = drop_pool_.Find(pending.drop_id);
+    if (drop == nullptr || !drop->item.has_value()) {
+      continue;
+    }
+    const auto* bundle = std::get_if<item::ItemSlotBundle>(&*drop->item);
+    const int32_t count = bundle != nullptr ? bundle->number : 1;
+    const std::optional<ReactorHitResult> hit = reactor_pool_.OnItemFound(
+        drop->item_id(), count, drop->x, drop->y, now, user_pool_);
+    if (!hit) {
+      continue;
+    }
+    util::LogInfo("[Field {}] Reactor {} took item {} x{} dropped by {}",
+                  field_id(), hit->template_id, drop->item_id(), count,
+                  pending.dropper_id);
+    drop_pool_.Remove(pending.drop_id, DropLeaveType::kByTimeOut, 0,
+                      user_pool_);
+    if (!hit->destroyed) {
+      continue;
+    }
+    if (pending_reactor_script_count_ == pending_reactor_scripts_.size()) {
+      util::LogWarn("[Field {}] Reactor {} script dropped, the queue is full",
+                    field_id(), hit->template_id);
+      continue;
+    }
+    pending_reactor_scripts_[pending_reactor_script_count_++] = {
+        .character_id = pending.dropper_id, .hit = *hit};
+  }
 }
 
 bool Field::OnUserBanMapByMob(const user::User& user,
@@ -1950,7 +2028,14 @@ std::optional<ObjectId> Field::DropFromCharacter(
   drop.start_y = y;
   drop.created = now;
   drop.expires = now + constants::kDropExpireTime;
-  return drop_pool_.Spawn(std::move(drop), now, user_pool_);
+  const bool item_drop = drop.item.has_value();
+  const ObjectId id = drop_pool_.Spawn(std::move(drop), now, user_pool_);
+  if (item_drop && reactor_pool_.has_find_item_events()) {
+    reactor_pool_.QueueFindItem({.drop_id = id,
+                                 .dropper_id = character_id,
+                                 .at = now + kReactorFindItemDelay});
+  }
+  return id;
 }
 
 std::optional<ObjectId> Field::DropReactorItem(
@@ -3004,6 +3089,34 @@ void Field::OnFamiliarMove(user::User& user, const uint8_t slot,
   user_pool_.BroadcastCoalesced(
       net::packets::familiar::FamiliarMove(user.character_id(), raw_path),
       &user);
+}
+
+void Field::OnDragonMove(user::User& user,
+                         const std::span<const uint8_t> raw_path,
+                         const MovePath& path) const {
+  if (!user.companion()) {
+    return;
+  }
+  if (const MovePathElem* last = path.LastPositioned(); last != nullptr) {
+    if (std::abs(last->x - user.position().x) >
+            constants::kCompanionMaxOwnerDistanceX ||
+        std::abs(last->y - user.position().y) >
+            constants::kCompanionMaxOwnerDistanceY) {
+      util::LogDebug("[Dragon] {} move to ({}, {}) refused: far from owner",
+                     user.character_id(), last->x, last->y);
+      return;
+    }
+    user.MoveCompanion(last->x, last->y, last->fh, last->move_action);
+  }
+  user_pool_.BroadcastCoalesced(
+      net::packets::dragon::DragonMove(user.character_id(), raw_path), &user);
+}
+
+void Field::BroadcastRemoteView(const user::User& user) const {
+  job::RemoteViewPackets view;
+  job::BuildRemoteView(user, job::RemoteView::kEnter, view);
+  view.ForEach(
+      [this](const net::OutPacket& packet) { user_pool_.Broadcast(packet); });
 }
 
 void Field::OnFamiliarSingleTargetAttack(

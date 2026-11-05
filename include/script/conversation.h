@@ -86,6 +86,16 @@ using EndAction =
                  OpenStoreBankAction, NpcTalkAction, EventStartAction>;
 
 using ConversationSink = std::move_only_function<void(const net::OutPacket&)>;
+struct ConversationEnd {
+  // An error, a timeout, a refused answer or Esc stopped the script early
+  bool aborted = false;
+  // The script drove an in-game direction scene
+  bool direction_scene = false;
+};
+
+// Runs once when the conversation closes, whichever way it ends
+using ConversationClosed =
+    std::move_only_function<void(const ConversationEnd&)>;
 
 struct ConversationStart {
   ScriptType type = ScriptType::kNpc;
@@ -99,6 +109,9 @@ struct ConversationStart {
   std::optional<Field> field;
   ConversationSink sink;
   std::string owner;
+  ConversationClosed on_close;
+  // Started inside a scene, such as a direction node's EventQ script
+  bool direction_scene = false;
 };
 
 struct SayPage {
@@ -117,6 +130,10 @@ struct Conversation {
   user::User* user = nullptr;
   ConversationSink sink;
   std::optional<ScriptMessage> pending;
+  // An LP 640 ask, answered on CP 136 type 19 or 37 instead of pending
+  std::optional<DirectionMessage> direction_pending;
+  ConversationClosed on_close;
+  bool direction_scene = false;
   std::vector<SayPage> pages;
   size_t page = 0;
   std::chrono::steady_clock::time_point deadline;

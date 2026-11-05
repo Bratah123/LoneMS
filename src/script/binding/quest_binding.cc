@@ -141,8 +141,13 @@ LONEMS_SCRIPT_METHOD(Quest, forceStart,
   return args.Return(RunAct(self, args, true, true));
 }
 
+// A record-only id (an Npc.wz condition with no Quest.wz entry) runs no act
 LONEMS_SCRIPT_METHOD(Quest, forceComplete,
                      "(self, npc: number?, selection: number?) -> boolean") {
+  if (wz::QuestInfo::Get().GetQuest(self.quest_id) == nullptr) {
+    ConversationUser(args.state()).CompleteRecordOnlyQuest(self.quest_id);
+    return args.Return(true);
+  }
   return args.Return(RunAct(self, args, false, true));
 }
 

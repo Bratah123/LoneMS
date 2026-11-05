@@ -695,6 +695,7 @@ entries = [
 [[mob]]
 id = 9300387  # Enraged Golem, level 20
 entries = [
+  { item = 4032466, min = 1, max = 1, prob = 1000000, quest = 22559 },  # Golem Doll
   { item = 2870433, min = 1, max = 1, prob = 1000 },  # Enraged Golem Familiar
 ]
 
@@ -1838,12 +1839,14 @@ entries = [
 [[mob]]
 id = 3401007  # Shrimp Slime, level 39
 entries = [
+  { item = 4000760, min = 1, max = 1, prob = 400000 },  # Fried Shrimp Bite
   { item = 2383113, min = 1, max = 1, prob = 10000 },  # Card 2383113
 ]
 
 [[mob]]
 id = 3401008  # Flying Fish Slime, level 40
 entries = [
+  { item = 4000761, min = 1, max = 1, prob = 400000 },  # Flying Fish
   { item = 2383114, min = 1, max = 1, prob = 10000 },  # Card 2383114
 ]
 
@@ -2469,4 +2472,41 @@ entries = [
 id = 9420548  # Angry Scarlion Boss, level 150
 entries = [
   { item = 2388065, min = 1, max = 1, prob = 10000 },  # Card 2388065
+]
+
+[[mob]]
+id = 9100045  # Stump, level 8
+entries = [
+  { item = 4032498, min = 1, max = 1, prob = 400000, quest = 22004 },  # Thick Branch
+]
+
+[[mob]]
+id = 5150002  # Icy Mixed Golem, level 18
+entries = [
+  { item = 4034073, min = 1, max = 1, prob = 20000, quest = 22524 },  # Golem Doll
+]
+
+[[mob]]
+id = 5150003  # Flaming Mixed Golem, level 19
+entries = [
+  { item = 4034073, min = 1, max = 1, prob = 20000, quest = 22524 },  # Golem Doll
+]
+
+[[mob]]
+id = 9001027  # Decaying Coolie Zombie, level 57
+entries = [
+  { item = 4000593, min = 1, max = 1, prob = 400000, quest = 22575 },  # Decaying Zombie Molar
+  { item = 4000593, min = 1, max = 1, prob = 400000, quest = 22577 },  # Decaying Zombie Molar
+]
+
+[[mob]]
+id = 9001028  # Secret Master Soul Teddy, level 67
+entries = [
+  { item = 4000594, min = 1, max = 1, prob = 400000, quest = 22582 },  # Secret Master Soul Teddy Ghost
+]
+
+[[mob]]
+id = 9300496  # Black Wing Henchmen, level 75 (Inside the Lab 931050720)
+entries = [
+  { item = 4033098, min = 1, max = 1, prob = 400000, quest = 22613 },  # Black Wing Emblem
 ]

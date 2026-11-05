@@ -26,6 +26,8 @@
 #include "game/combat/damage_replay.h"
 #include "game/combat/grenade.h"
 #include "game/combat/summoned_damage_replay.h"
+#include "game/companion/companion.h"
+#include "game/constants/evan_constants.h"
 #include "game/constants/friend_constants.h"
 #include "game/constants/mini_room_constants.h"
 #include "game/constants/trunk_constants.h"
@@ -55,6 +57,7 @@
 #include "script/conversation.h"
 #include "user/active_look.h"
 #include "user/direction_mode.h"
+#include "user/direction_state.h"
 #include "user/key_mapped/key_mapped_data.h"
 #include "user/world_notifier.h"
 #include "util/rng.h"
@@ -139,6 +142,9 @@ struct UnknownUserState31472 {
 
 // CWvsContext::SendGetUpFromChairRequest 0x167A600: CP 102 seat when standing
 inline constexpr int16_t kNoFieldSeat = -1;
+
+// ReviveInPlace's percent for a revive to full HP
+inline constexpr int32_t kReviveFullHpPercent = 100;
 
 // What other clients draw for this user (CUserRemote::Init 0x1571810)
 struct RemoteUserState {
@@ -629,16 +635,26 @@ class User : public std::enable_shared_from_this<User> {
 
   // LP 599. Set false with a delay releases the client's lock that much later
   void SetDirectionMode(bool set, int32_t delay_ms);
-  [[nodiscard]] bool direction_mode() const { return direction_mode_; }
-  // LP 600. The forced facing only applies while it is on
-  void SetInGameDirectionMode(bool set);
+  [[nodiscard]] bool direction_mode() const {
+    return direction_state_.direction_mode;
+  }
+  // LP 600, which also clears the client's visited direction nodes
+  void SetInGameDirectionMode(bool set, const InGameDirectionFrame& frame = {});
   [[nodiscard]] bool in_game_direction_mode() const {
-    return in_game_direction_mode_;
+    return direction_state_.in_game_direction_mode;
   }
   // LP 640 ForcedFlip. False while the in-game direction mode is off
   bool SetForcedFlip(InGameForcedFlip flip);
-  // Clears the forced facing, then both direction modes
+  // Any other LP 640. False while the in-game direction mode is off
+  bool SendInGameDirectionEvent(const net::OutPacket& packet);
+  // LP 601, hides the other users the way Map.wz standAlone does
+  void SetStandAloneMode(bool on);
+  // Ends a pending node, releases the camera, the modes and stand-alone
   void ReleaseDirectionModes();
+  [[nodiscard]] DirectionState& direction_state() { return direction_state_; }
+  [[nodiscard]] const DirectionState& direction_state() const {
+    return direction_state_;
+  }
   // Plays an Effect.wz scene (UserEffect 23) and keeps its type 2 field. False
   // when Effect.wz lacks the scene
   [[nodiscard]] bool ShowReservedEffect(
@@ -691,7 +707,7 @@ class User : public std::enable_shared_from_this<User> {
   // One level gained: AP, SP, max HP and MP from GetLevelUpGain
   [[nodiscard]] uint64_t OnLevelUp();
   // CUIStat::Draw covers a low level beginner's AP, so the server spends it
-  [[nodiscard]] uint64_t AutoAssignBeginnerAp();
+  [[nodiscard]] uint64_t AutoAssignBeginnerAp() const;
   // Lowers HP and MP to the computed max and returns the flags it changed
   [[nodiscard]] uint64_t ClampHpMpToMax();
 
@@ -731,6 +747,8 @@ class User : public std::enable_shared_from_this<User> {
                   std::string_view value);
   // A quest's perform record value, sent as LP 58 type 1 state 1
   void SetQuestRecord(uint16_t quest_id, std::string_view value);
+  // An id with no Quest.wz entry, completed with no act, sent as LP 58
+  void CompleteRecordOnlyQuest(uint16_t quest_id);
   // Advances the kill count of every started quest that counts the mob
   void OnMobKilled(int32_t mob_id, int32_t count);
 
@@ -748,8 +766,8 @@ class User : public std::enable_shared_from_this<User> {
   [[nodiscard]] bool dead() const;
   // The death return (CP 85 target 0): HP back, the hold and buffs cleared
   void Revive();
-  // A party revive skill: full HP where the user lies, its affected effect
-  void ReviveInPlace(int32_t skill_id, int32_t level);
+  // A revive skill: hp_percent of max HP where the user lies, at least 1
+  void ReviveInPlace(int32_t skill_id, int32_t level, int32_t hp_percent);
   // One LP 529-575 relay of this user, scaled down past the crowd pivot. An
   // essential one is never refused
   [[nodiscard]] bool TakeRemoteRelay(std::chrono::steady_clock::time_point now,
@@ -941,6 +959,20 @@ class User : public std::enable_shared_from_this<User> {
   }
   // Drops the carried summons for a migration, which takes none along
   void DropCarriedSummoned(game::summoned::SummonedLeaveType leave);
+
+  // The per-job object others see next to the user (CUser+0x8DAC dragon)
+  [[nodiscard]] const std::optional<game::companion::Companion>& companion()
+      const {
+    return companion_;
+  }
+  // At the user, standing with the user's facing. Its class places it
+  void PlaceCompanion(int32_t npc_template_id);
+  void MoveCompanion(int16_t x, int16_t y, uint16_t foothold,
+                     uint8_t move_action);
+  // Whether a click on the companion opens this NPC
+  [[nodiscard]] bool HasCompanionNpc(int32_t npc_template_id) const;
+  // CP 513 accepted: the vehicle newcomers see and LP 559 to the others
+  void OnDragonGlide(game::constants::DragonGlideMode mode, int32_t vehicle_id);
 
   // Client CUser +0xBB30, the one summoned familiar
   [[nodiscard]] const std::optional<game::familiar::Familiar>&
@@ -1373,7 +1405,7 @@ class User : public std::enable_shared_from_this<User> {
   // LP 319/104, which clears the window's request lock
   void RefuseEquipmentEnchant(std::string_view request, std::string_view why);
   // LP 596. False below the enchant window's level for that type
-  [[nodiscard]] bool OpenUI(uint16_t ui_type);
+  [[nodiscard]] bool OpenUI(uint16_t ui_type) const;
 
  private:
   // The gates every upgrade request passes first, nullopt when it may go on
@@ -1679,6 +1711,7 @@ class User : public std::enable_shared_from_this<User> {
       combat_notices_{};
   std::chrono::steady_clock::time_point last_poison_tick_;
   std::optional<game::familiar::Familiar> familiar_;
+  std::optional<game::companion::Companion> companion_;
   game::pet::PetSlots pets_;
   std::chrono::steady_clock::time_point next_pet_update_at_;
   // The pets PlacePets ended, which OnPetsEnteredField tells the client
@@ -1697,9 +1730,7 @@ class User : public std::enable_shared_from_this<User> {
     std::chrono::steady_clock::time_point not_before;
   };
   std::optional<ReservedTransfer> reserved_transfer_;
-  bool direction_mode_ = false;
-  bool in_game_direction_mode_ = false;
-  InGameForcedFlip forced_flip_ = InGameForcedFlip::kNone;
+  DirectionState direction_state_;
   std::optional<script::ConversationHandle> conversation_;
   uint64_t edit_seq_ = 0;
   uint64_t saved_edit_seq_ = 0;
