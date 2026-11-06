@@ -243,6 +243,12 @@ enum class Race : int32_t {
   return job / 10 == JobId(first) / 10;
 }
 
+// is_cannonshooter_job 0x63DAF0
+[[nodiscard]] constexpr bool IsCannonShooterJob(const int32_t job) {
+  return IsJobLine(job, Job::kCannonShooter2) ||
+         job == JobId(Job::kCannonShooter);
+}
+
 [[nodiscard]] constexpr bool IsJobRace(const int32_t job, const JobRace race) {
   return job / 1000 == static_cast<int32_t>(race);
 }

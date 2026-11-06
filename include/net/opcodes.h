@@ -2382,7 +2382,7 @@ enum class Server : int32_t {
   kPetActionCommand = 498,
   // CDragon::OnCreated 0x6EB0E0
   kDragonEnterField = 499,
-  // CDragon::OnMove sub_6E9CC0
+  // CDragon::OnMove 0x6E9CC0
   kDragonMove = 500,
   // CUser::OnAndroidPacket 0x1419B10 case 502
   kAndroidEnterField = 502,

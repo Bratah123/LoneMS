@@ -121,7 +121,8 @@ const PartyMemberState* Party::FirstOnlineExcept(const uint32_t except) const {
 }
 
 PartyMembers Party::MakePartyMembers() const {
-  PartyMembers members{.party_id = id_, .character_ids = {}};
+  PartyMembers members{
+      .party_id = id_, .character_ids = {}, .leader_id = leader_id_};
   for (size_t slot = 0; slot < kMaxPartyMembers; ++slot) {
     const std::optional<PartyMemberState>& member = slots_[slot];
     members.character_ids[slot] = member ? member->character_id : 0;

@@ -5,7 +5,7 @@
 
 namespace lonems::game::constants {
 
-// CDragon::OnCreated 0x6EB0E0 move action via sub_417730, stand is 4 >> 1
+// CDragon::OnCreated 0x6EB0E0 move action via _ZtlSecureTear, stand is 4 >> 1
 inline constexpr uint8_t kCompanionStandAction = 4;
 
 // A companion path may end this far from its owner's server position

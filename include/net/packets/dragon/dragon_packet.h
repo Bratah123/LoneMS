@@ -13,7 +13,7 @@ namespace lonems::net::packets::dragon {
 [[nodiscard]] OutPacket DragonEnterField(
     uint32_t character_id, const game::companion::Companion& companion,
     int16_t job);
-// CDragon::OnMove sub_6E9CC0 (LP 500): the path as the client sent it
+// CDragon::OnMove 0x6E9CC0 (LP 500): the path as the client sent it
 [[nodiscard]] OutPacket DragonMove(uint32_t character_id,
                                    std::span<const uint8_t> raw_path);
 

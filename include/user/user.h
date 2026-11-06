@@ -69,6 +69,7 @@
 namespace lonems::game::field {
 class Field;
 struct SummonedDecoyHit;
+struct B2BodyRequest;
 }  // namespace lonems::game::field
 
 namespace lonems::wz {
@@ -832,6 +833,9 @@ class User : public std::enable_shared_from_this<User> {
   // CP 257: LP 575 to the others for a learned grenade skill's throw
   void OnThrowGrenade(const game::combat::ThrowGrenadeRequest& request,
                       std::chrono::steady_clock::time_point now);
+  // CP 256 of a shot body: no cast packet paid it, so the body pays the skill
+  void OnShotBodyRequest(const game::field::B2BodyRequest& request,
+                         std::chrono::steady_clock::time_point now);
   // CP 258: LP 563 to the others
   void OnDestroyGrenade(const game::combat::DestroyGrenadeRequest& request);
   // Ends grenades (LP 563) and the door data past their time
@@ -1659,6 +1663,11 @@ class User : public std::enable_shared_from_this<User> {
     int32_t skill_id = 0;
     std::chrono::steady_clock::time_point expire;
   };
+  // A paid shot whose ReserveToMakePhysicalShape body has not come yet
+  struct ShotBodyPermit {
+    int32_t skill_id = 0;
+    std::chrono::steady_clock::time_point expire;
+  };
   // An LP 642 whose CP 392 has not come yet
   struct PendingDodgeReady {
     int32_t skill_id = 0;
@@ -1683,6 +1692,7 @@ class User : public std::enable_shared_from_this<User> {
   std::optional<game::combat::SerialAttack> serial_attack_;
   std::optional<AcceptedAttack> last_skill_attack_;
   std::optional<FinalAttackPermit> final_attack_permit_;
+  std::optional<ShotBodyPermit> shot_body_permit_;
   // CUserLocal +0xBC38: the source skill of the last LP 672, 0 since SetField
   int32_t final_attack_source_skill_ = 0;
   game::combat::ForceAtomPermits force_atom_permits_;

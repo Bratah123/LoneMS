@@ -4,6 +4,7 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <tuple>
 
@@ -78,18 +79,6 @@ void AddDiceFace(stat::DiceInfo& info, const wz::SkillLevelData& data,
   }
 }
 
-void ShowDiceFace(user::User& user,
-                  const net::packets::user::SkillAffectedSelect& effect) {
-  user.socket().SendPacket(
-      net::packets::user::UserEffectLocalSkillAffectedSelect(effect));
-  if (const field::Field* field = user.field()) {
-    field->user_pool().BroadcastCoalesced(
-        net::packets::user::UserEffectRemoteSkillAffectedSelect(
-            user.character_id(), effect),
-        &user);
-  }
-}
-
 [[nodiscard]] int32_t LearnedProp(const user::User& user, const SkillId id) {
   const stat::LearnedSkill learned = user.GetLearnedSkill(SkillIdValue(id));
   return learned.learned() ? learned.data().prop() : 0;
@@ -109,6 +98,18 @@ void ShowDiceFace(user::User& user,
 }
 
 }  // namespace
+
+void ShowSkillAffectedSelect(
+    user::User& user, const net::packets::user::SkillAffectedSelect& effect) {
+  user.socket().SendPacket(
+      net::packets::user::UserEffectLocalSkillAffectedSelect(effect));
+  if (const field::Field* field = user.field()) {
+    field->user_pool().BroadcastCoalesced(
+        net::packets::user::UserEffectRemoteSkillAffectedSelect(
+            user.character_id(), effect),
+        &user);
+  }
+}
 
 int32_t RollDiceFace(const field::Field& field, const int32_t enhance_prop) {
   util::Rng* rng = field.rng();
@@ -142,18 +143,20 @@ void CastDice(user::User& user, const wz::SkillEntry& skill,
       MakeSkillTemporaryStat(CharacterTemporaryStat::kDice, value, skill, level,
                              stat::TemporaryStatClock::now()),
       info);
-  ShowDiceFace(user, {.select = roll.first,
-                      .suffix = net::packets::user::kSkillAffectedNoSuffix,
-                      .skill_id = skill.skill_id(),
-                      .level = level,
-                      .special = false});
+  ShowSkillAffectedSelect(user,
+                          {.select = roll.first,
+                           .suffix = net::packets::user::kSkillAffectedNoSuffix,
+                           .skill_id = skill.skill_id(),
+                           .level = level,
+                           .special = false});
   if (two_dice) {
     // specialAffected's frames sit right of affected's, the second die
-    ShowDiceFace(user, {.select = roll.second,
-                        .suffix = net::packets::user::kSkillAffectedNoSuffix,
-                        .skill_id = skill.skill_id(),
-                        .level = level,
-                        .special = true});
+    ShowSkillAffectedSelect(
+        user, {.select = roll.second,
+               .suffix = net::packets::user::kSkillAffectedNoSuffix,
+               .skill_id = skill.skill_id(),
+               .level = level,
+               .special = true});
   }
 }
 
@@ -169,16 +172,17 @@ namespace {
   return RollDiceFace(field, enhance_prop);
 }
 
-}  // namespace
-
-void CastDoubleDown(user::User& user, const wz::SkillEntry& skill,
-                    const int32_t level, const DoubleDownHypers& hypers) {
+void RollDoubleDown(user::User& user, const wz::SkillEntry& skill,
+                    const int32_t level,
+                    const std::optional<DoubleDownHypers>& hypers) {
   const field::Field* field = user.field();
   if (field == nullptr) {
     return;
   }
-  const int32_t addition = LearnedProp(user, hypers.addition);
-  const int32_t enhance = LearnedProp(user, hypers.enhance);
+  const int32_t addition = hypers ? LearnedProp(user, hypers->addition) : 0;
+  const int32_t enhance = hypers ? LearnedProp(user, hypers->enhance) : 0;
+  const int32_t saving_grace =
+      hypers ? LearnedProp(user, hypers->saving_grace) : 0;
   const bool forced =
       user.skill_values().Get(skill.skill_id(), kForcedDoubleValue) != 0;
   DiceRoll roll{.first = RollDoubleDownFace(*field, addition, enhance)};
@@ -197,14 +201,25 @@ void CastDoubleDown(user::User& user, const wz::SkillEntry& skill,
       roll.second = RollOtherFace(*field, roll.first);
     }
   }
-  if (roll.first != roll.second &&
-      RollSkillProp(*field, LearnedProp(user, hypers.saving_grace))) {
+  if (roll.first != roll.second && RollSkillProp(*field, saving_grace)) {
     user.SetSkillCooltime(skill.skill_id(), 0,
                           std::chrono::steady_clock::now());
     std::ignore =
         user.SetSkillValue(skill.skill_id(), kForcedDoubleValue, int64_t{1});
   }
   CastDice(user, skill, level, roll);
+}
+
+}  // namespace
+
+void CastDoubleDown(user::User& user, const wz::SkillEntry& skill,
+                    const int32_t level, const DoubleDownHypers& hypers) {
+  RollDoubleDown(user, skill, level, hypers);
+}
+
+void CastDoubleDown(user::User& user, const wz::SkillEntry& skill,
+                    const int32_t level) {
+  RollDoubleDown(user, skill, level, std::nullopt);
 }
 
 // DashSpeed and DashJump, the two-state pair IsDashing 0x14884D0 reads

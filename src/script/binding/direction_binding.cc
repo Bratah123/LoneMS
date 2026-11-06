@@ -339,6 +339,7 @@ LONEMS_SCRIPT_METHOD(User, cameraBack, "(self, speed: number) -> number") {
 
 LONEMS_SCRIPT_METHOD(User, cameraOnNpc,
                      "(self, templateId: number) -> boolean") {
+  ResolveUser(self, args.state()).direction_state().camera_moved = true;
   return SendEvent(self, args,
                    packets::InGameDirectionCameraOnCharacter(args.CheckInt(1)));
 }
@@ -359,6 +360,13 @@ LONEMS_SCRIPT_METHOD(User, cameraZoom,
 LONEMS_SCRIPT_METHOD(User, releaseCamera, "(self) -> boolean") {
   const int sent = SendEvent(
       self, args, packets::InGameDirectionCameraReleaseFromUserPoint());
+  ResolveUser(self, args.state()).direction_state().camera_moved = true;
+  return sent;
+}
+
+LONEMS_SCRIPT_METHOD(User, cameraOnUser, "(self) -> boolean") {
+  const int sent =
+      SendEvent(self, args, packets::InGameDirectionCameraOnUser());
   ResolveUser(self, args.state()).direction_state().camera_moved = false;
   return sent;
 }

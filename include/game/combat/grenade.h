@@ -49,6 +49,8 @@ struct Grenade {
   int32_t skill_id = 0;
   int32_t level = 0;
   GrenadeClock::time_point expires;
+  // The earliest its Bomb attack may come
+  GrenadeClock::time_point explodes_from;
   // The last CP 105 pass, so passes keep the skill's attackDelay apart
   std::optional<GrenadeClock::time_point> last_pass;
 };
@@ -56,6 +58,10 @@ struct Grenade {
 // A grenade's Skill.wz time, seconds for most and ms for CGrenade::Init's few
 [[nodiscard]] std::chrono::milliseconds GrenadeLife(int32_t skill_id,
                                                     int32_t time);
+
+// CGrenade::OnLimitTime 0x8D9B00: the skill its Bomb attacks with, else 0
+[[nodiscard]] int32_t GetGrenadeExplosionSkill(int32_t skill_id);
+[[nodiscard]] bool IsGrenadeExplosionSkill(int32_t skill_id);
 
 // CUser's grenade list, the grenades one user has in the air
 class GrenadeSlots {
@@ -67,6 +73,9 @@ class GrenadeSlots {
   [[nodiscard]] bool TakePass(uint32_t key, int32_t skill_id,
                               std::chrono::milliseconds min_interval,
                               GrenadeClock::time_point now);
+  // The key of a live grenade whose Bomb attacks with this skill, removed
+  [[nodiscard]] std::optional<uint32_t> TakeExplosion(
+      int32_t explosion_skill_id, GrenadeClock::time_point now);
   bool Remove(uint32_t key);
   // The keys of grenades past their time, which the caller ends
   size_t TakeExpired(GrenadeClock::time_point now,

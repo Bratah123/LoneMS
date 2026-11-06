@@ -233,6 +233,9 @@ constexpr int32_t kNotUsingShootingWeaponRange2First = 80011073;
 constexpr int32_t kNotUsingShootingWeaponRange2Last = 80011077;
 // is_field_attack_obj_skill 0x5B1610: skill id / 10000 is 9500
 constexpr int32_t kFieldAttackObjRoot = 9500;
+// Job_GetDummyBulletItemId 0xCDA150 gives a job 0-999 Cannoneer the cannon ball
+constexpr int32_t kCannonShooterSubJob = 2;
+constexpr int32_t kJobsPerRace = 1000;
 // Job_GetJettDummyBulletItemId 0xC6C400: the Jett jobs given a dummy bullet
 constexpr std::array<int32_t, 4> kJettDummyBulletJobs = {
     job::JobId(job::Job::kJett), job::JobId(job::Job::kJett2),
@@ -535,10 +538,11 @@ bool IsServerTriggeredAttackSkill(const int32_t skill_id) {
 
 namespace {
 
-// Job_GetDummyBulletItemId 0xCDA150 above 0, with a2 and a3 at 0
-bool HasDummyBullet(const int32_t job) {
+// Job_GetDummyBulletItemId 0xCDA150 above 0, with a3 at 0
+bool HasDummyBullet(const int32_t job, const int32_t sub_job) {
   using job::Job;
-  return job::IsJobBranch(job, Job::kMechanic) ||
+  return (job / kJobsPerRace == 0 && sub_job == kCannonShooterSubJob) ||
+         job::IsJobBranch(job, Job::kMechanic) ||
          job::IsJobLine(job, Job::kCannonShooter2) ||
          job == job::JobId(Job::kCannonShooter) || job::IsMercedesJob(job) ||
          job::IsAngelicBursterJob(job) ||
@@ -560,7 +564,8 @@ bool IsShootSkillNotUsingShootingWeapon(const int32_t skill_id) {
 bool IsShootSkillNotConsumingBullet(const int32_t skill_id) {
   const int32_t root = skill::GetSkillRoot(skill_id);
   return Contains(kNotConsumingBulletSkills, skill_id) ||
-         HasDummyBullet(root) || IsShootSkillNotUsingShootingWeapon(skill_id) ||
+         HasDummyBullet(root, 0) ||
+         IsShootSkillNotUsingShootingWeapon(skill_id) ||
          (skill_id > 0 && root == kFieldAttackObjRoot);
 }
 
@@ -974,7 +979,8 @@ std::expected<std::optional<BulletConsume>, BulletError> PlanBulletConsume(
   if (request.type != AttackType::kShoot || request.box_attack ||
       !job::IsJobRace(job, job::JobRace::kNormal) ||
       IsShootSkillNotConsumingBullet(request.skill_id) ||
-      (request.skill_id == 0 && HasDummyBullet(job)) ||
+      (request.skill_id == 0 &&
+       HasDummyBullet(job, character.character_stat().sub_job)) ||
       temporary.GetValue(CharacterTemporaryStat::kSoulArrow) != 0 ||
       temporary.GetValue(CharacterTemporaryStat::kNoBulletConsume) != 0) {
     return std::nullopt;

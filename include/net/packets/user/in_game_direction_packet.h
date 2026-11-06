@@ -87,12 +87,14 @@ struct DirectionEffect {
 // Case 6 -> CLife::SetCenterOrigin 0x9BA990 on that NPC, or on the user
 [[nodiscard]] OutPacket InGameDirectionCameraOnCharacter(
     int32_t npc_template_id);
+// Case 6 with no such NPC, so the camera follows the user again
+[[nodiscard]] OutPacket InGameDirectionCameraOnUser();
 // Case 7 -> CCameraWork::PushScaleInfo, answered at once on CP 136 kind 3
 [[nodiscard]] OutPacket InGameDirectionCameraZoom(int32_t time_ms,
                                                   int32_t scale,
                                                   int32_t time_pos, int32_t x,
                                                   int32_t y);
-// Case 8 -> CCameraWork::ReleaseCameraFromUserPoint
+// Case 8 -> CCameraWork::ReleaseCameraFromUserPoint 0x5AF6A0 pins the camera
 [[nodiscard]] OutPacket InGameDirectionCameraReleaseFromUserPoint();
 // Case 9 -> CUser::SetVanshee
 [[nodiscard]] OutPacket InGameDirectionVansheeMode(bool on);

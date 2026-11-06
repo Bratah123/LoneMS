@@ -229,6 +229,10 @@ add_library(lonems_core OBJECT
     src/game/skill/explorer/magician/wizard_fire_poison.cc
     src/game/skill/explorer/magician/wizard_thunder_cold.cc
     src/game/skill/explorer/pirate/buccaneer.cc
+    src/game/skill/explorer/pirate/cannon_shooter.cc
+    src/game/skill/explorer/pirate/cannon_shooter2.cc
+    src/game/skill/explorer/pirate/cannon_shooter3.cc
+    src/game/skill/explorer/pirate/cannon_shooter4.cc
     src/game/skill/explorer/pirate/captain.cc
     src/game/skill/explorer/pirate/gunslinger.cc
     src/game/skill/explorer/pirate/infighter.cc
@@ -309,6 +313,7 @@ add_library(lonems_core OBJECT
     src/net/handlers/wvs_context/friend_handler.cc
     src/net/handlers/wvs_context/guild_handler.cc
     src/net/handlers/wvs_context/party_handler.cc
+    src/net/handlers/wvs_context/wait_queue_handler.cc
     src/net/handlers/wvs_context/skill_handler.cc
     src/net/handlers/wvs_context/stat_handler.cc
     src/net/handlers/wvs_context/wvs_context_handler.cc
@@ -393,6 +398,7 @@ add_library(lonems_core OBJECT
     src/net/packets/field/user_pool_packet.cc
     src/net/packets/user/temporary_stat_packet.cc
     src/net/packets/user/user_packet.cc
+    src/net/packets/user/wait_queue_packet.cc
     src/net/packets/user/in_game_direction_packet.cc
     src/net/packets/user/item_upgrade_packet.cc
     src/net/packets/user/nebulite_packet.cc
@@ -437,6 +443,7 @@ add_library(lonems_core OBJECT
     src/server/channel/npc_shop.cc
     src/server/channel/trunk.cc
     src/server/channel/mini_room.cc
+    src/server/channel/wait_queue.cc
     src/server/channel/user_drop.cc
     src/server/channel/reward_box.cc
     src/server/channel/script_conversation.cc
@@ -466,6 +473,7 @@ add_library(lonems_core OBJECT
     src/world/world_information.cc
     src/wz/field_attack_obj_info.cc
     src/wz/inner_ability_info.cc
+    src/wz/waiting_lines_boss_info.cc
     src/wz/field_info.cc
     src/wz/game_data.cc
     src/wz/item_info.cc

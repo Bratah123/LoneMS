@@ -529,6 +529,7 @@ void PartyService::OnUserLeave(const uint32_t character_id) {
               party->FirstOnlineExcept(character_id)) {
         party->set_leader_id(successor->character_id);
         PersistParty(*party);
+        SyncMembers(*party);
         Broadcast(*party,
                   packets::ChangePartyBossDone(
                       successor->character_id,
@@ -628,6 +629,33 @@ void PartyService::CreateParty(const uint32_t character_id,
         const Party& party = NewParty(*character, appliable, std::move(name));
         Send(character_id, packets::CreateNewPartyDone(party));
       });
+}
+
+void PartyService::FormParty(const uint32_t leader_id,
+                             std::vector<uint32_t> member_ids) {
+  Submit([this, leader_id, member_ids = std::move(member_ids)] {
+    const PartyCharacter* leader = Online(leader_id);
+    if (leader == nullptr) {
+      return;
+    }
+    Party* party = PartyOf(leader_id);
+    if (party == nullptr) {
+      party = &NewParty(*leader, kInviteCreatesAppliableParty,
+                        std::format(kDefaultPartyNameFormat, leader->name));
+      Send(leader_id, packets::CreateNewPartyDone(*party));
+    } else if (party->leader_id() != leader_id) {
+      return;
+    }
+    for (const uint32_t member_id : member_ids) {
+      const PartyCharacter* member = Online(member_id);
+      if (member == nullptr || member->cash_shop ||
+          member->channel_id != leader->channel_id ||
+          PartyOf(member_id) != nullptr || party->full()) {
+        continue;
+      }
+      Join(*party, *member);
+    }
+  });
 }
 
 void PartyService::Withdraw(const uint32_t character_id) {
@@ -861,6 +889,7 @@ void PartyService::ChangeBoss(const uint32_t character_id,
     }
     party->set_leader_id(new_leader_id);
     PersistParty(*party);
+    SyncMembers(*party);
     Broadcast(*party,
               packets::ChangePartyBossDone(
                   new_leader_id, packets::ChangePartyBossReason::kChanged));

@@ -37,6 +37,13 @@ user::User* UserPool::Find(const uint32_t character_id) const {
 
 void UserPool::Broadcast(const net::OutPacket& packet,
                          const user::User* except) const {
+  if (!slab_bytes_.empty() && packet.known_opcode() &&
+      packet.size() <= net::kMaxPacketSize &&
+      slab_bytes_.size() + kLengthPrefixSize + packet.size() <= kMaxSlabBytes) {
+    BroadcastCoalesced(packet, except);
+    FlushBroadcasts();
+    return;
+  }
   FlushBroadcasts();
   const user::User* first = nullptr;
   size_t recipients = 0;

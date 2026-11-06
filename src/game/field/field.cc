@@ -1448,6 +1448,7 @@ void Field::OnUserHitByMob(user::User& user, const combat::HitRequest& hit,
   }
   int64_t max_damage = user.character_data().character_stat().max_hp;
   bool relay = hit.attack_index != combat::kHitBySkillObject;
+  bool mob_in_reach = true;
   if (hit.by_mob()) {
     const wz::MobTemplate* mob_template =
         wz::MobInfo::Get().GetMobTemplate(hit.template_id);
@@ -1465,6 +1466,7 @@ void Field::OnUserHitByMob(user::User& user, const combat::HitRequest& hit,
           mob == nullptr ? 0 : mob->x(), mob == nullptr ? 0 : mob->y(),
           user.position().x, user.position().y);
       relay = false;
+      mob_in_reach = false;
     }
     if (mob_template != nullptr) {
       max_damage = combat::GetMaxMobDamage(*mob_template, hit.attack_index);
@@ -1488,12 +1490,14 @@ void Field::OnUserHitByMob(user::User& user, const combat::HitRequest& hit,
   } else {
     user.OnHit(hit.damage);
   }
-  if (hit.by_mob() && hit.reflect_damage > 0 && !user.dead()) {
+  if (hit.by_mob() && mob_in_reach && hit.reflect_damage > 0 && !user.dead()) {
     game::skill::SkillEventData reflected;
-    reflected.mob_hit_reflected = {.mob_id = hit.mob_id,
-                                   .skill_id = hit.power_guard_skill_id,
-                                   .damage = hit.reflect_damage,
-                                   .hp_before_hit = hp_before_hit};
+    reflected.mob_hit_reflected = {
+        .mob_id = hit.mob_id,
+        .skill_id = hit.power_guard_skill_id,
+        .damage = hit.reflect_damage,
+        .hp_before_hit = hp_before_hit,
+        .countered = !verified || !replay.loss || replay.loss->counter};
     game::skill::RunSkillEvents(user, game::skill::SkillEvent::kMobHitReflected,
                                 reflected);
   }

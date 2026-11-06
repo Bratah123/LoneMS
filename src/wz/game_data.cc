@@ -245,6 +245,13 @@ InnerAbilityInfo LoadInnerAbilityInfo(const WzPackage& etc_wz) {
   return info;
 }
 
+WaitingLinesBossInfo LoadWaitingLinesBossInfo(const WzPackage& etc_wz) {
+  WaitingLinesBossInfo info = WaitingLinesBossInfo::Load(etc_wz);
+  util::LogInfo("[Wz] WaitingLinesBossInfo: {} bosses, {} grades.",
+                info.bosses().size(), info.grades().size());
+  return info;
+}
+
 QuestInfo LoadQuestInfo(const WzPackage& package) {
   const auto start = std::chrono::steady_clock::now();
   QuestInfo info = QuestInfo::Load(package);
@@ -323,7 +330,9 @@ GameData::GameData(const WzConfig& config)
       field_attack_obj_info_(
           LoadFieldAttackObjInfo(RequirePackage(packages_, "Etc.wz"))),
       inner_ability_info_(
-          LoadInnerAbilityInfo(RequirePackage(packages_, "Etc.wz"))) {
+          LoadInnerAbilityInfo(RequirePackage(packages_, "Etc.wz"))),
+      waiting_lines_boss_info_(
+          LoadWaitingLinesBossInfo(RequirePackage(packages_, "Etc.wz"))) {
   g_game_data = this;
 }
 

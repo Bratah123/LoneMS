@@ -15,6 +15,7 @@
 #include "game/character/avatar_look.h"
 #include "game/constants/summoned_constants.h"
 #include "game/skill/skill_id.h"
+#include "game/stat/basic_stat.h"
 #include "game/summoned/summoned_handler.h"
 #include "net/packet.h"
 #include "wz/game_data.h"
@@ -287,6 +288,47 @@ Summoned::Summoned(const uint32_t owner_id, const int32_t skill_id,
       created_(now),
       expires_(duration.count() > 0),
       expire_(now + duration) {}
+
+namespace {
+
+struct SummonTimeHyper {
+  skill::SkillId summon;
+  skill::SkillId hyper;
+};
+
+constexpr auto kSummonTimeHypers = std::to_array<SummonTimeHyper>({
+    {.summon = skill::SkillId::kCannonShooter4MonkeyMilitia,
+     .hyper = skill::SkillId::kCannonShooter4MonkeyMilitiaPersist},
+    {.summon = skill::SkillId::kUnknownCannonShooter4Skill11,
+     .hyper = skill::SkillId::kCannonShooter4MonkeyMilitiaPersist},
+    {.summon = skill::SkillId::kMechanic3SupportUnitHEx,
+     .hyper = skill::SkillId::kMechanic4SupportUnitHExPersist},
+    {.summon = skill::SkillId::kMechanic4EnhancedSupportUnit,
+     .hyper = skill::SkillId::kMechanic4SupportUnitHExPersist},
+    {.summon = skill::SkillId::kResHybrid4HypogramFieldPenetrate,
+     .hyper = skill::SkillId::kResHybrid4HypogramFieldPersist},
+    {.summon = skill::SkillId::kResHybrid4HypogramFieldForceField,
+     .hyper = skill::SkillId::kResHybrid4HypogramFieldPersist},
+    {.summon = skill::SkillId::kResHybrid4HypogramFieldSupport,
+     .hyper = skill::SkillId::kResHybrid4HypogramFieldPersist},
+});
+
+}  // namespace
+
+int32_t GetAdvancedSummonTimeByHyper(const character::CharacterData& character,
+                                     const int32_t skill_id) {
+  const auto* found = std::ranges::find_if(
+      kSummonTimeHypers, [skill_id](const SummonTimeHyper& entry) {
+        return skill::SkillIdValue(entry.summon) == skill_id;
+      });
+  if (found == kSummonTimeHypers.end() ||
+      !stat::GetLearnedSkill(character, skill_id).learned()) {
+    return 0;
+  }
+  const stat::LearnedSkill hyper =
+      stat::GetLearnedSkill(character, skill::SkillIdValue(found->hyper));
+  return hyper.learned() ? std::max(hyper.data().time(), 0) : 0;
+}
 
 bool Summoned::IsExpired(const SummonedClock::time_point now) const {
   return expires_ && now >= expire_;

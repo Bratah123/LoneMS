@@ -1,6 +1,7 @@
 #include <chrono>
 #include <cstdint>
 #include <string_view>
+#include <tuple>
 
 #include "game/field/field.h"
 #include "game/field/pool/field_attack_obj_pool.h"
@@ -57,9 +58,14 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserB2BodyRequest) {
     LogMalformed(server, client, "B2 body");
     return;
   }
-  field->field_attack_obj_pool().OnB2BodyRequest(
-      client, request, field->field_id(), std::chrono::steady_clock::now(),
-      field->user_pool());
+  const std::chrono::steady_clock::time_point now =
+      std::chrono::steady_clock::now();
+  if (game::field::IsShotBodySkill(request.skill_id)) {
+    client.OnShotBodyRequest(request, now);
+    return;
+  }
+  std::ignore = field->field_attack_obj_pool().OnB2BodyRequest(
+      client, request, field->field_id(), now, field->user_pool());
 }
 
 }  // namespace lonems::server

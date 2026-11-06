@@ -112,12 +112,12 @@ bool IsKeepAliveOpcode(const SocketProtocol protocol,
                        const PacketDirection direction, const uint16_t value) {
   if (protocol == SocketProtocol::kChat) {
     return direction == PacketDirection::kIn
-               ? value == static_cast<int32_t>(opcode::ChatClient::kAliveAck)
-               : value == static_cast<int32_t>(opcode::ChatServer::kAliveReq);
+               ? value == std::to_underlying(opcode::ChatClient::kAliveAck)
+               : value == std::to_underlying(opcode::ChatServer::kAliveReq);
   }
   return direction == PacketDirection::kIn
-             ? value == static_cast<int32_t>(opcode::Client::kAliveAck)
-             : value == static_cast<int32_t>(opcode::Server::kAliveReq);
+             ? value == std::to_underlying(opcode::Client::kAliveAck)
+             : value == std::to_underlying(opcode::Server::kAliveReq);
 }
 
 bool IsQuietOpcode(const SocketProtocol protocol,
@@ -937,6 +937,11 @@ void LogUnhandledPacket(const std::string_view server_name,
 namespace {
 
 asio::awaitable<void> SendStatsLoop(const std::chrono::seconds interval) {
+  const char* console = std::getenv("LONEMS_SEND_STATS_CONSOLE");
+  const util::LogLevel level =
+      console != nullptr && std::string_view(console) == "1"
+          ? util::LogLevel::kInfo
+          : util::LogLevel::kDebug;
   asio::steady_timer timer(co_await asio::this_coro::executor);
   const auto seconds =
       static_cast<uint64_t>(std::max<int64_t>(interval.count(), 1));
@@ -951,12 +956,15 @@ asio::awaitable<void> SendStatsLoop(const std::chrono::seconds interval) {
     if (stats.flushes == 0) {
       continue;
     }
-    util::LogDebug(
-        "[Net] {} packets/s in {} flushes/s ({:.2f} packets, {} bytes each), "
-        "{} flush posts/s",
-        stats.packets / seconds, stats.flushes / seconds,
-        static_cast<double>(stats.packets) / static_cast<double>(stats.flushes),
-        stats.bytes / stats.flushes, stats.flush_posts / seconds);
+    util::WriteLogLine(
+        level,
+        std::format("[Net] {} packets/s in {} flushes/s ({:.2f} packets, {} "
+                    "bytes each), "
+                    "{} flush posts/s",
+                    stats.packets / seconds, stats.flushes / seconds,
+                    static_cast<double>(stats.packets) /
+                        static_cast<double>(stats.flushes),
+                    stats.bytes / stats.flushes, stats.flush_posts / seconds));
   }
 }
 

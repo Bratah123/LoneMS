@@ -110,6 +110,8 @@ class PartyService {
   void SetTownPortal(uint32_t character_id, TownPortal portal);
 
   void CreateParty(uint32_t character_id, bool appliable, std::string name);
+  // The leader's party, made when it has none, takes each member with none
+  void FormParty(uint32_t leader_id, std::vector<uint32_t> member_ids);
   void Withdraw(uint32_t character_id);
   void Invite(uint32_t character_id, std::string invitee_name);
   void AnswerInvite(uint32_t character_id, PartyAnswer answer,

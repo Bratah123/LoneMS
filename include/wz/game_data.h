@@ -21,6 +21,7 @@
 #include "wz/reactor_info.h"
 #include "wz/skill_info.h"
 #include "wz/string_info.h"
+#include "wz/waiting_lines_boss_info.h"
 #include "wz/wz_package.h"
 
 namespace lonems::wz {
@@ -81,6 +82,9 @@ class GameData {
   [[nodiscard]] const InnerAbilityInfo& inner_ability_info() const {
     return inner_ability_info_;
   }
+  [[nodiscard]] const WaitingLinesBossInfo& waiting_lines_boss_info() const {
+    return waiting_lines_boss_info_;
+  }
 
  private:
   std::vector<std::unique_ptr<WzPackage>> packages_;
@@ -99,6 +103,7 @@ class GameData {
   MonsterBookInfo monster_book_info_;
   FieldAttackObjInfo field_attack_obj_info_;
   InnerAbilityInfo inner_ability_info_;
+  WaitingLinesBossInfo waiting_lines_boss_info_;
 };
 
 }  // namespace lonems::wz

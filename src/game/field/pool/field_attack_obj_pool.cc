@@ -61,6 +61,25 @@ constexpr auto kHeldKeydownBodies = std::to_array<HeldKeydownBody>({
      .max_offset_x = constants::kMaxBroadsideBodyOffsetX},
 });
 
+// A body TryDoingShootAttack's MakePhysicalShape fires with no keydown
+struct ShotBody {
+  int32_t body_skill_id = 0;
+  int32_t end_skill_id = 0;
+};
+// CBox2DMan::Step 0x5A5DC3 ends a 5311010 barrel with a 5310011 attack
+constexpr auto kShotBodies = std::to_array<ShotBody>({
+    {.body_skill_id =
+         skill::SkillIdValue(skill::SkillId::kCannonShooter3MonkeyFury),
+     .end_skill_id =
+         skill::SkillIdValue(skill::SkillId::kUnknownCannonShooter3Skill11)},
+});
+
+[[nodiscard]] const ShotBody* FindShotBody(const int32_t skill_id) {
+  const auto* found =
+      std::ranges::find(kShotBodies, skill_id, &ShotBody::body_skill_id);
+  return found != kShotBodies.end() ? found : nullptr;
+}
+
 [[nodiscard]] const HeldKeydownBody* FindHeldKeydownBody(
     const int32_t skill_id) {
   const auto* found = std::ranges::find(kHeldKeydownBodies, skill_id,
@@ -108,7 +127,32 @@ constexpr int64_t kPercent = 100;
   return std::nullopt;
 }
 
+// Why a shot's body may not start where it says or with its fixture
+[[nodiscard]] std::optional<std::string_view> CheckShotBodyPlace(
+    const user::User& owner, const B2BodyRequest& request) {
+  if (!IsWithin(request.x, owner.position().x,
+                constants::kMaxMonkeyFuryBodyOffsetX) ||
+      !IsWithin(request.y, owner.position().y,
+                constants::kMaxMonkeyFuryBodyOffsetY)) {
+    return "too far from its owner";
+  }
+  if (request.density != constants::kArrowBlasterBodyDensity ||
+      request.friction > constants::kMaxHeldArrowBodyFixture ||
+      request.restitution > constants::kMaxHeldArrowBodyFixture) {
+    return "not a shot body's fixture";
+  }
+  return std::nullopt;
+}
+
 }  // namespace
+
+bool IsShotBodySkill(const int32_t skill_id) {
+  return FindShotBody(skill_id) != nullptr;
+}
+
+bool IsShotBodyEndSkill(const int32_t skill_id) {
+  return std::ranges::contains(kShotBodies, skill_id, &ShotBody::end_skill_id);
+}
 
 bool IsPlacedFieldAttackObjSkill(const int32_t skill_id) {
   return skill_id == kArrowBlasterAttackSkill;
@@ -116,7 +160,8 @@ bool IsPlacedFieldAttackObjSkill(const int32_t skill_id) {
 
 bool IsTrackedB2BodySkill(const int32_t skill_id) {
   return skill_id == kArrowBlasterAttackSkill ||
-         FindHeldKeydownBody(skill_id) != nullptr;
+         FindHeldKeydownBody(skill_id) != nullptr ||
+         FindShotBody(skill_id) != nullptr || IsShotBodyEndSkill(skill_id);
 }
 
 bool ArrowPlaterObjRequest::Decode(net::InPacket& packet) {
@@ -225,7 +270,7 @@ void FieldAttackObjPool::OnArrowPlaterObjRequest(
                  owner.character_id(), id, created->template_id, lifetime);
 }
 
-void FieldAttackObjPool::OnB2BodyRequest(
+bool FieldAttackObjPool::OnB2BodyRequest(
     const user::User& owner, const B2BodyRequest& request,
     const int32_t field_id, const FieldAttackObjClock::time_point now,
     const UserPool& users) {
@@ -235,20 +280,21 @@ void FieldAttackObjPool::OnB2BodyRequest(
   };
   if (request.owner_id != owner.character_id()) {
     drop("sent for another owner");
-    return;
+    return false;
   }
+  const ShotBody* shot = FindShotBody(request.skill_id);
   if (FieldAttackObj* obj =
           FindOwnedMutable(owner.character_id(), request.skill_id)) {
     if (!IsWithin(request.x, obj->x, constants::kMaxB2BodyOffsetX) ||
         !IsWithin(request.y, obj->y, constants::kMaxB2BodyOffsetY)) {
       drop("too far from its object");
-      return;
+      return false;
     }
     if (request.density != constants::kArrowBlasterBodyDensity ||
         request.friction != constants::kArrowBlasterBodyFriction ||
         request.restitution != constants::kArrowBlasterBodyRestitution) {
       drop("not the Arrow Blaster's fixture");
-      return;
+      return false;
     }
     if (now - obj->body_window_start >= constants::kB2BodyWindow) {
       obj->body_window_start = now;
@@ -257,24 +303,37 @@ void FieldAttackObjPool::OnB2BodyRequest(
     if (obj->body_window_count >= constants::kMaxB2BodiesPerWindow) {
       util::LogDebug("[FieldAttackObj] {} body of object {} over the rate",
                      owner.character_id(), obj->id);
-      return;
+      return false;
     }
     ++obj->body_window_count;
+  } else if (shot != nullptr) {
+    if (const auto misplaced = CheckShotBodyPlace(owner, request)) {
+      drop(*misplaced);
+      return false;
+    }
+    EraseBodies(now, 0);
+    if (std::ranges::any_of(bodies_, [&](const B2Body& body) {
+          return body.owner_id == owner.character_id() &&
+                 body.skill_id == request.skill_id;
+        })) {
+      drop("its last body is still live");
+      return false;
+    }
   } else if (const auto refused = CheckHeldKeydownBody(owner, request, now)) {
     drop(*refused);
-    return;
+    return false;
   } else if (!CountBroadsideShell(owner.character_id(), request.skill_id)) {
     drop("the fifth shell out of turn");
-    return;
+    return false;
   } else if (const auto misplaced = CheckHeldKeydownBodyPlace(owner, request)) {
     drop(*misplaced);
-    return;
+    return false;
   }
   const skill::SkillLevel level =
       skill::GetSkillLevel(owner.character_data(), request.skill_id);
   if (level.level <= 0 || level.entry == nullptr) {
     drop("the skill is not learned");
-    return;
+    return false;
   }
   const wz::SkillLevelData data = level.entry->GetLevelData(level.level);
   const int64_t speed_squared =
@@ -286,7 +345,7 @@ void FieldAttackObjPool::OnB2BodyRequest(
       std::abs(speed_squared - aimed_squared) * kPercent >
           aimed_squared * constants::kB2BodySpeedSquaredSlackPercent) {
     drop("not the skill's speed");
-    return;
+    return false;
   }
   EraseBodies(now, 0);
   const auto owned = static_cast<size_t>(
@@ -294,10 +353,12 @@ void FieldAttackObjPool::OnB2BodyRequest(
   if (owned >= constants::kMaxLiveB2BodiesPerOwner ||
       bodies_.size() >= constants::kMaxLiveB2Bodies) {
     drop("too many bodies in flight");
-    return;
+    return false;
   }
   // Box2DObjThough 0x878470 and MakePhysicalShape add tTime to the clock as ms
   const int32_t life_ms = data.time();
+  const FieldAttackObjClock::time_point life_end =
+      now + std::chrono::milliseconds(life_ms);
   bodies_.push_back(
       B2Body{.owner_id = owner.character_id(),
              .serial = request.body_serial,
@@ -305,12 +366,15 @@ void FieldAttackObjPool::OnB2BodyRequest(
              .x = request.x,
              .y = request.y,
              .created = now,
-             .attack_deadline = now + std::chrono::milliseconds(life_ms) +
-                                constants::kB2BodyAttackSlack});
+             .attack_deadline = life_end + constants::kB2BodyAttackSlack,
+             .hits_left = shot != nullptr ? std::max(data.mob_count(), 1) : 1,
+             .end_skill_id = shot != nullptr ? shot->end_skill_id : 0,
+             .end_from = life_end - constants::kB2BodyAttackSlack});
   users.BroadcastCoalesced(
       net::packets::user::UserB2BodyResult(owner.character_id(), field_id,
                                            request, life_ms),
       &owner);
+  return true;
 }
 
 bool FieldAttackObjPool::TakeB2BodyAttack(
@@ -324,16 +388,28 @@ bool FieldAttackObjPool::TakeB2BodyAttack(
     return false;
   }
   const B2Body body = *found;
-  *found = bodies_.back();
-  bodies_.pop_back();
   const int64_t flown_ms =
       std::chrono::duration_cast<std::chrono::milliseconds>(now - body.created)
           .count();
   const int64_t reach =
       constants::kB2BodyTravelSlack +
       (flown_ms * constants::kMaxB2BodyTravelPerSecond / kMillisPerSecond);
-  return body.skill_id == skill_id && now <= body.attack_deadline &&
-         IsWithin(x, body.x, reach) && IsWithin(y, body.y, reach);
+  const bool in_reach = now <= body.attack_deadline &&
+                        IsWithin(x, body.x, reach) &&
+                        IsWithin(y, body.y, reach);
+  const bool end_attack =
+      body.end_skill_id != 0 && skill_id == body.end_skill_id;
+  if (body.end_skill_id == 0 || end_attack) {
+    *found = bodies_.back();
+    bodies_.pop_back();
+    return in_reach &&
+           (end_attack ? now >= body.end_from : body.skill_id == skill_id);
+  }
+  if (body.skill_id != skill_id || found->hits_left <= 0 || !in_reach) {
+    return false;
+  }
+  --found->hits_left;
+  return true;
 }
 
 void FieldAttackObjPool::EraseBodies(const FieldAttackObjClock::time_point now,

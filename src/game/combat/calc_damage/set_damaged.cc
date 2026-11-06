@@ -821,12 +821,10 @@ SetDamagedResult SetDamaged(const MobDamage& mvp, const MobHitRandoms& randoms,
   const size_t socket_rolls =
       rolls_options ? defense.socket_flat.size() + defense.socket_rate.size()
                     : 0;
-  if (defense.overflow() ||
-      line_rolls + socket_rolls > kMaxDefenseOptionRolls) {
-    if (rolls_options) {
-      result.support = SetDamagedSupport::kDefenseOptions;
-      return result;
-    }
+  if (rolls_options && (defense.overflow() ||
+                        line_rolls + socket_rolls > kMaxDefenseOptionRolls)) {
+    result.support = SetDamagedSupport::kDefenseOptions;
+    return result;
   }
   const bool page_guard =
       damage > 0 && RollPageGuard(user, attack, randoms) &&
@@ -908,6 +906,29 @@ namespace {
       Value(user.temporary, CharacterTemporaryStat::kPowerGuard) / 100;
   return static_cast<int32_t>(
       std::min<int64_t>(absorbed, mob.mob_template->max_hp() / 2));
+}
+
+// is_powerguard_applied outside PvP for job 53x / 501 with no PowerGuard n
+[[nodiscard]] bool IsCounterCrushApplied(const SetDamagedUser& user,
+                                         const MobHitRandoms& randoms) {
+  if (!job::IsCannonShooterJob(user.job)) {
+    return false;
+  }
+  const LearnedSkill counter =
+      Skill(user, SkillId::kCannonShooter3CounterCrush);
+  if (!counter.learned() ||
+      !skill::IsCorrectWeaponType(*counter.entry, user.weapon_type,
+                                  user.sub_weapon_type)) {
+    return false;
+  }
+  int32_t chance = counter.data().prop();
+  for (const SkillId add : {SkillId::kCannonShooter4PirateSpirit,
+                            SkillId::kCannonShooter3ReinforcedCannon}) {
+    if (const LearnedSkill learned = Skill(user, add); learned.learned()) {
+      chance = util::AddWrapped(chance, learned.data().prop());
+    }
+  }
+  return randoms[kGuardRandom] % kPercentRoll < static_cast<uint32_t>(chance);
 }
 
 }  // namespace
@@ -1059,6 +1080,10 @@ MobHitLoss GetMobHitLoss(const SetDamagedUser& user, const SetDamagedMob& mob,
     } else {
       loss.support = MobHitLossSupport::kPowerGuard;
     }
+  } else if (input.randoms != nullptr &&
+             IsCounterCrushApplied(user, *input.randoms)) {
+    reduced = util::AddWrapped(reduced, base);
+    loss.counter = true;
   }
   reduced = util::AddWrapped(reduced, input.meso_guard);
   const int32_t after_attr = CalcBuffDefenseAttr(

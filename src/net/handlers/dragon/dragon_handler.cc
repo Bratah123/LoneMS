@@ -30,7 +30,7 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kDragonMove) {
   field->OnDragonMove(client, raw_path, path);
 }
 
-// sub_1532C80 sends a start with its vehicle, ResetEvanDragonGlide an end
+// DoActiveSkill_Glide sends a start and vehicle, ResetEvanDragonGlide an end
 LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kDragonGlide) {
   using game::constants::DragonGlideMode;
   if (client.field() == nullptr) {

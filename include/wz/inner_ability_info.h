@@ -24,7 +24,7 @@ class InnerAbilityInfo {
     return line_lock_points_;
   }
 
-  // CUIInnerAbility::CalculatePoint 0xFFDC20 through sub_922CB0 0x922CB0
+  // CUIInnerAbility::CalculatePoint 0xFFDC20 via GetRequireHonor 0x922CB0
   [[nodiscard]] int32_t GetResetHonorExp(int32_t rank_lock,
                                          int32_t line_locks) const;
 

@@ -9,4 +9,9 @@ advancement.jobInstructor(npc, user, {
 	secondJobTests = { 1425, 1426 },
 	thirdJobQuest = 1444,
 	thirdJobInstructor = 2020013,
+	cannoneer = {
+		firstJobQuest = 2570,
+		secondJobQuest = 1427,
+		secondJobTests = { 1428 },
+	},
 })

@@ -13,12 +13,12 @@ inline constexpr int32_t kEvanStartFieldId = 900010000;
 
 // FieldFactory 0x7BBB60 builds CField_NoDragon, DoActiveSkill 0x154CF24
 inline constexpr int32_t kFieldTypeNoDragon = 28;
-// sub_1532C80 refuses a glide start on this CField+860 bit
+// DoActiveSkill_Glide 0x1532C80 refuses a glide start on this CField+860 bit
 inline constexpr uint32_t kFieldOptRocketBoosterLimit = 0x800000;
-// sub_1532C80 skips the rocket booster limit in this field type
+// DoActiveSkill_Glide skips the rocket booster limit in this field type
 inline constexpr int32_t kDragonGlideLimitExemptFieldType = 36;
 
-// CP 513 and LP 559 mode, sub_1532C80 and ResetEvanDragonGlide 0x149C700
+// CP 513 and LP 559 mode, DoActiveSkill_Glide and ResetEvanDragonGlide
 enum class DragonGlideMode : uint32_t {
   kStart = 0,
   kEnd = 1,

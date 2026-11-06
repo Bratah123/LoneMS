@@ -14,7 +14,7 @@ namespace lonems::wz {
 
 namespace {
 
-// sub_922CB0 0x922CB0 adds this to every reset, and returns it alone
+// GetRequireHonor 0x922CB0 adds this to every reset and returns it alone
 constexpr int32_t kBaseResetHonorExp = 100;
 // Rate has one entry per grade and Ability one per locked line
 constexpr int32_t kMaxRequirePointIndex = 15;

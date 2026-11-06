@@ -93,6 +93,10 @@ inline constexpr int32_t kAreaDotRectSlack = 60;
 inline constexpr size_t kMaxGrenades = 3;
 // Past its time plus this the server ends a grenade the client never closed
 inline constexpr std::chrono::milliseconds kGrenadeLifeSlack{1000};
+// A Bomb grenade's client life also holds the throw's action delay
+inline constexpr std::chrono::milliseconds kGrenadeThrowDelaySlack{1500};
+// How much sooner than its grenade's time a Bomb attack may come
+inline constexpr std::chrono::milliseconds kGrenadeExplosionEarlySlack{500};
 // Rush bomb times mix units (2221012 is in ms), so the fallback is capped
 inline constexpr std::chrono::seconds kGrenadeMaxLife{30};
 // How far a CP 257 throw point may lie from the thrower

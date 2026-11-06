@@ -22,6 +22,7 @@
 #include "script/script_library.h"
 #include "server/cash_shop/cash_shop_library.h"
 #include "server/channel/reward_box.h"
+#include "server/channel/wait_queue.h"
 #include "server/chat/chat_server.h"
 #include "server/client_table.h"
 #include "server/field_data_library.h"
@@ -125,6 +126,7 @@ class ChannelServer : public net::PacketHandler,
   [[nodiscard]] world::party::PartyService& party_service() {
     return party_service_;
   }
+  [[nodiscard]] WaitQueue& wait_queue() { return wait_queue_; }
   // What the party service knows about a user of this channel
   [[nodiscard]] world::party::PartyCharacter MakePartyCharacter(
       const user::User& user) const;
@@ -242,6 +244,7 @@ class ChannelServer : public net::PacketHandler,
   std::shared_ptr<game::inventory::ItemSnAllocator> item_sn_allocator_;
   ChannelRewardBoxGiver reward_box_giver_{*this};
   asio::steady_timer auto_save_timer_;
+  WaitQueue wait_queue_{*this};
   ClientTable<user::User> users_;
   std::unordered_map<uint32_t, user::User*> users_by_character_;
   bool stopped_ = false;

@@ -61,6 +61,7 @@ struct PartyMemberState {
 struct PartyMembers {
   uint32_t party_id = 0;
   std::array<uint32_t, kMaxPartyMembers> character_ids{};
+  uint32_t leader_id = 0;
 
   [[nodiscard]] std::optional<size_t> FindSlot(uint32_t character_id) const;
 };

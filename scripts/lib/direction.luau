@@ -19,6 +19,7 @@ export type Line = {
 }
 
 -- Locks the UI and keys, then turns the in-game direction mode on
+-- The LP 599 lock destroys open windows and closes any dialog: talk with lock = false
 function direction.begin(user: User, options: SceneOptions?)
 	local scene: SceneOptions = options or {}
 	if scene.lock ~= false then
@@ -30,9 +31,9 @@ function direction.begin(user: User, options: SceneOptions?)
 	})
 end
 
--- Releases the camera, the mode and the lock. Warp only after this
+-- Puts the camera back on the player, then ends the mode and the lock. Warp only after this
 function direction.finish(user: User, unlockDelayMs: number?)
-	user:releaseCamera()
+	user:cameraOnUser()
 	user:setInGameDirectionMode(false)
 	user:setDirectionMode(false, unlockDelayMs or 0)
 end

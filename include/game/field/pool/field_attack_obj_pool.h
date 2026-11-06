@@ -41,6 +41,10 @@ struct FieldAttackObj {
 [[nodiscard]] bool IsPlacedFieldAttackObjSkill(int32_t skill_id);
 // A skill whose box attacks need a body the pool relayed (Arrow Platter's)
 [[nodiscard]] bool IsTrackedB2BodySkill(int32_t skill_id);
+// A body a shot fires with no held keydown, whose CP 256 pays the skill
+[[nodiscard]] bool IsShotBodySkill(int32_t skill_id);
+// The attack a shot body ends with, sent only as its box attack
+[[nodiscard]] bool IsShotBodyEndSkill(int32_t skill_id);
 
 // CP 549 (CUserLocal::RequestCreateArrowFlaterObj 0x149CE60)
 struct ArrowPlaterObjRequest {
@@ -91,6 +95,11 @@ struct B2Body {
   FieldAttackObjClock::time_point created;
   // The body's tTime plus the attack slack
   FieldAttackObjClock::time_point attack_deadline;
+  // The contact attacks it may still send, mobCount for a shot body
+  int32_t hits_left = 1;
+  // CBox2DMan::Step 0x5A5DC3 attacks with this at the body's life end
+  int32_t end_skill_id = 0;
+  FieldAttackObjClock::time_point end_from;
 };
 
 // Client CFieldAttackObjPool
@@ -101,11 +110,11 @@ class FieldAttackObjPool {
                                const ArrowPlaterObjRequest& request,
                                FieldAttackObjClock::time_point now,
                                const UserPool& users);
-  // CP 256 from the owner's object or held keydown, LP 662 to the others
-  void OnB2BodyRequest(const user::User& owner, const B2BodyRequest& request,
+  // CP 256 from the owner's object, held keydown or shot, LP 662 to others
+  bool OnB2BodyRequest(const user::User& owner, const B2BodyRequest& request,
                        int32_t field_id, FieldAttackObjClock::time_point now,
                        const UserPool& users);
-  // TryDoingBox2DAttack 0x1549670 destroys the body, so a hit uses it up
+  // A hit uses a body up, a shot body's mobCount contacts and one end attack
   [[nodiscard]] bool TakeB2BodyAttack(uint32_t owner_id, uint32_t serial,
                                       int32_t skill_id, int32_t x, int32_t y,
                                       FieldAttackObjClock::time_point now);

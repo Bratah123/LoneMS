@@ -127,7 +127,7 @@ void SkipInnerTrailer(net::InPacket& packet, const int32_t skill_id) {
   return !packet.failed();
 }
 
-// sub_15356D0 for 4331006: u32 count, (u32 mob, u8 pulled) each, u8 left, u8 0
+// TryDoingMonsterMagnet: u32 count, (u32 mob, u8 pulled) each, u8 left, u8 0
 [[nodiscard]] bool DecodeSerialAttackCast(net::InPacket& packet,
                                           game::skill::SkillTargetMobs& mobs,
                                           bool& pulled, bool& left) {

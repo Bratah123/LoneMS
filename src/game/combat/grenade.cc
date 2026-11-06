@@ -15,11 +15,22 @@ namespace lonems::game::combat {
 
 namespace {
 
-// CGrenade::Init 0x8DB7D1 reads these skills' time as ms
+// CUser::ThrowGrenade 0x143B2C0 adds these skills' time to now as ms
 constexpr auto kMillisecondTimeGrenades = std::to_array<skill::SkillId>({
     skill::SkillId::kArchmageThunderColdFrozenOrb,
     skill::SkillId::kInfighterTornadoUppercut,
     skill::SkillId::kInfighterEnergyVortex,
+    skill::SkillId::kCannonShooter2BarrelBomb,
+});
+
+struct GrenadeExplosion {
+  skill::SkillId grenade;
+  skill::SkillId explosion;
+};
+// 0x8D9B32 Bomb(5300007): a TryDoingMeleeAttack CP 105 with no grenade key
+constexpr auto kGrenadeExplosions = std::to_array<GrenadeExplosion>({
+    {.grenade = skill::SkillId::kCannonShooter2BarrelBomb,
+     .explosion = skill::SkillId::kUnknownCannonShooter2Skill7},
 });
 
 }  // namespace
@@ -33,6 +44,23 @@ std::chrono::milliseconds GrenadeLife(const int32_t skill_id,
       });
   return millis ? std::chrono::milliseconds(clamped)
                 : std::chrono::seconds(clamped);
+}
+
+int32_t GetGrenadeExplosionSkill(const int32_t skill_id) {
+  const auto* const found = std::ranges::find_if(
+      kGrenadeExplosions, [skill_id](const GrenadeExplosion& explosion) {
+        return skill::SkillIdValue(explosion.grenade) == skill_id;
+      });
+  return found != kGrenadeExplosions.end()
+             ? skill::SkillIdValue(found->explosion)
+             : 0;
+}
+
+bool IsGrenadeExplosionSkill(const int32_t skill_id) {
+  return std::ranges::any_of(
+      kGrenadeExplosions, [skill_id](const GrenadeExplosion& explosion) {
+        return skill::SkillIdValue(explosion.explosion) == skill_id;
+      });
 }
 
 bool ThrowGrenadeRequest::Decode(net::InPacket& packet) {
@@ -88,6 +116,23 @@ bool GrenadeSlots::TakePass(const uint32_t key, const int32_t skill_id,
     return true;
   }
   return false;
+}
+
+std::optional<uint32_t> GrenadeSlots::TakeExplosion(
+    const int32_t explosion_skill_id, const GrenadeClock::time_point now) {
+  if (explosion_skill_id == 0) {
+    return std::nullopt;
+  }
+  for (size_t i = 0; i < count_; ++i) {
+    const Grenade& grenade = grenades_[i];
+    if (now >= grenade.explodes_from && now <= grenade.expires &&
+        GetGrenadeExplosionSkill(grenade.skill_id) == explosion_skill_id) {
+      const uint32_t key = grenade.key;
+      grenades_[i] = grenades_[--count_];
+      return key;
+    }
+  }
+  return std::nullopt;
 }
 
 bool GrenadeSlots::Remove(const uint32_t key) {

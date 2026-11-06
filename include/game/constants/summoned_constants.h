@@ -26,6 +26,11 @@ inline constexpr int32_t kSummonedPositionSlackY = 200;
 // A summon attack packet arrives at most this often
 inline constexpr std::chrono::milliseconds kMinSummonedAttackInterval{150};
 
+// How long an expired self-destruct summon waits for its die attack
+inline constexpr std::chrono::milliseconds kSelfDestructAttackWindow{1500};
+// CSummonedBase::AIType2Action 0xD43720 maps nAIType 1, the die attack
+inline constexpr uint8_t kDieAttackAction = 17;
+
 // A timed summon skill (a heal, a buff) may come this much before its interval
 inline constexpr std::chrono::milliseconds kSummonedSkillIntervalSlack{1000};
 

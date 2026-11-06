@@ -17,6 +17,7 @@ class SkillEntry;
 
 namespace lonems::game::character {
 struct AvatarLook;
+class CharacterData;
 }  // namespace lonems::game::character
 
 namespace lonems::game::summoned {
@@ -112,6 +113,9 @@ struct SummonedAttackInfo {
 [[nodiscard]] bool IsHpDecoySkill(int32_t skill_id);
 // The summons CSummoned::Init draws as the owner's avatar
 [[nodiscard]] bool IsAvatarLookSummonedSkill(int32_t skill_id);
+// CSkillInfo::GetAdvancedSummonTimeByHyper 0xCE1480, seconds the hyper adds
+[[nodiscard]] int32_t GetAdvancedSummonTimeByHyper(
+    const character::CharacterData& character, int32_t skill_id);
 // The type a new summon starts with: LONEMS_SUMMONED_TYPE, else the summon node
 [[nodiscard]] SummonedType GetDefaultSummonedType(const wz::SkillEntry& skill);
 // Builds the Skill.wz table, so the first packet does not
@@ -197,6 +201,9 @@ class Summoned {
   int32_t TakeDamage(int32_t damage);
 
   [[nodiscard]] bool IsExpired(SummonedClock::time_point now) const;
+  // CSummoned::Update 0xD63A60 sends one die attack after the expiry
+  [[nodiscard]] bool die_attack_taken() const { return die_attack_taken_; }
+  void TakeDieAttack() { die_attack_taken_ = true; }
   void OnMove(int16_t x, int16_t y, uint16_t foothold, uint8_t move_action);
   void ChangeType(SummonedType type);
   // Moves the summon to its owner's spot in a new field
@@ -249,6 +256,7 @@ class Summoned {
   SummonedClock::time_point created_;
   bool expires_ = false;
   SummonedClock::time_point expire_;
+  bool die_attack_taken_ = false;
   // CSummoned::Init(CInPacket) 0xD61960 dwShowMobID and bFlyMob
   uint32_t show_mob_id_ = 0;
   bool fly_mob_ = false;

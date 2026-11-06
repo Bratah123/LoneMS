@@ -40,6 +40,7 @@
 #include "game/constants/enchant_constants.h"
 #include "game/constants/evan_constants.h"
 #include "game/constants/familiar_constants.h"
+#include "game/constants/field_attack_obj_constants.h"
 #include "game/constants/friend_constants.h"
 #include "game/constants/guild_constants.h"
 #include "game/constants/inner_ability_constants.h"
@@ -324,6 +325,7 @@ void User::OnLeaveField() {
   keydown_hold_.reset();
   repeat_skill_.reset();
   serial_attack_.reset();
+  shot_body_permit_.reset();
   reserved_transfer_.reset();
   ReleaseDirectionModes();
   ResetForcedStat();
@@ -423,8 +425,7 @@ void User::ReleaseDirectionModes() {
   }
   if (direction_state_.in_game_direction_mode) {
     if (direction_state_.camera_moved) {
-      socket_->SendPacket(
-          net::packets::user::InGameDirectionCameraReleaseFromUserPoint());
+      socket_->SendPacket(net::packets::user::InGameDirectionCameraOnUser());
     }
     if (direction_state_.forced_flip != InGameForcedFlip::kNone) {
       SetForcedFlip(InGameForcedFlip::kNone);
@@ -2543,14 +2544,21 @@ void User::OnThrowGrenade(const game::combat::ThrowGrenadeRequest& request,
   const wz::SkillLevelData data = skill->GetLevelData(resolved.level);
   const std::chrono::milliseconds time =
       game::combat::GrenadeLife(request.skill_id, data.time());
+  const bool bombs =
+      game::combat::GetGrenadeExplosionSkill(request.skill_id) != 0;
   const auto life = std::min<std::chrono::milliseconds>(
                         time, game::constants::kGrenadeMaxLife) +
-                    game::constants::kGrenadeLifeSlack;
-  if (!grenades_.Add(game::combat::Grenade{.key = request.key,
-                                           .skill_id = request.skill_id,
-                                           .level = resolved.level,
-                                           .expires = now + life,
-                                           .last_pass = std::nullopt})) {
+                    game::constants::kGrenadeLifeSlack +
+                    (bombs ? game::constants::kGrenadeThrowDelaySlack
+                           : std::chrono::milliseconds{0});
+  if (!grenades_.Add(game::combat::Grenade{
+          .key = request.key,
+          .skill_id = request.skill_id,
+          .level = resolved.level,
+          .expires = now + life,
+          .explodes_from =
+              now + time - game::constants::kGrenadeExplosionEarlySlack,
+          .last_pass = std::nullopt})) {
     drop("no free grenade slot");
     return;
   }
@@ -2569,6 +2577,27 @@ void User::OnThrowGrenade(const game::combat::ThrowGrenadeRequest& request,
   field_->user_pool().Broadcast(net::packets::user_remote::UserThrowGrenade(
                                     character_id_, request, resolved.level),
                                 this);
+}
+
+void User::OnShotBodyRequest(const game::field::B2BodyRequest& request,
+                             const std::chrono::steady_clock::time_point now) {
+  const auto drop = [&](const std::string_view reason) {
+    util::LogWarn("[User] {} body of skill {} refused: {}", character_id_,
+                  request.skill_id, reason);
+  };
+  if (field_ == nullptr || dead()) {
+    drop("not alive in a field");
+    return;
+  }
+  // The CP 106 shot before it paid the MP and the cooltime
+  const std::optional<ShotBodyPermit> permit =
+      std::exchange(shot_body_permit_, std::nullopt);
+  if (!permit || permit->skill_id != request.skill_id || now > permit->expire) {
+    drop("no paid shot of it");
+    return;
+  }
+  field_->field_attack_obj_pool().OnB2BodyRequest(
+      *this, request, field_->field_id(), now, field_->user_pool());
 }
 
 void User::OnDestroyGrenade(
@@ -5741,6 +5770,10 @@ game::combat::HitReplay User::ReplayMobHit(
                   game::item::BodyPart::kShield))) != nullptr,
       .riding_vehicle = game::stat::IsVehicle(
           temporary_stats_.GetValue(CharacterTemporaryStat::kRideVehicle)),
+      .weapon_type = static_cast<int32_t>(game::skill::GetWornWeaponType(
+          *character_data_, game::item::BodyPart::kWeapon)),
+      .sub_weapon_type = static_cast<int32_t>(game::skill::GetWornWeaponType(
+          *character_data_, game::item::BodyPart::kShield)),
       .temporary = &temporary_stats_,
       .skills = &skills,
       .defense = &defense_options_,
@@ -5983,6 +6016,11 @@ void User::OnAttack(const game::combat::AttackRequest& request,
   }
   // A body's attack is checked against the body, not the keydown that fired it
   const bool box = request.box_attack;
+  if (!box && game::field::IsShotBodyEndSkill(request.skill_id)) {
+    util::LogWarn("[User] {} attack {} refused: not a body's box attack",
+                  character_id_, request.skill_id);
+    return;
+  }
   if (box && game::field::IsTrackedB2BodySkill(request.skill_id) &&
       !field_->field_attack_obj_pool().TakeB2BodyAttack(
           character_id_, request.box_body_id, request.skill_id, request.box_x,
@@ -6092,9 +6130,25 @@ void User::OnAttack(const game::combat::AttackRequest& request,
       return;
     }
   }
+  // A grenade's Bomb attack comes once per grenade, the throw paid already
+  const bool explosion =
+      game::combat::IsGrenadeExplosionSkill(request.skill_id);
+  if (explosion) {
+    const std::optional<uint32_t> key =
+        grenades_.TakeExplosion(request.skill_id, now);
+    if (!key) {
+      util::LogWarn(
+          "[User] {} grenade explosion {} refused: no live grenade at its time",
+          character_id_, request.skill_id);
+      return;
+    }
+    field_->user_pool().Broadcast(
+        net::packets::user_remote::UserDestroyGrenade(character_id_, *key),
+        this);
+  }
   // Every hit of a thrown grenade carries its key, the throw paid already
   const bool grenade_pass =
-      !request.area_dot && TakeGrenadePass(request, skill, now);
+      explosion || (!request.area_dot && TakeGrenadePass(request, skill, now));
   const bool free_pass = gated_free || request.area_dot || grenade_pass;
   // TryDoingBox2DAttack 0x1549670 sends a body's attack with no MP check
   const bool costless = request.skill_id == 0 || triggered || body || repeat ||
@@ -6223,6 +6277,11 @@ void User::OnAttack(const game::combat::AttackRequest& request,
   }
   if (clone_guess == 0 && hp_cost > 0) {
     IncHp(-hp_cost);
+  }
+  if (!box && game::field::IsShotBodySkill(request.skill_id)) {
+    shot_body_permit_ = ShotBodyPermit{
+        .skill_id = request.skill_id,
+        .expire = now + game::constants::kShotBodyAfterShotWindow};
   }
   const std::optional<game::combat::AttackResult> result =
       field_->OnUserAttack(*this, request, skill, draws, input, now);

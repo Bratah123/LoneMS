@@ -103,6 +103,9 @@ struct SetDamagedUser {
   bool shield_slot_item = false;
   // is_vehicle 0x471CB0 of the riding vehicle
   bool riding_vehicle = false;
+  // get_weapon_type 0x5B4DB0 of the worn weapon and of the shield slot item
+  int32_t weapon_type = 0;
+  int32_t sub_weapon_type = 0;
   const stat::TemporaryStats* temporary = nullptr;
   const CalcDamageSkillSource* skills = nullptr;
   const DefenseOptions* defense = nullptr;
@@ -216,6 +219,8 @@ struct MobHitLoss {
   int64_t meso_cost = 0;
   // 0x150D2ED took the 5120011 share past its cooldown
   bool viper_revenge = false;
+  // 5310009 passed is_powerguard_applied and its reduce took the whole hit
+  bool counter = false;
 };
 [[nodiscard]] MobHitLoss GetMobHitLoss(const SetDamagedUser& user,
                                        const SetDamagedMob& mob,

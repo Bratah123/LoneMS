@@ -27,6 +27,11 @@ inline constexpr int32_t kMaxB2BodyOffsetX = 100;
 inline constexpr int32_t kMaxB2BodyOffsetY = 100;
 // MakePhysicalShape 0x1533D30 starts a shell 80 px ahead of a walking user
 inline constexpr int32_t kMaxBroadsideBodyOffsetX = 250;
+// MakePhysicalShape starts a Monkey Fury barrel 97 px ahead and 77 px up
+inline constexpr int32_t kMaxMonkeyFuryBodyOffsetX = 150;
+inline constexpr int32_t kMaxMonkeyFuryBodyOffsetY = 120;
+// CUser::GetShootDelay 0x140EDE0: a shot's body follows it by its action delay
+inline constexpr std::chrono::milliseconds kShotBodyAfterShotWindow{2500};
 
 // Box2DObjThough 0x878110 density, friction, restitution -> CP 256 fixture
 inline constexpr uint16_t kArrowBlasterBodyDensity = 30;

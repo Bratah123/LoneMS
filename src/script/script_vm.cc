@@ -8,8 +8,10 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <memory>
 #include <new>
 #include <string>
+#include <utility>
 
 #include "script/binding/binding.h"
 
@@ -68,7 +70,7 @@ void RegisterClassMetatables(lua_State* state) {
     lua_pushstring(state, name.c_str());
     lua_setfield(state, -2, "__metatable");
     lua_setreadonly(state, -1, 1);
-    lua_setuserdatametatable(state, static_cast<int>(script_class->tag));
+    lua_setuserdatametatable(state, std::to_underlying(script_class->tag));
   }
 }
 
@@ -90,6 +92,8 @@ ScriptVm::ScriptVm(const size_t memory_limit,
   if (state_ == nullptr) {
     throw std::bad_alloc();
   }
+  std::unique_ptr<lua_State, decltype(&lua_close)> state_guard(state_,
+                                                               lua_close);
   FinalizeScriptBindings();
   lua_setthreaddata(state_, this);
   lua_Callbacks* callbacks = lua_callbacks(state_);
@@ -100,6 +104,7 @@ ScriptVm::ScriptVm(const size_t memory_limit,
   luaL_openlibs(state_);
   RegisterClassMetatables(state_);
   RegisterGlobalFunctions(state_);
+  state_ = state_guard.release();
 }
 
 ScriptVm::~ScriptVm() {

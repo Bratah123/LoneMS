@@ -5,6 +5,7 @@
 
 #include "game/field/field.h"
 #include "game/skill/skill_id.h"
+#include "net/packets/user/user_packet.h"
 #include "wz/skill_info.h"
 
 namespace lonems::user {
@@ -12,6 +13,10 @@ class User;
 }  // namespace lonems::user
 
 namespace lonems::game::skill {
+
+// UserEffect type 5 to the user, then to the others in its field
+void ShowSkillAffectedSelect(
+    user::User& user, const net::packets::user::SkillAffectedSelect& effect);
 
 // One die, or two when second is above 0 (Double Down)
 struct DiceRoll {
@@ -37,6 +42,9 @@ struct DoubleDownHypers {
 // Its text: two dice, equal on prop, the hypers as their texts say
 void CastDoubleDown(user::User& user, const wz::SkillEntry& skill,
                     int32_t level, const DoubleDownHypers& hypers);
+// The Cannoneer's, which has no hypers
+void CastDoubleDown(user::User& user, const wz::SkillEntry& skill,
+                    int32_t level);
 
 }  // namespace lonems::game::skill
 

@@ -10,6 +10,7 @@
 #include <optional>
 #include <span>
 #include <string_view>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -151,7 +152,9 @@ const Summoned* SummonedPool::Create(
   } else {
     placed.foothold = owner.position().foothold;
   }
-  const int32_t seconds = skill.GetLevelData(skill_level).time();
+  const int32_t seconds = skill.GetLevelData(skill_level).time() +
+                          summoned::GetAdvancedSummonTimeByHyper(
+                              owner.character_data(), skill.skill_id());
   Summoned created(owner.character_id(), skill.skill_id(), skill_level, placed,
                    type, now, std::chrono::seconds(std::max(seconds, 0)));
   created.set_attack_damage(GetInitAttackDamage(owner, created));
@@ -293,7 +296,10 @@ size_t SummonedPool::Update(const SummonedClock::time_point now,
   for (size_t index = summoned_.size(); index > 0 && count < removed.size();
        --index) {
     const Summoned& summoned = summoned_.objects()[index - 1];
-    if (!summoned.IsExpired(now)) {
+    if (!summoned.IsExpired(now) ||
+        (combat::IsSelfDestructSummonedSkill(summoned.skill_id()) &&
+         !summoned.die_attack_taken() &&
+         now < summoned.expire() + constants::kSelfDestructAttackWindow)) {
       continue;
     }
     removed[count++] = RemovedSummoned{.summoned = summoned,
@@ -357,6 +363,13 @@ void SummonedPool::OnAttack(Field& field, user::User& owner,
     return;
   }
   answer_to = summoned;
+  const bool die_attack =
+      combat::IsSelfDestructSummonedSkill(summoned->skill_id()) &&
+      request.action == constants::kDieAttackAction && summoned->IsExpired(now);
+  if (die_attack && summoned->die_attack_taken()) {
+    refuse("its die attack came already");
+    return;
+  }
   if (request.skill_id == summoned::kOwnAttackSkillId) {
     request.skill_id = summoned::ResolveSummonedOwnAttack(owner, *summoned);
   }
@@ -430,7 +443,11 @@ void SummonedPool::OnAttack(Field& field, user::User& owner,
       return;
     }
   }
-  if (!summoned->TryAttack(now)) {
+  if (die_attack) {
+    util::LogInfo("[Summoned] {} summon {} die attack", owner.character_id(),
+                  summoned->id());
+    summoned->TakeDieAttack();
+  } else if (!summoned->TryAttack(now)) {
     refuse("sooner than the attack interval");
     return;
   }
@@ -442,10 +459,14 @@ void SummonedPool::OnAttack(Field& field, user::User& owner,
   }
   reach.x += constants::kSummonedPositionSlackX;
   reach.y += constants::kSummonedPositionSlackY;
-  const int64_t max_damage = combat::GetProvisionalMaxDamage(
+  int64_t max_damage = combat::GetProvisionalMaxDamage(
       combat::MakeAttackerStat(owner.character_data(), owner.basic_stat(),
                                owner.secondary_stat(), owner.temporary_stats()),
       data);
+  // get_summoned_attack_damage 0xCDE9D0: a die attack deals selfDestruction%
+  if (die_attack && data.damage() > 0 && data.self_destruction() > 0) {
+    max_damage = max_damage * data.self_destruction() / data.damage();
+  }
   // Copied out: a kill may level the owner up, and nothing then holds the slot
   const Summoned attacker = *summoned;
   const int32_t job = owner.character_data().character_stat().job;
@@ -561,6 +582,11 @@ void SummonedPool::OnAttack(Field& field, user::User& owner,
           summoned::FindSummonedAttackHandler(attacker.skill_id(),
                                               request.skill_id)) {
     handler(owner, attacker, accepted, data, result);
+  }
+  // 0xD48B60 sends no CP 506 after it: the client waits for LP 748
+  if (die_attack && owner.field() == &field) {
+    std::ignore = owner.RemoveSummonedById(attacker.id(),
+                                           SummonedLeaveType::kSelfDestruct);
   }
 }
 

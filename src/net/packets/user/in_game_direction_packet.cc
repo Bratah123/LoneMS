@@ -18,6 +18,8 @@ namespace {
 constexpr uint8_t kUnusedDirectionModeByte = 0;
 // 0x8F8C97 -> CInGameDirectionNodeInfo+24 = (end == 0), so 1 frees nodes
 constexpr uint8_t kNodeEventEnded = 1;
+// 0x8F8265 finds no NPC of it, so 0x148C650 centres on CUserLocal
+constexpr int32_t kNoCameraNpcTemplate = 0;
 
 OutPacket DirectionEvent(const InGameDirectionEventType type) {
   OutPacket packet(opcode::Server::kInGameDirectionEvent);
@@ -128,6 +130,10 @@ OutPacket InGameDirectionCameraOnCharacter(const int32_t npc_template_id) {
       DirectionEvent(InGameDirectionEventType::kCameraOnCharacter);
   packet.Encode4(static_cast<uint32_t>(npc_template_id));
   return packet;
+}
+
+OutPacket InGameDirectionCameraOnUser() {
+  return InGameDirectionCameraOnCharacter(kNoCameraNpcTemplate);
 }
 
 OutPacket InGameDirectionCameraZoom(const int32_t time_ms, const int32_t scale,

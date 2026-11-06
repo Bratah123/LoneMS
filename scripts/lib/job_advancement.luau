@@ -9,6 +9,8 @@ local beginner = 0
 local explorerSubJob = 0
 -- CharacterStat sub_job of a Dual Blade, is_dual_job_born 0x5B1520
 advancement.dualBladeSubJob = 1
+-- CharacterStat sub_job of a Cannoneer, Quest.wz subJobFlags 4
+advancement.cannoneerSubJob = 2
 -- Lady Syl, who trains a Dual Blade up to Blade Specialist in the Secret Garden
 advancement.dualBladeInstructor = 1056000
 -- Blade Specialist, the Dual Blade job that takes the Chiefs of El Nath quest 1441
@@ -55,11 +57,21 @@ advancement.firstJobPaths = {
 } :: { FirstJobPath }
 
 export type FirstJob = {
-	path: number,
+	-- The QR 1406 path, nil for a class with a line of its own
+	path: number?,
+	-- The class name of a job with no path
+	name: string?,
 	job: number,
 	stat: string?,
 	gifts: { [number]: number },
 	room: string,
+	-- Skill id to the level (and master level) the advancement teaches
+	skills: { [number]: number }?,
+	-- The instructor's pages before the question, and the question
+	offer: { string }?,
+	accept: string?,
+	-- The instructor's pages after the job change
+	farewell: { string }?,
 }
 
 -- The Quest.wz 1st job quests: the QR 1406 path, the job, the AP stat and the gift
@@ -87,7 +99,50 @@ advancement.firstJobs = {
 		gifts = { [1482000] = 1, [1492000] = 1, [2330000] = 500 },
 		room = "Equip and Use inventories",
 	},
+	-- The Act is empty: Kyrin gives the Novice Cannon, the Brown Rocky set and Master of Swimming
+	[2570] = {
+		name = "Cannoneer",
+		job = 501,
+		stat = "str",
+		gifts = { [1532000] = 1, [1002610] = 1, [1052095] = 1 },
+		room = "Equip inventory",
+		skills = { [109] = 1 },
+		offer = {
+			"Good to see you. So...you're the one that helped Cutter return. I saw you were hurt when you first arrived...are you okay now? You must be made of stern stuff. No wonder Cutter regards you so highly. My name is Kyrin. I'm captain of the Nautilus, as well as the Job Instructor for Pirates.",
+			"Cutter told you that he wants you to become a #bCannoneer#k, right? I agree with him, but I'm worried that your heart might not be in it. Maybe if you knew more about the pirates, you would be more interested. Let me tell you a little about us.",
+			"I brought the pirates together to start working against the Black Mage, the great evil that threatens all of Maple World. Turns out the hero business is more profitable than looting and pillaging!",
+			"If you become a Pirate, you can help investigate the Black Mage's plots, and assist in the defense of Maple World. Keep in mind that I won't make you do anything...I'm primarily a Job Instructor, and just guide the pirates in a general sense.",
+			"But, I know you would help us fight the Black Mage. You have that gleam in your eye that all heroes do. Anyway, I've said my piece.",
+		},
+		accept = "Now, it's all up to you. Do you wish to join the pirates? I would be quite pleased if you became a Cannoneer.",
+		farewell = {
+			"Now you're one of us. Take a look at your skills and make yourself into a real Pirate.",
+			"Skills alone do not make you a great pirate. You have to distribute your stats like a pirate, too! If you're hoping to become a Cannoneer, invest heavily in STR so you can hold that heavy cannon of yours. And if you just have no idea, use the #bauto-distribute#k option. Simple, and effective.",
+			"Now, there is one last thing that you need to remember. More than anything else, you need to keep your HP up. If you fall in battle, you'll lose some of your EXP. And I'm SURE you don't want that, right?",
+			"Well, that's it! I have taught you everything you need to know. I also gave you a #bNovice Cannon#k and some clothes, so make good use of them. Now, go forth, grow stronger, and kick around the Black Mage's minions, if you get the chance!",
+		},
+	},
 } :: { [number]: FirstJob }
+
+local function firstJobName(first: FirstJob): string
+	local path = first.path
+	if path == nil then
+		return first.name or "Explorer"
+	end
+	return advancement.firstJobPaths[path].name
+end
+
+local function sayPages(npc: Npc, pages: { string }, last: boolean)
+	for index, page in pages do
+		if index == #pages and last then
+			npc:sayOk(page)
+		elseif index == 1 then
+			npc:sayNext(page)
+		else
+			npc:sayNextPrev(page)
+		end
+	end
+end
 
 export type FirstJobDialog = {
 	offer: string,
@@ -98,9 +153,10 @@ export type FirstJobDialog = {
 -- Start script of a 1st job quest: accepting warps to the instructor, refusing rewrites QR 1406
 function advancement.startFirstJob(npc: Npc, user: User, quest: Quest, dialog: FirstJobDialog)
 	local first = advancement.firstJobs[quest.id]
+	local firstPath = first.path :: number
 	if npc:askAccept(dialog.offer) then
 		if quest:start() then
-			user:warp(advancement.firstJobPaths[first.path].field)
+			user:warp(advancement.firstJobPaths[firstPath].field)
 		end
 		npc:sayOk("You cannot begin this path right now.")
 		return
@@ -108,7 +164,7 @@ function advancement.startFirstJob(npc: Npc, user: User, quest: Quest, dialog: F
 	local choices: { number } = {}
 	local names: { string } = {}
 	for choice, path in advancement.firstJobPaths do
-		if choice ~= first.path then
+		if choice ~= firstPath then
 			table.insert(choices, choice)
 			table.insert(names, path.name)
 		end
@@ -120,47 +176,69 @@ function advancement.startFirstJob(npc: Npc, user: User, quest: Quest, dialog: F
 	user:warp(path.field)
 end
 
+local function askFirstJob(npc: Npc, first: FirstJob, name: string): boolean
+	local offer = first.offer
+	if offer == nil then
+		return npc:askYesNo(`So you want to become a {name}?`)
+	end
+	sayPages(npc, offer, false)
+	return npc:askAccept(first.accept or `Do you wish to become a {name}?`)
+end
+
 -- End script of a 1st job quest. An instructor also starts it, or repairs a Beginner it completed
-function advancement.finishFirstJob(npc: Npc, user: User, quest: Quest)
+function advancement.finishFirstJob(npc: Npc, user: User, quest: Quest): boolean
 	local first = advancement.firstJobs[quest.id]
-	local name = advancement.firstJobPaths[first.path].name
+	local name = firstJobName(first)
 	if user.job ~= beginner then
 		npc:sayOk("You have already chosen your path.")
-		return
+		return false
 	end
-	if not npc:askYesNo(`So you want to become a {name}?`) then
+	if not askFirstJob(npc, first, name) then
 		npc:sayOk("Come back when you have made up your mind.")
-		return
+		return false
 	end
 	if not user:canExchange(first.gifts) then
 		npc:sayOk(`Make room in your {first.room} first. I have something for you.`)
-		return
+		return false
 	end
 	if quest.state == island.kNotStarted then
+		local path = first.path
 		local choice = user:quest(island.quest.jobChoice)
-		if choice.record ~= tostring(first.path) then
-			choice:setRecord(tostring(first.path))
+		if path ~= nil and choice.record ~= tostring(path) then
+			choice:setRecord(tostring(path))
 		end
 		if not quest:start() then
 			npc:sayOk("You cannot begin your training right now.")
-			return
+			return false
 		end
 	end
 	if quest.state == island.kStarted and not quest:complete() then
-		return
+		return false
 	end
 	user:setJob(first.job)
 	if first.stat ~= nil then
 		user:resetAp(first.stat)
 	end
 	user:exchange(first.gifts)
-	npc:sayOk(`You are now a #b{name}#k. Train hard, and come back to me when you are stronger.`)
+	local skills = first.skills
+	if skills ~= nil then
+		for skill, level in skills do
+			user:teachSkill(skill, level, level)
+		end
+	end
+	local farewell = first.farewell
+	if farewell ~= nil then
+		sayPages(npc, farewell, true)
+	else
+		npc:sayOk(`You are now a #b{name}#k. Train hard, and come back to me when you are stronger.`)
+	end
+	return true
 end
 
 -- A 1st job instructor for a Beginner, with no quest bulb needed
 function advancement.firstJobInstructor(npc: Npc, user: User, questId: number)
 	local first = advancement.firstJobs[questId]
-	local name = advancement.firstJobPaths[first.path].name
+	local name = firstJobName(first)
 	local quest = user:quest(questId)
 	if quest.state == island.kNotStarted then
 		if user.subJob ~= explorerSubJob then
@@ -390,6 +468,12 @@ function advancement.secondJobInstructor(npc: Npc, user: User, greeting: string)
 	end
 end
 
+export type CannoneerLine = {
+	firstJobQuest: number,
+	secondJobQuest: number,
+	secondJobTests: { number },
+}
+
 export type InstructorLine = {
 	greeting: string,
 	firstJobQuest: number,
@@ -399,21 +483,31 @@ export type InstructorLine = {
 	thirdJobInstructor: number,
 	-- The thief line: a Blade Specialist takes its Chiefs of El Nath quest here too
 	dualBlade: boolean?,
+	-- The pirate line: the Cannoneer's own 1st and 2nd job quests
+	cannoneer: CannoneerLine?,
 }
 
--- Finishes the class's 2nd job talk quest and starts the test the user picks
-function advancement.offerSecondJob(npc: Npc, user: User, line: InstructorLine)
+local function offerSecondJobTests(npc: Npc, user: User, greeting: string, talkQuest: number, tests: { number })
 	if user.level < advancement.secondJobLevel then
-		npc:sayOk(`{line.greeting} Come back when you reach level #b{advancement.secondJobLevel}#k.`)
+		npc:sayOk(`{greeting} Come back when you reach level #b{advancement.secondJobLevel}#k.`)
 		return
 	end
-	advancement.completeTalkQuest(user, line.secondJobQuest, npc.id)
+	advancement.completeTalkQuest(user, talkQuest, npc.id)
+	if #tests == 1 then
+		advancement.startSecondJobTest(npc, user, user:quest(tests[1]))
+		return
+	end
 	local names: { string } = {}
-	for _, id in line.secondJobTests do
+	for _, id in tests do
 		table.insert(names, advancement.secondJobTests[id].name)
 	end
 	local choice = npc:askMenu("You have grown strong enough for your 2nd job advancement. Which path will you walk?", names)
-	advancement.startSecondJobTest(npc, user, user:quest(line.secondJobTests[choice + 1]))
+	advancement.startSecondJobTest(npc, user, user:quest(tests[choice + 1]))
+end
+
+-- Finishes the class's 2nd job talk quest and starts the test the user picks
+function advancement.offerSecondJob(npc: Npc, user: User, line: InstructorLine)
+	offerSecondJobTests(npc, user, line.greeting, line.secondJobQuest, line.secondJobTests)
 end
 
 -- Starts the class's Chiefs of El Nath quest and applies its transferField
@@ -453,10 +547,43 @@ function advancement.dualBladeAtInstructor(npc: Npc, user: User, line: Instructo
 	npc:sayOk(line.greeting)
 end
 
+-- A Cannoneer: the 2570 end after the Coco Island tutorial, then 1427 / 1428 and the 3rd job hand-off
+function advancement.cannoneerAtInstructor(npc: Npc, user: User, line: InstructorLine, cannoneer: CannoneerLine)
+	if user.job == beginner then
+		local quest = user:quest(cannoneer.firstJobQuest)
+		if quest.state == island.kNotStarted then
+			npc:sayOk(`{line.greeting} Cutter is still waiting for help on Coco Island. Once you're off that island, he'll send you to me.`)
+			return
+		end
+		advancement.finishFirstJob(npc, user, quest)
+		return
+	end
+	if advancement.activeSecondJobTest(user) ~= nil then
+		advancement.secondJobInstructor(npc, user, line.greeting)
+		return
+	end
+	if user.job == advancement.firstJobs[cannoneer.firstJobQuest].job then
+		offerSecondJobTests(npc, user, line.greeting, cannoneer.secondJobQuest, cannoneer.secondJobTests)
+		return
+	end
+	for _, id in cannoneer.secondJobTests do
+		if user.job == advancement.secondJobTests[id].nextJob then
+			advancement.sendToThirdJobInstructor(npc, user, line)
+			return
+		end
+	end
+	npc:sayOk(line.greeting)
+end
+
 -- An explorer instructor that moves every stage of its class along without the bulb
 function advancement.jobInstructor(npc: Npc, user: User, line: InstructorLine)
 	if user.subJob == advancement.dualBladeSubJob then
 		advancement.dualBladeAtInstructor(npc, user, line)
+		return
+	end
+	local cannoneer = line.cannoneer
+	if user.subJob == advancement.cannoneerSubJob and cannoneer ~= nil then
+		advancement.cannoneerAtInstructor(npc, user, line, cannoneer)
 		return
 	end
 	if user.job == beginner then

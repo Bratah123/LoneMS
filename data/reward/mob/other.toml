@@ -6,6 +6,12 @@
 # quest item 400000. Mobs without a meso entry use the meso rule
 
 [[mob]]
+id = 100200  # Starfish, level 1 (Coco Island Beach 3000300-3000302)
+entries = [
+  { item = 4033072, min = 1, max = 1, prob = 600000, quest = 2564 },  # Yellow Starfish Leg, 3 from the 10 kills of 2564
+]
+
+[[mob]]
 id = 9000100  # Skeledog, level 35
 entries = [
   { item = 4031013, min = 1, max = 1, prob = 400000, quest = 1411 },  # Dark Marble

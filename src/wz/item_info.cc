@@ -1121,7 +1121,7 @@ void ItemInfo::LoadSetItemInfo(WzProperty set_item_info_img) {
             *slot > kSetItemOptionSlotLast) {
           util::LogError(
               "[Item] set {} effect {} has Option/{}, past the "
-              "slots sub_14CF8F0 reads",
+              "slots ValidateSkillBonus reads",
               *set_id, *count, option.name());
           continue;
         }

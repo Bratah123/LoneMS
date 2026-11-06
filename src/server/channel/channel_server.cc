@@ -166,6 +166,7 @@ size_t ChannelServer::Shutdown() {
   const auto shutdown_now = [this] -> size_t {
     stopped_ = true;
     auto_save_timer_.cancel();
+    wait_queue_.Stop();
     std::vector<std::shared_ptr<net::ClientSocket>> sockets;
     sockets.reserve(users_.size());
     users_.ForEach([&sockets](const user::User& user) {
@@ -398,6 +399,7 @@ bool ChannelServer::MigrateUser(user::User& user, MigrationTicket ticket) {
   if (stopped_ || user.state() != user::UserState::kInField) {
     return false;
   }
+  wait_queue_.OnUserLeave(user.character_id());
   const uint32_t familiar_id = user.TakeFamiliarForMigration();
   user.CloseTownPortal(game::field::TownPortalRemoveType::kInstant);
   if (game::field::Field* field = user.field(); field != nullptr) {
@@ -561,6 +563,7 @@ void ChannelServer::LeaveGame(user::User& user) {
       user.state() == user::UserState::kDetached) {
     return;
   }
+  wait_queue_.OnUserLeave(user.character_id());
   try {
     user.CloseTownPortal(game::field::TownPortalRemoveType::kInstant);
     if (game::field::Field* field = user.field(); field != nullptr) {

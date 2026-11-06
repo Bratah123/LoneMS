@@ -52,9 +52,11 @@ bool IsReplayedSummonedAttack(const summoned::Summoned& summoned,
   if (assist != AssistType::kAttack && !shock) {
     return false;
   }
+  // get_summoned_attack_damage 0xCDE9D0 reads a die attack off the level +456
+  const bool die_attack =
+      IsSelfDestructSummonedSkill(skill_id) && summoned.die_attack_taken();
   // Unported: Dark Omen's a17, soul MP, BMage death draws on +0 (0xD5A8D0)
-  return !IsSelfDestructSummonedSkill(skill_id) &&
-         !IsFlameElementalSummonedSkill(skill_id) &&
+  return !die_attack && !IsFlameElementalSummonedSkill(skill_id) &&
          !IsSoulMpSummonSkill(skill_id) &&
          !IsSkill(skill_id, SkillId::kNightWalker4DarkOmen) &&
          !IsBMageSummonedDeathSkill(skill_id);

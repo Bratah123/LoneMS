@@ -135,6 +135,8 @@ constexpr uint32_t kExplorerStartFieldId = 4000000;
 constexpr int16_t kPlainExplorerSubJob = 0;
 // Map.wz Starting Place, where quest 2600 (sub job 1) opens the line
 constexpr uint32_t kDualBladeStartFieldId = 103050900;
+// Map.wz Towards Maple Island, where Skipper offers quest 2573 (sub job 2)
+constexpr uint32_t kCannoneerStartFieldId = 3000600;
 // Map.wz Wounded Soldier's Camp, the Black Road where quest 21000 opens
 constexpr uint32_t kAranStartFieldId = 914000000;
 constexpr uint64_t kNewCharacterSaveSeq = 1;
@@ -151,6 +153,9 @@ uint32_t GetStartFieldId(const NewCharacterPlan& plan) {
   }
   if (plan.sub_job == kPlainExplorerSubJob) {
     return kExplorerStartFieldId;
+  }
+  if (plan.sub_job == kSubJobCannoneer) {
+    return kCannoneerStartFieldId;
   }
   return plan.sub_job == kSubJobDualBlade ? kDualBladeStartFieldId
                                           : kNewCharacterFieldId;

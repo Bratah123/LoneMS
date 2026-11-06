@@ -51,6 +51,14 @@ constexpr std::string_view kRotatedLogFileName = "LoneMS.rotated.log";
 // Bounds the disk a busy server's packet log can take
 constexpr uint64_t kMaxLogFileBytes = uint64_t{1} << 30U;
 
+bool FileLoggingEnabled() {
+  static const bool enabled = [] {
+    const char* value = std::getenv("LONEMS_LOG_FILE");
+    return value == nullptr || std::string_view(value) != "0";
+  }();
+  return enabled;
+}
+
 struct MemoryUsage {
   uint64_t private_bytes = 0;
   uint64_t resident_bytes = 0;
@@ -175,7 +183,8 @@ class AsyncLogger {
             const std::string_view file_line) {
     {
       const std::scoped_lock lock(mutex_);
-      if (file_pending_.size() + file_line.size() > kMaxPendingBytes) {
+      if (file_pending_.size() + file_line.size() > kMaxPendingBytes ||
+          console_pending_.size() + console_line.size() > kMaxPendingBytes) {
         ++dropped_lines_;
         return;
       }
@@ -259,8 +268,9 @@ class AsyncLogger {
       uint64_t dropped = 0;
       {
         std::unique_lock lock(mutex_);
-        ready_.wait_until(lock, stop, next_memory_report,
-                          [this] { return !file_pending_.empty(); });
+        ready_.wait_until(lock, stop, next_memory_report, [this] {
+          return !file_pending_.empty() || !console_pending_.empty();
+        });
         console_batch.swap(console_pending_);
         file_batch.swap(file_pending_);
         dropped = std::exchange(dropped_lines_, 0);
@@ -273,13 +283,15 @@ class AsyncLogger {
       }
       if (std::chrono::steady_clock::now() >= next_memory_report) {
         next_memory_report += kMemoryReportInterval;
-        const MemoryUsage usage = ReadMemoryUsage();
-        file_batch += FormatLine(
-            LogLevel::kDebug,
-            std::format("Memory: {:.1f} MiB private, {:.1f} MiB resident.",
-                        BytesToMiB(usage.private_bytes),
-                        BytesToMiB(usage.resident_bytes)),
-            false);
+        if (FileLoggingEnabled()) {
+          const MemoryUsage usage = ReadMemoryUsage();
+          file_batch += FormatLine(
+              LogLevel::kDebug,
+              std::format("Memory: {:.1f} MiB private, {:.1f} MiB resident.",
+                          BytesToMiB(usage.private_bytes),
+                          BytesToMiB(usage.resident_bytes)),
+              false);
+        }
       }
       WriteAndFlush(stdout, console_batch);
       {
@@ -298,7 +310,7 @@ class AsyncLogger {
       }
       if (stop.stop_requested()) {
         const std::scoped_lock lock(mutex_);
-        if (file_pending_.empty()) {
+        if (file_pending_.empty() && console_pending_.empty()) {
           return;
         }
       }
@@ -410,6 +422,10 @@ void OnFatalSignal(const int signal_number) {
 }  // namespace
 
 void WriteLogLine(const LogLevel level, const std::string_view message) {
+  const bool file_logging = FileLoggingEnabled();
+  if (!file_logging && level == LogLevel::kDebug) {
+    return;
+  }
   static const bool colored = EnableTerminalColors();
   const LineStamp stamp = MakeLineStamp();
   const std::string file_line = FormatLine(stamp, level, message, false);
@@ -417,8 +433,9 @@ void WriteLogLine(const LogLevel level, const std::string_view message) {
     Logger().Push({}, file_line);
     return;
   }
-  Logger().Push(colored ? FormatLine(stamp, level, message, true) : file_line,
-                file_line);
+  Logger().Push(
+      colored ? FormatLine(stamp, level, message, true) : file_line,
+      file_logging ? std::string_view(file_line) : std::string_view{});
 }
 
 fs::path LogDirectoryFromEnvironment() {
@@ -430,6 +447,9 @@ fs::path LogDirectoryFromEnvironment() {
 }
 
 void OpenLogFile(const fs::path& directory) {
+  if (!FileLoggingEnabled()) {
+    return;
+  }
   std::error_code error;
   fs::create_directories(directory, error);
   const fs::path path = directory / kLogFileName;

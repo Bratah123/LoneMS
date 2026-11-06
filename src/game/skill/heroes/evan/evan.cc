@@ -30,7 +30,7 @@ struct DragonGlideStage {
   int32_t vehicle_id;
 };
 
-// sub_1532C80 rides the vehicle of the highest stage learned, in this order
+// DoActiveSkill_Glide rides the highest stage learned, in this order
 constexpr std::array<DragonGlideStage, 3> kDragonGlideStages = {{
     {.skill = SkillId::kCommonStage3Dragon, .vehicle_id = 1932193},
     {.skill = SkillId::kCommonStage2Dragon, .vehicle_id = 1932192},

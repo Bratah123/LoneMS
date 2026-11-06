@@ -150,6 +150,8 @@ struct SkillEventData {
     int32_t damage = 0;
     // The HP before the hit, which caps get_mob_damage_by_powerguard's share
     int32_t hp_before_hit = 0;
+    // The replay's Counter Crush roll passed, or the hit was not replayed
+    bool countered = false;
   };
   struct MobHitMissed {
     uint32_t mob_id = 0;

@@ -158,7 +158,7 @@ LONEMS_ATTACK_HANDLER(SkillId::kDual5FinalCut) {
   }
 }
 
-// sub_1460F70 0x1461050 draws the clone while WindBreakerFinal r is 4341054
+// UpdateRepeatSkillEffect draws the clone while WindBreakerFinal r is 4341054
 LONEMS_SKILL_HANDLER(SkillId::kDual5BladeClone) {
   const wz::SkillLevelData data = skill.GetLevelData(level);
   const stat::TemporaryStatClock::time_point now =

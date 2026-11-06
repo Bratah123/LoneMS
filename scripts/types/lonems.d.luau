@@ -158,6 +158,7 @@ declare class User
     function cameraBack(self, speed: number): number
     function cameraMove(self, x: number, y: number, speed: number): number
     function cameraOnNpc(self, templateId: number): boolean
+    function cameraOnUser(self): boolean
     function cameraZoom(self, timeMs: number, scale: number, timePos: number, x: number, y: number): number
     function canExchange(self, items: { [number]: number }): boolean
     function canHold(self, itemId: number, count: number?): boolean
@@ -222,6 +223,7 @@ declare class User
     function questState(self, questId: number): number
     function releaseCamera(self): boolean
     function removeItem(self, itemId: number, count: number?): boolean
+    function removeSkill(self, skill: number): boolean
     function resetAp(self, stat: string): boolean
     function resetForcedStat(self): ()
     function revivePet(self, sn: string, lifeItemId: number): boolean

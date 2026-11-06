@@ -25,7 +25,7 @@ struct DirectionState {
   bool direction_mode = false;
   bool in_game_direction_mode = false;
   InGameForcedFlip forced_flip = InGameForcedFlip::kNone;
-  // LP 640 type 5 or 7 was sent since the last type 8
+  // LP 640 type 5, 7 or 8 took the camera off the user since the last type 6
   bool camera_moved = false;
   // Until then a delay or key pattern holds the client's exclusive flag
   std::chrono::steady_clock::time_point exclusive_until;
