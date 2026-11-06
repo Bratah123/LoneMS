@@ -326,6 +326,7 @@ void User::OnLeaveField() {
   serial_attack_.reset();
   reserved_transfer_.reset();
   ReleaseDirectionModes();
+  ResetForcedStat();
   state_ = UserState::kInTransit;
 }
 
@@ -439,6 +440,42 @@ void User::ReleaseDirectionModes() {
   if (direction_state_.stand_alone) {
     SetStandAloneMode(false);
   }
+}
+
+void User::SetForcedStat(const game::stat::ForcedStat& stat) {
+  forced_stat_ = stat;
+  RecalcStats(game::stat::StatLayer::kBasic);
+  socket_->SendPacket(net::packets::wvs_context::ForcedStatSet(forced_stat_));
+}
+
+void User::ResetForcedStat() {
+  if (!forced_stat_.IsForced()) {
+    return;
+  }
+  forced_stat_ = {};
+  RecalcStats(game::stat::StatLayer::kBasic);
+  socket_->SendPacket(net::packets::wvs_context::ForcedStatReset());
+}
+
+void User::HireTutor(const bool hire) {
+  tutor_hired_ = hire;
+  socket_->SendPacket(net::packets::user::UserHireTutor(hire));
+}
+
+void User::TutorHint(const int32_t hint, const int32_t duration_ms) {
+  if (!tutor_hired_) {
+    HireTutor(true);
+  }
+  socket_->SendPacket(net::packets::user::UserTutorHint(hint, duration_ms));
+}
+
+void User::TutorSay(const std::string_view text, const int32_t width,
+                    const int32_t duration_ms) {
+  if (!tutor_hired_) {
+    HireTutor(true);
+  }
+  socket_->SendPacket(
+      net::packets::user::UserTutorSay(text, width, duration_ms));
 }
 
 bool User::ShowReservedEffect(const std::string_view scene,
@@ -1561,6 +1598,22 @@ bool User::TeachSkill(const int32_t skill_id, const int32_t level,
   return true;
 }
 
+bool User::RemoveSkill(const int32_t skill_id) {
+  if (character_data_->GetSkillRecord(skill_id) == nullptr) {
+    return false;
+  }
+  character_data_->RemoveSkillRecord(skill_id);
+  MarkDirty();
+  RecalcStats();
+  const game::character::SkillRecord removed{.skill_id = skill_id,
+                                             .level = kRemovedSkillRecordLevel,
+                                             .master_level = 0,
+                                             .date_expire = 0};
+  socket_->SendPacket(net::packets::wvs_context::ChangeSkillRecordResult(
+      std::span(&removed, 1), false, false));
+  return true;
+}
+
 size_t User::MaxSkills() {
   const int32_t job = character_data_->character_stat().job;
   std::vector<game::character::SkillRecord> maxed;
@@ -1674,6 +1727,7 @@ game::combat::ActiveSkillConsume CheckActiveSkillConsume(
   game::combat::ConsumeContext context;
   context.zero_keydown_mp = zero_keydown_mp;
   context.now = now;
+  context.aran_combo = game::skill::GetAranCombo(user.skill_values());
   for (const game::skill::SkillId spirit : kFlameSpiritSummons) {
     if (user.FindSummoned(game::skill::SkillIdValue(spirit)) != nullptr) {
       context.flame_spirit_summon_skill_id = game::skill::SkillIdValue(spirit);
@@ -1839,7 +1893,7 @@ std::optional<game::field::TransferTarget> User::OnSkillUseRequest(
   if (flags != 0) {
     MarkDirty();
   }
-  RunSkillCostPaid(request.skill_id, consume.force, false);
+  RunSkillCostPaid(request.skill_id, consume.force, consume.combo, false);
   if (item_cost->has_value()) {
     ApplyInventoryChange(**item_cost, false);
   }
@@ -1943,7 +1997,7 @@ void User::OnSkillEffectRequest(
       if (consume.hp > 0) {
         IncHp(-consume.hp);
       }
-      RunSkillCostPaid(source, consume.force, false);
+      RunSkillCostPaid(source, consume.force, consume.combo, false);
       repeat_skill_ = game::combat::MakeRepeatSkill(skill_id, data, now, true);
     }
     repeat_skill_->effect_relayed = true;
@@ -2033,13 +2087,15 @@ size_t User::ResetSkillCooltimes(
 }
 
 void User::RunSkillCostPaid(const int32_t skill_id, const int32_t force,
-                            const bool attack) {
-  if (force <= 0) {
+                            const int32_t combo, const bool attack) {
+  if (force <= 0 && combo <= 0) {
     return;
   }
   game::skill::SkillEventData paid;
-  paid.skill_cost_paid = {
-      .skill_id = skill_id, .force = force, .attack = attack};
+  paid.skill_cost_paid = {.skill_id = skill_id,
+                          .force = std::max(force, 0),
+                          .combo = std::max(combo, 0),
+                          .attack = attack};
   game::skill::RunSkillEvents(*this, game::skill::SkillEvent::kSkillCostPaid,
                               paid);
 }
@@ -2509,7 +2565,7 @@ void User::OnThrowGrenade(const game::combat::ThrowGrenadeRequest& request,
   if (consume.hp > 0) {
     IncHp(-consume.hp);
   }
-  RunSkillCostPaid(request.skill_id, consume.force, false);
+  RunSkillCostPaid(request.skill_id, consume.force, consume.combo, false);
   field_->user_pool().Broadcast(net::packets::user_remote::UserThrowGrenade(
                                     character_id_, request, resolved.level),
                                 this);
@@ -6076,6 +6132,7 @@ void User::OnAttack(const game::combat::AttackRequest& request,
   int32_t mp_cost = 0;
   int32_t hp_cost = 0;
   int32_t force_cost = 0;
+  int32_t combo_cost = 0;
   if (!costless) {
     // A keydown attack pays on every packet, not once at its CP 231
     const game::combat::ActiveSkillConsume consume = CheckActiveSkillConsume(
@@ -6093,6 +6150,7 @@ void User::OnAttack(const game::combat::AttackRequest& request,
     mp_cost = consume.mp;
     hp_cost = consume.hp;
     force_cost = consume.force;
+    combo_cost = consume.combo;
   }
   // The client never lowers its bullet stack, the server spends it (LP 42)
   std::optional<game::inventory::InventoryChange> bullet_change;
@@ -6194,7 +6252,7 @@ void User::OnAttack(const game::combat::AttackRequest& request,
   }
   FinishCloneAttack(request, clone_id);
   // The replay ran on the gauge the client attacked with, so it drains after
-  RunSkillCostPaid(request.skill_id, force_cost, true);
+  RunSkillCostPaid(request.skill_id, force_cost, combo_cost, true);
   game::skill::SkillEventData resolved;
   resolved.attack_resolved = {.result = &*result,
                               .skill_id = request.skill_id,
@@ -8158,6 +8216,7 @@ void User::OnSkillPrepareRequest(
 }
 
 void User::OnSkillCancelRequest(const int32_t skill_id) {
+  OnComboRequest(game::skill::ComboRequestKind::kClear, skill_id);
   if (game::summoned::IsSummonedSkill(skill_id)) {
     static_cast<void>(
         RemoveSummoned(skill_id, game::summoned::SummonedLeaveType::kDefault));
@@ -8179,6 +8238,23 @@ void User::OnSkillCancelRequest(const int32_t skill_id) {
         net::packets::user_remote::UserSkillCancel(character_id_, skill_id),
         this);
   }
+}
+
+void User::OnComboRequest(const game::skill::ComboRequestKind kind,
+                          const int32_t skill_id) {
+  if (field_ == nullptr || character_data_ == nullptr) {
+    return;
+  }
+  game::skill::SkillEventData request;
+  request.combo_request = {.kind = kind, .skill_id = skill_id};
+  if (kind == game::skill::ComboRequestKind::kClear) {
+    if (skill_id == 0) {
+      return;
+    }
+    request.subject_skill_id = skill_id;
+  }
+  game::skill::RunSkillEvents(*this, game::skill::SkillEvent::kComboRequest,
+                              request);
 }
 
 void User::OnSkillPrepareEnd() {

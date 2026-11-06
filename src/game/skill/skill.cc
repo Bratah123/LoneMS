@@ -69,6 +69,7 @@ constexpr auto kExplorerPartySkills = std::to_array<SkillId>({
 
 // The Skill.wz text of each: applies only to hero classes within the party
 constexpr auto kHeroPartySkills = std::to_array<SkillId>({
+    SkillId::kAran4HeroicMemories,
     SkillId::kEvan9HeroicMemories,
 });
 
@@ -172,6 +173,10 @@ constexpr std::array kFinalAttackUpgrades = {
     // 0x14F4370 compares 3120008 with 3100001, Skill.wz gives it no hyper
     FinalAttackUpgrade{.skill = SkillId::kHunterFinalAttackBow,
                        .upgrade = SkillId::kBowMasterAdvancedFinalAttack,
+                       .prop_hyper = std::nullopt},
+    // No client code names 21120012, Skill.wz gives it no hyper
+    FinalAttackUpgrade{.skill = SkillId::kAran2FinalAttack,
+                       .upgrade = SkillId::kAran4AdvancedFinalAttack,
                        .prop_hyper = std::nullopt},
 };
 

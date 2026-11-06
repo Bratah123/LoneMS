@@ -120,7 +120,8 @@ void GainEnergy(user::User& user, const wz::SkillEntry& skill,
 void DrainEnergy(user::User& user, const wz::SkillEntry& skill,
                  const int32_t level, const SkillEventData& event) {
   const stat::TemporaryStats& temporary = user.temporary_stats();
-  if (!IsChargeHookFor(user, skill, level) ||
+  if (event.skill_cost_paid.force <= 0 ||
+      !IsChargeHookFor(user, skill, level) ||
       temporary.viper_energy_charge() == 0) {
     return;
   }

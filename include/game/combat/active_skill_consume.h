@@ -66,6 +66,8 @@ struct ActiveSkillConsume {
   int32_t item_count = 0;
   // forceCon a full viper gauge pays in place of the MP, 0 otherwise
   int32_t force = 0;
+  // The combo ConCombo 0x14BB4E0 spends after the cast, 0 under ComboUnlimited
+  int32_t combo = 0;
 
   [[nodiscard]] bool ok() const { return result == ConsumeResult::kOk; }
 };
@@ -76,6 +78,11 @@ struct ActiveSkillConsume {
     const stat::SecondaryStat& secondary, const stat::TemporaryStats& temporary,
     const stat::PassiveSkillData& psd, int32_t skill_id, int32_t skill_level,
     const ConsumeContext& context);
+
+// get_required_combo_count 0xCDFDD0 outside PvP, 0 when not learned
+[[nodiscard]] int32_t GetRequiredComboCount(
+    const character::CharacterData& character,
+    const stat::TemporaryStats& temporary, int32_t skill_id);
 
 // is_teleport_skill 0xC6B840
 [[nodiscard]] bool IsTeleportSkill(int32_t skill_id);

@@ -231,6 +231,10 @@ class Mob {
   [[nodiscard]] uint8_t calc_damage_stat_index() const {
     return calc_damage_stat_index_;
   }
+  // Advances of the index since a status value last changed, not a refresh
+  [[nodiscard]] uint8_t calc_damage_stat_refreshes() const {
+    return calc_damage_stat_refreshes_;
+  }
   // MobStat +692 nTotalDotCount, the last Burned count LP 768 / 769 sent
   [[nodiscard]] int32_t total_dot_count() const { return total_dot_count_; }
   // MobStat +1144, the burns LP 768 sends for Burned
@@ -380,6 +384,7 @@ class Mob {
   std::vector<std::pair<int32_t, int32_t>> unknown_timed_values_;
   bool has_shooting_mob_stat_ = false;
   uint8_t calc_damage_stat_index_ = 0;
+  uint8_t calc_damage_stat_refreshes_ = 0;
   MobStatFlags temporary_flags_;
   std::array<MobTemporaryStatEntry, kMaxMobTemporaryStats> temporary_stats_{};
   size_t temporary_stat_count_ = 0;

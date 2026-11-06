@@ -617,37 +617,6 @@ int32_t GetIndieTempStatValueByReson(const stat::TemporaryStats& temporary,
   return found != nullptr ? found->value : 0;
 }
 
-// get_required_combo_count 0xCDFDD0 outside PvP
-int32_t GetRequiredComboCount(const character::CharacterData& character,
-                              const stat::TemporaryStats& temporary,
-                              const int32_t skill_id) {
-  const bool tempest = IsSkill(skill_id, SkillId::kAran4ComboTempest);
-  int32_t divisor = 1;
-  if (tempest &&
-      skill::GetSkillLevel(character,
-                           SkillIdValue(SkillId::kAran4ComboTempestRelease))
-              .level > 0) {
-    divisor = kComboTempestReleaseDivisor;
-  }
-  const skill::SkillLevel level = skill::GetSkillLevel(character, skill_id);
-  if (level.entry == nullptr || level.level <= 0) {
-    return 0;
-  }
-  const wz::SkillLevelData data = LevelData(level.entry, level.level);
-  int32_t count = data.aran_combo_con();
-  if (tempest) {
-    const double scale =
-        std::pow(static_cast<double>(data.u()),
-                 static_cast<double>(temporary.GetValue(Cts::kComboTempest)));
-    const int32_t base = count / divisor;
-    count = Ftol(static_cast<double>(base) * scale);
-    if (const int32_t cap = data.v(); cap > 0 && count >= cap) {
-      return cap;
-    }
-  }
-  return count;
-}
-
 // is_buff_skill 0xCD9170: a skill type of 10 to 16
 bool IsLarknessFreeSkillType(const wz::SkillEntry& entry) {
   return entry.skill_type() >= kLarknessFreeSkillTypeFirst &&
@@ -832,6 +801,37 @@ bool HasItemCost(const character::CharacterData& character,
 
 }  // namespace
 
+// get_required_combo_count 0xCDFDD0 outside PvP
+int32_t GetRequiredComboCount(const character::CharacterData& character,
+                              const stat::TemporaryStats& temporary,
+                              const int32_t skill_id) {
+  const bool tempest = IsSkill(skill_id, SkillId::kAran4ComboTempest);
+  int32_t divisor = 1;
+  if (tempest &&
+      skill::GetSkillLevel(character,
+                           SkillIdValue(SkillId::kAran4ComboTempestRelease))
+              .level > 0) {
+    divisor = kComboTempestReleaseDivisor;
+  }
+  const skill::SkillLevel level = skill::GetSkillLevel(character, skill_id);
+  if (level.entry == nullptr || level.level <= 0) {
+    return 0;
+  }
+  const wz::SkillLevelData data = LevelData(level.entry, level.level);
+  int32_t count = data.aran_combo_con();
+  if (tempest) {
+    const double scale =
+        std::pow(static_cast<double>(data.u()),
+                 static_cast<double>(temporary.GetValue(Cts::kComboTempest)));
+    const int32_t base = count / divisor;
+    count = Ftol(static_cast<double>(base) * scale);
+    if (const int32_t cap = data.v(); cap > 0 && count >= cap) {
+      return cap;
+    }
+  }
+  return count;
+}
+
 std::string_view ConsumeResultName(const ConsumeResult result) {
   switch (result) {
     case ConsumeResult::kOk:
@@ -961,13 +961,15 @@ ActiveSkillConsume CheckConsumeForActiveSkill(
     consume.result = ConsumeResult::kNoItem;
     return consume;
   }
-  if (job::IsAranJob(basic.job) &&
-      temporary.GetValue(Cts::kComboUnlimited) == 0 &&
-      GetRequiredComboCount(character, temporary, skill_id) >
-          context.aran_combo) {
+  const int32_t combo =
+      job::IsAranJob(basic.job) && temporary.GetValue(Cts::kComboUnlimited) == 0
+          ? GetRequiredComboCount(character, temporary, skill_id)
+          : 0;
+  if (combo > context.aran_combo) {
     consume.result = ConsumeResult::kNoAranCombo;
     return consume;
   }
+  consume.combo = combo;
   consume.result = ConsumeResult::kOk;
   consume.hp = hp;
   consume.mp = force_from_energy ? 0 : mp;

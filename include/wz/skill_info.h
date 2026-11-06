@@ -399,6 +399,10 @@ class SkillEntry {
   [[nodiscard]] std::span<const FinalAttack> final_attacks() const {
     return final_attacks_;
   }
+  // addAttack/skill, ADDATTACKINFO +4 (CSkillInfo::LoadAddAttack 0xCC8F50)
+  [[nodiscard]] int32_t add_attack_skill() const { return add_attack_skill_; }
+  // addAttack/type, ADDATTACKINFO +40 (DoActiveAddAttackAfterSkill 0x1557640)
+  [[nodiscard]] int32_t add_attack_type() const { return add_attack_type_; }
   // disable: CUISkillPointEx::OnSkillLevelUp 0x120F4E0 refuses the skill
   [[nodiscard]] bool disable() const { return disable_; }
   // fixLevel: the same function refuses a skill whose level is fixed
@@ -467,6 +471,8 @@ class SkillEntry {
   int32_t set_item_reason_ = 0;
   int32_t set_item_parts_count_ = 0;
   int32_t sub_weapon_ = 0;
+  int32_t add_attack_skill_ = 0;
+  int32_t add_attack_type_ = 0;
   uint16_t growth_level_quest_ = 0;
   bool pet_passive_ = false;
   bool ignore_counter_ = false;

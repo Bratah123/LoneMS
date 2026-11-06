@@ -2577,13 +2577,13 @@ enum class Server : int32_t {
   // CUserLocal::OnSetPartnerAction 0x1491E20
   kUserSetPartnerAction = 606,
   // CUserLocal::OnModComboResponse 0x14C47A0
-  kUserSetPartnerForceFlip = 607,
+  kModCombo = 607,
   // CUserLocal::OnIncComboResponseByComboRecharge 0x14C47F0
-  kUserSwitchRP = 608,
+  kIncComboByComboRecharge = 608,
   // CUserLocal::OnQuestResignAutoStart 0x148BAF0
-  kModCombo = 609,
+  kQuestResignAutoStart = 609,
   // CUserLocal::OnSetContextStringValue 0x14AE780
-  kIncComboByComboRecharge = 610,
+  kSetContextStringValue = 610,
   // CUserLocal::OnRadioSchedule 0x14AE630
   kSetRadioSchedule = 611,
   // CUserLocal::OnOpenSkillGuide 0x1488670

@@ -29,6 +29,12 @@ constexpr uint16_t kOneB2Body = 1;
 // OnB2BodyResult 0x14DAF29 reads this u8 per type 4 body and drops it
 constexpr uint8_t kUnknownB2BodyResultFlag = 0;
 
+// CUserLocal::OnTutorMsg 0x14AE418: 1 reads a hint index, 0 a text balloon
+enum class TutorMsgType : uint8_t {
+  kText = 0,
+  kHint = 1,
+};
+
 }  // namespace
 
 OutPacket UserChat(const UserChatMessage& message) {
@@ -292,6 +298,42 @@ OutPacket UserFinalAttackRequest(const game::skill::FinalAttackGrant& grant) {
 OutPacket UserOpenUI(const uint16_t ui_type) {
   OutPacket packet(opcode::Server::kUserOpenUI);
   packet.Encode2(ui_type);
+  return packet;
+}
+
+OutPacket ModComboResponse(const int32_t combo) {
+  OutPacket packet(opcode::Server::kModCombo);
+  packet.Encode4(static_cast<uint32_t>(combo));
+  return packet;
+}
+
+OutPacket IncComboResponseByComboRecharge(const int32_t combo) {
+  OutPacket packet(opcode::Server::kIncComboByComboRecharge);
+  packet.Encode4(static_cast<uint32_t>(combo));
+  return packet;
+}
+
+OutPacket UserHireTutor(const bool hire) {
+  OutPacket packet(opcode::Server::kUserHireTutor);
+  packet.Encode1(hire ? 1 : 0);
+  return packet;
+}
+
+OutPacket UserTutorHint(const int32_t hint, const int32_t duration_ms) {
+  OutPacket packet(opcode::Server::kUserTutorMsg);
+  packet.Encode1(static_cast<uint8_t>(TutorMsgType::kHint));
+  packet.Encode4(static_cast<uint32_t>(hint));
+  packet.Encode4(static_cast<uint32_t>(duration_ms));
+  return packet;
+}
+
+OutPacket UserTutorSay(const std::string_view text, const int32_t width,
+                       const int32_t duration_ms) {
+  OutPacket packet(opcode::Server::kUserTutorMsg);
+  packet.Encode1(static_cast<uint8_t>(TutorMsgType::kText));
+  packet.EncodeStr(text);
+  packet.Encode4(static_cast<uint32_t>(width));
+  packet.Encode4(static_cast<uint32_t>(duration_ms));
   return packet;
 }
 

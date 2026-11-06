@@ -70,8 +70,10 @@ enum class SkillEvent : uint8_t {
   kDiseaseIncoming,
   // A CP 111 mob hit on the owner or a party member in a summon's range
   kSummonedAllyHit,
-  // An accepted skill paid a forceCon from the gauge in place of its MP
+  // An accepted skill paid a forceCon from the gauge or an Aran combo cost
   kSkillCostPaid,
+  // CP 382 / 383, or a CP 230 of the skill, before any answer
+  kComboRequest,
   kCount,
 };
 
@@ -85,6 +87,18 @@ inline constexpr size_t kInlineSkillEventHooks = 32;
 inline constexpr size_t kMaxSkillValueSkills = 12;
 // The values SkillValues keeps per skill
 inline constexpr size_t kSkillValueCount = 3;
+
+// CP 382 u8 of CUserLocal::RequestIncCombo 0x149ADB0, then the server's kinds
+enum class ComboRequestKind : uint8_t {
+  // CMob::OnHit 0xAEBCF8 for one damage line above 0
+  kHit = 0,
+  // CUserLocal::Update 0x152A5BC sends it in place of the decay
+  kBossReverseTick = 1,
+  // CP 383 from DecCombo 0x14BB400
+  kDecay = 2,
+  // CP 230 from ClearCombo 0x148EE20, the client's combo reached 0
+  kClear = 3,
+};
 
 enum class TemporaryStatEndReason : uint8_t {
   // CP 230 or a server reset by reason
@@ -182,8 +196,10 @@ struct SkillEventData {
   };
   struct SkillCostPaid {
     int32_t skill_id = 0;
-    // ActiveSkillConsume::force, above 0
+    // ActiveSkillConsume::force, 0 when only combo was paid
     int32_t force = 0;
+    // ActiveSkillConsume::combo, 0 when only force was paid
+    int32_t combo = 0;
     // Paid by the CP 105 / 106 / 107 attack whose kAttackResolved follows
     bool attack = false;
   };
@@ -204,6 +220,12 @@ struct SkillEventData {
   DiseaseIncoming disease_incoming;
   SummonedAllyHit summoned_ally_hit;
   SkillCostPaid skill_cost_paid;
+  struct ComboRequest {
+    ComboRequestKind kind = ComboRequestKind::kHit;
+    // CP 382's skill, 0 for the Boss Reverse tick, the CP 230 skill for kClear
+    int32_t skill_id = 0;
+  };
+  ComboRequest combo_request;
 };
 
 // The learned level, 0 for a buff or value held without the skill
@@ -243,6 +265,11 @@ inline constexpr size_t kMaxPendingCalcDamageValues = 8;
 inline constexpr SkillId kDragonFurySkill = SkillId::kEvan8DragonFury;
 inline constexpr size_t kDragonFuryValue = 0;
 [[nodiscard]] int32_t GetDragonFury(const SkillValues& values);
+
+// CUserLocal+0xD2CC m_nCombo, kept for job 2000's 20000017 too
+inline constexpr SkillId kAranComboSkill = SkillId::kAranComboAbility;
+inline constexpr size_t kAranComboValue = 0;
+[[nodiscard]] int32_t GetAranCombo(const SkillValues& values);
 
 // A passive whose first SkillValues slot draws a lasting effect while nonzero
 struct PassiveEffect {

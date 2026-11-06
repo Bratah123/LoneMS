@@ -8,6 +8,7 @@
 #include "game/character/character_stat.h"
 #include "game/constants/map_transfer_constants.h"
 #include "game/skill/instance_table.h"
+#include "game/stat/basic_stat.h"
 #include "net/opcodes.h"
 #include "net/packet.h"
 #include "util/time.h"
@@ -34,6 +35,17 @@ OutPacket EventNameTag(const game::character::CharacterRecords& records) {
 // CWvsContext::OnPacket 0x16C6B90 case 240 calls SetExclRequestSent(0)
 OutPacket SetExclRequestSent() {
   return OutPacket(opcode::Server::kSetExclRequestSent);
+}
+
+// ForcedStat::Decode 0xD09310 reads the mask and the set fields
+OutPacket ForcedStatSet(const game::stat::ForcedStat& stat) {
+  OutPacket packet(opcode::Server::kForcedStatSet);
+  stat.Encode(packet);
+  return packet;
+}
+
+OutPacket ForcedStatReset() {
+  return OutPacket(opcode::Server::kForcedStatReset);
 }
 
 // CWvsContext::OnSetMaplePoint 0x16A99B0 u32 -> CWvsContext+23908

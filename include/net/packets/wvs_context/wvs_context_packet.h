@@ -8,6 +8,7 @@
 #include "game/character/character_data.h"
 #include "game/character/character_records.h"
 #include "game/skill/instance_table.h"
+#include "game/stat/basic_stat.h"
 #include "net/packet.h"
 
 namespace lonems::net::packets::wvs_context {
@@ -18,6 +19,11 @@ namespace lonems::net::packets::wvs_context {
 [[nodiscard]] OutPacket SetExclRequestSent();
 
 [[nodiscard]] OutPacket SetMaplePoint(int32_t maple_point);
+
+// CWvsContext::OnForcedStatSet 0x16CC730: ForcedStat::Decode, ValidateStat
+[[nodiscard]] OutPacket ForcedStatSet(const game::stat::ForcedStat& stat);
+// CWvsContext::OnForcedStatReset 0x16CC760 reads nothing
+[[nodiscard]] OutPacket ForcedStatReset();
 
 // CWvsContext::OnGivePopularityResult 0x16F4A50 refusal modes
 enum class GivePopularityFailType : uint8_t {

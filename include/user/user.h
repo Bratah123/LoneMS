@@ -651,6 +651,16 @@ class User : public std::enable_shared_from_this<User> {
   void SetStandAloneMode(bool on);
   // Ends a pending node, releases the camera, the modes and stand-alone
   void ReleaseDirectionModes();
+  // LP 47 with the stats a field forces, which BasicStat then uses
+  void SetForcedStat(const game::stat::ForcedStat& stat);
+  // LP 48 when any stat is forced, run on every field leave
+  void ResetForcedStat();
+  // LP 602. CUserLocal::Init 0x152E36E re-hires it on each field this session
+  void HireTutor(bool hire);
+  // LP 603 hint, hiring first when this session has no tutor
+  void TutorHint(int32_t hint, int32_t duration_ms);
+  // LP 603 text, hiring first when this session has no tutor
+  void TutorSay(std::string_view text, int32_t width, int32_t duration_ms);
   [[nodiscard]] DirectionState& direction_state() { return direction_state_; }
   [[nodiscard]] const DirectionState& direction_state() const {
     return direction_state_;
@@ -735,6 +745,8 @@ class User : public std::enable_shared_from_this<User> {
   // Sets a skill's level, and its master level when given, then LP 49
   [[nodiscard]] bool TeachSkill(int32_t skill_id, int32_t level,
                                 std::optional<int32_t> master_level);
+  // Deletes the record, so the skill window no longer lists it. False if none
+  [[nodiscard]] bool RemoveSkill(int32_t skill_id);
   // Every owned or job book skill, hyper included, to its max. One LP 49
   size_t MaxSkills();
 
@@ -783,6 +795,8 @@ class User : public std::enable_shared_from_this<User> {
                              std::chrono::steady_clock::time_point now);
   void OnSkillCancelRequest(int32_t skill_id);
   void OnSkillPrepareEnd();
+  // CP 382 / 383 and a CP 230's kClear, run as kComboRequest
+  void OnComboRequest(game::skill::ComboRequestKind kind, int32_t skill_id);
   [[nodiscard]] const std::optional<game::combat::KeydownHold>& keydown_hold()
       const {
     return keydown_hold_;
@@ -1557,7 +1571,8 @@ class User : public std::enable_shared_from_this<User> {
   void ApplyPartySkill(const wz::SkillEntry& skill, int32_t level,
                        uint8_t affected_member_bits);
   // kSkillCostPaid after an accepted skill paid a forceCon from the gauge
-  void RunSkillCostPaid(int32_t skill_id, int32_t force, bool attack);
+  void RunSkillCostPaid(int32_t skill_id, int32_t force, int32_t combo,
+                        bool attack);
   // LP 45 of stats just set, LP 551 too when to_field
   void SendTemporaryStatSet(const game::stat::CharacterTemporaryStatFlag& flag,
                             bool to_field);
@@ -1699,6 +1714,7 @@ class User : public std::enable_shared_from_this<User> {
   std::vector<game::summoned::Summoned> carried_summoned_;
   game::stat::BasicStat basic_stat_;
   game::stat::ForcedStat forced_stat_;
+  bool tutor_hired_ = false;
   game::stat::PassiveSkillData passive_skill_data_;
   // Built against the old bonus, then swapped in, so no rebuild allocates
   game::character::SkillLevelBonus skill_level_bonus_scratch_;

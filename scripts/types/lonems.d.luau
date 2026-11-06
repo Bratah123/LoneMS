@@ -201,6 +201,7 @@ declare class User
     function giveItemBuff(self, itemId: number, stat: string, value: number, seconds: number): boolean
     function hasFamiliar(self, familiarId: number): boolean
     function hasItem(self, itemId: number, count: number?): boolean
+    function hireTutor(self, on: boolean): ()
     function incInventorySlots(self, inventoryType: number, count: number): boolean
     function increaseAllianceCapacity(self): string
     function increaseGuildCapacity(self): string
@@ -222,6 +223,7 @@ declare class User
     function releaseCamera(self): boolean
     function removeItem(self, itemId: number, count: number?): boolean
     function resetAp(self, stat: string): boolean
+    function resetForcedStat(self): ()
     function revivePet(self, sn: string, lifeItemId: number): boolean
     function rollNebuliteBox(self): number
     function screenEffect(self, path: string): ()
@@ -230,6 +232,7 @@ declare class User
     function setDirectionMode(self, set: boolean, delay: number?): ()
     function setFace(self, face: number): boolean
     function setFaceOff(self, itemId: number): boolean
+    function setForcedStat(self, stats: { str: number?, dex: number?, int: number?, luk: number?, pad: number?, pdd: number?, mad: number?, mdd: number?, acc: number?, eva: number?, speed: number?, jump: number?, speedMax: number? }): ()
     function setHair(self, hair: number): boolean
     function setInGameDirectionMode(self, set: boolean?, options: { blackFrame: boolean?, frameArg: number? }?): ()
     function setJob(self, job: number): boolean
@@ -246,6 +249,8 @@ declare class User
     function speaker(self, templateId: number): Npc
     function teachSkill(self, skill: number, level: number, masterLevel: number?): boolean
     function tremble(self, heavy: boolean, delayMs: number, force: number): ()
+    function tutorHint(self, index: number, durationMs: number): ()
+    function tutorSay(self, text: string, width: number, durationMs: number): ()
     function unlockInnerAbility(self): boolean
     function validLooks(self, ids: {number}): {number}
     function warp(self, fieldId: number, portal: (number | string)?): never

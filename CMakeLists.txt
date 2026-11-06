@@ -204,6 +204,11 @@ add_library(lonems_core OBJECT
     src/game/skill/heroes/evan/evan8.cc
     src/game/skill/heroes/evan/evan9.cc
     src/game/skill/heroes/evan/evan10.cc
+    src/game/skill/heroes/aran/aran.cc
+    src/game/skill/heroes/aran/aran1.cc
+    src/game/skill/heroes/aran/aran2.cc
+    src/game/skill/heroes/aran/aran3.cc
+    src/game/skill/heroes/aran/aran4.cc
     src/game/skill/explorer/archer/archer.cc
     src/game/skill/explorer/archer/bowmaster.cc
     src/game/skill/explorer/archer/crossbowman.cc
@@ -311,6 +316,7 @@ add_library(lonems_core OBJECT
     src/net/handlers/vec_ctrl_user/fall_damage_handler.cc
     src/net/handlers/user/area_dot_handler.cc
     src/net/handlers/user/attack_handler.cc
+    src/net/handlers/user/combo_handler.cc
     src/net/handlers/user/direction_handler.cc
     src/net/handlers/user/holidom_handler.cc
     src/net/handlers/user/ban_map_handler.cc

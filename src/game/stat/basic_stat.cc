@@ -4,6 +4,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <optional>
 #include <span>
 #include <variant>
@@ -29,6 +30,7 @@
 #include "game/stat/secondary_stat.h"
 #include "game/stat/stat_bonus.h"
 #include "game/stat/temporary_stat.h"
+#include "net/packet.h"
 #include "util/log.h"
 #include "util/numeric.h"
 #include "wz/item_info.h"
@@ -43,6 +45,10 @@ using character::CharacterData;
 using character::CharacterStat;
 using item::BodyPart;
 using skill::SkillId;
+
+// ForcedStat::Decode 0xD09310 reads bits 0x1-0x200 as u16, 0x400-0x1000 as u8
+constexpr size_t kForcedStatShortFields = 10;
+constexpr size_t kForcedStatByteFields = 3;
 
 // BasicStat::SetFrom 0xD22540 adds these skills' x to the max HP and MP rate
 constexpr auto kMhpMmpRateSkills = std::to_array<SkillId>({
@@ -1097,6 +1103,36 @@ bool ForcedStat::IsForced() const {
   return str > 0 || dex > 0 || int_ > 0 || luk > 0 || pad > 0 || pdd > 0 ||
          mad > 0 || mdd > 0 || acc > 0 || eva > 0 || speed > 0 || jump > 0 ||
          speed_max > 0;
+}
+
+void ForcedStat::Encode(net::OutPacket& packet) const {
+  const std::array<int32_t, kForcedStatShortFields> shorts = {
+      str, dex, int_, luk, pad, pdd, mad, mdd, acc, eva};
+  const std::array<int32_t, kForcedStatByteFields> bytes = {speed, jump,
+                                                            speed_max};
+  uint32_t mask = 0;
+  uint32_t bit = 1;
+  for (const int32_t value : shorts) {
+    mask |= value > 0 ? bit : 0;
+    bit <<= 1;
+  }
+  for (const int32_t value : bytes) {
+    mask |= value > 0 ? bit : 0;
+    bit <<= 1;
+  }
+  packet.Encode4(mask);
+  for (const int32_t value : shorts) {
+    if (value > 0) {
+      packet.Encode2(static_cast<uint16_t>(
+          std::min(value, int32_t{std::numeric_limits<int16_t>::max()})));
+    }
+  }
+  for (const int32_t value : bytes) {
+    if (value > 0) {
+      packet.Encode1(static_cast<uint8_t>(
+          std::min(value, int32_t{std::numeric_limits<uint8_t>::max()})));
+    }
+  }
 }
 
 int32_t BasicStat::GetSetItemMobDamR(const int32_t mob_template_id) const {

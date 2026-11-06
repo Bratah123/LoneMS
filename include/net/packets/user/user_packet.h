@@ -344,6 +344,19 @@ struct SkillAffectedSelect {
 // CUserLocal::OnOpenUI 0x148B910: u16 type into CWvsContext::UI_Open
 [[nodiscard]] OutPacket UserOpenUI(uint16_t ui_type);
 
+// CUserLocal::OnModComboResponse 0x14C47A0: u32 into CUserLocal+0xD2CC
+[[nodiscard]] OutPacket ModComboResponse(int32_t combo);
+// 0x14C47F0: SetExclRequestSent(0), then the LP 607 body
+[[nodiscard]] OutPacket IncComboResponseByComboRecharge(int32_t combo);
+
+// CUserLocal::OnHireTutor 0x14A2DC0: u8, 0 removes the tutor
+[[nodiscard]] OutPacket UserHireTutor(bool hire);
+// CUserLocal::OnTutorMsg 0x14AE3E0 u8 1: CTutor::OnMessage hint and ms
+[[nodiscard]] OutPacket UserTutorHint(int32_t hint, int32_t duration_ms);
+// 0x14AE3E0 u8 0: a balloon of the text, its width and ms
+[[nodiscard]] OutPacket UserTutorSay(std::string_view text, int32_t width,
+                                     int32_t duration_ms);
+
 // CUserLocal::OnB2BodyResult 0x14DADB0 case 4: one body of a remote owner
 [[nodiscard]] OutPacket UserB2BodyResult(uint32_t owner_id, int32_t field_id,
                                          const game::field::B2BodyRequest& body,

@@ -825,6 +825,7 @@ void FillReplayTarget(ReplayTarget& target, const size_t index,
   target.freeze_count =
       speed == nullptr ? 0 : speed->extra[mob::kIceCountExtra];
   target.calc_damage_stat_index = mob.calc_damage_stat_index();
+  target.calc_damage_stat_refreshes = mob.calc_damage_stat_refreshes();
   target.client_mp = mob.GetClientMp(attacker_id);
   target.support = CalcDamageSupport::kExact;
 }
@@ -904,8 +905,11 @@ CalcDamageSupport GetReplaySupport(const AttackReplayInput& input,
                               TargetAttack(input, target.index));
 }
 
+// An LP 768 that only refreshed a status changed no CalcDamage input
 bool IsMobStatInStep(const uint8_t sent, const ReplayTarget& target) {
-  return sent == (target.calc_damage_stat_index & kCalcDamageStatIndexMask);
+  const auto behind = static_cast<uint8_t>(
+      (target.calc_damage_stat_index - sent) & kCalcDamageStatIndexMask);
+  return behind <= target.calc_damage_stat_refreshes;
 }
 
 void ReplayTargetLines(const AttackReplayInput& input,

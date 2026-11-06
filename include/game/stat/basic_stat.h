@@ -9,6 +9,10 @@
 #include "game/item/item_slot.h"
 #include "game/stat/real_equip.h"
 
+namespace lonems::net {
+class OutPacket;
+}  // namespace lonems::net
+
 namespace lonems::game::character {
 class CharacterData;
 }
@@ -284,6 +288,8 @@ struct ForcedStat {
 
   // ForcedStat::IsForced 0xD040F0
   [[nodiscard]] bool IsForced() const;
+  // ForcedStat::Decode 0xD09310: u32 mask, then each field above 0 in order
+  void Encode(net::OutPacket& packet) const;
 };
 
 // EQUIPITEM nNoPotentialFieldtype, -1 unset: the item does nothing there

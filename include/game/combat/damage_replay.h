@@ -62,6 +62,8 @@ struct ReplayTarget {
   int32_t freeze_count = 0;
   // CMob +2124, which the attack's target byte must equal
   uint8_t calc_damage_stat_index = 0;
+  // How far the target byte may lag: those advances only refreshed a status
+  uint8_t calc_damage_stat_refreshes = 0;
   // CMob::_ZtlSecureGet_m_nMP 0x148AC50: the attacking mob's MP if known
   std::optional<int32_t> client_mp;
   // Why no attack on this mob is replayed, kExact when one may be

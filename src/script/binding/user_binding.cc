@@ -7,6 +7,7 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <optional>
 #include <span>
 #include <string>
@@ -26,6 +27,7 @@
 #include "game/item/item_slot.h"
 #include "game/item/item_use.h"
 #include "game/pet/pet.h"
+#include "game/stat/basic_stat.h"
 #include "game/stat/character_temporary_stat.h"
 #include "script/binding/binding.h"
 #include "script/binding/field.h"
@@ -264,6 +266,11 @@ LONEMS_SCRIPT_METHOD(User, teachSkill,
       args.IsNone(3) ? std::nullopt : std::optional(args.CheckInt(3));
   return args.Return(ResolveUser(self, args.state())
                          .TeachSkill(args.CheckInt(1), level, master_level));
+}
+
+LONEMS_SCRIPT_METHOD(User, removeSkill, "(self, skill: number) -> boolean") {
+  return args.Return(
+      ResolveUser(self, args.state()).RemoveSkill(args.CheckInt(1)));
 }
 
 LONEMS_SCRIPT_METHOD(User, unlockInnerAbility, "(self) -> boolean") {
@@ -898,6 +905,87 @@ LONEMS_SCRIPT_METHOD(User, canExchange,
       CheckItemDeltas(args, 1, items);
   return args.Return(
       !ResolveUser(self, args.state()).CanExchangeItems(deltas).has_value());
+}
+
+namespace {
+
+// ForcedStat::Decode 0xD09310: STR to EVA are u16, the speeds a u8
+constexpr int32_t kMaxForcedShortStat = std::numeric_limits<int16_t>::max();
+constexpr int32_t kMaxForcedByteStat = std::numeric_limits<uint8_t>::max();
+
+int32_t ForcedStatField(const ScriptArgs& args, const char* field,
+                        const int32_t max_value) {
+  const int32_t value = args.OptTableInt(1, field).value_or(0);
+  if (value < 0 || value > max_value) {
+    luaL_argerror(args.state(), args.stack_index(1),
+                  "a forced stat is out of range");
+  }
+  return value;
+}
+
+int32_t CheckNonNegative(const ScriptArgs& args, const int index,
+                         const char* what) {
+  const int32_t value = args.CheckInt(index);
+  if (value < 0) {
+    luaL_argerror(args.state(), args.stack_index(index), what);
+  }
+  return value;
+}
+
+}  // namespace
+
+LONEMS_SCRIPT_METHOD(
+    User, setForcedStat,
+    "(self, stats: { str: number?, dex: number?, int: number?, luk: number?, "
+    "pad: number?, pdd: number?, mad: number?, mdd: number?, acc: number?, "
+    "eva: number?, speed: number?, jump: number?, speedMax: number? }) -> ()") {
+  if (!args.IsTable(1)) {
+    luaL_argerror(args.state(), args.stack_index(1), "stats is not a table");
+  }
+  const game::stat::ForcedStat stat{
+      .str = ForcedStatField(args, "str", kMaxForcedShortStat),
+      .dex = ForcedStatField(args, "dex", kMaxForcedShortStat),
+      .int_ = ForcedStatField(args, "int", kMaxForcedShortStat),
+      .luk = ForcedStatField(args, "luk", kMaxForcedShortStat),
+      .pad = ForcedStatField(args, "pad", kMaxForcedShortStat),
+      .pdd = ForcedStatField(args, "pdd", kMaxForcedShortStat),
+      .mad = ForcedStatField(args, "mad", kMaxForcedShortStat),
+      .mdd = ForcedStatField(args, "mdd", kMaxForcedShortStat),
+      .acc = ForcedStatField(args, "acc", kMaxForcedShortStat),
+      .eva = ForcedStatField(args, "eva", kMaxForcedShortStat),
+      .speed = ForcedStatField(args, "speed", kMaxForcedByteStat),
+      .jump = ForcedStatField(args, "jump", kMaxForcedByteStat),
+      .speed_max = ForcedStatField(args, "speedMax", kMaxForcedByteStat)};
+  ResolveUser(self, args.state()).SetForcedStat(stat);
+  return ScriptArgs::Return();
+}
+
+LONEMS_SCRIPT_METHOD(User, resetForcedStat, "(self) -> ()") {
+  ResolveUser(self, args.state()).ResetForcedStat();
+  return ScriptArgs::Return();
+}
+
+LONEMS_SCRIPT_METHOD(User, hireTutor, "(self, on: boolean) -> ()") {
+  ResolveUser(self, args.state()).HireTutor(args.OptBool(1, true));
+  return ScriptArgs::Return();
+}
+
+LONEMS_SCRIPT_METHOD(User, tutorHint,
+                     "(self, index: number, durationMs: number) -> ()") {
+  const int32_t hint = CheckNonNegative(args, 1, "index below 0");
+  const int32_t duration_ms = CheckNonNegative(args, 2, "durationMs below 0");
+  ResolveUser(self, args.state()).TutorHint(hint, duration_ms);
+  return ScriptArgs::Return();
+}
+
+LONEMS_SCRIPT_METHOD(
+    User, tutorSay,
+    "(self, text: string, width: number, durationMs: number) -> ()") {
+  const std::string_view text = args.CheckString(1);
+  const int32_t width = CheckNonNegative(args, 2, "width below 0");
+  const int32_t duration_ms = CheckNonNegative(args, 3, "durationMs below 0");
+  ResolveUser(self, args.state()).TutorSay(text, width, duration_ms);
+  return ScriptArgs::Return();
 }
 
 }  // namespace lonems::script

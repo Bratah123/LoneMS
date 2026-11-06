@@ -48,6 +48,7 @@
 #include "game/npc/npc.h"
 #include "game/quest/quest_demand.h"
 #include "game/reward/reward.h"
+#include "game/skill/heroes/aran/aran.h"
 #include "game/skill/heroes/evan/evan.h"
 #include "game/skill/skill_event.h"
 #include "game/skill/skill_handler.h"
@@ -1627,7 +1628,8 @@ bool Field::ApplyMobDisease(user::User& user, const int32_t skill,
                          stat::kElementalChargeAsrExtra) +
       temporary.GetValue(stat::CharacterTemporaryStat::kAsrR) +
       temporary.GetValue(stat::CharacterTemporaryStat::kIndieAsrR) +
-      GetConcentrationAsrR(user) + game::skill::GetOnyxDragonAsrR(user);
+      GetConcentrationAsrR(user) + game::skill::GetOnyxDragonAsrR(user) +
+      game::skill::GetAdvancedComboAbilityAsrR(user);
   if (data->ignore_resist == 0 && resist > 0 &&
       (rng() == nullptr || rng()->NextInt(0, kPercent - 1) < resist)) {
     game::skill::SkillEventData resisted;

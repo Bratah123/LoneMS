@@ -27,7 +27,7 @@ chat = 8483
 [races]
 explorer = true
 cygnus = false
-aran = false
+aran = true
 evan = true
 mercedes = false
 demon_slayer = false

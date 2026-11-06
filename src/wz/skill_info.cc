@@ -289,6 +289,8 @@ SkillInfo SkillInfo::Load(const WzPackage& skill_wz) {
           LoadTargetMobs(skill["TargetMob"], info.target_mobs_));
       skill_weapon_ranges.push_back(LoadWeapons(skill, info.weapons_));
       entry.sub_weapon_ = skill.GetInt("subWeapon", 0);
+      entry.add_attack_skill_ = skill["addAttack"].GetInt("skill", 0);
+      entry.add_attack_type_ = skill["addAttack"].GetInt("type", 0);
 
       const WzProperty req = skill["req"];
       entry.req_user_level_ = ReqUserLevel{

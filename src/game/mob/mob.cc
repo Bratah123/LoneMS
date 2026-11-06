@@ -44,6 +44,9 @@ constexpr int64_t kHpPercentFull = 100;
 // MobStat::DecodeTemporary 0xD29020 expires a block at now + 500 * t
 constexpr int64_t kMobStatTimeUnitMillis = 500;
 
+// The attack's target byte keeps 7 bits of CMob +2124
+constexpr uint8_t kMaxCalcDamageStatRefreshes = 0x7F;
+
 bool HasAppearOption(const MobAppearType appear) {
   return appear == MobAppearType::kRevived || static_cast<int8_t>(appear) >= 0;
 }
@@ -256,6 +259,7 @@ MobStatFlags Mob::ResetTemporaryStat(const MobStatFlags& flags) {
   temporary_stat_count_ = kept;
   if (!reset.IsEmpty()) {
     ++calc_damage_stat_index_;
+    calc_damage_stat_refreshes_ = 0;
   }
   return reset;
 }
@@ -423,6 +427,7 @@ const MobTemporaryStatEntry* Mob::GetTemporaryStat(
 MobStatFlags Mob::SetTemporaryStat(
     const std::span<const MobTemporaryStatEntry> entries) {
   MobStatFlags changed;
+  bool refresh_only = true;
   for (const MobTemporaryStatEntry& entry : entries) {
     if (!IsSupportedMobTemporaryStat(entry.stat)) {
       util::LogWarn("[Mob] the server does not write stat {}'s trailer",
@@ -439,6 +444,11 @@ MobStatFlags Mob::SetTemporaryStat(
         continue;
       }
       ++temporary_stat_count_;
+      refresh_only = false;
+    } else if (const MobTemporaryStatEntry& held = temporary_stats_[index];
+               held.value != entry.value || held.reason != entry.reason ||
+               held.extra != entry.extra) {
+      refresh_only = false;
     }
     temporary_stats_[index] = entry;
     temporary_flags_.Set(entry.stat);
@@ -446,6 +456,11 @@ MobStatFlags Mob::SetTemporaryStat(
   }
   if (!changed.IsEmpty()) {
     ++calc_damage_stat_index_;
+    calc_damage_stat_refreshes_ =
+        refresh_only
+            ? static_cast<uint8_t>(std::min<int>(
+                  calc_damage_stat_refreshes_ + 1, kMaxCalcDamageStatRefreshes))
+            : uint8_t{0};
   }
   return changed;
 }
@@ -467,6 +482,7 @@ MobStatFlags Mob::ResetExpiredTemporaryStats(
   temporary_stat_count_ = kept;
   if (!reset.IsEmpty()) {
     ++calc_damage_stat_index_;
+    calc_damage_stat_refreshes_ = 0;
   }
   return reset;
 }

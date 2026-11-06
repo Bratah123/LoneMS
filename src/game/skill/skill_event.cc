@@ -115,6 +115,8 @@ std::string_view SkillEventName(const SkillEvent event) {
       return "kSummonedAllyHit";
     case SkillEvent::kSkillCostPaid:
       return "kSkillCostPaid";
+    case SkillEvent::kComboRequest:
+      return "kComboRequest";
     case SkillEvent::kCount:
       break;
   }
@@ -176,6 +178,11 @@ void SkillValues::Clear(const int32_t skill_id) {
 int32_t GetDragonFury(const SkillValues& values) {
   return static_cast<int32_t>(
       values.Get(SkillIdValue(kDragonFurySkill), kDragonFuryValue));
+}
+
+int32_t GetAranCombo(const SkillValues& values) {
+  return static_cast<int32_t>(
+      values.Get(SkillIdValue(kAranComboSkill), kAranComboValue));
 }
 
 uint8_t GetPassiveEffectFlags(const SkillValues& values) {
