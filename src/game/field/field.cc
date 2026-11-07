@@ -711,6 +711,7 @@ std::optional<combat::AttackResult> Field::OnUserAttack(
       .targets = std::span(damaging_targets).first(damaging_count)};
   skill::RunSkillEvents(user, skill::SkillEvent::kAttackDamaging, damaging);
 
+  // As in GMS, remote viewers never see area dot damage: CP 109 has no peer
   if (!request.area_dot && user.TakeRemoteRelay(now, false)) {
     user_pool_.BroadcastCoalesced(
         net::packets::user_remote::UserAttack(

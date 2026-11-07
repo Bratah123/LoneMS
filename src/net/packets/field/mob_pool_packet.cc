@@ -25,6 +25,12 @@ constexpr uint8_t kMobAffectedByUserSkill = 1;
 constexpr uint32_t kUnknownStealEffectValue = 0;
 // CMob::OnDamaged 0xAE9030 type. 2 draws nothing, 0 draws the number
 constexpr uint8_t kMobDamagedShown = 0;
+// CMobTemplate::IsMinion 0xA93250 tests the template id / 10000
+constexpr int32_t kMobTemplateCategoryDivisor = 10000;
+// CMobTemplate::IsMinion 0xA93250 first category, OnDamaged reads the HP
+constexpr int32_t kFirstMinionTemplateCategory = 250;
+// CMobTemplate::IsMinion 0xA93250 second category, OnDamaged reads the HP
+constexpr int32_t kLastMinionTemplateCategory = 251;
 // MobStat::Reset 0xD107F0 burn removals: no reader, LP 768 empties the list
 constexpr uint32_t kNoBurnedRemovals = 0;
 
@@ -120,7 +126,10 @@ OutPacket MobDamaged(const game::mob::Mob& mob, const int32_t amount) {
   packet.Encode4(mob.object_id());
   packet.Encode1(kMobDamagedShown);
   packet.Encode4(static_cast<uint32_t>(amount));
-  if (mob.mob_template().damaged_by_mob() != 0) {
+  const int32_t category = mob.template_id() / kMobTemplateCategoryDivisor;
+  if (mob.mob_template().damaged_by_mob() != 0 ||
+      category == kFirstMinionTemplateCategory ||
+      category == kLastMinionTemplateCategory) {
     packet.Encode4(static_cast<uint32_t>(mob.client_hp()));
     packet.Encode4(static_cast<uint32_t>(mob.client_max_hp()));
   }
