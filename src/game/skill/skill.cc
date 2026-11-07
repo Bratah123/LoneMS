@@ -73,6 +73,15 @@ constexpr auto kHeroPartySkills = std::to_array<SkillId>({
     SkillId::kEvan9HeroicMemories,
 });
 
+// The Skill.wz text of each: applies to any Resistance member of the party
+constexpr auto kResistancePartySkills = std::to_array<SkillId>({
+    SkillId::kDSlayer4ForLiberty,
+    SkillId::kDAvenger4ForLiberty,
+    SkillId::kBMage4ForLiberty,
+    SkillId::kWildHunter4ForLiberty,
+    SkillId::kMechanic4ForLiberty,
+});
+
 // DoActiveSkill 0x154D7C0 lets these past Seal and Stun beside Hero's Will
 constexpr std::array kSealExemptSkills = {SkillId::kSniperPainKiller,
                                           SkillId::kCommonCleansingRing};
@@ -178,6 +187,10 @@ constexpr std::array kFinalAttackUpgrades = {
     FinalAttackUpgrade{.skill = SkillId::kAran2FinalAttack,
                        .upgrade = SkillId::kAran4AdvancedFinalAttack,
                        .prop_hyper = std::nullopt},
+    // Skill.wz lists only 33100009, is_final_attack_shoot 0xC6D341 both
+    FinalAttackUpgrade{.skill = SkillId::kWildHunter2FinalAttack,
+                       .upgrade = SkillId::kWildHunter4AdvancedFinalAttack,
+                       .prop_hyper = std::nullopt},
 };
 
 // get_final_attack_during_cooltime_skill 0xC6D370 / 0xC6D350 by job
@@ -216,9 +229,36 @@ constexpr auto kTeleportMasteryLookupOrder = std::to_array<int32_t>({
     SkillIdValue(SkillId::kFlameWizard3TeleportMastery),
 });
 
-// The explorer mage skills of is_affectedarea_repeat_attack 0xC71FA0
-constexpr std::array kAreaDotSkills = {SkillId::kWizardFirePoisonIgnite,
-                                       SkillId::kWizardThunderColdChillingStep};
+// is_distortion_field_skill 0xC6C690 lists it, Skill.wz has no entry
+constexpr int32_t kUnknownDistortionFieldSkill33121012 = 33121012;
+
+// is_affectedarea_repeat_attack 0xC71FA0, is_distortion_field_skill 0xC6C690
+constexpr auto kAreaDotSkills = std::to_array<int32_t>({
+    SkillIdValue(SkillId::kWizardFirePoisonIgnite),
+    SkillIdValue(SkillId::kWizardThunderColdChillingStep),
+    SkillIdValue(SkillId::kPhantom4RoseCarteFinale),
+    SkillIdValue(SkillId::kPhantom4CarteRoseFinale),
+    SkillIdValue(SkillId::kKaiser4InfernoBreathTile),
+    SkillIdValue(SkillId::kKaiser4InfernoBreath1105),
+    SkillIdValue(SkillId::kKaiser4InfernoBreath1222),
+    SkillIdValue(SkillId::kZero4AdvancedEarthBreak),
+    SkillIdValue(SkillId::kZero4MegaGroundbreakerElectricField),
+    SkillIdValue(SkillId::kZero4SevereStormBreakShockField),
+    SkillIdValue(SkillId::kBeastTamerMajesticTrumpet),
+    SkillIdValue(SkillId::kBeastTamer2ThunderTrail),
+    SkillIdValue(SkillId::kWildHunter3HuntingAssistantUnit),
+    kUnknownDistortionFieldSkill33121012,
+    SkillIdValue(SkillId::kWildHunter4DrillSalvo),
+    SkillIdValue(SkillId::kMechanic4DistortionBomb),
+});
+
+// is_distortion_field_skill 0xC6C690 compares against exactly these ids
+constexpr auto kDistortionFieldSkills = std::to_array<int32_t>({
+    SkillIdValue(SkillId::kWildHunter3HuntingAssistantUnit),
+    kUnknownDistortionFieldSkill33121012,
+    SkillIdValue(SkillId::kWildHunter4DrillSalvo),
+    SkillIdValue(SkillId::kMechanic4DistortionBomb),
+});
 
 constexpr std::array kSkillUsePointSkills = {
     SkillId::kPriestMysticDoor,      SkillId::kPriestHolyFountain,
@@ -236,7 +276,8 @@ constexpr std::array kSkillUseInnerTrailerSkills = {
 constexpr std::array kSkillUseTickSkills = {
     SkillId::kArchmageThunderColdFreezingBreath};
 
-constexpr std::array kPreparedSkills = {SkillId::kMageFirePoisonExplosion};
+constexpr std::array kPreparedSkills = {SkillId::kMageFirePoisonExplosion,
+                                        SkillId::kDSlayer2ChaosLock};
 
 // is_keydown_skill 0x6E7D20 compares against exactly these ids
 constexpr auto kKeydownSkills = std::to_array<SkillId>({
@@ -596,6 +637,7 @@ constexpr auto kPartyStatChangeSkills = std::to_array<SkillId>({
     SkillId::kLuminous4MapleWarrior,
     SkillId::kLuminous4HeroicMemories,
     SkillId::kDSlayer4MapleWarrior,
+    SkillId::kDSlayer4ForLiberty,
     SkillId::kDAvenger4MapleWarrior,
     SkillId::kDAvenger4ForLiberty,
     SkillId::kBMage4MapleWarrior,
@@ -657,6 +699,35 @@ constexpr auto kFieldTransferSkills = std::to_array<SkillId>({
     SkillId::kBeastTamerJrHomewardBound,
 });
 static_assert(std::ranges::is_sorted(kFieldTransferSkills));
+// get_flashjump_skill_id 0xC71BB0 returns these, by job and vehicle
+constexpr auto kFlashJumpSkills = std::to_array<SkillId>({
+    SkillId::kSwordmanWarLeap,
+    SkillId::kArcherDoubleJump8,
+    SkillId::kRogueFlashJump1011,
+    SkillId::kRogueFlashJump1014,
+    SkillId::kJettSpaceWalk,
+    SkillId::kGunslingerWings1011,
+    SkillId::kNoblesseElementalShiftHighJump,
+    SkillId::kFlameWizardFirewalk1027,
+    SkillId::kUnknownMercedesJrSkill1181,
+    SkillId::kAranCombatStep,
+    SkillId::kMercedesGlideBlast,
+    SkillId::kPhantomPhantomSwiftness,
+    SkillId::kUnknownDSlayerJrSkill183,
+    SkillId::kWildHunterDoubleJump,
+    SkillId::kWildHunterGraviboots,
+    SkillId::kResHybridPropulsionBurst,
+    SkillId::kMichael1WeightlessHeart,
+    SkillId::kKaiser1AirLift,
+    SkillId::kABurster1FeatherHop,
+    SkillId::kUnknownCommonSkill1143,
+    SkillId::kCommonFlashJump,
+    SkillId::kUnknownCommonSkill1416,
+    SkillId::kBeastTamerJrGuardianLeap,
+});
+static_assert(std::ranges::is_sorted(kFlashJumpSkills));
+// get_flashjump_skill_id 0xC71E0C: a novice root's ice knight double jump
+constexpr int32_t kIceDoubleJumpSkillNumber = 1098;
 // DoActiveSkill_FieldTransfer 0x1536F42: KMST FIELDOPT_PORTALSCROLLLIMIT
 constexpr uint32_t kFieldOptPortalScrollLimit = 0x20;
 // 0x1536F8F: KMST FIELDOPT_SPECIFICPORTALSCROLLLIMIT, for a named field
@@ -977,6 +1048,7 @@ bool IsTargetMobSkill(const int32_t skill_id) {
     case SkillId::kPaladinMagicCrash:
     case SkillId::kDarkKnightMagicCrash:
     case SkillId::kMichael3MagicCrash:
+    case SkillId::kDSlayer2ChaosLock:
       return true;
     default:
       return false;
@@ -986,6 +1058,16 @@ bool IsTargetMobSkill(const int32_t skill_id) {
 bool IsSkillUseWithoutConsume(const int32_t skill_id) {
   return skill_id == SkillIdValue(SkillId::kBishopHeavenDoor1055) ||
          skill_id == SkillIdValue(SkillId::kViperPowerUnity1055);
+}
+
+bool IsFlashJumpSkill(const int32_t skill_id) {
+  const int32_t root = GetSkillRoot(skill_id);
+  if (skill_id % kSkillsPerRoot == kIceDoubleJumpSkillNumber &&
+      GetNoviceSkillRoot(root) == root) {
+    return true;
+  }
+  return std::ranges::binary_search(kFlashJumpSkills,
+                                    static_cast<SkillId>(skill_id));
 }
 
 bool IsFieldTransferSkill(const int32_t skill_id) {
@@ -1228,10 +1310,12 @@ std::optional<BuffPlan> PlanGenericBuff(
   const wz::SkillLevelData data = skill.GetLevelData(level);
   BuffPlan plan;
   // is_event_vehicle_skill 0xC77BE0: a vehicleID skill mounts that vehicle
-  if (data.valid() && skill.vehicle_id() != 0) {
+  const int32_t vehicle =
+      skill.vehicle_id() != 0 ? skill.vehicle_id() : skill.taming_mob();
+  if (data.valid() && vehicle != 0) {
     plan.stats[plan.count++] = stat::MakeTwoStateTemporaryStat(
-        Cts::kRideVehicle, skill.vehicle_id(), skill.skill_id(),
-        kRideVehicleNoExpire, now);
+        Cts::kRideVehicle, vehicle, skill.skill_id(), kRideVehicleNoExpire,
+        now);
     return plan;
   }
   if (!data.valid() || skill.passive() || data.time() <= 0) {
@@ -1509,6 +1593,11 @@ std::expected<FinalAttackGrant, FinalAttackError> PlanFinalAttack(
     if (final_level.refused() || skill == nullptr) {
       continue;
     }
+    // Chaos Lock 31101002 lists Physical Training 31100005, which deals none
+    if (!skill->Has(wz::SkillField::kDamage) &&
+        !skill->Has(wz::SkillField::kFixDamage)) {
+      continue;
+    }
     int32_t final_skill_id = final_attack.skill_id;
     int32_t prop_bonus = 0;
     for (const FinalAttackUpgrade& upgrade : kFinalAttackUpgrades) {
@@ -1554,6 +1643,8 @@ std::expected<FinalAttackGrant, FinalAttackError> PlanFinalAttack(
       continue;
     }
     const wz::SkillLevelData data = skill->GetLevelData(level);
+    // Silent Rampage's x, which no client code reads, raises the server roll
+    prop_bonus += temporary.GetValue(Cts::kFinalAttackProp);
     const int32_t prop =
         skill->Has(wz::SkillField::kProp) ? data.prop() + prop_bonus : kPercent;
     if (rng.NextInt(1, kPercent) > prop) {
@@ -1665,7 +1756,11 @@ std::span<const int32_t> GetTeleportMasteryLookupOrder() {
 }
 
 bool IsAreaDotSkill(const int32_t skill_id) {
-  return std::ranges::contains(kAreaDotSkills, static_cast<SkillId>(skill_id));
+  return std::ranges::contains(kAreaDotSkills, skill_id);
+}
+
+bool IsDistortionFieldSkill(const int32_t skill_id) {
+  return std::ranges::contains(kDistortionFieldSkills, skill_id);
 }
 
 bool HasSkillUsePoint(const int32_t skill_id) {
@@ -1751,6 +1846,9 @@ bool CanReceivePartySkill(const int32_t skill_id, const int32_t member_job) {
   const auto id = static_cast<SkillId>(skill_id);
   if (std::ranges::contains(kHeroPartySkills, id)) {
     return job::IsJobRace(member_job, JobRace::kThird);
+  }
+  if (std::ranges::contains(kResistancePartySkills, id)) {
+    return job::IsJobRace(member_job, JobRace::kResistance);
   }
   return !std::ranges::contains(kExplorerPartySkills, id) ||
          job::IsJobRace(member_job, JobRace::kNormal);

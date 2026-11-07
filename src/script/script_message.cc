@@ -37,6 +37,9 @@ enum class DirectionAskResult : uint8_t { kRefused = 0, kDone = 1 };
 // A refused camera move or zoom took no time
 constexpr int32_t kRefusedCameraTime = 0;
 
+// CUserLocal::UpdateVideo 0x14A3A60 sends 1 at the end, 0 when it failed
+enum class VideoResult : uint8_t { kFailed = 0, kEnded = 1 };
+
 // OnSay 0xC44098: CUtilDlgEx ctor 0x15D8BA0 keeps it at +5488 as a delay
 constexpr uint32_t kSayNoDelay = 0;
 
@@ -365,10 +368,41 @@ std::expected<ScriptAnswer, AnswerReject> MonologueAsk::Validate(
   return Finish(packet, SayNext{});
 }
 
-bool IsDirectionAnswer(const uint8_t type) {
-  return type == static_cast<uint8_t>(DirectionAnswerType::kInGameDirection) ||
-         type == static_cast<uint8_t>(DirectionAnswerType::kMonologue);
+std::expected<ScriptAnswer, AnswerReject> VideoAsk::Validate(
+    net::InPacket& packet) {
+  const auto result = static_cast<VideoResult>(packet.Decode1());
+  if (packet.failed() ||
+      (result != VideoResult::kFailed && result != VideoResult::kEnded)) {
+    return std::unexpected(AnswerReject::kMalformed);
+  }
+  return Finish(packet, result == VideoResult::kEnded);
 }
+
+bool ResumesOnExpiry(const DirectionMessage& message) {
+  return std::holds_alternative<VideoAsk>(message);
+}
+
+bool IsDirectionAnswer(const uint8_t type) {
+  return type == std::to_underlying(DirectionAnswerType::kInGameDirection) ||
+         type == std::to_underlying(DirectionAnswerType::kMonologue) ||
+         type == std::to_underlying(DirectionAnswerType::kVideoByScript);
+}
+
+namespace {
+
+DirectionAnswerType ExpectedAnswerType(const DirectionAsk&) {
+  return DirectionAnswerType::kInGameDirection;
+}
+
+DirectionAnswerType ExpectedAnswerType(const MonologueAsk&) {
+  return DirectionAnswerType::kMonologue;
+}
+
+DirectionAnswerType ExpectedAnswerType(const VideoAsk&) {
+  return DirectionAnswerType::kVideoByScript;
+}
+
+}  // namespace
 
 std::expected<ScriptAnswer, AnswerReject> ValidateDirectionAnswer(
     const DirectionMessage& message, net::InPacket& packet) {
@@ -376,10 +410,8 @@ std::expected<ScriptAnswer, AnswerReject> ValidateDirectionAnswer(
   if (packet.failed()) {
     return std::unexpected(AnswerReject::kMalformed);
   }
-  const DirectionAnswerType expected =
-      std::holds_alternative<MonologueAsk>(message)
-          ? DirectionAnswerType::kMonologue
-          : DirectionAnswerType::kInGameDirection;
+  const DirectionAnswerType expected = std::visit(
+      [](const auto& value) { return ExpectedAnswerType(value); }, message);
   if (type != expected) {
     return std::unexpected(AnswerReject::kWrongType);
   }

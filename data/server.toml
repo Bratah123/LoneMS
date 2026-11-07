@@ -23,6 +23,13 @@ channel_world_stride = 100
 cash_shop = 8786
 chat = 8483
 
+# The GM letter for characters of level 11 to 199, index 0 turns it off
+# It opens by itself once, then again only after index is raised
+# The letter window shows url in its web view
+[gm_board]
+index = 0
+url = ""
+
 # The classes that are avaiable for character creation
 [races]
 explorer = true
@@ -30,7 +37,7 @@ cygnus = false
 aran = true
 evan = true
 mercedes = false
-demon_slayer = false
+demon_slayer = true
 phantom = false
 dual_blade = true
 mihile = false
@@ -45,4 +52,4 @@ jett = false
 hayato = false
 kanna = false
 beast_tamer = false
-resistance = false
+resistance = true

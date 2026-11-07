@@ -9,12 +9,21 @@
 #include "game/field/field_state.h"
 #include "game/field/object_slots.h"
 #include "game/field/pool/user_pool.h"
+#include "game/skill/skill_id.h"
 #include "net/packets/field/affected_area_packet.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "wz/skill_info.h"
 
 namespace lonems::game::field {
+
+namespace {
+
+// OnAffectedAreaCreated 0x4C6990 sets the z / s phases only for this skill
+constexpr int32_t kAssistHuntingSkill =
+    skill::SkillIdValue(skill::SkillId::kWildHunter3HuntingAssistantUnit);
+
+}  // namespace
 
 bool AffectedAreaRect::Contains(const FieldPoint point,
                                 const int32_t slack) const {
@@ -33,6 +42,55 @@ std::optional<AffectedAreaRect> MakeSkillRect(const wz::SkillLevelData& data,
       .top = point.y + data.lt_y(),
       .right = point.x + (left ? data.rb_x() : -data.lt_x()),
       .bottom = point.y + data.rb_y()};
+}
+
+std::optional<AffectedAreaPhase> GetAffectedAreaPhase(
+    const int32_t skill_id, const wz::SkillLevelData& data) {
+  if (skill_id != kAssistHuntingSkill) {
+    return std::nullopt;
+  }
+  return AffectedAreaPhase{.attack = std::chrono::seconds(data.z()),
+                           .reload = std::chrono::seconds(data.s())};
+}
+
+bool AffectedArea::IsInAttackPhase(
+    const AffectedAreaClock::time_point now,
+    const AffectedAreaClock::duration slack) const {
+  if (!phase) {
+    return true;
+  }
+  const AffectedAreaClock::duration period = phase->attack + phase->reload;
+  if (period <= AffectedAreaClock::duration::zero() || now < created) {
+    return true;
+  }
+  return (now - created) % period < phase->attack + slack;
+}
+
+const AffectedArea* AffectedAreaPool::CreateSkillArea(
+    const uint32_t owner_id, const wz::SkillEntry& skill, const int32_t level,
+    const FieldPoint point, const bool left,
+    const std::optional<AffectedAreaPhase> phase,
+    const AffectedAreaClock::time_point now, const UserPool& users) {
+  const wz::SkillLevelData data = skill.GetLevelData(level);
+  const std::optional<AffectedAreaRect> rect = MakeSkillRect(data, point, left);
+  if (!rect) {
+    util::LogWarn("[AffectedArea] {} skill {} level {} refused: no rect",
+                  owner_id, skill.skill_id(), level);
+    return nullptr;
+  }
+  AffectedArea area;
+  area.type = AffectedAreaType::kUserSkill;
+  area.owner_id = owner_id;
+  area.skill_id = skill.skill_id();
+  area.level = static_cast<uint8_t>(level);
+  area.rect = *rect;
+  area.x = static_cast<int16_t>(point.x);
+  area.y = static_cast<int16_t>(point.y);
+  area.flip = !left;
+  area.created = now;
+  area.expires = now + std::chrono::seconds(data.time());
+  area.phase = phase;
+  return Create(area, users);
 }
 
 const AffectedArea* AffectedAreaPool::Create(AffectedArea area,

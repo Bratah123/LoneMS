@@ -257,6 +257,8 @@ enum class Race : int32_t {
 [[nodiscard]] bool IsZeroJob(int32_t job);
 [[nodiscard]] bool IsDemonJob(int32_t job);
 [[nodiscard]] bool IsDSlayerJob(int32_t job);
+// CUser::Init 0x147FA54: the default wing item of a demon job, 0 for others
+[[nodiscard]] int32_t GetDefaultWingItem(int32_t job);
 [[nodiscard]] bool IsMichaelJob(int32_t job);
 [[nodiscard]] bool IsAngelicBursterJob(int32_t job);
 [[nodiscard]] bool IsXenonJob(int32_t job);

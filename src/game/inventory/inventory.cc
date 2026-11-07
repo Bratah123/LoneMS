@@ -675,6 +675,14 @@ bool IsAbleToEquip(const wz::ItemTemplate& item,
   return IsAbleToEquip(wz::MakeEquipItem(item), equip, check);
 }
 
+bool IsJobAllowed(const int32_t job, const wz::ItemTemplate& item) {
+  if (const wz::EquipItem* equip_item =
+          wz::ItemInfo::Get().GetEquipItem(item)) {
+    return IsJobAllowed(job, *equip_item);
+  }
+  return IsJobAllowed(job, wz::MakeEquipItem(item));
+}
+
 bool IsAbleToEquip(const wz::EquipItem& item, const item::ItemSlotEquip& equip,
                    const EquipCheck& check) {
   const int32_t item_id = item.item_id;

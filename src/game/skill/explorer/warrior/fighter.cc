@@ -151,8 +151,8 @@ LONEMS_SKILL_EVENT(SkillId::kFighterRage, SkillEvent::kMobHitReflected) {
   if (mob == nullptr || mob->dead()) {
     return;
   }
-  const int64_t by_hp =
-      int64_t{hit.hp_before_hit} * skill.GetLevelData(level).y() / kPercent;
+  const int64_t by_hp = int64_t{std::min(hit.hit_damage, hit.hp_before_hit)} *
+                        skill.GetLevelData(level).y() / kPercent;
   const int64_t amount =
       std::min({int64_t{hit.damage}, by_hp, mob->max_hp() / 2});
   if (amount < hit.damage) {

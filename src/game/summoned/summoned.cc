@@ -10,10 +10,12 @@
 #include <span>
 #include <string_view>
 #include <system_error>
+#include <utility>
 #include <vector>
 
 #include "game/character/avatar_look.h"
 #include "game/constants/summoned_constants.h"
+#include "game/job/job.h"
 #include "game/skill/skill_id.h"
 #include "game/stat/basic_stat.h"
 #include "game/summoned/summoned_handler.h"
@@ -40,7 +42,7 @@ constexpr auto kUnsupportedSummonedSkills = std::to_array<SkillId>({
 });
 static_assert(std::ranges::is_sorted(kUnsupportedSummonedSkills));
 
-// The Wild Hunter jaguars CSummoned::ChangeType switches between ride types
+// is_wildhunter_summon_jaguar 0x583730
 constexpr int32_t kFirstJaguarSkill =
     skill::SkillIdValue(SkillId::kWildHunterSummonJaguar1007);
 constexpr int32_t kLastJaguarSkill =
@@ -72,11 +74,46 @@ constexpr uint8_t kActionMask = 0x7F;
 constexpr uint8_t kCountNibbleBits = 4;
 constexpr uint8_t kCountNibbleMask = 0x0F;
 
+// LoadAttackInfo 0xD65110 names an AIType 0 action by its number: skill1 is 8
+constexpr uint8_t kFirstSkillAction = 8;
+// TryDoingJaguarSkill 0xD5E630 sends actions 8 to 13, skill1 to skill6
+constexpr int32_t kSkillActionCount = 6;
+
 struct SummonedSkillEntry {
   int32_t skill_id = 0;
   SummonedType type;
   SummonedAttackInfo attack;
 };
+
+struct SummonedActionInfoEntry {
+  int32_t skill_id = 0;
+  uint8_t action = 0;
+  SummonedAttackInfo attack;
+
+  [[nodiscard]] auto key() const { return std::pair(skill_id, action); }
+};
+
+struct SummonedSkillTables {
+  std::vector<SummonedSkillEntry> skills;
+  std::vector<SummonedActionInfoEntry> action_infos;
+};
+
+// One summon/<action>/info: mobCount, attackCount (1 when absent) and range
+SummonedAttackInfo ReadAttackInfo(const wz::WzProperty info) {
+  SummonedAttackInfo attack{.mob_count = info.GetInt("mobCount", 0),
+                            .attack_count = info.GetInt("attackCount", 1)};
+  const wz::WzProperty range = info["range"];
+  if (range["lt"].valid() && range["rb"].valid()) {
+    const wz::WzVector lt = range["lt"].GetVector();
+    const wz::WzVector rb = range["rb"].GetVector();
+    attack.has_range = true;
+    attack.lt_x = lt.x;
+    attack.lt_y = lt.y;
+    attack.rb_x = rb.x;
+    attack.rb_y = rb.y;
+  }
+  return attack;
+}
 
 // summon/attack1/info, ..., die/info: the most mobs and the union range
 SummonedAttackInfo AttackInfoFromSummonNode(const wz::WzProperty summon) {
@@ -90,31 +127,58 @@ SummonedAttackInfo AttackInfoFromSummonNode(const wz::WzProperty summon) {
     if (!info.valid()) {
       continue;
     }
-    attack.mob_count = std::max(attack.mob_count, info.GetInt("mobCount", 0));
-    attack.attack_count =
-        std::max(attack.attack_count, info.GetInt("attackCount", 1));
-    const wz::WzProperty range = info["range"];
-    if (!range["lt"].valid() || !range["rb"].valid()) {
+    const SummonedAttackInfo read = ReadAttackInfo(info);
+    attack.mob_count = std::max(attack.mob_count, read.mob_count);
+    attack.attack_count = std::max(attack.attack_count, read.attack_count);
+    if (!read.has_range) {
       continue;
     }
-    const wz::WzVector lt = range["lt"].GetVector();
-    const wz::WzVector rb = range["rb"].GetVector();
     if (!attack.has_range) {
       attack = SummonedAttackInfo{.mob_count = attack.mob_count,
                                   .attack_count = attack.attack_count,
                                   .has_range = true,
-                                  .lt_x = lt.x,
-                                  .lt_y = lt.y,
-                                  .rb_x = rb.x,
-                                  .rb_y = rb.y};
+                                  .lt_x = read.lt_x,
+                                  .lt_y = read.lt_y,
+                                  .rb_x = read.rb_x,
+                                  .rb_y = read.rb_y};
       continue;
     }
-    attack.lt_x = std::min(attack.lt_x, lt.x);
-    attack.lt_y = std::min(attack.lt_y, lt.y);
-    attack.rb_x = std::max(attack.rb_x, rb.x);
-    attack.rb_y = std::max(attack.rb_y, rb.y);
+    attack.lt_x = std::min(attack.lt_x, read.lt_x);
+    attack.lt_y = std::min(attack.lt_y, read.lt_y);
+    attack.rb_x = std::max(attack.rb_x, read.rb_x);
+    attack.rb_y = std::max(attack.rb_y, read.rb_y);
   }
   return attack;
+}
+
+// The CP 503 action of summon/skill1 .. skill6
+std::optional<uint8_t> SkillActionOf(const std::string_view name) {
+  constexpr std::string_view kSkillPrefix = "skill";
+  if (!name.starts_with(kSkillPrefix)) {
+    return std::nullopt;
+  }
+  const std::string_view digits = name.substr(kSkillPrefix.size());
+  int32_t index = 0;
+  const auto [end, error] =
+      std::from_chars(digits.data(), digits.data() + digits.size(), index);
+  if (error != std::errc{} || end != digits.data() + digits.size() ||
+      index < 1 || index > kSkillActionCount) {
+    return std::nullopt;
+  }
+  return static_cast<uint8_t>(kFirstSkillAction + index - 1);
+}
+
+void AddActionInfos(const int32_t skill_id, const wz::WzProperty summon,
+                    std::vector<SummonedActionInfoEntry>& out) {
+  for (const wz::WzProperty action : summon) {
+    const std::optional<uint8_t> number = SkillActionOf(action.name());
+    const wz::WzProperty info = action["info"];
+    if (number && info.valid()) {
+      out.push_back(SummonedActionInfoEntry{.skill_id = skill_id,
+                                            .action = *number,
+                                            .attack = ReadAttackInfo(info)});
+    }
+  }
 }
 
 std::optional<int32_t> ParseSkillId(const std::string_view text) {
@@ -143,11 +207,11 @@ SummonedType TypeFromSummonNode(const wz::WzProperty summon) {
   return type;
 }
 
-std::vector<SummonedSkillEntry> BuildSummonedSkills() {
-  std::vector<SummonedSkillEntry> skills;
+SummonedSkillTables BuildSummonedSkills() {
+  SummonedSkillTables tables;
   const wz::WzPackage* package = wz::GameData::Get().package("Skill.wz");
   if (package == nullptr) {
-    return skills;
+    return tables;
   }
   for (const wz::WzProperty image : package->root()) {
     for (const wz::WzProperty skill : image["skill"]) {
@@ -156,28 +220,36 @@ std::vector<SummonedSkillEntry> BuildSummonedSkills() {
         continue;
       }
       if (const std::optional<int32_t> id = ParseSkillId(skill.name())) {
-        skills.push_back(
+        tables.skills.push_back(
             SummonedSkillEntry{.skill_id = *id,
                                .type = TypeFromSummonNode(summon),
                                .attack = AttackInfoFromSummonNode(summon)});
+        AddActionInfos(*id, summon, tables.action_infos);
       }
     }
   }
+  std::vector<SummonedSkillEntry>& skills = tables.skills;
   std::ranges::sort(skills, {}, &SummonedSkillEntry::skill_id);
   const auto [first, last] =
       std::ranges::unique(skills, {}, &SummonedSkillEntry::skill_id);
   skills.erase(first, last);
   skills.shrink_to_fit();
-  return skills;
+  std::vector<SummonedActionInfoEntry>& actions = tables.action_infos;
+  std::ranges::sort(actions, {}, &SummonedActionInfoEntry::key);
+  const auto [first_action, last_action] =
+      std::ranges::unique(actions, {}, &SummonedActionInfoEntry::key);
+  actions.erase(first_action, last_action);
+  actions.shrink_to_fit();
+  return tables;
 }
 
-const std::vector<SummonedSkillEntry>& SummonedSkills() {
-  static const std::vector<SummonedSkillEntry> skills = BuildSummonedSkills();
-  return skills;
+const SummonedSkillTables& SummonedTables() {
+  static const SummonedSkillTables tables = BuildSummonedSkills();
+  return tables;
 }
 
 const SummonedSkillEntry* FindSummonedSkill(const int32_t skill_id) {
-  const std::vector<SummonedSkillEntry>& skills = SummonedSkills();
+  const std::vector<SummonedSkillEntry>& skills = SummonedTables().skills;
   const auto found = std::ranges::lower_bound(skills, skill_id, {},
                                               &SummonedSkillEntry::skill_id);
   return found != skills.end() && found->skill_id == skill_id ? &*found
@@ -199,11 +271,25 @@ const SummonedAttackInfo* GetSummonedAttackInfo(const int32_t skill_id) {
   return entry != nullptr ? &entry->attack : nullptr;
 }
 
+const SummonedAttackInfo* GetSummonedActionAttackInfo(const int32_t skill_id,
+                                                      const uint8_t action) {
+  const std::vector<SummonedActionInfoEntry>& actions =
+      SummonedTables().action_infos;
+  const auto key = std::pair(skill_id, action);
+  const auto found =
+      std::ranges::lower_bound(actions, key, {}, &SummonedActionInfoEntry::key);
+  return found != actions.end() && found->key() == key ? &found->attack
+                                                       : nullptr;
+}
+
 bool IsSupportedSummonedSkill(const int32_t skill_id) {
   return IsSummonedSkill(skill_id) &&
          !std::ranges::binary_search(kUnsupportedSummonedSkills,
-                                     static_cast<SkillId>(skill_id)) &&
-         (skill_id < kFirstJaguarSkill || skill_id > kLastJaguarSkill);
+                                     static_cast<SkillId>(skill_id));
+}
+
+bool IsWildHunterSummonJaguar(const int32_t skill_id) {
+  return skill_id >= kFirstJaguarSkill && skill_id <= kLastJaguarSkill;
 }
 
 bool IsSummonedHitWithMobId(const int32_t skill_id) {
@@ -245,7 +331,7 @@ SummonedType GetDefaultSummonedType(const wz::SkillEntry& skill) {
   return entry != nullptr ? entry->type : SummonedType{};
 }
 
-void LoadSummonedSkills() { static_cast<void>(SummonedSkills()); }
+void LoadSummonedSkills() { static_cast<void>(SummonedTables()); }
 
 bool IsUserCloneSummonedSkill(const int32_t skill_id) {
   return std::ranges::contains(kUserCloneSummonedSkills,
@@ -313,6 +399,10 @@ constexpr auto kSummonTimeHypers = std::to_array<SummonTimeHyper>({
      .hyper = skill::SkillId::kResHybrid4HypogramFieldPersist},
 });
 
+// CSummoned::Init 0xD601BD adds its y% to every Mechanic summon's time
+constexpr SkillId kSummonTimeRateSkill = SkillId::kMechanic4RobotMastery;
+constexpr int64_t kPercent = 100;
+
 }  // namespace
 
 int32_t GetAdvancedSummonTimeByHyper(const character::CharacterData& character,
@@ -328,6 +418,26 @@ int32_t GetAdvancedSummonTimeByHyper(const character::CharacterData& character,
   const stat::LearnedSkill hyper =
       stat::GetLearnedSkill(character, skill::SkillIdValue(found->hyper));
   return hyper.learned() ? std::max(hyper.data().time(), 0) : 0;
+}
+
+std::chrono::milliseconds GetSummonedDuration(
+    const character::CharacterData& character, const wz::SkillEntry& skill,
+    const uint8_t skill_level) {
+  const int32_t skill_id = skill.skill_id();
+  if (IsSummonedNoTerm(skill_id)) {
+    return std::chrono::milliseconds{0};
+  }
+  const std::chrono::milliseconds time =
+      std::chrono::seconds(std::max(skill.GetLevelData(skill_level).time(), 0));
+  int64_t rate = 0;
+  if (job::IsJobBranch(skill::GetSkillRoot(skill_id), job::Job::kMechanic)) {
+    const stat::LearnedSkill robot = stat::GetLearnedSkill(
+        character, skill::SkillIdValue(kSummonTimeRateSkill));
+    rate = robot.learned() ? robot.data().y() : 0;
+  }
+  return time + time * rate / kPercent +
+         std::chrono::seconds(
+             GetAdvancedSummonTimeByHyper(character, skill_id));
 }
 
 bool Summoned::IsExpired(const SummonedClock::time_point now) const {
@@ -452,9 +562,9 @@ void Summoned::EncodeInitData(
   packet.Encode2(static_cast<uint16_t>(y_));
   packet.Encode1(move_action_);
   packet.Encode2(foothold_);
-  packet.Encode1(static_cast<uint8_t>(type_.move_ability));
-  packet.Encode1(static_cast<uint8_t>(type_.assist_type));
-  packet.Encode1(static_cast<uint8_t>(enter));
+  packet.Encode1(std::to_underlying(type_.move_ability));
+  packet.Encode1(std::to_underlying(type_.assist_type));
+  packet.Encode1(std::to_underlying(enter));
   packet.Encode4(show_mob_id_);
   packet.Encode1(fly_mob_ ? 1 : 0);
   packet.Encode1(before_first_attack_ ? 1 : 0);

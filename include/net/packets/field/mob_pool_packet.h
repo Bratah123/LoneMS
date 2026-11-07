@@ -97,6 +97,10 @@ struct MobMoveInfo {
                                                 uint32_t character_id,
                                                 uint16_t delay);
 
+// CMob::OnTimeResist 0xAD5A40: each viewer's resist effect, a chat line
+[[nodiscard]] OutPacket MobTimeResist(uint32_t object_id, int32_t skill_id,
+                                      uint16_t seconds, uint32_t character_id);
+
 }  // namespace lonems::net::packets::mob_pool
 
 #endif  // LONEMS_NET_PACKETS_FIELD_MOB_POOL_PACKET_H_

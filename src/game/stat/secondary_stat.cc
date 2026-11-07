@@ -698,6 +698,8 @@ void SecondaryStat::SetFrom(const character::CharacterData& character,
   speed_ = std::max(speed_, kBaseSpeedJump);
   jump_ = std::max(jump_, kBaseSpeedJump);
   attack_item_option_.SetFrom(equipped, sets, options);
+  attack_socket_item_option_ = attack_item_option_;
+  attack_socket_item_option_.AddSocketOptions(equipped, options);
 }
 
 namespace {
@@ -1807,15 +1809,52 @@ struct RidingPhysics {
   bool own_bounds = false;
 };
 
+// CalcPhysicsElementsSub 0x16104FC reads 33110000 x, which v162.4 lacks
+constexpr int32_t kJaguarBoostSkill = 33110000;
+// CalcPhysicsElementsSub 0x1610524: the jaguar speed and jump start at -100
+constexpr int32_t kJaguarRidingStatBase = 100;
+
+// The x of a learned skill, 0 when it is not learned or absent
+int32_t LearnedX(const character::CharacterData& character,
+                 const int32_t skill_id) {
+  const LearnedSkill learned = GetLearnedSkill(character, skill_id);
+  return learned.learned() ? learned.data().x() : 0;
+}
+
+// CalcPhysicsElementsSub 0x16104FC, physics type 2: on foot bounds
+std::optional<RidingPhysics> CalcJaguarRidingPhysics(
+    const character::CharacterData& character, const SecondaryStat& secondary,
+    const TemporaryStats& temporary, const PassiveSkillData& psd,
+    const int32_t vehicle) {
+  const wz::ItemTemplate* item = wz::ItemInfo::Get().GetItem(vehicle);
+  const TamingMobTemplate* mob =
+      item != nullptr ? GetTamingMobTemplate(item->taming_mob()) : nullptr;
+  if (mob == nullptr) {
+    return std::nullopt;
+  }
+  const int32_t speed =
+      secondary.GetSpeed(character, temporary, psd.psd_speed) -
+      kJaguarRidingStatBase +
+      LearnedX(character,
+               skill::SkillIdValue(skill::SkillId::kWildHunterJaguarRider)) +
+      LearnedX(character, kJaguarBoostSkill) + mob->speed;
+  const int32_t jump = secondary.GetJump(temporary, psd.psd_jump) -
+                       kJaguarRidingStatBase + mob->jump;
+  return RidingPhysics{.speed = speed, .jump = jump, .own_bounds = false};
+}
+
 // CalcPhysicsElementsSub 0x1610120 on a vehicle. Morphs are not ported
 std::optional<RidingPhysics> CalcRidingPhysics(
     const character::CharacterData& character, const SecondaryStat& secondary,
     const TemporaryStats& temporary, const PassiveSkillData& psd) {
   const int32_t vehicle = temporary.GetValue(Cts::kRideVehicle);
-  if (!IsVehicle(vehicle) || IsMechanicVehicle(temporary) ||
-      (IsRidingSkillVehicle(temporary) &&
-       std::ranges::contains(kWildHunterJaguarVehicles, vehicle))) {
+  if (!IsVehicle(vehicle) || IsMechanicVehicle(temporary)) {
     return std::nullopt;
+  }
+  if (IsRidingSkillVehicle(temporary) &&
+      std::ranges::contains(kWildHunterJaguarVehicles, vehicle)) {
+    return CalcJaguarRidingPhysics(character, secondary, temporary, psd,
+                                   vehicle);
   }
   const wz::ItemTemplate* item = wz::ItemInfo::Get().GetItem(vehicle);
   const TamingMobTemplate* mob =

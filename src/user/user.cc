@@ -82,6 +82,7 @@
 #include "game/summoned/summoned.h"
 #include "game/summoned/summoned_handler.h"
 #include "net/client_socket.h"
+#include "net/opcodes.h"
 #include "net/packets/equipment_enchant/equipment_enchant_packet.h"
 #include "net/packets/familiar/familiar_packet.h"
 #include "net/packets/field/field_packet.h"
@@ -295,6 +296,7 @@ void User::OnEnterField(game::field::Field& field, const uint32_t field_id,
   micro_buff_count_ = 0;
   pending_dodge_ready_.reset();
   force_atom_permits_.Clear();
+  force_atom_rewards_.Clear();
   // The new CUserLocal starts with +0xD40C and +0xD408 clear
   ex_jablin_granted_ = false;
   // The new CUser has no dragon until its class sends one, and no glide
@@ -325,6 +327,8 @@ void User::OnLeaveField() {
   keydown_hold_.reset();
   repeat_skill_.reset();
   serial_attack_.reset();
+  bonus_attack_count_ = 0;
+  moving_shoot_prepare_skill_.reset();
   shot_body_permit_.reset();
   reserved_transfer_.reset();
   ReleaseDirectionModes();
@@ -983,6 +987,24 @@ bool User::IncMaxHp(const int32_t delta) {
   return true;
 }
 
+void User::SetBaseMaxMp(const int32_t max_mp) {
+  CharacterStat& stat = character_data_->mutable_character_stat();
+  const int32_t clamped =
+      std::clamp<int32_t>(max_mp, kMinMaxHpMp, game::constants::kMaxHpMp);
+  if (clamped == stat.max_mp) {
+    return;
+  }
+  stat.max_mp = clamped;
+  RecalcStats(game::stat::StatLayer::kBasic);
+  uint64_t flags = cs::kMmp;
+  if (stat.mp > basic_stat_.mmp) {
+    stat.mp = basic_stat_.mmp;
+    flags |= cs::kMp;
+  }
+  MarkDirty();
+  SendStatChanged(flags);
+}
+
 bool User::IncMaxMp(const int32_t delta) {
   CharacterStat& stat = character_data_->mutable_character_stat();
   const int64_t max_mp = int64_t{stat.max_mp} + delta;
@@ -1089,7 +1111,11 @@ bool User::SetJob(const int16_t job) {
   if (game::job::IsExtendSpJob(job)) {
     flags |= cs::kSp;
   }
-  if (game::character::IsNoManaJob(job) && (stat.mp != 0 || stat.max_mp != 0)) {
+  // Demon Fury is the MP of every Demon Slayer job, kept over an advancement
+  const bool keeps_fury =
+      game::job::IsDSlayerJob(old_job) && game::job::IsDSlayerJob(job);
+  if (game::character::IsNoManaJob(job) && !keeps_fury &&
+      (stat.mp != 0 || stat.max_mp != 0)) {
     stat.mp = 0;
     flags |= cs::kMp;
   }
@@ -1847,15 +1873,16 @@ std::optional<game::field::TransferTarget> User::OnSkillUseRequest(
   }
   const game::skill::SkillHandlerFunction handler =
       game::skill::FindSkillHandler(request.skill_id);
+  const bool flash_jump = game::skill::IsFlashJumpSkill(request.skill_id);
   const std::optional<game::skill::BuffPlan> buff =
-      handler == nullptr && !summon_skill && !transfer
+      handler == nullptr && !summon_skill && !transfer && !flash_jump
           ? game::skill::PlanGenericBuff(*skill, level, now)
           : std::nullopt;
   // DoActiveSkill_RepeatSkill 0x1547CB0 casts a super nova, whose attacks
   // TryDoingRepeatSkill sends with no cost
   const bool repeat_cast = game::combat::IsSuperNovaSkill(request.skill_id);
   if (handler == nullptr && !buff && !summon_skill && !repeat_cast &&
-      !transfer) {
+      !transfer && !flash_jump) {
     return refuse("no generic effect and no skill handler");
   }
   if (IsSkillCoolingDown(request.skill_id, now)) {
@@ -2531,7 +2558,8 @@ void User::OnThrowGrenade(const game::combat::ThrowGrenadeRequest& request,
                                        .point = std::nullopt,
                                        .bullet_item_id = 0,
                                        .target_pulled = false,
-                                       .facing_left = false})) {
+                                       .facing_left = false,
+                                       .called_mob = std::nullopt})) {
     drop(*refused);
     return;
   }
@@ -2659,10 +2687,12 @@ std::optional<std::string_view> User::CheckAreaDotAttack(
         areas.areas(), [&](const game::field::AffectedArea& area) {
           return area.owner_id == character_id_ &&
                  area.skill_id == request.skill_id &&
-                 area.rect.Contains(point, game::constants::kAreaDotRectSlack);
+                 area.rect.Contains(point,
+                                    game::constants::kAreaDotRectSlack) &&
+                 area.IsInAttackPhase(now, game::constants::kAreaPhaseSlack);
         });
     if (inside == areas.areas().end()) {
-      return "a target outside every own area";
+      return "a target outside every own area in its attack phase";
     }
     if (!areas.TakeDotHit(inside->id, target.mob_id, interval, now)) {
       return "a target hit again before the area's subTime";
@@ -3595,6 +3625,26 @@ ActiveLookChange User::SetActiveEffectItem(
     last_effect_item_change_ = now;
   }
   remote_state_.active_effect_item = item_id;
+  return ActiveLookChange::kChanged;
+}
+
+ActiveLookChange User::AnnounceDefaultWing(
+    const int32_t item_id, const std::chrono::steady_clock::time_point now) {
+  const int32_t wing =
+      game::job::GetDefaultWingItem(character_data_->character_stat().job);
+  if (wing == 0 || item_id != wing ||
+      temporary_stats_.GetValue(game::stat::CharacterTemporaryStat::kMorph) !=
+          0) {
+    return ActiveLookChange::kRejected;
+  }
+  if (announced_default_wing_ == wing) {
+    return ActiveLookChange::kUnchanged;
+  }
+  if (Throttled(last_default_wing_change_, now)) {
+    return ActiveLookChange::kThrottled;
+  }
+  last_default_wing_change_ = now;
+  announced_default_wing_ = wing;
   return ActiveLookChange::kChanged;
 }
 
@@ -4741,7 +4791,9 @@ void User::OnStatChangeItemUseRequest(
   if (heal.hp > 0) {
     IncHp(heal.hp);
   }
-  if (heal.mp > 0) {
+  // TryRecovery 0x1684A51 and TryConsumePetMP 0x14CB367 give no-mana jobs no MP
+  if (heal.mp > 0 &&
+      !game::character::IsNoManaJob(character_data_->character_stat().job)) {
     IncMp(heal.mp);
   }
   if (effect.GivesTraitExp()) {
@@ -4754,6 +4806,64 @@ void User::OnStatChangeItemUseRequest(
     util::LogDebug("[Item] {} item {} has effects the server does not apply",
                    character_id_, item_id);
   }
+}
+
+std::optional<int32_t> User::OnPortalScrollUse(
+    const int16_t position, const int32_t item_id,
+    const std::chrono::steady_clock::time_point now) {
+  namespace constants = game::constants;
+  const auto refuse = [&](const std::string_view why) {
+    util::LogDebug("[Item] {} CP 199 item {} at {} refused: {}", character_id_,
+                   item_id, position, why);
+    ApplyInventoryChange({}, true);
+    return std::optional<int32_t>{};
+  };
+  if (now - last_portal_scroll_use_ < constants::kPortalScrollUseInterval) {
+    return refuse("too fast");
+  }
+  last_portal_scroll_use_ = now;
+  if (character_data_->character_stat().hp <= 0 || field_ == nullptr) {
+    return refuse("dead");
+  }
+  const wz::ItemTemplate* item = wz::ItemInfo::Get().GetItem(item_id);
+  if (!game::item::IsPortalScrollItem(item_id) || item == nullptr) {
+    return refuse("not a portal scroll");
+  }
+  const wz::FieldTemplate& here = field_->field_template();
+  if ((here.field_limit() & constants::kFieldOptPortalScrollLimit) != 0) {
+    return refuse("field limit");
+  }
+  const int32_t move_to = item->spec_ints().Has(wz::ItemSpecInt::kMoveTo)
+                              ? item->spec_move_to()
+                              : constants::kPortalScrollReturnMap;
+  int32_t target = move_to;
+  if (move_to == constants::kPortalScrollReturnMap) {
+    target = here.return_map();
+  } else if ((here.field_limit() &
+              constants::kFieldOptSpecificPortalScrollLimit) != 0) {
+    return refuse("field limit on a fixed moveTo");
+  } else if (item->spec_ignore_continent() == 0 &&
+             field_->field_id() / constants::kContinentFieldDivisor !=
+                 move_to / constants::kContinentFieldDivisor) {
+    return refuse("another continent");
+  }
+  if (target == constants::kPortalScrollReturnMap ||
+      wz::FieldInfo::Get().GetField(target) == nullptr) {
+    return refuse("no field to move to");
+  }
+  const auto change =
+      game::inventory::PlanUse(*character_data_, InventoryType::kConsume,
+                               position, item_id, 1, util::NowUnixMillis());
+  if (!change) {
+    return refuse("no such item at the position");
+  }
+  ApplyInventoryChange(*change, true);
+  if (const int32_t record = item->spec_return_map_qr();
+      record > 0 && std::in_range<uint16_t>(record)) {
+    SetQuestRecord(static_cast<uint16_t>(record),
+                   std::to_string(field_->field_id()));
+  }
+  return target;
 }
 
 void User::ApplyItemBuff(const game::item::ItemBuffEffect& effect,
@@ -5887,6 +5997,28 @@ void User::NotifyCombatNotice(const game::combat::CombatNotice kind,
       net::packets::user::ChatLogType::kSystem, text));
 }
 
+namespace {
+
+net::opcode::Client AttackRequestOpcode(
+    const game::combat::AttackRequest& request) {
+  if (request.area_dot) {
+    return net::opcode::Client::kUserAreaDotAttack;
+  }
+  switch (request.type) {
+    case game::combat::AttackType::kShoot:
+      return net::opcode::Client::kUserShootAttack;
+    case game::combat::AttackType::kMagic:
+      return net::opcode::Client::kUserMagicAttack;
+    case game::combat::AttackType::kBody:
+      return net::opcode::Client::kUserBodyAttack;
+    case game::combat::AttackType::kMelee:
+      break;
+  }
+  return net::opcode::Client::kUserMeleeAttack;
+}
+
+}  // namespace
+
 void User::OnAttack(const game::combat::AttackRequest& request,
                     const game::combat::AttackDraws& draws,
                     const std::chrono::steady_clock::time_point now) {
@@ -5905,6 +6037,15 @@ void User::OnAttack(const game::combat::AttackRequest& request,
     }
   });
   last_skill_attack_.reset();
+  if (moving_shoot_prepare_skill_) {
+    util::LogDebug(
+        "[User] {} first attack after CP 110 skill {}: CP {} skill {} option "
+        "{:#x} option2 {:#x}",
+        character_id_, *moving_shoot_prepare_skill_,
+        std::to_underlying(AttackRequestOpcode(request)), request.skill_id,
+        request.option, request.option2);
+    moving_shoot_prepare_skill_.reset();
+  }
   // TryDoingShootAttack 0x14FAB6E clears +0xD40C after any jablin shot
   bool ex_jablin = false;
   if (request.jablin != 0) {
@@ -5936,15 +6077,31 @@ void User::OnAttack(const game::combat::AttackRequest& request,
                    character_id_);
     return;
   }
+  std::optional<game::combat::BonusAttackTicket> bonus;
+  if (game::combat::IsBonusAttackSkill(request.skill_id)) {
+    const std::expected<game::combat::BonusAttackTicket, std::string_view>
+        taken = TakeBonusAttack(request, now);
+    if (!taken) {
+      util::LogWarn("[User] {} bonus attack {} refused: {}", character_id_,
+                    request.skill_id, taken.error());
+      return;
+    }
+    bonus = *taken;
+  }
   wz::SkillLevelData skill;
   const wz::SkillEntry* entry = nullptr;
   int32_t skill_level = 0;
   // A final attack or a server force atom follows a cast that paid already
   bool triggered = false;
+  bool final_attack = false;
   const game::combat::CharacterDataSkillSource skills(*character_data_);
   if (request.skill_id != 0) {
-    const game::skill::RequestSkillLevel resolved =
+    game::skill::RequestSkillLevel resolved =
         ResolveRequestSkillLevel(request.skill_id, request.skill_level, now);
+    if (bonus) {
+      resolved.level = game::combat::GetBonusAttackSkillLevel(*character_data_,
+                                                              request.skill_id);
+    }
     entry = wz::SkillInfo::Get().GetSkill(request.skill_id);
     if (resolved.refused() || entry == nullptr) {
       util::LogWarn(
@@ -5956,7 +6113,7 @@ void User::OnAttack(const game::combat::AttackRequest& request,
       return;
     }
     skill_level = resolved.level;
-    const bool final_attack =
+    final_attack =
         wz::SkillInfo::Get().IsFinalAttackSkill(request.skill_id) ||
         game::skill::IsFinalAttackUpgrade(request.skill_id) ||
         game::skill::IsFinalAttackDuringCooltimeSkill(request.skill_id);
@@ -6001,8 +6158,8 @@ void User::OnAttack(const game::combat::AttackRequest& request,
       return;
     }
     skill = entry->GetLevelData(skill_level);
-    triggered =
-        final_attack || game::combat::IsServerForceAtomSkill(request.skill_id);
+    triggered = final_attack || bonus ||
+                game::combat::IsServerForceAtomSkill(request.skill_id);
   }
   const bool field_attack_obj =
       game::field::IsPlacedFieldAttackObjSkill(request.skill_id);
@@ -6034,6 +6191,17 @@ void User::OnAttack(const game::combat::AttackRequest& request,
   }
   game::combat::AttackCount count =
       GetAttackCount(request, entry, skill_level, skills);
+  // TryDoingBonusAttack 0x1513D20 takes LP 723's count, min 15, and its mobs
+  if (bonus) {
+    count = game::combat::AttackCount{
+        .attack_count = bonus->attack_count,
+        .copies = 1,
+        .inc_attack_count = 0,
+        .shadow_partner = false,
+        .lines = std::clamp(bonus->attack_count, 1,
+                            static_cast<int32_t>(game::combat::kMaxAttackHits)),
+        .max_targets = static_cast<int32_t>(bonus->mob_count)};
+  }
   const int32_t job = character_data_->character_stat().job;
   // A server force atom's batch lines were paid for with one permit per atom
   const bool atom_batch =
@@ -6105,7 +6273,8 @@ void User::OnAttack(const game::combat::AttackRequest& request,
                                          .point = std::nullopt,
                                          .bullet_item_id = 0,
                                          .target_pulled = false,
-                                         .facing_left = false})) {
+                                         .facing_left = false,
+                                         .called_mob = std::nullopt})) {
       util::LogWarn("[User] {} attack with skill {} refused: {}", character_id_,
                     request.skill_id, *refused);
       return;
@@ -6215,7 +6384,7 @@ void User::OnAttack(const game::combat::AttackRequest& request,
                     : game::combat::PlanBulletConsume(
                           *character_data_, temporary_stats_, request, skill);
   if (!bullets) {
-    util::LogWarn("[User] {} shoot with skill {} refused: {} (slot {})",
+    util::LogWarn("[User] {} bullet attack with skill {} refused: {} (slot {})",
                   character_id_, request.skill_id,
                   game::combat::BulletErrorName(bullets.error()),
                   request.bullet_position);
@@ -6231,8 +6400,8 @@ void User::OnAttack(const game::combat::AttackRequest& request,
             util::NowUnixMillis());
     if (!change) {
       util::LogWarn(
-          "[User] {} shoot with skill {} refused: {} bullets in slot {} "
-          "cannot be used",
+          "[User] {} bullet attack with skill {} refused: {} bullets in "
+          "slot {} cannot be used",
           character_id_, request.skill_id, consume.count,
           request.bullet_position);
       return;
@@ -6241,6 +6410,7 @@ void User::OnAttack(const game::combat::AttackRequest& request,
   }
   // TryDoingForceAtomAttack 0x1516350 never reads the atom skill's cooltime
   if (entry != nullptr && !keydown && !body && !repeat && !box && !free_pass &&
+      !final_attack &&
       !game::combat::IsForceAtomAttackSkill(request.skill_id) &&
       !TakeSkillCooltime(*entry, skill_level, now)) {
     util::LogWarn("[User] {} attack with skill {} refused: cooltime",
@@ -6431,6 +6601,68 @@ void User::IssueMobForceAtoms(
       net::packets::field::CreateMobForceAtom(character_id_, mob_id, targets,
                                               skill_id, atoms, rect, item_id),
       nullptr);
+}
+
+void User::IssueOwnerForceAtoms(
+    const int32_t skill_id, const game::combat::ForceAtomType type,
+    const uint32_t mob_id, const std::span<game::combat::ForceAtomInfo> atoms,
+    const int32_t value, const std::chrono::steady_clock::time_point now) {
+  if (field_ == nullptr || dead() || atoms.empty()) {
+    return;
+  }
+  const auto create_time = static_cast<uint32_t>(util::NowSteadyMillis());
+  for (game::combat::ForceAtomInfo& atom : atoms) {
+    next_force_atom_key_ = std::max(next_force_atom_key_ + 1, uint32_t{1});
+    atom.key = next_force_atom_key_;
+    atom.create_time = create_time;
+    force_atom_rewards_.Issue(game::combat::ForceAtomRewards::Reward{
+        .key = atom.key,
+        .skill_id = skill_id,
+        .value = value,
+        .expire = now + std::chrono::milliseconds(atom.start_delay) +
+                  game::constants::kForceAtomLife});
+  }
+  socket_->SendPacket(net::packets::field::CreateMobStartLocalForceAtom(
+      character_id_, mob_id, type, atoms));
+}
+
+void User::OnForceAtomCollision(
+    const std::span<const game::combat::ForceAtomCollision> collisions,
+    const std::chrono::steady_clock::time_point now) {
+  struct Arrived {
+    int32_t skill_id = 0;
+    int32_t value = 0;
+    uint32_t count = 0;
+  };
+  std::array<Arrived, game::constants::kMaxForceAtomCollisions> arrived{};
+  size_t arrived_count = 0;
+  for (const game::combat::ForceAtomCollision& collision : collisions) {
+    const std::optional<game::combat::ForceAtomRewards::Reward> reward =
+        force_atom_rewards_.Take(collision.key, now);
+    if (!reward || collision.expired) {
+      continue;
+    }
+    const std::span<Arrived> held = std::span(arrived).first(arrived_count);
+    const auto found =
+        std::ranges::find(held, reward->skill_id, &Arrived::skill_id);
+    Arrived& skill = found != held.end()
+                         ? *found
+                         : (arrived[arrived_count++] =
+                                Arrived{.skill_id = reward->skill_id});
+    skill.value = static_cast<int32_t>(std::min<int64_t>(
+        int64_t{skill.value} + reward->value, game::constants::kMaxHpMp));
+    ++skill.count;
+  }
+  for (const Arrived& skill : std::span(arrived).first(arrived_count)) {
+    if (field_ == nullptr) {
+      return;
+    }
+    game::skill::SkillEventData event;
+    event.subject_skill_id = skill.skill_id;
+    event.force_atom_arrived = {.value = skill.value, .count = skill.count};
+    game::skill::RunSkillEvents(
+        *this, game::skill::SkillEvent::kForceAtomArrived, event);
+  }
 }
 
 void User::GrantExJablin() {
@@ -6916,7 +7148,10 @@ void User::OnFamiliarSkillRequest(
       const game::item::StatChangeHeal healed = game::item::ResolveHeal(
           effect, target.basic_stat().mhp, target.basic_stat().mmp);
       target.IncHp(healed.hp);
-      target.IncMp(healed.mp);
+      if (!game::character::IsNoManaJob(
+              target.character_data().character_stat().job)) {
+        target.IncMp(healed.mp);
+      }
     };
     heal(*this);
     if (passive->party_target) {
@@ -8320,6 +8555,116 @@ void User::OnSkillPrepareEnd() {
   if (keydown_hold_ && !keydown_hold_->released) {
     OnSkillCancelRequest(keydown_hold_->skill_id);
   }
+}
+
+void User::OnMovingShootAttackPrepare(
+    const game::combat::MovingShootAttackPrepareRequest& request,
+    const std::chrono::steady_clock::time_point now) {
+  if (field_ == nullptr || dead()) {
+    return;
+  }
+  using game::stat::CharacterTemporaryStat;
+  // Jaguar Rider is the RideVehicle reason of every jaguar mount
+  const bool on_jaguar =
+      temporary_stats_.GetValue(CharacterTemporaryStat::kRideVehicle) != 0 &&
+      temporary_stats_.GetReason(CharacterTemporaryStat::kRideVehicle) ==
+          game::skill::SkillIdValue(
+              game::skill::SkillId::kWildHunterJaguarRider);
+  // is_smoothing_movingshoot 0xC726C0 also takes a 33xx basic shot
+  const bool basic_shot =
+      request.skill_id == 0 &&
+      game::job::IsJobBranch(character_data_->character_stat().job,
+                             game::job::Job::kWildHunter);
+  const game::stat::LearnedSkill learned =
+      request.skill_id == 0 ? game::stat::LearnedSkill{}
+                            : GetLearnedSkill(request.skill_id);
+  const bool rider_shot =
+      game::combat::IsWildhunterRidingShotSkill(request.skill_id) &&
+      learned.learned();
+  if (!on_jaguar || (!basic_shot && !rider_shot)) {
+    util::LogWarn(
+        "[User] {} moving shoot prepare {} refused: not a learned rider shot "
+        "on the jaguar",
+        character_id_, request.skill_id);
+    return;
+  }
+  // 0x14C7A10 sends its CP 145 right after CP 110, before the shot it follows
+  if (rider_shot && !moving_shoot_prepare_skill_) {
+    last_skill_attack_ =
+        AcceptedAttack{.skill_id = request.skill_id, .hit = true, .at = now};
+  }
+  moving_shoot_prepare_skill_ = request.skill_id;
+  if (TakeRemoteRelay(now, false)) {
+    field_->user_pool().BroadcastCoalesced(
+        net::packets::user_remote::UserMovingShootAttackPrepare(
+            character_id_, character_data_->character_stat().level,
+            util::ClampToUint8(learned.level), request),
+        this);
+  }
+}
+
+bool User::RequestBonusAttack(const int32_t skill_id,
+                              const std::span<const uint32_t> mob_ids,
+                              const int32_t attack_count,
+                              const std::chrono::steady_clock::time_point now,
+                              const std::chrono::milliseconds mob_delay) {
+  if (field_ == nullptr || mob_ids.empty() || attack_count <= 0 ||
+      !game::combat::IsBonusAttackSkill(skill_id)) {
+    return false;
+  }
+  game::combat::BonusAttackTicket ticket;
+  ticket.skill_id = skill_id;
+  ticket.mob_count = std::min(mob_ids.size(), ticket.mob_ids.size());
+  std::ranges::copy(mob_ids.first(ticket.mob_count), ticket.mob_ids.begin());
+  ticket.attack_count = std::min(
+      attack_count, static_cast<int32_t>(game::combat::kMaxAttackHits));
+  ticket.expires = now + game::constants::kBonusAttackTicketWindow;
+  socket_->SendPacket(net::packets::user::UserBonusAttackRequest(
+      skill_id, ticket.attack_count, ticket.mob_list(), mob_delay));
+  const auto expired = std::ranges::remove_if(
+      std::span(bonus_attacks_).first(bonus_attack_count_),
+      [now](const game::combat::BonusAttackTicket& held) {
+        return now > held.expires;
+      });
+  bonus_attack_count_ -= expired.size();
+  if (bonus_attack_count_ == bonus_attacks_.size()) {
+    std::ranges::copy(std::span(bonus_attacks_).subspan(1),
+                      bonus_attacks_.begin());
+    --bonus_attack_count_;
+  }
+  bonus_attacks_[bonus_attack_count_++] = ticket;
+  return true;
+}
+
+std::expected<game::combat::BonusAttackTicket, std::string_view>
+User::TakeBonusAttack(const game::combat::AttackRequest& request,
+                      const std::chrono::steady_clock::time_point now) {
+  if (bonus_attack_count_ == 0) {
+    return std::unexpected("no LP 723 asked for it");
+  }
+  const std::span held = std::span(bonus_attacks_).first(bonus_attack_count_);
+  const auto fits = [&request,
+                     now](const game::combat::BonusAttackTicket& ticket) {
+    if (ticket.skill_id != request.skill_id || now > ticket.expires ||
+        std::cmp_greater(request.hit_count, ticket.attack_count) ||
+        request.target_count > ticket.mob_count) {
+      return false;
+    }
+    return std::ranges::all_of(
+        request.target_list(),
+        [&ticket](const game::combat::AttackTarget& target) {
+          return target.mob_id == 0 ||
+                 std::ranges::contains(ticket.mob_list(), target.mob_id);
+        });
+  };
+  const auto found = std::ranges::find_if(held, fits);
+  if (found == held.end()) {
+    return std::unexpected("no open LP 723 names these targets and lines");
+  }
+  const game::combat::BonusAttackTicket ticket = *found;
+  std::ranges::copy(std::next(found), held.end(), found);
+  --bonus_attack_count_;
+  return ticket;
 }
 
 // NPC shops (CShopDlg)

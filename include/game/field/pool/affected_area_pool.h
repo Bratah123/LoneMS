@@ -46,6 +46,16 @@ struct AreaDotHit {
   AffectedAreaClock::time_point time;
 };
 
+// RemakeAssistHuntingUpdate 0x4B90B0: the attack phase, then the reload phase
+struct AffectedAreaPhase {
+  std::chrono::milliseconds attack{0};
+  std::chrono::milliseconds reload{0};
+};
+
+// OnAffectedAreaCreated 0x4C6990 -> AFFECTEDAREA+40 / +44 for 33111013
+[[nodiscard]] std::optional<AffectedAreaPhase> GetAffectedAreaPhase(
+    int32_t skill_id, const wz::SkillLevelData& data);
+
 // One area on the field (client AFFECTEDAREA)
 struct AffectedArea {
   ObjectId id = 0;
@@ -56,6 +66,8 @@ struct AffectedArea {
   AffectedAreaRect rect;
   int16_t x = 0;
   int16_t y = 0;
+  // AFFECTEDAREA+0x7C, Effect_SkillUse's flip: the owner faced right
+  bool flip = false;
   AffectedAreaClock::time_point created;
   AffectedAreaClock::time_point expires;
   AffectedAreaClock::time_point next_tick;
@@ -63,6 +75,14 @@ struct AffectedArea {
   int32_t uses_left = 0;
   std::array<AreaDotHit, constants::kMaxAreaDotMobs> dot_hits{};
   size_t dot_hit_count = 0;
+  // An area that alternates attacking and reloading, nullopt attacks always
+  std::optional<AffectedAreaPhase> phase;
+
+  // (now - created) mod (attack + reload) < attack, widened by slack
+  [[nodiscard]] bool IsInAttackPhase(
+      AffectedAreaClock::time_point now,
+      AffectedAreaClock::duration slack =
+          AffectedAreaClock::duration::zero()) const;
 };
 
 // Client CAffectedAreaPool
@@ -70,6 +90,11 @@ class AffectedAreaPool {
  public:
   // LP 846 to the field. Null when the field holds the most areas
   const AffectedArea* Create(AffectedArea area, const UserPool& users);
+  // A CP 229 area: the skill rect at the point, time s, removed with its owner
+  const AffectedArea* CreateSkillArea(
+      uint32_t owner_id, const wz::SkillEntry& skill, int32_t level,
+      FieldPoint point, bool left, std::optional<AffectedAreaPhase> phase,
+      AffectedAreaClock::time_point now, const UserPool& users);
   // LP 848, explode only matters to a Poison Mist
   void Remove(ObjectId id, bool explode, const UserPool& users);
   void RemoveOwned(uint32_t owner_id, const UserPool& users);

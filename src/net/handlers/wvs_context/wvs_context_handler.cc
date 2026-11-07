@@ -10,6 +10,7 @@
 #include "net/packets/wvs_context/wvs_context_packet.h"
 #include "server/channel/channel_server.h"
 #include "server/server_config.h"
+#include "server/server_settings.h"
 #include "user/user.h"
 #include "util/log.h"
 
@@ -48,6 +49,13 @@ LONEMS_PACKET_HANDLER(ChannelServer,
                       opcode::Client::kUserUpdateMapleTVShowTime) {
   client.socket().SendPacket(net::packets::wvs_context::UpdateMapleTvShowTime(
       kMapleTvShowStartMillis, kMapleTvShowEndMillis));
+}
+
+// CWvsContext::CheckOpBoardHasNew 0x1673250. OnUpdateGMBoard compares its u32
+LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kOpBoardHasNewRequest) {
+  const ServerSettings& settings = GetServerSettings();
+  client.socket().SendPacket(net::packets::wvs_context::UpdateGmBoard(
+      settings.gm_board_index, settings.gm_board_url));
 }
 
 // CWvsContext::SendEmotionChange 0x16FFA80 and CUserLocal::Update 0x152A319

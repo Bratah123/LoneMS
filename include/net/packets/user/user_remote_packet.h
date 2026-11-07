@@ -35,6 +35,11 @@ struct RemoteAttacker {
 [[nodiscard]] OutPacket UserSkillPrepare(
     uint32_t character_id, const game::combat::SkillPrepareRequest& request);
 
+// CUserRemote::OnMovingShootAttackPrepare 0x1569AA0 (LP 536), a CP 110 relay
+[[nodiscard]] OutPacket UserMovingShootAttackPrepare(
+    uint32_t character_id, uint8_t level, uint8_t skill_level,
+    const game::combat::MovingShootAttackPrepareRequest& request);
+
 // CUserRemote::OnSkillCancel 0x1569C20: u32 skill id
 [[nodiscard]] OutPacket UserSkillCancel(uint32_t character_id,
                                         int32_t skill_id);

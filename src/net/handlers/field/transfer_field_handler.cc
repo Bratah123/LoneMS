@@ -83,6 +83,12 @@ void TransferAfterReservedEffect(ChannelServer& server, user::User& user,
   user.ReleaseDirectionModes();
   game::field::TransferTarget target;
   target.field_id = target_field;
+  // A scene inside an instance plays its next field in the same copy
+  if (const game::field::FieldInstance* instance =
+          user.field() != nullptr ? user.field()->instance() : nullptr;
+      instance != nullptr && instance->Contains(target_field)) {
+    target.instance = instance->id();
+  }
   server.field_manager().TransferUser(user, target, now);
 }
 

@@ -54,7 +54,8 @@ void EncodeLookEffects(OutPacket& packet, const user::RemoteUserState& remote,
   packet.Encode4(static_cast<uint32_t>(
       game::item::GetActiveNickItem(user.character_data())));
   packet.Encode4(static_cast<uint32_t>(user.active_damage_skin()));
-  packet.Encode4(static_cast<uint32_t>(remote.default_wing));
+  packet.Encode4(static_cast<uint32_t>(game::job::GetDefaultWingItem(
+      user.character_data().character_stat().job)));
   packet.Encode4(static_cast<uint32_t>(remote.kaiser_wing));
   packet.Encode4(static_cast<uint32_t>(remote.kaiser_tail));
 }
@@ -414,6 +415,14 @@ OutPacket UserSetActiveEffectItem(const ::lonems::user::User& user) {
   OutPacket packet(opcode::Server::kUserSetActiveEffectItem);
   packet.Encode4(user.character_id());
   packet.Encode4(static_cast<uint32_t>(user.remote_state().active_effect_item));
+  return packet;
+}
+
+OutPacket UserSetDefaultWingItem(const ::lonems::user::User& user) {
+  OutPacket packet(opcode::Server::kUserSetDefaultWingItem);
+  packet.Encode4(user.character_id());
+  packet.Encode4(static_cast<uint32_t>(game::job::GetDefaultWingItem(
+      user.character_data().character_stat().job)));
   return packet;
 }
 

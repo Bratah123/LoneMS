@@ -37,6 +37,12 @@ constexpr uint32_t kNoQueuedSkillRecast = 0;
 
 }  // namespace
 
+OutPacket WildHunterInfo(const game::character::WildHunterInfo& info) {
+  OutPacket packet(opcode::Server::kWildHunterInfo);
+  info.Encode(packet);
+  return packet;
+}
+
 OutPacket ChangeSkillRecordResult(
     const std::span<const game::character::SkillRecord> skills,
     const bool excl_request_sent, const bool show_chat_log) {

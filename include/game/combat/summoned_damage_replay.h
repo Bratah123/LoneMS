@@ -43,10 +43,14 @@ struct SummonedAttackDraws {
   }
 };
 
-// Whether TryDoingAttack 0xD55C80 draws +0xA0 for the summon: a direct line
-// and the jaguar draw none
+// TryDoingAttack 0xD55C80 draws +0xA0, except for a direct line or a jaguar
 [[nodiscard]] bool DrawsSummonedCalcDamage(int32_t skill_id,
                                            summoned::AssistType assist_type);
+// TryDoingJaguarSkill 0xD5E630 and sub_D58C50 call PDamageForPvM on +0
+[[nodiscard]] bool DrawsOwnerCalcDamage(int32_t summoned_skill_id);
+// A resolved jaguar CP 503 as the melee attack the owner's DamageReplay reads
+[[nodiscard]] AttackRequest MakeJaguarAttackRequest(
+    const summoned::SummonedAttackRequest& request, uint8_t skill_level);
 
 // What P/MDamageForSvM read for one CP 503, built from the live owner
 struct SummonedReplayInput {

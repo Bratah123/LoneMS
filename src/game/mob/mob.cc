@@ -593,11 +593,32 @@ int32_t Mob::GetRewardBonusRate() const {
       skill::SkillIdValue(skill::SkillId::kNightLordShowdown)};
   const MobTemporaryStatEntry* showdown =
       GetTemporaryStat(MobStatFlag::kShowdown);
-  if (showdown == nullptr ||
-      !std::ranges::contains(kRewardShowdownSkills, showdown->reason)) {
-    return 0;
+  int32_t rate = 0;
+  if (showdown != nullptr &&
+      std::ranges::contains(kRewardShowdownSkills, showdown->reason)) {
+    rate = std::max(showdown->value, 0);
   }
-  return std::max(showdown->value, 0);
+  for (const MobTemporaryStatEntry& entry : temporary_stats()) {
+    rate = std::max(rate, entry.reward_bonus_r);
+  }
+  return rate;
+}
+
+MobStatClock::time_point Mob::GetTimeResistEnd(const int32_t skill_id) const {
+  const auto* const found =
+      std::ranges::find(time_resists_, skill_id, &TimeResist::skill_id);
+  return found == time_resists_.end() ? MobStatClock::time_point::min()
+                                      : found->end;
+}
+
+void Mob::SetTimeResist(const int32_t skill_id,
+                        const MobStatClock::time_point end) {
+  auto* slot =
+      std::ranges::find(time_resists_, skill_id, &TimeResist::skill_id);
+  if (slot == time_resists_.end()) {
+    slot = std::ranges::min_element(time_resists_, {}, &TimeResist::end);
+  }
+  *slot = TimeResist{.skill_id = skill_id, .end = end};
 }
 
 void Mob::ClearTrailerData(const MobStatFlag stat) {

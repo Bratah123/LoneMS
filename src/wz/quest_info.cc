@@ -348,8 +348,19 @@ QuestInfo QuestInfo::Load(const WzPackage& quest_wz) {
         std::cmp_less(quest.quest_id(), kQuestIdCount)) {
       info.view_medal_quests_.set(static_cast<size_t>(quest.quest_id()));
     }
+    for (const QuestItemDemand& item : quest.complete_demand().items) {
+      info.complete_demand_items_.push_back(item.id);
+    }
   }
+  std::ranges::sort(info.complete_demand_items_);
+  const auto [first, last] = std::ranges::unique(info.complete_demand_items_);
+  info.complete_demand_items_.erase(first, last);
+  info.complete_demand_items_.shrink_to_fit();
   return info;
+}
+
+bool QuestInfo::IsCompleteDemandItem(const int32_t item_id) const {
+  return std::ranges::binary_search(complete_demand_items_, item_id);
 }
 
 const QuestTemplate* QuestInfo::GetQuest(const int32_t quest_id) const {

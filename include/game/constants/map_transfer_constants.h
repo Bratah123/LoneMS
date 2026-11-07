@@ -24,6 +24,17 @@ inline constexpr uint8_t kMapTransferMinLevel = 7;
 inline constexpr int32_t kMapTransferLimitedFieldOptions = 0x42;
 inline constexpr std::chrono::milliseconds kMapTransferRequestInterval{500};
 
+// CWvsContext::SendPortalScrollUseRequest 0x16DE630: CanSendExclRequest(500)
+inline constexpr std::chrono::milliseconds kPortalScrollUseInterval{500};
+// 0x16DE630 refuses every portal scroll on this CField+860 bit (StringPool 320)
+inline constexpr int32_t kFieldOptPortalScrollLimit = 0x20;
+// 0x16DE630 refuses a scroll with its own moveTo on this CField+860 bit
+inline constexpr int32_t kFieldOptSpecificPortalScrollLimit = 0x100;
+// 0x16DE630 Spec moveTo default (StringPool 2888): the field's returnMap
+inline constexpr int32_t kPortalScrollReturnMap = 999999999;
+// Bounds CWvsContext::IsConnected (not traced): one continent per 10^8 ids
+inline constexpr int32_t kContinentFieldDivisor = 100000000;
+
 // set_maptransfer_value 0x10879A0 maps the client's type to a record list
 [[nodiscard]] constexpr std::optional<uint8_t> MapTransferList(
     const uint8_t client_type) {

@@ -253,6 +253,22 @@ OutPacket UserSkillPrepare(const uint32_t character_id,
   return packet;
 }
 
+OutPacket UserMovingShootAttackPrepare(
+    const uint32_t character_id, const uint8_t level, const uint8_t skill_level,
+    const game::combat::MovingShootAttackPrepareRequest& request) {
+  OutPacket packet(opcode::Server::kUserMovingShootAttackPrepare);
+  packet.Encode4(character_id);
+  packet.Encode1(level);
+  packet.Encode1(skill_level);
+  // The client reads no skill id, and so tests none, for level 0
+  if (skill_level != 0) {
+    packet.Encode4(static_cast<uint32_t>(request.skill_id));
+  }
+  packet.Encode2(ActionWord(request.action, request.left));
+  packet.Encode1(request.attack_speed);
+  return packet;
+}
+
 OutPacket UserSkillCancel(const uint32_t character_id, const int32_t skill_id) {
   OutPacket packet(opcode::Server::kUserSkillCancel);
   packet.Encode4(character_id);

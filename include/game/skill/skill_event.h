@@ -74,6 +74,10 @@ enum class SkillEvent : uint8_t {
   kSkillCostPaid,
   // CP 382 / 383, or a CP 230 of the skill, before any answer
   kComboRequest,
+  // An accepted attack with its bounded targets, before the first damage
+  kAttackDamaging,
+  // CP 293 caught atoms of the skill's ForceAtomRewards, one per packet
+  kForceAtomArrived,
   kCount,
 };
 
@@ -150,6 +154,8 @@ struct SkillEventData {
     int32_t damage = 0;
     // The HP before the hit, which caps get_mob_damage_by_powerguard's share
     int32_t hp_before_hit = 0;
+    // The CP 111 damage within the mob attack's bound, min(damage, HP) reads it
+    int32_t hit_damage = 0;
     // The replay's Counter Crush roll passed, or the hit was not replayed
     bool countered = false;
   };
@@ -160,6 +166,8 @@ struct SkillEventData {
     combat::PageGuard page_guard{};
     // The Parashock member guard of CheckMissByGuardSkill 0x1498740
     uint8_t guard = 0;
+    // The hit replay matched the hit and rolled that guard itself
+    bool guard_replayed = false;
     // The CP 111 update time, the client clock the hit was sent at
     uint32_t update_time = 0;
   };
@@ -228,6 +236,27 @@ struct SkillEventData {
     int32_t skill_id = 0;
   };
   ComboRequest combo_request;
+  struct AttackDamagingTarget {
+    uint32_t mob_id = 0;
+    // The damage the attack will deal the mob, after the replay's bounds
+    int64_t damage = 0;
+    // The mob's HP before the attack
+    int64_t hp = 0;
+    bool boss = false;
+  };
+  struct AttackDamaging {
+    int32_t skill_id = 0;
+    const combat::AttackRequest* request = nullptr;
+    // The live targets in reach, in the order the attack damages them
+    std::span<const AttackDamagingTarget> targets;
+  };
+  AttackDamaging attack_damaging;
+  struct ForceAtomArrived {
+    // The sum of the rewards of every atom of the skill the packet caught
+    int32_t value = 0;
+    uint32_t count = 0;
+  };
+  ForceAtomArrived force_atom_arrived;
 };
 
 // The learned level, 0 for a buff or value held without the skill

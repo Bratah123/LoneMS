@@ -329,6 +329,9 @@ struct AttackItemOption {
   }
   void SetFrom(const EquippedItems& equipped, const EquippedSetItems& sets,
                const ItemOptionContext& options);
+  // sub_14DCF60 0x14DCF60: the worn nebulites, -1 to -65, after SetFrom
+  void AddSocketOptions(const EquippedItems& equipped,
+                        const ItemOptionContext& options);
 };
 
 // One BasicStat +204 entry (std::map<ulong, long>): a mob and its damR

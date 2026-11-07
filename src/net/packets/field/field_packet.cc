@@ -218,6 +218,28 @@ OutPacket CreateForceAtom(const uint32_t character_id,
   return packet;
 }
 
+OutPacket CreateMobStartLocalForceAtom(
+    const uint32_t character_id, const uint32_t mob_id,
+    const game::combat::ForceAtomType type,
+    const std::span<const game::combat::ForceAtomInfo> atoms) {
+  // 0x7B456F: nonzero reads the owner id before the mob id
+  constexpr uint8_t kFromMob = 1;
+  // 0x7B46CE: each atom follows a nonzero u8, a zero one ends the list
+  constexpr uint8_t kMoreAtoms = 1;
+  constexpr uint8_t kAtomsEnd = 0;
+  OutPacket packet(opcode::Server::kCreateForceAtom);
+  packet.Encode1(kFromMob);
+  packet.Encode4(character_id);
+  packet.Encode4(mob_id);
+  packet.Encode4(static_cast<uint32_t>(type));
+  for (const game::combat::ForceAtomInfo& atom : atoms) {
+    packet.Encode1(kMoreAtoms);
+    atom.Encode(packet);
+  }
+  packet.Encode1(kAtomsEnd);
+  return packet;
+}
+
 OutPacket CreateMobForceAtom(
     const uint32_t character_id, const uint32_t mob_id,
     const std::span<const uint32_t> targets, const int32_t skill_id,

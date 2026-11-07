@@ -80,6 +80,13 @@ constexpr int32_t kDoubledCopies = 2;
 // TryDoingMeleeAttack 0x14E2904: an Aran polearm basic attack's targets
 constexpr int32_t kAranBasicAttackLevelStep = 20;
 constexpr int32_t kAranBasicAttackTargets = 2;
+// CField::FieldFactory case 56 builds CVoyageField, where 0x14E1B3B adds
+constexpr int32_t kVoyageFieldType = 56;
+// CVoyageField +6460, OnInitVoyageData 0x84BBBB's second u32, never sent
+constexpr int32_t kUnsentVoyageMobCountBonus = 0;
+// 0x14E1BC6: in field type 57 Fire Cannon counts targets at level 10
+constexpr int32_t kFireCannonFixedLevelFieldType = 57;
+constexpr int32_t kFireCannonFixedLevel = 10;
 
 // is_weapon_charge_skill 0xC696C0
 constexpr std::array kWeaponChargeSkills = {
@@ -368,6 +375,20 @@ int32_t AddBoltSurplus(const CalcDamageSkillSource& skills, const int32_t job,
   return std::min(util::AddWrapped(count, surplus.data().x()), kMaxLines);
 }
 
+// TryDoingBox2DAttack 0x1549DDE: nX of rBuckShot at least 1, 1 without it
+int32_t GetBuckShotX(const stat::TemporaryStats& temporary) {
+  using stat::CharacterTemporaryStat;
+  const int32_t level = temporary.GetValue(CharacterTemporaryStat::kBuckShot);
+  const wz::SkillEntry* entry =
+      level > 0 ? wz::SkillInfo::Get().GetSkill(
+                      temporary.GetReason(CharacterTemporaryStat::kBuckShot))
+                : nullptr;
+  if (entry == nullptr) {
+    return 1;
+  }
+  return std::max(DamageBranchContext::LevelData(entry, level).x(), 1);
+}
+
 // The BuckShot step of the melee and shoot senders (0x14E4CEC)
 int32_t ApplyBuckShot(const CalcDamageSkillSource& skills,
                       const stat::TemporaryStats& temporary,
@@ -378,11 +399,10 @@ int32_t ApplyBuckShot(const CalcDamageSkillSource& skills,
     return count;
   }
   const int32_t reason = temporary.GetReason(CharacterTemporaryStat::kBuckShot);
-  const wz::SkillEntry* entry = wz::SkillInfo::Get().GetSkill(reason);
-  if (entry == nullptr) {
+  if (wz::SkillInfo::Get().GetSkill(reason) == nullptr) {
     return count;
   }
-  int32_t times = std::max(DamageBranchContext::LevelData(entry, level).x(), 1);
+  int32_t times = GetBuckShotX(temporary);
   if (HasSkill(kMasterOfTheSwordBuckShots, reason)) {
     const LearnedSkill master =
         GetSkill(skills, SkillId::kSoulFighter4MasterOfTheSword);
@@ -570,6 +590,17 @@ int32_t GetMaxTargets(const AttackCountInput& input) {
     default:
       break;
   }
+  if (IsSkill(input.skill_id, SkillId::kCommon2FireCannon)) {
+    if (input.field_type == kFireCannonFixedLevelFieldType) {
+      return GetSkillTargets(*input.entry, kFireCannonFixedLevel,
+                             input.target_plus);
+    }
+    const int32_t targets =
+        GetSkillTargets(*input.entry, input.skill_level, input.target_plus);
+    return input.field_type == kVoyageFieldType
+               ? std::min(targets + kUnsentVoyageMobCountBonus, kMaxLines)
+               : targets;
+  }
   // TryDoingMeleeAttack 0x14E0E82: the skills with a rect use get_max_mob_count
   const bool has_rect = data.lt_x() < data.rb_x() && data.lt_y() < data.rb_y();
   if (!has_rect) {
@@ -755,10 +786,41 @@ AttackCount GetAttackCount(const AttackCountInput& input) {
     count.lines = std::min(count.attack_count, kMaxLines);
     return count;
   }
+  // sub_1520C30 0x1520DF7: raw attackCount and mobCount, each cut at 15
+  if (IsBeastTamerHawkAttackSkill(input.skill_id) && input.entry != nullptr) {
+    const wz::SkillLevelData data =
+        DamageBranchContext::LevelData(input.entry, input.skill_level);
+    count.attack_count = data.attack_count();
+    count.lines = std::clamp(count.attack_count, 0, kMaxLines);
+    count.max_targets = std::clamp(data.mob_count(), 0, kMaxLines);
+    return count;
+  }
+  const int32_t inc_attack_count =
+      TakesIncAttackCount(input.skill_id) && !input.zero_sub
+          ? input.inc_attack_count
+          : 0;
+  // 0x1549DBC: (inc + attackCount) x BuckShot, no bullets or copies
+  if (input.box_attack) {
+    int32_t attack_count = input.entry == nullptr
+                               ? 1
+                               : std::max(DamageBranchContext::LevelData(
+                                              input.entry, input.skill_level)
+                                              .attack_count(),
+                                          1);
+    if (input.skill_level > 0) {
+      attack_count = GetAdvancedAttackCountByHyper(
+          *input.skills, input.skill_id, attack_count);
+    }
+    count.attack_count =
+        util::MulWrapped(util::AddWrapped(inc_attack_count, attack_count),
+                         GetBuckShotX(*input.temporary));
+    count.lines = GetAttackCountLines(count, count.attack_count);
+    count.max_targets = GetMaxTargets(input);
+    return count;
+  }
   count.shadow_partner = HasShadowPartner(input);
   count.copies = GetCopies(input, count.shadow_partner);
-  count.inc_attack_count =
-      TakesIncAttackCount(input.skill_id) ? input.inc_attack_count : 0;
+  count.inc_attack_count = inc_attack_count;
   switch (input.type) {
     case AttackType::kShoot:
       count.attack_count = util::MulWrapped(
@@ -837,6 +899,10 @@ bool IsSingleLineOnNonBossFirst(const AttackType type, const int32_t skill_id) {
   return type == AttackType::kShoot &&
          IsAnySkill(skill_id, {SkillId::kCrossbowMasterSnipe,
                                SkillId::kCaptainBrainScrambler});
+}
+
+bool IsBeastTamerHawkAttackSkill(const int32_t skill_id) {
+  return IsSkill(skill_id, SkillId::kBeastTamer3BabyBombers);
 }
 
 size_t GetMaxSentAttackHits(const AttackCount& count,

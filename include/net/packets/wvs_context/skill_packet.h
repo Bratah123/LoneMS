@@ -33,6 +33,10 @@ struct SkillLearnItemOutcome {
 [[nodiscard]] OutPacket SkillLearnItemResult(
     const SkillLearnItemOutcome& outcome, bool excl_request_sent);
 
+// CWvsContext::OnWildHunterInfo 0x16DD8A0: GW_WildHunterInfo::Decode 0x6B4CC0
+[[nodiscard]] OutPacket WildHunterInfo(
+    const game::character::WildHunterInfo& info);
+
 // CWvsContext::OnSetSonOfLinkedSkillResult 0x16E9F20 mode 0
 [[nodiscard]] OutPacket SetSonOfLinkedSkillSuccess(
     int32_t original_skill_id, uint32_t target_character_id,

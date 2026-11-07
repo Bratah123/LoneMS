@@ -138,6 +138,10 @@ class SecondaryStat {
   [[nodiscard]] const AttackItemOption& attack_item_option() const {
     return attack_item_option_;
   }
+  // The same with the nebulites, which most attack senders add (0x14DCF60)
+  [[nodiscard]] const AttackItemOption& attack_socket_item_option() const {
+    return attack_socket_item_option_;
+  }
 
  private:
   // SecondaryStatRateOption, what ApplyItemOptionR 0xD0A820 adds rates to
@@ -193,6 +197,7 @@ class SecondaryStat {
   int32_t meso_up_by_item_ = 0;
   int32_t item_up_by_item_ = 0;
   AttackItemOption attack_item_option_;
+  AttackItemOption attack_socket_item_option_;
 
   CharacterTemporaryStatFlag remote_flags_;
   uint8_t defense_state_ = 0;

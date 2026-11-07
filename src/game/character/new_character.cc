@@ -15,6 +15,7 @@
 
 #include "db/character_repository.h"
 #include "game/character/character_data.h"
+#include "game/constants/demon_constants.h"
 #include "game/constants/evan_constants.h"
 #include "game/constants/friend_constants.h"
 #include "game/constants/skill_constants.h"
@@ -139,6 +140,10 @@ constexpr uint32_t kDualBladeStartFieldId = 103050900;
 constexpr uint32_t kCannoneerStartFieldId = 3000600;
 // Map.wz Wounded Soldier's Camp, the Black Road where quest 21000 opens
 constexpr uint32_t kAranStartFieldId = 914000000;
+// Map.wz Neglected Rocky Mountain, the Citizen hide-and-seek (Resi_tutor10)
+constexpr uint32_t kCitizenStartFieldId = 931000000;
+// Map.wz Demonslayer Logo, onUserEnter ds_tuto_ill0
+constexpr uint32_t kDemonStartFieldId = 931050310;
 constexpr uint64_t kNewCharacterSaveSeq = 1;
 
 uint32_t GetStartFieldId(const NewCharacterPlan& plan) {
@@ -147,6 +152,12 @@ uint32_t GetStartFieldId(const NewCharacterPlan& plan) {
   }
   if (plan.job == job::JobId(job::Job::kLegend)) {
     return kAranStartFieldId;
+  }
+  if (plan.job == job::JobId(job::Job::kCitizen)) {
+    return kCitizenStartFieldId;
+  }
+  if (plan.job == job::JobId(job::Job::kDSlayerJr)) {
+    return kDemonStartFieldId;
   }
   if (plan.job != job::JobId(job::Job::kNovice)) {
     return kNewCharacterFieldId;
@@ -634,6 +645,10 @@ CharacterData MakeNewCharacter(const NewCharacterPlan& plan,
   row.def_face_acc = plan.def_face_acc;
   row.field_id = GetStartFieldId(plan);
   row.created_at = now_unix_millis;
+  if (job::IsDSlayerJob(plan.job)) {
+    row.mp = constants::kDemonSlayerBaseMaxFury;
+    row.max_mp = constants::kDemonSlayerBaseMaxFury;
+  }
   row.save_seq = kNewCharacterSaveSeq;
   row.pvp_mode_level = constants::kPvpModeLevel;
   CharacterData data = CharacterData::FromRows(row, {}, {}, {}, {}, 0);

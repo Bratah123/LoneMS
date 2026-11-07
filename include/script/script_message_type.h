@@ -24,6 +24,8 @@ enum class ScriptMessageType : uint8_t {
 enum class DirectionAnswerType : uint8_t {
   // CInGameDirectionEvent::SendAskAnswer 0x8F78D0
   kInGameDirection = 0x13,
+  // CUserLocal::SendRetOnVideoByScript 0x149C5F0, the end of an LP 644 video
+  kVideoByScript = 0x14,
   // The monologue windows, 0xE5AC30 and 0xE5ACB0
   kMonologue = 0x25,
 };

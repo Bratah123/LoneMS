@@ -177,6 +177,7 @@ declare class User
     function evolvePet(self, sn: string): boolean
     function exchange(self, items: { [number]: number }, meso: number?): boolean
     function expToLevel(self, level: number): number
+    function fadeInOut(self, fadeInMs: number, holdMs: number, fadeOutMs: number, alpha: number): ()
     function familiarCount(self): number
     function fieldSound(self, path: string): ()
     function forceFlip(self, facing: string): boolean
@@ -206,6 +207,7 @@ declare class User
     function incInventorySlots(self, inventoryType: number, count: number): boolean
     function increaseAllianceCapacity(self): string
     function increaseGuildCapacity(self): string
+    function isWearing(self, itemId: number): boolean
     function itemCount(self, itemId: number): number
     function message(self, text: string, kind: ("system" | "notice" | "gameDesc")?): ()
     function monologue(self, text: string, last: boolean?): ()
@@ -218,6 +220,8 @@ declare class User
     function partyMembers(self, sameField: boolean?): { number }
     function patternInput(self, pattern: string, act: number, count: number, timeMs: number): boolean
     function pets(self): { { sn: string, itemId: number, name: string, level: number, tameness: number, repleteness: number, dead: boolean, active: boolean, canEvolve: boolean } }
+    function playVideo(self, path: string, muteSound: boolean?): boolean
+    function progressMessage(self, text: string): ()
     function quest(self, questId: number): Quest
     function questEx(self, questId: number, key: string): string
     function questState(self, questId: number): number
@@ -246,6 +250,7 @@ declare class User
     function showAvatarOriented(self, path: string): ()
     function showDirectionEffect(self, path: string, durationMs: number, x: number, y: number, options: { z: number?, npc: number?, screenLayer: boolean?, faceLayer: boolean? }?): boolean
     function showGuildRanking(self): boolean
+    function showNpc(self, templateId: number, view: boolean, nameTag: boolean?): boolean
     function showReservedEffect(self, scene: string): boolean
     function skillLevel(self, skillId: number): number
     function speaker(self, templateId: number): Npc

@@ -43,6 +43,8 @@
 #include "net/packets/user/user_remote_packet.h"
 #include "net/packets/wvs_context/guild_packet.h"
 #include "net/packets/wvs_context/wvs_context_packet.h"
+#include "script/conversation.h"
+#include "script/script_engine.h"
 #include "server/channel/event_list.h"
 #include "server/channel/mini_room.h"
 #include "server/channel/reward_box.h"
@@ -140,6 +142,10 @@ ChannelServer::ChannelServer(
   field_manager_.set_on_reactor_destroyed(
       [this](user::User& user, const game::field::ReactorHitResult& hit) {
         RunReactorScript(*this, user, hit);
+      });
+  field_manager_.script_engine().set_on_ask_expired(
+      [this](user::User& user, const script::ConversationHandle handle) {
+        FinishScriptStep(*this, user, handle);
       });
 }
 

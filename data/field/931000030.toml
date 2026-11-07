@@ -1,0 +1,5 @@
+# Behind the Mine, the end of the Citizen tutorial: Map.wz hides Von (life hide 1), so the pool never spawns him
+[[npc]]
+id = 2159005
+x = 369
+y = -632

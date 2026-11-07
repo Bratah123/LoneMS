@@ -86,7 +86,7 @@ struct SummonedType {
   friend bool operator==(const SummonedType&, const SummonedType&) = default;
 };
 
-// The widest Skill.wz summon/attack*/info of a summon: mobCount and range
+// A Skill.wz summon attack info, or the widest of a summon's attack infos
 struct SummonedAttackInfo {
   int32_t mob_count = 0;
   // attackCount, 1 when an info lacks it (LoadAttackInfo 0xD65110), 0 when
@@ -103,8 +103,13 @@ struct SummonedAttackInfo {
 [[nodiscard]] bool IsSummonedSkill(int32_t skill_id);
 // nullptr when the skill has no summon node
 [[nodiscard]] const SummonedAttackInfo* GetSummonedAttackInfo(int32_t skill_id);
+// LoadAttackInfo 0xD65110 of action 7 + N: skillN/info, nullptr for none
+[[nodiscard]] const SummonedAttackInfo* GetSummonedActionAttackInfo(
+    int32_t skill_id, uint8_t action);
 // The skills the summon packets have a traced layout for
 [[nodiscard]] bool IsSupportedSummonedSkill(int32_t skill_id);
+// is_wildhunter_summon_jaguar 0x583730: 33001007 to 33001015
+[[nodiscard]] bool IsWildHunterSummonJaguar(int32_t skill_id);
 // CSummoned::SetDamaged 0xD50560 adds the mob object id only for these
 [[nodiscard]] bool IsSummonedHitWithMobId(int32_t skill_id);
 // CSummoned::TryDoingAttack 0xD586BF waits for LP 756 after each attack
@@ -116,6 +121,10 @@ struct SummonedAttackInfo {
 // CSkillInfo::GetAdvancedSummonTimeByHyper 0xCE1480, seconds the hyper adds
 [[nodiscard]] int32_t GetAdvancedSummonTimeByHyper(
     const character::CharacterData& character, int32_t skill_id);
+// CSummoned::Init 0xD61236: time, plus Robot Mastery y% for Mechanic, the hyper
+[[nodiscard]] std::chrono::milliseconds GetSummonedDuration(
+    const character::CharacterData& character, const wz::SkillEntry& skill,
+    uint8_t skill_level);
 // The type a new summon starts with: LONEMS_SUMMONED_TYPE, else the summon node
 [[nodiscard]] SummonedType GetDefaultSummonedType(const wz::SkillEntry& skill);
 // Builds the Skill.wz table, so the first packet does not

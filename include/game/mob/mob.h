@@ -101,6 +101,8 @@ struct MobTemporaryStatEntry {
   MobStatClock::time_point expire;
   // The stat's trailer reads in the client's order (layout::kTrailerSteps)
   std::array<int32_t, layout::kMaxMobStatExtras> extra{};
+  // Never sent: the percent a kill adds to its EXP and drops while it holds
+  int32_t reward_bonus_r = 0;
 };
 
 // DecodeTemporary 0xD2A274 -> MobStat +612, whose attacks take the rate
@@ -161,6 +163,8 @@ inline constexpr std::array kMovementAffectingMobStats{
 
 // At most this many statuses on one mob at a time
 inline constexpr size_t kMaxMobTemporaryStats = 16;
+// At most this many skills one mob resists for a while (LP 791)
+inline constexpr size_t kMaxMobTimeResists = 4;
 // At most this many characters' acked mob MP kept per mob
 inline constexpr size_t kMaxMobClientMps = 8;
 
@@ -252,6 +256,11 @@ class Mob {
   MobStatFlags RemoveBurn(uint32_t character_id, int32_t skill_id);
   // The percent a kill adds to its EXP and drop chances (4121017's n)
   [[nodiscard]] int32_t GetRewardBonusRate() const;
+  // When the mob stops resisting the skill, min() when it does not
+  [[nodiscard]] MobStatClock::time_point GetTimeResistEnd(
+      int32_t skill_id) const;
+  // Replaces the skill's resist, else the one that ends first when full
+  void SetTimeResist(int32_t skill_id, MobStatClock::time_point end);
   // False when that kind was already stolen from this mob
   bool TrySetStolen(StealKind kind);
   // The next tick due at now, moved one interval on. nullopt for none
@@ -362,6 +371,10 @@ class Mob {
     uint32_t character_id = 0;
     int32_t mp = 0;
   };
+  struct TimeResist {
+    int32_t skill_id = 0;
+    MobStatClock::time_point end = MobStatClock::time_point::min();
+  };
 
   // What a reset status leaves behind besides its entry
   void ClearTrailerData(MobStatFlag stat);
@@ -411,6 +424,7 @@ class Mob {
   uint16_t ctrl_sn_ = 0;
   std::array<ClientMp, kMaxMobClientMps> client_mps_{};
   size_t client_mp_count_ = 0;
+  std::array<TimeResist, kMaxMobTimeResists> time_resists_{};
   // A character went unrecorded, so a missing one may hold an acked MP
   bool client_mp_overflow_ = false;
   MobStatClock::time_point control_applied_at_;

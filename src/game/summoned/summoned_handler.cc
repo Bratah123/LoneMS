@@ -44,6 +44,11 @@ SummonedTable<SummonedOwnAttackFunction>& OwnAttacks() {
   return handlers;
 }
 
+SummonedTable<SummonedAttackGateFunction>& AttackGates() {
+  static SummonedTable<SummonedAttackGateFunction> gates;
+  return gates;
+}
+
 SummonedTable<SummonedType>& Types() {
   static SummonedTable<SummonedType> types;
   return types;
@@ -52,6 +57,11 @@ SummonedTable<SummonedType>& Types() {
 SummonedTable<SummonedCastFunction>& Casts() {
   static SummonedTable<SummonedCastFunction> casts;
   return casts;
+}
+
+SummonedTable<bool>& NoTerms() {
+  static SummonedTable<bool> no_terms;
+  return no_terms;
 }
 
 template <typename Value>
@@ -123,6 +133,14 @@ void RegisterSummonedOwnAttack(const int32_t summoned_skill_id,
                           .value = resolve});
 }
 
+void RegisterSummonedAttackGate(const int32_t summoned_skill_id,
+                                const int32_t attack_skill_id,
+                                const SummonedAttackGateFunction gate) {
+  AttackGates().push_back({.summoned_skill_id = summoned_skill_id,
+                           .skill_id = attack_skill_id,
+                           .value = gate});
+}
+
 void RegisterSummonedType(const int32_t summoned_skill_id,
                           const SummonedType type) {
   Types().push_back({.summoned_skill_id = summoned_skill_id,
@@ -137,14 +155,23 @@ void RegisterSummonedCast(const int32_t summoned_skill_id,
                      .value = cast});
 }
 
+void RegisterSummonedNoTerm(const int32_t summoned_skill_id) {
+  NoTerms().push_back({.summoned_skill_id = summoned_skill_id,
+                       .skill_id = summoned_skill_id,
+                       .value = true});
+}
+
 bool FreezeSummonedHandlers() {
   LoadSummonedSkills();
   const bool skills = FreezeTable(SkillHandlers(), "summon skill handlers");
   const bool attacks = FreezeTable(AttackHandlers(), "summon attack handlers");
   const bool own_attacks = FreezeTable(OwnAttacks(), "summon own attacks");
+  const bool gates = FreezeTable(AttackGates(), "summon attack gates");
   const bool types = FreezeTable(Types(), "summon types");
   const bool casts = FreezeTable(Casts(), "summon casts");
-  return skills && attacks && own_attacks && types && casts;
+  const bool no_terms = FreezeTable(NoTerms(), "summons with no term");
+  return skills && attacks && own_attacks && gates && types && casts &&
+         no_terms;
 }
 
 SummonedSkillHandlerFunction FindSummonedSkillHandler(
@@ -156,12 +183,18 @@ bool IsSummonedAttackSkill(const int32_t summoned_skill_id,
                            const int32_t attack_skill_id) {
   return summoned_skill_id == attack_skill_id ||
          FindSummonedAttackHandler(summoned_skill_id, attack_skill_id) !=
-             nullptr;
+             nullptr ||
+         FindSummonedAttackGate(summoned_skill_id, attack_skill_id) != nullptr;
 }
 
 SummonedAttackHandlerFunction FindSummonedAttackHandler(
     const int32_t summoned_skill_id, const int32_t attack_skill_id) {
   return FindFunction(AttackHandlers(), summoned_skill_id, attack_skill_id);
+}
+
+SummonedAttackGateFunction FindSummonedAttackGate(
+    const int32_t summoned_skill_id, const int32_t attack_skill_id) {
+  return FindFunction(AttackGates(), summoned_skill_id, attack_skill_id);
 }
 
 int32_t ResolveSummonedOwnAttack(const user::User& user,
@@ -179,6 +212,11 @@ const SummonedType* FindSummonedType(const int32_t summoned_skill_id) {
 
 SummonedCastFunction FindSummonedCast(const int32_t summoned_skill_id) {
   return FindFunction(Casts(), summoned_skill_id, summoned_skill_id);
+}
+
+bool IsSummonedNoTerm(const int32_t summoned_skill_id) {
+  return FindInTable(NoTerms(), summoned_skill_id, summoned_skill_id) !=
+         nullptr;
 }
 
 }  // namespace lonems::game::summoned

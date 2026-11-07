@@ -529,6 +529,9 @@ entries = [
 id = 9001031  # Schiller, level 30
 entries = [
   { item = 2870391, min = 1, max = 1, prob = 5000 },  # Schiller Familiar
+  { item = 4032737, min = 1, max = 1, prob = 1000000, quest = 23023 },  # Black Wings Report
+  { item = 4032738, min = 1, max = 1, prob = 1000000, quest = 23024 },  # Black Wings Report
+  { item = 4032739, min = 1, max = 1, prob = 1000000, quest = 23025 },  # Black Wings Report
 ]
 
 [[mob]]

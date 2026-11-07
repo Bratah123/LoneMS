@@ -40,6 +40,14 @@ struct SkillTargetMobs {
   }
 };
 
+// DoActiveSkill_SummonMonster 0x1541370: the captured mob and its spot
+struct CalledMob {
+  int32_t template_id = 0;
+  int16_t x = 0;
+  int16_t y = 0;
+  bool left = false;
+};
+
 // What a validated CP 229 skill use carries into a handler
 struct SkillUseRequest {
   int32_t skill_id = 0;
@@ -57,8 +65,10 @@ struct SkillUseRequest {
   int32_t bullet_item_id = 0;
   // 0x15356D0 marks a target the client pulls toward the user
   bool target_pulled = false;
-  // 0x15356D0 move action bit 0, which LP 550 relays
+  // Move action bit 0, from 0x15356D0 and the last u8 0x15403DC adds
   bool facing_left = false;
+  // Call of the Hunter 30001062's tail
+  std::optional<CalledMob> called_mob;
 };
 
 using SkillHandlerFunction = void (*)(user::User& user,

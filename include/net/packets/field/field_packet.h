@@ -177,6 +177,11 @@ struct FieldBlind {
     uint32_t target_mob_id, int32_t skill_id,
     const game::combat::ForceAtomInfo& atom);
 
+// LP 411 by a mob of a type 0 / 9 / 14: they fly at whoever receives it
+[[nodiscard]] OutPacket CreateMobStartLocalForceAtom(
+    uint32_t character_id, uint32_t mob_id, game::combat::ForceAtomType type,
+    std::span<const game::combat::ForceAtomInfo> atoms);
+
 // LP 411 by a mob: type 11 atoms start in the rect and cycle the targets
 [[nodiscard]] OutPacket CreateMobForceAtom(
     uint32_t character_id, uint32_t mob_id, std::span<const uint32_t> targets,

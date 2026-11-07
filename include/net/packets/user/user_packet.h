@@ -1,6 +1,7 @@
 #ifndef LONEMS_NET_PACKETS_USER_USER_PACKET_H_
 #define LONEMS_NET_PACKETS_USER_USER_PACKET_H_
 
+#include <chrono>
 #include <cstdint>
 #include <optional>
 #include <span>
@@ -288,6 +289,14 @@ struct QuestEffectItem {
 [[nodiscard]] OutPacket UserEffectRemoteSkillAffected(uint32_t character_id,
                                                       int32_t skill_id,
                                                       int32_t level);
+// 0x1467A25: 31111003 reads a u32 heal for TryRegisterIncDecHPEffect
+[[nodiscard]] OutPacket UserEffectLocalSkillAffectedHeal(int32_t skill_id,
+                                                         int32_t level,
+                                                         int32_t heal);
+[[nodiscard]] OutPacket UserEffectRemoteSkillAffectedHeal(uint32_t character_id,
+                                                          int32_t skill_id,
+                                                          int32_t level,
+                                                          int32_t heal);
 
 // ShowSkillAffected 0x1432250 appends no suffix to the effect UOL for -1
 inline constexpr int32_t kSkillAffectedNoSuffix = -1;
@@ -315,6 +324,18 @@ struct SkillAffectedSelect {
 // 0x14659E0 case 28 -> an Effect.wz animation over the user
 [[nodiscard]] OutPacket UserEffectLocalAvatarOriented(std::string_view path);
 
+struct FadeInOut {
+  int32_t fade_in_ms = 0;
+  int32_t hold_ms = 0;
+  int32_t fade_out_ms = 0;
+  uint8_t alpha = 0;
+};
+// 0x14659E0 case 43 -> RegisterFadeInOutAnimation, black over the screen
+[[nodiscard]] OutPacket UserEffectLocalFadeInOut(const FadeInOut& fade);
+
+// CUserLocal::OnVideoByScript 0x14B23D0: str path, u8 mute_sound
+[[nodiscard]] OutPacket VideoByScript(std::string_view path, bool mute_sound);
+
 // CUserLocal::OnChatMsg 0x14CCC70: one line in the local chat log
 [[nodiscard]] OutPacket UserChatMsg(ChatLogType type, std::string_view text);
 
@@ -328,6 +349,11 @@ struct SkillAffectedSelect {
 // CUserLocal::OnChangeLarknessStack 0x148B990: gauges and stacks, no LP 45
 [[nodiscard]] OutPacket ChangeLarknessStack(
     const game::stat::LarknessState& state);
+
+// CUserLocal::OnUserBonusAttackRequest 0x1532350 (LP 723): mob i waits i delays
+[[nodiscard]] OutPacket UserBonusAttackRequest(
+    int32_t skill_id, int32_t attack_count, std::span<const uint32_t> mob_ids,
+    std::chrono::milliseconds mob_delay);
 
 // CUserLocal::OnDodgeSkillReady 0x1533CA0 (LP 642) reads no payload
 [[nodiscard]] OutPacket DodgeSkillReady();
@@ -346,6 +372,29 @@ struct SkillAffectedSelect {
 
 // CUserLocal::OnModComboResponse 0x14C47A0: u32 into CUserLocal+0xD2CC
 [[nodiscard]] OutPacket ModComboResponse(int32_t combo);
+
+// CUserLocal::OnJaguarSkill 0x1493F70: the skill the jaguar now plays
+[[nodiscard]] OutPacket JaguarSkill(int32_t skill_id);
+
+// 0x14659E0 case 1 for 30001061: the SkillUse head, u8 capture result
+[[nodiscard]] OutPacket UserEffectLocalCaptureResult(int32_t skill_id,
+                                                     int32_t character_level,
+                                                     int32_t skill_level,
+                                                     uint8_t result);
+[[nodiscard]] OutPacket UserEffectRemoteCaptureResult(uint32_t character_id,
+                                                      int32_t skill_id,
+                                                      int32_t character_level,
+                                                      int32_t skill_level,
+                                                      uint8_t result);
+// 0x14659E0 case 1 for 30001062: the SkillUse head, u8 left, u16 x, u16 y
+[[nodiscard]] OutPacket UserEffectLocalCallOfTheHunter(int32_t skill_id,
+                                                       int32_t character_level,
+                                                       int32_t skill_level,
+                                                       bool left, int16_t x,
+                                                       int16_t y);
+[[nodiscard]] OutPacket UserEffectRemoteCallOfTheHunter(
+    uint32_t character_id, int32_t skill_id, int32_t character_level,
+    int32_t skill_level, bool left, int16_t x, int16_t y);
 // 0x14C47F0: SetExclRequestSent(0), then the LP 607 body
 [[nodiscard]] OutPacket IncComboResponseByComboRecharge(int32_t combo);
 

@@ -53,6 +53,18 @@ void SendScriptState(const npc::Npc& npc, const user::User& user) {
   }
 }
 
+// OnNpcLeaveField 0xB6C790 keeps a local NPC until SetRemoteNpc 0xB6C480
+void ReleaseController(const npc::Npc& npc, const UserPool& users) {
+  if (npc.controller() == 0) {
+    return;
+  }
+  if (const user::User* controller = users.Find(npc.controller());
+      controller != nullptr) {
+    controller->socket().SendPacket(
+        net::packets::npc_pool::NpcChangeController(npc, false));
+  }
+}
+
 }  // namespace
 
 void NpcPool::Spawn(const wz::FieldTemplate& field_template,
@@ -88,6 +100,7 @@ NpcReloadCount NpcPool::Reload(const wz::FieldTemplate& field_template,
     }
   }
   for (const ObjectId id : removed) {
+    ReleaseController(*npcs_.Find(id), users);
     npcs_.Erase(id);
     users.Broadcast(net::packets::npc_pool::NpcLeaveField(id));
   }
@@ -175,6 +188,7 @@ bool NpcPool::Remove(const ObjectId object_id, const UserPool& users) {
   if (npc == nullptr || !npc->script_spawned()) {
     return false;
   }
+  ReleaseController(*npc, users);
   npcs_.Erase(object_id);
   --script_npc_count_;
   users.Broadcast(net::packets::npc_pool::NpcLeaveField(object_id));

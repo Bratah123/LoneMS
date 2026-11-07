@@ -32,12 +32,19 @@ namespace lonems::game::combat {
     const CalcDamageSkillSource& skills, int32_t skill_id, int32_t init_damage,
     int32_t attack_skill_id, int32_t target_count);
 
+// get_jaguar_damage_dumy_skill 0xC6E9D0, the skill itself when it has none
+[[nodiscard]] int32_t GetJaguarDamageDummySkill(int32_t skill_id);
+// get_summoned_attack_damage 0xCDE9D0 a1 0: the dummy's damage at a level
+[[nodiscard]] int32_t GetJaguarAttackDamage(int32_t skill_id, int32_t level);
+
 // CSummoned::TryDoingAttack 0xD55C80: a line dealt with no CalcDamage call
 [[nodiscard]] std::optional<int32_t> GetSummonedDirectLine(int32_t skill_id,
                                                            int32_t init_damage);
 
 // is_self_destruct_summon_skill 0xC696F0
 [[nodiscard]] bool IsSelfDestructSummonedSkill(int32_t skill_id);
+// TryDoingAttack 0xD56DAD and sub_1495250 send these die attacks early
+[[nodiscard]] bool IsEarlyDieAttackSummonedSkill(int32_t skill_id);
 // is_flamewizard_summon_skill 0xD43970: TryDoingAttack returns at once
 [[nodiscard]] bool IsFlameElementalSummonedSkill(int32_t skill_id);
 // TryDoingAttack 0xD58017: the fixed damage, then IsVulnerableTo

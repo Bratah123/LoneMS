@@ -459,6 +459,23 @@ LONEMS_PACKET_HANDLER(ChannelServer,
                                     item_id, std::chrono::steady_clock::now());
 }
 
+// CWvsContext::SendPortalScrollUseRequest 0x16DE630, exclusive
+LONEMS_PACKET_HANDLER(ChannelServer,
+                      opcode::Client::kUserPortalScrollUseRequest) {
+  static_cast<void>(packet.Decode4());
+  const auto position = static_cast<int16_t>(packet.Decode2());
+  const auto item_id = static_cast<int32_t>(packet.Decode4());
+  const std::optional<int32_t> field =
+      client.OnPortalScrollUse(packet.failed() ? int16_t{0} : position, item_id,
+                               std::chrono::steady_clock::now());
+  if (field) {
+    game::field::TransferTarget target;
+    target.field_id = *field;
+    server.field_manager().TransferUser(client, target,
+                                        game::field::FieldClock::now());
+  }
+}
+
 // CWvsContext::SendStatChangeItemCancelRequest 0x16A38E0: u32 reason -item id
 LONEMS_PACKET_HANDLER(ChannelServer,
                       opcode::Client::kUserStatChangeItemCancelRequest) {

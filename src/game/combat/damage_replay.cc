@@ -10,6 +10,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <variant>
 
 #include "game/character/character_data.h"
@@ -48,10 +49,14 @@ using skill::SkillId;
 constexpr int32_t kSoulDungeonFieldType = 96;
 // TryDoingMeleeAttack 0x14E54F9: nAttackDistance when it computes none
 constexpr int32_t kNoAttackDistance = -1;
+// TryDoingJaguarSkill 0xD5E630 and sub_D58C50 push nAttackDistance 0
+constexpr int32_t kJaguarAttackDistance = 0;
 // TryDoingBodyAttack 0x151BC05: the nAction both P/MDamageForPvM calls get
 constexpr int32_t kBodyAttackAction = 0;
 // TryDoingBodyAttack pushes tKeyDown 0 at 0x151C2E1 and 0x151C16D
 constexpr int32_t kBodyAttackKeyDown = 0;
+// sub_1520C30 0x152151F pushes nMobCount 1 whatever it hit
+constexpr int32_t kBeastTamerHawkMobCount = 1;
 // The attack target byte carries CMob +2124 in its low seven bits
 constexpr uint8_t kCalcDamageStatIndexMask = 0x7F;
 // is_admin_job 0x6A0380: get_job_category 9
@@ -81,9 +86,10 @@ constexpr std::array kInstantKillSkills = {
     SkillId::kCaptainBrainScrambler,
 };
 
-// The melee (0x14E5960) and body (0x151C2E0) senders pass nReincarnation
-bool PassesReincarnation(const AttackType type) {
-  return type == AttackType::kMelee || type == AttackType::kBody;
+// The melee (0x14E5960), body (0x151C2E0) and box (0x154A27C) senders pass it
+bool PassesReincarnation(const AttackRequest& request) {
+  return request.type == AttackType::kMelee ||
+         request.type == AttackType::kBody || request.box_attack;
 }
 
 // TryDoingMeleeAttack 0x14E5874: is_admin_job or Job_IsIn61To63 -> bInvincible
@@ -155,26 +161,25 @@ int32_t EquippedItemId(const character::CharacterData& character,
                        const item::BodyPart part) {
   const inventory::InventoryItem* equipped =
       character.inventory(inventory::InventoryType::kEquip)
-          .Find(static_cast<int16_t>(-static_cast<int16_t>(part)));
+          .Find(static_cast<int16_t>(-std::to_underlying(part)));
   return equipped == nullptr ? 0 : item::Base(equipped->item).item_id;
 }
 
 int32_t WeaponTypeOf(const int32_t item_id) {
-  return static_cast<int32_t>(character::GetWeaponType(item_id));
+  return std::to_underlying(character::GetWeaponType(item_id));
 }
 
 // IsEquipedDualDagger reads aEquipped[11] dagger and aEquipped[10] katara
 bool IsEquippedDualDagger(const int32_t weapon_id, const int32_t shield_id) {
   return WeaponTypeOf(weapon_id) ==
-             static_cast<int32_t>(item::WeaponType::kDagger) &&
+             std::to_underlying(item::WeaponType::kDagger) &&
          WeaponTypeOf(shield_id) ==
-             static_cast<int32_t>(item::WeaponType::kSubDagger);
+             std::to_underlying(item::WeaponType::kSubDagger);
 }
 
 // The bShieldEquiped flag the PvM callers pass SecondaryStat::GetPAD 0xD0C610
 bool IsShieldEquipped(const int32_t shield_id) {
-  return shield_id / 10000 ==
-         static_cast<int32_t>(item::EquipCategory::kShield);
+  return shield_id / 10000 == std::to_underlying(item::EquipCategory::kShield);
 }
 
 // PDamageForPvM's SecondaryStat::GetPAD 0xD0C610: BlessingArmorIncPAD, Ignite
@@ -199,19 +204,40 @@ int32_t BulletPad(const character::CharacterData& character,
   return bullet == nullptr ? 0 : bullet->inc_pad();
 }
 
+// The item totals a sender passes PDamageForPvM args 22 to 26
+void SetItemOptionTotals(CalcDamageUser& user,
+                         const stat::AttackItemOption& option) {
+  user.critical_prob = option.critical_prob;
+  user.critical_damage = option.critical_damage;
+  user.total_dam_r = option.total_dam_r;
+  user.boss_dam_r = option.boss_dam_r;
+  user.item_ignore_target_def = option.ignore_target_def();
+}
+
+// Senders calling sub_14DCF60: not the box, Zero sub or Eka senders
+bool AddsSocketItemOptions(const AttackRequest& request) {
+  return !request.box_attack && request.zero_tag == 0 &&
+         !IsBeastTamerHawkAttackSkill(request.skill_id);
+}
+
 // The attack as the sender passes it for one packet target
 CalcDamageAttack TargetAttack(const AttackReplayInput& input,
                               const size_t index) {
   CalcDamageAttack attack = input.attack;
   attack.attack_distance =
       GetAttackDistance(input, index).value_or(kNoAttackDistance);
-  // TryDoingBodyAttack 0x151C2AD pushes bAlone 0
-  attack.alone = !input.magic && input.request->type != AttackType::kBody &&
-                 index < input.request->targets.size() &&
-                 input.request->targets[index].alone != 0 &&
-                 input.skills != nullptr &&
-                 MayAttackAlone(*input.request, *input.skills, input.user.job);
+  // TryDoingBodyAttack 0x151C2AD and TryDoingBox2DAttack 0x154A247 push 0
+  attack.alone =
+      !input.magic && input.request->type != AttackType::kBody &&
+      !input.request->box_attack && index < input.request->targets.size() &&
+      input.request->targets[index].alone != 0 && input.skills != nullptr &&
+      MayAttackAlone(*input.request, *input.skills, input.user.job);
   return attack;
+}
+
+// The jaguar senders pass each target a local bNextAttackCritical of 0
+bool TakesLocalNextAttackCritical(const AttackReplayInput& input) {
+  return input.site == CalcDamageCallSite::kJaguar;
 }
 
 void RunPvM(const AttackReplayInput& input, const CalcDamageAttack& attack,
@@ -221,8 +247,9 @@ void RunPvM(const AttackReplayInput& input, const CalcDamageAttack& attack,
   CalcDamageMob mob;
   MDamageInput extra;
   MakeReplayTargetInputs(target, input.magic_input, input.basic, mob, extra);
-  // The shoot M call pushes bBoss 0 whatever the mob
-  if (input.site == CalcDamageCallSite::kShootMagic) {
+  // The shoot M call and sub_1520C30 push bBoss 0 whatever the mob
+  if (input.site == CalcDamageCallSite::kShootMagic ||
+      input.site == CalcDamageCallSite::kBeastTamerHawk) {
     mob.boss = false;
   }
   CalcDamageAttack sent = attack;
@@ -356,7 +383,7 @@ int32_t GetAttackActionType(const character::CharacterData& character) {
   const inventory::InventoryItem* weapon =
       character.inventory(inventory::InventoryType::kEquip)
           .Find(static_cast<int16_t>(
-              -static_cast<int16_t>(item::BodyPart::kWeapon)));
+              -std::to_underlying(item::BodyPart::kWeapon)));
   // AvatarLook aEquipped[11] is the weapon's look, never a cash cover
   int32_t weapon_id = kDefaultAvatarWeapon;
   if (weapon != nullptr) {
@@ -371,10 +398,10 @@ int32_t GetAttackActionType(const character::CharacterData& character) {
   // 0x576FE0 skips the secondary items, every one of them 135xxxx
   if (sub_type != 0 &&
       sub_weapon_id / kEquipCategoryDivisor !=
-          static_cast<int32_t>(item::EquipCategory::kSecondary) &&
-      (sub_type != static_cast<int32_t>(item::WeaponType::kSubDagger) ||
+          std::to_underlying(item::EquipCategory::kSecondary) &&
+      (sub_type != std::to_underlying(item::WeaponType::kSubDagger) ||
        WeaponTypeOf(weapon_id) ==
-           static_cast<int32_t>(item::WeaponType::kDagger))) {
+           std::to_underlying(item::WeaponType::kDagger))) {
     action_item = sub_weapon_id;
   }
   const wz::ItemTemplate* entry = wz::ItemInfo::Get().GetItem(action_item);
@@ -402,6 +429,8 @@ AttackCountInput MakeAttackCountInput(
       .inc_attack_count = basic.attack_count_inc_by_equip,
       .target_plus = psd.target_plus,
       .area_dot = request.area_dot,
+      .box_attack = request.box_attack,
+      .zero_sub = request.zero_tag != 0,
       .skills = &skills,
       .temporary = &temporary,
   };
@@ -499,11 +528,7 @@ CalcDamageUser MakeCalcDamageUser(const character::CharacterData& character,
   user.temporary_pad = temporary.GetValue(stat::CharacterTemporaryStat::kPAD);
   user.temporary_acc = temporary.GetValue(stat::CharacterTemporaryStat::kACC);
   user.temporary_mad = temporary.GetValue(stat::CharacterTemporaryStat::kMAD);
-  user.critical_prob = option.critical_prob;
-  user.critical_damage = option.critical_damage;
-  user.total_dam_r = option.total_dam_r;
-  user.boss_dam_r = option.boss_dam_r;
-  user.item_ignore_target_def = option.ignore_target_def();
+  SetItemOptionTotals(user, option);
   user.unsupported_temporary_stat = HasUnsupportedTemporaryStat(temporary);
   user.mechanic_vehicle = stat::IsMechanicVehicle(temporary);
   user.temporary_stats = &temporary;
@@ -572,6 +597,16 @@ CalcDamageAttack MakeCalcDamageAttack(
     attack.add_attack = request.add_attack_proc != 0;
     attack.invincible = IsInvincibleAttacker(job);
   }
+  // TryDoingAreaDot 0x15420C0 and 0x154A279 set bInvincible like the melee
+  if ((request.area_dot || request.box_attack) && !magic) {
+    attack.invincible = IsInvincibleAttacker(job);
+  }
+  if (site == CalcDamageCallSite::kBeastTamerHawk) {
+    attack.mob_count = kBeastTamerHawkMobCount;
+    attack.soul_dungeon = false;
+    attack.star_force_class = CalcDamageAttack::kMaxStarForceClass;
+    attack.add_attack = false;
+  }
   if (magic) {
     return attack;
   }
@@ -594,9 +629,18 @@ AttackReplayInput MakeAttackReplayInput(
     const stat::PassiveSkillData& psd, const stat::TemporaryStats& temporary,
     const CalcDamageSkillSource& skills, const AttackRequest& request,
     const wz::SkillEntry* skill, const AttackCount& count) {
+  // 0x1542BDC: an area dot off is_mad_skill is PDamageForPvM, type 0
+  const AttackType formula_type =
+      request.area_dot ? AttackType::kMelee : request.type;
   const bool magic = IsMDamageAttack(
-      request.type, character.character_stat().job, request.skill_id);
-  const CalcDamageCallSite site = GetCalcDamageCallSite(request.type, magic);
+      formula_type, character.character_stat().job, request.skill_id);
+  // 0x154A1CE: a box attack's M call passes star, soul, boss and party
+  CalcDamageCallSite site = (request.area_dot || request.box_attack) && magic
+                                ? CalcDamageCallSite::kMagic
+                                : GetCalcDamageCallSite(formula_type, magic);
+  if (!magic && IsBeastTamerHawkAttackSkill(request.skill_id)) {
+    site = CalcDamageCallSite::kBeastTamerHawk;
+  }
   const CalcDamageAttack attack = MakeCalcDamageAttack(
       character, skills, temporary, request, skill, site, session);
   AttackReplayInput input{
@@ -619,6 +663,10 @@ AttackReplayInput MakeAttackReplayInput(
     input.support = CalcDamageSupport::kServerTriggeredAttack;
   }
   input.basic = &basic;
+  input.item_option = &secondary.attack_item_option();
+  if (AddsSocketItemOptions(request)) {
+    SetItemOptionTotals(input.user, secondary.attack_socket_item_option());
+  }
   if (session.additional != nullptr) {
     input.magic_input.additional =
         MakeCalcDamageAdditional(*session.additional);
@@ -628,7 +676,7 @@ AttackReplayInput MakeAttackReplayInput(
   input.user.character_id = static_cast<int32_t>(session.character_id);
   input.user.party_id =
       site == CalcDamageCallSite::kShootMagic ? 0 : session.party_id;
-  if (session.skill_values != nullptr && PassesReincarnation(request.type)) {
+  if (session.skill_values != nullptr && PassesReincarnation(request)) {
     input.user.reincarnation =
         skill::GetReincarnationDamage(*session.skill_values);
   }
@@ -680,6 +728,22 @@ AttackReplayInput MakeAttackReplayInput(
   return input;
 }
 
+void SetJaguarCallSite(AttackReplayInput& input) {
+  input.site = CalcDamageCallSite::kJaguar;
+  input.magic = false;
+  input.mana_burn.reset();
+  input.attack.shadow_partner = false;
+  input.attack.next_attack_critical = false;
+  input.attack.add_attack = false;
+  input.attack.key_down = 0;
+  input.attack.bullet_pad = 0;
+  input.attack.clone_skill_id = 0;
+  input.final_attack_source_skill = 0;
+  if (input.item_option != nullptr) {
+    SetItemOptionTotals(input.user, *input.item_option);
+  }
+}
+
 ReplayVariant MakeBaseVariant(const AttackReplayInput& input,
                               const ReplayVariantKind kind, const int32_t tag) {
   return ReplayVariant{.kind = kind,
@@ -697,7 +761,7 @@ ReplayVariant MakeCalcDamageValuesVariant(
     const skill::SkillValues& values, const ReplayVariantKind kind,
     const int32_t tag) {
   ReplayVariant variant = MakeBaseVariant(input, kind, tag);
-  if (input.request != nullptr && PassesReincarnation(input.request->type)) {
+  if (input.request != nullptr && PassesReincarnation(*input.request)) {
     variant.reincarnation = skill::GetReincarnationDamage(values);
   }
   variant.dragon_fury = skill::GetDragonFury(values);
@@ -860,12 +924,17 @@ void MakeReplayTargetInputs(const ReplayTarget& target,
 
 std::optional<int32_t> GetAttackDistance(const AttackReplayInput& input,
                                          const size_t index) {
+  if (input.site == CalcDamageCallSite::kJaguar) {
+    return kJaguarAttackDistance;
+  }
   const AttackRequest& request = *input.request;
   const int32_t job = input.user.job;
   // TryDoingMeleeAttack 0x14E54F9 and TryDoingShootAttack 0x14F7D88
   const bool melee = request.type == AttackType::kMelee;
+  // TryDoingBox2DAttack 0x154A24B and sub_1520C30 0x15214A6 push -1
   const bool computed =
-      !input.magic &&
+      !input.magic && !request.box_attack &&
+      input.site != CalcDamageCallSite::kBeastTamerHawk &&
       ((melee && request.skill_id ==
                      skill::SkillIdValue(SkillId::kSpearmanPiercingDrive)) ||
        ((melee || request.type == AttackType::kShoot) && IsCrossbowJob(job)));
@@ -932,13 +1001,28 @@ int32_t GetTargetAttackCount(const AttackReplayInput& input, const bool boss) {
 AttackPostStep MakeAttackPostStep(const AttackReplayInput& input,
                                   const ReplayTarget& target) {
   const AttackRequest& request = *input.request;
+  if (input.site == CalcDamageCallSite::kJaguar) {
+    // TryDoingJaguarSkill 0xD5E630, sub_D58C50: fixed damage, then vulnerable
+    AttackPostStep step;
+    step.hit_count = request.hit_count;
+    if (const wz::MobTemplate* mob =
+            wz::MobInfo::Get().GetMobTemplate(target.mob.template_id)) {
+      step.fixed_damage = GetMobFixedDamage(*mob, target.mob.max_hp);
+      step.vulnerable = IsVulnerableTo(*mob, request.skill_id);
+    }
+    return step;
+  }
   // TryDoingBodyAttack 0x151C421 passes AdjustDamageDecRate bByTarget 0
   const bool melee = request.type == AttackType::kMelee;
   const bool shoot = input.site == CalcDamageCallSite::kShootPhysical ||
                      input.site == CalcDamageCallSite::kShootMagic;
+  // 0x1516350 0x15420C0 0x1549670 sub_1520C30: no dec rate, upgrade, 0xD44070
+  const bool bare_sender = IsForceAtomAttackSkill(request.skill_id) ||
+                           request.area_dot || request.box_attack ||
+                           input.site == CalcDamageCallSite::kBeastTamerHawk;
   AttackPostStep step;
-  // Each sender calls AdjustDamageDecRate only with a SKILLENTRY
-  step.dec_rate = input.skill.skill_id != 0;
+  // Each other sender calls AdjustDamageDecRate only with a SKILLENTRY
+  step.dec_rate = input.skill.skill_id != 0 && !bare_sender;
   step.skill_id = input.skill.skill_id;
   step.skill_x = input.skill.data.x();
   step.target_index = target.index;
@@ -979,9 +1063,6 @@ AttackPostStep MakeAttackPostStep(const AttackReplayInput& input,
   }
   step.fixed_damage = GetMobFixedDamage(*mob, target.mob.max_hp);
   step.vulnerable = IsVulnerableTo(*mob, request.skill_id);
-  // 0x1516350, 0x15420C0 skip the equip upgrade and GetSecureInt536 0xD44070
-  const bool bare_sender =
-      IsForceAtomAttackSkill(request.skill_id) || request.area_dot;
   // The shoot sender never calls CalcDamage_ApplyDamageByEquipUpgrade 0x95C9F0
   if (!shoot && !bare_sender) {
     const wz::ItemInfo& items = wz::ItemInfo::Get();
@@ -1070,16 +1151,21 @@ const Rand32& DamageReplay::HistoryAt(const size_t age) const {
 }
 
 AttackDraws DamageReplay::Draw(const AttackRequest& request) {
+  return DrawTargets(
+      IsCalcDamageFreeSkill(request.skill_id) ? 0 : request.target_count);
+}
+
+AttackDraws DamageReplay::DrawTargets(const size_t targets) {
   AttackDraws draws;
   draws.before = calc_damage_.rand();
   draws.first_block = block_;
   draws.candidate_count = candidate_count_;
   std::copy_n(candidates_.begin(), candidate_count_,
               draws.candidates_before.begin());
-  if (!seeded_ || IsCalcDamageFreeSkill(request.skill_id)) {
+  if (!seeded_) {
     return draws;
   }
-  draws.count = std::min<size_t>(request.target_count, kMaxAttackTargets);
+  draws.count = std::min(targets, kMaxAttackTargets);
   for (size_t index = 0; index < draws.count; ++index) {
     DrawBlock(draws.randoms[index]);
   }
@@ -1116,10 +1202,13 @@ std::optional<size_t> DamageReplay::Match(
     }
     CalcDamageAttack attack = TargetAttack(input, index);
     attack.branch_state = &trial.branch_state;
-    attack.next_attack_critical = trial.next_attack_critical;
+    const bool local_critical = TakesLocalNextAttackCritical(input);
+    attack.next_attack_critical = !local_critical && trial.next_attack_critical;
     RunSentLines(input, attack, blocks[index], *checks[check].target,
                  lines[check]);
-    trial.next_attack_critical = lines[check].next_attack_critical;
+    if (!local_critical) {
+      trial.next_attack_critical = lines[check].next_attack_critical;
+    }
     const AttackTarget& target = request.targets[index];
     for (uint8_t hit = 0; hit < request.hit_count; ++hit) {
       if (lines[check].damage[hit] != target.damage[hit]) {
@@ -1398,11 +1487,14 @@ void DamageReplay::LogMismatches(const AttackDraws& draws,
     }
     CalcDamageAttack attack = TargetAttack(input, check.index);
     attack.branch_state = &trial.branch_state;
-    attack.next_attack_critical = trial.next_attack_critical;
+    const bool local_critical = TakesLocalNextAttackCritical(input);
+    attack.next_attack_critical = !local_critical && trial.next_attack_critical;
     CalcDamageLines lines;
     RunSentLines(input, attack, draws.randoms[check.index], *check.target,
                  lines);
-    trial.next_attack_critical = lines.next_attack_critical;
+    if (!local_critical) {
+      trial.next_attack_critical = lines.next_attack_critical;
+    }
     const AttackTarget& target = request.targets[check.index];
     const auto sent = std::span(target.damage).first(request.hit_count);
     const auto computed = std::span(lines.damage).first(request.hit_count);
@@ -1674,6 +1766,7 @@ HitReplay MobHitReplay::Replay(
   replay.set_damaged_support = set_damaged.support;
   replay.meso_guard_reduce = damage.meso_guard_reduce;
   replay.missed = set_damaged.missed;
+  replay.guard = set_damaged.guard;
   replay.expected = replay.missed ? 0 : std::max(set_damaged.highest(), 0);
   if (set_damaged.support != SetDamagedSupport::kExact ||
       HasFixDamage(*input.mob_template, hit.attack_index)) {
@@ -1715,6 +1808,7 @@ HitReplay MobHitReplay::Replay(
       rand_.set_mob_damage_rand(trial);
       replay.verdict = HitReplayVerdict::kMatched;
       replay.missed = outcome.missed;
+      replay.guard = outcome.guard;
       replay.expected = hit.damage;
       replay.meso_guard_reduce = resynced.meso_guard_reduce;
       replay.resync_randoms = static_cast<int32_t>(skipped);

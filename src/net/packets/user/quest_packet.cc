@@ -1,7 +1,10 @@
 #include "net/packets/user/quest_packet.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
+#include <span>
 #include <string_view>
 
 #include "game/quest/quest_demand.h"
@@ -78,6 +81,23 @@ OutPacket UserQuestResultActFailedInventory(const uint16_t quest_id,
 OutPacket UserQuestResultActFailed(const QuestResultType type) {
   OutPacket packet(opcode::Server::kUserQuestResult);
   packet.Encode1(static_cast<uint8_t>(type));
+  return packet;
+}
+
+OutPacket RewardMobListResult(const std::span<const RewardMobList> lists) {
+  OutPacket packet(opcode::Server::kRewardMobListResult);
+  const std::span<const RewardMobList> sent =
+      lists.first(std::min(lists.size(), kMaxRewardMobLists));
+  packet.Encode2(static_cast<uint16_t>(sent.size()));
+  for (const RewardMobList& list : sent) {
+    const std::span<const int32_t> mob_ids =
+        list.mob_ids.first(std::min<size_t>(
+            list.mob_ids.size(), std::numeric_limits<uint16_t>::max()));
+    packet.Encode2(static_cast<uint16_t>(mob_ids.size()));
+    for (const int32_t mob_id : mob_ids) {
+      packet.Encode4(static_cast<uint32_t>(mob_id));
+    }
+  }
   return packet;
 }
 

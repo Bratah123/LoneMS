@@ -1,5 +1,7 @@
 #include "net/packets/user/user_packet.h"
 
+#include <chrono>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <span>
@@ -194,6 +196,24 @@ OutPacket UserEffectRemoteSkillAffected(const uint32_t character_id,
   return packet;
 }
 
+OutPacket UserEffectLocalSkillAffectedHeal(const int32_t skill_id,
+                                           const int32_t level,
+                                           const int32_t heal) {
+  OutPacket packet = UserEffectLocalSkillAffected(skill_id, level);
+  packet.Encode4(static_cast<uint32_t>(heal));
+  return packet;
+}
+
+OutPacket UserEffectRemoteSkillAffectedHeal(const uint32_t character_id,
+                                            const int32_t skill_id,
+                                            const int32_t level,
+                                            const int32_t heal) {
+  OutPacket packet =
+      UserEffectRemoteSkillAffected(character_id, skill_id, level);
+  packet.Encode4(static_cast<uint32_t>(heal));
+  return packet;
+}
+
 namespace {
 
 void EncodeSkillAffectedSelect(OutPacket& packet,
@@ -236,6 +256,22 @@ OutPacket UserEffectLocalReserved(const bool screen_coord, const int32_t r_x,
 OutPacket UserEffectLocalAvatarOriented(const std::string_view path) {
   OutPacket packet = UserEffectLocal(UserEffectType::kAvatarOriented);
   packet.EncodeStr(path);
+  return packet;
+}
+
+OutPacket UserEffectLocalFadeInOut(const FadeInOut& fade) {
+  OutPacket packet = UserEffectLocal(UserEffectType::kFadeInOut);
+  packet.Encode4(static_cast<uint32_t>(fade.fade_in_ms));
+  packet.Encode4(static_cast<uint32_t>(fade.hold_ms));
+  packet.Encode4(static_cast<uint32_t>(fade.fade_out_ms));
+  packet.Encode1(fade.alpha);
+  return packet;
+}
+
+OutPacket VideoByScript(const std::string_view path, const bool mute_sound) {
+  OutPacket packet(opcode::Server::kVideoByScript);
+  packet.EncodeStr(path);
+  packet.Encode1(mute_sound ? 1 : 0);
   return packet;
 }
 
@@ -307,6 +343,75 @@ OutPacket ModComboResponse(const int32_t combo) {
   return packet;
 }
 
+OutPacket JaguarSkill(const int32_t skill_id) {
+  OutPacket packet(opcode::Server::kJaguarSkill);
+  packet.Encode4(static_cast<uint32_t>(skill_id));
+  return packet;
+}
+
+namespace {
+
+void EncodeSkillUseHead(OutPacket& packet, const int32_t skill_id,
+                        const int32_t character_level,
+                        const int32_t skill_level) {
+  packet.Encode4(static_cast<uint32_t>(skill_id));
+  packet.Encode1(static_cast<uint8_t>(character_level));
+  packet.Encode1(static_cast<uint8_t>(skill_level));
+}
+
+void EncodeCalledMobSpot(OutPacket& packet, const bool left, const int16_t x,
+                         const int16_t y) {
+  packet.Encode1(left ? 1 : 0);
+  packet.Encode2(static_cast<uint16_t>(x));
+  packet.Encode2(static_cast<uint16_t>(y));
+}
+
+}  // namespace
+
+OutPacket UserEffectLocalCaptureResult(const int32_t skill_id,
+                                       const int32_t character_level,
+                                       const int32_t skill_level,
+                                       const uint8_t result) {
+  OutPacket packet = UserEffectLocal(UserEffectType::kSkillUse);
+  EncodeSkillUseHead(packet, skill_id, character_level, skill_level);
+  packet.Encode1(result);
+  return packet;
+}
+
+OutPacket UserEffectRemoteCaptureResult(const uint32_t character_id,
+                                        const int32_t skill_id,
+                                        const int32_t character_level,
+                                        const int32_t skill_level,
+                                        const uint8_t result) {
+  OutPacket packet = UserEffectRemote(character_id, UserEffectType::kSkillUse);
+  EncodeSkillUseHead(packet, skill_id, character_level, skill_level);
+  packet.Encode1(result);
+  return packet;
+}
+
+OutPacket UserEffectLocalCallOfTheHunter(const int32_t skill_id,
+                                         const int32_t character_level,
+                                         const int32_t skill_level,
+                                         const bool left, const int16_t x,
+                                         const int16_t y) {
+  OutPacket packet = UserEffectLocal(UserEffectType::kSkillUse);
+  EncodeSkillUseHead(packet, skill_id, character_level, skill_level);
+  EncodeCalledMobSpot(packet, left, x, y);
+  return packet;
+}
+
+OutPacket UserEffectRemoteCallOfTheHunter(const uint32_t character_id,
+                                          const int32_t skill_id,
+                                          const int32_t character_level,
+                                          const int32_t skill_level,
+                                          const bool left, const int16_t x,
+                                          const int16_t y) {
+  OutPacket packet = UserEffectRemote(character_id, UserEffectType::kSkillUse);
+  EncodeSkillUseHead(packet, skill_id, character_level, skill_level);
+  EncodeCalledMobSpot(packet, left, x, y);
+  return packet;
+}
+
 OutPacket IncComboResponseByComboRecharge(const int32_t combo) {
   OutPacket packet(opcode::Server::kIncComboByComboRecharge);
   packet.Encode4(static_cast<uint32_t>(combo));
@@ -334,6 +439,22 @@ OutPacket UserTutorSay(const std::string_view text, const int32_t width,
   packet.EncodeStr(text);
   packet.Encode4(static_cast<uint32_t>(width));
   packet.Encode4(static_cast<uint32_t>(duration_ms));
+  return packet;
+}
+
+OutPacket UserBonusAttackRequest(const int32_t skill_id,
+                                 const int32_t attack_count,
+                                 const std::span<const uint32_t> mob_ids,
+                                 const std::chrono::milliseconds mob_delay) {
+  OutPacket packet(opcode::Server::kUserBonusAttackRequest);
+  packet.Encode4(static_cast<uint32_t>(skill_id));
+  packet.Encode4(static_cast<uint32_t>(mob_ids.size()));
+  packet.Encode4(static_cast<uint32_t>(attack_count));
+  for (size_t index = 0; index < mob_ids.size(); ++index) {
+    packet.Encode4(mob_ids[index]);
+    packet.Encode4(static_cast<uint32_t>(mob_delay.count()) *
+                   static_cast<uint32_t>(index));
+  }
   return packet;
 }
 

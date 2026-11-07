@@ -1,7 +1,9 @@
 #ifndef LONEMS_NET_PACKETS_USER_QUEST_PACKET_H_
 #define LONEMS_NET_PACKETS_USER_QUEST_PACKET_H_
 
+#include <cstddef>
 #include <cstdint>
+#include <span>
 #include <string_view>
 
 #include "net/packet.h"
@@ -53,6 +55,18 @@ struct QuestActRequest {
 
 // 0x14C83C0 cases 14 to 18 read no body
 [[nodiscard]] OutPacket UserQuestResultActFailed(QuestResultType type);
+
+// CUserLocal::OnRewardMobListResult 0x149C7E0 shows StringPool 308 past this
+inline constexpr size_t kMaxRewardMobLists = 100;
+
+// One requested item's mobs. The world map marks the fields they live in
+struct RewardMobList {
+  std::span<const int32_t> mob_ids;
+};
+
+// CUserLocal::OnRewardMobListResult 0x149C7E0, no mob shows StringPool 459
+[[nodiscard]] OutPacket RewardMobListResult(
+    std::span<const RewardMobList> lists);
 
 // CWvsContext::OnQuestRecordExMessage 0x17043D0: replaces the QuestEx value
 [[nodiscard]] OutPacket QuestRecordExMessage(uint16_t quest_id,

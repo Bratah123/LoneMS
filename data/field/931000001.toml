@@ -1,0 +1,26 @@
+# Neglected Rocky Mountain, the Citizen hide-and-seek: Map.wz hides the four friends and the hollow (life hide 1), so the pool never spawns them
+# Jun
+[[npc]]
+id = 2159003
+x = 590
+y = -572
+# Ulrika
+[[npc]]
+id = 2159004
+x = -1023
+y = -512
+# Suspicious Hollow, the way into the laboratory
+[[npc]]
+id = 2159011
+x = 1438
+y = 28
+# Cutie
+[[npc]]
+id = 2159015
+x = -407
+y = 28
+# Fattie
+[[npc]]
+id = 2159016
+x = 602
+y = 28

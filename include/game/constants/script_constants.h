@@ -23,6 +23,8 @@ inline constexpr size_t kMaxSayImages = 16;
 inline constexpr size_t kMaxScriptPathLength = 256;
 // The longest chat log line a script may send
 inline constexpr size_t kMaxScriptMessageLength = 1024;
+// How long playVideo waits for the end. DemonSlayer1.avi plays 88 s
+inline constexpr std::chrono::minutes kVideoAnswerTimeout{3};
 
 }  // namespace lonems::game::constants
 

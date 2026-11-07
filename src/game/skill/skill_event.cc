@@ -117,6 +117,10 @@ std::string_view SkillEventName(const SkillEvent event) {
       return "kSkillCostPaid";
     case SkillEvent::kComboRequest:
       return "kComboRequest";
+    case SkillEvent::kAttackDamaging:
+      return "kAttackDamaging";
+    case SkillEvent::kForceAtomArrived:
+      return "kForceAtomArrived";
     case SkillEvent::kCount:
       break;
   }

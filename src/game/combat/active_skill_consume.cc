@@ -11,6 +11,7 @@
 
 #include "game/character/character_data.h"
 #include "game/combat/combat.h"
+#include "game/constants/demon_constants.h"
 #include "game/inventory/inventory.h"
 #include "game/item/item.h"
 #include "game/job/job.h"
@@ -434,8 +435,6 @@ constexpr double kHpRConDivisor = 100.0;
 constexpr int32_t kEnrageMinComboCounter = 1;
 // 0x14C14C9 adds at most 8 ComboCostInc orbs to Panic
 constexpr int32_t kMaxComboCostInc = 8;
-// 0x14C19A3: Demon Cry counts DevilCry until 15 s past its client end time
-constexpr std::chrono::milliseconds kDevilCryWindow{15000};
 // Each DevilCry n adds 30 force to Demon Cry
 constexpr int32_t kDevilCryForcePerStack = 30;
 // 0x14C19C5: the most force Demon Cry costs
@@ -705,7 +704,7 @@ int32_t GetMpCost(const character::CharacterData& character,
     int32_t force = data.force_con();
     const stat::TemporaryStatEntry* devil_cry = temporary.Get(Cts::kDevilCry);
     if (devil_cry != nullptr && devil_cry->value != 0 &&
-        context.now - devil_cry->expire < kDevilCryWindow) {
+        context.now - devil_cry->expire < constants::kDevilCryWindow) {
       force += kDevilCryForcePerStack * devil_cry->value;
     }
     return std::min(force, kDemonCryMaxForce);

@@ -181,6 +181,39 @@ constexpr std::array<int32_t, 2> kSoulShearSkills = {
 // CUserLocal::DoActiveSkill_Prepare 0x153C6E0 sends a position for this
 constexpr int32_t kPreparePositionSkill = 14121004;
 
+// is_use_bullet_melee_attack 0x1486C30
+constexpr auto kUseBulletMeleeAttackSkills = std::to_array<skill::SkillId>({
+    skill::SkillId::kNightWalker3ShadowSpark1022,
+    skill::SkillId::kNightWalker3ShadowSpark1023,
+    skill::SkillId::kNightWalker4ShadowStitch,
+    skill::SkillId::kNightWalker4Dominion,
+    skill::SkillId::kUnknownNightWalkerSkill28,
+    skill::SkillId::kUnknownNightWalkerSkill29,
+});
+// is_noconsume_usebullet_melee_attack 0x1486C70
+constexpr auto kNoconsumeUsebulletMeleeAttackSkills =
+    std::to_array<skill::SkillId>({
+        skill::SkillId::kUnknownNightWalkerSkill28,
+        skill::SkillId::kUnknownNightWalkerSkill29,
+        skill::SkillId::kNightWalker4Dominion,
+    });
+// DecodeTarget's bytes besides the hits x u32 damage
+constexpr size_t kAttackTargetFixedBytes = 32;
+constexpr size_t kAttackPointBytes = 4;
+
+bool IsUseBulletMeleeAttack(const AttackRequest& request) {
+  return request.type == AttackType::kMelee &&
+         ContainsSkill(kUseBulletMeleeAttackSkills, request.skill_id);
+}
+
+int32_t WornWeaponItemId(const character::CharacterData& character) {
+  const inventory::InventoryItem* weapon =
+      character.inventory(inventory::InventoryType::kEquip)
+          .Find(static_cast<int16_t>(-static_cast<int16_t>(
+              std::to_underlying(item::BodyPart::kWeapon))));
+  return weapon == nullptr ? 0 : item::Base(weapon->item).item_id;
+}
+
 // Shoot option bit 6 is CTS NoBulletConsume (0x154A87B, 0x15840F3)
 constexpr uint8_t kOptionNoBulletConsume = 0x40;
 
@@ -215,6 +248,23 @@ constexpr std::array<int32_t, 4> kExJablinUnshownBulletSkills = {
 constexpr std::array<int32_t, 10> kNotConsumingBulletSkills = {
     1078,     5701010,  5721055,  13101020, 14101006,
     33101002, 33121052, 80001279, 80001629, 112111016};
+// is_guided_bullet_skill 0xC697F0
+constexpr std::array<int32_t, 3> kGuidedBulletSkills = {
+    skill::SkillIdValue(skill::SkillId::kSniperExplosiveBolt),
+    skill::SkillIdValue(skill::SkillId::kCaptainParrotargetting),
+    skill::SkillIdValue(skill::SkillId::kEvan7KillerWings)};
+// TryDoingShootAttack 0x14F6A17 draws these as a magic bullet, not the item
+constexpr std::array<int32_t, 8> kMagicBulletShootSkills = {
+    skill::SkillIdValue(skill::SkillId::kWindBreaker4SongOfHeaven),
+    skill::SkillIdValue(skill::SkillId::kNoviceIrenaWindPiercing),
+    skill::SkillIdValue(skill::SkillId::kWildHunter4WildArrowBlast1009),
+    skill::SkillIdValue(skill::SkillId::kMercedes4IshtarRing),
+    skill::SkillIdValue(skill::SkillId::kABursterJrSoulBuster),
+    skill::SkillIdValue(skill::SkillId::kBowMasterHurricane1020),
+    skill::SkillIdValue(skill::SkillId::kWildHunter4WildArrowBlast1114),
+    skill::SkillIdValue(skill::SkillId::kWildHunter4WildArrowBlast1214)};
+// CAnimationDisplayer::NormalBullet 0x51FE60 adds no item frames for 0
+constexpr int32_t kNoRemoteShootBulletItem = 0;
 // is_shoot_skill_not_using_shooting_weapon 0xC6FF40 compares these
 constexpr std::array<int32_t, 37> kNotUsingShootingWeaponSkills = {
     1078,      1079,     5121013,  5121016,  5121017,  21000004, 21100007,
@@ -240,6 +290,16 @@ constexpr int32_t kJobsPerRace = 1000;
 constexpr std::array<int32_t, 4> kJettDummyBulletJobs = {
     job::JobId(job::Job::kJett), job::JobId(job::Job::kJett2),
     job::JobId(job::Job::kJett3), job::JobId(job::Job::kJett4)};
+// TryDoingBonusAttack 0x1513D20 writes LP 723's attack count for this skill
+constexpr int32_t kAnotherBiteSkill =
+    skill::SkillIdValue(skill::SkillId::kWildHunterAnotherBite);
+constexpr std::array<int32_t, 1> kBonusAttackSkills = {kAnotherBiteSkill};
+// is_wildhunter_riding_shot_skill 0xAA8540
+constexpr std::array<int32_t, 4> kWildhunterRidingShotSkills = {
+    skill::SkillIdValue(skill::SkillId::kWildHunterDoubleShot1205),
+    skill::SkillIdValue(skill::SkillId::kWildHunter2TripleShot1213),
+    skill::SkillIdValue(skill::SkillId::kWildHunter3EnduringFire1212),
+    skill::SkillIdValue(skill::SkillId::kWildHunter4WildArrowBlast1214)};
 
 // UpdateAboutBodyAttack 0x151EBA0 starts a body attack with these
 constexpr int32_t kBodyPressureSkill =
@@ -569,6 +629,36 @@ bool IsShootSkillNotConsumingBullet(const int32_t skill_id) {
          (skill_id > 0 && root == kFieldAttackObjRoot);
 }
 
+bool IsMagnumRequired(const character::CharacterData& character,
+                      const stat::TemporaryStats& temporary,
+                      const int32_t skill_id) {
+  using stat::CharacterTemporaryStat;
+  const character::CharacterStat& stat = character.character_stat();
+  const bool soul_arrow =
+      temporary.GetValue(CharacterTemporaryStat::kSoulArrow) != 0;
+  return !HasDummyBullet(stat.job, stat.sub_job) &&
+         !IsShootSkillNotConsumingBullet(skill_id) && !soul_arrow;
+}
+
+bool IsBonusAttackSkill(const int32_t skill_id) {
+  return std::ranges::contains(kBonusAttackSkills, skill_id);
+}
+
+int32_t GetBonusAttackSkillLevel(const character::CharacterData& character,
+                                 const int32_t skill_id) {
+  const int32_t job = character.character_stat().job;
+  if (job::IsJobBranch(job, job::Job::kBMage) ||
+      job::IsJobBranch(job, job::Job::kMechanic)) {
+    return skill::GetSkillLevel(character, skill_id).level;
+  }
+  const wz::SkillEntry* entry = wz::SkillInfo::Get().GetSkill(skill_id);
+  if (skill_id != kAnotherBiteSkill || entry == nullptr) {
+    return 0;
+  }
+  return std::min<int32_t>(character.character_stat().level,
+                           entry->max_level());
+}
+
 bool IsBodyAttackSkill(const int32_t skill_id) {
   return skill_id == kBodyPressureSkill || skill_id == kShieldAttackSkill ||
          skill_id == kGiantRobotSkill || skill_id == kAsuraSkill ||
@@ -719,6 +809,20 @@ void DecodeMistTail(net::InPacket& packet, AttackRequest& request) {
   request.erupted_area_count = count;
 }
 
+// TryDoingForceAtomAttack 0x1517480: the GetProperBulletPosition slot and item
+void DecodeUseBulletMelee(net::InPacket& packet, AttackRequest& request) {
+  request.bullet_position = packet.Decode2();
+  const size_t target_bytes =
+      kAttackTargetFixedBytes + (request.hit_count * sizeof(uint32_t));
+  const size_t after_item =
+      (request.target_count * target_bytes) + kAttackPointBytes;
+  // The client's own NoBulletConsume n gates the item, so the size tells
+  if (ContainsSkill(kNoconsumeUsebulletMeleeAttackSkills, request.skill_id) ||
+      packet.remaining() >= after_item + sizeof(uint32_t)) {
+    request.no_consume_bullet_item_id = static_cast<int32_t>(packet.Decode4());
+  }
+}
+
 }  // namespace
 
 // TryDoingMeleeAttack 0x1520C30 and the shoot, magic, Zero and body senders
@@ -764,11 +868,17 @@ AttackDecodeResult AttackRequest::Decode(net::InPacket& packet,
   action_type = packet.Decode1();
   attack_speed = packet.Decode1();
   update_time = packet.Decode4();
+  if (skill_id == kAnotherBiteSkill) {
+    bonus_attack_count = packet.Decode4();
+  }
   unknown_after_time = packet.Decode4();
   if (type == AttackType::kMelee) {
     final_attack_skill_id = static_cast<int32_t>(packet.Decode4());
     if (final_attack_skill_id > 0) {
       final_attack_option = packet.Decode1();
+    }
+    if (IsUseBulletMeleeAttack(*this)) {
+      DecodeUseBulletMelee(packet, *this);
     }
   } else if (type == AttackType::kShoot) {
     final_attack_skill_id = static_cast<int32_t>(packet.Decode4());
@@ -855,21 +965,43 @@ AttackDecodeResult AttackRequest::DecodeAreaDot(net::InPacket& packet) {
 
 int32_t GetBulletItemId(const character::CharacterData& character,
                         const AttackRequest& request) {
-  if (request.type != AttackType::kShoot) {
+  const bool use_bullet_melee = IsUseBulletMeleeAttack(request);
+  if (request.type != AttackType::kShoot && !use_bullet_melee) {
     return 0;
   }
+  int32_t bullet_item_id = 0;
   const inventory::InventoryItem* bullet =
       character.inventory(inventory::InventoryType::kConsume)
           .Find(static_cast<int16_t>(request.bullet_position));
   if (bullet != nullptr) {
-    return item::Base(bullet->item).item_id;
+    bullet_item_id = item::Base(bullet->item).item_id;
+  } else if (request.no_consume_bullet_item_id > 0 &&
+             inventory::GetItemCount(character,
+                                     request.no_consume_bullet_item_id) > 0) {
+    bullet_item_id = request.no_consume_bullet_item_id;
   }
-  if (request.no_consume_bullet_item_id > 0 &&
-      inventory::GetItemCount(character, request.no_consume_bullet_item_id) >
-          0) {
-    return request.no_consume_bullet_item_id;
+  // GetProperBulletPosition 0x1495FC0 picks only a bullet the weapon fires
+  if (use_bullet_melee &&
+      !IsCorrectBulletItem(WornWeaponItemId(character), bullet_item_id)) {
+    return 0;
   }
-  return 0;
+  return bullet_item_id;
+}
+
+int32_t GetRemoteShootBulletItemId(const character::CharacterData& character,
+                                   const stat::TemporaryStats& temporary,
+                                   const AttackRequest& request) {
+  // CUserRemote::OnAttack 0x1577640 hands the bullet only to OnShootAttack
+  if (request.type != AttackType::kShoot) {
+    return kNoRemoteShootBulletItem;
+  }
+  // CUserRemote::OnShootAttack 0x1569E20 can still draw the item for these
+  if (temporary.GetValue(stat::CharacterTemporaryStat::kSoulArrow) != 0 ||
+      Contains(kGuidedBulletSkills, request.skill_id) ||
+      Contains(kMagicBulletShootSkills, request.skill_id)) {
+    return kNoRemoteShootBulletItem;
+  }
+  return GetBulletItemId(character, request);
 }
 
 bool IsCorrectBulletItem(const int32_t weapon_item_id,
@@ -958,6 +1090,30 @@ bool ForceAtomPermits::Take(const int32_t skill_id,
   return true;
 }
 
+void ForceAtomRewards::Issue(const Reward& reward) {
+  if (count_ == rewards_.size()) {
+    std::ranges::rotate(rewards_, rewards_.begin() + 1);
+    --count_;
+  }
+  rewards_[count_++] = reward;
+}
+
+std::optional<ForceAtomRewards::Reward> ForceAtomRewards::Take(
+    const uint32_t key, const std::chrono::steady_clock::time_point now) {
+  const std::span<Reward> held = std::span(rewards_).first(count_);
+  const auto found = std::ranges::find(held, key, &Reward::key);
+  if (found == held.end()) {
+    return std::nullopt;
+  }
+  const Reward reward = *found;
+  std::ranges::rotate(found, found + 1, held.end());
+  --count_;
+  if (reward.expire < now) {
+    return std::nullopt;
+  }
+  return reward;
+}
+
 std::string_view BulletErrorName(const BulletError error) {
   switch (error) {
     case BulletError::kNoBullet:
@@ -976,19 +1132,23 @@ std::expected<std::optional<BulletConsume>, BulletError> PlanBulletConsume(
     const wz::SkillLevelData& skill) {
   using stat::CharacterTemporaryStat;
   const int32_t job = character.character_stat().job;
-  if (request.type != AttackType::kShoot || request.box_attack ||
-      !job::IsJobRace(job, job::JobRace::kNormal) ||
-      IsShootSkillNotConsumingBullet(request.skill_id) ||
-      (request.skill_id == 0 &&
-       HasDummyBullet(job, character.character_stat().sub_job)) ||
-      temporary.GetValue(CharacterTemporaryStat::kSoulArrow) != 0 ||
+  const bool use_bullet_melee = IsUseBulletMeleeAttack(request);
+  if ((request.type != AttackType::kShoot && !use_bullet_melee) ||
+      request.box_attack ||
+      !IsMagnumRequired(character, temporary, request.skill_id) ||
       temporary.GetValue(CharacterTemporaryStat::kNoBulletConsume) != 0) {
+    return std::nullopt;
+  }
+  // 0x14E5432 still attacks with slot 0 when no stack holds enough stars
+  if (use_bullet_melee &&
+      (request.bullet_position == 0 ||
+       ContainsSkill(kNoconsumeUsebulletMeleeAttackSkills, request.skill_id))) {
     return std::nullopt;
   }
   const inventory::InventoryItem* weapon =
       character.inventory(inventory::InventoryType::kEquip)
-          .Find(static_cast<int16_t>(
-              -static_cast<int16_t>(item::BodyPart::kWeapon)));
+          .Find(static_cast<int16_t>(-static_cast<int16_t>(
+              std::to_underlying(item::BodyPart::kWeapon))));
   if (weapon == nullptr) {
     return std::nullopt;
   }
@@ -1109,6 +1269,19 @@ bool SkillPrepareRequest::Decode(net::InPacket& packet) {
     y = static_cast<int16_t>(packet.Decode2());
   }
   return !packet.failed();
+}
+
+bool MovingShootAttackPrepareRequest::Decode(net::InPacket& packet) {
+  skill_id = static_cast<int32_t>(packet.Decode4());
+  const uint16_t action_word = packet.Decode2();
+  action = action_word & kActionMask;
+  left = (action_word >> kLeftShift) != 0;
+  attack_speed = packet.Decode1();
+  return !packet.failed() && packet.remaining() == 0;
+}
+
+bool IsWildhunterRidingShotSkill(const int32_t skill_id) {
+  return std::ranges::contains(kWildhunterRidingShotSkills, skill_id);
 }
 
 bool SkillEffectRequest::Decode(net::InPacket& packet) {

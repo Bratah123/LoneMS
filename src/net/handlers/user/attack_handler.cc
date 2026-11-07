@@ -88,6 +88,18 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserShootAttack) {
   HandleAttack(client, packet, game::combat::AttackType::kShoot);
 }
 
+// CUserLocal::TryDoingSmoothingMovingShootAttackPrepare 0x14C7A10
+LONEMS_PACKET_HANDLER(ChannelServer,
+                      opcode::Client::kUserMovingShootAttackPrepare) {
+  game::combat::MovingShootAttackPrepareRequest request;
+  if (!request.Decode(packet)) {
+    util::LogWarn("[Channel] {} moving shoot prepare malformed",
+                  client.character_id());
+    return;
+  }
+  client.OnMovingShootAttackPrepare(request, std::chrono::steady_clock::now());
+}
+
 // CUserLocal::TryDoingMagicAttack
 LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserMagicAttack) {
   HandleAttack(client, packet, game::combat::AttackType::kMagic);

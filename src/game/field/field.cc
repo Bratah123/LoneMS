@@ -689,14 +689,36 @@ std::optional<combat::AttackResult> Field::OnUserAttack(
     }
   }
 
+  std::array<skill::SkillEventData::AttackDamagingTarget,
+             combat::kMaxAttackTargets>
+      damaging_targets{};
+  size_t damaging_count = 0;
+  for (const combat::AttackTarget& target : accepted.target_list()) {
+    const mob::Mob* mob = mob_pool_.Find(target.mob_id);
+    if (mob == nullptr) {
+      continue;
+    }
+    damaging_targets[damaging_count++] = {
+        .mob_id = target.mob_id,
+        .damage = accepted.TotalDamage(target),
+        .hp = mob->hp(),
+        .boss = mob->IsBossMob()};
+  }
+  skill::SkillEventData damaging;
+  damaging.attack_damaging = {
+      .skill_id = request.skill_id,
+      .request = &accepted,
+      .targets = std::span(damaging_targets).first(damaging_count)};
+  skill::RunSkillEvents(user, skill::SkillEvent::kAttackDamaging, damaging);
+
   if (!request.area_dot && user.TakeRemoteRelay(now, false)) {
     user_pool_.BroadcastCoalesced(
         net::packets::user_remote::UserAttack(
             net::packets::user_remote::RemoteAttacker{
                 .character_id = user.character_id(),
                 .level = user.character_data().character_stat().level,
-                .bullet_item_id =
-                    combat::GetBulletItemId(user.character_data(), request),
+                .bullet_item_id = combat::GetRemoteShootBulletItemId(
+                    user.character_data(), user.temporary_stats(), request),
                 .x = user.position().x,
                 .y = user.position().y},
             accepted),
@@ -1423,11 +1445,14 @@ void Field::OnUserHitByMob(user::User& user, const combat::HitRequest& hit,
   }
   if (hit.damage <= 0) {
     if (hit.by_mob()) {
+      const bool guard_replayed =
+          replay.verdict == combat::HitReplayVerdict::kMatched && replay.guard;
       game::skill::SkillEventData missed;
       missed.mob_hit_missed = {.mob_id = hit.mob_id,
                                .damage = hit.damage,
                                .page_guard = hit.page_guard,
                                .guard = hit.guard,
+                               .guard_replayed = guard_replayed,
                                .update_time = hit.update_time};
       game::skill::RunSkillEvents(user, game::skill::SkillEvent::kMobHitMissed,
                                   missed);
@@ -1497,6 +1522,8 @@ void Field::OnUserHitByMob(user::User& user, const combat::HitRequest& hit,
         .skill_id = hit.power_guard_skill_id,
         .damage = hit.reflect_damage,
         .hp_before_hit = hp_before_hit,
+        .hit_damage =
+            static_cast<int32_t>(std::min<int64_t>(hit.damage, max_damage)),
         .countered = !verified || !replay.loss || replay.loss->counter};
     game::skill::RunSkillEvents(user, game::skill::SkillEvent::kMobHitReflected,
                                 reflected);

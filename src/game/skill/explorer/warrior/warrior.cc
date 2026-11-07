@@ -88,9 +88,6 @@ LONEMS_SKILL_HANDLER(SkillId::kSwordmanIronBody) {
   user.SetTemporaryStat(std::span(&pdd, 1));
 }
 
-// DoActiveSkill_BoundJump 0x1548520 jumps on its own and sends only the cost
-LONEMS_SKILL_HANDLER(SkillId::kSwordmanWarLeap) {}
-
 LONEMS_SKILL_HANDLER(SkillId::kHeroMagicCrash) {
   CrashTargetMobs(user, skill, level, request);
 }

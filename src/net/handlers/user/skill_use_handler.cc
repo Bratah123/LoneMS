@@ -10,6 +10,7 @@
 #include "game/field/field_manager.h"
 #include "game/field/field_state.h"
 #include "game/job/job.h"
+#include "game/skill/resistance/wild_hunter/wild_hunter.h"
 #include "game/skill/skill.h"
 #include "game/skill/skill_handler.h"
 #include "game/skill/skill_id.h"
@@ -148,6 +149,61 @@ void SkipInnerTrailer(net::InPacket& packet, const int32_t skill_id) {
   return !packet.failed();
 }
 
+// SendSkillUseRequest 0x15403DC adds the facing u8 after the trailer for these
+[[nodiscard]] bool HasSkillUseFacing(const int32_t skill_id) {
+  return skill_id == game::skill::SkillIdValue(
+                         SkillId::kWildHunter3HuntingAssistantUnit) ||
+         skill_id == game::skill::SkillIdValue(SkillId::kWildHunter4DrillSalvo);
+}
+
+// u16 x, u16 y, the u16 delay and u8 0 trailer, u8 facing
+[[nodiscard]] std::optional<game::field::FieldPoint> DecodeFacingPointTail(
+    net::InPacket& packet, bool& left) {
+  const auto x = static_cast<int16_t>(packet.Decode2());
+  const auto y = static_cast<int16_t>(packet.Decode2());
+  [[maybe_unused]] const uint16_t delay = packet.Decode2();
+  [[maybe_unused]] const uint8_t zero = packet.Decode1();
+  left = packet.Decode1() != 0;
+  if (packet.failed() || packet.remaining() != 0) {
+    return std::nullopt;
+  }
+  return game::field::FieldPoint{.x = x, .y = y};
+}
+
+// DoActiveSkill_JaguarSkill 0x1532780: u16 x, u16 y, u8 left end the packet
+[[nodiscard]] std::optional<game::field::FieldPoint> DecodeJaguarSkillTail(
+    net::InPacket& packet, bool& left) {
+  const auto x = static_cast<int16_t>(packet.Decode2());
+  const auto y = static_cast<int16_t>(packet.Decode2());
+  left = packet.Decode1() != 0;
+  if (packet.failed() || packet.remaining() != 0) {
+    return std::nullopt;
+  }
+  return game::field::FieldPoint{.x = x, .y = y};
+}
+
+// sub_1540CF0 0x15412F5: Capture's u32 mob object id ends the packet
+[[nodiscard]] bool DecodeCaptureTail(net::InPacket& packet,
+                                     game::skill::SkillTargetMobs& mobs) {
+  mobs.ids[0] = packet.Decode4();
+  mobs.count = 1;
+  return !packet.failed() && packet.remaining() == 0;
+}
+
+// DoActiveSkill_SummonMonster 0x15417C3: u32 template, u16 x, u16 y, u8 left
+[[nodiscard]] std::optional<game::skill::CalledMob> DecodeCalledMobTail(
+    net::InPacket& packet) {
+  game::skill::CalledMob mob;
+  mob.template_id = static_cast<int32_t>(packet.Decode4());
+  mob.x = static_cast<int16_t>(packet.Decode2());
+  mob.y = static_cast<int16_t>(packet.Decode2());
+  mob.left = packet.Decode1() != 0;
+  if (packet.failed() || packet.remaining() != 0) {
+    return std::nullopt;
+  }
+  return mob;
+}
+
 void RefuseSkillUse(const ChannelServer& server, const user::User& user,
                     const int32_t skill_id, const std::string_view reason) {
   util::LogWarn("[{}] {} skill use request (skill {}) refused: {}",
@@ -182,10 +238,35 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserSkillUseRequest) {
   game::skill::SkillTargetMobs target_mobs;
   bool target_pulled = false;
   bool facing_left = false;
+  std::optional<game::skill::CalledMob> called_mob;
   if (skill_id == game::skill::SkillIdValue(SkillId::kDual4ChainsOfHell)) {
     if (!DecodeSerialAttackCast(packet, target_mobs, target_pulled,
                                 facing_left)) {
       RefuseSkillUse(server, client, skill_id, "malformed serial attack tail");
+      return;
+    }
+  } else if (HasSkillUseFacing(skill_id)) {
+    point = DecodeFacingPointTail(packet, facing_left);
+    if (!point) {
+      RefuseSkillUse(server, client, skill_id, "malformed facing point tail");
+      return;
+    }
+  } else if (game::skill::IsJaguarSkill(skill_id)) {
+    point = DecodeJaguarSkillTail(packet, facing_left);
+    if (!point) {
+      RefuseSkillUse(server, client, skill_id, "malformed jaguar skill tail");
+      return;
+    }
+  } else if (skill_id == game::skill::SkillIdValue(SkillId::kCitizenCapture)) {
+    if (!DecodeCaptureTail(packet, target_mobs)) {
+      RefuseSkillUse(server, client, skill_id, "malformed capture tail");
+      return;
+    }
+  } else if (skill_id ==
+             game::skill::SkillIdValue(SkillId::kCitizenCallOfTheHunter)) {
+    called_mob = DecodeCalledMobTail(packet);
+    if (!called_mob) {
+      RefuseSkillUse(server, client, skill_id, "malformed called mob tail");
       return;
     }
   } else if (game::skill::HasSkillUsePoint(skill_id)) {
@@ -236,7 +317,8 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserSkillUseRequest) {
               .point = point,
               .bullet_item_id = bullet_item_id,
               .target_pulled = target_pulled,
-              .facing_left = facing_left},
+              .facing_left = facing_left,
+              .called_mob = called_mob},
           now);
   if (transfer) {
     server.field_manager().TransferUser(client, *transfer, now);

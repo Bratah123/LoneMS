@@ -15,6 +15,7 @@
 #include <string_view>
 #include <system_error>
 #include <toml++/toml.hpp>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -386,6 +387,32 @@ RewardInfo::RewardInfo(std::vector<MobReward> mobs,
       entries_(std::move(entries)),
       globals_(std::move(globals)) {
   std::ranges::sort(mobs_, {}, &MobReward::mob_id);
+  for (const MobReward& mob : mobs_) {
+    for (const RewardEntry& entry : this->entries(mob)) {
+      if (entry.item_id != 0 && entry.prob > 0) {
+        droppers_.push_back(ItemDropper{.item_id = entry.item_id,
+                                        .mob_id = mob.mob_id,
+                                        .quest_id = entry.quest_id});
+      }
+    }
+  }
+  const auto key = [](const ItemDropper& dropper) {
+    return std::tuple(dropper.item_id, dropper.mob_id, dropper.quest_id);
+  };
+  std::ranges::sort(droppers_, {}, key);
+  const auto [first, last] = std::ranges::unique(
+      droppers_, [&](const ItemDropper& left, const ItemDropper& right) {
+        return key(left) == key(right);
+      });
+  droppers_.erase(first, last);
+  droppers_.shrink_to_fit();
+}
+
+std::span<const ItemDropper> RewardInfo::GetDroppers(
+    const int32_t item_id) const {
+  const auto [first, last] =
+      std::ranges::equal_range(droppers_, item_id, {}, &ItemDropper::item_id);
+  return {first, last};
 }
 
 const MobReward* RewardInfo::GetMob(const int32_t mob_id) const {

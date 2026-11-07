@@ -82,6 +82,16 @@ int32_t CountItem(const CharacterData& character, const int32_t item_id) {
   return count;
 }
 
+bool IsWearing(const CharacterData& character, const int32_t item_id) {
+  bool wearing = false;
+  character.inventory(InventoryType::kEquip)
+      .ForEachItem([&](const InventoryItem& slot) {
+        wearing = wearing || (slot.position < 0 &&
+                              game::item::Base(slot.item).item_id == item_id);
+      });
+  return wearing;
+}
+
 uint16_t CheckQuestId(const ScriptArgs& args, const int index) {
   const int32_t quest_id = args.CheckInt(index);
   if (!std::in_range<uint16_t>(quest_id)) {
@@ -535,6 +545,11 @@ LONEMS_SCRIPT_METHOD(User, hasItem,
   const int32_t count = args.OptInt(2, 1);
   return args.Return(CountItem(ResolveUser(self, args.state()).character_data(),
                                args.CheckInt(1)) >= count);
+}
+
+LONEMS_SCRIPT_METHOD(User, isWearing, "(self, itemId: number) -> boolean") {
+  return args.Return(IsWearing(ResolveUser(self, args.state()).character_data(),
+                               args.CheckInt(1)));
 }
 
 LONEMS_SCRIPT_METHOD(User, pets,

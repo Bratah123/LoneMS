@@ -191,6 +191,8 @@ struct EquipCheck {
                                  const EquipCheck& check);
 // IsAbleToEquip compares reqSTR .. reqLUK (not GM, hybrid or Davenger jobs)
 [[nodiscard]] bool ChecksEquipStats(int32_t job);
+// The reqJob / reqRace part of IsAbleToEquipStat 0x98B1F0 alone
+[[nodiscard]] bool IsJobAllowed(int32_t job, const wz::ItemTemplate& item);
 
 // CharacterData::FindActivePetItemSlotPosition 0x5B5300: the first pet in
 // cash slots 1 to the slot count with nActiveState index + 1

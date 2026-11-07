@@ -24,6 +24,7 @@ namespace {
 using job::Job;
 using mob::MobStatFlag;
 using skill::SkillId;
+using skill::SkillIdValue;
 using stat::CharacterTemporaryStat;
 
 // CSummonedBase::LoadAttackInfo 0xD65D40 .. 0xD65E6F: magic at nAIType 0
@@ -320,6 +321,50 @@ std::optional<int32_t> GetSummonedAttackDamage(
   return DamageBranchContext::LevelData(shock.entry, shock.level).damage();
 }
 
+int32_t GetJaguarDamageDummySkill(const int32_t skill_id) {
+  switch (static_cast<SkillId>(skill_id)) {
+    case SkillId::kWildHunter3SonicRoar1015:
+      return SkillIdValue(SkillId::kWildHunter3SonicRoar16);
+    case SkillId::kWildHunterSwipe1016:
+      return SkillIdValue(SkillId::kWildHunterSwipe37);
+    case SkillId::kWildHunter2DashNSlash1115:
+    case SkillId::kWildHunter2DashNSlash1215:
+      return SkillIdValue(SkillId::kWildHunter2DashNSlash16);
+    case SkillId::kWildHunter4JaguarSoul:
+      return SkillIdValue(SkillId::kWildHunter4ShockingCry);
+    case SkillId::kWildHunter4JaguarRampage1255:
+      return SkillIdValue(SkillId::kWildHunter4JaguarRampage56);
+    case SkillId::kWildHunterSummonJaguar1007:
+    case SkillId::kWildHunterSummonJaguar1008:
+    case SkillId::kWildHunterSummonJaguar1009:
+    case SkillId::kWildHunterSummonJaguar1010:
+    case SkillId::kWildHunterSummonJaguar1011:
+    case SkillId::kWildHunterSummonJaguar1012:
+    case SkillId::kWildHunterSummonJaguar1013:
+    case SkillId::kWildHunterSummonJaguar1014:
+    case SkillId::kWildHunterSummonJaguar1015:
+      return SkillIdValue(SkillId::kWildHunterSummonJaguar35);
+    default:
+      return skill_id;
+  }
+}
+
+int32_t GetJaguarAttackDamage(const int32_t skill_id, const int32_t level) {
+  const int32_t dummy = GetJaguarDamageDummySkill(skill_id);
+  if (dummy == skill_id) {
+    return 0;
+  }
+  const wz::SkillEntry* entry = wz::SkillInfo::Get().GetSkill(dummy);
+  if (entry == nullptr) {
+    // get_summoned_attack_damage 0xCDE9D0 gives a dummy Skill.wz lacks 100
+    constexpr int32_t kMissingDummyDamage = 100;
+    return kMissingDummyDamage;
+  }
+  return DamageBranchContext::LevelData(entry,
+                                        std::min(entry->max_level(), level))
+      .damage();
+}
+
 std::optional<int32_t> GetSummonedDirectLine(const int32_t skill_id,
                                              const int32_t init_damage) {
   if (IsSkill(skill_id, SkillId::kMageFirePoisonViralSlime)) {
@@ -330,6 +375,11 @@ std::optional<int32_t> GetSummonedDirectLine(const int32_t skill_id,
 
 bool IsSelfDestructSummonedSkill(const int32_t skill_id) {
   return IsSkillIn(skill_id, kSelfDestructSummonedSkills);
+}
+
+bool IsEarlyDieAttackSummonedSkill(const int32_t skill_id) {
+  return IsSkill(skill_id, SkillId::kUnknownMechanic4Skill1011) ||
+         IsSkill(skill_id, SkillId::kUnknownKanna2Skill10);
 }
 
 bool IsFlameElementalSummonedSkill(const int32_t skill_id) {

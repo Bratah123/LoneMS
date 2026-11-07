@@ -502,13 +502,48 @@ void ScriptEngine::Cancel(const ConversationHandle handle) {
 }
 
 void ScriptEngine::Tick(const std::chrono::steady_clock::time_point now) {
+  expired_asks_.clear();
   for (Conversation& conversation : conversations_) {
-    if (conversation.state == ConversationState::kAwaitingAnswer &&
-        conversation.deadline < now) {
-      util::LogInfo("[Script] {}: no answer in time ({})", conversation.path,
-                    conversation.owner);
-      Close(conversation, true);
+    if (conversation.state != ConversationState::kAwaitingAnswer ||
+        conversation.deadline >= now) {
+      continue;
     }
+    if (conversation.direction_pending &&
+        ResumesOnExpiry(*conversation.direction_pending)) {
+      expired_asks_.push_back(ConversationHandle{
+          .index = conversation.index, .generation = conversation.generation});
+      continue;
+    }
+    util::LogInfo("[Script] {}: no answer in time ({})", conversation.path,
+                  conversation.owner);
+    Close(conversation, true);
+  }
+  for (const ConversationHandle handle : expired_asks_) {
+    ResumeExpired(handle);
+  }
+}
+
+void ScriptEngine::ResumeExpired(const ConversationHandle handle) {
+  Conversation* conversation = Find(handle);
+  if (conversation == nullptr ||
+      conversation->state != ConversationState::kAwaitingAnswer ||
+      !conversation->direction_pending) {
+    return;
+  }
+  util::LogInfo("[Script] {}: no answer in time, going on ({})",
+                conversation->path, conversation->owner);
+  user::User* user = conversation->user;
+  conversation->direction_pending.reset();
+  ended_.reset();
+  const int main_top = lua_gettop(vm_.state());
+  try {
+    lua_pushboolean(conversation->thread, 0);
+    Resume(*conversation, 1);
+  } catch (const std::exception& error) {
+    Recover(handle, error, main_top);
+  }
+  if (user != nullptr && on_ask_expired_) {
+    on_ask_expired_(*user, handle);
   }
 }
 
@@ -545,10 +580,12 @@ int ScriptEngine::AskDirection(lua_State* thread, DirectionMessage message,
   if (conversation.sink) {
     conversation.sink(packet);
   }
+  const std::chrono::steady_clock::duration slack =
+      ResumesOnExpiry(message) ? std::chrono::steady_clock::duration::zero()
+                               : config_.answer_timeout;
   conversation.direction_pending = message;
   conversation.state = ConversationState::kAwaitingAnswer;
-  conversation.deadline =
-      std::chrono::steady_clock::now() + wait + config_.answer_timeout;
+  conversation.deadline = std::chrono::steady_clock::now() + wait + slack;
   return lua_yield(thread, 0);
 }
 

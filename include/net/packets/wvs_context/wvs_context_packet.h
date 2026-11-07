@@ -25,6 +25,9 @@ namespace lonems::net::packets::wvs_context {
 // CWvsContext::OnForcedStatReset 0x16CC760 reads nothing
 [[nodiscard]] OutPacket ForcedStatReset();
 
+// CWvsContext::OnScriptProgressMessage 0x16879F0: one string, the quest notice
+[[nodiscard]] OutPacket ScriptProgressMessage(std::string_view text);
+
 // CWvsContext::OnGivePopularityResult 0x16F4A50 refusal modes
 enum class GivePopularityFailType : uint8_t {
   // StringPool 350, the name is wrong
@@ -97,6 +100,9 @@ struct StatChangedExtra {
 // Unix millis, 0 for no show
 [[nodiscard]] OutPacket UpdateMapleTvShowTime(int64_t start_millis,
                                               int64_t end_millis);
+
+// Opens the letter when index is above the client's CConfig+200
+[[nodiscard]] OutPacket UpdateGmBoard(int32_t index, std::string_view url);
 
 }  // namespace lonems::net::packets::wvs_context
 

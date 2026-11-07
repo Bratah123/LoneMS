@@ -208,6 +208,18 @@ bool IsDSlayerJob(const int32_t job) {
   return IsJobIn(job, kDSlayerJobs);
 }
 
+int32_t GetDefaultWingItem(const int32_t job) {
+  // 0x147FA54: the beginner and the 4th jobs wear 5010085, the rest 5010084
+  constexpr int32_t kDemonWingItem = 5010085;
+  constexpr int32_t kDemonJobWingItem = 5010084;
+  constexpr std::array kDemonWingJobs{Job::kDSlayerJr, Job::kDSlayer4,
+                                      Job::kDAvenger4};
+  if (!IsDemonJob(job)) {
+    return 0;
+  }
+  return IsJobIn(job, kDemonWingJobs) ? kDemonWingItem : kDemonJobWingItem;
+}
+
 // is_michael_job 0x709B30
 bool IsMichaelJob(const int32_t job) {
   return IsJobBranch(job, Job::kMichael1) || IsJob(job, Job::kMichael0);

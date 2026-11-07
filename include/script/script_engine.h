@@ -9,6 +9,7 @@
 #include <deque>
 #include <exception>
 #include <expected>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <span>
@@ -62,6 +63,10 @@ enum class AnswerResult : uint8_t {
   kDropped,
 };
 
+// Finishes the step of a script Tick resumed after its ask expired
+using AskExpired =
+    std::move_only_function<void(user::User&, ConversationHandle)>;
+
 class ScriptEngine {
  public:
   ScriptEngine(std::shared_ptr<const ScriptSnapshot> snapshot,
@@ -80,6 +85,9 @@ class ScriptEngine {
   AnswerResult Answer(ConversationHandle handle, net::InPacket& packet);
   void Cancel(ConversationHandle handle);
   void Tick(std::chrono::steady_clock::time_point now);
+  void set_on_ask_expired(AskExpired callback) {
+    on_ask_expired_ = std::move(callback);
+  }
 
   [[nodiscard]] bool IsOpen(ConversationHandle handle) const;
   [[nodiscard]] std::optional<EndAction> TakeEndAction(
@@ -119,6 +127,7 @@ class ScriptEngine {
   [[nodiscard]] Conversation& OwnConversation(lua_State* thread);
   AnswerResult AnswerDirection(Conversation& conversation,
                                net::InPacket& packet);
+  void ResumeExpired(ConversationHandle handle);
   // Runs the function and its arguments on top of the thread to the end. A
   // yield is an error. On success the results are left on the thread
   [[nodiscard]] bool RunToEnd(Conversation& conversation, int argument_count,
@@ -141,6 +150,8 @@ class ScriptEngine {
   int modules_ref_ = LUA_NOREF;
   size_t open_count_ = 0;
   std::optional<std::pair<ConversationHandle, EndAction>> ended_;
+  AskExpired on_ask_expired_;
+  std::vector<ConversationHandle> expired_asks_;
 };
 
 }  // namespace lonems::script

@@ -33,7 +33,6 @@ namespace lonems::game::combat {
 
 namespace {
 
-using skill::SkillId;
 using summoned::AssistType;
 
 // TryDoingAttack 0xD55C80 a6 nAIType: 0 is a summon's own attack, 1 its die
@@ -55,11 +54,9 @@ bool IsReplayedSummonedAttack(const summoned::Summoned& summoned,
   // get_summoned_attack_damage 0xCDE9D0 reads a die attack off the level +456
   const bool die_attack =
       IsSelfDestructSummonedSkill(skill_id) && summoned.die_attack_taken();
-  // Unported: Dark Omen's a17, soul MP, BMage death draws on +0 (0xD5A8D0)
+  // Unported: soul MP, and BMage death draws on +0 (0xD5A8D0)
   return !die_attack && !IsFlameElementalSummonedSkill(skill_id) &&
-         !IsSoulMpSummonSkill(skill_id) &&
-         !IsSkill(skill_id, SkillId::kNightWalker4DarkOmen) &&
-         !IsBMageSummonedDeathSkill(skill_id);
+         !IsSoulMpSummonSkill(skill_id) && !IsBMageSummonedDeathSkill(skill_id);
 }
 
 void FillBlocks(Rand32 rand, std::span<CalcDamageRandoms> blocks) {
@@ -103,8 +100,49 @@ std::string FormatSummonedLines(const std::span<const int32_t> lines) {
 bool DrawsSummonedCalcDamage(const int32_t skill_id,
                              const AssistType assist_type) {
   return assist_type != AssistType::kAttackJaguar &&
+         !DrawsOwnerCalcDamage(skill_id) &&
          !IsFlameElementalSummonedSkill(skill_id) &&
          !GetSummonedDirectLine(skill_id, 0).has_value();
+}
+
+bool DrawsOwnerCalcDamage(const int32_t summoned_skill_id) {
+  return summoned::IsWildHunterSummonJaguar(summoned_skill_id);
+}
+
+AttackRequest MakeJaguarAttackRequest(
+    const summoned::SummonedAttackRequest& request, const uint8_t skill_level) {
+  static_assert(summoned::kMaxSummonedAttackTargets <= kMaxAttackTargets &&
+                summoned::kMaxSummonedAttackHits <= kMaxAttackHits);
+  AttackRequest attack;
+  attack.type = AttackType::kMelee;
+  attack.target_count = request.target_count;
+  attack.hit_count = request.hit_count;
+  attack.skill_id = request.skill_id;
+  attack.skill_level = skill_level;
+  attack.action = request.action;
+  attack.left = request.left;
+  attack.update_time = request.update_time;
+  attack.has_user_position = true;
+  attack.user_x = request.user_x;
+  attack.user_y = request.user_y;
+  for (size_t index = 0; index < request.target_count; ++index) {
+    const summoned::SummonedAttackTarget& sent = request.targets[index];
+    AttackTarget& target = attack.targets[index];
+    target.mob_id = sent.mob_id;
+    target.hit_action = sent.hit_action;
+    target.foreground_action = sent.lifting;
+    target.alone = sent.alone;
+    target.force_action = sent.fore_action;
+    target.frame_index = sent.frame_index;
+    target.template_id = sent.template_id;
+    target.calc_damage_stat_index = sent.calc_damage_stat_index;
+    target.x = sent.mob_x;
+    target.y = sent.mob_y;
+    target.delay = sent.delay;
+    std::copy_n(sent.damage.begin(), request.hit_count, target.damage.begin());
+    target.up_down_y_range = sent.up_down_y_range;
+  }
+  return attack;
 }
 
 SummonedReplayInput MakeSummonedReplayInput(

@@ -159,7 +159,6 @@ struct RemoteUserState {
   int32_t carry_item_effect = 0;
   int32_t active_effect_item = 0;
   int32_t bling_monkey_item = 0;
-  int32_t default_wing = 0;
   int32_t kaiser_wing = 0;
   int32_t kaiser_tail = 0;
   int32_t completed_set_item_id = 0;
@@ -498,6 +497,10 @@ class User : public std::enable_shared_from_this<User> {
   [[nodiscard]] ActiveLookChange SetActiveEffectItem(
       int32_t item_id, std::chrono::steady_clock::time_point now);
 
+  // CP 121: only the job's own wing, never morphed, relayed once per change
+  [[nodiscard]] ActiveLookChange AnnounceDefaultWing(
+      int32_t item_id, std::chrono::steady_clock::time_point now);
+
   // CUser::SetActiveNickItem 0x1448B40 for CP 119, kept in QR 7290
   [[nodiscard]] ActiveLookChange SetActiveNickItem(
       int32_t item_id, int32_t position,
@@ -708,6 +711,8 @@ class User : public std::enable_shared_from_this<User> {
   void IncMp(int32_t delta);
   [[nodiscard]] bool IncMaxHp(int32_t delta);
   [[nodiscard]] bool IncMaxMp(int32_t delta);
+  // The base nMMP of a job whose MP is a server resource, one LP 44
+  void SetBaseMaxMp(int32_t max_mp);
   [[nodiscard]] bool IncAp(int32_t delta);
   // SP of the current job level (ExtendSP book) or the single SP
   [[nodiscard]] bool IncSp(int32_t delta, bool show_message);
@@ -802,6 +807,17 @@ class User : public std::enable_shared_from_this<User> {
       const {
     return keydown_hold_;
   }
+  // CP 110: LP 536 to the field for a rider shot on the Wild Hunter jaguar
+  void OnMovingShootAttackPrepare(
+      const game::combat::MovingShootAttackPrepareRequest& request,
+      std::chrono::steady_clock::time_point now);
+  // LP 723, and the ticket its one CP 105 / 107 needs. False when refused
+  bool RequestBonusAttack(int32_t skill_id, std::span<const uint32_t> mob_ids,
+                          int32_t attack_count,
+                          std::chrono::steady_clock::time_point now,
+                          std::chrono::milliseconds mob_delay =
+                              game::constants::kBonusAttackMobDelay);
+  void ClearBonusAttack() { bonus_attack_count_ = 0; }
   // CP 145 after an accepted skill attack: LP 672 when the final attack procs
   void OnFinalAttackRequest(const game::skill::FinalAttackRequest& request,
                             std::chrono::steady_clock::time_point now);
@@ -816,6 +832,16 @@ class User : public std::enable_shared_from_this<User> {
                           const game::combat::ForceAtomRect& rect,
                           int32_t item_id,
                           std::chrono::steady_clock::time_point now);
+  // LP 411 of a mob-start-local type to this user only, each atom rewarded
+  void IssueOwnerForceAtoms(int32_t skill_id, game::combat::ForceAtomType type,
+                            uint32_t mob_id,
+                            std::span<game::combat::ForceAtomInfo> atoms,
+                            int32_t value,
+                            std::chrono::steady_clock::time_point now);
+  // CP 293: the caught rewards, one kForceAtomArrived per skill
+  void OnForceAtomCollision(
+      std::span<const game::combat::ForceAtomCollision> collisions,
+      std::chrono::steady_clock::time_point now);
   // LP 622: the next shot CheckApplyExJablin passes carries jablin
   void GrantExJablin();
   [[nodiscard]] bool ex_jablin_granted() const { return ex_jablin_granted_; }
@@ -1171,6 +1197,10 @@ class User : public std::enable_shared_from_this<User> {
   // CP 160 potions. Every refusal still answers LP 42 with byte 1
   void OnStatChangeItemUseRequest(int16_t position, int32_t item_id,
                                   std::chrono::steady_clock::time_point now);
+  // CP 199, always answered by LP 42. The field to warp to, or nullopt
+  [[nodiscard]] std::optional<int32_t> OnPortalScrollUse(
+      int16_t position, int32_t item_id,
+      std::chrono::steady_clock::time_point now);
   // CP 166 box items. Why the request is refused, or nullopt to run the script
   [[nodiscard]] std::optional<std::string_view> CheckScriptItemUse(
       int16_t position, int32_t item_id,
@@ -1596,6 +1626,10 @@ class User : public std::enable_shared_from_this<User> {
   [[nodiscard]] bool TakeGrenadePass(const game::combat::AttackRequest& request,
                                      const wz::SkillLevelData& data,
                                      std::chrono::steady_clock::time_point now);
+  // Spends the LP 723 ticket the attack fits, or says why none does
+  [[nodiscard]] std::expected<game::combat::BonusAttackTicket, std::string_view>
+  TakeBonusAttack(const game::combat::AttackRequest& request,
+                  std::chrono::steady_clock::time_point now);
   // A CP 109's own live area of its skill, each target inside and paced
   [[nodiscard]] std::optional<std::string_view> CheckAreaDotAttack(
       const game::combat::AttackRequest& request,
@@ -1690,12 +1724,19 @@ class User : public std::enable_shared_from_this<User> {
   std::optional<game::field::TownPortalRecord> town_portal_;
   std::optional<game::combat::RepeatSkill> repeat_skill_;
   std::optional<game::combat::SerialAttack> serial_attack_;
+  std::array<game::combat::BonusAttackTicket,
+             game::constants::kMaxBonusAttackTickets>
+      bonus_attacks_{};
+  size_t bonus_attack_count_ = 0;
+  // The skill of the last accepted CP 110, until the next attack logs it
+  std::optional<int32_t> moving_shoot_prepare_skill_;
   std::optional<AcceptedAttack> last_skill_attack_;
   std::optional<FinalAttackPermit> final_attack_permit_;
   std::optional<ShotBodyPermit> shot_body_permit_;
   // CUserLocal +0xBC38: the source skill of the last LP 672, 0 since SetField
   int32_t final_attack_source_skill_ = 0;
   game::combat::ForceAtomPermits force_atom_permits_;
+  game::combat::ForceAtomRewards force_atom_rewards_;
   uint32_t next_force_atom_key_ = 0;
   // CUserLocal +0xD40C, which LP 622 sets and a jablin shot clears
   bool ex_jablin_granted_ = false;
@@ -1795,6 +1836,9 @@ class User : public std::enable_shared_from_this<User> {
   std::optional<int32_t> active_damage_skin_;
   std::chrono::steady_clock::time_point last_nick_item_change_;
   std::chrono::steady_clock::time_point last_effect_item_change_;
+  std::chrono::steady_clock::time_point last_default_wing_change_;
+  // The wing the last LP 544 showed, the job's own after a job change
+  int32_t announced_default_wing_ = 0;
   std::chrono::steady_clock::time_point last_customize_effect_change_;
   std::chrono::steady_clock::time_point last_character_info_request_;
   std::chrono::steady_clock::time_point last_party_member_search_;
@@ -1809,6 +1853,7 @@ class User : public std::enable_shared_from_this<User> {
   std::chrono::steady_clock::time_point last_field_transfer_skill_;
   std::chrono::steady_clock::time_point last_portable_chair_request_;
   std::chrono::steady_clock::time_point last_stat_change_item_use_;
+  std::chrono::steady_clock::time_point last_portal_scroll_use_;
   std::chrono::steady_clock::time_point last_script_item_use_;
   std::chrono::steady_clock::time_point last_change_slot_position_;
   std::chrono::steady_clock::time_point last_arrange_item_;

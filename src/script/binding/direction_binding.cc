@@ -11,10 +11,15 @@
 #include <vector>
 
 #include "game/constants/script_constants.h"
+#include "game/field/field.h"
+#include "game/field/pool/npc_pool.h"
+#include "game/npc/npc.h"
 #include "net/packet.h"
 #include "net/packets/field/field_packet.h"
+#include "net/packets/field/npc_pool_packet.h"
 #include "net/packets/user/in_game_direction_packet.h"
 #include "net/packets/user/user_packet.h"
+#include "net/packets/wvs_context/wvs_context_packet.h"
 #include "script/binding/binding.h"
 #include "script/binding/npc.h"
 #include "script/binding/user.h"
@@ -110,6 +115,14 @@ int32_t CheckAtLeast(const ScriptArgs& args, const int index,
   const int32_t value = args.CheckInt(index);
   if (value < min) {
     luaL_argerror(args.state(), args.stack_index(index), "value too small");
+  }
+  return value;
+}
+
+int32_t CheckWaitMs(const ScriptArgs& args, const int index) {
+  const int32_t value = args.CheckInt(index);
+  if (value < 0 || value > kMaxDirectionWaitMs) {
+    luaL_argerror(args.state(), args.stack_index(index), "0 ms to 10 minutes");
   }
   return value;
 }
@@ -519,6 +532,59 @@ LONEMS_SCRIPT_METHOD(User, message,
                                  "expected system, notice or gameDesc");
   SendToUser(self, args, packets::UserChatMsg(kind, text));
   return ScriptArgs::Return();
+}
+
+// The quest progress notice at the top of the screen
+LONEMS_SCRIPT_METHOD(User, progressMessage, "(self, text: string) -> ()") {
+  const std::string_view text = args.CheckString(1);
+  if (text.empty() || text.size() > game::constants::kMaxScriptMessageLength) {
+    luaL_argerror(args.state(), args.stack_index(1), "1 to 1024 bytes");
+  }
+  SendToUser(self, args,
+             net::packets::wvs_context::ScriptProgressMessage(text));
+  return ScriptArgs::Return();
+}
+
+LONEMS_SCRIPT_METHOD(User, fadeInOut,
+                     "(self, fadeInMs: number, holdMs: number, fadeOutMs: "
+                     "number, alpha: number) -> ()") {
+  const packets::FadeInOut fade{.fade_in_ms = CheckWaitMs(args, 1),
+                                .hold_ms = CheckWaitMs(args, 2),
+                                .fade_out_ms = CheckWaitMs(args, 3),
+                                .alpha = CheckRange<uint8_t>(args, 4)};
+  SendToUser(self, args, packets::UserEffectLocalFadeInOut(fade));
+  return ScriptArgs::Return();
+}
+
+// Waits for the video's end, false when the client could not play it
+LONEMS_SCRIPT_METHOD(User, playVideo,
+                     "(self, path: string, muteSound: boolean?) -> boolean") {
+  const std::string_view path = CheckPath(args, 1);
+  const bool mute_sound = args.OptBool(2, false);
+  static_cast<void>(SceneUser(self, args));
+  const net::OutPacket packet = packets::VideoByScript(path, mute_sound);
+  CheckPacketSize(args, packet);
+  return ScriptEngine::From(args.state())
+      .AskDirection(args.state(), VideoAsk{}, packet,
+                    game::constants::kVideoAnswerTimeout);
+}
+
+// LP 828 to this user only: an Npc.wz hide NPC shown in a shared field
+LONEMS_SCRIPT_METHOD(User, showNpc,
+                     "(self, templateId: number, view: boolean, nameTag: "
+                     "boolean?) -> boolean") {
+  user::User& user = SceneUser(self, args);
+  const int32_t template_id = args.CheckInt(1);
+  const game::npc::NpcView view{.view = args.OptBool(2, true),
+                                .name_tag = args.OptBool(3, true)};
+  const game::npc::Npc* npc =
+      user.field()->npc_pool().FindByTemplate(template_id);
+  if (npc == nullptr) {
+    return args.Return(false);
+  }
+  user.socket().SendPacket(
+      net::packets::npc_pool::NpcViewOrHide(npc->object_id(), view));
+  return args.Return(true);
 }
 
 }  // namespace lonems::script

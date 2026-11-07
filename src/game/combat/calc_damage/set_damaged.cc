@@ -908,6 +908,17 @@ namespace {
       std::min<int64_t>(absorbed, mob.mob_template->max_hp() / 2));
 }
 
+// get_damage_reduce_by_powerguard 0xCE0B0B: 31101003 absorbs none of the hit
+[[nodiscard]] int32_t GetVengeanceAbsorb(const SetDamagedUser& user,
+                                         const int32_t damage) {
+  if (!Skill(user, SkillId::kDSlayer2Vengeance).learned()) {
+    return 0;
+  }
+  return Value(user.temporary, CharacterTemporaryStat::kFireBarrier) != 0
+             ? damage
+             : 0;
+}
+
 // is_powerguard_applied outside PvP for job 53x / 501 with no PowerGuard n
 [[nodiscard]] bool IsCounterCrushApplied(const SetDamagedUser& user,
                                          const MobHitRandoms& randoms) {
@@ -1077,6 +1088,8 @@ MobHitLoss GetMobHitLoss(const SetDamagedUser& user, const SetDamagedMob& mob,
   if (Value(temporary, CharacterTemporaryStat::kPowerGuard) > 0) {
     if (IsRageJob(user.job) && mob.mob_template != nullptr) {
       reduced = util::AddWrapped(reduced, GetRageAbsorb(user, mob, base));
+    } else if (job::IsDSlayerJob(user.job)) {
+      reduced = util::AddWrapped(reduced, GetVengeanceAbsorb(user, base));
     } else {
       loss.support = MobHitLossSupport::kPowerGuard;
     }

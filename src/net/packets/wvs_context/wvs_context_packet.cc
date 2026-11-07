@@ -48,6 +48,12 @@ OutPacket ForcedStatReset() {
   return OutPacket(opcode::Server::kForcedStatReset);
 }
 
+OutPacket ScriptProgressMessage(const std::string_view text) {
+  OutPacket packet(opcode::Server::kScriptProgressMessage);
+  packet.EncodeStr(text);
+  return packet;
+}
+
 // CWvsContext::OnSetMaplePoint 0x16A99B0 u32 -> CWvsContext+23908
 OutPacket SetMaplePoint(const int32_t maple_point) {
   OutPacket packet(opcode::Server::kSetMaplePoint);
@@ -154,6 +160,14 @@ OutPacket UpdateMapleTvShowTime(const int64_t start_millis,
       util::ToFileTime(start_millis, kUnsetMapleTvShowTime)));
   packet.Encode8(static_cast<uint64_t>(
       util::ToFileTime(end_millis, kUnsetMapleTvShowTime)));
+  return packet;
+}
+
+// CWvsContext::OnUpdateGMBoard 0x16BCC60: index -> +27248, url -> +27944
+OutPacket UpdateGmBoard(const int32_t index, const std::string_view url) {
+  OutPacket packet(opcode::Server::kUpdateGMBoard);
+  packet.Encode4(static_cast<uint32_t>(index));
+  packet.EncodeStr(url);
   return packet;
 }
 

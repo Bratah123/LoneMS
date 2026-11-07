@@ -1,0 +1,33 @@
+--!strict
+-- Temple of Time Corridor 1 (927000000): the past begins, the demon skills, Mastema waits down the corridor
+local demon = require("lib/demon")
+local story = require("lib/demon_story")
+
+local mastemaX, mastemaY = 1430, 50
+
+story.enter(user, field, demon.event.past)
+demon.setStep(user, "home", "0")
+demon.setStep(user, "homeBalloon", "0")
+demon.setStep(user, "guards", "0")
+story.teachPastSkills(user)
+story.begin(user)
+user:forcedInput("none")
+demon.spawnNpc(field, demon.npc.mastemaHenchman, mastemaX, mastemaY)
+story.screen(user, "back")
+story.screen(user, "text0")
+user:delay(500)
+story.screen(user, "text1")
+user:delay(1000)
+user:forcedInput("right")
+user:delay(3000)
+story.screen(user, "text2")
+user:delay(500)
+story.screen(user, "text3")
+user:delay(4000)
+story.screen(user, "text4")
+user:delay(500)
+story.screen(user, "text5")
+user:delay(4000)
+story.screen(user, "text6")
+user:delay(500)
+story.screen(user, "text7")

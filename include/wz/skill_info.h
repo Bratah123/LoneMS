@@ -417,6 +417,8 @@ class SkillEntry {
   [[nodiscard]] int32_t mob_code() const { return mob_code_; }
   // vehicleID (SKILLENTRY +0x9C, CSkillInfo::LoadSkill 0xCCA9F3): the mount
   [[nodiscard]] int32_t vehicle_id() const { return vehicle_id_; }
+  // skillTamingMob: the mount get_skill_id_from_vehicle_id maps back to it
+  [[nodiscard]] int32_t taming_mob() const { return taming_mob_; }
   // TargetMob children (SKILLENTRY +0xBB8, a set), sorted
   [[nodiscard]] std::span<const int32_t> target_mobs() const {
     return target_mobs_;
@@ -468,6 +470,7 @@ class SkillEntry {
   int32_t psd_ = 0;
   int32_t mob_code_ = 0;
   int32_t vehicle_id_ = 0;
+  int32_t taming_mob_ = 0;
   int32_t set_item_reason_ = 0;
   int32_t set_item_parts_count_ = 0;
   int32_t sub_weapon_ = 0;

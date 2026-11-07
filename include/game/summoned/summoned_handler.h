@@ -4,7 +4,9 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
+#include <string_view>
 
 #include "game/combat/combat.h"
 #include "game/skill/skill_id.h"
@@ -33,6 +35,11 @@ using SummonedAttackHandlerFunction = void (*)(
 using SummonedOwnAttackFunction = int32_t (*)(const user::User& user,
                                               const Summoned& summoned);
 
+// Runs before a CP 503 is counted or dealt. A reason refuses the attack
+using SummonedAttackGateFunction = std::optional<std::string_view> (*)(
+    user::User& user, const Summoned& summoned,
+    const SummonedAttackRequest& request, SummonedClock::time_point now);
+
 // The most summons one CP 229 cast creates
 inline constexpr size_t kMaxSummonsPerCast = 4;
 
@@ -59,20 +66,26 @@ void RegisterSummonedAttackHandler(int32_t summoned_skill_id,
                                    SummonedAttackHandlerFunction handler);
 void RegisterSummonedOwnAttack(int32_t summoned_skill_id,
                                SummonedOwnAttackFunction resolve);
+void RegisterSummonedAttackGate(int32_t summoned_skill_id,
+                                int32_t attack_skill_id,
+                                SummonedAttackGateFunction gate);
 void RegisterSummonedType(int32_t summoned_skill_id, SummonedType type);
 void RegisterSummonedCast(int32_t summoned_skill_id, SummonedCastFunction cast);
-// Sorts every table and builds the Skill.wz summon table. False on a
-// duplicate, an id Skill.wz lacks or a summon skill with no summon node
+void RegisterSummonedNoTerm(int32_t summoned_skill_id);
+// Sorts every table. False on a duplicate or an id Skill.wz has no node for
 [[nodiscard]] bool FreezeSummonedHandlers();
 
 // nullptr when the summon has no such skill
 [[nodiscard]] SummonedSkillHandlerFunction FindSummonedSkillHandler(
     int32_t summoned_skill_id, int32_t skill_id);
-// True for the summon's own skill and every attack skill registered on it
+// The summon's own skill and every attack skill with a handler or a gate
 [[nodiscard]] bool IsSummonedAttackSkill(int32_t summoned_skill_id,
                                          int32_t attack_skill_id);
 // nullptr when the attack needs nothing past the generic path
 [[nodiscard]] SummonedAttackHandlerFunction FindSummonedAttackHandler(
+    int32_t summoned_skill_id, int32_t attack_skill_id);
+// nullptr when the attack passes on the generic checks alone
+[[nodiscard]] SummonedAttackGateFunction FindSummonedAttackGate(
     int32_t summoned_skill_id, int32_t attack_skill_id);
 // The registered choice, else the summon's own skill
 [[nodiscard]] int32_t ResolveSummonedOwnAttack(const user::User& user,
@@ -81,6 +94,8 @@ void RegisterSummonedCast(int32_t summoned_skill_id, SummonedCastFunction cast);
 [[nodiscard]] const SummonedType* FindSummonedType(int32_t summoned_skill_id);
 // nullptr when the cast creates the cast skill's own summon
 [[nodiscard]] SummonedCastFunction FindSummonedCast(int32_t summoned_skill_id);
+// The summon stays until removed, whatever its Skill.wz time says
+[[nodiscard]] bool IsSummonedNoTerm(int32_t summoned_skill_id);
 
 }  // namespace lonems::game::summoned
 
@@ -162,6 +177,34 @@ void RegisterSummonedCast(int32_t summoned_skill_id, SummonedCastFunction cast);
 #define LONEMS_SUMMONED_OWN_ATTACK(summoned_skill_id) \
   LONEMS_SUMMONED_OWN_ATTACK_IMPL(summoned_skill_id, __COUNTER__)
 
+#define LONEMS_SUMMONED_ATTACK_GATE_IMPL(summoned_skill_id, attack_skill_id,  \
+                                         counter)                             \
+  static std::optional<std::string_view> LONEMS_SUMMONED_HANDLER_CONCAT(      \
+      LoneMSSummonedAttackGate, counter)(                                     \
+      ::lonems::user::User & user,                                            \
+      const ::lonems::game::summoned::Summoned& summoned,                     \
+      const ::lonems::game::summoned::SummonedAttackRequest& request,         \
+      ::lonems::game::summoned::SummonedClock::time_point now);               \
+  [[maybe_unused]] static const bool LONEMS_SUMMONED_HANDLER_CONCAT(          \
+      kLoneMSSummonedAttackGateRegistered, counter) = [] {                    \
+    ::lonems::game::summoned::RegisterSummonedAttackGate(                     \
+        ::lonems::game::skill::SkillIdValue(summoned_skill_id),               \
+        ::lonems::game::skill::SkillIdValue(attack_skill_id),                 \
+        &LONEMS_SUMMONED_HANDLER_CONCAT(LoneMSSummonedAttackGate, counter));  \
+    return true;                                                              \
+  }();                                                                        \
+  static std::optional<std::string_view> LONEMS_SUMMONED_HANDLER_CONCAT(      \
+      LoneMSSummonedAttackGate, counter)(                                     \
+      [[maybe_unused]] ::lonems::user::User & user,                           \
+      [[maybe_unused]] const ::lonems::game::summoned::Summoned& summoned,    \
+      [[maybe_unused]] const ::lonems::game::summoned::SummonedAttackRequest& \
+          request,                                                            \
+      [[maybe_unused]] ::lonems::game::summoned::SummonedClock::time_point    \
+          now)
+#define LONEMS_SUMMONED_ATTACK_GATE(summoned_skill_id, attack_skill_id) \
+  LONEMS_SUMMONED_ATTACK_GATE_IMPL(summoned_skill_id, attack_skill_id,  \
+                                   __COUNTER__)
+
 #define LONEMS_SUMMONED_TYPE_IMPL(summoned_skill_id, summoned_move,  \
                                   summoned_assist, counter)          \
   [[maybe_unused]] static const bool LONEMS_SUMMONED_HANDLER_CONCAT( \
@@ -197,5 +240,15 @@ void RegisterSummonedCast(int32_t summoned_skill_id, SummonedCastFunction cast);
       [[maybe_unused]] int32_t level)
 #define LONEMS_SUMMONED_CAST(summoned_skill_id) \
   LONEMS_SUMMONED_CAST_IMPL(summoned_skill_id, __COUNTER__)
+
+#define LONEMS_SUMMONED_NO_TERM_IMPL(summoned_skill_id, counter)     \
+  [[maybe_unused]] static const bool LONEMS_SUMMONED_HANDLER_CONCAT( \
+      kLoneMSSummonedNoTermRegistered, counter) = [] {               \
+    ::lonems::game::summoned::RegisterSummonedNoTerm(                \
+        ::lonems::game::skill::SkillIdValue(summoned_skill_id));     \
+    return true;                                                     \
+  }()
+#define LONEMS_SUMMONED_NO_TERM(summoned_skill_id) \
+  LONEMS_SUMMONED_NO_TERM_IMPL(summoned_skill_id, __COUNTER__)
 
 #endif  // LONEMS_GAME_SUMMONED_SUMMONED_HANDLER_H_

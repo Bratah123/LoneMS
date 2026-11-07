@@ -209,6 +209,16 @@ add_library(lonems_core OBJECT
     src/game/skill/heroes/aran/aran2.cc
     src/game/skill/heroes/aran/aran3.cc
     src/game/skill/heroes/aran/aran4.cc
+    src/game/skill/resistance/citizen.cc
+    src/game/skill/resistance/wild_hunter/wild_hunter.cc
+    src/game/skill/resistance/wild_hunter/wild_hunter2.cc
+    src/game/skill/resistance/wild_hunter/wild_hunter3.cc
+    src/game/skill/resistance/wild_hunter/wild_hunter4.cc
+    src/game/skill/resistance/demon/demon.cc
+    src/game/skill/resistance/demon/dslayer1.cc
+    src/game/skill/resistance/demon/dslayer2.cc
+    src/game/skill/resistance/demon/dslayer3.cc
+    src/game/skill/resistance/demon/dslayer4.cc
     src/game/skill/explorer/archer/archer.cc
     src/game/skill/explorer/archer/bowmaster.cc
     src/game/skill/explorer/archer/crossbowman.cc
@@ -308,12 +318,14 @@ add_library(lonems_core OBJECT
     src/net/handlers/wvs_context/migrate_to_cash_shop_handler.cc
     src/net/handlers/wvs_context/character_potential_handler.cc
     src/net/handlers/wvs_context/monster_book_handler.cc
+    src/net/handlers/wvs_context/quest_handler.cc
     src/net/handlers/wvs_context/drop_handler.cc
     src/net/handlers/wvs_context/alliance_handler.cc
     src/net/handlers/wvs_context/friend_handler.cc
     src/net/handlers/wvs_context/guild_handler.cc
     src/net/handlers/wvs_context/party_handler.cc
     src/net/handlers/wvs_context/wait_queue_handler.cc
+    src/net/handlers/wvs_context/wild_hunter_handler.cc
     src/net/handlers/wvs_context/skill_handler.cc
     src/net/handlers/wvs_context/stat_handler.cc
     src/net/handlers/wvs_context/wvs_context_handler.cc
@@ -322,6 +334,7 @@ add_library(lonems_core OBJECT
     src/net/handlers/user/area_dot_handler.cc
     src/net/handlers/user/attack_handler.cc
     src/net/handlers/user/combo_handler.cc
+    src/net/handlers/user/force_atom_handler.cc
     src/net/handlers/user/direction_handler.cc
     src/net/handlers/user/holidom_handler.cc
     src/net/handlers/user/ban_map_handler.cc

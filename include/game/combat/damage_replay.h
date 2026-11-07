@@ -85,6 +85,10 @@ enum class CalcDamageCallSite : uint8_t {
   // TryDoingShootAttack 0x14F7F6D: star 5, no soul, boss, party or time
   kShootMagic,
   kMagic,
+  // TryDoingJaguarSkill 0xD5E630 and sub_D58C50 on the owner's +0
+  kJaguar,
+  // sub_1520C30 0x1521615: nMobCount 1, star 5, no soul, boss or add attack
+  kBeastTamerHawk,
 };
 // The sender of an attack of this type, magic when it calls MDamageForPvM
 [[nodiscard]] CalcDamageCallSite GetCalcDamageCallSite(AttackType type,
@@ -124,6 +128,8 @@ struct AttackReplayInput {
   MDamageInput magic_input;
   // The attacker's BasicStat, for the set OptionToMob table (+204)
   const stat::BasicStat* basic = nullptr;
+  // ApplyItemOption 0x14DC9A0 alone, for the senders with no sub_14DCF60
+  const stat::AttackItemOption* item_option = nullptr;
   // CalcDamage_ApplyDamageByEquipUpgrade 0x95C9F0 reads CharacterData +3527
   const stat::EquipUpgradeCounts* equip_upgrade = nullptr;
   // Set when Mana Burn appended the last line, so the formula wrote one less
@@ -237,6 +243,8 @@ struct ReplaySession {
     const stat::PassiveSkillData& psd, const stat::TemporaryStats& temporary,
     const CalcDamageSkillSource& skills, const AttackRequest& request,
     const wz::SkillEntry* skill, const AttackCount& count);
+// A melee input of a jaguar CP 503 made into what the jaguar senders pass
+void SetJaguarCallSite(AttackReplayInput& input);
 
 // The CalcDamageMob of a live mob, its statuses written to storage
 [[nodiscard]] CalcDamageMob MakeLiveCalcDamageMob(
@@ -383,6 +391,8 @@ class DamageReplay {
 
   // A block per listed target, since the client drew before it sent them
   [[nodiscard]] AttackDraws Draw(const AttackRequest& request);
+  // A block per target of a +0 call another packet carries, to resolve
+  [[nodiscard]] AttackDraws DrawTargets(size_t targets);
   // Keeps the position whose lines match the client's, else searches one
   [[nodiscard]] AttackReplay Resolve(const AttackDraws& draws,
                                      const AttackReplayInput& input,
@@ -523,6 +533,8 @@ struct HitReplay {
   // The HP, MP and mesos the hit takes, from the matched outcome's v214
   std::optional<MobHitLoss> loss;
   bool missed = false;
+  // SetDamagedResult::guard of the outcome that matched the hit
+  bool guard = false;
   // +0x40 randoms skipped before the hit's rand
   size_t skipped_hit_randoms = 0;
   // +0x104 randoms the search skipped to match

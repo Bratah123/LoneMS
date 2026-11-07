@@ -1,0 +1,2 @@
+--!strict
+-- Training Room Entrance (310010010), every entry: the training rooms open at their NPCs and portals

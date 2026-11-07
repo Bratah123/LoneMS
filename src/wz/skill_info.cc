@@ -284,6 +284,7 @@ SkillInfo SkillInfo::Load(const WzPackage& skill_wz) {
       }
       entry.mob_code_ = skill.GetInt("mobCode", 0);
       entry.vehicle_id_ = skill.GetInt("vehicleID", 0);
+      entry.taming_mob_ = skill.GetInt("skillTamingMob", 0);
       entry.slots_.fill(kNoSkillFieldSlot);
       target_mob_ranges.push_back(
           LoadTargetMobs(skill["TargetMob"], info.target_mobs_));

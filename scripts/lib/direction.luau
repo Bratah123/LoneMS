@@ -72,14 +72,17 @@ function direction.talk(user: User, lines: { Line })
 	end
 end
 
+-- The balloon images center on their origin; at 0 they cover the body, not the head
+local balloonY = -100
+
 -- A speech balloon image over the player, for durationMs
 function direction.balloon(user: User, path: string, durationMs: number, x: number?, y: number?)
-	user:showDirectionEffect(path, durationMs, x or 0, y or 0)
+	user:showDirectionEffect(path, durationMs, x or 0, y or balloonY)
 end
 
 -- The same over a field NPC, by the object id field:spawnNpc returned
 function direction.npcBalloon(user: User, npcObjectId: number, path: string, durationMs: number, x: number?, y: number?)
-	user:showDirectionEffect(path, durationMs, x or 0, y or 0, { npc = npcObjectId })
+	user:showDirectionEffect(path, durationMs, x or 0, y or balloonY, { npc = npcObjectId })
 end
 
 return direction

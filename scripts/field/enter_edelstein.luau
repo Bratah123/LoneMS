@@ -1,0 +1,2 @@
+--!strict
+-- Edelstein (310000000), every entry: the town needs no scene, the Citizen quests start at their NPCs

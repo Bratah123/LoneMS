@@ -132,10 +132,4 @@ LONEMS_SKILL_HANDLER(SkillId::kRogueHaste) {
   user.SetTemporaryStat(entries);
 }
 
-// get_flashjump_skill_id 0xC71BB0: the client jumps and sends only the cost
-LONEMS_SKILL_HANDLER(SkillId::kRogueFlashJump1014) {}
-
-// UseFuncKeyMapped 0x1508F1C casts it in place of 4001014 for a Dual Blade
-LONEMS_SKILL_HANDLER(SkillId::kRogueFlashJump1011) {}
-
 }  // namespace lonems::game::skill

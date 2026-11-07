@@ -86,15 +86,21 @@ bool IsWithin(const int32_t ax, const int32_t ay, const int32_t bx,
   return std::abs(ax - bx) <= range_x && std::abs(ay - by) <= range_y;
 }
 
-// The summon skill's counts by CSummoned::TryDoingAttack 0xD55C80, an extra
-// attack skill's by its level data
+// TryDoingAttack 0xD55C80 counts, an extra skill's by its action or level
 combat::SummonedAttackCount CountSummonedAttack(
     const user::User& owner, const Summoned& summoned,
     const summoned::SummonedAttackRequest& request,
     const wz::SkillLevelData& data, const summoned::SummonedAttackInfo* info,
+    const summoned::SummonedAttackInfo* action,
     const combat::CalcDamageSkillSource& skills,
     const stat::TemporaryStats& temporary) {
   if (request.skill_id != summoned.skill_id()) {
+    // TryDoingJaguarSkill 0xD5E630 caps both by its action's info alone
+    if (action != nullptr) {
+      return combat::SummonedAttackCount{
+          .lines = std::max(1, action->attack_count),
+          .max_targets = std::max(1, action->mob_count)};
+    }
     return combat::SummonedAttackCount{
         .lines = std::max(1, data.attack_count()),
         .max_targets = std::max(
@@ -129,7 +135,123 @@ int32_t GetInitAttackDamage(const user::User& owner, const Summoned& summoned) {
   return combat::GetSummonedInitDamage(
       combat::CharacterDataSkillSource(owner.character_data()),
       summoned.skill_id(), summoned.skill_level(),
-      static_cast<int32_t>(summoned.type().assist_type));
+      std::to_underlying(summoned.type().assist_type));
+}
+
+// The bound of a jaguar line: the dummy skill's percent of the base damage
+int64_t GetJaguarMaxDamage(const combat::AttackerStat& attacker,
+                           const int32_t skill_id) {
+  // Skill.wz damage is a percent of the base damage
+  constexpr int64_t kDamagePercent = 100;
+  const int64_t base =
+      combat::GetProvisionalMaxDamage(attacker, wz::SkillLevelData());
+  const int64_t percent = std::max<int64_t>(
+      kDamagePercent, combat::GetJaguarAttackDamage(skill_id, attacker.level));
+  return std::clamp<int64_t>(base * percent / kDamagePercent, 1,
+                             constants::kMaxDamageLine);
+}
+
+// Per kept target: the client's lines are exact, else their bounds
+struct SummonedLineBounds {
+  std::array<bool, summoned::kMaxSummonedAttackTargets> exact{};
+  std::array<std::array<int64_t, summoned::kMaxSummonedAttackHits>,
+             summoned::kMaxSummonedAttackTargets>
+      bounds{};
+};
+
+// What one accepted CP 503 replays against, after its targets were kept
+struct SummonedReplayContext {
+  user::User* owner = nullptr;
+  const Summoned* attacker = nullptr;
+  const summoned::SummonedAttackRequest* request = nullptr;
+  combat::SummonedAttackCount count;
+  const combat::CalcDamageSkillSource* skills = nullptr;
+  std::span<const combat::ReplayTarget> targets;
+  int64_t max_damage = 0;
+  SummonedClock::time_point now;
+};
+
+// TryDoingAttack 0xD55C80 drew the summon's lines from CalcDamage +0xA0
+void BoundSummonedStreamLines(const SummonedReplayContext& context,
+                              const combat::SummonedAttackDraws& draws,
+                              SummonedLineBounds& out) {
+  user::User& owner = *context.owner;
+  const summoned::SummonedAttackRequest& request = *context.request;
+  const Summoned& attacker = *context.attacker;
+  combat::SummonedReplayInput input =
+      owner.MakeSummonedReplayInput(attacker, request, *context.skills);
+  if (request.skill_id == attacker.skill_id() &&
+      std::cmp_not_equal(request.hit_count, context.count.lines) &&
+      input.support == combat::CalcDamageSupport::kExact) {
+    input.support = combat::CalcDamageSupport::kLineCount;
+  }
+  const combat::SummonedAttackReplay replay =
+      owner.mutable_summoned_damage_replay().Resolve(
+          draws, input, context.targets, context.now);
+  if (const std::optional<combat::DamageMismatch>& mismatch =
+          replay.first_mismatch) {
+    owner.NotifyDamageMismatch(
+        std::format("summon {} line {}", attacker.skill_id(), mismatch->line),
+        mismatch->client, mismatch->server,
+        static_cast<uint32_t>(replay.mismatched_targets - 1), context.now);
+  }
+  if (replay.skipped != combat::CalcDamageSupport::kExact) {
+    owner.NotifyCombatNotice(
+        combat::CombatNotice::kNotReplayed,
+        std::format("summon skill {} not replayed: {}", request.skill_id,
+                    combat::CalcDamageSupportName(replay.skipped)),
+        context.now);
+  }
+  for (size_t kept = 0; kept < context.targets.size(); ++kept) {
+    const combat::ReplayTarget& target = context.targets[kept];
+    out.exact[kept] = replay.exact(target.index);
+    if (!out.exact[kept]) {
+      combat::GetSummonedFallbackLineBounds(input, target, context.max_damage,
+                                            out.bounds[kept]);
+    }
+  }
+}
+
+// The jaguar senders drew one +0 block per target, all lines in one call
+void BoundOwnerStreamLines(const SummonedReplayContext& context,
+                           const combat::AttackDraws& draws,
+                           const wz::SkillEntry& entry, const int32_t level,
+                           SummonedLineBounds& out) {
+  user::User& owner = *context.owner;
+  const summoned::SummonedAttackRequest& request = *context.request;
+  const combat::AttackRequest attack =
+      combat::MakeJaguarAttackRequest(request, static_cast<uint8_t>(level));
+  const combat::AttackCount count{.attack_count = context.count.lines,
+                                  .lines = context.count.lines,
+                                  .max_targets = context.count.max_targets};
+  combat::AttackReplayInput input =
+      owner.MakeAttackReplayInput(attack, &entry, *context.skills, count);
+  combat::SetJaguarCallSite(input);
+  const combat::AttackReplay replay = owner.mutable_damage_replay().Resolve(
+      draws, input, context.targets, context.now);
+  if (const std::optional<combat::DamageMismatch>& mismatch =
+          replay.first_mismatch) {
+    owner.NotifyDamageMismatch(
+        std::format("jaguar skill {} line {}", request.skill_id,
+                    mismatch->line),
+        mismatch->client, mismatch->server,
+        static_cast<uint32_t>(replay.mismatched_targets - 1), context.now);
+  }
+  if (replay.skipped != combat::CalcDamageSupport::kExact) {
+    owner.NotifyCombatNotice(
+        combat::CombatNotice::kNotReplayed,
+        std::format("jaguar skill {} not replayed: {}", request.skill_id,
+                    combat::CalcDamageSupportName(replay.skipped)),
+        context.now);
+  }
+  for (size_t kept = 0; kept < context.targets.size(); ++kept) {
+    const combat::ReplayTarget& target = context.targets[kept];
+    out.exact[kept] = replay.exact(target.index);
+    if (!out.exact[kept]) {
+      combat::GetFallbackLineBounds(input, target, context.max_damage,
+                                    out.bounds[kept]);
+    }
+  }
 }
 
 }  // namespace
@@ -152,11 +274,10 @@ const Summoned* SummonedPool::Create(
   } else {
     placed.foothold = owner.position().foothold;
   }
-  const int32_t seconds = skill.GetLevelData(skill_level).time() +
-                          summoned::GetAdvancedSummonTimeByHyper(
-                              owner.character_data(), skill.skill_id());
   Summoned created(owner.character_id(), skill.skill_id(), skill_level, placed,
-                   type, now, std::chrono::seconds(std::max(seconds, 0)));
+                   type, now,
+                   summoned::GetSummonedDuration(owner.character_data(), skill,
+                                                 skill_level));
   created.set_attack_damage(GetInitAttackDamage(owner, created));
   if (summoned::IsHpDecoySkill(skill.skill_id())) {
     created.SetMaxHp(skill.GetLevelData(skill_level).x());
@@ -343,15 +464,24 @@ void SummonedPool::OnAttack(Field& field, user::User& owner,
           *answer_to, false, kNoAttackDoneMob));
     }
   };
-  // The client drew CalcDamage +0xA0 before it sent the attack
+  // The client drew CalcDamage +0xA0, or +0 for a jaguar, before it sent it
   combat::SummonedAttackDraws draws;
+  combat::AttackDraws owner_draws;
+  bool owner_stream = false;
   {
     const Summoned* drawn = summoned_.Find(request.summoned_id);
+    owner_stream = drawn != nullptr &&
+                   drawn->owner_id() == owner.character_id() &&
+                   combat::DrawsOwnerCalcDamage(drawn->skill_id());
     owner.mutable_summoned_damage_replay().Draw(
         request,
         drawn == nullptr || combat::DrawsSummonedCalcDamage(
                                 drawn->skill_id(), drawn->type().assist_type),
         draws);
+    if (owner_stream) {
+      owner_draws = owner.mutable_damage_replay().DrawTargets(
+          static_cast<size_t>(request.target_count));
+    }
   }
   if (owner.dead()) {
     refuse("the owner is dead");
@@ -365,7 +495,9 @@ void SummonedPool::OnAttack(Field& field, user::User& owner,
   answer_to = summoned;
   const bool die_attack =
       combat::IsSelfDestructSummonedSkill(summoned->skill_id()) &&
-      request.action == constants::kDieAttackAction && summoned->IsExpired(now);
+      request.action == constants::kDieAttackAction &&
+      (summoned->IsExpired(now) ||
+       combat::IsEarlyDieAttackSummonedSkill(summoned->skill_id()));
   if (die_attack && summoned->die_attack_taken()) {
     refuse("its die attack came already");
     return;
@@ -377,6 +509,23 @@ void SummonedPool::OnAttack(Field& field, user::User& owner,
                                        request.skill_id)) {
     refuse("not an attack of this summon");
     return;
+  }
+  const summoned::SummonedAttackGateFunction gate =
+      summoned::FindSummonedAttackGate(summoned->skill_id(), request.skill_id);
+  if (gate != nullptr) {
+    const ObjectId id = summoned->id();
+    const std::optional<std::string_view> reason =
+        gate(owner, *summoned, request, now);
+    // The gate may have changed the pool
+    summoned = summoned_.Find(id);
+    answer_to = summoned;
+    if (reason) {
+      refuse(*reason);
+      return;
+    }
+    if (summoned == nullptr) {
+      return;
+    }
   }
   const wz::SkillEntry* entry = wz::SkillInfo::Get().GetSkill(request.skill_id);
   int32_t level = summoned->skill_level();
@@ -393,17 +542,23 @@ void SummonedPool::OnAttack(Field& field, user::User& owner,
   const wz::SkillLevelData data = entry->GetLevelData(level);
   const summoned::SummonedAttackInfo* info =
       summoned::GetSummonedAttackInfo(summoned->skill_id());
+  const summoned::SummonedAttackInfo* action =
+      request.skill_id != summoned->skill_id()
+          ? summoned::GetSummonedActionAttackInfo(summoned->skill_id(),
+                                                  request.action)
+          : nullptr;
   const combat::CharacterDataSkillSource skills(owner.character_data());
-  combat::SummonedAttackCount count = CountSummonedAttack(
-      owner, *summoned, request, data, info, skills, owner.temporary_stats());
+  combat::SummonedAttackCount count =
+      CountSummonedAttack(owner, *summoned, request, data, info, action, skills,
+                          owner.temporary_stats());
   if (!FitsSummonedAttackCount(request, count)) {
     // The client sent it before the LP 46 that ended a line raising stat
     const auto since = now - constants::kAttackCountGrace;
     std::optional<combat::SummonedAttackCount> grace;
     if (owner.temporary_stats().HasEndedSince(since)) {
-      grace =
-          CountSummonedAttack(owner, *summoned, request, data, info, skills,
-                              owner.temporary_stats().WithEndedSince(since));
+      grace = CountSummonedAttack(
+          owner, *summoned, request, data, info, action, skills,
+          owner.temporary_stats().WithEndedSince(since));
     }
     if (!grace || !FitsSummonedAttackCount(request, *grace)) {
       refuse(std::format("{} targets x {} lines, at most {} x {}",
@@ -447,22 +602,26 @@ void SummonedPool::OnAttack(Field& field, user::User& owner,
     util::LogInfo("[Summoned] {} summon {} die attack", owner.character_id(),
                   summoned->id());
     summoned->TakeDieAttack();
-  } else if (!summoned->TryAttack(now)) {
+  } else if (!summoned->TryAttack(now) && gate == nullptr) {
+    // A gated attack is paced by its gate, a jaguar skill by its LP 720
     refuse("sooner than the attack interval");
     return;
   }
 
+  const summoned::SummonedAttackInfo* range = action != nullptr ? action : info;
   combat::AttackReach reach = combat::GetAttackReach(data);
-  if (info != nullptr && info->has_range) {
-    reach.x = std::max({reach.x, std::abs(info->lt_x), std::abs(info->rb_x)});
-    reach.y = std::max({reach.y, std::abs(info->lt_y), std::abs(info->rb_y)});
+  if (range != nullptr && range->has_range) {
+    reach.x = std::max({reach.x, std::abs(range->lt_x), std::abs(range->rb_x)});
+    reach.y = std::max({reach.y, std::abs(range->lt_y), std::abs(range->rb_y)});
   }
   reach.x += constants::kSummonedPositionSlackX;
   reach.y += constants::kSummonedPositionSlackY;
-  int64_t max_damage = combat::GetProvisionalMaxDamage(
+  const combat::AttackerStat attacker_stat =
       combat::MakeAttackerStat(owner.character_data(), owner.basic_stat(),
-                               owner.secondary_stat(), owner.temporary_stats()),
-      data);
+                               owner.secondary_stat(), owner.temporary_stats());
+  int64_t max_damage =
+      owner_stream ? GetJaguarMaxDamage(attacker_stat, request.skill_id)
+                   : combat::GetProvisionalMaxDamage(attacker_stat, data);
   // get_summoned_attack_damage 0xCDE9D0: a die attack deals selfDestruction%
   if (die_attack && data.damage() > 0 && data.self_destruction() > 0) {
     max_damage = max_damage * data.self_destruction() / data.damage();
@@ -503,39 +662,28 @@ void SummonedPool::OnAttack(Field& field, user::User& owner,
   }
 
   // The client's own lines where the replay matched them, else the bound
-  combat::SummonedReplayInput input =
-      owner.MakeSummonedReplayInput(attacker, request, skills);
-  if (request.skill_id == attacker.skill_id() &&
-      std::cmp_not_equal(request.hit_count, count.lines) &&
-      input.support == combat::CalcDamageSupport::kExact) {
-    input.support = combat::CalcDamageSupport::kLineCount;
-  }
-  const combat::SummonedAttackReplay replay =
-      owner.mutable_summoned_damage_replay().Resolve(
-          draws, input, std::span(replay_targets).first(accepted.target_count),
-          now);
-  if (const std::optional<combat::DamageMismatch>& mismatch =
-          replay.first_mismatch) {
-    owner.NotifyDamageMismatch(
-        std::format("summon {} line {}", attacker.skill_id(), mismatch->line),
-        mismatch->client, mismatch->server,
-        static_cast<uint32_t>(replay.mismatched_targets - 1), now);
-  }
-  if (replay.skipped != combat::CalcDamageSupport::kExact) {
-    owner.NotifyCombatNotice(
-        combat::CombatNotice::kNotReplayed,
-        std::format("summon skill {} not replayed: {}", request.skill_id,
-                    combat::CalcDamageSupportName(replay.skipped)),
-        now);
+  const SummonedReplayContext context{
+      .owner = &owner,
+      .attacker = &attacker,
+      .request = &request,
+      .count = count,
+      .skills = &skills,
+      .targets = std::span(replay_targets).first(accepted.target_count),
+      .max_damage = max_damage,
+      .now = now};
+  SummonedLineBounds lines;
+  if (owner_stream) {
+    BoundOwnerStreamLines(context, owner_draws, *entry, level, lines);
+  } else {
+    BoundSummonedStreamLines(context, draws, lines);
   }
   for (size_t kept_index = 0; kept_index < accepted.target_count;
        ++kept_index) {
-    if (replay.exact(replay_targets[kept_index].index)) {
+    if (lines.exact[kept_index]) {
       continue;
     }
-    std::array<int64_t, summoned::kMaxSummonedAttackHits> bounds{};
-    combat::GetSummonedFallbackLineBounds(input, replay_targets[kept_index],
-                                          max_damage, bounds);
+    const std::array<int64_t, summoned::kMaxSummonedAttackHits>& bounds =
+        lines.bounds[kept_index];
     summoned::SummonedAttackTarget& kept = accepted.targets[kept_index];
     for (size_t line = 0; line < request.hit_count; ++line) {
       int32_t& damage = kept.damage[line];

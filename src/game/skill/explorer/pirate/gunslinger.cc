@@ -128,9 +128,6 @@ LONEMS_SKILL_HANDLER(SkillId::kGunslingerInfinityBlast) {
   user.SetTemporaryStat(std::span(&blast, 1));
 }
 
-// DoActiveSkill_BoundJump 0x1548787 sends the flash jump once per chain
-LONEMS_SKILL_HANDLER(SkillId::kGunslingerWings1011) {}
-
 // TryDoingWings 0x14AB180 glides on the client, no stat
 LONEMS_SKILL_HANDLER(SkillId::kGunslingerWings1005) {}
 

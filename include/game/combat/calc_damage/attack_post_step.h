@@ -90,6 +90,10 @@ struct AttackCountInput {
   int32_t target_plus = 0;
   // Sent by TryDoingAreaDot 0x15420C0
   bool area_dot = false;
+  // Sent by TryDoingBox2DAttack 0x1549670, the CP 106 box byte
+  bool box_attack = false;
+  // Sent by CUserZeroSub 0x157D960 / 0x1581740, the Zero tag byte 1
+  bool zero_sub = false;
   const CalcDamageSkillSource* skills = nullptr;
   const stat::TemporaryStats* temporary = nullptr;
 };
@@ -123,6 +127,8 @@ struct AttackCount {
 // TryDoingShootAttack 0x14F7176: a non-boss first target sends one line
 [[nodiscard]] bool IsSingleLineOnNonBossFirst(AttackType type,
                                               int32_t skill_id);
+// sub_1544690 0x1553B98: the skill Eka attacks with through sub_1520C30
+[[nodiscard]] bool IsBeastTamerHawkAttackSkill(int32_t skill_id);
 // What CSummoned::TryDoingAttack 0xD55C80 reads to count one summon attack
 struct SummonedAttackCountInput {
   // The summon's skill and level (CSummoned +66)

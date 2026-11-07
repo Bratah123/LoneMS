@@ -449,6 +449,8 @@ class QuestInfo {
   [[nodiscard]] bool HasViewMedalItem(uint16_t quest_id) const {
     return view_medal_quests_.test(quest_id);
   }
+  // True when some quest's Check.img end demand lists the item
+  [[nodiscard]] bool IsCompleteDemandItem(int32_t item_id) const;
 
  private:
   QuestInfo() = default;
@@ -469,6 +471,7 @@ class QuestInfo {
   std::vector<QuestActSetEx> act_set_ex_;
   std::vector<QuestActSp> act_sp_;
   std::bitset<kQuestIdCount> view_medal_quests_;
+  std::vector<int32_t> complete_demand_items_;
 };
 
 #undef LONEMS_QUEST_INT_GETTER

@@ -52,6 +52,12 @@ inline constexpr std::chrono::seconds kSkillLevelMismatchLogInterval{10};
 inline constexpr size_t kMaxForceAtomPermits = 64;
 // How long the attack of a force atom LP 411 issued may take to arrive
 inline constexpr std::chrono::seconds kForceAtomPermitTime{3};
+// Rewarded atoms one user may have in flight: a 6 mob Demon Lash twice
+inline constexpr size_t kMaxForceAtomRewards = 32;
+// CP 293 entries one packet may carry
+inline constexpr uint32_t kMaxForceAtomCollisions = 64;
+// CForceAtom::CreateForceAtom m_tRemoveTime: start delay + 5000 ms
+inline constexpr std::chrono::milliseconds kForceAtomLife{5000};
 // CUserLocal::CMicroBuff entries, one per dodge skill 0x1B095E0 lists
 inline constexpr size_t kMaxMicroBuffs = 5;
 // How long after LP 642 left the client may still start its micro buff
@@ -89,6 +95,8 @@ inline constexpr size_t kMaxAreaDotTargets = 15;
 inline constexpr size_t kMaxAreaDotMobs = 32;
 // How far a CP 109 target may lie outside its area's rect
 inline constexpr int32_t kAreaDotRectSlack = 60;
+// How long past its attack phase a phased area's CP 109 is still accepted
+inline constexpr std::chrono::milliseconds kAreaPhaseSlack{1000};
 // Grenades one user keeps in the air: Energy Vortex lives 1.2 s, recasts 0.5 s
 inline constexpr size_t kMaxGrenades = 3;
 // Past its time plus this the server ends a grenade the client never closed

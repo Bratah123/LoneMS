@@ -59,6 +59,8 @@ namespace lonems::game::skill {
 [[nodiscard]] std::span<const int32_t> GetTeleportMasteryLookupOrder();
 // is_affectedarea_repeat_attack 0xC71FA0: the owner attacks in it with CP 109
 [[nodiscard]] bool IsAreaDotSkill(int32_t skill_id);
+// is_distortion_field_skill 0xC6C690: LP 846 carries the area's flip u8
+[[nodiscard]] bool IsDistortionFieldSkill(int32_t skill_id);
 // is_final_attack_during_cooltime 0xC6D350
 [[nodiscard]] bool IsFinalAttackDuringCooltimeSkill(int32_t skill_id);
 // get_final_attack_during_cooltime_skill 0xC6D370, 0 for a job without one
@@ -97,6 +99,8 @@ namespace lonems::game::skill {
 [[nodiscard]] bool IsTargetMobSkill(int32_t skill_id);
 // CP 229s that follow an attack which already paid, 2321055 from 0x15035C6
 [[nodiscard]] bool IsSkillUseWithoutConsume(int32_t skill_id);
+// get_flashjump_skill_id 0xC71BB0: the client jumps and sends only the cost
+[[nodiscard]] bool IsFlashJumpSkill(int32_t skill_id);
 
 enum class FieldTransferError : uint8_t {
   kPortalScrollLimit,

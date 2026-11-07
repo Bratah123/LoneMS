@@ -636,6 +636,36 @@ void AttackItemOption::SetFrom(const EquippedItems& equipped,
   }
 }
 
+void AttackItemOption::AddSocketOptions(const EquippedItems& equipped,
+                                        const ItemOptionContext& options) {
+  // sub_14D8120 0x14D8120 reads the nebulite only with no DispelItemOption
+  if (options.field_type == kFieldTypePvp || options.dispel_item_option > 0 ||
+      options.dispel_item_option_by_field > 0) {
+    return;
+  }
+  const auto add = [this](const EquippedItem& worn) {
+    for (const wz::ItemOptionLevelData* socket : worn.options.sockets) {
+      ApplyAttackItemOption(*this, socket);
+    }
+  };
+  const std::span<const EquippedItem> left_out = equipped.left_out();
+  size_t next_left_out = 0;
+  for (const EquippedItem& worn : equipped.view()) {
+    if (worn.cash) {
+      continue;
+    }
+    for (; next_left_out < left_out.size() &&
+           left_out[next_left_out].position > worn.position;
+         ++next_left_out) {
+      add(left_out[next_left_out]);
+    }
+    add(worn);
+  }
+  for (; next_left_out < left_out.size(); ++next_left_out) {
+    add(left_out[next_left_out]);
+  }
+}
+
 // BasicStat::SetFrom 0xD22540 and SecondaryStat::SetFrom 0xD1F470
 PotentialOptionLines GetPotentialOptionLines(const item::ItemSlotEquip& equip) {
   PotentialOptionLines lines{
@@ -1027,6 +1057,51 @@ void ApplyDiceInfo(PassiveSkillData& psd, const TemporaryStats& temporary) {
   psd.meso_r += dice.Get(DiceInfoSlot::kMesoR);
 }
 
+// set_wildhunter_jaguar_passive 0xD06AC0: JaguarCount n low 7 bits
+constexpr int32_t kJaguarCountMask = 0x7F;
+// set_wildhunter_jaguar_passive 0xD06AC0: n >> 8 holds the special jaguars
+constexpr int32_t kJaguarCountFlagShift = 8;
+// set_wildhunter_jaguar_passive 0xD06AC0 flag bits on 33000038 level 1
+constexpr int32_t kJaguarFlagCritical = 1;
+constexpr int32_t kJaguarFlagBuffTime = 2;
+constexpr int32_t kJaguarFlagDamageAbsorb = 4;
+constexpr int32_t kJaguarBonusSkillLevel = 1;
+
+// set_wildhunter_jaguar_passive 0xD06AC0 from UpdatePassiveSkillData 0x152D55A
+void ApplyWildhunterJaguarPassive(PassiveSkillData& psd,
+                                  const CharacterData& character,
+                                  const TemporaryStats& temporary) {
+  const int32_t count = temporary.GetValue(CTS::kJaguarCount);
+  if (count == 0) {
+    return;
+  }
+  const LearnedSkill link = GetLearnedSkill(
+      character, skill::SkillIdValue(skill::SkillId::kWildHunter3JaguarLink));
+  if (link.learned()) {
+    const wz::SkillLevelData data = link.data();
+    const int32_t jaguars = std::min(data.x(), count & kJaguarCountMask);
+    psd.cr += jaguars * data.y();
+    psd.cd_min += jaguars * data.w();
+    psd.cd_max += jaguars * data.z();
+  }
+  const int32_t flags = count > 0 ? count >> kJaguarCountFlagShift : 0;
+  const wz::SkillEntry* bonus = wz::SkillInfo::Get().GetSkill(
+      skill::SkillIdValue(skill::SkillId::kWildHunterSummonJaguar38));
+  if (flags == 0 || bonus == nullptr) {
+    return;
+  }
+  const wz::SkillLevelData data = bonus->GetLevelData(kJaguarBonusSkillLevel);
+  if ((flags & kJaguarFlagBuffTime) != 0) {
+    psd.buff_time_r += data.buff_time_r();
+  }
+  if ((flags & kJaguarFlagCritical) != 0) {
+    psd.cr += data.cr();
+  }
+  if ((flags & kJaguarFlagDamageAbsorb) != 0) {
+    psd.dam_absorb_shield_r += data.z();
+  }
+}
+
 // Inner abilities apply whatever their psd flag, capped at maxLevel only
 void ApplyInnerAbilities(PassiveSkillData& psd,
                          const CharacterData& character) {
@@ -1057,6 +1132,7 @@ void PassiveSkillData::Update(const CharacterData& character,
   ApplySkillAtLevel(*this, context.ps_enchant_skill);
   ApplyGrowthSkills(*this, character);
   ApplyDiceInfo(*this, temporary);
+  ApplyWildhunterJaguarPassive(*this, character, temporary);
   ApplyInnerAbilities(*this, character);
   for (const ApplySkill& skill :
        GetCharacterCardApplySkills(character.MakeCharacterCard()).view()) {

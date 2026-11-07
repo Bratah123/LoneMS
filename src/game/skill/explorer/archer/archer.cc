@@ -198,8 +198,6 @@ void SendDodgeSkillReadyOnEvasion(user::User& user, const int32_t skill_id,
 }
 
 // DoActiveSkill_BoundJump 0x1548520 jumps on its own and sends only the cost
-LONEMS_SKILL_HANDLER(SkillId::kArcherDoubleJump8) {}
-
 LONEMS_SKILL_HANDLER(SkillId::kArcherDoubleJump9) {}
 
 LONEMS_SKILL_HANDLER(SkillId::kArcherDoubleJump10) {}

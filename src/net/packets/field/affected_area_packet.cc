@@ -1,8 +1,10 @@
 #include "net/packets/field/affected_area_packet.h"
 
 #include <cstdint>
+#include <utility>
 
 #include "game/field/pool/affected_area_pool.h"
+#include "game/skill/skill.h"
 #include "game/skill/skill_id.h"
 #include "net/opcodes.h"
 #include "net/packet.h"
@@ -35,7 +37,7 @@ constexpr int32_t kPoisonMistSkill =
 OutPacket AffectedAreaCreated(const game::field::AffectedArea& area) {
   OutPacket packet(opcode::Server::kAffectedAreaCreated);
   packet.Encode4(area.id);
-  packet.Encode1(static_cast<uint8_t>(area.type));
+  packet.Encode1(std::to_underlying(area.type));
   packet.Encode4(area.owner_id);
   packet.Encode4(static_cast<uint32_t>(area.skill_id));
   packet.Encode1(area.level);
@@ -52,6 +54,9 @@ OutPacket AffectedAreaCreated(const game::field::AffectedArea& area) {
   packet.Encode4(kUnknownAffectedAreaOption);
   packet.Encode1(kUnknownAffectedAreaOption != 0 ? 1 : 0);
   packet.Encode4(kUnknownAffectedAreaSetupArg);
+  if (game::skill::IsDistortionFieldSkill(area.skill_id)) {
+    packet.Encode1(area.flip ? 1 : 0);
+  }
   packet.Encode4(kUnknownAffectedAreaTrailer);
   return packet;
 }

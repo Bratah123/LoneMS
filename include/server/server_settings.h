@@ -36,6 +36,10 @@ struct ServerSettings {
   uint8_t channels_per_world = 3;
   // False locks the race on race select and refuses its CP 73
   std::array<bool, kRaceSelectCount> enabled_races = DefaultEnabledRaces();
+  // OnUpdateGMBoard 0x16BCC60 -> CWvsContext+27248, 0 never notifies
+  int32_t gm_board_index = 0;
+  // OnUpdateGMBoard 0x16BCC60 -> CWvsContext+27944, the letter's web page
+  std::string gm_board_url;
 
   [[nodiscard]] uint16_t ChannelPort(world::WorldId world_id,
                                      uint8_t channel_id) const;

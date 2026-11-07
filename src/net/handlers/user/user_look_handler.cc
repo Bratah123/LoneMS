@@ -96,4 +96,20 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserSetCustomizeEffect) {
   }
 }
 
+// CWvsContext::SendDefaultWingItemChange 0x16FFD10: u32 item, never morphed
+LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserDefaultWingItem) {
+  const auto item_id = static_cast<int32_t>(packet.Decode4());
+  if (packet.failed()) {
+    return;
+  }
+  const user::ActiveLookChange change =
+      client.AnnounceDefaultWing(item_id, std::chrono::steady_clock::now());
+  if (change == user::ActiveLookChange::kRejected) {
+    LogRejected(client, "default wing", item_id);
+  } else if (change == user::ActiveLookChange::kChanged) {
+    BroadcastLookChange(
+        client, net::packets::user_pool::UserSetDefaultWingItem(client));
+  }
+}
+
 }  // namespace lonems::server

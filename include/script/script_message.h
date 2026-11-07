@@ -150,7 +150,16 @@ struct MonologueAsk {
       net::InPacket& packet);
 };
 
-using DirectionMessage = std::variant<DirectionAsk, MonologueAsk>;
+// An LP 644 video, answered on CP 136 type 20 when it ends or fails
+struct VideoAsk {
+  [[nodiscard]] static std::expected<ScriptAnswer, AnswerReject> Validate(
+      net::InPacket& packet);
+};
+
+using DirectionMessage = std::variant<DirectionAsk, MonologueAsk, VideoAsk>;
+
+// A video ask gives up after its own wait and resumes its script with false
+[[nodiscard]] bool ResumesOnExpiry(const DirectionMessage& message);
 
 // True for a CP 136 first byte only the direction system sends
 [[nodiscard]] bool IsDirectionAnswer(uint8_t type);

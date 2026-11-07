@@ -43,6 +43,7 @@
 #include "game/reward/reward.h"
 #include "game/reward_box/reward_box.h"
 #include "game/shop/shop.h"
+#include "game/skill/resistance/wild_hunter/wild_hunter.h"
 #include "net/packets/user/user_packet.h"
 #include "server/cash_shop/cash_shop_library.h"
 #include "server/channel/channel_server.h"
@@ -825,31 +826,150 @@ LONEMS_COMMAND("allequips", kTester, "",
   context.Reply("Gave {} of {} weapons.", given, kBasicClassWeapons.size());
 }
 
-LONEMS_COMMAND("fafnir", kTester, "",
-               "Gives you one Fafnir weapon of every weapon type.") {
-  std::vector<game::item::WeaponType> given_types;
-  for (const wz::StringEntry& entry : wz::StringInfo::Get().items().entries()) {
-    if (!entry.text.starts_with("Fafnir ")) {
-      continue;
-    }
-    const game::item::WeaponType type =
-        game::character::GetWeaponType(entry.id);
-    if (type == game::item::WeaponType::kNone ||
-        std::ranges::contains(given_types, type) ||
-        wz::ItemInfo::Get().GetItem(entry.id) == nullptr) {
-      continue;
-    }
-    const user::ItemDelta delta{.item_id = entry.id, .count = 1};
-    const std::optional<game::inventory::InventoryError> error =
-        context.user().ExchangeItems(std::span(&delta, 1), 0, false);
-    if (error) {
-      context.Reply("Stopped at {} ({}): {}.", entry.id, entry.text,
-                    InventoryErrorReason(*error));
-      break;
-    }
-    given_types.push_back(type);
+namespace {
+
+using game::item::WeaponType;
+using game::job::Job;
+
+struct FafnirWeaponRule {
+  Job job = Job::kNovice;
+  bool line = false;
+  std::array<WeaponType, 2> types{};
+};
+
+constexpr auto kFafnirWeaponRules = std::to_array<FafnirWeaponRule>({
+    {.job = Job::kSwordman, .line = true, .types = {WeaponType::kThSword}},
+    {.job = Job::kFighter, .line = true, .types = {WeaponType::kThSword}},
+    {.job = Job::kPage, .line = true, .types = {WeaponType::kThMace}},
+    {.job = Job::kSpearman, .line = true, .types = {WeaponType::kSpear}},
+    {.job = Job::kMagician, .types = {WeaponType::kStaff}},
+    {.job = Job::kArcher, .line = true, .types = {WeaponType::kBow}},
+    {.job = Job::kHunter, .line = true, .types = {WeaponType::kBow}},
+    {.job = Job::kCrossbowman, .line = true, .types = {WeaponType::kCrossbow}},
+    {.job = Job::kRogue, .line = true, .types = {WeaponType::kThrowingGlove}},
+    {.job = Job::kAssassin,
+     .line = true,
+     .types = {WeaponType::kThrowingGlove}},
+    {.job = Job::kThief, .line = true, .types = {WeaponType::kDagger}},
+    {.job = Job::kDual1,
+     .line = true,
+     .types = {WeaponType::kDagger, WeaponType::kSubDagger}},
+    {.job = Job::kInfighter, .line = true, .types = {WeaponType::kKnuckle}},
+    {.job = Job::kGunslinger, .line = true, .types = {WeaponType::kGun}},
+    {.job = Job::kCannonShooter2,
+     .line = true,
+     .types = {WeaponType::kHandCannon}},
+    {.job = Job::kJett2, .line = true, .types = {WeaponType::kGun}},
+    {.job = Job::kSoulFighter, .types = {WeaponType::kThSword}},
+    {.job = Job::kFlameWizard, .types = {WeaponType::kStaff}},
+    {.job = Job::kWindBreaker, .types = {WeaponType::kBow}},
+    {.job = Job::kNightWalker, .types = {WeaponType::kThrowingGlove}},
+    {.job = Job::kStriker, .types = {WeaponType::kKnuckle}},
+    {.job = Job::kAran, .types = {WeaponType::kPolearm}},
+    {.job = Job::kEvan, .types = {WeaponType::kWand}},
+    {.job = Job::kMercedes, .types = {WeaponType::kDualBow}},
+    {.job = Job::kPhantom, .types = {WeaponType::kCane}},
+    {.job = Job::kHidden1, .types = {WeaponType::kKnuckle}},
+    {.job = Job::kLuminous, .types = {WeaponType::kRod}},
+    {.job = Job::kDSlayer, .types = {WeaponType::kOhAxe}},
+    {.job = Job::kBMage, .types = {WeaponType::kStaff}},
+    {.job = Job::kWildHunter, .types = {WeaponType::kCrossbow}},
+    {.job = Job::kMechanic, .types = {WeaponType::kGun}},
+    {.job = Job::kResHybrid, .types = {WeaponType::kChainSword}},
+    {.job = Job::kMichael1, .types = {WeaponType::kOhSword}},
+    {.job = Job::kKaiser1, .types = {WeaponType::kThSword}},
+    {.job = Job::kABurster1, .types = {WeaponType::kSoulShooter}},
+    {.job = Job::kHayato, .types = {WeaponType::kKatana}},
+    {.job = Job::kKanna, .types = {WeaponType::kFan}},
+    {.job = Job::kBeastTamer, .types = {WeaponType::kScepter}},
+});
+
+constexpr std::array<WeaponType, 2> kDAvengerFafnirWeapons = {
+    WeaponType::kOhDevilSword};
+constexpr std::array<WeaponType, 2> kCannonShooterFafnirWeapons = {
+    WeaponType::kHandCannon};
+constexpr std::array<WeaponType, 2> kPirateFafnirWeapons = {WeaponType::kGun};
+
+// Root Abyss Royal hats, Eagle Eye tops and Trixter bottoms, one per class
+constexpr auto kRootAbyssArmorSets = std::to_array<std::array<int32_t, 5>>({
+    {1003797, 1003798, 1003799, 1003800, 1003801},
+    {1042254, 1042255, 1042256, 1042257, 1042258},
+    {1062165, 1062166, 1062167, 1062168, 1062169},
+});
+
+[[nodiscard]] std::array<WeaponType, 2> GetFafnirWeaponTypes(
+    const int32_t job) {
+  if (game::job::IsDAvengerJob(job)) {
+    return kDAvengerFafnirWeapons;
   }
-  context.Reply("Gave {} Fafnir weapons.", given_types.size());
+  if (job == game::job::JobId(Job::kCannonShooter)) {
+    return kCannonShooterFafnirWeapons;
+  }
+  if (job == game::job::JobId(Job::kPirate) ||
+      job == game::job::JobId(Job::kJett)) {
+    return kPirateFafnirWeapons;
+  }
+  for (const FafnirWeaponRule& rule : kFafnirWeaponRules) {
+    if (rule.line ? game::job::IsJobLine(job, rule.job)
+                  : game::job::IsJobBranch(job, rule.job)) {
+      return rule.types;
+    }
+  }
+  return {};
+}
+
+[[nodiscard]] const wz::ItemTemplate* FindFafnirWeapon(const int32_t job,
+                                                       const WeaponType type) {
+  for (const wz::StringEntry& entry : wz::StringInfo::Get().items().entries()) {
+    if (!entry.text.starts_with("Fafnir ") ||
+        game::character::GetWeaponType(entry.id) != type) {
+      continue;
+    }
+    const wz::ItemTemplate* item = wz::ItemInfo::Get().GetItem(entry.id);
+    if (item != nullptr && game::inventory::IsJobAllowed(job, *item)) {
+      return item;
+    }
+  }
+  return nullptr;
+}
+
+}  // namespace
+
+LONEMS_COMMAND(
+    "fafnir", kTester, "",
+    "Gives you the Fafnir weapon and Root Abyss armor of your job.") {
+  const int32_t job = context.user().character_data().character_stat().job;
+  std::vector<user::ItemDelta> deltas;
+  for (const WeaponType type : GetFafnirWeaponTypes(job)) {
+    if (type == WeaponType::kNone) {
+      continue;
+    }
+    if (const wz::ItemTemplate* weapon = FindFafnirWeapon(job, type)) {
+      deltas.push_back({.item_id = weapon->item_id(), .count = 1});
+    }
+  }
+  for (const std::array<int32_t, 5>& set : kRootAbyssArmorSets) {
+    const auto* const found =
+        std::ranges::find_if(set, [job](const int32_t item_id) {
+          const wz::ItemTemplate* item = wz::ItemInfo::Get().GetItem(item_id);
+          return item != nullptr && game::inventory::IsJobAllowed(job, *item);
+        });
+    if (found != set.end()) {
+      deltas.push_back({.item_id = *found, .count = 1});
+    }
+  }
+  if (deltas.empty()) {
+    context.Reply("Job {} has no Fafnir set.", job);
+    return;
+  }
+  const std::optional<game::inventory::InventoryError> error =
+      context.user().ExchangeItems(deltas, 0, false);
+  if (error) {
+    context.Reply("Could not give the Fafnir set: {}.",
+                  InventoryErrorReason(*error));
+    return;
+  }
+  context.Reply("Gave {} Fafnir set items for job {}.", deltas.size(), job);
 }
 
 LONEMS_COMMAND("card", kTester, "<card item id>",
@@ -1821,6 +1941,20 @@ LONEMS_COMMAND("closeshop", kAdmin, "<employer character id>",
   }
   server::SaveMiniRoom(context.server(), *field, std::move(save));
   context.Reply("Closed the Hired Merchant of {}.", *employer);
+}
+
+LONEMS_COMMAND("jaguar", kAdmin, "<riding type 1-9>",
+               "Gives a Wild Hunter the jaguar a capture of it would.") {
+  const std::optional<uint8_t> type =
+      context.args().size() == 1 ? ParseNumber<uint8_t>(context.args()[0])
+                                 : std::nullopt;
+  if (!type || !game::skill::GiveJaguar(context.user(), *type)) {
+    context.Reply("Usage: {}jaguar <riding type 1-9>", kCommandPrefix);
+    return;
+  }
+  context.Reply(
+      "Jaguar {} owned, riding type {}.", *type,
+      context.user().character_data().ex().wild_hunter_info.riding_type);
 }
 
 }  // namespace lonems::command

@@ -43,9 +43,14 @@ constexpr std::array<uint8_t, 3> kRedirectedNetwork = {8, 31, 99};
 constexpr int64_t kMaxChannelsPerWorld = 20;
 constexpr int64_t kWorldIdCount = 17;
 
-constexpr std::array<std::string_view, 6> kFileKeys = {
-    "public_address", "worlds", "channels_per_world",
-    "rates",          "ports",  "races"};
+constexpr std::array<std::string_view, 7> kFileKeys = {
+    "public_address", "worlds",  "channels_per_world", "rates", "ports",
+    "races",          "gm_board"};
+
+// OnUpdateGMBoard 0x16BCC60 compares the index as an int32
+constexpr int64_t kMaxGmBoardIndex = std::numeric_limits<int32_t>::max();
+// EncodeStr's u16 length prefix
+constexpr size_t kMaxGmBoardUrlLength = std::numeric_limits<uint16_t>::max();
 
 using game::job::Race;
 
@@ -88,6 +93,7 @@ constexpr std::array<std::string_view, kRaceSelectCount> kRaceKeyNames =
 constexpr std::array<std::string_view, 3> kRateKeys = {"exp", "meso", "drop"};
 constexpr std::array<std::string_view, 5> kPortKeys = {
     "login", "channel_base", "channel_world_stride", "cash_shop", "chat"};
+constexpr std::array<std::string_view, 2> kGmBoardKeys = {"index", "url"};
 
 ServerSettings& MutableSettings() {
   static ServerSettings settings;
@@ -235,10 +241,35 @@ class SettingsLoader {
         continue;
       }
       if (const std::optional<bool> enabled = node->value_exact<bool>()) {
-        out.at(static_cast<size_t>(race)) = *enabled;
+        out.at(static_cast<size_t>(std::to_underlying(race))) = *enabled;
       } else {
         Error(node->source(), key, "must be true or false");
       }
+    }
+  }
+
+  void GmBoard(const toml::table& board, ServerSettings& settings) {
+    CheckKeys(board, kGmBoardKeys, "[gm_board]");
+    Int(board, "index", 0, kMaxGmBoardIndex, settings.gm_board_index);
+    const toml::node* node = board.get("url");
+    if (node != nullptr) {
+      const std::optional<std::string_view> url =
+          node->value_exact<std::string_view>();
+      if (!url || !(url->empty() || url->starts_with("http://") ||
+                    url->starts_with("https://"))) {
+        Error(node->source(), "url",
+              "must be an http:// or https:// address, or empty");
+      } else if (url->size() > kMaxGmBoardUrlLength) {
+        Error(
+            node->source(), "url",
+            std::format("is longer than {} characters", kMaxGmBoardUrlLength));
+      } else {
+        settings.gm_board_url = std::string(*url);
+      }
+    }
+    if (settings.gm_board_index > 0 && settings.gm_board_url.empty()) {
+      Error(board.source(), "url",
+            "is needed when index is above 0, the letter shows that page");
     }
   }
 
@@ -296,7 +327,7 @@ void CheckPorts(SettingsLoader& loader, const toml::source_region& source,
     for (uint8_t channel_id = 0; channel_id < settings.channels_per_world;
          ++channel_id) {
       const uint32_t port = settings.channel_port_base +
-                            (uint32_t{static_cast<uint8_t>(world_id)} *
+                            (uint32_t{std::to_underlying(world_id)} *
                              settings.channel_port_world_stride) +
                             channel_id;
       ports.emplace_back(
@@ -325,7 +356,7 @@ void CheckPorts(SettingsLoader& loader, const toml::source_region& source,
 
 std::array<bool, kRaceSelectCount> DefaultEnabledRaces() {
   std::array<bool, kRaceSelectCount> races{};
-  races.at(static_cast<size_t>(Race::kNormal)) = true;
+  races.at(static_cast<size_t>(std::to_underlying(Race::kNormal))) = true;
   return races;
 }
 
@@ -346,8 +377,7 @@ uint16_t ServerSettings::ChannelPort(const world::WorldId world_id,
                                      const uint8_t channel_id) const {
   return static_cast<uint16_t>(
       channel_port_base +
-      (static_cast<uint8_t>(world_id) * channel_port_world_stride) +
-      channel_id);
+      (std::to_underlying(world_id) * channel_port_world_stride) + channel_id);
 }
 
 std::string ServerSettingsLoadError::ToString() const {
@@ -412,6 +442,9 @@ ServerSettingsLoadResult LoadServerSettings(const std::filesystem::path& path) {
     loader.Int(*ports, "cash_shop", 1, kMaxPort, settings.cash_shop_port);
     loader.Int(*ports, "chat", 1, kMaxPort, settings.chat_port);
   }
+  if (const toml::table* board = loader.Table(root, "gm_board")) {
+    loader.GmBoard(*board, settings);
+  }
   CheckPorts(loader, root.source(), settings);
   if (result.errors.empty()) {
     result.settings = settings;
@@ -440,7 +473,8 @@ void InitServerSettings() {
   }
   std::string races;
   for (const auto& [key, race] : kRaceKeys) {
-    if (settings.enabled_races.at(static_cast<size_t>(race))) {
+    if (settings.enabled_races.at(
+            static_cast<size_t>(std::to_underlying(race)))) {
       races += races.empty() ? "" : ", ";
       races += key;
     }
@@ -448,13 +482,17 @@ void InitServerSettings() {
   util::LogInfo(
       "Settings from {}: worlds {} with {} channels each, public address "
       "{}.{}.{}.{}, login port {}, channel ports from {}, cash shop port {}, "
-      "chat port {}, rates EXP x{} meso x{} drop x{}, races {}.",
+      "chat port {}, rates EXP x{} meso x{} drop x{}, races {}, GM board {}.",
       path.generic_string(), worlds, settings.channels_per_world,
       settings.public_address[0], settings.public_address[1],
       settings.public_address[2], settings.public_address[3],
       settings.login_port, settings.channel_port_base, settings.cash_shop_port,
       settings.chat_port, settings.exp_rate, settings.meso_rate,
-      settings.drop_rate, races);
+      settings.drop_rate, races,
+      settings.gm_board_index == 0
+          ? std::string("off")
+          : std::format("{} at {}", settings.gm_board_index,
+                        settings.gm_board_url));
 }
 
 const ServerSettings& GetServerSettings() { return MutableSettings(); }

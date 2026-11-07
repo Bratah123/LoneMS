@@ -44,6 +44,10 @@ namespace lonems::net::packets::user_pool {
 // CUserRemote::OnSetActiveNickItem 0x1559350: the QR 7290 nick item
 [[nodiscard]] OutPacket UserSetActiveNickItem(const ::lonems::user::User& user);
 
+// CUserRemote::OnSetDefaultWingItem 0x1559370: u32 item, the job's wing
+[[nodiscard]] OutPacket UserSetDefaultWingItem(
+    const ::lonems::user::User& user);
+
 // CUserRemote::OnSetCustomizeEffect 0x1572D30: QR 7292 item and effect
 [[nodiscard]] OutPacket UserSetCustomizeEffect(
     const ::lonems::user::User& user);

@@ -11,6 +11,7 @@
 #include <string_view>
 
 #include "game/character/character_data.h"
+#include "game/constants/bonus_attack_constants.h"
 #include "game/constants/skill_constants.h"
 #include "game/stat/basic_stat.h"
 #include "game/stat/secondary_stat.h"
@@ -100,13 +101,16 @@ struct AttackRequest {
   uint8_t action_type = 0;
   uint8_t attack_speed = 0;
   uint32_t update_time = 0;
+  // TryDoingBonusAttack 0x1513D20 writes LP 723's attack count after the time
+  uint32_t bonus_attack_count = 0;
   uint32_t unknown_after_time = 0;
   int32_t final_attack_skill_id = 0;
   uint8_t final_attack_option = 0;
+  // CP 106, or CP 105 for is_use_bullet_melee_attack 0x1486C30 skills
   uint16_t bullet_position = 0;
   uint16_t cash_bullet_position = 0;
   uint8_t shoot_range = 0;
-  // The bullet a NoBulletConsume shoot shows (0x154A8D6), 0 when not sent
+  // The NoBulletConsume shoot's or the bullet melee's item, 0 when not sent
   int32_t no_consume_bullet_item_id = 0;
   std::array<AttackTarget, kMaxAttackTargets> targets{};
   // Screen center, super nova or 101000102 point, else the attacker's GetPos
@@ -150,9 +154,13 @@ struct AttackRequest {
   [[nodiscard]] AttackDecodeResult DecodeAreaDot(net::InPacket& packet);
 };
 
-// The consume slot's bullet, else the NoBulletConsume item the user holds
+// The shoot or bullet melee slot's item, else the item sent if held
 [[nodiscard]] int32_t GetBulletItemId(const character::CharacterData& character,
                                       const AttackRequest& request);
+// The LP 532 bullet: none where TryDoingShootAttack 0x14F69DA draws no item
+[[nodiscard]] int32_t GetRemoteShootBulletItemId(
+    const character::CharacterData& character,
+    const stat::TemporaryStats& temporary, const AttackRequest& request);
 
 // is_correct_bullet_item 0xD026F0: the bullet fits the worn weapon
 [[nodiscard]] bool IsCorrectBulletItem(int32_t weapon_item_id,
@@ -170,6 +178,10 @@ enum class BulletError : uint8_t {
   kNotEnough,
 };
 [[nodiscard]] std::string_view BulletErrorName(BulletError error);
+// is_magnum_required 0xCDA6B0: the shot takes a bullet, on every race
+[[nodiscard]] bool IsMagnumRequired(const character::CharacterData& character,
+                                    const stat::TemporaryStats& temporary,
+                                    int32_t skill_id);
 // GetProperBulletPosition 0x1495FC0 on the named slot, nullopt spends none
 [[nodiscard]] std::expected<std::optional<BulletConsume>, BulletError>
 PlanBulletConsume(const character::CharacterData& character,
@@ -179,6 +191,8 @@ PlanBulletConsume(const character::CharacterData& character,
 
 // LP 411 type, the Effect.wz CharacterEff.img/forceAtom child it draws
 enum class ForceAtomType : int32_t {
+  // forceAtom/0, the fury orb CField::CreateForceAtom flies at the local user
+  kDemonFury = 0,
   // forceAtom/3, a target list type (Megiddo Flame)
   kMegiddoFlame = 3,
   // forceAtom/10, randomSpray quiverCartridge
@@ -241,6 +255,36 @@ class ForceAtomPermits {
     std::chrono::steady_clock::time_point expire;
   };
   std::array<Permit, constants::kMaxForceAtomPermits> permits_{};
+  size_t count_ = 0;
+};
+
+// One CP 293 entry, CForceAtomMan::Update 0x8AF140
+struct ForceAtomCollision {
+  uint32_t key = 0;
+  // Update returned -key: the atom timed out before it arrived
+  bool expired = false;
+  uint32_t target = 0;
+  uint32_t create_time = 0;
+};
+
+// Server-sent atoms whose CP 293 arrival grants a reward, one use per key
+class ForceAtomRewards {
+ public:
+  struct Reward {
+    uint32_t key = 0;
+    int32_t skill_id = 0;
+    int32_t value = 0;
+    std::chrono::steady_clock::time_point expire;
+  };
+  // The oldest reward makes room when all are held
+  void Issue(const Reward& reward);
+  // Removes the key's reward, nullopt when unknown, taken or expired
+  [[nodiscard]] std::optional<Reward> Take(
+      uint32_t key, std::chrono::steady_clock::time_point now);
+  void Clear() { count_ = 0; }
+
+ private:
+  std::array<Reward, constants::kMaxForceAtomRewards> rewards_{};
   size_t count_ = 0;
 };
 
@@ -323,6 +367,18 @@ struct SkillPrepareRequest {
 
   [[nodiscard]] bool Decode(net::InPacket& packet);
 };
+
+// CP 110 (CUserLocal::TryDoingSmoothingMovingShootAttackPrepare 0x14C7A10)
+struct MovingShootAttackPrepareRequest {
+  int32_t skill_id = 0;
+  uint16_t action = 0;
+  bool left = false;
+  uint8_t attack_speed = 0;
+
+  [[nodiscard]] bool Decode(net::InPacket& packet);
+};
+// is_wildhunter_riding_shot_skill 0xAA8540
+[[nodiscard]] bool IsWildhunterRidingShotSkill(int32_t skill_id);
 
 // What CUser::OnEffect 0x14659E0 reads for a CP 143 skill after the header,
 // which is also what that skill's sender appends
@@ -431,6 +487,24 @@ struct SerialAttack {
   std::chrono::steady_clock::time_point earliest;
   std::chrono::steady_clock::time_point expires;
 };
+
+// LP 723 (CUserLocal::OnUserBonusAttackRequest 0x1532350): its one attack
+struct BonusAttackTicket {
+  int32_t skill_id = 0;
+  std::array<uint32_t, constants::kMaxBonusAttackMobs> mob_ids{};
+  size_t mob_count = 0;
+  int32_t attack_count = 0;
+  std::chrono::steady_clock::time_point expires;
+
+  [[nodiscard]] std::span<const uint32_t> mob_list() const {
+    return std::span(mob_ids).first(mob_count);
+  }
+};
+// The skills TryDoingBonusAttack 0x1513D20 sends, only after an LP 723
+[[nodiscard]] bool IsBonusAttackSkill(int32_t skill_id);
+// OnUserBonusAttackRequest 0x1532350: the level the bonus attack runs at
+[[nodiscard]] int32_t GetBonusAttackSkillLevel(
+    const character::CharacterData& character, int32_t skill_id);
 
 // CUserLocal::REPEAT_SKILL: a cast TryDoingRepeatSkill 0x15565A0 repeats
 struct RepeatSkill {

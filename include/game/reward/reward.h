@@ -56,6 +56,13 @@ struct GlobalReward {
   int32_t max_level = 0;
 };
 
+// A mob table entry for an item, the world map's quest item search
+struct ItemDropper {
+  int32_t item_id = 0;
+  int32_t mob_id = 0;
+  uint16_t quest_id = 0;
+};
+
 // Every reward table, sorted by mob id. Immutable once built
 class RewardInfo {
  public:
@@ -73,11 +80,14 @@ class RewardInfo {
     return globals_;
   }
   [[nodiscard]] size_t entry_count() const { return entries_.size(); }
+  // The mob table entries that may drop the item, by mob id. No globals
+  [[nodiscard]] std::span<const ItemDropper> GetDroppers(int32_t item_id) const;
 
  private:
   std::vector<MobReward> mobs_;
   std::vector<RewardEntry> entries_;
   std::vector<GlobalReward> globals_;
+  std::vector<ItemDropper> droppers_;
 };
 
 // Item.wz spec/itemupbyitem: which drops an ItemUpByItem buff raises
