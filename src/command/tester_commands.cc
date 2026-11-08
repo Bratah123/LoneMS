@@ -26,6 +26,7 @@
 #include "game/mob/mob_skill.h"
 #include "game/monster_book/monster_book.h"
 #include "game/skill/skill_event.h"
+#include "game/skill/zero/zero.h"
 #include "game/stat/basic_stat.h"
 #include "game/stat/secondary_stat.h"
 #include "net/packets/user/user_packet.h"
@@ -147,6 +148,28 @@ LONEMS_COMMAND("honor", kTester, "<amount>",
       context.user().character_data().ex();
   context.Reply("Honor EXP {}, Honor Level {} ({} earned).", ex.honor_exp,
                 ex.honor_level, ex.honor_exp_earned);
+}
+
+LONEMS_COMMAND("wp", kTester, "<amount>", "Gains (or loses) Zero WP.") {
+  const std::span<const std::string_view> args = context.args();
+  const std::optional<int32_t> amount =
+      args.size() == 1 ? ParseNumber<int32_t>(args[0]) : std::nullopt;
+  if (!amount || !context.user().IncWp(*amount)) {
+    context.Reply("Usage: !wp <amount>, keeping WP at 0 or more.");
+    return;
+  }
+  context.Reply("WP {}.", context.user().character_data().character_stat().wp);
+}
+
+LONEMS_COMMAND("zerotag", kTester, "",
+               "Switches the Zero's form on the server and in the field.") {
+  user::User& user = context.user();
+  if (!game::skill::SwapZeroForm(user)) {
+    context.Reply("Only a living Zero can tag.");
+    return;
+  }
+  context.Reply("{} is now the main form.",
+                game::skill::IsZeroBetaMain(user) ? "Beta" : "Alpha");
 }
 
 LONEMS_COMMAND("ability", kTester, "<pos> <skill> <level> <grade> | clear",
@@ -452,5 +475,19 @@ LONEMS_COMMAND("mobai", kTester, "[object id]",
                               : std::string("ready"),
                   state.uses(index));
   }
+}
+
+LONEMS_COMMAND("zeroweapon", kTester, "<tier 0-7>",
+               "Wears a fresh Lazuli and Lapis pair of the tier (Zero only).") {
+  const std::span<const std::string_view> args = context.args();
+  const std::optional<int32_t> tier =
+      args.size() == 1 ? ParseNumber<int32_t>(args[0]) : std::nullopt;
+  if (!tier || !context.user().SetZeroWeaponTier(*tier)) {
+    context.Reply(
+        "Usage: !zeroweapon <tier 0-7>, as a Zero with -10 / -11 free or Zero "
+        "weapons.");
+    return;
+  }
+  context.Reply("Zero weapons now tier {}.", *tier);
 }
 }  // namespace lonems::command

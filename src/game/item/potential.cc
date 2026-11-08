@@ -723,7 +723,8 @@ SlotExtendOutcome UseItemOptionSlotExtend(const wz::ItemTemplate& stamp,
                                           util::Rng& rng) {
   SlotExtendOutcome out{.equip = target.equip};
   if (!RollPercent(rng, SuccessPercent(stamp))) {
-    out.destroyed = stamp.cursed() > 0 && RollPercent(rng, stamp.cursed());
+    out.destroyed = !target.indestructible && stamp.cursed() > 0 &&
+                    RollPercent(rng, stamp.cursed());
     return out;
   }
   const size_t first = additional ? kMainPotentialOptionCount : 0;

@@ -1,11 +1,10 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
-#include <cstddef>
 #include <cstdint>
 #include <span>
-#include <tuple>
 
+#include "game/combat/add_attack.h"
 #include "game/combat/attack_handler.h"
 #include "game/combat/combat.h"
 #include "game/constants/aran_constants.h"
@@ -22,63 +21,25 @@
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
 #include "user/user.h"
-#include "util/time.h"
 #include "wz/skill_info.h"
 
 namespace lonems::game::skill {
 
 namespace {
 
-using combat::AttackGate;
-using combat::AttackGateResult;
 using stat::CharacterTemporaryStat;
 
-// DoActiveAddAttackAfterSkill 0x1557A76: type 1 melees with no cost check
-constexpr int32_t kAddAttackTypeMeleeNoConsume = 1;
-// The SkillValues of 21120052: the hit its chain allows next, and until when
-constexpr size_t kFollowUpSkillValue = 0;
-constexpr size_t kFollowUpDeadlineValue = 1;
 constexpr int32_t kBeyondBlade = SkillIdValue(SkillId::kAran4BeyondBlade);
 
-[[nodiscard]] int64_t SteadyMillis(
-    const std::chrono::steady_clock::time_point now) {
-  return std::chrono::duration_cast<std::chrono::milliseconds>(
-             now.time_since_epoch())
-      .count();
-}
-
-// CAddAttackAfterSkill::SetAddSkill 0x4A7470 after the accepted hit
 void OpenFollowUp(user::User& user, const int32_t skill_id) {
-  const wz::SkillEntry* entry = wz::SkillInfo::Get().GetSkill(skill_id);
-  if (entry == nullptr ||
-      entry->add_attack_type() != kAddAttackTypeMeleeNoConsume ||
-      entry->add_attack_skill() <= 0) {
-    return;
-  }
-  std::ignore = user.SetSkillValue(kBeyondBlade, kFollowUpSkillValue,
-                                   entry->add_attack_skill());
-  std::ignore = user.SetSkillValue(
-      kBeyondBlade, kFollowUpDeadlineValue,
-      util::NowSteadyMillis() + constants::kBeyondBladeFollowUpWindow.count());
+  combat::OpenAddAttack(user, kBeyondBlade, skill_id,
+                        constants::kBeyondBladeFollowUpWindow);
 }
 
-[[nodiscard]] AttackGate TakeFollowUp(
+[[nodiscard]] combat::AttackGate TakeFollowUp(
     user::User& user, const int32_t skill_id,
     const std::chrono::steady_clock::time_point now) {
-  const int64_t allowed =
-      user.skill_values().Get(kBeyondBlade, kFollowUpSkillValue);
-  const int64_t deadline =
-      user.skill_values().Get(kBeyondBlade, kFollowUpDeadlineValue);
-  user.ClearSkillValues(kBeyondBlade);
-  if (allowed != skill_id) {
-    return AttackGate{.result = AttackGateResult::kRefuse,
-                      .reason = "Beyond Blade hit not after the one before"};
-  }
-  if (SteadyMillis(now) > deadline) {
-    return AttackGate{.result = AttackGateResult::kRefuse,
-                      .reason = "Beyond Blade hit after its window"};
-  }
-  return AttackGate{.result = AttackGateResult::kAllowFree, .reason = {}};
+  return combat::TakeAddAttack(user, kBeyondBlade, skill_id, now);
 }
 
 void SetComboBarrier(user::User& user, const wz::SkillEntry& skill,

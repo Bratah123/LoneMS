@@ -1,0 +1,2 @@
+--!strict
+-- Subspace Bridge (320000100), onUserEnter. Its story scenes are skipped on this server

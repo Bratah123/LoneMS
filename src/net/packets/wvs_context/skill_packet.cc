@@ -3,9 +3,11 @@
 #include <cstdint>
 #include <span>
 #include <string_view>
+#include <utility>
 
 #include "game/character/character_data.h"
 #include "game/item/item.h"
+#include "game/skill/heroes/phantom/steal.h"
 #include "game/skill/skill_level.h"
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/secondary_stat.h"
@@ -34,6 +36,14 @@ constexpr uint8_t kUnknownTemporaryStatSetViewByte176 = 0;
 constexpr uint8_t kUnknownTemporaryStatSetByte177 = 0;
 // 0x16F0B50 last u32: bit 0 recasts the skill at CUserLocal+55280
 constexpr uint32_t kNoQueuedSkillRecast = 0;
+// Each steal answer's first byte: SetExclRequestSent(0) when set
+constexpr bool kStealExclReset = true;
+// A steal result no request asked for leaves the exclusive flag alone
+constexpr bool kStealUnrequestedExclReset = false;
+// OnFunckeySetByScript 0x16DBDC0: 1 runs FunckeySetByScriptOnSkill
+constexpr uint8_t kFunckeySetMode = 1;
+// 0x16DBDC0: 0 runs FunckeyResetByScriptOnSkill 0x16CD240
+constexpr uint8_t kFunckeyResetMode = 0;
 
 }  // namespace
 
@@ -153,6 +163,97 @@ OutPacket TemporaryStatReset(
 OutPacket SkillUseResultPacket(const SkillUseResult result) {
   OutPacket packet(opcode::Server::kSkillUseResult);
   packet.Encode1(static_cast<uint8_t>(result));
+  return packet;
+}
+
+OutPacket ResultStealSkillListRefused(
+    const uint32_t target_character_id,
+    const game::skill::StealSkillListResult result) {
+  OutPacket packet(opcode::Server::kResultStealSkillList);
+  packet.Encode1(kStealExclReset ? 1 : 0);
+  packet.Encode4(target_character_id);
+  packet.Encode4(std::to_underlying(result));
+  return packet;
+}
+
+OutPacket ResultStealSkillList(const uint32_t target_character_id,
+                               const int32_t target_job,
+                               const std::span<const int32_t> skills) {
+  OutPacket packet(opcode::Server::kResultStealSkillList);
+  packet.Encode1(kStealExclReset ? 1 : 0);
+  packet.Encode4(target_character_id);
+  packet.Encode4(
+      std::to_underlying(game::skill::StealSkillListResult::kSuccess));
+  packet.Encode4(static_cast<uint32_t>(target_job));
+  packet.Encode4(static_cast<uint32_t>(skills.size()));
+  for (const int32_t skill_id : skills) {
+    packet.Encode4(static_cast<uint32_t>(skill_id));
+  }
+  return packet;
+}
+
+OutPacket ChangeStealMemorySet(const StealMemorySet& set) {
+  OutPacket packet(opcode::Server::kChangeStealMemoryResult);
+  packet.Encode1(kStealExclReset ? 1 : 0);
+  packet.Encode1(std::to_underlying(game::skill::ChangeStealMemoryType::kSet));
+  packet.Encode4(static_cast<uint32_t>(set.job_level));
+  packet.Encode4(static_cast<uint32_t>(set.slot));
+  packet.Encode4(static_cast<uint32_t>(set.skill_id));
+  packet.Encode4(static_cast<uint32_t>(set.level));
+  packet.Encode4(static_cast<uint32_t>(set.master_level));
+  return packet;
+}
+
+OutPacket ChangeStealMemoryRefused(
+    const game::skill::ChangeStealMemoryType type) {
+  OutPacket packet(opcode::Server::kChangeStealMemoryResult);
+  packet.Encode1(kStealExclReset ? 1 : 0);
+  packet.Encode1(std::to_underlying(type));
+  return packet;
+}
+
+OutPacket ChangeStealMemoryRemove(const int32_t job_level, const int32_t slot) {
+  OutPacket packet(opcode::Server::kChangeStealMemoryResult);
+  packet.Encode1(kStealExclReset ? 1 : 0);
+  packet.Encode1(
+      std::to_underlying(game::skill::ChangeStealMemoryType::kRemove));
+  packet.Encode4(static_cast<uint32_t>(job_level));
+  packet.Encode4(static_cast<uint32_t>(slot));
+  return packet;
+}
+
+OutPacket ChangeStealMemoryClearAll() {
+  OutPacket packet(opcode::Server::kChangeStealMemoryResult);
+  packet.Encode1(kStealUnrequestedExclReset ? 1 : 0);
+  packet.Encode1(
+      std::to_underlying(game::skill::ChangeStealMemoryType::kClearAll));
+  return packet;
+}
+
+OutPacket ResultSetStealSkill(const int32_t memory_skill_id,
+                              const int32_t stolen_skill_id) {
+  OutPacket packet(opcode::Server::kResultSetStealSkill);
+  packet.Encode1(kStealExclReset ? 1 : 0);
+  packet.Encode1(stolen_skill_id != 0 ? 1 : 0);
+  packet.Encode4(static_cast<uint32_t>(memory_skill_id));
+  if (stolen_skill_id != 0) {
+    packet.Encode4(static_cast<uint32_t>(stolen_skill_id));
+  }
+  return packet;
+}
+
+OutPacket FunckeySetByScript(const int32_t skill_id, const uint32_t key) {
+  OutPacket packet(opcode::Server::kFunckeySetByScript);
+  packet.Encode1(kFunckeySetMode);
+  packet.Encode4(static_cast<uint32_t>(skill_id));
+  packet.Encode4(key);
+  return packet;
+}
+
+OutPacket FunckeyResetByScript(const int32_t skill_id) {
+  OutPacket packet(opcode::Server::kFunckeySetByScript);
+  packet.Encode1(kFunckeyResetMode);
+  packet.Encode4(static_cast<uint32_t>(skill_id));
   return packet;
 }
 

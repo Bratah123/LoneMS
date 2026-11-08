@@ -577,13 +577,11 @@ void SummonedPool::OnAttack(Field& field, user::User& owner,
     }
     count = *grace;
   }
-  if (!IsWithin(request.user_x, request.user_y, owner.position().x,
-                owner.position().y, constants::kSummonedPositionSlackX,
-                constants::kSummonedPositionSlackY) ||
-      !IsWithin(request.summoned_x, request.summoned_y, summoned->x(),
+  // The owner's point decides nothing and beats a teleport's move packet
+  if (!IsWithin(request.summoned_x, request.summoned_y, summoned->x(),
                 summoned->y(), constants::kSummonedPositionSlackX,
                 constants::kSummonedPositionSlackY)) {
-    refuse("owner or summon away from the server position");
+    refuse("summon away from the server position");
     return;
   }
   const std::span<const summoned::SummonedAttackTarget> targets =

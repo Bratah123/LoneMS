@@ -182,6 +182,7 @@ inline constexpr LevelUpHpMp kBattleMageGain = {.max_hp = 38, .max_mp = 22};
 inline constexpr LevelUpHpMp kDemonSlayerGain = {.max_hp = 56, .max_mp = 0};
 inline constexpr LevelUpHpMp kAngelicBusterGain = {.max_hp = 32, .max_mp = 0};
 inline constexpr LevelUpHpMp kDemonAvengerGain = {.max_hp = 30, .max_mp = 0};
+// get_IncValArray 0xD0147E Zero row 0x1B0AC60: 64-68 HP, no MP
 inline constexpr LevelUpHpMp kZeroGain = {.max_hp = 68, .max_mp = 0};
 inline constexpr LevelUpHpMp kJettGain = {.max_hp = 48, .max_mp = 18};
 inline constexpr LevelUpHpMp kCannonGain = {.max_hp = 41, .max_mp = 22};

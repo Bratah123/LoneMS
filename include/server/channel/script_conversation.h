@@ -44,6 +44,10 @@ void FinishScriptStep(ChannelServer& server, user::User& user,
 void StartNpcConversation(ChannelServer& server, user::User& user,
                           int32_t template_id);
 
+// scripts/npc/<name> spoken by the speaker NPC. False when none started
+bool RunNamedNpcScript(ChannelServer& server, user::User& user,
+                       std::string_view name, int32_t speaker_template_id);
+
 // Map.wz info/onFirstUserEnter (the field's only user) then onUserEnter
 void RunFieldEnterScripts(ChannelServer& server, user::User& user);
 

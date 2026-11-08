@@ -50,6 +50,16 @@ OutPacket UserShowItemUnreleaseEffect(const uint32_t character_id,
   return packet;
 }
 
+OutPacket UserShowItemLuckyItemEffect(const uint32_t character_id,
+                                      const bool success,
+                                      const int32_t set_item_id) {
+  OutPacket packet(opcode::Server::kUserShowItemLuckyItemEffect);
+  packet.Encode4(character_id);
+  packet.Encode1(success ? 1 : 0);
+  packet.Encode4(static_cast<uint32_t>(set_item_id));
+  return packet;
+}
+
 OutPacket UserShowItemMemorialCubeEffect(const uint32_t character_id,
                                          const bool success,
                                          const int32_t cube_id) {

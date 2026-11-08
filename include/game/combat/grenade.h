@@ -43,6 +43,18 @@ struct DestroyGrenadeRequest {
   [[nodiscard]] bool Decode(net::InPacket& packet);
 };
 
+// CP 259 from CGrenade::Update 0x8DA3C0 each w px a 101120205 twister moves
+struct CreateAuraByGrenadeRequest {
+  uint32_t key = 0;
+  int32_t skill_id = 0;
+  int16_t x = 0;
+  int16_t y = 0;
+  // CGrenade::IsLeft 0x8D7E80
+  bool left = false;
+
+  [[nodiscard]] bool Decode(net::InPacket& packet);
+};
+
 // One grenade in the air (client CGrenade), owned by its thrower
 struct Grenade {
   uint32_t key = 0;

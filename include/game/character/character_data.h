@@ -134,6 +134,21 @@ inline constexpr uint64_t kLevelUpPresent = 0x10000000ULL << 32U;
 inline constexpr uint64_t kAll = ~0ULL;
 }  // namespace dbchar
 
+// ZeroInfo::Decode 0x6B9750 u16 flags: the fields that follow, in bit order
+namespace zero_info {
+inline constexpr uint16_t kIsBeta = 0x1;
+inline constexpr uint16_t kSubHp = 0x2;
+inline constexpr uint16_t kSubMp = 0x4;
+inline constexpr uint16_t kSubSkin = 0x8;
+inline constexpr uint16_t kSubHair = 0x10;
+inline constexpr uint16_t kSubFace = 0x20;
+inline constexpr uint16_t kSubMaxHp = 0x40;
+inline constexpr uint16_t kSubMaxMp = 0x80;
+inline constexpr uint16_t kLinkCashPart = 0x100;
+inline constexpr uint16_t kMixHair = 0x200;
+inline constexpr uint16_t kAllFields = 0x3FF;
+}  // namespace zero_info
+
 struct ZeroInfo {
   bool is_beta = false;
   uint32_t zero_link_cash_part = 0;
@@ -149,6 +164,8 @@ struct ZeroInfo {
   int32_t mix_hair_base_prob = 0;
 
   void Encode(net::OutPacket& packet) const;
+  // Only the zero_info flags set in fields, as LP 192 carries them
+  void Encode(net::OutPacket& packet, uint16_t fields) const;
   void Decode(net::InPacket& packet);
 };
 
@@ -250,6 +267,7 @@ class CharacterData {
     return quest_records_ex_;
   }
   [[nodiscard]] const ZeroInfo& zero_info() const { return zero_info_; }
+  void set_zero_info(const ZeroInfo& zero_info) { zero_info_ = zero_info; }
   [[nodiscard]] const CharacterDataEx& ex() const { return ex_; }
   [[nodiscard]] CharacterDataEx& mutable_ex() { return ex_; }
   [[nodiscard]] const CharacterRecords& records() const { return records_; }

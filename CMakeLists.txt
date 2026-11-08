@@ -148,6 +148,7 @@ add_library(lonems_core OBJECT
     src/game/combat/calc_damage/damage_branch.cc
     src/game/combat/calc_damage/set_damaged.cc
     src/game/combat/combat.cc
+    src/game/combat/add_attack.cc
     src/game/combat/damage_replay.cc
     src/game/combat/summoned_damage_replay.cc
     src/game/event/event_list.cc
@@ -172,6 +173,7 @@ add_library(lonems_core OBJECT
     src/game/field/pool/reactor_pool.cc
     src/game/field/pool/user_pool.cc
     src/game/field/free_market/free_market.cc
+    src/game/field/mirror_dungeon/mirror_dungeon.cc
     src/game/field/growth_helper/growth_helper.cc
     src/game/field/quick_move/quick_move.cc
     src/game/item/item.cc
@@ -183,6 +185,7 @@ add_library(lonems_core OBJECT
     src/game/item/item_growth.cc
     src/game/item/item_slot.cc
     src/game/item/item_use.cc
+    src/game/item/zero_weapon.cc
     src/game/mob/mob.cc
     src/game/monster_book/monster_book.cc
     src/game/mob/mob_behavior.cc
@@ -211,6 +214,12 @@ add_library(lonems_core OBJECT
     src/game/skill/heroes/aran/aran2.cc
     src/game/skill/heroes/aran/aran3.cc
     src/game/skill/heroes/aran/aran4.cc
+    src/game/skill/heroes/phantom/phantom.cc
+    src/game/skill/heroes/phantom/phantom_jr.cc
+    src/game/skill/heroes/phantom/phantom1.cc
+    src/game/skill/heroes/phantom/phantom2.cc
+    src/game/skill/heroes/phantom/phantom3.cc
+    src/game/skill/heroes/phantom/phantom4.cc
     src/game/skill/nova/kaiser/kaiser.cc
     src/game/skill/nova/kaiser/kaiser2.cc
     src/game/skill/nova/kaiser/kaiser3.cc
@@ -226,6 +235,12 @@ add_library(lonems_core OBJECT
     src/game/skill/sengoku/kanna/kanna2.cc
     src/game/skill/sengoku/kanna/kanna3.cc
     src/game/skill/sengoku/kanna/kanna4.cc
+    src/game/skill/zero/zero.cc
+    src/game/skill/zero/zero_jr.cc
+    src/game/skill/zero/zero1.cc
+    src/game/skill/zero/zero2.cc
+    src/game/skill/zero/zero3.cc
+    src/game/skill/zero/zero4.cc
     src/game/skill/resistance/demon/davenger.cc
     src/game/skill/resistance/demon/davenger1.cc
     src/game/skill/resistance/demon/davenger2.cc
@@ -330,6 +345,9 @@ add_library(lonems_core OBJECT
     src/net/handlers/wvs_context/item_upgrade_handler.cc
     src/net/handlers/wvs_context/potential_handler.cc
     src/net/handlers/wvs_context/nebulite_handler.cc
+    src/net/handlers/ego_equip/ego_equip_handler.cc
+    src/net/handlers/mirror_dungeon/mirror_dungeon_handler.cc
+    src/net/handlers/time_gate/time_gate_handler.cc
     src/net/handlers/equipment_enchant/equipment_enchant_handler.cc
     src/net/handlers/gold_hammer/gold_hammer_handler.cc
     src/net/handlers/wvs_context/link_skill_handler.cc
@@ -350,12 +368,14 @@ add_library(lonems_core OBJECT
     src/net/handlers/wvs_context/chair_handler.cc
     src/net/handlers/vec_ctrl_user/fall_damage_handler.cc
     src/net/handlers/user/area_dot_handler.cc
+    src/net/handlers/user/steal_skill_handler.cc
     src/net/handlers/user/attack_handler.cc
     src/net/handlers/user/combo_handler.cc
     src/net/handlers/user/force_atom_handler.cc
     src/net/handlers/user/direction_handler.cc
     src/net/handlers/user/holidom_handler.cc
     src/net/handlers/user/kaiser_handler.cc
+    src/net/handlers/user/zero_handler.cc
     src/net/handlers/user/repeat_skill_handler.cc
     src/net/handlers/user/ban_map_handler.cc
     src/net/handlers/user/passive_skill_handler.cc
@@ -417,6 +437,10 @@ add_library(lonems_core OBJECT
     src/net/packets/wvs_context/guild_packet.cc
     src/net/packets/wvs_context/party_packet.cc
     src/net/packets/wvs_context/town_portal_packet.cc
+    src/net/packets/wvs_context/zero_packet.cc
+    src/net/packets/user/zero_packet.cc
+    src/net/packets/ego_equip/ego_equip_packet.cc
+    src/net/packets/mirror_dungeon/mirror_dungeon_packet.cc
     src/net/packets/user/quest_packet.cc
     src/net/packets/script/script_man_packet.cc
     src/net/packets/shop_dlg/shop_dlg_packet.cc
@@ -524,6 +548,8 @@ add_library(lonems_core OBJECT
     src/wz/android_info.cc
     src/wz/familiar_info.cc
     src/wz/fox_man_info.cc
+    src/wz/mirror_dungeon_info.cc
+    src/wz/time_gate_info.cc
     src/wz/pet_info.cc
     src/wz/reactor_info.cc
     src/wz/skill_formula.cc

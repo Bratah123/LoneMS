@@ -15,6 +15,7 @@
 #include "wz/inner_ability_info.h"
 #include "wz/item_info.h"
 #include "wz/item_option_info.h"
+#include "wz/mirror_dungeon_info.h"
 #include "wz/mob_info.h"
 #include "wz/monster_book_info.h"
 #include "wz/npc_info.h"
@@ -23,6 +24,7 @@
 #include "wz/reactor_info.h"
 #include "wz/skill_info.h"
 #include "wz/string_info.h"
+#include "wz/time_gate_info.h"
 #include "wz/waiting_lines_boss_info.h"
 #include "wz/wz_package.h"
 
@@ -91,6 +93,12 @@ class GameData {
   [[nodiscard]] const WaitingLinesBossInfo& waiting_lines_boss_info() const {
     return waiting_lines_boss_info_;
   }
+  [[nodiscard]] const MirrorDungeonInfo& mirror_dungeon_info() const {
+    return mirror_dungeon_info_;
+  }
+  [[nodiscard]] const TimeGateInfo& time_gate_info() const {
+    return time_gate_info_;
+  }
 
  private:
   std::vector<std::unique_ptr<WzPackage>> packages_;
@@ -112,6 +120,8 @@ class GameData {
   FieldAttackObjInfo field_attack_obj_info_;
   InnerAbilityInfo inner_ability_info_;
   WaitingLinesBossInfo waiting_lines_boss_info_;
+  MirrorDungeonInfo mirror_dungeon_info_;
+  TimeGateInfo time_gate_info_;
 };
 
 }  // namespace lonems::wz

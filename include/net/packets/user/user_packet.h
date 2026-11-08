@@ -289,6 +289,10 @@ struct QuestEffectItem {
 [[nodiscard]] OutPacket UserEffectRemoteSkillSpecial(
     uint32_t character_id, int32_t skill_id, int32_t skill_level,
     std::span<const int32_t> tail);
+// 0x14659E0 case 9 for a skill whose branch reads no more: u32 skill only
+[[nodiscard]] OutPacket UserEffectLocalSkillSpecial(int32_t skill_id);
+[[nodiscard]] OutPacket UserEffectRemoteSkillSpecial(uint32_t character_id,
+                                                     int32_t skill_id);
 
 // 0x14659E0 case 3: u32 skill, u8 level, the skill's affected animation.
 // Only 31111003 and 25121006 read more, and neither is a party skill
@@ -331,6 +335,8 @@ struct SkillAffectedSelect {
 
 // 0x14659E0 case 28 -> an Effect.wz animation over the user
 [[nodiscard]] OutPacket UserEffectLocalAvatarOriented(std::string_view path);
+[[nodiscard]] OutPacket UserEffectRemoteAvatarOriented(uint32_t character_id,
+                                                       std::string_view path);
 
 // 0x14659E0 case 19: u32 item sound, u8 shown, str UOL when shown
 [[nodiscard]] OutPacket UserEffectLocalLotteryUse(int32_t item_id,
@@ -397,6 +403,9 @@ struct FadeInOut {
                                                    int32_t second_skill_id);
 // 0x14892F0 u8 0: the window keeps what it shows
 [[nodiscard]] OutPacket DKTransformSkillSlotRefused();
+
+// CUserLocal::OnIncJudgementStackResponse 0x14C4970 -> CUserLocal+54100
+[[nodiscard]] OutPacket IncJudgementStackResponse(uint8_t count);
 
 // CUserLocal::OnJaguarSkill 0x1493F70: the skill the jaguar now plays
 [[nodiscard]] OutPacket JaguarSkill(int32_t skill_id);

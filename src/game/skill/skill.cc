@@ -1059,6 +1059,7 @@ bool IsTargetMobSkill(const int32_t skill_id) {
     case SkillId::kMichael3MagicCrash:
     case SkillId::kDSlayer2ChaosLock:
     case SkillId::kDAvenger4NetherShield:
+    case SkillId::kPhantom4VolDAme:
       return true;
     default:
       return false;

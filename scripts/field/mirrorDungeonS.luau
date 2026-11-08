@@ -1,0 +1,2 @@
+--!strict
+-- A mirror dungeon stage, onUserEnter. The run sends the cleared stages (LP 679) itself

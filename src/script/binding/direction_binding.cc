@@ -13,12 +13,14 @@
 #include "game/constants/script_constants.h"
 #include "game/field/field.h"
 #include "game/field/pool/npc_pool.h"
+#include "game/job/job.h"
 #include "game/npc/npc.h"
 #include "net/packet.h"
 #include "net/packets/field/field_packet.h"
 #include "net/packets/field/npc_pool_packet.h"
 #include "net/packets/user/in_game_direction_packet.h"
 #include "net/packets/user/user_packet.h"
+#include "net/packets/wvs_context/skill_packet.h"
 #include "net/packets/wvs_context/wvs_context_packet.h"
 #include "script/binding/binding.h"
 #include "script/binding/npc.h"
@@ -27,7 +29,10 @@
 #include "script/script_engine.h"
 #include "script/script_message.h"
 #include "user/direction_mode.h"
+#include "user/key_mapped/func_key_mapped_man.h"
+#include "user/key_mapped/key_mapped_data.h"
 #include "user/user.h"
+#include "wz/skill_info.h"
 
 namespace lonems::script {
 
@@ -117,6 +122,14 @@ int32_t CheckAtLeast(const ScriptArgs& args, const int index,
     luaL_argerror(args.state(), args.stack_index(index), "value too small");
   }
   return value;
+}
+
+int32_t CheckSkill(const ScriptArgs& args, const int index) {
+  const int32_t skill_id = args.CheckInt(index);
+  if (wz::SkillInfo::Get().GetSkill(skill_id) == nullptr) {
+    luaL_argerror(args.state(), args.stack_index(index), "no Skill.wz skill");
+  }
+  return skill_id;
 }
 
 int32_t CheckWaitMs(const ScriptArgs& args, const int index) {
@@ -567,6 +580,44 @@ LONEMS_SCRIPT_METHOD(User, playVideo,
   return ScriptEngine::From(args.state())
       .AskDirection(args.state(), VideoAsk{}, packet,
                     game::constants::kVideoAnswerTimeout);
+}
+
+// FunckeySetByScriptOnSkill 0x16D6970 binds a learned skill and sends CP 346
+LONEMS_SCRIPT_METHOD(User, setFuncKeySkill,
+                     "(self, skill: number, key: number) -> ()") {
+  const int32_t skill_id = CheckSkill(args, 1);
+  const int32_t key = args.CheckInt(2);
+  if (key < 0 || std::cmp_greater_equal(key, user::kShortcutNo)) {
+    luaL_argerror(args.state(), args.stack_index(2), "key is 0 to 88");
+  }
+  SendToUser(self, args,
+             net::packets::wvs_context::FunckeySetByScript(
+                 skill_id, static_cast<uint32_t>(key)));
+  return ScriptArgs::Return();
+}
+
+// FunckeyResetByScriptOnSkill 0x16CD240 sends nothing, so the server clears too
+LONEMS_SCRIPT_METHOD(User, resetFuncKey, "(self, skill: number) -> ()") {
+  const int32_t skill_id = CheckSkill(args, 1);
+  user::User& user = SceneUser(self, args);
+  user::FuncKeyMappedMan& man = user.mutable_key_mapped().func_key_mapped_man;
+  const bool beast_tamer =
+      game::job::IsBeastTamerJob(user.character_data().character_stat().job);
+  const user::FuncKeyMapped bound{.type = user::FuncKeyType::kSkill,
+                                  .id = skill_id};
+  bool cleared = false;
+  for (size_t key = 0; key < user::kShortcutNo; ++key) {
+    if (man.func_key_mapped[key] == bound) {
+      man.SetFuncKeyMapped(key, user::FuncKeyMapped{}, beast_tamer);
+      cleared = true;
+    }
+  }
+  if (cleared) {
+    user.MarkDirty();
+  }
+  SendToUser(self, args,
+             net::packets::wvs_context::FunckeyResetByScript(skill_id));
+  return ScriptArgs::Return();
 }
 
 // LP 828 to this user only: an Npc.wz hide NPC shown in a shared field

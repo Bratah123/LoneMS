@@ -86,6 +86,12 @@ enum class SkillEvent : uint8_t {
   kRepeatSkillState,
   // An inventory change moved a worn equip, after its LP 42 and stats
   kEquipChanged,
+  // CP 309 from CUserZeroSub::Tag 0x1586010, after the client's own swap
+  kTag,
+  // CP 310 from CWvsContext::SendZeroShareCashEquipPart 0x16D7850
+  kZeroShareCashPart,
+  // CP 311 from CUserLocal::UpdateZeroTagCoolTimeOut 0x1493700
+  kZeroLastAssist,
   kCount,
 };
 
@@ -302,6 +308,18 @@ struct SkillEventData {
     std::span<const int16_t> positions;
   };
   EquipChanged equip_changed;
+  struct Tag {
+    // The new main's TF, then the old main's, as the client swapped them
+    int32_t mp = 0;
+    int32_t sub_mp = 0;
+  };
+  Tag tag;
+  struct ZeroShareCashPart {
+    // A body part get_zeropart_from_bodypart 0x6A0450 maps to a zero part
+    uint32_t body_part = 0;
+    bool link = false;
+  };
+  ZeroShareCashPart zero_share_cash_part;
 };
 
 // The learned level, 0 for a buff or value held without the skill

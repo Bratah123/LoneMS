@@ -26,6 +26,7 @@
 #include "game/skill/skill_event.h"
 #include "game/skill/skill_id.h"
 #include "game/skill/skill_level.h"
+#include "game/skill/zero/zero.h"
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/secondary_stat.h"
 #include "game/stat/stat_bonus.h"
@@ -758,13 +759,6 @@ constexpr auto kExcludedFarmSkills = std::to_array<SkillId>({
     SkillId::kMonsterBookSetMoonBunnyTwinPower,
     SkillId::kMonsterBookSetAufhebenPower,
 });
-// is_zero_alpha_skill 0xC6D630 / is_zero_beta_skill 0xC6D6A0: id % 1000 / 100
-constexpr int32_t kZeroFormDigitModulo = 1000;
-constexpr int32_t kZeroFormDigitDivisor = 100;
-constexpr int32_t kZeroAlphaDigit = 2;
-constexpr int32_t kZeroBetaDigit = 1;
-// is_match_skill 0xC6D710 lets this root through for both forms
-constexpr int32_t kBothZeroFormsSkillRoot = 9500;
 // get_beast_tamer_mode_of_skill 0x12530D0: roots 11200, 11210-11212 are 1 to 4
 constexpr auto kBeastTamerFamilyRoots = std::to_array<job::Job>({
     job::Job::kBeastTamer,
@@ -775,23 +769,6 @@ constexpr auto kBeastTamerFamilyRoots = std::to_array<job::Job>({
 
 bool IsAnyOf(const std::span<const SkillId> skills, const int32_t skill_id) {
   return std::ranges::contains(skills, skill_id, skill::SkillIdValue);
-}
-
-bool IsZeroFormSkill(const int32_t skill_id, const int32_t digit) {
-  const int32_t root = skill::GetSkillRoot(skill_id);
-  return job::IsZeroJob(root) && !job::IsBeginnerJob(root) &&
-         skill_id % kZeroFormDigitModulo / kZeroFormDigitDivisor == digit;
-}
-
-// is_match_skill 0xC6D710: whether a skill counts in this Zero form
-bool IsMatchSkill(const bool beta, const int32_t skill_id) {
-  const int32_t root = skill::GetSkillRoot(skill_id);
-  if (job::IsBeginnerJob(root) ||
-      (skill_id > 0 && root == kBothZeroFormsSkillRoot)) {
-    return true;
-  }
-  return (IsZeroFormSkill(skill_id, kZeroAlphaDigit) && !beta) ||
-         (IsZeroFormSkill(skill_id, kZeroBetaDigit) && beta);
 }
 
 // UpdatePassiveSkillData 0x152C360 needs a shield or a paladin rosario at -10
@@ -943,7 +920,7 @@ void ApplySkillRecord(PassiveSkillData& psd, const CharacterData& character,
                       const PassiveSkillContext& context,
                       const wz::SkillInfo& skills, const bool zero,
                       const bool beta, const int32_t skill_id) {
-  if (zero && !IsMatchSkill(beta, skill_id)) {
+  if (zero && !skill::IsZeroMatchSkill(beta, skill_id)) {
     return;
   }
   const wz::SkillEntry* entry = skills.GetSkill(skill_id);
@@ -985,7 +962,7 @@ void ApplySkillRecords(PassiveSkillData& psd, const CharacterData& character,
   const int32_t job = character.character_stat().job;
   const bool zero = job::IsZeroJob(job);
   // GetPassiveSkillData 0x1492C30: a Zero in beta form reads the beta data
-  const bool beta = zero && character.zero_info().is_beta;
+  const bool beta = zero && (character.zero_info().is_beta != context.zero_sub);
   const wz::SkillInfo& skills = wz::SkillInfo::Get();
   for (const std::span<const character::SkillRecord> records :
        {character.skill_records(), character.account_skill_records()}) {

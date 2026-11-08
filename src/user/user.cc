@@ -68,6 +68,7 @@
 #include "game/item/item_use.h"
 #include "game/item/nebulite.h"
 #include "game/item/potential.h"
+#include "game/item/zero_weapon.h"
 #include "game/job/job.h"
 #include "game/job/job_event.h"
 #include "game/mob/mob_skill.h"
@@ -79,12 +80,15 @@
 #include "game/shop/shop.h"
 #include "game/skill/skill.h"
 #include "game/skill/skill_id.h"
+#include "game/skill/skill_level.h"
+#include "game/skill/zero/zero.h"
 #include "game/stat/stat_bonus.h"
 #include "game/summoned/summoned.h"
 #include "game/summoned/summoned_handler.h"
 #include "net/client_socket.h"
 #include "net/opcodes.h"
 #include "net/packets/android/android_packet.h"
+#include "net/packets/ego_equip/ego_equip_packet.h"
 #include "net/packets/equipment_enchant/equipment_enchant_packet.h"
 #include "net/packets/familiar/familiar_packet.h"
 #include "net/packets/field/field_packet.h"
@@ -112,6 +116,7 @@
 #include "net/packets/wvs_context/skill_packet.h"
 #include "net/packets/wvs_context/town_portal_packet.h"
 #include "net/packets/wvs_context/wvs_context_packet.h"
+#include "net/packets/wvs_context/zero_packet.h"
 #include "server/server_config.h"
 #include "user/active_look.h"
 #include "user/character_save.h"
@@ -654,6 +659,16 @@ uint64_t User::OnLevelUp() {
   return flags | AutoAssignBeginnerAp();
 }
 
+// CWvsContext::OnStatChanged 0x170E844 reruns UpdatePassiveSkillData
+void User::RecalcStatsForLevelChange(const uint8_t old_level) {
+  const CharacterStat& stat = character_data_->character_stat();
+  const bool tier_changed =
+      game::skill::GetLinkedSkillLevelup(stat.job, stat.sub_job, old_level) !=
+      game::skill::GetLinkedSkillLevelup(stat.job, stat.sub_job, stat.level);
+  RecalcStats(tier_changed ? game::stat::StatLayer::kPassiveSkill
+                           : game::stat::StatLayer::kBasic);
+}
+
 uint64_t User::AutoAssignBeginnerAp() const {
   CharacterStat& stat = character_data_->mutable_character_stat();
   if (stat.ap <= 0) {
@@ -883,6 +898,7 @@ bool User::IncExp(
   }
   uint64_t flags = cs::kExp;
   int32_t levels = 0;
+  const uint8_t old_level = stat.level;
   while (stat.level < game::character::kMaxLevel) {
     const int64_t next = game::character::GetNextLevelExp(stat.level);
     if (next <= 0 || exp < next) {
@@ -897,7 +913,7 @@ bool User::IncExp(
   }
   stat.exp = exp;
   if (levels > 0) {
-    RecalcStats(game::stat::StatLayer::kBasic);
+    RecalcStatsForLevelChange(old_level);
     stat.hp = basic_stat_.mhp;
     stat.mp = basic_stat_.mmp;
     flags |= cs::kHp | cs::kMp;
@@ -1031,6 +1047,42 @@ void User::SetBaseMaxMp(const int32_t max_mp) {
   }
   MarkDirty();
   SendStatChanged(flags);
+}
+
+void User::ApplyClientHpMp(const int32_t hp, const int32_t mp) {
+  CharacterStat& stat = character_data_->mutable_character_stat();
+  const int32_t old_hp = stat.hp;
+  stat.hp = std::clamp<int32_t>(hp, 0, basic_stat_.mhp);
+  stat.mp = std::clamp<int32_t>(mp, 0, basic_stat_.mmp);
+  MarkDirty();
+  if (stat.hp != old_hp) {
+    SendPartyHP();
+  }
+}
+
+void User::SetZeroInfo(const game::character::ZeroInfo& zero_info,
+                       const uint16_t send_fields) {
+  character_data_->set_zero_info(zero_info);
+  MarkDirty();
+  if (send_fields != 0) {
+    socket_->SendPacket(
+        net::packets::wvs_context::ZeroInfo(zero_info, send_fields));
+  }
+}
+
+bool User::IncWp(const int32_t delta) {
+  CharacterStat& stat = character_data_->mutable_character_stat();
+  const int64_t wp = int64_t{stat.wp} + delta;
+  if (wp < 0 || wp > std::numeric_limits<int32_t>::max()) {
+    return false;
+  }
+  if (delta == 0) {
+    return true;
+  }
+  stat.wp = static_cast<int32_t>(wp);
+  MarkDirty();
+  socket_->SendPacket(net::packets::wvs_context::ZeroWp(stat.wp));
+  return true;
 }
 
 bool User::IncMaxMp(const int32_t delta) {
@@ -1672,6 +1724,74 @@ bool User::RemoveSkill(const int32_t skill_id) {
   return true;
 }
 
+void User::SetStealMemory(const uint8_t job_level, const uint8_t slot,
+                          const int32_t skill_id, const int32_t level,
+                          const int32_t master_level) {
+  std::ignore = RemoveStealMemory(job_level, slot);
+  character_data_->mutable_records().steal_memories.push_back(
+      {.job_level = job_level, .slot = slot, .skill_id = skill_id});
+  character_data_->SetSkillRecord({.skill_id = skill_id,
+                                   .level = level,
+                                   .master_level = std::max(master_level, 0),
+                                   .date_expire = 0});
+  MarkDirty();
+  RecalcStats();
+}
+
+bool User::RemoveStealMemory(const uint8_t job_level, const uint8_t slot) {
+  game::character::CharacterRecords& records =
+      character_data_->mutable_records();
+  const auto row = std::ranges::find_if(
+      records.steal_memories, [&](const game::character::StealMemory& memory) {
+        return memory.job_level == job_level && memory.slot == slot;
+      });
+  if (row == records.steal_memories.end()) {
+    return false;
+  }
+  const int32_t skill_id = row->skill_id;
+  records.steal_memories.erase(row);
+  std::erase_if(records.steal_skills,
+                [&](const game::character::StealSkill& pair) {
+                  return pair.stolen_skill_id == skill_id;
+                });
+  character_data_->RemoveSkillRecord(skill_id);
+  MarkDirty();
+  RecalcStats();
+  return true;
+}
+
+size_t User::ClearStealMemories() {
+  game::character::CharacterRecords& records =
+      character_data_->mutable_records();
+  const size_t count = records.steal_memories.size();
+  if (count == 0 && records.steal_skills.empty()) {
+    return 0;
+  }
+  for (const game::character::StealMemory& row : records.steal_memories) {
+    character_data_->RemoveSkillRecord(row.skill_id);
+  }
+  records.steal_memories.clear();
+  records.steal_skills.clear();
+  MarkDirty();
+  RecalcStats();
+  return count;
+}
+
+void User::SetStealSkill(const int32_t memory_skill_id,
+                         const int32_t stolen_skill_id) {
+  std::vector<game::character::StealSkill>& pairs =
+      character_data_->mutable_records().steal_skills;
+  std::erase_if(pairs, [&](const game::character::StealSkill& pair) {
+    return pair.skill_id == memory_skill_id;
+  });
+  if (stolen_skill_id != 0) {
+    pairs.push_back(
+        {.skill_id = memory_skill_id, .stolen_skill_id = stolen_skill_id});
+  }
+  MarkDirty();
+  RecalcStats();
+}
+
 size_t User::MaxSkills() {
   const int32_t job = character_data_->character_stat().job;
   std::vector<game::character::SkillRecord> maxed;
@@ -1784,6 +1904,7 @@ game::combat::ActiveSkillConsume CheckActiveSkillConsume(
     const bool zero_keydown_mp) {
   game::combat::ConsumeContext context;
   context.zero_keydown_mp = zero_keydown_mp;
+  context.zero_tag_possible = game::skill::IsZeroTagFreeSkill(user, skill_id);
   context.now = now;
   context.aran_combo = game::skill::GetAranCombo(user.skill_values());
   for (const game::skill::SkillId spirit : kFlameSpiritSummons) {
@@ -3463,13 +3584,24 @@ void User::RecalcStats(const game::stat::StatLayer from) {
                                       skill_level_bonus_scratch_);
     std::swap(character_data_->mutable_skill_level_bonus(),
               skill_level_bonus_scratch_);
-    passive_skill_data_.Update(
-        character, temporary_stats_,
-        {.guild_skills = guild_membership_.skill_view(),
-         .farm_potential_time = farm_potential_time_,
-         .skill_values = &skill_values_,
-         .ps_enchant_skill = real_equip_ps_enchant_skill_,
-         .now = now});
+    game::stat::PassiveSkillContext context{
+        .guild_skills = guild_membership_.skill_view(),
+        .farm_potential_time = farm_potential_time_,
+        .skill_values = &skill_values_,
+        .ps_enchant_skill = real_equip_ps_enchant_skill_,
+        .now = now};
+    passive_skill_data_.Update(character, temporary_stats_, context);
+    if (game::job::IsZeroJob(character.character_stat().job)) {
+      if (zero_sub_passive_skill_data_ == nullptr) {
+        zero_sub_passive_skill_data_ =
+            std::make_unique<game::stat::PassiveSkillData>();
+      }
+      context.zero_sub = true;
+      zero_sub_passive_skill_data_->Update(character, temporary_stats_,
+                                           context);
+    } else {
+      zero_sub_passive_skill_data_.reset();
+    }
   }
   // ValidateStat 0x16A2CF0: the Additional block, the real equip, the sets
   additional_item_effect_ =
@@ -3651,6 +3783,7 @@ bool User::SetLevel(const uint8_t level) {
   stat.level = level;
   stat.exp = 0;
   MarkDirty();
+  RecalcStatsForLevelChange(old_level);
   SendStatChanged(cs::kLev | cs::kExp);
   if (world_notifier_ != nullptr) {
     world_notifier_->OnLevelOrJobChanged(*this);
@@ -5848,11 +5981,18 @@ game::combat::AttackReplayInput User::MakeAttackReplayInput(
       .star_force_class = GetStarForceClass(),
       .additional = &additional_item_effect_,
       .final_attack_source_skill = final_attack_source_skill_};
+  // CUserZeroSub 0x157E8C5 / 0x15839F2: the standby form's passives
+  const bool zero_sub =
+      request.zero_tag != 0 && zero_sub_passive_skill_data_ != nullptr;
   game::combat::AttackReplayInput input = game::combat::MakeAttackReplayInput(
       session, *character_data_, basic_stat_, secondary_stat_,
-      passive_skill_data_, temporary_stats_, skills, request, skill, count);
-  input.user.micro_buff_end_times =
-      std::span(micro_buffs_).first(micro_buff_count_);
+      zero_sub ? *zero_sub_passive_skill_data_ : passive_skill_data_,
+      temporary_stats_, skills, request, skill, count);
+  // The Zero sub senders pass a new empty mMicroBuffEndTime (sub_5B24F0)
+  if (request.zero_tag == 0) {
+    input.user.micro_buff_end_times =
+        std::span(micro_buffs_).first(micro_buff_count_);
+  }
   AddCloneVariants(input);
   AddCalcDamageValuesVariants(input);
   return input;
@@ -6251,6 +6391,31 @@ net::opcode::Client AttackRequestOpcode(
 
 }  // namespace
 
+// A teleport or rush attack sends where it ends before the move packet does
+void User::TakeAttackPosition(const int16_t x, const int16_t y) {
+  if (field_ == nullptr || (x == position_.x && y == position_.y)) {
+    return;
+  }
+  // A point read off a sloped foothold can sit 1 off its integer line
+  constexpr int32_t kOnFootholdSlack = 1;
+  const wz::StaticFoothold* standing =
+      field_->field_template().GetFoothold(position_.foothold);
+  bool on_standing = standing != nullptr && standing->x1 != standing->x2 &&
+                     x >= std::min(standing->x1, standing->x2) &&
+                     x <= std::max(standing->x1, standing->x2);
+  if (on_standing) {
+    const int64_t ground =
+        standing->y1 + ((int64_t{standing->y2} - standing->y1) *
+                        (x - standing->x1) / (standing->x2 - standing->x1));
+    on_standing = std::abs(ground - y) <= kOnFootholdSlack;
+  }
+  if (!on_standing) {
+    position_.foothold = 0;
+  }
+  position_.x = x;
+  position_.y = y;
+}
+
 void User::OnAttack(const game::combat::AttackRequest& request,
                     const game::combat::AttackDraws& draws,
                     const std::chrono::steady_clock::time_point now) {
@@ -6308,6 +6473,10 @@ void User::OnAttack(const game::combat::AttackRequest& request,
     util::LogDebug("[User] {} attack refused: frozen by a mob skill",
                    character_id_);
     return;
+  }
+  if (request.has_user_position && !request.area_dot &&
+      !game::combat::IsRemoteAttackPointSkill(request.skill_id)) {
+    TakeAttackPosition(request.user_x, request.user_y);
   }
   std::optional<game::combat::BonusAttackTicket> bonus;
   if (game::combat::IsBonusAttackSkill(request.skill_id)) {
@@ -6696,6 +6865,7 @@ void User::OnAttack(const game::combat::AttackRequest& request,
         .skill_id = request.skill_id,
         .expire = now + game::constants::kShotBodyAfterShotWindow};
   }
+  const game::field::Field* const attack_field = field_;
   const std::optional<game::combat::AttackResult> result =
       field_->OnUserAttack(*this, request, skill, draws, input, now);
   if (!result) {
@@ -6725,6 +6895,12 @@ void User::OnAttack(const game::combat::AttackRequest& request,
   FinishCloneAttack(request, clone_id);
   // The replay ran on the gauge the client attacked with, so it drains after
   RunSkillCostPaid(request.skill_id, force_cost, combo_cost, true);
+  if (field_ != attack_field) {
+    util::LogDebug(
+        "[User] {} attack with skill {} moved the user, its hooks skipped",
+        character_id_, request.skill_id);
+    return;
+  }
   game::skill::SkillEventData resolved;
   resolved.attack_resolved = {.result = &*result,
                               .skill_id = request.skill_id,
@@ -7071,10 +7247,11 @@ void User::OnHit(const int32_t damage, const int32_t power_transfer,
              .power_transfer = std::max(power_transfer, 0),
              .viper_revenge = viper_revenge};
   game::skill::RunSkillEvents(*this, game::skill::SkillEvent::kHit, hit);
-  if (hit.hit.prevented || damage <= 0) {
+  const int32_t taken = std::min(damage, hit.hit.damage);
+  if (hit.hit.prevented || taken <= 0) {
     return;
   }
-  IncHp(-damage);
+  IncHp(-taken);
   if (!dead()) {
     return;
   }
@@ -10315,8 +10492,7 @@ namespace hammer_packet = net::packets::gold_hammer;
   return rng.NextInt(1, ec::kMaxSuccessPercent) <= percent;
 }
 
-// The Zero weapon slot, whose hammers go through CP 540 instead
-constexpr int16_t kZeroWeaponPosition = -10;
+constexpr int16_t kZeroWeaponPosition = game::item::kZeroLapisPosition;
 
 constexpr UserActivities kUpgradeBlockers{UserActivity::kShop,
                                           UserActivity::kTrunk};
@@ -10364,7 +10540,12 @@ std::expected<UpgradeTarget, std::string_view> User::FindUpgradeTarget(
   if (equip_item == nullptr) {
     return std::unexpected("equip has no template");
   }
-  return UpgradeTarget{.equip = *equip, .equip_item = *equip_item};
+  return UpgradeTarget{
+      .equip = *equip,
+      .equip_item = *equip_item,
+      .indestructible =
+          game::item::IsZeroWeaponPosition(position) &&
+          game::item::FindZeroWeaponPair(*character_data_).has_value()};
 }
 
 game::item::UpgradeRates User::GetUpgradeRates() const {
@@ -10390,6 +10571,18 @@ void User::ApplyEquipUpgrade(const game::inventory::InventoryChange& scroll_use,
   if (found == nullptr) {
     ApplyInventoryChange(change, excl);
     return;
+  }
+  std::optional<game::inventory::InventoryItem> zero_pair_item;
+  if (game::item::IsZeroWeaponPosition(equip_position) &&
+      game::item::FindZeroWeaponPair(*character_data_)) {
+    if (updated == nullptr) {
+      util::LogWarn("[Item] {} Zero weapon at {} kept instead of destroyed",
+                    character_id_, equip_position);
+      ApplyInventoryChange(change, excl);
+      return;
+    }
+    zero_pair_item =
+        *equips.Find(game::item::GetZeroWeaponPairPosition(equip_position));
   }
   if (character_data_->ex().memorial_cube_equip_position == equip_position &&
       character_data_->GetItem(InventoryType::kHeld,
@@ -10419,6 +10612,32 @@ void User::ApplyEquipUpgrade(const game::inventory::InventoryChange& scroll_use,
   if (!change.Push(operation)) {
     util::LogError("[Item] {} equip {} change did not fit", character_id_,
                    item_id);
+  }
+  const auto* pair_equip =
+      zero_pair_item
+          ? std::get_if<game::item::ItemSlotEquip>(&zero_pair_item->item)
+          : nullptr;
+  const wz::ItemInfo& items = wz::ItemInfo::Get();
+  const wz::ItemTemplate* source_item =
+      pair_equip != nullptr ? items.GetItem(updated->base.item_id) : nullptr;
+  const wz::ItemTemplate* pair_item =
+      pair_equip != nullptr ? items.GetItem(pair_equip->base.item_id) : nullptr;
+  if (zero_pair_item && source_item != nullptr && pair_item != nullptr) {
+    const game::item::ItemSlotEquip mirrored = game::item::MirrorZeroWeapon(
+        *updated, *source_item, *pair_equip, *pair_item);
+    zero_pair_item->item = mirrored;
+    const int16_t pair_position = zero_pair_item->position;
+    equips.Put(*std::move(zero_pair_item));
+    if (!change.Push({.type = InventoryOperationType::kAdd,
+                      .tab = InventoryType::kEquip,
+                      .position = pair_position,
+                      .value = 1,
+                      .item_id = mirrored.base.item_id,
+                      .date_expire = mirrored.base.date_expire,
+                      .client_only = true})) {
+      util::LogError("[Item] {} Zero weapon {} mirror did not fit",
+                     character_id_, mirrored.base.item_id);
+    }
   }
   MarkDirty();
   ApplyInventoryChange(change, excl);
@@ -10476,6 +10695,11 @@ void User::UseUpgradeScroll(const UpgradeItemUseRequest& request,
   if (scroll == nullptr ||
       (tab != InventoryType::kCash && scroll->cash() != 0)) {
     RefuseUpgradeItemUse(request, "scroll has no template or is cash");
+    return;
+  }
+  if (const auto refused = game::item::CheckZeroWeaponUpgrade(
+          *character_data_, request.equip_position, kZeroWeaponPosition)) {
+    RefuseUpgradeItemUse(request, *refused);
     return;
   }
   const auto target = FindUpgradeTarget(request.equip_position);
@@ -10549,6 +10773,11 @@ void User::OnUpgradeAssistItemUseRequest(
     refuse("assist item from the wrong tab");
     return;
   }
+  if (const auto refused = game::item::CheckZeroWeaponUpgrade(
+          *character_data_, request.equip_position, kZeroWeaponPosition)) {
+    refuse(*refused);
+    return;
+  }
   const auto target = FindUpgradeTarget(request.equip_position);
   if (!target) {
     refuse(target.error());
@@ -10591,6 +10820,11 @@ void User::OnHyperUpgradeItemUseRequest(
   if (scroll_slot == nullptr ||
       scroll_slot->base.item_id != request.scroll_id || scroll == nullptr) {
     RefuseUpgradeItemUse(request, "star scroll not at the position");
+    return;
+  }
+  if (const auto refused = game::item::CheckZeroWeaponUpgrade(
+          *character_data_, request.equip_position, kZeroWeaponPosition)) {
+    RefuseUpgradeItemUse(request, *refused);
     return;
   }
   const auto target = FindUpgradeTarget(request.equip_position);
@@ -10644,6 +10878,12 @@ void User::OnExItemUpgradeItemUseRequest(
   if (flame_slot == nullptr || flame_slot->base.item_id != request.scroll_id ||
       flame == nullptr) {
     RefuseUpgradeItemUse(request, "flame not at the position");
+    return;
+  }
+  if (const auto refused = game::item::CheckZeroWeaponUpgrade(
+          *character_data_, request.equip_position,
+          game::item::kZeroLazuliPosition)) {
+    RefuseUpgradeItemUse(request, *refused);
     return;
   }
   const auto target = FindUpgradeTarget(request.equip_position);
@@ -10813,8 +11053,9 @@ void User::UseCubeItem(const InventoryType tab, const int16_t cube_position,
     refuse("not a cube");
     return;
   }
-  if (equip_position == kZeroWeaponPosition) {
-    refuse("the Zero weapon uses CUIEgoEquip");
+  if (const auto refused = game::item::CheckZeroWeaponUpgrade(
+          *character_data_, equip_position, kZeroWeaponPosition)) {
+    refuse(*refused);
     return;
   }
   const wz::ItemTemplate* cube = wz::ItemInfo::Get().GetItem(cube_id);
@@ -11201,8 +11442,9 @@ void User::UseItemSlotExtendItem(
     refuse("not a stamp of this request");
     return;
   }
-  if (equip_position == kZeroWeaponPosition) {
-    refuse("the Zero weapon uses CUIEgoEquip");
+  if (const auto refused = game::item::CheckZeroWeaponUpgrade(
+          *character_data_, equip_position, kZeroWeaponPosition)) {
+    refuse(*refused);
     return;
   }
   const wz::ItemTemplate* stamp = wz::ItemInfo::Get().GetItem(stamp_id);
@@ -11270,8 +11512,9 @@ void User::OnItemReleaseRequest(
     refuse(*refused);
     return;
   }
-  if (equip_position == kZeroWeaponPosition) {
-    refuse("the Zero weapon uses CUIEgoEquip");
+  if (const auto refused = game::item::CheckZeroWeaponUpgrade(
+          *character_data_, equip_position, kZeroWeaponPosition)) {
+    refuse(*refused);
     return;
   }
   const auto target = FindUpgradeTarget(equip_position);
@@ -11409,8 +11652,9 @@ void User::OnItemOptionUpgradeItemUseRequest(
     RefuseUpgradeItemUse(request, "potential scroll not at the position");
     return;
   }
-  if (request.equip_position == kZeroWeaponPosition) {
-    RefuseUpgradeItemUse(request, "the Zero weapon uses CUIEgoEquip");
+  if (const auto refused = game::item::CheckZeroWeaponUpgrade(
+          *character_data_, request.equip_position, kZeroWeaponPosition)) {
+    RefuseUpgradeItemUse(request, *refused);
     return;
   }
   const auto target = FindUpgradeTarget(request.equip_position);
@@ -11526,9 +11770,13 @@ void User::OnGoldHammerRequest(
     return;
   }
   const wz::ItemTemplate* hammer = wz::ItemInfo::Get().GetItem(hammer_id);
-  if (!game::item::IsHammerUpgradeItem(hammer_id) || hammer == nullptr ||
-      equip_position == kZeroWeaponPosition) {
-    refuse("not a hammer for this slot", HammerRefusal::kNotUpgradable);
+  if (!game::item::IsHammerUpgradeItem(hammer_id) || hammer == nullptr) {
+    refuse("not a hammer", HammerRefusal::kNotUpgradable);
+    return;
+  }
+  if (const auto refused = game::item::CheckZeroWeaponUpgrade(
+          *character_data_, equip_position, kZeroWeaponPosition)) {
+    refuse(*refused, HammerRefusal::kNotUpgradable);
     return;
   }
   const auto target = FindUpgradeTarget(equip_position);
@@ -11536,7 +11784,10 @@ void User::OnGoldHammerRequest(
     refuse(target.error(), HammerRefusal::kNotUpgradable);
     return;
   }
-  if (const auto refused = game::item::CheckHammerUpgrade(*target)) {
+  const bool zero_window =
+      game::item::IsZeroWeaponItem(target->equip.base.item_id);
+  if (const auto refused =
+          game::item::CheckHammerUpgrade(*target, zero_window)) {
     refuse("hammer check", *refused);
     return;
   }
@@ -11550,8 +11801,12 @@ void User::OnGoldHammerRequest(
   game::item::ItemSlotEquip updated = target->equip;
   const bool success = game::item::UseHammer(hammer, updated, *field_->rng());
   ApplyEquipUpgrade(*used, equip_position, &updated, false);
-  enchant_session_.gold_hammer_roll =
-      EquipmentEnchantSession::PendingRoll{.success = success};
+  if (zero_window) {
+    enchant_session_.gold_hammer_roll.reset();
+  } else {
+    enchant_session_.gold_hammer_roll =
+        EquipmentEnchantSession::PendingRoll{.success = success};
+  }
   socket_->SendPacket(hammer_packet::GoldHammerRolled(success));
 }
 
@@ -11576,38 +11831,62 @@ void User::OnViciousHammerUseRequest(
                    character_id_, hammer_id, equip_position, why);
     socket_->SendPacket(hammer_packet::ViciousHammerError(reason));
   };
+  const game::item::ItemSlot* worn =
+      character_data_->GetItem(InventoryType::kEquip, equip_position);
+  const bool zero_window =
+      equip_position == kZeroWeaponPosition && worn != nullptr &&
+      game::item::IsZeroWeaponItem(game::item::Base(*worn).item_id);
+  const auto fail = [&](const std::string_view why,
+                        const HammerRefusal reason) {
+    refuse(why, reason);
+    if (zero_window) {
+      // CUIEgoEquip has no LP 1233 handler, so the -10 path unlocks by LP 42
+      ApplyInventoryChange({}, true);
+      socket_->SendPacket(
+          net::packets::ego_equip::EgoEquipItemUpgradeEffect(false, false));
+    }
+  };
   if (const auto refused = CheckUpgradeRequest(now)) {
-    refuse(*refused, HammerRefusal::kNotUpgradable);
+    fail(*refused, HammerRefusal::kNotUpgradable);
     return;
   }
   const wz::ItemTemplate* hammer = wz::ItemInfo::Get().GetItem(hammer_id);
-  if (!game::item::IsViciousHammerItem(hammer_id) || hammer == nullptr ||
-      equip_position == kZeroWeaponPosition) {
-    refuse("not a Vicious' Hammer for this slot",
-           HammerRefusal::kNotUpgradable);
-    // CUIEgoEquip has no LP 1233 handler, so the -10 path unlocks by LP 42
-    ApplyInventoryChange({}, true);
+  if (!game::item::IsViciousHammerItem(hammer_id) || hammer == nullptr) {
+    fail("not a Vicious' Hammer", HammerRefusal::kNotUpgradable);
+    return;
+  }
+  if (const auto refused = game::item::CheckZeroWeaponUpgrade(
+          *character_data_, equip_position, kZeroWeaponPosition)) {
+    fail(*refused, HammerRefusal::kNotUpgradable);
     return;
   }
   const auto target = FindUpgradeTarget(equip_position);
   if (!target) {
-    refuse(target.error(), HammerRefusal::kNotUpgradable);
+    fail(target.error(), HammerRefusal::kNotUpgradable);
     return;
   }
-  if (const auto refused = game::item::CheckHammerUpgrade(*target)) {
-    refuse("hammer check", *refused);
+  if (const auto refused =
+          game::item::CheckHammerUpgrade(*target, zero_window)) {
+    fail("hammer check",
+         zero_window ? HammerRefusal::kNotUpgradable : *refused);
     return;
   }
   const auto used = game::inventory::PlanUse(
       *character_data_, InventoryType::kCash, hammer_position, hammer_id, 1,
       util::NowUnixMillis());
   if (!used) {
-    refuse("hammer not at the position", HammerRefusal::kNotUpgradable);
+    fail("hammer not at the position", HammerRefusal::kNotUpgradable);
     return;
   }
   game::item::ItemSlotEquip updated = target->equip;
   const bool success = game::item::UseHammer(hammer, updated, *field_->rng());
-  ApplyEquipUpgrade(*used, equip_position, &updated, false);
+  ApplyEquipUpgrade(*used, equip_position, &updated, zero_window);
+  if (zero_window) {
+    enchant_session_.vicious_hammer_roll.reset();
+    socket_->SendPacket(
+        net::packets::ego_equip::EgoEquipItemUpgradeEffect(success, false));
+    return;
+  }
   enchant_session_.vicious_hammer_roll =
       EquipmentEnchantSession::PendingRoll{.success = success};
   socket_->SendPacket(hammer_packet::ViciousHammerRolled(success));
@@ -11639,6 +11918,10 @@ std::expected<UpgradeTarget, std::string_view> User::FindSocketTarget(
   if (position == game::constants::kZeroEgoEquipPosition) {
     if (!game::job::IsZeroJob(character_data_->character_stat().job)) {
       return std::unexpected("Zero weapon position for a non Zero");
+    }
+    if (const auto refused = game::item::CheckZeroWeaponUpgrade(
+            *character_data_, position, kZeroWeaponPosition)) {
+      return std::unexpected(*refused);
     }
   } else if (position <= 0) {
     return std::unexpected("worn equip");
@@ -12285,6 +12568,351 @@ bool User::OpenUI(const uint16_t ui_type) const {
     return false;
   }
   socket_->SendPacket(net::packets::user::UserOpenUI(ui_type));
+  return true;
+}
+
+namespace {
+
+namespace ego_packet = net::packets::ego_equip;
+
+// CUIEgoEquip::OnButtonClicked 0xE988C0 arms a 1000 ms gauge before CP 536
+constexpr auto kEgoEquipGaugeMinInterval = std::chrono::milliseconds(900);
+// Shown by OnCheckUpgradeItemResult 0xE97DC0 through Notice_AutoLineChange
+constexpr std::string_view kEgoEquipItemRefusedText =
+    "This item cannot be used on Zero's weapons.";
+// OnItemUpgradeEffect 0xE97EC0 fades the screen for Change Potential
+constexpr bool kPotentialResetFade = true;
+// Item.wz info/success is a percent
+constexpr int32_t kLuckyItemMaxSuccess = 100;
+
+[[nodiscard]] std::optional<game::item::ItemSlotEquip> MakeZeroWeapon(
+    const int32_t item_id, const int64_t sn) {
+  const wz::ItemTemplate* source = wz::ItemInfo::Get().GetItem(item_id);
+  if (source == nullptr) {
+    return std::nullopt;
+  }
+  game::item::ItemSlot made = game::item::MakeItem(*source, item_id, 1, sn, 0);
+  auto* equip = std::get_if<game::item::ItemSlotEquip>(&made);
+  if (equip == nullptr) {
+    return std::nullopt;
+  }
+  return *equip;
+}
+
+}  // namespace
+
+void User::OnEgoEquipGaugeComplete(
+    const std::chrono::steady_clock::time_point now) {
+  if (const auto refused =
+          game::item::CheckZeroWeaponWindow(*character_data_)) {
+    util::LogDebug("[Item] {} CP 536 refused: {}", character_id_, *refused);
+    return;
+  }
+  if (now - zero_weapon_session_.last_gauge_complete <
+      kEgoEquipGaugeMinInterval) {
+    util::LogDebug("[Item] {} CP 536 refused: faster than the gauge",
+                   character_id_);
+    return;
+  }
+  zero_weapon_session_.last_gauge_complete = now;
+  socket_->SendPacket(ego_packet::EgoEquipGaugeCompleteReturn());
+}
+
+void User::OnEgoEquipCostRequest(const uint32_t index, const bool confirm) {
+  const std::optional<game::item::EgoEquipCost> cost =
+      game::item::GetEgoEquipCost(index);
+  if (!cost) {
+    util::LogDebug("[Item] {} CP 538 index {} has no cost", character_id_,
+                   index);
+    return;
+  }
+  if (const auto refused =
+          game::item::CheckZeroWeaponWindow(*character_data_)) {
+    util::LogDebug("[Item] {} CP 538 refused: {}", character_id_, *refused);
+    return;
+  }
+  const CharacterStat& stat = character_data_->character_stat();
+  const bool disable = cost->mesos > stat.money || cost->wp > stat.wp;
+  socket_->SendPacket(ego_packet::EgoEquipCreateUpgradeItemCostInfo(
+      {.index = static_cast<game::item::EgoEquipCostIndex>(index),
+       .cost = *cost,
+       .confirm = confirm && !disable,
+       .disable = disable}));
+}
+
+void User::OnEgoEquipCreateUpgradeItem(
+    const uint32_t index, const std::chrono::steady_clock::time_point now) {
+  const auto refuse = [&](const std::string_view why) {
+    util::LogDebug("[Item] {} Change Potential (index {}) refused: {}",
+                   character_id_, index, why);
+    socket_->SendPacket(ego_packet::EgoEquipItemUpgradeEffect(false, false));
+  };
+  if (const auto refused = CheckUpgradeRequest(now)) {
+    refuse(*refused);
+    return;
+  }
+  if (index != std::to_underlying(game::item::EgoEquipCostIndex::kPotential)) {
+    refuse("only index 1 asks for CP 537");
+    return;
+  }
+  if (const auto refused =
+          game::item::CheckZeroWeaponWindow(*character_data_)) {
+    refuse(*refused);
+    return;
+  }
+  const auto target = FindUpgradeTarget(kZeroWeaponPosition);
+  if (!target) {
+    refuse(target.error());
+    return;
+  }
+  if (const auto refused = game::item::CheckEgoEquipPotentialReset(*target)) {
+    refuse(*refused);
+    return;
+  }
+  const game::item::EgoEquipCost cost = game::item::kPotentialResetCost;
+  const CharacterStat& stat = character_data_->character_stat();
+  if (stat.money < cost.mesos || stat.wp < cost.wp) {
+    refuse("not enough mesos or WP");
+    return;
+  }
+  const game::item::ItemSlotEquip rolled =
+      game::item::RollEgoEquipPotentialReset(*target, *field_->rng());
+  if (!IncMoney(-cost.mesos, false) || !IncWp(-cost.wp)) {
+    util::LogError("[Item] {} Change Potential cost not fully taken",
+                   character_id_);
+  }
+  util::LogDebug("[Item] {} Change Potential on {}: lines {} {} {}",
+                 character_id_, rolled.base.item_id, rolled.option.options[0],
+                 rolled.option.options[1], rolled.option.options[2]);
+  ApplyEquipUpgrade({}, kZeroWeaponPosition, &rolled, false);
+  socket_->SendPacket(
+      ego_packet::EgoEquipItemUpgradeEffect(true, kPotentialResetFade));
+}
+
+void User::OnEgoEquipCheckUpgradeItem(const InventoryType tab,
+                                      const int16_t position,
+                                      const uint32_t visible_index) {
+  const auto answer = [&](const std::string_view why) {
+    if (!why.empty()) {
+      util::LogDebug("[Item] {} CP 540 item at {}/{} refused: {}",
+                     character_id_, static_cast<int>(std::to_underlying(tab)),
+                     position, why);
+    }
+    socket_->SendPacket(ego_packet::EgoEquipCheckUpgradeItemResult(
+        why.empty(),
+        why.empty() ? std::string_view{} : kEgoEquipItemRefusedText,
+        visible_index));
+  };
+  if (tab != InventoryType::kConsume && tab != InventoryType::kCash) {
+    answer("not a consume or cash tab");
+    return;
+  }
+  if (const auto refused =
+          game::item::CheckZeroWeaponWindow(*character_data_)) {
+    answer(*refused);
+    return;
+  }
+  const game::item::ItemSlot* slot = character_data_->GetItem(tab, position);
+  const wz::ItemTemplate* item =
+      slot != nullptr
+          ? wz::ItemInfo::Get().GetItem(game::item::Base(*slot).item_id)
+          : nullptr;
+  if (item == nullptr) {
+    answer("no item at the position");
+    return;
+  }
+  const auto target = FindUpgradeTarget(kZeroWeaponPosition);
+  if (!target) {
+    answer(target.error());
+    return;
+  }
+  if (const auto refused =
+          game::item::CheckEgoEquipUpgradeItem(*item, *target)) {
+    answer(*refused);
+    return;
+  }
+  zero_weapon_session_.checked_item =
+      game::item::ZeroWeaponSession::CheckedItem{
+          .tab = tab, .position = position, .item_id = item->item_id()};
+  answer({});
+}
+
+void User::OnLuckyItemUseRequest(
+    const int16_t position, const int16_t equip_position,
+    const std::chrono::steady_clock::time_point now) {
+  const auto refuse = [&](const std::string_view why) {
+    util::LogDebug("[Item] {} lucky item at {} on {} refused: {}",
+                   character_id_, position, equip_position, why);
+    ApplyInventoryChange({}, true);
+  };
+  if (const auto refused = CheckUpgradeRequest(now)) {
+    refuse(*refused);
+    return;
+  }
+  if (equip_position != kZeroWeaponPosition) {
+    refuse("CUIEgoEquip sends -10");
+    return;
+  }
+  if (const auto refused =
+          game::item::CheckZeroWeaponWindow(*character_data_)) {
+    refuse(*refused);
+    return;
+  }
+  const game::item::ItemSlot* slot =
+      character_data_->GetItem(InventoryType::kConsume, position);
+  const int32_t item_id = slot != nullptr ? game::item::Base(*slot).item_id : 0;
+  const wz::ItemTemplate* item = wz::ItemInfo::Get().GetItem(item_id);
+  if (item == nullptr || !game::item::IsZeroLuckyItem(item_id)) {
+    refuse("no lucky item at the position");
+    return;
+  }
+  const int32_t set_item_id = item->set_item_category();
+  if (set_item_id <= 0) {
+    refuse("the lucky item names no set");
+    return;
+  }
+  const auto used =
+      game::inventory::PlanUse(*character_data_, InventoryType::kConsume,
+                               position, item_id, 1, util::NowUnixMillis());
+  if (!used) {
+    refuse("lucky item cannot be used");
+    return;
+  }
+  const bool success = RollPercent(
+      *field_->rng(), std::clamp(item->success(), 0, kLuckyItemMaxSuccess));
+  util::LogDebug("[Item] {} lucky item {} for set {}: {}", character_id_,
+                 item_id, set_item_id, success ? "set" : "failed");
+  ApplyInventoryChange(*used, true);
+  if (success) {
+    SetQuestRecord(game::item::kZeroJokerSetQuestId,
+                   std::to_string(set_item_id));
+    RecalcStats(game::stat::StatLayer::kBasic);
+  }
+  const net::OutPacket effect = net::packets::user::UserShowItemLuckyItemEffect(
+      character_id_, success, set_item_id);
+  if (!success || field_ == nullptr) {
+    socket_->SendPacket(effect);
+    return;
+  }
+  field_->user_pool().Broadcast(effect);
+}
+
+int32_t User::GetZeroWeaponTier() const {
+  const auto pair = game::item::FindZeroWeaponPair(*character_data_);
+  return pair ? game::item::GetZeroWeaponTier(pair->lazuli.base.item_id) : -1;
+}
+
+bool User::UpgradeZeroWeapon(const bool keep_upgrades) {
+  const auto pair = game::item::FindZeroWeaponPair(*character_data_);
+  if (!pair) {
+    return false;
+  }
+  const game::item::ItemSlotEquip old_lazuli = pair->lazuli;
+  const game::item::ItemSlotEquip old_lapis = pair->lapis;
+  const int32_t tier = game::item::GetZeroWeaponTier(old_lazuli.base.item_id);
+  const std::optional<int32_t> level = game::item::GetNextZeroWeaponLevel(tier);
+  if (tier != game::item::GetZeroWeaponTier(old_lapis.base.item_id) || !level ||
+      std::cmp_less(character_data_->character_stat().level, *level)) {
+    return false;
+  }
+  const game::item::ZeroWeaponIds ids = game::item::GetZeroWeaponIds(tier + 1);
+  std::optional<game::item::ItemSlotEquip> lazuli =
+      MakeZeroWeapon(ids.lazuli, old_lazuli.sn);
+  std::optional<game::item::ItemSlotEquip> lapis =
+      MakeZeroWeapon(ids.lapis, old_lapis.sn);
+  const wz::ItemInfo& items = wz::ItemInfo::Get();
+  const wz::ItemTemplate* old_lazuli_item =
+      items.GetItem(old_lazuli.base.item_id);
+  const wz::ItemTemplate* old_lapis_item =
+      items.GetItem(old_lapis.base.item_id);
+  const wz::ItemTemplate* lazuli_item = items.GetItem(ids.lazuli);
+  const wz::ItemTemplate* lapis_item = items.GetItem(ids.lapis);
+  if (!lazuli || !lapis || old_lazuli_item == nullptr ||
+      old_lapis_item == nullptr || lazuli_item == nullptr ||
+      lapis_item == nullptr) {
+    return false;
+  }
+  if (keep_upgrades) {
+    lazuli = game::item::MirrorZeroWeapon(old_lazuli, *old_lazuli_item, *lazuli,
+                                          *lazuli_item);
+    lapis = game::item::MirrorZeroWeapon(old_lapis, *old_lapis_item, *lapis,
+                                         *lapis_item);
+  }
+  if (!ReplaceZeroWeapons(*lazuli, *lapis)) {
+    return false;
+  }
+  util::LogInfo("[Item] {} Zero weapons tier {} -> {} ({})", character_id_,
+                tier, tier + 1, keep_upgrades ? "upgrades kept" : "fresh");
+  return true;
+}
+
+bool User::SetZeroWeaponTier(const int32_t tier) {
+  if (tier < 0 || tier >= game::item::kZeroWeaponTierCount ||
+      !game::job::IsZeroJob(character_data_->character_stat().job)) {
+    return false;
+  }
+  const game::inventory::Inventory& equips =
+      character_data_->inventory(InventoryType::kEquip);
+  const auto worn_sn = [&](const int16_t position) -> std::optional<int64_t> {
+    const game::inventory::InventoryItem* worn = equips.Find(position);
+    if (worn == nullptr) {
+      return TakeSerialNumber();
+    }
+    if (!game::item::IsZeroWeaponItem(game::item::Base(worn->item).item_id)) {
+      return std::nullopt;
+    }
+    return worn->sn;
+  };
+  const std::optional<int64_t> lazuli_sn =
+      worn_sn(game::item::kZeroLazuliPosition);
+  const std::optional<int64_t> lapis_sn =
+      worn_sn(game::item::kZeroLapisPosition);
+  if (!lazuli_sn || !lapis_sn) {
+    return false;
+  }
+  const game::item::ZeroWeaponIds ids = game::item::GetZeroWeaponIds(tier);
+  const std::optional<game::item::ItemSlotEquip> lazuli =
+      MakeZeroWeapon(ids.lazuli, *lazuli_sn);
+  const std::optional<game::item::ItemSlotEquip> lapis =
+      MakeZeroWeapon(ids.lapis, *lapis_sn);
+  return lazuli && lapis && ReplaceZeroWeapons(*lazuli, *lapis);
+}
+
+bool User::ReplaceZeroWeapons(const game::item::ItemSlotEquip& lazuli,
+                              const game::item::ItemSlotEquip& lapis) {
+  game::inventory::Inventory& equips =
+      character_data_->mutable_inventory(InventoryType::kEquip);
+  game::inventory::InventoryChange change;
+  for (const auto& [position, equip] :
+       {std::pair{game::item::kZeroLazuliPosition, &lazuli},
+        std::pair{game::item::kZeroLapisPosition, &lapis}}) {
+    if (!change.Push({.type = InventoryOperationType::kAdd,
+                      .tab = InventoryType::kEquip,
+                      .position = position,
+                      .value = 1,
+                      .item_id = equip->base.item_id,
+                      .date_expire = equip->base.date_expire,
+                      .client_only = true})) {
+      return false;
+    }
+  }
+  for (const auto& [position, equip] :
+       {std::pair{game::item::kZeroLazuliPosition, &lazuli},
+        std::pair{game::item::kZeroLapisPosition, &lapis}}) {
+    if (character_data_->ex().memorial_cube_equip_position == position &&
+        character_data_->GetItem(InventoryType::kHeld,
+                                 game::inventory::kMemorialCubeItemPosition) !=
+            nullptr) {
+      ClearMemorialCube(true);
+    }
+    equips.Put({.position = position, .sn = equip->sn, .item = *equip});
+  }
+  MarkDirty();
+  ApplyInventoryChange(change, false);
+  if (field_ != nullptr) {
+    field_->user_pool().BroadcastCoalesced(
+        net::packets::user_pool::UserAvatarModified(*this), this);
+  }
   return true;
 }
 

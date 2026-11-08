@@ -21,6 +21,7 @@
 #include "game/constants/combat_constants.h"
 #include "game/inventory/inventory.h"
 #include "game/item/body_part.h"
+#include "game/item/item.h"
 #include "game/item/item_slot.h"
 #include "game/job/job.h"
 #include "game/mob/mob.h"
@@ -169,6 +170,25 @@ int32_t WeaponTypeOf(const int32_t item_id) {
   return std::to_underlying(character::GetWeaponType(item_id));
 }
 
+// CUser +0x7C0: AvatarLook::LoadFromEquips 0x6BEEE0 gives a beta look Lapis
+int32_t GetFormWeaponItemId(const character::CharacterData& character,
+                            const bool zero_sub) {
+  const int32_t weapon = EquippedItemId(character, item::BodyPart::kWeapon);
+  if (!job::IsZeroJob(character.character_stat().job) ||
+      character.zero_info().is_beta == zero_sub) {
+    return weapon;
+  }
+  const int32_t sub_weapon = EquippedItemId(character, item::BodyPart::kShield);
+  const bool lazuli =
+      item::IsZeroWeaponItem(weapon) && !item::IsZeroSubWeaponItem(weapon);
+  return lazuli || item::IsZeroSubWeaponItem(sub_weapon) ? sub_weapon : weapon;
+}
+
+int32_t GetAttackWeaponItemId(const character::CharacterData& character,
+                              const AttackRequest& request) {
+  return GetFormWeaponItemId(character, request.zero_tag != 0);
+}
+
 // IsEquipedDualDagger reads aEquipped[11] dagger and aEquipped[10] katara
 bool IsEquippedDualDagger(const int32_t weapon_id, const int32_t shield_id) {
   return WeaponTypeOf(weapon_id) ==
@@ -237,7 +257,9 @@ CalcDamageAttack TargetAttack(const AttackReplayInput& input,
 
 // The jaguar senders pass each target a local bNextAttackCritical of 0
 bool TakesLocalNextAttackCritical(const AttackReplayInput& input) {
-  return input.site == CalcDamageCallSite::kJaguar;
+  // CUserZeroSub 0x1583883 zeroes its own, which only 3110007's indie sets
+  return input.site == CalcDamageCallSite::kJaguar ||
+         input.request->zero_tag != 0;
 }
 
 void RunPvM(const AttackReplayInput& input, const CalcDamageAttack& attack,
@@ -371,11 +393,14 @@ CalcDamageSupport GetLiveInputSupport(const stat::BasicStat& basic,
 
 EquippedWeapon GetEquippedWeapon(const character::CharacterData& character) {
   EquippedWeapon equipped;
-  equipped.weapon_id = EquippedItemId(character, item::BodyPart::kWeapon);
+  const int32_t slot_weapon_id =
+      EquippedItemId(character, item::BodyPart::kWeapon);
+  // TryDoingAttack 0xD57CEF: the summon takes the main form's CUser +0x7C0
+  equipped.weapon_id = GetFormWeaponItemId(character, false);
   equipped.shield_id = EquippedItemId(character, item::BodyPart::kShield);
   equipped.weapon_type = WeaponTypeOf(equipped.weapon_id);
   equipped.dual_dagger =
-      IsEquippedDualDagger(equipped.weapon_id, equipped.shield_id);
+      IsEquippedDualDagger(slot_weapon_id, equipped.shield_id);
   equipped.shield_equipped = IsShieldEquipped(equipped.shield_id);
   return equipped;
 }
@@ -424,8 +449,7 @@ AttackCountInput MakeAttackCountInput(
       .job = stat.job,
       .level = stat.level,
       .field_type = field_type,
-      .weapon_type =
-          WeaponTypeOf(EquippedItemId(character, item::BodyPart::kWeapon)),
+      .weapon_type = WeaponTypeOf(GetAttackWeaponItemId(character, request)),
       .attack_action_type = GetAttackActionType(character),
       .inc_attack_count = basic.attack_count_inc_by_equip,
       .target_plus = psd.target_plus,
@@ -570,7 +594,7 @@ CalcDamageAttack MakeCalcDamageAttack(
   const bool literal_site = site == CalcDamageCallSite::kShootMagic ||
                             site == CalcDamageCallSite::kSoulBomb;
   const int32_t job = character.character_stat().job;
-  const int32_t weapon_id = EquippedItemId(character, item::BodyPart::kWeapon);
+  const int32_t weapon_id = GetAttackWeaponItemId(character, request);
   const int32_t shield_id = EquippedItemId(character, item::BodyPart::kShield);
   const int32_t weapon_type = WeaponTypeOf(weapon_id);
   const int32_t attack_type = GetCalcDamageAttackType(request.type);
@@ -599,6 +623,11 @@ CalcDamageAttack MakeCalcDamageAttack(
   if (request.type == AttackType::kMelee) {
     attack.add_attack = request.add_attack_proc != 0;
     attack.invincible = IsInvincibleAttacker(job);
+  }
+  // CUserZeroSub 0x157EC1A / 0x1583B0B: tKeyDown and bAddAttack 0
+  if (request.zero_tag != 0) {
+    attack.key_down = 0;
+    attack.add_attack = false;
   }
   // TryDoingAreaDot 0x15420C0 and 0x154A279 set bInvincible like the melee
   if ((request.area_dot || request.box_attack) && !magic) {
@@ -663,11 +692,10 @@ AttackReplayInput MakeAttackReplayInput(
       .magic_input = MakeMDamageInput(character, psd, request.skill_id),
       .support = GetLiveInputSupport(basic, psd, skills),
   };
-  if (IsZeroSkill(request.skill_id) && request.zero_tag != 0) {
-    input.support = CalcDamageSupport::kZeroTagAssist;
-  } else if (IsServerTriggeredAttackSkill(request.skill_id)) {
+  if (IsServerTriggeredAttackSkill(request.skill_id)) {
     input.support = CalcDamageSupport::kServerTriggeredAttack;
   }
+  input.magic_input.weapon_item_id = GetAttackWeaponItemId(character, request);
   input.basic = &basic;
   input.item_option = &secondary.attack_item_option();
   if (AddsSocketItemOptions(request)) {
@@ -1030,6 +1058,8 @@ AttackPostStep MakeAttackPostStep(const AttackReplayInput& input,
                            input.site == CalcDamageCallSite::kBeastTamerHawk;
   // 0x1545172: fixed damage, IsVulnerableTo and the upgrade, nothing else
   const bool soul_bomb = input.site == CalcDamageCallSite::kSoulBomb;
+  // CUserZeroSub 0x157F533 / 0x1583EA8: no equip upgrade or weapon check
+  const bool zero_sub = request.zero_tag != 0;
   AttackPostStep step;
   // Each other sender calls AdjustDamageDecRate only with a SKILLENTRY
   step.dec_rate = input.skill.skill_id != 0 && !bare_sender && !soul_bomb;
@@ -1037,7 +1067,8 @@ AttackPostStep MakeAttackPostStep(const AttackReplayInput& input,
   step.skill_x = input.skill.data.x();
   step.target_index = target.index;
   step.hit_count = request.hit_count;
-  if (melee) {
+  // CUserZeroSub 0x157EDAC pushes AdjustDamageDecRate bByTarget 0
+  if (melee && !zero_sub) {
     step.by_target_rate = IsMeleeDamageDecRateByTarget(
         request.skill_id, input.skill.skill_type, input.user.job,
         input.final_attack_source_skill);
@@ -1076,7 +1107,7 @@ AttackPostStep MakeAttackPostStep(const AttackReplayInput& input,
                                 : GetMobFixedDamage(*mob, target.mob.max_hp);
   step.vulnerable = IsVulnerableTo(*mob, request.skill_id);
   // The shoot sender never calls CalcDamage_ApplyDamageByEquipUpgrade 0x95C9F0
-  if (!shoot && !bare_sender) {
+  if (!shoot && !bare_sender && !zero_sub) {
     const wz::ItemInfo& items = wz::ItemInfo::Get();
     if (const std::optional<uint8_t> group =
             items.FindDamageByEquipUpgrade(target.mob.template_id)) {
@@ -1086,7 +1117,8 @@ AttackPostStep MakeAttackPostStep(const AttackReplayInput& input,
       }
     }
   }
-  step.weapon_refused = !bare_sender && !soul_bomb && mob->weapon() != 0 &&
+  step.weapon_refused = !bare_sender && !soul_bomb && !zero_sub &&
+                        mob->weapon() != 0 &&
                         mob->weapon() != input.magic_input.weapon_item_id;
   return step;
 }

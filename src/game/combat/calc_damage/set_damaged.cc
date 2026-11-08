@@ -19,6 +19,7 @@
 #include "game/skill/skill.h"
 #include "game/skill/skill_event.h"
 #include "game/skill/skill_id.h"
+#include "game/skill/skill_level.h"
 #include "game/stat/basic_stat.h"
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/real_equip.h"
@@ -894,10 +895,11 @@ namespace {
 }
 
 // get_damage_reduce_by_powerguard 0xCE0A50: hit share, at most mob max HP / 2
-[[nodiscard]] int32_t GetRageAbsorb(const SetDamagedUser& user,
-                                    const SetDamagedMob& mob,
-                                    const int32_t damage) {
-  if (!Skill(user, SkillId::kFighterRage).learned()) {
+[[nodiscard]] int32_t GetPowerGuardAbsorb(const SetDamagedUser& user,
+                                          const SetDamagedMob& mob,
+                                          const int32_t damage,
+                                          const int32_t skill_id) {
+  if (!Skill(user, skill_id).learned()) {
     return 0;
   }
   if (Value(user.temporary, CharacterTemporaryStat::kFireBarrier) != 0) {
@@ -908,6 +910,17 @@ namespace {
       Value(user.temporary, CharacterTemporaryStat::kPowerGuard) / 100;
   return static_cast<int32_t>(
       std::min<int64_t>(absorbed, mob.mob_template->max_hp() / 2));
+}
+
+// get_powerguard_skill_id 0xCDA220: a Phantom's PowerGuard reason, if stolen
+[[nodiscard]] int32_t GetPhantomPowerGuardSkill(const SetDamagedUser& user) {
+  const int32_t reason =
+      Reason(user.temporary, CharacterTemporaryStat::kPowerGuard);
+  if (skill::IsUseableStealedSkill(reason) ||
+      reason == SkillIdValue(SkillId::kPhantom4VolDAme)) {
+    return reason;
+  }
+  return 0;
 }
 
 // get_damage_reduce_by_powerguard 0xCE0B0B: 31101003 absorbs none of the hit
@@ -1089,7 +1102,15 @@ MobHitLoss GetMobHitLoss(const SetDamagedUser& user, const SetDamagedMob& mob,
   }
   if (Value(temporary, CharacterTemporaryStat::kPowerGuard) > 0) {
     if (IsRageJob(user.job) && mob.mob_template != nullptr) {
-      reduced = util::AddWrapped(reduced, GetRageAbsorb(user, mob, base));
+      reduced = util::AddWrapped(
+          reduced, GetPowerGuardAbsorb(user, mob, base,
+                                       SkillIdValue(SkillId::kFighterRage)));
+    } else if (IsPhantomJob(user.job) && mob.mob_template != nullptr) {
+      const int32_t guard = GetPhantomPowerGuardSkill(user);
+      if (guard != 0) {
+        reduced = util::AddWrapped(reduced,
+                                   GetPowerGuardAbsorb(user, mob, base, guard));
+      }
     } else if (job::IsDSlayerJob(user.job)) {
       reduced = util::AddWrapped(reduced, GetVengeanceAbsorb(user, base));
     } else {

@@ -82,6 +82,15 @@ bool DestroyGrenadeRequest::Decode(net::InPacket& packet) {
   return !packet.failed() && packet.remaining() == 0;
 }
 
+bool CreateAuraByGrenadeRequest::Decode(net::InPacket& packet) {
+  key = packet.Decode4();
+  skill_id = static_cast<int32_t>(packet.Decode4());
+  x = static_cast<int16_t>(packet.Decode2());
+  y = static_cast<int16_t>(packet.Decode2());
+  left = packet.Decode1() != 0;
+  return !packet.failed() && packet.remaining() == 0;
+}
+
 bool GrenadeSlots::Add(const Grenade& grenade) {
   if (count_ == grenades_.size() || Find(grenade.key) != nullptr) {
     return false;

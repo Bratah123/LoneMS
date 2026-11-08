@@ -34,6 +34,7 @@
 #include "game/field/field_config.h"
 #include "game/field/field_data.h"
 #include "game/field/field_state.h"
+#include "game/field/mirror_dungeon/mirror_dungeon.h"
 #include "game/field/move_path.h"
 #include "game/field/pool/drop_pool.h"
 #include "game/field/pool/summoned_pool.h"
@@ -357,6 +358,7 @@ void Field::AddUser(user::User& user, TransferTarget target,
   }
   user.socket().SendPacket(net::packets::field::SetQuickMoveInfo(
       QuickMoveInfosFor(*field_template_, util::NowUnixMillis())));
+  SendMirrorDungeonList(user, field_id());
   mob_pool_.SendEnterField(user);
   drop_pool_.SendEnterField(user, now);
   reactor_pool_.SendEnterField(user);
@@ -544,6 +546,7 @@ void Field::OnMobDead(const DeadMob& mob,
   for (const uint32_t killer : killers) {
     if (user::User* user = user_pool_.Find(killer); user != nullptr) {
       user->OnMobKilled(mob.mob_template->template_id(), 1);
+      GainMirrorWorldKillWp(*user, field_id());
     }
   }
   static_cast<void>(DropRewards(*mob.mob_template, mob.x, mob.y, mob.object_id,
@@ -684,6 +687,7 @@ std::optional<combat::AttackResult> Field::OnUserAttack(
     const size_t index = replay_targets[kept_index].index;
     if (replay.exact(index)) {
       kept.critical = replay.critical[index];
+      kept.replayed = true;
       continue;
     }
     std::array<int64_t, combat::kMaxAttackHits> bounds{};
@@ -786,6 +790,7 @@ std::optional<combat::AttackResult> Field::OnUserAttack(
         .critical = std::ranges::any_of(
             std::span(target.critical).first(request.hit_count),
             std::identity{}),
+        .replayed = target.replayed,
         .x = hit_x,
         .y = hit_y};
     if (damage.killed && user.field() != this) {

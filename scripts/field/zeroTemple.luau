@@ -1,0 +1,2 @@
+--!strict
+-- Zero's Temple (320000000), onUserEnter. Its story scenes are skipped on this server

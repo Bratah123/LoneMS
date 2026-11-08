@@ -12,25 +12,32 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 
 #include "db/character_repository.h"
 #include "game/character/character_data.h"
+#include "game/character/level.h"
 #include "game/constants/demon_constants.h"
 #include "game/constants/evan_constants.h"
 #include "game/constants/friend_constants.h"
 #include "game/constants/kanna_constants.h"
+#include "game/constants/phantom_constants.h"
 #include "game/constants/skill_constants.h"
+#include "game/constants/zero_constants.h"
 #include "game/inventory/inventory.h"
 #include "game/item/body_part.h"
 #include "game/item/item.h"
 #include "game/item/item_slot.h"
 #include "game/job/job.h"
+#include "game/skill/skill_id.h"
 #include "game/skill/skill_level.h"
+#include "game/skill/zero/zero.h"
 #include "net/packet.h"
 #include "util/ascii.h"
 #include "util/fixed_string.h"
 #include "wz/game_data.h"
 #include "wz/item_info.h"
+#include "wz/skill_info.h"
 #include "wz/wz_package.h"
 
 namespace lonems::game::character {
@@ -167,6 +174,12 @@ uint32_t GetStartFieldId(const NewCharacterPlan& plan) {
   }
   if (plan.job == job::JobId(job::Job::kKannaJr)) {
     return constants::kKannaStartFieldId;
+  }
+  if (job::IsZeroJob(plan.job)) {
+    return constants::kZeroStartFieldId;
+  }
+  if (plan.job == job::JobId(job::Job::kPhantomJr)) {
+    return static_cast<uint32_t>(constants::kPhantomStartFieldId);
   }
   if (plan.job != job::JobId(job::Job::kNovice)) {
     return kNewCharacterFieldId;
@@ -359,6 +372,100 @@ std::optional<AppliedSelection> ApplySelection(
     return std::nullopt;
   }
   return applied;
+}
+
+// The Type 1 pair in place of MakeCharInfo/10112's tutorial pair
+int32_t ZeroStartWeapon(const int32_t item_id) {
+  if (item_id == constants::kZeroTutorialAlphaWeapon) {
+    return constants::kZeroStartAlphaWeapon;
+  }
+  if (item_id == constants::kZeroTutorialBetaWeapon) {
+    return constants::kZeroStartBetaWeapon;
+  }
+  return item_id;
+}
+
+void SetZeroStartStats(db::Character& row) {
+  row.level = constants::kZeroStoryStartLevel;
+  row.str = constants::kZeroStartStr;
+  row.dex = constants::kZeroStartOtherStat;
+  row.int_ = constants::kZeroStartOtherStat;
+  row.luk = constants::kZeroStartOtherStat;
+  row.hp = constants::kZeroStartHp;
+  row.max_hp = constants::kZeroStartHp;
+  row.mp = constants::kZeroStartMp;
+  row.max_mp = constants::kZeroStartMp;
+}
+
+void LevelZeroToStart(CharacterStat& stat) {
+  const LevelUpGain gain = GetLevelUpGain(stat.job);
+  while (stat.level < constants::kZeroStartLevel) {
+    ++stat.level;
+    stat.ap = static_cast<int16_t>(stat.ap + gain.ap);
+    stat.max_hp += gain.max_hp;
+    stat.max_mp += gain.max_mp;
+    const LevelUpSp sp = GetLevelUpSp(stat.job, stat.sub_job, stat.level);
+    static_cast<void>(IncSp(stat, sp.book, sp.sp));
+  }
+  stat.hp = stat.max_hp;
+  stat.mp = stat.max_mp;
+}
+
+// AvatarLook::LoadZeroBeta 0x6BF4B0 defaults, the MakeCharInfo female set
+ZeroInfo MakeZeroStartInfo(const uint8_t skin, const CharacterStat& stat) {
+  ZeroInfo info;
+  info.sub_skin = skin;
+  info.sub_hp = stat.max_hp;
+  info.sub_max_hp = stat.max_hp;
+  info.sub_mp = stat.max_mp;
+  info.sub_max_mp = stat.max_mp;
+  return info;
+}
+
+bool IsZeroBookRoot(const int32_t skill_id) {
+  return std::ranges::contains(constants::kZeroSkillBookRoots,
+                               skill::GetSkillRoot(skill_id));
+}
+
+// The beginner skills, the locked ones of the start level and book masters
+void GrantZeroStartSkills(CharacterData& data) {
+  const auto grant_max = [&data](const std::span<const int32_t> skills) {
+    for (const int32_t skill_id : skills) {
+      if (const wz::SkillEntry* entry =
+              wz::SkillInfo::Get().GetSkill(skill_id)) {
+        data.SetSkillRecord(
+            {.skill_id = skill_id, .level = entry->max_level()});
+      }
+    }
+  };
+  grant_max(constants::kZeroCreationSkills);
+  grant_max(constants::kZeroTeardropSkills);
+  for (const skill::ZeroLockedSkill& locked : skill::GetZeroLockedSkills()) {
+    if (std::cmp_less_equal(locked.req_level, constants::kZeroStartLevel)) {
+      data.SetSkillRecord({.skill_id = locked.skill_id, .level = locked.level});
+    }
+  }
+  for (const wz::SkillEntry& entry : wz::SkillInfo::Get().skills()) {
+    if (IsZeroBookRoot(entry.skill_id()) && entry.master_level() > 0 &&
+        !entry.invisible() && entry.hyper() == 0 &&
+        job::IsSkillNeedMasterLevel(entry.skill_id())) {
+      data.SetSkillRecord(
+          {.skill_id = entry.skill_id(), .master_level = entry.master_level()});
+    }
+  }
+}
+
+// Every story gate counts as passed, as the story is skipped
+void MarkZeroStoryDone(CharacterData& data, const int64_t now_unix_millis) {
+  for (const constants::QuestIdRange range : constants::kZeroStoryQuests) {
+    for (uint32_t quest = range.first; quest <= range.last; ++quest) {
+      data.SetQuestComplete(static_cast<uint16_t>(quest), now_unix_millis);
+    }
+  }
+  for (const std::string_view key : constants::kZeroHiddenMapKeys) {
+    static_cast<void>(data.SetQuestEx(constants::kZeroHiddenMapQuestEx, key,
+                                      constants::kZeroHiddenMapOpen));
+  }
 }
 
 }  // namespace
@@ -662,12 +769,22 @@ CharacterData MakeNewCharacter(const NewCharacterPlan& plan,
     row.mp = constants::kKannaMaxMana;
     row.max_mp = constants::kKannaMaxMana;
   }
+  const bool zero = job::IsZeroJob(plan.job);
+  if (zero) {
+    SetZeroStartStats(row);
+  }
   row.save_seq = kNewCharacterSaveSeq;
   row.pvp_mode_level = constants::kPvpModeLevel;
   CharacterData data = CharacterData::FromRows(row, {}, {}, {}, {}, 0);
   data.mutable_ex().friend_max = constants::kDefaultFriendMax;
   if (job::IsKannaJob(plan.job)) {
     data.SetQuestComplete(constants::kKannaMarkerQuest, now_unix_millis);
+  }
+  if (zero) {
+    LevelZeroToStart(data.mutable_character_stat());
+    data.set_zero_info(MakeZeroStartInfo(plan.skin, data.character_stat()));
+    GrantZeroStartSkills(data);
+    MarkZeroStoryDone(data, now_unix_millis);
   }
   if (const int32_t original = skill::GetMissingOriginalLinkedSkill(data);
       original != 0) {
@@ -679,14 +796,16 @@ CharacterData MakeNewCharacter(const NewCharacterPlan& plan,
   int64_t sn = first_sn;
   for (const NewCharacterEquip& equip :
        std::span(plan.equips).first(plan.equip_count)) {
-    const wz::ItemTemplate* source = wz::ItemInfo::Get().GetItem(equip.item_id);
+    const int32_t item_id =
+        zero ? ZeroStartWeapon(equip.item_id) : equip.item_id;
+    const wz::ItemTemplate* source = wz::ItemInfo::Get().GetItem(item_id);
     if (source == nullptr) {
       continue;
     }
     equipped.Put({.position = static_cast<int16_t>(
                       -static_cast<int16_t>(equip.body_part)),
                   .sn = sn,
-                  .item = item::MakeItem(*source, equip.item_id, 1, sn, 0)});
+                  .item = item::MakeItem(*source, item_id, 1, sn, 0)});
     ++sn;
   }
   return data;

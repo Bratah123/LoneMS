@@ -133,8 +133,9 @@ struct SoulFragments {
   std::array<const field::Drop*, kMaxSoulFragmentsPerUser> drops{};
   for (const field::Drop& drop : field->drop_pool().drops()) {
     if (found.count < drops.size() &&
-        drop.IsSkillOwnedBy(user.character_id(), kSoulFragmentItemId,
-                            source) &&
+        (!request.has_soul_shear_drops ||
+         std::ranges::contains(request.soul_shear_drop_list(), drop.id)) &&
+        drop.IsSkillOwnedBy(user.character_id(), kSoulFragmentItemId, source) &&
         rect->Contains(field::FieldPoint{.x = drop.x, .y = drop.y},
                        kSoulShearRectSlack)) {
       drops[found.count++] = &drop;
@@ -161,8 +162,8 @@ struct SoulFragments {
           data.GetFoothold(user.position().foothold)) {
     return standing;
   }
-  const std::optional<field::FootholdPoint> below = field::GetFootholdUnderneath(
-      data, user.position().x, user.position().y);
+  const std::optional<field::FootholdPoint> below =
+      field::GetFootholdUnderneath(data, user.position().x, user.position().y);
   return below ? data.GetFoothold(below->foothold) : nullptr;
 }
 
@@ -200,10 +201,12 @@ LONEMS_SKILL_EVENT(SkillId::kKanna3SoulShear, SkillEvent::kAttackResolved) {
   }
 }
 
+// sub_15228E0 sends the cast even when FindDropInRect found no fragment
 LONEMS_ATTACK_GATE(SkillId::kKanna3SoulShear) {
-  if (FindSoulFragmentsInReach(user, request, skill).count == 0) {
+  if (request.target_count > 0 &&
+      FindSoulFragmentsInReach(user, request, skill).count == 0) {
     return AttackGate{.result = AttackGateResult::kRefuse,
-                      .reason = "a Soul Shear with no soul fragment in reach"};
+                      .reason = "a Soul Shear hit with no soul fragment"};
   }
   return AttackGate{.result = AttackGateResult::kAllow, .reason = {}};
 }

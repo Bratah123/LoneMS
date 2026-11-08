@@ -247,7 +247,9 @@ constexpr int32_t kGunBulletCategory = 233;
 constexpr int32_t kArrowClawItemId = 1472063;
 
 // The attacks only a server LP 411 starts: arrows, marks, mesos, blades
-constexpr std::array<int32_t, 11> kServerForceAtomSkills = {
+constexpr std::array<int32_t, 13> kServerForceAtomSkills = {
+    skill::SkillIdValue(skill::SkillId::kPhantom2CarteBlanche),
+    skill::SkillIdValue(skill::SkillId::kPhantom4CarteNoir),
     skill::SkillIdValue(skill::SkillId::kUnknownHunterSkill10),
     skill::SkillIdValue(skill::SkillId::kBowMasterEnchantedQuiver17),
     skill::SkillIdValue(skill::SkillId::kArchmageFirePoisonMegiddoFlameDummy),
@@ -870,6 +872,26 @@ void DecodeMistTail(net::InPacket& packet, AttackRequest& request) {
   request.erupted_area_count = count;
 }
 
+// sub_15228E0: u8 n, n x (u32 drop id, u16), then a u16, all after the dragon
+void DecodeSoulShearTail(net::InPacket& packet, AttackRequest& request) {
+  constexpr size_t kDropEntryBytes = sizeof(uint32_t) + sizeof(uint16_t);
+  if (!IsSoulShearSkill(request.skill_id) || packet.remaining() == 0) {
+    return;
+  }
+  const size_t count = packet.Decode1();
+  if (packet.failed() || count > kMaxSoulShearDrops ||
+      packet.remaining() != (count * kDropEntryBytes) + sizeof(uint16_t)) {
+    return;
+  }
+  for (size_t index = 0; index < count; ++index) {
+    request.soul_shear_drops[index] = packet.Decode4();
+    [[maybe_unused]] const uint16_t unknown_drop_value = packet.Decode2();
+  }
+  [[maybe_unused]] const uint16_t unknown_soul_shear_end = packet.Decode2();
+  request.soul_shear_drop_count = count;
+  request.has_soul_shear_drops = !packet.failed();
+}
+
 // TryDoingForceAtomAttack 0x1517480: the GetProperBulletPosition slot and item
 void DecodeUseBulletMelee(net::InPacket& packet, AttackRequest& request) {
   request.bullet_position = packet.Decode2();
@@ -973,6 +995,7 @@ AttackDecodeResult AttackRequest::Decode(net::InPacket& packet,
       return AttackDecodeResult::kMalformed;
     }
     DecodeMistTail(packet, *this);
+    DecodeSoulShearTail(packet, *this);
   }
   constexpr size_t kPointBytes = 4;
   // 0x1584CE0 writes the rect move last, after any job-specific point

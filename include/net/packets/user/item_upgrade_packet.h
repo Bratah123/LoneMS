@@ -35,6 +35,11 @@ struct ItemUpgradeEffect {
                                                     bool success,
                                                     int32_t item_id);
 
+// LP 451, CUser::ShowItemLuckyItemEffect 0x145EC60: the set the joker joins
+[[nodiscard]] OutPacket UserShowItemLuckyItemEffect(uint32_t character_id,
+                                                    bool success,
+                                                    int32_t set_item_id);
+
 // LP 452, CUser::ShowItemMemorialCubeEffect 0x145F3D0
 [[nodiscard]] OutPacket UserShowItemMemorialCubeEffect(uint32_t character_id,
                                                        bool success,

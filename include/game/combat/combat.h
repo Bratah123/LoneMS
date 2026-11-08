@@ -27,6 +27,8 @@ inline constexpr size_t kMaxAttackTargets = 15;
 inline constexpr size_t kMaxAttackHits = 15;
 // TryDoingMagicAttack 0x14FAE10 case 4 takes at most min(y, 10) mists
 inline constexpr size_t kMaxEruptedAreas = 10;
+// sub_15228E0 0x1522C56 aims at most min(attackCount, 20) fragments
+inline constexpr size_t kMaxSoulShearDrops = 20;
 
 enum class AttackType : uint8_t {
   kMelee,
@@ -66,6 +68,8 @@ struct AttackTarget {
   uint32_t mob_crc = 0;
   // abCritical as the server's replay found it, since the packet has none
   std::array<bool, kMaxAttackHits> critical{};
+  // The replay matched this target, so critical holds the client's flags
+  bool replayed = false;
 };
 
 // How far AttackRequest::Decode got
@@ -136,12 +140,19 @@ struct AttackRequest {
   // KMST TryDoingMagicAttack 0x192A823: Myst Eruption's u8 n, n x u32 area id
   std::array<uint32_t, kMaxEruptedAreas> erupted_areas{};
   size_t erupted_area_count = 0;
+  // sub_15228E0: the FindDropInRect fragments it aims at, sent after the dragon
+  bool has_soul_shear_drops = false;
+  std::array<uint32_t, kMaxSoulShearDrops> soul_shear_drops{};
+  size_t soul_shear_drop_count = 0;
 
   [[nodiscard]] std::span<const AttackTarget> target_list() const {
     return std::span(targets).first(target_count);
   }
   [[nodiscard]] std::span<const uint32_t> erupted_area_list() const {
     return std::span(erupted_areas).first(erupted_area_count);
+  }
+  [[nodiscard]] std::span<const uint32_t> soul_shear_drop_list() const {
+    return std::span(soul_shear_drops).first(soul_shear_drop_count);
   }
   [[nodiscard]] int64_t TotalDamage(const AttackTarget& target) const;
 
@@ -487,6 +498,8 @@ struct AttackTargetResult {
   bool killed = false;
   // A line the replay found critical
   bool critical = false;
+  // critical came from an exact replay, else it is unknown and false
+  bool replayed = false;
   // The server's position of the mob when the attack reached it
   int16_t x = 0;
   int16_t y = 0;

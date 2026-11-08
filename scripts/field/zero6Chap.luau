@@ -1,0 +1,2 @@
+--!strict
+-- [Mirror World] Ludibrium (327000000), onUserEnter. Its story scenes are skipped on this server

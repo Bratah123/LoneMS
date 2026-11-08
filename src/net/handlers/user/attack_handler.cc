@@ -11,6 +11,7 @@
 #include "game/field/field.h"
 #include "game/field/field_manager.h"
 #include "game/skill/skill.h"
+#include "game/skill/zero/zero_book.h"
 #include "net/packet.h"
 #include "net/packet_handler.h"
 #include "server/channel/channel_server.h"
@@ -249,6 +250,20 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserDestroyGrenade) {
     return;
   }
   client.OnDestroyGrenade(request);
+}
+
+// CGrenade::Update 0x8DA3C0
+LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserCreateAuraByGrenade) {
+  if (client.field() == nullptr) {
+    return;
+  }
+  game::combat::CreateAuraByGrenadeRequest request;
+  if (!request.Decode(packet)) {
+    util::LogWarn("[Channel] {} grenade aura malformed", client.character_id());
+    return;
+  }
+  game::skill::OnUserCreateAuraByGrenade(client, request,
+                                         std::chrono::steady_clock::now());
 }
 
 }  // namespace lonems::server

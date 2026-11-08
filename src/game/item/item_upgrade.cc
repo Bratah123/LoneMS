@@ -735,7 +735,8 @@ UpgradeRefusal CheckUpgradeToExItemEquipItem(const wz::ItemTemplate& flame,
   return std::nullopt;
 }
 
-std::optional<HammerRefusal> CheckHammerUpgrade(const UpgradeTarget& target) {
+std::optional<HammerRefusal> CheckHammerUpgrade(const UpgradeTarget& target,
+                                                const bool zero_window) {
   const ItemSlotEquip& equip = target.equip;
   const int32_t id = equip.base.item_id;
   if (std::ranges::contains(constants::kHammerBlockedItems, id)) {
@@ -746,7 +747,7 @@ std::optional<HammerRefusal> CheckHammerUpgrade(const UpgradeTarget& target) {
       IsInRange(id, 1113139, 2) || target.equip_item.tuc() <= 0 ||
       IsPetEquipItem(id) || equip.base.IsCashItem() ||
       target.equip_item.cash() != 0 || equip.IsVestige() ||
-      IsZeroWeaponItem(id)) {
+      IsZeroWeaponItem(id) != zero_window) {
     return HammerRefusal::kNotUpgradable;
   }
   if (equip.GetIucUsed() >= GetIucMax(target.equip_item)) {
@@ -862,8 +863,8 @@ UpgradeOutcome UseUpgradeItem(const wz::ItemTemplate& scroll,
   } else {
     out.result = ItemUpgradeResult::kFail;
     out.consume_scroll = !equip.HasAttribute(kScrollBarrierAttribute);
-    if (scroll.cursed() > 0 && Roll(rng, scroll.cursed()) &&
-        !equip.HasAttribute(kBarrierAttribute) &&
+    if (!target.indestructible && scroll.cursed() > 0 &&
+        Roll(rng, scroll.cursed()) && !equip.HasAttribute(kBarrierAttribute) &&
         !Roll(rng, rates.item_cursed_protect_r)) {
       out.result = ItemUpgradeResult::kDestroyed;
     } else if (slot_using && !equip.HasAttribute(kRucBarrierAttribute) &&
@@ -895,7 +896,8 @@ UpgradeOutcome UseHyperUpgradeItem(const wz::ItemTemplate& scroll,
         static_cast<uint8_t>(force != 0 ? force : out.equip.option.chuc + 1);
     return out;
   }
-  out.result = scroll.cursed() > 0 && Roll(rng, scroll.cursed())
+  out.result = !target.indestructible && scroll.cursed() > 0 &&
+                       Roll(rng, scroll.cursed())
                    ? ItemUpgradeResult::kDestroyed
                    : ItemUpgradeResult::kFail;
   return out;

@@ -63,8 +63,6 @@ constexpr uint8_t kMonsterBattleRankingCount = 0;
 // m_aCoreCircuit (10 entries) is slot type 0, m_aCoreInven (96) type 1
 constexpr uint8_t kCoreCircuit = 0;
 constexpr uint8_t kCoreInventory = 1;
-// ZeroInfo_Decode 0x6B9750: every field present
-constexpr uint16_t kZeroInfoAllFields = 0x3FF;
 constexpr int16_t kEquippedLast = 65;
 
 template <typename Count>
@@ -188,62 +186,76 @@ void DecodeItemList16(net::InPacket& packet, inventory::Inventory& inventory,
 }  // namespace
 
 void ZeroInfo::Encode(net::OutPacket& packet) const {
-  packet.Encode2(kZeroInfoAllFields);
-  packet.Encode1(is_beta ? 1 : 0);
-  packet.Encode4(static_cast<uint32_t>(sub_hp));
-  packet.Encode4(static_cast<uint32_t>(sub_mp));
-  packet.Encode1(sub_skin);
-  packet.Encode4(static_cast<uint32_t>(sub_hair));
-  packet.Encode4(static_cast<uint32_t>(sub_face));
-  packet.Encode4(static_cast<uint32_t>(sub_max_hp));
-  packet.Encode4(static_cast<uint32_t>(sub_max_mp));
-  packet.Encode4(zero_link_cash_part);
-  packet.Encode4(static_cast<uint32_t>(mix_base_hair_color));
-  packet.Encode4(static_cast<uint32_t>(mix_add_hair_color));
-  packet.Encode4(static_cast<uint32_t>(mix_hair_base_prob));
+  Encode(packet, zero_info::kAllFields);
+}
+
+void ZeroInfo::Encode(net::OutPacket& packet, const uint16_t fields) const {
+  packet.Encode2(fields);
+  if ((fields & zero_info::kIsBeta) != 0) {
+    packet.Encode1(is_beta ? 1 : 0);
+  }
+  if ((fields & zero_info::kSubHp) != 0) {
+    packet.Encode4(static_cast<uint32_t>(sub_hp));
+  }
+  if ((fields & zero_info::kSubMp) != 0) {
+    packet.Encode4(static_cast<uint32_t>(sub_mp));
+  }
+  if ((fields & zero_info::kSubSkin) != 0) {
+    packet.Encode1(sub_skin);
+  }
+  if ((fields & zero_info::kSubHair) != 0) {
+    packet.Encode4(static_cast<uint32_t>(sub_hair));
+  }
+  if ((fields & zero_info::kSubFace) != 0) {
+    packet.Encode4(static_cast<uint32_t>(sub_face));
+  }
+  if ((fields & zero_info::kSubMaxHp) != 0) {
+    packet.Encode4(static_cast<uint32_t>(sub_max_hp));
+  }
+  if ((fields & zero_info::kSubMaxMp) != 0) {
+    packet.Encode4(static_cast<uint32_t>(sub_max_mp));
+  }
+  if ((fields & zero_info::kLinkCashPart) != 0) {
+    packet.Encode4(zero_link_cash_part);
+  }
+  if ((fields & zero_info::kMixHair) != 0) {
+    packet.Encode4(static_cast<uint32_t>(mix_base_hair_color));
+    packet.Encode4(static_cast<uint32_t>(mix_add_hair_color));
+    packet.Encode4(static_cast<uint32_t>(mix_hair_base_prob));
+  }
 }
 
 // ZeroInfo_Decode 0x6B9750: one u16 of field flags, fields in bit order
 void ZeroInfo::Decode(net::InPacket& packet) {
-  constexpr uint16_t kIsBeta = 0x1;
-  constexpr uint16_t kSubHp = 0x2;
-  constexpr uint16_t kSubMp = 0x4;
-  constexpr uint16_t kSubSkin = 0x8;
-  constexpr uint16_t kSubHair = 0x10;
-  constexpr uint16_t kSubFace = 0x20;
-  constexpr uint16_t kSubMaxHp = 0x40;
-  constexpr uint16_t kSubMaxMp = 0x80;
-  constexpr uint16_t kLinkCashPart = 0x100;
-  constexpr uint16_t kMixHair = 0x200;
   const uint16_t fields = packet.Decode2();
-  if ((fields & kIsBeta) != 0) {
+  if ((fields & zero_info::kIsBeta) != 0) {
     is_beta = packet.Decode1() != 0;
   }
-  if ((fields & kSubHp) != 0) {
+  if ((fields & zero_info::kSubHp) != 0) {
     sub_hp = static_cast<int32_t>(packet.Decode4());
   }
-  if ((fields & kSubMp) != 0) {
+  if ((fields & zero_info::kSubMp) != 0) {
     sub_mp = static_cast<int32_t>(packet.Decode4());
   }
-  if ((fields & kSubSkin) != 0) {
+  if ((fields & zero_info::kSubSkin) != 0) {
     sub_skin = packet.Decode1();
   }
-  if ((fields & kSubHair) != 0) {
+  if ((fields & zero_info::kSubHair) != 0) {
     sub_hair = static_cast<int32_t>(packet.Decode4());
   }
-  if ((fields & kSubFace) != 0) {
+  if ((fields & zero_info::kSubFace) != 0) {
     sub_face = static_cast<int32_t>(packet.Decode4());
   }
-  if ((fields & kSubMaxHp) != 0) {
+  if ((fields & zero_info::kSubMaxHp) != 0) {
     sub_max_hp = static_cast<int32_t>(packet.Decode4());
   }
-  if ((fields & kSubMaxMp) != 0) {
+  if ((fields & zero_info::kSubMaxMp) != 0) {
     sub_max_mp = static_cast<int32_t>(packet.Decode4());
   }
-  if ((fields & kLinkCashPart) != 0) {
+  if ((fields & zero_info::kLinkCashPart) != 0) {
     zero_link_cash_part = packet.Decode4();
   }
-  if ((fields & kMixHair) != 0) {
+  if ((fields & zero_info::kMixHair) != 0) {
     mix_base_hair_color = static_cast<int32_t>(packet.Decode4());
     mix_add_hair_color = static_cast<int32_t>(packet.Decode4());
     mix_hair_base_prob = static_cast<int32_t>(packet.Decode4());

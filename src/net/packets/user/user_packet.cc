@@ -194,6 +194,20 @@ OutPacket UserEffectRemoteSkillSpecial(const uint32_t character_id,
   return packet;
 }
 
+OutPacket UserEffectLocalSkillSpecial(const int32_t skill_id) {
+  OutPacket packet = UserEffectLocal(UserEffectType::kSkillSpecial);
+  packet.Encode4(static_cast<uint32_t>(skill_id));
+  return packet;
+}
+
+OutPacket UserEffectRemoteSkillSpecial(const uint32_t character_id,
+                                       const int32_t skill_id) {
+  OutPacket packet =
+      UserEffectRemote(character_id, UserEffectType::kSkillSpecial);
+  packet.Encode4(static_cast<uint32_t>(skill_id));
+  return packet;
+}
+
 OutPacket UserEffectRemoteSkillAffected(const uint32_t character_id,
                                         const int32_t skill_id,
                                         const int32_t level) {
@@ -263,6 +277,14 @@ OutPacket UserEffectLocalReserved(const bool screen_coord, const int32_t r_x,
 
 OutPacket UserEffectLocalAvatarOriented(const std::string_view path) {
   OutPacket packet = UserEffectLocal(UserEffectType::kAvatarOriented);
+  packet.EncodeStr(path);
+  return packet;
+}
+
+OutPacket UserEffectRemoteAvatarOriented(const uint32_t character_id,
+                                         const std::string_view path) {
+  OutPacket packet =
+      UserEffectRemote(character_id, UserEffectType::kAvatarOriented);
   packet.EncodeStr(path);
   return packet;
 }
@@ -417,6 +439,12 @@ OutPacket DKTransformSkillSlotResult(const uint8_t slot, const int32_t skill_id,
 OutPacket DKTransformSkillSlotRefused() {
   OutPacket packet(opcode::Server::kDKTransformSkillSlotResult);
   packet.Encode1(kSkillSlotResultRefused);
+  return packet;
+}
+
+OutPacket IncJudgementStackResponse(const uint8_t count) {
+  OutPacket packet(opcode::Server::kIncJudgementStackResponse);
+  packet.Encode1(count);
   return packet;
 }
 

@@ -196,6 +196,7 @@ SummonedReplayInput MakeSummonedReplayInput(
                             GetSummonedMasteryAttackType(skill_id, job),
                             kNoMasterySkill, weapon.dual_dagger);
   input.magic_input = MakeMDamageInput(character, psd, skill_id);
+  input.magic_input.weapon_item_id = weapon.weapon_id;
   input.basic = &basic;
   if (session.additional != nullptr) {
     input.equip_upgrade = &session.additional->equip_upgrade;

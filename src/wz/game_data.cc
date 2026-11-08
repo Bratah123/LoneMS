@@ -268,6 +268,20 @@ WaitingLinesBossInfo LoadWaitingLinesBossInfo(const WzPackage& etc_wz) {
   return info;
 }
 
+MirrorDungeonInfo LoadMirrorDungeonInfo(const WzPackage& etc_wz,
+                                        const WzPackage& string_wz) {
+  MirrorDungeonInfo info = MirrorDungeonInfo::Load(etc_wz, string_wz);
+  util::LogInfo("[Wz] MirrorDungeonInfo: {} dungeons, {} stages.",
+                info.dungeons().size(), info.unit_count());
+  return info;
+}
+
+TimeGateInfo LoadTimeGateInfo(const WzPackage& etc_wz) {
+  TimeGateInfo info = TimeGateInfo::Load(etc_wz);
+  util::LogInfo("[Wz] TimeGateInfo: {} villages.", info.villages().size());
+  return info;
+}
+
 QuestInfo LoadQuestInfo(const WzPackage& package) {
   const auto start = std::chrono::steady_clock::now();
   QuestInfo info = QuestInfo::Load(package);
@@ -350,7 +364,11 @@ GameData::GameData(const WzConfig& config)
       inner_ability_info_(
           LoadInnerAbilityInfo(RequirePackage(packages_, "Etc.wz"))),
       waiting_lines_boss_info_(
-          LoadWaitingLinesBossInfo(RequirePackage(packages_, "Etc.wz"))) {
+          LoadWaitingLinesBossInfo(RequirePackage(packages_, "Etc.wz"))),
+      mirror_dungeon_info_(
+          LoadMirrorDungeonInfo(RequirePackage(packages_, "Etc.wz"),
+                                RequirePackage(packages_, "String.wz"))),
+      time_gate_info_(LoadTimeGateInfo(RequirePackage(packages_, "Etc.wz"))) {
   g_game_data = this;
 }
 

@@ -667,6 +667,28 @@ void RunReactorScript(ChannelServer& server, user::User& user,
   FinishScriptStep(server, user, *started);
 }
 
+bool RunNamedNpcScript(ChannelServer& server, user::User& user,
+                       const std::string_view name,
+                       const int32_t speaker_template_id) {
+  if (HasOpenConversation(server, user)) {
+    return false;
+  }
+  user.clear_conversation();
+  script::ConversationStart start =
+      MakeScriptStart(server, script::ScriptType::kNpc, name, user);
+  start.npc = script::ScriptSpeaker{.template_id = speaker_template_id};
+  const auto started = StartTrackedScript(server, std::move(start));
+  if (!started) {
+    if (started.error() == script::StartError::kScriptNotFound) {
+      util::LogInfo("[Script] add scripts/npc/{}.luau ({})", name,
+                    ConversationOwner(user));
+    }
+    return false;
+  }
+  FinishScriptStep(server, user, *started);
+  return true;
+}
+
 bool RunItemScript(ChannelServer& server, user::User& user,
                    const int16_t position, const int32_t item_id) {
   const wz::ItemTemplate* item = wz::ItemInfo::Get().GetItem(item_id);

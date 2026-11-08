@@ -129,6 +129,12 @@ std::string_view SkillEventName(const SkillEvent event) {
       return "kRepeatSkillState";
     case SkillEvent::kEquipChanged:
       return "kEquipChanged";
+    case SkillEvent::kTag:
+      return "kTag";
+    case SkillEvent::kZeroShareCashPart:
+      return "kZeroShareCashPart";
+    case SkillEvent::kZeroLastAssist:
+      return "kZeroLastAssist";
     case SkillEvent::kCount:
       break;
   }

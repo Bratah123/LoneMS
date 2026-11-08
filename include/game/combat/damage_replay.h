@@ -177,6 +177,7 @@ bool AddReplayVariant(AttackReplayInput& input, const ReplayVariant& variant);
 
 // The weapon and shield slots as the CalcDamage callers read them
 struct EquippedWeapon {
+  // The main form's CUser +0x7C0, a beta Zero's Lapis
   int32_t weapon_id = 0;
   int32_t shield_id = 0;
   int32_t weapon_type = 0;

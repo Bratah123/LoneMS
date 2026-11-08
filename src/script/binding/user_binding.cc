@@ -25,11 +25,14 @@
 #include "game/constants/android_constants.h"
 #include "game/field/field.h"
 #include "game/field/field_state.h"
+#include "game/field/mirror_dungeon/mirror_dungeon.h"
 #include "game/inventory/inventory.h"
 #include "game/inventory/inventory_change.h"
 #include "game/item/item_slot.h"
 #include "game/item/item_use.h"
+#include "game/item/zero_weapon.h"
 #include "game/pet/pet.h"
+#include "game/skill/zero/zero.h"
 #include "game/stat/basic_stat.h"
 #include "game/stat/character_temporary_stat.h"
 #include "script/binding/binding.h"
@@ -672,6 +675,44 @@ LONEMS_SCRIPT_METHOD(User, setAndroidLook, "(self, id: number) -> boolean") {
       ResolveUser(self, args.state()).SetAndroidLook(args.CheckInt(1)));
 }
 
+LONEMS_SCRIPT_METHOD(User, zeroInfo,
+                     "(self) -> { beta: boolean, subHp: number, subMp: "
+                     "number, subMaxHp: number, subMaxMp: number }") {
+  lua_State* state = args.state();
+  const game::character::ZeroInfo& info =
+      ResolveUser(self, state).character_data().zero_info();
+  lua_createtable(state, 0, 5);
+  lua_pushboolean(state, info.is_beta ? 1 : 0);
+  lua_setfield(state, -2, "beta");
+  lua_pushnumber(state, info.sub_hp);
+  lua_setfield(state, -2, "subHp");
+  lua_pushnumber(state, info.sub_mp);
+  lua_setfield(state, -2, "subMp");
+  lua_pushnumber(state, info.sub_max_hp);
+  lua_setfield(state, -2, "subMaxHp");
+  lua_pushnumber(state, info.sub_max_mp);
+  lua_setfield(state, -2, "subMaxMp");
+  return 1;
+}
+
+LONEMS_SCRIPT_METHOD(User, isZeroBeta, "(self) -> boolean") {
+  return args.Return(
+      game::skill::IsZeroBetaMain(ResolveUser(self, args.state())));
+}
+
+LONEMS_SCRIPT_METHOD(User, setZeroSubLook,
+                     "(self, skin: number, hair: number, face: number) -> "
+                     "boolean") {
+  const int32_t skin = args.CheckInt(1);
+  const int32_t hair = args.CheckInt(2);
+  const int32_t face = args.CheckInt(3);
+  if (!std::in_range<uint8_t>(skin)) {
+    return args.Return(false);
+  }
+  return args.Return(game::skill::SetZeroSubLook(
+      ResolveUser(self, args.state()), static_cast<uint8_t>(skin), hair, face));
+}
+
 LONEMS_SCRIPT_METHOD(User, revivePet,
                      "(self, sn: string, lifeItemId: number) -> boolean") {
   return args.Return(ResolveUser(self, args.state())
@@ -1073,6 +1114,52 @@ LONEMS_SCRIPT_METHOD(
   const int32_t duration_ms = CheckNonNegative(args, 3, "durationMs below 0");
   ResolveUser(self, args.state()).TutorSay(text, width, duration_ms);
   return ScriptArgs::Return();
+}
+
+LONEMS_SCRIPT_METHOD(User, wp, "(self) -> number") {
+  return args.Return(Stat(self, args).wp);
+}
+
+LONEMS_SCRIPT_METHOD(User, gainWp, "(self, amount: number) -> boolean") {
+  return args.Return(ResolveUser(self, args.state()).IncWp(args.CheckInt(1)));
+}
+
+LONEMS_SCRIPT_METHOD(User, zeroWeaponTier, "(self) -> number") {
+  return args.Return(ResolveUser(self, args.state()).GetZeroWeaponTier());
+}
+
+LONEMS_SCRIPT_METHOD(User, nextZeroWeaponLevel, "(self) -> number") {
+  const int32_t tier = ResolveUser(self, args.state()).GetZeroWeaponTier();
+  return args.Return(game::item::GetNextZeroWeaponLevel(tier).value_or(0));
+}
+
+LONEMS_SCRIPT_METHOD(User, upgradeZeroWeapon,
+                     "(self, keepUpgrades: boolean) -> boolean") {
+  return args.Return(
+      ResolveUser(self, args.state()).UpgradeZeroWeapon(args.OptBool(1, true)));
+}
+
+// LP 425 again for the user's town, the Dungeon Entrance NPC 2400023
+LONEMS_SCRIPT_METHOD(User, openMirrorDungeonList, "(self) -> ()") {
+  user::User& user = ResolveUser(self, args.state());
+  if (const game::field::Field* field = user.field()) {
+    game::field::SendMirrorDungeonList(user, field->field_id());
+  }
+  return ScriptArgs::Return();
+}
+
+// The field a nextDungeon (+n) or beforeDungeon (-n) portal leads to, or 0
+LONEMS_SCRIPT_METHOD(User, mirrorDungeonStage,
+                     "(self, offset: number) -> number") {
+  return args.Return(game::field::MirrorDungeonStageField(
+                         ResolveUser(self, args.state()), args.CheckInt(1))
+                         .value_or(0));
+}
+
+// The run's boss, once per boss stage. False outside one or when it came
+LONEMS_SCRIPT_METHOD(User, spawnMirrorDungeonBoss, "(self) -> boolean") {
+  return args.Return(
+      game::field::SpawnMirrorDungeonBoss(ResolveUser(self, args.state())));
 }
 
 }  // namespace lonems::script

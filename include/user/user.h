@@ -44,6 +44,7 @@
 #include "game/item/item_upgrade.h"
 #include "game/item/item_use.h"
 #include "game/item/nebulite.h"
+#include "game/item/zero_weapon.h"
 #include "game/mini_room/mini_room.h"
 #include "game/pet/pet.h"
 #include "game/quest/quest_act.h"
@@ -749,6 +750,7 @@ class User : public std::enable_shared_from_this<User> {
       int32_t field_id, std::chrono::steady_clock::time_point now);
 
   void OnMove(const FieldPosition& position) { position_ = position; }
+  void TakeAttackPosition(int16_t x, int16_t y);
 
   // The one StatChanged path every CharacterStat mutator ends in
   void SendStatChanged(uint64_t flags);
@@ -784,6 +786,13 @@ class User : public std::enable_shared_from_this<User> {
   [[nodiscard]] bool IncMaxMp(int32_t delta);
   // The base nMMP of a job whose MP is a server resource, one LP 44
   void SetBaseMaxMp(int32_t max_mp);
+  // HP and MP the client already applied itself, clamped, with no LP 44
+  void ApplyClientHpMp(int32_t hp, int32_t mp);
+  // Replaces ZeroInfo. Nonzero fields send LP 192 with those zero_info flags
+  void SetZeroInfo(const game::character::ZeroInfo& zero_info,
+                   uint16_t send_fields);
+  // False when WP would leave [0, int32 max]. LP 193 on a change
+  [[nodiscard]] bool IncWp(int32_t delta);
   [[nodiscard]] bool IncAp(int32_t delta);
   // SP of the current job level (ExtendSP book) or the single SP
   [[nodiscard]] bool IncSp(int32_t delta, bool show_message);
@@ -801,6 +810,8 @@ class User : public std::enable_shared_from_this<User> {
   [[nodiscard]] uint64_t AutoAssignBeginnerAp() const;
   // Lowers HP and MP to the computed max and returns the flags it changed
   [[nodiscard]] uint64_t ClampHpMpToMax();
+  // Rebuilds from the passive layer when the link level up tier changed
+  void RecalcStatsForLevelChange(uint8_t old_level);
 
   // CP 222 / 223 / 225. The first two always answer to unlock the client
   void OnAbilityUpRequest(uint64_t flag);
@@ -828,6 +839,15 @@ class User : public std::enable_shared_from_this<User> {
   [[nodiscard]] bool RemoveSkill(int32_t skill_id);
   // Every owned or job book skill, hyper included, to its max. One LP 49
   size_t MaxSkills();
+  // CharacterData::SetStealMemory 0x16DD770: the row and a permanent record
+  void SetStealMemory(uint8_t job_level, uint8_t slot, int32_t skill_id,
+                      int32_t level, int32_t master_level);
+  // CharacterData::RemoveStealMemory 0x16D9C90: the row, record and pairs
+  bool RemoveStealMemory(uint8_t job_level, uint8_t slot);
+  // Every row, record and pair, how many rows went
+  size_t ClearStealMemories();
+  // mStealSkillInfo of the memory skill, 0 erases the pair
+  void SetStealSkill(int32_t memory_skill_id, int32_t stolen_skill_id);
 
   // CP 253 and the quest bindings. Each answers the client itself
   [[nodiscard]] QuestActOutcome StartQuest(const wz::QuestTemplate& quest,
@@ -1645,6 +1665,25 @@ class User : public std::enable_shared_from_this<User> {
   void RefuseEquipmentEnchant(std::string_view request, std::string_view why);
   // LP 596. False below the enchant window's level for that type
   [[nodiscard]] bool OpenUI(uint16_t ui_type) const;
+  // CP 536 after the window's 1 s gauge: LP 1199 sends the selected item
+  void OnEgoEquipGaugeComplete(std::chrono::steady_clock::time_point now);
+  // CP 537 after the cost dialog: Change Potential on both weapons, LP 1202
+  void OnEgoEquipCreateUpgradeItem(uint32_t index,
+                                   std::chrono::steady_clock::time_point now);
+  // CP 538: LP 1200 for the cost slot
+  void OnEgoEquipCostRequest(uint32_t index, bool confirm);
+  // CP 540: LP 1201 for the item dropped on the window
+  void OnEgoEquipCheckUpgradeItem(game::inventory::InventoryType tab,
+                                  int16_t position, uint32_t visible_index);
+  // CP 313, exclusive: a lucky item's set on the weapons, LP 42 every path
+  void OnLuckyItemUseRequest(int16_t position, int16_t equip_position,
+                             std::chrono::steady_clock::time_point now);
+  // The worn Zero weapon tier, -1 without the pair
+  [[nodiscard]] int32_t GetZeroWeaponTier() const;
+  // Both weapons to the next tier when the level allows, in one LP 42
+  [[nodiscard]] bool UpgradeZeroWeapon(bool keep_upgrades);
+  // Both weapons replaced by fresh items of the tier
+  [[nodiscard]] bool SetZeroWeaponTier(int32_t tier);
 
  private:
   // The gates every upgrade request passes first, nullopt when it may go on
@@ -1704,6 +1743,9 @@ class User : public std::enable_shared_from_this<User> {
   // An Equip tab slot, or the Zero weapon UI position for a Zero
   [[nodiscard]] std::expected<game::item::UpgradeTarget, std::string_view>
   FindSocketTarget(int32_t position) const;
+  // Puts both weapons of the pair, one kAdd each, then the pair's look
+  [[nodiscard]] bool ReplaceZeroWeapons(const game::item::ItemSlotEquip& lazuli,
+                                        const game::item::ItemSlotEquip& lapis);
   // LP 458: success to the field, a refusal to the user only
   void ShowNebuliteEffect(bool success, std::string_view chat_line);
   // The reveal fee by Insight, what the Red and Black Cube charge too
@@ -1960,6 +2002,8 @@ class User : public std::enable_shared_from_this<User> {
   game::stat::ForcedStat forced_stat_;
   bool tutor_hired_ = false;
   game::stat::PassiveSkillData passive_skill_data_;
+  // GetPassiveSkillData 0x1492DD0 bSub: the standby Zero form's, else null
+  std::unique_ptr<game::stat::PassiveSkillData> zero_sub_passive_skill_data_;
   // Built against the old bonus, then swapped in, so no rebuild allocates
   game::character::SkillLevelBonus skill_level_bonus_scratch_;
   game::stat::AdditionalItemEffect additional_item_effect_;
@@ -2073,6 +2117,7 @@ class User : public std::enable_shared_from_this<User> {
     std::optional<PendingRoll> socket_create_roll;
   };
   EquipmentEnchantSession enchant_session_;
+  game::item::ZeroWeaponSession zero_weapon_session_;
   game::chat::ChatHelper chat_helper_;
   // CConfig m_option.bGameOpt_Party, reported by CP 324 after SetField
   bool party_invitable_ = false;

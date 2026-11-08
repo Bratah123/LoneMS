@@ -132,6 +132,8 @@ struct PassiveSkillContext {
   ApplySkill ps_enchant_skill{};
   // Unix millis of this rebuild, which the QuestEx 14489 name tag expiry reads
   int64_t now = 0;
+  // 0x152C360 builds both Zero forms: true for the form ZeroInfo is not in
+  bool zero_sub = false;
 };
 
 // PassiveSkillData (KMST layout): every passive skill's level data summed

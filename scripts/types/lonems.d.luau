@@ -231,6 +231,7 @@ declare class User
     function gainPetTameness(self, slot: number, amount: number): boolean
     function gainSp(self, amount: number, showMessage: boolean?): boolean
     function gainStr(self, amount: number): boolean
+    function gainWp(self, amount: number): boolean
     function giveItemBuff(self, itemId: number, stat: string, value: number, seconds: number): boolean
     function hasFamiliar(self, familiarId: number): boolean
     function hasItem(self, itemId: number, count: number?): boolean
@@ -239,13 +240,17 @@ declare class User
     function increaseAllianceCapacity(self): string
     function increaseGuildCapacity(self): string
     function isWearing(self, itemId: number): boolean
+    function isZeroBeta(self): boolean
     function itemCount(self, itemId: number): number
     function message(self, text: string, kind: ("system" | "notice" | "gameDesc")?): ()
+    function mirrorDungeonStage(self, offset: number): number
     function monologue(self, text: string, last: boolean?): ()
     function monsterCardCount(self): number
+    function nextZeroWeaponLevel(self): number
     function oneTimeAction(self, action: number, repeatMs: number?): boolean
     function openGuildCreate(self): ()
     function openGuildMark(self): ()
+    function openMirrorDungeonList(self): ()
     function openNpc(self, templateId: number): never
     function openUI(self, uiType: number): boolean
     function partyMembers(self, sameField: boolean?): { number }
@@ -261,6 +266,7 @@ declare class User
     function removeSkill(self, skill: number): boolean
     function resetAp(self, stat: string): boolean
     function resetForcedStat(self): ()
+    function resetFuncKey(self, skill: number): ()
     function revivePet(self, sn: string, lifeItemId: number): boolean
     function rollNebuliteBox(self): number
     function screenEffect(self, path: string): ()
@@ -271,6 +277,7 @@ declare class User
     function setFace(self, face: number): boolean
     function setFaceOff(self, itemId: number): boolean
     function setForcedStat(self, stats: { str: number?, dex: number?, int: number?, luk: number?, pad: number?, pdd: number?, mad: number?, mdd: number?, acc: number?, eva: number?, speed: number?, jump: number?, speedMax: number? }): ()
+    function setFuncKeySkill(self, skill: number, key: number): ()
     function setHair(self, hair: number): boolean
     function setInGameDirectionMode(self, set: boolean?, options: { blackFrame: boolean?, frameArg: number? }?): ()
     function setJob(self, job: number): boolean
@@ -278,6 +285,7 @@ declare class User
     function setSkin(self, skin: number): boolean
     function setStandAlone(self, on: boolean): ()
     function setVanish(self, on: boolean): boolean
+    function setZeroSubLook(self, skin: number, hair: number, face: number): boolean
     function showAdditionalEffect(self): boolean
     function showAvatarOriented(self, path: string): ()
     function showDirectionEffect(self, path: string, durationMs: number, x: number, y: number, options: { z: number?, npc: number?, screenLayer: boolean?, faceLayer: boolean? }?): boolean
@@ -285,15 +293,20 @@ declare class User
     function showNpc(self, templateId: number, view: boolean, nameTag: boolean?): boolean
     function showReservedEffect(self, scene: string): boolean
     function skillLevel(self, skillId: number): number
+    function spawnMirrorDungeonBoss(self): boolean
     function speaker(self, templateId: number): Npc
     function teachSkill(self, skill: number, level: number, masterLevel: number?): boolean
     function tremble(self, heavy: boolean, delayMs: number, force: number): ()
     function tutorHint(self, index: number, durationMs: number): ()
     function tutorSay(self, text: string, width: number, durationMs: number): ()
     function unlockInnerAbility(self): boolean
+    function upgradeZeroWeapon(self, keepUpgrades: boolean): boolean
     function validLooks(self, ids: {number}): {number}
     function warp(self, fieldId: number, portal: (number | string)?): never
     function wearNewEquip(self, itemId: number): boolean
+    function wp(self): number
+    function zeroInfo(self): { beta: boolean, subHp: number, subMp: number, subMaxHp: number, subMaxMp: number }
+    function zeroWeaponTier(self): number
 end
 
 declare function log(message: string): ()

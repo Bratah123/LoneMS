@@ -6,6 +6,7 @@
 #include <string_view>
 
 #include "game/character/character_data.h"
+#include "game/skill/heroes/phantom/steal.h"
 #include "game/skill/skill_level.h"
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/secondary_stat.h"
@@ -69,6 +70,41 @@ enum class SkillUseResult : uint8_t {
 };
 // LP 54
 [[nodiscard]] OutPacket SkillUseResultPacket(SkillUseResult result);
+
+// CWvsContext::OnResultStealSkillList 0x16DF350, a result other than kSuccess
+[[nodiscard]] OutPacket ResultStealSkillListRefused(
+    uint32_t target_character_id, game::skill::StealSkillListResult result);
+// 0x16DF350 result 4: the target's job and the skills it may lose
+[[nodiscard]] OutPacket ResultStealSkillList(uint32_t target_character_id,
+                                             int32_t target_job,
+                                             std::span<const int32_t> skills);
+
+// CWvsContext::OnChangeStealMemoryResult 0x16DEA40 type 0
+struct StealMemorySet {
+  int32_t job_level = 0;
+  int32_t slot = 0;
+  int32_t skill_id = 0;
+  int32_t level = 0;
+  int32_t master_level = 0;
+};
+[[nodiscard]] OutPacket ChangeStealMemorySet(const StealMemorySet& set);
+// 0x16DEA40 types 1 and 2, a notice and the steal window closed
+[[nodiscard]] OutPacket ChangeStealMemoryRefused(
+    game::skill::ChangeStealMemoryType type);
+// 0x16DEA40 type 3, CharacterData::RemoveStealMemory 0x16D9C90
+[[nodiscard]] OutPacket ChangeStealMemoryRemove(int32_t job_level,
+                                                int32_t slot);
+// 0x16DEA40 type 5, sent with no request: excl_reset stays 0
+[[nodiscard]] OutPacket ChangeStealMemoryClearAll();
+
+// CWvsContext::OnResultSetStealSkill 0x16D3560, stolen 0 erases the key
+[[nodiscard]] OutPacket ResultSetStealSkill(int32_t memory_skill_id,
+                                            int32_t stolen_skill_id);
+
+// CWvsContext::FunckeySetByScriptOnSkill 0x16D6970, which sends CP 346
+[[nodiscard]] OutPacket FunckeySetByScript(int32_t skill_id, uint32_t key);
+// CWvsContext::FunckeyResetByScriptOnSkill 0x16CD240: every key of the skill
+[[nodiscard]] OutPacket FunckeyResetByScript(int32_t skill_id);
 
 }  // namespace lonems::net::packets::wvs_context
 

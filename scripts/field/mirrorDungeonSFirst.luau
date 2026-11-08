@@ -1,0 +1,2 @@
+--!strict
+-- A mirror dungeon stage, onFirstUserEnter. Map.wz life places the stage's mobs, the run counts the clear

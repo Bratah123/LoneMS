@@ -38,6 +38,8 @@ using UpgradeRefusal = std::optional<std::string_view>;
 struct UpgradeTarget {
   const ItemSlotEquip& equip;
   const wz::ItemTemplate& equip_item;
+  // A worn Zero weapon pair: a destroy roll fails like a plain failure
+  bool indestructible = false;
 };
 
 // The slots a scroll failure used up, which Clean Slate gives back
@@ -74,9 +76,9 @@ struct UpgradeTarget {
     const wz::ItemTemplate& flame, bool flame_protected,
     const UpgradeTarget& target, int32_t job_id);
 
-// CDraggableItem::PutItem(CUIGoldHammer*) 0x6DD6C0 and the button checks
+// PutItem(CUIGoldHammer*) 0x6DD6C0, or CUIEgoEquip 0xE9AAE0 for Zero weapons
 [[nodiscard]] std::optional<constants::HammerRefusal> CheckHammerUpgrade(
-    const UpgradeTarget& target);
+    const UpgradeTarget& target, bool zero_window);
 
 // The guild skill rates (PassiveSkillData) a scroll roll reads, in percent
 struct UpgradeRates {

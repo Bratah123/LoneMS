@@ -19,6 +19,7 @@
 #include <utility>
 #include <vector>
 
+#include "game/constants/phantom_constants.h"
 #include "game/constants/reward_constants.h"
 #include "game/item/item.h"
 #include "game/stat/basic_stat.h"
@@ -499,6 +500,26 @@ std::optional<RewardRoll> RollStealItem(const RewardInfo& info,
   return std::nullopt;
 }
 
+namespace {
+
+// No client code reads Malheur's or Final Judgment Draw's drop rate
+int32_t GetJudgementDropR(const stat::TemporaryStats& temporary) {
+  int32_t rate = 0;
+  if (temporary.GetValue(Cts::kJudgement) ==
+      std::to_underlying(constants::JudgementCard::kMalheur)) {
+    rate +=
+        temporary.GetExtra(Cts::kJudgement, constants::kJudgementValueExtra);
+  }
+  if (temporary.GetValue(Cts::kFinalJudgement) ==
+      constants::kFinalJudgementActive) {
+    rate += temporary.GetExtra(Cts::kFinalJudgement,
+                               constants::kFinalJudgementDropExtra);
+  }
+  return rate;
+}
+
+}  // namespace
+
 UserRewardBonus GetUserRewardBonus(const stat::TemporaryStats& temporary,
                                    const stat::PassiveSkillData& psd,
                                    const stat::SecondaryStat& secondary) {
@@ -513,7 +534,8 @@ UserRewardBonus GetUserRewardBonus(const stat::TemporaryStats& temporary,
       .item_option_exp_r = secondary.inc_exp_r(),
       .meso_r = temporary.GetValue(Cts::kMesoUpByItem) + drop_rate +
                 psd.meso_r + secondary.meso_up_by_item(),
-      .drop_r = drop_rate + psd.drop_r + secondary.item_up_by_item(),
+      .drop_r = drop_rate + GetJudgementDropR(temporary) + psd.drop_r +
+                secondary.item_up_by_item(),
       .item_up = {}};
   const int32_t item_up = temporary.GetValue(Cts::kItemUpByItem);
   if (item_up == 0) {
