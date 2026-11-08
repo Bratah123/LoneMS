@@ -18,17 +18,11 @@ enum class ConsumeResult : int32_t {
   kNotUsable = 2,
   kNoHp = 3,
   kNoMp = 4,
-  // moneyCon above the character's money
   kNoMoney = 5,
-  // ComboCounter not above the orbs Panic or Puncture spend
   kNoComboOrb = 6,
-  // SurplusSupply below a Xenon skill's powerCon
   kNoSurplusSupply = 7,
-  // SoulMP below a soul skill's soulmpCon
   kNoSoulMp = 8,
-  // The Aran combo below get_required_combo_count 0xCDFDD0
   kNoAranCombo = 9,
-  // The client returns the itemCon id itself, past every other code
   kNoItem = 10,
 };
 [[nodiscard]] std::string_view ConsumeResultName(ConsumeResult result);
