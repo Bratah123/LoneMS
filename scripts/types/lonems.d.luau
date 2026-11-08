@@ -59,19 +59,48 @@ end
 declare class Npc
     id: number
     function askAccept(self, text: string, options: DialogOptions?): boolean
+    function askAcceptDualIllustration(self, text: string, firstId: number, firstFace: number, secondId: number, secondFace: number): boolean
+    function askAcceptIllustration(self, text: string, illustrationId: number, face: number, side: number?): boolean
     function askActionPetEvolution(self, pets: {string}): string
+    function askAndroid(self, text: string, candidates: {number}): number
+    function askAngelicBuster(self): boolean
     function askAvatar(self, text: string, candidates: {number}): number
+    function askAvatarNoEcho(self, text: string, candidates: {number}): number
+    function askAvatarRecolor(self, text: string, candidates: {number}): number
+    function askAvatarZero(self, text: string, alpha: {number}, beta: {number}): {number}
+    function askBoxText(self, text: string, defaultText: string, columns: number, lines: number): string
+    function askBoxTextBgImg(self, bgType: number, text: string, defaultText: string, columns: number, lines: number, param376: number, param380: number): string
+    function askCustomMixHair(self, text: string, zeroMode: number, mixRatio: number): {number}
+    function askCustomMixHairAndProb(self, text: string, zeroMode: number, mixRatio: number): {number}
+    function askIcQuiz(self, question: string, hint: string, timeLimit: number): string
     function askMenu(self, text: string, choices: {string}, options: DialogOptions?): number
+    function askMenuDualIllustration(self, text: string, firstId: number, firstFace: number, secondId: number, secondFace: number): number
+    function askMenuIllustration(self, text: string, illustrationId: number, face: number, side: number?): number
     function askMenuText(self, text: string, options: DialogOptions?): number
+    function askMixHair(self, text: string, mixColors: {number}, hair: number): boolean
+    function askMixHairExZero(self, text: string, mixColors: {number}, alphaHair: number, betaHair: number): boolean
     function askNumber(self, text: string, default: number, min: number, max: number): number
+    function askNumberKeypad(self, result: number): string
     function askPet(self, text: string, pets: {string}): string
     function askPetAll(self, text: string, pets: {string}, flag: boolean?): string
+    function askQuiz(self, title: string, problem: string, hint: string, minLength: number, maxLength: number, timeLimit: number): string
+    function askScreenShinningStarMsg(self): string
     function askSelectMenu(self, dlgType: number, default: number): number
+    function askSlideMenu(self, slideType: number, default: number, buttons: string, selections: {number}): number
+    function askSpeedQuiz(self, quizType: number, objectId: number, correct: number, remaining: number, timeLimit: number): string
     function askText(self, text: string, defaultText: string, minLength: number, maxLength: number): string
+    function askUnknownAvatar35(self, text: string, candidates: {number}): boolean
+    function askUnknownAvatar36(self, text: string, firstSlot: number, first: {number}, secondSlot: number, second: {number}): boolean
+    function askUserSurvey(self, surveyType: number, showEndButton: boolean, text: string): string
+    function askWeaponBox(self, text: string, echo: number, items: {number}): number
     function askYesNo(self, text: string, options: DialogOptions?): boolean
+    function askYesNoDualIllustration(self, text: string, firstId: number, firstFace: number, secondId: number, secondFace: number): boolean
+    function askYesNoIllustration(self, text: string, illustrationId: number, face: number, side: number?): boolean
     function openShop(self, shopId: number?): ()
     function openStoreBank(self): ()
     function openTrunk(self): ()
+    function sayDualIllustration(self, text: string, firstId: number, firstFace: number, secondId: number, secondFace: number, prev: boolean?, next: boolean?): boolean
+    function sayIllustration(self, text: string, illustrationId: number, face: number, side: number?, prev: boolean?, next: boolean?): boolean
     function sayImage(self, path: string | {string}): ()
     function sayNext(self, text: string, options: DialogOptions?): ()
     function sayNextPrev(self, text: string, options: DialogOptions?): ()

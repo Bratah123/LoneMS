@@ -74,4 +74,15 @@ int32_t ShownAvatarCandidate(const std::span<const int32_t> candidates,
          kHairColorDivisor * (chosen / kHairColorDivisor);
 }
 
+int32_t ShownRecoloredCandidate(const std::span<const int32_t> candidates,
+                                const size_t index,
+                                const int32_t current_hair) {
+  const int32_t chosen = candidates[index];
+  if (candidates.front() / kLookKindDivisor != kHairLookKind) {
+    return chosen;
+  }
+  return current_hair % kHairColorDivisor +
+         kHairColorDivisor * (chosen / kHairColorDivisor);
+}
+
 }  // namespace lonems::game::character

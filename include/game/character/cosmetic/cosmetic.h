@@ -21,6 +21,10 @@ enum class LookKind : uint8_t { kSkin, kFace, kHair };
 [[nodiscard]] int32_t ShownAvatarCandidate(std::span<const int32_t> candidates,
                                            size_t index, int32_t current_hair);
 
+// OnAskAvatarRecolor 0xC470B0 passes SetUtilDlgEx_AVATAR a8 0: recolour
+[[nodiscard]] int32_t ShownRecoloredCandidate(
+    std::span<const int32_t> candidates, size_t index, int32_t current_hair);
+
 }  // namespace lonems::game::character
 
 #endif  // LONEMS_GAME_CHARACTER_COSMETIC_COSMETIC_H_

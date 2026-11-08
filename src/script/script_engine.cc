@@ -17,6 +17,7 @@
 #include <type_traits>
 #include <utility>
 #include <variant>
+#include <vector>
 
 #include "game/field/field_instance.h"
 #include "net/packet.h"
@@ -450,6 +451,12 @@ AnswerResult ScriptEngine::Answer(const ConversationHandle handle,
               lua_pushboolean(thread, value ? 1 : 0);
             } else if constexpr (std::is_same_v<T, int32_t>) {
               lua_pushinteger(thread, value);
+            } else if constexpr (std::is_same_v<T, std::vector<int32_t>>) {
+              lua_createtable(thread, static_cast<int>(value.size()), 0);
+              for (size_t i = 0; i < value.size(); ++i) {
+                lua_pushinteger(thread, value[i]);
+                lua_rawseti(thread, -2, static_cast<int>(i + 1));
+              }
             } else {
               lua_pushlstring(thread, value.data(), value.size());
             }
