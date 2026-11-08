@@ -52,6 +52,7 @@ struct FieldChannel {
   // Swapped by !reload fields, then every loaded field reloads its NPCs
   std::shared_ptr<const FieldDataInfo> field_data;
   util::Rng* rng = nullptr;
+  BroadcastQueue* broadcast_queue = nullptr;
 };
 
 // A CP 641 MobMove request, decoded by the handler

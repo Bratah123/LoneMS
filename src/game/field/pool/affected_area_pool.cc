@@ -23,6 +23,19 @@ namespace {
 constexpr int32_t kAssistHuntingSkill =
     skill::SkillIdValue(skill::SkillId::kWildHunter3HuntingAssistantUnit);
 
+std::optional<AffectedAreaRect> MirrorRect(const AffectedAreaRect& offsets,
+                                           const FieldPoint point,
+                                           const bool left) {
+  if (offsets.left >= offsets.right || offsets.top >= offsets.bottom) {
+    return std::nullopt;
+  }
+  return AffectedAreaRect{
+      .left = point.x + (left ? offsets.left : -offsets.right),
+      .top = point.y + offsets.top,
+      .right = point.x + (left ? offsets.right : -offsets.left),
+      .bottom = point.y + offsets.bottom};
+}
+
 }  // namespace
 
 bool AffectedAreaRect::Contains(const FieldPoint point,
@@ -34,14 +47,20 @@ bool AffectedAreaRect::Contains(const FieldPoint point,
 std::optional<AffectedAreaRect> MakeSkillRect(const wz::SkillLevelData& data,
                                               const FieldPoint point,
                                               const bool left) {
-  if (data.lt_x() >= data.rb_x() || data.lt_y() >= data.rb_y()) {
-    return std::nullopt;
-  }
-  return AffectedAreaRect{
-      .left = point.x + (left ? data.lt_x() : -data.rb_x()),
-      .top = point.y + data.lt_y(),
-      .right = point.x + (left ? data.rb_x() : -data.lt_x()),
-      .bottom = point.y + data.rb_y()};
+  return MirrorRect({.left = data.lt_x(),
+                     .top = data.lt_y(),
+                     .right = data.rb_x(),
+                     .bottom = data.rb_y()},
+                    point, left);
+}
+
+std::optional<AffectedAreaRect> MakeSkillSecondRect(
+    const wz::SkillLevelData& data, const FieldPoint point, const bool left) {
+  return MirrorRect({.left = data.lt2_x(),
+                     .top = data.lt2_y(),
+                     .right = data.rb2_x(),
+                     .bottom = data.rb2_y()},
+                    point, left);
 }
 
 std::optional<AffectedAreaPhase> GetAffectedAreaPhase(

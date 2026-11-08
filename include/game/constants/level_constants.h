@@ -142,6 +142,8 @@ inline constexpr SpSchedule kSingleSpSchedule = {
     .first_level = 10, .bands = kSingleSpBands, .stages = {}};
 // Max HP or MP one AP adds
 inline constexpr int32_t kApMaxHpMpGain = 20;
+// get_IncValArray 0xD0142C AP row 0x1B0AC00: a Demon Avenger's Max HP per AP
+inline constexpr int32_t kDAvengerApMaxHpGain = 30;
 // Mesos a character can hold
 inline constexpr int64_t kMaxMoney = 9'999'999'999;
 // GW_CharacterStat keeps str, dex, int and luk in a short

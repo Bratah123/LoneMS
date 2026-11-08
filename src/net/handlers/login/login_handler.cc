@@ -110,7 +110,7 @@ struct WorldSelection {
 
   [[nodiscard]] db::CharacterOwner owner() const {
     return {.account_id = account.id(),
-            .world_id = static_cast<uint8_t>(world.world_id)};
+            .world_id = std::to_underlying(world.world_id)};
   }
 };
 
@@ -156,10 +156,10 @@ bool RefuseWithoutPic(LoginClient& client, const WorldSelection& selection,
   return true;
 }
 
-void SendDeleteReply(LoginClient& client, const uint32_t character_id,
-                     const auto& reply,
+void SendDeleteReply(LoginClient& client, const LoginRequest request,
+                     const uint32_t character_id, const auto& reply,
                      const db::Result<DeleteOutcome>& outcome) {
-  client.set_request_pending(false);
+  client.EndRequest(request);
   if (WorldSelected(client).has_value()) {
     client.socket().SendPacket(reply(character_id, outcome));
   }
@@ -168,7 +168,7 @@ void SendDeleteReply(LoginClient& client, const uint32_t character_id,
 // change() matches only the account's own world
 template <typename Change, typename Reply>
 void RunCharacterDeleteChange(LoginServer& server, LoginClient& client,
-                              uint32_t character_id,
+                              const LoginRequest request, uint32_t character_id,
                               const WorldSelection& selection,
                               const GuildMasterRule guild_master, Change change,
                               Reply reply) {
@@ -193,10 +193,10 @@ void RunCharacterDeleteChange(LoginServer& server, LoginClient& client,
         }
         return *changed ? DeleteOutcome::kDone : DeleteOutcome::kNotFound;
       },
-      [weak = client.weak_from_this(), character_id,
+      [weak = client.weak_from_this(), request, character_id,
        reply = std::move(reply)](const db::Result<DeleteOutcome>& outcome) {
         net::RunForClient(kServerName, weak, [&](LoginClient& locked) {
-          SendDeleteReply(locked, character_id, reply, outcome);
+          SendDeleteReply(locked, request, character_id, reply, outcome);
         });
       });
 }
@@ -204,14 +204,15 @@ void RunCharacterDeleteChange(LoginServer& server, LoginClient& client,
 // The PIC is checked first, on the password hash threads
 template <typename Change, typename Reply>
 void RunCharacterDeleteRequest(LoginServer& server, LoginClient& client,
+                               const LoginRequest request,
                                uint32_t character_id,
                                const WorldSelection& selection,
                                std::optional<std::string> pic,
                                const GuildMasterRule guild_master,
                                Change change, Reply reply) {
-  client.set_request_pending(true);
+  client.BeginRequest(request);
   if (!pic) {
-    RunCharacterDeleteChange(server, client, character_id, selection,
+    RunCharacterDeleteChange(server, client, request, character_id, selection,
                              guild_master, std::move(change), std::move(reply));
     return;
   }
@@ -220,21 +221,21 @@ void RunCharacterDeleteRequest(LoginServer& server, LoginClient& client,
       [pic_hash = selection.account.pic_hash(), pic = std::move(*pic)] {
         return util::VerifyPassword(pic_hash, pic);
       },
-      [&server, weak = client.weak_from_this(), character_id, guild_master,
-       change = std::move(change),
+      [&server, weak = client.weak_from_this(), request, character_id,
+       guild_master, change = std::move(change),
        reply = std::move(reply)](const std::optional<bool> verified) mutable {
         net::RunForClient(kServerName, weak, [&](LoginClient& locked) {
           const std::optional<WorldSelection> current = WorldSelected(locked);
           if (!verified) {
             SendDeleteReply(
-                locked, character_id, reply,
+                locked, request, character_id, reply,
                 std::unexpected(db::DbError{.message = "PIC check failed"}));
           } else if (!*verified || !current) {
-            SendDeleteReply(locked, character_id, reply,
+            SendDeleteReply(locked, request, character_id, reply,
                             DeleteOutcome::kIncorrectPic);
           } else {
-            RunCharacterDeleteChange(server, locked, character_id, *current,
-                                     guild_master, std::move(change),
+            RunCharacterDeleteChange(server, locked, request, character_id,
+                                     *current, guild_master, std::move(change),
                                      std::move(reply));
           }
         });
@@ -341,7 +342,7 @@ bool BeginMigration(LoginServer& server, LoginClient& client,
 void OnCharacterSelected(LoginServer& server, LoginClient& client,
                          const uint32_t character_id,
                          db::Result<SelectedCharacter> selected) {
-  client.set_request_pending(false);
+  client.EndRequest(LoginRequest::kSelectCharacter);
   auto* accepted = std::get_if<LoginPinAccepted>(&client.state());
   if (accepted == nullptr || !accepted->select_world) {
     return;
@@ -425,7 +426,7 @@ void RunSelectCharacter(LoginServer& server, LoginClient& client,
   }
   const uint32_t character_id = info.character_id;
   client.set_select_character_info(std::move(info));
-  client.set_request_pending(true);
+  client.BeginRequest(LoginRequest::kSelectCharacter);
   if (!pic.entered_pic && !pic.new_pic) {
     RunSelectCharacterOwned(server, client, character_id, *selection,
                             std::nullopt);
@@ -636,7 +637,7 @@ void SendCheckPasswordResultSuccess(LoginClient& client,
 void OnPasswordChecked(LoginServer& server, LoginClient& client,
                        db::Result<PasswordCheck> result, std::string ip) {
   net::ClientSocket& socket = client.socket();
-  client.set_request_pending(false);
+  client.EndRequest(LoginRequest::kCheckPassword);
   if (!result) {
     util::LogError("[LoginServer] Login check for {} failed: {} ({})",
                    socket.address(), result.error().message,
@@ -663,11 +664,10 @@ void OnPasswordChecked(LoginServer& server, LoginClient& client,
   result->account->last_login_at = now;
   account::Account account(*result->account);
   const uint32_t account_id = account.id();
-  server.database().Run(
-      account_id,
-      [account_id, ip = std::move(ip), now](db::Connection& connection) {
-        return db::UpdateAccountLastLogin(connection, account_id, ip, now);
-      });
+  server.database().Run(account_id, [account_id, ip = std::move(ip),
+                                     now](db::Connection& connection) {
+    return db::UpdateAccountLastLogin(connection, account_id, ip, now);
+  });
   if (kEnablePin) {
     client.state() = LoginAuthenticated{.account = std::move(account)};
   } else {
@@ -689,7 +689,7 @@ void SendPinRequest(net::ClientSocket& socket,
 
 void OnPinVerified(LoginClient& client, const bool change,
                    const db::Result<bool>& verified) {
-  client.set_request_pending(false);
+  client.EndRequest(LoginRequest::kCheckPinCode);
   auto* authenticated = std::get_if<LoginAuthenticated>(&client.state());
   if (authenticated == nullptr) {
     return;
@@ -713,7 +713,7 @@ void OnPinVerified(LoginClient& client, const bool change,
 }
 
 void OnPinSaved(LoginClient& client, db::Result<std::string> pin_hash) {
-  client.set_request_pending(false);
+  client.EndRequest(LoginRequest::kUpdatePinCode);
   auto* authenticated = std::get_if<LoginAuthenticated>(&client.state());
   if (!pin_hash) {
     util::LogError("[LoginServer] Saving PIN failed: {} ({})",
@@ -848,7 +848,7 @@ LONEMS_PACKET_HANDLER(LoginServer, opcode::Client::kCheckPassword) {
     return;
   }
   ResetLogin(server, client);
-  client.set_request_pending(true);
+  client.BeginRequest(LoginRequest::kCheckPassword);
   std::string account_name(name);
   const uint64_t shard_key = std::hash<std::string>{}(account_name);
   RunPasswordLogin(server, client,
@@ -869,7 +869,7 @@ LONEMS_PACKET_HANDLER(LoginServer, opcode::Client::kSetGender) {
       (gender != account::kGenderMale && gender != account::kGenderFemale)) {
     return;
   }
-  client.set_request_pending(true);
+  client.BeginRequest(LoginRequest::kSetGender);
   const uint32_t account_id = account->id();
   server.database().Run(
       account_id, server.game_context().get_executor(),
@@ -879,7 +879,7 @@ LONEMS_PACKET_HANDLER(LoginServer, opcode::Client::kSetGender) {
       [weak = client.weak_from_this(), gender](const db::Status& status) {
         net::RunForClient(
             kServerName, weak, [gender, &status](LoginClient& locked) {
-              locked.set_request_pending(false);
+              locked.EndRequest(LoginRequest::kSetGender);
               account::Account* saved = locked.account();
               if (!status || saved == nullptr) {
                 if (!status) {
@@ -938,7 +938,7 @@ LONEMS_PACKET_HANDLER(LoginServer, opcode::Client::kCheckPinCode) {
         login::CheckPinCodeResult(login::PinCodeResultCode::kInvalid));
     return;
   }
-  client.set_request_pending(true);
+  client.BeginRequest(LoginRequest::kCheckPinCode);
   server.password_hasher().Run(
       server.game_context().get_executor(),
       [pin_hash = account->pin_hash(), pin = std::string(pin)] {
@@ -971,7 +971,7 @@ LONEMS_PACKET_HANDLER(LoginServer, opcode::Client::kUpdatePinCode) {
         login::UpdatePinCodeResult(login::UpdatePinCodeResultCode::kFailed));
     return;
   }
-  client.set_request_pending(true);
+  client.BeginRequest(LoginRequest::kUpdatePinCode);
   const uint32_t account_id = authenticated->account.id();
   server.password_hasher().Run(
       server.game_context().get_executor(),
@@ -1029,7 +1029,7 @@ LONEMS_PACKET_HANDLER(LoginServer, opcode::Client::kCheckUserLimit) {
   }
   const auto world = std::ranges::find_if(
       server.worlds(), [world_id](const world::World& candidate) {
-        return static_cast<uint16_t>(candidate.world_id()) == world_id;
+        return std::to_underlying(candidate.world_id()) == world_id;
       });
   if (world == server.worlds().end()) {
     return;
@@ -1051,7 +1051,7 @@ LONEMS_PACKET_HANDLER(LoginServer, opcode::Client::kSelectWorld) {
   }
   const auto world = std::ranges::find_if(
       server.worlds(), [world_id](const world::World& candidate) {
-        return static_cast<uint8_t>(candidate.world_id()) == world_id;
+        return std::to_underlying(candidate.world_id()) == world_id;
       });
   if (world == server.worlds().end() ||
       world->GetChannel(info.channel_id) == nullptr) {
@@ -1062,7 +1062,7 @@ LONEMS_PACKET_HANDLER(LoginServer, opcode::Client::kSelectWorld) {
   info.world_id = world->world_id();
   std::ranges::copy(local_address, info.local_address.begin());
   accepted->select_world = info;
-  client.set_request_pending(true);
+  client.BeginRequest(LoginRequest::kSelectWorld);
   const uint32_t account_id = accepted->account.id();
   const int64_t last_logout = accepted->account.last_logout_at();
   server.database().Run(
@@ -1079,7 +1079,7 @@ LONEMS_PACKET_HANDLER(LoginServer, opcode::Client::kSelectWorld) {
           db::Result<std::vector<game::character::CharacterData>> characters) {
         net::RunForClient(
             kServerName, weak, [&characters](LoginClient& locked) {
-              locked.set_request_pending(false);
+              locked.EndRequest(LoginRequest::kSelectWorld);
               auto* pin_accepted =
                   std::get_if<LoginPinAccepted>(&locked.state());
               if (pin_accepted == nullptr) {
@@ -1112,7 +1112,7 @@ LONEMS_PACKET_HANDLER(LoginServer, opcode::Client::kCheckDuplicatedID) {
         name, login::CheckDuplicatedIdResultCode::kInvalid));
     return;
   }
-  client.set_request_pending(true);
+  client.BeginRequest(LoginRequest::kCheckDuplicatedId);
   server.database().Run(
       accepted->account.id(), server.game_context().get_executor(),
       [name](db::Connection& connection) -> db::Result<bool> {
@@ -1125,7 +1125,7 @@ LONEMS_PACKET_HANDLER(LoginServer, opcode::Client::kCheckDuplicatedID) {
       [weak = client.weak_from_this(), name](const db::Result<bool>& taken) {
         net::RunForClient(
             kServerName, weak, [&name, &taken](LoginClient& locked) {
-              locked.set_request_pending(false);
+              locked.EndRequest(LoginRequest::kCheckDuplicatedId);
               if (!taken) {
                 util::LogError("[LoginServer] Checking name {} failed: {} ({})",
                                name, taken.error().message, taken.error().code);
@@ -1178,9 +1178,9 @@ LONEMS_PACKET_HANDLER(LoginServer, opcode::Client::kCreateNewCharacter) {
         login::CreateNewCharacterResultCode::kSystemError));
     return;
   }
-  client.set_request_pending(true);
+  client.BeginRequest(LoginRequest::kCreateNewCharacter);
   const uint32_t account_id = accepted->account.id();
-  const auto world_id = static_cast<uint8_t>(accepted->select_world->world_id);
+  const uint8_t world_id = std::to_underlying(accepted->select_world->world_id);
   const uint32_t character_slots = accepted->account.character_slots();
   server.database().Run(
       account_id, server.game_context().get_executor(),
@@ -1194,7 +1194,7 @@ LONEMS_PACKET_HANDLER(LoginServer, opcode::Client::kCreateNewCharacter) {
       [weak = client.weak_from_this()](
           const db::Result<CreatedCharacter>& created) {
         net::RunForClient(kServerName, weak, [&created](LoginClient& locked) {
-          locked.set_request_pending(false);
+          locked.EndRequest(LoginRequest::kCreateNewCharacter);
           if (!created) {
             util::LogError("[LoginServer] Creating a character failed: {} ({})",
                            created.error().message, created.error().code);
@@ -1281,14 +1281,14 @@ LONEMS_PACKET_HANDLER(LoginServer, opcode::Client::kDeleteCharacter) {
     return;
   }
   RunCharacterDeleteRequest(
-      server, client, character_id, *selection, std::string(pic),
-      GuildMasterRule::kRefuse, &db::DeleteCharacter,
-      [parties = server.parties().Find(
-           static_cast<uint8_t>(selection->world.world_id)),
+      server, client, LoginRequest::kDeleteCharacter, character_id, *selection,
+      std::string(pic), GuildMasterRule::kRefuse, &db::DeleteCharacter,
+      [parties =
+           server.parties().Find(std::to_underlying(selection->world.world_id)),
        guilds = server.FindGuildService(
-           static_cast<uint8_t>(selection->world.world_id)),
+           std::to_underlying(selection->world.world_id)),
        friends = server.FindFriendService(
-           static_cast<uint8_t>(selection->world.world_id))](
+           std::to_underlying(selection->world.world_id))](
           uint32_t id, const db::Result<DeleteOutcome>& outcome) {
         const login::DeleteCharacterResultCode code =
             DeleteResultCode("Deletion", id, outcome);
@@ -1318,19 +1318,19 @@ LONEMS_PACKET_HANDLER(LoginServer,
     return;
   }
   RunCharacterDeleteRequest(
-      server, client, character_id, *selection, std::string(pic),
-      GuildMasterRule::kRefuse,
+      server, client, LoginRequest::kReservedDeleteCharacterConfirm,
+      character_id, *selection, std::string(pic), GuildMasterRule::kRefuse,
       [](db::Connection& connection, uint32_t id, db::CharacterOwner owner) {
         return db::DeleteReservedCharacter(
             connection, id, owner,
             util::NowUnixMillis() - kReservedDeleteDelayMillis);
       },
-      [parties = server.parties().Find(
-           static_cast<uint8_t>(selection->world.world_id)),
+      [parties =
+           server.parties().Find(std::to_underlying(selection->world.world_id)),
        guilds = server.FindGuildService(
-           static_cast<uint8_t>(selection->world.world_id)),
+           std::to_underlying(selection->world.world_id)),
        friends = server.FindFriendService(
-           static_cast<uint8_t>(selection->world.world_id))](
+           std::to_underlying(selection->world.world_id))](
           uint32_t id, const db::Result<DeleteOutcome>& outcome) {
         const login::DeleteCharacterResultCode code =
             DeleteResultCode("Reserved deletion", id, outcome);
@@ -1358,8 +1358,9 @@ LONEMS_PACKET_HANDLER(LoginServer,
     return;
   }
   RunCharacterDeleteRequest(
-      server, client, character_id, *selection, std::nullopt,
-      GuildMasterRule::kAllow, &db::CancelReservedDeleteCharacter,
+      server, client, LoginRequest::kReservedDeleteCharacterCancel,
+      character_id, *selection, std::nullopt, GuildMasterRule::kAllow,
+      &db::CancelReservedDeleteCharacter,
       [](uint32_t id, const db::Result<DeleteOutcome>& outcome) {
         if (!outcome) {
           util::LogError(

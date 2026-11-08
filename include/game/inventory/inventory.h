@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "game/character/character_stat.h"
+#include "game/item/body_part.h"
 #include "game/item/item_slot.h"
 
 namespace lonems::game::character {
@@ -156,6 +157,10 @@ class Inventory {
 [[nodiscard]] bool IsCorrectBodyPart(int32_t item_id, int16_t part,
                                      character::Gender gender,
                                      bool zero_sub_weapon);
+
+// The first normal part the item fits, an empty one first, or nullopt
+[[nodiscard]] std::optional<item::BodyPart> FindWearBodyPart(
+    const character::CharacterData& character, int32_t item_id);
 
 // CItemInfo::IsAbleToEquip 0x98B420 a19 for a normal body part
 inline constexpr int32_t kNormalEquipCheckPosition = -1;

@@ -21,6 +21,7 @@
 
 #include "game/character/character_stat.h"
 #include "game/combat/combat.h"
+#include "game/combat/grenade.h"
 #include "game/constants/combat_constants.h"
 #include "game/constants/companion_constants.h"
 #include "game/constants/familiar_constants.h"
@@ -211,6 +212,7 @@ Field::Field(const wz::FieldTemplate& field_template,
     : field_template_(&field_template),
       channel_(&channel),
       instance_(instance),
+      user_pool_(channel.broadcast_queue),
       empty_since_(now) {
   npc_pool_.Spawn(field_template, field_data());
   mob_pool_.BuildGens(field_template);
@@ -278,6 +280,7 @@ int32_t Field::NearestStartPoint(const user::FieldPosition& position,
 
 void Field::AddUser(user::User& user, TransferTarget target,
                     const FieldClock::time_point now) {
+  const net::ClientSocket::SendBatch sends(user.socket());
   const MobActionScope scope(*this, now);
   target.field_id = field_id();
   const user::FieldPosition position = ResolveSpawn(target);
@@ -362,6 +365,7 @@ void Field::AddUser(user::User& user, TransferTarget target,
     mob_pool_.SpawnInitial(now, DayTimeAt(util::NowUnixMillis()), user_pool_,
                            channel_->rng);
   }
+  user.FinishTemporaryStatExpiry();
   job::RunJobEvent(user, job::JobEvent::kEnterField, {});
   for (const user::User* other : user_pool_.users()) {
     if (other == &user) {
@@ -561,10 +565,17 @@ std::optional<combat::AttackResult> Field::OnUserAttack(
       combat::MakeAttackerStat(user.character_data(), user.basic_stat(),
                                user.secondary_stat(), user.temporary_stats());
   const int64_t max_damage = combat::GetProvisionalMaxDamage(attacker, skill);
-  const combat::AttackReach reach = combat::GetAttackReach(skill);
+  combat::AttackReach reach = combat::GetAttackReach(skill);
   int32_t origin_x = user.position().x;
   int32_t origin_y = user.position().y;
-  if (request.box_attack && IsTrackedB2BodySkill(request.skill_id)) {
+  const combat::Grenade* grenade =
+      request.grenade != 0 ? user.FindGrenade(request.grenade) : nullptr;
+  if (grenade != nullptr && grenade->skill_id == request.skill_id) {
+    // CGrenade::Update 0x8DA3C0 moves a pass up to travel_x from the throw
+    origin_x = grenade->x;
+    origin_y = grenade->y;
+    reach.x += grenade->travel_x;
+  } else if (request.box_attack && IsTrackedB2BodySkill(request.skill_id)) {
     // TryDoingBox2DAttack 0x1549670 hits around the body, which User checked
     origin_x = request.box_x;
     origin_y = request.box_y;
@@ -585,6 +596,8 @@ std::optional<combat::AttackResult> Field::OnUserAttack(
     origin_x = request.dragon_origin->x;
     origin_y = request.dragon_origin->y;
   }
+  // A server atom hits where it flew, and User took the permit it needs
+  const bool server_atom = combat::IsServerForceAtomSkill(request.skill_id);
   // The live targets in reach, relayed and dealt
   combat::AttackRequest accepted = request;
   accepted.target_count = 0;
@@ -610,8 +623,8 @@ std::optional<combat::AttackResult> Field::OnUserAttack(
         mob->GetTemporaryStat(mob::MobStatFlag::kMCounter) != nullptr) {
       counters[counter_count++] = combat::MakeCounterMob(*mob, now);
     }
-    if (std::abs(mob->x() - origin_x) > reach.x ||
-        std::abs(mob->y() - origin_y) > reach.y) {
+    if (!server_atom && (std::abs(mob->x() - origin_x) > reach.x ||
+                         std::abs(mob->y() - origin_y) > reach.y)) {
       util::LogWarn(
           "[Field {}] {} attack on mob {} skipped: mob at ({}, {}), attack "
           "from ({}, {}), reach ({}, {})",
@@ -1610,8 +1623,8 @@ void Field::RunSummonedAllyHits(const user::User& user, const ObjectId mob_id,
 
 void Field::CheckClientTickHit(user::User& user, const combat::HitRequest& hit,
                                const FieldClock::time_point now) const {
-  if (hit.tick_source !=
-      static_cast<uint8_t>(combat::ClientTickSource::kPoison)) {
+  if (hit.tick_source != static_cast<uint8_t>(std::to_underlying(
+                             combat::ClientTickSource::kPoison))) {
     util::LogDebug("[Field {}] {} tick damage {} from source {}", field_id(),
                    user.character_id(), hit.damage, hit.tick_source);
     return;
@@ -1981,6 +1994,15 @@ size_t Field::DropRewards(const wz::MobTemplate& mob, const int16_t x,
       std::span(quests).first(quest_count), rng, rolls);
   const int64_t now_millis = util::NowUnixMillis();
   const auto count = static_cast<int32_t>(rolls.size);
+  constexpr size_t kMaxBatchedViewers = 32;
+  std::array<std::optional<net::ClientSocket::SendBatch>, kMaxBatchedViewers>
+      sends;
+  if (count > 1) {
+    const auto viewers = user_pool_.users();
+    for (size_t i = 0; i < std::min(viewers.size(), sends.size()); ++i) {
+      sends[i].emplace(viewers[i]->socket());
+    }
+  }
   size_t dropped = 0;
   for (int32_t i = 0; i < count; ++i) {
     const reward::RewardRoll& roll = rolls.rolls[i];
@@ -2925,9 +2947,10 @@ void Field::ApplyMobAction(const mob::MobAction& action,
     mob::MobSkillPlan plan;
     plan.summons[plan.summon_count++] = mob::MobSkillPlanSummon{
         .template_id = spawn->template_id, .x = spawn->x, .y = spawn->y};
-    plan.summon_effect = static_cast<int8_t>(spawn->appear) >= 0
-                             ? static_cast<int8_t>(spawn->appear)
-                             : mob::kNoSummonEffect;
+    plan.summon_effect =
+        static_cast<int8_t>(std::to_underlying(spawn->appear)) >= 0
+            ? static_cast<int8_t>(std::to_underlying(spawn->appear))
+            : mob::kNoSummonEffect;
     if (SpawnSummons(action.source, plan) == 0) {
       refuse(std::format("SpawnMob {}", spawn->template_id), action.source);
     }

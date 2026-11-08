@@ -145,8 +145,8 @@ struct AttackRequest {
 
   // CP 109 from CUserLocal::TryDoingAreaDot 0x15420C0, never relayed
   bool area_dot = false;
-  // The u32 TryDoingAreaDot writes after the update time and again last
-  uint32_t unknown_area_dot_key = 0;
+  // TryDoingAreaDot 0x15420C0: the LP 846 id of the area this tick is for
+  uint32_t affected_area_id = 0;
 
   [[nodiscard]] AttackDecodeResult Decode(net::InPacket& packet,
                                           AttackType attack_type);
@@ -193,14 +193,52 @@ PlanBulletConsume(const character::CharacterData& character,
 enum class ForceAtomType : int32_t {
   // forceAtom/0, the fury orb CField::CreateForceAtom flies at the local user
   kDemonFury = 0,
+  // forceAtom/1, Phantom's cards at one mob
+  kCarte = 1,
+  // forceAtom/2, the Tempest Blades a CP 406 sends at its listed mobs
+  kFlyingSword = 2,
   // forceAtom/3, a target list type (Megiddo Flame)
   kMegiddoFlame = 3,
+  // forceAtom/3 DAShieldChasing, the Nether Shield launch at listed mobs
+  kNetherShield = 3,
+  // forceAtom/3, the Soul Seeker orbs at listed mobs
+  kSoulSeeker = 3,
+  // forceAtom/4, a mob-start atom at one mob: the Nether Shield bounce
+  kNetherShieldBounce = 4,
+  // forceAtom/4, a Soul Seeker orb recreated at the mob it hit
+  kSoulSeekerRecreation = 4,
+  // forceAtom/5 aegisSystem, one target that brakes while turning
+  kXenonAegis = 5,
+  // forceAtom/6 aegisSystem, the Pinpoint Salvo list type
+  kXenonRocket = 6,
+  // forceAtom/7 triflingWhim, an atom that ends with its target
+  kTriflingWhim = 7,
+  // forceAtom/8, randomSpray stormBringer
+  kStormBringer = 8,
+  // forceAtom/9, mob-start-local with a rect tail, no v162 user known
+  kUnknown9 = 9,
   // forceAtom/10, randomSpray quiverCartridge
   kQuiverCartridge = 10,
   // forceAtom/11, the mark stars CField::CreateForceAtom starts at a rect
   kMark = 11,
   // forceAtom/12 mesoExplosion, which 0x78B6C0 starts at the caster's rect
   kMesoExplosion = 12,
+  // forceAtom/13, a hidden-start list type, no v162 user known
+  kUnknown13 = 13,
+  // forceAtom/14, mob-start-local with no tail, no v162 user known
+  kUnknown14 = 14,
+  // forceAtom/15, the Night Walker bats from the caster at one mob
+  kNightWalkerBat = 15,
+  // forceAtom/16, a Night Walker bat starting at the u32 x, y tail
+  kNightWalkerFromMob = 16,
+  // forceAtom/17 flameOrb, the CForceAtom_NonTargetAttack orbs (CP 575)
+  kFlameOrb = 17,
+  // forceAtom/18, one target with an x, y arrive tail, no v162 user known
+  kUnknown18 = 18,
+  // forceAtom/19, the Homing Beacon 35101002 rockets
+  kHomingBeacon = 19,
+  // forceAtom/20, the Advanced Homing Beacon 35110017 rockets
+  kAdvancedHomingBeacon = 20,
 };
 
 // FORCE_ATOM_INFO, the 10 u32 CField::OnCreateForceAtom 0x7B46DD reads
@@ -231,6 +269,9 @@ struct ForceAtomRect {
 
 // The force atom attacks whose LP 411 only the server sends
 [[nodiscard]] bool IsServerForceAtomSkill(int32_t skill_id);
+// The item id at equip position -11, 0 with no weapon
+[[nodiscard]] int32_t WornWeaponItemId(
+    const character::CharacterData& character);
 
 // CUserLocal::CheckApplyExJablin 0x149BD50 after LP 622 armed it
 [[nodiscard]] bool CheckApplyExJablin(const character::CharacterData& character,
@@ -265,6 +306,8 @@ struct ForceAtomCollision {
   bool expired = false;
   uint32_t target = 0;
   uint32_t create_time = 0;
+  // 0x8AF8B2: a 31221014 batch adds the mob nearest the atom, else target
+  uint32_t next_target = 0;
 };
 
 // Server-sent atoms whose CP 293 arrival grants a reward, one use per key
@@ -548,6 +591,8 @@ struct RepeatSkill {
 [[nodiscard]] bool IsZeroSkill(int32_t skill_id);
 // is_rush_bomb_skill 0xC6B140
 [[nodiscard]] bool IsRushBombSkill(int32_t skill_id);
+// is_reflect_bomb_skill 0xC6B1D0: a rush bomb whose mob hits are counted
+[[nodiscard]] bool IsReflectBombSkill(int32_t skill_id);
 // is_keydown_skill_rect_move_xy 0xC6B800: prepare and remote attack carry it
 [[nodiscard]] bool IsKeydownRectMoveSkill(int32_t skill_id);
 // is_screen_center_attack_skill 0xC6CBB0: the sender writes the screen center

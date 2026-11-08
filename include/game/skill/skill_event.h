@@ -78,6 +78,8 @@ enum class SkillEvent : uint8_t {
   kAttackDamaging,
   // CP 293 caught atoms of the skill's ForceAtomRewards, one per packet
   kForceAtomArrived,
+  // RecalcStats changed BasicStat::mhp, or CP 385 asked for the HP base
+  kMaxHpChanged,
   kCount,
 };
 
@@ -251,12 +253,27 @@ struct SkillEventData {
     std::span<const AttackDamagingTarget> targets;
   };
   AttackDamaging attack_damaging;
+  struct ForceAtomArrivedEntry {
+    uint32_t key = 0;
+    // The reward the server stored for the key
+    int32_t value = 0;
+    uint32_t target = 0;
+    // CForceAtomMan::Update 0x8AF8B2 writes it for a 31221014 batch only
+    uint32_t next_target = 0;
+  };
   struct ForceAtomArrived {
     // The sum of the rewards of every atom of the skill the packet caught
     int32_t value = 0;
     uint32_t count = 0;
+    // Each caught atom of the skill, in packet order
+    std::span<const ForceAtomArrivedEntry> entries;
   };
   ForceAtomArrived force_atom_arrived;
+  struct MaxHpChanged {
+    int32_t old_max_hp = 0;
+    int32_t new_max_hp = 0;
+  };
+  MaxHpChanged max_hp_changed;
 };
 
 // The learned level, 0 for a buff or value held without the skill

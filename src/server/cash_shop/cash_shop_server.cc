@@ -147,8 +147,10 @@ constexpr size_t kSerialNumbersPerPurchase = 2;
 }
 
 [[nodiscard]] bool IsLockerTab(const uint8_t tab) {
-  return tab >= static_cast<uint8_t>(game::inventory::InventoryType::kEquip) &&
-         tab <= static_cast<uint8_t>(game::inventory::InventoryType::kCash);
+  return tab >= static_cast<uint8_t>(std::to_underlying(
+                    game::inventory::InventoryType::kEquip)) &&
+         tab <= static_cast<uint8_t>(
+                    std::to_underlying(game::inventory::InventoryType::kCash));
 }
 
 [[nodiscard]] user::CharacterSnapshot TakeSnapshot(user::User& user) {
@@ -374,7 +376,8 @@ std::optional<MigrationTarget> CashShopServer::migration_target(
 const world::World* CashShopServer::FindWorld(const uint8_t world_id) const {
   const auto found =
       std::ranges::find_if(worlds_, [world_id](const world::World& world) {
-        return static_cast<uint8_t>(world.world_id()) == world_id;
+        return static_cast<uint8_t>(std::to_underlying(world.world_id())) ==
+               world_id;
       });
   return found == worlds_.end() ? nullptr : &*found;
 }
@@ -426,11 +429,10 @@ void CashShopServer::EnterCashShop(
   auto user = std::make_shared<user::User>(
       socket, ticket.session, std::move(load->account),
       std::move(load->character), load->key_mapped,
-      std::move(load->temporary_stats));
+      std::move(load->temporary_stats), user::UserState::kInCashShop);
   user->set_carried_familiar_id(load->summoned_familiar_id);
   user->set_client_identity(ticket.identity);
   user->set_item_sn_allocator(item_sn_allocator_.get());
-  user->set_state(user::UserState::kInCashShop);
   user::User& entered = users_.Attach(*socket, std::move(user));
   if (carries_unsaved) {
     entered.MarkDirty();
@@ -824,8 +826,8 @@ bool CashShopServer::SendBack(user::User& user) {
   }
   sessions_.Move(user.account_id(), user.session(),
                  AccountLocation::kMigrating);
-  if (world::party::PartyService* party =
-          parties_.Find(static_cast<uint8_t>(channel->world_id()))) {
+  if (world::party::PartyService* party = parties_.Find(
+          static_cast<uint8_t>(std::to_underlying(channel->world_id())))) {
     party->OnUserMigrate(user.character_id(),
                          world::party::PartyMigration::kChannel);
   }
@@ -1061,7 +1063,8 @@ void CashShopServer::Buy(user::User& user, const cs::BuyRequest& request) {
                 util::LogInfo(
                     "[{}] Character {} bought commodity {} for {} ({}).",
                     name(), user.character_id(), purchase.commodity_sn,
-                    purchase.price, static_cast<int>(purchase.currency));
+                    purchase.price,
+                    static_cast<int>(std::to_underlying(purchase.currency)));
                 break;
               }
               case db::BuyCashItemOutcome::kBalanceChanged:
@@ -1438,7 +1441,8 @@ void CashShopServer::MoveLtoS(user::User& user,
   }
   const game::inventory::InventoryType tab =
       TabOf(game::item::Base(found->item).item_id);
-  if (!IsLockerTab(request.tab) || static_cast<uint8_t>(tab) != request.tab) {
+  if (!IsLockerTab(request.tab) ||
+      static_cast<uint8_t>(std::to_underlying(tab)) != request.tab) {
     refuse(CashItemFailReason::kCannotMove);
     return;
   }

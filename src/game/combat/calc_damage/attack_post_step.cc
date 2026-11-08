@@ -92,11 +92,6 @@ constexpr int32_t kFireCannonFixedLevel = 10;
 constexpr std::array kWeaponChargeSkills = {
     SkillId::kPageFlameCharge, SkillId::kPageBlizzardCharge,
     SkillId::kKnightLightningCharge, SkillId::kPaladinDivineCharge};
-// is_reflect_bomb_skill 0xC6B1D0
-constexpr std::array kReflectBombSkills = {
-    SkillId::kDAvenger2BatSwarm, SkillId::kKaiser3WingBeat1100,
-    SkillId::kKaiser3WingBeatTransfiguration, SkillId::kKaiser3WingBeat1113,
-    SkillId::kKaiser3WingBeat1218};
 // is_Trinity_skill 0x4A19E0
 constexpr std::array kTrinitySkills = {SkillId::kABurster4Trinity2Hits,
                                        SkillId::kABurster4Trinity3Hits,
@@ -441,7 +436,7 @@ int32_t GetMeleeAttackCount(const AttackCountInput& input) {
                      .attack_count(),
                  1);
   }
-  if (HasSkill(kReflectBombSkills, input.skill_id)) {
+  if (IsReflectBombSkill(input.skill_id)) {
     count = 1;
   }
   if (HasSkill(kWeaponChargeSkills, input.skill_id) ||

@@ -147,6 +147,7 @@ class DropPool {
 
  private:
   ObjectSlots<Drop> drops_;
+  DropClock::time_point next_expire_ = DropClock::time_point::max();
 };
 
 }  // namespace lonems::game::field

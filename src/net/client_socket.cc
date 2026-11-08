@@ -295,8 +295,7 @@ void ClientSocket::Start() {
                        util::LogError(
                            "[ClientSocket] Idle loop for {} threw: {}",
                            self->address_, DescribeException(exception));
-                       self->closing_.store(true, std::memory_order_release);
-                       self->CloseNow();
+                       self->Abort();
                      }
                    });
   });
@@ -305,8 +304,7 @@ void ClientSocket::Start() {
 void ClientSocket::OnReadLoopFailed(const std::exception_ptr& exception) {
   util::LogError("[ClientSocket] Read loop for {} threw: {}", address_,
                  DescribeException(exception));
-  closing_.store(true, std::memory_order_release);
-  CloseNow();
+  Abort();
   PostClose();
 }
 
@@ -326,22 +324,83 @@ asio::awaitable<void> ClientSocket::IdleLoop(
                                   ? self->options_.alive_interval
                                   : std::max(self->options_.idle_timeout / 4,
                                              std::chrono::milliseconds(100));
-  while (!self->closed_) {
+  while (!self->socket_closed()) {
     self->idle_timer_.expires_after(check_interval);
     co_await self->idle_timer_.async_wait(kNoThrow);
-    if (self->closed_) {
+    if (self->socket_closed()) {
       break;
     }
     if (std::chrono::steady_clock::now() - self->last_receive_ >
         self->options_.idle_timeout) {
       util::LogWarn("[ClientSocket] {} timed out after {} ms without a packet.",
                     self->address_, self->options_.idle_timeout.count());
-      self->closing_.store(true, std::memory_order_release);
-      self->CloseNow();
+      self->Abort();
     } else if (send_alive) {
       self->SendPacket(AliveRequest(self->options_.protocol));
     }
   }
+}
+
+ClientSocket::SendBatch::SendBatch(ClientSocket& socket) {
+  if (socket.handler_context_.get_executor().running_in_this_thread() &&
+      socket.send_batch_ == nullptr) {
+    socket_ = socket.shared_from_this();
+    socket.send_batch_ = this;
+    ++active_send_batches_;
+  }
+}
+
+ClientSocket::SendBatch::~SendBatch() {
+  if (socket_ == nullptr) {
+    return;
+  }
+  socket_->send_batch_ = nullptr;
+  --active_send_batches_;
+  try {
+    Flush();
+    util::BufferPool::Release(std::move(pending_));
+  } catch (const std::exception& exception) {
+    util::LogError("[ClientSocket] Sending a batch to {} failed: {}",
+                   socket_->address(), exception.what());
+    socket_->Close();
+  }
+}
+
+bool ClientSocket::SendBatch::Prepare(const size_t bytes) {
+  constexpr size_t kMaxBatchBytes = size_t{4} * 1024;
+  const size_t limit =
+      std::min(kMaxBatchBytes, socket_->options_.max_pending_bytes);
+  if (bytes > limit || pending_.size() > limit - bytes) {
+    Flush();
+  }
+  if (bytes > limit) {
+    return false;
+  }
+  if (pending_.capacity() == 0) {
+    pending_ = util::BufferPool::Acquire();
+  }
+  const size_t required = pending_.size() + bytes;
+  if (required > pending_.capacity()) {
+    pending_.reserve(
+        std::min(limit, std::max(pending_.capacity() * 2, required)));
+  }
+  return true;
+}
+
+void ClientSocket::SendBatch::Flush() {
+  if (pending_.empty()) {
+    return;
+  }
+  const std::array<std::span<const uint8_t>, 1> spans{pending_};
+  socket_->EnqueueFramedBatch(spans);
+  pending_.clear();
+}
+
+ClientSocket::SendBatch* ClientSocket::ActiveSendBatch() {
+  return active_send_batches_ != 0 &&
+                 handler_context_.get_executor().running_in_this_thread()
+             ? send_batch_
+             : nullptr;
 }
 
 void ClientSocket::SendPacket(const OutPacket& packet) {
@@ -376,6 +435,38 @@ void ClientSocket::SendBroadcastPacket(const OutPacket& packet) {
 
 void ClientSocket::SendFramedBatch(
     const std::span<const std::span<const uint8_t>> framed_spans) {
+  if (SendBatch* batch = ActiveSendBatch()) {
+    size_t bytes = 0;
+    for (const std::span<const uint8_t> framed : framed_spans) {
+      if (framed.size() > options_.max_pending_bytes ||
+          bytes > options_.max_pending_bytes - framed.size()) {
+        batch->Flush();
+        EnqueueFramedBatch(framed_spans);
+        return;
+      }
+      bytes += framed.size();
+    }
+    if (bytes == 0) {
+      return;
+    }
+    if (batch->Prepare(bytes)) {
+      size_t offset = batch->pending_.size();
+      batch->pending_.resize(offset + bytes);
+      for (const std::span<const uint8_t> framed : framed_spans) {
+        if (!framed.empty()) {
+          std::memcpy(batch->pending_.data() + offset, framed.data(),
+                      framed.size());
+          offset += framed.size();
+        }
+      }
+      return;
+    }
+  }
+  EnqueueFramedBatch(framed_spans);
+}
+
+void ClientSocket::EnqueueFramedBatch(
+    const std::span<const std::span<const uint8_t>> framed_spans) {
   const size_t max_pending = options_.max_pending_bytes;
   size_t total_bytes = 0;
   bool exceeds_limit = false;
@@ -401,7 +492,7 @@ void ClientSocket::SendFramedBatch(
         pending_.size() > max_pending - total_bytes) {
       send_closed_ = true;
       pending_.clear();
-      closing_.store(true, std::memory_order_release);
+      MarkClosing();
       util::LogWarn(
           "[ClientSocket] {} is not reading; send queue passed {} bytes, "
           "disconnecting.",
@@ -460,6 +551,11 @@ void ClientSocket::Enqueue(const std::span<const uint8_t> packet) {
   const bool long_packet = packet.size() > kMaxPacketSize;
   const size_t prefix_size =
       kLengthPrefixSize + (long_packet ? kLongLengthSize : 0);
+  if (SendBatch* batch = ActiveSendBatch();
+      batch != nullptr && batch->Prepare(prefix_size + packet.size())) {
+    AppendPacket(batch->pending_, packet);
+    return;
+  }
   bool schedule_flush = false;
   {
     const std::scoped_lock lock(send_mutex_);
@@ -470,7 +566,7 @@ void ClientSocket::Enqueue(const std::span<const uint8_t> packet) {
         options_.max_pending_bytes) {
       send_closed_ = true;
       pending_.clear();
-      closing_.store(true, std::memory_order_release);
+      MarkClosing();
       util::LogWarn(
           "[ClientSocket] {} is not reading; send queue passed {} bytes, "
           "disconnecting.",
@@ -479,18 +575,7 @@ void ClientSocket::Enqueue(const std::span<const uint8_t> packet) {
                  [self = shared_from_this()] { self->CloseNow(); });
       return;
     }
-    const size_t offset = pending_.size();
-    pending_.resize(offset + prefix_size + packet.size());
-    uint8_t* out = pending_.data() + offset;
-    if (long_packet) {
-      const auto length = static_cast<uint32_t>(packet.size());
-      std::memcpy(out, &kLongPacketPrefix, kLengthPrefixSize);
-      std::memcpy(out + kLengthPrefixSize, &length, kLongLengthSize);
-    } else {
-      const auto length = static_cast<uint16_t>(packet.size());
-      std::memcpy(out, &length, kLengthPrefixSize);
-    }
-    std::memcpy(out + prefix_size, packet.data(), packet.size());
+    AppendPacket(pending_, packet);
     if (!flush_scheduled_) {
       flush_scheduled_ = true;
       schedule_flush = true;
@@ -499,6 +584,25 @@ void ClientSocket::Enqueue(const std::span<const uint8_t> packet) {
   if (schedule_flush) {
     ScheduleFlush();
   }
+}
+
+void ClientSocket::AppendPacket(util::Buffer& buffer,
+                                const std::span<const uint8_t> packet) {
+  const bool long_packet = packet.size() > kMaxPacketSize;
+  const size_t prefix_size =
+      kLengthPrefixSize + (long_packet ? kLongLengthSize : 0);
+  const size_t offset = buffer.size();
+  buffer.resize(offset + prefix_size + packet.size());
+  uint8_t* out = buffer.data() + offset;
+  if (long_packet) {
+    const auto length = static_cast<uint32_t>(packet.size());
+    std::memcpy(out, &kLongPacketPrefix, kLengthPrefixSize);
+    std::memcpy(out + kLengthPrefixSize, &length, kLongLengthSize);
+  } else {
+    const auto length = static_cast<uint16_t>(packet.size());
+    std::memcpy(out, &length, kLengthPrefixSize);
+  }
+  std::memcpy(out + prefix_size, packet.data(), packet.size());
 }
 
 void ClientSocket::ScheduleFlush() {
@@ -518,7 +622,7 @@ SendStats ClientSocket::TakeSendStats() {
 }
 
 void ClientSocket::Close() {
-  if (closing_.exchange(true, std::memory_order_acq_rel)) {
+  if (!MarkClosing()) {
     return;
   }
   asio::dispatch(socket_.get_executor(),
@@ -531,7 +635,7 @@ asio::awaitable<void> ClientSocket::ReadLoop(
   std::vector<uint8_t>& buffer = self->read_buffer_;
   buffer.resize(kReadChunkSize);
   size_t filled = 0;
-  while (!self->closed_ && !self->closing()) {
+  while (!self->socket_closed() && !self->closing()) {
     if (filled == buffer.size()) {
       buffer.resize(buffer.size() * 2);
     }
@@ -539,7 +643,7 @@ asio::awaitable<void> ClientSocket::ReadLoop(
         asio::buffer(buffer.data() + filled, buffer.size() - filled), kNoThrow);
     if (error) {
       if (error != asio::error::eof || filled != 0) {
-        self->closing_.store(true, std::memory_order_release);
+        self->MarkClosing();
       }
       break;
     }
@@ -548,7 +652,7 @@ asio::awaitable<void> ClientSocket::ReadLoop(
     const std::optional<size_t> consumed =
         self->DecodeReceived({buffer.data(), filled});
     if (!consumed) {
-      self->closing_.store(true, std::memory_order_release);
+      self->MarkClosing();
       break;
     }
     std::memmove(buffer.data(), buffer.data() + *consumed, filled - *consumed);
@@ -570,7 +674,7 @@ asio::awaitable<void> ClientSocket::WaitForHandler(
   constexpr auto kNoThrow = asio::as_tuple(asio::use_awaitable);
   constexpr auto kRecheckInterval = std::chrono::seconds(1);
   const size_t limit = self->options_.max_queued_receive_bytes;
-  while (!self->closed_ && !self->closing() &&
+  while (!self->socket_closed() && !self->closing() &&
          self->queued_receive_bytes_.load() > limit) {
     self->read_paused_.store(true);
     if (self->queued_receive_bytes_.load() <= limit) {
@@ -706,8 +810,7 @@ void ClientSocket::SendHandshake() {
       [self = shared_from_this()](asio::error_code error, size_t) {
         self->write_buffer_.clear();
         if (error) {
-          self->closing_.store(true, std::memory_order_release);
-          self->CloseNow();
+          self->Abort();
           return;
         }
         self->Flush();
@@ -729,8 +832,7 @@ void ClientSocket::Flush() {
   } catch (...) {
     util::LogError("[ClientSocket] Encoding packets for {} threw: {}", address_,
                    DescribeException(std::current_exception()));
-    closing_.store(true, std::memory_order_release);
-    CloseNow();
+    Abort();
     return;
   }
   g_send_counters.flushes.fetch_add(1, std::memory_order_relaxed);
@@ -742,8 +844,7 @@ void ClientSocket::Flush() {
       [self = shared_from_this()](asio::error_code error, size_t) {
         self->OnWriteDone();
         if (error) {
-          self->closing_.store(true, std::memory_order_release);
-          self->CloseNow();
+          self->Abort();
           return;
         }
         self->Flush();
@@ -846,11 +947,47 @@ size_t ClientSocket::EncodePending() {
   return packets;
 }
 
+bool ClientSocket::MarkClosing() {
+  SocketState state = state_.load(std::memory_order_acquire);
+  while (state == SocketState::kOpen || state == SocketState::kPeerClosed) {
+    const SocketState next = state == SocketState::kOpen ? SocketState::kClosing
+                                                         : SocketState::kClosed;
+    if (state_.compare_exchange_weak(state, next, std::memory_order_acq_rel,
+                                     std::memory_order_acquire)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+bool ClientSocket::MarkSocketClosed() {
+  SocketState state = state_.load(std::memory_order_acquire);
+  while (state == SocketState::kOpen || state == SocketState::kClosing) {
+    const SocketState next = state == SocketState::kOpen
+                                 ? SocketState::kPeerClosed
+                                 : SocketState::kClosed;
+    if (state_.compare_exchange_weak(state, next, std::memory_order_acq_rel,
+                                     std::memory_order_acquire)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+bool ClientSocket::socket_closed() const {
+  const SocketState state = state_.load(std::memory_order_acquire);
+  return state == SocketState::kClosed || state == SocketState::kPeerClosed;
+}
+
+void ClientSocket::Abort() {
+  MarkClosing();
+  CloseNow();
+}
+
 void ClientSocket::CloseNow() {
-  if (closed_) {
+  if (!MarkSocketClosed()) {
     return;
   }
-  closed_ = true;
   {
     const std::scoped_lock lock(send_mutex_);
     send_closed_ = true;

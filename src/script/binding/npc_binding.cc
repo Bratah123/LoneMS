@@ -306,6 +306,23 @@ LONEMS_SCRIPT_METHOD(
                    .selections = std::move(selections)});
 }
 
+LONEMS_SCRIPT_METHOD(Npc, askSelectMenu,
+                     "(self, dlgType: number, default: number) -> number") {
+  const int32_t dlg_type = args.CheckInt(1);
+  if (dlg_type < 0 || std::cmp_greater(dlg_type, AskSelectMenu::kMaxDlgType)) {
+    luaL_argerror(args.state(), 2, "dlgType 0 or 1");
+  }
+  const int32_t default_selection = args.CheckInt(2);
+  if (default_selection < 0 ||
+      default_selection >= AskSelectMenu::kButtonCount) {
+    luaL_argerror(args.state(), 3, "default 0 or 1");
+  }
+  return ScriptEngine::From(args.state())
+      .Ask(args.state(), self.speaker,
+           AskSelectMenu{.dlg_type = static_cast<uint32_t>(dlg_type),
+                         .default_selection = default_selection});
+}
+
 LONEMS_SCRIPT_METHOD(Npc, openShop, "(self, shopId: number?) -> ()") {
   OpenShopAction action{.npc_template_id = self.speaker.template_id,
                         .shop_id = std::nullopt};

@@ -277,4 +277,60 @@ OutPacket CreateMobForceAtom(
   return packet;
 }
 
+OutPacket CreateUserForceAtomTargets(
+    const uint32_t character_id, const game::combat::ForceAtomType type,
+    const std::span<const uint32_t> targets, const int32_t skill_id,
+    const std::span<const game::combat::ForceAtomInfo> atoms) {
+  // 0x7B456F: zero, the atoms start at the owner
+  constexpr uint8_t kNotFromMob = 0;
+  // 0x7B45F3 -> CField::CreateForceAtom a7: the atoms fly at mobs
+  constexpr uint8_t kToMob = 1;
+  // 0x7B46CE: each atom follows a nonzero u8, a zero one ends the list
+  constexpr uint8_t kMoreAtoms = 1;
+  constexpr uint8_t kAtomsEnd = 0;
+  OutPacket packet(opcode::Server::kCreateForceAtom);
+  packet.Encode1(kNotFromMob);
+  packet.Encode4(character_id);
+  packet.Encode4(static_cast<uint32_t>(type));
+  packet.Encode1(kToMob);
+  packet.Encode4(static_cast<uint32_t>(targets.size()));
+  for (const uint32_t target : targets) {
+    packet.Encode4(target);
+  }
+  packet.Encode4(static_cast<uint32_t>(skill_id));
+  for (const game::combat::ForceAtomInfo& atom : atoms) {
+    packet.Encode1(kMoreAtoms);
+    atom.Encode(packet);
+  }
+  packet.Encode1(kAtomsEnd);
+  return packet;
+}
+
+OutPacket CreateMobForceAtomToMob(const uint32_t character_id,
+                                  const uint32_t mob_id,
+                                  const game::combat::ForceAtomType type,
+                                  const uint32_t target_mob_id,
+                                  const int32_t skill_id,
+                                  const game::combat::ForceAtomInfo& atom) {
+  // 0x7B456F: nonzero reads the owner id before the mob id
+  constexpr uint8_t kFromMob = 1;
+  // 0x7B45F3 -> CField::CreateForceAtom a7: the atom flies at a mob
+  constexpr uint8_t kToMob = 1;
+  // 0x7B46CE: each atom follows a nonzero u8, a zero one ends the list
+  constexpr uint8_t kMoreAtoms = 1;
+  constexpr uint8_t kAtomsEnd = 0;
+  OutPacket packet(opcode::Server::kCreateForceAtom);
+  packet.Encode1(kFromMob);
+  packet.Encode4(character_id);
+  packet.Encode4(mob_id);
+  packet.Encode4(static_cast<uint32_t>(type));
+  packet.Encode1(kToMob);
+  packet.Encode4(target_mob_id);
+  packet.Encode4(static_cast<uint32_t>(skill_id));
+  packet.Encode1(kMoreAtoms);
+  atom.Encode(packet);
+  packet.Encode1(kAtomsEnd);
+  return packet;
+}
+
 }  // namespace lonems::net::packets::field

@@ -121,6 +121,8 @@ std::string_view SkillEventName(const SkillEvent event) {
       return "kAttackDamaging";
     case SkillEvent::kForceAtomArrived:
       return "kForceAtomArrived";
+    case SkillEvent::kMaxHpChanged:
+      return "kMaxHpChanged";
     case SkillEvent::kCount:
       break;
   }

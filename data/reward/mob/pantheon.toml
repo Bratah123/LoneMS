@@ -1,0 +1,16 @@
+# Mob drops: Pantheon, the Kaiser story's quest items. prob is in millionths
+# (1000000 always drops); quest = the quest that must be started for the row
+# to drop. The Grobbler, Tokka, Laloong and Stonegar quest rows belong with
+# those mobs' blocks in other.toml, since a mob may be listed only once
+
+[[mob]]
+id = 2400008  # Nefarious Monk Apprentice, level 28
+entries = [
+  { item = 4033350, min = 1, max = 1, prob = 100000, quest = 25746 },  # West Sanctum Relic
+]
+
+[[mob]]
+id = 2400009  # Nefarious Monk Master, level 29
+entries = [
+  { item = 4033350, min = 1, max = 1, prob = 100000, quest = 25746 },  # West Sanctum Relic
+]

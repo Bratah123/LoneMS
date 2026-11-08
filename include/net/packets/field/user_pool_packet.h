@@ -48,6 +48,13 @@ namespace lonems::net::packets::user_pool {
 [[nodiscard]] OutPacket UserSetDefaultWingItem(
     const ::lonems::user::User& user);
 
+// CUserRemote::OnSetKaiserTransformItem 0x1559390: u32 item, u8 kind
+[[nodiscard]] OutPacket UserSetKaiserTransformItem(
+    const ::lonems::user::User& user, int32_t item_id, uint8_t kind);
+// CUserRemote::OnKaiserColorOrMorphChange 0x15713F0: the dragon hues
+[[nodiscard]] OutPacket UserKaiserColorOrMorphChange(
+    const ::lonems::user::User& user);
+
 // CUserRemote::OnSetCustomizeEffect 0x1572D30: QR 7292 item and effect
 [[nodiscard]] OutPacket UserSetCustomizeEffect(
     const ::lonems::user::User& user);

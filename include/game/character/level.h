@@ -26,6 +26,8 @@ inline constexpr int64_t kNoNextLevelExp = -1;
 
 // CanIncMHPorMMP 0x12C9870: AP into max HP or MP from level 20
 [[nodiscard]] bool CanIncMhpOrMmp(int32_t job, int32_t level);
+// The Max HP one AP adds for the job
+[[nodiscard]] int32_t GetApMaxHpGain(int32_t job);
 
 // CUIStat::Draw 0x12D2820 covers the AP buttons of a beginner up to this level
 inline constexpr int32_t kAutoApMaxLevel = 10;

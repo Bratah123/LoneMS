@@ -35,6 +35,9 @@ struct AffectedAreaRect {
 // The skill's lt / rb around the point, mirrored when it faces right
 [[nodiscard]] std::optional<AffectedAreaRect> MakeSkillRect(
     const wz::SkillLevelData& data, FieldPoint point, bool left);
+// The same with lt2 / rb2
+[[nodiscard]] std::optional<AffectedAreaRect> MakeSkillSecondRect(
+    const wz::SkillLevelData& data, FieldPoint point, bool left);
 
 // OnAffectedAreaCreated 0x4C6990 u8 -> AFFECTEDAREA+0x04, 2 is an item area
 enum class AffectedAreaType : uint8_t {

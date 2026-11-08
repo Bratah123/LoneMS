@@ -4,7 +4,7 @@ local demon = require("lib/demon")
 
 local fountainPortal = "enter"
 
-if not demon.isSlayer(user) then
+if not demon.isDemon(user) then
 	user:message("Only the sound of the fountain can be heard.")
 	return
 end

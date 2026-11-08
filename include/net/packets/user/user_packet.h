@@ -373,6 +373,16 @@ struct FadeInOut {
 // CUserLocal::OnModComboResponse 0x14C47A0: u32 into CUserLocal+0xD2CC
 [[nodiscard]] OutPacket ModComboResponse(int32_t combo);
 
+// CUserLocal::OnDKTransformSkillSlotResult 0x14892F0: one or two slots
+[[nodiscard]] OutPacket DKTransformSkillSlotResult(uint8_t slot,
+                                                   int32_t skill_id);
+[[nodiscard]] OutPacket DKTransformSkillSlotResult(uint8_t slot,
+                                                   int32_t skill_id,
+                                                   uint8_t second_slot,
+                                                   int32_t second_skill_id);
+// 0x14892F0 u8 0: the window keeps what it shows
+[[nodiscard]] OutPacket DKTransformSkillSlotRefused();
+
 // CUserLocal::OnJaguarSkill 0x1493F70: the skill the jaguar now plays
 [[nodiscard]] OutPacket JaguarSkill(int32_t skill_id);
 

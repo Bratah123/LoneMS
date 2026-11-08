@@ -7,6 +7,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <span>
+#include <utility>
 #include <vector>
 
 #include "game/constants/skill_constants.h"
@@ -97,10 +98,10 @@ struct DiceInfo {
   std::array<int32_t, kDiceInfoCount> values{};
 
   [[nodiscard]] int32_t Get(DiceInfoSlot slot) const {
-    return values[static_cast<size_t>(slot)];
+    return values[static_cast<size_t>(std::to_underlying(slot))];
   }
   void Set(DiceInfoSlot slot, int32_t value) {
-    values[static_cast<size_t>(slot)] = value;
+    values[static_cast<size_t>(std::to_underlying(slot))] = value;
   }
   // DecodeForLocal 0x469110: the 22 u32 in slot order
   void Encode(net::OutPacket& packet) const;
@@ -257,6 +258,8 @@ class TemporaryStats {
   [[nodiscard]] CharacterTemporaryStatFlag ResetByReason(int32_t reason);
   [[nodiscard]] CharacterTemporaryStatFlag ResetExpired(
       TemporaryStatClock::time_point now);
+  [[nodiscard]] bool HasExpired(TemporaryStatClock::time_point now) const;
+  [[nodiscard]] bool HasCheckedByTime(TemporaryStatClock::time_point now) const;
   // ResetExpired, and the stats CheckByTime 0x41FC80 already counts as ended
   [[nodiscard]] CharacterTemporaryStatFlag ResetCheckedByTime(
       TemporaryStatClock::time_point now);
@@ -317,6 +320,8 @@ class TemporaryStats {
                        RemotePart part) const;
 
  private:
+  void IncludeExpiry(const TemporaryStatEntry& entry) const;
+  void UpdateExpiryDeadlines() const;
   CharacterTemporaryStatFlag Erase(auto predicate,
                                    TemporaryStatClock::time_point ended);
   [[nodiscard]] size_t CountEntries(CharacterTemporaryStat stat) const;
@@ -332,6 +337,11 @@ class TemporaryStats {
                       TemporaryStatClock::time_point now) const;
 
   std::vector<TemporaryStatEntry> entries_;
+  mutable TemporaryStatClock::time_point next_expire_ =
+      TemporaryStatClock::time_point::max();
+  mutable TemporaryStatClock::time_point next_checked_expire_ =
+      TemporaryStatClock::time_point::max();
+  mutable bool expiry_deadlines_dirty_ = false;
   uint32_t last_indie_key_ = 0;
   LarknessState larkness_;
   MobZoneStateSet mob_zone_state_;

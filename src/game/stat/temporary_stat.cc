@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <limits>
 #include <span>
+#include <utility>
 
 #include "game/constants/skill_constants.h"
 #include "game/stat/character_temporary_stat.h"
@@ -29,7 +30,7 @@ constexpr uint32_t kMobZoneStateListEnd = 0;
 
 // SecondaryStat ctor 0xD2F0F7 sizes the indie list array to IndieStatCount
 constexpr size_t kIndieTempStatCount =
-    static_cast<size_t>(Cts::kIndieStatCount);
+    static_cast<size_t>(std::to_underlying(Cts::kIndieStatCount));
 
 // DecodeTime 0xD06FF0 u8: nonzero puts tLastUpdated that many ms before now
 constexpr uint8_t kRelativeTimePast = 1;
@@ -43,7 +44,7 @@ constexpr int64_t kPercentBase = 100;
 consteval std::array<bool, kCharacterTemporaryStatCount> MakeSupported() {
   std::array<bool, kCharacterTemporaryStatCount> supported{};
   for (const Cts stat : layout::kLocalBlocks) {
-    supported[static_cast<size_t>(stat)] = true;
+    supported[static_cast<size_t>(std::to_underlying(stat))] = true;
   }
   for (const auto& steps :
        {std::span<const Step>(layout::kLocalAfterBlocks),
@@ -51,17 +52,17 @@ consteval std::array<bool, kCharacterTemporaryStatCount> MakeSupported() {
         std::span<const Step>(layout::kLocalAfterDefense),
         std::span<const Step>(layout::kLocalAfterIndie)}) {
     for (const Step& step : steps) {
-      supported[static_cast<size_t>(step.stat)] = true;
+      supported[static_cast<size_t>(std::to_underlying(step.stat))] = true;
     }
   }
   for (size_t bit = 0; bit < kIndieTempStatCount; ++bit) {
     supported[bit] = true;
   }
   for (const layout::TwoStateSlot& slot : layout::kTwoStateSlots) {
-    supported[static_cast<size_t>(slot.stat)] = true;
+    supported[static_cast<size_t>(std::to_underlying(slot.stat))] = true;
   }
   for (const Cts stat : layout::kUnsupported) {
-    supported[static_cast<size_t>(stat)] = false;
+    supported[static_cast<size_t>(std::to_underlying(stat))] = false;
   }
   return supported;
 }
@@ -349,8 +350,9 @@ int32_t FieldValue(const TemporaryStatEntry& entry, const Field field,
     case Field::kExtra1:
     case Field::kExtra2:
     case Field::kExtra3:
-      return entry.extra[static_cast<size_t>(field) -
-                         static_cast<size_t>(Field::kExtra0)];
+      return entry
+          .extra[static_cast<size_t>(std::to_underlying(field)) -
+                 static_cast<size_t>(std::to_underlying(Field::kExtra0))];
     case Field::kCustom:
       return 0;
   }
@@ -512,12 +514,12 @@ std::array<int32_t, kTemporaryStatExtraCount> GetResetTemporaryStatExtra(
 }
 
 bool IsSupportedTemporaryStat(const CharacterTemporaryStat stat) {
-  const auto bit = static_cast<size_t>(stat);
+  const auto bit = static_cast<size_t>(std::to_underlying(stat));
   return bit < kSupported.size() && kSupported[bit];
 }
 
 bool IsIndieTempStat(const CharacterTemporaryStat stat) {
-  return static_cast<size_t>(stat) < kIndieTempStatCount &&
+  return static_cast<size_t>(std::to_underlying(stat)) < kIndieTempStatCount &&
          IsSupportedTemporaryStat(stat);
 }
 
@@ -589,7 +591,7 @@ CharacterTemporaryStatFlag TemporaryStats::Set(
     if (!IsSupportedTemporaryStat(entry.stat)) {
       util::LogWarn(
           "[Stat] CTS bit {} (reason {}) has no traced block, not set",
-          static_cast<int>(entry.stat), entry.reason);
+          static_cast<int>(std::to_underlying(entry.stat)), entry.reason);
       continue;
     }
     const bool indie = IsIndieTempStat(entry.stat);
@@ -607,7 +609,7 @@ CharacterTemporaryStatFlag TemporaryStats::Set(
     } else if (indie && CountEntries(entry.stat) >=
                             constants::kMaxIndieTempStatEntries) {
       util::LogWarn("[Stat] indie CTS bit {} holds {} entries, {} not set",
-                    static_cast<int>(entry.stat),
+                    static_cast<int>(std::to_underlying(entry.stat)),
                     constants::kMaxIndieTempStatEntries, entry.reason);
       continue;
     } else {
@@ -630,6 +632,7 @@ CharacterTemporaryStatFlag TemporaryStats::Set(
                             1));
       held->expire = held->start + std::chrono::milliseconds(held->duration_ms);
     }
+    IncludeExpiry(*held);
     flag.Set(entry.stat);
   }
   return flag;
@@ -637,6 +640,7 @@ CharacterTemporaryStatFlag TemporaryStats::Set(
 
 CharacterTemporaryStatFlag TemporaryStats::Erase(
     auto predicate, const TemporaryStatClock::time_point ended) {
+  expiry_deadlines_dirty_ = true;
   CharacterTemporaryStatFlag flag;
   std::erase_if(entries_, [&](const TemporaryStatEntry& entry) {
     if (!predicate(entry)) {
@@ -683,6 +687,9 @@ CharacterTemporaryStatFlag TemporaryStats::ResetByReason(const int32_t reason) {
 
 CharacterTemporaryStatFlag TemporaryStats::ResetExpired(
     const TemporaryStatClock::time_point now) {
+  if (!HasExpired(now)) {
+    return {};
+  }
   return Erase(
       [&](const TemporaryStatEntry& entry) {
         if (entry.duration_ms == 0 && IsTwoStateTemporaryStat(entry.stat)) {
@@ -695,6 +702,9 @@ CharacterTemporaryStatFlag TemporaryStats::ResetExpired(
 
 CharacterTemporaryStatFlag TemporaryStats::ResetCheckedByTime(
     const TemporaryStatClock::time_point now) {
+  if (!HasCheckedByTime(now)) {
+    return {};
+  }
   return Erase(
       [&](const TemporaryStatEntry& entry) {
         if (entry.duration_ms == 0 && IsTwoStateTemporaryStat(entry.stat)) {
@@ -705,6 +715,51 @@ CharacterTemporaryStatFlag TemporaryStats::ResetCheckedByTime(
         return entry.expire <= due;
       },
       now);
+}
+
+void TemporaryStats::IncludeExpiry(const TemporaryStatEntry& entry) const {
+  if (entry.duration_ms == 0 && IsTwoStateTemporaryStat(entry.stat)) {
+    return;
+  }
+  next_expire_ = std::min(next_expire_, entry.expire);
+  TemporaryStatClock::time_point checked = entry.expire;
+  if (kCheckByTimeStats.Test(entry.stat)) {
+    checked =
+        entry.expire < TemporaryStatClock::time_point::min() + kCheckByTimeLead
+            ? TemporaryStatClock::time_point::min()
+            : entry.expire - kCheckByTimeLead;
+  }
+  next_checked_expire_ = std::min(next_checked_expire_, checked);
+}
+
+void TemporaryStats::UpdateExpiryDeadlines() const {
+  if (!expiry_deadlines_dirty_) {
+    return;
+  }
+  next_expire_ = TemporaryStatClock::time_point::max();
+  next_checked_expire_ = TemporaryStatClock::time_point::max();
+  for (const TemporaryStatEntry& entry : entries_) {
+    IncludeExpiry(entry);
+  }
+  expiry_deadlines_dirty_ = false;
+}
+
+bool TemporaryStats::HasExpired(
+    const TemporaryStatClock::time_point now) const {
+  if (entries_.empty()) {
+    return false;
+  }
+  UpdateExpiryDeadlines();
+  return now >= next_expire_;
+}
+
+bool TemporaryStats::HasCheckedByTime(
+    const TemporaryStatClock::time_point now) const {
+  if (entries_.empty()) {
+    return false;
+  }
+  UpdateExpiryDeadlines();
+  return now >= next_checked_expire_;
 }
 
 bool TemporaryStats::HasEndedSince(
@@ -733,6 +788,7 @@ TemporaryStats TemporaryStats::WithEndedSince(
         });
     if (!held) {
       copy.entries_.push_back(ended.entry);
+      copy.IncludeExpiry(ended.entry);
     }
   }
   return copy;
@@ -850,7 +906,7 @@ void TemporaryStats::EncodeCustomBlock(
       return;
     default:
       util::LogError("[Stat] CTS bit {} has a custom step and no encoder",
-                     static_cast<int>(stat));
+                     static_cast<int>(std::to_underlying(stat)));
       return;
   }
 }

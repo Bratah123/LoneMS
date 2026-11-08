@@ -441,6 +441,10 @@ class SkillEntry {
   [[nodiscard]] bool mes_to_boss() const { return mes_to_boss_; }
   // info/deadlyAttack (SKILLENTRY +0x154, LoadSkill 0xCCC9F8), no reader
   [[nodiscard]] bool deadly_attack() const { return deadly_attack_; }
+  // normalGauge (SKILLENTRY +140, LoadSkill 0xCC9CE0), no client reader
+  [[nodiscard]] int32_t normal_gauge() const { return normal_gauge_; }
+  // commandGauge (SKILLENTRY +144): the Morph Gauge of a Dragon Link use
+  [[nodiscard]] int32_t command_gauge() const { return command_gauge_; }
   [[nodiscard]] bool Has(SkillField field) const {
     return slots_[static_cast<size_t>(field)] != kNoSkillFieldSlot;
   }
@@ -476,6 +480,8 @@ class SkillEntry {
   int32_t sub_weapon_ = 0;
   int32_t add_attack_skill_ = 0;
   int32_t add_attack_type_ = 0;
+  int32_t normal_gauge_ = 0;
+  int32_t command_gauge_ = 0;
   uint16_t growth_level_quest_ = 0;
   bool pet_passive_ = false;
   bool ignore_counter_ = false;
@@ -596,6 +602,15 @@ class MobSkillEntry {
   std::span<const MobSkillLevelData> levels_;
 };
 
+// EXCEEDSINGLE, one exceedInfo/list entry of CSkillInfo::LoadExceedInfo
+struct ExceedStep {
+  int32_t parent = 0;
+  int32_t skill = 0;
+  int32_t time = 0;
+  // The step the chain moves to after this one hit
+  int32_t next = 0;
+};
+
 class SkillInfo {
  public:
   [[nodiscard]] static SkillInfo Load(const WzPackage& skill_wz);
@@ -613,6 +628,11 @@ class SkillInfo {
   [[nodiscard]] bool IsFinalAttackSkill(int32_t skill_id) const;
   // CSkillInfo::GetExceedSkillParent 0xC7C550, 0 for no exceedInfo entry
   [[nodiscard]] int32_t GetExceedSkillParent(int32_t skill_id) const;
+  // CSkillInfo::IsExceedSkill 0xC7C510: a parent or one of its list skills
+  [[nodiscard]] bool IsExceedSkill(int32_t skill_id) const;
+  // The parent's steps in list order, empty for a skill with no exceedInfo
+  [[nodiscard]] std::span<const ExceedStep> GetExceedSteps(
+      int32_t parent) const;
   [[nodiscard]] const SkillInfoStats& stats() const { return stats_; }
 
   [[nodiscard]] const MobSkillEntry* GetMobSkill(int32_t skill_id) const;
@@ -635,6 +655,8 @@ class SkillInfo {
   std::vector<int32_t> final_attack_skills_;
   // exceedInfo/list/<i>/skill -> the skill that lists it, sorted
   std::vector<std::pair<int32_t, int32_t>> exceed_parents_;
+  // Sorted by parent, each parent's steps in list order
+  std::vector<ExceedStep> exceed_steps_;
   std::vector<AdditionPsdOffset> addition_psds_;
   std::vector<int32_t> target_mobs_;
   std::vector<int32_t> weapons_;

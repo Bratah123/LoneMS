@@ -43,6 +43,8 @@ inline constexpr std::chrono::seconds kIdleTimeout{90};
 inline constexpr std::chrono::seconds kSendStatsLogInterval{10};
 inline constexpr std::chrono::minutes kAutoSaveInterval{3};
 inline constexpr std::chrono::seconds kAutoSaveSweepInterval{5};
+inline constexpr std::chrono::milliseconds kAutoSaveWorkBudget{2};
+inline constexpr std::chrono::milliseconds kAutoSaveContinuationDelay{1};
 inline constexpr size_t kMinAutoSavesPerSweep = 32;
 inline constexpr size_t kAutoSaveMaxDbQueue = 256;
 inline constexpr bool kAutoRegister = true;

@@ -130,7 +130,7 @@ void MiniRoomPool::RefuseEnter(user::User& user,
                                const MiniRoomEnterResult result,
                                const std::string_view reason) {
   util::LogDebug("[MiniRoom] {} refused ({}): {}", user.character_id(),
-                 static_cast<int>(result), reason);
+                 std::to_underlying(result), reason);
   user.socket().SendPacket(packets::EnterResultRefused(result));
 }
 
@@ -138,7 +138,7 @@ bool MiniRoomPool::CanUseRoom(const user::User& user) const {
   const int32_t field_id = field_.field_id();
   return user.state() == user::UserState::kInField && user.field() == &field_ &&
          user.character_data().character_stat().hp > 0 &&
-         user.mini_room_sn() == 0 && !user.open_shop().has_value() &&
+         user.mini_room_sn() == 0 && user.open_shop() == nullptr &&
          !user.trunk_open() && !user.mini_room_save_in_flight() &&
          field_id / kFieldIdPrefixDivisor != constants::kNoTradeFieldPrefix &&
          field_.field_template().field_type() !=
@@ -334,10 +334,9 @@ void MiniRoomPool::OnInviteResult(user::User& user, const field::ObjectId sn,
   if (inviter == nullptr) {
     return;
   }
-  const auto result =
-      code == static_cast<uint8_t>(MiniRoomInviteResult::kBlocked)
-          ? MiniRoomInviteResult::kBlocked
-          : MiniRoomInviteResult::kRejected;
+  const auto result = code == std::to_underlying(MiniRoomInviteResult::kBlocked)
+                          ? MiniRoomInviteResult::kBlocked
+                          : MiniRoomInviteResult::kRejected;
   inviter->socket().SendPacket(packets::InviteResult(result, NameOf(user)));
 }
 

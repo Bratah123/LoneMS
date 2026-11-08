@@ -2,6 +2,7 @@
 #define LONEMS_SCRIPT_SCRIPT_MESSAGE_TYPE_H_
 
 #include <cstdint>
+#include <utility>
 
 namespace lonems::script {
 
@@ -18,6 +19,7 @@ enum class ScriptMessageType : uint8_t {
   kAskPetAll = 13,
   kAskActionPetEvolution = 14,
   kAskAccept = 16,
+  kAskSelectMenu = 23,
 };
 
 // CP 136 first bytes the direction system sends instead of a message type
@@ -48,8 +50,8 @@ enum class DialogParam : uint8_t {
 
 [[nodiscard]] constexpr DialogParam operator|(const DialogParam left,
                                               const DialogParam right) {
-  return static_cast<DialogParam>(static_cast<uint8_t>(left) |
-                                  static_cast<uint8_t>(right));
+  return static_cast<DialogParam>(std::to_underlying(left) |
+                                  std::to_underlying(right));
 }
 
 }  // namespace lonems::script

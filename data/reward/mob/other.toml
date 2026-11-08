@@ -1641,18 +1641,22 @@ entries = [
 id = 2400001  # Alert Grobbler, level 20
 entries = [
   { item = 2381111, min = 1, max = 1, prob = 10000 },  # Card 2381111
+  { item = 4033341, min = 1, max = 1, prob = 400000, quest = 25728 },  # Alert Grobbler Flower
+  { item = 4000705, min = 1, max = 1, prob = 400000, quest = 25731 },  # Alert Grobbler Stalk
 ]
 
 [[mob]]
 id = 2400002  # Grumpy Grobbler, level 23
 entries = [
   { item = 2381114, min = 1, max = 1, prob = 10000 },  # Card 2381114
+  { item = 4000706, min = 1, max = 1, prob = 400000, quest = 25738 },  # Grumpy Grobbler Stalk
 ]
 
 [[mob]]
 id = 2400003  # Limestone Tokka, level 15
 entries = [
   { item = 2380045, min = 1, max = 1, prob = 10000 },  # Card 2380045
+  { item = 4033342, min = 1, max = 1, prob = 400000, quest = 25727 },  # Shine Shine Stone
 ]
 
 [[mob]]
@@ -1665,6 +1669,7 @@ entries = [
 id = 2400005  # Laloong, level 21
 entries = [
   { item = 2381112, min = 1, max = 1, prob = 10000 },  # Card 2381112
+  { item = 4000709, min = 1, max = 1, prob = 400000, quest = 25729 },  # Laloong Tail
 ]
 
 [[mob]]
@@ -1677,12 +1682,14 @@ entries = [
 id = 2400013  # Onyx Stonegar, level 40
 entries = [
   { item = 2382134, min = 1, max = 1, prob = 10000 },  # Card 2382134
+  { item = 4033346, min = 1, max = 1, prob = 400000, quest = 25764 },  # Onyx Stonegar Magic Pebble
 ]
 
 [[mob]]
 id = 2400014  # Gravi Stonegar, level 41
 entries = [
   { item = 2382135, min = 1, max = 1, prob = 10000 },  # Card 2382135
+  { item = 4033345, min = 1, max = 1, prob = 400000, quest = 25765 },  # Gravi Stonegar Magic Pebble
 ]
 
 [[mob]]

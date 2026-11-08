@@ -14,6 +14,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <variant>
 #include <vector>
 
 #include "account/account.h"
@@ -159,8 +160,6 @@ struct RemoteUserState {
   int32_t carry_item_effect = 0;
   int32_t active_effect_item = 0;
   int32_t bling_monkey_item = 0;
-  int32_t kaiser_wing = 0;
-  int32_t kaiser_tail = 0;
   int32_t completed_set_item_id = 0;
   int16_t field_seat_id = kNoFieldSeat;
   int32_t portable_chair_id = 0;
@@ -170,9 +169,6 @@ struct RemoteUserState {
   std::string ad_board;
   RemoteEffects effects;
   int32_t evan_dragon_glide_riding = 0;
-  int32_t kaiser_morph_rotate_hue_extern = 0;
-  int32_t kaiser_morph_rotate_hue_innner = 0;
-  bool kaiser_morph_primium_black = false;
   bool meister_effect_on = false;
   int32_t making_meister_skill_id = 0;
   bool soul_effect = false;
@@ -239,6 +235,23 @@ struct OpenTrunkSession {
   int32_t cost_put = 0;
 };
 
+// A CTrunkDlg whose rows are loading. Only the current ticket opens it
+struct LoadingTrunkSession {
+  OpenTrunkSession session;
+  uint64_t load = 0;
+};
+
+// The one NPC shop or trunk dialog a user has, from open to close
+using NpcDialog = std::variant<std::monostate, OpenShopSession,
+                               LoadingTrunkSession, OpenTrunkSession>;
+
+// Whether the trunk in memory is known saved. Unsaved rides every snapshot
+enum class TrunkSaveState : uint8_t {
+  kSaved,
+  kSaving,
+  kUnsaved,
+};
+
 // The guarded LP 1087 a move answers with once it is saved
 struct TrunkReply {
   game::constants::TrunkResult result =
@@ -270,7 +283,8 @@ class User : public std::enable_shared_from_this<User> {
        account::Account account,
        std::unique_ptr<game::character::CharacterData> character_data,
        KeyMappedData key_mapped,
-       game::stat::TemporaryStats temporary_stats = {});
+       game::stat::TemporaryStats temporary_stats = {},
+       UserState state = UserState::kEntering);
 
   [[nodiscard]] net::ClientSocket& socket() const { return *socket_; }
   [[nodiscard]] uint64_t session() const { return session_; }
@@ -354,6 +368,7 @@ class User : public std::enable_shared_from_this<User> {
   // kStatChanged of a SetField with CharacterData (0xCF6E3C), whose checks
   // the client runs before its first attack in the field
   void RunSetFieldStatEvents();
+  void FinishTemporaryStatExpiry();
 
   [[nodiscard]] const RemoteUserState& remote_state() const {
     return remote_state_;
@@ -737,6 +752,8 @@ class User : public std::enable_shared_from_this<User> {
       std::span<const std::pair<uint64_t, int32_t>> ups);
   void OnStatChangeRequest(int32_t hp, int32_t mp, uint8_t option,
                            std::chrono::steady_clock::time_point now);
+  // CP 385 from CStage::OnSetField 0xCF7E87, which expects no answer itself
+  void OnRequestSetHpBaseDamage();
   // CP 103. The client sits first, so a refusal stands it up with LP 481
   void OnPortableChairSitRequest(const PortableChairSitRequest& request,
                                  std::chrono::steady_clock::time_point now);
@@ -838,6 +855,27 @@ class User : public std::enable_shared_from_this<User> {
                             std::span<game::combat::ForceAtomInfo> atoms,
                             int32_t value,
                             std::chrono::steady_clock::time_point now);
+  // Who a field-wide rewarded atom's CP 293 arrival goes to, and its value
+  struct ForceAtomReward {
+    int32_t skill_id = 0;
+    int32_t value = 0;
+  };
+  // LP 411 from this user at a list of mobs to the field, each atom rewarded
+  void IssueUserForceAtoms(int32_t skill_id, game::combat::ForceAtomType type,
+                           std::span<const uint32_t> targets,
+                           std::span<game::combat::ForceAtomInfo> atoms,
+                           const ForceAtomReward& reward,
+                           std::chrono::steady_clock::time_point now);
+  // LP 411 from a mob at one mob to the field, the atom rewarded
+  void IssueMobForceAtomToMob(int32_t skill_id,
+                              game::combat::ForceAtomType type, uint32_t mob_id,
+                              uint32_t target_mob_id,
+                              game::combat::ForceAtomInfo atom,
+                              const ForceAtomReward& reward,
+                              std::chrono::steady_clock::time_point now);
+  // One CP 105 of the atom skill at the target, for an arrival CP 293 named
+  void IssueForceAtomPermit(int32_t skill_id, uint32_t target_mob_id,
+                            std::chrono::steady_clock::time_point now);
   // CP 293: the caught rewards, one kForceAtomArrived per skill
   void OnForceAtomCollision(
       std::span<const game::combat::ForceAtomCollision> collisions,
@@ -931,6 +969,8 @@ class User : public std::enable_shared_from_this<User> {
       std::span<const game::stat::TemporaryStatEntry> stats);
   // Ends every stat the skill set: LP 46, and LP 552 to the field
   void ResetTemporaryStat(int32_t reason);
+  // Ends every entry of one stat, whatever its reason: LP 46 and LP 552
+  void ResetTemporaryStatByStat(game::stat::CharacterTemporaryStat stat);
   // Mob skill 127 ends every player skill entry in one LP 46, reasons counted
   size_t ResetPlayerSkillTemporaryStats();
   // The last CP 111 -4 poison tick, which the client sends every 1000 ms
@@ -1221,6 +1261,12 @@ class User : public std::enable_shared_from_this<User> {
   void OnChangeSlotPositionRequest(
       const game::inventory::ChangeSlotPositionRequest& request,
       std::chrono::steady_clock::time_point now);
+  // A grenade of this user's in the air, or null
+  [[nodiscard]] const game::combat::Grenade* FindGrenade(uint32_t key) const {
+    return grenades_.Find(key);
+  }
+  // Wears a bag copy, also an unchangeable one WearEquipItem 0x713670 refuses
+  [[nodiscard]] bool WearEquip(int32_t item_id);
   // CP 153 gather and CP 154 sort, always answered with LP 42 and LP 82 / 83
   void OnArrangeItemRequest(game::inventory::InventoryType tab,
                             game::inventory::ArrangeOrder order,
@@ -1244,8 +1290,8 @@ class User : public std::enable_shared_from_this<User> {
   ReleaseCharacterData();
 
   // NPC shop (CShopDlg). The session keeps the snapshot it opened with
-  [[nodiscard]] const std::optional<OpenShopSession>& open_shop() const {
-    return open_shop_;
+  [[nodiscard]] const OpenShopSession* open_shop() const {
+    return std::get_if<OpenShopSession>(&npc_dialog_);
   }
   // The last NPC object CP 134 talked to, for a script's npc:openShop
   [[nodiscard]] uint32_t selected_npc_object_id() const {
@@ -1265,16 +1311,20 @@ class User : public std::enable_shared_from_this<User> {
   void ShopSell(const game::shop::ShopSellRequest& request);
   void ShopRecharge(int16_t position);
   // CP 137 mode 3, answered with nothing
-  void CloseShop() { open_shop_.reset(); }
+  void CloseShop();
 
   // Trunk (CTrunkDlg). Loaded per dialog and never carried past it
   [[nodiscard]] const world::trunk::Trunk* trunk() const {
     return trunk_.get();
   }
-  [[nodiscard]] bool trunk_open() const { return open_trunk_.has_value(); }
-  [[nodiscard]] bool trunk_dirty() const { return trunk_dirty_; }
+  [[nodiscard]] bool trunk_open() const {
+    return std::holds_alternative<OpenTrunkSession>(npc_dialog_);
+  }
+  [[nodiscard]] bool trunk_dirty() const {
+    return trunk_save_ != TrunkSaveState::kSaved;
+  }
   [[nodiscard]] bool trunk_move_in_flight() const {
-    return trunk_move_in_flight_;
+    return trunk_save_ == TrunkSaveState::kSaving;
   }
   // The load ticket, nullopt when the client must not get another LP 22
   [[nodiscard]] std::optional<uint64_t> BeginTrunkLoad(
@@ -1418,6 +1468,8 @@ class User : public std::enable_shared_from_this<User> {
   // Replaces the equip at the position with an edit of itself, one LP 42
   [[nodiscard]] bool ReplaceEquip(int16_t equip_position,
                                   const game::item::ItemSlotEquip& updated);
+  // A new equip worn in place of its body part's item, which is destroyed
+  [[nodiscard]] bool WearNewEquip(int32_t item_id);
   // CP 847: LP 1196 mode 0 or 1, or mode 3 refused
   void OnGoldHammerRequest(int16_t hammer_position, int32_t hammer_id,
                            int16_t equip_position,
@@ -1484,6 +1536,9 @@ class User : public std::enable_shared_from_this<User> {
                          const game::item::ItemSlotEquip* updated, bool excl);
   // A move's newly worn equips: equipTradeBlock binds and the trait EXP
   void ApplyFirstEquip(const game::inventory::InventoryChange& moved);
+  // CP 155's move after its rate limit, answered with LP 42 either way
+  [[nodiscard]] bool MoveSlotPosition(
+      const game::inventory::ChangeSlotPositionRequest& request);
   // LP 445 to the field, the user included. A refusal goes to the user only
   void ShowItemUpgradeEffect(const game::item::UpgradeItemUseRequest& request,
                              int32_t equip_id,
@@ -1740,6 +1795,8 @@ class User : public std::enable_shared_from_this<User> {
   uint32_t next_force_atom_key_ = 0;
   // CUserLocal +0xD40C, which LP 622 sets and a jablin shot clears
   bool ex_jablin_granted_ = false;
+  // OnEnterField runs before SetField. CP 385 asks for the HP base after it
+  bool entering_field_ = false;
   // CUserLocal::CMicroBuff +0xD5B4, empty in every new field like the client's
   std::array<game::combat::MicroBuffEndTime, game::constants::kMaxMicroBuffs>
       micro_buffs_{};
@@ -1751,6 +1808,11 @@ class User : public std::enable_shared_from_this<User> {
   int64_t remote_relay_budget_ = 0;
   std::chrono::steady_clock::time_point remote_relay_refilled_;
   game::stat::TemporaryStats temporary_stats_;
+  struct PendingTemporaryStatExpiry {
+    game::skill::TemporaryStatEndWatch ended;
+    game::stat::CharacterTemporaryStatFlag flag;
+  };
+  std::unique_ptr<PendingTemporaryStatExpiry> pending_temporary_stat_expiry_;
   std::chrono::steady_clock::time_point next_regen_heal_;
   std::vector<SkillCooltime> skill_cooltimes_;
   // The CP 229 skill being applied, whose entries take nBuffTimeR
@@ -1886,10 +1948,8 @@ class User : public std::enable_shared_from_this<User> {
   int64_t last_guild_commitment_report_ = 0;
   std::optional<PassiveSkillInfoUpdate> passive_skill_info_update_;
   game::inventory::ItemSnAllocator* item_sn_allocator_ = nullptr;
-  std::optional<OpenShopSession> open_shop_;
+  NpcDialog npc_dialog_;
   std::unique_ptr<world::trunk::Trunk> trunk_;
-  std::optional<OpenTrunkSession> open_trunk_;
-  std::optional<OpenTrunkSession> loading_trunk_;
   uint32_t mini_room_sn_ = 0;
   uint32_t mini_room_saves_in_flight_ = 0;
   std::optional<game::mini_room::StoreBankSession> store_bank_;
@@ -1898,9 +1958,7 @@ class User : public std::enable_shared_from_this<User> {
   std::chrono::steady_clock::time_point last_mini_room_invite_;
   std::optional<std::pair<int16_t, int32_t>> entrusted_shop_permit_;
   uint64_t trunk_load_seq_ = 0;
-  // Applied in memory and not known saved: every snapshot carries the trunk
-  bool trunk_dirty_ = false;
-  bool trunk_move_in_flight_ = false;
+  TrunkSaveState trunk_save_ = TrunkSaveState::kSaved;
   int64_t trunk_request_budget_ = game::constants::kTrunkRequestBurst;
   std::chrono::steady_clock::time_point trunk_request_refilled_;
   std::chrono::steady_clock::time_point last_trunk_sort_;

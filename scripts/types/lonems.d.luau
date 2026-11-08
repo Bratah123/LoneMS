@@ -66,6 +66,7 @@ declare class Npc
     function askNumber(self, text: string, default: number, min: number, max: number): number
     function askPet(self, text: string, pets: {string}): string
     function askPetAll(self, text: string, pets: {string}, flag: boolean?): string
+    function askSelectMenu(self, dlgType: number, default: number): number
     function askText(self, text: string, defaultText: string, minLength: number, maxLength: number): string
     function askYesNo(self, text: string, options: DialogOptions?): boolean
     function openShop(self, shopId: number?): ()
@@ -261,6 +262,7 @@ declare class User
     function unlockInnerAbility(self): boolean
     function validLooks(self, ids: {number}): {number}
     function warp(self, fieldId: number, portal: (number | string)?): never
+    function wearNewEquip(self, itemId: number): boolean
 end
 
 declare function log(message: string): ()

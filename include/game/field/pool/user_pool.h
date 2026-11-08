@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "net/packet.h"
+#include "util/buffer_pool.h"
 
 namespace lonems::user {
 class User;
@@ -15,9 +16,38 @@ class User;
 
 namespace lonems::game::field {
 
+class UserPool;
+
+class BroadcastQueue {
+ public:
+  BroadcastQueue() = default;
+  ~BroadcastQueue() = default;
+  BroadcastQueue(const BroadcastQueue&) = delete;
+  BroadcastQueue& operator=(const BroadcastQueue&) = delete;
+  BroadcastQueue(BroadcastQueue&&) = delete;
+  BroadcastQueue& operator=(BroadcastQueue&&) = delete;
+
+  void Flush() noexcept;
+
+ private:
+  friend class UserPool;
+  void Add(const UserPool& pool) noexcept;
+  void Remove(const UserPool& pool) noexcept;
+
+  const UserPool* head_ = nullptr;
+};
+
 // Client CUserPool. Users keep their character id as the object id
 class UserPool {
  public:
+  explicit UserPool(BroadcastQueue* queue = nullptr)
+      : broadcast_queue_(queue) {}
+  ~UserPool();
+  UserPool(const UserPool&) = delete;
+  UserPool& operator=(const UserPool&) = delete;
+  UserPool(UserPool&&) = delete;
+  UserPool& operator=(UserPool&&) = delete;
+
   void Insert(user::User& user);
   void Erase(const user::User& user) noexcept;
 
@@ -37,6 +67,7 @@ class UserPool {
   }
 
  private:
+  friend class BroadcastQueue;
   static constexpr uint32_t kNoCutout = std::numeric_limits<uint32_t>::max();
   static constexpr size_t kLengthPrefixSize = sizeof(uint16_t);
   static constexpr size_t kMaxSlabBytes = size_t{512} * 1024;
@@ -58,7 +89,11 @@ class UserPool {
   void ResetSlab() const noexcept;
 
   std::vector<user::User*> users_;
-  mutable std::vector<uint8_t> slab_bytes_;
+  BroadcastQueue* broadcast_queue_ = nullptr;
+  mutable const UserPool* previous_pending_ = nullptr;
+  mutable const UserPool* next_pending_ = nullptr;
+  mutable bool broadcast_pending_ = false;
+  mutable util::Buffer slab_bytes_;
   mutable std::vector<Cutout> cutouts_;
   // Indexed like users_, which stays put while the slab holds packets
   mutable std::vector<SenderChain> sender_chains_;

@@ -149,6 +149,8 @@ class ScriptEngine {
   std::unordered_map<std::string, LoadedChunk> chunks_;
   int modules_ref_ = LUA_NOREF;
   size_t open_count_ = 0;
+  std::chrono::steady_clock::time_point next_deadline_ =
+      std::chrono::steady_clock::time_point::max();
   std::optional<std::pair<ConversationHandle, EndAction>> ended_;
   AskExpired on_ask_expired_;
   std::vector<ConversationHandle> expired_asks_;

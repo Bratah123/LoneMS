@@ -7,8 +7,8 @@ local kEntrance = 910000000
 -- Portal out00, the market's exit
 local kEntrancePortal = 36
 local kFallbackField = 100000000
--- In no Quest.wz table, holds only the return point
-local kReturnQuest = 7081
+-- In no Quest.wz table or script, holds only the return point
+local kReturnQuest = 7083
 
 function freeMarket.enter(user: User, portal: Portal)
 	local record = user:quest(kReturnQuest)
@@ -22,6 +22,7 @@ function freeMarket.leave(user: User)
 	local field = tonumber(record:getEx("field"))
 	if field == nil then
 		user:warp(kFallbackField)
+		return
 	end
 	user:warp(field :: number, tonumber(record:getEx("portal")))
 end

@@ -1,5 +1,5 @@
 --!strict
--- Training Room Storage (931050200) for one Demon Slayer on Black Wing Spy (23238)
+-- Training Room Storage (931050200) for one Demon Slayer or Avenger on Black Wing Spy (23238)
 local demon = require("lib/demon")
 
 -- Ten minutes to find the spy, then a short wait after it falls

@@ -59,7 +59,7 @@ bool CanMove(const user::User& user) {
   return field != nullptr && user.state() == user::UserState::kInField &&
          field->instance() == nullptr &&
          user.character_data().character_stat().hp > 0 &&
-         !user.conversation().has_value() && !user.open_shop().has_value() &&
+         !user.conversation().has_value() && user.open_shop() == nullptr &&
          !user.trunk_move_in_flight() && user.mini_room_sn() == 0 &&
          !user.mini_room_save_in_flight() &&
          !user.reward_box().pending_claim().has_value() &&

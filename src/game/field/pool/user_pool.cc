@@ -15,6 +15,49 @@
 
 namespace lonems::game::field {
 
+void BroadcastQueue::Add(const UserPool& pool) noexcept {
+  if (pool.broadcast_pending_) {
+    return;
+  }
+  pool.next_pending_ = head_;
+  if (head_ != nullptr) {
+    head_->previous_pending_ = &pool;
+  }
+  head_ = &pool;
+  pool.broadcast_pending_ = true;
+}
+
+void BroadcastQueue::Remove(const UserPool& pool) noexcept {
+  if (!pool.broadcast_pending_) {
+    return;
+  }
+  if (pool.previous_pending_ != nullptr) {
+    pool.previous_pending_->next_pending_ = pool.next_pending_;
+  } else {
+    head_ = pool.next_pending_;
+  }
+  if (pool.next_pending_ != nullptr) {
+    pool.next_pending_->previous_pending_ = pool.previous_pending_;
+  }
+  pool.previous_pending_ = nullptr;
+  pool.next_pending_ = nullptr;
+  pool.broadcast_pending_ = false;
+}
+
+void BroadcastQueue::Flush() noexcept {
+  while (head_ != nullptr) {
+    const UserPool& pool = *head_;
+    Remove(pool);
+    pool.FlushBroadcasts();
+  }
+}
+
+UserPool::~UserPool() {
+  if (broadcast_queue_ != nullptr) {
+    broadcast_queue_->Remove(*this);
+  }
+}
+
 void UserPool::Insert(user::User& user) {
   FlushBroadcasts();
   users_.push_back(&user);
@@ -146,6 +189,9 @@ void UserPool::BroadcastCoalesced(const net::OutPacket& packet,
     }
   }
 
+  if (broadcast_queue_ != nullptr) {
+    broadcast_queue_->Add(*this);
+  }
   first->socket().LogBroadcast(packet, recipients);
 }
 
@@ -204,9 +250,12 @@ void UserPool::FlushBroadcasts() const noexcept {
 }
 
 void UserPool::ResetSlab() const noexcept {
+  if (broadcast_queue_ != nullptr) {
+    broadcast_queue_->Remove(*this);
+  }
   slab_bytes_.clear();
   if (slab_bytes_.capacity() > kRetainedSlabBytes) {
-    std::vector<uint8_t>{}.swap(slab_bytes_);
+    util::Buffer{}.swap(slab_bytes_);
   }
   cutouts_.clear();
   if (cutouts_.capacity() > kRetainedCutouts) {

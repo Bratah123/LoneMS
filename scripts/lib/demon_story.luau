@@ -154,6 +154,14 @@ function story.tapControl(user: User, act: number)
 	end
 end
 
+-- QR 23209: the Resistance met the Demon, which 23230 demands
+function story.recordArrival(user: User)
+	local arrived = user:quest(demon.quest.arrivalRecord)
+	if arrived.record ~= demon.arrivedRecord then
+		arrived:setRecord(demon.arrivedRecord)
+	end
+end
+
 -- The 1st job: Demon Slayer 3100 with Curse of Fury and the gifts, the AP into STR
 function story.firstJob(user: User, speaker: Npc): boolean
 	if not demon.isTutorialDemon(user) then
@@ -170,13 +178,54 @@ function story.firstJob(user: User, speaker: Npc): boolean
 		user:teachSkill(demon.skill.curseOfFury, demon.skillLevel)
 	end
 	user:exchange(demon.firstJobGifts)
+	demon.wearShield(user, demon.item.forceShield)
 	user:resetAp("str")
 	user:fieldSound("tutoCommon/JobChanged")
-	local arrived = user:quest(demon.quest.arrivalRecord)
-	if arrived.record ~= demon.arrivedRecord then
-		arrived:setRecord(demon.arrivedRecord)
-	end
+	story.recordArrival(user)
 	return true
+end
+
+-- The 1st job: Demon Avenger 3101 with the gifts and every AP free; the job change teaches the Avenger skills
+function story.avengerFirstJob(user: User, speaker: Npc): boolean
+	if not demon.isTutorialDemon(user) then
+		return false
+	end
+	if not user:canExchange(demon.avengerFirstJobGifts) then
+		speaker:sayOk("#b(I should make room in my Equip and Use inventories first.)#k", { playerSpeaks = true })
+		return false
+	end
+	if not user:setJob(demon.job.avenger1) then
+		return false
+	end
+	user:exchange(demon.avengerFirstJobGifts)
+	demon.wearShield(user, demon.item.avengerForceShield)
+	demon.freeAp(user)
+	user:fieldSound("tutoCommon/JobChanged")
+	story.recordArrival(user)
+	return true
+end
+
+-- Ferdi's Select Your Path cards until one is picked; Esc asks again. True once the job changed
+function story.chooseFirstJob(user: User, speaker: Npc): boolean
+	while demon.isTutorialDemon(user) do
+		local card = speaker:askSelectMenu(demon.pathMenu, demon.avengerCard)
+		if card == demon.slayerCard then
+			return story.firstJob(user, speaker)
+		elseif card == demon.avengerCard then
+			return story.avengerFirstJob(user, speaker)
+		end
+	end
+	return false
+end
+
+-- Direction6 effect/tuto/avenger/<gender> (0 male, 1 female): frames of 900, 7 x 150 and 900 ms
+local avengerPortraitMs = 2850
+
+-- The Avenger's portrait after the choice, inside the 1st job room's scene
+
+function story.avengerPortrait(user: User)
+	user:showDirectionEffect(story.effect(`avenger/{user.gender}`), 0, 0, 0)
+	user:delay(avengerPortraitMs)
 end
 
 return story

@@ -2417,6 +2417,8 @@ entries = [
   { item = 4010006, min = 1, max = 1, prob = 3000 },  # Gold Ore
   { item = 1102016, min = 1, max = 1, prob = 4000 },  # Red Magic Cape
   { item = 2022057, min = 1, max = 1, prob = 400000, quest = 9332 },  # Tofu
+  { item = 4033353, min = 1, max = 1, prob = 100000, quest = 25774 },  # Evil Essence
+  { item = 4033377, min = 1, max = 1, prob = 20000, quest = 25775 },  # Evil Essence
   { item = 2040323, min = 1, max = 1, prob = 3000 },  # Scroll for Earring for LUK 10%
   { item = 4007001, min = 1, max = 1, prob = 400000 },  # Magic Powder (White)
   { item = 4007005, min = 1, max = 1, prob = 400000 },  # Magic Powder (Purple)
@@ -2555,6 +2557,8 @@ entries = [
   { item = 4006000, min = 1, max = 1, prob = 400000 },  # The Magic Rock
   { item = 1102027, min = 1, max = 1, prob = 4000 },  # Blue Seraph Cape
   { item = 2022057, min = 1, max = 1, prob = 400000, quest = 9332 },  # Tofu
+  { item = 4033353, min = 1, max = 1, prob = 100000, quest = 25774 },  # Evil Essence
+  { item = 4033377, min = 1, max = 1, prob = 20000, quest = 25775 },  # Evil Essence
   { item = 2049000, min = 1, max = 1, prob = 3000 },  # Clean Slate Scroll 1%
   { item = 4007003, min = 1, max = 1, prob = 400000 },  # Magic Powder (Green)
   { item = 4007004, min = 1, max = 1, prob = 400000 },  # Magic Powder (Yellow)
@@ -2580,6 +2584,8 @@ entries = [
   { item = 1102028, min = 1, max = 1, prob = 4000 },  # Red Seraph Cape
   { item = 4001112, min = 1, max = 1, prob = 400000 },  # [Storybook] Indecipherable Book
   { item = 2022057, min = 1, max = 1, prob = 400000, quest = 9332 },  # Tofu
+  { item = 4033353, min = 1, max = 1, prob = 100000, quest = 25774 },  # Evil Essence
+  { item = 4033377, min = 1, max = 1, prob = 20000, quest = 25775 },  # Evil Essence
   { item = 2044114, min = 1, max = 1, prob = 3000 },  # Scroll for Two-Handed Axe for Accuracy 10%
   { item = 4007001, min = 1, max = 1, prob = 400000 },  # Magic Powder (White)
   { item = 4007004, min = 1, max = 1, prob = 400000 },  # Magic Powder (Yellow)
@@ -2620,6 +2626,8 @@ entries = [
 id = 8130100  # Jr. Balrog, level 70
 entries = [
   { item = 4021008, min = 1, max = 1, prob = 3000 },  # Black Crystal
+  { item = 4033353, min = 1, max = 1, prob = 400000, quest = 25774 },  # Evil Essence
+  { item = 4033377, min = 1, max = 1, prob = 100000, quest = 25775 },  # Evil Essence
   { item = 1452009, min = 1, max = 1, prob = 4000 },  # Red Hinkel
   { item = 1382007, min = 1, max = 1, prob = 4000 },  # Evil Wings
   { item = 1462009, min = 1, max = 1, prob = 4000 },  # Gross Jaeger

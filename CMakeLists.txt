@@ -209,11 +209,20 @@ add_library(lonems_core OBJECT
     src/game/skill/heroes/aran/aran2.cc
     src/game/skill/heroes/aran/aran3.cc
     src/game/skill/heroes/aran/aran4.cc
+    src/game/skill/nova/kaiser/kaiser.cc
+    src/game/skill/nova/kaiser/kaiser2.cc
+    src/game/skill/nova/kaiser/kaiser3.cc
+    src/game/skill/nova/kaiser/kaiser4.cc
     src/game/skill/resistance/citizen.cc
     src/game/skill/resistance/wild_hunter/wild_hunter.cc
     src/game/skill/resistance/wild_hunter/wild_hunter2.cc
     src/game/skill/resistance/wild_hunter/wild_hunter3.cc
     src/game/skill/resistance/wild_hunter/wild_hunter4.cc
+    src/game/skill/resistance/demon/davenger.cc
+    src/game/skill/resistance/demon/davenger1.cc
+    src/game/skill/resistance/demon/davenger2.cc
+    src/game/skill/resistance/demon/davenger3.cc
+    src/game/skill/resistance/demon/davenger4.cc
     src/game/skill/resistance/demon/demon.cc
     src/game/skill/resistance/demon/dslayer1.cc
     src/game/skill/resistance/demon/dslayer2.cc
@@ -337,6 +346,7 @@ add_library(lonems_core OBJECT
     src/net/handlers/user/force_atom_handler.cc
     src/net/handlers/user/direction_handler.cc
     src/net/handlers/user/holidom_handler.cc
+    src/net/handlers/user/kaiser_handler.cc
     src/net/handlers/user/ban_map_handler.cc
     src/net/handlers/user/passive_skill_handler.cc
     src/net/handlers/user/portal_handler.cc

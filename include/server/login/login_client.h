@@ -50,6 +50,21 @@ struct LoginMigrating {
 using LoginState = std::variant<LoginConnected, LoginAuthenticated,
                                 LoginPinAccepted, LoginMigrating>;
 
+// The one asynchronous request a login client waits on, by its CP
+enum class LoginRequest : uint8_t {
+  kCheckPassword,
+  kSetGender,
+  kCheckPinCode,
+  kUpdatePinCode,
+  kSelectWorld,
+  kCheckDuplicatedId,
+  kCreateNewCharacter,
+  kSelectCharacter,
+  kDeleteCharacter,
+  kReservedDeleteCharacterConfirm,
+  kReservedDeleteCharacterCancel,
+};
+
 struct CheckPasswordInfo {
   uint32_t game_room_client = 0;
   uint8_t start_mode = 0;
@@ -80,8 +95,15 @@ class LoginClient : public std::enable_shared_from_this<LoginClient> {
     session_ = session;
   }
 
-  [[nodiscard]] bool request_pending() const { return request_pending_; }
-  void set_request_pending(bool pending) { request_pending_ = pending; }
+  [[nodiscard]] bool request_pending() const {
+    return pending_request_.has_value();
+  }
+  [[nodiscard]] std::optional<LoginRequest> pending_request() const {
+    return pending_request_;
+  }
+  void BeginRequest(LoginRequest request);
+  // Logs a request that is not the pending one, then clears it anyway
+  void EndRequest(LoginRequest request);
 
   [[nodiscard]] const client::ClientIdentity& client_identity() const {
     return client_identity_;
@@ -122,7 +144,7 @@ class LoginClient : public std::enable_shared_from_this<LoginClient> {
   std::shared_ptr<net::ClientSocket> socket_;
   LoginState state_;
   std::optional<SessionId> session_;
-  bool request_pending_ = false;
+  std::optional<LoginRequest> pending_request_;
   client::ClientIdentity client_identity_;
   CheckPasswordInfo check_password_info_;
   SelectCharacterInfo select_character_info_;

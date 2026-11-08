@@ -191,6 +191,10 @@ constexpr std::array kFinalAttackUpgrades = {
     FinalAttackUpgrade{.skill = SkillId::kWildHunter2FinalAttack,
                        .upgrade = SkillId::kWildHunter4AdvancedFinalAttack,
                        .prop_hyper = std::nullopt},
+    // 31220007 is its own final attack, and only 31220045 raises its prop
+    FinalAttackUpgrade{.skill = SkillId::kDAvenger4InfernalExceed,
+                       .upgrade = SkillId::kDAvenger4InfernalExceed,
+                       .prop_hyper = SkillId::kDAvenger4ExceedOpportunity},
 };
 
 // get_final_attack_during_cooltime_skill 0xC6D370 / 0xC6D350 by job
@@ -1049,6 +1053,7 @@ bool IsTargetMobSkill(const int32_t skill_id) {
     case SkillId::kDarkKnightMagicCrash:
     case SkillId::kMichael3MagicCrash:
     case SkillId::kDSlayer2ChaosLock:
+    case SkillId::kDAvenger4NetherShield:
       return true;
     default:
       return false;
@@ -1215,7 +1220,10 @@ bool IsJobBookSkill(const int32_t job, const wz::SkillEntry& skill) {
       std::ranges::contains(kCommonPositiveSkillRoots, root)) {
     return false;
   }
-  return root == GetNoviceSkillRoot(job) ||
+  // check_skill_root 0xCD99E0 matches root 3101 only at 3101 itself
+  const bool avenger_first_job =
+      job::IsDAvengerJob(job) && root == JobId(Job::kDAvenger);
+  return root == GetNoviceSkillRoot(job) || avenger_first_job ||
          CheckSkillRoot(job, skill.skill_id());
 }
 
@@ -1759,6 +1767,29 @@ bool IsAreaDotSkill(const int32_t skill_id) {
   return std::ranges::contains(kAreaDotSkills, skill_id);
 }
 
+int32_t GetAreaDotAttackSkill(const int32_t area_skill_id) {
+  struct AreaDotAttack {
+    SkillId area;
+    SkillId attack;
+  };
+  static constexpr auto kAreaDotAttacks = std::to_array<AreaDotAttack>({
+      {.area = SkillId::kKaiser4InfernoBreath1105,
+       .attack = SkillId::kKaiser4InfernoBreathTile},
+      {.area = SkillId::kKaiser4InfernoBreath1222,
+       .attack = SkillId::kKaiser4InfernoBreathTile},
+      {.area = SkillId::kPhantom4CarteRoseFinale,
+       .attack = SkillId::kPhantom4RoseCarteFinale},
+      {.area = SkillId::kZero4AdvancedEarthBreak,
+       .attack = SkillId::kZero4MegaGroundbreakerElectricField},
+  });
+  for (const AreaDotAttack& swap : kAreaDotAttacks) {
+    if (SkillIdValue(swap.area) == area_skill_id) {
+      return SkillIdValue(swap.attack);
+    }
+  }
+  return area_skill_id;
+}
+
 bool IsDistortionFieldSkill(const int32_t skill_id) {
   return std::ranges::contains(kDistortionFieldSkills, skill_id);
 }
@@ -1852,6 +1883,21 @@ bool CanReceivePartySkill(const int32_t skill_id, const int32_t member_job) {
   }
   return !std::ranges::contains(kExplorerPartySkills, id) ||
          job::IsJobRace(member_job, JobRace::kNormal);
+}
+
+int32_t GetPotionHpRate(const character::CharacterData& character) {
+  constexpr int32_t kFullRate = 100;
+  if (!job::IsDAvengerJob(character.character_stat().job)) {
+    return kFullRate;
+  }
+  // Hyper Potion Mastery 30010231 x: no client code reads it
+  const SkillLevel mastery = GetSkillLevel(
+      character, SkillIdValue(SkillId::kDSlayerJrHyperPotionMastery));
+  if (mastery.entry == nullptr || mastery.level <= 0) {
+    return kFullRate;
+  }
+  return kFullRate +
+         std::max(mastery.entry->GetLevelData(mastery.level).x(), 0);
 }
 
 bool HasFinalAttackPoint(const int32_t source_skill_id) {

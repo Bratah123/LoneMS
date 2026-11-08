@@ -248,7 +248,8 @@ constexpr uint8_t kRadiantDriverRushLevel = 1;
 User::User(std::shared_ptr<net::ClientSocket> socket, const uint64_t session,
            account::Account account,
            std::unique_ptr<game::character::CharacterData> character_data,
-           KeyMappedData key_mapped, game::stat::TemporaryStats temporary_stats)
+           KeyMappedData key_mapped, game::stat::TemporaryStats temporary_stats,
+           const UserState state)
     : socket_(std::move(socket)),
       session_(session),
       character_id_(character_data->id()),
@@ -257,6 +258,7 @@ User::User(std::shared_ptr<net::ClientSocket> socket, const uint64_t session,
       key_mapped_(std::move(key_mapped)),
       temporary_stats_(std::move(temporary_stats)),
       farm_potential_time_(util::NowUnixMillis()),
+      state_(state),
       damage_seeds_(MakeDamageSeeds()) {
   damage_replay_.Seed(damage_seeds_);
   mob_hit_replay_.Seed(damage_seeds_);
@@ -264,6 +266,17 @@ User::User(std::shared_ptr<net::ClientSocket> socket, const uint64_t session,
   const std::chrono::steady_clock::time_point now =
       std::chrono::steady_clock::now();
   last_snapshot_at_ = now;
+  if (state_ != UserState::kInCashShop && temporary_stats_.HasExpired(now)) {
+    skill_events_.Rebuild(*character_data_, temporary_stats_, skill_values_);
+    pending_temporary_stat_expiry_ =
+        std::make_unique<PendingTemporaryStatExpiry>(
+            game::skill::TemporaryStatEndWatch(skill_events_, temporary_stats_),
+            game::stat::CharacterTemporaryStatFlag{});
+    pending_temporary_stat_expiry_->flag = temporary_stats_.ResetExpired(now);
+    if (pending_temporary_stat_expiry_->flag.IsEmpty()) {
+      pending_temporary_stat_expiry_.reset();
+    }
+  }
   LoadSkillCooltimes(now);
   GrantNebuliteFusionSkill();
   DropUnusedBeastTamerLayouts();
@@ -304,7 +317,9 @@ void User::OnEnterField(game::field::Field& field, const uint32_t field_id,
   remote_state_.evan_dragon_glide_riding = 0;
   damage_replay_.set_next_attack_critical(false);
   // CField::Init reruns ValidateStat, and item options depend on the field
+  entering_field_ = true;
   RecalcStats(game::stat::StatLayer::kPassiveSkill);
+  entering_field_ = false;
 }
 
 void User::OnLeaveField() {
@@ -320,9 +335,7 @@ void User::OnLeaveField() {
   remote_state_.portable_chair_id = 0;
   remote_state_.portable_chair_msg.clear();
   remote_state_.chair_rand_effect = 0;
-  open_shop_.reset();
-  open_trunk_.reset();
-  loading_trunk_.reset();
+  npc_dialog_ = std::monostate{};
   ReleaseIdleTrunk();
   keydown_hold_.reset();
   repeat_skill_.reset();
@@ -536,7 +549,7 @@ CharacterSnapshot User::SnapshotCharacterData(
 }
 
 std::optional<world::trunk::TrunkSnapshot> User::SnapshotDirtyTrunk() {
-  if (!trunk_dirty_ || trunk_ == nullptr) {
+  if (trunk_save_ == TrunkSaveState::kSaved || trunk_ == nullptr) {
     return std::nullopt;
   }
   return trunk_->Snapshot();
@@ -1319,7 +1332,8 @@ void User::OnAbilityMassUpRequest(
           std::min<int32_t>(raised, game::constants::kMaxBasicStat));
     } else if (flag == cs::kMhp) {
       const int64_t raised =
-          next.max_hp + int64_t{amount} * game::constants::kApMaxHpMpGain;
+          next.max_hp +
+          int64_t{amount} * game::character::GetApMaxHpGain(stat.job);
       valid = raised <= game::constants::kMaxHpMp;
       next.max_hp = util::ClampToInt32(raised);
     } else {
@@ -1384,8 +1398,8 @@ double RecoveryRate(const game::field::Field& field,
   if (rate > kDefaultFieldRecovery) {
     const game::item::ItemSlot* top = character.GetItem(
         game::inventory::InventoryType::kEquip,
-        static_cast<int16_t>(
-            -static_cast<int16_t>(game::item::BodyPart::kClothes)));
+        static_cast<int16_t>(-static_cast<int16_t>(
+            std::to_underlying(game::item::BodyPart::kClothes))));
     const wz::ItemTemplate* item =
         top != nullptr
             ? wz::ItemInfo::Get().GetItem(game::item::Base(*top).item_id)
@@ -1437,10 +1451,11 @@ void User::OnStatChangeRequest(
     const std::chrono::steady_clock::time_point now) {
   CharacterStat& stat = character_data_->mutable_character_stat();
   const bool sitting =
-      option == static_cast<uint8_t>(StatChangeOption::kSitting);
+      option ==
+      static_cast<uint8_t>(std::to_underlying(StatChangeOption::kSitting));
   if (field_ == nullptr || stat.hp <= 0 || (hp > 0) == (mp > 0) ||
-      (!sitting &&
-       option != static_cast<uint8_t>(StatChangeOption::kStanding))) {
+      (!sitting && option != static_cast<uint8_t>(std::to_underlying(
+                                 StatChangeOption::kStanding)))) {
     return;
   }
   const RecoveryAmount max = MaxRecovery(
@@ -1825,7 +1840,7 @@ std::optional<game::field::TransferTarget> User::OnSkillUseRequest(
         game::mob::IsMobDiseaseActive(temporary_stats_, disease, now)) {
       util::LogDebug("[User] {} skill {} refused: disease CTS {}",
                      character_id_, request.skill_id,
-                     static_cast<int32_t>(disease));
+                     static_cast<int32_t>(std::to_underlying(disease)));
       socket_->SendPacket(net::packets::wvs_context::StatChanged(
           *character_data_, 0, ExclRequestAnswer()));
       return std::nullopt;
@@ -1895,9 +1910,10 @@ std::optional<game::field::TransferTarget> User::OnSkillUseRequest(
           ? kNoConsume
           : CheckActiveSkillConsume(*this, request.skill_id, level, now, true);
   if (!consume.ok()) {
-    return refuse(std::format("cost check code {}: {}",
-                              static_cast<int32_t>(consume.result),
-                              game::combat::ConsumeResultName(consume.result)));
+    return refuse(
+        std::format("cost check code {}: {}",
+                    static_cast<int32_t>(std::to_underlying(consume.result)),
+                    game::combat::ConsumeResultName(consume.result)));
   }
   const auto item_cost = PlanSkillItemCost(*this, consume);
   if (!item_cost) {
@@ -2010,7 +2026,8 @@ void User::OnSkillEffectRequest(
       if (!consume.ok()) {
         util::LogWarn(
             "[User] {} super nova effect {} dropped: cost check code {}: {}",
-            character_id_, skill_id, static_cast<int32_t>(consume.result),
+            character_id_, skill_id,
+            static_cast<int32_t>(std::to_underlying(consume.result)),
             game::combat::ConsumeResultName(consume.result));
         return;
       }
@@ -2249,12 +2266,29 @@ void User::SyncPassiveEffects() {
 
 void User::RunSetFieldStatEvents() {
   client_calc_damage_values_.ClearPending();
+  if (pending_temporary_stat_expiry_ != nullptr) {
+    const auto& flag = pending_temporary_stat_expiry_->flag;
+    socket_->SendPacket(net::packets::wvs_context::TemporaryStatReset(
+        temporary_stats_, flag, game::stat::TemporaryStatClock::now()));
+    ExpectCalcDamageStatSet(flag);
+  }
   in_set_field_stat_events_ = true;
   game::skill::SkillEventData data;
   data.stat_changed.set_field = true;
   game::skill::RunSkillEvents(*this, game::skill::SkillEvent::kStatChanged,
                               data);
   in_set_field_stat_events_ = false;
+  if (pending_temporary_stat_expiry_ != nullptr) {
+    SendStatChanged(cs::kHp | cs::kMp);
+  }
+}
+
+void User::FinishTemporaryStatExpiry() {
+  if (pending_temporary_stat_expiry_ == nullptr) {
+    return;
+  }
+  const auto expired = std::move(pending_temporary_stat_expiry_);
+  expired->ended.Fire(*this, game::skill::TemporaryStatEndReason::kExpired);
 }
 
 void User::RunStatChangedEvents(const uint64_t flags) {
@@ -2586,7 +2620,14 @@ void User::OnThrowGrenade(const game::combat::ThrowGrenadeRequest& request,
           .expires = now + life,
           .explodes_from =
               now + time - game::constants::kGrenadeExplosionEarlySlack,
-          .last_pass = std::nullopt})) {
+          .last_pass = std::nullopt,
+          .mob_hits = 0,
+          .max_mob_hits = game::combat::IsReflectBombSkill(request.skill_id)
+                              ? std::max(data.attack_count(), 1)
+                              : 0,
+          .x = request.x,
+          .y = request.y,
+          .travel_x = std::max(data.x(), 0)})) {
     drop("no free grenade slot");
     return;
   }
@@ -2662,7 +2703,8 @@ bool User::TakeGrenadePass(const game::combat::AttackRequest& request,
       std::max(std::chrono::milliseconds(data.attack_delay()) -
                    game::constants::kGrenadePassSlack,
                std::chrono::milliseconds::zero());
-  return grenades_.TakePass(request.grenade, request.skill_id, interval, now);
+  return grenades_.TakePass(request.grenade, request.skill_id, interval,
+                            request.target_count, now);
 }
 
 std::optional<std::string_view> User::CheckAreaDotAttack(
@@ -2675,26 +2717,32 @@ std::optional<std::string_view> User::CheckAreaDotAttack(
     return "too many targets";
   }
   game::field::AffectedAreaPool& areas = field_->affected_area_pool();
-  const std::chrono::milliseconds sub_time =
-      data.sub_time() > 0 ? std::chrono::milliseconds(data.sub_time())
-                          : game::constants::kAreaTick;
-  const std::chrono::milliseconds interval =
-      std::max(sub_time - game::constants::kAreaDotSlack,
-               std::chrono::milliseconds::zero());
+  const auto hit_interval = [&](const game::field::AffectedArea& area) {
+    int32_t sub_time = data.sub_time();
+    if (sub_time <= 0 && area.skill_id != request.skill_id) {
+      const wz::SkillEntry* own = wz::SkillInfo::Get().GetSkill(area.skill_id);
+      sub_time = own != nullptr ? own->GetLevelData(area.level).sub_time() : 0;
+    }
+    const std::chrono::milliseconds spacing =
+        sub_time > 0 ? std::chrono::milliseconds(sub_time)
+                     : game::constants::kAreaTick;
+    return std::max(spacing - game::constants::kAreaDotSlack,
+                    std::chrono::milliseconds::zero());
+  };
+  const game::field::AffectedArea* area =
+      areas.Find(static_cast<game::field::ObjectId>(request.affected_area_id));
+  if (area == nullptr || area->owner_id != character_id_ ||
+      game::skill::GetAreaDotAttackSkill(area->skill_id) != request.skill_id ||
+      !area->IsInAttackPhase(now, game::constants::kAreaPhaseSlack)) {
+    return "not an own area in its attack phase";
+  }
+  const std::chrono::milliseconds interval = hit_interval(*area);
   for (const game::combat::AttackTarget& target : request.target_list()) {
     const game::field::FieldPoint point{.x = target.x, .y = target.y};
-    const auto inside = std::ranges::find_if(
-        areas.areas(), [&](const game::field::AffectedArea& area) {
-          return area.owner_id == character_id_ &&
-                 area.skill_id == request.skill_id &&
-                 area.rect.Contains(point,
-                                    game::constants::kAreaDotRectSlack) &&
-                 area.IsInAttackPhase(now, game::constants::kAreaPhaseSlack);
-        });
-    if (inside == areas.areas().end()) {
-      return "a target outside every own area in its attack phase";
+    if (!area->rect.Contains(point, game::constants::kAreaDotRectSlack)) {
+      return "a target outside its area";
     }
-    if (!areas.TakeDotHit(inside->id, target.mob_id, interval, now)) {
+    if (!areas.TakeDotHit(area->id, target.mob_id, interval, now)) {
       return "a target hit again before the area's subTime";
     }
   }
@@ -2960,6 +3008,18 @@ void User::ResetTemporaryStat(const int32_t reason) {
   ended.Fire(*this, game::skill::TemporaryStatEndReason::kCancelled);
 }
 
+void User::ResetTemporaryStatByStat(
+    const game::stat::CharacterTemporaryStat stat) {
+  const game::skill::TemporaryStatEndWatch ended(skill_events_,
+                                                 temporary_stats_);
+  const game::stat::CharacterTemporaryStatFlag flag =
+      temporary_stats_.ResetStat(stat);
+  if (!flag.IsEmpty()) {
+    SendTemporaryStatReset(flag);
+  }
+  ended.Fire(*this, game::skill::TemporaryStatEndReason::kCancelled);
+}
+
 size_t User::ResetPlayerSkillTemporaryStats() {
   const game::skill::TemporaryStatEndWatch ended(skill_events_,
                                                  temporary_stats_);
@@ -3034,6 +3094,9 @@ void User::UpdateTemporaryStats(
           temporary_stats_.Get(game::stat::CharacterTemporaryStat::kRegen)) {
     HealRegen(*regen, now);
   }
+  if (!temporary_stats_.HasExpired(now)) {
+    return;
+  }
   const game::skill::TemporaryStatEndWatch ended(skill_events_,
                                                  temporary_stats_);
   const game::stat::CharacterTemporaryStatFlag flag =
@@ -3045,14 +3108,14 @@ void User::UpdateTemporaryStats(
 }
 
 void User::CheckTemporaryStatDuration() {
-  if (temporary_stats_.empty()) {
+  const auto now = game::stat::TemporaryStatClock::now();
+  if (!temporary_stats_.HasCheckedByTime(now)) {
     return;
   }
   const game::skill::TemporaryStatEndWatch ended(skill_events_,
                                                  temporary_stats_);
   const game::stat::CharacterTemporaryStatFlag flag =
-      temporary_stats_.ResetCheckedByTime(
-          game::stat::TemporaryStatClock::now());
+      temporary_stats_.ResetCheckedByTime(now);
   if (!flag.IsEmpty()) {
     SendTemporaryStatReset(flag);
   }
@@ -3181,7 +3244,8 @@ bool User::SetSummonedType(const int32_t skill_id,
   // CSummoned::ChangeType 0xD63520 runs CSummoned::Init again for the type
   summoned->set_attack_damage(game::combat::GetSummonedInitDamage(
       game::combat::CharacterDataSkillSource(*character_data_), skill_id,
-      summoned->skill_level(), static_cast<int32_t>(type.assist_type)));
+      summoned->skill_level(),
+      static_cast<int32_t>(std::to_underlying(type.assist_type))));
   return true;
 }
 
@@ -3202,7 +3266,7 @@ bool User::StickSummoned(const game::field::ObjectId summoned_id,
   summoned->set_attack_damage(game::combat::GetSummonedInitDamage(
       game::combat::CharacterDataSkillSource(*character_data_),
       summoned->skill_id(), summoned->skill_level(),
-      static_cast<int32_t>(type.assist_type)));
+      static_cast<int32_t>(std::to_underlying(type.assist_type))));
   return true;
 }
 
@@ -3350,8 +3414,8 @@ void User::RecalcStats(const game::stat::StatLayer from) {
   real_equip_ps_enchant_skill_ = game::stat::GetPsEnchantApplySkill(equipped);
   defense_options_ =
       game::combat::MakeDefenseOptions(equipped, options.field_type);
+  const int32_t old_max_hp = basic_stat_.mhp;
   if (from <= game::stat::StatLayer::kBasic) {
-    const int32_t old_max_hp = basic_stat_.mhp;
     // ValidateStat 0x16A2CF0 hands BasicStat the SecondaryStat of the last pass
     basic_stat_.SetFrom(character, equipped, equipped_set_items_, forced_stat_,
                         temporary_stats_, passive_skill_data_, secondary_stat_,
@@ -3364,6 +3428,24 @@ void User::RecalcStats(const game::stat::StatLayer from) {
                           forced_stat_, options);
   skill_events_.Rebuild(character, temporary_stats_, skill_values_);
   SyncSetItemSkills();
+  if (basic_stat_.mhp != old_max_hp && field_ != nullptr && !entering_field_) {
+    game::skill::SkillEventData changed;
+    changed.max_hp_changed = {.old_max_hp = old_max_hp,
+                              .new_max_hp = basic_stat_.mhp};
+    game::skill::RunSkillEvents(*this, game::skill::SkillEvent::kMaxHpChanged,
+                                changed);
+  }
+}
+
+void User::OnRequestSetHpBaseDamage() {
+  if (field_ == nullptr) {
+    return;
+  }
+  game::skill::SkillEventData requested;
+  requested.max_hp_changed = {.old_max_hp = basic_stat_.mhp,
+                              .new_max_hp = basic_stat_.mhp};
+  game::skill::RunSkillEvents(*this, game::skill::SkillEvent::kMaxHpChanged,
+                              requested);
 }
 
 void User::SyncSetItemSkills() {
@@ -4274,7 +4356,7 @@ void User::ApplyInventoryChange(
       }
       default:
         util::LogError("[Inventory] {} op {} has no apply yet", character_id_,
-                       static_cast<int>(operation.type));
+                       static_cast<int>(std::to_underlying(operation.type)));
         break;
     }
   }
@@ -4582,7 +4664,8 @@ void User::SyncMonsterBook(const std::chrono::steady_clock::time_point now) {
     }
     if (error && error != InventoryError::kOnlyItem) {
       util::LogWarn("[MonsterBook] {} medal {} refused: {}.", character_id_,
-                    medal.item_id, static_cast<int>(*error));
+                    medal.item_id,
+                    static_cast<int>(std::to_underlying(*error)));
       break;
     }
     bits |= medal.bit;
@@ -4787,7 +4870,8 @@ void User::OnStatChangeItemUseRequest(
   last_consume_item_use_ = now;
   ApplyInventoryChange(*change, true);
   const game::item::StatChangeHeal heal =
-      game::item::ResolveHeal(effect, basic_stat_.mhp, basic_stat_.mmp);
+      game::item::ResolveHeal(effect, basic_stat_.mhp, basic_stat_.mmp,
+                              game::skill::GetPotionHpRate(*character_data_));
   if (heal.hp > 0) {
     IncHp(heal.hp);
   }
@@ -4905,7 +4989,7 @@ void User::SetDice(const game::stat::TemporaryStatEntry& entry,
                    const game::stat::DiceInfo& info) {
   if (entry.stat != game::stat::CharacterTemporaryStat::kDice) {
     util::LogError("[Stat] {} SetDice got CTS bit {}", character_id_,
-                   static_cast<int>(entry.stat));
+                   static_cast<int>(std::to_underlying(entry.stat)));
     return;
   }
   temporary_stats_.SetDiceInfo(info);
@@ -4916,7 +5000,7 @@ void User::SetStopForceAtom(const game::stat::TemporaryStatEntry& entry,
                             const game::stat::StopForceAtom& atom) {
   if (entry.stat != game::stat::CharacterTemporaryStat::kStopForceAtomInfo) {
     util::LogError("[Stat] {} SetStopForceAtom got CTS bit {}", character_id_,
-                   static_cast<int>(entry.stat));
+                   static_cast<int>(std::to_underlying(entry.stat)));
     return;
   }
   temporary_stats_.SetStopForceAtom(atom);
@@ -4928,8 +5012,9 @@ std::optional<game::item::ItemSlot> User::TakeItemToDrop(
     const std::chrono::steady_clock::time_point now) {
   const auto refuse = [&](const std::string_view reason) {
     util::LogDebug("[Item] {} CP 155 drop tab {} slot {} refused: {}",
-                   character_id_, static_cast<int>(request.tab), request.from,
-                   reason);
+                   character_id_,
+                   static_cast<int>(std::to_underlying(request.tab)),
+                   request.from, reason);
     ApplyInventoryChange({}, true);
     return std::nullopt;
   };
@@ -5059,6 +5144,32 @@ void User::OnChangeSlotPositionRequest(
     return;
   }
   last_change_slot_position_ = now;
+  std::ignore = MoveSlotPosition(request);
+}
+
+bool User::WearEquip(const int32_t item_id) {
+  int16_t from = 0;
+  character_data_->inventory(InventoryType::kEquip)
+      .ForEachItem([&](const game::inventory::InventoryItem& slot) {
+        if (from == 0 && slot.position > 0 &&
+            game::item::Base(slot.item).item_id == item_id) {
+          from = slot.position;
+        }
+      });
+  const std::optional<game::item::BodyPart> part =
+      game::inventory::FindWearBodyPart(*character_data_, item_id);
+  if (from == 0 || !part) {
+    return false;
+  }
+  return MoveSlotPosition(
+      {.tab = InventoryType::kEquip,
+       .from = from,
+       .to = static_cast<int16_t>(-std::to_underlying(*part)),
+       .count = 1});
+}
+
+bool User::MoveSlotPosition(
+    const game::inventory::ChangeSlotPositionRequest& request) {
   const auto change = game::inventory::PlanMove(*character_data_,
                                                 {.str = basic_stat_.str,
                                                  .dex = basic_stat_.dex,
@@ -5066,11 +5177,12 @@ void User::OnChangeSlotPositionRequest(
                                                  .luk = basic_stat_.luk},
                                                 request, util::NowUnixMillis());
   if (!change) {
-    util::LogDebug("[Item] {} CP 155 tab {} {} -> {} refused ({})",
-                   character_id_, static_cast<int>(request.tab), request.from,
-                   request.to, static_cast<int>(change.error()));
+    util::LogDebug(
+        "[Item] {} CP 155 tab {} {} -> {} refused ({})", character_id_,
+        static_cast<int>(std::to_underlying(request.tab)), request.from,
+        request.to, static_cast<int>(std::to_underlying(change.error())));
     ApplyInventoryChange({}, true);
-    return;
+    return false;
   }
   ApplyInventoryChange(*change, true);
   ApplyFirstEquip(*change);
@@ -5088,6 +5200,7 @@ void User::OnChangeSlotPositionRequest(
     field_->user_pool().BroadcastCoalesced(
         net::packets::user_pool::UserAvatarModified(*this), this);
   }
+  return true;
 }
 
 void User::ApplyFirstEquip(const game::inventory::InventoryChange& moved) {
@@ -5171,8 +5284,9 @@ void User::OnArrangeItemRequest(
       game::inventory::PlanArrangeItem(*character_data_, tab, order);
   if (!change) {
     util::LogDebug("[Item] {} arrange tab {} order {} refused ({})",
-                   character_id_, static_cast<int>(tab),
-                   static_cast<int>(order), static_cast<int>(change.error()));
+                   character_id_, static_cast<int>(std::to_underlying(tab)),
+                   static_cast<int>(std::to_underlying(order)),
+                   static_cast<int>(std::to_underlying(change.error())));
     ApplyInventoryChange({}, true);
     send_result();
     return;
@@ -5268,7 +5382,7 @@ void User::RefuseQuestAct(const wz::QuestTemplate& quest,
   const auto quest_id = static_cast<uint16_t>(quest.quest_id());
   util::LogInfo("[Quest] {} quest {} {} act refused: error {}", character_id_,
                 quest_id, start ? "start" : "complete",
-                static_cast<int32_t>(error));
+                static_cast<int32_t>(std::to_underlying(error)));
   switch (error) {
     case game::quest::QuestActError::kInventoryFull:
       socket_->SendPacket(
@@ -5877,13 +5991,16 @@ game::combat::HitReplay User::ReplayMobHit(
       .shield_slot_item =
           character_data_->inventory(game::inventory::InventoryType::kEquip)
               .Find(static_cast<int16_t>(-static_cast<int16_t>(
-                  game::item::BodyPart::kShield))) != nullptr,
+                  std::to_underlying(game::item::BodyPart::kShield)))) !=
+          nullptr,
       .riding_vehicle = game::stat::IsVehicle(
           temporary_stats_.GetValue(CharacterTemporaryStat::kRideVehicle)),
-      .weapon_type = static_cast<int32_t>(game::skill::GetWornWeaponType(
-          *character_data_, game::item::BodyPart::kWeapon)),
-      .sub_weapon_type = static_cast<int32_t>(game::skill::GetWornWeaponType(
-          *character_data_, game::item::BodyPart::kShield)),
+      .weapon_type = static_cast<int32_t>(
+          std::to_underlying(game::skill::GetWornWeaponType(
+              *character_data_, game::item::BodyPart::kWeapon))),
+      .sub_weapon_type = static_cast<int32_t>(
+          std::to_underlying(game::skill::GetWornWeaponType(
+              *character_data_, game::item::BodyPart::kShield))),
       .temporary = &temporary_stats_,
       .skills = &skills,
       .defense = &defense_options_,
@@ -5981,7 +6098,7 @@ void User::NotifyCombatNotice(const game::combat::CombatNotice kind,
     return;
   }
   game::combat::ReplayLogLimit& limit =
-      combat_notices_[static_cast<size_t>(kind)];
+      combat_notices_[static_cast<size_t>(std::to_underlying(kind))];
   if (limit.last.time_since_epoch().count() != 0 &&
       now - limit.last < game::constants::kCombatNoticeInterval) {
     ++limit.suppressed;
@@ -6315,13 +6432,23 @@ void User::OnAttack(const game::combat::AttackRequest& request,
         net::packets::user_remote::UserDestroyGrenade(character_id_, *key),
         this);
   }
+  if (!request.area_dot && game::combat::IsRushBombSkill(request.skill_id) &&
+      grenades_.IsSpent(request.grenade)) {
+    util::LogWarn("[User] {} grenade pass {} refused: its mob hits are spent",
+                  character_id_, request.skill_id);
+    return;
+  }
   // Every hit of a thrown grenade carries its key, the throw paid already
   const bool grenade_pass =
       explosion || (!request.area_dot && TakeGrenadePass(request, skill, now));
   const bool free_pass = gated_free || request.area_dot || grenade_pass;
+  // DoActiveSkill 0x1554040 gives back an exceed skill's cost when it hit none
+  const bool exceed_miss = request.target_count == 0 &&
+                           wz::SkillInfo::Get().IsExceedSkill(request.skill_id);
   // TryDoingBox2DAttack 0x1549670 sends a body's attack with no MP check
   const bool costless = request.skill_id == 0 || triggered || body || repeat ||
-                        field_attack_obj || box || free_pass || ex_jablin;
+                        field_attack_obj || box || free_pass || ex_jablin ||
+                        exceed_miss;
   const bool keydown = game::skill::IsKeydownSkill(request.skill_id) && !box;
   if (keydown) {
     const bool expired =
@@ -6364,7 +6491,8 @@ void User::OnAttack(const game::combat::AttackRequest& request,
       util::LogWarn(
           "[User] {} attack with skill {} refused: cost check code {}: {} "
           "({} HP, {} MP)",
-          character_id_, request.skill_id, static_cast<int32_t>(consume.result),
+          character_id_, request.skill_id,
+          static_cast<int32_t>(std::to_underlying(consume.result)),
           game::combat::ConsumeResultName(consume.result),
           character_data_->character_stat().hp,
           character_data_->character_stat().mp);
@@ -6626,6 +6754,63 @@ void User::IssueOwnerForceAtoms(
       character_id_, mob_id, type, atoms));
 }
 
+void User::IssueUserForceAtoms(
+    const int32_t skill_id, const game::combat::ForceAtomType type,
+    const std::span<const uint32_t> targets,
+    const std::span<game::combat::ForceAtomInfo> atoms,
+    const ForceAtomReward& reward,
+    const std::chrono::steady_clock::time_point now) {
+  if (field_ == nullptr || dead() || targets.empty() || atoms.empty()) {
+    return;
+  }
+  const auto create_time = static_cast<uint32_t>(util::NowSteadyMillis());
+  for (game::combat::ForceAtomInfo& atom : atoms) {
+    next_force_atom_key_ = std::max(next_force_atom_key_ + 1, uint32_t{1});
+    atom.key = next_force_atom_key_;
+    atom.create_time = create_time;
+    force_atom_rewards_.Issue(game::combat::ForceAtomRewards::Reward{
+        .key = atom.key,
+        .skill_id = reward.skill_id,
+        .value = reward.value,
+        .expire = now + std::chrono::milliseconds(atom.start_delay) +
+                  game::constants::kForceAtomLife});
+  }
+  field_->user_pool().Broadcast(
+      net::packets::field::CreateUserForceAtomTargets(character_id_, type,
+                                                      targets, skill_id, atoms),
+      nullptr);
+}
+
+void User::IssueMobForceAtomToMob(
+    const int32_t skill_id, const game::combat::ForceAtomType type,
+    const uint32_t mob_id, const uint32_t target_mob_id,
+    game::combat::ForceAtomInfo atom, const ForceAtomReward& reward,
+    const std::chrono::steady_clock::time_point now) {
+  if (field_ == nullptr || dead()) {
+    return;
+  }
+  next_force_atom_key_ = std::max(next_force_atom_key_ + 1, uint32_t{1});
+  atom.key = next_force_atom_key_;
+  atom.create_time = static_cast<uint32_t>(util::NowSteadyMillis());
+  force_atom_rewards_.Issue(game::combat::ForceAtomRewards::Reward{
+      .key = atom.key,
+      .skill_id = reward.skill_id,
+      .value = reward.value,
+      .expire = now + std::chrono::milliseconds(atom.start_delay) +
+                game::constants::kForceAtomLife});
+  field_->user_pool().Broadcast(
+      net::packets::field::CreateMobForceAtomToMob(
+          character_id_, mob_id, type, target_mob_id, skill_id, atom),
+      nullptr);
+}
+
+void User::IssueForceAtomPermit(
+    const int32_t skill_id, const uint32_t target_mob_id,
+    const std::chrono::steady_clock::time_point now) {
+  force_atom_permits_.Issue(skill_id, target_mob_id,
+                            now + game::constants::kForceAtomPermitTime);
+}
+
 void User::OnForceAtomCollision(
     const std::span<const game::combat::ForceAtomCollision> collisions,
     const std::chrono::steady_clock::time_point now) {
@@ -6634,8 +6819,14 @@ void User::OnForceAtomCollision(
     int32_t value = 0;
     uint32_t count = 0;
   };
+  struct Entry {
+    int32_t skill_id = 0;
+    game::skill::SkillEventData::ForceAtomArrivedEntry entry;
+  };
   std::array<Arrived, game::constants::kMaxForceAtomCollisions> arrived{};
+  std::array<Entry, game::constants::kMaxForceAtomCollisions> entries{};
   size_t arrived_count = 0;
+  size_t entry_count = 0;
   for (const game::combat::ForceAtomCollision& collision : collisions) {
     const std::optional<game::combat::ForceAtomRewards::Reward> reward =
         force_atom_rewards_.Take(collision.key, now);
@@ -6652,14 +6843,32 @@ void User::OnForceAtomCollision(
     skill.value = static_cast<int32_t>(std::min<int64_t>(
         int64_t{skill.value} + reward->value, game::constants::kMaxHpMp));
     ++skill.count;
+    entries[entry_count++] =
+        Entry{.skill_id = reward->skill_id,
+              .entry = {.key = collision.key,
+                        .value = reward->value,
+                        .target = collision.target,
+                        .next_target = collision.next_target}};
   }
+  std::array<game::skill::SkillEventData::ForceAtomArrivedEntry,
+             game::constants::kMaxForceAtomCollisions>
+      skill_entries{};
   for (const Arrived& skill : std::span(arrived).first(arrived_count)) {
     if (field_ == nullptr) {
       return;
     }
+    size_t skill_entry_count = 0;
+    for (const Entry& entry : std::span(entries).first(entry_count)) {
+      if (entry.skill_id == skill.skill_id) {
+        skill_entries[skill_entry_count++] = entry.entry;
+      }
+    }
     game::skill::SkillEventData event;
     event.subject_skill_id = skill.skill_id;
-    event.force_atom_arrived = {.value = skill.value, .count = skill.count};
+    event.force_atom_arrived = {
+        .value = skill.value,
+        .count = skill.count,
+        .entries = std::span(skill_entries).first(skill_entry_count)};
     game::skill::RunSkillEvents(
         *this, game::skill::SkillEvent::kForceAtomArrived, event);
   }
@@ -7730,6 +7939,10 @@ void User::UpdatePets(const std::chrono::steady_clock::time_point now) {
     if (hunger_step) {
       pet.hunger_updates = 0;
     }
+    if (!hunger_step && pet_template->limited_life == 0 &&
+        !game::pet::IsLifeOver(*item, now_millis)) {
+      continue;
+    }
     bool life_ended = false;
     bool went_hungry = false;
     const std::optional<int16_t> position =
@@ -7864,8 +8077,10 @@ void User::OnKarmaScissorsUse(const int16_t position, const int32_t item_id,
     refuse("not scissors");
     return;
   }
-  if (target_tab < static_cast<uint32_t>(InventoryType::kEquip) ||
-      target_tab >= static_cast<uint32_t>(InventoryType::kCash) ||
+  if (target_tab <
+          static_cast<uint32_t>(std::to_underlying(InventoryType::kEquip)) ||
+      target_tab >=
+          static_cast<uint32_t>(std::to_underlying(InventoryType::kCash)) ||
       target_position == 0 ||
       !std::in_range<int16_t>(static_cast<int32_t>(target_position))) {
     refuse("bad target");
@@ -8470,7 +8685,7 @@ void User::OnSkillPrepareRequest(
   if (!consume.ok()) {
     util::LogWarn("[User] {} keydown {} refused: cost check code {}: {}",
                   character_id_, request.skill_id,
-                  static_cast<int32_t>(consume.result),
+                  static_cast<int32_t>(std::to_underlying(consume.result)),
                   game::combat::ConsumeResultName(consume.result));
     return;
   }
@@ -8674,25 +8889,33 @@ bool User::OpenShop(std::shared_ptr<const game::shop::ShopInfo> snapshot,
                     const int32_t npc_template_id,
                     const std::optional<uint32_t> npc_object_id,
                     const int32_t pet_template_id) {
-  if (open_shop_ || open_trunk_ || mini_room_sn_ != 0 || field_ == nullptr) {
+  if (open_shop() != nullptr || trunk_open() || mini_room_sn_ != 0 ||
+      field_ == nullptr) {
     return false;
   }
   ResetExpiredBuyLimits(shop, npc_template_id, util::NowUnixMillis());
-  open_shop_ = OpenShopSession{.snapshot = std::move(snapshot),
-                               .shop = &shop,
-                               .npc_template_id = npc_template_id,
-                               .npc_object_id = npc_object_id};
+  npc_dialog_ = OpenShopSession{.snapshot = std::move(snapshot),
+                                .shop = &shop,
+                                .npc_template_id = npc_template_id,
+                                .npc_object_id = npc_object_id};
   socket_->SendPacket(net::packets::shop_dlg::OpenShopDlg(shop, npc_template_id,
                                                           pet_template_id));
   return true;
 }
 
+void User::CloseShop() {
+  if (open_shop() != nullptr) {
+    npc_dialog_ = std::monostate{};
+  }
+}
+
 std::optional<game::shop::ShopRefusal> User::CheckShopSession() const {
   using game::shop::ShopRefusal;
   using game::shop::ShopResultCode;
-  if (open_shop_ && open_shop_->npc_object_id &&
+  const OpenShopSession* session = open_shop();
+  if (session != nullptr && session->npc_object_id &&
       (field_ == nullptr ||
-       field_->npc_pool().Find(*open_shop_->npc_object_id) == nullptr)) {
+       field_->npc_pool().Find(*session->npc_object_id) == nullptr)) {
     return ShopRefusal{.code = ShopResultCode::kSellIncorrectRequest,
                        .value = std::nullopt,
                        .reason = "the npc left the field"};
@@ -8703,7 +8926,8 @@ std::optional<game::shop::ShopRefusal> User::CheckShopSession() const {
 void User::RefuseShopRequest(const std::string_view mode,
                              const game::shop::ShopRefusal& refusal) {
   util::LogDebug("[Shop] {} {} refused ({}): {}", character_id_, mode,
-                 static_cast<int>(refusal.code), refusal.reason);
+                 static_cast<int>(std::to_underlying(refusal.code)),
+                 refusal.reason);
   socket_->SendPacket(
       net::packets::shop_dlg::ShopResult(refusal.code, refusal.value));
 }
@@ -8763,12 +8987,12 @@ void User::RecordShopBuyLimit(const int32_t npc_template_id,
 }
 
 void User::ShopBuy(const game::shop::ShopBuyRequest& request) {
-  if (!open_shop_) {
+  if (open_shop() == nullptr) {
     util::LogDebug("[Shop] {} sent a {} request with no shop open",
                    character_id_, "buy");
     return;
   }
-  const OpenShopSession& session = *open_shop_;
+  const OpenShopSession& session = *open_shop();
   if (const auto refusal = CheckShopSession()) {
     RefuseShopRequest("buy", *refusal);
     return;
@@ -8802,12 +9026,12 @@ void User::ShopBuy(const game::shop::ShopBuyRequest& request) {
 }
 
 void User::ShopSell(const game::shop::ShopSellRequest& request) {
-  if (!open_shop_) {
+  if (open_shop() == nullptr) {
     util::LogDebug("[Shop] {} sent a {} request with no shop open",
                    character_id_, "sell");
     return;
   }
-  const OpenShopSession& session = *open_shop_;
+  const OpenShopSession& session = *open_shop();
   if (const auto refusal = CheckShopSession()) {
     RefuseShopRequest("sell", *refusal);
     return;
@@ -8830,12 +9054,12 @@ void User::ShopSell(const game::shop::ShopSellRequest& request) {
 }
 
 void User::ShopRecharge(const int16_t position) {
-  if (!open_shop_) {
+  if (open_shop() == nullptr) {
     util::LogDebug("[Shop] {} sent a {} request with no shop open",
                    character_id_, "recharge");
     return;
   }
-  const OpenShopSession& session = *open_shop_;
+  const OpenShopSession& session = *open_shop();
   if (const auto refusal = CheckShopSession()) {
     RefuseShopRequest("recharge", *refusal);
     return;
@@ -8859,34 +9083,36 @@ void User::ShopRecharge(const int16_t position) {
 
 std::optional<uint64_t> User::BeginTrunkLoad(const OpenTrunkSession& session) {
   // A move in flight would answer into the new dialog, which disconnects it
-  if (open_trunk_ || loading_trunk_ || open_shop_ || trunk_dirty_ ||
-      trunk_move_in_flight_ || mini_room_sn_ != 0 ||
+  if (!std::holds_alternative<std::monostate>(npc_dialog_) ||
+      trunk_save_ != TrunkSaveState::kSaved || mini_room_sn_ != 0 ||
       state_ != UserState::kInField) {
     util::LogDebug("[Trunk] {} cannot open a trunk now", character_id_);
     return std::nullopt;
   }
-  loading_trunk_ = session;
-  return ++trunk_load_seq_;
+  npc_dialog_ =
+      LoadingTrunkSession{.session = session, .load = ++trunk_load_seq_};
+  return trunk_load_seq_;
 }
 
 void User::FinishTrunkLoad(const uint64_t load, const db::TrunkRows* rows) {
-  if (!loading_trunk_ || load != trunk_load_seq_) {
+  const auto* loading = std::get_if<LoadingTrunkSession>(&npc_dialog_);
+  if (loading == nullptr || loading->load != load) {
     return;
   }
-  const OpenTrunkSession session = *loading_trunk_;
-  loading_trunk_.reset();
+  const OpenTrunkSession session = loading->session;
+  npc_dialog_ = std::monostate{};
   if (rows == nullptr) {
     socket_->SendPacket(net::packets::user::UserChatMsg(
         net::packets::user::ChatLogType::kSystem,
         "The storage could not be opened. Please try again later."));
     return;
   }
-  if (open_shop_ || state_ != UserState::kInField || field_ == nullptr ||
+  if (state_ != UserState::kInField || field_ == nullptr ||
       field_->npc_pool().Find(session.npc_object_id) == nullptr) {
     return;
   }
   trunk_ = std::make_unique<world::trunk::Trunk>(*rows);
-  open_trunk_ = session;
+  npc_dialog_ = session;
   socket_->SendPacket(
       net::packets::trunk_dlg::OpenTrunkDlg(session.npc_template_id, *trunk_));
   util::LogDebug("[Trunk] {} opened the trunk at npc {}", character_id_,
@@ -8894,14 +9120,15 @@ void User::FinishTrunkLoad(const uint64_t load, const db::TrunkRows* rows) {
 }
 
 void User::ReleaseIdleTrunk() {
-  if (!open_trunk_ && !trunk_dirty_ && !trunk_move_in_flight_) {
+  if (!trunk_open() && trunk_save_ == TrunkSaveState::kSaved) {
     trunk_.reset();
   }
 }
 
 void User::RefuseTrunkRequest(const world::trunk::TrunkRefusal& refusal) {
   util::LogDebug("[Trunk] {} refused ({}): {}", character_id_,
-                 static_cast<int>(refusal.result), refusal.reason);
+                 static_cast<int>(std::to_underlying(refusal.result)),
+                 refusal.reason);
   // CTrunkDlg::OnPacket 0xDA2E90 result 15 always reads the body
   if (refusal.result == game::constants::TrunkResult::kSortItem) {
     socket_->SendPacket(net::packets::trunk_dlg::TrunkItems(
@@ -8915,13 +9142,14 @@ const OpenTrunkSession* User::CheckTrunkRequest(
     const game::constants::TrunkResult refusal,
     const std::chrono::steady_clock::time_point now) {
   // An unasked result disconnects, so these two answer with nothing
-  if (!open_trunk_ || trunk_move_in_flight_) {
+  const auto* open = std::get_if<OpenTrunkSession>(&npc_dialog_);
+  if (open == nullptr || trunk_save_ == TrunkSaveState::kSaving) {
     util::LogDebug("[Trunk] {} sent a request with no dialog free",
                    character_id_);
     return nullptr;
   }
   if (state_ != UserState::kInField || field_ == nullptr ||
-      field_->npc_pool().Find(open_trunk_->npc_object_id) == nullptr) {
+      field_->npc_pool().Find(open->npc_object_id) == nullptr) {
     RefuseTrunkRequest({.result = refusal, .reason = "the npc left the field"});
     return nullptr;
   }
@@ -8932,7 +9160,7 @@ const OpenTrunkSession* User::CheckTrunkRequest(
     RefuseTrunkRequest({.result = refusal, .reason = "too many requests"});
     return nullptr;
   }
-  return &*open_trunk_;
+  return open;
 }
 
 std::optional<TrunkReply> User::OnTrunkGet(
@@ -9043,13 +9271,14 @@ std::optional<TrunkReply> User::OnTrunkMoney(
 }
 
 void User::CloseTrunk() {
-  open_trunk_.reset();
+  if (trunk_open()) {
+    npc_dialog_ = std::monostate{};
+  }
   ReleaseIdleTrunk();
 }
 
 uint64_t User::BeginTrunkSave() {
-  trunk_dirty_ = true;
-  trunk_move_in_flight_ = true;
+  trunk_save_ = TrunkSaveState::kSaving;
   const uint64_t edit_seq = edit_seq_;
   in_flight_save_edit_seq_ = edit_seq;
   return edit_seq;
@@ -9057,15 +9286,14 @@ uint64_t User::BeginTrunkSave() {
 
 void User::FinishTrunkSave(const TrunkReply& reply, const uint64_t edit_seq,
                            const bool committed) {
-  trunk_move_in_flight_ = false;
+  trunk_save_ = committed ? TrunkSaveState::kSaved : TrunkSaveState::kUnsaved;
   if (in_flight_save_edit_seq_ == edit_seq) {
     in_flight_save_edit_seq_ = 0;
   }
   if (committed) {
     MarkSaved(edit_seq);
-    trunk_dirty_ = false;
   }
-  if (open_trunk_ && trunk_ != nullptr) {
+  if (trunk_open() && trunk_ != nullptr) {
     socket_->SendPacket(net::packets::trunk_dlg::TrunkItems(
         reply.result, *trunk_, reply.flags));
   }
@@ -9499,7 +9727,7 @@ std::optional<std::string_view> User::CheckUpgradeRequest(
   if (character_data_->character_stat().hp <= 0) {
     return "dead";
   }
-  if (open_shop_ || open_trunk_) {
+  if (open_shop() != nullptr || trunk_open()) {
     return "a shop or trunk is open";
   }
   if (field_ == nullptr || field_->rng() == nullptr) {
@@ -9672,7 +9900,8 @@ void User::UseUpgradeScroll(const UpgradeItemUseRequest& request,
     scroll_use = *used;
   }
   util::LogDebug("[Item] {} scroll {} on {}: result {}", character_id_,
-                 request.scroll_id, equip_id, static_cast<int>(outcome.result));
+                 request.scroll_id, equip_id,
+                 static_cast<int>(std::to_underlying(outcome.result)));
   ApplyEquipUpgrade(scroll_use, request.equip_position,
                     outcome.result == ItemUpgradeResult::kDestroyed
                         ? nullptr
@@ -9782,7 +10011,8 @@ void User::OnHyperUpgradeItemUseRequest(
   const game::item::UpgradeOutcome outcome =
       game::item::UseHyperUpgradeItem(*scroll, *target, *field_->rng());
   util::LogDebug("[Item] {} star scroll {} on {}: result {}", character_id_,
-                 request.scroll_id, equip_id, static_cast<int>(outcome.result));
+                 request.scroll_id, equip_id,
+                 static_cast<int>(std::to_underlying(outcome.result)));
   ApplyEquipUpgrade(*used, request.equip_position,
                     outcome.result == ItemUpgradeResult::kDestroyed
                         ? nullptr
@@ -10164,12 +10394,13 @@ void User::UseCirculatorItem(const InventoryType tab, const int16_t position,
       character_data_->records().character_potential_skills;
   const uint8_t grade =
       game::character::GetCharacterPotentialGrade(lines).value_or(0);
-  if (!cash &&
-      grade >= static_cast<uint8_t>(CharacterPotentialGrade::kLegendary)) {
+  if (!cash && grade >= static_cast<uint8_t>(std::to_underlying(
+                            CharacterPotentialGrade::kLegendary))) {
     refuse("legendary, StringPool 10051");
     return;
   }
-  if (cash && grade < static_cast<uint8_t>(CharacterPotentialGrade::kEpic)) {
+  if (cash && grade < static_cast<uint8_t>(
+                          std::to_underlying(CharacterPotentialGrade::kEpic))) {
     refuse("below epic, StringPool 10052");
     return;
   }
@@ -10288,8 +10519,8 @@ bool User::SetCharacterPotentialLine(
                           game::character::kMaxCharacterPotentialLines) ||
       skill == nullptr || !pooled || line.skill_level < 1 ||
       line.skill_level > skill->max_level() ||
-      line.grade > static_cast<uint8_t>(
-                       game::character::CharacterPotentialGrade::kLegendary)) {
+      line.grade > static_cast<uint8_t>(std::to_underlying(
+                       game::character::CharacterPotentialGrade::kLegendary))) {
     return false;
   }
   ApplyCharacterPotentialLines(std::span(&line, 1), false);
@@ -10607,7 +10838,7 @@ void User::OnItemOptionUpgradeItemUseRequest(
                        *scroll, *target, GetUpgradeRates(), *field_->rng());
   util::LogDebug("[Item] {} potential scroll {} on {}: result {}",
                  character_id_, scroll_id, equip_id,
-                 static_cast<int>(outcome.result));
+                 static_cast<int>(std::to_underlying(outcome.result)));
   ApplyEquipUpgrade(*used, request.equip_position,
                     outcome.result == ItemUpgradeResult::kDestroyed
                         ? nullptr
@@ -10624,6 +10855,53 @@ bool User::ReplaceEquip(const int16_t equip_position,
     return false;
   }
   ApplyEquipUpgrade({}, equip_position, &updated, false);
+  return true;
+}
+
+bool User::WearNewEquip(const int32_t item_id) {
+  using game::inventory::InventoryOperationType;
+  const int16_t part = std::to_underlying(game::character::GetBodyPartFromItem(
+      item_id, static_cast<game::character::Gender>(
+                   character_data_->character_stat().gender)));
+  const wz::ItemInfo& items = wz::ItemInfo::Get();
+  const wz::ItemTemplate* source = items.GetItem(item_id);
+  const wz::EquipItem* equip =
+      source != nullptr ? items.GetEquipItem(*source) : nullptr;
+  if (part <= 0 || equip == nullptr || equip->cash ||
+      available_item_sns() == 0) {
+    return false;
+  }
+  const auto position = static_cast<int16_t>(-part);
+  game::inventory::InventoryChange change;
+  if (const game::inventory::InventoryItem* worn =
+          character_data_->inventory(InventoryType::kEquip).Find(position)) {
+    if (!change.Push({.type = InventoryOperationType::kRemove,
+                      .tab = InventoryType::kEquip,
+                      .position = position,
+                      .item_id = game::item::Base(worn->item).item_id})) {
+      return false;
+    }
+    if (character_data_->ex().memorial_cube_equip_position == position &&
+        character_data_->GetItem(InventoryType::kHeld,
+                                 game::inventory::kMemorialCubeItemPosition) !=
+            nullptr) {
+      ClearMemorialCube(true);
+    }
+  }
+  if (!change.Push({.type = InventoryOperationType::kAdd,
+                    .tab = InventoryType::kEquip,
+                    .position = position,
+                    .value = 1,
+                    .item_id = item_id})) {
+    return false;
+  }
+  ApplyInventoryChange(change, false);
+  if (game::inventory::IsVisibleEquipPosition(position) && field_ != nullptr) {
+    field_->user_pool().BroadcastCoalesced(
+        net::packets::user_pool::UserAvatarModified(*this), this);
+  }
+  util::LogInfo("[Item] {} wears new equip {} at {}", character_id_, item_id,
+                position);
   return true;
 }
 
@@ -11343,7 +11621,7 @@ void User::OnHyperUpgradeRequest(
   enchant_session_.fail_streak_sn = sn;
   util::LogDebug("[Item] {} star force on {} at {} stars: result {}",
                  character_id_, updated.base.item_id, target->equip.option.chuc,
-                 static_cast<int>(result));
+                 static_cast<int>(std::to_underlying(result)));
   const bool destroyed = result == ec::HyperUpgradeResult::kDestroyed;
   ApplyEquipUpgrade({}, equip_position, &updated, false);
   const game::item::ItemSlot after = updated;

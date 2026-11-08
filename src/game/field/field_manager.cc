@@ -68,7 +68,8 @@ FieldManager::FieldManager(
                .script_engine = script_engine_.get(),
                .rewards = nullptr,
                .field_data = nullptr,
-               .rng = &rng_} {}
+               .rng = &rng_,
+               .broadcast_queue = &broadcast_queue_} {}
 
 NpcReloadCount FieldManager::set_field_data(
     std::shared_ptr<const FieldDataInfo> field_data) {
@@ -98,6 +99,7 @@ void FieldManager::Start() {
   stopped_ = false;
   sub_tick_ = 0;
   last_full_tick_ = FieldClock::now();
+  next_tick_ = last_full_tick_ + kFieldBroadcastFlushInterval;
   ScheduleTick();
 }
 
@@ -108,7 +110,12 @@ void FieldManager::Stop() {
 }
 
 void FieldManager::ScheduleTick() {
-  tick_timer_.expires_after(kFieldBroadcastFlushInterval);
+  const auto now = FieldClock::now();
+  if (next_tick_ <= now) {
+    next_tick_ += kFieldBroadcastFlushInterval *
+                  ((now - next_tick_) / kFieldBroadcastFlushInterval + 1);
+  }
+  tick_timer_.expires_at(next_tick_);
   tick_timer_.async_wait([this](const std::error_code error) {
     if (error == asio::error::operation_aborted || stopped_) {
       return;
@@ -129,24 +136,12 @@ void FieldManager::ScheduleTick() {
                      exception.what());
       FlushBroadcasts();
     }
+    next_tick_ += kFieldBroadcastFlushInterval;
     ScheduleTick();
   });
 }
 
-void FieldManager::FlushBroadcasts() {
-  for (const std::unique_ptr<Field>& field : fields_) {
-    if (field->user_pool().has_pending_broadcasts()) {
-      field->user_pool().FlushBroadcasts();
-    }
-  }
-  for (const std::unique_ptr<FieldInstance>& instance : instances_) {
-    for (const std::unique_ptr<Field>& field : instance->fields()) {
-      if (field->user_pool().has_pending_broadcasts()) {
-        field->user_pool().FlushBroadcasts();
-      }
-    }
-  }
-}
+void FieldManager::FlushBroadcasts() { broadcast_queue_.Flush(); }
 
 Field* FieldManager::Find(const FieldKey key) const {
   if (key.instance != kSharedInstance) {

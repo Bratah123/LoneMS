@@ -1,5 +1,5 @@
 --!strict
--- Node 0 of the 1st job room (931050040): the commander takes the Demon Slayer path, job 3100
+-- Node 0 of the 1st job room (931050040): the commander picks a path on Ferdi's cards, Demon Slayer 3100 or Demon Avenger 3101
 local demon = require("lib/demon")
 local direction = require("lib/direction")
 local story = require("lib/demon_story")
@@ -21,7 +21,10 @@ thoughts({
 	"#b...Why am I spouting such nonsense?",
 	"#bI am #h0#. The Fury that once served the Black Mage now seeks his total destruction.",
 })
-if story.firstJob(user, user:speaker(demon.npc.ferdi)) then
+if story.chooseFirstJob(user, user:speaker(demon.npc.ferdi)) then
+	if demon.isAvenger(user) then
+		story.avengerPortrait(user)
+	end
 	thoughts({
 		"#bMy strength as a Commander will serve me on my dark quest!",
 		"#bI should check my Use tab first by pressing #rI#b.",

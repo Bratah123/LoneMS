@@ -128,8 +128,25 @@ struct AskAvatarEx {
       net::InPacket& packet) const;
 };
 
+// CScriptMan::OnAskSelectMenu 0xC43A80, the two button card dialog
+struct AskSelectMenu {
+  // CSelectMenuDlg ctor 0xC4C262: only 0 luminousUI and 1 demonUI open one
+  static constexpr uint32_t kMaxDlgType = 1;
+  // CSelectMenuDlg ctor 0xC4C264 -> +0x1C4, the buttons 0xC4C320 adds
+  static constexpr int32_t kButtonCount = 2;
+  // What the script sees when the dialog closed with no button picked
+  static constexpr int32_t kNoSelection = -1;
+
+  uint32_t dlg_type = 0;
+  int32_t default_selection = 0;
+
+  void Encode(net::OutPacket& packet) const;
+  [[nodiscard]] static std::expected<ScriptAnswer, AnswerReject> Validate(
+      net::InPacket& packet);
+};
+
 using ScriptMessage = std::variant<Say, SayImage, AskYesNo, AskText, AskNumber,
-                                   AskMenu, AskPet, AskAvatarEx>;
+                                   AskMenu, AskPet, AskAvatarEx, AskSelectMenu>;
 
 [[nodiscard]] ScriptMessageType MessageType(const ScriptMessage& message);
 

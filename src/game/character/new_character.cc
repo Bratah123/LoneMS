@@ -144,6 +144,8 @@ constexpr uint32_t kAranStartFieldId = 914000000;
 constexpr uint32_t kCitizenStartFieldId = 931000000;
 // Map.wz Demonslayer Logo, onUserEnter ds_tuto_ill0
 constexpr uint32_t kDemonStartFieldId = 931050310;
+// Map.wz Great Temple Interior, onUserEnter kaiser_tuto_0_0
+constexpr uint32_t kKaiserStartFieldId = 940001000;
 constexpr uint64_t kNewCharacterSaveSeq = 1;
 
 uint32_t GetStartFieldId(const NewCharacterPlan& plan) {
@@ -158,6 +160,9 @@ uint32_t GetStartFieldId(const NewCharacterPlan& plan) {
   }
   if (plan.job == job::JobId(job::Job::kDSlayerJr)) {
     return kDemonStartFieldId;
+  }
+  if (plan.job == job::JobId(job::Job::kKaiserJr)) {
+    return kKaiserStartFieldId;
   }
   if (plan.job != job::JobId(job::Job::kNovice)) {
     return kNewCharacterFieldId;

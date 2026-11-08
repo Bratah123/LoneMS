@@ -386,10 +386,12 @@ StatChangeEffect GetFamiliarPassiveEffect(const wz::ItemTemplate& item) {
 }
 
 StatChangeHeal ResolveHeal(const StatChangeEffect& effect, const int32_t max_hp,
-                           const int32_t max_mp) {
+                           const int32_t max_mp,
+                           const int32_t hp_rate_percent) {
+  const int64_t hp = (int64_t{effect.hp} + Percent(max_hp, effect.hp_rate)) *
+                     std::max(hp_rate_percent, 0) / kPercent;
   return {
-      .hp = static_cast<int32_t>(std::min<int64_t>(
-          int64_t{effect.hp} + Percent(max_hp, effect.hp_rate), max_hp)),
+      .hp = static_cast<int32_t>(std::min<int64_t>(hp, max_hp)),
       .mp = static_cast<int32_t>(std::min<int64_t>(
           int64_t{effect.mp} + Percent(max_mp, effect.mp_rate), max_mp)),
   };

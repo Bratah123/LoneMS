@@ -7,6 +7,7 @@
 #include "net/packet_handler.h"
 #include "server/channel/channel_server.h"
 #include "user/user.h"
+#include "util/log.h"
 
 namespace lonems::server {
 
@@ -27,6 +28,16 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserMove) {
     return;
   }
   field->OnUserMove(client, raw_path, path);
+}
+
+// CStage::OnSetField 0xCF7E87 sends it empty for a Demon Avenger
+LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kRequestSetHpBaseDamage) {
+  if (packet.remaining() != 0) {
+    util::LogWarn("[User] {} sent CP 385 with {} bytes", client.character_id(),
+                  packet.remaining());
+    return;
+  }
+  client.OnRequestSetHpBaseDamage();
 }
 
 }  // namespace lonems::server

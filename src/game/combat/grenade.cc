@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <span>
 
+#include "game/combat/combat.h"
 #include "game/constants/skill_constants.h"
 #include "game/skill/skill_id.h"
 #include "net/packet.h"
@@ -15,12 +16,11 @@ namespace lonems::game::combat {
 
 namespace {
 
-// CUser::ThrowGrenade 0x143B2C0 adds these skills' time to now as ms
-constexpr auto kMillisecondTimeGrenades = std::to_array<skill::SkillId>({
-    skill::SkillId::kArchmageThunderColdFrozenOrb,
-    skill::SkillId::kInfighterTornadoUppercut,
-    skill::SkillId::kInfighterEnergyVortex,
-    skill::SkillId::kCannonShooter2BarrelBomb,
+// CUser::ThrowGrenade 0x143B736 adds 1000 * time for these rush bombs only
+constexpr auto kSecondTimeRushBombs = std::to_array<int32_t>({
+    skill::SkillIdValue(skill::SkillId::kZero4WindCutterTwister),
+    skill::SkillIdValue(skill::SkillId::kZero4StormBreakTwister),
+    skill::SkillIdValue(skill::SkillId::kZero4AdvancedStormBreakTwister),
 });
 
 struct GrenadeExplosion {
@@ -38,10 +38,9 @@ constexpr auto kGrenadeExplosions = std::to_array<GrenadeExplosion>({
 std::chrono::milliseconds GrenadeLife(const int32_t skill_id,
                                       const int32_t time) {
   const int32_t clamped = std::max(time, 1);
-  const bool millis = std::ranges::any_of(
-      kMillisecondTimeGrenades, [skill_id](const skill::SkillId id) {
-        return skill::SkillIdValue(id) == skill_id;
-      });
+  // 0x143B46F adds every other rush bomb's time to now as ms
+  const bool millis = IsRushBombSkill(skill_id) &&
+                      !std::ranges::contains(kSecondTimeRushBombs, skill_id);
   return millis ? std::chrono::milliseconds(clamped)
                 : std::chrono::seconds(clamped);
 }
@@ -102,6 +101,7 @@ const Grenade* GrenadeSlots::Find(const uint32_t key) const {
 
 bool GrenadeSlots::TakePass(const uint32_t key, const int32_t skill_id,
                             const std::chrono::milliseconds min_interval,
+                            const int32_t targets,
                             const GrenadeClock::time_point now) {
   for (size_t i = 0; i < count_; ++i) {
     Grenade& grenade = grenades_[i];
@@ -109,13 +109,21 @@ bool GrenadeSlots::TakePass(const uint32_t key, const int32_t skill_id,
       continue;
     }
     if (grenade.skill_id != skill_id || now > grenade.expires ||
-        (grenade.last_pass && now - *grenade.last_pass < min_interval)) {
+        (grenade.last_pass && now - *grenade.last_pass < min_interval) ||
+        IsSpent(key)) {
       return false;
     }
     grenade.last_pass = now;
+    grenade.mob_hits += std::max(targets, 0);
     return true;
   }
   return false;
+}
+
+bool GrenadeSlots::IsSpent(const uint32_t key) const {
+  const Grenade* grenade = Find(key);
+  return grenade != nullptr && grenade->max_mob_hits > 0 &&
+         grenade->mob_hits >= grenade->max_mob_hits;
 }
 
 std::optional<uint32_t> GrenadeSlots::TakeExplosion(

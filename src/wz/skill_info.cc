@@ -123,6 +123,41 @@ std::pair<size_t, size_t> LoadTargetMobs(const WzProperty list,
   return {start, out.size() - start};
 }
 
+// LoadExceedInfo 0xCA7A50 fetches list/0, list/1, ... below the child count
+void LoadExceedSteps(const WzProperty exceed_info, const int32_t parent,
+                     std::vector<ExceedStep>& out) {
+  // 0xCA7DC7: a missing next reads -1, then takes the default
+  constexpr int32_t kNoNext = -1;
+  // 0xCA7E40: the default next stops two below the child count
+  constexpr int32_t kNextCountMargin = 2;
+  const WzProperty list = exceed_info["list"];
+  const auto count = static_cast<int32_t>(list.child_count());
+  const int32_t default_time =
+      list.GetInt("defaultTime", exceed_info.GetInt("defaultTime", 0));
+  const size_t start = out.size();
+  for (int32_t index = 0; index < count; ++index) {
+    const WzProperty entry = list[std::to_string(index)];
+    if (!entry.valid()) {
+      break;
+    }
+    ExceedStep step{.parent = parent,
+                    .skill = index == 0 ? parent : entry.GetInt("skill", 0),
+                    .time = entry.GetInt("time", 0),
+                    .next = entry.GetInt("next", kNoNext)};
+    if (step.next == kNoNext) {
+      step.next = std::min(index + 1, count - kNextCountMargin);
+    }
+    if (step.time <= 0) {
+      step.time = default_time;
+    }
+    if (step.skill <= 0 || step.time <= 0) {
+      out.resize(start);
+      return;
+    }
+    out.push_back(step);
+  }
+}
+
 // The keys CSkillInfo::LoadSkill 0xCCA072 reads after weapon
 constexpr std::array<std::string_view, 8> kExtraWeaponKeys = {
     "weapon2", "weapon3", "weapon4", "weapon5",
@@ -268,6 +303,8 @@ SkillInfo SkillInfo::Load(const WzPackage& skill_wz) {
       entry.fix_level_ = skill.GetInt("fixLevel", 0);
       entry.set_item_reason_ = skill.GetInt("setItemReason", 0);
       entry.set_item_parts_count_ = skill.GetInt("setItemPartsCount", 0);
+      entry.normal_gauge_ = skill.GetInt("normalGauge", 0);
+      entry.command_gauge_ = skill.GetInt("commandGauge", 0);
       entry.pet_passive_ = skill.GetInt("petPassive", 0) != 0;
       entry.ignore_counter_ = skill["info2"].GetInt("ignoreCounter", 0) != 0;
       entry.mes_to_boss_ = skill["info2"].GetInt("mesToBoss", 0) != 0;
@@ -282,6 +319,7 @@ SkillInfo SkillInfo::Load(const WzPackage& skill_wz) {
           info.exceed_parents_.emplace_back(exceed_skill, *skill_id);
         }
       }
+      LoadExceedSteps(skill["exceedInfo"], *skill_id, info.exceed_steps_);
       entry.mob_code_ = skill.GetInt("mobCode", 0);
       entry.vehicle_id_ = skill.GetInt("vehicleID", 0);
       entry.taming_mob_ = skill.GetInt("skillTamingMob", 0);
@@ -433,6 +471,8 @@ SkillInfo SkillInfo::Load(const WzPackage& skill_wz) {
   info.final_attack_skills_.shrink_to_fit();
   std::ranges::sort(info.exceed_parents_);
   info.exceed_parents_.shrink_to_fit();
+  std::ranges::stable_sort(info.exceed_steps_, {}, &ExceedStep::parent);
+  info.exceed_steps_.shrink_to_fit();
   std::ranges::sort(info.entries_, {}, &SkillEntry::skill_id_);
   info.stats_.skills = info.entries_.size();
   info.stats_.values = info.values_.size();
@@ -549,6 +589,18 @@ int32_t SkillInfo::GetExceedSkillParent(const int32_t skill_id) const {
   return found != exceed_parents_.end() && found->first == skill_id
              ? found->second
              : 0;
+}
+
+bool SkillInfo::IsExceedSkill(const int32_t skill_id) const {
+  return GetExceedSkillParent(skill_id) != 0 ||
+         !GetExceedSteps(skill_id).empty();
+}
+
+std::span<const ExceedStep> SkillInfo::GetExceedSteps(
+    const int32_t parent) const {
+  const auto [first, last] =
+      std::ranges::equal_range(exceed_steps_, parent, {}, &ExceedStep::parent);
+  return {first, last};
 }
 
 const SkillInfo& SkillInfo::Get() { return GameData::Get().skill_info(); }

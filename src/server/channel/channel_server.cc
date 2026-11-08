@@ -80,7 +80,7 @@ bool CanMigrateFromField(const user::User& user,
   return field != nullptr && user.state() == user::UserState::kInField &&
          (field->field_template().field_limit() & kFieldOptMigrateLimit) == 0 &&
          user.character_data().character_stat().hp > 0 &&
-         !user.conversation().has_value() && !user.open_shop().has_value() &&
+         !user.conversation().has_value() && user.open_shop() == nullptr &&
          !user.trunk_move_in_flight() && !user.link_skill_request_pending() &&
          user.mini_room_sn() == 0 && !user.mini_room_save_in_flight() &&
          !user.reward_box().pending_claim().has_value() &&
@@ -204,17 +204,27 @@ size_t ChannelServer::Shutdown() {
 }
 
 void ChannelServer::ScheduleAutoSave(
-    const std::chrono::steady_clock::duration delay) {
+    const std::chrono::steady_clock::duration delay, const size_t remaining) {
   if (stopped_) {
     return;
   }
   auto_save_timer_.expires_after(delay);
-  auto_save_timer_.async_wait([this](const asio::error_code& error) {
+  auto_save_timer_.async_wait([this, remaining](const asio::error_code& error) {
     if (error || stopped_) {
       return;
     }
-    AutoSaveNow(std::chrono::steady_clock::now(), kAutoSaveInterval);
-    ScheduleAutoSave();
+    const size_t limit = remaining != 0
+                             ? remaining
+                             : AutoSaveSweepLimit(users_.size(), users_.size(),
+                                                  database_.queued());
+    const size_t saved =
+        AutoSaveNow(std::chrono::steady_clock::now(), kAutoSaveInterval, limit,
+                    kAutoSaveWorkBudget);
+    if (saved != 0 && saved < limit) {
+      ScheduleAutoSave(kAutoSaveContinuationDelay, limit - saved);
+    } else {
+      ScheduleAutoSave();
+    }
   });
 }
 
@@ -234,7 +244,8 @@ size_t ChannelServer::RunAutoSave(
 
 size_t ChannelServer::AutoSaveNow(
     const std::chrono::steady_clock::time_point now,
-    const std::chrono::steady_clock::duration min_age) {
+    const std::chrono::steady_clock::duration min_age, const size_t max_count,
+    const std::chrono::milliseconds budget) {
   if (stopped_) {
     return 0;
   }
@@ -242,7 +253,9 @@ size_t ChannelServer::AutoSaveNow(
   if (db_queued >= kAutoSaveMaxDbQueue) {
     return 0;
   }
-  std::vector<user::User*> candidates;
+  const auto started = std::chrono::steady_clock::now();
+  std::vector<user::User*>& candidates = auto_save_candidates_;
+  candidates.clear();
   users_.ForEach([&](user::User& user) {
     if (user.state() != user::UserState::kInField || !user.dirty() ||
         user.in_flight_save_edit_seq() != 0) {
@@ -255,9 +268,13 @@ size_t ChannelServer::AutoSaveNow(
     }
     candidates.push_back(&user);
   });
-  const size_t limit =
+  size_t limit =
       AutoSaveSweepLimit(users_.size(), candidates.size(), db_queued);
+  if (max_count != 0) {
+    limit = std::min(limit, max_count);
+  }
   if (limit == 0) {
+    candidates.clear();
     return 0;
   }
   std::ranges::partial_sort(
@@ -266,6 +283,7 @@ size_t ChannelServer::AutoSaveNow(
         return std::tuple(a->last_snapshot_at(), a->character_id()) <
                std::tuple(b->last_snapshot_at(), b->character_id());
       });
+  size_t saved = 0;
   for (size_t i = 0; i < limit; ++i) {
     user::User& user = *candidates[i];
     const uint64_t edit_seq = user.edit_seq();
@@ -288,8 +306,14 @@ size_t ChannelServer::AutoSaveNow(
             locked->mutable_account().ForgetCashCharges(cash_charges);
           }
         });
+    ++saved;
+    if (budget > std::chrono::milliseconds::zero() &&
+        std::chrono::steady_clock::now() - started >= budget) {
+      break;
+    }
   }
-  return limit;
+  candidates.clear();
+  return saved;
 }
 
 MigrationTarget ChannelServer::migration_target() const {
@@ -734,7 +758,7 @@ void ChannelServer::BroadcastToWorldAt(
     BroadcastToWorld(std::move(packet));
     return;
   }
-  auto timer = std::make_shared<asio::steady_timer>(game_context_, start);
+  const auto timer = std::make_shared<asio::steady_timer>(game_context_, start);
   timer->async_wait([this, timer, packet = std::move(packet)](
                         const asio::error_code& error) mutable {
     if (!error && !stopped_) {
@@ -825,12 +849,13 @@ void ChannelServer::Post(world::friends::FriendDelivery delivery) {
 }
 
 ChatCharacter ChannelServer::MakeChatCharacter(const user::User& user) {
-  return ChatCharacter{.character_id = user.character_id(),
-                       .account_id = user.account_id(),
-                       .session = user.session(),
-                       .client_key = user.client_identity().client_key,
-                       .world_id = static_cast<uint8_t>(world_.world_id()),
-                       .home = this};
+  return ChatCharacter{
+      .character_id = user.character_id(),
+      .account_id = user.account_id(),
+      .session = user.session(),
+      .client_key = user.client_identity().client_key,
+      .world_id = static_cast<uint8_t>(std::to_underlying(world_.world_id())),
+      .home = this};
 }
 
 void ChannelServer::CheckChatLine(ChatLineCheck check) {

@@ -43,6 +43,7 @@
 #include "game/reward/reward.h"
 #include "game/reward_box/reward_box.h"
 #include "game/shop/shop.h"
+#include "game/skill/resistance/demon/davenger.h"
 #include "game/skill/resistance/wild_hunter/wild_hunter.h"
 #include "net/packets/user/user_packet.h"
 #include "server/cash_shop/cash_shop_library.h"
@@ -1955,6 +1956,24 @@ LONEMS_COMMAND("jaguar", kAdmin, "<riding type 1-9>",
   context.Reply(
       "Jaguar {} owned, riding type {}.", *type,
       context.user().character_data().ex().wild_hunter_info.riding_type);
+}
+
+LONEMS_COMMAND("overload", kAdmin, "<count>",
+               "Sets a Demon Avenger's Overload, up to its cap.") {
+  user::User& user = context.user();
+  const std::optional<int32_t> count =
+      context.args().size() == 1 ? ParseNumber<int32_t>(context.args()[0])
+                                 : std::nullopt;
+  const int32_t cap = game::skill::GetOverloadCap(user);
+  if (!count || *count < 0 || *count > cap ||
+      !game::job::IsDAvengerJob(user.character_data().character_stat().job)) {
+    context.Reply("Usage: {}overload <0-{}>, as a Demon Avenger",
+                  kCommandPrefix, cap);
+    return;
+  }
+  game::skill::SetOverload(user, *count);
+  context.Reply("Overload set to {} of {}.", game::skill::GetOverload(user),
+                cap);
 }
 
 }  // namespace lonems::command

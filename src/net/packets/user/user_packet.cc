@@ -343,6 +343,46 @@ OutPacket ModComboResponse(const int32_t combo) {
   return packet;
 }
 
+namespace {
+
+// CUserLocal::OnDKTransformSkillSlotResult 0x14892F0: 0 changes nothing
+constexpr uint8_t kSkillSlotResultOk = 1;
+constexpr uint8_t kSkillSlotResultRefused = 0;
+// 0x14892F0 reads a second u8 slot and u32 skill when this u8 is nonzero
+constexpr uint8_t kOneSkillSlot = 0;
+constexpr uint8_t kTwoSkillSlots = 1;
+
+}  // namespace
+
+OutPacket DKTransformSkillSlotResult(const uint8_t slot,
+                                     const int32_t skill_id) {
+  OutPacket packet(opcode::Server::kDKTransformSkillSlotResult);
+  packet.Encode1(kSkillSlotResultOk);
+  packet.Encode1(slot);
+  packet.Encode4(static_cast<uint32_t>(skill_id));
+  packet.Encode1(kOneSkillSlot);
+  return packet;
+}
+
+OutPacket DKTransformSkillSlotResult(const uint8_t slot, const int32_t skill_id,
+                                     const uint8_t second_slot,
+                                     const int32_t second_skill_id) {
+  OutPacket packet(opcode::Server::kDKTransformSkillSlotResult);
+  packet.Encode1(kSkillSlotResultOk);
+  packet.Encode1(slot);
+  packet.Encode4(static_cast<uint32_t>(skill_id));
+  packet.Encode1(kTwoSkillSlots);
+  packet.Encode1(second_slot);
+  packet.Encode4(static_cast<uint32_t>(second_skill_id));
+  return packet;
+}
+
+OutPacket DKTransformSkillSlotRefused() {
+  OutPacket packet(opcode::Server::kDKTransformSkillSlotResult);
+  packet.Encode1(kSkillSlotResultRefused);
+  return packet;
+}
+
 OutPacket JaguarSkill(const int32_t skill_id) {
   OutPacket packet(opcode::Server::kJaguarSkill);
   packet.Encode4(static_cast<uint32_t>(skill_id));

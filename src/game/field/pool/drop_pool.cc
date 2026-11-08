@@ -140,6 +140,7 @@ ObjectId DropPool::Spawn(Drop drop, const DropClock::time_point now,
   const ObjectId id = drops_.Insert(std::move(drop));
   Drop& stored = *drops_.Find(id);
   stored.id = id;
+  next_expire_ = std::min(next_expire_, stored.expires);
   SendToViewers(
       stored,
       net::packets::drop_pool::DropEnterField(stored, DropEnterType::kCreate,
@@ -155,10 +156,10 @@ void DropPool::Remove(const ObjectId id, const DropLeaveType type,
   if (drop == nullptr) {
     return;
   }
-  SendToViewers(*drop,
-                net::packets::drop_pool::DropLeaveField(id, type, picker_id,
-                                                        pet_index),
-                users);
+  SendToViewers(
+      *drop,
+      net::packets::drop_pool::DropLeaveField(id, type, picker_id, pet_index),
+      users);
   drops_.Erase(id);
 }
 
@@ -177,13 +178,20 @@ void DropPool::SendEnterField(const user::User& user,
 }
 
 void DropPool::Update(const DropClock::time_point now, const UserPool& users) {
+  if (now < next_expire_) {
+    return;
+  }
+  auto next_expire = DropClock::time_point::max();
   // Erase moves the last drop into the hole, which this loop already checked
   for (size_t i = drops_.size(); i > 0; --i) {
     const Drop& drop = drops_.objects()[i - 1];
     if (now >= drop.expires) {
       Remove(drop.id, DropLeaveType::kByTimeOut, 0, users);
+    } else {
+      next_expire = std::min(next_expire, drop.expires);
     }
   }
+  next_expire_ = next_expire;
 }
 
 }  // namespace lonems::game::field

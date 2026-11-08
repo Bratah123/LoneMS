@@ -666,6 +666,27 @@ bool IsCorrectBodyPart(const int32_t item_id, const int16_t part,
   return OneOf(part, {kWeapon, kZeroWeapon});
 }
 
+std::optional<BodyPart> FindWearBodyPart(
+    const character::CharacterData& character, const int32_t item_id) {
+  const auto gender =
+      static_cast<character::Gender>(character.character_stat().gender);
+  const Inventory& equips = character.inventory(InventoryType::kEquip);
+  std::optional<BodyPart> taken;
+  for (auto part = std::to_underlying(BodyPart::kCap);
+       part <= std::to_underlying(BodyPart::kPendant2); ++part) {
+    if (!IsCorrectBodyPart(item_id, part, gender, false)) {
+      continue;
+    }
+    if (equips.Find(static_cast<int16_t>(-part)) == nullptr) {
+      return static_cast<BodyPart>(part);
+    }
+    if (!taken) {
+      taken = static_cast<BodyPart>(part);
+    }
+  }
+  return taken;
+}
+
 bool IsAbleToEquip(const wz::ItemTemplate& item,
                    const item::ItemSlotEquip& equip, const EquipCheck& check) {
   if (const wz::EquipItem* equip_item =

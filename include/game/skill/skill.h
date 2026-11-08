@@ -59,6 +59,8 @@ namespace lonems::game::skill {
 [[nodiscard]] std::span<const int32_t> GetTeleportMasteryLookupOrder();
 // is_affectedarea_repeat_attack 0xC71FA0: the owner attacks in it with CP 109
 [[nodiscard]] bool IsAreaDotSkill(int32_t skill_id);
+// TryDoingAreaDot 0x1542182: the skill CP 109 sends for an area of this skill
+[[nodiscard]] int32_t GetAreaDotAttackSkill(int32_t area_skill_id);
 // is_distortion_field_skill 0xC6C690: LP 846 carries the area's flip u8
 [[nodiscard]] bool IsDistortionFieldSkill(int32_t skill_id);
 // is_final_attack_during_cooltime 0xC6D350
@@ -91,6 +93,10 @@ namespace lonems::game::skill {
 
 // False keeps a member's job out of the party copy of the skill
 [[nodiscard]] bool CanReceivePartySkill(int32_t skill_id, int32_t member_job);
+
+// The percent of a potion's HP the character gets, 100 for most jobs
+[[nodiscard]] int32_t GetPotionHpRate(
+    const character::CharacterData& character);
 
 // CUserLocal::DoActiveSkill 0x154B2B0 runs these as DoActiveSkill_FieldTransfer
 [[nodiscard]] bool IsFieldTransferSkill(int32_t skill_id);

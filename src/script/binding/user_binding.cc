@@ -552,6 +552,11 @@ LONEMS_SCRIPT_METHOD(User, isWearing, "(self, itemId: number) -> boolean") {
                                args.CheckInt(1)));
 }
 
+LONEMS_SCRIPT_METHOD(User, wearNewEquip, "(self, itemId: number) -> boolean") {
+  return args.Return(
+      ResolveUser(self, args.state()).WearNewEquip(args.CheckInt(1)));
+}
+
 LONEMS_SCRIPT_METHOD(User, pets,
                      "(self) -> { { sn: string, itemId: number, name: string, "
                      "level: number, tameness: number, repleteness: number, "

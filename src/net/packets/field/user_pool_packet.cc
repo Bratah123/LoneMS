@@ -13,6 +13,7 @@
 #include "game/item/item.h"
 #include "game/job/job.h"
 #include "game/mini_room/mini_room.h"
+#include "game/skill/nova/kaiser/kaiser.h"
 #include "game/skill/skill_event.h"
 #include "net/opcodes.h"
 #include "net/packet.h"
@@ -56,8 +57,9 @@ void EncodeLookEffects(OutPacket& packet, const user::RemoteUserState& remote,
   packet.Encode4(static_cast<uint32_t>(user.active_damage_skin()));
   packet.Encode4(static_cast<uint32_t>(game::job::GetDefaultWingItem(
       user.character_data().character_stat().job)));
-  packet.Encode4(static_cast<uint32_t>(remote.kaiser_wing));
-  packet.Encode4(static_cast<uint32_t>(remote.kaiser_tail));
+  const game::skill::KaiserLook kaiser = game::skill::GetKaiserLook(user);
+  packet.Encode4(static_cast<uint32_t>(kaiser.wing));
+  packet.Encode4(static_cast<uint32_t>(kaiser.tail));
 }
 
 void EncodePortableChair(OutPacket& packet,
@@ -239,10 +241,11 @@ void EncodeActiveSkillEffect(OutPacket& packet,
   packet.Encode2(static_cast<uint16_t>(effect.unknown_f7ac));
 }
 
-void EncodeKaiser(OutPacket& packet, const user::RemoteUserState& remote) {
-  packet.Encode4(static_cast<uint32_t>(remote.kaiser_morph_rotate_hue_extern));
-  packet.Encode4(static_cast<uint32_t>(remote.kaiser_morph_rotate_hue_innner));
-  packet.Encode1(remote.kaiser_morph_primium_black ? 1 : 0);
+void EncodeKaiser(OutPacket& packet, const ::lonems::user::User& user) {
+  const game::skill::KaiserLook look = game::skill::GetKaiserLook(user);
+  packet.Encode4(static_cast<uint32_t>(look.hue_extern));
+  packet.Encode4(static_cast<uint32_t>(look.hue_inner));
+  packet.Encode1(look.premium_black ? 1 : 0);
 }
 
 }  // namespace
@@ -309,7 +312,7 @@ OutPacket UserEnterField(const ::lonems::user::User& user) {
                 game::skill::GetPassiveEffectFlags(user.skill_values()));
   packet.Encode4(static_cast<uint32_t>(remote.evan_dragon_glide_riding));
   if (game::job::IsKaiserJob(stat.job)) {
-    EncodeKaiser(packet, remote);
+    EncodeKaiser(packet, user);
   }
   packet.Encode1(remote.meister_effect_on ? 1 : 0);
   packet.Encode4(static_cast<uint32_t>(remote.making_meister_skill_id));
@@ -423,6 +426,26 @@ OutPacket UserSetDefaultWingItem(const ::lonems::user::User& user) {
   packet.Encode4(user.character_id());
   packet.Encode4(static_cast<uint32_t>(game::job::GetDefaultWingItem(
       user.character_data().character_stat().job)));
+  return packet;
+}
+
+OutPacket UserSetKaiserTransformItem(const ::lonems::user::User& user,
+                                     const int32_t item_id,
+                                     const uint8_t kind) {
+  OutPacket packet(opcode::Server::kUserSetKaiserTransformItem);
+  packet.Encode4(user.character_id());
+  packet.Encode4(static_cast<uint32_t>(item_id));
+  packet.Encode1(kind);
+  return packet;
+}
+
+OutPacket UserKaiserColorOrMorphChange(const ::lonems::user::User& user) {
+  const game::skill::KaiserLook look = game::skill::GetKaiserLook(user);
+  OutPacket packet(opcode::Server::kUserKaiserColorOrMorphChange);
+  packet.Encode4(user.character_id());
+  packet.Encode4(static_cast<uint32_t>(look.hue_extern));
+  packet.Encode4(static_cast<uint32_t>(look.hue_inner));
+  packet.Encode1(look.premium_black ? 1 : 0);
   return packet;
 }
 

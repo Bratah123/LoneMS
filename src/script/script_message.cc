@@ -31,6 +31,12 @@ enum class InputAction : uint8_t { kEndChat = 0, kAnswered = 1 };
 // OnSayImage 0xC444C3: DoModal 1 sends 1, anything else End Chat
 enum class SayImageAction : int8_t { kEndChat = -1, kNext = 1 };
 
+// OnAskSelectMenu 0xC43B98: 1 and the selection after a click, else 0
+enum class SelectMenuAction : uint8_t { kNone = 0, kSelected = 1 };
+
+// CSelectMenuDlg ctor 0xC4C222 decodes this string and drops it
+constexpr std::string_view kUnusedSelectMenuText;
+
 // SendAskAnswer 0x8F78D0 result: 0 refused or failed, 1 done
 enum class DirectionAskResult : uint8_t { kRefused = 0, kDone = 1 };
 
@@ -81,6 +87,10 @@ ScriptMessageType TypeOf(const AskPet& message) { return message.type; }
 
 ScriptMessageType TypeOf(const AskAvatarEx&) {
   return ScriptMessageType::kAskAvatarEx;
+}
+
+ScriptMessageType TypeOf(const AskSelectMenu&) {
+  return ScriptMessageType::kAskSelectMenu;
 }
 
 std::expected<InputAction, AnswerReject> DecodeInputAction(
@@ -323,6 +333,34 @@ std::expected<ScriptAnswer, AnswerReject> AskAvatarEx::Validate(
   }
   return Finish(packet, game::character::ShownAvatarCandidate(candidates, index,
                                                               current_hair));
+}
+
+void AskSelectMenu::Encode(net::OutPacket& packet) const {
+  packet.Encode4(dlg_type);
+  packet.Encode4(static_cast<uint32_t>(default_selection));
+  packet.EncodeStr(kUnusedSelectMenuText);
+}
+
+std::expected<ScriptAnswer, AnswerReject> AskSelectMenu::Validate(
+    net::InPacket& packet) {
+  const auto action = static_cast<SelectMenuAction>(packet.Decode1());
+  if (packet.failed()) {
+    return std::unexpected(AnswerReject::kMalformed);
+  }
+  if (action == SelectMenuAction::kNone) {
+    return Finish(packet, kNoSelection);
+  }
+  if (action != SelectMenuAction::kSelected) {
+    return std::unexpected(AnswerReject::kMalformed);
+  }
+  const auto selection = static_cast<int32_t>(packet.Decode4());
+  if (packet.failed()) {
+    return std::unexpected(AnswerReject::kMalformed);
+  }
+  if (selection < 0 || selection >= kButtonCount) {
+    return std::unexpected(AnswerReject::kSelectionNotOffered);
+  }
+  return Finish(packet, selection);
 }
 
 ScriptMessageType MessageType(const ScriptMessage& message) {

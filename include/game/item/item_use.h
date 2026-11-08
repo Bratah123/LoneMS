@@ -107,9 +107,13 @@ struct StatChangeHeal {
 [[nodiscard]] StatChangeEffect GetFamiliarPassiveEffect(
     const wz::ItemTemplate& item);
 
-// The HP and MP the effect restores for a character with these maxima
-[[nodiscard]] StatChangeHeal ResolveHeal(const StatChangeEffect& effect,
-                                         int32_t max_hp, int32_t max_mp);
+// The HP rate of every user without a potion mastery
+inline constexpr int32_t kNormalHealRate = 100;
+
+// The HP and MP the effect restores. hp_rate_percent scales the HP part
+[[nodiscard]] StatChangeHeal ResolveHeal(
+    const StatChangeEffect& effect, int32_t max_hp, int32_t max_mp,
+    int32_t hp_rate_percent = kNormalHealRate);
 
 // The CTS a spec key (indiePad, ...) sets with its own value, else nullopt
 [[nodiscard]] std::optional<stat::CharacterTemporaryStat> FindItemBuffStat(

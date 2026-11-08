@@ -161,6 +161,25 @@ constexpr std::array<int32_t, 17> kRushBombSkills = {
     27121201, 31201001, 40021186,  42120003,  61111100, 61111111,
     61111113, 61111218, 101120200, 101120203, 101120205};
 
+struct MaxKeydownHoldTime {
+  int32_t skill_id = 0;
+  std::chrono::milliseconds max_hold{0};
+};
+// get_max_keydownhold_time 0x15305C0: TryDoingPreparedSkill ends the hold
+constexpr std::array kMaxKeydownHoldTimes = {
+    MaxKeydownHoldTime{
+        .skill_id = skill::SkillIdValue(skill::SkillId::kDAvenger3VitalityVeil),
+        .max_hold = std::chrono::milliseconds{8000}},
+};
+
+// is_reflect_bomb_skill 0xC6B1D0
+constexpr std::array kReflectBombSkills = {
+    skill::SkillIdValue(skill::SkillId::kDAvenger2BatSwarm),
+    skill::SkillIdValue(skill::SkillId::kKaiser3WingBeat1100),
+    skill::SkillIdValue(skill::SkillId::kKaiser3WingBeatTransfiguration),
+    skill::SkillIdValue(skill::SkillId::kKaiser3WingBeat1113),
+    skill::SkillIdValue(skill::SkillId::kKaiser3WingBeat1218)};
+
 // is_keydown_skill_rect_move_xy 0xC6B800
 constexpr std::array<int32_t, 2> kKeydownRectMoveSkills = {13111020, 112111016};
 
@@ -206,14 +225,6 @@ bool IsUseBulletMeleeAttack(const AttackRequest& request) {
          ContainsSkill(kUseBulletMeleeAttackSkills, request.skill_id);
 }
 
-int32_t WornWeaponItemId(const character::CharacterData& character) {
-  const inventory::InventoryItem* weapon =
-      character.inventory(inventory::InventoryType::kEquip)
-          .Find(static_cast<int16_t>(-static_cast<int16_t>(
-              std::to_underlying(item::BodyPart::kWeapon))));
-  return weapon == nullptr ? 0 : item::Base(weapon->item).item_id;
-}
-
 // Shoot option bit 6 is CTS NoBulletConsume (0x154A87B, 0x15840F3)
 constexpr uint8_t kOptionNoBulletConsume = 0x40;
 
@@ -228,14 +239,20 @@ constexpr int32_t kGunBulletCategory = 233;
 // 0xD026F0 lets this claw shoot arrows like a bow
 constexpr int32_t kArrowClawItemId = 1472063;
 
-// Magic Arrows, Megiddo Flame, the mark stars and Meso Explosion's mesos
-constexpr std::array<int32_t, 6> kServerForceAtomSkills = {
+// The attacks only a server LP 411 starts: arrows, marks, mesos, blades
+constexpr std::array<int32_t, 11> kServerForceAtomSkills = {
     skill::SkillIdValue(skill::SkillId::kUnknownHunterSkill10),
     skill::SkillIdValue(skill::SkillId::kBowMasterEnchantedQuiver17),
     skill::SkillIdValue(skill::SkillId::kArchmageFirePoisonMegiddoFlameDummy),
     skill::SkillIdValue(skill::SkillId::kAssassinAssassinMark12),
     skill::SkillIdValue(skill::SkillId::kNightLordNightLordMark19),
-    skill::SkillIdValue(skill::SkillId::kUnknownThiefMasterSkill14)};
+    skill::SkillIdValue(skill::SkillId::kUnknownThiefMasterSkill14),
+    skill::SkillIdValue(skill::SkillId::kUnknownDAvenger4Skill1014),
+    skill::SkillIdValue(skill::SkillId::kKaiser2TempestBlades),
+    skill::SkillIdValue(skill::SkillId::kKaiser3TempestBladesTransfiguration),
+    skill::SkillIdValue(skill::SkillId::kKaiser4AdvancedTempestBlades),
+    skill::SkillIdValue(
+        skill::SkillId::kKaiser4AdvancedTempestBladesTransfiguration)};
 
 // 0xC70100's thief shoots, less the 4111015 CheckApplyExJablin allows
 constexpr std::array<int32_t, 4> kExJablinUnshownBulletSkills = {
@@ -424,6 +441,14 @@ void DecodeTarget(net::InPacket& packet, const uint8_t hit_count,
 
 }  // namespace
 
+int32_t WornWeaponItemId(const character::CharacterData& character) {
+  const inventory::InventoryItem* weapon =
+      character.inventory(inventory::InventoryType::kEquip)
+          .Find(static_cast<int16_t>(-static_cast<int16_t>(
+              std::to_underlying(item::BodyPart::kWeapon))));
+  return weapon == nullptr ? 0 : item::Base(weapon->item).item_id;
+}
+
 bool IsScreenCenterAttackSkill(const int32_t skill_id) {
   constexpr std::array<int32_t, 6> kScreenCenterSkills = {
       80001429, 80001431, 100001283, 13121052, 14121052, 15121052};
@@ -485,6 +510,10 @@ bool IsRushBombSkill(const int32_t skill_id) {
   return Contains(kRushBombSkills, skill_id);
 }
 
+bool IsReflectBombSkill(const int32_t skill_id) {
+  return Contains(kReflectBombSkills, skill_id);
+}
+
 bool IsKeydownRectMoveSkill(const int32_t skill_id) {
   return Contains(kKeydownRectMoveSkills, skill_id);
 }
@@ -508,8 +537,13 @@ std::chrono::milliseconds GetKeydownAttackInterval(
 
 int32_t MaxKeydownAttacks(const KeydownHold& hold,
                           const std::chrono::steady_clock::time_point now) {
-  const auto held =
+  auto held =
       std::max(now - hold.started, std::chrono::steady_clock::duration::zero());
+  if (const auto* const cap = std::ranges::find(
+          kMaxKeydownHoldTimes, hold.skill_id, &MaxKeydownHoldTime::skill_id);
+      cap != kMaxKeydownHoldTimes.end()) {
+    held = std::min<std::chrono::steady_clock::duration>(held, cap->max_hold);
+  }
   if (hold.interval <= std::chrono::milliseconds(0)) {
     return static_cast<int32_t>(held / constants::kMinKeydownAttackInterval) +
            1;
@@ -946,7 +980,7 @@ AttackDecodeResult AttackRequest::DecodeAreaDot(net::InPacket& packet) {
   action_type = packet.Decode1();
   attack_speed = packet.Decode1();
   update_time = packet.Decode4();
-  unknown_area_dot_key = packet.Decode4();
+  affected_area_id = packet.Decode4();
   unknown_after_time = packet.Decode4();
   for (uint8_t index = 0; index < target_count; ++index) {
     DecodeTarget(packet, hit_count, targets[index]);

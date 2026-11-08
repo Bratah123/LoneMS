@@ -53,6 +53,15 @@ struct Grenade {
   GrenadeClock::time_point explodes_from;
   // The last CP 105 pass, so passes keep the skill's attackDelay apart
   std::optional<GrenadeClock::time_point> last_pass;
+  // CGrenade::IncAttackCount 0x1487D70 counts a reflect bomb's mob hits
+  int32_t mob_hits = 0;
+  // CGrenade::Init 0x8DBABC: attackCount ends a reflect bomb, 0 for no cap
+  int32_t max_mob_hits = 0;
+  // CP 257's start point, which every pass of the grenade is near
+  int32_t x = 0;
+  int32_t y = 0;
+  // CGrenade::Init 0x8DB580 -> +68: nX of horizontal travel, which Update uses
+  int32_t travel_x = 0;
 };
 
 // A grenade's Skill.wz time, seconds for most and ms for CGrenade::Init's few
@@ -69,10 +78,12 @@ class GrenadeSlots {
   // False when the key is live already or every slot is taken
   [[nodiscard]] bool Add(const Grenade& grenade);
   [[nodiscard]] const Grenade* Find(uint32_t key) const;
-  // A pass of the grenade's own skill, at most one per min_interval
+  // A pass of its own skill min_interval apart, its targets added to the hits
   [[nodiscard]] bool TakePass(uint32_t key, int32_t skill_id,
                               std::chrono::milliseconds min_interval,
-                              GrenadeClock::time_point now);
+                              int32_t targets, GrenadeClock::time_point now);
+  // CGrenade::Update 0x8DA61C ends a reflect bomb once its hits reach the cap
+  [[nodiscard]] bool IsSpent(uint32_t key) const;
   // The key of a live grenade whose Bomb attacks with this skill, removed
   [[nodiscard]] std::optional<uint32_t> TakeExplosion(
       int32_t explosion_skill_id, GrenadeClock::time_point now);

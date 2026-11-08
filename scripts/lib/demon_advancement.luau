@@ -1,5 +1,5 @@
 --!strict
--- The Demon Slayer after the tutorial: the Resistance arrival (23230-23240), Mastema's advancements and 23220
+-- The Demon after the tutorial, both branches: the Resistance arrival (23230-23240), Mastema's advancements and 23220
 local demon = require("lib/demon")
 
 local demonJob = {}
@@ -181,9 +181,9 @@ local claudineSteps: { Step } = {
 	{ quest = 23240, finish = demonJob.finishFirstMission },
 }
 
--- Claudine (2151003) for a Demon Slayer. False when nothing of the Demon line applies
+-- Claudine (2151003) for a Demon Slayer or Avenger. False when nothing of the Demon line applies
 function demonJob.claudine(npc: Npc, user: User): boolean
-	if not demon.isSlayer(user) then
+	if not demon.isDemon(user) then
 		return false
 	end
 	return runSteps(npc, user, claudineSteps)
@@ -258,9 +258,9 @@ local elexSteps: { Step } = {
 	{ quest = 23210, start = offerStrangeBeast, waiting = "Start by checking the fountain at #m310020100#. You found the Black Wing Spy, so I imagine this should be no problem for you." },
 }
 
--- Elex (2151000) for a Demon Slayer. False when nothing of the Demon line applies
+-- Elex (2151000) for a Demon Slayer or Avenger. False when nothing of the Demon line applies
 function demonJob.elex(npc: Npc, user: User): boolean
-	if not demon.isSlayer(user) then
+	if not demon.isDemon(user) then
 		return false
 	end
 	return runSteps(npc, user, elexSteps)
@@ -316,14 +316,10 @@ function demonJob.startSpar(npc: Npc, user: User, quest: Quest)
 	user:createInstance(demon.event.mastemaSpar, demon.field.alternatePark)
 end
 
--- q23214e / q23218e: job 3111, Awakened Demon and the Force Shield of Authority
+-- q23214e / q23218e: job 3111 with Awakened Demon or 3121 with Abyssal Avenger, and the branch's Force Shield of Authority
 function demonJob.finishSpar(npc: Npc, user: User, quest: Quest)
-	if not demon.isSlayer(user) then
-		npc:sayOk("Your path is not the Slayer's. I cannot record this for you yet.")
-		return
-	end
 	npc:sayNext("How did it go? Did my copy give you any trouble? Hey... it didn't... say anything weird, did it? Well anyway, let me record your status in my little book here...")
-	if not demon.advance(npc, user, quest, demon.job.slayer3, demon.medal.awakenedDemon, demon.item.forceShieldOfAuthority) then
+	if not demon.advance(npc, user, quest, { demon.job.slayer2, demon.job.avenger2 }) then
 		return
 	end
 	npc:sayNext("I'm glad I could help you. Now, if you'll excuse me, I used up too much of my power, so I'm going to pass out...")
@@ -338,7 +334,7 @@ local mastemaSteps: { Step } = {
 
 -- Mastema (2153006) at the fountain (931050110)
 function demonJob.mastema(npc: Npc, user: User)
-	if not demon.isSlayer(user) then
+	if not demon.isDemon(user) then
 		npc:sayOk("I'm tired of being a cat. So many hairballs...")
 		return
 	end
@@ -372,14 +368,10 @@ local function offerContract(npc: Npc, user: User, quest: Quest)
 	}, "Oh, relax. I'll grant you my demon powers, not my feline powers. You're not going to start chasing mice or anything. You'll get much stronger, and I'll be able to speak to you at any time. It's win-win! C'mon, #h0#. Let's do it!", "Excellent! I'll prepare the ritual. You...take a walk or something. Talk to me in a bit.", "You sure you don't want my power? It's good power. Really good. Think it over.")
 end
 
--- Contract with Mastema (23212): q23212e, job 3110, Dark Warrior and the Force Shield of Will
+-- Contract with Mastema (23212): q23212e, job 3110 with Dark Warrior or 3120 with Fury Incarnate, and the branch's Force Shield of Will
 function demonJob.finishContract(npc: Npc, user: User, quest: Quest)
-	if not demon.isSlayer(user) then
-		npc:sayOk("Your path is not the Slayer's. The contract must wait.")
-		return
-	end
 	npc:sayNext("Everything is ready. Let us begin the contract ritual. Focus your mind, and reach out to me...\r\n\r\n#b(You feel a strange energy flowing into you.)#k")
-	if not demon.advance(npc, user, quest, demon.job.slayer2, demon.medal.darkWarrior, demon.item.forceShieldOfWill) then
+	if not demon.advance(npc, user, quest, { demon.job.slayer1, demon.job.avenger1 }) then
 		return
 	end
 	npc:sayOk("There... our contract is made. Now we can communicate through our minds. Isn't that neat?")
@@ -437,15 +429,77 @@ function demonJob.finishAwakening(npc: Npc, user: User, quest: Quest)
 		npc:sayOk("Tell me when you're ready.")
 		return
 	end
-	if not demon.advance(npc, user, quest, demon.job.slayer4, demon.medal.darkHero, demon.item.forceShieldOfExtremes) then
+	if not demon.advance(npc, user, quest, { demon.job.slayer3 }) then
 		return
 	end
 	npc:sayOk("Sounds like you've gotten all your old powers back. For now, #h0#, I suggest you focus on training steadily and improving your basics.")
 end
 
+-- Calm Before the Storm (23221): q23221s, a solo Innerscape (924020020) against the Avenger's Inner Rage
+function demonJob.startInnerRage(npc: Npc, user: User, quest: Quest)
+	if quest.state == demon.kNotStarted then
+		npc:sayNext("#h0#. Have you fulfilled your mission?")
+		npc:sayNextPrev(`#p{demon.npc.mastemaCat}#, I wanted to talk to you...`, player)
+		npc:sayNextPrev("(Eh?! #h0# wanted to talk to me!?) Ah, yes? About what?")
+		npc:sayNextPrev("I would like to repeat my training.", player)
+		npc:sayNextPrev("Repeat? Ah, you must have hit another wall. I doubt more of the same is going to help, #h0#...")
+		npc:sayNextPrev("I understand, but I seem to be out of options.", player)
+		npc:sayNextPrev("Hm. Wait...wait! I've got an idea. Ohh, I've got a really good idea! You want to get back to your old power level, right, #h0#? In that case, you should tap into your vengeance! Why don't you practice against your inner rage?")
+		npc:sayNextPrev("Inner rage?", player)
+		npc:sayNextPrev("Yes! Rage is a potent source of power. I mean, you know that. But you won't have full access to it until you conquer it fully.")
+		npc:sayNextPrev("You have a point. How can I fight my inner rage, though?", player)
+		npc:sayNextPrev("Well, #h0#... I just happen to have the power to send you inside...yourself. It's not as weird as it sounds. More like meditation, really.")
+		npc:sayNextPrev("But you won't be completely out of danger. #rThe damage you sustain there will transfer to your real body.#k")
+		if not npc:askYesNo("Are you ready? #b(Press Yes to move automatically. You will have to forfeit the quest and restart if you fail.)#k") then
+			npc:sayOk("Your rage isn't going anywhere. Come back when you're ready to face it.")
+			return
+		end
+		if not quest:forceStart(npc.id) then
+			npc:sayOk("Hmm, not now. Come back to me in a bit.")
+			return
+		end
+	end
+	user:createInstance(demon.event.innerRage, demon.field.innerscape)
+end
+
+-- q23221e: job 3122, Rage Master and the Force Shield of Extremes
+function demonJob.finishInnerRage(npc: Npc, user: User, quest: Quest)
+	npc:sayNext("You made it back, #h0#! How are you?")
+	npc:sayNextPrev("I didn't know I had such anger within me. It is not easy to control.", player)
+	if not npc:askYesNo("But you succeeded, #h0#! I should write this down for posterity, right?") then
+		npc:sayOk("Tell me when you're ready.")
+		return
+	end
+	if not demon.advance(npc, user, quest, { demon.job.avenger3 }) then
+		return
+	end
+	npc:sayOk("Your inner rage is now under your control, #h0#! All that's left for you is to keep training.")
+end
+
+-- 23221 at the cat for a Demon Avenger: the offer, the end, or the way back into a failed fight. False when none applies
+local function innerRageTalk(npc: Npc, user: User): boolean
+	local storm = user:quest(demon.quest.calmBeforeTheStorm)
+	if storm.state == demon.kNotStarted and storm:canStart(npc.id) then
+		demonJob.startInnerRage(npc, user, storm)
+		return true
+	end
+	if storm.state ~= demon.kStarted then
+		return false
+	end
+	if storm:canComplete(npc.id) then
+		demonJob.finishInnerRage(npc, user, storm)
+		return true
+	end
+	if npc:askYesNo("It's not easy to control one's anger, but you must learn if you want to proceed. Shall I send you back to your inner world? #r(The damage you sustain there will transfer to your real body.)#k") then
+		demonJob.startInnerRage(npc, user, storm)
+	end
+	npc:sayOk("Come back when you're ready to face your inner rage.")
+	return true
+end
+
 -- Mastema the cat (2151009) in the Secret Plaza
 function demonJob.mastemaCat(npc: Npc, user: User)
-	if not demon.isSlayer(user) then
+	if not demon.isDemon(user) then
 		npc:sayOk("Meow! Need something?")
 		return
 	end
@@ -465,6 +519,12 @@ function demonJob.mastemaCat(npc: Npc, user: User)
 	end
 	if didItWork.state == demon.kStarted then
 		npc:sayOk("Did you really forget? Wow, maybe we should work on your brains, first. Joking, joking! Don't look at me like that. Just come to the empty lot at #b#m310020100##k.")
+		return
+	end
+	if demon.isAvenger(user) then
+		if not innerRageTalk(npc, user) then
+			npc:sayOk("Meow! Need something?")
+		end
 		return
 	end
 	demon.ensureTwinRecord(user)
@@ -502,9 +562,10 @@ function demonJob.enterTimeGap(npc: Npc, user: User)
 	user:createInstance(demon.event.pastSelf, demon.field.templeOfThePast1)
 end
 
--- Love Lost, but not Forgotten (23220): q23220e, Hero's Echo and Vengeance Incarnate
+-- Love Lost, but not Forgotten (23220): q23220e, Hero's Echo and Vengeance Incarnate, or Ultimate Avenger for a 3122
 function demonJob.finishLoveLost(npc: Npc, user: User, quest: Quest)
-	local medal = { [demon.medal.vengeanceIncarnate] = 1 }
+	local medalId = if demon.isAvenger(user) then demon.medal.ultimateAvenger else demon.medal.vengeanceIncarnate
+	local medal = { [medalId] = 1 }
 	if not user:canExchange(medal) then
 		npc:sayOk("I should make some room in my Equip inventory.", player)
 		return
@@ -528,6 +589,20 @@ function demonJob.recordMedal(quest: Quest)
 	end
 	if quest.state == demon.kStarted then
 		quest:complete()
+	end
+end
+
+-- The Demon Avenger's title quests 32000-32004: the demand holds the medal, the chat line names it
+function demonJob.recordAvengerTitle(user: User, quest: Quest)
+	local title = demon.avengerTitles[quest.id]
+	if title == nil then
+		return
+	end
+	if quest.state == demon.kNotStarted and not quest:start() then
+		return
+	end
+	if quest.state == demon.kStarted and quest:complete() then
+		user:message(`You obtained the <{title.name}> medal.`)
 	end
 end
 

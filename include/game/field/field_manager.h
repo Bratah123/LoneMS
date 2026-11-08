@@ -144,6 +144,7 @@ class FieldManager {
   net::packets::stage::FieldNotifier notifier_;
   std::unique_ptr<script::ScriptEngine> script_engine_;
   util::Rng rng_;
+  BroadcastQueue broadcast_queue_;
   FieldChannel channel_;
   // The shared fields, sorted by id. An instance owns its own copies
   std::vector<std::unique_ptr<Field>> fields_;
@@ -152,6 +153,7 @@ class FieldManager {
   InstanceId next_instance_id_ = kSharedInstance + 1;
   std::vector<InstanceCreation> recent_creations_;
   FieldClock::time_point last_full_tick_;
+  FieldClock::time_point next_tick_;
   uint32_t sub_tick_ = 0;
   bool stopped_ = false;
   std::function<void(user::User&)> on_user_transferred_;

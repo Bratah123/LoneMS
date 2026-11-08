@@ -171,6 +171,7 @@ entries = [
 id = 2100107  # Scarf Plead, level 88
 entries = [
   { item = 4000327, min = 1, max = 1, prob = 10000 },  # Ragged Scarf, dump
+  { item = 4033380, min = 1, max = 1, prob = 400000, quest = 25783 },  # Desert Scarf
   { item = 4020003, min = 1, max = 1, prob = 10000 },  # Emerald Ore, dump
   { item = 4020002, min = 1, max = 1, prob = 10000 },  # AquaMarine Ore, dump
   { item = 4010007, min = 1, max = 1, prob = 10000 },  # Lidium Ore, dump

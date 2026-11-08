@@ -1,10 +1,12 @@
 #include "server/login/login_client.h"
 
 #include <chrono>
+#include <utility>
 #include <variant>
 
 #include "account/account.h"
 #include "game/character/character_card.h"
+#include "util/log.h"
 
 namespace lonems::server {
 
@@ -33,6 +35,26 @@ const account::Account* LoginClient::account() const {
     return &pin_accepted->account;
   }
   return nullptr;
+}
+
+void LoginClient::BeginRequest(const LoginRequest request) {
+  if (pending_request_) {
+    util::LogWarn("[LoginServer] {} began request {} while {} was pending.",
+                  socket_->address(), std::to_underlying(request),
+                  std::to_underlying(*pending_request_));
+  }
+  pending_request_ = request;
+}
+
+void LoginClient::EndRequest(const LoginRequest request) {
+  if (pending_request_ != request) {
+    util::LogWarn("[LoginServer] {} ended request {} while {} was pending.",
+                  socket_->address(), std::to_underlying(request),
+                  pending_request_
+                      ? static_cast<int>(std::to_underlying(*pending_request_))
+                      : -1);
+  }
+  pending_request_.reset();
 }
 
 bool LoginClient::TryUpdateCharacterCard(

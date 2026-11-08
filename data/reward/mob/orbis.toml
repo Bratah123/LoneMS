@@ -140,6 +140,7 @@ entries = [
 id = 3230200  # Star Pixie, level 74
 entries = [
   { item = 4000059, min = 1, max = 1, prob = 10000 },  # Star Pixie's Starpiece, dump
+  { item = 4033354, min = 1, max = 1, prob = 400000, quest = 25776 },  # Pixie Cloud Piece
   { item = 4003004, min = 1, max = 1, prob = 400000 },  # Stiff Feather
   { item = 1302017, min = 1, max = 1, prob = 4000 },  # Sky Blue Umbrella
   { item = 4004001, min = 1, max = 1, prob = 3000 },  # Wisdom Crystal Ore
@@ -213,6 +214,7 @@ entries = [
 id = 4230106  # Lunar Pixie, level 74
 entries = [
   { item = 4000060, min = 1, max = 1, prob = 10000 },  # Lunar Pixie's Moonpiece, dump
+  { item = 4033354, min = 1, max = 1, prob = 400000, quest = 25776 },  # Pixie Cloud Piece
   { item = 4003004, min = 1, max = 1, prob = 400000 },  # Stiff Feather
   { item = 4020005, min = 1, max = 1, prob = 3000 },  # Sapphire Ore
   { item = 4010004, min = 1, max = 1, prob = 3000 },  # Silver Ore
@@ -239,6 +241,7 @@ entries = [
 id = 5120000  # Luster Pixie, level 74
 entries = [
   { item = 4000061, min = 1, max = 1, prob = 10000 },  # Luster Pixie's Sunpiece, dump
+  { item = 4033354, min = 1, max = 1, prob = 400000, quest = 25776 },  # Pixie Cloud Piece
   { item = 4003005, min = 1, max = 1, prob = 400000 },  # Soft Feather
   { item = 4004004, min = 1, max = 1, prob = 3000 },  # Dark Crystal Ore
   { item = 4020002, min = 1, max = 1, prob = 3000 },  # AquaMarine Ore

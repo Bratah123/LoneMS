@@ -218,9 +218,12 @@ class ChannelServer : public net::PacketHandler,
 
  private:
   void ScheduleAutoSave(
-      std::chrono::steady_clock::duration delay = kAutoSaveSweepInterval);
+      std::chrono::steady_clock::duration delay = kAutoSaveSweepInterval,
+      size_t remaining = 0);
   size_t AutoSaveNow(std::chrono::steady_clock::time_point now,
-                     std::chrono::steady_clock::duration min_age);
+                     std::chrono::steady_clock::duration min_age,
+                     size_t max_count = 0,
+                     std::chrono::milliseconds budget = {});
   void LeaveGame(user::User& user);
   void Deliver(const world::party::PartyDelivery& delivery) const;
   void Deliver(const world::guild::GuildDelivery& delivery);
@@ -247,6 +250,7 @@ class ChannelServer : public net::PacketHandler,
   WaitQueue wait_queue_{*this};
   ClientTable<user::User> users_;
   std::unordered_map<uint32_t, user::User*> users_by_character_;
+  std::vector<user::User*> auto_save_candidates_;
   bool stopped_ = false;
   std::shared_ptr<const game::shop::ShopInfo> shops_ =
       std::make_shared<const game::shop::ShopInfo>();

@@ -1,5 +1,5 @@
 --!strict
--- Alternate Edelstein Park (931050120) for one Demon Slayer sparring with Mastema's copy (23214 / 23218)
+-- Alternate Edelstein Park (931050120) for one Demon Slayer or Avenger sparring with Mastema's copy (23214 / 23218)
 local demon = require("lib/demon")
 
 local sparSeconds = 10 * 60

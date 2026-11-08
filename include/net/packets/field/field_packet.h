@@ -188,6 +188,18 @@ struct FieldBlind {
     int32_t skill_id, std::span<const game::combat::ForceAtomInfo> atoms,
     const game::combat::ForceAtomRect& rect, int32_t item_id);
 
+// LP 411 by a user of a count list type with no tail: atom i at target i
+[[nodiscard]] OutPacket CreateUserForceAtomTargets(
+    uint32_t character_id, game::combat::ForceAtomType type,
+    std::span<const uint32_t> targets, int32_t skill_id,
+    std::span<const game::combat::ForceAtomInfo> atoms);
+
+// LP 411 by a mob of a one target type with no tail, such as type 4
+[[nodiscard]] OutPacket CreateMobForceAtomToMob(
+    uint32_t character_id, uint32_t mob_id, game::combat::ForceAtomType type,
+    uint32_t target_mob_id, int32_t skill_id,
+    const game::combat::ForceAtomInfo& atom);
+
 }  // namespace lonems::net::packets::field
 
 #endif  // LONEMS_NET_PACKETS_FIELD_FIELD_PACKET_H_

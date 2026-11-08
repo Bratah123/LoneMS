@@ -1,5 +1,5 @@
 --!strict
--- Nearby Edelstein Park Fountain (931050100) for one Demon Slayer on Strange Beast (23210), then Mastema's fountain
+-- Nearby Edelstein Park Fountain (931050100) for one Demon Slayer or Avenger on Strange Beast (23210), then Mastema's fountain
 local demon = require("lib/demon")
 
 local searchSeconds = 10 * 60

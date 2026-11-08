@@ -109,10 +109,6 @@ constexpr std::array<job::Job, 8> kNoManaJobs = {
     job::Job::kZero1,     job::Job::kZero2,      job::Job::kZero3,
     job::Job::kZero4,     job::Job::kKannaJr};
 
-// CanIncMHPorMMP 0x12C9870: the demon avenger jobs skip the level rule
-constexpr std::array<job::Job, 4> kAlwaysIncMhpJobs = {
-    job::Job::kDAvenger, job::Job::kDAvenger2, job::Job::kDAvenger3,
-    job::Job::kDAvenger4};
 // CanIncMHPorMMP 0x12C9870 level
 constexpr int32_t kIncMhpMinLevel = 20;
 
@@ -163,7 +159,7 @@ constants::LevelUpHpMp GetLevelUpHpMp(const int32_t job) {
   if (job::IsJobBranch(job, job::Job::kMechanic)) {
     return constants::kPirateGain;
   }
-  if (std::ranges::contains(kAlwaysIncMhpJobs, job, job::JobId)) {
+  if (job::IsDAvengerJob(job)) {
     return constants::kDemonAvengerGain;
   }
   if (job::IsDemonJob(job)) {
@@ -287,8 +283,13 @@ bool IsNoManaJob(const int32_t job) {
 }
 
 bool CanIncMhpOrMmp(const int32_t job, const int32_t level) {
-  return std::ranges::contains(kAlwaysIncMhpJobs, job, job::JobId) ||
-         level >= kIncMhpMinLevel;
+  // CanIncMHPorMMP 0x12C9870: a Demon Avenger skips the level rule
+  return job::IsDAvengerJob(job) || level >= kIncMhpMinLevel;
+}
+
+int32_t GetApMaxHpGain(const int32_t job) {
+  return job::IsDAvengerJob(job) ? constants::kDAvengerApMaxHpGain
+                                 : constants::kApMaxHpMpGain;
 }
 
 BeginnerApRule GetBeginnerApRule(const int32_t job, const int32_t level) {

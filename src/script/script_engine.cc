@@ -221,8 +221,6 @@ std::optional<int32_t> OptionalIntField(lua_State* thread, const int table,
   return value;
 }
 
-constexpr size_t kMaxEventFields = 16;
-
 // Reads the event table's config, or the reason it is not one
 std::optional<std::string> ReadEventConfig(
     lua_State* thread, const int table,
@@ -236,10 +234,11 @@ std::optional<std::string> ReadEventConfig(
     return "the event table has no fields list";
   }
   const int count = lua_objlen(thread, -1);
-  if (count <= 0 || std::cmp_greater(count, kMaxEventFields)) {
+  if (count <= 0) {
     lua_pop(thread, 1);
-    return "fields must list 1 to 16 field ids";
+    return "fields must list at least one field id";
   }
+  config.field_ids.reserve(static_cast<size_t>(count));
   for (int i = 1; i <= count; ++i) {
     lua_rawgeti(thread, -1, i);
     if (lua_isnumber(thread, -1) == 0) {
@@ -443,6 +442,7 @@ AnswerResult ScriptEngine::Answer(const ConversationHandle handle,
             open.pending = page.say;
             open.deadline =
                 std::chrono::steady_clock::now() + config_.answer_timeout;
+            next_deadline_ = std::min(next_deadline_, open.deadline);
             SendMessage(open, page.speaker, *open.pending);
             return AnswerResult::kAccepted;
           } else {
@@ -502,24 +502,38 @@ void ScriptEngine::Cancel(const ConversationHandle handle) {
 }
 
 void ScriptEngine::Tick(const std::chrono::steady_clock::time_point now) {
-  expired_asks_.clear();
-  for (Conversation& conversation : conversations_) {
-    if (conversation.state != ConversationState::kAwaitingAnswer ||
-        conversation.deadline >= now) {
-      continue;
-    }
-    if (conversation.direction_pending &&
-        ResumesOnExpiry(*conversation.direction_pending)) {
-      expired_asks_.push_back(ConversationHandle{
-          .index = conversation.index, .generation = conversation.generation});
-      continue;
-    }
-    util::LogInfo("[Script] {}: no answer in time ({})", conversation.path,
-                  conversation.owner);
-    Close(conversation, true);
+  if (open_count_ == 0 || now <= next_deadline_) {
+    return;
   }
-  for (const ConversationHandle handle : expired_asks_) {
-    ResumeExpired(handle);
+  const auto previous_deadline = next_deadline_;
+  next_deadline_ = std::chrono::steady_clock::time_point::max();
+  try {
+    expired_asks_.clear();
+    for (Conversation& conversation : conversations_) {
+      if (conversation.state != ConversationState::kAwaitingAnswer) {
+        continue;
+      }
+      if (conversation.deadline >= now) {
+        next_deadline_ = std::min(next_deadline_, conversation.deadline);
+        continue;
+      }
+      if (conversation.direction_pending &&
+          ResumesOnExpiry(*conversation.direction_pending)) {
+        expired_asks_.push_back(
+            ConversationHandle{.index = conversation.index,
+                               .generation = conversation.generation});
+        continue;
+      }
+      util::LogInfo("[Script] {}: no answer in time ({})", conversation.path,
+                    conversation.owner);
+      Close(conversation, true);
+    }
+    for (const ConversationHandle handle : expired_asks_) {
+      ResumeExpired(handle);
+    }
+  } catch (...) {
+    next_deadline_ = std::min(next_deadline_, previous_deadline);
+    throw;
   }
 }
 
@@ -586,6 +600,7 @@ int ScriptEngine::AskDirection(lua_State* thread, DirectionMessage message,
   conversation.direction_pending = message;
   conversation.state = ConversationState::kAwaitingAnswer;
   conversation.deadline = std::chrono::steady_clock::now() + wait + slack;
+  next_deadline_ = std::min(next_deadline_, conversation.deadline);
   return lua_yield(thread, 0);
 }
 
@@ -617,6 +632,7 @@ int ScriptEngine::Ask(lua_State* thread, const ScriptSpeaker& speaker,
   conversation->state = ConversationState::kAwaitingAnswer;
   conversation->deadline =
       std::chrono::steady_clock::now() + config_.answer_timeout;
+  next_deadline_ = std::min(next_deadline_, conversation->deadline);
   return lua_yield(thread, 0);
 }
 
