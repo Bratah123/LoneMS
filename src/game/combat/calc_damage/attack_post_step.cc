@@ -791,6 +791,16 @@ AttackCount GetAttackCount(const AttackCountInput& input) {
     count.max_targets = std::clamp(data.mob_count(), 0, kMaxLines);
     return count;
   }
+  // sub_15228E0 0x1522C1E: attackCount in [1, 20], mobCount in [1, 15]
+  if (IsSoulShearSkill(input.skill_id) && input.entry != nullptr) {
+    const wz::SkillLevelData data =
+        DamageBranchContext::LevelData(input.entry, input.skill_level);
+    count.attack_count = std::clamp(data.attack_count(), 1,
+                                    static_cast<int32_t>(kMaxSoulShearDrops));
+    count.lines = std::min(count.attack_count, kMaxLines);
+    count.max_targets = std::clamp(data.mob_count(), 1, kMaxLines);
+    return count;
+  }
   // sub_1520C30 0x1520DF7: raw attackCount and mobCount, each cut at 15
   if (IsBeastTamerHawkAttackSkill(input.skill_id) && input.entry != nullptr) {
     const wz::SkillLevelData data =

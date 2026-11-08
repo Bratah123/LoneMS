@@ -91,6 +91,8 @@ enum class CalcDamageCallSite : uint8_t {
   kBeastTamerHawk,
   // OnSoulBombAttack 0x154516D: star 5, no soul, boss, party or keydown
   kSoulBomb,
+  // sub_15228E0 0x152360A: Soul Bomb's literals with its rolled nAction
+  kSoulShear,
 };
 // The sender of an attack of this type, magic when it calls MDamageForPvM
 [[nodiscard]] CalcDamageCallSite GetCalcDamageCallSite(AttackType type,

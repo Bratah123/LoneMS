@@ -262,6 +262,11 @@ bool TakesLocalNextAttackCritical(const AttackReplayInput& input) {
          input.request->zero_tag != 0;
 }
 
+bool IsSoulCallSite(const CalcDamageCallSite site) {
+  return site == CalcDamageCallSite::kSoulBomb ||
+         site == CalcDamageCallSite::kSoulShear;
+}
+
 void RunPvM(const AttackReplayInput& input, const CalcDamageAttack& attack,
             const CalcDamageRandoms& randoms, const ReplayTarget& target,
             CalcDamageLines& out) {
@@ -269,10 +274,10 @@ void RunPvM(const AttackReplayInput& input, const CalcDamageAttack& attack,
   CalcDamageMob mob;
   MDamageInput extra;
   MakeReplayTargetInputs(target, input.magic_input, input.basic, mob, extra);
-  // The shoot M call, sub_1520C30 and Soul Bomb push bBoss 0 whatever the mob
+  // The shoot M call, sub_1520C30 and the soul senders push bBoss 0
   if (input.site == CalcDamageCallSite::kShootMagic ||
       input.site == CalcDamageCallSite::kBeastTamerHawk ||
-      input.site == CalcDamageCallSite::kSoulBomb) {
+      IsSoulCallSite(input.site)) {
     mob.boss = false;
   }
   CalcDamageAttack sent = attack;
@@ -295,6 +300,14 @@ void RunSentLines(const AttackReplayInput& input,
                   CalcDamageLines& out) {
   RunPvM(input, attack, randoms, target, out);
   ApplyAttackPostStep(MakeAttackPostStep(input, target), out.damage);
+  // 0x15237E2 keeps only the lines of the fragments that cover this mob
+  if (input.site == CalcDamageCallSite::kSoulShear &&
+      target.index < input.request->targets.size()) {
+    const size_t kept = std::min<size_t>(
+        input.request->targets[target.index].line_count, out.damage.size());
+    std::ranges::fill(std::span(out.damage).subspan(kept), 0);
+    std::ranges::fill(std::span(out.critical).subspan(kept), false);
+  }
 }
 
 // TryDoingMeleeAttack 0x14E5B6C: Combo Tempest's Freeze ends the share
@@ -589,10 +602,9 @@ CalcDamageAttack MakeCalcDamageAttack(
     const CalcDamageCallSite site, const ReplaySession& session) {
   const bool magic = site == CalcDamageCallSite::kMeleeMagic ||
                      site == CalcDamageCallSite::kShootMagic ||
-                     site == CalcDamageCallSite::kMagic ||
-                     site == CalcDamageCallSite::kSoulBomb;
-  const bool literal_site = site == CalcDamageCallSite::kShootMagic ||
-                            site == CalcDamageCallSite::kSoulBomb;
+                     site == CalcDamageCallSite::kMagic || IsSoulCallSite(site);
+  const bool literal_site =
+      site == CalcDamageCallSite::kShootMagic || IsSoulCallSite(site);
   const int32_t job = character.character_stat().job;
   const int32_t weapon_id = GetAttackWeaponItemId(character, request);
   const int32_t shield_id = EquippedItemId(character, item::BodyPart::kShield);
@@ -676,6 +688,9 @@ AttackReplayInput MakeAttackReplayInput(
   if (magic && IsSkill(request.skill_id, SkillId::kKanna2SoulBomb)) {
     site = CalcDamageCallSite::kSoulBomb;
   }
+  if (magic && IsSoulShearSkill(request.skill_id)) {
+    site = CalcDamageCallSite::kSoulShear;
+  }
   const CalcDamageAttack attack = MakeCalcDamageAttack(
       character, skills, temporary, request, skill, site, session);
   AttackReplayInput input{
@@ -692,9 +707,6 @@ AttackReplayInput MakeAttackReplayInput(
       .magic_input = MakeMDamageInput(character, psd, request.skill_id),
       .support = GetLiveInputSupport(basic, psd, skills),
   };
-  if (IsServerTriggeredAttackSkill(request.skill_id)) {
-    input.support = CalcDamageSupport::kServerTriggeredAttack;
-  }
   input.magic_input.weapon_item_id = GetAttackWeaponItemId(character, request);
   input.basic = &basic;
   input.item_option = &secondary.attack_item_option();
@@ -708,10 +720,10 @@ AttackReplayInput MakeAttackReplayInput(
   }
   input.user.skills = &skills;
   input.user.character_id = static_cast<int32_t>(session.character_id);
-  input.user.party_id = site == CalcDamageCallSite::kShootMagic ||
-                                site == CalcDamageCallSite::kSoulBomb
-                            ? 0
-                            : session.party_id;
+  input.user.party_id =
+      site == CalcDamageCallSite::kShootMagic || IsSoulCallSite(site)
+          ? 0
+          : session.party_id;
   if (session.skill_values != nullptr && PassesReincarnation(request)) {
     input.user.reincarnation =
         skill::GetReincarnationDamage(*session.skill_values);
@@ -746,6 +758,9 @@ AttackReplayInput MakeAttackReplayInput(
              GetForceAtomBatchAtoms(count, request.hit_count) > 0) {
     // 0x1516350 passes nAttackCount as the batch's atoms x attack_count
     input.attack.attack_count = request.hit_count;
+  } else if (input.site == CalcDamageCallSite::kSoulShear) {
+    // 0x15236FB computes every attackCount line, then keeps the mob's own
+    input.attack.lines = count.lines;
   } else if (request.hit_count != lines &&
              (request.hit_count != 1 ||
               !IsSingleLineOnNonBossFirst(request.type, request.skill_id))) {
@@ -1056,8 +1071,8 @@ AttackPostStep MakeAttackPostStep(const AttackReplayInput& input,
   const bool bare_sender = IsForceAtomAttackSkill(request.skill_id) ||
                            request.area_dot || request.box_attack ||
                            input.site == CalcDamageCallSite::kBeastTamerHawk;
-  // 0x1545172: fixed damage, IsVulnerableTo and the upgrade, nothing else
-  const bool soul_bomb = input.site == CalcDamageCallSite::kSoulBomb;
+  // 0x1545172 and 0x1523827: fixed damage, IsVulnerableTo and the upgrade
+  const bool soul_bomb = IsSoulCallSite(input.site);
   // CUserZeroSub 0x157F533 / 0x1583EA8: no equip upgrade or weapon check
   const bool zero_sub = request.zero_tag != 0;
   AttackPostStep step;

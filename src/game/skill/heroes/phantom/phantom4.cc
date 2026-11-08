@@ -188,21 +188,19 @@ LONEMS_SKILL_EVENT(SkillId::kPhantom4CarteNoir, SkillEvent::kAttackResolved) {
   ProcCartes(user, skill, level, event.attack_resolved);
 }
 
-// Its text: ignores y% of weapon defense for time s, then 24121010 follows
-LONEMS_ATTACK_HANDLER(SkillId::kPhantom4Penombre1003) {
-  combat::OpenAddAttack(user, kPenombre, request.skill_id,
+// A CP 229 leap with no lt / rb: ignores y% weapon defense, 24121010 follows
+LONEMS_SKILL_HANDLER(SkillId::kPhantom4Penombre1003) {
+  combat::OpenAddAttack(user, kPenombre, skill.skill_id(),
                         constants::kPhantomAddAttackWindow);
-  const stat::LearnedSkill penombre = user.GetLearnedSkill(request.skill_id);
   const stat::TemporaryStats& temporary = user.temporary_stats();
-  if (!penombre.learned() ||
-      (temporary.IsSet(CharacterTemporaryStat::kIgnoreMobpdpR) &&
-       temporary.GetReason(CharacterTemporaryStat::kIgnoreMobpdpR) !=
-           request.skill_id)) {
+  if (temporary.IsSet(CharacterTemporaryStat::kIgnoreMobpdpR) &&
+      temporary.GetReason(CharacterTemporaryStat::kIgnoreMobpdpR) !=
+          skill.skill_id()) {
     return;
   }
   const stat::TemporaryStatEntry ignore = MakeSkillTemporaryStat(
-      CharacterTemporaryStat::kIgnoreMobpdpR, skill.y(), *penombre.entry,
-      penombre.level, stat::TemporaryStatClock::now());
+      CharacterTemporaryStat::kIgnoreMobpdpR, skill.GetLevelData(level).y(),
+      skill, level, stat::TemporaryStatClock::now());
   user.SetTemporaryStat(std::span(&ignore, 1));
 }
 

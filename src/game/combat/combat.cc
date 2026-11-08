@@ -655,10 +655,6 @@ bool IsSoulShearSkill(const int32_t skill_id) {
   return Contains(kSoulShearSkills, skill_id);
 }
 
-bool IsServerTriggeredAttackSkill(const int32_t skill_id) {
-  return IsSoulShearSkill(skill_id);
-}
-
 namespace {
 
 // Job_GetDummyBulletItemId 0xCDA150 above 0, with a3 at 0

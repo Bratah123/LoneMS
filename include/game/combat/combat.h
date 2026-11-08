@@ -643,8 +643,6 @@ struct RepeatSkillStateRequest {
 [[nodiscard]] bool IsRemoteAttackPointSkill(int32_t skill_id);
 // CUserRemote::OnAttack 0x1577640 reads a line count per target for these
 [[nodiscard]] bool IsSoulShearSkill(int32_t skill_id);
-// Soul Shear, sent from CDropPool::Update 0x6F5DA0, which the replay lacks
-[[nodiscard]] bool IsServerTriggeredAttackSkill(int32_t skill_id);
 // is_shoot_skill_not_consuming_bullet 0xCDA5F0 as the senders call it (a2 0)
 [[nodiscard]] bool IsShootSkillNotConsumingBullet(int32_t skill_id);
 // The only touch attack skills UpdateAboutBodyAttack 0x151EBA0 starts

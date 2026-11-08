@@ -406,8 +406,6 @@ enum class CalcDamageSupport : uint8_t {
   kBeastTamerMode,
   // Mana Burn's line on a mob whose MP the attacker's CMob holds is not known
   kManaBurnMobMp,
-  // Soul Shear, whose CDropPool::Update 0x6F5DA0 sender is not ported
-  kServerTriggeredAttack,
   // The hit count is none the sender gives for the server's state
   kLineCount,
 };
