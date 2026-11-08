@@ -84,8 +84,9 @@ inline constexpr int32_t kNoEventNewCharJob = -1;
 inline constexpr int32_t kEventNewCharJob = kNoEventNewCharJob;
 
 inline constexpr size_t kDatabaseConnectionCount = 4;
-inline constexpr size_t kMaxNetworkThreads = 4;
-inline constexpr size_t kCoresPerNetworkThread = 8;
+inline constexpr size_t kMaxNetworkThreads = 8;
+// Socket writes are most of the CPU, so up to half the threads send
+inline constexpr size_t kCoresPerNetworkThread = 2;
 // Each Argon2id hash holds 19 MiB, so this caps hashing memory
 inline constexpr size_t kMaxPasswordHashThreads = 8;
 inline constexpr size_t kCoresPerPasswordHashThread = 4;

@@ -123,6 +123,7 @@ add_library(lonems_core OBJECT
     src/game/character/character_data_codec.cc
     src/game/character/character_records.cc
     src/game/character/character_stat.cc
+    src/game/android/android.cc
     src/game/familiar/familiar.cc
     src/game/pet/pet.cc
     src/game/inventory/inventory.cc
@@ -317,6 +318,7 @@ add_library(lonems_core OBJECT
     src/net/handlers/wvs_context/event_list_handler.cc
     src/net/handlers/wvs_context/reward_box_handler.cc
     src/net/handlers/wvs_context/inventory_handler.cc
+    src/net/handlers/wvs_context/android_handler.cc
     src/net/handlers/wvs_context/item_use_handler.cc
     src/net/handlers/wvs_context/item_upgrade_handler.cc
     src/net/handlers/wvs_context/potential_handler.cc
@@ -362,6 +364,7 @@ add_library(lonems_core OBJECT
     src/net/handlers/mini_room/mini_room_handler.cc
     src/net/handlers/store_bank_dlg/store_bank_handler.cc
     src/net/handlers/wvs_context/entrusted_shop_handler.cc
+    src/net/handlers/android/android_handler.cc
     src/net/handlers/dragon/dragon_handler.cc
     src/net/handlers/familiar/familiar_handler.cc
     src/net/handlers/pet/pet_handler.cc
@@ -414,6 +417,7 @@ add_library(lonems_core OBJECT
     src/net/packets/wvs_context/entrusted_shop_packet.cc
     src/net/packets/wvs_context/buy_limit_packet.cc
     src/net/packets/stage/stage_packet.cc
+    src/net/packets/android/android_packet.cc
     src/net/packets/dragon/dragon_packet.cc
     src/net/packets/familiar/familiar_packet.cc
     src/net/packets/pet/pet_packet.cc
@@ -505,6 +509,7 @@ add_library(lonems_core OBJECT
     src/wz/monster_book_info.cc
     src/wz/npc_info.cc
     src/wz/quest_info.cc
+    src/wz/android_info.cc
     src/wz/familiar_info.cc
     src/wz/pet_info.cc
     src/wz/reactor_info.cc

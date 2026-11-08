@@ -7,6 +7,7 @@
 #include <expected>
 #include <optional>
 #include <string_view>
+#include <utility>
 
 #include "game/character/character_stat.h"
 #include "game/inventory/inventory.h"
@@ -119,6 +120,17 @@ inline constexpr int32_t kItemGroupDivisor = 1'000;
 // is_pet_item 0x5B1A20
 [[nodiscard]] constexpr bool IsPetItem(const int32_t item_id) {
   return ItemSubType(item_id) == 500;
+}
+
+// is_android 0x55A080
+[[nodiscard]] constexpr bool IsAndroidItem(const int32_t item_id) {
+  return ItemSubType(item_id) == std::to_underlying(EquipCategory::kAndroid);
+}
+
+// The Mechanical Hearts, the get_real_equip part 54 items
+[[nodiscard]] constexpr bool IsMachineHeartItem(const int32_t item_id) {
+  return ItemSubType(item_id) ==
+         std::to_underlying(EquipCategory::kMachineHeart);
 }
 
 // is_javelin_item 0x6D9220: throwing stars

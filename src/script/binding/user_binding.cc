@@ -16,10 +16,13 @@
 #include <variant>
 #include <vector>
 
+#include "game/android/android.h"
+#include "game/android/android_info.h"
 #include "game/character/character_data.h"
 #include "game/character/character_stat.h"
 #include "game/character/cosmetic/cosmetic.h"
 #include "game/character/level.h"
+#include "game/constants/android_constants.h"
 #include "game/field/field.h"
 #include "game/field/field_state.h"
 #include "game/inventory/inventory.h"
@@ -39,6 +42,7 @@
 #include "user/user.h"
 #include "world/alliance/alliance.h"
 #include "world/guild/guild.h"
+#include "wz/android_info.h"
 #include "wz/pet_info.h"
 
 namespace lonems::script {
@@ -603,6 +607,67 @@ LONEMS_SCRIPT_METHOD(User, pets,
         lua_rawseti(state, -2, index++);
       });
   return 1;
+}
+
+namespace {
+
+void PushIdList(lua_State* state, const std::span<const int32_t> ids,
+                const int32_t base) {
+  lua_createtable(state, static_cast<int>(ids.size()), 0);
+  int index = 1;
+  for (const int32_t id : ids) {
+    lua_pushnumber(state, id - base);
+    lua_rawseti(state, -2, index++);
+  }
+}
+
+}  // namespace
+
+LONEMS_SCRIPT_METHOD(User, android,
+                     "(self) -> { item: number, template: number, gender: "
+                     "number, skin: number, hair: number, face: number, name: "
+                     "string, skins: {number}, hairs: {number}, faces: "
+                     "{number} }?") {
+  lua_State* state = args.state();
+  const user::User& user = ResolveUser(self, state);
+  const std::optional<game::android::ShownAndroid> shown =
+      user.android() ? game::android::FindShownAndroid(user.character_data())
+                     : std::nullopt;
+  if (!shown || shown->item_sn != user.android()->item_sn) {
+    lua_pushnil(state);
+    return 1;
+  }
+  const game::android::AndroidInfo& look = shown->equip->android;
+  const wz::AndroidTemplate& android_template = *shown->android_template;
+  const wz::AndroidInfo& templates = wz::AndroidInfo::Get();
+  lua_createtable(state, 0, 10);
+  lua_pushnumber(state, shown->equip->base.item_id);
+  lua_setfield(state, -2, "item");
+  lua_pushnumber(state, android_template.template_id);
+  lua_setfield(state, -2, "template");
+  lua_pushnumber(state, android_template.gender);
+  lua_setfield(state, -2, "gender");
+  lua_pushnumber(state, look.skin);
+  lua_setfield(state, -2, "skin");
+  lua_pushnumber(state, look.HairId());
+  lua_setfield(state, -2, "hair");
+  lua_pushnumber(state, look.FaceId());
+  lua_setfield(state, -2, "face");
+  lua_pushlstring(state, look.name.data(), look.name.size());
+  lua_setfield(state, -2, "name");
+  PushIdList(state, templates.skins(android_template),
+             game::constants::kAndroidSkinBase);
+  lua_setfield(state, -2, "skins");
+  PushIdList(state, templates.hairs(android_template), 0);
+  lua_setfield(state, -2, "hairs");
+  PushIdList(state, templates.faces(android_template), 0);
+  lua_setfield(state, -2, "faces");
+  return 1;
+}
+
+LONEMS_SCRIPT_METHOD(User, setAndroidLook, "(self, id: number) -> boolean") {
+  return args.Return(
+      ResolveUser(self, args.state()).SetAndroidLook(args.CheckInt(1)));
 }
 
 LONEMS_SCRIPT_METHOD(User, revivePet,

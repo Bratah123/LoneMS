@@ -91,6 +91,8 @@ struct IncExpMessage {
 [[nodiscard]] OutPacket IncMoney(int32_t money);
 // CWvsContext::OnGiveBuffMessage 0x16F49C0: the item's desc to the chat log
 [[nodiscard]] OutPacket GiveBuff(int32_t item_id);
+// CWvsContext::OnAndroidMachineHeartAlsetMessage 0x16F3580, StringPool 8387
+[[nodiscard]] OutPacket AndroidMachineHeartAlert();
 // CWvsContext::OnIncNonCombatStatEXPMessage 0x16F38B0, the nonzero traits
 [[nodiscard]] OutPacket IncNonCombatStatExp(
     const game::character::NonCombatStatExp& exp);

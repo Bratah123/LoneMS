@@ -29,7 +29,7 @@
 namespace lonems::game::field {
 
 inline constexpr std::chrono::milliseconds kFieldTickInterval{100};
-inline constexpr std::chrono::milliseconds kFieldBroadcastFlushInterval{25};
+inline constexpr std::chrono::milliseconds kFieldBroadcastFlushInterval{50};
 static_assert(kFieldTickInterval % kFieldBroadcastFlushInterval ==
               std::chrono::milliseconds::zero());
 inline constexpr std::chrono::minutes kFieldExpireTime{5};

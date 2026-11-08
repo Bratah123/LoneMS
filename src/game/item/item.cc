@@ -12,6 +12,7 @@
 #include <utility>
 #include <variant>
 
+#include "game/android/android.h"
 #include "game/character/character_data.h"
 #include "game/character/character_stat.h"
 #include "game/constants/item_constants.h"
@@ -21,6 +22,7 @@
 #include "game/item/potential.h"
 #include "util/rng.h"
 #include "util/time.h"
+#include "wz/android_info.h"
 #include "wz/item_info.h"
 #include "wz/item_option_info.h"
 #include "wz/pet_info.h"
@@ -512,6 +514,14 @@ std::expected<ItemSlot, ItemCreateError> CreateItem(
     case ItemSlotType::kEquip: {
       ItemSlotEquip equip = CreateEquip(item, grant, rng);
       equip.base = base;
+      if (const wz::AndroidTemplate* android_template =
+              IsAndroidItem(item.item_id()) &&
+                      std::in_range<uint8_t>(item.android())
+                  ? wz::AndroidInfo::Get().Find(
+                        static_cast<uint8_t>(item.android()))
+                  : nullptr) {
+        equip.android = android::RollAndroidInfo(*android_template, rng);
+      }
       InitGrowth(equip, rng);
       if (grant.potential == ItemPotential::kDropRoll) {
         RollDropPotential(equip, item, rng);

@@ -51,6 +51,10 @@ inline constexpr std::array<int16_t, 9> kNonBpEquipFirst = {
     1000, 1100, 1200, 1300, 1400, 1500, 5100, 5000, 5200};
 inline constexpr std::array<int16_t, 9> kNonBpEquipEnd = {
     1004, 1105, 1207, 1305, 1425, 1514, 5106, 5003, 5201};
+// NonBPEquip array 2, the android's costume parts 1200-1206
+[[nodiscard]] constexpr bool IsAndroidCostumePart(const int16_t part) {
+  return part >= kNonBpEquipFirst[2] && part < kNonBpEquipEnd[2];
+}
 // VirtualEquipInventory::Decode 0x6C2EB0: positions 20000-20023 (kEquip)
 inline constexpr int16_t kVirtualEquipFirst = 20000;
 inline constexpr int16_t kVirtualEquipEnd = 20024;

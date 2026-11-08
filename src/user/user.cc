@@ -83,6 +83,7 @@
 #include "game/summoned/summoned_handler.h"
 #include "net/client_socket.h"
 #include "net/opcodes.h"
+#include "net/packets/android/android_packet.h"
 #include "net/packets/equipment_enchant/equipment_enchant_packet.h"
 #include "net/packets/familiar/familiar_packet.h"
 #include "net/packets/field/field_packet.h"
@@ -314,6 +315,8 @@ void User::OnEnterField(game::field::Field& field, const uint32_t field_id,
   ex_jablin_granted_ = false;
   // The new CUser has no dragon until its class sends one, and no glide
   companion_.reset();
+  // CUser+0x8DB4 is empty until LP 502
+  android_.reset();
   remote_state_.evan_dragon_glide_riding = 0;
   damage_replay_.set_next_attack_critical(false);
   // CField::Init reruns ValidateStat, and item options depend on the field
@@ -910,6 +913,9 @@ bool User::IncExp(
           this);
     }
   }
+  if (levels > 0) {
+    PlayAndroidAction(game::constants::AndroidActionSet::kLevelUp);
+  }
   if (levels > 0 && world_notifier_ != nullptr) {
     world_notifier_->OnLevelOrJobChanged(*this);
   }
@@ -1150,6 +1156,7 @@ bool User::SetJob(const int16_t job) {
     field_->user_pool().BroadcastCoalesced(
         net::packets::user_pool::UserAvatarModified(*this), this);
   }
+  PlayAndroidAction(game::constants::AndroidActionSet::kJob);
   game::job::RunJobEvent(
       *this, game::job::JobEvent::kJobChanged,
       {.level_up = {}, .job_changed = {.old_job = old_job, .new_job = job}});
@@ -3590,6 +3597,9 @@ bool User::SetLevel(const uint8_t level) {
             character_id_, net::packets::user::UserEffectType::kLevelUp),
         this);
   }
+  if (level > old_level) {
+    PlayAndroidAction(game::constants::AndroidActionSet::kLevelUp);
+  }
   return true;
 }
 
@@ -4379,6 +4389,29 @@ void User::ApplyInventoryChange(
     if (const uint64_t clamped = ClampHpMpToMax(); clamped != 0) {
       SendStatChanged(clamped);
     }
+    bool android_slots = false;
+    bool costume_slots = false;
+    const auto touch = [&](const int64_t position) {
+      using game::item::BodyPart;
+      const int64_t part = -position;
+      android_slots = android_slots ||
+                      part == std::to_underlying(BodyPart::kAndroid) ||
+                      part == std::to_underlying(BodyPart::kMachineHeart);
+      costume_slots = costume_slots ||
+                      (part >= std::to_underlying(BodyPart::kAndroidCap) &&
+                       part <= std::to_underlying(BodyPart::kAndroidGloves));
+    };
+    for (const game::inventory::InventoryOperation& operation :
+         change.operations()) {
+      if (operation.tab != game::inventory::InventoryType::kEquip) {
+        continue;
+      }
+      touch(operation.position);
+      if (operation.type == InventoryOperationType::kMove) {
+        touch(operation.value);
+      }
+    }
+    SyncAndroid(android_slots, costume_slots);
   }
 }
 
@@ -6986,6 +7019,7 @@ void User::OnHit(const int32_t damage, const int32_t power_transfer,
   }
   util::LogInfo("[User] {} died in field {} and lost {} EXP", character_id_,
                 stat.pos_map, exp_loss);
+  PlayAndroidAction(game::constants::AndroidActionSet::kDead);
   game::job::RunJobEvent(*this, game::job::JobEvent::kDeath, {});
   game::skill::SkillEventData death;
   game::skill::RunSkillEvents(*this, game::skill::SkillEvent::kDeath, death);
@@ -7546,6 +7580,339 @@ void User::OnDragonGlide(const game::constants::DragonGlideMode mode,
                                       character_id_, mode, vehicle_id),
                                   this);
   }
+}
+
+template <typename Edit>
+bool User::EditAndroidLook(const Edit& edit) {
+  const auto position =
+      static_cast<int16_t>(-std::to_underlying(game::item::BodyPart::kAndroid));
+  game::inventory::Inventory& equips =
+      character_data_->mutable_inventory(InventoryType::kEquip);
+  const game::inventory::InventoryItem* found = equips.Find(position);
+  if (found == nullptr ||
+      !std::holds_alternative<game::item::ItemSlotEquip>(found->item)) {
+    return false;
+  }
+  game::inventory::InventoryItem updated = *found;
+  edit(std::get<game::item::ItemSlotEquip>(updated.item).android);
+  equips.Put(std::move(updated));
+  MarkDirty();
+  return true;
+}
+
+bool User::EnsureAndroidLook(const game::android::ShownAndroid& shown) {
+  if (shown.equip->android.HasLook()) {
+    return true;
+  }
+  util::Rng* rng = field_ != nullptr ? field_->rng() : nullptr;
+  if (rng == nullptr) {
+    return false;
+  }
+  const game::android::AndroidInfo look =
+      game::android::RollAndroidInfo(*shown.android_template, *rng);
+  util::LogInfo("[Android] {} item {} had no look, rolled one", character_id_,
+                shown.item_sn);
+  return EditAndroidLook(
+      [&look](game::android::AndroidInfo& info) { info = look; });
+}
+
+void User::PlaceAndroid() {
+  android_.reset();
+  const std::optional<game::android::ShownAndroid> shown =
+      game::android::FindShownAndroid(*character_data_);
+  if (!shown) {
+    const game::item::ItemSlotEquip* worn =
+        game::android::FindWornAndroid(*character_data_);
+    if (worn != nullptr &&
+        !game::android::NeedsMachineHeart(*character_data_)) {
+      util::LogError("[Android] {} item {} names no Etc.wz/Android template",
+                     character_id_, worn->base.item_id);
+    }
+    return;
+  }
+  if (!EnsureAndroidLook(*shown)) {
+    return;
+  }
+  game::companion::Companion place{
+      .x = position_.x,
+      .y = position_.y,
+      .foothold = position_.foothold,
+      .move_action = static_cast<uint8_t>(
+          game::constants::kCompanionStandAction | (position_.move_action & 1)),
+      .npc_template_id = 0};
+  // CAndroid::OnCreated 0x4D3B70 looks the foothold up, a spawn has none
+  if (field_ != nullptr) {
+    if (const auto floor = game::field::GetSpawnFloor(field_->field_template(),
+                                                      place.x, place.y)) {
+      place.foothold = static_cast<uint16_t>(floor->foothold);
+      place.y = static_cast<int16_t>(floor->y);
+    }
+  }
+  android_ = game::android::Android{.item_sn = shown->item_sn,
+                                    .place = place,
+                                    .last_emotion = {},
+                                    .last_action = {}};
+}
+
+void User::OnAndroidEnteredField(const bool session_start) {
+  if (field_ == nullptr) {
+    return;
+  }
+  if (const std::optional<net::OutPacket> created = AndroidEnterFieldPacket()) {
+    field_->user_pool().Broadcast(*created);
+    if (session_start) {
+      PlayAndroidAction(game::constants::AndroidActionSet::kHello);
+    }
+    return;
+  }
+  if (session_start && game::android::NeedsMachineHeart(*character_data_)) {
+    socket_->SendPacket(net::packets::message::AndroidMachineHeartAlert());
+  }
+}
+
+std::optional<net::OutPacket> User::AndroidEnterFieldPacket() const {
+  if (!android_) {
+    return std::nullopt;
+  }
+  const std::optional<game::android::ShownAndroid> shown =
+      game::android::FindShownAndroid(*character_data_);
+  if (!shown || shown->item_sn != android_->item_sn) {
+    return std::nullopt;
+  }
+  return net::packets::android::AndroidEnterField(
+      character_id_, shown->android_template->template_id, android_->place,
+      shown->equip->android, game::android::GetCostumeIds(*character_data_));
+}
+
+void User::SyncAndroid(const bool android_slots, const bool costume_slots) {
+  if (field_ == nullptr || (!android_slots && !costume_slots)) {
+    return;
+  }
+  const std::optional<game::android::ShownAndroid> shown =
+      game::android::FindShownAndroid(*character_data_);
+  const game::field::UserPool& users = field_->user_pool();
+  if (!shown) {
+    const bool was_shown = android_.has_value();
+    android_.reset();
+    if (was_shown) {
+      users.Broadcast(net::packets::android::AndroidLeaveField(character_id_));
+    }
+    if (android_slots && game::android::NeedsMachineHeart(*character_data_)) {
+      socket_->SendPacket(net::packets::message::AndroidMachineHeartAlert());
+    }
+    return;
+  }
+  if (android_ && android_->item_sn == shown->item_sn) {
+    if (costume_slots) {
+      users.Broadcast(
+          net::packets::android::AndroidModifiedItems(
+              character_id_, game::android::GetCostumeIds(*character_data_),
+              std::nullopt),
+          this);
+      socket_->SendPacket(net::packets::android::AndroidModifiedItems(
+          character_id_, game::android::GetCostumeIds(*character_data_),
+          false));
+    }
+    return;
+  }
+  const bool appeared = !android_.has_value();
+  if (appeared) {
+    PlaceAndroid();
+  } else if (!EnsureAndroidLook(*shown)) {
+    android_.reset();
+  } else if (android_) {
+    android_->item_sn = shown->item_sn;
+  }
+  if (const std::optional<net::OutPacket> created = AndroidEnterFieldPacket()) {
+    users.Broadcast(*created);
+    if (appeared) {
+      PlayAndroidAction(game::constants::AndroidActionSet::kHello);
+    }
+  }
+}
+
+void User::MoveAndroid(const int16_t x, const int16_t y,
+                       const uint16_t foothold, const uint8_t move_action) {
+  if (!android_) {
+    return;
+  }
+  android_->place.x = x;
+  android_->place.y = y;
+  android_->place.foothold = foothold;
+  android_->place.move_action = move_action;
+}
+
+void User::OnAndroidEmotion(const int32_t emotion,
+                            const std::chrono::steady_clock::time_point now) {
+  if (!android_ || field_ == nullptr || emotion < 0 ||
+      emotion > game::constants::kMaxAndroidEmotion ||
+      now - android_->last_emotion <
+          game::constants::kAndroidEmotionMinInterval) {
+    util::LogDebug("[Android] {} CP 116 emotion {} dropped", character_id_,
+                   emotion);
+    return;
+  }
+  android_->last_emotion = now;
+  field_->user_pool().BroadcastCoalesced(
+      net::packets::android::AndroidEmotion(
+          character_id_, emotion,
+          game::constants::kAndroidEmotionDefaultDuration),
+      this);
+}
+
+void User::OnAndroidActionSet(const uint8_t action, const uint8_t random,
+                              const std::chrono::steady_clock::time_point now) {
+  using game::constants::AndroidActionSet;
+  if (!android_ || field_ == nullptr ||
+      action != std::to_underlying(AndroidActionSet::kAlert) ||
+      random >= game::constants::kAndroidActionRandomRange ||
+      now - android_->last_action <
+          game::constants::kAndroidActionMinInterval) {
+    util::LogDebug("[Android] {} CP 517 action {} dropped", character_id_,
+                   action);
+    return;
+  }
+  android_->last_action = now;
+  field_->user_pool().BroadcastCoalesced(
+      net::packets::android::AndroidActionSet(character_id_,
+                                              AndroidActionSet::kAlert, random),
+      this);
+}
+
+void User::PlayAndroidAction(const game::constants::AndroidActionSet action) {
+  util::Rng* rng = field_ != nullptr ? field_->rng() : nullptr;
+  if (!android_ || rng == nullptr) {
+    return;
+  }
+  const auto random = static_cast<uint8_t>(
+      rng->NextInt(0, game::constants::kAndroidActionRandomRange - 1));
+  field_->user_pool().Broadcast(
+      net::packets::android::AndroidActionSet(character_id_, action, random));
+}
+
+void User::OnSelectAndroid(
+    const uint32_t owner_id, const uint32_t template_id,
+    const std::shared_ptr<const game::shop::ShopInfo>& shops) {
+  const std::optional<game::android::ShownAndroid> shown =
+      android_ ? game::android::FindShownAndroid(*character_data_)
+               : std::nullopt;
+  const game::shop::NpcShop* shop =
+      shops != nullptr ? shops->GetShop(game::constants::kAndroidShopId)
+                       : nullptr;
+  const bool shop_template =
+      shown && std::ranges::contains(game::constants::kAndroidShopTemplates,
+                                     shown->android_template->template_id);
+  if (owner_id != character_id_ || !shop_template ||
+      shown->android_template->template_id != template_id || shop == nullptr ||
+      conversation_.has_value() ||
+      !OpenShop(shops, *shop, shop->default_npc(), std::nullopt)) {
+    util::LogDebug("[Android] {} CP 448 owner {} template {} refused",
+                   character_id_, owner_id, template_id);
+  }
+}
+
+void User::BroadcastAndroidLook(const bool unlock) {
+  const game::item::ItemSlotEquip* worn =
+      game::android::FindWornAndroid(*character_data_);
+  if (worn == nullptr || field_ == nullptr || !android_) {
+    return;
+  }
+  field_->user_pool().Broadcast(net::packets::android::AndroidModifiedLook(
+                                    character_id_, worn->android, std::nullopt),
+                                this);
+  socket_->SendPacket(net::packets::android::AndroidModifiedLook(
+      character_id_, worn->android, unlock));
+}
+
+void User::OnAndroidRename(const int16_t position, const int32_t item_id,
+                           const int64_t serial, const std::string_view name) {
+  const game::item::ItemSlotEquip* worn =
+      game::android::FindWornAndroid(*character_data_);
+  auto change =
+      game::inventory::PlanUse(*character_data_, InventoryType::kCash, position,
+                               item_id, 1, util::NowUnixMillis());
+  if (!android_ || worn == nullptr || worn->sn != serial ||
+      worn->sn != android_->item_sn ||
+      !game::android::IsAndroidNameItem(item_id) || !change ||
+      !game::android::IsAndroidName(name, worn->android)) {
+    util::LogDebug("[Android] {} rename to {} refused", character_id_, name);
+    ApplyInventoryChange({}, false);
+    return;
+  }
+  if (!EditAndroidLook([name](game::android::AndroidInfo& look) {
+        look.name = std::string(name);
+      })) {
+    ApplyInventoryChange({}, false);
+    return;
+  }
+  ApplyInventoryChange(*change, false);
+  BroadcastAndroidLook(true);
+}
+
+void User::OnConsumeHairItemUse(const int16_t position, const int32_t item_id,
+                                const bool dress_up, const bool android,
+                                const bool zero_beta) {
+  const auto refuse = [&](const std::string_view reason) {
+    util::LogDebug("[Android] {} CP 292 item {} refused: {}", character_id_,
+                   item_id, reason);
+    socket_->SendPacket(net::packets::wvs_context::SetExclRequestSent());
+  };
+  if (!android) {
+    refuse("character hair coupons are not handled");
+    return;
+  }
+  const game::item::ItemSlotEquip* worn =
+      game::android::FindWornAndroid(*character_data_);
+  const std::optional<game::android::ShownAndroid> shown =
+      android_ ? game::android::FindShownAndroid(*character_data_)
+               : std::nullopt;
+  const wz::ItemTemplate* coupon = wz::ItemInfo::Get().GetItem(item_id);
+  if (dress_up || zero_beta ||
+      !game::android::IsAndroidHairCouponItem(item_id) || coupon == nullptr ||
+      !shown || worn == nullptr ||
+      shown->android_template->gender !=
+          game::android::GetHairCouponGender(item_id)) {
+    refuse("not an android hair coupon for the shown android");
+    return;
+  }
+  using game::constants::kAndroidHairColorDivisor;
+  const int32_t current = worn->android.HairId();
+  const int32_t hair = coupon->spec_cosmetic() / kAndroidHairColorDivisor *
+                           kAndroidHairColorDivisor +
+                       current % kAndroidHairColorDivisor;
+  game::android::AndroidInfo look = worn->android;
+  auto change =
+      game::inventory::PlanUse(*character_data_, InventoryType::kConsume,
+                               position, item_id, 1, util::NowUnixMillis());
+  if (hair == current || !change ||
+      !game::android::SetAndroidLook(look, game::character::LookKind::kHair,
+                                     hair)) {
+    refuse("no new hair");
+    return;
+  }
+  static_cast<void>(EditAndroidLook(
+      [&look](game::android::AndroidInfo& info) { info = look; }));
+  ApplyInventoryChange(*change, true);
+  BroadcastAndroidLook(false);
+}
+
+bool User::SetAndroidLook(const int32_t id) {
+  const std::optional<game::android::ShownAndroid> shown =
+      android_ ? game::android::FindShownAndroid(*character_data_)
+               : std::nullopt;
+  if (!shown || shown->item_sn != android_->item_sn) {
+    return false;
+  }
+  const game::character::LookKind kind = game::character::LookKindOf(id);
+  game::android::AndroidInfo look = shown->equip->android;
+  if (!game::android::IsTemplateLook(*shown->android_template, kind, id) ||
+      !game::android::SetAndroidLook(look, kind, id) ||
+      !EditAndroidLook(
+          [&look](game::android::AndroidInfo& info) { info = look; })) {
+    return false;
+  }
+  BroadcastAndroidLook(false);
+  return true;
 }
 
 void User::PlaceFamiliar(const std::chrono::steady_clock::time_point now) {

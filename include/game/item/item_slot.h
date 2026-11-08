@@ -9,6 +9,7 @@
 #include <string>
 #include <variant>
 
+#include "game/android/android_info.h"
 #include "game/constants/pet_constants.h"
 #include "net/packet.h"
 
@@ -198,6 +199,8 @@ struct ItemSlotEquip {
   ItemSlotEquipBase item;
   ItemSlotEquipOpt option;
   CashItemOption cash_item_option;
+  // An android item's look, not part of RawEncode
+  android::AndroidInfo android;
 
   [[nodiscard]] int32_t LookItemId() const;
 

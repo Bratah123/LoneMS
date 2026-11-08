@@ -20,6 +20,8 @@
 #include "account/account.h"
 #include "client/client_environment.h"
 #include "client/client_identity.h"
+#include "game/android/android.h"
+#include "game/android/android_info.h"
 #include "game/character/character_data.h"
 #include "game/chat/chat.h"
 #include "game/combat/calc_damage/set_damaged.h"
@@ -28,6 +30,7 @@
 #include "game/combat/grenade.h"
 #include "game/combat/summoned_damage_replay.h"
 #include "game/companion/companion.h"
+#include "game/constants/android_constants.h"
 #include "game/constants/evan_constants.h"
 #include "game/constants/friend_constants.h"
 #include "game/constants/mini_room_constants.h"
@@ -1062,6 +1065,40 @@ class User : public std::enable_shared_from_this<User> {
   // CP 513 accepted: the vehicle newcomers see and LP 559 to the others
   void OnDragonGlide(game::constants::DragonGlideMode mode, int32_t vehicle_id);
 
+  // CUser+0x8DB4: the android the client draws, which only LP 502 creates
+  [[nodiscard]] const std::optional<game::android::Android>& android() const {
+    return android_;
+  }
+  // Field::AddUser before SetField. Rolls a look for an android without one
+  void PlaceAndroid();
+  // Field::AddUser after the views: LP 502 to all, at login a hello too
+  void OnAndroidEnteredField(bool session_start);
+  // The shown android's LP 502 for a viewer
+  [[nodiscard]] std::optional<net::OutPacket> AndroidEnterFieldPacket() const;
+  // CP 516 accepted
+  void MoveAndroid(int16_t x, int16_t y, uint16_t foothold,
+                   uint8_t move_action);
+  // CWvsContext::SendAndroidEmotionChange 0x16DAD00 (CP 116)
+  void OnAndroidEmotion(int32_t emotion,
+                        std::chrono::steady_clock::time_point now);
+  // CAndroid::DoActionSet 0x4D4E20 (CP 517), the alert on a hit
+  void OnAndroidActionSet(uint8_t action, uint8_t random,
+                          std::chrono::steady_clock::time_point now);
+  // LP 504 to every viewer, the owner too
+  void PlayAndroidAction(game::constants::AndroidActionSet action);
+  // CAndroid::OnOpenShop 0x4CDAC0 (CP 448)
+  void OnSelectAndroid(
+      uint32_t owner_id, uint32_t template_id,
+      const std::shared_ptr<const game::shop::ShopInfo>& shops);
+  // CP 172 type 90 after its LP 240, so each ends in LP 42 byte 0
+  void OnAndroidRename(int16_t position, int32_t item_id, int64_t serial,
+                       std::string_view name);
+  // CWvsContext::SendConsumeHairItemUseRequest 0x1692D40 (CP 292), exclusive
+  void OnConsumeHairItemUse(int16_t position, int32_t item_id, bool dress_up,
+                            bool android, bool zero_beta);
+  // A skin index or a face or hair id on the shown android, LP 505 to all
+  [[nodiscard]] bool SetAndroidLook(int32_t id);
+
   // Client CUser +0xBB30, the one summoned familiar
   [[nodiscard]] const std::optional<game::familiar::Familiar>&
   summoned_familiar() const {
@@ -1599,6 +1636,16 @@ class User : public std::enable_shared_from_this<User> {
   std::optional<int16_t> EditPetItem(int64_t cash_item_sn, const Edit& edit);
   // Clears the item's state and sends LP 488 off. The caller sends LP 42
   void LeavePet(uint8_t slot, game::pet::PetLeaveReason reason);
+  // After an equip change: LP 502 shows, 506 hides, 505 dresses the android
+  void SyncAndroid(bool android_slots, bool costume_slots);
+  // Rolls a look for an android item made without one. False without a field
+  [[nodiscard]] bool EnsureAndroidLook(
+      const game::android::ShownAndroid& shown);
+  // The look of the -53 android item, edited in place and marked dirty
+  template <typename Edit>
+  [[nodiscard]] bool EditAndroidLook(const Edit& edit);
+  // LP 505 mask 0 to the others, and to the owner with its unlock byte
+  void BroadcastAndroidLook(bool unlock);
   void SendPetEffect(uint8_t slot, game::pet::PetEffect effect);
   // True on a level up. There is no level down
   [[nodiscard]] static bool GivePetTameness(game::item::ItemSlotPet& item,
@@ -1871,6 +1918,7 @@ class User : public std::enable_shared_from_this<User> {
   std::chrono::steady_clock::time_point last_poison_tick_;
   std::optional<game::familiar::Familiar> familiar_;
   std::optional<game::companion::Companion> companion_;
+  std::optional<game::android::Android> android_;
   game::pet::PetSlots pets_;
   std::chrono::steady_clock::time_point next_pet_update_at_;
   // The pets PlacePets ended, which OnPetsEnteredField tells the client

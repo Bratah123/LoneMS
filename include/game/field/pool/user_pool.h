@@ -58,7 +58,7 @@ class UserPool {
   void Broadcast(const net::OutPacket& packet,
                  const user::User* except = nullptr) const;
 
-  // Flushed every 25 ms and before any Broadcast, Insert or Erase
+  // Flushed every 50 ms and before any Broadcast, Insert or Erase
   void BroadcastCoalesced(const net::OutPacket& packet,
                           const user::User* except = nullptr) const;
   void FlushBroadcasts() const noexcept;

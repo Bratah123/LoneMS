@@ -86,7 +86,8 @@ constexpr std::array<StatementDefinition, kStatementCount> kStatements{
           "cash_option2, cash_option3, pet_name, pet_level, tameness, "
           "repleteness, date_dead, pet_attribute, pet_skill, remain_life, "
           "active_state, auto_buff_skill, pet_hue, giant_rate, "
-          "pet_exception_list FROM items WHERE "
+          "pet_exception_list, android_skin, android_hair, android_face, "
+          "android_name FROM items WHERE "
           "character_id IN (SELECT id FROM characters WHERE account_id = ? AND "
           "world_id = ?) AND (position < 0 OR (inventory_type = 5 AND "
           "active_state > 0)) ORDER BY character_id, inventory_type, position"},
@@ -137,7 +138,8 @@ constexpr std::array<StatementDefinition, kStatementCount> kStatements{
           "cash_option2, cash_option3, pet_name, pet_level, tameness, "
           "repleteness, date_dead, pet_attribute, pet_skill, remain_life, "
           "active_state, auto_buff_skill, pet_hue, giant_rate, "
-          "pet_exception_list FROM items WHERE "
+          "pet_exception_list, android_skin, android_hair, android_face, "
+          "android_name FROM items WHERE "
           "character_id = ? ORDER BY inventory_type, position"},
      {.id = StatementId::kSelectSkillRecordsByCharacter,
       .sql = "SELECT character_id, skill_id, level, master_level, date_expire "
@@ -233,7 +235,8 @@ constexpr std::array<StatementDefinition, kStatementCount> kStatements{
           "cash_option2, cash_option3, pet_name, pet_level, tameness, "
           "repleteness, date_dead, pet_attribute, pet_skill, remain_life, "
           "active_state, auto_buff_skill, pet_hue, giant_rate, "
-          "pet_exception_list) "
+          "pet_exception_list, android_skin, android_hair, android_face, "
+          "android_name) "
           "VALUES (?, ?, ?, "
           "?, "
           "?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "
@@ -242,7 +245,7 @@ constexpr std::array<StatementDefinition, kStatementCount> kStatements{
           "?, "
           "?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "
           "?, "
-          "?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+          "?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
           " ON DUPLICATE KEY UPDATE character_id = VALUES(character_id), "
           "trunk_account_id = NULL, trunk_world_id = NULL, shop_account_id = "
           "NULL, shop_world_id = NULL, inventory_type = "
@@ -287,7 +290,10 @@ constexpr std::array<StatementDefinition, kStatementCount> kStatements{
           "remain_life = VALUES(remain_life), active_state = "
           "VALUES(active_state), auto_buff_skill = VALUES(auto_buff_skill), "
           "pet_hue = VALUES(pet_hue), giant_rate = VALUES(giant_rate), "
-          "pet_exception_list = VALUES(pet_exception_list)"},
+          "pet_exception_list = VALUES(pet_exception_list), android_skin = "
+          "VALUES(android_skin), android_hair = VALUES(android_hair), "
+          "android_face = VALUES(android_face), android_name = "
+          "VALUES(android_name)"},
      {.id = StatementId::kDeleteSkillRecordsByCharacter,
       .sql = "DELETE FROM skill_records WHERE character_id = ?"},
      {.id = StatementId::kInsertSkillRecord,
@@ -890,7 +896,8 @@ constexpr std::array<StatementDefinition, kStatementCount> kStatements{
           "on_sn, cash_option_expire, cash_option_grade, cash_option1, cash_o"
           "ption2, cash_option3, pet_name, pet_level, tameness, repleteness, "
           "date_dead, pet_attribute, pet_skill, remain_life, active_state, au"
-          "to_buff_skill, pet_hue, giant_rate, pet_exception_list FROM items "
+          "to_buff_skill, pet_hue, giant_rate, pet_exception_list, "
+          "android_skin, android_hair, android_face, android_name FROM items "
           "WHERE trunk_account_"
           "id = ? AND trunk_world_id = ? ORDER BY inventory_type, position"},
      {.id = StatementId::kUpdateTrunk,
@@ -915,12 +922,13 @@ constexpr std::array<StatementDefinition, kStatementCount> kStatements{
           "tion2, cash_option3, pet_name, pet_level, tameness, repleteness, d"
           "ate_dead, pet_attribute, pet_skill, remain_life, active_state, aut"
           "o_buff_skill, pet_hue, giant_rate, pet_exception_list, "
+          "android_skin, android_hair, android_face, android_name, "
           "trunk_account_id, trunk_world_i"
           "d) VALUES (?, NULLIF(?, 0), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,"
           " ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,"
           " ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,"
           " ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,"
-          " ?, ?, ?, ?, ?, ?)"
+          " ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
           " ON DUPLICATE KEY UPDATE character_id = VALUES(character_id), "
           "trunk_account_id = VALUES(trunk_account_id), trunk_world_id = "
           "VALUES(trunk_world_id), shop_account_id = NULL, shop_world_id = "
@@ -965,7 +973,10 @@ constexpr std::array<StatementDefinition, kStatementCount> kStatements{
           "remain_life = VALUES(remain_life), active_state = "
           "VALUES(active_state), auto_buff_skill = VALUES(auto_buff_skill), "
           "pet_hue = VALUES(pet_hue), giant_rate = VALUES(giant_rate), "
-          "pet_exception_list = VALUES(pet_exception_list)"},
+          "pet_exception_list = VALUES(pet_exception_list), android_skin = "
+          "VALUES(android_skin), android_hair = VALUES(android_hair), "
+          "android_face = VALUES(android_face), android_name = "
+          "VALUES(android_name)"},
      {.id = StatementId::kUpdateTrunkSlotCountIf,
       .sql = "UPDATE trunks SET slot_count = ? WHERE account_id = ? AND "
              "world_id = ? AND slot_count = ?"},
@@ -1004,6 +1015,7 @@ constexpr std::array<StatementDefinition, kStatementCount> kStatements{
           "i.pet_level, i.tameness, i.repleteness, i.date_dead, "
           "i.pet_attribute, i.pet_skill, i.remain_life, i.active_state, "
           "i.auto_buff_skill, i.pet_hue, i.giant_rate, i.pet_exception_list, "
+          "i.android_skin, i.android_hair, i.android_face, i.android_name, "
           "l.slot, l.bundles, l.per_bundle, l.price FROM items i JOIN "
           "entrusted_shop_items l ON l.sn = i.sn WHERE i.shop_account_id = ? "
           "AND i.shop_world_id = ? ORDER BY l.slot"},
@@ -1066,11 +1078,13 @@ constexpr std::array<StatementDefinition, kStatementCount> kStatements{
           "pet_name, pet_level, tameness, repleteness, date_dead, "
           "pet_attribute, pet_skill, remain_life, active_state, "
           "auto_buff_skill, pet_hue, giant_rate, pet_exception_list, "
+          "android_skin, android_hair, android_face, android_name, "
           "shop_account_id, shop_world_id) VALUES (?, NULLIF(?, 0), ?, ?, ?, "
           "?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "
           "?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "
           "?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "
-          "?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON DUPLICATE KEY "
+          "?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON "
+          "DUPLICATE KEY "
           "UPDATE character_id = VALUES(character_id), trunk_account_id = "
           "NULL, trunk_world_id = NULL, shop_account_id = "
           "VALUES(shop_account_id), shop_world_id = VALUES(shop_world_id), "
@@ -1115,7 +1129,10 @@ constexpr std::array<StatementDefinition, kStatementCount> kStatements{
           "remain_life = VALUES(remain_life), active_state = "
           "VALUES(active_state), auto_buff_skill = VALUES(auto_buff_skill), "
           "pet_hue = VALUES(pet_hue), giant_rate = VALUES(giant_rate), "
-          "pet_exception_list = VALUES(pet_exception_list)"},
+          "pet_exception_list = VALUES(pet_exception_list), android_skin = "
+          "VALUES(android_skin), android_hair = VALUES(android_hair), "
+          "android_face = VALUES(android_face), android_name = "
+          "VALUES(android_name)"},
      {.id = StatementId::kInsertEntrustedShopListing,
       .sql =
           "INSERT INTO entrusted_shop_items (sn, account_id, world_id, slot, "

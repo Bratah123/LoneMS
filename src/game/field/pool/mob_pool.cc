@@ -358,6 +358,7 @@ void MobPool::Remove(const ObjectId object_id,
   CountAlive(mob->template_id(), -1);
   // OnMobLeaveField 0xAF5E10 keeps an IsActive mob on dead type 0
   if (leave_type == mob::MobLeaveType::kRemove && mob->controller() != 0) {
+    users.FlushBroadcasts();
     if (const user::User* controller = users.Find(mob->controller())) {
       controller->socket().SendPacket(
           net::packets::mob_pool::MobChangeController(
@@ -404,6 +405,7 @@ void MobPool::OnUserEnter(const user::User& user) {
 }
 
 void MobPool::OnUserLeave(const user::User& user, const UserPool& users) {
+  users.FlushBroadcasts();
   const user::User* next = FirstOther(users, user);
   for (mob::Mob& mob : mobs_.objects()) {
     mob.ForgetClientMp(user.character_id());
@@ -441,6 +443,8 @@ MobApplyControlResult MobPool::ApplyControl(const ObjectId object_id,
                                 ServerControlPriority(*mob, requester)) {
     return MobApplyControlResult::kNotCloser;
   }
+  // CMob::OnMove 0xAE8840 interrupts a controlled mob, so relays go first
+  users.FlushBroadcasts();
   if (current != nullptr) {
     current->socket().SendPacket(net::packets::mob_pool::MobChangeController(
         *mob, mob::MobControllerLevel::kNone));

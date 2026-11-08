@@ -84,11 +84,12 @@ std::optional<item::ItemSlot> OfferedItem(
   if (slot == nullptr || slot->sn != offer.sn) {
     return std::nullopt;
   }
-  item::ItemSlot shown = slot->item;
-  if (auto* bundle = std::get_if<item::ItemSlotBundle>(&shown)) {
-    bundle->number = static_cast<uint16_t>(count);
+  if (const auto* bundle = std::get_if<item::ItemSlotBundle>(&slot->item)) {
+    item::ItemSlotBundle shown = *bundle;
+    shown.number = static_cast<uint16_t>(count);
+    return shown;
   }
-  return shown;
+  return slot->item;
 }
 
 int64_t GetStoreBankDays(const int64_t closed_at, const int64_t now) {

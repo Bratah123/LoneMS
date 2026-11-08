@@ -204,6 +204,9 @@ class Field {
   // CP 512: stores the companion's position and relays LP 500
   void OnDragonMove(user::User& user, std::span<const uint8_t> raw_path,
                     const MovePath& path) const;
+  // CP 516: stores the android's position and relays LP 503
+  void OnAndroidMove(user::User& user, std::span<const uint8_t> raw_path,
+                     const MovePath& path) const;
   // The user's per-job objects to everyone here, the user included
   void BroadcastRemoteView(const user::User& user) const;
   // CP 525 / 526: clamps to the exact bound, relays, deals, adds fatigue

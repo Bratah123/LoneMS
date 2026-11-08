@@ -188,6 +188,10 @@ item::ItemSlotEquip EquipFromRow(const db::Item& row) {
       .expire_date = row.cash_option_expire,
       .grade = row.cash_option_grade,
       .options = {row.cash_option1, row.cash_option2, row.cash_option3}};
+  equip.android = {.skin = row.android_skin,
+                   .hair = row.android_hair,
+                   .face = row.android_face,
+                   .name = std::string(row.android_name.view())};
   return equip;
 }
 
@@ -307,6 +311,10 @@ void EquipToRow(const item::ItemSlotEquip& equip, db::Item& row) {
   row.cash_option1 = equip.cash_item_option.options[0];
   row.cash_option2 = equip.cash_item_option.options[1];
   row.cash_option3 = equip.cash_item_option.options[2];
+  row.android_skin = equip.android.skin;
+  row.android_hair = equip.android.hair;
+  row.android_face = equip.android.face;
+  row.android_name = ToFixed<db::kItemTitleLength>(equip.android.name);
 }
 
 void BundleToRow(const item::ItemSlotBundle& bundle, db::Item& row) {

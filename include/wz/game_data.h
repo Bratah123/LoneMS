@@ -7,6 +7,7 @@
 #include <string_view>
 #include <vector>
 
+#include "wz/android_info.h"
 #include "wz/familiar_info.h"
 #include "wz/field_attack_obj_info.h"
 #include "wz/field_info.h"
@@ -73,6 +74,9 @@ class GameData {
     return familiar_info_;
   }
   [[nodiscard]] const PetInfo& pet_info() const { return pet_info_; }
+  [[nodiscard]] const AndroidInfo& android_info() const {
+    return android_info_;
+  }
   [[nodiscard]] const MonsterBookInfo& monster_book_info() const {
     return monster_book_info_;
   }
@@ -100,6 +104,7 @@ class GameData {
   QuestInfo quest_info_;
   FamiliarInfo familiar_info_;
   PetInfo pet_info_;
+  AndroidInfo android_info_;
   MonsterBookInfo monster_book_info_;
   FieldAttackObjInfo field_attack_obj_info_;
   InnerAbilityInfo inner_ability_info_;

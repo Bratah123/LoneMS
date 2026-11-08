@@ -184,6 +184,7 @@ declare class User
     x: number
     y: number
     function activateMonsterBookSet(self, setId: number): boolean
+    function android(self): { item: number, template: number, gender: number, skin: number, hair: number, face: number, name: string, skins: {number}, hairs: {number}, faces: {number} }?
     function blind(self, on: boolean, alpha: number, r: number, g: number, b: number, ms: number): ()
     function cameraBack(self, speed: number): number
     function cameraMove(self, x: number, y: number, speed: number): number
@@ -265,6 +266,7 @@ declare class User
     function screenEffect(self, path: string): ()
     function scrollMonologue(self, text: string, align: number, speed: number, decTic: number, stayModal: boolean?): ()
     function setAllianceNotice(self, notice: string): string
+    function setAndroidLook(self, id: number): boolean
     function setDirectionMode(self, set: boolean, delay: number?): ()
     function setFace(self, face: number): boolean
     function setFaceOff(self, itemId: number): boolean

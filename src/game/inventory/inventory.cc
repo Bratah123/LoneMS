@@ -834,8 +834,11 @@ bool CanEquip(const character::CharacterData& character,
         equipped.Find(static_cast<int16_t>(-static_cast<int16_t>(body_part)));
     return slot != nullptr ? item::Base(slot->item).item_id : 0;
   };
+  // EquipHelper::WearEquipItem 0x713670 checks the android's parts as either
+  const bool android_costume = IsAndroidCostumePart(part);
   const EquipCheck check{
-      .gender = static_cast<character::Gender>(stat.gender),
+      .gender = android_costume ? character::Gender::kNone
+                                : static_cast<character::Gender>(stat.gender),
       .level = stat.level,
       .job = stat.job,
       .sub_job = stat.sub_job,
@@ -849,7 +852,7 @@ bool CanEquip(const character::CharacterData& character,
       .weapon_item_id = equipped_id(BodyPart::kWeapon),
       .android_item_id = equipped_id(BodyPart::kAndroid),
       .machine_heart_item_id = equipped_id(BodyPart::kMachineHeart),
-      .position = cash ? part : kNormalEquipCheckPosition};
+      .position = cash || android_costume ? part : kNormalEquipCheckPosition};
   return IsAbleToEquip(item, equip, check);
 }
 

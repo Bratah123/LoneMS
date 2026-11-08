@@ -13,6 +13,8 @@
 #include <vector>
 
 #include "command/command.h"
+#include "game/android/android.h"
+#include "game/android/android_info.h"
 #include "game/character/character_stat.h"
 #include "game/field/field.h"
 #include "game/field/pool/user_pool.h"
@@ -96,6 +98,40 @@ LONEMS_COMMAND("pos", kTester, "", "Shows your field and position.") {
   context.Reply("Field {} at ({}, {}), foothold {}.",
                 field == nullptr ? 0 : field->field_id(), position.x,
                 position.y, position.foothold);
+}
+
+LONEMS_COMMAND(
+    "android", kTester, "",
+    "Shows your worn android, its heart and look, and why it hides.") {
+  const user::User& user = context.user();
+  const game::item::ItemSlotEquip* worn =
+      game::android::FindWornAndroid(user.character_data());
+  if (worn == nullptr) {
+    context.Reply("No android item at the android slot (-53).");
+    return;
+  }
+  const game::android::AndroidInfo& look = worn->android;
+  context.Reply(
+      "Android {} sn {}, template {}: skin {}, hair {}, face {}, "
+      "name '{}'.",
+      worn->base.item_id, worn->sn,
+      game::android::GetAndroidTemplateId(worn->base.item_id), look.skin,
+      look.HairId(), look.FaceId(), look.name);
+  const std::optional<game::android::ShownAndroid> shown =
+      game::android::FindShownAndroid(user.character_data());
+  if (!shown) {
+    context.Reply(
+        "Not shown: no paired heart at -54 (grade, androidKey) or no "
+        "Etc.wz template.");
+    return;
+  }
+  const std::optional<game::android::Android>& android = user.android();
+  if (!android) {
+    context.Reply("Shown by the rules, but no LP 502 was sent this field.");
+    return;
+  }
+  context.Reply("Shown at ({}, {}), foothold {}, item sn {}.", android->place.x,
+                android->place.y, android->place.foothold, android->item_sn);
 }
 
 LONEMS_COMMAND("honor", kTester, "<amount>",

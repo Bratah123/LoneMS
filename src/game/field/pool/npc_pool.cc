@@ -58,6 +58,7 @@ void ReleaseController(const npc::Npc& npc, const UserPool& users) {
   if (npc.controller() == 0) {
     return;
   }
+  users.FlushBroadcasts();
   if (const user::User* controller = users.Find(npc.controller());
       controller != nullptr) {
     controller->socket().SendPacket(
@@ -223,6 +224,7 @@ void NpcPool::OnUserLeave(const user::User& user, const UserPool& users) {
   for (const ObjectId id : owned) {
     Remove(id, users);
   }
+  users.FlushBroadcasts();
   user::User* next = FirstOther(users, user);
   for (npc::Npc& npc : npcs_.objects()) {
     if (npc.controller() != user.character_id()) {

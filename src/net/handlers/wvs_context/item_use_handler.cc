@@ -10,6 +10,7 @@
 
 #include "db/cash_shop_repository.h"
 #include "db/database.h"
+#include "game/android/android.h"
 #include "game/character/character_data.h"
 #include "game/character/inner_ability/inner_ability.h"
 #include "game/chat/chat.h"
@@ -351,6 +352,13 @@ LONEMS_PACKET_HANDLER(ChannelServer,
                            packet.failed() ? 0 : cash_item_sn, name);
     return;
   }
+  if (game::android::IsAndroidNameItem(item_id)) {
+    const auto serial = static_cast<int64_t>(packet.Decode8());
+    const std::string_view name = packet.DecodeStr();
+    client.OnAndroidRename(position, item_id, packet.failed() ? 0 : serial,
+                           name);
+    return;
+  }
   if (game::pet::IsPetSkillChangeItem(item_id)) {
     const auto cash_item_sn = static_cast<int64_t>(packet.Decode8());
     client.OnCashPetSkillChange(position, item_id,
@@ -388,6 +396,21 @@ LONEMS_PACKET_HANDLER(ChannelServer,
     server.field_manager().TransferUser(client, target,
                                         game::field::FieldClock::now());
   }
+}
+
+// CWvsContext::SendConsumeHairItemUseRequest 0x1692D40, exclusive
+LONEMS_PACKET_HANDLER(ChannelServer,
+                      opcode::Client::kUserConsumeHairItemUseRequest) {
+  const auto position = static_cast<int16_t>(packet.Decode2());
+  const auto item_id = static_cast<int32_t>(packet.Decode4());
+  const bool dress_up = packet.Decode1() != 0;
+  const bool android = packet.Decode1() != 0;
+  const bool zero_beta = packet.Decode1() != 0;
+  if (packet.failed()) {
+    client.socket().SendPacket(net::packets::wvs_context::SetExclRequestSent());
+    return;
+  }
+  client.OnConsumeHairItemUse(position, item_id, dress_up, android, zero_beta);
 }
 
 // CWvsContext::SendCharSlotIncItemUseRequest 0x1686AB0, exclusive

@@ -286,6 +286,10 @@ struct Item {
   int32_t pet_hue = -1;
   int16_t giant_rate = 100;
   FixedBytes<kPetExceptionListLength> pet_exception_list;
+  int16_t android_skin = 0;
+  int16_t android_hair = 0;
+  int16_t android_face = 0;
+  FixedString<kItemTitleLength> android_name;
 
   auto Columns() {
     return std::tie(
@@ -301,7 +305,8 @@ struct Item {
         cash_option_sn, cash_option_expire, cash_option_grade, cash_option1,
         cash_option2, cash_option3, pet_name, pet_level, tameness, repleteness,
         date_dead, pet_attribute, pet_skill, remain_life, active_state,
-        auto_buff_skill, pet_hue, giant_rate, pet_exception_list);
+        auto_buff_skill, pet_hue, giant_rate, pet_exception_list, android_skin,
+        android_hair, android_face, android_name);
   }
   [[nodiscard]] auto Columns() const {
     return std::tie(
@@ -317,7 +322,8 @@ struct Item {
         cash_option_sn, cash_option_expire, cash_option_grade, cash_option1,
         cash_option2, cash_option3, pet_name, pet_level, tameness, repleteness,
         date_dead, pet_attribute, pet_skill, remain_life, active_state,
-        auto_buff_skill, pet_hue, giant_rate, pet_exception_list);
+        auto_buff_skill, pet_hue, giant_rate, pet_exception_list, android_skin,
+        android_hair, android_face, android_name);
   }
 };
 

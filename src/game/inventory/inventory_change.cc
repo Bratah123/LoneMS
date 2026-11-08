@@ -288,6 +288,8 @@ constexpr int16_t kFirstNonBpPart = 1000;
 struct EquipTarget {
   int16_t part = 0;
   bool cash = false;
+  // NonBPEquip: the position is -part with no cash offset
+  bool non_bp = false;
 };
 
 [[nodiscard]] std::unexpected<InventoryError> Fail(const InventoryError error) {
@@ -313,6 +315,9 @@ std::optional<EquipTarget> ToEquipTarget(const int16_t position) {
     return std::nullopt;
   }
   const auto part = static_cast<int16_t>(-position);
+  if (IsAndroidCostumePart(part)) {
+    return EquipTarget{.part = part, .cash = false, .non_bp = true};
+  }
   if (part >= kFirstNonBpPart) {
     return std::nullopt;
   }
@@ -350,6 +355,16 @@ std::optional<InventoryError> CheckEquip(
   if (IsExpired(slot.item, now)) {
     return InventoryError::kExpired;
   }
+  // EquipHelper::WearEquipItem 0x713A72: the android wears cash items only
+  if (target.non_bp) {
+    if (source->cash() == 0 ||
+        !IsCorrectBodyPart(equip->base.item_id, target.part,
+                           character::Gender::kNone, false) ||
+        !CanEquip(character, stats, *source, *equip, target.part, false)) {
+      return InventoryError::kCannotEquip;
+    }
+    return std::nullopt;
+  }
   const auto gender =
       static_cast<character::Gender>(character.character_stat().gender);
   if ((source->cash() != 0) != target.cash ||
@@ -360,10 +375,38 @@ std::optional<InventoryError> CheckEquip(
   return std::nullopt;
 }
 
+// CItemInfo::GetExclusiveClothesAndroidPart 0x70B7D0
+std::optional<int16_t> DisplacedOnAndroid(const Inventory& equipped,
+                                          const int32_t item_id,
+                                          const EquipTarget& target) {
+  const auto worn = [&](const BodyPart part) -> const InventoryItem* {
+    return equipped.Find(static_cast<int16_t>(-std::to_underlying(part)));
+  };
+  const EquipCategory category = CategoryOf(item_id);
+  if (target.part == std::to_underlying(BodyPart::kAndroidClothes) &&
+      category == EquipCategory::kLongcoat &&
+      worn(BodyPart::kAndroidPants) != nullptr) {
+    return static_cast<int16_t>(-std::to_underlying(BodyPart::kAndroidPants));
+  }
+  if (target.part == std::to_underlying(BodyPart::kAndroidPants) &&
+      category == EquipCategory::kPants) {
+    const InventoryItem* clothes = worn(BodyPart::kAndroidClothes);
+    if (clothes != nullptr && CategoryOf(item::Base(clothes->item).item_id) ==
+                                  EquipCategory::kLongcoat) {
+      return static_cast<int16_t>(
+          -std::to_underlying(BodyPart::kAndroidClothes));
+    }
+  }
+  return std::nullopt;
+}
+
 // An overall pushes off pants, a two-handed weapon a shield
 std::optional<int16_t> DisplacedBy(const Inventory& equipped,
                                    const int32_t item_id,
                                    const EquipTarget& target) {
+  if (target.non_bp) {
+    return DisplacedOnAndroid(equipped, item_id, target);
+  }
   if (target.cash) {
     return std::nullopt;
   }

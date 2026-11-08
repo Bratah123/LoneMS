@@ -22,6 +22,7 @@
 #include "game/character/character_stat.h"
 #include "game/combat/combat.h"
 #include "game/combat/grenade.h"
+#include "game/constants/android_constants.h"
 #include "game/constants/combat_constants.h"
 #include "game/constants/companion_constants.h"
 #include "game/constants/familiar_constants.h"
@@ -58,6 +59,7 @@
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
 #include "net/packet.h"
+#include "net/packets/android/android_packet.h"
 #include "net/packets/dragon/dragon_packet.h"
 #include "net/packets/familiar/familiar_packet.h"
 #include "net/packets/field/field_packet.h"
@@ -287,6 +289,7 @@ void Field::AddUser(user::User& user, TransferTarget target,
   user.OnEnterField(*this, static_cast<uint32_t>(field_id()), position);
   user.PlaceFamiliar(now);
   user.PlacePets();
+  user.PlaceAndroid();
   character::CharacterStat& stat =
       user.mutable_character_data().mutable_character_stat();
   const uint32_t previous_pos_map = stat.pos_map;
@@ -376,8 +379,13 @@ void Field::AddUser(user::User& user, TransferTarget target,
     view.ForEach([&user](const net::OutPacket& packet) {
       user.socket().SendPacket(packet);
     });
+    if (const std::optional<net::OutPacket> android =
+            other->AndroidEnterFieldPacket()) {
+      user.socket().SendPacket(*android);
+    }
   }
   BroadcastRemoteView(user);
+  user.OnAndroidEnteredField(character_data);
   skill::SkillEventData entered;
   skill::RunSkillEvents(user, skill::SkillEvent::kEnterField, entered);
   if (clock_end_ && *clock_end_ > now) {
@@ -2602,7 +2610,7 @@ void Field::OnMobMove(const user::User& controller,
   if (live_slot != nullptr) {
     mob->mutable_skill_state().MarkSent(request.ctrl_sn);
   }
-  user_pool_.Broadcast(
+  user_pool_.BroadcastCoalesced(
       net::packets::mob_pool::MobMove(
           request.object_id,
           net::packets::mob_pool::MobMoveInfo{
@@ -2617,6 +2625,7 @@ void Field::OnMobMove(const user::User& controller,
   if (!cast.has_value()) {
     return;
   }
+  user_pool_.FlushBroadcasts();
   mob::MobSkillEffectResult result{
       .cast = *cast,
       .family = mob::GetMobSkillFamily(cast->slot.skill),
@@ -3117,9 +3126,8 @@ void Field::OnNpcMove(const user::User& controller,
     npc->OnMove(last->x, last->y, last->move_action,
                 static_cast<int16_t>(last->fh));
   }
-  const net::OutPacket packet = net::packets::npc_pool::NpcMove(
-      *npc, request.action, request.chat, request.duration, path);
-  user_pool_.Broadcast(packet);
+  user_pool_.BroadcastCoalesced(net::packets::npc_pool::NpcMove(
+      *npc, request.action, request.chat, request.duration, path));
 }
 
 void Field::OnFamiliarMove(user::User& user, const uint8_t slot,
@@ -3170,6 +3178,27 @@ void Field::OnDragonMove(user::User& user,
   }
   user_pool_.BroadcastCoalesced(
       net::packets::dragon::DragonMove(user.character_id(), raw_path), &user);
+}
+
+void Field::OnAndroidMove(user::User& user,
+                          const std::span<const uint8_t> raw_path,
+                          const MovePath& path) const {
+  if (!user.android()) {
+    return;
+  }
+  if (const MovePathElem* last = path.LastPositioned(); last != nullptr) {
+    if (std::abs(last->x - user.position().x) >
+            constants::kAndroidMaxOwnerDistanceX ||
+        std::abs(last->y - user.position().y) >
+            constants::kAndroidMaxOwnerDistanceY) {
+      util::LogDebug("[Android] {} move to ({}, {}) refused: far from owner",
+                     user.character_id(), last->x, last->y);
+      return;
+    }
+    user.MoveAndroid(last->x, last->y, last->fh, last->move_action);
+  }
+  user_pool_.BroadcastCoalesced(
+      net::packets::android::AndroidMove(user.character_id(), raw_path), &user);
 }
 
 void Field::BroadcastRemoteView(const user::User& user) const {
