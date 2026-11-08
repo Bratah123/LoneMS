@@ -183,9 +183,10 @@ struct MobSkillCommand {
   MobStatClock::time_point issued;
   // Commanded past the WZ gates by a behavior
   bool forced = false;
-  // Set by the first LP 766 that carried it, with that ack's ctrl SN
-  bool sent = false;
-  uint16_t sent_ctrl_sn = 0;
+  // The ctrl SN of the first LP 766 that carried it, nullopt until then
+  std::optional<uint16_t> sent_ctrl_sn = std::nullopt;
+
+  [[nodiscard]] bool sent() const { return sent_ctrl_sn.has_value(); }
 };
 
 // A commanded cast the controller reported in CP 641

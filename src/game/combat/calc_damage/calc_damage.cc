@@ -449,7 +449,7 @@ template <size_t kCount>
 [[nodiscard]] bool IsLuminousJob(const int32_t job) {
   return job / 100 == 27 || job == 2004;
 }
-[[nodiscard]] bool IsKinesisJob(const int32_t job) {
+[[nodiscard]] bool IsKannaJob(const int32_t job) {
   return job / 100 == 42 || job == 4002;
 }
 [[nodiscard]] bool IsKaiserJobForDamage(const int32_t job) {
@@ -618,7 +618,7 @@ int32_t CalcDamageByWT(const int32_t weapon_type, const CalcDamageUser& user,
     return CalcBaseDamage(str, dex, 0, total_pad, job_const + 1.2);
   }
   if (GetJobCategory(user.job) == 2 && !IsLuminousJob(user.job) &&
-      !IsBeastTamerJobForDamage(user.job) && !IsKinesisJob(user.job)) {
+      !IsBeastTamerJobForDamage(user.job) && !IsKannaJob(user.job)) {
     return CalcBaseDamage(int_, luk, 0, total_mad, job_const + 1.0);
   }
   switch (weapon_type) {

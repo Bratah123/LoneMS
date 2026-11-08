@@ -2,6 +2,7 @@
 #define LONEMS_ACCOUNT_ACCOUNT_H_
 
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <string>
 #include <utility>
@@ -86,7 +87,9 @@ class Account {
   // A balance read from the database, plus the Maple Points not saved yet
   void set_cash_balance(const CashBalance& balance);
 
-  [[nodiscard]] bool has_open_cash_charge() const { return open_cash_charge_; }
+  [[nodiscard]] bool has_open_cash_charge() const {
+    return open_cash_charge_.has_value();
+  }
   // Earned Maple Points. A new charge needs a request_id, the others ignore it
   void AddMaplePoint(int32_t amount, int64_t request_id);
   // Closes the open charge, so its amount is fixed before any save writes it
@@ -122,8 +125,9 @@ class Account {
   int64_t last_login_at_;
   int64_t last_logout_at_;
   int64_t created_at_;
-  std::vector<db::CashCharge> unsaved_cash_charges_;
-  bool open_cash_charge_ = false;
+  std::vector<db::CashCharge> sealed_cash_charges_;
+  // The charge AddMaplePoint still adds to, sealed by the next save
+  std::optional<db::CashCharge> open_cash_charge_;
 };
 
 }  // namespace lonems::account

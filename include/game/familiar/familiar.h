@@ -57,6 +57,30 @@ inline constexpr int32_t kFamiliarBlockedFieldType = 36;
 // Item/Consume/0287.img: every card is one item of a 1 slotMax stack
 inline constexpr int32_t kFamiliarCardCount = 1;
 
+// What one CP 527 may apply of the familiar's passive
+enum class FamiliarPassiveGrant : uint8_t {
+  kNone,
+  kBuffsOnly,
+  kFull,
+};
+
+struct FamiliarPassiveGate {
+  // When a CP 527 may next apply the passive's one-off effects
+  FamiliarClock::time_point next_at;
+  // LP 518 restarts the client's timer, so the next CP 527 only sets buffs
+  bool buffs_pending = false;
+
+  // Spends the grant of a CP 527 that arrived at now
+  [[nodiscard]] FamiliarPassiveGrant Take(const FamiliarClock::time_point now) {
+    const bool due = now >= next_at;
+    if (!due && !buffs_pending) {
+      return FamiliarPassiveGrant::kNone;
+    }
+    buffs_pending = false;
+    return due ? FamiliarPassiveGrant::kFull : FamiliarPassiveGrant::kBuffsOnly;
+  }
+};
+
 // Client CFamiliar, the live summoned familiar. Fatigue stays on the record
 struct Familiar {
   uint32_t familiar_id = 0;
@@ -66,10 +90,9 @@ struct Familiar {
   uint16_t foothold = 0;
   FamiliarClock::time_point last_single_attack;
   FamiliarClock::time_point last_skill_attack;
-  // When a CP 527 may next apply the passive's one-off effects
-  FamiliarClock::time_point next_passive_at;
-  // LP 518 restarts the client's timer, so the next CP 527 only sets buffs
-  bool passive_buffs_pending = false;
+  FamiliarPassiveGate passive;
+  // A fatigue change the next throttled LP 519 still has to show
+  bool fatigue_update_pending = false;
 };
 
 // CWvsContext::SendFamiliarSummonRequest 0x16AC610

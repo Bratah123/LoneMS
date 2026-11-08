@@ -82,6 +82,11 @@ constexpr auto kResistancePartySkills = std::to_array<SkillId>({
     SkillId::kMechanic4ForLiberty,
 });
 
+// The Skill.wz text of 42121053: only the party's Sengoku members, as Hayato's
+constexpr auto kSengokuPartySkills = std::to_array<SkillId>({
+    SkillId::kKanna4PrincessVow,
+});
+
 // DoActiveSkill 0x154D7C0 lets these past Seal and Stun beside Hero's Will
 constexpr std::array kSealExemptSkills = {SkillId::kSniperPainKiller,
                                           SkillId::kCommonCleansingRing};
@@ -1062,7 +1067,8 @@ bool IsTargetMobSkill(const int32_t skill_id) {
 
 bool IsSkillUseWithoutConsume(const int32_t skill_id) {
   return skill_id == SkillIdValue(SkillId::kBishopHeavenDoor1055) ||
-         skill_id == SkillIdValue(SkillId::kViperPowerUnity1055);
+         skill_id == SkillIdValue(SkillId::kViperPowerUnity1055) ||
+         skill_id == SkillIdValue(SkillId::kUnknownKanna2Skill10);
 }
 
 bool IsFlashJumpSkill(const int32_t skill_id) {
@@ -1880,6 +1886,9 @@ bool CanReceivePartySkill(const int32_t skill_id, const int32_t member_job) {
   }
   if (std::ranges::contains(kResistancePartySkills, id)) {
     return job::IsJobRace(member_job, JobRace::kResistance);
+  }
+  if (std::ranges::contains(kSengokuPartySkills, id)) {
+    return job::IsJobRace(member_job, JobRace::kSengoku);
   }
   return !std::ranges::contains(kExplorerPartySkills, id) ||
          job::IsJobRace(member_job, JobRace::kNormal);

@@ -54,12 +54,11 @@ class SummonedPool {
  public:
   // LP 747 to the field, nullptr when the owner has the most summons out.
   // The pointer lives until the next change to the pool
-  const summoned::Summoned* Create(const Field& field, const user::User& owner,
-                                   const wz::SkillEntry& skill,
-                                   uint8_t skill_level,
-                                   const summoned::SummonedPosition& position,
-                                   summoned::SummonedType type,
-                                   summoned::SummonedClock::time_point now);
+  const summoned::Summoned* Create(
+      const Field& field, const user::User& owner, const wz::SkillEntry& skill,
+      uint8_t skill_level, const summoned::SummonedPosition& position,
+      summoned::SummonedType type, summoned::SummonedClock::time_point now,
+      const std::optional<summoned::SummonedBounds>& bounds = std::nullopt);
   // Puts a summon its owner carried from another field back, with LP 747
   void Reregister(summoned::Summoned summoned, const user::User& owner,
                   const UserPool& users);

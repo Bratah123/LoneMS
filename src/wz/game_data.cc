@@ -224,6 +224,14 @@ AndroidInfo LoadAndroidInfo(const WzPackage& etc_wz) {
   return info;
 }
 
+FoxManInfo LoadFoxManInfo(const WzPackage& etc_wz) {
+  const auto start = std::chrono::steady_clock::now();
+  FoxManInfo info = FoxManInfo::Load(etc_wz);
+  util::LogInfo("[Wz] FoxManInfo: {} action sets in {:.0f} ms.",
+                info.action_set_count(), util::MillisSince(start));
+  return info;
+}
+
 MonsterBookInfo LoadMonsterBookInfo(const WzPackage& etc_wz,
                                     const ItemInfo& items) {
   const auto start = std::chrono::steady_clock::now();
@@ -334,6 +342,7 @@ GameData::GameData(const WzConfig& config)
                                       mob_info_, item_info_)),
       pet_info_(LoadPetInfo(item_info_)),
       android_info_(LoadAndroidInfo(RequirePackage(packages_, "Etc.wz"))),
+      fox_man_info_(LoadFoxManInfo(RequirePackage(packages_, "Etc.wz"))),
       monster_book_info_(
           LoadMonsterBookInfo(RequirePackage(packages_, "Etc.wz"), item_info_)),
       field_attack_obj_info_(

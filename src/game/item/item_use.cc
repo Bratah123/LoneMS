@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <format>
 #include <iterator>
+#include <limits>
 #include <optional>
 #include <span>
 #include <string>
@@ -19,6 +20,7 @@
 #include "game/stat/character_temporary_stat.h"
 #include "util/log.h"
 #include "util/numeric.h"
+#include "util/rng.h"
 #include "wz/item_info.h"
 #include "wz/wz_package.h"
 
@@ -148,11 +150,11 @@ constexpr std::array kSpecStringNames{
 #undef LONEMS_ITEM_USE_KEY_NAME
 
 std::string_view SpecIntName(const ItemSpecInt key) {
-  return kSpecIntNames[static_cast<size_t>(key)];
+  return kSpecIntNames[std::to_underlying(key)];
 }
 
 std::string_view SpecStringName(const wz::ItemSpecString key) {
-  return kSpecStringNames[static_cast<size_t>(key)];
+  return kSpecStringNames[std::to_underlying(key)];
 }
 
 const ItemBuffKey* FindItemBuffKey(const ItemSpecInt key) {
@@ -169,9 +171,7 @@ bool IsDefenseAttLetter(const std::string_view value) {
 // spec/con type: 0 is a field range (sMap, eMap)
 constexpr int32_t kItemConditionFieldRange = 0;
 
-uint8_t CureBit(const StatChangeCure cure) {
-  return static_cast<uint8_t>(cure);
-}
+uint8_t CureBit(const StatChangeCure cure) { return std::to_underlying(cure); }
 
 int32_t Percent(const int32_t max, const int32_t rate) {
   return static_cast<int32_t>(
@@ -219,7 +219,7 @@ void SetTraitExp(StatChangeEffect& effect, const uint64_t flag,
 }
 
 StatChangeEffect ReadStatChangeEffect(const wz::ItemTemplate& item,
-                                      auto&& on_unmapped) {
+                                      const auto& on_unmapped) {
   StatChangeEffect effect;
   const int32_t prob = item.spec_prob();
   for (const auto& [field, value] : item.spec_ints().all()) {
@@ -444,6 +444,25 @@ void LogItemBuffCoverage(const wz::ItemInfo& items) {
       "[Item] Buff coverage: {} of {} timed CP 160 items fully mapped. "
       "Unmapped keys: {}",
       mapped, timed, keys.empty() ? "none" : keys);
+}
+
+const wz::ItemReward* RollItemReward(
+    const std::span<const wz::ItemReward> rewards, util::Rng& rng) {
+  int64_t total = 0;
+  for (const wz::ItemReward& reward : rewards) {
+    total += reward.prob;
+  }
+  if (total <= 0 || total > std::numeric_limits<int32_t>::max()) {
+    return nullptr;
+  }
+  int32_t roll = rng.NextInt(0, static_cast<int32_t>(total) - 1);
+  for (const wz::ItemReward& reward : rewards) {
+    if (roll < reward.prob) {
+      return &reward;
+    }
+    roll -= reward.prob;
+  }
+  return nullptr;
 }
 
 }  // namespace lonems::game::item

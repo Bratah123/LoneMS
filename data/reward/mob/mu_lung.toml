@@ -325,6 +325,7 @@ entries = [
   { item = 1462012, min = 1, max = 1, prob = 4000 },  # Golden Raven
   { item = 2870201, min = 1, max = 1, prob = 1000 },  # Reindeer Familiar
   { item = 2385081, min = 1, max = 1, prob = 10000 },  # Reindeer Card
+  { item = 4033275, min = 1, max = 1, prob = 400000, quest = 57442 },  # Oda Clan Seal
 ]
 
 [[mob]]
@@ -425,6 +426,7 @@ entries = [
   { item = 1342007, min = 1, max = 1, prob = 4000 },  # Bloodsoaked Katara
   { item = 2870243, min = 1, max = 1, prob = 1000 },  # Peach Monkey Familiar
   { item = 2386038, min = 1, max = 1, prob = 10000 },  # Peach Monkey Card
+  { item = 4033275, min = 1, max = 1, prob = 400000, quest = 57442 },  # Oda Clan Seal
 ]
 
 [[mob]]
@@ -477,6 +479,7 @@ entries = [
   { item = 1452017, min = 1, max = 1, prob = 4000 },  # Metus
   { item = 2870245, min = 1, max = 1, prob = 1000 },  # Sage Cat Familiar
   { item = 2386045, min = 1, max = 1, prob = 10000 },  # Sage Cat Card
+  { item = 4033276, min = 1, max = 1, prob = 400000, quest = 57444 },  # Volatile Oda Clan Seal
 ]
 
 [[mob]]

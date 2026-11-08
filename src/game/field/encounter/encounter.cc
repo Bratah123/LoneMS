@@ -281,6 +281,10 @@ bool EncounterContext::ShortenTimeLimit(const std::chrono::seconds limit) {
 }
 
 bool EncounterContext::End(const EncounterResult result) {
+  if (Encounter* encounter = instance_->encounter();
+      encounter != nullptr && encounter->running()) {
+    encounter->phase_ = EncounterPhase::kEnding;
+  }
   return Queue(EncounterEnd{.result = result});
 }
 

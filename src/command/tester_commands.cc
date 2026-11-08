@@ -415,7 +415,7 @@ LONEMS_COMMAND("mobai", kTester, "[object id]",
     context.Reply("Pending: slot {} skill {} level {}{}{}", pending->slot.index,
                   pending->slot.skill, pending->slot.level,
                   pending->forced ? ", forced" : "",
-                  pending->sent ? ", sent" : "");
+                  pending->sent() ? ", sent" : "");
   } else {
     context.Reply("Pending: none");
   }

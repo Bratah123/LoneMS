@@ -124,7 +124,6 @@ void FinishLink(user::User& user, const db::LinkedSkill& link,
                 const int64_t now,
                 const std::optional<int64_t> prev_completed_at,
                 const db::Result<LinkOutcome>& outcome) {
-  user.set_link_skill_request_pending(false);
   if (!outcome) {
     RevertChangeLinkTarget(user, prev_completed_at);
     util::LogError("[Link] {} linking {} to {} failed: {}", user.character_id(),
@@ -245,6 +244,7 @@ LONEMS_PACKET_HANDLER(ChannelServer,
       [&server, weak = client.weak_from_this(), link, now,
        prev_completed_at](db::Result<LinkOutcome> outcome) {
         net::RunForClient(server.name(), weak, [&](user::User& user) {
+          user.set_link_skill_request_pending(false);
           if (user.state() != user::UserState::kInField) {
             return;
           }

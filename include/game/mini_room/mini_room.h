@@ -1,6 +1,7 @@
 #ifndef LONEMS_GAME_MINI_ROOM_MINI_ROOM_H_
 #define LONEMS_GAME_MINI_ROOM_MINI_ROOM_H_
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -44,6 +45,12 @@ struct TradingRoom {
   std::array<TradeSide, constants::kTradingRoomMaxUsers> sides;
   // The character CP 21 invited, who alone may enter
   uint32_t invited = 0;
+
+  // A confirm from either side freezes both sides' offers
+  [[nodiscard]] bool locked() const {
+    return std::ranges::any_of(
+        sides, [](const TradeSide& side) { return side.confirmed; });
+  }
 };
 
 // A Personal Shop row (OnRefresh 0xBB3CA0): bundles of per_bundle units
@@ -60,6 +67,8 @@ struct PersonalShop {
   std::vector<ShopItem> items;
   // Names the owner's CP 83 added, refused at CP 19 with code 17
   std::vector<std::string> blacklist;
+  // CP 26 published the balloon: the shop takes visitors from now on
+  bool open = false;
 };
 
 // A Hired Merchant row. The item left its owner and the store holds it
@@ -120,8 +129,6 @@ struct EntrustedShop {
   std::vector<std::string> blacklist;
   std::vector<EntrustedShopVisit> visits;
   std::vector<EntrustedShopChat> chat;
-  // The owner is inside, so visitors are refused with code 18
-  bool managing = false;
 };
 
 using MiniRoomDetail = std::variant<TradingRoom, PersonalShop, EntrustedShop>;
@@ -150,9 +157,8 @@ class MiniRoom {
   void set_password(std::string password) { password_ = std::move(password); }
   [[nodiscard]] uint8_t spec() const { return spec_; }
   void set_spec(uint8_t spec) { spec_ = spec; }
-  // CP 26 published the balloon: a shop takes visitors from now on
-  [[nodiscard]] bool open() const { return open_; }
-  void set_open(bool open) { open_ = open; }
+  // An open Personal Shop, or a Hired Merchant in EntrustedShopState::kOpen
+  [[nodiscard]] bool open() const;
   [[nodiscard]] int16_t x() const { return x_; }
   [[nodiscard]] int16_t y() const { return y_; }
   void set_position(int16_t x, int16_t y) {
@@ -202,7 +208,6 @@ class MiniRoom {
   std::string title_;
   std::string password_;
   uint8_t spec_ = 0;
-  bool open_ = false;
   int16_t x_ = 0;
   int16_t y_ = 0;
   std::array<uint32_t, constants::kShopMaxUsers> users_{};

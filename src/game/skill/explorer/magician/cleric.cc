@@ -307,13 +307,21 @@ combat::AttackGate TakeAttackPermit(
 
 // A permit no CP 107 took frees its SkillValues slot once its window passed
 LONEMS_SKILL_EVENT(SkillId::kClericHeal, SkillEvent::kFieldTick) {
+  struct Permit {
+    SkillId skill;
+    std::chrono::milliseconds window;
+  };
+  constexpr std::array kPermits = {
+      Permit{.skill = SkillId::kClericHeal, .window = kHealAttackWindow},
+      Permit{.skill = SkillId::kBishopAngelRay, .window = kHealAttackWindow},
+      Permit{.skill = SkillId::kBishopHeavenDoor1052,
+             .window = kHeavensDoorBlessWindow}};
   const int64_t now_ms = ToMillis(std::chrono::steady_clock::now());
-  for (const SkillId permit : {SkillId::kClericHeal, SkillId::kBishopAngelRay,
-                               SkillId::kBishopHeavenDoor1052}) {
+  for (const Permit& permit : kPermits) {
     const int64_t granted =
-        user.skill_values().Get(SkillIdValue(permit), kAttackPermitValue);
-    if (granted > 0 && now_ms - granted > kHealAttackWindow.count()) {
-      user.ClearSkillValues(SkillIdValue(permit));
+        user.skill_values().Get(SkillIdValue(permit.skill), kAttackPermitValue);
+    if (granted > 0 && now_ms - granted > permit.window.count()) {
+      user.ClearSkillValues(SkillIdValue(permit.skill));
     }
   }
 }

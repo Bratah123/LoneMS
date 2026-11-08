@@ -167,15 +167,13 @@ void AddCombo(user::User& user, const int32_t amount,
   SyncComboAbilityBuff(user);
 }
 
-void ResetCombo(user::User& user) {
+// ClearCombo 0x148EE20 on the server: the combo, its hit credits and CTS 114
+void ClearCombo(user::User& user) {
   if (user.skill_values().Has(SkillIdValue(kAranComboSkill))) {
     SetCombo(user, 0);
     Store(user, kComboCreditsValue, 0);
   }
-  if (const stat::TemporaryStatEntry* buff = user.temporary_stats().Get(
-          CharacterTemporaryStat::kComboAbilityBuff)) {
-    user.ResetTemporaryStat(buff->reason);
-  }
+  SyncComboAbilityBuff(user);
 }
 
 // CMob::OnHit 0xAEBCC7: a line asks only for a skill with no combo cost
@@ -293,10 +291,7 @@ void OnComboRequest(user::User& user, const wz::SkillEntry& skill,
       }
       return;
     case ComboRequestKind::kClear:
-      if (user.skill_values().Has(SkillIdValue(kAranComboSkill))) {
-        SetCombo(user, 0);
-      }
-      SyncComboAbilityBuff(user);
+      ClearCombo(user);
       return;
   }
 }
@@ -316,7 +311,7 @@ void OnComboCostPaid(user::User& user, const wz::SkillEntry& skill,
 
 void OnFieldReset(user::User& user, const wz::SkillEntry& skill) {
   if (IsComboSourceFor(user, skill)) {
-    ResetCombo(user);
+    ClearCombo(user);
   }
 }
 

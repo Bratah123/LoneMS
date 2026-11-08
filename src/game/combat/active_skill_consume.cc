@@ -714,7 +714,7 @@ int32_t GetMpCost(const character::CharacterData& character,
        Contains(kUserCloneSummonedAbleSkills, skill_id))) {
     return 0;
   }
-  if (job::IsKinesisJob(job)) {
+  if (job::IsKannaJob(job)) {
     return data.ep_con();
   }
   return GetGeneralMpCost(character, secondary, temporary, entry, data,

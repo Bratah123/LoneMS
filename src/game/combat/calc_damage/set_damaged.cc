@@ -55,6 +55,8 @@ constexpr uint32_t kPercentRoll = 100;
 constexpr int32_t kPercentScale = 100;
 // dbl_1AC7C30, the divisor of the PowerTransferGauge share
 constexpr double kPercentDouble = 100.0;
+// dbl_1B0B070, the float 0.01 sub_14AA350 scales Blossom Barrier's x by
+constexpr double kBlossomBarrierRate = 0.009999999776482582;
 // ComboBarrier n and the Achilles x are permille of the damage kept
 constexpr int32_t kPermilleScale = 1000;
 // 5120011 takes this percent of the damage when its roll passes
@@ -1128,6 +1130,13 @@ MobHitLoss GetMobHitLoss(const SetDamagedUser& user, const SetDamagedMob& mob,
   // CalcDamage_ApplyDamageByEquipUpgrade 0x95C9F0 after the split keeps v247
   const int32_t lost = std::max(SubWrapped(input.damage, loss.reduced), 0);
   loss.hp = std::max(lost - loss.mp, 0);
+  // sub_14AA350 at 0x150CED8: x % of the base, which the client shows taken off
+  if (user.blossom_barrier_x > 0) {
+    const auto blossom =
+        static_cast<int32_t>(static_cast<double>(user.blossom_barrier_x) *
+                             kBlossomBarrierRate * static_cast<double>(base));
+    loss.hp = std::max(loss.hp - blossom, 0);
+  }
   if (input.mp_burn > 0) {
     loss.mp_burned = std::min(input.mp_burn, std::max(user.mp - loss.mp, 0));
   }

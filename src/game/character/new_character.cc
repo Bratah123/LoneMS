@@ -18,6 +18,7 @@
 #include "game/constants/demon_constants.h"
 #include "game/constants/evan_constants.h"
 #include "game/constants/friend_constants.h"
+#include "game/constants/kanna_constants.h"
 #include "game/constants/skill_constants.h"
 #include "game/inventory/inventory.h"
 #include "game/item/body_part.h"
@@ -163,6 +164,9 @@ uint32_t GetStartFieldId(const NewCharacterPlan& plan) {
   }
   if (plan.job == job::JobId(job::Job::kKaiserJr)) {
     return kKaiserStartFieldId;
+  }
+  if (plan.job == job::JobId(job::Job::kKannaJr)) {
+    return constants::kKannaStartFieldId;
   }
   if (plan.job != job::JobId(job::Job::kNovice)) {
     return kNewCharacterFieldId;
@@ -654,10 +658,17 @@ CharacterData MakeNewCharacter(const NewCharacterPlan& plan,
     row.mp = constants::kDemonSlayerBaseMaxFury;
     row.max_mp = constants::kDemonSlayerBaseMaxFury;
   }
+  if (job::IsKannaJob(plan.job)) {
+    row.mp = constants::kKannaMaxMana;
+    row.max_mp = constants::kKannaMaxMana;
+  }
   row.save_seq = kNewCharacterSaveSeq;
   row.pvp_mode_level = constants::kPvpModeLevel;
   CharacterData data = CharacterData::FromRows(row, {}, {}, {}, {}, 0);
   data.mutable_ex().friend_max = constants::kDefaultFriendMax;
+  if (job::IsKannaJob(plan.job)) {
+    data.SetQuestComplete(constants::kKannaMarkerQuest, now_unix_millis);
+  }
   if (const int32_t original = skill::GetMissingOriginalLinkedSkill(data);
       original != 0) {
     data.SetSkillRecord(

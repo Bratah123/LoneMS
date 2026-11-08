@@ -11,6 +11,7 @@
 #include <memory>
 #include <string>
 #include <string_view>
+#include <variant>
 
 namespace lonems::db {
 class Database;
@@ -42,6 +43,11 @@ class ItemSnAllocator : public std::enable_shared_from_this<ItemSnAllocator> {
     int64_t next = 0;
     int64_t end = 0;
   };
+  struct Fetching {};
+  struct RetryAfter {
+    std::chrono::steady_clock::time_point not_before;
+  };
+  using FetchState = std::variant<std::monostate, Fetching, RetryAfter>;
 
   void CompletePrefetch(int64_t first);
   void FailPrefetch(std::string_view message);
@@ -50,8 +56,7 @@ class ItemSnAllocator : public std::enable_shared_from_this<ItemSnAllocator> {
   asio::any_io_executor executor_;
   BlockFetcher fetcher_;
   std::array<Block, 2> blocks_{};
-  bool fetching_ = false;
-  std::chrono::steady_clock::time_point retry_not_before_;
+  FetchState fetch_;
 };
 
 }  // namespace lonems::game::inventory

@@ -12,6 +12,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <variant>
 
 #include "db/character_repository.h"
 #include "db/connection.h"
@@ -68,15 +69,18 @@ void ItemSnAllocator::AddBlock(const int64_t first, const int64_t count) {
 }
 
 void ItemSnAllocator::Prefetch() {
-  if ((database_ == nullptr && !fetcher_) || fetching_ ||
+  if ((database_ == nullptr && !fetcher_) ||
+      std::holds_alternative<Fetching>(fetch_) ||
       std::cmp_greater(available(), kPrefetchThreshold) ||
       (blocks_[0].next < blocks_[0].end && blocks_[1].next < blocks_[1].end)) {
     return;
   }
-  if (std::chrono::steady_clock::now() < retry_not_before_) {
+  if (const auto* retry = std::get_if<RetryAfter>(&fetch_);
+      retry != nullptr &&
+      std::chrono::steady_clock::now() < retry->not_before) {
     return;
   }
-  fetching_ = true;
+  fetch_ = Fetching{};
   if (database_ != nullptr) {
     database_->Run(
         kItemSnShardKey, executor_,
@@ -122,16 +126,14 @@ void ItemSnAllocator::CompletePrefetch(const int64_t first) {
     FailPrefetch("invalid block start");
     return;
   }
-  fetching_ = false;
-  retry_not_before_ = {};
+  fetch_ = std::monostate{};
   AddBlock(first, db::kItemSnBlockSize);
   Prefetch();
 }
 
 void ItemSnAllocator::FailPrefetch(const std::string_view message) {
-  fetching_ = false;
-  retry_not_before_ =
-      std::chrono::steady_clock::now() + kItemSnPrefetchRetryDelay;
+  fetch_ = RetryAfter{.not_before = std::chrono::steady_clock::now() +
+                                    kItemSnPrefetchRetryDelay};
   util::LogError("[ItemSn] Block allocation failed: {}", message);
 }
 

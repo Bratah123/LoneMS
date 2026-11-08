@@ -34,8 +34,7 @@ class PinkBeanEncounter final : public Encounter {
   void OnMobSpawn([[maybe_unused]] EncounterContext& context,
                   const mob::Mob& mob, const int32_t field_id) override {
     if (std::ranges::contains(mob::kPinkBeanStages, mob.template_id())) {
-      stage_ = mob.object_id();
-      stage_field_ = field_id;
+      stage_ = EncounterMobRef{.field_id = field_id, .mob_id = mob.object_id()};
     }
   }
 
@@ -55,17 +54,16 @@ class PinkBeanEncounter final : public Encounter {
       ToStage(context, event.dealt, event.last_hitter);
       return;
     }
-    if (mob.object_id() == stage_) {
-      stage_ = 0;
+    if (stage_ && mob.object_id() == stage_->mob_id) {
+      stage_.reset();
     }
     if (template_id == mob::kPinkBeanLastStage) {
       context.RemoveMobs(field_id, mob::kPinkBeanCore, mob::MobLeaveType::kDie);
       return;
     }
-    if (template_id != mob::kPinkBean || finished_) {
+    if (template_id != mob::kPinkBean || !running()) {
       return;
     }
-    finished_ = true;
     context.RemoveMobs(field_id, kEveryMob, mob::MobLeaveType::kRemove);
     context.DestroyClock(field_id);
     context.End(EncounterResult::kCleared);
@@ -75,20 +73,18 @@ class PinkBeanEncounter final : public Encounter {
                    [[maybe_unused]] const mob::Mob& dead,
                    [[maybe_unused]] const int32_t field_id,
                    [[maybe_unused]] const int32_t revive_template_id) override {
-    return !finished_;
+    return running();
   }
 
  private:
   void ToStage(EncounterContext& context, const int64_t dealt,
                const uint32_t attacker) const {
-    if (stage_ != 0 && dealt > 0) {
-      context.DamageMob(stage_field_, stage_, dealt, attacker);
+    if (stage_ && dealt > 0) {
+      context.DamageMob(stage_->field_id, stage_->mob_id, dealt, attacker);
     }
   }
 
-  ObjectId stage_ = 0;
-  int32_t stage_field_ = 0;
-  bool finished_ = false;
+  std::optional<EncounterMobRef> stage_;
 };
 
 }  // namespace

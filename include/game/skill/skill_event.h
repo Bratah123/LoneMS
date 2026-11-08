@@ -80,6 +80,12 @@ enum class SkillEvent : uint8_t {
   kForceAtomArrived,
   // RecalcStats changed BasicStat::mhp, or CP 385 asked for the HP base
   kMaxHpChanged,
+  // CP 521 from CFoxMan::TryDoingActionSet 0x8B5DC0, before its LP 509
+  kFoxManActionSet,
+  // CP 474 from TryDoingRepeatSkill 0x15565A0, on the open repeat's skill
+  kRepeatSkillState,
+  // An inventory change moved a worn equip, after its LP 42 and stats
+  kEquipChanged,
   kCount,
 };
 
@@ -274,6 +280,28 @@ struct SkillEventData {
     int32_t new_max_hp = 0;
   };
   MaxHpChanged max_hp_changed;
+  struct FoxManActionSet {
+    uint32_t update_time = 0;
+    uint32_t action_set = 0;
+    uint8_t upgraded = 0;
+    uint8_t skill_level = 0;
+    // Set by the hook that applied the action set
+    bool accepted = false;
+  };
+  FoxManActionSet fox_man_action_set;
+  struct RepeatSkillState {
+    int32_t skill_id = 0;
+    uint8_t level = 0;
+    uint8_t state = 0;
+    // Set by the hook that took the state, so it is relayed
+    bool accepted = false;
+  };
+  RepeatSkillState repeat_skill_state;
+  struct EquipChanged {
+    // The worn positions the change touched, negative like the inventory's
+    std::span<const int16_t> positions;
+  };
+  EquipChanged equip_changed;
 };
 
 // The learned level, 0 for a buff or value held without the skill

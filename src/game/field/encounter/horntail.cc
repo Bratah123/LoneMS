@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <optional>
 
 #include "game/constants/boss_constants.h"
 #include "game/field/encounter/encounter.h"
@@ -41,8 +42,7 @@ class HorntailEncounter final : public Encounter {
   void OnMobSpawn([[maybe_unused]] EncounterContext& context,
                   const mob::Mob& mob, const int32_t field_id) override {
     if (mob.template_id() == kHorntailSink) {
-      sink_ = mob.object_id();
-      sink_field_ = field_id;
+      sink_ = EncounterMobRef{.field_id = field_id, .mob_id = mob.object_id()};
     }
   }
 
@@ -61,10 +61,9 @@ class HorntailEncounter final : public Encounter {
       ToSink(context, event.dealt, event.last_hitter);
       return;
     }
-    if (mob.object_id() != sink_ || finished_) {
+    if (!sink_ || mob.object_id() != sink_->mob_id || !running()) {
       return;
     }
-    finished_ = true;
     for (const int32_t part : kHorntailParts) {
       context.RemoveMobs(field_id, part, mob::MobLeaveType::kNoAnimation);
     }
@@ -79,20 +78,18 @@ class HorntailEncounter final : public Encounter {
                    [[maybe_unused]] const mob::Mob& dead,
                    [[maybe_unused]] const int32_t field_id,
                    [[maybe_unused]] const int32_t revive_template_id) override {
-    return !finished_;
+    return running();
   }
 
  private:
   void ToSink(EncounterContext& context, const int64_t dealt,
               const uint32_t attacker) const {
-    if (sink_ != 0 && !finished_ && dealt > 0) {
-      context.DamageMob(sink_field_, sink_, dealt, attacker);
+    if (sink_ && running() && dealt > 0) {
+      context.DamageMob(sink_->field_id, sink_->mob_id, dealt, attacker);
     }
   }
 
-  ObjectId sink_ = 0;
-  int32_t sink_field_ = 0;
-  bool finished_ = false;
+  std::optional<EncounterMobRef> sink_;
 };
 
 }  // namespace

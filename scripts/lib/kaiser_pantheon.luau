@@ -824,7 +824,7 @@ local function spawnWave(instance: Instance, fieldId: number, battle: Battle, wa
 	end
 end
 
--- A solo battle: waves one after another, then the clear field
+-- A solo battle by state.phase: fighting, between, clearing, cleared, rewarded
 function pantheon.battleEvent(config: BattleConfig)
 	return {
 		fields = config.fields,
@@ -832,34 +832,34 @@ function pantheon.battleEvent(config: BattleConfig)
 		timeLimit = config.timeLimit,
 		onEnter = function(instance: Instance, user: User, fieldId: number)
 			local state = instance.state
-			local battleField = state.battle
-			if battleField == nil then
+			if state.phase == nil then
 				local battle = config.battles[fieldId]
 				if battle == nil then
 					return
 				end
 				state.battle = fieldId
 				state.wave = 1
+				state.phase = "fighting"
 				spawnWave(instance, fieldId, battle, 1)
 				user:progressMessage(battle.objective)
 				return
 			end
-			local battle = config.battles[battleField]
-			if battle == nil or state.cleared ~= true or state.rewarded == true then
+			if state.phase ~= "cleared" then
 				return
 			end
-			if fieldId ~= (battle.clearField or battleField) then
+			local battle = config.battles[state.battle]
+			if battle == nil or fieldId ~= (battle.clearField or state.battle) then
 				return
 			end
 			if pantheon.recordClear(user, battle.quest) then
-				state.rewarded = true
+				state.phase = "rewarded"
 				user:progressMessage(battle.cleared)
 				instance:setTimeLimit(battle.leaveSeconds or kLeaveSeconds)
 			end
 		end,
 		onMobDie = function(instance: Instance, templateId: number, fieldId: number, killerId: number, mobId: number)
 			local state = instance.state
-			if state.battle ~= fieldId or state.cleared == true or state.pending == true then
+			if state.phase ~= "fighting" or state.battle ~= fieldId then
 				return
 			end
 			if instance:mobCount(fieldId) > 0 then
@@ -869,30 +869,27 @@ function pantheon.battleEvent(config: BattleConfig)
 			if battle == nil then
 				return
 			end
-			state.pending = true
 			if battle.waves[state.wave + 1] ~= nil then
+				state.phase = "between"
 				instance:setTimer("wave", kWaveSeconds)
 			else
+				state.phase = "clearing"
 				instance:setTimer("cleared", kClearSeconds)
 			end
 		end,
 		onTimer = function(instance: Instance, name: string)
 			local state = instance.state
-			local battleField = state.battle
-			if battleField == nil then
-				return
-			end
-			local battle = config.battles[battleField]
+			local battle = config.battles[state.battle or 0]
 			if battle == nil then
 				return
 			end
-			state.pending = false
-			if name == "wave" then
+			if name == "wave" and state.phase == "between" then
 				state.wave += 1
-				spawnWave(instance, battleField, battle, state.wave)
-			elseif name == "cleared" then
-				state.cleared = true
-				local target = battle.clearField or battleField
+				state.phase = "fighting"
+				spawnWave(instance, state.battle, battle, state.wave)
+			elseif name == "cleared" and state.phase == "clearing" then
+				state.phase = "cleared"
+				local target = battle.clearField or state.battle
 				for _, characterId in instance:members() do
 					instance:warp(characterId, target)
 				end

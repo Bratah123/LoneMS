@@ -40,6 +40,7 @@
 #include "script/conversation.h"
 #include "script/script_engine.h"
 #include "user/user.h"
+#include "util/time.h"
 #include "world/alliance/alliance.h"
 #include "world/guild/guild.h"
 #include "wz/android_info.h"
@@ -568,6 +569,7 @@ LONEMS_SCRIPT_METHOD(User, pets,
   lua_State* state = args.state();
   lua_createtable(state, 0, 0);
   int index = 1;
+  const int64_t now_millis = util::NowUnixMillis();
   ResolveUser(self, state)
       .character_data()
       .inventory(InventoryType::kCash)
@@ -590,7 +592,7 @@ LONEMS_SCRIPT_METHOD(User, pets,
         lua_setfield(state, -2, "tameness");
         lua_pushnumber(state, pet->repleteness);
         lua_setfield(state, -2, "repleteness");
-        lua_pushboolean(state, game::pet::IsDead(*pet) ? 1 : 0);
+        lua_pushboolean(state, game::pet::IsDead(*pet, now_millis) ? 1 : 0);
         lua_setfield(state, -2, "dead");
         lua_pushboolean(state, pet->active_state != 0 ? 1 : 0);
         lua_setfield(state, -2, "active");

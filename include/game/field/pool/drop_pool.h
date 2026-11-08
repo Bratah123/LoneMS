@@ -81,6 +81,8 @@ struct Drop {
   uint32_t source_id = 0;
   // DROP +152, which TryPickUpDropByPet 0x6F0A10 needs set
   bool pet_may_pick_up = true;
+  // False for a drop a skill consumes, which nobody picks up
+  bool pickable = true;
   // Where it lands, on a foothold whenever the field has one under it
   int16_t x = 0;
   int16_t y = 0;
@@ -102,6 +104,9 @@ struct Drop {
   [[nodiscard]] bool IsOwnershipOver(DropClock::time_point now) const;
   [[nodiscard]] bool CanPickUp(uint32_t character_id,
                                DropClock::time_point now) const;
+  // A skill's drop: the owner's item with the skill as its LP 840 source
+  [[nodiscard]] bool IsSkillOwnedBy(uint32_t character_id, int32_t item,
+                                    uint32_t source) const;
 };
 
 struct DropPoint {
@@ -135,6 +140,13 @@ class DropPool {
   // Removes the drop and sends LP 842 to everyone who could see it
   void Remove(ObjectId id, DropLeaveType type, uint32_t picker_id,
               const UserPool& users, uint32_t pet_index = 0);
+  // LP 842 kExplode with OnDropLeaveField 0x6F1B60's u16 delay
+  void Explode(ObjectId id, uint32_t picker_id, std::chrono::milliseconds delay,
+               const UserPool& users);
+  [[nodiscard]] size_t CountSkillOwned(uint32_t owner_id, int32_t item_id,
+                                       uint32_t source_id) const;
+  [[nodiscard]] std::optional<ObjectId> FindOldestSkillOwned(
+      uint32_t owner_id, int32_t item_id, uint32_t source_id) const;
 
   [[nodiscard]] const Drop* Find(ObjectId id) const { return drops_.Find(id); }
   [[nodiscard]] std::span<const Drop> drops() const { return drops_.objects(); }

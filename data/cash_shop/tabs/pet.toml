@@ -142,3 +142,17 @@ commodity = [
   { sn = 10000813, item = 5191003, price = 500, priority = 9, class = 0 },  # (-) Delete Automatic Pick-Up
   { sn = 10000814, item = 5191004, price = 500, priority = 88, class = 0 },  # (-) Delete Pick up Leftover Item & Meso
 ]
+
+# ------------------------------------------------------------
+# Pet > Android (6)
+# ------------------------------------------------------------
+[[sub]]
+name = "Android"
+commodity = [
+  { sn = 40300002, item = 5530292, price = 3500, priority = 50, pb_point = 30, pb_gift = 30, class = 4 },  # Schooldroid (M) Coupon
+  { sn = 40300003, item = 5530293, price = 3500, priority = 50, pb_point = 30, pb_gift = 30, class = 4 },  # Schooldroid (F) Coupon
+  { sn = 10002467, item = 5532124, price = 3500, priority = 50, pb_point = 30, pb_gift = 30, class = 4 },  # Succubus Android Coupon
+  { sn = 10002468, item = 5532164, price = 3500, priority = 50, pb_point = 30, pb_gift = 30, class = 4 },  # Succubus Android Coupon
+  { sn = 10002466, item = 5530608, price = 1900, priority = 60, pb_point = 30, pb_gift = 30, class = 2 },  # Electronic Heart Voucher
+  { sn = 10002226, item = 5700000, price = 1200, priority = 80, pb_point = 30, pb_gift = 30, class = 2 },  # Android Naming Coupon
+]

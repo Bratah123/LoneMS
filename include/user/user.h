@@ -8,6 +8,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <expected>
+#include <initializer_list>
 #include <memory>
 #include <optional>
 #include <span>
@@ -52,6 +53,7 @@
 #include "game/skill/skill_event.h"
 #include "game/skill/skill_handler.h"
 #include "game/skill/skill_level.h"
+#include "game/skill_pet/skill_pet.h"
 #include "game/stat/real_equip.h"
 #include "game/stat/secondary_stat.h"
 #include "game/stat/temporary_stat.h"
@@ -255,6 +257,49 @@ enum class TrunkSaveState : uint8_t {
   kUnsaved,
 };
 
+// What a user is in the middle of, for User::Busy
+enum class UserActivity : uint16_t {
+  kConversation = 1U << 0U,
+  kShop = 1U << 1U,
+  kTrunk = 1U << 2U,
+  kTrunkMove = 1U << 3U,
+  kLinkSkillRequest = 1U << 4U,
+  kMiniRoom = 1U << 5U,
+  kMiniRoomSave = 1U << 6U,
+  kRewardBoxClaim = 1U << 7U,
+  kDirectionMode = 1U << 8U,
+  kInGameDirectionMode = 1U << 9U,
+  kStoreBank = 1U << 10U,
+};
+
+inline constexpr std::array kUserActivities{UserActivity::kConversation,
+                                            UserActivity::kShop,
+                                            UserActivity::kTrunk,
+                                            UserActivity::kTrunkMove,
+                                            UserActivity::kLinkSkillRequest,
+                                            UserActivity::kMiniRoom,
+                                            UserActivity::kMiniRoomSave,
+                                            UserActivity::kRewardBoxClaim,
+                                            UserActivity::kDirectionMode,
+                                            UserActivity::kInGameDirectionMode,
+                                            UserActivity::kStoreBank};
+
+// The activities one request is refused for. The rest it tolerates
+class UserActivities {
+ public:
+  constexpr UserActivities(const std::initializer_list<UserActivity> list) {
+    for (const UserActivity activity : list) {
+      bits_ = static_cast<uint16_t>(bits_ | std::to_underlying(activity));
+    }
+  }
+  [[nodiscard]] constexpr bool Has(const UserActivity activity) const {
+    return (bits_ & std::to_underlying(activity)) != 0;
+  }
+
+ private:
+  uint16_t bits_ = 0;
+};
+
 // The guarded LP 1087 a move answers with once it is saved
 struct TrunkReply {
   game::constants::TrunkResult result =
@@ -302,6 +347,10 @@ class User : public std::enable_shared_from_this<User> {
 
   [[nodiscard]] UserState state() const { return state_; }
   void set_state(UserState state) { state_ = state; }
+  // Only OnEnterField sets kInField, with the field, and OnLeaveField ends both
+  [[nodiscard]] bool in_field() const {
+    return state_ == UserState::kInField && field_ != nullptr;
+  }
 
   [[nodiscard]] const game::character::CharacterData& character_data() const {
     assert(character_data_ != nullptr);
@@ -494,6 +543,9 @@ class User : public std::enable_shared_from_this<User> {
     conversation_ = handle;
   }
   void clear_conversation() { conversation_.reset(); }
+  [[nodiscard]] bool IsDoing(UserActivity activity) const;
+  // True while any of the blockers runs
+  [[nodiscard]] bool Busy(UserActivities blockers) const;
 
   [[nodiscard]] bool dirty() const { return edit_seq_ > saved_edit_seq_; }
   void MarkDirty() { ++edit_seq_; }
@@ -501,12 +553,13 @@ class User : public std::enable_shared_from_this<User> {
   void MarkSaved(const uint64_t seq) {
     saved_edit_seq_ = std::max(saved_edit_seq_, seq);
   }
-  [[nodiscard]] uint64_t in_flight_save_edit_seq() const {
-    return in_flight_save_edit_seq_;
+  // The edit_seq the save covers. Autosave skips the user until each finishes
+  [[nodiscard]] uint64_t BeginSave() {
+    ++saves_in_flight_;
+    return edit_seq_;
   }
-  void set_in_flight_save_edit_seq(const uint64_t seq) {
-    in_flight_save_edit_seq_ = seq;
-  }
+  void FinishSave(uint64_t edit_seq, bool committed);
+  [[nodiscard]] bool save_in_flight() const { return saves_in_flight_ != 0; }
   [[nodiscard]] std::chrono::steady_clock::time_point last_snapshot_at() const {
     return last_snapshot_at_;
   }
@@ -663,7 +716,7 @@ class User : public std::enable_shared_from_this<User> {
   // LP 600, which also clears the client's visited direction nodes
   void SetInGameDirectionMode(bool set, const InGameDirectionFrame& frame = {});
   [[nodiscard]] bool in_game_direction_mode() const {
-    return direction_state_.in_game_direction_mode;
+    return direction_state_.in_game_direction.has_value();
   }
   // LP 640 ForcedFlip. False while the in-game direction mode is off
   bool SetForcedFlip(InGameForcedFlip flip);
@@ -938,6 +991,10 @@ class User : public std::enable_shared_from_this<User> {
   // nova's opens the repeat when no CP 229 did, once per repeat. No reply
   void OnSkillEffectRequest(const game::combat::SkillEffectRequest& request,
                             std::chrono::steady_clock::time_point now);
+  // CP 474 on the open repeat: kRepeatSkillState, then LP 574 when accepted
+  void OnRepeatSkillStateRequest(
+      const game::combat::RepeatSkillStateRequest& request,
+      std::chrono::steady_clock::time_point now);
   // False while the skill cools down, else starts its cooltime with LP 745
   [[nodiscard]] bool TakeSkillCooltime(
       const wz::SkillEntry& skill, int32_t level,
@@ -1035,7 +1092,9 @@ class User : public std::enable_shared_from_this<User> {
   const game::summoned::Summoned* AddSummoned(
       const wz::SkillEntry& skill, int32_t level,
       const game::summoned::SummonedPosition& position,
-      game::summoned::SummonedType type);
+      game::summoned::SummonedType type,
+      const std::optional<game::summoned::SummonedBounds>& bounds =
+          std::nullopt);
   // Removes one summon the user owns, with its kSummonedRemoved hooks
   bool RemoveSummonedById(game::field::ObjectId summoned_id,
                           game::summoned::SummonedLeaveType leave);
@@ -1060,10 +1119,33 @@ class User : public std::enable_shared_from_this<User> {
   void PlaceCompanion(int32_t npc_template_id);
   void MoveCompanion(int16_t x, int16_t y, uint16_t foothold,
                      uint8_t move_action);
-  // Whether a click on the companion opens this NPC
+  // Whether the companion or the skill pet stands for this NPC
   [[nodiscard]] bool HasCompanionNpc(int32_t npc_template_id) const;
   // CP 513 accepted: the vehicle newcomers see and LP 559 to the others
   void OnDragonGlide(game::constants::DragonGlideMode mode, int32_t vehicle_id);
+  // Its class takes the object away, the FoxMan when its stat ended
+  void RemoveCompanion();
+  // CP 521: the kFoxManActionSet hooks, then LP 509. nullopt: malformed
+  void OnFoxManActionSetUseRequest(
+      const std::optional<game::skill::SkillEventData::FoxManActionSet>&
+          request);
+
+  // The CSkillPet ZMap OnSkillPetPacket 0x1418790 reads, one per user
+  [[nodiscard]] const std::optional<game::skill_pet::SkillPet>& skill_pet()
+      const {
+    return skill_pet_;
+  }
+  // At the user, standing with the user's facing. Its class places it
+  void PlaceSkillPet(uint32_t key, int32_t template_id,
+                     game::skill_pet::SkillPetState state,
+                     int32_t npc_template_id);
+  // False without a skill pet or when it already has the state
+  [[nodiscard]] bool SetSkillPetState(game::skill_pet::SkillPetState state);
+  void MoveSkillPet(int16_t x, int16_t y, int16_t foothold,
+                    uint8_t move_action);
+  // False within kSkillPetActionInterval of the last relayed CP 496
+  [[nodiscard]] bool TakeSkillPetAction(
+      std::chrono::steady_clock::time_point now);
 
   // CUser+0x8DB4: the android the client draws, which only LP 502 creates
   [[nodiscard]] const std::optional<game::android::Android>& android() const {
@@ -1188,6 +1270,8 @@ class User : public std::enable_shared_from_this<User> {
                      const std::shared_ptr<const game::shop::ShopInfo>& shops);
   // CP 172 after its LP 240, so each ends in LP 42 byte 0
   void OnCashPetFoodUse(int16_t position, int32_t item_id);
+  // CP 172 type 72: trades a 553 box for one of its Item.wz reward lines
+  void OnRewardBoxCashItemUse(int16_t position, int32_t item_id);
   // CUIKarmaDlg::_SendConsumeCashItemUseRequest 0x10438E0: Scissors of Karma
   void OnKarmaScissorsUse(int16_t position, int32_t item_id,
                           uint32_t target_tab, uint32_t target_position);
@@ -1918,6 +2002,7 @@ class User : public std::enable_shared_from_this<User> {
   std::chrono::steady_clock::time_point last_poison_tick_;
   std::optional<game::familiar::Familiar> familiar_;
   std::optional<game::companion::Companion> companion_;
+  std::optional<game::skill_pet::SkillPet> skill_pet_;
   std::optional<game::android::Android> android_;
   game::pet::PetSlots pets_;
   std::chrono::steady_clock::time_point next_pet_update_at_;
@@ -1929,7 +2014,6 @@ class User : public std::enable_shared_from_this<User> {
   std::chrono::steady_clock::time_point last_familiar_summon_;
   std::chrono::steady_clock::time_point last_familiar_rename_;
   std::chrono::steady_clock::time_point last_familiar_fatigue_send_;
-  bool familiar_fatigue_pending_ = false;
   uint8_t field_key_ = 0;
   // The field a played Effect.wz scene sends the client to, and from when
   struct ReservedTransfer {
@@ -1938,10 +2022,11 @@ class User : public std::enable_shared_from_this<User> {
   };
   std::optional<ReservedTransfer> reserved_transfer_;
   DirectionState direction_state_;
+  // The engine's on_close clears it, so a held handle is always open
   std::optional<script::ConversationHandle> conversation_;
   uint64_t edit_seq_ = 0;
   uint64_t saved_edit_seq_ = 0;
-  uint64_t in_flight_save_edit_seq_ = 0;
+  uint32_t saves_in_flight_ = 0;
   std::chrono::steady_clock::time_point last_snapshot_at_;
   std::optional<int32_t> active_damage_skin_;
   std::chrono::steady_clock::time_point last_nick_item_change_;
@@ -1978,11 +2063,14 @@ class User : public std::enable_shared_from_this<User> {
     std::optional<uint32_t> mini_game_seed;
     int64_t fail_streak_sn = 0;
     int32_t fail_streak = 0;
+    struct PendingRoll {
+      bool success = false;
+    };
     // A hammer roll waiting for the CP 848 or 849 that ends its gauge
-    std::optional<bool> gold_hammer_success;
-    std::optional<bool> vicious_hammer_success;
+    std::optional<PendingRoll> gold_hammer_roll;
+    std::optional<PendingRoll> vicious_hammer_roll;
     // A socket creator roll waiting for the CP 170 that ends its gauge
-    std::optional<bool> socket_create_success;
+    std::optional<PendingRoll> socket_create_roll;
   };
   EquipmentEnchantSession enchant_session_;
   game::chat::ChatHelper chat_helper_;

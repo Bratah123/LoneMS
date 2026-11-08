@@ -12,8 +12,13 @@
 #include "game/character/character_stat.h"
 #include "game/stat/character_temporary_stat.h"
 
+namespace lonems::util {
+class Rng;
+}  // namespace lonems::util
+
 namespace lonems::wz {
 class ItemInfo;
+struct ItemReward;
 class ItemTemplate;
 }  // namespace lonems::wz
 
@@ -121,6 +126,16 @@ inline constexpr int32_t kNormalHealRate = 100;
 
 // Startup: how many CP 160 timed items are fully mapped, and the keys left
 void LogItemBuffCoverage(const wz::ItemInfo& items);
+
+// get_cashslot_item_type 0x55A1D0 case 553: thousands digit 0 or 2 is type 72
+[[nodiscard]] constexpr bool IsRewardBoxCashItem(const int32_t item_id) {
+  const int32_t kind = item_id / 1000 % 10;
+  return item_id / 10000 == 553 && (kind == 0 || kind == 2);
+}
+
+// One line picked by prob against the sum of all lines, nullptr for none
+[[nodiscard]] const wz::ItemReward* RollItemReward(
+    std::span<const wz::ItemReward> rewards, util::Rng& rng);
 
 }  // namespace lonems::game::item
 

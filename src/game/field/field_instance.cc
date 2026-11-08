@@ -26,6 +26,7 @@
 #include "net/packets/field/field_packet.h"
 #include "user/user.h"
 #include "util/log.h"
+#include "util/scope_exit.h"
 #include "wz/field_info.h"
 
 namespace lonems::game::field {
@@ -83,6 +84,22 @@ FieldInstance::FieldInstance(const InstanceId id, FieldInstanceConfig config,
 
 FieldInstance::~FieldInstance() = default;
 
+FieldInstanceState FieldInstance::state() const {
+  if (!ending_) {
+    return FieldInstanceState::kOpen;
+  }
+  return ending_->step == CloseStep::kClosed ? FieldInstanceState::kClosed
+                                             : FieldInstanceState::kClosing;
+}
+
+size_t FieldInstance::user_count() const {
+  size_t count = 0;
+  for (const std::unique_ptr<Field>& field : fields_) {
+    count += field->user_pool().users().size();
+  }
+  return count;
+}
+
 bool FieldInstance::Contains(const int32_t field_id) const {
   return std::ranges::find(config_.field_ids, field_id) !=
          config_.field_ids.end();
@@ -130,7 +147,7 @@ user::User* FieldInstance::FindUser(const uint32_t character_id) const {
 
 std::vector<user::User*> FieldInstance::users() const {
   std::vector<user::User*> inside;
-  inside.reserve(user_count_);
+  inside.reserve(user_count());
   for (const int32_t field_id : config_.field_ids) {
     if (const Field* field = FindField(field_id)) {
       for (user::User* user : field->user_pool().users()) {
@@ -221,9 +238,9 @@ size_t FieldInstance::DrainEncounterActions(const FieldClock::time_point now) {
   if (draining_encounter_ || encounter_actions_.empty()) {
     return 0;
   }
-  draining_encounter_ = true;
   size_t applied = 0;
-  try {
+  {
+    const util::ScopedFlag draining(draining_encounter_);
     while (std::optional<EncounterActionBody> action =
                encounter_actions_.Pop()) {
       if (applied == constants::kMaxEncounterActionsPerDrain) {
@@ -237,11 +254,7 @@ size_t FieldInstance::DrainEncounterActions(const FieldClock::time_point now) {
       ++applied;
       ApplyEncounterAction(*action, now);
     }
-  } catch (...) {
-    draining_encounter_ = false;
-    throw;
   }
-  draining_encounter_ = false;
   if (const size_t refused = encounter_actions_.TakeRefused(); refused > 0) {
     util::LogWarn(
         "[Instance {}] {}: {} encounter actions refused, the queue was full",
@@ -265,13 +278,10 @@ void FieldInstance::ApplyEncounterAction(const EncounterActionBody& action,
             SetTimeLimit(body.limit, now);
           }
         } else if constexpr (std::is_same_v<T, EncounterEnd>) {
-          if (encounter_ == nullptr || encounter_->ended_) {
+          if (encounter_ == nullptr || encounter_->ended()) {
             return;
           }
-          encounter_->ended_ = true;
-          for (const std::unique_ptr<Field>& field : fields_) {
-            field->mob_pool().set_report_all_spawns(false);
-          }
+          MarkEncounterEnded();
           util::LogInfo("[Instance {}] {}: encounter {} ended, {}", id_,
                         config_.name, encounter_name,
                         EncounterResultName(body.result));
@@ -365,10 +375,17 @@ void FieldInstance::DeliverEncounterEnds() {
   }
 }
 
+void FieldInstance::MarkEncounterEnded() {
+  encounter_->phase_ = EncounterPhase::kEnded;
+  for (const std::unique_ptr<Field>& field : fields_) {
+    field->mob_pool().set_report_all_spawns(false);
+  }
+}
+
 void FieldInstance::FailRunningEncounter(const FieldInstanceEndReason reason,
                                          const FieldClock::time_point now) {
   DeliverEncounterEnds();
-  if (encounter_ == nullptr || encounter_->ended_) {
+  if (encounter_ == nullptr || encounter_->ended()) {
     return;
   }
   EncounterContext context(*this, now);
@@ -381,10 +398,10 @@ void FieldInstance::FailRunningEncounter(const FieldInstanceEndReason reason,
   }
   // An End the close hook applied reaches the owner here, not in the tick
   DeliverEncounterEnds();
-  if (encounter_->ended_) {
+  if (encounter_->ended()) {
     return;
   }
-  encounter_->ended_ = true;
+  MarkEncounterEnded();
   util::LogInfo(
       "[Instance {}] {}: encounter {} failed, the instance closes ({})", id_,
       config_.name, encounter_->name(), FieldInstanceEndReasonName(reason));
@@ -401,7 +418,6 @@ void FieldInstance::FailRunningEncounter(const FieldInstanceEndReason reason,
 
 void FieldInstance::OnUserEntered(const user::User& user,
                                   const int32_t field_id) {
-  ++user_count_;
   if (events_.size() >= kMaxQueuedInstanceEvents) {
     events_.pop_front();
   }
@@ -411,10 +427,7 @@ void FieldInstance::OnUserEntered(const user::User& user,
 
 void FieldInstance::OnUserLeft(const user::User& user, const int32_t field_id,
                                const FieldClock::time_point now) {
-  if (user_count_ > 0) {
-    --user_count_;
-  }
-  if (user_count_ == 0) {
+  if (user_count() == 0) {
     empty_since_ = now;
   }
   if (events_.size() >= kMaxQueuedInstanceEvents) {
@@ -470,13 +483,12 @@ void FieldInstance::QueueWarp(const InstanceWarp& warp) {
 }
 
 void FieldInstance::Finish(const FieldInstanceEndReason reason) {
-  if (state_ != FieldInstanceState::kOpen) {
+  if (!open()) {
     return;
   }
-  state_ = FieldInstanceState::kClosing;
-  end_reason_ = reason;
+  ending_ = Ending{.reason = reason};
   util::LogInfo("[Instance {}] {} closing: {} ({} users inside)", id_,
-                config_.name, FieldInstanceEndReasonName(reason), user_count_);
+                config_.name, FieldInstanceEndReasonName(reason), user_count());
 }
 
 void FieldInstance::Update(const FieldClock::time_point now) {
@@ -498,8 +510,8 @@ void FieldInstance::Update(const FieldClock::time_point now) {
     FireTimers(now);
     DrainEvents(now);
   }
-  if (state_ == FieldInstanceState::kClosing) {
-    Close(now);
+  if (ending_ && ending_->step != CloseStep::kClosed) {
+    Close(*ending_, now);
   }
 }
 
@@ -508,7 +520,7 @@ void FieldInstance::CheckDeadlines(const FieldClock::time_point now) {
     Finish(FieldInstanceEndReason::kTimeLimit);
   } else if (now >= created_ + kFieldInstanceMaxLifetime) {
     Finish(FieldInstanceEndReason::kMaxLifetime);
-  } else if (user_count_ == 0 &&
+  } else if (user_count() == 0 &&
              now - empty_since_ >= kFieldInstanceEmptyGrace) {
     Finish(FieldInstanceEndReason::kEmpty);
   }
@@ -584,15 +596,14 @@ void FieldInstance::RunWarps(const FieldClock::time_point now) {
   }
 }
 
-void FieldInstance::Close(const FieldClock::time_point now) {
-  if (!end_hook_run_) {
-    end_hook_run_ = true;
-    FailRunningEncounter(
-        end_reason_.value_or(FieldInstanceEndReason::kFinished), now);
+void FieldInstance::Close(Ending& ending, const FieldClock::time_point now) {
+  if (ending.step == CloseStep::kEndHooks) {
+    ending.step = CloseStep::kWarpOut;
+    const FieldInstanceEndReason reason = ending.reason;
+    FailRunningEncounter(reason, now);
     if (owner_ != nullptr) {
       try {
-        owner_->OnEnd(*this,
-                      end_reason_.value_or(FieldInstanceEndReason::kFinished));
+        owner_->OnEnd(*this, reason);
       } catch (const std::exception& error) {
         util::LogError("[Instance {}] {}: the end hook threw: {}", id_,
                        config_.name, error.what());
@@ -607,11 +618,10 @@ void FieldInstance::Close(const FieldClock::time_point now) {
   events_.clear();
   timers_.clear();
   warps_.clear();
-  if (user_count_ == 0 &&
-      std::ranges::all_of(fields_, [](const std::unique_ptr<Field>& field) {
+  if (std::ranges::all_of(fields_, [](const std::unique_ptr<Field>& field) {
         return field->empty();
       })) {
-    state_ = FieldInstanceState::kClosed;
+    ending.step = CloseStep::kClosed;
   }
 }
 

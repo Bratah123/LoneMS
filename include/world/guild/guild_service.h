@@ -14,6 +14,7 @@
 #include <string>
 #include <string_view>
 #include <unordered_map>
+#include <variant>
 #include <vector>
 
 #include "db/database.h"
@@ -21,6 +22,7 @@
 #include "db/pending_money_repository.h"
 #include "net/packet.h"
 #include "user/character_save.h"
+#include "util/load_gate.h"
 #include "world/alliance/alliance_service.h"
 #include "world/guild/guild.h"
 #include "world/guild/guild_bbs.h"
@@ -235,11 +237,26 @@ class GuildService {
     uint32_t to_id = 0;
     GuildClock::time_point expires;
   };
+  struct NameReserved {
+    GuildClock::time_point expires;
+  };
+  struct CreateSaving {};
   struct PendingCreate {
     uint32_t character_id = 0;
     std::string name;
-    GuildClock::time_point expires;
-    bool saving = false;
+    std::variant<NameReserved, CreateSaving> phase;
+
+    [[nodiscard]] bool saving() const {
+      return std::holds_alternative<CreateSaving>(phase);
+    }
+    // A reservation CreateGuildAgree may still save
+    [[nodiscard]] bool reserved(const GuildClock::time_point now) const {
+      const auto* reservation = std::get_if<NameReserved>(&phase);
+      return reservation != nullptr && reservation->expires > now;
+    }
+    [[nodiscard]] bool HoldsName(const GuildClock::time_point now) const {
+      return saving() || reserved(now);
+    }
   };
   // An LP 104 type 41 offer the target may accept once
   struct PendingSummon {
@@ -310,6 +327,8 @@ class GuildService {
   void RemoveMember(Guild& guild, uint32_t character_id, bool kicked);
   void Disband(Guild& guild);
   void DropInvites(uint32_t character_id);
+  // Drops the character's name reservation, never a create being saved
+  void EraseReservation(uint32_t character_id);
   void AddPoint(Guild& guild, int32_t point);
   void AddCommitment(Guild& guild, GuildMemberState& member, int64_t exp);
 
@@ -328,9 +347,7 @@ class GuildService {
   std::vector<GuildMailbox*> mailboxes_;
 
   std::atomic<size_t> posted_client_requests_ = 0;
-  bool loaded_ = false;
-  bool load_failed_ = false;
-  std::vector<std::function<void()>> queued_;
+  util::LoadGate load_gate_{kMaxQueuedGuildRequests};
   uint32_t next_guild_id_ = 1;
   // Sorted by guild id
   std::vector<std::unique_ptr<Guild>> guilds_;

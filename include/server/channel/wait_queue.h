@@ -6,6 +6,7 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <unordered_map>
 #include <vector>
 
@@ -66,17 +67,24 @@ class WaitQueue {
     [[nodiscard]] bool Has(uint32_t character_id) const;
   };
 
+  // The group asked SP 11164, and the members that answered ready
+  struct ReadyCheck {
+    std::vector<Entry> matched;
+    std::vector<uint32_t> ready_ids;
+    WaitQueueClock::time_point deadline;
+
+    [[nodiscard]] bool IsReady(uint32_t character_id) const;
+    [[nodiscard]] bool IsReady(const Entry& entry) const;
+    [[nodiscard]] bool AllReady() const;
+  };
+
   struct Line {
     const wz::WaitingLinesBossGradeInfo* grade = nullptr;
     uint32_t queue_type = 0;
     int32_t field_id = 0;
     uint8_t portal = 0;
     std::vector<Entry> waiting;
-    // The group asked SP 11164, while checking
-    std::vector<Entry> matched;
-    std::vector<uint32_t> ready_ids;
-    bool checking = false;
-    WaitQueueClock::time_point ready_deadline;
+    std::optional<ReadyCheck> ready_check;
   };
 
   struct Group {
@@ -96,7 +104,6 @@ class WaitQueue {
   void AfterMatchedLeft(Line& line, WaitQueueClock::time_point now);
   void TryMatch(Line& line, WaitQueueClock::time_point now);
   void EndReadyCheck(Line& line, WaitQueueClock::time_point now);
-  [[nodiscard]] static bool AllReady(const Line& line);
   void Enter(Line& line);
   void Tick();
   void ScheduleTick();

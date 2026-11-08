@@ -1,6 +1,7 @@
 #include "server/login/login_client.h"
 
 #include <chrono>
+#include <optional>
 #include <utility>
 #include <variant>
 
@@ -35,6 +36,16 @@ const account::Account* LoginClient::account() const {
     return &pin_accepted->account;
   }
   return nullptr;
+}
+
+std::optional<SessionId> LoginClient::session() const {
+  if (const auto* authenticated = std::get_if<LoginAuthenticated>(&state_)) {
+    return authenticated->session;
+  }
+  if (const auto* pin_accepted = std::get_if<LoginPinAccepted>(&state_)) {
+    return pin_accepted->session;
+  }
+  return std::nullopt;
 }
 
 void LoginClient::BeginRequest(const LoginRequest request) {

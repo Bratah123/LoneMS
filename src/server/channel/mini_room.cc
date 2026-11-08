@@ -43,6 +43,11 @@ using game::mini_room::EntrustedShopState;
 // CStoreBankDlg::OnPacket 0xD3D220 type 43 channel. No-shop field shows 4235
 constexpr uint8_t kNoShopChannel = 0;
 
+constexpr user::UserActivities kEntrustedShopCheckBlockers{
+    user::UserActivity::kMiniRoom, user::UserActivity::kMiniRoomSave};
+constexpr user::UserActivities kStoreBankBlockers{
+    user::UserActivity::kStoreBank, user::UserActivity::kMiniRoom};
+
 [[nodiscard]] int64_t EntrustedShopDurationMillis() {
   return std::chrono::duration_cast<std::chrono::milliseconds>(
              game::constants::kEntrustedShopDuration)
@@ -169,7 +174,7 @@ void CheckEntrustedShop(ChannelServer& server, user::User& user,
           game::constants::kEntrustedShopPermitType ||
       user.character_data().character_stat().level <
           game::constants::kEntrustedShopMinLevel ||
-      user.mini_room_sn() != 0 || user.mini_room_save_in_flight()) {
+      user.Busy(kEntrustedShopCheckBlockers)) {
     refuse(EntrustedShopCheckResult::kUnavailable);
     return;
   }
@@ -220,7 +225,7 @@ void OpenStoreBank(ChannelServer& server, user::User& user,
       field != nullptr ? field->npc_pool().Find(user.selected_npc_object_id())
                        : nullptr;
   if (npc == nullptr || npc->template_id() != npc_template_id ||
-      user.store_bank() != nullptr || user.mini_room_sn() != 0) {
+      user.Busy(kStoreBankBlockers)) {
     util::LogDebug("[MiniRoom] {} cannot open Fredrick {}", user.character_id(),
                    npc_template_id);
     return;
@@ -253,7 +258,7 @@ void OpenStoreBank(ChannelServer& server, user::User& user,
                 npc_template_id, found.shop.field_id, found.shop.channel));
             return;
           }
-          if (loaded.store_bank() != nullptr || loaded.mini_room_sn() != 0) {
+          if (loaded.Busy(kStoreBankBlockers)) {
             return;
           }
           game::mini_room::StoreBankSession session{

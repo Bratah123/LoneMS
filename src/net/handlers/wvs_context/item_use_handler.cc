@@ -7,6 +7,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 
 #include "db/cash_shop_repository.h"
 #include "db/database.h"
@@ -22,6 +23,7 @@
 #include "game/inventory/inventory.h"
 #include "game/item/item.h"
 #include "game/item/item_upgrade.h"
+#include "game/item/item_use.h"
 #include "game/pet/pet.h"
 #include "net/packet.h"
 #include "net/packet_handler.h"
@@ -65,8 +67,9 @@ bool UseUpgradeCashItem(user::User& client, net::InPacket& packet,
       const auto equip_position = static_cast<int32_t>(packet.Decode4());
       const bool valid =
           !packet.failed() &&
-          equip_tab ==
-              static_cast<int32_t>(game::inventory::InventoryType::kEquip) &&
+          std::cmp_equal(
+              equip_tab,
+              std::to_underlying(game::inventory::InventoryType::kEquip)) &&
           equip_position >= std::numeric_limits<int16_t>::min() &&
           equip_position <= std::numeric_limits<int16_t>::max();
       client.OnViciousHammerUseRequest(
@@ -135,8 +138,8 @@ const game::item::ItemSlot* FindItemSpeakerItem(const user::User& client,
                                                 const uint32_t tab,
                                                 const int32_t position) {
   using game::inventory::InventoryType;
-  if (tab < static_cast<uint32_t>(InventoryType::kEquip) ||
-      tab > static_cast<uint32_t>(InventoryType::kCash) ||
+  if (tab < static_cast<uint32_t>(std::to_underlying(InventoryType::kEquip)) ||
+      tab > static_cast<uint32_t>(std::to_underlying(InventoryType::kCash)) ||
       position < std::numeric_limits<int16_t>::min() ||
       position > std::numeric_limits<int16_t>::max()) {
     return nullptr;
@@ -330,6 +333,11 @@ LONEMS_PACKET_HANDLER(ChannelServer,
       UseCubeCashItem(client, packet, position, item_id) ||
       UseNebuliteCashItem(client, packet, position, item_id) ||
       UseSpeakerCashItem(server, client, packet, position, item_id)) {
+    return;
+  }
+  if (game::item::IsRewardBoxCashItem(item_id)) {
+    client.OnRewardBoxCashItemUse(packet.failed() ? int16_t{0} : position,
+                                  item_id);
     return;
   }
   if (const wz::ItemTemplate* item = wz::ItemInfo::Get().GetItem(item_id);

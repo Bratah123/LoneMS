@@ -34,6 +34,21 @@ std::optional<int32_t> ParseId(const std::string_view text) {
   return value;
 }
 
+// get_cashslot_item_type 0x55A1D0 case 553: CP 172 type 72 opens its reward
+constexpr int32_t kRewardBoxBundle = 553;
+
+// Five 553 boxes store a reward id as 2432485 then a literal backslash r n
+int32_t GetLeadingInt(const WzProperty value) {
+  if (value.type() != WzNodeType::kString) {
+    return value.GetInt(0);
+  }
+  const std::string_view text = value.GetString();
+  int32_t parsed = 0;
+  const auto [end, error] =
+      std::from_chars(text.data(), text.data() + text.size(), parsed);
+  return error == std::errc{} ? parsed : 0;
+}
+
 std::optional<int32_t> ParseImageId(std::string_view name) {
   if (!name.ends_with(".img")) {
     return std::nullopt;
@@ -215,7 +230,7 @@ struct Range {
 // Sorts one item's values by field. Duplicate names read the same node
 template <typename Field, typename Value>
 Range Finish(std::vector<ItemValue<Field, Value>>& values, const size_t first) {
-  auto slice = std::span(values).subspan(first);
+  const auto slice = std::span(values).subspan(first);
   std::ranges::stable_sort(slice, {}, &ItemValue<Field, Value>::field);
   const auto [new_end, old_end] =
       std::ranges::unique(slice, {}, &ItemValue<Field, Value>::field);
@@ -425,6 +440,7 @@ ItemInfo ItemInfo::Load(const WzPackage& item_wz, const WzPackage& character_wz,
   builder.Finalize();
   info.LoadSetItemInfo(etc_wz.root()["SetItemInfo.img"]);
   info.LoadEquipAdditions();
+  info.LoadItemRewards();
   info.LoadGrowthOptions();
   info.LoadDamageByEquipUpgrade(etc_wz.root()["DamageByEquipUpgrade.img"]);
   return info;
@@ -1029,6 +1045,53 @@ std::span<const EquipUpgradeItem> ItemInfo::GetEquipUpgradeItems(
   const auto [first, last] = std::ranges::equal_range(
       equip_upgrade_items_, item_id, {}, &EquipUpgradeItem::item_id);
   return {first, last};
+}
+
+std::span<const ItemReward> ItemInfo::GetItemRewards(
+    const int32_t item_id) const {
+  const auto found = std::ranges::lower_bound(item_reward_lists_, item_id, {},
+                                              &ItemRewardList::item_id);
+  return found != item_reward_lists_.end() && found->item_id == item_id
+             ? found->rewards
+             : std::span<const ItemReward>{};
+}
+
+void ItemInfo::LoadItemRewards() {
+  std::vector<std::pair<size_t, size_t>> ranges;
+  for (const ItemTemplate& item : items_) {
+    const WzProperty reward_dir = item.property()["reward"];
+    if (item.item_id() / 10000 != kRewardBoxBundle || !reward_dir.valid()) {
+      continue;
+    }
+    const size_t first = item_rewards_.size();
+    for (const WzProperty line : reward_dir) {
+      const ItemReward reward{.item_id = GetLeadingInt(line["item"]),
+                              .count = line.GetInt("count", 1),
+                              .prob = line.GetInt("prob", 0),
+                              .period = line.GetInt("period", 0),
+                              .effect = line["Effect"].GetString()};
+      if (reward.item_id <= 0 || reward.count <= 0 || reward.prob <= 0 ||
+          reward.period < 0 || GetItem(reward.item_id) == nullptr) {
+        util::LogWarn(
+            "[WZ] item {} reward {} skipped: item {} count {} prob {}",
+            item.item_id(), line.name(), reward.item_id, reward.count,
+            reward.prob);
+        continue;
+      }
+      item_rewards_.push_back(reward);
+    }
+    if (item_rewards_.size() > first) {
+      item_reward_lists_.push_back({.item_id = item.item_id(), .rewards = {}});
+      ranges.emplace_back(first, item_rewards_.size() - first);
+    }
+  }
+  item_rewards_.shrink_to_fit();
+  item_reward_lists_.shrink_to_fit();
+  for (size_t i = 0; i < item_reward_lists_.size(); ++i) {
+    item_reward_lists_[i].rewards =
+        std::span(item_rewards_).subspan(ranges[i].first, ranges[i].second);
+  }
+  std::ranges::sort(item_reward_lists_, {}, &ItemRewardList::item_id);
 }
 
 namespace {

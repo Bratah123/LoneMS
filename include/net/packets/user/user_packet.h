@@ -9,6 +9,10 @@
 
 #include "net/packet.h"
 
+namespace lonems::game::combat {
+struct AttackPoint;
+}  // namespace lonems::game::combat
+
 namespace lonems::game::field {
 struct B2BodyRequest;
 }  // namespace lonems::game::field
@@ -24,6 +28,10 @@ struct FinalAttackGrant;
 namespace lonems::game::stat {
 struct LarknessState;
 }  // namespace lonems::game::stat
+
+namespace lonems::game::summoned {
+struct SummonedBounds;
+}  // namespace lonems::game::summoned
 
 namespace lonems::net::packets::user {
 
@@ -324,6 +332,13 @@ struct SkillAffectedSelect {
 // 0x14659E0 case 28 -> an Effect.wz animation over the user
 [[nodiscard]] OutPacket UserEffectLocalAvatarOriented(std::string_view path);
 
+// 0x14659E0 case 19: u32 item sound, u8 shown, str UOL when shown
+[[nodiscard]] OutPacket UserEffectLocalLotteryUse(int32_t item_id,
+                                                  std::string_view effect);
+[[nodiscard]] OutPacket UserEffectRemoteLotteryUse(uint32_t character_id,
+                                                   int32_t item_id,
+                                                   std::string_view effect);
+
 struct FadeInOut {
   int32_t fade_in_ms = 0;
   int32_t hold_ms = 0;
@@ -405,6 +420,20 @@ struct FadeInOut {
 [[nodiscard]] OutPacket UserEffectRemoteCallOfTheHunter(
     uint32_t character_id, int32_t skill_id, int32_t character_level,
     int32_t skill_level, bool left, int16_t x, int16_t y);
+
+// What 0x14659E0 case 70 hands CUser::OnFoxManActionSetUsed 0x14468B0
+struct FoxManActionSetUsed {
+  uint16_t fox_man_type = 0;
+  // CFoxManInfo::GetEvent 0x8B8C90 number of the action set
+  uint32_t action_set = 0;
+  bool upgraded = false;
+  uint8_t skill_level = 0;
+};
+// Plays the action set on the user's FoxMan, on a local one only if forced
+[[nodiscard]] OutPacket UserEffectLocalFoxManActionSetUsed(
+    const FoxManActionSetUsed& used, bool force);
+[[nodiscard]] OutPacket UserEffectRemoteFoxManActionSetUsed(
+    uint32_t character_id, const FoxManActionSetUsed& used);
 // 0x14C47F0: SetExclRequestSent(0), then the LP 607 body
 [[nodiscard]] OutPacket IncComboResponseByComboRecharge(int32_t combo);
 
@@ -420,6 +449,19 @@ struct FadeInOut {
 [[nodiscard]] OutPacket UserB2BodyResult(uint32_t owner_id, int32_t field_id,
                                          const game::field::B2BodyRequest& body,
                                          int32_t life_ms);
+
+// CUser::OnRepeatSkillControl 0x14635A0: u32 skill, u8 unread, u8 level, state
+[[nodiscard]] OutPacket RepeatSkillControl(uint32_t character_id,
+                                           int32_t skill_id, uint8_t level,
+                                           uint8_t state);
+// CUser::OnKishinShoukanBounds 0x14188F0 from OnUserCommonPacket 0x155CF40
+[[nodiscard]] OutPacket KishinShoukanBounds(
+    uint32_t owner_id, uint32_t summoned_a, uint32_t summoned_b,
+    const game::summoned::SummonedBounds& bounds);
+// CUserLocal::OnSoulBombAttack 0x1544910: one 42100007 rect per point
+[[nodiscard]] OutPacket UserSoulBombAttack(
+    std::chrono::milliseconds delay,
+    std::span<const game::combat::AttackPoint> points);
 
 }  // namespace lonems::net::packets::user
 

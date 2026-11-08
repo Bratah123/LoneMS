@@ -10,6 +10,10 @@
 #include "game/guild/guild_mark.h"
 #include "net/packet.h"
 
+namespace lonems::game::skill {
+class SkillValues;
+}  // namespace lonems::game::skill
+
 namespace lonems::net::packets::user_remote {
 
 // The attacker as CUserRemote::OnAttack 0x1577640 shows it
@@ -20,16 +24,18 @@ struct RemoteAttacker {
   // The server position, for the points the attack packet lacks
   int16_t x = 0;
   int16_t y = 0;
+  // The attacker's hook values, which hold the Soul Bomb ticket
+  const game::skill::SkillValues* skill_values = nullptr;
 };
 
 // CUserRemote::OnAttack 0x1577640: LP 531 / 532 / 533 / 534 by attack type
 [[nodiscard]] OutPacket UserAttack(const RemoteAttacker& attacker,
                                    const game::combat::AttackRequest& request);
 
-// CUserRemote::OnHit 0x1578FA0
+// CUserRemote::OnHit 0x1578FA0. The stance skill is GetStanceSkillId's
 [[nodiscard]] OutPacket UserHit(uint32_t character_id,
                                 const game::combat::HitRequest& hit,
-                                int32_t damage);
+                                int32_t damage, int32_t stance_skill_id);
 
 // CUserRemote::OnSkillPrepare 0x1569740
 [[nodiscard]] OutPacket UserSkillPrepare(

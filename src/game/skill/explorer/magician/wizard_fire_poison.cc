@@ -53,6 +53,12 @@ constexpr size_t kMaxOwnIgniteAreas = 8;
 constexpr int32_t kIgniteSkill = SkillIdValue(SkillId::kWizardFirePoisonIgnite);
 constexpr int32_t kPoisonMistSkill =
     SkillIdValue(SkillId::kMageFirePoisonPoisonMist);
+constexpr int32_t kFlameHazeSkill =
+    SkillIdValue(SkillId::kArchmageFirePoisonFlameHaze);
+// The FlameHazeMark slots of 2121011
+constexpr size_t kFlameHazeTimeValue = 0;
+constexpr size_t kFlameHazePointValue = 1;
+constexpr size_t kFlameHazeHasPointValue = 2;
 
 struct HitBox {
   int16_t left = std::numeric_limits<int16_t>::max();
@@ -129,6 +135,36 @@ field::FieldPoint UnpackSkillValuePoint(const int64_t packed) {
       .x = static_cast<int16_t>(static_cast<uint16_t>(bits)),
       .y = static_cast<int16_t>(
           static_cast<uint16_t>(bits >> kHitBoxFieldBits))};
+}
+
+void SetFlameHazeMark(user::User& user, const FlameHazeMark& mark) {
+  std::ignore =
+      user.SetSkillValue(kFlameHazeSkill, kFlameHazeTimeValue, mark.at_millis);
+  std::ignore = user.SetSkillValue(
+      kFlameHazeSkill, kFlameHazePointValue,
+      mark.target ? PackSkillValuePoint(static_cast<int16_t>(mark.target->x),
+                                        static_cast<int16_t>(mark.target->y))
+                  : 0);
+  std::ignore = user.SetSkillValue(kFlameHazeSkill, kFlameHazeHasPointValue,
+                                   mark.target ? 1 : 0);
+}
+
+std::optional<FlameHazeMark> GetFlameHazeMark(const user::User& user) {
+  const SkillValues& values = user.skill_values();
+  const int64_t at_millis = values.Get(kFlameHazeSkill, kFlameHazeTimeValue);
+  if (at_millis == 0) {
+    return std::nullopt;
+  }
+  FlameHazeMark mark{.at_millis = at_millis, .target = std::nullopt};
+  if (values.Get(kFlameHazeSkill, kFlameHazeHasPointValue) != 0) {
+    mark.target = UnpackSkillValuePoint(
+        values.Get(kFlameHazeSkill, kFlameHazePointValue));
+  }
+  return mark;
+}
+
+void ClearFlameHazeMark(user::User& user) {
+  user.ClearSkillValues(kFlameHazeSkill);
 }
 
 SkillBurn MakeFirePoisonBurn(const user::User& user, const int32_t skill_id,

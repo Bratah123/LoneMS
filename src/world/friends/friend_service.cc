@@ -339,7 +339,7 @@ void FriendService::Notify(const FriendOnline& online, const bool shown_online,
                            const uint8_t alarm) {
   const int32_t channel_id = shown_online ? int32_t{online.location.channel_id}
                                           : constants::kFriendOfflineChannel;
-  const bool in_shop = shown_online && online.location.cash_shop;
+  const bool in_shop = shown_online && online.location.cash_shop();
   const auto character_packet =
       std::make_shared<const net::OutPacket>(packets::FriendNotify(
           packets::FriendNotifyInfo{.friend_id = online.character_id,
@@ -390,8 +390,7 @@ void FriendService::OnUserEnter(FriendCharacter character) {
     FriendOnline* online = Online(character.character_id);
     if (online != nullptr) {
       online->location = FriendLocation{.channel_id = character.channel_id,
-                                        .cash_shop = false,
-                                        .in_transit = false};
+                                        .place = FriendPlace::kChannel};
       online->friend_max = character.friend_max;
       if (online->loaded()) {
         SendList(*online);
@@ -459,8 +458,8 @@ void FriendService::OnLoaded(const uint32_t character_id,
   SendList(*online);
   if (online->messenger_mode == MessengerMode::kOnline) {
     Notify(*online, true,
-           online->location.cash_shop ? constants::kFriendNotifyNoAlarm
-                                      : constants::kFriendNotifyAlarm);
+           online->location.cash_shop() ? constants::kFriendNotifyNoAlarm
+                                        : constants::kFriendNotifyAlarm);
   }
 }
 
@@ -489,8 +488,8 @@ void FriendService::OnUserMigrate(const uint32_t character_id,
     if (online == nullptr) {
       return;
     }
-    online->location.cash_shop = cash_shop;
-    online->location.in_transit = !cash_shop;
+    online->location.place =
+        cash_shop ? FriendPlace::kCashShop : FriendPlace::kInTransit;
     if (cash_shop && online->loaded() &&
         online->messenger_mode == MessengerMode::kOnline) {
       Notify(*online, true, constants::kFriendNotifyNoAlarm);
@@ -1333,12 +1332,12 @@ bool FriendService::FindCharacter(
           return;
         }
         const FriendOnline* peer = OnlineByName(target);
-        if (peer == nullptr || peer->location.in_transit) {
+        if (peer == nullptr || peer->location.in_transit()) {
           Send(*asker, net::packets::field::WhisperFound(
                            reply, target, WhisperFindResult::kNotFound));
           return;
         }
-        if (peer->location.cash_shop) {
+        if (peer->location.cash_shop()) {
           Send(*asker, net::packets::field::WhisperFound(
                            reply, peer->name, WhisperFindResult::kCashShop));
           return;

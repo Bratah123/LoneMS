@@ -78,8 +78,13 @@ bool Drop::IsOwnershipOver(const DropClock::time_point now) const {
 
 bool Drop::CanPickUp(const uint32_t character_id,
                      const DropClock::time_point now) const {
-  return IsVisibleTo(character_id) &&
+  return pickable && IsVisibleTo(character_id) &&
          (owner_id == character_id || IsOwnershipOver(now));
+}
+
+bool Drop::IsSkillOwnedBy(const uint32_t character_id, const int32_t item,
+                          const uint32_t source) const {
+  return owner_id == character_id && source_id == source && item_id() == item;
 }
 
 DropPoint GetDropEndPoint(const wz::FieldTemplate& field,
@@ -158,9 +163,45 @@ void DropPool::Remove(const ObjectId id, const DropLeaveType type,
   }
   SendToViewers(
       *drop,
-      net::packets::drop_pool::DropLeaveField(id, type, picker_id, pet_index),
+      net::packets::drop_pool::DropLeaveField(id, type, picker_id, pet_index,
+                                              std::chrono::milliseconds{0}),
       users);
   drops_.Erase(id);
+}
+
+void DropPool::Explode(const ObjectId id, const uint32_t picker_id,
+                       const std::chrono::milliseconds delay,
+                       const UserPool& users) {
+  const Drop* drop = drops_.Find(id);
+  if (drop == nullptr) {
+    return;
+  }
+  SendToViewers(*drop,
+                net::packets::drop_pool::DropLeaveField(
+                    id, DropLeaveType::kExplode, picker_id, 0, delay),
+                users);
+  drops_.Erase(id);
+}
+
+size_t DropPool::CountSkillOwned(const uint32_t owner_id, const int32_t item_id,
+                                 const uint32_t source_id) const {
+  return static_cast<size_t>(
+      std::ranges::count_if(drops_.objects(), [&](const Drop& drop) {
+        return drop.IsSkillOwnedBy(owner_id, item_id, source_id);
+      }));
+}
+
+std::optional<ObjectId> DropPool::FindOldestSkillOwned(
+    const uint32_t owner_id, const int32_t item_id,
+    const uint32_t source_id) const {
+  const Drop* oldest = nullptr;
+  for (const Drop& drop : drops_.objects()) {
+    if (drop.IsSkillOwnedBy(owner_id, item_id, source_id) &&
+        (oldest == nullptr || drop.created < oldest->created)) {
+      oldest = &drop;
+    }
+  }
+  return oldest == nullptr ? std::nullopt : std::optional(oldest->id);
 }
 
 void DropPool::SendEnterField(const user::User& user,

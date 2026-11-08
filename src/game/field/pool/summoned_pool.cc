@@ -51,6 +51,11 @@ using summoned::SummonedClock;
 using summoned::SummonedEnterType;
 using summoned::SummonedLeaveType;
 
+// sub_D49200 sends left << 7 | 0x7F, a CP 505 with no action to play
+constexpr uint8_t kSummonedSkillNoAction = 0x7F;
+// CSummoned::OnSkill 0xD51F60 plays the byte & 0x7F as the attack action
+constexpr uint8_t kSummonedSkillActionMask = 0x7F;
+
 // CSummoned::OnAttackDone 0xD474BD finds no mob 0, so it draws no Miss
 constexpr uint32_t kNoAttackDoneMob = 0;
 
@@ -259,7 +264,8 @@ void BoundOwnerStreamLines(const SummonedReplayContext& context,
 const Summoned* SummonedPool::Create(
     const Field& field, const user::User& owner, const wz::SkillEntry& skill,
     const uint8_t skill_level, const summoned::SummonedPosition& position,
-    const summoned::SummonedType type, const SummonedClock::time_point now) {
+    const summoned::SummonedType type, const SummonedClock::time_point now,
+    const std::optional<summoned::SummonedBounds>& bounds) {
   const UserPool& users = field.user_pool();
   if (const size_t out = CountOwned(owner.character_id(), kAllSummonedSkills);
       out >= constants::kMaxSummonedPerUser) {
@@ -281,6 +287,9 @@ const Summoned* SummonedPool::Create(
   created.set_attack_damage(GetInitAttackDamage(owner, created));
   if (summoned::IsHpDecoySkill(skill.skill_id())) {
     created.SetMaxHp(skill.GetLevelData(skill_level).x());
+  }
+  if (bounds) {
+    created.set_bounds(*bounds);
   }
   const ObjectId id = summoned_.Insert(created);
   Summoned* inserted = summoned_.Find(id);
@@ -641,8 +650,14 @@ void SummonedPool::OnAttack(Field& field, user::User& owner,
                      owner.character_id(), target.mob_id);
       continue;
     }
-    if (!IsWithin(mob->x(), mob->y(), attacker.x(), attacker.y(), reach.x,
-                  reach.y)) {
+    // sub_D511F0 picks a bounded summon's mobs inside its rect, not its reach
+    const bool in_reach =
+        attacker.bounds()
+            ? attacker.bounds()->Contains(mob->x(), mob->y(),
+                                          constants::kSummonedPositionSlackY)
+            : IsWithin(mob->x(), mob->y(), attacker.x(), attacker.y(), reach.x,
+                       reach.y);
+    if (!in_reach) {
       util::LogWarn(
           "[Summoned] {} summon {} attack on mob {} skipped: mob at ({}, {}), "
           "summon at ({}, {})",
@@ -707,6 +722,9 @@ void SummonedPool::OnAttack(Field& field, user::User& owner,
                               &owner);
   combat::AttackResult result;
   for (const summoned::SummonedAttackTarget& target : accepted.target_list()) {
+    const mob::Mob* hit = field.mob_pool().Find(target.mob_id);
+    const int16_t hit_x = hit == nullptr ? target.mob_x : hit->x();
+    const int16_t hit_y = hit == nullptr ? target.mob_y : hit->y();
     const MobDamageOutcome damage = field.DamageMob(
         target.mob_id,
         MobDamageRequest{.attacker = owner.character_id(),
@@ -721,7 +739,10 @@ void SummonedPool::OnAttack(Field& field, user::User& owner,
         combat::AttackTargetResult{.mob_id = target.mob_id,
                                    .template_id = target.template_id,
                                    .damage = damage.dealt,
-                                   .killed = damage.killed};
+                                   .killed = damage.killed,
+                                   .critical = false,
+                                   .x = hit_x,
+                                   .y = hit_y};
     if (damage.killed && owner.field() != &field) {
       return;
     }
@@ -838,7 +859,8 @@ void SummonedPool::OnSkill(const Field& field, user::User& owner,
     return;
   }
   const ObjectId id = summoned->id();
-  if (!handler(owner, *summoned, *entry, level, request, now)) {
+  if (!handler(owner, *summoned, *entry, level, request, now) ||
+      (request.action & kSummonedSkillActionMask) == kSummonedSkillNoAction) {
     return;
   }
   // The handler may have changed the pool, so find the summon again

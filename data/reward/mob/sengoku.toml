@@ -1,0 +1,71 @@
+# Mob drops: the Sengoku story mobs of Momijigaoka and Honnou-ji, moved out of other.toml
+# prob is in millionths (1000000 always drops); the quest items use the quest item
+# default 400000 and drop only for killers with the quest in progress
+
+[[mob]]
+id = 9421508  # Floateye, level 13
+entries = [
+  { item = 2870535, min = 1, max = 1, prob = 1000 },  # Floateye Familiar
+]
+
+[[mob]]
+id = 9421509  # Onieye, level 14
+entries = [
+  { item = 2870536, min = 1, max = 1, prob = 1000 },  # Onieye Familiar
+]
+
+[[mob]]
+id = 9421510  # Conjureye, level 15
+entries = [
+  { item = 2870533, min = 1, max = 1, prob = 1000 },  # Conjureye Familiar
+]
+
+[[mob]]
+id = 9421511  # Oda Scout, level 17
+entries = [
+  { item = 2870537, min = 1, max = 1, prob = 1000 },  # Oda Scout Familiar
+  { item = 4033272, min = 1, max = 1, prob = 400000, quest = 57408 },  # Scout's Report
+]
+
+[[mob]]
+id = 9421512  # Oda Advanced Scout, level 19
+entries = [
+  { item = 2870532, min = 1, max = 1, prob = 1000 },  # Oda Advanced Scout Familiar
+]
+
+[[mob]]
+id = 9421513  # Oda Guardsman, level 20
+entries = [
+  { item = 2870538, min = 1, max = 1, prob = 1000 },  # Oda Guardsman Familiar
+]
+
+[[mob]]
+id = 9421514  # Oda Warrior, level 21
+entries = [
+  { item = 2870531, min = 1, max = 1, prob = 1000 },  # Oda Warrior Familiar
+  { item = 4033274, min = 1, max = 1, prob = 400000, quest = 57415 },  # Mysterious Foxtail
+]
+
+[[mob]]
+id = 9421562  # Takigawa Kazumasu, level 160
+entries = [
+  { item = 2870529, min = 1, max = 1, prob = 5000 },  # Takigawa Kazumasu Familiar
+]
+
+[[mob]]
+id = 9421563  # Oda Samurai Captain, level 157
+entries = [
+  { item = 2870530, min = 1, max = 1, prob = 1000 },  # Oda Samurai Captain Familiar
+]
+
+[[mob]]
+id = 9421565  # Oda Onmyouji, level 26
+entries = [
+  { item = 2870534, min = 1, max = 1, prob = 1000 },  # Oda Onmyouji
+]
+
+[[mob]]
+id = 9421581  # Mori Ranmaru, level 129
+entries = [
+  { item = 2870528, min = 1, max = 1, prob = 5000 },  # Ranmaru Familiar
+]

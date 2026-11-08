@@ -229,8 +229,7 @@ void GuildService::Start() {
               "[Guild] World {} guilds could not be loaded, guilds are "
               "disabled: {}",
               world_id_, rows.error().message);
-          load_failed_ = true;
-          queued_.clear();
+          load_gate_.Fail();
           return;
         }
         OnLoaded(*rows);
@@ -296,30 +295,17 @@ void GuildService::OnLoaded(const db::GuildRows& rows) {
   }
   bbs_.OnLoaded(rows);
   alliances_.OnLoaded(rows.alliances);
-  loaded_ = true;
   util::LogInfo("[Guild] World {}: {} guilds loaded.", world_id_,
                 guilds_.size());
-  const std::vector<std::function<void()>> queued = std::move(queued_);
-  queued_.clear();
-  for (const std::function<void()>& request : queued) {
-    request();
-  }
+  load_gate_.Open();
 }
 
 void GuildService::RunOrQueue(std::function<void()> request) {
-  if (loaded_) {
-    request();
-    return;
-  }
-  if (load_failed_) {
-    return;
-  }
-  if (queued_.size() >= kMaxQueuedGuildRequests) {
+  if (load_gate_.RunOrQueue(std::move(request)) ==
+      util::LoadGateResult::kQueueFull) {
     util::LogWarn("[Guild] World {} request dropped before the load.",
                   world_id_);
-    return;
   }
-  queued_.push_back(std::move(request));
 }
 
 void GuildService::Submit(std::function<void()> request) {
@@ -397,7 +383,7 @@ bool GuildService::IsNameTaken(const std::string_view name,
                              }) ||
          std::ranges::any_of(creates_, [&](const PendingCreate& create) {
            return create.character_id != except_character &&
-                  (create.saving || create.expires > now) && same(create.name);
+                  create.HoldsName(now) && same(create.name);
          });
 }
 
@@ -845,9 +831,7 @@ void GuildService::OnUserLeave(const uint32_t character_id) {
     EraseOnline(character_id);
     DropInvites(character_id);
     alliances_.OnUserGone(character_id);
-    std::erase_if(creates_, [character_id](const PendingCreate& create) {
-      return create.character_id == character_id && !create.saving;
-    });
+    EraseReservation(character_id);
     Guild* guild = GuildOf(character_id);
     if (guild == nullptr) {
       return;
@@ -969,27 +953,27 @@ void GuildService::CheckGuildName(const uint32_t character_id,
       return;
     }
     if (std::ranges::any_of(creates_, [character_id](const PendingCreate& c) {
-          return c.character_id == character_id && c.saving;
+          return c.character_id == character_id && c.saving();
         })) {
       return;
     }
-    std::erase_if(creates_, [character_id](const PendingCreate& create) {
-      return create.character_id == character_id;
-    });
-    creates_.push_back(
-        PendingCreate{.character_id = character_id,
-                      .name = name,
-                      .expires = GuildClock::now() + kGuildNameReservation,
-                      .saving = false});
+    EraseReservation(character_id);
+    creates_.push_back(PendingCreate{
+        .character_id = character_id,
+        .name = name,
+        .phase = NameReserved{.expires =
+                                  GuildClock::now() + kGuildNameReservation}});
     Send(character_id, packets::CreateGuildAgree(name));
   });
 }
 
 void GuildService::CancelCreate(const uint32_t character_id) {
-  SubmitClientRequest([this, character_id] {
-    std::erase_if(creates_, [character_id](const PendingCreate& create) {
-      return create.character_id == character_id && !create.saving;
-    });
+  SubmitClientRequest([this, character_id] { EraseReservation(character_id); });
+}
+
+void GuildService::EraseReservation(const uint32_t character_id) {
+  std::erase_if(creates_, [character_id](const PendingCreate& create) {
+    return create.character_id == character_id && !create.saving();
   });
 }
 
@@ -1000,9 +984,7 @@ void GuildService::CreateGuild(
     const uint64_t request_id = snapshot->save_seq;
     const auto refuse = [this, character_id,
                          request_id](const GuildResultType type) {
-      std::erase_if(creates_, [character_id](const PendingCreate& create) {
-        return create.character_id == character_id;
-      });
+      EraseReservation(character_id);
       Refund(character_id, request_id, db::PendingMoneySource::kGuildCreate,
              constants::kGuildCreateMoney,
              std::make_shared<const net::OutPacket>(
@@ -1011,8 +993,8 @@ void GuildService::CreateGuild(
     const GuildCharacter* character = Online(character_id);
     const auto pending =
         std::ranges::find(creates_, character_id, &PendingCreate::character_id);
-    if (character == nullptr || pending == creates_.end() || pending->saving ||
-        pending->expires <= GuildClock::now()) {
+    if (character == nullptr || pending == creates_.end() ||
+        !pending->reserved(GuildClock::now())) {
       refuse(GuildResultType::kCreateNewGuildUnknown);
       return;
     }
@@ -1020,7 +1002,7 @@ void GuildService::CreateGuild(
       refuse(GuildResultType::kCreateNewGuildAlreadyJoined);
       return;
     }
-    pending->saving = true;
+    pending->phase = CreateSaving{};
     auto guild = std::make_shared<Guild>();
     guild->id = next_guild_id_++;
     guild->name = pending->name;

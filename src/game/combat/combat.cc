@@ -149,8 +149,15 @@ constexpr std::array<TemporaryStatRepeat, 5> kTemporaryStatRepeats = {{
      .stat = stat::CharacterTemporaryStat::kHiddenPossession},
 }};
 
+// sub_154B180 0x154B1A0: a 42111007 attack key waits 210 ms after the last
+constexpr std::chrono::milliseconds kDemonFuryAttackInterval{210};
+
 // tSubTime (SKILLLEVELDATA +492), the gap between two repeat attacks
-std::chrono::milliseconds GetRepeatSubTime(const wz::SkillLevelData& level) {
+std::chrono::milliseconds GetRepeatSubTime(const int32_t skill_id,
+                                           const wz::SkillLevelData& level) {
+  if (IsSkill(skill_id, skill::SkillId::kKanna3DemonFury)) {
+    return kDemonFuryAttackInterval;
+  }
   return std::chrono::milliseconds{std::max<int64_t>(
       level.sub_time(), constants::kMinRepeatAttackInterval.count())};
 }
@@ -415,8 +422,8 @@ constexpr int32_t kUnknownCommonKeydownFirst = 80001389;
 constexpr int32_t kUnknownCommonKeydownLast = 80001392;
 constexpr std::chrono::milliseconds kUnknownCommonKeydownInterval{120};
 
-void DecodeTarget(net::InPacket& packet, const uint8_t hit_count,
-                  AttackTarget& target) {
+bool DecodeTarget(net::InPacket& packet, const uint8_t hit_count,
+                  const bool line_counts, AttackTarget& target) {
   target.mob_id = packet.Decode4();
   target.hit_action = packet.Decode1();
   target.foreground_action = packet.Decode1();
@@ -431,12 +438,22 @@ void DecodeTarget(net::InPacket& packet, const uint8_t hit_count,
   target.y = static_cast<int16_t>(packet.Decode2());
   target.prev_x = static_cast<int16_t>(packet.Decode2());
   target.prev_y = static_cast<int16_t>(packet.Decode2());
-  target.delay = packet.Decode2();
-  for (uint8_t hit = 0; hit < hit_count; ++hit) {
+  // A Soul Shear target sends a u8 line count where the u16 delay goes
+  if (line_counts) {
+    target.line_count = packet.Decode1();
+  } else {
+    target.delay = packet.Decode2();
+    target.line_count = hit_count;
+  }
+  if (target.line_count > hit_count) {
+    return false;
+  }
+  for (uint8_t hit = 0; hit < target.line_count; ++hit) {
     target.damage[hit] = static_cast<int32_t>(packet.Decode4());
   }
   target.up_down_y_range = packet.Decode4();
   target.mob_crc = packet.Decode4();
+  return true;
 }
 
 }  // namespace
@@ -457,6 +474,11 @@ bool IsScreenCenterAttackSkill(const int32_t skill_id) {
 
 bool IsSuperNovaSkill(const int32_t skill_id) {
   return Contains(kSuperNovaSkills, skill_id);
+}
+
+bool IsRepeatCastSkill(const int32_t skill_id) {
+  return IsSuperNovaSkill(skill_id) ||
+         IsSkill(skill_id, skill::SkillId::kKanna3DemonFury);
 }
 
 // CUser::OnEffect 0x14659E0 checks these in this order. Dark Shock's sender
@@ -510,6 +532,10 @@ bool IsRushBombSkill(const int32_t skill_id) {
   return Contains(kRushBombSkills, skill_id);
 }
 
+bool IsProcRushBombSkill(const int32_t skill_id) {
+  return skill_id == skill::SkillIdValue(skill::SkillId::kKanna4MonkeySpirits);
+}
+
 bool IsReflectBombSkill(const int32_t skill_id) {
   return Contains(kReflectBombSkills, skill_id);
 }
@@ -558,14 +584,16 @@ RepeatSkill MakeRepeatSkill(const int32_t skill_id,
                             const bool at_cast) {
   // TryDoingRepeatSkill attacks while now < start + 1000 * tTime
   const std::chrono::seconds time{std::max(level.time(), 0)};
-  // DoActiveSkill_RepeatSkill 0x1547CB0 starts it after the effect frames
+  // DoActiveSkill_RepeatSkill 0x1547CB0 starts a super nova after its effect
   const std::chrono::milliseconds effect{
-      at_cast ? constants::kRepeatCastEffectDelay.count() : 0};
+      at_cast && IsSuperNovaSkill(skill_id)
+          ? constants::kRepeatCastEffectDelay.count()
+          : 0};
   return RepeatSkill{.skill_id = skill_id,
                      .stat = std::nullopt,
                      .started = now,
                      .end = now + effect + time + constants::kRepeatAttackSlack,
-                     .sub_time = GetRepeatSubTime(level),
+                     .sub_time = GetRepeatSubTime(skill_id, level),
                      .attacks = at_cast ? 0 : 1,
                      .effect_relayed = false,
                      .has_point = false,
@@ -581,7 +609,7 @@ RepeatSkill MakeTemporaryStatRepeat(
                      .stat = stat,
                      .started = started,
                      .end = std::chrono::steady_clock::time_point::max(),
-                     .sub_time = GetRepeatSubTime(level),
+                     .sub_time = GetRepeatSubTime(skill_id, level),
                      .attacks = 0,
                      .effect_relayed = false,
                      .has_point = false,
@@ -626,8 +654,7 @@ bool IsSoulShearSkill(const int32_t skill_id) {
 }
 
 bool IsServerTriggeredAttackSkill(const int32_t skill_id) {
-  return IsSkill(skill_id, skill::SkillId::kKanna2SoulBomb) ||
-         IsSoulShearSkill(skill_id);
+  return IsSoulShearSkill(skill_id);
 }
 
 namespace {
@@ -925,8 +952,11 @@ AttackDecodeResult AttackRequest::Decode(net::InPacket& packet,
       no_consume_bullet_item_id = static_cast<int32_t>(packet.Decode4());
     }
   }
+  const bool line_counts = IsSoulShearSkill(skill_id);
   for (uint8_t index = 0; index < target_count; ++index) {
-    DecodeTarget(packet, hit_count, targets[index]);
+    if (!DecodeTarget(packet, hit_count, line_counts, targets[index])) {
+      return AttackDecodeResult::kMalformed;
+    }
   }
   // Every sender writes a point after the targets (0x157F4D1, 0x15849BB)
   point_x = static_cast<int16_t>(packet.Decode2());
@@ -983,7 +1013,9 @@ AttackDecodeResult AttackRequest::DecodeAreaDot(net::InPacket& packet) {
   affected_area_id = packet.Decode4();
   unknown_after_time = packet.Decode4();
   for (uint8_t index = 0; index < target_count; ++index) {
-    DecodeTarget(packet, hit_count, targets[index]);
+    if (!DecodeTarget(packet, hit_count, false, targets[index])) {
+      return AttackDecodeResult::kMalformed;
+    }
   }
   point_x = static_cast<int16_t>(packet.Decode2());
   point_y = static_cast<int16_t>(packet.Decode2());
@@ -1318,6 +1350,13 @@ bool IsWildhunterRidingShotSkill(const int32_t skill_id) {
   return std::ranges::contains(kWildhunterRidingShotSkills, skill_id);
 }
 
+bool RepeatSkillStateRequest::Decode(net::InPacket& packet) {
+  skill_id = static_cast<int32_t>(packet.Decode4());
+  level = packet.Decode1();
+  state = packet.Decode1();
+  return !packet.failed() && packet.remaining() == 0;
+}
+
 bool SkillEffectRequest::Decode(net::InPacket& packet) {
   skill_id = static_cast<int32_t>(packet.Decode4());
   skill_level = packet.Decode1();
@@ -1417,6 +1456,55 @@ int64_t GetMaxMobDamage(const wz::MobTemplate& mob, const int8_t attack_index) {
   attack =
       std::max(attack, int64_t{mob.level()} * constants::kMobDamagePerLevel);
   return attack * constants::kMobDamageHeadroom;
+}
+
+namespace {
+
+struct StanceJobSkill {
+  int32_t job = 0;
+  int32_t skill_id = 0;
+};
+// get_stance_skill_id 0xC715B0: the jobs whose stance skill is fixed
+constexpr std::array<StanceJobSkill, 15> kStanceJobSkills = {{
+    {.job = 212, .skill_id = 2121004},
+    {.job = 222, .skill_id = 2221004},
+    {.job = 232, .skill_id = 2321004},
+    {.job = 434, .skill_id = 4341007},
+    {.job = 532, .skill_id = 5321010},
+    {.job = 572, .skill_id = 5721066},
+    {.job = 1112, .skill_id = 11121006},
+    {.job = 2112, .skill_id = 21121003},
+    {.job = 2218, .skill_id = 22181004},
+    {.job = 2312, .skill_id = 23121054},
+    {.job = 3212, .skill_id = 32111014},
+    {.job = 3612, .skill_id = 36121004},
+    {.job = 5112, .skill_id = 51121004},
+    {.job = 6511, .skill_id = 65111004},
+    {.job = 6512, .skill_id = 65111004},
+}};
+// is_stance_skill 0xC6E840, the stolen Stance reasons a Phantom shows
+constexpr std::array<int32_t, 20> kStanceSkills = {
+    2121004,  2221004,  2321004,  4341007,  5321010,  5721066,  11121006,
+    20040219, 20040220, 21121003, 22181004, 23121054, 32111014, 36121004,
+    42101023, 42121023, 51121004, 65111004, 80001415, 80011059};
+
+}  // namespace
+
+int32_t GetStanceSkillId(const int32_t job, const int32_t stance_reason) {
+  for (const StanceJobSkill& row : kStanceJobSkills) {
+    if (row.job == job) {
+      return row.skill_id;
+    }
+  }
+  if (job::IsKannaJob(job)) {
+    return stance_reason;
+  }
+  if ((job::IsJobBranch(job, job::Job::kPhantom) ||
+       job == job::JobId(job::Job::kPhantomJr)) &&
+      std::ranges::contains(kStanceSkills, stance_reason)) {
+    return stance_reason;
+  }
+  return 0;
 }
 
 }  // namespace lonems::game::combat

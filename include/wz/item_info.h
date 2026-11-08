@@ -1045,6 +1045,24 @@ struct EquipUpgradeMob {
   uint8_t group = 0;
 };
 
+// One Item.wz <id>/reward/<n> line: the item a reward box may give
+struct ItemReward {
+  int32_t item_id = 0;
+  int32_t count = 0;
+  // A weight against the box's other lines
+  int32_t prob = 0;
+  // Minutes until the given item expires, 0 for none
+  int32_t period = 0;
+  // The UOL CUser::OnEffect type 19 draws, empty for none
+  std::string_view effect;
+};
+
+// The reward lines of one box, in WZ order
+struct ItemRewardList {
+  int32_t item_id = 0;
+  std::span<const ItemReward> rewards;
+};
+
 // Every item and equip: Item.wz/<folder>/<bundle>.img/<id>, Item.wz/Pet/<id>
 // .img and Character.wz/<folder>/<id>.img. Strings view the mapped caches
 class ItemInfo {
@@ -1104,12 +1122,16 @@ class ItemInfo {
   // CItemInfo::GetDamageByEquipUpgradeGroupsByEquip 0x166DBF0
   [[nodiscard]] std::span<const EquipUpgradeItem> GetEquipUpgradeItems(
       int32_t item_id) const;
+  // Item.wz <id>/reward, empty for an item with no reward lines
+  [[nodiscard]] std::span<const ItemReward> GetItemRewards(
+      int32_t item_id) const;
 
  private:
   ItemInfo() = default;
 
   void LoadSetItemInfo(WzProperty set_item_info_img);
   void LoadEquipAdditions();
+  void LoadItemRewards();
   void LoadGrowthOptions();
   void LoadDamageByEquipUpgrade(WzProperty damage_by_equip_upgrade_img);
 
@@ -1147,6 +1169,9 @@ class ItemInfo {
   std::vector<EquipUpgradeItem> equip_upgrade_items_;
   // Sorted by mob id
   std::vector<EquipUpgradeMob> equip_upgrade_mobs_;
+  // Sorted by item id
+  std::vector<ItemRewardList> item_reward_lists_;
+  std::vector<ItemReward> item_rewards_;
 };
 
 }  // namespace lonems::wz

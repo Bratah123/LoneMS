@@ -137,11 +137,25 @@ class FriendList {
   std::vector<FriendRecord> records_;
 };
 
+enum class FriendPlace : uint8_t {
+  kChannel,
+  kCashShop,
+  // Between a channel and its destination, found by no one
+  kInTransit,
+};
+
 // Where a friend is, as far as the service knows
 struct FriendLocation {
+  // The last channel, kept while in the cash shop
   uint8_t channel_id = 0;
-  bool cash_shop = false;
-  bool in_transit = false;
+  FriendPlace place = FriendPlace::kChannel;
+
+  [[nodiscard]] bool cash_shop() const {
+    return place == FriendPlace::kCashShop;
+  }
+  [[nodiscard]] bool in_transit() const {
+    return place == FriendPlace::kInTransit;
+  }
 };
 
 // What a channel reports when a user enters

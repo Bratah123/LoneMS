@@ -89,6 +89,8 @@ enum class CalcDamageCallSite : uint8_t {
   kJaguar,
   // sub_1520C30 0x1521615: nMobCount 1, star 5, no soul, boss or add attack
   kBeastTamerHawk,
+  // OnSoulBombAttack 0x154516D: star 5, no soul, boss, party or keydown
+  kSoulBomb,
 };
 // The sender of an attack of this type, magic when it calls MDamageForPvM
 [[nodiscard]] CalcDamageCallSite GetCalcDamageCallSite(AttackType type,

@@ -238,10 +238,40 @@ void Store(user::User& user, const size_t index, const int64_t value) {
   std::ignore = user.SetSkillValue(kSmashStackSourceId, index, value);
 }
 
-[[nodiscard]] int32_t GetSlotSkill(const user::User& user, const size_t slot) {
+// 60000219's kSlotsIndex value, unpacked
+struct LinkSlots {
+  // 1 + an index into kSmashStackSkills, 0 when empty
+  std::array<int64_t, constants::kDragonLinkSlotCount> links{};
+  // The wing and tail item the field last saw, by LP 545 or UserEnterField
+  int64_t wing_relay = 0;
+  int64_t tail_relay = 0;
+};
+
+[[nodiscard]] LinkSlots LoadLinkSlots(const user::User& user) {
   const int64_t packed = Value(user, kSlotsIndex);
-  const auto index = static_cast<size_t>(
-      (packed >> (kSlotBits * static_cast<int64_t>(slot))) & kSlotMask);
+  LinkSlots slots;
+  for (size_t slot = 0; slot < slots.links.size(); ++slot) {
+    slots.links[slot] =
+        (packed >> (kSlotBits * static_cast<int64_t>(slot))) & kSlotMask;
+  }
+  slots.wing_relay = (packed >> kWingRelayShift) & kRelayMask;
+  slots.tail_relay = (packed >> kTailRelayShift) & kRelayMask;
+  return slots;
+}
+
+void StoreLinkSlots(user::User& user, const LinkSlots& slots) {
+  int64_t packed = 0;
+  for (size_t slot = 0; slot < slots.links.size(); ++slot) {
+    packed |= (slots.links[slot] & kSlotMask)
+              << (kSlotBits * static_cast<int64_t>(slot));
+  }
+  packed |= (slots.wing_relay & kRelayMask) << kWingRelayShift;
+  packed |= (slots.tail_relay & kRelayMask) << kTailRelayShift;
+  Store(user, kSlotsIndex, packed);
+}
+
+[[nodiscard]] int32_t GetSlotSkill(const user::User& user, const size_t slot) {
+  const auto index = static_cast<size_t>(LoadLinkSlots(user).links[slot]);
   return index == 0 || index > kSmashStackSkills.size()
              ? 0
              : SkillIdValue(kSmashStackSkills[index - 1]);
@@ -249,12 +279,22 @@ void Store(user::User& user, const size_t index, const int64_t value) {
 
 void SetSlotSkill(user::User& user, const size_t slot, const int32_t skill_id) {
   const int32_t index = SmashStackSkillIndex(skill_id);
-  const int64_t shift = kSlotBits * static_cast<int64_t>(slot);
-  int64_t packed = Value(user, kSlotsIndex) & ~(kSlotMask << shift);
-  if (index >= 0) {
-    packed |= int64_t{index + 1} << shift;
+  LinkSlots slots = LoadLinkSlots(user);
+  slots.links[slot] = index >= 0 ? int64_t{index + 1} : 0;
+  StoreLinkSlots(user, slots);
+}
+
+// The new field saw the gauge's look in UserEnterField, not the old relays
+void ResetTransformItemRelays(user::User& user) {
+  const KaiserLook look = GetKaiserLook(user);
+  LinkSlots slots = LoadLinkSlots(user);
+  if (slots.wing_relay == (int64_t{look.wing} & kRelayMask) &&
+      slots.tail_relay == (int64_t{look.tail} & kRelayMask)) {
+    return;
   }
-  Store(user, kSlotsIndex, packed);
+  slots.wing_relay = look.wing;
+  slots.tail_relay = look.tail;
+  StoreLinkSlots(user, slots);
 }
 
 [[nodiscard]] bool IsInSlot(const user::User& user, const int32_t skill_id) {
@@ -812,15 +852,13 @@ bool OnKaiserTransformItemChange(user::User& user,
   }
   const KaiserLook look = GetKaiserLook(user);
   const bool wing = kind == KaiserTransformItemKind::kWing;
-  const int64_t shift = wing ? kWingRelayShift : kTailRelayShift;
-  const int64_t packed = Value(user, kSlotsIndex);
-  if (item_id != (wing ? look.wing : look.tail) ||
-      ((packed >> shift) & kRelayMask) == item_id) {
+  LinkSlots slots = LoadLinkSlots(user);
+  int64_t& relay = wing ? slots.wing_relay : slots.tail_relay;
+  if (item_id != (wing ? look.wing : look.tail) || relay == item_id) {
     return false;
   }
-  Store(user, kSlotsIndex,
-        (packed & ~(kRelayMask << shift)) |
-            ((int64_t{item_id} & kRelayMask) << shift));
+  relay = item_id;
+  StoreLinkSlots(user, slots);
   return true;
 }
 
@@ -862,6 +900,7 @@ LONEMS_SKILL_EVENT(kSmashStackSource, SkillEvent::kAttackResolved) {
 }
 
 LONEMS_SKILL_EVENT(kSmashStackSource, SkillEvent::kEnterField) {
+  ResetTransformItemRelays(user);
   if (level > 0) {
     ResendSlots(user);
   }

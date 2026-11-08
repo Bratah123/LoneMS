@@ -37,14 +37,25 @@ using summoned::AssistType;
 
 // TryDoingAttack 0xD55C80 a6 nAIType: 0 is a summon's own attack, 1 its die
 constexpr int32_t kOwnAttackAiType = 0;
+constexpr int32_t kDieAiType = 1;
 // get_weapon_mastery_for_wt gets no skill from PDamageForSvM 0xD2B5AC
 constexpr int32_t kNoMasterySkill = 0;
 // SecondaryStat::GetPAD 0xD0C610: bShieldEquiped 0 from PDamageForSvM 0xD2B272
 constexpr bool kSummonedShieldEquipped = false;
 
+// sub_1495250 sends 42100010's die attack through the generic SvM path
+bool IsReplayedDieAttack(const summoned::Summoned& summoned) {
+  return summoned.die_attack_taken() &&
+         summoned.skill_id() ==
+             skill::SkillIdValue(skill::SkillId::kUnknownKanna2Skill10);
+}
+
 // The attacks whose sender is TryDoingAttack with no unported input
 bool IsReplayedSummonedAttack(const summoned::Summoned& summoned,
                               const int32_t shock_skill) {
+  if (IsReplayedDieAttack(summoned)) {
+    return true;
+  }
   const int32_t skill_id = summoned.skill_id();
   const AssistType assist = summoned.type().assist_type;
   const bool shock = assist == AssistType::kHeal && shock_skill != 0;
@@ -159,7 +170,9 @@ SummonedReplayInput MakeSummonedReplayInput(
   input.character_name = character.character_stat().character_name;
   input.request = &request;
   input.summoned_skill_id = skill_id;
-  input.magic = IsMagicSummonedAttack(skill_id, kOwnAttackAiType);
+  const bool die_attack = IsReplayedDieAttack(summoned);
+  input.magic = IsMagicSummonedAttack(
+      skill_id, die_attack ? kDieAiType : kOwnAttackAiType);
   input.user = MakeCalcDamageUser(character, basic, secondary, psd, temporary,
                                   skill_id, weapon.weapon_type);
   input.user.skills = &skills;
@@ -190,9 +203,12 @@ SummonedReplayInput MakeSummonedReplayInput(
   input.support = GetLiveInputSupport(basic, psd, skills);
   const int32_t shock_skill =
       skill::GetEvilEyeShockSkill(summoned.skill_id(), temporary);
+  // get_summoned_attack_damage 0xCDE9D0 aiType 1: selfDestruction at +456
   const std::optional<int32_t> rate =
-      GetSummonedAttackDamage(skills, skill_id, summoned.attack_damage(),
-                              shock_skill, request.target_count);
+      die_attack
+          ? std::optional<int32_t>(input.skill.data.self_destruction())
+          : GetSummonedAttackDamage(skills, skill_id, summoned.attack_damage(),
+                                    shock_skill, request.target_count);
   input.summoned = SummonedDamageInput{.damage_rate = rate.value_or(0),
                                        .lines = request.hit_count};
   input.direct_line = GetSummonedDirectLine(skill_id, summoned.attack_damage());

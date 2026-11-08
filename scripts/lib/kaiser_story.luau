@@ -333,37 +333,82 @@ end
 -- Seconds between the last kill of a battle and the move to the next field
 local clearedSeconds = 2
 
+-- A battle field's state.phase: fighting (wave), clearing, then cleared
+export type BattlePhase = "fighting" | "clearing" | "cleared"
+
+export type BattleProgress = {
+	phase: BattlePhase,
+	wave: number,
+}
+
+local function findProgress(instance: Instance, fieldId: number): BattleProgress?
+	local battles: { [number]: BattleProgress }? = instance.state.battles
+	return if battles ~= nil then battles[fieldId] else nil
+end
+
+-- The field script spawns wave 1, so a battle never seen is fighting it
+local function progressOf(instance: Instance, fieldId: number): BattleProgress
+	local battles: { [number]: BattleProgress } = instance.state.battles or {}
+	instance.state.battles = battles
+	local progress = battles[fieldId]
+	if progress == nil then
+		progress = { phase = "fighting", wave = 1 }
+		battles[fieldId] = progress
+	end
+	return progress
+end
+
+local function clearedTimer(fieldId: number): string
+	return `cleared{fieldId}`
+end
+
 -- The next wave once a wave is down, then the timer to the next field
 function story.onBattleMobDie(instance: Instance, fieldId: number)
 	local battle = story.battles[fieldId]
 	if battle == nil or instance:mobCount(fieldId) > 0 then
 		return
 	end
-	local key = `wave{fieldId}`
-	local index: number = instance.state[key] or 2
-	local wave = battle.waves[index]
+	local progress = progressOf(instance, fieldId)
+	if progress.phase == "clearing" then
+		return
+	end
+	-- A cleared field fought again starts over from its field script's wave 1
+	if progress.phase == "cleared" then
+		progress.phase = "fighting"
+		progress.wave = 1
+	end
+	local wave = battle.waves[progress.wave + 1]
 	if wave ~= nil then
-		instance.state[key] = index + 1
+		progress.wave += 1
 		for _, spawn in wave do
 			instance:spawnMobs(fieldId, spawn.mob, spawn.x, battle.y, spawn.count or 1)
 		end
 		return
 	end
-	instance.state[key] = nil
-	instance.state.clearedField = fieldId
-	instance:setTimer("cleared", clearedSeconds)
+	progress.phase = "clearing"
+	instance:setTimer(clearedTimer(fieldId), clearedSeconds)
+end
+
+-- The instance's onEnter: a return while clearing loses its respawned wave 1
+function story.onBattleEnter(instance: Instance, fieldId: number)
+	local progress = findProgress(instance, fieldId)
+	if progress ~= nil and progress.phase == "clearing" then
+		instance:removeMobs(fieldId)
+	end
 end
 
 -- The instance's onTimer: the cleared battle's next field
 function story.onBattleTimer(instance: Instance, name: string)
-	if name ~= "cleared" then
+	local fieldId = tonumber(string.match(name, "^cleared(%d+)$"))
+	if fieldId == nil then
 		return
 	end
-	local battle = story.battles[instance.state.clearedField or 0]
-	instance.state.clearedField = nil
-	if battle == nil then
+	local battle = story.battles[fieldId]
+	local progress = findProgress(instance, fieldId)
+	if battle == nil or progress == nil or progress.phase ~= "clearing" then
 		return
 	end
+	progress.phase = "cleared"
 	for _, characterId in instance:members() do
 		instance:warp(characterId, battle.next)
 	end

@@ -18,6 +18,7 @@
 #include "db/database.h"
 #include "db/party_repository.h"
 #include "net/packet.h"
+#include "util/load_gate.h"
 #include "world/party/party.h"
 
 namespace lonems::world::party {
@@ -178,9 +179,7 @@ class PartyService {
   std::vector<PartyMailbox*> mailboxes_;
 
   std::atomic<size_t> posted_client_requests_ = 0;
-  bool loaded_ = false;
-  bool load_failed_ = false;
-  std::vector<std::function<void()>> queued_;
+  util::LoadGate load_gate_{kMaxQueuedPartyRequests};
   uint32_t next_party_id_ = 1;
   std::vector<std::unique_ptr<Party>> parties_;
   std::unordered_map<uint32_t, uint32_t> party_of_;

@@ -124,6 +124,7 @@ add_library(lonems_core OBJECT
     src/game/character/character_records.cc
     src/game/character/character_stat.cc
     src/game/android/android.cc
+    src/game/skill_pet/skill_pet.cc
     src/game/familiar/familiar.cc
     src/game/pet/pet.cc
     src/game/inventory/inventory.cc
@@ -219,6 +220,12 @@ add_library(lonems_core OBJECT
     src/game/skill/resistance/wild_hunter/wild_hunter2.cc
     src/game/skill/resistance/wild_hunter/wild_hunter3.cc
     src/game/skill/resistance/wild_hunter/wild_hunter4.cc
+    src/game/skill/sengoku/kanna/kanna.cc
+    src/game/skill/sengoku/kanna/haku.cc
+    src/game/skill/sengoku/kanna/kanna1.cc
+    src/game/skill/sengoku/kanna/kanna2.cc
+    src/game/skill/sengoku/kanna/kanna3.cc
+    src/game/skill/sengoku/kanna/kanna4.cc
     src/game/skill/resistance/demon/davenger.cc
     src/game/skill/resistance/demon/davenger1.cc
     src/game/skill/resistance/demon/davenger2.cc
@@ -349,6 +356,7 @@ add_library(lonems_core OBJECT
     src/net/handlers/user/direction_handler.cc
     src/net/handlers/user/holidom_handler.cc
     src/net/handlers/user/kaiser_handler.cc
+    src/net/handlers/user/repeat_skill_handler.cc
     src/net/handlers/user/ban_map_handler.cc
     src/net/handlers/user/passive_skill_handler.cc
     src/net/handlers/user/portal_handler.cc
@@ -366,6 +374,8 @@ add_library(lonems_core OBJECT
     src/net/handlers/wvs_context/entrusted_shop_handler.cc
     src/net/handlers/android/android_handler.cc
     src/net/handlers/dragon/dragon_handler.cc
+    src/net/handlers/fox_man/fox_man_handler.cc
+    src/net/handlers/skill_pet/skill_pet_handler.cc
     src/net/handlers/familiar/familiar_handler.cc
     src/net/handlers/pet/pet_handler.cc
     src/net/handlers/summoned/summoned_handler.cc
@@ -419,6 +429,8 @@ add_library(lonems_core OBJECT
     src/net/packets/stage/stage_packet.cc
     src/net/packets/android/android_packet.cc
     src/net/packets/dragon/dragon_packet.cc
+    src/net/packets/fox_man/fox_man_packet.cc
+    src/net/packets/skill_pet/skill_pet_packet.cc
     src/net/packets/familiar/familiar_packet.cc
     src/net/packets/pet/pet_packet.cc
     src/net/packets/summoned/summoned_packet.cc
@@ -511,6 +523,7 @@ add_library(lonems_core OBJECT
     src/wz/quest_info.cc
     src/wz/android_info.cc
     src/wz/familiar_info.cc
+    src/wz/fox_man_info.cc
     src/wz/pet_info.cc
     src/wz/reactor_info.cc
     src/wz/skill_formula.cc

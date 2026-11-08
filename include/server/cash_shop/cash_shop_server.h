@@ -11,6 +11,7 @@
 #include <span>
 #include <string>
 #include <unordered_map>
+#include <variant>
 #include <vector>
 
 #include "db/database.h"
@@ -40,16 +41,33 @@ struct CountPurchasePrice {
   int32_t commodity_sn = 0;
 };
 
+enum class CashShopRequestKind : uint8_t {
+  kPlain,
+  // Its transaction saves the character, so leaving must not
+  kLockerMove,
+};
+
+// CP 85 while a request waits, run after it
+struct CashShopQueuedLeave {};
+// A close while a request waits. Holds the detached user until it lands
+struct CashShopQueuedClose {
+  std::shared_ptr<user::User> user;
+};
+
+// A CP 821 waiting for the database. The client sends one at a time
+struct CashShopRequest {
+  CashShopRequestKind kind = CashShopRequestKind::kPlain;
+  std::variant<std::monostate, CashShopQueuedLeave, CashShopQueuedClose> queued;
+};
+
+struct CashShopLoading {};
+struct CashShopIdle {};
+using CashShopPhase =
+    std::variant<CashShopLoading, CashShopIdle, CashShopRequest>;
+
 // What the shop keeps per user besides the User: the account's locker
 struct CashShopSession {
-  bool loaded = false;
-  // A CP 821 waits for the database. The client sends one at a time
-  bool request_pending = false;
-  // A locker move whose transaction saves the character, so leaving must not
-  bool move_in_flight = false;
-  // CP 85 or a close that came while a request was pending, run after it
-  bool leave_requested = false;
-  std::shared_ptr<user::User> closing;
+  CashShopPhase phase;
   uint8_t return_channel_id = 0;
   std::vector<game::cash_shop::CashLockerItem> locker;
   net::packets::cash_shop::LockerCounts counts;
@@ -58,6 +76,33 @@ struct CashShopSession {
   std::vector<int32_t> favorites;
   std::vector<int32_t> cart;
   std::vector<int32_t> likes;
+
+  [[nodiscard]] bool loaded() const {
+    return !std::holds_alternative<CashShopLoading>(phase);
+  }
+  [[nodiscard]] CashShopRequest* request() {
+    return std::get_if<CashShopRequest>(&phase);
+  }
+  [[nodiscard]] const CashShopRequest* request() const {
+    return std::get_if<CashShopRequest>(&phase);
+  }
+  [[nodiscard]] bool request_pending() const { return request() != nullptr; }
+  [[nodiscard]] bool moving_locker() const {
+    return request() != nullptr &&
+           request()->kind == CashShopRequestKind::kLockerMove;
+  }
+  [[nodiscard]] bool closing() const {
+    return request() != nullptr &&
+           std::holds_alternative<CashShopQueuedClose>(request()->queued);
+  }
+  // A leave or close waits for the request
+  [[nodiscard]] bool leaving() const {
+    return request() != nullptr &&
+           !std::holds_alternative<std::monostate>(request()->queued);
+  }
+  void BeginRequest(const CashShopRequestKind kind) {
+    phase = CashShopRequest{.kind = kind, .queued = std::monostate{}};
+  }
 
   [[nodiscard]] game::cash_shop::CashShopViewer Viewer(
       const game::cash_shop::CashShopLikeCounts& like_counts) const {
@@ -162,7 +207,7 @@ class CashShopServer : public net::PacketHandler {
   // Puts the character back in a channel. False when no channel takes it
   [[nodiscard]] bool SendBack(user::User& user);
   void LeaveGame(user::User& user);
-  // Clears request_pending, then runs a leave or close that waited on it
+  // Ends the request, then runs a leave or close that waited on it
   void FinishRequest(user::User& user, CashShopSession& session);
   // Answers the refusal itself when the balance or the serials fall short
   [[nodiscard]] std::optional<db::CashPurchaseRow> BeginCountPurchase(

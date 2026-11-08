@@ -38,7 +38,6 @@ constexpr auto kUnsupportedSummonedSkills = std::to_array<SkillId>({
     SkillId::kBMage3GrimContractIi,
     SkillId::kBMage4GrimContractIii,
     SkillId::kMechanic3RockNShock,
-    SkillId::kKanna3KishinShoukan,
 });
 static_assert(std::ranges::is_sorted(kUnsupportedSummonedSkills));
 
@@ -574,7 +573,24 @@ void Summoned::EncodeInitData(
   if (avatar_look != nullptr) {
     avatar_look->Encode(packet);
   }
+  // CSummoned::Init 0xD61B42 reads the rect for 42111003 unconditionally
+  if (skill_id_ == skill::SkillIdValue(SkillId::kKanna3KishinShoukan)) {
+    bounds_.value_or(SummonedBounds{}).Encode(packet);
+  }
   packet.Encode1(jaguar_active_ ? 1 : 0);
+}
+
+void SummonedBounds::Encode(net::OutPacket& packet) const {
+  packet.Encode2(static_cast<uint16_t>(left));
+  packet.Encode2(static_cast<uint16_t>(right));
+  packet.Encode2(static_cast<uint16_t>(top));
+  packet.Encode2(static_cast<uint16_t>(bottom));
+}
+
+bool SummonedBounds::Contains(const int32_t x, const int32_t y,
+                              const int32_t slack) const {
+  return x >= left - slack && x <= right + slack && y >= top - slack &&
+         y <= bottom + slack;
 }
 
 bool SummonedSkillUse::Decode(net::InPacket& packet, const int32_t skill_id) {

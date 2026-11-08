@@ -26,6 +26,7 @@
 #include "game/constants/combat_constants.h"
 #include "game/constants/companion_constants.h"
 #include "game/constants/familiar_constants.h"
+#include "game/constants/kanna_constants.h"
 #include "game/constants/monster_book_constants.h"
 #include "game/constants/reward_constants.h"
 #include "game/constants/skill_constants.h"
@@ -66,7 +67,9 @@
 #include "net/packets/field/mob_pool_packet.h"
 #include "net/packets/field/npc_pool_packet.h"
 #include "net/packets/field/user_pool_packet.h"
+#include "net/packets/fox_man/fox_man_packet.h"
 #include "net/packets/pet/pet_packet.h"
+#include "net/packets/skill_pet/skill_pet_packet.h"
 #include "net/packets/stage/stage_packet.h"
 #include "net/packets/user/user_remote_packet.h"
 #include "net/packets/wvs_context/message_packet.h"
@@ -169,6 +172,12 @@ int32_t GetConcentrationAsrR(const user::User& user) {
     return 0;
   }
   return std::clamp(focused.data().x() * stacks, 0, kPercent);
+}
+
+int32_t GetRemoteHitStanceSkill(const user::User& user) {
+  return combat::GetStanceSkillId(
+      user.character_data().character_stat().job,
+      user.temporary_stats().GetReason(stat::CharacterTemporaryStat::kStance));
 }
 
 }  // namespace
@@ -742,7 +751,8 @@ std::optional<combat::AttackResult> Field::OnUserAttack(
                 .bullet_item_id = combat::GetRemoteShootBulletItemId(
                     user.character_data(), user.temporary_stats(), request),
                 .x = user.position().x,
-                .y = user.position().y},
+                .y = user.position().y,
+                .skill_values = &user.skill_values()},
             accepted),
         &user);
   }
@@ -753,6 +763,9 @@ std::optional<combat::AttackResult> Field::OnUserAttack(
   result.variant_tag = replay.variant_tag;
   result.variant_ruled_out = replay.ruled_out;
   for (const combat::AttackTarget& target : accepted.target_list()) {
+    const mob::Mob* hit = mob_pool_.Find(target.mob_id);
+    const int16_t hit_x = hit == nullptr ? target.x : hit->x();
+    const int16_t hit_y = hit == nullptr ? target.y : hit->y();
     // A kill erases its mob and may spawn revives, which moves the others
     const MobDamageOutcome damage = DamageMob(
         target.mob_id,
@@ -772,7 +785,9 @@ std::optional<combat::AttackResult> Field::OnUserAttack(
         .killed = damage.killed,
         .critical = std::ranges::any_of(
             std::span(target.critical).first(request.hit_count),
-            std::identity{})};
+            std::identity{}),
+        .x = hit_x,
+        .y = hit_y};
     if (damage.killed && user.field() != this) {
       break;
     }
@@ -1488,7 +1503,8 @@ void Field::OnUserHitByMob(user::User& user, const combat::HitRequest& hit,
       }
       user_pool_.BroadcastCoalesced(
           net::packets::user_remote::UserHit(user.character_id(), relayed,
-                                             relayed.damage),
+                                             relayed.damage,
+                                             GetRemoteHitStanceSkill(user)),
           &user);
     }
     return;
@@ -1558,7 +1574,8 @@ void Field::OnUserHitByMob(user::User& user, const combat::HitRequest& hit,
   if (relay && user.TakeRemoteRelay(now, false)) {
     user_pool_.BroadcastCoalesced(
         net::packets::user_remote::UserHit(user.character_id(), hit,
-                                           replay.RelayDamage(hit.damage)),
+                                           replay.RelayDamage(hit.damage),
+                                           GetRemoteHitStanceSkill(user)),
         &user);
   }
   if (hit.attack_index < 0 || user.dead()) {
@@ -2103,6 +2120,81 @@ std::optional<ObjectId> Field::DropFromCharacter(
                                  .at = now + kReactorFindItemDelay});
   }
   return id;
+}
+
+int32_t Field::GetDamageReduceAreaX(const user::User& user) const {
+  // sub_14AA350 asks GetAffectAreaByPoint 0x4BBB20 for 42111004 both times
+  constexpr int32_t kDamageReduceAreaSkill =
+      skill::SkillIdValue(skill::SkillId::kKanna3BlossomBarrier);
+  const FieldPoint at{.x = user.position().x, .y = user.position().y};
+  const world::party::PartyMembers& party = user.party_members();
+  int32_t best = 0;
+  for (const AffectedArea& area : affected_area_pool_.areas()) {
+    if (area.skill_id != kDamageReduceAreaSkill || !area.rect.Contains(at) ||
+        (area.owner_id != user.character_id() &&
+         (party.party_id == 0 || !party.FindSlot(area.owner_id)))) {
+      continue;
+    }
+    if (const wz::SkillEntry* skill =
+            wz::SkillInfo::Get().GetSkill(area.skill_id)) {
+      best = std::max(best, skill->GetLevelData(area.level).x());
+    }
+  }
+  return best;
+}
+
+std::optional<ObjectId> Field::SpawnSkillDrop(
+    const user::User& owner, const int32_t item_id, const int32_t skill_id,
+    const int16_t x, const int16_t y, const std::chrono::milliseconds lifetime,
+    const FieldClock::time_point now) {
+  if (channel_->rng == nullptr) {
+    return std::nullopt;
+  }
+  std::expected<item::ItemSlot, item::ItemCreateError> created =
+      item::CreateItem(item::ItemGrant{.item_id = item_id,
+                                       .count = 1,
+                                       .source = item::ItemSource::kMobDrop,
+                                       .period_millis = 0,
+                                       .variance = item::ItemVariance::kNormal},
+                       util::NowUnixMillis(), *channel_->rng);
+  if (!created) {
+    util::LogWarn("[Field {}] {} skill {} drop {} not created: {}", field_id(),
+                  owner.character_id(), skill_id, item_id,
+                  item::ItemCreateErrorName(created.error()));
+    return std::nullopt;
+  }
+  Drop drop;
+  drop.item = std::move(*created);
+  drop.owner_id = owner.character_id();
+  drop.own_type = DropOwnType::kUser;
+  drop.visible_to[0] = owner.character_id();
+  drop.visible_count = 1;
+  drop.source_id = static_cast<uint32_t>(skill_id);
+  drop.pet_may_pick_up = false;
+  drop.pickable = false;
+  const DropPoint end = GetDropEndPoint(*field_template_, x, y, x);
+  drop.x = end.x;
+  drop.y = end.y;
+  drop.start_x = x;
+  drop.start_y = y;
+  drop.created = now;
+  drop.expires = now + lifetime;
+  return drop_pool_.Spawn(std::move(drop), now, user_pool_);
+}
+
+bool Field::ExplodeSkillDrop(const user::User& owner, const ObjectId drop_id,
+                             const std::chrono::milliseconds delay) {
+  const Drop* drop = drop_pool_.Find(drop_id);
+  if (drop == nullptr || drop->owner_id != owner.character_id() ||
+      drop->pickable) {
+    return false;
+  }
+  drop_pool_.Explode(drop_id, owner.character_id(), delay, user_pool_);
+  return true;
+}
+
+void Field::RemoveSkillDrop(const ObjectId drop_id) {
+  drop_pool_.Remove(drop_id, DropLeaveType::kByTimeOut, 0, user_pool_);
 }
 
 std::optional<ObjectId> Field::DropReactorItem(
@@ -3199,6 +3291,84 @@ void Field::OnAndroidMove(user::User& user,
   }
   user_pool_.BroadcastCoalesced(
       net::packets::android::AndroidMove(user.character_id(), raw_path), &user);
+}
+
+void Field::OnFoxManMove(user::User& user,
+                         const std::span<const uint8_t> raw_path,
+                         const MovePath& path) const {
+  if (!user.companion() || !user.temporary_stats().IsSet(
+                               stat::CharacterTemporaryStat::kChangeFoxMan)) {
+    return;
+  }
+  if (const MovePathElem* last = path.LastPositioned(); last != nullptr) {
+    if (std::abs(last->x - user.position().x) >
+            constants::kCompanionMaxOwnerDistanceX ||
+        std::abs(last->y - user.position().y) >
+            constants::kCompanionMaxOwnerDistanceY) {
+      util::LogDebug("[FoxMan] {} move to ({}, {}) refused: far from owner",
+                     user.character_id(), last->x, last->y);
+      return;
+    }
+    user.MoveCompanion(last->x, last->y, last->fh, last->move_action);
+  }
+  user_pool_.BroadcastCoalesced(
+      net::packets::fox_man::FoxManMove(user.character_id(), raw_path), &user);
+}
+
+void Field::OnSkillPetMove(user::User& user, const uint32_t key,
+                           const uint8_t field_key,
+                           const std::span<const uint8_t> raw_path,
+                           const MovePath& path) const {
+  const std::optional<skill_pet::SkillPet>& pet = user.skill_pet();
+  if (!pet || pet->key != key || field_key != user.field_key()) {
+    return;
+  }
+  if (const MovePathElem* last = path.LastPositioned(); last != nullptr) {
+    if (std::abs(last->x - user.position().x) >
+            constants::kSkillPetMaxOwnerDistanceX ||
+        std::abs(last->y - user.position().y) >
+            constants::kSkillPetMaxOwnerDistanceY) {
+      util::LogDebug("[SkillPet] {} move to ({}, {}) refused: far from owner",
+                     user.character_id(), last->x, last->y);
+      return;
+    }
+    user.MoveSkillPet(last->x, last->y, static_cast<int16_t>(last->fh),
+                      last->move_action);
+  }
+  user_pool_.BroadcastCoalesced(
+      net::packets::skill_pet::SkillPetMove(user.character_id(), key, raw_path),
+      &user);
+}
+
+void Field::OnSkillPetAction(
+    user::User& user, const uint32_t key, const uint8_t type,
+    const uint8_t action, const std::string_view chat,
+    const std::chrono::steady_clock::time_point now) const {
+  const std::optional<skill_pet::SkillPet>& pet = user.skill_pet();
+  if (!pet || pet->key != key ||
+      chat.size() > constants::kSkillPetChatMaxLength ||
+      !user.TakeSkillPetAction(now)) {
+    return;
+  }
+  user_pool_.Broadcast(net::packets::skill_pet::SkillPetAction(
+                           user.character_id(), key, type, action, chat),
+                       &user);
+}
+
+void Field::OnSkillPetState(const user::User& user, const uint32_t key,
+                            const uint8_t state) const {
+  const std::optional<skill_pet::SkillPet>& pet = user.skill_pet();
+  if (!pet || pet->key != key) {
+    return;
+  }
+  if (state != std::to_underlying(pet->state)) {
+    util::LogDebug("[SkillPet] {} state {} dropped: the server holds {}",
+                   user.character_id(), state, std::to_underlying(pet->state));
+    return;
+  }
+  user_pool_.Broadcast(net::packets::skill_pet::SkillPetState(
+                           user.character_id(), key, pet->state),
+                       &user);
 }
 
 void Field::BroadcastRemoteView(const user::User& user) const {

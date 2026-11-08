@@ -190,7 +190,7 @@ Alliance* AllianceService::AllianceOf(const Guild& guild) {
     return nullptr;
   }
   Alliance* alliance = Find(guild.alliance_id);
-  return alliance != nullptr && !alliance->creating ? alliance : nullptr;
+  return alliance != nullptr && !alliance->creating() ? alliance : nullptr;
 }
 
 bool AllianceService::IsNameTaken(const std::string_view name) const {
@@ -232,7 +232,7 @@ Alliance* AllianceService::LedBy(const uint32_t character_id,
 bool AllianceService::CanChangeGuild(const Guild& guild) const {
   return std::ranges::none_of(
       alliances_, [&guild](const std::unique_ptr<Alliance>& alliance) {
-        return alliance->creating && alliance->HasGuild(guild.id);
+        return alliance->creating() && alliance->HasGuild(guild.id);
       });
 }
 
@@ -241,7 +241,7 @@ void AllianceService::FillMembership(GuildMembership& membership) const {
     return;
   }
   const Alliance* alliance = Find(membership.alliance_id);
-  if (alliance == nullptr || alliance->creating) {
+  if (alliance == nullptr || alliance->creating()) {
     membership.alliance_id = 0;
     membership.alliance_grade = AllianceGrade::kNone;
     return;
@@ -616,7 +616,7 @@ void AllianceService::Join(const uint32_t character_id,
       return;
     }
     Alliance* alliance = Find(accepted.alliance_id);
-    if (alliance == nullptr || alliance->creating || alliance->full()) {
+    if (alliance == nullptr || alliance->creating() || alliance->full()) {
       guilds_.Send(character_id,
                    packets::AllianceInviteFailed(AllianceError::kUnknown));
       return;
@@ -875,7 +875,7 @@ void AllianceService::Create(
     }
     alliance.guild_ids = {creator_guild->id, partner_guild->id};
     alliance.max_member_num = constants::kAllianceInitialMaxMembers;
-    alliance.creating = true;
+    alliance.phase = AlliancePhase::kCreating;
     std::array<db::GuildAllianceRow, 2> guild_rows = {
         db::GuildAllianceRow{.guild_id = creator_guild->id,
                              .alliance_id = alliance.id,
@@ -967,7 +967,7 @@ void AllianceService::OnCreated(
         SystemLine("The alliance could not be formed. Please try again."));
     return;
   }
-  alliance->creating = false;
+  alliance->phase = AlliancePhase::kFormed;
   const std::array<AllianceGrade, 2> master_grades = {
       AllianceGrade::kMaster, AllianceGrade::kSubMaster};
   std::vector<uint32_t> present;
@@ -1008,7 +1008,7 @@ void AllianceService::IncreaseCapacity(
              constants::kAllianceIncreaseMaxMembersMoney, SystemLine(text));
     };
     Alliance* alliance = LedBy(character_id, false);
-    if (alliance == nullptr || alliance->raising) {
+    if (alliance == nullptr || alliance->raising()) {
       refuse("Only the alliance master can add guild slots.");
       return;
     }
@@ -1016,7 +1016,7 @@ void AllianceService::IncreaseCapacity(
       refuse("The alliance already has the most guild slots.");
       return;
     }
-    alliance->raising = true;
+    alliance->phase = AlliancePhase::kRaising;
     const uint32_t alliance_id = alliance->id;
     const uint32_t max_member_num = alliance->max_member_num + 1;
     const db::PendingMoneyRow refund{
@@ -1037,7 +1037,7 @@ void AllianceService::IncreaseCapacity(
          max_member_num](const db::Result<db::AlliancePaidOutcome>& outcome) {
           Alliance* raised = Find(alliance_id);
           if (raised != nullptr) {
-            raised->raising = false;
+            raised->phase = AlliancePhase::kFormed;
           }
           if (!outcome) {
             util::LogError("[Alliance] Alliance {} capacity was not raised: {}",
@@ -1119,7 +1119,7 @@ void AllianceService::SetNotice(const uint32_t character_id,
 void AllianceService::Destroy(const uint32_t character_id) {
   guilds_.Submit([this, character_id] {
     Alliance* alliance = LedBy(character_id, false);
-    if (alliance == nullptr || alliance->raising) {
+    if (alliance == nullptr || alliance->raising()) {
       return;
     }
     DestroyAlliance(*alliance);

@@ -39,13 +39,6 @@ struct ConversationHandle {
                          const ConversationHandle&) = default;
 };
 
-enum class ConversationState : uint8_t {
-  kClosed,
-  kRunning,
-  kAwaitingAnswer,
-  kEnding,
-};
-
 struct WarpAction {
   int32_t field_id = 0;
   std::variant<std::monostate, int32_t, std::string> portal;
@@ -87,6 +80,7 @@ using EndAction =
 
 using ConversationSink = std::move_only_function<void(const net::OutPacket&)>;
 struct ConversationEnd {
+  ConversationHandle handle;
   // An error, a timeout, a refused answer or Esc stopped the script early
   bool aborted = false;
   // The script drove an in-game direction scene
@@ -120,27 +114,58 @@ struct SayPage {
 };
 
 struct Conversation {
+  struct Closed {};
+  struct Running {};
+  struct AwaitingDialog {
+    ScriptMessage message;
+    std::chrono::steady_clock::time_point deadline;
+  };
+  // An LP 640 ask, answered on CP 136 type 19 or 37 instead of a dialog
+  struct AwaitingDirection {
+    DirectionMessage message;
+    std::chrono::steady_clock::time_point deadline;
+  };
+  // npc:openShop, user:warp and the rest yield with the action to run
+  struct Ending {
+    EndAction action;
+  };
+  using Phase =
+      std::variant<Closed, Running, AwaitingDialog, AwaitingDirection, Ending>;
+
   uint32_t index = 0;
   uint32_t generation = 0;
-  ConversationState state = ConversationState::kClosed;
+  Phase phase;
   lua_State* thread = nullptr;
   int thread_ref = LUA_NOREF;
   std::string path;
   std::string owner;
   user::User* user = nullptr;
   ConversationSink sink;
-  std::optional<ScriptMessage> pending;
-  // An LP 640 ask, answered on CP 136 type 19 or 37 instead of pending
-  std::optional<DirectionMessage> direction_pending;
   ConversationClosed on_close;
   bool direction_scene = false;
   std::vector<SayPage> pages;
   size_t page = 0;
-  std::chrono::steady_clock::time_point deadline;
-  std::optional<EndAction> end_action;
   // Set while an event hook runs, which shows no dialog and ends nothing
   game::field::FieldInstance* instance = nullptr;
   int event_state_ref = LUA_NOREF;
+
+  [[nodiscard]] bool open() const {
+    return !std::holds_alternative<Closed>(phase);
+  }
+  [[nodiscard]] bool running() const {
+    return std::holds_alternative<Running>(phase);
+  }
+  // When the ask an answer is awaited for times out, nullopt with no ask
+  [[nodiscard]] std::optional<std::chrono::steady_clock::time_point>
+  ask_deadline() const {
+    if (const auto* dialog = std::get_if<AwaitingDialog>(&phase)) {
+      return dialog->deadline;
+    }
+    if (const auto* direction = std::get_if<AwaitingDirection>(&phase)) {
+      return direction->deadline;
+    }
+    return std::nullopt;
+  }
 };
 
 [[nodiscard]] Conversation* RunningConversation(lua_State* thread);

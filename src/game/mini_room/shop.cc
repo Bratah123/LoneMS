@@ -188,9 +188,6 @@ void MiniRoomPool::OnCreateShop(user::User& user,
   created->set_title(request.title);
   created->set_spec(spec);
   created->set_position(position.x, position.y);
-  if (EntrustedShop* shop = created->entrusted_shop()) {
-    shop->managing = true;
-  }
   Join(*created, user, kOwnerSlot, now);
   util::LogDebug("[MiniRoom] {} created shop {} type {}", user.character_id(),
                  sn, static_cast<int>(request.type));
@@ -608,12 +605,10 @@ void MiniRoomPool::OnShopSetTitle(user::User& user,
 }
 
 void MiniRoomPool::EndManage(MiniRoom& room) {
-  EntrustedShop& shop = *room.entrusted_shop();
   if (user::User* owner = UserAt(room, kOwnerSlot)) {
     owner->set_mini_room_sn(0);
   }
   room.SetUser(kOwnerSlot, 0);
-  shop.managing = false;
   UpdateBalloon(room);
 }
 
@@ -729,7 +724,6 @@ std::optional<MiniRoomSave> MiniRoomPool::OnEntrustedClose(
   shop->closed_at = util::NowUnixMillis();
   room->SetUser(kOwnerSlot, 0);
   user.set_mini_room_sn(0);
-  shop->managing = false;
   user.socket().SendPacket(packets::EntrustedWithdrawAll(result));
   MiniRoomSave save;
   save.shard_key = shop->account_id;
@@ -785,10 +779,8 @@ std::optional<MiniRoomSave> MiniRoomPool::OpenEntrustedShop(
   shop.preparing.clear();
   shop.state = EntrustedShopState::kOpen;
   shop.opened_at = unix_now;
-  shop.managing = false;
   room.SetUser(kOwnerSlot, 0);
   owner.set_mini_room_sn(0);
-  room.set_open(true);
   field_.employee_pool().Spawn({.employer_id = shop.employer_id,
                                 .template_id = shop.template_id,
                                 .x = room.x(),

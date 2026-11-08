@@ -45,6 +45,7 @@
 #include "game/constants/guild_constants.h"
 #include "game/constants/inner_ability_constants.h"
 #include "game/constants/item_constants.h"
+#include "game/constants/kanna_constants.h"
 #include "game/constants/level_constants.h"
 #include "game/constants/map_transfer_constants.h"
 #include "game/constants/monster_book_constants.h"
@@ -88,6 +89,7 @@
 #include "net/packets/familiar/familiar_packet.h"
 #include "net/packets/field/field_packet.h"
 #include "net/packets/field/user_pool_packet.h"
+#include "net/packets/fox_man/fox_man_packet.h"
 #include "net/packets/gold_hammer/gold_hammer_packet.h"
 #include "net/packets/pet/pet_packet.h"
 #include "net/packets/shop_dlg/shop_dlg_packet.h"
@@ -315,14 +317,15 @@ void User::OnEnterField(game::field::Field& field, const uint32_t field_id,
   ex_jablin_granted_ = false;
   // The new CUser has no dragon until its class sends one, and no glide
   companion_.reset();
+  // Its CSkillPet ZMap is empty until LP 526
+  skill_pet_.reset();
   // CUser+0x8DB4 is empty until LP 502
   android_.reset();
   remote_state_.evan_dragon_glide_riding = 0;
   damage_replay_.set_next_attack_critical(false);
   // CField::Init reruns ValidateStat, and item options depend on the field
-  entering_field_ = true;
+  const util::ScopedFlag entering(entering_field_);
   RecalcStats(game::stat::StatLayer::kPassiveSkill);
-  entering_field_ = false;
 }
 
 void User::OnLeaveField() {
@@ -340,6 +343,10 @@ void User::OnLeaveField() {
   remote_state_.chair_rand_effect = 0;
   npc_dialog_ = std::monostate{};
   ReleaseIdleTrunk();
+  // A withdraw-all in flight keeps it, so the goods cannot be taken twice
+  if (store_bank_ && !store_bank_->get_all_in_flight) {
+    store_bank_.reset();
+  }
   keydown_hold_.reset();
   repeat_skill_.reset();
   serial_attack_.reset();
@@ -402,32 +409,35 @@ void User::SetDirectionMode(const bool set, const int32_t delay_ms) {
 
 void User::SetInGameDirectionMode(const bool set,
                                   const InGameDirectionFrame& frame) {
-  direction_state_.in_game_direction_mode = set;
+  std::optional<InGameDirection>& scene = direction_state_.in_game_direction;
+  const bool exclusive_held =
+      scene && std::chrono::steady_clock::now() < scene->exclusive_until;
+  if (set) {
+    if (!scene) {
+      scene.emplace();
+    }
+  } else {
+    scene.reset();
+  }
   direction_state_.visited_nodes.reset();
   socket_->SendPacket(net::packets::user::SetInGameDirectionMode(set, frame));
   // CInGameDirectionEvent::Update 0x8F7990 never answers while the mode is off
-  if (!set &&
-      std::chrono::steady_clock::now() < direction_state_.exclusive_until) {
+  if (!set && exclusive_held) {
     socket_->SendPacket(net::packets::wvs_context::SetExclRequestSent());
-  }
-  if (!set) {
-    direction_state_.exclusive_until = {};
-    direction_state_.camera_moved = false;
-    direction_state_.forced_flip = InGameForcedFlip::kNone;
   }
 }
 
 bool User::SetForcedFlip(const InGameForcedFlip flip) {
-  if (!direction_state_.in_game_direction_mode) {
+  if (!direction_state_.in_game_direction) {
     return false;
   }
-  direction_state_.forced_flip = flip;
+  direction_state_.in_game_direction->forced_flip = flip;
   socket_->SendPacket(net::packets::user::InGameDirectionEventForcedFlip(flip));
   return true;
 }
 
 bool User::SendInGameDirectionEvent(const net::OutPacket& packet) {
-  if (!direction_state_.in_game_direction_mode) {
+  if (!direction_state_.in_game_direction) {
     return false;
   }
   socket_->SendPacket(packet);
@@ -443,17 +453,16 @@ void User::ReleaseDirectionModes() {
   if (direction_state_.pending_node) {
     socket_->SendPacket(net::packets::user::InCurNodeEventEnd());
   }
-  if (direction_state_.in_game_direction_mode) {
-    if (direction_state_.camera_moved) {
+  if (const std::optional<InGameDirection>& scene =
+          direction_state_.in_game_direction) {
+    if (scene->camera_moved) {
       socket_->SendPacket(net::packets::user::InGameDirectionCameraOnUser());
     }
-    if (direction_state_.forced_flip != InGameForcedFlip::kNone) {
+    if (scene->forced_flip != InGameForcedFlip::kNone) {
       SetForcedFlip(InGameForcedFlip::kNone);
     }
     SetInGameDirectionMode(false);
   }
-  direction_state_.forced_flip = InGameForcedFlip::kNone;
-  direction_state_.camera_moved = false;
   direction_state_.ResetNodes();
   if (direction_state_.direction_mode) {
     SetDirectionMode(false, 0);
@@ -1900,9 +1909,8 @@ std::optional<game::field::TransferTarget> User::OnSkillUseRequest(
       handler == nullptr && !summon_skill && !transfer && !flash_jump
           ? game::skill::PlanGenericBuff(*skill, level, now)
           : std::nullopt;
-  // DoActiveSkill_RepeatSkill 0x1547CB0 casts a super nova, whose attacks
-  // TryDoingRepeatSkill sends with no cost
-  const bool repeat_cast = game::combat::IsSuperNovaSkill(request.skill_id);
+  // DoActiveSkill_RepeatSkill 0x1547CB0: a super nova or 42111007, free hits
+  const bool repeat_cast = game::combat::IsRepeatCastSkill(request.skill_id);
   if (handler == nullptr && !buff && !summon_skill && !repeat_cast &&
       !transfer && !flash_jump) {
     return refuse("no generic effect and no skill handler");
@@ -1955,13 +1963,15 @@ std::optional<game::field::TransferTarget> User::OnSkillUseRequest(
     repeat_skill_ =
         game::combat::MakeRepeatSkill(request.skill_id, data, now, true);
   }
-  casting_skill_id_ = request.skill_id;
-  if (buff) {
-    SetTemporaryStat(buff->entries());
-  } else if (handler != nullptr) {
-    handler(*this, *skill, level, request);
+  {
+    const util::ScopedValue<int32_t> casting(casting_skill_id_,
+                                             request.skill_id);
+    if (buff) {
+      SetTemporaryStat(buff->entries());
+    } else if (handler != nullptr) {
+      handler(*this, *skill, level, request);
+    }
   }
-  casting_skill_id_ = 0;
   socket_->SendPacket(net::packets::wvs_context::StatChanged(
       *character_data_, flags, ExclRequestAnswer()));
   RunStatChangedEvents(flags);
@@ -2069,6 +2079,51 @@ void User::OnSkillEffectRequest(
           character_id_, skill_id, character_data_->character_stat().level,
           rush ? std::nullopt : std::optional<int32_t>(resolved.level),
           request.point_list()),
+      this);
+}
+
+void User::OnRepeatSkillStateRequest(
+    const game::combat::RepeatSkillStateRequest& request,
+    const std::chrono::steady_clock::time_point now) {
+  // TryDoingRepeatSkill sends state 2 by its own clock, after the server's end
+  constexpr auto kRepeatEndStateGrace = std::chrono::seconds(3);
+  if (field_ == nullptr || dead()) {
+    return;
+  }
+  const bool end_state =
+      request.state == std::to_underlying(game::combat::RepeatSkillState::kEnd);
+  const bool open =
+      repeat_skill_ && repeat_skill_->skill_id == request.skill_id &&
+      !repeat_skill_->stat &&
+      now <= repeat_skill_->end +
+                 (end_state ? kRepeatEndStateGrace : std::chrono::seconds(0));
+  const game::skill::RequestSkillLevel resolved =
+      ResolveRequestSkillLevel(request.skill_id, request.level, now);
+  if (!open || !game::combat::IsRepeatCastSkill(request.skill_id) ||
+      resolved.refused() || resolved.mismatch) {
+    util::LogWarn(
+        "[User] {} repeat state {} of {} level {} dropped: no open repeat at "
+        "that level",
+        character_id_, request.state, request.skill_id, request.level);
+    return;
+  }
+  game::skill::SkillEventData event;
+  event.repeat_skill_state = {.skill_id = request.skill_id,
+                              .level = request.level,
+                              .state = request.state};
+  game::skill::RunSkillEvents(*this, game::skill::SkillEvent::kRepeatSkillState,
+                              event);
+  if (!event.repeat_skill_state.accepted) {
+    util::LogWarn("[User] {} repeat state {} of {} refused", character_id_,
+                  request.state, request.skill_id);
+    return;
+  }
+  if (end_state) {
+    repeat_skill_.reset();
+  }
+  field_->user_pool().Broadcast(
+      net::packets::user::RepeatSkillControl(character_id_, request.skill_id,
+                                             request.level, request.state),
       this);
 }
 
@@ -2279,12 +2334,13 @@ void User::RunSetFieldStatEvents() {
         temporary_stats_, flag, game::stat::TemporaryStatClock::now()));
     ExpectCalcDamageStatSet(flag);
   }
-  in_set_field_stat_events_ = true;
-  game::skill::SkillEventData data;
-  data.stat_changed.set_field = true;
-  game::skill::RunSkillEvents(*this, game::skill::SkillEvent::kStatChanged,
-                              data);
-  in_set_field_stat_events_ = false;
+  {
+    const util::ScopedFlag running(in_set_field_stat_events_);
+    game::skill::SkillEventData data;
+    data.stat_changed.set_field = true;
+    game::skill::RunSkillEvents(*this, game::skill::SkillEvent::kStatChanged,
+                                data);
+  }
   if (pending_temporary_stat_expiry_ != nullptr) {
     SendStatChanged(cs::kHp | cs::kMp);
   }
@@ -2604,8 +2660,12 @@ void User::OnThrowGrenade(const game::combat::ThrowGrenadeRequest& request,
     drop(*refused);
     return;
   }
-  const game::combat::ActiveSkillConsume consume = CheckActiveSkillConsume(
-      *this, request.skill_id, resolved.level, now, true);
+  game::combat::ActiveSkillConsume consume{
+      .result = game::combat::ConsumeResult::kOk};
+  if (!game::combat::IsProcRushBombSkill(request.skill_id)) {
+    consume = CheckActiveSkillConsume(*this, request.skill_id, resolved.level,
+                                      now, true);
+  }
   if (!consume.ok()) {
     drop(game::combat::ConsumeResultName(consume.result));
     return;
@@ -3163,10 +3223,14 @@ void User::CreateCastSummoned(const wz::SkillEntry& skill, const int32_t level,
     return;
   }
   const game::summoned::SummonedCast picked = cast(*this, skill, level);
-  for (const int32_t skill_id : picked.ids()) {
+  for (size_t index = 0; index < picked.ids().size(); ++index) {
+    const int32_t skill_id = picked.ids()[index];
     const wz::SkillEntry* summoned = wz::SkillInfo::Get().GetSkill(skill_id);
     if (summoned == nullptr || !game::summoned::IsSummonedSkill(skill_id) ||
-        AddSummoned(*summoned, level, request.summon->position) == nullptr) {
+        AddSummoned(*summoned, level,
+                    picked.positions[index].value_or(request.summon->position),
+                    game::summoned::GetDefaultSummonedType(*summoned),
+                    picked.bounds) == nullptr) {
       util::LogWarn("[User] {} cast {} could not create summon {}",
                     character_id_, skill.skill_id(), skill_id);
     }
@@ -3183,14 +3247,15 @@ const game::summoned::Summoned* User::AddSummoned(
 const game::summoned::Summoned* User::AddSummoned(
     const wz::SkillEntry& skill, const int32_t level,
     const game::summoned::SummonedPosition& position,
-    const game::summoned::SummonedType type) {
+    const game::summoned::SummonedType type,
+    const std::optional<game::summoned::SummonedBounds>& bounds) {
   if (field_ == nullptr || level < 1 ||
       std::cmp_greater(level, std::numeric_limits<uint8_t>::max())) {
     return nullptr;
   }
   return field_->summoned_pool().Create(
       *field_, *this, skill, static_cast<uint8_t>(level), position, type,
-      game::summoned::SummonedClock::now());
+      game::summoned::SummonedClock::now(), bounds);
 }
 
 bool User::RemoveSummonedById(const game::field::ObjectId summoned_id,
@@ -3537,9 +3602,8 @@ void User::SyncSetItemSkills() {
         applied, false, kShowSetItemSkillChatLog));
   }
   // OnChangeSkillRecordResult 0x16FF570 rebuilds the passives once more
-  syncing_set_item_skills_ = true;
+  const util::ScopedFlag syncing(syncing_set_item_skills_);
   RecalcStats(game::stat::StatLayer::kPassiveSkill);
-  syncing_set_item_skills_ = false;
 }
 
 game::stat::ItemOptionContext User::MakeItemOptionContext(
@@ -4391,8 +4455,18 @@ void User::ApplyInventoryChange(
     }
     bool android_slots = false;
     bool costume_slots = false;
+    // Two worn positions per move, for the longest change an equip makes
+    constexpr size_t kMaxEquipChangedPositions = 16;
+    std::array<int16_t, kMaxEquipChangedPositions> worn{};
+    size_t worn_count = 0;
     const auto touch = [&](const int64_t position) {
       using game::item::BodyPart;
+      if (position < 0 && position >= std::numeric_limits<int16_t>::min() &&
+          worn_count < worn.size() &&
+          !std::ranges::contains(std::span(worn).first(worn_count),
+                                 static_cast<int16_t>(position))) {
+        worn[worn_count++] = static_cast<int16_t>(position);
+      }
       const int64_t part = -position;
       android_slots = android_slots ||
                       part == std::to_underlying(BodyPart::kAndroid) ||
@@ -4412,6 +4486,12 @@ void User::ApplyInventoryChange(
       }
     }
     SyncAndroid(android_slots, costume_slots);
+    if (worn_count != 0) {
+      game::skill::SkillEventData equip_event;
+      equip_event.equip_changed.positions = std::span(worn).first(worn_count);
+      game::skill::RunSkillEvents(*this, game::skill::SkillEvent::kEquipChanged,
+                                  equip_event);
+    }
   }
 }
 
@@ -5722,7 +5802,7 @@ game::combat::AttackCount User::GetAttackCount(
 std::optional<game::combat::RepeatSkill> User::FindRepeatAttack(
     const int32_t skill_id, const wz::SkillLevelData& skill,
     const std::chrono::steady_clock::time_point now) const {
-  if (game::combat::IsSuperNovaSkill(skill_id)) {
+  if (game::combat::IsRepeatCastSkill(skill_id)) {
     if (repeat_skill_ && repeat_skill_->skill_id == skill_id &&
         !repeat_skill_->stat && now <= repeat_skill_->end) {
       return repeat_skill_;
@@ -6039,7 +6119,9 @@ game::combat::HitReplay User::ReplayMobHit(
       .defense = &defense_options_,
       .equip_upgrade = &additional_item_effect_.equip_upgrade,
       .skill_values = &skill_values_,
-      .steady_ms = util::NowSteadyMillis()};
+      .steady_ms = util::NowSteadyMillis(),
+      .blossom_barrier_x =
+          field_ == nullptr ? 0 : field_->GetDamageReduceAreaX(*this)};
   input.set_damaged_mob = game::combat::SetDamagedMob{
       .mob_template = input.mob_template,
       .template_id = hit.template_id,
@@ -7176,7 +7258,7 @@ game::familiar::Familiar MakeFamiliar(
       familiar_template != nullptr
           ? familiars.GetPassive(familiar_template->passive_item_id)
           : nullptr;
-  familiar.next_passive_at =
+  familiar.passive.next_at =
       now +
       std::chrono::milliseconds(passive != nullptr ? passive->start_time : 0) -
       game::constants::kFamiliarPassiveSlack;
@@ -7364,13 +7446,12 @@ void User::OnFamiliarSkillRequest(
   if (passive == nullptr || item == nullptr) {
     return;
   }
-  const bool due = now >= summoned.next_passive_at;
-  if (!due && !summoned.passive_buffs_pending) {
+  const game::familiar::FamiliarPassiveGrant grant = summoned.passive.Take(now);
+  if (grant == game::familiar::FamiliarPassiveGrant::kNone) {
     util::LogDebug("[Familiar] {} CP 527 before the passive's interval",
                    character_id_);
     return;
   }
-  summoned.passive_buffs_pending = false;
   const game::item::StatChangeEffect effect =
       game::item::GetFamiliarPassiveEffect(*item);
   if (!effect.buff.AllowsField(field_->field_id())) {
@@ -7380,10 +7461,10 @@ void User::OnFamiliarSkillRequest(
   if (!effect.buff.empty()) {
     ApplyItemBuff(effect.buff, passive_item, now);
   }
-  if (!due) {
+  if (grant != game::familiar::FamiliarPassiveGrant::kFull) {
     return;
   }
-  summoned.next_passive_at = now +
+  summoned.passive.next_at = now +
                              std::chrono::milliseconds(passive->interval) -
                              game::constants::kFamiliarPassiveSlack;
   if (effect.heals()) {
@@ -7450,7 +7531,6 @@ void User::DismissFamiliar(const bool escaped) {
   }
   ResetTemporaryStat(-SummonedPassiveItem(*familiar_));
   familiar_.reset();
-  familiar_fatigue_pending_ = false;
   if (field_ != nullptr) {
     field_->user_pool().Broadcast(
         net::packets::familiar::FamiliarLeaveField(character_id_));
@@ -7477,11 +7557,11 @@ void User::IncFamiliarFatigue(const uint32_t delta) {
     if (record.familiar_id != familiar_->familiar_id) {
       continue;
     }
+    familiar_->fatigue_update_pending = true;
     const uint32_t total = game::familiar::GetFamiliarTotalVitality(record);
     record.fatigue = std::min(total, record.fatigue + delta);
     record.last_inc_date = util::NowUnixMillis();
     MarkDirty();
-    familiar_fatigue_pending_ = true;
     if (record.fatigue >= total) {
       socket_->SendPacket(
           net::packets::familiar::FamiliarFatigueUpdate(character_id_, record));
@@ -7534,10 +7614,10 @@ void User::UpdateFamiliar(const std::chrono::steady_clock::time_point now) {
     DismissFamiliar(false);
     return;
   }
-  if (familiar_fatigue_pending_ &&
+  if (familiar_->fatigue_update_pending &&
       now - last_familiar_fatigue_send_ >=
           game::constants::kFamiliarFatigueSendInterval) {
-    familiar_fatigue_pending_ = false;
+    familiar_->fatigue_update_pending = false;
     last_familiar_fatigue_send_ = now;
     socket_->SendPacket(
         net::packets::familiar::FamiliarFatigueUpdate(character_id_, *record));
@@ -7566,8 +7646,67 @@ void User::MoveCompanion(const int16_t x, const int16_t y,
 }
 
 bool User::HasCompanionNpc(const int32_t npc_template_id) const {
-  return companion_ && npc_template_id != 0 &&
-         companion_->npc_template_id == npc_template_id;
+  return npc_template_id != 0 &&
+         ((companion_ && companion_->npc_template_id == npc_template_id) ||
+          (skill_pet_ && skill_pet_->npc_template_id == npc_template_id));
+}
+
+void User::RemoveCompanion() { companion_.reset(); }
+
+void User::OnFoxManActionSetUseRequest(
+    const std::optional<game::skill::SkillEventData::FoxManActionSet>&
+        request) {
+  if (request) {
+    game::skill::SkillEventData event;
+    event.fox_man_action_set = *request;
+    game::skill::RunSkillEvents(
+        *this, game::skill::SkillEvent::kFoxManActionSet, event);
+  }
+  socket_->SendPacket(net::packets::fox_man::FoxManExclResult(character_id_));
+}
+
+void User::PlaceSkillPet(const uint32_t key, const int32_t template_id,
+                         const game::skill_pet::SkillPetState state,
+                         const int32_t npc_template_id) {
+  skill_pet_ = game::skill_pet::SkillPet{
+      .key = key,
+      .template_id = template_id,
+      .state = state,
+      .x = position_.x,
+      .y = position_.y,
+      .move_action = static_cast<uint8_t>(
+          game::constants::kCompanionStandAction | (position_.move_action & 1)),
+      .foothold = static_cast<int16_t>(position_.foothold),
+      .last_action_at = {},
+      .npc_template_id = npc_template_id};
+}
+
+bool User::SetSkillPetState(const game::skill_pet::SkillPetState state) {
+  if (!skill_pet_ || skill_pet_->state == state) {
+    return false;
+  }
+  skill_pet_->state = state;
+  return true;
+}
+
+void User::MoveSkillPet(const int16_t x, const int16_t y,
+                        const int16_t foothold, const uint8_t move_action) {
+  if (!skill_pet_) {
+    return;
+  }
+  skill_pet_->x = x;
+  skill_pet_->y = y;
+  skill_pet_->foothold = foothold;
+  skill_pet_->move_action = move_action;
+}
+
+bool User::TakeSkillPetAction(const std::chrono::steady_clock::time_point now) {
+  if (!skill_pet_ || now - skill_pet_->last_action_at <
+                         game::constants::kSkillPetActionInterval) {
+    return false;
+  }
+  skill_pet_->last_action_at = now;
+  return true;
 }
 
 void User::OnDragonGlide(const game::constants::DragonGlideMode mode,
@@ -7804,7 +7943,7 @@ void User::OnSelectAndroid(
                                      shown->android_template->template_id);
   if (owner_id != character_id_ || !shop_template ||
       shown->android_template->template_id != template_id || shop == nullptr ||
-      conversation_.has_value() ||
+      IsDoing(UserActivity::kConversation) ||
       !OpenShop(shops, *shop, shop->default_npc(), std::nullopt)) {
     util::LogDebug("[Android] {} CP 448 owner {} template {} refused",
                    character_id_, owner_id, template_id);
@@ -7921,7 +8060,7 @@ void User::PlaceFamiliar(const std::chrono::steady_clock::time_point now) {
     familiar_->y = position_.y;
     familiar_->foothold = position_.foothold;
     familiar_->move_action = position_.move_action;
-    familiar_->passive_buffs_pending = true;
+    familiar_->passive.buffs_pending = true;
   } else {
     RestoreCarriedFamiliar(now);
   }
@@ -7980,7 +8119,6 @@ uint32_t User::TakeFamiliarForMigration() {
   const uint32_t familiar_id = familiar_->familiar_id;
   ResetTemporaryStat(-SummonedPassiveItem(*familiar_));
   familiar_.reset();
-  familiar_fatigue_pending_ = false;
   return familiar_id;
 }
 
@@ -8122,8 +8260,9 @@ void User::OnActivatePetRequest(const int16_t position) {
     refuse("field limit");
     return;
   }
-  const int64_t now_millis = util::NowUnixMillis();
-  if (game::pet::IsLifeOver(*item, now_millis)) {
+  const game::pet::PetLife life =
+      game::pet::GetPetLife(*item, util::NowUnixMillis());
+  if (life == game::pet::PetLife::kExpired) {
     static_cast<void>(EditPetItem(
         sn, [](game::item::ItemSlotPet& pet) { pet.date_dead = 0; }));
     game::inventory::InventoryChange change;
@@ -8131,7 +8270,7 @@ void User::OnActivatePetRequest(const int16_t position) {
     ApplyInventoryChange(change, true);
     return;
   }
-  if (game::pet::IsDead(*item)) {
+  if (life == game::pet::PetLife::kDead) {
     refuse("dead");
     return;
   }
@@ -8212,8 +8351,9 @@ void User::PlacePets() {
     }
     const int64_t sn = item->base.cash_item_sn;
     const size_t index = item->active_state - size_t{1};
-    const bool over = game::pet::IsLifeOver(*item, now_millis);
-    if (over || game::pet::IsDead(*item) || index >= pets_.size() ||
+    const game::pet::PetLife life = game::pet::GetPetLife(*item, now_millis);
+    const bool over = life == game::pet::PetLife::kExpired;
+    if (over || life == game::pet::PetLife::kDead || index >= pets_.size() ||
         (allowed && pets_[index])) {
       static_cast<void>(EditPetItem(sn, [over](game::item::ItemSlotPet& pet) {
         pet.active_state = 0;
@@ -8307,7 +8447,8 @@ void User::UpdatePets(const std::chrono::steady_clock::time_point now) {
       pet.hunger_updates = 0;
     }
     if (!hunger_step && pet_template->limited_life == 0 &&
-        !game::pet::IsLifeOver(*item, now_millis)) {
+        game::pet::GetPetLife(*item, now_millis) !=
+            game::pet::PetLife::kExpired) {
       continue;
     }
     bool life_ended = false;
@@ -8320,7 +8461,8 @@ void User::UpdatePets(const std::chrono::steady_clock::time_point now) {
                                 static_cast<int32_t>(
                                     constants::kPetUpdateInterval.count()));
             life_ended = edited.remain_life == 0;
-          } else if (game::pet::IsLifeOver(edited, now_millis)) {
+          } else if (game::pet::GetPetLife(edited, now_millis) ==
+                     game::pet::PetLife::kExpired) {
             edited.date_dead = 0;
             life_ended = true;
           }
@@ -8429,6 +8571,59 @@ void User::OnCashPetFoodUse(const int16_t position, const int32_t item_id) {
     return;
   }
   socket_->SendPacket(net::packets::pet::CashPetFoodSuccess(*slot));
+}
+
+void User::OnRewardBoxCashItemUse(const int16_t position,
+                                  const int32_t item_id) {
+  const auto refuse = [&](const std::string_view reason) {
+    util::LogDebug("[Item] {} reward box {} at {} refused: {}", character_id_,
+                   item_id, position, reason);
+    ApplyInventoryChange({}, true);
+  };
+  const game::item::ItemSlot* box =
+      character_data_->GetItem(InventoryType::kCash, position);
+  if (box == nullptr || game::item::Base(*box).item_id != item_id) {
+    refuse("no box at the position");
+    return;
+  }
+  if (field_ == nullptr) {
+    refuse("not in a field");
+    return;
+  }
+  const wz::ItemReward* reward = game::item::RollItemReward(
+      wz::ItemInfo::Get().GetItemRewards(item_id), *field_->rng());
+  if (reward == nullptr) {
+    refuse("no reward lines");
+    return;
+  }
+  const int64_t now = util::NowUnixMillis();
+  game::inventory::PlanBuilder builder(*character_data_);
+  builder.RemoveAt(InventoryType::kCash, position, item_id, 1);
+  builder.Add(reward->item_id, reward->count,
+              reward->period > 0
+                  ? now + (std::chrono::milliseconds(
+                               std::chrono::minutes(reward->period)))
+                              .count()
+                  : 0);
+  const auto change = builder.Finish(available_item_sns());
+  if (!change) {
+    if (change.error() == game::inventory::InventoryError::kInventoryFull) {
+      socket_->SendPacket(net::packets::message::DropPickUpRefused(
+          net::packets::message::DropPickUpMessageType::kInventoryFull));
+    }
+    refuse(std::format("reward {} does not fit ({})", reward->item_id,
+                       std::to_underlying(change.error())));
+    return;
+  }
+  ApplyInventoryChange(*change, true);
+  util::LogInfo("[Item] {} opened reward box {}: {} x{}", character_id_,
+                item_id, reward->item_id, reward->count);
+  socket_->SendPacket(
+      net::packets::user::UserEffectLocalLotteryUse(item_id, reward->effect));
+  field_->user_pool().BroadcastCoalesced(
+      net::packets::user::UserEffectRemoteLotteryUse(character_id_, item_id,
+                                                     reward->effect),
+      this);
 }
 
 void User::OnKarmaScissorsUse(const int16_t position, const int32_t item_id,
@@ -8686,7 +8881,7 @@ void User::OnPetOpenShop(
   const game::item::ItemSlotPet* item = FindOutPetItem(pet_index);
   const game::shop::NpcShop* shop = shops->GetShop(game::constants::kPetShopId);
   if (item == nullptr || !game::pet::HasSkill(*item, PetSkill::kShop) ||
-      shop == nullptr || conversation_.has_value()) {
+      shop == nullptr || IsDoing(UserActivity::kConversation)) {
     util::LogDebug("[Pet] {} CP 492 pet {} refused", character_id_, pet_index);
     return;
   }
@@ -8739,7 +8934,8 @@ void User::OnCashPetSkillChange(const int16_t position, const int32_t item_id,
     return;
   }
   const game::pet::PetSkillChange skill = game::pet::GetPetSkillChange(*source);
-  if (!game::pet::CanChangePetSkill(*item, *pet_template, skill)) {
+  if (!game::pet::CanChangePetSkill(*item, *pet_template, skill,
+                                    util::NowUnixMillis())) {
     util::LogDebug("[Pet] {} skill item {} refused", character_id_, item_id);
     ApplyInventoryChange({}, false);
     return;
@@ -8800,7 +8996,8 @@ void User::OnDestroyPetItemRequest(const int64_t cash_item_sn) {
   const game::item::ItemSlotPet* item = PetOf(slot);
   const wz::PetTemplate* pet_template =
       item != nullptr ? wz::PetInfo::Get().GetPet(item->base.item_id) : nullptr;
-  if (pet_template == nullptr || !game::pet::IsDead(*item) ||
+  if (pet_template == nullptr ||
+      !game::pet::IsDead(*item, util::NowUnixMillis()) ||
       !pet_template->no_revive) {
     util::LogDebug("[Pet] {} CP 177 sn {} refused", character_id_,
                    cash_item_sn);
@@ -8840,11 +9037,11 @@ bool User::RevivePet(const int64_t cash_item_sn, const int32_t life_item_id) {
   const wz::PetTemplate* pet_template =
       item != nullptr ? wz::PetInfo::Get().GetPet(item->base.item_id) : nullptr;
   const wz::ItemTemplate* life = wz::ItemInfo::Get().GetItem(life_item_id);
+  const int64_t now_millis = util::NowUnixMillis();
   if (pet_template == nullptr || life == nullptr || pet_template->no_revive ||
-      !game::pet::IsDead(*item)) {
+      !game::pet::IsDead(*item, now_millis)) {
     return false;
   }
-  const int64_t now_millis = util::NowUnixMillis();
   const std::optional<int16_t> position =
       EditPetItem(cash_item_sn, [&](game::item::ItemSlotPet& pet) {
         pet.date_dead =
@@ -8868,7 +9065,7 @@ bool User::EvolvePet(const int64_t cash_item_sn) {
       item != nullptr ? info.GetPet(item->base.item_id) : nullptr;
   if (pet_template == nullptr || pet_template->evolution_count == 0 ||
       std::cmp_less(item->level, pet_template->evol_req_pet_level) ||
-      game::pet::IsDead(*item)) {
+      game::pet::IsDead(*item, util::NowUnixMillis())) {
     return false;
   }
   const std::span<const wz::PetEvolution> evolutions =
@@ -9249,6 +9446,48 @@ User::TakeBonusAttack(const game::combat::AttackRequest& request,
   return ticket;
 }
 
+bool User::IsDoing(const UserActivity activity) const {
+  switch (activity) {
+    case UserActivity::kConversation:
+      return conversation_.has_value();
+    case UserActivity::kShop:
+      return open_shop() != nullptr;
+    case UserActivity::kTrunk:
+      return trunk_open();
+    case UserActivity::kTrunkMove:
+      return trunk_move_in_flight();
+    case UserActivity::kLinkSkillRequest:
+      return link_skill_request_pending_;
+    case UserActivity::kMiniRoom:
+      return mini_room_sn_ != 0;
+    case UserActivity::kMiniRoomSave:
+      return mini_room_save_in_flight();
+    case UserActivity::kRewardBoxClaim:
+      return reward_box_.pending_claim().has_value();
+    case UserActivity::kDirectionMode:
+      return direction_mode();
+    case UserActivity::kInGameDirectionMode:
+      return in_game_direction_mode();
+    case UserActivity::kStoreBank:
+      return store_bank_.has_value();
+  }
+  return false;
+}
+
+bool User::Busy(const UserActivities blockers) const {
+  return std::ranges::any_of(
+      kUserActivities, [this, blockers](const UserActivity activity) {
+        return blockers.Has(activity) && IsDoing(activity);
+      });
+}
+
+namespace {
+
+constexpr UserActivities kShopBlockers{
+    UserActivity::kShop, UserActivity::kTrunk, UserActivity::kMiniRoom};
+
+}  // namespace
+
 // NPC shops (CShopDlg)
 
 bool User::OpenShop(std::shared_ptr<const game::shop::ShopInfo> snapshot,
@@ -9256,8 +9495,7 @@ bool User::OpenShop(std::shared_ptr<const game::shop::ShopInfo> snapshot,
                     const int32_t npc_template_id,
                     const std::optional<uint32_t> npc_object_id,
                     const int32_t pet_template_id) {
-  if (open_shop() != nullptr || trunk_open() || mini_room_sn_ != 0 ||
-      field_ == nullptr) {
+  if (Busy(kShopBlockers) || field_ == nullptr) {
     return false;
   }
   ResetExpiredBuyLimits(shop, npc_template_id, util::NowUnixMillis());
@@ -9452,7 +9690,7 @@ std::optional<uint64_t> User::BeginTrunkLoad(const OpenTrunkSession& session) {
   // A move in flight would answer into the new dialog, which disconnects it
   if (!std::holds_alternative<std::monostate>(npc_dialog_) ||
       trunk_save_ != TrunkSaveState::kSaved || mini_room_sn_ != 0 ||
-      state_ != UserState::kInField) {
+      !in_field()) {
     util::LogDebug("[Trunk] {} cannot open a trunk now", character_id_);
     return std::nullopt;
   }
@@ -9474,7 +9712,7 @@ void User::FinishTrunkLoad(const uint64_t load, const db::TrunkRows* rows) {
         "The storage could not be opened. Please try again later."));
     return;
   }
-  if (state_ != UserState::kInField || field_ == nullptr ||
+  if (!in_field() ||
       field_->npc_pool().Find(session.npc_object_id) == nullptr) {
     return;
   }
@@ -9515,8 +9753,7 @@ const OpenTrunkSession* User::CheckTrunkRequest(
                    character_id_);
     return nullptr;
   }
-  if (state_ != UserState::kInField || field_ == nullptr ||
-      field_->npc_pool().Find(open->npc_object_id) == nullptr) {
+  if (!in_field() || field_->npc_pool().Find(open->npc_object_id) == nullptr) {
     RefuseTrunkRequest({.result = refusal, .reason = "the npc left the field"});
     return nullptr;
   }
@@ -9644,22 +9881,24 @@ void User::CloseTrunk() {
   ReleaseIdleTrunk();
 }
 
+void User::FinishSave(const uint64_t edit_seq, const bool committed) {
+  if (saves_in_flight_ != 0) {
+    --saves_in_flight_;
+  }
+  if (committed) {
+    MarkSaved(edit_seq);
+  }
+}
+
 uint64_t User::BeginTrunkSave() {
   trunk_save_ = TrunkSaveState::kSaving;
-  const uint64_t edit_seq = edit_seq_;
-  in_flight_save_edit_seq_ = edit_seq;
-  return edit_seq;
+  return BeginSave();
 }
 
 void User::FinishTrunkSave(const TrunkReply& reply, const uint64_t edit_seq,
                            const bool committed) {
   trunk_save_ = committed ? TrunkSaveState::kSaved : TrunkSaveState::kUnsaved;
-  if (in_flight_save_edit_seq_ == edit_seq) {
-    in_flight_save_edit_seq_ = 0;
-  }
-  if (committed) {
-    MarkSaved(edit_seq);
-  }
+  FinishSave(edit_seq, committed);
   if (trunk_open() && trunk_ != nullptr) {
     socket_->SendPacket(net::packets::trunk_dlg::TrunkItems(
         reply.result, *trunk_, reply.flags));
@@ -9812,19 +10051,15 @@ bool User::TakeEntrustedShopPermit(const int16_t position,
 
 uint64_t User::BeginMiniRoomSave() {
   ++mini_room_saves_in_flight_;
-  in_flight_save_edit_seq_ = edit_seq_;
-  return edit_seq_;
+  return BeginSave();
 }
 
 void User::FinishMiniRoomSave(const uint64_t edit_seq, const bool committed) {
   if (mini_room_saves_in_flight_ != 0) {
     --mini_room_saves_in_flight_;
   }
-  if (in_flight_save_edit_seq_ == edit_seq) {
-    in_flight_save_edit_seq_ = 0;
-  }
+  FinishSave(edit_seq, committed);
   if (committed) {
-    MarkSaved(edit_seq);
     return;
   }
   util::LogError("[MiniRoom] {} lost a save, closing so logout carries it",
@@ -10083,6 +10318,9 @@ namespace hammer_packet = net::packets::gold_hammer;
 // The Zero weapon slot, whose hammers go through CP 540 instead
 constexpr int16_t kZeroWeaponPosition = -10;
 
+constexpr UserActivities kUpgradeBlockers{UserActivity::kShop,
+                                          UserActivity::kTrunk};
+
 }  // namespace
 
 std::optional<std::string_view> User::CheckUpgradeRequest(
@@ -10094,7 +10332,7 @@ std::optional<std::string_view> User::CheckUpgradeRequest(
   if (character_data_->character_stat().hp <= 0) {
     return "dead";
   }
-  if (open_shop() != nullptr || trunk_open()) {
+  if (Busy(kUpgradeBlockers)) {
     return "a shop or trunk is open";
   }
   if (field_ == nullptr || field_->rng() == nullptr) {
@@ -11312,18 +11550,19 @@ void User::OnGoldHammerRequest(
   game::item::ItemSlotEquip updated = target->equip;
   const bool success = game::item::UseHammer(hammer, updated, *field_->rng());
   ApplyEquipUpgrade(*used, equip_position, &updated, false);
-  enchant_session_.gold_hammer_success = success;
+  enchant_session_.gold_hammer_roll =
+      EquipmentEnchantSession::PendingRoll{.success = success};
   socket_->SendPacket(hammer_packet::GoldHammerRolled(success));
 }
 
 void User::OnGoldHammerComplete() {
-  if (!enchant_session_.gold_hammer_success) {
+  if (!enchant_session_.gold_hammer_roll) {
     util::LogDebug("[Item] {} CP 848 with no hammer roll", character_id_);
     return;
   }
-  socket_->SendPacket(
-      hammer_packet::GoldHammerDone(*enchant_session_.gold_hammer_success));
-  enchant_session_.gold_hammer_success.reset();
+  socket_->SendPacket(hammer_packet::GoldHammerDone(
+      enchant_session_.gold_hammer_roll->success));
+  enchant_session_.gold_hammer_roll.reset();
 }
 
 void User::OnViciousHammerUseRequest(
@@ -11369,18 +11608,19 @@ void User::OnViciousHammerUseRequest(
   game::item::ItemSlotEquip updated = target->equip;
   const bool success = game::item::UseHammer(hammer, updated, *field_->rng());
   ApplyEquipUpgrade(*used, equip_position, &updated, false);
-  enchant_session_.vicious_hammer_success = success;
+  enchant_session_.vicious_hammer_roll =
+      EquipmentEnchantSession::PendingRoll{.success = success};
   socket_->SendPacket(hammer_packet::ViciousHammerRolled(success));
 }
 
 void User::OnViciousHammerComplete() {
-  if (!enchant_session_.vicious_hammer_success) {
+  if (!enchant_session_.vicious_hammer_roll) {
     util::LogDebug("[Item] {} CP 849 with no hammer roll", character_id_);
     return;
   }
   socket_->SendPacket(hammer_packet::ViciousHammerDone(
-      *enchant_session_.vicious_hammer_success));
-  enchant_session_.vicious_hammer_success.reset();
+      enchant_session_.vicious_hammer_roll->success));
+  enchant_session_.vicious_hammer_roll.reset();
 }
 
 std::optional<std::string_view> User::CheckNebuliteRequest(
@@ -11425,7 +11665,7 @@ void User::OnSocketCreateRequest(
   const auto refuse = [&](const std::string_view why) {
     util::LogDebug("[Item] {} socket creator {} on {} refused: {}",
                    character_id_, creator_id, equip_position, why);
-    enchant_session_.socket_create_success.reset();
+    enchant_session_.socket_create_roll.reset();
     socket_->SendPacket(
         net::packets::user::SocketAddResult(SocketAddResult::kFailure));
   };
@@ -11468,9 +11708,10 @@ void User::OnSocketCreateRequest(
     ApplyInventoryChange(*used, false);
   }
   if (equip_position == game::constants::kZeroEgoEquipPosition) {
-    enchant_session_.socket_create_success.reset();
+    enchant_session_.socket_create_roll.reset();
   } else {
-    enchant_session_.socket_create_success = success;
+    enchant_session_.socket_create_roll =
+        EquipmentEnchantSession::PendingRoll{.success = success};
   }
   socket_->SendPacket(net::packets::user::SocketAddResult(
       success ? SocketAddResult::kRolledSuccess
@@ -11479,14 +11720,15 @@ void User::OnSocketCreateRequest(
 
 void User::OnSocketCreateResultAck() {
   using game::constants::SocketAddResult;
-  if (!enchant_session_.socket_create_success) {
+  if (!enchant_session_.socket_create_roll) {
     util::LogDebug("[Item] {} CP 170 with no socket roll", character_id_);
     return;
   }
   socket_->SendPacket(net::packets::user::SocketAddResult(
-      *enchant_session_.socket_create_success ? SocketAddResult::kSuccess
-                                              : SocketAddResult::kFailure));
-  enchant_session_.socket_create_success.reset();
+      enchant_session_.socket_create_roll->success
+          ? SocketAddResult::kSuccess
+          : SocketAddResult::kFailure));
+  enchant_session_.socket_create_roll.reset();
 }
 
 void User::OnNebuliteMountRequest(

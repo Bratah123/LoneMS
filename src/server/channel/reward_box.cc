@@ -80,21 +80,13 @@ bool CanReceive(const user::User& user) {
 
 // A claim saves at once, so a crash never keeps the grant without the delete
 void SaveNow(ChannelServer& server, user::User& user) {
-  const uint64_t edit_seq = user.edit_seq();
-  user.set_in_flight_save_edit_seq(edit_seq);
+  const uint64_t edit_seq = user.BeginSave();
   user::SaveCharacter(
       server.database(), server.game_context().get_executor(),
       user.SnapshotCharacterData(std::chrono::steady_clock::now()),
       [weak = user.weak_from_this(), edit_seq](const bool committed) {
-        const std::shared_ptr<user::User> locked = weak.lock();
-        if (locked == nullptr) {
-          return;
-        }
-        if (locked->in_flight_save_edit_seq() == edit_seq) {
-          locked->set_in_flight_save_edit_seq(0);
-        }
-        if (committed) {
-          locked->MarkSaved(edit_seq);
+        if (const std::shared_ptr<user::User> locked = weak.lock()) {
+          locked->FinishSave(edit_seq, committed);
         }
       });
 }
@@ -160,7 +152,6 @@ void FinishClaim(ChannelServer& server, user::User& user,
                  const RewardBoxItem& item, const db::RewardBoxRow& row,
                  const db::Result<bool>& claimed) {
   game::reward_box::RewardBox& reward_box = user.mutable_reward_box();
-  reward_box.clear_pending_claim();
   if (!claimed) {
     util::LogError("[{}] Reward box {} of character {}: {}", server.name(),
                    item.sn, user.character_id(), claimed.error().message);
@@ -228,6 +219,9 @@ void Claim(ChannelServer& server, user::User& user, const uint32_t sn) {
       [&server, weak = user.weak_from_this(), item = std::move(item),
        row](db::Result<bool> claimed) {
         const std::shared_ptr<user::User> locked = weak.lock();
+        if (locked != nullptr) {
+          locked->mutable_reward_box().clear_pending_claim();
+        }
         if (locked == nullptr || !CanReceive(*locked)) {
           // A Maple Point claim's charge is already saved, so it stays claimed
           if (claimed && *claimed && item.type != RewardBoxType::kMaplePoint) {

@@ -663,8 +663,7 @@ MobStatClock::time_point MobSkillState::pending_deadline() const {
 }
 
 void MobSkillState::MarkSent(const uint16_t ctrl_sn) {
-  if (pending_.has_value() && !pending_->sent) {
-    pending_->sent = true;
+  if (pending_.has_value() && !pending_->sent()) {
     pending_->sent_ctrl_sn = ctrl_sn;
   }
 }
@@ -759,10 +758,10 @@ std::expected<MobSkillCast, MobSkillCastRefusal> AcceptMobSkillCast(
   if (!pending.has_value()) {
     return std::unexpected(MobSkillCastRefusal::kNoCommand);
   }
-  if (!pending->sent) {
+  if (!pending->sent_ctrl_sn) {
     return std::unexpected(MobSkillCastRefusal::kNotSent);
   }
-  if (static_cast<int16_t>(report.ctrl_sn - pending->sent_ctrl_sn) <= 0) {
+  if (static_cast<int16_t>(report.ctrl_sn - *pending->sent_ctrl_sn) <= 0) {
     return std::unexpected(MobSkillCastRefusal::kStaleCtrlSn);
   }
   if (mob.dead()) {

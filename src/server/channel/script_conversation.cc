@@ -350,30 +350,35 @@ std::string_view QuestScriptName(const wz::QuestTemplate& quest,
 // Starts a node that fired while another script ran, once none is open
 void RunDeferredNode(ChannelServer& server, user::User& user) {
   user::DirectionState& state = user.direction_state();
-  if (!state.deferred_node || HasOpenConversation(server, user)) {
+  std::optional<user::PendingDirectionNode>& pending = state.pending_node;
+  if (!pending || !pending->deferred || HasOpenConversation(server, user)) {
     return;
   }
-  const user::DeferredDirectionNode deferred = *state.deferred_node;
-  state.deferred_node.reset();
+  const uint8_t index = pending->node;
+  const user::DeferredDirectionNode deferred = *pending->deferred;
+  pending->deferred.reset();
   const game::field::Field* field = user.field();
   if (field == nullptr || user.field_key() != deferred.field_key) {
     return;
   }
   const wz::DirectionNode* node =
-      field->field_template().GetDirectionNode(deferred.node);
+      field->field_template().GetDirectionNode(index);
   if (!user.in_game_direction_mode() || node == nullptr ||
       deferred.event >= node->events().size()) {
-    EndDirectionNode(user, deferred.node, deferred.field_key);
+    EndDirectionNode(user, index, deferred.field_key);
     return;
   }
-  RunDirectionNodeScript(server, user, node->events()[deferred.event],
-                         deferred.node);
+  RunDirectionNodeScript(server, user, node->events()[deferred.event], index);
 }
 
 // A scene whose script stopped early can never finish, so it is released
 void OnScriptClosed(ChannelServer& server, const uint32_t character_id,
                     const script::ConversationEnd& end) {
   user::User* user = server.FindUser(character_id);
+  // A timeout or an error closes it outside any handler that would clear it
+  if (user != nullptr && user->conversation() == end.handle) {
+    user->clear_conversation();
+  }
   if (IsUserUnavailable(user)) {
     return;
   }
@@ -382,7 +387,7 @@ void OnScriptClosed(ChannelServer& server, const uint32_t character_id,
                   ConversationOwner(*user));
     user->ReleaseDirectionModes();
   }
-  if (!user->direction_state().deferred_node) {
+  if (!user->direction_state().has_deferred_node()) {
     return;
   }
   asio::post(server.game_context(), [&server, character_id] {
@@ -502,7 +507,7 @@ bool StartEvent(ChannelServer& server, user::User& user,
     return false;
   }
   for (user::User* member : party) {
-    if (member->conversation().has_value()) {
+    if (HasOpenConversation(server, *member)) {
       continue;
     }
     if (!manager.EnterInstance(*member, instance, field_id, now)) {
@@ -587,7 +592,7 @@ void RunFieldEnterScripts(ChannelServer& server, user::User& user) {
 void EndDirectionNode(user::User& user, const uint8_t node,
                       const uint8_t field_key) {
   user::DirectionState& state = user.direction_state();
-  if (state.pending_node != node || user.field() == nullptr ||
+  if (!state.IsPendingNode(node) || user.field() == nullptr ||
       user.field_key() != field_key) {
     return;
   }
@@ -602,7 +607,8 @@ void RunDirectionNodeScript(ChannelServer& server, user::User& user,
     return;
   }
   const uint8_t field_key = user.field_key();
-  user.direction_state().pending_node = node;
+  user.direction_state().pending_node =
+      user::PendingDirectionNode{.node = node, .deferred = std::nullopt};
   user.clear_conversation();
   script::ConversationStart start =
       MakeScriptStart(server, script::ScriptType::kField, name, user);

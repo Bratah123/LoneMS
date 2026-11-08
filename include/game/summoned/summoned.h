@@ -54,6 +54,8 @@ enum class AssistType : uint8_t {
   kCreateArea = 8,
   kAttackBodyguard = 9,
   kAttackJaguar = 10,
+  // CSummoned::Update 0xD63A60 case 11: sub_D49200's CP 505 mob pull
+  kUnknownMobPull = 11,
 };
 
 // CSummoned::Init(CInPacket) 0xD61960 nEnterType, KMST ENTER_TYPE_*
@@ -149,6 +151,17 @@ struct CloneSkillRecord {
 [[nodiscard]] std::optional<uint32_t> CloneSkillElapsed(
     const CloneSkillRecord& record, uint32_t update_time);
 
+// CSummoned +0x16E0 RECT, written left, right, top, bottom (0xD61B42)
+struct SummonedBounds {
+  int16_t left = 0;
+  int16_t top = 0;
+  int16_t right = 0;
+  int16_t bottom = 0;
+
+  void Encode(net::OutPacket& packet) const;
+  [[nodiscard]] bool Contains(int32_t x, int32_t y, int32_t slack) const;
+};
+
 // Where a new summon goes, from the CP 229 tail
 struct SummonedPosition {
   int16_t x = 0;
@@ -202,6 +215,11 @@ class Summoned {
   // CSummoned +0x130, the mob CSummoned::OnAttackDone 0xD47380 sticks it to
   [[nodiscard]] uint32_t target_mob_id() const { return target_mob_id_; }
   void set_target_mob_id(const uint32_t mob_id) { target_mob_id_ = mob_id; }
+  // The rect sub_D511F0 attacks inside, LP 747 and LP 466 carry it
+  [[nodiscard]] const std::optional<SummonedBounds>& bounds() const {
+    return bounds_;
+  }
+  void set_bounds(const SummonedBounds& bounds) { bounds_ = bounds; }
   // CSummoned::Init 0xD602F0 sets both from x for an HP decoy, 0 for none
   [[nodiscard]] int32_t hp() const { return hp_; }
   [[nodiscard]] int32_t max_hp() const { return max_hp_; }
@@ -278,6 +296,7 @@ class Summoned {
   uint32_t target_mob_id_ = 0;
   int32_t hp_ = 0;
   int32_t max_hp_ = 0;
+  std::optional<SummonedBounds> bounds_;
   // CSummoned+0xD8, KMST m_bJaguarActive at that offset (inferred)
   bool jaguar_active_ = true;
   bool attacked_ = false;

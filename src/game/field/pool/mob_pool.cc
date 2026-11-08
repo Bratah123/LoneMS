@@ -181,8 +181,7 @@ void MobPool::BuildGens(const wz::FieldTemplate& field_template) {
         .regen_start = std::chrono::seconds(std::max(life.regen_start, 0)),
         .next_regen = {},
         .alive = 0,
-        .alive_requirement = alive_requirement,
-        .spawned = false});
+        .alive_requirement = alive_requirement});
   }
   gens_.shrink_to_fit();
   alive_requirements_.shrink_to_fit();
@@ -226,12 +225,14 @@ void MobPool::SpawnDue(const FieldClock::time_point now, const DayTime day_time,
                        const UserPool& users) {
   for (uint32_t index = 0; index < gens_.size(); ++index) {
     MobGen& gen = gens_[index];
-    if (gen.regen == MobRegen::kCapacity || gen.next_regen > now ||
-        (gen.regen == MobRegen::kOnce && gen.spawned)) {
+    if (gen.regen == MobRegen::kCapacity || gen.next_regen > now) {
       continue;
     }
     if (gen.alive == 0 && CanSpawn(gen, day_time)) {
       Spawn(gen, index, mob::MobAppearType::kRegen, users);
+      if (gen.regen == MobRegen::kOnce) {
+        gen.next_regen = FieldClock::time_point::max();
+      }
     }
     if (gen.regen == MobRegen::kScheduled) {
       AdvanceSchedule(gen, now);
@@ -274,7 +275,6 @@ void MobPool::Spawn(MobGen& gen, const uint32_t gen_index,
                     const mob::MobAppearType appear, const UserPool& users) {
   const wz::MobTemplate* mob_template =
       wz::MobInfo::Get().GetMobTemplate(gen.life->id);
-  gen.spawned = true;
   gen.alive = Insert(mob::Mob(*mob_template, SpawnOf(*gen.life), gen_index),
                      appear, users, nullptr);
 }
@@ -351,7 +351,7 @@ void MobPool::Remove(const ObjectId object_id,
   if (mob->gen_index() < gens_.size()) {
     MobGen& gen = gens_[mob->gen_index()];
     gen.alive = 0;
-    if (gen.regen != MobRegen::kScheduled) {
+    if (gen.regen == MobRegen::kCapacity || gen.regen == MobRegen::kTimed) {
       gen.next_regen = now + gen.regen_delay;
     }
   }

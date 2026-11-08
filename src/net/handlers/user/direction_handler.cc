@@ -28,7 +28,7 @@ std::string_view RefuseNode(const user::User& user,
                             const wz::FieldTemplate& data,
                             const uint32_t index) {
   const user::DirectionState& state = user.direction_state();
-  if (!state.in_game_direction_mode) {
+  if (!state.in_game_direction) {
     return "the in-game direction mode is off";
   }
   if (index >= wz::kMaxDirectionNodes ||
@@ -66,7 +66,7 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kDirectionNodeCollision) {
   user::DirectionState& state = client.direction_state();
   if (state.pending_node) {
     util::LogWarn("[Direction] node {} while node {} runs ({})", index,
-                  *state.pending_node, client.character_id());
+                  state.pending_node->node, client.character_id());
     return;
   }
   const wz::FieldTemplate& data = field->field_template();
@@ -95,11 +95,11 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kDirectionNodeCollision) {
     util::LogInfo(
         "[Direction] node {} of field {} waits for the open script ({})", index,
         field->field_id(), client.character_id());
-    state.pending_node = static_cast<uint8_t>(index);
-    state.deferred_node =
-        user::DeferredDirectionNode{.node = static_cast<uint8_t>(index),
-                                    .event = static_cast<uint8_t>(event),
-                                    .field_key = client.field_key()};
+    state.pending_node =
+        user::PendingDirectionNode{.node = static_cast<uint8_t>(index),
+                                   .deferred = user::DeferredDirectionNode{
+                                       .event = static_cast<uint8_t>(event),
+                                       .field_key = client.field_key()}};
     return;
   }
   RunDirectionNodeScript(server, client, events[event],

@@ -80,20 +80,27 @@ bool PetDropPickUpRequest::Decode(net::InPacket& packet) {
   return !packet.failed() && packet.remaining() == trailer;
 }
 
-bool IsDead(const item::ItemSlotPet& pet) {
+PetLife GetPetLife(const item::ItemSlotPet& pet, const int64_t now_millis) {
   const wz::PetTemplate* pet_template =
       wz::PetInfo::Get().GetPet(pet.base.item_id);
   if (pet_template == nullptr) {
-    return true;
+    return PetLife::kDead;
   }
   if (pet_template->limited_life > 0) {
-    return pet.remain_life <= 0;
+    return pet.remain_life > 0 ? PetLife::kAlive : PetLife::kDead;
   }
-  return pet_template->life != 0 && pet.date_dead == 0;
+  if (pet_template->life == 0) {
+    return PetLife::kNeverDies;
+  }
+  if (pet.date_dead == 0) {
+    return PetLife::kDead;
+  }
+  return pet.date_dead <= now_millis ? PetLife::kExpired : PetLife::kAlive;
 }
 
-bool IsLifeOver(const item::ItemSlotPet& pet, const int64_t now_millis) {
-  return pet.date_dead != 0 && pet.date_dead <= now_millis;
+bool IsDead(const item::ItemSlotPet& pet, const int64_t now_millis) {
+  const PetLife life = GetPetLife(pet, now_millis);
+  return life == PetLife::kExpired || life == PetLife::kDead;
 }
 
 uint8_t GetLevelForTameness(const int32_t tameness) {
@@ -142,7 +149,7 @@ PetSkillChange GetPetSkillChange(const wz::ItemTemplate& item) {
 
 bool CanChangePetSkill(const item::ItemSlotPet& pet,
                        const wz::PetTemplate& pet_template,
-                       const PetSkillChange& change) {
+                       const PetSkillChange& change, const int64_t now_millis) {
   const uint16_t held = pet.pet_skill & change.mask;
   if (change.mask == 0 || (change.add ? held != 0 : held != change.mask) ||
       pet_template.no_scroll) {
@@ -152,7 +159,7 @@ bool CanChangePetSkill(const item::ItemSlotPet& pet,
       change.add ? pet.pet_skill | change.mask : pet.pet_skill & ~change.mask);
   return ((after & kNeedsPickUpSkills) == 0 || (after & kPickUpSkill) != 0) &&
          ((after & kNeedsSweepSkill) == 0 || (after & kSweepSkill) != 0) &&
-         !IsDead(pet);
+         !IsDead(pet, now_millis);
 }
 
 bool CanPickUpItem(const item::ItemSlotPet& pet, const wz::ItemTemplate& item) {

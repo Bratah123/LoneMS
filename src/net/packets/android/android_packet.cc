@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <optional>
 #include <span>
+#include <utility>
 
 #include "game/android/android.h"
 #include "game/android/android_info.h"
@@ -55,7 +56,7 @@ OutPacket AndroidActionSet(const uint32_t character_id,
                            const uint8_t random) {
   OutPacket packet(opcode::Server::kAndroidActionSet);
   packet.Encode4(character_id);
-  packet.Encode1(static_cast<uint8_t>(action));
+  packet.Encode1(std::to_underlying(action));
   packet.Encode1(random);
   return packet;
 }

@@ -2426,6 +2426,8 @@ enum class Server : int32_t {
   kSkillPetAction = 522,
   // CUser::OnSkillPetPacket 0x1418790
   kSkillPetState = 523,
+  // CUser::OnSkillPetPacket 0x1418790 case 526
+  kSkillPetTransferField = 526,
   // CUserRemote::OnMove 0x1557FD0
   kUserMove = 529,
   // nullsub_37 0x1567590

@@ -11,6 +11,7 @@
 #include "wz/familiar_info.h"
 #include "wz/field_attack_obj_info.h"
 #include "wz/field_info.h"
+#include "wz/fox_man_info.h"
 #include "wz/inner_ability_info.h"
 #include "wz/item_info.h"
 #include "wz/item_option_info.h"
@@ -77,6 +78,7 @@ class GameData {
   [[nodiscard]] const AndroidInfo& android_info() const {
     return android_info_;
   }
+  [[nodiscard]] const FoxManInfo& fox_man_info() const { return fox_man_info_; }
   [[nodiscard]] const MonsterBookInfo& monster_book_info() const {
     return monster_book_info_;
   }
@@ -105,6 +107,7 @@ class GameData {
   FamiliarInfo familiar_info_;
   PetInfo pet_info_;
   AndroidInfo android_info_;
+  FoxManInfo fox_man_info_;
   MonsterBookInfo monster_book_info_;
   FieldAttackObjInfo field_attack_obj_info_;
   InnerAbilityInfo inner_ability_info_;

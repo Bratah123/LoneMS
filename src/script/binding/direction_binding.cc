@@ -188,15 +188,15 @@ int AskExclusive(const User& self, const ScriptArgs& args,
                  const int32_t wait_ms) {
   user::User& user = AskUser(self, args);
   const std::chrono::milliseconds wait(wait_ms);
-  user.direction_state().exclusive_until =
-      std::chrono::steady_clock::now() + wait + kDirectionAnswerSlack;
+  user.direction_state().set_exclusive_until(std::chrono::steady_clock::now() +
+                                             wait + kDirectionAnswerSlack);
   return ScriptEngine::From(args.state())
       .AskDirection(args.state(), DirectionAsk{.kind = kind}, packet, wait);
 }
 
 int AskCamera(const User& self, const ScriptArgs& args,
               const net::OutPacket& packet) {
-  AskUser(self, args).direction_state().camera_moved = true;
+  AskUser(self, args).direction_state().set_camera_moved(true);
   return ScriptEngine::From(args.state())
       .AskDirection(args.state(),
                     DirectionAsk{.kind = DirectionAskKind::kCamera}, packet,
@@ -352,7 +352,7 @@ LONEMS_SCRIPT_METHOD(User, cameraBack, "(self, speed: number) -> number") {
 
 LONEMS_SCRIPT_METHOD(User, cameraOnNpc,
                      "(self, templateId: number) -> boolean") {
-  ResolveUser(self, args.state()).direction_state().camera_moved = true;
+  ResolveUser(self, args.state()).direction_state().set_camera_moved(true);
   return SendEvent(self, args,
                    packets::InGameDirectionCameraOnCharacter(args.CheckInt(1)));
 }
@@ -373,14 +373,14 @@ LONEMS_SCRIPT_METHOD(User, cameraZoom,
 LONEMS_SCRIPT_METHOD(User, releaseCamera, "(self) -> boolean") {
   const int sent = SendEvent(
       self, args, packets::InGameDirectionCameraReleaseFromUserPoint());
-  ResolveUser(self, args.state()).direction_state().camera_moved = true;
+  ResolveUser(self, args.state()).direction_state().set_camera_moved(true);
   return sent;
 }
 
 LONEMS_SCRIPT_METHOD(User, cameraOnUser, "(self) -> boolean") {
   const int sent =
       SendEvent(self, args, packets::InGameDirectionCameraOnUser());
-  ResolveUser(self, args.state()).direction_state().camera_moved = false;
+  ResolveUser(self, args.state()).direction_state().set_camera_moved(false);
   return sent;
 }
 

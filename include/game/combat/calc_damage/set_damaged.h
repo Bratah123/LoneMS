@@ -113,6 +113,8 @@ struct SetDamagedUser {
   // The hook values and the steady ms of the hit, for the 5120011 gate
   const skill::SkillValues* skill_values = nullptr;
   int64_t steady_ms = 0;
+  // sub_14AA350: the largest x of the Blossom Barrier areas over the user
+  int32_t blossom_barrier_x = 0;
 };
 
 // The CMob members SetDamaged reads besides its MobStat damage values

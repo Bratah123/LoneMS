@@ -142,7 +142,7 @@ class FriendService {
     size_t in_flight_count = 0;
 
     [[nodiscard]] bool on_channel() const {
-      return !location.cash_shop && !location.in_transit;
+      return location.place == FriendPlace::kChannel;
     }
     [[nodiscard]] bool loaded() const { return state == ListState::kLoaded; }
   };

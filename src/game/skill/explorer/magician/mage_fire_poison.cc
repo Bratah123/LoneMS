@@ -39,8 +39,6 @@ namespace lonems::game::skill {
 namespace {
 
 constexpr int32_t kPercent = 100;
-constexpr int32_t kFlameHazeSkill =
-    SkillIdValue(SkillId::kArchmageFirePoisonFlameHaze);
 constexpr int32_t kViralSlimeSkill =
     SkillIdValue(SkillId::kMageFirePoisonViralSlime);
 // CSummoned::OnAttackDone 0xD47380 switches a stuck slime to these
@@ -72,18 +70,15 @@ constexpr int16_t kViralSlimeSplitSpreadX = 30;
 
 // The forced point is the Flame Haze target's, or the user's when it missed
 [[nodiscard]] bool IsForcedMistPointValid(
-    const user::User& user, const combat::AttackRequest& request) {
+    const user::User& user, const FlameHazeMark& haze,
+    const combat::AttackRequest& request) {
   const field::FieldPoint point{.x = request.mist_x, .y = request.mist_y};
   if (IsNear(point, {.x = user.position().x, .y = user.position().y},
              constants::kForcedMistSlack)) {
     return true;
   }
-  const SkillValues& values = user.skill_values();
-  return values.Get(kFlameHazeSkill, kFlameHazeHasPointValue) != 0 &&
-         IsNear(point,
-                UnpackSkillValuePoint(
-                    values.Get(kFlameHazeSkill, kFlameHazePointValue)),
-                constants::kForcedMistSlack);
+  return haze.target &&
+         IsNear(point, *haze.target, constants::kForcedMistSlack);
 }
 
 [[nodiscard]] int64_t EstimateMeanLineDamage(const user::User& user) {
@@ -133,16 +128,15 @@ LONEMS_ATTACK_GATE(SkillId::kMageFirePoisonPoisonMist) {
   if (!request.has_mist_point || !request.mist_forced) {
     return {};
   }
-  const int64_t haze_at =
-      user.skill_values().Get(kFlameHazeSkill, kFlameHazeTimeValue);
-  if (haze_at == 0 ||
-      ToMillis(now) - haze_at > constants::kFlameHazeMistWindow.count()) {
+  const std::optional<FlameHazeMark> haze = GetFlameHazeMark(user);
+  if (!haze || ToMillis(now) - haze->at_millis >
+                   constants::kFlameHazeMistWindow.count()) {
     return AttackGate{.result = AttackGateResult::kRefuse,
                       .reason =
                           "a forced Poison Mist with no Flame Haze "
                           "just before"};
   }
-  if (!IsForcedMistPointValid(user, request)) {
+  if (!IsForcedMistPointValid(user, *haze, request)) {
     return AttackGate{.result = AttackGateResult::kRefuse,
                       .reason =
                           "a forced Poison Mist point away from the "
@@ -164,7 +158,7 @@ LONEMS_ATTACK_HANDLER(SkillId::kMageFirePoisonPoisonMist) {
           ? field::FieldPoint{.x = request.mist_x, .y = request.mist_y}
           : field::FieldPoint{.x = user.position().x, .y = user.position().y};
   if (forced) {
-    user.ClearSkillValues(kFlameHazeSkill);
+    ClearFlameHazeMark(user);
   }
   const std::optional<field::AffectedAreaRect> rect =
       field::MakeSkillRect(skill, point, request.left);

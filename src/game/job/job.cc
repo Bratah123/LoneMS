@@ -296,8 +296,8 @@ bool IsViperJob(const int32_t job) {
   return IsJobIn(job, kViperJobs);
 }
 
-// is_kinesis_job 0x5B15E0, which v162 asks of the 42xx line
-bool IsKinesisJob(const int32_t job) {
+// is_kanna_job 0x5B15E0
+bool IsKannaJob(const int32_t job) {
   return IsJobBranch(job, Job::kKanna) || IsJob(job, Job::kKannaJr);
 }
 

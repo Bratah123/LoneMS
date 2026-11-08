@@ -7,9 +7,12 @@
 #include <span>
 #include <string_view>
 
+#include "game/combat/combat.h"
+#include "game/constants/kanna_constants.h"
 #include "game/field/pool/field_attack_obj_pool.h"
 #include "game/skill/skill.h"
 #include "game/stat/temporary_stat.h"
+#include "game/summoned/summoned.h"
 #include "net/opcodes.h"
 #include "net/packet.h"
 
@@ -28,6 +31,11 @@ constexpr uint8_t kUnusedSkillSpecialByte = 0;
 
 // CUserLocal::OnB2BodyResult 0x14DAEB5: the u16 body count, 0 returns
 constexpr uint16_t kOneB2Body = 1;
+
+// CUser::OnRepeatSkillControl 0x14635A0 skips the u8 after the skill
+constexpr uint8_t kUnknownRepeatSkillControlByte = 0;
+// CUser::OnKishinShoukanBounds 0x14188F0 reads this u16 first and drops it
+constexpr uint16_t kUnknownKishinBoundsValue = 0;
 // OnB2BodyResult 0x14DAF29 reads this u8 per type 4 body and drops it
 constexpr uint8_t kUnknownB2BodyResultFlag = 0;
 
@@ -259,6 +267,35 @@ OutPacket UserEffectLocalAvatarOriented(const std::string_view path) {
   return packet;
 }
 
+namespace {
+
+void EncodeLotteryUse(OutPacket& packet, const int32_t item_id,
+                      const std::string_view effect) {
+  packet.Encode4(static_cast<uint32_t>(item_id));
+  packet.Encode1(effect.empty() ? 0 : 1);
+  if (!effect.empty()) {
+    packet.EncodeStr(effect);
+  }
+}
+
+}  // namespace
+
+OutPacket UserEffectLocalLotteryUse(const int32_t item_id,
+                                    const std::string_view effect) {
+  OutPacket packet = UserEffectLocal(UserEffectType::kLotteryUse);
+  EncodeLotteryUse(packet, item_id, effect);
+  return packet;
+}
+
+OutPacket UserEffectRemoteLotteryUse(const uint32_t character_id,
+                                     const int32_t item_id,
+                                     const std::string_view effect) {
+  OutPacket packet =
+      UserEffectRemote(character_id, UserEffectType::kLotteryUse);
+  EncodeLotteryUse(packet, item_id, effect);
+  return packet;
+}
+
 OutPacket UserEffectLocalFadeInOut(const FadeInOut& fade) {
   OutPacket packet = UserEffectLocal(UserEffectType::kFadeInOut);
   packet.Encode4(static_cast<uint32_t>(fade.fade_in_ms));
@@ -452,6 +489,36 @@ OutPacket UserEffectRemoteCallOfTheHunter(const uint32_t character_id,
   return packet;
 }
 
+namespace {
+
+void EncodeFoxManActionSetUsed(OutPacket& packet,
+                               const FoxManActionSetUsed& used,
+                               const uint8_t force) {
+  packet.Encode2(used.fox_man_type);
+  packet.Encode4(used.action_set);
+  packet.Encode1(used.upgraded ? 1 : 0);
+  packet.Encode1(used.skill_level);
+  packet.Encode1(force);
+}
+
+}  // namespace
+
+OutPacket UserEffectLocalFoxManActionSetUsed(const FoxManActionSetUsed& used,
+                                             const bool force) {
+  OutPacket packet = UserEffectLocal(UserEffectType::kActionSetUsed);
+  EncodeFoxManActionSetUsed(packet, used, force ? 1 : 0);
+  return packet;
+}
+
+OutPacket UserEffectRemoteFoxManActionSetUsed(const uint32_t character_id,
+                                              const FoxManActionSetUsed& used) {
+  OutPacket packet =
+      UserEffectRemote(character_id, UserEffectType::kActionSetUsed);
+  EncodeFoxManActionSetUsed(packet, used,
+                            game::constants::kFoxManActionSetNotForced);
+  return packet;
+}
+
 OutPacket IncComboResponseByComboRecharge(const int32_t combo) {
   OutPacket packet(opcode::Server::kIncComboByComboRecharge);
   packet.Encode4(static_cast<uint32_t>(combo));
@@ -518,6 +585,44 @@ OutPacket UserB2BodyResult(const uint32_t owner_id, const int32_t field_id,
   // 0x14DB872 sets vx as sent, where the owner's 0x8788DD signs it by facing
   packet.Encode4(static_cast<uint32_t>(body.left ? -body.vx : body.vx));
   packet.Encode4(static_cast<uint32_t>(body.vy));
+  return packet;
+}
+
+OutPacket RepeatSkillControl(const uint32_t character_id,
+                             const int32_t skill_id, const uint8_t level,
+                             const uint8_t state) {
+  OutPacket packet(opcode::Server::kUserRepeatSkillControl);
+  packet.Encode4(character_id);
+  packet.Encode4(static_cast<uint32_t>(skill_id));
+  packet.Encode1(kUnknownRepeatSkillControlByte);
+  packet.Encode1(level);
+  packet.Encode1(state);
+  return packet;
+}
+
+OutPacket KishinShoukanBounds(const uint32_t owner_id,
+                              const uint32_t summoned_a,
+                              const uint32_t summoned_b,
+                              const game::summoned::SummonedBounds& bounds) {
+  OutPacket packet(opcode::Server::kUserKishinShoukanBounds);
+  packet.Encode4(owner_id);
+  packet.Encode2(kUnknownKishinBoundsValue);
+  packet.Encode4(summoned_a);
+  packet.Encode4(summoned_b);
+  bounds.Encode(packet);
+  return packet;
+}
+
+OutPacket UserSoulBombAttack(
+    const std::chrono::milliseconds delay,
+    const std::span<const game::combat::AttackPoint> points) {
+  OutPacket packet(opcode::Server::kUserSoulBombAttack);
+  packet.Encode2(static_cast<uint16_t>(delay.count()));
+  packet.Encode1(static_cast<uint8_t>(points.size()));
+  for (const game::combat::AttackPoint& point : points) {
+    packet.Encode2(static_cast<uint16_t>(point.x));
+    packet.Encode2(static_cast<uint16_t>(point.y));
+  }
   return packet;
 }
 

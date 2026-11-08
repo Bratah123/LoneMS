@@ -238,7 +238,7 @@ size_t CashShopServer::Shutdown() {
     auto_save_timer_.cancel();
     size_t already_closing = 0;
     for (const auto& [character_id, session] : sessions_by_character_) {
-      if (session.closing != nullptr) {
+      if (session.closing()) {
         ++already_closing;
       }
     }
@@ -312,12 +312,12 @@ size_t CashShopServer::AutoSaveNow(
   std::vector<user::User*> candidates;
   users_.ForEach([&](user::User& user) {
     if (user.state() != user::UserState::kInCashShop || !user.dirty() ||
-        user.in_flight_save_edit_seq() != 0) {
+        user.save_in_flight()) {
       return;
     }
     const CashShopSession* session = FindSession(user);
-    if (session == nullptr || !session->loaded || session->closing != nullptr ||
-        session->move_in_flight) {
+    if (session == nullptr || !session->loaded() || session->closing() ||
+        session->moving_locker()) {
       return;
     }
     if (min_age > std::chrono::steady_clock::duration::zero() &&
@@ -340,21 +340,13 @@ size_t CashShopServer::AutoSaveNow(
       });
   for (size_t i = 0; i < limit; ++i) {
     user::User& user = *candidates[i];
-    const uint64_t edit_seq = user.edit_seq();
-    user.set_in_flight_save_edit_seq(edit_seq);
+    const uint64_t edit_seq = user.BeginSave();
     user::SaveCharacter(
         database_, game_context_.get_executor(),
         user.SnapshotCharacterData(now),
         [weak = user.weak_from_this(), edit_seq](const bool committed) {
-          const std::shared_ptr<user::User> locked = weak.lock();
-          if (locked == nullptr) {
-            return;
-          }
-          if (locked->in_flight_save_edit_seq() == edit_seq) {
-            locked->set_in_flight_save_edit_seq(0);
-          }
-          if (committed) {
-            locked->MarkSaved(edit_seq);
+          if (const std::shared_ptr<user::User> locked = weak.lock()) {
+            locked->FinishSave(edit_seq, committed);
           }
         });
   }
@@ -403,7 +395,7 @@ void CashShopServer::OnPacket(net::ClientSocket& socket,
       return;
     }
     if (const auto found = sessions_by_character_.find(user->character_id());
-        found == sessions_by_character_.end() || !found->second.loaded) {
+        found == sessions_by_character_.end() || !found->second.loaded()) {
       return;
     }
   }
@@ -425,7 +417,7 @@ void CashShopServer::EnterCashShop(
     migrations_.Abandon(std::move(ticket));
     return;
   }
-  const bool carries_unsaved = ticket.carries_unsaved;
+  const bool carries_unsaved = ticket.unsaved_save_seq.has_value();
   auto user = std::make_shared<user::User>(
       socket, ticket.session, std::move(load->account),
       std::move(load->character), load->key_mapped,
@@ -450,10 +442,7 @@ void CashShopServer::EnterCashShop(
   }
   sessions_by_character_.insert_or_assign(
       entered.character_id(),
-      CashShopSession{.loaded = false,
-                      .request_pending = false,
-                      .leave_requested = false,
-                      .closing = nullptr,
+      CashShopSession{.phase = CashShopLoading{},
                       .return_channel_id = ticket.return_channel_id,
                       .locker = {},
                       .counts = {},
@@ -530,7 +519,7 @@ void CashShopServer::OnAccountLoaded(user::User& user,
     }
     return;
   }
-  session->loaded = true;
+  session->phase = CashShopIdle{};
   user.socket().SendPacket(set_cash_shop);
   SendLockerAndWish(user, *session);
   user.socket().SendPacket(cs::QueryCashResult(user.account().cash_balance()));
@@ -588,7 +577,7 @@ void CashShopServer::SendWindow(const user::User& user,
 
 void CashShopServer::OpenCategory(user::User& user, const int32_t idx) {
   const CashShopSession* session = FindSession(user);
-  if (session == nullptr || !session->loaded) {
+  if (session == nullptr || !session->loaded()) {
     return;
   }
   const game::cash_shop::CashShopInfo& catalog = *catalog_;
@@ -622,7 +611,7 @@ void CashShopServer::OpenCategory(user::User& user, const int32_t idx) {
 
 void CashShopServer::OpenFavorites(user::User& user) {
   const CashShopSession* session = FindSession(user);
-  if (session == nullptr || !session->loaded) {
+  if (session == nullptr || !session->loaded()) {
     return;
   }
   const game::cash_shop::CashShopInfo& catalog = *catalog_;
@@ -645,7 +634,7 @@ void CashShopServer::OpenFavorites(user::User& user) {
 void CashShopServer::Search(user::User& user,
                             const std::span<const int32_t> item_ids) {
   const CashShopSession* session = FindSession(user);
-  if (session == nullptr || !session->loaded) {
+  if (session == nullptr || !session->loaded()) {
     return;
   }
   const game::cash_shop::CashShopInfo& catalog = *catalog_;
@@ -676,7 +665,7 @@ void CashShopServer::Search(user::User& user,
 void CashShopServer::SetFavorite(user::User& user, const int32_t sn,
                                  const bool add) {
   CashShopSession* session = FindSession(user);
-  if (session == nullptr || !session->loaded) {
+  if (session == nullptr || !session->loaded()) {
     return;
   }
   const cs::CashShopActionResultType type =
@@ -714,7 +703,7 @@ void CashShopServer::SetFavorite(user::User& user, const int32_t sn,
 void CashShopServer::SaveCart(user::User& user,
                               const std::span<const int32_t> sns) {
   CashShopSession* session = FindSession(user);
-  if (session == nullptr || !session->loaded) {
+  if (session == nullptr || !session->loaded()) {
     return;
   }
   std::vector<int32_t> cart;
@@ -744,7 +733,7 @@ void CashShopServer::SaveCart(user::User& user,
 void CashShopServer::SetLike(user::User& user, const int32_t sn,
                              const bool like) {
   CashShopSession* session = FindSession(user);
-  if (session == nullptr || !session->loaded) {
+  if (session == nullptr || !session->loaded()) {
     return;
   }
   const game::cash_shop::Commodity* commodity = catalog_->Find(sn);
@@ -774,8 +763,10 @@ void CashShopServer::LeaveCashShop(user::User& user) {
   if (session == nullptr) {
     return;
   }
-  if (session->request_pending) {
-    session->leave_requested = true;
+  if (CashShopRequest* request = session->request()) {
+    if (!std::holds_alternative<CashShopQueuedClose>(request->queued)) {
+      request->queued = CashShopQueuedLeave{};
+    }
     return;
   }
   if (!SendBack(user)) {
@@ -803,9 +794,9 @@ bool CashShopServer::SendBack(user::User& user) {
                                   .cash_shop = false};
   ticket.identity = user.client_identity();
   ticket.expire_at = MigrationClock::now() + kMigrationTimeout;
-  ticket.carries_unsaved = user.dirty();
-  ticket.save_seq =
-      user.dirty() ? user.mutable_character_data().TakeSaveSeq() : 0;
+  if (user.dirty()) {
+    ticket.unsaved_save_seq = user.mutable_character_data().TakeSaveSeq();
+  }
   ticket.source = MigrationSource::kGame;
   ticket.issuer_connected = true;
   ticket.load =
@@ -826,10 +817,19 @@ bool CashShopServer::SendBack(user::User& user) {
   }
   sessions_.Move(user.account_id(), user.session(),
                  AccountLocation::kMigrating);
-  if (world::party::PartyService* party = parties_.Find(
-          static_cast<uint8_t>(std::to_underlying(channel->world_id())))) {
+  const auto world_id =
+      static_cast<uint8_t>(std::to_underlying(channel->world_id()));
+  if (world::party::PartyService* party = parties_.Find(world_id)) {
     party->OnUserMigrate(user.character_id(),
                          world::party::PartyMigration::kChannel);
+  }
+  if (world::guild::GuildService* guild =
+          guilds_ == nullptr ? nullptr : guilds_->Find(world_id)) {
+    guild->OnUserMigrate(user.character_id(), false);
+  }
+  if (world::friends::FriendService* friends =
+          friends_ == nullptr ? nullptr : friends_->Find(world_id)) {
+    friends->OnUserMigrate(user.character_id(), false);
   }
   user.socket().SendPacket(net::packets::client_socket::MigrateCommand(
       GetServerSettings().public_address, channel->port(),
@@ -857,7 +857,7 @@ void CashShopServer::LeaveGame(user::User& user) {
                   session_id = user.session()] {
     sessions.Release(account_id, session_id);
   };
-  if (user.dirty() && (session == nullptr || !session->move_in_flight)) {
+  if (user.dirty() && (session == nullptr || !session->moving_locker())) {
     const uint64_t save_seq = user.mutable_character_data().TakeSaveSeq();
     user::SaveCharacter(
         database_,
@@ -892,9 +892,9 @@ void CashShopServer::OnClose(net::ClientSocket& socket) {
       migrations_.OnIssuerClosed(user->character_id(), user->session());
     }
     CashShopSession* session = FindSession(*user);
-    if (session != nullptr && session->request_pending) {
-      session->closing = user;
-      session->leave_requested = true;
+    if (CashShopRequest* request =
+            session != nullptr ? session->request() : nullptr) {
+      request->queued = CashShopQueuedClose{.user = user};
     } else {
       LeaveGame(*user);
       sessions_by_character_.erase(user->character_id());
@@ -904,19 +904,19 @@ void CashShopServer::OnClose(net::ClientSocket& socket) {
 }
 
 void CashShopServer::FinishRequest(user::User& user, CashShopSession& session) {
-  session.request_pending = false;
-  session.move_in_flight = false;
-  if (!session.leave_requested) {
+  CashShopRequest* request = session.request();
+  if (request == nullptr) {
     return;
   }
-  session.leave_requested = false;
-  if (session.closing != nullptr) {
-    const std::shared_ptr<user::User> closing = std::move(session.closing);
-    LeaveGame(*closing);
-    sessions_by_character_.erase(closing->character_id());
+  const auto queued = std::move(request->queued);
+  session.phase = CashShopIdle{};
+  if (const auto* close = std::get_if<CashShopQueuedClose>(&queued)) {
+    LeaveGame(*close->user);
+    sessions_by_character_.erase(close->user->character_id());
     return;
   }
-  if (!SendBack(user)) {
+  if (std::holds_alternative<CashShopQueuedLeave>(queued) &&
+      user.state() == user::UserState::kInCashShop && !SendBack(user)) {
     user.socket().Close();
   }
 }
@@ -953,7 +953,7 @@ void CashShopServer::Buy(user::User& user, const cs::BuyRequest& request) {
     user.socket().SendPacket(
         cs::CashItemFailed(cs::CashItemResultType::kBuyFailed, reason));
   };
-  if (session == nullptr || session->request_pending) {
+  if (session == nullptr || session->request_pending()) {
     refuse(CashItemFailReason::kUnableToPurchase);
     return;
   }
@@ -1025,7 +1025,7 @@ void CashShopServer::Buy(user::User& user, const cs::BuyRequest& request) {
       .price = commodity->price,
       .balance_before = db::BalanceOf(balance, currency),
       .created_at = now};
-  session->request_pending = true;
+  session->BeginRequest(CashShopRequestKind::kPlain);
   database_.Run(
       user.account_id(), game_context_.get_executor(),
       [purchase, locker_row = *row](db::Connection& connection) {
@@ -1070,7 +1070,7 @@ void CashShopServer::Buy(user::User& user, const cs::BuyRequest& request) {
               case db::BuyCashItemOutcome::kBalanceChanged:
                 fail(CashItemFailReason::kItemChanged);
                 if (user.state() == user::UserState::kInCashShop &&
-                    !session->leave_requested) {
+                    !session->leaving()) {
                   QueryCash(user);
                 }
                 break;
@@ -1118,7 +1118,7 @@ void CashShopServer::RunCountPurchase(user::User& user,
                                       const db::CashPurchaseRow& purchase,
                                       const cs::CashItemResultType failed,
                                       Work work, Apply apply) {
-  session.request_pending = true;
+  session.BeginRequest(CashShopRequestKind::kPlain);
   database_.Run(
       shard_key, game_context_.get_executor(),
       [purchase, work = std::move(work)](db::Connection& connection) {
@@ -1161,7 +1161,7 @@ void CashShopServer::IncSlotCount(user::User& user,
   constexpr auto kFailed = cs::CashItemResultType::kIncSlotCountFailed;
   CashShopSession* session = FindSession(user);
   const std::optional<db::CashCurrency> currency = ToCurrency(request.pay_type);
-  if (session == nullptr || session->request_pending || !currency) {
+  if (session == nullptr || session->request_pending() || !currency) {
     user.socket().SendPacket(
         cs::CashItemFailed(kFailed, CashItemFailReason::kUnableToPurchase));
     return;
@@ -1218,7 +1218,7 @@ void CashShopServer::IncAllSlotCount(user::User& user,
   constexpr auto kFailed = cs::CashItemResultType::kIncAllSlotCountFailed;
   CashShopSession* session = FindSession(user);
   const std::optional<db::CashCurrency> currency = ToCurrency(request.pay_type);
-  if (session == nullptr || session->request_pending || !currency) {
+  if (session == nullptr || session->request_pending() || !currency) {
     user.socket().SendPacket(
         cs::CashItemFailed(kFailed, CashItemFailReason::kUnableToPurchase));
     return;
@@ -1272,7 +1272,7 @@ void CashShopServer::IncTrunkCount(user::User& user,
   constexpr auto kFailed = cs::CashItemResultType::kIncTrunkCountFailed;
   CashShopSession* session = FindSession(user);
   const std::optional<db::CashCurrency> currency = ToCurrency(request.pay_type);
-  if (session == nullptr || session->request_pending || !currency) {
+  if (session == nullptr || session->request_pending() || !currency) {
     user.socket().SendPacket(
         cs::CashItemFailed(kFailed, CashItemFailReason::kUnableToPurchase));
     return;
@@ -1322,7 +1322,7 @@ void CashShopServer::IncCharSlotCount(
   constexpr auto kFailed = cs::CashItemResultType::kIncCharSlotCountFailed;
   CashShopSession* session = FindSession(user);
   const std::optional<db::CashCurrency> currency = ToCurrency(request.pay_type);
-  if (session == nullptr || session->request_pending || !currency) {
+  if (session == nullptr || session->request_pending() || !currency) {
     user.socket().SendPacket(
         cs::CashItemFailed(kFailed, CashItemFailReason::kUnableToPurchase));
     return;
@@ -1370,7 +1370,7 @@ void CashShopServer::EnableEquipSlotExt(
   constexpr auto kFailed = cs::CashItemResultType::kEnableEquipSlotExtFailed;
   CashShopSession* session = FindSession(user);
   const std::optional<db::CashCurrency> currency = ToCurrency(request.pay_type);
-  if (session == nullptr || session->request_pending || !currency) {
+  if (session == nullptr || session->request_pending() || !currency) {
     user.socket().SendPacket(
         cs::CashItemFailed(kFailed, CashItemFailReason::kUnableToPurchase));
     return;
@@ -1427,7 +1427,7 @@ void CashShopServer::MoveLtoS(user::User& user,
     user.socket().SendPacket(
         cs::CashItemFailed(cs::CashItemResultType::kMoveLtoSFailed, reason));
   };
-  if (session == nullptr || session->request_pending) {
+  if (session == nullptr || session->request_pending()) {
     refuse(CashItemFailReason::kCannotMove);
     return;
   }
@@ -1452,12 +1452,10 @@ void CashShopServer::MoveLtoS(user::User& user,
   }
   CashLockerItem moved = std::move(*found);
   session->locker.erase(found);
-  session->request_pending = true;
-  session->move_in_flight = true;
+  session->BeginRequest(CashShopRequestKind::kLockerMove);
   const uint32_t account_id = user.account_id();
   const int64_t cash_item_sn = moved.cash_item_sn;
-  const uint64_t edit_seq = user.edit_seq();
-  user.set_in_flight_save_edit_seq(edit_seq);
+  const uint64_t edit_seq = user.BeginSave();
   database_.Run(
       user.character_id(), game_context_.get_executor(),
       [account_id, cash_item_sn,
@@ -1469,21 +1467,23 @@ void CashShopServer::MoveLtoS(user::User& user,
        edit_seq, moved = std::move(moved)](
           const db::Result<db::CashMoveOutcome>& result) mutable {
         net::RunForClient(name(), weak, [&](user::User& user) {
-          CashShopSession* session = FindSession(user);
-          if (session == nullptr ||
-              user.state() != user::UserState::kInCashShop) {
-            return;
-          }
-          if (user.in_flight_save_edit_seq() == edit_seq) {
-            user.set_in_flight_save_edit_seq(0);
-          }
+          const bool in_shop = user.state() == user::UserState::kInCashShop;
           const bool moved_ok =
               result && (*result == db::CashMoveOutcome::kMoved ||
                          *result == db::CashMoveOutcome::kAlreadyMoved);
           const game::inventory::InventoryItem* placed =
-              user.character_data().inventory(tab).Find(position);
+              in_shop ? user.character_data().inventory(tab).Find(position)
+                      : nullptr;
+          user.FinishSave(edit_seq, moved_ok && placed != nullptr);
+          CashShopSession* session = FindSession(user);
+          if (session == nullptr) {
+            return;
+          }
+          if (!in_shop) {
+            FinishRequest(user, *session);
+            return;
+          }
           if (moved_ok && placed != nullptr) {
-            user.MarkSaved(edit_seq);
             user.socket().SendPacket(cs::MoveLtoSDone(position, placed->item));
           } else {
             if (!result) {
@@ -1509,7 +1509,7 @@ void CashShopServer::MoveStoL(user::User& user,
     user.socket().SendPacket(
         cs::CashItemFailed(cs::CashItemResultType::kMoveStoLFailed, reason));
   };
-  if (session == nullptr || session->request_pending ||
+  if (session == nullptr || session->request_pending() ||
       !IsLockerTab(request.tab) || request.cash_item_sn == 0) {
     refuse(CashItemFailReason::kCannotMove);
     return;
@@ -1555,10 +1555,8 @@ void CashShopServer::MoveStoL(user::User& user,
     refuse(CashItemFailReason::kCannotMove);
     return;
   }
-  session->request_pending = true;
-  session->move_in_flight = true;
-  const uint64_t edit_seq = user.edit_seq();
-  user.set_in_flight_save_edit_seq(edit_seq);
+  session->BeginRequest(CashShopRequestKind::kLockerMove);
+  const uint64_t edit_seq = user.BeginSave();
   database_.Run(
       user.character_id(), game_context_.get_executor(),
       [locker_row = *row,
@@ -1570,17 +1568,20 @@ void CashShopServer::MoveStoL(user::User& user,
        taken = std::move(*taken), stored = std::move(stored)](
           const db::Result<db::CashMoveOutcome>& result) mutable {
         net::RunForClient(name(), weak, [&](user::User& user) {
+          const bool in_shop = user.state() == user::UserState::kInCashShop;
+          const bool moved_ok =
+              result && (*result == db::CashMoveOutcome::kMoved ||
+                         *result == db::CashMoveOutcome::kAlreadyMoved);
+          user.FinishSave(edit_seq, in_shop && moved_ok);
           CashShopSession* session = FindSession(user);
-          if (session == nullptr ||
-              user.state() != user::UserState::kInCashShop) {
+          if (session == nullptr) {
             return;
           }
-          if (user.in_flight_save_edit_seq() == edit_seq) {
-            user.set_in_flight_save_edit_seq(0);
+          if (!in_shop) {
+            FinishRequest(user, *session);
+            return;
           }
-          if (result && (*result == db::CashMoveOutcome::kMoved ||
-                         *result == db::CashMoveOutcome::kAlreadyMoved)) {
-            user.MarkSaved(edit_seq);
+          if (moved_ok) {
             user.socket().SendPacket(cs::MoveStoLDone(stored));
             session->locker.push_back(std::move(stored));
           } else {

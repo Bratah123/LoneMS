@@ -44,11 +44,11 @@ struct MobGen {
   std::chrono::milliseconds regen_delay{};
   // Map.wz regenStart: the first spawn waits this long after spawning starts
   std::chrono::milliseconds regen_start{};
+  // max once a kOnce gen spawned
   FieldClock::time_point next_regen;
   ObjectId alive = 0;
   // Index of its Map.wz mobAliveReq template in the pool's alive counts
   uint32_t alive_requirement = kNoAliveRequirement;
-  bool spawned = false;
 };
 
 // The time of day Map.wz useDay and useNight select, by the field_config hours

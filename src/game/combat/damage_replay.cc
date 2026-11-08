@@ -247,9 +247,10 @@ void RunPvM(const AttackReplayInput& input, const CalcDamageAttack& attack,
   CalcDamageMob mob;
   MDamageInput extra;
   MakeReplayTargetInputs(target, input.magic_input, input.basic, mob, extra);
-  // The shoot M call and sub_1520C30 push bBoss 0 whatever the mob
+  // The shoot M call, sub_1520C30 and Soul Bomb push bBoss 0 whatever the mob
   if (input.site == CalcDamageCallSite::kShootMagic ||
-      input.site == CalcDamageCallSite::kBeastTamerHawk) {
+      input.site == CalcDamageCallSite::kBeastTamerHawk ||
+      input.site == CalcDamageCallSite::kSoulBomb) {
     mob.boss = false;
   }
   CalcDamageAttack sent = attack;
@@ -564,8 +565,10 @@ CalcDamageAttack MakeCalcDamageAttack(
     const CalcDamageCallSite site, const ReplaySession& session) {
   const bool magic = site == CalcDamageCallSite::kMeleeMagic ||
                      site == CalcDamageCallSite::kShootMagic ||
-                     site == CalcDamageCallSite::kMagic;
-  const bool literal_site = site == CalcDamageCallSite::kShootMagic;
+                     site == CalcDamageCallSite::kMagic ||
+                     site == CalcDamageCallSite::kSoulBomb;
+  const bool literal_site = site == CalcDamageCallSite::kShootMagic ||
+                            site == CalcDamageCallSite::kSoulBomb;
   const int32_t job = character.character_stat().job;
   const int32_t weapon_id = EquippedItemId(character, item::BodyPart::kWeapon);
   const int32_t shield_id = EquippedItemId(character, item::BodyPart::kShield);
@@ -641,6 +644,9 @@ AttackReplayInput MakeAttackReplayInput(
   if (!magic && IsBeastTamerHawkAttackSkill(request.skill_id)) {
     site = CalcDamageCallSite::kBeastTamerHawk;
   }
+  if (magic && IsSkill(request.skill_id, SkillId::kKanna2SoulBomb)) {
+    site = CalcDamageCallSite::kSoulBomb;
+  }
   const CalcDamageAttack attack = MakeCalcDamageAttack(
       character, skills, temporary, request, skill, site, session);
   AttackReplayInput input{
@@ -674,8 +680,10 @@ AttackReplayInput MakeAttackReplayInput(
   }
   input.user.skills = &skills;
   input.user.character_id = static_cast<int32_t>(session.character_id);
-  input.user.party_id =
-      site == CalcDamageCallSite::kShootMagic ? 0 : session.party_id;
+  input.user.party_id = site == CalcDamageCallSite::kShootMagic ||
+                                site == CalcDamageCallSite::kSoulBomb
+                            ? 0
+                            : session.party_id;
   if (session.skill_values != nullptr && PassesReincarnation(request)) {
     input.user.reincarnation =
         skill::GetReincarnationDamage(*session.skill_values);
@@ -1020,9 +1028,11 @@ AttackPostStep MakeAttackPostStep(const AttackReplayInput& input,
   const bool bare_sender = IsForceAtomAttackSkill(request.skill_id) ||
                            request.area_dot || request.box_attack ||
                            input.site == CalcDamageCallSite::kBeastTamerHawk;
+  // 0x1545172: fixed damage, IsVulnerableTo and the upgrade, nothing else
+  const bool soul_bomb = input.site == CalcDamageCallSite::kSoulBomb;
   AttackPostStep step;
   // Each other sender calls AdjustDamageDecRate only with a SKILLENTRY
-  step.dec_rate = input.skill.skill_id != 0 && !bare_sender;
+  step.dec_rate = input.skill.skill_id != 0 && !bare_sender && !soul_bomb;
   step.skill_id = input.skill.skill_id;
   step.skill_x = input.skill.data.x();
   step.target_index = target.index;
@@ -1061,7 +1071,9 @@ AttackPostStep MakeAttackPostStep(const AttackReplayInput& input,
                         mob->max_mp())
             .value_or(0);
   }
-  step.fixed_damage = GetMobFixedDamage(*mob, target.mob.max_hp);
+  // 0x15451B2: CMobTemplate::GetBaseFixedDamage 0x7384A0, no nFixedDamageR
+  step.fixed_damage = soul_bomb ? mob->fixed_damage()
+                                : GetMobFixedDamage(*mob, target.mob.max_hp);
   step.vulnerable = IsVulnerableTo(*mob, request.skill_id);
   // The shoot sender never calls CalcDamage_ApplyDamageByEquipUpgrade 0x95C9F0
   if (!shoot && !bare_sender) {
@@ -1074,7 +1086,7 @@ AttackPostStep MakeAttackPostStep(const AttackReplayInput& input,
       }
     }
   }
-  step.weapon_refused = !bare_sender && mob->weapon() != 0 &&
+  step.weapon_refused = !bare_sender && !soul_bomb && mob->weapon() != 0 &&
                         mob->weapon() != input.magic_input.weapon_item_id;
   return step;
 }

@@ -75,16 +75,23 @@ namespace {
 // KMST FIELDOPT_MIGRATELIMIT. SendTransferChannelRequest 0x78F6BE CField+860
 constexpr int32_t kFieldOptMigrateLimit = 0x10;
 
+constexpr user::UserActivities kMigrateBlockers{
+    user::UserActivity::kConversation,
+    user::UserActivity::kShop,
+    user::UserActivity::kTrunkMove,
+    user::UserActivity::kLinkSkillRequest,
+    user::UserActivity::kMiniRoom,
+    user::UserActivity::kMiniRoomSave,
+    user::UserActivity::kRewardBoxClaim,
+    user::UserActivity::kDirectionMode,
+    user::UserActivity::kInGameDirectionMode};
+
 bool CanMigrateFromField(const user::User& user,
                          const game::field::Field* field) {
   return field != nullptr && user.state() == user::UserState::kInField &&
          (field->field_template().field_limit() & kFieldOptMigrateLimit) == 0 &&
          user.character_data().character_stat().hp > 0 &&
-         !user.conversation().has_value() && user.open_shop() == nullptr &&
-         !user.trunk_move_in_flight() && !user.link_skill_request_pending() &&
-         user.mini_room_sn() == 0 && !user.mini_room_save_in_flight() &&
-         !user.reward_box().pending_claim().has_value() &&
-         !user.direction_mode() && !user.in_game_direction_mode();
+         !user.Busy(kMigrateBlockers);
 }
 
 void SendKeyMappedInit(const user::User& user) {
@@ -258,7 +265,7 @@ size_t ChannelServer::AutoSaveNow(
   candidates.clear();
   users_.ForEach([&](user::User& user) {
     if (user.state() != user::UserState::kInField || !user.dirty() ||
-        user.in_flight_save_edit_seq() != 0) {
+        user.save_in_flight()) {
       return;
     }
     if (min_age > std::chrono::steady_clock::duration::zero() &&
@@ -286,8 +293,7 @@ size_t ChannelServer::AutoSaveNow(
   size_t saved = 0;
   for (size_t i = 0; i < limit; ++i) {
     user::User& user = *candidates[i];
-    const uint64_t edit_seq = user.edit_seq();
-    user.set_in_flight_save_edit_seq(edit_seq);
+    const uint64_t edit_seq = user.BeginSave();
     user::CharacterSnapshot snapshot = user.SnapshotCharacterData(now);
     std::vector<db::CashCharge> cash_charges = snapshot.cash_charges;
     user::SaveCharacter(
@@ -298,11 +304,8 @@ size_t ChannelServer::AutoSaveNow(
           if (locked == nullptr) {
             return;
           }
-          if (locked->in_flight_save_edit_seq() == edit_seq) {
-            locked->set_in_flight_save_edit_seq(0);
-          }
+          locked->FinishSave(edit_seq, committed);
           if (committed) {
-            locked->MarkSaved(edit_seq);
             locked->mutable_account().ForgetCashCharges(cash_charges);
           }
         });
@@ -360,7 +363,7 @@ void ChannelServer::EnterGame(const std::shared_ptr<net::ClientSocket>& socket,
     migrations_.Abandon(std::move(ticket));
     return;
   }
-  const bool carries_unsaved = ticket.carries_unsaved;
+  const bool carries_unsaved = ticket.unsaved_save_seq.has_value();
   auto user = std::make_shared<user::User>(
       socket, ticket.session, std::move(load->account),
       std::move(load->character), load->key_mapped,
@@ -442,9 +445,9 @@ bool ChannelServer::MigrateUser(user::User& user, MigrationTicket ticket) {
   ticket.character_id = user.character_id();
   ticket.session = user.session();
   ticket.expire_at = MigrationClock::now() + kMigrationTimeout;
-  ticket.carries_unsaved = user.dirty();
-  ticket.save_seq =
-      user.dirty() ? user.mutable_character_data().TakeSaveSeq() : 0;
+  if (user.dirty()) {
+    ticket.unsaved_save_seq = user.mutable_character_data().TakeSaveSeq();
+  }
   ticket.source = MigrationSource::kGame;
   ticket.resume = nullptr;
   ticket.issuer_connected = true;

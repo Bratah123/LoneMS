@@ -135,11 +135,13 @@ void MiniRoomPool::RefuseEnter(user::User& user,
 }
 
 bool MiniRoomPool::CanUseRoom(const user::User& user) const {
+  constexpr user::UserActivities kRoomBlockers{
+      user::UserActivity::kMiniRoom, user::UserActivity::kShop,
+      user::UserActivity::kTrunk, user::UserActivity::kMiniRoomSave};
   const int32_t field_id = field_.field_id();
   return user.state() == user::UserState::kInField && user.field() == &field_ &&
          user.character_data().character_stat().hp > 0 &&
-         user.mini_room_sn() == 0 && user.open_shop() == nullptr &&
-         !user.trunk_open() && !user.mini_room_save_in_flight() &&
+         !user.Busy(kRoomBlockers) &&
          field_id / kFieldIdPrefixDivisor != constants::kNoTradeFieldPrefix &&
          field_.field_template().field_type() !=
              constants::kBattleModeFieldType &&
@@ -383,9 +385,9 @@ void MiniRoomPool::OnEnter(user::User& user, const field::ObjectId sn,
       RefuseEnter(user, MiniRoomEnterResult::kInvalidPassword, "password");
       return;
     }
-  } else if (EntrustedShop* entrusted = room->entrusted_shop()) {
+  } else if (const EntrustedShop* entrusted = room->entrusted_shop()) {
     if (entrusted->account_id == user.account_id()) {
-      if (entrusted->managing || room->user(kOwnerSlot) != 0) {
+      if (room->user(kOwnerSlot) != 0) {
         RefuseEnter(user, MiniRoomEnterResult::kBusy, "already managed");
         return;
       }
@@ -394,17 +396,16 @@ void MiniRoomPool::OnEnter(user::User& user, const field::ObjectId sn,
           RemoveFromRoom(*room, slot, MiniRoomLeaveReason::kStartManage, true);
         }
       }
-      entrusted->managing = true;
       Join(*room, user, kOwnerSlot, now);
       util::LogDebug("[MiniRoom] {} manages Hired Merchant {}",
                      user.character_id(), sn);
       return;
     }
-    if (!room->open() || entrusted->state != EntrustedShopState::kOpen) {
+    if (entrusted->state != EntrustedShopState::kOpen) {
       RefuseEnter(user, MiniRoomEnterResult::kNoRoom, "merchant not open");
       return;
     }
-    if (entrusted->managing) {
+    if (room->user(kOwnerSlot) != 0) {
       RefuseEnter(user, MiniRoomEnterResult::kIsManaging, "owner inside");
       return;
     }
@@ -471,8 +472,8 @@ std::optional<MiniRoomSave> MiniRoomPool::OnBalloon(
       room->open()) {
     return std::nullopt;
   }
-  if (room->personal_shop() != nullptr) {
-    room->set_open(true);
+  if (PersonalShop* shop = room->personal_shop()) {
+    shop->open = true;
     UpdateBalloon(*room);
     util::LogDebug("[MiniRoom] {} opened Personal Shop {}", user.character_id(),
                    room->sn());
@@ -513,10 +514,11 @@ void MiniRoomPool::OnUserLeave(user::User& user) {
     ReleaseHolds(*room, kOwnerSlot);
     room->SetUser(kOwnerSlot, 0);
     user.set_mini_room_sn(0);
-    if (room->open()) {
+    if (PersonalShop* shop = room->personal_shop();
+        shop != nullptr && shop->open) {
       field_.user_pool().Broadcast(
           packets::UserMiniRoomBalloon(user.character_id(), nullptr));
-      room->set_open(false);
+      shop->open = false;
     }
     Destroy(room->sn(), MiniRoomLeaveReason::kHostOut);
     return;
@@ -559,7 +561,7 @@ void MiniRoomPool::OnTradePutItem(user::User& user,
     return;
   }
   TradeSide& side = trade->sides[slot];
-  if (side.confirmed || trade->sides[1 - slot].confirmed) {
+  if (trade->locked()) {
     refuse("already confirmed");
     return;
   }
@@ -633,8 +635,7 @@ void MiniRoomPool::OnTradePutMoney(user::User& user, const int64_t money,
   }
   TradeSide& side = trade->sides[slot];
   const character::CharacterData& character = user.character_data();
-  if (side.confirmed || trade->sides[1 - slot].confirmed || money < 0 ||
-      money > constants::kMaxMoney ||
+  if (trade->locked() || money < 0 || money > constants::kMaxMoney ||
       money > character.character_stat().money) {
     unlock();
     return;

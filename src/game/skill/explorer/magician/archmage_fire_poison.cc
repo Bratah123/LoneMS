@@ -156,13 +156,11 @@ LONEMS_ATTACK_HANDLER(SkillId::kArchmageFirePoisonFlameHaze) {
       break;
     }
   }
-  std::ignore =
-      user.SetSkillValue(request.skill_id, kFlameHazeTimeValue, ToMillis(now));
-  std::ignore = user.SetSkillValue(
-      request.skill_id, kFlameHazePointValue,
-      aimed != nullptr ? PackSkillValuePoint(aimed->x, aimed->y) : 0);
-  std::ignore = user.SetSkillValue(request.skill_id, kFlameHazeHasPointValue,
-                                   aimed != nullptr ? 1 : 0);
+  FlameHazeMark mark{.at_millis = ToMillis(now), .target = std::nullopt};
+  if (aimed != nullptr) {
+    mark.target = field::FieldPoint{.x = aimed->x, .y = aimed->y};
+  }
+  SetFlameHazeMark(user, mark);
   const field::FieldClock::time_point expire =
       field::FieldClock::now() + std::chrono::seconds(skill.time());
   const std::array stats = {

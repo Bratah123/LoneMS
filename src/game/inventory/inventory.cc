@@ -198,10 +198,10 @@ constexpr int32_t kSuperGmCategory = 8;
 constexpr int32_t kXenonExtraMask = 16;
 // IsAbleToEquipStat: reqJob -1 means beginners only
 constexpr int32_t kBeginnerOnlyReqJob = -1;
-// IsAbleToEquipStat: reqJob2 99 lets a Kanna (is_kinesis_job) wear it
-constexpr int32_t kKinesisReqJob2 = 99;
+// IsAbleToEquipStat: reqJob2 99 lets a Kanna (is_kanna_job) wear it
+constexpr int32_t kKannaReqJob2 = 99;
 // IsAbleToEquip: a reqJob2 99 item fits a Kanna only at NonBP 5200
-constexpr int32_t kKinesisEquipPosition = 5200;
+constexpr int32_t kKannaEquipPosition = 5200;
 // IsAbleToEquip: the GM job passes the sub weapon and katara checks
 constexpr int32_t kGmJob = 900;
 // IsAbleToEquipSubWeapon 0x922250 groups 1350000 + offset
@@ -263,8 +263,8 @@ bool IsBranchOrJr(const int32_t job, const Job branch, const Job jr) {
   return IsJobBranch(job, branch) || IsJob(job, jr);
 }
 
-// is_kinesis_job 0x5B15E0 (its IDB name): the Kanna test
-bool IsKinesisJob(const int32_t job) {
+// is_kanna_job 0x5B15E0
+bool IsKannaJob(const int32_t job) {
   return IsBranchOrJr(job, Job::kKanna, Job::kKannaJr);
 }
 
@@ -331,7 +331,7 @@ bool IsAbleToEquipStat(const wz::EquipItem& item,
          check.luk >= item.req_luk &&
          (item.req_pop == 0 || check.pop >= item.req_pop) &&
          (req_job2 == check.job / 100 || req_job2 == 0 ||
-          (req_job2 == kKinesisReqJob2 && IsKinesisJob(check.job))) &&
+          (req_job2 == kKannaReqJob2 && IsKannaJob(check.job))) &&
          IsJobAllowed(check.job, item);
 }
 
@@ -777,8 +777,8 @@ bool IsAbleToEquip(const wz::EquipItem& item, const item::ItemSlotEquip& equip,
       !item.cash) {
     return false;
   }
-  return !IsKinesisJob(check.job) || item.req_job2 != kKinesisReqJob2 ||
-         check.position == kKinesisEquipPosition;
+  return !IsKannaJob(check.job) || item.req_job2 != kKannaReqJob2 ||
+         check.position == kKannaEquipPosition;
 }
 
 bool ChecksEquipStats(const int32_t job) {

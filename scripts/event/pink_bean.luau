@@ -12,10 +12,7 @@ return {
 	-- An hour for the whole fight, then out through the field's forcedReturn
 	timeLimit = 60 * 60,
 	onEnter = function(instance: Instance, user: User, fieldId: number)
-		if instance.state.started == nil then
-			instance.state.started = true
-			instance:startEncounter()
-		end
+		instance:startEncounter()
 	end,
 	onEncounterEnd = function(instance: Instance, result: string)
 		if result == "cleared" then

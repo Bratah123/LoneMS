@@ -9,6 +9,7 @@
 #include "game/combat/combat.h"
 #include "game/constants/evan_constants.h"
 #include "game/guild/guild_mark.h"
+#include "game/skill/sengoku/kanna/kanna_combat.h"
 #include "net/opcodes.h"
 #include "net/packet.h"
 
@@ -49,10 +50,8 @@ constexpr int32_t kRemoteZeroShadowStrikeBlade = 101000202;
 // CUserRemote::OnAttack 0x1577640 u32 after Formation Attack's targets
 constexpr int32_t kRemoteFormationAttackSkill = 112110003;
 constexpr uint32_t kUnknownRemoteFormationAttackValue = 0;
-// CUserRemote::OnAttack 0x1577640 Soul Bomb tail, from LP 734 the server lacks
+// CUserRemote::OnAttack 0x1577640: LP 734's delay and points after the targets
 constexpr int32_t kRemoteSoulBombSkill = 42100007;
-constexpr uint16_t kUnknownRemoteSoulBombValue = 0;
-constexpr uint8_t kNoRemoteSoulBombPoints = 0;
 
 // CUserRemote::OnHit 0x1578FA0 u8 after the damage, a critical mark
 constexpr uint8_t kRemoteHitNotCritical = 0;
@@ -62,8 +61,6 @@ constexpr uint32_t kUnknownRemoteHitValue = 0;
 constexpr uint8_t kRemoteHitStanceSkillFlag = 0x01;
 // The two bits OnHit 0x1578FA0 reads from the CP 111 stance byte
 constexpr uint8_t kRemoteHitStanceFlags = 0x03;
-// get_stance_skill_id 0xC715B0 a3, used only for jobs 42xx, 4002 and Phantom
-constexpr uint32_t kNoRemoteHitStanceSkill = 0;
 // CUserRemote::OnHit 0x1578FA0 reads a skill id after damage -1
 constexpr int32_t kRemoteHitMissDamage = -1;
 
@@ -103,10 +100,11 @@ void EncodeRemoteTargets(OutPacket& packet,
     packet.Encode1(target.foreground_action != 0 ? 1 : 0);
     packet.Encode1(target.alone != 0 ? 1 : 0);
     packet.Encode2(target.delay);
+    const uint8_t lines = line_counts ? target.line_count : request.hit_count;
     if (line_counts) {
-      packet.Encode1(request.hit_count);
+      packet.Encode1(lines);
     }
-    for (uint8_t hit = 0; hit < request.hit_count; ++hit) {
+    for (uint8_t hit = 0; hit < lines; ++hit) {
       if (!line_counts) {
         packet.Encode1(target.critical[hit] ? kRemoteAttackCritical
                                             : kRemoteAttackNotCritical);
@@ -196,14 +194,23 @@ OutPacket UserAttack(const RemoteAttacker& attacker,
   if (skill_id == kRemoteFormationAttackSkill) {
     packet.Encode4(kUnknownRemoteFormationAttackValue);
   } else if (skill_id == kRemoteSoulBombSkill) {
-    packet.Encode2(kUnknownRemoteSoulBombValue);
-    packet.Encode1(kNoRemoteSoulBombPoints);
+    const game::skill::SoulBombTicket ticket =
+        attacker.skill_values != nullptr
+            ? game::skill::GetSoulBombTicket(*attacker.skill_values)
+            : game::skill::SoulBombTicket{};
+    packet.Encode2(static_cast<uint16_t>(ticket.delay.count()));
+    packet.Encode1(static_cast<uint8_t>(ticket.count));
+    for (const game::combat::AttackPoint& point : ticket.point_list()) {
+      packet.Encode2(static_cast<uint16_t>(point.x));
+      packet.Encode2(static_cast<uint16_t>(point.y));
+    }
   }
   return packet;
 }
 
 OutPacket UserHit(const uint32_t character_id,
-                  const game::combat::HitRequest& hit, const int32_t damage) {
+                  const game::combat::HitRequest& hit, const int32_t damage,
+                  const int32_t stance_skill_id) {
   OutPacket packet(opcode::Server::kUserHit);
   packet.Encode4(character_id);
   packet.Encode1(static_cast<uint8_t>(hit.attack_index));
@@ -226,7 +233,7 @@ OutPacket UserHit(const uint32_t character_id,
     const uint8_t stance = hit.stance & kRemoteHitStanceFlags;
     packet.Encode1(stance);
     if ((stance & kRemoteHitStanceSkillFlag) != 0) {
-      packet.Encode4(kNoRemoteHitStanceSkill);
+      packet.Encode4(static_cast<uint32_t>(stance_skill_id));
     }
   }
   packet.Encode4(static_cast<uint32_t>(damage));

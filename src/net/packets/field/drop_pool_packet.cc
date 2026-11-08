@@ -1,6 +1,9 @@
 #include "net/packets/field/drop_pool_packet.h"
 
+#include <algorithm>
+#include <chrono>
 #include <cstdint>
+#include <limits>
 #include <variant>
 
 #include "game/field/pool/drop_pool.h"
@@ -36,8 +39,6 @@ constexpr int64_t kPermanentFileTime = 150842304000000000;
 // OnDropEnterField 0x6F83A0 aura: 1 Rare, 2 Epic, 3 Unique, 4 Legendary
 constexpr uint8_t kNoItemAura = 0;
 constexpr uint8_t kLegendaryAura = 4;
-// OnDropLeaveField 0x6F1B60 reads a u16 delay for an explode
-constexpr uint16_t kNoExplodeDelay = 0;
 
 uint8_t ItemAuraGrade(const game::field::Drop& drop) {
   const auto* equip =
@@ -95,7 +96,8 @@ OutPacket DropEnterField(const game::field::Drop& drop,
 
 OutPacket DropLeaveField(const game::field::ObjectId drop_id,
                          const game::field::DropLeaveType leave_type,
-                         const uint32_t picker_id, const uint32_t pet_index) {
+                         const uint32_t picker_id, const uint32_t pet_index,
+                         const std::chrono::milliseconds explode_delay) {
   using game::field::DropLeaveType;
   OutPacket packet(opcode::Server::kDropLeaveField);
   packet.Encode1(static_cast<uint8_t>(leave_type));
@@ -110,7 +112,8 @@ OutPacket DropLeaveField(const game::field::ObjectId drop_id,
       packet.Encode4(pet_index);
       break;
     case DropLeaveType::kExplode:
-      packet.Encode2(kNoExplodeDelay);
+      packet.Encode2(static_cast<uint16_t>(std::clamp<int64_t>(
+          explode_delay.count(), 0, std::numeric_limits<uint16_t>::max())));
       break;
     default:
       break;

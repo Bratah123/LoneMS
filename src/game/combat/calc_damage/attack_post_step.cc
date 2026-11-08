@@ -781,6 +781,16 @@ AttackCount GetAttackCount(const AttackCountInput& input) {
     count.lines = std::min(count.attack_count, kMaxLines);
     return count;
   }
+  // OnSoulBombAttack 0x1544B25: max(attackCount, 1) min 15, mobCount in all
+  if (IsSkill(input.skill_id, SkillId::kKanna2SoulBomb) &&
+      input.entry != nullptr) {
+    const wz::SkillLevelData data =
+        DamageBranchContext::LevelData(input.entry, input.skill_level);
+    count.attack_count = std::clamp(data.attack_count(), 1, kMaxLines);
+    count.lines = count.attack_count;
+    count.max_targets = std::clamp(data.mob_count(), 0, kMaxLines);
+    return count;
+  }
   // sub_1520C30 0x1520DF7: raw attackCount and mobCount, each cut at 15
   if (IsBeastTamerHawkAttackSkill(input.skill_id) && input.entry != nullptr) {
     const wz::SkillLevelData data =

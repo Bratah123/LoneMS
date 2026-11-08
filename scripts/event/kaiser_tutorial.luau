@@ -10,6 +10,7 @@ return {
 		if story.hasForcedStats(fieldId) and user.fieldId == fieldId then
 			user:setForcedStat(story.forcedStats)
 		end
+		story.onBattleEnter(instance, fieldId)
 	end,
 	onMobDie = function(instance: Instance, templateId: number, fieldId: number, killerId: number, mobId: number)
 		story.onBattleMobDie(instance, fieldId)

@@ -108,14 +108,13 @@ void LoginServer::ScheduleSweep() {
   });
 }
 
-bool LoginServer::TryClaimAccount(LoginClient& client,
-                                  const uint32_t account_id) {
+std::optional<SessionId> LoginServer::TryClaimAccount(
+    const uint32_t account_id) {
   std::optional<SessionId> session = sessions_.TryClaim(account_id);
   if (!session && migrations_.AbandonUntaken(account_id)) {
     session = sessions_.TryClaim(account_id);
   }
-  client.set_session(session);
-  return session.has_value();
+  return session;
 }
 
 void LoginServer::ReleaseAccount(LoginClient& client) {
@@ -123,8 +122,8 @@ void LoginServer::ReleaseAccount(LoginClient& client) {
   if (const std::optional<SessionId> session = client.session();
       account != nullptr && session) {
     sessions_.Release(account->id(), *session);
+    client.state() = LoginConnected{};
   }
-  client.set_session(std::nullopt);
 }
 
 void LoginServer::OnConnect(net::ClientSocket& socket) {

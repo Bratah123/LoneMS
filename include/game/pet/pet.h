@@ -116,10 +116,19 @@ struct PetSkillChange {
   return item_id / 1000 == 5781;
 }
 
+enum class PetLife : uint8_t {
+  kNeverDies,
+  kAlive,
+  // A mortal pet past its date: the client shows it alive until date_dead is 0
+  kExpired,
+  kDead,
+};
+
 // GW_ItemSlotPet::IsDead 0x6C1FE0 on stored values: date 0 is the 2079 date
-[[nodiscard]] bool IsDead(const item::ItemSlotPet& pet);
-// A mortal pet whose date passed, which the client never checks itself
-[[nodiscard]] bool IsLifeOver(const item::ItemSlotPet& pet, int64_t now_millis);
+[[nodiscard]] PetLife GetPetLife(const item::ItemSlotPet& pet,
+                                 int64_t now_millis);
+// Dead or expired
+[[nodiscard]] bool IsDead(const item::ItemSlotPet& pet, int64_t now_millis);
 [[nodiscard]] uint8_t GetLevelForTameness(int32_t tameness);
 // FindProperPetToEatFood 0x148EC60 food test: 5249xxx feeds any pet
 [[nodiscard]] bool IsAcceptedFood(int32_t pet_item_id, int32_t food_item_id);
@@ -131,7 +140,8 @@ struct PetSkillChange {
 // CP 172 type 28 gates of SendConsumeCashItemUseRequest 0x16B4700
 [[nodiscard]] bool CanChangePetSkill(const item::ItemSlotPet& pet,
                                      const wz::PetTemplate& pet_template,
-                                     const PetSkillChange& change);
+                                     const PetSkillChange& change,
+                                     int64_t now_millis);
 // TryPickUpDropByPet 0x6F0A10 item test
 [[nodiscard]] bool CanPickUpItem(const item::ItemSlotPet& pet,
                                  const wz::ItemTemplate& item);

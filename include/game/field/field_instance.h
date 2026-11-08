@@ -156,10 +156,8 @@ class FieldInstance {
 
   [[nodiscard]] InstanceId id() const { return id_; }
   [[nodiscard]] std::string_view name() const { return config_.name; }
-  [[nodiscard]] FieldInstanceState state() const { return state_; }
-  [[nodiscard]] bool open() const {
-    return state_ == FieldInstanceState::kOpen;
-  }
+  [[nodiscard]] FieldInstanceState state() const;
+  [[nodiscard]] bool open() const { return !ending_.has_value(); }
   [[nodiscard]] std::span<const int32_t> field_ids() const {
     return config_.field_ids;
   }
@@ -177,7 +175,8 @@ class FieldInstance {
   [[nodiscard]] std::optional<FieldClock::time_point> deadline() const {
     return deadline_;
   }
-  [[nodiscard]] size_t user_count() const { return user_count_; }
+  // The users in the instance's field pools
+  [[nodiscard]] size_t user_count() const;
 
   [[nodiscard]] std::span<const uint32_t> members() const { return members_; }
   [[nodiscard]] bool IsMember(uint32_t character_id) const;
@@ -231,7 +230,7 @@ class FieldInstance {
   // and closing
   void Update(FieldClock::time_point now);
   [[nodiscard]] bool closed() const {
-    return state_ == FieldInstanceState::kClosed;
+    return ending_ && ending_->step == CloseStep::kClosed;
   }
 
  private:
@@ -240,11 +239,24 @@ class FieldInstance {
     FieldClock::time_point due;
   };
 
+  enum class CloseStep : uint8_t {
+    // The encounter and owner end hooks run at the next tick
+    kEndHooks,
+    // Every user inside is warped out each tick until the fields are empty
+    kWarpOut,
+    kClosed,
+  };
+
+  struct Ending {
+    FieldInstanceEndReason reason;
+    CloseStep step = CloseStep::kEndHooks;
+  };
+
   void CheckDeadlines(FieldClock::time_point now);
   void FireTimers(FieldClock::time_point now);
   void DrainEvents(FieldClock::time_point now);
   void RunWarps(FieldClock::time_point now);
-  void Close(FieldClock::time_point now);
+  void Close(Ending& ending, FieldClock::time_point now);
   void ApplyEncounterAction(const EncounterActionBody& action,
                             FieldClock::time_point now);
   // Delivers onEncounterEnd at once, for an encounter the close cut short
@@ -252,6 +264,8 @@ class FieldInstance {
                             FieldClock::time_point now);
   // Hands every queued encounter result to the owner and drops the events
   void DeliverEncounterEnds();
+  // kEnded, and the mob pools stop reporting every spawn
+  void MarkEncounterEnded();
 
   InstanceId id_;
   FieldInstanceConfig config_;
@@ -261,13 +275,11 @@ class FieldInstance {
   const FieldChannel* channel_;
   // Sorted by field id
   std::vector<std::unique_ptr<Field>> fields_;
-  FieldInstanceState state_ = FieldInstanceState::kOpen;
-  std::optional<FieldInstanceEndReason> end_reason_;
-  bool end_hook_run_ = false;
+  // Set by Finish, the only way out of kOpen
+  std::optional<Ending> ending_;
   FieldClock::time_point created_;
   std::optional<FieldClock::time_point> deadline_;
   FieldClock::time_point empty_since_;
-  size_t user_count_ = 0;
   std::vector<uint32_t> members_;
   std::vector<Timer> timers_;
   std::deque<FieldInstanceEvent> events_;

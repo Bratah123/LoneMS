@@ -46,8 +46,11 @@ void Account::set_cash_balance(const CashBalance& balance) {
   reward_point_ = balance.reward_point;
   nx_prepaid_ = balance.nx_prepaid;
   int64_t maple_point = balance.maple_point;
-  for (const db::CashCharge& charge : unsaved_cash_charges_) {
+  for (const db::CashCharge& charge : sealed_cash_charges_) {
     maple_point += charge.amount;
+  }
+  if (open_cash_charge_) {
+    maple_point += open_cash_charge_->amount;
   }
   maple_point_ = static_cast<int32_t>(
       std::clamp<int64_t>(maple_point, 0, std::numeric_limits<int32_t>::max()));
@@ -55,34 +58,31 @@ void Account::set_cash_balance(const CashBalance& balance) {
 
 void Account::AddMaplePoint(const int32_t amount, const int64_t request_id) {
   if (!open_cash_charge_) {
-    unsaved_cash_charges_.push_back({.account_id = id_,
-                                     .currency = db::CashCurrency::kMaplePoint,
-                                     .amount = 0,
-                                     .source = db::kGameChargeSource,
-                                     .request_id = request_id});
-    open_cash_charge_ = true;
+    open_cash_charge_ =
+        db::CashCharge{.account_id = id_,
+                       .currency = db::CashCurrency::kMaplePoint,
+                       .amount = 0,
+                       .source = db::kGameChargeSource,
+                       .request_id = request_id};
   }
-  unsaved_cash_charges_.back().amount += amount;
+  open_cash_charge_->amount += amount;
   maple_point_ += amount;
 }
 
 std::vector<db::CashCharge> Account::SealCashCharges() {
-  open_cash_charge_ = false;
-  return unsaved_cash_charges_;
+  if (open_cash_charge_) {
+    sealed_cash_charges_.push_back(*open_cash_charge_);
+    open_cash_charge_.reset();
+  }
+  return sealed_cash_charges_;
 }
 
 void Account::ForgetCashCharges(const std::span<const db::CashCharge> saved) {
-  const size_t open = open_cash_charge_ ? 1 : 0;
-  const auto sealed_end =
-      unsaved_cash_charges_.end() - static_cast<ptrdiff_t>(open);
-  const auto removed = std::remove_if(
-      unsaved_cash_charges_.begin(), sealed_end,
-      [&](const db::CashCharge& charge) {
-        return std::ranges::any_of(saved, [&](const db::CashCharge& written) {
-          return written.request_id == charge.request_id;
-        });
-      });
-  unsaved_cash_charges_.erase(removed, sealed_end);
+  std::erase_if(sealed_cash_charges_, [&](const db::CashCharge& charge) {
+    return std::ranges::any_of(saved, [&](const db::CashCharge& written) {
+      return written.request_id == charge.request_id;
+    });
+  });
 }
 
 }  // namespace lonems::account

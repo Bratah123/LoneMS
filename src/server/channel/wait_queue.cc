@@ -54,16 +54,22 @@ bool IsGradeOfType(const wz::WaitingLinesBossGradeInfo& grade,
          std::to_underlying(*grade.waiting_queue_type) == queue_type;
 }
 
+constexpr user::UserActivities kMoveBlockers{
+    user::UserActivity::kConversation,
+    user::UserActivity::kShop,
+    user::UserActivity::kTrunkMove,
+    user::UserActivity::kMiniRoom,
+    user::UserActivity::kMiniRoomSave,
+    user::UserActivity::kRewardBoxClaim,
+    user::UserActivity::kDirectionMode,
+    user::UserActivity::kInGameDirectionMode};
+
 bool CanMove(const user::User& user) {
   const game::field::Field* field = user.field();
   return field != nullptr && user.state() == user::UserState::kInField &&
          field->instance() == nullptr &&
          user.character_data().character_stat().hp > 0 &&
-         !user.conversation().has_value() && user.open_shop() == nullptr &&
-         !user.trunk_move_in_flight() && user.mini_room_sn() == 0 &&
-         !user.mini_room_save_in_flight() &&
-         !user.reward_box().pending_claim().has_value() &&
-         !user.direction_mode() && !user.in_game_direction_mode();
+         !user.Busy(kMoveBlockers);
 }
 
 // CTabBoss::SetAllowedBoss 0x132C230: IsAllowedLevel and GetAllowedQuest
@@ -145,6 +151,24 @@ void SendRefuse(const user::User& user, const uint32_t queue_type,
 bool WaitQueue::Entry::Has(const uint32_t character_id) const {
   return std::ranges::find(character_ids.begin(), character_ids.begin() + count,
                            character_id) != character_ids.begin() + count;
+}
+
+bool WaitQueue::ReadyCheck::IsReady(const uint32_t character_id) const {
+  return std::ranges::find(ready_ids, character_id) != ready_ids.end();
+}
+
+bool WaitQueue::ReadyCheck::IsReady(const Entry& entry) const {
+  for (size_t index = 0; index < entry.count; ++index) {
+    if (!IsReady(entry.character_ids[index])) {
+      return false;
+    }
+  }
+  return true;
+}
+
+bool WaitQueue::ReadyCheck::AllReady() const {
+  return std::ranges::all_of(
+      matched, [this](const Entry& entry) { return IsReady(entry); });
 }
 
 WaitQueue::WaitQueue(ChannelServer& server)
@@ -241,10 +265,7 @@ void WaitQueue::Register(user::User& user, const uint32_t queue_type,
                           .field_id = destination->field_id,
                           .portal = destination->portal,
                           .waiting = {},
-                          .matched = {},
-                          .ready_ids = {},
-                          .checking = false,
-                          .ready_deadline = {}});
+                          .ready_check = std::nullopt});
     line = &lines_.back();
   }
   const WaitQueueClock::time_point now = WaitQueueClock::now();
@@ -289,10 +310,11 @@ void WaitQueue::AnswerReady(const user::User& user, const bool ready) {
     return;
   }
   Line* line = FindLine(found->second);
-  if (line == nullptr || !line->checking ||
-      std::ranges::none_of(line->matched, [character_id](const Entry& entry) {
-        return entry.Has(character_id);
-      })) {
+  if (line == nullptr || !line->ready_check ||
+      std::ranges::none_of(line->ready_check->matched,
+                           [character_id](const Entry& entry) {
+                             return entry.Has(character_id);
+                           })) {
     return;
   }
   if (!ready) {
@@ -300,11 +322,11 @@ void WaitQueue::AnswerReady(const user::User& user, const bool ready) {
            true);
     return;
   }
-  if (std::ranges::find(line->ready_ids, character_id) ==
-      line->ready_ids.end()) {
-    line->ready_ids.push_back(character_id);
+  ReadyCheck& check = *line->ready_check;
+  if (!check.IsReady(character_id)) {
+    check.ready_ids.push_back(character_id);
   }
-  if (AllReady(*line)) {
+  if (check.AllReady()) {
     Enter(*line);
   }
 }
@@ -345,8 +367,10 @@ void WaitQueue::Remove(const uint32_t character_id, const WaitQueueNotice self,
   bool matched = false;
   auto entry = std::ranges::find_if(line->waiting, has);
   if (entry == line->waiting.end()) {
-    entry = std::ranges::find_if(line->matched, has);
-    matched = entry != line->matched.end();
+    if (line->ready_check) {
+      entry = std::ranges::find_if(line->ready_check->matched, has);
+      matched = entry != line->ready_check->matched.end();
+    }
     if (!matched) {
       line_of_.erase(found);
       return;
@@ -355,7 +379,9 @@ void WaitQueue::Remove(const uint32_t character_id, const WaitQueueNotice self,
   for (size_t index = 0; index < entry->count; ++index) {
     const uint32_t id = entry->character_ids[index];
     line_of_.erase(id);
-    std::erase(line->ready_ids, id);
+    if (line->ready_check) {
+      std::erase(line->ready_check->ready_ids, id);
+    }
     if (id != character_id) {
       Send(id, *line, WaitQueueReponseType::kRegister, members,
            kNoWaitQueueField);
@@ -366,7 +392,7 @@ void WaitQueue::Remove(const uint32_t character_id, const WaitQueueNotice self,
   util::LogInfo("[WaitQueue] {} leaves line {} with {} on {}.", character_id,
                 line->grade->waiting_queue_id, entry->count, server_.name());
   if (matched) {
-    line->matched.erase(entry);
+    line->ready_check->matched.erase(entry);
     AfterMatchedLeft(*line, WaitQueueClock::now());
   } else {
     line->waiting.erase(entry);
@@ -375,29 +401,28 @@ void WaitQueue::Remove(const uint32_t character_id, const WaitQueueNotice self,
 
 void WaitQueue::AfterMatchedLeft(Line& line,
                                  const WaitQueueClock::time_point now) {
-  if (!line.checking) {
+  if (!line.ready_check) {
     return;
   }
-  if (line.matched.empty()) {
-    line.checking = false;
-    line.ready_ids.clear();
+  if (line.ready_check->matched.empty()) {
+    line.ready_check.reset();
     TryMatch(line, now);
     return;
   }
-  for (const Entry& entry : line.matched) {
+  for (const Entry& entry : line.ready_check->matched) {
     for (size_t index = 0; index < entry.count; ++index) {
       Send(entry.character_ids[index], line, WaitQueueReponseType::kRegister,
            WaitQueueNotice::kOtherCanceled,
            static_cast<uint32_t>(line.field_id));
     }
   }
-  if (AllReady(line)) {
+  if (line.ready_check->AllReady()) {
     Enter(line);
   }
 }
 
 void WaitQueue::TryMatch(Line& line, const WaitQueueClock::time_point now) {
-  if (line.checking || line.waiting.empty()) {
+  if (line.ready_check || line.waiting.empty()) {
     return;
   }
   std::vector<Entry> group;
@@ -420,11 +445,11 @@ void WaitQueue::TryMatch(Line& line, const WaitQueueClock::time_point now) {
       return waiting.character_ids == entry.character_ids;
     });
   }
-  line.matched = std::move(group);
-  line.ready_ids.clear();
-  line.checking = true;
-  line.ready_deadline = now + game::constants::kWaitQueueReadyTime;
-  for (const Entry& entry : line.matched) {
+  line.ready_check =
+      ReadyCheck{.matched = std::move(group),
+                 .ready_ids = {},
+                 .deadline = now + game::constants::kWaitQueueReadyTime};
+  for (const Entry& entry : line.ready_check->matched) {
     for (size_t index = 0; index < entry.count; ++index) {
       Send(entry.character_ids[index], line, WaitQueueReponseType::kReadyCheck,
            WaitQueueNotice::kNone, kNoWaitQueueField);
@@ -436,14 +461,12 @@ void WaitQueue::TryMatch(Line& line, const WaitQueueClock::time_point now) {
 
 void WaitQueue::EndReadyCheck(Line& line,
                               const WaitQueueClock::time_point now) {
-  std::erase_if(line.matched, [this, &line](const Entry& entry) {
-    bool all_ready = true;
-    for (size_t index = 0; index < entry.count; ++index) {
-      all_ready = all_ready && std::ranges::find(line.ready_ids,
-                                                 entry.character_ids[index]) !=
-                                   line.ready_ids.end();
-    }
-    if (all_ready) {
+  if (!line.ready_check) {
+    return;
+  }
+  ReadyCheck& check = *line.ready_check;
+  std::erase_if(check.matched, [this, &line, &check](const Entry& entry) {
+    if (check.IsReady(entry)) {
       return false;
     }
     for (size_t index = 0; index < entry.count; ++index) {
@@ -453,32 +476,20 @@ void WaitQueue::EndReadyCheck(Line& line,
     }
     return true;
   });
-  if (line.matched.empty()) {
-    line.checking = false;
-    line.ready_ids.clear();
+  if (check.matched.empty()) {
+    line.ready_check.reset();
     TryMatch(line, now);
     return;
   }
   Enter(line);
 }
 
-bool WaitQueue::AllReady(const Line& line) {
-  return std::ranges::all_of(line.matched, [&line](const Entry& entry) {
-    for (size_t index = 0; index < entry.count; ++index) {
-      if (std::ranges::find(line.ready_ids, entry.character_ids[index]) ==
-          line.ready_ids.end()) {
-        return false;
-      }
-    }
-    return true;
-  });
-}
-
 void WaitQueue::Enter(Line& line) {
-  const std::vector<Entry> matched = std::move(line.matched);
-  line.matched.clear();
-  line.ready_ids.clear();
-  line.checking = false;
+  if (!line.ready_check) {
+    return;
+  }
+  const std::vector<Entry> matched = std::move(line.ready_check->matched);
+  line.ready_check.reset();
   std::vector<user::User*> users;
   for (const Entry& entry : matched) {
     for (size_t index = 0; index < entry.count; ++index) {
@@ -537,16 +548,14 @@ void WaitQueue::Enter(Line& line) {
 void WaitQueue::Tick() {
   const WaitQueueClock::time_point now = WaitQueueClock::now();
   for (Line& line : lines_) {
-    if (line.checking) {
-      if (now >= line.ready_deadline) {
-        EndReadyCheck(line, now);
-      }
-    } else {
+    if (!line.ready_check) {
       TryMatch(line, now);
+    } else if (now >= line.ready_check->deadline) {
+      EndReadyCheck(line, now);
     }
   }
   std::erase_if(lines_, [](const Line& line) {
-    return !line.checking && line.waiting.empty() && line.matched.empty();
+    return !line.ready_check && line.waiting.empty();
   });
   ScheduleTick();
 }

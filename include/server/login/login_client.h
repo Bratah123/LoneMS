@@ -24,6 +24,7 @@ struct LoginConnected {};
 
 struct LoginAuthenticated {
   account::Account account;
+  SessionId session = 0;
   bool pin_change_allowed = false;
 };
 
@@ -38,6 +39,7 @@ struct SelectWorldInfo {
 
 struct LoginPinAccepted {
   account::Account account;
+  SessionId session = 0;
   std::optional<SelectWorldInfo> select_world = std::nullopt;
 };
 
@@ -90,10 +92,8 @@ class LoginClient : public std::enable_shared_from_this<LoginClient> {
   [[nodiscard]] account::Account* account();
   [[nodiscard]] const account::Account* account() const;
 
-  [[nodiscard]] std::optional<SessionId> session() const { return session_; }
-  void set_session(const std::optional<SessionId> session) {
-    session_ = session;
-  }
+  // The claimed account's session, held from the password to the migration
+  [[nodiscard]] std::optional<SessionId> session() const;
 
   [[nodiscard]] bool request_pending() const {
     return pending_request_.has_value();
@@ -143,7 +143,6 @@ class LoginClient : public std::enable_shared_from_this<LoginClient> {
  private:
   std::shared_ptr<net::ClientSocket> socket_;
   LoginState state_;
-  std::optional<SessionId> session_;
   std::optional<LoginRequest> pending_request_;
   client::ClientIdentity client_identity_;
   CheckPasswordInfo check_password_info_;

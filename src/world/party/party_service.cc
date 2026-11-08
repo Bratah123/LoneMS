@@ -106,8 +106,7 @@ void PartyService::Start() {
               "[Party] World {} parties could not be loaded, parties are "
               "disabled: {}",
               world_id_, rows.error().message);
-          load_failed_ = true;
-          queued_.clear();
+          load_gate_.Fail();
           return;
         }
         OnLoaded(*rows);
@@ -154,30 +153,17 @@ void PartyService::OnLoaded(const db::PartyRows& rows) {
     PersistPartyRemoved(party->id());
     return true;
   });
-  loaded_ = true;
   util::LogInfo("[Party] World {}: {} parties loaded.", world_id_,
                 parties_.size());
-  const std::vector<std::function<void()>> queued = std::move(queued_);
-  queued_.clear();
-  for (const std::function<void()>& request : queued) {
-    request();
-  }
+  load_gate_.Open();
 }
 
 void PartyService::RunOrQueue(std::function<void()> request) {
-  if (loaded_) {
-    request();
-    return;
-  }
-  if (load_failed_) {
-    return;
-  }
-  if (queued_.size() >= kMaxQueuedPartyRequests) {
+  if (load_gate_.RunOrQueue(std::move(request)) ==
+      util::LoadGateResult::kQueueFull) {
     util::LogWarn("[Party] World {} request dropped before the load.",
                   world_id_);
-    return;
   }
-  queued_.push_back(std::move(request));
 }
 
 void PartyService::Submit(std::function<void()> request) {

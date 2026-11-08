@@ -46,6 +46,10 @@ inline constexpr size_t kMaxSummonsPerCast = 4;
 // The summon skills a cast creates in place of the cast skill's own summon
 struct SummonedCast {
   std::array<int32_t, kMaxSummonsPerCast> skill_ids{};
+  // Where each goes, the CP 229 point when unset
+  std::array<std::optional<SummonedPosition>, kMaxSummonsPerCast> positions{};
+  // The rect every summon of the cast attacks inside
+  std::optional<SummonedBounds> bounds;
   size_t count = 0;
 
   [[nodiscard]] std::span<const int32_t> ids() const {

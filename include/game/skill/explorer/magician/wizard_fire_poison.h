@@ -5,6 +5,7 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
 
 #include "game/combat/combat.h"
@@ -23,12 +24,21 @@ namespace lonems::game::skill {
 
 // The 2111003 SkillValues slot, the mean line of its last cast for the mist
 inline constexpr size_t kPoisonMistLineDamageValue = 0;
-// The 2121011 SkillValues slots: when it hit and the point of its target
-inline constexpr size_t kFlameHazeTimeValue = 0;
-inline constexpr size_t kFlameHazePointValue = 1;
-inline constexpr size_t kFlameHazeHasPointValue = 2;
 [[nodiscard]] int64_t PackSkillValuePoint(int16_t x, int16_t y);
 [[nodiscard]] field::FieldPoint UnpackSkillValuePoint(int64_t packed);
+
+// A Flame Haze 2121011 hit, which a forced Poison Mist may follow
+struct FlameHazeMark {
+  // Steady clock milliseconds
+  int64_t at_millis = 0;
+  // The first damaged target's point, none when it damaged nothing
+  std::optional<field::FieldPoint> target = std::nullopt;
+};
+// Kept in 2121011's SkillValues until the forced mist or the next Haze
+void SetFlameHazeMark(user::User& user, const FlameHazeMark& mark);
+[[nodiscard]] std::optional<FlameHazeMark> GetFlameHazeMark(
+    const user::User& user);
+void ClearFlameHazeMark(user::User& user);
 // How far a mist may lie outside 2121003's rect and still erupt
 inline constexpr int32_t kMystEruptionRectSlack = 100;
 // How far a Megiddo Flame target may lie outside the 2121052 rect

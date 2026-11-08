@@ -41,6 +41,16 @@ std::optional<uint8_t> MiniRoom::FreeSlot(const uint8_t first) const {
   return std::nullopt;
 }
 
+bool MiniRoom::open() const {
+  if (const PersonalShop* shop = personal_shop()) {
+    return shop->open;
+  }
+  if (const EntrustedShop* shop = entrusted_shop()) {
+    return shop->state == EntrustedShopState::kOpen;
+  }
+  return false;
+}
+
 uint8_t MiniRoom::user_count() const {
   return static_cast<uint8_t>(std::ranges::count_if(
       users(), [](const uint32_t id) { return id != 0; }));

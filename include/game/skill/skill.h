@@ -103,7 +103,7 @@ namespace lonems::game::skill {
 
 // SendSkillUseRequest 0x153FCF0 lists the mobs a skill found after its bits
 [[nodiscard]] bool IsTargetMobSkill(int32_t skill_id);
-// CP 229s that follow an attack which already paid, 2321055 from 0x15035C6
+// CP 229s after a paid attack: 2321055 0x15035C6, 42100010 0x14F1C82
 [[nodiscard]] bool IsSkillUseWithoutConsume(int32_t skill_id);
 // get_flashjump_skill_id 0xC71BB0: the client jumps and sends only the cost
 [[nodiscard]] bool IsFlashJumpSkill(int32_t skill_id);

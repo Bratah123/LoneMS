@@ -110,7 +110,7 @@ Friend MakeFriend(const FriendRecord& record,
       .friend_account_id = record.is_account ? record.friend_account_id : 0,
       .nick = record.is_account ? record.nick.view() : std::string_view{},
       .memo = record.memo,
-      .in_shop = shown_online && location->cash_shop};
+      .in_shop = shown_online && location->cash_shop()};
 }
 
 bool SetFriendRequest::Decode(net::InPacket& packet) {

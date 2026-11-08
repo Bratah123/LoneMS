@@ -81,8 +81,8 @@ struct MigrationTicket {
   client::ClientIdentity identity;
   MigrationClock::time_point expire_at;
   CharacterLoadState load;
-  bool carries_unsaved = false;
-  uint64_t save_seq = 0;
+  // The save_seq of the unsaved character it carries, nullopt when saved
+  std::optional<uint64_t> unsaved_save_seq;
   MigrationResume resume;
   MigrationSource source = MigrationSource::kLogin;
   bool issuer_connected = true;

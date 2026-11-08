@@ -207,6 +207,20 @@ class Field {
   // CP 516: stores the android's position and relays LP 503
   void OnAndroidMove(user::User& user, std::span<const uint8_t> raw_path,
                      const MovePath& path) const;
+  // CP 520: stores the FoxMan's position in the companion, relays LP 508
+  void OnFoxManMove(user::User& user, std::span<const uint8_t> raw_path,
+                    const MovePath& path) const;
+  // CP 495: stores the skill pet's position and relays LP 521
+  void OnSkillPetMove(user::User& user, uint32_t key, uint8_t field_key,
+                      std::span<const uint8_t> raw_path,
+                      const MovePath& path) const;
+  // CP 496: relays LP 522, capped in rate and chat length
+  void OnSkillPetAction(user::User& user, uint32_t key, uint8_t type,
+                        uint8_t action, std::string_view chat,
+                        std::chrono::steady_clock::time_point now) const;
+  // CP 497: relays LP 523 only for the state the server holds
+  void OnSkillPetState(const user::User& user, uint32_t key,
+                       uint8_t state) const;
   // The user's per-job objects to everyone here, the user included
   void BroadcastRemoteView(const user::User& user) const;
   // CP 525 / 526: clamps to the exact bound, relays, deals, adds fatigue
@@ -331,6 +345,17 @@ class Field {
                                             int32_t meso, uint32_t character_id,
                                             int16_t x, int16_t y,
                                             FieldClock::time_point now);
+  // A skill's item at (x, y) that only its owner sees and nobody picks up
+  std::optional<ObjectId> SpawnSkillDrop(const user::User& owner,
+                                         int32_t item_id, int32_t skill_id,
+                                         int16_t x, int16_t y,
+                                         std::chrono::milliseconds lifetime,
+                                         FieldClock::time_point now);
+  // LP 842 kExplode after the delay, for the owner's skill drop
+  bool ExplodeSkillDrop(const user::User& owner, ObjectId drop_id,
+                        std::chrono::milliseconds delay);
+  // LP 842 kByTimeOut, for a skill drop its owner holds too many of
+  void RemoveSkillDrop(ObjectId drop_id);
   // A reactor's item from (x, y) to the floor, owned by the user who broke it
   std::optional<ObjectId> DropReactorItem(int32_t item_id, int32_t count,
                                           int16_t x, int16_t y,
@@ -401,6 +426,8 @@ class Field {
   [[nodiscard]] AffectedAreaPool& affected_area_pool() {
     return affected_area_pool_;
   }
+  // sub_14AA350: the top x of the user's or its party's 42111004 areas at it
+  [[nodiscard]] int32_t GetDamageReduceAreaX(const user::User& user) const;
   [[nodiscard]] const TownPortalPool& town_portal_pool() const {
     return town_portal_pool_;
   }

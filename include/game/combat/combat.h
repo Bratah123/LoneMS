@@ -59,6 +59,8 @@ struct AttackTarget {
   int16_t prev_x = 0;
   int16_t prev_y = 0;
   uint16_t delay = 0;
+  // The lines sent for this mob: a Soul Shear's own count, else hit_count
+  uint8_t line_count = 0;
   std::array<int32_t, kMaxAttackHits> damage{};
   uint32_t up_down_y_range = 0;
   uint32_t mob_crc = 0;
@@ -485,6 +487,9 @@ struct AttackTargetResult {
   bool killed = false;
   // A line the replay found critical
   bool critical = false;
+  // The server's position of the mob when the attack reached it
+  int16_t x = 0;
+  int16_t y = 0;
 };
 // The targets an accepted attack damaged, late hits left out
 struct AttackResult {
@@ -565,6 +570,26 @@ struct RepeatSkill {
   int16_t point_x = 0;
   int16_t point_y = 0;
 };
+// CP 474 state, which CUser::OnRepeatSkillControl 0x14635A0 reads back
+enum class RepeatSkillState : uint8_t {
+  // DoActiveSkill_RepeatSkill 0x1547CB0 after its CP 229
+  kStart = 0,
+  // TryDoingRepeatSkill 0x15565A0 once 1000 ms after the cast
+  kLoop = 1,
+  // TryDoingRepeatSkill at the cast plus tTime seconds
+  kEnd = 2,
+};
+
+// CP 474 from DoActiveSkill_RepeatSkill 0x1547CB0 and TryDoingRepeatSkill
+struct RepeatSkillStateRequest {
+  int32_t skill_id = 0;
+  uint8_t level = 0;
+  uint8_t state = 0;
+
+  // False on a short packet or bytes after the state
+  [[nodiscard]] bool Decode(net::InPacket& packet);
+};
+
 // The super nova repeat a cast opens (CP 229 or CP 143, no attack counted
 // yet) or its first accepted attack opens (that attack counted)
 [[nodiscard]] RepeatSkill MakeRepeatSkill(
@@ -587,10 +612,14 @@ struct RepeatSkill {
 
 // is_super_nova_skill 0xC6CB90
 [[nodiscard]] bool IsSuperNovaSkill(int32_t skill_id);
+// DoActiveSkill_RepeatSkill 0x1547CB0 casts these with CP 229 and repeats them
+[[nodiscard]] bool IsRepeatCastSkill(int32_t skill_id);
 // is_zero_skill 0xC6D5E0
 [[nodiscard]] bool IsZeroSkill(int32_t skill_id);
 // is_rush_bomb_skill 0xC6B140
 [[nodiscard]] bool IsRushBombSkill(int32_t skill_id);
+// A rush bomb a passive proc throws, with no cost in Skill.wz to pay
+[[nodiscard]] bool IsProcRushBombSkill(int32_t skill_id);
 // is_reflect_bomb_skill 0xC6B1D0: a rush bomb whose mob hits are counted
 [[nodiscard]] bool IsReflectBombSkill(int32_t skill_id);
 // is_keydown_skill_rect_move_xy 0xC6B800: prepare and remote attack carry it
@@ -601,7 +630,7 @@ struct RepeatSkill {
 [[nodiscard]] bool IsRemoteAttackPointSkill(int32_t skill_id);
 // CUserRemote::OnAttack 0x1577640 reads a line count per target for these
 [[nodiscard]] bool IsSoulShearSkill(int32_t skill_id);
-// Soul Bomb (LP 734, 0x1544A10) and Soul Shear (CDropPool::Update 0x6F5DA0)
+// Soul Shear, sent from CDropPool::Update 0x6F5DA0, which the replay lacks
 [[nodiscard]] bool IsServerTriggeredAttackSkill(int32_t skill_id);
 // is_shoot_skill_not_consuming_bullet 0xCDA5F0 as the senders call it (a2 0)
 [[nodiscard]] bool IsShootSkillNotConsumingBullet(int32_t skill_id);
@@ -651,6 +680,9 @@ struct AttackReach {
   int32_t y = 0;
 };
 [[nodiscard]] AttackReach GetAttackReach(const wz::SkillLevelData& skill);
+
+// get_stance_skill_id 0xC715B0: the skill a remote hit's stance shows
+[[nodiscard]] int32_t GetStanceSkillId(int32_t job, int32_t stance_reason);
 
 // Upper bound of what a mob attack (index -1 is the body) does to a user
 [[nodiscard]] int64_t GetMaxMobDamage(const wz::MobTemplate& mob,

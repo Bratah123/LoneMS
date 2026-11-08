@@ -5,6 +5,7 @@
 #include <asio/steady_timer.hpp>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
 
 #include "db/database.h"
@@ -63,7 +64,9 @@ class LoginServer : public net::PacketHandler {
     return friends_ == nullptr ? nullptr : friends_->Find(world_id);
   }
 
-  [[nodiscard]] bool TryClaimAccount(LoginClient& client, uint32_t account_id);
+  // The session for the client's next login state, nullopt when in use
+  [[nodiscard]] std::optional<SessionId> TryClaimAccount(uint32_t account_id);
+  // A client holding a session releases it and goes back to LoginConnected
   void ReleaseAccount(LoginClient& client);
 
   void OnConnect(net::ClientSocket& socket) override;

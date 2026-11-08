@@ -30,6 +30,17 @@ enum class EncounterResult : uint8_t {
 };
 [[nodiscard]] std::string_view EncounterResultName(EncounterResult result);
 
+enum class EncounterPhase : uint8_t {
+  kRunning,
+  kEnding,
+  kEnded,
+};
+
+struct EncounterMobRef {
+  int32_t field_id = 0;
+  ObjectId mob_id = 0;
+};
+
 // The field closing notices an encounter can show
 enum class EncounterNotice : uint8_t {
   // LP 1059 CField::OnZakumTimer 0x7AE4D0
@@ -195,8 +206,11 @@ class Encounter {
   // The registered type name, for logs
   [[nodiscard]] std::string_view name() const { return name_; }
   [[nodiscard]] FieldClock::time_point wake_at() const { return wake_at_; }
-  // Set once the End action is applied. No hook runs after it
-  [[nodiscard]] bool ended() const { return ended_; }
+  [[nodiscard]] EncounterPhase phase() const { return phase_; }
+  [[nodiscard]] bool running() const {
+    return phase_ == EncounterPhase::kRunning;
+  }
+  [[nodiscard]] bool ended() const { return phase_ == EncounterPhase::kEnded; }
   // Every live encounter object, for leak checks
   [[nodiscard]] static size_t LiveCount();
   // FieldInstance::Update once the wake is due: clears it, then OnUpdate
@@ -231,12 +245,13 @@ class Encounter {
   void ClearWake();
 
  private:
+  friend class EncounterContext;
   friend class FieldInstance;
   friend std::unique_ptr<Encounter> CreateEncounter(int32_t field_id);
 
   std::string_view name_;
   FieldClock::time_point wake_at_ = FieldClock::time_point::max();
-  bool ended_ = false;
+  EncounterPhase phase_ = EncounterPhase::kRunning;
 };
 
 using EncounterFactory = std::unique_ptr<Encounter> (*)();

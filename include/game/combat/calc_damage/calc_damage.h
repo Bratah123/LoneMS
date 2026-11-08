@@ -408,7 +408,7 @@ enum class CalcDamageSupport : uint8_t {
   kManaBurnMobMp,
   // A Zero tag assist, which CUserZeroSub computes as the other form
   kZeroTagAssist,
-  // Soul Bomb or Soul Shear, started by packets the server never sends
+  // Soul Shear, whose CDropPool::Update 0x6F5DA0 sender is not ported
   kServerTriggeredAttack,
   // The hit count is none the sender gives for the server's state
   kLineCount,

@@ -326,8 +326,7 @@ bool BeginMigration(LoginServer& server, LoginClient& client,
       .identity = client.client_identity(),
       .expire_at = MigrationClock::now() + kMigrationTimeout,
       .load = CharacterLoading{},
-      .carries_unsaved = false,
-      .save_seq = 0,
+      .unsaved_save_seq = std::nullopt,
       .resume = nullptr};
   if (!server.migrations().Issue(ticket)) {
     return false;
@@ -335,7 +334,6 @@ bool BeginMigration(LoginServer& server, LoginClient& client,
   server.sessions().Move(account.id(), *session, AccountLocation::kMigrating);
   server.migrations().BeginLoad(account, character_id, *session,
                                 server.game_context().get_executor());
-  client.set_session(std::nullopt);
   return true;
 }
 
@@ -378,7 +376,7 @@ void OnCharacterSelected(LoginServer& server, LoginClient& client,
     accepted->account.set_pic_hash(std::move(*selected->new_pic_hash));
   }
   const account::Account account = accepted->account;
-  const SessionId session = client.session().value_or(0);
+  const SessionId session = accepted->session;
   if (!BeginMigration(server, client, account, world_info, character_id)) {
     util::LogWarn("[LoginServer] No migration ticket for {} (too many).",
                   socket.address());
@@ -655,7 +653,9 @@ void OnPasswordChecked(LoginServer& server, LoginClient& client,
     socket.SendPacket(login::CheckPasswordResultBlocked(blocked));
     return;
   }
-  if (!server.TryClaimAccount(client, result->account->id)) {
+  const std::optional<SessionId> session =
+      server.TryClaimAccount(result->account->id);
+  if (!session) {
     socket.SendPacket(login::CheckPasswordResult(
         login::CheckPasswordResultCode::kAlreadyConnected));
     return;
@@ -669,9 +669,11 @@ void OnPasswordChecked(LoginServer& server, LoginClient& client,
     return db::UpdateAccountLastLogin(connection, account_id, ip, now);
   });
   if (kEnablePin) {
-    client.state() = LoginAuthenticated{.account = std::move(account)};
+    client.state() =
+        LoginAuthenticated{.account = std::move(account), .session = *session};
   } else {
-    client.state() = LoginPinAccepted{.account = std::move(account)};
+    client.state() =
+        LoginPinAccepted{.account = std::move(account), .session = *session};
   }
   const account::Account& claimed = *client.account();
   util::LogInfo("[LoginServer] {} logged in as {} ({}).", socket.address(),
@@ -706,7 +708,8 @@ void OnPinVerified(LoginClient& client, const bool change,
         login::CheckPinCodeResult(login::PinCodeResultCode::kRegister));
     return;
   }
-  LoginPinAccepted accepted{.account = std::move(authenticated->account)};
+  LoginPinAccepted accepted{.account = std::move(authenticated->account),
+                            .session = authenticated->session};
   client.state() = std::move(accepted);
   socket.SendPacket(
       login::CheckPinCodeResult(login::PinCodeResultCode::kAccepted));
@@ -838,6 +841,11 @@ LONEMS_PACKET_HANDLER(LoginServer, opcode::Client::kCheckPassword) {
   if (packet.failed() || client.request_pending()) {
     return;
   }
+  if (std::holds_alternative<LoginMigrating>(client.state())) {
+    client.socket().SendPacket(login::CheckPasswordResult(
+        login::CheckPasswordResultCode::kAlreadyConnected));
+    return;
+  }
   client::MachineId machine{};
   std::ranges::copy(machine_id, machine.begin());
   client.set_machine_id(machine);
@@ -905,13 +913,14 @@ LONEMS_PACKET_HANDLER(LoginServer, opcode::Client::kCheckPinCode) {
   }
   const uint8_t status_request = packet.Decode1();
   const account::Account* account = client.account();
-  if (packet.failed() || account == nullptr || client.request_pending() ||
-      !account->has_gender()) {
+  const std::optional<SessionId> session = client.session();
+  if (packet.failed() || account == nullptr || !session ||
+      client.request_pending() || !account->has_gender()) {
     return;
   }
   net::ClientSocket& socket = client.socket();
   if (!kEnablePin) {
-    LoginPinAccepted accepted{.account = *account};
+    LoginPinAccepted accepted{.account = *account, .session = *session};
     client.state() = std::move(accepted);
     socket.SendPacket(
         login::CheckPinCodeResult(login::PinCodeResultCode::kAccepted));
