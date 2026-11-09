@@ -155,6 +155,16 @@ constexpr uint32_t kCitizenStartFieldId = 931000000;
 constexpr uint32_t kDemonStartFieldId = 931050310;
 // Map.wz Great Temple Interior, onUserEnter kaiser_tuto_0_0
 constexpr uint32_t kKaiserStartFieldId = 940001000;
+// Map.wz Forest of Beginning 1, where Kimu 1102101 starts quest 20820
+constexpr uint32_t kCygnusStartFieldId = 130030000;
+// Skill.wz 1000.img Noblesse skills a new Cygnus Knight holds at creation
+constexpr auto kCygnusCreationSkills = std::to_array<skill::SkillId>({
+    skill::SkillId::kNoblesseElementalSlash,
+    skill::SkillId::kNoblesseElementalShift,
+    skill::SkillId::kNoblesseElementalShiftHighJump,
+    skill::SkillId::kNoblesseElementalShiftFlashJump,
+    skill::SkillId::kNoblesseImperialRecall,
+});
 constexpr uint64_t kNewCharacterSaveSeq = 1;
 
 uint32_t GetStartFieldId(const NewCharacterPlan& plan) {
@@ -184,6 +194,9 @@ uint32_t GetStartFieldId(const NewCharacterPlan& plan) {
   }
   if (plan.job == job::JobId(job::Job::kPhantomJr)) {
     return static_cast<uint32_t>(constants::kPhantomStartFieldId);
+  }
+  if (plan.job == job::JobId(job::Job::kNoblesse)) {
+    return kCygnusStartFieldId;
   }
   if (plan.job != job::JobId(job::Job::kNovice)) {
     return kNewCharacterFieldId;
@@ -461,6 +474,16 @@ void GrantZeroStartSkills(CharacterData& data) {
         job::IsSkillNeedMasterLevel(entry.skill_id())) {
       data.SetSkillRecord(
           {.skill_id = entry.skill_id(), .master_level = entry.master_level()});
+    }
+  }
+}
+
+void GrantCygnusCreationSkills(CharacterData& data) {
+  for (const skill::SkillId skill_id : kCygnusCreationSkills) {
+    if (const wz::SkillEntry* entry =
+            wz::SkillInfo::Get().GetSkill(skill::SkillIdValue(skill_id))) {
+      data.SetSkillRecord({.skill_id = skill::SkillIdValue(skill_id),
+                           .level = entry->max_level()});
     }
   }
 }
@@ -798,6 +821,9 @@ CharacterData MakeNewCharacter(const NewCharacterPlan& plan,
     data.set_zero_info(MakeZeroStartInfo(plan.skin, data.character_stat()));
     GrantZeroStartSkills(data);
     MarkZeroStoryDone(data, now_unix_millis);
+  }
+  if (plan.job == job::JobId(job::Job::kNoblesse)) {
+    GrantCygnusCreationSkills(data);
   }
   if (const int32_t original = skill::GetMissingOriginalLinkedSkill(data);
       original != 0) {

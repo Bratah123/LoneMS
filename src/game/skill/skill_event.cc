@@ -135,6 +135,8 @@ std::string_view SkillEventName(const SkillEvent event) {
       return "kZeroShareCashPart";
     case SkillEvent::kZeroLastAssist:
       return "kZeroLastAssist";
+    case SkillEvent::kMobExplosionStart:
+      return "kMobExplosionStart";
     case SkillEvent::kCount:
       break;
   }

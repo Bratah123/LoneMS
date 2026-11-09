@@ -50,12 +50,19 @@ struct SkillLearnItemOutcome {
 [[nodiscard]] OutPacket SetSonOfLinkedSkillFailed(
     game::skill::SetSonOfLinkedSkillResult result, int32_t original_skill_id);
 
+// 0x16F204D last u32 bit 0 fires the attack parked at CUserLocal+55280
+enum class QueuedSkillRecast : uint32_t {
+  kNone = 0,
+  kRecast = 1,
+};
+
 // CWvsContext::OnTemporaryStatSet 0x16F0B50, the stats in flag
 [[nodiscard]] OutPacket TemporaryStatSet(
     const game::stat::SecondaryStat& secondary_stat,
     const game::stat::TemporaryStats& stats,
     const game::stat::CharacterTemporaryStatFlag& flag,
-    game::stat::TemporaryStatClock::time_point now);
+    game::stat::TemporaryStatClock::time_point now,
+    QueuedSkillRecast recast = QueuedSkillRecast::kNone);
 
 // CWvsContext::OnTemporaryStatReset 0x16D3660, the stats left of flag
 [[nodiscard]] OutPacket TemporaryStatReset(

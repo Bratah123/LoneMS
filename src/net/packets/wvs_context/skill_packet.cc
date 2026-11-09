@@ -34,8 +34,6 @@ constexpr uint8_t kUnknownTemporaryStatSetByte175 = 0;
 constexpr uint8_t kUnknownTemporaryStatSetViewByte176 = 0;
 // 0x16F0B50 byte read next: shows the 1101013 view even when hidden
 constexpr uint8_t kUnknownTemporaryStatSetByte177 = 0;
-// 0x16F0B50 last u32: bit 0 recasts the skill at CUserLocal+55280
-constexpr uint32_t kNoQueuedSkillRecast = 0;
 // Each steal answer's first byte: SetExclRequestSent(0) when set
 constexpr bool kStealExclReset = true;
 // A steal result no request asked for leaves the exclusive flag alone
@@ -127,11 +125,11 @@ OutPacket SetSonOfLinkedSkillFailed(
   return SonOfLinkedSkillHeader(result, original_skill_id);
 }
 
-OutPacket TemporaryStatSet(
-    const game::stat::SecondaryStat& secondary_stat,
-    const game::stat::TemporaryStats& stats,
-    const game::stat::CharacterTemporaryStatFlag& flag,
-    const game::stat::TemporaryStatClock::time_point now) {
+OutPacket TemporaryStatSet(const game::stat::SecondaryStat& secondary_stat,
+                           const game::stat::TemporaryStats& stats,
+                           const game::stat::CharacterTemporaryStatFlag& flag,
+                           const game::stat::TemporaryStatClock::time_point now,
+                           const QueuedSkillRecast recast) {
   OutPacket packet(opcode::Server::kTemporaryStatSet);
   secondary_stat.EncodeForLocal(packet, stats, flag, now);
   packet.Encode2(kTemporaryStatSetDelay);
@@ -141,7 +139,7 @@ OutPacket TemporaryStatSet(
   if (game::stat::HasMovingAffectingStat(flag)) {
     packet.Encode1(kUnknownSkillSecondaryStatChangedPoint);
   }
-  packet.Encode4(kNoQueuedSkillRecast);
+  packet.Encode4(std::to_underlying(recast));
   return packet;
 }
 

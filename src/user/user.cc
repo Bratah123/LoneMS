@@ -2101,6 +2101,10 @@ std::optional<game::field::TransferTarget> User::OnSkillUseRequest(
   }
   socket_->SendPacket(net::packets::wvs_context::StatChanged(
       *character_data_, flags, ExclRequestAnswer()));
+  if (request.pose_auto_cast && game::skill::IsSetPoseSkill(request.skill_id) &&
+      temporary_stats_.IsSet(game::stat::CharacterTemporaryStat::kPoseType)) {
+    SendQueuedSkillRecast();
+  }
   RunStatChangedEvents(flags);
   if (request.affected_member_bits &&
       game::skill::IsPartyStatChangeSkill(request.skill_id) &&
@@ -3165,6 +3169,16 @@ void User::SendTemporaryStatSet(
   data.temporary_stat_set.flag = flag;
   game::skill::RunSkillEvents(*this, game::skill::SkillEvent::kTemporaryStatSet,
                               data);
+}
+
+// DoActiveSkill 0x154EC75 refuses the recast until LP 44 clears the excl flag
+void User::SendQueuedSkillRecast() {
+  game::stat::CharacterTemporaryStatFlag flag;
+  flag.Set(game::stat::CharacterTemporaryStat::kPoseType);
+  socket_->SendPacket(net::packets::wvs_context::TemporaryStatSet(
+      secondary_stat_, temporary_stats_, flag,
+      game::stat::TemporaryStatClock::now(),
+      net::packets::wvs_context::QueuedSkillRecast::kRecast));
 }
 
 // The end of CWvsContext::OnTemporaryStatSet 0x16F0B50 and Reset 0x16D3660
@@ -6804,7 +6818,9 @@ void User::OnAttack(const game::combat::AttackRequest& request,
                                        game::constants::kKeydownEndAttackWindow
                                  : now - keydown_hold_->last_request >
                                        game::constants::kKeydownHoldTimeout);
-    if (!keydown_hold_ || keydown_hold_->skill_id != request.skill_id ||
+    if (!keydown_hold_ ||
+        (keydown_hold_->skill_id != request.skill_id &&
+         !game::combat::IsFullGaugeRelease(*keydown_hold_, request, now)) ||
         expired) {
       util::LogWarn("[User] {} keydown attack {} refused: no active hold",
                     character_id_, request.skill_id);
@@ -7165,6 +7181,13 @@ void User::IssueForceAtomPermit(
                             now + game::constants::kForceAtomPermitTime);
 }
 
+bool User::TakeForceAtomPermit(
+    const int32_t skill_id,
+    const std::span<const game::combat::AttackTarget> targets,
+    const std::chrono::steady_clock::time_point now) {
+  return force_atom_permits_.Take(skill_id, targets, now);
+}
+
 void User::OnForceAtomCollision(
     const std::span<const game::combat::ForceAtomCollision> collisions,
     const std::chrono::steady_clock::time_point now) {
@@ -7319,15 +7342,19 @@ void User::OnHit(const int32_t damage, const int32_t power_transfer,
     return;
   }
   keydown_hold_.reset();
+  death_protection_ = {};
   const CharacterStat& stat = character_data_->character_stat();
   const bool keeps_exp =
       field_ != nullptr &&
       (static_cast<uint32_t>(field_->field_template().field_limit()) &
        kFieldOptNoExpDecrease) != 0;
-  const int64_t exp_loss =
+  int64_t exp_loss =
       keeps_exp
           ? 0
           : std::min(stat.exp, game::character::GetDeathExpLoss(stat.level));
+  if (exp_loss > 0 && SpendSafetyCharm(util::NowUnixMillis())) {
+    exp_loss = 0;
+  }
   if (exp_loss > 0) {
     std::ignore = IncExp(-exp_loss, false);
   }
@@ -7363,15 +7390,156 @@ bool User::dead() const { return character_data_->character_stat().hp <= 0; }
 
 // CWvsContext::OnRevive 0x16CDC10 clears the client's buffs on the SetField
 void User::Revive() {
-  std::ignore = TakeTemporaryStats();
+  const game::stat::ClearSecondaryStatMode mode =
+      death_protection_.buff_protector_item_id != 0
+          ? game::stat::ClearSecondaryStatMode::kBuffProtectorRevive
+          : game::stat::ClearSecondaryStatMode::kRevive;
+  std::ignore = temporary_stats_.ClearSecondaryStat(
+      mode, field_ != nullptr ? field_->field_template().field_type() : 0);
   RecalcStats(game::stat::StatLayer::kBasic);
   CharacterStat& stat = character_data_->mutable_character_stat();
-  stat.hp = std::clamp(game::constants::kDeathReturnHp, 1,
-                       std::max(basic_stat_.mhp, 1));
+  const int32_t rate = death_protection_.recovery_rate;
+  if (rate > 0) {
+    stat.hp = util::ClampToInt32(std::max<int64_t>(
+        int64_t{basic_stat_.mhp} * rate / kReviveFullHpPercent, 1));
+  } else {
+    stat.hp = std::clamp(game::constants::kDeathReturnHp, 1,
+                         std::max(basic_stat_.mhp, 1));
+  }
   std::ignore = ClampHpMpToMax();
   MarkDirty();
   keydown_hold_.reset();
   repeat_skill_.reset();
+  death_protection_ = {};
+  if (rate > 0) {
+    const int64_t mp = int64_t{basic_stat_.mmp} * rate / kReviveFullHpPercent;
+    IncMp(util::ClampToInt32(std::max<int64_t>(mp - stat.mp, 0)));
+  }
+}
+
+bool User::SpendSafetyCharm(const int64_t now) {
+  const std::optional<game::revive::HeldItem> charm =
+      game::revive::FindSafetyCharm(*character_data_, now);
+  if (!charm) {
+    return false;
+  }
+  const std::expected<game::inventory::InventoryChange,
+                      game::inventory::InventoryError>
+      change =
+          game::inventory::PlanUse(*character_data_, InventoryType::kCash,
+                                   charm->position, charm->item_id, 1, now);
+  if (!change) {
+    util::LogWarn("[User] {} Safety Charm {} at {} not spent", character_id_,
+                  charm->item_id, charm->position);
+    return false;
+  }
+  ApplyInventoryChange(*change, false);
+  const wz::ItemTemplate* item = wz::ItemInfo::Get().GetItem(charm->item_id);
+  death_protection_.recovery_rate =
+      item != nullptr ? std::max(item->recovery_rate(), 0) : 0;
+  const int64_t days =
+      charm->date_expire != 0
+          ? (charm->date_expire - now + util::kMillisPerDay - 1) /
+                util::kMillisPerDay
+          : 0;
+  socket_->SendPacket(net::packets::user::UserEffectLocalProtectOnDieItemUse(
+      {.show_counts = charm->item_id == game::revive::kSafetyCharmItemId,
+       .times_left = util::ClampToUint8(charm->count - 1),
+       .days_left = util::ClampToUint8(util::ClampToInt32(days)),
+       .item_id = charm->item_id}));
+  util::LogInfo("[User] {} spent Safety Charm {} ({} left), no EXP lost",
+                character_id_, charm->item_id, charm->count - 1);
+  return true;
+}
+
+bool User::UseUpgradeTomb() {
+  if (!dead() || field_ == nullptr ||
+      !game::revive::IsUpgradeTombUsableField(
+          field_->field_template().field_type(), field_->field_id())) {
+    return false;
+  }
+  const int64_t now = util::NowUnixMillis();
+  const std::optional<game::revive::HeldItem> tomb =
+      game::revive::FindUpgradeTomb(*character_data_, now);
+  if (!tomb) {
+    return false;
+  }
+  if (tomb->item_id == game::revive::kPremiumUpgradeTombItemId) {
+    socket_->SendPacket(
+        net::packets::user::UserEffectLocalPremiumUpgradeTombItemUse(
+            tomb->date_expire));
+  } else {
+    const std::expected<game::inventory::InventoryChange,
+                        game::inventory::InventoryError>
+        change =
+            game::inventory::PlanUse(*character_data_, InventoryType::kCash,
+                                     tomb->position, tomb->item_id, 1, now);
+    if (!change) {
+      return false;
+    }
+    ApplyInventoryChange(*change, false);
+    socket_->SendPacket(net::packets::user::UserEffectLocalUpgradeTombItemUse(
+        util::ClampToUint8(tomb->count - 1)));
+  }
+  util::LogInfo("[User] {} revives in field {} with {}", character_id_,
+                field_->field_id(), tomb->item_id);
+  return true;
+}
+
+void User::OnProtectBuffOnDieItemRequest() {
+  if (!dead() || death_protection_.buff_protector_item_id != 0) {
+    util::LogWarn("[User] {} buff protector refused: {}", character_id_,
+                  dead() ? "already used" : "alive");
+    return;
+  }
+  if (std::ranges::none_of(temporary_stats_.entries(),
+                           [](const game::stat::TemporaryStatEntry& entry) {
+                             return game::stat::IsBeneficialSecondaryStat(
+                                 entry.reason);
+                           })) {
+    util::LogInfo("[User] {} buff protector refused: no buff to keep",
+                  character_id_);
+    return;
+  }
+  const int64_t now = util::NowUnixMillis();
+  const std::optional<game::revive::HeldItem> protector =
+      game::revive::FindBuffProtector(*character_data_, now);
+  if (!protector) {
+    util::LogWarn("[User] {} buff protector refused: none held", character_id_);
+    return;
+  }
+  const std::expected<game::inventory::InventoryChange,
+                      game::inventory::InventoryError>
+      change = game::inventory::PlanUse(*character_data_, InventoryType::kCash,
+                                        protector->position, protector->item_id,
+                                        1, now);
+  if (!change) {
+    return;
+  }
+  ApplyInventoryChange(*change, false);
+  death_protection_.buff_protector_item_id = protector->item_id;
+  socket_->SendPacket(net::packets::user::SetBuffProtector(protector->item_id));
+  util::LogInfo("[User] {} spent buff protector {}", character_id_,
+                protector->item_id);
+}
+
+void User::OnUpgradeTombEffectRequest(const int32_t item_id,
+                                      [[maybe_unused]] const int32_t x,
+                                      [[maybe_unused]] const int32_t y) {
+  if (!dead() || field_ == nullptr || death_protection_.upgrade_tomb_shown ||
+      item_id != game::revive::kUpgradeTombItemId ||
+      !game::revive::IsUpgradeTombUsableField(
+          field_->field_template().field_type(), field_->field_id()) ||
+      !game::revive::FindUpgradeTomb(*character_data_, util::NowUnixMillis())) {
+    util::LogInfo("[User] {} tomb effect of item {} not relayed", character_id_,
+                  item_id);
+    return;
+  }
+  death_protection_.upgrade_tomb_shown = true;
+  field_->user_pool().Broadcast(
+      net::packets::user_remote::UserShowUpgradeTombEffect(
+          character_id_, item_id, position_.x, position_.y),
+      this);
 }
 
 void User::ReviveInPlace(const int32_t skill_id, const int32_t level,

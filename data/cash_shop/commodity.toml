@@ -5351,8 +5351,6 @@ commodity = [
   { sn = 30000118, item = 5044001, count = 1, price = 1200, period = 3, priority = 99, bonus = 1, gender = "both", class = 0, on_sale = false },  # [3-Day] World Map Warp Drive (source: old_commodity)
   { sn = 30000119, item = 5050100, count = 1, price = 14800, priority = 97, pb_cash = 30, pb_point = 30, pb_gift = 30, gender = "both", class = 4, refundable = true, on_sale = false },  # AP Reset Scroll (source: old_commodity)
   { sn = 30000120, item = 5051001, count = 1, price = 9800, priority = 97, pb_cash = 30, pb_point = 30, pb_gift = 30, gender = "both", class = 4, refundable = true, on_sale = false },  # SP Reset Scroll (source: old_commodity)
-  { sn = 30000121, item = 5133000, count = 1, price = 200, priority = 103, pb_cash = 30, pb_point = 30, pb_gift = 30, gender = "both", class = 4, refundable = true, on_sale = false },  # Buff Freezer (source: old_commodity)
-  { sn = 30000122, item = 5133000, count = 10, price = 2000, priority = 103, pb_cash = 30, pb_point = 30, pb_gift = 30, gender = "both", class = 4, refundable = true, on_sale = false },  # Buff Freezer (source: old_commodity)
   { sn = 30000123, item = 5064002, count = 1, price = 2750, priority = 99, pb_cash = 30, pb_point = 30, pb_gift = 30, gender = "both", class = 4, refundable = true, on_sale = false },  # Shielding Ward Lite (source: old_commodity)
   { sn = 30000124, item = 5064101, count = 1, price = 2450, priority = 99, pb_cash = 30, pb_point = 30, pb_gift = 30, gender = "both", class = 4, refundable = true, on_sale = false },  # Shield Scroll Lite (source: old_commodity)
   { sn = 30000125, item = 5064201, count = 1, price = 4950, priority = 99, pb_cash = 30, pb_point = 30, pb_gift = 30, gender = "both", class = 4, refundable = true, on_sale = false },  # Innocence Scroll Lite (source: old_commodity)
@@ -6393,11 +6391,9 @@ commodity = [
   { sn = 50200004, item = 5130000, count = 10, price = 3500, period = 30, priority = 13, gender = "both", class = 2, on_sale = false },  # Safety Charm (source: old_commodity)
   { sn = 50200005, item = 5130000, count = 10, price = 2000, period = 30, priority = 7, gender = "both", on_sale = false },  # Safety Charm (source: old_commodity)
   # { sn = 50200006, item = 5130000, count = 5, price = 0, period = 7, priority = 7, gender = "both", on_sale = false },  # Safety Charm: the price is not positive
-  { sn = 50200007, item = 5130000, count = 10, price = 3500, period = 30, priority = 7, gender = "both", on_sale = false },  # Safety Charm (source: old_commodity)
   # { sn = 50200008, item = 5130000, count = 1, price = 0, period = 10, priority = 1, gender = "both", on_sale = false },  # Safety Charm: the price is not positive
   # { sn = 50200009, item = 5130000, count = 1, price = 0, period = 30, priority = 1, gender = "both", on_sale = false },  # Safety Charm: the price is not positive
   # { sn = 50200010, item = 5130000, count = 1, price = 0, period = 7, priority = 1, gender = "both", on_sale = false },  # Safety Charm: the price is not positive
-  { sn = 50200011, item = 5130000, count = 5, price = 2000, period = 7, priority = 7, gender = "both", on_sale = false },  # Safety Charm (source: old_commodity)
   { sn = 50200012, item = 5130000, count = 20, price = 3500, period = 30, priority = 7, gender = "both", on_sale = false },  # Safety Charm (source: old_commodity)
   { sn = 50200013, item = 5130000, count = 1, price = 400, period = 5, priority = 1, gender = "both", on_sale = false },  # Safety Charm (source: old_commodity)
   { sn = 50200014, item = 5060002, count = 1, price = 990, priority = 90, pb_cash = 30, pb_point = 30, pb_gift = 30, gender = "both", class = 3, refundable = true, on_sale = false },  # Incubator (source: old_commodity)
@@ -6428,12 +6424,10 @@ commodity = [
   { sn = 50200039, item = 5060002, count = 1, price = 10, priority = 99, pb_cash = 30, pb_point = 30, pb_gift = 30, gender = "both", class = 3, refundable = true, on_sale = false },  # Incubator (source: old_commodity)
   { sn = 50200040, item = 5130000, count = 3, price = 800, period = 7, priority = 5, bonus = 1, gender = "both", on_sale = false },  # Safety Charm (source: old_commodity)
   { sn = 50200041, item = 5500000, count = 1, price = 100, priority = 89, pb_cash = 30, pb_point = 30, pb_gift = 30, gender = "both", class = 2, refundable = true, on_sale = false },  # Hourglass (source: old_commodity)
-  { sn = 50200042, item = 5510000, count = 10, price = 2000, priority = 96, pb_cash = 30, pb_point = 30, pb_gift = 30, gender = "both", class = 2, refundable = true, on_sale = false },  # Respawn Token (source: old_commodity)
   { sn = 50200043, item = 5520000, count = 1, price = 2700, priority = 89, pb_cash = 30, pb_point = 30, pb_gift = 30, gender = "both", class = 2, refundable = true, on_sale = false },  # Scissors of Karma (source: old_commodity)
   { sn = 50200044, item = 5500000, count = 10, price = 1000, priority = 89, pb_cash = 30, pb_point = 30, pb_gift = 30, gender = "both", class = 2, refundable = true, on_sale = false },  # Hourglass (source: old_commodity)
   { sn = 50200045, item = 5500000, count = 10, price = 1000, priority = 90, bonus = 1, gender = "both", class = 0, refundable = true, on_sale = false },  # Hourglass (source: old_commodity)
   { sn = 50200046, item = 5510000, count = 5, price = 1000, priority = 90, bonus = 1, gender = "both", class = 0, refundable = true, on_sale = false },  # Respawn Token (source: old_commodity)
-  { sn = 50200047, item = 5510000, count = 5, price = 1000, priority = 90, pb_cash = 30, pb_point = 30, pb_gift = 30, gender = "both", class = 0, refundable = true, on_sale = false },  # Respawn Token (source: old_commodity)
   { sn = 50200048, item = 5500000, count = 30, price = 3000, priority = 90, pb_cash = 30, pb_point = 30, pb_gift = 30, gender = "both", class = 0, refundable = true, on_sale = false },  # Hourglass (source: old_commodity)
   { sn = 50200049, item = 5500000, count = 5, price = 500, priority = 90, pb_cash = 30, pb_point = 30, pb_gift = 30, gender = "both", class = 0, refundable = true, on_sale = false },  # Hourglass (source: old_commodity)
   { sn = 50200050, item = 5530000, count = 1, price = 10000, period = 30, priority = 1, gender = "both", on_sale = false },  # DS Egg Basket (source: old_commodity)
@@ -6443,7 +6437,6 @@ commodity = [
   { sn = 50200054, item = 5500002, count = 1, price = 2000, priority = 90, pb_cash = 30, pb_point = 30, pb_gift = 30, gender = "both", class = 2, refundable = true, on_sale = false },  # [20days] Hourglass (source: old_commodity)
   { sn = 50200055, item = 5500005, count = 1, price = 5000, priority = 91, pb_cash = 30, pb_point = 30, pb_gift = 30, gender = "both", class = 2, refundable = true, on_sale = false },  # [50days] Hourglass (source: old_commodity)
   { sn = 50200056, item = 5500006, count = 1, price = 9900, priority = 91, pb_cash = 30, pb_point = 30, pb_gift = 30, gender = "both", class = 2, refundable = true, on_sale = false },  # [99days] Hourglass (source: old_commodity)
-  { sn = 50200057, item = 5510000, count = 1, price = 200, priority = 90, pb_cash = 30, pb_point = 30, pb_gift = 30, gender = "both", class = 0, refundable = true, on_sale = false },  # Respawn Token (source: old_commodity)
   { sn = 50200058, item = 5130000, count = 3, price = 800, period = 7, priority = 90, gender = "both", class = 0, on_sale = false },  # Safety Charm (source: old_commodity)
   { sn = 50200059, item = 5520001, count = 1, price = 5900, priority = 90, pb_cash = 30, pb_point = 30, pb_gift = 30, gender = "both", class = 2, refundable = true, on_sale = false },  # Platinum Scissors of Karma  (source: old_commodity)
   { sn = 50200060, item = 5510000, count = 5, price = 1000, priority = 90, pb_cash = 30, pb_point = 30, pb_gift = 30, gender = "both", class = 0, refundable = true, on_sale = false },  # Respawn Token (source: old_commodity)

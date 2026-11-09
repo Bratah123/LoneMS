@@ -143,6 +143,8 @@ declare class Reactor
     id: number
     name: string
     quest: number
+    x: number
+    y: number
     function dropItem(self, itemId: number, count: number?): boolean
 end
 

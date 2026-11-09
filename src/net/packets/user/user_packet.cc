@@ -15,6 +15,7 @@
 #include "game/summoned/summoned.h"
 #include "net/opcodes.h"
 #include "net/packet.h"
+#include "util/time.h"
 
 namespace lonems::net::packets::user {
 
@@ -38,6 +39,9 @@ constexpr uint8_t kUnknownRepeatSkillControlByte = 0;
 constexpr uint16_t kUnknownKishinBoundsValue = 0;
 // OnB2BodyResult 0x14DAF29 reads this u8 per type 4 body and drops it
 constexpr uint8_t kUnknownB2BodyResultFlag = 0;
+
+// IsTimeLimitedItem 0x5E7FA0: dateExpire below 2079-01-01 is time limited
+constexpr int64_t kPermanentFileTime = 150842304000000000;
 
 // CUserLocal::OnTutorMsg 0x14AE418: 1 reads a hint index, 0 a text balloon
 enum class TutorMsgType : uint8_t {
@@ -69,6 +73,35 @@ OutPacket UserEffectRemote(const uint32_t character_id,
 OutPacket UserEffectLocal(const UserEffectType type) {
   OutPacket packet(opcode::Server::kUserEffectLocal);
   packet.Encode1(static_cast<uint8_t>(type));
+  return packet;
+}
+
+OutPacket UserEffectLocalProtectOnDieItemUse(const ProtectOnDieItemUse& used) {
+  OutPacket packet = UserEffectLocal(UserEffectType::kProtectOnDieItemUse);
+  packet.Encode1(used.show_counts ? 1 : 0);
+  packet.Encode1(used.times_left);
+  packet.Encode1(used.days_left);
+  packet.Encode4(static_cast<uint32_t>(used.item_id));
+  return packet;
+}
+
+OutPacket UserEffectLocalUpgradeTombItemUse(const uint8_t left) {
+  OutPacket packet = UserEffectLocal(UserEffectType::kUpgradeTombItemUse);
+  packet.Encode1(left);
+  return packet;
+}
+
+OutPacket UserEffectLocalPremiumUpgradeTombItemUse(const int64_t date_expire) {
+  OutPacket packet =
+      UserEffectLocal(UserEffectType::kPremiumUpgradeTombItemUse);
+  packet.Encode8(
+      static_cast<uint64_t>(util::ToFileTime(date_expire, kPermanentFileTime)));
+  return packet;
+}
+
+OutPacket SetBuffProtector(const int32_t item_id) {
+  OutPacket packet(opcode::Server::kSetBuffProtector);
+  packet.Encode4(static_cast<uint32_t>(item_id));
   return packet;
 }
 
@@ -590,6 +623,18 @@ OutPacket UserBonusAttackRequest(const int32_t skill_id,
     packet.Encode4(static_cast<uint32_t>(mob_delay.count()) *
                    static_cast<uint32_t>(index));
   }
+  return packet;
+}
+
+OutPacket UserExplosionAttack(const int32_t skill_id, const int32_t x,
+                              const int32_t y, const uint32_t mob_id,
+                              const int32_t attack_count) {
+  OutPacket packet(opcode::Server::kUserExplosionAttack);
+  packet.Encode4(static_cast<uint32_t>(skill_id));
+  packet.Encode4(static_cast<uint32_t>(x));
+  packet.Encode4(static_cast<uint32_t>(y));
+  packet.Encode4(mob_id);
+  packet.Encode4(static_cast<uint32_t>(attack_count));
   return packet;
 }
 

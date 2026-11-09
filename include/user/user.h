@@ -48,6 +48,7 @@
 #include "game/mini_room/mini_room.h"
 #include "game/pet/pet.h"
 #include "game/quest/quest_act.h"
+#include "game/revive/revive.h"
 #include "game/reward_box/reward_box.h"
 #include "game/shop/shop.h"
 #include "game/skill/skill.h"
@@ -881,8 +882,14 @@ class User : public std::enable_shared_from_this<User> {
   // A mob counter's HP after BlessOfDarkness (0 for an admin). What it took
   int32_t OnCounterHit(int32_t counter);
   [[nodiscard]] bool dead() const;
-  // The death return (CP 85 target 0): HP back, the hold and buffs cleared
+  // The death return (CP 85 target 0): HP back, the client's buff clear
   void Revive();
+  // CP 85 type 1 under the Respawn Token offer: spends one, the Pass none
+  [[nodiscard]] bool UseUpgradeTomb();
+  // CP 300 from CWvsContext::UI_CloseBuffProtector 0x16A2A30
+  void OnProtectBuffOnDieItemRequest();
+  // CP 124 from CUserLocal::RequestUpgradeTombEffect 0x1499430
+  void OnUpgradeTombEffectRequest(int32_t item_id, int32_t x, int32_t y);
   // A revive skill: hp_percent of max HP where the user lies, at least 1
   void ReviveInPlace(int32_t skill_id, int32_t level, int32_t hp_percent);
   // One LP 529-575 relay of this user, scaled down past the crowd pivot. An
@@ -954,6 +961,10 @@ class User : public std::enable_shared_from_this<User> {
   // One CP 105 of the atom skill at the target, for an arrival CP 293 named
   void IssueForceAtomPermit(int32_t skill_id, uint32_t target_mob_id,
                             std::chrono::steady_clock::time_point now);
+  // Spends one live permit of the skill, a listed target's first
+  [[nodiscard]] bool TakeForceAtomPermit(
+      int32_t skill_id, std::span<const game::combat::AttackTarget> targets,
+      std::chrono::steady_clock::time_point now);
   // CP 293: the caught rewards, one kForceAtomArrived per skill
   void OnForceAtomCollision(
       std::span<const game::combat::ForceAtomCollision> collisions,
@@ -1803,6 +1814,8 @@ class User : public std::enable_shared_from_this<User> {
 
   void AdvanceFieldKey();
   void DropUnusedBeastTamerLayouts();
+  // A Safety Charm in place of the death's EXP loss. False when none is held
+  bool SpendSafetyCharm(int64_t now);
   // Gives the SP and AP of every job level a job change reaches, LP 58
   [[nodiscard]] uint64_t GrantJobAdvance(int32_t old_job);
   // Gives the job's master-level skills their Skill.wz masterLevel, LP 49
@@ -1844,6 +1857,8 @@ class User : public std::enable_shared_from_this<User> {
   // LP 45 of stats just set, LP 551 too when to_field
   void SendTemporaryStatSet(const game::stat::CharacterTemporaryStatFlag& flag,
                             bool to_field);
+  // An unchanged PoseType LP 45 whose recast bit fires the parked attack
+  void SendQueuedSkillRecast();
   // The skill and held use gates of a CP 229, nullopt when none refuses
   [[nodiscard]] std::optional<std::string_view> CheckSkillUseGates(
       const wz::SkillEntry& skill, int32_t level,
@@ -1952,6 +1967,7 @@ class User : public std::enable_shared_from_this<User> {
   KeyMappedData key_mapped_;
   game::stat::SecondaryStat secondary_stat_;
   std::optional<game::combat::KeydownHold> keydown_hold_;
+  game::revive::DeathProtection death_protection_;
   // The last CP 229 tick of the held IsSkillUseTickSkill
   std::chrono::steady_clock::time_point last_skill_tick_;
   game::combat::GrenadeSlots grenades_;

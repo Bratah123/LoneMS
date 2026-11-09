@@ -675,6 +675,20 @@ CharacterTemporaryStatFlag TemporaryStats::ResetStat(
       TemporaryStatClock::now());
 }
 
+CharacterTemporaryStatFlag TemporaryStats::ClearSecondaryStat(
+    const ClearSecondaryStatMode mode, const int32_t field_type) {
+  const CharacterTemporaryStatFlag flag = Erase(
+      [&](const TemporaryStatEntry& entry) {
+        return IsClearedBySecondaryStatClear(entry, mode, field_type);
+      },
+      TemporaryStatClock::now());
+  // ClearSecondaryStat 0xD12FB0 clears the Larkness gauges with its n
+  if (Get(Cts::kLarkness) == nullptr) {
+    larkness_ = LarknessState{};
+  }
+  return flag;
+}
+
 bool TemporaryStats::SetMobZoneStateMob(const uint32_t mob_id, const bool in) {
   return in ? mob_zone_state_.Insert(mob_id) : mob_zone_state_.Erase(mob_id);
 }

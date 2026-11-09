@@ -41,6 +41,8 @@ constexpr std::array kHayatoBeginnerSkills = {
     SkillId::kHayatoJrShimadaHeart,
     SkillId::kHayatoJrSummerRain,
 };
+// HandleCtrlKeyDown 0x1506CB8 casts it on the attack key while it is learned
+constexpr SkillId kPrologueAttackSkill = SkillId::kUnknownHayatoJrSkill1183;
 // 41001001's SkillValues: the steady ms of the last MP the stance took
 constexpr size_t kStanceDrainValue = 0;
 // CUser_RegisterBattoujutsuStanceLoop draws the stance while 390 n is set
@@ -61,6 +63,24 @@ void GrantHayatoBeginnerSkills(user::User& user) {
     std::ignore =
         user.TeachSkill(SkillIdValue(id), entry->max_level(), std::nullopt);
   }
+}
+
+// The Honnou-ji prologue plays as 4001, so its attack chain goes at 4100
+void SyncPrologueAttack(user::User& user) {
+  const int32_t id = SkillIdValue(kPrologueAttackSkill);
+  const bool learned = user.character_data().GetSkillRecord(id) != nullptr;
+  if (user.character_data().character_stat().job !=
+      job::JobId(job::Job::kHayatoJr)) {
+    if (learned) {
+      std::ignore = user.RemoveSkill(id);
+    }
+    return;
+  }
+  const wz::SkillEntry* entry = wz::SkillInfo::Get().GetSkill(id);
+  if (learned || entry == nullptr || entry->max_level() <= 0) {
+    return;
+  }
+  std::ignore = user.TeachSkill(id, entry->max_level(), std::nullopt);
 }
 
 // Npc.wz conditions read the marker, which has no Quest.wz entry
@@ -169,11 +189,13 @@ void BleedHitMobs(const user::User& user, const wz::SkillEntry& skill,
 
 LONEMS_JOB_EVENT(JobScope::Predicate(&IsHayatoJob), JobEvent::kEnterField) {
   GrantHayatoBeginnerSkills(user);
+  SyncPrologueAttack(user);
   RepairMarkerQuest(user);
 }
 
 LONEMS_JOB_EVENT(JobScope::Predicate(&IsHayatoJob), JobEvent::kJobChanged) {
   GrantHayatoBeginnerSkills(user);
+  SyncPrologueAttack(user);
 }
 
 // The client sends CP 230 for a held stance, so a CP 229 is a stray one

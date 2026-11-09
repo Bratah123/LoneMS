@@ -110,6 +110,26 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kMobSelfDestruct) {
   }
 }
 
+// CMob::SendExplosionStart 0xAB7F50: u32 mob, u32 character, u32 skill
+LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kMobExplosionStart) {
+  game::field::Field* field = client.field();
+  if (field == nullptr) {
+    return;
+  }
+  const uint32_t mob_id = packet.Decode4();
+  const uint32_t character_id = packet.Decode4();
+  const auto skill_id = static_cast<int32_t>(packet.Decode4());
+  if (packet.failed() || packet.remaining() != 0) {
+    util::LogWarn("[Field {}] {} sent a malformed explosion start",
+                  field->field_id(), client.character_id());
+    return;
+  }
+  if (!field->OnMobExplosionStart(client, mob_id, character_id, skill_id)) {
+    util::LogDebug("[Field {}] {} explosion start of mob {} skill {} dropped",
+                   field->field_id(), client.character_id(), mob_id, skill_id);
+  }
+}
+
 // CMob::SendRequsetAfterDead 0xAB7CB0 from CMob::Update, after afterDead plays
 LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kMobAfterDeadRequest) {
   game::field::Field* field = client.field();

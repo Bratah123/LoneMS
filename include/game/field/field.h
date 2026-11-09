@@ -315,11 +315,17 @@ class Field {
   // CP 659: the controller's mob ended its afterDead attack and dies
   bool OnMobAfterDead(const user::User& controller, ObjectId mob_id,
                       FieldClock::time_point now);
+  // CP 655: the sender's skill hooks answer a live mob's explosion start
+  bool OnMobExplosionStart(user::User& user, ObjectId mob_id,
+                           uint32_t character_id, int32_t skill_id);
   // CP 111: bounds the damage by the mob, then User::OnHit and LP 538
   void OnUserHitByMob(user::User& user, const combat::HitRequest& hit,
                       FieldClock::time_point now);
   // CP 85 target 0 from a dead user: the return field, at a start point
   [[nodiscard]] TransferTarget DeathReturnTarget(const user::User& user) const;
+  // A Respawn Token revive: this field and copy, the nearest start point
+  [[nodiscard]] TransferTarget UpgradeTombReviveTarget(
+      const user::User& user) const;
   // A mob skill disease after its prop and resist rolls. False if it missed
   bool ApplyMobDisease(user::User& user, int32_t skill, int32_t level,
                        FieldClock::time_point now);

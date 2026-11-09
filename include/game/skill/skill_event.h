@@ -92,6 +92,8 @@ enum class SkillEvent : uint8_t {
   kZeroShareCashPart,
   // CP 311 from CUserLocal::UpdateZeroTagCoolTimeOut 0x1493700
   kZeroLastAssist,
+  // CP 655 from CMob::SendExplosionStart 0xAB7F50, on its skill's hooks
+  kMobExplosionStart,
   kCount,
 };
 
@@ -320,6 +322,14 @@ struct SkillEventData {
     bool link = false;
   };
   ZeroShareCashPart zero_share_cash_part;
+  struct MobExplosionStart {
+    // A live mob of the user's field
+    uint32_t mob_id = 0;
+    int32_t skill_id = 0;
+    // Set by the hook that answered with LP 619
+    bool accepted = false;
+  };
+  MobExplosionStart mob_explosion_start;
 };
 
 // The learned level, 0 for a buff or value held without the skill

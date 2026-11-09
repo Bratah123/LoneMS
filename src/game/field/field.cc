@@ -1455,6 +1455,22 @@ bool Field::OnMobAfterDead(const user::User& controller, const ObjectId mob_id,
   return true;
 }
 
+bool Field::OnMobExplosionStart(user::User& user, const ObjectId mob_id,
+                                const uint32_t character_id,
+                                const int32_t skill_id) {
+  const mob::Mob* mob = mob_pool_.Find(mob_id);
+  if (character_id != user.character_id() || skill_id < 0 || mob == nullptr ||
+      mob->dead()) {
+    return false;
+  }
+  skill::SkillEventData data;
+  data.subject_skill_id = skill_id;
+  data.mob_explosion_start = {
+      .mob_id = mob_id, .skill_id = skill_id, .accepted = false};
+  skill::RunSkillEvents(user, skill::SkillEvent::kMobExplosionStart, data);
+  return data.mob_explosion_start.accepted;
+}
+
 size_t Field::CountMobs(const int32_t template_id) const {
   if (template_id == 0) {
     return mob_pool_.size();
@@ -1973,6 +1989,17 @@ TransferTarget Field::DeathReturnTarget(const user::User& user) const {
   return TransferTarget{
       .field_id = field_id(),
       .instance = kSharedInstance,
+      .portal = static_cast<uint8_t>(NearestStartPoint(user.position(), 0)),
+      .spawn_position = std::nullopt,
+      .revive = true,
+      .white_fade_in_out = false,
+      .overlap_screen = false};
+}
+
+TransferTarget Field::UpgradeTombReviveTarget(const user::User& user) const {
+  return TransferTarget{
+      .field_id = field_id(),
+      .instance = instance_ != nullptr ? instance_->id() : kSharedInstance,
       .portal = static_cast<uint8_t>(NearestStartPoint(user.position(), 0)),
       .spawn_position = std::nullopt,
       .revive = true,

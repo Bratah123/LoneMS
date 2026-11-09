@@ -109,6 +109,18 @@ struct MobTemporaryStatEntry {
 inline constexpr size_t kAddDamPartyOwnerExtra = 0;
 // DecodeTemporary 0xD2A281 -> MobStat +604, whose party takes it too
 inline constexpr size_t kAddDamPartyPartyExtra = 1;
+// DecodeTemporary 0xD29020 bit 71 -> MobStat +764 + 4n, KMST nTrueSight_ on
+inline constexpr size_t kTrueSightValueExtra = 0;
+inline constexpr size_t kTrueSightReasonExtra = 1;
+inline constexpr size_t kTrueSightTimeExtra = 2;
+inline constexpr size_t kTrueSightOwnerExtra = 3;
+inline constexpr size_t kTrueSightPartyExtra = 4;
+inline constexpr size_t kTrueSightPartyRateExtra = 5;
+inline constexpr size_t kTrueSightModeExtra = 6;
+// DecodeTemporary bit 67 -> CMob+1408 / +1412 / +1416, KMST n / r / w
+inline constexpr size_t kSoulExplosionArmedExtra = 0;
+inline constexpr size_t kSoulExplosionReasonExtra = 1;
+inline constexpr size_t kSoulExplosionCasterExtra = 2;
 
 // MobStat::BURNED_INFO::Decode 0xD074E0: one damage over time on the mob
 struct BurnedInfo {

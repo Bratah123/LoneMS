@@ -42,6 +42,10 @@ LONEMS_SCRIPT_PROPERTY(Reactor, quest, "number") {
   return args.Return(Resolve(self, args).quest());
 }
 
+LONEMS_SCRIPT_PROPERTY(Reactor, x, "number") { return args.Return(self.x); }
+
+LONEMS_SCRIPT_PROPERTY(Reactor, y, "number") { return args.Return(self.y); }
+
 // Drops an item where the reactor stood, owned by the user. False: not made
 LONEMS_SCRIPT_METHOD(Reactor, dropItem,
                      "(self, itemId: number, count: number?) -> boolean") {

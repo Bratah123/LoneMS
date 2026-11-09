@@ -2462,3 +2462,27 @@ id = 9300496  # Black Wing Henchmen, level 75 (Inside the Lab 931050720)
 entries = [
   { item = 4033098, min = 1, max = 1, prob = 400000, quest = 22613 },  # Black Wing Emblem
 ]
+
+[[mob]]
+id = 9300730  # Training Tino, level 1 (Drill Hall 130030103)
+entries = [
+  { item = 4000489, min = 1, max = 1, prob = 1000000, quest = 20831 },  # Tutorial Tino's Feather, 3 from the 3 kills of 20831
+]
+
+[[mob]]
+id = 9300732  # Training Timu, level 1 (Forest of Beginnings 130030106, from the 1301001 boxes)
+entries = [
+  { item = 4033670, min = 1, max = 1, prob = 1000000, quest = 20838 },  # Proof of Exam
+]
+
+[[mob]]
+id = 100124  # Tiguru, level 9 (Tiguru's Forest 130010210)
+entries = [
+  { item = 4033671, min = 1, max = 1, prob = 400000, quest = 20848 },  # Ereve Investigation Permit
+]
+
+[[mob]]
+id = 9300743  # Master of Disguise, level 10 (spawned for 20850)
+entries = [
+  { item = 4033672, min = 1, max = 1, prob = 1000000, quest = 20850 },  # The Lost Treasure
+]

@@ -359,4 +359,15 @@ OutPacket UserDragonGlide(const uint32_t character_id,
   return packet;
 }
 
+OutPacket UserShowUpgradeTombEffect(const uint32_t character_id,
+                                    const int32_t item_id, const int32_t x,
+                                    const int32_t y) {
+  OutPacket packet(opcode::Server::kUserShowUpgradeTombEffect);
+  packet.Encode4(character_id);
+  packet.Encode4(static_cast<uint32_t>(item_id));
+  packet.Encode4(static_cast<uint32_t>(x));
+  packet.Encode4(static_cast<uint32_t>(y));
+  return packet;
+}
+
 }  // namespace lonems::net::packets::user_remote

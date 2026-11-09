@@ -1,9 +1,13 @@
+#include <algorithm>
+#include <array>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string_view>
 
 #include "game/field/field.h"
 #include "game/field/field_state.h"
+#include "game/revive/revive.h"
 #include "net/client_socket.h"
 #include "net/packet.h"
 #include "net/packet_handler.h"
@@ -21,12 +25,30 @@ constexpr int32_t kTargetFromPortal = -1;
 // CUIBattleRevive 0x11B4040 and CField_Hekaton::Update 0x7FFD00 on death
 constexpr int32_t kTargetDeathReturn = 0;
 
+// The u8 after the portal name in a live capture, in an order the VM hides
+constexpr size_t kTransferTailBytes = 3;
+
 void RefuseTransferField(user::User& user) {
   user.socket().SendPacket(net::packets::field::TransferFieldReqIgnored(
       net::packets::field::TransferFieldReqIgnoredCode::kCannotGoThere));
 }
 
-// Every revive type returns to town, since the tail order is unconfirmed
+// 0x11B4040 passes 0 for every argument but arg3, so one byte is the type
+game::revive::ReviveType DecodeReviveType(const user::User& user,
+                                          net::InPacket& packet) {
+  std::array<uint8_t, kTransferTailBytes> tail{};
+  for (uint8_t& byte : tail) {
+    byte = packet.remaining() != 0 ? packet.Decode1() : 0;
+  }
+  if (std::ranges::count_if(tail,
+                            [](const uint8_t byte) { return byte != 0; }) > 1) {
+    util::LogWarn("[Channel] {} death return tail {} {} {} has two values",
+                  user.character_id(), tail[0], tail[1], tail[2]);
+    return game::revive::ReviveType::kReturn;
+  }
+  return static_cast<game::revive::ReviveType>(std::ranges::max(tail));
+}
+
 void ReturnAfterDeath(ChannelServer& server, user::User& user,
                       const uint8_t field_key, net::InPacket& packet) {
   game::field::Field* field = user.field();
@@ -36,6 +58,7 @@ void ReturnAfterDeath(ChannelServer& server, user::User& user,
     user.socket().Close();
     return;
   }
+  const game::revive::ReviveType revive = DecodeReviveType(user, packet);
   if (!portal_name.empty() || field_key != user.field_key()) {
     util::LogWarn(
         "[{}] Death return of character {} refused: portal '{}', key {} "
@@ -52,7 +75,11 @@ void ReturnAfterDeath(ChannelServer& server, user::User& user,
     RefuseTransferField(user);
     return;
   }
-  const game::field::TransferTarget target = field->DeathReturnTarget(user);
+  const bool here =
+      revive == game::revive::ReviveType::kAccept && user.UseUpgradeTomb();
+  const game::field::TransferTarget target =
+      here ? field->UpgradeTombReviveTarget(user)
+           : field->DeathReturnTarget(user);
   user.Revive();
   server.field_manager().TransferUser(user, target,
                                       game::field::FieldClock::now());

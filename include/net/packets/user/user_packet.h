@@ -256,6 +256,27 @@ struct QuestEffectItem {
 [[nodiscard]] OutPacket UserEffectLocalQuest(
     std::span<const QuestEffectItem> items);
 
+// What CUser::OnEffect 0x14659E0 case 11 reads after a Safety Charm
+struct ProtectOnDieItemUse {
+  // StringPool 3690 with the counts, else 3691 with the item's name
+  bool show_counts = false;
+  uint8_t times_left = 0;
+  uint8_t days_left = 0;
+  int32_t item_id = 0;
+};
+
+// 0x14659E0 case 11: u8 show counts, u8 times, u8 days, u32 item
+[[nodiscard]] OutPacket UserEffectLocalProtectOnDieItemUse(
+    const ProtectOnDieItemUse& used);
+// 0x14659E0 case 25: u8 Respawn Tokens left, StringPool 6203
+[[nodiscard]] OutPacket UserEffectLocalUpgradeTombItemUse(uint8_t left);
+// 0x14659E0 case 26: the Respawn Pass's FILETIME expiry, StringPool 6204
+[[nodiscard]] OutPacket UserEffectLocalPremiumUpgradeTombItemUse(
+    int64_t date_expire);
+
+// CUserLocal::OnSetBuffProtector 0x14CD9F0 (LP 648) -> CWvsContext+28672
+[[nodiscard]] OutPacket SetBuffProtector(int32_t item_id);
+
 // 0x14659E0 case 36: the green regen number, one row higher while the
 // client shows its own recovery tick (IsTryHPRecoveryJust)
 [[nodiscard]] OutPacket UserEffectLocalIncDecHpRegen(int32_t amount);
@@ -375,6 +396,11 @@ struct FadeInOut {
 [[nodiscard]] OutPacket UserBonusAttackRequest(
     int32_t skill_id, int32_t attack_count, std::span<const uint32_t> mob_ids,
     std::chrono::milliseconds mob_delay);
+
+// CUserLocal::OnExplosionAttack 0x14D6B40 (LP 619): the explosion at the mob
+[[nodiscard]] OutPacket UserExplosionAttack(int32_t skill_id, int32_t x,
+                                            int32_t y, uint32_t mob_id,
+                                            int32_t attack_count);
 
 // CUserLocal::OnDodgeSkillReady 0x1533CA0 (LP 642) reads no payload
 [[nodiscard]] OutPacket DodgeSkillReady();

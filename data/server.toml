@@ -1,7 +1,6 @@
 # Loaded and cached at startup, LONEMS_SERVER_CONFIG points to another file
 
-# The IPv4 every client is told to connect to for a channel or the cash shop
-# LoneClient redirects only 8.31.99.0/24 to its configured server
+# Don't change this, the client expects this IP when doing the handshake
 public_address = "8.31.99.141"
 
 # World names from Scania to Renegades, in the order the world list shows
@@ -9,13 +8,12 @@ worlds = ["Scania"]
 # 1 to 20
 channels_per_world = 3
 
-# Multipliers for mob and quest EXP, mesos and drop chances, 1 to 1000
 [rates]
 exp = 100
 meso = 10
 drop = 10
 
-# A channel listens on channel_base + world id * channel_world_stride + channel
+# Don't change this, client connects to these ports be default (unless you know what you're doing)
 [ports]
 login = 8484
 channel_base = 8585
@@ -33,7 +31,7 @@ url = ""
 # The classes that are avaiable for character creation
 [races]
 explorer = true
-cygnus = false
+cygnus = true
 aran = true
 evan = true
 mercedes = false

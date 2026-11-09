@@ -1,0 +1,2 @@
+--!strict
+-- Map.wz onUserEnter startEreb (Ereve 130000000): the class skills ride the job hooks, nothing to show

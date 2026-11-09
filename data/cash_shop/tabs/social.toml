@@ -71,6 +71,21 @@ commodity = [
 ]
 
 # ------------------------------------------------------------
+# Messenger and Social > Revive and Protection (7)
+# ------------------------------------------------------------
+[[sub]]
+name = "Revive and Protection"
+commodity = [
+  { sn = 50200011, item = 5130000, count = 5, price = 2000, period = 7, priority = 7, pb_cash = 0, refundable = false },  # Safety Charm
+  { sn = 50200007, item = 5130000, count = 10, price = 3500, period = 30, priority = 7, pb_cash = 0, refundable = false },  # Safety Charm
+  { sn = 50200057, item = 5510000, price = 200, priority = 90, pb_point = 30, pb_gift = 30, class = 0 },  # Respawn Token
+  { sn = 50200047, item = 5510000, count = 5, price = 1000, priority = 90, pb_point = 30, pb_gift = 30, class = 0 },  # Respawn Token
+  { sn = 50200042, item = 5510000, count = 10, price = 2000, priority = 96, pb_point = 30, pb_gift = 30, class = 2 },  # Respawn Token
+  { sn = 30000121, item = 5133000, price = 200, priority = 103, pb_point = 30, pb_gift = 30, class = 4 },  # Buff Freezer
+  { sn = 30000122, item = 5133000, count = 10, price = 2000, priority = 103, pb_point = 30, pb_gift = 30, class = 4 },  # Buff Freezer
+]
+
+# ------------------------------------------------------------
 # Messenger and Social > Other (1)
 # ------------------------------------------------------------
 [[sub]]

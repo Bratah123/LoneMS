@@ -580,6 +580,16 @@ int32_t MaxKeydownAttacks(const KeydownHold& hold,
   return static_cast<int32_t>(slacked / hold.interval) + 1;
 }
 
+bool IsFullGaugeRelease(const KeydownHold& hold, const AttackRequest& request,
+                        const std::chrono::steady_clock::time_point now) {
+  const int32_t full_gauge = skill::GetKeydownFullGaugeSkill(hold.skill_id);
+  const int32_t max_gauge = skill::GetMaxGaugeTime(hold.skill_id);
+  return full_gauge != 0 && request.skill_id == full_gauge &&
+         std::cmp_equal(request.keydown, max_gauge) &&
+         now - hold.started + constants::kKeydownAttackSlack >=
+             std::chrono::milliseconds(max_gauge);
+}
+
 RepeatSkill MakeRepeatSkill(const int32_t skill_id,
                             const wz::SkillLevelData& level,
                             const std::chrono::steady_clock::time_point now,

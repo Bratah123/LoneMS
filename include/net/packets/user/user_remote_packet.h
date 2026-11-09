@@ -78,6 +78,11 @@ struct RemoteAttacker {
                                         game::constants::DragonGlideMode mode,
                                         int32_t vehicle_id);
 
+// CUserRemote::OnShowUpgradeTombEffect 0x1567EC0 (LP 547), the CP 124 tomb
+[[nodiscard]] OutPacket UserShowUpgradeTombEffect(uint32_t character_id,
+                                                  int32_t item_id, int32_t x,
+                                                  int32_t y);
+
 }  // namespace lonems::net::packets::user_remote
 
 #endif  // LONEMS_NET_PACKETS_USER_USER_REMOTE_PACKET_H_

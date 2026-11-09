@@ -64,13 +64,27 @@ bool HasNoBulletConsumeItem(const int32_t skill_id) {
                                     static_cast<SkillId>(skill_id));
 }
 
+// SendSkillUseRequest 0x1540289: CheckPoseSkill 0x14CDD3B casts with 1
+[[nodiscard]] bool DecodePoseAutoCast(net::InPacket& packet,
+                                      const int32_t skill_id) {
+  constexpr uint32_t kPosePressed = 0;
+  constexpr uint32_t kPoseAutoCast = 1;
+  const uint32_t pose = packet.Decode4();
+  if (pose != kPosePressed && pose != kPoseAutoCast) {
+    util::LogWarn("[Skill] stance {} sent pose cast value {}, read as pressed",
+                  skill_id, pose);
+  }
+  return pose == kPoseAutoCast;
+}
+
 // The fields SendSkillUseRequest writes before FindParty's bitmap, which
 // it writes only when the bitmap is not 0
 std::optional<uint8_t> DecodeAffectedMemberBits(net::InPacket& packet,
                                                 const int32_t skill_id,
-                                                int32_t& bullet_item_id) {
+                                                int32_t& bullet_item_id,
+                                                bool& pose_auto_cast) {
   if (game::skill::IsSetPoseSkill(skill_id)) {
-    [[maybe_unused]] const uint32_t pose_skill_id = packet.Decode4();
+    pose_auto_cast = DecodePoseAutoCast(packet, skill_id);
   }
   if (HasAntiRepeatPoint(skill_id)) {
     [[maybe_unused]] const uint16_t anti_repeat_x = packet.Decode2();
@@ -237,6 +251,7 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserSkillUseRequest) {
   int32_t bullet_item_id = 0;
   game::skill::SkillTargetMobs target_mobs;
   bool target_pulled = false;
+  bool pose_auto_cast = false;
   bool facing_left = false;
   std::optional<game::skill::CalledMob> called_mob;
   if (skill_id == game::skill::SkillIdValue(SkillId::kDual4ChainsOfHell)) {
@@ -294,8 +309,8 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserSkillUseRequest) {
       return;
     }
   } else {
-    affected_member_bits =
-        DecodeAffectedMemberBits(packet, skill_id, bullet_item_id);
+    affected_member_bits = DecodeAffectedMemberBits(
+        packet, skill_id, bullet_item_id, pose_auto_cast);
     SkipInnerTrailer(packet, skill_id);
   }
   if (packet.failed() || (game::skill::IsTargetMobSkill(skill_id) &&
@@ -318,7 +333,8 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserSkillUseRequest) {
               .bullet_item_id = bullet_item_id,
               .target_pulled = target_pulled,
               .facing_left = facing_left,
-              .called_mob = called_mob},
+              .called_mob = called_mob,
+              .pose_auto_cast = pose_auto_cast},
           now);
   if (transfer) {
     server.field_manager().TransferUser(client, *transfer, now);

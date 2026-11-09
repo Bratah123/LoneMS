@@ -237,6 +237,24 @@ void EncodeTemporaryStatResetTrailer(net::OutPacket& packet,
     int32_t reason, uint32_t mob_id, uint32_t character_id,
     TemporaryStatClock::time_point now);
 
+// SecondaryStat::ClearSecondaryStat 0xD12FB0 a2 from CWvsContext::OnRevive
+enum class ClearSecondaryStatMode : int32_t {
+  kRevive = 1,
+  // CWvsContext+28672 holds the LP 648 buff protector item
+  kBuffProtectorRevive = 3,
+};
+
+// IsBeneficialSecondaryStat 0xC7C890: cancelable, or no item noCancelMouse
+[[nodiscard]] bool IsBeneficialSecondaryStat(int32_t reason);
+// is_buff_protector_except_reason 0xC78480: a buff no protector keeps
+[[nodiscard]] bool IsBuffProtectorExceptReason(int32_t reason);
+// ClearExcept 0xD02830: false keeps the reason through a mode 1 or 3 clear
+[[nodiscard]] bool ClearExcept(ClearSecondaryStatMode mode, int32_t reason);
+// Whether ClearSecondaryStat 0xD12FB0 clears the entry in field_type
+[[nodiscard]] bool IsClearedBySecondaryStatClear(
+    const TemporaryStatEntry& entry, ClearSecondaryStatMode mode,
+    int32_t field_type);
+
 // A percent added to the duration of one reason's entries as they are set
 struct DurationRate {
   int32_t reason = 0;
@@ -266,6 +284,9 @@ class TemporaryStats {
   // Every entry of one stat
   [[nodiscard]] CharacterTemporaryStatFlag ResetStat(
       CharacterTemporaryStat stat);
+  // CWvsContext::OnRevive 0x16CDC10: what the client's own clear erases
+  CharacterTemporaryStatFlag ClearSecondaryStat(ClearSecondaryStatMode mode,
+                                                int32_t field_type);
   // The entry of a stat, the first one of an indie stat
   [[nodiscard]] const TemporaryStatEntry* Get(
       CharacterTemporaryStat stat) const;

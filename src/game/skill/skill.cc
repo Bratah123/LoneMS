@@ -89,6 +89,15 @@ constexpr auto kSengokuPartySkills = std::to_array<SkillId>({
     SkillId::kKanna4PrincessVow,
 });
 
+// Glory of the Guardians' text: the party copy goes to Cygnus Knights only
+constexpr auto kCygnusPartySkills = std::to_array<SkillId>({
+    SkillId::kSoulFighter4GloryOfTheGuardians,
+    SkillId::kFlameWizard4GloryOfTheGuardians,
+    SkillId::kWindBreaker4GloryOfTheGuardians,
+    SkillId::kNightWalker4GloryOfTheGuardians,
+    SkillId::kStriker4GloryOfTheGuardians,
+});
+
 // DoActiveSkill 0x154D7C0 lets these past Seal and Stun beside Hero's Will
 constexpr std::array kSealExemptSkills = {SkillId::kSniperPainKiller,
                                           SkillId::kCommonCleansingRing};
@@ -1038,6 +1047,52 @@ bool IsSetPoseSkill(const int32_t skill_id) {
          skill_id == std::to_underlying(SkillId::kSoulFighter3RisingSun);
 }
 
+int32_t GetPoseFromSkillID(const int32_t skill_id) {
+  // 0xC6D439: the hundreds digit of the skill's last four
+  constexpr int32_t kPoseDigitModulo = 1000;
+  constexpr int32_t kPoseDigitDivisor = 100;
+  constexpr int32_t kUnusablePose = -1;
+  const int32_t job = skill_id / kSkillsPerRoot;
+  if (job != job::JobId(job::Job::kSoulFighter) &&
+      job != job::JobId(job::Job::kSoulFighter2) &&
+      job != job::JobId(job::Job::kSoulFighter3) &&
+      job != job::JobId(job::Job::kSoulFighter4)) {
+    return std::to_underlying(Pose::kNone);
+  }
+  const int32_t pose = skill_id % kPoseDigitModulo / kPoseDigitDivisor;
+  return pose > std::to_underlying(Pose::kRisingSun) ? kUnusablePose : pose;
+}
+
+bool IsSkillOnlyIfInPose(const int32_t skill_id) {
+  const auto id = static_cast<SkillId>(skill_id);
+  if ((id >= SkillId::kMechanic3HeavySalvo &&
+       id <= SkillId::kMechanic3ApSalvo) ||
+      (id >= SkillId::kMechanic4HeavySalvoPlus &&
+       id <= SkillId::kMechanic4ApSalvoPlus1016)) {
+    return true;
+  }
+  const int32_t pose = GetPoseFromSkillID(skill_id);
+  return pose == std::to_underlying(Pose::kFallingMoon) ||
+         pose == std::to_underlying(Pose::kRisingSun);
+}
+
+int32_t GetPoseSkillFromAttackSkill(const int32_t skill_id) {
+  const int32_t pose = GetPoseFromSkillID(skill_id);
+  if (pose == std::to_underlying(Pose::kFallingMoon)) {
+    return SkillIdValue(SkillId::kSoulFighter2FallingMoon);
+  }
+  if (pose == std::to_underlying(Pose::kRisingSun)) {
+    return SkillIdValue(SkillId::kSoulFighter3RisingSun);
+  }
+  return 0;
+}
+
+int32_t GetKeydownFullGaugeSkill(const int32_t skill_id) {
+  return skill_id == SkillIdValue(SkillId::kSoulFighter4StyxCrossing1052)
+             ? SkillIdValue(SkillId::kSoulFighter4StyxCrossing1055)
+             : 0;
+}
+
 bool IsPartyStatChangeSkill(const int32_t skill_id) {
   return std::ranges::binary_search(kPartyStatChangeSkills,
                                     static_cast<SkillId>(skill_id));
@@ -1058,6 +1113,7 @@ bool IsTargetMobSkill(const int32_t skill_id) {
     case SkillId::kKnightThreaten:
     case SkillId::kPaladinMagicCrash:
     case SkillId::kDarkKnightMagicCrash:
+    case SkillId::kSoulFighter3TrueSight:
     case SkillId::kMichael3MagicCrash:
     case SkillId::kDSlayer2ChaosLock:
     case SkillId::kDAvenger4NetherShield:
@@ -1894,6 +1950,9 @@ bool CanReceivePartySkill(const int32_t skill_id, const int32_t member_job) {
   }
   if (std::ranges::contains(kSengokuPartySkills, id)) {
     return job::IsJobRace(member_job, JobRace::kSengoku);
+  }
+  if (std::ranges::contains(kCygnusPartySkills, id)) {
+    return job::IsJobRace(member_job, JobRace::kCygnus);
   }
   return !std::ranges::contains(kExplorerPartySkills, id) ||
          job::IsJobRace(member_job, JobRace::kNormal);

@@ -152,6 +152,7 @@ add_library(lonems_core OBJECT
     src/game/combat/damage_replay.cc
     src/game/combat/summoned_damage_replay.cc
     src/game/event/event_list.cc
+    src/game/revive/revive.cc
     src/game/reward_box/reward_box.cc
     src/game/field/field.cc
     src/game/field/field_data.cc
@@ -199,6 +200,12 @@ add_library(lonems_core OBJECT
     src/game/job/job.cc
     src/game/job/job_event.cc
     src/game/job/job_remote_view.cc
+    src/game/skill/cygnus/cygnus.cc
+    src/game/skill/cygnus/noblesse.cc
+    src/game/skill/cygnus/soul_fighter/soul_fighter.cc
+    src/game/skill/cygnus/soul_fighter/soul_fighter2.cc
+    src/game/skill/cygnus/soul_fighter/soul_fighter3.cc
+    src/game/skill/cygnus/soul_fighter/soul_fighter4.cc
     src/game/skill/heroes/evan/evan.cc
     src/game/skill/heroes/evan/evan2.cc
     src/game/skill/heroes/evan/evan3.cc
@@ -317,6 +324,7 @@ add_library(lonems_core OBJECT
     src/game/skill/skill_handler.cc
     src/game/skill/skill_level.cc
     src/game/stat/basic_stat.cc
+    src/game/stat/clear_secondary_stat.cc
     src/game/stat/real_equip.cc
     src/game/stat/secondary_stat.cc
     src/game/stat/stat_bonus.cc
@@ -345,6 +353,7 @@ add_library(lonems_core OBJECT
     src/net/handlers/wvs_context/character_info_handler.cc
     src/net/handlers/wvs_context/event_list_handler.cc
     src/net/handlers/wvs_context/reward_box_handler.cc
+    src/net/handlers/wvs_context/revive_handler.cc
     src/net/handlers/wvs_context/inventory_handler.cc
     src/net/handlers/wvs_context/android_handler.cc
     src/net/handlers/wvs_context/item_use_handler.cc
@@ -385,6 +394,7 @@ add_library(lonems_core OBJECT
     src/net/handlers/user/zero_handler.cc
     src/net/handlers/user/repeat_skill_handler.cc
     src/net/handlers/user/ban_map_handler.cc
+    src/net/handlers/user/revive_handler.cc
     src/net/handlers/user/passive_skill_handler.cc
     src/net/handlers/user/portal_handler.cc
     src/net/handlers/user/quest_handler.cc

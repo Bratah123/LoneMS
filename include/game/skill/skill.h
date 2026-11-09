@@ -33,6 +33,25 @@ namespace lonems::game::skill {
 // CChangeSkillIDMan::IsSetPoseSkill 0xC6D3A0. CP 229 carries a pose skill
 [[nodiscard]] bool IsSetPoseSkill(int32_t skill_id);
 
+// PoseType n, the pose GetPoseFromSkillID 0xC6D3E0 gives a skill
+enum class Pose : int32_t {
+  kNone = 0,
+  kFallingMoon = 1,
+  kRisingSun = 2,
+};
+
+// CChangeSkillIDMan::GetPoseFromSkillID 0xC6D3E0: 0 off the line, -1 above 2
+[[nodiscard]] int32_t GetPoseFromSkillID(int32_t skill_id);
+
+// CChangeSkillIDMan::IsSkillonlyIfInPose 0xC72B50
+[[nodiscard]] bool IsSkillOnlyIfInPose(int32_t skill_id);
+
+// CChangeSkillIDMan::GetPoseSkillFromAttackSkill 0xC73070, 0 for no pose
+[[nodiscard]] int32_t GetPoseSkillFromAttackSkill(int32_t skill_id);
+
+// TryDoingMeleeAttack 0x14DF595 sends this id for a hold at its full gauge
+[[nodiscard]] int32_t GetKeydownFullGaugeSkill(int32_t skill_id);
+
 // A skill whose CP 229 carries the bitmap of CUserLocal::FindParty 0x1531470
 [[nodiscard]] bool IsPartyStatChangeSkill(int32_t skill_id);
 

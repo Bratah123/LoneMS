@@ -117,12 +117,6 @@ constexpr size_t kAddBuffStatMdrExtra = 3;
 // DecodeTemporary 0xD2A37D: SeperateSoulC extra 0 / 1 land in +908 / +912
 constexpr size_t kSeperateSoulCReduceRExtra = 0;
 constexpr size_t kSeperateSoulCReduceExtra = 1;
-// TrueSight extra n into MobStat +764 + 4n, which 0xD31D51 hands to the scale
-constexpr size_t kTrueSightValueExtra = 0;
-constexpr size_t kTrueSightOwnerExtra = 3;
-constexpr size_t kTrueSightPartyExtra = 4;
-constexpr size_t kTrueSightPartyRateExtra = 5;
-constexpr size_t kTrueSightModeExtra = 6;
 
 // CalcDamage_ApplyShimadaHeart 0xD2ADA0: no shield, reincarnation or MDD term
 constexpr bool kTotalPddShield = false;
@@ -893,11 +887,11 @@ CalcDamageMob MakeLiveCalcDamageMob(
         break;
       case mob::MobStatFlag::kTrueSight:
         live.owned_element = CalcDamageOwnedElement{
-            .value = entry.extra[kTrueSightValueExtra],
-            .owner_character_id = entry.extra[kTrueSightOwnerExtra],
-            .party_id = entry.extra[kTrueSightPartyExtra],
-            .party_rate = entry.extra[kTrueSightPartyRateExtra],
-            .mode = entry.extra[kTrueSightModeExtra]};
+            .value = entry.extra[mob::kTrueSightValueExtra],
+            .owner_character_id = entry.extra[mob::kTrueSightOwnerExtra],
+            .party_id = entry.extra[mob::kTrueSightPartyExtra],
+            .party_rate = entry.extra[mob::kTrueSightPartyRateExtra],
+            .mode = entry.extra[mob::kTrueSightModeExtra]};
         break;
       default:
         break;

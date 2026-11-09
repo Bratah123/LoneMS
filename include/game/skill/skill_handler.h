@@ -69,6 +69,8 @@ struct SkillUseRequest {
   bool facing_left = false;
   // Call of the Hunter 30001062's tail
   std::optional<CalledMob> called_mob;
+  // CheckPoseSkill cast the stance for a parked attack (the CP 229 pose u32)
+  bool pose_auto_cast = false;
 };
 
 using SkillHandlerFunction = void (*)(user::User& user,

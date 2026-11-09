@@ -540,6 +540,10 @@ struct KeydownHold {
 // The attack packets a hold this old may have sent, the first one included
 [[nodiscard]] int32_t MaxKeydownAttacks(
     const KeydownHold& hold, std::chrono::steady_clock::time_point now);
+// The full gauge's own attack id, for a hold of at least the max gauge time
+[[nodiscard]] bool IsFullGaugeRelease(
+    const KeydownHold& hold, const AttackRequest& request,
+    std::chrono::steady_clock::time_point now);
 
 // CUserLocal::TryRegisterSerialAttack 0x1488140: the one follow-up CP 105
 struct SerialAttack {
