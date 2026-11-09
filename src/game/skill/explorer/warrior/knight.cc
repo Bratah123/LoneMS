@@ -14,6 +14,7 @@
 #include "game/job/job.h"
 #include "game/mob/mob.h"
 #include "game/mob/mob_stat_flag.h"
+#include "game/skill/explorer/explorer.h"
 #include "game/skill/explorer/warrior/page.h"
 #include "game/skill/skill.h"
 #include "game/skill/skill_event.h"
@@ -24,6 +25,7 @@
 #include "game/stat/secondary_stat.h"
 #include "game/stat/temporary_stat.h"
 #include "user/user.h"
+#include "util/numeric.h"
 #include "util/time.h"
 #include "wz/mob_info.h"
 #include "wz/skill_info.h"
@@ -34,7 +36,6 @@ namespace {
 
 using stat::CharacterTemporaryStat;
 
-constexpr int32_t kPercent = 100;
 // DecodeForLocal reads Restoration n as a u16
 constexpr int32_t kMaxRestorationValue = 0xFFFF;
 // CheckPDamageMiss 0xD11130 only tests BlessingArmor n above 0
@@ -54,19 +55,8 @@ constexpr std::chrono::milliseconds kAuraSyncInterval{1000};
 constexpr int32_t kParashockGuard =
     SkillIdValue(SkillId::kKnightParashockGuard);
 
-[[nodiscard]] bool Roll(const field::Field& field, const int32_t prop) {
-  return field.rng() != nullptr && field.rng()->NextInt(0, kPercent - 1) < prop;
-}
-
-[[nodiscard]] int32_t LearnedValue(const user::User& user, const SkillId id,
-                                   int32_t (wz::SkillLevelData::*field)()
-                                       const) {
-  const stat::LearnedSkill learned = user.GetLearnedSkill(SkillIdValue(id));
-  return learned.learned() ? (learned.data().*field)() : 0;
-}
-
 // The caster's own KnightsAura entry, nullptr for none or a member copy
-[[nodiscard]] const stat::TemporaryStatEntry* FindCasterAura(
+[[nodiscard]] const stat::TemporaryStatEntry* FindCasterKnightsAura(
     const user::User& user) {
   const stat::TemporaryStatEntry* aura =
       user.temporary_stats().Get(CharacterTemporaryStat::kKnightsAura);
@@ -80,7 +70,7 @@ constexpr int32_t kParashockGuard =
 // A party member of the caster, alive, inside the caster's level rect
 [[nodiscard]] bool IsInAura(const user::User& caster,
                             const user::User& member) {
-  const stat::TemporaryStatEntry* aura = FindCasterAura(caster);
+  const stat::TemporaryStatEntry* aura = FindCasterKnightsAura(caster);
   const wz::SkillEntry* skill = wz::SkillInfo::Get().GetSkill(kParashockGuard);
   if (aura == nullptr || skill == nullptr || caster.dead() || member.dead() ||
       caster.field() != member.field() ||
@@ -97,7 +87,7 @@ constexpr int32_t kParashockGuard =
 
 // The members in the box get a copy, one LP 45 each, only when they lack it
 void SyncAuraMembers(const user::User& caster) {
-  const stat::TemporaryStatEntry* aura = FindCasterAura(caster);
+  const stat::TemporaryStatEntry* aura = FindCasterKnightsAura(caster);
   const field::Field* field = caster.field();
   const wz::SkillEntry* skill = wz::SkillInfo::Get().GetSkill(kParashockGuard);
   if (aura == nullptr || field == nullptr || skill == nullptr ||
@@ -144,7 +134,7 @@ void CheckAuraCaster(user::User& member) {
 }
 
 void SyncAura(user::User& user) {
-  if (FindCasterAura(user) != nullptr) {
+  if (FindCasterKnightsAura(user) != nullptr) {
     SyncAuraMembers(user);
   } else {
     CheckAuraCaster(user);
@@ -164,8 +154,8 @@ LONEMS_SKILL_HANDLER(SkillId::kKnightHpRecovery) {
       user.temporary_stats().GetValue(CharacterTemporaryStat::kRestoration);
   const int64_t mhp = user.basic_stat().mhp;
   const int64_t room = mhp - user.character_data().character_stat().hp;
-  const int64_t heal =
-      std::min(mhp * std::max(data.x() - held, data.z()) / kPercent, room);
+  const int64_t heal = std::min(
+      mhp * std::max(data.x() - held, data.z()) / util::kPercent32, room);
   if (heal > 0) {
     user.IncHp(static_cast<int32_t>(heal));
   }
@@ -228,12 +218,13 @@ LONEMS_SKILL_HANDLER(SkillId::kKnightThreaten) {
         !IsInPartySkillRange(data, {.x = caster.x, .y = caster.y},
                              (caster.move_action & 1) != 0,
                              {.x = mob->x(), .y = mob->y()}) ||
-        !Roll(*field, prop)) {
+        !RollSkillProp(*field, prop)) {
       continue;
     }
     const mob::MobTemporaryStatEntry accuracy =
         make(mob::MobStatFlag::kACC,
-             -(mob->mob_template().acc() * (data.z() + enhance_acc) / kPercent),
+             -(mob->mob_template().acc() * (data.z() + enhance_acc) /
+               util::kPercent32),
              std::chrono::seconds(data.sub_time()));
     std::ignore = field->SetMobTemporaryStat(mob_id, weakened, now);
     std::ignore =
@@ -260,7 +251,7 @@ LONEMS_SKILL_EVENT(SkillId::kKnightShieldMastery, SkillEvent::kMobHitMissed) {
     return;
   }
   const wz::SkillLevelData data = skill.GetLevelData(level);
-  if (!Roll(*field, data.sub_prop())) {
+  if (!RollSkillProp(*field, data.sub_prop())) {
     return;
   }
   const field::FieldClock::time_point now = field::FieldClock::now();
@@ -285,7 +276,7 @@ LONEMS_SKILL_EVENT(SkillId::kKnightDivineShield, SkillEvent::kHit) {
     return;
   }
   const wz::SkillLevelData data = skill.GetLevelData(level);
-  if (!Roll(*field, data.prop())) {
+  if (!RollSkillProp(*field, data.prop())) {
     return;
   }
   const stat::TemporaryStatClock::time_point stat_now =

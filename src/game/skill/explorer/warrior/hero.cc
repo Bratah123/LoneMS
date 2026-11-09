@@ -21,6 +21,7 @@
 #include "user/user.h"
 #include "util/log.h"
 #include "util/numeric.h"
+#include "util/time.h"
 #include "wz/skill_info.h"
 
 namespace lonems::game::skill {
@@ -29,8 +30,6 @@ namespace {
 
 using stat::CharacterTemporaryStat;
 
-constexpr int32_t kPercent = 100;
-constexpr int32_t kMillisPerSecond = 1000;
 // Enrage's text costs one orb. CheckConsume 0x14C145C only needs n >= 1
 constexpr int32_t kEnrageOrbCost = 1;
 
@@ -39,13 +38,14 @@ constexpr int32_t kEnrageOrbCost = 1;
     const user::User& user, const wz::SkillLevelData& data,
     const int32_t skill_id, const combat::AttackTargetResult& target,
     const field::FieldClock::time_point now) {
-  const int32_t interval = std::max(data.dot_interval(), 1) * kMillisPerSecond;
-  const int32_t duration = data.dot_time() * kMillisPerSecond;
+  const int32_t interval =
+      std::max(data.dot_interval(), 1) * util::kMillisPerSecond32;
+  const int32_t duration = data.dot_time() * util::kMillisPerSecond32;
   const int64_t mean = target.damage / std::max(data.attack_count(), 1);
   return mob::BurnedInfo{.character_id = user.character_id(),
                          .skill_id = skill_id,
                          .damage = util::ClampToInt32(std::max<int64_t>(
-                             mean * data.dot() / kPercent, 1)),
+                             mean * data.dot() / util::kPercent32, 1)),
                          .interval = interval,
                          .end = now + std::chrono::milliseconds(duration),
                          .dot_animation = interval + duration,
@@ -134,7 +134,7 @@ LONEMS_ATTACK_HANDLER(SkillId::kHeroPuncture) {
   for (const combat::AttackTargetResult& target : result.target_list()) {
     const mob::Mob* mob = field->mob_pool().Find(target.mob_id);
     if (target.killed || mob == nullptr || mob->dead() ||
-        field->rng()->NextInt(0, kPercent - 1) >= skill.prop()) {
+        field->rng()->NextInt(0, util::kPercent32 - 1) >= skill.prop()) {
       continue;
     }
     std::ignore = field->SetMobBurned(

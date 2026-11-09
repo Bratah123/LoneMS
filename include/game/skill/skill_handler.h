@@ -27,6 +27,24 @@ namespace lonems::game::skill {
 
 // CUserLocal::FindParty 0x1531470 answers this when the caster has no party
 inline constexpr uint8_t kNoPartyMemberBits = 0x80;
+// FindParty 0x1531470's bitmap with every slot, party slot i is 1 << (5 - i)
+inline constexpr uint8_t kAllPartyMemberBits = 0x3F;
+
+// CheckMissByAddEvasionSkill 0x1498630 sends an evaded hit as this damage
+inline constexpr int32_t kEvadedHitDamage = -1;
+
+// RideVehicle is a two-state stat with no term, so a mount rides until reset
+inline constexpr int32_t kRideVehicleNoExpire = 0;
+
+[[nodiscard]] int32_t JobOf(const user::User& user);
+[[nodiscard]] bool IsFacingLeft(const user::User& user);
+[[nodiscard]] int32_t LearnedValue(const user::User& user, SkillId skill,
+                                   int32_t (wz::SkillLevelData::*value)()
+                                       const);
+// A learned hyper's x, 0 when it is not learned
+[[nodiscard]] int32_t LearnedX(const user::User& user, SkillId skill_id);
+[[nodiscard]] wz::SkillLevelData GetLearnedData(const user::User& user,
+                                                SkillId id);
 
 // DoActiveSkill_StatChange 0x1547090 collects at most this many mobs
 inline constexpr size_t kMaxSkillTargetMobs = 15;
@@ -46,6 +64,14 @@ struct CalledMob {
   int16_t x = 0;
   int16_t y = 0;
   bool left = false;
+};
+
+// DoActiveSkill_FlareBlink 0x153A520: the CFlameWizardHelper point it sends
+struct ReserveTeleport {
+  field::FieldPoint reserve;
+  field::FieldPoint position;
+  // CanTraceTeleport 0x89CA10: the client went back to the reserve point
+  bool can_trace = false;
 };
 
 // What a validated CP 229 skill use carries into a handler
@@ -71,6 +97,8 @@ struct SkillUseRequest {
   std::optional<CalledMob> called_mob;
   // CheckPoseSkill cast the stance for a parked attack (the CP 229 pose u32)
   bool pose_auto_cast = false;
+  // Flashfire 12101025's tail
+  std::optional<ReserveTeleport> reserve_teleport;
 };
 
 using SkillHandlerFunction = void (*)(user::User& user,

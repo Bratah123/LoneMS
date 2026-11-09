@@ -117,6 +117,12 @@ inline constexpr size_t kTrueSightOwnerExtra = 3;
 inline constexpr size_t kTrueSightPartyExtra = 4;
 inline constexpr size_t kTrueSightPartyRateExtra = 5;
 inline constexpr size_t kTrueSightModeExtra = 6;
+// DecodeTemporary 0xD29020 bit 70 -> MobStat +948 .. +964, KMST n, r, t, w, u
+inline constexpr size_t kEmberValueExtra = 0;
+inline constexpr size_t kEmberReasonExtra = 1;
+inline constexpr size_t kEmberTimeExtra = 2;
+inline constexpr size_t kEmberOwnerExtra = 3;
+inline constexpr size_t kEmberUnknownExtra = 4;
 // DecodeTemporary bit 67 -> CMob+1408 / +1412 / +1416, KMST n / r / w
 inline constexpr size_t kSoulExplosionArmedExtra = 0;
 inline constexpr size_t kSoulExplosionReasonExtra = 1;
@@ -202,6 +208,13 @@ class Mob {
   [[nodiscard]] int32_t template_id() const;
   [[nodiscard]] const wz::MobTemplate& mob_template() const {
     return *template_;
+  }
+  void ApplyForcedStat(const wz::MobTemplate& mob_template);
+  [[nodiscard]] int32_t maple_point_reward() const {
+    return maple_point_reward_;
+  }
+  void set_maple_point_reward(const int32_t reward) {
+    maple_point_reward_ = reward;
   }
   [[nodiscard]] uint32_t gen_index() const { return gen_index_; }
   // The u32 CMob::Init reads after appear type -3 (the dead mob's id) or >= 0
@@ -401,6 +414,7 @@ class Mob {
   int16_t home_foothold_;
   int64_t hp_;
   int32_t mp_;
+  int32_t maple_point_reward_ = 0;
   bool sealed_instead_of_dead_ = false;
   bool has_forced_stat_ = false;
   uint8_t unknown_extra_move_action_ = 0;

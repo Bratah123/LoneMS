@@ -24,6 +24,7 @@
 #include "net/packets/field/mob_pool_packet.h"
 #include "user/user.h"
 #include "util/numeric.h"
+#include "util/time.h"
 #include "wz/skill_info.h"
 
 namespace lonems::game::skill {
@@ -32,21 +33,19 @@ namespace {
 
 using stat::CharacterTemporaryStat;
 
-constexpr int32_t kPercent = 100;
-constexpr int32_t kMillisPerSecond = 1000;
 // CMob::OnSpecialEffectBySkill 0xAD56F0 u16, the special UOL's start delay
 constexpr uint16_t kMortalBlowEffectDelay = 0;
 // get_common_ignore_def 0xD2C7E0 reads SharpEyes extra 0 as ignore defense
 constexpr size_t kSharpEyesIgnoreDefenseExtra = 0;
-// CheckMissByAddEvasionSkill 0x1498630 sends an evaded hit as this damage
-constexpr int32_t kEvadedHitDamage = -1;
 // GetPDD 0xD0DFFD, GetMDD 0xD0EB8C and GetEVA 0xD0F2A5 read extra 0
 constexpr size_t kExtremeArcheryRateExtra = 0;
 
 void HealPercent(user::User& user, const int64_t hp_percent,
                  const int64_t mp_percent) {
-  const int64_t hp = int64_t{user.basic_stat().mhp} * hp_percent / kPercent;
-  const int64_t mp = int64_t{user.basic_stat().mmp} * mp_percent / kPercent;
+  const int64_t hp =
+      int64_t{user.basic_stat().mhp} * hp_percent / util::kPercent32;
+  const int64_t mp =
+      int64_t{user.basic_stat().mmp} * mp_percent / util::kPercent32;
   if (hp > 0) {
     user.IncHp(util::ClampToInt32(hp));
   }
@@ -71,7 +70,8 @@ void TryMortalBlow(user::User& user, const wz::SkillLevelData& data,
     }
     const mob::Mob* mob = field->mob_pool().Find(target.mob_id);
     if (target.killed || target.damage <= 0 || mob == nullptr || mob->dead() ||
-        mob->IsBossMob() || mob->hp() * kPercent >= mob->max_hp() * data.x() ||
+        mob->IsBossMob() ||
+        mob->hp() * util::kPercent32 >= mob->max_hp() * data.x() ||
         !RollSkillProp(*field, data.y())) {
       continue;
     }
@@ -165,7 +165,7 @@ void ApplySharpEyes(user::User& user, const wz::SkillEntry& skill,
       defense_hyper.learned() ? defense_hyper.data().ignore_mobpdp_r() : 0;
   if (time_hyper.learned()) {
     const int32_t added = util::ClampToInt32(int64_t{time_hyper.data().time()} *
-                                             kMillisPerSecond);
+                                             util::kMillisPerSecond32);
     eyes.duration_ms = util::AddWrapped(eyes.duration_ms, added);
     eyes.expire += std::chrono::milliseconds(added);
   }

@@ -20,6 +20,7 @@
 #include "net/packets/user/user_packet.h"
 #include "user/user.h"
 #include "util/log.h"
+#include "util/numeric.h"
 #include "wz/skill_info.h"
 
 namespace lonems::game::skill {
@@ -28,7 +29,6 @@ namespace {
 
 using stat::CharacterTemporaryStat;
 
-constexpr int32_t kPercent = 100;
 // Its text: Phoenix stuns for 1 second
 constexpr std::chrono::seconds kPhoenixStunTime{1};
 
@@ -67,7 +67,7 @@ LONEMS_SKILL_EVENT(SkillId::kRangerFocusedFury, SkillEvent::kAttackResolved) {
       CharacterTemporaryStat::kBowMasterConcentration);
   const int32_t stacks =
       held != nullptr && held->reason == skill.skill_id() ? held->value : 0;
-  const int32_t raised = std::min(stacks + 1, kPercent / data.x());
+  const int32_t raised = std::min(stacks + 1, util::kPercent32 / data.x());
   stat::TemporaryStatEntry next = MakeSkillTemporaryStat(
       CharacterTemporaryStat::kBowMasterConcentration, raised, skill, level,
       stat::TemporaryStatClock::now());

@@ -1,6 +1,7 @@
 #ifndef LONEMS_GAME_QUEST_QUEST_DEMAND_H_
 #define LONEMS_GAME_QUEST_QUEST_DEMAND_H_
 
+#include <cstddef>
 #include <cstdint>
 #include <span>
 #include <string_view>
@@ -13,6 +14,9 @@ class TemporaryStats;
 }  // namespace lonems::game::stat
 
 namespace lonems::game::quest {
+
+// QuestRecord value: each mob demand's kill count is 3 digits in list order
+inline constexpr size_t kMobCountDigits = 3;
 
 // KMST QUEST_STATE_*: where a quest sits in CharacterData
 enum class QuestState : uint8_t {

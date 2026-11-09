@@ -27,6 +27,7 @@
 #include "net/packets/mirror_dungeon/mirror_dungeon_packet.h"
 #include "user/user.h"
 #include "util/log.h"
+#include "util/numeric.h"
 #include "wz/field_info.h"
 #include "wz/mirror_dungeon_info.h"
 #include "wz/mob_info.h"
@@ -45,7 +46,6 @@ constexpr std::string_view kClearCountToken = "#jcount#";
 constexpr std::string_view kBestMinutesToken = "#jmin#";
 constexpr std::string_view kBestSecondsToken = "#jsec#";
 constexpr int32_t kSecondsPerMinute = 60;
-constexpr int64_t kPercent = 100;
 
 int32_t ParseQuestExInt(const std::string_view text) {
   int32_t value = 0;
@@ -276,7 +276,7 @@ class MirrorDungeonRun final : public FieldInstanceOwner {
       int64_t exp = clear_exp;
       if (dungeon_->level_max > 0 &&
           std::cmp_greater(stat.level, dungeon_->level_max)) {
-        exp = exp * kMirrorDungeonOverLevelExpPercent / kPercent;
+        exp = exp * kMirrorDungeonOverLevelExpPercent / util::kPercent;
       }
       const int32_t wp = job::IsZeroJob(stat.job) ? kMirrorDungeonClearWp : 0;
       if (exp > 0 && !user->IncExp(exp, false)) {

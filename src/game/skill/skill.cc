@@ -23,6 +23,7 @@
 #include "game/item/item_slot.h"
 #include "game/job/job.h"
 #include "game/skill/instance_table.h"
+#include "game/skill/skill_handler.h"
 #include "game/skill/skill_id.h"
 #include "game/skill/skill_level.h"
 #include "game/stat/basic_stat.h"
@@ -30,6 +31,7 @@
 #include "game/stat/temporary_stat.h"
 #include "util/numeric.h"
 #include "util/rng.h"
+#include "util/time.h"
 #include "wz/field_info.h"
 #include "wz/skill_info.h"
 
@@ -791,8 +793,6 @@ constexpr auto kNoviceSkillRoots = std::to_array<NoviceSkillRoot>({
     {.branch = Job::kHayato, .root = Job::kHayatoJr},
     {.branch = Job::kKanna, .root = Job::kKannaJr},
 });
-// get_novice_skill_root 0x8BC8E0 falls back to 1000 * (job / 1000)
-constexpr int32_t kJobsPerRace = 1000;
 
 // get_novice_skill_from_race 0x4A1300 maps these two ids to Echo of Hero
 constexpr auto kNoviceSkillFromRaceAliases = std::to_array<SkillId>({
@@ -884,10 +884,6 @@ constexpr auto kBuffCostFields = std::to_array<SkillField>({
     SkillField::kRbX,
     SkillField::kRbY,
 });
-// Skill.wz time is in seconds
-constexpr int32_t kMillisPerSecond = 1000;
-// RideVehicle is a two-state stat with no term, so a mount rides until reset
-constexpr int32_t kRideVehicleNoExpire = 0;
 
 bool IsJob(const int32_t job, const Job value) { return job == JobId(value); }
 
@@ -981,8 +977,6 @@ constexpr auto kHyperSkillBeginners = std::to_array<Job>({
 
 // SKILLENTRY+20, SKILLENTRY::IsFinalAttack 0xC6E930: never sends CP 145
 constexpr int32_t kFinalAttackSkillType = 3;
-// Skill.wz prop is a percent. A final attack without it always follows
-constexpr int32_t kPercent = 100;
 
 // SendFinalAttackRequestPacket 0x141A903: the CTS whose n gates the entry
 std::optional<Cts> GetFinalAttackGateStat(const int32_t skill_id) {
@@ -1371,7 +1365,8 @@ stat::TemporaryStatEntry MakeSkillTemporaryStat(
     const wz::SkillEntry& skill, const int32_t level,
     const stat::TemporaryStatClock::time_point now) {
   const int64_t seconds = skill.GetLevelData(level).time();
-  const int32_t duration_ms = util::ClampToInt32(seconds * kMillisPerSecond);
+  const int32_t duration_ms =
+      util::ClampToInt32(seconds * util::kMillisPerSecond32);
   return stat::TemporaryStatEntry{
       .stat = temporary_stat,
       .value = value,
@@ -1720,9 +1715,11 @@ std::expected<FinalAttackGrant, FinalAttackError> PlanFinalAttack(
     const wz::SkillLevelData data = skill->GetLevelData(level);
     // Silent Rampage's x, which no client code reads, raises the server roll
     prop_bonus += temporary.GetValue(Cts::kFinalAttackProp);
-    const int32_t prop =
-        skill->Has(wz::SkillField::kProp) ? data.prop() + prop_bonus : kPercent;
-    if (rng.NextInt(1, kPercent) > prop) {
+    // A final attack without Skill.wz prop always follows
+    const int32_t prop = skill->Has(wz::SkillField::kProp)
+                             ? data.prop() + prop_bonus
+                             : util::kPercent32;
+    if (rng.NextInt(1, util::kPercent32) > prop) {
       return std::unexpected(FinalAttackError::kNoProc);
     }
     const auto max_delay =
@@ -1793,7 +1790,7 @@ std::expected<FinalAttackGrant, FinalAttackError> PlanCooltimeFinalAttack(
     return std::unexpected(FinalAttackError::kSourceMissed);
   }
   const int32_t level = std::min(cooltime.level, skill->max_level());
-  if (rng.NextInt(1, kPercent) > skill->GetLevelData(level).prop()) {
+  if (rng.NextInt(1, util::kPercent32) > skill->GetLevelData(level).prop()) {
     return std::unexpected(FinalAttackError::kNoProc);
   }
   const auto max_delay =

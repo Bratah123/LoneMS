@@ -19,6 +19,7 @@
 #include "game/item/item_slot.h"
 #include "game/item/item_upgrade.h"
 #include "net/packet.h"
+#include "util/numeric.h"
 #include "wz/item_info.h"
 
 namespace lonems::game::item {
@@ -46,7 +47,6 @@ constexpr int32_t kCashWeaponCategory = 170;
 constexpr int32_t kWeaponStarPercent = 2;
 constexpr int32_t kDefenseStarPercent = 5;
 constexpr int32_t kOverallDefenseStarPercent = 10;
-constexpr int32_t kPercent = 100;
 
 // Star Force flat gains per step on a normal item
 constexpr std::array<int32_t, 15> kStarHpMp = {5,  5,  5,  10, 10, 15, 15, 20,
@@ -174,7 +174,7 @@ enum class EnchantPart : uint8_t { kWeapon, kGlove, kAccessory, kArmor };
              : 0;
 }
 
-void AddStat(int16_t& stat, const int32_t amount) {
+void AddStatInPlace(int16_t& stat, const int32_t amount) {
   stat = static_cast<int16_t>(
       std::clamp<int32_t>(stat + amount, std::numeric_limits<int16_t>::min(),
                           std::numeric_limits<int16_t>::max()));
@@ -377,8 +377,8 @@ UpgradeOption GetHyperUpgradeStepStats(const ItemSlotEquip& equip,
   const int32_t defense_percent = Category(id) == EquipCategory::kLongcoat
                                       ? kOverallDefenseStarPercent
                                       : kDefenseStarPercent;
-  option.Add(EnchantStat::kPdd, base.pdd * defense_percent / kPercent);
-  option.Add(EnchantStat::kMdd, base.mdd * defense_percent / kPercent);
+  option.Add(EnchantStat::kPdd, base.pdd * defense_percent / util::kPercent32);
+  option.Add(EnchantStat::kMdd, base.mdd * defense_percent / util::kPercent32);
   const int32_t req_level = GetUpgradeReqLevel(equip, equip_item);
   const std::array<std::pair<EnchantStat, int16_t>, 4> main_stats = {
       {{EnchantStat::kStr, base.str},
@@ -410,8 +410,10 @@ UpgradeOption GetHyperUpgradeStepStats(const ItemSlotEquip& equip,
     }
   }
   if (IsStarWeapon(id)) {
-    option.Add(EnchantStat::kPad, base.pad * kWeaponStarPercent / kPercent);
-    option.Add(EnchantStat::kMad, base.mad * kWeaponStarPercent / kPercent);
+    option.Add(EnchantStat::kPad,
+               base.pad * kWeaponStarPercent / util::kPercent32);
+    option.Add(EnchantStat::kMad,
+               base.mad * kWeaponStarPercent / util::kPercent32);
   }
   if (Category(id) == EquipCategory::kGlove &&
       ((step <= kStarGloveLastEvenStep && step % 2 == 0) ||
@@ -465,20 +467,20 @@ ItemSlotEquipBase GetEquipStats(const ItemSlotEquip& equip) {
       total.values.at(bit) += gain.values.at(bit);
     }
   }
-  AddStat(stats.pad, total.Get(EnchantStat::kPad));
-  AddStat(stats.mad, total.Get(EnchantStat::kMad));
-  AddStat(stats.str, total.Get(EnchantStat::kStr));
-  AddStat(stats.dex, total.Get(EnchantStat::kDex));
-  AddStat(stats.int_, total.Get(EnchantStat::kInt));
-  AddStat(stats.luk, total.Get(EnchantStat::kLuk));
-  AddStat(stats.pdd, total.Get(EnchantStat::kPdd));
-  AddStat(stats.mdd, total.Get(EnchantStat::kMdd));
-  AddStat(stats.max_hp, total.Get(EnchantStat::kMhp));
-  AddStat(stats.max_mp, total.Get(EnchantStat::kMmp));
-  AddStat(stats.acc, total.Get(EnchantStat::kAcc));
-  AddStat(stats.eva, total.Get(EnchantStat::kEva));
-  AddStat(stats.jump, total.Get(EnchantStat::kJump));
-  AddStat(stats.speed, total.Get(EnchantStat::kSpeed));
+  AddStatInPlace(stats.pad, total.Get(EnchantStat::kPad));
+  AddStatInPlace(stats.mad, total.Get(EnchantStat::kMad));
+  AddStatInPlace(stats.str, total.Get(EnchantStat::kStr));
+  AddStatInPlace(stats.dex, total.Get(EnchantStat::kDex));
+  AddStatInPlace(stats.int_, total.Get(EnchantStat::kInt));
+  AddStatInPlace(stats.luk, total.Get(EnchantStat::kLuk));
+  AddStatInPlace(stats.pdd, total.Get(EnchantStat::kPdd));
+  AddStatInPlace(stats.mdd, total.Get(EnchantStat::kMdd));
+  AddStatInPlace(stats.max_hp, total.Get(EnchantStat::kMhp));
+  AddStatInPlace(stats.max_mp, total.Get(EnchantStat::kMmp));
+  AddStatInPlace(stats.acc, total.Get(EnchantStat::kAcc));
+  AddStatInPlace(stats.eva, total.Get(EnchantStat::kEva));
+  AddStatInPlace(stats.jump, total.Get(EnchantStat::kJump));
+  AddStatInPlace(stats.speed, total.Get(EnchantStat::kSpeed));
   return stats;
 }
 

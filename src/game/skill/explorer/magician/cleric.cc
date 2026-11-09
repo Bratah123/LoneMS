@@ -27,6 +27,7 @@
 #include "user/user.h"
 #include "util/log.h"
 #include "util/numeric.h"
+#include "util/time.h"
 #include "world/party/party.h"
 #include "wz/skill_info.h"
 
@@ -35,20 +36,6 @@ namespace lonems::game::skill {
 namespace {
 
 using stat::CharacterTemporaryStat;
-
-constexpr int64_t kMillisPerSecond = 1000;
-// FindParty 0x1531470 mirrors its rect while move action bit 0 is clear
-constexpr uint8_t kFacingLeftBit = 1;
-
-[[nodiscard]] int64_t ToMillis(const std::chrono::steady_clock::time_point at) {
-  return std::chrono::duration_cast<std::chrono::milliseconds>(
-             at.time_since_epoch())
-      .count();
-}
-
-[[nodiscard]] bool IsFacingLeft(const user::User& user) {
-  return (user.position().move_action & kFacingLeftBit) != 0;
-}
 
 [[nodiscard]] const stat::TemporaryStatEntry* FindOwnEntry(
     const user::User& user, const int32_t reason,
@@ -283,12 +270,13 @@ void UpdateBlessedEnsemble(user::User& caster, const wz::SkillEntry& skill,
   UpdateBlessedEnsemble(
       caster, count,
       util::ClampToInt32(int64_t{skill.GetLevelData(level).time()} *
-                         kMillisPerSecond));
+                         util::kMillisPerSecond));
 }
 
 void GrantAttackPermit(user::User& user, const int32_t skill_id,
                        const std::chrono::steady_clock::time_point now) {
-  std::ignore = user.SetSkillValue(skill_id, kAttackPermitValue, ToMillis(now));
+  std::ignore =
+      user.SetSkillValue(skill_id, kAttackPermitValue, util::SteadyMillis(now));
 }
 
 combat::AttackGate TakeAttackPermit(
@@ -296,7 +284,7 @@ combat::AttackGate TakeAttackPermit(
     const std::chrono::steady_clock::time_point now,
     const std::chrono::milliseconds window) {
   const int64_t granted = user.skill_values().Get(skill_id, kAttackPermitValue);
-  const int64_t elapsed = ToMillis(now) - granted;
+  const int64_t elapsed = util::SteadyMillis(now) - granted;
   if (granted <= 0 || elapsed < 0 || elapsed > window.count()) {
     return {.result = combat::AttackGateResult::kRefuse,
             .reason = "no accepted CP 229 of the skill just before"};
@@ -316,7 +304,7 @@ LONEMS_SKILL_EVENT(SkillId::kClericHeal, SkillEvent::kFieldTick) {
       Permit{.skill = SkillId::kBishopAngelRay, .window = kHealAttackWindow},
       Permit{.skill = SkillId::kBishopHeavenDoor1052,
              .window = kHeavensDoorBlessWindow}};
-  const int64_t now_ms = ToMillis(std::chrono::steady_clock::now());
+  const int64_t now_ms = util::SteadyMillis(std::chrono::steady_clock::now());
   for (const Permit& permit : kPermits) {
     const int64_t granted =
         user.skill_values().Get(SkillIdValue(permit.skill), kAttackPermitValue);
@@ -370,6 +358,14 @@ LONEMS_SKILL_HANDLER(SkillId::kClericBless) {
       request.affected_member_bits.value_or(kNoPartyMemberBits),
       PartyBuff{.shared = std::span(&bless, 1), .caster_only = {}},
       HasNoAdvancedBless, nullptr);
+}
+
+void HealPercentOfMax(user::User& user, const int64_t percent) {
+  const int64_t amount =
+      int64_t{user.basic_stat().mhp} * percent / util::kPercent;
+  if (amount > 0 && !user.dead()) {
+    user.IncHp(util::ClampToInt32(amount));
+  }
 }
 
 }  // namespace lonems::game::skill

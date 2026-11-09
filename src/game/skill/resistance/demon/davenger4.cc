@@ -58,8 +58,9 @@ constexpr int32_t kNetherShieldMaxHitCount = 0;
 // The shields one cast may send. Skill.wz bulletCount is 2
 constexpr size_t kMaxShieldAtoms = 8;
 
-[[nodiscard]] int32_t Roll(const field::Field& field, const int32_t low,
-                           const int32_t high) {
+[[nodiscard]] int32_t RollNetherShieldValue(const field::Field& field,
+                                            const int32_t low,
+                                            const int32_t high) {
   util::Rng* rng = field.rng();
   return rng != nullptr ? rng->NextInt(low, high) : low;
 }
@@ -68,11 +69,12 @@ constexpr size_t kMaxShieldAtoms = 8;
   return combat::ForceAtomInfo{
       .key = 0,
       .inc = kNetherShieldInc,
-      .first_impact = Roll(field, kNetherShieldFirstImpactLow,
-                           kNetherShieldFirstImpactHigh),
-      .second_impact = Roll(field, kNetherShieldSecondImpactLow,
-                            kNetherShieldSecondImpactHigh),
-      .angle = Roll(field, kNetherShieldAngleLow, kNetherShieldAngleHigh),
+      .first_impact = RollNetherShieldValue(field, kNetherShieldFirstImpactLow,
+                                            kNetherShieldFirstImpactHigh),
+      .second_impact = RollNetherShieldValue(
+          field, kNetherShieldSecondImpactLow, kNetherShieldSecondImpactHigh),
+      .angle = RollNetherShieldValue(field, kNetherShieldAngleLow,
+                                     kNetherShieldAngleHigh),
       .start_delay = kUnknownNetherShieldStartDelay,
       .start_x = kUnknownNetherShieldStartX,
       .start_y = kUnknownNetherShieldStartY,

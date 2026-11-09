@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "util/log.h"
+#include "util/numeric.h"
 #include "wz/game_data.h"
 #include "wz/item_info.h"
 #include "wz/wz_package.h"
@@ -46,20 +47,10 @@ struct CardSet {
   uint16_t set_index = 0;
 };
 
-std::optional<int32_t> ParseId(const std::string_view text) {
-  int32_t value = 0;
-  const auto [end, error] =
-      std::from_chars(text.data(), text.data() + text.size(), value);
-  if (error != std::errc{} || end != text.data() + text.size()) {
-    return std::nullopt;
-  }
-  return value;
-}
-
 std::vector<MonsterBookGeneralStats> LoadGeneralStats(const WzProperty node) {
   std::vector<MonsterBookGeneralStats> stats;
   for (const WzProperty entry : node) {
-    if (const std::optional<int32_t> score = ParseId(entry.name())) {
+    if (const std::optional<int32_t> score = util::ParseInt32(entry.name())) {
       stats.push_back(
           {.min_score = *score,
            .inc_str = static_cast<int16_t>(entry.GetInt("incSTR", 0)),
@@ -76,7 +67,7 @@ std::vector<MonsterBookGeneralStats> LoadGeneralStats(const WzProperty node) {
 std::vector<MonsterBookMedal> LoadMedals(const WzProperty node) {
   std::vector<MonsterBookMedal> medals;
   for (const WzProperty entry : node) {
-    const std::optional<int32_t> score = ParseId(entry.name());
+    const std::optional<int32_t> score = util::ParseInt32(entry.name());
     if (!score) {
       continue;
     }
@@ -106,7 +97,7 @@ MonsterBookInfo MonsterBookInfo::Load(const WzPackage& etc_wz,
 
   std::vector<LoadedSet> loaded;
   for (const WzProperty entry : book["setList"]) {
-    const std::optional<int32_t> set_id = ParseId(entry.name());
+    const std::optional<int32_t> set_id = util::ParseInt32(entry.name());
     if (!set_id) {
       continue;
     }
@@ -120,7 +111,7 @@ MonsterBookInfo MonsterBookInfo::Load(const WzPackage& etc_wz,
                   .first_card = info.set_cards_.size()};
     size_t potential_count = 0;
     for (const WzProperty potential : entry["stats"]["potential"]) {
-      if (ParseId(potential.name()) &&
+      if (util::ParseInt32(potential.name()) &&
           potential_count < set.set.potentials.size()) {
         set.set.potentials[potential_count++] =
             static_cast<uint16_t>(potential.GetInt());

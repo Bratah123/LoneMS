@@ -12,6 +12,7 @@
 #include "game/mob/mob_stat_flag.h"
 #include "game/skill/explorer/archer/archer.h"
 #include "game/skill/explorer/explorer.h"
+#include "game/skill/explorer/rogue/rogue.h"
 #include "game/skill/skill.h"
 #include "game/skill/skill_event.h"
 #include "game/skill/skill_handler.h"
@@ -57,13 +58,6 @@ void StepCriticalGrowth(user::User& user, const wz::SkillEntry& growth,
       CharacterTemporaryStat::kCriticalGrowing, rate, *source, level, now);
   HoldUntilToggledOff(growing, now);
   user.SetTemporaryStat(std::span(&growing, 1));
-}
-
-[[nodiscard]] bool DamagedLiveTarget(const combat::AttackResult& result) {
-  return std::ranges::any_of(result.target_list(),
-                             [](const combat::AttackTargetResult& target) {
-                               return target.damage > 0 && !target.killed;
-                             });
 }
 
 }  // namespace

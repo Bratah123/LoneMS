@@ -160,6 +160,9 @@ struct ExpBonus {
 
 [[nodiscard]] ExpBonus GetExpBonus(int64_t base, const UserRewardBonus& bonus);
 
+[[nodiscard]] int32_t CalculateMobMaplePoints(int32_t level, int64_t max_hp,
+                                              int32_t pd_rate);
+
 // A user in the field who may share a kill's EXP
 struct ExpSharer {
   uint32_t character_id = 0;

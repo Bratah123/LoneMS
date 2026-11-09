@@ -27,7 +27,6 @@ namespace {
 
 using stat::CharacterTemporaryStat;
 
-constexpr int32_t kPercent = 100;
 // Its text: immune to statuses for time s, so every ASR roll passes
 constexpr int32_t kPainKillerAsrR = 100;
 
@@ -65,8 +64,8 @@ LONEMS_SKILL_EVENT(SkillId::kSniperAggressiveResistance,
   }
   const wz::SkillLevelData data = skill.GetLevelData(level);
   const int64_t pool =
-      std::min(damage * data.y() / kPercent,
-               int64_t{user.basic_stat().mhp} * data.z() / kPercent);
+      std::min(damage * data.y() / util::kPercent32,
+               int64_t{user.basic_stat().mhp} * data.z() / util::kPercent32);
   if (pool <= 0) {
     return;
   }

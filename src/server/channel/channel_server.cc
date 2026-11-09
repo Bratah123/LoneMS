@@ -115,6 +115,12 @@ void SendKeyMappedInit(const user::User& user) {
 
 }  // namespace
 
+void LogMalformed(const ChannelServer& server, const user::User& user,
+                  const std::string_view request) {
+  util::LogWarn("[{}] {} {} refused: malformed", server.name(),
+                user.character_id(), request);
+}
+
 ChannelServer::ChannelServer(
     net::IoContextPool& network_pool, net::IoContextPool& game_pool,
     const world::World& world, const world::Channel& channel,
@@ -362,6 +368,19 @@ void ChannelServer::EnterGame(const std::shared_ptr<net::ClientSocket>& socket,
     socket->Close();
     migrations_.Abandon(std::move(ticket));
     return;
+  }
+  if (GetServerSettings().mob_maple_points_enabled &&
+      !load->account.has_open_cash_charge()) {
+    item_sn_allocator_->Prefetch();
+    if (item_sn_allocator_->available() == 0) {
+      util::LogWarn(
+          "[{}] Character {} entry refused: cash charge ID unavailable", name(),
+          ticket.character_id);
+      socket->Close();
+      migrations_.Abandon(std::move(ticket));
+      return;
+    }
+    load->account.AddMaplePoint(0, item_sn_allocator_->Take());
   }
   const bool carries_unsaved = ticket.unsaved_save_seq.has_value();
   auto user = std::make_shared<user::User>(

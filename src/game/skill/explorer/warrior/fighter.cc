@@ -12,6 +12,7 @@
 #include "game/field/field.h"
 #include "game/mob/mob.h"
 #include "game/mob/mob_stat_flag.h"
+#include "game/skill/explorer/explorer.h"
 #include "game/skill/skill.h"
 #include "game/skill/skill_event.h"
 #include "game/skill/skill_handler.h"
@@ -21,6 +22,7 @@
 #include "game/stat/temporary_stat.h"
 #include "user/user.h"
 #include "util/log.h"
+#include "util/numeric.h"
 #include "wz/mob_info.h"
 #include "wz/skill_info.h"
 
@@ -30,11 +32,8 @@ namespace {
 
 using stat::CharacterTemporaryStat;
 
-constexpr int32_t kPercent = 100;
 // get_combo_damage_param 0xCDF280 reads ComboCounter n - 1 as the orbs
 constexpr int32_t kComboCounterNoOrbs = 1;
-// MobStat Stun n, which CMob only tests for nonzero
-constexpr int32_t kStunValue = 1;
 // Advanced Combo's prop charges this many orbs at once
 constexpr int32_t kDoubleCharge = 2;
 
@@ -96,7 +95,7 @@ void SetComboOrbs(user::User& user, const int32_t orbs) {
 [[nodiscard]] bool Roll(const user::User& user, const int32_t prop) {
   const field::Field* field = user.field();
   return field != nullptr && field->rng() != nullptr &&
-         field->rng()->NextInt(0, kPercent - 1) < prop;
+         field->rng()->NextInt(0, util::kPercent32 - 1) < prop;
 }
 
 }  // namespace
@@ -152,7 +151,7 @@ LONEMS_SKILL_EVENT(SkillId::kFighterRage, SkillEvent::kMobHitReflected) {
     return;
   }
   const int64_t by_hp = int64_t{std::min(hit.hit_damage, hit.hp_before_hit)} *
-                        skill.GetLevelData(level).y() / kPercent;
+                        skill.GetLevelData(level).y() / util::kPercent32;
   const int64_t amount =
       std::min({int64_t{hit.damage}, by_hp, mob->max_hp() / 2});
   if (amount < hit.damage) {
@@ -203,14 +202,14 @@ LONEMS_ATTACK_HANDLER(SkillId::kFighterComboFury) {
   const field::FieldClock::time_point now = field::FieldClock::now();
   const mob::MobTemporaryStatEntry stun{
       .stat = mob::MobStatFlag::kStun,
-      .value = kStunValue,
+      .value = kSkillMobStatusActive,
       .reason = request.skill_id,
       .expire = now + std::chrono::seconds(skill.time())};
   int32_t orbs = 0;
   for (const combat::AttackTargetResult& target : result.target_list()) {
     const mob::Mob* mob = field->mob_pool().Find(target.mob_id);
     if (target.killed || mob == nullptr || mob->dead() ||
-        field->rng()->NextInt(0, kPercent - 1) >= skill.prop()) {
+        field->rng()->NextInt(0, util::kPercent32 - 1) >= skill.prop()) {
       continue;
     }
     ++orbs;

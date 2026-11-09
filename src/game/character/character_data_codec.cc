@@ -107,13 +107,6 @@ void DecodeRecords(net::InPacket& packet, std::vector<Record>& records) {
   }
 }
 
-template <typename Record>
-void Renumber(std::vector<Record>& records) {
-  for (size_t i = 0; i < records.size(); ++i) {
-    records[i].seq = static_cast<uint16_t>(i);
-  }
-}
-
 void EncodeTime(net::OutPacket& packet, const int64_t unix_millis,
                 int64_t unset_file_time = 0) {
   packet.Encode8(

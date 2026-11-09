@@ -14,6 +14,16 @@ namespace lonems::util {
 inline constexpr int64_t kFileTimeAtUnixEpoch = 116444736000000000;
 inline constexpr int64_t kFileTimeTicksPerMilli = 10000;
 inline constexpr int64_t kMillisPerDay = 86'400'000;
+inline constexpr int64_t kMillisPerMinute = 60'000;
+inline constexpr int64_t kMillisPerSecond = 1000;
+inline constexpr int32_t kMillisPerSecond32 = 1000;
+
+[[nodiscard]] constexpr int64_t SteadyMillis(
+    const std::chrono::steady_clock::time_point at) {
+  return std::chrono::duration_cast<std::chrono::milliseconds>(
+             at.time_since_epoch())
+      .count();
+}
 
 [[nodiscard]] inline int64_t NowUnixMillis() {
   return std::chrono::duration_cast<std::chrono::milliseconds>(

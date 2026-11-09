@@ -17,8 +17,10 @@
 #include <utility>
 #include <vector>
 
+#include "util/numeric.h"
 #include "wz/game_data.h"
 #include "wz/item_info.h"
+#include "wz/wz_loader.h"
 #include "wz/wz_package.h"
 
 namespace lonems::wz {
@@ -29,13 +31,10 @@ namespace {
 constexpr std::string_view kItemOptionImage = "ItemOption.img";
 // CItemInfo::RegisterEquipItemInfo 0x979D20 reads at most 3 info/option nodes
 constexpr uint32_t kMaxFixedOptions = 3;
-constexpr int32_t kEquipItemType = 1;
-constexpr int32_t kItemTypeDivisor = 1'000'000;
 // BasicStat::ApplyNebuliteOption 0xD1E560: nebulite id is 3060000 + value
 constexpr int32_t kNebuliteItemIdBase = 3'060'000;
 // Install/0306.img holds every nebulite
 constexpr int32_t kNebuliteItemCategory = 306;
-constexpr int32_t kItemCategoryDivisor = 10'000;
 constexpr std::string_view kSocketKey = "socket";
 constexpr std::string_view kSocketOptionKey = "option";
 constexpr std::string_view kSocketOptionStringKey = "optionString";
@@ -50,16 +49,6 @@ constexpr std::string_view kSkillOptionSkillKey = "skillId";
 // GetItemSkillOption 0x937A20 returns nothing for an id outside 1..500
 constexpr int32_t kFirstSkillOptionId = 1;
 constexpr int32_t kLastSkillOptionId = 500;
-
-std::optional<int32_t> ParseId(const std::string_view text) {
-  int32_t value = 0;
-  const auto [end, error] =
-      std::from_chars(text.data(), text.data() + text.size(), value);
-  if (error != std::errc{} || end != text.data() + text.size()) {
-    return std::nullopt;
-  }
-  return value;
-}
 
 using LevelKey = std::pair<std::string_view, ItemOptionLevelInt>;
 
@@ -84,11 +73,6 @@ std::optional<ItemOptionLevelInt> FindLevelKey(const std::string_view name) {
   }
   return found->second;
 }
-
-struct Range {
-  size_t offset = 0;
-  size_t count = 0;
-};
 
 // ItemOption.img id / 10000 is the grade band, (id % 10000) / 1000 the kind
 constexpr int32_t kOptionBandDivisor = 10'000;
@@ -186,7 +170,7 @@ ItemOptionInfo ItemOptionInfo::Load(const WzPackage& item_wz,
   std::vector<Range> level_ranges;
   std::vector<Range> value_ranges;
   for (const WzProperty node : image) {
-    const std::optional<int32_t> option_id = ParseId(node.name());
+    const std::optional<int32_t> option_id = util::ParseInt32(node.name());
     if (!option_id) {
       continue;
     }
@@ -332,7 +316,7 @@ std::span<const PotentialOptionCandidate> ItemOptionInfo::GetPotentialOptions(
 
 void ItemOptionInfo::LoadSkillOptions(const WzPackage& item_wz) {
   for (const WzProperty node : item_wz.root().Resolve(kSkillOptionPath)) {
-    const std::optional<int32_t> option_id = ParseId(node.name());
+    const std::optional<int32_t> option_id = util::ParseInt32(node.name());
     if (!option_id) {
       continue;
     }

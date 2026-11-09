@@ -15,13 +15,13 @@
 
 #include "wz/game_data.h"
 #include "wz/item_info.h"
+#include "wz/wz_loader.h"
 #include "wz/wz_package.h"
 
 namespace lonems::wz {
 
 namespace {
 
-constexpr int32_t kItemCategoryDivisor = 10'000;
 // is_pet_food_item 0x6D9630 and get_consume_cash_item_type case 524
 constexpr int32_t kPetFoodCategory = 212;
 constexpr int32_t kCashPetFoodCategory = 524;
@@ -38,13 +38,6 @@ std::optional<int32_t> ParseIndex(const std::string_view text) {
     return std::nullopt;
   }
   return value;
-}
-
-template <typename T, typename Key>
-const T* FindSorted(const std::vector<T>& values, const int32_t id, Key key) {
-  const auto found = std::ranges::lower_bound(values, id, {}, key);
-  return found != values.end() && std::invoke(key, *found) == id ? &*found
-                                                                 : nullptr;
 }
 
 uint16_t CountActions(const ItemTemplate& item) {

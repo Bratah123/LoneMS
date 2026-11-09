@@ -26,6 +26,7 @@ class CharacterData;
 namespace lonems::game::combat {
 struct AttackRequest;
 struct AttackResult;
+struct NonTargetForceAtomPlan;
 enum class PageGuard : uint8_t;
 }  // namespace lonems::game::combat
 
@@ -94,6 +95,8 @@ enum class SkillEvent : uint8_t {
   kZeroLastAssist,
   // CP 655 from CMob::SendExplosionStart 0xAB7F50, on its skill's hooks
   kMobExplosionStart,
+  // CP 617 from CUserLocal::DoActiveSkill_FlameOrb 0x153A1A0, before its cost
+  kFlameOrbRequest,
   kCount,
 };
 
@@ -330,6 +333,14 @@ struct SkillEventData {
     bool accepted = false;
   };
   MobExplosionStart mob_explosion_start;
+  struct FlameOrbRequest {
+    // 0 left, 1 right, 2 up, 3 down
+    uint16_t direction = 0;
+    // The hook that took the cast fills it and sets accepted
+    combat::NonTargetForceAtomPlan* plan = nullptr;
+    bool accepted = false;
+  };
+  FlameOrbRequest flame_orb_request;
 };
 
 // The learned level, 0 for a buff or value held without the skill

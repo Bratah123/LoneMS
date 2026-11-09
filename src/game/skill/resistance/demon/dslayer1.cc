@@ -28,13 +28,6 @@ constexpr size_t kLashNextValue = 0;
 constexpr size_t kLashDeadlineValue = 1;
 constexpr int32_t kDemonLash = SkillIdValue(SkillId::kDSlayerDemonLash);
 
-[[nodiscard]] int64_t SteadyMillis(
-    const std::chrono::steady_clock::time_point now) {
-  return std::chrono::duration_cast<std::chrono::milliseconds>(
-             now.time_since_epoch())
-      .count();
-}
-
 // CAddAttackAfterSkill::SetAddSkill 0x4A7470 after the accepted lash hit
 void OpenLashFollowUp(user::User& user, const int32_t skill_id) {
   const wz::SkillEntry* entry = wz::SkillInfo::Get().GetSkill(skill_id);
@@ -63,7 +56,7 @@ void OpenLashFollowUp(user::User& user, const int32_t skill_id) {
     return AttackGate{.result = AttackGateResult::kRefuse,
                       .reason = "Demon Lash hit not after the one before"};
   }
-  if (SteadyMillis(now) > deadline) {
+  if (util::SteadyMillis(now) > deadline) {
     return AttackGate{.result = AttackGateResult::kRefuse,
                       .reason = "Demon Lash hit after its window"};
   }

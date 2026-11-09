@@ -10,6 +10,7 @@
 #include <string_view>
 
 #include "game/character/character_data.h"
+#include "game/combat/calc_damage/calc_damage_pvm.h"
 #include "game/combat/combat.h"
 #include "game/constants/demon_constants.h"
 #include "game/inventory/inventory.h"
@@ -22,6 +23,7 @@
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/secondary_stat.h"
 #include "game/stat/temporary_stat.h"
+#include "util/numeric.h"
 #include "wz/item_info.h"
 #include "wz/skill_info.h"
 
@@ -427,8 +429,6 @@ constexpr auto kGagePointNoviceSkills = std::to_array<SkillId>({
 constexpr int32_t kSkillKindDivisor = 1000;
 constexpr int32_t kSkillKindModulo = 10;
 constexpr auto kPassiveSkillKinds = std::to_array<int32_t>({0, 9});
-// The rates the cost scales by are percents
-constexpr int32_t kPercent = 100;
 // 0x14C1731 divides hpRCon by 100.0 into a share of BasicStat max HP
 constexpr double kHpRConDivisor = 100.0;
 // 0x14C145C refuses Enrage below one ComboCounter
@@ -448,8 +448,6 @@ constexpr int32_t kLarknessLevel = 1;
 constexpr int32_t kReincarnationFree = 1;
 // 0x14C1F68: Rocket Booster refuses below twice its MP cost
 constexpr int32_t kRocketBoosterMpFactor = 2;
-// get_amplification 0xCDF5B0: Evan 2215 and up read Magic Amplification
-constexpr int32_t kEvanAmplificationJobOffset = 5;
 // get_required_combo_count 0xCDFDD0: the release hyper halves the cost
 constexpr int32_t kComboTempestReleaseDivisor = 2;
 // 0x14C13FF: the two rune skills always run at level 1
@@ -457,10 +455,6 @@ constexpr int32_t kRuneSkillLevel = 1;
 
 bool Contains(const std::span<const SkillId> list, const int32_t skill_id) {
   return std::ranges::binary_search(list, static_cast<SkillId>(skill_id));
-}
-
-bool IsSkill(const int32_t skill_id, const SkillId id) {
-  return skill_id == SkillIdValue(id);
 }
 
 // SKILLENTRY::GetLevelData 0xCBE7A0, which reads level 1 past the data
@@ -578,7 +572,7 @@ int32_t GetAmplificationRate(const character::CharacterData& character,
     }
   }
   if (entry == nullptr || !Contains(kAmplificationRateSkills, skill_id)) {
-    return kPercent;
+    return util::kPercent32;
   }
   return LevelData(entry, level).x();
 }
@@ -593,12 +587,12 @@ int32_t GetFlameSpiritRate(const character::CharacterData& character,
           character, SkillIdValue(SkillId::kFlameWizard4FiresOfCreation1004))
               .level <= 0 ||
       context.flame_spirit_summon_skill_id == 0) {
-    return kPercent;
+    return util::kPercent32;
   }
   const skill::SkillLevel spirit =
       skill::GetSkillLevel(character, context.flame_spirit_summon_skill_id);
   if (spirit.entry == nullptr || spirit.level <= 0) {
-    return kPercent;
+    return util::kPercent32;
   }
   return LevelData(spirit.entry, spirit.level).v();
 }
@@ -646,10 +640,10 @@ int32_t GetGeneralMpCost(const character::CharacterData& character,
                          const int32_t rate, const ConsumeContext& context,
                          int32_t& hp) {
   const int32_t job = character.character_stat().job;
-  int32_t mp =
-      rate *
-      (GetAmplificationRate(character, skill_id) * data.mp_con() / kPercent) /
-      kPercent;
+  int32_t mp = rate *
+               (GetAmplificationRate(character, skill_id) * data.mp_con() /
+                util::kPercent32) /
+               util::kPercent32;
   const bool infinity = temporary.GetValue(Cts::kInfinity) != 0;
   if (infinity) {
     mp = 0;
@@ -676,7 +670,7 @@ int32_t GetGeneralMpCost(const character::CharacterData& character,
   if (job::IsLuminousJob(job)) {
     reduce += GetLarknessReduce(temporary, entry, skill_id);
   }
-  return mp * (context.farm_psd_x + reduce) / -kPercent + mp;
+  return mp * (context.farm_psd_x + reduce) / -util::kPercent32 + mp;
 }
 
 // 0x14C18AA to 0x14C1C85: the MP, or the force of a demon or Zero
@@ -735,10 +729,10 @@ ConsumeResult GetComboRechargeHp(const character::CharacterData& character,
     x = release_data.x();
     z = release_data.z();
   }
-  if (z * basic.mhp / kPercent > character.character_stat().hp) {
+  if (z * basic.mhp / util::kPercent32 > character.character_stat().hp) {
     return ConsumeResult::kNoHp;
   }
-  hp = x * basic.mhp / kPercent;
+  hp = x * basic.mhp / util::kPercent32;
   return ConsumeResult::kOk;
 }
 
@@ -775,14 +769,14 @@ void ApplyPassiveCostRates(const character::CharacterData& character,
     if (mp > 0 && addition != nullptr) {
       reduce += addition->reduce_force_r;
     }
-    mp = std::max(mp + mp * reduce / -kPercent, 0);
+    mp = std::max(mp + mp * reduce / -util::kPercent32, 0);
   }
-  const int32_t cost_mp_r = kPercent + psd.cost_mp_r +
+  const int32_t cost_mp_r = util::kPercent32 + psd.cost_mp_r +
                             (addition != nullptr ? addition->cost_mp_r : 0);
-  const int32_t cost_hp_r = kPercent + psd.cost_hp_r +
+  const int32_t cost_hp_r = util::kPercent32 + psd.cost_hp_r +
                             (addition != nullptr ? addition->cost_hp_r : 0);
-  mp = std::max(mp * cost_mp_r / kPercent, 0);
-  hp = std::max(hp * cost_hp_r / kPercent, 0);
+  mp = std::max(mp * cost_mp_r / util::kPercent32, 0);
+  hp = std::max(hp * cost_hp_r / util::kPercent32, 0);
 }
 
 // 0x14C2006: the itemCon copies in its tab, refused outside tabs 1 to 5

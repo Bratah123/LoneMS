@@ -45,10 +45,6 @@ namespace {
 
 using stat::CharacterTemporaryStat;
 
-constexpr int64_t kPercent = 100;
-constexpr int64_t kMillisPerSecond = 1000;
-// FindParty 0x1531470 mirrors its rect while move action bit 0 is clear
-constexpr uint8_t kFacingLeftBit = 1;
 // DoActiveSkill_TownPortal 0x153B4B0: CField+860 bit 0x8 -> StringPool 1180
 constexpr int32_t kTownPortalFieldLimit = 0x8;
 // 0x1544020: CField+860 bit 0x2 refuses Holy Fountain
@@ -67,10 +63,6 @@ constexpr size_t kHolyMagicShellBlockedValue = 0;
 constexpr size_t kHolyMagicShellLockoutValue = 1;
 // The 2311011 SkillValues slot of each user: its last fountain use
 constexpr size_t kHolyFountainLastUseValue = 0;
-
-[[nodiscard]] bool IsFacingLeft(const user::User& user) {
-  return (user.position().move_action & kFacingLeftBit) != 0;
-}
 
 [[nodiscard]] bool IsNearUser(const user::User& user,
                               const field::FieldPoint point,
@@ -93,13 +85,6 @@ constexpr size_t kHolyFountainLastUseValue = 0;
 [[nodiscard]] bool HasMobDisease(const user::User& user) {
   return std::ranges::any_of(user.temporary_stats().entries(),
                              mob::IsMobDiseaseEntry);
-}
-
-void HealPercentOfMax(user::User& user, const int64_t percent) {
-  const int64_t amount = int64_t{user.basic_stat().mhp} * percent / kPercent;
-  if (amount > 0 && !user.dead()) {
-    user.IncHp(util::ClampToInt32(amount));
-  }
 }
 
 // Dispel's text: each listed mob in the rect loses its buffs on a prop roll
@@ -146,7 +131,7 @@ void OnHolyMagicShellApplied(user::User& target, const wz::SkillEntry& skill,
       target.SetSkillValue(skill.skill_id(), kHolyMagicShellBlockedValue, 0);
   std::ignore = target.SetSkillValue(
       skill.skill_id(), kHolyMagicShellLockoutValue,
-      util::NowSteadyMillis() + (int64_t{data.y()} * kMillisPerSecond));
+      util::NowSteadyMillis() + (int64_t{data.y()} * util::kMillisPerSecond));
 }
 
 }  // namespace
@@ -301,8 +286,8 @@ LONEMS_SKILL_HANDLER(SkillId::kPriestHolyMagicShell) {
   if (const stat::LearnedSkill persist = user.GetLearnedSkill(
           SkillIdValue(SkillId::kBishopHolyMagicShellPersist));
       persist.learned()) {
-    const int32_t added =
-        util::ClampToInt32(int64_t{persist.data().time()} * kMillisPerSecond);
+    const int32_t added = util::ClampToInt32(int64_t{persist.data().time()} *
+                                             util::kMillisPerSecond);
     shell.duration_ms = util::AddWrapped(shell.duration_ms, added);
     shell.expire += std::chrono::milliseconds(added);
   }

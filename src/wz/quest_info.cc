@@ -12,32 +12,14 @@
 #include <utility>
 #include <vector>
 
+#include "util/numeric.h"
 #include "wz/game_data.h"
+#include "wz/wz_loader.h"
 #include "wz/wz_package.h"
 
 namespace lonems::wz {
 
 namespace {
-
-std::optional<int32_t> ParseId(const std::string_view text) {
-  int32_t value = 0;
-  const auto [end, error] =
-      std::from_chars(text.data(), text.data() + text.size(), value);
-  if (error != std::errc{} || end != text.data() + text.size()) {
-    return std::nullopt;
-  }
-  return value;
-}
-
-struct Range {
-  size_t offset = 0;
-  size_t count = 0;
-};
-
-template <typename T>
-std::span<const T> Slice(const std::vector<T>& values, const Range& range) {
-  return std::span(values).subspan(range.offset, range.count);
-}
 
 template <typename T, typename Make>
 Range Collect(std::vector<T>& values, WzProperty dir, Make make) {
@@ -96,7 +78,7 @@ QuestRecord RecordOf(WzProperty entry) {
 
 void AddIds(std::vector<int32_t>& ids, WzProperty image) {
   for (const WzProperty quest : image) {
-    if (const std::optional<int32_t> id = ParseId(quest.name())) {
+    if (const std::optional<int32_t> id = util::ParseInt32(quest.name())) {
       ids.push_back(*id);
     }
   }
@@ -132,7 +114,7 @@ class QuestInfo::Builder {
     for (const WzProperty quest : check_img) {
       if (const auto index = IndexOf(ids, quest.name())) {
         for (const WzProperty phase : quest) {
-          const std::optional<int32_t> which = ParseId(phase.name());
+          const std::optional<int32_t> which = util::ParseInt32(phase.name());
           if (which && (*which == 0 || *which == 1)) {
             LoadDemand(*index, static_cast<size_t>(*which), phase);
           }
@@ -142,7 +124,7 @@ class QuestInfo::Builder {
     for (const WzProperty quest : act_img) {
       if (const auto index = IndexOf(ids, quest.name())) {
         for (const WzProperty phase : quest) {
-          const std::optional<int32_t> which = ParseId(phase.name());
+          const std::optional<int32_t> which = util::ParseInt32(phase.name());
           if (which && (*which == 0 || *which == 1)) {
             LoadAct(*index, static_cast<size_t>(*which), phase);
           }
@@ -155,7 +137,7 @@ class QuestInfo::Builder {
  private:
   static std::optional<size_t> IndexOf(const std::vector<int32_t>& ids,
                                        const std::string_view name) {
-    const std::optional<int32_t> id = ParseId(name);
+    const std::optional<int32_t> id = util::ParseInt32(name);
     if (!id) {
       return std::nullopt;
     }

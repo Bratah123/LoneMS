@@ -24,7 +24,7 @@ constexpr int64_t kUnsetEquipFileTime = 94354848000000000;
 // GW_ItemSlotEquip::GetLookItemID 0x6C0E50: last option is the anvil look
 constexpr size_t kAnvilOption = kEquipOptionCount - 1;
 // GW_ItemSlotEquip::GetLookItemID 0x6C0E50: anvil keeps the id / 10000 group
-constexpr int32_t kItemGroupDivisor = 10000;
+constexpr int32_t kEquipGroupDivisor = 10000;
 // RawDecode 0x6C9C00: these item id / 10000 groups carry a liSN
 constexpr std::array<int32_t, 5> kBundleSerialGroups = {207, 233, 287, 288,
                                                         289};
@@ -249,13 +249,13 @@ int32_t ItemSlotEquip::LookItemId() const {
   const int32_t anvil = option.options[kAnvilOption];
   return anvil == 0
              ? base.item_id
-             : (anvil % kItemGroupDivisor) +
-                   (kItemGroupDivisor * (base.item_id / kItemGroupDivisor));
+             : (anvil % kEquipGroupDivisor) +
+                   (kEquipGroupDivisor * (base.item_id / kEquipGroupDivisor));
 }
 
 bool ItemSlotBundle::HasSerialNumber() const {
   return std::ranges::contains(kBundleSerialGroups,
-                               base.item_id / kItemGroupDivisor);
+                               base.item_id / kEquipGroupDivisor);
 }
 
 void ItemSlotBundle::RawEncode(net::OutPacket& packet) const {

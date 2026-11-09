@@ -122,7 +122,7 @@ void FreezeBreathTargets(const user::User& user, field::Field& field,
 }
 
 // The caster's own IceAura entry, nullptr for none or a member copy
-[[nodiscard]] const stat::TemporaryStatEntry* FindCasterAura(
+[[nodiscard]] const stat::TemporaryStatEntry* FindCasterIceAura(
     const user::User& user) {
   const stat::TemporaryStatEntry* aura =
       user.temporary_stats().Get(CharacterTemporaryStat::kIceAura);
@@ -171,7 +171,7 @@ void ApplyIceAura(user::User& target, const wz::SkillEntry& skill,
 [[nodiscard]] bool IsInIceAura(const user::User& caster,
                                const wz::SkillEntry& skill,
                                const user::User& member) {
-  const stat::TemporaryStatEntry* aura = FindCasterAura(caster);
+  const stat::TemporaryStatEntry* aura = FindCasterIceAura(caster);
   if (aura == nullptr || caster.dead() || member.dead() ||
       caster.field() != member.field() ||
       !caster.party_members().FindSlot(member.character_id()) ||
@@ -186,7 +186,7 @@ void ApplyIceAura(user::User& target, const wz::SkillEntry& skill,
 }
 
 void SyncIceAuraMembers(const user::User& caster, const wz::SkillEntry& skill) {
-  const stat::TemporaryStatEntry* aura = FindCasterAura(caster);
+  const stat::TemporaryStatEntry* aura = FindCasterIceAura(caster);
   const field::Field* field = caster.field();
   if (aura == nullptr || field == nullptr ||
       caster.party_members().party_id == 0) {
@@ -226,7 +226,7 @@ void CheckIceAuraCaster(user::User& member, const wz::SkillEntry& skill) {
 }
 
 void SyncIceAura(user::User& user, const wz::SkillEntry& skill) {
-  if (FindCasterAura(user) != nullptr) {
+  if (FindCasterIceAura(user) != nullptr) {
     SyncIceAuraMembers(user, skill);
   } else {
     CheckIceAuraCaster(user, skill);

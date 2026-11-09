@@ -16,6 +16,7 @@
 #include "wz/game_data.h"
 #include "wz/item_info.h"
 #include "wz/mob_info.h"
+#include "wz/wz_loader.h"
 #include "wz/wz_package.h"
 
 namespace lonems::wz {
@@ -36,13 +37,6 @@ std::optional<int32_t> ParseId(std::string_view text) {
     return std::nullopt;
   }
   return value;
-}
-
-template <typename T, typename Key>
-const T* FindSorted(const std::vector<T>& values, const int32_t id, Key key) {
-  const auto found = std::ranges::lower_bound(values, id, {}, key);
-  return found != values.end() && std::invoke(key, *found) == id ? &*found
-                                                                 : nullptr;
 }
 
 std::vector<FamiliarSkill> LoadSkills(const WzPackage& skill_wz) {

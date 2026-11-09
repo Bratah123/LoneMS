@@ -21,6 +21,7 @@
 #include "net/packets/user/user_packet.h"
 #include "user/user.h"
 #include "util/log.h"
+#include "util/numeric.h"
 #include "util/rng.h"
 #include "wz/skill_info.h"
 
@@ -30,7 +31,6 @@ namespace {
 
 using stat::CharacterTemporaryStat;
 
-constexpr int64_t kPercent = 100;
 // DoActiveSkill 0x1551BFE fires one full shot while KeyDownTimeIgnore n > 0
 constexpr int32_t kKeyDownTimeIgnoreOn = 1;
 // CalcDamage::GetMaxDamage reads the Evan dragon's fury, none here
@@ -140,7 +140,7 @@ LONEMS_SKILL_EVENT(SkillId::kCannonShooter3CounterCrush,
       user.character_data(), user.basic_stat(), user.secondary_stat(),
       user.passive_skill_data(), user.temporary_stats(), args);
   const int64_t by_damage =
-      int64_t{range.max} * skill.GetLevelData(level).damage() / kPercent;
+      int64_t{range.max} * skill.GetLevelData(level).damage() / util::kPercent;
   const int64_t amount =
       std::min({int64_t{hit.damage}, by_damage, mob->max_hp() / 2});
   if (amount < hit.damage) {

@@ -803,6 +803,13 @@ struct CharacterDataEx {
   }
 };
 
+template <typename Record>
+void Renumber(std::vector<Record>& records) {
+  for (size_t i = 0; i < records.size(); ++i) {
+    records[i].seq = static_cast<uint16_t>(i);
+  }
+}
+
 // Sets seq on every list-ordered record to its index before a save
 void RenumberRecords(CharacterRecords& records);
 

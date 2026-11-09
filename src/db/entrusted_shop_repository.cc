@@ -59,7 +59,7 @@ struct ShopBlackListName {
 };
 
 template <typename Row>
-Status ReadAll(Rows& rows, std::vector<Row>& out) {
+Status MoveAllRows(Rows& rows, std::vector<Row>& out) {
   while (true) {
     Row row;
     auto found = rows.NextRow(row);
@@ -188,7 +188,7 @@ Result<std::optional<EntrustedShopRows>> LoadEntrustedShop(
     if (!items) {
       return std::unexpected(std::move(items.error()));
     }
-    if (auto status = ReadAll(*items, rows.items); !status) {
+    if (auto status = MoveAllRows(*items, rows.items); !status) {
       return std::unexpected(std::move(status.error()));
     }
   }
@@ -198,7 +198,7 @@ Result<std::optional<EntrustedShopRows>> LoadEntrustedShop(
     if (!sold) {
       return std::unexpected(std::move(sold.error()));
     }
-    if (auto status = ReadAll(*sold, rows.sold); !status) {
+    if (auto status = MoveAllRows(*sold, rows.sold); !status) {
       return std::unexpected(std::move(status.error()));
     }
   }

@@ -99,6 +99,8 @@ struct HolidomRequest {
 void OnUserCreateHolidom(user::User& user, const HolidomRequest& request,
                          std::chrono::steady_clock::time_point now);
 
+void HealPercentOfMax(user::User& user, int64_t percent);
+
 }  // namespace lonems::game::skill
 
 #endif  // LONEMS_GAME_SKILL_EXPLORER_MAGICIAN_CLERIC_H_

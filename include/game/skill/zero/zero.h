@@ -5,11 +5,24 @@
 #include <cstdint>
 #include <span>
 
+#include "game/skill/skill_id.h"
+
 namespace lonems::user {
 class User;
 }  // namespace lonems::user
 
+namespace lonems::game::field {
+class Field;
+}  // namespace lonems::game::field
+
+namespace lonems::game::combat {
+struct AttackTargetResult;
+}  // namespace lonems::game::combat
+
 namespace lonems::game::skill {
+
+inline constexpr int32_t kDualCombat =
+    SkillIdValue(SkillId::kZeroJrDualCombat1270);
 
 // SkillValues of Dual Combat 100001270
 inline constexpr size_t kZeroLastTagValue = 0;
@@ -33,6 +46,10 @@ inline constexpr size_t kZeroTwisterValue = 2;
 [[nodiscard]] bool IsZeroBetaSkill(int32_t skill_id);
 // is_match_skill 0xC6D710: whether a skill counts in this Zero form
 [[nodiscard]] bool IsZeroMatchSkill(bool beta, int32_t skill_id);
+
+[[nodiscard]] bool IsZeroUser(const user::User& user);
+[[nodiscard]] bool IsHitTarget(const field::Field& field,
+                               const combat::AttackTargetResult& target);
 
 // ZeroInfo bIsBeta: Beta is the main form
 [[nodiscard]] bool IsZeroBetaMain(const user::User& user);

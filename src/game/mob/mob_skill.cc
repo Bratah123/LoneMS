@@ -19,7 +19,9 @@
 #include "game/mob/mob_behavior.h"
 #include "game/mob/mob_stat_flag.h"
 #include "util/log.h"
+#include "util/numeric.h"
 #include "util/rng.h"
+#include "util/time.h"
 #include "wz/mob_info.h"
 #include "wz/skill_info.h"
 
@@ -39,8 +41,6 @@ constexpr int32_t kDefaultMobSkillEntryAction = 1;
 constexpr int32_t kMaxWireMobSkillValue = 0xFF;
 constexpr uint32_t kTargetInfoByteMask = 0xFF;
 constexpr uint32_t kTargetInfoLevelShift = 8;
-
-constexpr int32_t kPercent = 100;
 
 // 146 targetMobType 1 is the caster and 0 is unset. 2 targets its summoner
 constexpr int32_t kTargetMobTypeSelf = 1;
@@ -200,7 +200,6 @@ constexpr int32_t kMaxDeathMarkStack = 2;
 constexpr int32_t kPoisonValueMask = 0xFFFF;
 constexpr int32_t kMobSkillReasonSkillMask = 0xFFFF;
 constexpr int32_t kMobSkillReasonLevelShift = 16;
-constexpr int64_t kMillisPerSecond = 1000;
 // Distinct attack disease ids the startup coverage log lists
 constexpr size_t kDiseaseCoverageIds = 32;
 // Distinct missing MobSkill.img levels the startup coverage log lists
@@ -520,7 +519,7 @@ std::optional<stat::TemporaryStatEntry> MakeDiseaseStat(
       value = std::min(held->value + 1, cap);
     }
   }
-  const int64_t duration_ms = int64_t{data.time} * kMillisPerSecond;
+  const int64_t duration_ms = int64_t{data.time} * util::kMillisPerSecond;
   return stat::TemporaryStatEntry{
       .stat = disease->stat,
       .value = *value,
@@ -547,10 +546,10 @@ bool IsMobDiseaseActive(const stat::TemporaryStats& temporary,
 bool RollMobSkillProp(const wz::MobSkillLevelData& data, util::Rng* rng) {
   const int32_t prop =
       data.prop > 0 ? data.prop : constants::kDefaultMobSkillProp;
-  if (prop >= kPercent) {
+  if (prop >= util::kPercent32) {
     return true;
   }
-  return rng != nullptr && rng->NextInt(0, kPercent - 1) < prop;
+  return rng != nullptr && rng->NextInt(0, util::kPercent32 - 1) < prop;
 }
 
 size_t SelectMobSkillUsers(const std::span<const MobSkillTargetUser> users,
@@ -710,8 +709,8 @@ std::optional<MobSkillCommand> WzPickNextSkill(
   }
   util::Rng* rng = context.rng();
   if (!pick.skip_command_chance && !IsBossTemplate(mob.mob_template()) &&
-      (rng == nullptr ||
-       rng->NextInt(0, kPercent - 1) >= constants::kMobSkillCommandChance)) {
+      (rng == nullptr || rng->NextInt(0, util::kPercent32 - 1) >=
+                             constants::kMobSkillCommandChance)) {
     return std::nullopt;
   }
   std::array<Candidate, constants::kMaxMobSkillSlots> best{};
@@ -820,7 +819,8 @@ MobSkillPlan PlanMobSkill(const Mob& caster, const MobSkillCast& cast,
       }
       // prop is the chance the status lands on the caster, 146 only has one
       if (data->prop > 0 &&
-          (rng == nullptr || rng->NextInt(0, kPercent - 1) >= data->prop)) {
+          (rng == nullptr ||
+           rng->NextInt(0, util::kPercent32 - 1) >= data->prop)) {
         return plan;
       }
       add_target(caster.object_id(), 0);

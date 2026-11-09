@@ -162,6 +162,12 @@ struct SummonedBounds {
   [[nodiscard]] bool Contains(int32_t x, int32_t y, int32_t slack) const;
 };
 
+// CSummoned::Init(CInPacket) 0xD61960 dwShowMobID and bFlyMob: the mob look
+struct SummonedShowMob {
+  uint32_t template_id = 0;
+  bool fly = false;
+};
+
 // Where a new summon goes, from the CP 229 tail
 struct SummonedPosition {
   int16_t x = 0;
@@ -220,6 +226,11 @@ class Summoned {
     return bounds_;
   }
   void set_bounds(const SummonedBounds& bounds) { bounds_ = bounds; }
+  // PrepareActionLayer 0xD4FBA0 draws the summon as this mob when nonzero
+  void set_show_mob(const SummonedShowMob& show_mob) {
+    show_mob_id_ = show_mob.template_id;
+    fly_mob_ = show_mob.fly;
+  }
   // CSummoned::Init 0xD602F0 sets both from x for an HP decoy, 0 for none
   [[nodiscard]] int32_t hp() const { return hp_; }
   [[nodiscard]] int32_t max_hp() const { return max_hp_; }

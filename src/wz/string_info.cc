@@ -9,22 +9,13 @@
 #include <utility>
 #include <vector>
 
+#include "util/numeric.h"
 #include "wz/game_data.h"
 #include "wz/wz_package.h"
 
 namespace lonems::wz {
 
 namespace {
-
-std::optional<int32_t> ParseId(const std::string_view text) {
-  int32_t value = 0;
-  const auto [end, error] =
-      std::from_chars(text.data(), text.data() + text.size(), value);
-  if (error != std::errc{} || end != text.data() + text.size()) {
-    return std::nullopt;
-  }
-  return value;
-}
 
 enum class NameLength : uint8_t { kAny, kShort, kLong };
 
@@ -43,7 +34,7 @@ void AddEntries(std::vector<StringEntry>& entries, WzProperty dir,
         (length == NameLength::kLong && !is_long)) {
       continue;
     }
-    if (const std::optional<int32_t> id = ParseId(entry.name())) {
+    if (const std::optional<int32_t> id = util::ParseInt32(entry.name())) {
       entries.push_back({.id = *id,
                          .text = entry[text_key].GetString(),
                          .detail = entry[detail_key].GetString()});

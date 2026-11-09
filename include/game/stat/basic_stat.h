@@ -18,7 +18,8 @@ class CharacterData;
 }
 namespace lonems::game::skill {
 class SkillValues;
-}
+enum class SkillId : int32_t;
+}  // namespace lonems::game::skill
 namespace lonems::wz {
 class ItemOptionLevelData;
 class ItemTemplate;
@@ -31,6 +32,20 @@ namespace lonems::game::stat {
 
 class SecondaryStat;
 class TemporaryStats;
+
+// BasicStat::SetFrom 0xD22540, SecondaryStat::SetFrom 0xD1F470 NonBP arrays
+inline constexpr uint8_t kStatNonBpArray = 8;
+inline constexpr uint8_t kAndroidNonBpStatArray = 2;
+// SetFrom reads NonBP array 5 only for a Zero beta
+inline constexpr uint8_t kZeroNonBpStatArray = 5;
+inline constexpr uint8_t kNoStatNonBpArray6 = 6;
+// GW_ItemSlotEquip::IsSocketStateSet 0x6DAC00: bit 0x10 << i, socket i filled
+inline constexpr int32_t kNonBpFilledSocketFlag = 0x10;
+// CAvatar::IsShiedEquiped 0xD43A10 tests the visible item id / 10000
+inline constexpr int32_t kEquipCategoryDivisor = 10'000;
+
+[[nodiscard]] wz::SkillLevelData LearnedLevelData(
+    const character::CharacterData& character, skill::SkillId skill_id);
 
 // CSkillInfo::GetSkillLevel 0xCDA730 sets the entry for an unlearned skill too
 struct LearnedSkill {

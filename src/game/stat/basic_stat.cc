@@ -88,15 +88,6 @@ constexpr int32_t kMaxBasicHpHighPvpMode = 10'000'000;
 constexpr int32_t kSpiritLinkMaxHpMpFlag = 0x4;
 // BasicStat::SetFrom 0xD22540 never takes SpiritLink's rate from this reason
 constexpr SkillId kSpiritLinkExcludedReason = SkillId::kMercedes2SpiritSurge;
-// BasicStat::SetFrom 0xD22540 NonBP loop: array 8 adds rates and options,
-// the others their stats. It skips arrays 2 and 6, and reads 5 only for a Zero
-// beta
-constexpr uint8_t kStatNonBpArray = 8;
-constexpr uint8_t kAndroidNonBpStatArray = 2;
-constexpr uint8_t kZeroNonBpStatArray = 5;
-constexpr uint8_t kNoStatNonBpArray6 = 6;
-// GW_ItemSlotEquip::IsSocketStateSet 0x6DAC00: bit 0x10 << i, socket i filled
-constexpr int32_t kNonBpFilledSocketFlag = 0x10;
 // CUserLocal::ApplyItemOption 0x14DC9A0 reads the soul at raw -11 only
 constexpr int16_t kAttackSoulPosition = -11;
 // UpdatePassiveSkillData 0x152C360 reads mCharacterPotentialSkill keys 1 to 3
@@ -119,7 +110,6 @@ constexpr auto kStarForceHpPerChuc =
     std::to_array<int32_t>({60, 85, 110, 135, 160});
 // BasicStat::GetTotalCHUC 0xD0F570 walks equip positions 0 to -64
 constexpr int16_t kLastChucPosition = -64;
-constexpr int32_t kEquipCategoryDivisor = 10'000;
 
 // CSkillInfo::GetMultilateralBuff 0xCE1670 skills, in its order
 constexpr auto kMultilateralSkills = std::to_array<SkillId>({
@@ -342,16 +332,6 @@ int32_t TraitHpMp(const int32_t trait_level) {
   return trait_level / kTraitHpMpLevelStep * kTraitHpMpPerStep;
 }
 
-wz::SkillLevelData LearnedLevelData(const CharacterData& character,
-                                    const SkillId skill_id) {
-  const skill::SkillLevel level =
-      skill::GetSkillLevel(character, skill::SkillIdValue(skill_id));
-  if (level.entry == nullptr || level.level <= 0) {
-    return {};
-  }
-  return level.entry->GetLevelData(level.level);
-}
-
 // 0x5B15E0, named is_kinesis_job in the IDB, tests for Kanna in v162.4
 bool IsKannaJob(const int32_t job) {
   return job::IsJobBranch(job, job::Job::kKanna) ||
@@ -508,6 +488,16 @@ void ApplySocketOption(BasicStat& basic, BasicStatRateOption& rate,
 }
 
 }  // namespace
+
+wz::SkillLevelData LearnedLevelData(const CharacterData& character,
+                                    const SkillId skill_id) {
+  const skill::SkillLevel level =
+      skill::GetSkillLevel(character, skill::SkillIdValue(skill_id));
+  if (level.entry == nullptr || level.level <= 0) {
+    return {};
+  }
+  return level.entry->GetLevelData(level.level);
+}
 
 bool IsNoPotentialFieldtype(const wz::ItemTemplate* item,
                             const int32_t field_type) {

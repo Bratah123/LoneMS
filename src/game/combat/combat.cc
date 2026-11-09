@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
+#include <cstddef>
 #include <cstdint>
 #include <cstdlib>
 #include <expected>
@@ -14,6 +15,8 @@
 
 #include "game/character/character_data.h"
 #include "game/character/new_character.h"
+#include "game/combat/calc_damage/calc_damage_pvm.h"
+#include "game/combat/grenade.h"
 #include "game/constants/combat_constants.h"
 #include "game/inventory/inventory.h"
 #include "game/item/body_part.h"
@@ -28,6 +31,7 @@
 #include "game/stat/secondary_stat.h"
 #include "game/stat/temporary_stat.h"
 #include "net/packet.h"
+#include "util/numeric.h"
 #include "wz/mob_info.h"
 #include "wz/skill_info.h"
 
@@ -51,10 +55,6 @@ bool IsLarknessDigitSkill(const int32_t skill_id, const int32_t digit) {
   return (job::IsJobBranch(root, job::Job::kLuminous) ||
           root == job::JobId(job::Job::kLuminousJr)) &&
          skill_id / kLarknessDigitDivisor % kLarknessDigitModulo == digit;
-}
-
-bool IsSkill(const int32_t skill_id, const skill::SkillId id) {
-  return skill_id == skill::SkillIdValue(id);
 }
 
 // is_super_nova_skill 0xC6CB90
@@ -352,7 +352,6 @@ constexpr uint8_t kLowSevenBits = 0x7F;
 constexpr int kTargetCountShift = 4;
 constexpr uint8_t kCountMask = 0x0F;
 
-constexpr int64_t kPercent = 100;
 constexpr int64_t kPrimaryStatFactor = 4;
 
 constexpr std::array<stat::CharacterTemporaryStat, 3> kPadBuffs = {
@@ -819,6 +818,12 @@ constexpr size_t kMistPointBytes = 5;
 constexpr uint8_t kNoDragon = 0;
 constexpr uint8_t kHasDragon = 1;
 
+// TryDoingMagicAttack 0x150341D writes the LP 619 key for this explosion
+bool IsKeyedExplosionSkill(const int32_t skill_id) {
+  return skill_id ==
+         skill::SkillIdValue(skill::SkillId::kUnknownFlameWizard2Skill29);
+}
+
 // 0x1503384-0x1503418: u8 has_dragon, then the dragon's GetPos when 1
 bool DecodeDragonTail(net::InPacket& packet, AttackRequest& request) {
   // A sender may end at the point, whose condition is inside the VM
@@ -990,8 +995,10 @@ AttackDecodeResult AttackRequest::Decode(net::InPacket& packet,
   point_x = static_cast<int16_t>(packet.Decode2());
   point_y = static_cast<int16_t>(packet.Decode2());
   has_attack_point = !packet.failed();
+  // TryDoingMagicAttackByGrenade 0x1511F20 writes the grenade's point there
   if (has_attack_point && !IsScreenCenterAttackSkill(skill_id) &&
-      !IsSuperNovaSkill(skill_id) && skill_id != kZeroAirRiotShockWave) {
+      !IsSuperNovaSkill(skill_id) && skill_id != kZeroAirRiotShockWave &&
+      GetGrenadeChainSourceSkill(skill_id) == 0) {
     has_user_position = true;
     user_x = point_x;
     user_y = point_y;
@@ -999,6 +1006,10 @@ AttackDecodeResult AttackRequest::Decode(net::InPacket& packet,
   if (!packet.failed() && type == AttackType::kMagic) {
     if (!DecodeDragonTail(packet, *this)) {
       return AttackDecodeResult::kMalformed;
+    }
+    if (IsKeyedExplosionSkill(skill_id) &&
+        packet.remaining() >= sizeof(uint32_t)) {
+      explosion_key = packet.Decode4();
     }
     DecodeMistTail(packet, *this);
     DecodeSoulShearTail(packet, *this);
@@ -1056,6 +1067,66 @@ AttackDecodeResult AttackRequest::DecodeAreaDot(net::InPacket& packet) {
   return packet.failed() || packet.remaining() != 0
              ? AttackDecodeResult::kMalformed
              : AttackDecodeResult::kDecoded;
+}
+
+// CUserLocal::TryDoingForceAtomAttack_NonTarget 0x15178D0
+AttackDecodeResult AttackRequest::DecodeNonTargetForceAtom(
+    net::InPacket& packet) {
+  type = AttackType::kMagic;
+  non_target_force_atom = true;
+  const auto atom_skill_id = static_cast<int32_t>(packet.Decode4());
+  force_atom_create_time = packet.Decode4();
+  const uint32_t mob_count = packet.Decode4();
+  field_key = packet.Decode1();
+  const uint8_t mask = packet.Decode1();
+  hit_count = mask & kCountMask;
+  target_count = (mask >> kTargetCountShift) & kCountMask;
+  skill_id = static_cast<int32_t>(packet.Decode4());
+  skill_level = packet.Decode1();
+  [[maybe_unused]] const uint8_t unknown_after_level = packet.Decode1();
+  skill_crc = packet.Decode4();
+  if (IsZeroSkill(skill_id)) {
+    zero_tag = packet.Decode1();
+  }
+  option = packet.Decode1();
+  option2 = packet.Decode1();
+  const uint16_t action_word = packet.Decode2();
+  action = action_word & kActionMask;
+  left = (action_word >> kLeftShift) != 0;
+  weapon_crc = packet.Decode4();
+  action_type = packet.Decode1();
+  attack_speed = packet.Decode1();
+  update_time = packet.Decode4();
+  unknown_after_time = packet.Decode4();
+  [[maybe_unused]] const uint32_t unknown_after_area = packet.Decode4();
+  if (packet.failed() || atom_skill_id != skill_id ||
+      mob_count != target_count || target_count == 0) {
+    return AttackDecodeResult::kMalformed;
+  }
+  for (uint8_t index = 0; index < target_count; ++index) {
+    if (!DecodeTarget(packet, hit_count, false, targets[index])) {
+      return AttackDecodeResult::kMalformed;
+    }
+  }
+  point_x = static_cast<int16_t>(packet.Decode2());
+  point_y = static_cast<int16_t>(packet.Decode2());
+  has_attack_point = !packet.failed();
+  has_user_position = has_attack_point;
+  user_x = point_x;
+  user_y = point_y;
+  return packet.failed() || packet.remaining() != 0
+             ? AttackDecodeResult::kMalformed
+             : AttackDecodeResult::kDecoded;
+}
+
+bool FlameOrbRequest::Decode(net::InPacket& packet) {
+  // 0x153A1A0: the held arrow key or the facing, left right up down
+  constexpr uint16_t kLastDirection = 3;
+  skill_id = static_cast<int32_t>(packet.Decode4());
+  skill_level = packet.Decode1();
+  direction = packet.Decode2();
+  return !packet.failed() && packet.remaining() == 0 &&
+         direction <= kLastDirection;
 }
 
 int32_t GetBulletItemId(const character::CharacterData& character,
@@ -1207,6 +1278,167 @@ std::optional<ForceAtomRewards::Reward> ForceAtomRewards::Take(
     return std::nullopt;
   }
   return reward;
+}
+
+void NonTargetForceAtomPermits::Issue(const Permit& permit) {
+  if (count_ == permits_.size()) {
+    std::ranges::rotate(permits_, permits_.begin() + 1);
+    --count_;
+  }
+  permits_[count_++] = Held{.permit = permit, .mobs = {}, .mob_count = 0};
+}
+
+void NonTargetForceAtomPermits::DropExpired(
+    const std::chrono::steady_clock::time_point now) {
+  const std::span<Held> held = std::span(permits_).first(count_);
+  const auto [first, last] = std::ranges::remove_if(
+      held, [now](const Held& entry) { return entry.permit.expire < now; });
+  count_ -= static_cast<size_t>(last - first);
+}
+
+size_t NonTargetForceAtomPermits::CountLive(
+    const int32_t skill_id, const std::chrono::steady_clock::time_point now) {
+  DropExpired(now);
+  return static_cast<size_t>(std::ranges::count_if(
+      std::span(permits_).first(count_), [skill_id](const Held& entry) {
+        return entry.permit.skill_id == skill_id;
+      }));
+}
+
+std::expected<int32_t, std::string_view> NonTargetForceAtomPermits::TakeHit(
+    const int32_t skill_id, const uint32_t create_time,
+    const std::span<const AttackTarget> targets,
+    const std::chrono::steady_clock::time_point now) {
+  DropExpired(now);
+  const std::span<Held> live = std::span(permits_).first(count_);
+  const auto found = std::ranges::find_if(live, [&](const Held& entry) {
+    return entry.permit.skill_id == skill_id &&
+           entry.permit.create_time == create_time;
+  });
+  if (found == live.end()) {
+    return std::unexpected(
+        std::string_view("no live atom of that create time"));
+  }
+  Held& atom = *found;
+  if (std::cmp_greater(targets.size(), atom.permit.hits_left)) {
+    return std::unexpected(
+        std::string_view("more hits than the atom has left"));
+  }
+  std::array<HitMob, constants::kMaxNonTargetForceAtomHitMobs> mobs = atom.mobs;
+  size_t mob_count = atom.mob_count;
+  for (const AttackTarget& target : targets) {
+    const std::span<const HitMob> hit = std::span(mobs).first(mob_count);
+    const auto found_mob =
+        std::ranges::find(hit, target.mob_id, &HitMob::mob_id);
+    auto index = static_cast<size_t>(found_mob - hit.begin());
+    if (found_mob == hit.end()) {
+      if (std::cmp_greater_equal(mob_count, atom.permit.max_mobs) ||
+          mob_count == mobs.size()) {
+        return std::unexpected(
+            std::string_view("more mobs than the atom hits"));
+      }
+      index = mob_count++;
+      mobs[index] = HitMob{.mob_id = target.mob_id, .hits = 0};
+    }
+    if (++mobs[index].hits > atom.permit.max_hits_per_mob) {
+      return std::unexpected(std::string_view("a mob hit past its limit"));
+    }
+  }
+  atom.mobs = mobs;
+  atom.mob_count = mob_count;
+  atom.permit.hits_left -= static_cast<int32_t>(targets.size());
+  return atom.permit.reach;
+}
+
+void NonTargetForceAtomPermits::Drop(const uint32_t key) {
+  const std::span<Held> held = std::span(permits_).first(count_);
+  const auto found = std::ranges::find_if(
+      held, [key](const Held& entry) { return entry.permit.key == key; });
+  if (found == held.end()) {
+    return;
+  }
+  std::ranges::rotate(found, found + 1, held.end());
+  --count_;
+}
+
+void ExplosionTickets::DropExpired(
+    const std::chrono::steady_clock::time_point now) {
+  const std::span<Ticket> held = std::span(tickets_).first(count_);
+  const auto [first, last] = std::ranges::remove_if(
+      held, [now](const Ticket& ticket) { return ticket.expire < now; });
+  count_ -= static_cast<size_t>(last - first);
+}
+
+void ExplosionTickets::Arm(
+    const int32_t skill_id, const uint32_t mob_id,
+    const std::chrono::steady_clock::time_point not_before,
+    const std::chrono::steady_clock::time_point expire,
+    const std::chrono::steady_clock::time_point now) {
+  DropExpired(now);
+  const std::span<Ticket> held = std::span(tickets_).first(count_);
+  const auto [first, last] =
+      std::ranges::remove_if(held, [&](const Ticket& ticket) {
+        return ticket.skill_id == skill_id && ticket.mob_id == mob_id &&
+               ticket.key == 0;
+      });
+  count_ -= static_cast<size_t>(last - first);
+  if (count_ == tickets_.size()) {
+    const std::span<const Ticket> full = std::span(tickets_).first(count_);
+    const auto armed = std::ranges::find(full, uint32_t{0}, &Ticket::key);
+    std::ignore = Remove(
+        armed == full.end() ? 0 : static_cast<size_t>(armed - full.begin()));
+  }
+  tickets_[count_++] = Ticket{.skill_id = skill_id,
+                              .mob_id = mob_id,
+                              .key = 0,
+                              .point = {},
+                              .not_before = not_before,
+                              .expire = expire};
+}
+
+std::optional<uint32_t> ExplosionTickets::Issue(
+    const int32_t skill_id, const uint32_t mob_id, const AttackPoint point,
+    const std::chrono::steady_clock::time_point now,
+    const std::chrono::steady_clock::time_point expire) {
+  DropExpired(now);
+  const std::span<Ticket> held = std::span(tickets_).first(count_);
+  const auto found = std::ranges::find_if(held, [&](const Ticket& ticket) {
+    return ticket.skill_id == skill_id && ticket.mob_id == mob_id &&
+           ticket.key == 0 && now >= ticket.not_before;
+  });
+  if (found == held.end()) {
+    return std::nullopt;
+  }
+  do {
+    ++next_key_;
+  } while (next_key_ == 0 || next_key_ == kExplosionGoneMobKey);
+  found->key = next_key_;
+  found->point = point;
+  found->expire = expire;
+  return found->key;
+}
+
+std::optional<AttackPoint> ExplosionTickets::Take(
+    const int32_t skill_id, const uint32_t key,
+    const std::chrono::steady_clock::time_point now) {
+  DropExpired(now);
+  const std::span<Ticket> held = std::span(tickets_).first(count_);
+  const auto found = std::ranges::find_if(held, [&](const Ticket& ticket) {
+    return ticket.key != 0 && ticket.key == key && ticket.skill_id == skill_id;
+  });
+  if (found == held.end()) {
+    return std::nullopt;
+  }
+  return Remove(static_cast<size_t>(found - held.begin()));
+}
+
+AttackPoint ExplosionTickets::Remove(const size_t index) {
+  const std::span<Ticket> held = std::span(tickets_).first(count_);
+  const AttackPoint point = held[index].point;
+  std::ranges::rotate(held.subspan(index),
+                      held.begin() + static_cast<std::ptrdiff_t>(index + 1));
+  --count_;
+  return point;
 }
 
 std::string_view BulletErrorName(const BulletError error) {
@@ -1454,10 +1686,11 @@ int64_t GetProvisionalMaxDamage(const AttackerStat& attacker,
   const int64_t attack = constants::kProvisionalBareHandAttack +
                          std::max(attacker.pad, attacker.mad);
   const int64_t skill_percent =
-      skill.valid() ? std::max<int64_t>(kPercent, skill.damage()) : kPercent;
-  const int64_t bound = stats * kPrimaryStatFactor * attack / kPercent *
-                        skill_percent / kPercent *
-                        (kPercent + attacker.damage_r) / kPercent *
+      skill.valid() ? std::max<int64_t>(util::kPercent, skill.damage())
+                    : util::kPercent;
+  const int64_t bound = stats * kPrimaryStatFactor * attack / util::kPercent *
+                        skill_percent / util::kPercent *
+                        (util::kPercent + attacker.damage_r) / util::kPercent *
                         constants::kProvisionalDamageHeadroom;
   return std::clamp<int64_t>(bound, 1, constants::kMaxDamageLine);
 }

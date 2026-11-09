@@ -26,6 +26,7 @@
 #include "net/client_socket.h"
 #include "net/packets/user/user_packet.h"
 #include "user/user.h"
+#include "util/numeric.h"
 #include "wz/skill_info.h"
 
 namespace lonems::game::skill {
@@ -44,7 +45,6 @@ constexpr int32_t kComboPerStack = 10;
 constexpr int32_t kComboTickBaseMs = 3500;
 constexpr int32_t kComboTickComboDivisor = 5;
 constexpr int32_t kComboTickMinMs = 600;
-constexpr int64_t kPercent = 100;
 // The skills whose x caps the ComboAbilityBuff stacks a reader takes
 constexpr std::array kComboStackReaders = {
     SkillId::kAranComboAbility,
@@ -58,17 +58,13 @@ enum class ComboAnswer : uint8_t {
   kComboRecharge,
 };
 
-[[nodiscard]] int32_t Job(const user::User& user) {
-  return user.character_data().character_stat().job;
-}
-
 [[nodiscard]] bool IsComboSourceFor(const user::User& user,
                                     const wz::SkillEntry& skill) {
-  return skill.skill_id() == GetComboSourceSkill(Job(user));
+  return skill.skill_id() == GetComboSourceSkill(JobOf(user));
 }
 
 [[nodiscard]] bool HasComboSource(const user::User& user) {
-  return user.GetLearnedSkill(GetComboSourceSkill(Job(user))).learned();
+  return user.GetLearnedSkill(GetComboSourceSkill(JobOf(user))).learned();
 }
 
 [[nodiscard]] int64_t NowMillis() {
@@ -132,7 +128,7 @@ void SyncComboAbilityBuff(user::User& user) {
     }
     return;
   }
-  const int32_t source = GetComboSourceSkill(Job(user));
+  const int32_t source = GetComboSourceSkill(JobOf(user));
   if (current != nullptr && current->reason == source &&
       ComboStacks(current->value, cap) == stacks) {
     return;
@@ -264,11 +260,11 @@ void OnDecay(user::User& user, const wz::SkillEntry& skill,
       !TickDue(user, NowMillis())) {
     return;
   }
-  const int32_t pct = Job(user) == JobId(Job::kLegend)
+  const int32_t pct = JobOf(user) == JobId(Job::kLegend)
                           ? 0
                           : std::max(skill.GetLevelData(level).s(), 1);
-  const auto dec =
-      static_cast<int32_t>(pct > 0 ? int64_t{pct} * combo / kPercent + 1 : 1);
+  const auto dec = static_cast<int32_t>(
+      pct > 0 ? int64_t{pct} * combo / util::kPercent + 1 : 1);
   SetCombo(user, combo - dec);
   SyncComboAbilityBuff(user);
 }

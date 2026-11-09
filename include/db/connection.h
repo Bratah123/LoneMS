@@ -16,6 +16,7 @@
 #include <tuple>
 #include <type_traits>
 #include <utility>
+#include <vector>
 
 #include "db/statements.h"
 #include "util/fixed_string.h"
@@ -380,6 +381,43 @@ class Connection {
   std::unique_ptr<MYSQL, internal::MysqlCloser> mysql_;
   std::array<Statement, kStatementCount> statements_;
 };
+
+template <typename Row>
+[[nodiscard]] Status ReadAll(Rows& rows, std::vector<Row>& out) {
+  for (;;) {
+    Row row;
+    auto found = rows.NextRow(row);
+    if (!found) {
+      return std::unexpected(std::move(found.error()));
+    }
+    if (!*found) {
+      return {};
+    }
+    out.push_back(row);
+  }
+}
+
+template <typename Row, typename... Params>
+[[nodiscard]] Result<std::vector<Row>> QueryRows(Connection& connection,
+                                                 const StatementId id,
+                                                 const Params&... params) {
+  auto rows = connection.statement(id).Query(params...);
+  if (!rows) {
+    return std::unexpected(std::move(rows.error()));
+  }
+  std::vector<Row> result;
+  while (true) {
+    Row row;
+    auto found = rows->NextRow(row);
+    if (!found) {
+      return std::unexpected(std::move(found.error()));
+    }
+    if (!*found) {
+      return result;
+    }
+    result.push_back(std::move(row));
+  }
+}
 
 }  // namespace lonems::db
 

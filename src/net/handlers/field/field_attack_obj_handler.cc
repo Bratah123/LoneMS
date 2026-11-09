@@ -13,16 +13,6 @@
 
 namespace lonems::server {
 
-namespace {
-
-void LogMalformed(const ChannelServer& server, const user::User& user,
-                  const std::string_view request) {
-  util::LogWarn("[{}] {} {} refused: malformed", server.name(),
-                user.character_id(), request);
-}
-
-}  // namespace
-
 // CUserLocal::RequestCreateArrowFlaterObj 0x149CE60
 LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kRequestArrowPlaterObj) {
   game::field::Field* field = client.field();

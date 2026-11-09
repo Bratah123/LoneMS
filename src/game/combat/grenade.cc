@@ -7,7 +7,9 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <limits>
+#include <optional>
 #include <span>
 
 #include "game/combat/combat.h"
@@ -36,6 +38,27 @@ constexpr auto kGrenadeExplosions = std::to_array<GrenadeExplosion>({
      .explosion = skill::SkillId::kUnknownCannonShooter2Skill7},
 });
 
+struct GrenadeChain {
+  skill::SkillId grenade;
+  skill::SkillId chain;
+  std::chrono::milliseconds interval;
+};
+// CGrenade::Update 0x8DA3C0: TryDoingMagicAttackByGrenade every 1000 ms
+constexpr auto kGrenadeChains = std::to_array<GrenadeChain>({
+    {.grenade = skill::SkillId::kFlameWizard4BlazingExtinction1001,
+     .chain = skill::SkillId::kFlameWizard4BlazingExtinction11,
+     .interval = std::chrono::milliseconds{1000}},
+});
+
+[[nodiscard]] const GrenadeChain* FindGrenadeChain(
+    const int32_t chain_skill_id) {
+  const auto* const found = std::ranges::find_if(
+      kGrenadeChains, [chain_skill_id](const GrenadeChain& chain) {
+        return skill::SkillIdValue(chain.chain) == chain_skill_id;
+      });
+  return found != kGrenadeChains.end() ? found : nullptr;
+}
+
 }  // namespace
 
 std::chrono::milliseconds GrenadeLife(const int32_t skill_id,
@@ -56,6 +79,11 @@ int32_t GetGrenadeExplosionSkill(const int32_t skill_id) {
   return found != kGrenadeExplosions.end()
              ? skill::SkillIdValue(found->explosion)
              : 0;
+}
+
+int32_t GetGrenadeChainSourceSkill(const int32_t skill_id) {
+  const GrenadeChain* chain = FindGrenadeChain(skill_id);
+  return chain != nullptr ? skill::SkillIdValue(chain->grenade) : 0;
 }
 
 bool IsGrenadeExplosionSkill(const int32_t skill_id) {
@@ -210,6 +238,35 @@ std::optional<uint32_t> GrenadeSlots::TakeExplosion(
     }
   }
   return std::nullopt;
+}
+
+std::optional<Grenade> GrenadeSlots::TakeChain(
+    const int32_t chain_skill_id, const std::optional<int32_t> near_x,
+    const GrenadeClock::time_point now) {
+  const GrenadeChain* chain = FindGrenadeChain(chain_skill_id);
+  if (chain == nullptr) {
+    return std::nullopt;
+  }
+  const GrenadeClock::duration gap =
+      chain->interval - constants::kGrenadeChainSlack;
+  Grenade* best = nullptr;
+  for (size_t i = 0; i < count_; ++i) {
+    Grenade& grenade = grenades_[i];
+    if (grenade.skill_id != skill::SkillIdValue(chain->grenade) ||
+        now > grenade.expires ||
+        (grenade.last_chain && now - *grenade.last_chain < gap)) {
+      continue;
+    }
+    if (best == nullptr || (near_x && std::abs(grenade.x - *near_x) <
+                                          std::abs(best->x - *near_x))) {
+      best = &grenade;
+    }
+  }
+  if (best == nullptr) {
+    return std::nullopt;
+  }
+  best->last_chain = now;
+  return *best;
 }
 
 bool GrenadeSlots::Remove(const uint32_t key) {

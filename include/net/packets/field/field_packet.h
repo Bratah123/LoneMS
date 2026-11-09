@@ -194,6 +194,12 @@ struct FieldBlind {
     std::span<const uint32_t> targets, int32_t skill_id,
     std::span<const game::combat::ForceAtomInfo> atoms);
 
+// LP 411 type 17: a CForceAtom_NonTargetAttack out to its arrive point and back
+[[nodiscard]] OutPacket CreateNonTargetForceAtom(
+    uint32_t character_id, int32_t skill_id,
+    const game::combat::ForceAtomInfo& atom, int32_t arrive_direction,
+    int32_t arrive_distance);
+
 // LP 411 by a mob of a one target type with no tail, such as type 4
 [[nodiscard]] OutPacket CreateMobForceAtomToMob(
     uint32_t character_id, uint32_t mob_id, game::combat::ForceAtomType type,

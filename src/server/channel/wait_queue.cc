@@ -27,11 +27,11 @@ namespace lonems::server {
 
 namespace {
 
-namespace packets = net::packets::wait_queue;
-using packets::BossPartyCheckResult;
-using packets::WaitQueueNotice;
-using packets::WaitQueueRefuseReason;
-using packets::WaitQueueReponseType;
+namespace wait_queue_packets = net::packets::wait_queue;
+using wait_queue_packets::BossPartyCheckResult;
+using wait_queue_packets::WaitQueueNotice;
+using wait_queue_packets::WaitQueueRefuseReason;
+using wait_queue_packets::WaitQueueReponseType;
 
 constexpr size_t kMaxGroupSize = world::party::kMaxPartyMembers;
 // A type 8 without a field clears CWvsContext+30480, closing CUIWaitQueue
@@ -141,7 +141,7 @@ WaitQueueRefuseReason ToRefuseReason(const WaitQueueCheck check) {
 
 void SendRefuse(const user::User& user, const uint32_t queue_type,
                 const uint32_t queue_id, const WaitQueueCheck check) {
-  user.socket().SendPacket(packets::WaitQueueReponse(
+  user.socket().SendPacket(wait_queue_packets::WaitQueueReponse(
       user.character_id(), WaitQueueReponseType::kRefuse, queue_type, queue_id,
       WaitQueueNotice::kNone, ToRefuseReason(check), kNoWaitQueueField));
 }
@@ -233,7 +233,8 @@ void WaitQueue::CheckBossParty(user::User& user, const uint32_t queue_type,
     Group group;
     check = CheckGroup(user, *grade, group);
   }
-  user.socket().SendPacket(packets::BossPartyCheckDone(ToCheckResult(check)));
+  user.socket().SendPacket(
+      wait_queue_packets::BossPartyCheckDone(ToCheckResult(check)));
 }
 
 void WaitQueue::Register(user::User& user, const uint32_t queue_type,
@@ -293,7 +294,7 @@ void WaitQueue::Register(user::User& user, const uint32_t queue_type,
 void WaitQueue::Cancel(const user::User& user, const uint32_t queue_type,
                        const uint32_t queue_id) {
   if (!line_of_.contains(user.character_id())) {
-    user.socket().SendPacket(packets::WaitQueueReponse(
+    user.socket().SendPacket(wait_queue_packets::WaitQueueReponse(
         user.character_id(), WaitQueueReponseType::kClear, queue_type, queue_id,
         WaitQueueNotice::kNone, WaitQueueRefuseReason::kNone,
         kNoWaitQueueField));
@@ -583,7 +584,7 @@ void WaitQueue::Send(const uint32_t character_id, const Line& line,
   if (user == nullptr) {
     return;
   }
-  user->socket().SendPacket(packets::WaitQueueReponse(
+  user->socket().SendPacket(wait_queue_packets::WaitQueueReponse(
       character_id, type, line.queue_type, line.grade->waiting_queue_id, notice,
       WaitQueueRefuseReason::kNone, field_id));
 }

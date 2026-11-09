@@ -23,6 +23,7 @@
 #include "game/stat/temporary_stat.h"
 #include "user/user.h"
 #include "util/log.h"
+#include "util/numeric.h"
 #include "util/time.h"
 #include "wz/skill_info.h"
 
@@ -34,18 +35,10 @@ using combat::AttackGate;
 using combat::AttackGateResult;
 using stat::CharacterTemporaryStat;
 
-constexpr int64_t kPercent = 100;
 // The SkillValues of 31101002: the mob of the paid teleport, and until when
 constexpr size_t kChaosLockMobValue = 0;
 constexpr size_t kChaosLockDeadlineValue = 1;
 constexpr int32_t kChaosLock = SkillIdValue(SkillId::kDSlayer2ChaosLock);
-
-[[nodiscard]] int64_t SteadyMillis(
-    const std::chrono::steady_clock::time_point now) {
-  return std::chrono::duration_cast<std::chrono::milliseconds>(
-             now.time_since_epoch())
-      .count();
-}
 
 }  // namespace
 
@@ -72,7 +65,7 @@ LONEMS_SKILL_EVENT(SkillId::kDSlayer2Vengeance, SkillEvent::kMobHitReflected) {
   }
   const wz::SkillLevelData data = skill.GetLevelData(level);
   const int64_t by_hp = int64_t{std::min(hit.hit_damage, hit.hp_before_hit)} *
-                        data.y() / kPercent;
+                        data.y() / util::kPercent;
   const int64_t amount =
       std::min({int64_t{hit.damage}, by_hp,
                 mob->max_hp() / constants::kVengeanceReflectCapDivisor});
@@ -141,7 +134,7 @@ LONEMS_ATTACK_GATE(SkillId::kDSlayer2ChaosLock) {
     return AttackGate{.result = AttackGateResult::kAllow, .reason = {}};
   }
   user.ClearSkillValues(kChaosLock);
-  return AttackGate{.result = SteadyMillis(now) <= deadline
+  return AttackGate{.result = util::SteadyMillis(now) <= deadline
                                   ? AttackGateResult::kAllowFree
                                   : AttackGateResult::kAllow,
                     .reason = {}};

@@ -137,6 +137,8 @@ std::string_view SkillEventName(const SkillEvent event) {
       return "kZeroLastAssist";
     case SkillEvent::kMobExplosionStart:
       return "kMobExplosionStart";
+    case SkillEvent::kFlameOrbRequest:
+      return "kFlameOrbRequest";
     case SkillEvent::kCount:
       break;
   }

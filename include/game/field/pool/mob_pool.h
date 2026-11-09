@@ -101,7 +101,8 @@ struct MobCapacity {
 // Client CMobPool
 class MobPool {
  public:
-  void BuildGens(const wz::FieldTemplate& field_template);
+  void BuildGens(const wz::FieldTemplate& field_template,
+                 uint8_t channel_id = 0);
 
   [[nodiscard]] mob::Mob* Find(ObjectId object_id) {
     return mobs_.Find(object_id);
@@ -179,6 +180,8 @@ class MobPool {
   void NoteControllerChange(const mob::Mob& mob, uint32_t old_controller);
 
   ObjectSlots<mob::Mob> mobs_;
+  int32_t field_id_ = 0;
+  bool buffed_ = false;
   std::vector<MobGen> gens_;
   std::vector<uint32_t> refill_candidates_;
   std::vector<AliveRequirement> alive_requirements_;

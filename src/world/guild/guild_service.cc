@@ -44,8 +44,6 @@ namespace constants = game::constants;
 using packets::GuildResultType;
 
 constexpr int64_t kDayMillis = 86'400'000;
-constexpr int64_t kMillisPerSecond = 1000;
-constexpr int64_t kPercent = 100;
 // characters.name is ascii_general_ci, so names match case-insensitively
 constexpr size_t kNameKeyCapacity = 32;
 
@@ -715,11 +713,13 @@ void GuildService::AddCommitment(Guild& guild, GuildMemberState& member,
   }
   member.commitment = AddClamped(member.commitment, gained);
   member.day_commitment = AddClamped(member.day_commitment, gained);
-  member.igp = AddClamped(
-      member.igp, gained * constants::kGuildIgpPerCommitmentPercent / kPercent);
+  member.igp =
+      AddClamped(member.igp, gained * constants::kGuildIgpPerCommitmentPercent /
+                                 util::kPercent);
   member.commitment_inc_time = now;
-  guild.ggp = AddClamped(
-      guild.ggp, gained * constants::kGuildGgpPerCommitmentPercent / kPercent);
+  guild.ggp =
+      AddClamped(guild.ggp, gained * constants::kGuildGgpPerCommitmentPercent /
+                                util::kPercent);
   Broadcast(guild, packets::SetMemberCommitmentDone(guild.id, member));
   Broadcast(guild, packets::SetGgpDone(guild));
   AddPoint(guild, util::ClampToInt32(gained));
@@ -1723,7 +1723,8 @@ void GuildService::UseSkill(const uint32_t character_id, GuildSkillUse use) {
     PaySkillCost(*guild, *member, data.gp_con(), data.igp_con());
     if (game::skill::IsGuildMasterOnlySkill(skill_id)) {
       GuildSkillEntry cooled = *guild->FindSkill(skill_id);
-      cooled.date_expire = now + int64_t{data.cooltime()} * kMillisPerSecond;
+      cooled.date_expire =
+          now + int64_t{data.cooltime()} * util::kMillisPerSecond;
       guild->SetSkill(cooled);
       PersistSkill(*guild, cooled);
       Broadcast(*guild, packets::SetSkillDone(guild->id, cooled, character_id));
@@ -1912,24 +1913,23 @@ void GuildService::IncreaseMaxMembers(
                                 .change = db::GuildPaidChange::kMaxMemberNum,
                                 .max_member_num = max_member_num};
     guild->max_member_raise_pending = true;
-    SavePaidGuild(
-        character_id, paid, std::move(snapshot),
-        db::PendingMoneySource::kGuildMaxMembers,
-        constants::kGuildIncreaseMaxMembersMoney, std::move(failed),
-        [this, guild_id = guild->id, max_member_num](Guild* stored) {
-          if (Guild* raised = FindGuild(guild_id)) {
-            raised->max_member_raise_pending = false;
-          }
-          if (stored == nullptr) {
-            return;
-          }
-          stored->max_member_num =
-              std::max(stored->max_member_num, max_member_num);
-          util::LogInfo("[Guild] Guild {} now holds {} members.", stored->id,
-                        stored->max_member_num);
-          Broadcast(*stored, packets::IncMaxMemberNumDone(*stored));
-          SyncMemberships(*stored, false);
-        });
+    SavePaidGuild(character_id, paid, std::move(snapshot),
+                  db::PendingMoneySource::kGuildMaxMembers,
+                  constants::kGuildIncreaseMaxMembersMoney, std::move(failed),
+                  [this, guild_id = guild->id, max_member_num](Guild* stored) {
+                    if (Guild* raised = FindGuild(guild_id)) {
+                      raised->max_member_raise_pending = false;
+                    }
+                    if (stored == nullptr) {
+                      return;
+                    }
+                    stored->max_member_num =
+                        std::max(stored->max_member_num, max_member_num);
+                    util::LogInfo("[Guild] Guild {} now holds {} members.",
+                                  stored->id, stored->max_member_num);
+                    Broadcast(*stored, packets::IncMaxMemberNumDone(*stored));
+                    SyncMemberships(*stored, false);
+                  });
   });
 }
 

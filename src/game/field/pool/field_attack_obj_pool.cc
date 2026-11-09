@@ -23,6 +23,8 @@
 #include "net/packets/user/user_packet.h"
 #include "user/user.h"
 #include "util/log.h"
+#include "util/numeric.h"
+#include "util/time.h"
 #include "wz/field_attack_obj_info.h"
 #include "wz/skill_info.h"
 
@@ -86,9 +88,6 @@ constexpr auto kShotBodies = std::to_array<ShotBody>({
                                         &HeldKeydownBody::body_skill_id);
   return found != kHeldKeydownBodies.end() ? found : nullptr;
 }
-
-constexpr int64_t kMillisPerSecond = 1000;
-constexpr int64_t kPercent = 100;
 
 [[nodiscard]] bool IsWithin(const int64_t a, const int64_t b,
                             const int64_t slack) {
@@ -342,7 +341,7 @@ bool FieldAttackObjPool::OnB2BodyRequest(
       (int64_t{data.x()} * data.x()) + (int64_t{data.y()} * data.y());
   if (!IsWithin(request.vx, 0, constants::kMaxB2BodyVelocity) ||
       !IsWithin(request.vy, 0, constants::kMaxB2BodyVelocity) ||
-      std::abs(speed_squared - aimed_squared) * kPercent >
+      std::abs(speed_squared - aimed_squared) * util::kPercent >
           aimed_squared * constants::kB2BodySpeedSquaredSlackPercent) {
     drop("not the skill's speed");
     return false;
@@ -391,9 +390,9 @@ bool FieldAttackObjPool::TakeB2BodyAttack(
   const int64_t flown_ms =
       std::chrono::duration_cast<std::chrono::milliseconds>(now - body.created)
           .count();
-  const int64_t reach =
-      constants::kB2BodyTravelSlack +
-      (flown_ms * constants::kMaxB2BodyTravelPerSecond / kMillisPerSecond);
+  const int64_t reach = constants::kB2BodyTravelSlack +
+                        (flown_ms * constants::kMaxB2BodyTravelPerSecond /
+                         util::kMillisPerSecond);
   const bool in_reach = now <= body.attack_deadline &&
                         IsWithin(x, body.x, reach) &&
                         IsWithin(y, body.y, reach);

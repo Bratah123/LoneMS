@@ -8,6 +8,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -21,9 +22,17 @@ namespace lonems::game::character {
 class CharacterData;
 }  // namespace lonems::game::character
 
+namespace lonems::user {
+class User;
+}  // namespace lonems::user
+
 namespace lonems::game::mini_room {
 
 using constants::MiniRoomType;
+
+inline constexpr uint8_t kOwnerSlot = 0;
+
+[[nodiscard]] std::string_view NameOf(const user::User& user);
 
 // An offered or listed item. It stays in the owner's inventory, held
 struct HeldOffer {

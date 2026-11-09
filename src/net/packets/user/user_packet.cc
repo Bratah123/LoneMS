@@ -628,14 +628,18 @@ OutPacket UserBonusAttackRequest(const int32_t skill_id,
 
 OutPacket UserExplosionAttack(const int32_t skill_id, const int32_t x,
                               const int32_t y, const uint32_t mob_id,
-                              const int32_t attack_count) {
+                              const uint32_t key) {
   OutPacket packet(opcode::Server::kUserExplosionAttack);
   packet.Encode4(static_cast<uint32_t>(skill_id));
   packet.Encode4(static_cast<uint32_t>(x));
   packet.Encode4(static_cast<uint32_t>(y));
   packet.Encode4(mob_id);
-  packet.Encode4(static_cast<uint32_t>(attack_count));
+  packet.Encode4(key);
   return packet;
+}
+
+OutPacket FlameWizardElementFlameSummon() {
+  return OutPacket(opcode::Server::kFlameWizardElementFlameSummon);
 }
 
 OutPacket UserB2BodyResult(const uint32_t owner_id, const int32_t field_id,

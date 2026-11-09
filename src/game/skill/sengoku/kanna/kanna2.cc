@@ -33,6 +33,7 @@
 #include "net/packets/user/user_packet.h"
 #include "user/user.h"
 #include "util/log.h"
+#include "util/numeric.h"
 #include "util/time.h"
 #include "wz/skill_info.h"
 
@@ -44,7 +45,6 @@ using combat::AttackGate;
 using combat::AttackGateResult;
 using stat::CharacterTemporaryStat;
 
-constexpr int32_t kPercent = 100;
 constexpr int32_t kSoulBombSkill = SkillIdValue(SkillId::kKanna2SoulBomb);
 // 42001000 and its Skill.wz addAttack chain 42001005 -> 42001006
 constexpr std::array kShikigamiHauntingSkills = {
@@ -77,13 +77,6 @@ constexpr std::chrono::milliseconds kCharmSummonWindow{1000};
 constexpr size_t kMaxCharmPullTargets = 5;
 // Nimbus Curse's SkillValues: the mean line of the cast, for the cloud's dot
 constexpr size_t kNimbusCurseLineValue = 0;
-
-[[nodiscard]] int64_t SteadyMillis(
-    const std::chrono::steady_clock::time_point now) {
-  return std::chrono::duration_cast<std::chrono::milliseconds>(
-             now.time_since_epoch())
-      .count();
-}
 
 [[nodiscard]] int64_t PackPoint(const combat::AttackPoint& point) {
   return static_cast<int64_t>(
@@ -194,7 +187,7 @@ void ReflectFoxfire(user::User& user, const wz::SkillEntry& skill,
     return;
   }
   const int64_t by_hp = int64_t{std::min(hit.hit_damage, hit.hp_before_hit)} *
-                        skill.GetLevelData(level).x() / kPercent;
+                        skill.GetLevelData(level).x() / util::kPercent32;
   const int64_t amount =
       std::min({int64_t{hit.damage}, by_hp, mob->max_hp() / 2});
   if (amount < hit.damage) {
@@ -424,14 +417,14 @@ LONEMS_SKILL_EVENT(SkillId::kKanna2SoulBomb, SkillEvent::kAttackResolved) {
   }
   const auto now = std::chrono::steady_clock::now();
   const SoulBombTicket held = GetSoulBombTicket(user.skill_values());
-  const bool live =
-      held.expires_millis != 0 && SteadyMillis(now) <= held.expires_millis;
+  const bool live = held.expires_millis != 0 &&
+                    util::SteadyMillis(now) <= held.expires_millis;
   if (live && held.pending >= kMaxPendingSoulBombs) {
     return;
   }
   ticket.pending = live ? held.pending + 1 : 1;
   ticket.delay = kSoulBombHitDelay;
-  ticket.expires_millis = SteadyMillis(now + kSoulBombTicketLifetime);
+  ticket.expires_millis = util::SteadyMillis(now + kSoulBombTicketLifetime);
   StoreSoulBombTicket(user, ticket);
   user.socket().SendPacket(net::packets::user::UserSoulBombAttack(
       ticket.delay, ticket.point_list()));
@@ -441,7 +434,7 @@ LONEMS_SKILL_EVENT(SkillId::kKanna2SoulBomb, SkillEvent::kAttackResolved) {
 LONEMS_ATTACK_GATE(SkillId::kKanna2SoulBomb) {
   SoulBombTicket ticket = GetSoulBombTicket(user.skill_values());
   if (ticket.expires_millis == 0 || ticket.pending == 0 ||
-      SteadyMillis(now) > ticket.expires_millis) {
+      util::SteadyMillis(now) > ticket.expires_millis) {
     return AttackGate{.result = AttackGateResult::kRefuse,
                       .reason = "a Soul Bomb with no live LP 734"};
   }

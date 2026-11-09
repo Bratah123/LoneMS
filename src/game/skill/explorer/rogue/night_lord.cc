@@ -40,13 +40,6 @@ using stat::CharacterTemporaryStat;
 constexpr int32_t kBleedingToxinActive = 1;
 // Showdown's text: half the bonus on a boss
 constexpr int32_t kShowdownBossDivisor = 2;
-// FindParty 0x1531470 mirrors its rect while move action bit 0 is clear
-constexpr uint8_t kFacingLeftBit = 1;
-
-[[nodiscard]] bool IsFacingLeft(const user::User& user) {
-  return (user.position().move_action & kFacingLeftBit) != 0;
-}
-
 [[nodiscard]] int32_t HyperValue(const user::User& user, const SkillId hyper,
                                  int32_t (wz::SkillLevelData::*value)() const) {
   const stat::LearnedSkill learned = user.GetLearnedSkill(SkillIdValue(hyper));

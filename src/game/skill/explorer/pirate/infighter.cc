@@ -25,6 +25,7 @@
 #include "game/stat/temporary_stat.h"
 #include "user/user.h"
 #include "util/log.h"
+#include "util/numeric.h"
 #include "util/time.h"
 #include "wz/mob_info.h"
 #include "wz/skill_info.h"
@@ -35,8 +36,6 @@ namespace {
 
 using stat::CharacterTemporaryStat;
 
-constexpr int32_t kPercent = 100;
-constexpr int64_t kMillisPerSecond = 1000;
 // The 5100013 SkillValues slot, the steady ms of the next recovery
 constexpr size_t kPerseveranceReadyValue = 0;
 // Its text: Supercharge and Ultra Charge charge twice on a boss
@@ -289,15 +288,17 @@ LONEMS_SKILL_EVENT(SkillId::kInfighterPerseverance, SkillEvent::kFieldTick) {
   const wz::SkillLevelData data = skill.GetLevelData(level);
   std::ignore = user.SetSkillValue(
       skill.skill_id(), kPerseveranceReadyValue,
-      now_ms + (int64_t{std::max(data.w(), 1)} * kMillisPerSecond));
+      now_ms + (int64_t{std::max(data.w(), 1)} * util::kMillisPerSecond));
   const character::CharacterStat& stat = user.character_data().character_stat();
-  const int32_t hp = std::min(user.basic_stat().mhp * data.x() / kPercent,
-                              user.basic_stat().mhp - stat.hp);
+  const int32_t hp =
+      std::min(user.basic_stat().mhp * data.x() / util::kPercent32,
+               user.basic_stat().mhp - stat.hp);
   if (hp > 0) {
     user.IncHp(hp);
   }
-  const int32_t mp = std::min(user.basic_stat().mmp * data.x() / kPercent,
-                              user.basic_stat().mmp - stat.mp);
+  const int32_t mp =
+      std::min(user.basic_stat().mmp * data.x() / util::kPercent32,
+               user.basic_stat().mmp - stat.mp);
   if (mp > 0) {
     user.IncMp(mp);
   }

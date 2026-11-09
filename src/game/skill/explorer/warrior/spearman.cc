@@ -12,6 +12,7 @@
 #include "game/field/field.h"
 #include "game/mob/mob.h"
 #include "game/mob/mob_stat_flag.h"
+#include "game/skill/explorer/explorer.h"
 #include "game/skill/skill.h"
 #include "game/skill/skill_event.h"
 #include "game/skill/skill_handler.h"
@@ -22,6 +23,7 @@
 #include "game/summoned/summoned.h"
 #include "game/summoned/summoned_handler.h"
 #include "user/user.h"
+#include "util/numeric.h"
 #include "wz/skill_info.h"
 
 namespace lonems::game::skill {
@@ -30,11 +32,8 @@ namespace {
 
 using summoned::AssistType;
 
-constexpr int32_t kPercent = 100;
 // Spear Sweep has no prop or time, its description stuns for a moment
 constexpr std::chrono::milliseconds kSpearSweepStun{2000};
-// MobStat Stun n, which CMob only tests for nonzero
-constexpr int32_t kStunValue = 1;
 
 }  // namespace
 
@@ -48,14 +47,14 @@ void StunAttackTargets(user::User& user, const combat::AttackResult& result,
   }
   const field::FieldClock::time_point now = field::FieldClock::now();
   const mob::MobTemporaryStatEntry stun{.stat = mob::MobStatFlag::kStun,
-                                        .value = kStunValue,
+                                        .value = kSkillMobStatusActive,
                                         .reason = skill_id,
                                         .expire = now + duration};
   for (const combat::AttackTargetResult& target : result.target_list()) {
     const mob::Mob* mob = field->mob_pool().Find(target.mob_id);
     if (target.killed || mob == nullptr || mob->dead() ||
         mob->mob_template().boss() != 0 ||
-        field->rng()->NextInt(0, kPercent - 1) >= prop) {
+        field->rng()->NextInt(0, util::kPercent32 - 1) >= prop) {
       continue;
     }
     std::ignore =
@@ -65,7 +64,8 @@ void StunAttackTargets(user::User& user, const combat::AttackResult& result,
 
 // The client pulls the targets in, the server stuns them
 LONEMS_ATTACK_HANDLER(SkillId::kSpearmanSpearSweep) {
-  StunAttackTargets(user, result, request.skill_id, kPercent, kSpearSweepStun);
+  StunAttackTargets(user, result, request.skill_id, util::kPercent32,
+                    kSpearSweepStun);
 }
 
 // Booster n is the attack speed change, a negative x is faster

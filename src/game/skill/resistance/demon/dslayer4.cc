@@ -24,6 +24,7 @@
 #include "game/stat/temporary_stat.h"
 #include "net/packets/field/mob_pool_packet.h"
 #include "user/user.h"
+#include "util/numeric.h"
 #include "util/time.h"
 #include "world/party/party.h"
 #include "wz/skill_info.h"
@@ -36,32 +37,14 @@ using combat::AttackGate;
 using combat::AttackGateResult;
 using stat::CharacterTemporaryStat;
 
-constexpr int64_t kPercent = 100;
 // The SkillValues of 31121000: until when its 31121010 follow-up is accepted
 constexpr size_t kConcussionDeadlineValue = 0;
 constexpr int32_t kInfernalConcussion =
     SkillIdValue(SkillId::kDSlayer4InfernalConcussion);
-// FindParty 0x1531470 bit of every party slot, slot i is 1 << (5 - i)
-constexpr auto kAllPartyMemberBits =
-    static_cast<uint8_t>((1U << world::party::kMaxPartyMembers) - 1);
 // CheckConsumeForActiveSkill 0x14C1964 only tests InfinityForce n above 0
 constexpr int32_t kInfinityForceOn = 1;
 // UpdateMetamorphosisEffectChange 0x1459492 tests IgnorePCounter n with r
 constexpr int32_t kIgnorePCounterOn = 1;
-
-[[nodiscard]] int64_t SteadyMillis(
-    const std::chrono::steady_clock::time_point now) {
-  return std::chrono::duration_cast<std::chrono::milliseconds>(
-             now.time_since_epoch())
-      .count();
-}
-
-[[nodiscard]] bool HitAny(const combat::AttackResult& result) {
-  return std::ranges::any_of(result.target_list(),
-                             [](const combat::AttackTargetResult& target) {
-                               return target.damage > 0;
-                             });
-}
 
 void SetSkillStat(user::User& user, const CharacterTemporaryStat stat,
                   const int32_t value, const wz::SkillEntry& skill,
@@ -75,8 +58,8 @@ void HealByLeech(user::User& target, const int64_t dealt,
                  const int32_t percent) {
   const int64_t max_hp = target.basic_stat().mhp;
   const int64_t heal =
-      std::min(dealt * percent / kPercent,
-               max_hp * constants::kLeechAuraCapPercent / kPercent);
+      std::min(dealt * percent / util::kPercent,
+               max_hp * constants::kLeechAuraCapPercent / util::kPercent);
   if (heal > 0) {
     target.IncHp(static_cast<int32_t>(heal));
   }
@@ -126,7 +109,7 @@ LONEMS_ATTACK_GATE(SkillId::kUnknownDSlayer4Skill1010) {
   const int64_t deadline =
       user.skill_values().Get(kInfernalConcussion, kConcussionDeadlineValue);
   user.ClearSkillValues(kInfernalConcussion);
-  if (deadline <= 0 || SteadyMillis(now) > deadline) {
+  if (deadline <= 0 || util::SteadyMillis(now) > deadline) {
     return AttackGate{.result = AttackGateResult::kRefuse,
                       .reason = "no Infernal Concussion just before"};
   }
@@ -205,7 +188,7 @@ LONEMS_ATTACK_HANDLER(SkillId::kDSlayer4DemonCry) {
       continue;
     }
     const auto lost = static_cast<int32_t>(int64_t{mob->mob_template().acc()} *
-                                           skill.x() / kPercent);
+                                           skill.x() / util::kPercent);
     const mob::MobTemporaryStatEntry accuracy =
         make(mob::MobStatFlag::kACC, -lost);
     std::ignore = field->SetMobTemporaryStat(target.mob_id, weakened, now);

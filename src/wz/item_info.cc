@@ -17,22 +17,14 @@
 
 #include "util/ascii.h"
 #include "util/log.h"
+#include "util/numeric.h"
 #include "wz/game_data.h"
+#include "wz/wz_loader.h"
 #include "wz/wz_package.h"
 
 namespace lonems::wz {
 
 namespace {
-
-std::optional<int32_t> ParseId(const std::string_view text) {
-  int32_t value = 0;
-  const auto [end, error] =
-      std::from_chars(text.data(), text.data() + text.size(), value);
-  if (error != std::errc{} || end != text.data() + text.size()) {
-    return std::nullopt;
-  }
-  return value;
-}
 
 // get_cashslot_item_type 0x55A1D0 case 553: CP 172 type 72 opens its reward
 constexpr int32_t kRewardBoxBundle = 553;
@@ -47,14 +39,6 @@ int32_t GetLeadingInt(const WzProperty value) {
   const auto [end, error] =
       std::from_chars(text.data(), text.data() + text.size(), parsed);
   return error == std::errc{} ? parsed : 0;
-}
-
-std::optional<int32_t> ParseImageId(std::string_view name) {
-  if (!name.ends_with(".img")) {
-    return std::nullopt;
-  }
-  name.remove_suffix(4);
-  return ParseId(name);
 }
 
 // The client reads bundled items from Item/<folder>/<id / 10000>.img/<id>,
@@ -222,11 +206,6 @@ bool IsStringNode(WzProperty node) {
   return type == WzNodeType::kString || type == WzNodeType::kUol;
 }
 
-struct Range {
-  size_t offset = 0;
-  size_t count = 0;
-};
-
 // Sorts one item's values by field. Duplicate names read the same node
 template <typename Field, typename Value>
 Range Finish(std::vector<ItemValue<Field, Value>>& values, const size_t first) {
@@ -241,7 +220,7 @@ Range Finish(std::vector<ItemValue<Field, Value>>& values, const size_t first) {
 }
 
 template <typename Field, typename Value>
-ItemValues<Field, Value> Slice(
+ItemValues<Field, Value> SliceItemValues(
     const std::vector<ItemValue<Field, Value>>& values, const Range& range) {
   return ItemValues<Field, Value>(
       std::span(values).subspan(range.offset, range.count));
@@ -254,10 +233,6 @@ struct ItemRanges {
   Range spec_ints;
   Range spec_strings;
 };
-
-// An item's type is id / 1000000, and 1 is an equip
-constexpr int32_t kItemTypeDivisor = 1'000'000;
-constexpr int32_t kEquipItemType = 1;
 
 }  // namespace
 
@@ -363,11 +338,14 @@ class ItemInfo::Builder {
     for (size_t i = 0; i < info_.items_.size(); ++i) {
       ItemTemplate& item = info_.items_[i];
       const ItemRanges& range = ranges_[i];
-      item.info_ints_ = Slice(info_.info_ints_, range.info_ints);
-      item.info_doubles_ = Slice(info_.info_doubles_, range.info_doubles);
-      item.info_strings_ = Slice(info_.info_strings_, range.info_strings);
-      item.spec_ints_ = Slice(info_.spec_ints_, range.spec_ints);
-      item.spec_strings_ = Slice(info_.spec_strings_, range.spec_strings);
+      item.info_ints_ = SliceItemValues(info_.info_ints_, range.info_ints);
+      item.info_doubles_ =
+          SliceItemValues(info_.info_doubles_, range.info_doubles);
+      item.info_strings_ =
+          SliceItemValues(info_.info_strings_, range.info_strings);
+      item.spec_ints_ = SliceItemValues(info_.spec_ints_, range.spec_ints);
+      item.spec_strings_ =
+          SliceItemValues(info_.spec_strings_, range.spec_strings);
     }
     std::ranges::sort(info_.items_, {}, &ItemTemplate::item_id_);
     for (size_t i = 0; i + 1 < info_.items_.size(); ++i) {
@@ -417,7 +395,7 @@ ItemInfo ItemInfo::Load(const WzPackage& item_wz, const WzPackage& character_wz,
         continue;
       }
       for (const WzProperty item : image) {
-        const std::optional<int32_t> id = ParseId(item.name());
+        const std::optional<int32_t> id = util::ParseInt32(item.name());
         if (id && *id / 10000 == *bundle &&
             BundleFolder(*id) == folder.name()) {
           builder.Add(*id, folder.name(), item);
@@ -669,7 +647,7 @@ void ItemInfo::LoadEquipAdditions() {
             util::EqualsIgnoreCase(name, "weekly")) {
           continue;
         }
-        const std::optional<int32_t> pet = ParseId(name);
+        const std::optional<int32_t> pet = util::ParseInt32(name);
         if (pet && *pet / 10000 == kPetItemCategory &&
             *pet % 1000 < kPetEquipSuitBits) {
           pet_equip_suits_.push_back(
@@ -864,7 +842,7 @@ void ItemInfo::LoadGrowthOptions() {
         growth_level_up_type_pool_.push_back(type);
       }
       for (const WzProperty ability : ability_case) {
-        const std::optional<int32_t> level = ParseId(ability.name());
+        const std::optional<int32_t> level = util::ParseInt32(ability.name());
         if (!level || *level < 1 || *level > level_count) {
           continue;
         }
@@ -1130,20 +1108,20 @@ void ItemInfo::LoadSetItemInfo(WzProperty set_item_info_img) {
   };
   std::vector<EffectRanges> effect_ranges;
   for (const WzProperty set : set_item_info_img) {
-    const std::optional<int32_t> set_id = ParseId(set.name());
+    const std::optional<int32_t> set_id = util::ParseInt32(set.name());
     if (!set_id) {
       continue;
     }
     const size_t part_start = set_item_parts_.size();
     for (const WzProperty part : set["ItemID"]) {
-      const std::optional<int32_t> part_id = ParseId(part.name());
+      const std::optional<int32_t> part_id = util::ParseInt32(part.name());
       if (!part_id) {
         continue;
       }
       const size_t id_start = set_item_ids_.size();
       if (part.type() == WzNodeType::kDirectory) {
         for (const WzProperty item : part) {
-          if (ParseId(item.name())) {
+          if (util::ParseInt32(item.name())) {
             set_item_ids_.push_back(item.GetInt(0));
           }
         }
@@ -1159,7 +1137,7 @@ void ItemInfo::LoadSetItemInfo(WzProperty set_item_info_img) {
     }
     const size_t effect_start = set_item_effects_.size();
     for (const WzProperty level : set["Effect"]) {
-      const std::optional<int32_t> count = ParseId(level.name());
+      const std::optional<int32_t> count = util::ParseInt32(level.name());
       if (!count) {
         continue;
       }
@@ -1185,7 +1163,7 @@ void ItemInfo::LoadSetItemInfo(WzProperty set_item_info_img) {
       }
       const size_t option_start = set_item_options_.size();
       for (const WzProperty option : level["Option"]) {
-        const std::optional<int32_t> slot = ParseId(option.name());
+        const std::optional<int32_t> slot = util::ParseInt32(option.name());
         if (!slot || *slot < kSetItemOptionSlotFirst ||
             *slot > kSetItemOptionSlotLast) {
           util::LogError(

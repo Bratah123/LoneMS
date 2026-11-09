@@ -50,7 +50,7 @@ constexpr int32_t kStanceHeldValue = 1;
 // TryDoingRepeatSkill 0x15565A0 swings only while 391 n (+0x36C0) is set
 constexpr int32_t kAutoAttackHeldValue = 1;
 // The stance's entries: 390, 397, IndieCr and 391
-constexpr size_t kMaxStanceStats = 4;
+constexpr size_t kMaxBattoujutsuStanceStats = 4;
 
 void GrantHayatoBeginnerSkills(user::User& user) {
   const wz::SkillInfo& skills = wz::SkillInfo::Get();
@@ -84,7 +84,7 @@ void SyncPrologueAttack(user::User& user) {
 }
 
 // Npc.wz conditions read the marker, which has no Quest.wz entry
-void RepairMarkerQuest(user::User& user) {
+void RepairHayatoMarkerQuest(user::User& user) {
   if (quest::GetQuestState(user.character_data(),
                            constants::kHayatoMarkerQuest) !=
       quest::QuestState::kComplete) {
@@ -137,7 +137,7 @@ void ApplyBattoujutsuStance(user::User& user, const wz::SkillEntry& skill,
       soul.learned() &&
       skill.skill_id() == SkillIdValue(SkillId::kHayatoBattoujutsuStance);
   const int32_t critical = soul_crit ? soul.data().y() : data.y();
-  std::array<stat::TemporaryStatEntry, kMaxStanceStats> entries{};
+  std::array<stat::TemporaryStatEntry, kMaxBattoujutsuStanceStats> entries{};
   size_t count = 0;
   entries[count] =
       MakeSkillTemporaryStat(CharacterTemporaryStat::kAngelicBursterSoulSeeker,
@@ -190,7 +190,7 @@ void BleedHitMobs(const user::User& user, const wz::SkillEntry& skill,
 LONEMS_JOB_EVENT(JobScope::Predicate(&IsHayatoJob), JobEvent::kEnterField) {
   GrantHayatoBeginnerSkills(user);
   SyncPrologueAttack(user);
-  RepairMarkerQuest(user);
+  RepairHayatoMarkerQuest(user);
 }
 
 LONEMS_JOB_EVENT(JobScope::Predicate(&IsHayatoJob), JobEvent::kJobChanged) {

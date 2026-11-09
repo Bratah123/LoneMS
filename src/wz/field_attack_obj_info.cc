@@ -9,29 +9,16 @@
 #include <tuple>
 #include <utility>
 
+#include "util/numeric.h"
 #include "wz/game_data.h"
 #include "wz/wz_package.h"
 
 namespace lonems::wz {
 
-namespace {
-
-std::optional<int32_t> ParseId(const std::string_view text) {
-  int32_t value = 0;
-  const auto [end, error] =
-      std::from_chars(text.data(), text.data() + text.size(), value);
-  if (error != std::errc{} || end != text.data() + text.size()) {
-    return std::nullopt;
-  }
-  return value;
-}
-
-}  // namespace
-
 FieldAttackObjInfo FieldAttackObjInfo::Load(const WzPackage& etc_wz) {
   FieldAttackObjInfo info;
   for (const WzProperty entry : etc_wz.root()["FieldAttackObjInfo.img"]) {
-    const std::optional<int32_t> template_id = ParseId(entry.name());
+    const std::optional<int32_t> template_id = util::ParseInt32(entry.name());
     const WzProperty data = entry["info"];
     if (!template_id || !data) {
       continue;
@@ -44,7 +31,7 @@ FieldAttackObjInfo FieldAttackObjInfo::Load(const WzPackage& etc_wz) {
                                .range = data.GetInt("range", 0),
                                .page_idx = data.GetInt("pageIdx", 0)});
     for (const WzProperty attack : data["attackInfo"]) {
-      const std::optional<int32_t> index = ParseId(attack.name());
+      const std::optional<int32_t> index = util::ParseInt32(attack.name());
       const int32_t skill_id = attack.GetInt("skill", 0);
       if (!index || *index < 0 ||
           std::cmp_greater(*index, kMaxFieldAttackObjAttackIndex) ||

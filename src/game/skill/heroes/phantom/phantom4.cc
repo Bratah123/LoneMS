@@ -29,6 +29,7 @@
 #include "game/stat/temporary_stat.h"
 #include "user/user.h"
 #include "util/log.h"
+#include "util/time.h"
 #include "wz/skill_info.h"
 
 namespace lonems::game::skill {
@@ -37,7 +38,6 @@ namespace {
 
 using stat::CharacterTemporaryStat;
 
-constexpr int32_t kMillisPerSecond = 1000;
 constexpr int32_t kPenombre = SkillIdValue(SkillId::kPhantom4Penombre1003);
 
 // Vol d'Ame's text lists its buffs weakest first, the strongest one applies
@@ -130,7 +130,7 @@ enum class StolenMobBuff : uint8_t {
                                      skill, level, now);
       break;
   }
-  entry.duration_ms = data.sub_time() * kMillisPerSecond;
+  entry.duration_ms = data.sub_time() * util::kMillisPerSecond32;
   entry.expire = now + std::chrono::milliseconds(entry.duration_ms);
   return entry;
 }

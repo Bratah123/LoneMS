@@ -41,10 +41,6 @@ constexpr std::array kKannaBeginnerSkills = {
 };
 constexpr size_t kManaFontReadyValue = 0;
 
-[[nodiscard]] int32_t JobOf(const user::User& user) {
-  return user.character_data().character_stat().job;
-}
-
 void GrantKannaBeginnerSkills(user::User& user) {
   const wz::SkillInfo& skills = wz::SkillInfo::Get();
   for (const SkillId id : kKannaBeginnerSkills) {
@@ -66,7 +62,7 @@ void RepairMaxMana(user::User& user) {
 }
 
 // Npc.wz conditions read the marker, which has no Quest.wz entry
-void RepairMarkerQuest(user::User& user) {
+void RepairKannaMarkerQuest(user::User& user) {
   if (quest::GetQuestState(user.character_data(),
                            constants::kKannaMarkerQuest) !=
       quest::QuestState::kComplete) {
@@ -136,18 +132,16 @@ void SetHakuFoxShown(user::User& user, const bool shown) {
 }
 
 // Before Field::AddUser's remote views, which show the fox and a held FoxMan
-LONEMS_JOB_EVENT(JobScope::Predicate(&job::IsKannaJob),
-                 JobEvent::kEnterField) {
+LONEMS_JOB_EVENT(JobScope::Predicate(&job::IsKannaJob), JobEvent::kEnterField) {
   GrantKannaBeginnerSkills(user);
   RepairMaxMana(user);
-  RepairMarkerQuest(user);
+  RepairKannaMarkerQuest(user);
   RepairInsight(user);
   PlaceHeldFoxMan(user);
   std::ignore = PlaceFox(user);
 }
 
-LONEMS_JOB_EVENT(JobScope::Predicate(&job::IsKannaJob),
-                 JobEvent::kJobChanged) {
+LONEMS_JOB_EVENT(JobScope::Predicate(&job::IsKannaJob), JobEvent::kJobChanged) {
   GrantKannaBeginnerSkills(user);
   RepairMaxMana(user);
   PlaceHakuFox(user);

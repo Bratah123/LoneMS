@@ -24,8 +24,6 @@ namespace {
 
 using stat::CharacterTemporaryStat;
 
-// MobStat Stun n, which CMob only tests for nonzero
-constexpr int32_t kStunValue = 1;
 // Skill ids / 10000 of the knuckle line whose attacks Stun Mastery rides
 constexpr int32_t kKnuckleLineFirstJob = 510;
 constexpr int32_t kKnuckleLineLastJob = 512;
@@ -39,7 +37,7 @@ void StunHitMobs(const user::User& user, const combat::AttackResult& result,
   }
   const mob::MobTemporaryStatEntry stun{
       .stat = mob::MobStatFlag::kStun,
-      .value = kStunValue,
+      .value = kSkillMobStatusActive,
       .reason = skill_id,
       .expire = field::FieldClock::now() + duration};
   SetHitMobStatus(user, result, std::span(&stun, 1), prop, false);

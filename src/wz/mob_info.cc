@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <format>
+#include <limits>
 #include <optional>
 #include <span>
 #include <stdexcept>
@@ -15,27 +16,14 @@
 
 #include "util/ascii.h"
 #include "util/log.h"
+#include "util/numeric.h"
 #include "wz/game_data.h"
+#include "wz/wz_loader.h"
 #include "wz/wz_package.h"
 
 namespace lonems::wz {
 
 namespace {
-
-std::optional<int32_t> ParseId(const std::string_view text) {
-  int32_t value = 0;
-  const auto [end, error] =
-      std::from_chars(text.data(), text.data() + text.size(), value);
-  if (error != std::errc{} || end != text.data() + text.size()) {
-    return std::nullopt;
-  }
-  return value;
-}
-
-struct Range {
-  size_t offset = 0;
-  size_t count = 0;
-};
 
 struct MobRanges {
   Range skills;
@@ -48,13 +36,8 @@ struct MobRanges {
   Range damage_modifications;
 };
 
-template <typename T>
-std::span<const T> Slice(const std::vector<T>& values, const Range& range) {
-  return std::span(values).subspan(range.offset, range.count);
-}
-
 template <typename T, typename Add>
-Range Collect(std::vector<T>& values, WzProperty dir, Add add) {
+Range CollectAdded(std::vector<T>& values, WzProperty dir, Add add) {
   const size_t before = values.size();
   for (const WzProperty entry : dir) {
     add(entry);
@@ -192,6 +175,22 @@ OwnDie1 LoadOwnDie1(const int32_t template_id, const WzProperty image,
 
 }  // namespace
 
+MobTemplate MobTemplate::WithCombatStats(const int32_t level,
+                                         const int64_t max_hp,
+                                         const int32_t exp,
+                                         const int32_t pd_rate,
+                                         const int32_t md_rate) const {
+  MobTemplate result = *this;
+  result.level_ = level;
+  result.max_hp_ =
+      std::min<int64_t>(max_hp, std::numeric_limits<int32_t>::max());
+  result.final_max_hp_ = max_hp;
+  result.exp_ = exp;
+  result.pd_rate_ = pd_rate;
+  result.md_rate_ = md_rate;
+  return result;
+}
+
 void MobInfo::LoadInfo(MobTemplate& mob, WzProperty info) {
 #define LONEMS_MOB_LOAD(accessor, key) mob.accessor##_ = info.GetInt(key, 0);
   LONEMS_MOB_INFO_INTS(LONEMS_MOB_LOAD)
@@ -229,7 +228,7 @@ MobInfo MobInfo::Load(const WzPackage& mob_wz) {
       continue;
     }
     name.remove_suffix(4);
-    const std::optional<int32_t> template_id = ParseId(name);
+    const std::optional<int32_t> template_id = util::ParseInt32(name);
     if (!template_id) {
       continue;
     }
@@ -241,15 +240,16 @@ MobInfo MobInfo::Load(const WzPackage& mob_wz) {
     own_die1.push_back(LoadOwnDie1(*template_id, image, mob.link_));
 
     MobRanges range;
-    range.skills = Collect(info.skills_, mob_info["skill"], [&](WzProperty e) {
-      MobSkillInfo skill;
+    range.skills =
+        CollectAdded(info.skills_, mob_info["skill"], [&](WzProperty e) {
+          MobSkillInfo skill;
 #define LONEMS_MOB_LOAD(accessor, key) skill.accessor = e.GetInt(key, 0);
-      LONEMS_MOB_SKILL_INTS(LONEMS_MOB_LOAD)
+          LONEMS_MOB_SKILL_INTS(LONEMS_MOB_LOAD)
 #undef LONEMS_MOB_LOAD
-      info.skills_.push_back(skill);
-    });
+          info.skills_.push_back(skill);
+        });
     range.attacks =
-        Collect(info.attacks_, mob_info["attack"], [&](WzProperty e) {
+        CollectAdded(info.attacks_, mob_info["attack"], [&](WzProperty e) {
           MobAttackInfo attack;
 #define LONEMS_MOB_LOAD(accessor, key) attack.accessor = e.GetInt(key, 0);
           LONEMS_MOB_ATTACK_INTS(LONEMS_MOB_LOAD)
@@ -257,14 +257,14 @@ MobInfo MobInfo::Load(const WzPackage& mob_wz) {
           attack.elem_attr = e["elemAttr"].GetString();
           info.attacks_.push_back(attack);
         });
-    auto add_id = [&](WzProperty e) { info.ids_.push_back(e.GetInt(0)); };
-    range.revives = Collect(info.ids_, mob_info["revive"], add_id);
+    const auto add_id = [&](WzProperty e) { info.ids_.push_back(e.GetInt(0)); };
+    range.revives = CollectAdded(info.ids_, mob_info["revive"], add_id);
     range.selected_mobs =
-        Collect(info.ids_, mob_info["damagedBySelectedMob"], add_id);
+        CollectAdded(info.ids_, mob_info["damagedBySelectedMob"], add_id);
     range.selected_skills =
-        Collect(info.ids_, mob_info["damagedBySelectedSkill"], add_id);
-    range.ban_maps =
-        Collect(info.ban_maps_, mob_info["ban"]["banMap"], [&](WzProperty e) {
+        CollectAdded(info.ids_, mob_info["damagedBySelectedSkill"], add_id);
+    range.ban_maps = CollectAdded(
+        info.ban_maps_, mob_info["ban"]["banMap"], [&](WzProperty e) {
           info.ban_maps_.push_back({.field = e.GetInt("field", 0),
                                     .portal = e["portal"].GetString()});
         });
@@ -364,7 +364,7 @@ const MobInfo& MobInfo::Get() { return GameData::Get().mob_info(); }
 MobZoneInfo MobZoneInfo::Load(const WzPackage& etc_wz) {
   MobZoneInfo info;
   for (const WzProperty entry : etc_wz.root()["MobZoneInfo.img"]) {
-    const std::optional<int32_t> template_id = ParseId(entry.name());
+    const std::optional<int32_t> template_id = util::ParseInt32(entry.name());
     if (!template_id) {
       continue;
     }

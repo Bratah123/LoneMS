@@ -14,7 +14,9 @@
 #include <utility>
 #include <vector>
 
+#include "util/numeric.h"
 #include "wz/game_data.h"
+#include "wz/wz_loader.h"
 #include "wz/wz_package.h"
 
 namespace lonems::wz {
@@ -23,11 +25,6 @@ namespace {
 
 constexpr std::string_view kWaitingTypeEvent = "event";
 constexpr std::string_view kWaitingTypeBoss = "boss";
-
-struct Range {
-  size_t offset = 0;
-  size_t count = 0;
-};
 
 struct PendingExcept {
   int32_t job_category = 0;
@@ -46,16 +43,6 @@ struct PendingBoss {
   Range grades;
 };
 
-std::optional<int32_t> ParseId(const std::string_view text) {
-  int32_t value = 0;
-  const auto [end, error] =
-      std::from_chars(text.data(), text.data() + text.size(), value);
-  if (error != std::errc{} || end != text.data() + text.size()) {
-    return std::nullopt;
-  }
-  return value;
-}
-
 std::optional<WaitingQueueType> ParseWaitingType(const std::string_view text) {
   if (text == kWaitingTypeBoss) {
     return WaitingQueueType::kBoss;
@@ -70,7 +57,7 @@ Range ReadQuests(const WzProperty demand,
                  std::vector<WaitingLinesQuestIdState>& quests) {
   Range range{.offset = quests.size(), .count = 0};
   for (const WzProperty quest : demand) {
-    const std::optional<int32_t> quest_id = ParseId(quest.name());
+    const std::optional<int32_t> quest_id = util::ParseInt32(quest.name());
     if (!quest_id || *quest_id <= 0 ||
         std::cmp_greater(*quest_id, std::numeric_limits<uint16_t>::max())) {
       continue;
@@ -106,7 +93,7 @@ WaitingLinesBossInfo WaitingLinesBossInfo::Load(const WzPackage& etc_wz) {
   std::vector<PendingGrade> grades;
   std::vector<PendingExcept> excepts;
   for (const WzProperty boss : etc_wz.root()["BossParty.img"]) {
-    const std::optional<int32_t> boss_index = ParseId(boss.name());
+    const std::optional<int32_t> boss_index = util::ParseInt32(boss.name());
     if (!boss_index) {
       continue;
     }
@@ -114,7 +101,7 @@ WaitingLinesBossInfo WaitingLinesBossInfo::Load(const WzPackage& etc_wz) {
                         .name = std::string(boss["info"].GetString()),
                         .grades = {.offset = grades.size(), .count = 0}};
     for (const WzProperty grade : boss) {
-      if (!ParseId(grade.name())) {
+      if (!util::ParseInt32(grade.name())) {
         continue;
       }
       const WzProperty demand = grade["QuestDamand"];
@@ -134,7 +121,8 @@ WaitingLinesBossInfo WaitingLinesBossInfo::Load(const WzPackage& etc_wz) {
           .demand = ReadQuests(demand, info.quests_),
           .excepts = {.offset = excepts.size(), .count = 0}};
       for (const WzProperty except : demand["Except"]) {
-        const std::optional<int32_t> job_category = ParseId(except.name());
+        const std::optional<int32_t> job_category =
+            util::ParseInt32(except.name());
         if (!job_category) {
           continue;
         }

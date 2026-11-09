@@ -15,6 +15,7 @@
 #include "game/character/character_stat.h"
 #include "game/character/cosmetic/cosmetic.h"
 #include "game/character/level.h"
+#include "game/combat/combat.h"
 #include "game/constants/level_constants.h"
 #include "game/constants/zero_constants.h"
 #include "game/field/field.h"
@@ -22,6 +23,7 @@
 #include "game/inventory/inventory.h"
 #include "game/job/job.h"
 #include "game/job/job_event.h"
+#include "game/mob/mob.h"
 #include "game/skill/skill_event.h"
 #include "game/skill/skill_id.h"
 #include "game/stat/basic_stat.h"
@@ -44,7 +46,6 @@ namespace {
 namespace zi = character::zero_info;
 using character::ZeroInfo;
 
-constexpr int32_t kDualCombat = SkillIdValue(SkillId::kZeroJrDualCombat1270);
 constexpr int32_t kDualCombatPassive =
     SkillIdValue(SkillId::kZeroJrDualCombat282);
 constexpr int32_t kTimeGenerator = SkillIdValue(SkillId::kZero3TimeGenerator);
@@ -55,8 +56,6 @@ constexpr int32_t kZeroAlphaDigit = 2;
 constexpr int32_t kZeroBetaDigit = 1;
 // is_match_skill 0xC6D710 lets this root through for both forms
 constexpr int32_t kBothZeroFormsSkillRoot = 9500;
-constexpr int32_t kPercent = 100;
-constexpr int64_t kMillisPerSecond = 1000;
 // The ZeroInfo fields a refused CP 309 resends, the ones DoTag changed
 constexpr uint16_t kTagResyncFields =
     zi::kIsBeta | zi::kSubHp | zi::kSubMp | zi::kSubMaxHp | zi::kSubMaxMp;
@@ -72,17 +71,14 @@ bool IsZeroFormSkill(const int32_t skill_id, const int32_t digit) {
          skill_id % kZeroFormDigitModulo / kZeroFormDigitDivisor == digit;
 }
 
-bool IsZeroUser(const user::User& user) {
-  return job::IsZeroJob(user.character_data().character_stat().job);
-}
-
 int64_t GetValue(const user::User& user, const int32_t skill_id,
                  const size_t index) {
   return user.skill_values().Get(skill_id, index);
 }
 
 int64_t TagCooltimeMillis(const wz::SkillEntry& dual_combat) {
-  return int64_t{dual_combat.GetLevelData(1).cooltime()} * kMillisPerSecond;
+  return int64_t{dual_combat.GetLevelData(1).cooltime()} *
+         util::kMillisPerSecond;
 }
 
 void BroadcastToOthers(const user::User& user, const net::OutPacket& packet,
@@ -208,8 +204,8 @@ void RegenerateTimeForce(user::User& user, const int64_t now) {
   user.SetSkillValue(kDualCombat, kZeroTimeForceTickValue, last + ticks * tick);
   const stat::LearnedSkill generator = user.GetLearnedSkill(kTimeGenerator);
   const int64_t regen_r = generator.learned() ? generator.data().x() : 0;
-  const int64_t per_tick =
-      constants::kZeroTimeForceBase * (kPercent + regen_r) / kPercent;
+  const int64_t per_tick = constants::kZeroTimeForceBase *
+                           (util::kPercent32 + regen_r) / util::kPercent32;
   const int64_t carried =
       GetValue(user, kDualCombat, kZeroTimeForceCarryValue) + ticks * per_tick;
   const int64_t gain = carried / constants::kZeroTimeForceUnit;
@@ -252,8 +248,9 @@ void RegenerateSubHp(user::User& user, const int64_t now) {
   }
   ZeroInfo next = current;
   next.sub_hp = static_cast<int32_t>(std::min<int64_t>(
-      int64_t{current.sub_hp} + (int64_t{current.sub_max_hp} *
-                                 constants::kZeroSubHpRegenPercent / kPercent),
+      int64_t{current.sub_hp} +
+          (int64_t{current.sub_max_hp} * constants::kZeroSubHpRegenPercent /
+           util::kPercent32),
       current.sub_max_hp));
   user.SetZeroInfo(next, 0);
   user.socket().SendPacket(
@@ -472,6 +469,16 @@ bool SetZeroSubLook(user::User& user, const uint8_t skin, const int32_t hair,
 std::span<const ZeroLockedSkill> GetZeroLockedSkills() {
   static const std::vector<ZeroLockedSkill> kSkills = BuildZeroLockedSkills();
   return kSkills;
+}
+
+bool IsZeroUser(const user::User& user) {
+  return job::IsZeroJob(user.character_data().character_stat().job);
+}
+
+bool IsHitTarget(const field::Field& field,
+                 const combat::AttackTargetResult& target) {
+  const mob::Mob* mob = field.mob_pool().Find(target.mob_id);
+  return !target.killed && target.damage > 0 && mob != nullptr && !mob->dead();
 }
 
 }  // namespace lonems::game::skill

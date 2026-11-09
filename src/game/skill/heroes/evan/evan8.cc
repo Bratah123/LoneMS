@@ -38,21 +38,15 @@ namespace {
 
 using stat::CharacterTemporaryStat;
 
-constexpr int64_t kPercent = 100;
-// FindParty 0x1531470 mirrors its rect while move action bit 0 is clear
-constexpr uint8_t kFacingLeftBit = 1;
-
-[[nodiscard]] bool IsFacingLeft(const user::User& user) {
-  return (user.position().move_action & kFacingLeftBit) != 0;
-}
-
 // CWvsContext::CheckDragonFury 0x16D5BB0 with the MP and max MP just set
 [[nodiscard]] int32_t ComputeDragonFury(const user::User& user,
                                         const wz::SkillLevelData& data) {
   const int32_t mmp = user.basic_stat().mmp;
   const int32_t mp = user.character_data().character_stat().mp;
-  const auto low = static_cast<int32_t>(int64_t{data.x()} * mmp / kPercent);
-  const auto high = static_cast<int32_t>(int64_t{data.y()} * mmp / kPercent);
+  const auto low =
+      static_cast<int32_t>(int64_t{data.x()} * mmp / util::kPercent);
+  const auto high =
+      static_cast<int32_t>(int64_t{data.y()} * mmp / util::kPercent);
   return mp < low || mp > high ? 0 : data.damage();
 }
 
@@ -170,9 +164,11 @@ LONEMS_AFFECTED_AREA_TICK(SkillId::kEvan8RecoveryAura) {
       continue;
     }
     const int64_t hp = std::max<int64_t>(
-        int64_t{target->basic_stat().mhp} * data.x() / (kPercent * ticks), 1);
+        int64_t{target->basic_stat().mhp} * data.x() / (util::kPercent * ticks),
+        1);
     const int64_t mp = std::max<int64_t>(
-        int64_t{target->basic_stat().mmp} * data.x() / (kPercent * ticks), 1);
+        int64_t{target->basic_stat().mmp} * data.x() / (util::kPercent * ticks),
+        1);
     target->IncHp(util::ClampToInt32(hp));
     target->IncMp(util::ClampToInt32(mp));
   }

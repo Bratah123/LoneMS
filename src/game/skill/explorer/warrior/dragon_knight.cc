@@ -20,6 +20,7 @@
 #include "game/summoned/summoned_handler.h"
 #include "user/user.h"
 #include "util/log.h"
+#include "util/numeric.h"
 #include "util/rng.h"
 #include "wz/skill_info.h"
 
@@ -29,8 +30,6 @@ namespace {
 
 using stat::CharacterTemporaryStat;
 
-constexpr int64_t kPercent = 100;
-
 // Cross Surge y is the percent of the HP lost that a mob hit loses, up to z
 int32_t CrossSurgeDamageReduce(const user::User& user,
                                const wz::SkillLevelData& data) {
@@ -38,7 +37,7 @@ int32_t CrossSurgeDamageReduce(const user::User& user,
       std::max<int64_t>(0, int64_t{user.basic_stat().mhp} -
                                user.character_data().character_stat().hp);
   return static_cast<int32_t>(
-      std::min<int64_t>(data.z(), lost * data.y() / kPercent));
+      std::min<int64_t>(data.z(), lost * data.y() / util::kPercent));
 }
 
 int64_t TotalDamage(const combat::AttackResult& result) {
@@ -129,11 +128,11 @@ LONEMS_SKILL_EVENT(SkillId::kDragonKnightLordOfDarkness,
     return;
   }
   const wz::SkillLevelData data = skill.GetLevelData(level);
-  if (user.field()->rng()->NextInt(0, static_cast<int32_t>(kPercent) - 1) >=
-      data.prop()) {
+  if (user.field()->rng()->NextInt(
+          0, static_cast<int32_t>(util::kPercent) - 1) >= data.prop()) {
     return;
   }
-  DrainHp(user, damage * data.x() / kPercent, user.basic_stat().mhp / 2);
+  DrainHp(user, damage * data.x() / util::kPercent, user.basic_stat().mhp / 2);
 }
 
 // sBeholder 1311013 makes CSummoned::ChangeType 0xD63520 a free attacker

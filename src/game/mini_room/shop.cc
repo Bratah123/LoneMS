@@ -40,17 +40,12 @@ using constants::MiniRoomLeaveReason;
 using constants::ShopBuyResult;
 using constants::WithdrawAllResult;
 
-constexpr uint8_t kOwnerSlot = 0;
 // FindPortal_Visible skips Map.wz pt 0, 1 and 10, which draw no portal
 constexpr std::array<int32_t, 3> kInvisiblePortalTypes = {0, 1, 10};
 // CUser::OnMiniRoomBalloon 0x1434180 spec loads PSSkin/%d, permit % 5140000
 constexpr int32_t kPersonalShopSkinModulo = 5'140'000;
 // CEmployee::SetBalloon 0x6FEFA0 loads 050300%02d/skin
 constexpr int32_t kEntrustedShopSkinModulo = 100;
-
-[[nodiscard]] std::string_view NameOf(const user::User& user) {
-  return user.character_data().character_stat().character_name;
-}
 
 [[nodiscard]] int64_t Distance2(const int32_t ax, const int32_t ay,
                                 const int32_t bx, const int32_t by) {

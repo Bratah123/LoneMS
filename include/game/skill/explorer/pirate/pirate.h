@@ -15,6 +15,7 @@ class User;
 namespace lonems::game::skill {
 
 // UserEffect type 5 to the user, then to the others in its field
+void ShowSkillAffected(user::User& user, int32_t skill_id, int32_t level);
 void ShowSkillAffectedSelect(
     user::User& user, const net::packets::user::SkillAffectedSelect& effect);
 

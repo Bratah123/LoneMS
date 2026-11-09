@@ -23,13 +23,13 @@
 #include "game/skill/skill_id.h"
 #include "user/user.h"
 #include "util/rng.h"
+#include "util/time.h"
 #include "wz/skill_info.h"
 
 namespace lonems::game::skill {
 
 namespace {
 
-constexpr int32_t kMillisPerSecond = 1000;
 constexpr int32_t kFullCircleDegrees = 360;
 // The most stars one marked mob sends, above 4120018's bulletCount of 4
 constexpr size_t kMaxMarkStars = 8;
@@ -161,7 +161,8 @@ void DetonateMark(user::User& user, const field::Field& field,
     const std::chrono::steady_clock::time_point now) {
   const auto interval =
       static_cast<int32_t>(constants::kMarkBurnInterval.count());
-  const int32_t duration = std::max(data.dot_time(), 1) * kMillisPerSecond;
+  const int32_t duration =
+      std::max(data.dot_time(), 1) * util::kMillisPerSecond32;
   return mob::BurnedInfo{.character_id = character_id,
                          .skill_id = skill_id,
                          .damage = constants::kMarkBurnDamage,

@@ -13,13 +13,13 @@
 #include "game/skill/skill_handler.h"
 #include "game/skill/skill_id.h"
 #include "user/user.h"
+#include "util/time.h"
 #include "wz/skill_info.h"
 
 namespace lonems::game::skill {
 
 namespace {
 
-constexpr int32_t kMillisPerSecond = 1000;
 // Its text: a boss is slowed by y for half the time
 constexpr int32_t kNetTossBossTimeDivisor = 2;
 
@@ -40,7 +40,7 @@ LONEMS_ATTACK_HANDLER(SkillId::kCrossbowmanNetToss) {
     return;
   }
   const field::FieldClock::time_point now = field::FieldClock::now();
-  const int32_t time_ms = skill.time() * kMillisPerSecond;
+  const int32_t time_ms = skill.time() * util::kMillisPerSecond32;
   for (const combat::AttackTargetResult& target : result.target_list()) {
     const mob::Mob* mob = field->mob_pool().Find(target.mob_id);
     if (target.killed || target.damage <= 0 || mob == nullptr || mob->dead() ||

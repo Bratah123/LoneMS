@@ -40,6 +40,7 @@
 #include "user/user.h"
 #include "util/log.h"
 #include "util/numeric.h"
+#include "util/time.h"
 #include "wz/skill_info.h"
 
 namespace lonems::game::skill {
@@ -155,7 +156,6 @@ constexpr int32_t kLastUncapturableCategory = 95;
 constexpr int32_t kUncapturableCategory97 = 97;
 constexpr int32_t kMobGroupDivisor = 10000;
 constexpr int32_t kUncapturableGroup = 999;
-constexpr int64_t kPercent = 100;
 
 // CUser::OnEffect 0x14659E0 case 1, 30001061 tail
 enum class CaptureResult : uint8_t {
@@ -164,22 +164,12 @@ enum class CaptureResult : uint8_t {
   kNotCapturable = 2,
 };
 
-[[nodiscard]] int64_t SteadyMillis() {
-  return std::chrono::duration_cast<std::chrono::milliseconds>(
-             std::chrono::steady_clock::now().time_since_epoch())
-      .count();
-}
-
 [[nodiscard]] bool IsWildHunterJob(const int32_t job) {
   return job / kWildHunterJobDivisor == kWildHunterJobBranch;
 }
 
 [[nodiscard]] bool IsNotWildHunterJob(const int32_t job) {
   return !IsWildHunterJob(job);
-}
-
-[[nodiscard]] int32_t Job(const user::User& user) {
-  return user.character_data().character_stat().job;
 }
 
 [[nodiscard]] const WildHunterInfo& Info(const user::User& user) {
@@ -423,7 +413,7 @@ void OpenJaguarSkillTicket(user::User& user, const int32_t jaguar_skill) {
   std::ignore = user.SetSkillValue(ticket, kTicketSkillValue, jaguar_skill);
   std::ignore = user.SetSkillValue(
       ticket, kTicketDeadlineValue,
-      SteadyMillis() + constants::kJaguarSkillTicketWindow.count());
+      util::NowSteadyMillis() + constants::kJaguarSkillTicketWindow.count());
   user.socket().SendPacket(net::packets::user::JaguarSkill(jaguar_skill));
 }
 
@@ -487,7 +477,8 @@ void ProvokeMobs(user::User& user, const wz::SkillEntry& skill,
       kJaguarAttackActions[index] != request.action) {
     return "an action not the jaguar skill's";
   }
-  const bool open = SteadyMillis() <= values.Get(ticket, kTicketDeadlineValue);
+  const bool open =
+      util::NowSteadyMillis() <= values.Get(ticket, kTicketDeadlineValue);
   user.ClearSkillValues(ticket);
   if (!open) {
     return "its LP 720 window ended";
@@ -694,7 +685,7 @@ void SyncJaguarCount(user::User& user) {
   const int32_t count = OwnedJaguarCount(user);
   const stat::TemporaryStatEntry* current =
       user.temporary_stats().Get(CharacterTemporaryStat::kJaguarCount);
-  if (!IsWildHunterJob(Job(user)) || count == 0) {
+  if (!IsWildHunterJob(JobOf(user)) || count == 0) {
     if (current != nullptr) {
       user.ResetTemporaryStat(current->reason);
     }
@@ -727,7 +718,7 @@ void OnJaguarChangeRequest(user::User& user, const int32_t from,
     util::LogWarn("[WildHunter] {} jaguar change {} -> {} refused: {}",
                   user.character_id(), from, to, reason);
   };
-  if (!IsWildHunterJob(Job(user))) {
+  if (!IsWildHunterJob(JobOf(user))) {
     refuse("not a Wild Hunter");
     return;
   }
@@ -885,16 +876,17 @@ LONEMS_SKILL_USE_GATE(SkillId::kWildHunterJaguarRider) {
 LONEMS_SKILL_HANDLER(SkillId::kWildHunterJaguarRider) {
   SetRideVehicle(user, GetRidingItem(Info(user)));
   if (GetJaguarPhase(user).summoned()) {
-    std::ignore =
-        user.SetSkillValue(skill.skill_id(), kMountDeadlineValue,
-                           SteadyMillis() + kMountUnsummonWindow.count());
+    std::ignore = user.SetSkillValue(
+        skill.skill_id(), kMountDeadlineValue,
+        util::NowSteadyMillis() + kMountUnsummonWindow.count());
   }
 }
 
 LONEMS_SKILL_EVENT(SkillId::kWildHunterJaguarRider, SkillEvent::kFieldTick) {
   const SkillValues& values = user.skill_values();
   if (!values.Has(skill.skill_id()) ||
-      SteadyMillis() < values.Get(skill.skill_id(), kMountDeadlineValue)) {
+      util::NowSteadyMillis() <
+          values.Get(skill.skill_id(), kMountDeadlineValue)) {
     return;
   }
   user.ClearSkillValues(skill.skill_id());
@@ -933,7 +925,7 @@ LONEMS_SKILL_HANDLER(SkillId::kCitizenCapture) {
       mob->mob_template().level() <= character_level &&
       !IsNotCapturableMob(mob->template_id()) &&
       !CheckOverlapMob(Info(user), mob->template_id())) {
-    result = mob->hp() * kPercent > mob->max_hp() * data.x()
+    result = mob->hp() * util::kPercent > mob->max_hp() * data.x()
                  ? CaptureResult::kHpTooHigh
                  : CaptureResult::kCaptured;
   }

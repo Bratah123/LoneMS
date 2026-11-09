@@ -11,13 +11,13 @@
 #include "game/skill/skill_id.h"
 #include "net/packets/field/mob_pool_packet.h"
 #include "user/user.h"
+#include "util/numeric.h"
 #include "wz/skill_info.h"
 
 namespace lonems::game::skill {
 
 namespace {
 
-constexpr int64_t kPercent = 100;
 // CMob::OnSpecialEffectBySkill 0xAD56F0 u16, the special UOL's start delay
 constexpr uint16_t kStormMagicEffectDelay = 0;
 
@@ -60,7 +60,8 @@ LONEMS_SKILL_EVENT(SkillId::kMageThunderColdStormMagic,
     }
     const mob::Mob* mob = field->mob_pool().Find(target.mob_id);
     if (target.killed || target.damage <= 0 || mob == nullptr || mob->dead() ||
-        mob->IsBossMob() || mob->hp() * kPercent >= mob->max_hp() * data.x() ||
+        mob->IsBossMob() ||
+        mob->hp() * util::kPercent >= mob->max_hp() * data.x() ||
         !RollSkillProp(*field, data.y())) {
       continue;
     }

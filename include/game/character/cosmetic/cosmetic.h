@@ -9,6 +9,10 @@ namespace lonems::game::character {
 
 // CScriptMan::OnAskAvatar 0xC49310 reads the AskAvatarEx count as a u8
 inline constexpr size_t kMaxAvatarCandidates = 255;
+// The client's character skin is Character.wz body 2000 + skin
+inline constexpr int32_t kSkinBodyItemBase = 2000;
+// A hair id's last digit is its colour
+inline constexpr int32_t kHairColorDivisor = 10;
 
 enum class LookKind : uint8_t { kSkin, kFace, kHair };
 

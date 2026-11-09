@@ -41,11 +41,6 @@ using constants::MiniRoomInviteResult;
 using constants::MiniRoomLeaveReason;
 
 constexpr int32_t kFieldIdPrefixDivisor = 1'000'000;
-constexpr uint8_t kOwnerSlot = 0;
-
-[[nodiscard]] std::string_view NameOf(const user::User& user) {
-  return user.character_data().character_stat().character_name;
-}
 
 [[nodiscard]] int32_t DayNumber(const int64_t now) {
   return static_cast<int32_t>(now / constants::kMillisPerDay);

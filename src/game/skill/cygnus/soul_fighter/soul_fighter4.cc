@@ -39,8 +39,8 @@ constexpr bool kImpalingRaysOnBosses = true;
 constexpr int32_t kSoulExplosionArmed = 1;
 // How long SoulExplosion outlives the Freeze, for the client's CP 655
 constexpr std::chrono::milliseconds kSoulExplosionGraceMs{3000};
-// OnExplosionAttack 0x14D6B40 reads the count only for the Ember 12121003
-constexpr int32_t kExplosionAttackCount = 1;
+// OnExplosionAttack 0x14D6B40 reads the last u32 only for 12100029's key
+constexpr uint32_t kUnreadExplosionKey = 1;
 // The Equinox halves and both stances, which its end leaves to one stance
 constexpr std::array kEquinoxReasons = {
     SkillId::kSoulFighter4EquinoxCycleFallingMoon,
@@ -214,7 +214,7 @@ LONEMS_SKILL_EVENT(SkillId::kSoulFighter4ImpalingRays,
   const int32_t explosion =
       SkillIdValue(SkillId::kSoulFighter4ImpalingRaysDummy);
   user.socket().SendPacket(net::packets::user::UserExplosionAttack(
-      explosion, x, y, start.mob_id, kExplosionAttackCount));
+      explosion, x, y, start.mob_id, kUnreadExplosionKey));
   user.IssueForceAtomPermit(explosion, start.mob_id,
                             std::chrono::steady_clock::now());
   start.accepted = true;

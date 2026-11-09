@@ -34,6 +34,9 @@ constexpr std::array kExtraMoveActionTemplates = {8910000, 8910100, 9990033};
 // CMob::Init move action is (action << 1) | facing. Stand is action 2
 constexpr uint8_t kMobStandAction = 2;
 
+// MobStat::SetFrom 0xD0FD10 keeps +152 when forced nSpeed is not positive
+constexpr uint32_t kUseTemplateMobSpeed = 0;
+
 uint8_t StandMoveAction(const bool flip) {
   return static_cast<uint8_t>((kMobStandAction << 1) | (flip ? 0 : 1));
 }
@@ -48,7 +51,7 @@ constexpr int64_t kMobStatTimeUnitMillis = 500;
 constexpr uint8_t kMaxCalcDamageStatRefreshes = 0x7F;
 
 bool HasAppearOption(const MobAppearType appear) {
-  return appear == MobAppearType::kRevived || static_cast<int8_t>(appear) >= 0;
+  return appear == MobAppearType::kRevived || std::to_underlying(appear) >= 0;
 }
 
 // CMob::ApplyControl 0xAB69E0 priority is |dx| / 10 + |dy| / 3
@@ -109,6 +112,13 @@ Mob::Mob(Mob&& other) noexcept = default;
 Mob& Mob::operator=(Mob&& other) noexcept = default;
 
 int32_t Mob::template_id() const { return template_->template_id(); }
+
+void Mob::ApplyForcedStat(const wz::MobTemplate& mob_template) {
+  template_ = &mob_template;
+  has_forced_stat_ = true;
+  hp_ = max_hp();
+  mp_ = template_->max_mp();
+}
 
 void Mob::SetController(const uint32_t character_id) {
   controller_ = character_id;
@@ -333,6 +343,21 @@ void Mob::EncodeStatData(net::OutPacket& packet) const {
   packet.Encode1(calc_damage_stat_index_);
   packet.Encode4(static_cast<uint32_t>(template_id()));
   packet.Encode1(has_forced_stat_ ? 1 : 0);
+  // ForcedMobStat::Decode 0xD078A0
+  if (has_forced_stat_) {
+    packet.Encode4(static_cast<uint32_t>(client_max_hp()));
+    packet.Encode4(static_cast<uint32_t>(template_->max_mp()));
+    packet.Encode4(static_cast<uint32_t>(template_->exp()));
+    packet.Encode4(static_cast<uint32_t>(template_->pa_damage()));
+    packet.Encode4(static_cast<uint32_t>(template_->ma_damage()));
+    packet.Encode4(static_cast<uint32_t>(template_->pd_rate()));
+    packet.Encode4(static_cast<uint32_t>(template_->md_rate()));
+    packet.Encode4(static_cast<uint32_t>(template_->acc()));
+    packet.Encode4(static_cast<uint32_t>(template_->eva()));
+    packet.Encode4(static_cast<uint32_t>(template_->pushed()));
+    packet.Encode4(kUseTemplateMobSpeed);
+    packet.Encode4(static_cast<uint32_t>(template_->level()));
+  }
   EncodeTemporary(packet);
 }
 
@@ -343,7 +368,8 @@ void Mob::EncodeTemporary(net::OutPacket& packet) const {
 void Mob::EncodeTemporary(net::OutPacket& packet, const MobStatFlags& flags,
                           const MobStatClock::time_point now) const {
   flags.Encode(packet);
-  for (size_t bit = 0; bit < static_cast<size_t>(layout::kFirstTrailerOnly);
+  for (size_t bit = 0;
+       bit < static_cast<size_t>(std::to_underlying(layout::kFirstTrailerOnly));
        ++bit) {
     const auto stat = static_cast<MobStatFlag>(bit);
     if (!flags.Test(stat)) {
@@ -406,7 +432,7 @@ void Mob::EncodeTemporary(net::OutPacket& packet, const MobStatFlags& flags,
 }
 
 bool IsSupportedMobTemporaryStat(const MobStatFlag stat) {
-  return static_cast<size_t>(stat) < kMobStatFlagCount &&
+  return static_cast<size_t>(std::to_underlying(stat)) < kMobStatFlagCount &&
          !std::ranges::contains(layout::kUnsupported, stat);
 }
 
@@ -431,7 +457,7 @@ MobStatFlags Mob::SetTemporaryStat(
   for (const MobTemporaryStatEntry& entry : entries) {
     if (!IsSupportedMobTemporaryStat(entry.stat)) {
       util::LogWarn("[Mob] the server does not write stat {}'s trailer",
-                    static_cast<int>(entry.stat));
+                    static_cast<int>(std::to_underlying(entry.stat)));
       continue;
     }
     size_t index = 0;
@@ -579,7 +605,7 @@ MobStatFlags Mob::RemoveBurn(const uint32_t character_id,
 }
 
 bool Mob::TrySetStolen(const StealKind kind) {
-  const auto bit = static_cast<uint8_t>(kind);
+  const auto bit = std::to_underlying(kind);
   if ((steal_flags_ & bit) != 0) {
     return false;
   }
@@ -681,7 +707,7 @@ bool IsInMobZone(const Mob& mob, const int32_t x, const int32_t y) {
 // bFirstAttack or elite type above 0. bPickUpDrop has no v162.4 Mob.wz key
 bool SendsApplyControl(const Mob& mob) {
   return mob.mob_template().first_attack() != 0 ||
-         static_cast<int32_t>(mob.elite_type()) > 0;
+         std::to_underlying(mob.elite_type()) > 0;
 }
 
 int32_t GetMobControlPriority(const Mob& mob, const int32_t user_x,
@@ -702,7 +728,7 @@ void Mob::EncodeInitData(net::OutPacket& packet,
   }
   packet.Encode2(static_cast<uint16_t>(foothold_));
   packet.Encode2(static_cast<uint16_t>(home_foothold_));
-  packet.Encode1(static_cast<uint8_t>(appear));
+  packet.Encode1(static_cast<uint8_t>(std::to_underlying(appear)));
   if (HasAppearOption(appear)) {
     packet.Encode4(static_cast<uint32_t>(appear_option_));
   }
@@ -735,7 +761,7 @@ void Mob::EncodeInitData(net::OutPacket& packet,
     for (const int32_t skill : elite_skills_) {
       packet.Encode4(static_cast<uint32_t>(skill));
     }
-    packet.Encode4(static_cast<uint32_t>(elite_type_));
+    packet.Encode4(static_cast<uint32_t>(std::to_underlying(elite_type_)));
   }
   packet.Encode1(has_shooting_mob_stat_ ? 1 : 0);
   packet.Encode4(static_cast<uint32_t>(unknown_team_1804_));

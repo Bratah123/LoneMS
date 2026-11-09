@@ -218,6 +218,22 @@ void SkipInnerTrailer(net::InPacket& packet, const int32_t skill_id) {
   return mob;
 }
 
+// DoActiveSkill_FlareBlink 0x153A520: reserve x y, x y, u8 0, u8 can_trace
+[[nodiscard]] std::optional<game::skill::ReserveTeleport>
+DecodeReserveTeleportTail(net::InPacket& packet) {
+  game::skill::ReserveTeleport teleport;
+  teleport.reserve.x = static_cast<int16_t>(packet.Decode2());
+  teleport.reserve.y = static_cast<int16_t>(packet.Decode2());
+  teleport.position.x = static_cast<int16_t>(packet.Decode2());
+  teleport.position.y = static_cast<int16_t>(packet.Decode2());
+  [[maybe_unused]] const uint8_t zero = packet.Decode1();
+  teleport.can_trace = packet.Decode1() != 0;
+  if (packet.failed() || packet.remaining() != 0) {
+    return std::nullopt;
+  }
+  return teleport;
+}
+
 void RefuseSkillUse(const ChannelServer& server, const user::User& user,
                     const int32_t skill_id, const std::string_view reason) {
   util::LogWarn("[{}] {} skill use request (skill {}) refused: {}",
@@ -254,7 +270,15 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserSkillUseRequest) {
   bool pose_auto_cast = false;
   bool facing_left = false;
   std::optional<game::skill::CalledMob> called_mob;
-  if (skill_id == game::skill::SkillIdValue(SkillId::kDual4ChainsOfHell)) {
+  std::optional<game::skill::ReserveTeleport> reserve_teleport;
+  if (skill_id == game::skill::SkillIdValue(SkillId::kFlameWizard2Flashfire)) {
+    reserve_teleport = DecodeReserveTeleportTail(packet);
+    if (!reserve_teleport) {
+      RefuseSkillUse(server, client, skill_id, "malformed reserve point tail");
+      return;
+    }
+  } else if (skill_id ==
+             game::skill::SkillIdValue(SkillId::kDual4ChainsOfHell)) {
     if (!DecodeSerialAttackCast(packet, target_mobs, target_pulled,
                                 facing_left)) {
       RefuseSkillUse(server, client, skill_id, "malformed serial attack tail");
@@ -334,7 +358,8 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserSkillUseRequest) {
               .target_pulled = target_pulled,
               .facing_left = facing_left,
               .called_mob = called_mob,
-              .pose_auto_cast = pose_auto_cast},
+              .pose_auto_cast = pose_auto_cast,
+              .reserve_teleport = reserve_teleport},
           now);
   if (transfer) {
     server.field_manager().TransferUser(client, *transfer, now);

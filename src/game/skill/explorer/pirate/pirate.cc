@@ -242,4 +242,16 @@ LONEMS_SKILL_HANDLER(SkillId::kPirateDash) {
 // DoActiveSkill_BoundJump 0x1548520 sends it once per jump chain
 LONEMS_SKILL_HANDLER(SkillId::kPirateOctopush) {}
 
+void ShowSkillAffected(user::User& user, const int32_t skill_id,
+                       const int32_t level) {
+  user.socket().SendPacket(
+      net::packets::user::UserEffectLocalSkillAffected(skill_id, level));
+  if (const field::Field* field = user.field()) {
+    field->user_pool().BroadcastCoalesced(
+        net::packets::user::UserEffectRemoteSkillAffected(user.character_id(),
+                                                          skill_id, level),
+        &user);
+  }
+}
+
 }  // namespace lonems::game::skill

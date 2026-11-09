@@ -19,6 +19,8 @@
 #include "game/stat/temporary_stat.h"
 #include "user/user.h"
 #include "util/log.h"
+#include "util/numeric.h"
+#include "util/time.h"
 #include "wz/skill_info.h"
 
 namespace lonems::game::skill {
@@ -27,16 +29,7 @@ namespace {
 
 using stat::CharacterTemporaryStat;
 
-constexpr int64_t kPercent = 100;
-constexpr int32_t kMillisPerSecond = 1000;
 constexpr int32_t kRapierWit = SkillIdValue(SkillId::kPhantom3RapierWit1006);
-
-// A learned hyper's x, 0 when it is not learned
-[[nodiscard]] int32_t LearnedX(const user::User& user, const SkillId skill_id) {
-  const stat::LearnedSkill learned =
-      user.GetLearnedSkill(SkillIdValue(skill_id));
-  return learned.learned() ? learned.data().x() : 0;
-}
 
 }  // namespace
 
@@ -61,15 +54,15 @@ LONEMS_SKILL_EVENT(SkillId::kPhantom3FinalFeint, SkillEvent::kHit) {
   const wz::SkillLevelData data = skill.GetLevelData(level);
   user.ResetTemporaryStat(skill.skill_id());
   const int64_t max_hp = user.basic_stat().mhp;
-  const auto hp =
-      static_cast<int32_t>(std::max<int64_t>(max_hp * data.x() / kPercent, 1));
+  const auto hp = static_cast<int32_t>(
+      std::max<int64_t>(max_hp * data.x() / util::kPercent, 1));
   user.IncHp(hp - user.character_data().character_stat().hp);
   const stat::TemporaryStatClock::time_point now =
       stat::TemporaryStatClock::now();
   stat::TemporaryStatEntry guard =
       MakeSkillTemporaryStat(CharacterTemporaryStat::kNotDamaged,
                              kNotDamagedActive, skill, level, now);
-  guard.duration_ms = data.y() * kMillisPerSecond;
+  guard.duration_ms = data.y() * util::kMillisPerSecond32;
   guard.expire = now + std::chrono::milliseconds(guard.duration_ms);
   user.SetTemporaryStat(std::span(&guard, 1));
   util::LogInfo("[Skill] {} Final Feint saved a lethal hit of {}",

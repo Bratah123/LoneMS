@@ -125,6 +125,13 @@ struct Flashfire {
   std::optional<FlashfirePosition> position;
 };
 
+// Where an attack gate says the skill's hit test is centred
+struct AttackOrigin {
+  int32_t skill_id = 0;
+  game::combat::AttackPoint point;
+  int32_t extra_reach_x = 0;
+};
+
 // CUserRemote::Init 0x1571810 effect from CUser::SetKeyDownSkillStart 0x15675E0
 struct ActiveSkillEffect {
   int32_t skill_id = 0;
@@ -969,6 +976,38 @@ class User : public std::enable_shared_from_this<User> {
   void OnForceAtomCollision(
       std::span<const game::combat::ForceAtomCollision> collisions,
       std::chrono::steady_clock::time_point now);
+  // CP 617: the cast's kFlameOrbRequest plans the atom, then the cast pays
+  void OnFlameOrbRequest(const game::combat::FlameOrbRequest& request,
+                         std::chrono::steady_clock::time_point now);
+  // The skill's non-target atoms still in flight
+  [[nodiscard]] size_t CountNonTargetForceAtoms(
+      int32_t skill_id, std::chrono::steady_clock::time_point now);
+  // The skill's LP 619 at the mob may follow a CP 655 inside the window
+  void ArmExplosion(int32_t skill_id, uint32_t mob_id,
+                    std::chrono::steady_clock::time_point not_before,
+                    std::chrono::steady_clock::time_point expire,
+                    std::chrono::steady_clock::time_point now);
+  // LP 619 at an armed mob with a fresh key. False when none is armed
+  bool IssueExplosionAttack(int32_t skill_id, uint32_t mob_id,
+                            std::chrono::steady_clock::time_point now);
+  // The LP 619 point of the attack's key, its ticket spent
+  [[nodiscard]] std::optional<game::combat::AttackPoint> TakeExplosionAttack(
+      int32_t skill_id, std::optional<uint32_t> key,
+      std::chrono::steady_clock::time_point now);
+  // A gate's attack hits around the point, its x reach widened by extra
+  void SetAttackOrigin(int32_t skill_id, game::combat::AttackPoint point,
+                       int32_t extra_reach_x);
+  [[nodiscard]] const std::optional<AttackOrigin>& attack_origin() const {
+    return attack_origin_;
+  }
+  // The live source grenade of a chain attack whose chain is due, kept
+  [[nodiscard]] std::optional<game::combat::Grenade> TakeGrenadeChain(
+      int32_t chain_skill_id, std::optional<int32_t> near_x,
+      std::chrono::steady_clock::time_point now);
+  // LP 330 set to the others: the trail the remote view and field 68 draw
+  void SetFlashfireTrail(int32_t level, int16_t x, int16_t y);
+  // LP 330 teleport or clear to the others, and the remote view ends
+  void ClearFlashfireTrail(bool teleported);
   // LP 622: the next shot CheckApplyExJablin passes carries jablin
   void GrantExJablin();
   [[nodiscard]] bool ex_jablin_granted() const { return ex_jablin_granted_; }
@@ -1871,6 +1910,10 @@ class User : public std::enable_shared_from_this<User> {
   void OnSkillUseTick(const wz::SkillEntry& skill,
                       const game::skill::SkillUseRequest& request,
                       std::chrono::steady_clock::time_point now);
+  // A CP 575 tick on its atom's permit, each listed mob in the atom's reach
+  [[nodiscard]] bool TakeNonTargetForceAtomHit(
+      const game::combat::AttackRequest& request,
+      std::chrono::steady_clock::time_point now);
   // The live grenade an attack carries the key of, its pass taken
   [[nodiscard]] bool TakeGrenadePass(const game::combat::AttackRequest& request,
                                      const wz::SkillLevelData& data,
@@ -1987,6 +2030,11 @@ class User : public std::enable_shared_from_this<User> {
   int32_t final_attack_source_skill_ = 0;
   game::combat::ForceAtomPermits force_atom_permits_;
   game::combat::ForceAtomRewards force_atom_rewards_;
+  game::combat::NonTargetForceAtomPermits non_target_atoms_;
+  // FORCE_ATOM_INFO create_time of the last non-target atom, kept unique
+  uint32_t last_non_target_create_time_ = 0;
+  game::combat::ExplosionTickets explosion_tickets_;
+  std::optional<AttackOrigin> attack_origin_;
   uint32_t next_force_atom_key_ = 0;
   // CUserLocal +0xD40C, which LP 622 sets and a jablin shot clears
   bool ex_jablin_granted_ = false;

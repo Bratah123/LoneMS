@@ -28,6 +28,7 @@
 #include "user/user.h"
 #include "util/log.h"
 #include "util/numeric.h"
+#include "util/time.h"
 #include "world/party/party.h"
 #include "wz/mob_info.h"
 #include "wz/skill_info.h"
@@ -39,7 +40,6 @@ namespace {
 using combat::AttackGate;
 using combat::AttackGateResult;
 
-constexpr int32_t kPercent = 100;
 // FindParty 0x1531470 reads one bit per party slot, every slot here
 constexpr uint8_t kAllPartySlotBits =
     (1U << world::party::kMaxPartyMembers) - 1;
@@ -54,15 +54,9 @@ constexpr int64_t kMaxMonkeySpiritsPasses = 6;
 // TryDoingRepeatSkill 0x15565A0 repeats 42121054 while its n is nonzero
 constexpr int32_t kBlackheartedCurseActive = 1;
 
-[[nodiscard]] int64_t SteadyMillis(
-    const std::chrono::steady_clock::time_point now) {
-  return std::chrono::duration_cast<std::chrono::milliseconds>(
-             now.time_since_epoch())
-      .count();
-}
-
 void HealPercentOfMaxHp(user::User& user, const int64_t percent) {
-  const int64_t amount = int64_t{user.basic_stat().mhp} * percent / kPercent;
+  const int64_t amount =
+      int64_t{user.basic_stat().mhp} * percent / util::kPercent32;
   if (amount > 0 && !user.dead()) {
     user.IncHp(util::ClampToInt32(amount));
   }
@@ -124,9 +118,10 @@ LONEMS_SKILL_EVENT(SkillId::kKanna4MonkeySpirits, SkillEvent::kAttackResolved) {
       event.attack_resolved.skill_id == skill.skill_id()) {
     return;
   }
-  std::ignore = user.SetSkillValue(
-      skill.skill_id(), kMonkeySpiritsDeadlineValue,
-      SteadyMillis(std::chrono::steady_clock::now() + kMonkeySpiritsWindow));
+  std::ignore =
+      user.SetSkillValue(skill.skill_id(), kMonkeySpiritsDeadlineValue,
+                         util::SteadyMillis(std::chrono::steady_clock::now() +
+                                            kMonkeySpiritsWindow));
   std::ignore =
       user.SetSkillValue(skill.skill_id(), kMonkeySpiritsPassesValue, 0);
 }
@@ -137,7 +132,7 @@ LONEMS_ATTACK_GATE(SkillId::kKanna4MonkeySpirits) {
       user.skill_values().Get(request.skill_id, kMonkeySpiritsDeadlineValue);
   const int64_t passes =
       user.skill_values().Get(request.skill_id, kMonkeySpiritsPassesValue);
-  if (deadline == 0 || SteadyMillis(now) > deadline ||
+  if (deadline == 0 || util::SteadyMillis(now) > deadline ||
       passes >= kMaxMonkeySpiritsPasses) {
     return AttackGate{.result = AttackGateResult::kRefuse,
                       .reason = "a Monkey Spirits jug with no fan attack"};
@@ -160,7 +155,8 @@ LONEMS_ATTACK_HANDLER(SkillId::kKanna4MonkeySpirits) {
         !RollSkillProp(*field, skill.prop())) {
       continue;
     }
-    const int64_t bonus = int64_t{mob->exp()} * skill.exp_r() / kPercent;
+    const int64_t bonus =
+        int64_t{mob->exp()} * skill.exp_r() / util::kPercent32;
     if (bonus > 0) {
       std::ignore = user.IncExp(bonus, true);
     }

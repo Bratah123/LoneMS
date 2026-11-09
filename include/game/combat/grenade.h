@@ -80,6 +80,8 @@ struct Grenade {
   GrenadeClock::time_point explodes_from;
   // The last CP 105 pass, so passes keep the skill's attackDelay apart
   std::optional<GrenadeClock::time_point> last_pass;
+  // The last keyless attack CGrenade::Update fired from it
+  std::optional<GrenadeClock::time_point> last_chain;
   // CGrenade::IncAttackCount 0x1487D70 counts a reflect bomb's mob hits
   int32_t mob_hits = 0;
   // CGrenade::Init 0x8DBABC: attackCount ends a reflect bomb, 0 for no cap
@@ -107,6 +109,8 @@ struct Grenade {
 // CGrenade::OnLimitTime 0x8D9B00: the skill its Bomb attacks with, else 0
 [[nodiscard]] int32_t GetGrenadeExplosionSkill(int32_t skill_id);
 [[nodiscard]] bool IsGrenadeExplosionSkill(int32_t skill_id);
+// The grenade whose CGrenade::Update fires this keyless attack, else 0
+[[nodiscard]] int32_t GetGrenadeChainSourceSkill(int32_t skill_id);
 
 // CUser's grenade list, the grenades one user has in the air
 class GrenadeSlots {
@@ -125,6 +129,10 @@ class GrenadeSlots {
   // The key of a live grenade whose Bomb attacks with this skill, removed
   [[nodiscard]] std::optional<uint32_t> TakeExplosion(
       int32_t explosion_skill_id, GrenadeClock::time_point now);
+  // A due source grenade of the chain, the one thrown nearest near_x first
+  [[nodiscard]] std::optional<Grenade> TakeChain(int32_t chain_skill_id,
+                                                 std::optional<int32_t> near_x,
+                                                 GrenadeClock::time_point now);
   bool Remove(uint32_t key);
   // The keys of grenades past their time, which the caller ends
   size_t TakeExpired(GrenadeClock::time_point now,

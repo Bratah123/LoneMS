@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
@@ -43,7 +44,6 @@ constexpr int64_t kInt32Max = std::numeric_limits<int32_t>::max();
 constexpr int64_t kUint16Max = std::numeric_limits<uint16_t>::max();
 // Mob.wz info/level never passes the client's character level cap
 constexpr int64_t kMaxMobLevel = 300;
-constexpr int64_t kPercent = 100;
 
 using Cts = stat::CharacterTemporaryStat;
 
@@ -70,8 +70,9 @@ bool ItemUpApplies(const ItemUpBonus& bonus, const int32_t item_id,
 
 // A base amount raised by a percent, never below 0 and with no overflow
 int64_t AddPercent(const int64_t base, const int64_t percent) {
-  const int64_t factor = std::clamp<int64_t>(kPercent + percent, 0, kInt32Max);
-  return std::clamp<int64_t>(base, 0, kInt32Max) * factor / kPercent;
+  const int64_t factor =
+      std::clamp<int64_t>(util::kPercent + percent, 0, kInt32Max);
+  return std::clamp<int64_t>(base, 0, kInt32Max) * factor / util::kPercent;
 }
 
 void RollEntry(const RewardEntry& entry, const RewardRates& rates,
@@ -589,12 +590,48 @@ RewardRates MakeRewardRates(const int32_t drop_rate, const int32_t meso_rate,
 ExpBonus GetExpBonus(const int64_t base, const UserRewardBonus& bonus) {
   const int64_t clamped = std::clamp<int64_t>(base, 0, kInt32Max);
   const auto part = [clamped](const int32_t rate) {
-    return util::ClampToInt32(rate > 0 ? clamped * rate / kPercent : 0);
+    return util::ClampToInt32(rate > 0 ? clamped * rate / util::kPercent : 0);
   };
   return {.potion = part(bonus.potion_exp_r),
           .passive = part(bonus.passive_exp_r),
           .buff = part(bonus.buff_exp_r),
           .item_option = part(bonus.item_option_exp_r)};
+}
+
+// A fitted fallback fills gaps where no observed award is available
+int32_t CalculateMobMaplePoints(const int32_t level, const int64_t max_hp,
+                                const int32_t pd_rate) {
+  if (level <= 0 || max_hp <= 0) {
+    return 0;
+  }
+  constexpr int32_t kLevelKnee = 200;
+  constexpr int32_t kPointIncrement = 2;
+  constexpr int32_t kMaxAward =
+      (std::numeric_limits<int32_t>::max() / kPointIncrement) * kPointIncrement;
+  constexpr double kHpCoefficient = 0.008259702969638854;
+  constexpr double kHpExponent = 0.4;
+  constexpr double kHpLevelExponent = 0.4049181358677424;
+  constexpr double kHpCappedLevelExponent = 0.3950818641322576;
+  constexpr double kDefenseCoefficient = 0.004125522400297932;
+  constexpr double kDefenseExponent = 1.5;
+  constexpr double kDefenseLevelExponent = 0.8469053912496529;
+  constexpr double kDefenseCappedLevelExponent = -0.0469053912496529;
+  const double mob_level = level;
+  const double capped_level = std::min(level, kLevelKnee);
+  const double defense = std::max(pd_rate, 0);
+  const double hp_points = kHpCoefficient *
+                           std::pow(static_cast<double>(max_hp), kHpExponent) *
+                           std::pow(mob_level, kHpLevelExponent) *
+                           std::pow(capped_level, kHpCappedLevelExponent);
+  const double defense_points =
+      kDefenseCoefficient * std::pow(defense, kDefenseExponent) *
+      std::pow(mob_level, kDefenseLevelExponent) *
+      std::pow(capped_level, kDefenseCappedLevelExponent);
+  const double rounded =
+      std::round((hp_points + defense_points) / kPointIncrement) *
+      kPointIncrement;
+  return static_cast<int32_t>(
+      std::clamp(rounded, 0.0, static_cast<double>(kMaxAward)));
 }
 
 int64_t GetDamageExpShare(const int64_t mob_exp, const int64_t damage,
@@ -626,7 +663,7 @@ void AddExpShare(const ExpSharer& sharer, const int64_t exp,
   }
   out[count++] = {.character_id = sharer.character_id,
                   .exp = exp,
-                  .party_bonus_exp = exp * bonus_r / kPercent};
+                  .party_bonus_exp = exp * bonus_r / util::kPercent};
 }
 
 bool IsExpEligible(const ExpSharer& sharer, const int32_t min_level) {
@@ -681,8 +718,8 @@ void SplitPartyExp(const int64_t mob_exp, const int64_t max_hp,
         index == 0 ? constants::kPartyTopDamagerExpPercent * total_level : 0;
     const int64_t weight = top_weight + (constants::kPartyLevelExpPercent *
                                          std::max(member.level, 1));
-    AddExpShare(member, split * weight / (kPercent * total_level), bonus_r, out,
-                count);
+    AddExpShare(member, split * weight / (util::kPercent * total_level),
+                bonus_r, out, count);
   }
 }
 

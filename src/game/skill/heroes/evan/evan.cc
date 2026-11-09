@@ -37,10 +37,6 @@ constexpr std::array<DragonGlideStage, 3> kDragonGlideStages = {{
     {.skill = SkillId::kCommonStage1Dragon, .vehicle_id = 1932191},
 }};
 
-[[nodiscard]] int32_t JobOf(const user::User& user) {
-  return user.character_data().character_stat().job;
-}
-
 [[nodiscard]] bool InNoDragonField(const user::User& user) {
   const field::Field* field = user.field();
   return field != nullptr &&

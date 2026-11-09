@@ -33,6 +33,8 @@ bool TriggerShadowMeld(user::User& user, const wz::SkillEntry& skill,
 void ReflectAllyHit(user::User& owner, const wz::SkillLevelData& data,
                     const SkillEventData::SummonedAllyHit& hit);
 
+[[nodiscard]] bool DamagedLiveTarget(const combat::AttackResult& result);
+
 }  // namespace lonems::game::skill
 
 #endif  // LONEMS_GAME_SKILL_EXPLORER_ROGUE_ROGUE_H_

@@ -32,6 +32,7 @@
 #include "net/packets/user/user_packet.h"
 #include "user/user.h"
 #include "util/log.h"
+#include "util/numeric.h"
 #include "util/time.h"
 #include "wz/fox_man_info.h"
 #include "wz/skill_info.h"
@@ -42,7 +43,6 @@ namespace {
 
 using stat::CharacterTemporaryStat;
 
-constexpr int64_t kPercent = 100;
 // 42101002's SkillValues: the last accepted CP 521, steady ms
 constexpr size_t kLastActionSetValue = 0;
 // CUserLocal_ApplyChangeFoxManDamR adds n to nTotalDAMr. v176 sends 0
@@ -135,7 +135,7 @@ void EndFoxMan(user::User& user,
   if (set.remain_hp != wz::kNoFoxManHpCondition) {
     const int32_t mhp = user.basic_stat().mhp;
     const int64_t hp = user.character_data().character_stat().hp;
-    if (mhp <= 0 || hp * kPercent / mhp > set.remain_hp) {
+    if (mhp <= 0 || hp * util::kPercent / mhp > set.remain_hp) {
       return "HP above the action set's condition";
     }
   }
@@ -163,7 +163,7 @@ void ApplyActionSet(user::User& user, const wz::FoxManEvent event,
   switch (event) {
     case wz::FoxManEvent::kHeal:
       user.IncHp(static_cast<int32_t>(int64_t{user.basic_stat().mhp} *
-                                      data.hp() / kPercent));
+                                      data.hp() / util::kPercent));
       return;
     case wz::FoxManEvent::kFireBarrier: {
       user.ClearSkillValues(action.skill_id());
@@ -183,7 +183,7 @@ void ApplyActionSet(user::User& user, const wz::FoxManEvent event,
                                  data.indie_mdd(), action, level, now),
           MakeSkillTemporaryStat(
               CharacterTemporaryStat::kIndieMAD,
-              static_cast<int32_t>(fan_mad * data.x() / kPercent), action,
+              static_cast<int32_t>(fan_mad * data.x() / util::kPercent), action,
               level, now),
       };
       const size_t count =

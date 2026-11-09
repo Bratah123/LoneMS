@@ -60,6 +60,8 @@ struct ReplayTarget {
   bool guided_bullet = false;
   // MobStat +0xA8 mSpeed_, the ice count of the Speed status trailer
   int32_t freeze_count = 0;
+  // MobStat +948 nEmber, the first extra of the Ember status
+  bool ember = false;
   // CMob +2124, which the attack's target byte must equal
   uint8_t calc_damage_stat_index = 0;
   // How far the target byte may lag: those advances only refreshed a status
@@ -93,6 +95,8 @@ enum class CalcDamageCallSite : uint8_t {
   kSoulBomb,
   // TryDoingDropTargetAttack 0x152360A: Soul Bomb's literals, rolled nAction
   kSoulShear,
+  // TryDoingForceAtomAttack_NonTarget 0x1518205: nMobCount 1, tKeyDown 0
+  kNonTargetForceAtom,
 };
 // The sender of an attack of this type, magic when it calls MDamageForPvM
 [[nodiscard]] CalcDamageCallSite GetCalcDamageCallSite(AttackType type,

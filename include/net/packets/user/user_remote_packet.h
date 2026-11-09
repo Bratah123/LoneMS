@@ -66,6 +66,24 @@ struct RemoteAttacker {
     uint32_t character_id, const game::combat::ThrowGrenadeRequest& request,
     int32_t level);
 
+// CWvsContext::OnFlameWizardFlameWalkEffect 0x1663B30 (LP 329)
+[[nodiscard]] OutPacket FlameWizardFlameWalkEffect(uint32_t character_id);
+
+// What CWvsContext::OnFlameWizardFlareBlink 0x1668460 (LP 330) does
+enum class FlareBlinkChange : uint8_t {
+  // SetFlareBlink: the trail at the point
+  kSet,
+  // ClearFlareBlink(0): the user went back to the point
+  kTeleport,
+  // OnFlameWizardFlareBlinkClear 0x165D500: ClearFlareBlink(1)
+  kClear,
+};
+// LP 330: the change, the skill level and the trail point
+[[nodiscard]] OutPacket FlameWizardFlareBlink(uint32_t character_id,
+                                              FlareBlinkChange change,
+                                              int32_t level, int16_t x,
+                                              int16_t y);
+
 // CUserRemote::OnDestroyGrenade 0x15685B0 (LP 563)
 [[nodiscard]] OutPacket UserDestroyGrenade(uint32_t character_id, uint32_t key);
 

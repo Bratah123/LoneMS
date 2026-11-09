@@ -59,10 +59,6 @@ constexpr size_t kStealTicketTargetValue = 0;
 constexpr size_t kStealTicketTimeValue = 1;
 constexpr int32_t kSkillSwipe = SkillIdValue(SkillId::kPhantomJrSkillSwipe);
 
-[[nodiscard]] int32_t JobOf(const user::User& user) {
-  return user.character_data().character_stat().job;
-}
-
 // The target test OnRequestTargetStealSkillList 0x15330B0 runs first
 [[nodiscard]] bool IsStealableTargetJob(const int32_t job) {
   return job / 1000 == 0 && !job::IsBeginnerJob(job) &&

@@ -14,6 +14,7 @@
 #include "game/mob/mob_stat_flag.h"
 #include "game/skill/explorer/explorer.h"
 #include "game/skill/resistance/demon/davenger.h"
+#include "game/skill/resistance/demon/demon.h"
 #include "game/skill/skill.h"
 #include "game/skill/skill_event.h"
 #include "game/skill/skill_handler.h"
@@ -22,6 +23,7 @@
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
 #include "user/user.h"
+#include "util/numeric.h"
 #include "util/time.h"
 #include "wz/skill_info.h"
 
@@ -33,8 +35,6 @@ using combat::AttackGate;
 using combat::AttackGateResult;
 using stat::CharacterTemporaryStat;
 
-constexpr int64_t kPercent = 100;
-constexpr int64_t kMillisPerSecond = 1000;
 // The SkillValues of 31211002: until when its blast 31211011 is accepted
 constexpr size_t kBlastDeadlineValue = 0;
 // The SkillValues of 31211004: when the next Diabolic Recovery heal is due
@@ -44,13 +44,6 @@ constexpr int32_t kShieldCharge =
 constexpr int32_t kDiabolicRecovery =
     SkillIdValue(SkillId::kDAvenger3DiabolicRecovery);
 
-[[nodiscard]] bool HitAny(const combat::AttackResult& result) {
-  return std::ranges::any_of(result.target_list(),
-                             [](const combat::AttackTargetResult& target) {
-                               return target.damage > 0;
-                             });
-}
-
 // Heals percent of max HP, never past it. Nothing for a dead user
 void HealMaxHpPercent(user::User& user, const int32_t percent) {
   if (user.dead() || percent <= 0) {
@@ -59,15 +52,10 @@ void HealMaxHpPercent(user::User& user, const int32_t percent) {
   const int64_t max_hp = user.basic_stat().mhp;
   const int64_t missing = max_hp - user.character_data().character_stat().hp;
   const auto heal = static_cast<int32_t>(
-      std::clamp<int64_t>(max_hp * percent / kPercent, 0, missing));
+      std::clamp<int64_t>(max_hp * percent / util::kPercent, 0, missing));
   if (heal > 0) {
     user.IncHp(heal);
   }
-}
-
-[[nodiscard]] int32_t LearnedX(const user::User& user, const SkillId id) {
-  const stat::LearnedSkill learned = user.GetLearnedSkill(SkillIdValue(id));
-  return learned.learned() ? learned.data().x() : 0;
 }
 
 }  // namespace
@@ -149,10 +137,10 @@ LONEMS_SKILL_HANDLER(SkillId::kDAvenger3DiabolicRecovery) {
   };
   user.SetTemporaryStat(entries);
   HealMaxHpPercent(user, data.x());
-  std::ignore =
-      user.SetSkillValue(kDiabolicRecovery, kNextRecoveryValue,
-                         util::NowSteadyMillis() +
-                             int64_t{std::max(data.w(), 1)} * kMillisPerSecond);
+  std::ignore = user.SetSkillValue(
+      kDiabolicRecovery, kNextRecoveryValue,
+      util::NowSteadyMillis() +
+          int64_t{std::max(data.w(), 1)} * util::kMillisPerSecond);
 }
 
 LONEMS_SKILL_EVENT(SkillId::kDAvenger3DiabolicRecovery,
@@ -178,7 +166,7 @@ LONEMS_SKILL_EVENT(SkillId::kDAvenger3DiabolicRecovery,
   std::ignore = user.SetSkillValue(
       kDiabolicRecovery, kNextRecoveryValue,
       now + int64_t{std::max(skill.GetLevelData(level).w(), 1)} *
-                kMillisPerSecond);
+                util::kMillisPerSecond);
   HealMaxHpPercent(user, recovery->value);
 }
 

@@ -41,21 +41,8 @@ using stat::CharacterTemporaryStat;
 constexpr size_t kAssassinateTimeValue = 0;
 // The SkillValues slot of 4221054 mirroring CUserLocal+55236
 constexpr size_t kFlipTheCoinEnabledValue = 0;
-// FindParty 0x1531470 mirrors its rect while move action bit 0 is clear
-constexpr uint8_t kFacingLeftBit = 1;
 // KillingPoint sends no r. 4221014 is no buff, so no CP 230 can end it
 constexpr SkillId kBodyCountReason = SkillId::kShadowerAssassinate1014;
-
-[[nodiscard]] bool IsFacingLeft(const user::User& user) {
-  return (user.position().move_action & kFacingLeftBit) != 0;
-}
-
-[[nodiscard]] bool DamagedLiveTarget(const combat::AttackResult& result) {
-  return std::ranges::any_of(result.target_list(),
-                             [](const combat::AttackTargetResult& target) {
-                               return target.damage > 0 && !target.killed;
-                             });
-}
 
 [[nodiscard]] int32_t GetBodyCount(const user::User& user) {
   return user.temporary_stats().GetValue(CharacterTemporaryStat::kKillingPoint);

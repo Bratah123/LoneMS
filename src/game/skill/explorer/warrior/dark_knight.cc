@@ -29,6 +29,7 @@
 #include "game/summoned/summoned_handler.h"
 #include "user/user.h"
 #include "util/log.h"
+#include "util/numeric.h"
 #include "wz/mob_info.h"
 #include "wz/skill_info.h"
 
@@ -44,8 +45,6 @@ constexpr size_t kReincarnationPddRValue = 1;    // CWvsContext+28760
 
 // CUser::IsReincarnation 0x1410050 needs Reincarnation n to be exactly this
 constexpr int32_t kReincarnationActive = 1;
-
-constexpr int32_t kPercent = 100;
 
 // The SkillValues slot of 1320011, the steady clock ms of its last heal
 constexpr size_t kRevengeHealTimeValue = 0;
@@ -88,7 +87,7 @@ Reincarnation ComputeReincarnation(const user::User& user,
                                    const LearnedSkill& pact) {
   const wz::SkillLevelData data = pact.data();
   if (const int32_t hp = user.character_data().character_stat().hp;
-      hp < user.basic_stat().mhp * data.x() / kPercent) {
+      hp < user.basic_stat().mhp * data.x() / util::kPercent32) {
     return {};
   }
   Reincarnation result{.damage = data.damage(), .pdd_r = data.pdd_r()};
@@ -195,7 +194,7 @@ LONEMS_SKILL_EVENT(SkillId::kDarkKnightFinalPact16, SkillEvent::kHit) {
   int32_t cooltime = data.cooltime();
   if (const std::optional<LearnedSkill> cutter =
           FindLearned(user, SkillId::kDarkKnightFinalPactCooldownCutter)) {
-    cooltime -= cooltime * cutter->data().cool_time_r() / kPercent;
+    cooltime -= cooltime * cutter->data().cool_time_r() / util::kPercent32;
   }
   user.SetSkillCooltime(pact_id, cooltime, now);
   const int32_t gungnir = SkillIdValue(SkillId::kDarkKnightGungnirDescent);
@@ -290,7 +289,8 @@ LONEMS_SKILL_HANDLER(SkillId::kDarkKnightSacrifice) {
   std::ignore = user.RemoveSummoned(SkillIdValue(SkillId::kSpearmanEvilEye),
                                     summoned::SummonedLeaveType::kDefault);
   user.SetTemporaryStat(entries);
-  const int64_t heal = int64_t{user.basic_stat().mhp} * data.y() / kPercent;
+  const int64_t heal =
+      int64_t{user.basic_stat().mhp} * data.y() / util::kPercent32;
   const int64_t room = int64_t{user.basic_stat().mhp} -
                        user.character_data().character_stat().hp;
   if (std::min(heal, room) > 0) {
@@ -328,7 +328,8 @@ LONEMS_SKILL_EVENT(SkillId::kDarkKnightDarkThirst,
     damage += std::max<int64_t>(0, target.damage);
   }
   const int32_t thirst_level = level > 0 ? level : 1;
-  const int64_t heal = damage * skill.GetLevelData(thirst_level).x() / kPercent;
+  const int64_t heal =
+      damage * skill.GetLevelData(thirst_level).x() / util::kPercent32;
   const int64_t room = int64_t{user.basic_stat().mhp} -
                        user.character_data().character_stat().hp;
   if (std::min(heal, room) > 0) {
@@ -359,8 +360,8 @@ LONEMS_SUMMONED_ATTACK_HANDLER(SkillId::kSpearmanEvilEye,
   }
   const int64_t mhp = user.basic_stat().mhp;
   const int64_t room = mhp - user.character_data().character_stat().hp;
-  const int64_t heal = std::min(
-      {damage * skill.x() / kPercent, mhp * skill.y() / kPercent, room});
+  const int64_t heal = std::min({damage * skill.x() / util::kPercent32,
+                                 mhp * skill.y() / util::kPercent32, room});
   if (heal <= 0) {
     return;
   }
@@ -382,7 +383,7 @@ LONEMS_ATTACK_HANDLER(SkillId::kDarkKnightDarkImpale) {
     const mob::Mob* mob = field->mob_pool().Find(target.mob_id);
     if (target.killed || mob == nullptr || mob->dead() ||
         mob->mob_template().boss() != 0 ||
-        field->rng()->NextInt(0, kPercent - 1) >= skill.z()) {
+        field->rng()->NextInt(0, util::kPercent32 - 1) >= skill.z()) {
       continue;
     }
     std::ignore = field->KillMob(user, target.mob_id, now);

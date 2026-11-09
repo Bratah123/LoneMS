@@ -302,6 +302,32 @@ OutPacket UserThrowGrenade(const uint32_t character_id,
   return packet;
 }
 
+OutPacket FlameWizardFlameWalkEffect(const uint32_t character_id) {
+  OutPacket packet(opcode::Server::kFlameWizardFlameWalkEffect);
+  packet.Encode4(character_id);
+  return packet;
+}
+
+OutPacket FlameWizardFlareBlink(const uint32_t character_id,
+                                const FlareBlinkChange change,
+                                const int32_t level, const int16_t x,
+                                const int16_t y) {
+  OutPacket packet(opcode::Server::kFlameWizardFlareBlink);
+  packet.Encode4(character_id);
+  packet.Encode1(change == FlareBlinkChange::kClear ? 1 : 0);
+  if (change == FlareBlinkChange::kClear) {
+    return packet;
+  }
+  packet.Encode1(change == FlareBlinkChange::kTeleport ? 1 : 0);
+  packet.Encode2(static_cast<uint16_t>(level));
+  // 0x1663B90: set draws at the first point, teleport at the second
+  packet.Encode2(static_cast<uint16_t>(x));
+  packet.Encode2(static_cast<uint16_t>(y));
+  packet.Encode2(static_cast<uint16_t>(x));
+  packet.Encode2(static_cast<uint16_t>(y));
+  return packet;
+}
+
 OutPacket UserDestroyGrenade(const uint32_t character_id, const uint32_t key) {
   OutPacket packet(opcode::Server::kUserDestroyGrenade);
   packet.Encode4(character_id);

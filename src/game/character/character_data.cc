@@ -14,6 +14,7 @@
 #include "db/character_repository.h"
 #include "game/character/avatar_data.h"
 #include "game/character/avatar_look.h"
+#include "game/character/cosmetic/cosmetic.h"
 #include "game/inventory/inventory.h"
 #include "game/item/item_slot.h"
 #include "game/job/job.h"
@@ -43,8 +44,6 @@ constexpr std::string_view kBeastTamerEarIdKey = "EarID";
 constexpr std::string_view kBeastTamerTailIdKey = "TailID";
 // AvatarLook::LoadFromEquips 0x6BEEE0: mixed hair needs both colours 0-7
 constexpr uint32_t kMaxMixHairColor = 7;
-// AvatarLook::LoadFromEquips 0x6BEEE0: mixed hair swaps the colour digit
-constexpr int32_t kHairColorDivisor = 10;
 // AvatarLook::LoadZeroBeta 0x6BF4B0 sets nGender 1 on the Zero beta look
 constexpr uint8_t kZeroBetaGender = 1;
 // AvatarLook::LoadZeroBeta 0x6BF4B0 keeps the alpha's cash pet equips
@@ -55,8 +54,8 @@ constexpr std::array<size_t, 3> kPetEquipBodyParts = {14, 30, 38};
 // AvatarLook::LoadFromEquips 0x6BEEE0: these weapon groups swap for a beta
 constexpr int32_t kZeroBetaWeaponGroup = 157;
 constexpr int32_t kZeroAlphaWeaponGroup = 156;
-constexpr int32_t kItemGroupDivisor = 10000;
-constexpr int32_t kItemCategoryDivisor = 100000;
+constexpr int32_t kEquipGroupDivisor = 10000;
+constexpr int32_t kEquipPrefixDivisor = 100000;
 // ExtendSP blob: (u8 job level, i32 sp) per SPSet, little endian
 constexpr size_t kSpSetBytes = 5;
 
@@ -901,9 +900,9 @@ AvatarLook CharacterData::LoadLook(const BodyPartItems& cash,
     look.xenon_def_face_acc = stat.def_face_acc;
   } else if (job::IsZeroJob(look.job)) {
     const bool beta_weapon =
-        look.hair_equip[kWeaponBodyPart] / kItemGroupDivisor ==
+        look.hair_equip[kWeaponBodyPart] / kEquipGroupDivisor ==
             kZeroBetaWeaponGroup ||
-        look.hair_equip[kSubWeaponBodyPart] / kItemGroupDivisor ==
+        look.hair_equip[kSubWeaponBodyPart] / kEquipGroupDivisor ==
             kZeroAlphaWeaponGroup;
     if (zero_beta && beta_weapon) {
       look.hair_equip[kWeaponBodyPart] = look.hair_equip[kSubWeaponBodyPart];
@@ -967,8 +966,8 @@ AvatarLook CharacterData::LoadZeroBetaLook() const {
   BodyPartItems beta_cash{};
   for (const size_t part : kPetEquipBodyParts) {
     const int32_t item_id = alpha_cash[part].item_id;
-    const int32_t group = item_id / kItemGroupDivisor;
-    if (item_id / kItemCategoryDivisor == kPetEquipCategory &&
+    const int32_t group = item_id / kEquipGroupDivisor;
+    if (item_id / kEquipPrefixDivisor == kPetEquipCategory &&
         (group < kFirstNonPetEquipGroup || group > kLastNonPetEquipGroup)) {
       beta_cash[part] = alpha_cash[part];
     }

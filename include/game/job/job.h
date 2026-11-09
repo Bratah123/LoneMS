@@ -5,6 +5,9 @@
 
 namespace lonems::game::job {
 
+inline constexpr int32_t kJobRaceDivisor = 1000;
+inline constexpr int32_t kJobBranchDivisor = 100;
+
 enum class Job : int16_t {
   kNovice = 0,
   kSwordman = 100,

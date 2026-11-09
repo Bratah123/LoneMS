@@ -21,6 +21,7 @@
 #include "game/summoned/summoned.h"
 #include "game/summoned/summoned_handler.h"
 #include "user/user.h"
+#include "util/numeric.h"
 #include "wz/skill_info.h"
 
 namespace lonems::game::skill {
@@ -28,8 +29,6 @@ namespace lonems::game::skill {
 namespace {
 
 using stat::CharacterTemporaryStat;
-
-constexpr int32_t kPercent = 100;
 
 }  // namespace
 
@@ -92,7 +91,7 @@ LONEMS_SKILL_EVENT(SkillId::kCrossbowMasterArrowIllusion,
     return;
   }
   const int64_t reflected =
-      int64_t{hit.damage} * skill.GetLevelData(level).y() / kPercent;
+      int64_t{hit.damage} * skill.GetLevelData(level).y() / util::kPercent32;
   if (reflected <= 0) {
     return;
   }

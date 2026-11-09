@@ -27,6 +27,7 @@
 #include "game/field/move_path.h"
 #include "game/field/object_slots.h"
 #include "game/field/pool/user_pool.h"
+#include "game/mob/channel_stats.h"
 #include "game/mob/mob.h"
 #include "game/skill/skill_id.h"
 #include "game/skill/skill_level.h"
@@ -36,6 +37,7 @@
 #include "net/client_socket.h"
 #include "net/packets/field/mob_pool_packet.h"
 #include "net/packets/summoned/summoned_packet.h"
+#include "server/server_settings.h"
 #include "user/user.h"
 #include "util/log.h"
 #include "util/time.h"
@@ -265,7 +267,8 @@ const Summoned* SummonedPool::Create(
     const Field& field, const user::User& owner, const wz::SkillEntry& skill,
     const uint8_t skill_level, const summoned::SummonedPosition& position,
     const summoned::SummonedType type, const SummonedClock::time_point now,
-    const std::optional<summoned::SummonedBounds>& bounds) {
+    const std::optional<summoned::SummonedBounds>& bounds,
+    const std::optional<summoned::SummonedShowMob>& show_mob) {
   const UserPool& users = field.user_pool();
   if (const size_t out = CountOwned(owner.character_id(), kAllSummonedSkills);
       out >= constants::kMaxSummonedPerUser) {
@@ -290,6 +293,9 @@ const Summoned* SummonedPool::Create(
   }
   if (bounds) {
     created.set_bounds(*bounds);
+  }
+  if (show_mob) {
+    created.set_show_mob(*show_mob);
   }
   const ObjectId id = summoned_.Insert(created);
   Summoned* inserted = summoned_.Find(id);
@@ -767,8 +773,13 @@ std::optional<SummonedDecoyHit> SummonedPool::OnHit(
   const bool names_mob = summoned::IsSummonedHitWithMobId(summoned->skill_id());
   int64_t max_damage = 0;
   if (hit.attack_index > summoned::kSummonedHitNoMob) {
+    const mob::MobSpawnStats stats = mob::GetMobSpawnStats(
+        field.field_id(), hit.mob_template_id,
+        server::GetServerSettings().IsBuffedChannel(field.channel_id()));
     const wz::MobTemplate* mob =
-        wz::MobInfo::Get().GetMobTemplate(hit.mob_template_id);
+        stats.forced_stat != nullptr
+            ? stats.forced_stat
+            : wz::MobInfo::Get().GetMobTemplate(hit.mob_template_id);
     if (mob == nullptr) {
       util::LogWarn("[Summoned] {} summon {} hit refused: unknown mob {}",
                     owner.character_id(), summoned->id(), hit.mob_template_id);

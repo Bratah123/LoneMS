@@ -29,6 +29,7 @@
 #include "net/packets/user/user_packet.h"
 #include "user/user.h"
 #include "util/log.h"
+#include "util/numeric.h"
 #include "util/time.h"
 #include "wz/skill_info.h"
 
@@ -38,9 +39,6 @@ namespace {
 
 using stat::CharacterTemporaryStat;
 using wz::SkillField;
-
-constexpr int32_t kPercent = 100;
-constexpr int64_t kMillisPerSecond = 1000;
 
 // 0x437B10 -> SS+12384, CUser::ShowAffectedSkillAni reads 1 as the caster
 constexpr size_t kZeroAuraModeExtra = 0;
@@ -63,9 +61,6 @@ constexpr size_t kDoubletimeLastCutValue = 1;
 // The 100001261 SkillValues slots: the area pulsed, the pulses it gave
 constexpr size_t kTimeDistortionAreaValue = 0;
 constexpr size_t kTimeDistortionPulseValue = 1;
-
-// FindParty 0x1531470's bitmap with every slot, party slot i is 1 << (5 - i)
-constexpr uint8_t kAllPartyMemberBits = 0x3F;
 
 // is_zero_skill 0xC6D5E0: the skill ids of the jobs 10000 to 10112
 constexpr int32_t kFirstZeroSkillId = 100000000;
@@ -381,8 +376,10 @@ void CutZeroAttackCooltimes(user::User& user, const wz::SkillLevelData& data) {
                              user.SkillCooltimeLeft(skill_id, now))
                              .count();
     const int64_t cut = std::max<int64_t>(left - data.x(), 0);
-    const int64_t seconds = (cut + kMillisPerSecond - 1) / kMillisPerSecond;
-    if (seconds < (left + kMillisPerSecond - 1) / kMillisPerSecond) {
+    const int64_t seconds =
+        (cut + util::kMillisPerSecond - 1) / util::kMillisPerSecond;
+    if (seconds <
+        (left + util::kMillisPerSecond - 1) / util::kMillisPerSecond) {
       user.SetSkillCooltime(skill_id, static_cast<int32_t>(seconds), now);
     }
   }
@@ -564,8 +561,8 @@ LONEMS_SKILL_EVENT(SkillId::kZeroJrRewind, SkillEvent::kHit) {
   const int32_t percent = level > 0 && skill.GetLevelData(level).x() > 0
                               ? skill.GetLevelData(level).x()
                               : user::kReviveFullHpPercent;
-  const int64_t target =
-      std::max<int64_t>(int64_t{user.basic_stat().mhp} * percent / kPercent, 1);
+  const int64_t target = std::max<int64_t>(
+      int64_t{user.basic_stat().mhp} * percent / util::kPercent32, 1);
   const int32_t hp = user.character_data().character_stat().hp;
   if (target > hp) {
     user.IncHp(static_cast<int32_t>(target - hp));

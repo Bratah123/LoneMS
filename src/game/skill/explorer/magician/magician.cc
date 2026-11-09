@@ -38,7 +38,6 @@ namespace {
 
 using stat::CharacterTemporaryStat;
 
-constexpr int32_t kPercent = 100;
 // The 2001009 slot: the steady clock ms of the last accepted Teleport
 constexpr size_t kTeleportAcceptedValue = 0;
 // The Infinity slot: the steady clock ms of its next growth
@@ -56,16 +55,11 @@ constexpr int32_t kAntiMagicShellTimedPhase = 1;
 constexpr int32_t kUnknownAntiMagicShellExtra = 0;
 constexpr size_t kAntiMagicShellExtraIndex = 0;
 
-[[nodiscard]] int64_t SteadyMillis(
-    const std::chrono::steady_clock::time_point at) {
-  return std::chrono::duration_cast<std::chrono::milliseconds>(
-             at.time_since_epoch())
-      .count();
-}
-
 void HealPercent(user::User& user, const int32_t percent) {
-  const int64_t hp = int64_t{user.basic_stat().mhp} * percent / kPercent;
-  const int64_t mp = int64_t{user.basic_stat().mmp} * percent / kPercent;
+  const int64_t hp =
+      int64_t{user.basic_stat().mhp} * percent / util::kPercent32;
+  const int64_t mp =
+      int64_t{user.basic_stat().mmp} * percent / util::kPercent32;
   if (hp > 0) {
     user.IncHp(util::ClampToInt32(hp));
   }
@@ -109,7 +103,7 @@ void ApplyInfinity(user::User& user, const wz::SkillEntry& skill,
   const auto next = std::chrono::duration_cast<std::chrono::milliseconds>(
       constants::kInfinityGrowInterval);
   std::ignore = user.SetSkillValue(skill.skill_id(), kInfinityNextGrowthValue,
-                                   SteadyMillis(now) + next.count());
+                                   util::SteadyMillis(now) + next.count());
 }
 
 // OnTemporaryStatSet 0x16F14E0 keeps the icon for an Infinity-only LP 45
@@ -216,8 +210,9 @@ void EatMobMp(user::User& user, const wz::SkillEntry& skill,
         mob->mp() <= 0 || !RollSkillProp(*field, data.prop())) {
       continue;
     }
-    const int64_t amount = std::min<int64_t>(
-        mob->mp(), int64_t{mob->mob_template().max_mp()} * data.x() / kPercent);
+    const int64_t amount =
+        std::min<int64_t>(mob->mp(), int64_t{mob->mob_template().max_mp()} *
+                                         data.x() / util::kPercent32);
     if (amount <= 0) {
       continue;
     }
@@ -333,7 +328,7 @@ combat::AttackGate GateTeleportMastery(
   }
   const int64_t accepted =
       user.skill_values().Get(teleport_skill_id, kTeleportAcceptedValue);
-  if (accepted == 0 || SteadyMillis(now) - accepted >
+  if (accepted == 0 || util::SteadyMillis(now) - accepted >
                            constants::kTeleportMasteryWindow.count()) {
     return {.result = AttackGateResult::kRefuse,
             .reason = "no accepted Teleport within its window"};
@@ -551,7 +546,8 @@ LONEMS_SKILL_EVENT(SkillId::kMageFirePoisonElementalAdaptationFirePoison,
   event.disease_incoming.prevented = true;
   stat::TemporaryStatEntry shell = *held;
   const wz::SkillLevelData data = skill.GetLevelData(level);
-  const int64_t mp = int64_t{user.basic_stat().mmp} * data.x() / kPercent;
+  const int64_t mp =
+      int64_t{user.basic_stat().mmp} * data.x() / util::kPercent32;
   if (mp > 0) {
     user.IncMp(-util::ClampToInt32(mp));
   }

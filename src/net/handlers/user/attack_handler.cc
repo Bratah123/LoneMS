@@ -107,6 +107,38 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserMagicAttack) {
   HandleAttack(client, packet, game::combat::AttackType::kMagic);
 }
 
+// CUserLocal::TryDoingNonTargetForceAtomAttack 0x15178D0, one per orb tick
+LONEMS_PACKET_HANDLER(ChannelServer,
+                      opcode::Client::kUserNonTargetForceAtomAttack) {
+  game::combat::AttackRequest request;
+  const game::combat::AttackDecodeResult decoded =
+      request.DecodeNonTargetForceAtom(packet);
+  const game::combat::AttackDraws draws =
+      client.mutable_damage_replay().Draw(request);
+  if (decoded != game::combat::AttackDecodeResult::kDecoded) {
+    util::LogWarn(
+        "[Channel] {} non-target atom attack (skill {}) not decoded: {}",
+        client.character_id(), request.skill_id,
+        game::combat::AttackDecodeResultName(decoded));
+    return;
+  }
+  if (client.field() == nullptr) {
+    return;
+  }
+  client.OnAttack(request, draws, std::chrono::steady_clock::now());
+}
+
+// CUserLocal::DoActiveSkill_FlameOrb 0x153A1A0
+LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserFlameOrbRequest) {
+  game::combat::FlameOrbRequest request;
+  if (!request.Decode(packet)) {
+    util::LogWarn("[Channel] {} flame orb request malformed",
+                  client.character_id());
+    return;
+  }
+  client.OnFlameOrbRequest(request, std::chrono::steady_clock::now());
+}
+
 // CUserLocal::TryDoingBodyAttack 0x151B580, sent by UpdateAboutBodyAttack
 LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserBodyAttack) {
   game::combat::AttackRequest request;

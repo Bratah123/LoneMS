@@ -15,6 +15,7 @@
 #include <utility>
 #include <vector>
 
+#include "util/numeric.h"
 #include "wz/game_data.h"
 #include "wz/wz_package.h"
 
@@ -36,23 +37,13 @@ constexpr std::array<std::string_view, kSectionCount> kSectionNames{
     "foothold", "ladderRope", "portal", "life",
     "reactor",  "area",       "seat",   "directionInfo"};
 
-struct Range {
+struct SectionRange {
   size_t offset = 0;
   size_t count = 0;
   bool present = false;
 };
 
-using SectionRanges = std::array<Range, kSectionCount>;
-
-std::optional<int32_t> ParseId(const std::string_view text) {
-  int32_t value = 0;
-  const auto [end, error] =
-      std::from_chars(text.data(), text.data() + text.size(), value);
-  if (error != std::errc{} || end != text.data() + text.size()) {
-    return std::nullopt;
-  }
-  return value;
-}
+using SectionRanges = std::array<SectionRange, kSectionCount>;
 
 class SectionParser {
  public:
@@ -84,11 +75,11 @@ class SectionParser {
       ranges[section] = {
           .offset = before, .count = Size(section) - before, .present = true};
     }
-    const Range& footholds = ranges[kFoothold];
+    const SectionRange& footholds = ranges[kFoothold];
     std::ranges::sort(
         std::span(footholds_).subspan(footholds.offset, footholds.count), {},
         &StaticFoothold::sn);
-    const Range& nodes = ranges[kDirectionInfo];
+    const SectionRange& nodes = ranges[kDirectionInfo];
     std::ranges::sort(
         std::span(direction_nodes_).subspan(nodes.offset, nodes.count), {},
         &DirectionNode::index);
@@ -152,7 +143,7 @@ class SectionParser {
   }
 
   [[nodiscard]] int32_t RequireId(WzProperty node) const {
-    const std::optional<int32_t> id = ParseId(node.name());
+    const std::optional<int32_t> id = util::ParseInt32(node.name());
     if (!id) {
       Fail("non-numeric name", node);
     }
@@ -323,7 +314,7 @@ class SectionParser {
 
   void ParseSeats(WzProperty dir) {
     for (const WzProperty entry : dir) {
-      const std::optional<int32_t> sn = ParseId(entry.name());
+      const std::optional<int32_t> sn = util::ParseInt32(entry.name());
       if (sn && entry.type() == WzNodeType::kVector) {
         seats_.push_back({.sn = *sn, .position = entry.GetVector()});
       }
@@ -332,7 +323,7 @@ class SectionParser {
 
   void ParseDirectionNodes(WzProperty dir) {
     for (const WzProperty entry : dir) {
-      const std::optional<int32_t> index = ParseId(entry.name());
+      const std::optional<int32_t> index = util::ParseInt32(entry.name());
       if (!index || *index < 0 ||
           std::cmp_greater_equal(*index, kMaxDirectionNodes)) {
         Fail("directionInfo node index out of range", entry);
@@ -363,7 +354,8 @@ class SectionParser {
 };
 
 template <typename T>
-std::span<const T> Slice(const std::vector<T>& values, const Range& range) {
+std::span<const T> SliceSection(const std::vector<T>& values,
+                                const SectionRange& range) {
   return std::span(values).subspan(range.offset, range.count);
 }
 
@@ -426,7 +418,7 @@ FieldInfo FieldInfo::Load(const WzPackage& map_wz) {
         continue;
       }
       name.remove_suffix(4);
-      const std::optional<int32_t> field_id = ParseId(name);
+      const std::optional<int32_t> field_id = util::ParseInt32(name);
       if (!field_id) {
         continue;
       }
@@ -494,15 +486,15 @@ FieldInfo FieldInfo::Load(const WzPackage& map_wz) {
       }
       ++info.stats_.linked_fields;
     }
-    field.footholds_ = Slice(info.footholds_, ranges[kFoothold]);
-    field.ladder_ropes_ = Slice(info.ladder_ropes_, ranges[kLadderRope]);
-    field.portals_ = Slice(info.portals_, ranges[kPortal]);
-    field.lives_ = Slice(info.lives_, ranges[kLife]);
-    field.reactors_ = Slice(info.reactors_, ranges[kReactor]);
-    field.areas_ = Slice(info.areas_, ranges[kArea]);
-    field.seats_ = Slice(info.seats_, ranges[kSeat]);
+    field.footholds_ = SliceSection(info.footholds_, ranges[kFoothold]);
+    field.ladder_ropes_ = SliceSection(info.ladder_ropes_, ranges[kLadderRope]);
+    field.portals_ = SliceSection(info.portals_, ranges[kPortal]);
+    field.lives_ = SliceSection(info.lives_, ranges[kLife]);
+    field.reactors_ = SliceSection(info.reactors_, ranges[kReactor]);
+    field.areas_ = SliceSection(info.areas_, ranges[kArea]);
+    field.seats_ = SliceSection(info.seats_, ranges[kSeat]);
     field.direction_nodes_ =
-        Slice(info.direction_nodes_, ranges[kDirectionInfo]);
+        SliceSection(info.direction_nodes_, ranges[kDirectionInfo]);
   }
 
   info.stats_.fields = info.fields_.size();

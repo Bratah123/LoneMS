@@ -36,6 +36,7 @@
 #include "game/item/item_slot.h"
 #include "game/quest/quest_demand.h"
 #include "util/log.h"
+#include "util/numeric.h"
 #include "wz/item_info.h"
 #include "wz/mob_info.h"
 #include "wz/npc_info.h"
@@ -52,7 +53,6 @@ constexpr int64_t kSellLimitPriceAtOnetime = 2'000'000'000;
 // CShopDlg::GetDiscountPrice 0xC57880 refuses a discount below 70% of
 // Item.wz price, compared as 70 * price < 100 * Item.wz price
 constexpr int64_t kDiscountFloorPercent = 70;
-constexpr int64_t kPercent = 100;
 // GetDiscountPriceByGuildSkill rounds up when the first decimal is 5 or more
 constexpr int64_t kRoundTenths = 10;
 constexpr int64_t kRoundUpTenth = 5;
@@ -430,7 +430,8 @@ std::optional<ShopItem> LoadItem(FileLoader& loader, const toml::node& node,
   }
   item.price = loader.Int<int32_t>(*row, "price", 0, kInt32Max).value_or(0);
   item.discount_rate =
-      loader.Int<uint8_t>(*row, "discount_rate", 0, kPercent - 1).value_or(0);
+      loader.Int<uint8_t>(*row, "discount_rate", 0, util::kPercent - 1)
+          .value_or(0);
   LoadTokenAndPoints(loader, *row, item);
   if (item.price != 0 && (item.token_price != 0 || item.point_price != 0)) {
     loader.Error(*row, item.token_price != 0 ? "token_price" : "point_price",
@@ -1042,8 +1043,8 @@ int64_t GetDiscountPriceByGuildSkill(const int64_t price,
     return price;
   }
   const double discounted =
-      static_cast<double>((kPercent - discount_r) * price) /
-      static_cast<double>(kPercent);
+      static_cast<double>((util::kPercent - discount_r) * price) /
+      static_cast<double>(util::kPercent);
   auto result = static_cast<int64_t>(discounted);
   if (static_cast<int64_t>(discounted * kRoundTenths) % kRoundTenths >=
       kRoundUpTenth) {
@@ -1058,12 +1059,13 @@ int64_t GetItemDiscountPrice(const ShopItem& item) {
   }
   const wz::ItemTemplate* source = wz::ItemInfo::Get().GetItem(item.item_id);
   const int64_t base = source != nullptr ? source->price() : 0;
-  if (kDiscountFloorPercent * item.price < kPercent * base) {
+  if (kDiscountFloorPercent * item.price < util::kPercent * base) {
     return item.price;
   }
   const int64_t discounted =
-      ((kPercent - item.discount_rate) * int64_t{item.price} + kPercent / 2) /
-      kPercent;
+      ((util::kPercent - item.discount_rate) * int64_t{item.price} +
+       util::kPercent / 2) /
+      util::kPercent;
   return discounted > 0 && discounted < item.price ? discounted : item.price;
 }
 

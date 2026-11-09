@@ -10,8 +10,8 @@
 
 namespace lonems::net::packets::key_mapped {
 
-[[nodiscard]] OutPacket FuncKeyMappedInit(const user::FuncKeyMappedMan& man,
-                                          bool beast_tamer);
+[[nodiscard]] OutPacket FuncKeyMappedInit(
+    const lonems::user::FuncKeyMappedMan& man, bool beast_tamer);
 
 [[nodiscard]] OutPacket PetConsumeItemInit(int32_t item_id);
 
@@ -20,9 +20,10 @@ namespace lonems::net::packets::key_mapped {
 [[nodiscard]] OutPacket PetConsumeAllCureItemInit(int32_t item_id);
 
 [[nodiscard]] OutPacket QuickslotMappedInit(
-    const user::QuickslotKeyMappedMan& man);
+    const lonems::user::QuickslotKeyMappedMan& man);
 
-[[nodiscard]] OutPacket MacroSysDataInit(const user::MacroSysData& data);
+[[nodiscard]] OutPacket MacroSysDataInit(
+    const lonems::user::MacroSysData& data);
 
 }  // namespace lonems::net::packets::key_mapped
 

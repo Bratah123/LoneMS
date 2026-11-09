@@ -10,8 +10,18 @@
 #include <vector>
 
 #include "util/mapped_file.h"
+#include "util/numeric.h"
 
 namespace lonems::wz {
+
+[[nodiscard]] inline std::optional<int32_t> ParseImageId(
+    std::string_view name) {
+  if (!name.ends_with(".img")) {
+    return std::nullopt;
+  }
+  name.remove_suffix(4);
+  return util::ParseInt32(name);
+}
 
 enum class WzNodeType : uint8_t {
   kDirectory,

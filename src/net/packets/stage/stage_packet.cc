@@ -99,7 +99,7 @@ bool IsBanbanBaseField(const int32_t field_id) {
          field_id == kBanbanBossField;
 }
 
-void EncodeClientOptions(OutPacket& packet, const user::User& user) {
+void EncodeClientOptions(OutPacket& packet, const lonems::user::User& user) {
   const auto& options = user.client_options();
   packet.Encode2(static_cast<uint16_t>(options.size()));
   for (const auto& [key, value] : options) {
@@ -119,7 +119,7 @@ void EncodeNotifier(OutPacket& packet, const FieldNotifier& notifier) {
   }
 }
 
-void EncodeCharacterData(OutPacket& packet, const user::User& user) {
+void EncodeCharacterData(OutPacket& packet, const lonems::user::User& user) {
   for (const uint32_t seed : user.damage_seeds()) {
     packet.Encode4(seed);
   }
@@ -127,7 +127,7 @@ void EncodeCharacterData(OutPacket& packet, const user::User& user) {
   packet.Encode4(kNoLogoutGift);
 }
 
-void EncodeTransfer(OutPacket& packet, const user::User& user,
+void EncodeTransfer(OutPacket& packet, const lonems::user::User& user,
                     const game::field::TransferTarget& target) {
   packet.Encode1(target.revive ? 1 : 0);
   packet.Encode4(static_cast<uint32_t>(target.field_id));
@@ -141,7 +141,7 @@ void EncodeTransfer(OutPacket& packet, const user::User& user,
   }
 }
 
-void EncodeUnknownUserState(OutPacket& packet, const user::User& user) {
+void EncodeUnknownUserState(OutPacket& packet, const lonems::user::User& user) {
   const auto& state = user.unknown_31472();
   packet.Encode1(state ? 1 : 0);
   if (state) {
@@ -153,7 +153,7 @@ void EncodeUnknownUserState(OutPacket& packet, const user::User& user) {
 
 }  // namespace
 
-OutPacket SetField(const user::User& user, const uint8_t channel_id,
+OutPacket SetField(const lonems::user::User& user, const uint8_t channel_id,
                    const FieldNotifier& notifier,
                    const game::field::FieldStageState& field,
                    const game::field::TransferTarget& target) {

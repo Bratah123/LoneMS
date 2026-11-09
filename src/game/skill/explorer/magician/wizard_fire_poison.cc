@@ -32,6 +32,7 @@
 #include "user/user.h"
 #include "util/log.h"
 #include "util/numeric.h"
+#include "util/time.h"
 #include "wz/skill_info.h"
 
 namespace lonems::game::skill {
@@ -40,8 +41,6 @@ namespace {
 
 using stat::CharacterTemporaryStat;
 
-constexpr int32_t kPercent = 100;
-constexpr int32_t kMillisPerSecond = 1000;
 // The 2100010 SkillValues: the fire attack's time, hit box, CP 146s left
 constexpr size_t kIgniteAttackTimeValue = 0;
 constexpr size_t kIgniteHitBoxValue = 1;
@@ -86,12 +85,6 @@ struct HitBox {
   };
   return HitBox{
       .left = field(0), .top = field(1), .right = field(2), .bottom = field(3)};
-}
-
-[[nodiscard]] int64_t ToMillis(const std::chrono::steady_clock::time_point at) {
-  return std::chrono::duration_cast<std::chrono::milliseconds>(
-             at.time_since_epoch())
-      .count();
 }
 
 [[nodiscard]] const combat::AttackTarget* FindRequestTarget(
@@ -207,12 +200,13 @@ mob::BurnedInfo MakeLineBurn(const uint32_t character_id, const SkillBurn& burn,
                              const int64_t line_damage,
                              const std::chrono::steady_clock::time_point now) {
   const int32_t interval =
-      std::max(burn.interval_seconds, 1) * kMillisPerSecond;
-  const int32_t duration = std::max(burn.time_seconds, 0) * kMillisPerSecond;
+      std::max(burn.interval_seconds, 1) * util::kMillisPerSecond32;
+  const int32_t duration =
+      std::max(burn.time_seconds, 0) * util::kMillisPerSecond32;
   return mob::BurnedInfo{.character_id = character_id,
                          .skill_id = burn.skill_id,
                          .damage = util::ClampToInt32(std::max<int64_t>(
-                             line_damage * burn.dot / kPercent, 1)),
+                             line_damage * burn.dot / util::kPercent32, 1)),
                          .interval = interval,
                          .end = now + std::chrono::milliseconds(duration),
                          .dot_animation = interval + duration,
@@ -283,7 +277,8 @@ void OnUserCreateAreaDotRequest(
   const int64_t requests_left =
       values.Get(kIgniteSkill, kIgniteRequestsLeftValue);
   if (attack_at == 0 || requests_left <= 0 ||
-      ToMillis(now) - attack_at > constants::kIgniteRequestWindow.count()) {
+      util::SteadyMillis(now) - attack_at >
+          constants::kIgniteRequestWindow.count()) {
     refuse("no fire attack hit just before");
     return;
   }
@@ -371,8 +366,9 @@ LONEMS_SKILL_EVENT(SkillId::kWizardFirePoisonIgnite,
   if (hits == 0) {
     return;
   }
-  std::ignore = user.SetSkillValue(skill.skill_id(), kIgniteAttackTimeValue,
-                                   ToMillis(std::chrono::steady_clock::now()));
+  std::ignore =
+      user.SetSkillValue(skill.skill_id(), kIgniteAttackTimeValue,
+                         util::SteadyMillis(std::chrono::steady_clock::now()));
   std::ignore =
       user.SetSkillValue(skill.skill_id(), kIgniteHitBoxValue, PackHitBox(box));
   std::ignore =

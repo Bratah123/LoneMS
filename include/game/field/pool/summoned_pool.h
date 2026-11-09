@@ -58,7 +58,8 @@ class SummonedPool {
       const Field& field, const user::User& owner, const wz::SkillEntry& skill,
       uint8_t skill_level, const summoned::SummonedPosition& position,
       summoned::SummonedType type, summoned::SummonedClock::time_point now,
-      const std::optional<summoned::SummonedBounds>& bounds = std::nullopt);
+      const std::optional<summoned::SummonedBounds>& bounds = std::nullopt,
+      const std::optional<summoned::SummonedShowMob>& show_mob = std::nullopt);
   // Puts a summon its owner carried from another field back, with LP 747
   void Reregister(summoned::Summoned summoned, const user::User& owner,
                   const UserPool& users);

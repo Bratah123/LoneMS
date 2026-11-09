@@ -400,7 +400,10 @@ struct FadeInOut {
 // CUserLocal::OnExplosionAttack 0x14D6B40 (LP 619): the explosion at the mob
 [[nodiscard]] OutPacket UserExplosionAttack(int32_t skill_id, int32_t x,
                                             int32_t y, uint32_t mob_id,
-                                            int32_t attack_count);
+                                            uint32_t key);
+
+// CUserLocal::OnFlameWizardElementFlameSummon 0x149E180 (LP 707), no payload
+[[nodiscard]] OutPacket FlameWizardElementFlameSummon();
 
 // CUserLocal::OnDodgeSkillReady 0x1533CA0 (LP 642) reads no payload
 [[nodiscard]] OutPacket DodgeSkillReady();

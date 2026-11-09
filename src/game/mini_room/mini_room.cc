@@ -4,21 +4,27 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <string_view>
 #include <variant>
 
 #include "game/character/character_data.h"
 #include "game/constants/mini_room_constants.h"
 #include "game/inventory/inventory.h"
 #include "game/item/item_slot.h"
+#include "user/user.h"
+#include "util/numeric.h"
 
 namespace lonems::game::mini_room {
 
 namespace {
 
 constexpr int64_t kTaxDivisor = 10'000;
-constexpr int64_t kPercent = 100;
 
 }  // namespace
+
+[[nodiscard]] std::string_view NameOf(const user::User& user) {
+  return user.character_data().character_stat().character_name;
+}
 
 std::optional<uint8_t> MiniRoom::SlotOf(const uint32_t character_id) const {
   if (character_id == 0) {
@@ -66,7 +72,7 @@ int64_t GetPersonalShopTax(const int64_t total) {
 }
 
 int64_t AfterTradeFee(const int64_t money) {
-  return money - (money * constants::kTradeFeePercent / kPercent);
+  return money - (money * constants::kTradeFeePercent / util::kPercent);
 }
 
 bool IsOfferIntact(const character::CharacterData& character,
@@ -118,7 +124,7 @@ int64_t GetStoreBankFee(const int64_t worth, const int64_t closed_at,
   }
   const int64_t percent = std::min(days * constants::kStoreBankFeePercentPerDay,
                                    constants::kStoreBankMaxFeePercent);
-  return worth / kPercent * percent;
+  return worth / util::kPercent * percent;
 }
 
 }  // namespace lonems::game::mini_room

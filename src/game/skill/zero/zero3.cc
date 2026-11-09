@@ -17,6 +17,7 @@
 #include "game/skill/zero/zero_book.h"
 #include "user/user.h"
 #include "util/log.h"
+#include "util/time.h"
 #include "wz/skill_info.h"
 
 namespace lonems::game::skill {
@@ -34,19 +35,6 @@ constexpr size_t kWheelWindPaidSecondsValue = 0;
 // SkillValues of the keydown: the steady ms the paid hold started at
 constexpr size_t kWheelWindHoldStartValue = 1;
 
-[[nodiscard]] bool IsHitTarget(const field::Field& field,
-                               const combat::AttackTargetResult& target) {
-  const mob::Mob* mob = field.mob_pool().Find(target.mob_id);
-  return !target.killed && target.damage > 0 && mob != nullptr && !mob->dead();
-}
-
-[[nodiscard]] int64_t SteadyMillis(
-    const std::chrono::steady_clock::time_point time) {
-  return std::chrono::duration_cast<std::chrono::milliseconds>(
-             time.time_since_epoch())
-      .count();
-}
-
 // Each second of a hold costs forceCon once, not each 100 ms attack
 AttackGate PayWheelWindSeconds(
     user::User& user, const combat::AttackRequest& request,
@@ -56,7 +44,7 @@ AttackGate PayWheelWindSeconds(
   if (!hold || hold->skill_id != request.skill_id) {
     return AttackGate{};
   }
-  const int64_t started = SteadyMillis(hold->started);
+  const int64_t started = util::SteadyMillis(hold->started);
   const SkillValues& values = user.skill_values();
   int64_t paid = 0;
   if (values.Get(request.skill_id, kWheelWindHoldStartValue) == started) {

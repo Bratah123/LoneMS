@@ -73,6 +73,7 @@
 #include "game/item/zero_weapon.h"
 #include "game/job/job.h"
 #include "game/job/job_event.h"
+#include "game/mob/channel_stats.h"
 #include "game/mob/mob_skill.h"
 #include "game/monster_book/monster_book.h"
 #include "game/quest/quest_act.h"
@@ -120,6 +121,7 @@
 #include "net/packets/wvs_context/wvs_context_packet.h"
 #include "net/packets/wvs_context/zero_packet.h"
 #include "server/server_config.h"
+#include "server/server_settings.h"
 #include "user/active_look.h"
 #include "user/character_save.h"
 #include "user/key_mapped/key_mapped_data.h"
@@ -160,7 +162,6 @@ using game::character::CharacterStat;
 
 // A GMS AP reset never takes a basic stat below 4
 constexpr int32_t kMinBasicStat = 4;
-constexpr int32_t kPercent = 100;
 // Set skills the worn sets grant at once, and a sync's adds and removes
 constexpr size_t kMaxSetItemSkills = 64;
 constexpr size_t kMaxSetItemSkillChanges = 128;
@@ -320,6 +321,9 @@ void User::OnEnterField(game::field::Field& field, const uint32_t field_id,
   pending_dodge_ready_.reset();
   force_atom_permits_.Clear();
   force_atom_rewards_.Clear();
+  non_target_atoms_.Clear();
+  explosion_tickets_.Clear();
+  attack_origin_.reset();
   // The new CUserLocal starts with +0xD40C and +0xD408 clear
   ex_jablin_granted_ = false;
   // The new CUser has no dragon until its class sends one, and no glide
@@ -338,6 +342,8 @@ void User::OnEnterField(game::field::Field& field, const uint32_t field_id,
 void User::OnLeaveField() {
   ClearGrenades();
   field_ = nullptr;
+  // UserLeaveField removes the remote user and its trail with it
+  remote_state_.flashfire.reset();
   // The ids belong to this field's mobs, and the client keeps its set
   if (temporary_stats_.IsSet(
           game::stat::CharacterTemporaryStat::kMobZoneState)) {
@@ -560,11 +566,25 @@ CharacterSnapshot User::SnapshotCharacterData(
   auto copy =
       std::make_unique<game::character::CharacterData>(*character_data_);
   StoreSkillCooltimesTo(copy->mutable_records().skill_cooltimes, now);
+  std::vector<db::CashCharge> cash_charges;
+  if (state_ == UserState::kInField &&
+      server::GetServerSettings().mob_maple_points_enabled) {
+    int64_t next_request_id = 0;
+    if (account_.open_cash_charge_amount() != 0) {
+      next_request_id = TakeSerialNumber().value_or(0);
+      if (next_request_id == 0) {
+        MarkDirty();
+      }
+    }
+    cash_charges = account_.SnapshotCashCharges(next_request_id);
+  } else {
+    cash_charges = account_.SealCashCharges();
+  }
   return CharacterSnapshot{.character = std::move(copy),
                            .key_mapped = key_mapped_,
                            .save_seq = save_seq,
                            .trunk = SnapshotDirtyTrunk(),
-                           .cash_charges = account_.SealCashCharges()};
+                           .cash_charges = std::move(cash_charges)};
 }
 
 std::optional<world::trunk::TrunkSnapshot> User::SnapshotDirtyTrunk() {
@@ -1648,8 +1668,8 @@ void User::OnSkillLearnItemUseRequest(const int16_t position,
   outcome.skill_id = raised->skill_id;
   outcome.master_level = raised->master_level;
   outcome.used = true;
-  outcome.success =
-      field_->rng()->NextInt(0, kPercent - 1) < info.GetInt("success", 0);
+  outcome.success = field_->rng()->NextInt(0, util::kPercent32 - 1) <
+                    info.GetInt("success", 0);
   if (outcome.success) {
     std::ignore =
         TeachSkill(raised->skill_id, raised->level, raised->master_level);
@@ -2273,13 +2293,15 @@ bool User::TakeSkillCooltime(const wz::SkillEntry& skill, const int32_t level,
           passive_skill_data_.FindAdditionPsd(skill.skill_id());
       seconds > 0 && addition != nullptr && addition->cool_time_r > 0) {
     seconds = static_cast<int32_t>(
-        int64_t{seconds} * std::max(kPercent - addition->cool_time_r, 0) /
-        kPercent);
+        int64_t{seconds} *
+        std::max(util::kPercent32 - addition->cool_time_r, 0) /
+        util::kPercent32);
   }
   // Inner ability 70000045: the cooltime is skipped at nocoolProp percent
   if (util::Rng* rng = field_ != nullptr ? field_->rng() : nullptr;
       seconds > 0 && passive_skill_data_.no_cool_prop > 0 && rng != nullptr &&
-      rng->NextInt(0, kPercent - 1) < passive_skill_data_.no_cool_prop) {
+      rng->NextInt(0, util::kPercent32 - 1) <
+          passive_skill_data_.no_cool_prop) {
     return true;
   }
   if (seconds > 0) {
@@ -2793,7 +2815,9 @@ void User::OnThrowGrenade(const game::combat::ThrowGrenadeRequest& request,
                                        .bullet_item_id = 0,
                                        .target_pulled = false,
                                        .facing_left = false,
-                                       .called_mob = std::nullopt})) {
+                                       .called_mob = std::nullopt,
+                                       .pose_auto_cast = false,
+                                       .reserve_teleport = std::nullopt})) {
     drop(*refused);
     return;
   }
@@ -2825,6 +2849,7 @@ void User::OnThrowGrenade(const game::combat::ThrowGrenadeRequest& request,
           .explodes_from =
               now + time - game::constants::kGrenadeExplosionEarlySlack,
           .last_pass = std::nullopt,
+          .last_chain = std::nullopt,
           .mob_hits = 0,
           .max_mob_hits = game::combat::IsReflectBombSkill(request.skill_id)
                               ? std::max(data.attack_count(), 1)
@@ -3355,9 +3380,20 @@ const game::summoned::Summoned* User::CreateSummoned(
   }
   static_cast<void>(RemoveSummoned(
       skill.skill_id(), game::summoned::SummonedLeaveType::kDefault));
+  // CSummoned::PrepareActionLayer 0xD4FC65 draws a summon cast at a mob as it
+  std::optional<game::summoned::SummonedShowMob> show_mob;
+  if (const game::mob::Mob* mob =
+          request.summon->target_mob_id != 0
+              ? field_->mob_pool().Find(request.summon->target_mob_id)
+              : nullptr) {
+    show_mob = game::summoned::SummonedShowMob{
+        .template_id = static_cast<uint32_t>(mob->template_id()),
+        .fly = mob->mob_template().fly_speed() > 0};
+  }
   return field_->summoned_pool().Create(
       *field_, *this, skill, static_cast<uint8_t>(level),
-      request.summon->position, type, game::summoned::SummonedClock::now());
+      request.summon->position, type, game::summoned::SummonedClock::now(),
+      std::nullopt, show_mob);
 }
 
 void User::CreateCastSummoned(const wz::SkillEntry& skill, const int32_t level,
@@ -6295,6 +6331,15 @@ game::combat::HitReplay User::ReplayMobHit(
     const std::chrono::steady_clock::time_point now) {
   const game::combat::CharacterDataSkillSource skills(*character_data_);
   game::combat::MobHitInput input = MakeMobHitInput(hit, skills);
+  if (field_ != nullptr && input.mob_template != nullptr) {
+    const game::mob::MobSpawnStats stats = game::mob::GetMobSpawnStats(
+        field_->field_id(), hit.template_id,
+        server::GetServerSettings().IsBuffedChannel(field_->channel_id()));
+    if (stats.forced_stat != nullptr) {
+      input.mob_template = stats.forced_stat;
+      input.mob = game::combat::MakeMobHitMob(*input.mob_template);
+    }
+  }
   using game::stat::CharacterTemporaryStat;
   const CharacterStat& stat = character_data_->character_stat();
   input.set_damaged = game::combat::SetDamagedUser{
@@ -6349,6 +6394,8 @@ game::combat::HitReplay User::ReplayMobHit(
           field_ == nullptr ? nullptr : field_->mob_pool().Find(hit.mob_id);
       input.mob_template != nullptr && mob != nullptr && !mob->dead() &&
       mob->template_id() == hit.template_id) {
+    input.mob_template = &mob->mob_template();
+    input.set_damaged_mob.mob_template = input.mob_template;
     input.mob = game::combat::MakeMobHitMob(*mob);
     input.set_damaged_mob.boss = mob->IsBossMob();
     input.set_damaged_mob.has_position = true;
@@ -6511,6 +6558,7 @@ void User::OnAttack(const game::combat::AttackRequest& request,
     }
   });
   last_skill_attack_.reset();
+  attack_origin_.reset();
   if (moving_shoot_prepare_skill_) {
     util::LogDebug(
         "[User] {} first attack after CP 110 skill {}: CP {} skill {} option "
@@ -6624,6 +6672,10 @@ void User::OnAttack(const game::combat::AttackRequest& request,
         return;
       }
     }
+    if (request.non_target_force_atom &&
+        !TakeNonTargetForceAtomHit(request, now)) {
+      return;
+    }
     // A final attack has its own weapon list, a force atom fires on its own
     if (!final_attack && request.type != game::combat::AttackType::kBody &&
         !game::combat::IsForceAtomAttackSkill(request.skill_id) &&
@@ -6636,7 +6688,7 @@ void User::OnAttack(const game::combat::AttackRequest& request,
       return;
     }
     skill = entry->GetLevelData(skill_level);
-    triggered = final_attack || bonus ||
+    triggered = final_attack || bonus || request.non_target_force_atom ||
                 game::combat::IsServerForceAtomSkill(request.skill_id);
   }
   const bool field_attack_obj =
@@ -6752,7 +6804,9 @@ void User::OnAttack(const game::combat::AttackRequest& request,
                                          .bullet_item_id = 0,
                                          .target_pulled = false,
                                          .facing_left = false,
-                                         .called_mob = std::nullopt})) {
+                                         .called_mob = std::nullopt,
+                                         .pose_auto_cast = false,
+                                         .reserve_teleport = std::nullopt})) {
       util::LogWarn("[User] {} attack with skill {} refused: {}", character_id_,
                     request.skill_id, *refused);
       return;
@@ -7205,6 +7259,8 @@ void User::OnForceAtomCollision(
   size_t arrived_count = 0;
   size_t entry_count = 0;
   for (const game::combat::ForceAtomCollision& collision : collisions) {
+    // CForceAtomMan::Update 0x8AFFCB drops the atom's queued CP 575s too
+    non_target_atoms_.Drop(collision.key);
     const std::optional<game::combat::ForceAtomRewards::Reward> reward =
         force_atom_rewards_.Take(collision.key, now);
     if (!reward || collision.expired) {
@@ -7249,6 +7305,231 @@ void User::OnForceAtomCollision(
     game::skill::RunSkillEvents(
         *this, game::skill::SkillEvent::kForceAtomArrived, event);
   }
+}
+
+bool User::TakeNonTargetForceAtomHit(
+    const game::combat::AttackRequest& request,
+    const std::chrono::steady_clock::time_point now) {
+  const std::expected<int32_t, std::string_view> reach =
+      non_target_atoms_.TakeHit(request.skill_id,
+                                request.force_atom_create_time,
+                                request.target_list(), now);
+  if (!reach) {
+    util::LogWarn("[User] {} non-target atom attack {} refused: {}",
+                  character_id_, request.skill_id, reach.error());
+    return false;
+  }
+  const game::field::MobPool& mobs = field_->mob_pool();
+  const auto out_of_reach = std::ranges::find_if(
+      request.target_list(), [&](const game::combat::AttackTarget& target) {
+        const game::mob::Mob* mob = mobs.Find(target.mob_id);
+        return mob != nullptr && !mob->dead() &&
+               (std::abs(mob->x() - position_.x) > *reach ||
+                std::abs(mob->y() - position_.y) > *reach);
+      });
+  if (out_of_reach != request.target_list().end()) {
+    util::LogWarn(
+        "[User] {} non-target atom attack {} refused: mob {} is past {} of "
+        "({}, {})",
+        character_id_, request.skill_id, out_of_reach->mob_id, *reach,
+        position_.x, position_.y);
+    return false;
+  }
+  return true;
+}
+
+void User::OnFlameOrbRequest(const game::combat::FlameOrbRequest& request,
+                             const std::chrono::steady_clock::time_point now) {
+  const auto drop = [&](const std::string_view reason) {
+    util::LogWarn("[User] {} orb of skill {} refused: {}", character_id_,
+                  request.skill_id, reason);
+  };
+  if (field_ == nullptr || dead()) {
+    drop("not alive in a field");
+    return;
+  }
+  const wz::SkillEntry* skill = wz::SkillInfo::Get().GetSkill(request.skill_id);
+  const game::skill::RequestSkillLevel resolved =
+      ResolveRequestSkillLevel(request.skill_id, request.skill_level, now);
+  if (skill == nullptr || resolved.refused()) {
+    drop("not learned");
+    return;
+  }
+  if (const std::optional<std::string_view> refused = CheckSkillUseGates(
+          *skill, resolved.level,
+          game::skill::SkillUseRequest{.skill_id = request.skill_id,
+                                       .level = resolved.level,
+                                       .update_time = 0,
+                                       .affected_member_bits = std::nullopt,
+                                       .summon = std::nullopt,
+                                       .target_mobs = {},
+                                       .point = std::nullopt,
+                                       .bullet_item_id = 0,
+                                       .target_pulled = false,
+                                       .facing_left = false,
+                                       .called_mob = std::nullopt,
+                                       .pose_auto_cast = false,
+                                       .reserve_teleport = std::nullopt})) {
+    drop(*refused);
+    return;
+  }
+  game::combat::NonTargetForceAtomPlan plan;
+  game::skill::SkillEventData event;
+  event.subject_skill_id = request.skill_id;
+  event.flame_orb_request = {
+      .direction = request.direction, .plan = &plan, .accepted = false};
+  game::skill::RunSkillEvents(*this, game::skill::SkillEvent::kFlameOrbRequest,
+                              event);
+  if (!event.flame_orb_request.accepted || plan.skill_id == 0 ||
+      field_ == nullptr) {
+    drop("no class hook took the cast");
+    return;
+  }
+  if (non_target_atoms_.CountLive(plan.skill_id, now) >= plan.max_live) {
+    drop("the orbs in flight are at the cap");
+    return;
+  }
+  const game::combat::ActiveSkillConsume consume = CheckActiveSkillConsume(
+      *this, request.skill_id, resolved.level, now, true);
+  if (!consume.ok()) {
+    drop(game::combat::ConsumeResultName(consume.result));
+    return;
+  }
+  if (!TakeSkillCooltime(*skill, resolved.level, now)) {
+    drop("cooltime");
+    return;
+  }
+  if (consume.mp > 0) {
+    IncMp(-consume.mp);
+  }
+  if (consume.hp > 0) {
+    IncHp(-consume.hp);
+  }
+  RunSkillCostPaid(request.skill_id, consume.force, consume.combo, false);
+  if (field_ == nullptr || dead()) {
+    return;
+  }
+  next_force_atom_key_ = std::max(next_force_atom_key_ + 1, uint32_t{1});
+  last_non_target_create_time_ =
+      std::max(static_cast<uint32_t>(util::NowSteadyMillis()),
+               last_non_target_create_time_ + 1);
+  game::combat::ForceAtomInfo atom = plan.atom;
+  atom.key = next_force_atom_key_;
+  atom.create_time = last_non_target_create_time_;
+  atom.start_x = position_.x;
+  atom.start_y = position_.y;
+  non_target_atoms_.Issue(game::combat::NonTargetForceAtomPermits::Permit{
+      .key = atom.key,
+      .skill_id = plan.skill_id,
+      .create_time = atom.create_time,
+      .hits_left = atom.max_hit_count,
+      .max_mobs = plan.max_mobs,
+      .max_hits_per_mob = plan.max_hits_per_mob,
+      .reach = plan.reach,
+      .expire = now + game::constants::kNonTargetForceAtomLife});
+  field_->user_pool().Broadcast(net::packets::field::CreateNonTargetForceAtom(
+                                    character_id_, plan.skill_id, atom,
+                                    request.direction, plan.arrive_distance),
+                                nullptr);
+}
+
+size_t User::CountNonTargetForceAtoms(
+    const int32_t skill_id, const std::chrono::steady_clock::time_point now) {
+  return non_target_atoms_.CountLive(skill_id, now);
+}
+
+void User::ArmExplosion(const int32_t skill_id, const uint32_t mob_id,
+                        const std::chrono::steady_clock::time_point not_before,
+                        const std::chrono::steady_clock::time_point expire,
+                        const std::chrono::steady_clock::time_point now) {
+  explosion_tickets_.Arm(skill_id, mob_id, not_before, expire, now);
+}
+
+bool User::IssueExplosionAttack(
+    const int32_t skill_id, const uint32_t mob_id,
+    const std::chrono::steady_clock::time_point now) {
+  if (field_ == nullptr || dead()) {
+    return false;
+  }
+  const game::mob::Mob* mob = field_->mob_pool().Find(mob_id);
+  if (mob == nullptr || mob->dead()) {
+    return false;
+  }
+  const game::combat::AttackPoint point{.x = mob->x(), .y = mob->y()};
+  const std::optional<uint32_t> key =
+      explosion_tickets_.Issue(skill_id, mob_id, point, now,
+                               now + game::constants::kExplosionTicketLife);
+  if (!key) {
+    return false;
+  }
+  socket_->SendPacket(net::packets::user::UserExplosionAttack(
+      skill_id, point.x, point.y, mob_id, *key));
+  return true;
+}
+
+std::optional<game::combat::AttackPoint> User::TakeExplosionAttack(
+    const int32_t skill_id, const std::optional<uint32_t> key,
+    const std::chrono::steady_clock::time_point now) {
+  if (!key) {
+    return std::nullopt;
+  }
+  if (*key != game::combat::kExplosionGoneMobKey) {
+    return explosion_tickets_.Take(skill_id, *key, now);
+  }
+  if (field_ == nullptr) {
+    return std::nullopt;
+  }
+  const game::field::MobPool& mobs = field_->mob_pool();
+  return explosion_tickets_.TakeGone(
+      skill_id,
+      [&mobs](const uint32_t mob_id) {
+        const game::mob::Mob* mob = mobs.Find(mob_id);
+        return mob == nullptr || mob->dead();
+      },
+      now);
+}
+
+void User::SetAttackOrigin(const int32_t skill_id,
+                           const game::combat::AttackPoint point,
+                           const int32_t extra_reach_x) {
+  attack_origin_ = AttackOrigin{
+      .skill_id = skill_id, .point = point, .extra_reach_x = extra_reach_x};
+}
+
+std::optional<game::combat::Grenade> User::TakeGrenadeChain(
+    const int32_t chain_skill_id, const std::optional<int32_t> near_x,
+    const std::chrono::steady_clock::time_point now) {
+  return grenades_.TakeChain(chain_skill_id, near_x, now);
+}
+
+void User::SetFlashfireTrail(const int32_t level, const int16_t x,
+                             const int16_t y) {
+  remote_state_.flashfire = Flashfire{
+      .position = FlashfirePosition{
+          .skill_level = level, .unknown_ignored = 0, .x = x, .y = y}};
+  if (field_ != nullptr) {
+    field_->user_pool().Broadcast(
+        net::packets::user_remote::FlameWizardFlareBlink(
+            character_id_, net::packets::user_remote::FlareBlinkChange::kSet,
+            level, x, y),
+        this);
+  }
+}
+
+void User::ClearFlashfireTrail(const bool teleported) {
+  const std::optional<Flashfire> trail =
+      std::exchange(remote_state_.flashfire, std::nullopt);
+  if (!trail || !trail->position || field_ == nullptr) {
+    return;
+  }
+  const FlashfirePosition& position = *trail->position;
+  field_->user_pool().Broadcast(
+      net::packets::user_remote::FlameWizardFlareBlink(
+          character_id_,
+          teleported ? net::packets::user_remote::FlareBlinkChange::kTeleport
+                     : net::packets::user_remote::FlareBlinkChange::kClear,
+          position.skill_level, position.x, position.y),
+      this);
 }
 
 void User::GrantExJablin() {

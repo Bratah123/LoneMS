@@ -22,21 +22,6 @@ constexpr uint32_t kErrorGuildRollback = 101;
 constexpr uint8_t kGuildMasterGrade = 1;
 
 template <typename Row>
-Status ReadAll(Rows& rows, std::vector<Row>& out) {
-  for (;;) {
-    Row row;
-    auto found = rows.NextRow(row);
-    if (!found) {
-      return std::unexpected(std::move(found.error()));
-    }
-    if (!*found) {
-      return {};
-    }
-    out.push_back(row);
-  }
-}
-
-template <typename Row>
 Status QueryAll(Connection& connection, const StatementId id,
                 const uint8_t world_id, std::vector<Row>& out) {
   auto rows = connection.statement(id).Query(world_id);
@@ -433,8 +418,8 @@ Result<AlliancePaidOutcome> SaveAllianceCapacity(
     }
     Statement& update =
         connection.statement(StatementId::kUpdateAllianceMaxMemberNum);
-    if (auto status =
-            update.Execute(max_member_num, world_id, alliance_id, max_member_num);
+    if (auto status = update.Execute(max_member_num, world_id, alliance_id,
+                                     max_member_num);
         !status) {
       return status;
     }

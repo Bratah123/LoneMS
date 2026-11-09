@@ -58,6 +58,16 @@ inline constexpr size_t kMaxForceAtomRewards = 32;
 inline constexpr uint32_t kMaxForceAtomCollisions = 64;
 // CForceAtom::CreateForceAtom m_tRemoveTime: start delay + 5000 ms
 inline constexpr std::chrono::milliseconds kForceAtomLife{5000};
+// Non-target atoms one user may hold: four tiers of four orbs
+inline constexpr size_t kMaxNonTargetForceAtoms = 16;
+// UpdateAttackCollision 0x8A37D0 lists at most 15 mobs per atom tick
+inline constexpr size_t kMaxNonTargetForceAtomHitMobs = 15;
+// Mobs one user may have armed or exploding, past the client's 16 LP 619s
+inline constexpr size_t kMaxExplosionTickets = 64;
+// kForceAtomLife and a second for the last CP 575 of an orb on its way
+inline constexpr std::chrono::milliseconds kNonTargetForceAtomLife{6000};
+// UpdateEmberExplosionAttack 0x1493870 drops a queued LP 619 after 3000 ms
+inline constexpr std::chrono::milliseconds kExplosionTicketLife{4000};
 // CUserLocal::CMicroBuff entries, one per dodge skill 0x1B095E0 lists
 inline constexpr size_t kMaxMicroBuffs = 5;
 // How long after LP 642 left the client may still start its micro buff
@@ -99,6 +109,8 @@ inline constexpr int32_t kAreaDotRectSlack = 60;
 inline constexpr std::chrono::milliseconds kAreaPhaseSlack{1000};
 // Two Wind Cutters' 8 twisters (cast and tag assist) and two Storm Breaks
 inline constexpr size_t kMaxGrenades = 18;
+// Early arrival allowed for a grenade's keyless chain attack
+inline constexpr std::chrono::milliseconds kGrenadeChainSlack{100};
 // Past its time plus this the server ends a grenade the client never closed
 inline constexpr std::chrono::milliseconds kGrenadeLifeSlack{1000};
 // A Bomb grenade's client life also holds the throw's action delay

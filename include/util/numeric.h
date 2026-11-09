@@ -13,6 +13,10 @@ namespace lonems::util {
 
 inline constexpr double kBytesPerMiB = 1024.0 * 1024.0;
 
+inline constexpr int64_t kPercent = 100;
+inline constexpr int32_t kPercent32 = 100;
+inline constexpr double kPercentDouble = 100.0;
+
 // INT32_MIN / INT32_MAX, since windows.h defines min and max as macros
 [[nodiscard]] constexpr int32_t ClampToInt32(const int64_t value) {
   return static_cast<int32_t>(std::clamp<int64_t>(value, INT32_MIN, INT32_MAX));

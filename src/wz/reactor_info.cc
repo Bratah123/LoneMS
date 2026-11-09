@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "wz/game_data.h"
+#include "wz/wz_loader.h"
 #include "wz/wz_package.h"
 
 namespace lonems::wz {
@@ -30,16 +31,6 @@ std::optional<int32_t> ParseNumber(const std::string_view text) {
     return std::nullopt;
   }
   return value;
-}
-
-struct Range {
-  size_t offset = 0;
-  size_t count = 0;
-};
-
-template <typename T>
-std::span<const T> Slice(const std::vector<T>& values, const Range& range) {
-  return std::span(values).subspan(range.offset, range.count);
 }
 
 WzProperty FirstOf(WzProperty parent, const std::string_view key,

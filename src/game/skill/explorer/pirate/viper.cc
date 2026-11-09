@@ -35,7 +35,6 @@ namespace {
 
 using stat::CharacterTemporaryStat;
 
-constexpr int64_t kMillisPerSecond = 1000;
 // Stimulate n, which no client code but GetRemainTime reads
 constexpr int32_t kStimulateActive = 1;
 // The 5121054 SkillValues slot, the steady ms of the next energy refill
@@ -44,18 +43,6 @@ constexpr size_t kStimulateReadyValue = 0;
 constexpr size_t kPowerUnityAttackValue = 0;
 // A 5121055 CP 229 counts only this soon after an accepted 5121052 attack
 constexpr std::chrono::milliseconds kPowerUnityStackWindow{1000};
-
-void ShowSkillAffected(user::User& user, const int32_t skill_id,
-                       const int32_t level) {
-  user.socket().SendPacket(
-      net::packets::user::UserEffectLocalSkillAffected(skill_id, level));
-  if (const field::Field* field = user.field()) {
-    field->user_pool().BroadcastCoalesced(
-        net::packets::user::UserEffectRemoteSkillAffected(user.character_id(),
-                                                          skill_id, level),
-        &user);
-  }
-}
 
 }  // namespace
 
@@ -84,7 +71,7 @@ LONEMS_SKILL_EVENT(SkillId::kViperPirateRevenge, SkillEvent::kHit) {
   const wz::SkillLevelData data = skill.GetLevelData(level);
   std::ignore = user.SetSkillValue(
       skill.skill_id(), constants::kViperRevengeReadyValue,
-      util::NowSteadyMillis() + (int64_t{data.x()} * kMillisPerSecond));
+      util::NowSteadyMillis() + (int64_t{data.x()} * util::kMillisPerSecond));
   if (event.hit.prevented) {
     return;
   }
@@ -149,7 +136,7 @@ LONEMS_SKILL_HANDLER(SkillId::kViperStimulatingConversation) {
   std::ignore = user.SetSkillValue(
       skill.skill_id(), kStimulateReadyValue,
       util::NowSteadyMillis() +
-          (int64_t{std::max(data.sub_time(), 1)} * kMillisPerSecond));
+          (int64_t{std::max(data.sub_time(), 1)} * util::kMillisPerSecond));
 }
 
 LONEMS_SKILL_EVENT(SkillId::kViperStimulatingConversation,
@@ -168,7 +155,8 @@ LONEMS_SKILL_EVENT(SkillId::kViperStimulatingConversation,
   const wz::SkillLevelData data = skill.GetLevelData(level);
   std::ignore = user.SetSkillValue(
       skill.skill_id(), kStimulateReadyValue,
-      now_ms + (int64_t{std::max(data.sub_time(), 1)} * kMillisPerSecond));
+      now_ms +
+          (int64_t{std::max(data.sub_time(), 1)} * util::kMillisPerSecond));
   AddEnergy(user, data.x());
 }
 

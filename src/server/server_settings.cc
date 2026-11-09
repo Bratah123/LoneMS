@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <charconv>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
@@ -43,9 +44,10 @@ constexpr std::array<uint8_t, 3> kRedirectedNetwork = {8, 31, 99};
 constexpr int64_t kMaxChannelsPerWorld = 20;
 constexpr int64_t kWorldIdCount = 17;
 
-constexpr std::array<std::string_view, 7> kFileKeys = {
-    "public_address", "worlds",  "channels_per_world", "rates", "ports",
-    "races",          "gm_board"};
+constexpr std::array<std::string_view, 9> kFileKeys = {
+    "public_address", "worlds",          "channels_per_world",
+    "rates",          "ports",           "races",
+    "gm_board",       "buffed_channels", "mob_maple_points"};
 
 // OnUpdateGMBoard 0x16BCC60 compares the index as an int32
 constexpr int64_t kMaxGmBoardIndex = std::numeric_limits<int32_t>::max();
@@ -94,6 +96,10 @@ constexpr std::array<std::string_view, 3> kRateKeys = {"exp", "meso", "drop"};
 constexpr std::array<std::string_view, 5> kPortKeys = {
     "login", "channel_base", "channel_world_stride", "cash_shop", "chat"};
 constexpr std::array<std::string_view, 2> kGmBoardKeys = {"index", "url"};
+constexpr std::array<std::string_view, 6> kBuffedChannelKeys = {
+    "enabled",       "channels",       "level_multiplier",
+    "hp_multiplier", "exp_multiplier", "defense_multiplier"};
+constexpr std::array<std::string_view, 1> kMobMaplePointKeys = {"enabled"};
 
 ServerSettings& MutableSettings() {
   static ServerSettings settings;
@@ -165,6 +171,92 @@ class SettingsLoader {
       return;
     }
     out = static_cast<T>(*value);
+  }
+
+  void Bool(const toml::table& table, const std::string_view key, bool& out) {
+    const toml::node* node = table.get(key);
+    if (node == nullptr) {
+      return;
+    }
+    if (const std::optional<bool> value = node->value_exact<bool>()) {
+      out = *value;
+    } else {
+      Error(node->source(), key, "must be true or false");
+    }
+  }
+
+  void Double(const toml::table& table, const std::string_view key,
+              const double lower_bound, const double upper_bound, double& out) {
+    const toml::node* node = table.get(key);
+    if (node == nullptr) {
+      return;
+    }
+    std::optional<double> value = node->value_exact<double>();
+    if (!value) {
+      if (const std::optional<int64_t> integer = node->value_exact<int64_t>()) {
+        value = static_cast<double>(*integer);
+      }
+    }
+    if (!value || !std::isfinite(*value) || *value < lower_bound ||
+        *value > upper_bound) {
+      Error(node->source(), key,
+            std::format("must be a finite number from {} to {}", lower_bound,
+                        upper_bound));
+      return;
+    }
+    out = *value;
+  }
+
+  void BuffedChannels(const toml::table& root, ServerSettings& settings) {
+    const toml::table* table = Table(root, "buffed_channels");
+    const toml::node* channels = nullptr;
+    if (table != nullptr) {
+      CheckKeys(*table, kBuffedChannelKeys, "[buffed_channels]");
+      Bool(*table, "enabled", settings.buffed_channels_enabled);
+      Double(*table, "level_multiplier", 1.0, 10.0,
+             settings.buffed_mob_level_multiplier);
+      Double(*table, "hp_multiplier", 1.0, 1'000'000.0,
+             settings.buffed_mob_hp_multiplier);
+      Double(*table, "exp_multiplier", 1.0, 1'000'000.0,
+             settings.buffed_mob_exp_multiplier);
+      Double(*table, "defense_multiplier", 1.0, 1'000'000.0,
+             settings.buffed_mob_defense_multiplier);
+      channels = table->get("channels");
+    }
+    if (channels != nullptr) {
+      const toml::array* array = channels->as_array();
+      if (array == nullptr) {
+        Error(channels->source(), "buffed_channels.channels",
+              "must be a list of channel numbers, like [1, 2]");
+        return;
+      }
+      settings.buffed_channels.clear();
+      for (const toml::node& entry : *array) {
+        const std::optional<int64_t> channel = entry.value_exact<int64_t>();
+        if (!channel || *channel < 1 ||
+            std::cmp_greater(*channel, settings.channels_per_world)) {
+          Error(entry.source(), "buffed_channels.channels",
+                std::format("must be an integer from 1 to {}",
+                            settings.channels_per_world));
+        } else if (std::ranges::contains(settings.buffed_channels, *channel)) {
+          Error(entry.source(), "buffed_channels.channels",
+                std::format("channel {} is listed twice", *channel));
+        } else {
+          settings.buffed_channels.push_back(static_cast<uint8_t>(*channel));
+        }
+      }
+    } else {
+      std::erase_if(settings.buffed_channels,
+                    [&settings](const uint8_t channel) {
+                      return channel > settings.channels_per_world;
+                    });
+    }
+    const toml::source_region& source =
+        channels != nullptr ? channels->source() : root.source();
+    if (settings.buffed_channels_enabled && settings.buffed_channels.empty()) {
+      Error(source, "buffed_channels.channels",
+            "must not be empty when buffed channels are enabled");
+    }
   }
 
   void Address(const toml::table& root, std::array<uint8_t, 4>& out) {
@@ -365,6 +457,11 @@ bool ServerSettings::IsRaceEnabled(const int32_t race) const {
          enabled_races.at(static_cast<size_t>(race));
 }
 
+bool ServerSettings::IsBuffedChannel(const uint8_t channel_id) const {
+  return buffed_channels_enabled && channel_id < channels_per_world &&
+         std::ranges::contains(buffed_channels, int32_t{channel_id} + 1);
+}
+
 RaceSelectOrder ServerSettings::MakeRaceSelectOrder() const {
   RaceSelectOrder order;
   for (size_t race = 0; race < order.races.size(); ++race) {
@@ -419,6 +516,11 @@ ServerSettingsLoadResult LoadServerSettings(const std::filesystem::path& path) {
   loader.Worlds(root, settings.worlds);
   loader.Int(root, "channels_per_world", 1, kMaxChannelsPerWorld,
              settings.channels_per_world);
+  loader.BuffedChannels(root, settings);
+  if (const toml::table* points = loader.Table(root, "mob_maple_points")) {
+    loader.CheckKeys(*points, kMobMaplePointKeys, "[mob_maple_points]");
+    loader.Bool(*points, "enabled", settings.mob_maple_points_enabled);
+  }
   if (const toml::table* races = loader.Table(root, "races")) {
     loader.Races(*races, settings.enabled_races);
   }
@@ -479,10 +581,17 @@ void InitServerSettings() {
       races += key;
     }
   }
+  std::string buffed_channels;
+  for (const uint8_t channel : settings.buffed_channels) {
+    buffed_channels += buffed_channels.empty() ? "" : ", ";
+    buffed_channels += std::to_string(channel);
+  }
   util::LogInfo(
       "Settings from {}: worlds {} with {} channels each, public address "
       "{}.{}.{}.{}, login port {}, channel ports from {}, cash shop port {}, "
-      "chat port {}, rates EXP x{} meso x{} drop x{}, races {}, GM board {}.",
+      "chat port {}, rates EXP x{} meso x{} drop x{}, races {}, GM board {}, "
+      "buffed channels {} [{}], fallback mob level x{} HP x{} EXP x{} "
+      "defense x{}, mob Maple Points {}.",
       path.generic_string(), worlds, settings.channels_per_world,
       settings.public_address[0], settings.public_address[1],
       settings.public_address[2], settings.public_address[3],
@@ -492,7 +601,12 @@ void InitServerSettings() {
       settings.gm_board_index == 0
           ? std::string("off")
           : std::format("{} at {}", settings.gm_board_index,
-                        settings.gm_board_url));
+                        settings.gm_board_url),
+      settings.buffed_channels_enabled ? "on" : "off", buffed_channels,
+      settings.buffed_mob_level_multiplier, settings.buffed_mob_hp_multiplier,
+      settings.buffed_mob_exp_multiplier,
+      settings.buffed_mob_defense_multiplier,
+      settings.mob_maple_points_enabled ? "on" : "off");
 }
 
 const ServerSettings& GetServerSettings() { return MutableSettings(); }

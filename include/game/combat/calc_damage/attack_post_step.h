@@ -94,6 +94,8 @@ struct AttackCountInput {
   bool box_attack = false;
   // Sent by CUserZeroSub 0x157D960 / 0x1581740, the Zero tag byte 1
   bool zero_sub = false;
+  // Sent by TryDoingForceAtomAttack_NonTarget 0x15178D0, CP 575
+  bool non_target_force_atom = false;
   const CalcDamageSkillSource* skills = nullptr;
   const stat::TemporaryStats* temporary = nullptr;
 };

@@ -17,15 +17,11 @@ namespace {
 constexpr int32_t kLookKindDivisor = 10000;
 constexpr int32_t kFaceLookKind = 2;
 constexpr int32_t kHairLookKind = 3;
-// The client's character skin is Character.wz body 2000 + skin
-constexpr int32_t kSkinBodyItemBase = 2000;
 // AvatarLook face and hair item ranges (id / 10000 is 2 and 3 to 4)
 constexpr int32_t kFaceFirst = 20000;
 constexpr int32_t kFaceLast = 29999;
 constexpr int32_t kHairFirst = 30000;
 constexpr int32_t kHairLast = 49999;
-// A hair id's last digit is its colour
-constexpr int32_t kHairColorDivisor = 10;
 
 bool CharacterImageExists(const std::string& path) {
   const wz::WzPackage* character_wz =

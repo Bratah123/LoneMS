@@ -32,8 +32,6 @@ using Cts = stat::CharacterTemporaryStat;
 namespace cs = character::cs;
 using wz::ItemSpecInt;
 
-constexpr int64_t kPercent = 100;
-
 // Where an item buff's n comes from
 enum class ItemBuffValue : uint8_t {
   // The key's own value
@@ -175,7 +173,7 @@ uint8_t CureBit(const StatChangeCure cure) { return std::to_underlying(cure); }
 
 int32_t Percent(const int32_t max, const int32_t rate) {
   return static_cast<int32_t>(
-      std::clamp<int64_t>(int64_t{max} * rate / kPercent, 0, max));
+      std::clamp<int64_t>(int64_t{max} * rate / util::kPercent, 0, max));
 }
 
 void AddBuffStat(StatChangeEffect& effect, const Cts stat, const int32_t value,
@@ -389,7 +387,7 @@ StatChangeHeal ResolveHeal(const StatChangeEffect& effect, const int32_t max_hp,
                            const int32_t max_mp,
                            const int32_t hp_rate_percent) {
   const int64_t hp = (int64_t{effect.hp} + Percent(max_hp, effect.hp_rate)) *
-                     std::max(hp_rate_percent, 0) / kPercent;
+                     std::max(hp_rate_percent, 0) / util::kPercent;
   return {
       .hp = static_cast<int32_t>(std::min<int64_t>(hp, max_hp)),
       .mp = static_cast<int32_t>(std::min<int64_t>(

@@ -22,8 +22,6 @@ namespace {
 
 using stat::CharacterTemporaryStat;
 
-constexpr int64_t kPercent = 100;
-
 }  // namespace
 
 // GetWillowDodgeIconCount shows 392 n / damR icons: damR per dodge, x most
@@ -74,7 +72,8 @@ LONEMS_SKILL_EVENT(SkillId::kHayato3WarriorHeart, SkillEvent::kAttackResolved) {
   if (!RollSkillProp(*field, data.prop())) {
     return;
   }
-  const int64_t heal = int64_t{user.basic_stat().mhp} * data.x() / kPercent;
+  const int64_t heal =
+      int64_t{user.basic_stat().mhp} * data.x() / util::kPercent;
   if (heal > 0) {
     user.IncHp(util::ClampToInt32(heal));
   }

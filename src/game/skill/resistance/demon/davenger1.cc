@@ -11,15 +11,10 @@
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
 #include "user/user.h"
+#include "util/numeric.h"
 #include "wz/skill_info.h"
 
 namespace lonems::game::skill {
-
-namespace {
-
-constexpr int64_t kPercent = 100;
-
-}  // namespace
 
 // DoActiveSkill 0x154C7F1 refuses below the cap and sends nothing
 LONEMS_SKILL_USE_GATE(SkillId::kDAvengerOverloadRelease) {
@@ -38,7 +33,8 @@ LONEMS_SKILL_HANDLER(SkillId::kDAvengerOverloadRelease) {
   user.SetTemporaryStat(std::span(&max_hp, 1));
   SetOverload(user, 0);
   user.ClearSkillValues(SkillIdValue(SkillId::kDSlayerJrExceed));
-  const int64_t heal = int64_t{user.basic_stat().mhp} * data.x() / kPercent;
+  const int64_t heal =
+      int64_t{user.basic_stat().mhp} * data.x() / util::kPercent;
   if (heal > 0 && !user.dead()) {
     user.IncHp(static_cast<int32_t>(heal));
   }

@@ -25,13 +25,6 @@ using stat::CharacterTemporaryStat;
 // CUserRemote reads DrawBack's r, so n only marks the toggle on
 constexpr int32_t kDrawBackOn = 1;
 
-[[nodiscard]] int32_t LearnedValue(const user::User& user, const SkillId hyper,
-                                   int32_t (wz::SkillLevelData::*value)()
-                                       const) {
-  const stat::LearnedSkill learned = user.GetLearnedSkill(SkillIdValue(hyper));
-  return learned.learned() ? (learned.data().*value)() : 0;
-}
-
 }  // namespace
 
 // 33120043 / 44 / 45 add z, mhpR and w, which the client reads from the CTS

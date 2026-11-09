@@ -35,6 +35,9 @@ struct GrowthAbility;
 
 namespace lonems::game::skill {
 
+// get_novice_skill_root 0x8BC8E0 falls back to 1000 * (job / 1000)
+inline constexpr int32_t kJobsPerRace = 1000;
+
 // The step of CSkillInfo::GetSkillLevel 0xCDA730 that gave the level
 enum class SkillLevelSource : uint8_t {
   kNone,

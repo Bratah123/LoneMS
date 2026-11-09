@@ -19,6 +19,8 @@
 #include "game/stat/temporary_stat.h"
 #include "user/user.h"
 #include "util/log.h"
+#include "util/numeric.h"
+#include "util/time.h"
 #include "wz/skill_info.h"
 
 namespace lonems::game::skill {
@@ -27,12 +29,10 @@ namespace {
 
 using stat::CharacterTemporaryStat;
 
-constexpr int32_t kPercent = 100;
-constexpr int32_t kMillisPerSecond = 1000;
 // CheckConsumeForActiveSkill 0x14C14C9 caps the ComboCostInc n it adds
 constexpr int32_t kMaxComboCostInc = 8;
 // Panic's text: a boss keeps the blindness half as long
-constexpr int32_t kBossBlindDivisor = 2;
+constexpr int32_t kBossPanicBlindDivisor = 2;
 // Self Recovery's text: its hp and mp come every 4 seconds
 constexpr std::chrono::milliseconds kSelfRecoveryInterval{4000};
 // The 1110000 SkillValues slot, the steady clock ms of the next heal
@@ -46,7 +46,7 @@ void RaiseComboCost(user::User& user, const wz::SkillLevelData& data,
       1;
   const stat::TemporaryStatClock::time_point now =
       stat::TemporaryStatClock::now();
-  const int32_t duration_ms = data.sub_time() * kMillisPerSecond;
+  const int32_t duration_ms = data.sub_time() * util::kMillisPerSecond32;
   const stat::TemporaryStatEntry cost{
       .stat = CharacterTemporaryStat::kComboCostInc,
       .value = std::min(raised, kMaxComboCostInc),
@@ -86,9 +86,10 @@ void DebuffPanicTargets(const user::User& user,
     }
     const std::chrono::milliseconds blind_time =
         mob->mob_template().boss() != 0
-            ? std::chrono::milliseconds(time) / kBossBlindDivisor
+            ? std::chrono::milliseconds(time) / kBossPanicBlindDivisor
             : std::chrono::milliseconds(time);
-    const bool blinded = field->rng()->NextInt(0, kPercent - 1) < data.prop();
+    const bool blinded =
+        field->rng()->NextInt(0, util::kPercent32 - 1) < data.prop();
     std::ignore = field->SetMobTemporaryStat(target.mob_id, weakened, now);
     if (blinded) {
       const mob::MobTemporaryStatEntry blind =
@@ -106,7 +107,7 @@ LONEMS_SKILL_EVENT(SkillId::kCrusaderComboSynergy, SkillEvent::kHit) {
   const field::Field* field = user.field();
   if (level <= 0 || event.hit.lethal || event.hit.damage <= 0 ||
       field == nullptr || field->rng() == nullptr ||
-      field->rng()->NextInt(0, kPercent - 1) >=
+      field->rng()->NextInt(0, util::kPercent32 - 1) >=
           skill.GetLevelData(level).sub_prop()) {
     return;
   }

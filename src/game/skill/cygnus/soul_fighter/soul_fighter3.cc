@@ -20,6 +20,7 @@
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
 #include "user/user.h"
+#include "util/numeric.h"
 #include "util/rng.h"
 #include "util/time.h"
 #include "wz/skill_info.h"
@@ -28,8 +29,6 @@ namespace lonems::game::skill {
 
 namespace {
 
-constexpr int32_t kPercent = 100;
-constexpr int64_t kMillisPerSecond = 1000;
 // The 11110025 SkillValues slot, the steady ms of the next heal
 constexpr size_t kWillOfSteelReadyValue = 0;
 // ScaleOwnedElementModifier: the owner's party takes the full ER cut too
@@ -41,12 +40,6 @@ enum class TrueSightMode : int32_t {
 };
 // TrueSight, PDR and MDR
 constexpr size_t kTrueSightStats = 3;
-
-[[nodiscard]] wz::SkillLevelData GetLearnedData(const user::User& user,
-                                                const SkillId id) {
-  const stat::LearnedSkill learned = user.GetLearnedSkill(SkillIdValue(id));
-  return learned.learned() ? learned.data() : wz::SkillLevelData{};
-}
 
 // Each listed mob in the rect rolls prop. TrueSight carries the ER cut
 void ApplyTrueSight(const user::User& user, const wz::SkillEntry& skill,
@@ -69,14 +62,16 @@ void ApplyTrueSight(const user::User& user, const wz::SkillEntry& skill,
   const field::FieldClock::time_point expire =
       now + std::chrono::seconds(seconds);
   std::array<mob::MobTemporaryStatEntry, kTrueSightStats> entries{};
+  // GetElementDamage 0xD03D10 subtracts the scale: a negative one lifts damage
+  const int32_t element_scale = -elemental_cut;
   entries[0] = {.stat = mob::MobStatFlag::kTrueSight,
-                .value = elemental_cut,
+                .value = element_scale,
                 .reason = skill.skill_id(),
                 .expire = expire};
-  entries[0].extra[mob::kTrueSightValueExtra] = elemental_cut;
+  entries[0].extra[mob::kTrueSightValueExtra] = element_scale;
   entries[0].extra[mob::kTrueSightReasonExtra] = skill.skill_id();
   entries[0].extra[mob::kTrueSightTimeExtra] =
-      static_cast<int32_t>(seconds * kMillisPerSecond);
+      static_cast<int32_t>(seconds * util::kMillisPerSecond);
   entries[0].extra[mob::kTrueSightOwnerExtra] =
       static_cast<int32_t>(user.character_id());
   entries[0].extra[mob::kTrueSightPartyExtra] =
@@ -107,7 +102,7 @@ void ApplyTrueSight(const user::User& user, const wz::SkillEntry& skill,
       continue;
     }
     ++used;
-    if (field->rng()->NextInt(0, kPercent - 1) >= data.prop()) {
+    if (field->rng()->NextInt(0, util::kPercent32 - 1) >= data.prop()) {
       continue;
     }
     std::ignore = field->SetMobTemporaryStat(mob_id, entries, now);
@@ -158,10 +153,11 @@ LONEMS_SKILL_EVENT(SkillId::kSoulFighter3WillOfSteel, SkillEvent::kFieldTick) {
   const wz::SkillLevelData data = skill.GetLevelData(level);
   std::ignore = user.SetSkillValue(
       skill.skill_id(), kWillOfSteelReadyValue,
-      now_ms + (int64_t{std::max(data.w(), 1)} * kMillisPerSecond));
+      now_ms + (int64_t{std::max(data.w(), 1)} * util::kMillisPerSecond));
   const character::CharacterStat& stat = user.character_data().character_stat();
-  const int32_t hp = std::min(user.basic_stat().mhp * data.y() / kPercent,
-                              user.basic_stat().mhp - stat.hp);
+  const int32_t hp =
+      std::min(user.basic_stat().mhp * data.y() / util::kPercent32,
+               user.basic_stat().mhp - stat.hp);
   if (hp > 0) {
     user.IncHp(hp);
   }

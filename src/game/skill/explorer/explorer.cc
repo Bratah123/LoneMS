@@ -16,19 +16,14 @@
 #include "game/stat/temporary_stat.h"
 #include "user/user.h"
 #include "util/numeric.h"
+#include "util/time.h"
 #include "wz/skill_info.h"
 
 namespace lonems::game::skill {
 
-namespace {
-
-constexpr int32_t kPercent = 100;
-constexpr int32_t kMillisPerSecond = 1000;
-
-}  // namespace
-
 bool RollSkillProp(const field::Field& field, const int32_t prop) {
-  return field.rng() != nullptr && field.rng()->NextInt(0, kPercent - 1) < prop;
+  return field.rng() != nullptr &&
+         field.rng()->NextInt(0, util::kPercent32 - 1) < prop;
 }
 
 void SetHitMobStatus(const user::User& user, const combat::AttackResult& result,
@@ -57,8 +52,8 @@ void BurnHitMobs(const user::User& user, const combat::AttackResult& result,
   }
   const field::FieldClock::time_point now = field::FieldClock::now();
   const int32_t interval =
-      std::max(burn.interval_seconds, 1) * kMillisPerSecond;
-  const int32_t duration = burn.time_seconds * kMillisPerSecond;
+      std::max(burn.interval_seconds, 1) * util::kMillisPerSecond32;
+  const int32_t duration = burn.time_seconds * util::kMillisPerSecond32;
   for (const combat::AttackTargetResult& target : result.target_list()) {
     const mob::Mob* mob = field->mob_pool().Find(target.mob_id);
     if (target.killed || target.damage <= 0 || mob == nullptr || mob->dead()) {
@@ -69,8 +64,8 @@ void BurnHitMobs(const user::User& user, const combat::AttackResult& result,
         target.mob_id,
         mob::BurnedInfo{.character_id = user.character_id(),
                         .skill_id = burn.skill_id,
-                        .damage = util::ClampToInt32(
-                            std::max<int64_t>(mean * burn.dot / kPercent, 1)),
+                        .damage = util::ClampToInt32(std::max<int64_t>(
+                            mean * burn.dot / util::kPercent32, 1)),
                         .interval = interval,
                         .end = now + std::chrono::milliseconds(duration),
                         .dot_animation = interval + duration,

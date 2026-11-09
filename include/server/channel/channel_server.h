@@ -9,6 +9,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <utility>
 #include <vector>
@@ -265,6 +266,9 @@ class ChannelServer : public net::PacketHandler,
   std::vector<ChannelServer*> world_channels_;
   net::TcpServer tcp_server_;
 };
+
+void LogMalformed(const ChannelServer& server, const user::User& user,
+                  std::string_view request);
 
 }  // namespace lonems::server
 

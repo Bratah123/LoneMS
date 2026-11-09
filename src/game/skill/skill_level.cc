@@ -165,7 +165,7 @@ constexpr auto kShootingSkills = std::to_array<SkillRange>({
 });
 
 // is_wildhunter_summon_jaguar 0x583730, all read the first one's level
-constexpr SkillRange kJaguarSkills{
+constexpr SkillRange kJaguarSkillRange{
     .first = SkillId::kWildHunterSummonJaguar1007,
     .last = SkillId::kWildHunterSummonJaguar1015};
 
@@ -301,7 +301,6 @@ constexpr SkillId kZeroLinkLevelSkill = SkillId::kUnknownZeroJrSkill280;
 constexpr int32_t kCannonShooterSubJob = 2;
 // is_job_valid_for_duplicated_skill 0x16CCA70: no Cygnus original to a Cygnus
 constexpr int32_t kCygnusRace = 1;
-constexpr int32_t kJobsPerRace = 1000;
 
 // The Blessing of the Fairy and Empress's Blessing ids within a race root
 constexpr int32_t kBlessingOfTheFairyIndex =
@@ -389,7 +388,7 @@ constexpr int32_t kPvpRaceEffectSkillIndex = 93;
 // get_pvp_job_effect_skill_id 0xC6B670 by get_job_category and job / 1000
 constexpr size_t kPvpJobEffectRaces = 4;
 constexpr std::array<std::array<int32_t, kPvpJobEffectRaces>, 5>
-    kPvpJobEffectSkills = {{
+    kPvpJobEffectSkillsByCategory = {{
         {SkillIdValue(SkillId::kSwordmanGuardianArmor),
          SkillIdValue(SkillId::kSoulFighterGuardianArmor),
          SkillIdValue(SkillId::kAranGuardianArmor),
@@ -503,12 +502,6 @@ void AddEpicSkills(const wz::ItemTemplate& item, RealEquipSkillBonus& bonus) {
                                            Job::kDAvenger3, Job::kDAvenger4}));
 }
 
-// is_cannonshooter_job 0x63DAF0
-[[nodiscard]] bool IsCannonShooterJob(const int32_t job) {
-  return job::IsJobLine(job, Job::kCannonShooter2) ||
-         job == JobId(Job::kCannonShooter);
-}
-
 [[nodiscard]] bool IsCommonSkill(const int32_t skill_id) {
   const int32_t root = GetSkillRoot(skill_id);
   return root == kCommonSkillRoot || root == kCommon2SkillRoot;
@@ -551,7 +544,7 @@ void AddEpicSkills(const wz::ItemTemplate& item, RealEquipSkillBonus& bonus) {
   if (job::IsMercedesJob(root) && !job::IsMercedesJob(job)) {
     return false;
   }
-  if (IsCannonShooterJob(root) && !IsCannonShooterJob(job)) {
+  if (job::IsCannonShooterJob(root) && !job::IsCannonShooterJob(job)) {
     return false;
   }
   return !combat::IsPhantomJob(root) || combat::IsPhantomJob(job);
@@ -564,15 +557,17 @@ void AddEpicSkills(const wz::ItemTemplate& item, RealEquipSkillBonus& bonus) {
 [[nodiscard]] int32_t GetPvpJobEffectSkillId(const int32_t job) {
   const int32_t category = combat::GetJobCategory(job);
   const int32_t race = job / kJobsPerRace;
-  if (category < 1 || std::cmp_greater(category, kPvpJobEffectSkills.size()) ||
+  if (category < 1 ||
+      std::cmp_greater(category, kPvpJobEffectSkillsByCategory.size()) ||
       race < 0 || std::cmp_greater_equal(race, kPvpJobEffectRaces)) {
     return 0;
   }
-  if (category == kPirateJobCategory && race == 0 && IsCannonShooterJob(job)) {
+  if (category == kPirateJobCategory && race == 0 &&
+      job::IsCannonShooterJob(job)) {
     return SkillIdValue(kCannonShooterPvpJobEffect);
   }
-  return kPvpJobEffectSkills[static_cast<size_t>(category - 1)]
-                            [static_cast<size_t>(race)];
+  return kPvpJobEffectSkillsByCategory[static_cast<size_t>(category - 1)]
+                                      [static_cast<size_t>(race)];
 }
 
 // CheckSkillRoot plus the stolen and making skill cases of 0xCD99E0
@@ -917,9 +912,9 @@ void AddEpicSkills(const wz::ItemTemplate& item, RealEquipSkillBonus& bonus) {
     }
     return Level(entry->fix_level(), SkillLevelSource::kFixLevel);
   }
-  if (InRange(skill_id, kJaguarSkills) &&
-      skill_id != SkillIdValue(kJaguarSkills.first)) {
-    return Redirect(SkillIdValue(kJaguarSkills.first));
+  if (InRange(skill_id, kJaguarSkillRange) &&
+      skill_id != SkillIdValue(kJaguarSkillRange.first)) {
+    return Redirect(SkillIdValue(kJaguarSkillRange.first));
   }
   if (const SkillLevelRedirect* redirect = FindRedirect(skill_id);
       redirect != nullptr) {

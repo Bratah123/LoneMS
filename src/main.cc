@@ -10,6 +10,7 @@
 #include <string_view>
 #include <thread>
 #include <tuple>
+#include <utility>
 #include <vector>
 
 #include "db/connection.h"
@@ -22,6 +23,7 @@
 #include "game/item/item_use.h"
 #include "game/job/job_event.h"
 #include "game/job/job_remote_view.h"
+#include "game/mob/channel_stats.h"
 #include "game/mob/mob_behavior.h"
 #include "game/mob/mob_skill.h"
 #include "game/quest/quest_progress.h"
@@ -86,6 +88,7 @@ int Run() {
       net::AesCipher::UsesAesNi() ? "on" : "off");
 
   const wz::GameData game_data(wz::WzConfig::FromEnvironment());
+  lonems::game::mob::InitMobChannelStats();
   std::ignore = lonems::game::quest::QuestIndex::Get();
   lonems::game::quest::LogQuestCoverage(game_data.quest_info());
   lonems::game::item::LogItemBuffCoverage(game_data.item_info());
@@ -198,17 +201,17 @@ int Run() {
   party::PartyServices parties;
   for (const world::World& world : worlds) {
     static_cast<void>(parties.Add(game_pool.Next(), database,
-                                  static_cast<uint8_t>(world.world_id())));
+                                  std::to_underlying(world.world_id())));
   }
   world::guild::GuildServices guilds;
   for (const world::World& world : worlds) {
     static_cast<void>(guilds.Add(game_pool.Next(), database,
-                                 static_cast<uint8_t>(world.world_id())));
+                                 std::to_underlying(world.world_id())));
   }
   world::friends::FriendServices friends;
   for (const world::World& world : worlds) {
     static_cast<void>(friends.Add(game_pool.Next(), database,
-                                  static_cast<uint8_t>(world.world_id())));
+                                  std::to_underlying(world.world_id())));
   }
   server::ChatServer chat_server(network_pool, game_pool,
                                  server::GetServerSettings().chat_port);
@@ -219,7 +222,7 @@ int Run() {
       [&parties, &guilds, &friends,
        &chat_server](const server::MigrationTicket& ticket) {
         chat_server.OnUserLeave(ticket.character_id, ticket.session);
-        const auto world_id = static_cast<uint8_t>(ticket.target.world_id);
+        const auto world_id = std::to_underlying(ticket.target.world_id);
         if (party::PartyService* service = parties.Find(world_id)) {
           service->OnUserLeave(ticket.character_id);
         }
@@ -244,7 +247,7 @@ int Run() {
     for (const world::Channel& channel : world.channels()) {
       channel_servers.push_back(std::make_unique<server::ChannelServer>(
           network_pool, game_pool, world, channel, sessions, migrations,
-          database, *parties.Find(static_cast<uint8_t>(world.world_id())),
+          database, *parties.Find(std::to_underlying(world.world_id())),
           scripts.snapshot));
       channel_servers.back()->set_shop_library(shop_library);
       channel_servers.back()->set_reward_library(reward_library);
@@ -252,9 +255,9 @@ int Run() {
       channel_servers.back()->set_cash_shop_library(cash_shop_library);
       channel_servers.back()->set_script_reloader(script_reloader);
       channel_servers.back()->set_guild_service(
-          *guilds.Find(static_cast<uint8_t>(world.world_id())));
+          *guilds.Find(std::to_underlying(world.world_id())));
       channel_servers.back()->set_friend_service(
-          *friends.Find(static_cast<uint8_t>(world.world_id())));
+          *friends.Find(std::to_underlying(world.world_id())));
       channel_servers.back()->set_chat_server(chat_server);
     }
   }

@@ -58,6 +58,8 @@ constexpr int32_t kBodyAttackAction = 0;
 constexpr int32_t kBodyAttackKeyDown = 0;
 // TryDoingMeleeAttackOnMob 0x152151F pushes nMobCount 1 whatever it hit
 constexpr int32_t kBeastTamerHawkMobCount = 1;
+// TryDoingForceAtomAttack_NonTarget 0x151811A pushes nMobCount 1 per mob
+constexpr int32_t kNonTargetForceAtomMobCount = 1;
 // The attack target byte carries CMob +2124 in its low seven bits
 constexpr uint8_t kCalcDamageStatIndexMask = 0x7F;
 // is_admin_job 0x6A0380: get_job_category 9
@@ -228,9 +230,10 @@ void SetItemOptionTotals(CalcDamageUser& user,
   user.item_ignore_target_def = option.ignore_target_def();
 }
 
-// Senders calling ApplySocketOption: not the box, Zero sub or Eka senders
+// Senders calling ApplySocketOption: not the box, Zero sub, Eka or CP 575
 bool AddsSocketItemOptions(const AttackRequest& request) {
   return !request.box_attack && request.zero_tag == 0 &&
+         !request.non_target_force_atom &&
          !IsBeastTamerHawkAttackSkill(request.skill_id);
 }
 
@@ -463,6 +466,7 @@ AttackCountInput MakeAttackCountInput(
       .area_dot = request.area_dot,
       .box_attack = request.box_attack,
       .zero_sub = request.zero_tag != 0,
+      .non_target_force_atom = request.non_target_force_atom,
       .skills = &skills,
       .temporary = &temporary,
   };
@@ -596,7 +600,9 @@ CalcDamageAttack MakeCalcDamageAttack(
     const CalcDamageCallSite site, const ReplaySession& session) {
   const bool magic = site == CalcDamageCallSite::kMeleeMagic ||
                      site == CalcDamageCallSite::kShootMagic ||
-                     site == CalcDamageCallSite::kMagic || IsSoulCallSite(site);
+                     site == CalcDamageCallSite::kMagic ||
+                     site == CalcDamageCallSite::kNonTargetForceAtom ||
+                     IsSoulCallSite(site);
   const bool literal_site =
       site == CalcDamageCallSite::kShootMagic || IsSoulCallSite(site);
   const int32_t job = character.character_stat().job;
@@ -638,6 +644,11 @@ CalcDamageAttack MakeCalcDamageAttack(
   // TryDoingAreaDot 0x15420C0 and 0x154A279 set bInvincible like the melee
   if ((request.area_dot || request.box_attack) && !magic) {
     attack.invincible = IsInvincibleAttacker(job);
+  }
+  // 0x151811A / 0x1518118: MDamageForPvM nMobCount 1 and tKeyDown 0
+  if (site == CalcDamageCallSite::kNonTargetForceAtom) {
+    attack.mob_count = kNonTargetForceAtomMobCount;
+    attack.key_down = 0;
   }
   if (site == CalcDamageCallSite::kBeastTamerHawk) {
     attack.mob_count = kBeastTamerHawkMobCount;
@@ -684,6 +695,9 @@ AttackReplayInput MakeAttackReplayInput(
   }
   if (magic && IsSoulShearSkill(request.skill_id)) {
     site = CalcDamageCallSite::kSoulShear;
+  }
+  if (magic && request.non_target_force_atom) {
+    site = CalcDamageCallSite::kNonTargetForceAtom;
   }
   const CalcDamageAttack attack = MakeCalcDamageAttack(
       character, skills, temporary, request, skill, site, session);
@@ -749,6 +763,7 @@ AttackReplayInput MakeAttackReplayInput(
     input.mana_burn = burn;
     input.attack.lines = count.lines;
   } else if (IsForceAtomAttackSkill(request.skill_id) &&
+             !request.non_target_force_atom &&
              GetForceAtomBatchAtoms(count, request.hit_count) > 0) {
     // 0x1516350 passes nAttackCount as the batch's atoms x attack_count
     input.attack.attack_count = request.hit_count;
@@ -933,6 +948,9 @@ void FillReplayTarget(ReplayTarget& target, const size_t index,
       mob.GetTemporaryStat(mob::MobStatFlag::kSpeed);
   target.freeze_count =
       speed == nullptr ? 0 : speed->extra[mob::kIceCountExtra];
+  const mob::MobTemporaryStatEntry* ember =
+      mob.GetTemporaryStat(mob::MobStatFlag::kEmber);
+  target.ember = ember != nullptr && ember->extra[mob::kEmberValueExtra] != 0;
   target.calc_damage_stat_index = mob.calc_damage_stat_index();
   target.calc_damage_stat_refreshes = mob.calc_damage_stat_refreshes();
   target.client_mp = mob.GetClientMp(attacker_id);
@@ -965,6 +983,7 @@ void MakeReplayTargetInputs(const ReplayTarget& target,
   extra.mob.mob_zone_in_rate = target.mob_zone_in_rate;
   extra.mob.mob_zone_out_rate = target.mob_zone_out_rate;
   extra.mob.freeze_count = target.freeze_count;
+  extra.mob.ember = target.ember;
 }
 
 std::optional<int32_t> GetAttackDistance(const AttackReplayInput& input,

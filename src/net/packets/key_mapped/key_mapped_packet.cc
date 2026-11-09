@@ -21,10 +21,11 @@ OutPacket ItemIdPacket(const opcode::Server opcode, const int32_t item_id) {
 }  // namespace
 
 // CFuncKeyMappedMan::OnInit 0x8BB230
-OutPacket FuncKeyMappedInit(const user::FuncKeyMappedMan& man,
+OutPacket FuncKeyMappedInit(const lonems::user::FuncKeyMappedMan& man,
                             const bool beast_tamer) {
   OutPacket packet(opcode::Server::kFuncKeyMappedInit);
-  packet.Encode1(static_cast<uint8_t>(user::FuncKeyMappedInitType::kMapped));
+  packet.Encode1(
+      static_cast<uint8_t>(lonems::user::FuncKeyMappedInitType::kMapped));
   man.EncodeFuncKeyMapped(packet, beast_tamer);
   return packet;
 }
@@ -45,16 +46,16 @@ OutPacket PetConsumeAllCureItemInit(const int32_t item_id) {
 }
 
 // CQuickslotKeyMappedMan::OnInit 0xC13FB0
-OutPacket QuickslotMappedInit(const user::QuickslotKeyMappedMan& man) {
+OutPacket QuickslotMappedInit(const lonems::user::QuickslotKeyMappedMan& man) {
   OutPacket packet(opcode::Server::kQuickslotMappedInit);
   packet.Encode1(
-      static_cast<uint8_t>(user::QuickslotKeyMappedInitType::kMapped));
+      static_cast<uint8_t>(lonems::user::QuickslotKeyMappedInitType::kMapped));
   man.Encode(packet);
   return packet;
 }
 
 // CWvsContext::OnMacroSysDataInit 0x16CD0A0
-OutPacket MacroSysDataInit(const user::MacroSysData& data) {
+OutPacket MacroSysDataInit(const lonems::user::MacroSysData& data) {
   OutPacket packet(opcode::Server::kMacroSysDataInit);
   data.Encode(packet);
   return packet;

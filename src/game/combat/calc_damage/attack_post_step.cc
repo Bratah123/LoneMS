@@ -767,6 +767,22 @@ std::optional<int32_t> GetManaBurnLine(const ManaBurn& burn, const int32_t mp,
 
 AttackCount GetAttackCount(const AttackCountInput& input) {
   AttackCount count;
+  // 0x15178D0: max(attackCount, 1) with the hyper, the atom's whole hit list
+  if (input.non_target_force_atom) {
+    count.attack_count = input.entry == nullptr
+                             ? 1
+                             : std::max(DamageBranchContext::LevelData(
+                                            input.entry, input.skill_level)
+                                            .attack_count(),
+                                        1);
+    if (input.skill_level > 0 && input.skills != nullptr) {
+      count.attack_count = GetAdvancedAttackCountByHyper(
+          *input.skills, input.skill_id, count.attack_count);
+    }
+    count.lines = std::min(count.attack_count, kMaxLines);
+    count.max_targets = kMaxLines;
+    return count;
+  }
   // 0x1516350 and 0x15420C0: max(attackCount, 1), no copies, no other step
   if (IsForceAtomAttackSkill(input.skill_id) || input.area_dot) {
     if (input.area_dot) {

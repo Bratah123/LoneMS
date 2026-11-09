@@ -16,6 +16,7 @@
 
 #include "db/character_repository.h"
 #include "game/character/character_data.h"
+#include "game/character/cosmetic/cosmetic.h"
 #include "game/character/level.h"
 #include "game/constants/demon_constants.h"
 #include "game/constants/evan_constants.h"
@@ -133,7 +134,6 @@ constexpr int32_t kGenderedNonEquipCategory = 254;
 constexpr int32_t kItemGenderDivisor = 1000;
 constexpr int32_t kItemGenderModulo = 10;
 
-constexpr int32_t kSkinBodyItemBase = 2000;
 constexpr int32_t kSkinHeadItemBase = 12000;
 constexpr std::string_view kMakeCharInfoInfo = "info";
 constexpr std::string_view kMakeCharInfoHairColours = "color";

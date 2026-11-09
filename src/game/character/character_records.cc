@@ -23,11 +23,11 @@ constexpr uint32_t kQuestDateMonthScale = 1000000;
 constexpr uint32_t kQuestDateDayScale = 10000;
 constexpr uint32_t kQuestDateHourScale = 100;
 
-void EncodeTime(net::OutPacket& packet, const int64_t unix_millis) {
+void EncodeRecordTime(net::OutPacket& packet, const int64_t unix_millis) {
   packet.Encode8(static_cast<uint64_t>(util::ToFileTime(unix_millis)));
 }
 
-int64_t DecodeTime(net::InPacket& packet) {
+int64_t DecodeRecordTime(net::InPacket& packet) {
   return util::FromFileTime(static_cast<int64_t>(packet.Decode8()));
 }
 
@@ -44,17 +44,6 @@ void DecodeName(net::InPacket& packet, util::FixedString<N>& name) {
 template <size_t N>
 void DecodeText(net::InPacket& packet, util::FixedString<N>& text) {
   text.assign(packet.DecodeStr());
-}
-
-}  // namespace
-
-namespace {
-
-template <typename Record>
-void Renumber(std::vector<Record>& records) {
-  for (size_t i = 0; i < records.size(); ++i) {
-    records[i].seq = static_cast<uint16_t>(i);
-  }
 }
 
 }  // namespace
@@ -118,12 +107,12 @@ void Tour::Decode(net::InPacket& packet) {
 
 void CoolTimeOver::Encode(net::OutPacket& packet) const {
   packet.Encode4(static_cast<uint32_t>(key));
-  EncodeTime(packet, ends_at);
+  EncodeRecordTime(packet, ends_at);
 }
 
 void CoolTimeOver::Decode(net::InPacket& packet) {
   key = static_cast<int32_t>(packet.Decode4());
-  ends_at = DecodeTime(packet);
+  ends_at = DecodeRecordTime(packet);
 }
 
 void ExpConsumeItem::Encode(net::OutPacket& packet) const {
@@ -146,8 +135,8 @@ void PotionPot::Encode(net::OutPacket& packet) const {
   packet.Encode4(static_cast<uint32_t>(max_value));
   packet.Encode4(static_cast<uint32_t>(hp));
   packet.Encode4(static_cast<uint32_t>(mp));
-  EncodeTime(packet, unknown_date_20);
-  EncodeTime(packet, date_expire);
+  EncodeRecordTime(packet, unknown_date_20);
+  EncodeRecordTime(packet, date_expire);
 }
 
 void PotionPot::Decode(net::InPacket& packet) {
@@ -156,8 +145,8 @@ void PotionPot::Decode(net::InPacket& packet) {
   max_value = static_cast<int32_t>(packet.Decode4());
   hp = static_cast<int32_t>(packet.Decode4());
   mp = static_cast<int32_t>(packet.Decode4());
-  unknown_date_20 = DecodeTime(packet);
-  date_expire = DecodeTime(packet);
+  unknown_date_20 = DecodeRecordTime(packet);
+  date_expire = DecodeRecordTime(packet);
 }
 
 void MonsterBattleMobInfo::Encode(net::OutPacket& packet) const {
@@ -186,22 +175,22 @@ void MonsterBattleMobInfo::Decode(net::InPacket& packet) {
 
 void ConsumeItemLimit::Encode(net::OutPacket& packet) const {
   packet.Encode4(static_cast<uint32_t>(item_id));
-  EncodeTime(packet, limit_at);
+  EncodeRecordTime(packet, limit_at);
 }
 
 void ConsumeItemLimit::Decode(net::InPacket& packet) {
   item_id = static_cast<int32_t>(packet.Decode4());
-  limit_at = DecodeTime(packet);
+  limit_at = DecodeRecordTime(packet);
 }
 
 void CashItemCoolTime::Encode(net::OutPacket& packet) const {
   packet.Encode8(static_cast<uint64_t>(key));
-  EncodeTime(packet, ends_at);
+  EncodeRecordTime(packet, ends_at);
 }
 
 void CashItemCoolTime::Decode(net::InPacket& packet) {
   key = static_cast<int64_t>(packet.Decode8());
-  ends_at = DecodeTime(packet);
+  ends_at = DecodeRecordTime(packet);
 }
 
 void ItemPotSlot::Encode(net::OutPacket& packet) const {
@@ -214,10 +203,10 @@ void ItemPotSlot::Encode(net::OutPacket& packet) const {
   packet.Encode4(static_cast<uint32_t>(remain_friendly_time));
   packet.Encode1(maximum_inc_level);
   packet.Encode4(static_cast<uint32_t>(maximum_inc_satiety));
-  EncodeTime(packet, last_eat_at);
-  EncodeTime(packet, last_sleep_start_at);
-  EncodeTime(packet, last_dec_satiety_at);
-  EncodeTime(packet, consumed_last_at);
+  EncodeRecordTime(packet, last_eat_at);
+  EncodeRecordTime(packet, last_sleep_start_at);
+  EncodeRecordTime(packet, last_dec_satiety_at);
+  EncodeRecordTime(packet, consumed_last_at);
 }
 
 void ItemPotSlot::Decode(net::InPacket& packet) {
@@ -230,10 +219,10 @@ void ItemPotSlot::Decode(net::InPacket& packet) {
   remain_friendly_time = static_cast<int32_t>(packet.Decode4());
   maximum_inc_level = packet.Decode1();
   maximum_inc_satiety = static_cast<int32_t>(packet.Decode4());
-  last_eat_at = DecodeTime(packet);
-  last_sleep_start_at = DecodeTime(packet);
-  last_dec_satiety_at = DecodeTime(packet);
-  consumed_last_at = DecodeTime(packet);
+  last_eat_at = DecodeRecordTime(packet);
+  last_sleep_start_at = DecodeRecordTime(packet);
+  last_dec_satiety_at = DecodeRecordTime(packet);
+  consumed_last_at = DecodeRecordTime(packet);
 }
 
 void SkillCooltime::Encode(net::OutPacket& packet) const {
@@ -359,8 +348,8 @@ void FamiliarRecord::Encode(net::OutPacket& packet) const {
   packet.Encode1(unknown_flag_21);
   packet.Encode2(max_vitality);
   packet.Encode4(fatigue);
-  EncodeTime(packet, last_inc_date);
-  EncodeTime(packet, unknown_date_36);
+  EncodeRecordTime(packet, last_inc_date);
+  EncodeRecordTime(packet, unknown_date_36);
   packet.Encode8(
       static_cast<uint64_t>(util::ToFileTime(date_expire, kFamiliarNoExpire)));
   packet.Encode2(vitality);
@@ -373,8 +362,8 @@ void FamiliarRecord::Decode(net::InPacket& packet) {
   unknown_flag_21 = packet.Decode1();
   max_vitality = packet.Decode2();
   fatigue = packet.Decode4();
-  last_inc_date = DecodeTime(packet);
-  unknown_date_36 = DecodeTime(packet);
+  last_inc_date = DecodeRecordTime(packet);
+  unknown_date_36 = DecodeRecordTime(packet);
   date_expire = util::FromFileTime(static_cast<int64_t>(packet.Decode8()),
                                    kFamiliarNoExpire);
   vitality = packet.Decode2();
@@ -385,12 +374,12 @@ void NewYearCardRecord::Encode(net::OutPacket& packet) const {
   packet.Encode4(owner_character_id);
   packet.EncodeStr(sender_name.view());
   packet.Encode1(sender_discard);
-  EncodeTime(packet, date_sent);
+  EncodeRecordTime(packet, date_sent);
   packet.Encode4(target_id);
   packet.EncodeStr(target_name.view());
   packet.Encode1(target_discard);
   packet.Encode1(target_received);
-  EncodeTime(packet, date_received);
+  EncodeRecordTime(packet, date_received);
   packet.EncodeStr(content.view());
 }
 
@@ -399,12 +388,12 @@ void NewYearCardRecord::Decode(net::InPacket& packet) {
   owner_character_id = packet.Decode4();
   DecodeText(packet, sender_name);
   sender_discard = packet.Decode1();
-  date_sent = DecodeTime(packet);
+  date_sent = DecodeRecordTime(packet);
   target_id = packet.Decode4();
   DecodeText(packet, target_name);
   target_discard = packet.Decode1();
   target_received = packet.Decode1();
-  date_received = DecodeTime(packet);
+  date_received = DecodeRecordTime(packet);
   DecodeText(packet, content);
 }
 
@@ -446,7 +435,7 @@ void BuyLimitData::Encode(net::OutPacket& packet) const {
   packet.Encode2(item_index);
   packet.Encode4(static_cast<uint32_t>(item_id));
   packet.Encode2(count);
-  EncodeTime(packet, bought_at);
+  EncodeRecordTime(packet, bought_at);
 }
 
 void BuyLimitData::Decode(net::InPacket& packet) {
@@ -454,7 +443,7 @@ void BuyLimitData::Decode(net::InPacket& packet) {
   item_index = packet.Decode2();
   item_id = static_cast<int32_t>(packet.Decode4());
   count = packet.Decode2();
-  bought_at = DecodeTime(packet);
+  bought_at = DecodeRecordTime(packet);
 }
 
 void CharacterPotentialSkill::Encode(net::OutPacket& packet) const {
@@ -500,12 +489,12 @@ void MonsterLifeInviteInfo::Decode(net::InPacket& packet) {
 
 void FarmMonster::Encode(net::OutPacket& packet) const {
   packet.Encode4(monster_id);
-  EncodeTime(packet, potential_expire);
+  EncodeRecordTime(packet, potential_expire);
 }
 
 void FarmMonster::Decode(net::InPacket& packet) {
   monster_id = packet.Decode4();
-  potential_expire = DecodeTime(packet);
+  potential_expire = DecodeRecordTime(packet);
 }
 
 void TextEquipInfo::Encode(net::OutPacket& packet) const {
@@ -533,13 +522,13 @@ void VoyageLicense::Decode(net::InPacket& packet) {
 void VoyageRecord::Encode(net::OutPacket& packet) const {
   packet.Encode4(item_id);
   packet.Encode4(count);
-  EncodeTime(packet, recorded_at);
+  EncodeRecordTime(packet, recorded_at);
 }
 
 void VoyageRecord::Decode(net::InPacket& packet) {
   item_id = packet.Decode4();
   count = packet.Decode4();
-  recorded_at = DecodeTime(packet);
+  recorded_at = DecodeRecordTime(packet);
 }
 
 void LevelUpPresentCoin::Encode(net::OutPacket& packet) const {
@@ -626,9 +615,9 @@ void MonsterBattleLadderUserInfo::Encode(net::OutPacket& packet) const {
   packet.Encode4(static_cast<uint32_t>(draw));
   packet.Encode4(static_cast<uint32_t>(count_battle));
   packet.Encode4(static_cast<uint32_t>(count_pvp));
-  EncodeTime(packet, bp_update_at);
-  EncodeTime(packet, pvp_update_at);
-  EncodeTime(packet, register_at);
+  EncodeRecordTime(packet, bp_update_at);
+  EncodeRecordTime(packet, pvp_update_at);
+  EncodeRecordTime(packet, register_at);
 }
 
 void MonsterBattleLadderUserInfo::Decode(net::InPacket& packet) {
@@ -641,9 +630,9 @@ void MonsterBattleLadderUserInfo::Decode(net::InPacket& packet) {
   draw = static_cast<int32_t>(packet.Decode4());
   count_battle = static_cast<int32_t>(packet.Decode4());
   count_pvp = static_cast<int32_t>(packet.Decode4());
-  bp_update_at = DecodeTime(packet);
-  pvp_update_at = DecodeTime(packet);
-  register_at = DecodeTime(packet);
+  bp_update_at = DecodeRecordTime(packet);
+  pvp_update_at = DecodeRecordTime(packet);
+  register_at = DecodeRecordTime(packet);
 }
 
 void DressUpInfo::Encode(net::OutPacket& packet) const {
@@ -669,7 +658,7 @@ void DressUpInfo::Decode(net::InPacket& packet) {
 void BasicEffDamageSkin::Encode(net::OutPacket& packet) const {
   packet.Encode4(static_cast<uint32_t>(effect_on));
   packet.Encode4(static_cast<uint32_t>(effect_serial));
-  EncodeTime(packet, unknown_effect_time);
+  EncodeRecordTime(packet, unknown_effect_time);
   packet.EncodeStr(effect_name.view());
   packet.Encode4(static_cast<uint32_t>(damage_skin_id));
 }
@@ -684,7 +673,7 @@ void BasicEffDamageSkin::EncodeForRemote(net::OutPacket& packet) const {
 void BasicEffDamageSkin::Decode(net::InPacket& packet) {
   effect_on = static_cast<int32_t>(packet.Decode4());
   effect_serial = static_cast<int32_t>(packet.Decode4());
-  unknown_effect_time = DecodeTime(packet);
+  unknown_effect_time = DecodeRecordTime(packet);
   DecodeText(packet, effect_name);
   damage_skin_id = static_cast<int32_t>(packet.Decode4());
 }
@@ -727,13 +716,13 @@ void FarmSubInfo::Decode(net::InPacket& packet) {
 
 void LikePoint::Encode(net::OutPacket& packet) const {
   packet.Encode4(static_cast<uint32_t>(point));
-  EncodeTime(packet, inc_at);
+  EncodeRecordTime(packet, inc_at);
   packet.Encode4(static_cast<uint32_t>(season));
 }
 
 void LikePoint::Decode(net::InPacket& packet) {
   point = static_cast<int32_t>(packet.Decode4());
-  inc_at = DecodeTime(packet);
+  inc_at = DecodeRecordTime(packet);
   season = static_cast<int32_t>(packet.Decode4());
 }
 
@@ -746,7 +735,7 @@ void VoyageVessel::Encode(net::OutPacket& packet) const {
   packet.Encode4(level);
   packet.Encode4(exp);
   packet.Encode4(energy);
-  EncodeTime(packet, unknown_time);
+  EncodeRecordTime(packet, unknown_time);
 }
 
 void VoyageVessel::Decode(net::InPacket& packet) {
@@ -758,7 +747,7 @@ void VoyageVessel::Decode(net::InPacket& packet) {
   level = packet.Decode4();
   exp = packet.Decode4();
   energy = packet.Decode4();
-  unknown_time = DecodeTime(packet);
+  unknown_time = DecodeRecordTime(packet);
 }
 
 void CoreAura::Encode(net::OutPacket& packet) const {
@@ -768,7 +757,7 @@ void CoreAura::Encode(net::OutPacket& packet) const {
         unknown_value13, unknown_value14}) {
     packet.Encode4(static_cast<uint32_t>(value));
   }
-  EncodeTime(packet, date_expire);
+  EncodeRecordTime(packet, date_expire);
   packet.Encode1(expire_extended);
   packet.Encode1(show_remain_time);
 }
@@ -780,7 +769,7 @@ void CoreAura::Decode(net::InPacket& packet) {
         &stat_max, &unknown_value13, &unknown_value14}) {
     *value = static_cast<int32_t>(packet.Decode4());
   }
-  date_expire = DecodeTime(packet);
+  date_expire = DecodeRecordTime(packet);
   expire_extended = packet.Decode1();
   show_remain_time = packet.Decode1();
 }

@@ -5,12 +5,17 @@
 #include <string_view>
 #include <vector>
 
+#include "game/stat/basic_stat.h"
+#include "user/user.h"
 #include "util/log.h"
 #include "wz/skill_info.h"
 
 namespace lonems::game::skill {
 
 namespace {
+
+// FindParty 0x1531470 mirrors its rect while move action bit 0 is clear
+constexpr uint8_t kFacingLeftBit = 1;
 
 template <typename Function>
 struct SkillTableEntry {
@@ -79,6 +84,31 @@ Function FindInTable(const std::vector<SkillTableEntry<Function>>& table,
 }
 
 }  // namespace
+
+int32_t JobOf(const user::User& user) {
+  return user.character_data().character_stat().job;
+}
+
+bool IsFacingLeft(const user::User& user) {
+  return (user.position().move_action & kFacingLeftBit) != 0;
+}
+
+int32_t LearnedValue(const user::User& user, const SkillId skill,
+                     int32_t (wz::SkillLevelData::*value)() const) {
+  const stat::LearnedSkill learned = user.GetLearnedSkill(SkillIdValue(skill));
+  return learned.learned() ? (learned.data().*value)() : 0;
+}
+
+int32_t LearnedX(const user::User& user, const SkillId skill_id) {
+  const stat::LearnedSkill learned =
+      user.GetLearnedSkill(SkillIdValue(skill_id));
+  return learned.learned() ? learned.data().x() : 0;
+}
+
+wz::SkillLevelData GetLearnedData(const user::User& user, const SkillId id) {
+  const stat::LearnedSkill learned = user.GetLearnedSkill(SkillIdValue(id));
+  return learned.learned() ? learned.data() : wz::SkillLevelData{};
+}
 
 void RegisterSkillHandler(const int32_t skill_id,
                           const SkillHandlerFunction handler) {

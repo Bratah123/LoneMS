@@ -20,6 +20,7 @@
 #include "game/stat/basic_stat.h"
 #include "game/summoned/summoned_handler.h"
 #include "net/packet.h"
+#include "util/numeric.h"
 #include "wz/game_data.h"
 #include "wz/skill_info.h"
 #include "wz/wz_package.h"
@@ -32,7 +33,6 @@ using skill::SkillId;
 
 // The summons whose LP 747 or requests carry fields not built yet
 constexpr auto kUnsupportedSummonedSkills = std::to_array<SkillId>({
-    SkillId::kFlameWizard3CinderMaelstrom,
     SkillId::kBMageCondemnation,
     SkillId::kBMage2GrimContract,
     SkillId::kBMage3GrimContractIi,
@@ -400,7 +400,6 @@ constexpr auto kSummonTimeHypers = std::to_array<SummonTimeHyper>({
 
 // CSummoned::Init 0xD601BD adds its y% to every Mechanic summon's time
 constexpr SkillId kSummonTimeRateSkill = SkillId::kMechanic4RobotMastery;
-constexpr int64_t kPercent = 100;
 
 }  // namespace
 
@@ -434,7 +433,7 @@ std::chrono::milliseconds GetSummonedDuration(
         character, skill::SkillIdValue(kSummonTimeRateSkill));
     rate = robot.learned() ? robot.data().y() : 0;
   }
-  return time + time * rate / kPercent +
+  return time + time * rate / util::kPercent +
          std::chrono::seconds(
              GetAdvancedSummonTimeByHyper(character, skill_id));
 }

@@ -25,6 +25,7 @@
 #include "net/packets/user/user_packet.h"
 #include "user/user.h"
 #include "util/log.h"
+#include "util/numeric.h"
 #include "util/time.h"
 #include "wz/skill_info.h"
 
@@ -34,13 +35,10 @@ namespace {
 
 using stat::CharacterTemporaryStat;
 
-constexpr int64_t kPercent = 100;
 // The SkillValues slot of 4330009 holding its last trigger's steady millis
 constexpr size_t kShadowMeldTriggerValue = 0;
 // 0x15356D0 finds at most this many mobs to chain
 constexpr size_t kChainsOfHellMaxTargets = 1;
-// A CP 111 hit of -1 is an evasion, 0 a guard or a block
-constexpr int32_t kEvadedHitDamage = -1;
 
 [[nodiscard]] bool IsDarkSightKeepExempt(const int32_t skill_id) {
   return skill_id == SkillIdValue(SkillId::kDual4ChainsOfHell);
@@ -105,8 +103,8 @@ LONEMS_SKILL_EVENT(SkillId::kDual4LifeDrain, SkillEvent::kAttackResolved) {
     return;
   }
   const int64_t cap = int64_t{user.basic_stat().mhp} *
-                      constants::kLifeDrainMaxHpRate / kPercent;
-  const int64_t heal = std::min(dealt * data.x() / kPercent, cap);
+                      constants::kLifeDrainMaxHpRate / util::kPercent;
+  const int64_t heal = std::min(dealt * data.x() / util::kPercent, cap);
   if (heal > 0) {
     user.IncHp(static_cast<int32_t>(heal));
   }

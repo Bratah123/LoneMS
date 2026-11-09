@@ -71,8 +71,20 @@ void Account::AddMaplePoint(const int32_t amount, const int64_t request_id) {
 
 std::vector<db::CashCharge> Account::SealCashCharges() {
   if (open_cash_charge_) {
-    sealed_cash_charges_.push_back(*open_cash_charge_);
+    if (open_cash_charge_->amount != 0) {
+      sealed_cash_charges_.push_back(*open_cash_charge_);
+    }
     open_cash_charge_.reset();
+  }
+  return sealed_cash_charges_;
+}
+
+std::vector<db::CashCharge> Account::SnapshotCashCharges(
+    const int64_t next_request_id) {
+  if (next_request_id != 0) {
+    std::vector<db::CashCharge> charges = SealCashCharges();
+    AddMaplePoint(0, next_request_id);
+    return charges;
   }
   return sealed_cash_charges_;
 }

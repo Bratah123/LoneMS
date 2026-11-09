@@ -21,8 +21,6 @@ namespace {
 
 // DoActiveSkill 0x154B2B0: no Monster Riding where fieldLimit has 0x200
 constexpr uint32_t kFieldOptTamingMobLimit = 0x200;
-// RideVehicle is a two-state stat with no term, so a mount rides until reset
-constexpr int32_t kRideVehicleNoExpire = 0;
 
 const wz::ItemTemplate* GetEquippedTemplate(
     const character::CharacterData& character, const item::BodyPart part) {

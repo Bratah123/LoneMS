@@ -160,11 +160,31 @@ struct AttackRequest {
   bool area_dot = false;
   // TryDoingAreaDot 0x15420C0: the LP 846 id of the area this tick is for
   uint32_t affected_area_id = 0;
+  // CP 575 from CUserLocal::TryDoingForceAtomAttack_NonTarget 0x15178D0
+  bool non_target_force_atom = false;
+  // 0x15178D0 writes the atom's FORCE_ATOM_INFO create time (CForceAtom+196)
+  uint32_t force_atom_create_time = 0;
+  // TryDoingMagicAttack 0x150341D: the LP 619 key a 12100029 echoes
+  std::optional<uint32_t> explosion_key;
 
   [[nodiscard]] AttackDecodeResult Decode(net::InPacket& packet,
                                           AttackType attack_type);
   // CP 109 adds the key after the time and the point after the targets
   [[nodiscard]] AttackDecodeResult DecodeAreaDot(net::InPacket& packet);
+  // CP 575: the atom skill, create time and mob count, then a magic head
+  [[nodiscard]] AttackDecodeResult DecodeNonTargetForceAtom(
+      net::InPacket& packet);
+};
+
+// CP 617 from CUserLocal::DoActiveSkill_FlameOrb 0x153A1A0
+struct FlameOrbRequest {
+  int32_t skill_id = 0;
+  uint8_t skill_level = 0;
+  // 0 left, 1 right, 2 up, 3 down: the held arrow key, else the facing
+  uint16_t direction = 0;
+
+  // False on a short packet, trailing bytes or a direction past 3
+  [[nodiscard]] bool Decode(net::InPacket& packet);
 };
 
 // The shoot or bullet melee slot's item, else the item sent if held
@@ -342,6 +362,121 @@ class ForceAtomRewards {
  private:
   std::array<Reward, constants::kMaxForceAtomRewards> rewards_{};
   size_t count_ = 0;
+};
+
+// The CForceAtom_NonTargetAttack atoms LP 411 type 17 gave the client
+class NonTargetForceAtomPermits {
+ public:
+  struct Permit {
+    uint32_t key = 0;
+    // The atom skill each CP 575 of the atom names
+    int32_t skill_id = 0;
+    uint32_t create_time = 0;
+    // FORCE_ATOM_INFO max_hit_count, less the hits taken
+    int32_t hits_left = 0;
+    // The distinct mobs the atom may hit, and the hits on each
+    int32_t max_mobs = 0;
+    int32_t max_hits_per_mob = 0;
+    // Each hit mob stays this close to the owner
+    int32_t reach = 0;
+    std::chrono::steady_clock::time_point expire;
+  };
+  // The oldest permit makes room when all are held
+  void Issue(const Permit& permit);
+  // The live permits of the atom skill
+  [[nodiscard]] size_t CountLive(int32_t skill_id,
+                                 std::chrono::steady_clock::time_point now);
+  // One CP 575 tick: every listed mob counts one hit. The reach, else why not
+  [[nodiscard]] std::expected<int32_t, std::string_view> TakeHit(
+      int32_t skill_id, uint32_t create_time,
+      std::span<const AttackTarget> targets,
+      std::chrono::steady_clock::time_point now);
+  // CP 293 ended the atom of this key
+  void Drop(uint32_t key);
+  void Clear() { count_ = 0; }
+
+ private:
+  struct HitMob {
+    uint32_t mob_id = 0;
+    int32_t hits = 0;
+  };
+  struct Held {
+    Permit permit;
+    std::array<HitMob, constants::kMaxNonTargetForceAtomHitMobs> mobs{};
+    size_t mob_count = 0;
+  };
+  void DropExpired(std::chrono::steady_clock::time_point now);
+
+  std::array<Held, constants::kMaxNonTargetForceAtoms> permits_{};
+  size_t count_ = 0;
+};
+
+// The non-target atom a kFlameOrbRequest hook asks the server to throw
+struct NonTargetForceAtomPlan {
+  int32_t skill_id = 0;
+  // The art and hits. The key, create time and start are the server's
+  ForceAtomInfo atom;
+  int32_t arrive_distance = 0;
+  int32_t max_mobs = 0;
+  int32_t max_hits_per_mob = 0;
+  int32_t reach = 0;
+  // The atoms of the skill the user may have in flight at once
+  size_t max_live = 0;
+};
+
+// TryDoingMagicAttack 0x150341D sends it for the key when the mob is gone
+inline constexpr uint32_t kExplosionGoneMobKey = 0xFFFFFFFF;
+
+// SetEmberExplosionAttack 0x14A3D10's queue: the armed mob, then its LP 619 key
+class ExplosionTickets {
+ public:
+  // Replaces the skill's ticket of the mob. The oldest armed one makes room
+  void Arm(int32_t skill_id, uint32_t mob_id,
+           std::chrono::steady_clock::time_point not_before,
+           std::chrono::steady_clock::time_point expire,
+           std::chrono::steady_clock::time_point now);
+  // A fresh key for the mob's armed ticket once not_before passed
+  [[nodiscard]] std::optional<uint32_t> Issue(
+      int32_t skill_id, uint32_t mob_id, AttackPoint point,
+      std::chrono::steady_clock::time_point now,
+      std::chrono::steady_clock::time_point expire);
+  // Removes the key's issued ticket. Its LP 619 point, nullopt when unknown
+  [[nodiscard]] std::optional<AttackPoint> Take(
+      int32_t skill_id, uint32_t key,
+      std::chrono::steady_clock::time_point now);
+  // The oldest issued ticket of the skill whose mob is_gone names, removed
+  template <typename IsGone>
+  [[nodiscard]] std::optional<AttackPoint> TakeGone(
+      const int32_t skill_id, const IsGone& is_gone,
+      const std::chrono::steady_clock::time_point now) {
+    DropExpired(now);
+    for (size_t index = 0; index < count_; ++index) {
+      const Ticket& ticket = tickets_[index];
+      if (ticket.key != 0 && ticket.skill_id == skill_id &&
+          is_gone(ticket.mob_id)) {
+        return Remove(index);
+      }
+    }
+    return std::nullopt;
+  }
+  void Clear() { count_ = 0; }
+
+ private:
+  struct Ticket {
+    int32_t skill_id = 0;
+    uint32_t mob_id = 0;
+    // 0 while only armed
+    uint32_t key = 0;
+    AttackPoint point;
+    std::chrono::steady_clock::time_point not_before;
+    std::chrono::steady_clock::time_point expire;
+  };
+  void DropExpired(std::chrono::steady_clock::time_point now);
+  AttackPoint Remove(size_t index);
+
+  std::array<Ticket, constants::kMaxExplosionTickets> tickets_{};
+  size_t count_ = 0;
+  uint32_t next_key_ = 0;
 };
 
 // The mob index CUserLocal::SetDamaged 0x150A9F0 sends for a hit by no mob

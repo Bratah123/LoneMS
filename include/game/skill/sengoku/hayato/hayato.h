@@ -18,8 +18,6 @@ namespace lonems::game::skill {
 
 // DecodeForLocal 0x469067 reads 390's extra u32 -> SecondaryStat+0x3690
 inline constexpr size_t kStanceAutoAttackExtra = 0;
-// CheckMissByAddEvasionSkill 0x1498630 sends an evaded hit as this damage
-inline constexpr int32_t kEvadedHitDamage = -1;
 
 // get_powerguard_skill_id 0xCDA220: job 4001 and every 41xx job
 [[nodiscard]] bool IsHayatoJob(int32_t job);

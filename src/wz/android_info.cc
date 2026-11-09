@@ -21,14 +21,6 @@ namespace {
 // A cap on each costume list, the longest in Etc.wz holds 40
 constexpr size_t kMaxCostumeEntries = 256;
 
-std::optional<int32_t> ParseImageId(std::string_view name) {
-  if (!name.ends_with(".img")) {
-    return std::nullopt;
-  }
-  name.remove_suffix(4);
-  return util::ParseInt32(name);
-}
-
 std::pair<uint32_t, uint16_t> AppendIds(const WzProperty list,
                                         std::vector<int32_t>& ids) {
   const auto offset = static_cast<uint32_t>(ids.size());

@@ -46,6 +46,7 @@
 #include "game/job/job.h"
 #include "game/job/job_event.h"
 #include "game/job/job_remote_view.h"
+#include "game/mob/channel_stats.h"
 #include "game/mob/mob.h"
 #include "game/mob/mob_behavior.h"
 #include "game/mob/mob_skill.h"
@@ -93,7 +94,6 @@ namespace {
 
 // Map.wz portal type 0 is a start point (sp), where CField puts a new user
 constexpr int32_t kStartPointPortalType = 0;
-constexpr int64_t kMillisPerMinute = 60'000;
 // CMob::OnMove 0xAE8840 flags. Their mapping from CP 641 is not traced yet
 constexpr uint8_t kMobMoveRelayFlags = 0;
 // CMob::OnMove 0xAE8840 last u8. Its meaning is not traced yet
@@ -139,8 +139,6 @@ constexpr int32_t kMissDamage = -1;
 // The behavior name logs and !mobai show for a mob with none
 constexpr std::string_view kWzBehaviorName = "WZ";
 
-constexpr int32_t kPercent = 100;
-constexpr int64_t kMillisPerSecond = 1000;
 // CUserLocal::Update 0x1526600 deals the low u16 of the Poison n
 constexpr int32_t kPoisonTickMask = 0xFFFF;
 // The BanMap n mob skill 129 sets, read by no client code
@@ -173,7 +171,7 @@ int32_t GetConcentrationAsrR(const user::User& user) {
   if (!focused.learned()) {
     return 0;
   }
-  return std::clamp(focused.data().x() * stacks, 0, kPercent);
+  return std::clamp(focused.data().x() * stacks, 0, util::kPercent32);
 }
 
 int32_t GetRemoteHitStanceSkill(const user::User& user) {
@@ -228,7 +226,7 @@ Field::Field(const wz::FieldTemplate& field_template,
       user_pool_(channel.broadcast_queue),
       empty_since_(now) {
   npc_pool_.Spawn(field_template, field_data());
-  mob_pool_.BuildGens(field_template);
+  mob_pool_.BuildGens(field_template, channel.channel_id);
   reactor_pool_.Spawn(field_template);
 }
 
@@ -595,7 +593,12 @@ std::optional<combat::AttackResult> Field::OnUserAttack(
   int32_t origin_y = user.position().y;
   const combat::Grenade* grenade =
       request.grenade != 0 ? user.FindGrenade(request.grenade) : nullptr;
-  if (grenade != nullptr && grenade->skill_id == request.skill_id) {
+  if (const std::optional<user::AttackOrigin>& origin = user.attack_origin();
+      origin && origin->skill_id == request.skill_id) {
+    origin_x = origin->point.x;
+    origin_y = origin->point.y;
+    reach.x += origin->extra_reach_x;
+  } else if (grenade != nullptr && grenade->skill_id == request.skill_id) {
     // CGrenade::Update 0x8DA3C0 moves a pass by nX or its walk from the throw
     origin_x = grenade->x;
     origin_y = grenade->y;
@@ -622,7 +625,8 @@ std::optional<combat::AttackResult> Field::OnUserAttack(
     origin_y = request.dragon_origin->y;
   }
   // A server atom hits where it flew, and User took the permit it needs
-  const bool server_atom = combat::IsServerForceAtomSkill(request.skill_id);
+  const bool server_atom = combat::IsServerForceAtomSkill(request.skill_id) ||
+                           request.non_target_force_atom;
   // The live targets in reach, relayed and dealt
   combat::AttackRequest accepted = request;
   accepted.target_count = 0;
@@ -1129,6 +1133,7 @@ void Field::HandleMobDeath(const ObjectId mob_id,
   std::ranges::sort(attackers, std::ranges::greater{},
                     &mob::DamageLogEntry::damage);
   const int64_t max_hp = std::max<int64_t>(1, mob->max_hp());
+  const int32_t maple_points = mob->maple_point_reward();
 
   // CMob::Init links a revive to the dead mob, so it enters before the leave
   bool carried = false;
@@ -1180,6 +1185,20 @@ void Field::HandleMobDeath(const ObjectId mob_id,
     return;
   }
 
+  if (maple_points > 0) {
+    for (const mob::DamageLogEntry& entry : attackers) {
+      user::User* owner = user_pool_.Find(entry.character_id);
+      if (owner == nullptr || entry.damage <= 0) {
+        continue;
+      }
+      if (owner->character_data().character_stat().level <=
+          dead.mob_template->level() +
+              constants::kMobMaplePointMaxLevelDifference) {
+        static_cast<void>(owner->IncMaplePoint(maple_points));
+      }
+      break;
+    }
+  }
   GiveMobExp(*dead.mob_template, attackers, max_hp, last_hitter,
              dead.reward_bonus_r);
   std::array<uint32_t, constants::kMaxDamageLogEntries> killers{};
@@ -1204,9 +1223,9 @@ void Field::GiveMobExp(const wz::MobTemplate& mob_template,
                        const std::span<const mob::DamageLogEntry> attackers,
                        const int64_t max_hp, const uint32_t last_hitter,
                        const int32_t reward_bonus_r) {
-  const int64_t mob_exp = int64_t{mob_template.exp()} *
-                          server::GetServerSettings().exp_rate *
-                          (kPercent + reward_bonus_r) / kPercent;
+  const int64_t mob_exp =
+      int64_t{mob_template.exp()} * server::GetServerSettings().exp_rate *
+      (util::kPercent32 + reward_bonus_r) / util::kPercent32;
   if (mob_exp <= 0) {
     return;
   }
@@ -1539,9 +1558,17 @@ void Field::OnUserHitByMob(user::User& user, const combat::HitRequest& hit,
   bool relay = hit.attack_index != combat::kHitBySkillObject;
   bool mob_in_reach = true;
   if (hit.by_mob()) {
+    const mob::MobSpawnStats stats = mob::GetMobSpawnStats(
+        field_id(), hit.template_id,
+        server::GetServerSettings().IsBuffedChannel(channel_id()));
     const wz::MobTemplate* mob_template =
-        wz::MobInfo::Get().GetMobTemplate(hit.template_id);
+        stats.forced_stat != nullptr
+            ? stats.forced_stat
+            : wz::MobInfo::Get().GetMobTemplate(hit.template_id);
     const mob::Mob* mob = mob_pool_.Find(hit.mob_id);
+    if (mob != nullptr && mob->template_id() == hit.template_id) {
+      mob_template = &mob->mob_template();
+    }
     if (mob_template == nullptr ||
         (mob != nullptr && !mob->dead() &&
          (mob->template_id() != hit.template_id ||
@@ -1732,7 +1759,7 @@ bool Field::ApplyMobDisease(user::User& user, const int32_t skill,
       GetConcentrationAsrR(user) + game::skill::GetOnyxDragonAsrR(user) +
       game::skill::GetAdvancedComboAbilityAsrR(user);
   if (data->ignore_resist == 0 && resist > 0 &&
-      (rng() == nullptr || rng()->NextInt(0, kPercent - 1) < resist)) {
+      (rng() == nullptr || rng()->NextInt(0, util::kPercent32 - 1) < resist)) {
     game::skill::SkillEventData resisted;
     resisted.disease_resisted = {.mob_skill_id = skill,
                                  .mob_skill_level = level};
@@ -1781,7 +1808,9 @@ void Field::ApplyMobBan(user::User& user, const mob::Mob& caster,
   const wz::MobSkillLevelData* data =
       wz::SkillInfo::Get().GetMobSkillLevelData(skill, level);
   const int64_t duration_ms =
-      data == nullptr ? 0 : int64_t{std::max(data->time, 0)} * kMillisPerSecond;
+      data == nullptr
+          ? 0
+          : int64_t{std::max(data->time, 0)} * util::kMillisPerSecond;
   if (duration_ms > 0) {
     const stat::TemporaryStatEntry icon{
         .stat = stat::CharacterTemporaryStat::kBanMap,
@@ -2563,7 +2592,7 @@ std::optional<int32_t> Field::CollectDrop(
         [&](auto& slot) {
           slot.base.date_expire =
               util::NowUnixMillis() +
-              (int64_t{drop.period_minutes} * kMillisPerMinute);
+              (int64_t{drop.period_minutes} * util::kMillisPerMinute);
         },
         item);
   }

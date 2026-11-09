@@ -12,9 +12,11 @@
 #include "game/field/field_config.h"
 #include "game/field/object_slots.h"
 #include "game/field/pool/user_pool.h"
+#include "game/mob/channel_stats.h"
 #include "game/mob/mob.h"
 #include "game/mob/mob_behavior.h"
 #include "net/packets/field/mob_pool_packet.h"
+#include "server/server_settings.h"
 #include "user/user.h"
 #include "util/rng.h"
 #include "wz/field_info.h"
@@ -154,7 +156,10 @@ int32_t MobCapacityFor(const MobCapacity& capacity, const size_t user_count) {
   return static_cast<int32_t>(std::clamp<int64_t>(raised, min, capacity.max));
 }
 
-void MobPool::BuildGens(const wz::FieldTemplate& field_template) {
+void MobPool::BuildGens(const wz::FieldTemplate& field_template,
+                        const uint8_t channel_id) {
+  field_id_ = field_template.field_id();
+  buffed_ = server::GetServerSettings().IsBuffedChannel(channel_id);
   gens_.clear();
   alive_requirements_.clear();
   for (const wz::FieldLife& life : field_template.lives()) {
@@ -322,6 +327,14 @@ size_t MobPool::CountSummoned(const ObjectId summoner) const {
 ObjectId MobPool::Insert(mob::Mob mob, const mob::MobAppearType appear,
                          const UserPool& users,
                          std::unique_ptr<mob::MobBehavior> carried) {
+  const mob::MobSpawnStats stats =
+      mob::GetMobSpawnStats(field_id_, mob.template_id(), buffed_);
+  if (stats.forced_stat != nullptr) {
+    mob.ApplyForcedStat(*stats.forced_stat);
+  }
+  if (server::GetServerSettings().mob_maple_points_enabled) {
+    mob.set_maple_point_reward(stats.maple_points);
+  }
   mob.StartRemoveTimer(FieldClock::now());
   const ObjectId id = mobs_.Insert(std::move(mob));
   mob::Mob& inserted = *mobs_.Find(id);

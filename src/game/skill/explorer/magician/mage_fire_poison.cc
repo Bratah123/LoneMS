@@ -32,13 +32,13 @@
 #include "user/user.h"
 #include "util/log.h"
 #include "util/numeric.h"
+#include "util/time.h"
 #include "wz/skill_info.h"
 
 namespace lonems::game::skill {
 
 namespace {
 
-constexpr int32_t kPercent = 100;
 constexpr int32_t kViralSlimeSkill =
     SkillIdValue(SkillId::kMageFirePoisonViralSlime);
 // CSummoned::OnAttackDone 0xD47380 switches a stuck slime to these
@@ -55,12 +55,6 @@ constexpr uint32_t kNoMissMob = 0;
 constexpr int32_t kViralSlimeSplitCount = 2;
 // Each split slime starts this far to its side, facing away from the other
 constexpr int16_t kViralSlimeSplitSpreadX = 30;
-
-[[nodiscard]] int64_t ToMillis(const std::chrono::steady_clock::time_point at) {
-  return std::chrono::duration_cast<std::chrono::milliseconds>(
-             at.time_since_epoch())
-      .count();
-}
 
 [[nodiscard]] bool IsNear(const field::FieldPoint a, const field::FieldPoint b,
                           const int32_t slack) {
@@ -106,7 +100,7 @@ constexpr int16_t kViralSlimeSplitSpreadX = 30;
     return 0;
   }
   return EstimateMeanLineDamage(user) *
-         std::max(mist->GetLevelData(level).damage(), 1) / kPercent;
+         std::max(mist->GetLevelData(level).damage(), 1) / util::kPercent32;
 }
 
 [[nodiscard]] bool HasOwnBurn(const mob::Mob& mob, const uint32_t owner_id,
@@ -129,7 +123,7 @@ LONEMS_ATTACK_GATE(SkillId::kMageFirePoisonPoisonMist) {
     return {};
   }
   const std::optional<FlameHazeMark> haze = GetFlameHazeMark(user);
-  if (!haze || ToMillis(now) - haze->at_millis >
+  if (!haze || util::SteadyMillis(now) - haze->at_millis >
                    constants::kFlameHazeMistWindow.count()) {
     return AttackGate{.result = AttackGateResult::kRefuse,
                       .reason =

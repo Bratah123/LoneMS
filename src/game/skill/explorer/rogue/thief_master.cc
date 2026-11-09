@@ -26,6 +26,7 @@
 #include "game/stat/temporary_stat.h"
 #include "user/user.h"
 #include "util/log.h"
+#include "util/numeric.h"
 #include "util/rng.h"
 #include "wz/mob_info.h"
 #include "wz/skill_info.h"
@@ -36,7 +37,6 @@ namespace {
 
 using stat::CharacterTemporaryStat;
 
-constexpr int64_t kPercent = 100;
 // Effect.wz CharacterEff forceAtom/12 has one atom child, 1 (mesoExplosion)
 constexpr int32_t kMesoExplosionInc = 1;
 // forceAtom/12/info firstImpact and secondImpact, each 3 to 5
@@ -49,13 +49,6 @@ constexpr int32_t kUnknownMesoExplosionStartX = 0;
 constexpr int32_t kUnknownMesoExplosionStartY = 0;
 // CForceAtom+228, the hits one meso may land
 constexpr int32_t kMesoExplosionMaxHitCount = 1;
-
-[[nodiscard]] int32_t LearnedValue(const user::User& user, const SkillId skill,
-                                   int32_t (wz::SkillLevelData::*value)()
-                                       const) {
-  const stat::LearnedSkill learned = user.GetLearnedSkill(SkillIdValue(skill));
-  return learned.learned() ? (learned.data().*value)() : 0;
-}
 
 [[nodiscard]] field::AffectedAreaRect MakeRangeBox(const user::User& user,
                                                    const int32_t range) {
@@ -162,11 +155,11 @@ LONEMS_SKILL_EVENT(SkillId::kThiefMasterPickpocket,
       continue;
     }
     const int64_t base =
-        int64_t{mob->mob_template().level()} * data.x() / kPercent;
+        int64_t{mob->mob_template().level()} * data.x() / util::kPercent;
     const int64_t meso = base *
                          rng.NextInt(constants::kPickpocketMesoMinRate,
                                      constants::kPickpocketMesoMaxRate) /
-                         kPercent;
+                         util::kPercent;
     std::ignore = field->DropMesoFromMob(
         user, target.mob_id,
         static_cast<int32_t>(

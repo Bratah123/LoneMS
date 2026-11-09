@@ -41,7 +41,6 @@ namespace {
 using combat::AttackGate;
 using combat::AttackGateResult;
 
-constexpr int32_t kPercent = 100;
 // 42111002's Skill.wz info/dropItemID, the soul fragment
 constexpr int32_t kSoulFragmentItemId = 4033270;
 // How long a fragment waits on the floor for a Soul Shear
@@ -394,8 +393,8 @@ LONEMS_SKILL_EVENT(SkillId::kKanna3LifebloodRitual,
                            })) {
     return;
   }
-  const int64_t heal =
-      int64_t{user.basic_stat().mhp} * skill.GetLevelData(level).x() / kPercent;
+  const int64_t heal = int64_t{user.basic_stat().mhp} *
+                       skill.GetLevelData(level).x() / util::kPercent32;
   if (heal <= 0) {
     return;
   }

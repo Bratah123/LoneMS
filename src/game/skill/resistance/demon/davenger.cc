@@ -19,6 +19,7 @@
 #include "game/job/job.h"
 #include "game/job/job_event.h"
 #include "game/skill/explorer/explorer.h"
+#include "game/skill/resistance/demon/demon.h"
 #include "game/skill/skill_event.h"
 #include "game/skill/skill_handler.h"
 #include "game/skill/skill_id.h"
@@ -27,6 +28,7 @@
 #include "game/stat/temporary_stat.h"
 #include "user/user.h"
 #include "util/log.h"
+#include "util/numeric.h"
 #include "wz/skill_info.h"
 
 namespace lonems::game::skill {
@@ -46,7 +48,6 @@ constexpr int32_t kHpBaseDamageReason = 0;
 constexpr size_t kHpBaseDamageMaxHpExtra = 0;
 // The SkillValues of 30010230: the parent of the last Exceed attack that hit
 constexpr size_t kLastExceedParentValue = 0;
-constexpr int64_t kPercent = 100;
 constexpr int32_t kExceedSkill = SkillIdValue(SkillId::kDSlayerJrExceed);
 constexpr int32_t kDemonStrike =
     SkillIdValue(SkillId::kDAvenger2ExceedDemonStrike1000);
@@ -73,10 +74,6 @@ struct ExceedChain {
   int32_t parent = 0;
   int32_t stage = 0;
 };
-
-[[nodiscard]] int32_t JobOf(const user::User& user) {
-  return user.character_data().character_stat().job;
-}
 
 // The Avenger parent of an Exceed parent or list skill, else 0
 [[nodiscard]] int32_t GetDAvengerExceedParent(const int32_t skill_id) {
@@ -194,15 +191,8 @@ void AddOverload(user::User& user, const int32_t parent) {
   SetOverload(user, GetOverload(user) + gain);
 }
 
-[[nodiscard]] bool HitAny(const combat::AttackResult& result) {
-  return std::ranges::any_of(result.target_list(),
-                             [](const combat::AttackTargetResult& target) {
-                               return target.damage > 0;
-                             });
-}
-
-[[nodiscard]] int32_t LearnedValue(const user::User& user,
-                                   const SkillId skill_id, auto read) {
+[[nodiscard]] int32_t ReadLearnedValue(const user::User& user,
+                                       const SkillId skill_id, auto read) {
   const stat::LearnedSkill learned =
       user.GetLearnedSkill(SkillIdValue(skill_id));
   return learned.learned() ? read(learned.data()) : 0;
@@ -218,9 +208,10 @@ void AddOverload(user::User& user, const int32_t parent) {
     penalty = GetOverload(user) / exceed.data().z() * exceed.data().y();
   }
   penalty = std::max(
-      penalty - LearnedValue(user, SkillId::kDAvenger3PainDampener, x), 0);
+      penalty - ReadLearnedValue(user, SkillId::kDAvenger3PainDampener, x), 0);
   return std::max(
-      life_sap.x() + LearnedValue(user, SkillId::kDAvenger3AdvancedLifeSap, x) -
+      life_sap.x() +
+          ReadLearnedValue(user, SkillId::kDAvenger3AdvancedLifeSap, x) -
           penalty,
       0);
 }
@@ -259,9 +250,9 @@ int32_t GetOverloadCap(const user::User& user) {
   int32_t cap = exceed.learned() ? exceed.data().x()
                                  : constants::kDAvengerOverloadCapDefault;
   if (JobOf(user) == job::JobId(Job::kDAvenger4)) {
-    cap -=
-        LearnedValue(user, SkillId::kDAvenger4ExceedReduceOverload,
-                     [](const wz::SkillLevelData& data) { return data.x(); });
+    cap -= ReadLearnedValue(
+        user, SkillId::kDAvenger4ExceedReduceOverload,
+        [](const wz::SkillLevelData& data) { return data.x(); });
   }
   return std::max(cap, 0);
 }
@@ -416,7 +407,7 @@ LONEMS_SKILL_EVENT(SkillId::kDAvengerLifeSap, SkillEvent::kAttackResolved) {
   const int64_t max_hp = user.basic_stat().mhp;
   const int64_t missing = max_hp - user.character_data().character_stat().hp;
   const auto heal = static_cast<int32_t>(std::clamp<int64_t>(
-      max_hp * GetLifeSapRate(user, data) / kPercent, 0, missing));
+      max_hp * GetLifeSapRate(user, data) / util::kPercent, 0, missing));
   if (heal > 0) {
     user.IncHp(heal);
   }

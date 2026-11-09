@@ -171,10 +171,6 @@ constexpr std::string_view kTutorialCommandKey = "command1";
 constexpr std::string_view kTutorialMorphKey = "morph";
 constexpr std::string_view kTutorialMorphDone = "1";
 
-[[nodiscard]] int32_t Job(const user::User& user) {
-  return user.character_data().character_stat().job;
-}
-
 [[nodiscard]] bool IsAnySkill(const std::span<const SkillId> skills,
                               const int32_t skill_id) {
   return std::ranges::contains(skills, static_cast<SkillId>(skill_id));
@@ -230,11 +226,13 @@ constexpr std::string_view kTutorialMorphDone = "1";
   return parent != 0 ? skills.GetSkill(parent) : own;
 }
 
-[[nodiscard]] int64_t Value(const user::User& user, const size_t index) {
+[[nodiscard]] int64_t SmashStackValue(const user::User& user,
+                                      const size_t index) {
   return user.skill_values().Get(kSmashStackSourceId, index);
 }
 
-void Store(user::User& user, const size_t index, const int64_t value) {
+void StoreSmashStackValue(user::User& user, const size_t index,
+                          const int64_t value) {
   std::ignore = user.SetSkillValue(kSmashStackSourceId, index, value);
 }
 
@@ -248,7 +246,7 @@ struct LinkSlots {
 };
 
 [[nodiscard]] LinkSlots LoadLinkSlots(const user::User& user) {
-  const int64_t packed = Value(user, kSlotsIndex);
+  const int64_t packed = SmashStackValue(user, kSlotsIndex);
   LinkSlots slots;
   for (size_t slot = 0; slot < slots.links.size(); ++slot) {
     slots.links[slot] =
@@ -267,7 +265,7 @@ void StoreLinkSlots(user::User& user, const LinkSlots& slots) {
   }
   packed |= (slots.wing_relay & kRelayMask) << kWingRelayShift;
   packed |= (slots.tail_relay & kRelayMask) << kTailRelayShift;
-  Store(user, kSlotsIndex, packed);
+  StoreSmashStackValue(user, kSlotsIndex, packed);
 }
 
 [[nodiscard]] int32_t GetSlotSkill(const user::User& user, const size_t slot) {
@@ -363,13 +361,13 @@ void OnGaugeAttack(user::User& user, const SkillEventData& event) {
   AddSmashStack(user, int64_t{gauge->normal_gauge()} * hits);
   const int32_t index = SmashStackSkillIndex(gauge->skill_id());
   if (index < 0 || !IsInSlot(user, gauge->skill_id())) {
-    Store(user, kCreditIndex, 0);
+    StoreSmashStackValue(user, kCreditIndex, 0);
     return;
   }
-  Store(user, kCreditTimeIndex, util::NowSteadyMillis());
-  Store(user, kCreditIndex,
-        (int64_t{index + 1} << kCreditSkillShift) |
-            std::min<int64_t>(hits, kCreditHitMask));
+  StoreSmashStackValue(user, kCreditTimeIndex, util::NowSteadyMillis());
+  StoreSmashStackValue(user, kCreditIndex,
+                       (int64_t{index + 1} << kCreditSkillShift) |
+                           std::min<int64_t>(hits, kCreditHitMask));
 }
 
 void ResendSlots(user::User& user) {
@@ -463,7 +461,7 @@ void ColorChangeRefused(user::User& user, const int32_t item_id,
 
 [[nodiscard]] std::optional<std::string_view> CheckColorChange(
     const user::User& user, const int32_t item_id) {
-  if (!job::IsKaiserJob(Job(user))) {
+  if (!job::IsKaiserJob(JobOf(user))) {
     return "not a Kaiser";
   }
   const int32_t morph =
@@ -616,7 +614,7 @@ int32_t GetSmashStack(const user::User& user) {
 }
 
 int32_t GetSmashStackMax(const user::User& user) {
-  const int32_t job = Job(user);
+  const int32_t job = JobOf(user);
   if (!job::IsKaiserJob(job) || job == job::JobId(job::Job::kKaiserJr) ||
       !user.GetLearnedSkill(kSmashStackSourceId).learned()) {
     return 0;
@@ -688,7 +686,7 @@ void ApplyKaiserDragonForm(user::User& user, const wz::SkillEntry& skill,
   };
   user.SetTemporaryStat(entries);
   SetSmashStack(user, 0);
-  Store(user, kCreditIndex, 0);
+  StoreSmashStackValue(user, kCreditIndex, 0);
 }
 
 void SlowKaiserTargets(const user::User& user,
@@ -724,7 +722,7 @@ void StunKaiserTargets(const user::User& user,
 
 KaiserLook GetKaiserLook(const user::User& user) {
   KaiserLook look;
-  if (!job::IsKaiserJob(Job(user))) {
+  if (!job::IsKaiserJob(JobOf(user))) {
     return look;
   }
   const game::character::CharacterData& character = user.character_data();
@@ -748,17 +746,17 @@ KaiserLook GetKaiserLook(const user::User& user) {
 }
 
 void OnSetSmashCount(user::User& user) {
-  const int64_t credit = Value(user, kCreditIndex);
+  const int64_t credit = SmashStackValue(user, kCreditIndex);
   const int64_t hits = credit & kCreditHitMask;
   const int64_t index = (credit >> kCreditSkillShift) - 1;
   if (user.field() == nullptr || user.dead() || IsInKaiserDragonForm(user) ||
       hits <= 0 || index < 0 ||
       std::cmp_greater_equal(index, kSmashStackSkills.size()) ||
-      util::NowSteadyMillis() - Value(user, kCreditTimeIndex) >
+      util::NowSteadyMillis() - SmashStackValue(user, kCreditTimeIndex) >
           constants::kSmashCountWindow.count()) {
     return;
   }
-  Store(user, kCreditIndex, 0);
+  StoreSmashStackValue(user, kCreditIndex, 0);
   const wz::SkillEntry* gauge = wz::SkillInfo::Get().GetSkill(
       SkillIdValue(kSmashStackSkills[static_cast<size_t>(index)]));
   if (gauge == nullptr) {
@@ -772,7 +770,7 @@ void OnSetSmashCount(user::User& user) {
 
 void OnDKTransformSkillSlotRequest(user::User& user,
                                    const DKTransformSkillSlotRequest& request) {
-  if (!job::IsKaiserJob(Job(user)) ||
+  if (!job::IsKaiserJob(JobOf(user)) ||
       !user.GetLearnedSkill(kSmashStackSourceId).learned()) {
     RefuseSlot(user, "no Transfiguration");
     return;
@@ -847,7 +845,7 @@ void OnFlyingSwordStart(user::User& user,
 bool OnKaiserTransformItemChange(user::User& user,
                                  const KaiserTransformItemKind kind,
                                  const int32_t item_id) {
-  if (!job::IsKaiserJob(Job(user))) {
+  if (!job::IsKaiserJob(JobOf(user))) {
     return false;
   }
   const KaiserLook look = GetKaiserLook(user);

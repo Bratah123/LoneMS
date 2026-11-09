@@ -66,7 +66,7 @@ uint8_t BalloonUsers(const game::mini_room::MiniRoom& room) {
   return room.user_count();
 }
 
-void EncodeAvatar(OutPacket& packet, const user::User& user) {
+void EncodeAvatar(OutPacket& packet, const lonems::user::User& user) {
   const game::character::CharacterData& character = user.character_data();
   character.MakeAvatarLook().Encode(packet);
   packet.EncodeStr(character.character_stat().character_name);
@@ -197,10 +197,10 @@ OutPacket EnterResultRefused(
   return packet;
 }
 
-OutPacket EnterResult(const game::mini_room::MiniRoom& room,
-                      const uint8_t my_slot,
-                      const std::span<const user::User* const> slot_users,
-                      const int64_t now) {
+OutPacket EnterResult(
+    const game::mini_room::MiniRoom& room, const uint8_t my_slot,
+    const std::span<const lonems::user::User* const> slot_users,
+    const int64_t now) {
   OutPacket packet = Action(MiniRoomAction::kEnterResult);
   packet.Encode1(static_cast<uint8_t>(room.type()));
   packet.Encode1(room.max_users());
@@ -237,7 +237,7 @@ OutPacket EnterResult(const game::mini_room::MiniRoom& room,
   return packet;
 }
 
-OutPacket Enter(const uint8_t slot, const user::User& user) {
+OutPacket Enter(const uint8_t slot, const lonems::user::User& user) {
   OutPacket packet = Action(MiniRoomAction::kEnter);
   packet.Encode1(slot);
   EncodeAvatar(packet, user);
@@ -252,7 +252,7 @@ OutPacket Leave(const uint8_t slot,
   return packet;
 }
 
-OutPacket Avatar(const uint8_t slot, const user::User& user) {
+OutPacket Avatar(const uint8_t slot, const lonems::user::User& user) {
   OutPacket packet = Action(MiniRoomAction::kAvatar);
   packet.Encode1(slot);
   user.character_data().MakeAvatarLook().Encode(packet);

@@ -12,6 +12,7 @@
 #include "game/field/field.h"
 #include "game/mob/mob.h"
 #include "game/mob/mob_stat_flag.h"
+#include "game/skill/explorer/explorer.h"
 #include "game/skill/explorer/warrior/spearman.h"
 #include "game/skill/skill.h"
 #include "game/skill/skill_event.h"
@@ -22,6 +23,7 @@
 #include "game/stat/temporary_stat.h"
 #include "user/user.h"
 #include "util/numeric.h"
+#include "util/time.h"
 #include "wz/mob_info.h"
 #include "wz/skill_info.h"
 
@@ -31,14 +33,8 @@ namespace {
 
 using stat::CharacterTemporaryStat;
 
-constexpr int32_t kPercent = 100;
-constexpr int32_t kMillisPerSecond = 1000;
 // The 1200014 SkillValues slot, the charge skill that set the last charge
 constexpr size_t kLastChargeSkillValue = 0;
-
-[[nodiscard]] bool Roll(const field::Field& field, const int32_t prop) {
-  return field.rng() != nullptr && field.rng()->NextInt(0, kPercent - 1) < prop;
-}
 
 // 1220010's values replace 1200014's once learned, with r 1220010
 [[nodiscard]] stat::LearnedSkill GetChargeValues(const user::User& user) {
@@ -55,13 +51,14 @@ constexpr size_t kLastChargeSkillValue = 0;
     const user::User& user, const wz::SkillLevelData& data,
     const int32_t skill_id, const combat::AttackTargetResult& target,
     const field::FieldClock::time_point now) {
-  const int32_t interval = std::max(data.dot_interval(), 1) * kMillisPerSecond;
-  const int32_t duration = data.dot_time() * kMillisPerSecond;
+  const int32_t interval =
+      std::max(data.dot_interval(), 1) * util::kMillisPerSecond32;
+  const int32_t duration = data.dot_time() * util::kMillisPerSecond32;
   const int64_t mean = target.damage / std::max(data.attack_count(), 1);
   return mob::BurnedInfo{.character_id = user.character_id(),
                          .skill_id = skill_id,
                          .damage = util::ClampToInt32(std::max<int64_t>(
-                             mean * data.dot() / kPercent, 1)),
+                             mean * data.dot() / util::kPercent32, 1)),
                          .interval = interval,
                          .end = now + std::chrono::milliseconds(duration),
                          .dot_animation = interval + duration,
@@ -88,7 +85,7 @@ void RollInstantKill(user::User& user, field::Field& field,
   const mob::Mob* mob = field.mob_pool().Find(mob_id);
   if (!advanced.learned() || mob == nullptr || mob->dead() ||
       mob->mob_template().boss() != 0 || mob->link_hp_target() != 0 ||
-      !Roll(field, advanced.data().prop())) {
+      !RollSkillProp(field, advanced.data().prop())) {
     return;
   }
   std::ignore = field.KillMob(user, mob_id, now);
@@ -149,7 +146,7 @@ void ApplyChargeStatuses(user::User& user, const combat::AttackRequest& request,
       continue;
     }
     const bool boss = mob->mob_template().boss() != 0;
-    const bool rolled = Roll(*field, data.prop());
+    const bool rolled = RollSkillProp(*field, data.prop());
     switch (static_cast<SkillId>(request.skill_id)) {
       case SkillId::kPageFlameCharge:
         if (rolled) {

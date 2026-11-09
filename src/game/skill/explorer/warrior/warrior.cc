@@ -14,13 +14,13 @@
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
 #include "user/user.h"
+#include "util/numeric.h"
 #include "wz/skill_info.h"
 
 namespace lonems::game::skill {
 
 namespace {
 
-constexpr int32_t kPercent = 100;
 // DecodeTemporary 0xD297CF -> MobStat+512, which the client never reads
 constexpr int32_t kMagicCrashValue = 1;
 
@@ -52,7 +52,7 @@ void CrashTargetMobs(const user::User& user, const wz::SkillEntry& skill,
         !IsInPartySkillRange(data, {.x = caster.x, .y = caster.y},
                              (caster.move_action & 1) != 0,
                              {.x = mob->x(), .y = mob->y()}) ||
-        field->rng()->NextInt(0, kPercent - 1) >= data.prop()) {
+        field->rng()->NextInt(0, util::kPercent32 - 1) >= data.prop()) {
       continue;
     }
     std::ignore =

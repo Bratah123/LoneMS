@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <span>
 #include <string_view>
+#include <utility>
 
 #include "game/combat/combat.h"
 #include "game/field/quick_move/quick_move.h"
@@ -215,6 +216,36 @@ OutPacket CreateForceAtom(const uint32_t character_id,
   packet.Encode1(kMoreAtoms);
   atom.Encode(packet);
   packet.Encode1(kAtomsEnd);
+  return packet;
+}
+
+OutPacket CreateNonTargetForceAtom(const uint32_t character_id,
+                                   const int32_t skill_id,
+                                   const game::combat::ForceAtomInfo& atom,
+                                   const int32_t arrive_direction,
+                                   const int32_t arrive_distance) {
+  // 0x7B456F: nonzero adds the u32 of the mob that fires the atoms
+  constexpr uint8_t kNotFromMob = 0;
+  // 0x7B45F3 -> CField::CreateForceAtom a7, which the type ignores
+  constexpr uint8_t kToMob = 1;
+  // 0x7B4606: type 17 reads a target count, CForceAtom_NonTargetAttack none
+  constexpr uint32_t kNoTargets = 0;
+  // 0x7B46CE: each atom follows a nonzero u8, a zero one ends the list
+  constexpr uint8_t kMoreAtoms = 1;
+  constexpr uint8_t kAtomsEnd = 0;
+  OutPacket packet(opcode::Server::kCreateForceAtom);
+  packet.Encode1(kNotFromMob);
+  packet.Encode4(character_id);
+  packet.Encode4(static_cast<uint32_t>(
+      std::to_underlying(game::combat::ForceAtomType::kFlameOrb)));
+  packet.Encode1(kToMob);
+  packet.Encode4(kNoTargets);
+  packet.Encode4(static_cast<uint32_t>(skill_id));
+  packet.Encode1(kMoreAtoms);
+  atom.Encode(packet);
+  packet.Encode1(kAtomsEnd);
+  packet.Encode4(static_cast<uint32_t>(arrive_direction));
+  packet.Encode4(static_cast<uint32_t>(arrive_distance));
   return packet;
 }
 

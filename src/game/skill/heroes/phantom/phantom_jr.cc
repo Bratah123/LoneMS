@@ -29,6 +29,7 @@
 #include "net/packets/user/user_packet.h"
 #include "user/user.h"
 #include "util/log.h"
+#include "util/numeric.h"
 #include "util/rng.h"
 #include "wz/skill_info.h"
 
@@ -44,7 +45,6 @@ constexpr size_t kDeckSlot = 0;
 constexpr int32_t kDeckSkill = SkillIdValue(kPhantomDeckSkill);
 constexpr int32_t kUpgradedDeckSkill =
     SkillIdValue(SkillId::kPhantomJrJudgmentDraw1210);
-constexpr int64_t kPercent = 100;
 // The most cards one Judgment Draw fires, 20031210's u
 constexpr size_t kMaxJudgmentDrawCards = 10;
 
@@ -250,8 +250,8 @@ void DrainByJudgement(user::User& user, const combat::AttackResult& result) {
     damage += std::max<int64_t>(target.damage, 0);
   }
   const int64_t cap = int64_t{user.basic_stat().mhp} *
-                      constants::kJudgementDrainCapPercent / kPercent;
-  const int64_t heal = std::min(damage * percent / kPercent, cap);
+                      constants::kJudgementDrainCapPercent / util::kPercent;
+  const int64_t heal = std::min(damage * percent / util::kPercent, cap);
   if (heal > 0) {
     user.IncHp(static_cast<int32_t>(heal));
   }

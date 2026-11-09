@@ -25,6 +25,7 @@
 #include "game/stat/temporary_stat.h"
 #include "user/user.h"
 #include "util/log.h"
+#include "util/numeric.h"
 #include "wz/skill_info.h"
 
 namespace lonems::game::skill {
@@ -33,7 +34,6 @@ namespace {
 
 using stat::CharacterTemporaryStat;
 
-constexpr int64_t kPercent = 100;
 // The Earth Break Shock Fields one user keeps, the oldest goes first
 constexpr size_t kMaxEarthBreakShockFields = 2;
 // The twister Shock Fields one user keeps, the client's next drops wait
@@ -42,12 +42,6 @@ constexpr size_t kMaxStormBreakShockFields = 16;
 constexpr int32_t kStormBreakDropSlack = 150;
 // SecondaryStat::_ZtlSecurePut_xImmuneBarrier_ 0x437A90: the full barrier
 constexpr size_t kImmuneBarrierMaxExtra = 0;
-
-[[nodiscard]] bool IsHitTarget(const field::Field& field,
-                               const combat::AttackTargetResult& target) {
-  const mob::Mob* mob = field.mob_pool().Find(target.mob_id);
-  return !target.killed && target.damage > 0 && mob != nullptr && !mob->dead();
-}
 
 [[nodiscard]] bool TakesBookEffect(
     const user::User& user, const SkillEventData::AttackResolved& attack) {
@@ -266,7 +260,8 @@ LONEMS_SKILL_EVENT(SkillId::kZero4DivineLeer, SkillEvent::kAttackResolved) {
                         .time_seconds = data.dot_time(),
                         .max_super_pos = 0,
                         .keep_one_hp = false});
-  const int64_t heal = int64_t{user.basic_stat().mhp} * data.x() / kPercent;
+  const int64_t heal =
+      int64_t{user.basic_stat().mhp} * data.x() / util::kPercent;
   if (heal > 0 && user.field() == field && !user.dead()) {
     user.IncHp(static_cast<int32_t>(heal));
   }
@@ -303,7 +298,8 @@ LONEMS_SKILL_EVENT(SkillId::kZero4ImmuneBarrier, SkillEvent::kHit) {
       !RollSkillProp(*field, data.prop())) {
     return;
   }
-  const int64_t amount = int64_t{user.basic_stat().mhp} * data.x() / kPercent;
+  const int64_t amount =
+      int64_t{user.basic_stat().mhp} * data.x() / util::kPercent;
   if (amount <= 0) {
     return;
   }

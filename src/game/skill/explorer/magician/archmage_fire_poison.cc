@@ -26,6 +26,7 @@
 #include "game/stat/temporary_stat.h"
 #include "user/user.h"
 #include "util/log.h"
+#include "util/time.h"
 #include "wz/skill_info.h"
 
 namespace lonems::game::skill {
@@ -49,12 +50,6 @@ constexpr int32_t kUnknownMegiddoFlameStartX = 0;
 constexpr int32_t kUnknownMegiddoFlameStartY = 0;
 // CForceAtom+228, the hits one flame may land
 constexpr int32_t kMegiddoFlameMaxHitCount = 1;
-
-[[nodiscard]] int64_t ToMillis(const std::chrono::steady_clock::time_point at) {
-  return std::chrono::duration_cast<std::chrono::milliseconds>(
-             at.time_since_epoch())
-      .count();
-}
 
 [[nodiscard]] std::optional<field::AffectedAreaRect> MakeEruptionRect(
     const user::User& user, const wz::SkillLevelData& skill, const bool left) {
@@ -156,7 +151,8 @@ LONEMS_ATTACK_HANDLER(SkillId::kArchmageFirePoisonFlameHaze) {
       break;
     }
   }
-  FlameHazeMark mark{.at_millis = ToMillis(now), .target = std::nullopt};
+  FlameHazeMark mark{.at_millis = util::SteadyMillis(now),
+                     .target = std::nullopt};
   if (aimed != nullptr) {
     mark.target = field::FieldPoint{.x = aimed->x, .y = aimed->y};
   }

@@ -421,9 +421,6 @@ bool CanMergeBundle(const ItemSlotBundle& bundle, const int32_t item_id,
 
 namespace {
 
-// Item.wz limitedLife is in seconds
-constexpr int64_t kMillisPerSecond = 1000;
-
 int16_t Vary(const int16_t value, util::Rng& rng) {
   if (value <= 0) {
     return value;
@@ -464,8 +461,8 @@ std::expected<ItemSlotPet, ItemCreateError> CreatePet(
   }
   if (item.limited_life() > 0) {
     pet.remain_life = item.limited_life();
-    pet.date_dead = std::max(
-        pet.date_dead, now + int64_t{item.limited_life()} * kMillisPerSecond);
+    pet.date_dead = std::max(pet.date_dead, now + int64_t{item.limited_life()} *
+                                                      util::kMillisPerSecond);
   }
   return pet;
 }

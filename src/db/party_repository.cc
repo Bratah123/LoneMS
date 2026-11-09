@@ -9,25 +9,6 @@
 
 namespace lonems::db {
 
-namespace {
-
-template <typename Row>
-Status ReadAll(Rows& rows, std::vector<Row>& out) {
-  for (;;) {
-    Row row;
-    auto found = rows.NextRow(row);
-    if (!found) {
-      return std::unexpected(std::move(found.error()));
-    }
-    if (!*found) {
-      return {};
-    }
-    out.push_back(row);
-  }
-}
-
-}  // namespace
-
 Result<PartyRows> LoadParties(Connection& connection, const uint8_t world_id) {
   PartyRows result;
   {

@@ -27,7 +27,6 @@ namespace {
 using combat::AttackGate;
 using combat::AttackGateResult;
 
-constexpr int32_t kDualCombat = SkillIdValue(SkillId::kZeroJrDualCombat1270);
 constexpr int32_t kChainSkill = SkillIdValue(SkillId::kZero1MoonStrike);
 constexpr int64_t kFollowUpCountBase = 4;
 constexpr int64_t kTwisterParentBase = 4;
@@ -86,17 +85,6 @@ constexpr auto kTwisterParents = std::to_array<TwisterParent>({
 });
 static_assert(std::cmp_less(kTwisterParents.size(), kTwisterParentBase));
 
-[[nodiscard]] int64_t SteadyMillis(
-    const std::chrono::steady_clock::time_point time) {
-  return std::chrono::duration_cast<std::chrono::milliseconds>(
-             time.time_since_epoch())
-      .count();
-}
-
-[[nodiscard]] bool IsZeroUser(const user::User& user) {
-  return job::IsZeroJob(user.character_data().character_stat().job);
-}
-
 void OpenFollowUp(user::User& user, const int32_t child, const int64_t count) {
   std::ignore = user.SetSkillValue(kChainSkill, kZeroFollowUpValue,
                                    (child * kFollowUpCountBase) + count);
@@ -154,7 +142,7 @@ std::optional<combat::AttackReach> TakeTwister(
   const int64_t count = (ticket / kTwisterParentBase) % kTwisterCountBase;
   const int64_t deadline = ticket / kTwisterParentBase / kTwisterCountBase;
   if (slot <= 0 || std::cmp_greater(slot, kTwisterParents.size()) ||
-      count <= 0 || SteadyMillis(now) > deadline) {
+      count <= 0 || util::SteadyMillis(now) > deadline) {
     return std::nullopt;
   }
   const TwisterParent& parent = kTwisterParents[static_cast<size_t>(slot - 1)];
@@ -195,7 +183,7 @@ AttackGate GateZeroAttack(user::User& user,
                           const std::chrono::steady_clock::time_point now) {
   constexpr AttackGate kFree{.result = AttackGateResult::kAllowFree,
                              .reason = {}};
-  const int64_t now_ms = SteadyMillis(now);
+  const int64_t now_ms = util::SteadyMillis(now);
   if (request.zero_tag != 0) {
     return IsFreeAssist(user, request, now_ms) ? kFree : AttackGate{};
   }

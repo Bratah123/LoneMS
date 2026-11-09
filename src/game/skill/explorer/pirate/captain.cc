@@ -37,23 +37,10 @@ namespace {
 
 using stat::CharacterTemporaryStat;
 
-constexpr int64_t kMillisPerSecond = 1000;
 // The 5220012 SkillValues slot, the steady ms Pirate's Revenge may fire again
 constexpr size_t kRevengeReadyValue = 0;
 // 0x154D0AB: Quickdraw may be cast only while QuickDraw n is this
 constexpr int32_t kQuickDrawReady = 1;
-
-void ShowSkillAffected(user::User& user, const int32_t skill_id,
-                       const int32_t level) {
-  user.socket().SendPacket(
-      net::packets::user::UserEffectLocalSkillAffected(skill_id, level));
-  if (const field::Field* field = user.field()) {
-    field->user_pool().BroadcastCoalesced(
-        net::packets::user::UserEffectRemoteSkillAffected(user.character_id(),
-                                                          skill_id, level),
-        &user);
-  }
-}
 
 void ResetGuidedBullet(user::User& user) {
   if (user.temporary_stats().IsSet(CharacterTemporaryStat::kGuidedBullet)) {
@@ -97,7 +84,7 @@ LONEMS_SKILL_EVENT(SkillId::kCaptainPirateRevenge, SkillEvent::kHit) {
   }
   std::ignore =
       user.SetSkillValue(skill.skill_id(), kRevengeReadyValue,
-                         now_ms + (int64_t{data.x()} * kMillisPerSecond));
+                         now_ms + (int64_t{data.x()} * util::kMillisPerSecond));
   const stat::TemporaryStatEntry revenge = MakeSkillTemporaryStat(
       CharacterTemporaryStat::kIndieDamR, data.indie_dam_r(), skill, level,
       stat::TemporaryStatClock::now());

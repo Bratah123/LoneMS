@@ -28,8 +28,6 @@ namespace lonems::game::quest {
 
 namespace {
 
-// QuestRecord value: each mob demand's kill count is 3 digits in list order
-constexpr size_t kMobCountDigits = 3;
 constexpr int32_t kMaxMobCount = 999;
 constexpr int32_t kDecimalBase = 10;
 // Act.img item keys PlanAct reads, the rest are reported

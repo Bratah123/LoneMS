@@ -43,14 +43,6 @@ namespace {
 
 // SecondaryStat::SetFrom 0xD1F470 starts speed and jump here
 constexpr int32_t kBaseSpeedJump = 100;
-// SecondaryStat::SetFrom 0xD1F470 NonBP loop: array 8 adds options, the
-// others their stats. It skips arrays 2 and 6, and reads 5 only for a Zero beta
-constexpr uint8_t kStatNonBpArray = 8;
-constexpr uint8_t kAndroidNonBpStatArray = 2;
-constexpr uint8_t kZeroNonBpStatArray = 5;
-constexpr uint8_t kNoStatNonBpArray6 = 6;
-// GW_ItemSlotEquip::IsSocketStateSet 0x6DAC00: bit 0x10 << i, socket i filled
-constexpr int32_t kNonBpFilledSocketFlag = 0x10;
 
 // SecondaryStat::SetFrom 0xD1F470 caps
 constexpr int32_t kMaxIncMaxDamage = 520'000;
@@ -120,16 +112,6 @@ bool IsJettJob(const int32_t job) {
   constexpr int32_t kJettLine = 57;
   constexpr int32_t kJettBeginner = 508;
   return job / kLineDivisor == kJettLine || job == kJettBeginner;
-}
-
-wz::SkillLevelData LearnedLevelData(const character::CharacterData& character,
-                                    const SkillId skill_id) {
-  const skill::SkillLevel level =
-      skill::GetSkillLevel(character, skill::SkillIdValue(skill_id));
-  if (level.entry == nullptr || level.level <= 0) {
-    return {};
-  }
-  return level.entry->GetLevelData(level.level);
 }
 
 // get_increase_speed 0xCDF930
@@ -707,10 +689,6 @@ namespace {
 using Cts = CharacterTemporaryStat;
 using LevelField = int32_t (wz::SkillLevelData::*)() const;
 
-// Every rate the getters apply is a percent
-constexpr int32_t kPercent = 100;
-constexpr double kPercentDouble = 100.0;
-
 // SecondaryStat::GetIncPAD 0xD04330: buffs scale with the energy charge
 constexpr int32_t kViperChargeJobFirst = 510;
 constexpr int32_t kViperChargeJobLast = 512;
@@ -787,19 +765,21 @@ LearnedSkill FindLearnedSkill(const character::CharacterData& character,
 }
 
 int32_t AddRate(const int32_t value, const int64_t rate) {
-  return value + static_cast<int32_t>(int64_t{value} * rate / kPercent);
+  return value + static_cast<int32_t>(int64_t{value} * rate / util::kPercent32);
 }
 
 // (int)((percent + 100.0) / 100.0 * value), how the debuff skills scale
 int32_t ScaleUp(const int32_t value, const int32_t percent) {
-  return static_cast<int32_t>((static_cast<double>(percent) + kPercentDouble) /
-                              kPercentDouble * static_cast<double>(value));
+  return static_cast<int32_t>(
+      (static_cast<double>(percent) + util::kPercentDouble) /
+      util::kPercentDouble * static_cast<double>(value));
 }
 
 // (int)((100.0 - percent) / 100.0 * value), ExtremeArchery's cut
 int32_t ScaleDown(const int32_t value, const int32_t percent) {
-  return static_cast<int32_t>((kPercentDouble - static_cast<double>(percent)) /
-                              kPercentDouble * static_cast<double>(value));
+  return static_cast<int32_t>(
+      (util::kPercentDouble - static_cast<double>(percent)) /
+      util::kPercentDouble * static_cast<double>(value));
 }
 
 int32_t Job(const character::CharacterData& character) {
@@ -1154,9 +1134,9 @@ int32_t SecondaryStat::GetMad(const character::CharacterData& character,
     if (darkness.level > 0 && darkness.entry != nullptr) {
       const int32_t y = ClientLevelData(*darkness.entry, darkness.level).y();
       if (stacks == kBlessOfDarknessOneStack) {
-        value += kBlessOfDarknessOnePercent * y / kPercent;
+        value += kBlessOfDarknessOnePercent * y / util::kPercent32;
       } else if (stacks == kBlessOfDarknessTwoStacks) {
-        value += kBlessOfDarknessTwoPercent * y / kPercent;
+        value += kBlessOfDarknessTwoPercent * y / util::kPercent32;
       } else if (stacks == kBlessOfDarknessThreeStacks) {
         value += y;
       }
@@ -1218,8 +1198,9 @@ int32_t SecondaryStat::GetPdd(const int32_t base_pdd,
   }
   const int32_t carnival_value = temporary.GetValue(Cts::kCarnivalDefence);
   const int32_t carnival =
-      carnival_value != 0 ? carnival_value / kCarnivalDefenceDivisor - kPercent
-                          : 0;
+      carnival_value != 0
+          ? carnival_value / kCarnivalDefenceDivisor - util::kPercent32
+          : 0;
   const int64_t rate = int64_t{mastery} + spirit_link + carnival + item_pdd_r_ +
                        temporary.GetValue(Cts::kDDR) +
                        temporary.GetValue(Cts::kIndiePDDR) + psd_pdd_r +
@@ -1258,7 +1239,7 @@ int32_t SecondaryStat::GetBasicPdd(const int32_t base_pdd,
   const int32_t rated =
       psd_pdd_x +
       static_cast<int32_t>(int64_t{value} * (int64_t{psd_pdd_r} + item_pdd_r_) /
-                           kPercent);
+                           util::kPercent32);
   return ClampDefense(character, base_pdd + rated + pdd_);
 }
 
@@ -1296,8 +1277,9 @@ int32_t SecondaryStat::GetMdd(const int32_t base_mdd,
   }
   const int32_t carnival_value = temporary.GetValue(Cts::kCarnivalDefence);
   const int32_t carnival =
-      carnival_value != 0 ? carnival_value % kCarnivalDefenceDivisor - kPercent
-                          : 0;
+      carnival_value != 0
+          ? carnival_value % kCarnivalDefenceDivisor - util::kPercent32
+          : 0;
   const int64_t rate = int64_t{mastery} + spirit_link + carnival + item_mdd_r_ +
                        temporary.GetValue(Cts::kDDR) +
                        temporary.GetValue(Cts::kIndieMDDR) + psd_mdd_r;
@@ -1335,7 +1317,7 @@ int32_t SecondaryStat::GetBasicMdd(const int32_t base_mdd,
   const int32_t rated =
       psd_mdd_x +
       static_cast<int32_t>(int64_t{value} * (int64_t{psd_mdd_r} + item_mdd_r_) /
-                           kPercent);
+                           util::kPercent32);
   return ClampDefense(character, base_mdd + rated + mdd_);
 }
 
@@ -1454,7 +1436,7 @@ int32_t SecondaryStat::GetDecreasedSpeed(const TemporaryStats& temporary,
                                     kSlowDivisor);
     } else if (percent < 0) {
       value += static_cast<int32_t>(static_cast<double>(value * percent) /
-                                    kPercentDouble);
+                                    util::kPercentDouble);
     }
   }
   if (const int32_t moving = temporary.GetValue(Cts::kKeyDownMoving);
@@ -1579,8 +1561,6 @@ namespace {
 
 // CUserLocal+2016, the weapon attack speed with no weapon (inferred)
 constexpr int32_t kNoWeaponAttackSpeed = 6;
-// CAvatar::IsShiedEquiped 0xD43A10 tests the visible item id / 10000
-constexpr int32_t kEquipCategoryDivisor = 10'000;
 
 // get_attack_speed_degree 0xCDEBB0: these skills ignore booster and frozen
 constexpr auto kNoBoosterSkills = std::to_array<SkillId>({
@@ -1973,7 +1953,7 @@ int32_t GetAttackSpeedDegree(const character::CharacterData& character,
   if (frozen != 0 && degree < kSlowestAttackSpeed) {
     degree += static_cast<int32_t>(
         static_cast<double>(frozen * (kSlowestAttackSpeed - degree)) /
-        kPercentDouble);
+        util::kPercentDouble);
   }
   if (skill_id == 0) {
     degree -= kPlainAttackDegrees;
@@ -2056,7 +2036,7 @@ StatWindow MakeStatWindow(const character::CharacterData& character,
       psd.mdd2pdd *
       secondary.GetBasicMdd(base_mdd, character, temporary, psd.mdd_r,
                             psd.mdd_x) /
-      kPercent;
+      util::kPercent32;
   window.pdd =
       secondary.GetPdd(base_pdd, character, temporary, psd.pdd_r, psd.pdd_x,
                        shield, kNoReincarnation, mdd_to_pdd);
@@ -2064,11 +2044,11 @@ StatWindow MakeStatWindow(const character::CharacterData& character,
       psd.pdd2mdd *
       secondary.GetBasicPdd(base_pdd, character, temporary, psd.pdd_r,
                             psd.pdd_x) /
-      kPercent;
+      util::kPercent32;
   window.mdd = secondary.GetMdd(base_mdd, character, temporary, psd.mdd_r,
                                 psd.mdd_x, shield, pdd_to_mdd);
   const auto with_accuracy_rate = [&psd](const int32_t acc) {
-    return acc + std::max(0, acc * psd.ar / kPercent);
+    return acc + std::max(0, acc * psd.ar / util::kPercent32);
   };
   window.acc = with_accuracy_rate(secondary.GetAcc(
       character, temporary, psd.acc_r, psd.acc_x, CalcBasePacc(basic)));

@@ -517,7 +517,7 @@ void ApplyMagicMobBonus(DamageBranchContext& context,
                             damage / kPercent;
     }
   }
-  if (magic_mob.element_darkness_flag &&
+  if (magic_mob.ember &&
       context.UsedSkillIs(SkillId::kFlameWizard4ToweringInferno) &&
       IsFlameWizardJob(user.job)) {
     damage = damage + static_cast<double>(locals.data.x()) * damage / kPercent;

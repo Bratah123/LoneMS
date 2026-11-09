@@ -33,21 +33,6 @@ constexpr int64_t kConvertedPairRows = 2;
   return static_cast<uint8_t>(flag);
 }
 
-template <typename Row>
-Status ReadAll(Rows& rows, std::vector<Row>& out) {
-  for (;;) {
-    Row row;
-    auto found = rows.NextRow(row);
-    if (!found) {
-      return std::unexpected(std::move(found.error()));
-    }
-    if (!*found) {
-      return {};
-    }
-    out.push_back(row);
-  }
-}
-
 struct StoredFriend {
   uint8_t flag = 0;
   int64_t requested_at = 0;

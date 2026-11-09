@@ -17,6 +17,7 @@
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
 #include "user/user.h"
+#include "util/numeric.h"
 #include "wz/skill_info.h"
 
 namespace lonems::game::skill {
@@ -25,7 +26,6 @@ namespace {
 
 using stat::CharacterTemporaryStat;
 
-constexpr int64_t kPercent = 100;
 constexpr int64_t kReflectMaxHpDivisor = 2;
 
 [[nodiscard]] bool HasDamagedTarget(
@@ -96,8 +96,9 @@ void ReflectAllyHit(user::User& owner, const wz::SkillLevelData& data,
   if (mob == nullptr || mob->dead()) {
     return;
   }
-  const int64_t reflected = std::min(int64_t{hit.damage} * data.x() / kPercent,
-                                     mob->max_hp() / kReflectMaxHpDivisor);
+  const int64_t reflected =
+      std::min(int64_t{hit.damage} * data.x() / util::kPercent,
+               mob->max_hp() / kReflectMaxHpDivisor);
   if (reflected <= 0) {
     return;
   }
@@ -130,6 +131,13 @@ LONEMS_SKILL_HANDLER(SkillId::kRogueHaste) {
                              level, now),
   };
   user.SetTemporaryStat(entries);
+}
+
+bool DamagedLiveTarget(const combat::AttackResult& result) {
+  return std::ranges::any_of(result.target_list(),
+                             [](const combat::AttackTargetResult& target) {
+                               return target.damage > 0 && !target.killed;
+                             });
 }
 
 }  // namespace lonems::game::skill

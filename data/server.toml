@@ -8,6 +8,20 @@ worlds = ["Scania"]
 # 1 to 20
 channels_per_world = 3
 
+# Channel numbers start at 1 and use the same selection in every world
+[buffed_channels]
+enabled = true
+channels = [1, 2]
+# Multipliers apply only to unlisted mobs, archived profiles take precedence
+level_multiplier = 1.25
+hp_multiplier = 100.0
+exp_multiplier = 10.0
+defense_multiplier = 5.0
+
+# Mob kills award Maple Points independently of the buffed channel toggle
+[mob_maple_points]
+enabled = true
+
 [rates]
 exp = 100
 meso = 10

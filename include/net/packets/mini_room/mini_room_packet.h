@@ -35,17 +35,17 @@ void EncodeMiniRoomBalloon(OutPacket& packet,
 // LP 1094/20, the room as the user in my_slot sees it. slot_users by slot
 [[nodiscard]] OutPacket EnterResult(
     const game::mini_room::MiniRoom& room, uint8_t my_slot,
-    std::span<const user::User* const> slot_users, int64_t now);
+    std::span<const lonems::user::User* const> slot_users, int64_t now);
 
 // LP 1094/19 OnEnterBase 0xAA1E80. The slot must be empty on the client
-[[nodiscard]] OutPacket Enter(uint8_t slot, const user::User& user);
+[[nodiscard]] OutPacket Enter(uint8_t slot, const lonems::user::User& user);
 
 // LP 1094/28 OnLeaveBase 0xAA04B0. The slot must be occupied on the client
 [[nodiscard]] OutPacket Leave(uint8_t slot,
                               game::constants::MiniRoomLeaveReason reason);
 
 // LP 1094/27 OnAvatar
-[[nodiscard]] OutPacket Avatar(uint8_t slot, const user::User& user);
+[[nodiscard]] OutPacket Avatar(uint8_t slot, const lonems::user::User& user);
 
 // LP 1094/24 sub 25: the client splits "name : text" itself
 [[nodiscard]] OutPacket UserChat(uint8_t slot, std::string_view name,

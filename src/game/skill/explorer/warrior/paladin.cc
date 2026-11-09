@@ -22,6 +22,7 @@
 #include "game/stat/temporary_stat.h"
 #include "user/user.h"
 #include "util/log.h"
+#include "util/numeric.h"
 #include "world/party/party.h"
 #include "wz/mob_info.h"
 #include "wz/skill_info.h"
@@ -32,7 +33,6 @@ namespace {
 
 using stat::CharacterTemporaryStat;
 
-constexpr int32_t kPercent = 100;
 // Every ChargeBuff reader tests n above 0, then reads the learned Blast
 constexpr int32_t kChargeBuffActive = 1;
 

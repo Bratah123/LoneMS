@@ -17,6 +17,7 @@
 #include "game/stat/temporary_stat.h"
 #include "game/summoned/summoned_handler.h"
 #include "user/user.h"
+#include "util/numeric.h"
 #include "util/time.h"
 #include "wz/skill_info.h"
 
@@ -26,13 +27,11 @@ namespace {
 
 using stat::CharacterTemporaryStat;
 
-constexpr int64_t kPercent = 100;
-constexpr int64_t kMillisPerSecond = 1000;
 // The SkillValues of 61110006: when the last Self Recovery tick came
 constexpr size_t kSelfRecoveryTickValue = 0;
 
 [[nodiscard]] int32_t PercentOf(const int32_t total, const int32_t percent) {
-  return static_cast<int32_t>(int64_t{total} * percent / kPercent);
+  return static_cast<int32_t>(int64_t{total} * percent / util::kPercent);
 }
 
 // Skill.wz z is the Speed n, subTime its seconds
@@ -95,7 +94,7 @@ LONEMS_SKILL_EVENT(SkillId::kKaiser3SelfRecovery, SkillEvent::kFieldTick) {
     return;
   }
   const wz::SkillLevelData data = skill.GetLevelData(level);
-  const int64_t interval = int64_t{data.w()} * kMillisPerSecond;
+  const int64_t interval = int64_t{data.w()} * util::kMillisPerSecond;
   if (interval <= 0 || data.x() <= 0) {
     return;
   }

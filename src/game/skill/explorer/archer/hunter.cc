@@ -32,8 +32,6 @@ namespace {
 
 using stat::CharacterTemporaryStat;
 
-constexpr int32_t kPercent = 100;
-
 // TEMPORARY_STAT 0xD7041B: Blood n / 10000, Poison (n / 100) % 100
 constexpr int32_t kQuiverBloodScale = 10000;
 constexpr int32_t kQuiverPoisonScale = 100;
@@ -214,7 +212,7 @@ void ApplyQuiverArrow(user::User& user, const QuiverMode mode,
       for (const combat::AttackTargetResult& target : result.target_list()) {
         damage += std::max<int64_t>(0, target.damage);
       }
-      const int64_t heal = damage * data.x() / kPercent;
+      const int64_t heal = damage * data.x() / util::kPercent32;
       if (heal > 0) {
         user.IncHp(util::ClampToInt32(heal));
       }

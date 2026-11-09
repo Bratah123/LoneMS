@@ -17,6 +17,7 @@
 #include <utility>
 #include <vector>
 
+#include "util/numeric.h"
 #include "wz/game_data.h"
 #include "wz/skill_formula.h"
 #include "wz/wz_package.h"
@@ -42,16 +43,6 @@ std::optional<SkillField> FindField(const std::string_view key) {
     }
   }
   return std::nullopt;
-}
-
-std::optional<int32_t> ParseId(const std::string_view text) {
-  int32_t value = 0;
-  const auto [end, error] =
-      std::from_chars(text.data(), text.data() + text.size(), value);
-  if (error != std::errc{} || end != text.data() + text.size()) {
-    return std::nullopt;
-  }
-  return value;
 }
 
 // get_element_attribute 0xC69070 on the first elemAttr letter
@@ -94,7 +85,7 @@ std::pair<size_t, size_t> LoadAdditionPsd(const WzProperty list,
                                           std::vector<AdditionPsdOffset>& out) {
   const size_t start = out.size();
   for (const WzProperty child : list) {
-    const std::optional<int32_t> key = ParseId(child.name());
+    const std::optional<int32_t> key = util::ParseInt32(child.name());
     if (!key) {
       continue;
     }
@@ -113,7 +104,7 @@ std::pair<size_t, size_t> LoadTargetMobs(const WzProperty list,
                                          std::vector<int32_t>& out) {
   const size_t start = out.size();
   for (const WzProperty child : list) {
-    if (const std::optional<int32_t> id = ParseId(child.name())) {
+    if (const std::optional<int32_t> id = util::ParseInt32(child.name())) {
       out.push_back(*id);
     }
   }
@@ -286,7 +277,7 @@ SkillInfo SkillInfo::Load(const WzPackage& skill_wz) {
   std::vector<std::pair<size_t, size_t>> skill_weapon_ranges;
   for (const WzProperty image : skill_wz.root()) {
     for (const WzProperty skill : image["skill"]) {
-      const std::optional<int32_t> skill_id = ParseId(skill.name());
+      const std::optional<int32_t> skill_id = util::ParseInt32(skill.name());
       if (!skill_id) {
         continue;
       }
@@ -341,7 +332,8 @@ SkillInfo SkillInfo::Load(const WzPackage& skill_wz) {
           .req_tier_point = req.GetInt("reqTierPoint", 0)};
       const size_t requirement_start = info.requirements_.size();
       for (const WzProperty requirement : req) {
-        if (const std::optional<int32_t> id = ParseId(requirement.name())) {
+        if (const std::optional<int32_t> id =
+                util::ParseInt32(requirement.name())) {
           info.requirements_.push_back(
               {.skill_id = *id, .level = requirement.GetInt(0)});
         }
@@ -355,13 +347,13 @@ SkillInfo SkillInfo::Load(const WzPackage& skill_wz) {
 
       const size_t final_attack_start = info.final_attacks_.size();
       for (const WzProperty final_attack : skill["finalAttack"]) {
-        const std::optional<int32_t> id = ParseId(final_attack.name());
+        const std::optional<int32_t> id = util::ParseInt32(final_attack.name());
         if (!id) {
           continue;
         }
         const size_t weapon_start = info.final_attack_weapon_types_.size();
         for (const WzProperty weapon : final_attack) {
-          if (ParseId(weapon.name())) {
+          if (util::ParseInt32(weapon.name())) {
             info.final_attack_weapon_types_.push_back(weapon.GetInt(0));
           }
         }
@@ -386,7 +378,7 @@ SkillInfo SkillInfo::Load(const WzPackage& skill_wz) {
       const WzProperty common = skill["common"];
       std::vector<WzProperty> explicit_levels;
       for (const WzProperty level : skill["level"]) {
-        const std::optional<int32_t> number = ParseId(level.name());
+        const std::optional<int32_t> number = util::ParseInt32(level.name());
         if (!number || *number < 1) {
           continue;
         }
@@ -488,13 +480,13 @@ void SkillInfo::LoadMobSkill(WzProperty mob_skill_img) {
   std::vector<std::pair<size_t, size_t>> summon_ranges;
   std::vector<std::pair<size_t, size_t>> add_dam_ranges;
   for (const WzProperty skill : mob_skill_img) {
-    const std::optional<int32_t> skill_id = ParseId(skill.name());
+    const std::optional<int32_t> skill_id = util::ParseInt32(skill.name());
     if (!skill_id) {
       continue;
     }
     std::vector<WzProperty> levels;
     for (const WzProperty level : skill["level"]) {
-      const std::optional<int32_t> number = ParseId(level.name());
+      const std::optional<int32_t> number = util::ParseInt32(level.name());
       if (!number || *number < 1) {
         continue;
       }
@@ -519,7 +511,8 @@ void SkillInfo::LoadMobSkill(WzProperty mob_skill_img) {
       data.property = level;
       const size_t summon_start = mob_skill_summons_.size();
       for (const WzProperty summon : level) {
-        if (summon.type() == WzNodeType::kInt && ParseId(summon.name())) {
+        if (summon.type() == WzNodeType::kInt &&
+            util::ParseInt32(summon.name())) {
           mob_skill_summons_.push_back(summon.GetInt(0));
         }
       }

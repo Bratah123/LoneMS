@@ -262,6 +262,9 @@ inline constexpr int32_t kNoMobJobCategory = -1;
 class MobTemplate {
  public:
   [[nodiscard]] int32_t template_id() const { return template_id_; }
+  [[nodiscard]] MobTemplate WithCombatStats(int32_t level, int64_t max_hp,
+                                            int32_t exp, int32_t pd_rate,
+                                            int32_t md_rate) const;
 
 #define LONEMS_MOB_GETTER(accessor, key) \
   [[nodiscard]] int32_t accessor() const { return accessor##_; }

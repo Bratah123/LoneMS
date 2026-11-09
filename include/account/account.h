@@ -90,10 +90,15 @@ class Account {
   [[nodiscard]] bool has_open_cash_charge() const {
     return open_cash_charge_.has_value();
   }
+  [[nodiscard]] int32_t open_cash_charge_amount() const {
+    return open_cash_charge_ ? open_cash_charge_->amount : 0;
+  }
   // Earned Maple Points. A new charge needs a request_id, the others ignore it
   void AddMaplePoint(int32_t amount, int64_t request_id);
   // Closes the open charge, so its amount is fixed before any save writes it
   [[nodiscard]] std::vector<db::CashCharge> SealCashCharges();
+  [[nodiscard]] std::vector<db::CashCharge> SnapshotCashCharges(
+      int64_t next_request_id);
   void ForgetCashCharges(std::span<const db::CashCharge> saved);
 
  private:

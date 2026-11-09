@@ -24,6 +24,7 @@
 #include "net/client_socket.h"
 #include "net/packets/user/user_packet.h"
 #include "user/user.h"
+#include "util/numeric.h"
 #include "util/time.h"
 #include "wz/skill_info.h"
 
@@ -33,16 +34,8 @@ namespace {
 
 using stat::CharacterTemporaryStat;
 
-constexpr int64_t kPercent = 100;
 // The SkillValues of 31110009: when the last Max Fury recovery came
 constexpr size_t kMaxFuryTickValue = 0;
-
-[[nodiscard]] bool HitAny(const combat::AttackResult& result) {
-  return std::ranges::any_of(result.target_list(),
-                             [](const combat::AttackTargetResult& target) {
-                               return target.damage > 0;
-                             });
-}
 
 }  // namespace
 
@@ -53,7 +46,8 @@ LONEMS_SKILL_EVENT(SkillId::kDSlayer3PossessedAegis,
     return;
   }
   const wz::SkillLevelData data = skill.GetLevelData(level);
-  const int64_t heal = int64_t{user.basic_stat().mhp} * data.y() / kPercent;
+  const int64_t heal =
+      int64_t{user.basic_stat().mhp} * data.y() / util::kPercent;
   if (heal > 0) {
     user.IncHp(static_cast<int32_t>(heal));
   }
@@ -96,7 +90,7 @@ LONEMS_ATTACK_HANDLER(SkillId::kDSlayer3RavenStorm) {
   const int64_t max_hp = user.basic_stat().mhp;
   const int64_t missing = max_hp - user.character_data().character_stat().hp;
   const auto heal = static_cast<int32_t>(
-      std::clamp<int64_t>(max_hp * skill.x() / kPercent, 0, missing));
+      std::clamp<int64_t>(max_hp * skill.x() / util::kPercent, 0, missing));
   if (heal <= 0) {
     return;
   }

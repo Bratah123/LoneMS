@@ -47,7 +47,8 @@ constexpr uint8_t kNoStarPlanetRank = 0;
 // CUserRemote::Init 0x1571810 skill effect id 0 means nothing follows
 constexpr uint32_t kNoActiveSkillEffect = 0;
 
-void EncodeLookEffects(OutPacket& packet, const user::RemoteUserState& remote,
+void EncodeLookEffects(OutPacket& packet,
+                       const lonems::user::RemoteUserState& remote,
                        const ::lonems::user::User& user) {
   packet.Encode4(static_cast<uint32_t>(remote.carry_item_effect));
   packet.Encode4(static_cast<uint32_t>(remote.active_effect_item));
@@ -63,7 +64,7 @@ void EncodeLookEffects(OutPacket& packet, const user::RemoteUserState& remote,
 }
 
 void EncodePortableChair(OutPacket& packet,
-                         const user::RemoteUserState& remote) {
+                         const lonems::user::RemoteUserState& remote) {
   packet.Encode4(static_cast<uint32_t>(remote.portable_chair_id));
   const bool has_message = !remote.portable_chair_msg.empty();
   packet.Encode4(has_message ? 1 : 0);
@@ -72,7 +73,8 @@ void EncodePortableChair(OutPacket& packet,
   }
 }
 
-void EncodeChair(OutPacket& packet, const user::RemoteUserState& remote) {
+void EncodeChair(OutPacket& packet,
+                 const lonems::user::RemoteUserState& remote) {
   packet.Encode4(static_cast<uint32_t>(remote.completed_set_item_id));
   packet.Encode2(static_cast<uint16_t>(remote.field_seat_id));
   EncodePortableChair(packet, remote);
@@ -80,7 +82,7 @@ void EncodeChair(OutPacket& packet, const user::RemoteUserState& remote) {
 }
 
 void EncodePosition(OutPacket& packet, const ::lonems::user::User& user) {
-  const user::FieldPosition& position = user.position();
+  const lonems::user::FieldPosition& position = user.position();
   packet.Encode2(static_cast<uint16_t>(position.x));
   packet.Encode2(static_cast<uint16_t>(position.y));
   packet.Encode1(position.move_action);
@@ -94,9 +96,9 @@ void EncodePets(OutPacket& packet, const ::lonems::user::User& user) {
     }
     const game::inventory::InventoryItem* slot =
         user.FindPetItem(pet->cash_item_sn);
-    const auto* item =
-        slot != nullptr ? std::get_if<game::item::ItemSlotPet>(&slot->item)
-                        : nullptr;
+    const auto* item = slot != nullptr
+                           ? std::get_if<game::item::ItemSlotPet>(&slot->item)
+                           : nullptr;
     if (item != nullptr) {
       packet.Encode1(kPetFollows);
       packet.Encode4(pet->slot);
@@ -120,7 +122,7 @@ void EncodeFamiliars(OutPacket& packet, const ::lonems::user::User& user) {
   familiar::EncodeFamiliarInit(packet, *familiar, *record);
 }
 
-void EncodeMiniRoom(OutPacket& packet, const user::User& user) {
+void EncodeMiniRoom(OutPacket& packet, const lonems::user::User& user) {
   const game::field::Field* field = user.field();
   const game::mini_room::MiniRoom* room =
       field != nullptr && user.mini_room_sn() != 0
@@ -188,7 +190,8 @@ void EncodeMarriage(OutPacket& packet,
 }
 
 // CUserRemote::Init 0x1571810 reads the champion time only without rage
-void EncodeEffects(OutPacket& packet, const user::RemoteEffects& effects,
+void EncodeEffects(OutPacket& packet,
+                   const lonems::user::RemoteEffects& effects,
                    const uint8_t passive_flags) {
   uint8_t flags = passive_flags;
   if (effects.pvp_rage_time) {
@@ -210,12 +213,13 @@ void EncodeEffects(OutPacket& packet, const user::RemoteEffects& effects,
   }
 }
 
-void EncodeFlashfire(OutPacket& packet, const user::RemoteUserState& remote) {
+void EncodeFlashfire(OutPacket& packet,
+                     const lonems::user::RemoteUserState& remote) {
   packet.Encode1(remote.flashfire ? 1 : 0);
   if (!remote.flashfire) {
     return;
   }
-  const std::optional<user::FlashfirePosition>& position =
+  const std::optional<lonems::user::FlashfirePosition>& position =
       remote.flashfire->position;
   packet.Encode1(position ? 1 : 0);
   if (position) {
@@ -227,12 +231,12 @@ void EncodeFlashfire(OutPacket& packet, const user::RemoteUserState& remote) {
 }
 
 void EncodeActiveSkillEffect(OutPacket& packet,
-                             const user::RemoteUserState& remote) {
+                             const lonems::user::RemoteUserState& remote) {
   if (!remote.active_skill_effect) {
     packet.Encode4(kNoActiveSkillEffect);
     return;
   }
-  const user::ActiveSkillEffect& effect = *remote.active_skill_effect;
+  const lonems::user::ActiveSkillEffect& effect = *remote.active_skill_effect;
   packet.Encode4(static_cast<uint32_t>(effect.skill_id));
   packet.Encode4(static_cast<uint32_t>(effect.unknown_f79c));
   packet.Encode4(static_cast<uint32_t>(effect.unknown_f7a0));
@@ -253,7 +257,7 @@ void EncodeKaiser(OutPacket& packet, const ::lonems::user::User& user) {
 OutPacket UserEnterField(const ::lonems::user::User& user) {
   const game::character::CharacterData& character = user.character_data();
   const game::character::CharacterStat& stat = character.character_stat();
-  const user::RemoteUserState& remote = user.remote_state();
+  const lonems::user::RemoteUserState& remote = user.remote_state();
   OutPacket packet(opcode::Server::kUserEnterField);
   packet.Encode4(user.character_id());
   packet.Encode1(stat.level);
@@ -323,8 +327,8 @@ OutPacket UserEnterField(const ::lonems::user::User& user) {
         game::character::GetEventNameTag(character.records(), category)
             .active_tag));
   }
-  const user::CustomizeEffect customize_effect =
-      user::GetCustomizeEffect(character);
+  const lonems::user::CustomizeEffect customize_effect =
+      lonems::user::GetCustomizeEffect(character);
   packet.Encode4(static_cast<uint32_t>(customize_effect.item_id));
   if (customize_effect.item_id != 0) {
     packet.EncodeStr(customize_effect.effect);
@@ -392,7 +396,7 @@ OutPacket UserSitResult(const uint32_t character_id,
                         const int16_t field_seat_id) {
   OutPacket packet(opcode::Server::kUserSitResult);
   packet.Encode4(character_id);
-  const bool sitting = field_seat_id != user::kNoFieldSeat;
+  const bool sitting = field_seat_id != lonems::user::kNoFieldSeat;
   packet.Encode1(sitting ? 1 : 0);
   if (sitting) {
     packet.Encode2(static_cast<uint16_t>(field_seat_id));
@@ -458,8 +462,8 @@ OutPacket UserSetActiveNickItem(const ::lonems::user::User& user) {
 }
 
 OutPacket UserSetCustomizeEffect(const ::lonems::user::User& user) {
-  const user::CustomizeEffect customize_effect =
-      user::GetCustomizeEffect(user.character_data());
+  const lonems::user::CustomizeEffect customize_effect =
+      lonems::user::GetCustomizeEffect(user.character_data());
   OutPacket packet(opcode::Server::kUserSetCustomizeEffect);
   packet.Encode4(user.character_id());
   packet.Encode4(static_cast<uint32_t>(customize_effect.item_id));
@@ -474,7 +478,7 @@ OutPacket UserAvatarModified(const ::lonems::user::User& user) {
   // CUser::OnAvatarModified 0x15689A0 flag 8: the Zero sub AvatarLook
   constexpr uint8_t kAvatarModifiedZeroSubLook = 0x08;
   const game::character::CharacterData& character = user.character_data();
-  const user::RemoteUserState& remote = user.remote_state();
+  const lonems::user::RemoteUserState& remote = user.remote_state();
   const game::character::AvatarData avatar = character.MakeAvatarData();
   const bool has_sub_look =
       game::job::IsZeroJob(character.character_stat().job) &&

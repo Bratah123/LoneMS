@@ -22,6 +22,7 @@
 #include "game/item/item_use.h"
 #include "game/job/job.h"
 #include "server/server_settings.h"
+#include "util/time.h"
 #include "wz/item_info.h"
 #include "wz/quest_info.h"
 #include "wz/wz_package.h"
@@ -30,8 +31,6 @@ namespace lonems::game::quest {
 
 namespace {
 
-constexpr int32_t kJobBranchDivisor = 100;
-constexpr int32_t kJobRaceDivisor = 1000;
 // get_job_bitflag 0xBE4330 jobs with their own bit
 struct JobBit {
   int32_t job = 0;
@@ -62,7 +61,6 @@ constexpr int32_t kJobBitCount = 64;
 constexpr int32_t kBothGenders = 2;
 // CQuest::LoadReward 0xBE5A90: prop -1 items are the player's choice
 constexpr int32_t kSelectableProp = -1;
-constexpr int64_t kMillisPerMinute = 60'000;
 // A forfeit only removes items, so it takes no item serial numbers
 constexpr size_t kResignItemSns = 0;
 constexpr int32_t kLowDwordBits = 32;
@@ -116,7 +114,7 @@ std::optional<int64_t> ParseDateExpire(const std::string_view text) {
 
 int64_t ItemExpiry(const wz::QuestActItem& item, const int64_t now) {
   if (item.period > 0) {
-    return now + (static_cast<int64_t>(item.period) * kMillisPerMinute);
+    return now + (static_cast<int64_t>(item.period) * util::kMillisPerMinute);
   }
   if (!item.date_expire.empty()) {
     return ParseDateExpire(item.date_expire).value_or(0);
@@ -211,14 +209,14 @@ int64_t GetJobBitflag(const int32_t job) {
       return entry.bit;
     }
   }
-  if (job / kJobBranchDivisor == kAngelicBusterBranch) {
+  if (job / job::kJobBranchDivisor == kAngelicBusterBranch) {
     return kAngelicBusterBit;
   }
   if (std::ranges::contains(kJobsWithoutBit, job) || job::IsZeroJob(job) ||
       job::IsBeastTamerJob(job)) {
     return 0;
   }
-  int32_t branch = job / kJobBranchDivisor;
+  int32_t branch = job / job::kJobBranchDivisor;
   if (branch == kLuminousBranch) {
     branch = kMagicianBranch;
   }
@@ -234,8 +232,8 @@ bool IsActItemForCharacter(const wz::QuestActItem& item, const int32_t job,
   if (item.job == 0 && item.job_ex == 0) {
     return true;
   }
-  if (job % kJobRaceDivisor / kJobBranchDivisor == kGmBranchInRace &&
-      job / kJobBranchDivisor != kXenonBranch) {
+  if (job % job::kJobRaceDivisor / job::kJobBranchDivisor == kGmBranchInRace &&
+      job / job::kJobBranchDivisor != kXenonBranch) {
     return true;
   }
   const int64_t bit = GetJobBitflag(job);

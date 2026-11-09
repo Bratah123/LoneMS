@@ -17,6 +17,7 @@
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
 #include "user/user.h"
+#include "util/numeric.h"
 #include "wz/skill_info.h"
 
 namespace lonems::game::skill {
@@ -24,8 +25,6 @@ namespace lonems::game::skill {
 namespace {
 
 using stat::CharacterTemporaryStat;
-
-constexpr int64_t kPercent = 100;
 
 void SetSkillTemporaryStat(user::User& user, const CharacterTemporaryStat stat,
                            const int32_t value, const wz::SkillEntry& skill,
@@ -80,8 +79,8 @@ LONEMS_SKILL_EVENT(SkillId::kAran2ComboDrain, SkillEvent::kAttackResolved) {
     dealt += std::max<int64_t>(target.damage, 0);
   }
   const int64_t cap = int64_t{user.basic_stat().mhp} *
-                      constants::kComboDrainCapPercent / kPercent;
-  const int64_t heal = std::min(dealt * drain->value / kPercent, cap);
+                      constants::kComboDrainCapPercent / util::kPercent;
+  const int64_t heal = std::min(dealt * drain->value / util::kPercent, cap);
   if (heal > 0) {
     user.IncHp(static_cast<int32_t>(heal));
   }

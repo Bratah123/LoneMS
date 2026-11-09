@@ -20,7 +20,7 @@ namespace lonems::game::skill {
 namespace {
 
 // Its text: the blind is half as strong on bosses, which the time carries
-constexpr int64_t kBossBlindDivisor = 2;
+constexpr int64_t kBossVenomBlindDivisor = 2;
 
 }  // namespace
 
@@ -47,7 +47,8 @@ LONEMS_ATTACK_HANDLER(SkillId::kDual3Flashbang) {
         .stat = mob::MobStatFlag::kBlind,
         .value = skill.x(),
         .reason = request.skill_id,
-        .expire = now + (mob->IsBossMob() ? time / kBossBlindDivisor : time)};
+        .expire =
+            now + (mob->IsBossMob() ? time / kBossVenomBlindDivisor : time)};
     std::ignore =
         field->SetMobTemporaryStat(target.mob_id, std::span(&blind, 1), now);
   }

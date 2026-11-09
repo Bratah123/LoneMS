@@ -50,13 +50,6 @@ std::vector<PaidGrenade>& PaidGrenades() {
          root == std::to_underlying(job::Job::kHiddenJr);
 }
 
-[[nodiscard]] int64_t SteadyMillis(
-    const std::chrono::steady_clock::time_point now) {
-  return std::chrono::duration_cast<std::chrono::milliseconds>(
-             now.time_since_epoch())
-      .count();
-}
-
 }  // namespace
 
 void OpenAddAttack(user::User& user, const int32_t chain_skill_id,
@@ -86,7 +79,7 @@ AttackGate TakeAddAttack(user::User& user, const int32_t chain_skill_id,
     return AttackGate{.result = AttackGateResult::kRefuse,
                       .reason = "follow-up hit not after the one before"};
   }
-  if (SteadyMillis(now) > deadline) {
+  if (util::SteadyMillis(now) > deadline) {
     return AttackGate{.result = AttackGateResult::kRefuse,
                       .reason = "follow-up hit after its window"};
   }

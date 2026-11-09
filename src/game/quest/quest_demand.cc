@@ -17,11 +17,13 @@
 #include "game/character/character_data.h"
 #include "game/inventory/inventory.h"
 #include "game/item/item_slot.h"
+#include "game/job/job.h"
 #include "game/skill/skill.h"
 #include "game/skill/skill_id.h"
 #include "game/skill/skill_level.h"
 #include "game/stat/temporary_stat.h"
 #include "util/ascii.h"
+#include "util/time.h"
 #include "wz/field_info.h"
 #include "wz/quest_info.h"
 #include "wz/skill_info.h"
@@ -33,7 +35,6 @@ namespace {
 
 using character::CharacterData;
 
-constexpr int64_t kMillisPerMinute = 60'000;
 // CQuestMan::CheckStartDemand 0xBFA120: done on weekday w, back in 8 - w days
 constexpr int64_t kWeeklyRepeatReopenBase = 8;
 // CQuestMan::CheckStartDemand 0xBFA120: done on Sunday (w = 0), back in 1 day
@@ -43,8 +44,6 @@ constexpr size_t kDateMinuteDigits = 12;
 constexpr size_t kDateHourDigits = 10;
 constexpr int64_t kDateHourScale = 100;
 constexpr int64_t kDateFieldScale = 100;
-// QuestRecord value: each mob demand's kill count is 3 digits in list order
-constexpr size_t kMobCountDigits = 3;
 
 constexpr auto kStartDemandKeys = std::to_array<std::string_view>({
     "npc",           "lvmin",
@@ -90,8 +89,6 @@ constexpr auto kCompleteDemandKeys = std::to_array<std::string_view>({
 constexpr int32_t kFieldOptTeleportItemLimit = 0x40;
 // get_job_category: job % 1000 / 100 is 9 for the GM jobs
 constexpr int32_t kGmJobCategory = 9;
-constexpr int32_t kJobRaceDivisor = 1000;
-constexpr int32_t kJobBranchDivisor = 100;
 // SubJobFlags is a bit per sub job (1 explorer, 2 dual blade)
 constexpr int16_t kSubJobFlagBits = 32;
 // CQuestMan::CheckStartDemand 0xBFA120 infoex cond: 0 equal, 1 and 2 numeric
@@ -176,8 +173,8 @@ bool InDateWindow(const wz::QuestDemand& demand, const int64_t now) {
 bool CanRepeat(const wz::QuestDemand& demand,
                const character::QuestComplete& done, const int64_t now) {
   if (demand.property["interval"].valid()) {
-    return done.completed_at +
-               (static_cast<int64_t>(demand.interval()) * kMillisPerMinute) <=
+    return done.completed_at + (static_cast<int64_t>(demand.interval()) *
+                                util::kMillisPerMinute) <=
            now;
   }
   const int64_t done_day = DayNumber(done.completed_at);
@@ -336,7 +333,8 @@ bool CheckCommonDemand(const wz::QuestDemand& demand,
     return false;
   }
   if (!demand.jobs.empty() &&
-      stat.job % kJobRaceDivisor / kJobBranchDivisor != kGmJobCategory &&
+      stat.job % job::kJobRaceDivisor / job::kJobBranchDivisor !=
+          kGmJobCategory &&
       std::ranges::find(demand.jobs, static_cast<int32_t>(stat.job)) ==
           demand.jobs.end()) {
     return false;

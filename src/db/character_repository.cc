@@ -27,27 +27,6 @@ namespace {
 // Not a server code. Fails the transaction, so neither owner is half written
 constexpr uint32_t kErrorStaleTrunk = 101;
 
-template <typename Row, typename... Params>
-Result<std::vector<Row>> QueryRows(Connection& connection, const StatementId id,
-                                   const Params&... params) {
-  auto rows = connection.statement(id).Query(params...);
-  if (!rows) {
-    return std::unexpected(std::move(rows.error()));
-  }
-  std::vector<Row> result;
-  while (true) {
-    Row row;
-    auto found = rows->NextRow(row);
-    if (!found) {
-      return std::unexpected(std::move(found.error()));
-    }
-    if (!*found) {
-      return result;
-    }
-    result.push_back(std::move(row));
-  }
-}
-
 template <typename Row>
 Status InsertRows(Connection& connection, const StatementId id,
                   const std::vector<Row>& rows) {

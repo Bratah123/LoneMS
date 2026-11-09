@@ -22,6 +22,7 @@
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
 #include "user/user.h"
+#include "util/numeric.h"
 #include "util/time.h"
 #include "wz/skill_info.h"
 
@@ -33,7 +34,6 @@ using stat::CharacterTemporaryStat;
 
 // OnKeyDownSkillEnd 0x1503BB0: cost = tKeyDown * x / 600 * MHP / 100
 constexpr int64_t kFinalCutFullGauge = 600;
-constexpr int64_t kPercent = 100;
 // The SkillValues slot of 4341052 holding its last body attack's millis
 constexpr size_t kAsuraLastHitValue = 0;
 // The SkillValues slot of 4341002 holding the HP its gate priced
@@ -58,7 +58,7 @@ constexpr size_t kFinalCutCostValue = 0;
                                         const wz::SkillLevelData& data,
                                         const int64_t keydown) {
   return keydown * data.x() / kFinalCutFullGauge * user.basic_stat().mhp /
-         kPercent;
+         util::kPercent;
 }
 
 }  // namespace

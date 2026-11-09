@@ -21,20 +21,6 @@ namespace lonems::wz {
 
 namespace {
 
-std::optional<int32_t> ParseImageId(std::string_view name) {
-  if (!name.ends_with(".img")) {
-    return std::nullopt;
-  }
-  name.remove_suffix(4);
-  int32_t value = 0;
-  const auto [end, error] =
-      std::from_chars(name.data(), name.data() + name.size(), value);
-  if (error != std::errc{} || end != name.data() + name.size()) {
-    return std::nullopt;
-  }
-  return value;
-}
-
 // CNpcTemplate::RegisterNpc 0xB71910 reads actions from Npc/<info/link>.img
 WzProperty ActionImage(const WzPackage& npc_wz, const WzProperty image) {
   const std::string_view link = image["info"]["link"].GetString();

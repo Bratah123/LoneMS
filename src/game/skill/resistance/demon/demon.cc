@@ -18,6 +18,7 @@
 #include "game/skill/skill_id.h"
 #include "game/stat/basic_stat.h"
 #include "user/user.h"
+#include "util/numeric.h"
 #include "util/rng.h"
 #include "wz/skill_info.h"
 
@@ -35,7 +36,6 @@ constexpr std::array kDemonLashSkills = {
 };
 // One kill orb, the extra Max Fury orb and the Curse of Fury orb
 constexpr size_t kMaxFuryOrbsPerMob = 3;
-constexpr int64_t kPercent = 100;
 
 [[nodiscard]] int32_t Roll(const field::Field& field, const int32_t low,
                            const int32_t high) {
@@ -130,7 +130,7 @@ LONEMS_SKILL_EVENT(SkillId::kDSlayerJrFuryUnleashed,
       RollSkillProp(*field, curse_of_fury.data().prop())) {
     curse = true;
     user.IncHp(static_cast<int32_t>(int64_t{user.basic_stat().mhp} *
-                                    curse_of_fury.data().x() / kPercent));
+                                    curse_of_fury.data().x() / util::kPercent));
   }
   const auto now = std::chrono::steady_clock::now();
   const auto first_hit = std::ranges::find_if(
@@ -173,6 +173,13 @@ LONEMS_SKILL_EVENT(SkillId::kDSlayerJrFuryUnleashed,
 LONEMS_SKILL_EVENT(SkillId::kDSlayerJrFuryUnleashed,
                    SkillEvent::kForceAtomArrived) {
   IncFury(user, event.force_atom_arrived.value);
+}
+
+bool HitAny(const combat::AttackResult& result) {
+  return std::ranges::any_of(result.target_list(),
+                             [](const combat::AttackTargetResult& target) {
+                               return target.damage > 0;
+                             });
 }
 
 }  // namespace lonems::game::skill

@@ -36,7 +36,6 @@ namespace {
 
 using stat::CharacterTemporaryStat;
 
-constexpr int64_t kPercent = 100;
 // get_boss_damR 0xD0AF10 adds AdvancedBless +2720 as boss damage while n is set
 constexpr size_t kAdvancedBlessBossDamageExtra = 0;
 // SecondaryStat+9972 HeavensDoor n, which no client code reads
@@ -62,13 +61,6 @@ constexpr auto kVengeanceOfAngelSkills = std::to_array<SkillId>({
     SkillId::kBishopHeroWill,
     SkillId::kBishopRighteouslyIndignant,
 });
-
-void HealPercentOfMax(user::User& user, const int64_t percent) {
-  const int64_t amount = int64_t{user.basic_stat().mhp} * percent / kPercent;
-  if (amount > 0 && !user.dead()) {
-    user.IncHp(util::ClampToInt32(amount));
-  }
-}
 
 // Advanced Blessing's text: it stacks with every buff but Bless
 void ResetBless(user::User& target, const wz::SkillEntry&, int32_t) {

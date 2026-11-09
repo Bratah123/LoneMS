@@ -7,6 +7,16 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
 
+option(LONEMS_CCACHE "Compile through ccache when it is installed" ON)
+if (LONEMS_CCACHE)
+    file(GLOB LONEMS_CCACHE_HINTS "$ENV{LOCALAPPDATA}/Microsoft/WinGet/Packages/Ccache.Ccache_*/ccache-*")
+    find_program(LONEMS_CCACHE_PROGRAM ccache HINTS ${LONEMS_CCACHE_HINTS})
+    if (LONEMS_CCACHE_PROGRAM)
+        set(CMAKE_C_COMPILER_LAUNCHER ${LONEMS_CCACHE_PROGRAM})
+        set(CMAKE_CXX_COMPILER_LAUNCHER ${LONEMS_CCACHE_PROGRAM})
+    endif ()
+endif ()
+
 include(FetchContent)
 FetchContent_Declare(
     asio
@@ -188,6 +198,7 @@ add_library(lonems_core OBJECT
     src/game/item/item_use.cc
     src/game/item/zero_weapon.cc
     src/game/mob/mob.cc
+    src/game/mob/channel_stats.cc
     src/game/monster_book/monster_book.cc
     src/game/mob/mob_behavior.cc
     src/game/mob/mob_skill.cc
@@ -201,6 +212,10 @@ add_library(lonems_core OBJECT
     src/game/job/job_event.cc
     src/game/job/job_remote_view.cc
     src/game/skill/cygnus/cygnus.cc
+    src/game/skill/cygnus/flame_wizard/flame_wizard.cc
+    src/game/skill/cygnus/flame_wizard/flame_wizard2.cc
+    src/game/skill/cygnus/flame_wizard/flame_wizard3.cc
+    src/game/skill/cygnus/flame_wizard/flame_wizard4.cc
     src/game/skill/cygnus/noblesse.cc
     src/game/skill/cygnus/soul_fighter/soul_fighter.cc
     src/game/skill/cygnus/soul_fighter/soul_fighter2.cc
@@ -629,6 +644,17 @@ if (LONEMS_TESTKIT AND EXISTS "${CMAKE_SOURCE_DIR}/testkit/testkit_commands.cc")
     target_sources(lonems_core PRIVATE ${LONEMS_TESTKIT_SOURCES})
     set_source_files_properties(${LONEMS_TESTKIT_SOURCES} PROPERTIES
         COMPILE_DEFINITIONS "LONEMS_TESTKIT_DIR=\"${CMAKE_SOURCE_DIR}/testkit\"")
+endif ()
+
+option(LONEMS_UNITY "Compile lonems_core in unity batches" ON)
+set(LONEMS_UNITY_BATCH_SIZE 8 CACHE STRING "Source files per lonems_core unity batch")
+if (LONEMS_UNITY)
+    set_target_properties(lonems_core PROPERTIES
+        UNITY_BUILD ON
+        UNITY_BUILD_BATCH_SIZE ${LONEMS_UNITY_BATCH_SIZE}
+    )
+    # A batch includes each .cc like a header, so GCC flags its file-local types
+    target_compile_options(lonems_core PRIVATE $<$<CXX_COMPILER_ID:GNU>:-Wno-subobject-linkage>)
 endif ()
 
 add_executable(LoneMS src/main.cc)

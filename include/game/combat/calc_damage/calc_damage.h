@@ -485,8 +485,8 @@ struct MDamageMob {
   int32_t mob_zone_out_rate = 0;
   // MobStat +168, the ice count of the Speed status
   int32_t freeze_count = 0;
-  // MobStat +948, the ElementDarkness member 12121002 reads
-  bool element_darkness_flag = false;
+  // MobStat +948 nEmber, which 12121002's x bonus tests for nonzero
+  bool ember = false;
   // MobStat +1052, the DarkLightning owner, read even while n is 0
   int32_t dark_lightning_owner_character_id = 0;
 };
