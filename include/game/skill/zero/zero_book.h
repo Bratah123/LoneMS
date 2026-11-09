@@ -24,6 +24,10 @@ namespace lonems::game::skill {
 void OnUserCreateAuraByGrenade(
     user::User& user, const combat::CreateAuraByGrenadeRequest& request,
     std::chrono::steady_clock::time_point now);
+// CP 260 from 0x148F050: Wind Striker sets a Wind Cutter twister walking
+[[nodiscard]] bool OnUserSetMoveGrenade(
+    user::User& user, const combat::SetMoveGrenadeRequest& request,
+    std::chrono::steady_clock::time_point now);
 
 }  // namespace lonems::game::skill
 

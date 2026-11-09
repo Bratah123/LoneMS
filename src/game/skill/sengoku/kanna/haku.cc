@@ -45,7 +45,7 @@ using stat::CharacterTemporaryStat;
 constexpr int64_t kPercent = 100;
 // 42101002's SkillValues: the last accepted CP 521, steady ms
 constexpr size_t kLastActionSetValue = 0;
-// sub_1489060 adds ChangeFoxMan n to nTotalDAMr. v176 sends 0
+// CUserLocal_ApplyChangeFoxManDamR adds n to nTotalDAMr. v176 sends 0
 constexpr int32_t kChangeFoxManNoDamR = 0;
 // 42101002's SkillValues: 1 + the upgraded byte of the FoxMan as placed
 constexpr size_t kFoxManUpgradedValue = 1;
@@ -289,7 +289,7 @@ int32_t GetFoxManActionSetSkill(const uint32_t action_set,
   if (!upgraded) {
     return set->skill_id;
   }
-  // sub_8B7F80 maps only the four 4210 action set skills
+  // get_foxman_upgraded_action_set_skill maps only the four 4210 skills
   constexpr std::array<std::pair<SkillId, SkillId>, 4> kUpgrades = {{
       {SkillId::kKanna2HakuGift, SkillId::kKanna4HakuGift},
       {SkillId::kKanna2Foxfire, SkillId::kKanna4Foxfire},

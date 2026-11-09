@@ -149,7 +149,7 @@ constexpr std::array<TemporaryStatRepeat, 5> kTemporaryStatRepeats = {{
      .stat = stat::CharacterTemporaryStat::kHiddenPossession},
 }};
 
-// sub_154B180 0x154B1A0: a 42111007 attack key waits 210 ms after the last
+// TryDoingSiegeMelee 0x154B1AA: a 42111007 key waits 210 ms after the last
 constexpr std::chrono::milliseconds kDemonFuryAttackInterval{210};
 
 // tSubTime (SKILLLEVELDATA +492), the gap between two repeat attacks
@@ -868,7 +868,7 @@ void DecodeMistTail(net::InPacket& packet, AttackRequest& request) {
   request.erupted_area_count = count;
 }
 
-// sub_15228E0: u8 n, n x (u32 drop id, u16), then a u16, all after the dragon
+// TryDoingDropTargetAttack: u8 n, n x (u32 drop, u16), u16, after the dragon
 void DecodeSoulShearTail(net::InPacket& packet, AttackRequest& request) {
   constexpr size_t kDropEntryBytes = sizeof(uint32_t) + sizeof(uint16_t);
   if (!IsSoulShearSkill(request.skill_id) || packet.remaining() == 0) {
@@ -1462,6 +1462,13 @@ AttackReach GetAttackReach(const wz::SkillLevelData& skill) {
            std::max(std::abs(skill.lt_x()), std::abs(skill.rb_x())),
       .y = constants::kAttackRangeY +
            std::max(std::abs(skill.lt_y()), std::abs(skill.rb_y()))};
+}
+
+bool IsAngledBladeSkill(const int32_t skill_id) {
+  return skill_id == skill::SkillIdValue(
+                         skill::SkillId::kZero3GrandRollingCrossBlade) ||
+         skill_id == skill::SkillIdValue(
+                         skill::SkillId::kZero3AdvancedRollingAssaultBlade);
 }
 
 int64_t GetMaxMobDamage(const wz::MobTemplate& mob, const int8_t attack_index) {

@@ -581,6 +581,8 @@ class User : public std::enable_shared_from_this<User> {
   [[nodiscard]] ActiveLookChange SetActiveDamageSkin(
       int32_t skin, std::chrono::steady_clock::time_point now);
   [[nodiscard]] int32_t active_damage_skin() const;
+  // Writes QR 7291 (LP 58) before LP 479, so the client's CP 120 is a no-op
+  [[nodiscard]] DamageSkinChange SetDamageSkin(int32_t skin);
   // CUser::SetCustomizeEffect 0x141F560 for CP 569, kept in QR 7292
   [[nodiscard]] ActiveLookChange SetCustomizeEffect(
       int32_t item_id, int32_t position,
@@ -1405,6 +1407,10 @@ class User : public std::enable_shared_from_this<User> {
   // A grenade of this user's in the air, or null
   [[nodiscard]] const game::combat::Grenade* FindGrenade(uint32_t key) const {
     return grenades_.Find(key);
+  }
+  bool SetMoveGrenade(uint32_t key, int32_t speed_x,
+                      std::chrono::steady_clock::time_point now) {
+    return grenades_.SetMove(key, speed_x, now);
   }
   // Wears a bag copy, also an unchangeable one WearEquipItem 0x713670 refuses
   [[nodiscard]] bool WearEquip(int32_t item_id);

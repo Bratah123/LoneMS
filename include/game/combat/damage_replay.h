@@ -85,13 +85,13 @@ enum class CalcDamageCallSite : uint8_t {
   // TryDoingShootAttack 0x14F7F6D: star 5, no soul, boss, party or time
   kShootMagic,
   kMagic,
-  // TryDoingJaguarSkill 0xD5E630 and sub_D58C50 on the owner's +0
+  // TryDoingJaguarSkill 0xD5E630 and AttackToTargetMob on the owner's +0
   kJaguar,
-  // sub_1520C30 0x1521615: nMobCount 1, star 5, no soul, boss or add attack
+  // TryDoingMeleeAttackOnMob 0x1521615: nMobCount 1, star 5, no soul or boss
   kBeastTamerHawk,
   // OnSoulBombAttack 0x154516D: star 5, no soul, boss, party or keydown
   kSoulBomb,
-  // sub_15228E0 0x152360A: Soul Bomb's literals with its rolled nAction
+  // TryDoingDropTargetAttack 0x152360A: Soul Bomb's literals, rolled nAction
   kSoulShear,
 };
 // The sender of an attack of this type, magic when it calls MDamageForPvM
@@ -132,7 +132,7 @@ struct AttackReplayInput {
   MDamageInput magic_input;
   // The attacker's BasicStat, for the set OptionToMob table (+204)
   const stat::BasicStat* basic = nullptr;
-  // ApplyItemOption 0x14DC9A0 alone, for the senders with no sub_14DCF60
+  // ApplyItemOption 0x14DC9A0 alone, for senders with no ApplySocketOption
   const stat::AttackItemOption* item_option = nullptr;
   // CalcDamage_ApplyDamageByEquipUpgrade 0x95C9F0 reads CharacterData +3527
   const stat::EquipUpgradeCounts* equip_upgrade = nullptr;

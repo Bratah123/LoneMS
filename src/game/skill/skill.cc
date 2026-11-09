@@ -83,8 +83,9 @@ constexpr auto kResistancePartySkills = std::to_array<SkillId>({
     SkillId::kMechanic4ForLiberty,
 });
 
-// The Skill.wz text of 42121053: only the party's Sengoku members, as Hayato's
+// 41121053 and 42121053: the party copy goes to Sengoku members only
 constexpr auto kSengokuPartySkills = std::to_array<SkillId>({
+    SkillId::kHayato4PrincessVow,
     SkillId::kKanna4PrincessVow,
 });
 

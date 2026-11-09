@@ -14,6 +14,7 @@
 #include "game/skill/zero/zero_book.h"
 #include "net/packet.h"
 #include "net/packet_handler.h"
+#include "net/packets/user/user_remote_packet.h"
 #include "server/channel/channel_server.h"
 #include "user/user.h"
 #include "util/log.h"
@@ -264,6 +265,26 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserCreateAuraByGrenade) {
   }
   game::skill::OnUserCreateAuraByGrenade(client, request,
                                          std::chrono::steady_clock::now());
+}
+
+// CGrenade::SetMove 0x8D99E0
+LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserSetMoveGrenade) {
+  game::field::Field* field = client.field();
+  if (field == nullptr) {
+    return;
+  }
+  game::combat::SetMoveGrenadeRequest request;
+  if (!request.Decode(packet)) {
+    util::LogWarn("[Channel] {} grenade move malformed", client.character_id());
+    return;
+  }
+  if (!game::skill::OnUserSetMoveGrenade(client, request,
+                                         std::chrono::steady_clock::now())) {
+    return;
+  }
+  field->user_pool().Broadcast(net::packets::user_remote::UserSetMoveGrenade(
+                                   client.character_id(), request),
+                               &client);
 }
 
 }  // namespace lonems::server

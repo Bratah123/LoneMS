@@ -56,7 +56,7 @@ constexpr uint32_t kPercentRoll = 100;
 constexpr int32_t kPercentScale = 100;
 // dbl_1AC7C30, the divisor of the PowerTransferGauge share
 constexpr double kPercentDouble = 100.0;
-// dbl_1B0B070, the float 0.01 sub_14AA350 scales Blossom Barrier's x by
+// dbl_1B0B070, the float 0.01 Blossom Barrier's x is scaled by (0x14AA350)
 constexpr double kBlossomBarrierRate = 0.009999999776482582;
 // ComboBarrier n and the Achilles x are permille of the damage kept
 constexpr int32_t kPermilleScale = 1000;
@@ -934,30 +934,38 @@ namespace {
              : 0;
 }
 
-// is_powerguard_applied outside PvP for job 53x / 501 with no PowerGuard n
-[[nodiscard]] bool IsCounterCrushApplied(const SetDamagedUser& user,
+// is_powerguard_applied 0xCDFF80 outside PvP for 53x / 501 and 41xx / 4001
+[[nodiscard]] bool IsCounterGuardApplied(const SetDamagedUser& user,
                                          const MobHitRandoms& randoms) {
-  if (!job::IsCannonShooterJob(user.job)) {
+  const bool cannon = job::IsCannonShooterJob(user.job);
+  if (!cannon && !IsResWarriorJob(user.job)) {
     return false;
   }
   const LearnedSkill counter =
-      Skill(user, SkillId::kCannonShooter3CounterCrush);
+      Skill(user, cannon ? SkillId::kCannonShooter3CounterCrush
+                         : SkillId::kHayato4Counterattack);
   if (!counter.learned() ||
       !skill::IsCorrectWeaponType(*counter.entry, user.weapon_type,
                                   user.sub_weapon_type)) {
     return false;
   }
   int32_t chance = counter.data().prop();
-  for (const SkillId add : {SkillId::kCannonShooter4PirateSpirit,
-                            SkillId::kCannonShooter3ReinforcedCannon}) {
-    if (const LearnedSkill learned = Skill(user, add); learned.learned()) {
-      chance = util::AddWrapped(chance, learned.data().prop());
+  if (cannon) {
+    for (const SkillId add : {SkillId::kCannonShooter4PirateSpirit,
+                              SkillId::kCannonShooter3ReinforcedCannon}) {
+      if (const LearnedSkill learned = Skill(user, add); learned.learned()) {
+        chance = util::AddWrapped(chance, learned.data().prop());
+      }
     }
   }
   return randoms[kGuardRandom] % kPercentRoll < static_cast<uint32_t>(chance);
 }
 
 }  // namespace
+
+bool IsCounterGuardSkill(const int32_t skill_id) {
+  return skill_id == SkillIdValue(SkillId::kHayato4Counterattack);
+}
 
 int32_t GetAchillesReduce(const SetDamagedUser& user, const int32_t damage) {
   const std::optional<AchillesSkill> achilles = GetAchillesSkill(user.job);
@@ -1117,7 +1125,7 @@ MobHitLoss GetMobHitLoss(const SetDamagedUser& user, const SetDamagedMob& mob,
       loss.support = MobHitLossSupport::kPowerGuard;
     }
   } else if (input.randoms != nullptr &&
-             IsCounterCrushApplied(user, *input.randoms)) {
+             IsCounterGuardApplied(user, *input.randoms)) {
     reduced = util::AddWrapped(reduced, base);
     loss.counter = true;
   }
@@ -1151,7 +1159,7 @@ MobHitLoss GetMobHitLoss(const SetDamagedUser& user, const SetDamagedMob& mob,
   // CalcDamage_ApplyDamageByEquipUpgrade 0x95C9F0 after the split keeps v247
   const int32_t lost = std::max(SubWrapped(input.damage, loss.reduced), 0);
   loss.hp = std::max(lost - loss.mp, 0);
-  // sub_14AA350 at 0x150CED8: x % of the base, which the client shows taken off
+  // GetBlossomBarrierDamageReduce at 0x150CED8: x % of the base, shown as cut
   if (user.blossom_barrier_x > 0) {
     const auto blossom =
         static_cast<int32_t>(static_cast<double>(user.blossom_barrier_x) *

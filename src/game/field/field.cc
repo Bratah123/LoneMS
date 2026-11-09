@@ -20,6 +20,7 @@
 #include <vector>
 
 #include "game/character/character_stat.h"
+#include "game/combat/calc_damage/set_damaged.h"
 #include "game/combat/combat.h"
 #include "game/combat/grenade.h"
 #include "game/constants/android_constants.h"
@@ -586,15 +587,19 @@ std::optional<combat::AttackResult> Field::OnUserAttack(
                                user.secondary_stat(), user.temporary_stats());
   const int64_t max_damage = combat::GetProvisionalMaxDamage(attacker, skill);
   combat::AttackReach reach = combat::GetAttackReach(skill);
+  if (combat::IsAngledBladeSkill(request.skill_id)) {
+    reach.y = std::max(reach.x, reach.y);
+    reach.x = reach.y;
+  }
   int32_t origin_x = user.position().x;
   int32_t origin_y = user.position().y;
   const combat::Grenade* grenade =
       request.grenade != 0 ? user.FindGrenade(request.grenade) : nullptr;
   if (grenade != nullptr && grenade->skill_id == request.skill_id) {
-    // CGrenade::Update 0x8DA3C0 moves a pass up to travel_x from the throw
+    // CGrenade::Update 0x8DA3C0 moves a pass by nX or its walk from the throw
     origin_x = grenade->x;
     origin_y = grenade->y;
-    reach.x += grenade->travel_x;
+    reach.x += combat::GetGrenadeReachX(*grenade, now);
   } else if (request.box_attack && IsTrackedB2BodySkill(request.skill_id)) {
     // TryDoingBox2DAttack 0x1549670 hits around the body, which User checked
     origin_x = request.box_x;
@@ -1558,7 +1563,12 @@ void Field::OnUserHitByMob(user::User& user, const combat::HitRequest& hit,
   } else {
     user.OnHit(hit.damage);
   }
-  if (hit.by_mob() && mob_in_reach && hit.reflect_damage > 0 && !user.dead()) {
+  // A counter guard reflects 0, yet its client attacks back on its own
+  const bool countered =
+      verified ? replay.loss && replay.loss->counter
+               : combat::IsCounterGuardSkill(hit.power_guard_skill_id);
+  if (hit.by_mob() && mob_in_reach && (hit.reflect_damage > 0 || countered) &&
+      !user.dead()) {
     game::skill::SkillEventData reflected;
     reflected.mob_hit_reflected = {
         .mob_id = hit.mob_id,
@@ -2128,7 +2138,7 @@ std::optional<ObjectId> Field::DropFromCharacter(
 }
 
 int32_t Field::GetDamageReduceAreaX(const user::User& user) const {
-  // sub_14AA350 asks GetAffectAreaByPoint 0x4BBB20 for 42111004 both times
+  // 0x14AA350 asks GetAffectAreaByPoint 0x4BBB20 for 42111004 both times
   constexpr int32_t kDamageReduceAreaSkill =
       skill::SkillIdValue(skill::SkillId::kKanna3BlossomBarrier);
   const FieldPoint at{.x = user.position().x, .y = user.position().y};

@@ -1015,7 +1015,7 @@ void LogMobSkillCoverage(const wz::MobInfo& mobs) {
       over_cap);
   for (const MissingMobSkillLevel& pair :
        std::span(missing).first(missing_kinds)) {
-    util::LogWarn(
+    util::LogInfo(
         "[MobSkill] MobSkill.img lacks ({}, {}), named by {} templates "
         "(first {})",
         pair.skill, pair.level, pair.templates, pair.first_template);

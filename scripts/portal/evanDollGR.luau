@@ -1,10 +1,14 @@
 --!strict
--- Golem's Temple Entrance (100040000), portal scr00: the door with the puppet on top (22556, 22559)
+-- Golem's Temple Entrance (100040000), portal scr00: the door with the puppet on top (22556, 22559), the Hayato 57129
 local story = require("lib/evan_story")
+local hayatoStory = require("lib/hayato_story")
 
 -- Chief Stan, who asked for 22556 and hears the report
 local chiefStan = 1012003
 
+if hayatoStory.golemTempleDoor(user) then
+	return
+end
 if story.isStarted(user, story.quest.eliminateTheGolems) then
 	user:warp(story.field.golemDollRoom, "out00")
 end

@@ -43,7 +43,7 @@ void OnJaguarChangeRequest(user::User& user, int32_t from, int32_t to);
 bool GiveJaguar(user::User& user, uint8_t riding_type);
 // Ends the LP 720 skill window and the LP 723 bonus attack the jaguar left
 void ClearJaguarTickets(user::User& user);
-// sub_D03720: 33121155 and its jaguar twin 33121255 share one cooltime
+// get_cooltime_checkskill 0xD03720: 33121255 shares 33121155's cooltime
 void ShareRampageCooltime(user::User& user, int32_t used_skill_id);
 // HAU 33111013 and Drill Salvo 33121016: the point near the user, room left
 [[nodiscard]] std::optional<std::string_view> CheckHuntingAreaCast(

@@ -201,7 +201,7 @@ LONEMS_SKILL_EVENT(SkillId::kKanna3SoulShear, SkillEvent::kAttackResolved) {
   }
 }
 
-// sub_15228E0 sends the cast even when FindDropInRect found no fragment
+// TryDoingDropTargetAttack sends the cast even with no fragment found
 LONEMS_ATTACK_GATE(SkillId::kKanna3SoulShear) {
   if (request.target_count > 0 &&
       FindSoulFragmentsInReach(user, request, skill).count == 0) {

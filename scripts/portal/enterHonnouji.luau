@@ -3,8 +3,9 @@
 local kanna = require("lib/kanna")
 local kannaJob = require("lib/kanna_advancement")
 local sengoku = require("lib/sengoku")
+local hayatoStory = require("lib/hayato_story")
 
-if sengoku.isHayato(user.job) and sengoku.hayato.enterHonnouji(user, portal) then
+if sengoku.isHayato(user.job) and hayatoStory.enterHonnouji(user, portal) then
 	return
 end
 if kannaJob.honnoujiTarget(user) ~= nil then

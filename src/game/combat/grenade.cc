@@ -2,9 +2,12 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <chrono>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <span>
 
 #include "game/combat/combat.h"
@@ -91,6 +94,47 @@ bool CreateAuraByGrenadeRequest::Decode(net::InPacket& packet) {
   return !packet.failed() && packet.remaining() == 0;
 }
 
+bool SetMoveGrenadeRequest::Decode(net::InPacket& packet) {
+  key = packet.Decode4();
+  walk_speed = std::bit_cast<double>(packet.Decode8());
+  end_x = static_cast<int32_t>(packet.Decode4());
+  left = packet.Decode1() != 0;
+  return !packet.failed() && packet.remaining() == 0 &&
+         std::isfinite(walk_speed);
+}
+
+bool IsMovableGrenadeSkill(const int32_t skill_id) {
+  return skill_id ==
+         skill::SkillIdValue(skill::SkillId::kZero4WindCutterTwister);
+}
+
+int32_t GetGrenadeSpeedX(const int32_t skill_id, const double walk_speed) {
+  if (skill_id !=
+          skill::SkillIdValue(skill::SkillId::kZero4StormBreakTwister) &&
+      skill_id != skill::SkillIdValue(
+                      skill::SkillId::kZero4AdvancedStormBreakTwister) &&
+      !IsMovableGrenadeSkill(skill_id)) {
+    return 0;
+  }
+  return static_cast<int32_t>(
+      std::lround(std::max(walk_speed, 0.0) * constants::kGrenadeWalkSpeedPx));
+}
+
+int32_t GetGrenadeReachX(const Grenade& grenade,
+                         const GrenadeClock::time_point now) {
+  if (grenade.speed_x <= 0 || now <= grenade.moving_since) {
+    return grenade.travel_x;
+  }
+  const int64_t walked_ms =
+      std::chrono::duration_cast<std::chrono::milliseconds>(
+          now - grenade.moving_since)
+          .count();
+  constexpr int64_t kMillisPerSecond = 1000;
+  return grenade.travel_x + static_cast<int32_t>(std::min<int64_t>(
+                                walked_ms * grenade.speed_x / kMillisPerSecond,
+                                std::numeric_limits<int32_t>::max()));
+}
+
 bool GrenadeSlots::Add(const Grenade& grenade) {
   if (count_ == grenades_.size() || Find(grenade.key) != nullptr) {
     return false;
@@ -124,6 +168,22 @@ bool GrenadeSlots::TakePass(const uint32_t key, const int32_t skill_id,
     }
     grenade.last_pass = now;
     grenade.mob_hits += std::max(targets, 0);
+    return true;
+  }
+  return false;
+}
+
+bool GrenadeSlots::SetMove(const uint32_t key, const int32_t speed_x,
+                           const GrenadeClock::time_point now) {
+  for (size_t i = 0; i < count_; ++i) {
+    Grenade& grenade = grenades_[i];
+    if (grenade.key != key) {
+      continue;
+    }
+    if (grenade.speed_x <= 0) {
+      grenade.moving_since = now;
+    }
+    grenade.speed_x = std::max(grenade.speed_x, speed_x);
     return true;
   }
   return false;

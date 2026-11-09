@@ -27,7 +27,7 @@ inline constexpr size_t kMaxAttackTargets = 15;
 inline constexpr size_t kMaxAttackHits = 15;
 // TryDoingMagicAttack 0x14FAE10 case 4 takes at most min(y, 10) mists
 inline constexpr size_t kMaxEruptedAreas = 10;
-// sub_15228E0 0x1522C56 aims at most min(attackCount, 20) fragments
+// TryDoingDropTargetAttack 0x1522C56 aims min(attackCount, 20) fragments
 inline constexpr size_t kMaxSoulShearDrops = 20;
 
 enum class AttackType : uint8_t {
@@ -140,7 +140,7 @@ struct AttackRequest {
   // KMST TryDoingMagicAttack 0x192A823: Myst Eruption's u8 n, n x u32 area id
   std::array<uint32_t, kMaxEruptedAreas> erupted_areas{};
   size_t erupted_area_count = 0;
-  // sub_15228E0: the FindDropInRect fragments it aims at, sent after the dragon
+  // TryDoingDropTargetAttack's FindDropInRect fragments, after the dragon
   bool has_soul_shear_drops = false;
   std::array<uint32_t, kMaxSoulShearDrops> soul_shear_drops{};
   size_t soul_shear_drop_count = 0;
@@ -691,6 +691,8 @@ struct AttackReach {
   int32_t y = 0;
 };
 [[nodiscard]] AttackReach GetAttackReach(const wz::SkillLevelData& skill);
+// TryDoingShootAttack 0x14F1E30 turns these blades' rects to any angle
+[[nodiscard]] bool IsAngledBladeSkill(int32_t skill_id);
 
 // get_stance_skill_id 0xC715B0: the skill a remote hit's stance shows
 [[nodiscard]] int32_t GetStanceSkillId(int32_t job, int32_t stance_reason);

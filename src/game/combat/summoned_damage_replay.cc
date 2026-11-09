@@ -43,7 +43,7 @@ constexpr int32_t kNoMasterySkill = 0;
 // SecondaryStat::GetPAD 0xD0C610: bShieldEquiped 0 from PDamageForSvM 0xD2B272
 constexpr bool kSummonedShieldEquipped = false;
 
-// sub_1495250 sends 42100010's die attack through the generic SvM path
+// TryDoingCharmSummonExplode's 42100010 die attack takes the SvM path
 bool IsReplayedDieAttack(const summoned::Summoned& summoned) {
   return summoned.die_attack_taken() &&
          summoned.skill_id() ==

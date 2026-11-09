@@ -1,10 +1,11 @@
 --!strict
 -- Honnou-ji Southern Grounds (807050501), portal in00, shared with Hayato: Kanna's way on to the Temple Plaza (57455)
+local hayatoAdvancement = require("lib/hayato_advancement")
 local kannaJob = require("lib/kanna_advancement")
 
 local quest = kannaJob.quest
 
-if kannaJob.isHayato(user) and kannaJob.hayato.southernGroundsPortal(user, portal) then
+if kannaJob.isHayato(user) and hayatoAdvancement.southernGroundsPortal(user, portal) then
 	return
 end
 if not kannaJob.isKanna(user) then

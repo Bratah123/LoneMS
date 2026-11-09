@@ -69,6 +69,10 @@ struct RemoteAttacker {
 // CUserRemote::OnDestroyGrenade 0x15685B0 (LP 563)
 [[nodiscard]] OutPacket UserDestroyGrenade(uint32_t character_id, uint32_t key);
 
+// CUserRemote::OnSetMoveGrenade 0x15685F0 (LP 568), the mover's CP 260
+[[nodiscard]] OutPacket UserSetMoveGrenade(
+    uint32_t character_id, const game::combat::SetMoveGrenadeRequest& request);
+
 // CUserRemote::OnDragonGlide 0x1568EB0 (LP 559): the vehicle only on a start
 [[nodiscard]] OutPacket UserDragonGlide(uint32_t character_id,
                                         game::constants::DragonGlideMode mode,

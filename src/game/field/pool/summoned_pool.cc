@@ -51,7 +51,7 @@ using summoned::SummonedClock;
 using summoned::SummonedEnterType;
 using summoned::SummonedLeaveType;
 
-// sub_D49200 sends left << 7 | 0x7F, a CP 505 with no action to play
+// CSummoned_TryDoingMobPull sends left << 7 | 0x7F, a CP 505 with no action
 constexpr uint8_t kSummonedSkillNoAction = 0x7F;
 // CSummoned::OnSkill 0xD51F60 plays the byte & 0x7F as the attack action
 constexpr uint8_t kSummonedSkillActionMask = 0x7F;
@@ -648,7 +648,7 @@ void SummonedPool::OnAttack(Field& field, user::User& owner,
                      owner.character_id(), target.mob_id);
       continue;
     }
-    // sub_D511F0 picks a bounded summon's mobs inside its rect, not its reach
+    // TryDoingAttack 0xD55C80 aims a bounded summon in its rect, not its reach
     const bool in_reach =
         attacker.bounds()
             ? attacker.bounds()->Contains(mob->x(), mob->y(),

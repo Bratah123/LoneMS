@@ -13,7 +13,7 @@ class CharacterData;
 
 namespace lonems::game::skill {
 
-// OnResultStealSkillList 0x16DF350 result, sub_16A90F0 notices 9994-9996
+// OnResultStealSkillList 0x16DF350 result, OffPhantomStealMode's notice
 enum class StealSkillListResult : uint32_t {
   kNoTarget = 0,
   kNotStealable = 1,
@@ -36,7 +36,7 @@ enum class ChangeStealMemoryType : uint8_t {
 [[nodiscard]] bool IsPhantomStealSkill(int32_t skill_id);
 // get_steal_memory_slot_count 0x6ACAF0, 0 outside job levels 1-4
 [[nodiscard]] int32_t GetStealMemorySlotCount(int32_t job_level);
-// sub_880CC0: get_job_level of the skill's job, -1 for none
+// get_skill_class_for_steal 0x880CC0: the job level, -1 for none
 [[nodiscard]] int32_t GetStealSkillJobLevel(int32_t skill_id);
 // CharacterData::IsSetStealMemory 0x1530420: in rows 1 to the memory's tier
 [[nodiscard]] bool IsSetStealMemory(const character::CharacterData& character,

@@ -41,6 +41,16 @@ enum class ActiveLookChange : uint8_t {
   kChanged,
 };
 
+enum class DamageSkinChange : uint8_t {
+  kChanged,
+  kUnchanged,
+  kInvalid,
+  kZero,
+  kBasicEff,
+};
+
+[[nodiscard]] std::string_view DamageSkinChangeName(DamageSkinChange change);
+
 struct CustomizeEffect {
   int32_t item_id = 0;
   std::string_view effect;

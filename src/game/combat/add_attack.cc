@@ -4,6 +4,7 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string_view>
 #include <tuple>
 #include <utility>
@@ -97,12 +98,16 @@ void RegisterPaidGrenade(const int32_t skill_id,
   PaidGrenades().push_back({.skill_id = skill_id, .take = take});
 }
 
-bool TakePaidGrenade(user::User& user, const int32_t skill_id,
-                     const std::chrono::steady_clock::time_point now) {
+std::optional<AttackReach> TakePaidGrenade(
+    user::User& user, const int32_t skill_id,
+    const std::chrono::steady_clock::time_point now) {
   const std::vector<PaidGrenade>& grenades = PaidGrenades();
   const auto found =
       std::ranges::find(grenades, skill_id, &PaidGrenade::skill_id);
-  return found != grenades.end() && found->take(user, skill_id, now);
+  if (found == grenades.end()) {
+    return std::nullopt;
+  }
+  return found->take(user, skill_id, now);
 }
 
 void ResetAddAttack(user::User& user, const int32_t skill_id,

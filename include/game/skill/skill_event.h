@@ -56,7 +56,7 @@ enum class SkillEvent : uint8_t {
   kSummonedRemoved,
   // Every field tick, before the user's temporary stats expire
   kFieldTick,
-  // A CP 111 hit that named a reflect, after its HP loss
+  // A CP 111 hit that named a reflect or countered, after its HP loss
   kMobHitReflected,
   // A CP 111 hit by a mob that took no HP, before its relay
   kMobHitMissed,
@@ -170,7 +170,7 @@ struct SkillEventData {
     int32_t hp_before_hit = 0;
     // The CP 111 damage within the mob attack's bound, min(damage, HP) reads it
     int32_t hit_damage = 0;
-    // The replay's Counter Crush roll passed, or the hit was not replayed
+    // The replay's counter guard roll passed, or the hit was not replayed
     bool countered = false;
   };
   struct MobHitMissed {

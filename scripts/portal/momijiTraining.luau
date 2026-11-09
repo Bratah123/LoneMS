@@ -2,6 +2,7 @@
 -- Momijigaoka (807000000), portal in00, shared by the Sengoku classes: the Training Dojos
 local kanna = require("lib/kanna")
 local sengoku = require("lib/sengoku")
+local hayatoStory = require("lib/hayato_story")
 
 -- Adaptation 1-3 (57404-57406) and the dojo each one hunts in
 local dojos = {
@@ -10,7 +11,7 @@ local dojos = {
 	{ quest = kanna.quest.adaptation3, field = sengoku.field.trainingDojo3 },
 }
 
-if sengoku.isHayato(user.job) and sengoku.hayato.trainingDojo(user, portal) then
+if sengoku.isHayato(user.job) and hayatoStory.trainingDojo(user, portal) then
 	return
 end
 if kanna.isKanna(user) then

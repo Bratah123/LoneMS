@@ -42,7 +42,7 @@ using wz::SkillField;
 constexpr int32_t kPercent = 100;
 constexpr int64_t kMillisPerSecond = 1000;
 
-// _ZtlSecurePut_bZeroAuraStr_ 0x437B10 -> SS+12384, sub_14638D0 1 is caster
+// 0x437B10 -> SS+12384, CUser::ShowAffectedSkillAni reads 1 as the caster
 constexpr size_t kZeroAuraModeExtra = 0;
 constexpr int32_t kZeroAuraCaster = 1;
 constexpr int32_t kZeroAuraMember = 0;

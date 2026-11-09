@@ -1,5 +1,5 @@
 --!strict
--- The Sengoku fields, NPCs and portals Kanna and Hayato share, with the Hayato branch points
+-- The Sengoku fields, NPCs and portals Kanna and Hayato share
 local sengoku = {}
 
 sengoku.kNotStarted = 0
@@ -68,54 +68,5 @@ sengoku.npc = {
 	sakuno = 9130021,
 	sakunoHonnouji = 9130071,
 }
-
-export type HayatoFieldHook = (user: User, field: Field) -> boolean
-export type HayatoPortalHook = (user: User, portal: Portal) -> boolean
-
--- The Hayato branch of a shared field or portal script, built by the Hayato line: true once handled
-local function fieldNotYetBuilt(_user: User, _field: Field): boolean
-	return false
-end
-
-local function portalNotYetBuilt(_user: User, _portal: Portal): boolean
-	return false
-end
-
-local function npcNotYetBuilt(_npc: Npc, _user: User): boolean
-	return false
-end
-
-export type HayatoNpcHook = (npc: Npc, user: User) -> boolean
-
-export type HayatoHooks = {
-	-- The npc scripts of the shared Momijigaoka cast, before their Kanna steps
-	npcTalk: HayatoNpcHook,
-	-- hayatoJobChange, 807040000: the 4001 -> 4100 job change
-	jobChange: HayatoFieldHook,
-	-- momiji_Enter, 807000000
-	momijigaokaEnter: HayatoFieldHook,
-	-- q57104portal, 807040000 / 807040100 east00
-	hillsidePortal: HayatoPortalHook,
-	-- momijiTraining, 807000000 in00
-	trainingDojo: HayatoPortalHook,
-	-- enterHonnouji, 807020100 north00
-	enterHonnouji: HayatoPortalHook,
-	-- q57141p, 807050200 west00 and 807050204 out00
-	honnoujiPortal: HayatoPortalHook,
-	-- q57141d, 807050201-807050204
-	honnoujiScene: HayatoFieldHook,
-}
-
-local hayato: HayatoHooks = {
-	npcTalk = npcNotYetBuilt,
-	jobChange = fieldNotYetBuilt,
-	momijigaokaEnter = fieldNotYetBuilt,
-	hillsidePortal = portalNotYetBuilt,
-	trainingDojo = portalNotYetBuilt,
-	enterHonnouji = portalNotYetBuilt,
-	honnoujiPortal = portalNotYetBuilt,
-	honnoujiScene = fieldNotYetBuilt,
-}
-sengoku.hayato = hayato
 
 return sengoku

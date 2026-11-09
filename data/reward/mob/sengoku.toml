@@ -25,6 +25,7 @@ id = 9421511  # Oda Scout, level 17
 entries = [
   { item = 2870537, min = 1, max = 1, prob = 1000 },  # Oda Scout Familiar
   { item = 4033272, min = 1, max = 1, prob = 400000, quest = 57408 },  # Scout's Report
+  { item = 4033306, min = 1, max = 1, prob = 400000, quest = 57110 },  # Familiar Seal Case
 ]
 
 [[mob]]
@@ -44,6 +45,7 @@ id = 9421514  # Oda Warrior, level 21
 entries = [
   { item = 2870531, min = 1, max = 1, prob = 1000 },  # Oda Warrior Familiar
   { item = 4033274, min = 1, max = 1, prob = 400000, quest = 57415 },  # Mysterious Foxtail
+  { item = 4033307, min = 1, max = 1, prob = 400000, quest = 57118 },  # Mysterious Foxtail
 ]
 
 [[mob]]

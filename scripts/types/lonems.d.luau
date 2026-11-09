@@ -201,6 +201,7 @@ declare class User
     function checkGuildCapacity(self): string
     function createAlliance(self, name: string): string
     function createInstance(self, name: string, fieldId: number?, withParty: boolean?): never
+    function damageSkin(self): number
     function delay(self, ms: number): boolean
     function directionInput(self, index: number): boolean
     function disbandAlliance(self): string
@@ -273,6 +274,7 @@ declare class User
     function scrollMonologue(self, text: string, align: number, speed: number, decTic: number, stayModal: boolean?): ()
     function setAllianceNotice(self, notice: string): string
     function setAndroidLook(self, id: number): boolean
+    function setDamageSkin(self, skin: number): "changed" | "unchanged" | "invalid" | "zero" | "basiceff"
     function setDirectionMode(self, set: boolean, delay: number?): ()
     function setFace(self, face: number): boolean
     function setFaceOff(self, itemId: number): boolean

@@ -150,6 +150,25 @@ LONEMS_COMMAND("honor", kTester, "<amount>",
                 ex.honor_level, ex.honor_exp_earned);
 }
 
+LONEMS_COMMAND("damageskin", kTester, "[skin]",
+               "Shows or sets the damage skin (QR 7291), with no item.") {
+  const std::span<const std::string_view> args = context.args();
+  user::User& user = context.user();
+  if (args.empty()) {
+    context.Reply("Damage skin {}, QR 7291 \"{}\".", user.active_damage_skin(),
+                  user.character_data().GetQuest(user::kDamageSkinQuestId));
+    return;
+  }
+  const std::optional<int32_t> skin =
+      args.size() == 1 ? ParseNumber<int32_t>(args[0]) : std::nullopt;
+  if (!skin) {
+    context.Reply("Usage: !damageskin [skin]");
+    return;
+  }
+  context.Reply("Damage skin {}: {}.", *skin,
+                user::DamageSkinChangeName(user.SetDamageSkin(*skin)));
+}
+
 LONEMS_COMMAND("wp", kTester, "<amount>", "Gains (or loses) Zero WP.") {
   const std::span<const std::string_view> args = context.args();
   const std::optional<int32_t> amount =

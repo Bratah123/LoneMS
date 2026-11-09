@@ -50,13 +50,13 @@ using skill::SkillId;
 constexpr int32_t kSoulDungeonFieldType = 96;
 // TryDoingMeleeAttack 0x14E54F9: nAttackDistance when it computes none
 constexpr int32_t kNoAttackDistance = -1;
-// TryDoingJaguarSkill 0xD5E630 and sub_D58C50 push nAttackDistance 0
+// TryDoingJaguarSkill and AttackToTargetMob 0xD58C50 push nAttackDistance 0
 constexpr int32_t kJaguarAttackDistance = 0;
 // TryDoingBodyAttack 0x151BC05: the nAction both P/MDamageForPvM calls get
 constexpr int32_t kBodyAttackAction = 0;
 // TryDoingBodyAttack pushes tKeyDown 0 at 0x151C2E1 and 0x151C16D
 constexpr int32_t kBodyAttackKeyDown = 0;
-// sub_1520C30 0x152151F pushes nMobCount 1 whatever it hit
+// TryDoingMeleeAttackOnMob 0x152151F pushes nMobCount 1 whatever it hit
 constexpr int32_t kBeastTamerHawkMobCount = 1;
 // The attack target byte carries CMob +2124 in its low seven bits
 constexpr uint8_t kCalcDamageStatIndexMask = 0x7F;
@@ -234,7 +234,7 @@ void SetItemOptionTotals(CalcDamageUser& user,
   user.item_ignore_target_def = option.ignore_target_def();
 }
 
-// Senders calling sub_14DCF60: not the box, Zero sub or Eka senders
+// Senders calling ApplySocketOption: not the box, Zero sub or Eka senders
 bool AddsSocketItemOptions(const AttackRequest& request) {
   return !request.box_attack && request.zero_tag == 0 &&
          !IsBeastTamerHawkAttackSkill(request.skill_id);
@@ -274,7 +274,7 @@ void RunPvM(const AttackReplayInput& input, const CalcDamageAttack& attack,
   CalcDamageMob mob;
   MDamageInput extra;
   MakeReplayTargetInputs(target, input.magic_input, input.basic, mob, extra);
-  // The shoot M call, sub_1520C30 and the soul senders push bBoss 0
+  // The shoot M call, TryDoingMeleeAttackOnMob and soul senders push bBoss 0
   if (input.site == CalcDamageCallSite::kShootMagic ||
       input.site == CalcDamageCallSite::kBeastTamerHawk ||
       IsSoulCallSite(input.site)) {
@@ -982,7 +982,7 @@ std::optional<int32_t> GetAttackDistance(const AttackReplayInput& input,
   const int32_t job = input.user.job;
   // TryDoingMeleeAttack 0x14E54F9 and TryDoingShootAttack 0x14F7D88
   const bool melee = request.type == AttackType::kMelee;
-  // TryDoingBox2DAttack 0x154A24B and sub_1520C30 0x15214A6 push -1
+  // TryDoingBox2DAttack 0x154A24B, TryDoingMeleeAttackOnMob 0x15214A6 push -1
   const bool computed =
       !input.magic && !request.box_attack &&
       input.site != CalcDamageCallSite::kBeastTamerHawk &&
@@ -1053,7 +1053,7 @@ AttackPostStep MakeAttackPostStep(const AttackReplayInput& input,
                                   const ReplayTarget& target) {
   const AttackRequest& request = *input.request;
   if (input.site == CalcDamageCallSite::kJaguar) {
-    // TryDoingJaguarSkill 0xD5E630, sub_D58C50: fixed damage, then vulnerable
+    // TryDoingJaguarSkill, AttackToTargetMob: fixed damage, then vulnerable
     AttackPostStep step;
     step.hit_count = request.hit_count;
     if (const wz::MobTemplate* mob =
@@ -1067,7 +1067,7 @@ AttackPostStep MakeAttackPostStep(const AttackReplayInput& input,
   const bool melee = request.type == AttackType::kMelee;
   const bool shoot = input.site == CalcDamageCallSite::kShootPhysical ||
                      input.site == CalcDamageCallSite::kShootMagic;
-  // 0x1516350 0x15420C0 0x1549670 sub_1520C30: no dec rate, upgrade, 0xD44070
+  // 0x1516350 0x15420C0 0x1549670 0x1520C30: no dec rate, upgrade, 0xD44070
   const bool bare_sender = IsForceAtomAttackSkill(request.skill_id) ||
                            request.area_dot || request.box_attack ||
                            input.site == CalcDamageCallSite::kBeastTamerHawk;

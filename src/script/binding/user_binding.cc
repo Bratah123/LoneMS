@@ -447,6 +447,19 @@ LONEMS_SCRIPT_METHOD(User, setSkin, "(self, skin: number) -> boolean") {
       ResolveUser(self, args.state()).SetSkin(static_cast<uint8_t>(skin)));
 }
 
+LONEMS_SCRIPT_METHOD(
+    User, setDamageSkin,
+    "(self, skin: number) -> \"changed\" | \"unchanged\" | \"invalid\" | "
+    "\"zero\" | \"basiceff\"") {
+  return args.Return(user::DamageSkinChangeName(
+      ResolveUser(self, args.state()).SetDamageSkin(args.CheckInt(1))));
+}
+
+LONEMS_SCRIPT_METHOD(User, damageSkin, "(self) -> number") {
+  return args.Return(static_cast<int64_t>(
+      ResolveUser(self, args.state()).active_damage_skin()));
+}
+
 LONEMS_SCRIPT_METHOD(User, setFace, "(self, face: number) -> boolean") {
   return args.Return(ResolveUser(self, args.state()).SetFace(args.CheckInt(1)));
 }

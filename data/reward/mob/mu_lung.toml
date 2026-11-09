@@ -326,6 +326,7 @@ entries = [
   { item = 2870201, min = 1, max = 1, prob = 1000 },  # Reindeer Familiar
   { item = 2385081, min = 1, max = 1, prob = 10000 },  # Reindeer Card
   { item = 4033275, min = 1, max = 1, prob = 400000, quest = 57442 },  # Oda Clan Seal
+  { item = 4033309, min = 1, max = 1, prob = 400000, quest = 57146 },  # Oda Clan Seal
 ]
 
 [[mob]]
@@ -427,6 +428,7 @@ entries = [
   { item = 2870243, min = 1, max = 1, prob = 1000 },  # Peach Monkey Familiar
   { item = 2386038, min = 1, max = 1, prob = 10000 },  # Peach Monkey Card
   { item = 4033275, min = 1, max = 1, prob = 400000, quest = 57442 },  # Oda Clan Seal
+  { item = 4033309, min = 1, max = 1, prob = 400000, quest = 57146 },  # Oda Clan Seal
 ]
 
 [[mob]]
@@ -480,6 +482,7 @@ entries = [
   { item = 2870245, min = 1, max = 1, prob = 1000 },  # Sage Cat Familiar
   { item = 2386045, min = 1, max = 1, prob = 10000 },  # Sage Cat Card
   { item = 4033276, min = 1, max = 1, prob = 400000, quest = 57444 },  # Volatile Oda Clan Seal
+  { item = 4033310, min = 1, max = 1, prob = 400000, quest = 57148 },  # Volatile Oda Clan Seal
 ]
 
 [[mob]]

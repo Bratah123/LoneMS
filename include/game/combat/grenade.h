@@ -55,6 +55,21 @@ struct CreateAuraByGrenadeRequest {
   [[nodiscard]] bool Decode(net::InPacket& packet);
 };
 
+// CP 260 from CGrenade::SetMove 0x8D99E0, sent when a Zero attack pushes it
+struct SetMoveGrenadeRequest {
+  uint32_t key = 0;
+  // 0x148F139: the pushing skill's float, SetMove -> TSecType<double> +72
+  double walk_speed = 0;
+  // 0x148F132: the pushing skill's distance, SetMove negates it going left
+  int32_t end_x = 0;
+  bool left = false;
+
+  [[nodiscard]] bool Decode(net::InPacket& packet);
+};
+
+// CUserRemote::OnSetMoveGrenade 0x1568674 moves only a Wind Cutter twister
+[[nodiscard]] bool IsMovableGrenadeSkill(int32_t skill_id);
+
 // One grenade in the air (client CGrenade), owned by its thrower
 struct Grenade {
   uint32_t key = 0;
@@ -74,7 +89,16 @@ struct Grenade {
   int32_t y = 0;
   // CGrenade::Init 0x8DB580 -> +68: nX of horizontal travel, which Update uses
   int32_t travel_x = 0;
+  // CGrenade+72 walk speed in px/s, 0 while the grenade stands still
+  int32_t speed_x = 0;
+  GrenadeClock::time_point moving_since;
 };
+
+// CGrenade::Init 0x8DB9FA: a 101120203 / 101120205 twister walks at its t
+[[nodiscard]] int32_t GetGrenadeSpeedX(int32_t skill_id, double walk_speed);
+// The farthest a pass or drop may lie from the throw point, horizontally
+[[nodiscard]] int32_t GetGrenadeReachX(const Grenade& grenade,
+                                       GrenadeClock::time_point now);
 
 // A grenade's Skill.wz time, seconds for most and ms for CGrenade::Init's few
 [[nodiscard]] std::chrono::milliseconds GrenadeLife(int32_t skill_id,
@@ -96,6 +120,8 @@ class GrenadeSlots {
                               int32_t targets, GrenadeClock::time_point now);
   // CGrenade::Update 0x8DA61C ends a reflect bomb once its hits reach the cap
   [[nodiscard]] bool IsSpent(uint32_t key) const;
+  // CGrenade::SetMove 0x8D99E0 sets a twister walking, false without the key
+  bool SetMove(uint32_t key, int32_t speed_x, GrenadeClock::time_point now);
   // The key of a live grenade whose Bomb attacks with this skill, removed
   [[nodiscard]] std::optional<uint32_t> TakeExplosion(
       int32_t explosion_skill_id, GrenadeClock::time_point now);

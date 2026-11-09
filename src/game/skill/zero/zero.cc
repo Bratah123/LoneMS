@@ -104,7 +104,7 @@ void RefuseTag(user::User& user, const std::string_view why) {
   user.SendStatChanged(character::cs::kHp);
 }
 
-// sub_6CDC20 0x6CDC20, with the client's TF only ever lowering the server's
+// CharacterData::TagZeroInfo 0x6CDC20, the client's TF only lowering ours
 void SwapForm(user::User& user, const int32_t mp, const int32_t sub_mp,
               const uint16_t send_fields) {
   const int64_t now = util::NowSteadyMillis();

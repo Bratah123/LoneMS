@@ -38,6 +38,7 @@
 #include "game/companion/companion.h"
 #include "game/constants/combat_constants.h"
 #include "game/constants/companion_constants.h"
+#include "game/constants/damage_skin_constants.h"
 #include "game/constants/enchant_constants.h"
 #include "game/constants/evan_constants.h"
 #include "game/constants/familiar_constants.h"
@@ -2759,7 +2760,13 @@ void User::OnThrowGrenade(const game::combat::ThrowGrenadeRequest& request,
     drop("not learned");
     return;
   }
-  if (std::abs(request.x - position_.x) > game::constants::kGrenadeThrowSlack ||
+  const bool proc = game::combat::IsProcRushBombSkill(request.skill_id);
+  // A throw an accepted attack paid for may land anywhere in its reach
+  const std::optional<game::combat::AttackReach> paid =
+      proc ? std::nullopt
+           : game::combat::TakePaidGrenade(*this, request.skill_id, now);
+  if (std::abs(request.x - position_.x) >
+          game::constants::kGrenadeThrowSlack + (paid ? paid->x : 0) ||
       std::abs(request.thrower_y - position_.y) >
           game::constants::kGrenadeThrowSlack) {
     drop("thrown away from the user");
@@ -2788,8 +2795,7 @@ void User::OnThrowGrenade(const game::combat::ThrowGrenadeRequest& request,
   }
   game::combat::ActiveSkillConsume consume{
       .result = game::combat::ConsumeResult::kOk};
-  if (!game::combat::IsProcRushBombSkill(request.skill_id) &&
-      !game::combat::TakePaidGrenade(*this, request.skill_id, now)) {
+  if (!proc && !paid) {
     consume = CheckActiveSkillConsume(*this, request.skill_id, resolved.level,
                                       now, true);
   }
@@ -2821,7 +2827,9 @@ void User::OnThrowGrenade(const game::combat::ThrowGrenadeRequest& request,
                               : 0,
           .x = request.x,
           .y = request.y,
-          .travel_x = std::max(data.x(), 0)})) {
+          .travel_x = std::max(data.x(), 0),
+          .speed_x = game::combat::GetGrenadeSpeedX(request.skill_id, data.t()),
+          .moving_since = now})) {
     drop("no free grenade slot");
     return;
   }
@@ -3967,9 +3975,27 @@ ActiveLookChange User::SetActiveNickItem(
   return ActiveLookChange::kChanged;
 }
 
+std::string_view DamageSkinChangeName(const DamageSkinChange change) {
+  switch (change) {
+    case DamageSkinChange::kChanged:
+      return "changed";
+    case DamageSkinChange::kUnchanged:
+      return "unchanged";
+    case DamageSkinChange::kInvalid:
+      return "invalid";
+    case DamageSkinChange::kZero:
+      return "zero";
+    case DamageSkinChange::kBasicEff:
+      return "basiceff";
+  }
+  return "invalid";
+}
+
 ActiveLookChange User::SetActiveDamageSkin(
     const int32_t skin, const std::chrono::steady_clock::time_point now) {
-  if (skin != 0 && skin != GetDamageSkin(*character_data_)) {
+  if (!game::constants::IsDamageSkin(skin) ||
+      (skin != game::constants::kDefaultDamageSkin &&
+       skin != GetDamageSkin(*character_data_))) {
     return ActiveLookChange::kRejected;
   }
   const int32_t shown = active_damage_skin();
@@ -4238,6 +4264,37 @@ bool User::TryTransferChannelRequest(
 
 int32_t User::active_damage_skin() const {
   return active_damage_skin_.value_or(GetDamageSkin(*character_data_));
+}
+
+DamageSkinChange User::SetDamageSkin(const int32_t skin) {
+  if (!game::constants::IsDamageSkin(skin)) {
+    util::LogWarn("[DamageSkin] {} refused damage skin {}, it has no art",
+                  character_id_, skin);
+    return DamageSkinChange::kInvalid;
+  }
+  if (game::job::IsZeroJob(character_data_->character_stat().job)) {
+    return DamageSkinChange::kZero;
+  }
+  if (character_data_->ex().basic_eff_damage_skin.damage_skin_id > 0) {
+    util::LogWarn("[DamageSkin] {} refused damage skin {}, BasicEff hides it",
+                  character_id_, skin);
+    return DamageSkinChange::kBasicEff;
+  }
+  if (skin == GetDamageSkin(*character_data_)) {
+    return DamageSkinChange::kUnchanged;
+  }
+  SetQuestRecord(kDamageSkinQuestId, std::to_string(skin));
+  active_damage_skin_ = skin;
+  last_damage_skin_change_ = std::chrono::steady_clock::now();
+  const net::OutPacket packet =
+      net::packets::user_pool::UserSetDamageSkin(*this);
+  if (field_ != nullptr) {
+    field_->user_pool().Broadcast(packet);
+  } else {
+    socket_->SendPacket(packet);
+  }
+  util::LogInfo("[DamageSkin] {} wears damage skin {}", character_id_, skin);
+  return DamageSkinChange::kChanged;
 }
 
 ActiveLookChange User::SetCustomizeEffect(
@@ -5994,7 +6051,7 @@ game::combat::AttackReplayInput User::MakeAttackReplayInput(
       session, *character_data_, basic_stat_, secondary_stat_,
       zero_sub ? *zero_sub_passive_skill_data_ : passive_skill_data_,
       temporary_stats_, skills, request, skill, count);
-  // The Zero sub senders pass a new empty mMicroBuffEndTime (sub_5B24F0)
+  // The Zero sub senders pass a new, empty mMicroBuffEndTime ZMap
   if (request.zero_tag == 0) {
     input.user.micro_buff_end_times =
         std::span(micro_buffs_).first(micro_buff_count_);

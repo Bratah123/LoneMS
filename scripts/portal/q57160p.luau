@@ -1,10 +1,11 @@
 --!strict
 -- Honnou-ji Temple Plaza (807050502), portal in00, shared with Hayato: Kanna's way into the temple, to Takigawa (57456)
+local hayatoAdvancement = require("lib/hayato_advancement")
 local kannaJob = require("lib/kanna_advancement")
 
 local quest = kannaJob.quest
 
-if kannaJob.isHayato(user) and kannaJob.hayato.templePlazaPortal(user, portal) then
+if kannaJob.isHayato(user) and hayatoAdvancement.templePlazaPortal(user, portal) then
 	return
 end
 if not kannaJob.isKanna(user) then

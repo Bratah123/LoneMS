@@ -130,43 +130,6 @@ type Dialog = { noEsc: boolean?, playerSpeaks: boolean?, flip: boolean?, boxChat
 
 local player: Dialog = { playerSpeaks = true }
 
-export type HayatoFieldHook = (user: User, field: Field) -> boolean
-export type HayatoPortalHook = (user: User, portal: Portal) -> boolean
-
-local function fieldNotYetBuilt(_user: User, _field: Field): boolean
-	return false
-end
-
-local function portalNotYetBuilt(_user: User, _portal: Portal): boolean
-	return false
-end
-
-export type HayatoHooks = {
-	-- q57149p, 250010504 in01
-	wellspringPortal: HayatoPortalHook,
-	-- q57149m, 807050300
-	wellspring: HayatoFieldHook,
-	-- q57158p, 807050500 in00
-	southernGatesPortal: HayatoPortalHook,
-	-- q57159p, 807050501 in00
-	southernGroundsPortal: HayatoPortalHook,
-	-- q57160p, 807050502 in00
-	templePlazaPortal: HayatoPortalHook,
-	-- q57160m, 807050503-807050505
-	temple: HayatoFieldHook,
-}
-
--- The Hayato branch of the shared 125-150 field and portal scripts, built by the Hayato line: true once handled
-local hayato: HayatoHooks = {
-	wellspringPortal = portalNotYetBuilt,
-	wellspring = fieldNotYetBuilt,
-	southernGatesPortal = portalNotYetBuilt,
-	southernGroundsPortal = portalNotYetBuilt,
-	templePlazaPortal = portalNotYetBuilt,
-	temple = fieldNotYetBuilt,
-}
-kannaJob.hayato = hayato
-
 function kannaJob.isKanna(user: User): boolean
 	local job = user.job
 	return job == kannaJob.job.kannaJr or math.floor(job / 100) == 42
@@ -955,5 +918,19 @@ function kannaJob.tadakatsu(npc: Npc, user: User): boolean
 		{ quest = kannaJob.quest.noLove, start = kannaJob.offerNoLove, waiting = "Take Lord Hideyoshi and Lord Ieyasu to Princess Sakuno in Momijigaoka." },
 	})
 end
+
+-- The talk helpers and spawn spots the Hayato twins of this line reuse
+kannaJob.sayPages = sayPages
+kannaJob.offer = offer
+kannaJob.finish = finish
+kannaJob.startAndComplete = startAndComplete
+kannaJob.runSteps = runSteps
+kannaJob.spawnSpot = {
+	yokaiSage = yokaiSageSpawn,
+	takigawa = takigawaSpawn,
+	takigawaNpc = takigawaNpcSpawn,
+	pursuerY = pursuerY,
+	pursuerXs = pursuerXs,
+}
 
 return kannaJob

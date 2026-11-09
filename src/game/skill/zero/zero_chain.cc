@@ -3,6 +3,7 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <tuple>
 #include <utility>
 
@@ -15,6 +16,7 @@
 #include "game/skill/skill_handler.h"
 #include "game/skill/skill_id.h"
 #include "game/skill/zero/zero.h"
+#include "game/stat/basic_stat.h"
 #include "user/user.h"
 #include "util/time.h"
 
@@ -29,6 +31,8 @@ constexpr int32_t kDualCombat = SkillIdValue(SkillId::kZeroJrDualCombat1270);
 constexpr int32_t kChainSkill = SkillIdValue(SkillId::kZero1MoonStrike);
 constexpr int64_t kFollowUpCountBase = 4;
 constexpr int64_t kTwisterParentBase = 4;
+// Above Wind Cutter's mobCount 8, the most twisters one attack throws
+constexpr int64_t kTwisterCountBase = 16;
 // The receive jitter a CP 311 assist window allows past its 3 s
 constexpr std::chrono::milliseconds kAssistSlack{300};
 // How long a parent hit's follow-up may take to arrive
@@ -64,12 +68,15 @@ constexpr auto kFollowUps = std::to_array<FollowUp>({
 struct TwisterParent {
   SkillId parent;
   std::array<SkillId, 2> twisters;
+  // TryDoingMeleeAttack 0x1580455 throws one at each mob, not one an attack
+  bool one_per_target = false;
 };
 // CUserLocal::ThrowGrenade 0x14CC4E0 throws these right after the attacks
 constexpr auto kTwisterParents = std::to_array<TwisterParent>({
     {.parent = SkillId::kZero4WindCutter,
      .twisters = {SkillId::kZero4WindCutterTwister,
-                  SkillId::kZero4WindCutterTwister}},
+                  SkillId::kZero4WindCutterTwister},
+     .one_per_target = true},
     {.parent = SkillId::kZero4StormBreak,
      .twisters = {SkillId::kZero4StormBreakTwister,
                   SkillId::kZero4AdvancedStormBreakTwister}},
@@ -118,34 +125,48 @@ void OpenFollowUp(user::User& user, const int32_t child, const int64_t count) {
   });
 }
 
-void OpenTwister(user::User& user, const int32_t parent) {
+void OpenTwister(user::User& user, const int32_t parent,
+                 const int64_t targets) {
   for (size_t index = 0; index < kTwisterParents.size(); ++index) {
     if (SkillIdValue(kTwisterParents[index].parent) != parent) {
       continue;
     }
+    const int64_t count =
+        kTwisterParents[index].one_per_target
+            ? std::clamp<int64_t>(targets, 0, kTwisterCountBase - 1)
+            : 1;
     const int64_t deadline = util::NowSteadyMillis() + kTwisterWindow.count();
-    std::ignore = user.SetSkillValue(
-        kChainSkill, kZeroTwisterValue,
-        (deadline * kTwisterParentBase) + static_cast<int64_t>(index) + 1);
+    const int64_t ticket =
+        (((deadline * kTwisterCountBase) + count) * kTwisterParentBase) +
+        static_cast<int64_t>(index) + 1;
+    std::ignore = user.SetSkillValue(kChainSkill, kZeroTwisterValue,
+                                     count > 0 ? ticket : 0);
     return;
   }
 }
 
-bool TakeTwister(user::User& user, const int32_t skill_id,
-                 const std::chrono::steady_clock::time_point now) {
+std::optional<combat::AttackReach> TakeTwister(
+    user::User& user, const int32_t skill_id,
+    const std::chrono::steady_clock::time_point now) {
   const int64_t ticket =
       user.skill_values().Get(kChainSkill, kZeroTwisterValue);
   const int64_t slot = ticket % kTwisterParentBase;
+  const int64_t count = (ticket / kTwisterParentBase) % kTwisterCountBase;
+  const int64_t deadline = ticket / kTwisterParentBase / kTwisterCountBase;
   if (slot <= 0 || std::cmp_greater(slot, kTwisterParents.size()) ||
-      SteadyMillis(now) > ticket / kTwisterParentBase) {
-    return false;
+      count <= 0 || SteadyMillis(now) > deadline) {
+    return std::nullopt;
   }
   const TwisterParent& parent = kTwisterParents[static_cast<size_t>(slot - 1)];
   if (!std::ranges::contains(parent.twisters, static_cast<SkillId>(skill_id))) {
-    return false;
+    return std::nullopt;
   }
-  std::ignore = user.SetSkillValue(kChainSkill, kZeroTwisterValue, 0);
-  return true;
+  std::ignore = user.SetSkillValue(kChainSkill, kZeroTwisterValue,
+                                   count > 1 ? ticket - kTwisterParentBase : 0);
+  const stat::LearnedSkill thrower =
+      user.GetLearnedSkill(SkillIdValue(parent.parent));
+  return thrower.learned() ? combat::GetAttackReach(thrower.data())
+                           : combat::AttackReach{};
 }
 
 [[maybe_unused]] const bool kTwistersRegistered = [] {
@@ -198,7 +219,7 @@ LONEMS_SKILL_EVENT(SkillId::kZeroJrDualCombat1270,
       !IsZeroUser(user)) {
     return;
   }
-  OpenTwister(user, attack.skill_id);
+  OpenTwister(user, attack.skill_id, attack.request->target_count);
   if (attack.request->zero_tag != 0) {
     return;
   }

@@ -639,7 +639,7 @@ void AttackItemOption::SetFrom(const EquippedItems& equipped,
 
 void AttackItemOption::AddSocketOptions(const EquippedItems& equipped,
                                         const ItemOptionContext& options) {
-  // sub_14D8120 0x14D8120 reads the nebulite only with no DispelItemOption
+  // ApplySocketItemOption 0x14D8120 runs only with no DispelItemOption
   if (options.field_type == kFieldTypePvp || options.dispel_item_option > 0 ||
       options.dispel_item_option_by_field > 0) {
     return;

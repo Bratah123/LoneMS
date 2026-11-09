@@ -331,7 +331,7 @@ struct AttackItemOption {
   }
   void SetFrom(const EquippedItems& equipped, const EquippedSetItems& sets,
                const ItemOptionContext& options);
-  // sub_14DCF60 0x14DCF60: the worn nebulites, -1 to -65, after SetFrom
+  // CUserLocal_ApplySocketOption 0x14DCF60: nebulites -1..-65, after SetFrom
   void AddSocketOptions(const EquippedItems& equipped,
                         const ItemOptionContext& options);
 };

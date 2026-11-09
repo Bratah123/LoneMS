@@ -235,6 +235,11 @@ add_library(lonems_core OBJECT
     src/game/skill/sengoku/kanna/kanna2.cc
     src/game/skill/sengoku/kanna/kanna3.cc
     src/game/skill/sengoku/kanna/kanna4.cc
+    src/game/skill/sengoku/hayato/hayato.cc
+    src/game/skill/sengoku/hayato/hayato1.cc
+    src/game/skill/sengoku/hayato/hayato2.cc
+    src/game/skill/sengoku/hayato/hayato3.cc
+    src/game/skill/sengoku/hayato/hayato4.cc
     src/game/skill/zero/zero.cc
     src/game/skill/zero/zero_chain.cc
     src/game/skill/zero/zero_jr.cc

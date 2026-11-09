@@ -906,7 +906,7 @@ LONEMS_SKILL_EVENT(SkillId::kWildHunterJaguarRider, SkillEvent::kFieldTick) {
   }
 }
 
-// sub_1540CF0 sends CP 229 with the mob only after its own checks
+// DoActiveSkill_MobCapture sends CP 229 with the mob after its own checks
 LONEMS_SKILL_USE_GATE(SkillId::kCitizenCapture) {
   if (request.target_mobs.count != 1) {
     return "no mob named";

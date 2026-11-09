@@ -1,7 +1,11 @@
 --!strict
--- Grendel the Really Old (1032001), Magic Library
+-- Grendel the Really Old (1032001), Magic Library: the magician instructor, the end of the Hayato 57128
 local advancement = require("lib/job_advancement")
+local hayatoStory = require("lib/hayato_story")
 
+if hayatoStory.npcTalk(npc, user) then
+	return
+end
 advancement.jobInstructor(npc, user, {
 	greeting = "Study hard. A Magician's power is earned.",
 	firstJobQuest = 1402,

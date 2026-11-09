@@ -1,0 +1,99 @@
+# Ria, damage skin seller, Free Market Entrance (field 910000000)
+npc = [9010003]
+
+[[tab]]
+name = "use"
+items = [
+  # Basic Damage Skin (skin 0)
+  { item = 2431965, price = 10000 },
+  # Digitalized Damage Skin (skin 1)
+  { item = 2431966, price = 1000000 },
+  # Kritias Damaged Skin (skin 2)
+  { item = 2431967, price = 1000000 },
+  # Party Quest Damage Skin (skin 3)
+  { item = 2432131, price = 1000000 },
+  # Hard-Hitting Damage Skin (skin 4)
+  { item = 2433261, price = 1000000 },
+  # Sweet Tea Cake Damage Skin (skin 5)
+  { item = 2433264, price = 1000000 },
+  # Club Henesys (skin 6)
+  { item = 2432207, price = 1000000 },
+  # Merry Christmas Damage Skin (skin 7)
+  { item = 2432354, price = 1000000 },
+  # Snowflake Damage Skin (skin 8)
+  { item = 2432355, price = 1000000 },
+  # Alicia's Damage Skin (skin 9)
+  { item = 2432465, price = 1000000 },
+  # Dorothy's Damage Skin (skin 10)
+  { item = 2432479, price = 1000000 },
+  # Keyboard Warrior Damage Skin (skin 11)
+  { item = 2433262, price = 1000000 },
+  # Gentle Springtime Breeze Damage Skin (skin 12)
+  { item = 2432532, price = 1000000 },
+  # Singles Army Damage Skin (skin 13)
+  { item = 2432592, price = 1000000 },
+  # Reminiscence Damage Skin (skin 14)
+  { item = 2433265, price = 1000000 },
+  # Orange Mushroom Damage Skin (skin 15)
+  { item = 2432710, price = 1000000 },
+  # Crown Damage Skin (skin 16)
+  { item = 2432836, price = 1000000 },
+  # Monotone Damage Skin (skin 17)
+  { item = 2433897, price = 1000000 },
+  # Star Planet Damage Skin (skin 18)
+  { item = 2433063, price = 1000000 },
+  # TKTKTK Halloween Damage Skin (skin 20)
+  { item = 2433178, price = 1000000 },
+  # Golden Damage Skin (skin 1001)
+  { item = 2433269, price = 1000000 },
+  # Blood Damage Skin (skin 1002)
+  { item = 2433267, price = 1000000 },
+  # Zombie Damage Skin (skin 1003)
+  { item = 2433268, price = 1000000 },
+  # Jett Damage Skin (skin 1005)
+  { item = 2433270, price = 1000000 },
+  # Halloween Damage Skin (skin 1006)
+  { item = 2433081, price = 1000000 },
+  # Beasts of Fury Damage Skin (skin 1007)
+  { item = 2433901, price = 1000000 },
+  # Chalk Damage Skin (skin 1010)
+  { item = 2433899, price = 1000000 },
+  # Dragon's Fire Damage Skin (skin 1011)
+  { item = 2433252, price = 1000000 },
+  # Violetta's Charming Damage Skin (skin 1012)
+  { item = 2433251, price = 1000000 },
+  # Super Spooky Damage Skin (skin 1015)
+  { item = 2433183, price = 1000000 },
+  # Wicked Witch Damage Skin (skin 1016)
+  { item = 2433184, price = 1000000 },
+  # Black and White Damage Skin (skin 1017)
+  { item = 2433898, price = 1000000 },
+  # Jack o' Lantern Damage Skin (skin 1018)
+  { item = 2433182, price = 1000000 },
+  # Antique Fantasy Damage Skin (skin 1024)
+  { item = 2433907, price = 1000000 },
+  # Scribble Crush Damage Skin (skin 1025, matched by item id order)
+  { item = 2433906, price = 1000000 },
+  # Heart Balloon Damage Skin (skin 1026, matched by item id order)
+  { item = 2433905, price = 1000000 },
+  # Dried Out Damage Skin (skin 1027)
+  { item = 2433904, price = 1000000 },
+  # Lovely Damage Skin (skin 1028)
+  { item = 2433903, price = 1000000 },
+  # Orchid Damage Skin (skin 1032)
+  { item = 2433775, price = 1000000 },
+  # Lotus Damage Skin (skin 1033)
+  { item = 2433776, price = 1000000 },
+  # White Heaven Rain Damage Skin (skin 1035)
+  { item = 2433829, price = 1000000 },
+  # White Heaven Rainbow Damage Skin (skin 1036)
+  { item = 2433830, price = 1000000 },
+  # White Heaven Snow Damage Skin (skin 1037)
+  { item = 2433831, price = 1000000 },
+  # White Heaven Lightning Damage Skin (skin 1038)
+  { item = 2433832, price = 1000000 },
+  # White Heaven Wind Damage Skin (skin 1039)
+  { item = 2433833, price = 1000000 },
+  # Earth Day Damage Skin (skin 1040)
+  { item = 2433883, price = 1000000 },
+]

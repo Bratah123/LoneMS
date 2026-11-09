@@ -12,7 +12,7 @@ namespace lonems::net::packets::fox_man {
 // What CFoxMan::OnCreated 0x8B6F60 (LP 507) reads besides the position
 struct FoxManLook {
   uint16_t type = 0;
-  // 1 turns the action sets into their 4212102x ids (sub_8B7F80)
+  // 1 maps the action sets to 4212102x (get_foxman_upgraded_action_set_skill)
   bool upgraded = false;
   // The fan Haku holds, 0 for none (SetBodyPartEffect 0x8B5860)
   int32_t fan_item_id = 0;

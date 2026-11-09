@@ -43,7 +43,7 @@ namespace lonems::game::combat {
 
 // is_self_destruct_summon_skill 0xC696F0
 [[nodiscard]] bool IsSelfDestructSummonedSkill(int32_t skill_id);
-// TryDoingAttack 0xD56DAD and sub_1495250 send these die attacks early
+// TryDoingAttack 0xD56DAD and TryDoingCharmSummonExplode send these early
 [[nodiscard]] bool IsEarlyDieAttackSummonedSkill(int32_t skill_id);
 // is_flamewizard_summon_skill 0xD43970: TryDoingAttack returns at once
 [[nodiscard]] bool IsFlameElementalSummonedSkill(int32_t skill_id);

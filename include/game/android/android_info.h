@@ -21,7 +21,7 @@ struct AndroidInfo {
   [[nodiscard]] int32_t HairId() const;
   [[nodiscard]] int32_t FaceId() const;
 
-  // sub_6C9360, the decode CAndroid::OnCreated 0x4D3B70 runs
+  // AndroidInfo::Decode 0x6C9360, run by CAndroid::OnCreated 0x4D3B70
   void Encode(net::OutPacket& packet) const;
 };
 

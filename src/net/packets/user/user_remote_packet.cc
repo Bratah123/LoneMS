@@ -2,11 +2,13 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cstdint>
 #include <string_view>
 
 #include "game/combat/calc_damage/attack_post_step.h"
 #include "game/combat/combat.h"
+#include "game/combat/grenade.h"
 #include "game/constants/evan_constants.h"
 #include "game/guild/guild_mark.h"
 #include "game/skill/sengoku/kanna/kanna_combat.h"
@@ -304,6 +306,18 @@ OutPacket UserDestroyGrenade(const uint32_t character_id, const uint32_t key) {
   OutPacket packet(opcode::Server::kUserDestroyGrenade);
   packet.Encode4(character_id);
   packet.Encode4(key);
+  return packet;
+}
+
+OutPacket UserSetMoveGrenade(
+    const uint32_t character_id,
+    const game::combat::SetMoveGrenadeRequest& request) {
+  OutPacket packet(opcode::Server::kUserSetMoveGrenade);
+  packet.Encode4(character_id);
+  packet.Encode4(request.key);
+  packet.Encode8(std::bit_cast<uint64_t>(request.walk_speed));
+  packet.Encode4(static_cast<uint32_t>(request.end_x));
+  packet.Encode1(request.left ? 1 : 0);
   return packet;
 }
 

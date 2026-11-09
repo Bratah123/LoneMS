@@ -20,6 +20,7 @@
 #include "game/constants/demon_constants.h"
 #include "game/constants/evan_constants.h"
 #include "game/constants/friend_constants.h"
+#include "game/constants/hayato_constants.h"
 #include "game/constants/kanna_constants.h"
 #include "game/constants/phantom_constants.h"
 #include "game/constants/skill_constants.h"
@@ -174,6 +175,9 @@ uint32_t GetStartFieldId(const NewCharacterPlan& plan) {
   }
   if (plan.job == job::JobId(job::Job::kKannaJr)) {
     return constants::kKannaStartFieldId;
+  }
+  if (plan.job == job::JobId(job::Job::kHayatoJr)) {
+    return constants::kHayatoStartFieldId;
   }
   if (job::IsZeroJob(plan.job)) {
     return constants::kZeroStartFieldId;
@@ -785,6 +789,9 @@ CharacterData MakeNewCharacter(const NewCharacterPlan& plan,
   data.mutable_ex().friend_max = constants::kDefaultFriendMax;
   if (job::IsKannaJob(plan.job)) {
     data.SetQuestComplete(constants::kKannaMarkerQuest, now_unix_millis);
+  }
+  if (plan.job == job::JobId(job::Job::kHayatoJr)) {
+    data.SetQuestComplete(constants::kHayatoMarkerQuest, now_unix_millis);
   }
   if (zero) {
     LevelZeroToStart(data.mutable_character_stat());

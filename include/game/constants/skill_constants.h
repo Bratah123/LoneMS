@@ -97,8 +97,8 @@ inline constexpr size_t kMaxAreaDotMobs = 32;
 inline constexpr int32_t kAreaDotRectSlack = 60;
 // How long past its attack phase a phased area's CP 109 is still accepted
 inline constexpr std::chrono::milliseconds kAreaPhaseSlack{1000};
-// Grenades one user keeps in the air: Energy Vortex lives 1.2 s, recasts 0.5 s
-inline constexpr size_t kMaxGrenades = 3;
+// Two Wind Cutters' 8 twisters (cast and tag assist) and two Storm Breaks
+inline constexpr size_t kMaxGrenades = 18;
 // Past its time plus this the server ends a grenade the client never closed
 inline constexpr std::chrono::milliseconds kGrenadeLifeSlack{1000};
 // A Bomb grenade's client life also holds the throw's action delay
@@ -109,6 +109,10 @@ inline constexpr std::chrono::milliseconds kGrenadeExplosionEarlySlack{500};
 inline constexpr std::chrono::seconds kGrenadeMaxLife{30};
 // How far a CP 257 throw point may lie from the thrower
 inline constexpr int32_t kGrenadeThrowSlack = 200;
+// Map.wz Physics.img walkSpeed, px/s of a CGrenade walking at speed 1
+inline constexpr int32_t kGrenadeWalkSpeedPx = 125;
+// How far a SetMove walk speed may differ from Wind Striker's t
+inline constexpr double kGrenadeWalkSpeedSlack = 0.01;
 // A grenade's next pass may come this much sooner than its attackDelay
 inline constexpr std::chrono::milliseconds kGrenadePassSlack{100};
 // Each Freezing Breath tick keeps its mobs frozen this long

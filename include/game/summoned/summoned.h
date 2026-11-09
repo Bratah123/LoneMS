@@ -54,7 +54,7 @@ enum class AssistType : uint8_t {
   kCreateArea = 8,
   kAttackBodyguard = 9,
   kAttackJaguar = 10,
-  // CSummoned::Update 0xD63A60 case 11: sub_D49200's CP 505 mob pull
+  // CSummoned::Update 0xD63A60 case 11: CSummoned_TryDoingMobPull's CP 505
   kUnknownMobPull = 11,
 };
 
@@ -215,7 +215,7 @@ class Summoned {
   // CSummoned +0x130, the mob CSummoned::OnAttackDone 0xD47380 sticks it to
   [[nodiscard]] uint32_t target_mob_id() const { return target_mob_id_; }
   void set_target_mob_id(const uint32_t mob_id) { target_mob_id_ = mob_id; }
-  // The rect sub_D511F0 attacks inside, LP 747 and LP 466 carry it
+  // The rect TryDoingAttack 0xD55C80 aims in, LP 747 and LP 466 carry it
   [[nodiscard]] const std::optional<SummonedBounds>& bounds() const {
     return bounds_;
   }

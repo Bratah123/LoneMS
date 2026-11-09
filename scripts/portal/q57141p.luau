@@ -2,8 +2,9 @@
 -- Honnou-ji Eastern Wall (807050200 west00, 807050204 out00), shared by the Sengoku classes: the rescue run
 local kanna = require("lib/kanna")
 local sengoku = require("lib/sengoku")
+local hayatoStory = require("lib/hayato_story")
 
-if sengoku.isHayato(user.job) and sengoku.hayato.honnoujiPortal(user, portal) then
+if sengoku.isHayato(user.job) and hayatoStory.honnoujiPortal(user, portal) then
 	return
 end
 if portal.field.id == sengoku.field.honnoujiEasternWallEscape then

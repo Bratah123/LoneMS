@@ -10,6 +10,7 @@
 #include "game/combat/attack_handler.h"
 #include "game/combat/combat.h"
 #include "game/combat/grenade.h"
+#include "game/constants/skill_constants.h"
 #include "game/field/field.h"
 #include "game/field/pool/affected_area_pool.h"
 #include "game/mob/mob.h"
@@ -141,7 +142,7 @@ void OnUserCreateAuraByGrenade(
     return;
   }
   if (std::abs(request.x - twister->x) >
-          std::abs(twister->travel_x) + kStormBreakDropSlack ||
+          combat::GetGrenadeReachX(*twister, now) + kStormBreakDropSlack ||
       std::abs(request.y - twister->y) > kStormBreakDropSlack) {
     util::LogWarn(
         "[Skill] {} grenade aura {} refused: ({}, {}) is off the twister's "
@@ -173,6 +174,32 @@ void OnUserCreateAuraByGrenade(
   }
   CreateShockField(user, area_skill, shock.level, *rect, point, request.left,
                    std::chrono::seconds(data.time()));
+}
+
+bool OnUserSetMoveGrenade(user::User& user,
+                          const combat::SetMoveGrenadeRequest& request,
+                          const std::chrono::steady_clock::time_point now) {
+  const combat::Grenade* twister = user.FindGrenade(request.key);
+  if (twister == nullptr || !combat::IsMovableGrenadeSkill(twister->skill_id) ||
+      now >= twister->expires) {
+    util::LogWarn("[Skill] {} grenade move {} refused: no live twister",
+                  user.character_id(), request.key);
+    return false;
+  }
+  const stat::LearnedSkill wind_striker =
+      user.GetLearnedSkill(SkillIdValue(SkillId::kZero4WindStriker));
+  const double walk_speed =
+      wind_striker.learned() ? wind_striker.data().t() : 0.0;
+  if (walk_speed <= 0 || std::abs(request.walk_speed - walk_speed) >
+                             constants::kGrenadeWalkSpeedSlack) {
+    util::LogWarn(
+        "[Skill] {} grenade move {} refused: speed {} is not Wind Striker's {}",
+        user.character_id(), request.key, request.walk_speed, walk_speed);
+    return false;
+  }
+  return user.SetMoveGrenade(
+      request.key, combat::GetGrenadeSpeedX(twister->skill_id, walk_speed),
+      now);
 }
 
 // Its text: a Beta hit binds at prop %, then the mob resists it v ms

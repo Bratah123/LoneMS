@@ -3,3 +3,9 @@
 id = 9201117
 x = 1222
 y = -266
+
+# Ria, the damage skin seller, beside Toh
+[[npc]]
+id = 9010003
+x = 1120
+y = -266

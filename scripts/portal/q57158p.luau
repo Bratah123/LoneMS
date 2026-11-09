@@ -1,10 +1,11 @@
 --!strict
 -- Honnou-ji Southern Gates (807050500), portal in00, shared with Hayato: Kanna's charge into The Demon's Lair 1-3
+local hayatoAdvancement = require("lib/hayato_advancement")
 local kannaJob = require("lib/kanna_advancement")
 
 local quest = kannaJob.quest
 
-if kannaJob.isHayato(user) and kannaJob.hayato.southernGatesPortal(user, portal) then
+if kannaJob.isHayato(user) and hayatoAdvancement.southernGatesPortal(user, portal) then
 	return
 end
 if not kannaJob.isKanna(user) then

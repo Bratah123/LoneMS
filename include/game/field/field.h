@@ -426,7 +426,7 @@ class Field {
   [[nodiscard]] AffectedAreaPool& affected_area_pool() {
     return affected_area_pool_;
   }
-  // sub_14AA350: the top x of the user's or its party's 42111004 areas at it
+  // CUserLocal_GetBlossomBarrierDamageReduce: top x of party 42111004 areas
   [[nodiscard]] int32_t GetDamageReduceAreaX(const user::User& user) const;
   [[nodiscard]] const TownPortalPool& town_portal_pool() const {
     return town_portal_pool_;

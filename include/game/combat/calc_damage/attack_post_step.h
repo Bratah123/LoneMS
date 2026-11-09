@@ -127,7 +127,7 @@ struct AttackCount {
 // TryDoingShootAttack 0x14F7176: a non-boss first target sends one line
 [[nodiscard]] bool IsSingleLineOnNonBossFirst(AttackType type,
                                               int32_t skill_id);
-// sub_1544690 0x1553B98: the skill Eka attacks with through sub_1520C30
+// DoActiveSkill_BabyBombers: Eka's skill through TryDoingMeleeAttackOnMob
 [[nodiscard]] bool IsBeastTamerHawkAttackSkill(int32_t skill_id);
 // What CSummoned::TryDoingAttack 0xD55C80 reads to count one summon attack
 struct SummonedAttackCountInput {

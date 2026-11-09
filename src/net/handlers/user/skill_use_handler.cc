@@ -182,7 +182,7 @@ void SkipInnerTrailer(net::InPacket& packet, const int32_t skill_id) {
   return game::field::FieldPoint{.x = x, .y = y};
 }
 
-// sub_1540CF0 0x15412F5: Capture's u32 mob object id ends the packet
+// DoActiveSkill_MobCapture 0x15412F5: a u32 mob object id ends the packet
 [[nodiscard]] bool DecodeCaptureTail(net::InPacket& packet,
                                      game::skill::SkillTargetMobs& mobs) {
   mobs.ids[0] = packet.Decode4();

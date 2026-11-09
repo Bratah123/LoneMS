@@ -73,7 +73,7 @@ constexpr std::chrono::milliseconds kSoulBombTicketLifetime{3000};
 constexpr std::chrono::milliseconds kSoulBombHitDelay{0};
 // The 42100010 CP 229 leaves in the same call as the rush's CP 105
 constexpr std::chrono::milliseconds kCharmSummonWindow{1000};
-// sub_D49200's CP 505 lists at most 5 mobs
+// CSummoned_TryDoingMobPull 0xD49200's CP 505 lists at most 5 mobs
 constexpr size_t kMaxCharmPullTargets = 5;
 // Nimbus Curse's SkillValues: the mean line of the cast, for the cloud's dot
 constexpr size_t kNimbusCurseLineValue = 0;
@@ -237,7 +237,7 @@ LONEMS_SUMMONED_TYPE(SkillId::kUnknownKanna2Skill10,
                      summoned::MoveAbility::kStop,
                      summoned::AssistType::kUnknownMobPull);
 
-// sub_D49200: u8 n then n mob ids. Speed x and ACC y for time s, once a mob
+// TryDoingMobPull: u8 n, n mob ids. Speed x and ACC y for time s, once a mob
 LONEMS_SUMMONED_SKILL_HANDLER(SkillId::kUnknownKanna2Skill10,
                               SkillId::kUnknownKanna2Skill10) {
   field::Field* field = user.field();

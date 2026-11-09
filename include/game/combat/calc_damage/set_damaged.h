@@ -113,7 +113,7 @@ struct SetDamagedUser {
   // The hook values and the steady ms of the hit, for the 5120011 gate
   const skill::SkillValues* skill_values = nullptr;
   int64_t steady_ms = 0;
-  // sub_14AA350: the largest x of the Blossom Barrier areas over the user
+  // GetBlossomBarrierDamageReduce: the top x of the areas over the user
   int32_t blossom_barrier_x = 0;
 };
 
@@ -221,9 +221,11 @@ struct MobHitLoss {
   int64_t meso_cost = 0;
   // 0x150D2ED took the 5120011 share past its cooldown
   bool viper_revenge = false;
-  // 5310009 passed is_powerguard_applied and its reduce took the whole hit
+  // 5310009 or 41120010 passed is_powerguard_applied, its reduce took it all
   bool counter = false;
 };
+// SetDamaged 0x150BCE9 adds no reflect for it, its reduce takes the whole hit
+[[nodiscard]] bool IsCounterGuardSkill(int32_t skill_id);
 [[nodiscard]] MobHitLoss GetMobHitLoss(const SetDamagedUser& user,
                                        const SetDamagedMob& mob,
                                        const MobHitLossInput& input);
