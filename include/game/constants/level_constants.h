@@ -35,6 +35,8 @@ struct SpSchedule {
   int32_t first_level = 0;
   std::span<const SpBand> bands;
   std::span<const SpStage> stages;
+  // A second book each level up pays the band's SP into too, 0 for none
+  uint8_t split_book = 0;
 };
 
 inline constexpr int32_t kOpenBandEnd = std::numeric_limits<int32_t>::max();
@@ -107,17 +109,17 @@ inline constexpr SpSchedule kDualBladeSpSchedule = {
     .bands = kDualBladeSpBands,
     .stages = kDualBladeSpStages};
 
-// Zero starts at level 100 as job 10112 with all four books and never
-// advances, so each book's band pays its skills by levels 110, 130, 160, 200
-inline constexpr std::array<SpBand, 5> kZeroSpBands = {{
-    {.book = 1, .last_level = 100, .sp = kLevelUpSp},
-    {.book = 1, .last_level = 110, .sp = 9},
-    {.book = 2, .last_level = 130, .sp = 6},
-    {.book = 3, .last_level = 160, .sp = 7},
-    {.book = 4, .last_level = kOpenBandEnd, .sp = 5},
+// CUISkillForZero::Draw 0x124AB40 shows the Alpha SP from book 1, Beta's from 2
+inline constexpr uint8_t kZeroAlphaSpBook = 1;
+inline constexpr uint8_t kZeroBetaSpBook = 2;
+// Each form earns 3 a level and needs 310 for its skills by level 200
+inline constexpr std::array<SpBand, 1> kZeroSpBands = {{
+    {.book = kZeroAlphaSpBook, .last_level = kOpenBandEnd, .sp = kLevelUpSp},
 }};
-inline constexpr SpSchedule kZeroSpSchedule = {
-    .first_level = 100, .bands = kZeroSpBands, .stages = {}};
+inline constexpr SpSchedule kZeroSpSchedule = {.first_level = 100,
+                                               .bands = kZeroSpBands,
+                                               .stages = {},
+                                               .split_book = kZeroBetaSpBook};
 
 // Beast Tamer's four trees share the single SP, too little to max them all
 inline constexpr std::array<SpBand, 1> kBeastTamerSpBands = {{

@@ -403,6 +403,12 @@ class SkillEntry {
   [[nodiscard]] int32_t add_attack_skill() const { return add_attack_skill_; }
   // addAttack/type, ADDATTACKINFO +40 (DoActiveAddAttackAfterSkill 0x1557640)
   [[nodiscard]] int32_t add_attack_type() const { return add_attack_type_; }
+  // addAttack/isAuto, ADDATTACKINFO +44: the client fires it, no key press
+  [[nodiscard]] bool add_attack_is_auto() const { return add_attack_is_auto_; }
+  // CSkillInfo::LoadSkill 0xCCBC8A ZERO_SKILL_INFO: 0 Alpha, 1 Beta column
+  [[nodiscard]] int32_t zero_category_index() const {
+    return zero_category_index_;
+  }
   // disable: CUISkillPointEx::OnSkillLevelUp 0x120F4E0 refuses the skill
   [[nodiscard]] bool disable() const { return disable_; }
   // fixLevel: the same function refuses a skill whose level is fixed
@@ -480,6 +486,8 @@ class SkillEntry {
   int32_t sub_weapon_ = 0;
   int32_t add_attack_skill_ = 0;
   int32_t add_attack_type_ = 0;
+  bool add_attack_is_auto_ = false;
+  int32_t zero_category_index_ = 0;
   int32_t normal_gauge_ = 0;
   int32_t command_gauge_ = 0;
   uint16_t growth_level_quest_ = 0;

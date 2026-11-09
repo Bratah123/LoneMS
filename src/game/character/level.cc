@@ -360,9 +360,10 @@ LevelUpSp GetLevelUpSp(const int32_t job, const int32_t sub_job,
   if (job::IsBeginnerJob(job)) {
     return {};
   }
-  const constants::SpBand& band =
-      FindSpBand(GetSpSchedule(job, sub_job), level);
-  return LevelUpSp{.book = band.book, .sp = band.sp};
+  const constants::SpSchedule& schedule = GetSpSchedule(job, sub_job);
+  const constants::SpBand& band = FindSpBand(schedule, level);
+  return LevelUpSp{
+      .book = band.book, .sp = band.sp, .split_book = schedule.split_book};
 }
 
 int32_t GetSp(const CharacterStat& stat, const uint8_t book) {

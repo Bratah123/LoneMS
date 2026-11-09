@@ -18,6 +18,12 @@ inline constexpr size_t kZeroTimeForceCarryValue = 2;
 // SkillValues of Dual Combat 100000282
 inline constexpr size_t kZeroSubHpRegenTickValue = 0;
 inline constexpr size_t kZeroLastAssistSentValue = 1;
+// The LP 683s whose effect CP 390 may still relay to the field
+inline constexpr size_t kZeroAffectedSplitValue = 2;
+// SkillValues of Moon Strike 101001200: the follow-ups a parent hit paid for
+inline constexpr size_t kZeroFollowUpValue = 0;
+inline constexpr size_t kZeroFollowUpDeadlineValue = 1;
+inline constexpr size_t kZeroTwisterValue = 2;
 
 // is_zero_skill 0xC6D5E0: the skill's root is a Zero job
 [[nodiscard]] bool IsZeroSkill(int32_t skill_id);
@@ -35,6 +41,8 @@ inline constexpr size_t kZeroLastAssistSentValue = 1;
                                        int32_t skill_id);
 // OnZeroCombatRecovery 0x15391B0: LP 683, then TF on Alpha, main or sub
 void RecoverZeroTimeForce(user::User& user, int32_t level, int32_t amount);
+// BroadcastAffectedEffectToSplit 0x149BF40, CP 390 after an LP 683
+void RelayZeroAffectedEffect(user::User& user, int32_t skill_id, int32_t level);
 // CUserLocal::IsTagPossible 0x1530A40 as CheckConsumeForActiveSkill reads it
 [[nodiscard]] bool IsZeroTagFreeSkill(const user::User& user, int32_t skill_id);
 

@@ -23,6 +23,19 @@ void OpenAddAttack(user::User& user, int32_t chain_skill_id, int32_t skill_id,
     user::User& user, int32_t chain_skill_id, int32_t skill_id,
     std::chrono::steady_clock::time_point now);
 
+// True when the accepted attack that threw this rush bomb paid for it
+using PaidGrenadeFunction = bool (*)(user::User& user, int32_t skill_id,
+                                     std::chrono::steady_clock::time_point now);
+// Static init only
+void RegisterPaidGrenade(int32_t skill_id, PaidGrenadeFunction take);
+// Takes the throw's ticket. False for a grenade that pays its own cost
+[[nodiscard]] bool TakePaidGrenade(user::User& user, int32_t skill_id,
+                                   std::chrono::steady_clock::time_point now);
+
+// CAddAttackAfterSkill::ResetAddSkill 0x4A6CF0, CP 458: the parent cools down
+void ResetAddAttack(user::User& user, int32_t skill_id,
+                    std::chrono::steady_clock::time_point now);
+
 }  // namespace lonems::game::combat
 
 #endif  // LONEMS_GAME_COMBAT_ADD_ATTACK_H_

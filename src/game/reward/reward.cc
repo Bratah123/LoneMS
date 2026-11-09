@@ -343,6 +343,11 @@ void CompareWithMonsterBook(const RewardInfo& info,
     return;
   }
   const wz::WzProperty book = strings->root()["MonsterBook.img"];
+  // A quest item drops by its quest's rules, never by the book's list
+  const auto quest_item = [](const int32_t item_id) {
+    const wz::ItemTemplate* item = wz::ItemInfo::Get().GetItem(item_id);
+    return item != nullptr && item->quest() != 0;
+  };
   for (const MobReward& mob : info.mobs()) {
     const wz::WzProperty rewards = book[std::to_string(mob.mob_id)]["reward"];
     if (!rewards.valid()) {
@@ -351,7 +356,8 @@ void CompareWithMonsterBook(const RewardInfo& info,
     std::vector<int32_t> missing;
     for (const wz::WzProperty reward : rewards) {
       const int32_t item_id = reward.GetInt();
-      if (wz::ItemInfo::Get().GetItem(item_id) == nullptr) {
+      if (wz::ItemInfo::Get().GetItem(item_id) == nullptr ||
+          quest_item(item_id)) {
         continue;
       }
       if (!std::ranges::contains(info.entries(mob), item_id,
@@ -367,6 +373,7 @@ void CompareWithMonsterBook(const RewardInfo& info,
       }
       // MonsterBook.img lists no familiar card and almost no monster card
       if (!listed && !item::IsMonsterCard(entry.item_id) &&
+          !quest_item(entry.item_id) &&
           wz::FamiliarInfo::Get().GetFamiliarByCard(entry.item_id) == nullptr) {
         extra.push_back(entry.item_id);
       }

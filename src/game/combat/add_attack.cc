@@ -1,12 +1,21 @@
 #include "game/combat/add_attack.h"
 
+#include <algorithm>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <string_view>
 #include <tuple>
+#include <utility>
+#include <vector>
 
 #include "game/combat/attack_handler.h"
+#include "game/combat/combat.h"
+#include "game/job/job.h"
+#include "game/skill/skill_id.h"
+#include "game/stat/basic_stat.h"
 #include "user/user.h"
+#include "util/log.h"
 #include "util/time.h"
 #include "wz/skill_info.h"
 
@@ -17,6 +26,28 @@ namespace {
 // The SkillValues of the chain's first skill: the hit allowed next, and until
 constexpr size_t kAddAttackSkillValue = 0;
 constexpr size_t kAddAttackDeadlineValue = 1;
+
+// is_hidden_skill 0xC6D590: a root of job branch 25, or the beginner 2005
+constexpr int32_t kHiddenJobBranch = 25;
+constexpr int32_t kJobBranchDivisor = 100;
+// A second CP 458 this soon after a restart leaves the cooltime as it is
+constexpr auto kRestartedCooltimeSlack = std::chrono::seconds(1);
+
+struct PaidGrenade {
+  int32_t skill_id = 0;
+  PaidGrenadeFunction take = nullptr;
+};
+
+std::vector<PaidGrenade>& PaidGrenades() {
+  static std::vector<PaidGrenade> grenades;
+  return grenades;
+}
+
+[[nodiscard]] bool IsHiddenSkill(const int32_t skill_id) {
+  const int32_t root = skill::GetSkillRoot(skill_id);
+  return root / kJobBranchDivisor == kHiddenJobBranch ||
+         root == std::to_underlying(job::Job::kHiddenJr);
+}
 
 [[nodiscard]] int64_t SteadyMillis(
     const std::chrono::steady_clock::time_point now) {
@@ -59,6 +90,50 @@ AttackGate TakeAddAttack(user::User& user, const int32_t chain_skill_id,
                       .reason = "follow-up hit after its window"};
   }
   return AttackGate{.result = AttackGateResult::kAllowFree, .reason = {}};
+}
+
+void RegisterPaidGrenade(const int32_t skill_id,
+                         const PaidGrenadeFunction take) {
+  PaidGrenades().push_back({.skill_id = skill_id, .take = take});
+}
+
+bool TakePaidGrenade(user::User& user, const int32_t skill_id,
+                     const std::chrono::steady_clock::time_point now) {
+  const std::vector<PaidGrenade>& grenades = PaidGrenades();
+  const auto found =
+      std::ranges::find(grenades, skill_id, &PaidGrenade::skill_id);
+  return found != grenades.end() && found->take(user, skill_id, now);
+}
+
+void ResetAddAttack(user::User& user, const int32_t skill_id,
+                    const std::chrono::steady_clock::time_point now) {
+  const auto refuse = [&](const std::string_view why) {
+    util::LogWarn("[User] {} CP 458 for skill {} refused: {}",
+                  user.character_id(), skill_id, why);
+  };
+  if (!IsZeroSkill(skill_id) && !IsHiddenSkill(skill_id)) {
+    refuse("not a Zero or hidden skill");
+    return;
+  }
+  const stat::LearnedSkill parent = user.GetLearnedSkill(skill_id);
+  if (!parent.learned() || parent.entry->add_attack_skill() <= 0 ||
+      parent.entry->add_attack_is_auto()) {
+    refuse("not a learned skill with a pressed follow-up");
+    return;
+  }
+  if (!user.GetLearnedSkill(parent.entry->add_attack_skill()).learned()) {
+    refuse("its follow-up is not learned, so no chain opened");
+    return;
+  }
+  const int32_t seconds = parent.data().cooltime();
+  if (seconds <= 0 || !user.IsSkillCoolingDown(skill_id, now)) {
+    return;
+  }
+  const auto full = std::chrono::seconds(seconds);
+  if (user.SkillCooltimeLeft(skill_id, now) > full - kRestartedCooltimeSlack) {
+    return;
+  }
+  user.SetSkillCooltime(skill_id, seconds, now);
 }
 
 }  // namespace lonems::game::combat

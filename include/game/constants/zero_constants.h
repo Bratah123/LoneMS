@@ -31,6 +31,18 @@ inline constexpr auto kZeroCreationSkills = std::to_array<int32_t>(
 // Resolution Time and Rhinne's Blessing's level, maxed by the skipped story
 inline constexpr auto kZeroTeardropSkills =
     std::to_array<int32_t>({100000279, 100000280});
+struct ZeroStorySkill {
+  int32_t skill_id = 0;
+  int32_t level = 0;
+};
+// The skipped story's skills: each mastery at 8, then the level 100 quests'
+inline constexpr auto kZeroStorySkills = std::to_array<ZeroStorySkill>({
+    {.skill_id = 101000203, .level = 8},
+    {.skill_id = 101000103, .level = 8},
+    {.skill_id = 101000200, .level = 1},
+    {.skill_id = 101000201, .level = 1},
+    {.skill_id = 101000100, .level = 2},
+});
 // The four Zero skill books whose master levels creation sets
 inline constexpr std::array<int32_t, 4> kZeroSkillBookRoots = {10100, 10110,
                                                                10111, 10112};

@@ -15,6 +15,7 @@
 #include "game/character/level.h"
 #include "game/character/new_character.h"
 #include "game/combat/calc_damage/calc_damage.h"
+#include "game/constants/level_constants.h"
 #include "game/constants/skill_constants.h"
 #include "game/field/field_state.h"
 #include "game/inventory/inventory.h"
@@ -1262,11 +1263,16 @@ int32_t GetNoviceSkillPoint(const character::CharacterData& character) {
   return std::min<int32_t>(stat.level, cap) - spent - 1;
 }
 
-uint8_t GetSkillSpBook(const int32_t job, const int32_t skill_id) {
+uint8_t GetSkillSpBook(const int32_t job, const wz::SkillEntry& skill) {
   if (!job::IsExtendSpJob(job)) {
     return character::GetSpBook(job);
   }
-  return character::GetSpBook(GetSkillRoot(skill_id));
+  const int32_t root = GetSkillRoot(skill.skill_id());
+  if (job::IsZeroJob(job) && !job::IsBeginnerJob(root)) {
+    return static_cast<uint8_t>(constants::kZeroAlphaSpBook +
+                                skill.zero_category_index());
+  }
+  return character::GetSpBook(root);
 }
 
 std::string_view SkillUpErrorName(const SkillUpError error) {
@@ -1430,7 +1436,7 @@ std::expected<SkillUpPlan, SkillUpError> PlanSkillUp(
       return std::unexpected(SkillUpError::kNotEnoughSp);
     }
   } else {
-    plan.sp_book = GetSkillSpBook(stat.job, skill_id);
+    plan.sp_book = GetSkillSpBook(stat.job, skill);
     if (character::GetSp(stat, plan.sp_book) < count) {
       return std::unexpected(SkillUpError::kNotEnoughSp);
     }
@@ -1591,14 +1597,11 @@ std::expected<FinalAttackGrant, FinalAttackError> PlanFinalAttack(
   if (source->skill_type() == kFinalAttackSkillType) {
     return std::unexpected(FinalAttackError::kFinalAttackSource);
   }
-  const inventory::InventoryItem* weapon =
-      character.inventory(inventory::InventoryType::kEquip)
-          .Find(static_cast<int16_t>(
-              -static_cast<int16_t>(item::BodyPart::kWeapon)));
-  const auto weapon_type = static_cast<int32_t>(
-      weapon == nullptr
-          ? item::WeaponType::kNone
-          : character::GetWeaponType(item::Base(weapon->item).item_id));
+  // TryDoingFinalAttack 0x1548ECE: the sending form's look, Lapis -10 for Beta
+  const bool lapis = job::IsZeroJob(character.character_stat().job) &&
+                     character.zero_info().is_beta != (request.zero_sub != 0);
+  const int32_t weapon_type = std::to_underlying(GetWornWeaponType(
+      character, lapis ? item::BodyPart::kShield : item::BodyPart::kWeapon));
   FinalAttackError error = FinalAttackError::kNoFinalAttack;
   for (const wz::FinalAttack& final_attack : source->final_attacks()) {
     const RequestSkillLevel final_level = ResolveRequestSkillLevel(

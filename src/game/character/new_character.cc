@@ -406,6 +406,9 @@ void LevelZeroToStart(CharacterStat& stat) {
     stat.max_mp += gain.max_mp;
     const LevelUpSp sp = GetLevelUpSp(stat.job, stat.sub_job, stat.level);
     static_cast<void>(IncSp(stat, sp.book, sp.sp));
+    if (sp.split_book != 0) {
+      static_cast<void>(IncSp(stat, sp.split_book, sp.sp));
+    }
   }
   stat.hp = stat.max_hp;
   stat.mp = stat.max_mp;
@@ -440,6 +443,9 @@ void GrantZeroStartSkills(CharacterData& data) {
   };
   grant_max(constants::kZeroCreationSkills);
   grant_max(constants::kZeroTeardropSkills);
+  for (const constants::ZeroStorySkill story : constants::kZeroStorySkills) {
+    data.SetSkillRecord({.skill_id = story.skill_id, .level = story.level});
+  }
   for (const skill::ZeroLockedSkill& locked : skill::GetZeroLockedSkills()) {
     if (std::cmp_less_equal(locked.req_level, constants::kZeroStartLevel)) {
       data.SetSkillRecord({.skill_id = locked.skill_id, .level = locked.level});

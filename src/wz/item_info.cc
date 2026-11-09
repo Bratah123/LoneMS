@@ -1070,8 +1070,14 @@ void ItemInfo::LoadItemRewards() {
                               .prob = line.GetInt("prob", 0),
                               .period = line.GetInt("period", 0),
                               .effect = line["Effect"].GetString()};
+      if (reward.item_id > 0 && GetItem(reward.item_id) == nullptr) {
+        util::LogInfo(
+            "[WZ] item {} reward {} skipped: item {} is not in Item.wz",
+            item.item_id(), line.name(), reward.item_id);
+        continue;
+      }
       if (reward.item_id <= 0 || reward.count <= 0 || reward.prob <= 0 ||
-          reward.period < 0 || GetItem(reward.item_id) == nullptr) {
+          reward.period < 0) {
         util::LogWarn(
             "[WZ] item {} reward {} skipped: item {} count {} prob {}",
             item.item_id(), line.name(), reward.item_id, reward.count,

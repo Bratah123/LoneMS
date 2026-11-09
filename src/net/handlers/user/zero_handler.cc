@@ -4,6 +4,7 @@
 #include "game/job/job.h"
 #include "game/skill/skill_event.h"
 #include "game/skill/skill_id.h"
+#include "game/skill/zero/zero.h"
 #include "net/packet.h"
 #include "net/packet_handler.h"
 #include "server/channel/channel_server.h"
@@ -37,6 +38,20 @@ void RunDualCombatEvent(user::User& user, const SkillEvent event,
 }
 
 }  // namespace
+
+// CUserLocal::BroadcastAffectedEffectToSplit 0x149BF40: u32 skill, u8 level
+LONEMS_PACKET_HANDLER(ChannelServer,
+                      opcode::Client::kBroadcastAffectedEffectToSplit) {
+  const auto skill_id = static_cast<int32_t>(packet.Decode4());
+  const uint8_t level = packet.Decode1();
+  if (packet.failed() || packet.remaining() != 0) {
+    util::LogWarn("[Zero] {} CP 390 malformed", client.character_id());
+    return;
+  }
+  if (IsZero(client, "affected effect relay")) {
+    game::skill::RelayZeroAffectedEffect(client, skill_id, level);
+  }
+}
 
 // CUserZeroSub::Tag 0x1587CAC: u32 nMP, u32 nSubMP after the swap
 LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kZeroTag) {

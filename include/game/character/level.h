@@ -58,6 +58,7 @@ struct LevelUpGain {
 struct LevelUpSp {
   uint8_t book = 0;
   int32_t sp = 0;
+  uint8_t split_book = 0;
 };
 
 // The SP reaching level adds and its band's book, none for a beginner

@@ -9,6 +9,13 @@
 
 namespace lonems::server {
 
+namespace {
+
+// CUISkillForZero 0x124CBDF and CUISkillEx 0x122F50D send 0 for one point
+constexpr int32_t kSkillUpOnePointCount = 0;
+
+}  // namespace
+
 // CWvsContext::SendSkillUpRequest 0x16DA630: update time, skill id, count
 LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserSkillUpRequest) {
   static_cast<void>(packet.Decode4());
@@ -21,7 +28,7 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserSkillUpRequest) {
         net::packets::wvs_context::ChangeSkillRecordResult({}, true, false));
     return;
   }
-  client.OnSkillUpRequest(skill_id, count);
+  client.OnSkillUpRequest(skill_id, count == kSkillUpOnePointCount ? 1 : count);
 }
 
 // CWvsContext::SendHyperSkillUpRequest 0x16DA6F0: update time, skill id

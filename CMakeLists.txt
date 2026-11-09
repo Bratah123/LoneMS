@@ -236,6 +236,7 @@ add_library(lonems_core OBJECT
     src/game/skill/sengoku/kanna/kanna3.cc
     src/game/skill/sengoku/kanna/kanna4.cc
     src/game/skill/zero/zero.cc
+    src/game/skill/zero/zero_chain.cc
     src/game/skill/zero/zero_jr.cc
     src/game/skill/zero/zero1.cc
     src/game/skill/zero/zero2.cc
@@ -368,6 +369,7 @@ add_library(lonems_core OBJECT
     src/net/handlers/wvs_context/chair_handler.cc
     src/net/handlers/vec_ctrl_user/fall_damage_handler.cc
     src/net/handlers/user/area_dot_handler.cc
+    src/net/handlers/user/add_attack_handler.cc
     src/net/handlers/user/steal_skill_handler.cc
     src/net/handlers/user/attack_handler.cc
     src/net/handlers/user/combo_handler.cc

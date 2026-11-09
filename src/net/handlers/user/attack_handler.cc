@@ -196,7 +196,7 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserFinalAttackRequest) {
     request.point.left = packet.Decode1() != 0;
     request.point.x = static_cast<int16_t>(packet.Decode2());
     request.point.y = static_cast<int16_t>(packet.Decode2());
-    request.unknown_zero_flag = packet.Decode1();
+    request.zero_sub = packet.Decode1();
   }
   if (packet.failed() || packet.remaining() != 0) {
     util::LogWarn("[Channel] {} final attack request for skill {} refused: {}",

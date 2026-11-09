@@ -7,6 +7,7 @@
 #include <optional>
 #include <span>
 #include <string_view>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -25,6 +26,7 @@
 #include "game/skill/skill_id.h"
 #include "game/stat/basic_stat.h"
 #include "net/packets/field/user_pool_packet.h"
+#include "net/packets/user/user_packet.h"
 #include "net/packets/user/zero_packet.h"
 #include "net/packets/wvs_context/zero_packet.h"
 #include "user/user.h"
@@ -61,6 +63,8 @@ constexpr uint16_t kTagResyncFields =
 // The standby form's gauges a level up refills
 constexpr uint16_t kLevelUpFields =
     zi::kSubHp | zi::kSubMp | zi::kSubMaxHp | zi::kSubMaxMp;
+// LP 683s past this many unrelayed ones lose their CP 390
+constexpr int64_t kMaxAffectedSplitRelays = 4;
 
 bool IsZeroFormSkill(const int32_t skill_id, const int32_t digit) {
   const int32_t root = GetSkillRoot(skill_id);
@@ -381,6 +385,11 @@ void RecoverZeroTimeForce(user::User& user, const int32_t level,
   }
   user.socket().SendPacket(net::packets::user::ZeroCombatRecovery(
       static_cast<uint8_t>(level), amount));
+  const int64_t relays =
+      GetValue(user, kDualCombatPassive, kZeroAffectedSplitValue);
+  std::ignore =
+      user.SetSkillValue(kDualCombatPassive, kZeroAffectedSplitValue,
+                         std::min(relays + 1, kMaxAffectedSplitRelays));
   const character::CharacterData& character = user.character_data();
   const ZeroInfo& current = character.zero_info();
   if (IsZeroMatchSkill(current.is_beta, kTimeGenerator)) {
@@ -393,6 +402,25 @@ void RecoverZeroTimeForce(user::User& user, const int32_t level,
   next.sub_mp = static_cast<int32_t>(
       std::min<int64_t>(int64_t{current.sub_mp} + amount, current.sub_max_mp));
   user.SetZeroInfo(next, 0);
+}
+
+void RelayZeroAffectedEffect(user::User& user, const int32_t skill_id,
+                             const int32_t level) {
+  const int64_t relays =
+      GetValue(user, kDualCombatPassive, kZeroAffectedSplitValue);
+  const stat::LearnedSkill generator = user.GetLearnedSkill(kTimeGenerator);
+  if (skill_id != kTimeGenerator || relays <= 0 || !generator.learned() ||
+      level != generator.level) {
+    util::LogInfo("[Zero] {} CP 390 for skill {} level {} refused: no LP 683",
+                  user.character_id(), skill_id, level);
+    return;
+  }
+  std::ignore = user.SetSkillValue(kDualCombatPassive, kZeroAffectedSplitValue,
+                                   relays - 1);
+  BroadcastToOthers(user,
+                    net::packets::user::UserEffectRemoteSkillAffected(
+                        user.character_id(), skill_id, level),
+                    true);
 }
 
 bool IsZeroTagFreeSkill(const user::User& user, const int32_t skill_id) {

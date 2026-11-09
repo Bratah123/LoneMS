@@ -29,6 +29,7 @@
 #include "game/character/new_character.h"
 #include "game/character/non_combat_stat.h"
 #include "game/combat/active_skill_consume.h"
+#include "game/combat/add_attack.h"
 #include "game/combat/attack_handler.h"
 #include "game/combat/calc_damage/attack_post_step.h"
 #include "game/combat/calc_damage/calc_damage.h"
@@ -644,6 +645,10 @@ uint64_t User::OnLevelUp() {
   const game::character::LevelUpSp sp =
       game::character::GetLevelUpSp(stat.job, stat.sub_job, stat.level);
   if (sp.sp != 0 && game::character::IncSp(stat, sp.book, sp.sp)) {
+    flags |= cs::kSp;
+  }
+  if (sp.sp != 0 && sp.split_book != 0 &&
+      game::character::IncSp(stat, sp.split_book, sp.sp)) {
     flags |= cs::kSp;
   }
   if (gain.max_hp != 0) {
@@ -2783,7 +2788,8 @@ void User::OnThrowGrenade(const game::combat::ThrowGrenadeRequest& request,
   }
   game::combat::ActiveSkillConsume consume{
       .result = game::combat::ConsumeResult::kOk};
-  if (!game::combat::IsProcRushBombSkill(request.skill_id)) {
+  if (!game::combat::IsProcRushBombSkill(request.skill_id) &&
+      !game::combat::TakePaidGrenade(*this, request.skill_id, now)) {
     consume = CheckActiveSkillConsume(*this, request.skill_id, resolved.level,
                                       now, true);
   }
