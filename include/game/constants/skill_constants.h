@@ -214,6 +214,10 @@ inline constexpr int32_t kLifeDrainMaxHpRate = 20;
 inline constexpr std::chrono::milliseconds kBodyAttackSlack{50};
 // UpdateRepeatSkillEffect 0x1461288 tests CygnusElementSkill n for nonzero
 inline constexpr int32_t kCygnusElementActive = 1;
+// TryDoingMeleeAttack 0x14DF3CB tests StrikerHyperElectric n for nonzero
+inline constexpr int32_t kPrimalBoltActive = 1;
+// The shortest gap between two timer refreshes of a full Lightning stack
+inline constexpr std::chrono::seconds kLightningStackRefreshInterval{5};
 // SoulArrow n of a skill with no value of its own, tested for nonzero
 inline constexpr int32_t kSoulArrowActive = 1;
 // StormBringer n, which no client function reads

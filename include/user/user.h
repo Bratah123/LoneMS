@@ -1128,7 +1128,7 @@ class User : public std::enable_shared_from_this<User> {
   void ResetTemporaryStat(int32_t reason);
   // Ends every entry of one stat, whatever its reason: LP 46 and LP 552
   void ResetTemporaryStatByStat(game::stat::CharacterTemporaryStat stat);
-  // Mob skill 127 ends every player skill entry in one LP 46, reasons counted
+  // Mob skill 127 ends each skill entry not marked notRemoved. Reasons counted
   size_t ResetPlayerSkillTemporaryStats();
   // The last CP 111 -4 poison tick, which the client sends every 1000 ms
   [[nodiscard]] std::chrono::steady_clock::time_point last_poison_tick() const {
@@ -1972,12 +1972,21 @@ class User : public std::enable_shared_from_this<User> {
       game::combat::AttackReplayInput& input) const;
   // The mark on the mob it left less than kGuidedBulletStepWindow ago
   void AddGuidedBulletVariant(game::combat::AttackReplayInput& input) const;
-  // One variant per LP 45 / 46 the client may not have applied, latest first
+  // One variant per LP 45 / 46 below that depth, reverted from those stats
   void AddTemporaryVariants(game::combat::AttackReplayInput& input,
                             const game::combat::ReplaySession& session,
                             const game::combat::CalcDamageSkillSource& skills,
                             const wz::SkillEntry* skill,
-                            const game::stat::PassiveSkillData& psd) const;
+                            const game::stat::PassiveSkillData& psd,
+                            const game::stat::TemporaryStats& from,
+                            size_t below) const;
+  // Rebuilds a kLineCount input from the pending depth that gives its lines
+  [[nodiscard]] std::optional<size_t> TakeEarlierAttackCount(
+      game::combat::AttackReplayInput& input,
+      const game::combat::ReplaySession& session,
+      const game::combat::CalcDamageSkillSource& skills,
+      const wz::SkillEntry* skill,
+      const game::stat::PassiveSkillData& psd) const;
   // -1 unless a GuidedBullet mark moved inside kGuidedBulletStepWindow
   [[nodiscard]] int32_t GetGuidedBulletBefore() const;
   void NoteGuidedBulletStep(const game::stat::TemporaryStatChanges& changes);
@@ -2099,10 +2108,13 @@ class User : public std::enable_shared_from_this<User> {
     bool moved = false;
   };
   GuidedBulletStep guided_bullet_step_;
-  // Scratch for AddTemporaryVariants, made by the first attack that needs it
+  // The scratch slot TakeEarlierAttackCount keeps the base attacker's stats in
+  static constexpr size_t kAttackCountReplayState =
+      game::constants::kMaxTemporaryReplayVariants;
+  // Scratch for the replay's earlier states, made by the first attack using it
   using TemporaryReplayStates =
       std::array<game::combat::TemporaryReplayState,
-                 game::constants::kMaxTemporaryReplayVariants>;
+                 game::constants::kMaxTemporaryReplayVariants + 1>;
   mutable std::unique_ptr<TemporaryReplayStates> temporary_replay_states_;
   // Set while RunSetFieldStatEvents runs its hooks
   bool in_set_field_stat_events_ = false;

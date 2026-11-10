@@ -951,7 +951,7 @@ AttackDecodeResult AttackRequest::Decode(net::InPacket& packet,
   if (skill::IsKeydownSkill(skill_id) || IsSuperNovaSkill(skill_id)) {
     keydown = packet.Decode4();
   }
-  if (IsRushBombSkill(skill_id)) {
+  if (IsRushBombSkill(skill_id) || IsKeyedGrenadeExplosionSkill(skill_id)) {
     grenade = packet.Decode4();
   }
   if (IsZeroSkill(skill_id)) {

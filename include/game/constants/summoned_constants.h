@@ -23,6 +23,10 @@ inline constexpr int32_t kSummonedCreateRangeY = 300;
 inline constexpr int32_t kSummonedPositionSlackX = 300;
 inline constexpr int32_t kSummonedPositionSlackY = 200;
 
+// How far from its owner a moving summon may attack off its server position
+inline constexpr int32_t kMovingSummonedOwnerRangeX = 1000;
+inline constexpr int32_t kMovingSummonedOwnerRangeY = 600;
+
 // A summon attack packet arrives at most this often
 inline constexpr std::chrono::milliseconds kMinSummonedAttackInterval{150};
 

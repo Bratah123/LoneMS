@@ -225,6 +225,10 @@ add_library(lonems_core OBJECT
     src/game/skill/cygnus/soul_fighter/soul_fighter2.cc
     src/game/skill/cygnus/soul_fighter/soul_fighter3.cc
     src/game/skill/cygnus/soul_fighter/soul_fighter4.cc
+    src/game/skill/cygnus/striker/striker.cc
+    src/game/skill/cygnus/striker/striker2.cc
+    src/game/skill/cygnus/striker/striker3.cc
+    src/game/skill/cygnus/striker/striker4.cc
     src/game/skill/cygnus/wind_breaker/wind_breaker.cc
     src/game/skill/cygnus/wind_breaker/wind_breaker2.cc
     src/game/skill/cygnus/wind_breaker/wind_breaker3.cc

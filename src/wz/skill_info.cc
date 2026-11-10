@@ -297,6 +297,7 @@ SkillInfo SkillInfo::Load(const WzPackage& skill_wz) {
       entry.normal_gauge_ = skill.GetInt("normalGauge", 0);
       entry.command_gauge_ = skill.GetInt("commandGauge", 0);
       entry.pet_passive_ = skill.GetInt("petPassive", 0) != 0;
+      entry.not_removed_by_dispel_ = skill.GetInt("notRemoved", 0) != 0;
       entry.ignore_counter_ = skill["info2"].GetInt("ignoreCounter", 0) != 0;
       entry.mes_to_boss_ = skill["info2"].GetInt("mesToBoss", 0) != 0;
       entry.deadly_attack_ = skill["info"].GetInt("deadlyAttack", 0) != 0;

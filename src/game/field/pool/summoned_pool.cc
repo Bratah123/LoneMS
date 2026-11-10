@@ -584,12 +584,21 @@ void SummonedPool::OnAttack(Field& field, user::User& owner,
     }
     count = *grace;
   }
-  // The owner's point decides nothing and beats a teleport's move packet
+  // A moving summon's last path can end away from where it attacked
   if (!IsWithin(request.summoned_x, request.summoned_y, summoned->x(),
                 summoned->y(), constants::kSummonedPositionSlackX,
                 constants::kSummonedPositionSlackY)) {
-    refuse("summon away from the server position");
-    return;
+    const bool moves =
+        summoned->type().move_ability != summoned::MoveAbility::kStop;
+    if (!moves ||
+        !IsWithin(request.summoned_x, request.summoned_y, owner.position().x,
+                  owner.position().y, constants::kMovingSummonedOwnerRangeX,
+                  constants::kMovingSummonedOwnerRangeY)) {
+      refuse("summon away from the server position");
+      return;
+    }
+    summoned->OnMove(request.summoned_x, request.summoned_y,
+                     summoned->foothold(), summoned->move_action());
   }
   const std::span<const summoned::SummonedAttackTarget> targets =
       request.target_list();

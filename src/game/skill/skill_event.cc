@@ -276,7 +276,9 @@ void ClientCalcDamageValues::PushMarkers(const uint64_t count) {
         static_cast<uint32_t>(std::min(kMaxMarkers, last.markers + count));
     return;
   }
-  PushPending({.markers = static_cast<uint32_t>(std::min(kMaxMarkers, count))});
+  PendingValues pending;
+  pending.markers = static_cast<uint32_t>(std::min(kMaxMarkers, count));
+  PushPending(pending);
 }
 
 void ClientCalcDamageValues::PopFront() {
@@ -287,7 +289,10 @@ void ClientCalcDamageValues::PopFront() {
 
 void ClientCalcDamageValues::Push(const int32_t skill_id,
                                   const Values& values) {
-  PushPending({.skill_id = skill_id, .values = values});
+  PendingValues pending;
+  pending.skill_id = skill_id;
+  pending.values = values;
+  PushPending(pending);
 }
 
 void ClientCalcDamageValues::ExpectAcknowledgement() { PushMarkers(1); }

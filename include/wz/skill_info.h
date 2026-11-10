@@ -445,6 +445,10 @@ class SkillEntry {
   }
   // petPassive (LoadSkill 0xCD3F1B): is_set_item_passive_skill_id 0xC78590
   [[nodiscard]] bool pet_passive() const { return pet_passive_; }
+  // notRemoved (LoadSkill 0xCCA593 -> SKILLENTRY +120), a mob Dispel keeps it
+  [[nodiscard]] bool not_removed_by_dispel() const {
+    return not_removed_by_dispel_;
+  }
   // info2/ignoreCounter (KMST bIgnoreCounter), is_ignore_counter_skill 0xC6CC50
   [[nodiscard]] bool ignore_counter() const { return ignore_counter_; }
   // info2/mesToBoss: the skill's mob status also lands on a boss
@@ -497,6 +501,7 @@ class SkillEntry {
   int32_t command_gauge_ = 0;
   uint16_t growth_level_quest_ = 0;
   bool pet_passive_ = false;
+  bool not_removed_by_dispel_ = false;
   bool ignore_counter_ = false;
   bool mes_to_boss_ = false;
   bool deadly_attack_ = false;

@@ -150,6 +150,15 @@ void AddDiceFace(stat::DiceInfo& info, const wz::SkillLevelData& data,
 
 }  // namespace
 
+void ApplySpeedInfusion(user::User& user, const wz::SkillEntry& skill,
+                        const int32_t level) {
+  const wz::SkillLevelData data = skill.GetLevelData(level);
+  const stat::TemporaryStatEntry booster = stat::MakeTwoStateTemporaryStat(
+      CharacterTemporaryStat::kPartyBooster, data.x(), skill.skill_id(),
+      data.time() * stat::kTwoStateTermUnitMs, stat::TemporaryStatClock::now());
+  user.SetTemporaryStat(std::span(&booster, 1));
+}
+
 void ShowSkillAffectedSelect(
     user::User& user, const net::packets::user::SkillAffectedSelect& effect) {
   user.socket().SendPacket(

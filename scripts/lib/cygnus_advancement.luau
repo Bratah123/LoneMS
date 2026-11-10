@@ -121,7 +121,15 @@ export type KnightClass = {
 	exam: number?,
 	secondJob: number?,
 	examFarewell: string?,
+	-- The class's own 1st job lesson at its Chief Knight and the skill its end asks for
+	maintenanceQuest: number?,
+	maintenanceSkill: number?,
+	-- A talk quest the client starts by itself and the Chief Knight ends
+	comboQuest: number?,
 }
+
+-- The Quest.wz Say yes line of Learn to Combo (20852), said as Hawkeye ends it
+cygnus.comboFarewell = "Sharp one, aren't ye? Thanks for listenin' to me ramble on. I wish ye the best in yer adventures. I'll be watchin' from afar."
 
 -- Each Cygnus class by job branch (job / 100)
 cygnus.classes = {
@@ -237,6 +245,9 @@ cygnus.classes = {
 		firstJob = 1500,
 		exam = 20875,
 		secondJob = 1510,
+		maintenanceQuest = 20844,
+		maintenanceSkill = 15001020,
+		comboQuest = 20852,
 		stat = "str",
 		gifts = { [1482000] = 1 },
 		room = "Equip inventory",
@@ -425,9 +436,86 @@ local function offerExam(npc: Npc, user: User, quest: Quest)
 	sendToDrillHall(npc, user, "I will bestow knighthood upon you when your task is complete.")
 end
 
--- A Chief Knight in Ereve: the class's 1st job without the bulb, then its exam
+-- The start and end script of a class's Knight Maintenance (20844), also run by its Chief Knight
+function cygnus.knightMaintenance(npc: Npc, user: User, quest: Quest, class: KnightClass)
+	local skill = class.maintenanceSkill
+	if skill == nil then
+		npc:sayOk(class.lines[2])
+		return
+	end
+	if quest.state == cygnus.kCompleted then
+		npc:sayOk(`You should be ready for a good hunt now. #p{cygnus.npc.neinheart}# has some new mission for you. Go talk to him.`)
+		return
+	end
+	if quest.state == cygnus.kNotStarted then
+		if user.job ~= class.firstJob then
+			npc:sayOk(class.lines[2])
+			return
+		end
+		npc:sayNext("You get AP and SP if you train hard and level up. You can use these to enhance your abilities.")
+		npc:sayNextPrev("Open the stats window with the #bS#k key and assign your AP to the stats your class needs. The #bAuto-Assign#k button raises whatever is most useful for you.")
+		npc:sayNextPrev(`Open the skill window with the #bK#k key and use your SP to raise #b#q{skill}##k, your first attack skill.`)
+		if not quest:start(npc.id) then
+			npc:sayOk("You cannot begin this lesson right now.")
+			return
+		end
+		npc:sayOk("Use the AP and SP you received when you became a Knight-in-Training, then come and see me again.")
+		return
+	end
+	npc:sayNext("Well? Did you try hunting after you used your new SP? Am I getting ahead of myself here?")
+	if user:skillLevel(skill) < 1 then
+		npc:sayOk(`Hit the K key to open your skill window, and put a point into #q{skill}#.`)
+		return
+	end
+	if not quest:complete(npc.id) then
+		npc:sayOk("Come back to me once you have used your new SP.")
+		return
+	end
+	npc:sayOk(`You should be ready for a good hunt now. #p{cygnus.npc.neinheart}# has some new mission for you. Go talk to him.`)
+end
+
+-- The exam has come due: its call is done or the exam itself is under way
+local function examDue(user: User, class: KnightClass): boolean
+	local exam = class.exam
+	if exam == nil then
+		return false
+	end
+	return user:questState(exam) ~= cygnus.kNotStarted or isCompleted(user, cygnus.quest.endOfTraining)
+end
+
+-- The class's own 1st job steps at its Chief Knight. True when one of them took the click
+local function classLessons(npc: Npc, user: User, class: KnightClass): boolean
+	local combo = class.comboQuest
+	if combo ~= nil and isStarted(user, combo) then
+		if user:quest(combo):forceComplete(npc.id) then
+			npc:sayOk(cygnus.comboFarewell)
+			return true
+		end
+	end
+	local maintenance = class.maintenanceQuest
+	local skill = class.maintenanceSkill
+	if maintenance == nil or skill == nil then
+		return false
+	end
+	local quest = user:quest(maintenance)
+	if quest.state == cygnus.kCompleted then
+		return false
+	end
+	local novice = user.job == class.firstJob and not examDue(user, class)
+	local endable = quest.state ~= cygnus.kNotStarted and user:skillLevel(skill) >= 1
+	if not novice and not endable then
+		return false
+	end
+	cygnus.knightMaintenance(npc, user, quest, class)
+	return true
+end
+
+-- A Chief Knight in Ereve: the class's 1st job without the bulb, its lessons, then its exam
 function cygnus.chiefKnight(npc: Npc, user: User, branch: number)
 	local class = cygnus.classes[branch]
+	if cygnus.classOf(user) == class and classLessons(npc, user, class) then
+		return
+	end
 	if user.job == cygnus.noblesse then
 		local quest = user:quest(class.firstJobQuest)
 		if quest.state ~= cygnus.kNotStarted then

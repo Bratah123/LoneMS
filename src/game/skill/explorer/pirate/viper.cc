@@ -102,13 +102,8 @@ LONEMS_SKILL_HANDLER(SkillId::kViperTimeLeap) {
                  user.character_id(), cleared, members_cleared);
 }
 
-// PartyBooster is the two-state slot GetAttackSpeedDegree adds to a booster
 LONEMS_SKILL_HANDLER(SkillId::kViperSpeedInfusion) {
-  const wz::SkillLevelData data = skill.GetLevelData(level);
-  const stat::TemporaryStatEntry booster = stat::MakeTwoStateTemporaryStat(
-      CharacterTemporaryStat::kPartyBooster, data.x(), skill.skill_id(),
-      data.time() * stat::kTwoStateTermUnitMs, stat::TemporaryStatClock::now());
-  user.SetTemporaryStat(std::span(&booster, 1));
+  ApplySpeedInfusion(user, skill, level);
 }
 
 // Its text: damage +x%

@@ -31,11 +31,16 @@ constexpr auto kSecondTimeRushBombs = std::to_array<int32_t>({
 struct GrenadeExplosion {
   skill::SkillId grenade;
   skill::SkillId explosion;
+  bool keyed = false;
 };
-// 0x8D9B32 Bomb(5300007): a TryDoingMeleeAttack CP 105 with no grenade key
+// CGrenade::OnLimitTime 0x8D9B32 Bomb pairs, keyed when CP 105 sends the key
 constexpr auto kGrenadeExplosions = std::to_array<GrenadeExplosion>({
     {.grenade = skill::SkillId::kCannonShooter2BarrelBomb,
-     .explosion = skill::SkillId::kUnknownCannonShooter2Skill7},
+     .explosion = skill::SkillId::kUnknownCannonShooter2Skill7,
+     .keyed = false},
+    {.grenade = skill::SkillId::kNightWalker3ShadowSpark1022,
+     .explosion = skill::SkillId::kNightWalker3ShadowSpark1023,
+     .keyed = true},
 });
 
 struct GrenadeChain {
@@ -90,6 +95,14 @@ bool IsGrenadeExplosionSkill(const int32_t skill_id) {
   return std::ranges::any_of(
       kGrenadeExplosions, [skill_id](const GrenadeExplosion& explosion) {
         return skill::SkillIdValue(explosion.explosion) == skill_id;
+      });
+}
+
+bool IsKeyedGrenadeExplosionSkill(const int32_t skill_id) {
+  return std::ranges::any_of(
+      kGrenadeExplosions, [skill_id](const GrenadeExplosion& explosion) {
+        return explosion.keyed &&
+               skill::SkillIdValue(explosion.explosion) == skill_id;
       });
 }
 
@@ -223,19 +236,26 @@ bool GrenadeSlots::IsSpent(const uint32_t key) const {
          grenade->mob_hits >= grenade->max_mob_hits;
 }
 
-std::optional<uint32_t> GrenadeSlots::TakeExplosion(
-    const int32_t explosion_skill_id, const GrenadeClock::time_point now) {
+std::optional<Grenade> GrenadeSlots::TakeExplosion(
+    const int32_t explosion_skill_id, const uint32_t key,
+    const GrenadeClock::time_point now) {
   if (explosion_skill_id == 0) {
     return std::nullopt;
   }
+  std::optional<size_t> due;
   for (size_t i = 0; i < count_; ++i) {
     const Grenade& grenade = grenades_[i];
-    if (now >= grenade.explodes_from && now <= grenade.expires &&
-        GetGrenadeExplosionSkill(grenade.skill_id) == explosion_skill_id) {
-      const uint32_t key = grenade.key;
-      grenades_[i] = grenades_[--count_];
-      return key;
+    if ((key == 0 || grenade.key == key) && now >= grenade.explodes_from &&
+        now <= grenade.expires &&
+        GetGrenadeExplosionSkill(grenade.skill_id) == explosion_skill_id &&
+        (!due || grenade.explodes_from < grenades_[*due].explodes_from)) {
+      due = i;
     }
+  }
+  if (due) {
+    const Grenade grenade = grenades_[*due];
+    grenades_[*due] = grenades_[--count_];
+    return grenade;
   }
   return std::nullopt;
 }

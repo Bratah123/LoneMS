@@ -109,6 +109,8 @@ struct Grenade {
 // CGrenade::OnLimitTime 0x8D9B00: the skill its Bomb attacks with, else 0
 [[nodiscard]] int32_t GetGrenadeExplosionSkill(int32_t skill_id);
 [[nodiscard]] bool IsGrenadeExplosionSkill(int32_t skill_id);
+// A Bomb attack whose CP 105 carries its grenade's key, as a rush bomb's does
+[[nodiscard]] bool IsKeyedGrenadeExplosionSkill(int32_t skill_id);
 // The grenade whose CGrenade::Update fires this keyless attack, else 0
 [[nodiscard]] int32_t GetGrenadeChainSourceSkill(int32_t skill_id);
 
@@ -126,9 +128,9 @@ class GrenadeSlots {
   [[nodiscard]] bool IsSpent(uint32_t key) const;
   // CGrenade::SetMove 0x8D99E0 sets a twister walking, false without the key
   bool SetMove(uint32_t key, int32_t speed_x, GrenadeClock::time_point now);
-  // The key of a live grenade whose Bomb attacks with this skill, removed
-  [[nodiscard]] std::optional<uint32_t> TakeExplosion(
-      int32_t explosion_skill_id, GrenadeClock::time_point now);
+  // The due grenade whose Bomb attacks with this skill, removed. Key 0: oldest
+  [[nodiscard]] std::optional<Grenade> TakeExplosion(
+      int32_t explosion_skill_id, uint32_t key, GrenadeClock::time_point now);
   // A due source grenade of the chain, the one thrown nearest near_x first
   [[nodiscard]] std::optional<Grenade> TakeChain(int32_t chain_skill_id,
                                                  std::optional<int32_t> near_x,

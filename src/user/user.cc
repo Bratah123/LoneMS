@@ -3304,7 +3304,9 @@ size_t User::ResetPlayerSkillTemporaryStats() {
     const auto entries = temporary_stats_.entries();
     const auto found = std::ranges::find_if(
         entries, [&](const game::stat::TemporaryStatEntry& entry) {
-          return entry.reason > 0 && skills.GetSkill(entry.reason) != nullptr;
+          const wz::SkillEntry* skill =
+              entry.reason > 0 ? skills.GetSkill(entry.reason) : nullptr;
+          return skill != nullptr && !skill->not_removed_by_dispel();
         });
     if (found == entries.end()) {
       break;
@@ -6139,12 +6141,89 @@ game::combat::AttackReplayInput User::MakeAttackReplayInput(
     input.user.micro_buff_end_times =
         std::span(micro_buffs_).first(micro_buff_count_);
   }
+  const game::stat::PassiveSkillData& psd =
+      zero_sub ? *zero_sub_passive_skill_data_ : passive_skill_data_;
+  const std::optional<size_t> counted =
+      TakeEarlierAttackCount(input, session, skills, skill, psd);
   AddCalcDamageValuesVariants(input);
   AddGuidedBulletVariant(input);
-  AddTemporaryVariants(
-      input, session, skills, skill,
-      zero_sub ? *zero_sub_passive_skill_data_ : passive_skill_data_);
+  if (counted) {
+    AddTemporaryVariants(
+        input, session, skills, skill, psd,
+        (*temporary_replay_states_)[kAttackCountReplayState].temporary,
+        *counted);
+  } else {
+    AddTemporaryVariants(input, session, skills, skill, psd, temporary_stats_,
+                         client_calc_damage_values_.pending_count());
+  }
   return input;
+}
+
+std::optional<size_t> User::TakeEarlierAttackCount(
+    game::combat::AttackReplayInput& input,
+    const game::combat::ReplaySession& session,
+    const game::combat::CalcDamageSkillSource& skills,
+    const wz::SkillEntry* skill,
+    const game::stat::PassiveSkillData& psd) const {
+  if (input.support != game::combat::CalcDamageSupport::kLineCount) {
+    return std::nullopt;
+  }
+  const game::skill::ClientCalcDamageValues& pending =
+      client_calc_damage_values_;
+  const game::combat::AttackRequest& request = *input.request;
+  // A count the latest stats give by this rule differs for another reason
+  if (std::cmp_equal(request.hit_count,
+                     GetAttackCount(request, skill, request.skill_level, skills,
+                                    temporary_stats_)
+                         .lines)) {
+    return std::nullopt;
+  }
+  const std::chrono::steady_clock::time_point since =
+      std::chrono::steady_clock::now() -
+      game::constants::kTemporaryBeforeLifetime;
+  size_t reverted = 0;
+  for (size_t depth = pending.pending_count(); depth-- > 0;) {
+    if (pending.IsBareMarkerAt(depth, since) ||
+        reverted == game::constants::kMaxTemporaryReplayVariants) {
+      break;
+    }
+    if (!pending.HoldsBeforeAt(depth, since)) {
+      continue;
+    }
+    if (temporary_replay_states_ == nullptr) {
+      temporary_replay_states_ = std::make_unique<TemporaryReplayStates>();
+    }
+    game::stat::TemporaryStats& earlier =
+        (*temporary_replay_states_)[kAttackCountReplayState].temporary;
+    if (reverted++ == 0) {
+      earlier = temporary_stats_;
+    }
+    earlier.Revert(pending.BeforeAt(depth));
+    // The client counted its lines with the level it sent
+    const game::combat::AttackCount count =
+        GetAttackCount(request, skill, request.skill_level, skills, earlier);
+    if (std::cmp_not_equal(request.hit_count, count.lines) ||
+        std::cmp_greater(request.target_count,
+                         std::max(count.max_targets, 1))) {
+      continue;
+    }
+    game::combat::AttackReplayInput rebuilt =
+        game::combat::MakeAttackReplayInput(
+            session, *character_data_, basic_stat_, secondary_stat_, psd,
+            earlier, skills, request, skill, count);
+    if (rebuilt.support != game::combat::CalcDamageSupport::kExact) {
+      continue;
+    }
+    rebuilt.user.micro_buff_end_times = input.user.micro_buff_end_times;
+    util::LogDebug(
+        "[Damage] {} skill {} sent {} lines, the count before {} "
+        "unacknowledged temporary stat packets",
+        character_id_, request.skill_id, request.hit_count,
+        pending.pending_count() - depth);
+    input = rebuilt;
+    return depth;
+  }
+  return std::nullopt;
 }
 
 int32_t User::GetGuidedBulletBefore() const {
@@ -6173,8 +6252,8 @@ void User::AddTemporaryVariants(
     game::combat::AttackReplayInput& input,
     const game::combat::ReplaySession& session,
     const game::combat::CalcDamageSkillSource& skills,
-    const wz::SkillEntry* skill,
-    const game::stat::PassiveSkillData& psd) const {
+    const wz::SkillEntry* skill, const game::stat::PassiveSkillData& psd,
+    const game::stat::TemporaryStats& from, const size_t below) const {
   if (input.support != game::combat::CalcDamageSupport::kExact) {
     return;
   }
@@ -6186,7 +6265,7 @@ void User::AddTemporaryVariants(
   const std::chrono::steady_clock::time_point since =
       std::chrono::steady_clock::now() -
       game::constants::kTemporaryBeforeLifetime;
-  for (size_t depth = pending.pending_count(); depth-- > 0;) {
+  for (size_t depth = std::min(below, pending.pending_count()); depth-- > 0;) {
     if (pending.IsBareMarkerAt(depth, since) ||
         built == game::constants::kMaxTemporaryReplayVariants) {
       break;
@@ -6199,9 +6278,8 @@ void User::AddTemporaryVariants(
     }
     game::combat::TemporaryReplayState& state =
         (*temporary_replay_states_)[built];
-    state.temporary = built == 0
-                          ? temporary_stats_
-                          : (*temporary_replay_states_)[built - 1].temporary;
+    state.temporary =
+        built == 0 ? from : (*temporary_replay_states_)[built - 1].temporary;
     state.temporary.Revert(pending.BeforeAt(depth));
     ++built;
     const game::combat::AttackReplayInput rebuilt =
@@ -6924,17 +7002,22 @@ void User::OnAttack(const game::combat::AttackRequest& request,
   const bool explosion =
       game::combat::IsGrenadeExplosionSkill(request.skill_id);
   if (explosion) {
-    const std::optional<uint32_t> key =
-        grenades_.TakeExplosion(request.skill_id, now);
-    if (!key) {
+    const std::optional<game::combat::Grenade> exploded =
+        grenades_.TakeExplosion(request.skill_id, request.grenade, now);
+    if (!exploded) {
       util::LogWarn(
           "[User] {} grenade explosion {} refused: no live grenade at its time",
           character_id_, request.skill_id);
       return;
     }
-    field_->user_pool().Broadcast(
-        net::packets::user_remote::UserDestroyGrenade(character_id_, *key),
-        this);
+    // CGrenade::Bomb hits around the grenade, the way its passes do
+    SetAttackOrigin(request.skill_id,
+                    {.x = static_cast<int16_t>(exploded->x),
+                     .y = static_cast<int16_t>(exploded->y)},
+                    game::combat::GetGrenadeReachX(*exploded, now));
+    field_->user_pool().Broadcast(net::packets::user_remote::UserDestroyGrenade(
+                                      character_id_, exploded->key),
+                                  this);
   }
   if (!request.area_dot && game::combat::IsRushBombSkill(request.skill_id) &&
       grenades_.IsSpent(request.grenade)) {

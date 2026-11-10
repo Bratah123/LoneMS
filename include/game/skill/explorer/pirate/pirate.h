@@ -19,6 +19,10 @@ void ShowSkillAffected(user::User& user, int32_t skill_id, int32_t level);
 void ShowSkillAffectedSelect(
     user::User& user, const net::packets::user::SkillAffectedSelect& effect);
 
+// PartyBooster is the two-state slot GetAttackSpeedDegree adds to a booster
+void ApplySpeedInfusion(user::User& user, const wz::SkillEntry& skill,
+                        int32_t level);
+
 // One die, or two when second is above 0 (Double Down)
 struct DiceRoll {
   int32_t first = 0;

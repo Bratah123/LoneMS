@@ -113,4 +113,8 @@ LONEMS_SKILL_HANDLER(SkillId::kValkyrieCrossCutBlast) {
   user.SetTemporaryStat(std::span(&pad, 1));
 }
 
+// Its summon node has a move action, but the cannon stays where it was placed
+LONEMS_SUMMONED_TYPE(SkillId::kValkyrieOctoCannon, summoned::MoveAbility::kStop,
+                     summoned::AssistType::kAttack);
+
 }  // namespace lonems::game::skill

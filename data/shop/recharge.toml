@@ -42,4 +42,26 @@ recharge = [
   { item = 2070024 },
   # White Gold Throwing Stars
   { item = 2070026 },
+  # Bullet
+  { item = 2330000 },
+  # Split Bullet
+  { item = 2330001 },
+  # Mighty Bullet
+  { item = 2330002 },
+  # Vital Bullet
+  { item = 2330003 },
+  # Shiny Bullet
+  { item = 2330004 },
+  # Eternal Bullet
+  { item = 2330005 },
+  # Bullet for Novice Pirates: Item.wz has a unitPrice of 0, so Bullet's
+  { item = 2330006, unit_price = 0.3 },
+  # Giant Bullet
+  { item = 2330008 },
+  # White Gold Bullet
+  { item = 2330016 },
+  # Blaze Capsule
+  { item = 2331000 },
+  # Glaze Capsule
+  { item = 2332000 },
 ]
