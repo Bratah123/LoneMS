@@ -58,6 +58,8 @@ inline constexpr int32_t kJobCategoryModulo = 1000;
 inline constexpr int32_t kJobsPerBranch = 100;
 inline constexpr int32_t kLuminousJobCategory = 2;
 inline constexpr int32_t kResHybridJobCategory = 4;
+// is_mage_job 0xC693C0: the get_job_category of the magicians
+inline constexpr int32_t kMagicianJobCategory = 2;
 
 // SKILLENTRY +36, the Skill.wz elemAttr letter P I F L S H as a number
 enum class SkillElement : int32_t {
@@ -320,6 +322,11 @@ static_assert(std::ranges::is_sorted(kStormArrowSkills, {}, SkillIdValue));
     return kResHybridJobCategory;
   }
   return job % kJobCategoryModulo / kJobsPerBranch;
+}
+
+// is_mage_job 0xC693C0
+[[nodiscard]] inline bool IsMageJob(const int32_t job) {
+  return GetJobCategory(job) == kMagicianJobCategory;
 }
 
 // get_max_mob_count 0xCC8CB0 outside PvP

@@ -65,9 +65,9 @@ bool IsReplayedSummonedAttack(const summoned::Summoned& summoned,
   // get_summoned_attack_damage 0xCDE9D0 reads a die attack off the level +456
   const bool die_attack =
       IsSelfDestructSummonedSkill(skill_id) && summoned.die_attack_taken();
-  // Unported: soul MP, and BMage death draws on +0 (0xD5A8D0)
+  // Unported: BMage death draws on +0 (0xD5A8D0)
   return !die_attack && !IsFlameElementalSummonedSkill(skill_id) &&
-         !IsSoulMpSummonSkill(skill_id) && !IsBMageSummonedDeathSkill(skill_id);
+         !IsBMageSummonedDeathSkill(skill_id);
 }
 
 void FillBlocks(Rand32 rand, std::span<CalcDamageRandoms> blocks) {
@@ -172,7 +172,7 @@ SummonedReplayInput MakeSummonedReplayInput(
   input.summoned_skill_id = skill_id;
   const bool die_attack = IsReplayedDieAttack(summoned);
   input.magic = IsMagicSummonedAttack(
-      skill_id, die_attack ? kDieAiType : kOwnAttackAiType);
+      skill_id, die_attack ? kDieAiType : kOwnAttackAiType, job);
   input.user = MakeCalcDamageUser(character, basic, secondary, psd, temporary,
                                   skill_id, weapon.weapon_type);
   input.user.skills = &skills;

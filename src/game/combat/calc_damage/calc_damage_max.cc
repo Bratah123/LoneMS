@@ -68,8 +68,6 @@ constexpr int32_t kMinDamageRange = 1;
 constexpr int32_t kMaxDamageRange = 2'000'000;
 // GetMaxDamage adds level * lv2 damage x * 50 / 100.0 to both ends
 constexpr int32_t kLevelDamageRate = 50;
-// get_job_category 0x5807A0: the magicians take the lv2mdam bonus
-constexpr int32_t kMagicianJobCategory = 2;
 // LifeTidal n: 3 takes the max from HP, 1 adds extra 0 to the damage rate
 constexpr int32_t kLifeTidalByHp = 3;
 constexpr int32_t kLifeTidalDamage = 1;

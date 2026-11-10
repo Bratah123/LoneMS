@@ -7,6 +7,7 @@
 #include <optional>
 #include <span>
 
+#include "game/combat/active_skill_consume.h"
 #include "game/combat/calc_damage/calc_damage.h"
 #include "game/combat/calc_damage/calc_damage_pvm.h"
 #include "game/combat/calc_damage/damage_branch.h"
@@ -241,7 +242,12 @@ double ApplyBuckShot(const CalcDamageUser& user, const CalcDamageSkill& skill,
 
 }  // namespace
 
-bool IsMagicSummonedAttack(const int32_t skill_id, const int32_t ai_type) {
+bool IsMagicSummonedAttack(const int32_t skill_id, const int32_t ai_type,
+                           const int32_t owner_job) {
+  // TryDoingAttack 0xD5628D gives a soul MP skill is_mage_job of the owner
+  if (IsSoulMpSkill(skill_id)) {
+    return IsMageJob(owner_job);
+  }
   if (ai_type == kDieAiType) {
     return IsSkill(skill_id, SkillId::kUnknownKanna2Skill10);
   }

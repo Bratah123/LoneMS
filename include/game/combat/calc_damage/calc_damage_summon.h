@@ -13,8 +13,9 @@ namespace lonems::game::combat {
 // is_soul_mp_summon_skill
 [[nodiscard]] bool IsSoulMpSummonSkill(int32_t skill_id);
 
-// CSummonedBase::LoadAttackInfo 0xD65110 a5 nAIType -> SummonedAttackInfo+24
-[[nodiscard]] bool IsMagicSummonedAttack(int32_t skill_id, int32_t ai_type);
+// LoadAttackInfo 0xD65110 nAIType -> +24, then TryDoingAttack's 0xD5628D
+[[nodiscard]] bool IsMagicSummonedAttack(int32_t skill_id, int32_t ai_type,
+                                         int32_t owner_job);
 // is_bmage_summoned_death_skill 0x583750
 [[nodiscard]] bool IsBMageSummonedDeathSkill(int32_t skill_id);
 
