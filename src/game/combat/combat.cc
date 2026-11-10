@@ -957,6 +957,10 @@ AttackDecodeResult AttackRequest::Decode(net::InPacket& packet,
   if (IsZeroSkill(skill_id)) {
     zero_tag = packet.Decode1();
   }
+  // is_userclone_summoned_able_skill 0xD02AF0 skills send a u32 here
+  if (IsUserCloneSkill(skill_id)) {
+    by_summoned_id = packet.Decode4();
+  }
   option = packet.Decode1();
   option2 = packet.Decode1();
   if (type == AttackType::kShoot) {

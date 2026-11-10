@@ -98,6 +98,8 @@ struct AttackRequest {
   uint32_t keydown = 0;
   uint32_t grenade = 0;
   uint8_t zero_tag = 0;
+  // 0 on the user's own attack. A clone repeat's value is still untraced
+  uint32_t by_summoned_id = 0;
   uint8_t option = 0;
   uint8_t option2 = 0;
   uint8_t jablin = 0;
