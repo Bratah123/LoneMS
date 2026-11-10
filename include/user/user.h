@@ -352,7 +352,7 @@ class User : public std::enable_shared_from_this<User> {
 
   // Takes a balance the database just saved and shows its Maple Points
   void SetCashBalance(const db::CashBalance& balance);
-  bool IncMaplePoint(int32_t amount);
+  bool IncMaplePoint(int32_t amount, bool show_message);
 
   [[nodiscard]] UserState state() const { return state_; }
   void set_state(UserState state) { state_ = state; }
@@ -958,12 +958,31 @@ class User : public std::enable_shared_from_this<User> {
                            std::span<game::combat::ForceAtomInfo> atoms,
                            const ForceAtomReward& reward,
                            std::chrono::steady_clock::time_point now);
+  // LP 411 of a list type to the field, one attack permit per atom
+  void IssueForceAtomAttacks(int32_t skill_id, game::combat::ForceAtomType type,
+                             std::span<const uint32_t> targets,
+                             std::span<game::combat::ForceAtomInfo> atoms,
+                             std::chrono::steady_clock::time_point now);
   // LP 411 from a mob at one mob to the field, the atom rewarded
   void IssueMobForceAtomToMob(int32_t skill_id,
                               game::combat::ForceAtomType type, uint32_t mob_id,
                               uint32_t target_mob_id,
                               game::combat::ForceAtomInfo atom,
                               const ForceAtomReward& reward,
+                              std::chrono::steady_clock::time_point now);
+  // LP 411 from this user's rect at one mob to the field, the atom rewarded
+  void IssueRectForceAtom(int32_t skill_id, game::combat::ForceAtomType type,
+                          uint32_t target_mob_id,
+                          game::combat::ForceAtomInfo atom,
+                          const game::combat::ForceAtomRect& rect,
+                          const ForceAtomReward& reward,
+                          std::chrono::steady_clock::time_point now);
+  // LP 411 from a mob, or the point once it is gone, at one mob, rewarded
+  void IssueMobPointForceAtom(int32_t skill_id,
+                              game::combat::ForceAtomType type, uint32_t mob_id,
+                              uint32_t target_mob_id,
+                              game::combat::ForceAtomInfo atom, int32_t x,
+                              int32_t y, const ForceAtomReward& reward,
                               std::chrono::steady_clock::time_point now);
   // One CP 105 of the atom skill at the target, for an arrival CP 293 named
   void IssueForceAtomPermit(int32_t skill_id, uint32_t target_mob_id,
@@ -1893,6 +1912,10 @@ class User : public std::enable_shared_from_this<User> {
   // kSkillCostPaid after an accepted skill paid a forceCon from the gauge
   void RunSkillCostPaid(int32_t skill_id, int32_t force, int32_t combo,
                         bool attack);
+  // A new key and create time for the atom, its CP 293 arrival rewarded
+  void KeyRewardedForceAtom(game::combat::ForceAtomInfo& atom,
+                            const ForceAtomReward& reward,
+                            std::chrono::steady_clock::time_point now);
   // LP 45 of stats just set, LP 551 too when to_field
   void SendTemporaryStatSet(const game::stat::CharacterTemporaryStatFlag& flag,
                             bool to_field);

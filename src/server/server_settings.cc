@@ -3,7 +3,6 @@
 #include <algorithm>
 #include <array>
 #include <charconv>
-#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
@@ -24,6 +23,7 @@
 #include "server/server_config.h"
 #include "util/ascii.h"
 #include "util/log.h"
+#include "util/numeric.h"
 #include "world/world_id.h"
 
 namespace lonems::server {
@@ -96,10 +96,10 @@ constexpr std::array<std::string_view, 3> kRateKeys = {"exp", "meso", "drop"};
 constexpr std::array<std::string_view, 5> kPortKeys = {
     "login", "channel_base", "channel_world_stride", "cash_shop", "chat"};
 constexpr std::array<std::string_view, 2> kGmBoardKeys = {"index", "url"};
-constexpr std::array<std::string_view, 6> kBuffedChannelKeys = {
-    "enabled",       "channels",       "level_multiplier",
-    "hp_multiplier", "exp_multiplier", "defense_multiplier"};
-constexpr std::array<std::string_view, 1> kMobMaplePointKeys = {"enabled"};
+constexpr std::array<std::string_view, 2> kBuffedChannelKeys = {"enabled",
+                                                                "channels"};
+constexpr std::array<std::string_view, 2> kMobMaplePointKeys = {
+    "enabled", "spread_percent"};
 
 ServerSettings& MutableSettings() {
   static ServerSettings settings;
@@ -185,42 +185,12 @@ class SettingsLoader {
     }
   }
 
-  void Double(const toml::table& table, const std::string_view key,
-              const double lower_bound, const double upper_bound, double& out) {
-    const toml::node* node = table.get(key);
-    if (node == nullptr) {
-      return;
-    }
-    std::optional<double> value = node->value_exact<double>();
-    if (!value) {
-      if (const std::optional<int64_t> integer = node->value_exact<int64_t>()) {
-        value = static_cast<double>(*integer);
-      }
-    }
-    if (!value || !std::isfinite(*value) || *value < lower_bound ||
-        *value > upper_bound) {
-      Error(node->source(), key,
-            std::format("must be a finite number from {} to {}", lower_bound,
-                        upper_bound));
-      return;
-    }
-    out = *value;
-  }
-
   void BuffedChannels(const toml::table& root, ServerSettings& settings) {
     const toml::table* table = Table(root, "buffed_channels");
     const toml::node* channels = nullptr;
     if (table != nullptr) {
       CheckKeys(*table, kBuffedChannelKeys, "[buffed_channels]");
       Bool(*table, "enabled", settings.buffed_channels_enabled);
-      Double(*table, "level_multiplier", 1.0, 10.0,
-             settings.buffed_mob_level_multiplier);
-      Double(*table, "hp_multiplier", 1.0, 1'000'000.0,
-             settings.buffed_mob_hp_multiplier);
-      Double(*table, "exp_multiplier", 1.0, 1'000'000.0,
-             settings.buffed_mob_exp_multiplier);
-      Double(*table, "defense_multiplier", 1.0, 1'000'000.0,
-             settings.buffed_mob_defense_multiplier);
       channels = table->get("channels");
     }
     if (channels != nullptr) {
@@ -520,6 +490,8 @@ ServerSettingsLoadResult LoadServerSettings(const std::filesystem::path& path) {
   if (const toml::table* points = loader.Table(root, "mob_maple_points")) {
     loader.CheckKeys(*points, kMobMaplePointKeys, "[mob_maple_points]");
     loader.Bool(*points, "enabled", settings.mob_maple_points_enabled);
+    loader.Int(*points, "spread_percent", 0, util::kPercent,
+               settings.mob_maple_point_spread_percent);
   }
   if (const toml::table* races = loader.Table(root, "races")) {
     loader.Races(*races, settings.enabled_races);
@@ -590,8 +562,7 @@ void InitServerSettings() {
       "Settings from {}: worlds {} with {} channels each, public address "
       "{}.{}.{}.{}, login port {}, channel ports from {}, cash shop port {}, "
       "chat port {}, rates EXP x{} meso x{} drop x{}, races {}, GM board {}, "
-      "buffed channels {} [{}], fallback mob level x{} HP x{} EXP x{} "
-      "defense x{}, mob Maple Points {}.",
+      "buffed channels {} [{}], mob Maple Points {} +/-{}%.",
       path.generic_string(), worlds, settings.channels_per_world,
       settings.public_address[0], settings.public_address[1],
       settings.public_address[2], settings.public_address[3],
@@ -603,10 +574,8 @@ void InitServerSettings() {
           : std::format("{} at {}", settings.gm_board_index,
                         settings.gm_board_url),
       settings.buffed_channels_enabled ? "on" : "off", buffed_channels,
-      settings.buffed_mob_level_multiplier, settings.buffed_mob_hp_multiplier,
-      settings.buffed_mob_exp_multiplier,
-      settings.buffed_mob_defense_multiplier,
-      settings.mob_maple_points_enabled ? "on" : "off");
+      settings.mob_maple_points_enabled ? "on" : "off",
+      settings.mob_maple_point_spread_percent);
 }
 
 const ServerSettings& GetServerSettings() { return MutableSettings(); }

@@ -62,6 +62,9 @@ using SummonedCastFunction = SummonedCast (*)(user::User& user,
                                               const wz::SkillEntry& skill,
                                               int32_t level);
 
+// CSummoned::Init(CInPacket) 0xD61960 nLookID of a new summon, 0 for its own
+using SummonedLookFunction = int32_t (*)(const user::User& user);
+
 // Static init only, before FreezeSummonedHandlers
 void RegisterSummonedSkillHandler(int32_t summoned_skill_id, int32_t skill_id,
                                   SummonedSkillHandlerFunction handler);
@@ -76,6 +79,7 @@ void RegisterSummonedAttackGate(int32_t summoned_skill_id,
 void RegisterSummonedType(int32_t summoned_skill_id, SummonedType type);
 void RegisterSummonedCast(int32_t summoned_skill_id, SummonedCastFunction cast);
 void RegisterSummonedNoTerm(int32_t summoned_skill_id);
+void RegisterSummonedLook(int32_t summoned_skill_id, SummonedLookFunction look);
 // Sorts every table. False on a duplicate or an id Skill.wz has no node for
 [[nodiscard]] bool FreezeSummonedHandlers();
 
@@ -100,6 +104,9 @@ void RegisterSummonedNoTerm(int32_t summoned_skill_id);
 [[nodiscard]] SummonedCastFunction FindSummonedCast(int32_t summoned_skill_id);
 // The summon stays until removed, whatever its Skill.wz time says
 [[nodiscard]] bool IsSummonedNoTerm(int32_t summoned_skill_id);
+// The registered look of a new summon, else 0
+[[nodiscard]] int32_t GetSummonedLook(const user::User& user,
+                                      int32_t summoned_skill_id);
 
 }  // namespace lonems::game::summoned
 
@@ -254,5 +261,20 @@ void RegisterSummonedNoTerm(int32_t summoned_skill_id);
   }()
 #define LONEMS_SUMMONED_NO_TERM(summoned_skill_id) \
   LONEMS_SUMMONED_NO_TERM_IMPL(summoned_skill_id, __COUNTER__)
+
+#define LONEMS_SUMMONED_LOOK_IMPL(summoned_skill_id, counter)                 \
+  static int32_t LONEMS_SUMMONED_HANDLER_CONCAT(                              \
+      LoneMSSummonedLook, counter)(const ::lonems::user::User& user);         \
+  [[maybe_unused]] static const bool LONEMS_SUMMONED_HANDLER_CONCAT(          \
+      kLoneMSSummonedLookRegistered, counter) = [] {                          \
+    ::lonems::game::summoned::RegisterSummonedLook(                           \
+        ::lonems::game::skill::SkillIdValue(summoned_skill_id),               \
+        &LONEMS_SUMMONED_HANDLER_CONCAT(LoneMSSummonedLook, counter));        \
+    return true;                                                              \
+  }();                                                                        \
+  static int32_t LONEMS_SUMMONED_HANDLER_CONCAT(LoneMSSummonedLook, counter)( \
+      [[maybe_unused]] const ::lonems::user::User& user)
+#define LONEMS_SUMMONED_LOOK(summoned_skill_id) \
+  LONEMS_SUMMONED_LOOK_IMPL(summoned_skill_id, __COUNTER__)
 
 #endif  // LONEMS_GAME_SUMMONED_SUMMONED_HANDLER_H_

@@ -204,6 +204,18 @@ inline constexpr std::chrono::milliseconds kShadowMeldCooldown{5000};
 inline constexpr int32_t kLifeDrainMaxHpRate = 20;
 // Tolerance on Asura's Anger subTime between two CP 108 hits
 inline constexpr std::chrono::milliseconds kBodyAttackSlack{50};
+// UpdateRepeatSkillEffect 0x1461288 tests CygnusElementSkill n for nonzero
+inline constexpr int32_t kCygnusElementActive = 1;
+// SoulArrow n of a skill with no value of its own, tested for nonzero
+inline constexpr int32_t kSoulArrowActive = 1;
+// StormBringer n, which no client function reads
+inline constexpr int32_t kStormBringerActive = 1;
+// How often an Emerald Flower slows the mobs in its rect again
+inline constexpr std::chrono::milliseconds kEmeraldAuraInterval{1000};
+// How long a mob keeps the flower's stats after its last refresh
+inline constexpr std::chrono::milliseconds kEmeraldAuraLinger{2000};
+// Pinpoint Pierce has no time key, its mark lasts this long
+inline constexpr std::chrono::seconds kPinpointPierceDebuff{10};
 
 }  // namespace lonems::game::constants
 

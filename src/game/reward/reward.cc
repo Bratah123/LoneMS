@@ -42,6 +42,8 @@ namespace {
 
 constexpr int64_t kInt32Max = std::numeric_limits<int32_t>::max();
 constexpr int64_t kUint16Max = std::numeric_limits<uint16_t>::max();
+// Every Ellinia catalog award is even, a final x2 on the rolled half
+constexpr int32_t kMaplePointIncrement = 2;
 // Mob.wz info/level never passes the client's character level cap
 constexpr int64_t kMaxMobLevel = 300;
 
@@ -605,9 +607,9 @@ int32_t CalculateMobMaplePoints(const int32_t level, const int64_t max_hp,
     return 0;
   }
   constexpr int32_t kLevelKnee = 200;
-  constexpr int32_t kPointIncrement = 2;
   constexpr int32_t kMaxAward =
-      (std::numeric_limits<int32_t>::max() / kPointIncrement) * kPointIncrement;
+      (std::numeric_limits<int32_t>::max() / kMaplePointIncrement) *
+      kMaplePointIncrement;
   constexpr double kHpCoefficient = 0.008259702969638854;
   constexpr double kHpExponent = 0.4;
   constexpr double kHpLevelExponent = 0.4049181358677424;
@@ -628,10 +630,22 @@ int32_t CalculateMobMaplePoints(const int32_t level, const int64_t max_hp,
       std::pow(mob_level, kDefenseLevelExponent) *
       std::pow(capped_level, kDefenseCappedLevelExponent);
   const double rounded =
-      std::round((hp_points + defense_points) / kPointIncrement) *
-      kPointIncrement;
+      std::round((hp_points + defense_points) / kMaplePointIncrement) *
+      kMaplePointIncrement;
   return static_cast<int32_t>(
       std::clamp(rounded, 0.0, static_cast<double>(kMaxAward)));
+}
+
+int32_t RollMobMaplePoints(const int32_t average, const int32_t spread_percent,
+                           util::Rng& rng) {
+  const int32_t half = average / kMaplePointIncrement;
+  if (half <= 0 || spread_percent <= 0) {
+    return average;
+  }
+  const auto spread = static_cast<int32_t>(
+      std::min(int64_t{half} * spread_percent / util::kPercent,
+               (kInt32Max / kMaplePointIncrement) - half));
+  return rng.NextInt(half - spread, half + spread) * kMaplePointIncrement;
 }
 
 int64_t GetDamageExpShare(const int64_t mob_exp, const int64_t damage,

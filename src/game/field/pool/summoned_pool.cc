@@ -297,6 +297,7 @@ const Summoned* SummonedPool::Create(
   if (show_mob) {
     created.set_show_mob(*show_mob);
   }
+  created.set_look_id(summoned::GetSummonedLook(owner, skill.skill_id()));
   const ObjectId id = summoned_.Insert(created);
   Summoned* inserted = summoned_.Find(id);
   inserted->set_id(id);

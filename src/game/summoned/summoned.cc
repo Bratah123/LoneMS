@@ -299,8 +299,10 @@ bool IsSummonedAttackDoneSkill(const int32_t skill_id) {
   return skill_id == skill::SkillIdValue(SkillId::kMageFirePoisonViralSlime);
 }
 
+// CSummoned::Init 0xD5FE80 draws a user clone from the avatar unchecked
 bool IsAvatarLookSummonedSkill(const int32_t skill_id) {
-  return skill_id == skill::SkillIdValue(SkillId::kDual5MirroredTarget);
+  return skill_id == skill::SkillIdValue(SkillId::kDual5MirroredTarget) ||
+         IsUserCloneSummonedSkill(skill_id);
 }
 
 bool IsHpDecoySkill(const int32_t skill_id) {

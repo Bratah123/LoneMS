@@ -65,7 +65,7 @@ enum class SummonedEnterType : uint8_t {
   kReregisterSummoned = 2,
 };
 
-// CSummoned::OnRemoved 0xD61C20 nLeaveType, KMST LEAVE_TYPE_* 0-10
+// CSummoned::OnRemoved 0xD61C20 nLeaveType, KMST LEAVE_TYPE_*
 enum class SummonedLeaveType : uint8_t {
   kUpdate = 0,
   kSummonedDead = 1,
@@ -78,6 +78,8 @@ enum class SummonedLeaveType : uint8_t {
   kEnterEventField = 8,
   kUserDead = 9,
   kOnRemove = 10,
+  // OnRemoved 0xD61C20 sets action -1: the summon vanishes with no action
+  kNoAct = 17,
 };
 
 // What CSummoned::ChangeType 0xD63520 switches between
@@ -231,6 +233,8 @@ class Summoned {
     show_mob_id_ = show_mob.template_id;
     fly_mob_ = show_mob.fly;
   }
+  // PrepareActionLayer 0xD4FBA0 loads the frames of this skill's summon node
+  void set_look_id(const int32_t look_id) { look_id_ = look_id; }
   // CSummoned::Init 0xD602F0 sets both from x for an HP decoy, 0 for none
   [[nodiscard]] int32_t hp() const { return hp_; }
   [[nodiscard]] int32_t max_hp() const { return max_hp_; }

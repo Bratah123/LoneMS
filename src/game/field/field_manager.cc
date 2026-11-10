@@ -25,6 +25,7 @@
 #include "game/field/field_state.h"
 #include "game/field/pool/npc_pool.h"
 #include "game/field/pool/user_pool.h"
+#include "net/client_socket.h"
 #include "script/script_engine.h"
 #include "script/script_library.h"
 #include "user/user.h"
@@ -127,6 +128,7 @@ void FieldManager::ScheduleTick() {
           now - last_full_tick_ >= kFieldTickInterval) {
         sub_tick_ = 0;
         last_full_tick_ = now;
+        const net::ClientSocket::FlushScope flush_scope;
         Update(now);
       } else {
         FlushBroadcasts();

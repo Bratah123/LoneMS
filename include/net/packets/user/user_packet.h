@@ -310,6 +310,13 @@ struct ProtectOnDieItemUse {
 [[nodiscard]] OutPacket UserEffectRemoteSkillSpecial(
     uint32_t character_id, int32_t skill_id, int32_t skill_level,
     std::span<const int32_t> tail);
+// 0x14659E0 case 61 RegisterPreLoopEndEffect: u32 skill, u32 loop ms
+[[nodiscard]] OutPacket UserEffectLocalSkillPreLoopEnd(int32_t skill_id,
+                                                       int32_t duration_ms);
+[[nodiscard]] OutPacket UserEffectRemoteSkillPreLoopEnd(uint32_t character_id,
+                                                        int32_t skill_id,
+                                                        int32_t duration_ms);
+
 // 0x14659E0 case 9 for a skill whose branch reads no more: u32 skill only
 [[nodiscard]] OutPacket UserEffectLocalSkillSpecial(int32_t skill_id);
 [[nodiscard]] OutPacket UserEffectRemoteSkillSpecial(uint32_t character_id,

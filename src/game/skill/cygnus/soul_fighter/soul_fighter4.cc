@@ -39,8 +39,6 @@ constexpr bool kImpalingRaysOnBosses = true;
 constexpr int32_t kSoulExplosionArmed = 1;
 // How long SoulExplosion outlives the Freeze, for the client's CP 655
 constexpr std::chrono::milliseconds kSoulExplosionGraceMs{3000};
-// OnExplosionAttack 0x14D6B40 reads the last u32 only for 12100029's key
-constexpr uint32_t kUnreadExplosionKey = 1;
 // The Equinox halves and both stances, which its end leaves to one stance
 constexpr std::array kEquinoxReasons = {
     SkillId::kSoulFighter4EquinoxCycleFallingMoon,

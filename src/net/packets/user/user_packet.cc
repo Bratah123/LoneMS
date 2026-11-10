@@ -227,6 +227,24 @@ OutPacket UserEffectRemoteSkillSpecial(const uint32_t character_id,
   return packet;
 }
 
+OutPacket UserEffectLocalSkillPreLoopEnd(const int32_t skill_id,
+                                         const int32_t duration_ms) {
+  OutPacket packet = UserEffectLocal(UserEffectType::kSkillPreLoopEnd);
+  packet.Encode4(static_cast<uint32_t>(skill_id));
+  packet.Encode4(static_cast<uint32_t>(duration_ms));
+  return packet;
+}
+
+OutPacket UserEffectRemoteSkillPreLoopEnd(const uint32_t character_id,
+                                          const int32_t skill_id,
+                                          const int32_t duration_ms) {
+  OutPacket packet =
+      UserEffectRemote(character_id, UserEffectType::kSkillPreLoopEnd);
+  packet.Encode4(static_cast<uint32_t>(skill_id));
+  packet.Encode4(static_cast<uint32_t>(duration_ms));
+  return packet;
+}
+
 OutPacket UserEffectLocalSkillSpecial(const int32_t skill_id) {
   OutPacket packet = UserEffectLocal(UserEffectType::kSkillSpecial);
   packet.Encode4(static_cast<uint32_t>(skill_id));

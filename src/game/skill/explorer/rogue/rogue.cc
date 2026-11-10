@@ -111,16 +111,16 @@ void ReflectAllyHit(user::User& owner, const wz::SkillLevelData& data,
       field::FieldClock::now());
 }
 
-// The client tests DarkSight n only for nonzero, a recast sends CP 230
-LONEMS_SKILL_HANDLER(SkillId::kRogueDarkSight) {
+void ApplyDarkSight(user::User& user, const wz::SkillEntry& skill,
+                    const int32_t level) {
   const stat::TemporaryStatEntry sight = MakeSkillTemporaryStat(
       CharacterTemporaryStat::kDarkSight, skill.GetLevelData(level).x(), skill,
       level, stat::TemporaryStatClock::now());
   user.SetTemporaryStat(std::span(&sight, 1));
 }
 
-// A party buff: User::ApplyPartySkill copies both to the members in range
-LONEMS_SKILL_HANDLER(SkillId::kRogueHaste) {
+void ApplyHaste(user::User& user, const wz::SkillEntry& skill,
+                const int32_t level) {
   const wz::SkillLevelData data = skill.GetLevelData(level);
   const stat::TemporaryStatClock::time_point now =
       stat::TemporaryStatClock::now();
@@ -132,6 +132,13 @@ LONEMS_SKILL_HANDLER(SkillId::kRogueHaste) {
   };
   user.SetTemporaryStat(entries);
 }
+
+// A recast sends CP 230
+LONEMS_SKILL_HANDLER(SkillId::kRogueDarkSight) {
+  ApplyDarkSight(user, skill, level);
+}
+
+LONEMS_SKILL_HANDLER(SkillId::kRogueHaste) { ApplyHaste(user, skill, level); }
 
 bool DamagedLiveTarget(const combat::AttackResult& result) {
   return std::ranges::any_of(result.target_list(),

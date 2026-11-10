@@ -13,6 +13,12 @@ class User;
 
 namespace lonems::game::skill {
 
+// DarkSight n is x, which the client only tests for nonzero
+void ApplyDarkSight(user::User& user, const wz::SkillEntry& skill,
+                    int32_t level);
+// Speed and Jump, which User::ApplyPartySkill copies to the members in range
+void ApplyHaste(user::User& user, const wz::SkillEntry& skill, int32_t level);
+
 // ShadowPartner n is x, which the shoot only tests for nonzero
 void ApplyShadowPartner(user::User& user, const wz::SkillEntry& skill,
                         int32_t level);

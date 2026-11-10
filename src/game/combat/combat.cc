@@ -247,7 +247,7 @@ constexpr int32_t kGunBulletCategory = 233;
 constexpr int32_t kArrowClawItemId = 1472063;
 
 // The attacks only a server LP 411 starts: arrows, marks, mesos, blades
-constexpr std::array<int32_t, 13> kServerForceAtomSkills = {
+constexpr std::array<int32_t, 22> kServerForceAtomSkills = {
     skill::SkillIdValue(skill::SkillId::kPhantom2CarteBlanche),
     skill::SkillIdValue(skill::SkillId::kPhantom4CarteNoir),
     skill::SkillIdValue(skill::SkillId::kUnknownHunterSkill10),
@@ -257,6 +257,15 @@ constexpr std::array<int32_t, 13> kServerForceAtomSkills = {
     skill::SkillIdValue(skill::SkillId::kNightLordNightLordMark19),
     skill::SkillIdValue(skill::SkillId::kUnknownThiefMasterSkill14),
     skill::SkillIdValue(skill::SkillId::kUnknownDAvenger4Skill1014),
+    skill::SkillIdValue(skill::SkillId::kUnknownNightWalkerSkill28),
+    skill::SkillIdValue(skill::SkillId::kUnknownNightWalkerSkill29),
+    skill::SkillIdValue(skill::SkillId::kWindBreaker2TriflingWindI22),
+    skill::SkillIdValue(skill::SkillId::kWindBreaker2TriflingWindI27),
+    skill::SkillIdValue(skill::SkillId::kWindBreaker3TriflingWindIi22),
+    skill::SkillIdValue(skill::SkillId::kWindBreaker3TriflingWindIi27),
+    skill::SkillIdValue(skill::SkillId::kWindBreaker4TriflingWindIii3),
+    skill::SkillIdValue(skill::SkillId::kWindBreaker4TriflingWindIii10),
+    skill::SkillIdValue(skill::SkillId::kWindBreaker4StormBringer),
     skill::SkillIdValue(skill::SkillId::kKaiser2TempestBlades),
     skill::SkillIdValue(skill::SkillId::kKaiser3TempestBladesTransfiguration),
     skill::SkillIdValue(skill::SkillId::kKaiser4AdvancedTempestBlades),
@@ -655,9 +664,12 @@ int32_t MaxRepeatAttacks(const RepeatSkill& repeat,
 }
 
 bool IsRemoteAttackPointSkill(const int32_t skill_id) {
+  // TryDoingMeleeAttack 0x14E163C: an LP 619 splash starts at the queued point
   return IsSuperNovaSkill(skill_id) || IsScreenCenterAttackSkill(skill_id) ||
          skill_id == kZeroShadowStrikeBlade ||
-         skill_id == kZeroAirRiotShockWave;
+         skill_id == kZeroAirRiotShockWave ||
+         IsSkill(skill_id, skill::SkillId::kSoulFighter4ImpalingRaysDummy) ||
+         IsSkill(skill_id, skill::SkillId::kWindBreaker4SpiralingVortex1009);
 }
 
 bool IsSoulShearSkill(const int32_t skill_id) {

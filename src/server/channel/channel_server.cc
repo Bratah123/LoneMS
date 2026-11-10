@@ -11,6 +11,7 @@
 #include <future>
 #include <memory>
 #include <optional>
+#include <string>
 #include <tuple>
 #include <utility>
 #include <variant>
@@ -92,6 +93,24 @@ bool CanMigrateFromField(const user::User& user,
          (field->field_template().field_limit() & kFieldOptMigrateLimit) == 0 &&
          user.character_data().character_stat().hp > 0 &&
          !user.Busy(kMigrateBlockers);
+}
+
+void SendBuffedChannelNotice(const user::User& user, const uint8_t channel_id) {
+  const ServerSettings& settings = GetServerSettings();
+  if (!settings.buffed_channels_enabled) {
+    return;
+  }
+  std::string channels;
+  for (const uint8_t channel : settings.buffed_channels) {
+    channels += channels.empty() ? "" : ", ";
+    channels += std::to_string(channel);
+  }
+  const bool buffed = settings.IsBuffedChannel(channel_id);
+  user.socket().SendPacket(net::packets::wvs_context::ScriptProgressMessage(
+      std::format("You are now on a {} channel. Channel{} {} {} buffed.",
+                  buffed ? "buffed" : "regular",
+                  settings.buffed_channels.size() > 1 ? "s" : "", channels,
+                  settings.buffed_channels.size() > 1 ? "are" : "is")));
 }
 
 void SendKeyMappedInit(const user::User& user) {
@@ -441,6 +460,7 @@ void ChannelServer::EnterGame(const std::shared_ptr<net::ClientSocket>& socket,
   }
   socket->SendPacket(net::packets::wvs_context::EventNameTag(
       entered.character_data().records()));
+  SendBuffedChannelNotice(entered, field->channel_id());
   LoadRewardBox(*this, entered);
   util::LogInfo("[{}] Character {} entered field {}.", name(),
                 entered.character_id(), field->field_id());

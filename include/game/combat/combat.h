@@ -341,6 +341,9 @@ struct ForceAtomCollision {
   uint32_t create_time = 0;
   // 0x8AF8B2: a 31221014 batch adds the mob nearest the atom, else target
   uint32_t next_target = 0;
+  // 0x8AFBCE: a live 14000029 entry adds the atom's point after next_target
+  int32_t point_x = 0;
+  int32_t point_y = 0;
 };
 
 // Server-sent atoms whose CP 293 arrival grants a reward, one use per key

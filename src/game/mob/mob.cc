@@ -34,6 +34,18 @@ constexpr std::array kExtraMoveActionTemplates = {8910000, 8910100, 9990033};
 // CMob::Init move action is (action << 1) | facing. Stand is action 2
 constexpr uint8_t kMobStandAction = 2;
 
+// CMob::DotDamageUpdate 0xAD4240 shows these burns apart from the multiplier
+constexpr auto kUnmarkedBurnSkills = std::to_array<skill::SkillId>({
+    skill::SkillId::kNightLordToxicVenom,
+    skill::SkillId::kNightLordBleedDart,
+    skill::SkillId::kShadowerToxicVenom,
+    skill::SkillId::kDual5ToxicVenom,
+    skill::SkillId::kHayato3MercilessBlade,
+    skill::SkillId::kHayato4Bloodletter,
+    skill::SkillId::kCommon2MercilessBlade,
+    skill::SkillId::kBeastTamer3RaptorTalons,
+});
+
 // MobStat::SetFrom 0xD0FD10 keeps +152 when forced nSpeed is not positive
 constexpr uint32_t kUseTemplateMobSpeed = 0;
 
@@ -557,11 +569,25 @@ std::optional<BurnTick> Mob::TakeDueBurnTick(
     burn.next_tick += std::chrono::milliseconds(burn.interval);
     const int64_t stacks =
         burn.max_super_pos > 0 ? std::max(burn.super_pos, 1) : 1;
-    return BurnTick{.character_id = burn.character_id,
-                    .damage = util::ClampToInt32(burn.damage * stacks),
-                    .keep_one_hp = burn.keep_one_hp};
+    return BurnTick{
+        .character_id = burn.character_id,
+        .damage = util::ClampToInt32(burn.damage * stacks *
+                                     GetBurnDarknessMultiplier(burn.skill_id)),
+        .keep_one_hp = burn.keep_one_hp};
   }
   return std::nullopt;
+}
+
+// CMob::DotDamageUpdate 0xAD4240 multiplies an ordinary burn by CMob +0x610
+int64_t Mob::GetBurnDarknessMultiplier(const int32_t skill_id) const {
+  const MobTemporaryStatEntry* mark =
+      GetTemporaryStat(MobStatFlag::kElementDarkness);
+  if (mark == nullptr || mark->value <= 0 ||
+      std::ranges::contains(kUnmarkedBurnSkills,
+                            static_cast<skill::SkillId>(skill_id))) {
+    return 1;
+  }
+  return mark->value;
 }
 
 const BurnedInfo* Mob::FindBurn(const uint32_t character_id,

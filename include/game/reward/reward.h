@@ -162,6 +162,10 @@ struct ExpBonus {
 
 [[nodiscard]] int32_t CalculateMobMaplePoints(int32_t level, int64_t max_hp,
                                               int32_t pd_rate);
+// Symmetric around average, so the mean award stays the catalog average
+[[nodiscard]] int32_t RollMobMaplePoints(int32_t average,
+                                         int32_t spread_percent,
+                                         util::Rng& rng);
 
 // A user in the field who may share a kill's EXP
 struct ExpSharer {

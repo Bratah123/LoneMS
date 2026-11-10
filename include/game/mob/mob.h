@@ -291,6 +291,8 @@ class Mob {
   // The next tick due at now, moved one interval on. nullopt for none
   [[nodiscard]] std::optional<BurnTick> TakeDueBurnTick(
       MobStatClock::time_point now);
+  // MobStat ElementDarkness n for a burn the mark multiplies, else 1
+  [[nodiscard]] int64_t GetBurnDarknessMultiplier(int32_t skill_id) const;
   // MobStat +0x2EC, the string LP 768 sends for LinkTeam
   [[nodiscard]] std::string_view link_team() const { return link_team_; }
   // Set before the LinkTeam status. Its reset clears it

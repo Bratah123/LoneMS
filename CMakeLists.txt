@@ -216,11 +216,19 @@ add_library(lonems_core OBJECT
     src/game/skill/cygnus/flame_wizard/flame_wizard2.cc
     src/game/skill/cygnus/flame_wizard/flame_wizard3.cc
     src/game/skill/cygnus/flame_wizard/flame_wizard4.cc
+    src/game/skill/cygnus/night_walker/night_walker.cc
+    src/game/skill/cygnus/night_walker/night_walker2.cc
+    src/game/skill/cygnus/night_walker/night_walker3.cc
+    src/game/skill/cygnus/night_walker/night_walker4.cc
     src/game/skill/cygnus/noblesse.cc
     src/game/skill/cygnus/soul_fighter/soul_fighter.cc
     src/game/skill/cygnus/soul_fighter/soul_fighter2.cc
     src/game/skill/cygnus/soul_fighter/soul_fighter3.cc
     src/game/skill/cygnus/soul_fighter/soul_fighter4.cc
+    src/game/skill/cygnus/wind_breaker/wind_breaker.cc
+    src/game/skill/cygnus/wind_breaker/wind_breaker2.cc
+    src/game/skill/cygnus/wind_breaker/wind_breaker3.cc
+    src/game/skill/cygnus/wind_breaker/wind_breaker4.cc
     src/game/skill/heroes/evan/evan.cc
     src/game/skill/heroes/evan/evan2.cc
     src/game/skill/heroes/evan/evan3.cc

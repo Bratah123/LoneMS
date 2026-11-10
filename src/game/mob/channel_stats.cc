@@ -25,7 +25,7 @@ struct MobStatObservation {
   int32_t maple_points;
 };
 
-constexpr std::array<MobStatObservation, 40> kMobStatObservations = {{
+constexpr std::array<MobStatObservation, 54> kMobStatObservations = {{
     {.field_id = 105030100,
      .template_id = 6230100,
      .level = 131,
@@ -117,6 +117,62 @@ constexpr std::array<MobStatObservation, 40> kMobStatObservations = {{
      .exp = 2699527,
      .defense_rate = 206,
      .maple_points = 4128},
+    {.field_id = 251010402,
+     .template_id = 6130208,
+     .level = 195,
+     .max_hp = 45594701,
+     .exp = 136276,
+     .defense_rate = 127,
+     .maple_points = 1052},
+    {.field_id = 251010402,
+     .template_id = 7130104,
+     .level = 197,
+     .max_hp = 48572164,
+     .exp = 140778,
+     .defense_rate = 128,
+     .maple_points = 1082},
+    {.field_id = 251010403,
+     .template_id = 6130208,
+     .level = 195,
+     .max_hp = 45594701,
+     .exp = 136276,
+     .defense_rate = 127,
+     .maple_points = 1052},
+    {.field_id = 251010403,
+     .template_id = 7130104,
+     .level = 197,
+     .max_hp = 48572164,
+     .exp = 140778,
+     .defense_rate = 128,
+     .maple_points = 1082},
+    {.field_id = 270030300,
+     .template_id = 8200000,
+     .level = 150,
+     .max_hp = 47387281,
+     .exp = 161764,
+     .defense_rate = 130,
+     .maple_points = 870},
+    {.field_id = 270030300,
+     .template_id = 8200011,
+     .level = 180,
+     .max_hp = 186551879,
+     .exp = 410109,
+     .defense_rate = 145,
+     .maple_points = 1528},
+    {.field_id = 271000100,
+     .template_id = 8600004,
+     .level = 212,
+     .max_hp = 2889427442,
+     .exp = 4439802,
+     .defense_rate = 242,
+     .maple_points = 4698},
+    {.field_id = 271010400,
+     .template_id = 8600003,
+     .level = 218,
+     .max_hp = 3742049682,
+     .exp = 4035155,
+     .defense_rate = 248,
+     .maple_points = 5202},
     {.field_id = 272000300,
      .template_id = 8220019,
      .level = 193,
@@ -180,6 +236,20 @@ constexpr std::array<MobStatObservation, 40> kMobStatObservations = {{
      .exp = 10796808,
      .defense_rate = 294,
      .maple_points = 7784},
+    {.field_id = 273030100,
+     .template_id = 8620003,
+     .level = 240,
+     .max_hp = 9746507487,
+     .exp = 10796808,
+     .defense_rate = 294,
+     .maple_points = 7784},
+    {.field_id = 273030100,
+     .template_id = 8620004,
+     .level = 241,
+     .max_hp = 10187667460,
+     .exp = 11253214,
+     .defense_rate = 294,
+     .maple_points = 7908},
     {.field_id = 273040100,
      .template_id = 8620007,
      .level = 244,
@@ -250,6 +320,20 @@ constexpr std::array<MobStatObservation, 40> kMobStatObservations = {{
      .exp = 527206,
      .defense_rate = 186,
      .maple_points = 2876},
+    {.field_id = 541000300,
+     .template_id = 9420510,
+     .level = 217,
+     .max_hp = 1776870249,
+     .exp = 2033437,
+     .defense_rate = 192,
+     .maple_points = 3778},
+    {.field_id = 541000300,
+     .template_id = 9420511,
+     .level = 218,
+     .max_hp = 1833033543,
+     .exp = 2085685,
+     .defense_rate = 193,
+     .maple_points = 3832},
     {.field_id = 541010050,
      .template_id = 9420512,
      .level = 218,
@@ -264,6 +348,13 @@ constexpr std::array<MobStatObservation, 40> kMobStatObservations = {{
      .exp = 3634090,
      .defense_rate = 216,
      .maple_points = 4896},
+    {.field_id = 550000400,
+     .template_id = 9420533,
+     .level = 203,
+     .max_hp = 784065789,
+     .exp = 1175213,
+     .defense_rate = 171,
+     .maple_points = 2728},
     {.field_id = 551030100,
      .template_id = 9420540,
      .level = 216,
@@ -278,6 +369,13 @@ constexpr std::array<MobStatObservation, 40> kMobStatObservations = {{
      .exp = 140325762,
      .defense_rate = 274,
      .maple_points = 21462},
+    {.field_id = 610040220,
+     .template_id = 9400807,
+     .level = 167,
+     .max_hp = 17083931,
+     .exp = 69508,
+     .defense_rate = 113,
+     .maple_points = 684},
     {.field_id = 683070400,
      .template_id = 9400658,
      .level = 235,
@@ -340,34 +438,71 @@ int64_t ActualMaxHp(const wz::MobTemplate& mob) {
   return mob.final_max_hp() > 0 ? mob.final_max_hp() : mob.max_hp();
 }
 
-int64_t ScaleStat(const int64_t value, const double multiplier,
-                  const int64_t lower_bound, const int64_t upper_bound) {
-  const double scaled = std::round(static_cast<double>(value) * multiplier);
-  return static_cast<int64_t>(std::clamp(scaled,
+constexpr int32_t kMaxBuffedLevel = 255;
+constexpr int64_t kMaxBuffedDefenseRate = 10000;
+constexpr int64_t kMaxBuffedHp =
+    std::numeric_limits<int64_t>::max() / kMaxBuffedDefenseRate;
+constexpr int64_t kMaxBuffedExp = std::numeric_limits<int32_t>::max();
+// The lowest final level in the Ellinia catalog, lower mobs stay stock
+constexpr int32_t kMinBuffedLevel = 115;
+// Ellinia catalog fit: final level = 11.86 * stock level ^ 0.58
+constexpr double kBuffedLevelScale = 11.86024544401406;
+constexpr double kBuffedLevelExponent = 0.58;
+// Ellinia catalog fit: ln HP = a + b * level + c * level^2
+constexpr double kBuffedHpLogBase = 17.802020396582282;
+constexpr double kBuffedHpLogLevel = -0.054558277307653315;
+constexpr double kBuffedHpLogLevelSquared = 0.00031817109185197705;
+// Ellinia catalog fit: ln EXP = a + b * ln HP + c * ln level
+constexpr double kBuffedExpLogBase = 7.754815515885784;
+constexpr double kBuffedExpLogHp = 0.9584535673693624;
+constexpr double kBuffedExpLogLevel = -2.510961463863994;
+// Ellinia catalog fit: defense rate = a + b * ln HP + c * stock rate
+constexpr double kBuffedDefenseBase = -270.6090274991772;
+constexpr double kBuffedDefenseLogHp = 21.737886753481813;
+constexpr double kBuffedDefenseStockRate = 1.3469023240111866;
+
+int64_t ClampRounded(const double value, const int64_t lower_bound,
+                     const int64_t upper_bound) {
+  return static_cast<int64_t>(std::clamp(std::round(value),
                                          static_cast<double>(lower_bound),
                                          static_cast<double>(upper_bound)));
 }
 
-wz::MobTemplate MakeBuffedStat(const wz::MobTemplate& mob,
-                               const server::ServerSettings& settings) {
-  constexpr int64_t kMaxLevel = 255;
-  constexpr int64_t kMaxDefenseRate = 10000;
-  constexpr int64_t kMaxHp =
-      std::numeric_limits<int64_t>::max() / kMaxDefenseRate;
-  constexpr int64_t kMaxExp = std::numeric_limits<int32_t>::max();
-  const auto level = static_cast<int32_t>(ScaleStat(
-      mob.level(), settings.buffed_mob_level_multiplier, 1, kMaxLevel));
-  const int64_t max_hp =
-      ScaleStat(ActualMaxHp(mob), settings.buffed_mob_hp_multiplier, 1, kMaxHp);
+int32_t BuffedLevel(const wz::MobTemplate& mob) {
+  return static_cast<int32_t>(
+      ClampRounded(kBuffedLevelScale *
+                       std::pow(static_cast<double>(std::max(mob.level(), 1)),
+                                kBuffedLevelExponent),
+                   1, kMaxBuffedLevel));
+}
+
+bool HasBuffedStat(const wz::MobTemplate& mob) {
+  return mob.boss() == 0 && mob.exp() > 0 &&
+         BuffedLevel(mob) >= kMinBuffedLevel;
+}
+
+int32_t BuffedDefenseRate(const double log_hp, const int32_t stock_rate) {
+  return static_cast<int32_t>(
+      ClampRounded(kBuffedDefenseBase + (kBuffedDefenseLogHp * log_hp) +
+                       (kBuffedDefenseStockRate * std::max(stock_rate, 0)),
+                   0, kMaxBuffedDefenseRate));
+}
+
+wz::MobTemplate MakeBuffedStat(const wz::MobTemplate& mob) {
+  const int32_t level = BuffedLevel(mob);
+  const double final_level = level;
+  const int64_t max_hp = ClampRounded(
+      std::exp(kBuffedHpLogBase + (kBuffedHpLogLevel * final_level) +
+               (kBuffedHpLogLevelSquared * final_level * final_level)),
+      1, kMaxBuffedHp);
+  const double log_hp = std::log(static_cast<double>(max_hp));
   const auto exp = static_cast<int32_t>(
-      ScaleStat(mob.exp(), settings.buffed_mob_exp_multiplier, 0, kMaxExp));
-  const auto pd_rate = static_cast<int32_t>(
-      ScaleStat(mob.pd_rate(), settings.buffed_mob_defense_multiplier, 0,
-                kMaxDefenseRate));
-  const auto md_rate = static_cast<int32_t>(
-      ScaleStat(mob.md_rate(), settings.buffed_mob_defense_multiplier, 0,
-                kMaxDefenseRate));
-  return mob.WithCombatStats(level, max_hp, exp, pd_rate, md_rate);
+      ClampRounded(std::exp(kBuffedExpLogBase + (kBuffedExpLogHp * log_hp) +
+                            (kBuffedExpLogLevel * std::log(final_level))),
+                   1, kMaxBuffedExp));
+  return mob.WithCombatStats(level, max_hp, exp,
+                             BuffedDefenseRate(log_hp, mob.pd_rate()),
+                             BuffedDefenseRate(log_hp, mob.md_rate()));
 }
 
 int32_t MaplePoints(const wz::MobTemplate& mob) {
@@ -388,12 +523,11 @@ MobChannelCache LoadMobChannelStats() {
   for (const wz::MobTemplate& mob : mob_info.mobs()) {
     cache.normal_mobs.push_back(
         {.template_id = mob.template_id(), .maple_points = MaplePoints(mob)});
-    if (settings.buffed_channels_enabled) {
-      const wz::MobTemplate forced_stat = MakeBuffedStat(mob, settings);
-      const int32_t maple_points = mob.exp() > 0 ? MaplePoints(forced_stat) : 0;
+    if (settings.buffed_channels_enabled && HasBuffedStat(mob)) {
+      const wz::MobTemplate forced_stat = MakeBuffedStat(mob);
       cache.buffed_mobs.push_back({.template_id = mob.template_id(),
                                    .forced_stat = forced_stat,
-                                   .maple_points = maple_points});
+                                   .maple_points = MaplePoints(forced_stat)});
     }
   }
   if (settings.buffed_channels_enabled) {

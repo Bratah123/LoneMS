@@ -607,7 +607,7 @@ bool User::CanIncMoney(const int64_t delta) const {
          delta <= game::constants::kMaxMoney - money;
 }
 
-bool User::IncMaplePoint(const int32_t amount) {
+bool User::IncMaplePoint(const int32_t amount, const bool show_message) {
   const int64_t target =
       std::clamp<int64_t>(int64_t{account_.maple_point()} + amount, 0,
                           std::numeric_limits<int32_t>::max());
@@ -627,6 +627,10 @@ bool User::IncMaplePoint(const int32_t amount) {
   MarkDirty();
   socket_->SendPacket(
       net::packets::wvs_context::SetMaplePoint(account_.maple_point()));
+  if (show_message && applied > 0) {
+    socket_->SendPacket(net::packets::wvs_context::ScriptProgressMessage(
+        std::format("You have gained {} NX.", applied)));
+  }
   return true;
 }
 
@@ -7187,22 +7191,50 @@ void User::IssueUserForceAtoms(
   if (field_ == nullptr || dead() || targets.empty() || atoms.empty()) {
     return;
   }
-  const auto create_time = static_cast<uint32_t>(util::NowSteadyMillis());
   for (game::combat::ForceAtomInfo& atom : atoms) {
-    next_force_atom_key_ = std::max(next_force_atom_key_ + 1, uint32_t{1});
-    atom.key = next_force_atom_key_;
-    atom.create_time = create_time;
-    force_atom_rewards_.Issue(game::combat::ForceAtomRewards::Reward{
-        .key = atom.key,
-        .skill_id = reward.skill_id,
-        .value = reward.value,
-        .expire = now + std::chrono::milliseconds(atom.start_delay) +
-                  game::constants::kForceAtomLife});
+    KeyRewardedForceAtom(atom, reward, now);
   }
   field_->user_pool().Broadcast(
       net::packets::field::CreateUserForceAtomTargets(character_id_, type,
                                                       targets, skill_id, atoms),
       nullptr);
+}
+
+void User::IssueForceAtomAttacks(
+    const int32_t skill_id, const game::combat::ForceAtomType type,
+    const std::span<const uint32_t> targets,
+    const std::span<game::combat::ForceAtomInfo> atoms,
+    const std::chrono::steady_clock::time_point now) {
+  if (field_ == nullptr || dead() || atoms.empty() ||
+      targets.size() != atoms.size()) {
+    return;
+  }
+  const auto create_time = static_cast<uint32_t>(util::NowSteadyMillis());
+  for (size_t index = 0; index < atoms.size(); ++index) {
+    next_force_atom_key_ = std::max(next_force_atom_key_ + 1, uint32_t{1});
+    atoms[index].key = next_force_atom_key_;
+    atoms[index].create_time = create_time;
+    force_atom_permits_.Issue(skill_id, targets[index],
+                              now + game::constants::kForceAtomPermitTime);
+  }
+  field_->user_pool().Broadcast(
+      net::packets::field::CreateUserForceAtomTargets(character_id_, type,
+                                                      targets, skill_id, atoms),
+      nullptr);
+}
+
+void User::KeyRewardedForceAtom(
+    game::combat::ForceAtomInfo& atom, const ForceAtomReward& reward,
+    const std::chrono::steady_clock::time_point now) {
+  next_force_atom_key_ = std::max(next_force_atom_key_ + 1, uint32_t{1});
+  atom.key = next_force_atom_key_;
+  atom.create_time = static_cast<uint32_t>(util::NowSteadyMillis());
+  force_atom_rewards_.Issue(game::combat::ForceAtomRewards::Reward{
+      .key = atom.key,
+      .skill_id = reward.skill_id,
+      .value = reward.value,
+      .expire = now + std::chrono::milliseconds(atom.start_delay) +
+                game::constants::kForceAtomLife});
 }
 
 void User::IssueMobForceAtomToMob(
@@ -7213,18 +7245,43 @@ void User::IssueMobForceAtomToMob(
   if (field_ == nullptr || dead()) {
     return;
   }
-  next_force_atom_key_ = std::max(next_force_atom_key_ + 1, uint32_t{1});
-  atom.key = next_force_atom_key_;
-  atom.create_time = static_cast<uint32_t>(util::NowSteadyMillis());
-  force_atom_rewards_.Issue(game::combat::ForceAtomRewards::Reward{
-      .key = atom.key,
-      .skill_id = reward.skill_id,
-      .value = reward.value,
-      .expire = now + std::chrono::milliseconds(atom.start_delay) +
-                game::constants::kForceAtomLife});
+  KeyRewardedForceAtom(atom, reward, now);
   field_->user_pool().Broadcast(
       net::packets::field::CreateMobForceAtomToMob(
           character_id_, mob_id, type, target_mob_id, skill_id, atom),
+      nullptr);
+}
+
+void User::IssueRectForceAtom(const int32_t skill_id,
+                              const game::combat::ForceAtomType type,
+                              const uint32_t target_mob_id,
+                              game::combat::ForceAtomInfo atom,
+                              const game::combat::ForceAtomRect& rect,
+                              const ForceAtomReward& reward,
+                              const std::chrono::steady_clock::time_point now) {
+  if (field_ == nullptr || dead()) {
+    return;
+  }
+  KeyRewardedForceAtom(atom, reward, now);
+  field_->user_pool().Broadcast(
+      net::packets::field::CreateRectForceAtom(
+          character_id_, type, target_mob_id, skill_id, atom, rect),
+      nullptr);
+}
+
+void User::IssueMobPointForceAtom(
+    const int32_t skill_id, const game::combat::ForceAtomType type,
+    const uint32_t mob_id, const uint32_t target_mob_id,
+    game::combat::ForceAtomInfo atom, const int32_t x, const int32_t y,
+    const ForceAtomReward& reward,
+    const std::chrono::steady_clock::time_point now) {
+  if (field_ == nullptr || dead()) {
+    return;
+  }
+  KeyRewardedForceAtom(atom, reward, now);
+  field_->user_pool().Broadcast(
+      net::packets::field::CreateMobForceAtomToPoint(
+          character_id_, mob_id, type, target_mob_id, skill_id, atom, x, y),
       nullptr);
 }
 
@@ -7281,7 +7338,9 @@ void User::OnForceAtomCollision(
               .entry = {.key = collision.key,
                         .value = reward->value,
                         .target = collision.target,
-                        .next_target = collision.next_target}};
+                        .next_target = collision.next_target,
+                        .point_x = collision.point_x,
+                        .point_y = collision.point_y}};
   }
   std::array<game::skill::SkillEventData::ForceAtomArrivedEntry,
              game::constants::kMaxForceAtomCollisions>

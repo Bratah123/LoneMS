@@ -1120,6 +1120,7 @@ bool IsTargetMobSkill(const int32_t skill_id) {
 
 bool IsSkillUseWithoutConsume(const int32_t skill_id) {
   return skill_id == SkillIdValue(SkillId::kBishopHeavenDoor1055) ||
+         skill_id == SkillIdValue(SkillId::kNightWalkerShadowBat) ||
          skill_id == SkillIdValue(SkillId::kViperPowerUnity1055) ||
          skill_id == SkillIdValue(SkillId::kUnknownKanna2Skill10);
 }

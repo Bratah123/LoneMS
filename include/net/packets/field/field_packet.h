@@ -206,6 +206,19 @@ struct FieldBlind {
     uint32_t target_mob_id, int32_t skill_id,
     const game::combat::ForceAtomInfo& atom);
 
+// LP 411 by a user of type 15: the local owner's atom starts in the rect
+[[nodiscard]] OutPacket CreateRectForceAtom(
+    uint32_t character_id, game::combat::ForceAtomType type,
+    uint32_t target_mob_id, int32_t skill_id,
+    const game::combat::ForceAtomInfo& atom,
+    const game::combat::ForceAtomRect& rect);
+
+// LP 411 by a mob of type 16: the u32 x, y tail starts it once the mob is gone
+[[nodiscard]] OutPacket CreateMobForceAtomToPoint(
+    uint32_t character_id, uint32_t mob_id, game::combat::ForceAtomType type,
+    uint32_t target_mob_id, int32_t skill_id,
+    const game::combat::ForceAtomInfo& atom, int32_t x, int32_t y);
+
 }  // namespace lonems::net::packets::field
 
 #endif  // LONEMS_NET_PACKETS_FIELD_FIELD_PACKET_H_

@@ -36,11 +36,8 @@ struct ServerSettings {
   uint8_t channels_per_world = 3;
   bool buffed_channels_enabled = true;
   std::vector<uint8_t> buffed_channels = {1, 2};
-  double buffed_mob_level_multiplier = 1.25;
-  double buffed_mob_hp_multiplier = 100.0;
-  double buffed_mob_exp_multiplier = 10.0;
-  double buffed_mob_defense_multiplier = 5.0;
   bool mob_maple_points_enabled = true;
+  int32_t mob_maple_point_spread_percent = 20;
   // False locks the race on race select and refuses its CP 73
   std::array<bool, kRaceSelectCount> enabled_races = DefaultEnabledRaces();
   // OnUpdateGMBoard 0x16BCC60 -> CWvsContext+27248, 0 never notifies

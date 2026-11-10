@@ -605,10 +605,48 @@ void ClientSocket::AppendPacket(util::Buffer& buffer,
   std::memcpy(out + prefix_size, packet.data(), packet.size());
 }
 
+ClientSocket::FlushScope::FlushScope() {
+  if (flush_scope_ == nullptr) {
+    flush_scope_ = this;
+    outermost_ = true;
+  }
+}
+
+ClientSocket::FlushScope::~FlushScope() {
+  if (outermost_) {
+    flush_scope_ = nullptr;
+    Post();
+  }
+}
+
+void ClientSocket::FlushScope::Post() noexcept {
+  std::shared_ptr<ClientSocket> socket = std::move(first_);
+  while (socket != nullptr) {
+    std::shared_ptr<ClientSocket> next =
+        std::move(socket->next_in_flush_scope_);
+    try {
+      PostFlush(std::move(socket));
+    } catch (const std::exception& exception) {
+      util::LogError("[ClientSocket] Posting a flush failed: {}",
+                     exception.what());
+    }
+    socket = std::move(next);
+  }
+}
+
 void ClientSocket::ScheduleFlush() {
   g_send_counters.flush_posts.fetch_add(1, std::memory_order_relaxed);
-  asio::post(socket_.get_executor(),
-             [self = shared_from_this()] { self->Flush(); });
+  if (FlushScope* scope = flush_scope_) {
+    next_in_flush_scope_ = std::move(scope->first_);
+    scope->first_ = shared_from_this();
+    return;
+  }
+  PostFlush(shared_from_this());
+}
+
+void ClientSocket::PostFlush(std::shared_ptr<ClientSocket> self) {
+  const auto executor = self->socket_.get_executor();
+  asio::post(executor, [self = std::move(self)] { self->Flush(); });
 }
 
 SendStats ClientSocket::TakeSendStats() {
@@ -624,6 +662,10 @@ SendStats ClientSocket::TakeSendStats() {
 void ClientSocket::Close() {
   if (!MarkClosing()) {
     return;
+  }
+  // A held flush has to reach the network thread before the close does
+  if (FlushScope* scope = flush_scope_) {
+    scope->Post();
   }
   asio::dispatch(socket_.get_executor(),
                  [self = shared_from_this()] { self->CloseNow(); });
@@ -752,6 +794,7 @@ void ClientSocket::DispatchBatch(util::Buffer batch) {
   queued_receive_bytes_.fetch_add(batch.size());
   asio::post(handler_context_, [self = shared_from_this(),
                                 batch = std::move(batch)] mutable {
+    const FlushScope flush_scope;
     size_t offset = 0;
     while (offset < batch.size() && !self->dispatch_stopped() &&
            !self->closing() && !self->handler_closed_) {

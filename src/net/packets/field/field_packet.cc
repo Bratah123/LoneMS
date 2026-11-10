@@ -364,4 +364,33 @@ OutPacket CreateMobForceAtomToMob(const uint32_t character_id,
   return packet;
 }
 
+OutPacket CreateRectForceAtom(const uint32_t character_id,
+                              const game::combat::ForceAtomType type,
+                              const uint32_t target_mob_id,
+                              const int32_t skill_id,
+                              const game::combat::ForceAtomInfo& atom,
+                              const game::combat::ForceAtomRect& rect) {
+  OutPacket packet =
+      CreateForceAtom(character_id, type, target_mob_id, skill_id, atom);
+  packet.Encode4(static_cast<uint32_t>(rect.left));
+  packet.Encode4(static_cast<uint32_t>(rect.top));
+  packet.Encode4(static_cast<uint32_t>(rect.right));
+  packet.Encode4(static_cast<uint32_t>(rect.bottom));
+  return packet;
+}
+
+OutPacket CreateMobForceAtomToPoint(const uint32_t character_id,
+                                    const uint32_t mob_id,
+                                    const game::combat::ForceAtomType type,
+                                    const uint32_t target_mob_id,
+                                    const int32_t skill_id,
+                                    const game::combat::ForceAtomInfo& atom,
+                                    const int32_t x, const int32_t y) {
+  OutPacket packet = CreateMobForceAtomToMob(character_id, mob_id, type,
+                                             target_mob_id, skill_id, atom);
+  packet.Encode4(static_cast<uint32_t>(x));
+  packet.Encode4(static_cast<uint32_t>(y));
+  return packet;
+}
+
 }  // namespace lonems::net::packets::field

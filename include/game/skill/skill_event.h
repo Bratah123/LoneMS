@@ -275,8 +275,11 @@ struct SkillEventData {
     // The reward the server stored for the key
     int32_t value = 0;
     uint32_t target = 0;
-    // CForceAtomMan::Update 0x8AF8B2 writes it for a 31221014 batch only
+    // Update 0x8AF140 writes it for 31221014 and a live 14000029 entry
     uint32_t next_target = 0;
+    // 0x8AFBCE: where a live 14000029 atom hit, 0 for every other skill
+    int32_t point_x = 0;
+    int32_t point_y = 0;
   };
   struct ForceAtomArrived {
     // The sum of the rewards of every atom of the skill the packet caught

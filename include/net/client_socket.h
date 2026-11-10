@@ -87,6 +87,24 @@ class ClientSocket : public std::enable_shared_from_this<ClientSocket> {
     util::Buffer pending_;
   };
 
+  // Holds this thread's flush posts until the outermost scope ends
+  class FlushScope {
+   public:
+    FlushScope();
+    ~FlushScope();
+    FlushScope(const FlushScope&) = delete;
+    FlushScope& operator=(const FlushScope&) = delete;
+    FlushScope(FlushScope&&) = delete;
+    FlushScope& operator=(FlushScope&&) = delete;
+
+   private:
+    friend class ClientSocket;
+    void Post() noexcept;
+
+    std::shared_ptr<ClientSocket> first_;
+    bool outermost_ = false;
+  };
+
   ClientSocket(asio::ip::tcp::socket socket, asio::io_context& handler_context,
                PacketHandler& handler, const SocketOptions& options,
                std::string server_name = {},
@@ -191,6 +209,7 @@ class ClientSocket : public std::enable_shared_from_this<ClientSocket> {
                            std::span<const uint8_t> packet);
   [[nodiscard]] SendBatch* ActiveSendBatch();
   void ScheduleFlush();
+  static void PostFlush(std::shared_ptr<ClientSocket> self);
   void Flush();
   void OnWriteDone();
   size_t EncodePending();
@@ -204,6 +223,7 @@ class ClientSocket : public std::enable_shared_from_this<ClientSocket> {
 
   static inline std::atomic<size_t> live_count_ = 0;
   static inline thread_local size_t active_send_batches_ = 0;
+  static inline thread_local FlushScope* flush_scope_ = nullptr;
 
   asio::ip::tcp::socket socket_;
   asio::io_context& handler_context_;
@@ -229,6 +249,8 @@ class ClientSocket : public std::enable_shared_from_this<ClientSocket> {
   util::Buffer pending_;
   bool flush_scheduled_ = false;
   bool send_closed_ = false;
+  // Written only by the thread that set flush_scheduled_
+  std::shared_ptr<ClientSocket> next_in_flush_scope_;
 
   util::Buffer flushing_;
   util::Buffer write_buffer_;

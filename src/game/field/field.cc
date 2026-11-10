@@ -54,6 +54,7 @@
 #include "game/npc/npc.h"
 #include "game/quest/quest_demand.h"
 #include "game/reward/reward.h"
+#include "game/skill/cygnus/night_walker/night_walker.h"
 #include "game/skill/heroes/aran/aran.h"
 #include "game/skill/heroes/evan/evan.h"
 #include "game/skill/skill_event.h"
@@ -1194,7 +1195,14 @@ void Field::HandleMobDeath(const ObjectId mob_id,
       if (owner->character_data().character_stat().level <=
           dead.mob_template->level() +
               constants::kMobMaplePointMaxLevelDifference) {
-        static_cast<void>(owner->IncMaplePoint(maple_points));
+        const int32_t rolled = channel_->rng == nullptr
+                                   ? maple_points
+                                   : reward::RollMobMaplePoints(
+                                         maple_points,
+                                         server::GetServerSettings()
+                                             .mob_maple_point_spread_percent,
+                                         *channel_->rng);
+        static_cast<void>(owner->IncMaplePoint(rolled, true));
       }
       break;
     }
@@ -1757,7 +1765,8 @@ bool Field::ApplyMobDisease(user::User& user, const int32_t skill,
       temporary.GetValue(stat::CharacterTemporaryStat::kAsrR) +
       temporary.GetValue(stat::CharacterTemporaryStat::kIndieAsrR) +
       GetConcentrationAsrR(user) + game::skill::GetOnyxDragonAsrR(user) +
-      game::skill::GetAdvancedComboAbilityAsrR(user);
+      game::skill::GetAdvancedComboAbilityAsrR(user) +
+      game::skill::GetVitalitySiphonAsrR(user);
   if (data->ignore_resist == 0 && resist > 0 &&
       (rng() == nullptr || rng()->NextInt(0, util::kPercent32 - 1) < resist)) {
     game::skill::SkillEventData resisted;

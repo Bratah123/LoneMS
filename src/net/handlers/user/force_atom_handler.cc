@@ -1,4 +1,3 @@
-#include <algorithm>
 #include <array>
 #include <chrono>
 #include <cstdint>
@@ -19,17 +18,16 @@ namespace {
 
 using game::skill::SkillId;
 
-// 0x8AF140: a batch of these skills adds fields to every entry
-constexpr std::array kCollisionTailSkills = {
-    SkillId::kUnknownNightWalkerSkill29,
-};
 // 0x8AF8B2: a 31221014 batch adds the u32 next target to every entry
 constexpr int32_t kNextTargetSkill =
     game::skill::SkillIdValue(SkillId::kUnknownDAvenger4Skill1014);
+// 0x8AFBCE: a live entry of a 14000029 batch adds next target, x and y
+constexpr int32_t kBatBounceSkill =
+    game::skill::SkillIdValue(SkillId::kUnknownNightWalkerSkill29);
 
 }  // namespace
 
-// CForceAtomMan::Update 0x8AF140: u32 count, u32 skill, 13 or 17 bytes each
+// CForceAtomMan::Update 0x8AF140: u32 count, u32 skill, 13, 17 or 25 bytes
 LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserForceAtomCollision) {
   const uint32_t count = packet.Decode4();
   const auto skill_id = static_cast<int32_t>(packet.Decode4());
@@ -39,12 +37,6 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserForceAtomCollision) {
   if (count > game::constants::kMaxForceAtomCollisions) {
     util::LogWarn("[ForceAtom] {} sent CP 293 with {} atoms",
                   client.character_id(), count);
-    return;
-  }
-  if (std::ranges::contains(kCollisionTailSkills,
-                            static_cast<SkillId>(skill_id))) {
-    util::LogDebug("[ForceAtom] {} CP 293 of skill {} not decoded",
-                   client.character_id(), skill_id);
     return;
   }
   std::array<game::combat::ForceAtomCollision,
@@ -58,6 +50,11 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kUserForceAtomCollision) {
     collision.create_time = packet.Decode4();
     collision.next_target =
         skill_id == kNextTargetSkill ? packet.Decode4() : collision.target;
+    if (skill_id == kBatBounceSkill && !collision.expired) {
+      collision.next_target = packet.Decode4();
+      collision.point_x = static_cast<int32_t>(packet.Decode4());
+      collision.point_y = static_cast<int32_t>(packet.Decode4());
+    }
   }
   if (packet.failed() || packet.remaining() != 0) {
     util::LogWarn("[ForceAtom] {} sent a CP 293 of {} atoms with {} bytes left",

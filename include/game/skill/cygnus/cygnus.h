@@ -13,6 +13,9 @@ class SkillEntry;
 
 namespace lonems::game::skill {
 
+// OnExplosionAttack 0x14D6B40 reads the last u32 only for 12100029's key
+inline constexpr uint32_t kUnreadExplosionKey = 1;
+
 // A Cygnus Knight past the Noblesse: jobs 1100 to 1512
 [[nodiscard]] bool IsCygnusKnightJob(int32_t job);
 
