@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <optional>
 #include <span>
+#include <string_view>
 #include <tuple>
 
 #include "game/combat/add_attack.h"
@@ -41,12 +42,29 @@ constexpr int32_t kFlameBarrier =
     SkillIdValue(SkillId::kFlameWizard4FlameBarrier1003);
 constexpr int32_t kDragonBlaze =
     SkillIdValue(SkillId::kFlameWizard4DragonBlaze1054);
+// get_cooltime_checkskill 0xD03720: both spirits share the key's cooltime
+constexpr int32_t kFiresOfCreation =
+    SkillIdValue(SkillId::kFlameWizard4FiresOfCreation1004);
+
+[[nodiscard]] std::optional<std::string_view> CheckFlameSpirit(
+    const user::User& user) {
+  if (user.IsSkillCoolingDown(kFiresOfCreation,
+                              std::chrono::steady_clock::now())) {
+    return std::string_view("Fires of Creation is cooling down");
+  }
+  return std::nullopt;
+}
 
 // The spirit's IgnoreDEF y on the caster while it is out
 void ApplyFlameSpirit(user::User& user, const wz::SkillEntry& skill,
                       const int32_t level) {
   if (user.FindSummoned(skill.skill_id()) == nullptr) {
     return;
+  }
+  if (const wz::SkillEntry* key =
+          wz::SkillInfo::Get().GetSkill(kFiresOfCreation)) {
+    std::ignore =
+        user.TakeSkillCooltime(*key, level, std::chrono::steady_clock::now());
   }
   for (const SkillId other : kFlameSpiritSkills) {
     if (SkillIdValue(other) != skill.skill_id() &&
@@ -96,6 +114,14 @@ LONEMS_ATTACK_GATE(SkillId::kFlameWizard4BlazingExtinction11) {
                         .y = static_cast<int16_t>(grenade->y)},
                        combat::GetGrenadeReachX(*grenade, now));
   return {.result = combat::AttackGateResult::kAllowFree, .reason = {}};
+}
+
+LONEMS_SKILL_USE_GATE(SkillId::kFlameWizard4FiresOfCreation13) {
+  return CheckFlameSpirit(user);
+}
+
+LONEMS_SKILL_USE_GATE(SkillId::kFlameWizard4FiresOfCreation14) {
+  return CheckFlameSpirit(user);
 }
 
 LONEMS_SKILL_HANDLER(SkillId::kFlameWizard4FiresOfCreation13) {
@@ -187,9 +213,9 @@ LONEMS_SKILL_HANDLER(SkillId::kFlameWizard4FlameBarrier1003) {
       MakeSkillTemporaryStat(CharacterTemporaryStat::kDamageReduce, data.x(),
                              skill, level, stat::TemporaryStatClock::now());
   user.SetTemporaryStat(std::span(&barrier, 1));
-  combat::OpenAddAttack(user, kFlameBarrier,
-                        SkillIdValue(SkillId::kFlameWizard4FlameBarrier12),
-                        std::chrono::seconds(data.time()) + kFollowUpSlack);
+  combat::OpenFollowUpAttack(
+      user, kFlameBarrier, SkillIdValue(SkillId::kFlameWizard4FlameBarrier12),
+      std::chrono::seconds(data.time()) + kFollowUpSlack);
 }
 
 LONEMS_ATTACK_GATE(SkillId::kFlameWizard4FlameBarrier12) {
@@ -198,9 +224,9 @@ LONEMS_ATTACK_GATE(SkillId::kFlameWizard4FlameBarrier12) {
 
 // OnKeyDownSkillEnd 0x1503BB0 sends 12121055 with no cost after the hold
 LONEMS_ATTACK_HANDLER(SkillId::kFlameWizard4DragonBlaze1054) {
-  combat::OpenAddAttack(user, kDragonBlaze,
-                        SkillIdValue(SkillId::kFlameWizard4DragonBlaze1055),
-                        std::chrono::seconds(skill.time()) + kFollowUpSlack);
+  combat::OpenFollowUpAttack(
+      user, kDragonBlaze, SkillIdValue(SkillId::kFlameWizard4DragonBlaze1055),
+      std::chrono::seconds(skill.time()) + kFollowUpSlack);
 }
 
 LONEMS_ATTACK_GATE(SkillId::kFlameWizard4DragonBlaze1055) {

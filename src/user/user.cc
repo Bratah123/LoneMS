@@ -7484,6 +7484,14 @@ void User::OnFlameOrbRequest(const game::combat::FlameOrbRequest& request,
       .max_hits_per_mob = plan.max_hits_per_mob,
       .reach = plan.reach,
       .expire = now + game::constants::kNonTargetForceAtomLife});
+  // OnEffect 0x14659E0 case 1 plays the cast action CP 617 never relays
+  if (TakeRemoteRelay(now, false)) {
+    field_->user_pool().BroadcastCoalesced(
+        net::packets::user::UserEffectRemoteSkillUse(
+            character_id_, request.skill_id,
+            character_data_->character_stat().level, resolved.level, {}),
+        this);
+  }
   field_->user_pool().Broadcast(net::packets::field::CreateNonTargetForceAtom(
                                     character_id_, plan.skill_id, atom,
                                     request.direction, plan.arrive_distance),

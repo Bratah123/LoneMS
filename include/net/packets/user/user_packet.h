@@ -412,6 +412,17 @@ struct FadeInOut {
 // CUserLocal::OnFlameWizardElementFlameSummon 0x149E180 (LP 707), no payload
 [[nodiscard]] OutPacket FlameWizardElementFlameSummon();
 
+// TryRegisterTeleportByCalling 0x1498480 echoes CP 246 for every type but 3
+enum class TeleportCallingType : uint8_t {
+  kNoEcho = 3,
+};
+
+// CUserLocal::OnTeleport 0x14D60F0 (LP 579): the user moves to (x, y)
+[[nodiscard]] OutPacket UserTeleportByCalling(bool excl_request_reset,
+                                              TeleportCallingType type,
+                                              uint32_t caller_id, int16_t x,
+                                              int16_t y);
+
 // CUserLocal::OnDodgeSkillReady 0x1533CA0 (LP 642) reads no payload
 [[nodiscard]] OutPacket DodgeSkillReady();
 

@@ -20,6 +20,10 @@ inline constexpr int32_t kAddAttackTypeMeleeNoConsume = 1;
 // CAddAttackAfterSkill::SetAddSkill 0x4A7470, kept in the chain's SkillValues
 void OpenAddAttack(user::User& user, int32_t chain_skill_id, int32_t skill_id,
                    std::chrono::milliseconds window);
+// The same ticket for a client-sent follow-up that has no WZ addAttack
+void OpenFollowUpAttack(user::User& user, int32_t chain_skill_id,
+                        int32_t follow_up_skill_id,
+                        std::chrono::milliseconds window);
 // The follow-up the ticket allows, free, once within its window
 [[nodiscard]] AttackGate TakeAddAttack(
     user::User& user, int32_t chain_skill_id, int32_t skill_id,

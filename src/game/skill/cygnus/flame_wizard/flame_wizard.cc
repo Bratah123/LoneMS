@@ -30,10 +30,15 @@ namespace {
 constexpr int32_t kFlameOrbHitsPerMob = 2;
 // The orb's mobs may stand this far past the cast's range from the owner
 constexpr int32_t kFlameOrbHitSlack = 250;
-// Effect.wz forceAtom/17/info firstImpactMin / Max and secondImpactMin / Max
-constexpr int32_t kFlameOrbImpact = 20;
 // The launch angle by CP 617 direction: left, right, up, down
 constexpr std::array<int32_t, 4> kFlameOrbAngle = {0, 180, 270, 90};
+// 0x8A5424 launch speed: a side orb leaves up or down, so it stays slow
+constexpr int32_t kFlameOrbSideFirstImpact = 5;
+// SetDirection 0x8A2F90 pull to the arrive point, outweighing the launch
+constexpr int32_t kFlameOrbSideSecondImpact = 21;
+// An up or down orb leaves sideways and bends in over a wider arc
+constexpr int32_t kFlameOrbVerticalFirstImpact = 11;
+constexpr int32_t kFlameOrbVerticalSecondImpact = 13;
 // 0x8AE9F3: ptStart offsets the owner's body center, so 0 starts on the body
 constexpr int32_t kFlameOrbStartOffset = 0;
 // An up or down orb flies two thirds of the cast's range
@@ -64,16 +69,19 @@ void PlanFlameOrb(user::User& user, const wz::SkillEntry& skill,
   const bool vertical = orb.direction >= kFlameOrbFirstVertical;
   combat::NonTargetForceAtomPlan& plan = *orb.plan;
   plan.skill_id = atom_skill->skill_id();
-  plan.atom = combat::ForceAtomInfo{.key = 0,
-                                    .inc = tier->art,
-                                    .first_impact = kFlameOrbImpact,
-                                    .second_impact = kFlameOrbImpact,
-                                    .angle = kFlameOrbAngle[orb.direction],
-                                    .start_delay = 0,
-                                    .start_x = kFlameOrbStartOffset,
-                                    .start_y = kFlameOrbStartOffset,
-                                    .create_time = 0,
-                                    .max_hit_count = atom.orb_count()};
+  plan.atom = combat::ForceAtomInfo{
+      .key = 0,
+      .inc = tier->art,
+      .first_impact =
+          vertical ? kFlameOrbVerticalFirstImpact : kFlameOrbSideFirstImpact,
+      .second_impact =
+          vertical ? kFlameOrbVerticalSecondImpact : kFlameOrbSideSecondImpact,
+      .angle = kFlameOrbAngle[orb.direction],
+      .start_delay = 0,
+      .start_x = kFlameOrbStartOffset,
+      .start_y = kFlameOrbStartOffset,
+      .create_time = 0,
+      .max_hit_count = atom.orb_count()};
   plan.arrive_distance = vertical ? cast.range() *
                                         kFlameOrbVerticalDistanceNumerator /
                                         kFlameOrbVerticalDistanceDenominator

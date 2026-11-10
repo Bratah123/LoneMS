@@ -26,6 +26,7 @@
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/temporary_stat.h"
 #include "game/summoned/summoned.h"
+#include "net/packets/user/user_packet.h"
 #include "user/user.h"
 #include "util/numeric.h"
 #include "util/time.h"
@@ -263,6 +264,14 @@ LONEMS_SKILL_HANDLER(SkillId::kFlameWizard2Flashfire) {
     return;
   }
   if (request.reserve_teleport->can_trace) {
+    // ClearReserveTeleport 0x89D9B0 only clears, so the server moves the user
+    if (const std::optional<user::Flashfire>& trail =
+            user.remote_state().flashfire;
+        trail && trail->position) {
+      user.socket().SendPacket(net::packets::user::UserTeleportByCalling(
+          false, net::packets::user::TeleportCallingType::kNoEcho,
+          user.character_id(), trail->position->x, trail->position->y));
+    }
     user.ClearFlashfireTrail(true);
     user.ClearSkillValues(skill.skill_id());
     return;

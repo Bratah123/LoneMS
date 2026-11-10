@@ -6,6 +6,7 @@
 #include <optional>
 #include <span>
 #include <string_view>
+#include <utility>
 
 #include "game/combat/combat.h"
 #include "game/constants/kanna_constants.h"
@@ -658,6 +659,19 @@ OutPacket UserExplosionAttack(const int32_t skill_id, const int32_t x,
 
 OutPacket FlameWizardElementFlameSummon() {
   return OutPacket(opcode::Server::kFlameWizardElementFlameSummon);
+}
+
+OutPacket UserTeleportByCalling(const bool excl_request_reset,
+                                const TeleportCallingType type,
+                                const uint32_t caller_id, const int16_t x,
+                                const int16_t y) {
+  OutPacket packet(opcode::Server::kUserTeleport);
+  packet.Encode1(excl_request_reset ? 1 : 0);
+  packet.Encode1(std::to_underlying(type));
+  packet.Encode4(caller_id);
+  packet.Encode2(static_cast<uint16_t>(x));
+  packet.Encode2(static_cast<uint16_t>(y));
+  return packet;
 }
 
 OutPacket UserB2BodyResult(const uint32_t owner_id, const int32_t field_id,

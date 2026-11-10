@@ -61,8 +61,14 @@ void OpenAddAttack(user::User& user, const int32_t chain_skill_id,
       entry->add_attack_skill() <= 0) {
     return;
   }
+  OpenFollowUpAttack(user, chain_skill_id, entry->add_attack_skill(), window);
+}
+
+void OpenFollowUpAttack(user::User& user, const int32_t chain_skill_id,
+                        const int32_t follow_up_skill_id,
+                        const std::chrono::milliseconds window) {
   std::ignore = user.SetSkillValue(chain_skill_id, kAddAttackSkillValue,
-                                   entry->add_attack_skill());
+                                   follow_up_skill_id);
   std::ignore = user.SetSkillValue(chain_skill_id, kAddAttackDeadlineValue,
                                    util::NowSteadyMillis() + window.count());
 }
