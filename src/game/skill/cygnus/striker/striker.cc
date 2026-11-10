@@ -179,6 +179,15 @@ LONEMS_SKILL_HANDLER(SkillId::kStrikerLightningElemental) {
   user.SetTemporaryStat(std::span(&element, 1));
 }
 
+// TryRegisterTeleport 0x14D0C40 moves the user, then sends the CP 143 blink
+LONEMS_SKILL_HANDLER(SkillId::kStrikerFlash) {
+  SkillEventData teleported;
+  teleported.teleported = {.skill_id = skill.skill_id(),
+                           .from_x = user.position().x,
+                           .from_y = user.position().y};
+  RunSkillEvents(user, SkillEvent::kTeleported, teleported);
+}
+
 // No client code raises the stack. Its text: prop percent on an attack
 LONEMS_SKILL_EVENT(SkillId::kStrikerLightningElemental,
                    SkillEvent::kAttackResolved) {
