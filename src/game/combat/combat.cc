@@ -1112,7 +1112,7 @@ AttackDecodeResult AttackRequest::DecodeNonTargetForceAtom(
   unknown_after_time = packet.Decode4();
   [[maybe_unused]] const uint32_t unknown_after_area = packet.Decode4();
   if (packet.failed() || atom_skill_id != skill_id ||
-      mob_count != target_count || target_count == 0) {
+      mob_count != target_count) {
     return AttackDecodeResult::kMalformed;
   }
   for (uint8_t index = 0; index < target_count; ++index) {

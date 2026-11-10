@@ -52,7 +52,7 @@ struct ReactorHitResult {
   ObjectId object_id = 0;
   int16_t x = 0;
   int16_t y = 0;
-  // Reached a state with no event: the reactor left and its script runs
+  // Reached a state with no event: its script runs, it waits for its respawn
   bool destroyed = false;
 };
 
@@ -115,10 +115,9 @@ class ReactorPool {
   };
 
   ObjectId Insert(size_t spawn_index);
-  // LP 853 or LP 857. keep_spent shows a spent but existing state with 853
+  // LP 853. A spent reactor stays on its last state until its respawn
   ReactorHitResult Advance(Reactor& reactor, size_t event_index, uint16_t delay,
-                           bool keep_spent, FieldClock::time_point now,
-                           const UserPool& users);
+                           FieldClock::time_point now, const UserPool& users);
   // Map.wz reactorTime is in seconds. Zero or less never comes back
   void QueueRespawn(size_t spawn_index, ObjectId spent_id,
                     FieldClock::time_point now);

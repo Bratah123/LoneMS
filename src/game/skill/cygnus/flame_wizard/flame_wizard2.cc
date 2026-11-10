@@ -14,6 +14,7 @@
 #include "game/combat/combat.h"
 #include "game/constants/skill_constants.h"
 #include "game/field/field.h"
+#include "game/field/field_data.h"
 #include "game/mob/mob.h"
 #include "game/mob/mob_stat_flag.h"
 #include "game/skill/cygnus/flame_wizard/flame_wizard.h"
@@ -58,6 +59,8 @@ constexpr size_t kFlashfireEndValue = 0;
 constexpr std::chrono::milliseconds kFlashfireClientTrailLife{120000};
 // The return point may differ this much from the stored trail
 constexpr int32_t kFlashfireSlack = 10;
+// SetReserveTeleport 0x89F440 marks 15 above the floor under (x, y - 15)
+constexpr int32_t kFlashfireMarkRise = 15;
 
 // Fires of Creation's spirit cuts an ignited mob's element resistance
 void SetSpiritElementCut(const user::User& user, field::Field& field,
@@ -222,9 +225,16 @@ LONEMS_SKILL_USE_GATE(SkillId::kFlameWizard2Flashfire) {
   }
   const ReserveTeleport& teleport = *request.reserve_teleport;
   if (!teleport.can_trace) {
-    // SetReserveTeleport 0x89F440 stores the position the cast is sent from
-    if (std::abs(teleport.reserve.x - teleport.position.x) > kFlashfireSlack ||
-        std::abs(teleport.reserve.y - teleport.position.y) > kFlashfireSlack ||
+    const field::Field* field = user.field();
+    const std::optional<field::FootholdPoint> floor =
+        field == nullptr ? std::nullopt
+                         : field::GetFootholdUnderneath(
+                               field->field_template(), teleport.position.x,
+                               teleport.position.y - kFlashfireMarkRise);
+    if (!floor ||
+        std::abs(teleport.reserve.x - teleport.position.x) > kFlashfireSlack ||
+        std::abs(teleport.reserve.y - (floor->y - kFlashfireMarkRise)) >
+            kFlashfireSlack ||
         std::abs(teleport.position.x - user.position().x) >
             constants::kCastPointSlack ||
         std::abs(teleport.position.y - user.position().y) >

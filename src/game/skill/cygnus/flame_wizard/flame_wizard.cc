@@ -34,6 +34,8 @@ constexpr int32_t kFlameOrbHitSlack = 250;
 constexpr int32_t kFlameOrbImpact = 20;
 // The launch angle by CP 617 direction: left, right, up, down
 constexpr std::array<int32_t, 4> kFlameOrbAngle = {0, 180, 270, 90};
+// 0x8AE9F3: ptStart offsets the owner's body center, so 0 starts on the body
+constexpr int32_t kFlameOrbStartOffset = 0;
 // An up or down orb flies two thirds of the cast's range
 constexpr int32_t kFlameOrbVerticalDistanceNumerator = 2;
 constexpr int32_t kFlameOrbVerticalDistanceDenominator = 3;
@@ -68,8 +70,8 @@ void PlanFlameOrb(user::User& user, const wz::SkillEntry& skill,
                                     .second_impact = kFlameOrbImpact,
                                     .angle = kFlameOrbAngle[orb.direction],
                                     .start_delay = 0,
-                                    .start_x = 0,
-                                    .start_y = 0,
+                                    .start_x = kFlameOrbStartOffset,
+                                    .start_y = kFlameOrbStartOffset,
                                     .create_time = 0,
                                     .max_hit_count = atom.orb_count()};
   plan.arrive_distance = vertical ? cast.range() *

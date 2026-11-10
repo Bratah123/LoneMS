@@ -211,7 +211,7 @@ std::optional<ReactorHitResult> ReactorPool::OnHit(
          !std::ranges::contains(event.active_skill_ids, request.skill_id))) {
       continue;
     }
-    return Advance(*reactor, index, request.delay, false, now, users);
+    return Advance(*reactor, index, request.delay, now, users);
   }
   LogRefused(user, request.object_id, "no hit event in its state");
   return std::nullopt;
@@ -244,7 +244,7 @@ std::optional<ReactorHitResult> ReactorPool::OnClick(
       LogRefused(user, object_id, "the items the click needs are not held");
       return std::nullopt;
     }
-    return Advance(*reactor, index, 0, false, now, users);
+    return Advance(*reactor, index, 0, now, users);
   }
   LogRefused(user, object_id, "no click event in its state");
   return std::nullopt;
@@ -284,7 +284,7 @@ std::optional<ReactorHitResult> ReactorPool::OnItemFound(
     }
     for (size_t index = 0; index < state->events.size(); ++index) {
       if (WantsDrop(*reactor, state->events[index], item_id, count, x, y)) {
-        return Advance(*reactor, index, 0, true, now, users);
+        return Advance(*reactor, index, 0, now, users);
       }
     }
   }
@@ -294,7 +294,6 @@ std::optional<ReactorHitResult> ReactorPool::OnItemFound(
 ReactorHitResult ReactorPool::Advance(Reactor& reactor,
                                       const size_t event_index,
                                       const uint16_t delay,
-                                      const bool keep_spent,
                                       const FieldClock::time_point now,
                                       const UserPool& users) {
   const wz::ReactorState* state = FindState(reactor);
@@ -307,19 +306,20 @@ ReactorHitResult ReactorPool::Advance(Reactor& reactor,
       .x = reactor.x,
       .y = reactor.y,
       .destroyed = next == nullptr || next->events.empty()};
-  // LP 857 alone plays no hit for a type 100 state (LoadReactorLayer 0xC20577)
-  if (!result.destroyed || (keep_spent && next != nullptr)) {
-    users.Broadcast(net::packets::reactor_pool::ReactorChangeState(
-        reactor, delay, static_cast<int8_t>(event_index)));
-    if (result.destroyed) {
-      QueueRespawn(reactor.spawn_index, reactor.object_id, now);
-    }
+  // The client has no layer for a state Reactor.wz lacks, so it leaves now
+  if (next == nullptr) {
+    users.Broadcast(net::packets::reactor_pool::ReactorLeaveField(reactor));
+    const size_t spawn_index = reactor.spawn_index;
+    reactors_.Erase(reactor.object_id);
+    QueueRespawn(spawn_index, 0, now);
     return result;
   }
-  users.Broadcast(net::packets::reactor_pool::ReactorLeaveField(reactor));
-  const size_t spawn_index = reactor.spawn_index;
-  reactors_.Erase(reactor.object_id);
-  QueueRespawn(spawn_index, 0, now);
+  // LP 853 plays the break on the attack delay. LP 857 alone waits 400 ms
+  users.Broadcast(net::packets::reactor_pool::ReactorChangeState(
+      reactor, delay, static_cast<int8_t>(event_index)));
+  if (result.destroyed) {
+    QueueRespawn(reactor.spawn_index, reactor.object_id, now);
+  }
   return result;
 }
 

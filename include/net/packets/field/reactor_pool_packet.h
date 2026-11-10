@@ -11,13 +11,12 @@ namespace lonems::net::packets::reactor_pool {
 // CReactorPool::OnReactorEnterField 0xC219F0
 [[nodiscard]] OutPacket ReactorEnterField(const game::field::Reactor& reactor);
 
-// CReactorPool::OnReactorChangeState 0xC1BE70. The client plays the hit of
-// proper_event_index after delay ms
+// CReactorPool::OnReactorChangeState 0xC1BE70. Plays the event's hit in delay
 [[nodiscard]] OutPacket ReactorChangeState(const game::field::Reactor& reactor,
                                            uint16_t delay,
                                            int8_t proper_event_index);
 
-// CReactorPool::OnReactorLeaveField 0xC1BFB0. Plays the state, then removes it
+// CReactorPool::OnReactorLeaveField 0xC1BFB0. Gone 400 ms later, or after a hit
 [[nodiscard]] OutPacket ReactorLeaveField(const game::field::Reactor& reactor);
 
 }  // namespace lonems::net::packets::reactor_pool

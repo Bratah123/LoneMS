@@ -7475,8 +7475,6 @@ void User::OnFlameOrbRequest(const game::combat::FlameOrbRequest& request,
   game::combat::ForceAtomInfo atom = plan.atom;
   atom.key = next_force_atom_key_;
   atom.create_time = last_non_target_create_time_;
-  atom.start_x = position_.x;
-  atom.start_y = position_.y;
   non_target_atoms_.Issue(game::combat::NonTargetForceAtomPermits::Permit{
       .key = atom.key,
       .skill_id = plan.skill_id,

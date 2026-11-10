@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <optional>
+#include <utility>
 
 #include "game/combat/combat.h"
 #include "game/combat/grenade.h"
@@ -68,7 +69,8 @@ void HandleAttack(user::User& user, net::InPacket& packet,
   }
   if (decoded != game::combat::AttackDecodeResult::kDecoded) {
     util::LogWarn("[Channel] {} attack (type {}, skill {}) not decoded: {}",
-                  user.character_id(), static_cast<int>(type), request.skill_id,
+                  user.character_id(), std::to_underlying(type),
+                  request.skill_id,
                   game::combat::AttackDecodeResultName(decoded));
     return;
   }
@@ -122,7 +124,8 @@ LONEMS_PACKET_HANDLER(ChannelServer,
         game::combat::AttackDecodeResultName(decoded));
     return;
   }
-  if (client.field() == nullptr) {
+  // 0x15178D0 keeps only mobs still in the pool, so a tick can carry none
+  if (client.field() == nullptr || request.target_count == 0) {
     return;
   }
   client.OnAttack(request, draws, std::chrono::steady_clock::now());
