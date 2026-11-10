@@ -785,7 +785,9 @@ bool TemporaryStats::SetMobZoneStateMob(const uint32_t mob_id, const bool in) {
 
 CharacterTemporaryStatFlag TemporaryStats::ResetByReason(const int32_t reason) {
   return Erase(
-      [&](const TemporaryStatEntry& entry) { return entry.reason == reason; },
+      [&](const TemporaryStatEntry& entry) {
+        return entry.reason == reason && !IsSoulGaugeTemporaryStat(entry.stat);
+      },
       TemporaryStatClock::now());
 }
 

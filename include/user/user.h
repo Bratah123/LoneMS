@@ -44,6 +44,7 @@
 #include "game/item/item_upgrade.h"
 #include "game/item/item_use.h"
 #include "game/item/nebulite.h"
+#include "game/item/soul_weapon.h"
 #include "game/item/zero_weapon.h"
 #include "game/mini_room/mini_room.h"
 #include "game/pet/pet.h"
@@ -185,7 +186,8 @@ struct RemoteUserState {
   int32_t evan_dragon_glide_riding = 0;
   bool meister_effect_on = false;
   int32_t making_meister_skill_id = 0;
-  bool soul_effect = false;
+  // CUser::CUser 0x147D67E sets +46792 to 1, LP 480 changes it
+  bool soul_effect = true;
   std::optional<Flashfire> flashfire;
   std::vector<int32_t> trend_shop_look;
   std::vector<uint32_t> linked_users;
@@ -1726,6 +1728,35 @@ class User : public std::enable_shared_from_this<User> {
                                std::chrono::steady_clock::time_point now);
   // A Nebulite Box roll on the field's RNG, 0 outside a field
   [[nodiscard]] int32_t RollNebuliteBox();
+  // CP 211: an exclusive LP 42 on every path, LP 447 once rolled
+  void OnItemSkillSocketUpgradeItemUseRequest(
+      const game::item::UpgradeItemUseRequest& request,
+      std::chrono::steady_clock::time_point now);
+  // CP 212: an exclusive LP 42 on every path, LP 448 once applied
+  void OnItemSkillOptionUpgradeItemUseRequest(
+      const game::item::UpgradeItemUseRequest& request,
+      std::chrono::steady_clock::time_point now);
+  // CP 210: CTS FullSoulMP set or reset, then an exclusive LP 44
+  void OnWeaponTempItemOptionRequest(bool on,
+                                     std::chrono::steady_clock::time_point now);
+  // CP 477: LP 480 to the field, the requester included
+  void OnSoulEffectRequest(bool on, std::chrono::steady_clock::time_point now);
+  // CP 220: LP 303 with the page's bits on every path
+  void OnChangeSoulCollectionRequest(int32_t page, int32_t position,
+                                     int64_t serial,
+                                     std::chrono::steady_clock::time_point now);
+  // CP 221: QuestEx 26467 for a complete page, LP 304 on every path
+  void OnSelectSoulSkillUpRequest(int32_t page,
+                                  std::chrono::steady_clock::time_point now);
+  // The worn Soul Weapon's gauge, capped at its soulMax, with CTS SoulMP
+  void GainSoulMp(int32_t amount);
+  // Sets the gauge. False with no Soul Weapon worn
+  bool SetSoulMp(int32_t value);
+  // CTS SoulMP and FullSoulMP from the gauge and the worn Soul Weapon
+  void SyncSoulWeapon();
+  [[nodiscard]] const game::item::WornSoulWeapon& worn_soul_weapon() const {
+    return worn_soul_weapon_;
+  }
   // CP 214 0x32 / 0x33: the Spell Trace tiers and the fever flag
   void OnScrollUpgradeDisplayRequest(int32_t equip_position);
   void OnScrollUpgradeRefreshRequest();
@@ -1890,6 +1921,13 @@ class User : public std::enable_shared_from_this<User> {
       int64_t now) const;
   // Grants and takes back the set skill records the worn sets decide, LP 49
   void SyncSetItemSkills();
+  // Grants the worn soul's skill at level 1 and takes back any other, LP 49
+  void SyncSoulSkill();
+  // CUserLocal::GetSoulMPCon 0x149AE80, 0 when the soul skill cannot cast
+  [[nodiscard]] int32_t GetSoulMpCon() const;
+  void SpendSoulMp(int32_t amount);
+  // The gauge back to 0 on a weapon change or a Giant Potion
+  void ResetSoulMp();
   [[nodiscard]] bool IncExp(
       int64_t delta,
       const std::optional<net::packets::message::IncExpMessage>& message);
@@ -1924,7 +1962,7 @@ class User : public std::enable_shared_from_this<User> {
                             std::chrono::steady_clock::time_point now);
   // LP 45 of stats just set, LP 551 too when to_field
   void SendTemporaryStatSet(const game::stat::CharacterTemporaryStatFlag& flag,
-                            bool to_field);
+                            bool to_field, bool validate = true);
   // An unchanged PoseType LP 45 whose recast bit fires the parked attack
   void SendQueuedSkillRecast();
   // The skill and held use gates of a CP 229, nullopt when none refuses
@@ -2140,6 +2178,14 @@ class User : public std::enable_shared_from_this<User> {
   game::combat::DefenseOptions defense_options_;
   // Set while SyncSetItemSkills reruns the stats
   bool syncing_set_item_skills_ = false;
+  // The last real equip's Soul Weapon, read by the soul syncs
+  game::item::WornSoulWeapon worn_soul_weapon_;
+  // The Soul Weapon the gauge was last synced for, unset before the first
+  std::optional<int64_t> soul_weapon_sn_;
+  bool syncing_soul_skill_ = false;
+  bool syncing_soul_weapon_ = false;
+  std::chrono::steady_clock::time_point last_weapon_temp_item_option_request_;
+  std::chrono::steady_clock::time_point last_soul_effect_request_;
   std::chrono::steady_clock::time_point last_skill_level_log_;
   int32_t last_skill_level_log_skill_ = 0;
   // CUserLocal ctor 0x1505A00 call: when SetFarmPassiveSkill read the farm

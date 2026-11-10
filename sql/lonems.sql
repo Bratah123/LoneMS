@@ -15,7 +15,7 @@ CREATE TABLE schema_version (
   CONSTRAINT schema_version_single_row CHECK (id = 1)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
-INSERT INTO schema_version (id, version) VALUES (1, 33);
+INSERT INTO schema_version (id, version) VALUES (1, 34);
 
 CREATE TABLE accounts (
   id INT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -475,6 +475,7 @@ CREATE TABLE character_data_ex (
   taming_mob_level INT NOT NULL DEFAULT 0,
   taming_mob_exp INT NOT NULL DEFAULT 0,
   taming_mob_fatigue INT NOT NULL DEFAULT 0,
+  soul_mp SMALLINT UNSIGNED NOT NULL DEFAULT 0,
   PRIMARY KEY (character_id),
   CONSTRAINT character_data_ex_owner FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;

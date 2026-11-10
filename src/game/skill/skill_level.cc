@@ -17,6 +17,7 @@
 #include "game/combat/calc_damage/calc_damage.h"
 #include "game/combat/calc_damage/calc_damage_pvm.h"
 #include "game/constants/skill_constants.h"
+#include "game/constants/soul_weapon_constants.h"
 #include "game/inventory/inventory.h"
 #include "game/item/body_part.h"
 #include "game/item/item.h"
@@ -121,10 +122,6 @@ constexpr SkillRange kVoyageActionBarSkills{
     .first = SkillId::kCommon2FireCannon,
     .last = SkillId::kCommon2MagicArrowShower};
 
-// CUserLocal::ValidateSkillBonus 0x14CF8F0: QuestEx 26467 soul skill keys
-constexpr uint16_t kSoulSkillQuest = 26467;
-constexpr std::string_view kSoulSkillKey = "skillid";
-constexpr std::string_view kSoulSkillSecondKey = "skillidH";
 // What the chosen soul skill gains in mSkillRecordEx
 constexpr int32_t kSoulSkillLevelBonus = 1;
 // EQUIPITEM +1196, the skill levels an epic item (IsEpicItem 0x985EF0) gives
@@ -1511,10 +1508,11 @@ void BuildSkillLevelBonus(const CharacterData& character,
   }
   const int32_t soul = real_equip.soul_skill;
   if (soul != 0 &&
-      (ParseLeadingInt(character.GetQuestEx(kSoulSkillQuest, kSoulSkillKey)) ==
-           soul ||
-       ParseLeadingInt(character.GetQuestEx(kSoulSkillQuest,
-                                            kSoulSkillSecondKey)) == soul) &&
+      (ParseLeadingInt(character.GetQuestEx(
+           constants::kSoulSkillQuest, constants::kSoulSkillKey)) == soul ||
+       ParseLeadingInt(character.GetQuestEx(constants::kSoulSkillQuest,
+                                            constants::kSoulSkillSecondKey)) ==
+           soul) &&
       character.GetSkillRecord(soul) != nullptr &&
       GetSkillLevel(character, soul).level > 0) {
     AddValue(out.record_ex, soul, kSoulSkillLevelBonus);

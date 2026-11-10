@@ -185,10 +185,30 @@ struct SocketOption {
 // get_nebulite_grade 0x6DA9A0: nebulite id / 1000 - 3060, D (0) to S (4)
 inline constexpr int32_t kNebuliteGradeCount = 5;
 
+// SkillOption.img/skill/<id>/tempOption/<i>: an ItemOption.img id and weight
+struct ItemSkillTempOption {
+  int32_t option_id = 0;
+  int32_t prob = 0;
+};
+
 // SkillOption.img/skill/<id>, the ItemSkillOptionInfo of a soul's option id
 struct ItemSkillOption {
   int32_t option_id = 0;
+  int32_t req_level = 0;
   int32_t skill_id = 0;
+  int32_t inc_table_id = 0;
+  std::span<const ItemSkillTempOption> temp_options;
+};
+
+// SkillOption.img/inc/<table> holds one value per 100 gauge, 10 in all
+inline constexpr size_t kSkillIncTableSize = 10;
+
+// SkillOption.img/socket/<id>, the ItemSkillSocketInfo of a socket id
+struct ItemSkillSocket {
+  int32_t socket_id = 0;
+  int32_t req_level_min = 0;
+  int32_t req_level_max = 0;
+  int32_t soul_max = 0;
 };
 
 // The equip class a potential line is rolled for, by its item id
@@ -230,6 +250,8 @@ struct ItemOptionInfoStats {
   size_t ignored_keys = 0;
   size_t socket_options = 0;
   size_t skill_options = 0;
+  size_t skill_sockets = 0;
+  size_t skill_inc_tables = 0;
   size_t potential_candidates = 0;
 };
 
@@ -275,6 +297,16 @@ class ItemOptionInfo {
   [[nodiscard]] std::span<const ItemSkillOption> skill_options() const {
     return skill_options_;
   }
+  // Every skillId of SkillOption.img/skill, sorted and unique
+  [[nodiscard]] std::span<const int32_t> soul_skill_ids() const {
+    return soul_skill_ids_;
+  }
+  // CItemOptionInfo::GetItemSkillSocket 0x937930, nullptr outside 1..99
+  [[nodiscard]] const ItemSkillSocket* GetItemSkillSocket(
+      int32_t socket_id) const;
+  // CItemOptionInfo::GetItemIncValue 0x93B9E0: the soul's gauge ATT
+  [[nodiscard]] int32_t GetItemIncValue(int32_t option_id,
+                                        int32_t soul_mp) const;
   // The main (or bonus) options of a band for an equip class, by req_level
   [[nodiscard]] std::span<const PotentialOptionCandidate> GetPotentialOptions(
       int32_t band, bool additional, OptionPart part) const;
@@ -306,6 +338,10 @@ class ItemOptionInfo {
   std::vector<int32_t> nebulite_ids_;
   std::array<CandidateRange, kNebuliteGradeCount> nebulite_grades_{};
   std::vector<ItemSkillOption> skill_options_;
+  std::vector<ItemSkillTempOption> skill_temp_options_;
+  std::vector<int32_t> soul_skill_ids_;
+  std::vector<ItemSkillSocket> skill_sockets_;
+  std::vector<std::array<int32_t, kSkillIncTableSize>> skill_inc_tables_;
   std::vector<PotentialOptionCandidate> potential_candidates_;
   std::array<CandidateRange, kPotentialBucketCount> potential_buckets_{};
   ItemOptionInfoStats stats_;

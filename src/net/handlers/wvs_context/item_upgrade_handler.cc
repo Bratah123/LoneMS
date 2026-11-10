@@ -21,7 +21,7 @@ game::item::UpgradeItemUseRequest DecodeUpgradeItemUse(net::InPacket& packet) {
   return request;
 }
 
-// CP 204 to 212 families the server does not roll yet: u8 enchant last
+// CP 204 to 210 families the server does not roll yet: u8 enchant last
 void RefuseUnbuiltFamily(user::User& client, net::InPacket& packet,
                          const std::string_view family) {
   game::item::UpgradeItemUseRequest request = DecodeUpgradeItemUse(packet);
@@ -146,18 +146,6 @@ LONEMS_PACKET_HANDLER(ChannelServer,
 LONEMS_PACKET_HANDLER(ChannelServer,
                       opcode::Client::kUserAdditionalOptUpgradeItemUseRequest) {
   UseItemOptionUpgradeItem(client, packet, true);
-}
-
-// CWvsContext::SendItemSkillSocketUpgradeItemUseRequest 0x1678CA0, exclusive
-LONEMS_PACKET_HANDLER(
-    ChannelServer, opcode::Client::kUserItemSkillSocketUpgradeItemUseRequest) {
-  RefuseUnbuiltFamily(client, packet, "soul sockets are not built");
-}
-
-// CWvsContext::SendItemSkillOptionUpgradeItemUseRequest 0x1678DA0, exclusive
-LONEMS_PACKET_HANDLER(
-    ChannelServer, opcode::Client::kUserItemSkillOptionUpgradeItemUseRequest) {
-  RefuseUnbuiltFamily(client, packet, "soul options are not built");
 }
 
 }  // namespace lonems::server

@@ -31,6 +31,7 @@
 #include "game/constants/monster_book_constants.h"
 #include "game/constants/reward_constants.h"
 #include "game/constants/skill_constants.h"
+#include "game/constants/soul_weapon_constants.h"
 #include "game/familiar/familiar.h"
 #include "game/field/field_config.h"
 #include "game/field/field_data.h"
@@ -380,6 +381,7 @@ void Field::AddUser(user::User& user, TransferTarget target,
                            channel_->rng);
   }
   user.FinishTemporaryStatExpiry();
+  user.SyncSoulWeapon();
   job::RunJobEvent(user, job::JobEvent::kEnterField, {});
   for (const user::User* other : user_pool_.users()) {
     if (other == &user) {
@@ -547,6 +549,12 @@ void Field::OnMobDead(const DeadMob& mob,
     if (user::User* user = user_pool_.Find(killer); user != nullptr) {
       user->OnMobKilled(mob.mob_template->template_id(), 1);
       GainMirrorWorldKillWp(*user, field_id());
+      if (const item::WornSoulWeapon& soul = user->worn_soul_weapon();
+          soul.worn && mob.mob_template->exp() > 0 &&
+          std::cmp_less(user->character_data().ex().soul_mp, soul.soul_max)) {
+        AbsorbSoulOrb(*user, mob, now);
+        user->GainSoulMp(constants::kSoulMpPerOrb);
+      }
     }
   }
   static_cast<void>(DropRewards(*mob.mob_template, mob.x, mob.y, mob.object_id,
@@ -2259,6 +2267,33 @@ std::optional<ObjectId> Field::SpawnSkillDrop(
   drop.created = now;
   drop.expires = now + lifetime;
   return drop_pool_.Spawn(std::move(drop), now, user_pool_);
+}
+
+void Field::AbsorbSoulOrb(const user::User& killer, const DeadMob& mob,
+                          const FieldClock::time_point now) {
+  if (drop_pool_.size() >= constants::kMaxDropsPerField) {
+    return;
+  }
+  item::ItemSlotBundle orb;
+  orb.base.item_id = constants::kSoulOrbItemId;
+  Drop drop;
+  drop.item = std::move(orb);
+  drop.owner_id = killer.character_id();
+  drop.own_type = DropOwnType::kUser;
+  drop.source_id = mob.object_id;
+  drop.pet_may_pick_up = false;
+  drop.pickable = false;
+  const DropPoint end = GetDropEndPoint(*field_template_, mob.x, mob.y, mob.x);
+  drop.x = end.x;
+  drop.y = end.y;
+  drop.start_x = mob.x;
+  drop.start_y = mob.y;
+  // OnDropLeaveField 0x6F1B60 waits for DROP +80 before the orb flies
+  drop.created = now + GetMobDropDelay(*mob.mob_template, mob.hit_delay);
+  drop.expires = drop.created;
+  const ObjectId id = drop_pool_.Spawn(std::move(drop), now, user_pool_);
+  drop_pool_.Remove(id, DropLeaveType::kPickedUpByUser, killer.character_id(),
+                    user_pool_);
 }
 
 bool Field::ExplodeSkillDrop(const user::User& owner, const ObjectId drop_id,

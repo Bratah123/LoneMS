@@ -447,6 +447,15 @@ entries = [
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
   { item = 2870367, min = 1, max = 1, prob = 5000 },  # Dodo Familiar
   { item = 2388040, min = 1, max = 1, prob = 10000 },  # Dodo Card
+  { item = 2590004, min = 1, max = 1, prob = 10000 },  # Prototype Soul Enchanter
+  { item = 2590005, min = 1, max = 1, prob = 10000 },  # Prototype Soul Enchanter
+  { item = 2590006, min = 1, max = 1, prob = 10000 },  # Production Soul Enchanter
+  { item = 2590007, min = 1, max = 1, prob = 10000 },  # Production Soul Enchanter
+  { item = 2590014, min = 1, max = 1, prob = 10000 },  # Production Soul Enchanter
+  { item = 2590008, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
+  { item = 2590009, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
+  { item = 2590010, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
+  { item = 2590016, min = 1, max = 1, prob = 10000 },  # Maple Saint Weapon Soul Enchanter
 ]
 
 [[mob]]
@@ -489,6 +498,15 @@ entries = [
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
   { item = 2870368, min = 1, max = 1, prob = 5000 },  # Lilynouch Familiar
   { item = 2388041, min = 1, max = 1, prob = 10000 },  # Lilynouch Card
+  { item = 2590004, min = 1, max = 1, prob = 10000 },  # Prototype Soul Enchanter
+  { item = 2590005, min = 1, max = 1, prob = 10000 },  # Prototype Soul Enchanter
+  { item = 2590006, min = 1, max = 1, prob = 10000 },  # Production Soul Enchanter
+  { item = 2590007, min = 1, max = 1, prob = 10000 },  # Production Soul Enchanter
+  { item = 2590014, min = 1, max = 1, prob = 10000 },  # Production Soul Enchanter
+  { item = 2590008, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
+  { item = 2590009, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
+  { item = 2590010, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
+  { item = 2590016, min = 1, max = 1, prob = 10000 },  # Maple Saint Weapon Soul Enchanter
 ]
 
 [[mob]]
@@ -534,6 +552,15 @@ entries = [
   { item = 4001473, min = 1, max = 1, prob = 400000 },  # Christmas Tree Decoration
   { item = 2870369, min = 1, max = 1, prob = 5000 },  # Lyka Familiar
   { item = 2388042, min = 1, max = 1, prob = 10000 },  # Lyka Card
+  { item = 2590004, min = 1, max = 1, prob = 10000 },  # Prototype Soul Enchanter
+  { item = 2590005, min = 1, max = 1, prob = 10000 },  # Prototype Soul Enchanter
+  { item = 2590006, min = 1, max = 1, prob = 10000 },  # Production Soul Enchanter
+  { item = 2590007, min = 1, max = 1, prob = 10000 },  # Production Soul Enchanter
+  { item = 2590014, min = 1, max = 1, prob = 10000 },  # Production Soul Enchanter
+  { item = 2590008, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
+  { item = 2590009, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
+  { item = 2590010, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
+  { item = 2590016, min = 1, max = 1, prob = 10000 },  # Maple Saint Weapon Soul Enchanter
 ]
 
 [[mob]]
@@ -625,6 +652,15 @@ id = 8610005  # Official Knight A, level 168
 entries = [
   { item = 2870464, min = 1, max = 1, prob = 5000 },  # Official Knight A Familiar
   { item = 2387100, min = 1, max = 1, prob = 10000 },  # Official Knight A Card 
+  { item = 2590004, min = 1, max = 1, prob = 10000 },  # Prototype Soul Enchanter
+  { item = 2590005, min = 1, max = 1, prob = 10000 },  # Prototype Soul Enchanter
+  { item = 2590006, min = 1, max = 1, prob = 10000 },  # Production Soul Enchanter
+  { item = 2590007, min = 1, max = 1, prob = 10000 },  # Production Soul Enchanter
+  { item = 2590014, min = 1, max = 1, prob = 10000 },  # Production Soul Enchanter
+  { item = 2590008, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
+  { item = 2590009, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
+  { item = 2590010, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
+  { item = 2590016, min = 1, max = 1, prob = 10000 },  # Maple Saint Weapon Soul Enchanter
 ]
 
 [[mob]]
@@ -632,6 +668,15 @@ id = 8610006  # Official Knight B, level 170
 entries = [
   { item = 2870465, min = 1, max = 1, prob = 5000 },  # Official Knight B Familiar
   { item = 2387101, min = 1, max = 1, prob = 10000 },  # Official Knight B Card
+  { item = 2590004, min = 1, max = 1, prob = 10000 },  # Prototype Soul Enchanter
+  { item = 2590005, min = 1, max = 1, prob = 10000 },  # Prototype Soul Enchanter
+  { item = 2590006, min = 1, max = 1, prob = 10000 },  # Production Soul Enchanter
+  { item = 2590007, min = 1, max = 1, prob = 10000 },  # Production Soul Enchanter
+  { item = 2590014, min = 1, max = 1, prob = 10000 },  # Production Soul Enchanter
+  { item = 2590008, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
+  { item = 2590009, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
+  { item = 2590010, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
+  { item = 2590016, min = 1, max = 1, prob = 10000 },  # Maple Saint Weapon Soul Enchanter
 ]
 
 [[mob]]
@@ -639,6 +684,15 @@ id = 8610007  # Official Knight C, level 172
 entries = [
   { item = 2870466, min = 1, max = 1, prob = 5000 },  # Official Knight C Familiar
   { item = 2387102, min = 1, max = 1, prob = 10000 },  # Official Knight C Card
+  { item = 2590004, min = 1, max = 1, prob = 10000 },  # Prototype Soul Enchanter
+  { item = 2590005, min = 1, max = 1, prob = 10000 },  # Prototype Soul Enchanter
+  { item = 2590006, min = 1, max = 1, prob = 10000 },  # Production Soul Enchanter
+  { item = 2590007, min = 1, max = 1, prob = 10000 },  # Production Soul Enchanter
+  { item = 2590014, min = 1, max = 1, prob = 10000 },  # Production Soul Enchanter
+  { item = 2590008, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
+  { item = 2590009, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
+  { item = 2590010, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
+  { item = 2590016, min = 1, max = 1, prob = 10000 },  # Maple Saint Weapon Soul Enchanter
 ]
 
 [[mob]]
@@ -646,6 +700,15 @@ id = 8610008  # Official Knight D, level 174
 entries = [
   { item = 2870467, min = 1, max = 1, prob = 5000 },  # Official Knight D Familiar
   { item = 2387103, min = 1, max = 1, prob = 10000 },  # Official Knight D Card
+  { item = 2590004, min = 1, max = 1, prob = 10000 },  # Prototype Soul Enchanter
+  { item = 2590005, min = 1, max = 1, prob = 10000 },  # Prototype Soul Enchanter
+  { item = 2590006, min = 1, max = 1, prob = 10000 },  # Production Soul Enchanter
+  { item = 2590007, min = 1, max = 1, prob = 10000 },  # Production Soul Enchanter
+  { item = 2590014, min = 1, max = 1, prob = 10000 },  # Production Soul Enchanter
+  { item = 2590008, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
+  { item = 2590009, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
+  { item = 2590010, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
+  { item = 2590016, min = 1, max = 1, prob = 10000 },  # Maple Saint Weapon Soul Enchanter
 ]
 
 [[mob]]
@@ -653,6 +716,15 @@ id = 8610009  # Official Knight E, level 176
 entries = [
   { item = 2870468, min = 1, max = 1, prob = 5000 },  # Official Knight E Familiar
   { item = 2387104, min = 1, max = 1, prob = 10000 },  # Official Knight E Card
+  { item = 2590004, min = 1, max = 1, prob = 10000 },  # Prototype Soul Enchanter
+  { item = 2590005, min = 1, max = 1, prob = 10000 },  # Prototype Soul Enchanter
+  { item = 2590006, min = 1, max = 1, prob = 10000 },  # Production Soul Enchanter
+  { item = 2590007, min = 1, max = 1, prob = 10000 },  # Production Soul Enchanter
+  { item = 2590014, min = 1, max = 1, prob = 10000 },  # Production Soul Enchanter
+  { item = 2590008, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
+  { item = 2590009, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
+  { item = 2590010, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
+  { item = 2590016, min = 1, max = 1, prob = 10000 },  # Maple Saint Weapon Soul Enchanter
 ]
 
 [[mob]]
@@ -695,12 +767,46 @@ id = 8820000  # Pink Bean, level 180
 entries = [
   { item = 3994120, min = 1, max = 1, prob = 1000 },  # Unknown
   { item = 2388043, min = 1, max = 1, prob = 10000 },  # Pink Bean
+  { item = 2590004, min = 1, max = 1, prob = 10000 },  # Prototype Soul Enchanter
+  { item = 2590005, min = 1, max = 1, prob = 10000 },  # Prototype Soul Enchanter
+  { item = 2590006, min = 1, max = 1, prob = 10000 },  # Production Soul Enchanter
+  { item = 2590007, min = 1, max = 1, prob = 10000 },  # Production Soul Enchanter
+  { item = 2590014, min = 1, max = 1, prob = 10000 },  # Production Soul Enchanter
+  { item = 2590008, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
+  { item = 2590009, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
+  { item = 2590010, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
+  { item = 2590016, min = 1, max = 1, prob = 10000 },  # Maple Saint Weapon Soul Enchanter
 ]
 
 [[mob]]
 id = 8840000  # Von Leon, level 129
 entries = [
-  { item = 2388146, min = 1, max = 1, prob = 10000 },  # Von Leon Card 
+  { item = 2388146, min = 1, max = 1, prob = 10000 },  # Von Leon Card
+  { item = 2431662, min = 1, max = 3, prob = 1000000 },  # Von Leon Soul Shard
+  { item = 2590004, min = 1, max = 1, prob = 10000 },  # Prototype Soul Enchanter
+  { item = 2590005, min = 1, max = 1, prob = 10000 },  # Prototype Soul Enchanter
+  { item = 2590006, min = 1, max = 1, prob = 10000 },  # Production Soul Enchanter
+  { item = 2590007, min = 1, max = 1, prob = 10000 },  # Production Soul Enchanter
+  { item = 2590014, min = 1, max = 1, prob = 10000 },  # Production Soul Enchanter
+  { item = 2590008, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
+  { item = 2590009, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
+  { item = 2590010, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
+  { item = 2590016, min = 1, max = 1, prob = 10000 },  # Maple Saint Weapon Soul Enchanter
+]
+
+[[mob]]
+id = 8840007  # Von Leon, level 120 (Easy Von Leon)
+entries = [
+  { item = 2431662, min = 1, max = 1, prob = 1000000 },  # Von Leon Soul Shard
+  { item = 2590004, min = 1, max = 1, prob = 10000 },  # Prototype Soul Enchanter
+  { item = 2590005, min = 1, max = 1, prob = 10000 },  # Prototype Soul Enchanter
+  { item = 2590006, min = 1, max = 1, prob = 10000 },  # Production Soul Enchanter
+  { item = 2590007, min = 1, max = 1, prob = 10000 },  # Production Soul Enchanter
+  { item = 2590014, min = 1, max = 1, prob = 10000 },  # Production Soul Enchanter
+  { item = 2590008, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
+  { item = 2590009, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
+  { item = 2590010, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
+  { item = 2590016, min = 1, max = 1, prob = 10000 },  # Maple Saint Weapon Soul Enchanter
 ]
 
 [[mob]]
@@ -708,6 +814,15 @@ id = 8850005  # Mihile, level 188
 entries = [
   { item = 2870479, min = 1, max = 1, prob = 5000 },  # Mihile Familiar
   { item = 2388147, min = 1, max = 1, prob = 10000 },  # Mikhail Card 
+  { item = 2590004, min = 1, max = 1, prob = 10000 },  # Prototype Soul Enchanter
+  { item = 2590005, min = 1, max = 1, prob = 10000 },  # Prototype Soul Enchanter
+  { item = 2590006, min = 1, max = 1, prob = 10000 },  # Production Soul Enchanter
+  { item = 2590007, min = 1, max = 1, prob = 10000 },  # Production Soul Enchanter
+  { item = 2590014, min = 1, max = 1, prob = 10000 },  # Production Soul Enchanter
+  { item = 2590008, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
+  { item = 2590009, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
+  { item = 2590010, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
+  { item = 2590016, min = 1, max = 1, prob = 10000 },  # Maple Saint Weapon Soul Enchanter
 ]
 
 [[mob]]
@@ -715,6 +830,15 @@ id = 8850006  # Oz, level 188
 entries = [
   { item = 2870480, min = 1, max = 1, prob = 5000 },  # Oz Familiar
   { item = 2388148, min = 1, max = 1, prob = 10000 },  # Oz Card 
+  { item = 2590004, min = 1, max = 1, prob = 10000 },  # Prototype Soul Enchanter
+  { item = 2590005, min = 1, max = 1, prob = 10000 },  # Prototype Soul Enchanter
+  { item = 2590006, min = 1, max = 1, prob = 10000 },  # Production Soul Enchanter
+  { item = 2590007, min = 1, max = 1, prob = 10000 },  # Production Soul Enchanter
+  { item = 2590014, min = 1, max = 1, prob = 10000 },  # Production Soul Enchanter
+  { item = 2590008, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
+  { item = 2590009, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
+  { item = 2590010, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
+  { item = 2590016, min = 1, max = 1, prob = 10000 },  # Maple Saint Weapon Soul Enchanter
 ]
 
 [[mob]]
@@ -722,6 +846,15 @@ id = 8850007  # Irena, level 188
 entries = [
   { item = 2870481, min = 1, max = 1, prob = 5000 },  # Irena Familiar
   { item = 2388149, min = 1, max = 1, prob = 10000 },  # Irena Card 
+  { item = 2590004, min = 1, max = 1, prob = 10000 },  # Prototype Soul Enchanter
+  { item = 2590005, min = 1, max = 1, prob = 10000 },  # Prototype Soul Enchanter
+  { item = 2590006, min = 1, max = 1, prob = 10000 },  # Production Soul Enchanter
+  { item = 2590007, min = 1, max = 1, prob = 10000 },  # Production Soul Enchanter
+  { item = 2590014, min = 1, max = 1, prob = 10000 },  # Production Soul Enchanter
+  { item = 2590008, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
+  { item = 2590009, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
+  { item = 2590010, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
+  { item = 2590016, min = 1, max = 1, prob = 10000 },  # Maple Saint Weapon Soul Enchanter
 ]
 
 [[mob]]
@@ -729,6 +862,15 @@ id = 8850008  # Eckhart, level 188
 entries = [
   { item = 2870482, min = 1, max = 1, prob = 5000 },  # Eckhart Familiar
   { item = 2388150, min = 1, max = 1, prob = 10000 },  # Eckhart Card  
+  { item = 2590004, min = 1, max = 1, prob = 10000 },  # Prototype Soul Enchanter
+  { item = 2590005, min = 1, max = 1, prob = 10000 },  # Prototype Soul Enchanter
+  { item = 2590006, min = 1, max = 1, prob = 10000 },  # Production Soul Enchanter
+  { item = 2590007, min = 1, max = 1, prob = 10000 },  # Production Soul Enchanter
+  { item = 2590014, min = 1, max = 1, prob = 10000 },  # Production Soul Enchanter
+  { item = 2590008, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
+  { item = 2590009, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
+  { item = 2590010, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
+  { item = 2590016, min = 1, max = 1, prob = 10000 },  # Maple Saint Weapon Soul Enchanter
 ]
 
 [[mob]]
@@ -736,11 +878,30 @@ id = 8850009  # Hawkeye, level 188
 entries = [
   { item = 2870483, min = 1, max = 1, prob = 5000 },  # Hawkeye Familiar
   { item = 2388151, min = 1, max = 1, prob = 10000 },  # Hawkeye Card 
+  { item = 2590004, min = 1, max = 1, prob = 10000 },  # Prototype Soul Enchanter
+  { item = 2590005, min = 1, max = 1, prob = 10000 },  # Prototype Soul Enchanter
+  { item = 2590006, min = 1, max = 1, prob = 10000 },  # Production Soul Enchanter
+  { item = 2590007, min = 1, max = 1, prob = 10000 },  # Production Soul Enchanter
+  { item = 2590014, min = 1, max = 1, prob = 10000 },  # Production Soul Enchanter
+  { item = 2590008, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
+  { item = 2590009, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
+  { item = 2590010, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
+  { item = 2590016, min = 1, max = 1, prob = 10000 },  # Maple Saint Weapon Soul Enchanter
 ]
 
 [[mob]]
 id = 8850011  # Cygnus, level 190
 entries = [
   { item = 2870485, min = 1, max = 1, prob = 5000 },  # Cygnus Familiar
-  { item = 2388152, min = 1, max = 1, prob = 10000 },  # Cygnus Card 
+  { item = 2388152, min = 1, max = 1, prob = 10000 },  # Cygnus Card
+  { item = 2431711, min = 1, max = 3, prob = 1000000 },  # Cygnus's Soul Shard
+  { item = 2590004, min = 1, max = 1, prob = 10000 },  # Prototype Soul Enchanter
+  { item = 2590005, min = 1, max = 1, prob = 10000 },  # Prototype Soul Enchanter
+  { item = 2590006, min = 1, max = 1, prob = 10000 },  # Production Soul Enchanter
+  { item = 2590007, min = 1, max = 1, prob = 10000 },  # Production Soul Enchanter
+  { item = 2590014, min = 1, max = 1, prob = 10000 },  # Production Soul Enchanter
+  { item = 2590008, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
+  { item = 2590009, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
+  { item = 2590010, min = 1, max = 1, prob = 10000 },  # Customized Soul Enchanter
+  { item = 2590016, min = 1, max = 1, prob = 10000 },  # Maple Saint Weapon Soul Enchanter
 ]

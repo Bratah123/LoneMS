@@ -57,6 +57,10 @@ inline constexpr size_t kElementalChargeHitCutExtra = 3;
 inline constexpr size_t kKnightsAuraModeExtra = 0;
 // DecodeForLocal 0x4696F8 setter 0x437230 -> SS+0x2CD0, KMST bPoseType
 inline constexpr size_t kPoseTypeExtra = 0;
+// DecodeForLocal 0x468EDD u32 -> SS+11712 xSoulMP, the gauge window's max
+inline constexpr size_t kSoulMpMaxExtra = 0;
+// DecodeForLocal 0x468F26 u32 -> SS+11760 xFullSoulMP, the effect's delay
+inline constexpr size_t kFullSoulMpDelayExtra = 0;
 // EnergyCharged extra 0, never encoded: 1 while the gauge is full or draining
 inline constexpr size_t kEnergyChargedFullExtra = 0;
 // usExpireTerm unit: IsExpiredAt 0xD06D60 compares 1000 * term in ms
@@ -224,6 +228,12 @@ GetResetTemporaryStatExtra(CharacterTemporaryStat stat);
     const CharacterTemporaryStatFlag& flag);
 // One of the seven TwoStateTemporaryStat slots (get_CTS_from_TSIndex 0x414DB0)
 [[nodiscard]] bool IsTwoStateTemporaryStat(CharacterTemporaryStat stat);
+// SoulMP and FullSoulMP follow the Soul Weapon, never their soul skill reason
+[[nodiscard]] constexpr bool IsSoulGaugeTemporaryStat(
+    const CharacterTemporaryStat stat) {
+  return stat == CharacterTemporaryStat::kSoulMP ||
+         stat == CharacterTemporaryStat::kFullSoulMP;
+}
 // The last bytes OnTemporaryStatReset 0x16D3660 and the remote reset read
 void EncodeTemporaryStatResetTrailer(net::OutPacket& packet,
                                      const CharacterTemporaryStatFlag& flag);
@@ -300,6 +310,7 @@ class TemporaryStats {
   // Replaces each stat, an indie stat other than 45 by reason
   CharacterTemporaryStatFlag Set(std::span<const TemporaryStatEntry> entries,
                                  DurationRate rate = {});
+  // Every stat of the reason but the Soul Weapon gauge
   [[nodiscard]] CharacterTemporaryStatFlag ResetByReason(int32_t reason);
   [[nodiscard]] CharacterTemporaryStatFlag ResetExpired(
       TemporaryStatClock::time_point now);

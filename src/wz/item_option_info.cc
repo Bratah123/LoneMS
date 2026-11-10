@@ -46,9 +46,24 @@ constexpr int32_t kNebuliteGradeBase = 3060;
 constexpr int32_t kNebuliteGradeDivisor = 1000;
 constexpr std::string_view kSkillOptionPath = "SkillOption.img/skill";
 constexpr std::string_view kSkillOptionSkillKey = "skillId";
+constexpr std::string_view kSkillOptionReqLevelKey = "reqLevel";
+constexpr std::string_view kSkillOptionIncTableKey = "incTableID";
+constexpr std::string_view kSkillOptionTempOptionKey = "tempOption";
+constexpr std::string_view kSkillOptionTempIdKey = "id";
+constexpr std::string_view kSkillOptionTempProbKey = "prob";
+constexpr std::string_view kSkillSocketPath = "SkillOption.img/socket";
+constexpr std::string_view kSkillSocketReqLevelMinKey = "reqLevelMin";
+constexpr std::string_view kSkillSocketReqLevelMaxKey = "reqLevelMax";
+constexpr std::string_view kSkillSocketSoulMaxKey = "soulMax";
+constexpr std::string_view kSkillIncPath = "SkillOption.img/inc";
 // GetItemSkillOption 0x937A20 returns nothing for an id outside 1..500
 constexpr int32_t kFirstSkillOptionId = 1;
 constexpr int32_t kLastSkillOptionId = 500;
+// GetItemSkillSocket 0x937930 returns nothing for an id outside 1..99
+constexpr int32_t kFirstSkillSocketId = 1;
+constexpr int32_t kLastSkillSocketId = 99;
+// GetItemIncValue 0x93B9E0: inc[table][(soulMP - 1) / 100]
+constexpr int32_t kSoulMpPerIncStep = 100;
 
 using LevelKey = std::pair<std::string_view, ItemOptionLevelInt>;
 
@@ -314,19 +329,107 @@ std::span<const PotentialOptionCandidate> ItemOptionInfo::GetPotentialOptions(
   return std::span(potential_candidates_).subspan(range.offset, range.count);
 }
 
+// IterateItemOptionInfo 0x98D030's three SkillOption.img tables
 void ItemOptionInfo::LoadSkillOptions(const WzPackage& item_wz) {
-  for (const WzProperty node : item_wz.root().Resolve(kSkillOptionPath)) {
+  const WzProperty root = item_wz.root();
+  std::vector<Range> ranges;
+  for (const WzProperty node : root.Resolve(kSkillOptionPath)) {
     const std::optional<int32_t> option_id = util::ParseInt32(node.name());
-    if (!option_id) {
+    if (!option_id || *option_id < kFirstSkillOptionId ||
+        *option_id > kLastSkillOptionId) {
       continue;
     }
-    skill_options_.push_back(
-        {.option_id = *option_id,
-         .skill_id = node.GetInt(kSkillOptionSkillKey, 0)});
+    const size_t first = skill_temp_options_.size();
+    for (const WzProperty temp : node[kSkillOptionTempOptionKey]) {
+      skill_temp_options_.push_back(
+          {.option_id = temp.GetInt(kSkillOptionTempIdKey, 0),
+           .prob = temp.GetInt(kSkillOptionTempProbKey, 0)});
+    }
+    ranges.push_back(
+        {.offset = first, .count = skill_temp_options_.size() - first});
+    ItemSkillOption option;
+    option.option_id = *option_id;
+    option.req_level = node.GetInt(kSkillOptionReqLevelKey, 0);
+    option.skill_id = node.GetInt(kSkillOptionSkillKey, 0);
+    option.inc_table_id = node.GetInt(kSkillOptionIncTableKey, 0);
+    skill_options_.push_back(option);
+  }
+  skill_temp_options_.shrink_to_fit();
+  for (size_t i = 0; i < skill_options_.size(); ++i) {
+    skill_options_[i].temp_options =
+        std::span(skill_temp_options_)
+            .subspan(ranges[i].offset, ranges[i].count);
   }
   std::ranges::sort(skill_options_, {}, &ItemSkillOption::option_id);
   skill_options_.shrink_to_fit();
   stats_.skill_options = skill_options_.size();
+  for (const ItemSkillOption& option : skill_options_) {
+    if (option.skill_id != 0) {
+      soul_skill_ids_.push_back(option.skill_id);
+    }
+  }
+  std::ranges::sort(soul_skill_ids_);
+  const auto repeated = std::ranges::unique(soul_skill_ids_);
+  soul_skill_ids_.erase(repeated.begin(), repeated.end());
+  soul_skill_ids_.shrink_to_fit();
+
+  for (const WzProperty node : root.Resolve(kSkillSocketPath)) {
+    const std::optional<int32_t> socket_id = util::ParseInt32(node.name());
+    if (!socket_id || *socket_id < kFirstSkillSocketId ||
+        *socket_id > kLastSkillSocketId) {
+      continue;
+    }
+    skill_sockets_.push_back(
+        {.socket_id = *socket_id,
+         .req_level_min = node.GetInt(kSkillSocketReqLevelMinKey, 0),
+         .req_level_max = node.GetInt(kSkillSocketReqLevelMaxKey, 0),
+         .soul_max = node.GetInt(kSkillSocketSoulMaxKey, 0)});
+  }
+  std::ranges::sort(skill_sockets_, {}, &ItemSkillSocket::socket_id);
+  skill_sockets_.shrink_to_fit();
+  stats_.skill_sockets = skill_sockets_.size();
+
+  for (const WzProperty table : root.Resolve(kSkillIncPath)) {
+    const std::optional<int32_t> table_id = util::ParseInt32(table.name());
+    if (!table_id || *table_id < 0) {
+      continue;
+    }
+    const auto index = static_cast<size_t>(*table_id);
+    if (index >= skill_inc_tables_.size()) {
+      skill_inc_tables_.resize(index + 1);
+    }
+    for (size_t i = 0; i < kSkillIncTableSize; ++i) {
+      skill_inc_tables_[index][i] = table.GetInt(std::to_string(i), 0);
+    }
+  }
+  skill_inc_tables_.shrink_to_fit();
+  stats_.skill_inc_tables = skill_inc_tables_.size();
+}
+
+const ItemSkillSocket* ItemOptionInfo::GetItemSkillSocket(
+    const int32_t socket_id) const {
+  if (socket_id < kFirstSkillSocketId || socket_id > kLastSkillSocketId) {
+    return nullptr;
+  }
+  const auto found = std::ranges::lower_bound(skill_sockets_, socket_id, {},
+                                              &ItemSkillSocket::socket_id);
+  return found != skill_sockets_.end() && found->socket_id == socket_id
+             ? &*found
+             : nullptr;
+}
+
+int32_t ItemOptionInfo::GetItemIncValue(const int32_t option_id,
+                                        const int32_t soul_mp) const {
+  const ItemSkillOption* option = GetItemSkillOption(option_id);
+  if (option == nullptr || soul_mp <= 0 || option->inc_table_id < 0 ||
+      std::cmp_greater_equal(option->inc_table_id, skill_inc_tables_.size())) {
+    return 0;
+  }
+  const auto step = static_cast<size_t>((soul_mp - 1) / kSoulMpPerIncStep);
+  return step < kSkillIncTableSize
+             ? skill_inc_tables_[static_cast<size_t>(option->inc_table_id)]
+                                [step]
+             : 0;
 }
 
 const ItemSkillOption* ItemOptionInfo::GetItemSkillOption(

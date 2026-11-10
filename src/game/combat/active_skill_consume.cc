@@ -488,10 +488,6 @@ bool IsPassiveSkillImplementedLikeActiveSkill(const int32_t skill_id) {
          Contains(kPassiveLikeActiveSkills, skill_id);
 }
 
-bool IsSoulMpSkill(const int32_t skill_id) {
-  return Contains(kSoulMpSkills, skill::GetNoviceSkillFromRace(skill_id));
-}
-
 // A passive id is no active skill, past the Luminous mode skills
 bool IsPassiveSkillId(const int32_t skill_id) {
   if (skill_id >= SkillIdValue(SkillId::kLuminousJrSunfire) &&
@@ -855,6 +851,10 @@ bool IsTeleportSkill(const int32_t skill_id) {
   return Contains(kTeleportSkills, skill_id);
 }
 
+bool IsSoulMpSkill(const int32_t skill_id) {
+  return Contains(kSoulMpSkills, skill::GetNoviceSkillFromRace(skill_id));
+}
+
 ActiveSkillConsume CheckConsumeForActiveSkill(
     const character::CharacterData& character, const stat::BasicStat& basic,
     const stat::SecondaryStat& secondary, const stat::TemporaryStats& temporary,
@@ -874,6 +874,7 @@ ActiveSkillConsume CheckConsumeForActiveSkill(
       consume.result = ConsumeResult::kNoSoulMp;
       return consume;
     }
+    consume.soul_mp = soul;
   }
   const int32_t level = GetVehicleSkillLevel(temporary, skill_id, skill_level);
   if (level <= 0) {

@@ -62,6 +62,8 @@ struct ActiveSkillConsume {
   int32_t force = 0;
   // The combo ConCombo 0x14BB4E0 spends after the cast, 0 under ComboUnlimited
   int32_t combo = 0;
+  // A soul skill's soulmpCon, which the server takes from the gauge
+  int32_t soul_mp = 0;
 
   [[nodiscard]] bool ok() const { return result == ConsumeResult::kOk; }
 };
@@ -80,6 +82,9 @@ struct ActiveSkillConsume {
 
 // is_teleport_skill 0xC6B840
 [[nodiscard]] bool IsTeleportSkill(int32_t skill_id);
+
+// is_soul_mp_skill 0xC70950 on get_novice_skill_from_race
+[[nodiscard]] bool IsSoulMpSkill(int32_t skill_id);
 
 }  // namespace lonems::game::combat
 

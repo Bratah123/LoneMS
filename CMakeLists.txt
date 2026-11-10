@@ -193,6 +193,7 @@ add_library(lonems_core OBJECT
     src/game/item/item_upgrade.cc
     src/game/item/potential.cc
     src/game/item/nebulite.cc
+    src/game/item/soul_weapon.cc
     src/game/item/item_growth.cc
     src/game/item/item_slot.cc
     src/game/item/item_use.cc
@@ -387,6 +388,7 @@ add_library(lonems_core OBJECT
     src/net/handlers/wvs_context/item_upgrade_handler.cc
     src/net/handlers/wvs_context/potential_handler.cc
     src/net/handlers/wvs_context/nebulite_handler.cc
+    src/net/handlers/wvs_context/soul_weapon_handler.cc
     src/net/handlers/ego_equip/ego_equip_handler.cc
     src/net/handlers/mirror_dungeon/mirror_dungeon_handler.cc
     src/net/handlers/time_gate/time_gate_handler.cc
@@ -468,6 +470,7 @@ add_library(lonems_core OBJECT
     src/net/packets/wvs_context/character_potential_packet.cc
     src/net/packets/wvs_context/monster_book_packet.cc
     src/net/packets/wvs_context/skill_packet.cc
+    src/net/packets/wvs_context/soul_collection_packet.cc
     src/net/packets/field/mob_pool_packet.cc
     src/net/packets/field/drop_pool_packet.cc
     src/net/packets/field/affected_area_packet.cc
@@ -509,6 +512,7 @@ add_library(lonems_core OBJECT
     src/net/packets/user/in_game_direction_packet.cc
     src/net/packets/user/item_upgrade_packet.cc
     src/net/packets/user/nebulite_packet.cc
+    src/net/packets/user/soul_weapon_packet.cc
     src/net/packets/equipment_enchant/equipment_enchant_packet.cc
     src/net/packets/gold_hammer/gold_hammer_packet.cc
     src/net/packets/user/user_remote_packet.cc
@@ -598,6 +602,7 @@ add_library(lonems_core OBJECT
     src/wz/reactor_info.cc
     src/wz/skill_formula.cc
     src/wz/skill_info.cc
+    src/wz/soul_collection_info.cc
     src/wz/string_info.cc
     src/wz/wz_package.cc
 )

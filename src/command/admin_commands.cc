@@ -373,6 +373,24 @@ LONEMS_COMMAND("level", kTester, "<level>", "Sets your level, EXP to 0.") {
   context.Reply("Level set to {}.", *level);
 }
 
+LONEMS_COMMAND("soulmp", kTester, "<value>",
+               "Sets the Soul Gauge of your worn Soul Weapon.") {
+  const std::optional<uint16_t> value =
+      context.args().size() == 1 ? ParseNumber<uint16_t>(context.args()[0])
+                                 : std::nullopt;
+  if (!value) {
+    context.Reply("Usage: {}soulmp <value>", kCommandPrefix);
+    return;
+  }
+  if (!context.user().SetSoulMp(*value)) {
+    context.Reply("Wear a Soul Weapon first.");
+    return;
+  }
+  context.Reply("Soul Gauge set to {} / {}.",
+                context.user().character_data().ex().soul_mp,
+                context.user().worn_soul_weapon().soul_max);
+}
+
 LONEMS_COMMAND("look", kTester, "<skin | face id | hair id>",
                "Changes your skin, face or hair by the id's range.") {
   const std::optional<int32_t> id =

@@ -23,6 +23,7 @@
 #include "wz/quest_info.h"
 #include "wz/reactor_info.h"
 #include "wz/skill_info.h"
+#include "wz/soul_collection_info.h"
 #include "wz/string_info.h"
 #include "wz/time_gate_info.h"
 #include "wz/waiting_lines_boss_info.h"
@@ -99,6 +100,9 @@ class GameData {
   [[nodiscard]] const TimeGateInfo& time_gate_info() const {
     return time_gate_info_;
   }
+  [[nodiscard]] const SoulCollectionInfo& soul_collection_info() const {
+    return soul_collection_info_;
+  }
 
  private:
   std::vector<std::unique_ptr<WzPackage>> packages_;
@@ -122,6 +126,7 @@ class GameData {
   WaitingLinesBossInfo waiting_lines_boss_info_;
   MirrorDungeonInfo mirror_dungeon_info_;
   TimeGateInfo time_gate_info_;
+  SoulCollectionInfo soul_collection_info_;
 };
 
 }  // namespace lonems::wz

@@ -464,6 +464,9 @@ class Field {
   // Splits the mesos evenly with the user's party members in this field
   [[nodiscard]] bool PickUpPartyMoney(user::User& user, int32_t meso,
                                       bool by_user);
+  // LP 840 then LP 842 type 2: the kill's soul orb flies to its killer
+  void AbsorbSoulOrb(const user::User& killer, const DeadMob& mob,
+                     FieldClock::time_point now);
   // Holds the channel's action queue while an entry point runs
   class MobActionScope;
 

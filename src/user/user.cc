@@ -53,6 +53,7 @@
 #include "game/constants/monster_book_constants.h"
 #include "game/constants/nebulite_constants.h"
 #include "game/constants/skill_constants.h"
+#include "game/constants/soul_weapon_constants.h"
 #include "game/constants/summoned_constants.h"
 #include "game/field/field.h"
 #include "game/field/field_config.h"
@@ -70,6 +71,7 @@
 #include "game/item/item_use.h"
 #include "game/item/nebulite.h"
 #include "game/item/potential.h"
+#include "game/item/soul_weapon.h"
 #include "game/item/zero_weapon.h"
 #include "game/job/job.h"
 #include "game/job/job_event.h"
@@ -105,6 +107,7 @@
 #include "net/packets/user/item_upgrade_packet.h"
 #include "net/packets/user/nebulite_packet.h"
 #include "net/packets/user/quest_packet.h"
+#include "net/packets/user/soul_weapon_packet.h"
 #include "net/packets/user/temporary_stat_packet.h"
 #include "net/packets/user/user_packet.h"
 #include "net/packets/user/user_remote_packet.h"
@@ -117,6 +120,7 @@
 #include "net/packets/wvs_context/message_packet.h"
 #include "net/packets/wvs_context/monster_book_packet.h"
 #include "net/packets/wvs_context/skill_packet.h"
+#include "net/packets/wvs_context/soul_collection_packet.h"
 #include "net/packets/wvs_context/town_portal_packet.h"
 #include "net/packets/wvs_context/wvs_context_packet.h"
 #include "net/packets/wvs_context/zero_packet.h"
@@ -141,6 +145,7 @@
 #include "wz/pet_info.h"
 #include "wz/quest_info.h"
 #include "wz/skill_info.h"
+#include "wz/soul_collection_info.h"
 #include "wz/string_info.h"
 #include "wz/wz_package.h"
 
@@ -333,6 +338,8 @@ void User::OnEnterField(game::field::Field& field, const uint32_t field_id,
   // CUser+0x8DB4 is empty until LP 502
   android_.reset();
   remote_state_.evan_dragon_glide_riding = 0;
+  // CUser::CUser 0x147D67E turns the soul effect on for every new CUser
+  remote_state_.soul_effect = true;
   damage_replay_.set_next_attack_critical(false);
   // CField::Init reruns ValidateStat, and item options depend on the field
   const util::ScopedFlag entering(entering_field_);
@@ -2103,6 +2110,7 @@ std::optional<game::field::TransferTarget> User::OnSkillUseRequest(
   if (flags != 0) {
     MarkDirty();
   }
+  SpendSoulMp(consume.soul_mp);
   RunSkillCostPaid(request.skill_id, consume.force, consume.combo, false);
   if (item_cost->has_value()) {
     ApplyInventoryChange(**item_cost, false);
@@ -3196,7 +3204,8 @@ void User::SetTemporaryStatLocal(
 }
 
 void User::SendTemporaryStatSet(
-    const game::stat::CharacterTemporaryStatFlag& flag, const bool to_field) {
+    const game::stat::CharacterTemporaryStatFlag& flag, const bool to_field,
+    const bool validate) {
   if (flag.IsEmpty()) {
     return;
   }
@@ -3211,7 +3220,9 @@ void User::SendTemporaryStatSet(
             character_id_, secondary_stat_, temporary_stats_),
         this);
   }
-  ValidateStat();
+  if (validate) {
+    ValidateStat();
+  }
   game::skill::SkillEventData data;
   data.temporary_stat_set.flag = flag;
   game::skill::RunSkillEvents(*this, game::skill::SkillEvent::kTemporaryStatSet,
@@ -3305,7 +3316,10 @@ size_t User::ResetPlayerSkillTemporaryStats() {
     const auto found = std::ranges::find_if(
         entries, [&](const game::stat::TemporaryStatEntry& entry) {
           const wz::SkillEntry* skill =
-              entry.reason > 0 ? skills.GetSkill(entry.reason) : nullptr;
+              entry.reason > 0 &&
+                      !game::stat::IsSoulGaugeTemporaryStat(entry.stat)
+                  ? skills.GetSkill(entry.reason)
+                  : nullptr;
           return skill != nullptr && !skill->not_removed_by_dispel();
         });
     if (found == entries.end()) {
@@ -3715,6 +3729,7 @@ void User::RecalcStats(const game::stat::StatLayer from) {
   equipped_set_items_ = game::stat::CheckEquippedSetItem(character, equipped);
   real_equip_skill_bonus_ = game::skill::GetRealEquipSkillBonus(equipped);
   real_equip_ps_enchant_skill_ = game::stat::GetPsEnchantApplySkill(equipped);
+  worn_soul_weapon_ = game::item::FindWornSoulWeapon(equipped);
   defense_options_ =
       game::combat::MakeDefenseOptions(equipped, options.field_type);
   const int32_t old_max_hp = basic_stat_.mhp;
@@ -3731,6 +3746,8 @@ void User::RecalcStats(const game::stat::StatLayer from) {
                           forced_stat_, options);
   skill_events_.Rebuild(character, temporary_stats_, skill_values_);
   SyncSetItemSkills();
+  SyncSoulSkill();
+  SyncSoulWeapon();
   if (basic_stat_.mhp != old_max_hp && field_ != nullptr && !entering_field_) {
     game::skill::SkillEventData changed;
     changed.max_hp_changed = {.old_max_hp = old_max_hp,
@@ -5263,6 +5280,10 @@ void User::OnStatChangeItemUseRequest(
   }
   last_consume_item_use_ = now;
   ApplyInventoryChange(*change, true);
+  // SendStatChangeItemUseRequest 0x16AE3BB: StringPool 11368, a Giant Potion
+  if (game::item::IsInflationItem(item_id)) {
+    ResetSoulMp();
+  }
   const game::item::StatChangeHeal heal =
       game::item::ResolveHeal(effect, basic_stat_.mhp, basic_stat_.mmp,
                               game::skill::GetPotionHpRate(*character_data_));
@@ -7072,6 +7093,7 @@ void User::OnAttack(const game::combat::AttackRequest& request,
   int32_t hp_cost = 0;
   int32_t force_cost = 0;
   int32_t combo_cost = 0;
+  int32_t soul_cost = 0;
   if (!costless) {
     // A keydown attack pays on every packet, not once at its CP 231
     const game::combat::ActiveSkillConsume consume = CheckActiveSkillConsume(
@@ -7091,6 +7113,7 @@ void User::OnAttack(const game::combat::AttackRequest& request,
     hp_cost = consume.hp;
     force_cost = consume.force;
     combo_cost = consume.combo;
+    soul_cost = consume.soul_mp;
   }
   // The client never lowers its bullet stack, the server spends it (LP 42)
   std::optional<game::inventory::InventoryChange> bullet_change;
@@ -7164,6 +7187,9 @@ void User::OnAttack(const game::combat::AttackRequest& request,
   }
   if (!clone_repeat && hp_cost > 0) {
     IncHp(-hp_cost);
+  }
+  if (!clone_repeat) {
+    SpendSoulMp(soul_cost);
   }
   if (!box && game::field::IsShotBodySkill(request.skill_id)) {
     shot_body_permit_ = ShotBodyPermit{
@@ -13029,6 +13055,533 @@ int32_t User::RollNebuliteBox() {
     return 0;
   }
   return game::item::RollNebuliteBox(*field_->rng());
+}
+
+namespace {
+
+// The Soul Weapon records SyncSoulSkill changes at once, removals included
+constexpr size_t kMaxSoulSkillChanges = 8;
+// The soul skill's record level, the collection's +1 comes on top of it
+constexpr int32_t kSoulSkillRecordLevel = 1;
+
+[[nodiscard]] game::stat::TemporaryStatEntry MakeSoulTemporaryStat(
+    const game::stat::CharacterTemporaryStat stat, const int32_t value,
+    const int32_t reason, const size_t extra_index, const int32_t extra) {
+  game::stat::TemporaryStatEntry entry;
+  entry.stat = stat;
+  entry.value = value;
+  entry.reason = reason;
+  entry.duration_ms = 0;
+  entry.expire = game::stat::TemporaryStatClock::time_point::max();
+  entry.extra[extra_index] = extra;
+  return entry;
+}
+
+[[nodiscard]] game::character::SoulCollection* FindSoulCollection(
+    game::character::CharacterData& character, const int32_t page) {
+  std::vector<game::character::SoulCollection>& pages =
+      character.mutable_records().soul_collections;
+  const auto found =
+      std::ranges::find(pages, page, &game::character::SoulCollection::page);
+  return found != pages.end() ? &*found : nullptr;
+}
+
+[[nodiscard]] int32_t SoulCollectionBits(
+    const game::character::CharacterData& character, const int32_t page) {
+  const std::vector<game::character::SoulCollection>& pages =
+      character.records().soul_collections;
+  const auto found =
+      std::ranges::find(pages, page, &game::character::SoulCollection::page);
+  return found != pages.end() ? found->set_soul : 0;
+}
+
+}  // namespace
+
+void User::OnItemSkillSocketUpgradeItemUseRequest(
+    const UpgradeItemUseRequest& request,
+    const std::chrono::steady_clock::time_point now) {
+  const auto refuse = [&](const std::string_view why) {
+    util::LogDebug("[Item] {} soul enchanter {} on {} refused: {}",
+                   character_id_, request.scroll_id, request.equip_position,
+                   why);
+    ApplyInventoryChange({}, true);
+  };
+  if (const auto refused = CheckNebuliteRequest(now)) {
+    refuse(*refused);
+    return;
+  }
+  const game::inventory::InventoryItem* slot =
+      character_data_->inventory(InventoryType::kConsume)
+          .Find(request.scroll_position);
+  const auto* use_slot =
+      slot != nullptr ? std::get_if<game::item::ItemSlotBundle>(&slot->item)
+                      : nullptr;
+  if (use_slot == nullptr ||
+      !game::item::IsItemSkillSocketUpgradeItem(use_slot->base.item_id)) {
+    refuse("no soul enchanter at the position");
+    return;
+  }
+  const int32_t enchanter_id = use_slot->base.item_id;
+  const wz::ItemTemplate* enchanter = wz::ItemInfo::Get().GetItem(enchanter_id);
+  if (enchanter == nullptr) {
+    refuse("enchanter has no template");
+    return;
+  }
+  if (const auto refused = game::item::CheckZeroWeaponUpgrade(
+          *character_data_, request.equip_position, kZeroWeaponPosition)) {
+    refuse(*refused);
+    return;
+  }
+  const auto target = FindUpgradeTarget(request.equip_position);
+  if (!target) {
+    refuse(target.error());
+    return;
+  }
+  const bool enchanter_protected =
+      (use_slot->attribute & game::item::kProtectedAttribute) != 0;
+  if (const auto refused = game::item::CheckItemSkillSocketModifyEquipItem(
+          *enchanter, enchanter_protected, *target)) {
+    refuse(*refused);
+    return;
+  }
+  const auto used = game::inventory::PlanUse(
+      *character_data_, InventoryType::kConsume, request.scroll_position,
+      enchanter_id, 1, util::NowUnixMillis());
+  if (!used) {
+    refuse("enchanter cannot be used");
+    return;
+  }
+  const int32_t equip_id = target->equip.base.item_id;
+  const bool success =
+      game::item::RollItemSkillUpgrade(*enchanter, *field_->rng());
+  util::LogDebug("[Item] {} soul enchanter {} on {}: {}", character_id_,
+                 enchanter_id, equip_id, success ? "socketed" : "failed");
+  if (success) {
+    game::item::ItemSlotEquip updated = target->equip;
+    game::item::SetSoulSocket(updated,
+                              game::item::GetItemSkillSocketId(enchanter_id));
+    ApplyEquipUpgrade(*used, request.equip_position, &updated, true);
+  } else {
+    ApplyInventoryChange(*used, true);
+  }
+  const net::OutPacket packet =
+      net::packets::user::UserShowItemSkillSocketUpgradeEffect(character_id_,
+                                                               success);
+  if (field_ != nullptr) {
+    field_->user_pool().Broadcast(packet);
+  } else {
+    socket_->SendPacket(packet);
+  }
+}
+
+void User::OnItemSkillOptionUpgradeItemUseRequest(
+    const UpgradeItemUseRequest& request,
+    const std::chrono::steady_clock::time_point now) {
+  const auto refuse = [&](const std::string_view why) {
+    util::LogDebug("[Item] {} soul {} on {} refused: {}", character_id_,
+                   request.scroll_id, request.equip_position, why);
+    ApplyInventoryChange({}, true);
+  };
+  if (const auto refused = CheckNebuliteRequest(now)) {
+    refuse(*refused);
+    return;
+  }
+  const game::inventory::InventoryItem* slot =
+      character_data_->inventory(InventoryType::kConsume)
+          .Find(request.scroll_position);
+  const auto* use_slot =
+      slot != nullptr ? std::get_if<game::item::ItemSlotBundle>(&slot->item)
+                      : nullptr;
+  if (use_slot == nullptr ||
+      !game::item::IsItemSkillOptionUpgradeItem(use_slot->base.item_id)) {
+    refuse("no soul at the position");
+    return;
+  }
+  const int32_t soul_id = use_slot->base.item_id;
+  const wz::ItemTemplate* soul = wz::ItemInfo::Get().GetItem(soul_id);
+  const wz::ItemSkillOption* option =
+      wz::ItemOptionInfo::Get().GetItemSkillOption(
+          game::item::GetItemSkillOptionId(soul_id));
+  if (soul == nullptr || option == nullptr) {
+    refuse("soul has no template or SkillOption entry");
+    return;
+  }
+  if (const auto refused = game::item::CheckZeroWeaponUpgrade(
+          *character_data_, request.equip_position, kZeroWeaponPosition)) {
+    refuse(*refused);
+    return;
+  }
+  const auto target = FindUpgradeTarget(request.equip_position);
+  if (!target) {
+    refuse(target.error());
+    return;
+  }
+  const bool soul_protected =
+      (use_slot->attribute & game::item::kProtectedAttribute) != 0;
+  if (const auto refused = game::item::CheckItemSkillOptionModifyEquipItem(
+          *soul, soul_protected, *target)) {
+    refuse(*refused);
+    return;
+  }
+  const uint16_t soul_option =
+      game::item::RollSoulOption(*option, *field_->rng());
+  if (soul_option == 0) {
+    refuse("soul has no tempOption");
+    return;
+  }
+  const auto used = game::inventory::PlanUse(
+      *character_data_, InventoryType::kConsume, request.scroll_position,
+      soul_id, 1, util::NowUnixMillis());
+  if (!used) {
+    refuse("soul cannot be used");
+    return;
+  }
+  const int32_t equip_id = target->equip.base.item_id;
+  const bool success = game::item::RollItemSkillUpgrade(*soul, *field_->rng());
+  util::LogDebug("[Item] {} soul {} on {}: {} (option {})", character_id_,
+                 soul_id, equip_id, success ? "applied" : "failed",
+                 soul_option);
+  if (success) {
+    game::item::ItemSlotEquip updated = target->equip;
+    game::item::SetSoul(updated, option->option_id, soul_option);
+    ApplyEquipUpgrade(*used, request.equip_position, &updated, true);
+  } else {
+    ApplyInventoryChange(*used, true);
+  }
+  const net::OutPacket packet =
+      net::packets::user::UserShowItemSkillOptionUpgradeEffect(
+          character_id_, success, game::constants::kSoulUpgradeDestroysWeapon);
+  if (field_ != nullptr) {
+    field_->user_pool().Broadcast(packet);
+  } else {
+    socket_->SendPacket(packet);
+  }
+}
+
+void User::OnWeaponTempItemOptionRequest(
+    const bool on, const std::chrono::steady_clock::time_point now) {
+  if (now - last_weapon_temp_item_option_request_ <
+      game::constants::kWeaponTempItemOptionRequestInterval) {
+    util::LogDebug("[Soul] {} CP 210 too fast", character_id_);
+  } else {
+    last_weapon_temp_item_option_request_ = now;
+    SyncSoulWeapon();
+    const bool full =
+        temporary_stats_.IsSet(game::stat::CharacterTemporaryStat::kFullSoulMP);
+    if (full != on) {
+      util::LogDebug("[Soul] {} CP 210 asked {}, the gauge {} / {} keeps {}",
+                     character_id_, on, character_data_->ex().soul_mp,
+                     GetSoulMpCon(), full);
+    }
+  }
+  socket_->SendPacket(net::packets::wvs_context::StatChanged(
+      *character_data_, 0, ExclRequestAnswer()));
+}
+
+void User::OnSoulEffectRequest(
+    const bool on, const std::chrono::steady_clock::time_point now) {
+  if (field_ == nullptr || now - last_soul_effect_request_ <
+                               game::constants::kSoulEffectRequestInterval) {
+    util::LogDebug("[Soul] {} CP 477 refused: too fast or not in a field",
+                   character_id_);
+    socket_->SendPacket(net::packets::user::UserSoulEffect(
+        character_id_, remote_state_.soul_effect));
+    return;
+  }
+  last_soul_effect_request_ = now;
+  remote_state_.soul_effect = on;
+  field_->user_pool().Broadcast(
+      net::packets::user::UserSoulEffect(character_id_, on));
+}
+
+void User::OnChangeSoulCollectionRequest(
+    const int32_t page, const int32_t position, const int64_t serial,
+    const std::chrono::steady_clock::time_point now) {
+  const auto answer = [&] {
+    socket_->SendPacket(net::packets::wvs_context::ChangeSoulCollectionResult(
+        page, SoulCollectionBits(*character_data_, page)));
+  };
+  const auto refuse = [&](const std::string_view why) {
+    util::LogDebug("[Soul] {} collection page {} slot {} refused: {}",
+                   character_id_, page, position, why);
+    answer();
+  };
+  if (const auto refused = CheckUpgradeRequest(now)) {
+    refuse(*refused);
+    return;
+  }
+  const wz::SoulCollectionInfo& collection = wz::SoulCollectionInfo::Get();
+  if (collection.GetPage(page) == nullptr) {
+    refuse("no such page");
+    return;
+  }
+  if (position <= 0 || position > std::numeric_limits<int16_t>::max()) {
+    refuse("bad item position");
+    return;
+  }
+  const game::inventory::InventoryItem* slot =
+      character_data_->inventory(InventoryType::kConsume)
+          .Find(static_cast<int16_t>(position));
+  const auto* soul = slot != nullptr
+                         ? std::get_if<game::item::ItemSlotBundle>(&slot->item)
+                         : nullptr;
+  if (soul == nullptr) {
+    refuse("no item at the position");
+    return;
+  }
+  // GW_ItemSlotBundle::GetSN 0x6BD950 is the liSN RawDecode read, if any
+  const int64_t client_serial = soul->HasSerialNumber() ? soul->sn : 0;
+  if (serial != client_serial) {
+    refuse("serial does not match the item");
+    return;
+  }
+  const int32_t soul_id = soul->base.item_id;
+  const int32_t soul_slot = collection.GetSoulPostion(page, soul_id);
+  if (soul_slot == wz::kNoSoulPosition) {
+    refuse("not a soul of the page");
+    return;
+  }
+  const auto bit = static_cast<int32_t>(uint32_t{1} << soul_slot);
+  if ((SoulCollectionBits(*character_data_, page) & bit) != 0) {
+    refuse("slot already filled");
+    return;
+  }
+  const auto used = game::inventory::PlanUse(
+      *character_data_, InventoryType::kConsume, static_cast<int16_t>(position),
+      soul_id, 1, util::NowUnixMillis());
+  if (!used) {
+    refuse("soul cannot be used");
+    return;
+  }
+  ApplyInventoryChange(*used, false);
+  if (game::character::SoulCollection* record =
+          FindSoulCollection(*character_data_, page)) {
+    record->set_soul |= bit;
+  } else {
+    character_data_->mutable_records().soul_collections.push_back(
+        {.page = static_cast<int16_t>(page), .set_soul = bit});
+  }
+  MarkDirty();
+  util::LogDebug("[Soul] {} collection page {} slot {}: soul {}", character_id_,
+                 page, soul_slot, soul_id);
+  answer();
+}
+
+void User::OnSelectSoulSkillUpRequest(
+    const int32_t page, const std::chrono::steady_clock::time_point now) {
+  namespace sc = game::constants;
+  const auto answer = [&] {
+    socket_->SendPacket(
+        net::packets::wvs_context::SelectSoulCollectionResult());
+  };
+  if (const auto refused = CheckUpgradeRequest(now)) {
+    util::LogDebug("[Soul] {} collection page {} select refused: {}",
+                   character_id_, page, *refused);
+    answer();
+    return;
+  }
+  const wz::SoulCollectionInfo& collection = wz::SoulCollectionInfo::Get();
+  const wz::SoulCollectionPage* info = collection.GetPage(page);
+  if (info == nullptr ||
+      !collection.IsCompleteCollectionPage(
+          page, SoulCollectionBits(*character_data_, page))) {
+    util::LogDebug("[Soul] {} collection page {} select refused: incomplete",
+                   character_id_, page);
+    answer();
+    return;
+  }
+  SetQuestEx(sc::kSoulSkillQuest, sc::kSoulSkillKey,
+             std::to_string(info->soul_skill));
+  SetQuestEx(sc::kSoulSkillQuest, sc::kSoulSkillSecondKey,
+             info->soul_skill_h != 0 ? std::to_string(info->soul_skill_h)
+                                     : std::string(sc::kNoSecondSoulSkill));
+  RecalcStats(game::stat::StatLayer::kPassiveSkill);
+  util::LogDebug("[Soul] {} collection page {} selected: {} / {}",
+                 character_id_, page, info->soul_skill, info->soul_skill_h);
+  answer();
+}
+
+int32_t User::GetSoulMpCon() const {
+  const int32_t skill_id = worn_soul_weapon_.skill_id;
+  if (skill_id <= 0 || !game::combat::IsSoulMpSkill(skill_id)) {
+    return 0;
+  }
+  const game::stat::LearnedSkill learned = GetLearnedSkill(skill_id);
+  return learned.learned() ? learned.data().soul_mp_con() : 0;
+}
+
+void User::GainSoulMp(const int32_t amount) {
+  if (amount <= 0 || !worn_soul_weapon_.worn) {
+    return;
+  }
+  game::character::CharacterDataEx& ex = character_data_->mutable_ex();
+  const int32_t gauge =
+      std::min(ex.soul_mp + amount, worn_soul_weapon_.soul_max);
+  if (std::cmp_less_equal(gauge, ex.soul_mp)) {
+    return;
+  }
+  ex.soul_mp = static_cast<uint16_t>(gauge);
+  MarkDirty();
+  util::LogDebug("[Soul] {} gauge +{} -> {} / {}", character_id_, amount, gauge,
+                 worn_soul_weapon_.soul_max);
+  SyncSoulWeapon();
+}
+
+bool User::SetSoulMp(const int32_t value) {
+  if (!worn_soul_weapon_.worn) {
+    return false;
+  }
+  character_data_->mutable_ex().soul_mp =
+      static_cast<uint16_t>(std::clamp(value, 0, worn_soul_weapon_.soul_max));
+  MarkDirty();
+  SyncSoulWeapon();
+  return true;
+}
+
+void User::SpendSoulMp(const int32_t amount) {
+  game::character::CharacterDataEx& ex = character_data_->mutable_ex();
+  if (amount <= 0 || ex.soul_mp == 0) {
+    return;
+  }
+  ex.soul_mp = static_cast<uint16_t>(std::max(ex.soul_mp - amount, 0));
+  MarkDirty();
+  util::LogDebug("[Soul] {} gauge -{} -> {}", character_id_, amount,
+                 ex.soul_mp);
+  SyncSoulWeapon();
+}
+
+void User::ResetSoulMp() {
+  game::character::CharacterDataEx& ex = character_data_->mutable_ex();
+  if (ex.soul_mp == 0) {
+    return;
+  }
+  ex.soul_mp = 0;
+  MarkDirty();
+  util::LogDebug("[Soul] {} gauge reset", character_id_);
+  SyncSoulWeapon();
+}
+
+void User::SyncSoulWeapon() {
+  using Cts = game::stat::CharacterTemporaryStat;
+  if (syncing_soul_weapon_ || character_data_ == nullptr || field_ == nullptr ||
+      socket_ == nullptr || field_->user_pool().Find(character_id_) != this) {
+    return;
+  }
+  const util::ScopedFlag syncing(syncing_soul_weapon_);
+  const game::item::WornSoulWeapon& worn = worn_soul_weapon_;
+  game::character::CharacterDataEx& ex = character_data_->mutable_ex();
+  const int64_t sn = worn.worn ? worn.sn : 0;
+  const bool changed = soul_weapon_sn_.has_value() && *soul_weapon_sn_ != sn;
+  soul_weapon_sn_ = sn;
+  if ((changed || !worn.worn) && ex.soul_mp != 0) {
+    util::LogDebug("[Soul] {} gauge {} reset: the Soul Weapon changed",
+                   character_id_, ex.soul_mp);
+    ex.soul_mp = 0;
+    MarkDirty();
+  }
+  if (!worn.worn) {
+    for (const Cts stat : {Cts::kFullSoulMP, Cts::kSoulMP}) {
+      if (temporary_stats_.IsSet(stat)) {
+        ResetTemporaryStatByStat(stat);
+      }
+    }
+    return;
+  }
+  if (std::cmp_greater(ex.soul_mp, worn.soul_max)) {
+    ex.soul_mp = static_cast<uint16_t>(worn.soul_max);
+    MarkDirty();
+  }
+  const int32_t gauge = ex.soul_mp;
+  const int32_t con = GetSoulMpCon();
+  const bool ready = con > 0 && gauge >= con;
+  std::array<game::stat::TemporaryStatEntry, 2> entries{};
+  size_t count = 0;
+  const game::stat::TemporaryStatEntry* held =
+      temporary_stats_.Get(Cts::kSoulMP);
+  if (held == nullptr || held->value != gauge ||
+      held->reason != worn.skill_id ||
+      held->extra[game::stat::kSoulMpMaxExtra] != worn.soul_max) {
+    entries[count++] =
+        MakeSoulTemporaryStat(Cts::kSoulMP, gauge, worn.skill_id,
+                              game::stat::kSoulMpMaxExtra, worn.soul_max);
+  }
+  const game::stat::TemporaryStatEntry* full =
+      temporary_stats_.Get(Cts::kFullSoulMP);
+  if (ready && (full == nullptr || full->reason != worn.skill_id)) {
+    // CTS 320 n has no client reader, so it carries the gauge's max
+    entries[count++] =
+        MakeSoulTemporaryStat(Cts::kFullSoulMP, worn.soul_max, worn.skill_id,
+                              game::stat::kFullSoulMpDelayExtra,
+                              game::constants::kFullSoulMpEffectDelayMs);
+  }
+  if (count != 0) {
+    // SoulMP and FullSoulMP feed no stat, so no ValidateStat rebuild follows
+    SendTemporaryStatSet(temporary_stats_.Set(std::span(entries).first(count)),
+                         true, false);
+  }
+  if (!ready && temporary_stats_.IsSet(Cts::kFullSoulMP)) {
+    ResetTemporaryStatByStat(Cts::kFullSoulMP);
+  }
+}
+
+void User::SyncSoulSkill() {
+  if (syncing_soul_skill_ || character_data_ == nullptr) {
+    return;
+  }
+  using game::character::SkillRecord;
+  const int32_t wanted = worn_soul_weapon_.skill_id;
+  const std::span<const int32_t> soul_skill_ids =
+      wz::ItemOptionInfo::Get().soul_skill_ids();
+  std::array<SkillRecord, kMaxSoulSkillChanges> changes{};
+  size_t change_count = 0;
+  const auto add_change = [&](const SkillRecord& change) {
+    if (change_count == changes.size()) {
+      util::LogError("[Soul] {} soul skill {} change dropped: too many",
+                     character_id_, change.skill_id);
+      return;
+    }
+    changes[change_count++] = change;
+  };
+  for (const SkillRecord& record : character_data_->skill_records()) {
+    if (record.skill_id != wanted &&
+        std::ranges::binary_search(soul_skill_ids, record.skill_id)) {
+      add_change(SkillRecord{.skill_id = record.skill_id,
+                             .level = kRemovedSkillRecordLevel,
+                             .master_level = 0,
+                             .date_expire = 0});
+    }
+  }
+  if (wanted != 0) {
+    const SkillRecord* record = character_data_->GetSkillRecord(wanted);
+    if (record == nullptr || record->level != kSoulSkillRecordLevel) {
+      add_change(SkillRecord{.skill_id = wanted,
+                             .level = kSoulSkillRecordLevel,
+                             .master_level = 0,
+                             .date_expire = 0});
+    }
+  }
+  if (change_count == 0) {
+    return;
+  }
+  const std::span<const SkillRecord> applied =
+      std::span(changes).first(change_count);
+  for (const SkillRecord& change : applied) {
+    if (change.level == kRemovedSkillRecordLevel) {
+      character_data_->RemoveSkillRecord(change.skill_id);
+    } else {
+      character_data_->SetSkillRecord(change);
+    }
+  }
+  MarkDirty();
+  util::LogDebug("[Soul] {} soul skill now {} ({} record changes)",
+                 character_id_, wanted, change_count);
+  if (field_ != nullptr && socket_ != nullptr &&
+      field_->user_pool().Find(character_id_) == this) {
+    socket_->SendPacket(net::packets::wvs_context::ChangeSkillRecordResult(
+        applied, false, kShowSetItemSkillChatLog));
+  }
+  const util::ScopedFlag syncing(syncing_soul_skill_);
+  RecalcStats(game::stat::StatLayer::kPassiveSkill);
 }
 
 void User::RefuseEquipmentEnchant(const std::string_view request,

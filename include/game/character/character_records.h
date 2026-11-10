@@ -766,6 +766,8 @@ struct CharacterDataEx {
   CoreAura core_aura;
   RedLeafFriendshipInfo red_leaf_friendship;
   TamingMobInfo taming_mob_info;
+  // The Soul Gauge, sent as CTS SoulMP n while a Soul Weapon is worn
+  uint16_t soul_mp = 0;
 
   auto Columns() {
     return std::tuple_cat(
@@ -782,7 +784,7 @@ struct CharacterDataEx {
         basic_eff_damage_skin.Columns(), farm_user_info.Columns(),
         farm_sub_info.Columns(), like_point.Columns(), voyage_vessel.Columns(),
         core_aura.Columns(), red_leaf_friendship.Columns(),
-        taming_mob_info.Columns());
+        taming_mob_info.Columns(), std::tie(soul_mp));
   }
   [[nodiscard]] auto Columns() const {
     return std::tuple_cat(
@@ -799,7 +801,7 @@ struct CharacterDataEx {
         basic_eff_damage_skin.Columns(), farm_user_info.Columns(),
         farm_sub_info.Columns(), like_point.Columns(), voyage_vessel.Columns(),
         core_aura.Columns(), red_leaf_friendship.Columns(),
-        taming_mob_info.Columns());
+        taming_mob_info.Columns(), std::tie(soul_mp));
   }
 };
 

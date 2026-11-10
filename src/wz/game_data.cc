@@ -306,12 +306,23 @@ ItemOptionInfo LoadItemOptionInfo(const WzPackage& item_wz,
   ItemOptionInfo info = ItemOptionInfo::Load(item_wz, items);
   util::LogInfo(
       "[Wz] ItemOptionInfo: {} options, {} levels, {} equips with fixed "
-      "options, {} nebulites (D {} C {} B {} A {} S {}) in {:.0f} ms.",
+      "options, {} nebulites (D {} C {} B {} A {} S {}), {} soul sockets, {} "
+      "souls, {} soul inc tables in {:.0f} ms.",
       info.options().size(), info.stats().levels,
       info.equip_fixed_options().size(), info.stats().socket_options,
       info.GetNebulites(0).size(), info.GetNebulites(1).size(),
       info.GetNebulites(2).size(), info.GetNebulites(3).size(),
-      info.GetNebulites(4).size(), util::MillisSince(start));
+      info.GetNebulites(4).size(), info.stats().skill_sockets,
+      info.stats().skill_options, info.stats().skill_inc_tables,
+      util::MillisSince(start));
+  return info;
+}
+
+SoulCollectionInfo LoadSoulCollectionInfo(const WzPackage& etc_wz) {
+  const auto start = std::chrono::steady_clock::now();
+  SoulCollectionInfo info = SoulCollectionInfo::Load(etc_wz);
+  util::LogInfo("[Wz] SoulCollectionInfo: {} pages, {} slots in {:.0f} ms.",
+                info.page_count(), info.slot_count(), util::MillisSince(start));
   return info;
 }
 
@@ -368,7 +379,9 @@ GameData::GameData(const WzConfig& config)
       mirror_dungeon_info_(
           LoadMirrorDungeonInfo(RequirePackage(packages_, "Etc.wz"),
                                 RequirePackage(packages_, "String.wz"))),
-      time_gate_info_(LoadTimeGateInfo(RequirePackage(packages_, "Etc.wz"))) {
+      time_gate_info_(LoadTimeGateInfo(RequirePackage(packages_, "Etc.wz"))),
+      soul_collection_info_(
+          LoadSoulCollectionInfo(RequirePackage(packages_, "Etc.wz"))) {
   g_game_data = this;
 }
 
