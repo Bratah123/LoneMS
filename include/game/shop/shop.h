@@ -2,7 +2,6 @@
 #define LONEMS_GAME_SHOP_SHOP_H_
 
 #include <array>
-#include <cstddef>
 #include <cstdint>
 #include <expected>
 #include <filesystem>
@@ -13,10 +12,8 @@
 #include <string_view>
 #include <vector>
 
-#include "game/character/character_data.h"
 #include "game/character/character_records.h"
 #include "game/inventory/inventory_change.h"
-#include "net/packet.h"
 
 namespace lonems::game::shop {
 
