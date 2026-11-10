@@ -1,0 +1,101 @@
+# Randolf, Tynerum General Store, Memories of the Heart Tree (field 863010000)
+npc = [9390122]
+
+[[tab]]
+name = "use"
+items = [
+  # Gollux Sapphire Piercing Potion
+  { item = 2003048, token_item = 4310098, token_price = 30, buy_limit = 1 },
+  # Gollux Ruby Dominance Potion
+  { item = 2003049, token_item = 4310098, token_price = 30, buy_limit = 1 },
+  # Red Star Potion
+  { item = 2003581, price = 100000, buy_limit = 1 },
+  # Premium Hair Wax
+  { item = 2022794, price = 100000, buy_limit = 10 },
+  # Premium Carrot Juice
+  { item = 2022795, price = 100000, buy_limit = 10 },
+  # Snake Bone Soup
+  { item = 2022796, price = 100000, buy_limit = 10 },
+  # Extra-Strength Hand Sanitizer
+  { item = 2022797, price = 100000, buy_limit = 10 },
+  # Cafe Latte
+  { item = 2022798, price = 100000, buy_limit = 10 },
+  # Premium Cologne
+  { item = 2022799, price = 100000, buy_limit = 10 },
+  # Scroll for One-Handed Weapon ATT 60%
+  { item = 2046014, token_item = 4310098, token_price = 10, buy_limit = 3 },
+  # Scroll for One-Handed Weapon Magic ATT 60%
+  { item = 2046015, token_item = 4310098, token_price = 10, buy_limit = 3 },
+  # Scroll for Two-Handed Weapon ATT 60%
+  { item = 2046113, token_item = 4310098, token_price = 10, buy_limit = 3 },
+  # Scroll for Armor STR 60%
+  { item = 2046229, token_item = 4310098, token_price = 10, buy_limit = 3 },
+  # Scroll for Armor INT 60%
+  { item = 2046230, token_item = 4310098, token_price = 10, buy_limit = 3 },
+  # Scroll for Armor for DEX 60%
+  { item = 2046231, token_item = 4310098, token_price = 10, buy_limit = 3 },
+  # Scroll for Armor LUK 60%
+  { item = 2046232, token_item = 4310098, token_price = 10, buy_limit = 3 },
+  # Scroll for Accessory STR 60%
+  { item = 2046320, token_item = 4310098, token_price = 10, buy_limit = 3 },
+  # Scroll for Accessory INT 60%
+  { item = 2046321, token_item = 4310098, token_price = 10, buy_limit = 3 },
+  # Scroll for Accessory for DEX 60%
+  { item = 2046322, token_item = 4310098, token_price = 10, buy_limit = 3 },
+  # Scroll for Accessory LUK 60%
+  { item = 2046323, token_item = 4310098, token_price = 10, buy_limit = 3 },
+  # Occult Scroll for Accessory for ATT 90%
+  { item = 2046831, token_item = 4310098, token_price = 60, buy_limit = 3 },
+  # Occult Scroll for Accessory for M. ATT 90%
+  { item = 2046832, token_item = 4310098, token_price = 60, buy_limit = 3 },
+  # Occult Scroll for Accessory for STR 90%
+  { item = 2046833, token_item = 4310098, token_price = 30, buy_limit = 3 },
+  # Occult Scroll for Accessory for INT 90%
+  { item = 2046834, token_item = 4310098, token_price = 30, buy_limit = 3 },
+  # Occult Scroll for Accessory for DEX 90%
+  { item = 2046835, token_item = 4310098, token_price = 30, buy_limit = 3 },
+  # Occult Scroll for Accessory for LUK 90%
+  { item = 2046836, token_item = 4310098, token_price = 30, buy_limit = 3 },
+  # Occult Scroll for Armor for ATT 90%
+  { item = 2047906, token_item = 4310098, token_price = 60, buy_limit = 3 },
+  # Occult Scroll for Armor for M. ATT 90%
+  { item = 2047907, token_item = 4310098, token_price = 60, buy_limit = 3 },
+  # Occult Scroll for Armor for STR 90%
+  { item = 2047908, token_item = 4310098, token_price = 30, buy_limit = 3 },
+  # Occult Scroll for Armor for INT 90%
+  { item = 2047909, token_item = 4310098, token_price = 30, buy_limit = 3 },
+  # Occult Scroll for Armor for DEX 90%
+  { item = 2047910, token_item = 4310098, token_price = 30, buy_limit = 3 },
+  # Occult Scroll for Armor for LUK 90%
+  { item = 2047911, token_item = 4310098, token_price = 30, buy_limit = 3 },
+  # Chaos Scroll 60%
+  { item = 2049100, token_item = 4310098, token_price = 15, buy_limit = 1 },
+  # Equip Enhancement Scroll
+  { item = 2049307, token_item = 4310098, token_price = 15, buy_limit = 1 },
+  # Potential Scroll
+  { item = 2049401, token_item = 4310098, token_price = 15, buy_limit = 1 },
+  # Advanced Potential Scroll
+  { item = 2049413, token_item = 4310098, token_price = 15, buy_limit = 1 },
+  # Suspicious Mineral Pouch
+  { item = 2431232, price = 30000, buy_limit = 10 },
+  # Suspicious Herb Pouch
+  { item = 2431233, price = 30000, buy_limit = 10 },
+  # Profession Coupon
+  { item = 2432462, token_item = 4310098, token_price = 15, buy_limit = 1 },
+  # Android (M) Recipe
+  { item = 2510171, token_item = 4310098, token_price = 15, buy_limit = 1 },
+  # Android (F) Recipe
+  { item = 2510172, token_item = 4310098, token_price = 15, buy_limit = 1 },
+  # Iron Heart Recipe
+  { item = 2510176, token_item = 4310098, token_price = 15, buy_limit = 1 },
+  # Gold Heart Recipe
+  { item = 2510240, token_item = 4310098, token_price = 15, buy_limit = 1 },
+  # Scroll for Two-Handed Weapon Magic ATT 60%
+  { item = 2612004, token_item = 4310098, token_price = 10, buy_limit = 3 },
+  # Basic Item Crystal
+  { item = 4021013, token_item = 4310098, token_price = 5, buy_limit = 30 },
+  # Intermediate Item Crystal
+  { item = 4021014, token_item = 4310098, token_price = 7, buy_limit = 30 },
+  # Advanced Item Crystal
+  { item = 4021015, token_item = 4310098, token_price = 10, buy_limit = 30 },
+]

@@ -1,0 +1,57 @@
+# Erwin, Merchant, Elluel (fields 101050000, 910150001)
+npc = [1033002]
+
+[[tab]]
+name = "use"
+items = [
+  # Red Potion
+  { item = 2000000, price = 5 },
+  # Orange Potion
+  { item = 2000001, price = 48 },
+  # White Potion
+  { item = 2000002, price = 96 },
+  # Blue Potion
+  { item = 2000003, price = 20 },
+  # Mana Elixir
+  { item = 2000006, price = 186 },
+  # Dexterity Potion
+  { item = 2002000, price = 500 },
+  # Speed Potion
+  { item = 2002001, price = 400 },
+  # Magic Potion
+  { item = 2002002, price = 500 },
+  # Warrior Potion
+  { item = 2002004, price = 500 },
+  # Sniper Potion
+  { item = 2002005, price = 500 },
+  # Apple
+  { item = 2010000, price = 3 },
+  # Meat
+  { item = 2010001, price = 10 },
+  # Egg
+  { item = 2010002, price = 5 },
+  # Orange
+  { item = 2010003, price = 10 },
+  # Lemon
+  { item = 2010004, price = 93 },
+  # Chocolate
+  { item = 2020028, price = 2100 },
+  # Return Scroll - Nearest Town
+  { item = 2030000, price = 400 },
+  # Return Scroll to Henesys
+  { item = 2030004, price = 500 },
+  # Elluel Return Scroll
+  { item = 2030025, price = 500 },
+  # Arrow for Bow
+  { item = 2060000, price = 1 },
+  # Arrow for Crossbow
+  { item = 2061000, price = 1 },
+  # Subi Throwing-Stars
+  { item = 2070000, price = 500 },
+  # Dry Treat
+  { item = 2120008, price = 200 },
+  # Bullet
+  { item = 2330000, price = 600 },
+  # Unicorn Special Meal
+  { item = 4032977, price = 10000000 },
+]

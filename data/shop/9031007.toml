@@ -1,0 +1,65 @@
+# Nack, Material Merchant, Ardentmill (field 910001000)
+npc = [9031007]
+
+[[tab]]
+name = "etc"
+items = [
+  # Electronic Heart S-Series
+  { item = 1672034, price = 1000000 },
+  # Electronic Heart I-Series
+  { item = 1672035, price = 1000000 },
+  # Electronic Heart D-Series
+  { item = 1672036, price = 1000000 },
+  # Electronic Heart L-Series
+  { item = 1672037, price = 1000000 },
+  # Electronic Heart G-Series
+  { item = 1672038, price = 1000000 },
+  # Arrow for Bow
+  { item = 2060000, price = 1400, quantity = 2000, max_per_slot = 16 },
+  # Arrow for Crossbow
+  { item = 2061000, price = 1 },
+  # Alchemist Stone
+  { item = 4021017, price = 5000 },
+  # Basic Herb Oil Bottle
+  { item = 4024000, price = 100 },
+  # Intermediate Herb Oil Bottle
+  { item = 4024001, price = 300 },
+  # Advanced Herb Oil Bottle
+  { item = 4024002, price = 500 },
+  # Superior Herb Oil Bottle
+  { item = 4024003, price = 1000 },
+  # Basic Mold
+  { item = 4024004, price = 100 },
+  # Intermediate Mold
+  { item = 4024005, price = 300 },
+  # Advanced Mold
+  { item = 4024006, price = 500 },
+  # Superior Mold
+  { item = 4024007, price = 1000 },
+  # Basic Abrasive
+  { item = 4025000, price = 1000 },
+  # Intermediate Abrasive
+  { item = 4025001, price = 5000 },
+  # Advanced Abrasive
+  { item = 4025002, price = 10000 },
+  # Superior Abrasive
+  { item = 4025003, price = 50000 },
+  # Basic Empty Bottle
+  { item = 4025004, price = 100 },
+  # Intermediate Empty Bottle
+  { item = 4025005, price = 200 },
+  # Advanced Empty Bottle
+  { item = 4025006, price = 400 },
+  # Superior Empty Bottle
+  { item = 4025007, price = 800 },
+  # Basic Potion Coagulant
+  { item = 4025008, price = 50 },
+  # Intermediate Potion Coagulant
+  { item = 4025009, price = 100 },
+  # Advanced Potion Coagulant
+  { item = 4025010, price = 200 },
+  # Superior Potion Coagulant
+  { item = 4025011, price = 400 },
+  # Imp Disease Cure
+  { item = 4340000, price = 1000 },
+]

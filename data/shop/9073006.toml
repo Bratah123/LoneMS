@@ -1,0 +1,27 @@
+# Wence, Supply Merchant, Supply Warehouse (field 931050500)
+npc = [9073006]
+
+[[tab]]
+name = "equip"
+items = [
+  # Mystic Face Accessory
+  { item = 1012331, token_item = 4310029, token_price = 255 },
+  # Mystic Eye Accessory
+  { item = 1022148, token_item = 4310029, token_price = 170 },
+  # Mystic Earrings
+  { item = 1032156, token_item = 4310029, token_price = 85 },
+  # Veteran Crusader Pendant
+  { item = 1122194, token_item = 4310029, token_price = 60 },
+  # Mystic Pendant
+  { item = 1122208, token_item = 4310029, token_price = 170 },
+  # Veteran Crusader Belt
+  { item = 1132111, token_item = 4310029, token_price = 50 },
+  # Mystic Belt
+  { item = 1132182, token_item = 4310029, token_price = 85 },
+  # Veteran Crusader Shoulder
+  { item = 1152069, token_item = 4310029, token_price = 40 },
+  # Silent Crusade TransTicket
+  { item = 2030026, token_item = 4310029, token_price = 10 },
+  # Spell Trace
+  { item = 4001832, token_item = 4310029, token_price = 35, quantity = 100, max_per_slot = 327 },
+]

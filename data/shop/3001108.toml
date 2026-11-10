@@ -1,0 +1,42 @@
+# Mayala, Shadow Shop, Downtown Black Market (field 401040000)
+npc = [3001108]
+
+[[tab]]
+name = "equip"
+items = [
+  # Tyrant Hyades Boots
+  { item = 1072743, token_item = 4310058, token_price = 70 },
+  # Tyrant Hermes Boots
+  { item = 1072744, token_item = 4310058, token_price = 70 },
+  # Tyrant Charon Boots
+  { item = 1072745, token_item = 4310058, token_price = 70 },
+  # Tyrant Lycaon Boots
+  { item = 1072746, token_item = 4310058, token_price = 70 },
+  # Tyrant Altair Boots
+  { item = 1072747, token_item = 4310058, token_price = 70 },
+  # Tyrant Hyades Cloak
+  { item = 1102481, token_item = 4310058, token_price = 70 },
+  # Tyrant Hermes Cloak
+  { item = 1102482, token_item = 4310058, token_price = 70 },
+  # Tyrant Charon Cloak
+  { item = 1102483, token_item = 4310058, token_price = 70 },
+  # Tyrant Lycaon Cloak
+  { item = 1102484, token_item = 4310058, token_price = 70 },
+  # Tyrant Altair Cloak
+  { item = 1102485, token_item = 4310058, token_price = 70 },
+]
+
+[[tab]]
+name = "special"
+items = [
+  # Tyrant Hyades Belt
+  { item = 1132174, token_item = 4310058, token_price = 100 },
+  # Tyrant Hermes Belt
+  { item = 1132175, token_item = 4310058, token_price = 100 },
+  # Tyrant Charon Belt
+  { item = 1132176, token_item = 4310058, token_price = 100 },
+  # Tyrant Lycaon Belt
+  { item = 1132177, token_item = 4310058, token_price = 100 },
+  # Tyrant Altair Belt
+  { item = 1132178, token_item = 4310058, token_price = 100 },
+]

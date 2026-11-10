@@ -1,0 +1,69 @@
+# Natasha, Armor Seller, Lith Harbor Armor Store (field 104000001)
+npc = [1001001]
+
+[[tab]]
+name = "equip"
+items = [
+  # Metal Gear
+  { item = 1002001, price = 3000 },
+  # Brown Skullcap
+  { item = 1002008, price = 500 },
+  # Red Headband
+  { item = 1002014, price = 1000 },
+  # White Bandana
+  { item = 1002019, price = 2000 },
+  # Black Headband
+  { item = 1002066, price = 450 },
+  # Green Headband
+  { item = 1002067, price = 450 },
+  # Yellow Headband
+  { item = 1002068, price = 450 },
+  # Blue Headband
+  { item = 1002069, price = 450 },
+  # Black Swimming Cap
+  { item = 1002132, price = 800 },
+  # Blue Swimming Cap
+  { item = 1002133, price = 800 },
+  # Red Swimming Cap
+  { item = 1002134, price = 800 },
+  # Blue One-Lined T-Shirt
+  { item = 1040013, price = 3000 },
+  # Orange Sporty T-Shirt
+  { item = 1040014, price = 3000 },
+  # Pink Starry Shirt
+  { item = 1041004, price = 3000 },
+  # Red-Striped T-Shirt
+  { item = 1041012, price = 3000 },
+  # Grey Thick Sweat Pants
+  { item = 1060004, price = 2800 },
+  # Jean Capris
+  { item = 1060007, price = 1000 },
+  # Ice Jeans
+  { item = 1062000, price = 4800 },
+  # Sandblasted Jeans
+  { item = 1062001, price = 4800 },
+  # Red Rubber Boots
+  { item = 1072001, price = 50 },
+  # Leather Sandals
+  { item = 1072005, price = 50 },
+  # Bronze Aroa Shoes
+  { item = 1072008, price = 5000 },
+  # Blue Ankle-Strap Sandals
+  { item = 1072017, price = 10000 },
+  # Yellow Rubber Boots
+  { item = 1072037, price = 50 },
+  # Blue Rubber Boots
+  { item = 1072038, price = 50 },
+  # Brown Aroa Boots
+  { item = 1072048, price = 5000 },
+  # Green Aroa Boots
+  { item = 1072049, price = 5000 },
+  # Red Ankle-Strap Sandals
+  { item = 1072062, price = 10000 },
+  # Brown Ankle-Strap Sandals
+  { item = 1072063, price = 10000 },
+  # Stolen Fence
+  { item = 1092003, price = 2000 },
+  # Sky-blue Wooden Chair
+  { item = 3010001, price = 1000 },
+]

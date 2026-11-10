@@ -1,0 +1,13 @@
+# Angelica, Alchemy Recipe Merchant, Ardentmill (field 910001000)
+npc = [9031015]
+
+[[tab]]
+name = "use"
+items = [
+  # Advanced Blessing Potion Recipe
+  { item = 2512062, price = 10000000 },
+  # EXP Accumulation Potion Recipe
+  { item = 2512292, price = 10000000 },
+  # Wealth Acquisition Potion Recipe
+  { item = 2512293, price = 10000000 },
+]

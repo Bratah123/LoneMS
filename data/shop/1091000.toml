@@ -1,0 +1,33 @@
+# Morgan, Weapon Seller, Nautilus (fields 120000100, 120000200)
+npc = [1091000]
+
+[[tab]]
+name = "equip"
+items = [
+  # Long Sword
+  { item = 1302007, price = 3000 },
+  # Leather Purse
+  { item = 1322007, price = 6000 },
+  # Janitor's Mop
+  { item = 1442004, price = 24000 },
+  # Steel Knuckler
+  { item = 1482000, price = 3000 },
+  # Leather Arms
+  { item = 1482001, price = 6000 },
+  # Double Tail Knuckler
+  { item = 1482002, price = 10000 },
+  # Norman Grip
+  { item = 1482003, price = 20000 },
+  # Prime Hands
+  { item = 1482004, price = 52000 },
+  # Pistol
+  { item = 1492000, price = 3000 },
+  # Dellinger Special
+  { item = 1492001, price = 6000 },
+  # The Negotiator
+  { item = 1492002, price = 10000 },
+  # Golden Hook
+  { item = 1492003, price = 22000 },
+  # Cold Mind
+  { item = 1492004, price = 50000 },
+]

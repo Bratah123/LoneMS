@@ -1,0 +1,23 @@
+# Jerry, General Dealer, Magatia (field 261000000)
+npc = [2110001]
+
+[[tab]]
+name = "use"
+items = [
+  # White Potion
+  { item = 2000002, price = 320 },
+  # Mana Elixir
+  { item = 2000006, price = 580 },
+  # White Pill
+  { item = 2000009, price = 600 },
+  # Mana Elixir Pill
+  { item = 2000011, price = 1200 },
+  # Pain Reliever
+  { item = 2002011, price = 1000000 },
+  # Bronze Arrow for Bow
+  { item = 2060001, price = 10000 },
+  # Bronze Arrow for Crossbow
+  { item = 2061001, price = 10000 },
+  # Kumbi Throwing-Stars
+  { item = 2070003, price = 10000000 },
+]

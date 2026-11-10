@@ -1,0 +1,75 @@
+# River, Weapon Seller, Perion (fields 102000000, 102000001, 910200000 and more)
+npc = [1021000]
+
+[[tab]]
+name = "equip"
+items = [
+  # Viking Sword
+  { item = 1302002, price = 10000 },
+  # Eloon
+  { item = 1302003, price = 20000 },
+  # Sabre
+  { item = 1302005, price = 6000 },
+  # Machete
+  { item = 1302006, price = 10000 },
+  # Long Sword
+  { item = 1302007, price = 3000 },
+  # Gladius
+  { item = 1302008, price = 40000 },
+  # Battle Axe
+  { item = 1312001, price = 6000 },
+  # Mithril Axe
+  { item = 1312003, price = 20000 },
+  # Fireman's Axe
+  { item = 1312005, price = 40000 },
+  # Mace
+  { item = 1322000, price = 6000 },
+  # Iron Mace
+  { item = 1322002, price = 10000 },
+  # Fusion Mace
+  { item = 1322004, price = 22000 },
+  # War Hammer
+  { item = 1322014, price = 40000 },
+  # Field Dagger
+  { item = 1332006, price = 7000 },
+  # Coconut Knife
+  { item = 1332008, price = 10000 },
+  # Iron Dagger
+  { item = 1332010, price = 22000 },
+  # Two-Handed Sword
+  { item = 1402000, price = 12000 },
+  # Wooden Sword
+  { item = 1402001, price = 3000 },
+  # Broadsword
+  { item = 1402008, price = 22000 },
+  # Two-Handed Axe
+  { item = 1412000, price = 22000 },
+  # Metal Axe
+  { item = 1412001, price = 3000 },
+  # Blue Axe
+  { item = 1412006, price = 45000 },
+  # Iron Axe
+  { item = 1412012, price = 10000 },
+  # Wooden Mallet
+  { item = 1422000, price = 3000 },
+  # Heavy Mace
+  { item = 1422002, price = 6000 },
+  # Square Hammer
+  { item = 1422003, price = 10000 },
+  # Monkey Wrench
+  { item = 1422004, price = 20000 },
+  # Pickaxe
+  { item = 1422006, price = 10000 },
+  # Spear
+  { item = 1432000, price = 3000 },
+  # Fork on a Stick
+  { item = 1432001, price = 7000 },
+  # Janitor's Mop
+  { item = 1442004, price = 24000 },
+  # Iron Ball
+  { item = 1442006, price = 8000 },
+  # Studded Polearm
+  { item = 1442007, price = 12000 },
+  # Basic Polearm
+  { item = 1442079, price = 3000 },
+]

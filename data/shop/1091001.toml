@@ -1,0 +1,29 @@
+# Rodos, Armor Seller, Nautilus (fields 120000100, 120000200)
+npc = [1091001]
+
+[[tab]]
+name = "equip"
+items = [
+  # Brown Rocky Bandana
+  { item = 1002610, price = 900 },
+  # Brown Lagger Cap
+  { item = 1002613, price = 4000 },
+  # Brown Double Marine
+  { item = 1002616, price = 12000 },
+  # Brown Pitz Bandana
+  { item = 1002619, price = 20000 },
+  # Brown Rocky Suit
+  { item = 1052095, price = 4000 },
+  # Brown Cotton Lagger
+  { item = 1052098, price = 8000 },
+  # Beige Carribean
+  { item = 1052101, price = 16000 },
+  # Brown Turk Gally
+  { item = 1052104, price = 30000 },
+  # Brown Pollard
+  { item = 1052107, price = 60000 },
+  # Brown Lagger Slipper
+  { item = 1072285, price = 5000 },
+  # Brown Skeedy Sandals
+  { item = 1072288, price = 8000 },
+]

@@ -1,0 +1,98 @@
+# Three-Hands, AbsoLab Coin Shop, Core Entrance (field 350060300)
+npc = [2155001]
+
+[[tab]]
+name = "equip"
+items = [
+  # Absolute Labs Core Shoes
+  { item = 1073030, token_item = 4310156, token_price = 2 },
+  # Absolute Labs Core Shoes
+  { item = 1073032, token_item = 4310156, token_price = 2 },
+  # Absolute Labs Core Shoes
+  { item = 1073033, token_item = 4310156, token_price = 2 },
+  # Absolute Labs Core Shoes
+  { item = 1073034, token_item = 4310156, token_price = 2 },
+  # Absolute Labs Core Shoes
+  { item = 1073035, token_item = 4310156, token_price = 2 },
+  # Absolute Labs Core Gloves
+  { item = 1082636, token_item = 4310156, token_price = 2 },
+  # Absolute Labs Core Gloves
+  { item = 1082637, token_item = 4310156, token_price = 2 },
+  # Absolute Labs Core Gloves
+  { item = 1082638, token_item = 4310156, token_price = 2 },
+  # Absolute Labs Core Gloves
+  { item = 1082639, token_item = 4310156, token_price = 2 },
+  # Absolute Labs Core Gloves
+  { item = 1082640, token_item = 4310156, token_price = 2 },
+  # Absolute Labs Core Cape
+  { item = 1102775, token_item = 4310156, token_price = 2 },
+  # Absolute Labs Core Cape
+  { item = 1102794, token_item = 4310156, token_price = 2 },
+  # Absolute Labs Core Cape
+  { item = 1102795, token_item = 4310156, token_price = 2 },
+  # Absolute Labs Core Cape
+  { item = 1102796, token_item = 4310156, token_price = 2 },
+  # Absolute Labs Core Cape
+  { item = 1102797, token_item = 4310156, token_price = 2 },
+  # Absolute Labs Mana Cradle
+  { item = 1212115, token_item = 4310156, token_price = 5 },
+  # Absolute Labs Angelic Shooter
+  { item = 1222109, token_item = 4310156, token_price = 5 },
+  # Absolute Labs Death Bringer
+  { item = 1232109, token_item = 4310156, token_price = 5 },
+  # Absolute Labs Split Edge
+  { item = 1242116, token_item = 4310156, token_price = 5 },
+  # Absolute Labs Scepter
+  { item = 1252093, token_item = 4310156, token_price = 5 },
+  # Absolute Labs Mistilteinn
+  { item = 1302333, token_item = 4310156, token_price = 5 },
+  # Absolute Labs Twin Cleaver
+  { item = 1312199, token_item = 4310156, token_price = 5 },
+  # Absolute Labs Guardian Hammer
+  { item = 1322250, token_item = 4310156, token_price = 5 },
+  # Absolute Labs Damascus
+  { item = 1332274, token_item = 4310156, token_price = 5 },
+  # Absolute Labs Rapid Edge
+  { item = 1342101, token_item = 4310156, token_price = 5 },
+  # Absolute Labs Claire Ciel
+  { item = 1362135, token_item = 4310156, token_price = 5 },
+  # Absolute Labs Mana Taker
+  { item = 1372222, token_item = 4310156, token_price = 5 },
+  # Absolute Labs Mana Crown
+  { item = 1382259, token_item = 4310156, token_price = 5 },
+  # Absolute Labs Penitent Tears
+  { item = 1402251, token_item = 4310156, token_price = 5 },
+  # Absolute Labs Battle Cleaver
+  { item = 1412177, token_item = 4310156, token_price = 5 },
+  # Absolute Labs Lightning Striker
+  { item = 1422184, token_item = 4310156, token_price = 5 },
+  # Absolute Labs Brionak
+  { item = 1432214, token_item = 4310156, token_price = 5 },
+  # Absolute Labs Moon Glaive
+  { item = 1442268, token_item = 4310156, token_price = 5 },
+  # Absolute Labs Wind Chaser
+  { item = 1452252, token_item = 4310156, token_price = 5 },
+  # Absolute Labs Windwing Shooter
+  { item = 1462239, token_item = 4310156, token_price = 5 },
+  # Absolute Labs Risk Holder
+  { item = 1472261, token_item = 4310156, token_price = 5 },
+  # Absolute Labs Perry Talon
+  { item = 1482216, token_item = 4310156, token_price = 5 },
+  # Absolute Labs Zeliska
+  { item = 1492231, token_item = 4310156, token_price = 5 },
+  # Absolute Labs Dual Windwing
+  { item = 1522138, token_item = 4310156, token_price = 5 },
+  # Absolute Labs Lost Cannon
+  { item = 1532144, token_item = 4310156, token_price = 5 },
+  # Absolute Labs Katana
+  { item = 1542108, token_item = 4310156, token_price = 5 },
+  # Absolute Labs Summoner
+  { item = 1552110, token_item = 4310156, token_price = 5 },
+]
+
+[[tab]]
+name = "use"
+items = [
+  # Absolute Labs Lucky Item Scroll
+  { item = 2048915, token_item = 4310156, token_price = 1 },
+]

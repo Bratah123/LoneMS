@@ -1,0 +1,88 @@
+# Laku, Merchant, Monster Park (field 951000000)
+npc = [9071001]
+
+[[tab]]
+name = "use"
+items = [
+  # Spiegelmann's Mustache
+  { item = 1012270, token_item = 4310020, token_price = 50 },
+  # Greed Pendant
+  { item = 1122219, token_item = 4310020, token_price = 150 },
+  # Spiegelmann's Autograph
+  { item = 1162008, token_item = 4310020, token_price = 100 },
+  # Extreme Red Potion
+  { item = 2023125, token_item = 4310020, token_price = 5 },
+  # Extreme Green Potion
+  { item = 2023126, token_item = 4310020, token_price = 5 },
+  # Extreme Blue Potion
+  { item = 2023127, token_item = 4310020, token_price = 5 },
+  # Extreme Gold Potion
+  { item = 2023128, token_item = 4310020, token_price = 10 },
+  # Spiegelmann's Hot-Air Balloon 7-Day Coupon
+  { item = 2430275, token_item = 4310020, token_price = 70 },
+  # Spiegelmann's Badge Chest
+  { item = 2550000, token_item = 4310020, token_price = 30 },
+]
+
+[[tab]]
+name = "equip"
+items = [
+  # Red Potion
+  { item = 2001500, price = 50 },
+  # Orange Potion
+  { item = 2001501, price = 160 },
+  # Blue Potion
+  { item = 2001503, price = 200 },
+  # Watermelon
+  { item = 2001512, price = 3200 },
+  # Ice Cream Pop
+  { item = 2001513, price = 2300 },
+  # Very Special Sundae
+  { item = 2001514, price = 4000 },
+  # Apple
+  { item = 2001532, price = 30 },
+  # Egg
+  { item = 2001533, price = 50 },
+  # Orange
+  { item = 2001534, price = 100 },
+  # Lemon
+  { item = 2001535, price = 310 },
+  # Dexterity Potion
+  { item = 2002000, price = 500 },
+  # Speed Potion
+  { item = 2002001, price = 400 },
+  # Magic Potion
+  { item = 2002002, price = 500 },
+  # Warrior Potion
+  { item = 2002004, price = 500 },
+  # Sniper Potion
+  { item = 2002005, price = 500 },
+  # Meat
+  { item = 2010001, price = 106 },
+  # Melting Cheese
+  { item = 2020012, price = 4500 },
+  # Reindeer Milk
+  { item = 2020013, price = 5600 },
+  # Sunrise Dew
+  { item = 2020045, price = 8100 },
+  # Sunset Dew
+  { item = 2020046, price = 10200 },
+  # White Potion
+  { item = 2022174, price = 320 },
+  # Mana Elixir
+  { item = 2022177, price = 620 },
+  # Arrow for Bow
+  { item = 2060000, price = 1 },
+  # Bronze Arrow for Bow
+  { item = 2060001, price = 10 },
+  # Arrow for Crossbow
+  { item = 2061000, price = 1 },
+  # Bronze Arrow for Crossbow
+  { item = 2061001, price = 10 },
+  # Subi Throwing-Stars
+  { item = 2070000, price = 500 },
+  # Bullet
+  { item = 2330000, price = 600 },
+  # Alien Socket Creator
+  { item = 2930000, price = 5000 },
+]

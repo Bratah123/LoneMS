@@ -1,0 +1,109 @@
+# The general store stock for town merchants with no stock list of their own.
+# It is the list the Victoria Island potion shops share, without a town return scroll
+npc = [
+  # Mason, Gold Beach Resort (field 120040000)
+  1082001,
+  # Kiriwing, Crossroads of Ereve (field 130000200)
+  1100002,
+  # Puri Puri, Rien (field 140000000)
+  1200002,
+  # Thorr, Mushroom Forest Field (field 106020000)
+  1301000,
+  # Thorr, Banquet Hall (field 106030000)
+  1302022,
+  # Mathias, Waist Deck (field 150010000)
+  1400002,
+  # Puddin, Glacial Observatory (field 141000000)
+  1511000,
+  # Toly, Path of Time (field 220050300)
+  2040051,
+  # Dalsuk, Mu Lung General Store (field 250000002)
+  2090003,
+  # Mayoren, Altaire Camp (field 300000000)
+  2130000,
+  # Maya, Henesys Ruins (field 271010000)
+  2142000,
+  # Cobie, Twilight Perion (field 273000000)
+  2142112,
+  # Carol, Edelstein (field 310000000)
+  2150002,
+  # Murt, Second Tower (field 211060400)
+  2160000,
+  # Halsted, Fantasy Theme World <Main Gate> (field 223000000)
+  2190002,
+  # Cliff, Giant Tree (field 101030000)
+  2230100,
+  # Cliff, Marketplace (field 241010100)
+  2231100,
+  # Cliff, Marketplace (field 241020100)
+  2232100,
+  # Nathania, Veritas (field 230050000)
+  2301001,
+  # Cello, Zero's Temple (field 320000000)
+  2400003,
+  # Oko, [Mirror World] Leafre (field 321100000)
+  2400022,
+  # Maroon, Pantheon (field 400000000)
+  3000021,
+  # Karin, Heliseum Reclamation HQ (field 401000000)
+  3001019,
+  # Swindle, Fox Point Village (field 410000000)
+  3002011,
+  # Ms. Tang, Golden Temple (field 252000000)
+  9000081,
+  # Odette, Stump Town (field 866000000)
+  9390328,
+]
+
+[[tab]]
+name = "use"
+items = [
+  # Red Potion
+  { item = 2000000, price = 50 },
+  # Orange Potion
+  { item = 2000001, price = 160 },
+  # White Potion
+  { item = 2000002, price = 320 },
+  # Blue Potion
+  { item = 2000003, price = 200 },
+  # Mana Elixir
+  { item = 2000006, price = 620 },
+  # Dexterity Potion
+  { item = 2001515, price = 500 },
+  # Speed Potion
+  { item = 2001516, price = 400 },
+  # Magic Potion
+  { item = 2001517, price = 500 },
+  # Warrior Potion
+  { item = 2001519, price = 500 },
+  # Sniper Potion
+  { item = 2001520, price = 500 },
+  # Apple
+  { item = 2001532, price = 30 },
+  # Egg
+  { item = 2001533, price = 50 },
+  # Orange
+  { item = 2001534, price = 100 },
+  # Lemon
+  { item = 2001535, price = 310 },
+  # Meat
+  { item = 2010001, price = 106 },
+  # Chocolate
+  { item = 2020028, price = 3000 },
+  # Return Scroll - Nearest Town
+  { item = 2030000, price = 400 },
+  # Antidote
+  { item = 2050000, price = 200 },
+  # Eyedrop
+  { item = 2050001, price = 200 },
+  # Tonic
+  { item = 2050002, price = 300 },
+  # Arrow for Bow
+  { item = 2060000, price = 1 },
+  # Arrow for Crossbow
+  { item = 2061000, price = 1 },
+  # Subi Throwing-Stars
+  { item = 2070000, price = 500 },
+  # Bullet
+  { item = 2330000, price = 600 },
+]

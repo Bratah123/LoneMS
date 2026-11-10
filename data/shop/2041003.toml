@@ -1,0 +1,177 @@
+# Miru, Armor Seller, Ludibrium Weapon Store (field 220000001)
+npc = [2041003]
+
+[[tab]]
+name = "equip"
+items = [
+  # Green Pole-Feather Hat
+  { item = 1002137, price = 100000 },
+  # Blue Pole-Feather Hat
+  { item = 1002138, price = 100000 },
+  # Red Matty
+  { item = 1002141, price = 96000 },
+  # Blue Matty
+  { item = 1002142, price = 96000 },
+  # Brown Matty
+  { item = 1002144, price = 96000 },
+  # Red Burgler
+  { item = 1002176, price = 100000 },
+  # Blue Burglar
+  { item = 1002177, price = 100000 },
+  # Green Burgler
+  { item = 1002178, price = 100000 },
+  # Brown Burgler
+  { item = 1002179, price = 100000 },
+  # Dark Burglar
+  { item = 1002180, price = 100000 },
+  # Great Brown Helmet
+  { item = 1003321, price = 160000 },
+  # Green Matty
+  { item = 1003322, price = 96000 },
+  # Red Pole-Feather Hat
+  { item = 1003323, price = 100000 },
+  # Blue Den Marine
+  { item = 1003325, price = 75000 },
+  # Yellow Jangoon Armor
+  { item = 1040000, price = 200000 },
+  # Red Knucklevest
+  { item = 1040062, price = 114000 },
+  # Black Knucklevest
+  { item = 1040063, price = 114000 },
+  # Blue Legolier
+  { item = 1040073, price = 114000 },
+  # Green Legolier
+  { item = 1040074, price = 114000 },
+  # Brown Legolier
+  { item = 1040076, price = 114000 },
+  # White Piette
+  { item = 1040081, price = 180000 },
+  # Khaki Shadow
+  { item = 1040082, price = 180000 },
+  # Marine Shadow
+  { item = 1040083, price = 180000 },
+  # Red Legolier
+  { item = 1040175, price = 114000 },
+  # Green Knucklevest
+  { item = 1040176, price = 114000 },
+  # Maroon Jangoon Armor
+  { item = 1040177, price = 200000 },
+  # Brown Piette
+  { item = 1040178, price = 180000 },
+  # Blue Amoria Top
+  { item = 1041052, price = 120000 },
+  # Blue Legolia
+  { item = 1041066, price = 114000 },
+  # Green Legolia
+  { item = 1041067, price = 114000 },
+  # Brown Legolia
+  { item = 1041069, price = 114000 },
+  # Purple Shadow
+  { item = 1041074, price = 180000 },
+  # Red Shadow
+  { item = 1041075, price = 180000 },
+  # White Piettra
+  { item = 1041081, price = 180000 },
+  # Brown Piettra
+  { item = 1041082, price = 180000 },
+  # Red Jangoon Armor
+  { item = 1041084, price = 200000 },
+  # Brown Jangoon Armor
+  { item = 1041085, price = 200000 },
+  # Red Amoria Top
+  { item = 1041178, price = 120000 },
+  # Red Legolia
+  { item = 1041179, price = 114000 },
+  # Blue Crusader Chainmail
+  { item = 1050021, price = 112500 },
+  # White Chaos Robe
+  { item = 1050031, price = 300000 },
+  # Brown Starlight
+  { item = 1050035, price = 450000 },
+  # Red Starlight
+  { item = 1050036, price = 450000 },
+  # Green Starlight
+  { item = 1050037, price = 450000 },
+  # Blue Starlight
+  { item = 1050038, price = 450000 },
+  # White Crusader Chainmail
+  { item = 1050198, price = 112500 },
+  # Blood Chaos Robe
+  { item = 1050199, price = 300000 },
+  # Emerald Fitted Mail
+  { item = 1051001, price = 112500 },
+  # Red Avenger
+  { item = 1051007, price = 111000 },
+  # Blue Avenger
+  { item = 1051008, price = 111000 },
+  # Sapphire Fitted Mail
+  { item = 1051014, price = 112500 },
+  # Purple Moonlight
+  { item = 1051023, price = 450000 },
+  # Red Moonlight
+  { item = 1051024, price = 450000 },
+  # Blue Moonlight
+  { item = 1051025, price = 450000 },
+  # Brown Moonlight
+  { item = 1051027, price = 450000 },
+  # Purple Avenger
+  { item = 1051243, price = 111000 },
+  # Blue Brace Look
+  { item = 1052394, price = 100000 },
+  # Red Barbay
+  { item = 1052395, price = 120000 },
+  # Blue Knucklevest Pants
+  { item = 1060050, price = 108000 },
+  # Red Knucklevest Pants
+  { item = 1060051, price = 108000 },
+  # Red Legolier Pants
+  { item = 1060061, price = 108000 },
+  # Green Legolier Pants
+  { item = 1060063, price = 108000 },
+  # Brown Legolier Pants
+  { item = 1060065, price = 108000 },
+  # Brown Piette Pants
+  { item = 1060069, price = 160000 },
+  # Blue Piette Pants
+  { item = 1060070, price = 160000 },
+  # Khaki Shadow Pants
+  { item = 1060071, price = 160000 },
+  # Marine Shadow Pants
+  { item = 1060072, price = 160000 },
+  # White Jangoon Pants
+  { item = 1060074, price = 180000 },
+  # Brown Jangoon Pants
+  { item = 1060075, price = 180000 },
+  # Blue Legolier Pants
+  { item = 1060163, price = 108000 },
+  # Black Knucklevest Pants
+  { item = 1060164, price = 108000 },
+  # Red Amoria Skirt
+  { item = 1061047, price = 120000 },
+  # Blue Amoria Skirt
+  { item = 1061048, price = 120000 },
+  # Red Legolia Pants
+  { item = 1061060, price = 108000 },
+  # Green Legolia Pants
+  { item = 1061062, price = 108000 },
+  # Brown Legolia Pants
+  { item = 1061064, price = 108000 },
+  # Purple Shadow Pants
+  { item = 1061069, price = 160000 },
+  # Red Shadow Pants
+  { item = 1061070, price = 160000 },
+  # White Piettra Skirt
+  { item = 1061080, price = 160000 },
+  # Brown Piettra Skirt
+  { item = 1061081, price = 160000 },
+  # Red Jangoon Skirt
+  { item = 1061083, price = 180000 },
+  # Brown Jangoon Skirt
+  { item = 1061084, price = 180000 },
+  # Blue Legolia Pants
+  { item = 1061188, price = 108000 },
+  # Red Triangular Shield
+  { item = 1092098, price = 100000 },
+  # Red Cross Shield
+  { item = 1092099, price = 200000 },
+]

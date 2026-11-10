@@ -1,0 +1,23 @@
+# Oko, Former Traveling Merchant, Colossal Root (field 105200000)
+npc = [1064003]
+
+[[tab]]
+name = "use"
+items = [
+  # Sealed Box (Hat)
+  { item = 2028154, token_item = 4310064, token_price = 2 },
+  # Sealed Box (Overall, Top, Bottom)
+  { item = 2028155, token_item = 4310064, token_price = 2 },
+  # Sealed Box (Shoes, Gloves)
+  { item = 2028156, token_item = 4310064, token_price = 2 },
+  # Sealed Box (Weapon)
+  { item = 2028161, token_item = 4310064, token_price = 4 },
+  # Chaos Sealed Box (Hat)
+  { item = 2028162, token_item = 4310065, token_price = 2 },
+  # Chaos Sealed Box (Overall, Top, Bottom)
+  { item = 2028163, token_item = 4310065, token_price = 2 },
+  # Chaos Sealed Box (Shoes, Gloves)
+  { item = 2028164, token_item = 4310065, token_price = 2 },
+  # Chaos Sealed Box (Weapon)
+  { item = 2028165, token_item = 4310065, token_price = 4 },
+]

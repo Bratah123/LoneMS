@@ -1,0 +1,97 @@
+# Gong Gong, Weapon Seller, Mu Lung (field 250000000)
+npc = [2090001]
+
+[[tab]]
+name = "equip"
+items = [
+  # Cutlass
+  { item = 1302004, price = 100000 },
+  # Gladius
+  { item = 1302186, price = 40000 },
+  # Traus
+  { item = 1302188, price = 225000 },
+  # Fireman's Axe
+  { item = 1312082, price = 40000 },
+  # Dankke
+  { item = 1312083, price = 100000 },
+  # Blue Counter
+  { item = 1312084, price = 175000 },
+  # War Hammer
+  { item = 1322116, price = 40000 },
+  # Heavy Hammer
+  { item = 1322117, price = 100000 },
+  # Jacker
+  { item = 1322118, price = 175000 },
+  # Halfmoon Zamadar
+  { item = 1332001, price = 200000 },
+  # Cass
+  { item = 1332009, price = 42000 },
+  # Bazlud
+  { item = 1332011, price = 425000 },
+  # Reef Claw
+  { item = 1332162, price = 40000 },
+  # Gephart
+  { item = 1332163, price = 355000 },
+  # Mithril Wand
+  { item = 1372111, price = 38000 },
+  # Wizard Wand
+  { item = 1372112, price = 175000 },
+  # Fairy Wand
+  { item = 1372113, price = 400000 },
+  # Wizard Staff
+  { item = 1382135, price = 20000 },
+  # Scimitar
+  { item = 1402123, price = 150000 },
+  # Lionheart
+  { item = 1402124, price = 350000 },
+  # Zard
+  { item = 1402125, price = 450000 },
+  # Blue Axe
+  { item = 1412081, price = 45000 },
+  # Niam
+  { item = 1412082, price = 200000 },
+  # Sabretooth
+  { item = 1412083, price = 250000 },
+  # Mithril Maul
+  { item = 1422083, price = 45000 },
+  # Sledgehammer
+  { item = 1422084, price = 200000 },
+  # Titan
+  { item = 1422085, price = 250000 },
+  # Forked Spear
+  { item = 1432110, price = 60000 },
+  # Nakamaki
+  { item = 1432111, price = 175000 },
+  # Zeco
+  { item = 1432112, price = 225000 },
+  # Mithril Polearm
+  { item = 1442001, price = 60000 },
+  # Axe Polearm
+  { item = 1442003, price = 175000 },
+  # Crescent Polearm
+  { item = 1442150, price = 300000 },
+  # Ryden
+  { item = 1452141, price = 150000 },
+  # Red Viper
+  { item = 1452142, price = 250000 },
+  # Vaulter 2000
+  { item = 1452143, price = 375000 },
+  # Mountain Crossbow
+  { item = 1462129, price = 30000 },
+  # Eagle Crow
+  { item = 1462130, price = 200000 },
+  # Heckler
+  { item = 1462131, price = 250000 },
+  # Steel Titans
+  { item = 1472150, price = 20000 },
+  # Meba
+  { item = 1472152, price = 60000 },
+  # Silver Maiden
+  { item = 1482115, price = 100000 },
+  # Neozard
+  { item = 1482116, price = 150000 },
+  # Lunar Shooter
+  { item = 1492115, price = 160000 },
+  # Shooting Star
+  { item = 1702155, price = 100000 },
+]

@@ -1,0 +1,123 @@
+# Serabi the Fairy, Armor Seller, Ellinia Weapon Store (field 101000001)
+npc = [1031001]
+
+[[tab]]
+name = "equip"
+items = [
+  # Green Wizardry Hat
+  { item = 1002016, price = 8000 },
+  # Brown Apprentice Hat
+  { item = 1002017, price = 1200 },
+  # Blue Moon Conehat
+  { item = 1002102, price = 3800 },
+  # Pink Moon Conehat
+  { item = 1002103, price = 3800 },
+  # Green Moon Conehat
+  { item = 1002104, price = 3800 },
+  # Dark Moon Conehat
+  { item = 1002105, price = 3800 },
+  # Brown Moon Conehat
+  { item = 1002106, price = 3800 },
+  # Blue Training Shirt
+  { item = 1040004, price = 2000 },
+  # Grey / Brown Training Shirt
+  { item = 1040017, price = 2000 },
+  # Black Split Piece
+  { item = 1040018, price = 8500 },
+  # Orange Split Piece
+  { item = 1040019, price = 8500 },
+  # Blue Split Piece
+  { item = 1040020, price = 8500 },
+  # Black Armine
+  { item = 1041015, price = 2000 },
+  # Green Armine
+  { item = 1041016, price = 2000 },
+  # Purple Arianne
+  { item = 1041017, price = 4000 },
+  # Green Arianne
+  { item = 1041018, price = 4000 },
+  # Pink Arianne
+  { item = 1041025, price = 4000 },
+  # Yellow Arianne
+  { item = 1041026, price = 4000 },
+  # Black Split
+  { item = 1041029, price = 8500 },
+  # Red Split
+  { item = 1041030, price = 8500 },
+  # Purple Split
+  { item = 1041031, price = 8500 },
+  # Purple Fairy Top
+  { item = 1041041, price = 42000 },
+  # Green Fairy Top
+  { item = 1041042, price = 42000 },
+  # Blue Fairy Top
+  { item = 1041043, price = 42000 },
+  # Brown Doros Robe
+  { item = 1050001, price = 16000 },
+  # Blue Wizard Robe
+  { item = 1050003, price = 40000 },
+  # Beige Plain Robe
+  { item = 1050008, price = 7000 },
+  # Blue Plain Robe
+  { item = 1050009, price = 7000 },
+  # Green Plain Robe
+  { item = 1050010, price = 7000 },
+  # Blue Doros Robe
+  { item = 1050023, price = 16000 },
+  # Yellow Doros Robe
+  { item = 1050024, price = 16000 },
+  # White Doros Robe
+  { item = 1050025, price = 16000 },
+  # White Wizard Robe
+  { item = 1050026, price = 40000 },
+  # Black Mage Robe
+  { item = 1050027, price = 40000 },
+  # Green Wizard Robe
+  { item = 1050028, price = 40000 },
+  # Brown Doroness Robe
+  { item = 1051003, price = 16000 },
+  # Purple Doroness Robe
+  { item = 1051004, price = 1600 },
+  # Red Doroness Robe
+  { item = 1051005, price = 16000 },
+  # Blue Training Pants
+  { item = 1060012, price = 2000 },
+  # Grey / Brown Training Pants
+  { item = 1060013, price = 2000 },
+  # Black Split Pants
+  { item = 1060014, price = 8000 },
+  # White Split Pants
+  { item = 1060015, price = 8000 },
+  # Black Armine Skirt
+  { item = 1061010, price = 2000 },
+  # Green Armine Skirt
+  { item = 1061011, price = 2000 },
+  # Purple Arianne Skirt
+  { item = 1061012, price = 4000 },
+  # Green Arianne Skirt
+  { item = 1061013, price = 4000 },
+  # Pink Arianne Skirt
+  { item = 1061021, price = 4000 },
+  # Yellow Arianne Skirt
+  { item = 1061022, price = 4000 },
+  # Black Split Skirt
+  { item = 1061027, price = 8000 },
+  # White Split Skirt
+  { item = 1061028, price = 8000 },
+  # Purple Fairy Skirt
+  { item = 1061034, price = 40000 },
+  # Green Fairy Skirt
+  { item = 1061035, price = 40000 },
+  # Blue Fairy Skirt
+  { item = 1061036, price = 40000 },
+  # Brown Basic Boots
+  { item = 1072006, price = 1500 },
+  # Beige Nitty
+  { item = 1072023, price = 4000 },
+  # Black Nitty
+  { item = 1072024, price = 4000 },
+  # Yellow Basic Boots
+  { item = 1072044, price = 1500 },
+  # Blue Basic Boots
+  { item = 1072045, price = 1500 },
+]

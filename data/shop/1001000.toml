@@ -1,0 +1,19 @@
+# Silver, Weapon Seller, Lith Harbor Weapon Store (field 104000003)
+npc = [1001000]
+
+[[tab]]
+name = "equip"
+items = [
+  # Sword
+  { item = 1302000, price = 50 },
+  # Long Sword
+  { item = 1302007, price = 3000 },
+  # Double Axe
+  { item = 1312000, price = 3000 },
+  # Hand Axe
+  { item = 1312004, price = 50 },
+  # Wooden Club
+  { item = 1322005, price = 50 },
+  # Fruit Knife
+  { item = 1332007, price = 1000 },
+]

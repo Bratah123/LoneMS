@@ -1,0 +1,23 @@
+# Pub, Party Point Merchant, Ellinia (fields 180000000, 910002000)
+npc = [9076002]
+
+[[tab]]
+name = "use"
+items = [
+  # Chaos Scroll 60%
+  { item = 2049100, token_item = 4310008, token_price = 20 },
+  # Miraculous Chaos Scroll 60%
+  { item = 2049116, token_item = 4310008, token_price = 60 },
+  # Chaos Scroll of Goodness 50%
+  { item = 2049129, token_item = 4310008, token_price = 140 },
+  # Incredible Chaos Scroll of Goodness 20%
+  { item = 2049136, token_item = 4310008, token_price = 250 },
+  # Advanced Equip Enhancement Scroll
+  { item = 2049300, token_item = 4310008, token_price = 50 },
+  # Spell Trace
+  { item = 4001832, token_item = 4310008, token_price = 10, quantity = 30, max_per_slot = 1 },
+  # Spirit Stone of the Sixth Sky
+  { item = 4021030, token_item = 4310008, token_price = 30 },
+  # Tinkerer's Chest
+  { item = 4033667, token_item = 4310008, token_price = 50 },
+]

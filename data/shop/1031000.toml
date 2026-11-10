@@ -1,0 +1,29 @@
+# Flora the Fairy, Weapon Seller, Ellinia Weapon Store (field 101000001)
+npc = [1031000]
+
+[[tab]]
+name = "equip"
+items = [
+  # Iron Mace
+  { item = 1322002, price = 10000 },
+  # Metal Wand
+  { item = 1372002, price = 9000 },
+  # Mithril Wand
+  { item = 1372003, price = 38000 },
+  # Ice Wand
+  { item = 1372004, price = 18000 },
+  # Wooden Wand
+  { item = 1372005, price = 2000 },
+  # Hardwood Wand
+  { item = 1372006, price = 5000 },
+  # Wooden Staff
+  { item = 1382000, price = 3000 },
+  # Wizard Staff
+  { item = 1382002, price = 20000 },
+  # Sapphire Staff
+  { item = 1382003, price = 6000 },
+  # Old Wooden Staff
+  { item = 1382004, price = 10000 },
+  # Emerald Staff
+  { item = 1382005, price = 6000 },
+]

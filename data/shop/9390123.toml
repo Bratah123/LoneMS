@@ -1,0 +1,93 @@
+# Lucia, Tynerum General Store, Memories of the Heart Tree (field 863010000)
+npc = [9390123]
+
+[[tab]]
+name = "use"
+items = [
+  # Cracked Gollux Earrings
+  { item = 1032220, token_item = 4310097, token_price = 10, buy_limit = 1 },
+  # Solid Gollux Earrings
+  { item = 1032221, token_item = 4310097, token_price = 40, buy_limit = 1 },
+  # Reinforced Gollux Earrings
+  { item = 1032222, token_item = 4310097, token_price = 90, buy_limit = 1 },
+  # Superior Gollux Earrings
+  { item = 1032223, token_item = 4310097, token_price = 150, buy_limit = 1 },
+  # Cracked Gollux Ring
+  { item = 1113072, token_item = 4310097, token_price = 15, buy_limit = 1 },
+  # Solid Gollux Ring
+  { item = 1113073, token_item = 4310097, token_price = 50, buy_limit = 1 },
+  # Reinforced Gollux Ring
+  { item = 1113074, token_item = 4310097, token_price = 110, buy_limit = 1 },
+  # Superior Gollux Ring
+  { item = 1113075, token_item = 4310097, token_price = 160, buy_limit = 1 },
+  # Dragon Carabella Recipe
+  { item = 2510108, token_item = 4310097, token_price = 15 },
+  # Dragon Axe Recipe
+  { item = 2510109, token_item = 4310097, token_price = 15 },
+  # Dragon Mace Recipe
+  { item = 2510110, token_item = 4310097, token_price = 15 },
+  # Dragon Kanzir Recipe
+  { item = 2510111, token_item = 4310097, token_price = 15 },
+  # Dragon Kreda Recipe
+  { item = 2510112, token_item = 4310097, token_price = 15 },
+  # Dragon Wand Recipe
+  { item = 2510113, token_item = 4310097, token_price = 15 },
+  # Dragon Staff Recipe
+  { item = 2510114, token_item = 4310097, token_price = 15 },
+  # Dragon Claymore Recipe
+  { item = 2510115, token_item = 4310097, token_price = 15 },
+  # Dragon Battle Axe Recipe
+  { item = 2510116, token_item = 4310097, token_price = 15 },
+  # Dragon Flame Recipe
+  { item = 2510117, token_item = 4310097, token_price = 15 },
+  # Dragon Faltizan Recipe
+  { item = 2510118, token_item = 4310097, token_price = 15 },
+  # Dragon Chelbird Recipe
+  { item = 2510119, token_item = 4310097, token_price = 15 },
+  # Dragon Shiner Bow Recipe
+  { item = 2510120, token_item = 4310097, token_price = 15 },
+  # Dragon Shiner Cross Recipe
+  { item = 2510121, token_item = 4310097, token_price = 15 },
+  # Dragon Green Sleve Recipe
+  { item = 2510122, token_item = 4310097, token_price = 15 },
+  # Dragon Purple Sleve Recipe
+  { item = 2510123, token_item = 4310097, token_price = 15 },
+  # Dragon Slash Claw Recipe
+  { item = 2510124, token_item = 4310097, token_price = 15 },
+  # Dragonfire Revolver Recipe
+  { item = 2510125, token_item = 4310097, token_price = 15 },
+  # Deluxe Android (M) Recipe
+  { item = 2510173, token_item = 4310098, token_price = 20, buy_limit = 1 },
+  # Deluxe Android (F) Recipe
+  { item = 2510174, token_item = 4310098, token_price = 20, buy_limit = 1 },
+  # Garnet Heart Recipe
+  { item = 2510241, token_item = 4310097, token_price = 20, buy_limit = 1 },
+  # Crystal Heart Recipe
+  { item = 2510242, token_item = 4310097, token_price = 20, buy_limit = 1 },
+  # Red Bear Pendant Recipe
+  { item = 2511043, token_item = 4310097, token_price = 20 },
+  # Pink Bear Pendant Recipe
+  { item = 2511044, token_item = 4310097, token_price = 20 },
+  # Red Owl Pendant Recipe
+  { item = 2511047, token_item = 4310097, token_price = 20 },
+  # Pink Owl Pendant Recipe
+  { item = 2511048, token_item = 4310097, token_price = 20 },
+  # Red Wolf Pendant Recipe
+  { item = 2511051, token_item = 4310097, token_price = 20 },
+  # Pink Wolf Pendant Recipe
+  { item = 2511052, token_item = 4310097, token_price = 20 },
+  # Red Peacock Pendant Recipe
+  { item = 2511055, token_item = 4310097, token_price = 20 },
+  # Pink Peacock Pendant Recipe
+  { item = 2511056, token_item = 4310097, token_price = 20 },
+  # Basic Gollux Scroll
+  { item = 2615000, token_item = 4310098, token_price = 60 },
+  # Advanced Gollux Scroll
+  { item = 2615001, token_item = 4310097, token_price = 30 },
+  # Gollux Chair
+  { item = 3010724, token_item = 4310097, token_price = 200, buy_limit = 1 },
+  # Gollux Head Chair
+  { item = 3010725, token_item = 4310097, token_price = 200, buy_limit = 1 },
+  # Superior Item Crystal
+  { item = 4021016, token_item = 4310097, token_price = 3, buy_limit = 30 },
+]

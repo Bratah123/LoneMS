@@ -1,0 +1,41 @@
+# Mu Tan, Weapon Seller, Herb Town (field 251000000)
+npc = [2093000]
+
+[[tab]]
+name = "equip"
+items = [
+  # Gladius
+  { item = 1302186, price = 40000 },
+  # Fireman's Axe
+  { item = 1312082, price = 40000 },
+  # War Hammer
+  { item = 1322116, price = 40000 },
+  # Cass
+  { item = 1332009, price = 42000 },
+  # Reef Claw
+  { item = 1332162, price = 40000 },
+  # Mithril Wand
+  { item = 1372111, price = 38000 },
+  # Wizard Staff
+  { item = 1382135, price = 20000 },
+  # Scimitar
+  { item = 1402123, price = 150000 },
+  # Blue Axe
+  { item = 1412081, price = 45000 },
+  # Mithril Maul
+  { item = 1422083, price = 45000 },
+  # Forked Spear
+  { item = 1432110, price = 60000 },
+  # Mithril Polearm
+  { item = 1442001, price = 60000 },
+  # Ryden
+  { item = 1452141, price = 150000 },
+  # Mountain Crossbow
+  { item = 1462129, price = 30000 },
+  # Steel Titans
+  { item = 1472150, price = 20000 },
+  # Prime Hands
+  { item = 1482114, price = 75000 },
+  # Cold Mind
+  { item = 1492113, price = 75000 },
+]

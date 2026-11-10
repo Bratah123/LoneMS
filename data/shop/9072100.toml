@@ -1,0 +1,181 @@
+# Neville, Secondary Weapon Seller, Henesys Market (fields 100000100, 101000000, 102000000 and more)
+npc = [9072100]
+
+[[tab]]
+name = "equip"
+items = [
+  # Sharp Magic Arrows
+  { item = 1352001, price = 100000 },
+  # Eternal Magic Arrows
+  { item = 1352002, price = 2500000 },
+  # Infinite Magic Arrows
+  { item = 1352003, price = 5000000 },
+  # Carte Fantasmatique
+  { item = 1352101, price = 100000 },
+  # Carte Magnifique
+  { item = 1352102, price = 2500000 },
+  # Carte Finale
+  { item = 1352103, price = 5000000 },
+  # Powers Medallion
+  { item = 1352200, price = 100000 },
+  # Orders Medallion
+  { item = 1352201, price = 2500000 },
+  # Virtues Medallion
+  { item = 1352202, price = 5000000 },
+  # Holy Rosary
+  { item = 1352210, price = 100000 },
+  # Divine Rosary
+  { item = 1352211, price = 2500000 },
+  # Sacred Rosary
+  { item = 1352212, price = 5000000 },
+  # Stark Chain
+  { item = 1352220, price = 100000 },
+  # Dark Chain
+  { item = 1352221, price = 2500000 },
+  # Berserk Chain
+  { item = 1352222, price = 5000000 },
+  # Rusty Book <Strophe>
+  { item = 1352230, price = 100000 },
+  # Rusty Book <Antistrophe>
+  { item = 1352231, price = 2500000 },
+  # Rusty Book <Epode>
+  { item = 1352232, price = 5000000 },
+  # Metallic Blue Book <Strophe>
+  { item = 1352240, price = 100000 },
+  # Metallic Blue Book <Antistrophe>
+  { item = 1352241, price = 2500000 },
+  # Metallic Blue Book <Epode>
+  { item = 1352242, price = 5000000 },
+  # White Gold Book <Strophe>
+  { item = 1352250, price = 100000 },
+  # White Gold Book <Antistrophe>
+  { item = 1352251, price = 2500000 },
+  # White Gold Book <Epode>
+  { item = 1352252, price = 5000000 },
+  # Breezy Feather
+  { item = 1352260, price = 100000 },
+  # Gusty Feather
+  { item = 1352261, price = 2500000 },
+  # Blasted Feather
+  { item = 1352262, price = 5000000 },
+  # One Shot
+  { item = 1352270, price = 100000 },
+  # Sure Shot
+  { item = 1352271, price = 2500000 },
+  # True Shot
+  { item = 1352272, price = 5000000 },
+  # Hidden Shadow
+  { item = 1352280, price = 100000 },
+  # Vanishing Shadow
+  { item = 1352281, price = 2500000 },
+  # Slashing Shadow
+  { item = 1352282, price = 5000000 },
+  # All Souls Charm
+  { item = 1352290, price = 100000 },
+  # Evil Ender Charm
+  { item = 1352291, price = 2500000 },
+  # Death Sender Charm
+  { item = 1352292, price = 5000000 },
+  # Shining Orb
+  { item = 1352401, price = 100000 },
+  # Twinkling Orb
+  { item = 1352402, price = 2500000 },
+  # Karma Orb
+  { item = 1352403, price = 5000000 },
+  # Nova Guardian Essence
+  { item = 1352501, price = 100000 },
+  # Nova Justice Essence
+  { item = 1352502, price = 2500000 },
+  # Nova Truth Essence
+  { item = 1352503, price = 5000000 },
+  # Purple Soul Ring
+  { item = 1352602, price = 100000 },
+  # Blue Soul Ring
+  { item = 1352603, price = 2500000 },
+  # Green Soul Ring
+  { item = 1352604, price = 5000000 },
+  # Split Magnum
+  { item = 1352701, price = 100000 },
+  # Vital Magnum
+  { item = 1352702, price = 2500000 },
+  # Eternal Magnum
+  { item = 1352703, price = 5000000 },
+  # Blue Dragon Blade
+  { item = 1352801, price = 100000 },
+  # Lake Monster Blade
+  { item = 1352802, price = 2500000 },
+  # Fire Phoenix Blade
+  { item = 1352803, price = 5000000 },
+  # Friend's Whisper
+  { item = 1352811, price = 100000 },
+  # Tutelary Whisper
+  { item = 1352812, price = 2500000 },
+  # Mother Nature Whisper
+  { item = 1352813, price = 5000000 },
+  # Proxima Fist
+  { item = 1352821, price = 100000 },
+  # Sirius Fist
+  { item = 1352822, price = 2500000 },
+  # Arcturus Fist
+  { item = 1352823, price = 5000000 },
+  # Wrist Band
+  { item = 1352900, price = 100000 },
+  # Wrist Guard
+  { item = 1352901, price = 2500000 },
+  # Wrist Armor
+  { item = 1352902, price = 5000000 },
+  # Eagle Eye
+  { item = 1352910, price = 100000 },
+  # Hawkeye
+  { item = 1352911, price = 2500000 },
+  # Falcon Eye
+  { item = 1352912, price = 5000000 },
+  # Pin Fire Bomb
+  { item = 1352920, price = 100000 },
+  # Rim Fire Bomb
+  { item = 1352921, price = 2500000 },
+  # Center Fire Bomb
+  { item = 1352922, price = 5000000 },
+  # Silver Beast Mass
+  { item = 1352930, price = 100000 },
+  # Phoenix Mass
+  { item = 1352931, price = 2500000 },
+  # Dragon Mass
+  { item = 1352932, price = 5000000 },
+  # Dragon Master's Records
+  { item = 1352940, price = 100000 },
+  # Dragon Master's Research
+  { item = 1352941, price = 2500000 },
+  # Dragon Master's Legacy
+  { item = 1352942, price = 5000000 },
+  # Equalizer Ball
+  { item = 1352950, price = 100000 },
+  # Energizer Ball
+  { item = 1352951, price = 2500000 },
+  # Maximizer Ball
+  { item = 1352952, price = 5000000 },
+  # Wild Beak
+  { item = 1352960, price = 100000 },
+  # Wild Crow
+  { item = 1352961, price = 2500000 },
+  # Wild Heron
+  { item = 1352962, price = 5000000 },
+  # Ereve Fragment
+  { item = 1352970, price = 100000 },
+  # Ereve Idea
+  { item = 1352971, price = 2500000 },
+  # Ereve Brilliance
+  { item = 1352972, price = 5000000 },
+  # Quad Core Controller
+  { item = 1353002, price = 100000 },
+  # Hexa Core Controller
+  { item = 1353003, price = 2500000 },
+  # Octa Core Controller
+  { item = 1353004, price = 5000000 },
+  # Green Fox Marble
+  { item = 1353101, price = 100000 },
+  # Red Fox Marble
+  { item = 1353102, price = 2500000 },
+  # Golden Fox Marble
+  { item = 1353103, price = 5000000 },
+]

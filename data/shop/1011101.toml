@@ -1,0 +1,687 @@
+# General Mau, Street Vendor, Henesys Market (field 100000100)
+npc = [1011101]
+
+[[tab]]
+name = "equip"
+items = [
+  # Metal Gear
+  { item = 1002001, price = 3000 },
+  # Iron Burgernet Helm
+  { item = 1002005, price = 19000 },
+  # Brown Skullcap
+  { item = 1002008, price = 500 },
+  # Brown Winter Hat
+  { item = 1002010, price = 800 },
+  # Red Baseball Cap
+  { item = 1002012, price = 3000 },
+  # Red Starry Bandana
+  { item = 1002020, price = 7400 },
+  # Steel Sharp Helm
+  { item = 1002027, price = 11500 },
+  # Old Wisconsin
+  { item = 1002033, price = 3000 },
+  # Bronze Helmet
+  { item = 1002039, price = 2700 },
+  # Bronze Coif
+  { item = 1002043, price = 2400 },
+  # Bronze Full Helm
+  { item = 1002051, price = 3500 },
+  # Bronze Football Helmet
+  { item = 1002055, price = 8700 },
+  # Green Winter Hat
+  { item = 1002057, price = 800 },
+  # Bronze Viking Helm
+  { item = 1002059, price = 8500 },
+  # Black Baseball Cap
+  { item = 1002060, price = 3000 },
+  # Yellow Baseball Cap
+  { item = 1002061, price = 3000 },
+  # Sky Blue Starry Bandana
+  { item = 1002096, price = 7400 },
+  # Yellow Starry Bandana
+  { item = 1002097, price = 7400 },
+  # Red Thief Hood
+  { item = 1002107, price = 4000 },
+  # Blue Thief Hood
+  { item = 1002108, price = 4000 },
+  # Green Thief Hood
+  { item = 1002109, price = 4000 },
+  # Black Thief Hood
+  { item = 1002110, price = 4000 },
+  # Yellow Thief Hood
+  { item = 1002111, price = 4000 },
+  # Red Feather Hat
+  { item = 1002112, price = 4000 },
+  # Blue Feather Hat
+  { item = 1002113, price = 4000 },
+  # Green Feather Hat
+  { item = 1002114, price = 4000 },
+  # Black Feather Hat
+  { item = 1002115, price = 4000 },
+  # Brown Feather Hat
+  { item = 1002116, price = 4000 },
+  # Red Robin Hat
+  { item = 1002117, price = 12000 },
+  # Blue Robin Hat
+  { item = 1002118, price = 12000 },
+  # Green Robin Hat
+  { item = 1002119, price = 12000 },
+  # Black Robin Hat
+  { item = 1002120, price = 12000 },
+  # Brown Robin Hat
+  { item = 1002121, price = 12000 },
+  # Red Ghetto Beanie
+  { item = 1002122, price = 900 },
+  # Blue Ghetto Beanie
+  { item = 1002123, price = 900 },
+  # Brown Ghetto Beanie
+  { item = 1002124, price = 900 },
+  # Black Ghetto Beanie
+  { item = 1002125, price = 900 },
+  # Green Ghetto Beanie
+  { item = 1002126, price = 900 },
+  # Red Loosecap
+  { item = 1002127, price = 12000 },
+  # Blue Loosecap
+  { item = 1002128, price = 12000 },
+  # Brown Loosecap
+  { item = 1002129, price = 12000 },
+  # Black Loosecap
+  { item = 1002130, price = 12000 },
+  # Green Loosecap
+  { item = 1002131, price = 12000 },
+  # Red Tiberian
+  { item = 1002146, price = 20000 },
+  # Blue Tiberian
+  { item = 1002147, price = 20000 },
+  # Green Tiberian
+  { item = 1002148, price = 20000 },
+  # Brown Tiberian
+  { item = 1002149, price = 20000 },
+  # Dark Tiberian
+  { item = 1002150, price = 20000 },
+  # Red Hunter
+  { item = 1002156, price = 20000 },
+  # Blue Hunter
+  { item = 1002157, price = 20000 },
+  # Green Hunter
+  { item = 1002158, price = 20000 },
+  # Black Hunter
+  { item = 1002159, price = 20000 },
+  # Brown Hunter
+  { item = 1002160, price = 20000 },
+  # Red Hawkeye
+  { item = 1002161, price = 30000 },
+  # Blue Hawkeye
+  { item = 1002162, price = 30000 },
+  # Green Hawkeye
+  { item = 1002163, price = 30000 },
+  # Brown Hawkeye
+  { item = 1002164, price = 30000 },
+  # Dark Hawkeye
+  { item = 1002165, price = 30000 },
+  # Red Guise
+  { item = 1002171, price = 30000 },
+  # Blue Guise
+  { item = 1002172, price = 30000 },
+  # Green Guise
+  { item = 1002173, price = 30000 },
+  # Brown Guise
+  { item = 1002174, price = 30000 },
+  # Dark Guise
+  { item = 1002175, price = 30000 },
+  # Brown Rocky Bandana
+  { item = 1002610, price = 900 },
+  # Brown Lagger Cap
+  { item = 1002613, price = 4000 },
+  # Brown Double Marine
+  { item = 1002616, price = 12000 },
+  # Brown Pitz Bandana
+  { item = 1002619, price = 20000 },
+  # Single Earring
+  { item = 1032001, price = 7000 },
+  # Amethyst Earrings
+  { item = 1032003, price = 7000 },
+  # Brown Hard Leather Top
+  { item = 1040003, price = 9000 },
+  # Green Leather Hoodwear
+  { item = 1040007, price = 5500 },
+  # Brown Archer Top
+  { item = 1040008, price = 3200 },
+  # Steel Corporal
+  { item = 1040009, price = 5500 },
+  # Silver Leather Hoodwear
+  { item = 1040011, price = 5500 },
+  # Blue Sergeant
+  { item = 1040012, price = 9000 },
+  # Brown Lolico Armor
+  { item = 1040015, price = 3200 },
+  # Orihalcon Master Sergeant
+  { item = 1040016, price = 16000 },
+  # Red Hwarang Shirt
+  { item = 1040021, price = 40000 },
+  # Green Bennis Chainmail
+  { item = 1040022, price = 15000 },
+  # Black Bennis Chainmail
+  { item = 1040023, price = 15000 },
+  # Blue Bennis Chainmail
+  { item = 1040024, price = 15000 },
+  # Red Bennis Chainmail
+  { item = 1040025, price = 15000 },
+  # Green Hwarang Shirt
+  { item = 1040026, price = 40000 },
+  # Blue Cloth Vest
+  { item = 1040031, price = 3000 },
+  # Red Cloth Vest
+  { item = 1040032, price = 3000 },
+  # Black Cloth Vest
+  { item = 1040033, price = 3000 },
+  # Dark Nightshift
+  { item = 1040034, price = 5000 },
+  # Blue Nightshift
+  { item = 1040035, price = 5000 },
+  # Brown Corporal
+  { item = 1040037, price = 5500 },
+  # Blue Lolico Armor
+  { item = 1040038, price = 3200 },
+  # Red Sergeant
+  { item = 1040039, price = 9000 },
+  # Silver Master Sergeant
+  { item = 1040040, price = 16000 },
+  # Dark Master Sergeant
+  { item = 1040041, price = 16000 },
+  # Blue Pao
+  { item = 1040042, price = 9000 },
+  # Red Pao
+  { item = 1040043, price = 9000 },
+  # Black Pao
+  { item = 1040044, price = 9000 },
+  # Brown Sneak
+  { item = 1040048, price = 16000 },
+  # Blue Sneak
+  { item = 1040049, price = 16000 },
+  # Black Sneak
+  { item = 1040050, price = 16000 },
+  # Dark Brown Stealer
+  { item = 1040057, price = 45000 },
+  # Dark Silver Stealer
+  { item = 1040058, price = 45000 },
+  # Red Gold Stealer
+  { item = 1040059, price = 45000 },
+  # Silver Black Stealer
+  { item = 1040060, price = 45000 },
+  # Green Hunter's Armor
+  { item = 1040067, price = 50000 },
+  # Dark Hunter's Armor
+  { item = 1040068, price = 50000 },
+  # Red Hunter's Armor
+  { item = 1040069, price = 50000 },
+  # Blue Hunter's Armor
+  { item = 1040070, price = 50000 },
+  # Green Archer Top
+  { item = 1040071, price = 3200 },
+  # Red Qi Pao
+  { item = 1041003, price = 9000 },
+  # Green Avelin
+  { item = 1041007, price = 3200 },
+  # Green Able Armor
+  { item = 1041008, price = 5500 },
+  # Green Shivermail
+  { item = 1041013, price = 9000 },
+  # Orange Lolica Armor
+  { item = 1041014, price = 3200 },
+  # Red Lamelle
+  { item = 1041019, price = 9000 },
+  # Green Lamelle
+  { item = 1041020, price = 9000 },
+  # Brown Lamelle
+  { item = 1041021, price = 9000 },
+  # Blue Shark
+  { item = 1041022, price = 16000 },
+  # Sky Shark
+  { item = 1041023, price = 16000 },
+  # Red Shark
+  { item = 1041024, price = 16000 },
+  # Red Shivermail
+  { item = 1041027, price = 9000 },
+  # Purple Shivermail
+  { item = 1041028, price = 9000 },
+  # Yellow Bennis Chainmail
+  { item = 1041035, price = 15000 },
+  # Pink Qi Pao
+  { item = 1041039, price = 9000 },
+  # Blue Qi Pao
+  { item = 1041040, price = 9000 },
+  # Red Nightshift
+  { item = 1041044, price = 5000 },
+  # Brown Nightshift
+  { item = 1041045, price = 5000 },
+  # Red Steal
+  { item = 1041047, price = 45000 },
+  # Black Steal
+  { item = 1041048, price = 45000 },
+  # Blue Steal
+  { item = 1041049, price = 45000 },
+  # Purple Steal
+  { item = 1041050, price = 45000 },
+  # Green Huntress Armor
+  { item = 1041054, price = 50000 },
+  # Black Huntress Armor
+  { item = 1041055, price = 50000 },
+  # Red Huntress Armor
+  { item = 1041056, price = 50000 },
+  # Dark Sneak
+  { item = 1041057, price = 18000 },
+  # Blood Sneak
+  { item = 1041058, price = 18000 },
+  # Sky Sneak
+  { item = 1041059, price = 18000 },
+  # Gold Sneak
+  { item = 1041060, price = 18000 },
+  # Yellow Avelin
+  { item = 1041061, price = 3200 },
+  # Yellow Able Armor
+  { item = 1041062, price = 5500 },
+  # Grey Able Armor
+  { item = 1041063, price = 5500 },
+  # Blueberry Lolica Armor
+  { item = 1041064, price = 3200 },
+  # Blue Kendo Robe
+  { item = 1050005, price = 15000 },
+  # Red Kendo Robe
+  { item = 1050006, price = 15000 },
+  # White Kendo Robe
+  { item = 1050007, price = 15000 },
+  # Black Dragon Robe
+  { item = 1050011, price = 70000 },
+  # Steel Fitted Mail
+  { item = 1051000, price = 8000 },
+  # Dark Engrit
+  { item = 1051010, price = 60000 },
+  # Red Engrit
+  { item = 1051011, price = 60000 },
+  # Blue Engrit
+  { item = 1051012, price = 60000 },
+  # Yellow Engrit
+  { item = 1051013, price = 60000 },
+  # Brown Rocky Suit
+  { item = 1052095, price = 4000 },
+  # Brown Cotton Lagger
+  { item = 1052098, price = 8000 },
+  # Beige Carribean
+  { item = 1052101, price = 16000 },
+  # Brown Turk Gally
+  { item = 1052104, price = 30000 },
+  # Brown Pollard
+  { item = 1052107, price = 60000 },
+  # Warfare Pants
+  { item = 1060005, price = 14000 },
+  # Brown Lolico Pants
+  { item = 1060008, price = 3000 },
+  # Steel Corporal Pants
+  { item = 1060009, price = 5000 },
+  # Steel Sergeant Kilt
+  { item = 1060010, price = 9000 },
+  # Orihalcon Master Sergeant Kilt
+  { item = 1060011, price = 14000 },
+  # Black Martial Arts Pants
+  { item = 1060016, price = 38000 },
+  # White Martial Arts Pants
+  { item = 1060017, price = 38000 },
+  # Red Martial Arts Pants
+  { item = 1060018, price = 38000 },
+  # Brown Martial Arts Pants
+  { item = 1060019, price = 38000 },
+  # Blue Cloth Pants
+  { item = 1060021, price = 2800 },
+  # Red Cloth Pants
+  { item = 1060022, price = 2800 },
+  # Black Cloth Pants
+  { item = 1060023, price = 2800 },
+  # Dark Nightshift Pants
+  { item = 1060024, price = 4800 },
+  # Blue Nightshift Pants
+  { item = 1060025, price = 4800 },
+  # Brown Corporal Pants
+  { item = 1060027, price = 5000 },
+  # Blue Lolico Pants
+  { item = 1060028, price = 3000 },
+  # Red Sergeant Kilt
+  { item = 1060029, price = 9000 },
+  # Dark Master Sergeant Kilt
+  { item = 1060030, price = 14000 },
+  # Blue Pao Bottom
+  { item = 1060031, price = 8000 },
+  # Red Pao Bottom
+  { item = 1060032, price = 8000 },
+  # Black Pao Bottom
+  { item = 1060033, price = 8000 },
+  # Dark Brown Sneak Pants
+  { item = 1060037, price = 19000 },
+  # Brown Sneak Pants
+  { item = 1060038, price = 19000 },
+  # Black Sneak Pants
+  { item = 1060039, price = 19000 },
+  # Dark Brown Stealer Pants
+  { item = 1060043, price = 40000 },
+  # Dark Silver Stealer Pants
+  { item = 1060044, price = 40000 },
+  # Red / Gold Stealer Pants
+  { item = 1060045, price = 40000 },
+  # Silver / Black Stealer Pants
+  { item = 1060046, price = 40000 },
+  # Green Hunter's Pants
+  { item = 1060056, price = 44000 },
+  # Dark Hunter's Pants
+  { item = 1060057, price = 44000 },
+  # Red Hunter's Pants
+  { item = 1060058, price = 44000 },
+  # Blue Hunter's Pants
+  { item = 1060059, price = 44000 },
+  # Silver Master Sergeant Kilt
+  { item = 1060060, price = 14000 },
+  # Archer Pants
+  { item = 1060151, price = 3000 },
+  # Brown Hard Leather Pants
+  { item = 1060157, price = 9000 },
+  # Red Qi Pao Pants
+  { item = 1061003, price = 8000 },
+  # Green Able Armor Skirt
+  { item = 1061006, price = 5000 },
+  # Green Avelin Skirt
+  { item = 1061009, price = 3000 },
+  # Rookie Pants
+  { item = 1061014, price = 3000 },
+  # Blue Shark Skirt
+  { item = 1061015, price = 14000 },
+  # Red Ramel Skirt
+  { item = 1061016, price = 9000 },
+  # Green Ramel Skirt
+  { item = 1061017, price = 9000 },
+  # Brown Ramel Skirt
+  { item = 1061018, price = 9000 },
+  # Sky Shark Skirt
+  { item = 1061019, price = 14000 },
+  # Red Shark Skirt
+  { item = 1061020, price = 14000 },
+  # Sophia Pants
+  { item = 1061023, price = 3000 },
+  # Green Shivermail Skirt
+  { item = 1061024, price = 9000 },
+  # Red Shivermail Skirt
+  { item = 1061025, price = 9000 },
+  # Purple Shivermail Skirt
+  { item = 1061026, price = 9000 },
+  # Purple Qi Pao Pants
+  { item = 1061032, price = 8000 },
+  # Blue Qi Pao Pants
+  { item = 1061033, price = 8000 },
+  # Red Nightshift Pants
+  { item = 1061037, price = 4800 },
+  # Brown Nightshift Pants
+  { item = 1061038, price = 4800 },
+  # Red Qi Pao Skirt
+  { item = 1061040, price = 12000 },
+  # Purple Qi Pao Skirt
+  { item = 1061041, price = 12000 },
+  # Blue Qi Pao Skirt
+  { item = 1061042, price = 12000 },
+  # Red Steal Pants
+  { item = 1061043, price = 40000 },
+  # Black Steal Pants
+  { item = 1061044, price = 40000 },
+  # Blue Steal Pants
+  { item = 1061045, price = 40000 },
+  # Purple Steal Pants
+  { item = 1061046, price = 40000 },
+  # Green Huntress Pants
+  { item = 1061050, price = 44000 },
+  # Black Huntress Pants
+  { item = 1061051, price = 44000 },
+  # Red Huntress Pants
+  { item = 1061052, price = 44000 },
+  # Dark Sneak Pants
+  { item = 1061053, price = 18000 },
+  # Blood Sneak Pants
+  { item = 1061054, price = 18000 },
+  # Sky Sneak Pants
+  { item = 1061055, price = 18000 },
+  # Gold Sneak Pants
+  { item = 1061056, price = 18000 },
+  # Yellow Avelin Skirt
+  { item = 1061057, price = 3000 },
+  # Brown Able Skirt
+  { item = 1061058, price = 5000 },
+  # Grey Able Skirt
+  { item = 1061059, price = 5000 },
+  # Bennis Chainpants
+  { item = 1062006, price = 13000 },
+  # White Gomushin
+  { item = 1072004, price = 2000 },
+  # Brown High Boots
+  { item = 1072007, price = 10000 },
+  # Steel Greaves
+  { item = 1072009, price = 5000 },
+  # Mithril War Boots
+  { item = 1072011, price = 15000 },
+  # Red Whitebottom Shoes
+  { item = 1072012, price = 15000 },
+  # Brown Hard Leather Boots
+  { item = 1072015, price = 1800 },
+  # Green Woodsman Boots
+  { item = 1072016, price = 4500 },
+  # Blue Sneakers
+  { item = 1072018, price = 30000 },
+  # Black Enamel Boots
+  { item = 1072022, price = 9000 },
+  # Deer Huntertop
+  { item = 1072025, price = 9000 },
+  # Rabbit Huntertop
+  { item = 1072026, price = 9000 },
+  # White Ninja Sandals
+  { item = 1072028, price = 4500 },
+  # Yellow Ninja Sandals
+  { item = 1072029, price = 4500 },
+  # Blue Ninja Sandals
+  { item = 1072030, price = 4500 },
+  # Red Ninja Sandals
+  { item = 1072031, price = 4500 },
+  # Black Gomushin
+  { item = 1072042, price = 2000 },
+  # Smelly Gomushin
+  { item = 1072043, price = 2000 },
+  # Orange High Boots
+  { item = 1072046, price = 10000 },
+  # Blue High Boots
+  { item = 1072047, price = 10000 },
+  # Bronze Greaves
+  { item = 1072050, price = 5000 },
+  # Orange Whitebottom Boots
+  { item = 1072054, price = 15000 },
+  # Pink Whitebottom Boots
+  { item = 1072055, price = 15000 },
+  # Blue Whitebottom Boots
+  { item = 1072056, price = 15000 },
+  # Green Hard Leather Boots
+  { item = 1072059, price = 1800 },
+  # Brown Woodsman Boots
+  { item = 1072060, price = 4500 },
+  # Blue Woodsman Boots
+  { item = 1072061, price = 4500 },
+  # Red Sneakers
+  { item = 1072064, price = 30000 },
+  # Red Enamel Boots
+  { item = 1072065, price = 9000 },
+  # Blue Enamel Boots
+  { item = 1072066, price = 9000 },
+  # LIon Huntertop
+  { item = 1072068, price = 9000 },
+  # Blue Gidder Shoes
+  { item = 1072070, price = 1800 },
+  # Brown Gidder Shoes
+  { item = 1072071, price = 1800 },
+  # Brown Lagger Slipper
+  { item = 1072285, price = 5000 },
+  # Steel Shield
+  { item = 1092000, price = 6000 },
+  # Wooden Buckler
+  { item = 1092005, price = 4000 },
+  # Viking Sword
+  { item = 1302002, price = 10000 },
+  # Eloon
+  { item = 1302003, price = 20000 },
+  # Machete
+  { item = 1302006, price = 10000 },
+  # Gladius
+  { item = 1302008, price = 40000 },
+  # Battle Axe
+  { item = 1312001, price = 6000 },
+  # Mithril Axe
+  { item = 1312003, price = 20000 },
+  # Fireman's Axe
+  { item = 1312005, price = 40000 },
+  # Mace
+  { item = 1322000, price = 6000 },
+  # Iron Mace
+  { item = 1322002, price = 10000 },
+  # Fusion Mace
+  { item = 1322004, price = 22000 },
+  # Leather Purse
+  { item = 1322007, price = 6000 },
+  # Hard Briefcase
+  { item = 1322008, price = 12000 },
+  # Plunger
+  { item = 1322009, price = 20000 },
+  # War Hammer
+  { item = 1322014, price = 40000 },
+  # Triangular Zamadar
+  { item = 1332000, price = 4000 },
+  # Triple-Tipped Zamadar
+  { item = 1332002, price = 8000 },
+  # Forked Dagger
+  { item = 1332004, price = 38000 },
+  # Field Dagger
+  { item = 1332006, price = 7000 },
+  # Coconut Knife
+  { item = 1332008, price = 10000 },
+  # Cass
+  { item = 1332009, price = 42000 },
+  # Iron Dagger
+  { item = 1332010, price = 22000 },
+  # Reef Claw
+  { item = 1332012, price = 40000 },
+  # Stinger
+  { item = 1332013, price = 15000 },
+  # Champion Katara
+  { item = 1342000, price = 10000 },
+  # Guardian Katara
+  { item = 1342001, price = 42000 },
+  # Metal Wand
+  { item = 1372002, price = 9000 },
+  # Mithril Wand
+  { item = 1372003, price = 38000 },
+  # Ice Wand
+  { item = 1372004, price = 18000 },
+  # Wooden Wand
+  { item = 1372005, price = 2000 },
+  # Hardwood Wand
+  { item = 1372006, price = 5000 },
+  # Wooden Staff
+  { item = 1382000, price = 3000 },
+  # Wizard Staff
+  { item = 1382002, price = 20000 },
+  # Sapphire Staff
+  { item = 1382003, price = 6000 },
+  # Old Wooden Staff
+  { item = 1382004, price = 10000 },
+  # Emerald Staff
+  { item = 1382005, price = 6000 },
+  # Two-Handed Sword
+  { item = 1402000, price = 12000 },
+  # Wooden Sword
+  { item = 1402001, price = 3000 },
+  # Broadsword
+  { item = 1402008, price = 22000 },
+  # Two-Handed Axe
+  { item = 1412000, price = 22000 },
+  # Metal Axe
+  { item = 1412001, price = 3000 },
+  # Blue Axe
+  { item = 1412006, price = 45000 },
+  # Iron Axe
+  { item = 1412012, price = 10000 },
+  # Wooden Mallet
+  { item = 1422000, price = 3000 },
+  # Heavy Mace
+  { item = 1422002, price = 6000 },
+  # Square Hammer
+  { item = 1422003, price = 10000 },
+  # Monkey Wrench
+  { item = 1422004, price = 20000 },
+  # Pickaxe
+  { item = 1422006, price = 10000 },
+  # Spear
+  { item = 1432000, price = 3000 },
+  # Fork on a Stick
+  { item = 1432001, price = 7000 },
+  # Janitor's Mop
+  { item = 1442004, price = 24000 },
+  # Iron Ball
+  { item = 1442006, price = 8000 },
+  # Studded Polearm
+  { item = 1442007, price = 12000 },
+  # Basic Polearm
+  { item = 1442079, price = 3000 },
+  # Battle Bow
+  { item = 1452000, price = 20000 },
+  # Hunter's Bow
+  { item = 1452001, price = 10000 },
+  # War Bow
+  { item = 1452002, price = 3000 },
+  # Composite Bow
+  { item = 1452003, price = 6000 },
+  # Mountain Crossbow
+  { item = 1462000, price = 30000 },
+  # Crossbow
+  { item = 1462001, price = 4000 },
+  # Battle Crossbow
+  { item = 1462002, price = 8000 },
+  # Balanche
+  { item = 1462003, price = 12000 },
+  # Garnier
+  { item = 1472000, price = 3000 },
+  # Steel Knuckler
+  { item = 1482000, price = 3000 },
+  # Leather Arms
+  { item = 1482001, price = 6000 },
+  # Double Tail Knuckler
+  { item = 1482002, price = 10000 },
+  # Norman Grip
+  { item = 1482003, price = 20000 },
+  # Prime Hands
+  { item = 1482004, price = 52000 },
+  # Pistol
+  { item = 1492000, price = 3000 },
+  # Dellinger Special
+  { item = 1492001, price = 6000 },
+  # The Negotiator
+  { item = 1492002, price = 10000 },
+  # Golden Hook
+  { item = 1492003, price = 22000 },
+  # Cold Mind
+  { item = 1492004, price = 50000 },
+]
+
+[[tab]]
+name = "setup"
+items = [
+  # Sabre
+  { item = 1302005, price = 6000 },
+]
+
+[[tab]]
+name = "use"
+items = [
+  # Long Sword
+  { item = 1302007, price = 3000 },
+]
