@@ -475,7 +475,7 @@ class ClientCalcDamageValues {
     uint32_t markers = 0;
     // before_ holds this marker's earlier entries, so it never joins another
     bool has_before = false;
-    std::chrono::steady_clock::time_point before_at;
+    std::chrono::steady_clock::time_point before_at{};
   };
   struct Step {
     PendingValues pending;
