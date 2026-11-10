@@ -267,6 +267,33 @@ struct EndedTemporaryStat {
   TemporaryStatClock::time_point ended;
 };
 
+// An entry of a watched stat as it was before a Set or a reset
+struct TemporaryStatBefore {
+  TemporaryStatEntry entry;
+  // False when the change added the entry and none was held before
+  bool existed = false;
+};
+
+// The watched entries Set and the resets changed since the last take
+struct TemporaryStatChanges {
+  std::array<TemporaryStatBefore, constants::kMaxTemporaryStatBefore> entries{};
+  size_t count = 0;
+  // More entries changed than it holds, so the earlier state is unknown
+  bool overflow = false;
+
+  [[nodiscard]] std::span<const TemporaryStatBefore> list() const {
+    return std::span(entries).first(count);
+  }
+  [[nodiscard]] const TemporaryStatBefore* Find(
+      CharacterTemporaryStat stat) const;
+  // The stats it holds an earlier entry of
+  [[nodiscard]] CharacterTemporaryStatFlag flag() const;
+};
+
+// The stats in flag whose changes are recorded: the damage replay's inputs
+[[nodiscard]] CharacterTemporaryStatFlag WatchedTemporaryStatFlag(
+    const CharacterTemporaryStatFlag& flag);
+
 // The temporary stats of one character, set by buffs
 class TemporaryStats {
  public:
@@ -307,6 +334,10 @@ class TemporaryStats {
   // no entry holds again
   [[nodiscard]] TemporaryStats WithEndedSince(
       TemporaryStatClock::time_point since) const;
+  // The watched changes since the last call, which then start again
+  [[nodiscard]] TemporaryStatChanges TakeChanges();
+  // Puts every entry in changes back to its earlier state
+  void Revert(const TemporaryStatChanges& changes);
 
   // The Larkness gauges and stacks, which a Larkness reset keeps (0x4427D7)
   [[nodiscard]] const LarknessState& larkness() const { return larkness_; }
@@ -342,6 +373,7 @@ class TemporaryStats {
 
  private:
   void IncludeExpiry(const TemporaryStatEntry& entry) const;
+  void RecordChange(const TemporaryStatEntry& entry, bool existed);
   void UpdateExpiryDeadlines() const;
   CharacterTemporaryStatFlag Erase(auto predicate,
                                    TemporaryStatClock::time_point ended);
@@ -374,6 +406,7 @@ class TemporaryStats {
       ended_{};
   size_t ended_next_ = 0;
   size_t ended_count_ = 0;
+  TemporaryStatChanges changes_;
 };
 
 }  // namespace lonems::game::stat

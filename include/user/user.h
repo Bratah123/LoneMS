@@ -1113,6 +1113,12 @@ class User : public std::enable_shared_from_this<User> {
   void set_temporary_stats(game::stat::TemporaryStats temporary_stats) {
     temporary_stats_ = std::move(temporary_stats);
   }
+  // A migration carries the values a class registered for it
+  [[nodiscard]] game::skill::SkillValues TakeMigratedSkillValues() const {
+    return game::skill::CopyMigratedSkillValues(skill_values_);
+  }
+  // Before the first field entry, from the migration ticket
+  void RestoreSkillValues(const game::skill::SkillValues& values);
   // LP 45 to the user, LP 551 to the field for the stats others see
   void SetTemporaryStat(std::span<const game::stat::TemporaryStatEntry> stats);
   // LP 45 alone, for a change of a remote stat the field's view lacks
@@ -1964,19 +1970,20 @@ class User : public std::enable_shared_from_this<User> {
   // The CWvsContext values the client may still have computed with
   void AddCalcDamageValuesVariants(
       game::combat::AttackReplayInput& input) const;
-  // A repeat of each due clone summon (TryDoingCloneSkill 0xD47920), the
-  // guessed one first so it wins when two clones give the same lines
-  void AddCloneVariants(game::combat::AttackReplayInput& input) const;
-  // The clone summon taken for the attacker before the resolve, 0 for the
-  // user: a due clone whose spot is nearest the trailing x / y, the oldest
-  // record on a tie
-  [[nodiscard]] game::field::ObjectId GuessCloneAttacker(
-      const game::combat::AttackRequest& request) const;
-  // The guess corrected by the replay: a kept clone, or the user's own when
-  // every clone's lines differed
-  [[nodiscard]] static game::field::ObjectId ResolveCloneAttacker(
-      const game::combat::AttackReplayInput& input,
-      const game::combat::AttackResult& result, game::field::ObjectId guess);
+  // The mark on the mob it left less than kGuidedBulletStepWindow ago
+  void AddGuidedBulletVariant(game::combat::AttackReplayInput& input) const;
+  // One variant per LP 45 / 46 the client may not have applied, latest first
+  void AddTemporaryVariants(game::combat::AttackReplayInput& input,
+                            const game::combat::ReplaySession& session,
+                            const game::combat::CalcDamageSkillSource& skills,
+                            const wz::SkillEntry* skill,
+                            const game::stat::PassiveSkillData& psd) const;
+  // -1 unless a GuidedBullet mark moved inside kGuidedBulletStepWindow
+  [[nodiscard]] int32_t GetGuidedBulletBefore() const;
+  void NoteGuidedBulletStep(const game::stat::TemporaryStatChanges& changes);
+  // 0 for the user's own. Nullopt when the user owns no clone of that skill
+  [[nodiscard]] std::optional<game::field::ObjectId> FindCloneSummoned(
+      uint32_t by_summoned_id) const;
   void ApplyCalcDamageValuesOutcome(
       const game::combat::AttackReplayInput& input,
       const game::combat::AttackResult& result);
@@ -2085,6 +2092,18 @@ class User : public std::enable_shared_from_this<User> {
   int32_t casting_skill_id_ = 0;
   game::skill::SkillValues skill_values_;
   game::skill::ClientCalcDamageValues client_calc_damage_values_;
+  // The mob a GuidedBullet marked before its last set or reset, 0 for none
+  struct GuidedBulletStep {
+    int32_t previous_mob_id = 0;
+    std::chrono::steady_clock::time_point changed_at;
+    bool moved = false;
+  };
+  GuidedBulletStep guided_bullet_step_;
+  // Scratch for AddTemporaryVariants, made by the first attack that needs it
+  using TemporaryReplayStates =
+      std::array<game::combat::TemporaryReplayState,
+                 game::constants::kMaxTemporaryReplayVariants>;
+  mutable std::unique_ptr<TemporaryReplayStates> temporary_replay_states_;
   // Set while RunSetFieldStatEvents runs its hooks
   bool in_set_field_stat_events_ = false;
   // The kPassiveEffects bits already sent to the owner and the field

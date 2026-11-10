@@ -100,7 +100,9 @@ LONEMS_SKILL_HANDLER(SkillId::kValkyrieRollOfTheDice) {
   if (field == nullptr) {
     return;
   }
-  CastDice(user, skill, level, {.first = RollDiceFace(*field, 0)});
+  CastDice(user, skill, level,
+           {.first = RollDiceFace(*field, skill.GetLevelData(level),
+                                  DiceCount::kOne, 0)});
 }
 
 // Its text: Weapon ATT +indiePad

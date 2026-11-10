@@ -423,6 +423,7 @@ void CashShopServer::EnterCashShop(
       std::move(load->character), load->key_mapped,
       std::move(load->temporary_stats), user::UserState::kInCashShop);
   user->set_carried_familiar_id(load->summoned_familiar_id);
+  user->RestoreSkillValues(load->skill_values);
   user->set_client_identity(ticket.identity);
   user->set_item_sn_allocator(item_sn_allocator_.get());
   user::User& entered = users_.Attach(*socket, std::move(user));
@@ -804,7 +805,8 @@ bool CashShopServer::SendBack(user::User& user) {
                     .key_mapped = user.key_mapped(),
                     .account = user.account(),
                     .temporary_stats = user.TakeTemporaryStats(),
-                    .summoned_familiar_id = user.carried_familiar_id()};
+                    .summoned_familiar_id = user.carried_familiar_id(),
+                    .skill_values = user.TakeMigratedSkillValues()};
   user.set_state(user::UserState::kMigrated);
   sessions_by_character_.erase(user.character_id());
   if (!migrations_.Issue(ticket)) {

@@ -10,6 +10,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -264,7 +265,12 @@ void ClientCalcDamageValues::PushPending(const PendingValues& pending) {
 
 void ClientCalcDamageValues::PushMarkers(const uint64_t count) {
   constexpr uint64_t kMaxMarkers = std::numeric_limits<uint32_t>::max();
-  if (count_ != 0 && At(count_ - 1).markers != 0) {
+  // A full ring keeps its CP 255 count: the newest marker gives up its entries
+  if (count_ == pending_.size() && At(count_ - 1).markers != 0) {
+    At(count_ - 1).has_before = false;
+  }
+  if (count_ != 0 && At(count_ - 1).markers != 0 &&
+      !At(count_ - 1).has_before) {
     PendingValues& last = At(count_ - 1);
     last.markers =
         static_cast<uint32_t>(std::min(kMaxMarkers, last.markers + count));
@@ -285,6 +291,39 @@ void ClientCalcDamageValues::Push(const int32_t skill_id,
 }
 
 void ClientCalcDamageValues::ExpectAcknowledgement() { PushMarkers(1); }
+
+void ClientCalcDamageValues::ExpectAcknowledgement(
+    const stat::TemporaryStatChanges& before,
+    const std::chrono::steady_clock::time_point now) {
+  if (count_ == pending_.size()) {
+    PushMarkers(1);
+    return;
+  }
+  PushPending({.markers = 1, .has_before = true, .before_at = now});
+  before_[(head_ + count_ - 1) % before_.size()] = before;
+}
+
+bool ClientCalcDamageValues::HoldsBeforeAt(
+    const size_t index,
+    const std::chrono::steady_clock::time_point since) const {
+  return index < count_ && At(index).has_before && At(index).before_at >= since;
+}
+
+bool ClientCalcDamageValues::IsBareMarkerAt(
+    const size_t index,
+    const std::chrono::steady_clock::time_point since) const {
+  return index < count_ && At(index).markers != 0 &&
+         !HoldsBeforeAt(index, since);
+}
+
+void ClientCalcDamageValues::ForgetBefore(
+    const stat::CharacterTemporaryStat stat) {
+  for (size_t index = 0; index < count_; ++index) {
+    if (At(index).has_before && BeforeAt(index).Find(stat) != nullptr) {
+      At(index).has_before = false;
+    }
+  }
+}
 
 void ClientCalcDamageValues::ApplyAtSetField(const int32_t skill_id,
                                              const Values& values,
@@ -465,6 +504,32 @@ std::span<const uint16_t> SkillEventHookCopy::hooks() const {
     return std::span(inline_).first(count_);
   }
   return spilled_;
+}
+
+namespace {
+
+std::vector<int32_t>& MigratedSkillValueSkills() {
+  static std::vector<int32_t> skills;
+  return skills;
+}
+
+}  // namespace
+
+void RegisterMigratedSkillValues(const int32_t skill_id) {
+  MigratedSkillValueSkills().push_back(skill_id);
+}
+
+SkillValues CopyMigratedSkillValues(const SkillValues& all) {
+  SkillValues kept;
+  for (const int32_t skill_id : MigratedSkillValueSkills()) {
+    if (!all.Has(skill_id)) {
+      continue;
+    }
+    for (size_t index = 0; index < kSkillValueCount; ++index) {
+      std::ignore = kept.Set(skill_id, index, all.Get(skill_id, index));
+    }
+  }
+  return kept;
 }
 
 void RegisterSkillEvent(const int32_t skill_id, const SkillEvent event,

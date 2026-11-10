@@ -2,6 +2,7 @@
 #define LONEMS_GAME_SKILL_SKILL_EVENT_H_
 
 #include <array>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -422,6 +423,9 @@ class ClientCalcDamageValues {
   void Push(int32_t skill_id, const Values& values);
   // One CP 255 that changes no value: an LP 45 or LP 46 IsCalcDamageStat flag
   void ExpectAcknowledgement();
+  // The same, with the entries as they were before that LP 45 or LP 46
+  void ExpectAcknowledgement(const stat::TemporaryStatChanges& before,
+                             std::chrono::steady_clock::time_point now);
   // SetField with CharacterData: the client applies before any attack. A
   // set that differs from the old one costs a CP 255, which the marker eats
   void ApplyAtSetField(int32_t skill_id, const Values& values, bool changed);
@@ -437,6 +441,17 @@ class ClientCalcDamageValues {
   [[nodiscard]] size_t pending_acknowledgements() const;
   // The entry at index holds a set no attack proved yet
   [[nodiscard]] bool HoldsValuesAt(size_t index) const;
+  // An LP 45 or LP 46 queued at or after since with its earlier entries
+  [[nodiscard]] bool HoldsBeforeAt(
+      size_t index, std::chrono::steady_clock::time_point since) const;
+  [[nodiscard]] const stat::TemporaryStatChanges& BeforeAt(size_t index) const {
+    return before_[(head_ + index) % before_.size()];
+  }
+  // The entry at index is an LP 45 or LP 46 that is not HoldsBeforeAt
+  [[nodiscard]] bool IsBareMarkerAt(
+      size_t index, std::chrono::steady_clock::time_point since) const;
+  // Drops the earlier entries of every pending change of stat
+  void ForgetBefore(stat::CharacterTemporaryStat stat);
   // applied() with the first depth sets that no attack proved on top
   void AppliedAt(size_t depth, SkillValues& out) const;
   // An attack matched the client with the first depth sets applied
@@ -458,6 +473,9 @@ class ClientCalcDamageValues {
     bool proven = false;
     // The CP 255s it takes and changes nothing with, 0 for a set
     uint32_t markers = 0;
+    // before_ holds this marker's earlier entries, so it never joins another
+    bool has_before = false;
+    std::chrono::steady_clock::time_point before_at;
   };
   struct Step {
     PendingValues pending;
@@ -479,6 +497,8 @@ class ClientCalcDamageValues {
 
   SkillValues applied_;
   std::array<PendingValues, kMaxPendingCalcDamageValues> pending_{};
+  // By pending_ slot, read only while its has_before is set
+  std::array<stat::TemporaryStatChanges, kMaxPendingCalcDamageValues> before_{};
   size_t head_ = 0;
   size_t count_ = 0;
   std::array<Step, kMaxSkillValueSkills> steps_{};
@@ -523,6 +543,10 @@ class SkillEventHookCopy {
 void RegisterSkillEvent(int32_t skill_id, SkillEvent event,
                         SkillEventHook hook);
 void RegisterPassiveSkillGate(int32_t skill_id, PassiveSkillGate gate);
+// Static init only: the skill's SkillValues ride a channel or shop move
+void RegisterMigratedSkillValues(int32_t skill_id);
+// The values of the registered skills among all, for the migration ticket
+[[nodiscard]] SkillValues CopyMigratedSkillValues(const SkillValues& all);
 // Sorts the tables. False on a duplicate or an id Skill.wz lacks
 [[nodiscard]] bool FreezeSkillEvents();
 // nullptr when the skill's level data always applies
@@ -574,6 +598,16 @@ class TemporaryStatEndWatch {
       [[maybe_unused]] ::lonems::game::skill::SkillEventData& event)
 #define LONEMS_SKILL_EVENT(skill_id, skill_event) \
   LONEMS_SKILL_EVENT_IMPL(skill_id, skill_event, __COUNTER__)
+
+#define LONEMS_MIGRATED_SKILL_VALUES_IMPL(skill_id, counter)    \
+  [[maybe_unused]] static const bool LONEMS_SKILL_EVENT_CONCAT( \
+      kLoneMSMigratedSkillValuesRegistered, counter) = [] {     \
+    ::lonems::game::skill::RegisterMigratedSkillValues(         \
+        ::lonems::game::skill::SkillIdValue(skill_id));         \
+    return true;                                                \
+  }()
+#define LONEMS_MIGRATED_SKILL_VALUES(skill_id) \
+  LONEMS_MIGRATED_SKILL_VALUES_IMPL(skill_id, __COUNTER__)
 
 #define LONEMS_PASSIVE_SKILL_GATE_IMPL(skill_id, counter)                 \
   static bool LONEMS_SKILL_EVENT_CONCAT(LoneMSPassiveSkillGate, counter)( \

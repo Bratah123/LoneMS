@@ -98,7 +98,7 @@ struct AttackRequest {
   uint32_t keydown = 0;
   uint32_t grenade = 0;
   uint8_t zero_tag = 0;
-  // 0 on the user's own attack. A clone repeat's value is still untraced
+  // The repeating clone's summon skill id (14111024), 0 on the user's own
   uint32_t by_summoned_id = 0;
   uint8_t option = 0;
   uint8_t option2 = 0;
@@ -626,8 +626,10 @@ enum class ReplayVariantKind : uint8_t {
   kAppliedValues,
   // The sets the last CP 255s acknowledged were not applied yet
   kStepBack,
-  // A clone summon repeating the user's attack, tag its object id
-  kCloneOf,
+  // Only the first tag LP 45 / 46 and sets waiting for a CP 255 were applied
+  kTemporaryAcknowledged,
+  // The GuidedBullet mark was still on the mob it marked before
+  kGuidedBulletBefore,
 };
 
 // What one attack did to one live target

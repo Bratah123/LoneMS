@@ -217,7 +217,9 @@ LONEMS_SKILL_HANDLER(SkillId::kCannonShooter3LuckOfTheDie) {
   if (field == nullptr) {
     return;
   }
-  CastDice(user, skill, level, {.first = RollDiceFace(*field, 0)});
+  CastDice(user, skill, level,
+           {.first = RollDiceFace(*field, skill.GetLevelData(level),
+                                  DiceCount::kOne, 0)});
 }
 
 // Its text: a burn for dotTime, and z% more damage taken

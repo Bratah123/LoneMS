@@ -405,6 +405,10 @@ class SkillEntry {
   [[nodiscard]] int32_t add_attack_type() const { return add_attack_type_; }
   // addAttack/isAuto, ADDATTACKINFO +44: the client fires it, no key press
   [[nodiscard]] bool add_attack_is_auto() const { return add_attack_is_auto_; }
+  // addAttack/permitTime: the ms the armed add attack may still be used
+  [[nodiscard]] int32_t add_attack_permit_time() const {
+    return add_attack_permit_time_;
+  }
   // CSkillInfo::LoadSkill 0xCCBC8A ZERO_SKILL_INFO: 0 Alpha, 1 Beta column
   [[nodiscard]] int32_t zero_category_index() const {
     return zero_category_index_;
@@ -487,6 +491,7 @@ class SkillEntry {
   int32_t add_attack_skill_ = 0;
   int32_t add_attack_type_ = 0;
   bool add_attack_is_auto_ = false;
+  int32_t add_attack_permit_time_ = 0;
   int32_t zero_category_index_ = 0;
   int32_t normal_gauge_ = 0;
   int32_t command_gauge_ = 0;

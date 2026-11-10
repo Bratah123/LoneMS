@@ -407,6 +407,7 @@ void ChannelServer::EnterGame(const std::shared_ptr<net::ClientSocket>& socket,
       std::move(load->character), load->key_mapped,
       std::move(load->temporary_stats));
   user->set_carried_familiar_id(load->summoned_familiar_id);
+  user->RestoreSkillValues(load->skill_values);
   user->set_client_identity(ticket.identity);
   user->set_item_sn_allocator(item_sn_allocator_.get());
   user->set_reward_box_giver(&reward_box_giver_);
@@ -494,7 +495,8 @@ bool ChannelServer::MigrateUser(user::User& user, MigrationTicket ticket) {
                               .key_mapped = user.key_mapped(),
                               .account = user.account(),
                               .temporary_stats = user.TakeTemporaryStats(),
-                              .summoned_familiar_id = familiar_id};
+                              .summoned_familiar_id = familiar_id,
+                              .skill_values = user.TakeMigratedSkillValues()};
   user.set_state(user::UserState::kMigrated);
   if (!migrations_.Issue(ticket)) {
     util::LogError("[{}] No migration ticket left for character {}.", name(),

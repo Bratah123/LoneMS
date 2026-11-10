@@ -43,6 +43,8 @@ constexpr auto kScurvySummonsCrew = std::to_array<SkillId>({
 });
 // The 5201012 SkillValues slot, the crew member the last cast made
 constexpr size_t kLastScurvyCrewValue = 0;
+// The 5201011 SkillValues slot, the steady ms of the last Wings jump
+constexpr size_t kWingsJumpTimeValue = 0;
 
 }  // namespace
 
@@ -126,6 +128,26 @@ LONEMS_SKILL_HANDLER(SkillId::kGunslingerInfinityBlast) {
                              item_id - constants::kInfinityBlastItemBase, skill,
                              level, stat::TemporaryStatClock::now());
   user.SetTemporaryStat(std::span(&blast, 1));
+}
+
+// DoActiveSkill_BoundJump 0x1548787 sends it once per jump chain
+LONEMS_SKILL_HANDLER(SkillId::kGunslingerWings1011) {
+  std::ignore = user.SetSkillValue(skill.skill_id(), kWingsJumpTimeValue,
+                                   util::NowSteadyMillis());
+}
+
+// TryDoingWings 0x14AB180 glides only while the jump's add attack is armed
+LONEMS_SKILL_USE_GATE(SkillId::kGunslingerWings1005) {
+  const int32_t jump_id = SkillIdValue(SkillId::kGunslingerWings1011);
+  const wz::SkillEntry* jump = wz::SkillInfo::Get().GetSkill(jump_id);
+  const int64_t jumped = user.skill_values().Get(jump_id, kWingsJumpTimeValue);
+  const int64_t permit =
+      int64_t{jump != nullptr ? jump->add_attack_permit_time() : 0} +
+      constants::kWingsGlideSlack.count();
+  if (jumped == 0 || util::NowSteadyMillis() - jumped > permit) {
+    return std::string_view("no Wings jump armed the glide");
+  }
+  return std::nullopt;
 }
 
 // TryDoingWings 0x14AB180 glides on the client, no stat

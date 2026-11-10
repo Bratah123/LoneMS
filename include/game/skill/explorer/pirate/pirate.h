@@ -25,9 +25,13 @@ struct DiceRoll {
   int32_t second = 0;
 };
 
-// A face 1-6, or 4-6 when the enhance prop roll passes
+// How many dice a cast throws, which picks the level data's weight keys
+enum class DiceCount : uint8_t { kOne, kTwo };
+
+// A face 1-6 by the level data's weights, 4-6 when the enhance prop passes
 [[nodiscard]] int32_t RollDiceFace(const field::Field& field,
-                                   int32_t enhance_prop);
+                                   const wz::SkillLevelData& data,
+                                   DiceCount dice, int32_t enhance_prop);
 
 // Dice with its DiceInfo, then each face as UserEffect type 5 to all
 void CastDice(user::User& user, const wz::SkillEntry& skill, int32_t level,

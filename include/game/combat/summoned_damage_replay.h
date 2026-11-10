@@ -74,6 +74,8 @@ struct SummonedReplayInput {
   const stat::EquipUpgradeCounts* equip_upgrade = nullptr;
   // Why no target of this attack is replayed, kExact when they may be
   CalcDamageSupport support = CalcDamageSupport::kExact;
+  // The mob the owner's GuidedBullet marked before, tried after a mismatch
+  int32_t guided_bullet_before = kGuidedBulletAsLive;
 };
 
 // Every input of one CP 503 of summoned, as its owner's client computes it
@@ -88,10 +90,10 @@ struct SummonedReplayInput {
 [[nodiscard]] CalcDamageSupport GetSummonedReplaySupport(
     const SummonedReplayInput& input, const ReplayTarget& target);
 // The lines TryDoingAttack gives one packet target, from its blocks
-void ReplaySummonedTargetLines(const SummonedReplayInput& input,
-                               std::span<const CalcDamageRandoms> blocks,
-                               const ReplayTarget& target,
-                               std::span<int32_t> out);
+void ReplaySummonedTargetLines(
+    const SummonedReplayInput& input, std::span<const CalcDamageRandoms> blocks,
+    const ReplayTarget& target, std::span<int32_t> out,
+    int32_t guided_bullet_before = kGuidedBulletAsLive);
 // The most each unmatched line of target deals: the bound or a forced line
 void GetSummonedFallbackLineBounds(const SummonedReplayInput& input,
                                    const ReplayTarget& target,

@@ -76,7 +76,9 @@ LONEMS_SKILL_HANDLER(SkillId::kBuccaneerRollOfTheDice) {
   if (field == nullptr) {
     return;
   }
-  CastDice(user, skill, level, {.first = RollDiceFace(*field, 0)});
+  CastDice(user, skill, level,
+           {.first = RollDiceFace(*field, skill.GetLevelData(level),
+                                  DiceCount::kOne, 0)});
 }
 
 // SetDamaged 0x150A9F0 cuts damage by DamageReduce n percent

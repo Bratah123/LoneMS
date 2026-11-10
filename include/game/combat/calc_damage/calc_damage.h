@@ -491,6 +491,9 @@ struct MDamageMob {
   int32_t dark_lightning_owner_character_id = 0;
 };
 
+// MDamageInput::guided_bullet_before when the mark is the live one
+inline constexpr int32_t kGuidedBulletAsLive = -1;
+
 // What MDamageForPvM reads that the shared inputs do not carry
 struct MDamageInput {
   // nWeaponItemID, for CItemInfo::GetEquipElemIncRate 0x985E60
@@ -506,6 +509,8 @@ struct MDamageInput {
   // The GuidedBullet two-state stat and the mob it marks
   bool guided_bullet = false;
   int32_t guided_bullet_mob_id = 0;
+  // A replay input: the object id the mark is tried on instead, 0 for none
+  int32_t guided_bullet_before = kGuidedBulletAsLive;
   // The u8 flags the sender passes: 1 Larkness lines, 2 the mix rate
   int32_t larkness_flags = 0;
   CalcDamageAdditional additional;

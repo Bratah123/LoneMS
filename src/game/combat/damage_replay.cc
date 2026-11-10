@@ -315,7 +315,10 @@ bool IsFrozenByComboTempest(const CalcDamageMob& mob) {
 }
 
 // Writes a variant's inputs over a copy of the base input
-void ApplyVariant(AttackReplayInput& scratch, const ReplayVariant& variant) {
+void ApplyVariant(AttackReplayInput& scratch, const AttackReplayInput& base,
+                  const ReplayVariant& variant) {
+  scratch.user = variant.user != nullptr ? *variant.user : base.user;
+  scratch.magic_input.guided_bullet_before = variant.guided_bullet_before;
   scratch.user.reincarnation = variant.reincarnation;
   scratch.user.total_mad = variant.total_mad;
   scratch.attack.dragon_fury = variant.dragon_fury;
@@ -753,6 +756,7 @@ AttackReplayInput MakeAttackReplayInput(
   input.count = count;
   input.final_attack_source_skill = session.final_attack_source_skill;
   input.attack.shadow_partner = count.shadow_partner;
+  input.attack.clone_skill_id = static_cast<int32_t>(request.by_summoned_id);
   input.attack.attack_count = count.attack_count;
   const auto lines = static_cast<size_t>(count.lines);
   // 0x15006D5 appends Mana Burn's line only after the formula's call
@@ -838,7 +842,9 @@ bool AddReplayVariant(AttackReplayInput& input, const ReplayVariant& variant) {
     return other.reincarnation == variant.reincarnation &&
            other.dragon_fury == variant.dragon_fury &&
            other.total_mad == variant.total_mad &&
-           other.clone_skill_id == variant.clone_skill_id;
+           other.clone_skill_id == variant.clone_skill_id &&
+           other.guided_bullet_before == variant.guided_bullet_before &&
+           other.user == variant.user;
   };
   if (input.variant_count == input.variants.size() ||
       same_inputs(MakeBaseVariant(input, ReplayVariantKind::kBase, 0)) ||
@@ -857,8 +863,10 @@ std::string_view ReplayVariantKindName(const ReplayVariantKind kind) {
       return "applied values";
     case ReplayVariantKind::kStepBack:
       return "step back";
-    case ReplayVariantKind::kCloneOf:
-      return "clone";
+    case ReplayVariantKind::kTemporaryAcknowledged:
+      return "temporary acknowledged";
+    case ReplayVariantKind::kGuidedBulletBefore:
+      return "guided bullet before";
   }
   return "unknown";
 }
@@ -970,7 +978,9 @@ void MakeReplayTargetInputs(const ReplayTarget& target,
   extra.mob_zone = target.mob_zone;
   extra.in_mob_zone_state = target.in_mob_zone_state;
   // PDamageForPvM: ApplyGuidedBulletDamage 0xD08120 == the target's object id
-  extra.guided_bullet = target.guided_bullet;
+  extra.guided_bullet = base.guided_bullet_before == kGuidedBulletAsLive
+                            ? target.guided_bullet
+                            : base.guided_bullet_before == mob.mob_id;
   extra.guided_bullet_mob_id = mob.mob_id;
   if (const wz::MobTemplate* mob_template =
           wz::MobInfo::Get().GetMobTemplate(mob.template_id);
@@ -1303,7 +1313,7 @@ std::optional<size_t> DamageReplay::MatchAny(
     return std::nullopt;
   }
   for (size_t index = 0; index < input.variant_count; ++index) {
-    ApplyVariant(*scratch, input.variants[index]);
+    ApplyVariant(*scratch, input, input.variants[index]);
     trial = start;
     if (!Match(*scratch, blocks, checks, lines, trial)) {
       return index + 1;
@@ -1538,7 +1548,7 @@ void DamageReplay::CheckVariantsOnMatch(
     if (!input.variants[index].check_on_match) {
       continue;
     }
-    ApplyVariant(scratch, input.variants[index]);
+    ApplyVariant(scratch, input, input.variants[index]);
     Trial trial = StartTrial();
     if (Match(scratch, blocks, checks, lines, trial)) {
       replay.ruled_out |= 1U << index;

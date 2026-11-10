@@ -1,6 +1,8 @@
 #include "game/skill/explorer/pirate/pirate.h"
 
+#include <algorithm>
 #include <array>
+#include <atomic>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -19,6 +21,8 @@
 #include "game/stat/temporary_stat.h"
 #include "net/packets/user/user_packet.h"
 #include "user/user.h"
+#include "util/log.h"
+#include "util/numeric.h"
 #include "util/rng.h"
 #include "wz/skill_info.h"
 
@@ -36,7 +40,54 @@ constexpr int32_t kLuckyDiceFace = 7;
 constexpr size_t kForcedDoubleValue = 0;
 // SetToolTip_Skill 0x1390892 reads two dice as n / 10 and n % 10
 constexpr int32_t kTwoDiceFirstFaceScale = 10;
-constexpr int32_t kDoubledDiceFace = 2;
+
+using DiceFaceWeights = std::array<int32_t, kDiceFaces>;
+
+// u, v, w and x read as a percent per face, which no client code reads
+[[nodiscard]] DiceFaceWeights GetDiceFaceWeights(const wz::SkillLevelData& data,
+                                                 const DiceCount dice) {
+  const DiceFaceWeights weights =
+      dice == DiceCount::kOne ? DiceFaceWeights{data.u(), data.u(), data.u(),
+                                                data.v(), data.v(), data.w()}
+                              : DiceFaceWeights{data.u(), data.v(), data.v(),
+                                                data.w(), data.w(), data.x()};
+  int32_t total = 0;
+  for (const int32_t weight : weights) {
+    total += std::max(weight, 0);
+  }
+  if (total == util::kPercent32 &&
+      std::ranges::none_of(weights, [](int32_t w) { return w < 0; })) {
+    return weights;
+  }
+  static std::atomic_flag logged;
+  if (!logged.test_and_set()) {
+    util::LogWarn("[Skill] dice weights sum to {}, faces rolled evenly", total);
+  }
+  DiceFaceWeights even{};
+  even.fill(1);
+  return even;
+}
+
+// One of the faces first to 6, each by its weight
+[[nodiscard]] int32_t RollWeightedFace(util::Rng& rng,
+                                       const DiceFaceWeights& weights,
+                                       const int32_t first) {
+  int32_t total = 0;
+  for (int32_t face = first; face <= kDiceFaces; ++face) {
+    total += weights[static_cast<size_t>(face - 1)];
+  }
+  if (total <= 0) {
+    return rng.NextInt(first, kDiceFaces);
+  }
+  int32_t roll = rng.NextInt(1, total);
+  for (int32_t face = first; face < kDiceFaces; ++face) {
+    roll -= weights[static_cast<size_t>(face - 1)];
+    if (roll <= 0) {
+      return face;
+    }
+  }
+  return kDiceFaces;
+}
 
 enum class DiceFace : int32_t {
   kPdd = 2,
@@ -49,10 +100,10 @@ enum class DiceFace : int32_t {
 
 // The UpdatePassiveSkillData slots each face's tooltip reads (0x1390892)
 void AddDiceFace(stat::DiceInfo& info, const wz::SkillLevelData& data,
-                 const int32_t face, const int32_t times) {
-  const auto add = [&info, times](const DiceInfoSlot slot,
+                 const int32_t face, const int32_t bonus) {
+  const auto add = [&info, bonus](const DiceInfoSlot slot,
                                   const int32_t value) {
-    info.Set(slot, info.Get(slot) + (value * times));
+    info.Set(slot, info.Get(slot) + value + bonus);
   };
   switch (static_cast<DiceFace>(face)) {
     case DiceFace::kPdd:
@@ -111,15 +162,15 @@ void ShowSkillAffectedSelect(
   }
 }
 
-int32_t RollDiceFace(const field::Field& field, const int32_t enhance_prop) {
+int32_t RollDiceFace(const field::Field& field, const wz::SkillLevelData& data,
+                     const DiceCount dice, const int32_t enhance_prop) {
   util::Rng* rng = field.rng();
   if (rng == nullptr) {
     return 1;
   }
-  if (enhance_prop > 0 && RollSkillProp(field, enhance_prop)) {
-    return rng->NextInt(kFirstEnhancedDiceFace, kDiceFaces);
-  }
-  return rng->NextInt(1, kDiceFaces);
+  const DiceFaceWeights weights = GetDiceFaceWeights(data, dice);
+  const bool enhanced = enhance_prop > 0 && RollSkillProp(field, enhance_prop);
+  return RollWeightedFace(*rng, weights, enhanced ? kFirstEnhancedDiceFace : 1);
 }
 
 void CastDice(user::User& user, const wz::SkillEntry& skill,
@@ -129,11 +180,11 @@ void CastDice(user::User& user, const wz::SkillEntry& skill,
   const bool doubled = two_dice && roll.first == roll.second;
   stat::DiceInfo info;
   if (doubled) {
-    AddDiceFace(info, data, roll.first, kDoubledDiceFace);
+    AddDiceFace(info, data, roll.first, constants::kDoubleDiceBonus);
   } else {
-    AddDiceFace(info, data, roll.first, 1);
+    AddDiceFace(info, data, roll.first, 0);
     if (two_dice) {
-      AddDiceFace(info, data, roll.second, 1);
+      AddDiceFace(info, data, roll.second, 0);
     }
   }
   const int32_t value =
@@ -164,12 +215,13 @@ namespace {
 
 // Its text: Addition adds a 7, Enhance makes 4-6 likelier
 [[nodiscard]] int32_t RollDoubleDownFace(const field::Field& field,
+                                         const wz::SkillLevelData& data,
                                          const int32_t addition_prop,
                                          const int32_t enhance_prop) {
   if (addition_prop > 0 && RollSkillProp(field, addition_prop)) {
     return kLuckyDiceFace;
   }
-  return RollDiceFace(field, enhance_prop);
+  return RollDiceFace(field, data, DiceCount::kTwo, enhance_prop);
 }
 
 void RollDoubleDown(user::User& user, const wz::SkillEntry& skill,
@@ -185,18 +237,20 @@ void RollDoubleDown(user::User& user, const wz::SkillEntry& skill,
       hypers ? LearnedProp(user, hypers->saving_grace) : 0;
   const bool forced =
       user.skill_values().Get(skill.skill_id(), kForcedDoubleValue) != 0;
-  DiceRoll roll{.first = RollDoubleDownFace(*field, addition, enhance)};
+  const wz::SkillLevelData data = skill.GetLevelData(level);
+  DiceRoll roll{.first = RollDoubleDownFace(*field, data, addition, enhance)};
   if (forced) {
     std::ignore =
         user.SetSkillValue(skill.skill_id(), kForcedDoubleValue, int64_t{0});
     if (roll.first < kFirstEnhancedDiceFace) {
-      roll.first = RollDiceFace(*field, kSkillPropAlways);
+      roll.first =
+          RollDiceFace(*field, data, DiceCount::kTwo, kSkillPropAlways);
     }
     roll.second = roll.first;
-  } else if (RollSkillProp(*field, skill.GetLevelData(level).prop())) {
+  } else if (RollSkillProp(*field, data.prop())) {
     roll.second = roll.first;
   } else {
-    roll.second = RollDoubleDownFace(*field, addition, enhance);
+    roll.second = RollDoubleDownFace(*field, data, addition, enhance);
     if (roll.second == roll.first) {
       roll.second = RollOtherFace(*field, roll.first);
     }

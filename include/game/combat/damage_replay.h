@@ -116,8 +116,18 @@ struct ReplayVariant {
   int32_t total_mad = 0;
   // pCalcDamageInfo +16
   int32_t clone_skill_id = 0;
+  // MDamageInput::guided_bullet_before
+  int32_t guided_bullet_before = kGuidedBulletAsLive;
+  // The attacker rebuilt from earlier temporary stats, nullptr for the live one
+  const CalcDamageUser* user = nullptr;
   // Also tried when the base matches, to learn whether the two differ
   bool check_on_match = false;
+};
+
+// One client state behind the server: its temporary stats and attacker
+struct TemporaryReplayState {
+  stat::TemporaryStats temporary;
+  CalcDamageUser user;
 };
 
 // What P/MDamageForPvM read for one attack, built from the live character

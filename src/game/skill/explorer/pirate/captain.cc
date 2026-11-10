@@ -11,6 +11,7 @@
 
 #include "game/combat/attack_handler.h"
 #include "game/combat/combat.h"
+#include "game/constants/skill_constants.h"
 #include "game/field/field.h"
 #include "game/field/pool/mob_pool.h"
 #include "game/field/pool/user_pool.h"
@@ -41,6 +42,8 @@ using stat::CharacterTemporaryStat;
 constexpr size_t kRevengeReadyValue = 0;
 // 0x154D0AB: Quickdraw may be cast only while QuickDraw n is this
 constexpr int32_t kQuickDrawReady = 1;
+// The 5221021 SkillValues slot, the steady ms the armed bonus was spent
+constexpr size_t kQuickDrawSpendTimeValue = 0;
 
 void ResetGuidedBullet(user::User& user) {
   if (user.temporary_stats().IsSet(CharacterTemporaryStat::kGuidedBullet)) {
@@ -66,6 +69,9 @@ LONEMS_SKILL_HANDLER(SkillId::kCaptainDoubleDown) {
                   .addition = SkillId::kCaptainDoubleDownAddition,
                   .enhance = SkillId::kCaptainDoubleDownEnhance});
 }
+
+// The ready time outlives a channel change, so a hop buys no second proc
+LONEMS_MIGRATED_SKILL_VALUES(SkillId::kCaptainPirateRevenge);
 
 // Its text: on prop, IndieDamR for time, at most once per x seconds
 LONEMS_SKILL_EVENT(SkillId::kCaptainPirateRevenge, SkillEvent::kHit) {
@@ -158,6 +164,7 @@ LONEMS_SKILL_HANDLER(SkillId::kCaptainQuickdraw) {
       skill, level, now);
   HoldUntilToggledOff(armed, now);
   user.SetTemporaryStat(std::span(&armed, 1));
+  user.ClearSkillValues(skill.skill_id());
 }
 
 // Its text: an attack readies it on prop, the next skill attack spends it
@@ -169,17 +176,30 @@ LONEMS_SKILL_EVENT(SkillId::kCaptainQuickdraw, SkillEvent::kAttackResolved) {
   }
   const int32_t quick_draw =
       user.temporary_stats().GetValue(CharacterTemporaryStat::kQuickDraw);
-  if (quick_draw > kQuickDrawReady) {
-    if (attack.skill_id != 0) {
-      user.ResetTemporaryStat(skill.skill_id());
-    }
-    return;
-  }
   const bool hit =
       std::ranges::any_of(attack.result->target_list(),
                           [](const combat::AttackTargetResult& target) {
                             return target.damage > 0;
                           });
+  const int64_t now_ms = util::NowSteadyMillis();
+  if (quick_draw > kQuickDrawReady) {
+    // A shot matched from before an LP 45 / 46 was not boosted yet
+    const bool boosted = attack.result->variant_kind !=
+                         combat::ReplayVariantKind::kTemporaryAcknowledged;
+    if (attack.skill_id != 0 && hit && boosted) {
+      user.ResetTemporaryStat(skill.skill_id());
+      std::ignore = user.SetSkillValue(skill.skill_id(),
+                                       kQuickDrawSpendTimeValue, now_ms);
+    }
+    return;
+  }
+  const int64_t spent =
+      user.skill_values().Get(skill.skill_id(), kQuickDrawSpendTimeValue);
+  if (spent != 0 && now_ms - spent > constants::kQuickDrawSpendGrace.count()) {
+    user.mutable_client_calc_damage_values().ForgetBefore(
+        CharacterTemporaryStat::kQuickDraw);
+    user.ClearSkillValues(skill.skill_id());
+  }
   if (quick_draw != 0 || !hit ||
       !RollSkillProp(*field, skill.GetLevelData(level).prop())) {
     return;

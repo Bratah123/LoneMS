@@ -808,9 +808,8 @@ std::optional<combat::AttackResult> Field::OnUserAttack(
     }
   }
   if (!request.area_dot) {
-    ApplyCounterDamage(
-        user, request, std::span(counters).first(counter_count),
-        replay.variant_kind == combat::ReplayVariantKind::kCloneOf);
+    ApplyCounterDamage(user, request, std::span(counters).first(counter_count),
+                       request.by_summoned_id != 0);
   }
   return result;
 }

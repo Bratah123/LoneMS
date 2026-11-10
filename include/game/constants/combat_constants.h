@@ -103,6 +103,12 @@ inline constexpr size_t kDamageReplayAheadBlocks = 64;
 inline constexpr size_t kMaxDamageReplayCandidates = 16;
 // Other client states one attack is replayed against after the base
 inline constexpr size_t kMaxReplayVariants = 6;
+// Replay variants that rebuild the attacker from earlier temporary stats
+inline constexpr size_t kMaxTemporaryReplayVariants = 3;
+// How long an unacknowledged LP 45 / 46 keeps its earlier state for the replay
+inline constexpr std::chrono::milliseconds kTemporaryBeforeLifetime{2000};
+// How long the mob a GuidedBullet marked before is offered to the replay
+inline constexpr std::chrono::milliseconds kGuidedBulletStepWindow{1500};
 // A user's stream is searched at most this often
 inline constexpr std::chrono::milliseconds kDamageReplaySearchInterval{500};
 // Mismatched attacks in a row after which the stream counts as lost

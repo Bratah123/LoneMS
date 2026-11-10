@@ -416,6 +416,15 @@ LONEMS_SKILL_EVENT(SkillId::kNightWalkerDarkElemental,
   if (!IsThrowingStarSkill(attack.skill_id)) {
     return;
   }
+  const stat::LearnedSkill bat = user.GetLearnedSkill(kShadowBatSkill);
+  // A killing hit still counts toward the next bat
+  if (bat.learned() &&
+      std::ranges::any_of(attack.result->target_list(),
+                          [](const combat::AttackTargetResult& target) {
+                            return target.damage > 0;
+                          })) {
+    CountShadowBatHit(user, bat.data());
+  }
   const combat::AttackResult live = LiveDamagedTargets(*attack.result);
   if (live.target_count == 0) {
     return;
@@ -424,13 +433,9 @@ LONEMS_SKILL_EVENT(SkillId::kNightWalkerDarkElemental,
   const size_t marks =
       ApplyDarknessMarks(user, live, *attack.request, dominion);
   AddVitalitySiphon(user, marks, dominion);
-  const stat::LearnedSkill bat = user.GetLearnedSkill(kShadowBatSkill);
-  if (!bat.learned()) {
-    return;
+  if (bat.learned()) {
+    TryConvertShadowBat(user, live, bat.data());
   }
-  const wz::SkillLevelData bat_data = bat.data();
-  CountShadowBatHit(user, bat_data);
-  TryConvertShadowBat(user, live, bat_data);
 }
 
 // The client tests ElementDarkness n only for nonzero

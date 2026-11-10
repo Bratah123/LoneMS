@@ -239,6 +239,12 @@ constexpr std::array<Cts, 135> kCalcDamageStatList = {
     Cts::kEnergyCharged};
 constexpr CharacterTemporaryStatFlag kCalcDamageStats =
     MakeFlag(kCalcDamageStatList);
+// The CP 255 stats and the guided mark, which no CP 255 acknowledges
+constexpr CharacterTemporaryStatFlag kWatchedStats = [] {
+  CharacterTemporaryStatFlag stats = kCalcDamageStats;
+  stats.Set(Cts::kGuidedBullet);
+  return stats;
+}();
 // The stats SecondaryStat::CheckByTime 0x41FC80 ends by their t
 constexpr std::array<Cts, 46> kCheckByTimeStatList = {
     Cts::kStun,
@@ -531,6 +537,40 @@ bool IsCalcDamageStat(const CharacterTemporaryStatFlag& flag) {
   return Intersects(flag, kCalcDamageStats);
 }
 
+namespace {
+
+// CTS 45's plain n is what +2142 reads (0x14D0A7A), so it keeps one entry
+[[nodiscard]] bool IsKeyedByReason(const CharacterTemporaryStat stat) {
+  return IsIndieTempStat(stat) && stat != Cts::kIndieAllSkill;
+}
+
+}  // namespace
+
+CharacterTemporaryStatFlag WatchedTemporaryStatFlag(
+    const CharacterTemporaryStatFlag& flag) {
+  CharacterTemporaryStatFlag watched = flag;
+  watched &= kWatchedStats;
+  return watched;
+}
+
+const TemporaryStatBefore* TemporaryStatChanges::Find(
+    const CharacterTemporaryStat stat) const {
+  const std::span<const TemporaryStatBefore> held = list();
+  const auto found =
+      std::ranges::find_if(held, [stat](const TemporaryStatBefore& before) {
+        return before.entry.stat == stat;
+      });
+  return found == held.end() ? nullptr : &*found;
+}
+
+CharacterTemporaryStatFlag TemporaryStatChanges::flag() const {
+  CharacterTemporaryStatFlag stats;
+  for (const TemporaryStatBefore& before : list()) {
+    stats.Set(before.entry.stat);
+  }
+  return stats;
+}
+
 CharacterTemporaryStatFlag RemoteTemporaryStatFlag(
     const CharacterTemporaryStatFlag& flag) {
   CharacterTemporaryStatFlag remote = flag;
@@ -595,8 +635,7 @@ CharacterTemporaryStatFlag TemporaryStats::Set(
       continue;
     }
     const bool indie = IsIndieTempStat(entry.stat);
-    // CTS 45's plain n is what +2142 reads (0x14D0A7A), so it keeps one entry
-    const bool by_reason = indie && entry.stat != Cts::kIndieAllSkill;
+    const bool by_reason = IsKeyedByReason(entry.stat);
     const auto found =
         std::ranges::find_if(entries_, [&](const TemporaryStatEntry& held) {
           return held.stat == entry.stat &&
@@ -604,6 +643,7 @@ CharacterTemporaryStatFlag TemporaryStats::Set(
         });
     TemporaryStatEntry* held = nullptr;
     if (found != entries_.end()) {
+      RecordChange(*found, true);
       *found = entry;
       held = &*found;
     } else if (indie && CountEntries(entry.stat) >=
@@ -613,6 +653,7 @@ CharacterTemporaryStatFlag TemporaryStats::Set(
                     constants::kMaxIndieTempStatEntries, entry.reason);
       continue;
     } else {
+      RecordChange(entry, false);
       held = &entries_.emplace_back(entry);
     }
     if (indie) {
@@ -647,6 +688,7 @@ CharacterTemporaryStatFlag TemporaryStats::Erase(
       return false;
     }
     flag.Set(entry.stat);
+    RecordChange(entry, true);
     ended_[ended_next_] = EndedTemporaryStat{.entry = entry, .ended = ended};
     ended_next_ = (ended_next_ + 1) % ended_.size();
     ended_count_ = std::min(ended_count_ + 1, ended_.size());
@@ -666,6 +708,54 @@ CharacterTemporaryStatFlag TemporaryStats::Erase(
     defense_att_ = 0;
   }
   return flag;
+}
+
+void TemporaryStats::RecordChange(const TemporaryStatEntry& entry,
+                                  const bool existed) {
+  if (!kWatchedStats.Test(entry.stat) || changes_.overflow) {
+    return;
+  }
+  const bool by_reason = IsKeyedByReason(entry.stat);
+  const std::span<const TemporaryStatBefore> held = changes_.list();
+  const bool recorded =
+      std::ranges::any_of(held, [&](const TemporaryStatBefore& before) {
+        return before.entry.stat == entry.stat &&
+               (!by_reason || before.entry.reason == entry.reason);
+      });
+  if (recorded) {
+    return;
+  }
+  if (changes_.count == changes_.entries.size()) {
+    changes_.overflow = true;
+    return;
+  }
+  changes_.entries[changes_.count++] =
+      TemporaryStatBefore{.entry = entry, .existed = existed};
+}
+
+TemporaryStatChanges TemporaryStats::TakeChanges() {
+  return std::exchange(changes_, {});
+}
+
+void TemporaryStats::Revert(const TemporaryStatChanges& changes) {
+  expiry_deadlines_dirty_ = true;
+  for (const TemporaryStatBefore& before : changes.list()) {
+    const bool by_reason = IsKeyedByReason(before.entry.stat);
+    const auto found =
+        std::ranges::find_if(entries_, [&](const TemporaryStatEntry& held) {
+          return held.stat == before.entry.stat &&
+                 (!by_reason || held.reason == before.entry.reason);
+        });
+    if (!before.existed) {
+      if (found != entries_.end()) {
+        entries_.erase(found);
+      }
+    } else if (found != entries_.end()) {
+      *found = before.entry;
+    } else {
+      entries_.push_back(before.entry);
+    }
+  }
 }
 
 CharacterTemporaryStatFlag TemporaryStats::ResetStat(

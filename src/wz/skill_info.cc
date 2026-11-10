@@ -322,6 +322,8 @@ SkillInfo SkillInfo::Load(const WzPackage& skill_wz) {
       entry.add_attack_skill_ = skill["addAttack"].GetInt("skill", 0);
       entry.add_attack_type_ = skill["addAttack"].GetInt("type", 0);
       entry.add_attack_is_auto_ = skill["addAttack"].GetInt("isAuto", 0) != 0;
+      entry.add_attack_permit_time_ =
+          skill["addAttack"].GetInt("permitTime", 0);
       entry.zero_category_index_ = skill.GetInt("categoryIndex", 0);
 
       const WzProperty req = skill["req"];

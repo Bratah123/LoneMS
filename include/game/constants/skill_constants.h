@@ -13,6 +13,8 @@ inline constexpr std::chrono::seconds kRegenHealInterval{5};
 inline constexpr size_t kMaxIndieTempStatEntries = 32;
 // Erased temporary stat entries kept for the attack count grace
 inline constexpr size_t kRecentlyEndedTemporaryStats = 16;
+// Changed entries one LP 45 or LP 46 keeps the earlier state of
+inline constexpr size_t kMaxTemporaryStatBefore = 4;
 
 // How far past a party skill's lt / rb a member may stand, since the
 // caster's and the member's server positions lag behind their clients
@@ -155,6 +157,12 @@ inline constexpr size_t kMaxAllyHitSummoned = 16;
 inline constexpr int32_t kShadowStarsItemBase = 2069999;
 // GetProperBulletPosition 0x149618B: 5201008 shoots NoBulletConsume n + this
 inline constexpr int32_t kInfinityBlastItemBase = 2329999;
+// How long after the spend a boosted shot is still the client's own state
+inline constexpr std::chrono::milliseconds kQuickDrawSpendGrace{1000};
+// Latency allowed on top of the Wings jump's permitTime
+inline constexpr std::chrono::milliseconds kWingsGlideSlack{500};
+// What a double adds to its face's value, which no Skill.wz key holds
+inline constexpr int32_t kDoubleDiceBonus = 10;
 // aDiceInfo IMPr on dice face 7, which no Skill.wz key holds
 inline constexpr int32_t kUnknownDiceFaceSevenValue = 20;
 // How long Stun Mastery's stun lasts, which no Skill.wz key holds

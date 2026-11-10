@@ -1,7 +1,6 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
-#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <span>
@@ -12,7 +11,6 @@
 #include "game/combat/combat.h"
 #include "game/constants/skill_constants.h"
 #include "game/field/field.h"
-#include "game/field/pool/user_pool.h"
 #include "game/skill/explorer/explorer.h"
 #include "game/skill/explorer/pirate/infighter.h"
 #include "game/skill/explorer/pirate/pirate.h"

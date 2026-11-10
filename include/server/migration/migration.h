@@ -18,6 +18,7 @@
 #include "client/client_identity.h"
 #include "db/database.h"
 #include "game/character/character_data.h"
+#include "game/skill/skill_event.h"
 #include "game/stat/temporary_stat.h"
 #include "net/packet.h"
 #include "server/login/login_client.h"
@@ -60,6 +61,8 @@ struct CharacterLoad {
   game::stat::TemporaryStats temporary_stats;
   // The familiar a channel or shop move keeps out, 0 for none
   uint32_t summoned_familiar_id = 0;
+  // The session values a class registered to outlive a channel or shop move
+  game::skill::SkillValues skill_values{};
 };
 
 struct CharacterLoading {};

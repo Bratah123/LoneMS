@@ -240,10 +240,13 @@ CalcDamageSupport GetSummonedReplaySupport(const SummonedReplayInput& input,
 void ReplaySummonedTargetLines(const SummonedReplayInput& input,
                                const std::span<const CalcDamageRandoms> blocks,
                                const ReplayTarget& target,
-                               const std::span<int32_t> out) {
+                               const std::span<int32_t> out,
+                               const int32_t guided_bullet_before) {
   CalcDamageMob mob;
   MDamageInput extra;
-  MakeReplayTargetInputs(target, input.magic_input, input.basic, mob, extra);
+  MDamageInput base = input.magic_input;
+  base.guided_bullet_before = guided_bullet_before;
+  MakeReplayTargetInputs(target, base, input.basic, mob, extra);
   const wz::MobTemplate* mob_template =
       wz::MobInfo::Get().GetMobTemplate(mob.template_id);
   for (size_t line = 0; line < out.size(); ++line) {
@@ -377,6 +380,14 @@ bool SummonedDamageReplay::Match(
     ReplaySummonedTargetLines(input, own, *target, out);
     const auto sent =
         std::span(input.request->targets[target->index].damage).first(lines);
+    if (std::ranges::equal(sent, out)) {
+      return true;
+    }
+    if (input.guided_bullet_before == kGuidedBulletAsLive) {
+      return false;
+    }
+    ReplaySummonedTargetLines(input, own, *target, out,
+                              input.guided_bullet_before);
     return std::ranges::equal(sent, out);
   });
 }
