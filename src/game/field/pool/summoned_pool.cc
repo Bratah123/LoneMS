@@ -616,7 +616,8 @@ void SummonedPool::OnAttack(Field& field, user::User& owner,
       return;
     }
     const mob::Mob* mob = field.mob_pool().Find(target.mob_id);
-    if (mob != nullptr && mob->template_id() != target.template_id) {
+    if (mob != nullptr &&
+        !mob->mob_template().IsRefImgMobId(target.template_id)) {
       refuse("a mob of another template");
       return;
     }
@@ -739,6 +740,9 @@ void SummonedPool::OnAttack(Field& field, user::User& owner,
     const mob::Mob* hit = field.mob_pool().Find(target.mob_id);
     const int16_t hit_x = hit == nullptr ? target.mob_x : hit->x();
     const int16_t hit_y = hit == nullptr ? target.mob_y : hit->y();
+    // The sent id may be a changeImg image of the mob's own template
+    const int32_t hit_template_id =
+        hit == nullptr ? target.template_id : hit->template_id();
     const MobDamageOutcome damage = field.DamageMob(
         target.mob_id,
         MobDamageRequest{.attacker = owner.character_id(),
@@ -751,7 +755,7 @@ void SummonedPool::OnAttack(Field& field, user::User& owner,
     }
     result.targets[result.target_count++] =
         combat::AttackTargetResult{.mob_id = target.mob_id,
-                                   .template_id = target.template_id,
+                                   .template_id = hit_template_id,
                                    .damage = damage.dealt,
                                    .killed = damage.killed,
                                    .critical = false,
@@ -775,7 +779,7 @@ void SummonedPool::OnAttack(Field& field, user::User& owner,
 
 std::optional<SummonedDecoyHit> SummonedPool::OnHit(
     const Field& field, const user::User& owner,
-    const summoned::SummonedHitRequest& hit) {
+    const summoned::SummonedHitRequest& hit, const int32_t relay_damage) {
   Summoned* summoned = FindOwnedById(summoned_, owner, hit.summoned_id, "hit");
   if (summoned == nullptr) {
     return std::nullopt;
@@ -834,8 +838,10 @@ std::optional<SummonedDecoyHit> SummonedPool::OnHit(
     }
   }
   if (summoned->TryHit(SummonedClock::now())) {
+    summoned::SummonedHitRequest relayed = hit;
+    relayed.damage = relay_damage;
     field.user_pool().Broadcast(
-        net::packets::summoned::SummonedHit(*summoned, hit), &owner);
+        net::packets::summoned::SummonedHit(*summoned, relayed), &owner);
   }
   return decoy;
 }

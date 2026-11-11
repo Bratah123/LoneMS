@@ -4,6 +4,8 @@
 #include <span>
 #include <string_view>
 
+#include "game/combat/combat.h"
+#include "game/combat/damage_replay.h"
 #include "game/field/field.h"
 #include "game/field/move_path.h"
 #include "game/field/pool/summoned_pool.h"
@@ -55,16 +57,23 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kSummonedHit) {
     LogMalformed(server, client, "summon hit");
     return;
   }
-  // PDamageForMvS 0xD12670 drew one +0x104 random for a mob hit that landed
-  if (hit.attack_index != game::summoned::kSummonedHitNoMob && hit.damage > 0) {
-    client.mutable_mob_hit_replay().DrawUnseenMobDamage();
+  int32_t relay_damage = hit.damage;
+  if (hit.attack_index != game::summoned::kSummonedHitNoMob) {
+    game::combat::HitRequest mob_hit;
+    mob_hit.attack_index = hit.attack_index;
+    mob_hit.damage = hit.damage;
+    mob_hit.template_id = hit.mob_template_id;
+    mob_hit.mob_id = hit.has_mob_id ? hit.mob_id : 0;
+    relay_damage =
+        client.ReplaySummonedHit(mob_hit, std::chrono::steady_clock::now())
+            .RelayDamage(hit.damage);
   }
   game::field::Field* field = client.field();
   if (field == nullptr) {
     return;
   }
   if (const std::optional<game::field::SummonedDecoyHit> decoy =
-          field->summoned_pool().OnHit(*field, client, hit)) {
+          field->summoned_pool().OnHit(*field, client, hit, relay_damage)) {
     client.OnSummonedDecoyHit(*decoy);
   }
 }

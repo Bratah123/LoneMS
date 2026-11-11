@@ -345,6 +345,139 @@ void Mob::OnMove(const int16_t x, const int16_t y, const uint8_t move_action,
   foothold_ = foothold;
 }
 
+std::optional<int32_t> GetMobAttackIndex(const uint8_t move_action) {
+  if (move_action < kFirstMobAttackMoveAction ||
+      move_action > kLastMobAttackMoveAction) {
+    return std::nullopt;
+  }
+  return static_cast<int32_t>(move_action - kFirstMobAttackMoveAction);
+}
+
+void DamageSharingInfo::Init(const int32_t attack_index,
+                             const MobStatClock::time_point end) {
+  attack_index_ = attack_index;
+  end_ = end;
+  share_count_ = 0;
+  inside_count_ = 0;
+}
+
+const DamageSharingInfo::Share* DamageSharingInfo::Find(
+    const uint32_t character_id) const {
+  const std::span<const Share> list = shares();
+  const auto found =
+      std::ranges::find(list, character_id, &Share::character_id);
+  return found == list.end() ? nullptr : &*found;
+}
+
+DamageShareReport DamageSharingInfo::Report(
+    const uint32_t character_id, const bool inside,
+    const MobStatClock::time_point now) {
+  const std::span<Share> list = std::span(shares_).first(share_count_);
+  const auto found =
+      std::ranges::find(list, character_id, &Share::character_id);
+  Share* share = found == list.end() ? nullptr : &*found;
+  DamageShareReport report{.accepted = false,
+                           .inside = share != nullptr && share->inside,
+                           .count = inside_count_,
+                           .count_changed = false};
+  if (share != nullptr &&
+      now - share->reported_at < constants::kMinDamageShareReportInterval) {
+    return report;
+  }
+  if (share == nullptr && inside) {
+    if (share_count_ < shares_.size()) {
+      share = &shares_[share_count_++];
+    } else if (const auto outside =
+                   std::ranges::find(list, false, &Share::inside);
+               outside != list.end()) {
+      share = &*outside;
+    } else {
+      return report;
+    }
+    *share = Share{};
+    share->character_id = character_id;
+  }
+  report.accepted = true;
+  if (share == nullptr) {
+    return report;
+  }
+  share->reported_at = now;
+  if (share->inside != inside) {
+    share->inside = inside;
+    if (inside) {
+      ++inside_count_;
+    } else {
+      --inside_count_;
+    }
+    RecordNewCount();
+    report.count_changed = true;
+  }
+  report.inside = share->inside;
+  report.count = inside_count_;
+  return report;
+}
+
+bool DamageSharingInfo::Remove(const uint32_t character_id) {
+  const std::span<Share> list = std::span(shares_).first(share_count_);
+  const auto found =
+      std::ranges::find(list, character_id, &Share::character_id);
+  if (found == list.end()) {
+    return false;
+  }
+  const bool was_inside = found->inside;
+  *found = list.back();
+  --share_count_;
+  if (!was_inside) {
+    return false;
+  }
+  --inside_count_;
+  RecordNewCount();
+  return true;
+}
+
+void DamageSharingInfo::RecordNewCount() {
+  for (Share& share : std::span(shares_).first(share_count_)) {
+    if (share.inside) {
+      share.previous_count = share.count;
+      share.count = inside_count_;
+    }
+  }
+}
+
+bool Mob::StartDamageSharing(const int32_t attack_index,
+                             const MobStatClock::time_point now) {
+  const std::span<const wz::MobAttackInfo> attacks = template_->attacks();
+  if (attack_index < 0 || static_cast<size_t>(attack_index) >= attacks.size()) {
+    return false;
+  }
+  const int32_t duration =
+      attacks[static_cast<size_t>(attack_index)].damage_sharing_time;
+  if (duration == 0) {
+    return false;
+  }
+  if (damage_sharing_info_ == nullptr) {
+    damage_sharing_info_ = std::make_unique<DamageSharingInfo>();
+  }
+  damage_sharing_info_->Init(attack_index,
+                             now + std::chrono::milliseconds(duration));
+  return true;
+}
+
+DamageShareCounts GetDamageShareCounts(const Mob& mob,
+                                       const uint32_t character_id,
+                                       const int32_t attack_index) {
+  const DamageSharingInfo* sharing = mob.damage_sharing_info();
+  if (sharing == nullptr || sharing->attack_index() != attack_index) {
+    return {};
+  }
+  const DamageSharingInfo::Share* share = sharing->Find(character_id);
+  if (share == nullptr) {
+    return {};
+  }
+  return DamageShareCounts{.count = share->count,
+                           .previous_count = share->previous_count};
+}
+
 void Mob::EncodeEnterData(net::OutPacket& packet) const {
   packet.Encode1(sealed_instead_of_dead_ ? 1 : 0);
   packet.Encode4(object_id_);

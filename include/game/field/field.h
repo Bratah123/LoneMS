@@ -315,6 +315,9 @@ class Field {
   // CP 659: the controller's mob ended its afterDead attack and dies
   bool OnMobAfterDead(const user::User& controller, ObjectId mob_id,
                       FieldClock::time_point now);
+  // CP 660: LP 794 answers the sender, LP 795 the others inside on a change
+  bool OnMobDamageShareInfo(const user::User& user, ObjectId mob_id,
+                            bool inside, FieldClock::time_point now);
   // CP 655: the sender's skill hooks answer a live mob's explosion start
   bool OnMobExplosionStart(user::User& user, ObjectId mob_id,
                            uint32_t character_id, int32_t skill_id);
@@ -434,6 +437,8 @@ class Field {
   }
   // CUserLocal_GetBlossomBarrierDamageReduce: top x of party 42111004 areas
   [[nodiscard]] int32_t GetDamageReduceAreaX(const user::User& user) const;
+  // SetTrueDamaged GetAffectAreaByPoint: top 4221006 y over the user, slack
+  [[nodiscard]] int32_t GetSmokescreenY(const user::User& user) const;
   [[nodiscard]] const TownPortalPool& town_portal_pool() const {
     return town_portal_pool_;
   }
@@ -491,6 +496,8 @@ class Field {
   void ApplyAfterDeadSkills(const mob::Mob& mob);
   // removeAfter or selfDestruction/removeAfter came due
   void ExpireMob(ObjectId mob_id, FieldClock::time_point now);
+  // LP 795 to every user inside the mob's zone but the one who reported
+  void SendDamageShareCount(const mob::Mob& mob, uint32_t reporter) const;
   [[nodiscard]] mob::MobBehaviorContext MakeMobContext(
       const mob::Mob& mob, FieldClock::time_point now);
   // Every mob within the cast's rect, the caster first

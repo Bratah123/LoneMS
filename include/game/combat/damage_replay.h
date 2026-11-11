@@ -188,8 +188,7 @@ bool AddReplayVariant(AttackReplayInput& input, const ReplayVariant& variant);
     int32_t weapon_type);
 // The live inputs the server does not hold for an attack, kExact for none
 [[nodiscard]] CalcDamageSupport GetLiveInputSupport(
-    const stat::BasicStat& basic, const stat::PassiveSkillData& psd,
-    const CalcDamageSkillSource& skills);
+    const stat::BasicStat& basic, const stat::PassiveSkillData& psd);
 
 // The weapon and shield slots as the CalcDamage callers read them
 struct EquippedWeapon {
@@ -523,6 +522,10 @@ struct MobHitInput {
   // What CUserLocal::SetDamaged 0x150A9F0 reads after the MvP call
   SetDamagedUser set_damaged;
   SetDamagedMob set_damaged_mob;
+  // What SetTrueDamaged reads for an IsFixDamRAttack attack
+  FixDamRHit fix_dam_r;
+  // The share count before fix_dam_r's, still in the client on a lagged hit
+  int32_t fix_dam_r_previous_share_count = 0;
 };
 
 // The MobHitInput of a live user for one CP 111. skills must outlive it
@@ -588,8 +591,8 @@ class MobHitReplay {
   // Every CP 111 drew 8 from +0x40, and a mob's hit that landed one from +0x104
   [[nodiscard]] HitReplay Resolve(const MobHitInput& input,
                                   std::chrono::steady_clock::time_point now);
-  // CSummoned::SetDamaged drew +0x104 for a summon's hit that landed
-  void DrawUnseenMobDamage();
+  // CSummoned::SetDamaged 0xD50560: MvP on the owner's stats for CP 504
+  [[nodiscard]] HitReplay ReplaySummonedHit(const MobHitInput& input);
 
  private:
   [[nodiscard]] HitReplay Replay(const MobHitInput& input,

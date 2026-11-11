@@ -129,6 +129,8 @@ struct SetDamagedMob {
   bool has_position = false;
   int32_t x = 0;
   int32_t y = 0;
+  // ProcessAttack 0xAEA430 a13, DamageSharingInfo +28 once +24 is set
+  int32_t damage_share_count = 0;
 };
 
 // Why a hit's CP 111 damage is not one the server can compute
@@ -136,8 +138,6 @@ enum class SetDamagedSupport : uint8_t {
   kExact,
   // P/MDamageForMvP read an input the port refuses
   kMvP,
-  // CMob::ProcessAttack 0xAEA430 a13: a damageSharingTime per-mob count
-  kDamageSharing,
   // CheckMissByEtc 0x14989C0 reads the Dojang state in field type 19
   kDojangField,
   // More defense option props or rolls than the outcome list holds

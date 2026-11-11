@@ -86,6 +86,10 @@ struct MobHitBuffs {
   bool add_dam_out_of_range = false;
   // The two-state RideVehicle id (SecondaryStat +0x391C object +12)
   int32_t riding_vehicle_id = 0;
+  // BlessOfDarkness n, ElementalCharge z (extra 3) and Barrier n
+  int32_t bless_of_darkness = 0;
+  int32_t elemental_charge_hit_cut = 0;
+  int32_t barrier = 0;
 };
 
 // The MobStat members P/MDamageForMvP read (KMST MobStat names)
@@ -129,6 +133,12 @@ struct MobHitAttack {
   bool deadly_attack = false;
   int32_t mp_burn = 0;
   bool not_miss_attack = false;
+  // +256 fixDamR, +260 fixDamRType and +264 fixDamage
+  int32_t fix_dam_r = 0;
+  int32_t fix_dam_r_type = 0;
+  int32_t fix_damage = 0;
+  // +296 damageSharingTime: ProcessAttack hits only users LP 794 put inside
+  int32_t damage_sharing_time = 0;
 };
 
 // What P/MDamageForMvP read from the user once the stat getters ran
@@ -140,8 +150,12 @@ struct MobHitUser {
   // SecondaryStat::GetEVA 0xD0F180 on CalcBasePEVA / CalcBaseMEVA
   int32_t eva_physical = 0;
   int32_t eva_magic = 0;
+  // BasicStat +0x60, which FixDamRForMvP takes fixDamR percent of
+  int32_t max_hp = 0;
   // SecondaryStat::GetPDD and GetBasicMDD for a physical hit
   int32_t pdd = 0;
+  // GetPDD with the reincarnation 0 that FixDamRForMvP 0xD10A00 passes
+  int32_t fix_dam_r_pdd = 0;
   int32_t basic_mdd = 0;
   // SecondaryStat::GetMDD and GetBasicPDD for a magic hit
   int32_t mdd = 0;
@@ -216,6 +230,46 @@ struct MobDamage {
                                      const MobHitUser& user,
                                      const MobHitMob& mob,
                                      const MobHitAttack& attack);
+// DamageForMvP past its attackSuccessProp and miss rolls on random0
+[[nodiscard]] MobDamage LandedDamageForMvP(bool magic, Rand32& mob_damage_rand,
+                                           const MobHitUser& user,
+                                           const MobHitMob& mob,
+                                           const MobHitAttack& attack);
+
+// CalcDamage::FixDamRForMvP 0xD10A00 switch on MobAttackInfo +260 fixDamRType
+enum class FixDamRType : int32_t {
+  kMaxHpRate = 0,
+  kMaxHpRateDefended = 1,
+  kFixDamage = 2,
+  kFixDamageDefendedPlusPad = 3,
+};
+
+// CMob::ProcessAttack sends these to CUserLocal::SetTrueDamaged 0x150E1A0
+[[nodiscard]] bool IsFixDamRAttack(const MobHitAttack& attack);
+
+// CalcDamage::FixDamRForMvP 0xD10A00
+[[nodiscard]] int32_t FixDamRForMvP(const MobHitUser& user,
+                                    const MobHitMob& mob,
+                                    const MobHitAttack& attack);
+
+// What SetTrueDamaged reads around FixDamRForMvP
+struct FixDamRHit {
+  // CField +856 and the hitting mob's template id
+  int32_t field_type = 0;
+  int32_t template_id = 0;
+  // Smokescreen y of a 4221006 area over the user, 0 for none
+  int32_t smokescreen_y = 0;
+  // CMobTemplate +844 userControll in field type 75 doubles a Zero's hit
+  bool zero_double = false;
+  // ProcessAttack 0xAEA430 a7, DamageSharingInfo +28 once +24 is set
+  int32_t damage_share_count = 0;
+};
+
+// SetTrueDamaged's damage once its attackSuccessProp roll passed
+[[nodiscard]] int32_t GetFixDamRHitDamage(const MobHitUser& user,
+                                          const MobHitMob& mob,
+                                          const MobHitAttack& attack,
+                                          const FixDamRHit& hit);
 
 // The CTS values a mob hit reads, from the user's temporary stats
 [[nodiscard]] MobHitBuffs MakeMobHitBuffs(

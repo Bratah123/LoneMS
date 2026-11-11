@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <span>
+#include <utility>
 
 #include "game/character/character_data.h"
 #include "game/character/character_stat.h"
@@ -100,6 +101,12 @@ constexpr std::array<SkillId, 5> kPercentMadReasons = {
     SkillId::kCommon2HitokiriStrike,
 };
 
+// SetTrueDamaged 0x150E1A0: Barrier zeroes 9300166's hit in field type 13
+constexpr int32_t kFixDamRBarrierFieldType = 13;
+constexpr int32_t kFixDamRBarrierMob = 9300166;
+// SetTrueDamaged keeps every cut at least 1
+constexpr int32_t kMinFixDamRHit = 1;
+
 // GetCounterDamage 0xD08860 rolls the global RNG only for a prob below this
 constexpr int32_t kMaxCounterProb = 100;
 // GetCounterDamage adds it to the third seed of the spread's CRand32
@@ -175,7 +182,7 @@ constexpr std::array<SkillId, 3> kIgnorePCounterMorphs = {
     const character::CharacterData& character, const item::BodyPart part) {
   const inventory::InventoryItem* equipped =
       character.inventory(inventory::InventoryType::kEquip)
-          .Find(static_cast<int16_t>(-static_cast<int16_t>(part)));
+          .Find(static_cast<int16_t>(-std::to_underlying(part)));
   return equipped == nullptr ? 0 : item::Base(equipped->item).item_id;
 }
 
@@ -476,6 +483,13 @@ MobDamage DamageForMvP(const bool magic, const uint32_t random0,
     out.missed = true;
     return out;
   }
+  return LandedDamageForMvP(magic, mob_damage_rand, user, mob, attack);
+}
+
+MobDamage LandedDamageForMvP(const bool magic, Rand32& mob_damage_rand,
+                             const MobHitUser& user, const MobHitMob& mob,
+                             const MobHitAttack& attack) {
+  MobDamage out;
   const MobHitBuffs& buffs = user.buffs;
   int32_t base = 0;
   if (attack.has_attack_info) {
@@ -568,6 +582,106 @@ MobDamage DamageForMvP(const bool magic, const uint32_t random0,
   return out;
 }
 
+bool IsFixDamRAttack(const MobHitAttack& attack) {
+  return attack.has_attack_info &&
+         (attack.fix_dam_r > 0 || attack.fix_damage > 0);
+}
+
+namespace {
+
+// FixDamRForMvP 0xD10A00 types 1 and 3: the MvP defense on a fixed damage
+[[nodiscard]] int32_t DefendFixDamR(const MobHitUser& user,
+                                    const MobHitMob& mob, const bool magic,
+                                    const int32_t damage) {
+  const int32_t defense =
+      ClampInt(magic ? user.mdd : user.fix_dam_r_pdd, 0,
+               IsPageLineJob(user.job) ? kMaxPageDefense : kMaxDefense);
+  const int32_t to_reduce = magic ? user.psd_pdd2mdx : user.psd_mdd2pdx;
+  const int32_t reduce =
+      to_reduce > 0
+          ? DivPercent(to_reduce, magic ? user.basic_pdd : user.basic_mdd)
+          : 0;
+  return TruncateToInt32(AdjustBaseDepense(
+      static_cast<double>(damage), defense, mob.level,
+      GetModifedLevel(user.level, user.buffs),
+      magic ? user.psd_md_r : user.psd_pd_r, reduce, 0, user.battle_pvp,
+      user.pvp_mode_type == kPvpModeTypeDefense));
+}
+
+// The cut SetTrueDamaged takes off a hit, never below 1
+[[nodiscard]] int32_t CutFixDamR(const int32_t damage, const int32_t base,
+                                 const int32_t rate) {
+  return std::max(
+      static_cast<int32_t>(damage - static_cast<int64_t>(base) * rate / 100),
+      kMinFixDamRHit);
+}
+
+}  // namespace
+
+int32_t FixDamRForMvP(const MobHitUser& user, const MobHitMob& mob,
+                      const MobHitAttack& attack) {
+  const auto rate_damage = static_cast<int32_t>(
+      static_cast<int64_t>(attack.fix_dam_r) * user.max_hp / 100);
+  switch (static_cast<FixDamRType>(attack.fix_dam_r_type)) {
+    case FixDamRType::kMaxHpRate:
+      return rate_damage;
+    case FixDamRType::kMaxHpRateDefended:
+      return DefendFixDamR(user, mob, attack.magic, rate_damage);
+    case FixDamRType::kFixDamage:
+      return attack.fix_damage;
+    case FixDamRType::kFixDamageDefendedPlusPad: {
+      const int32_t defended =
+          DefendFixDamR(user, mob, attack.magic, attack.fix_damage);
+      return static_cast<int32_t>(
+          static_cast<int64_t>(defended) * mob.pad / 100 + rate_damage);
+    }
+  }
+  return 0;
+}
+
+int32_t GetFixDamRHitDamage(const MobHitUser& user, const MobHitMob& mob,
+                            const MobHitAttack& attack, const FixDamRHit& hit) {
+  int32_t base = FixDamRForMvP(user, mob, attack);
+  if (hit.zero_double) {
+    base = static_cast<int32_t>(static_cast<int64_t>(base) * 2);
+  }
+  int32_t damage = base;
+  const MobHitBuffs& buffs = user.buffs;
+  if (base > 0) {
+    if (static_cast<FixDamRType>(attack.fix_dam_r_type) ==
+        FixDamRType::kMaxHpRateDefended) {
+      if (IsEquilibriumSkill(buffs.larkness_reason)) {
+        damage = kMinFixDamRHit;
+      } else if (buffs.bless_of_darkness > 0) {
+        if (const LearnedSkill blessing =
+                FindSkill(user.skills, SkillId::kLuminous2BlackBlessing);
+            blessing.learned()) {
+          damage = CutFixDamR(damage, damage, blessing.data().x());
+        }
+      }
+    }
+    if (buffs.elemental_charge_hit_cut > 0) {
+      damage = CutFixDamR(damage, base, buffs.elemental_charge_hit_cut);
+    }
+    if (buffs.blessing_armor > 0) {
+      damage = CutFixDamR(
+          damage, base,
+          FindSkill(user.skills, SkillId::kKnightDivineShield).data().y());
+    }
+    if (hit.smokescreen_y > 0) {
+      damage = CutFixDamR(damage, base, hit.smokescreen_y);
+    }
+  }
+  if (attack.damage_sharing_time != 0 && hit.damage_share_count > 0) {
+    damage /= hit.damage_share_count;
+  }
+  if (buffs.barrier != 0 && hit.field_type == kFixDamRBarrierFieldType &&
+      hit.template_id == kFixDamRBarrierMob) {
+    damage = 0;
+  }
+  return damage;
+}
+
 MobHitBuffs MakeMobHitBuffs(const stat::TemporaryStats& temporary) {
   MobHitBuffs buffs;
   buffs.max_level_buff =
@@ -615,6 +729,12 @@ MobHitBuffs MakeMobHitBuffs(const stat::TemporaryStats& temporary) {
   }
   buffs.riding_vehicle_id =
       temporary.GetValue(CharacterTemporaryStat::kRideVehicle);
+  buffs.bless_of_darkness =
+      temporary.GetValue(CharacterTemporaryStat::kBlessOfDarkness);
+  buffs.elemental_charge_hit_cut =
+      temporary.GetExtra(CharacterTemporaryStat::kElementalCharge,
+                         stat::kElementalChargeHitCutExtra);
+  buffs.barrier = temporary.GetValue(CharacterTemporaryStat::kBarrier);
   return buffs;
 }
 
@@ -637,6 +757,10 @@ MobHitAttack MakeMobHitAttack(const wz::MobTemplate& mob,
   hit.deadly_attack = attack.deadly_attack != 0;
   hit.mp_burn = attack.mp_burn;
   hit.not_miss_attack = attack.not_miss_attack != 0;
+  hit.fix_dam_r = attack.fix_dam_r;
+  hit.fix_dam_r_type = attack.fix_dam_r_type;
+  hit.fix_damage = attack.fix_damage;
+  hit.damage_sharing_time = attack.damage_sharing_time;
   return hit;
 }
 
@@ -660,9 +784,16 @@ MobHitUser MakeMobHitUser(
   const int32_t base_mdd = stat::CalcBaseMdd(basic);
   user.basic_mdd = secondary.GetBasicMdd(base_mdd, character, temporary,
                                          psd.mdd_r, psd.mdd_x);
-  user.pdd = secondary.GetPdd(base_pdd, character, temporary, psd.pdd_r,
-                              psd.pdd_x, user.shield, reincarnation,
-                              DivPercent(psd.mdd2pdd, user.basic_mdd));
+  user.max_hp = basic.mhp;
+  const int32_t mdd_to_pdd = DivPercent(psd.mdd2pdd, user.basic_mdd);
+  user.pdd =
+      secondary.GetPdd(base_pdd, character, temporary, psd.pdd_r, psd.pdd_x,
+                       user.shield, reincarnation, mdd_to_pdd);
+  user.fix_dam_r_pdd =
+      reincarnation == 0
+          ? user.pdd
+          : secondary.GetPdd(base_pdd, character, temporary, psd.pdd_r,
+                             psd.pdd_x, user.shield, 0, mdd_to_pdd);
   user.basic_pdd = secondary.GetBasicPdd(base_pdd, character, temporary,
                                          psd.pdd_r, psd.pdd_x);
   user.mdd =

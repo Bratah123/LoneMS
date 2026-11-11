@@ -383,21 +383,14 @@ struct CalcDamageLines {
 // Why an attack takes the provisional bound instead of the exact lines
 enum class CalcDamageSupport : uint8_t {
   kExact,
-  kJob,
-  kWeapon,
   kTemporaryStat,
   kSkillBranch,
-  kPassiveBranch,
   kMissingInput,
   kMob,
-  kAttackType,
-  kOutOfStep,
   // A distance skill whose packet lacks the user position
   kAttackDistance,
   // A worn item with an elemBoost block, whose element lookup is not traced
   kItemAddition,
-  // An Evan with 22160000 and no hook keeping its CWvsContext nDragonFury
-  kDragonFury,
   // The target's calc damage index is not the mob's: a status changed since
   kMobStatOutOfStep,
   // A summon whose CSummoned attack path the port does not reproduce

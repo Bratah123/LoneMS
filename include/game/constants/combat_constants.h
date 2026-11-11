@@ -125,6 +125,14 @@ inline constexpr std::chrono::seconds kCombatNoticeInterval{1};
 inline constexpr size_t kMobHitSearchRandoms = 4096;
 // +0x104 randoms ahead a hit above the formula's damage is searched
 inline constexpr size_t kMobDamageSearchRandoms = 16;
+// SetTrueDamaged 0x150E1A0 doubles a Zero's fixDamR hit in this CField +856
+inline constexpr int32_t kZeroFixDamRFieldType = 75;
+// Users one mob's damage sharing zone tracks. LP 794 / 795 send a u8 count
+inline constexpr size_t kMaxDamageSharingUsers = 32;
+// A viewer's zone starts at the relayed CP 641, so CP 660 may come this late
+inline constexpr std::chrono::milliseconds kDamageShareReportGrace{1000};
+// DamageShareInfoUpdate 0xAB7E20 reports at most every 300 ms, less jitter
+inline constexpr std::chrono::milliseconds kMinDamageShareReportInterval{250};
 
 }  // namespace lonems::game::constants
 

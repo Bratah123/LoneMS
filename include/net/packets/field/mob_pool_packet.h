@@ -101,6 +101,14 @@ struct MobMoveInfo {
 [[nodiscard]] OutPacket MobTimeResist(uint32_t object_id, int32_t skill_id,
                                       uint16_t seconds, uint32_t character_id);
 
+// CMob::OnDamageShareInfoToLocal 0xAAEA60: the reporter's inside and count
+[[nodiscard]] OutPacket MobDamageShareInfoToLocal(
+    uint32_t object_id, const game::mob::DamageShareReport& report);
+
+// CMob::OnDamageShareInfoToRemote 0xAAEAA0: u8 count -> DamageSharingInfo +28
+[[nodiscard]] OutPacket MobDamageShareInfoToRemote(uint32_t object_id,
+                                                   uint8_t count);
+
 }  // namespace lonems::net::packets::mob_pool
 
 #endif  // LONEMS_NET_PACKETS_FIELD_MOB_POOL_PACKET_H_

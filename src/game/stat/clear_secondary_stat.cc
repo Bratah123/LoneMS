@@ -360,7 +360,7 @@ bool IsClearedBySecondaryStatClear(const TemporaryStatEntry& entry,
   const bool protects = protector && IsBeneficialSecondaryStat(entry.reason) &&
                         !IsBuffProtectorExceptReason(entry.reason);
   if (IsIndieTempStat(entry.stat)) {
-    // sub_D08AB0 per indie list: the protector first, then ClearExcept
+    // IndieTempStat::Clear 0xD08AB0 per list: the protector, then ClearExcept
     return !protects && ClearExcept(mode, entry.reason);
   }
   if (IsTwoStateTemporaryStat(entry.stat)) {

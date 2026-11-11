@@ -535,6 +535,10 @@ class User : public std::enable_shared_from_this<User> {
   [[nodiscard]] game::combat::HitReplay ReplayMobHit(
       const game::combat::HitRequest& hit,
       std::chrono::steady_clock::time_point now);
+  // A CP 504 mob hit on a summon, on the owner's +0x104 stream
+  [[nodiscard]] game::combat::HitReplay ReplaySummonedHit(
+      const game::combat::HitRequest& hit,
+      std::chrono::steady_clock::time_point now);
   // One LP 614 line a second about a mismatch, more counts the rest
   void NotifyDamageMismatch(std::string_view what, int32_t client,
                             int32_t server, uint32_t more,

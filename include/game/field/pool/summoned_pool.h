@@ -110,10 +110,10 @@ class SummonedPool {
   void OnAttack(Field& field, user::User& owner,
                 summoned::SummonedAttackRequest& request,
                 summoned::SummonedClock::time_point now);
-  // CP 504: relayed as LP 760. An HP decoy loses HP and shows LP 755
+  // CP 504: relayed as LP 760 with relay_damage. An HP decoy shows LP 755
   [[nodiscard]] std::optional<SummonedDecoyHit> OnHit(
       const Field& field, const user::User& owner,
-      const summoned::SummonedHitRequest& hit);
+      const summoned::SummonedHitRequest& hit, int32_t relay_damage);
   // CP 505: the summon skill's handler, then LP 753 to the others
   void OnSkill(const Field& field, user::User& owner,
                const summoned::SummonedSkillRequest& request,

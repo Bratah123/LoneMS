@@ -244,6 +244,13 @@ struct MobZoneRect {
   int32_t rb_y = 0;
 };
 
+// Mob.wz info/changeImg/<n> (CMobTemplate::RefMobInfo, list at +816)
+struct MobChangeImg {
+  int32_t hp_min = 0;
+  int32_t hp_max = 0;
+  int32_t mob_id = 0;
+};
+
 #undef LONEMS_MOB_DECLARE_INT
 
 // MobDamageModification::ParseValue 0x581240: value/type, case-insensitive
@@ -326,6 +333,12 @@ class MobTemplate {
   [[nodiscard]] std::span<const MobZoneRect> mob_zones() const {
     return mob_zones_;
   }
+  // CMobTemplate::RegisterMob 0xB04E30 keeps info/changeImg for a boss only
+  [[nodiscard]] std::span<const MobChangeImg> change_images() const {
+    return change_images_;
+  }
+  // A dwRefImgMobID GetRefImgID 0xAA9D60 sends for any HP of this template
+  [[nodiscard]] bool IsRefImgMobId(int32_t mob_id) const;
   // In WZ order for DamageModificationList::FindRuleForJob 0x580B70
   [[nodiscard]] std::span<const MobDamageModification> damage_modifications()
       const {
@@ -372,6 +385,7 @@ class MobTemplate {
   std::span<const int32_t> damaged_by_selected_skills_;
   std::span<const MobBanMap> ban_maps_;
   std::span<const MobZoneRect> mob_zones_;
+  std::span<const MobChangeImg> change_images_;
   std::span<const MobDamageModification> damage_modifications_;
 };
 
@@ -409,6 +423,7 @@ class MobInfo {
   std::vector<int32_t> ids_;
   std::vector<MobBanMap> ban_maps_;
   std::vector<MobZoneRect> mob_zones_;
+  std::vector<MobChangeImg> change_images_;
   std::vector<MobDamageModification> damage_modifications_;
   std::vector<int32_t> job_categories_;
   MobInfoStats stats_;

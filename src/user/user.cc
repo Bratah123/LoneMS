@@ -6568,6 +6568,7 @@ game::combat::HitReplay User::ReplayMobHit(
       .blind = 0,
       .boss = input.mob_template != nullptr &&
               game::mob::IsBossTemplate(*input.mob_template)};
+  game::mob::DamageShareCounts share;
   if (const game::mob::Mob* mob =
           field_ == nullptr ? nullptr : field_->mob_pool().Find(hit.mob_id);
       input.mob_template != nullptr && mob != nullptr && !mob->dead() &&
@@ -6583,7 +6584,21 @@ game::combat::HitReplay User::ReplayMobHit(
             mob->GetTemporaryStat(game::mob::MobStatFlag::kBlind)) {
       input.set_damaged_mob.blind = blind->value;
     }
+    share =
+        game::mob::GetDamageShareCounts(*mob, character_id_, hit.attack_index);
+    input.set_damaged_mob.damage_share_count = share.count;
   }
+  input.fix_dam_r = game::combat::FixDamRHit{
+      .field_type = input.set_damaged.field_type,
+      .template_id = hit.template_id,
+      .smokescreen_y = field_ == nullptr ? 0 : field_->GetSmokescreenY(*this),
+      .zero_double = input.set_damaged.field_type ==
+                         game::constants::kZeroFixDamRFieldType &&
+                     input.mob_template != nullptr &&
+                     input.mob_template->user_controll() != 0 &&
+                     game::job::IsZeroJob(stat.job),
+      .damage_share_count = share.count};
+  input.fix_dam_r_previous_share_count = share.previous_count;
   game::combat::HitReplay replay = mob_hit_replay_.Resolve(input, now);
   if (replay.verdict == game::combat::HitReplayVerdict::kMismatched) {
     NotifyDamageMismatch(std::format("hit by mob {}", hit.template_id),
@@ -6591,13 +6606,18 @@ game::combat::HitReplay User::ReplayMobHit(
                          now);
   }
   if (!replay.loss) {
-    const int32_t mp_burn = input.mob_template == nullptr
-                                ? 0
-                                : game::combat::MakeMobHitAttack(
-                                      *input.mob_template, hit.attack_index)
-                                      .mp_burn;
-    replay.loss = game::combat::GetUnreplayedMobHitLoss(
-        input.set_damaged, input.set_damaged_mob, hit.damage, mp_burn);
+    const game::combat::MobHitAttack attack =
+        input.mob_template == nullptr
+            ? game::combat::MobHitAttack{}
+            : game::combat::MakeMobHitAttack(*input.mob_template,
+                                             hit.attack_index);
+    if (game::combat::IsFixDamRAttack(attack)) {
+      game::combat::MobHitLoss& loss = replay.loss.emplace();
+      loss.hp = std::max(hit.damage, 0);
+    } else {
+      replay.loss = game::combat::GetUnreplayedMobHitLoss(
+          input.set_damaged, input.set_damaged_mob, hit.damage, attack.mp_burn);
+    }
   }
   if (replay.loss->support != game::combat::MobHitLossSupport::kExact) {
     util::LogDebug(
@@ -6605,6 +6625,35 @@ game::combat::HitReplay User::ReplayMobHit(
         "({}), HP may drop more than the client counts",
         input.character_name, character_id_, hit.template_id,
         game::combat::MobHitLossSupportName(replay.loss->support));
+  }
+  return replay;
+}
+
+game::combat::HitReplay User::ReplaySummonedHit(
+    const game::combat::HitRequest& hit,
+    const std::chrono::steady_clock::time_point now) {
+  const game::combat::CharacterDataSkillSource skills(*character_data_);
+  game::combat::MobHitInput input = MakeMobHitInput(hit, skills);
+  if (field_ != nullptr && input.mob_template != nullptr) {
+    const game::mob::MobSpawnStats stats = game::mob::GetMobSpawnStats(
+        field_->field_id(), hit.template_id,
+        server::GetServerSettings().IsBuffedChannel(field_->channel_id()));
+    if (stats.forced_stat != nullptr) {
+      input.mob_template = stats.forced_stat;
+      input.mob = game::combat::MakeMobHitMob(*input.mob_template);
+    }
+    if (const game::mob::Mob* mob =
+            hit.mob_id == 0 ? nullptr : field_->mob_pool().Find(hit.mob_id);
+        mob != nullptr && !mob->dead() &&
+        mob->template_id() == hit.template_id) {
+      input.mob_template = &mob->mob_template();
+      input.mob = game::combat::MakeMobHitMob(*mob);
+    }
+  }
+  game::combat::HitReplay replay = mob_hit_replay_.ReplaySummonedHit(input);
+  if (replay.verdict == game::combat::HitReplayVerdict::kMismatched) {
+    NotifyDamageMismatch(std::format("summon hit by mob {}", hit.template_id),
+                         hit.damage, replay.expected, 0, now);
   }
   return replay;
 }

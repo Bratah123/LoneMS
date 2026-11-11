@@ -33,6 +33,7 @@ struct MobRanges {
   Range selected_skills;
   Range ban_maps;
   Range mob_zones;
+  Range change_images;
   Range damage_modifications;
 };
 
@@ -191,6 +192,13 @@ MobTemplate MobTemplate::WithCombatStats(const int32_t level,
   return result;
 }
 
+bool MobTemplate::IsRefImgMobId(const int32_t mob_id) const {
+  return mob_id == template_id_ ||
+         std::ranges::any_of(change_images_, [mob_id](const MobChangeImg& e) {
+           return e.mob_id == mob_id;
+         });
+}
+
 void MobInfo::LoadInfo(MobTemplate& mob, WzProperty info) {
 #define LONEMS_MOB_LOAD(accessor, key) mob.accessor##_ = info.GetInt(key, 0);
   LONEMS_MOB_INFO_INTS(LONEMS_MOB_LOAD)
@@ -269,6 +277,14 @@ MobInfo MobInfo::Load(const WzPackage& mob_wz) {
                                     .portal = e["portal"].GetString()});
         });
     range.mob_zones = CollectMobZones(info.mob_zones_, mob_info["mobZone"]);
+    if (mob.boss_ != 0) {
+      range.change_images = CollectAdded(
+          info.change_images_, mob_info["changeImg"], [&](WzProperty e) {
+            info.change_images_.push_back({.hp_min = e.GetInt("hpMin", 0),
+                                           .hp_max = e.GetInt("hpMax", 0),
+                                           .mob_id = e.GetInt("mobID", 0)});
+          });
+    }
     const size_t rules_before = rules.size();
     const size_t categories_before = info.job_categories_.size();
     if (!CollectDamageModifications(rules, info.job_categories_,
@@ -293,6 +309,7 @@ MobInfo MobInfo::Load(const WzPackage& mob_wz) {
   info.ids_.shrink_to_fit();
   info.ban_maps_.shrink_to_fit();
   info.mob_zones_.shrink_to_fit();
+  info.change_images_.shrink_to_fit();
   info.job_categories_.shrink_to_fit();
   info.damage_modifications_.reserve(rules.size());
   for (const DamageModificationRange& rule : rules) {
@@ -311,6 +328,7 @@ MobInfo MobInfo::Load(const WzPackage& mob_wz) {
     mob.damaged_by_selected_skills_ = Slice(info.ids_, range.selected_skills);
     mob.ban_maps_ = Slice(info.ban_maps_, range.ban_maps);
     mob.mob_zones_ = Slice(info.mob_zones_, range.mob_zones);
+    mob.change_images_ = Slice(info.change_images_, range.change_images);
     mob.damage_modifications_ =
         Slice(info.damage_modifications_, range.damage_modifications);
   }

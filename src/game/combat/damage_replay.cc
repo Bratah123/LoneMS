@@ -146,12 +146,61 @@ int32_t GetTotalPdd(const character::CharacterData& character,
                           kTotalPddReincarnation, kTotalPddMddToPdd);
 }
 
-// CalcDamage_ApplyDamageByEquipUpgrade 0x95C9F0 on fixDamage is not traced
-bool HasFixDamage(const wz::MobTemplate& mob, const int8_t attack_index) {
-  const std::span<const wz::MobAttackInfo> attacks = mob.attacks();
-  return attack_index >= 0 &&
-         static_cast<size_t>(attack_index) < attacks.size() &&
-         attacks[static_cast<size_t>(attack_index)].fix_damage > 0;
+// CUserLocal::SetTrueDamaged 0x150E1A0: no MvP, no +0x104 draw, HP only
+void ReplayFixDamRHit(const MobHitInput& input, const MobHitAttack& attack,
+                      const uint32_t random0, HitReplay& replay) {
+  const HitRequest& hit = *input.hit;
+  MobHitLoss& loss = replay.loss.emplace();
+  loss.hp = std::max(hit.damage, 0);
+  if (attack.attack_success_prop > 0 &&
+      random0 % 100U > static_cast<uint32_t>(attack.attack_success_prop)) {
+    replay.missed = true;
+    replay.verdict = hit.damage == 0 ? HitReplayVerdict::kMatched
+                                     : HitReplayVerdict::kMismatched;
+    return;
+  }
+  int32_t lowest = 0;
+  int32_t highest = 0;
+  bool first = true;
+  bool matched = false;
+  const int32_t share = input.fix_dam_r.damage_share_count;
+  const int32_t previous_share = input.fix_dam_r_previous_share_count;
+  for (const bool lagged : {false, true}) {
+    if (lagged && (previous_share <= 0 || previous_share == share)) {
+      continue;
+    }
+    for (const bool smoke : {false, true}) {
+      if (smoke && input.fix_dam_r.smokescreen_y <= 0) {
+        continue;
+      }
+      FixDamRHit variant = input.fix_dam_r;
+      variant.smokescreen_y = smoke ? input.fix_dam_r.smokescreen_y : 0;
+      variant.damage_share_count = lagged ? previous_share : share;
+      const int32_t damage =
+          GetFixDamRHitDamage(input.user, input.mob, attack, variant);
+      lowest = first ? damage : std::min(lowest, damage);
+      highest = first ? damage : std::max(highest, damage);
+      first = false;
+      matched = matched || damage == hit.damage;
+    }
+  }
+  replay.expected = highest;
+  if (matched) {
+    replay.verdict = HitReplayVerdict::kMatched;
+    replay.expected = hit.damage;
+  } else if (hit.damage < lowest) {
+    replay.verdict = HitReplayVerdict::kReduced;
+  } else {
+    replay.verdict = HitReplayVerdict::kMismatched;
+    util::LogWarn(
+        "[Damage] {} ({}) fixDamR hit by mob {} ({}) attack {}: client {}, "
+        "server {} (type {}, fixDamR {}, fixDamage {}, max HP {}, shared by "
+        "{} or {})",
+        input.character_name, input.character_id, hit.template_id, hit.mob_id,
+        hit.attack_index, hit.damage, highest, attack.fix_dam_r_type,
+        attack.fix_dam_r, attack.fix_damage, input.user.max_hp, share,
+        previous_share);
+  }
 }
 
 int32_t EquippedItemId(const character::CharacterData& character,
@@ -385,21 +434,13 @@ bool TakeReplayLog(ReplayLogLimit& limit,
 }
 
 CalcDamageSupport GetLiveInputSupport(const stat::BasicStat& basic,
-                                      const stat::PassiveSkillData& psd,
-                                      const CalcDamageSkillSource& skills) {
-  const int32_t job = basic.job;
+                                      const stat::PassiveSkillData& psd) {
   if (basic.item_addition) {
     return CalcDamageSupport::kItemAddition;
   }
   // The PSD took mode 0, which the client may have left with a mode skill
   if (psd.beast_tamer_mode_gated) {
     return CalcDamageSupport::kBeastTamerMode;
-  }
-  // CheckDragonFury 0x16D5BB0 keeps 0 while 22160000 is unlearned
-  if (job::IsEvanJob(job) && HasLearned(skills, skill::kDragonFurySkill) &&
-      !skill::HasSkillEvent(skill::SkillIdValue(skill::kDragonFurySkill),
-                            skill::SkillEvent::kStatChanged)) {
-    return CalcDamageSupport::kDragonFury;
   }
   return CalcDamageSupport::kExact;
 }
@@ -716,7 +757,7 @@ AttackReplayInput MakeAttackReplayInput(
       .skill = MakeCalcDamageSkill(skill, request.skill_level),
       .attack = attack,
       .magic_input = MakeMDamageInput(character, psd, request.skill_id),
-      .support = GetLiveInputSupport(basic, psd, skills),
+      .support = GetLiveInputSupport(basic, psd),
   };
   input.magic_input.weapon_item_id = GetAttackWeaponItemId(character, request);
   input.basic = &basic;
@@ -1659,7 +1700,9 @@ MobHitInput MakeMobHitInput(
                     .user = {},
                     .mob = {},
                     .set_damaged = {},
-                    .set_damaged_mob = {}};
+                    .set_damaged_mob = {},
+                    .fix_dam_r = {},
+                    .fix_dam_r_previous_share_count = 0};
   if (!hit.by_mob()) {
     return input;
   }
@@ -1753,10 +1796,60 @@ void MobHitReplay::Seed(const std::array<uint32_t, 3>& seeds) {
   stats_ = {};
 }
 
-void MobHitReplay::DrawUnseenMobDamage() {
-  if (seeded_) {
-    rand_.SkipMobDamage();
+HitReplay MobHitReplay::ReplaySummonedHit(const MobHitInput& input) {
+  HitReplay replay;
+  const HitRequest& hit = *input.hit;
+  if (!seeded_ || hit.damage <= 0) {
+    return replay;
   }
+  if (input.mob_template == nullptr) {
+    rand_.SkipMobDamage();
+    return replay;
+  }
+  const MobHitAttack attack =
+      MakeMobHitAttack(*input.mob_template, hit.attack_index);
+  const Rand32 before = rand_.mob_damage_rand();
+  Rand32 first = before;
+  const MobDamage expected =
+      LandedDamageForMvP(attack.magic, first, input.user, input.mob, attack);
+  if (expected.unsupported) {
+    rand_.set_mob_damage_rand(first);
+    return replay;
+  }
+  replay.expected = expected.damage;
+  Rand32 probe = before;
+  for (size_t skipped = 0; skipped <= constants::kMobDamageSearchRandoms;
+       ++skipped) {
+    if (skipped != 0) {
+      static_cast<void>(probe.Random());
+    }
+    Rand32 trial = probe;
+    if (LandedDamageForMvP(attack.magic, trial, input.user, input.mob, attack)
+            .damage != hit.damage) {
+      continue;
+    }
+    rand_.set_mob_damage_rand(trial);
+    replay.verdict = HitReplayVerdict::kMatched;
+    replay.expected = hit.damage;
+    replay.resync_randoms = static_cast<int32_t>(skipped);
+    if (skipped != 0) {
+      util::LogWarn(
+          "[Damage] {} ({}) mob damage stream resynced by {} randoms on a "
+          "summon hit",
+          input.character_name, input.character_id, skipped);
+    }
+    return replay;
+  }
+  rand_.set_mob_damage_rand(first);
+  replay.verdict = hit.damage < expected.damage ? HitReplayVerdict::kReduced
+                                                : HitReplayVerdict::kMismatched;
+  if (replay.verdict == HitReplayVerdict::kMismatched) {
+    util::LogWarn(
+        "[Damage] {} ({}) summon hit by mob {} attack {}: client {}, server {}",
+        input.character_name, input.character_id, hit.template_id,
+        hit.attack_index, hit.damage, expected.damage);
+  }
+  return replay;
 }
 
 HitReplay MobHitReplay::Resolve(
@@ -1827,6 +1920,10 @@ HitReplay MobHitReplay::Replay(
   }
   const MobHitAttack attack =
       MakeMobHitAttack(*input.mob_template, hit.attack_index);
+  if (IsFixDamRAttack(attack)) {
+    ReplayFixDamRHit(input, attack, randoms[0], replay);
+    return replay;
+  }
   const std::span<const wz::MobAttackInfo> attacks =
       input.mob_template->attacks();
   const wz::MobAttackInfo* attack_info =
@@ -1850,8 +1947,7 @@ HitReplay MobHitReplay::Replay(
   replay.missed = set_damaged.missed;
   replay.guard = set_damaged.guard;
   replay.expected = replay.missed ? 0 : std::max(set_damaged.highest(), 0);
-  if (set_damaged.support != SetDamagedSupport::kExact ||
-      HasFixDamage(*input.mob_template, hit.attack_index)) {
+  if (set_damaged.support != SetDamagedSupport::kExact) {
     return replay;
   }
   const auto split = [&](const SetDamagedResult& outcome,

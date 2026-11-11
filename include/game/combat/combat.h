@@ -491,6 +491,10 @@ inline constexpr int8_t kHitByObstacleSelf = -3;
 inline constexpr int8_t kHitBySkillObject = -8;
 // CUserLocal::Update 0x1526600 reports the damage it deals itself with it
 inline constexpr int8_t kHitByClientTick = -4;
+// CUserLocal::SetTrueDamagedByObtacleAtom 0x14D50F0 (UpdateObtacleAtom)
+inline constexpr int8_t kHitByObstacleAtom = -5;
+// CUserLocal::SetDamagedByHekatonFieldSkill 0x14D52D0
+inline constexpr int8_t kHitByHekatonFieldSkill = -7;
 
 // The last byte of a CP 111 index -4 (CUserLocal::Update 0x1526600)
 enum class ClientTickSource : uint8_t {
@@ -533,6 +537,9 @@ struct HitRequest {
   // CheckMissByAddEvasionSkill's skill, which a miss shows remotely
   int32_t evasion_skill_id = 0;
   uint16_t obstacle = 0;
+  // Index -5 the obstacle atom's u32, index -7 the Hekaton skill and type
+  uint32_t field_object_id = 0;
+  uint16_t hekaton_type = 0;
   // Index -4: nPoison >> 16, the source's second value and the source
   uint8_t tick_poison_high = 0;
   uint16_t tick_value = 0;

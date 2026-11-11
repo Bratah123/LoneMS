@@ -186,6 +186,67 @@ inline constexpr size_t kMaxMobTimeResists = 4;
 // At most this many characters' acked mob MP kept per mob
 inline constexpr size_t kMaxMobClientMps = 8;
 
+// CMob::OnMove 0xAE8840 runs DoAttack on move actions 13 to 29
+inline constexpr uint8_t kFirstMobAttackMoveAction = 13;
+inline constexpr uint8_t kLastMobAttackMoveAction = 29;
+
+// CMobTemplate::GetAttackInfo index of an attack move action, else nullopt
+[[nodiscard]] std::optional<int32_t> GetMobAttackIndex(uint8_t move_action);
+
+// What LP 794 answers a CP 660 with, and whether LP 795 goes to the others
+struct DamageShareReport {
+  bool accepted = false;
+  // CMob::OnDamageShareInfoToLocal 0xAAEA60 -> +24 and +28
+  bool inside = false;
+  uint8_t count = 0;
+  bool count_changed = false;
+};
+
+// The +28 counts LP 794 / 795 last sent a user, 0 when it got none
+struct DamageShareCounts {
+  int32_t count = 0;
+  // The count before it, which a hit already on its way may divide by
+  int32_t previous_count = 0;
+};
+
+// CMob::DamageSharingInfo at CMob+3036: the users splitting one attack
+class DamageSharingInfo {
+ public:
+  struct Share {
+    uint32_t character_id = 0;
+    // The server's +24: the user's last accepted CP 660 inside flag
+    bool inside = false;
+    // The +28 count last sent, kept after the user steps out
+    uint8_t count = 0;
+    uint8_t previous_count = 0;
+    MobStatClock::time_point reported_at;
+  };
+
+  // DamageSharingInfo::Init 0xAA7960: ends duration after now, no one inside
+  void Init(int32_t attack_index, MobStatClock::time_point end);
+  [[nodiscard]] int32_t attack_index() const { return attack_index_; }
+  [[nodiscard]] MobStatClock::time_point end() const { return end_; }
+  [[nodiscard]] uint8_t inside_count() const { return inside_count_; }
+  [[nodiscard]] std::span<const Share> shares() const {
+    return std::span(shares_).first(share_count_);
+  }
+  [[nodiscard]] const Share* Find(uint32_t character_id) const;
+  // Refused when too soon after the user's last one or every share is inside
+  DamageShareReport Report(uint32_t character_id, bool inside,
+                           MobStatClock::time_point now);
+  // A user who left the field. True when the count inside changed
+  bool Remove(uint32_t character_id);
+
+ private:
+  void RecordNewCount();
+
+  std::array<Share, constants::kMaxDamageSharingUsers> shares_{};
+  size_t share_count_ = 0;
+  uint8_t inside_count_ = 0;
+  int32_t attack_index_ = 0;
+  MobStatClock::time_point end_;
+};
+
 struct MobSpawn {
   int16_t x = 0;
   int16_t y = 0;
@@ -380,6 +441,15 @@ class Mob {
   bool RegenMp(MobStatClock::time_point now);
   // Removes the flagged statuses. The flags it removed
   MobStatFlags ResetTemporaryStat(const MobStatFlags& flags);
+  // CMob::DoAttack 0xAE04D0 re-inits the zone for a damageSharingTime attack
+  bool StartDamageSharing(int32_t attack_index, MobStatClock::time_point now);
+  // Null until the mob's first damage sharing attack
+  [[nodiscard]] const DamageSharingInfo* damage_sharing_info() const {
+    return damage_sharing_info_.get();
+  }
+  [[nodiscard]] DamageSharingInfo* mutable_damage_sharing_info() {
+    return damage_sharing_info_.get();
+  }
 
   // CMobPool::OnMobEnterField 0xAF63D0 from the sealed flag on
   void EncodeEnterData(net::OutPacket& packet) const;
@@ -468,7 +538,13 @@ class Mob {
   MobStatClock::time_point remove_at_ = MobStatClock::time_point::max();
   MobLeaveType remove_leave_ = MobLeaveType::kDie;
   std::unique_ptr<MobBehavior> behavior_;
+  std::unique_ptr<DamageSharingInfo> damage_sharing_info_;
 };
+
+// What the user's hits by the mob's attack divide by, 0 for none
+[[nodiscard]] DamageShareCounts GetDamageShareCounts(const Mob& mob,
+                                                     uint32_t character_id,
+                                                     int32_t attack_index);
 
 // CMob::IsInMobZone 0xAA7DE0: zone rect, offset by the mob, holds the point
 [[nodiscard]] bool IsInMobZone(const Mob& mob, int32_t x, int32_t y);

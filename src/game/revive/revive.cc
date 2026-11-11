@@ -34,7 +34,7 @@ struct FieldIdRange {
   int32_t last = 0;
 };
 
-// 0x63E390's field ids, then sub_11B4BA0's 6898986xx and 262031300
+// 0x63E390's field ids, then CUIRevive::OnCreate's 6898986xx and 262031300
 constexpr auto kNoUpgradeTombFields = std::to_array<FieldIdRange>({
     {.first = 900000000, .last = 999999999},
     {.first = 200090000, .last = 200090999},

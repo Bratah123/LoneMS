@@ -16,15 +16,15 @@ enum class ReviveType : uint8_t {
   kReturn = 0,
   // Button 6 (OK) under the offer the window drew, CUIBattleRevive+468 0
   kAccept = 1,
-  // Button 2000, which no AddButton of sub_11B4BA0 makes
+  // Button 2000, which no AddButton of CUIRevive::OnCreate makes
   kUnknown2 = 2,
   // Button 6 after CWvsContext::OnReadyForRespawnByPoint set +26744
   kRespawnByPoint = 3,
 };
 
-// sub_11B4BA0 GetItemCount: the Respawn Token, one spent per revive
+// CUIRevive::OnCreate GetItemCount: the Respawn Token, one spent per revive
 inline constexpr int32_t kUpgradeTombItemId = 5510000;
-// sub_11B4BA0 GetItemCount: the Respawn Pass, which the window prefers
+// CUIRevive::OnCreate GetItemCount: the Respawn Pass, which the window prefers
 inline constexpr int32_t kPremiumUpgradeTombItemId = 5512000;
 // CUser::OnEffect 0x14659E0 case 11 names this one with its counts
 inline constexpr int32_t kSafetyCharmItemId = 5130000;
@@ -35,7 +35,7 @@ struct DeathProtection {
   int32_t buff_protector_item_id = 0;
   // Item.wz recoveryRate of the Safety Charm the death spent, 0 for none
   int32_t recovery_rate = 0;
-  // CP 124 comes once per revive window, from sub_11B4BA0
+  // CP 124 comes once per revive window, from CUIRevive::OnCreate
   bool upgrade_tomb_shown = false;
 };
 
@@ -59,11 +59,11 @@ struct HeldItem {
 // CWvsContext::IsBuffProtectorApplicable 0x16DBE10: the first in slot order
 [[nodiscard]] std::optional<HeldItem> FindBuffProtector(
     const character::CharacterData& character, int64_t now);
-// sub_11B4BA0: the Respawn Pass before the Respawn Token
+// CUIRevive::OnCreate: the Respawn Pass before the Respawn Token
 [[nodiscard]] std::optional<HeldItem> FindUpgradeTomb(
     const character::CharacterData& character, int64_t now);
 
-// is_upgradetomb_usable_field 0x63E390 and sub_11B4BA0's own field checks
+// is_upgradetomb_usable_field 0x63E390 and CUIRevive::OnCreate's checks
 [[nodiscard]] bool IsUpgradeTombUsableField(int32_t field_type,
                                             int32_t field_id);
 

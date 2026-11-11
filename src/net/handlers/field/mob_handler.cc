@@ -21,6 +21,8 @@ namespace {
 constexpr size_t kMaxMobMoveList = 255;
 // CMob::GenerateMovePath 0xAE6B20 flag bit 0 requests the next attack
 constexpr uint8_t kMobMoveNextAttackRequest = 0x01;
+// CMob::DamageShareInfoUpdate 0xAB7E20 sends MsInterSectRect != 0, so 0 or 1
+constexpr uint8_t kMobDamageShareInside = 1;
 
 }  // namespace
 
@@ -127,6 +129,28 @@ LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kMobExplosionStart) {
   if (!field->OnMobExplosionStart(client, mob_id, character_id, skill_id)) {
     util::LogDebug("[Field {}] {} explosion start of mob {} skill {} dropped",
                    field->field_id(), client.character_id(), mob_id, skill_id);
+  }
+}
+
+// CMob::DamageShareInfoUpdate 0xAB7E20: u32 mob, u8 body rect meets the zone
+LONEMS_PACKET_HANDLER(ChannelServer, opcode::Client::kMobDamageShareInfo) {
+  game::field::Field* field = client.field();
+  if (field == nullptr) {
+    return;
+  }
+  const uint32_t mob_id = packet.Decode4();
+  const uint8_t inside = packet.Decode1();
+  if (packet.failed() || packet.remaining() != 0 ||
+      inside > kMobDamageShareInside) {
+    util::LogWarn("[Field {}] {} sent a malformed damage share report",
+                  field->field_id(), client.character_id());
+    return;
+  }
+  if (!field->OnMobDamageShareInfo(client, mob_id,
+                                   inside == kMobDamageShareInside,
+                                   game::field::FieldClock::now())) {
+    util::LogDebug("[Field {}] {} damage share report {} for mob {} refused",
+                   field->field_id(), client.character_id(), inside, mob_id);
   }
 }
 

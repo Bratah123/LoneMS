@@ -48,7 +48,7 @@ OutPacket MobLeaveField(const uint32_t object_id,
                         const game::mob::MobLeaveType leave_type) {
   OutPacket packet(opcode::Server::kMobLeaveField);
   packet.Encode4(object_id);
-  packet.Encode1(static_cast<uint8_t>(leave_type));
+  packet.Encode1(std::to_underlying(leave_type));
   return packet;
 }
 
@@ -139,7 +139,7 @@ OutPacket MobDamaged(const game::mob::Mob& mob, const int32_t amount) {
 OutPacket MobChangeController(const game::mob::Mob& mob,
                               const game::mob::MobControllerLevel level) {
   OutPacket packet(opcode::Server::kMobChangeController);
-  packet.Encode1(static_cast<uint8_t>(level));
+  packet.Encode1(std::to_underlying(level));
   packet.Encode4(mob.object_id());
   if (level == game::mob::MobControllerLevel::kNone) {
     return packet;
@@ -201,6 +201,23 @@ OutPacket MobTimeResist(const uint32_t object_id, const int32_t skill_id,
   packet.Encode4(static_cast<uint32_t>(skill_id));
   packet.Encode2(seconds);
   packet.Encode4(character_id);
+  return packet;
+}
+
+OutPacket MobDamageShareInfoToLocal(
+    const uint32_t object_id, const game::mob::DamageShareReport& report) {
+  OutPacket packet(opcode::Server::kMobDamageShareInfoToLocal);
+  packet.Encode4(object_id);
+  packet.Encode1(report.inside ? 1 : 0);
+  packet.Encode1(report.count);
+  return packet;
+}
+
+OutPacket MobDamageShareInfoToRemote(const uint32_t object_id,
+                                     const uint8_t count) {
+  OutPacket packet(opcode::Server::kMobDamageShareInfoToRemote);
+  packet.Encode4(object_id);
+  packet.Encode1(count);
   return packet;
 }
 

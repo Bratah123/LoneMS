@@ -276,30 +276,18 @@ std::string_view CalcDamageSupportName(const CalcDamageSupport support) {
   switch (support) {
     case CalcDamageSupport::kExact:
       return "exact";
-    case CalcDamageSupport::kJob:
-      return "job";
-    case CalcDamageSupport::kWeapon:
-      return "weapon";
     case CalcDamageSupport::kTemporaryStat:
       return "temporary stat";
     case CalcDamageSupport::kSkillBranch:
       return "skill branch";
-    case CalcDamageSupport::kPassiveBranch:
-      return "passive branch";
     case CalcDamageSupport::kMissingInput:
       return "missing input";
     case CalcDamageSupport::kMob:
       return "mob";
-    case CalcDamageSupport::kAttackType:
-      return "attack type";
-    case CalcDamageSupport::kOutOfStep:
-      return "out of step";
     case CalcDamageSupport::kAttackDistance:
       return "attack distance";
     case CalcDamageSupport::kItemAddition:
       return "item addition";
-    case CalcDamageSupport::kDragonFury:
-      return "dragon fury";
     case CalcDamageSupport::kMobStatOutOfStep:
       return "mob status out of step";
     case CalcDamageSupport::kSummonedAttack:

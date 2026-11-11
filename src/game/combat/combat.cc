@@ -1556,6 +1556,16 @@ bool HitRequest::Decode(net::InPacket& packet) {
   if (!by_mob()) {
     const uint8_t first_after_damage = packet.Decode1();
     calc_damage_stat_index = packet.Decode1();
+    if (attack_index == kHitByObstacleAtom) {
+      field_object_id = packet.Decode4();
+      [[maybe_unused]] const uint8_t zero_after_atom = packet.Decode1();
+      return !packet.failed();
+    }
+    if (attack_index == kHitByHekatonFieldSkill) {
+      field_object_id = packet.Decode4();
+      hekaton_type = packet.Decode2();
+      return !packet.failed();
+    }
     obstacle = packet.Decode2();
     const uint8_t last = packet.Decode1();
     if (attack_index == kHitByClientTick) {

@@ -509,8 +509,6 @@ std::string_view SetDamagedSupportName(const SetDamagedSupport support) {
       return "exact";
     case SetDamagedSupport::kMvP:
       return "MvP input";
-    case SetDamagedSupport::kDamageSharing:
-      return "damageSharingTime attack";
     case SetDamagedSupport::kDojangField:
       return "Dojang field miss state";
     case SetDamagedSupport::kDefenseOptions:
@@ -772,11 +770,12 @@ SetDamagedResult SetDamaged(const MobDamage& mvp, const MobHitRandoms& randoms,
   result.element = element;
   int32_t damage = mvp.damage;
   if (magic) {
-    if (attack_info != nullptr && attack_info->damage_sharing_time != 0) {
-      result.support = SetDamagedSupport::kDamageSharing;
-      return result;
+    int32_t shared = mvp.damage;
+    if (attack_info != nullptr && attack_info->damage_sharing_time != 0 &&
+        mob.damage_share_count > 0) {
+      shared /= mob.damage_share_count;
     }
-    damage = ApplyMagicResistance(mvp.damage, element, user);
+    damage = ApplyMagicResistance(shared, element, user);
     if (mvp.damage != 0 && damage <= 1) {
       damage = 1;
     }
@@ -1036,6 +1035,12 @@ MobHitLoss GetMobHitLoss(const SetDamagedUser& user, const SetDamagedMob& mob,
       aura > 0 && temporary->GetExtra(CharacterTemporaryStat::kKnightsAura,
                                       kKnightsAuraModeExtra) == 0) {
     reduced += level_data_y(CharacterTemporaryStat::kKnightsAura, aura);
+  }
+  // SetDamaged 0x150D009: only a Blue Aura reason absorbs, at its level n
+  if (const int32_t aura = Value(temporary, CharacterTemporaryStat::kBMageAura);
+      aura > 0 && Reason(temporary, CharacterTemporaryStat::kBMageAura) ==
+                      SkillIdValue(SkillId::kBMage3BlueAura)) {
+    reduced += level_data_y(CharacterTemporaryStat::kBMageAura, aura);
   }
   if (Value(temporary, CharacterTemporaryStat::kSSFShootingAttack) > 0) {
     loss.support = MobHitLossSupport::kSsfShootingAttack;

@@ -428,6 +428,12 @@ void Field::RemoveUser(user::User& user, const FieldClock::time_point now) {
   if (user_pool_.empty()) {
     empty_since_ = now;
   }
+  for (mob::Mob& mob : mob_pool_.mutable_mobs()) {
+    if (mob::DamageSharingInfo* sharing = mob.mutable_damage_sharing_info();
+        sharing != nullptr && sharing->Remove(user.character_id())) {
+      SendDamageShareCount(mob, user.character_id());
+    }
+  }
   for (const mob::Mob& mob : mob_pool_.mobs()) {
     if (mob.behavior() != nullptr && !mob.dead()) {
       mob::MobBehaviorContext context = MakeMobContext(mob, now);
@@ -651,7 +657,7 @@ std::optional<combat::AttackResult> Field::OnUserAttack(
                      user.character_id(), target.mob_id);
       continue;
     }
-    if (mob->template_id() != target.template_id) {
+    if (!mob->mob_template().IsRefImgMobId(target.template_id)) {
       util::LogWarn("[Field {}] {} attack refused: mob {} is {}, sent {}",
                     field_id(), user.character_id(), target.mob_id,
                     mob->template_id(), target.template_id);
@@ -788,6 +794,9 @@ std::optional<combat::AttackResult> Field::OnUserAttack(
     const mob::Mob* hit = mob_pool_.Find(target.mob_id);
     const int16_t hit_x = hit == nullptr ? target.x : hit->x();
     const int16_t hit_y = hit == nullptr ? target.y : hit->y();
+    // The sent id may be a changeImg image of the mob's own template
+    const int32_t hit_template_id =
+        hit == nullptr ? target.template_id : hit->template_id();
     // A kill erases its mob and may spawn revives, which moves the others
     const MobDamageOutcome damage = DamageMob(
         target.mob_id,
@@ -802,7 +811,7 @@ std::optional<combat::AttackResult> Field::OnUserAttack(
     }
     result.targets[result.target_count++] = combat::AttackTargetResult{
         .mob_id = target.mob_id,
-        .template_id = target.template_id,
+        .template_id = hit_template_id,
         .damage = damage.dealt,
         .killed = damage.killed,
         .critical = std::ranges::any_of(
@@ -1487,6 +1496,53 @@ bool Field::OnMobAfterDead(const user::User& controller, const ObjectId mob_id,
                                     .dealt = 0},
                  now, false);
   return true;
+}
+
+bool Field::OnMobDamageShareInfo(const user::User& user, const ObjectId mob_id,
+                                 const bool inside,
+                                 const FieldClock::time_point now) {
+  mob::Mob* mob = mob_pool_.Find(mob_id);
+  mob::DamageSharingInfo* sharing = mob == nullptr || mob->dead()
+                                        ? nullptr
+                                        : mob->mutable_damage_sharing_info();
+  if (sharing == nullptr ||
+      now > sharing->end() + constants::kDamageShareReportGrace) {
+    return false;
+  }
+  const mob::DamageShareReport report =
+      sharing->Report(user.character_id(), inside, now);
+  user.socket().SendPacket(
+      net::packets::mob_pool::MobDamageShareInfoToLocal(mob_id, report));
+  if (report.count_changed) {
+    SendDamageShareCount(*mob, user.character_id());
+  }
+  return report.accepted;
+}
+
+void Field::SendDamageShareCount(const mob::Mob& mob,
+                                 const uint32_t reporter) const {
+  const mob::DamageSharingInfo* sharing = mob.damage_sharing_info();
+  if (sharing == nullptr) {
+    return;
+  }
+  const net::OutPacket packet =
+      net::packets::mob_pool::MobDamageShareInfoToRemote(
+          mob.object_id(), sharing->inside_count());
+  const user::User* first = nullptr;
+  size_t recipients = 0;
+  for (const mob::DamageSharingInfo::Share& share : sharing->shares()) {
+    const user::User* member = share.inside && share.character_id != reporter
+                                   ? user_pool_.Find(share.character_id)
+                                   : nullptr;
+    if (member != nullptr) {
+      member->socket().SendBroadcastPacket(packet);
+      first = first == nullptr ? member : first;
+      ++recipients;
+    }
+  }
+  if (first != nullptr) {
+    first->socket().LogBroadcast(packet, recipients);
+  }
 }
 
 bool Field::OnMobExplosionStart(user::User& user, const ObjectId mob_id,
@@ -2230,6 +2286,27 @@ int32_t Field::GetDamageReduceAreaX(const user::User& user) const {
   return best;
 }
 
+int32_t Field::GetSmokescreenY(const user::User& user) const {
+  constexpr int32_t kSmokescreen =
+      skill::SkillIdValue(skill::SkillId::kShadowerSmokescreen);
+  const FieldPoint at{.x = user.position().x, .y = user.position().y};
+  const world::party::PartyMembers& party = user.party_members();
+  int32_t best = 0;
+  for (const AffectedArea& area : affected_area_pool_.areas()) {
+    if (area.skill_id != kSmokescreen ||
+        !area.rect.Contains(at, constants::kAreaDotRectSlack) ||
+        (area.owner_id != user.character_id() &&
+         (party.party_id == 0 || !party.FindSlot(area.owner_id)))) {
+      continue;
+    }
+    if (const wz::SkillEntry* skill =
+            wz::SkillInfo::Get().GetSkill(area.skill_id)) {
+      best = std::max(best, skill->GetLevelData(area.level).y());
+    }
+  }
+  return best;
+}
+
 std::optional<ObjectId> Field::SpawnSkillDrop(
     const user::User& owner, const int32_t item_id, const int32_t skill_id,
     const int16_t x, const int16_t y, const std::chrono::milliseconds lifetime,
@@ -2741,6 +2818,10 @@ void Field::OnMobMove(const user::User& controller,
       last != nullptr) {
     mob->OnMove(last->x, last->y, last->move_action,
                 static_cast<int16_t>(last->fh));
+  }
+  if (const std::optional<int32_t> attack =
+          mob::GetMobAttackIndex(request.action >> 1)) {
+    static_cast<void>(mob->StartDamageSharing(*attack, now));
   }
   std::optional<mob::MobSkillCast> cast;
   mob::MobSkillEffectMode mode = mob::MobSkillEffectMode::kWz;
