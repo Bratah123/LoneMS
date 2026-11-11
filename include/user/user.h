@@ -766,10 +766,10 @@ class User : public std::enable_shared_from_this<User> {
   [[nodiscard]] const DirectionState& direction_state() const {
     return direction_state_;
   }
-  // Plays an Effect.wz scene (UserEffect 23) and keeps its type 2 field. False
-  // when Effect.wz lacks the scene
+  // CAnimationDisplayer::Effect_Reserved 0x50F280
   [[nodiscard]] bool ShowReservedEffect(
-      std::string_view scene, std::chrono::steady_clock::time_point now);
+      std::string_view scene, std::chrono::steady_clock::time_point now,
+      bool screen_coord = false);
   // True once for the CP 85 target the last scene sends, after its start
   [[nodiscard]] bool TakeReservedTransfer(
       int32_t field_id, std::chrono::steady_clock::time_point now);

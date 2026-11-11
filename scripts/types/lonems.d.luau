@@ -295,7 +295,7 @@ declare class User
     function showDirectionEffect(self, path: string, durationMs: number, x: number, y: number, options: { z: number?, npc: number?, screenLayer: boolean?, faceLayer: boolean? }?): boolean
     function showGuildRanking(self): boolean
     function showNpc(self, templateId: number, view: boolean, nameTag: boolean?): boolean
-    function showReservedEffect(self, scene: string): boolean
+    function showReservedEffect(self, scene: string, screenCoord: boolean?): boolean
     function skillLevel(self, skillId: number): number
     function spawnMirrorDungeonBoss(self): boolean
     function speaker(self, templateId: number): Npc

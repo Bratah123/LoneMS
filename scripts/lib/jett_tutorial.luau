@@ -14,6 +14,8 @@ tutorial.kJettJob = 508
 tutorial.kJettSubJob = 10
 -- Quest.wz 53256 lvmin: the tutorial mobs and quests give no EXP, so the bunkroom raises the rest
 tutorial.kHandOffLevel = 10
+-- Map.wz Effect.img newPirate pendant_w for a female Jett, pendant_m for a male one
+tutorial.kFemale = 1
 
 tutorial.quest = {
 	defeatTheGuards = 53245,
@@ -46,6 +48,7 @@ tutorial.mob = {
 
 tutorial.npc = {
 	burke = 9270083,
+	hoodedBurke = 9270084,
 	masterKeyContainer = 9270085,
 	blackBark = 9270086,
 	burntRemains = 9270087,
@@ -57,6 +60,8 @@ tutorial.npc = {
 tutorial.item = {
 	-- Character.wz reqLevel 10 Fist, the only secondary a v162 Jett can wear
 	basicFist = 1352820,
+	-- The core as Jett describes it to Black Bark, shown with #i in the dialog
+	core = 1352303,
 }
 
 -- The solo events of the two fields that spawn mobs, returning where Map.wz returnMap does
@@ -89,18 +94,19 @@ tutorial.forcedStats = {
 -- QuestEx of Defeat the Guards! (53245) holds the tutorial's one-time steps
 local onceQuest = 53245
 local done = "1"
+tutorial.escapeKey = "escape"
 tutorial.wreckKey = "wreck"
 tutorial.blackBarkKey = "blackBark"
 
 local directionPath = "Effect/DirectionNewPirate.img/"
 local screenPath = "Map/Effect.img/newPirate/"
 
--- An Effect.wz DirectionNewPirate image (effect/tuto/pirateAttack, newPirate/balloonMsg1/0, ...)
+-- An Effect.wz DirectionNewPirate image (effect/tuto/pirateAttack, newPirate/attack_tuto, ...)
 function tutorial.effect(name: string): string
 	return directionPath .. name
 end
 
--- A Map.wz Effect.img newPirate screen image (text0, Shuttle/0, whiteOut, pendant_w, ...)
+-- A Map.wz Effect.img newPirate screen image (text0, Shuttle/0, pendant_w, wakeup2, ...)
 function tutorial.screen(user: User, name: string)
 	user:screenEffect(screenPath .. name)
 end
@@ -108,12 +114,70 @@ end
 -- Map.wz Effect.img newPirate frame delays, in ms
 tutorial.screenMs = {
 	text0 = 9800,
+	text1 = 2300,
 	shuttle = 4100,
 	timeTravel = 3500,
-	whiteOut = 5000,
 	pendant = 4000,
-	text6 = 2800,
+	wakeup2 = 7600,
 }
+
+-- Effect.wz DirectionNewPirate newPirate balloonMsg1 / balloonMsg2 images by their text
+tutorial.balloonImage = {
+	exclaim = "balloonMsg1/1",
+	outOfTheWay = "balloonMsg1/3",
+	escapeAllILeft = "balloonMsg1/7",
+	feelSoWeak = "balloonMsg1/9",
+	thatsStrange = "balloonMsg1/10",
+	theAirship = "balloonMsg1/11",
+	theCore = "balloonMsg1/12",
+	theCoreIsGone = "balloonMsg1/13",
+	fallenNearHere = "balloonMsg1/14",
+	redHead = "balloonMsg1/15",
+	thisWay = "balloonMsg1/16",
+	burkeAsk = "balloonMsg1/17",
+	burkeShout = "balloonMsg1/18",
+	howCouldYou = "balloonMsg1/19",
+	findTheKey = "balloonMsg1/20",
+	silence = "balloonMsg1/21",
+	comeHereQuickly = "balloonMsg2/0",
+	hurry = "balloonMsg2/1",
+	getOnTheAirship = "balloonMsg2/2",
+	giveBackTheCore = "balloonMsg2/3",
+	hehHehHeh = "balloonMsg2/4",
+	aFriend = "balloonMsg2/5",
+	areTheyDead = "balloonMsg2/6",
+	barelySurvived = "balloonMsg2/7",
+	notOneOfUs = "balloonMsg2/8",
+	npcExclaim = "balloonMsg2/9",
+	npcSilence = "balloonMsg2/11",
+	grr = "balloonMsg2/21",
+}
+
+-- The frame delay of every newPirate balloon the tutorial shows
+local balloonMs = 2000
+
+-- A balloon over the avatar for its frame delay, offset from the head by x and y
+function tutorial.balloon(user: User, image: string, x: number?, y: number?)
+	direction.balloon(user, tutorial.effect(`newPirate/{image}`), balloonMs, x, y)
+	user:delay(balloonMs)
+end
+
+-- The same over a field NPC, skipped when that NPC is not here
+function tutorial.npcBalloon(user: User, npcObjectId: number, image: string)
+	if npcObjectId == 0 then
+		return
+	end
+	direction.npcBalloon(user, npcObjectId, tutorial.effect(`newPirate/{image}`), balloonMs)
+	user:delay(balloonMs)
+end
+
+-- A balloon over a field NPC and one over the avatar at the same time
+function tutorial.bothBalloons(user: User, npcObjectId: number, npcImage: string, myImage: string)
+	if npcObjectId ~= 0 then
+		direction.npcBalloon(user, npcObjectId, tutorial.effect(`newPirate/{npcImage}`), balloonMs)
+	end
+	tutorial.balloon(user, myImage)
+end
 
 function tutorial.isStarted(user: User, questId: number): boolean
 	return user:questState(questId) == tutorial.kStarted
@@ -161,6 +225,15 @@ function tutorial.enterSolo(user: User, fieldId: number, event: string)
 	if user.instanceId == tutorial.kSharedInstance then
 		user:createInstance(event, fieldId)
 	end
+end
+
+-- The object id of the NPC, spawned at x, y for this user when it is not here yet
+function tutorial.placeNpc(field: Field, templateId: number, x: number, y: number, flip: boolean): number
+	local objectId = field:findNpc(templateId)
+	if objectId == 0 then
+		objectId = field:spawnNpc(templateId, x, y, { flip = flip })
+	end
+	return objectId
 end
 
 function tutorial.applyForcedStats(user: User)
@@ -211,19 +284,6 @@ function tutorial.moveOn(user: User, fieldId: number)
 	user:warp(fieldId)
 end
 
--- A run of balloon images over the avatar, each for its own frame delay
-function tutorial.balloons(user: User, folder: string, delays: { number })
-	for index, ms in delays do
-		direction.balloon(user, tutorial.effect(`newPirate/{folder}/{index - 1}`), ms)
-		user:delay(ms)
-	end
-end
-
--- Effect.wz DirectionNewPirate newPirate/balloonMsg1 0-21 and balloonMsg2 0-25 frame delays
-tutorial.balloonMsg1Delays = table.create(22, 2000)
-tutorial.balloonMsg1Delays[9] = 3000
-tutorial.balloonMsg2Delays = table.create(26, 2000)
-
 export type Line = direction.Line
 
 function tutorial.me(text: string): Line
@@ -238,8 +298,8 @@ function tutorial.talk(user: User, lines: { Line })
 	direction.talk(user, lines)
 end
 
--- The guards stand between node 1 (-166) and the out00 door (-444), on the floor at y -120
-local guardXs = { -230, -280, -330 }
+-- The guards come from the right of node 1 (-166), on the floor at y -120
+local guardXs = { 0, 60, 120 }
 local floorY = -120
 -- The Key Keeper stands between node 0 (171) and the Master Key Container (-376)
 local keyKeeperX = -150
@@ -266,9 +326,15 @@ end
 
 -- Quest.wz Say.img 53245 1/stop/mob
 tutorial.guardsLeftLine = "Those varmints! I need to finish them off and get out of here!"
+tutorial.keyKeeperLine = "The #bKey Keeper#k should have it. Hurry and get the #rMaster Key#k before the guards come!"
 
--- Defeat the Guards! (53245) ends: at Burke, from q53245e or the door of 552000010
+tutorial.stretchYourLegsLine = "Why don't you get out and stretch your legs. If you're gonna stay a while, you should start getting in good with the crew right away. They're a lively bunch at the best of times. Come by the #bNavigation Room#k when you're done."
+
+-- Defeat the Guards! (53245) ends at Burke, from his click, q53245e or the out00 door
 function tutorial.finishGuards(speaker: Npc, user: User): boolean
+	if tutorial.isCompleted(user, tutorial.quest.defeatTheGuards) then
+		return true
+	end
 	if not tutorial.completeWhenDone(user, tutorial.quest.defeatTheGuards) then
 		if user.instanceId ~= tutorial.kSharedInstance then
 			tutorial.spawnGuards(user, user.field)
@@ -276,8 +342,12 @@ function tutorial.finishGuards(speaker: Npc, user: User): boolean
 		speaker:sayOk(tutorial.guardsLeftLine, { playerSpeaks = true })
 		return false
 	end
-	speaker:sayNext("Nice shooting, partner. The vault with the core only opens with the ship's Master Key, and the Key Keeper never lets it out of its sight.")
-	speaker:sayOk("Its room is right through this door. Take it down and get that key.")
+	local me = { playerSpeaks = true }
+	speaker:sayNext("The ship should be beyond the portal. That's our ticket out of here... if we can get in.")
+	speaker:sayNext("The lockdown protocols are going to be impossible to get by without the #rMaster Key#k...")
+	speaker:sayNext("Master Key?!", me)
+	speaker:sayOk(tutorial.keyKeeperLine)
+	user:progressMessage("Follow the arrows to the Key Keeper's Room.")
 	return true
 end
 
@@ -290,7 +360,8 @@ function tutorial.openMasterKey(container: Npc, user: User): boolean
 		container:sayOk("I have to find the Master Key for the ship!!", { playerSpeaks = true })
 		return false
 	end
-	container:sayOk("This is the Master Key for the ship.", { playerSpeaks = true })
+	container:sayNext("(This oughtta get us off of this rock...)")
+	container:sayOk("(I've got the Master Key. What am I waiting for?! I should get back to #bBurke#k.)", { playerSpeaks = true })
 	return true
 end
 

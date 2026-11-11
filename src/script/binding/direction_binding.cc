@@ -516,12 +516,14 @@ LONEMS_SCRIPT_METHOD(User, showAvatarOriented, "(self, path: string) -> ()") {
   return ScriptArgs::Return();
 }
 
-LONEMS_SCRIPT_METHOD(User, showReservedEffect,
-                     "(self, scene: string) -> boolean") {
+LONEMS_SCRIPT_METHOD(
+    User, showReservedEffect,
+    "(self, scene: string, screenCoord: boolean?) -> boolean") {
   const std::string_view scene = args.CheckString(1);
-  return args.Return(
-      ResolveUser(self, args.state())
-          .ShowReservedEffect(scene, std::chrono::steady_clock::now()));
+  return args.Return(ResolveUser(self, args.state())
+                         .ShowReservedEffect(scene,
+                                             std::chrono::steady_clock::now(),
+                                             args.OptBool(2, false)));
 }
 
 // A speaker for dialogs in scripts with no npc global (field, portal, reactor)

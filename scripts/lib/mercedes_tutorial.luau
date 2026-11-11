@@ -112,7 +112,7 @@ function tutorial.chamber(user: User)
     end
     direction.begin(user, { lock = false })
     direction.talk(user, { { player = true, text = "I must endure this curse. When I awaken, I will restore my people and keep my promise." } })
-    user:showReservedEffect("Effect/Direction5.img/mersedesTutorial/Scene0")
+    user:showReservedEffect("Effect/Direction5.img/mersedesTutorial/Scene0", true)
     user:delay(14000)
     mercedes.mark(user, 24008)
     direction.finish(user)
@@ -124,7 +124,7 @@ function tutorial.sleep(user: User, nextField: number)
         return
     end
     direction.begin(user)
-    user:showReservedEffect("Effect/Direction5.img/mersedesTutorial/Scene1")
+    user:showReservedEffect("Effect/Direction5.img/mersedesTutorial/Scene1", true)
     user:delay(3500)
     direction.finish(user)
     user:warp(nextField)

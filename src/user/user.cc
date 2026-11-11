@@ -388,8 +388,6 @@ namespace {
 // CAnimationDisplayer::RESERVEDINFO::Update 0x528D30 case 2 sends CP 85
 // with the entry's field once its start passes
 constexpr int32_t kReservedInfoTransferField = 2;
-// The packet's bScreenCoord. False places the visuals around the user
-constexpr bool kReservedEffectScreenCoord = false;
 // The packet's rX / rY, copied into RESERVEDINFO +40 / +44
 constexpr int32_t kReservedEffectRx = 0;
 constexpr int32_t kReservedEffectRy = 0;
@@ -533,7 +531,8 @@ void User::TutorSay(const std::string_view text, const int32_t width,
 }
 
 bool User::ShowReservedEffect(const std::string_view scene,
-                              const std::chrono::steady_clock::time_point now) {
+                              const std::chrono::steady_clock::time_point now,
+                              const bool screen_coord) {
   const std::optional<ReservedScene> found = FindReservedScene(scene);
   if (!found) {
     return false;
@@ -547,7 +546,7 @@ bool User::ShowReservedEffect(const std::string_view scene,
                       game::field::kReservedTransferSlack};
   }
   socket_->SendPacket(net::packets::user::UserEffectLocalReserved(
-      kReservedEffectScreenCoord, kReservedEffectRx, kReservedEffectRy, scene));
+      screen_coord, kReservedEffectRx, kReservedEffectRy, scene));
   return true;
 }
 

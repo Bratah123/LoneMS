@@ -1,5 +1,6 @@
 --!strict
--- Black Bark (9270086) in Wrecked Airship 1 (552000030): finds the Jett and opens the way out
+-- Black Bark (9270086) in Wrecked Airship 1 (552000030): the core, and the red head who left the wreck
+local direction = require("lib/direction")
 local tutorial = require("lib/jett_tutorial")
 
 local me = { playerSpeaks = true }
@@ -9,12 +10,18 @@ if not tutorial.isTutorialJett(user) then
 	return
 end
 if tutorial.hasDone(user, tutorial.blackBarkKey) then
-	npc:sayOk("The way out is up top. Watch your step, this wreck is still smoking.")
+	npc:sayOk("I swear I saw something black and red dive out of that wreckage before I came up, but I thought it was just a trick of the eye.")
 	return
 end
-npc:sayNext("Whew... How am I going to clean all this up?")
-npc:sayNext("Whoa! You're awake! You came crashing out of the sky in this... whatever this thing is. Lucky to be alive, if you ask me.")
-npc:sayNext("Where... am I? What happened to the station?", me)
-npc:sayNext("Station? Never heard of it. You're in Maple World, friend. Name's Black Bark, I'm with the crew of the Nautilus.")
+npc:sayNext("What are you thinking, crashing that hunk of junk on my beaches? You're helpin' me clean up.")
+npc:sayNext("Have you seen a #bblue pendant#k around here?", me)
+npc:sayNext(`#i{tutorial.item.core}# It looks like this. My dad gave it to me... and he wasn't one to hand out goodies. I gotta get it back...`, me)
+npc:sayNext("You come hurtling out of the sky at a thousand miles an hour, explode, and you're already askin' about fancy necklaces? I like your style.")
+npc:sayNext("(The core must have saved my hide... but I don't feel its power anymore.)", me)
+npc:sayNext("Have you seen a guy with clothes like mine? He was with me...", me)
+npc:sayOk("I swear I saw something black and red dive out of that wreckage before I came up, but I thought it was just a trick of the eye.")
 tutorial.markDone(user, tutorial.blackBarkKey)
-npc:sayOk("The Captain will want a word with you. Climb on out through the hatch up top, I'll be right behind you.")
+tutorial.beginWalk(user)
+tutorial.balloon(user, tutorial.balloonImage.redHead)
+npc:sayOk("(That sorta sounds like #bBurke#k. He must be scouting the area for enemies. Couldn't ask for a better sidekick.)", me)
+direction.finish(user)
