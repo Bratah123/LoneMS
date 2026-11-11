@@ -742,10 +742,21 @@ int32_t GetBonusAttackSkillLevel(const character::CharacterData& character,
                            entry->max_level());
 }
 
+namespace {
+
+// TryDoingInflationBodyAttack 0x15260D0 sends the job's novice root + 1095
+[[nodiscard]] bool IsInflationBodyAttackSkill(const int32_t skill_id) {
+  return skill::GetNoviceSkillFromRace(skill_id) ==
+         skill::SkillIdValue(skill::SkillId::kUnknownNoviceSkill1095);
+}
+
+}  // namespace
+
 bool IsBodyAttackSkill(const int32_t skill_id) {
   return skill_id == kBodyPressureSkill || skill_id == kShieldAttackSkill ||
          skill_id == kGiantRobotSkill || skill_id == kAsuraSkill ||
-         skill::IsTeleportMasterySkill(skill_id);
+         skill::IsTeleportMasterySkill(skill_id) ||
+         IsInflationBodyAttackSkill(skill_id);
 }
 
 bool CanBodyAttack(const int32_t skill_id,
@@ -755,6 +766,9 @@ bool CanBodyAttack(const int32_t skill_id,
   // TryRegisterTeleport 0x14D303D checks the toggle, not which skill set it
   if (skill::IsTeleportMasterySkill(skill_id)) {
     return temporary.GetValue(CharacterTemporaryStat::kTeleportMasteryOn) > 0;
+  }
+  if (IsInflationBodyAttackSkill(skill_id)) {
+    return temporary.GetValue(CharacterTemporaryStat::kInflation) != 0;
   }
   switch (skill_id) {
     case kBodyPressureSkill:

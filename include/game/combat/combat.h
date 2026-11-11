@@ -804,7 +804,7 @@ struct RepeatSkillStateRequest {
 [[nodiscard]] bool IsSoulShearSkill(int32_t skill_id);
 // is_shoot_skill_not_consuming_bullet 0xCDA5F0 as the senders call it (a2 0)
 [[nodiscard]] bool IsShootSkillNotConsumingBullet(int32_t skill_id);
-// The only touch attack skills UpdateAboutBodyAttack 0x151EBA0 starts
+// The only touch attack skills the client's body attack senders start
 [[nodiscard]] bool IsBodyAttackSkill(int32_t skill_id);
 [[nodiscard]] bool CanBodyAttack(int32_t skill_id,
                                  const stat::TemporaryStats& temporary,
