@@ -35,6 +35,9 @@ namespace {
 
 using character::CharacterData;
 
+constexpr std::array<uint16_t, 2> kEncounterCompletionRecords = {24072, 24084};
+constexpr std::string_view kEncounterCompleted = "1";
+
 // CQuestMan::CheckStartDemand 0xBFA120: done on weekday w, back in 8 - w days
 constexpr int64_t kWeeklyRepeatReopenBase = 8;
 // CQuestMan::CheckStartDemand 0xBFA120: done on Sunday (w = 0), back in 1 day
@@ -328,7 +331,7 @@ bool CheckCommonDemand(const wz::QuestDemand& demand,
   }
   if (const wz::WzProperty gender = demand.property["gender"];
       gender.valid() &&
-      gender.GetInt() != static_cast<int32_t>(character::Gender::kNone) &&
+      gender.GetInt() != std::to_underlying(character::Gender::kNone) &&
       gender.GetInt() != stat.gender) {
     return false;
   }
@@ -365,9 +368,9 @@ bool CheckCommonDemand(const wz::QuestDemand& demand,
     return required.id > 0 &&
            std::cmp_less_equal(required.id,
                                std::numeric_limits<uint16_t>::max()) &&
-           static_cast<int32_t>(
-               GetQuestState(character, static_cast<uint16_t>(required.id))) ==
-               required.state;
+           std::cmp_equal(std::to_underlying(GetQuestState(
+                              character, static_cast<uint16_t>(required.id))),
+                          required.state);
   };
   if (!demand.quests.empty() &&
       !(demand.quest_or_option() != 0
@@ -480,6 +483,10 @@ bool CheckCompleteDemand(const wz::QuestTemplate& quest,
       std::ranges::find(records, quest_id, &character::QuestRecord::quest_id);
   if (record == records.end() ||
       context.character.character_stat().money < demand.endmeso()) {
+    return false;
+  }
+  if (std::ranges::contains(kEncounterCompletionRecords, quest_id) &&
+      record->value != kEncounterCompleted) {
     return false;
   }
   for (size_t index = 0; index < demand.mobs.size(); ++index) {

@@ -116,9 +116,9 @@ struct SayPage {
 struct Conversation {
   struct Closed {};
   struct Running {};
+  // Waits for the player with no deadline, as long as the client shows it
   struct AwaitingDialog {
     ScriptMessage message;
-    std::chrono::steady_clock::time_point deadline;
   };
   // An LP 640 ask, answered on CP 136 type 19 or 37 instead of a dialog
   struct AwaitingDirection {
@@ -155,12 +155,13 @@ struct Conversation {
   [[nodiscard]] bool running() const {
     return std::holds_alternative<Running>(phase);
   }
-  // When the ask an answer is awaited for times out, nullopt with no ask
+  [[nodiscard]] bool awaiting_answer() const {
+    return std::holds_alternative<AwaitingDialog>(phase) ||
+           std::holds_alternative<AwaitingDirection>(phase);
+  }
+  // Only a direction ask times out, nullopt for a dialog or no ask
   [[nodiscard]] std::optional<std::chrono::steady_clock::time_point>
   ask_deadline() const {
-    if (const auto* dialog = std::get_if<AwaitingDialog>(&phase)) {
-      return dialog->deadline;
-    }
     if (const auto* direction = std::get_if<AwaitingDirection>(&phase)) {
       return direction->deadline;
     }

@@ -3203,12 +3203,16 @@ entries = [
 [[mob]]
 id = 5150002  # Icy Mixed Golem, level 18
 entries = [
+  { item = 4032964, min = 1, max = 1, prob = 400000, quest = 24060 },
+  { item = 4034071, min = 1, max = 1, prob = 400000, quest = 24061 },
   { item = 4034073, min = 1, max = 1, prob = 20000, quest = 22524 },  # Golem Doll
 ]
 
 [[mob]]
 id = 5150003  # Flaming Mixed Golem, level 19
 entries = [
+  { item = 4032964, min = 1, max = 1, prob = 400000, quest = 24060 },
+  { item = 4034071, min = 1, max = 1, prob = 400000, quest = 24061 },
   { item = 4034073, min = 1, max = 1, prob = 20000, quest = 22524 },  # Golem Doll
 ]
 

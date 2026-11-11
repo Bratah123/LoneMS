@@ -2,6 +2,10 @@
 -- Claudine (2152004), the Doctor in Edelstein: Request from a Doctor (23003)
 local resistance = require("lib/resistance")
 
+if require("lib/mercedes_story").npcTalk(npc, user) then
+	return
+end
+
 local acorn = resistance.item.acorn
 local quest = user:quest(resistance.quest.doctor)
 if quest.state == resistance.kNotStarted and quest:canStart() then

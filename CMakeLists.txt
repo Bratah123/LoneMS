@@ -251,6 +251,12 @@ add_library(lonems_core OBJECT
     src/game/skill/heroes/aran/aran3.cc
     src/game/skill/heroes/aran/aran4.cc
     src/game/skill/heroes/phantom/phantom.cc
+    src/game/skill/heroes/mercedes/mercedes.cc
+    src/game/skill/heroes/mercedes/mercedes_jr.cc
+    src/game/skill/heroes/mercedes/mercedes1.cc
+    src/game/skill/heroes/mercedes/mercedes2.cc
+    src/game/skill/heroes/mercedes/mercedes3.cc
+    src/game/skill/heroes/mercedes/mercedes4.cc
     src/game/skill/heroes/phantom/phantom_jr.cc
     src/game/skill/heroes/phantom/phantom1.cc
     src/game/skill/heroes/phantom/phantom2.cc

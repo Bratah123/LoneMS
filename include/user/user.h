@@ -514,6 +514,14 @@ class User : public std::enable_shared_from_this<User> {
       const game::combat::AttackRequest& request, const wz::SkillEntry* skill,
       const game::combat::CalcDamageSkillSource& skills,
       const game::combat::AttackCount& count) const;
+  void RecordFreshMobStatus(const game::mob::Mob& mob,
+                            game::mob::MobStatFlag stat,
+                            std::chrono::steady_clock::time_point now);
+  void ClearFreshMobStatuses() { fresh_mob_status_count_ = 0; }
+  [[nodiscard]] std::span<const game::combat::FreshMobStatus>
+  fresh_mob_statuses() const {
+    return std::span(fresh_mob_statuses_).first(fresh_mob_status_count_);
+  }
   // The lines and targets the client's sender gives this attack
   [[nodiscard]] game::combat::AttackCount GetAttackCount(
       const game::combat::AttackRequest& request, const wz::SkillEntry* skill,
@@ -1103,6 +1111,8 @@ class User : public std::enable_shared_from_this<User> {
   void SetSkillCooltime(int32_t skill_id, int32_t seconds,
                         std::chrono::steady_clock::time_point now);
   // Ends every running cooltime but except's with LP 745, returns how many
+  void CutSkillCooltime(int32_t skill_id, std::chrono::milliseconds cut,
+                        std::chrono::steady_clock::time_point now);
   size_t ResetSkillCooltimes(std::chrono::steady_clock::time_point now,
                              int32_t except);
   [[nodiscard]] bool IsSkillCoolingDown(
@@ -2149,6 +2159,10 @@ class User : public std::enable_shared_from_this<User> {
   // The CP 229 skill being applied, whose entries take nBuffTimeR
   int32_t casting_skill_id_ = 0;
   game::skill::SkillValues skill_values_;
+  std::array<game::combat::FreshMobStatus,
+             game::constants::kMaxFreshMobStatuses>
+      fresh_mob_statuses_;
+  size_t fresh_mob_status_count_ = 0;
   game::skill::ClientCalcDamageValues client_calc_damage_values_;
   // The mob a GuidedBullet marked before its last set or reset, 0 for none
   struct GuidedBulletStep {

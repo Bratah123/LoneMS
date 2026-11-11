@@ -102,7 +102,9 @@ inline constexpr size_t kDamageReplayAheadBlocks = 64;
 // Positions one search keeps for the next attack to confirm
 inline constexpr size_t kMaxDamageReplayCandidates = 16;
 // Other client states one attack is replayed against after the base
-inline constexpr size_t kMaxReplayVariants = 6;
+inline constexpr size_t kMaxReplayVariants = 32;
+inline constexpr size_t kMaxFreshMobStatuses = 32;
+inline constexpr auto kFreshMobStatusWindow = std::chrono::seconds(3);
 // Replay variants that rebuild the attacker from earlier temporary stats
 inline constexpr size_t kMaxTemporaryReplayVariants = 3;
 // How long an unacknowledged LP 45 / 46 keeps its earlier state for the replay

@@ -313,6 +313,7 @@ void User::DropUnusedBeastTamerLayouts() {
 
 void User::OnEnterField(game::field::Field& field, const uint32_t field_id,
                         const FieldPosition& position) {
+  ClearFreshMobStatuses();
   field_ = &field;
   position_ = position;
   AdvanceFieldKey();
@@ -2492,6 +2493,25 @@ void User::SetSkillCooltime(const int32_t skill_id, const int32_t seconds,
   MarkDirty();
   socket_->SendPacket(
       net::packets::user::SkillCooltimeSet(skill_id, std::max(seconds, 0)));
+}
+
+void User::CutSkillCooltime(const int32_t skill_id,
+                            const std::chrono::milliseconds cut,
+                            const std::chrono::steady_clock::time_point now) {
+  const auto found =
+      std::ranges::find(skill_cooltimes_, skill_id, &SkillCooltime::skill_id);
+  if (found == skill_cooltimes_.end() || found->ready <= now ||
+      cut <= std::chrono::milliseconds::zero()) {
+    return;
+  }
+  found->ready = std::max(now, found->ready - cut);
+  const auto seconds = static_cast<int32_t>(
+      std::chrono::ceil<std::chrono::seconds>(found->ready - now).count());
+  if (found->ready == now) {
+    skill_cooltimes_.erase(found);
+  }
+  MarkDirty();
+  socket_->SendPacket(net::packets::user::SkillCooltimeSet(skill_id, seconds));
 }
 
 size_t User::ResetSkillCooltimes(
@@ -6294,6 +6314,27 @@ std::optional<game::combat::RepeatSkill> User::FindRepeatAttack(
   return game::combat::MakeTemporaryStatRepeat(skill_id, *stat, skill, started);
 }
 
+void User::RecordFreshMobStatus(
+    const game::mob::Mob& mob, const game::mob::MobStatFlag stat,
+    const std::chrono::steady_clock::time_point now) {
+  const auto found =
+      std::ranges::find_if(fresh_mob_statuses(), [&](const auto& entry) {
+        return entry.mob_id == mob.object_id() && entry.stat == stat;
+      });
+  if (found != fresh_mob_statuses().end() ||
+      fresh_mob_status_count_ == fresh_mob_statuses_.size()) {
+    return;
+  }
+  auto& entry = fresh_mob_statuses_[fresh_mob_status_count_++];
+  entry = {.mob_id = mob.object_id(),
+           .stat = stat,
+           .stat_index = mob.calc_damage_stat_index(),
+           .at = now};
+  if (const auto* before = mob.GetTemporaryStat(stat)) {
+    entry.before = *before;
+  }
+}
+
 game::combat::AttackReplayInput User::MakeAttackReplayInput(
     const game::combat::AttackRequest& request, const wz::SkillEntry* skill,
     const game::combat::CalcDamageSkillSource& skills,
@@ -6325,6 +6366,7 @@ game::combat::AttackReplayInput User::MakeAttackReplayInput(
   const std::optional<size_t> counted =
       TakeEarlierAttackCount(input, session, skills, skill, psd);
   AddCalcDamageValuesVariants(input);
+  game::combat::AddSkillReplayVariants(*this, input);
   AddGuidedBulletVariant(input);
   if (counted) {
     AddTemporaryVariants(
@@ -6334,6 +6376,18 @@ game::combat::AttackReplayInput User::MakeAttackReplayInput(
   } else {
     AddTemporaryVariants(input, session, skills, skill, psd, temporary_stats_,
                          client_calc_damage_values_.pending_count());
+  }
+  if (!fresh_mob_statuses().empty()) {
+    const size_t count_before = input.variant_count;
+    auto variant = game::combat::MakeBaseVariant(
+        input, game::combat::ReplayVariantKind::kMobStatusStepBack, 0);
+    variant.previous_mob_statuses = true;
+    std::ignore = game::combat::AddReplayVariant(input, variant);
+    for (size_t index = 0; index < count_before; ++index) {
+      variant = input.variants[index];
+      variant.previous_mob_statuses = true;
+      std::ignore = game::combat::AddReplayVariant(input, variant);
+    }
   }
   return input;
 }
@@ -6583,10 +6637,13 @@ void User::ApplyCalcDamageValuesOutcome(
   const std::span<const game::combat::ReplayVariant> variants =
       input.variant_list();
   for (size_t index = 0; index < variants.size(); ++index) {
+    if (variants[index].proven_skill_id != 0 &&
+        (result.variant_ruled_out >> index & 1U) != 0) {
+      ClearSkillValues(variants[index].proven_skill_id);
+    }
     if (variants[index].kind == game::combat::ReplayVariantKind::kStepBack &&
         (result.variant_ruled_out >> index & 1U) != 0) {
       client_calc_damage_values_.ProveSteps();
-      return;
     }
   }
 }
@@ -6932,6 +6989,7 @@ void User::OnAttack(const game::combat::AttackRequest& request,
     return;
   }
   bool field_took = false;
+  const auto mob_status_capture = field_->CaptureMobStatuses(*this);
   const util::ScopeExit notice_refusal([this, &request, &field_took, now] {
     if (!field_took) {
       NotifyCombatNotice(

@@ -4,6 +4,10 @@ local cygnus = require("lib/cygnus_advancement")
 local maple = require("lib/kaiser_maple")
 local kannaStory = require("lib/kanna_story")
 
+if require("lib/mercedes_story").npcTalk(npc, user) then
+	return
+end
+
 if maple.neinheart(npc, user) then
 	return
 end

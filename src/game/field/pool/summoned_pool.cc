@@ -466,6 +466,7 @@ void SummonedPool::OnAttack(Field& field, user::User& owner,
                             summoned::SummonedAttackRequest& request,
                             const SummonedClock::time_point now) {
   const Summoned* answer_to = nullptr;
+  const auto mob_status_capture = field.CaptureMobStatuses(owner);
   const auto refuse = [&](const std::string_view reason) {
     util::LogWarn("[Summoned] {} summon {} attack (skill {}) refused: {}",
                   owner.character_id(), request.summoned_id, request.skill_id,

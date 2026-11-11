@@ -160,9 +160,9 @@ constexpr int32_t kSsfShootingVehicle = 1932279;
 
 // Taming mob, saddle and mob equip count only while riding a 190xxxx mount
 bool IsTamingMobPart(const int16_t part) {
-  return part == static_cast<int16_t>(item::BodyPart::kTamingMob) ||
-         part == static_cast<int16_t>(item::BodyPart::kSaddle) ||
-         part == static_cast<int16_t>(item::BodyPart::kMobEquip);
+  return part == std::to_underlying(item::BodyPart::kTamingMob) ||
+         part == std::to_underlying(item::BodyPart::kSaddle) ||
+         part == std::to_underlying(item::BodyPart::kMobEquip);
 }
 
 }  // namespace
@@ -437,7 +437,7 @@ void SecondaryStat::SetFrom(const character::CharacterData& character,
   // 0xD1F470 reads job and level (Empress Might included) from BasicStat
   const int32_t job = basic.job;
   const int32_t level = basic.level;
-  const int16_t weapon = static_cast<int16_t>(item::BodyPart::kWeapon);
+  const int16_t weapon = std::to_underlying(item::BodyPart::kWeapon);
   if (equipped.Find(weapon, false) == nullptr && IsPirateJob(job)) {
     pad_ += level > kPirateBarehandMaxLevel
                 ? kPirateBarehandPad
@@ -614,7 +614,7 @@ void SecondaryStat::SetFrom(const character::CharacterData& character,
   }
   // 0xD210B4: the mastery skills' x values, only when a mastery applies
   const EquippedItem* worn_weapon = equipped.Find(weapon, false);
-  const int32_t weapon_type = static_cast<int32_t>(character::GetWeaponType(
+  const int32_t weapon_type = std::to_underlying(character::GetWeaponType(
       worn_weapon != nullptr ? worn_weapon->equip->base.item_id : 0));
   const int32_t character_job = character.character_stat().job;
   const combat::CharacterDataSkillSource skills(character);
@@ -873,7 +873,7 @@ bool IsShadowerLineJob(const int32_t job) {
 }
 
 int16_t EquippedPosition(const item::BodyPart part, const bool cash) {
-  const auto value = static_cast<int16_t>(part);
+  const auto value = std::to_underlying(part);
   return static_cast<int16_t>(
       -(cash ? value + inventory::kCashEquipOffset : value));
 }
@@ -1027,12 +1027,11 @@ int32_t GetJettBulletItem(const int32_t job) {
 
 }  // namespace
 
-int32_t SecondaryStat::GetPad(const character::CharacterData& character,
-                              const TemporaryStats& temporary,
-                              const int32_t bullet_item_id,
-                              const int32_t psd_pad_x, const int32_t psd_pad_r,
-                              const int32_t psd_lv2pad, const int32_t inc_pad,
-                              const bool shield) const {
+int32_t SecondaryStat::GetPad(
+    const character::CharacterData& character, const TemporaryStats& temporary,
+    const int32_t bullet_item_id, const int32_t psd_pad_x,
+    const int32_t psd_pad_r, const int32_t psd_lv2pad, const int32_t inc_pad,
+    const bool shield, const std::optional<int32_t> add_attack_count) const {
   int32_t spirit_link = 0;
   if (temporary.GetValue(Cts::kSpiritLink) > 0) {
     const int32_t reason = temporary.GetReason(Cts::kSpiritLink);
@@ -1089,7 +1088,8 @@ int32_t SecondaryStat::GetPad(const character::CharacterData& character,
   }
   if (temporary.GetReason(Cts::kAddAttackCount) != 0) {
     value += std::min(temporary.GetExtra(Cts::kAddAttackCount, 0),
-                      temporary.GetValue(Cts::kAddAttackCount)) *
+                      add_attack_count.value_or(
+                          temporary.GetValue(Cts::kAddAttackCount))) *
              temporary.GetExtra(Cts::kAddAttackCount, 1);
   }
   const int32_t max_level = temporary.GetValue(Cts::kMaxLevelBuff);
@@ -1901,7 +1901,7 @@ bool IsShieldEquipped(const character::CharacterData& character) {
   }
   return equip != nullptr &&
          equip->LookItemId() / kEquipCategoryDivisor ==
-             static_cast<int32_t>(item::EquipCategory::kShield);
+             std::to_underlying(item::EquipCategory::kShield);
 }
 
 int32_t GetWeaponAttackSpeed(const character::CharacterData& character) {

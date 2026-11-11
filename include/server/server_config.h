@@ -33,7 +33,8 @@ inline constexpr bool kNotifyDamageMismatch = true;
 // Tells the attacker in its chat log when its attack is refused or cut short
 inline constexpr bool kNotifyCombatNotices = true;
 
-inline constexpr std::chrono::minutes kScriptAnswerTimeout{5};
+// Past an LP 640 ask's own wait, before a silent client's scene is closed
+inline constexpr std::chrono::minutes kScriptDirectionAnswerTimeout{5};
 inline constexpr std::chrono::milliseconds kScriptResumeBudget{50};
 inline constexpr size_t kScriptVmMemoryLimit = size_t{64} << 20U;
 // CClientSocket_OnCheckAliveAck 0x612C70 answers kAliveReq with kAliveAck

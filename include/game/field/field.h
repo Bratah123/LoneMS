@@ -36,6 +36,7 @@
 #include "script/script_engine.h"
 #include "user/user.h"
 #include "util/rng.h"
+#include "util/scope_exit.h"
 #include "wz/field_info.h"
 #include "wz/mob_info.h"
 #include "wz/skill_info.h"
@@ -271,6 +272,9 @@ class Field {
   bool SetMobTemporaryStat(ObjectId mob_id,
                            std::span<const mob::MobTemporaryStatEntry> entries,
                            FieldClock::time_point now);
+  [[nodiscard]] auto CaptureMobStatuses(user::User& user) {
+    return util::ScopedValue(mob_status_observer_, &user);
+  }
   // Clears the statuses a live mob has of flags. False: no such mob
   bool ResetMobTemporaryStat(ObjectId mob_id, const mob::MobStatFlags& flags,
                              FieldClock::time_point now);
@@ -565,6 +569,7 @@ class Field {
       pending_reactor_scripts_{};
   size_t pending_reactor_script_count_ = 0;
   FieldClock::time_point empty_since_;
+  user::User* mob_status_observer_ = nullptr;
   std::optional<FieldClock::time_point> clock_end_;
 };
 

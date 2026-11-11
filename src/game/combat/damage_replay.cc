@@ -12,6 +12,7 @@
 #include <string_view>
 #include <utility>
 #include <variant>
+#include <vector>
 
 #include "game/character/character_data.h"
 #include "game/character/new_character.h"
@@ -34,6 +35,7 @@
 #include "game/stat/character_temporary_stat.h"
 #include "game/stat/secondary_stat.h"
 #include "game/stat/temporary_stat.h"
+#include "user/user.h"
 #include "util/log.h"
 #include "util/numeric.h"
 #include "wz/item_info.h"
@@ -43,6 +45,16 @@
 namespace lonems::game::combat {
 
 namespace {
+
+struct ReplayVariantsRegistration {
+  int32_t skill_id;
+  ReplayVariantsFunction function;
+};
+
+std::vector<ReplayVariantsRegistration>& ReplayVariantsRegistry() {
+  static std::vector<ReplayVariantsRegistration> registry;
+  return registry;
+}
 
 using skill::SkillId;
 
@@ -320,6 +332,15 @@ void RunPvM(const AttackReplayInput& input, const CalcDamageAttack& attack,
   CalcDamageMob mob;
   MDamageInput extra;
   MakeReplayTargetInputs(target, input.magic_input, input.basic, mob, extra);
+  if (input.previous_mob_statuses && target.previous_stat_index &&
+      input.request->targets[target.index].calc_damage_stat_index ==
+          *target.previous_stat_index) {
+    const int32_t set_item_damage_r = mob.set_item_damage_r;
+    mob = target.previous_mob;
+    mob.set_item_damage_r = set_item_damage_r;
+    extra.mob.freeze_count = target.previous_freeze_count;
+    extra.mob.ember = target.previous_ember;
+  }
   // The shoot M call, TryDoingMeleeAttackOnMob and soul senders push bBoss 0
   if (input.site == CalcDamageCallSite::kShootMagic ||
       input.site == CalcDamageCallSite::kBeastTamerHawk ||
@@ -370,6 +391,10 @@ void ApplyVariant(AttackReplayInput& scratch, const AttackReplayInput& base,
   scratch.magic_input.guided_bullet_before = variant.guided_bullet_before;
   scratch.user.reincarnation = variant.reincarnation;
   scratch.user.total_mad = variant.total_mad;
+  if (variant.total_pad) {
+    scratch.user.total_pad = *variant.total_pad;
+  }
+  scratch.previous_mob_statuses = variant.previous_mob_statuses;
   scratch.attack.dragon_fury = variant.dragon_fury;
   scratch.attack.clone_skill_id = variant.clone_skill_id;
 }
@@ -849,6 +874,20 @@ void SetJaguarCallSite(AttackReplayInput& input) {
   }
 }
 
+void RegisterReplayVariants(const int32_t skill_id,
+                            const ReplayVariantsFunction function) {
+  ReplayVariantsRegistry().push_back(
+      {.skill_id = skill_id, .function = function});
+}
+
+void AddSkillReplayVariants(const user::User& user, AttackReplayInput& input) {
+  for (const auto& registration : ReplayVariantsRegistry()) {
+    if (user.GetLearnedSkill(registration.skill_id).learned()) {
+      registration.function(user, input);
+    }
+  }
+}
+
 ReplayVariant MakeBaseVariant(const AttackReplayInput& input,
                               const ReplayVariantKind kind, const int32_t tag) {
   return ReplayVariant{.kind = kind,
@@ -858,6 +897,20 @@ ReplayVariant MakeBaseVariant(const AttackReplayInput& input,
                        .total_mad = input.user.total_mad,
                        .clone_skill_id = input.attack.clone_skill_id,
                        .check_on_match = false};
+}
+
+ReplayVariant MakeAddAttackCountVariant(const AttackReplayInput& input,
+                                        const user::User& user,
+                                        const int32_t count) {
+  ReplayVariant variant =
+      MakeBaseVariant(input, ReplayVariantKind::kTemporaryStepBack, count);
+  const EquippedWeapon weapon = GetEquippedWeapon(user.character_data());
+  variant.total_pad = user.secondary_stat().GetPad(
+      user.character_data(), user.temporary_stats(),
+      GetBulletItemId(user.character_data(), *input.request),
+      input.user.psd.pad_x, input.user.psd.pad_r, input.user.psd.lv2pad,
+      GetIncPad(user.temporary_stats()), weapon.shield_equipped, count);
+  return variant;
 }
 
 ReplayVariant MakeCalcDamageValuesVariant(
@@ -883,6 +936,9 @@ bool AddReplayVariant(AttackReplayInput& input, const ReplayVariant& variant) {
     return other.reincarnation == variant.reincarnation &&
            other.dragon_fury == variant.dragon_fury &&
            other.total_mad == variant.total_mad &&
+           other.total_pad == variant.total_pad &&
+           other.previous_mob_statuses == variant.previous_mob_statuses &&
+           other.proven_skill_id == variant.proven_skill_id &&
            other.clone_skill_id == variant.clone_skill_id &&
            other.guided_bullet_before == variant.guided_bullet_before &&
            other.user == variant.user;
@@ -908,12 +964,17 @@ std::string_view ReplayVariantKindName(const ReplayVariantKind kind) {
       return "temporary acknowledged";
     case ReplayVariantKind::kGuidedBulletBefore:
       return "guided bullet before";
+    case ReplayVariantKind::kTemporaryStepBack:
+      return "temporary step back";
+    case ReplayVariantKind::kMobStatusStepBack:
+      return "mob status step back";
   }
   return "unknown";
 }
 
 CalcDamageMob MakeLiveCalcDamageMob(
-    const mob::Mob& mob, const std::span<CalcDamageMobStatus> storage) {
+    const mob::Mob& mob, const std::span<CalcDamageMobStatus> storage,
+    const std::span<const FreshMobStatus> previous) {
   CalcDamageMob live = MakeCalcDamageMob(
       mob.mob_template(), mob.client_max_hp(), mob.has_temporary_stat());
   live.mob_id = static_cast<int32_t>(mob.object_id());
@@ -923,7 +984,22 @@ CalcDamageMob MakeLiveCalcDamageMob(
   // MobStat::SetFrom 0xD0FD10 copies the template's PImmune to MobStat +696
   live.unknown_immune_696 = mob.mob_template().p_immune() != 0;
   size_t count = 0;
-  for (const mob::MobTemporaryStatEntry& entry : mob.temporary_stats()) {
+  const auto now = std::chrono::steady_clock::now();
+  for (const mob::MobTemporaryStatEntry& current : mob.temporary_stats()) {
+    const auto found =
+        std::ranges::find_if(previous, [&](const FreshMobStatus& before) {
+          return before.mob_id == mob.object_id() &&
+                 before.stat == current.stat &&
+                 now - before.at <= constants::kFreshMobStatusWindow;
+        });
+    const mob::MobTemporaryStatEntry* source = &current;
+    if (found != previous.end()) {
+      if (!found->before.has_value()) {
+        continue;
+      }
+      source = &found->before.value();
+    }
+    const auto& entry = *source;
     if (count >= storage.size()) {
       break;
     }
@@ -968,9 +1044,20 @@ CalcDamageMob MakeLiveCalcDamageMob(
 void FillReplayTarget(ReplayTarget& target, const size_t index,
                       const mob::Mob& mob,
                       const stat::TemporaryStats& temporary, const int32_t job,
-                      const uint32_t attacker_id) {
+                      const uint32_t attacker_id,
+                      const std::span<const FreshMobStatus> previous) {
   target.index = index;
   target.mob = MakeLiveCalcDamageMob(mob, target.statuses);
+  const auto now = std::chrono::steady_clock::now();
+  for (const auto& before : previous) {
+    if (before.mob_id == mob.object_id() &&
+        now - before.at <= constants::kFreshMobStatusWindow) {
+      target.previous_stat_index = before.stat_index;
+      target.previous_mob =
+          MakeLiveCalcDamageMob(mob, target.previous_statuses, previous);
+      break;
+    }
+  }
   const wz::MobTemplate& mob_template = mob.mob_template();
   const wz::MobZoneInfo& zone_info = wz::MobZoneInfo::Get();
   target.has_mob_zone = mob_template.has_mob_zone() &&
@@ -992,6 +1079,8 @@ void FillReplayTarget(ReplayTarget& target, const size_t index,
     target.mob.job_fixed_damage =
         rule->type == wz::MobDamageModificationType::kFixed;
     target.mob.job_fixed_damage_value = rule->value;
+    target.previous_mob.job_fixed_damage = target.mob.job_fixed_damage;
+    target.previous_mob.job_fixed_damage_value = rule->value;
   }
   const mob::MobTemporaryStatEntry* speed =
       mob.GetTemporaryStat(mob::MobStatFlag::kSpeed);
@@ -1000,6 +1089,21 @@ void FillReplayTarget(ReplayTarget& target, const size_t index,
   const mob::MobTemporaryStatEntry* ember =
       mob.GetTemporaryStat(mob::MobStatFlag::kEmber);
   target.ember = ember != nullptr && ember->extra[mob::kEmberValueExtra] != 0;
+  target.previous_freeze_count = target.freeze_count;
+  target.previous_ember = target.ember;
+  for (const auto& before : previous) {
+    if (before.mob_id != mob.object_id() ||
+        now - before.at > constants::kFreshMobStatusWindow) {
+      continue;
+    }
+    if (before.stat == mob::MobStatFlag::kSpeed) {
+      target.previous_freeze_count =
+          before.before ? before.before->extra[mob::kIceCountExtra] : 0;
+    } else if (before.stat == mob::MobStatFlag::kEmber) {
+      target.previous_ember =
+          before.before && before.before->extra[mob::kEmberValueExtra] != 0;
+    }
+  }
   target.calc_damage_stat_index = mob.calc_damage_stat_index();
   target.calc_damage_stat_refreshes = mob.calc_damage_stat_refreshes();
   target.client_mp = mob.GetClientMp(attacker_id);
@@ -1081,7 +1185,10 @@ CalcDamageSupport GetReplaySupport(const AttackReplayInput& input,
   if (target.index < input.request->target_count &&
       !IsMobStatInStep(
           input.request->targets[target.index].calc_damage_stat_index,
-          target)) {
+          target) &&
+      (!target.previous_stat_index ||
+       input.request->targets[target.index].calc_damage_stat_index !=
+           *target.previous_stat_index)) {
     return CalcDamageSupport::kMobStatOutOfStep;
   }
   return GetCalcDamageSupport(*input.skills, input.request->type, input.user,

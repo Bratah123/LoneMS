@@ -44,6 +44,36 @@ void SetHitMobStatus(const user::User& user, const combat::AttackResult& result,
   }
 }
 
+void SetHitMobStatus(const user::User& user, const combat::AttackResult& result,
+                     const std::span<const mob::MobTemporaryStatEntry> stats,
+                     const MobStatusRoll& roll) {
+  field::Field* field = user.field();
+  if (field == nullptr || stats.empty() ||
+      stats.size() > mob::kMaxMobTemporaryStats) {
+    return;
+  }
+  std::array<mob::MobTemporaryStatEntry, mob::kMaxMobTemporaryStats> entries;
+  std::ranges::copy(stats, entries.begin());
+  const field::FieldClock::time_point now = field::FieldClock::now();
+  for (const combat::AttackTargetResult& target : result.target_list()) {
+    const mob::Mob* mob = field->mob_pool().Find(target.mob_id);
+    if (target.killed || target.damage <= 0 || mob == nullptr || mob->dead()) {
+      continue;
+    }
+    const bool boss = mob->IsBossMob();
+    const int32_t seconds = boss ? roll.boss_seconds : roll.seconds;
+    if (seconds <= 0 ||
+        !RollSkillProp(*field, boss ? roll.boss_prop : roll.prop)) {
+      continue;
+    }
+    const auto applied = std::span(entries).first(stats.size());
+    for (mob::MobTemporaryStatEntry& entry : applied) {
+      entry.expire = now + std::chrono::seconds(seconds);
+    }
+    std::ignore = field->SetMobTemporaryStat(target.mob_id, applied, now);
+  }
+}
+
 void BurnHitMobs(const user::User& user, const combat::AttackResult& result,
                  const SkillBurn& burn) {
   field::Field* field = user.field();

@@ -2,6 +2,7 @@
 #define LONEMS_GAME_STAT_SECONDARY_STAT_H_
 
 #include <cstdint>
+#include <optional>
 
 #include "game/stat/basic_stat.h"
 #include "game/stat/character_temporary_stat.h"
@@ -36,11 +37,12 @@ class SecondaryStat {
                const ItemOptionContext& options);
 
   // SecondaryStat::GetPAD 0xD0C610: the base PAD with every buff on top
-  [[nodiscard]] int32_t GetPad(const character::CharacterData& character,
-                               const TemporaryStats& temporary,
-                               int32_t bullet_item_id, int32_t psd_pad_x,
-                               int32_t psd_pad_r, int32_t psd_lv2pad,
-                               int32_t inc_pad, bool shield) const;
+  [[nodiscard]] int32_t GetPad(
+      const character::CharacterData& character,
+      const TemporaryStats& temporary, int32_t bullet_item_id,
+      int32_t psd_pad_x, int32_t psd_pad_r, int32_t psd_lv2pad, int32_t inc_pad,
+      bool shield,
+      std::optional<int32_t> add_attack_count = std::nullopt) const;
   // SecondaryStat::GetMAD 0xD0D120
   [[nodiscard]] int32_t GetMad(const character::CharacterData& character,
                                const TemporaryStats& temporary,

@@ -72,7 +72,7 @@ Conversation* RunningConversation(lua_State* thread) {
 ScriptEngineConfig ScriptEngineConfig::Default() {
   return {.memory_limit = server::kScriptVmMemoryLimit,
           .resume_budget = server::kScriptResumeBudget,
-          .answer_timeout = server::kScriptAnswerTimeout};
+          .direction_answer_timeout = server::kScriptDirectionAnswerTimeout};
 }
 
 ScriptEngine::ScriptEngine(std::shared_ptr<const ScriptSnapshot> snapshot,
@@ -391,7 +391,7 @@ AnswerResult ScriptEngine::Answer(const ConversationHandle handle,
                                   net::InPacket& packet) {
   ended_.reset();
   Conversation* conversation = Find(handle);
-  if (conversation == nullptr || !conversation->ask_deadline()) {
+  if (conversation == nullptr || !conversation->awaiting_answer()) {
     return AnswerResult::kNoConversation;
   }
   if (const std::span<const uint8_t> unread = packet.unread();
@@ -440,11 +440,7 @@ AnswerResult ScriptEngine::Answer(const ConversationHandle handle,
               --open.page;
             }
             const SayPage& page = open.pages[open.page];
-            const auto deadline =
-                std::chrono::steady_clock::now() + config_.answer_timeout;
-            open.phase = Conversation::AwaitingDialog{.message = page.say,
-                                                      .deadline = deadline};
-            next_deadline_ = std::min(next_deadline_, deadline);
+            open.phase = Conversation::AwaitingDialog{.message = page.say};
             SendMessage(open, page.speaker, page.say);
             return AnswerResult::kAccepted;
           } else {
@@ -606,7 +602,7 @@ int ScriptEngine::AskDirection(lua_State* thread,
   }
   const std::chrono::steady_clock::duration slack =
       ResumesOnExpiry(message) ? std::chrono::steady_clock::duration::zero()
-                               : config_.answer_timeout;
+                               : config_.direction_answer_timeout;
   const auto deadline = std::chrono::steady_clock::now() + wait + slack;
   conversation.phase =
       Conversation::AwaitingDirection{.message = message, .deadline = deadline};
@@ -637,11 +633,8 @@ int ScriptEngine::Ask(lua_State* thread, const ScriptSpeaker& speaker,
   if (conversation->sink) {
     conversation->sink(packet);
   }
-  const auto deadline =
-      std::chrono::steady_clock::now() + config_.answer_timeout;
-  conversation->phase = Conversation::AwaitingDialog{
-      .message = std::move(message), .deadline = deadline};
-  next_deadline_ = std::min(next_deadline_, deadline);
+  conversation->phase =
+      Conversation::AwaitingDialog{.message = std::move(message)};
   return lua_yield(thread, 0);
 }
 
@@ -743,7 +736,7 @@ void ScriptEngine::Resume(Conversation& conversation,
   vm_.BeginResume();
   const int status = lua_resume(thread, nullptr, argument_count);
   vm_.EndResume();
-  if (status == LUA_YIELD && conversation.ask_deadline()) {
+  if (status == LUA_YIELD && conversation.awaiting_answer()) {
     return;
   }
   auto* ending = status == LUA_YIELD

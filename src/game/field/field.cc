@@ -683,7 +683,7 @@ std::optional<combat::AttackResult> Field::OnUserAttack(
     }
     combat::FillReplayTarget(replay_targets[accepted.target_count], index, *mob,
                              user.temporary_stats(), input.user.job,
-                             user.character_id());
+                             user.character_id(), user.fresh_mob_statuses());
     accepted.targets[accepted.target_count++] = target;
   }
 
@@ -691,6 +691,7 @@ std::optional<combat::AttackResult> Field::OnUserAttack(
   const combat::AttackReplay replay = user.mutable_damage_replay().Resolve(
       draws, input, std::span(replay_targets).first(accepted.target_count),
       now);
+  user.ClearFreshMobStatuses();
   if (const std::optional<combat::DamageMismatch>& mismatch =
           replay.first_mismatch) {
     user.NotifyDamageMismatch(
@@ -891,6 +892,11 @@ bool Field::SetMobTemporaryStat(
   mob::Mob* mob = mob_pool_.Find(mob_id);
   if (mob == nullptr || mob->dead()) {
     return false;
+  }
+  if (mob_status_observer_ != nullptr) {
+    for (const auto& entry : entries) {
+      mob_status_observer_->RecordFreshMobStatus(*mob, entry.stat, now);
+    }
   }
   const mob::MobStatFlags changed = mob->SetTemporaryStat(entries);
   if (changed.IsEmpty()) {

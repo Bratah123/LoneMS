@@ -43,8 +43,22 @@ struct AttackDraws {
   }
 };
 
+struct FreshMobStatus {
+  uint32_t mob_id = 0;
+  mob::MobStatFlag stat = mob::MobStatFlag::kPAD;
+  std::optional<mob::MobTemporaryStatEntry> before = std::nullopt;
+  uint8_t stat_index = 0;
+  std::chrono::steady_clock::time_point at;
+};
+
 // A listed target the field found alive, in reach and of its template
 struct ReplayTarget {
+  CalcDamageMob previous_mob;
+  std::array<CalcDamageMobStatus, mob::kMaxMobTemporaryStats>
+      previous_statuses{};
+  std::optional<uint8_t> previous_stat_index = std::nullopt;
+  int32_t previous_freeze_count = 0;
+  bool previous_ember = false;
   // Its place in the packet, which picks its block of randoms
   size_t index = 0;
   CalcDamageMob mob;
@@ -109,11 +123,14 @@ enum class CalcDamageCallSite : uint8_t {
 struct ReplayVariant {
   ReplayVariantKind kind = ReplayVariantKind::kBase;
   int32_t tag = 0;
+  int32_t proven_skill_id = 0;
   // CUserLocal nReincarnation, which only the melee sender passes
   int32_t reincarnation = 0;
   // CWvsContext nDragonFury and the GetMAD total it gives
   int32_t dragon_fury = 0;
   int32_t total_mad = 0;
+  std::optional<int32_t> total_pad = std::nullopt;
+  bool previous_mob_statuses = false;
   // pCalcDamageInfo +16
   int32_t clone_skill_id = 0;
   // MDamageInput::guided_bullet_before
@@ -132,6 +149,7 @@ struct TemporaryReplayState {
 
 // What P/MDamageForPvM read for one attack, built from the live character
 struct AttackReplayInput {
+  bool previous_mob_statuses = false;
   uint32_t character_id = 0;
   std::string_view character_name;
   const AttackRequest* request = nullptr;
@@ -179,6 +197,12 @@ struct AttackReplayInput {
 // False when full or when the variant gives the base's or a listed
 // variant's inputs, which the replay could not tell apart
 bool AddReplayVariant(AttackReplayInput& input, const ReplayVariant& variant);
+
+using ReplayVariantsFunction = void (*)(const user::User&, AttackReplayInput&);
+void RegisterReplayVariants(int32_t skill_id, ReplayVariantsFunction function);
+void AddSkillReplayVariants(const user::User& user, AttackReplayInput& input);
+[[nodiscard]] ReplayVariant MakeAddAttackCountVariant(
+    const AttackReplayInput& input, const user::User& user, int32_t count);
 
 // The CalcDamageUser of a live character for one skill and weapon type
 [[nodiscard]] CalcDamageUser MakeCalcDamageUser(
@@ -266,12 +290,14 @@ void SetJaguarCallSite(AttackReplayInput& input);
 
 // The CalcDamageMob of a live mob, its statuses written to storage
 [[nodiscard]] CalcDamageMob MakeLiveCalcDamageMob(
-    const mob::Mob& mob, std::span<CalcDamageMobStatus> storage);
+    const mob::Mob& mob, std::span<CalcDamageMobStatus> storage,
+    std::span<const FreshMobStatus> previous = {});
 // Fills target in place for the packet target index, whose mob is mob,
 // against the attacker attacker_id of job
 void FillReplayTarget(ReplayTarget& target, size_t index, const mob::Mob& mob,
                       const stat::TemporaryStats& temporary, int32_t job,
-                      uint32_t attacker_id);
+                      uint32_t attacker_id,
+                      std::span<const FreshMobStatus> previous = {});
 // The mob and MDamageInput one target passes, from the attack's base input
 // and the attacker's BasicStat (none when null)
 void MakeReplayTargetInputs(const ReplayTarget& target,
@@ -608,5 +634,21 @@ class MobHitReplay {
 };
 
 }  // namespace lonems::game::combat
+
+#define LONEMS_REPLAY_VARIANTS_IMPL(id, counter)                        \
+  static void LONEMS_SKILL_EVENT_CONCAT(LoneMSReplayVariants, counter)( \
+      const ::lonems::user::User& user,                                 \
+      ::lonems::game::combat::AttackReplayInput& input);                \
+  [[maybe_unused]] static const bool LONEMS_SKILL_EVENT_CONCAT(         \
+      kLoneMSReplayVariants, counter) = [] {                            \
+    ::lonems::game::combat::RegisterReplayVariants(                     \
+        ::lonems::game::skill::SkillIdValue(id),                        \
+        &LONEMS_SKILL_EVENT_CONCAT(LoneMSReplayVariants, counter));     \
+    return true;                                                        \
+  }();                                                                  \
+  static void LONEMS_SKILL_EVENT_CONCAT(LoneMSReplayVariants, counter)( \
+      const ::lonems::user::User& user,                                 \
+      ::lonems::game::combat::AttackReplayInput& input)
+#define LONEMS_REPLAY_VARIANTS(id) LONEMS_REPLAY_VARIANTS_IMPL(id, __COUNTER__)
 
 #endif  // LONEMS_GAME_COMBAT_DAMAGE_REPLAY_H_

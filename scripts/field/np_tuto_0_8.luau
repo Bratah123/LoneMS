@@ -10,6 +10,7 @@ if not tutorial.isTutorialJett(user) then
 end
 tutorial.beginWalk(user)
 user:forcedInput("none")
-user:showDirectionEffect(tutorial.effect("newPirate/wakeup2/0"), wakeupMs, 0, 0)
+-- 795x600 frames centred at (397, 300): screen art, not an avatar effect
+user:screenEffect(tutorial.effect("newPirate/wakeup2/0"))
 user:delay(wakeupMs)
 user:forcedInput("right")

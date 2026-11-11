@@ -13,7 +13,20 @@ namespace lonems::user {
 class User;
 }  // namespace lonems::user
 
+namespace lonems::wz {
+class SkillEntry;
+}  // namespace lonems::wz
+
 namespace lonems::game::combat {
+
+inline constexpr auto kAddAttackLinkWindow = std::chrono::seconds(3);
+
+void NoteAddAttackLink(user::User& user, int32_t chain_skill_id,
+                       const wz::SkillEntry* skill,
+                       std::chrono::steady_clock::time_point now);
+[[nodiscard]] bool TakeAddAttackLink(user::User& user, int32_t chain_skill_id,
+                                     int32_t skill_id,
+                                     std::chrono::steady_clock::time_point now);
 
 // DoActiveAddAttackAfterSkill 0x1557A76: type 1 melees with no cost check
 inline constexpr int32_t kAddAttackTypeMeleeNoConsume = 1;

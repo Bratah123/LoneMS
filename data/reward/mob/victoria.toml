@@ -486,6 +486,7 @@ entries = [
 [[mob]]
 id = 2230100  # Evil Eye, level 26
 entries = [
+  { item = 4032959, min = 1, max = 1, prob = 400000, quest = 24053 },
   { item = 4000007, min = 1, max = 1, prob = 10000 },  # Evil Eye Tail, dump
   { item = 2044402, min = 1, max = 1, prob = 3000 },  # Scroll for Pole Arm for ATT 10%
   { item = 1032008, min = 1, max = 1, prob = 4000 },  # Cat's Eye
@@ -531,6 +532,7 @@ entries = [
 [[mob]]
 id = 2230102  # Wild Boar, level 55
 entries = [
+  { item = 4032968, min = 1, max = 1, prob = 400000, quest = 24081 },
   { item = 4000020, min = 1, max = 1, prob = 10000 },  # Wild Boar Tooth, dump
   { item = 4003004, min = 1, max = 1, prob = 10000 },  # Stiff Feather, dump
   { item = 1032002, min = 1, max = 1, prob = 4000 },  # Sapphire Earrings
@@ -947,6 +949,7 @@ entries = [
 [[mob]]
 id = 3230100  # Curse Eye, level 27
 entries = [
+  { item = 4032960, min = 1, max = 1, prob = 400000, quest = 24054 },
   { item = 4000013, min = 1, max = 1, prob = 10000 },  # Curse Eye Tail, dump
   { item = 2044502, min = 1, max = 1, prob = 3000 },  # Scroll for Bow for ATT 10%
   { item = 4010005, min = 1, max = 1, prob = 3000 },  # Orihalcon Ore
@@ -2044,6 +2047,8 @@ entries = [
 [[mob]]
 id = 5130101  # Stone Golem, level 15
 entries = [
+  { item = 4032964, min = 1, max = 1, prob = 400000, quest = 24060 },
+  { item = 4034071, min = 1, max = 1, prob = 400000, quest = 24061 },
   { item = 4000022, min = 1, max = 1, prob = 400000 },  # Stone Golem Rubble
   { item = 4020008, min = 1, max = 1, prob = 3000 },  # Black Crystal Ore
   { item = 2022057, min = 1, max = 1, prob = 400000, quest = 9332 },  # Tofu
@@ -2062,6 +2067,8 @@ entries = [
 [[mob]]
 id = 5130102  # Dark Stone Golem, level 16
 entries = [
+  { item = 4032964, min = 1, max = 1, prob = 400000, quest = 24060 },
+  { item = 4034071, min = 1, max = 1, prob = 400000, quest = 24061 },
   { item = 4034073, min = 1, max = 1, prob = 20000, quest = 22524 },  # Golem Doll
   { item = 4000025, min = 1, max = 1, prob = 10000 },  # Dark Stone Golem Rubble, dump
   { item = 4004004, min = 1, max = 1, prob = 3000 },  # Dark Crystal Ore
@@ -2113,6 +2120,8 @@ entries = [
 [[mob]]
 id = 5150000  # Mixed Golem, level 17
 entries = [
+  { item = 4032964, min = 1, max = 1, prob = 400000, quest = 24060 },
+  { item = 4034071, min = 1, max = 1, prob = 400000, quest = 24061 },
   { item = 4034073, min = 1, max = 1, prob = 20000, quest = 22524 },  # Golem Doll
   { item = 4000177, min = 1, max = 1, prob = 10000 },  # Mixed Block, dump
   { item = 4010006, min = 1, max = 1, prob = 3000 },  # Gold Ore

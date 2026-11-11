@@ -637,6 +637,8 @@ enum class ReplayVariantKind : uint8_t {
   kTemporaryAcknowledged,
   // The GuidedBullet mark was still on the mob it marked before
   kGuidedBulletBefore,
+  kTemporaryStepBack,
+  kMobStatusStepBack,
 };
 
 // What one attack did to one live target

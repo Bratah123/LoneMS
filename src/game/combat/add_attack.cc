@@ -80,6 +80,37 @@ std::vector<PaidGrenade>& PaidGrenades() {
 
 }  // namespace
 
+void NoteAddAttackLink(user::User& user, const int32_t chain_skill_id,
+                       const wz::SkillEntry* skill,
+                       const std::chrono::steady_clock::time_point now) {
+  user.ClearSkillValues(chain_skill_id);
+  if (skill == nullptr || skill->add_attack_type() != 0 ||
+      std::ranges::none_of(skill->add_attack_skills(),
+                           [&user](const int32_t follow_up) {
+                             return user.GetLearnedSkill(follow_up).learned();
+                           })) {
+    return;
+  }
+  std::ignore = user.SetSkillValue(chain_skill_id, kFollowUpParentValue,
+                                   skill->skill_id());
+  std::ignore =
+      user.SetSkillValue(chain_skill_id, kFollowUpDeadlineValue,
+                         util::SteadyMillis(now + kAddAttackLinkWindow));
+}
+
+bool TakeAddAttackLink(user::User& user, const int32_t chain_skill_id,
+                       const int32_t skill_id,
+                       const std::chrono::steady_clock::time_point now) {
+  const auto parent_id = static_cast<int32_t>(
+      user.skill_values().Get(chain_skill_id, kFollowUpParentValue));
+  const int64_t deadline =
+      user.skill_values().Get(chain_skill_id, kFollowUpDeadlineValue);
+  user.ClearSkillValues(chain_skill_id);
+  const wz::SkillEntry* parent = wz::SkillInfo::Get().GetSkill(parent_id);
+  return parent != nullptr && util::SteadyMillis(now) <= deadline &&
+         IsListedFollowUp(*parent, skill_id);
+}
+
 void OpenAddAttack(user::User& user, const int32_t chain_skill_id,
                    const int32_t skill_id,
                    const std::chrono::milliseconds window) {

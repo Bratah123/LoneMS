@@ -74,6 +74,7 @@ constexpr auto kExplorerPartySkills = std::to_array<SkillId>({
 constexpr auto kHeroPartySkills = std::to_array<SkillId>({
     SkillId::kAran4HeroicMemories,
     SkillId::kEvan9HeroicMemories,
+    SkillId::kMercedes4HeroicMemories,
 });
 
 // The Skill.wz text of each: applies to any Resistance member of the party
@@ -122,7 +123,7 @@ constexpr std::array kDualBladeOnlyRogueSkills = {SkillId::kRogueSideStep,
                                                   SkillId::kRogueBanditSlash};
 
 constexpr uint64_t WeaponBit(const item::WeaponType type) {
-  return uint64_t{1} << static_cast<uint32_t>(type);
+  return uint64_t{1} << std::to_underlying(type);
 }
 constexpr uint64_t kWandOrStaff =
     WeaponBit(item::WeaponType::kWand) | WeaponBit(item::WeaponType::kStaff);
@@ -193,6 +194,9 @@ struct FinalAttackUpgrade {
   std::optional<SkillId> prop_hyper;
 };
 constexpr std::array kFinalAttackUpgrades = {
+    FinalAttackUpgrade{.skill = SkillId::kMercedes2FinalAttackDualBowguns,
+                       .upgrade = SkillId::kMercedes4AdvancedFinalAttack,
+                       .prop_hyper = std::nullopt},
     FinalAttackUpgrade{
         .skill = SkillId::kFighterFinalAttack,
         .upgrade = SkillId::kHeroAdvancedFinalAttack,
@@ -1799,7 +1803,7 @@ std::expected<FinalAttackGrant, FinalAttackError> PlanCooltimeFinalAttack(
   return FinalAttackGrant{.source_skill_id = request.cooltime_skill_id,
                           .skill_id = final_skill_id,
                           .level = level,
-                          .weapon_type = static_cast<int32_t>(GetWornWeaponType(
+                          .weapon_type = std::to_underlying(GetWornWeaponType(
                               character, item::BodyPart::kWeapon)),
                           .delay = std::clamp(request.delay, 0, max_delay),
                           .target = request.target,
@@ -1886,10 +1890,10 @@ bool IsPreparedSkill(const int32_t skill_id) {
 bool IsCorrectWeaponType(const wz::SkillEntry& skill, const int32_t weapon_type,
                          const int32_t sub_weapon_type) {
   const int32_t skill_id = skill.skill_id();
-  if (weapon_type == static_cast<int32_t>(item::WeaponType::kCane) &&
+  if (weapon_type == std::to_underlying(item::WeaponType::kCane) &&
       combat::IsStealableSkill(skill_id)) {
     return sub_weapon_type ==
-           static_cast<int32_t>(item::WeaponType::kMagicArrowAndCarte);
+           std::to_underlying(item::WeaponType::kMagicArrowAndCarte);
   }
   if (std::ranges::contains(kNotWeaponSkills, skill_id) ||
       (skill_id > 0 && GetSkillRoot(skill_id) == kNotWeaponSkillRoot)) {
@@ -1910,10 +1914,10 @@ bool IsCorrectWeaponType(const wz::SkillEntry& skill, const int32_t weapon_type,
 
 bool IsEquippedCorrectWeaponForSkill(const character::CharacterData& character,
                                      const wz::SkillEntry& skill) {
-  const auto weapon = static_cast<int32_t>(
-      GetWornWeaponType(character, item::BodyPart::kWeapon));
-  const auto sub_weapon = static_cast<int32_t>(
-      GetWornWeaponType(character, item::BodyPart::kShield));
+  const auto weapon =
+      std::to_underlying(GetWornWeaponType(character, item::BodyPart::kWeapon));
+  const auto sub_weapon =
+      std::to_underlying(GetWornWeaponType(character, item::BodyPart::kShield));
   const int32_t job = character.character_stat().job;
   // The a3 flag of 0x1530950 checks Zero's other weapon, never traced
   if (job::IsZeroJob(job)) {
@@ -1922,7 +1926,7 @@ bool IsEquippedCorrectWeaponForSkill(const character::CharacterData& character,
   }
   const bool phantom =
       job::IsJobBranch(job, Job::kPhantom) || job == JobId(Job::kPhantomJr);
-  if (weapon == static_cast<int32_t>(item::WeaponType::kCane) && !phantom) {
+  if (weapon == std::to_underlying(item::WeaponType::kCane) && !phantom) {
     return false;
   }
   return IsCorrectWeaponType(skill, weapon, sub_weapon);
@@ -1932,7 +1936,7 @@ item::WeaponType GetWornWeaponType(const character::CharacterData& character,
                                    const item::BodyPart part) {
   const inventory::InventoryItem* worn =
       character.inventory(inventory::InventoryType::kEquip)
-          .Find(static_cast<int16_t>(-static_cast<int16_t>(part)));
+          .Find(static_cast<int16_t>(-std::to_underlying(part)));
   return worn == nullptr
              ? item::WeaponType::kNone
              : character::GetWeaponType(item::Base(worn->item).item_id);

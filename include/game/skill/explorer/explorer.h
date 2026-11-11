@@ -22,6 +22,17 @@ inline constexpr int32_t kSkillPropAlways = 100;
 
 [[nodiscard]] bool RollSkillProp(const field::Field& field, int32_t prop);
 
+struct MobStatusRoll {
+  int32_t prop = 0;
+  int32_t seconds = 0;
+  int32_t boss_prop = 0;
+  int32_t boss_seconds = 0;
+};
+
+void SetHitMobStatus(const user::User& user, const combat::AttackResult& result,
+                     std::span<const mob::MobTemporaryStatEntry> stats,
+                     const MobStatusRoll& roll);
+
 // Every live target the attack damaged gets the stats on a prop roll
 void SetHitMobStatus(const user::User& user, const combat::AttackResult& result,
                      std::span<const mob::MobTemporaryStatEntry> stats,

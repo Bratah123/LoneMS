@@ -33,7 +33,7 @@ namespace lonems::script {
 struct ScriptEngineConfig {
   size_t memory_limit = 0;
   std::chrono::nanoseconds resume_budget{};
-  std::chrono::nanoseconds answer_timeout{};
+  std::chrono::nanoseconds direction_answer_timeout{};
 
   [[nodiscard]] static ScriptEngineConfig Default();
 };

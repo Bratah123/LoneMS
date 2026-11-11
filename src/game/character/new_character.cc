@@ -23,6 +23,7 @@
 #include "game/constants/friend_constants.h"
 #include "game/constants/hayato_constants.h"
 #include "game/constants/kanna_constants.h"
+#include "game/constants/mercedes_constants.h"
 #include "game/constants/phantom_constants.h"
 #include "game/constants/skill_constants.h"
 #include "game/constants/zero_constants.h"
@@ -121,7 +122,7 @@ constexpr int32_t kWeaponTypeModulo = 100;
 constexpr std::array<bool, kWeaponTypeModulo> kIsWeaponType = [] {
   std::array<bool, kWeaponTypeModulo> out{};
   for (const item::WeaponType type : kWeaponTypes) {
-    out[static_cast<size_t>(type)] = true;
+    out[std::to_underlying(type)] = true;
   }
   return out;
 }();
@@ -170,6 +171,9 @@ constexpr auto kCygnusCreationSkills = std::to_array<skill::SkillId>({
 constexpr uint64_t kNewCharacterSaveSeq = 1;
 
 uint32_t GetStartFieldId(const NewCharacterPlan& plan) {
+  if (plan.job == job::JobId(job::Job::kMercedesJr)) {
+    return constants::kMercedesStartFieldId;
+  }
   if (plan.job == job::JobId(job::Job::kEvanJr)) {
     return static_cast<uint32_t>(constants::kEvanStartFieldId);
   }
@@ -218,12 +222,12 @@ uint32_t GetStartFieldId(const NewCharacterPlan& plan) {
 
 bool RaceIn(const int32_t race, const std::span<const job::Race> races) {
   return std::ranges::contains(
-      races, race, [](job::Race r) { return static_cast<int32_t>(r); });
+      races, race, [](job::Race r) { return std::to_underlying(r); });
 }
 
 bool IsEquipItem(const int32_t item_id) {
   return item_id / kItemTypeDivisor ==
-         static_cast<int32_t>(inventory::InventoryType::kEquip);
+         std::to_underlying(inventory::InventoryType::kEquip);
 }
 
 int16_t SubJobForRace(const int32_t race) {
@@ -830,6 +834,11 @@ CharacterData MakeNewCharacter(const NewCharacterPlan& plan,
   if (plan.job == job::JobId(job::Job::kNoblesse)) {
     GrantCygnusCreationSkills(data);
   }
+  if (plan.job == job::JobId(job::Job::kMercedesJr)) {
+    for (const skill::SkillId id : constants::kMercedesCreationSkills) {
+      data.SetSkillRecord({.skill_id = skill::SkillIdValue(id), .level = 1});
+    }
+  }
   if (const int32_t original = skill::GetMissingOriginalLinkedSkill(data);
       original != 0) {
     data.SetSkillRecord(
@@ -846,11 +855,21 @@ CharacterData MakeNewCharacter(const NewCharacterPlan& plan,
     if (source == nullptr) {
       continue;
     }
-    equipped.Put({.position = static_cast<int16_t>(
-                      -static_cast<int16_t>(equip.body_part)),
-                  .sn = sn,
-                  .item = item::MakeItem(*source, item_id, 1, sn, 0)});
+    equipped.Put(
+        {.position = static_cast<int16_t>(-std::to_underlying(equip.body_part)),
+         .sn = sn,
+         .item = item::MakeItem(*source, item_id, 1, sn, 0)});
     ++sn;
+  }
+  if (plan.job == job::JobId(job::Job::kMercedesJr)) {
+    const wz::ItemTemplate* source =
+        wz::ItemInfo::Get().GetItem(constants::kMagicArrows);
+    if (source != nullptr) {
+      equipped.Put(
+          {.position = -std::to_underlying(item::BodyPart::kShield),
+           .sn = sn,
+           .item = item::MakeItem(*source, constants::kMagicArrows, 1, sn, 0)});
+    }
   }
   return data;
 }
